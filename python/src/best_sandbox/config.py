@@ -25,6 +25,8 @@ def _merge(a, b):
 
 @dataclass(frozen=True)
 class SandboxPermissions:
+    """Deny paths by path segment. A denied read also prevents changes at that path."""
+
     deny_read: tuple[str, ...] = ()
     deny_write: tuple[str, ...] = ()
     network: str = "deny"
@@ -91,6 +93,8 @@ class SandboxPermissions:
 
 
 class SandboxConfig:
+    """Load trusted TOML layers and intersect the selected permission profile with administrator limits."""
+
     def __init__(self, data, requirements=None):
         _keys(data, ["default_permissions", "permissions", "backend"])
         self.backend = data.get("backend", {})

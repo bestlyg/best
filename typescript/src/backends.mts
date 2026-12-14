@@ -17,7 +17,7 @@ import {
   type Reply,
   type Dispatch,
   type Execution,
-} from "./contracts.js";
+} from "./contracts.mjs";
 const runner = fileURLToPath(new URL("../runtime/runner.py", import.meta.url));
 const guest = () =>
   "python3 -I -c \"import zlib,base64;exec(zlib.decompress(base64.b64decode('" +
@@ -108,15 +108,18 @@ abstract class Local implements SandboxBackend {
     };
   }
 }
+/** Use the macOS Seatbelt profile with staged files or read-only FUSE service volumes. */
 export class MacOSSandboxBackend extends Local {
   readonly name = "macos";
 }
+/** Run through Bubblewrap. Service mounts default to FUSE, while the workspace stays staged. */
 export class LinuxSandboxBackend extends Local {
   readonly name = "linux";
   constructor(opts: LocalOptions = {}) {
     super({ volumeMode: "fuse", ...opts });
   }
 }
+/** Use a preloaded local container image with no network or host command callbacks. */
 export class DockerSandboxBackend extends Local {
   readonly name = "docker";
   readonly supportsCommands = false;
@@ -132,6 +135,7 @@ export class DockerSandboxBackend extends Local {
       throw Error("Invalid image");
   }
 }
+/** Select the platform backend. Windows requires a preloaded container image. */
 export function localBackend(
   options: LocalOptions & { image?: string } = {},
 ): SandboxBackend {
@@ -141,6 +145,7 @@ export function localBackend(
     return new DockerSandboxBackend(options.image, options);
   throw Error("Unsupported host or missing container image");
 }
+/** Connect to an already provisioned Linux guest over SSH. The caller owns the VM lifecycle. */
 export class MicroVMBackend implements SandboxBackend {
   readonly name = "microvm";
   readonly volumeMode: "sync" | "fuse";
@@ -194,6 +199,7 @@ export class MicroVMBackend implements SandboxBackend {
   }
 }
 const exec = promisify(execFile);
+/** Provision a temporary environment with the AgentENV CLI. Only staged volumes are supported. */
 export class AgentEnvBackend implements SandboxBackend {
   readonly name = "agentenv";
   readonly supportsCommands = false;
@@ -337,6 +343,7 @@ async function cubeGuest(target: string) {
     },
   };
 }
+/** Lease one cloud VM per session. Idle reuse is opt-in and keyed by the identity namespace. */
 export class E2BSandboxBackend implements SandboxBackend {
   readonly name: string = "e2b";
   readonly volumeMode: "sync" | "fuse";
@@ -504,6 +511,7 @@ export class E2BSandboxBackend implements SandboxBackend {
     await Promise.all([...this.idle.keys()].map((k) => this.discard(k)));
   }
 }
+/** Use an E2B-compatible control plane and a separately authenticated guest endpoint. */
 export class CubeSandboxBackend extends E2BSandboxBackend {
   override readonly name = "cube";
   constructor(options: CubeOptions) {

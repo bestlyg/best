@@ -7,12 +7,13 @@ npm ci --ignore-scripts
 npm run build
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install -e ./python pytest pytest-asyncio
+python -m pip install -e './python[langchain,dsh,piagent]' pytest pytest-asyncio
 python -m pytest -q python/tests
 npm test
-python examples/quickstart.py
-node examples/quickstart.mjs
+npm run examples
 ```
+
+示例检查自动发现 `examples/` 下的 Python 和 Node 程序。它在当前虚拟环境中运行，包含三个框架的双端调用、DSH 官方客户端到 Python 服务的联调、快速示例与本地后端探针。可通过 `PYTHON` 指定 Python 解释器的绝对路径。
 
 构建脚本把 `runtime/runner.py` 同步到两个包内。两端共享 `contracts` 下的身份样本、配置和测试协议。每次修改运行时后都应重新构建包。
 

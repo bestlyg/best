@@ -79,6 +79,8 @@ async def _process(argv, config, dispatch):
 
 
 class SandboxBackend:
+    """Open a session-scoped execution handle and release any retained resources on close."""
+
     name = "custom"
     volume_mode = "sync"
     supports_network = False
@@ -92,6 +94,8 @@ class SandboxBackend:
 
 
 class CustomBackend(SandboxBackend):
+    """Wrap a trusted execution factory. The provider must enforce the capabilities it advertises."""
+
     def __init__(
         self, opener, *, name="custom", supports_commands=True, supports_network=False
     ):
@@ -139,10 +143,14 @@ class _Local(SandboxBackend):
 
 
 class MacOSSandboxBackend(_Local):
+    """Use the macOS Seatbelt profile with staged files or read-only FUSE service volumes."""
+
     name = "macos"
 
 
 class LinuxSandboxBackend(_Local):
+    """Run through Bubblewrap. Service mounts default to FUSE, while the workspace stays staged."""
+
     name = "linux"
 
     def __init__(self, *, volume_mode="fuse", **kwargs):
@@ -150,6 +158,8 @@ class LinuxSandboxBackend(_Local):
 
 
 class DockerSandboxBackend(_Local):
+    """Use a preloaded local container image with no network or host command callbacks."""
+
     name = "docker"
     supports_commands = False
 
@@ -161,6 +171,7 @@ class DockerSandboxBackend(_Local):
 
 
 def local_backend(**kwargs):
+    """Select the platform backend. Windows requires a preloaded container image."""
     if sys.platform == "linux":
         return LinuxSandboxBackend(**kwargs)
     if sys.platform == "darwin":
@@ -171,6 +182,8 @@ def local_backend(**kwargs):
 
 
 class MicroVMBackend(SandboxBackend):
+    """Connect to an already provisioned Linux guest over SSH. The caller owns the VM lifecycle."""
+
     name = "microvm"
 
     def __init__(
@@ -211,6 +224,8 @@ class MicroVMBackend(SandboxBackend):
 
 
 class AgentEnvBackend(SandboxBackend):
+    """Provision a temporary environment with the AgentENV CLI. Only staged volumes are supported."""
+
     name = "agentenv"
     supports_commands = False
 
@@ -262,6 +277,8 @@ class AgentEnvBackend(SandboxBackend):
 
 
 class E2BSandboxBackend(SandboxBackend):
+    """Lease one cloud VM per session. Idle reuse is opt-in and keyed by the identity namespace."""
+
     name = "e2b"
 
     def __init__(
@@ -420,6 +437,8 @@ class E2BSandboxBackend(SandboxBackend):
 
 
 class CubeSandboxBackend(E2BSandboxBackend):
+    """Use an E2B-compatible control plane and a separately authenticated guest endpoint."""
+
     name = "cube"
 
     def __init__(

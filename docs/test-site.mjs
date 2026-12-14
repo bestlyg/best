@@ -16,6 +16,8 @@ try {
     for (const path of [
       "",
       "guide",
+      "architecture",
+      "harness",
       "configuration",
       "backends",
       "extensions",

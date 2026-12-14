@@ -1,9 +1,9 @@
 import { readFile } from "node:fs/promises";
 import { isAbsolute } from "node:path";
 import { parse } from "smol-toml";
-import { Sandbox, type SandboxOptions } from "./core.js";
-import { SandboxPermissions } from "./policy.js";
-import type { SandboxBackend, Services } from "./contracts.js";
+import { Sandbox, type SandboxOptions } from "./core.mjs";
+import { SandboxPermissions } from "./policy.mjs";
+import type { SandboxBackend, Services } from "./contracts.mjs";
 import {
   localBackend,
   MacOSSandboxBackend,
@@ -13,7 +13,7 @@ import {
   CubeSandboxBackend,
   AgentEnvBackend,
   MicroVMBackend,
-} from "./backends.js";
+} from "./backends.mjs";
 type Table = Record<string, any>;
 function table(v: any): v is Table {
   return v !== null && typeof v === "object" && !Array.isArray(v);
@@ -42,6 +42,7 @@ function policy(v: Table) {
     allowedDomains: n.allowed_domains,
   });
 }
+/** Load trusted TOML layers and intersect the selected permission profile with administrator limits. */
 export class SandboxConfig {
   private profiles = new Map<string | undefined, SandboxPermissions>();
   private config: Table;

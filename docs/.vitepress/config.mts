@@ -10,6 +10,7 @@ export default defineConfig({
     logo: "/mark.svg",
     nav: [
       { text: "指南", link: "/guide" },
+      { text: "框架接入", link: "/harness" },
       { text: "后端", link: "/backends" },
       { text: "Playground", link: "/playground" },
       { text: "v0.1.0", link: "/testing" },
@@ -19,6 +20,8 @@ export default defineConfig({
     ],
     sidebar: {
       "/guide": menu(),
+      "/architecture": menu(),
+      "/harness": menu(),
       "/backends": menu(),
       "/configuration": menu(),
       "/extensions": menu(),
@@ -39,12 +42,14 @@ function menu() {
       text: "上手",
       items: [
         { text: "快速接入与核心概念", link: "/guide" },
+        { text: "LangChain、DSH 与 Pi Agent", link: "/harness" },
         { text: "在线体验", link: "/playground" },
       ],
     },
     {
       text: "深入使用",
       items: [
+        { text: "双端架构与运行协议", link: "/architecture" },
         { text: "选择执行后端", link: "/backends" },
         { text: "配置与权限", link: "/configuration" },
         { text: "卷、命令与插件", link: "/extensions" },

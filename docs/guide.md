@@ -28,7 +28,9 @@ npm install best-sandbox
 ```
 :::
 
-双端各自管理身份、权限、授权回调、执行队列和云服务客户端。两个发行包都携带同一份小型运行时程序。Node.js 端无需安装 Python 版 SDK。基础包不会自动安装云端依赖或下载容器镜像。
+[双端架构与运行协议](./architecture)介绍两端如何各自管理身份、权限、授权回调、执行队列和云服务客户端。两个发行包都携带同一份小型运行时程序。Node.js 端无需安装 Python 版 SDK。基础包不会自动安装云端依赖或下载容器镜像。
+
+使用 Agent 框架时，可直接查看 [LangChain、DeepSeek Harness 与 Pi Agent 接入示例](./harness)。Node 包通过 ESM 的 `.mjs` 入口加载，同时提供 `.d.mts` 类型声明。
 
 ## 生成一份报告
 

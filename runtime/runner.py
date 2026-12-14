@@ -27,6 +27,7 @@ def send(data):
 
 
 def request(op, **data):
+    """Serialize the request and its reply together because callbacks share one pair of pipes."""
     with LOCK:
         send(dict(op=op, **data))
         reply = json.loads(sys.stdin.buffer.readline(48 * 1024 * 1024))
@@ -49,6 +50,7 @@ with socket.socket(socket.AF_UNIX) as s:
 
 
 def listen(server):
+    """Forward command names and arguments only. The SDK resolves the actual host callback."""
     while True:
         try:
             c, _ = server.accept()
@@ -67,6 +69,7 @@ def listen(server):
 
 @contextlib.contextmanager
 def live(name, path, writable):
+    """Mount an on-demand service volume for this invocation and unmount it before cleanup."""
     from fuse import FUSE, FuseOSError, Operations
 
     ready = threading.Event()
@@ -232,6 +235,7 @@ def linux(view, commands, writable):
 
 
 def run(argv, cwd, env, code, limit, deadline):
+    """Drain both output pipes concurrently and stop the process group when the budget expires."""
     proc = subprocess.Popen(
         argv,
         cwd=cwd,
@@ -280,6 +284,7 @@ def run(argv, cwd, env, code, limit, deadline):
 
 
 def collect(root):
+    """Read a bounded staged tree and reject entries that cannot be represented as files or directories."""
     if not stat.S_ISDIR(root.lstat().st_mode):
         raise ValueError("Mount root was replaced")
     data = {}
@@ -312,6 +317,7 @@ def collect(root):
 
 
 def execute(cfg):
+    """Assemble a disposable filesystem view and an explicit guest environment for one command."""
     if cfg["protocol"] != 1:
         raise ValueError("Incompatible runtime")
     kind = cfg["backend"]

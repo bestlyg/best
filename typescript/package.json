@@ -15,37 +15,75 @@
   },
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "types": "./dist/index.d.mts",
+      "import": "./dist/index.mjs"
+    },
+    "./langchain": {
+      "types": "./dist/langchain.d.mts",
+      "import": "./dist/langchain.mjs"
+    },
+    "./dsh": {
+      "types": "./dist/dsh.d.mts",
+      "import": "./dist/dsh.mjs"
+    },
+    "./piagent": {
+      "types": "./dist/piagent.d.mts",
+      "import": "./dist/piagent.mjs"
     }
   },
-  "types": "./dist/index.d.ts",
+  "types": "./dist/index.d.mts",
   "files": [
-    "dist",
-    "runtime",
+    "dist/*.mjs",
+    "dist/*.d.mts",
+    "runtime/*.py",
     "README.md",
     "LICENSE"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "node --test test/*.test.mjs"
+    "test": "tsc --noEmit --strict --module NodeNext --target ES2023 --skipLibCheck test/consumer.mts && node --test test/*.test.mjs"
   },
   "dependencies": {
     "fflate": "^0.8.4",
     "smol-toml": "^1.4.2"
   },
   "peerDependencies": {
-    "e2b": "2.67.1"
+    "@deepseek-ai/dsh-tools": "0.2.2-rc.5",
+    "@earendil-works/pi-agent-core": "^1.10.0",
+    "@earendil-works/pi-schema": "^1.10.0",
+    "@langchain/core": "^1.5.4",
+    "e2b": "2.67.1",
+    "zod": "^4.6.7"
   },
   "peerDependenciesMeta": {
     "e2b": {
       "optional": true
+    },
+    "@deepseek-ai/dsh-tools": {
+      "optional": true
+    },
+    "@earendil-works/pi-agent-core": {
+      "optional": true
+    },
+    "@earendil-works/pi-schema": {
+      "optional": true
+    },
+    "@langchain/core": {
+      "optional": true
+    },
+    "zod": {
+      "optional": true
     }
   },
   "devDependencies": {
+    "@deepseek-ai/dsh-tools": "0.2.2-rc.5",
+    "@earendil-works/pi-agent-core": "^1.10.0",
+    "@earendil-works/pi-schema": "^1.10.0",
+    "@langchain/core": "^1.5.4",
     "@types/node": "^22.19.0",
     "e2b": "2.67.1",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "zod": "^4.6.7"
   },
   "publishConfig": {
     "access": "public"

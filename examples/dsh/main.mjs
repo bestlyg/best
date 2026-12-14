@@ -1,0 +1,46 @@
+import assert from "node:assert/strict";
+import { Context } from "@deepseek-ai/cordis";
+import SystemPrompt from "@deepseek-ai/dsh-system-prompt";
+import Tools from "@deepseek-ai/dsh-tools";
+import { Sandbox } from "best-sandbox";
+import { registerSandboxTools } from "best-sandbox/dsh";
+
+// The harness normally supplies the scoped context. Create a fresh one offline.
+const ctx = new Context();
+await ctx.plugin(SystemPrompt);
+await ctx.plugin(Tools);
+const box = Sandbox.create();
+const session = await box.spawn();
+try {
+  const dispose = registerSandboxTools(ctx, session, { timeout: 10 });
+  const signal = new AbortController().signal;
+  const call = async (name, code, callId) => {
+    const tool = ctx.tools.executable(name);
+    assert.ok(tool);
+    const args = { code };
+    const value = await tool.execute(args, {
+      name,
+      arguments: args,
+      signal,
+      callId,
+    });
+    return JSON.parse(value);
+  };
+  const first = await call("sandbox_bash", "echo 21 > workspace/value", "one");
+  assert.equal(first.exitCode, 0, first.stderr);
+  const result = await call(
+    "sandbox_python",
+    "print(2 * int(open('workspace/value').read()))",
+    "two",
+  );
+  assert.equal(result.exitCode, 0, result.stderr);
+  assert.equal(result.stdout.trim(), "42");
+  assert.equal(result.callId, "two");
+  dispose();
+  assert.equal(ctx.tools.definitions().length, 0);
+  console.log("DSH", result.stdout.trim());
+} finally {
+  await ctx.fiber.dispose();
+  await session.close();
+  await box.close();
+}

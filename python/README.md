@@ -47,6 +47,22 @@ try {
 
 Use logical absolute paths with SDK methods and paths relative to the working directory in scripts. The default memory workspace is discarded on session close. Supply a private writable volume for persistence. Explicitly close a sandbox when using a cloud backend with idle retention.
 
+## Agent tools
+
+Install only the integration that your application uses. Both tools take a single `code` argument and operate on the same session. The Node package exports native ESM `.mjs` modules with `.d.mts` declarations.
+
+| Framework | Python extra and entry | Node peers and entry |
+|---|---|---|
+| LangChain | `best-sandbox[langchain]` · `best_sandbox.langchain` | `@langchain/core` and `zod` · `best-sandbox/langchain` |
+| DeepSeek Harness | `best-sandbox[dsh]` · `python -m best_sandbox.dsh` over MCP stdio | `@deepseek-ai/dsh-tools@0.2.2-rc.5` · `best-sandbox/dsh` |
+| Pi Agent | `best-sandbox[piagent]` · `best_sandbox.piagent` | `@earendil-works/pi-agent-core` and `@earendil-works/pi-schema` · `best-sandbox/piagent` |
+
+Use `sandbox_tools(session)` in Python or `sandboxTools(session)` in Node. Python DSH provides `create_server` for a dedicated process. Keep one session per authorization scope. See the [integration guide](https://bestlyg.github.io/best-sandbox/harness) and [runnable examples](https://github.com/bestlyg/best-sandbox/tree/main/examples).
+
+## Extensions
+
+Select a backend for local execution, Docker, E2B, Cube, an existing Linux VM over SSH, or AgentENV. Implement a custom execution handle to integrate another platform. Services stay on the host. Commands expose explicit callbacks to scripts. Volumes accept individual capabilities, and observers receive lifecycle events without script bodies. See [architecture](https://bestlyg.github.io/best-sandbox/architecture) and [extension examples](https://bestlyg.github.io/best-sandbox/extensions).
+
 ## Development
 
 ```sh
@@ -54,9 +70,10 @@ npm ci
 npm run build
 python3 -m venv .venv
 . .venv/bin/activate
-pip install -e ./python pytest pytest-asyncio
+pip install -e './python[langchain,dsh,piagent]' pytest pytest-asyncio
 python -m pytest python/tests
 npm test
+npm run examples
 npm run docs:dev
 ```
 

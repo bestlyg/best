@@ -4,8 +4,8 @@ import {
   MemoryVolume,
   VolumeCapabilities,
   Mount,
-} from "../../../typescript/src/volumes";
-import { SandboxPermissions } from "../../../typescript/src/policy";
+} from "../../../typescript/src/volumes.mts";
+import { SandboxPermissions } from "../../../typescript/src/policy.mts";
 import { withBase } from "vitepress";
 const seed = "name,count\napple,12\npear,8\n";
 function create() {

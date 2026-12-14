@@ -34,6 +34,8 @@ def digest(data: bytes) -> str:
 
 @dataclass(frozen=True)
 class VolumeCapabilities:
+    """Operations the volume permits before session restrictions. The default permits only reading and listing."""
+
     read: bool = True
     listdir: bool = True
     write: bool = False
@@ -64,12 +66,16 @@ class VolumeCapabilities:
 
 @dataclass(frozen=True)
 class FileStat:
+    """Optional byte size and version token used for range reads and conditional updates."""
+
     is_dir: bool = False
     size: int | None = None
     version: str | None = None
 
 
 class Volume(ABC):
+    """Host-side file provider. Paths are relative, the root is empty and directory entries end in a slash."""
+
     capabilities = VolumeCapabilities()
 
     @abstractmethod
@@ -85,6 +91,7 @@ class Volume(ABC):
         return (await self.read(path, max_bytes=LIMIT))[offset : offset + length]
 
     async def commit(self, path: str, content: bytes, *, version: str | None) -> str:
+        """Compare the supplied version before replacing data. A missing version requests creation only."""
         raise PermissionError(path)
 
     async def unlink(self, path: str):
@@ -101,6 +108,8 @@ class Volume(ABC):
 
 
 class MemoryVolume(Volume):
+    """An in-memory file tree with content-based versions. Share an instance only within one trust domain."""
+
     def __init__(
         self,
         files: Mapping[str, str | bytes] | None = None,
@@ -173,6 +182,8 @@ class MemoryVolume(Volume):
 
 
 class DirectoryVolume(Volume):
+    """Project a private host directory. Other processes must not replace its entries during execution."""
+
     def __init__(
         self,
         root: str | Path,
@@ -263,6 +274,8 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 class HttpVolume(Volume):
+    """Read explicitly mapped URLs on the host without following redirects. Only use trusted endpoints."""
+
     def __init__(
         self, files: Mapping[str, str], *, headers: Mapping[str, str] | None = None
     ):
@@ -296,6 +309,8 @@ class HttpVolume(Volume):
 
 @dataclass(frozen=True)
 class Mount:
+    """Attach a volume at a single absolute top-level path. Bind the private workspace at spawn time."""
+
     target: str
     source: Volume
 

@@ -12,7 +12,7 @@ import {
   type SandboxResult,
   id,
   SandboxStorage,
-} from "./contracts.js";
+} from "./contracts.mjs";
 import {
   check,
   limit,
@@ -22,17 +22,19 @@ import {
   Volume,
   VolumeCapabilities,
   type Capability,
-} from "./volumes.js";
-import { DirectoryVolume } from "./directory.js";
-import { localBackend } from "./backends.js";
-import { type Policy, SandboxPermissions } from "./policy.js";
+} from "./volumes.mjs";
+import { DirectoryVolume } from "./directory.mjs";
+import { localBackend } from "./backends.mjs";
+import { type Policy, SandboxPermissions } from "./policy.mjs";
 
 type Shared<T extends Services> = {
   mounts?: Mount[];
   commands?: Command[];
-  services?: T;
+  // Preserve inferred service names and input types while contextually typing scope.
+  services?: T & Services;
   permissions?: Policy;
 };
+/** Trusted identity, shared mounts and instrumentation for one sandbox owner. */
 export type SandboxOptions<T extends Services = Services> = Shared<T> & {
   backend?: SandboxBackend;
   identity?: SandboxIdentity;
@@ -40,6 +42,7 @@ export type SandboxOptions<T extends Services = Services> = Shared<T> & {
   logger?: Logger;
   plugins?: Observer[];
 };
+/** Additional capabilities and restrictions scoped to a single execution session. */
 export type SpawnOptions<T extends Services = Services> = Shared<T> & {
   conversationId?: string;
   executionId?: string;
@@ -62,6 +65,7 @@ function parts(path: string) {
   const [name, ...rest] = check(path.slice(1)).split("/");
   return ["/" + name, rest.join("/")];
 }
+/** Own the backend and shared capabilities for one identity. Close after all sessions have ended. */
 export class Sandbox<T extends Services = Services> {
   readonly identity: SandboxIdentity;
   readonly backend: SandboxBackend;
@@ -75,9 +79,11 @@ export class Sandbox<T extends Services = Services> {
       throw Error("Workspace must belong to a session");
     commands(options.commands ?? []);
   }
+  /** Configure shared defaults without starting a worker or allocating a virtual machine. */
   static create<T extends Services = {}>(options: SandboxOptions<T> = {}) {
     return new Sandbox<T>(options);
   }
+  /** Open a private session with additional mounts and restrictions. Compute starts on the first command by default. */
   async spawn<U extends Services = {}>(opts: SpawnOptions<U> = {}) {
     const conversationId = opts.conversationId ?? id(),
       executionId = opts.executionId ?? id(),
@@ -130,12 +136,15 @@ export class Sandbox<T extends Services = Services> {
       throw e;
     }
   }
+  /** Return metadata for the currently open sessions. */
   list() {
     return [...this.active.values()].map((s) => s.inspect());
   }
+  /** Inspect one active session by its sandbox ID. */
   get(sandboxId: string) {
     return this.active.get(sandboxId)?.inspect();
   }
+  /** Release retained backend resources after all session handles have been closed. */
   async close() {
     if (this.active.size) throw Error("Close active sessions first");
     await this.backend.close?.();
@@ -145,6 +154,7 @@ export class Sandbox<T extends Services = Services> {
   }
 }
 
+/** A private workspace and a serial queue of executions. Host file and service calls can run independently. */
 export class SandboxSession<T extends Services = Services> {
   private handle?: Execution;
   private closed = false;
@@ -187,6 +197,7 @@ export class SandboxSession<T extends Services = Services> {
   get instanceId() {
     return this.handle?.instanceId;
   }
+  /** Return execution states and mount names without exposing script text or file data. */
   inspect() {
     return {
       sandboxId: this.sandboxId,
@@ -206,6 +217,7 @@ export class SandboxSession<T extends Services = Services> {
     }
     return this.handle;
   }
+  /** Check both permissions and provider capabilities before returning a volume-relative path. */
   private resolve(path: string, op: Capability): [Volume, string] {
     this.ensure();
     const [root, rel] = parts(path),
@@ -219,6 +231,7 @@ export class SandboxSession<T extends Services = Services> {
     if (!rel && op !== "listDir") throw Error("File path required");
     return [v, rel];
   }
+  /** List the visible children of a logical directory, excluding denied paths. */
   async listDir(path: string) {
     this.ensure();
     if (path === "/")
@@ -232,17 +245,20 @@ export class SandboxSession<T extends Services = Services> {
       return !this.scope.permissions.denies(path + "/" + name);
     });
   }
+  /** Read a logical file as bytes, rejecting content above the supplied byte limit. */
   async download(path: string, maxBytes = limit) {
     const [v, p] = this.resolve(path, "read"),
       data = await v.read(p, { maxBytes });
     if (data.length > maxBytes) throw Error("File exceeds limit");
     return data;
   }
+  /** Decode a logical file as UTF-8. */
   async readFile(path: string) {
     return new TextDecoder("utf-8", { fatal: true }).decode(
       await this.download(path),
     );
   }
+  /** Conditionally replace a file or create it. Exclusive mode always requests a new file. */
   async upload(path: string, data: Uint8Array, { exclusive = false } = {}) {
     this.ensure();
     const [root, rel] = parts(path),
@@ -267,6 +283,7 @@ export class SandboxSession<T extends Services = Services> {
     this.resolve(path, version === null ? "create" : "write");
     return v.commit(rel, data, { version });
   }
+  /** Encode text as UTF-8 and apply the same version checks as a binary upload. */
   async writeFile(path: string, text: string, opts = {}) {
     return this.upload(path, new TextEncoder().encode(text), opts);
   }
@@ -279,6 +296,7 @@ export class SandboxSession<T extends Services = Services> {
     if (directory) await v.rmdir(p);
     else await v.unlink(p);
   }
+  /** Move an entry within a single volume after checking both paths. */
   async rename(path: string, to: string) {
     const [v, p] = this.resolve(path, "rename"),
       [w, q] = this.resolve(to, "rename");
@@ -286,6 +304,7 @@ export class SandboxSession<T extends Services = Services> {
       throw Error("Cross-volume rename");
     await v.rename(p, q);
   }
+  /** Invoke a trusted host service without booting compute or registering a shell command. */
   async call<K extends keyof T>(
     name: K,
     input: Parameters<T[K]>[1],
@@ -294,6 +313,7 @@ export class SandboxSession<T extends Services = Services> {
     if (!Object.hasOwn(this.services, name)) throw Error("Unknown service");
     return this.services[name](this.scope, input);
   }
+  /** Resolve runtime callbacks against the current session only. */
   private async dispatch(f: Record<string, any>): Promise<unknown> {
     if (f.op === "command") {
       const h = this.handlers.get(f.name);
@@ -362,6 +382,7 @@ export class SandboxSession<T extends Services = Services> {
         throw Error("Unknown volume operation");
     }
   }
+  /** Stage the permitted view and remember the versions needed for write-back. */
   private async snapshot(root: string): Promise<Snapshot> {
     const tree: Tree = Object.create(null),
       versions = new Map<string, string | undefined>();
@@ -388,6 +409,7 @@ export class SandboxSession<T extends Services = Services> {
     if (!this.scope.permissions.denies(root)) await visit(root);
     return { tree, versions };
   }
+  /** Build an in-memory ZIP of the visible workspace. */
   async archive() {
     const { tree } = await this.snapshot("/workspace");
     const files: Record<string, Uint8Array> = Object.create(null);
@@ -395,6 +417,7 @@ export class SandboxSession<T extends Services = Services> {
       files[data === null ? k + "/" : k] = Buffer.from(data ?? "", "base64");
     return zipSync(files);
   }
+  /** Validate the staged diff before writing. Each commit is independent and failures can leave partial changes. */
   private async publish(
     changes: Record<string, Tree>,
     snapshots: Map<string, Snapshot>,
@@ -459,6 +482,7 @@ export class SandboxSession<T extends Services = Services> {
       await job.action();
     }
   }
+  /** Keep private workspaces staged. Only eligible service volumes can stream through FUSE. */
   private async execute(
     kind: "bash" | "python",
     code: string,
@@ -516,6 +540,7 @@ export class SandboxSession<T extends Services = Services> {
     if (!result.exitCode) await this.publish(updates ?? {}, snapshots, signal);
     return result;
   }
+  /** Serialize commands per session. The execution timeout excludes time spent waiting in the queue. */
   private async run(
     kind: "bash" | "python",
     code: string,
@@ -585,17 +610,21 @@ export class SandboxSession<T extends Services = Services> {
     );
     return job;
   }
+  /** Run Bash with a timeout in seconds. Inspect the returned exit status even when the call resolves. */
   bash(code: string, opts: RunOptions = {}) {
     return this.run("bash", code, opts);
   }
+  /** Run a fresh Python interpreter. Files persist across commands in this session, interpreter globals do not. */
   python(code: string, opts: RunOptions = {}) {
     return this.run("python", code, opts);
   }
+  /** Request cancellation by call ID. Return false when that call is no longer pending. */
   cancel(id: string) {
     const ctl = this.jobs.get(id);
     ctl?.abort();
     return !!ctl;
   }
+  /** Cancel queued and running work, then release the execution handle. */
   async close() {
     if (this.closed) return;
     this.closed = true;

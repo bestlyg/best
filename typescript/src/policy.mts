@@ -1,10 +1,11 @@
-import { check } from "./volumes.js";
+import { check } from "./volumes.mjs";
 export type Policy = {
   denyRead?: string[];
   denyWrite?: string[];
   network?: "deny" | "allow" | "allowlist";
   allowedDomains?: string[];
 };
+/** Deny paths by path segment. A denied read also prevents changes at that path. */
 export class SandboxPermissions {
   readonly denyRead: string[];
   readonly denyWrite: string[];

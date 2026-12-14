@@ -11,12 +11,16 @@
     "test": "npm run build && npm test -w best-sandbox",
     "docs:dev": "vitepress dev docs",
     "docs:build": "npm run build && vitepress build docs",
-    "docs:preview": "vitepress preview docs"
+    "docs:preview": "vitepress preview docs",
+    "examples": "npm run build && node test-examples.mjs"
   },
   "devDependencies": {
-    "vitepress": "1.6.4",
-    "vue": "^3.5.13",
+    "@deepseek-ai/cordis": "4.1.0",
+    "@deepseek-ai/dsh-mcp-client": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-system-prompt": "0.2.2-rc.5",
+    "playwright": "^1.55.0",
     "prettier": "^3.5.3",
-    "playwright": "^1.55.0"
+    "vitepress": "1.6.4",
+    "vue": "^3.5.13"
   }
 }

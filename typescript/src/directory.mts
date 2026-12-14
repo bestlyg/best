@@ -10,8 +10,9 @@ import {
   digest,
   MissingFile,
   limit,
-} from "./volumes.js";
+} from "./volumes.mjs";
 
+/** Project a private host directory. Other processes must not replace its entries during execution. */
 export class DirectoryVolume extends Volume {
   readonly root: string;
   private writing = Promise.resolve();

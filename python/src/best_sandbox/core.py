@@ -38,6 +38,8 @@ def _valid(name):
 
 @dataclass(frozen=True)
 class SandboxIdentity:
+    """Identifies the authorization domain. Increment version to start a new storage namespace."""
+
     user_id: str = field(default_factory=_id)
     project_id: str | None = None
     version: int = 1
@@ -54,6 +56,8 @@ class SandboxIdentity:
 
 @dataclass(frozen=True)
 class SandboxStorage:
+    """Derive portable storage keys from identity and task IDs. Creating keys does not persist any files."""
+
     identity: SandboxIdentity
     conversation_id: str
     execution_id: str
@@ -86,6 +90,8 @@ class SandboxStorage:
 
 @dataclass(frozen=True)
 class SessionScope:
+    """Per-session identity, storage keys and effective policy passed to trusted callbacks."""
+
     identity: SandboxIdentity
     conversation_id: str
     execution_id: str
@@ -94,11 +100,14 @@ class SessionScope:
 
     @property
     def storage(self):
+        """Derive stable keys for an external storage implementation."""
         return SandboxStorage(self.identity, self.conversation_id, self.execution_id)
 
 
 @dataclass(frozen=True)
 class Command:
+    """Expose a named host callback to scripts. Treat every argument as untrusted input."""
+
     name: str
     handler: Callable
 
@@ -114,6 +123,8 @@ class Command:
 
 @dataclass(frozen=True)
 class CommandResult:
+    """Output of a host command. A nonzero exit status indicates a command failure."""
+
     stdout: str = ""
     stderr: str = ""
     exit_code: int = 0
@@ -121,15 +132,21 @@ class CommandResult:
 
 @dataclass(frozen=True)
 class SandboxResult(CommandResult):
+    """Execution output with the session-local call ID and a separate timeout flag."""
+
     timed_out: bool = False
     call_id: str = ""
 
 
 class Observer(Protocol):
+    """Receive lifecycle metadata synchronously. Enqueue slow telemetry outside the execution path."""
+
     def record(self, event: dict) -> None: ...
 
 
 class Logger(Protocol):
+    """Accept a JSON event string. Do not put secrets in application-supplied IDs."""
+
     def info(self, message: str) -> None: ...
 
 
@@ -153,8 +170,11 @@ def _file(path):
 
 
 class Sandbox:
+    """Own the backend and shared capabilities for one identity. Close after all sessions have ended."""
+
     @classmethod
     def create(cls, **kwargs):
+        """Configure shared defaults without starting a worker or allocating a virtual machine."""
         return cls(**kwargs)
 
     def __init__(
@@ -201,9 +221,11 @@ class Sandbox:
                 pass
 
     def list(self):
+        """Return metadata for the currently open sessions."""
         return [s.inspect() for s in self._active.values()]
 
     def get(self, sandbox_id):
+        """Inspect one active session by its sandbox ID."""
         s = self._active.get(sandbox_id)
         return s.inspect() if s else None
 
@@ -219,6 +241,7 @@ class Sandbox:
         permissions=None,
         defer_compute=True,
     ):
+        """Open a private session with additional mounts and restrictions. Compute starts on the first command by default."""
         scope = SessionScope(
             self.identity,
             _id() if conversation_id is None else _valid(conversation_id),
@@ -246,12 +269,15 @@ class Sandbox:
                 self._emit("session.close", scope)
 
     async def close(self):
+        """Release retained backend resources after all session handles have been closed."""
         if self._active:
             raise RuntimeError("Close active sessions first")
         await self.backend.close()
 
 
 class SandboxSession:
+    """A private workspace and a serial queue of executions. Host file and service calls can run independently."""
+
     def __init__(self, owner, scope, mounts, commands, services):
         self.owner, self.scope = owner, scope
         self.commands, self.services = commands, services
@@ -285,6 +311,7 @@ class SandboxSession:
         return getattr(self._handle, "instance_id", None)
 
     def inspect(self):
+        """Return execution states and mount names without exposing script text or file data."""
         return {
             "sandboxId": self.sandbox_id,
             "instanceId": self.instance_id,
@@ -304,6 +331,7 @@ class SandboxSession:
         return self._handle
 
     def _resolve(self, path, op):
+        """Check both permissions and provider capabilities before returning a volume-relative path."""
         self._ensure()
         parts = _file(path)
         volume = self.mounts.get("/" + parts[0])
@@ -319,6 +347,7 @@ class SandboxSession:
         return volume, parts[1] if len(parts) == 2 else ""
 
     async def listdir(self, path):
+        """List the visible children of a logical directory, excluding denied paths."""
         self._ensure()
         if path == "/":
             return [
@@ -336,6 +365,7 @@ class SandboxSession:
         ]
 
     async def download(self, path, *, max_bytes=LIMIT):
+        """Read a logical file as bytes, rejecting content above the supplied byte limit."""
         v, p = self._resolve(path, "read")
         data = await v.read(p, max_bytes=max_bytes)
         if len(data) > max_bytes:
@@ -343,9 +373,11 @@ class SandboxSession:
         return data
 
     async def read_file(self, path):
+        """Decode a logical file as UTF-8."""
         return (await self.download(path)).decode()
 
     async def upload(self, path, data, *, exclusive=False):
+        """Conditionally replace a file or create it. Exclusive mode always requests a new file."""
         if len(data) > LIMIT:
             raise ValueError("File exceeds limit")
         parts = _file(path)
@@ -366,6 +398,7 @@ class SandboxSession:
         return await v.commit(p, bytes(data), version=token)
 
     async def write_file(self, path, text, **kwargs):
+        """Encode text as UTF-8 and apply the same version checks as a binary upload."""
         return await self.upload(path, text.encode(), **kwargs)
 
     async def mkdir(self, path):
@@ -380,6 +413,7 @@ class SandboxSession:
             await v.unlink(p)
 
     async def rename(self, path, target):
+        """Move an entry within a single volume after checking both paths."""
         v, p = self._resolve(path, "rename")
         w, q = self._resolve(target, "rename")
         if w is not v or path.split("/")[1] != target.split("/")[1]:
@@ -387,12 +421,14 @@ class SandboxSession:
         await v.rename(p, q)
 
     async def call(self, name, input):
+        """Invoke a trusted host service without booting compute or registering a shell command."""
         self._ensure()
         if name not in self.services:
             raise PermissionError("Unknown service")
         return await _value(self.services[name](self.scope, input))
 
     async def _dispatch(self, frame):
+        """Resolve runtime callbacks against the current session only."""
         if frame.get("op") == "command":
             name, args = frame["name"], frame["args"]
             if (
@@ -447,6 +483,7 @@ class SandboxSession:
         raise ValueError("Unknown operation")
 
     async def _tree(self, root):
+        """Stage the permitted view and remember the versions needed for write-back."""
         v = self.mounts[root]
         tree = {}
         versions = {}
@@ -474,6 +511,7 @@ class SandboxSession:
         return tree, versions
 
     async def archive(self):
+        """Build an in-memory ZIP of the visible workspace."""
         tree, _ = await self._tree("/workspace")
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
@@ -485,6 +523,7 @@ class SandboxSession:
         return buf.getvalue()
 
     async def _publish(self, changes, original):
+        """Validate the staged diff before writing. Each commit is independent and failures can leave partial changes."""
         pending = []
         for name, after in changes.items():
             root = "/" + name
@@ -539,6 +578,7 @@ class SandboxSession:
                 await v.commit(p, data, version=version)
 
     async def _execute(self, kind, code, timeout, max_output_bytes):
+        """Keep private workspaces staged. Only eligible service volumes can stream through FUSE."""
         backend = self.owner.backend
         self._live = set()
         trees = {}
@@ -591,6 +631,7 @@ class SandboxSession:
     async def _run(
         self, kind, code, *, timeout=30, max_output_bytes=1048576, call_id=None
     ):
+        """Serialize commands per session. The execution timeout excludes time spent waiting in the queue."""
         self._ensure()
         key = call_id or _id()
         if (
@@ -641,12 +682,15 @@ class SandboxSession:
             )
 
     async def bash(self, code, **kwargs):
+        """Run Bash with a timeout in seconds. Inspect the returned exit status even when the call resolves."""
         return await self._run("bash", code, **kwargs)
 
     async def python(self, code, **kwargs):
+        """Run a fresh Python interpreter. Files persist across commands in this session, interpreter globals do not."""
         return await self._run("python", code, **kwargs)
 
     async def cancel(self, call_id):
+        """Request cancellation by call ID. Return false when that call is no longer pending."""
         task = self._jobs.get(call_id)
         if not task:
             return False
@@ -655,6 +699,7 @@ class SandboxSession:
         return True
 
     async def close(self):
+        """Cancel queued and running work, then release the execution handle."""
         if self._closed:
             return
         self._closed = True

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import * as b from "../dist/index.js";
+import * as b from "../dist/index.mjs";
 import {
   readFile,
   mkdtemp,

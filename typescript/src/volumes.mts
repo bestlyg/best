@@ -16,6 +16,7 @@ export async function digest(data: Uint8Array) {
 }
 export type ReadOptions = { maxBytes: number };
 export type CommitOptions = { version: string | null };
+/** Optional byte size and version token used for range reads and conditional updates. */
 export type FileStat = { isDir?: boolean; size?: number; version?: string };
 export type Capability =
   | "read"
@@ -26,6 +27,7 @@ export type Capability =
   | "rename"
   | "mkdir"
   | "rmdir";
+/** Operations the volume permits before session restrictions. The default permits only reading and listing. */
 export class VolumeCapabilities {
   readonly read: boolean = true;
   readonly listDir: boolean = true;
@@ -68,6 +70,7 @@ export class VolumeCapabilities {
   }
 }
 export class MissingFile extends Error {}
+/** Host-side file provider. Paths are relative, the root is empty and directory entries end in a slash. */
 export abstract class Volume {
   capabilities = new VolumeCapabilities();
   abstract listDir(path: string): Promise<string[]>;
@@ -82,6 +85,7 @@ export abstract class Volume {
       offset + length,
     );
   }
+  /** Compare the supplied version before replacing data. A missing version requests creation only. */
   async commit(
     path: string,
     content: Uint8Array,
@@ -102,6 +106,7 @@ export abstract class Volume {
     throw Error("Remove denied");
   }
 }
+/** Attach a volume at a single absolute top-level path. Bind the private workspace at spawn time. */
 export class Mount {
   constructor(
     readonly target: string,
@@ -121,6 +126,7 @@ export class Mount {
   }
 }
 export type Options = { capabilities?: VolumeCapabilities };
+/** An in-memory file tree with content-based versions. Share an instance only within one trust domain. */
 export class MemoryVolume extends Volume {
   private files = new Map<string, Uint8Array>();
   private dirs = new Set<string>();
@@ -207,6 +213,7 @@ export class MemoryVolume extends Volume {
     await this.unlink(source);
   }
 }
+/** Read explicitly mapped URLs on the host without following redirects. Only use trusted endpoints. */
 export class HttpVolume extends Volume {
   private index: MemoryVolume;
   private urls: Map<string, string>;
