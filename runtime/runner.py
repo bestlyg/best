@@ -1,6 +1,21 @@
 """One invocation, one disposable view. The only input is a versioned frame on stdin."""
 
-import base64, contextlib, errno, json, os, selectors, shutil, signal, socket, stat, subprocess, sys, tempfile, threading, time, uuid
+import base64
+import contextlib
+import errno
+import json
+import os
+import selectors
+import shutil
+import signal
+import socket
+import stat
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import uuid
 from pathlib import Path
 
 BUDGET = 32 * 1024 * 1024
@@ -52,7 +67,7 @@ def listen(server):
 
 @contextlib.contextmanager
 def live(name, path, writable):
-    from fuse import FUSE, Operations, FuseOSError
+    from fuse import FUSE, FuseOSError, Operations
 
     ready = threading.Event()
 
@@ -265,6 +280,8 @@ def run(argv, cwd, env, code, limit, deadline):
 
 
 def collect(root):
+    if not stat.S_ISDIR(root.lstat().st_mode):
+        raise ValueError("Mount root was replaced")
     data = {}
     total = 0
 
@@ -278,7 +295,7 @@ def collect(root):
             if stat.S_ISDIR(mode):
                 data[name] = None
                 walk(file)
-            elif stat.S_ISREG(mode):
+            elif stat.S_ISREG(mode) and file.lstat().st_nlink == 1:
                 with open(
                     file, "rb", opener=lambda p, f: os.open(p, f | os.O_NOFOLLOW)
                 ) as f:
@@ -331,7 +348,8 @@ def execute(cfg):
                 if content is None:
                     p.mkdir(exist_ok=True)
                 else:
-                    p.write_bytes(base64.b64decode(content, validate=True))
+                    with p.open("xb") as dest_file:
+                        dest_file.write(base64.b64decode(content, validate=True))
         commands = None
         if cfg["commands"]:
             commands = root / "bin"

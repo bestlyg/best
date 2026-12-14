@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Transport fixture. Verify the CLI argument vector and serialized guest request."""
 
+import json
+import sys
 from pathlib import Path
-import sys, json
 
 base = Path(__file__).parent
 args = sys.argv[1:]

@@ -1,11 +1,18 @@
 """Only the trusted host receives these callbacks. All paths are relative."""
 
 from __future__ import annotations
+
+import asyncio
+import os
+import re
+import stat
+import tempfile
+import urllib.parse
+import urllib.request
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from pathlib import Path
 from hashlib import sha256
-import asyncio, os, stat, tempfile, urllib.request, urllib.parse, re
+from pathlib import Path
 from typing import Mapping
 
 LIMIT = 32 * 1024 * 1024

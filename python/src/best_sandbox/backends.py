@@ -1,8 +1,19 @@
 """Native host transports. Guest programs receive no host credentials."""
 
 from __future__ import annotations
-import asyncio, base64, contextlib, json, re, shlex, sys, tempfile, uuid, zlib
+
+import asyncio
+import base64
+import contextlib
+import json
+import re
+import shlex
+import sys
+import tempfile
+import uuid
+import zlib
 from pathlib import Path
+from urllib.parse import urlsplit
 
 
 def _runner():
@@ -163,13 +174,14 @@ class MicroVMBackend(SandboxBackend):
     name = "microvm"
 
     def __init__(
-        self, host, *, identity_file=None, port=22, ssh="ssh", volume_mode="sync"
+        self, host, *, identity_file=None, port=None, ssh="ssh", volume_mode="sync"
     ):
-        if (
-            not re.fullmatch("[a-zA-Z0-9][a-zA-Z0-9._@:-]*", host)
-            or not 1 <= port <= 65535
+        if not re.fullmatch("[a-zA-Z0-9][a-zA-Z0-9._@:-]*", host) or (
+            port is not None and (type(port) is not int or not 1 <= port <= 65535)
         ):
             raise ValueError("Invalid SSH destination")
+        if volume_mode not in ("sync", "fuse"):
+            raise ValueError("Invalid volume mode")
         self.host = host
         self.volume_mode = volume_mode
         self._args = [
@@ -181,9 +193,9 @@ class MicroVMBackend(SandboxBackend):
             "StrictHostKeyChecking=yes",
             "-o",
             "ForwardAgent=no",
-            "-p",
-            str(port),
         ]
+        if port is not None:
+            self._args += ["-p", str(port)]
         if identity_file:
             self._args += ["-i", str(identity_file)]
 
@@ -315,6 +327,8 @@ class E2BSandboxBackend(SandboxBackend):
         else:
             if self._slots.locked() and self._idle:
                 await self._discard(next(iter(self._idle)))
+            if self._slots.locked():
+                raise RuntimeError("Instance capacity exhausted")
             await self._slots.acquire()
             allocation = asyncio.create_task(self._allocate())
             try:
@@ -331,6 +345,8 @@ class E2BSandboxBackend(SandboxBackend):
 
         async def run(cfg, dispatch):
             nonlocal usable
+            if not usable:
+                raise RuntimeError("Instance retired")
             result = None
             buffer = ""
 
@@ -410,6 +426,17 @@ class CubeSandboxBackend(E2BSandboxBackend):
         self, template, *, endpoint, sandbox_url=None, volume_mode="fuse", **kwargs
     ):
         super().__init__(template, volume_mode=volume_mode, **kwargs)
+        for value in (endpoint, sandbox_url):
+            parsed = urlsplit(value or "")
+            if (
+                parsed.scheme not in {"https", "http"}
+                or not parsed.hostname
+                or parsed.username is not None
+                or parsed.password is not None
+                or parsed.query
+                or parsed.fragment
+            ):
+                raise ValueError("Expected Cube API and guest endpoints")
         self._options.update(api_url=endpoint, sandbox_url=sandbox_url)
 
 
@@ -434,6 +461,15 @@ def backend_from_config(cfg):
     )
     opts = dict(cfg.get(target, {}))
     if kind in ("cube", "e2b"):
+        if set(opts) - {
+            "template",
+            "api_key_file",
+            "max_instances",
+            "idle_seconds",
+            "volume_mode",
+            *({"endpoint", "sandbox_url"} if kind == "cube" else set()),
+        }:
+            raise ValueError("Unsupported cloud configuration field")
         file = Path(opts.pop("api_key_file"))
         if not file.is_absolute():
             raise ValueError("Expected absolute credential path")

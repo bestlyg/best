@@ -1,19 +1,28 @@
 """Public lifecycle, policy enforcement and versioned volume transactions."""
 
 from __future__ import annotations
-import asyncio, base64, inspect, io, json, re, time, zipfile
+
+import asyncio
+import base64
+import inspect
+import io
+import json
+import re
+import time
+import zipfile
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from typing import Callable, Protocol
 from uuid import uuid4
+
 from .config import SandboxPermissions
 from .volumes import (
+    LIMIT,
+    DirectoryVolume,
     MemoryVolume,
     VolumeCapabilities,
-    LIMIT,
     check,
     digest,
-    DirectoryVolume,
 )
 
 

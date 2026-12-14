@@ -1,0 +1,257 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BestSandbox sandbox",
+  "type": "object",
+  "properties": {
+    "backend": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "local",
+            "macos",
+            "linux",
+            "docker",
+            "cube",
+            "e2b",
+            "agentenv",
+            "microvm"
+          ]
+        },
+        "macos": {
+          "$ref": "#/$defs/native"
+        },
+        "linux": {
+          "$ref": "#/$defs/native"
+        },
+        "docker": {
+          "type": "object",
+          "properties": {
+            "image": {
+              "type": "string",
+              "minLength": 1
+            },
+            "python": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "image"
+          ]
+        },
+        "cube": {
+          "type": "object",
+          "properties": {
+            "template": {
+              "type": "string",
+              "minLength": 1
+            },
+            "api_key_file": {
+              "type": "string",
+              "minLength": 1
+            },
+            "volume_mode": {
+              "type": "string",
+              "enum": [
+                "sync",
+                "fuse"
+              ]
+            },
+            "idle_seconds": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 600
+            },
+            "max_instances": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 128
+            },
+            "endpoint": {
+              "type": "string",
+              "minLength": 1
+            },
+            "sandbox_url": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "template",
+            "api_key_file",
+            "endpoint",
+            "sandbox_url"
+          ]
+        },
+        "e2b": {
+          "type": "object",
+          "properties": {
+            "template": {
+              "type": "string",
+              "minLength": 1
+            },
+            "api_key_file": {
+              "type": "string",
+              "minLength": 1
+            },
+            "volume_mode": {
+              "type": "string",
+              "enum": [
+                "sync",
+                "fuse"
+              ]
+            },
+            "idle_seconds": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 600
+            },
+            "max_instances": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 128
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "template",
+            "api_key_file"
+          ]
+        },
+        "agentenv": {
+          "type": "object",
+          "properties": {
+            "template": {
+              "type": "string",
+              "minLength": 1
+            },
+            "cli": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "template"
+          ]
+        },
+        "microvm": {
+          "type": "object",
+          "properties": {
+            "host": {
+              "type": "string",
+              "minLength": 1
+            },
+            "ssh": {
+              "type": "string",
+              "minLength": 1
+            },
+            "port": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 65535
+            },
+            "identity_file": {
+              "type": "string",
+              "minLength": 1
+            },
+            "volume_mode": {
+              "type": "string",
+              "enum": [
+                "sync",
+                "fuse"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "host"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "default_permissions": {
+      "type": "string",
+      "minLength": 1
+    },
+    "permissions": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "extends": {
+            "type": "string",
+            "minLength": 1
+          },
+          "network": {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "deny",
+                  "allowlist",
+                  "allow"
+                ]
+              },
+              "allowed_domains": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            },
+            "additionalProperties": false
+          },
+          "filesystem": {
+            "type": "object",
+            "properties": {
+              "deny_read": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^/[^/]+(/[^/]+)*$"
+                }
+              },
+              "deny_write": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^/[^/]+(/[^/]+)*$"
+                }
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "native": {
+      "type": "object",
+      "properties": {
+        "volume_mode": {
+          "type": "string",
+          "enum": [
+            "sync",
+            "fuse"
+          ]
+        },
+        "python": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

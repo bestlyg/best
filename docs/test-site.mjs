@@ -23,6 +23,11 @@ try {
       "playground",
     ]) {
       await page.goto(base + path, { waitUntil: "networkidle" });
+      assert.deepEqual(
+        errors,
+        [],
+        path + " resource failures: " + errors.join(", "),
+      );
       await page.locator("h1").first().waitFor();
       assert.ok(
         await page.evaluate(

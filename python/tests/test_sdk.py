@@ -2,10 +2,11 @@ import asyncio
 import io
 import json
 import os
-from pathlib import Path
 import zipfile
-import pytest
+from pathlib import Path
+
 import best_sandbox as b
+import pytest
 
 HERE = Path(__file__).resolve().parents[2] / "contracts"
 pytestmark = pytest.mark.asyncio
@@ -196,7 +197,9 @@ async def test_cloud_protocol(cube):
 
     opts = dict(api_key="fixture", template="guest", idle_seconds=30, provider=provider)
     backend = (
-        b.CubeSandboxBackend(endpoint="https://cube.example", **opts)
+        b.CubeSandboxBackend(
+            endpoint="https://cube.example", sandbox_url="https://guest.example", **opts
+        )
         if cube
         else b.E2BSandboxBackend(**opts)
     )

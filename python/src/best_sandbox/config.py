@@ -1,7 +1,9 @@
 from __future__ import annotations
+
+import tomllib
 from dataclasses import dataclass
 from pathlib import Path
-import tomllib
+
 from .volumes import check
 
 
@@ -141,8 +143,8 @@ class SandboxConfig:
         return self._profiles[key]
 
     def create(self, *, profile=None, **kwargs):
-        from .core import Sandbox
         from .backends import backend_from_config
+        from .core import Sandbox
 
         return Sandbox.create(
             backend=backend_from_config(self.backend),

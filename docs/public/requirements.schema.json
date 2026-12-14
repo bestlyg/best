@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BestSandbox requirements",
+  "type": "object",
+  "properties": {
+    "network": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "deny",
+            "allowlist",
+            "allow"
+          ]
+        },
+        "allowed_domains": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "filesystem": {
+      "type": "object",
+      "properties": {
+        "deny_read": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^/[^/]+(/[^/]+)*$"
+          }
+        },
+        "deny_write": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^/[^/]+(/[^/]+)*$"
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

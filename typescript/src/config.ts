@@ -114,6 +114,31 @@ export class SandboxConfig {
             : process.platform
         : kind;
     const v = config[key] ?? {};
+    const allowed: Record<string, string[]> = {
+      macos: ["volume_mode", "python"],
+      linux: ["volume_mode", "python"],
+      docker: ["image", "python"],
+      cube: [
+        "template",
+        "api_key_file",
+        "volume_mode",
+        "max_instances",
+        "idle_seconds",
+        "endpoint",
+        "sandbox_url",
+      ],
+      e2b: [
+        "template",
+        "api_key_file",
+        "volume_mode",
+        "max_instances",
+        "idle_seconds",
+      ],
+      microvm: ["host", "port", "ssh", "identity_file", "volume_mode"],
+      agentenv: ["template", "cli"],
+    };
+    if (!Object.hasOwn(allowed, key)) throw Error("Unknown backend");
+    keys(v, allowed[key]);
     const local = { volumeMode: v.volume_mode, python: v.python };
     switch (kind) {
       case "local":

@@ -125,7 +125,10 @@ export class DockerSandboxBackend extends Local {
     opts: Pick<LocalOptions, "python"> = {},
   ) {
     super(opts);
-    if (!/^[a-zA-Z0-9][a-zA-Z0-9./_:@-]+$/.test(image))
+    if (
+      typeof image !== "string" ||
+      !/^[a-zA-Z0-9][a-zA-Z0-9./_:@-]+$/.test(image)
+    )
       throw Error("Invalid image");
   }
 }
@@ -151,15 +154,17 @@ export class MicroVMBackend implements SandboxBackend {
       volumeMode?: "sync" | "fuse";
     } = {},
   ) {
-    const { port = 22, ssh = "ssh", identityFile } = opts;
+    const { port, ssh = "ssh", identityFile } = opts;
     if (
+      typeof host !== "string" ||
       !/^[a-zA-Z0-9][a-zA-Z0-9._@:-]*$/.test(host) ||
-      !Number.isInteger(port) ||
-      port < 1 ||
-      port > 65535
+      (port !== undefined &&
+        (!Number.isInteger(port) || port < 1 || port > 65535))
     )
       throw Error("Invalid SSH destination");
     this.volumeMode = opts.volumeMode ?? "sync";
+    if (!["sync", "fuse"].includes(this.volumeMode))
+      throw Error("Invalid volume mode");
     this.argv = [
       ssh,
       "-T",
@@ -169,8 +174,7 @@ export class MicroVMBackend implements SandboxBackend {
       "StrictHostKeyChecking=yes",
       "-o",
       "ForwardAgent=no",
-      "-p",
-      String(port),
+      ...(port !== undefined ? ["-p", String(port)] : []),
       ...(identityFile ? ["-i", identityFile] : []),
       host,
     ];
@@ -197,7 +201,10 @@ export class AgentEnvBackend implements SandboxBackend {
     private template: string,
     private cli = "aenv",
   ) {
-    if (!/^[a-zA-Z0-9][a-zA-Z0-9_./:@-]*$/.test(template))
+    if (
+      typeof template !== "string" ||
+      !/^[a-zA-Z0-9][a-zA-Z0-9_./:@-]*$/.test(template)
+    )
       throw Error("Invalid template");
   }
   private async cmd(args: string[], signal?: AbortSignal) {
@@ -337,7 +344,9 @@ export class E2BSandboxBackend implements SandboxBackend {
   private leased = 0;
   private max: number;
   private ttl: number;
-  constructor(private options: CloudOptions) {
+  readonly #options: CloudOptions;
+  constructor(options: CloudOptions) {
+    this.#options = { ...options };
     this.max = options.maxInstances ?? 4;
     this.ttl = options.idleSeconds ?? 0;
     this.volumeMode = options.volumeMode ?? "sync";
@@ -353,8 +362,8 @@ export class E2BSandboxBackend implements SandboxBackend {
       throw Error("Invalid cloud configuration");
   }
   private async allocate() {
-    const { apiKey, template, provider } = this.options;
-    const cube = this.name === "cube" ? (this.options as CubeOptions) : null;
+    const { apiKey, template, provider } = this.#options;
+    const cube = this.name === "cube" ? (this.#options as CubeOptions) : null;
     const opts = {
       apiKey,
       secure: true,
@@ -498,6 +507,20 @@ export class E2BSandboxBackend implements SandboxBackend {
 export class CubeSandboxBackend extends E2BSandboxBackend {
   override readonly name = "cube";
   constructor(options: CubeOptions) {
-    super({ volumeMode: "fuse", ...options } as CubeOptions);
+    for (const url of [options.endpoint, options.sandboxUrl]) {
+      const value = new URL(url);
+      if (
+        !["https:", "http:"].includes(value.protocol) ||
+        value.username ||
+        value.password ||
+        value.search ||
+        value.hash
+      )
+        throw Error("Invalid Cube endpoint");
+    }
+    super({
+      ...options,
+      volumeMode: options.volumeMode ?? "fuse",
+    } as CubeOptions);
   }
 }
