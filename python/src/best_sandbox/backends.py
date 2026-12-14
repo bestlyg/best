@@ -35,12 +35,11 @@ def _wire(obj):
 
 
 async def _reply(dispatch, frame):
-    try:
+    # Never pass host error text or oversized callback data to guest code.
+    with contextlib.suppress(Exception):
         data = _wire({"value": await dispatch(frame)})
         if len(data) < 4 * 1024 * 1024:
             return data
-    except Exception:
-        pass
     return b'{"error":true}\n'
 
 
@@ -249,10 +248,35 @@ class AgentEnvBackend(SandboxBackend):
             raise RuntimeError("AgentENV command failed")
         return out.decode().strip()
 
-    async def open(self, scope):
+    async def _allocate(self):
         ident = await self._exec("start", self.template, "--detach")
         if not re.fullmatch("[a-zA-Z0-9][a-zA-Z0-9_-]*", ident):
             raise RuntimeError("Missing sandbox ID")
+        return ident
+
+    async def open(self, scope):
+        # Cancelling the CLI after allocation could lose the ID needed for deletion.
+        allocation = asyncio.create_task(self._allocate())
+        try:
+            ident = await asyncio.shield(allocation)
+        except asyncio.CancelledError:
+            with contextlib.suppress(Exception):
+                await self._exec("delete", await allocation)
+            raise
+
+        # Detached starts return before envd is ready. Retry only this read-only
+        # check. Upload and execution must never be replayed on transport failure.
+        try:
+            async with asyncio.timeout(30):
+                while True:
+                    try:
+                        await self._exec("exec", ident, "--", "/bin/true")
+                        break
+                    except RuntimeError:
+                        await asyncio.sleep(0.25)
+        except BaseException:
+            await self._exec("delete", ident)
+            raise
 
         async def run(cfg, dispatch):
             dest = "/tmp/best-" + uuid.uuid4().hex
@@ -294,20 +318,22 @@ class E2BSandboxBackend(SandboxBackend):
         if (
             not template
             or not api_key
+            or type(idle_seconds) is not int
             or not 0 <= idle_seconds <= 600
+            or type(max_instances) is not int
             or not 1 <= max_instances <= 128
         ):
             raise ValueError("Invalid cloud configuration")
         if volume_mode not in ("sync", "fuse"):
             raise ValueError("Invalid volume mode")
         self.volume_mode = volume_mode
-        self._options = dict(
-            template=template,
-            api_key=api_key,
-            secure=True,
-            allow_internet_access=False,
-            timeout=300,
-        )
+        self._options = {
+            "template": template,
+            "api_key": api_key,
+            "secure": True,
+            "allow_internet_access": False,
+            "timeout": 300,
+        }
         self._provider = provider
         self._slots = asyncio.Semaphore(max_instances)
         self._idle = {}
@@ -411,23 +437,27 @@ class E2BSandboxBackend(SandboxBackend):
                 usable = False
                 raise
 
+        async def expire():
+            await asyncio.sleep(self._ttl)
+            await self._discard(key)
+
         async def release():
-            if self._ttl and usable and key not in self._idle:
-                try:
-                    await vm.set_timeout(self._ttl)
-
-                    async def expire():
-                        await asyncio.sleep(self._ttl)
-                        await self._discard(key)
-
-                    self._idle[key] = (vm, asyncio.create_task(expire()))
-                    return
-                except Exception:
-                    pass
+            retained = False
             try:
-                await vm.kill()
+                if self._ttl and usable and key not in self._idle:
+                    # A failed renewal retires the VM. A concurrent release may
+                    # have occupied the identity's slot while we awaited the API.
+                    with contextlib.suppress(Exception):
+                        await vm.set_timeout(self._ttl)
+                        if key not in self._idle:
+                            self._idle[key] = (vm, asyncio.create_task(expire()))
+                            retained = True
             finally:
-                self._slots.release()
+                if not retained:
+                    try:
+                        await vm.kill()
+                    finally:
+                        self._slots.release()
 
         return _Execution(vm.sandbox_id, run, release)
 
@@ -467,7 +497,13 @@ class CubeSandboxBackend(E2BSandboxBackend):
                 or parsed.fragment
             ):
                 raise ValueError("Expected Cube API and guest endpoints")
-        self._options.update(api_url=endpoint, sandbox_url=sandbox_url)
+        # Guest ingress is independent of outbound internet access. Private
+        # ingress is required for Cube to issue a traffic access token.
+        self._options.update(
+            api_url=endpoint,
+            sandbox_url=sandbox_url,
+            network={"allow_public_traffic": False},
+        )
 
 
 def backend_from_config(cfg):

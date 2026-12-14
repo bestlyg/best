@@ -6,6 +6,19 @@ BestSandbox lets an application give a task a private workspace, mount authorize
 
 **Runtime requirements** — Python 3.11+ for the local helper, macOS with Seatbelt or Linux with Bubblewrap. Node requires 22.19+. Use a preloaded Docker image for a container backend. Install fusepy and the platform FUSE runtime for live service mounts. See [backend prerequisites and security boundaries](https://bestlyg.github.io/best-sandbox/backends) before running untrusted input.
 
+## Try this checkout before publication
+
+The integration examples require both SDKs at 0.2.0 or later. Use 0.2.1 or later for private Cube traffic. To test the checked-out version, build from the repository root and use the local packages in a separate environment. The unversioned registry commands below install the latest published versions, which may be older.
+
+```sh
+npm ci --ignore-scripts
+npm run build
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e './python[langchain,dsh,piagent,cloud]'
+npm run examples
+```
+
 ## Python
 
 ```sh

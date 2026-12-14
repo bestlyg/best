@@ -1,11 +1,22 @@
-import { SandboxConfig, Mount, MemoryVolume } from "best-sandbox";
+import { Command, SandboxConfig, Mount, MemoryVolume } from "best-sandbox";
 import assert from "node:assert/strict";
-const cfg = await SandboxConfig.fromFile(process.argv[2]);
+import { parseArgs } from "node:util";
+
+const { positionals, values } = parseArgs({
+  options: { reuse: { type: "boolean" } },
+  allowPositionals: true,
+});
+const cfg = await SandboxConfig.fromFile(positionals[0]);
+// The optional check needs a backend with callbacks and positive idle_seconds.
 const box = await cfg.create({
   mounts: [new Mount("/input", new MemoryVolume({ value: "21" }))],
+  commands: values.reuse
+    ? [new Command("job_label", (scope) => scope.executionId)]
+    : [],
 });
 try {
-  const s = await box.spawn();
+  let instance;
+  const s = await box.spawn({ conversationId: "first", executionId: "one" });
   try {
     assert.equal(s.instanceId, undefined);
     const first = await s.bash("cat input/value > workspace/x");
@@ -13,17 +24,32 @@ try {
     const second = await s.python("print(2*int(open('workspace/x').read()))");
     assert.equal(second.exitCode, 0, second.stderr);
     assert.equal(second.stdout.trim(), "42");
+    if (values.reuse) {
+      instance = s.instanceId;
+      assert.ok(instance);
+      assert.equal((await s.bash("job_label")).stdout, "one");
+    }
   } finally {
     await s.close();
   }
-  const next = await box.spawn();
+  const next = await box.spawn({
+    conversationId: "second",
+    executionId: "two",
+  });
   try {
     assert.equal(next.instanceId, undefined);
     assert.ok(!(await next.listDir("/workspace")).includes("x"));
+    if (values.reuse) {
+      // Check the guest view and the new callback scope on the same VM.
+      const result = await next.bash("test ! -e workspace/x && job_label");
+      assert.equal(result.exitCode, 0, result.stderr);
+      assert.equal(result.stdout, "two");
+      assert.equal(next.instanceId, instance);
+    }
   } finally {
     await next.close();
   }
-  console.log(box.backend.name, "ok");
 } finally {
   await box.close();
 }
+console.log(box.backend.name, values.reuse ? "reuse ok" : "ok");

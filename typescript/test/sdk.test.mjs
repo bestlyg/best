@@ -258,3 +258,74 @@ for (const kind of ["agentenv", "microvm"])
     await s.close();
     assert.ok(await stat(join(dir, "ok")));
   });
+test("cancel AgentENV readiness without uploading or losing the VM", async (t) => {
+  const dir = await temp(t);
+  const cli = join(dir, "guest");
+  await copyFile(join(fixtures, "guest.py"), cli);
+  await chmod(cli, 0o700);
+  await writeFile(join(dir, "cold"), "");
+  const ac = new AbortController();
+  const backend = new b.AgentEnvBackend("example", cli);
+  const opening = assert.rejects(backend.open({}, ac.signal), {
+    name: "AbortError",
+  });
+  try {
+    const deadline = AbortSignal.timeout(5000);
+    while (!(await stat(join(dir, "checking")).catch(() => false))) {
+      deadline.throwIfAborted();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+  } finally {
+    ac.abort();
+    await opening;
+  }
+  assert.ok(await stat(join(dir, "ok")));
+  await assert.rejects(stat(join(dir, "request")), { code: "ENOENT" });
+});
+test("Linux defaults to FUSE with or without an explicit config", async () => {
+  const cfg = new b.SandboxConfig({ backend: { type: "linux" } });
+  assert.equal((await cfg.backend()).volumeMode, "fuse");
+  assert.equal(new b.LinuxSandboxBackend().volumeMode, "fuse");
+  assert.equal(
+    new b.LinuxSandboxBackend({ volumeMode: "sync" }).volumeMode,
+    "sync",
+  );
+});
+test("concurrent pool release keeps one idle VM and deletes the other", async () => {
+  const killed = [];
+  let created = 0;
+  const opts = {
+    apiKey: "fixture",
+    template: "guest",
+    provider: async () => {
+      const sandboxId = String(++created);
+      return {
+        sandboxId,
+        async setTimeout() {
+          await Promise.resolve();
+        },
+        async kill() {
+          killed.push(sandboxId);
+        },
+      };
+    },
+  };
+  const backend = new b.E2BSandboxBackend({
+    ...opts,
+    idleSeconds: 30,
+    maxInstances: 2,
+  });
+  const box = b.Sandbox.create({ backend });
+  try {
+    const sessions = await Promise.all([
+      box.spawn({ deferCompute: false }),
+      box.spawn({ deferCompute: false }),
+    ]);
+    await Promise.all(sessions.map((s) => s.close()));
+    assert.equal(killed.length, 1);
+  } finally {
+    await box.close();
+  }
+  assert.deepEqual(killed.sort(), ["1", "2"]);
+  assert.throws(() => new b.E2BSandboxBackend({ ...opts, idleSeconds: 0.5 }));
+});

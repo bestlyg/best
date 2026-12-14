@@ -10,11 +10,17 @@ args = sys.argv[1:]
 if args[0] == "start":
     assert args == ["start", "example", "--detach"]
     print("fixture-id")
+elif args == ["exec", "fixture-id", "--", "/bin/true"]:
+    (base / "checking").touch()
+    if (base / "cold").exists():
+        sys.exit(1)
 elif args[0] == "upload":
+    assert (base / "checking").exists()
     assert args[1] == "fixture-id" and args[3].startswith("/tmp/best-")
     (base / "request").write_bytes(Path(args[2]).read_bytes())
 elif args[0] == "delete":
-    assert args == ["delete", "fixture-id"] and (base / "request").exists()
+    assert args == ["delete", "fixture-id"]
+    assert (base / "request").exists() != (base / "cold").exists()
     (base / "ok").touch()
 else:
     if args[0] == "exec":

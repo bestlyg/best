@@ -26,7 +26,14 @@ elif args[0] == "start":
     assert args == ["start", "example", "--detach"]
     (base / "guest").mkdir()
     print("fixture-id")
+elif args == ["exec", "fixture-id", "--", "/bin/true"]:
+    # The first readiness check races a cold start. No payload may be sent yet.
+    assert not any((base / "guest").iterdir())
+    if not (base / "ready").exists():
+        (base / "ready").touch()
+        sys.exit(1)
 elif args[0] == "upload":
+    assert (base / "ready").exists()
     assert args[1] == "fixture-id"
     assert re.fullmatch("/tmp/best-[0-9a-f]{32}", args[3])
     shutil.copyfile(args[2], base / "guest" / Path(args[3]).name)

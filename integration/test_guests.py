@@ -43,5 +43,5 @@ def test_guest_probe(tmp_path, kind, language):
     assert (tmp_path / "events").read_text().splitlines() == (
         ["-T", "-T"]
         if kind == "microvm"
-        else ["start", "upload", "exec", "upload", "exec", "delete"]
+        else ["start", "exec", "exec", "upload", "exec", "upload", "exec", "delete"]
     )

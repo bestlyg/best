@@ -78,7 +78,7 @@ async def test_custom_backend_events_and_cancel():
         async def run(self, frame, dispatch):
             if frame["code"] == "slow":
                 await asyncio.sleep(10)
-            return dict(exitCode=0, stdout="ok")
+            return {"exitCode": 0, "stdout": "ok"}
 
         async def close(self):
             events.append({"op": "release"})
@@ -195,7 +195,12 @@ async def test_cloud_protocol(cube):
         vm.commands = vm
         return vm
 
-    opts = dict(api_key="fixture", template="guest", idle_seconds=30, provider=provider)
+    opts = {
+        "api_key": "fixture",
+        "template": "guest",
+        "idle_seconds": 30,
+        "provider": provider,
+    }
     backend = (
         b.CubeSandboxBackend(
             endpoint="https://cube.example", sandbox_url="https://guest.example", **opts
@@ -226,3 +231,68 @@ async def test_remote_cli(kind, tmp_path):
     async with b.Sandbox.create(backend=backend).spawn() as session:
         assert (await session.python("print(7)")).stdout == "7\n"
     assert (tmp_path / "ok").exists()
+
+
+async def test_cancel_agentenv_readiness(tmp_path):
+    cli = tmp_path / "guest"
+    cli.write_text((HERE / "guest.py").read_text())
+    cli.chmod(0o700)
+    (tmp_path / "cold").touch()
+    backend = b.AgentEnvBackend("example", cli=str(cli))
+    opening = asyncio.create_task(backend.open(None))
+    try:
+        async with asyncio.timeout(5):
+            while not (tmp_path / "checking").exists():
+                await asyncio.sleep(0.02)
+    finally:
+        opening.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await opening
+    assert (tmp_path / "ok").exists()
+    assert not (tmp_path / "request").exists()
+
+
+async def test_linux_defaults():
+    cfg = b.SandboxConfig({"backend": {"type": "linux"}})
+    assert cfg.create().backend.volume_mode == "fuse"
+    assert b.LinuxSandboxBackend(volume_mode="sync").volume_mode == "sync"
+
+
+async def test_concurrent_pool_release():
+    killed = []
+    created = 0
+
+    class VM:
+        def __init__(self, identifier):
+            self.sandbox_id = identifier
+
+        async def set_timeout(self, _):
+            await asyncio.sleep(0)  # Let both releases observe the empty cache.
+
+        async def kill(self):
+            killed.append(self.sandbox_id)
+
+    async def allocate(**_):
+        nonlocal created
+        created += 1
+        return VM(str(created))
+
+    opts = {"template": "guest", "api_key": "fixture", "provider": allocate}
+    backend = b.E2BSandboxBackend(**opts, idle_seconds=30, max_instances=2)
+    box = b.Sandbox.create(backend=backend)
+    both_open = asyncio.Barrier(2)
+
+    async def session():
+        async with box.spawn(defer_compute=False):
+            await both_open.wait()
+
+    try:
+        await asyncio.gather(session(), session())
+        assert len(killed) == 1
+    finally:
+        await box.close()
+    assert sorted(killed) == ["1", "2"]
+    with pytest.raises(ValueError):
+        b.E2BSandboxBackend(**opts, idle_seconds=0.5)
+    with pytest.raises(ValueError):
+        b.E2BSandboxBackend(**opts, max_instances=True)

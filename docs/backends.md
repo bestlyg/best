@@ -84,9 +84,9 @@ const cloud = new E2BSandboxBackend({template, apiKey: key})
 ```
 :::
 
-`endpoint` 是控制面，`sandboxUrl` 是已认证的来宾入口。Cube 为来宾请求附加流量令牌，同时保留 E2B 的实例 ID、端口和来宾认证头。控制面返回缺少流量令牌的实例时，SDK 在执行脚本之前尝试销毁该实例。使用 Python 接入 Cube 时请使用包含此修复的 0.2.1 或更高版本。TypeScript 通过短生命周期的本地回环转发器隔离来宾请求头。控制密钥仅由受信客户端持有。配置禁止来自模型输入。生产部署使用 TLS。
+`endpoint` 是控制面，`sandboxUrl` 是已认证的来宾入口。创建 Cube 实例时，SDK 同时禁用互联网出站和公开入站。后者通过 `network.allowPublicTraffic = false` 请求私有入口，控制面据此签发流量令牌。来宾请求附加该令牌，同时保留 E2B 的实例 ID、端口和来宾认证头。控制面返回缺少流量令牌的实例时，SDK 在执行脚本之前尝试销毁该实例。两个 SDK 接入 Cube 时均应使用 0.2.1 或更高版本。TypeScript 通过短生命周期的本地回环转发器隔离来宾请求头。控制密钥仅由受信客户端持有。配置禁止来自模型输入。生产部署使用 TLS。
 
-默认按需申请实例，会话释放时销毁。`idleSeconds` 可以配置 0–600 秒的同身份空闲保留。池在 Backend 对象内部维护，不跨进程共享。单个实例独占执行，按次重建文件视图。宿主退出前关闭所有会话并调用 `box.close()`。容量用尽时应由应用控制并发。不要在不同安全域之间复用一个 Backend。
+默认按需申请实例，会话释放时销毁。`idleSeconds` 可以配置 0–600 秒的同身份空闲保留。池在 Backend 对象内部维护，不跨进程共享。单个实例独占执行，按次重建文件视图。同一身份最多保留一台空闲 VM，并发关闭时会销毁多余实例。可用[复用探针](./testing#核对云端实例复用)验证配置。宿主退出前关闭所有会话并调用 `box.close()`。容量用尽时应由应用控制并发。不要在不同安全域之间复用一个 Backend。
 
 ## MicroVM
 
@@ -105,7 +105,9 @@ const backend = new MicroVMBackend("sandbox-vm")
 
 ## AgentENV
 
-此处针对 [kvcache-ai/AgentENV](https://github.com/kvcache-ai/AgentENV) 的 `aenv` CLI。先在受信宿主完成登录和模板配置。SDK 使用 `start --detach` 获取实例 ID，通过 `upload` 传递临时输入，调用 `exec` 执行来宾程序，最后用 `delete` 释放本次创建的实例。CLI 的 exec 通道未提供交互式 stdin，因此当前支持同步卷与宿主侧 Service，不提供 FUSE 和脚本回调。
+此处针对 [kvcache-ai/AgentENV](https://github.com/kvcache-ai/AgentENV) 的 `aenv` CLI。适配器按 [v0.2.3 的命令定义](https://github.com/kvcache-ai/AgentENV/tree/v0.2.3/crates/aenv/src/commands) 实现。按照官方说明安装 CLI 并执行 `aenv auth`，PyPI 上的同名 `aenv` 属于另一个项目。模板应提供 `/bin/true`、`/bin/sh`、Bash、Python 和 Bubblewrap。
+
+SDK 使用 `start --detach` 获取实例 ID。此时来宾服务可能尚未就绪，SDK 通过 `exec <id> -- /bin/true` 等待，最多 30 秒，调用方的超时也会生效。随后用 `upload` 传递临时输入，调用 `exec` 执行来宾程序，最后用 `delete` 释放本次创建的实例。只有就绪检查会重试，上传和用户脚本都只执行一次。CLI 的 exec 通道未提供交互式 stdin，因此当前支持同步卷与宿主侧 Service，不提供 FUSE 和脚本回调。
 
 ::: code-group
 ```python [Python]

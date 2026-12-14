@@ -58,7 +58,8 @@ class LocalEnvd(rpc.Process):
 
 
 class ControlPlane:
-    def __init__(self, missing):
+    def __init__(self, kind, missing):
+        self.kind = kind
         self.missing = missing
         self.calls = []
         self.guest = rpc.ProcessASGIApplication(LocalEnvd())
@@ -75,6 +76,9 @@ class ControlPlane:
                 params["templateID"] == "fixture"
                 and params["allow_internet_access"] is False
             )
+            if self.kind == "cube":
+                # Cube only issues its guest traffic token for private ingress.
+                assert params.get("network", {}).get("allowPublicTraffic") is False
             response = JSONResponse(
                 {
                     "templateID": "fixture",
@@ -153,7 +157,7 @@ async def run_python(kind, endpoint, missing):
     "kind,missing", [("e2b", False), ("cube", False), ("cube", True)]
 )
 async def test_cloud_wire(monkeypatch, language, kind, missing):
-    app = ControlPlane(missing)
+    app = ControlPlane(kind, missing)
     async with loopback(app) as endpoint:
         for key in ("E2B_API_URL", "E2B_SANDBOX_URL"):
             monkeypatch.setenv(key, endpoint)

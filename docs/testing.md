@@ -51,9 +51,9 @@ npm test
 | `test_cloud.py` | macOS 或 Linux | 两种语言各运行 E2B、Cube、Cube 无流量令牌三个场景 |
 | `test_guests.py` | 安装 Bubblewrap 的 Linux | 两种语言各运行 MicroVM 和 AgentENV 两个场景 |
 
-云端协议测试使用官方 E2B 客户端和只监听本机的测试服务。控制面处理创建、续期和删除请求。来宾端模拟进程 RPC，将一条命令回调拆成两段输出，再检查 SDK 是否回传宿主执行结果。控制密钥只允许出现在控制面。Cube 请求必须同时携带实例路由信息、来宾认证和流量令牌。实例分配成功却没有收到流量令牌时，测试要求 SDK 跳过执行并释放实例。
+云端协议测试使用官方 E2B 客户端和只监听本机的测试服务。控制面处理创建、续期和删除请求。来宾端模拟进程 RPC，将一条命令回调拆成两段输出，再检查 SDK 是否回传宿主执行结果。测试会检查创建实例时已禁用互联网出站，Cube 还必须关闭公开入站。控制密钥只允许出现在控制面。Cube 请求必须同时携带实例路由信息、来宾认证和流量令牌。实例分配成功却没有收到流量令牌时，测试要求 SDK 跳过执行并释放实例。
 
-Linux 来宾测试替换 SSH 和 AgentENV 的传输命令。SDK 发送的压缩运行时在本机 Linux 用户空间启动 Bubblewrap，执行真实的 Bash 和 Python 脚本。测试验证工作区写回、新会话隔离和上传临时文件清理。它无法验证远程登录、服务配额和 VM 调度。
+Linux 来宾测试替换 SSH 和 AgentENV 的传输命令。SDK 发送的压缩运行时在本机 Linux 用户空间启动 Bubblewrap，执行真实的 Bash 和 Python 脚本。测试验证工作区写回、新会话隔离和上传临时文件清理。AgentENV 测试让首次就绪检查返回失败，随后检查上传与执行次数。单元测试另行覆盖等候就绪期间的取消和实例删除。这组模拟测试无法验证远程登录、服务配额和 VM 调度。
 
 ## 在指定后端运行
 
@@ -65,6 +65,27 @@ node examples/probe.mjs contracts/base.toml
 ```
 
 预期在默认主机输出 `macos ok` 或 `linux ok`。探针从输入卷读取数字，执行 Bash 和 Python，并校验跨命令计算结果。使用真实远程配置时，需要看到相应后端名称并确认实例已回收。协议测试不证明远程环境可用。
+
+### 核对云端实例复用
+
+在私有 Cube 或 E2B 配置中设置 `idle_seconds = 30` 和 `max_instances = 1`，选择模板支持的 `volume_mode`。保持脚本命令回调可用。传入受信配置文件，避免提交密钥或内部地址。
+
+```sh
+python examples/probe.py /path/to/cloud.toml --reuse
+node examples/probe.mjs /path/to/cloud.toml --reuse
+```
+
+以 Cube 为例，成功时两条命令分别输出 `cube reuse ok`。探针先在第一个会话写入文件并完成计算，然后切换会话，验证实例 ID 相同、新来宾工作区中不存在旧文件，并且宿主回调读取到了第二次执行的 ID。两次会话都会显式关闭，随后关闭 Backend。请通过控制面独立核对实例是否销毁。若服务端未返回流量令牌，请核对模板和私有入口配置，保留来宾认证与 TLS 校验。
+
+### 本版验证范围
+
+| 环境 | 两个 SDK 的验证结果 |
+|---|---|
+| macOS、Linux、Docker | 实际运行命令。macOS 与 Linux 还验证了 FUSE 挂载 |
+| Cube | 在真实 VM 上分别测试 sync 与 FUSE，覆盖按次销毁和同身份复用。另用两台 VM 同时结束会话，控制面显示只保留一台，后续会话复用了该实例，关闭后活跃实例数回到零 |
+| MicroVM | 通过 OpenSSH 在已启动的 Linux 环境中运行 Bubblewrap。未测试特定虚拟化平台的创建或销毁 |
+| E2B 公有云 | 真实客户端连接本机协议服务，未向公有云申请实例 |
+| AgentENV | 核对官方 CLI 参数并模拟传输，在 Linux 上运行真实来宾程序。未连接独立的 AgentENV 服务 |
 
 ## 构建文档与发行包
 
@@ -78,5 +99,20 @@ npm pack -w best-sandbox --pack-destination dist
 ```
 
 站点基路径为 `/best-sandbox/`。静态产物位于 `docs/.vitepress/dist`。将仓库的 Pages 来源设为 GitHub Actions，然后运行 `docs.yml`。文档部署和包发布分别触发。发布前应在干净环境安装 wheel 和 npm tarball 并运行快速示例。
+
+### 使用本地发行包
+
+在仓库外的新项目中安装这两个产物。将下面的路径换成构建目录的绝对路径。这一步只在本机安装，包管理器仍需获取缺少的依赖。
+
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install '/path/to/dist/best_sandbox-0.2.1-py3-none-any.whl[langchain,dsh,piagent,cloud]'
+npm install /path/to/dist/best-sandbox-0.2.1.tgz
+```
+
+Node 的各框架是可选依赖，按[框架接入](./harness)安装相应 peer 依赖。运行云端探针还需安装 `e2b@2.67.1`。独立项目可先运行 [快速示例](./guide#生成一份报告)，再接入实际服务。
+
+### 手动发布
 
 两个包各有独立的手动发布流程。配置 Trusted Publishing 时使用仓库 `bestlyg/best-sandbox`，PyPI 绑定 `publish-pypi.yml` 与 `pypi` 环境，npm 绑定 `publish-npm.yml` 与 `npm` 环境。先确认待发布版本号未被占用，发布后重新从对应注册表安装并验证。

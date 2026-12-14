@@ -1,5 +1,6 @@
 import { spawn, execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { setTimeout as delay } from "node:timers/promises";
 import { readFileSync, promises as fs } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -116,7 +117,7 @@ export class MacOSSandboxBackend extends Local {
 export class LinuxSandboxBackend extends Local {
   readonly name = "linux";
   constructor(opts: LocalOptions = {}) {
-    super({ volumeMode: "fuse", ...opts });
+    super({ ...opts, volumeMode: opts.volumeMode ?? "fuse" });
   }
 }
 /** Use a preloaded local container image with no network or host command callbacks. */
@@ -223,9 +224,29 @@ export class AgentEnvBackend implements SandboxBackend {
     return stdout.trim();
   }
   async open(scope: SessionScope, signal: AbortSignal): Promise<Execution> {
-    const vm = await this.cmd(["start", this.template, "--detach"], signal);
+    signal.throwIfAborted();
+    // Finish allocation even on cancellation so we retain the ID for deletion.
+    const vm = await this.cmd(["start", this.template, "--detach"]);
     if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(vm))
       throw Error("Missing sandbox ID");
+    // Detached starts may race envd. Never retry uploads or user commands.
+    const ready = AbortSignal.any([signal, AbortSignal.timeout(30000)]);
+    try {
+      for (;;) {
+        ready.throwIfAborted();
+        try {
+          await this.cmd(["exec", vm, "--", "/bin/true"], ready);
+          break;
+        } catch {
+          ready.throwIfAborted();
+          await delay(250, undefined, { signal: ready });
+        }
+      }
+      ready.throwIfAborted();
+    } catch (error) {
+      await this.cmd(["delete", vm]);
+      throw error;
+    }
     return {
       instanceId: vm,
       run: async (cfg, _, signal) => {
@@ -360,7 +381,9 @@ export class E2BSandboxBackend implements SandboxBackend {
     if (
       !options.apiKey ||
       !options.template ||
-      !(this.ttl >= 0 && this.ttl <= 600) ||
+      !Number.isInteger(this.ttl) ||
+      this.ttl < 0 ||
+      this.ttl > 600 ||
       !Number.isInteger(this.max) ||
       this.max < 1 ||
       this.max > 128 ||
@@ -376,7 +399,14 @@ export class E2BSandboxBackend implements SandboxBackend {
       secure: true,
       allowInternetAccess: false,
       timeoutMs: 300000,
-      ...(cube ? { apiUrl: cube.endpoint, sandboxUrl: cube.sandboxUrl } : {}),
+      // Cube issues a traffic token only for private guest ingress.
+      ...(cube
+        ? {
+            apiUrl: cube.endpoint,
+            sandboxUrl: cube.sandboxUrl,
+            network: { allowPublicTraffic: false },
+          }
+        : {}),
     };
     if (provider) return provider({ ...opts, template });
     const { Sandbox } = await import("e2b");
@@ -481,12 +511,17 @@ export class E2BSandboxBackend implements SandboxBackend {
         if (this.ttl && usable && !this.idle.has(key)) {
           try {
             await vm.setTimeout(this.ttl * 1000);
-            const timer = setTimeout(() => {
-              void this.discard(key).catch(() => {});
-            }, this.ttl * 1000).unref();
-            this.idle.set(key, { vm, timer });
-            return;
-          } catch {}
+            // Another session can fill this identity's slot during renewal.
+            if (!this.idle.has(key)) {
+              const timer = setTimeout(() => {
+                void this.discard(key).catch(() => {});
+              }, this.ttl * 1000).unref();
+              this.idle.set(key, { vm, timer });
+              return;
+            }
+          } catch {
+            // Failed renewals follow the same disposal path as surplus VMs.
+          }
         }
         try {
           await vm.kill();
