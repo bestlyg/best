@@ -6,7 +6,7 @@ BestSandbox lets an application give a task a private workspace, mount authorize
 
 **Runtime requirements** — Python 3.11+ for the local helper, macOS with Seatbelt or Linux with Bubblewrap. Node requires 22.19+. Use a preloaded Docker image for a container backend. Install fusepy and the platform FUSE runtime for live service mounts. See [backend prerequisites and security boundaries](https://bestlyg.github.io/best-sandbox/backends) before running untrusted input.
 
-## Try this checkout before publication
+## Try the source checkout
 
 The integration examples require both SDKs at 0.2.0 or later. Use 0.2.1 or later for private Cube traffic. To test the checked-out version, build from the repository root and use the local packages in a separate environment. The unversioned registry commands below install the latest published versions, which may be older.
 
@@ -18,6 +18,8 @@ source .venv/bin/activate
 python -m pip install -e './python[langchain,dsh,piagent,cloud]'
 npm run examples
 ```
+
+For a Python-only installation from a source checkout, use `python -m pip install ./python`. No Node build step is required. To verify local distributions without publishing them, run `python scripts/check_packages.py dist/*.whl dist/*.tar.gz dist/*.tgz` after building both packages.
 
 ## Python
 
@@ -124,6 +126,6 @@ npm run examples
 npm run docs:dev
 ```
 
-`npm run prepare:runtime` copies the standalone worker into both package trees for builds. Run `npm run docs:build` to generate the static site. The integration suite uses the official E2B clients against a local test service. On Linux it also runs guest workers with Bubblewrap through simulated SSH and AgentENV transports. Integration switches and the shared test fixtures are documented in [the guide](https://bestlyg.github.io/best-sandbox/testing).
+Python builds include the worker directly from `python/src/best_sandbox/_runtime/runner.py`. The TypeScript build copies the same file into the Node package. Running `npm pack -w best-sandbox` after `npm ci` compiles the package automatically. Run `npm run docs:build` to generate the static site and a self-contained documentation ZIP. Open the ZIP with `python3 dist/best-sandbox-docs-0.2.1.zip` to use the guide and Playground offline. The integration suite uses the official E2B clients against a local test service. On Linux it also runs guest workers with Bubblewrap through simulated SSH and AgentENV transports. Integration switches and the shared test fixtures are documented in [the guide](https://bestlyg.github.io/best-sandbox/testing).
 
 This is an early release. Local implementations constrain filesystem and network access. They do not provide VM-level protection, hard quotas across every backend, or transactional multi-file updates. Review [SECURITY.md](https://github.com/bestlyg/best-sandbox/blob/main/SECURITY.md).

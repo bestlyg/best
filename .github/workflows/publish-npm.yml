@@ -14,6 +14,13 @@ jobs:
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org/
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - run: npm ci --ignore-scripts
-      - run: npm run build
-      - run: npm publish -w best-sandbox --access public --provenance
+      - name: Pack and verify the exact tarball to publish
+        run: |
+          mkdir -p dist
+          npm pack -w best-sandbox --pack-destination dist
+          python scripts/check_packages.py dist/*.tgz
+      - run: npm publish ./dist/*.tgz --access public --provenance

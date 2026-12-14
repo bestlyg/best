@@ -11,4 +11,3 @@ dist/
 .env*
 coverage/
 typescript/runtime/
-python/src/best_sandbox/_runtime/

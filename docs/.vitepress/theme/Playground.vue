@@ -24,7 +24,9 @@ const active = ref(0),
   selected = ref("stock.csv"),
   body = ref(seed),
   busy = ref(false);
-const script = ref("cat stock.csv\nsum stock.csv > total.txt\ncat total.txt");
+const bundled = import.meta.env.PROD;
+const initialScript = "cat stock.csv\nsum stock.csv > total.txt\ncat total.txt";
+const script = ref(initialScript);
 const out = ref<{ text: string; failed: boolean }[]>([]);
 const trace = ref<string[]>([]);
 const lang = ref("Python");
@@ -103,11 +105,14 @@ async function save(name: string, content: string) {
   selected.value = name;
 }
 async function run() {
+  if (busy.value) return;
   busy.value = true;
   out.value = [];
   trace.value = ["session.open  " + (active.value ? "B" : "A")];
   try {
-    for (const line of script.value.trim().split("\n").slice(0, 24)) {
+    const lines = script.value.trim().split("\n");
+    if (lines.length > 24) throw Error("一次最多运行 24 行指令");
+    for (const line of lines) {
       const cmd = line.trim();
       if (!cmd) continue;
       log("❯ " + cmd);
@@ -144,6 +149,7 @@ async function run() {
 async function reset() {
   spaces = [create(), create()];
   locked.value = false;
+  script.value = initialScript;
   await switchTo(0);
 }
 </script>
@@ -219,6 +225,11 @@ async function reset() {
       演示在浏览器内使用 SDK 的 MemoryVolume 和
       SandboxPermissions。指令由页面解析，仅支持上面列出的四种操作。数据只存于当前页面，不会启动系统
       Shell 或连接云服务。
+      <template v-if="bundled">
+        <a :href="withBase('/best-sandbox-docs.zip')" download>下载离线版</a>
+        后，直接运行
+        <code>python3 best-sandbox-docs.zip</code> 即可打开整套文档。
+      </template>
     </p>
     <div class="bar">
       <h2>在本地执行等价示例</h2>

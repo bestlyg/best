@@ -19,9 +19,13 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - run: npm ci --ignore-scripts
       - uses: actions/configure-pages@v5
       - run: npm run docs:build
+      - run: npm run docs:test
       - uses: actions/upload-pages-artifact@v3
         with:
           path: docs/.vitepress/dist

@@ -17,10 +17,8 @@ from urllib.parse import urlsplit
 
 
 def _runner():
-    p = Path(__file__).with_name("_runtime") / "runner.py"
-    if not p.exists():
-        p = Path(__file__).resolve().parents[3] / "runtime/runner.py"
-    return p
+    # The helper travels with the package, including direct Python-only builds.
+    return Path(__file__).with_name("_runtime") / "runner.py"
 
 
 def _guest():

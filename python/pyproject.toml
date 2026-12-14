@@ -23,9 +23,6 @@ piagent = ["pi-agent-core==0.1.1"]
 Repository = "https://github.com/bestlyg/best-sandbox"
 Documentation = "https://bestlyg.github.io/best-sandbox/"
 
-[tool.hatch.build]
-artifacts = ["src/best_sandbox/_runtime/*.py"]
-
 [tool.hatch.build.targets.wheel]
 packages = ["src/best_sandbox"]
 
