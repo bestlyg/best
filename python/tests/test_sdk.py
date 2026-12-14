@@ -1,0 +1,225 @@
+import asyncio
+import io
+import json
+import os
+from pathlib import Path
+import zipfile
+import pytest
+import best_sandbox as b
+
+HERE = Path(__file__).resolve().parents[2] / "contracts"
+pytestmark = pytest.mark.asyncio
+
+
+async def test_contract():
+    for fixture in json.loads((HERE / "identity.json").read_text()):
+        tenant, user, project, version = fixture["identity"]
+        key = b.SandboxStorage(
+            b.SandboxIdentity(user, project, version, tenant), "c", "e"
+        ).root
+        assert key == "sandboxes/" + fixture["key"]
+    config = b.SandboxConfig.from_file(
+        HERE / "base.toml", requirements=HERE / "requirements.toml"
+    )
+    permissions = config.permissions("reports")
+    assert permissions.denies("/workspace/private")
+    assert all(
+        permissions.denies("/workspace/" + k, True) for k in ["locked", "managed"]
+    )
+    with pytest.raises(PermissionError):
+        b.SandboxConfig.from_files([HERE / "base.toml"] * 2)
+    with pytest.raises(ValueError):
+        b.SandboxConfig({"permissions": {"a": {"extends": "a"}}})
+    async with config.create(profile="reports").spawn() as s:
+        with pytest.raises(PermissionError):
+            await s.write_file("/workspace/managed", "x")
+
+
+async def test_memory_and_storage(tmp_path):
+    volume = b.DirectoryVolume(tmp_path, capabilities=b.VolumeCapabilities.read_write())
+    box = b.Sandbox.create(services={"sum": lambda scope, args: sum(args)})
+    async with (
+        box.spawn("c", mounts=[b.Mount("/workspace", volume)]) as a,
+        box.spawn("c") as other,
+    ):
+        assert a.sandbox_id != other.sandbox_id
+        await a.mkdir("/workspace/output")
+        await a.write_file("/workspace/output/试.txt", "test")
+        assert not await other.listdir("/workspace")
+        assert await a.call("sum", [1, 2]) == 3
+        assert (
+            zipfile.ZipFile(io.BytesIO(await a.archive())).read("output/试.txt")
+            == b"test"
+        )
+        with pytest.raises(FileExistsError):
+            await a.write_file("/workspace/output/试.txt", "x", exclusive=True)
+        with pytest.raises(ValueError):
+            await other.read_file("/workspace/../data")
+    assert not box.list()
+    with pytest.raises(RuntimeError):
+        await a.read_file("/workspace/output/试.txt")
+    async with box.spawn("c", mounts=[b.Mount("/workspace", volume)]) as c:
+        assert await c.read_file("/workspace/output/试.txt") == "test"
+
+
+async def test_custom_backend_events_and_cancel():
+    events = []
+
+    class Log:
+        def info(self, message):
+            events.append(json.loads(message))
+
+    class Observer:
+        def record(self, event):
+            raise ValueError()
+
+    class Handle:
+        async def run(self, frame, dispatch):
+            if frame["code"] == "slow":
+                await asyncio.sleep(10)
+            return dict(exitCode=0, stdout="ok")
+
+        async def close(self):
+            events.append({"op": "release"})
+
+    async def open_backend(scope):
+        return Handle()
+
+    box = b.Sandbox.create(
+        backend=b.CustomBackend(open_backend), plugins=[Observer()], logger=Log()
+    )
+    async with box.spawn() as s:
+        job = asyncio.create_task(s.bash("slow", call_id="x"))
+        await asyncio.sleep(0.01)
+        assert await s.cancel("x")
+        with pytest.raises(asyncio.CancelledError):
+            await job
+        assert (await s.python("secret input")).stdout == "ok"
+    assert [e["op"] for e in events][-2:] == ["release", "session.close"]
+    assert "secret input" not in str(events)
+
+
+async def test_native():
+    commands = [
+        b.Command("say_hi", lambda scope, args: scope.execution_id + " " + args[0])
+    ]
+    box = b.Sandbox.create(
+        backend=b.local_backend(volume_mode="sync"), commands=commands
+    )
+    async with box.spawn(
+        execution_id="turn", commands=[b.Command("day_name", lambda *_: "Monday")]
+    ) as s:
+        r = await s.bash("say_hi Ada > workspace/msg && day_name")
+        assert r.exit_code == 0 and r.stdout == "Monday", r
+        assert (
+            await s.python("print(open('workspace/msg').read())")
+        ).stdout.strip() == "turn Ada"
+        assert (await s.bash("echo lost > workspace/msg; exit 9")).exit_code == 9
+        assert await s.read_file("/workspace/msg") == "turn Ada"
+        assert (await s.bash("sleep 3", timeout=0.4)).timed_out
+        assert (await s.bash("echo after")).stdout == "after\n"
+
+
+async def test_native_permissions_and_conflict(tmp_path):
+    secret = tmp_path / "private"
+    secret.write_text("private data")
+    mem = b.MemoryVolume({"test": "v1"}, capabilities=b.VolumeCapabilities(write=True))
+
+    async def replace(*args):
+        await mem.commit("test", b"v2", version=(await mem.stat("test")).version)
+        return ""
+
+    box = b.Sandbox.create(
+        backend=b.local_backend(volume_mode="sync"),
+        mounts=[b.Mount("/source", mem)],
+        commands=[b.Command("change_version", replace)],
+    )
+    async with box.spawn() as s:
+        assert (await s.bash("cat " + str(secret))).exit_code != 0
+        with pytest.raises(FileExistsError):
+            await s.bash("change_version && echo fail > source/test")
+        assert await s.read_file("/source/test") == "v2"
+        with pytest.raises(PermissionError):
+            await s.write_file("/source/new", "x")
+        with pytest.raises(PermissionError):
+            await s.bash("echo fail > source/new")
+
+
+@pytest.mark.parametrize("mode", ["docker", "fuse"])
+async def test_optional(mode):
+    if not os.environ.get("BEST_TEST_" + mode.upper()):
+        pytest.skip("Opt-in integration")
+    backend = (
+        b.DockerSandboxBackend("python:3.12-slim")
+        if mode == "docker"
+        else b.local_backend(volume_mode="fuse")
+    )
+    async with b.Sandbox.create(
+        backend=backend, mounts=[b.Mount("/source", b.MemoryVolume({"file": "123"}))]
+    ).spawn() as s:
+        r = await s.bash("cat source/file > workspace/x")
+        assert r.exit_code == 0, r
+        assert await s.read_file("/workspace/x") == "123"
+
+
+@pytest.mark.parametrize("cube", [True, False])
+async def test_cloud_protocol(cube):
+    history = []
+
+    class FakeVM:
+        sandbox_id = "instance"
+        commands = None
+
+        async def set_timeout(self, t):
+            pass
+
+        async def kill(self):
+            history.append("kill")
+
+        async def run(self, source, **kw):
+            assert kw["stdin"] and "python3" in source
+            self.receive = kw["on_stdout"]
+            return self
+
+        async def send_stdin(self, data):
+            assert json.loads(data)["backend"] == "linux"
+
+        async def wait(self):
+            await self.receive('{"result":{"exitCode":0,"stdout":"remote"}}\n')
+
+    async def provider(**opts):
+        history.append("allocate")
+        assert opts["secure"] and not opts["allow_internet_access"]
+        vm = FakeVM()
+        vm.commands = vm
+        return vm
+
+    opts = dict(api_key="fixture", template="guest", idle_seconds=30, provider=provider)
+    backend = (
+        b.CubeSandboxBackend(endpoint="https://cube.example", **opts)
+        if cube
+        else b.E2BSandboxBackend(**opts)
+    )
+    box = b.Sandbox.create(backend=backend)
+    for _ in range(2):
+        async with box.spawn() as s:
+            assert s.instance_id is None
+            assert (await s.bash("echo remote")).stdout == "remote"
+            assert s.instance_id == "instance"
+    await box.close()
+    assert history == ["allocate", "kill"]
+
+
+@pytest.mark.parametrize("kind", ["agentenv", "microvm"])
+async def test_remote_cli(kind, tmp_path):
+    cli = tmp_path / "guest"
+    cli.write_text((HERE / "guest.py").read_text())
+    cli.chmod(0o700)
+    backend = (
+        b.MicroVMBackend("vm.example", ssh=str(cli))
+        if kind == "microvm"
+        else b.AgentEnvBackend("example", cli=str(cli))
+    )
+    async with b.Sandbox.create(backend=backend).spawn() as session:
+        assert (await session.python("print(7)")).stdout == "7\n"
+    assert (tmp_path / "ok").exists()

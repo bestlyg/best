@@ -1,0 +1,112 @@
+import { constants, realpathSync, promises as fs } from "node:fs";
+import { join, resolve, dirname } from "node:path";
+import { randomUUID } from "node:crypto";
+import {
+  Volume,
+  type Options,
+  type CommitOptions,
+  type ReadOptions,
+  check,
+  digest,
+  MissingFile,
+  limit,
+} from "./volumes.js";
+
+export class DirectoryVolume extends Volume {
+  readonly root: string;
+  private writing = Promise.resolve();
+  constructor(root: string, opts: Options = {}) {
+    super();
+    this.root = realpathSync(resolve(root));
+    if (dirname(this.root) === this.root) throw Error("Root mount denied");
+    this.capabilities = opts.capabilities ?? this.capabilities;
+  }
+  private async path(path: string) {
+    if ((await fs.realpath(this.root)) !== this.root)
+      throw Error("Expected canonical directory");
+    let p = this.root;
+    for (const x of path ? check(path).split("/") : []) {
+      p = join(p, x);
+      const st = await fs.lstat(p).catch((e) => {
+        if (e.code !== "ENOENT") throw e;
+      });
+      if (st?.isSymbolicLink()) throw Error("Symlinks denied");
+    }
+    return p;
+  }
+  async listDir(path: string) {
+    return (await fs.readdir(await this.path(path), { withFileTypes: true }))
+      .map((e) => {
+        if (!e.isDirectory() && !e.isFile())
+          throw Error("Unsupported file type");
+        return e.name + (e.isDirectory() ? "/" : "");
+      })
+      .sort();
+  }
+  async read(path: string, { maxBytes }: ReadOptions = { maxBytes: limit }) {
+    const p = await this.path(path);
+    const stat = await fs.lstat(p).catch((e) => {
+      if (e.code === "ENOENT") throw new MissingFile(path);
+      throw e;
+    });
+    if (!stat.isFile() || stat.size > maxBytes)
+      throw Error("Invalid file or size");
+    const f = await fs.open(
+      p,
+      constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0),
+    );
+    try {
+      const buf = Buffer.alloc(stat.size + 1);
+      let size = 0;
+      while (size < buf.length) {
+        const n = (await f.read(buf, size, buf.length - size, null)).bytesRead;
+        if (!n) break;
+        size += n;
+      }
+      if (size > stat.size) throw Error("File changed");
+      return new Uint8Array(buf.subarray(0, size));
+    } finally {
+      await f.close();
+    }
+  }
+  override async commit(
+    path: string,
+    content: Uint8Array,
+    { version }: CommitOptions,
+  ) {
+    const job = this.writing.then(async () => {
+      const p = await this.path(path),
+        tmp = join(dirname(p), ".best-" + randomUUID());
+      await fs.writeFile(tmp, content, { flag: "wx", mode: 0o600 });
+      try {
+        if (version === null) await fs.link(tmp, p);
+        else {
+          if ((await digest(await this.read(path))) !== version)
+            throw Error("Version conflict");
+          await fs.rename(tmp, p);
+        }
+      } finally {
+        await fs.rm(tmp, { force: true });
+      }
+      return digest(content);
+    });
+    this.writing = job.then(
+      () => {},
+      () => {},
+    );
+    return job;
+  }
+  override async mkdir(path: string) {
+    await fs.mkdir(await this.path(path));
+  }
+  override async rmdir(path: string) {
+    await fs.rmdir(await this.path(path));
+  }
+  override async unlink(path: string) {
+    await fs.unlink(await this.path(path));
+  }
+  override async rename(source: string, target: string) {
+    await fs.link(await this.path(source), await this.path(target));
+    await this.unlink(source);
+  }
+}

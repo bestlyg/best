@@ -1,0 +1,657 @@
+"""Public lifecycle, policy enforcement and versioned volume transactions."""
+
+from __future__ import annotations
+import asyncio, base64, inspect, io, json, re, time, zipfile
+from contextlib import asynccontextmanager
+from dataclasses import dataclass, field, replace
+from typing import Callable, Protocol
+from uuid import uuid4
+from .config import SandboxPermissions
+from .volumes import (
+    MemoryVolume,
+    VolumeCapabilities,
+    LIMIT,
+    check,
+    digest,
+    DirectoryVolume,
+)
+
+
+def _id():
+    return uuid4().hex
+
+
+def _valid(name):
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("Empty identity")
+    return name
+
+
+@dataclass(frozen=True)
+class SandboxIdentity:
+    user_id: str = field(default_factory=_id)
+    project_id: str | None = None
+    version: int = 1
+    tenant_id: str | None = None
+
+    def __post_init__(self):
+        _valid(self.user_id)
+        for v in [self.tenant_id, self.project_id]:
+            if v is not None:
+                _valid(v)
+        if type(self.version) != int or not 1 <= self.version <= 2**53 - 1:
+            raise ValueError("Invalid version")
+
+
+@dataclass(frozen=True)
+class SandboxStorage:
+    identity: SandboxIdentity
+    conversation_id: str
+    execution_id: str
+
+    @property
+    def root(self):
+        i = self.identity
+        return "sandboxes/" + digest(
+            json.dumps(
+                [i.tenant_id, i.user_id, i.project_id, i.version], separators=(",", ":")
+            ).encode()
+        )
+
+    @property
+    def shared(self):
+        return self.root + "/shared"
+
+    @property
+    def conversation(self):
+        return self.root + "/conversations/" + digest(self.conversation_id.encode())
+
+    @property
+    def workspace(self):
+        return self.conversation + "/workspace"
+
+    @property
+    def snapshots(self):
+        return self.conversation + "/snapshots/" + digest(self.execution_id.encode())
+
+
+@dataclass(frozen=True)
+class SessionScope:
+    identity: SandboxIdentity
+    conversation_id: str
+    execution_id: str
+    permissions: SandboxPermissions
+    sandbox_id: str = field(default_factory=_id)
+
+    @property
+    def storage(self):
+        return SandboxStorage(self.identity, self.conversation_id, self.execution_id)
+
+
+@dataclass(frozen=True)
+class Command:
+    name: str
+    handler: Callable
+
+    def __post_init__(self):
+        if (
+            not re.fullmatch(r"[a-z][a-z0-9_-]{0,63}", self.name)
+            or self.name
+            in "bash sh python python3 env exit cd eval exec cat ls rm cp mv chmod mkdir printf echo pwd true false test export".split()
+            or not callable(self.handler)
+        ):
+            raise ValueError("Reserved or invalid command")
+
+
+@dataclass(frozen=True)
+class CommandResult:
+    stdout: str = ""
+    stderr: str = ""
+    exit_code: int = 0
+
+
+@dataclass(frozen=True)
+class SandboxResult(CommandResult):
+    timed_out: bool = False
+    call_id: str = ""
+
+
+class Observer(Protocol):
+    def record(self, event: dict) -> None: ...
+
+
+class Logger(Protocol):
+    def info(self, message: str) -> None: ...
+
+
+async def _value(x):
+    return await x if inspect.isawaitable(x) else x
+
+
+def _register(entries):
+    registry = {}
+    for cmd in entries:
+        if cmd.name in registry:
+            raise ValueError("Duplicate command")
+        registry[cmd.name] = cmd.handler
+    return registry
+
+
+def _file(path):
+    if not path.startswith("/"):
+        raise ValueError("Use an absolute logical path")
+    return check(path[1:]).split("/", 1)
+
+
+class Sandbox:
+    @classmethod
+    def create(cls, **kwargs):
+        return cls(**kwargs)
+
+    def __init__(
+        self,
+        *,
+        identity=None,
+        backend=None,
+        mounts=(),
+        commands=(),
+        services=None,
+        permissions=None,
+        observer=None,
+        logger=None,
+        plugins=(),
+    ):
+        from .backends import local_backend
+
+        self.identity = identity or SandboxIdentity()
+        self.backend = backend or local_backend()
+        self.permissions = permissions or SandboxPermissions()
+        self.mounts = tuple(mounts)
+        if any(m.target == "/workspace" for m in mounts):
+            raise ValueError("Workspace is private to spawn")
+        self.commands = tuple(commands)
+        _register(self.commands)
+        self.services = dict(services or {})
+        self._observers = ([observer] if observer else []) + list(plugins)
+        self.logger = logger
+        self._active = {}
+
+    def _emit(self, op, scope, **fields):
+        event = dict(
+            op=op, sandboxId=scope.sandbox_id, backend=self.backend.name, **fields
+        )
+        for sink in self._observers:
+            try:
+                sink.record(dict(event))
+            except Exception:
+                pass
+        if self.logger:
+            try:
+                self.logger.info(json.dumps(event))
+            except Exception:
+                pass
+
+    def list(self):
+        return [s.inspect() for s in self._active.values()]
+
+    def get(self, sandbox_id):
+        s = self._active.get(sandbox_id)
+        return s.inspect() if s else None
+
+    @asynccontextmanager
+    async def spawn(
+        self,
+        conversation_id=None,
+        *,
+        execution_id=None,
+        mounts=(),
+        commands=(),
+        services=None,
+        permissions=None,
+        defer_compute=True,
+    ):
+        scope = SessionScope(
+            self.identity,
+            _id() if conversation_id is None else _valid(conversation_id),
+            _id() if execution_id is None else _valid(execution_id),
+            self.permissions.intersect(permissions),
+        )
+        session = SandboxSession(
+            self,
+            scope,
+            [*self.mounts, *mounts],
+            _register((*self.commands, *commands)),
+            {**self.services, **(services or {})},
+        )
+        self._active[scope.sandbox_id] = session
+        self._emit("session.open", scope)
+        try:
+            if not defer_compute:
+                await session._start()
+            yield session
+        finally:
+            try:
+                await session.close()
+            finally:
+                self._active.pop(scope.sandbox_id, None)
+                self._emit("session.close", scope)
+
+    async def close(self):
+        if self._active:
+            raise RuntimeError("Close active sessions first")
+        await self.backend.close()
+
+
+class SandboxSession:
+    def __init__(self, owner, scope, mounts, commands, services):
+        self.owner, self.scope = owner, scope
+        self.commands, self.services = commands, services
+        self._lock = asyncio.Lock()
+        self._jobs = {}
+        self._states = {}
+        self._handle = None
+        self._closed = False
+        self.mounts = {}
+        for m in mounts:
+            if m.target in self.mounts:
+                raise ValueError("Duplicate mount")
+            self.mounts[m.target] = m.source
+        self.mounts.setdefault(
+            "/workspace", MemoryVolume(capabilities=VolumeCapabilities.read_write())
+        )
+        for path in scope.permissions.deny_read + scope.permissions.deny_write:
+            if "/" + path.split("/")[1] not in self.mounts:
+                raise ValueError("Permission refers to unmounted volume")
+        if scope.permissions.network != "deny" and not owner.backend.supports_network:
+            raise NotImplementedError("Backend only supports offline execution")
+        if commands and not owner.backend.supports_commands:
+            raise NotImplementedError("Host commands unavailable")
+
+    @property
+    def sandbox_id(self):
+        return self.scope.sandbox_id
+
+    @property
+    def instance_id(self):
+        return getattr(self._handle, "instance_id", None)
+
+    def inspect(self):
+        return {
+            "sandboxId": self.sandbox_id,
+            "instanceId": self.instance_id,
+            "mounts": list(self.mounts),
+            "executions": dict(self._states),
+        }
+
+    def _ensure(self):
+        if self._closed:
+            raise RuntimeError("Session closed")
+
+    async def _start(self):
+        self._ensure()
+        if not self._handle:
+            self._handle = await self.owner.backend.open(self.scope)
+            self.owner._emit("instance.open", self.scope, instanceId=self.instance_id)
+        return self._handle
+
+    def _resolve(self, path, op):
+        self._ensure()
+        parts = _file(path)
+        volume = self.mounts.get("/" + parts[0])
+        mutating = op not in ("listdir", "read")
+        if (
+            volume is None
+            or not getattr(volume.capabilities, op)
+            or self.scope.permissions.denies(path, mutating)
+        ):
+            raise PermissionError(path)
+        if len(parts) == 1 and op != "listdir":
+            raise ValueError("File path required")
+        return volume, parts[1] if len(parts) == 2 else ""
+
+    async def listdir(self, path):
+        self._ensure()
+        if path == "/":
+            return [
+                k[1:] + "/" for k in self.mounts if not self.scope.permissions.denies(k)
+            ]
+        v, p = self._resolve(path, "listdir")
+        items = await v.listdir(p)
+        for x in items:
+            if "/" in check(x.removesuffix("/")):
+                raise ValueError("Invalid directory entry")
+        return [
+            x
+            for x in items
+            if not self.scope.permissions.denies(path + "/" + x.removesuffix("/"))
+        ]
+
+    async def download(self, path, *, max_bytes=LIMIT):
+        v, p = self._resolve(path, "read")
+        data = await v.read(p, max_bytes=max_bytes)
+        if len(data) > max_bytes:
+            raise ValueError("File exceeds limit")
+        return data
+
+    async def read_file(self, path):
+        return (await self.download(path)).decode()
+
+    async def upload(self, path, data, *, exclusive=False):
+        if len(data) > LIMIT:
+            raise ValueError("File exceeds limit")
+        parts = _file(path)
+        if len(parts) != 2:
+            raise ValueError("Missing file")
+        v = self.mounts.get("/" + parts[0])
+        if v is None or self.scope.permissions.denies(path, True):
+            raise PermissionError(path)
+        token = None
+        if not exclusive and v.capabilities.write:
+            try:
+                token = (await v.stat(parts[1])).version
+                if token is None:
+                    raise ValueError("Writable file requires version")
+            except FileNotFoundError:
+                pass
+        v, p = self._resolve(path, "create" if token is None else "write")
+        return await v.commit(p, bytes(data), version=token)
+
+    async def write_file(self, path, text, **kwargs):
+        return await self.upload(path, text.encode(), **kwargs)
+
+    async def mkdir(self, path):
+        v, p = self._resolve(path, "mkdir")
+        await v.mkdir(p)
+
+    async def remove(self, path, *, directory=False):
+        v, p = self._resolve(path, "rmdir" if directory else "delete")
+        if directory:
+            await v.rmdir(p)
+        else:
+            await v.unlink(p)
+
+    async def rename(self, path, target):
+        v, p = self._resolve(path, "rename")
+        w, q = self._resolve(target, "rename")
+        if w is not v or path.split("/")[1] != target.split("/")[1]:
+            raise PermissionError("Cross-volume rename")
+        await v.rename(p, q)
+
+    async def call(self, name, input):
+        self._ensure()
+        if name not in self.services:
+            raise PermissionError("Unknown service")
+        return await _value(self.services[name](self.scope, input))
+
+    async def _dispatch(self, frame):
+        if frame.get("op") == "command":
+            name, args = frame["name"], frame["args"]
+            if (
+                name not in self.commands
+                or not isinstance(args, list)
+                or len(args) > 256
+                or not all(isinstance(a, str) and len(a) <= 8192 for a in args)
+            ):
+                raise PermissionError("Invalid command")
+            r = await _value(self.commands[name](self.scope, tuple(args)))
+            if isinstance(r, str):
+                r = CommandResult(r)
+            return dict(stdout=r.stdout, stderr=r.stderr, exitCode=r.exit_code)
+        if frame.get("op") != "volume":
+            raise ValueError("Invalid frame")
+        op, path = frame["method"], frame["path"].removesuffix("/")
+        if "/" + path.split("/")[1] not in self._live:
+            raise PermissionError(path)
+        if op == "list":
+            return await self.listdir(path)
+        if op == "stat":
+            parent, _, name = path.rpartition("/")
+            if name + "/" in await self.listdir(parent):
+                return {"dir": True}
+            v, p = self._resolve(path, "read")
+            return {"size": (await v.stat(p)).size}
+        if op == "read":
+            v, p = self._resolve(path, "read")
+            return base64.b64encode(
+                await v.read_range(p, frame["offset"], frame["length"])
+            ).decode()
+        if op == "create":
+            return await self.upload(path, b"", exclusive=True)
+        if op in ("truncate", "write"):
+            old = await self.download(path)
+            offset = frame.get("offset", frame.get("size"))
+            if not 0 <= offset <= LIMIT:
+                raise ValueError("Invalid offset")
+            extra = base64.b64decode(frame.get("data", ""))
+            return await self.upload(
+                path,
+                old[:offset].ljust(offset, b"\0")
+                + extra
+                + (old[offset + len(extra) :] if op == "write" else b""),
+            )
+        if op == "mkdir":
+            return await self.mkdir(path)
+        if op in ("unlink", "rmdir"):
+            return await self.remove(path, directory=op == "rmdir")
+        if op == "rename":
+            return await self.rename(path, frame["to"])
+        raise ValueError("Unknown operation")
+
+    async def _tree(self, root):
+        v = self.mounts[root]
+        tree = {}
+        versions = {}
+        size = 0
+
+        async def visit(path):
+            nonlocal size
+            for name in await self.listdir(path):
+                if len(tree) >= 4096:
+                    raise ValueError("Too many entries")
+                full = path + "/" + name.removesuffix("/")
+                rel = full[len(root) + 1 :]
+                if name.endswith("/"):
+                    tree[rel] = None
+                    await visit(full)
+                else:
+                    if v.capabilities.write:
+                        versions[rel] = (await v.stat(rel)).version
+                    data = await self.download(full, max_bytes=LIMIT - size)
+                    size += len(data)
+                    tree[rel] = base64.b64encode(data).decode()
+
+        if not self.scope.permissions.denies(root):
+            await visit(root)
+        return tree, versions
+
+    async def archive(self):
+        tree, _ = await self._tree("/workspace")
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            for k, data in tree.items():
+                z.writestr(
+                    k + "/" if data is None else k,
+                    b"" if data is None else base64.b64decode(data),
+                )
+        return buf.getvalue()
+
+    async def _publish(self, changes, original):
+        pending = []
+        for name, after in changes.items():
+            root = "/" + name
+            before, versions = original[name]
+            for rel in sorted(set(before) | set(after)):
+                check(rel)
+                if rel in before and rel in after and before[rel] == after[rel]:
+                    continue
+                if (
+                    rel in before
+                    and rel in after
+                    and (before[rel] is None or after[rel] is None)
+                ):
+                    raise ValueError("Type change")
+                op = (
+                    ("rmdir" if before[rel] is None else "delete")
+                    if rel not in after
+                    else (
+                        "mkdir"
+                        if after[rel] is None
+                        else ("write" if rel in before else "create")
+                    )
+                )
+                v, p = self._resolve(root + "/" + rel, op)
+                if op in ("write", "delete"):
+                    if (await v.stat(p)).version != versions.get(
+                        rel
+                    ) or not versions.get(rel):
+                        raise FileExistsError("Version conflict")
+                data = (
+                    base64.b64decode(after[rel], validate=True)
+                    if op in ("write", "create")
+                    else b""
+                )
+                if len(data) > LIMIT:
+                    raise ValueError("File too large")
+                pending.append((op, v, p, data, versions.get(rel)))
+        for op, v, p, data, version in sorted(
+            pending,
+            key=lambda t: (
+                {"mkdir": 0, "rmdir": 3, "delete": 2}.get(t[0], 1),
+                len(t[2]) * (-1 if t[0] == "rmdir" else 1),
+            ),
+        ):
+            if op == "mkdir":
+                await v.mkdir(p)
+            elif op == "rmdir":
+                await v.rmdir(p)
+            elif op == "delete":
+                await v.unlink(p)
+            else:
+                await v.commit(p, data, version=version)
+
+    async def _execute(self, kind, code, timeout, max_output_bytes):
+        backend = self.owner.backend
+        self._live = set()
+        trees = {}
+        original = {}
+        writable = []
+        for k, v in self.mounts.items():
+            name = k[1:]
+            if v.capabilities.writable and not self.scope.permissions.denies(k, True):
+                writable.append(name)
+            if (
+                backend.volume_mode == "fuse"
+                and k != "/workspace"
+                and not isinstance(v, DirectoryVolume)
+                and not self.scope.permissions.denies(k)
+            ):
+                if backend.name == "macos" and name in writable:
+                    raise NotImplementedError("Writable service volumes require sync")
+                self._live.add(k)
+                trees[name] = {}
+            else:
+                original[name] = await self._tree(k)
+                trees[name] = dict(original[name][0])
+        handle = await self._start()
+        r = await handle.run(
+            dict(
+                protocol=1,
+                kind=kind,
+                code=code,
+                timeout=timeout,
+                maxOutput=max_output_bytes,
+                commands=list(self.commands),
+                trees=trees,
+                live=[k[1:] for k in self._live],
+                writable=writable,
+                denyWrite=list(
+                    self.scope.permissions.deny_write + self.scope.permissions.deny_read
+                ),
+            ),
+            self._dispatch,
+        )
+        if r["exitCode"] == 0:
+            await self._publish(r.get("trees", {}), original)
+        return SandboxResult(
+            r.get("stdout", ""),
+            r.get("stderr", ""),
+            r["exitCode"],
+            r.get("timedOut", False),
+        )
+
+    async def _run(
+        self, kind, code, *, timeout=30, max_output_bytes=1048576, call_id=None
+    ):
+        self._ensure()
+        key = call_id or _id()
+        if (
+            key in self._states
+            or not 0 < timeout <= 3600
+            or not 0 < max_output_bytes <= LIMIT
+        ):
+            raise ValueError("Invalid call or limits")
+        self._states[key] = "queued"
+
+        async def run():
+            async with self._lock:
+                self._ensure()
+                self._states[key] = "running"
+                async with asyncio.timeout(timeout):
+                    return await self._execute(kind, code, timeout, max_output_bytes)
+
+        started = time.monotonic()
+        self._jobs[key] = asyncio.create_task(run())
+        self.owner._emit("execution.start", self.scope, callId=key, kind=kind)
+        try:
+            try:
+                result = await self._jobs[key]
+            except TimeoutError:
+                result = SandboxResult("", "Timeout", 124, True)
+            self._states[key] = (
+                "timed_out"
+                if result.timed_out
+                else "failed"
+                if result.exit_code
+                else "succeeded"
+            )
+            return replace(result, call_id=key)
+        except asyncio.CancelledError:
+            self._states[key] = "cancelled"
+            raise
+        except BaseException:
+            self._states[key] = "failed"
+            raise
+        finally:
+            self._jobs.pop(key, None)
+            self.owner._emit(
+                "execution.end",
+                self.scope,
+                callId=key,
+                elapsedMs=round(1000 * (time.monotonic() - started)),
+                status=self._states[key],
+            )
+
+    async def bash(self, code, **kwargs):
+        return await self._run("bash", code, **kwargs)
+
+    async def python(self, code, **kwargs):
+        return await self._run("python", code, **kwargs)
+
+    async def cancel(self, call_id):
+        task = self._jobs.get(call_id)
+        if not task:
+            return False
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+        return True
+
+    async def close(self):
+        if self._closed:
+            return
+        self._closed = True
+        active = list(self._jobs.values())
+        for job in active:
+            job.cancel()
+        await asyncio.gather(*active, return_exceptions=True)
+        if self._handle:
+            await self._handle.close()

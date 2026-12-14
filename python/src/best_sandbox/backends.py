@@ -1,0 +1,441 @@
+"""Native host transports. Guest programs receive no host credentials."""
+
+from __future__ import annotations
+import asyncio, base64, contextlib, json, re, shlex, sys, tempfile, uuid, zlib
+from pathlib import Path
+
+
+def _runner():
+    p = Path(__file__).with_name("_runtime") / "runner.py"
+    if not p.exists():
+        p = Path(__file__).resolve().parents[3] / "runtime/runner.py"
+    return p
+
+
+def _guest():
+    payload = base64.b64encode(zlib.compress(_runner().read_bytes())).decode()
+    return "python3 -I -c " + shlex.quote(
+        "import zlib,base64;exec(zlib.decompress(base64.b64decode('" + payload + "')))"
+    )
+
+
+def _wire(obj):
+    return json.dumps(obj, separators=(",", ":")).encode() + b"\n"
+
+
+async def _reply(dispatch, frame):
+    try:
+        data = _wire({"value": await dispatch(frame)})
+        if len(data) < 4 * 1024 * 1024:
+            return data
+    except Exception:
+        pass
+    return b'{"error":true}\n'
+
+
+async def _process(argv, config, dispatch):
+    proc = await asyncio.create_subprocess_exec(
+        *argv, stdin=-1, stdout=-1, stderr=-1, limit=64 * 1024 * 1024
+    )
+    errors = asyncio.create_task(proc.stderr.read(8192))
+    try:
+        proc.stdin.write(_wire(config))
+        await proc.stdin.drain()
+        result = None
+        while line := await proc.stdout.readline():
+            msg = json.loads(line)
+            if "result" in msg:
+                result = msg["result"]
+                break
+            proc.stdin.write(await _reply(dispatch, msg))
+            await proc.stdin.drain()
+        if await proc.wait() or result is None:
+            raise RuntimeError(
+                "Runtime failed: " + (await errors).decode(errors="replace")[:300]
+            )
+        return result
+    finally:
+        if proc.returncode is None:
+            with contextlib.suppress(ProcessLookupError):
+                proc.terminate()
+            try:
+                await asyncio.wait_for(proc.wait(), 4)
+            except TimeoutError:
+                proc.kill()
+                await proc.wait()
+        proc.stdin.close()
+        errors.cancel()
+
+
+class SandboxBackend:
+    name = "custom"
+    volume_mode = "sync"
+    supports_network = False
+    supports_commands = True
+
+    async def open(self, scope):
+        raise NotImplementedError
+
+    async def close(self):
+        pass
+
+
+class CustomBackend(SandboxBackend):
+    def __init__(
+        self, opener, *, name="custom", supports_commands=True, supports_network=False
+    ):
+        self.name, self._opener = name, opener
+        self.supports_network, self.supports_commands = (
+            supports_network,
+            supports_commands,
+        )
+
+    async def open(self, scope):
+        return await self._opener(scope)
+
+
+class _Execution:
+    def __init__(self, instance_id, run, close=None):
+        self.instance_id, self.run, self._release = instance_id, run, close
+
+    async def close(self):
+        if self._release:
+            await self._release()
+
+
+class _Local(SandboxBackend):
+    def __init__(self, *, volume_mode="sync", python=sys.executable):
+        if volume_mode not in ("sync", "fuse"):
+            raise ValueError("Invalid volume mode")
+        self.volume_mode = volume_mode
+        self.python = python
+
+    async def open(self, scope):
+        if self.name not in (
+            "docker",
+            {"linux": "linux", "darwin": "macos"}.get(sys.platform),
+        ):
+            raise RuntimeError("Wrong host platform")
+
+        async def run(cfg, dispatch):
+            return await _process(
+                [self.python, "-I", str(_runner())],
+                {**cfg, "backend": self.name, "image": getattr(self, "image", None)},
+                dispatch,
+            )
+
+        return _Execution(scope.sandbox_id, run)
+
+
+class MacOSSandboxBackend(_Local):
+    name = "macos"
+
+
+class LinuxSandboxBackend(_Local):
+    name = "linux"
+
+    def __init__(self, *, volume_mode="fuse", **kwargs):
+        super().__init__(volume_mode=volume_mode, **kwargs)
+
+
+class DockerSandboxBackend(_Local):
+    name = "docker"
+    supports_commands = False
+
+    def __init__(self, image, *, python=sys.executable):
+        if not re.fullmatch("[a-zA-Z0-9][a-zA-Z0-9./_:@-]+", image):
+            raise ValueError("Invalid image")
+        self.image = image
+        super().__init__(python=python)
+
+
+def local_backend(**kwargs):
+    if sys.platform == "linux":
+        return LinuxSandboxBackend(**kwargs)
+    if sys.platform == "darwin":
+        return MacOSSandboxBackend(**kwargs)
+    if sys.platform == "win32":
+        return DockerSandboxBackend(**kwargs)
+    raise RuntimeError("Unsupported host platform")
+
+
+class MicroVMBackend(SandboxBackend):
+    name = "microvm"
+
+    def __init__(
+        self, host, *, identity_file=None, port=22, ssh="ssh", volume_mode="sync"
+    ):
+        if (
+            not re.fullmatch("[a-zA-Z0-9][a-zA-Z0-9._@:-]*", host)
+            or not 1 <= port <= 65535
+        ):
+            raise ValueError("Invalid SSH destination")
+        self.host = host
+        self.volume_mode = volume_mode
+        self._args = [
+            ssh,
+            "-T",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "StrictHostKeyChecking=yes",
+            "-o",
+            "ForwardAgent=no",
+            "-p",
+            str(port),
+        ]
+        if identity_file:
+            self._args += ["-i", str(identity_file)]
+
+    async def open(self, scope):
+        async def run(cfg, dispatch):
+            return await _process(
+                [*self._args, self.host, _guest()],
+                {**cfg, "backend": "linux"},
+                dispatch,
+            )
+
+        return _Execution(scope.sandbox_id, run)
+
+
+class AgentEnvBackend(SandboxBackend):
+    name = "agentenv"
+    supports_commands = False
+
+    def __init__(self, template, *, cli="aenv"):
+        if not re.fullmatch("[A-Za-z0-9][A-Za-z0-9_./:@-]*", template):
+            raise ValueError("Invalid template")
+        self.cli, self.template = cli, template
+
+    async def _exec(self, *args):
+        p = await asyncio.create_subprocess_exec(
+            self.cli, *args, stdin=-3, stdout=-1, stderr=-1
+        )
+        try:
+            async with asyncio.timeout(120):
+                out, _ = await p.communicate()
+        finally:
+            if p.returncode is None:
+                p.kill()
+                await p.wait()
+        if p.returncode or len(out) > 64 * 1024 * 1024:
+            raise RuntimeError("AgentENV command failed")
+        return out.decode().strip()
+
+    async def open(self, scope):
+        ident = await self._exec("start", self.template, "--detach")
+        if not re.fullmatch("[a-zA-Z0-9][a-zA-Z0-9_-]*", ident):
+            raise RuntimeError("Missing sandbox ID")
+
+        async def run(cfg, dispatch):
+            dest = "/tmp/best-" + uuid.uuid4().hex
+            with tempfile.TemporaryDirectory() as d:
+                p = Path(d) / "input"
+                p.write_bytes(_wire({**cfg, "backend": "linux"}))
+                await self._exec("upload", ident, str(p), dest)
+                result = await self._exec(
+                    "exec",
+                    ident,
+                    "--",
+                    "/bin/sh",
+                    "-c",
+                    'trap "rm -f ' + dest + '" EXIT; ' + _guest() + " < " + dest,
+                )
+                return json.loads(result)["result"]
+
+        async def release():
+            await self._exec("delete", ident)
+
+        return _Execution(ident, run, release)
+
+
+class E2BSandboxBackend(SandboxBackend):
+    name = "e2b"
+
+    def __init__(
+        self,
+        template,
+        *,
+        api_key,
+        volume_mode="sync",
+        max_instances=4,
+        idle_seconds=0,
+        provider=None,
+    ):
+        if (
+            not template
+            or not api_key
+            or not 0 <= idle_seconds <= 600
+            or not 1 <= max_instances <= 128
+        ):
+            raise ValueError("Invalid cloud configuration")
+        if volume_mode not in ("sync", "fuse"):
+            raise ValueError("Invalid volume mode")
+        self.volume_mode = volume_mode
+        self._options = dict(
+            template=template,
+            api_key=api_key,
+            secure=True,
+            allow_internet_access=False,
+            timeout=300,
+        )
+        self._provider = provider
+        self._slots = asyncio.Semaphore(max_instances)
+        self._idle = {}
+        self._ttl = idle_seconds
+
+    async def _allocate(self):
+        if self._provider:
+            return await self._provider(**self._options)
+        from e2b import AsyncSandbox
+
+        if self.name == "cube":
+            from e2b.connection_config import ConnectionConfig
+
+            class Guest(AsyncSandbox):
+                def __init__(self, **kw):
+                    token = kw.get("traffic_access_token")
+                    if not token:
+                        raise RuntimeError("Cube traffic authentication required")
+                    kw["connection_config"] = ConnectionConfig(
+                        **kw["connection_config"].get_api_params(),
+                        extra_sandbox_headers={"e2b-traffic-access-token": token},
+                    )
+                    super().__init__(**kw)
+
+            return await Guest.create(**self._options)
+        return await AsyncSandbox.create(**self._options)
+
+    async def open(self, scope):
+        key = scope.storage.root
+        pair = self._idle.pop(key, None)
+        if pair:
+            vm, timer = pair
+            timer.cancel()
+        else:
+            if self._slots.locked() and self._idle:
+                await self._discard(next(iter(self._idle)))
+            await self._slots.acquire()
+            allocation = asyncio.create_task(self._allocate())
+            try:
+                vm = await asyncio.shield(allocation)
+            except BaseException:
+                try:
+                    if not allocation.cancelled():
+                        with contextlib.suppress(Exception):
+                            await (await allocation).kill()
+                finally:
+                    self._slots.release()
+                raise
+        usable = True
+
+        async def run(cfg, dispatch):
+            nonlocal usable
+            result = None
+            buffer = ""
+
+            async def receive(chunk):
+                nonlocal buffer, result
+                buffer += chunk
+                if len(buffer) > 64 * 1024 * 1024:
+                    raise ValueError("Response exceeds limit")
+                while "\n" in buffer:
+                    line, buffer = buffer.split("\n", 1)
+                    frame = json.loads(line)
+                    if "result" in frame:
+                        result = frame["result"]
+                    else:
+                        await proc.send_stdin(await _reply(dispatch, frame))
+
+            try:
+                await vm.set_timeout(int(cfg["timeout"]) + 60)
+                proc = await vm.commands.run(
+                    _guest(),
+                    background=True,
+                    stdin=True,
+                    on_stdout=receive,
+                    retain_output=False,
+                    timeout=cfg["timeout"] + 10,
+                    user="root",
+                )
+                await proc.send_stdin(_wire({**cfg, "backend": "linux"}))
+                await proc.wait()
+                if result is None:
+                    raise RuntimeError("No runtime result")
+                return result
+            except BaseException:
+                usable = False
+                raise
+
+        async def release():
+            if self._ttl and usable and key not in self._idle:
+                try:
+                    await vm.set_timeout(self._ttl)
+
+                    async def expire():
+                        await asyncio.sleep(self._ttl)
+                        await self._discard(key)
+
+                    self._idle[key] = (vm, asyncio.create_task(expire()))
+                    return
+                except Exception:
+                    pass
+            try:
+                await vm.kill()
+            finally:
+                self._slots.release()
+
+        return _Execution(vm.sandbox_id, run, release)
+
+    async def _discard(self, key):
+        pair = self._idle.pop(key, None)
+        if pair:
+            vm, timer = pair
+            if timer != asyncio.current_task():
+                timer.cancel()
+            try:
+                await vm.kill()
+            finally:
+                self._slots.release()
+
+    async def close(self):
+        for k in list(self._idle):
+            await self._discard(k)
+
+
+class CubeSandboxBackend(E2BSandboxBackend):
+    name = "cube"
+
+    def __init__(
+        self, template, *, endpoint, sandbox_url=None, volume_mode="fuse", **kwargs
+    ):
+        super().__init__(template, volume_mode=volume_mode, **kwargs)
+        self._options.update(api_url=endpoint, sandbox_url=sandbox_url)
+
+
+def backend_from_config(cfg):
+    kind = cfg.get("type", "local")
+    types = {
+        "local": local_backend,
+        "macos": MacOSSandboxBackend,
+        "linux": LinuxSandboxBackend,
+        "docker": DockerSandboxBackend,
+        "cube": CubeSandboxBackend,
+        "e2b": E2BSandboxBackend,
+        "microvm": MicroVMBackend,
+        "agentenv": AgentEnvBackend,
+    }
+    if kind not in types or set(cfg) - set(types) - {"type"}:
+        raise ValueError("Unknown backend")
+    target = (
+        {"darwin": "macos", "linux": "linux", "win32": "docker"}.get(sys.platform)
+        if kind == "local"
+        else kind
+    )
+    opts = dict(cfg.get(target, {}))
+    if kind in ("cube", "e2b"):
+        file = Path(opts.pop("api_key_file"))
+        if not file.is_absolute():
+            raise ValueError("Expected absolute credential path")
+        opts["api_key"] = file.read_text().strip()
+    return types[kind](**opts)

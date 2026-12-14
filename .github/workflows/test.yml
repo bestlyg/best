@@ -1,0 +1,32 @@
+name: SDK tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  sdk:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y bubblewrap
+          docker pull python:3.12-slim
+          echo "BEST_TEST_DOCKER=1" >> "$GITHUB_ENV"
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - run: python -m pip install ./python pytest pytest-asyncio
+      - run: python -m pytest -q python/tests
+      - run: npm test
+      - run: npm pack -w best-sandbox --dry-run

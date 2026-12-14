@@ -1,0 +1,151 @@
+from __future__ import annotations
+from dataclasses import dataclass
+from pathlib import Path
+import tomllib
+from .volumes import check
+
+
+def _keys(config, allowed):
+    if not isinstance(config, dict) or set(config) - set(allowed):
+        raise ValueError("Invalid configuration keys")
+
+
+def _merge(a, b):
+    out = dict(a)
+    for k, v in b.items():
+        out[k] = (
+            _merge(out[k], v)
+            if k in out and isinstance(out[k], dict) and isinstance(v, dict)
+            else v
+        )
+    return out
+
+
+@dataclass(frozen=True)
+class SandboxPermissions:
+    deny_read: tuple[str, ...] = ()
+    deny_write: tuple[str, ...] = ()
+    network: str = "deny"
+    allowed_domains: tuple[str, ...] = ()
+
+    def __post_init__(self):
+        for x in ("deny_read", "deny_write", "allowed_domains"):
+            v = getattr(self, x)
+            if not isinstance(v, (tuple, list)) or not all(
+                isinstance(s, str) for s in v
+            ):
+                raise TypeError("Invalid permission list")
+            object.__setattr__(self, x, tuple(v))
+        for p in self.deny_read + self.deny_write:
+            if not p.startswith("/"):
+                raise ValueError("Expected absolute path")
+            check(p[1:])
+        if self.network not in ("deny", "allow", "allowlist") or (
+            self.network == "allowlist"
+        ) != bool(self.allowed_domains):
+            raise ValueError("Invalid network policy")
+
+    def intersect(self, other):
+        if other is None:
+            return self
+        modes = {self.network, other.network}
+        domains = ()
+        if "deny" in modes:
+            mode = "deny"
+        elif "allowlist" in modes:
+            domains = (
+                tuple(sorted(set(self.allowed_domains) & set(other.allowed_domains)))
+                if len(modes) == 1
+                else self.allowed_domains or other.allowed_domains
+            )
+            mode = "allowlist" if domains else "deny"
+        else:
+            mode = "allow"
+        return SandboxPermissions(
+            tuple(dict.fromkeys(self.deny_read + other.deny_read)),
+            tuple(dict.fromkeys(self.deny_write + other.deny_write)),
+            mode,
+            domains,
+        )
+
+    def denies(self, path, write=False):
+        return any(
+            path == p or path.startswith(p + "/")
+            for p in self.deny_read + (self.deny_write if write else ())
+        )
+
+    @classmethod
+    def parse(cls, data):
+        _keys(data, ["network", "filesystem"])
+        fs = data.get("filesystem", {})
+        net = data.get("network", {})
+        _keys(fs, ["deny_read", "deny_write"])
+        _keys(net, ["mode", "allowed_domains"])
+        return cls(
+            **fs,
+            network=net.get("mode", "deny"),
+            allowed_domains=net.get("allowed_domains", ()),
+        )
+
+
+class SandboxConfig:
+    def __init__(self, data, requirements=None):
+        _keys(data, ["default_permissions", "permissions", "backend"])
+        self.backend = data.get("backend", {})
+        self._default = data.get("default_permissions")
+        self._profiles = {}
+        profiles = data.get("permissions", {})
+
+        def build(k, seen):
+            if k not in profiles or k in seen:
+                raise ValueError("Cyclic or missing permission profile")
+            v = dict(profiles[k])
+            parent = v.pop("extends", None)
+            return _merge(build(parent, seen | {k}), v) if parent is not None else v
+
+        limits = (
+            SandboxPermissions.parse(requirements) if requirements is not None else None
+        )
+        for k in profiles:
+            self._profiles[k] = SandboxPermissions.parse(build(k, set())).intersect(
+                limits
+            )
+        self._profiles[None] = SandboxPermissions().intersect(limits)
+        self.permissions()
+
+    @classmethod
+    def from_files(cls, paths, *, requirements=None):
+        paths = list(paths)
+        if not paths:
+            raise ValueError("Expected configuration files")
+        merged = {}
+        for i, path in enumerate(paths):
+            with Path(path).open("rb") as stream:
+                layer = tomllib.load(stream)
+            if i and "backend" in layer:
+                raise PermissionError("Only the first file selects a backend")
+            merged = _merge(merged, layer)
+        return cls(
+            merged,
+            tomllib.loads(Path(requirements).read_text()) if requirements else None,
+        )
+
+    @classmethod
+    def from_file(cls, path, *, requirements=None):
+        return cls.from_files([path], requirements=requirements)
+
+    def permissions(self, profile=None):
+        key = self._default if profile is None else profile
+        if key not in self._profiles:
+            raise ValueError("Unknown permission profile")
+        return self._profiles[key]
+
+    def create(self, *, profile=None, **kwargs):
+        from .core import Sandbox
+        from .backends import backend_from_config
+
+        return Sandbox.create(
+            backend=backend_from_config(self.backend),
+            permissions=self.permissions(profile),
+            **kwargs,
+        )

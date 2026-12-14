@@ -1,0 +1,171 @@
+import { readFile } from "node:fs/promises";
+import { isAbsolute } from "node:path";
+import { parse } from "smol-toml";
+import { Sandbox, type SandboxOptions } from "./core.js";
+import { SandboxPermissions } from "./policy.js";
+import type { SandboxBackend, Services } from "./contracts.js";
+import {
+  localBackend,
+  MacOSSandboxBackend,
+  LinuxSandboxBackend,
+  DockerSandboxBackend,
+  E2BSandboxBackend,
+  CubeSandboxBackend,
+  AgentEnvBackend,
+  MicroVMBackend,
+} from "./backends.js";
+type Table = Record<string, any>;
+function table(v: any): v is Table {
+  return v !== null && typeof v === "object" && !Array.isArray(v);
+}
+function keys(v: Table, allowed: string[]) {
+  if (!table(v) || Object.keys(v).some((k) => !allowed.includes(k)))
+    throw Error("Invalid configuration keys");
+}
+function merge(base: Table, layer: Table) {
+  const data: Table = Object.assign(Object.create(null), base);
+  for (const [k, v] of Object.entries(layer)) {
+    data[k] = table(data[k]) && table(v) ? merge(data[k], v) : v;
+  }
+  return data;
+}
+function policy(v: Table) {
+  keys(v, ["network", "filesystem"]);
+  const f = v.filesystem ?? {},
+    n = v.network ?? {};
+  keys(f, ["deny_read", "deny_write"]);
+  keys(n, ["mode", "allowed_domains"]);
+  return new SandboxPermissions({
+    denyRead: f.deny_read,
+    denyWrite: f.deny_write,
+    network: n.mode,
+    allowedDomains: n.allowed_domains,
+  });
+}
+export class SandboxConfig {
+  private profiles = new Map<string | undefined, SandboxPermissions>();
+  private config: Table;
+  private name?: string;
+  constructor(data: Table, requirements?: Table) {
+    keys(data, ["backend", "permissions", "default_permissions"]);
+    this.config = data.backend ?? {};
+    this.name = data.default_permissions;
+    const profiles = data.permissions ?? {};
+    function build(k: string, seen: string[]): Table {
+      if (!Object.hasOwn(profiles, k) || seen.includes(k))
+        throw Error("Missing or cyclic profile");
+      const { extends: parent, ...settings } = profiles[k];
+      return parent !== undefined
+        ? merge(build(parent, [...seen, k]), settings)
+        : settings;
+    }
+    const cap = requirements ? policy(requirements) : undefined;
+    for (const k of Object.keys(profiles))
+      this.profiles.set(k, policy(build(k, [])).intersect(cap));
+    this.profiles.set(undefined, new SandboxPermissions().intersect(cap));
+    this.permissions();
+  }
+  permissions(profile = this.name) {
+    if (!this.profiles.has(profile)) throw Error("Unknown permission profile");
+    return this.profiles.get(profile)!;
+  }
+  static async fromFiles(
+    paths: string[],
+    options: { requirements?: string } = {},
+  ) {
+    let data = {};
+    if (!paths.length) throw Error("Expected configuration files");
+    for (const [i, path] of paths.entries()) {
+      const layer = parse(await readFile(path, "utf8"));
+      if (i && Object.hasOwn(layer, "backend"))
+        throw Error("Only first layer may specify a backend");
+      data = merge(data, layer);
+    }
+    return new SandboxConfig(
+      data,
+      options.requirements
+        ? parse(await readFile(options.requirements, "utf8"))
+        : undefined,
+    );
+  }
+  static fromFile(path: string, options: { requirements?: string } = {}) {
+    return this.fromFiles([path], options);
+  }
+  async backend(): Promise<SandboxBackend> {
+    const config = this.config;
+    keys(config, [
+      "type",
+      "local",
+      "macos",
+      "linux",
+      "docker",
+      "cube",
+      "e2b",
+      "agentenv",
+      "microvm",
+    ]);
+    const kind = config.type ?? "local";
+    const key =
+      kind === "local"
+        ? process.platform === "darwin"
+          ? "macos"
+          : process.platform === "win32"
+            ? "docker"
+            : process.platform
+        : kind;
+    const v = config[key] ?? {};
+    const local = { volumeMode: v.volume_mode, python: v.python };
+    switch (kind) {
+      case "local":
+        return localBackend({ ...local, image: v.image });
+      case "macos":
+        return new MacOSSandboxBackend(local);
+      case "linux":
+        return new LinuxSandboxBackend(local);
+      case "docker":
+        return new DockerSandboxBackend(v.image, { python: v.python });
+      case "microvm":
+        return new MicroVMBackend(v.host, {
+          volumeMode: v.volume_mode,
+          port: v.port,
+          identityFile: v.identity_file,
+          ssh: v.ssh,
+        });
+      case "agentenv":
+        return new AgentEnvBackend(v.template, v.cli);
+      case "cube":
+      case "e2b": {
+        if (!isAbsolute(v.api_key_file))
+          throw Error("Expected absolute credential path");
+        const options = {
+          apiKey: (await readFile(v.api_key_file, "utf8")).trim(),
+          template: v.template,
+          maxInstances: v.max_instances,
+          idleSeconds: v.idle_seconds,
+        };
+        return kind === "cube"
+          ? new CubeSandboxBackend({
+              ...options,
+              endpoint: v.endpoint,
+              sandboxUrl: v.sandbox_url,
+              volumeMode: v.volume_mode ?? "fuse",
+            })
+          : new E2BSandboxBackend({ ...options, volumeMode: v.volume_mode });
+      }
+      default:
+        throw Error("Unknown backend");
+    }
+  }
+  async create<T extends Services = {}>(
+    options: Omit<SandboxOptions<T>, "backend" | "permissions"> & {
+      profile?: string;
+    } = {},
+  ) {
+    const { profile, ...opts } = options;
+    return Sandbox.create<T>({
+      ...opts,
+      backend: await this.backend(),
+      permissions: this.permissions(profile),
+    });
+  }
+}

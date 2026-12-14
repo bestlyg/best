@@ -1,0 +1,503 @@
+import { spawn, execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { readFileSync, promises as fs } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { deflateSync } from "node:zlib";
+import { createServer, request as httpRequest } from "node:http";
+import { request as httpsRequest } from "node:https";
+import { once } from "node:events";
+import { createInterface } from "node:readline";
+import {
+  id,
+  type SandboxBackend,
+  type SessionScope,
+  type Frame,
+  type Reply,
+  type Dispatch,
+  type Execution,
+} from "./contracts.js";
+const runner = fileURLToPath(new URL("../runtime/runner.py", import.meta.url));
+const guest = () =>
+  "python3 -I -c \"import zlib,base64;exec(zlib.decompress(base64.b64decode('" +
+  deflateSync(readFileSync(runner)).toString("base64") +
+  "')))\"";
+const wire = (v: unknown) => JSON.stringify(v) + "\n";
+async function reply(dispatch: Dispatch, msg: Record<string, unknown>) {
+  try {
+    const data = wire({ value: (await dispatch(msg)) ?? null });
+    if (Buffer.byteLength(data) < 4194304) return data;
+  } catch {}
+  return '{"error":true}\n';
+}
+async function invoke(
+  argv: string[],
+  config: Frame & { backend: string; image?: string },
+  dispatch: Dispatch,
+  signal: AbortSignal,
+) {
+  signal.throwIfAborted();
+  const child = spawn(argv[0], argv.slice(1), { stdio: "pipe" });
+  const closed = new Promise<number | null>((resolve, reject) => {
+    child.on("error", reject);
+    child.on("close", resolve);
+  });
+  let error = "";
+  child.stderr.on("data", (chunk) => {
+    if (error.length < 8192) error += chunk;
+  });
+  child.stdin.on("error", () => {});
+  const lines = createInterface({ input: child.stdout, crlfDelay: Infinity });
+  const abort = () => {
+    child.kill("SIGTERM");
+    setTimeout(() => child.kill("SIGKILL"), 4000).unref();
+  };
+  signal.addEventListener("abort", abort, { once: true });
+  try {
+    child.stdin.write(wire(config));
+    let result: Reply | undefined;
+    for await (const line of lines) {
+      if (line.length > 67108864) throw Error("Response limit");
+      const msg = JSON.parse(line);
+      if (msg.result) {
+        result = msg.result;
+        break;
+      }
+      child.stdin.write(await reply(dispatch, msg));
+    }
+    const code = await closed;
+    signal.throwIfAborted();
+    if (code || !result) throw Error("Runtime failed: " + error.slice(0, 300));
+    return result;
+  } finally {
+    signal.removeEventListener("abort", abort);
+    if (child.exitCode === null && !child.signalCode) child.kill();
+    await closed.catch(() => {});
+  }
+}
+export type LocalOptions = { volumeMode?: "sync" | "fuse"; python?: string };
+abstract class Local implements SandboxBackend {
+  abstract readonly name: string;
+  readonly volumeMode: "sync" | "fuse";
+  readonly python: string;
+  readonly image?: string;
+  constructor(opts: LocalOptions = {}) {
+    this.volumeMode = opts.volumeMode ?? "sync";
+    this.python =
+      opts.python ?? (process.platform === "win32" ? "python" : "python3");
+    if (!["sync", "fuse"].includes(this.volumeMode))
+      throw Error("Invalid volume mode");
+  }
+  async open(scope: SessionScope): Promise<Execution> {
+    if (
+      this.name !== "docker" &&
+      this.name !== (process.platform === "darwin" ? "macos" : process.platform)
+    )
+      throw Error("Wrong host platform");
+    return {
+      instanceId: scope.sandboxId,
+      run: (cfg, dispatch, signal) =>
+        invoke(
+          [this.python, "-I", runner],
+          { ...cfg, backend: this.name, image: this.image },
+          dispatch,
+          signal,
+        ),
+      async close() {},
+    };
+  }
+}
+export class MacOSSandboxBackend extends Local {
+  readonly name = "macos";
+}
+export class LinuxSandboxBackend extends Local {
+  readonly name = "linux";
+  constructor(opts: LocalOptions = {}) {
+    super({ volumeMode: "fuse", ...opts });
+  }
+}
+export class DockerSandboxBackend extends Local {
+  readonly name = "docker";
+  readonly supportsCommands = false;
+  constructor(
+    override readonly image: string,
+    opts: Pick<LocalOptions, "python"> = {},
+  ) {
+    super(opts);
+    if (!/^[a-zA-Z0-9][a-zA-Z0-9./_:@-]+$/.test(image))
+      throw Error("Invalid image");
+  }
+}
+export function localBackend(
+  options: LocalOptions & { image?: string } = {},
+): SandboxBackend {
+  if (process.platform === "darwin") return new MacOSSandboxBackend(options);
+  if (process.platform === "linux") return new LinuxSandboxBackend(options);
+  if (process.platform === "win32" && options.image)
+    return new DockerSandboxBackend(options.image, options);
+  throw Error("Unsupported host or missing container image");
+}
+export class MicroVMBackend implements SandboxBackend {
+  readonly name = "microvm";
+  readonly volumeMode: "sync" | "fuse";
+  private argv: string[];
+  constructor(
+    host: string,
+    opts: {
+      identityFile?: string;
+      port?: number;
+      ssh?: string;
+      volumeMode?: "sync" | "fuse";
+    } = {},
+  ) {
+    const { port = 22, ssh = "ssh", identityFile } = opts;
+    if (
+      !/^[a-zA-Z0-9][a-zA-Z0-9._@:-]*$/.test(host) ||
+      !Number.isInteger(port) ||
+      port < 1 ||
+      port > 65535
+    )
+      throw Error("Invalid SSH destination");
+    this.volumeMode = opts.volumeMode ?? "sync";
+    this.argv = [
+      ssh,
+      "-T",
+      "-o",
+      "BatchMode=yes",
+      "-o",
+      "StrictHostKeyChecking=yes",
+      "-o",
+      "ForwardAgent=no",
+      "-p",
+      String(port),
+      ...(identityFile ? ["-i", identityFile] : []),
+      host,
+    ];
+  }
+  async open(scope: SessionScope): Promise<Execution> {
+    return {
+      instanceId: scope.sandboxId,
+      run: (cfg, dispatch, signal) =>
+        invoke(
+          [...this.argv, guest()],
+          { ...cfg, backend: "linux" },
+          dispatch,
+          signal,
+        ),
+      async close() {},
+    };
+  }
+}
+const exec = promisify(execFile);
+export class AgentEnvBackend implements SandboxBackend {
+  readonly name = "agentenv";
+  readonly supportsCommands = false;
+  constructor(
+    private template: string,
+    private cli = "aenv",
+  ) {
+    if (!/^[a-zA-Z0-9][a-zA-Z0-9_./:@-]*$/.test(template))
+      throw Error("Invalid template");
+  }
+  private async cmd(args: string[], signal?: AbortSignal) {
+    const { stdout } = await exec(this.cli, args, {
+      maxBuffer: 67108864,
+      encoding: "utf8",
+      timeout: 120000,
+      signal,
+    });
+    return stdout.trim();
+  }
+  async open(scope: SessionScope, signal: AbortSignal): Promise<Execution> {
+    const vm = await this.cmd(["start", this.template, "--detach"], signal);
+    if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(vm))
+      throw Error("Missing sandbox ID");
+    return {
+      instanceId: vm,
+      run: async (cfg, _, signal) => {
+        const dest = "/tmp/best-" + id(),
+          dir = await fs.mkdtemp(join(tmpdir(), "best-"));
+        try {
+          await fs.writeFile(
+            join(dir, "input"),
+            wire({ ...cfg, backend: "linux" }),
+            { mode: 0o600 },
+          );
+          await this.cmd(["upload", vm, join(dir, "input"), dest], signal);
+          const result = await this.cmd(
+            [
+              "exec",
+              vm,
+              "--",
+              "/bin/sh",
+              "-c",
+              'trap "rm -f ' + dest + '" EXIT; ' + guest() + " < " + dest,
+            ],
+            signal,
+          );
+          return JSON.parse(result).result;
+        } finally {
+          await fs.rm(dir, { recursive: true, force: true });
+        }
+      },
+      close: async () => {
+        await this.cmd(["delete", vm]);
+      },
+    };
+  }
+}
+
+export type CloudVM = {
+  sandboxId: string;
+  setTimeout(ms: number): Promise<unknown>;
+  kill(): Promise<unknown>;
+  commands: {
+    run: (
+      cmd: string,
+      opts: {
+        background: true;
+        stdin: true;
+        retainOutput: false;
+        user: string;
+        timeoutMs: number;
+        onStdout: (s: string) => Promise<void>;
+      },
+    ) => Promise<{
+      sendStdin(data: string): Promise<void>;
+      wait(): Promise<unknown>;
+      kill(): Promise<boolean>;
+    }>;
+  };
+};
+export type CloudOptions = {
+  template: string;
+  apiKey: string;
+  volumeMode?: "sync" | "fuse";
+  idleSeconds?: number;
+  maxInstances?: number;
+  provider?: (opts: Record<string, unknown>) => Promise<CloudVM>;
+};
+type CubeOptions = CloudOptions & { endpoint: string; sandboxUrl: string };
+
+// Cube authenticates guest RPC separately. Keep the extra header off the API transport.
+async function cubeGuest(target: string) {
+  const url = new URL(target);
+  if (!["https:", "http:"].includes(url.protocol))
+    throw Error("Invalid guest endpoint");
+  const prefix = "/" + id();
+  let token = "";
+  const server = createServer((req, res) => {
+    if (!token || !req.url?.startsWith(prefix + "/")) {
+      res.writeHead(403).end();
+      return;
+    }
+    const send = url.protocol === "https:" ? httpsRequest : httpRequest;
+    const proxy = send(
+      {
+        hostname: url.hostname,
+        port: url.port || undefined,
+        path: url.pathname.replace(/\/$/, "") + req.url.slice(prefix.length),
+        method: req.method,
+        headers: {
+          ...req.headers,
+          host: url.host,
+          "e2b-traffic-access-token": token,
+        },
+      },
+      (r) => {
+        res.writeHead(r.statusCode ?? 502, r.headers);
+        r.pipe(res);
+      },
+    );
+    proxy.on("error", () => res.destroy());
+    req.pipe(proxy);
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  if (!address || typeof address === "string")
+    throw Error("Guest relay unavailable");
+  server.unref();
+  return {
+    url: "http://127.0.0.1:" + address.port + prefix,
+    setToken(t: string) {
+      token = t;
+    },
+    close() {
+      server.closeAllConnections();
+      server.close();
+    },
+  };
+}
+export class E2BSandboxBackend implements SandboxBackend {
+  readonly name: string = "e2b";
+  readonly volumeMode: "sync" | "fuse";
+  private idle = new Map<string, { vm: CloudVM; timer: NodeJS.Timeout }>();
+  private leased = 0;
+  private max: number;
+  private ttl: number;
+  constructor(private options: CloudOptions) {
+    this.max = options.maxInstances ?? 4;
+    this.ttl = options.idleSeconds ?? 0;
+    this.volumeMode = options.volumeMode ?? "sync";
+    if (
+      !options.apiKey ||
+      !options.template ||
+      !(this.ttl >= 0 && this.ttl <= 600) ||
+      !Number.isInteger(this.max) ||
+      this.max < 1 ||
+      this.max > 128 ||
+      !["fuse", "sync"].includes(this.volumeMode)
+    )
+      throw Error("Invalid cloud configuration");
+  }
+  private async allocate() {
+    const { apiKey, template, provider } = this.options;
+    const cube = this.name === "cube" ? (this.options as CubeOptions) : null;
+    const opts = {
+      apiKey,
+      secure: true,
+      allowInternetAccess: false,
+      timeoutMs: 300000,
+      ...(cube ? { apiUrl: cube.endpoint, sandboxUrl: cube.sandboxUrl } : {}),
+    };
+    if (provider) return provider({ ...opts, template });
+    const { Sandbox } = await import("e2b");
+    const relay = cube ? await cubeGuest(cube.sandboxUrl) : null;
+    try {
+      const vm = await Sandbox.create(template, {
+        ...opts,
+        ...(relay
+          ? { sandboxUrl: relay.url, httpVersion: "1.1" as const }
+          : {}),
+      });
+      if (relay) {
+        if (!vm.trafficAccessToken) {
+          await vm.kill();
+          throw Error("Cube traffic authentication required");
+        }
+        relay.setToken(vm.trafficAccessToken);
+      }
+      return {
+        sandboxId: vm.sandboxId,
+        commands: vm.commands,
+        setTimeout: (ms: number) => vm.setTimeout(ms),
+        kill: async () => {
+          try {
+            await vm.kill();
+          } finally {
+            relay?.close();
+          }
+        },
+      } satisfies CloudVM;
+    } catch (e) {
+      relay?.close();
+      throw e;
+    }
+  }
+  async open(scope: SessionScope, signal: AbortSignal): Promise<Execution> {
+    const key = scope.storage.root,
+      found = this.idle.get(key);
+    let vm: CloudVM;
+    if (found) {
+      this.idle.delete(key);
+      clearTimeout(found.timer);
+      vm = found.vm;
+    } else {
+      if (this.leased >= this.max && this.idle.size)
+        await this.discard(this.idle.keys().next().value!);
+      if (this.leased >= this.max) throw Error("Instance capacity exhausted");
+      this.leased++;
+      try {
+        vm = await this.allocate();
+      } catch (e) {
+        this.leased--;
+        throw e;
+      }
+    }
+    let usable = !signal.aborted;
+    return {
+      instanceId: vm.sandboxId,
+      run: async (cfg, dispatch, signal) => {
+        if (!usable) throw Error("Instance retired");
+        let buf = "",
+          result: Reply | undefined;
+        try {
+          await vm.setTimeout((cfg.timeout + 60) * 1000);
+          const command = await vm.commands.run(guest(), {
+            background: true,
+            stdin: true,
+            user: "root",
+            retainOutput: false,
+            timeoutMs: (cfg.timeout + 10) * 1000,
+            onStdout: async (chunk: string) => {
+              buf += chunk;
+              if (buf.length > 67108864) throw Error("Response exceeds limit");
+              while (buf.includes("\n")) {
+                const i = buf.indexOf("\n"),
+                  frame = JSON.parse(buf.slice(0, i));
+                buf = buf.slice(i + 1);
+                if (frame.result) result = frame.result;
+                else await command.sendStdin(await reply(dispatch, frame));
+              }
+            },
+          });
+          const abort = () => {
+            void command.kill().catch(() => {});
+          };
+          signal.addEventListener("abort", abort, { once: true });
+          try {
+            signal.throwIfAborted();
+            await command.sendStdin(wire({ ...cfg, backend: "linux" }));
+            await command.wait();
+            if (!result) throw Error("Missing runtime result");
+            return result;
+          } finally {
+            signal.removeEventListener("abort", abort);
+          }
+        } catch (e) {
+          usable = false;
+          throw e;
+        }
+      },
+      close: async () => {
+        if (this.ttl && usable && !this.idle.has(key)) {
+          try {
+            await vm.setTimeout(this.ttl * 1000);
+            const timer = setTimeout(() => {
+              void this.discard(key).catch(() => {});
+            }, this.ttl * 1000).unref();
+            this.idle.set(key, { vm, timer });
+            return;
+          } catch {}
+        }
+        try {
+          await vm.kill();
+        } finally {
+          this.leased--;
+        }
+      },
+    };
+  }
+  private async discard(key: string) {
+    const entry = this.idle.get(key);
+    if (!entry) return;
+    this.idle.delete(key);
+    clearTimeout(entry.timer);
+    try {
+      await entry.vm.kill();
+    } finally {
+      this.leased--;
+    }
+  }
+  async close() {
+    await Promise.all([...this.idle.keys()].map((k) => this.discard(k)));
+  }
+}
+export class CubeSandboxBackend extends E2BSandboxBackend {
+  override readonly name = "cube";
+  constructor(options: CubeOptions) {
+    super({ volumeMode: "fuse", ...options } as CubeOptions);
+  }
+}

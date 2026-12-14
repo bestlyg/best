@@ -1,0 +1,260 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import * as b from "../dist/index.js";
+import {
+  readFile,
+  mkdtemp,
+  copyFile,
+  chmod,
+  stat,
+  rm,
+  writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { unzipSync } from "fflate";
+const fixtures = new URL("../../contracts/", import.meta.url).pathname;
+async function temp(t) {
+  const dir = await mkdtemp(join(tmpdir(), "best-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  return dir;
+}
+test("identity storage, TOML inheritance and administrator caps", async () => {
+  for (const {
+    identity: [tenantId, userId, projectId, version],
+    key,
+  } of JSON.parse(await readFile(join(fixtures, "identity.json"), "utf8"))) {
+    assert.equal(
+      new b.SandboxStorage({ tenantId, userId, projectId, version }, "c", "e")
+        .root,
+      "sandboxes/" + key,
+    );
+  }
+  const base = join(fixtures, "base.toml");
+  const cfg = await b.SandboxConfig.fromFile(base, {
+    requirements: join(fixtures, "requirements.toml"),
+  });
+  const p = cfg.permissions("reports");
+  assert.ok(
+    p.denies("/workspace/private") &&
+      p.denies("/workspace/managed", true) &&
+      p.denies("/workspace/locked", true),
+  );
+  await assert.rejects(b.SandboxConfig.fromFiles([base, base]));
+  assert.throws(
+    () => new b.SandboxConfig({ permissions: { a: { extends: "a" } } }),
+  );
+  const s = await (await cfg.create({ profile: "reports" })).spawn();
+  await assert.rejects(s.writeFile("/workspace/locked", "x"));
+  await s.close();
+});
+test("directory ownership, version conflicts and snapshots", async (t) => {
+  const dir = await temp(t);
+  const vol = new b.DirectoryVolume(dir, {
+    capabilities: b.VolumeCapabilities.readWrite(),
+  });
+  const box = b.Sandbox.create({ services: { add: (_, n) => n + 1 } });
+  const opts = { mounts: [new b.Mount("/workspace", vol)] };
+  const a = await box.spawn(opts),
+    other = await box.spawn();
+  await a.mkdir("/workspace/out");
+  await a.writeFile("/workspace/out/试", "hello");
+  assert.equal(await a.call("add", 2), 3);
+  assert.deepEqual(await other.listDir("/workspace"), []);
+  assert.equal(
+    Buffer.from(unzipSync(await a.archive())["out/试"]).toString(),
+    "hello",
+  );
+  await assert.rejects(
+    a.writeFile("/workspace/out/试", "changed", { exclusive: true }),
+  );
+  await assert.rejects(other.readFile("/workspace/../test"));
+  await Promise.all([a.close(), other.close()]);
+  assert.equal(box.list().length, 0);
+  const s = await box.spawn(opts);
+  assert.equal(await s.readFile("/workspace/out/试"), "hello");
+  await s.close();
+});
+test("custom backend, instrumentation and cancellation", async () => {
+  const events = [];
+  const backend = new b.CustomBackend(async () => ({
+    async run(frame, dispatch, signal) {
+      if (frame.code === "slow")
+        await new Promise((resolve, reject) =>
+          signal.addEventListener("abort", () => reject(signal.reason)),
+        );
+      return { exitCode: 0, stdout: "ok", stderr: "" };
+    },
+    async close() {
+      events.push("release");
+    },
+  }));
+  const s = await b.Sandbox.create({
+    backend,
+    logger: { info: (m) => events.push(JSON.parse(m).op) },
+    plugins: [
+      {
+        record() {
+          throw Error();
+        },
+      },
+    ],
+  }).spawn();
+  const slow = s.bash("slow", { callId: "abc" });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(s.cancel("abc"), true);
+  await assert.rejects(slow);
+  assert.equal((await s.python("secret input")).stdout, "ok");
+  await s.close();
+  assert.deepEqual(events.slice(-2), ["release", "session.close"]);
+});
+test("native workspace, commands, cancellation and denied host files", async (t) => {
+  const dir = await temp(t);
+  await writeFile(join(dir, "private"), "private");
+  const box = b.Sandbox.create({
+    backend: b.localBackend({ volumeMode: "sync" }),
+    commands: [
+      new b.Command(
+        "say_hi",
+        (scope, args) => scope.executionId + " " + args[0],
+      ),
+    ],
+  });
+  const s = await box.spawn({
+    executionId: "turn",
+    commands: [new b.Command("day_name", () => "Monday")],
+  });
+  t.after(() => s.close());
+  assert.equal(
+    (await s.bash("say_hi Ada > workspace/msg && day_name")).stdout,
+    "Monday",
+  );
+  assert.equal(
+    (await s.python("print(open('workspace/msg').read())")).stdout.trim(),
+    "turn Ada",
+  );
+  assert.ok((await s.bash("cat " + join(dir, "private"))).exitCode);
+  assert.equal((await s.bash("echo lost > workspace/msg; exit 9")).exitCode, 9);
+  assert.equal(await s.readFile("/workspace/msg"), "turn Ada");
+  assert.equal((await s.bash("sleep 3", { timeout: 0.4 })).timedOut, true);
+  assert.equal((await s.bash("echo after")).stdout, "after\n");
+});
+test("conditional write conflict and unsupported operations", async (t) => {
+  const mem = new b.MemoryVolume(
+    { test: "v1" },
+    { capabilities: new b.VolumeCapabilities({ write: true }) },
+  );
+  const cmd = new b.Command("change_version", async () => {
+    await mem.commit("test", Buffer.from("v2"), {
+      version: (await mem.stat("test")).version,
+    });
+    return "";
+  });
+  const s = await b.Sandbox.create({
+    backend: b.localBackend({ volumeMode: "sync" }),
+    mounts: [new b.Mount("/source", mem)],
+    commands: [cmd],
+  }).spawn();
+  t.after(() => s.close());
+  await assert.rejects(
+    s.bash("change_version && echo fail > source/test"),
+    /Version conflict/,
+  );
+  assert.equal(await s.readFile("/source/test"), "v2");
+  await assert.rejects(s.writeFile("/source/new", "x"));
+  await assert.rejects(s.bash("echo fail > source/new"));
+});
+for (const mode of ["docker", "fuse"])
+  test(
+    "optional " + mode,
+    { skip: !process.env["BEST_TEST_" + mode.toUpperCase()] },
+    async (t) => {
+      const backend =
+        mode === "docker"
+          ? new b.DockerSandboxBackend("python:3.12-slim")
+          : b.localBackend({
+              volumeMode: "fuse",
+              python: process.env.BEST_TEST_PYTHON,
+            });
+      const s = await b.Sandbox.create({
+        backend,
+        mounts: [new b.Mount("/source", new b.MemoryVolume({ file: "123" }))],
+      }).spawn();
+      t.after(() => s.close());
+      const r = await s.bash("cat source/file > workspace/x");
+      assert.equal(r.exitCode, 0, r.stderr);
+      assert.equal(await s.readFile("/workspace/x"), "123");
+    },
+  );
+for (const cube of [true, false])
+  test(
+    "cloud protocol and identity pooling " + (cube ? "cube" : "e2b"),
+    async () => {
+      const actions = [];
+      const config = {
+        apiKey: "fixture",
+        template: "guest",
+        idleSeconds: 30,
+        provider: async (opts) => {
+          actions.push("allocate");
+          assert.equal(opts.secure, true);
+          assert.equal(opts.allowInternetAccess, false);
+          return {
+            sandboxId: "vm",
+            async setTimeout() {},
+            async kill() {
+              actions.push("kill");
+            },
+            commands: {
+              async run(program, opts) {
+                assert.ok(program.includes("python3") && opts.stdin);
+                return {
+                  async sendStdin(line) {
+                    assert.equal(JSON.parse(line).backend, "linux");
+                  },
+                  async wait() {
+                    await opts.onStdout(
+                      '{"result":{"exitCode":0,"stdout":"ok","stderr":""}}\n',
+                    );
+                  },
+                  async kill() {},
+                };
+              },
+            },
+          };
+        },
+      };
+      const backend = cube
+        ? new b.CubeSandboxBackend({
+            ...config,
+            endpoint: "https://cube.example",
+            sandboxUrl: "https://guest.example",
+          })
+        : new b.E2BSandboxBackend(config);
+      const box = b.Sandbox.create({ backend });
+      for (let i = 0; i < 2; i++) {
+        const s = await box.spawn();
+        assert.equal(s.instanceId, undefined);
+        assert.equal((await s.bash("echo ok")).stdout, "ok");
+        assert.equal(s.instanceId, "vm");
+        await s.close();
+      }
+      await box.close();
+      assert.deepEqual(actions, ["allocate", "kill"]);
+    },
+  );
+for (const kind of ["agentenv", "microvm"])
+  test("remote CLI " + kind, async (t) => {
+    const dir = await temp(t),
+      cli = join(dir, "guest");
+    await copyFile(join(fixtures, "guest.py"), cli);
+    await chmod(cli, 0o700);
+    const backend =
+      kind === "agentenv"
+        ? new b.AgentEnvBackend("example", cli)
+        : new b.MicroVMBackend("vm.example", { ssh: cli });
+    const s = await b.Sandbox.create({ backend }).spawn();
+    assert.equal((await s.python("print(7)")).stdout, "7\n");
+    await s.close();
+    assert.ok(await stat(join(dir, "ok")));
+  });

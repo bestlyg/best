@@ -1,0 +1,36 @@
+name: Publish to PyPI
+on: workflow_dispatch
+permissions: {}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          node scripts.mjs
+          python -m pip install build
+          python -m build --outdir dist python
+          python -m pip install dist/*.whl
+          python -c 'import best_sandbox as b; from best_sandbox.backends import _runner; assert _runner().is_file()'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: distributions
+          path: dist
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: distributions
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1

@@ -1,0 +1,47 @@
+[
+  {
+    "identity": [
+      null,
+      "user",
+      "project",
+      1
+    ],
+    "key": "378e0b625ab4230ac3a9cc6d93c3bcb609cb7d9cd1c2b602f51df7c1404c1c59"
+  },
+  {
+    "identity": [
+      "租户",
+      "用户",
+      "项目",
+      1
+    ],
+    "key": "4d20436a653538c211a8e3e48447c7b69533742adc588bbb6123d60d9c5b7806"
+  },
+  {
+    "identity": [
+      "a",
+      "😀",
+      null,
+      2
+    ],
+    "key": "1db9d810f3fc3bffdcd50510304c78bcdbf06077df23f18838a6028b9fe9de40"
+  },
+  {
+    "identity": [
+      "t",
+      "a",
+      null,
+      2
+    ],
+    "key": "e368d52d86c2ed079e34c8af6168aa3b66efe607454618f6a9982c8cbfa465d2"
+  },
+  {
+    "identity": [
+      "t",
+      "é",
+      "路径",
+      3
+    ],
+    "key": "2ba2799cb6226314ae5bc0ddec81dbd548475624f58a935c5b897585ae457f87"
+  }
+]

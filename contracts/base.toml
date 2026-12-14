@@ -1,0 +1,22 @@
+default_permissions = "offline"
+
+[backend]
+type = "local"
+
+[backend.macos]
+volume_mode = "sync"
+
+[backend.linux]
+volume_mode = "sync"
+
+[permissions.offline.network]
+mode = "deny"
+
+[permissions.offline.filesystem]
+deny_read = ["/workspace/private"]
+
+[permissions.reports]
+extends = "offline"
+
+[permissions.reports.filesystem]
+deny_write = ["/workspace/locked"]

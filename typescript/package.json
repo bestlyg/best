@@ -1,0 +1,53 @@
+{
+  "name": "best-sandbox",
+  "version": "0.1.0",
+  "description": "Native TypeScript sandbox sessions, virtual volumes and execution backends for agents",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bestlyg/best-sandbox.git",
+    "directory": "typescript"
+  },
+  "homepage": "https://bestlyg.github.io/best-sandbox/",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "runtime",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "fflate": "^0.8.4",
+    "smol-toml": "^1.4.2"
+  },
+  "peerDependencies": {
+    "e2b": "2.67.1"
+  },
+  "peerDependenciesMeta": {
+    "e2b": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.0",
+    "e2b": "2.67.1",
+    "typescript": "^5.9.3"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

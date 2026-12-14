@@ -1,0 +1,613 @@
+import { zipSync } from "fflate";
+import {
+  type Logger,
+  type Observer,
+  type Tree,
+  type SandboxIdentity,
+  type Execution,
+  type SessionScope,
+  type Command,
+  type Services,
+  type SandboxBackend,
+  type SandboxResult,
+  id,
+  SandboxStorage,
+} from "./contracts.js";
+import {
+  check,
+  limit,
+  MemoryVolume,
+  MissingFile,
+  type Mount,
+  Volume,
+  VolumeCapabilities,
+  type Capability,
+} from "./volumes.js";
+import { DirectoryVolume } from "./directory.js";
+import { localBackend } from "./backends.js";
+import { type Policy, SandboxPermissions } from "./policy.js";
+
+type Shared<T extends Services> = {
+  mounts?: Mount[];
+  commands?: Command[];
+  services?: T;
+  permissions?: Policy;
+};
+export type SandboxOptions<T extends Services = Services> = Shared<T> & {
+  backend?: SandboxBackend;
+  identity?: SandboxIdentity;
+  observer?: Observer;
+  logger?: Logger;
+  plugins?: Observer[];
+};
+export type SpawnOptions<T extends Services = Services> = Shared<T> & {
+  conversationId?: string;
+  executionId?: string;
+  deferCompute?: boolean;
+};
+type RunOptions = {
+  timeout?: number;
+  maxOutputBytes?: number;
+  callId?: string;
+  signal?: AbortSignal;
+};
+type Snapshot = { tree: Tree; versions: Map<string, string | undefined> };
+function commands(items: Command[]) {
+  const map = new Map(items.map((cmd) => [cmd.name, cmd.handler]));
+  if (map.size !== items.length) throw Error("Duplicate command");
+  return map;
+}
+function parts(path: string) {
+  if (!path.startsWith("/")) throw Error("Expected absolute path");
+  const [name, ...rest] = check(path.slice(1)).split("/");
+  return ["/" + name, rest.join("/")];
+}
+export class Sandbox<T extends Services = Services> {
+  readonly identity: SandboxIdentity;
+  readonly backend: SandboxBackend;
+  private active = new Map<string, SandboxSession<any>>();
+  private constructor(private options: SandboxOptions<T>) {
+    this.identity = Object.freeze({
+      ...(options.identity ?? { userId: id() }),
+    });
+    this.backend = options.backend ?? localBackend();
+    if (options.mounts?.some((m) => m.target === "/workspace"))
+      throw Error("Workspace must belong to a session");
+    commands(options.commands ?? []);
+  }
+  static create<T extends Services = {}>(options: SandboxOptions<T> = {}) {
+    return new Sandbox<T>(options);
+  }
+  async spawn<U extends Services = {}>(opts: SpawnOptions<U> = {}) {
+    const conversationId = opts.conversationId ?? id(),
+      executionId = opts.executionId ?? id(),
+      sandboxId = id();
+    const scope = Object.freeze({
+      identity: this.identity,
+      conversationId,
+      executionId,
+      sandboxId,
+      storage: new SandboxStorage(this.identity, conversationId, executionId),
+      permissions: new SandboxPermissions(this.options.permissions).intersect(
+        opts.permissions,
+      ),
+    });
+    const emit = (op: string, fields: Record<string, unknown> = {}) => {
+      const event = Object.freeze({
+        op,
+        backend: this.backend.name,
+        sandboxId,
+        ...fields,
+      });
+      for (const plugin of [
+        this.options.observer,
+        ...(this.options.plugins ?? []),
+      ]) {
+        try {
+          plugin?.record(event);
+        } catch {}
+      }
+      try {
+        this.options.logger?.info(JSON.stringify(event));
+      } catch {}
+      if (op === "session.close") this.active.delete(sandboxId);
+    };
+    const session = new SandboxSession<T & U>(
+      scope,
+      this.backend,
+      [...(this.options.mounts ?? []), ...(opts.mounts ?? [])],
+      commands([...(this.options.commands ?? []), ...(opts.commands ?? [])]),
+      { ...this.options.services, ...opts.services } as T & U,
+      emit,
+    );
+    this.active.set(sandboxId, session);
+    emit("session.open");
+    try {
+      if (opts.deferCompute === false) await session.start();
+      return session;
+    } catch (e) {
+      await session.close();
+      throw e;
+    }
+  }
+  list() {
+    return [...this.active.values()].map((s) => s.inspect());
+  }
+  get(sandboxId: string) {
+    return this.active.get(sandboxId)?.inspect();
+  }
+  async close() {
+    if (this.active.size) throw Error("Close active sessions first");
+    await this.backend.close?.();
+  }
+  [Symbol.asyncDispose]() {
+    return this.close();
+  }
+}
+
+export class SandboxSession<T extends Services = Services> {
+  private handle?: Execution;
+  private closed = false;
+  private volumes = new Map<string, Volume>();
+  private live = new Set<string>();
+  private jobs = new Map<string, AbortController>();
+  private states = new Map<string, string>();
+  private tail = Promise.resolve();
+  constructor(
+    readonly scope: SessionScope,
+    private backend: SandboxBackend,
+    mounts: Mount[],
+    private handlers: Map<string, Command["handler"]>,
+    private services: T,
+    private emit: (op: string, fields?: Record<string, unknown>) => void,
+  ) {
+    for (const m of mounts) {
+      if (this.volumes.has(m.target)) throw Error("Duplicate mount");
+      this.volumes.set(m.target, m.source);
+    }
+    if (!this.volumes.has("/workspace"))
+      this.volumes.set(
+        "/workspace",
+        new MemoryVolume({}, { capabilities: VolumeCapabilities.readWrite() }),
+      );
+    for (const path of [
+      ...scope.permissions.denyRead,
+      ...scope.permissions.denyWrite,
+    ])
+      if (!this.volumes.has(parts(path)[0]))
+        throw Error("Permission refers to unmounted volume");
+    if (scope.permissions.network !== "deny" && !backend.supportsNetwork)
+      throw Error("Backend only supports offline execution");
+    if (handlers.size && backend.supportsCommands === false)
+      throw Error("Host commands unavailable");
+  }
+  get sandboxId() {
+    return this.scope.sandboxId;
+  }
+  get instanceId() {
+    return this.handle?.instanceId;
+  }
+  inspect() {
+    return {
+      sandboxId: this.sandboxId,
+      instanceId: this.instanceId,
+      mounts: [...this.volumes.keys()],
+      executions: Object.fromEntries(this.states),
+    };
+  }
+  private ensure() {
+    if (this.closed) throw Error("Session closed");
+  }
+  async start(signal: AbortSignal = new AbortController().signal) {
+    this.ensure();
+    if (!this.handle) {
+      this.handle = await this.backend.open(this.scope, signal);
+      this.emit("instance.open", { instanceId: this.instanceId });
+    }
+    return this.handle;
+  }
+  private resolve(path: string, op: Capability): [Volume, string] {
+    this.ensure();
+    const [root, rel] = parts(path),
+      v = this.volumes.get(root);
+    if (
+      !v ||
+      !v.capabilities[op] ||
+      this.scope.permissions.denies(path, !["read", "listDir"].includes(op))
+    )
+      throw Error("Permission denied");
+    if (!rel && op !== "listDir") throw Error("File path required");
+    return [v, rel];
+  }
+  async listDir(path: string) {
+    this.ensure();
+    if (path === "/")
+      return [...this.volumes.keys()]
+        .filter((k) => !this.scope.permissions.denies(k))
+        .map((k) => k.slice(1) + "/");
+    const [v, p] = this.resolve(path, "listDir");
+    return (await v.listDir(p)).filter((s) => {
+      const name = check(s.replace(/\/$/, ""));
+      if (name.includes("/")) throw Error("Invalid directory entry");
+      return !this.scope.permissions.denies(path + "/" + name);
+    });
+  }
+  async download(path: string, maxBytes = limit) {
+    const [v, p] = this.resolve(path, "read"),
+      data = await v.read(p, { maxBytes });
+    if (data.length > maxBytes) throw Error("File exceeds limit");
+    return data;
+  }
+  async readFile(path: string) {
+    return new TextDecoder("utf-8", { fatal: true }).decode(
+      await this.download(path),
+    );
+  }
+  async upload(path: string, data: Uint8Array, { exclusive = false } = {}) {
+    this.ensure();
+    const [root, rel] = parts(path),
+      v = this.volumes.get(root);
+    if (
+      !v ||
+      !rel ||
+      data.byteLength > limit ||
+      this.scope.permissions.denies(path, true)
+    )
+      throw Error("Write denied");
+    let version: string | null = null;
+    if (v.capabilities.write && !exclusive) {
+      try {
+        const stat = await v.stat(rel);
+        if (!stat.version) throw Error("Missing version");
+        version = stat.version;
+      } catch (e) {
+        if (!(e instanceof MissingFile)) throw e;
+      }
+    }
+    this.resolve(path, version === null ? "create" : "write");
+    return v.commit(rel, data, { version });
+  }
+  async writeFile(path: string, text: string, opts = {}) {
+    return this.upload(path, new TextEncoder().encode(text), opts);
+  }
+  async mkdir(path: string) {
+    const [v, p] = this.resolve(path, "mkdir");
+    await v.mkdir(p);
+  }
+  async remove(path: string, directory = false) {
+    const [v, p] = this.resolve(path, directory ? "rmdir" : "delete");
+    if (directory) await v.rmdir(p);
+    else await v.unlink(p);
+  }
+  async rename(path: string, to: string) {
+    const [v, p] = this.resolve(path, "rename"),
+      [w, q] = this.resolve(to, "rename");
+    if (v !== w || parts(path)[0] !== parts(to)[0])
+      throw Error("Cross-volume rename");
+    await v.rename(p, q);
+  }
+  async call<K extends keyof T>(
+    name: K,
+    input: Parameters<T[K]>[1],
+  ): Promise<Awaited<ReturnType<T[K]>>> {
+    this.ensure();
+    if (!Object.hasOwn(this.services, name)) throw Error("Unknown service");
+    return this.services[name](this.scope, input);
+  }
+  private async dispatch(f: Record<string, any>): Promise<unknown> {
+    if (f.op === "command") {
+      const h = this.handlers.get(f.name);
+      if (
+        !h ||
+        !Array.isArray(f.args) ||
+        f.args.length > 256 ||
+        !f.args.every((s: unknown) => typeof s === "string" && s.length <= 8192)
+      )
+        throw Error("Invalid command");
+      const r = await h(this.scope, f.args);
+      return {
+        stderr: "",
+        exitCode: 0,
+        ...(typeof r === "string" ? { stdout: r } : r),
+      };
+    }
+    if (f.op !== "volume") throw Error("Invalid runtime frame");
+    const path = (f.path as string).replace(/\/$/, ""),
+      op = f.method;
+    if (!this.live.has(parts(path)[0])) throw Error("Volume unavailable");
+    switch (op) {
+      case "list":
+        return this.listDir(path);
+      case "stat": {
+        const i = path.lastIndexOf("/");
+        if (
+          (await this.listDir(path.slice(0, i))).includes(
+            path.slice(i + 1) + "/",
+          )
+        )
+          return { dir: true };
+        const [v, p] = this.resolve(path, "read");
+        return { size: (await v.stat(p)).size };
+      }
+      case "read": {
+        const [v, p] = this.resolve(path, "read");
+        return Buffer.from(await v.readRange(p, f.offset, f.length)).toString(
+          "base64",
+        );
+      }
+      case "create":
+        return this.upload(path, new Uint8Array(), { exclusive: true });
+      case "write":
+      case "truncate": {
+        const old = await this.download(path);
+        const offset = f.offset ?? f.size;
+        if (!Number.isSafeInteger(offset) || offset < 0 || offset > limit)
+          throw Error("Invalid offset");
+        const extra = Buffer.from(f.data ?? "", "base64");
+        const buf = Buffer.alloc(
+          op === "write" ? Math.max(old.length, offset + extra.length) : offset,
+        );
+        buf.set(old.subarray(0, buf.length));
+        buf.set(extra, offset);
+        return this.upload(path, buf);
+      }
+      case "mkdir":
+        return this.mkdir(path);
+      case "rmdir":
+      case "unlink":
+        return this.remove(path, op === "rmdir");
+      case "rename":
+        return this.rename(path, f.to);
+      default:
+        throw Error("Unknown volume operation");
+    }
+  }
+  private async snapshot(root: string): Promise<Snapshot> {
+    const tree: Tree = Object.create(null),
+      versions = new Map<string, string | undefined>();
+    const v = this.volumes.get(root)!;
+    let size = 0,
+      count = 0;
+    const visit = async (path: string) => {
+      for (const item of await this.listDir(path)) {
+        if (++count > 4096) throw Error("Too many files");
+        const full = path + "/" + item.replace(/\/$/, ""),
+          rel = full.slice(root.length + 1);
+        if (item.endsWith("/")) {
+          tree[rel] = null;
+          await visit(full);
+        } else {
+          if (v.capabilities.write)
+            versions.set(rel, (await v.stat(rel)).version);
+          const bytes = await this.download(full, limit - size);
+          size += bytes.length;
+          tree[rel] = Buffer.from(bytes).toString("base64");
+        }
+      }
+    };
+    if (!this.scope.permissions.denies(root)) await visit(root);
+    return { tree, versions };
+  }
+  async archive() {
+    const { tree } = await this.snapshot("/workspace");
+    const files: Record<string, Uint8Array> = Object.create(null);
+    for (const [k, data] of Object.entries(tree))
+      files[data === null ? k + "/" : k] = Buffer.from(data ?? "", "base64");
+    return zipSync(files);
+  }
+  private async publish(
+    changes: Record<string, Tree>,
+    snapshots: Map<string, Snapshot>,
+    signal: AbortSignal,
+  ) {
+    const jobs: { rank: number; action: () => Promise<unknown> }[] = [];
+    for (const [name, after] of Object.entries(changes)) {
+      const { tree: before, versions } = snapshots.get(name)!;
+      for (const rel of new Set([
+        ...Object.keys(before),
+        ...Object.keys(after),
+      ])) {
+        check(rel);
+        const prev = before[rel],
+          now = Object.hasOwn(after, rel) ? after[rel] : undefined;
+        if (prev === now) continue;
+        if (
+          prev !== undefined &&
+          now !== undefined &&
+          (prev === null || now === null)
+        )
+          throw Error("Type change");
+        const op =
+          now === undefined
+            ? prev === null
+              ? "rmdir"
+              : "delete"
+            : now === null
+              ? "mkdir"
+              : prev === undefined
+                ? "create"
+                : "write";
+        const [v, p] = this.resolve("/" + name + "/" + rel, op);
+        const version = versions.get(rel) ?? null;
+        if (
+          ["delete", "write"].includes(op) &&
+          (!version || (await v.stat(p)).version !== version)
+        )
+          throw Error("Version conflict");
+        const data = Buffer.from(now ?? "", "base64");
+        if (data.length > limit) throw Error("File exceeds limit");
+        jobs.push({
+          rank:
+            op === "mkdir" ? -p.length : op === "rmdir" ? 1e8 - p.length : 0,
+          action: () => {
+            switch (op) {
+              case "mkdir":
+                return v.mkdir(p);
+              case "rmdir":
+                return v.rmdir(p);
+              case "delete":
+                return v.unlink(p);
+              default:
+                return v.commit(p, data, { version });
+            }
+          },
+        });
+      }
+    }
+    for (const job of jobs.sort((a, b) => a.rank - b.rank)) {
+      signal.throwIfAborted();
+      await job.action();
+    }
+  }
+  private async execute(
+    kind: "bash" | "python",
+    code: string,
+    timeout: number,
+    maxOutput: number,
+    signal: AbortSignal,
+  ) {
+    const snapshots = new Map<string, Snapshot>(),
+      trees: Record<string, Tree> = Object.create(null),
+      writable: string[] = [];
+    this.live.clear();
+    for (const [root, v] of this.volumes) {
+      const name = root.slice(1);
+      if (v.capabilities.writable && !this.scope.permissions.denies(root, true))
+        writable.push(name);
+      if (
+        this.backend.volumeMode === "fuse" &&
+        root !== "/workspace" &&
+        !(v instanceof DirectoryVolume) &&
+        !this.scope.permissions.denies(root)
+      ) {
+        if (this.backend.name === "macos" && writable.includes(name))
+          throw Error("Writable service volumes require sync");
+        this.live.add(root);
+        trees[name] = {};
+      } else {
+        const snap = await this.snapshot(root);
+        snapshots.set(name, snap);
+        trees[name] = { ...snap.tree };
+      }
+    }
+    signal.throwIfAborted();
+    const h = await this.start(signal);
+    signal.throwIfAborted();
+    const { trees: updates, ...result } = await h.run(
+      {
+        protocol: 1,
+        kind,
+        code,
+        timeout,
+        maxOutput,
+        commands: [...this.handlers.keys()],
+        trees,
+        live: [...this.live].map((k) => k.slice(1)),
+        writable,
+        denyWrite: [
+          ...this.scope.permissions.denyRead,
+          ...this.scope.permissions.denyWrite,
+        ],
+      },
+      (f) => this.dispatch(f),
+      signal,
+    );
+    signal.throwIfAborted();
+    if (!result.exitCode) await this.publish(updates ?? {}, snapshots, signal);
+    return result;
+  }
+  private async run(
+    kind: "bash" | "python",
+    code: string,
+    opts: RunOptions,
+  ): Promise<SandboxResult> {
+    this.ensure();
+    const { callId = id(), timeout = 30, maxOutputBytes = 1048576 } = opts;
+    if (
+      !callId ||
+      this.states.has(callId) ||
+      !(timeout > 0 && timeout <= 3600) ||
+      !(maxOutputBytes > 0 && maxOutputBytes <= limit)
+    )
+      throw Error("Invalid call or limits");
+    const ac = new AbortController();
+    this.jobs.set(callId, ac);
+    this.states.set(callId, "queued");
+    this.emit("execution.start", { callId, kind });
+    const started = performance.now();
+    const job = this.tail.then(async () => {
+      const deadline = AbortSignal.timeout(Math.ceil(timeout * 1000));
+      const signal = AbortSignal.any([
+        ac.signal,
+        deadline,
+        ...(opts.signal ? [opts.signal] : []),
+      ]);
+      try {
+        signal.throwIfAborted();
+        this.states.set(callId, "running");
+        const r = await this.execute(
+          kind,
+          code,
+          timeout,
+          maxOutputBytes,
+          signal,
+        );
+        this.states.set(
+          callId,
+          r.timedOut ? "timed_out" : r.exitCode ? "failed" : "succeeded",
+        );
+        return { ...r, timedOut: r.timedOut ?? false, callId };
+      } catch (e) {
+        if (deadline.aborted) {
+          this.states.set(callId, "timed_out");
+          return {
+            stdout: "",
+            stderr: "Timeout",
+            exitCode: 124,
+            timedOut: true,
+            callId,
+          };
+        }
+        this.states.set(callId, signal.aborted ? "cancelled" : "failed");
+        throw e;
+      } finally {
+        this.jobs.delete(callId);
+        this.emit("execution.end", {
+          callId,
+          elapsedMs: Math.round(performance.now() - started),
+          status: this.states.get(callId),
+        });
+      }
+    });
+    this.tail = job.then(
+      () => {},
+      () => {},
+    );
+    return job;
+  }
+  bash(code: string, opts: RunOptions = {}) {
+    return this.run("bash", code, opts);
+  }
+  python(code: string, opts: RunOptions = {}) {
+    return this.run("python", code, opts);
+  }
+  cancel(id: string) {
+    const ctl = this.jobs.get(id);
+    ctl?.abort();
+    return !!ctl;
+  }
+  async close() {
+    if (this.closed) return;
+    this.closed = true;
+    for (const c of this.jobs.values()) c.abort();
+    try {
+      await this.tail;
+      await this.handle?.close();
+    } finally {
+      this.emit("session.close");
+    }
+  }
+  [Symbol.asyncDispose]() {
+    return this.close();
+  }
+}

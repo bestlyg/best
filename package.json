@@ -1,0 +1,22 @@
+{
+  "private": true,
+  "name": "best-sandbox-workspace",
+  "workspaces": [
+    "typescript"
+  ],
+  "type": "module",
+  "scripts": {
+    "prepare:runtime": "node scripts.mjs",
+    "build": "npm run prepare:runtime && npm run build -w best-sandbox",
+    "test": "npm run build && npm test -w best-sandbox",
+    "docs:dev": "vitepress dev docs",
+    "docs:build": "npm run build && vitepress build docs",
+    "docs:preview": "vitepress preview docs"
+  },
+  "devDependencies": {
+    "vitepress": "1.6.4",
+    "vue": "^3.5.13",
+    "prettier": "^3.5.3",
+    "playwright": "^1.55.0"
+  }
+}

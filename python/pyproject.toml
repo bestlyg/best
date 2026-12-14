@@ -1,0 +1,30 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "best-sandbox"
+version = "0.1.0"
+description = "Async sandbox sessions, pluggable volumes and execution backends for agents"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = []
+
+[project.optional-dependencies]
+fuse = ["fusepy==3.0.1"]
+cloud = ["e2b==2.67.1"]
+
+[project.urls]
+Repository = "https://github.com/bestlyg/best-sandbox"
+Documentation = "https://bestlyg.github.io/best-sandbox/"
+
+[tool.hatch.build]
+artifacts = ["src/best_sandbox/_runtime/*.py"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/best_sandbox"]
+
+[tool.pytest.ini_options]
+asyncio_default_fixture_loop_scope = "function"

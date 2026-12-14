@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+node_modules/
+dist/
+.cache/
+.DS_Store
+*.tgz
+.env*
+coverage/
+typescript/runtime/
+python/src/best_sandbox/_runtime/

@@ -1,0 +1,5 @@
+[network]
+mode = "deny"
+
+[filesystem]
+deny_write = ["/workspace/managed"]
