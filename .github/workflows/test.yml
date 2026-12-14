@@ -26,8 +26,9 @@ jobs:
           echo "BEST_TEST_DOCKER=1" >> "$GITHUB_ENV"
       - run: npm ci --ignore-scripts
       - run: npm run build
-      - run: python -m pip install './python[langchain,dsh,piagent]' pytest pytest-asyncio
+      - run: python -m pip install './python[langchain,dsh,piagent,cloud]' pytest pytest-asyncio
       - run: python -m pytest -q python/tests
+      - run: python -m pytest -q -c python/pyproject.toml integration
       - run: npm test
       - run: node test-examples.mjs
       - run: npm pack -w best-sandbox --dry-run

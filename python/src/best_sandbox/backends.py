@@ -324,15 +324,26 @@ class E2BSandboxBackend(SandboxBackend):
             class Guest(AsyncSandbox):
                 def __init__(self, **kw):
                     token = kw.get("traffic_access_token")
-                    if not token:
-                        raise RuntimeError("Cube traffic authentication required")
-                    kw["connection_config"] = ConnectionConfig(
-                        **kw["connection_config"].get_api_params(),
-                        extra_sandbox_headers={"e2b-traffic-access-token": token},
-                    )
+                    if token:
+                        # get_api_params() omits guest headers. Preserve envd's access
+                        # token and routing information without exposing the API key.
+                        config = kw["connection_config"]
+                        kw["connection_config"] = ConnectionConfig(
+                            **config.get_api_params(),
+                            extra_sandbox_headers={
+                                **config.sandbox_headers,
+                                "e2b-traffic-access-token": token,
+                            },
+                        )
                     super().__init__(**kw)
 
-            return await Guest.create(**self._options)
+            vm = await Guest.create(**self._options)
+            if not vm.traffic_access_token:
+                # Allocation already succeeded. Reject before executing guest RPCs
+                # but keep the handle long enough to release the remote resource.
+                await vm.kill()
+                raise RuntimeError("Cube traffic authentication required")
+            return vm
         return await AsyncSandbox.create(**self._options)
 
     async def open(self, scope):

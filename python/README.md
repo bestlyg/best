@@ -103,13 +103,14 @@ npm ci
 npm run build
 python3 -m venv .venv
 . .venv/bin/activate
-pip install -e './python[langchain,dsh,piagent]' pytest pytest-asyncio
+pip install -e './python[langchain,dsh,piagent,cloud]' pytest pytest-asyncio
 python -m pytest python/tests
+python -m pytest -q -c python/pyproject.toml integration
 npm test
 npm run examples
 npm run docs:dev
 ```
 
-`npm run prepare:runtime` copies the standalone worker into both package trees for builds. Run `npm run docs:build` to generate the static site. Integration switches and the shared test fixtures are documented in [the guide](https://bestlyg.github.io/best-sandbox/testing).
+`npm run prepare:runtime` copies the standalone worker into both package trees for builds. Run `npm run docs:build` to generate the static site. The integration suite uses the official E2B clients against a local test service. On Linux it also runs guest workers with Bubblewrap through simulated SSH and AgentENV transports. Integration switches and the shared test fixtures are documented in [the guide](https://bestlyg.github.io/best-sandbox/testing).
 
 This is an early release. Local implementations constrain filesystem and network access. They do not provide VM-level protection, hard quotas across every backend, or transactional multi-file updates. Review [SECURITY.md](https://github.com/bestlyg/best-sandbox/blob/main/SECURITY.md).
