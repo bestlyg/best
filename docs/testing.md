@@ -1,0 +1,67 @@
+# 验证与发布
+
+## 从仓库构建
+
+```sh
+npm ci --ignore-scripts
+npm run build
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e ./python pytest pytest-asyncio
+python -m pytest -q python/tests
+npm test
+python examples/quickstart.py
+node examples/quickstart.mjs
+```
+
+构建脚本把 `runtime/runner.py` 同步到两个包内。两端共享 `contracts` 下的身份样本、配置和测试协议。每次修改运行时后都应重新构建包。
+
+## 执行矩阵
+
+| 后端 | 默认测试 | 可选实机验证 |
+|---|---|---|
+| macOS | macOS 上运行原生命令、只读挂载、拒绝读取、版本冲突和超时 | 开启 macFUSE 5 |
+| Linux | Linux 上运行 Bubblewrap 同步模式 | 开启 FUSE |
+| Docker | 默认跳过 | 本地守护程序与预装镜像 |
+| E2B / Cube | 测试替身核对云端调用参数、延迟申请、复用和释放 | 真实模板与凭据 |
+| MicroVM | 本地测试程序检查 SSH 参数与双向数据帧 | 已配置的 SSH 主机别名 |
+| AgentENV | 本地测试程序检查 CLI 调用顺序与请求 | 已认证的 aenv CLI 与模板 |
+| Custom | 注入应用端后端、取消执行、观测与关闭 | 应用自行加入契约测试 |
+
+使用下列环境变量打开 Docker 与 FUSE 实机测试。未具备条件时仅启用可用的目标。测试程序不会自动修改系统权限。
+
+```sh
+docker pull python:3.12-slim
+python -m pip install 'fusepy==3.0.1'
+export BEST_TEST_DOCKER=1
+export BEST_TEST_FUSE=1
+export BEST_TEST_PYTHON="$PWD/.venv/bin/python"
+python -m pytest -q python/tests
+npm test
+```
+
+## 在指定后端运行
+
+编辑独立的 TOML 文件，参考[配置示例](./configuration)。探针使用调用方指定的真实计算环境。云端调用会产生资源费用，请先确认模板和配额。
+
+```sh
+python examples/probe.py contracts/base.toml
+node examples/probe.mjs contracts/base.toml
+```
+
+预期在默认主机输出 `macos ok` 或 `linux ok`。探针从输入卷读取数字，执行 Bash 和 Python，并校验跨命令计算结果。使用真实远程配置时，需要看到相应后端名称并确认实例已回收。协议测试不证明远程环境可用。
+
+## 构建文档与发行包
+
+```sh
+npm run docs:dev
+npm run docs:build
+npm run docs:preview
+python -m pip install build
+python -m build --outdir dist python
+npm pack -w best-sandbox --pack-destination dist
+```
+
+站点基路径为 `/best-sandbox/`。静态产物位于 `docs/.vitepress/dist`。将仓库的 Pages 来源设为 GitHub Actions，然后运行 `docs.yml`。文档部署和包发布分别触发。发布前应在干净环境安装 wheel 和 npm tarball 并运行快速示例。
+
+两个包各有独立的手动发布流程。配置 Trusted Publishing 时使用仓库 `bestlyg/best-sandbox`，PyPI 绑定 `publish-pypi.yml` 与 `pypi` 环境，npm 绑定 `publish-npm.yml` 与 `npm` 环境。先确认待发布版本号未被占用，发布后重新从对应注册表安装并验证。

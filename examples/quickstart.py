@@ -1,0 +1,26 @@
+import asyncio
+from best_sandbox import Sandbox, Command, MemoryVolume, Mount, local_backend
+
+
+async def main():
+    box = Sandbox.create(
+        backend=local_backend(volume_mode="sync"),
+        mounts=[Mount("/input", MemoryVolume({"numbers.txt": "2\n3\n5\n"}))],
+        commands=[Command("job_label", lambda scope, args: scope.execution_id + "\n")],
+    )
+    async with box.spawn("demo", execution_id="report-1") as session:
+        result = await session.bash("job_label > workspace/report.txt")
+        if result.exit_code:
+            raise RuntimeError(result.stderr)
+        result = await session.python("""
+total = sum(int(line) for line in open('input/numbers.txt'))
+with open('workspace/report.txt', 'a') as f:
+    print(total, file=f)
+""")
+        if result.exit_code:
+            raise RuntimeError(result.stderr)
+        print(await session.read_file("/workspace/report.txt"), end="")
+    await box.close()
+
+
+asyncio.run(main())

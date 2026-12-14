@@ -1,0 +1,66 @@
+:root {
+  --vp-c-brand-1: #087960;
+  --vp-c-brand-2: #046b54;
+  --vp-c-brand-3: #0d755d;
+  --vp-c-brand-soft: #18957216;
+  --vp-font-family-base: Inter, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --vp-font-family-mono: "SFMono-Regular", "Cascadia Code", Consolas, monospace;
+}
+.dark {
+  --vp-c-brand-1: #7be3bf;
+  --vp-c-brand-2: #55c7a1;
+  --vp-c-brand-3: #1c755f;
+  --vp-c-brand-soft: #3ab99224;
+}
+.VPNavBarTitle .title {
+  letter-spacing: -0.45px;
+}
+.VPHome .VPFeature {
+  background: transparent;
+  border: 1px solid var(--vp-c-divider);
+}
+.VPHome .VPFeature .title {
+  font-size: 19px;
+  letter-spacing: -0.3px;
+}
+.VPHome .VPHero .image-container .image-src {
+  max-width: 94%;
+  max-height: 100%;
+  width: 530px;
+}
+.VPHome .VPHero .image-container {
+  transform: none;
+}
+.VPHome .VPHero .tagline {
+  font-size: 18px;
+  line-height: 1.8;
+  max-width: 490px;
+}
+.VPHome .VPHero .name,
+.VPHome .VPHero .text {
+  letter-spacing: -1.7px;
+}
+.VPHome .VPHero .text {
+  font-size: clamp(30px, 3.3vw, 49px);
+  line-height: 1.35;
+}
+.VPHome .VPHero .name {
+  font-size: clamp(46px, 4.6vw, 66px);
+  line-height: 1.25;
+}
+@media (max-width: 959px) {
+  .VPHome .VPHero .image-container .image-src {
+    width: min(410px, 96vw);
+    max-width: 96vw;
+  }
+  .VPHome .VPHero .image-container {
+    margin: 0 auto;
+  }
+  .VPHome .VPHero .image {
+    margin-top: 0;
+  }
+  .VPHome .VPHero .tagline {
+    margin-inline: auto;
+    font-size: 16px;
+  }
+}
