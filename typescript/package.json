@@ -1,6 +1,6 @@
 {
   "name": "best-sandbox",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Native TypeScript sandbox sessions, virtual volumes and execution backends for agents",
   "license": "MIT",
   "type": "module",
@@ -53,7 +53,8 @@
     "@earendil-works/pi-schema": "^1.10.0",
     "@langchain/core": "^1.5.4",
     "e2b": "2.67.1",
-    "zod": "^4.6.7"
+    "zod": "^4.6.7",
+    "langchain": "^1.6.11"
   },
   "peerDependenciesMeta": {
     "e2b": {
@@ -73,6 +74,9 @@
     },
     "zod": {
       "optional": true
+    },
+    "langchain": {
+      "optional": true
     }
   },
   "devDependencies": {
@@ -82,6 +86,7 @@
     "@langchain/core": "^1.5.4",
     "@types/node": "^22.19.0",
     "e2b": "2.67.1",
+    "langchain": "^1.6.11",
     "typescript": "^5.9.3",
     "zod": "^4.6.7"
   },

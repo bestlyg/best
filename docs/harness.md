@@ -6,13 +6,15 @@
 
 | 框架 | Python 入口 | TypeScript 入口 |
 |---|---|---|
-| LangChain | `best_sandbox.langchain.sandbox_tools` | `best-sandbox/langchain` |
+| LangChain | `best_sandbox.langchain.SandboxMiddleware` | `best-sandbox/langchain` |
 | DeepSeek Harness | `best_sandbox.dsh.create_server` | `best-sandbox/dsh` |
-| Pi Agent | `best_sandbox.piagent.sandbox_tools` | `best-sandbox/piagent` |
+| Pi Agent | `best_sandbox.piagent.attach_sandbox_tools` | `best-sandbox/piagent` |
 
 ## LangChain
 
-只需要 LangChain Core。把返回的列表传给 Agent 的 `tools`，或像下面这样在接入模型前直接调用。Python 使用异步 `ainvoke`，Node 使用 `invoke`。工具返回 JSON 文本，保留命令退出码、标准输出、标准错误、超时标志与调用 ID。
+### Agent 中间件
+
+从 0.2.0 开始，Python 提供 `AgentMiddleware` 子类，TypeScript 提供 `createMiddleware` 工厂。两端都向 Agent 注册两个工具。在工具可见时，中间件追加工作区路径和退出码提示，保留应用已有的系统消息。一个中间件绑定一个由宿主创建的 Session，Agent 执行完成或异常退出后，由宿主关闭它。
 
 ::: code-group
 ```sh [Python 安装]
@@ -20,9 +22,21 @@ python -m pip install 'best-sandbox[langchain]'
 ```
 
 ```sh [Node 安装]
-npm install best-sandbox @langchain/core@^1.5.4 zod@^4.6.7
+npm install best-sandbox langchain@^1.6.11 @langchain/core@^1.5.4 zod@^4.6.7
 ```
 :::
+
+下面的两个示例都运行完整的 LangChain Agent 循环。模型响应由测试代码给定，Bash 和 Python 工具在真实系统沙箱执行。接入实际模型时，将 `OfflineModel` 换成业务使用的模型对象。两个工具已随中间件注册，无需再放入 `tools`。
+
+::: code-group
+<<< ../examples/langchain/middleware.py{python} [Python]
+
+<<< ../examples/langchain/middleware.mjs{ts} [Node ESM]
+:::
+
+### 直接调用工具
+
+需要自行装配工具列表时，使用 `sandbox_tools(session)` 或 `sandboxTools(session)`。工具返回 JSON 文本，保留退出码、标准输出、标准错误、超时标志与调用 ID。Python 使用异步 `ainvoke`，Node 使用 `invoke`。
 
 ::: code-group
 <<< ../examples/langchain/main.py{python} [Python]
@@ -32,9 +46,9 @@ npm install best-sandbox @langchain/core@^1.5.4 zod@^4.6.7
 
 ## DeepSeek Harness
 
-### 原生 TypeScript 工具
+### TypeScript 插件
 
-针对 `@deepseek-ai/dsh-tools@0.2.2-rc.5`。在已装载工具服务的插件中调用 `registerSandboxTools(ctx, session)`，保存返回的释放函数，在关闭 Session 前先移除工具。也可以用 `sandboxTools(session)` 获得两份 `defineTool` 定义并自行选择其中一项。DSH 提供的调用 ID 和取消信号会传给 Session。
+针对 `@deepseek-ai/dsh-tools@0.2.2-rc.5`。在已有的作用域中调用 `const plugin = ctx.plugin(sandboxPlugin(session))`，等待 `await plugin` 完成装载，结束时用 `await plugin.dispose()` 移除该插件的工具。DSH 的工具服务负责在插件卸载时撤销注册。已有插件也可以调用 `registerSandboxTools(ctx, session)` 获取手动释放函数。也可以用 `sandboxTools(session)` 获得两份 `defineTool` 定义并自行选择其中一项。DSH 提供的调用 ID 和取消信号会传给 Session。
 
 ```sh
 npm install best-sandbox @deepseek-ai/dsh-tools@0.2.2-rc.5
@@ -53,10 +67,12 @@ python -m pip install 'best-sandbox[dsh]'
 python -m best_sandbox.dsh
 ```
 
-最后一条命令启动标准输入输出服务，会等待客户端握手。接入 DSH 时由其自动启动进程，可在插件列表中加入下面的配置。替换为安装了该扩展的解释器绝对路径。
+用 `python -m best_sandbox.dsh --plugin-config` 可生成包含当前解释器绝对路径的 DSH 插件配置，或者在 Python 中调用 `plugin_config(server_name="best")` 获取同样的字典。
+
+上面最后一条命令启动标准输入输出服务，会等待客户端握手。接入 DSH 时由其自动启动进程，可在插件列表中加入下面的配置。替换为安装了该扩展的解释器绝对路径。
 
 ```yaml
-- id: mcp-best-sandbox
+- id: mcp-best
   name: '@deepseek-ai/dsh-mcp-client'
   config:
     serverName: best
@@ -78,7 +94,7 @@ DSH 会发现 `mcp__best__sandbox_bash` 和 `mcp__best__sandbox_python`。同一
 
 ## Pi Agent
 
-Python 使用 `pi-agent-core`，Node 使用 `@earendil-works/pi-agent-core` 和同版本的 `pi-schema`。示例先把工具装入 Agent，再通过 Agent 的工具列表执行。接入已有应用时保留其模型、流式输出函数与消息状态。
+Python 使用 `pi-agent-core`，Node 使用 `@earendil-works/pi-agent-core` 和同版本的 `pi-schema`。Python 使用 `with attach_sandbox_tools(agent, session)`，Node 调用 `attachSandboxTools(agent, session)` 并保存卸载函数。接入过程保留其他工具，遇到重名时拒绝覆盖。卸载仅移除本次注册的对象。接入已有应用时保留其模型、流式输出函数与消息状态。
 
 ::: code-group
 ```sh [Python 安装]

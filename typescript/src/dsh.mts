@@ -45,3 +45,17 @@ export function registerSandboxTools(
     throw error;
   }
 }
+
+/**
+ * Mount with ctx.plugin(sandboxPlugin(session)). DSH binds the registrations
+ * to the plugin fiber and disposes them when the plugin is unloaded.
+ */
+export function sandboxPlugin(session: Runner, options: ToolOptions = {}) {
+  return {
+    name: "best-sandbox",
+    inject: ["tools"],
+    apply(ctx: { tools: Pick<ToolsService, "register"> }) {
+      registerSandboxTools(ctx, session, options);
+    },
+  };
+}

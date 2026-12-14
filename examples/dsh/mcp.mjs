@@ -1,4 +1,5 @@
 // Connect the official DSH client to the Python SDK in a separate process.
+import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { Context } from "@deepseek-ai/cordis";
 import SystemPrompt from "@deepseek-ai/dsh-system-prompt";
@@ -9,13 +10,17 @@ const ctx = new Context();
 try {
   await ctx.plugin(SystemPrompt);
   await ctx.plugin(Tools);
+  const plugin = JSON.parse(
+    execFileSync(
+      process.env.PYTHON ?? "python3",
+      ["-m", "best_sandbox.dsh", "--plugin-config"],
+      { encoding: "utf8" },
+    ),
+  );
+  assert.equal(plugin.name, "@deepseek-ai/dsh-mcp-client");
   await ctx.plugin(mcp, {
-    serverName: "best",
-    transport: "stdio",
-    command: process.env.PYTHON ?? "python3",
-    args: ["-m", "best_sandbox.dsh"],
+    ...plugin.config,
     env: process.env.PYTHONPATH ? { PYTHONPATH: process.env.PYTHONPATH } : {},
-    failOnStartupError: true,
     startupTimeoutMs: 20000,
   });
   const name = "mcp__best__sandbox_python";

@@ -53,15 +53,48 @@ Install only the integration that your application uses. Both tools take a singl
 
 | Framework | Python extra and entry | Node peers and entry |
 |---|---|---|
-| LangChain | `best-sandbox[langchain]` · `best_sandbox.langchain` | `@langchain/core` and `zod` · `best-sandbox/langchain` |
+| LangChain | `best-sandbox[langchain]` · `best_sandbox.langchain` | `langchain@^1.6.11`, `@langchain/core` and `zod` · `best-sandbox/langchain` |
 | DeepSeek Harness | `best-sandbox[dsh]` · `python -m best_sandbox.dsh` over MCP stdio | `@deepseek-ai/dsh-tools@0.2.2-rc.5` · `best-sandbox/dsh` |
 | Pi Agent | `best-sandbox[piagent]` · `best_sandbox.piagent` | `@earendil-works/pi-agent-core` and `@earendil-works/pi-schema` · `best-sandbox/piagent` |
 
-Use `sandbox_tools(session)` in Python or `sandboxTools(session)` in Node. Python DSH provides `create_server` for a dedicated process. Keep one session per authorization scope. See the [integration guide](https://bestlyg.github.io/best-sandbox/harness) and [runnable examples](https://github.com/bestlyg/best-sandbox/tree/main/examples).
+### LangChain middleware
+
+Pass a caller-owned session to the middleware. It contributes the tools and workspace instructions. Use one session per authorization scope and close the session after the agent finishes.
+
+```python
+from langchain.agents import create_agent
+from best_sandbox.langchain import SandboxMiddleware
+
+agent = create_agent(model, middleware=[SandboxMiddleware(session)])
+```
+
+```ts
+import { createAgent } from "langchain"
+import { sandboxMiddleware } from "best-sandbox/langchain"
+
+const agent = createAgent({ model, middleware: [sandboxMiddleware(session)] })
+```
+
+### DeepSeek Harness plugin
+
+```ts
+import { sandboxPlugin } from "best-sandbox/dsh"
+
+const plugin = ctx.plugin(sandboxPlugin(session))
+await plugin
+// Run the scoped agent, then release its tools before closing the session.
+await plugin.dispose()
+```
+
+In Python, run `python -m best_sandbox.dsh --plugin-config` to generate the official DSH MCP client entry. The server uses one private session per stdio process.
+
+### Pi Agent
+
+Use `with attach_sandbox_tools(agent, session):` in Python. In Node call `const detach = attachSandboxTools(agent, session)` and invoke `detach()` in a finally block. Both preserve unrelated agent tools. The adapters also provide direct tool factories for custom registries.
 
 ## Extensions
 
-Select a backend for local execution, Docker, E2B, Cube, an existing Linux VM over SSH, or AgentENV. Implement a custom execution handle to integrate another platform. Services stay on the host. Commands expose explicit callbacks to scripts. Volumes accept individual capabilities, and observers receive lifecycle events without script bodies. See [architecture](https://bestlyg.github.io/best-sandbox/architecture) and [extension examples](https://bestlyg.github.io/best-sandbox/extensions).
+Select a backend for local execution, Docker, E2B, Cube, an existing Linux VM over SSH, or AgentENV. Implement a custom execution handle to integrate another platform. Services stay on the host. Commands expose explicit callbacks to scripts. Volumes accept individual capabilities, and observers receive lifecycle events without script bodies. See [extension examples](https://bestlyg.github.io/best-sandbox/extensions).
 
 ## Development
 

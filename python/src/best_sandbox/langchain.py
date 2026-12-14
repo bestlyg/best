@@ -2,6 +2,8 @@
 
 import json
 
+from langchain.agents.middleware import AgentMiddleware, ModelRequest
+from langchain_core.messages import SystemMessage
 from langchain_core.tools import BaseTool, tool
 
 from ._harness import execute
@@ -30,3 +32,44 @@ def sandbox_tools(
         )
 
     return [sandbox_bash, sandbox_python]
+
+
+class SandboxMiddleware(AgentMiddleware):
+    """Provide session-bound tools and workspace guidance to a LangChain agent.
+
+    Create one middleware per agent session. The caller owns session lifetime,
+    including cleanup when graph execution is interrupted or raises.
+    """
+
+    def __init__(
+        self,
+        session: SandboxSession,
+        *,
+        timeout: float = 30,
+        max_output_bytes: int = 65536,
+    ):
+        self.tools = sandbox_tools(
+            session, timeout=timeout, max_output_bytes=max_output_bytes
+        )
+
+    async def awrap_model_call(self, request: ModelRequest, handler):
+        """Keep existing instructions and append guidance only for this model request."""
+        names = {getattr(tool, "name", None) for tool in request.tools}
+        if not names.intersection({"sandbox_bash", "sandbox_python"}):
+            return await handler(request)
+        guidance = (
+            "Use the sandbox tools for code execution. Keep files under workspace/ "
+            "and check exit_code before using command output."
+        )
+        original = request.system_message
+        if original is None:
+            message = SystemMessage(content=guidance)
+        else:
+            content = original.content
+            updated = (
+                content + "\n\n" + guidance
+                if isinstance(content, str)
+                else [*content, {"type": "text", "text": guidance}]
+            )
+            message = original.model_copy(update={"content": updated})
+        return await handler(request.override(system_message=message))

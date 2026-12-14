@@ -2,9 +2,16 @@
 
 import asyncio
 import json
+from contextlib import contextmanager
 from typing import Literal
 
-from pi_agent_core import AgentTool, AgentToolResult, AgentToolSchema, TextContent
+from pi_agent_core import (
+    Agent,
+    AgentTool,
+    AgentToolResult,
+    AgentToolSchema,
+    TextContent,
+)
 
 from ._harness import execute
 from .core import SandboxSession
@@ -61,3 +68,30 @@ def sandbox_tools(
         )
 
     return [build("bash"), build("python")]
+
+
+@contextmanager
+def attach_sandbox_tools(
+    agent: Agent,
+    session: SandboxSession,
+    *,
+    timeout: float = 30,
+    max_output_bytes: int = 65536,
+):
+    """Temporarily extend a Pi agent, preserving unrelated tools on entry and exit."""
+    tools = sandbox_tools(session, timeout=timeout, max_output_bytes=max_output_bytes)
+    if {tool.name for tool in tools}.intersection(
+        tool.name for tool in agent.state.tools
+    ):
+        raise ValueError("Sandbox tools already registered")
+    agent.set_tools([*agent.state.tools, *tools])
+    try:
+        yield tools
+    finally:
+        agent.set_tools(
+            [
+                tool
+                for tool in agent.state.tools
+                if all(tool is not item for item in tools)
+            ]
+        )

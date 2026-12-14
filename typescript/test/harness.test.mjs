@@ -73,3 +73,31 @@ test("DSH refuses malformed arguments and rolls back partial registration", asyn
     await box.close();
   }
 });
+
+test("Pi attachment leaves unrelated tools on the scoped agent", async () => {
+  const { attachSandboxTools } = await import("best-sandbox/piagent");
+  const { Agent } = await import("@earendil-works/pi-agent-core");
+  const box = Sandbox.create();
+  const session = await box.spawn();
+  try {
+    const original = { ...pi(session)[0], name: "existing" };
+    const agent = new Agent({
+      initialState: { tools: [original] },
+      streamFn: () => {
+        throw Error("offline");
+      },
+    });
+    const detach = attachSandboxTools(agent, session);
+    assert.equal(agent.state.tools.length, 3);
+    assert.throws(
+      () => attachSandboxTools(agent, session),
+      /already registered/,
+    );
+    detach();
+    detach();
+    assert.deepEqual(agent.state.tools, [original]);
+  } finally {
+    await session.close();
+    await box.close();
+  }
+});

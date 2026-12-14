@@ -17,7 +17,8 @@ All commands below run from the repository root. Python and Node use the same wo
 |---|---|---|---|
 | Quickstart | `python examples/quickstart.py` | `node examples/quickstart.mjs` | report-1, 10 |
 | Backend probe | `python examples/probe.py contracts/base.toml` | `node examples/probe.mjs contracts/base.toml` | local backend and ok |
-| LangChain | `python examples/langchain/main.py` | `node examples/langchain/main.mjs` | 42 |
+| LangChain middleware | `python examples/langchain/middleware.py` | `node examples/langchain/middleware.mjs` | 42 |
+| LangChain tools | `python examples/langchain/main.py` | `node examples/langchain/main.mjs` | 42 |
 | DeepSeek Harness | `python examples/dsh/main.py` | `node examples/dsh/main.mjs` | 42 |
 | DSH client to Python server | Requires the Python dsh extra | `node examples/dsh/mcp.mjs` | 42 |
 | Pi Agent | `python examples/piagent/main.py` | `node examples/piagent/main.mjs` | 42 |

@@ -1,5 +1,7 @@
 """One DeepSeek Harness MCP stdio process owns one private session."""
 
+import json
+import sys
 from collections.abc import Callable
 from contextlib import asynccontextmanager
 
@@ -53,5 +55,28 @@ def create_server(
     return server
 
 
+def plugin_config(*, server_name: str = "best", python: str = sys.executable) -> dict:
+    """Return a DSH plugin entry for an isolated Python stdio server."""
+    if not (
+        1 <= len(server_name) <= 32
+        and all(c.isascii() and (c.isalnum() or c in "-_") for c in server_name)
+    ):
+        raise ValueError("Invalid MCP server name")
+    return {
+        "id": "mcp-" + server_name,
+        "name": "@deepseek-ai/dsh-mcp-client",
+        "config": {
+            "serverName": server_name,
+            "transport": "stdio",
+            "command": python,
+            "args": ["-m", "best_sandbox.dsh"],
+            "failOnStartupError": True,
+        },
+    }
+
+
 if __name__ == "__main__":
-    create_server().run(transport="stdio")
+    if sys.argv[1:] == ["--plugin-config"]:
+        print(json.dumps(plugin_config(), indent=2))
+    else:
+        create_server().run(transport="stdio")

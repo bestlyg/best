@@ -1,4 +1,4 @@
-import type { AgentTool } from "@earendil-works/pi-agent-core";
+import type { Agent, AgentTool } from "@earendil-works/pi-agent-core";
 import { obj, str } from "@earendil-works/pi-schema";
 import type { SandboxResult } from "./contracts.mjs";
 import { commands, type Runner, type ToolOptions } from "./harness.mjs";
@@ -25,4 +25,22 @@ export function sandboxTools(
       };
     },
   }));
+}
+
+/** Attach tools to an existing Pi agent. The disposer only removes this registration. */
+export function attachSandboxTools(
+  agent: Pick<Agent, "state">,
+  session: Runner,
+  options: ToolOptions = {},
+) {
+  const additions = sandboxTools(session, options);
+  const current = agent.state.tools ?? [];
+  if (current.some((tool) => additions.some((next) => next.name === tool.name)))
+    throw Error("Sandbox tools already registered");
+  agent.state.tools = [...current, ...additions];
+  return () => {
+    agent.state.tools = (agent.state.tools ?? []).filter(
+      (tool) => !additions.some((next) => tool === next),
+    );
+  };
 }

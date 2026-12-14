@@ -3,7 +3,7 @@ import { Context } from "@deepseek-ai/cordis";
 import SystemPrompt from "@deepseek-ai/dsh-system-prompt";
 import Tools from "@deepseek-ai/dsh-tools";
 import { Sandbox } from "best-sandbox";
-import { registerSandboxTools } from "best-sandbox/dsh";
+import { sandboxPlugin } from "best-sandbox/dsh";
 
 // The harness normally supplies the scoped context. Create a fresh one offline.
 const ctx = new Context();
@@ -12,7 +12,8 @@ await ctx.plugin(Tools);
 const box = Sandbox.create();
 const session = await box.spawn();
 try {
-  const dispose = registerSandboxTools(ctx, session, { timeout: 10 });
+  const plugin = ctx.plugin(sandboxPlugin(session, { timeout: 10 }));
+  await plugin;
   const signal = new AbortController().signal;
   const call = async (name, code, callId) => {
     const tool = ctx.tools.executable(name);
@@ -36,7 +37,7 @@ try {
   assert.equal(result.exitCode, 0, result.stderr);
   assert.equal(result.stdout.trim(), "42");
   assert.equal(result.callId, "two");
-  dispose();
+  await plugin.dispose();
   assert.equal(ctx.tools.definitions().length, 0);
   console.log("DSH", result.stdout.trim());
 } finally {

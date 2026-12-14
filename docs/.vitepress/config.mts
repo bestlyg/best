@@ -13,7 +13,7 @@ export default defineConfig({
       { text: "框架接入", link: "/harness" },
       { text: "后端", link: "/backends" },
       { text: "Playground", link: "/playground" },
-      { text: "v0.1.0", link: "/testing" },
+      { text: "v0.2.0", link: "/testing" },
     ],
     socialLinks: [
       { icon: "github", link: "https://github.com/bestlyg/best-sandbox" },

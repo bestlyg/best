@@ -42,3 +42,35 @@ async def test_piagent_failure_and_cancellation():
         result = await bash.execute("again", {"code": "echo ready"})
         assert result.details["stdout"].strip() == "ready"
     await box.close()
+
+
+async def test_piagent_scoped_registration():
+    adapters = pytest.importorskip("best_sandbox.piagent", exc_type=ImportError)
+    from pi_agent_core import Agent
+
+    agent = Agent()
+    box = Sandbox.create()
+    async with box.spawn() as session:
+        existing = adapters.sandbox_tools(session)[0].model_copy(
+            update={"name": "existing"}
+        )
+        agent.set_tools([existing])
+        with adapters.attach_sandbox_tools(agent, session):
+            assert len(agent.state.tools) == 3
+            with pytest.raises(ValueError, match="already registered"):
+                with adapters.attach_sandbox_tools(agent, session):
+                    pytest.fail("duplicate registration accepted")
+        assert agent.state.tools == [existing]
+    await box.close()
+
+
+async def test_dsh_plugin_entry():
+    adapters = pytest.importorskip("best_sandbox.dsh", exc_type=ImportError)
+    entry = adapters.plugin_config(
+        server_name="worker-1", python="/opt/venv/bin/python"
+    )
+    assert entry["name"] == "@deepseek-ai/dsh-mcp-client"
+    assert entry["config"]["command"] == "/opt/venv/bin/python"
+    assert entry["config"]["args"] == ["-m", "best_sandbox.dsh"]
+    with pytest.raises(ValueError):
+        adapters.plugin_config(server_name="invalid name")
