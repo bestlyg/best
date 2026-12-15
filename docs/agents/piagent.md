@@ -17,9 +17,9 @@ pnpm add best-sandbox @earendil-works/pi-agent-core@1.10.0 @earendil-works/pi-sc
 :::
 
 ::: code-group
-<<< ../../examples/piagent/main.py{python} [Python]
+<<< ../../examples/piagent-py/main.py{python} [Python]
 
-<<< ../../examples/piagent/main.mjs{ts} [Node ESM]
+<<< ../../examples/piagent-ts/main.ts{ts} [Node ESM]
 :::
 
 Pi 的工具调用 ID 在同一个 Session 内必须唯一。Node 通过 `isError` 标记非零退出，结果保存在 `details`。Python 的 Pi 循环通过捕获异常标记失败，适配器会把失败结果编码成异常消息。两端都支持取消。
@@ -44,6 +44,6 @@ Node 工具声明顺序执行，并将 `replay` 设为 `never`。这对可能触
 
 ## 运行验证
 
-先按[环境要求](../guide#安装)准备本地执行环境。在仓库根目录运行 `uv run --locked python examples/piagent/main.py` 或 `pnpm exec node examples/piagent/main.mjs`。示例直接执行已注册的工具，断言第二次调用读取第一次写入的文件、返回 `42`，并检查卸载后的工具列表。
+按[示例启动说明](../testing#单独启动示例)准备本地环境。进入 `examples/piagent-py` 运行 `uv run --locked main.py`，或进入 `examples/piagent-ts` 运行 `pnpm start`。示例直接执行已注册的工具，断言第二次调用读取第一次写入的文件、返回 `42`，并检查卸载后的工具列表。
 
 出现 `Sandbox tools already registered` 时，检查上一次任务是否已退出注册上下文。若工具仍然存在但执行报会话关闭，检查卸载和关闭是否放在正确的 `finally` 层级。

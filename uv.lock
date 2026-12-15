@@ -18,6 +18,14 @@ resolution-markers = [
 [manifest]
 members = [
     "best-sandbox",
+    "best-sandbox-example-dsh",
+    "best-sandbox-example-environment",
+    "best-sandbox-example-javascript",
+    "best-sandbox-example-langchain-middleware",
+    "best-sandbox-example-langchain-tools",
+    "best-sandbox-example-piagent",
+    "best-sandbox-example-probe",
+    "best-sandbox-example-quickstart",
     "best-sandbox-workspace",
 ]
 
@@ -85,6 +93,94 @@ requires-dist = [
     { name = "pi-agent-core", marker = "extra == 'piagent'", specifier = "==0.1.1" },
 ]
 provides-extras = ["fuse", "cloud", "langchain", "dsh", "piagent"]
+
+[[package]]
+name = "best-sandbox-example-dsh"
+version = "0.0.0"
+source = { virtual = "examples/dsh-py" }
+dependencies = [
+    { name = "best-sandbox", extra = ["dsh"] },
+]
+
+[package.metadata]
+requires-dist = [{ name = "best-sandbox", extras = ["dsh"], editable = "python" }]
+
+[[package]]
+name = "best-sandbox-example-environment"
+version = "0.0.0"
+source = { virtual = "examples/environment-py" }
+dependencies = [
+    { name = "best-sandbox" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "best-sandbox", editable = "python" }]
+
+[[package]]
+name = "best-sandbox-example-javascript"
+version = "0.0.0"
+source = { virtual = "examples/javascript-py" }
+dependencies = [
+    { name = "best-sandbox" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "best-sandbox", editable = "python" }]
+
+[[package]]
+name = "best-sandbox-example-langchain-middleware"
+version = "0.0.0"
+source = { virtual = "examples/langchain-middleware-py" }
+dependencies = [
+    { name = "best-sandbox", extra = ["langchain"] },
+]
+
+[package.metadata]
+requires-dist = [{ name = "best-sandbox", extras = ["langchain"], editable = "python" }]
+
+[[package]]
+name = "best-sandbox-example-langchain-tools"
+version = "0.0.0"
+source = { virtual = "examples/langchain-tools-py" }
+dependencies = [
+    { name = "best-sandbox", extra = ["langchain"] },
+]
+
+[package.metadata]
+requires-dist = [{ name = "best-sandbox", extras = ["langchain"], editable = "python" }]
+
+[[package]]
+name = "best-sandbox-example-piagent"
+version = "0.0.0"
+source = { virtual = "examples/piagent-py" }
+dependencies = [
+    { name = "best-sandbox", extra = ["piagent"] },
+]
+
+[package.metadata]
+requires-dist = [{ name = "best-sandbox", extras = ["piagent"], editable = "python" }]
+
+[[package]]
+name = "best-sandbox-example-probe"
+version = "0.0.0"
+source = { virtual = "examples/probe-py" }
+dependencies = [
+    { name = "best-sandbox", extra = ["cloud"] },
+]
+
+[package.metadata]
+requires-dist = [{ name = "best-sandbox", extras = ["cloud"], editable = "python" }]
+
+[[package]]
+name = "best-sandbox-example-quickstart"
+version = "0.0.0"
+source = { virtual = "examples/quickstart-py" }
+dependencies = [
+    { name = "best-sandbox" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "best-sandbox", editable = "python" }]
 
 [[package]]
 name = "best-sandbox-workspace"
@@ -1911,8 +2007,8 @@ name = "uvicorn"
 version = "0.57.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "click" },
-    { name = "h11" },
+    { name = "click", marker = "python_full_version < '3.12' or python_full_version >= '3.14' or sys_platform != 'emscripten'" },
+    { name = "h11", marker = "python_full_version < '3.12' or python_full_version >= '3.14' or sys_platform != 'emscripten'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/5d/3c/8c3871968aa2fd6ecbc8c446ac285bff7f370ffa2c7d0d83c92ef822e6d7/uvicorn-0.57.0.tar.gz", hash = "sha256:f5e31b22f98a13f276241bfc971f639e6fc97b7e34019d9056f99e9eeac3f276", size = 118937 }
 wheels = [

@@ -2,13 +2,16 @@
 
 import argparse
 import asyncio
+from pathlib import Path
 
 from best_sandbox import Command, MemoryVolume, Mount, SandboxConfig
 
 
 async def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("config")
+    parser.add_argument(
+        "config", nargs="?", default=Path(__file__).with_name("sandbox.toml")
+    )
     parser.add_argument("--reuse", action="store_true", help="expect the same cloud VM")
     args = parser.parse_args()
     # The optional check needs a backend with callbacks and positive idle_seconds.

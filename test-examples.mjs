@@ -1,22 +1,62 @@
-import { readdirSync } from "node:fs";
-import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
-const files = readdirSync("examples", { recursive: true })
-  .filter((file) => /\.(py|mjs)$/.test(file))
+import { execFileSync } from "node:child_process";
+import { existsSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = fileURLToPath(new URL("./examples/", import.meta.url));
+const expected = {
+  "dsh-py": "DSH MCP 42",
+  "dsh-ts": "DSH 42",
+  "dsh-mcp-ts": "DSH → Python 42",
+  environment: "once\n42\nonce\nsession",
+  javascript: "30",
+  "langchain-middleware": "LangChain middleware 42",
+  "langchain-tools": "LangChain 42",
+  piagent: "Pi Agent 42",
+  probe: process.platform === "darwin" ? "macos ok" : "linux ok",
+  quickstart: "report-1\n10",
+};
+const projects = readdirSync(root, { withFileTypes: true })
+  .filter(
+    (entry) =>
+      entry.isDirectory() &&
+      !entry.name.startsWith(".") &&
+      entry.name !== "node_modules",
+  )
+  .map((entry) => entry.name)
   .sort();
-for (const file of files) {
-  const cmd = file.endsWith(".py")
-    ? (process.env.PYTHON ?? "python3")
-    : process.execPath;
-  const args = file.startsWith("probe.") ? ["contracts/base.toml"] : [];
-  const output = execFileSync(cmd, [`examples/${file}`, ...args], {
-    encoding: "utf8",
-    timeout: 60000,
-  }).trim();
-  if (file.startsWith("quickstart.")) assert.equal(output, "report-1\n10");
-  if (file.startsWith("javascript.")) assert.equal(output, "30");
-  if (file.startsWith("environment."))
-    assert.equal(output, "once\n42\nonce\nsession");
-  console.log(file, output.replaceAll("\n", " "));
+const names = Object.keys(expected).flatMap((name) =>
+  /-(py|ts)$/.test(name) ? [name] : [name + "-py", name + "-ts"],
+);
+assert.deepEqual(
+  projects,
+  names.sort(),
+  "Keep every example in the launch matrix",
+);
+
+for (const project of projects) {
+  const cwd = join(root, project);
+  const python = project.endsWith("-py");
+  assert.equal(existsSync(join(cwd, "pyproject.toml")), python, project);
+  assert.equal(existsSync(join(cwd, "package.json")), !python, project);
+  const output = execFileSync(
+    python ? "uv" : "pnpm",
+    python
+      ? ["run", "--isolated", "--no-dev", "--locked", "main.py"]
+      : ["--silent", "start"],
+    {
+      cwd,
+      encoding: "utf8",
+      timeout: 120000,
+      stdio: ["ignore", "pipe", "inherit"],
+    },
+  ).trim();
+  assert.equal(
+    output,
+    expected[project] ?? expected[project.replace(/-(py|ts)$/, "")],
+    project,
+  );
+  console.log(project, output.replaceAll("\n", " "));
 }
-console.log(`${files.length} examples passed`);
+console.log(`${projects.length} examples passed`);

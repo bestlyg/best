@@ -6,7 +6,9 @@ const { positionals, values } = parseArgs({
   options: { reuse: { type: "boolean" } },
   allowPositionals: true,
 });
-const cfg = await SandboxConfig.fromFile(positionals[0]);
+const cfg = await SandboxConfig.fromFile(
+  positionals[0] ?? import.meta.dirname + "/sandbox.toml",
+);
 // The optional check needs a backend with callbacks and positive idle_seconds.
 const box = await cfg.create({
   mounts: [new Mount("/input", new MemoryVolume({ value: "21" }))],

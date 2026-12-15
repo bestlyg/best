@@ -10,12 +10,12 @@
 
 下面的程序挂载 `input/sum.py` 和 `input/numbers.txt`。Bash 打印本次任务的标签，接着运行挂载的 Python 文件，最后调用宿主注册的 `job_label`。下一次 `python` 调用会读到会话自己的标签。
 
-示例需要支持命令回调的后端。仓库中用 `uv run --locked python examples/environment.py` 或 `pnpm exec node examples/environment.mjs` 运行。在其他项目中先[安装本地 0.3.0 包](../release#使用本地发行包)。
+示例需要支持命令回调的后端。按[示例启动说明](../testing#单独启动示例)准备依赖，进入 `examples/environment-py` 运行 `uv run --locked main.py`，或进入 `examples/environment-ts` 运行 `pnpm start`。在其他项目中先[安装本地 0.3.0 包](../release#使用本地发行包)。
 
 ::: code-group
-<<< ../../examples/environment.py{python}
+<<< ../../examples/environment-py/main.py{python}
 
-<<< ../../examples/environment.mjs{ts}
+<<< ../../examples/environment-ts/main.ts{ts}
 :::
 
 预期输出为四行。

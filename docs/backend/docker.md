@@ -33,7 +33,7 @@ type = "docker"
 image = "python:3.12-slim"
 ```
 
-把配置保存为 `docker.toml`，运行 `uv run --locked python examples/probe.py docker.toml` 或 `pnpm exec node examples/probe.mjs docker.toml`，预期得到 `docker ok`。SDK 通过宿主上的 Docker CLI 启动容器，宿主也需要能执行共享运行时的 Python。
+进入 `examples/probe-py` 或 `examples/probe-ts`，按[单独启动示例](../testing#单独启动示例)准备依赖。把配置保存到当前目录的 `docker.toml`，执行 `uv run --locked main.py docker.toml` 或 `pnpm start docker.toml`，预期得到 `docker ok`。SDK 通过宿主上的 Docker CLI 启动容器，宿主也需要能执行共享运行时的 Python。
 
 ## 只执行 JavaScript
 

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { Context } from "@deepseek-ai/cordis";
 import SystemPrompt from "@deepseek-ai/dsh-system-prompt";
-import Tools from "@deepseek-ai/dsh-tools";
+import { ToolCallId } from "@deepseek-ai/dsh-llm/brand";
+import Tools, { type ToolExecutionToken } from "@deepseek-ai/dsh-tools";
 import { Sandbox } from "best-sandbox";
 import { sandboxPlugin } from "best-sandbox/dsh";
 
@@ -15,7 +16,8 @@ try {
   const plugin = ctx.plugin(sandboxPlugin(session, { timeout: 10 }));
   await plugin;
   const signal = new AbortController().signal;
-  const call = async (name, code, callId) => {
+  const call = async (name: string, code: string, id: string) => {
+    const callId = ToolCallId(id);
     const tool = ctx.tools.executable(name);
     assert.ok(tool);
     const args = { code };
@@ -24,7 +26,12 @@ try {
       arguments: args,
       signal,
       callId,
+      rootCallId: callId,
+      token: Symbol() as ToolExecutionToken,
+      deferContext() {},
+      concludeTurn() {},
     });
+    assert.ok(typeof value === "string");
     return JSON.parse(value);
   };
   const first = await call("sandbox_bash", "echo 21 > workspace/value", "one");

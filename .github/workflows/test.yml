@@ -30,17 +30,17 @@ jobs:
       - name: Build Python and run the wheel in isolation
         run: |
           uv build --package best-sandbox --out-dir dist
-          uv run --no-project --isolated --with "$PWD"/dist/*.whl python examples/quickstart.py
+          uv run --no-project --isolated --with "$PWD"/dist/*.whl python examples/quickstart-py/main.py
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Pack ESM, check all archives and test outside the workspace
         run: |
           pnpm run pack:ts
           uv run --no-project python scripts/check_packages.py dist/*.whl dist/*.tar.gz dist/*.tgz
           stage=$(mktemp -d)
-          cp examples/quickstart.mjs "$stage/"
+          cp examples/quickstart-ts/main.ts "$stage/quickstart.mts"
           pnpm --dir "$stage" init --bare --no-init-package-manager
           pnpm --dir "$stage" add --ignore-scripts "$PWD"/dist/*.tgz
-          pnpm --dir "$stage" exec node quickstart.mjs
+          pnpm --dir "$stage" exec node quickstart.mts
       - run: uv sync --locked
       - run: uv run --locked pytest -q python/tests
       - run: uv run --locked pytest -q integration

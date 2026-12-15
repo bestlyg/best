@@ -149,7 +149,7 @@ Select a backend for local execution, Docker, E2B, Cube, an existing Linux VM ov
 
 ## Development
 
-Run commands from the repository root. The uv workspace uses Python 3.12 by default. Its development group installs the local SDK with the cloud and agent integrations. Add `--group fuse` to uv commands for optional FUSE tests. The pnpm workspace uses Node 24 in CI and pins pnpm in `package.json`. Its examples resolve `best-sandbox` from `typescript/`.
+Run commands from the repository root. The uv workspace uses Python 3.12 by default. Its development group installs the local SDK with the cloud and agent integrations. Add `--group fuse` to uv commands for optional FUSE tests. The pnpm workspace uses Node 24 in CI and pins pnpm in `package.json`. The [example projects](https://github.com/bestlyg/best-sandbox/tree/main/examples) declare their own dependencies and use the local SDKs.
 
 ```sh
 uv sync --locked
@@ -158,6 +158,19 @@ pnpm run build
 uv run --locked pytest -q
 pnpm run test
 pnpm run examples
+```
+
+Run a single example from its own directory. Each command block starts at the repository root. The TypeScript start script builds the local SDK automatically.
+
+```sh
+cd examples/quickstart-py
+uv run --locked main.py
+```
+
+```sh
+cd examples/quickstart-ts
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm start
 ```
 
 To use the local Python SDK from another uv project, run `uv add --editable /absolute/path/to/best-sandbox/python`. Python builds include the worker directly from `python/src/best_sandbox/_runtime/runner.py` and need no Node.js installation. The TypeScript prepack step compiles the SDK and copies the same worker.

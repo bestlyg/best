@@ -1,27 +1,48 @@
-# Runnable examples
+# 可独立启动的示例
 
-From a source checkout, use a supported macOS or Linux host with Python 3.11+, Node 22.19+ and the prerequisites in [the backend guide](../docs/backends.md).
+每个目录对应一个应用。Python 项目使用自己的 `pyproject.toml` 和 `main.py`，TypeScript 项目使用自己的 `package.json`、`tsconfig.json` 和 `main.ts`。它们通过仓库的 uv 或 pnpm 工作区引用本地 SDK，分别共用 `uv.lock` 和 `pnpm-lock.yaml`。请保留完整源码目录。运行本地示例无需模型密钥、云端账户或 Docker。
+
+## 选择示例
+
+| 主题 | Python | TypeScript | 预期结果 |
+|---|---|---|---|
+| 第一份报告 | [quickstart-py](./quickstart-py/) | [quickstart-ts](./quickstart-ts/) | `report-1`、`10` |
+| 环境变量和命令回调 | [environment-py](./environment-py/) | [environment-ts](./environment-ts/) | `once`、`42`、`once`、`session` |
+| Bash → JavaScript → Python | [javascript-py](./javascript-py/) | [javascript-ts](./javascript-ts/) | `30` |
+| 后端探针 | [probe-py](./probe-py/) | [probe-ts](./probe-ts/) | `macos ok` 或 `linux ok` |
+| LangChain 工具 | [langchain-tools-py](./langchain-tools-py/) | [langchain-tools-ts](./langchain-tools-ts/) | `LangChain 42` |
+| LangChain 中间件 | [langchain-middleware-py](./langchain-middleware-py/) | [langchain-middleware-ts](./langchain-middleware-ts/) | `LangChain middleware 42` |
+| DeepSeek Harness | [dsh-py](./dsh-py/) | [dsh-ts](./dsh-ts/) | `DSH MCP 42` 或 `DSH 42` |
+| DSH 官方客户端连接 Python | 客户端自动启动服务 | [dsh-mcp-ts](./dsh-mcp-ts/) | `DSH → Python 42` |
+| Pi Agent | [piagent-py](./piagent-py/) | [piagent-ts](./piagent-ts/) | `Pi Agent 42` |
+
+## 在示例目录运行
+
+使用 Python 3.11 以上版本及支持 Seatbelt 的 macOS 或装有 Bubblewrap 的 Linux，详见[后端要求](../docs/backends.md)。以下两组命令分别从仓库根目录开始，可将目录名替换为表中同一列的任意项目。
 
 ```sh
-uv sync --locked
+cd examples/quickstart-py
+uv run --locked main.py
+```
+
+uv 会自动准备依赖。需要单独的临时环境时可以用 `uv run --locked --isolated --no-dev main.py`。执行 JavaScript 的 Python 示例还需要 Node.js。
+
+```sh
+cd examples/quickstart-ts
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm start
+pnpm run typecheck
+```
+
+TypeScript 示例使用 Node.js 22.19 以上版本直接运行 `main.ts`。完成首次安装后，在示例目录执行 `pnpm start`。使用 TypeScript SDK 的示例会先构建本地 SDK。`dsh-mcp-ts` 通过 uv 自动启动 Python 服务，详情见[项目说明](./dsh-mcp-ts/)。
+
+探针默认使用自己目录内的 `sandbox.toml`。传入自定义配置时，路径相对于启动目录解析。使用外部云端配置可能产生费用，详见[实例复用验证](../docs/testing.md#核对云端实例复用)。
+
+## 一次验证所有项目
+
+在仓库根目录运行以下命令。测试会进入每个项目，启动程序并比对输出，随后检查全部 TypeScript 项目的类型。
+
+```sh
 pnpm install --frozen-lockfile --ignore-scripts
 pnpm run examples
 ```
-
-Use uv and the pnpm version in the root manifest. Run all commands from the repository root. The examples script builds TypeScript first and launches Node inside the uv project environment so the DSH client can locate the Python service. For individual runs, build once with `pnpm run build`. Python and Node use the same workspace semantics. These checks call the real tool APIs directly and require no model credentials.
-
-| Example | Python | Node ESM | Expect |
-|---|---|---|---|
-| Quickstart | `uv run --locked python examples/quickstart.py` | `pnpm exec node examples/quickstart.mjs` | report-1, 10 |
-| Bash → JavaScript → Python | `uv run --locked python examples/javascript.py` | `pnpm exec node examples/javascript.mjs` | 30 |
-| Environment and command scope | `uv run --locked python examples/environment.py` | `pnpm exec node examples/environment.mjs` | once, 42, once, session |
-| Backend probe | `uv run --locked python examples/probe.py contracts/base.toml` | `pnpm exec node examples/probe.mjs contracts/base.toml` | local backend and ok |
-| LangChain middleware | `uv run --locked python examples/langchain/middleware.py` | `pnpm exec node examples/langchain/middleware.mjs` | 42 |
-| LangChain tools | `uv run --locked python examples/langchain/main.py` | `pnpm exec node examples/langchain/main.mjs` | 42 |
-| DeepSeek Harness | `uv run --locked python examples/dsh/main.py` | `pnpm exec node examples/dsh/main.mjs` | 42 |
-| DSH client to Python server | Requires the Python dsh extra | `uv run --locked node examples/dsh/mcp.mjs` | 42 |
-| Pi Agent | `uv run --locked python examples/piagent/main.py` | `pnpm exec node examples/piagent/main.mjs` | 42 |
-
-The development group includes the `cloud` extra for Cube and E2B. Set `idle_seconds = 30` in a private configuration file and pass `--reuse` after its path to either probe. This checks that two sessions reuse one VM, the second guest cannot read the first workspace, and each command sees the correct execution ID. Verify that closing the sandbox releases the VM in the control plane.
-
-The probe takes a trusted TOML file. A remote template may incur charges. The default check uses local sync mode. To select a different interpreter for the DSH bridge, export `PYTHON` as an absolute executable path. See [framework integration](../docs/harness.md) for dependency versions and plugin configuration.

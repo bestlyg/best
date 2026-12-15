@@ -27,9 +27,9 @@ pnpm add best-sandbox langchain@^1.6.11 @langchain/core@^1.5.4 zod@^4.6.7
 下面的两个示例都运行完整的 LangChain Agent 循环。模型响应由测试代码给定，Bash 和 Python 工具在真实系统沙箱执行。接入实际模型时，将 `OfflineModel` 换成业务使用的模型对象。两个工具已随中间件注册，无需再放入 `tools`。
 
 ::: code-group
-<<< ../../examples/langchain/middleware.py{python} [Python]
+<<< ../../examples/langchain-middleware-py/main.py{python} [Python]
 
-<<< ../../examples/langchain/middleware.mjs{ts} [Node ESM]
+<<< ../../examples/langchain-middleware-ts/main.ts{ts} [Node ESM]
 :::
 
 ## 直接调用工具
@@ -37,23 +37,23 @@ pnpm add best-sandbox langchain@^1.6.11 @langchain/core@^1.5.4 zod@^4.6.7
 需要自行装配工具列表时，使用 `sandbox_tools(session)` 或 `sandboxTools(session)`。工具返回 JSON 文本，保留退出码、标准输出、标准错误、超时标志与调用 ID。Python 使用异步 `ainvoke`，Node 使用 `invoke`。
 
 ::: code-group
-<<< ../../examples/langchain/main.py{python} [Python]
+<<< ../../examples/langchain-tools-py/main.py{python} [Python]
 
-<<< ../../examples/langchain/main.mjs{ts} [Node ESM]
+<<< ../../examples/langchain-tools-ts/main.ts{ts} [Node ESM]
 :::
 
 ## 在本地验证
 
-完成[环境准备](../guide#安装)后，从源码仓库根目录选择安装了依赖的语言运行。
+完成[示例环境准备](../testing#单独启动示例)后，从源码仓库根目录执行以下命令。每行都在对应的项目目录中运行。
 
 ::: code-group
 ```sh [Python]
-uv run --locked python examples/langchain/middleware.py
-uv run --locked python examples/langchain/main.py
+(cd examples/langchain-middleware-py && uv run --locked main.py)
+(cd examples/langchain-tools-py && uv run --locked main.py)
 ```
 ```sh [Node ESM]
-pnpm exec node examples/langchain/middleware.mjs
-pnpm exec node examples/langchain/main.mjs
+(cd examples/langchain-middleware-ts && pnpm start)
+(cd examples/langchain-tools-ts && pnpm start)
 ```
 :::
 

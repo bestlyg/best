@@ -16,10 +16,10 @@
 ```sh
 pnpm add best-sandbox @deepseek-ai/dsh-tools@0.2.2-rc.5
 # 独立示例还会创建自己的插件容器与系统提示服务
-pnpm add @deepseek-ai/cordis@4.1.0 @deepseek-ai/dsh-system-prompt@0.2.2-rc.5
+pnpm add @deepseek-ai/cordis@4.1.0 @deepseek-ai/dsh-system-prompt@0.2.2-rc.5 @deepseek-ai/dsh-llm@0.2.2-rc.5
 ```
 
-<<< ../../examples/dsh/main.mjs{ts}
+<<< ../../examples/dsh-ts/main.ts{ts}
 
 示例直接调用注册表中的工具以检查参数和工作区。在真实部署中交给 DSH 执行器调度，以保留宿主的审批、权限和日志流程。
 
@@ -47,12 +47,12 @@ uv run python -m best_sandbox.dsh
 
 DSH 会发现 `mcp__best__sandbox_bash` 和 `mcp__best__sandbox_python`。同一个服务进程的调用会共享工作区，断开并重启后得到新的工作区。每个独立授权范围使用自己的进程。若需定制挂载和权限，在自己的启动模块里用 `create_server(factory=...)` 提供返回新 Sandbox 的工厂，再调用 `.run(transport="stdio")`。请把服务日志写到 stderr，保留 stdout 用于协议。
 
-以下两种客户端都会自行启动并关闭服务。Node 示例还需要 `pnpm add @deepseek-ai/dsh-mcp-client@0.2.2-rc.5` 和上面的插件容器依赖。可设置环境变量 `PYTHON` 指定服务端解释器。
+以下两种客户端都会自行启动并关闭服务。Node 示例还需要 `pnpm add @deepseek-ai/dsh-mcp-client@0.2.2-rc.5` 和上面的插件容器依赖。仓库内的客户端默认用 uv 在隔离环境中加载本地 Python SDK。可设置环境变量 `PYTHON` 指定已经安装 `best-sandbox[dsh]` 的解释器。
 
 ::: code-group
-<<< ../../examples/dsh/main.py{python} [MCP Python 客户端]
+<<< ../../examples/dsh-py/main.py{python} [MCP Python 客户端]
 
-<<< ../../examples/dsh/mcp.mjs{ts} [DSH 官方客户端]
+<<< ../../examples/dsh-mcp-ts/main.ts{ts} [DSH 官方客户端]
 :::
 
 ## 自定义服务实例
@@ -74,7 +74,13 @@ create_server(factory=make_box, timeout=10, max_output_bytes=8192).run(transport
 
 ## 验证与排错
 
-在仓库根目录运行 `pnpm exec node examples/dsh/main.mjs` 验证插件装载、调用 ID 和卸载。运行 `uv run --locked python examples/dsh/main.py` 验证 MCP 工具。最后运行 `uv run --locked node examples/dsh/mcp.mjs` 验证官方客户端到 Python 服务的完整调用，预期均得到 `42`。没有模型调用费用。
+按[示例启动说明](../testing#单独启动示例)准备依赖，然后进入相应目录。三个示例都在本地执行，预期均得到 `42`。
+
+| 目录 | 启动命令 | 检查内容 |
+|---|---|---|
+| `examples/dsh-ts` | `pnpm start` | 插件装载、调用 ID 和卸载 |
+| `examples/dsh-py` | `uv run --locked main.py` | Python MCP 客户端与服务端 |
+| `examples/dsh-mcp-ts` | `pnpm start` | 官方客户端到 Python 服务的完整调用 |
 
 - 插件找不到 `tools` 时，检查当前上下文是否已经加载工具服务。手动注册中途失败时，`registerSandboxTools` 会撤销本次已完成的注册。
 - MCP 启动后没有工具时，先核对 `--plugin-config` 输出的解释器是否安装了 `dsh` 扩展，再检查工具名前缀。不要向 stdout 打印调试信息。

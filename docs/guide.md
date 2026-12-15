@@ -38,12 +38,27 @@ Node 的 SDK 是原生 ESM，随包提供 `.mjs` 和 `.d.mts`。本地执行时�
 
 ## 生成一份报告
 
-把对应示例保存为 `quickstart.py` 或 `quickstart.mjs`。在终端运行 `uv run python quickstart.py` 或 `pnpm exec node quickstart.mjs`。
+使用源码时，直接进入对应的示例目录即可启动。每个示例有自己的依赖清单，使用仓库内的 SDK。以下两组命令分别从仓库根目录开始。
 
 ::: code-group
-<<< ../examples/quickstart.py{python}
+```sh [Python]
+cd examples/quickstart-py
+uv run --locked main.py
+```
 
-<<< ../examples/quickstart.mjs{ts}
+```sh [TypeScript]
+cd examples/quickstart-ts
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm start
+```
+:::
+
+在已经安装 SDK 的外部项目里，也可以将下方代码保存为 `quickstart.py` 或 `quickstart.mts`，执行 `uv run quickstart.py` 或 `pnpm exec node quickstart.mts`。
+
+::: code-group
+<<< ../examples/quickstart-py/main.py{python}
+
+<<< ../examples/quickstart-ts/main.ts{ts}
 :::
 
 预期输出为两行。

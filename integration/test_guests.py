@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 @pytest.mark.skipif(sys.platform != "linux", reason="Guest needs Linux and Bubblewrap")
-@pytest.mark.parametrize("language", ["py", "mjs"])
+@pytest.mark.parametrize("language", ["py", "ts"])
 @pytest.mark.parametrize("kind", ["microvm", "agentenv"])
 def test_guest_probe(tmp_path, kind, language):
     cli = tmp_path / "guest-cli"
@@ -31,9 +31,10 @@ def test_guest_probe(tmp_path, kind, language):
     result = subprocess.run(
         [
             sys.executable if language == "py" else "node",
-            ROOT / "examples" / f"probe.{language}",
+            f"main.{language}",
             config,
         ],
+        cwd=ROOT / "examples" / f"probe-{language}",
         stdout=subprocess.PIPE,
         text=True,
         timeout=45,

@@ -1,7 +1,11 @@
 // Exercise the real agent loop without a network model or provider credentials.
 import assert from "node:assert/strict";
 import { createAgent, AIMessage, ToolMessage } from "langchain";
-import { BaseChatModel } from "@langchain/core/language_models/chat_models";
+import type { BaseMessage } from "@langchain/core/messages";
+import {
+  BaseChatModel,
+  type BindToolsInput,
+} from "@langchain/core/language_models/chat_models";
 import { Sandbox } from "best-sandbox";
 import { sandboxMiddleware } from "best-sandbox/langchain";
 
@@ -9,14 +13,14 @@ class OfflineModel extends BaseChatModel {
   _llmType() {
     return "offline";
   }
-  bindTools(tools) {
-    assert.deepEqual(tools.map((t) => t.name).sort(), [
-      "sandbox_bash",
-      "sandbox_python",
-    ]);
+  bindTools(tools: BindToolsInput[]) {
+    assert.deepEqual(
+      tools.map((t) => ("name" in t ? t.name : undefined)).sort(),
+      ["sandbox_bash", "sandbox_python"],
+    );
     return this;
   }
-  async _generate(messages) {
+  async _generate(messages: BaseMessage[]) {
     assert.match(messages[0].text, /Preserve this instruction/);
     assert.match(messages[0].text, /workspace\//);
     const calls = [
@@ -55,7 +59,7 @@ try {
   });
   const outputs = result.messages
     .filter((m) => ToolMessage.isInstance(m))
-    .map((m) => JSON.parse(m.content));
+    .map((m) => JSON.parse(m.text));
   assert.equal(outputs.length, 2);
   for (const output of outputs) assert.equal(output.exitCode, 0, output.stderr);
   assert.equal(outputs[1].stdout.trim(), "42");

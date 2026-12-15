@@ -1,0 +1,19 @@
+# 后端探针 · Python
+
+默认读取本目录的 `sandbox.toml`，在本机以同步模式验证挂载、执行、回写和新会话隔离。
+
+使用 uv 和 Python 3.11 以上版本。在此目录执行下列命令，uv 会根据 `pyproject.toml` 和仓库锁文件安装本地 SDK 与示例依赖。
+
+```sh
+uv run --locked main.py
+```
+
+预期输出
+
+```text
+macos ok
+```
+
+Linux 上预期为 `linux ok`。可运行 `uv run --locked main.py /path/to/backend.toml` 切换后端。仅在已配置空闲保留的云端模板上追加 `--reuse` 检查实例复用。访问远端可能产生费用。
+
+[使用说明](../../docs/testing.md) · [所有示例](../README.md)

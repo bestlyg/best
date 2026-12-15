@@ -44,12 +44,12 @@ try {
 
 ## 让三种语言共享文件
 
-下面的示例让 Bash 写入 `15`，JavaScript 从环境变量读取倍数并写回乘积，最后让 Python 读取结果。启用列表也可以简写成 `["bash", "python", "js"]`。在仓库根目录执行 `uv run --locked python examples/javascript.py` 或构建后执行 `pnpm exec node examples/javascript.mjs`，预期输出 `30`。
+下面的示例让 Bash 写入 `15`，JavaScript 从环境变量读取倍数并写回乘积，最后让 Python 读取结果。启用列表也可以简写成 `["bash", "python", "js"]`。按[示例启动说明](../testing#单独启动示例)准备依赖。进入 `examples/javascript-py` 运行 `uv run --locked main.py`，或进入 `examples/javascript-ts` 运行 `pnpm start`，预期输出 `30`。
 
 ::: code-group
-<<< ../../examples/javascript.py{python} [Python]
+<<< ../../examples/javascript-py/main.py{python} [Python]
 
-<<< ../../examples/javascript.mjs{ts} [TypeScript]
+<<< ../../examples/javascript-ts/main.ts{ts} [TypeScript]
 :::
 
 每个调用都有独立的模块缓存和全局变量。请在同一个 Session 中依次等待执行完成。工作区使用[同步回写](../volumes/sync)，只有退出码为零的脚本才提交文件变更。实时卷和宿主命令已经产生的外部副作用可能保留。

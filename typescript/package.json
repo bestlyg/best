@@ -81,6 +81,7 @@
     }
   },
   "devDependencies": {
+    "@deepseek-ai/cordis": "4.1.0",
     "@deepseek-ai/dsh-tools": "0.2.2-rc.5",
     "@earendil-works/pi-agent-core": "^1.10.0",
     "@earendil-works/pi-schema": "^1.10.0",

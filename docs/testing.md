@@ -18,9 +18,43 @@ pnpm run examples
 - `uv run --locked pytest -q` 同时运行 Python 单元测试和跨语言集成测试。只跑其中一组时，在命令末尾加上 `python/tests` 或 `integration`。
 - 修改 Python SDK 的依赖时，使用 `uv add --package best-sandbox 包名`。修改 TypeScript SDK 时，使用 `pnpm --filter best-sandbox add 包名`。提交对应清单及锁文件。
 
-[三语言示例](./concepts/javascript) 验证 Bash、Node.js 与 Python 在同一会话中读写文件，预期结果为 `30`。示例检查自动发现 `examples/` 下的 Python 和 Node 程序。它先构建 TypeScript，再在 uv 环境中运行，包含三个框架的双端调用、DSH 官方客户端到 Python 服务的联调、快速示例与本地后端探针。可通过 `PYTHON` 指定 Python 解释器的绝对路径。
+`pnpm run examples` 逐个进入 `examples/` 下的应用目录，从各自的入口启动，核对输出并运行 TypeScript 严格类型检查。Python 验证使用隔离环境，只安装该项目声明的依赖。
 
 共享运行时的源文件在 `python/src/best_sandbox/_runtime/runner.py`。Python 构建会直接包含它。TypeScript 编译时会复制这份文件，`pnpm run pack:ts` 在打包前自动触发编译。两个 SDK 共享 `contracts` 下的身份样本、配置和测试协议。
+
+## 单独启动示例
+
+每个 `-py` 目录都有 `pyproject.toml` 和 `main.py`，每个 `-ts` 目录都有 `package.json`、`tsconfig.json` 和 `main.ts`。两类项目分别共用 uv 与 pnpm 工作区的锁文件，引用仓库里的 SDK。请保留整个源码目录。无需提前构建 SDK。
+
+下面以[三语言示例](./concepts/javascript)为例，两组命令分别从仓库根目录开始，预期输出 `30`。
+
+::: code-group
+```sh [Python]
+cd examples/javascript-py
+uv run --locked main.py
+```
+
+```sh [TypeScript]
+cd examples/javascript-ts
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm start
+pnpm run typecheck
+```
+:::
+
+| 内容 | Python 目录 | TypeScript 目录 |
+|---|---|---|
+| [快速接入](./guide) | `quickstart-py` | `quickstart-ts` |
+| [环境变量](./concepts/environment) | `environment-py` | `environment-ts` |
+| [执行 JavaScript](./concepts/javascript) | `javascript-py` | `javascript-ts` |
+| [后端探针](#在指定后端运行) | `probe-py` | `probe-ts` |
+| [LangChain 工具](./agents/langchain) | `langchain-tools-py` | `langchain-tools-ts` |
+| [LangChain 中间件](./agents/langchain) | `langchain-middleware-py` | `langchain-middleware-ts` |
+| [DeepSeek Harness](./agents/dsh) | `dsh-py` | `dsh-ts` |
+| [DSH 官方客户端](./agents/dsh) | 服务由客户端启动 | `dsh-mcp-ts` |
+| [Pi Agent](./agents/piagent) | `piagent-py` | `piagent-ts` |
+
+TypeScript 示例首次安装依赖后，后续可直接运行 `pnpm start`。使用本地 TypeScript SDK 的项目会在启动前自动编译。`dsh-mcp-ts` 通过 uv 启动 Python 服务，也可以通过 `PYTHON` 指定一个已安装 `best-sandbox[dsh]` 的解释器绝对路径。
 
 ## 执行矩阵
 
@@ -67,19 +101,19 @@ Linux 来宾测试替换 SSH 和 AgentENV 的传输命令。SDK 发送的压缩�
 编辑独立的 TOML 文件，参考[配置示例](./configuration)。探针使用调用方指定的真实计算环境。云端调用会产生资源费用，请先确认模板和配额。
 
 ```sh
-uv run --locked python examples/probe.py contracts/base.toml
-pnpm exec node examples/probe.mjs contracts/base.toml
+(cd examples/probe-py && uv run --locked main.py ../../contracts/base.toml)
+(cd examples/probe-ts && pnpm start ../../contracts/base.toml)
 ```
 
-预期在默认主机输出 `macos ok` 或 `linux ok`。探针从输入卷读取数字，执行 Bash 和 Python，并校验跨命令计算结果。使用真实远程配置时，需要看到相应后端名称并确认实例已回收。协议测试不证明远程环境可用。
+省略配置路径时，两个项目都会读取各自的 `sandbox.toml`，使用本机同步模式。传入的相对路径以命令运行目录为准。预期在默认主机输出 `macos ok` 或 `linux ok`。探针从输入卷读取数字，执行 Bash 和 Python，并校验跨命令计算结果。使用真实远程配置时，需要看到相应后端名称并确认实例已回收。协议测试不证明远程环境可用。
 
 ### 核对云端实例复用
 
 在私有 Cube 或 E2B 配置中设置 `idle_seconds = 30` 和 `max_instances = 1`，选择模板支持的 `volume_mode`。保持脚本命令回调可用。传入受信配置文件，避免提交密钥或内部地址。
 
 ```sh
-uv run --locked python examples/probe.py /path/to/cloud.toml --reuse
-pnpm exec node examples/probe.mjs /path/to/cloud.toml --reuse
+(cd examples/probe-py && uv run --locked main.py /path/to/cloud.toml --reuse)
+(cd examples/probe-ts && pnpm start /path/to/cloud.toml --reuse)
 ```
 
 以 Cube 为例，成功时两条命令分别输出 `cube reuse ok`。探针先在第一个会话写入文件并完成计算，然后切换会话，验证实例 ID 相同、新来宾工作区中不存在旧文件，并且宿主回调读取到了第二次执行的 ID。两次会话都会显式关闭，随后关闭 Backend。请通过控制面独立核对实例是否销毁。若服务端未返回流量令牌，请核对模板和私有入口配置，保留来宾认证与 TLS 校验。

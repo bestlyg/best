@@ -1,0 +1,22 @@
+# 后端探针 · TypeScript
+
+默认读取本目录的 `sandbox.toml`，在本机以同步模式验证挂载、执行、回写和新会话隔离。
+
+使用 pnpm、Node.js 22.19 以上版本和 Python 3.11 以上版本。在此目录首次安装依赖，之后运行 `pnpm start` 即可。启动前会自动编译仓库内的 TypeScript SDK。
+
+```sh
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm start
+```
+
+预期输出
+
+```text
+macos ok
+```
+
+Linux 上预期为 `linux ok`。可运行 `pnpm start /path/to/backend.toml` 切换后端。仅在已配置空闲保留的云端模板上追加 `--reuse` 检查实例复用。访问远端可能产生费用。
+
+运行 `pnpm run typecheck` 检查类型。
+
+[使用说明](../../docs/testing.md) · [所有示例](../README.md)
