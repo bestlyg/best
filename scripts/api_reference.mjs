@@ -1,9 +1,10 @@
-/** Refresh the declaration blocks in the two hand-written API guides. */
+/** Refresh the member tables and declarations in both API guides. */
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { basename, resolve } from "node:path";
 import { format } from "prettier";
+import { renderMembers } from "./api_members.mjs";
 
 const ts = createRequire(resolve("typescript/package.json"))("typescript");
 const read = (path) => readFileSync(path, "utf8");
@@ -37,6 +38,168 @@ function kind(node) {
   if (ts.isFunctionDeclaration(node)) return "函数";
   if (ts.isVariableDeclaration(node)) return "常量";
   throw Error("Unsupported declaration: " + node.getText());
+}
+
+// Read member types from the shipped declarations. Keep paths for inline objects
+// (e.g. CloudVM.commands.run.opts) so unrelated fields never share a description.
+function memberInfo(node, checker) {
+  const rows = Object.create(null);
+  const text = (t) => t?.getText().replace(/\s+/g, " ").trim() ?? "";
+  function add(path, role, type, optional = false) {
+    const value = typeof type === "string" ? type : text(type);
+    const previous = rows[path];
+    if (previous && previous.role !== role)
+      throw Error("Ambiguous member " + path);
+    rows[path] = {
+      role,
+      type: previous ? previous.type + " | " + value : value,
+      optional,
+    };
+  }
+  function generics(n, prefix) {
+    for (const param of n.typeParameters ?? []) {
+      add(
+        prefix + param.name.text,
+        "泛型",
+        text(param.constraint) || "unknown",
+      );
+      if (param.default)
+        rows[prefix + param.name.text].default = text(param.default);
+    }
+  }
+  function callable(n, prefix, result) {
+    generics(n, prefix);
+    for (const param of n.parameters) {
+      if (ts.isObjectBindingPattern(param.name)) {
+        const options = checker.getTypeAtLocation(param.type);
+        for (const field of param.name.elements) {
+          const name = text(field.propertyName ?? field.name);
+          const prop = options.getProperty(name)?.declarations?.[0];
+          if (!prop?.type) throw Error("Unknown binding: " + name);
+          const key = prefix + name;
+          add(
+            key,
+            "参数",
+            prop.type,
+            !!param.questionToken || !!prop.questionToken,
+          );
+          rows[key].binding = text(param.type);
+          expand(prop.type, key + ".");
+        }
+        continue;
+      }
+      const key = prefix + text(param.name);
+      add(key, "参数", param.type, !!param.questionToken);
+      expand(param.type, key + ".");
+    }
+    if (result) add(prefix + "return", "返回", n.type);
+    expand(n.type, prefix + "return.");
+  }
+  function object(members, prefix) {
+    for (const m of members) {
+      if (
+        ts.getCombinedModifierFlags(m) & ts.ModifierFlags.Private ||
+        (m.name && ts.isPrivateIdentifier(m.name))
+      )
+        continue;
+      const ctor = ts.isConstructorDeclaration(m);
+      const path =
+        prefix +
+        (ctor
+          ? "constructor"
+          : ts.isIndexSignatureDeclaration(m)
+            ? "[key]"
+            : text(m.name));
+      if (ctor || ts.isMethodDeclaration(m) || ts.isMethodSignature(m)) {
+        add(
+          path,
+          ctor ? "构造" : "方法",
+          ctor ? node.name.text : m.type,
+          !!m.questionToken,
+        );
+        callable(m, path + ".", false);
+      } else {
+        add(
+          path,
+          ts.isGetAccessorDeclaration(m) ? "属性" : "字段",
+          m.type ?? m.initializer,
+          !!m.questionToken,
+        );
+        expand(m.type, path + ".");
+      }
+      const flags = ts.getCombinedModifierFlags(m);
+      if (flags & ts.ModifierFlags.Static) rows[path].static = true;
+      if (flags & ts.ModifierFlags.Readonly || ts.isGetAccessorDeclaration(m))
+        rows[path].readonly = true;
+    }
+  }
+  function expand(t, prefix) {
+    if (!t) return;
+    if (ts.isTypeLiteralNode(t)) object(t.members, prefix);
+    else if (
+      ts.isTypeReferenceNode(t) &&
+      ["Readonly", "Promise", "Array"].includes(text(t.typeName))
+    ) {
+      expand(t.typeArguments?.[0], prefix);
+      if (text(t.typeName) === "Readonly")
+        for (const [name, row] of Object.entries(rows))
+          if (name.startsWith(prefix)) row.readonly = true;
+    } else if (ts.isParenthesizedTypeNode(t)) expand(t.type, prefix);
+    else if (ts.isArrayTypeNode(t)) expand(t.elementType, prefix);
+    else if (ts.isIntersectionTypeNode(t) || ts.isUnionTypeNode(t))
+      for (const part of t.types) expand(part, prefix);
+    else if (ts.isFunctionTypeNode(t)) callable(t, prefix, true);
+  }
+  if (ts.isClassDeclaration(node) || ts.isInterfaceDeclaration(node)) {
+    generics(node, "");
+    object(node.members, "");
+  } else if (ts.isFunctionDeclaration(node)) callable(node, "", true);
+  else {
+    generics(node, "");
+    expand(node.type, "");
+    if (!Object.keys(rows).length || ts.isVariableDeclaration(node))
+      add("value", ts.isVariableDeclaration(node) ? "常量" : "类型", node.type);
+  }
+  if (ts.isTypeAliasDeclaration(node) && ts.isUnionTypeNode(node.type)) {
+    for (const part of node.type.types)
+      if (ts.isLiteralTypeNode(part)) add(part.literal.text, "取值", part);
+  }
+  const parent = node.heritageClauses?.find(
+    (c) => c.token === ts.SyntaxKind.ExtendsKeyword,
+  )?.types[0];
+  return { members: rows, parent: parent && text(parent.expression) };
+}
+
+// The package declarations identify public members but erase parameter defaults.
+// Read only the matching initializers from the implementation, never run it.
+function defaults(rows, original, source) {
+  function apply(path, init) {
+    if (!rows[path] || !init) return;
+    rows[path].default = init.getText(source).replace(/\s+/g, " ");
+  }
+  function parameters(fn, prefix) {
+    for (const param of fn.parameters) {
+      if (ts.isObjectBindingPattern(param.name)) {
+        for (const field of param.name.elements) {
+          const key = (field.propertyName ?? field.name).getText(source);
+          const initial =
+            param.initializer && ts.isObjectLiteralExpression(param.initializer)
+              ? param.initializer.properties.find(
+                  (p) => p.name?.getText(source) === key,
+                )?.initializer
+              : undefined;
+          apply(prefix + key, field.initializer ?? initial);
+        }
+      } else apply(prefix + param.name.getText(source), param.initializer);
+    }
+  }
+  if (ts.isFunctionDeclaration(original)) parameters(original, "");
+  if (ts.isClassDeclaration(original))
+    for (const m of original.members) {
+      if (ts.isMethodDeclaration(m))
+        parameters(m, m.name.getText(source) + ".");
+      if (ts.isConstructorDeclaration(m)) parameters(m, "constructor.");
+    }
 }
 
 async function typescriptSymbols() {
@@ -84,7 +247,10 @@ async function typescriptSymbols() {
     const code = (
       await format(text, { parser: "typescript", printWidth: 76 })
     ).trim();
+    const info = memberInfo(node, checker);
+    defaults(info.members, original, source);
     result[key] = {
+      ...info,
       kind: kind(node),
       code,
       source: path + "#L" + line,
@@ -126,7 +292,7 @@ async function typescriptSymbols() {
   return result;
 }
 
-function render(language, key, entry) {
+function render(language, key, entry, members) {
   const py = language === "python";
   const parts = key.split(".");
   const name = parts.pop();
@@ -144,14 +310,22 @@ function render(language, key, entry) {
       entry.source +
       ")",
   ];
-  if (entry.attrs?.length)
-    lines.push(
-      "实例属性包括 " + entry.attrs.map((a) => "`" + a + "`").join("、") + "。",
-    );
   if (entry.kind === "模块") {
     if (entry.code) lines.push("> " + entry.code);
-  } else
-    lines.push("```" + (py ? "python" : "ts") + "\n" + entry.code + "\n```");
+  } else {
+    lines.push(
+      members,
+      [
+        "::: details 完整定义与源码注释",
+        "",
+        "```" + (py ? "python" : "ts"),
+        entry.code,
+        "```",
+        "",
+        ":::",
+      ].join("\n"),
+    );
+  }
   return lines.join("\n\n");
 }
 
@@ -159,6 +333,14 @@ function refresh(language, entries) {
   const path = "docs/api/" + language + ".md";
   const before = read(path);
   const unused = new Set(Object.keys(entries));
+  const slugs = new Map();
+  for (const [, slug, summary, key] of before.matchAll(
+    /^### .+? \{#([^}]+)\}\n((?:(?!^### )[\s\S])*?)<!-- api:([\w.]+) -->/gm,
+  )) {
+    if (!summary.trim()) throw Error("Missing introduction: " + key);
+    slugs.set(key, slug);
+  }
+  const members = renderMembers(language, entries, slugs);
   const after = before.replace(
     /<!-- api:([\w.]+) -->[\s\S]*?<!-- \/api -->/g,
     (_, key) => {
@@ -168,7 +350,7 @@ function refresh(language, entries) {
         "<!-- api:" +
         key +
         " -->\n\n" +
-        render(language, key, entries[key]) +
+        render(language, key, entries[key], members.get(key)) +
         "\n\n<!-- /api -->"
       );
     },
@@ -180,7 +362,13 @@ function refresh(language, entries) {
       throw Error("Stale definitions in " + path + ". Run pnpm run docs:api.");
     writeFileSync(path, after);
   }
-  console.log(path, Object.keys(entries).length, "definitions checked");
+  console.log(
+    path,
+    Object.keys(entries).length,
+    "definitions,",
+    (after.match(/class="api-member"/g) ?? []).length,
+    "member rows checked",
+  );
 }
 
 const python = JSON.parse(

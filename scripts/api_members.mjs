@@ -1,0 +1,390 @@
+import { explain } from "./api_notes.mjs";
+
+// These shapes cross a dict, Record or Callable boundary in the public API.
+// Keep them distinct from declarations so the guides identify usage contracts.
+function contracts(entries, py) {
+  const str = py ? "str" : "string",
+    num = py ? "int" : "number";
+  function fields(owner, prefix, types, role = "字段") {
+    const rows = entries[owner].members;
+    for (const [name, type] of Object.entries(types)) {
+      const path = prefix + name.replace(/\?$/, "");
+      if (!Object.hasOwn(rows, path))
+        rows[path] = {
+          role,
+          type,
+          optional: name.endsWith("?"),
+          contract: true,
+        };
+    }
+  }
+  fields("Observer", "record.event.", {
+    op: str,
+    backend: str,
+    sandboxId: str,
+    "instanceId?": py ? "str | None" : "string | undefined",
+    "callId?": str,
+    "kind?": str,
+    "elapsedMs?": num,
+    "status?": str,
+  });
+  const table = py ? "dict" : "Table";
+  fields("SandboxConfig", (py ? "__init__" : "constructor") + ".data.", {
+    "backend?": table,
+    "env?": py ? "Mapping[str, str]" : "Record<string, string>",
+    "runtimes?": py ? "list[str]" : "RuntimeKind[]",
+    "permissions?": py ? "dict[str, dict]" : "Record<string, Table>",
+    "default_permissions?": str,
+  });
+  if (py) {
+    fields("SandboxPermissions", "parse.data.", {
+      "filesystem?": "dict",
+      "filesystem.deny_read?": "list[str]",
+      "filesystem.deny_write?": "list[str]",
+      "network?": "dict",
+      "network.mode?": "str",
+      "network.allowed_domains?": "list[str]",
+    });
+    fields(
+      "Command",
+      "handler.",
+      { scope: "SessionScope", args: "tuple[str, ...]" },
+      "参数",
+    );
+    fields(
+      "Command",
+      "handler.",
+      { return: "str | CommandResult | Awaitable[str | CommandResult]" },
+      "返回",
+    );
+    for (const [owner, name] of [
+      ["Sandbox", "list"],
+      ["Sandbox", "get"],
+      ["SandboxSession", "inspect"],
+    ])
+      fields(owner, name + ".return.", {
+        sandboxId: str,
+        instanceId: "str | None",
+        mounts: "list[str]",
+        executions: "dict[str, str]",
+      });
+    fields("dsh.plugin_config", "return.", {
+      id: str,
+      name: str,
+      config: "dict",
+    });
+    fields("dsh.plugin_config", "return.config.", {
+      serverName: str,
+      transport: str,
+      command: str,
+      args: "list[str]",
+      failOnStartupError: "bool",
+    });
+  } else {
+    fields(
+      "MissingFile",
+      "",
+      { name: str, message: str, "stack?": str, "cause?": "unknown" },
+      "属性",
+    );
+    fields("parameters", "", { code: str });
+    fields("SandboxSession", "writeFile.opts.", { "exclusive?": "boolean" });
+    fields("Dispatch", "frame.", {
+      op: '"command" | "volume"',
+      "name?": str,
+      "args?": "string[]",
+      "path?": str,
+      "method?": str,
+      "offset?": num,
+      "length?": num,
+      "size?": num,
+      "to?": str,
+      "data?": str,
+    });
+    fields(
+      "Services",
+      "handler.",
+      { scope: "SessionScope", input: "any" },
+      "参数",
+    );
+    fields("Services", "handler.", { return: "any" }, "返回");
+    for (const lang of ["langchain", "dsh", "piagent"])
+      fields(lang + ".sandboxTools", "return.parameters.", { code: str });
+  }
+}
+
+// Keep an override with its own parameters, without leaking a base constructor's
+// options into a derived class. Reuse source rows for the SDK's utility types.
+function resolveMembers(entries, py) {
+  const cache = new Map();
+  function resolve(symbol) {
+    if (cache.has(symbol)) return cache.get(symbol);
+    const entry = entries[symbol];
+    const own = entry.members;
+    const rows = Object.create(null);
+    function include(parent, select = () => true, modify = () => ({})) {
+      for (const [path, m] of Object.entries(resolve(parent))) {
+        const root = path.split(".")[0];
+        if (!Object.hasOwn(own, root) && select(root, m))
+          rows[path] = { ...m, origin: parent, ...modify(root, m) };
+      }
+    }
+    if (entry.parent && Object.hasOwn(entries, entry.parent))
+      include(entry.parent);
+    if (!py && entry.kind === "类")
+      for (const [path, row] of Object.entries(own)) {
+        if (row.role === "字段" && !path.includes(".")) row.role = "属性";
+      }
+    if (!py) {
+      if (["SandboxOptions", "SpawnOptions"].includes(symbol))
+        include("Shared");
+      if (["SandboxResult", "Reply"].includes(symbol))
+        include(
+          "CommandResult",
+          () => true,
+          () => ({ optional: false }),
+        );
+      if (symbol === "CubeOptions") include("CloudOptions");
+      if (symbol === "Runner")
+        include(
+          "SandboxSession",
+          (name) => ["bash", "python", "runtimes", "js"].includes(name),
+          (name, m) => ({
+            optional:
+              m.role === "参数"
+                ? m.optional
+                : ["runtimes", "js"].includes(name),
+          }),
+        );
+      if (symbol === "SandboxConfig") {
+        for (const [key, value] of Object.entries(resolve("SandboxOptions"))) {
+          if (!["permissions", "backend", "T"].includes(key))
+            own["create.options." + key] = {
+              ...value,
+              origin: "SandboxOptions",
+            };
+        }
+      }
+      if (symbol === "localBackend")
+        for (const [key, value] of Object.entries(resolve("LocalOptions")))
+          own["options." + key] = { ...value, origin: "LocalOptions" };
+      if (symbol === "RuntimeKind")
+        for (const lang of ["BashRuntime", "PythonRuntime", "NodeRuntime"]) {
+          const { type } = entries[lang].members.kind;
+          own[JSON.parse(type)] = { role: "取值", type, origin: lang };
+        }
+    }
+    Object.assign(rows, own);
+    for (const [path, row] of Object.entries(rows)) {
+      if (row.role === "构造") row.type = symbol.split(".").at(-1);
+      rows[path] = explain(py ? "python" : "typescript", symbol, path, row);
+    }
+    if (py) {
+      // Show each accepted **kwargs key beside the wrapper that accepts it.
+      function forward(to, from, owner = symbol, skip = []) {
+        const prefix = from + ".";
+        const source = owner === symbol ? rows : resolve(owner);
+        for (const [path, m] of Object.entries(source)) {
+          if (m.role !== "参数" || !path.startsWith(prefix)) continue;
+          const name = path.slice(prefix.length);
+          if (name.includes(".") || skip.includes(name)) continue;
+          const alias = to + "." + name;
+          if (!rows[alias])
+            rows[alias] = {
+              ...m,
+              keyword: true,
+              contract: true,
+              via: from,
+              origin: owner,
+            };
+        }
+      }
+      if (symbol === "Sandbox") forward("create", "__init__");
+      if (symbol === "SandboxSession") {
+        for (const lang of ["bash", "python", "js"])
+          forward(lang, "run", symbol, ["kind"]);
+        forward("write_file", "upload", symbol, ["data"]);
+      }
+      if (symbol === "LinuxSandboxBackend")
+        forward("__init__", "__init__", "backends._Local");
+      if (symbol === "CubeSandboxBackend")
+        forward("__init__", "__init__", "E2BSandboxBackend");
+      if (symbol === "SandboxConfig") {
+        forward("create", "create", "Sandbox", ["backend", "permissions"]);
+        rows["create.runtimes"].default = "配置中的 runtimes";
+        rows["create.runtimes"].description =
+          "显式传入时替换配置的入口列表。配置也未指定时，默认启用 bash 和 python。";
+      }
+    }
+    cache.set(symbol, rows);
+    return rows;
+  }
+  return resolve;
+}
+const method = (row) => ["方法", "构造"].includes(row.role);
+const anchor = (slug, path) =>
+  slug +
+  "-" +
+  path
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+const code = (text) => "`" + text.replaceAll("|", "\\|") + "`";
+function typeLabel(type, slugs) {
+  // Link local and auxiliary names without changing the type spelling.
+  return type
+    .split(/(\b[A-Za-z_]\w*\b)/)
+    .map((token) => {
+      if (!token) return "";
+      if (!slugs.has(token) || !/^[A-Z]/.test(token)) return token;
+      return '<a href="#' + slugs.get(token) + '">' + token + "</a>";
+    })
+    .join("");
+}
+function escapeText(text) {
+  return text
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll("|", "&#124;")
+    .replaceAll("[", "&#91;")
+    .replaceAll("]", "&#93;")
+    .replaceAll("*", "&#42;");
+}
+function formatType(row, slugs) {
+  let type = row.type;
+  // Inline return structures have individual rows below. The complete signature
+  // is always available in the definition block, including third-party generics.
+  if (type.length > 112) {
+    if (type.startsWith('import("langchain").'))
+      type = type.includes(".AgentMiddleware<")
+        ? "AgentMiddleware<…>"
+        : "DynamicStructuredTool<…>[]";
+    else if (type.startsWith("{"))
+      type = type.endsWith("[]")
+        ? "object[]"
+        : type.endsWith("undefined")
+          ? "object | undefined"
+          : "object";
+    else if (type.startsWith("Promise<{")) type = "Promise<object>";
+    else if (type.startsWith("(cmd:")) type = "(cmd, opts) => Promise<object>";
+  }
+  return (
+    '<code class="api-type">' + typeLabel(escapeText(type), slugs) + "</code>"
+  );
+}
+function metadata(m, slugs, py) {
+  const hints = [];
+  if (m.static) hints.push(py ? "类方法" : "静态");
+  if (m.async) hints.push("async");
+  if (m.readonly) hints.push("只读");
+  hints.push(
+    m.role === "方法" ? "方法返回" : m.role === "泛型" ? "泛型约束" : m.role,
+  );
+  if (m.binding)
+    hints.push(
+      m.binding.startsWith("{") ? "选项对象内" : code(m.binding) + " 内",
+    );
+  if (m.keyword) hints.push(m.via ? "关键字" : "仅限关键字");
+  if (m.default !== undefined && m.role === "参数") hints.push("可选");
+  if (m.default !== undefined)
+    hints.push(
+      (m.role === "固定" || m.role === "常量" ? "值 " : "默认 ") +
+        code(m.default),
+    );
+  else if (m.optional) hints.push("可选");
+  else if (["参数", "字段"].includes(m.role)) hints.push("必填");
+  if ((m.contract && !m.via) || m.inferred) hints.push("调用约定");
+  if (m.via)
+    hints.push(
+      "转交 [" + code(m.via) + "](#" + anchor(slugs.get(m.origin), m.via) + ")",
+    );
+  else if (m.origin)
+    hints.push("来自 [" + m.origin + "](#" + slugs.get(m.origin) + ")");
+  return hints.join(" · ");
+}
+function formatMember(symbol, path, m, root, slugs, py, ids) {
+  const id = anchor(slugs.get(symbol), path);
+  if (ids.has(id)) throw Error("Duplicate member anchor " + id);
+  ids.add(id);
+  let name = root && path !== root ? path.slice(root.length + 1) : path;
+  if (name === "value") name = symbol.split(".").at(-1);
+  if (name === "return") name = "返回值";
+  if (name.startsWith("return."))
+    name =
+      (root === "list" || symbol.endsWith(".sandboxTools")
+        ? "返回项."
+        : "返回值.") + name.slice(7);
+  if (method(m)) name += "()";
+  const link =
+    '<a class="api-member" id="' +
+    id +
+    '" href="#' +
+    id +
+    '"><code>' +
+    escapeText(name).replaceAll(".", ".<wbr>") +
+    "</code></a>";
+  return (
+    "| " +
+    link +
+    "<br>" +
+    formatType(m, slugs) +
+    "<br><small>" +
+    metadata(m, slugs, py) +
+    "</small> | " +
+    m.description +
+    " |"
+  );
+}
+export function renderMembers(language, entries, slugs) {
+  const py = language === "python";
+  contracts(entries, py);
+  const resolve = resolveMembers(entries, py);
+  const ids = new Set(slugs.values());
+  const result = new Map();
+  for (const [key, entry] of Object.entries(entries)) {
+    if (!slugs.has(key)) throw Error("Missing heading for " + key);
+    if (entry.kind === "模块") continue;
+    const rows = resolve(key);
+    const methods = Object.keys(rows).filter(
+      (k) => method(rows[k]) && !k.includes("."),
+    );
+    methods.sort(
+      (a, b) =>
+        Number(rows[b].role === "构造") - Number(rows[a].role === "构造"),
+    );
+    const chunks = [];
+    if (methods.length > 3) {
+      chunks.push(
+        "**方法索引**　" +
+          methods
+            .map((k) => "[" + code(k) + "](#" + anchor(slugs.get(key), k) + ")")
+            .join(" · "),
+      );
+    }
+    const groups = new Map(["", ...methods].map((name) => [name, []]));
+    for (const [path, m] of Object.entries(rows)) {
+      const root =
+        methods.find((k) => k === path || path.startsWith(k + ".")) ?? "";
+      groups.get(root).push(formatMember(key, path, m, root, slugs, py, ids));
+    }
+    for (const [root, lines] of groups) {
+      if (!lines.length) continue;
+      const title =
+        "[" +
+        code(key) +
+        "](#" +
+        slugs.get(key) +
+        ")" +
+        (root ? " · " + code(root) : " · 成员与类型");
+      chunks.push(
+        ["| " + title + " | 作用与约束 |", "| --- | --- |", ...lines].join(
+          "\n",
+        ),
+      );
+    }
+    if (!chunks.length) throw Error("No documented members for " + key);
+    result.set(key, chunks.join("\n\n"));
+  }
+  return result;
+}

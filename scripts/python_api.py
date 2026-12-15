@@ -52,24 +52,99 @@ def signature(node, lines):
     return header + "\n" + indent("\n\n".join(sections) or "...", "    ")
 
 
+def members(node):
+    """Collect public members, including unannotated attributes assigned by __init__."""
+    rows = {}
+
+    def add(key, role, annotation=None, default=None):
+        row = {"role": role, "type": ast.unparse(annotation) if annotation else ""}
+        if default is not None:
+            row["default"] = ast.unparse(default)
+        rows[key] = row
+
+    def function(fn, name):
+        if any(ast.unparse(d) == "property" for d in fn.decorator_list):
+            add(name, "属性", fn.returns)
+            rows[name]["readonly"] = True
+            return
+        if name:
+            add(name, "构造" if name == "__init__" else "方法", fn.returns)
+            if isinstance(fn, ast.AsyncFunctionDef):
+                rows[name]["async"] = not any(
+                    ast.unparse(d) == "asynccontextmanager" for d in fn.decorator_list
+                )
+            if any(ast.unparse(d) == "classmethod" for d in fn.decorator_list):
+                rows[name]["static"] = True
+        args = fn.args
+        positional = args.posonlyargs + args.args
+        defaults = [None] * (len(positional) - len(args.defaults)) + args.defaults
+        prefix = name + "." if name else ""
+        for arg, value in zip(
+            positional + args.kwonlyargs, defaults + args.kw_defaults, strict=True
+        ):
+            if arg.arg not in ("self", "cls"):
+                add(prefix + arg.arg, "参数", arg.annotation, value)
+                if arg in args.kwonlyargs:
+                    rows[prefix + arg.arg]["keyword"] = True
+        for arg, stars in [(args.vararg, "*"), (args.kwarg, "**")]:
+            if arg:
+                add(prefix + stars + arg.arg, "透传", arg.annotation)
+        if not name:
+            add("return", "返回", fn.returns)
+            for tool in fn.body:
+                if isinstance(tool, FUNCTION) and ast.get_docstring(tool):
+                    function(tool, tool.name)
+
+    if isinstance(node, ast.ClassDef):
+        data = next(
+            (d for d in node.decorator_list if ast.unparse(d).startswith("dataclass")),
+            None,
+        )
+        frozen = isinstance(data, ast.Call) and any(
+            kw.arg == "frozen" and ast.unparse(kw.value) == "True"
+            for kw in data.keywords
+        )
+        custom_init = any(
+            isinstance(x, FUNCTION) and x.name == "__init__" for x in node.body
+        )
+        for child in node.body:
+            if isinstance(child, FUNCTION):
+                if child.name == "__init__":
+                    for attr in ast.walk(child):
+                        if (
+                            isinstance(attr, ast.Attribute)
+                            and isinstance(attr.ctx, ast.Store)
+                            and isinstance(attr.value, ast.Name)
+                            and attr.value.id == "self"
+                            and not attr.attr.startswith("_")
+                        ):
+                            add(attr.attr, "属性")
+                if child.name == "__init__" or not child.name.startswith("_"):
+                    function(child, child.name)
+            elif (key := assigned_name(child)) and not key.startswith("_"):
+                value = child.value
+                role = "字段" if data and not custom_init else "属性"
+                if isinstance(value, ast.Call) and ast.unparse(value.func) == "field":
+                    options = {kw.arg: kw.value for kw in value.keywords}
+                    if "init" in options and not options["init"].value:
+                        role = "固定"
+                    value = options.get("default")
+                    if "default_factory" in options:
+                        value = ast.Call(options["default_factory"], [], [])
+                add(key, role, getattr(child, "annotation", None), value)
+                if frozen:
+                    rows[key]["readonly"] = True
+    elif isinstance(node, FUNCTION):
+        function(node, "")
+    else:
+        add("value", "常量", getattr(node, "annotation", None), node.value)
+    return rows
+
+
 def describe(path, node):
     lines = path.read_text().splitlines()
-    attrs = []
     if isinstance(node, ast.ClassDef):
         kind = "类"
-        for method in node.body:
-            if isinstance(method, ast.FunctionDef) and method.name == "__init__":
-                attrs = sorted(
-                    {
-                        a.attr
-                        for a in ast.walk(method)
-                        if isinstance(a, ast.Attribute)
-                        and isinstance(a.ctx, ast.Store)
-                        and isinstance(a.value, ast.Name)
-                        and a.value.id == "self"
-                        and not a.attr.startswith("_")
-                    }
-                )
     elif isinstance(node, FUNCTION):
         kind = "函数"
     else:
@@ -79,7 +154,7 @@ def describe(path, node):
     return {
         "kind": kind,
         "code": code,
-        "attrs": attrs,
+        "members": members(node),
         "source": f"{path.relative_to(ROOT).as_posix()}#L{node.lineno}",
     }
 
@@ -118,6 +193,13 @@ def main():
                 continue
             key = name if roots.get(name) == module else f"{module}.{name}"
             symbols[key] = describe(path, node)
+            if isinstance(node, ast.ClassDef):
+                for base in node.bases:
+                    parent = ast.unparse(base)
+                    if parent == "_Local":
+                        parent = "backends._Local"
+                    if parent in symbols:
+                        symbols[key]["parent"] = parent
     missing = set(best_sandbox.__all__) - symbols.keys()
     if missing:
         raise ValueError(f"Missing root definitions: {missing}")

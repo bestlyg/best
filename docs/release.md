@@ -34,9 +34,11 @@ pnpm run docs:preview
 
 ## 更新 API 参考
 
-修改 SDK 后，在仓库根目录运行 `pnpm run docs:api`。脚本从 TypeScript 编译声明与 Python 源文件提取签名和注释，更新 [TypeScript](./api/typescript) 与 [Python](./api/python) 页的定义区块。每个区块外的中文说明和示例由维护者编写。
+在仓库根目录运行 `pnpm run docs:api`，用 Python 源文件和 TypeScript 编译声明更新 [Python](./api/python) 和 [TypeScript](./api/typescript) 的成员表、类型链接、签名与注释。脚本会覆盖标记内部的内容。符号简介与用法示例写在标记外。
 
-新增符号时，在对应分类下增加三级标题、索引链接和说明，再加入一对标记，例如 `<!-- api:Sandbox -->` 和 `<!-- /api -->`。框架入口用 `langchain.sandboxTools` 这类带模块名的键。删除或改名时也要更新索引与标记。文档构建会检查遗漏、重复和过期的定义。
+新增字段、方法、参数或返回值时，在 `scripts/api_notes.mjs` 中按符号和成员路径添加说明。例如 Python 的 `run.max_output_bytes` 和 TypeScript 的 `RunOptions.maxOutputBytes` 共用输出限制说明。未注解的 Python 成员用 `[类型, 说明]` 补充调用约定。若需展开通用字典、转发参数或外部框架的对象，在 `scripts/api_members.mjs` 中列出具体结构，再运行生成命令。
+
+新增符号时，在对应分类下增加三级标题、索引链接和说明，再加入一对标记，例如 `<!-- api:Sandbox -->` 和 `<!-- /api -->`。框架入口用 `langchain.sandboxTools` 这类带模块名的键。删除或改名时也要更新索引与标记。运行 `pnpm run docs:build` 检查遗漏、重复、缺少说明或过期的定义，`pnpm run docs:test` 检查渲染后的成员、锚点和折叠区。
 
 ## 离线文档和 Playground
 

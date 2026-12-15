@@ -99,6 +99,68 @@ try {
             .filter((id) => !links.has(id));
         });
         assert.deepEqual(missing, [], path + " incomplete symbol index");
+        const source = await readFile("docs/" + path + ".md", "utf8");
+        const expected = [
+          ...source.matchAll(/class="api-member" id="([^"]+)"/g),
+        ].map((m) => m[1]);
+        const members = await page
+          .locator("main .api-member")
+          .evaluateAll((items) =>
+            items.map((item) => {
+              const row = item.closest("tr");
+              const type = row?.querySelector(".api-type")?.textContent;
+              const description = row?.cells[1]?.textContent?.trim();
+              if (
+                !row ||
+                row.cells.length !== 2 ||
+                row.scrollWidth > row.offsetWidth + 2 ||
+                !type ||
+                !description ||
+                item.hash !== "#" + item.id ||
+                item.closest("details")
+              )
+                throw Error("Incomplete or clipped API row " + item.id);
+              return item.id;
+            }),
+          );
+        assert.deepEqual(
+          members,
+          expected,
+          path + " missing rendered API entries",
+        );
+        assert.equal(
+          new Set(info.ids).size,
+          info.ids.length,
+          path + " duplicate anchors",
+        );
+        const samples =
+          path === "api/python"
+            ? [
+                "sandboxresult-exit-code",
+                "sandboxsession-run-max-output-bytes",
+                "sandboxsession-python-timeout",
+                "command-handler-args",
+                "cubesandboxbackend-init-api-key",
+                "dsh-plugin-config-return-config-command",
+              ]
+            : [
+                "sandboxresult-exitcode",
+                "sandboxoptions-env",
+                "sandboxsession-call-k",
+                "frame-kind",
+                "cloudvm-commands-run-opts-timeoutms",
+                "runner-js",
+                "dsh-sandboxplugin-return-apply-ctx-tools",
+              ];
+        for (const name of samples)
+          assert.ok(members.includes(name), path + " missing " + name);
+        const details = page.locator("main details");
+        assert.equal(
+          await details.count(),
+          source.split("::: details 完整定义与源码注释").length - 1,
+        );
+        await details.first().locator("summary").click();
+        await details.first().locator("pre code").waitFor({ state: "visible" });
       }
       anchors.set(path, new Set(info.ids));
       for (const href of info.links) {
