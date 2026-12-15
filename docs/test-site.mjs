@@ -1,9 +1,18 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import { createInterface } from "node:readline";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
+const pages = (await readdir("docs", { recursive: true }))
+  .map((file) => file.replaceAll("\\", "/"))
+  .filter(
+    (file) =>
+      file.endsWith(".md") &&
+      !file.split("/").some((part) => part.startsWith(".")),
+  )
+  .map((file) => (file === "index.md" ? "" : file.slice(0, -3)))
+  .sort();
 const browser = await chromium.launch({
   channel: process.env.CHROME_CHANNEL || "chrome",
 });
@@ -44,31 +53,62 @@ try {
     page.on("response", (r) => {
       if (r.status() >= 400) errors.push(r.url());
     });
+    const anchors = new Map();
+    const links = [];
+    const prefix = new URL(base).pathname;
+    const routeName = (path) =>
+      path.slice(prefix.length).replace(/\.html$/, "");
+    // Leave the interactive page open for the Playground checks below.
     for (const path of [
-      "",
-      "guide",
-      "architecture",
-      "harness",
-      "configuration",
-      "backends",
-      "extensions",
-      "testing",
+      ...pages.filter((p) => p !== "playground"),
       "playground",
     ]) {
-      await page.goto(base + path, { waitUntil: "networkidle" });
-      assert.deepEqual(
-        errors,
-        [],
-        path + " resource failures: " + errors.join(", "),
-      );
+      const response = await page.goto(base + path, {
+        waitUntil: "networkidle",
+      });
+      assert.equal(response.status(), 200, path);
       await page.locator("h1").first().waitFor();
-      assert.ok(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth <= innerWidth + 1,
+      const info = await page.evaluate(() => ({
+        overflow: document.documentElement.scrollWidth > innerWidth + 1,
+        ids: [...document.querySelectorAll("main [id]")].map((el) => el.id),
+        links: [...document.querySelectorAll("main a[href]")].map(
+          (el) => el.href,
         ),
-        path + " horizontal overflow",
+      }));
+      assert.ok(!info.overflow, path + " horizontal overflow");
+      if (!path && width === 390) {
+        const image = await page.locator(".VPHero .image-src").boundingBox();
+        const title = await page.locator(".VPHero h1").boundingBox();
+        assert.ok(
+          image.y + image.height < title.y,
+          "Hero image overlaps title",
+        );
+      }
+      anchors.set(path, new Set(info.ids));
+      for (const href of info.links) {
+        if (href.startsWith(base)) links.push({ path, href });
+      }
+      if (path === "guide") {
+        const sidebar = await page
+          .locator("#VPSidebarNav a")
+          .evaluateAll((items) => items.map((a) => a.pathname));
+        assert.deepEqual(
+          sidebar.map(routeName).sort(),
+          pages.filter(Boolean),
+          "Sidebar must include each document once",
+        );
+      }
+    }
+    for (const { path, href } of links) {
+      const { pathname, hash } = new URL(href);
+      if (/\.(json|zip)$/.test(pathname)) continue;
+      const target = anchors.get(routeName(pathname));
+      assert.ok(
+        target && (!hash || target.has(decodeURIComponent(hash.slice(1)))),
+        path + " broken link: " + href,
       );
     }
+    assert.deepEqual(errors, []);
     const download = page.getByRole("link", { name: "下载离线版" });
     assert.equal(
       await download.getAttribute("href"),
@@ -103,15 +143,29 @@ try {
     assert.equal(await editor.inputValue(), initial);
     assert.equal(await page.locator(".entry").count(), 1);
     await page.locator("#local-search button").click();
-    await page.locator("#localsearch-input").fill("LangChain");
-    await page
-      .locator('a[href*="harness"]')
-      .filter({ hasText: "LangChain" })
-      .first()
-      .waitFor();
+    for (const [term, target] of [
+      ["LangChain", "agents/langchain"],
+      ["DeepSeek", "agents/dsh"],
+      ["Pi Agent", "agents/piagent"],
+      ["SandboxStorage", "concepts/storage"],
+      ["取消调用", "concepts/cancellation"],
+      ["自定义卷", "volumes/custom"],
+      ["实例池", "backend/pool"],
+    ]) {
+      await page.locator("#localsearch-input").fill(term);
+      await page
+        .locator('#localsearch-list a[href*="' + target + '"]')
+        .first()
+        .waitFor();
+    }
     await page.keyboard.press("Escape");
     assert.deepEqual(errors, []);
-    console.log(width, "px: routes, interaction and permissions verified");
+    console.log(
+      width,
+      "px:",
+      pages.length,
+      "pages, sidebar, links, search and Playground verified",
+    );
     await page.close();
   }
 } finally {

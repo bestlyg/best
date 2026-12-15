@@ -1,0 +1,36 @@
+# AgentENV 环境服务
+
+此处针对 [kvcache-ai/AgentENV](https://github.com/kvcache-ai/AgentENV) 的 `aenv` CLI。适配器按 [v0.2.3 的命令定义](https://github.com/kvcache-ai/AgentENV/tree/v0.2.3/crates/aenv/src/commands) 实现。按照官方说明安装 CLI 并执行 `aenv auth`，PyPI 上的同名 `aenv` 属于另一个项目。模板应提供 `/bin/true`、`/bin/sh`、Bash、Python 和 Bubblewrap。
+
+## 启动、执行与回收
+
+SDK 使用 `start --detach` 获取实例 ID。此时来宾服务可能尚未就绪，SDK 通过 `exec <id> -- /bin/true` 等待，最多 30 秒，调用方的超时也会生效。随后用 `upload` 传递临时输入，调用 `exec` 执行来宾程序，最后用 `delete` 释放本次创建的实例。只有就绪检查会重试，上传和用户脚本都只执行一次。CLI 的 exec 通道未提供交互式 stdin，因此当前支持同步卷与宿主侧 Service，不提供 FUSE 和脚本回调。
+
+## 初始化
+
+::: code-group
+```python [Python]
+from best_sandbox import AgentEnvBackend
+backend = AgentEnvBackend("my-template")
+```
+```ts [TypeScript]
+import { AgentEnvBackend } from "best-sandbox"
+const backend = new AgentEnvBackend("my-template")
+```
+```toml [TOML]
+[backend]
+type = "agentenv"
+
+[backend.agentenv]
+template = "my-template"
+cli = "aenv"
+```
+:::
+
+`cli` 可以是宿主上的绝对可执行路径。模板名和 CLI 路径应来自部署配置。准备环境时用实际服务账户完成登录，不能依赖开发机的交互式环境。
+
+## 验收与故障处理
+
+先验证该账户有启动、上传、执行和删除环境的权限。分配成功却卡在就绪检查时，核对来宾服务和 `/bin/true` 是否存在。执行失败后检查服务端实例列表，避免长期保留无主资源。
+
+[Linux 来宾测试](../testing#本地验证远程协议)模拟 CLI 的启动和传输，验证冷启动等待、调用顺序和清理。独立服务的认证、调度和配额仍需在部署环境确认。

@@ -1,0 +1,35 @@
+# Linux 与 Bubblewrap
+
+## 运行环境
+
+安装 `bubblewrap`、Bash、Python，确认当前账户可以使用所需命名空间。用户若运行在受限容器内，请先通过平台管理员验证。SDK 遇到启动失败会报错，不回退到宿主执行。不要为了通过测试关闭整台主机的安全策略。
+
+`fuse` 只对非工作区、非物理目录的服务卷生效。需要 `/dev/fuse`、libfuse 2、可用的卸载工具和 `fusepy`。无此条件时显式选 `volume_mode="sync"` / `volumeMode: "sync"`。隔离根只读，默认禁网。Linux 来宾模板需要在 `/usr` 或 `/bin` 中提供工具。
+
+## 显式选择同步模式
+
+::: code-group
+```python [Python]
+from best_sandbox import LinuxSandboxBackend
+backend = LinuxSandboxBackend(volume_mode="sync")
+```
+```ts [TypeScript]
+import { LinuxSandboxBackend } from "best-sandbox"
+const backend = new LinuxSandboxBackend({ volumeMode: "sync" })
+```
+```toml [TOML]
+[backend]
+type = "linux"
+
+[backend.linux]
+volume_mode = "sync"
+```
+:::
+
+在宿主测试 `command -v bwrap`、`command -v bash` 和 `python3 --version` 后，运行[实机探针](../testing#在指定后端运行)。若使用容器或云端模板，检查的是实际运行共享程序的 Linux 环境。
+
+## 如何判断失败层级
+
+- 同步模式也失败时，先检查 Bubblewrap 是否存在、当前用户能否创建所需命名空间、解释器和依赖是否位于可见系统目录。
+- 只有启用实时卷后失败时，核对 [FUSE 环境](../volumes/fuse)和卸载工具。直接读取宿主文件接口不会触发挂载。
+- 忘记设置工作目录时，脚本从隔离根目录开始。将产物写入 `workspace/`，使用 `/tmp` 仅保留本次进程的临时数据。

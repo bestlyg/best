@@ -12,19 +12,26 @@ hero:
       text: 快速接入
       link: /guide
     - theme: alt
-      text: 打开 Playground
+      text: 深入使用
+      link: /advanced
+    - theme: alt
+      text: Playground
       link: /playground
 features:
-  - title: 同一会话，连续执行
+  - title: 会话内连续执行
     details: Bash 写下的文件可以交给下一条 Python 脚本处理。默认工作区随会话释放，也可以挂载自己的持久卷。
-    link: /guide#生命周期
+    link: /concepts/session
     linkText: 理解会话
   - title: 把 API 挂成目录
     details: 通过 Volume 实现按需读取和版本校验，分别控制列举、读取、修改和新建等权限。
-    link: /extensions
-    linkText: 编写扩展
+    link: /volumes/custom
+    linkText: 实现文件卷
   - title: 选择执行位置
     details: 在 Seatbelt、Bubblewrap、Docker 与远端虚拟机之间选择。每个后端都列出环境要求和限制。
     link: /backends
     linkText: 比较后端
+  - title: 接入 Agent 框架
+    details: 为 LangChain 注册中间件，向 DeepSeek Harness 添加插件，或为 Pi Agent 临时挂载沙箱工具。
+    link: /harness
+    linkText: 选择框架
 ---

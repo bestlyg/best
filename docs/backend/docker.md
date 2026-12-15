@@ -1,0 +1,42 @@
+# Docker 容器
+
+每次 Bash 或 Python 调用都会启动一个临时容器。适合把解释器和业务依赖固定到镜像版本。两次调用之间由 SDK 传递已提交的文件，容器内临时目录和进程状态不会保留。
+
+## 选择镜像
+
+镜像必须预先拉取，包含 Bash 和 Python。运行时关闭网络、根目录只读、临时目录内存挂载、去除 capabilities 并以普通 UID 运行。默认限制 96 个进程和 1 GiB 内存。使用本机可挂载宿主临时目录的 Docker daemon。
+
+```sh
+docker pull python:3.12-slim
+```
+
+::: code-group
+```python [Python]
+from best_sandbox import DockerSandboxBackend
+backend = DockerSandboxBackend("python:3.12-slim")
+```
+```ts [TypeScript]
+import { DockerSandboxBackend } from "best-sandbox"
+const backend = new DockerSandboxBackend("python:3.12-slim")
+```
+:::
+
+推荐在 macOS 或 Linux 上运行。Windows 尚未实机验证。Docker 不提供宿主回调管道，注册 Command 时会提前报错。宿主 Service 仍可使用。
+
+## 用配置切换到容器
+
+```toml
+[backend]
+type = "docker"
+
+[backend.docker]
+image = "python:3.12-slim"
+```
+
+把配置保存为 `docker.toml`，运行 `python examples/probe.py docker.toml` 或 `node examples/probe.mjs docker.toml`，预期得到 `docker ok`。SDK 通过宿主上的 Docker CLI 启动容器，宿主也需要能执行共享运行时的 Python。
+
+## 常见失败
+
+- 拉取策略为 `never`。镜像不存在时，先在受信部署阶段准备镜像，正式使用建议固定镜像摘要。
+- 挂载源路径需要在 Docker daemon 所在机器上可见。远程 daemon 通常看不到客户端的临时目录。
+- 需要宿主业务数据时，可在执行前调用 [Service](../plugins/service) 再挂载[内存卷](../volumes/memory)。不要向脚本提供 Docker socket 或宿主凭据。

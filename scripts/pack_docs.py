@@ -13,9 +13,14 @@ DOWNLOAD = SITE / "best-sandbox-docs.zip"
 
 
 def main():
-    for page in ("index", "guide", "architecture", "harness", "testing", "playground"):
-        if not (SITE / f"{page}.html").is_file():
-            raise FileNotFoundError(f"Build VitePress before packing {page}.html")
+    docs = ROOT / "docs"
+    for source in docs.rglob("*.md"):
+        page = source.relative_to(docs).with_suffix(".html")
+        if (
+            not any(part.startswith(".") for part in page.parts)
+            and not (SITE / page).is_file()
+        ):
+            raise FileNotFoundError(f"Build VitePress before packing {page}")
     ARCHIVE.parent.mkdir(exist_ok=True)
     with ZipFile(ARCHIVE, "w", ZIP_DEFLATED) as archive:
         archive.write(Path(__file__).with_name("preview_docs.py"), "__main__.py")

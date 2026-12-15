@@ -15,59 +15,28 @@ Python 与 TypeScript 各自在宿主中实现 Session、授权、存储和后�
 1. 宿主调用 `Sandbox.create`，指定身份、后端、共享挂载和插件。此时不会申请 VM。
 2. `spawn` 生成新的 `sandboxId`，合并会话挂载与命令，校验权限和能力。文件 API 与 Service 直接在宿主侧调用。
 3. `bash` 或 `python` 创建 `callId`，记录 `execution.start` 并排队。轮到此调用时开始计算超时。SDK 按策略过滤目录，给同步卷记录文件版本，给实时卷登记回调。
-4. SDK 在首次需要时打开执行句柄，得到 `instanceId`。后端将请求交给运行时。脚本可以读取文件并调用显式注册的命令，无法直接获得宿主服务对象。
+4. SDK 在首次需要时打开执行句柄，读取后端提供的可选 `instanceId`。后端将请求交给运行时。脚本可以读取文件并调用显式注册的命令，无法直接获得宿主服务对象。
 5. 同步模式下，退出码为零时 SDK 先检查返回的文件差异和权限，再逐项应用修改。实时卷的写入可以在执行期间生效。SDK 记录 `execution.end`，返回结果或抛出异常。
 6. 关闭会话会取消未完成的执行并释放句柄。关闭 Sandbox 会释放后端保留的空闲资源。持久数据由应用选择的卷管理。
 
 ## 设计扩展时如何选择
 
+先确定执行任务的人、计算资源和数据分别由谁管理，再决定扩展哪一层。
+
 | 需要实现的行为 | 建议扩展点 | 需要处理的约束 |
 |---|---|---|
-| 将远端对象映射成文件 | `Volume` 与 `Mount` | 相对路径、大小上限、读写能力和版本冲突 |
-| 让脚本显式调用宿主逻辑 | `Command` | 验证参数与授权，约束输出，避免隐式重试 |
-| 仅供宿主调用的数据接口 | `services` 与 `session.call` | 按当前作用域鉴权 |
-| 接入日志和指标 | `Logger`、`Observer`、`plugins` | 快速返回，避免记录机密，按 ID 关联 |
-| 使用已有计算平台 | `SandboxBackend` 或 `CustomBackend` | 执行隔离、传输、释放、取消与容量 |
-| 增加 Agent 框架 | 单独的可选包入口 | 与现有 Session 绑定，仅把必要参数开放给模型 |
-
-参考[卷、命令与插件](./extensions)和[框架接入](./harness)中的双端代码。
+| 把已经鉴权的用户绑定到本次任务 | [Identity](./concepts/identity) 和 [Scope](./concepts/scope) | 存储范围、会话生命周期 |
+| 将远端对象映射成文件 | [Volume](./volumes/volume) 与 [Mount](./volumes/mount) | 相对路径、大小上限、读写能力和版本冲突 |
+| 让脚本显式调用宿主逻辑 | [Command](./plugins/command) | 验证参数与授权，约束输出，避免隐式重试 |
+| 仅供宿主调用的数据接口 | [Service](./plugins/service) | 按当前作用域鉴权 |
+| 接入日志和指标 | [Logger](./plugins/logger)、[Observer](./plugins/observer) 与[插件](./plugins/plugin) | 快速返回，避免记录机密，按 ID 关联 |
+| 使用已有计算平台 | [自定义后端](./backend/custom) | 执行隔离、传输、释放、取消与容量 |
+| 增加 Agent 框架 | [框架适配器](./harness) | 与现有 Session 绑定，仅把必要参数开放给模型 |
 
 ## 协议版本 1
 
-内置运行时接收以换行分隔的 JSON。TypeScript 的 `Frame` 和 `Reply` 描述执行请求和结果。自定义后端可以直接处理这些对象，也可以把它们转换成自己的 RPC。下面列出同步执行的最小示意请求，实际内置后端还会填充受信的运行位置。
-
-```json
-{
-  "protocol": 1,
-  "kind": "bash",
-  "code": "cat input/value > workspace/result",
-  "trees": { "input": { "value": "NDI=" }, "workspace": {} },
-  "writable": ["workspace"],
-  "denyWrite": [],
-  "commands": [],
-  "live": [],
-  "timeout": 30,
-  "maxOutput": 65536
-}
-```
-
-`trees` 的第一层键为不带斜线的挂载名。卷内文件名使用相对路径，内容使用 Base64，目录使用 `null`。`live` 指出通过回调访问的卷。`timeout` 单位为秒，`maxOutput` 单位为字节。SDK 保留调用身份和源文件版本，运行时只接收本次任务所需的数据。
-
-```json
-{
-  "result": {
-    "stdout": "",
-    "stderr": "",
-    "exitCode": 0,
-    "trees": { "workspace": { "result": "NDI=" } }
-  }
-}
-```
-
-进程传输使用外层 `result`，自定义句柄的 `run` 方法直接返回内层对象。返回的卷必须包含完整的新视图，缺少的文件可能被视为删除。省略整个卷表示保持原样。协议不保证多文件事务。
-
-脚本运行期间，回调帧使用 `op: "command"` 或 `op: "volume"`。命令携带名称和参数列表，卷请求携带方法与逻辑路径。宿主校验后回复 `value`，失败时回复 `error`。共享运行时用锁把请求和响应配对。每条通道只能同时处理一次回调，回调中应避免递归等待同一 Session 的下一条命令。
+SDK 将授权后的文件视图和执行参数交给后端。共享 Runner 使用逐行 JSON 传输请求、回调与最终结果。对接其他计算平台时，先核对[运行协议中的帧结构](./concepts/protocol)，再决定是否直接使用 Runner。
 
 ## 部署边界
 
-本地后端依赖系统提供的隔离机制。Node 在本地也需要 Python 解释器，远端执行则由来宾镜像提供。自定义 Backend 负责落实自身的隔离约定。处理对抗性代码时，需要在宿主以外配置进程数、CPU、磁盘与网络限制。请先核对[后端支持范围](./backends)与[验证矩阵](./testing)。
+本地后端依赖系统提供的隔离机制。Node 在本地也需要 Python 解释器，远端执行则由来宾镜像提供。自定义 Backend 负责落实自身的隔离约定。处理对抗性代码时，需要在宿主以外配置进程数、CPU、磁盘与网络限制。请先核对[后端支持范围](./backends)与[验证矩阵](./testing)。 [隔离边界](./concepts/isolation)列出了宿主与执行环境各自需要承担的责任。

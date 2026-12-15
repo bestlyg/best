@@ -1,0 +1,33 @@
+# FUSE 按需访问
+
+当输入目录很大而脚本只读取少量文件时，可以让运行时通过 FUSE 把文件操作转发给宿主。一次脚本调用可能触发多次目录查询、元数据读取和数据读取。
+
+## 哪些挂载实际使用 FUSE
+
+| 挂载或环境 | 行为 |
+|---|---|
+| `/workspace`、`DirectoryVolume` | 始终使用[同步视图](./sync) |
+| 允许读取的其他服务卷 | 后端选择 `fuse` 后，通过宿主回调访问 |
+| macOS 上开放写操作的实时服务卷 | 不支持，应显式选择 `sync` |
+| Docker、AgentENV | 使用同步模式 |
+
+## 启用前的检查
+
+在实际运行脚本的机器上准备挂载条件。[Linux](../backend/linux) 检查 `/dev/fuse`、libfuse 2 和卸载命令。[macOS](../backend/macos) 需要可用的 macFUSE 5。共享运行时使用的 Python 环境应安装 `fusepy==3.0.1`。
+
+::: code-group
+```python [Python]
+from best_sandbox import local_backend
+backend = local_backend(volume_mode="fuse")
+```
+```ts [TypeScript]
+import { localBackend } from "best-sandbox"
+const backend = localBackend({ volumeMode: "fuse", python: "python3" })
+```
+:::
+
+将后端交给 Sandbox，并挂载实际的服务卷，例如 `MemoryVolume` 到 `/input`。只测试空工作区无法判断 FUSE 是否可用。用[实机探针](../testing#在指定后端运行)验证读取和卸载。
+
+## 写入时序与性能
+
+可写实时卷在脚本运行期间就可能提交修改，脚本随后失败也不能依赖回滚。需要成功后再提交时选择 Sync。对于自定义数据源，建议提供准确的 `stat.size` 与范围读取。若每次读取都下载整份远程文件，FUSE 可能比一次同步更慢。

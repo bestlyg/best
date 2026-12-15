@@ -1,4 +1,104 @@
-import { defineConfig } from "vitepress";
+import { defineConfig, type DefaultTheme } from "vitepress";
+
+const sidebar: DefaultTheme.SidebarItem[] = [
+  {
+    text: "上手",
+    items: [
+      { text: "快速接入", link: "/guide" },
+      { text: "架构与执行流程", link: "/architecture" },
+      { text: "Playground", link: "/playground" },
+    ],
+  },
+  {
+    text: "接入 Agent 框架",
+    collapsed: false,
+    items: [
+      { text: "选择接入方式", link: "/harness" },
+      { text: "LangChain", link: "/agents/langchain" },
+      { text: "DeepSeek Harness", link: "/agents/dsh" },
+      { text: "Pi Agent", link: "/agents/piagent" },
+    ],
+  },
+  {
+    text: "深入使用",
+    collapsed: false,
+    items: [
+      { text: "按任务查找文档", link: "/advanced" },
+      { text: "Sandbox · 应用入口", link: "/concepts/sandbox" },
+      { text: "Identity · 身份", link: "/concepts/identity" },
+      { text: "Session · 会话", link: "/concepts/session" },
+      { text: "Scope · 调用上下文", link: "/concepts/scope" },
+      { text: "执行脚本", link: "/concepts/execution" },
+      { text: "取消调用", link: "/concepts/cancellation" },
+      { text: "Storage · 存储键", link: "/concepts/storage" },
+      { text: "Workspace · 工作区", link: "/concepts/workspace" },
+      { text: "文件操作", link: "/concepts/files" },
+      { text: "Archive · 工作区归档", link: "/concepts/archive" },
+    ],
+  },
+  {
+    text: "卷与挂载",
+    collapsed: true,
+    items: [
+      { text: "Volume · 文件卷", link: "/volumes/volume" },
+      { text: "Mount · 挂载", link: "/volumes/mount" },
+      { text: "Capabilities · 卷能力", link: "/volumes/capabilities" },
+      { text: "MemoryVolume · 内存", link: "/volumes/memory" },
+      { text: "DirectoryVolume · 目录", link: "/volumes/directory" },
+      { text: "HttpVolume · 远程文件", link: "/volumes/http" },
+      { text: "自定义卷", link: "/volumes/custom" },
+      { text: "Sync · 同步回写", link: "/volumes/sync" },
+      { text: "FUSE · 按需访问", link: "/volumes/fuse" },
+    ],
+  },
+  {
+    text: "配置与安全",
+    collapsed: true,
+    items: [
+      { text: "SandboxConfig · 配置", link: "/configuration" },
+      { text: "Permissions · 权限", link: "/concepts/permissions" },
+      { text: "隔离边界", link: "/concepts/isolation" },
+    ],
+  },
+  {
+    text: "宿主扩展",
+    collapsed: true,
+    items: [
+      { text: "选择扩展点", link: "/extensions" },
+      { text: "Command · 脚本命令", link: "/plugins/command" },
+      { text: "Service · 宿主服务", link: "/plugins/service" },
+      { text: "Observer · 事件观测", link: "/plugins/observer" },
+      { text: "Logger · 日志", link: "/plugins/logger" },
+      { text: "Plugins · 组合插件", link: "/plugins/plugin" },
+    ],
+  },
+  {
+    text: "执行后端",
+    collapsed: true,
+    items: [
+      { text: "Backend · 后端选型", link: "/backends" },
+      { text: "macOS · Seatbelt", link: "/backend/macos" },
+      { text: "Linux · Bubblewrap", link: "/backend/linux" },
+      { text: "Docker", link: "/backend/docker" },
+      { text: "Cube", link: "/backend/cube" },
+      { text: "E2B", link: "/backend/e2b" },
+      { text: "实例池与复用", link: "/backend/pool" },
+      { text: "MicroVM · SSH", link: "/backend/microvm" },
+      { text: "AgentENV", link: "/backend/agentenv" },
+      { text: "自定义后端", link: "/backend/custom" },
+      { text: "Runner · 运行协议", link: "/concepts/protocol" },
+    ],
+  },
+  {
+    text: "验证与交付",
+    collapsed: true,
+    items: [
+      { text: "测试与实机验证", link: "/testing" },
+      { text: "构建与发布", link: "/release" },
+    ],
+  },
+];
+
 export default defineConfig({
   lang: "zh-CN",
   title: "BestSandbox",
@@ -10,25 +110,47 @@ export default defineConfig({
     logo: "/mark.svg",
     nav: [
       { text: "指南", link: "/guide" },
-      { text: "框架接入", link: "/harness" },
-      { text: "后端", link: "/backends" },
+      {
+        text: "深入使用",
+        link: "/advanced",
+        activeMatch:
+          "^/(advanced|concepts/|volumes/|plugins/|extensions|configuration)",
+      },
+      {
+        text: "框架接入",
+        link: "/harness",
+        activeMatch: "^/(agents/|harness)",
+      },
+      { text: "后端", link: "/backends", activeMatch: "^/backend" },
       { text: "Playground", link: "/playground" },
-      { text: "v0.2.1", link: "/testing" },
+      { text: "v0.2.1", link: "/release" },
     ],
     socialLinks: [
       { icon: "github", link: "https://github.com/bestlyg/best-sandbox" },
     ],
-    sidebar: {
-      "/guide": menu(),
-      "/architecture": menu(),
-      "/harness": menu(),
-      "/backends": menu(),
-      "/configuration": menu(),
-      "/extensions": menu(),
-      "/testing": menu(),
+    sidebar,
+    search: {
+      provider: "local",
+      options: {
+        translations: {
+          button: { buttonText: "搜索文档", buttonAriaLabel: "搜索文档" },
+          modal: {
+            noResultsText: "未找到相关文档",
+            resetButtonTitle: "清空搜索",
+            displayDetails: "显示详细内容",
+            backButtonTitle: "返回",
+            footer: {
+              selectText: "选择",
+              navigateText: "切换",
+              closeText: "关闭",
+            },
+          },
+        },
+      },
     },
-    search: { provider: "local" },
     outline: { level: [2, 3], label: "本页内容" },
+    sidebarMenuLabel: "文档目录",
+    returnToTopLabel: "返回顶部",
     docFooter: { prev: "上一页", next: "下一页" },
     footer: {
       message: "BestSandbox · MIT License",
@@ -36,25 +158,3 @@ export default defineConfig({
     },
   },
 });
-function menu() {
-  return [
-    {
-      text: "上手",
-      items: [
-        { text: "快速接入与核心概念", link: "/guide" },
-        { text: "LangChain、DSH 与 Pi Agent", link: "/harness" },
-        { text: "在线体验", link: "/playground" },
-      ],
-    },
-    {
-      text: "深入使用",
-      items: [
-        { text: "双端架构与运行协议", link: "/architecture" },
-        { text: "选择执行后端", link: "/backends" },
-        { text: "配置与权限", link: "/configuration" },
-        { text: "卷、命令与插件", link: "/extensions" },
-        { text: "验证与发布", link: "/testing" },
-      ],
-    },
-  ];
-}

@@ -1,0 +1,63 @@
+# Runner 协议版本 1
+
+Python 和 TypeScript 的内置后端复用同一份 Python 运行时。一次脚本调用启动一次 Runner，进程退出后由宿主保存会话状态。自定义后端实现的是执行句柄，可以在句柄内把请求转换为其他传输格式。
+
+内置运行时接收以换行分隔的 JSON。TypeScript 的 `Frame` 和 `Reply` 描述执行请求和结果。下面列出同步执行的最小示意请求，内置后端还会补充受信的 `backend` 等运行参数。
+
+## 请求帧
+
+```json
+{
+  "protocol": 1,
+  "kind": "bash",
+  "code": "cat input/value > workspace/result",
+  "trees": { "input": { "value": "NDI=" }, "workspace": {} },
+  "writable": ["workspace"],
+  "denyWrite": [],
+  "commands": [],
+  "live": [],
+  "timeout": 30,
+  "maxOutput": 65536
+}
+```
+
+`trees` 的第一层键为不带斜线的挂载名。卷内文件名使用相对路径，内容使用 Base64，目录使用 `null`。`live` 指出通过回调访问的卷。`timeout` 单位为秒，`maxOutput` 单位为字节。SDK 保留调用身份和源文件版本，运行时只接收本次任务所需的数据。
+
+## 执行结果
+
+```json
+{
+  "result": {
+    "stdout": "",
+    "stderr": "",
+    "exitCode": 0,
+    "trees": { "workspace": { "result": "NDI=" } }
+  }
+}
+```
+
+进程传输使用外层 `result`，自定义句柄的 `run` 方法直接返回内层对象。返回的卷必须包含完整的新视图，缺少的文件可能被视为删除。省略整个卷表示保持原样。协议不保证多文件事务。
+
+## 宿主回调
+
+脚本运行期间，回调帧使用 `op: "command"` 或 `op: "volume"`。命令携带名称和参数列表，卷请求携带方法与逻辑路径。宿主校验后回复 `value`，失败时回复 `error`。共享运行时用锁把请求和响应配对。每条通道只能同时处理一次回调，回调中应避免递归等待同一 Session 的下一条命令。
+
+例如脚本执行 `job_label summary`，Runner 在标准输出发送一行，宿主用 `dispatch` 把请求交给已注册的处理器，再通过标准输入回复一行。这里展示一次成功调用，要求 `commands` 已包含 `job_label`。
+
+```jsonl
+{"op":"command","name":"job_label","args":["summary"]}
+{"value":{"stdout":"report-1\n","stderr":"","exitCode":0}}
+```
+
+自定义句柄内直接调用 `dispatch` 时使用请求对象，返回值由传输层包装。把调试日志发往独立日志通道，以免日志被解析成回调或最终结果。
+
+## 区分脚本错误和传输失败
+
+| 情况 | 处理方式 |
+|---|---|
+| 脚本退出且 `exitCode` 非零 | 返回执行结果和标准错误，跳过同步卷回写 |
+| 收到未知协议版本或损坏的帧 | 终止本次通信并报告后端错误，避免把部分结果作为成功返回 |
+| 超时或上层取消 | 停止底层工作，等待资源回收，记录已确认完成的副作用 |
+| 同步回写遇到文件冲突 | 重新读取卷并核对差异。已提交的文件可能保留 |
+
+第一次实现可先运行[自定义后端的回显示例](../backend/custom)，再加入文件传输与命令回调。同步写回和实时访问的差异见 [Sync](../volumes/sync) 与 [FUSE](../volumes/fuse)。

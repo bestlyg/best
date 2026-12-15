@@ -1,0 +1,64 @@
+# 构建与发布
+
+先按[验证指南](./testing)检查变更。更新文档只需要构建站点和离线版，发布 Python 或 Node 包时再构建相应发行包。
+
+## 构建文档与发行包
+
+在仓库根目录按需选择构建命令。Python 包可以在未安装 Node.js 的环境中单独构建。Node 包由 `prepack` 在打包时编译，运行打包命令前安装工作区依赖即可。
+
+::: code-group
+```sh [Python]
+python -m pip install build
+python -m build --outdir dist python
+python scripts/check_packages.py dist/*.whl dist/*.tar.gz
+```
+
+```sh [Node ESM]
+npm ci --ignore-scripts
+mkdir -p dist
+npm pack -w best-sandbox --pack-destination dist
+python3 scripts/check_packages.py dist/*.tgz
+```
+
+```sh [文档]
+npm ci --ignore-scripts
+npm run docs:build
+npm run docs:preview
+```
+:::
+
+`check_packages.py` 使用 Python 3.11 以上标准库，无需网络或发布权限。它会检查归档文件名与版本、Python 模块、各框架的 ESM 入口和类型声明，并逐字节比较两个包内的运行时和源码。CI 在干净目录中构建并试用两个发行包。开发时可用 `npm run docs:dev` 启动实时预览。
+
+站点基路径为 `/best-sandbox/`。静态产物位于 `docs/.vitepress/dist`。仓库的 Pages 来源设为 GitHub Actions 时，推送到 `main` 或手动运行 `docs.yml` 都会触发文档构建。通过离线测试后，工作流将站点部署到 [GitHub Pages](https://bestlyg.github.io/best-sandbox/)。文档部署和包发布分别触发。发布前应在干净环境安装 wheel 和 npm tarball 并运行快速示例。
+
+## 离线文档和 Playground
+
+`npm run docs:build` 同时生成静态站点和 `dist/best-sandbox-docs-0.2.1.zip`。构建环境需要 Node.js 和 Python 3.11 以上。也可以从[Playground](./playground) 下载 `best-sandbox-docs.zip`。只运行自己构建或信任来源的文件。
+
+```sh
+# 无需解压，也不需要安装 npm 或 Python 依赖
+python3 dist/best-sandbox-docs-0.2.1.zip
+# 从网页下载后，在下载目录运行
+python3 best-sandbox-docs.zip
+```
+
+启动器仅监听本机回环地址，自动打开浏览器。使用 `--no-browser` 只输出访问地址，使用 `--port 4281` 指定可用端口，按 Ctrl+C 停止。文档搜索、示例和 Playground 可以断网使用。GitHub 等外部链接需要网络。页面里的指令只作用于浏览器内存卷，运行真实脚本需要安装 SDK 和相应后端。
+
+在装有 Chrome 的构建环境执行 `npm run docs:test`，会启动打包后的站点，阻断外部请求，验证桌面和手机宽度下的页面、文件操作、工作区隔离和只读规则。
+
+## 使用本地发行包
+
+在仓库外的新项目中安装这两个产物。将下面的路径换成构建目录的绝对路径。这一步只在本机安装，包管理器仍需获取缺少的依赖。
+
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install '/path/to/dist/best_sandbox-0.2.1-py3-none-any.whl[langchain,dsh,piagent,cloud]'
+npm install /path/to/dist/best-sandbox-0.2.1.tgz
+```
+
+Node 的各框架是可选依赖，按[框架接入](./harness)安装相应 peer 依赖。运行云端探针还需安装 `e2b@2.67.1`。独立项目可先运行 [快速示例](./guide#生成一份报告)，再接入实际服务。
+
+## 手动发布
+
+两个包各有独立的手动发布流程。配置 Trusted Publishing 时使用仓库 `bestlyg/best-sandbox`，PyPI 绑定 `publish-pypi.yml` 与 `pypi` 环境，npm 绑定 `publish-npm.yml` 与 `npm` 环境。先确认待发布版本号未被占用，发布后重新从对应注册表安装并验证。

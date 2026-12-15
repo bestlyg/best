@@ -50,17 +50,27 @@
 }
 @media (max-width: 959px) {
   .VPHome .VPHero .image-container .image-src {
-    width: min(410px, 96vw);
-    max-width: 96vw;
+    width: 100%;
+    max-width: 100%;
   }
   .VPHome .VPHero .image-container {
-    margin: 0 auto;
+    width: min(410px, 100%);
+    height: auto;
+    aspect-ratio: 540 / 382;
   }
   .VPHome .VPHero .image {
-    margin-top: 0;
+    margin: 0 0 18px;
   }
   .VPHome .VPHero .tagline {
     margin-inline: auto;
     font-size: 16px;
+  }
+}
+@media (max-width: 639px) {
+  .VPHome .VPHero .action .VPButton {
+    padding-inline: 12px;
+  }
+  .VPHome .VPHero .text {
+    font-size: min(30px, 7.8vw);
   }
 }

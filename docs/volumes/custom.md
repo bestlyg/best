@@ -1,0 +1,61 @@
+# 自定义卷
+
+当接口已经提供版本号、按需读取或条件更新，应用可以继承 `Volume`。先用只读接口验证路径和授权，再逐步开放修改能力。
+
+## 最小只读实现
+
+下面把宿主已有的常量转换成一份虚拟文件。把 `mount` 传入 [spawn](../concepts/session)，然后使用 `read_file` 或 `readFile` 读取 `/planning/plan.txt`，应得到 `42`。换成业务客户端时，先在宿主绑定授权主体。
+
+::: code-group
+```python [Python]
+from best_sandbox import Mount, Volume
+
+class PlanVolume(Volume):
+    async def listdir(self, path):
+        if path:
+            raise FileNotFoundError(path)
+        return ["plan.txt"]
+
+    async def read(self, path, *, max_bytes):
+        if path != "plan.txt":
+            raise FileNotFoundError(path)
+        data = b"42"
+        if len(data) > max_bytes:
+            raise ValueError("File exceeds limit")
+        return data
+
+mount = Mount("/planning", PlanVolume())
+```
+```ts [TypeScript]
+import { MissingFile, Mount, Volume } from "best-sandbox"
+
+class PlanVolume extends Volume {
+  async listDir(path: string) {
+    if (path) throw new MissingFile(path)
+    return ["plan.txt"]
+  }
+  async read(path: string, { maxBytes }: { maxBytes: number }) {
+    if (path !== "plan.txt") throw new MissingFile(path)
+    const data = new TextEncoder().encode("42")
+    if (data.length > maxBytes) throw Error("File exceeds limit")
+    return data
+  }
+}
+const mount = new Mount("/planning", new PlanVolume())
+```
+:::
+
+## 处理路径和缺失文件
+
+卷收到相对路径，根目录是空字符串。`listdir` / `listDir` 每次只返回一层目录，目录名带尾斜线。不存在的文件用 `FileNotFoundError` 或 `MissingFile`，访问拒绝应单独抛错。把访问拒绝当作缺失可能使上层误判为新建操作。
+
+## 支持带版本的更新
+
+1. 明确设置 `write`、`create` 等[能力](./capabilities)。`stat` 返回内容对应的稳定版本和字节长度。
+2. Python 实现 `commit(path, content, *, version)`，Node 实现 `commit(path, content, { version })`。缺省版本值 `None` / `null` 代表只允许创建。
+3. 在数据源端原子比较版本并写入。例如用条件更新同时匹配资源 ID 和旧版本，零行更新视为冲突。写入成功后返回新版本字符串。
+4. 大文件另行覆盖 `read_range` / `readRange`，按偏移和长度返回字节。默认实现会先下载完整内容。
+
+## 上线前验证
+
+至少测试未知路径、文件超限、同时编辑、重复创建和后端断开。用两个会话读到同一版本，先提交 A，再用旧版本提交 B，确认 B 失败且 A 的内容保持不变。

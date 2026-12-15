@@ -6,15 +6,25 @@
 
 ## 基础文件
 
-以下文件也由两个 SDK 的契约测试读取。
+把下面的内容保存为 `base.toml`。两个 SDK 的契约测试读取的是同一份文件。默认选择 `offline`，应用可以切换到继承它的 `reports`。
 
 <<< ../contracts/base.toml
 
 ## 管理员上限
 
+把下列规则单独保存为 `requirements.toml`，由部署方维护。即使应用切换模板，仍然不能修改 `/workspace/managed`。
+
 <<< ../contracts/requirements.toml
 
 ## 分层加载
+
+在同一目录保存第三个文件 `local.toml`。这里把默认模板改为 `reports`，保留基础文件中的后端和权限表。
+
+```toml
+default_permissions = "reports"
+```
+
+以下代码从进程当前目录读取三个文件。服务启动目录不固定时使用绝对路径。只加载单个配置时可以改用 `from_file` 或 `fromFile`。
 
 ::: code-group
 ```python [Python]
@@ -24,7 +34,7 @@ config = SandboxConfig.from_files(
     ["base.toml", "local.toml"],
     requirements="requirements.toml",
 )
-box = config.create(profile="reports")
+box = config.create()
 ```
 ```ts [TypeScript]
 import { SandboxConfig } from "best-sandbox"
@@ -33,9 +43,11 @@ const config = await SandboxConfig.fromFiles(
   ["base.toml", "local.toml"],
   { requirements: "requirements.toml" }
 )
-const box = await config.create({ profile: "reports" })
+const box = await config.create()
 ```
 :::
+
+默认模板来自最后一次设置的 `default_permissions`。需要按任务明确选择时，可调用 `config.create(profile="reports")` 或 `await config.create({ profile: "reports" })`。用完后关闭 `box`，参见 [Sandbox](./concepts/sandbox)。
 
 1. 只有第一个文件可以选择后端。后续文件递归覆盖表，数组整体替换。
 2. `extends` 按父模板再子模板的顺序合并配置。循环继承和不存在的模板都会报错。模板继承用于复用配置，管理员强制策略始终放在独立文件。
@@ -45,7 +57,18 @@ const box = await config.create({ profile: "reports" })
 
 示例中 `reports` 禁止读取 `/workspace/private`，同时禁止写入 `/workspace/locked` 和管理员限制的 `/workspace/managed`。网络策略支持 `deny`、`allowlist` 与 `allow` 的表达。域名交集按相同条目匹配，内置后端目前只接受有效策略为 `deny` 的任务。
 
+## 配置排错
+
+| 现象 | 检查顺序 |
+|---|---|
+| 找不到模板 | 检查拼写、`extends` 链以及合并后的 `default_permissions` |
+| 后续文件无法加载 | 确认没有重复声明 `[backend]` 或其子表，再用 Schema 检查未知字段 |
+| 拒绝规则变少 | 检查子模板是否替换了整个数组，将强制限制移到 `requirements.toml` |
+| 读写结果和模板不同 | 对照[权限交集](./concepts/permissions)、[挂载](./volumes/mount)和[卷能力](./volumes/capabilities)，逐层确认路径和操作 |
+
 ## 云端配置
+
+下方展示 [Cube](./backend/cube) 的后端表。使用时替换基础文件的后端配置，保留需要的权限模板。示例域名仅用于说明字段。
 
 ```toml
 [backend]

@@ -1,16 +1,14 @@
 # 快速接入与核心概念
 
-BestSandbox 给每次任务提供一个独立执行句柄。应用决定开放哪些数据、命令和服务。后端在指定位置运行代码，SDK 在任务结束后释放执行资源。
+用一次小任务验证沙箱是否可用。应用把三条数据挂到只读目录，Bash 写入任务编号，Python 再把合计值写进同一个工作区。完整示例不需要模型密钥。
 
-::: tip 先试用
-[浏览器 Playground](./playground) 无需安装依赖。下文的程序会在真实系统隔离环境中运行，适合在本地验证接入。
+::: tip 直接试用
+[打开 Playground](./playground) 可以在浏览器中体验工作区切换和只读策略。下方程序会在本机实际执行 Bash 和 Python。
 :::
 
 ## 安装
 
-::: warning 选择与文档一致的版本
-本文对应两个 SDK 的 `0.2.1`。如果注册表尚未提供这个版本，请使用[本地构建与验证](./testing#从仓库构建)，或从[本地发行包安装](./testing#使用本地发行包)。下面的安装命令会获取各自注册表的最新版本。框架适配需要 `0.2.0` 以上，Cube 需要 `0.2.1` 以上。
-:::
+本文对应 Python 和 Node 两端的 `0.2.1`。若只使用其中一端，选择对应标签即可。
 
 | 环境 | 要求 |
 |---|---|
@@ -24,21 +22,19 @@ BestSandbox 给每次任务提供一个独立执行句柄。应用决定开放�
 ```bash [Python]
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install best-sandbox
+python -m pip install best-sandbox==0.2.1
 ```
 
 ```bash [TypeScript]
-npm install best-sandbox
+npm install best-sandbox@0.2.1
 ```
 :::
 
-[双端架构与运行协议](./architecture)介绍两端如何各自管理身份、权限、授权回调、执行队列和云服务客户端。两个发行包都携带同一份小型运行时程序。Node.js 端无需安装 Python 版 SDK。基础包不会自动安装云端依赖或下载容器镜像。
-
-使用 Agent 框架时，可直接查看 [LangChain、DeepSeek Harness 与 Pi Agent 接入示例](./harness)。Node 包通过 ESM 的 `.mjs` 入口加载，同时提供 `.d.mts` 类型声明。
+Node 的 SDK 是原生 ESM，随包提供 `.mjs` 和 `.d.mts`。本地执行时需要 Python 解释器，无需额外安装 Python SDK。参见[双端架构](./architecture)。
 
 ## 生成一份报告
 
-下面的程序注册 `job_label` 命令，将三个数字挂载到只读目录。Bash 写入任务编号，Python 读取数字并追加求和结果。打开新会话就会得到新的私有工作区。
+把对应示例保存为 `quickstart.py` 或 `quickstart.mjs`。在终端运行 `python quickstart.py` 或 `node quickstart.mjs`。
 
 ::: code-group
 <<< ../examples/quickstart.py{python}
@@ -53,62 +49,27 @@ report-1
 10
 ```
 
+第一行来自宿主提供的 [Command](./plugins/command)，第二行来自脚本读取[内存卷](./volumes/memory)后的计算结果。看不到输出时先检查脚本的 `stderr`，再核对[后端环境](./backends)。
+
 ## 生命周期
 
-| 对象 | 管理的内容 | 生命周期 |
-|---|---|---|
-| `SandboxIdentity` | 租户、用户、项目和正整数版本。只有用户标识必需，缺省身份随机生成 | 同一授权主体 |
-| `Sandbox` | Backend、共享挂载、命令、服务、权限上限与事件接收器 | 应用创建和关闭 |
-| `conversationId` | 宿主的会话归属 | 可跨多次执行 |
-| `SandboxSession` | 独立的工作区、当前权限和排队中的执行 | 一次 `spawn` 到释放 |
-| `executionId` | 应用指定的一轮任务标识 | 当前执行轮次 |
-| `sandboxId` | SDK 为本次打开生成的唯一句柄标识 | 每次打开独立 |
-| `instanceId` | 后端提供的实例标识。延迟启动时可为空 | 实例存续期间 |
-| `callId` | 单次 Bash 或 Python 调用标识 | 同一 Session 内不可重复 |
+1. [Sandbox](./concepts/sandbox) 定义哪些能力可以共享，并绑定一个[身份](./concepts/identity)。
+2. [Session](./concepts/session) 对应一次 `spawn`，包含独立工作区。[Scope](./concepts/scope) 将当前用户与执行编号传入受信回调。
+3. 首次[执行](./concepts/execution)按需打开后端。相同会话里的脚本串行运行，文件可以传给下一次调用。
+4. 导出必要结果，释放框架工具和会话，最后关闭 Sandbox。
 
-`create` 只组装受信配置。`spawn` 接受会话私有挂载、动态命令和更严格的权限。默认在首次执行代码时打开后端，通过文件 API 浏览数据或调用服务无需创建 VM。需要提前分配时传 `defer_compute=False` 或 `deferCompute: false`。
-
-Python 用 `async with`，TypeScript 用 `try/finally` 或支持异步资源管理的编译器与运行环境中的 `await using`。全部会话结束后调用 `await box.close()` 释放空闲实例。复用一个 Backend 的多个 Sandbox 应由同一个宿主管理关闭时机。
+进入[深入使用](./advanced)，可以按任务查找概念、复制最小会话模板，或查看如何[取消一次调用](./concepts/cancellation)。
 
 ## 路径和持久化
 
-SDK 的路径始终是 `/workspace/report.txt` 这样的逻辑绝对路径。脚本使用 `workspace/report.txt` 相对路径，能同时兼容 macOS 的动态视图目录和 Linux 的隔离根目录。也可以读取脚本环境中的 `BEST_SANDBOX_WORKSPACE`。
+宿主调用 `read_file("/workspace/report.txt")` 或 `readFile("/workspace/report.txt")`。脚本从当前目录读取 `workspace/report.txt`。会话关闭后，默认工作区随之释放。
 
-默认工作区是可读写的内存卷。相同的会话编号不会自动恢复文件。需要跨任务保存数据时，将独立目录挂到 `spawn` 的 `/workspace`，或保存 `archive()` 返回的 ZIP 字节。业务授权数据与共享卷不会被放进工作区归档。
-
-::: code-group
-```python [Python]
-from pathlib import Path
-from best_sandbox import DirectoryVolume, Mount, VolumeCapabilities
-
-folder = Path("reports").resolve()
-folder.mkdir(exist_ok=True)
-volume = DirectoryVolume(folder, capabilities=VolumeCapabilities.read_write())
-async with box.spawn("sales", mounts=[Mount("/workspace", volume)]) as session:
-    await session.write_file("/workspace/summary.txt", "10")
-    Path("report.zip").write_bytes(await session.archive())
-```
-```ts [TypeScript]
-import { mkdir, writeFile } from "node:fs/promises"
-import { DirectoryVolume, Mount, VolumeCapabilities } from "best-sandbox"
-
-await mkdir("reports", { recursive: true })
-const volume = new DirectoryVolume("reports", {
-  capabilities: VolumeCapabilities.readWrite()
-})
-const s = await box.spawn({
-  conversationId: "sales", mounts: [new Mount("/workspace", volume)]
-})
-try {
-  await s.writeFile("/workspace/summary.txt", "10")
-  await writeFile("report.zip", await s.archive())
-} finally {
-  await s.close()
-}
-```
-:::
-
-`session.scope.storage` 提供 `root`、`shared`、`conversation`、`workspace` 和 `snapshots` 等逻辑键。身份采用相同的编码和 SHA-256 计算，两端可以指向同一个存储前缀。宿主负责决定真实存储位置、认证和快照恢复。不要把租户传来的路径直接作为挂载目录。
+| 希望实现 | 下一步 |
+|---|---|
+| 下载单个文件 | [文件操作](./concepts/files) |
+| 打包本次任务产物 | [工作区归档](./concepts/archive) |
+| 在后续会话继续编辑 | [替换工作区](./concepts/workspace)和[目录卷](./volumes/directory) |
+| 按用户组织外部存储 | [存储键](./concepts/storage) |
 
 ## API 速查
 
@@ -124,8 +85,10 @@ try {
 | `inspect` / `cancel` | 同名 | 查询状态、按调用 ID 取消 |
 | `box.list` / `box.get` | 同名 | 查看当前对象的活动句柄 |
 
-同一 Session 内的脚本按队列串行执行。不同 Session 可以并发。`stdout`、`stderr`、`exit_code` / `exitCode`、`timed_out` / `timedOut` 和调用标识构成结果。非零退出时检查错误输出。超时按退出码 124 表示。配置、权限、传输或回写错误会抛出异常。取消不会自动重放命令。
-
 ## 从早期版本升级
 
 Python 的 `Workspace` 与 `temporary_workspace()` 继续用于受信代码的临时目录管理。原进程保留全部系统权限。执行不受信任的输入前，请阅读[隔离边界](./backends#安全边界)。
+
+## 接入现有 Agent
+
+已使用 [LangChain](./agents/langchain)、[DeepSeek Harness](./agents/dsh) 或 [Pi Agent](./agents/piagent) 时，按对应教程安装可选依赖。如果有自己的工具系统，先阅读[宿主扩展选型](./extensions)。
