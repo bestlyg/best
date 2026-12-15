@@ -9,10 +9,10 @@ use anyhow::{ensure, Context, Result};
 use libloading::os::windows::{Library, LOAD_LIBRARY_SEARCH_SYSTEM32};
 use serde_json::{json, Value};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     ffi::c_void,
     mem::{size_of, zeroed},
-    path::Path,
+    path::{Path, PathBuf},
     ptr::{null, null_mut},
     sync::{
         atomic::{AtomicBool, Ordering},
@@ -56,6 +56,12 @@ struct Api {
         *mut ContextHandle,
     ) -> HRESULT,
     stop: unsafe extern "system" fn(ContextHandle),
+    delete: unsafe extern "system" fn(
+        ContextHandle,
+        PCWSTR,
+        PRJ_UPDATE_TYPES,
+        *mut PRJ_UPDATE_FAILURE_CAUSES,
+    ) -> HRESULT,
     compare: unsafe extern "system" fn(PCWSTR, PCWSTR) -> i32,
     matches: unsafe extern "system" fn(PCWSTR, PCWSTR) -> u8,
     fill: unsafe extern "system" fn(PCWSTR, *const PRJ_FILE_BASIC_INFO, Buffer) -> HRESULT,
@@ -91,6 +97,7 @@ fn load() -> Result<()> {
             mark: *lib.get(b"PrjMarkDirectoryAsPlaceholder\0")?,
             start: *lib.get(b"PrjStartVirtualizing\0")?,
             stop: *lib.get(b"PrjStopVirtualizing\0")?,
+            delete: *lib.get(b"PrjDeleteFile\0")?,
             compare: *lib.get(b"PrjFileNameCompare\0")?,
             matches: *lib.get(b"PrjFileNameMatch\0")?,
             fill: *lib.get(b"PrjFillDirEntryBuffer\0")?,
@@ -140,6 +147,7 @@ struct Provider {
     deadline: Instant,
     stop: Arc<AtomicBool>,
     closing: AtomicBool,
+    placeholders: Mutex<BTreeSet<String>>,
     scans: Mutex<BTreeMap<[u8; 16], Option<Scan>>>,
 }
 
@@ -270,12 +278,19 @@ unsafe extern "system" fn placeholder(data: *const Data) -> HRESULT {
         };
         let mut info: PRJ_PLACEHOLDER_INFO = zeroed();
         info.FileBasicInfo = basic(directory, size);
-        Ok((api().placeholder)(
+        let mut cached = provider.placeholders.lock().unwrap();
+        ensure!(!provider.done(), "Cancelled");
+        let path = path.replace('/', "\\");
+        let hr = (api().placeholder)(
             data.NamespaceVirtualizationContext,
-            wide(path.replace('/', "\\")).as_ptr(),
+            wide(&path).as_ptr(),
             &info,
             size_of::<PRJ_PLACEHOLDER_INFO>() as u32,
-        ))
+        );
+        if hr >= 0 {
+            cached.insert(path);
+        }
+        Ok(hr)
     })
 }
 
@@ -332,6 +347,7 @@ const CALLBACKS: PRJ_CALLBACKS = PRJ_CALLBACKS {
 };
 
 pub struct Mount {
+    path: PathBuf,
     handle: ContextHandle,
     provider: Box<Provider>,
 }
@@ -350,6 +366,7 @@ impl Mount {
             deadline,
             stop,
             closing: AtomicBool::new(false),
+            placeholders: Mutex::default(),
             scans: Mutex::new(BTreeMap::new()),
         });
         let mut handle = null_mut();
@@ -361,22 +378,56 @@ impl Mount {
             check((api().mark)(root.as_ptr(), null(), null(), &id)).context(
                 "Cannot mark ProjFS root. Enable Client-ProjFS and use local NTFS, or select sync",
             )?;
-            check((api().start)(
+            let start = (api().start)(
                 root.as_ptr(),
                 &CALLBACKS,
                 (&*provider as *const Provider).cast(),
                 null(),
                 &mut handle,
-            ))
-            .context("Cannot start ProjFS. Enable Client-ProjFS or select sync")?;
+            );
+            if start < 0 {
+                let _ = std::fs::remove_dir(path);
+                check(start).context("Cannot start ProjFS. Enable Client-ProjFS or select sync")?;
+            }
         }
-        Ok(Self { handle, provider })
+        Ok(Self {
+            path: path.to_owned(),
+            handle,
+            provider,
+        })
     }
 }
 
 impl Drop for Mount {
     fn drop(&mut self) {
         self.provider.closing.store(true, Ordering::Relaxed);
+        // NTFS cannot enumerate an offline projection. Evict only placeholders
+        // we created, children first, while the namespace handle is valid.
+        let paths = std::mem::take(
+            &mut *self
+                .provider
+                .placeholders
+                .lock()
+                .unwrap_or_else(|e| e.into_inner()),
+        );
+        for path in paths.iter().rev() {
+            let hr = unsafe {
+                (api().delete)(
+                    self.handle,
+                    wide(path).as_ptr(),
+                    PRJ_UPDATE_ALLOW_DIRTY_METADATA | PRJ_UPDATE_ALLOW_READ_ONLY,
+                    null_mut(),
+                )
+            };
+            if hr < 0 && hr != NOT_FOUND {
+                eprintln!("Cannot evict ProjFS placeholder: {hr:#x}");
+            }
+        }
         unsafe { (api().stop)(self.handle) }
+        // Remove the empty marked root without walking it. The outer
+        // TempDir::close still verifies that the entire private view is gone.
+        if let Err(err) = std::fs::remove_dir(&self.path) {
+            eprintln!("Cannot remove ProjFS root: {err}");
+        }
     }
 }

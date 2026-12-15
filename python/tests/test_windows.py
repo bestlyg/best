@@ -228,10 +228,13 @@ async def test_real_windows(name, tmp_path):
                 "except OSError: pass\n"
                 "else: raise AssertionError('read-only mount')\n"
                 "Path('output/a').write_text('42')\n"
-                "Path('workspace/ok').write_text('42')",
+                "Path('workspace/ok').write_text('42')\n"
+                "print(os.getcwd())",
                 env={"EXPECTED": "42"},
             )
             assert result.exit_code == 0, result
+            if name == "projfs":
+                assert not Path(result.stdout.strip()).exists()
             assert await s.read_file("/output/a") == "42"
             assert await s.read_file("/workspace/ok") == "42"
             if name != "wsl":
