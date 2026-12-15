@@ -11,7 +11,7 @@
 
 ## TypeScript 插件
 
-针对 `@deepseek-ai/dsh-tools@0.2.2-rc.5`。在已有的作用域中调用 `const plugin = ctx.plugin(sandboxPlugin(session))`，等待 `await plugin` 完成装载，结束时用 `await plugin.dispose()` 移除该插件的工具。DSH 的工具服务负责在插件卸载时撤销注册。已有插件也可以调用 `registerSandboxTools(ctx, session)` 获取手动释放函数。也可以用 `sandboxTools(session)` 获得两份 `defineTool` 定义并自行选择其中一项。DSH 提供的调用 ID 和取消信号会传给 Session。
+针对 `@deepseek-ai/dsh-tools@0.2.2-rc.5`。在已有的作用域中调用 `const plugin = ctx.plugin(sandboxPlugin(session))`，等待 `await plugin` 完成装载，结束时用 `await plugin.dispose()` 移除该插件的工具。DSH 的工具服务负责在插件卸载时撤销注册。已有插件也可以调用 `registerSandboxTools(ctx, session)` 获取手动释放函数。也可以用 `sandboxTools(session)` 获得所有已启用的 `defineTool` 定义并按名称选择。DSH 提供的调用 ID 和取消信号会传给 Session。
 
 ```sh
 pnpm add best-sandbox @deepseek-ai/dsh-tools@0.2.2-rc.5
@@ -57,7 +57,7 @@ DSH 会发现 `mcp__best__sandbox_bash` 和 `mcp__best__sandbox_python`。同一
 
 ## 自定义服务实例
 
-默认服务使用 `Sandbox.create`。要挂载一份只读输入，可把下面的文件保存为 `report_server.py`，将客户端的 `args` 改为这个文件的绝对路径。由 DSH 启动它，工具命名空间仍由 `serverName` 决定。
+默认服务使用 `Sandbox.create`。在本地 0.3.0 中，`create_server` 调用一次 `factory` 以确定工具列表，进入服务生命周期后才打开会话。在下面的工厂中给 `Sandbox.create` 加上 `runtimes=["bash", "python", "js"]`，DSH 即可发现 `mcp__best__sandbox_js`。TypeScript 插件会按会话的相同配置注册 `sandbox_js`。两种接法均需在实际执行环境中准备 [Node.js](../concepts/javascript)。要挂载一份只读输入，可把下面的文件保存为 `report_server.py`，将客户端的 `args` 改为这个文件的绝对路径。由 DSH 启动它，工具命名空间仍由 `serverName` 决定。
 
 ```python
 from best_sandbox import MemoryVolume, Mount, Sandbox, local_backend

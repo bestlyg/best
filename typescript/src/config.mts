@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { isAbsolute } from "node:path";
 import { parse } from "smol-toml";
+import { runtimeNames, type RuntimeKind } from "./runtimes.mjs";
 import { environment } from "./environment.mjs";
 import { Sandbox, type SandboxOptions } from "./core.mjs";
 import { SandboxPermissions } from "./policy.mjs";
@@ -47,10 +48,18 @@ function policy(v: Table) {
 export class SandboxConfig {
   private profiles = new Map<string | undefined, SandboxPermissions>();
   private config: Table;
+  private readonly runtimes: readonly RuntimeKind[];
   private readonly env: Readonly<Record<string, string>>;
   private name?: string;
   constructor(data: Table, requirements?: Table) {
-    keys(data, ["backend", "permissions", "default_permissions", "env"]);
+    keys(data, [
+      "backend",
+      "permissions",
+      "default_permissions",
+      "env",
+      "runtimes",
+    ]);
+    this.runtimes = runtimeNames(data.runtimes, true);
     this.env = environment(data.env);
     this.config = data.backend ?? {};
     this.name = data.default_permissions;
@@ -83,6 +92,8 @@ export class SandboxConfig {
       const layer = parse(await readFile(path, "utf8"));
       if (Object.hasOwn(layer, "env"))
         environment(layer.env as Record<string, string>);
+      if (i && Object.hasOwn(layer, "runtimes"))
+        throw Error("Only first layer may specify runtimes");
       if (i && Object.hasOwn(layer, "backend"))
         throw Error("Only first layer may specify a backend");
       data = merge(data, layer);
@@ -195,6 +206,7 @@ export class SandboxConfig {
     const { profile, ...opts } = options;
     return Sandbox.create<T>({
       ...opts,
+      runtimes: opts.runtimes === undefined ? this.runtimes : opts.runtimes,
       env: environment(this.env, opts.env),
       backend: await this.backend(),
       permissions: this.permissions(profile),

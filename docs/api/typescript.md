@@ -28,6 +28,7 @@ try {
 ## 符号索引
 
 - **入口与会话**　[Sandbox](#sandbox) · [SandboxOptions](#sandboxoptions) · [SpawnOptions](#spawnoptions) · [SandboxSession](#sandboxsession) · [SandboxResult](#sandboxresult)
+- **脚本运行时**　[BashRuntime](#bashruntime) · [PythonRuntime](#pythonruntime) · [NodeRuntime](#noderuntime) · [RuntimeKind](#runtimekind)
 - **身份与上下文**　[SandboxIdentity](#sandboxidentity) · [SandboxStorage](#sandboxstorage) · [SessionScope](#sessionscope) · [id](#id) · [valid](#valid)
 - **配置与权限**　[SandboxConfig](#sandboxconfig) · [Policy](#policy) · [SandboxPermissions](#sandboxpermissions)
 - **宿主接口**　[Command](#command) · [CommandResult](#commandresult) · [Services](#services) · [Observer](#observer) · [Logger](#logger)
@@ -49,7 +50,7 @@ try {
 
 <!-- api:Sandbox -->
 
-类 · `import { Sandbox } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L77)
+类 · `import { Sandbox } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L88)
 
 ```ts
 /** Own the backend and shared capabilities for one identity. Close after all sessions have ended. */
@@ -57,6 +58,7 @@ export declare class Sandbox<T extends Services = Services> {
   readonly identity: Required<SandboxIdentity>;
   readonly env: Readonly<Record<string, string>>;
   readonly backend: SandboxBackend;
+  readonly runtimes: readonly RuntimeKind[];
   private constructor();
   /** Configure shared defaults without starting a worker or allocating a virtual machine. */
   static create<T extends Services = {}>(
@@ -100,11 +102,15 @@ export declare class Sandbox<T extends Services = Services> {
 
 <!-- api:SandboxOptions -->
 
-类型 · `import type { SandboxOptions } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L43)
+类型 · `import type { SandboxOptions } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L50)
 
 ```ts
 /** Trusted identity, shared mounts and instrumentation for one isolation key. */
 export type SandboxOptions<T extends Services = Services> = Shared<T> & {
+  /** Ordered SDK entry points. Defaults to Bash and Python. */
+  runtimes?: readonly (
+    RuntimeKind | BashRuntime | PythonRuntime | NodeRuntime
+  )[];
   backend?: SandboxBackend;
   identity?: SandboxIdentity | string;
   observer?: Observer;
@@ -121,7 +127,7 @@ export type SandboxOptions<T extends Services = Services> = Shared<T> & {
 
 <!-- api:SpawnOptions -->
 
-类型 · `import type { SpawnOptions } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L51)
+类型 · `import type { SpawnOptions } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L62)
 
 ```ts
 /** Additional capabilities and restrictions scoped to a single execution session. */
@@ -143,7 +149,7 @@ export type SpawnOptions<T extends Services = Services> = Shared<T> & {
 |---|---|
 | `scope`、`sandboxId`、`instanceId` | 读取任务上下文。首次计算前实例 ID 通常为 `undefined` |
 | `start`、`inspect` | 显式打开句柄，或同步读取挂载和执行状态快照 |
-| `bash`、`python` | 接收代码和 [RunOptions](#runoptions)，返回 `Promise<SandboxResult>`。检查退出码后再读取产物 |
+| `bash`、`python`、`js`、`run` | `run` 的首个参数为运行时标识。其余参数均为代码和 [RunOptions](#runoptions)，返回 `Promise<SandboxResult>`。检查退出码后再读取产物 |
 | `listDir`、`readFile`、`download` | 列举直接子项、读取 UTF-8 文本或字节。路径使用 `/workspace/file.txt` |
 | `upload`、`writeFile` | 写入字节或文本并返回新版本。`writeFile` 的 `opts` 虽声明为 `{}`，会透传 `{ exclusive: true }` 给 `upload`，仅允许新建 |
 | `mkdir`、`rename`、`remove` | 创建目录、同卷移动、删除文件。移除空目录传 `remove(path, true)` |
@@ -152,12 +158,13 @@ export type SpawnOptions<T extends Services = Services> = Shared<T> & {
 
 <!-- api:SandboxSession -->
 
-类 · `import { SandboxSession } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L170)
+类 · `import { SandboxSession } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L184)
 
 ```ts
 /** A private workspace and a serial queue of executions. Host file and service calls can run independently. */
 export declare class SandboxSession<T extends Services = Services> {
   readonly scope: SessionScope;
+  readonly runtimes: readonly RuntimeKind[];
   constructor(
     scope: SessionScope,
     backend: SandboxBackend,
@@ -165,6 +172,7 @@ export declare class SandboxSession<T extends Services = Services> {
     handlers: Map<string, Command["handler"]>,
     services: T,
     emit: (op: string, fields?: Record<string, unknown>) => void,
+    runtimes?: readonly RuntimeKind[],
   );
   get sandboxId(): string;
   get instanceId(): string | undefined;
@@ -210,10 +218,18 @@ export declare class SandboxSession<T extends Services = Services> {
   ): Promise<Awaited<ReturnType<T[K]>>>;
   /** Build an in-memory ZIP of the visible workspace. */
   archive(): Promise<Uint8Array<ArrayBuffer>>;
+  /** Serialize commands per session. The execution timeout excludes time spent waiting in the queue. */
+  run(
+    kind: RuntimeKind,
+    code: string,
+    opts?: RunOptions,
+  ): Promise<SandboxResult>;
   /** Run Bash with a timeout in seconds. Inspect the returned exit status even when the call resolves. */
   bash(code: string, opts?: RunOptions): Promise<SandboxResult>;
   /** Run a fresh Python interpreter. Files persist across commands in this session, interpreter globals do not. */
   python(code: string, opts?: RunOptions): Promise<SandboxResult>;
+  /** Run a fresh Node.js ES module. Enable js in Sandbox.create before use. */
+  js(code: string, opts?: RunOptions): Promise<SandboxResult>;
   /** Request cancellation by call ID. Return false when that call is no longer pending. */
   cancel(id: string): boolean;
   /** Cancel queued and running work, then release the execution handle. */
@@ -238,6 +254,78 @@ export type SandboxResult = Required<CommandResult> & {
   timedOut: boolean;
   callId: string;
 };
+```
+
+<!-- /api -->
+
+## 脚本运行时
+
+`Sandbox.create` 的 `runtimes` 选项接受内置对象或字符串标识。列表至少包含一项，每种语言只能出现一次。`box.runtimes` 和 `session.runtimes` 以只读形式给出选定的名称。`run` 会在入队前拒绝未启用的运行时，框架工具按同一份列表注册。实际的解释器由执行端提供。
+
+### BashRuntime {#bashruntime}
+
+启用 `bash`，以非交互方式执行脚本。等价于在 `runtimes` 列表中写 `"bash"`。
+
+<!-- api:BashRuntime -->
+
+类 · `import { BashRuntime } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/runtimes.mts#L2)
+
+```ts
+/** Select non-interactive Bash without profile or rc files. */
+export declare class BashRuntime {
+  readonly kind = "bash";
+}
+```
+
+<!-- /api -->
+
+### PythonRuntime {#pythonruntime}
+
+启用 `python`。每次调用启动独立的 Python 3 解释器。默认与 Bash 一同启用。
+
+<!-- api:PythonRuntime -->
+
+类 · `import { PythonRuntime } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/runtimes.mts#L6)
+
+```ts
+/** Select a fresh, isolated Python 3 interpreter. */
+export declare class PythonRuntime {
+  readonly kind = "python";
+}
+```
+
+<!-- /api -->
+
+### NodeRuntime {#noderuntime}
+
+启用 `js`。通过 `s.js(code)` 或 `s.run("js", code)` 执行 [Node.js ES 模块](../concepts/javascript)，支持顶层 `await`。执行环境需要提供 Node.js。
+
+<!-- api:NodeRuntime -->
+
+类 · `import { NodeRuntime } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/runtimes.mts#L10)
+
+```ts
+/** Select JavaScript as a Node.js ES module with top-level await. */
+export declare class NodeRuntime {
+  readonly kind = "js";
+}
+```
+
+<!-- /api -->
+
+### RuntimeKind {#runtimekind}
+
+统一执行入口 `session.run(kind, code, options)` 接受的语言标识，也是 `session.runtimes` 中的元素类型。
+
+<!-- api:RuntimeKind -->
+
+类型 · `import type { RuntimeKind } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/runtimes.mts#L14)
+
+```ts
+/** Built-in runtime identifiers accepted by session.run and trusted configuration. */
+export type RuntimeKind = (
+  BashRuntime | PythonRuntime | NodeRuntime
+)["kind"];
 ```
 
 <!-- /api -->
@@ -351,7 +439,7 @@ export declare function valid(s: string): string;
 
 <!-- api:SandboxConfig -->
 
-类 · `import { SandboxConfig } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/config.mts#L47)
+类 · `import { SandboxConfig } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/config.mts#L48)
 
 ```ts
 /** Load trusted TOML layers and intersect the selected permission profile with administrator limits. */
@@ -856,7 +944,7 @@ export declare function digest(data: Uint8Array): Promise<string>;
 
 ## 运行协议
 
-[协议版本 1](../concepts/protocol) 定义后端与宿主之间的请求、响应和回调。
+[Runner 协议](../concepts/protocol) 定义后端与宿主之间的请求、响应和回调。
 
 ### Tree {#tree}
 
@@ -881,12 +969,19 @@ export type Tree = Record<string, string | null>;
 类型 · `import type { Frame } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L73)
 
 ```ts
-/** Protocol v1 request. Trees contain relative file names, Base64 file content and null directory entries. */
-export type Frame = {
-  protocol: 1;
+/** JavaScript uses v2 so a v1 worker cannot interpret it as Bash. Trees contain Base64 files and null directories. */
+export type Frame = (
+  | {
+      protocol: 1;
+      kind: "bash" | "python";
+    }
+  | {
+      protocol: 2;
+      kind: "js";
+    }
+) & {
   /** Explicit guest overrides. Missing means no additional variables. */
   env?: Readonly<Record<string, string>>;
-  kind: "bash" | "python";
   code: string;
   timeout: number;
   maxOutput: number;
@@ -1054,7 +1149,7 @@ export declare class LinuxSandboxBackend extends Local {
 
 ### DockerSandboxBackend {#dockersandboxbackend}
 
-使用已预拉取的[本地镜像](../backend/docker)。每次执行创建临时容器，只支持同步卷。镜像要提供 Bash 与 Python，不能注册脚本命令回调。
+使用已预拉取的[本地镜像](../backend/docker)。每次执行创建临时容器，只支持同步卷。镜像要提供所选的解释器，不能注册脚本命令回调。
 
 <!-- api:DockerSandboxBackend -->
 
@@ -1246,7 +1341,7 @@ export declare class CustomBackend implements SandboxBackend {
 
 ### langchain.sandboxMiddleware {#langchain-sandboxmiddleware}
 
-向 Agent 添加两个工具，并在需要时为本次请求补充工作区使用提示。中间件绑定已打开的会话，结束后由宿主关闭。
+按 `session.runtimes` 向 Agent 添加工具，并在需要时为本次请求补充工作区使用提示。中间件绑定已打开的会话，结束后由宿主关闭。
 
 <!-- api:langchain.sandboxMiddleware -->
 
@@ -1289,14 +1384,14 @@ export declare function sandboxMiddleware(
 
 ### langchain.sandboxTools {#langchain-sandboxtools}
 
-生成 LangChain 的 Bash 和 Python 工具。输入为含一个非空 `code` 字段的对象，返回结果为 JSON 文本。
+为每个启用的运行时生成 LangChain 工具。输入为含一个非空 `code` 字段的对象，返回结果为 JSON 文本。
 
 <!-- api:langchain.sandboxTools -->
 
 函数 · `import { sandboxTools } from "best-sandbox/langchain"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/langchain.mts#L7)
 
 ```ts
-/** Bind Bash and Python tools to an existing session. Keep it open for the entire agent run. */
+/** Bind the enabled runtime tools to an existing session. Keep it open for the entire agent run. */
 export declare function sandboxTools(
   session: Runner,
   options?: ToolOptions,
@@ -1352,14 +1447,14 @@ export declare function sandboxPlugin(
 
 ### dsh.registerSandboxTools {#dsh-registersandboxtools}
 
-在现有上下文中注册两个工具，返回手动卸载函数。中途注册失败时撤销本次已经完成的注册。
+在现有上下文中注册会话工具，返回手动卸载函数。中途注册失败时撤销本次已经完成的注册。
 
 <!-- api:dsh.registerSandboxTools -->
 
 函数 · `import { registerSandboxTools } from "best-sandbox/dsh"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/dsh.mts#L30)
 
 ```ts
-/** Register in the caller's DSH scope and release both tools together. */
+/** Register in the caller's DSH scope and release all registered tools together. */
 export declare function registerSandboxTools(
   ctx: {
     tools: Pick<ToolsService, "register">;
@@ -1380,7 +1475,7 @@ export declare function registerSandboxTools(
 函数 · `import { sandboxTools } from "best-sandbox/dsh"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/dsh.mts#L9)
 
 ```ts
-/** Bind Bash and Python tools to an existing session. Keep it open for the entire agent run. */
+/** Bind the enabled runtime tools to an existing session. Keep it open for the entire agent run. */
 export declare function sandboxTools(
   session: Runner,
   options?: ToolOptions,
@@ -1395,7 +1490,7 @@ export declare function sandboxTools(
 
 ### piagent.attachSandboxTools {#piagent-attachsandboxtools}
 
-向已有 Agent 注册两个工具，重名时抛错。返回的函数只撤销这次注册，调用者还需关闭会话。
+向已有 Agent 注册会话工具，重名时抛错。返回的函数只撤销这次注册，调用者还需关闭会话。
 
 <!-- api:piagent.attachSandboxTools -->
 
@@ -1421,7 +1516,7 @@ export declare function attachSandboxTools(
 函数 · `import { sandboxTools } from "best-sandbox/piagent"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/piagent.mts#L8)
 
 ```ts
-/** Bind Bash and Python tools to an existing session. Keep it open for the entire agent run. */
+/** Bind the enabled runtime tools to an existing session. Keep it open for the entire agent run. */
 export declare function sandboxTools(
   session: Runner,
   options?: ToolOptions,
@@ -1440,7 +1535,7 @@ SandboxOptions 和 SpawnOptions 的公共字段。`env` 按名称合并并在 SD
 
 <!-- api:Shared -->
 
-签名依赖，非公开导出 · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L33)
+签名依赖，非公开导出 · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L40)
 
 ```ts
 type Shared<T extends Services> = {
@@ -1457,11 +1552,11 @@ type Shared<T extends Services> = {
 
 ### RunOptions {#runoptions}
 
-`bash` 和 `python` 的选项。默认超时 30 秒，最大 3600 秒。默认输出上限 1 MiB，最大 32 MiB。取消信号来自调用方。`env` 只覆盖本次执行和本次命令回调。
+`bash`、`python`、`js` 和 `run` 的选项。默认超时 30 秒，最大 3600 秒。默认输出上限 1 MiB，最大 32 MiB。取消信号来自调用方。`env` 只覆盖本次执行和本次命令回调。
 
 <!-- api:RunOptions -->
 
-签名依赖，非公开导出 · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L57)
+签名依赖，非公开导出 · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L68)
 
 ```ts
 type RunOptions = {
@@ -1482,7 +1577,7 @@ SandboxConfig 使用的配置字典。具体可用键由 TOML Schema 和运行�
 
 <!-- api:Table -->
 
-签名依赖，非公开导出 · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/config.mts#L18)
+签名依赖，非公开导出 · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/config.mts#L19)
 
 ```ts
 type Table = Record<string, any>;
@@ -1530,14 +1625,15 @@ type CubeOptions = CloudOptions & {
 
 ### Runner {#runner}
 
-框架适配器只需要会话的 Bash 和 Python 执行方法。
+框架适配器从 `runtimes` 读取工具列表。兼容仅实现 `bash` 和 `python` 的对象，声明 `js` 时还需提供对应方法。
 
 <!-- api:Runner -->
 
 签名依赖，非公开导出 · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/harness.mts#L3)
 
 ```ts
-export type Runner = Pick<SandboxSession, "bash" | "python">;
+export type Runner = Pick<SandboxSession, "bash" | "python"> &
+  Partial<Pick<SandboxSession, "runtimes" | "js">>;
 ```
 
 <!-- /api -->
@@ -1548,7 +1644,7 @@ export type Runner = Pick<SandboxSession, "bash" | "python">;
 
 <!-- api:ToolOptions -->
 
-签名依赖，非公开导出 · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/harness.mts#L5)
+签名依赖，非公开导出 · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/harness.mts#L6)
 
 ```ts
 /** Host-defined timeout in seconds and byte limit. Model arguments cannot change these bounds. */

@@ -1,0 +1,7 @@
+runtimes = ["js", "bash", "python"]
+
+[backend.linux]
+volume_mode = "sync"
+
+[env]
+LABEL = "session"

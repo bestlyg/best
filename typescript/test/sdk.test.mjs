@@ -289,8 +289,13 @@ for (const cube of [true, false])
                 assert.ok(program.includes("python3") && opts.stdin);
                 return {
                   async sendStdin(line) {
-                    assert.equal(JSON.parse(line).backend, "linux");
-                    received.push(JSON.parse(line).env);
+                    const frame = JSON.parse(line);
+                    assert.equal(frame.backend, "linux");
+                    assert.deepEqual(
+                      [frame.protocol, frame.kind],
+                      received.length ? [2, "js"] : [1, "bash"],
+                    );
+                    received.push(frame.env);
                   },
                   async wait() {
                     await opts.onStdout(
@@ -317,11 +322,17 @@ for (const cube of [true, false])
         "test",
         { key: "build", version: 2 },
       ]) {
-        const box = b.Sandbox.create({ backend, identity });
+        const box = b.Sandbox.create({
+          backend,
+          identity,
+          runtimes: ["bash", "js"],
+        });
         const s = await box.spawn({ sessionId: "job" });
         assert.equal(s.instanceId, undefined);
-        const env = received.length === 0 ? { FIRST: "yes" } : {};
-        assert.equal((await s.bash("echo ok", { env })).stdout, "ok");
+        const result = received.length
+          ? await s.js("console.log(1)")
+          : await s.bash("echo ok", { env: { FIRST: "yes" } });
+        assert.equal(result.stdout, "ok");
         assert.equal(s.instanceId, "vm");
         await s.close();
       }

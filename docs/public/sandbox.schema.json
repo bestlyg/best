@@ -3,13 +3,21 @@
   "title": "BestSandbox sandbox",
   "type": "object",
   "properties": {
+    "runtimes": {
+      "type": "array",
+      "description": "Enabled SDK entry points in registration order. Only the base layer may set these.",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "enum": ["bash", "python", "js"] },
+      "default": ["bash", "python"]
+    },
     "env": {
       "type": "object",
       "description": "Explicit non-secret environment variables, at most 64 KiB after merging.",
       "propertyNames": {
         "pattern": "^[A-Za-z_]",
         "not": {
-          "pattern": "[^A-Za-z0-9_]|^(?:BEST_SANDBOX_|LD_|DYLD_|PYTHON|(?:PATH|HOME|TMPDIR|LANG|ENV|BASH_ENV|BASHOPTS|SHELLOPTS|IFS|CDPATH|GLOBIGNORE|PWD|OLDPWD|SHLVL|_)$)"
+          "pattern": "[^A-Za-z0-9_]|^(?:BEST_SANDBOX_|LD_|DYLD_|PYTHON|(?:PATH|HOME|TMPDIR|LANG|ENV|BASH_ENV|NODE_OPTIONS|NODE_PATH|NODE_EXTRA_CA_CERTS|NODE_V8_COVERAGE|NODE_COMPILE_CACHE|NODE_REDIRECT_WARNINGS|BASHOPTS|SHELLOPTS|IFS|CDPATH|GLOBIGNORE|PWD|OLDPWD|SHLVL|_)$)"
         }
       },
       "additionalProperties": {

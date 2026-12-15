@@ -14,6 +14,7 @@ for (const file of files) {
     timeout: 60000,
   }).trim();
   if (file.startsWith("quickstart.")) assert.equal(output, "report-1\n10");
+  if (file.startsWith("javascript.")) assert.equal(output, "30");
   if (file.startsWith("environment."))
     assert.equal(output, "once\n42\nonce\nsession");
   console.log(file, output.replaceAll("\n", " "));

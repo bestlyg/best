@@ -13,7 +13,7 @@ from .core import SandboxSession
 def sandbox_tools(
     session: SandboxSession, *, timeout: float = 30, max_output_bytes: int = 65536
 ) -> list[BaseTool]:
-    """Bind Bash and Python tools to an existing session. Keep it open for the entire agent run."""
+    """Bind the enabled runtime tools to an existing session. Keep it open for the entire agent run."""
 
     @tool
     async def sandbox_bash(code: str) -> str:
@@ -31,7 +31,16 @@ def sandbox_tools(
             ensure_ascii=False,
         )
 
-    return [sandbox_bash, sandbox_python]
+    @tool
+    async def sandbox_js(code: str) -> str:
+        """Run a Node.js ES module in the sandbox. Use workspace/ for files and check exit_code."""
+        return json.dumps(
+            await execute(session, "js", code, timeout, max_output_bytes),
+            ensure_ascii=False,
+        )
+
+    tools = {"bash": sandbox_bash, "python": sandbox_python, "js": sandbox_js}
+    return [tools[kind] for kind in session.runtimes]
 
 
 class SandboxMiddleware(AgentMiddleware):
@@ -55,7 +64,7 @@ class SandboxMiddleware(AgentMiddleware):
     async def awrap_model_call(self, request: ModelRequest, handler):
         """Keep existing instructions and append guidance only for this model request."""
         names = {getattr(tool, "name", None) for tool in request.tools}
-        if not names.intersection({"sandbox_bash", "sandbox_python"}):
+        if not names.intersection(t.name for t in self.tools):
             return await handler(request)
         guidance = (
             "Use the sandbox tools for code execution. Keep files under workspace/ "

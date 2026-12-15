@@ -1,4 +1,11 @@
-import { Sandbox, type SandboxResult } from "best-sandbox";
+import {
+  Sandbox,
+  NodeRuntime,
+  BashRuntime,
+  PythonRuntime,
+  type RuntimeKind,
+  type SandboxResult,
+} from "best-sandbox";
 import {
   sandboxTools as langchain,
   sandboxMiddleware,
@@ -14,6 +21,19 @@ declare const agent: Agent;
 declare const model: BaseChatModel;
 const box = Sandbox.create({ services: { double: (_, x: number) => 2 * x } });
 const s = await box.spawn({ sessionId: "job", executionId: "first" });
+const jsBox = Sandbox.create({
+  runtimes: [new BashRuntime(), new PythonRuntime(), new NodeRuntime()],
+});
+const js = await jsBox.spawn();
+const kind: RuntimeKind = js.runtimes[2];
+const output: SandboxResult = await js.run(kind, "console.log(42)");
+await js.js("console.log(process.env.LABEL)", { env: { LABEL: "js" } });
+// @ts-expect-error Runtime names are a closed set.
+await js.run("ruby", "invalid");
+// @ts-expect-error Session runtime selections are immutable.
+js.runtimes.push("js");
+await js.close();
+await jsBox.close();
 const key: string = s.scope.identity.key;
 const task: string | undefined = s.scope.env.TASK;
 await s.bash('echo "$TASK"', { env: { TASK: "compile" } });

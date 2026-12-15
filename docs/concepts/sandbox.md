@@ -43,7 +43,8 @@ try {
 | 参数 | `create` 的作用 | `spawn` 的作用 |
 |---|---|---|
 | `identity`、`backend` | 选择[隔离键](./identity)和实例提供方 | 沿用现有对象 |
-| [`env`](./environment) | 设置脚本可读的默认变量 | 按名称覆盖，`bash` 和 `python` 还可为单次执行指定值 |
+| [`runtimes`](./javascript) | 选择脚本入口及框架工具，默认 `["bash", "python"]` | 沿用宿主选择 |
+| [`env`](./environment) | 设置脚本可读的默认变量 | 按名称覆盖，各脚本入口还可为单次执行指定值 |
 | `mounts` | 注册共享输入，不能指定 `/workspace` | 追加挂载或替换本次工作区 |
 | `commands` | 注册长期开放的脚本命令 | 追加任务命令，重名报错 |
 | `services` | 注册宿主服务 | 同名服务在本次会话覆盖默认实现 |

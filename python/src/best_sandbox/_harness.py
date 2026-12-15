@@ -8,7 +8,7 @@ from .core import SandboxSession
 
 async def execute(
     session: SandboxSession,
-    kind: Literal["bash", "python"],
+    kind: Literal["bash", "python", "js"],
     code: str,
     timeout: float,
     max_output_bytes: int,
@@ -16,9 +16,12 @@ async def execute(
 ) -> dict[str, str | int | bool]:
     if not isinstance(code, str) or not code.strip():
         raise ValueError("Expected nonempty code")
-    run = session.python if kind == "python" else session.bash
     return asdict(
-        await run(
-            code, timeout=timeout, max_output_bytes=max_output_bytes, call_id=call_id
+        await session.run(
+            kind,
+            code,
+            timeout=timeout,
+            max_output_bytes=max_output_bytes,
+            call_id=call_id,
         )
     )

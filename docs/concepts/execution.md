@@ -1,6 +1,10 @@
 # 执行脚本
 
-`bash` 和 `python` 每次启动独立的解释器。要把第一步的结果交给第二步，请写入[工作区](./workspace)。Python 变量、Shell 环境变量和当前目录的改变不会自动延续。
+默认启用 `bash` 和 `python`，需要执行 [JavaScript](./javascript) 时在 `runtimes` 中加入 `js`。每次调用启动独立的解释器。要把第一步的结果交给第二步，请写入[工作区](./workspace)。Python 变量、Shell 环境变量和当前目录的改变不会自动延续。
+
+## 按语言选择入口
+
+当任务自带语言标识时，可直接使用 `await s.run(kind, code)`。`kind` 取 `"bash"`、`"python"` 或 `"js"`，分别对应 `s.bash`、`s.python` 和 `s.js`。三种调用共享同一队列、权限和预算规则。可以先查看 `s.runtimes`。传入未启用的名字会在排队前报错。
 
 ## 设置执行预算
 

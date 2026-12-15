@@ -32,6 +32,12 @@ _RESERVED = {
     "LANG",
     "ENV",
     "BASH_ENV",
+    "NODE_OPTIONS",
+    "NODE_PATH",
+    "NODE_EXTRA_CA_CERTS",
+    "NODE_V8_COVERAGE",
+    "NODE_COMPILE_CACHE",
+    "NODE_REDIRECT_WARNINGS",
     "BASHOPTS",
     "SHELLOPTS",
     "IFS",
@@ -206,7 +212,7 @@ def live(name, path, writable):
         th.join(3)
 
 
-def seatbelt(view, tmp, commands, writable, denied):
+def seatbelt(view, tmp, commands, writable, denied, node=None):
     q = lambda p: json.dumps(str(p), ensure_ascii=False)
     program = [
         "(version 1)",
@@ -234,6 +240,8 @@ def seatbelt(view, tmp, commands, writable, denied):
         tmp,
     ]:
         program.append("(allow file-read* (subpath " + q(folder) + "))")
+    if node:
+        program.append("(allow file-read* (literal " + q(node) + "))")
     if commands:
         program.append("(allow file-read* (subpath " + q(commands) + "))")
         program.append(
@@ -250,7 +258,7 @@ def seatbelt(view, tmp, commands, writable, denied):
     return ["/usr/bin/sandbox-exec", "-p", "\n".join(program)]
 
 
-def linux(view, commands, writable, variables):
+def linux(view, commands, writable, variables, node=None):
     argv = [
         "bwrap",
         "--unshare-all",
@@ -276,6 +284,8 @@ def linux(view, commands, writable, variables):
             argv += ["--ro-bind", p, p]
     for p in view.iterdir():
         argv += ["--bind" if p.name in writable else "--ro-bind", str(p), "/" + p.name]
+    if node:
+        argv += ["--ro-bind", str(node), "/run/best/node"]
     if commands:
         argv += ["--ro-bind", str(commands), "/run/best/bin"]
     for key, value in variables.items():
@@ -367,9 +377,28 @@ def collect(root):
 
 def execute(cfg):
     """Assemble a disposable filesystem view and an explicit guest environment for one command."""
-    if cfg["protocol"] != 1:
-        raise ValueError("Incompatible runtime")
     kind = cfg["backend"]
+    node = None
+    match cfg["protocol"], cfg["kind"]:
+        case 1, "bash":
+            exe = ["/bin/bash", "--noprofile", "--norc", "-s"]
+        case 1, "python":
+            exe = ["python3", "-I", "-B", "-"]
+        case 2, "js":
+            binary = "node"
+            if kind != "docker":
+                # Resolve on the execution machine before mounting any guest files.
+                search = os.pathsep.join(
+                    p for p in os.get_exec_path() if os.path.isabs(p)
+                )
+                found = shutil.which("node", path=search)
+                if not found:
+                    raise RuntimeError("JavaScript requires node on the runner PATH")
+                node = Path(found).resolve(strict=True)
+                binary = str(node) if kind == "macos" else "/run/best/node"
+            exe = [binary, "--no-global-search-paths", "--input-type=module", "-"]
+        case _:
+            raise ValueError("Incompatible protocol or unknown runtime")
     variables = guest_env(cfg.get("env", {}))
     deadline = time.monotonic() + cfg["timeout"]
     docker_name = "best-" + uuid.uuid4().hex
@@ -419,12 +448,6 @@ def execute(cfg):
             (commands / "host.sock").chmod(0o666)
             server.listen()
             threading.Thread(target=listen, args=(server,), daemon=True).start()
-        py = cfg["kind"] == "python"
-        exe = (
-            ["python3", "-I", "-B", "-"]
-            if py
-            else ["/bin/bash", "--noprofile", "--norc", "-s"]
-        )
         env = {
             "HOME": "/tmp",
             "TMPDIR": "/tmp",
@@ -441,7 +464,7 @@ def execute(cfg):
                 TMPDIR=str(tmp),
                 BEST_SANDBOX_WORKSPACE=str(view / "workspace"),
             )
-            if py:
+            if cfg["kind"] == "python":
                 exe[0] = str(Path(sys.executable).resolve())
             # Pass literals to the guest, never through shell expansion or the host launcher's environment.
             if variables:
@@ -450,9 +473,9 @@ def execute(cfg):
                     *(f"{k}={v}" for k, v in variables.items()),
                     *exe,
                 ]
-            argv = seatbelt(view, tmp, commands, writable, cfg["denyWrite"]) + exe
+            argv = seatbelt(view, tmp, commands, writable, cfg["denyWrite"], node) + exe
         elif kind == "linux":
-            argv = linux(view, commands, writable, variables) + exe
+            argv = linux(view, commands, writable, variables, node) + exe
         elif kind == "docker":
             argv = [
                 "docker",
@@ -489,6 +512,8 @@ def execute(cfg):
                     + p.name
                     + ("" if p.name in writable else ",readonly"),
                 ]
+            if cfg["kind"] == "js":
+                argv += ["--workdir", "/"]
             argv += ["--entrypoint", exe[0], cfg["image"], *exe[1:]]
             env = {
                 k: v

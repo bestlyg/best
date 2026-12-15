@@ -35,7 +35,7 @@ const box = Sandbox.create({ backend })
 ```
 :::
 
-`frame.protocol` 为 1。`code` 和 `kind` 描述任务，`trees` 按挂载名保存文件快照，文件内容采用 Base64，目录为 null。`writable` 标识可提交更改的卷。成功结果中的 `trees` 应包含相应卷的完整更新视图，未返回的卷保持原样。通过 `dispatch` 发起已注册命令与实时文件请求。每次调用完成后释放子进程与临时文件，关闭句柄时回收后端资源。
+Bash 与 Python 使用 `frame.protocol = 1`。启用 JavaScript 时要支持 `protocol = 2` 与 `kind = "js"` 的组合。`code` 和 `kind` 描述任务，`trees` 按挂载名保存文件快照，文件内容采用 Base64，目录为 null。`writable` 标识可提交更改的卷。成功结果中的 `trees` 应包含相应卷的完整更新视图，未返回的卷保持原样。通过 `dispatch` 发起已注册命令与实时文件请求。每次调用完成后释放子进程与临时文件，关闭句柄时回收后端资源。
 
 ## 从回显切换到计算平台
 

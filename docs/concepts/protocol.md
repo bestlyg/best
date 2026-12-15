@@ -1,8 +1,18 @@
-# Runner 协议版本 1
+# Runner 协议 {#runner-协议版本-1}
 
 Python 和 TypeScript 的内置后端复用同一份 Python 运行时。一次脚本调用启动一次 Runner，进程退出后由宿主保存会话状态。自定义后端实现的是执行句柄，可以在句柄内把请求转换为其他传输格式。
 
 内置运行时接收以换行分隔的 JSON。TypeScript 的 `Frame` 和 `Reply` 描述执行请求和结果。下面列出同步执行的最小示意请求，内置后端还会补充受信的 `backend` 等运行参数。
+
+## 版本与语言
+
+| `protocol` | `kind` | 执行方式 |
+|---|---|---|
+| 1 | `bash` | `/bin/bash --noprofile --norc -s` |
+| 1 | `python` | Python 3 隔离模式，使用 `-I -B -` |
+| 2 | `js` | `node --no-global-search-paths --input-type=module -` |
+
+JavaScript 单独使用版本 2，防止只认识版本 1 的旧 Runner 将它按 Bash 执行。其他字段和响应格式保持一致。自定义后端应校验版本和语言组合，拒绝所有未知组合。脚本经标准输入传递。解释器由执行端解析，请勿从模型参数中读取命令行或解释器路径。
 
 ## 请求帧
 

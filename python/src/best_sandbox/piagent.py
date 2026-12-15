@@ -20,9 +20,9 @@ from .core import SandboxSession
 def sandbox_tools(
     session: SandboxSession, *, timeout: float = 30, max_output_bytes: int = 65536
 ) -> list[AgentTool]:
-    """Bind Bash and Python tools to an existing session. Keep it open for the entire agent run."""
+    """Bind the enabled runtime tools to an existing session. Keep it open for the entire agent run."""
 
-    def build(kind: Literal["bash", "python"]) -> AgentTool:
+    def build(kind: Literal["bash", "python", "js"]) -> AgentTool:
         async def run(tool_call_id, params, cancel_event=None, on_update=None):
             if cancel_event is not None and cancel_event.is_set():
                 raise asyncio.CancelledError
@@ -56,10 +56,11 @@ def sandbox_tools(
                 raise RuntimeError(text)
             return AgentToolResult(content=[TextContent(text=text)], details=details)
 
+        language = "Node.js ES module" if kind == "js" else kind
         return AgentTool(
             name=f"sandbox_{kind}",
             label=f"Sandbox {kind}",
-            description=f"Run {kind} code in this session. Use relative paths under workspace/ for files.",
+            description=f"Run {language} code in this session. Use relative paths under workspace/ for files.",
             parameters=AgentToolSchema(
                 properties={"code": {"type": "string", "minLength": 1}},
                 required=["code"],
@@ -67,7 +68,7 @@ def sandbox_tools(
             execute=run,
         )
 
-    return [build("bash"), build("python")]
+    return [build(kind) for kind in session.runtimes]
 
 
 @contextmanager

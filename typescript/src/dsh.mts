@@ -5,7 +5,7 @@ import {
 } from "@deepseek-ai/dsh-tools";
 import { commands, type Runner, type ToolOptions } from "./harness.mjs";
 
-/** Bind Bash and Python tools to an existing session. Keep it open for the entire agent run. */
+/** Bind the enabled runtime tools to an existing session. Keep it open for the entire agent run. */
 export function sandboxTools(
   session: Runner,
   options: ToolOptions = {},
@@ -26,7 +26,7 @@ export function sandboxTools(
   );
 }
 
-/** Register in the caller's DSH scope and release both tools together. */
+/** Register in the caller's DSH scope and release all registered tools together. */
 export function registerSandboxTools(
   ctx: { tools: Pick<ToolsService, "register"> },
   session: Runner,

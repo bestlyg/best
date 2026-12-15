@@ -18,7 +18,7 @@ pnpm run examples
 - `uv run --locked pytest -q` 同时运行 Python 单元测试和跨语言集成测试。只跑其中一组时，在命令末尾加上 `python/tests` 或 `integration`。
 - 修改 Python SDK 的依赖时，使用 `uv add --package best-sandbox 包名`。修改 TypeScript SDK 时，使用 `pnpm --filter best-sandbox add 包名`。提交对应清单及锁文件。
 
-示例检查自动发现 `examples/` 下的 Python 和 Node 程序。它先构建 TypeScript，再在 uv 环境中运行，包含三个框架的双端调用、DSH 官方客户端到 Python 服务的联调、快速示例与本地后端探针。可通过 `PYTHON` 指定 Python 解释器的绝对路径。
+[三语言示例](./concepts/javascript) 验证 Bash、Node.js 与 Python 在同一会话中读写文件，预期结果为 `30`。示例检查自动发现 `examples/` 下的 Python 和 Node 程序。它先构建 TypeScript，再在 uv 环境中运行，包含三个框架的双端调用、DSH 官方客户端到 Python 服务的联调、快速示例与本地后端探针。可通过 `PYTHON` 指定 Python 解释器的绝对路径。
 
 共享运行时的源文件在 `python/src/best_sandbox/_runtime/runner.py`。Python 构建会直接包含它。TypeScript 编译时会复制这份文件，`pnpm run pack:ts` 在打包前自动触发编译。两个 SDK 共享 `contracts` 下的身份样本、配置和测试协议。
 
@@ -45,6 +45,8 @@ export BEST_TEST_PYTHON="$PWD/.venv/bin/python"
 uv run --locked --group fuse pytest -q python/tests
 pnpm run test
 ```
+
+JavaScript 容器测试独立开启。只有在 `BEST_TEST_NODE_IMAGE` 中指定已经预装 Node.js 的本地镜像名称时才会运行，测试不会拉取或构建镜像。测试检查 Node.js 进程能否读取注入的变量，并把文件写回工作区。
 
 ## 本地验证远程协议
 

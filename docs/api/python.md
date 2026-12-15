@@ -30,6 +30,7 @@ asyncio.run(main())
 ## 符号索引
 
 - **入口与会话**　[Sandbox](#sandbox) · [SandboxSession](#sandboxsession) · [SandboxResult](#sandboxresult)
+- **脚本运行时**　[BashRuntime](#bashruntime) · [PythonRuntime](#pythonruntime) · [NodeRuntime](#noderuntime)
 - **身份与上下文**　[SandboxIdentity](#sandboxidentity) · [SandboxStorage](#sandboxstorage) · [SessionScope](#sessionscope)
 - **配置与权限**　[SandboxConfig](#sandboxconfig) · [SandboxPermissions](#sandboxpermissions)
 - **宿主接口**　[Command](#command) · [CommandResult](#commandresult) · [Observer](#observer) · [Logger](#logger)
@@ -39,7 +40,7 @@ asyncio.run(main())
 - **LangChain**　[langchain](#module-langchain) · [SandboxMiddleware](#langchain-sandboxmiddleware) · [sandbox_tools](#langchain-sandbox-tools)
 - **DeepSeek Harness**　[dsh](#module-dsh) · [create_server](#dsh-create-server) · [plugin_config](#dsh-plugin-config)
 - **Pi Agent**　[piagent](#module-piagent) · [sandbox_tools](#piagent-sandbox-tools) · [attach_sandbox_tools](#piagent-attach-sandbox-tools)
-- **根包模块**　[core](#core) · [config](#config) · [volumes](#volumes) · [backends](#backends) · [workspace](#module-workspace)
+- **根包模块**　[runtimes](#module-runtimes) · [core](#core) · [config](#config) · [volumes](#volumes) · [backends](#backends) · [workspace](#module-workspace)
 - **签名依赖**　[_Local](#backends-local)
 
 ## 入口与会话
@@ -54,7 +55,7 @@ asyncio.run(main())
 
 <!-- api:Sandbox -->
 
-类 · `from best_sandbox import Sandbox` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L214)
+类 · `from best_sandbox import Sandbox` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L216)
 
 实例属性包括 `backend`、`commands`、`env`、`identity`、`logger`、`mounts`、`permissions`、`services`。
 
@@ -66,6 +67,10 @@ class Sandbox:
         cls,
         *,
         identity: SandboxIdentity | str | None = None,
+        runtimes: Sequence[str | BashRuntime | PythonRuntime | NodeRuntime] = (
+            "bash",
+            "python",
+        ),
         env: Mapping[str, str] | None = None,
         **kwargs,
     ):
@@ -76,6 +81,10 @@ class Sandbox:
         self,
         *,
         identity: SandboxIdentity | str | None = None,
+        runtimes: Sequence[str | BashRuntime | PythonRuntime | NodeRuntime] = (
+            "bash",
+            "python",
+        ),
         env: Mapping[str, str] | None = None,
         backend=None,
         mounts=(),
@@ -86,6 +95,11 @@ class Sandbox:
         logger=None,
         plugins=(),
     ): ...
+
+    @property
+    def runtimes(self) -> tuple[Literal["bash", "python", "js"], ...]:
+        """Enabled SDK entry points in tool registration order."""
+        ...
 
     def list(self):
         """Return metadata for the currently open sessions."""
@@ -127,7 +141,7 @@ class Sandbox:
 
 | 方法 | 返回值和注意事项 |
 |---|---|
-| `bash`、`python` | `await` 后得到 [SandboxResult](#sandboxresult)。关键字 `timeout=30` 按秒计，`max_output_bytes=1048576` 按字节计，`call_id` 在同一会话内必须唯一，`env` 只影响本次执行 |
+| `bash`、`python`、`js`、`run` | `await` 后得到 [SandboxResult](#sandboxresult)。关键字 `timeout=30` 按秒计，`max_output_bytes=1048576` 按字节计，`call_id` 在同一会话内必须唯一，`env` 只影响本次执行 |
 | `inspect`、`cancel` | 前者同步返回状态字典。后者异步返回布尔值，原任务可能抛出 `asyncio.CancelledError`。参见[取消示例](../concepts/cancellation) |
 | `listdir`、`read_file`、`download` | 分别返回子项列表、UTF-8 字符串、字节串。超出 `max_bytes` 时拒绝读取 |
 | `write_file`、`upload` | 写文本或字节，返回卷提交后的版本。`exclusive=True` 仅允许新建 |
@@ -137,7 +151,7 @@ class Sandbox:
 
 <!-- api:SandboxSession -->
 
-类 · `from best_sandbox import SandboxSession` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L330)
+类 · `from best_sandbox import SandboxSession` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L346)
 
 实例属性包括 `commands`、`mounts`、`owner`、`scope`、`services`。
 
@@ -145,6 +159,11 @@ class Sandbox:
 class SandboxSession:
     """A private workspace and a serial queue of executions. Host file and service calls can run independently."""
     def __init__(self, owner, scope, mounts, commands, services): ...
+
+    @property
+    def runtimes(self) -> tuple[Literal["bash", "python", "js"], ...]:
+        """The immutable runtime list selected by the sandbox owner."""
+        ...
 
     @property
     def sandbox_id(self): ...
@@ -192,12 +211,29 @@ class SandboxSession:
         """Build an in-memory ZIP of the visible workspace."""
         ...
 
+    async def run(
+        self,
+        kind: Literal["bash", "python", "js"],
+        code: str,
+        *,
+        timeout=30,
+        max_output_bytes=1048576,
+        call_id=None,
+        env: Mapping[str, str] | None = None,
+    ) -> SandboxResult:
+        """Serialize commands per session. The execution timeout excludes time spent waiting in the queue."""
+        ...
+
     async def bash(self, code, *, env: Mapping[str, str] | None = None, **kwargs):
         """Run Bash with a timeout in seconds. Inspect the returned exit status even when the call resolves."""
         ...
 
     async def python(self, code, *, env: Mapping[str, str] | None = None, **kwargs):
         """Run a fresh Python interpreter. Files persist across commands in this session, interpreter globals do not."""
+        ...
+
+    async def js(self, code: str, *, env: Mapping[str, str] | None = None, **kwargs):
+        """Run a fresh Node.js ES module. Enable js in Sandbox.create before use."""
         ...
 
     async def cancel(self, call_id):
@@ -217,7 +253,7 @@ class SandboxSession:
 
 <!-- api:SandboxResult -->
 
-类 · `from best_sandbox import SandboxResult` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L176)
+类 · `from best_sandbox import SandboxResult` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L178)
 
 ```python
 @dataclass(frozen=True)
@@ -225,6 +261,61 @@ class SandboxResult(CommandResult):
     """Execution output with the session-local call ID and a separate timeout flag."""
     timed_out: bool = False
     call_id: str = ''
+```
+
+<!-- /api -->
+
+## 脚本运行时
+
+`Sandbox.create` 的 `runtimes` 选项接受内置对象或字符串标识。列表至少包含一项，每种语言只能出现一次。`box.runtimes` 和 `session.runtimes` 以只读形式给出选定的名称。`run` 会在入队前拒绝未启用的运行时，框架工具按同一份列表注册。实际的解释器由执行端提供。
+
+### BashRuntime {#bashruntime}
+
+启用 `bash`，以非交互方式执行脚本。等价于在 `runtimes` 列表中写 `"bash"`。
+
+<!-- api:BashRuntime -->
+
+类 · `from best_sandbox import BashRuntime` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/runtimes.py#L9)
+
+```python
+@dataclass(frozen=True)
+class BashRuntime:
+    """Select non-interactive Bash without profile or rc files."""
+    kind: Literal['bash'] = field(default='bash', init=False)
+```
+
+<!-- /api -->
+
+### PythonRuntime {#pythonruntime}
+
+启用 `python`。每次调用启动独立的 Python 3 解释器。默认与 Bash 一同启用。
+
+<!-- api:PythonRuntime -->
+
+类 · `from best_sandbox import PythonRuntime` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/runtimes.py#L16)
+
+```python
+@dataclass(frozen=True)
+class PythonRuntime:
+    """Select a fresh, isolated Python 3 interpreter."""
+    kind: Literal['python'] = field(default='python', init=False)
+```
+
+<!-- /api -->
+
+### NodeRuntime {#noderuntime}
+
+启用 `js`。通过 `s.js(code)` 或 `s.run("js", code)` 执行 [Node.js ES 模块](../concepts/javascript)，支持顶层 `await`。执行环境需要提供 Node.js。
+
+<!-- api:NodeRuntime -->
+
+类 · `from best_sandbox import NodeRuntime` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/runtimes.py#L23)
+
+```python
+@dataclass(frozen=True)
+class NodeRuntime:
+    """Select JavaScript as a Node.js ES module with top-level await."""
+    kind: Literal['js'] = field(default='js', init=False)
 ```
 
 <!-- /api -->
@@ -237,7 +328,7 @@ class SandboxResult(CommandResult):
 
 <!-- api:SandboxIdentity -->
 
-类 · `from best_sandbox import SandboxIdentity` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L43)
+类 · `from best_sandbox import SandboxIdentity` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L44)
 
 ```python
 @dataclass(frozen=True)
@@ -255,7 +346,7 @@ class SandboxIdentity:
 
 <!-- api:SandboxStorage -->
 
-类 · `from best_sandbox import SandboxStorage` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L62)
+类 · `from best_sandbox import SandboxStorage` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L63)
 
 ```python
 @dataclass(frozen=True, init=False)
@@ -295,7 +386,7 @@ class SandboxStorage:
 
 <!-- api:SessionScope -->
 
-类 · `from best_sandbox import SessionScope` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L102)
+类 · `from best_sandbox import SessionScope` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L103)
 
 ```python
 @dataclass(frozen=True)
@@ -324,7 +415,7 @@ class SessionScope:
 
 <!-- api:SandboxConfig -->
 
-类 · `from best_sandbox import SandboxConfig` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/config.py#L104)
+类 · `from best_sandbox import SandboxConfig` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/config.py#L105)
 
 实例属性包括 `backend`。
 
@@ -352,7 +443,7 @@ class SandboxConfig:
 
 <!-- api:SandboxPermissions -->
 
-类 · `from best_sandbox import SandboxPermissions` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/config.py#L36)
+类 · `from best_sandbox import SandboxPermissions` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/config.py#L37)
 
 ```python
 @dataclass(frozen=True)
@@ -381,7 +472,7 @@ class SandboxPermissions:
 
 <!-- api:Command -->
 
-类 · `from best_sandbox import Command` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L151)
+类 · `from best_sandbox import Command` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L153)
 
 ```python
 @dataclass(frozen=True)
@@ -399,7 +490,7 @@ class Command:
 
 <!-- api:CommandResult -->
 
-类 · `from best_sandbox import CommandResult` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L167)
+类 · `from best_sandbox import CommandResult` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L169)
 
 ```python
 @dataclass(frozen=True)
@@ -418,7 +509,7 @@ class CommandResult:
 
 <!-- api:Observer -->
 
-类 · `from best_sandbox import Observer` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L183)
+类 · `from best_sandbox import Observer` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L185)
 
 ```python
 class Observer(Protocol):
@@ -434,7 +525,7 @@ class Observer(Protocol):
 
 <!-- api:Logger -->
 
-类 · `from best_sandbox import Logger` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L189)
+类 · `from best_sandbox import Logger` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L191)
 
 ```python
 class Logger(Protocol):
@@ -784,7 +875,7 @@ class LinuxSandboxBackend(_Local):
 
 ### DockerSandboxBackend {#dockersandboxbackend}
 
-使用已预拉取的[本地镜像](../backend/docker)。每次执行创建临时容器，只支持同步卷。镜像要提供 Bash 与 Python，不能注册脚本命令回调。
+使用已预拉取的[本地镜像](../backend/docker)。每次执行创建临时容器，只支持同步卷。镜像要提供所选的解释器，不能注册脚本命令回调。
 
 <!-- api:DockerSandboxBackend -->
 
@@ -1005,7 +1096,7 @@ def temporary_workspace() -> Iterator[Workspace]:
 
 <!-- api:langchain.SandboxMiddleware -->
 
-类 · `from best_sandbox.langchain import SandboxMiddleware` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/langchain.py#L37)
+类 · `from best_sandbox.langchain import SandboxMiddleware` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/langchain.py#L46)
 
 实例属性包括 `tools`。
 
@@ -1033,7 +1124,7 @@ class SandboxMiddleware(AgentMiddleware):
 
 ### langchain.sandbox_tools {#langchain-sandbox-tools}
 
-返回 Bash 与 Python 两个异步工具。按 `{"code": "..."}` 传参，返回包含 `exit_code` 的 JSON 字符串。内部的工具函数由工厂返回，不能从模块直接导入。
+按会话启用的运行时返回异步工具，启用 JavaScript 时包含 `sandbox_js`。按 `{"code": "..."}` 传参，返回包含 `exit_code` 的 JSON 字符串。内部的工具函数由工厂返回，不能从模块直接导入。
 
 <!-- api:langchain.sandbox_tools -->
 
@@ -1043,7 +1134,7 @@ class SandboxMiddleware(AgentMiddleware):
 def sandbox_tools(
     session: SandboxSession, *, timeout: float = 30, max_output_bytes: int = 65536
 ) -> list[BaseTool]:
-    """Bind Bash and Python tools to an existing session. Keep it open for the entire agent run."""
+    """Bind the enabled runtime tools to an existing session. Keep it open for the entire agent run."""
 
     @tool
     async def sandbox_bash(code: str) -> str:
@@ -1053,6 +1144,11 @@ def sandbox_tools(
     @tool
     async def sandbox_python(code: str) -> str:
         """Run Python in the sandbox. Use relative paths under workspace/ and check exit_code."""
+        ...
+
+    @tool
+    async def sandbox_js(code: str) -> str:
+        """Run a Node.js ES module in the sandbox. Use workspace/ for files and check exit_code."""
         ...
     ...
 ```
@@ -1075,7 +1171,7 @@ def sandbox_tools(
 
 ### dsh.create_server {#dsh-create-server}
 
-创建 FastMCP 对象。调用 `.run(transport="stdio")` 开始服务。`factory` 在服务生命周期开始时创建 Sandbox，一次服务进程中的工具共享一个会话。工具的 `ctx` 由 MCP 注入。
+创建 FastMCP 对象。调用 `.run(transport="stdio")` 开始服务。`factory` 在创建服务器时构造 Sandbox 并确定工具列表，服务启动后再打开会话，一次服务进程中的工具共享一个会话。工具的 `ctx` 由 MCP 注入。
 
 <!-- api:dsh.create_server -->
 
@@ -1088,16 +1184,18 @@ def create_server(
     timeout: float = 30,
     max_output_bytes: int = 65536,
 ) -> FastMCP:
-    """Start one session per stdio server lifespan. Use a separate process for each trust domain."""
+    """Build the sandbox once to register enabled tools. Open its session during the stdio lifespan."""
 
-    @server.tool()
     async def sandbox_bash(code: str, ctx: Context) -> dict[str, str | int | bool]:
         """Run Bash in the sandbox. Write files under workspace/ and check exit_code."""
         ...
 
-    @server.tool()
     async def sandbox_python(code: str, ctx: Context) -> dict[str, str | int | bool]:
         """Run Python in the sandbox. Use relative paths under workspace/ and check exit_code."""
+        ...
+
+    async def sandbox_js(code: str, ctx: Context) -> dict[str, str | int | bool]:
+        """Run a Node.js ES module in the sandbox. Use workspace/ for files and check exit_code."""
         ...
     ...
 ```
@@ -1110,7 +1208,7 @@ def create_server(
 
 <!-- api:dsh.plugin_config -->
 
-函数 · `from best_sandbox.dsh import plugin_config` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/dsh.py#L58)
+函数 · `from best_sandbox.dsh import plugin_config` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/dsh.py#L65)
 
 ```python
 def plugin_config(*, server_name: str = "best", python: str = sys.executable) -> dict:
@@ -1136,7 +1234,7 @@ def plugin_config(*, server_name: str = "best", python: str = sys.executable) ->
 
 ### piagent.sandbox_tools {#piagent-sandbox-tools}
 
-返回两个 `AgentTool` 对象，传入 Pi 的调用 ID，支持取消事件。成功时从 `details` 读取结果，非零退出抛出包含执行结果的异常。
+为每个启用的运行时返回一个 `AgentTool` 对象，传入 Pi 的调用 ID，支持取消事件。成功时从 `details` 读取结果，非零退出抛出包含执行结果的异常。
 
 <!-- api:piagent.sandbox_tools -->
 
@@ -1146,7 +1244,7 @@ def plugin_config(*, server_name: str = "best", python: str = sys.executable) ->
 def sandbox_tools(
     session: SandboxSession, *, timeout: float = 30, max_output_bytes: int = 65536
 ) -> list[AgentTool]:
-    """Bind Bash and Python tools to an existing session. Keep it open for the entire agent run."""
+    """Bind the enabled runtime tools to an existing session. Keep it open for the entire agent run."""
     ...
 ```
 
@@ -1154,11 +1252,11 @@ def sandbox_tools(
 
 ### piagent.attach_sandbox_tools {#piagent-attach-sandbox-tools}
 
-使用 `with` 临时把两个工具挂到已有 Agent，进入时检查重名，退出时只移除本次新增的对象。会话生命周期由宿主管理。
+使用 `with` 临时把会话工具挂到已有 Agent，进入时检查重名，退出时只移除本次新增的对象。会话生命周期由宿主管理。
 
 <!-- api:piagent.attach_sandbox_tools -->
 
-函数 · `from best_sandbox.piagent import attach_sandbox_tools` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/piagent.py#L74)
+函数 · `from best_sandbox.piagent import attach_sandbox_tools` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/piagent.py#L75)
 
 ```python
 @contextmanager
@@ -1177,7 +1275,19 @@ def attach_sandbox_tools(
 
 ## 根包模块
 
-以下五个模块对象也在 `best_sandbox.__all__` 中。模块内重复引用的对象在上方只列一次。
+以下六个模块对象也在 `best_sandbox.__all__` 中。模块内重复引用的对象在上方只列一次。
+
+### runtimes {#module-runtimes}
+
+定义 `BashRuntime`、`PythonRuntime` 和 `NodeRuntime` 三种内置入口。
+
+<!-- api:runtimes -->
+
+模块 · `from best_sandbox import runtimes` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/runtimes.py)
+
+> Built-in execution entry points selected by the host, in tool registration order.
+
+<!-- /api -->
 
 ### core {#core}
 

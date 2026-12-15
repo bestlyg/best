@@ -7,6 +7,7 @@ from pathlib import Path
 from types import MappingProxyType
 
 from ._runtime.runner import guest_env
+from .runtimes import _runtime_names
 from .volumes import check
 
 
@@ -105,7 +106,12 @@ class SandboxConfig:
     """Load trusted TOML layers and intersect the selected permission profile with administrator limits."""
 
     def __init__(self, data, requirements=None):
-        _keys(data, ["default_permissions", "permissions", "backend", "env"])
+        _keys(
+            data, ["default_permissions", "permissions", "backend", "env", "runtimes"]
+        )
+        self._runtimes = _runtime_names(
+            data.get("runtimes", ("bash", "python")), names_only=True
+        )
         self._env = _environment(data.get("env"))
         self.backend = data.get("backend", {})
         self._default = data.get("default_permissions")
@@ -140,6 +146,8 @@ class SandboxConfig:
                 layer = tomllib.load(stream)
             if "env" in layer:
                 guest_env(layer["env"])
+            if i and "runtimes" in layer:
+                raise PermissionError("Only the first file selects runtimes")
             if i and "backend" in layer:
                 raise PermissionError("Only the first file selects a backend")
             merged = _merge(merged, layer)
@@ -162,6 +170,7 @@ class SandboxConfig:
         from .backends import backend_from_config
         from .core import Sandbox
 
+        kwargs.setdefault("runtimes", self._runtimes)
         return Sandbox.create(
             env=_environment(self._env, env),
             backend=backend_from_config(self.backend),

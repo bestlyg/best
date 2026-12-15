@@ -10,6 +10,16 @@
 
 <<< ../contracts/base.toml
 
+## 脚本运行时
+
+0.3.0 支持在基础文件开头的顶层指定 `runtimes`。它按顺序决定 SDK 入口和框架工具。默认启用 Bash 与 Python，只接入 [Node.js](./concepts/javascript) 时使用 `runtimes = ["js"]`。列表不能为空，重复或未知名称会报错。
+
+```toml
+runtimes = ["bash", "python", "js"]
+```
+
+受信应用还可以在 `config.create` 中显式替换列表。模型工具只接受 `code`，不能更改运行时配置。部署时需要为执行端准备相应解释器。
+
 ## 环境变量
 
 在基础文件或后续受信配置中添加 `[env]` 表。示例中的输入路径要求宿主另行挂载 `/input`。数值也要写成字符串。
@@ -57,7 +67,7 @@ const box = await config.create()
 
 默认模板来自最后一次设置的 `default_permissions`。需要按任务明确选择时，可调用 `config.create(profile="reports")` 或 `await config.create({ profile: "reports" })`。用完后关闭 `box`，参见 [Sandbox](./concepts/sandbox)。
 
-1. 只有第一个文件可以选择后端。后续文件递归覆盖表，数组整体替换。
+1. 只有第一个文件可以选择后端和 `runtimes`。后续文件递归覆盖表，数组整体替换。
 2. `extends` 按父模板再子模板的顺序合并配置。循环继承和不存在的模板都会报错。模板继承用于复用配置，管理员强制策略始终放在独立文件。
 3. 选中的模板与管理员上限求交集。读取拒绝也阻止写入。路径必须是已挂载的顶层目录或其子路径，按路径分段匹配。
 4. `spawn` 可以增加拒绝规则，无法取消原有限制。卷本身的能力同样构成上限。
@@ -70,7 +80,7 @@ const box = await config.create()
 | 现象 | 检查顺序 |
 |---|---|
 | 找不到模板 | 检查拼写、`extends` 链以及合并后的 `default_permissions` |
-| 后续文件无法加载 | 确认没有重复声明 `[backend]` 或其子表，再用 Schema 检查未知字段 |
+| 后续文件无法加载 | 确认没有重复声明 `runtimes`、`[backend]` 或其子表，再用 Schema 检查未知字段 |
 | 拒绝规则变少 | 检查子模板是否替换了整个数组，将强制限制移到 `requirements.toml` |
 | 读写结果和模板不同 | 对照[权限交集](./concepts/permissions)、[挂载](./volumes/mount)和[卷能力](./volumes/capabilities)，逐层确认路径和操作 |
 

@@ -10,13 +10,14 @@ import json
 import re
 import time
 import zipfile
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass, field, replace
-from typing import Protocol
+from typing import Literal, Protocol
 from uuid import uuid4
 
 from .config import SandboxPermissions, _environment
+from .runtimes import BashRuntime, NodeRuntime, PythonRuntime, _runtime_names
 from .volumes import (
     LIMIT,
     DirectoryVolume,
@@ -124,6 +125,7 @@ _RESERVED_COMMANDS = frozenset(
         "sh",
         "python",
         "python3",
+        "node",
         "env",
         "exit",
         "cd",
@@ -219,16 +221,24 @@ class Sandbox:
         cls,
         *,
         identity: SandboxIdentity | str | None = None,
+        runtimes: Sequence[str | BashRuntime | PythonRuntime | NodeRuntime] = (
+            "bash",
+            "python",
+        ),
         env: Mapping[str, str] | None = None,
         **kwargs,
     ):
         """Configure shared defaults without starting a worker or allocating a virtual machine."""
-        return cls(identity=identity, env=env, **kwargs)
+        return cls(identity=identity, runtimes=runtimes, env=env, **kwargs)
 
     def __init__(
         self,
         *,
         identity: SandboxIdentity | str | None = None,
+        runtimes: Sequence[str | BashRuntime | PythonRuntime | NodeRuntime] = (
+            "bash",
+            "python",
+        ),
         env: Mapping[str, str] | None = None,
         backend=None,
         mounts=(),
@@ -242,6 +252,7 @@ class Sandbox:
         from .backends import local_backend
 
         self.identity = SandboxIdentity() if identity is None else _identity(identity)
+        self._runtimes = _runtime_names(runtimes)
         self.env = _environment(env)
         self.backend = backend or local_backend()
         self.permissions = permissions or SandboxPermissions()
@@ -254,6 +265,11 @@ class Sandbox:
         self._observers = ([observer] if observer else []) + list(plugins)
         self.logger = logger
         self._active = {}
+
+    @property
+    def runtimes(self) -> tuple[Literal["bash", "python", "js"], ...]:
+        """Enabled SDK entry points in tool registration order."""
+        return self._runtimes
 
     def _emit(self, op, scope, **fields):
         event = dict(
@@ -353,6 +369,11 @@ class SandboxSession:
             raise NotImplementedError("Backend only supports offline execution")
         if commands and not owner.backend.supports_commands:
             raise NotImplementedError("Host commands unavailable")
+
+    @property
+    def runtimes(self) -> tuple[Literal["bash", "python", "js"], ...]:
+        """The immutable runtime list selected by the sandbox owner."""
+        return self.owner.runtimes
 
     @property
     def sandbox_id(self):
@@ -656,7 +677,7 @@ class SandboxSession:
         handle = await self._start()
         r = await handle.run(
             {
-                "protocol": 1,
+                "protocol": 2 if kind == "js" else 1,
                 "env": dict(scope.env),
                 "kind": kind,
                 "code": code,
@@ -681,18 +702,20 @@ class SandboxSession:
             r.get("timedOut", False),
         )
 
-    async def _run(
+    async def run(
         self,
-        kind,
-        code,
+        kind: Literal["bash", "python", "js"],
+        code: str,
         *,
         timeout=30,
         max_output_bytes=1048576,
         call_id=None,
-        env=None,
-    ):
+        env: Mapping[str, str] | None = None,
+    ) -> SandboxResult:
         """Serialize commands per session. The execution timeout excludes time spent waiting in the queue."""
         self._ensure()
+        if kind not in self.runtimes:
+            raise ValueError("Unknown or disabled runtime")
         scope = (
             self.scope
             if env is None
@@ -750,11 +773,15 @@ class SandboxSession:
 
     async def bash(self, code, *, env: Mapping[str, str] | None = None, **kwargs):
         """Run Bash with a timeout in seconds. Inspect the returned exit status even when the call resolves."""
-        return await self._run("bash", code, env=env, **kwargs)
+        return await self.run("bash", code, env=env, **kwargs)
 
     async def python(self, code, *, env: Mapping[str, str] | None = None, **kwargs):
         """Run a fresh Python interpreter. Files persist across commands in this session, interpreter globals do not."""
-        return await self._run("python", code, env=env, **kwargs)
+        return await self.run("python", code, env=env, **kwargs)
+
+    async def js(self, code: str, *, env: Mapping[str, str] | None = None, **kwargs):
+        """Run a fresh Node.js ES module. Enable js in Sandbox.create before use."""
+        return await self.run("js", code, env=env, **kwargs)
 
     async def cancel(self, call_id):
         """Request cancellation by call ID. Return false when that call is no longer pending."""

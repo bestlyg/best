@@ -3,7 +3,7 @@ import { createMiddleware, SystemMessage } from "langchain";
 import { z } from "zod";
 import { commands, type Runner, type ToolOptions } from "./harness.mjs";
 
-/** Bind Bash and Python tools to an existing session. Keep it open for the entire agent run. */
+/** Bind the enabled runtime tools to an existing session. Keep it open for the entire agent run. */
 export function sandboxTools(session: Runner, options: ToolOptions = {}) {
   const schema = z.strictObject({ code: z.string().min(1) });
   return commands(session, options).map(({ name, description, run }) =>

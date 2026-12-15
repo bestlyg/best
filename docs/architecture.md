@@ -14,7 +14,7 @@ Python 与 TypeScript 各自在宿主中实现 Session、授权、存储和后�
 
 1. 宿主调用 `Sandbox.create`，指定身份、后端、共享挂载和插件。此时不会申请 VM。
 2. `spawn` 生成新的 `sandboxId`，合并会话挂载与命令，校验权限和能力。文件 API 与 Service 直接在宿主侧调用。
-3. `bash` 或 `python` 创建 `callId`，记录 `execution.start` 并排队。轮到此调用时开始计算超时。SDK 按策略过滤目录，给同步卷记录文件版本，给实时卷登记回调。
+3. `run` 及快捷方式 `bash`、`python`、`js` 创建 `callId`，记录 `execution.start` 并排队。轮到此调用时开始计算超时。SDK 按策略过滤目录，给同步卷记录文件版本，给实时卷登记回调。
 4. SDK 在首次需要时打开执行句柄，读取后端提供的可选 `instanceId`。后端将请求交给运行时。脚本可以读取文件并调用显式注册的命令，无法直接获得宿主服务对象。
 5. 同步模式下，退出码为零时 SDK 先检查返回的文件差异和权限，再逐项应用修改。实时卷的写入可以在执行期间生效。SDK 记录 `execution.end`，返回结果或抛出异常。
 6. 关闭会话会取消未完成的执行并释放句柄。关闭 Sandbox 会释放后端保留的空闲资源。持久数据由应用选择的卷管理。
@@ -33,7 +33,9 @@ Python 与 TypeScript 各自在宿主中实现 Session、授权、存储和后�
 | 使用已有计算平台 | [自定义后端](./backend/custom) | 执行隔离、传输、释放、取消与容量 |
 | 增加 Agent 框架 | [框架适配器](./harness) | 与现有 Session 绑定，仅把必要参数开放给模型 |
 
-## 协议版本 1
+## 运行协议与兼容性 {#协议版本-1}
+
+Bash 与 Python 沿用 v1，JavaScript 使用 v2。这样旧版 Runner 会在分派前拒绝 JS 源码。
 
 SDK 将授权后的文件视图和执行参数交给后端。共享 Runner 使用逐行 JSON 传输请求、回调与最终结果。对接其他计算平台时，先核对[运行协议中的帧结构](./concepts/protocol)，再决定是否直接使用 Runner。
 

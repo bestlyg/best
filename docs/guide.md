@@ -83,6 +83,7 @@ report-1
 | Python | TypeScript | 语义 |
 |---|---|---|
 | `bash` / `python` | `bash` / `python` | 执行源码，默认超时 30 秒，输出上限 1 MiB |
+| `js` / `run` | `js` / `run` | 本地 0.3.0 支持[启用 JavaScript](./concepts/javascript) 和按名称执行脚本 |
 | `listdir` | `listDir` | 列举可见子项，目录名以斜线结尾 |
 | `read_file` / `write_file` | `readFile` / `writeFile` | UTF-8 文本。可选 `exclusive` 禁止覆盖 |
 | `download` / `upload` | `download` / `upload` | 字节传输 |

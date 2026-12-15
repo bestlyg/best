@@ -243,8 +243,12 @@ async def test_cloud_protocol(cube):
             return self
 
         async def send_stdin(self, data):
-            assert json.loads(data)["backend"] == "linux"
-            received.append(json.loads(data)["env"])
+            frame = json.loads(data)
+            assert frame["backend"] == "linux"
+            assert (frame["protocol"], frame["kind"]) == (
+                (1, "bash") if not received else (2, "js")
+            )
+            received.append(frame["env"])
 
         async def wait(self):
             await self.receive('{"result":{"exitCode":0,"stdout":"remote"}}\n')
@@ -276,11 +280,18 @@ async def test_cloud_protocol(cube):
         "test",
         b.SandboxIdentity("build", 2),
     ]:
-        box = b.Sandbox.create(backend=backend, identity=identity)
+        box = b.Sandbox.create(
+            backend=backend, identity=identity, runtimes=["bash", "js"]
+        )
         async with box.spawn(session_id="job") as s:
             assert s.instance_id is None
             env = {"FIRST": "yes"} if not received else {}
-            assert (await s.bash("echo remote", env=env)).stdout == "remote"
+            result = (
+                await s.bash("echo remote", env=env)
+                if env
+                else await s.js("console.log(1)")
+            )
+            assert result.stdout == "remote"
             assert s.instance_id == "instance"
     await backend.close()
     assert received == [{"FIRST": "yes"}, {}, {}, {}]

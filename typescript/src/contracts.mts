@@ -58,7 +58,7 @@ export class Command {
   ) {
     if (
       !/^[a-z][a-z0-9_-]{0,63}$/.test(name) ||
-      "bash sh python python3 env exit cd eval exec cat ls rm cp mv chmod mkdir printf echo pwd true false test export"
+      "bash sh python python3 node env exit cd eval exec cat ls rm cp mv chmod mkdir printf echo pwd true false test export"
         .split(" ")
         .includes(name) ||
       typeof handler !== "function"
@@ -69,12 +69,12 @@ export class Command {
 /** Host-only functions callable through the session API. Script access requires an explicit Command. */
 export type Services = Record<string, (scope: SessionScope, input: any) => any>;
 export type Tree = Record<string, string | null>;
-/** Protocol v1 request. Trees contain relative file names, Base64 file content and null directory entries. */
-export type Frame = {
-  protocol: 1;
+/** JavaScript uses v2 so a v1 worker cannot interpret it as Bash. Trees contain Base64 files and null directories. */
+export type Frame = (
+  { protocol: 1; kind: "bash" | "python" } | { protocol: 2; kind: "js" }
+) & {
   /** Explicit guest overrides. Missing means no additional variables. */
   env?: Readonly<Record<string, string>>;
-  kind: "bash" | "python";
   code: string;
   timeout: number;
   maxOutput: number;

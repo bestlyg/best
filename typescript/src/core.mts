@@ -1,3 +1,10 @@
+import {
+  runtimeNames,
+  type RuntimeKind,
+  type BashRuntime,
+  type PythonRuntime,
+  type NodeRuntime,
+} from "./runtimes.mjs";
 import { environment } from "./environment.mjs";
 import { resolveIdentity } from "./identity.mjs";
 import { zipSync } from "fflate";
@@ -41,6 +48,10 @@ type Shared<T extends Services> = {
 };
 /** Trusted identity, shared mounts and instrumentation for one isolation key. */
 export type SandboxOptions<T extends Services = Services> = Shared<T> & {
+  /** Ordered SDK entry points. Defaults to Bash and Python. */
+  runtimes?: readonly (
+    RuntimeKind | BashRuntime | PythonRuntime | NodeRuntime
+  )[];
   backend?: SandboxBackend;
   identity?: SandboxIdentity | string;
   observer?: Observer;
@@ -78,11 +89,13 @@ export class Sandbox<T extends Services = Services> {
   readonly identity: Required<SandboxIdentity>;
   readonly env: Readonly<Record<string, string>>;
   readonly backend: SandboxBackend;
+  readonly runtimes: readonly RuntimeKind[];
   private active = new Map<string, SandboxSession<any>>();
   private constructor(private options: SandboxOptions<T>) {
     this.identity = resolveIdentity(
       options.identity === undefined ? id() : options.identity,
     );
+    this.runtimes = runtimeNames(options.runtimes);
     this.env = environment(options.env);
     this.backend = options.backend ?? localBackend();
     if (options.mounts?.some((m) => m.target === "/workspace"))
@@ -137,6 +150,7 @@ export class Sandbox<T extends Services = Services> {
       commands([...(this.options.commands ?? []), ...(opts.commands ?? [])]),
       { ...this.options.services, ...opts.services } as T & U,
       emit,
+      this.runtimes,
     );
     this.active.set(sandboxId, session);
     emit("session.open");
@@ -168,6 +182,7 @@ export class Sandbox<T extends Services = Services> {
 
 /** A private workspace and a serial queue of executions. Host file and service calls can run independently. */
 export class SandboxSession<T extends Services = Services> {
+  readonly runtimes: readonly RuntimeKind[];
   private handle?: Execution;
   private closed = false;
   private volumes = new Map<string, Volume>();
@@ -182,7 +197,9 @@ export class SandboxSession<T extends Services = Services> {
     private handlers: Map<string, Command["handler"]>,
     private services: T,
     private emit: (op: string, fields?: Record<string, unknown>) => void,
+    runtimes?: readonly RuntimeKind[],
   ) {
+    this.runtimes = runtimeNames(runtimes);
     for (const m of mounts) {
       if (this.volumes.has(m.target)) throw Error("Duplicate mount");
       this.volumes.set(m.target, m.source);
@@ -499,7 +516,7 @@ export class SandboxSession<T extends Services = Services> {
   }
   /** Keep private workspaces staged. Only eligible service volumes can stream through FUSE. */
   private async execute(
-    kind: "bash" | "python",
+    kind: RuntimeKind,
     code: string,
     timeout: number,
     maxOutput: number,
@@ -535,9 +552,10 @@ export class SandboxSession<T extends Services = Services> {
     signal.throwIfAborted();
     const { trees: updates, ...result } = await h.run(
       {
-        protocol: 1,
+        ...(kind === "js"
+          ? { protocol: 2 as const, kind }
+          : { protocol: 1 as const, kind }),
         env: scope.env,
-        kind,
         code,
         timeout,
         maxOutput,
@@ -558,12 +576,14 @@ export class SandboxSession<T extends Services = Services> {
     return result;
   }
   /** Serialize commands per session. The execution timeout excludes time spent waiting in the queue. */
-  private async run(
-    kind: "bash" | "python",
+  async run(
+    kind: RuntimeKind,
     code: string,
-    opts: RunOptions,
+    opts: RunOptions = {},
   ): Promise<SandboxResult> {
     this.ensure();
+    if (!this.runtimes.includes(kind))
+      throw Error("Unknown or disabled runtime");
     const { callId = id(), timeout = 30, maxOutputBytes = 1048576 } = opts;
     valid(callId);
     const scope =
@@ -642,6 +662,10 @@ export class SandboxSession<T extends Services = Services> {
   /** Run a fresh Python interpreter. Files persist across commands in this session, interpreter globals do not. */
   python(code: string, opts: RunOptions = {}) {
     return this.run("python", code, opts);
+  }
+  /** Run a fresh Node.js ES module. Enable js in Sandbox.create before use. */
+  js(code: string, opts: RunOptions = {}) {
+    return this.run("js", code, opts);
   }
   /** Request cancellation by call ID. Return false when that call is no longer pending. */
   cancel(id: string) {

@@ -88,7 +88,7 @@ def main():
     sys.path.insert(0, str(PACKAGE.parent))
     import best_sandbox
 
-    # __all__ is computed at import time and includes module objects.
+    # The root package also exports module objects.
     modules = []
     roots = {}
     for name in best_sandbox.__all__:

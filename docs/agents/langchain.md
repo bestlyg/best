@@ -10,7 +10,7 @@
 
 ## Agent 中间件
 
-从 0.2.0 开始，Python 提供 `AgentMiddleware` 子类，TypeScript 提供 `createMiddleware` 工厂。两端都向 Agent 注册两个工具。在工具可见时，中间件追加工作区路径和退出码提示，保留应用已有的系统消息。一个中间件绑定一个由宿主创建的 Session，Agent 执行完成或异常退出后，由宿主关闭它。
+从 0.2.0 开始，Python 提供 `AgentMiddleware` 子类，TypeScript 提供 `createMiddleware` 工厂。两端默认注册 Bash 和 Python。使用本地 0.3.0 的 [JavaScript 会话](../concepts/javascript) 时，中间件和工具工厂会按 `session.runtimes` 注册工具。例如 `["js"]` 只生成 `sandbox_js`，在模型调用前可按工具名检查。在工具可见时，中间件追加工作区路径和退出码提示，保留应用已有的系统消息。一个中间件绑定一个由宿主创建的 Session，Agent 执行完成或异常退出后，由宿主关闭它。
 
 ::: code-group
 ```sh [Python 安装]

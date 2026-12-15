@@ -1,10 +1,10 @@
 # Docker 容器
 
-每次 Bash 或 Python 调用都会启动一个临时容器。适合把解释器和业务依赖固定到镜像版本。两次调用之间由 SDK 传递已提交的文件，容器内临时目录和进程状态不会保留。
+每次脚本调用都会启动一个临时容器。适合把解释器和业务依赖固定到镜像版本。两次调用之间由 SDK 传递已提交的文件，容器内临时目录和进程状态不会保留。
 
 ## 选择镜像
 
-镜像必须预先拉取，包含 Bash 和 Python。运行时关闭网络、根目录只读、临时目录内存挂载、去除 capabilities 并以普通 UID 运行。默认限制 96 个进程和 1 GiB 内存。使用本机可挂载宿主临时目录的 Docker daemon。
+镜像必须预先拉取，并包含选定的解释器。默认启用 Bash 和 Python。运行时关闭网络、根目录只读、临时目录内存挂载、去除 capabilities 并以普通 UID 运行。默认限制 96 个进程和 1 GiB 内存。使用本机可挂载宿主临时目录的 Docker daemon。
 
 ```sh
 docker pull python:3.12-slim
@@ -34,6 +34,20 @@ image = "python:3.12-slim"
 ```
 
 把配置保存为 `docker.toml`，运行 `uv run --locked python examples/probe.py docker.toml` 或 `pnpm exec node examples/probe.mjs docker.toml`，预期得到 `docker ok`。SDK 通过宿主上的 Docker CLI 启动容器，宿主也需要能执行共享运行时的 Python。
+
+## 只执行 JavaScript
+
+先运行 `docker pull node:24-bookworm-slim`，再加载下面的配置。用 [JavaScript 示例](../concepts/javascript) 中的 `s.js` 验证。要在同一工作区交替执行三种语言，请选用同时提供 Bash、Python 和 Node.js 的镜像，并将三种入口都写入 `runtimes`。
+
+```toml
+runtimes = ["js"]
+
+[backend]
+type = "docker"
+
+[backend.docker]
+image = "node:24-bookworm-slim"
+```
 
 ## 常见失败
 
