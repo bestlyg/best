@@ -61,6 +61,12 @@ The 0.3.0 API accepts an optional host-defined isolation key. Omit it to create 
 
 Pass `session_id` or `sessionId` to `spawn` to group related runs. Each handle still gets its own default workspace and `sandboxId`. The execution ID selects a snapshot path. Applications supply their own persistence. When upgrading from 0.2.1, [map old storage prefixes](https://bestlyg.github.io/best-sandbox/concepts/storage.html#migration) before switching writers. To try the current source before publication, use the [workspace instructions](#development).
 
+## Environment variables
+
+In 0.3.0, set `env` in trusted TOML, on `Sandbox.create`, on `spawn` or for a single `bash` or `python` call. Later layers override matching names. For example, use `await session.bash('echo "$LABEL"', env={"LABEL": "sample"})` in Python or `await session.bash('echo "$LABEL"', { env: { LABEL: "sample" } })` in TypeScript.
+
+A registered Command reads the effective call values from `scope.env`. Host services see session defaults. Changes made by a script remain local to its process and children. Inject only non-secret strings. See the [environment guide](https://bestlyg.github.io/best-sandbox/concepts/environment) for reserved names and examples.
+
 ## Agent tools
 
 Add the integration your application uses. For example, run `uv add 'best-sandbox[langchain]'` or `pnpm add best-sandbox langchain@^1.6.11 @langchain/core@^1.5.4 zod@^4.6.7`. Both tools take a single `code` argument and operate on the same session. The Node package exports native ESM `.mjs` modules with `.d.mts` declarations.

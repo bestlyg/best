@@ -37,6 +37,7 @@ else:
     assert (
         msg["kind"] == "python"
         and msg["code"] == "print(7)"
+        and msg["env"] == {"MODE": "guest"}
         and msg["backend"] == "linux"
     )
     print(json.dumps({"result": {"exitCode": 0, "stdout": "7\n", "stderr": ""}}))

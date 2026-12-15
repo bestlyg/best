@@ -25,6 +25,7 @@ console.log(r.callId, r.stdout.trim())
 
 | 参数 | 直接使用 Session | 框架工具 |
 |---|---|---|
+| [`env`](./environment) | 仅覆盖本次调用，值为字符串 | 由宿主在 Sandbox 或会话中注入，模型不提供此参数 |
 | `timeout` | 默认 30 秒，大于 0 且不超过 3600 秒 | 默认 30 秒，由宿主设置 |
 | `max_output_bytes` / `maxOutputBytes` | 默认 1 MiB，大于 0 且不超过 32 MiB | 默认 65,536 字节 |
 | `call_id` / `callId` | 缺省自动生成，同一会话内不能复用 | DSH Node 与 Pi 透传工具调用 ID |

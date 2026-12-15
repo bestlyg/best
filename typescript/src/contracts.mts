@@ -28,6 +28,8 @@ export class SandboxStorage {
 /** Per-session identity, storage keys and effective policy passed to trusted callbacks. */
 export type SessionScope = Readonly<{
   identity: Required<SandboxIdentity>;
+  /** Trusted call variables in commands and session defaults in services. */
+  env: Readonly<Record<string, string>>;
   sessionId: string;
   executionId: string;
   storage: SandboxStorage;
@@ -70,6 +72,8 @@ export type Tree = Record<string, string | null>;
 /** Protocol v1 request. Trees contain relative file names, Base64 file content and null directory entries. */
 export type Frame = {
   protocol: 1;
+  /** Explicit guest overrides. Missing means no additional variables. */
+  env?: Readonly<Record<string, string>>;
   kind: "bash" | "python";
   code: string;
   timeout: number;

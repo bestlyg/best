@@ -41,6 +41,7 @@ class LocalEnvd(rpc.Process):
         frame = await asyncio.wait_for(self.inputs.get(), 5)
         assert frame["code"] == "input_num" and frame["backend"] == "linux"
         assert frame["commands"] == ["input_num"]
+        assert frame["env"] == {"NUMBER": "21"}
         # Deliberately split a callback frame across two output events.
         yield stdout(b'{"op":"command","name":"input_')
         yield stdout(b'num","args":[]}\n')
@@ -131,7 +132,8 @@ async def run_python(kind, endpoint, missing):
         else E2BSandboxBackend(**opts)
     )
     box = Sandbox.create(
-        backend=backend, commands=[Command("input_num", lambda scope, args: "21")]
+        backend=backend,
+        commands=[Command("input_num", lambda scope, args: scope.env["NUMBER"])],
     )
     try:
         async with box.spawn() as session:
@@ -141,7 +143,9 @@ async def run_python(kind, endpoint, missing):
                 ):
                     await session.bash("input_num")
             else:
-                result = await session.bash("input_num", timeout=10)
+                result = await session.bash(
+                    "input_num", timeout=10, env={"NUMBER": "21"}
+                )
                 assert (result.exit_code, result.stdout, session.instance_id) == (
                     0,
                     "21",

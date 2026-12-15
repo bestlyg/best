@@ -22,7 +22,7 @@ const backend =
     : new E2BSandboxBackend(options);
 const box = Sandbox.create({
   backend,
-  commands: [new Command("input_num", () => "21")],
+  commands: [new Command("input_num", (scope) => scope.env.NUMBER)],
 });
 try {
   const session = await box.spawn();
@@ -33,7 +33,10 @@ try {
         /traffic authentication required/i,
       );
     } else {
-      const reply = await session.bash("input_num", { timeout: 10 });
+      const reply = await session.bash("input_num", {
+        timeout: 10,
+        env: { NUMBER: "21" },
+      });
       assert.equal(reply.exitCode, 0);
       assert.equal(reply.stdout, "21");
       assert.equal(session.instanceId, "fixture-id");

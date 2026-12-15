@@ -10,7 +10,8 @@ Python 和 TypeScript 的内置后端复用同一份 Python 运行时。一次�
 {
   "protocol": 1,
   "kind": "bash",
-  "code": "cat input/value > workspace/result",
+  "code": "cat \"$INPUT_FILE\" > workspace/result",
+  "env": { "INPUT_FILE": "input/value" },
   "trees": { "input": { "value": "NDI=" }, "workspace": {} },
   "writable": ["workspace"],
   "denyWrite": [],
@@ -20,6 +21,8 @@ Python 和 TypeScript 的内置后端复用同一份 Python 运行时。一次�
   "maxOutput": 65536
 }
 ```
+
+`env` 是可选的字符串映射，携带本次调用合并后的[环境变量](./environment)。缺省时没有额外变量。自定义后端应把它交给当前执行的子进程，不能写入宿主全局环境或复用实例的持久配置。命令回调只传名称和参数，宿主从本次调用的上下文读取变量。
 
 `trees` 的第一层键为不带斜线的挂载名。卷内文件名使用相对路径，内容使用 Base64，目录使用 `null`。`live` 指出通过回调访问的卷。`timeout` 单位为秒，`maxOutput` 单位为字节。SDK 保留调用身份和源文件版本，运行时只接收本次任务所需的数据。
 

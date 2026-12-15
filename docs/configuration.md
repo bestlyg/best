@@ -10,6 +10,14 @@
 
 <<< ../contracts/base.toml
 
+## 环境变量
+
+在基础文件或后续受信配置中添加 `[env]` 表。示例中的输入路径要求宿主另行挂载 `/input`。数值也要写成字符串。
+
+<<< ../contracts/env.toml
+
+相同键由后加载的文件覆盖。`config.create`、`spawn` 和单次脚本选项还可以逐层覆盖。管理员的 `requirements.toml` 只用于权限。详见[环境变量与命令回调](./concepts/environment)。
+
 ## 管理员上限
 
 把下列规则单独保存为 `requirements.toml`，由部署方维护。即使应用切换模板，仍然不能修改 `/workspace/managed`。

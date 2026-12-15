@@ -19,7 +19,9 @@ try {
   const s = await box.spawn({ sessionId: "first", executionId: "one" });
   try {
     assert.equal(s.instanceId, undefined);
-    const first = await s.bash("cat input/value > workspace/x");
+    const first = await s.bash('cat "$PROBE_INPUT" > workspace/x', {
+      env: { PROBE_INPUT: "input/value" },
+    });
     assert.equal(first.exitCode, 0, first.stderr);
     const second = await s.python("print(2*int(open('workspace/x').read()))");
     assert.equal(second.exitCode, 0, second.stderr);

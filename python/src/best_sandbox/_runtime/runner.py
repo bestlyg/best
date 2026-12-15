@@ -5,6 +5,7 @@ import contextlib
 import errno
 import json
 import os
+import re
 import selectors
 import shutil
 import signal
@@ -16,10 +17,56 @@ import tempfile
 import threading
 import time
 import uuid
+from collections.abc import Mapping
 from pathlib import Path
 
 BUDGET = 32 * 1024 * 1024
 LOCK = threading.Lock()
+
+
+# Also used by the Python SDK. The worker must remain a standalone script.
+_RESERVED = {
+    "PATH",
+    "HOME",
+    "TMPDIR",
+    "LANG",
+    "ENV",
+    "BASH_ENV",
+    "BASHOPTS",
+    "SHELLOPTS",
+    "IFS",
+    "CDPATH",
+    "GLOBIGNORE",
+    "PWD",
+    "OLDPWD",
+    "SHLVL",
+    "_",
+}
+_PREFIXES = ("BEST_SANDBOX_", "LD_", "DYLD_", "PYTHON")
+
+
+def guest_env(*layers):
+    """Validate every layer and copy the effective guest variables, never the host environment."""
+    merged = {}
+    for layer in layers:
+        if not isinstance(layer, Mapping):
+            raise TypeError("Expected an environment mapping")
+        for key, value in layer.items():
+            if (
+                not isinstance(key, str)
+                or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", key)
+                or key in _RESERVED
+                or key.startswith(_PREFIXES)
+            ):
+                raise ValueError("Invalid or reserved environment variable name")
+            if not isinstance(value, str) or "\0" in value:
+                raise ValueError("Expected an environment string without NUL")
+            if re.search(r"[\ud800-\udfff]", value):
+                raise ValueError("Invalid Unicode in environment variable")
+            merged[key] = value
+    if sum(len(k) + len(v.encode("utf-8")) + 2 for k, v in merged.items()) > 65536:
+        raise ValueError("Guest environment exceeds 64 KiB")
+    return merged
 
 
 def send(data):
@@ -61,8 +108,8 @@ def listen(server):
             try:
                 name, args = json.loads(c.makefile("rb").read(262145))
                 response = request("command", name=name, args=args)
-            except Exception:
-                response = dict(stdout="", stderr="Command failed\n", exitCode=1)
+            except (OSError, ValueError, TypeError, KeyError, RecursionError):
+                response = {"stdout": "", "stderr": "Command failed\n", "exitCode": 1}
             with contextlib.suppress(OSError):
                 c.sendall(json.dumps(response).encode())
 
@@ -87,13 +134,13 @@ def live(name, path, writable):
         def getattr(self, p, fh=None):
             info = self.call("stat", p) if p != "/" else {"dir": True}
             mode = stat.S_IFDIR | 0o555 if info.get("dir") else stat.S_IFREG | 0o444
-            return dict(
-                st_mode=mode | (0o222 if writable else 0),
-                st_size=info.get("size") or 0,
-                st_nlink=1,
-                st_uid=os.getuid(),
-                st_gid=os.getgid(),
-            )
+            return {
+                "st_mode": mode | (0o222 if writable else 0),
+                "st_size": info.get("size") or 0,
+                "st_nlink": 1,
+                "st_uid": os.getuid(),
+                "st_gid": os.getgid(),
+            }
 
         def readdir(self, p, fh):
             return [".", ".."] + [x.rstrip("/") for x in self.call("list", p)]
@@ -203,7 +250,7 @@ def seatbelt(view, tmp, commands, writable, denied):
     return ["/usr/bin/sandbox-exec", "-p", "\n".join(program)]
 
 
-def linux(view, commands, writable):
+def linux(view, commands, writable, variables):
     argv = [
         "bwrap",
         "--unshare-all",
@@ -231,6 +278,8 @@ def linux(view, commands, writable):
         argv += ["--bind" if p.name in writable else "--ro-bind", str(p), "/" + p.name]
     if commands:
         argv += ["--ro-bind", str(commands), "/run/best/bin"]
+    for key, value in variables.items():
+        argv += ["--setenv", key, value]
     return argv + ["--remount-ro", "/", "--chdir", "/", "--"]
 
 
@@ -275,12 +324,12 @@ def run(argv, cwd, env, code, limit, deadline):
         with contextlib.suppress(ProcessLookupError):
             os.killpg(proc.pid, signal.SIGKILL)
         proc.wait()
-    return dict(
-        stdout=buffers[0].decode(errors="replace"),
-        stderr=buffers[1].decode(errors="replace"),
-        exitCode=status,
-        timedOut=status == 124,
-    )
+    return {
+        "stdout": buffers[0].decode(errors="replace"),
+        "stderr": buffers[1].decode(errors="replace"),
+        "exitCode": status,
+        "timedOut": status == 124,
+    }
 
 
 def collect(root):
@@ -321,6 +370,7 @@ def execute(cfg):
     if cfg["protocol"] != 1:
         raise ValueError("Incompatible runtime")
     kind = cfg["backend"]
+    variables = guest_env(cfg.get("env", {}))
     deadline = time.monotonic() + cfg["timeout"]
     docker_name = "best-" + uuid.uuid4().hex
     with contextlib.ExitStack() as stack:
@@ -393,9 +443,16 @@ def execute(cfg):
             )
             if py:
                 exe[0] = str(Path(sys.executable).resolve())
+            # Pass literals to the guest, never through shell expansion or the host launcher's environment.
+            if variables:
+                exe = [
+                    "/usr/bin/env",
+                    *(f"{k}={v}" for k, v in variables.items()),
+                    *exe,
+                ]
             argv = seatbelt(view, tmp, commands, writable, cfg["denyWrite"]) + exe
         elif kind == "linux":
-            argv = linux(view, commands, writable) + exe
+            argv = linux(view, commands, writable, variables) + exe
         elif kind == "docker":
             argv = [
                 "docker",
@@ -418,6 +475,8 @@ def execute(cfg):
                 "-e",
                 "BEST_SANDBOX_WORKSPACE=/workspace",
             ]
+            for key, value in variables.items():
+                argv += ["--env", f"{key}={value}"]
             for p in view.iterdir():
                 if p.name in writable:
                     for x in [p, *p.rglob("*")]:
@@ -450,6 +509,7 @@ def execute(cfg):
                         ["docker", "rm", "-f", docker_name],
                         stdout=subprocess.DEVNULL,
                         stderr=subprocess.DEVNULL,
+                        check=False,
                         timeout=10,
                     )
         result["trees"] = (
@@ -472,4 +532,4 @@ if __name__ == "__main__":
         )
     except Exception as e:
         print(type(e).__name__ + ": " + str(e)[:200], file=sys.stderr)
-        sys.exit(1)
+        raise SystemExit(1) from e

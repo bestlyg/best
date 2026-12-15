@@ -164,6 +164,7 @@ try {
       ["DeepSeek", "agents/dsh"],
       ["Pi Agent", "agents/piagent"],
       ["SandboxStorage", "concepts/storage"],
+      ["环境变量", "concepts/environment"],
       ["attachSandboxTools", "api/typescript"],
       ["temporary_workspace", "api/python"],
       ["取消调用", "concepts/cancellation"],

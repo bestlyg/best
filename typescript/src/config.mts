@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { isAbsolute } from "node:path";
 import { parse } from "smol-toml";
+import { environment } from "./environment.mjs";
 import { Sandbox, type SandboxOptions } from "./core.mjs";
 import { SandboxPermissions } from "./policy.mjs";
 import type { SandboxBackend, Services } from "./contracts.mjs";
@@ -46,9 +47,11 @@ function policy(v: Table) {
 export class SandboxConfig {
   private profiles = new Map<string | undefined, SandboxPermissions>();
   private config: Table;
+  private readonly env: Readonly<Record<string, string>>;
   private name?: string;
   constructor(data: Table, requirements?: Table) {
-    keys(data, ["backend", "permissions", "default_permissions"]);
+    keys(data, ["backend", "permissions", "default_permissions", "env"]);
+    this.env = environment(data.env);
     this.config = data.backend ?? {};
     this.name = data.default_permissions;
     const profiles = data.permissions ?? {};
@@ -78,6 +81,8 @@ export class SandboxConfig {
     if (!paths.length) throw Error("Expected configuration files");
     for (const [i, path] of paths.entries()) {
       const layer = parse(await readFile(path, "utf8"));
+      if (Object.hasOwn(layer, "env"))
+        environment(layer.env as Record<string, string>);
       if (i && Object.hasOwn(layer, "backend"))
         throw Error("Only first layer may specify a backend");
       data = merge(data, layer);
@@ -190,6 +195,7 @@ export class SandboxConfig {
     const { profile, ...opts } = options;
     return Sandbox.create<T>({
       ...opts,
+      env: environment(this.env, opts.env),
       backend: await this.backend(),
       permissions: this.permissions(profile),
     });

@@ -20,7 +20,9 @@ async def main():
     try:
         async with box.spawn(session_id="first", execution_id="one") as s:
             assert s.instance_id is None
-            r = await s.bash("cat input/value > workspace/x")
+            r = await s.bash(
+                'cat "$PROBE_INPUT" > workspace/x', env={"PROBE_INPUT": "input/value"}
+            )
             if r.exit_code:
                 raise RuntimeError(r.stderr)
             result = await s.python("print(2*int(open('workspace/x').read()))")

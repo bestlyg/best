@@ -15,6 +15,12 @@ declare const model: BaseChatModel;
 const box = Sandbox.create({ services: { double: (_, x: number) => 2 * x } });
 const s = await box.spawn({ sessionId: "job", executionId: "first" });
 const key: string = s.scope.identity.key;
+const task: string | undefined = s.scope.env.TASK;
+await s.bash('echo "$TASK"', { env: { TASK: "compile" } });
+// @ts-expect-error Host callbacks have read-only access.
+s.scope.env.TASK = "override";
+// @ts-expect-error Process environments contain string values.
+await s.python("print(1)", { env: { NUMBER: 1 } });
 const version: number = s.scope.identity.version;
 const path: string = s.scope.storage.session;
 Sandbox.create({ identity: "build" });

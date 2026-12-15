@@ -46,21 +46,29 @@ asyncio.run(main())
 
 ### Sandbox {#sandbox}
 
+`create` 和 `spawn` 都接受 [`env`](../concepts/environment) 字符串映射。配置文件中的默认值可被 Sandbox、会话和单次执行按名称依次覆盖。`box.env` 保存当前 Sandbox 的只读默认值。
+
 一组共享配置和一个隔离键对应一个 [Sandbox](../concepts/sandbox)。先调用 `Sandbox.create` 注册能力，再用 `spawn` 打开会话。`list` 和 `get` 返回元数据快照，使用会话对象操作文件。先关闭所有会话，最后关闭 Sandbox，释放后端保留的实例。
 
 `create` 接受下列构造器中的关键字。`spawn` 返回异步上下文管理器，使用 `async with`。`defer_compute=False` 会在进入上下文时打开后端。`get` 找不到活动会话时返回 `None`。
 
 <!-- api:Sandbox -->
 
-类 · `from best_sandbox import Sandbox` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L210)
+类 · `from best_sandbox import Sandbox` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L214)
 
-实例属性包括 `backend`、`commands`、`identity`、`logger`、`mounts`、`permissions`、`services`。
+实例属性包括 `backend`、`commands`、`env`、`identity`、`logger`、`mounts`、`permissions`、`services`。
 
 ```python
 class Sandbox:
     """Own the backend and shared capabilities for one identity. Close after all sessions have ended."""
     @classmethod
-    def create(cls, *, identity: SandboxIdentity | str | None = None, **kwargs):
+    def create(
+        cls,
+        *,
+        identity: SandboxIdentity | str | None = None,
+        env: Mapping[str, str] | None = None,
+        **kwargs,
+    ):
         """Configure shared defaults without starting a worker or allocating a virtual machine."""
         ...
 
@@ -68,6 +76,7 @@ class Sandbox:
         self,
         *,
         identity: SandboxIdentity | str | None = None,
+        env: Mapping[str, str] | None = None,
         backend=None,
         mounts=(),
         commands=(),
@@ -92,6 +101,7 @@ class Sandbox:
         session_id: str | None = None,
         *,
         execution_id: str | None = None,
+        env: Mapping[str, str] | None = None,
         mounts=(),
         commands=(),
         services=None,
@@ -117,7 +127,7 @@ class Sandbox:
 
 | 方法 | 返回值和注意事项 |
 |---|---|
-| `bash`、`python` | `await` 后得到 [SandboxResult](#sandboxresult)。关键字 `timeout=30` 按秒计，`max_output_bytes=1048576` 按字节计，`call_id` 在同一会话内必须唯一 |
+| `bash`、`python` | `await` 后得到 [SandboxResult](#sandboxresult)。关键字 `timeout=30` 按秒计，`max_output_bytes=1048576` 按字节计，`call_id` 在同一会话内必须唯一，`env` 只影响本次执行 |
 | `inspect`、`cancel` | 前者同步返回状态字典。后者异步返回布尔值，原任务可能抛出 `asyncio.CancelledError`。参见[取消示例](../concepts/cancellation) |
 | `listdir`、`read_file`、`download` | 分别返回子项列表、UTF-8 字符串、字节串。超出 `max_bytes` 时拒绝读取 |
 | `write_file`、`upload` | 写文本或字节，返回卷提交后的版本。`exclusive=True` 仅允许新建 |
@@ -127,7 +137,7 @@ class Sandbox:
 
 <!-- api:SandboxSession -->
 
-类 · `from best_sandbox import SandboxSession` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L316)
+类 · `from best_sandbox import SandboxSession` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L330)
 
 实例属性包括 `commands`、`mounts`、`owner`、`scope`、`services`。
 
@@ -182,11 +192,11 @@ class SandboxSession:
         """Build an in-memory ZIP of the visible workspace."""
         ...
 
-    async def bash(self, code, **kwargs):
+    async def bash(self, code, *, env: Mapping[str, str] | None = None, **kwargs):
         """Run Bash with a timeout in seconds. Inspect the returned exit status even when the call resolves."""
         ...
 
-    async def python(self, code, **kwargs):
+    async def python(self, code, *, env: Mapping[str, str] | None = None, **kwargs):
         """Run a fresh Python interpreter. Files persist across commands in this session, interpreter globals do not."""
         ...
 
@@ -207,7 +217,7 @@ class SandboxSession:
 
 <!-- api:SandboxResult -->
 
-类 · `from best_sandbox import SandboxResult` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L172)
+类 · `from best_sandbox import SandboxResult` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L176)
 
 ```python
 @dataclass(frozen=True)
@@ -279,6 +289,8 @@ class SandboxStorage:
 
 ### SessionScope {#sessionscope}
 
+[环境变量](../concepts/environment)通过只读的 `scope.env` 提供。命令回调读取当前调用的有效值，宿主服务读取会话默认值。脚本内的 `export` 不会回写宿主。
+
 传给宿主回调和后端的[上下文](../concepts/scope)。`identity` 提供隔离键与版本，`storage` 提供存储键，`permissions` 提供本次有效策略。逻辑会话编号可跨运行复用，每次打开都会生成新的 `sandboxId`。
 
 <!-- api:SessionScope -->
@@ -288,12 +300,13 @@ class SandboxStorage:
 ```python
 @dataclass(frozen=True)
 class SessionScope:
-    """Per-session identity, storage keys and effective policy passed to trusted callbacks."""
+    """Trusted context. Commands see the effective call environment, services see session defaults."""
     identity: SandboxIdentity
     session_id: str
     execution_id: str
     permissions: SandboxPermissions
     sandbox_id: str = field(default_factory=_id)
+    env: Mapping[str, str] = field(default_factory=dict, repr=False, hash=False)
 
     @property
     def storage(self):
@@ -311,7 +324,7 @@ class SessionScope:
 
 <!-- api:SandboxConfig -->
 
-类 · `from best_sandbox import SandboxConfig` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/config.py#L95)
+类 · `from best_sandbox import SandboxConfig` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/config.py#L104)
 
 实例属性包括 `backend`。
 
@@ -328,7 +341,7 @@ class SandboxConfig:
 
     def permissions(self, profile=None): ...
 
-    def create(self, *, profile=None, **kwargs): ...
+    def create(self, *, profile=None, env: Mapping[str, str] | None = None, **kwargs): ...
 ```
 
 <!-- /api -->
@@ -339,7 +352,7 @@ class SandboxConfig:
 
 <!-- api:SandboxPermissions -->
 
-类 · `from best_sandbox import SandboxPermissions` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/config.py#L27)
+类 · `from best_sandbox import SandboxPermissions` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/config.py#L36)
 
 ```python
 @dataclass(frozen=True)
@@ -368,7 +381,7 @@ class SandboxPermissions:
 
 <!-- api:Command -->
 
-类 · `from best_sandbox import Command` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L147)
+类 · `from best_sandbox import Command` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L151)
 
 ```python
 @dataclass(frozen=True)
@@ -386,7 +399,7 @@ class Command:
 
 <!-- api:CommandResult -->
 
-类 · `from best_sandbox import CommandResult` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L163)
+类 · `from best_sandbox import CommandResult` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L167)
 
 ```python
 @dataclass(frozen=True)
@@ -405,7 +418,7 @@ class CommandResult:
 
 <!-- api:Observer -->
 
-类 · `from best_sandbox import Observer` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L179)
+类 · `from best_sandbox import Observer` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L183)
 
 ```python
 class Observer(Protocol):
@@ -421,7 +434,7 @@ class Observer(Protocol):
 
 <!-- api:Logger -->
 
-类 · `from best_sandbox import Logger` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L185)
+类 · `from best_sandbox import Logger` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L189)
 
 ```python
 class Logger(Protocol):

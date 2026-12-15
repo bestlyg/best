@@ -70,6 +70,7 @@ report-1
 
 | 希望实现 | 下一步 |
 |---|---|
+| 把文件路径和任务参数传给脚本 | [环境变量](./concepts/environment) |
 | 下载单个文件 | [文件操作](./concepts/files) |
 | 打包本次任务产物 | [工作区归档](./concepts/archive) |
 | 在后续会话继续编辑 | [替换工作区](./concepts/workspace)和[目录卷](./volumes/directory) |

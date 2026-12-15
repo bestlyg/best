@@ -1,10 +1,19 @@
 from __future__ import annotations
 
 import tomllib
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from types import MappingProxyType
 
+from ._runtime.runner import guest_env
 from .volumes import check
+
+
+def _environment(*layers: Mapping[str, str] | None) -> Mapping[str, str]:
+    return MappingProxyType(
+        guest_env(*(layer for layer in layers if layer is not None))
+    )
 
 
 def _keys(config, allowed):
@@ -96,7 +105,8 @@ class SandboxConfig:
     """Load trusted TOML layers and intersect the selected permission profile with administrator limits."""
 
     def __init__(self, data, requirements=None):
-        _keys(data, ["default_permissions", "permissions", "backend"])
+        _keys(data, ["default_permissions", "permissions", "backend", "env"])
+        self._env = _environment(data.get("env"))
         self.backend = data.get("backend", {})
         self._default = data.get("default_permissions")
         self._profiles = {}
@@ -128,6 +138,8 @@ class SandboxConfig:
         for i, path in enumerate(paths):
             with Path(path).open("rb") as stream:
                 layer = tomllib.load(stream)
+            if "env" in layer:
+                guest_env(layer["env"])
             if i and "backend" in layer:
                 raise PermissionError("Only the first file selects a backend")
             merged = _merge(merged, layer)
@@ -146,11 +158,12 @@ class SandboxConfig:
             raise ValueError("Unknown permission profile")
         return self._profiles[key]
 
-    def create(self, *, profile=None, **kwargs):
+    def create(self, *, profile=None, env: Mapping[str, str] | None = None, **kwargs):
         from .backends import backend_from_config
         from .core import Sandbox
 
         return Sandbox.create(
+            env=_environment(self._env, env),
             backend=backend_from_config(self.backend),
             permissions=self.permissions(profile),
             **kwargs,

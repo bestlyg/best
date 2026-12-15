@@ -257,7 +257,9 @@ for (const mode of ["docker", "fuse"])
         mounts: [new b.Mount("/source", new b.MemoryVolume({ file: "123" }))],
       }).spawn();
       t.after(() => s.close());
-      const r = await s.bash("cat source/file > workspace/x");
+      const r = await s.bash('cat "$SOURCE" > workspace/x', {
+        env: { SOURCE: "source/file" },
+      });
       assert.equal(r.exitCode, 0, r.stderr);
       assert.equal(await s.readFile("/workspace/x"), "123");
     },
@@ -266,7 +268,8 @@ for (const cube of [true, false])
   test(
     "cloud protocol and identity pooling " + (cube ? "cube" : "e2b"),
     async () => {
-      const actions = [];
+      const actions = [],
+        received = [];
       const config = {
         apiKey: "fixture",
         template: "guest",
@@ -287,6 +290,7 @@ for (const cube of [true, false])
                 return {
                   async sendStdin(line) {
                     assert.equal(JSON.parse(line).backend, "linux");
+                    received.push(JSON.parse(line).env);
                   },
                   async wait() {
                     await opts.onStdout(
@@ -316,11 +320,13 @@ for (const cube of [true, false])
         const box = b.Sandbox.create({ backend, identity });
         const s = await box.spawn({ sessionId: "job" });
         assert.equal(s.instanceId, undefined);
-        assert.equal((await s.bash("echo ok")).stdout, "ok");
+        const env = received.length === 0 ? { FIRST: "yes" } : {};
+        assert.equal((await s.bash("echo ok", { env })).stdout, "ok");
         assert.equal(s.instanceId, "vm");
         await s.close();
       }
       await backend.close();
+      assert.deepEqual(received, [{ FIRST: "yes" }, {}, {}, {}]);
       assert.deepEqual(actions, [
         "allocate",
         "allocate",
@@ -342,7 +348,10 @@ for (const kind of ["agentenv", "microvm"])
         ? new b.AgentEnvBackend("example", cli)
         : new b.MicroVMBackend("vm.example", { ssh: cli });
     const s = await b.Sandbox.create({ backend }).spawn();
-    assert.equal((await s.python("print(7)")).stdout, "7\n");
+    assert.equal(
+      (await s.python("print(7)", { env: { MODE: "guest" } })).stdout,
+      "7\n",
+    );
     await s.close();
     assert.ok(await stat(join(dir, "ok")));
   });

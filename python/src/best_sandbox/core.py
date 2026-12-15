@@ -10,13 +10,13 @@ import json
 import re
 import time
 import zipfile
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass, field, replace
 from typing import Protocol
 from uuid import uuid4
 
-from .config import SandboxPermissions
+from .config import SandboxPermissions, _environment
 from .volumes import (
     LIMIT,
     DirectoryVolume,
@@ -100,13 +100,17 @@ class SandboxStorage:
 
 @dataclass(frozen=True)
 class SessionScope:
-    """Per-session identity, storage keys and effective policy passed to trusted callbacks."""
+    """Trusted context. Commands see the effective call environment, services see session defaults."""
 
     identity: SandboxIdentity
     session_id: str
     execution_id: str
     permissions: SandboxPermissions
     sandbox_id: str = field(default_factory=_id)
+    env: Mapping[str, str] = field(default_factory=dict, repr=False, hash=False)
+
+    def __post_init__(self):
+        object.__setattr__(self, "env", _environment(self.env))
 
     @property
     def storage(self):
@@ -211,14 +215,21 @@ class Sandbox:
     """Own the backend and shared capabilities for one identity. Close after all sessions have ended."""
 
     @classmethod
-    def create(cls, *, identity: SandboxIdentity | str | None = None, **kwargs):
+    def create(
+        cls,
+        *,
+        identity: SandboxIdentity | str | None = None,
+        env: Mapping[str, str] | None = None,
+        **kwargs,
+    ):
         """Configure shared defaults without starting a worker or allocating a virtual machine."""
-        return cls(identity=identity, **kwargs)
+        return cls(identity=identity, env=env, **kwargs)
 
     def __init__(
         self,
         *,
         identity: SandboxIdentity | str | None = None,
+        env: Mapping[str, str] | None = None,
         backend=None,
         mounts=(),
         commands=(),
@@ -231,6 +242,7 @@ class Sandbox:
         from .backends import local_backend
 
         self.identity = SandboxIdentity() if identity is None else _identity(identity)
+        self.env = _environment(env)
         self.backend = backend or local_backend()
         self.permissions = permissions or SandboxPermissions()
         self.mounts = tuple(mounts)
@@ -270,6 +282,7 @@ class Sandbox:
         session_id: str | None = None,
         *,
         execution_id: str | None = None,
+        env: Mapping[str, str] | None = None,
         mounts=(),
         commands=(),
         services=None,
@@ -285,6 +298,7 @@ class Sandbox:
             _id() if session_id is None else _valid(session_id),
             _id() if execution_id is None else _valid(execution_id),
             self.permissions.intersect(permissions),
+            env=_environment(self.env, env),
         )
         session = SandboxSession(
             self,
@@ -465,7 +479,7 @@ class SandboxSession:
             raise PermissionError("Unknown service")
         return await _value(self.services[name](self.scope, input))
 
-    async def _dispatch(self, frame):
+    async def _dispatch(self, frame, scope):
         """Resolve runtime callbacks against the current session only."""
         if frame.get("op") == "command":
             name, args = frame["name"], frame["args"]
@@ -476,7 +490,7 @@ class SandboxSession:
                 or not all(isinstance(a, str) and len(a) <= 8192 for a in args)
             ):
                 raise PermissionError("Invalid command")
-            r = await _value(self.commands[name](self.scope, tuple(args)))
+            r = await _value(self.commands[name](scope, tuple(args)))
             if isinstance(r, str):
                 r = CommandResult(r)
             return {"stdout": r.stdout, "stderr": r.stderr, "exitCode": r.exit_code}
@@ -615,7 +629,7 @@ class SandboxSession:
             else:
                 await v.commit(p, data, version=version)
 
-    async def _execute(self, kind, code, timeout, max_output_bytes):
+    async def _execute(self, kind, code, timeout, max_output_bytes, scope):
         """Keep private workspaces staged. Only eligible service volumes can stream through FUSE."""
         backend = self.owner.backend
         self._live = set()
@@ -643,6 +657,7 @@ class SandboxSession:
         r = await handle.run(
             {
                 "protocol": 1,
+                "env": dict(scope.env),
                 "kind": kind,
                 "code": code,
                 "timeout": timeout,
@@ -655,7 +670,7 @@ class SandboxSession:
                     self.scope.permissions.deny_write + self.scope.permissions.deny_read
                 ),
             },
-            self._dispatch,
+            lambda frame: self._dispatch(frame, scope),
         )
         if r["exitCode"] == 0:
             await self._publish(r.get("trees", {}), original)
@@ -667,10 +682,22 @@ class SandboxSession:
         )
 
     async def _run(
-        self, kind, code, *, timeout=30, max_output_bytes=1048576, call_id=None
+        self,
+        kind,
+        code,
+        *,
+        timeout=30,
+        max_output_bytes=1048576,
+        call_id=None,
+        env=None,
     ):
         """Serialize commands per session. The execution timeout excludes time spent waiting in the queue."""
         self._ensure()
+        scope = (
+            self.scope
+            if env is None
+            else replace(self.scope, env=_environment(self.scope.env, env))
+        )
         key = _id() if call_id is None else _valid(call_id)
         if (
             key in self._states
@@ -685,7 +712,9 @@ class SandboxSession:
                 self._ensure()
                 self._states[key] = "running"
                 async with asyncio.timeout(timeout):
-                    return await self._execute(kind, code, timeout, max_output_bytes)
+                    return await self._execute(
+                        kind, code, timeout, max_output_bytes, scope
+                    )
 
         started = time.monotonic()
         self._jobs[key] = asyncio.create_task(run())
@@ -719,13 +748,13 @@ class SandboxSession:
                 status=self._states[key],
             )
 
-    async def bash(self, code, **kwargs):
+    async def bash(self, code, *, env: Mapping[str, str] | None = None, **kwargs):
         """Run Bash with a timeout in seconds. Inspect the returned exit status even when the call resolves."""
-        return await self._run("bash", code, **kwargs)
+        return await self._run("bash", code, env=env, **kwargs)
 
-    async def python(self, code, **kwargs):
+    async def python(self, code, *, env: Mapping[str, str] | None = None, **kwargs):
         """Run a fresh Python interpreter. Files persist across commands in this session, interpreter globals do not."""
-        return await self._run("python", code, **kwargs)
+        return await self._run("python", code, env=env, **kwargs)
 
     async def cancel(self, call_id):
         """Request cancellation by call ID. Return false when that call is no longer pending."""

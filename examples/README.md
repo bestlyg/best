@@ -13,6 +13,7 @@ Use uv and the pnpm version in the root manifest. Run all commands from the repo
 | Example | Python | Node ESM | Expect |
 |---|---|---|---|
 | Quickstart | `uv run --locked python examples/quickstart.py` | `pnpm exec node examples/quickstart.mjs` | report-1, 10 |
+| Environment and command scope | `uv run --locked python examples/environment.py` | `pnpm exec node examples/environment.mjs` | once, 42, once, session |
 | Backend probe | `uv run --locked python examples/probe.py contracts/base.toml` | `pnpm exec node examples/probe.mjs contracts/base.toml` | local backend and ok |
 | LangChain middleware | `uv run --locked python examples/langchain/middleware.py` | `pnpm exec node examples/langchain/middleware.mjs` | 42 |
 | LangChain tools | `uv run --locked python examples/langchain/main.py` | `pnpm exec node examples/langchain/main.mjs` | 42 |

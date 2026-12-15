@@ -34,6 +34,7 @@ const sidebar: DefaultTheme.SidebarItem[] = [
       { text: "Identity · 隔离键", link: "/concepts/identity" },
       { text: "Session · 会话", link: "/concepts/session" },
       { text: "Scope · 调用上下文", link: "/concepts/scope" },
+      { text: "Env · 环境变量", link: "/concepts/environment" },
       { text: "执行脚本", link: "/concepts/execution" },
       { text: "取消调用", link: "/concepts/cancellation" },
       { text: "Storage · 存储键", link: "/concepts/storage" },

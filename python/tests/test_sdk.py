@@ -217,7 +217,7 @@ async def test_optional(mode):
     async with b.Sandbox.create(
         backend=backend, mounts=[b.Mount("/source", b.MemoryVolume({"file": "123"}))]
     ).spawn() as s:
-        r = await s.bash("cat source/file > workspace/x")
+        r = await s.bash('cat "$SOURCE" > workspace/x', env={"SOURCE": "source/file"})
         assert r.exit_code == 0, r
         assert await s.read_file("/workspace/x") == "123"
 
@@ -225,6 +225,7 @@ async def test_optional(mode):
 @pytest.mark.parametrize("cube", [True, False])
 async def test_cloud_protocol(cube):
     history = []
+    received = []
 
     class FakeVM:
         sandbox_id = "instance"
@@ -243,6 +244,7 @@ async def test_cloud_protocol(cube):
 
         async def send_stdin(self, data):
             assert json.loads(data)["backend"] == "linux"
+            received.append(json.loads(data)["env"])
 
         async def wait(self):
             await self.receive('{"result":{"exitCode":0,"stdout":"remote"}}\n')
@@ -277,9 +279,11 @@ async def test_cloud_protocol(cube):
         box = b.Sandbox.create(backend=backend, identity=identity)
         async with box.spawn(session_id="job") as s:
             assert s.instance_id is None
-            assert (await s.bash("echo remote")).stdout == "remote"
+            env = {"FIRST": "yes"} if not received else {}
+            assert (await s.bash("echo remote", env=env)).stdout == "remote"
             assert s.instance_id == "instance"
     await backend.close()
+    assert received == [{"FIRST": "yes"}, {}, {}, {}]
     assert history == ["allocate"] * 3 + ["kill"] * 3
 
 
@@ -294,7 +298,7 @@ async def test_remote_cli(kind, tmp_path):
         else b.AgentEnvBackend("example", cli=str(cli))
     )
     async with b.Sandbox.create(backend=backend).spawn() as session:
-        assert (await session.python("print(7)")).stdout == "7\n"
+        assert (await session.python("print(7)", env={"MODE": "guest"})).stdout == "7\n"
     assert (tmp_path / "ok").exists()
 
 

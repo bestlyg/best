@@ -43,16 +43,19 @@ try {
 
 ### Sandbox {#sandbox}
 
+`create` 和 `spawn` 都接受 [`env`](../concepts/environment) 字符串映射。配置文件中的默认值可被 Sandbox、会话和单次执行按名称依次覆盖。`box.env` 保存当前 Sandbox 的只读默认值。
+
 一组共享配置和一个隔离键对应一个 [Sandbox](../concepts/sandbox)。先调用 `Sandbox.create` 注册能力，再用 `spawn` 打开会话。`list` 和 `get` 返回元数据快照，使用会话对象操作文件。先关闭所有会话，最后关闭 Sandbox，释放后端保留的实例。 `get` 找不到会话时返回 `undefined`。构造器为私有，支持 `await using` 自动释放。
 
 <!-- api:Sandbox -->
 
-类 · `import { Sandbox } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L72)
+类 · `import { Sandbox } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L77)
 
 ```ts
 /** Own the backend and shared capabilities for one identity. Close after all sessions have ended. */
 export declare class Sandbox<T extends Services = Services> {
   readonly identity: Required<SandboxIdentity>;
+  readonly env: Readonly<Record<string, string>>;
   readonly backend: SandboxBackend;
   private constructor();
   /** Configure shared defaults without starting a worker or allocating a virtual machine. */
@@ -97,7 +100,7 @@ export declare class Sandbox<T extends Services = Services> {
 
 <!-- api:SandboxOptions -->
 
-类型 · `import type { SandboxOptions } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L40)
+类型 · `import type { SandboxOptions } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L43)
 
 ```ts
 /** Trusted identity, shared mounts and instrumentation for one isolation key. */
@@ -118,7 +121,7 @@ export type SandboxOptions<T extends Services = Services> = Shared<T> & {
 
 <!-- api:SpawnOptions -->
 
-类型 · `import type { SpawnOptions } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L48)
+类型 · `import type { SpawnOptions } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L51)
 
 ```ts
 /** Additional capabilities and restrictions scoped to a single execution session. */
@@ -149,7 +152,7 @@ export type SpawnOptions<T extends Services = Services> = Shared<T> & {
 
 <!-- api:SandboxSession -->
 
-类 · `import { SandboxSession } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L162)
+类 · `import { SandboxSession } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L170)
 
 ```ts
 /** A private workspace and a serial queue of executions. Host file and service calls can run independently. */
@@ -227,7 +230,7 @@ export declare class SandboxSession<T extends Services = Services> {
 
 <!-- api:SandboxResult -->
 
-类型 · `import type { SandboxResult } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L44)
+类型 · `import type { SandboxResult } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L46)
 
 ```ts
 /** Execution output with the session-local call ID and a separate timeout flag. */
@@ -287,6 +290,8 @@ export declare class SandboxStorage {
 
 ### SessionScope {#sessionscope}
 
+[环境变量](../concepts/environment)通过只读的 `scope.env` 提供。命令回调读取当前调用的有效值，宿主服务读取会话默认值。脚本内的 `export` 不会回写宿主。
+
 传给宿主回调和后端的[上下文](../concepts/scope)。`identity` 提供隔离键与版本，`storage` 提供存储键，`permissions` 提供本次有效策略。逻辑会话编号可跨运行复用，每次打开都会生成新的 `sandboxId`。
 
 <!-- api:SessionScope -->
@@ -297,6 +302,8 @@ export declare class SandboxStorage {
 /** Per-session identity, storage keys and effective policy passed to trusted callbacks. */
 export type SessionScope = Readonly<{
   identity: Required<SandboxIdentity>;
+  /** Trusted call variables in commands and session defaults in services. */
+  env: Readonly<Record<string, string>>;
   sessionId: string;
   executionId: string;
   storage: SandboxStorage;
@@ -344,7 +351,7 @@ export declare function valid(s: string): string;
 
 <!-- api:SandboxConfig -->
 
-类 · `import { SandboxConfig } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/config.mts#L46)
+类 · `import { SandboxConfig } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/config.mts#L47)
 
 ```ts
 /** Load trusted TOML layers and intersect the selected permission profile with administrator limits. */
@@ -424,7 +431,7 @@ export declare class SandboxPermissions {
 
 <!-- api:Command -->
 
-类 · `import { Command } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L49)
+类 · `import { Command } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L51)
 
 ```ts
 /** Expose a named host callback to scripts. Treat every argument as untrusted input. */
@@ -452,7 +459,7 @@ export declare class Command {
 
 <!-- api:CommandResult -->
 
-类型 · `import type { CommandResult } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L38)
+类型 · `import type { CommandResult } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L40)
 
 ```ts
 /** Output of a host command. A nonzero exit status indicates a command failure. */
@@ -471,7 +478,7 @@ export type CommandResult = {
 
 <!-- api:Services -->
 
-类型 · `import type { Services } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L68)
+类型 · `import type { Services } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L70)
 
 ```ts
 /** Host-only functions callable through the session API. Script access requires an explicit Command. */
@@ -489,7 +496,7 @@ export type Services = Record<
 
 <!-- api:Observer -->
 
-接口 · `import type { Observer } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L105)
+接口 · `import type { Observer } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L109)
 
 ```ts
 /** Receive lifecycle metadata synchronously. Enqueue slow telemetry outside the execution path. */
@@ -506,7 +513,7 @@ export interface Observer {
 
 <!-- api:Logger -->
 
-接口 · `import type { Logger } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L109)
+接口 · `import type { Logger } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L113)
 
 ```ts
 /** Accept a JSON event string. Do not put secrets in application-supplied IDs. */
@@ -857,7 +864,7 @@ export declare function digest(data: Uint8Array): Promise<string>;
 
 <!-- api:Tree -->
 
-类型 · `import type { Tree } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L69)
+类型 · `import type { Tree } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L71)
 
 ```ts
 export type Tree = Record<string, string | null>;
@@ -871,12 +878,14 @@ export type Tree = Record<string, string | null>;
 
 <!-- api:Frame -->
 
-类型 · `import type { Frame } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L71)
+类型 · `import type { Frame } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L73)
 
 ```ts
 /** Protocol v1 request. Trees contain relative file names, Base64 file content and null directory entries. */
 export type Frame = {
   protocol: 1;
+  /** Explicit guest overrides. Missing means no additional variables. */
+  env?: Readonly<Record<string, string>>;
   kind: "bash" | "python";
   code: string;
   timeout: number;
@@ -897,7 +906,7 @@ export type Frame = {
 
 <!-- api:Reply -->
 
-类型 · `import type { Reply } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L84)
+类型 · `import type { Reply } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L88)
 
 ```ts
 /** A successful staged update returns a complete tree for each changed mount. */
@@ -915,7 +924,7 @@ export type Reply = Required<CommandResult> & {
 
 <!-- api:Dispatch -->
 
-类型 · `import type { Dispatch } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L88)
+类型 · `import type { Dispatch } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L92)
 
 ```ts
 export type Dispatch = (frame: Record<string, any>) => Promise<unknown>;
@@ -929,7 +938,7 @@ export type Dispatch = (frame: Record<string, any>) => Promise<unknown>;
 
 <!-- api:Execution -->
 
-接口 · `import type { Execution } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L90)
+接口 · `import type { Execution } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L94)
 
 ```ts
 /** One open handle. Observe cancellation and finish all owned work before resolving a run. */
@@ -956,7 +965,7 @@ export interface Execution {
 
 <!-- api:SandboxBackend -->
 
-接口 · `import type { SandboxBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L96)
+接口 · `import type { SandboxBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L100)
 
 ```ts
 /** Open a session-scoped execution handle and release any retained resources on close. */
@@ -1212,7 +1221,7 @@ export declare class CubeSandboxBackend extends E2BSandboxBackend {
 
 <!-- api:CustomBackend -->
 
-类 · `import { CustomBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L113)
+类 · `import { CustomBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L117)
 
 ```ts
 /** Wrap a trusted execution factory. The provider must enforce the capabilities it advertises. */
@@ -1427,14 +1436,16 @@ export declare function sandboxTools(
 
 ### Shared {#shared}
 
-SandboxOptions 和 SpawnOptions 的公共字段。
+SandboxOptions 和 SpawnOptions 的公共字段。`env` 按名称合并并在 SDK 内保存只读副本。
 
 <!-- api:Shared -->
 
-签名依赖，非公开导出 · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L32)
+签名依赖，非公开导出 · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L33)
 
 ```ts
 type Shared<T extends Services> = {
+  /** Explicit, script-readable variables. Never pass host credentials. */
+  env?: Readonly<Record<string, string>>;
   mounts?: Mount[];
   commands?: Command[];
   services?: T & Services;
@@ -1446,14 +1457,16 @@ type Shared<T extends Services> = {
 
 ### RunOptions {#runoptions}
 
-`bash` 和 `python` 的选项。默认超时 30 秒，最大 3600 秒。默认输出上限 1 MiB，最大 32 MiB。取消信号来自调用方。
+`bash` 和 `python` 的选项。默认超时 30 秒，最大 3600 秒。默认输出上限 1 MiB，最大 32 MiB。取消信号来自调用方。`env` 只覆盖本次执行和本次命令回调。
 
 <!-- api:RunOptions -->
 
-签名依赖，非公开导出 · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L54)
+签名依赖，非公开导出 · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L57)
 
 ```ts
 type RunOptions = {
+  /** Override session variables only for this call and its command callbacks. */
+  env?: Readonly<Record<string, string>>;
   timeout?: number;
   maxOutputBytes?: number;
   callId?: string;
@@ -1469,7 +1482,7 @@ SandboxConfig 使用的配置字典。具体可用键由 TOML Schema 和运行�
 
 <!-- api:Table -->
 
-签名依赖，非公开导出 · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/config.mts#L17)
+签名依赖，非公开导出 · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/config.mts#L18)
 
 ```ts
 type Table = Record<string, any>;

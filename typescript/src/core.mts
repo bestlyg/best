@@ -1,3 +1,4 @@
+import { environment } from "./environment.mjs";
 import { resolveIdentity } from "./identity.mjs";
 import { zipSync } from "fflate";
 import {
@@ -30,6 +31,8 @@ import { localBackend } from "./backends.mjs";
 import { type Policy, SandboxPermissions } from "./policy.mjs";
 
 type Shared<T extends Services> = {
+  /** Explicit, script-readable variables. Never pass host credentials. */
+  env?: Readonly<Record<string, string>>;
   mounts?: Mount[];
   commands?: Command[];
   // Preserve inferred service names and input types while contextually typing scope.
@@ -52,6 +55,8 @@ export type SpawnOptions<T extends Services = Services> = Shared<T> & {
   deferCompute?: boolean;
 };
 type RunOptions = {
+  /** Override session variables only for this call and its command callbacks. */
+  env?: Readonly<Record<string, string>>;
   timeout?: number;
   maxOutputBytes?: number;
   callId?: string;
@@ -71,12 +76,14 @@ function parts(path: string) {
 /** Own the backend and shared capabilities for one identity. Close after all sessions have ended. */
 export class Sandbox<T extends Services = Services> {
   readonly identity: Required<SandboxIdentity>;
+  readonly env: Readonly<Record<string, string>>;
   readonly backend: SandboxBackend;
   private active = new Map<string, SandboxSession<any>>();
   private constructor(private options: SandboxOptions<T>) {
     this.identity = resolveIdentity(
       options.identity === undefined ? id() : options.identity,
     );
+    this.env = environment(options.env);
     this.backend = options.backend ?? localBackend();
     if (options.mounts?.some((m) => m.target === "/workspace"))
       throw Error("Workspace must belong to a session");
@@ -94,6 +101,7 @@ export class Sandbox<T extends Services = Services> {
     const sandboxId = id();
     const scope = Object.freeze({
       identity: this.identity,
+      env: environment(this.env, opts.env),
       sessionId,
       executionId,
       sandboxId,
@@ -318,7 +326,10 @@ export class SandboxSession<T extends Services = Services> {
     return this.services[name](this.scope, input);
   }
   /** Resolve runtime callbacks against the current session only. */
-  private async dispatch(f: Record<string, any>): Promise<unknown> {
+  private async dispatch(
+    f: Record<string, any>,
+    scope: SessionScope,
+  ): Promise<unknown> {
     if (f.op === "command") {
       const h = this.handlers.get(f.name);
       if (
@@ -328,7 +339,7 @@ export class SandboxSession<T extends Services = Services> {
         !f.args.every((s: unknown) => typeof s === "string" && s.length <= 8192)
       )
         throw Error("Invalid command");
-      const r = await h(this.scope, f.args);
+      const r = await h(scope, f.args);
       return {
         stderr: "",
         exitCode: 0,
@@ -492,6 +503,7 @@ export class SandboxSession<T extends Services = Services> {
     code: string,
     timeout: number,
     maxOutput: number,
+    scope: SessionScope,
     signal: AbortSignal,
   ) {
     const snapshots = new Map<string, Snapshot>(),
@@ -524,6 +536,7 @@ export class SandboxSession<T extends Services = Services> {
     const { trees: updates, ...result } = await h.run(
       {
         protocol: 1,
+        env: scope.env,
         kind,
         code,
         timeout,
@@ -537,7 +550,7 @@ export class SandboxSession<T extends Services = Services> {
           ...this.scope.permissions.denyWrite,
         ],
       },
-      (f) => this.dispatch(f),
+      (f) => this.dispatch(f, scope),
       signal,
     );
     signal.throwIfAborted();
@@ -553,6 +566,13 @@ export class SandboxSession<T extends Services = Services> {
     this.ensure();
     const { callId = id(), timeout = 30, maxOutputBytes = 1048576 } = opts;
     valid(callId);
+    const scope =
+      opts.env === undefined
+        ? this.scope
+        : Object.freeze({
+            ...this.scope,
+            env: environment(this.scope.env, opts.env),
+          });
     if (
       this.states.has(callId) ||
       !(timeout > 0 && timeout <= 3600) ||
@@ -579,6 +599,7 @@ export class SandboxSession<T extends Services = Services> {
           code,
           timeout,
           maxOutputBytes,
+          scope,
           signal,
         );
         this.states.set(

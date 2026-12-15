@@ -3,6 +3,20 @@
   "title": "BestSandbox sandbox",
   "type": "object",
   "properties": {
+    "env": {
+      "type": "object",
+      "description": "Explicit non-secret environment variables, at most 64 KiB after merging.",
+      "propertyNames": {
+        "pattern": "^[A-Za-z_]",
+        "not": {
+          "pattern": "[^A-Za-z0-9_]|^(?:BEST_SANDBOX_|LD_|DYLD_|PYTHON|(?:PATH|HOME|TMPDIR|LANG|ENV|BASH_ENV|BASHOPTS|SHELLOPTS|IFS|CDPATH|GLOBIGNORE|PWD|OLDPWD|SHLVL|_)$)"
+        }
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[^\\u0000]*$"
+      }
+    },
     "backend": {
       "type": "object",
       "properties": {
