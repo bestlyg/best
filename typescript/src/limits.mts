@@ -10,6 +10,8 @@ export type ResourceLimits = Readonly<{
   files?: number;
   timeout?: number;
   outputBytes?: number;
+  stderrBytes?: number;
+  transferSeconds?: number;
 }>;
 const maximum = {
   cpuSeconds: 3600,
@@ -21,6 +23,8 @@ const maximum = {
   files: 4096,
   timeout: 3600,
   outputBytes: 33554432,
+  stderrBytes: 33554432,
+  transferSeconds: 3600,
 };
 export function resourceLimits(values: ResourceLimits = {}): ResourceLimits {
   if (!values || typeof values !== "object" || Array.isArray(values))

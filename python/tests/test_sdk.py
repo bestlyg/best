@@ -2,6 +2,7 @@ import asyncio
 import io
 import json
 import os
+import sys
 import zipfile
 from pathlib import Path
 
@@ -421,3 +422,22 @@ async def test_concurrent_pool_release():
         b.E2BSandboxBackend(**opts, idle_seconds=0.5)
     with pytest.raises(ValueError):
         b.E2BSandboxBackend(**opts, max_instances=True)
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="macOS Seatbelt")
+async def test_explicit_runtime_dependency(tmp_path):
+    dependency = tmp_path / "dictionary"
+    hidden = tmp_path / "private"
+    dependency.write_text("visible")
+    hidden.write_text("private")
+    box = b.Sandbox.create(
+        backend=b.MacOSSandboxBackend(runtime_paths=[str(dependency)])
+    )
+    async with box.spawn() as s:
+        r = await s.bash(
+            'cat "$1" && ! cat "$2" 2>/dev/null && ! (echo no > "$1") 2>/dev/null',
+            argv=[str(dependency), str(hidden)],
+        )
+        assert r.stdout == "visible" and r.exit_code == 0, r
+    await box.close()
+    assert dependency.read_text() == "visible"

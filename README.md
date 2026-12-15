@@ -151,6 +151,8 @@ In 0.3.0, set `env` in trusted TOML, on `Sandbox.create`, on `spawn` or for a si
 
 A script can run `quote --quantity 2` and read `{"total":42}` from stdout. Declare an input model, an output model and a handler for each [Command](https://bestlyg.github.io/best-sandbox/plugins/command.html). Python uses `argparse` and Pydantic v2. Node uses `node:util.parseArgs` and Zod 4. The SDK derives named options from the input model and validates both sides of the call. The handler receives the session scope and parsed input. Invalid input exits with status 2 before the handler runs. Handler or output failures exit with status 1.
 
+Use `result_mode="streams"` in Python or `resultMode: "streams"` in TypeScript to return separate stdout, stderr and exit status. With `file_output` or `fileOutput`, a successful command can also write up to 8 MiB of UTF-8 text to a guest file. The next command in the same shell can read it immediately. A failed command leaves the existing file intact.
+
 The [Python example](https://github.com/bestlyg/best-sandbox/tree/main/examples/typed-command-py) and [TypeScript example](https://github.com/bestlyg/best-sandbox/tree/main/examples/typed-command-ts) include both accepted and rejected orders. In applications that import the validation library directly, declare it with `uv add 'pydantic>=2.11,<3'` or `pnpm add zod@^4`.
 
 A registered Command reads the effective call values from `scope.env`. Host services see session defaults. Changes made by a script remain local to its process and children. Inject only non-secret strings. See the [environment guide](https://bestlyg.github.io/best-sandbox/concepts/environment) for reserved names and examples.

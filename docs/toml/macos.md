@@ -16,6 +16,7 @@ pageClass: api-reference toml-detail
 | 字段与类型 | 用途与约束 |
 | --- | --- |
 | <a class="api-member" id="backend-macos-volume-mode" data-path="backend.macos.volume_mode" href="#backend-macos-volume-mode"><code>backend.macos.volume_mode</code></a><br><code class="api-type">字符串</code><br><small>可选 · 默认 `"webdav"`</small> | 取值 `"webdav"`、`"sync"`、`"fuse"`。WebDAV 用系统客户端按需读取只读服务卷。可写卷使用同步回写。显式选择 `fuse` 需要 macFUSE，实时服务卷只支持读取。 |
+| <a class="api-member" id="backend-macos-runtime-paths" data-path="backend.macos.runtime_paths" href="#backend-macos-runtime-paths"><code>backend.macos.runtime_paths</code></a><br><code class="api-type">字符串数组</code><br><small>可选 · 默认 空数组</small> | 元素不能为空字符串。最多 32 个受信依赖的绝对路径。只读授权给单个文件或目录树，不会自动加入 PATH。 |
 | <a class="api-member" id="backend-macos-python" data-path="backend.macos.python" href="#backend-macos-python"><code>backend.macos.python</code></a><br><code class="api-type">字符串</code><br><small>可选 · 默认 Python SDK 用 `sys.executable`，Node SDK 用 `"python3"`</small> | 非空。在宿主上解析 Python 解释器名称或路径。用于 Python 脚本，解释器及依赖必须能在 Seatbelt 限制下读取。 |
 
 <!-- /fields -->
@@ -29,6 +30,7 @@ type = "macos"
 [backend.macos]
 volume_mode = "webdav"
 python = "python3"
+runtime_paths = []
 ```
 
 ## 使用条件

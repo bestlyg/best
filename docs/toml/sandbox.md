@@ -26,7 +26,9 @@ pageClass: api-reference toml-detail
 | <a class="api-member" id="limits-workspace-bytes" data-path="limits.workspace_bytes" href="#limits-workspace-bytes"><code>limits.workspace_bytes</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 使用后端默认</small> | 1–268435456。每次准备和提交工作区时的文件总字节上限。内联模式最多 32 MiB，增量模式最多 256 MiB。 |
 | <a class="api-member" id="limits-files" data-path="limits.files" href="#limits-files"><code>limits.files</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 使用后端默认</small> | 1–4096。工作区条目数，包括文件和目录。默认最多 4096 项。 |
 | <a class="api-member" id="limits-timeout" data-path="limits.timeout" href="#limits-timeout"><code>limits.timeout</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 使用后端默认</small> | 1–3600。单次执行的最长等待秒数。调用方只能缩短，排队时间不计入。 |
-| <a class="api-member" id="limits-output-bytes" data-path="limits.output_bytes" href="#limits-output-bytes"><code>limits.output_bytes</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 使用后端默认</small> | 1–33554432。标准输出与标准错误合计的字节预算，调用方只能收紧。 |
+| <a class="api-member" id="limits-transfer-seconds" data-path="limits.transfer_seconds" href="#limits-transfer-seconds"><code>limits.transfer_seconds</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 120</small> | 1–3600。工作区传输时限。增量模式下，准备和回收各有一份独立的秒数预算。 |
+| <a class="api-member" id="limits-stderr-bytes" data-path="limits.stderr_bytes" href="#limits-stderr-bytes"><code>limits.stderr_bytes</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 共用输出预算</small> | 1–33554432。单独限制标准错误字节数。设置后 output_bytes 只限制标准输出。 |
+| <a class="api-member" id="limits-output-bytes" data-path="limits.output_bytes" href="#limits-output-bytes"><code>limits.output_bytes</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 使用后端默认</small> | 1–33554432。默认限制标准输出与标准错误合计的字节预算，调用方只能收紧。 |
 | <a class="api-member" id="runtimes" data-path="runtimes" href="#runtimes"><code>runtimes</code></a><br><code class="api-type">字符串数组</code><br><small>可选 · 默认 Python `["bash", "python"]`，Node `["bash", "ts"]`</small> | 取值 `"bash"`、`"python"`、`"ts"`、`"js"`，至少 1 项，不可重复。按顺序启用脚本入口。显式列表整体替换默认值，执行端要安装对应解释器。只有第一份文件能设置。 |
 | <a class="api-member" id="env" data-path="env" href="#env"><code>env</code></a><br><code class="api-type">表</code><br><small>可选 · 默认 `{}`</small> | 向脚本和回调传入普通字符串。加载顺序和保留名称见 [env](./env)。 |
 | <a class="api-member" id="backend" data-path="backend" href="#backend"><code>backend</code></a><br><code class="api-type">表</code><br><small>可选 · 默认 自动选择本机后端</small> | 选择执行环境并设置各后端参数。只有第一份文件能声明此表及其子表。详见 [backend](./backend)。 |
@@ -53,6 +55,8 @@ workspace_bytes = 33554432
 files = 1024
 timeout = 30
 output_bytes = 1048576
+stderr_bytes = 65536
+transfer_seconds = 120
 
 [env]
 REPORT_FORMAT = "csv"

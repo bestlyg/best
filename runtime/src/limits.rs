@@ -14,6 +14,8 @@ pub struct Limits {
     pub files: Option<usize>,
     timeout: Option<u64>,
     output_bytes: Option<usize>,
+    pub stderr_bytes: Option<usize>,
+    pub transfer_seconds: Option<u64>,
 }
 
 impl Frame {
@@ -30,6 +32,8 @@ impl Frame {
                     .is_none_or(|n| (1..=256 << 20).contains(&n))
                 && x.timeout
                     .is_none_or(|n| (1..=3600).contains(&n) && self.timeout <= n as f64)
+                && x.stderr_bytes.is_none_or(|n| (1..=32 << 20).contains(&n))
+                && x.transfer_seconds.is_none_or(|n| (1..=3600).contains(&n))
                 && x.output_bytes
                     .is_none_or(|n| (1..=32 << 20).contains(&n) && self.max_output <= n),
             "Invalid resource limits"

@@ -419,7 +419,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
         file = new TextDecoder("utf-8", { fatal: true }).decode(buf);
       }
       const r = await command.dispatch(scope, f.args, file);
-      const data = Buffer.from(r.stdout);
+      const data = Buffer.from(r.file ?? r.stdout);
       if (data.length > 8 << 20)
         return {
           exitCode: 1,
@@ -428,7 +428,11 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
         };
       if (data.length > 256 << 10) {
         this.chunk = { offset: 0, data };
-        return { bytes: data.length, exitCode: r.exitCode, stderr: r.stderr };
+        return {
+          ...r,
+          [r.file === undefined ? "stdout" : "file"]: "",
+          bytes: data.length,
+        };
       }
       return r;
     }
@@ -563,6 +567,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
     scope: SessionScope,
     signal: AbortSignal,
     args: Pick<SandboxRunOptions, "argv" | "cwd" | "stdin">,
+    reset: (seconds: number) => void,
     entry?: string,
   ) {
     if (this.pending) throw Error("Commit or discard pending changes first");
@@ -668,10 +673,21 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
           ...this.scope.permissions.denyWrite,
         ],
       },
-      (f) =>
-        transfer && f.op === "workspace"
+      async (f) => {
+        if (transfer && f.op === "phase") {
+          if (f.stage !== "execute" && f.stage !== "collect")
+            throw Error("Invalid phase");
+          reset(
+            f.stage === "execute"
+              ? timeout + 10
+              : (this.limits.transferSeconds ?? 120),
+          );
+          return true;
+        }
+        return transfer && f.op === "workspace"
           ? transfer.dispatch(f)
-          : this.dispatch(f, scope, cache),
+          : this.dispatch(f, scope, cache);
+      },
       signal,
     );
     signal.throwIfAborted();
@@ -822,10 +838,18 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
     this.emit({ ...this.eventBase, op: "execution.start", callId, kind });
     return this.serialize(async () => {
       let status: ExecutionEndEvent["status"] = "failed";
-      const deadline = AbortSignal.timeout(
-        Math.ceil(timeout * 1000) +
-          (this.workspaceCommit !== "success" ? 10000 : 0),
-      );
+      const transfer = this.limits.transferSeconds ?? 120;
+      const clock = new AbortController();
+      let timer: NodeJS.Timeout;
+      function reset(seconds: number) {
+        clearTimeout(timer);
+        timer = setTimeout(
+          () => clock.abort(),
+          Math.ceil(seconds * 1000),
+        ).unref();
+      }
+      reset(this.token ? transfer : timeout + transfer);
+      const deadline = clock.signal;
       const signal = AbortSignal.any([
         ac.signal,
         deadline,
@@ -842,24 +866,18 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
           scope,
           signal,
           args,
+          reset,
           entry,
         );
         status = r.timedOut ? "timed_out" : r.exitCode ? "failed" : "succeeded";
         return { ...r, timedOut: r.timedOut ?? false, callId };
       } catch (e) {
-        if (deadline.aborted) {
-          status = "timed_out";
-          return {
-            stdout: "",
-            stderr: "Timeout",
-            exitCode: 124,
-            timedOut: true,
-            callId,
-          };
-        }
+        if (deadline.aborted)
+          throw new DOMException("Sandbox transfer timed out", "TimeoutError");
         status = signal.aborted ? "cancelled" : "failed";
         throw e;
       } finally {
+        clearTimeout(timer!);
         this.http.clear();
         this.chunk = undefined;
         this.states.set(callId, status);

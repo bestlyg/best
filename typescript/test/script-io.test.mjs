@@ -41,20 +41,35 @@ test("file arguments, stdin and logical working directory", async (t) => {
 test("typed positionals and command file bridge", async (t) => {
   const cmd = new Command("scout", {
     input: z.object({
-      query: z.string(),
+      query: z.array(z.string()),
       list: z.boolean().default(false),
       within: z.string().optional(),
       output: z.string().optional(),
     }),
-    output: z.string(),
+    output: z.object({
+      stdout: z.string(),
+      stderr: z.string().optional(),
+      exitCode: z.number().optional(),
+      file: z.string().optional(),
+    }),
     positionals: ["query"],
     fileInput: "within",
     fileOutput: "output",
+    resultMode: "streams",
     handler: (_, req) => {
-      if (req.list) return req.query;
+      if (req.list) return { stdout: req.query.join(" ") };
+      if (req.query[0] === "fail")
+        return {
+          stdout: "partial",
+          stderr: "no data",
+          exitCode: 7,
+          file: "wrong",
+        };
       assert.equal(req.within, "seed\n");
-      assert.equal(req.output, "list.tsv");
-      return "x".repeat(8 << 20);
+      return {
+        stdout: "matched 1\n",
+        file: req.output === "list.tsv" ? "x".repeat(8 << 20) : "small",
+      };
     },
   });
   const box = Sandbox.create({ commands: [cmd], workspaceMode: "incremental" }),
@@ -70,11 +85,37 @@ test("typed positionals and command file bridge", async (t) => {
   ])
     assert.equal((await s.bash("scout " + args)).stdout, "report");
   assert.equal((await s.bash("scout a --query b --list")).exitCode, 2);
+  assert.equal((await s.bash("scout north east --list")).stdout, "north east");
   const r = await s.bash(
     "mkdir tmp; cd tmp && echo seed > prior.tsv && scout query --within prior.tsv --output list.tsv && wc -c < list.tsv",
     { cwd: "/workspace" },
   );
   assert.equal(r.exitCode, 0, r.stderr);
-  assert.equal(Number(r.stdout), 8 << 20);
+  const [summary, count] = r.stdout.split("\n");
+  assert.equal(summary, "matched 1");
+  assert.equal(Number(count), 8 << 20);
+  const opts = { cwd: "/workspace/tmp" };
+  assert.equal(
+    (
+      await s.bash(
+        "scout query --within prior.tsv --output=small && cat small",
+        opts,
+      )
+    ).stdout,
+    "matched 1\nsmall",
+  );
+  for (const command of [
+    "scout query --within prior.tsv --output missing/file",
+    "scout report --list --output list.tsv",
+  ]) {
+    const result = await s.bash(command, opts);
+    assert.notEqual(result.exitCode, 0);
+    assert.equal(result.stdout, "");
+  }
+  const fail = await s.bash("scout fail --output list.tsv", opts);
+  assert.deepEqual(
+    [fail.exitCode, fail.stdout, fail.stderr],
+    [7, "partial", "no data"],
+  );
   assert.equal((await s.download("/workspace/tmp/list.tsv")).length, 8 << 20);
 });

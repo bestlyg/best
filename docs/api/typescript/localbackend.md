@@ -11,7 +11,7 @@ macOS 使用 Seatbelt，Linux 使用 Bubblewrap，Windows 使用 [WSL2](../../ba
 
 <!-- api:localBackend -->
 
-函数 · `import { localBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L289)
+函数 · `import { localBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L301)
 
 ## 参数与返回值
 
@@ -22,6 +22,7 @@ macOS 使用 Seatbelt，Linux 使用 Bubblewrap，Windows 使用 [WSL2](../../ba
 | <a class="api-member" id="localbackend-return" data-path="return" href="#localbackend-return"><code>返回值</code></a><br><code class="api-type"><a href="./sandboxbackend.html">SandboxBackend</a></code><br><small>返回</small> | 按当前平台选择 macOS、Linux 或 WSL2 后端。未支持的平台会报错。 |
 | <a class="api-member" id="localbackend-options-volumemode" data-path="options.volumeMode" href="#localbackend-options-volumemode"><code>options.<wbr>volumeMode</code></a><br><code class="api-type">"sync" &#124; "fuse" &#124; "webdav"</code><br><small>字段 · 可选 · 来自 [LocalBackendOptions](./localbackendoptions)</small> | macOS 默认用 webdav 按需读取只读服务卷，可写卷、工作区与目录卷使用 sync。显式 fuse 需要 macFUSE，其他平台不接受 webdav。 |
 | <a class="api-member" id="localbackend-options-python" data-path="options.python" href="#localbackend-options-python"><code>options.<wbr>python</code></a><br><code class="api-type">string</code><br><small>字段 · 可选 · 来自 [LocalBackendOptions](./localbackendoptions)</small> | macOS 使用的 Python 解释器。Linux、WSL2 和 Docker 在各自的执行环境中查找 python3。 |
+| <a class="api-member" id="localbackend-options-runtimepaths" data-path="options.runtimePaths" href="#localbackend-options-runtimepaths"><code>options.<wbr>runtimePaths</code></a><br><code class="api-type">readonly string&#91;&#93;</code><br><small>字段 · 可选 · 来自 [LocalBackendOptions](./localbackendoptions)</small> | 仅 macOS。最多 32 个受信依赖的绝对路径。只读授权文件或整个目录树，不会修改 PATH。 |
 
 ## 定义与源码注释
 

@@ -7,17 +7,20 @@ use std::{collections::BTreeMap, io::Read};
 use std::{
     env, fs,
     io::{self, BufReader, Write},
-    os::unix::{
-        fs::PermissionsExt,
-        net::{UnixListener, UnixStream},
-    },
+    os::unix::fs::PermissionsExt,
     path::Path,
     thread,
+};
+#[cfg(all(test, target_os = "linux"))]
+use std::{os::unix::net::UnixStream, time::Duration};
+#[cfg(not(target_os = "linux"))]
+use std::{
+    os::unix::net::{UnixListener, UnixStream},
     time::Duration,
 };
 // One JSON line in each direction. Do not rely on a half-close to signal
 // end-of-message: both peers must be able to keep the socket open for replies.
-fn write_message(mut socket: &UnixStream, message: &Value) -> Result<()> {
+fn write_message(mut socket: impl Write, message: &Value) -> Result<()> {
     let mut bytes = serde_json::to_vec(message)?;
     bytes.push(b'\n');
     socket.write_all(&bytes)?;
@@ -50,7 +53,7 @@ fn file_arg<'a>(args: &'a [String], option: &str) -> Result<Option<&'a str>> {
 
 pub fn client() -> Result<()> {
     let mut args = env::args().skip(2);
-    let socket = UnixStream::connect(args.next().context("Missing socket")?)?;
+    let endpoint = args.next().context("Missing endpoint")?;
     let name = args.next().context("Missing command")?;
     let input = args.next().context("Missing input spec")?;
     let output = args.next().context("Missing output spec")?;
@@ -65,23 +68,46 @@ pub fn client() -> Result<()> {
         file = Some(BASE64.encode(buf));
     }
     let destination = file_arg(&args, &output)?;
-    write_message(&socket, &json!([name, args, file]))?;
-    let result = line(BufReader::new(socket), 52 * 1024 * 1024)?;
-    let data = result["stdout"].as_str().unwrap_or("").as_bytes();
+    let result = exchange(Path::new(&endpoint), &json!([name, args, file]))?;
     if let (Some(path), Some(0)) = (destination, result["exitCode"].as_i64()) {
         let path = Path::new(path);
         let mut temp = tempfile::NamedTempFile::new_in(path.parent().context("Invalid output")?)?;
-        temp.write_all(data)?;
+        temp.write_all(
+            result["file"]
+                .as_str()
+                .context("Missing file result")?
+                .as_bytes(),
+        )?;
         temp.persist(path)?;
-    } else {
-        io::stdout().write_all(data)?;
     }
+    io::stdout().write_all(result["stdout"].as_str().unwrap_or("").as_bytes())?;
     io::stderr().write_all(result["stderr"].as_str().unwrap_or("").as_bytes())?;
     std::process::exit(result["exitCode"].as_i64().unwrap_or(1) as i32)
 }
-fn forward(socket: &UnixStream, names: &[String]) -> Result<Value> {
-    socket.set_read_timeout(Some(Duration::from_secs(30)))?;
-    let message = line(BufReader::new(socket), 4 << 20)?;
+#[cfg(not(target_os = "linux"))]
+fn exchange(dir: &Path, message: &Value) -> Result<Value> {
+    let socket = UnixStream::connect(dir.join("host.sock"))?;
+    write_message(&socket, message)?;
+    line(BufReader::new(socket), 52 << 20)
+}
+
+// Linux denies connect() even for filesystem sockets. A private FIFO pair
+// keeps command traffic scoped to this run without a socket exception.
+#[cfg(target_os = "linux")]
+fn exchange(dir: &Path, message: &Value) -> Result<Value> {
+    use std::os::fd::AsRawFd;
+    let lock = fs::File::open(dir.join(".client"))?;
+    if unsafe { libc::flock(lock.as_raw_fd(), libc::LOCK_EX) } != 0 {
+        return Err(io::Error::last_os_error().into());
+    }
+    write_message(
+        fs::OpenOptions::new().write(true).open(dir.join(".in"))?,
+        message,
+    )?;
+    line(BufReader::new(fs::File::open(dir.join(".out"))?), 52 << 20)
+}
+
+fn forward(message: Value, names: &[String]) -> Result<Value> {
     let (name, args, file): (String, Vec<String>, Option<String>) =
         serde_json::from_value(message)?;
     ensure!(
@@ -109,7 +135,12 @@ fn forward(socket: &UnixStream, names: &[String]) -> Result<Value> {
             );
             data.extend(buf);
         }
-        reply["stdout"] = json!(String::from_utf8(data)?);
+        let field = if reply.get("file").is_some() {
+            "file"
+        } else {
+            "stdout"
+        };
+        reply[field] = json!(String::from_utf8(data)?);
     }
     Ok(reply)
 }
@@ -136,20 +167,50 @@ pub fn commands(
         fs::write(
             &path,
             format!(
-                "#!/bin/bash\nexec '{dir}/.client' --client '{dir}/host.sock' '{name}' '{input}' '{output}' \"$@\"\n"
+                "#!/bin/bash\nexec '{dir}/.client' --client '{dir}' '{name}' '{input}' '{output}' \"$@\"\n"
             ),
         )?;
         fs::set_permissions(path, fs::Permissions::from_mode(0o555))?;
     }
+    serve(&bin, names.to_owned())
+}
+
+fn reply(reader: impl Read, allowed: &[String]) -> Value {
+    line(BufReader::new(reader), 4 << 20)
+        .and_then(|value| forward(value, allowed))
+        .unwrap_or_else(|_| json!({"stdout":"","stderr":"Command failed\n","exitCode":1}))
+}
+
+#[cfg(not(target_os = "linux"))]
+fn serve(bin: &Path, allowed: Vec<String>) -> Result<()> {
     let server = UnixListener::bind(bin.join("host.sock"))?;
-    let allowed = names.to_owned();
     thread::spawn(move || {
         for socket in server.incoming().map_while(Result::ok) {
-            let result = forward(&socket, &allowed)
-                .unwrap_or_else(|_| json!({"stdout":"","stderr":"Command failed\n","exitCode":1}));
-            let _ = write_message(&socket, &result);
+            if socket
+                .set_read_timeout(Some(Duration::from_secs(30)))
+                .is_ok()
+            {
+                let _ = write_message(&socket, &reply(&socket, &allowed));
+            }
         }
     });
+    Ok(())
+}
+
+#[cfg(target_os = "linux")]
+fn serve(bin: &Path, allowed: Vec<String>) -> Result<()> {
+    use std::{ffi::CString, os::unix::ffi::OsStrExt};
+    let pipe = |name: &str| -> Result<fs::File> {
+        let path = bin.join(name);
+        let c = CString::new(path.as_os_str().as_bytes())?;
+        if unsafe { libc::mkfifo(c.as_ptr(), 0o600) } != 0 {
+            return Err(io::Error::last_os_error().into());
+        }
+        Ok(fs::OpenOptions::new().read(true).write(true).open(path)?)
+    };
+    let input = pipe(".in")?;
+    let output = pipe(".out")?;
+    thread::spawn(move || while write_message(&output, &reply(&input, &allowed)).is_ok() {});
     Ok(())
 }
 

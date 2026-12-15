@@ -155,7 +155,7 @@ class _Local(SandboxBackend):
                         else {}
                     ),
                     **(
-                        {"python": str(self.python)}
+                        {"python": str(self.python), "runtimePaths": self.runtime_paths}
                         if isinstance(self, MacOSSandboxBackend)
                         else {}
                     ),
@@ -176,9 +176,21 @@ class MacOSSandboxBackend(_Local):
 
     name = "macos"
 
-    def __init__(self, *, volume_mode="webdav", python=sys.executable):
+    def __init__(
+        self, *, volume_mode="webdav", python=sys.executable, runtime_paths=()
+    ):
         super().__init__(volume_mode=volume_mode)
         self.python = python
+        if (
+            not isinstance(runtime_paths, (tuple, list))
+            or len(runtime_paths) > 32
+            or not all(
+                isinstance(item, str) and item.startswith("/") and item != "/"
+                for item in runtime_paths
+            )
+        ):
+            raise ValueError("Expected absolute macOS runtime paths")
+        self.runtime_paths = tuple(runtime_paths)
 
 
 class LinuxSandboxBackend(_Local):
@@ -427,6 +439,27 @@ class AgentEnvBackend(SandboxBackend):
         return _Execution(ident, run, release)
 
 
+async def _wait_for_cube(vm):
+    """Probe only the authenticated guest route. Never retry a command."""
+    import httpx
+
+    try:
+        async with asyncio.timeout(10):
+            while True:
+                try:
+                    response = await vm._envd_api.get("/health", timeout=2)
+                except httpx.TransportError:
+                    pass
+                else:
+                    if 200 <= response.status_code < 300:
+                        return
+                    if response.status_code not in {502, 503, 504}:
+                        raise RuntimeError("Cube guest health check rejected")
+                await asyncio.sleep(0.25)
+    except TimeoutError as exc:
+        raise RuntimeError("Cube guest readiness timed out") from exc
+
+
 class E2BSandboxBackend(SandboxBackend):
     """Lease one cloud VM per session. Idle reuse is opt-in and keyed by the identity namespace."""
 
@@ -548,6 +581,8 @@ class E2BSandboxBackend(SandboxBackend):
             allocation = asyncio.create_task(self._allocate(owner))
             try:
                 vm = await asyncio.shield(allocation)
+                if self.name == "cube" and self._provider is None:
+                    await _wait_for_cube(vm)
             except BaseException:
                 try:
                     if not allocation.cancelled():
@@ -560,7 +595,10 @@ class E2BSandboxBackend(SandboxBackend):
 
         async def run(cfg, dispatch):
             nonlocal usable
-            if not usable and not cfg.get("purgeCache"):
+            if not usable:
+                if cfg.get("purgeCache"):
+                    # Direct cloud handles destroy the whole VM after an unknown result.
+                    return {}
                 raise RuntimeError("Instance retired")
             result = None
             buffer = ""
@@ -580,15 +618,20 @@ class E2BSandboxBackend(SandboxBackend):
 
             proc = None
             try:
+                budget = (
+                    cfg["timeout"]
+                    + 2 * cfg.get("limits", {}).get("transferSeconds", 120)
+                    + 10
+                )
                 if owner is None:
-                    await vm.set_timeout(int(cfg["timeout"]) + 60)
+                    await vm.set_timeout(int(budget) + 60)
                 proc = await vm.commands.run(
                     _GUEST,
                     background=True,
                     stdin=True,
                     on_stdout=receive,
                     retain_output=False,
-                    timeout=cfg["timeout"] + 10,
+                    timeout=budget,
                     user="root",
                 )
                 await proc.send_stdin(_wire({**cfg, "backend": "linux"}))

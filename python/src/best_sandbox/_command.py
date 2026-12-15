@@ -72,7 +72,16 @@ def command_parser(name, schema, positionals, file_input, file_output):
     if (
         len(set(keys)) != len(keys)
         or any(
-            key not in fields or fields[key][0] or fields[key][1] == "boolean"
+            key not in fields
+            or (
+                fields[key][0]
+                and (
+                    not positionals
+                    or key != positionals[-1]
+                    or fields[key][1] != "string"
+                )
+            )
+            or fields[key][1] == "boolean"
             for key in keys
         )
         or any(fields[k][1] != "string" for k in file_fields)
@@ -91,12 +100,14 @@ def command_parser(name, schema, positionals, file_input, file_output):
             else parser.parse_args(args)
         )
         rest = values.pop("_positional", [])
-        if len(rest) > len(positionals):
+        if len(rest) > len(positionals) and (
+            not positionals or not fields[positionals[-1]][0]
+        ):
             raise ValueError("Too many positional arguments")
         for key, value in zip(positionals, rest):
             if key in values:
                 raise ValueError("Duplicate argument")
-            values[key] = [value]
+            values[key] = rest[len(positionals) - 1 :] if fields[key][0] else [value]
         if file_input in values:
             if file is None:
                 raise ValueError("Missing file")

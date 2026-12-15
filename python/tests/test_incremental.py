@@ -106,3 +106,88 @@ async def test_oversized_replacement_rejects_execution_and_preserves_host():
         assert (await s.bash("test ! -e workspace/report")).exit_code == 0
         assert events[-1].sent_bytes == 0
     await box.close()
+
+
+async def test_transfer_clocks_are_separate_from_script(monkeypatch):
+    from best_sandbox._workspace import Transfer
+
+    dispatch = Transfer.dispatch
+
+    async def slow(self, frame):
+        await asyncio.sleep(3 if frame["method"] == "get" else 10.2)
+        return await dispatch(self, frame)
+
+    monkeypatch.setattr(Transfer, "dispatch", slow)
+    box = b.Sandbox.create(
+        workspace_mode="incremental",
+        workspace_commit="completed",
+        limits=b.ResourceLimits(transfer_seconds=20),
+    )
+    async with box.spawn() as s:
+        await s.write_file("/workspace/in", "hello")
+        result = await s.bash("cat workspace/in > workspace/out", timeout=1)
+        assert result.exit_code == 0 and await s.read_file("/workspace/out") == "hello"
+        result = await s.bash("sleep 3", timeout=1)
+        assert result.exit_code == 124 and result.timed_out
+    await box.close()
+    short = b.Sandbox.create(
+        workspace_mode="incremental", limits=b.ResourceLimits(transfer_seconds=1)
+    )
+    async with short.spawn() as s:
+        await s.write_file("/workspace/in", "hello")
+        with pytest.raises(TimeoutError, match="transfer"):
+            await s.bash("rm workspace/in", timeout=30)
+        assert await s.read_file("/workspace/in") == "hello"
+    await short.close()
+
+
+async def test_independent_stderr_limit():
+    box = b.Sandbox.create(limits=b.ResourceLimits(output_bytes=3, stderr_bytes=4))
+    async with box.spawn() as s:
+        assert (await s.bash("printf abc; printf 1234 >&2")).exit_code == 0
+        assert (await s.bash("printf 12345 >&2")).exit_code != 0
+    await box.close()
+
+
+async def test_interrupted_cloud_call_is_not_replayed_during_close():
+    calls = []
+
+    class VM:
+        sandbox_id = "fixture"
+
+        async def set_timeout(self, timeout):
+            pass
+
+        async def kill(self):
+            calls.append("release")
+
+        async def run(self, *args, **kw):
+            calls.append("run")
+            return self
+
+        async def send_stdin(self, data):
+            pass
+
+        async def wait(self):
+            pass
+
+        async def disconnect(self):
+            calls.append("disconnect")
+
+    async def allocate(**kwargs):
+        vm = VM()
+        vm.commands = vm
+        return vm
+
+    box = b.Sandbox.create(
+        backend=b.E2BSandboxBackend(
+            "fixture", api_key="test", provider=allocate, idle_seconds=30
+        ),
+        workspace_mode="incremental",
+        workspace_commit="completed",
+    )
+    with pytest.raises(RuntimeError, match="No runtime result"):
+        async with box.spawn() as s:
+            await s.bash("true")
+    await box.close()
+    assert calls == ["run", "release", "disconnect", "release"]

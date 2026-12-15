@@ -11,6 +11,9 @@ class Handle:
     instance_id = "provider-1"
 
     async def run(self, frame, dispatch):
+        if frame["code"] == "timeout":
+            await asyncio.sleep(frame["timeout"])
+            return {"exitCode": 124, "timedOut": True}
         if frame["code"] == "slow":
             await asyncio.sleep(10)
         return {
@@ -106,7 +109,7 @@ async def test_plugin_terminal_states_and_start_hook_time():
     )
     async with box.spawn(defer_compute=False) as s:
         await s.bash("fail", call_id="slow-hook")
-        await s.bash("slow", timeout=0.02, call_id="timeout")
+        await s.bash("timeout", timeout=0.02, call_id="timeout")
         pending = asyncio.create_task(s.bash("slow", call_id="stop"))
         await asyncio.sleep(0)
         assert await s.cancel("stop")

@@ -25,7 +25,9 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="resourcelimits-workspacebytes" data-path="workspaceBytes" href="#resourcelimits-workspacebytes"><code>workspaceBytes</code></a><br><code class="api-type">number</code><br><small>只读 · 字段 · 可选</small> | 每次准备和提交工作区时的文件总字节上限。内联模式最多 32 MiB，增量模式最多 256 MiB。 |
 | <a class="api-member" id="resourcelimits-files" data-path="files" href="#resourcelimits-files"><code>files</code></a><br><code class="api-type">number</code><br><small>只读 · 字段 · 可选</small> | 工作区条目数，包括文件和目录。默认最多 4096 项。 |
 | <a class="api-member" id="resourcelimits-timeout" data-path="timeout" href="#resourcelimits-timeout"><code>timeout</code></a><br><code class="api-type">number</code><br><small>只读 · 字段 · 可选</small> | 单次执行的最长等待秒数。调用方只能缩短，排队时间不计入。 |
-| <a class="api-member" id="resourcelimits-outputbytes" data-path="outputBytes" href="#resourcelimits-outputbytes"><code>outputBytes</code></a><br><code class="api-type">number</code><br><small>只读 · 字段 · 可选</small> | 标准输出与标准错误合计的字节预算，调用方只能收紧。 |
+| <a class="api-member" id="resourcelimits-outputbytes" data-path="outputBytes" href="#resourcelimits-outputbytes"><code>outputBytes</code></a><br><code class="api-type">number</code><br><small>只读 · 字段 · 可选</small> | 默认限制两个输出流的总字节数，调用方只能收紧。 |
+| <a class="api-member" id="resourcelimits-stderrbytes" data-path="stderrBytes" href="#resourcelimits-stderrbytes"><code>stderrBytes</code></a><br><code class="api-type">number</code><br><small>只读 · 字段 · 可选</small> | 标准错误独立字节上限。配置后 outputBytes 单独限制标准输出，省略时两者共用预算。 |
+| <a class="api-member" id="resourcelimits-transferseconds" data-path="transferSeconds" href="#resourcelimits-transferseconds"><code>transferSeconds</code></a><br><code class="api-type">number</code><br><small>只读 · 字段 · 可选</small> | 工作区传输时限，默认 120 秒。增量模式对准备和回收分别计时，脚本独立计时。 |
 
 ## 定义与源码注释
 
@@ -41,6 +43,8 @@ export type ResourceLimits = Readonly<{
   files?: number;
   timeout?: number;
   outputBytes?: number;
+  stderrBytes?: number;
+  transferSeconds?: number;
 }>;
 ```
 

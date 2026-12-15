@@ -72,3 +72,65 @@ for (const workspaceMode of ["sync", "incremental"])
     await s.discard();
     assert.equal(await s.readFile(path), "host");
   });
+
+test("separate preparation, collection and stream budgets", async (t) => {
+  const box = Sandbox.create({
+    workspaceMode: "incremental",
+    limits: { transferSeconds: 5, stderrBytes: 4, outputBytes: 3 },
+  });
+  const s = await box.spawn();
+  t.after(async () => {
+    await s.close();
+    await box.close();
+  });
+  await s.writeFile("/workspace/in", "hello");
+  const r = await s.bash(
+    "printf abc; printf 1234 >&2; cat workspace/in > workspace/out",
+    { timeout: 1 },
+  );
+  assert.equal(r.exitCode, 0);
+  assert.equal(await s.readFile("/workspace/out"), "hello");
+  assert.notEqual((await s.bash("printf 12345 >&2")).exitCode, 0);
+  assert.equal((await s.bash("sleep 2", { timeout: 0.3 })).timedOut, true);
+});
+
+test("timeout waiting for a transfer is not a completed script", async (t) => {
+  const { CustomBackend } = await import("../dist/index.mjs");
+  let runs = 0;
+  const backend = new CustomBackend(async () => ({
+    async run(frame, dispatch, signal) {
+      if (frame.purgeCache) return { exitCode: 0, stdout: "", stderr: "" };
+      runs++;
+      await dispatch({ op: "phase", stage: "execute" });
+      await dispatch({ op: "phase", stage: "collect" });
+      await new Promise((resolve, reject) => {
+        const wait = setTimeout(resolve, 5000);
+        signal.addEventListener(
+          "abort",
+          () => {
+            clearTimeout(wait);
+            reject(signal.reason);
+          },
+          { once: true },
+        );
+      });
+      throw Error("should have been interrupted");
+    },
+    async close() {},
+  }));
+  const box = Sandbox.create({
+    backend,
+    workspaceMode: "incremental",
+    workspaceCommit: "completed",
+    limits: { transferSeconds: 1 },
+  });
+  const s = await box.spawn();
+  t.after(async () => {
+    await s.close();
+    await box.close();
+  });
+  await s.writeFile("/workspace/input", "host");
+  await assert.rejects(s.bash("false", { timeout: 30 }), /transfer timed out/);
+  assert.equal(await s.readFile("/workspace/input"), "host");
+  assert.equal(runs, 1);
+});

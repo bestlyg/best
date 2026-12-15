@@ -114,11 +114,7 @@ function resolveMembers(entries, py) {
       if (["SandboxOptions", "SandboxSpawnOptions"].includes(symbol))
         include("SharedSandboxOptions");
       if (["SandboxResult", "RunnerReply"].includes(symbol))
-        include(
-          "CommandResult",
-          () => true,
-          () => ({ optional: false }),
-        );
+        include("CommandResult", (name) => name !== "file");
       if (symbol === "CubeBackendOptions") include("CloudBackendOptions");
       if (symbol === "SandboxConfig") {
         for (const [key, value] of Object.entries(resolve("SandboxOptions"))) {

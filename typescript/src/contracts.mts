@@ -49,11 +49,12 @@ export type SessionScope = Readonly<{
 /** Output of a host command. A nonzero exit status indicates a command failure. */
 export type CommandResult = {
   stdout: string;
-  stderr?: string;
-  exitCode?: number;
+  stderr: string;
+  exitCode: number;
+  file?: string;
 };
 /** Execution output with the session-local call ID and a separate timeout flag. */
-export type SandboxResult = Required<CommandResult> & {
+export type SandboxResult = Omit<CommandResult, "file"> & {
   timedOut: boolean;
   callId: string;
 };
@@ -78,6 +79,7 @@ export class Command<
   readonly positionals: readonly string[];
   readonly fileInput?: string;
   readonly fileOutput?: string;
+  readonly resultMode: "value" | "streams";
   readonly input: InputSchema;
   readonly output: OutputSchema;
   readonly handler: (
@@ -91,6 +93,7 @@ export class Command<
       positionals?: readonly string[];
       fileInput?: string;
       fileOutput?: string;
+      resultMode?: "value" | "streams";
       input: InputSchema;
       output: OutputSchema;
       handler: (
@@ -124,6 +127,12 @@ export class Command<
     this.positionals = Object.freeze([...(options.positionals ?? [])]);
     this.fileInput = options.fileInput;
     this.fileOutput = options.fileOutput;
+    this.resultMode = options.resultMode ?? "value";
+    if (
+      !["value", "streams"].includes(this.resultMode) ||
+      (this.fileOutput && this.resultMode !== "streams")
+    )
+      throw Error("File output requires streams result mode");
     this.parse = commandParser(
       this.input,
       this.positionals,
@@ -137,9 +146,15 @@ export class Command<
     scope: SessionScope,
     args: string[],
     file?: string,
-  ): Promise<Required<CommandResult>> {
+  ): Promise<CommandResult> {
     try {
-      return this.execute(scope, this.parse(args, file));
+      const data = this.parse(args, file);
+      const result = await this.execute(scope, data);
+      const toFile =
+        this.fileOutput !== undefined && Object.hasOwn(data, this.fileOutput);
+      if (!result.exitCode && toFile !== (result.file !== undefined))
+        return { stdout: "", stderr: "Invalid command output\n", exitCode: 1 };
+      return result;
     } catch {
       return { stdout: "", stderr: "Invalid command input\n", exitCode: 2 };
     }
@@ -149,14 +164,14 @@ export class Command<
   invoke(
     scope: SessionScope,
     input: z.input<InputSchema>,
-  ): Promise<Required<CommandResult>> {
+  ): Promise<CommandResult> {
     return this.execute(scope, input);
   }
 
   private async execute(
     scope: SessionScope,
     input: unknown,
-  ): Promise<Required<CommandResult>> {
+  ): Promise<CommandResult> {
     // Never pass validation issues or host exceptions to the script.
     const failure = {
       stdout: "",
@@ -172,6 +187,41 @@ export class Command<
       const result = await this.handler(scope, request);
       failure.stderr = "Invalid command output\n";
       const checked = await this.output.parseAsync(result);
+      if (this.resultMode === "streams") {
+        if (
+          !checked ||
+          typeof checked !== "object" ||
+          Array.isArray(checked) ||
+          Object.keys(checked).some(
+            (k) => !["stdout", "stderr", "exitCode", "file"].includes(k),
+          )
+        )
+          return failure;
+        const {
+          stdout = "",
+          stderr = "",
+          exitCode = 0,
+          file,
+        } = checked as Partial<CommandResult>;
+        if (
+          typeof stdout !== "string" ||
+          typeof stderr !== "string" ||
+          Buffer.byteLength(stdout) > 65536 ||
+          Buffer.byteLength(stderr) > 65536 ||
+          !Number.isInteger(exitCode) ||
+          exitCode < 0 ||
+          exitCode > 255 ||
+          (file !== undefined &&
+            (typeof file !== "string" || Buffer.byteLength(file) > 8 << 20))
+        )
+          return failure;
+        return {
+          stdout,
+          stderr,
+          exitCode,
+          ...(exitCode === 0 && file !== undefined ? { file } : {}),
+        };
+      }
       const stdout =
         typeof checked === "string"
           ? checked
@@ -214,7 +264,7 @@ export type RunnerFrame = {
   denyWrite: string[];
 };
 /** A successful staged update returns a complete tree for each changed mount. */
-export type RunnerReply = Required<CommandResult> & {
+export type RunnerReply = Omit<CommandResult, "file"> & {
   timedOut?: boolean;
   outputLimited?: boolean;
   trees?: Record<string, RunnerFileTree>;

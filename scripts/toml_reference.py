@@ -56,9 +56,17 @@ NOTES = {
         "使用后端默认",
         "单次执行的最长等待秒数。调用方只能缩短，排队时间不计入。",
     ),
+    "limits.transfer_seconds": (
+        "120",
+        "工作区传输时限。增量模式下，准备和回收各有一份独立的秒数预算。",
+    ),
+    "limits.stderr_bytes": (
+        "共用输出预算",
+        "单独限制标准错误字节数。设置后 output_bytes 只限制标准输出。",
+    ),
     "limits.output_bytes": (
         "使用后端默认",
-        "标准输出与标准错误合计的字节预算，调用方只能收紧。",
+        "默认限制标准输出与标准错误合计的字节预算，调用方只能收紧。",
     ),
     "runtimes": (
         'Python `["bash", "python"]`，Node `["bash", "ts"]`',
@@ -104,6 +112,10 @@ NOTES = {
     "backend.macos.volume_mode": (
         '`"webdav"`',
         "WebDAV 用系统客户端按需读取只读服务卷。可写卷使用同步回写。显式选择 `fuse` 需要 macFUSE，实时服务卷只支持读取。",
+    ),
+    "backend.macos.runtime_paths": (
+        "空数组",
+        "最多 32 个受信依赖的绝对路径。只读授权给单个文件或目录树，不会自动加入 PATH。",
     ),
     "backend.macos.python": (
         'Python SDK 用 `sys.executable`，Node SDK 用 `"python3"`',

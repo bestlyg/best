@@ -2,7 +2,7 @@ import json
 
 import best_sandbox as b
 import pytest
-from pydantic import BaseModel, RootModel
+from pydantic import BaseModel
 
 pytestmark = pytest.mark.asyncio
 
@@ -39,38 +39,74 @@ async def test_script_input_and_sibling_import():
 
 
 class Lookup(BaseModel):
-    query: str
+    query: list[str]
     list: bool = False
     within: str | None = None
     output: str | None = None
 
 
+class FileAnswer(BaseModel):
+    stdout: str
+    file: str | None = None
+    stderr: str = ""
+    exit_code: int = 0
+
+
 async def test_command_file_bridge():
     def run(scope, request):
         if request.list:
-            return RootModel[str](request.query)
-        assert request.within == "seed\n" and request.output == "list.tsv"
-        return RootModel[str]("x" * (8 << 20))
+            return FileAnswer(stdout=" ".join(request.query))
+        if request.query == ["fail"]:
+            return FileAnswer(
+                stdout="partial", stderr="no data", exit_code=7, file="wrong"
+            )
+        assert request.within == "seed\n"
+        return FileAnswer(
+            stdout="matched 1\n",
+            file="x" * (8 << 20) if request.output == "list.tsv" else "small",
+        )
 
     cmd = b.Command(
         "scout",
         Lookup,
-        RootModel[str],
+        FileAnswer,
         run,
         positionals=["query"],
         file_input="within",
         file_output="output",
+        result_mode="streams",
     )
     box = b.Sandbox.create(commands=[cmd], workspace_mode="incremental")
     async with box.spawn() as s:
         for args in ["report --list", "--query report --list", "--list report"]:
             assert (await s.bash("scout " + args)).stdout == "report"
         assert (await s.bash("scout a --query b --list")).exit_code == 2
+        assert (await s.bash("scout north east --list")).stdout == "north east"
         r = await s.bash(
             "mkdir tmp; cd tmp && echo seed > prior.tsv && scout query --within prior.tsv --output list.tsv && wc -c < list.tsv",
             cwd="/workspace",
         )
         assert r.exit_code == 0, r
-        assert int(r.stdout) == 8 << 20
+        summary, count = r.stdout.splitlines()
+        assert summary == "matched 1" and int(count) == 8 << 20
+        result = await s.bash(
+            "scout query --within prior.tsv --output=small && cat small",
+            cwd="/workspace/tmp",
+        )
+        assert result.stdout == "matched 1\nsmall"
+        failed = await s.bash(
+            "scout query --within prior.tsv --output missing/file", cwd="/workspace/tmp"
+        )
+        assert failed.exit_code != 0 and not failed.stdout
+        invalid = await s.bash(
+            "scout report --list --output list.tsv", cwd="/workspace/tmp"
+        )
+        assert invalid.exit_code == 1 and not invalid.stdout
+        failed = await s.bash("scout fail --output list.tsv", cwd="/workspace/tmp")
+        assert (failed.exit_code, failed.stdout, failed.stderr) == (
+            7,
+            "partial",
+            "no data",
+        )
         assert len(await s.download("/workspace/tmp/list.tsv")) == 8 << 20
     await box.close()

@@ -5,6 +5,10 @@ import { CustomBackend, Sandbox, loggerPlugin } from "best-sandbox";
 const backend = new CustomBackend(async () => ({
   instanceId: "provider-1",
   async run(frame, _, signal) {
+    if (frame.code === "timeout") {
+      await new Promise((resolve) => setTimeout(resolve, frame.timeout * 1000));
+      return { exitCode: 124, timedOut: true, stdout: "", stderr: "Timeout" };
+    }
     if (frame.code === "slow") {
       signal.throwIfAborted();
       await new Promise((_, reject) =>
@@ -119,7 +123,7 @@ test("final statuses and elapsedMs include time in start hooks", async () => {
   const s = await box.spawn({ deferCompute: false });
   try {
     await s.bash("fail", { callId: "slow-hook" });
-    await s.bash("slow", { timeout: 0.02, callId: "timeout" });
+    await s.bash("timeout", { timeout: 0.02, callId: "timeout" });
     const job = s.bash("slow", { callId: "stop" });
     assert.equal(s.cancel("stop"), true);
     await assert.rejects(job);

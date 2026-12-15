@@ -22,6 +22,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="macossandboxbackend-volume-mode" data-path="volume_mode" href="#macossandboxbackend-volume-mode"><code>volume_mode</code></a><br><code class="api-type">Literal&#91;"webdav", "sync", "fuse"&#93;</code><br><small>属性 · 调用约定 · 来自 [backends._Local](./backends-local)</small> | macOS 默认用 webdav 按需读取只读服务卷，可写卷、工作区与目录卷使用 sync。显式 fuse 需要 macFUSE，其他平台不接受 webdav。 |
 | <a class="api-member" id="macossandboxbackend-name" data-path="name" href="#macossandboxbackend-name"><code>name</code></a><br><code class="api-type">str</code><br><small>属性 · 默认 `'macos'` · 调用约定</small> | 区分后端的名称，记录到每个生命周期事件的 backend 字段。 |
 | <a class="api-member" id="macossandboxbackend-python" data-path="python" href="#macossandboxbackend-python"><code>python</code></a><br><code class="api-type">str</code><br><small>属性 · 调用约定</small> | macOS 使用的 Python 解释器。Linux、WSL2 和 Docker 在各自的执行环境中查找 python3。 |
+| <a class="api-member" id="macossandboxbackend-runtime-paths" data-path="runtime_paths" href="#macossandboxbackend-runtime-paths"><code>runtime_paths</code></a><br><code class="api-type">Sequence&#91;str&#93;</code><br><small>属性 · 调用约定</small> | 仅 macOS。最多 32 个受信依赖的绝对路径。只读授权文件或整个目录树，不会修改 PATH。 |
 
 ## `__init__`
 
@@ -30,6 +31,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="macossandboxbackend-init" data-path="__init__" href="#macossandboxbackend-init"><code>__init__()</code></a><br><code class="api-type"><a href="./macossandboxbackend.html">MacOSSandboxBackend</a></code><br><small>构造</small> | 使用 macOS 的本地隔离环境。 |
 | <a class="api-member" id="macossandboxbackend-init-volume-mode" data-path="__init__.volume_mode" href="#macossandboxbackend-init-volume-mode"><code>volume_mode</code></a><br><code class="api-type">Literal&#91;"webdav", "sync", "fuse"&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `'webdav'` · 调用约定</small> | macOS 默认用 webdav 按需读取只读服务卷，可写卷、工作区与目录卷使用 sync。显式 fuse 需要 macFUSE，其他平台不接受 webdav。 |
 | <a class="api-member" id="macossandboxbackend-init-python" data-path="__init__.python" href="#macossandboxbackend-init-python"><code>python</code></a><br><code class="api-type">str</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `sys.executable` · 调用约定</small> | macOS 使用的 Python 解释器。Linux、WSL2 和 Docker 在各自的执行环境中查找 python3。 |
+| <a class="api-member" id="macossandboxbackend-init-runtime-paths" data-path="__init__.runtime_paths" href="#macossandboxbackend-init-runtime-paths"><code>runtime_paths</code></a><br><code class="api-type">Sequence&#91;str&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `()` · 调用约定</small> | 仅 macOS。最多 32 个受信依赖的绝对路径。只读授权文件或整个目录树，不会修改 PATH。 |
 
 ## `close`
 
@@ -51,7 +53,9 @@ class MacOSSandboxBackend(_Local):
     """Use Seatbelt with read-only WebDAV service mounts by default and staged writes."""
     name = 'macos'
 
-    def __init__(self, *, volume_mode="webdav", python=sys.executable): ...
+    def __init__(
+        self, *, volume_mode="webdav", python=sys.executable, runtime_paths=()
+    ): ...
 ```
 
 <!-- /api -->

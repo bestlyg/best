@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:RunnerReply -->
 
-类型 · `import type { RunnerReply } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L217)
+类型 · `import type { RunnerReply } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L267)
 
 ## 成员与类型
 
@@ -28,7 +28,7 @@ pageClass: api-reference api-detail
 
 ```ts
 /** A successful staged update returns a complete tree for each changed mount. */
-export type RunnerReply = Required<CommandResult> & {
+export type RunnerReply = Omit<CommandResult, "file"> & {
   timedOut?: boolean;
   outputLimited?: boolean;
   trees?: Record<string, RunnerFileTree>;

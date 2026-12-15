@@ -209,3 +209,9 @@ Cube 文件链路测试使用合成输入。将一个带有 9 MiB 随机附件�
 ### 手动发布
 
 验证通过后，可按[手动发布说明](./release#手动发布)分别发布两个 SDK。仅更新文档时无需发布 SDK。
+
+## 隔离与就绪回归
+
+执行 `uv run --locked pytest -q integration/test_cloud.py`，两个 SDK 均覆盖数据面先后返回 502、503、204，拒绝认证、缺少流量令牌、取消和等待超时。失败路径检查没有启动业务命令且已删除本次实例。
+
+执行 `uv run --locked pytest -q python/tests/test_linux_isolation.py python/tests/test_incremental.py`，验证强制隔离和增量传输的独立时限。在非特权 Linux 宿主及由 root 启动 Runner 的临时 Cube 实例上，验证脚本身份、只读资源、私有临时目录、资源配额、命令回调和通信限制。一次 Cube 复测中，64 MiB 新增文件耗时约 47 秒，实际脚本时限为 1 秒，统计文件大小的命令成功。该数值取决于网络与实例负载。

@@ -462,6 +462,7 @@ fn run(
         stdout,
         stderr,
         frame.max_output,
+        frame.limits.stderr_bytes,
         deadline,
         stop,
         || unsafe {
@@ -550,7 +551,15 @@ pub fn execute(
             stop,
         )?);
     }
-    let output = run(frame, root, &profile, command(frame)?, deadline, stop)?;
+    let output = run(
+        frame,
+        root,
+        &profile,
+        command(frame)?,
+        frame.start_script()?,
+        stop,
+    )?;
+    frame.phase("collect")?;
     drop(projections);
     for mount in mounts.iter_mut().rev() {
         mount.close()?;

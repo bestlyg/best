@@ -83,8 +83,8 @@ try {
 - 宿主决定可信的挂载、身份和权限。默认拒绝网络。不要把密钥传给脚本，也不要让模型直接指定宿主目录、外部 URL 或后端参数。生产部署需另行限制 CPU、进程数、磁盘与网络。
 
 - 频繁复用工作区时在 Sandbox.create 设置 workspace_mode="incremental" / workspaceMode: "incremental"。首次传输后只传变化文件。workspace_commit / workspaceCommit 默认 success，completed 接受非零退出和有完整终态的超时，manual 要求显式 commit() 或 discard()。取消、输出超限、缺失终态都不发布暂存结果。WorkspaceHistory 使用宿主卷按块保存多个版本。
-- 脚本可接收字面 argv 数组、挂载内 cwd 和文本 stdin。用 set_resource / setResource 替换或删除动态只读挂载。Command.positionals 声明位置参数，file_input / fileInput 和 file_output / fileOutput 让脚本在当前目录读入和保存命令数据。
-- ResourceLimits 限制资源。多进程可在受信 Unix 主机启动 Python InstanceManager，两个 SDK 用 ManagedBackend 连接。identity 及版本由宿主鉴权后指定。断连时禁止自动重放命令。详见 https://bestlyg.github.io/best-sandbox/backend/pool.html#manager
+- 脚本可接收字面 argv 数组、挂载内 cwd 和文本 stdin。用 set_resource / setResource 替换或删除动态只读挂载。Command.positionals 声明位置参数，file_input / fileInput 和 file_output / fileOutput 让脚本在当前目录读入和保存命令数据。指定文件输出时设置 result_mode="streams" / resultMode: "streams"，输出模型分别提供 stdout、stderr、exit_code / exitCode 和 file。
+- ResourceLimits 限制资源。transfer_seconds / transferSeconds 默认 120 秒，增量模式下文件准备和回收各自计时，脚本 timeout 独立。多进程可在受信 Unix 主机启动 Python InstanceManager，两个 SDK 用 ManagedBackend 连接。identity 及版本由宿主鉴权后指定。断连时禁止自动重放命令。详见 https://bestlyg.github.io/best-sandbox/backend/pool.html#manager
 
 ## 接入 Agent 和宿主命令
 

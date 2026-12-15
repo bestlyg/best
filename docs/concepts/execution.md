@@ -173,7 +173,7 @@ console.log(result.stdout.trim())
 ```
 :::
 
-用 `s.inspect()["executions"]`（Python）或 `s.inspect().executions`（Node）按调用 ID 查看状态。任务从 `queued` 转为 `running` 时才开始计算超时，观测事件中的耗时还包括排队时间。
+用 `s.inspect()["executions"]`（Python）或 `s.inspect().executions`（Node）按调用 ID 查看状态。脚本超时从 Runner 完成文件准备、即将启动解释器时起算。观测事件的耗时还包括排队、实例分配、挂载和传输。
 
 | 状态 | 含义和处理方式 |
 |---|---|
@@ -261,3 +261,11 @@ const result = await s.runFile("/workspace/jobs/main.mts", {
 :::
 
 参数经进程接口逐项传递，无需 shell 转义。工作目录不能指向挂载以外的位置。内联执行同时提供 `stdin` 时，解释器从命令行接收源码，源码最多 96 KiB。系统可能另有命令行长度限制。超过限制或不希望源码出现在进程参数中时，请使用文件入口。
+
+## 文件传输与执行时限
+
+`timeout` 限制解释器运行时间。增量工作区在准备和收回文件时各有 `transfer_seconds` / `transferSeconds` 秒，默认各 120 秒。使用 [ResourceLimits](../api/python/resourcelimits) 或 TOML 的 [limits](../toml/sandbox#limits-transfer-seconds) 调整。同步视图的宿主总时限为执行时限加一份传输预算。
+
+例如脚本本身只统计 64 MiB 文件的大小。即使首次传输需要 47 秒，只要准备未超过传输预算，脚本仍可使用分配给它的完整 1 秒。脚本超时且收到完整终态时返回 124，并设置超时标记。传输超时时抛出 `TimeoutError`，不能根据缺失的终态判断外部操作是否成功。不要自动重放。
+
+默认两路输出共用总字节数。显式设置 `stderr_bytes` / `stderrBytes` 后，标准错误使用独立预算，单次的输出上限和 `output_bytes` / `outputBytes` 限制标准输出。

@@ -18,8 +18,9 @@ pageClass: api-reference api-detail
 | [`CommandResult`](#commandresult) · 成员与类型 | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="commandresult-stdout" data-path="stdout" href="#commandresult-stdout"><code>stdout</code></a><br><code class="api-type">string</code><br><small>字段 · 必填</small> | 标准输出文本。命令成功时包含校验后的结果，脚本输出保留原始换行。 |
-| <a class="api-member" id="commandresult-stderr" data-path="stderr" href="#commandresult-stderr"><code>stderr</code></a><br><code class="api-type">string</code><br><small>字段 · 可选</small> | 标准错误文本。命令失败时 SDK 仅给出固定提示，避免泄露宿主异常或校验详情。 |
-| <a class="api-member" id="commandresult-exitcode" data-path="exitCode" href="#commandresult-exitcode"><code>exitCode</code></a><br><code class="api-type">number</code><br><small>字段 · 可选</small> | 退出状态。0 表示成功。宿主命令输入错误为 2，处理器或输出错误为 1。脚本也可自行指定退出码。 |
+| <a class="api-member" id="commandresult-stderr" data-path="stderr" href="#commandresult-stderr"><code>stderr</code></a><br><code class="api-type">string</code><br><small>字段 · 必填</small> | 标准错误文本。命令失败时 SDK 仅给出固定提示，避免泄露宿主异常或校验详情。 |
+| <a class="api-member" id="commandresult-exitcode" data-path="exitCode" href="#commandresult-exitcode"><code>exitCode</code></a><br><code class="api-type">number</code><br><small>字段 · 必填</small> | 退出状态。0 表示成功。宿主命令输入错误为 2，处理器或输出错误为 1。脚本也可自行指定退出码。 |
+| <a class="api-member" id="commandresult-file" data-path="file" href="#commandresult-file"><code>file</code></a><br><code class="api-type">string</code><br><small>字段 · 可选</small> | 可选 UTF-8 文件正文，最多 8 MiB。执行端仅在成功时写入指定文件。 |
 
 ## 定义与源码注释
 
@@ -27,8 +28,9 @@ pageClass: api-reference api-detail
 /** Output of a host command. A nonzero exit status indicates a command failure. */
 export type CommandResult = {
   stdout: string;
-  stderr?: string;
-  exitCode?: number;
+  stderr: string;
+  exitCode: number;
+  file?: string;
 };
 ```
 

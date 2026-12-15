@@ -53,7 +53,13 @@ impl Drop for Guest {
     }
 }
 
-pub fn run(cmd: &mut Command, limit: usize, deadline: Instant, stop: &AtomicBool) -> Result<Value> {
+pub fn run(
+    cmd: &mut Command,
+    limit: usize,
+    stderr_limit: Option<usize>,
+    deadline: Instant,
+    stop: &AtomicBool,
+) -> Result<Value> {
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;
@@ -62,7 +68,7 @@ pub fn run(cmd: &mut Command, limit: usize, deadline: Instant, stop: &AtomicBool
     let mut guest = Guest(cmd.stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?);
     let out = guest.0.stdout.take().unwrap();
     let err = guest.0.stderr.take().unwrap();
-    capture(out, err, limit, deadline, stop, || {
+    capture(out, err, limit, stderr_limit, deadline, stop, || {
         let Some(s) = guest.0.try_wait()? else {
             return Ok(None);
         };
@@ -80,6 +86,7 @@ pub fn capture(
     out: impl Read + Send + 'static,
     err: impl Read + Send + 'static,
     mut limit: usize,
+    mut stderr_limit: Option<usize>,
     deadline: Instant,
     stop: &AtomicBool,
     mut poll: impl FnMut() -> Result<Option<i32>>,
@@ -113,12 +120,17 @@ pub fn capture(
                 if bytes.is_empty() {
                     closed += 1;
                 }
-                if bytes.len() > limit {
+                let budget = if index == 1 {
+                    stderr_limit.as_mut().unwrap_or(&mut limit)
+                } else {
+                    &mut limit
+                };
+                if bytes.len() > *budget {
                     buffers[1] = b"Output limit exceeded".to_vec();
                     overflow = true;
                     break 1;
                 }
-                limit -= bytes.len();
+                *budget -= bytes.len();
                 buffers[index].extend(bytes);
             }
             Err(RecvTimeoutError::Timeout) => continue,

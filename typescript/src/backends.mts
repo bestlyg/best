@@ -99,6 +99,7 @@ async function invoke(
 export type LocalBackendOptions = {
   volumeMode?: "sync" | "fuse" | "webdav";
   python?: string;
+  runtimePaths?: readonly string[];
 };
 abstract class BaseLocalBackend implements SandboxBackend {
   abstract readonly name: string;
@@ -132,7 +133,7 @@ abstract class BaseLocalBackend implements SandboxBackend {
               ? { image: this.image }
               : {}),
             ...(this instanceof MacOSSandboxBackend
-              ? { python: this.python }
+              ? { python: this.python, runtimePaths: this.runtimePaths }
               : {}),
           },
           dispatch,
@@ -146,10 +147,21 @@ abstract class BaseLocalBackend implements SandboxBackend {
 export class MacOSSandboxBackend extends BaseLocalBackend {
   readonly name = "macos";
   readonly python: string;
+  readonly runtimePaths: readonly string[];
   constructor(opts: LocalBackendOptions = {}) {
-    checkOptions(opts, ["volumeMode", "python"]);
+    checkOptions(opts, ["volumeMode", "python", "runtimePaths"]);
     super(opts.volumeMode ?? "webdav");
     this.python = opts.python ?? "python3";
+    const paths = opts.runtimePaths ?? [];
+    if (
+      !Array.isArray(paths) ||
+      paths.length > 32 ||
+      paths.some(
+        (p) => typeof p !== "string" || !p.startsWith("/") || p === "/",
+      )
+    )
+      throw Error("Expected absolute macOS runtime paths");
+    this.runtimePaths = Object.freeze([...paths]);
   }
 }
 /** Run through Bubblewrap. Service mounts default to FUSE, while the workspace stays staged. */
@@ -479,6 +491,7 @@ async function cubeGuest(target: string) {
     throw Error("Invalid guest endpoint");
   const prefix = "/" + createSandboxId();
   let token = "";
+  let health = 0;
   const server = createServer((req, res) => {
     if (!token || !req.url?.startsWith(prefix + "/")) {
       res.writeHead(403).end();
@@ -498,6 +511,7 @@ async function cubeGuest(target: string) {
         },
       },
       (r) => {
+        if (req.url === prefix + "/health") health = r.statusCode ?? 502;
         res.writeHead(r.statusCode ?? 502, r.headers);
         r.pipe(res);
       },
@@ -513,8 +527,22 @@ async function cubeGuest(target: string) {
   server.unref();
   return {
     url: "http://127.0.0.1:" + address.port + prefix,
-    setToken(t: string) {
-      token = t;
+    async ready(vm: import("e2b").Sandbox, signal: AbortSignal) {
+      token = vm.trafficAccessToken!;
+      const limit = AbortSignal.any([signal, AbortSignal.timeout(10000)]);
+      while (!limit.aborted) {
+        health = 0;
+        try {
+          if (await vm.isRunning({ requestTimeoutMs: 2000, signal: limit }))
+            return;
+        } catch {
+          if (health && ![502, 503, 504].includes(health))
+            throw Error("Cube guest health check rejected");
+        }
+        await delay(250, undefined, { signal: limit }).catch(() => {});
+      }
+      signal.throwIfAborted();
+      throw Error("Cube guest readiness timed out");
     },
     close() {
       server.closeAllConnections();
@@ -549,7 +577,7 @@ export class E2BSandboxBackend implements SandboxBackend {
     )
       throw Error("Invalid cloud configuration");
   }
-  private async allocate() {
+  private async allocate(signal: AbortSignal) {
     const { apiKey, template, provider } = this.#options;
     const cube =
       this.name === "cube" ? (this.#options as CubeBackendOptions) : null;
@@ -582,7 +610,13 @@ export class E2BSandboxBackend implements SandboxBackend {
           await vm.kill();
           throw Error("Cube traffic authentication required");
         }
-        relay.setToken(vm.trafficAccessToken);
+        try {
+          await relay.ready(vm, signal);
+          signal.throwIfAborted();
+        } catch (error) {
+          await vm.kill();
+          throw error;
+        }
       }
       return {
         sandboxId: vm.sandboxId,
@@ -618,7 +652,7 @@ export class E2BSandboxBackend implements SandboxBackend {
       if (this.leased >= this.max) throw Error("Instance capacity exhausted");
       this.leased++;
       try {
-        vm = await this.allocate();
+        vm = await this.allocate(signal);
       } catch (e) {
         this.leased--;
         throw e;
@@ -628,17 +662,22 @@ export class E2BSandboxBackend implements SandboxBackend {
     return {
       instanceId: vm.sandboxId,
       run: async (cfg, dispatch, signal) => {
-        if (!usable) throw Error("Instance retired");
+        if (!usable) {
+          if (cfg.purgeCache) return { exitCode: 0, stdout: "", stderr: "" };
+          throw Error("Instance retired");
+        }
         let buf = "",
           result: RunnerReply | undefined;
         try {
-          await vm.setTimeout((cfg.timeout + 60) * 1000);
+          const budget =
+            cfg.timeout + 2 * (cfg.limits?.transferSeconds ?? 120) + 10;
+          await vm.setTimeout((budget + 60) * 1000);
           const command = await vm.commands.run(guest, {
             background: true,
             stdin: true,
             user: "root",
             retainOutput: false,
-            timeoutMs: (cfg.timeout + 10) * 1000,
+            timeoutMs: budget * 1000,
             onStdout: async (chunk: string) => {
               buf += chunk;
               if (buf.length > 67108864) throw Error("Response exceeds limit");
@@ -651,16 +690,21 @@ export class E2BSandboxBackend implements SandboxBackend {
               }
             },
           });
+          let stopping: Promise<unknown> | undefined;
           const abort = () => {
-            void command.kill().catch(() => {});
+            stopping ??= command.kill().catch(() => {});
           };
           signal.addEventListener("abort", abort, { once: true });
           try {
             signal.throwIfAborted();
             await command.sendStdin(wire({ ...cfg, backend: "linux" }));
             await command.wait();
+            signal.throwIfAborted();
             if (!result) throw Error("Missing runtime result");
             return result;
+          } catch (error) {
+            abort();
+            throw error;
           } finally {
             signal.removeEventListener("abort", abort);
           }

@@ -6,6 +6,7 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     env, fs,
     io::{self, BufRead, Seek, Write},
+    path::PathBuf,
     sync::{
         atomic::{AtomicBool, Ordering},
         Arc,
@@ -21,6 +22,8 @@ mod fuse_ops;
 mod ipc;
 mod launch;
 mod limits;
+#[cfg(target_os = "linux")]
+mod linux;
 mod process;
 #[cfg(any(windows, test))]
 mod projection;
@@ -70,6 +73,8 @@ struct Frame {
     webdav: bool,
     commands: Vec<String>,
     deny_write: Vec<String>,
+    #[serde(default)]
+    runtime_paths: Vec<PathBuf>,
     image: Option<String>,
     python: Option<String>,
 }
@@ -112,6 +117,11 @@ impl Frame {
             "Invalid limits"
         );
         self.validate_limits()?;
+        ensure!(
+            self.runtime_paths.is_empty()
+                || (self.backend == "macos" && self.runtime_paths.len() <= 32),
+            "Unexpected runtime paths"
+        );
         validate_env(&self.env)?;
         ensure!(
             !self.webdav || (cfg!(target_os = "macos") && self.backend == "macos"),
@@ -261,12 +271,32 @@ fn send(value: &Value) -> Result<()> {
     Ok(())
 }
 
+impl Frame {
+    // The script clock starts only after staging and mount setup. An
+    // incremental transport receives phase boundaries before moving bodies.
+    fn phase(&self, stage: &str) -> Result<()> {
+        if self.workspace_cache.is_some() {
+            ensure!(
+                ipc::request(&json!({"op":"phase","stage":stage}))?["value"] == true,
+                "Transfer phase rejected"
+            );
+        }
+        Ok(())
+    }
+    fn start_script(&self) -> Result<Instant> {
+        self.phase("execute")?;
+        Ok(Instant::now() + Duration::from_secs_f64(self.timeout))
+    }
+}
+
 fn execute(frame: Frame, stop: Arc<AtomicBool>) -> Result<Value> {
     frame.validate()?;
     if frame.purge_cache {
         return workspace::purge(frame.workspace_cache.as_deref().context("No cache id")?);
     }
-    let deadline = Instant::now() + Duration::from_secs_f64(frame.timeout);
+    let deadline = Instant::now()
+        + Duration::from_secs_f64(frame.timeout)
+        + Duration::from_secs(frame.limits.transfer_seconds.unwrap_or(120));
     let mut temp = tempfile::Builder::new();
     temp.prefix("bs-");
     let dir = if cfg!(target_os = "macos") && frame.backend == "docker" {
@@ -341,9 +371,11 @@ fn execute(frame: Frame, stop: Arc<AtomicBool>) -> Result<Value> {
     let output = process::run(
         launch.command.stdin(input),
         frame.max_output,
-        deadline,
+        frame.limits.stderr_bytes,
+        frame.start_script()?,
         &stop,
     )?;
+    frame.phase("collect")?;
     #[cfg(unix)]
     for mount in mounts.iter_mut().rev() {
         mount.close()?;

@@ -62,7 +62,11 @@ const limitFields = {
     "每次准备和提交工作区时的文件总字节上限。内联模式最多 32 MiB，增量模式最多 256 MiB。",
   files: "工作区条目数，包括文件和目录。默认最多 4096 项。",
   timeout: "单次执行的最长等待秒数。调用方只能缩短，排队时间不计入。",
-  outputBytes: "标准输出与标准错误合计的字节预算，调用方只能收紧。",
+  transferSeconds:
+    "工作区传输时限，默认 120 秒。增量模式对准备和回收分别计时，脚本独立计时。",
+  stderrBytes:
+    "标准错误独立字节上限。配置后 outputBytes 单独限制标准输出，省略时两者共用预算。",
+  outputBytes: "默认限制两个输出流的总字节数，调用方只能收紧。",
 };
 const createOptions = {
   limits: ["ResourceLimits | None", "宿主指定的资源上限，调用参数只能收紧。"],
@@ -449,11 +453,13 @@ const commandName =
   "脚本使用的可执行名称。小写字母开头，后续允许小写字母、数字、短横线和下划线，最长 64 字符，不能使用保留名。";
 const commandFields = {
   positionals:
-    "按顺序接收位置参数的字段名。只允许非数组、非布尔的独立字段，不可与同名选项重复。",
+    "按顺序接收位置参数的字段名。最后一项可用字符串数组收集剩余参数，其余项只能用非布尔标量，不可与同名选项重复。",
   fileInput:
     "表示输入文件的字符串选项名。执行端读取最多 2 MiB 的 UTF-8 文件，用内容填充该模型字段。",
   fileOutput:
-    "表示输出文件的字符串选项名。命令成功时由执行端原子替换文件，最多写入 8 MiB。",
+    "使用 streams 模式时指定目标路径选项。来宾用 file 字段原子替换文件，最多 8 MiB。",
+  resultMode:
+    "value 输出校验后的字符串或 JSON。streams 分别返回标准输出、标准错误、退出码和可选文件正文。",
   input:
     "输入模型。顶层对象的字段决定命名选项、布尔开关和可重复的数组选项。解析后执行模型校验。",
   output:
@@ -685,7 +691,10 @@ const common = {
     "invoke.input":
       "输入模型接受的结构化数据。直接调用会跳过命令行解析，仍需通过模型校验。",
   },
-  CommandResult: result,
+  CommandResult: {
+    ...result,
+    file: "可选 UTF-8 文件正文，最多 8 MiB。执行端仅在成功时写入指定文件。",
+  },
   SandboxResult: result,
   SandboxServices: {
     "handler.scope": "SDK 注入的会话作用域，含默认的会话环境。",
@@ -977,7 +986,11 @@ const local = {
     "初始化本地执行后端的卷模式。",
   ),
 };
-const localOpt = { python, volumeMode: macVolumeMode };
+const runtimePaths = [
+  "Sequence[str]",
+  "仅 macOS。最多 32 个受信依赖的绝对路径。只读授权文件或整个目录树，不会修改 PATH。",
+];
+const localOpt = { python, volumeMode: macVolumeMode, runtimePaths };
 const distribution = [
   "str | None",
   "WSL2 发行版的注册名，省略时使用系统默认发行版。名称作为单独的参数传给 wsl.exe。",
@@ -1184,6 +1197,7 @@ Object.assign(common, {
   },
   MacOSSandboxBackend: {
     ...local,
+    runtimePaths,
     python,
     volumeMode: macVolumeMode,
     ...ctor(

@@ -71,6 +71,22 @@ fn macos(
     ] {
         profile += &format!("(allow file-read* (subpath {}))\n", q(Path::new(folder)));
     }
+    for path in &frame.runtime_paths {
+        ensure!(path.is_absolute(), "Expected absolute runtime path");
+        let canonical = path
+            .canonicalize()
+            .context("Runtime dependency unavailable")?;
+        ensure!(
+            canonical.parent().is_some() && (canonical.is_file() || canonical.is_dir()),
+            "Expected a runtime file or directory"
+        );
+        let kind = if canonical.is_dir() {
+            "subpath"
+        } else {
+            "literal"
+        };
+        profile += &format!("(allow file-read* ({kind} {}))\n", q(&canonical));
+    }
     for p in [&view, &tmp, &bin] {
         profile += &format!("(allow file-read* (subpath {}))\n", q(p));
     }
@@ -170,12 +186,10 @@ fn linux(frame: &Frame, root: &Path, node: Option<&Path>) -> Result<Command> {
         cmd.arg("--size").arg(n.to_string());
     }
     cmd.args(["--tmpfs", "/tmp"]);
-    // Map a privileged runner to an unprivileged identity inside a fresh
-    // user namespace. The outer mount owner stays unchanged for FUSE.
+    // The external owner is unchanged, including for FUSE mounted by the runner.
+    cmd.args(["--unshare-user", "--uid", "65534", "--gid", "65534"]);
     #[cfg(target_os = "linux")]
-    if unsafe { libc::geteuid() } == 0 {
-        cmd.args(["--unshare-user", "--uid", "65534", "--gid", "65534"]);
-    }
+    crate::linux::restrict(&mut cmd)?;
     for p in [
         "/usr",
         "/bin",

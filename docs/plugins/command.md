@@ -75,26 +75,46 @@ console.log(result.exitCode, JSON.parse(result.stdout).total) // 0 42
 
 ## 位置参数与执行中的文件
 
-为字段声明位置后，`scout report --list` 与 `scout --query report --list` 生成相同的输入。混用同一字段的两种写法会返回 2。数组字段仍用重复选项传入，例如 `--path a --path b`。
+为字段声明位置后，`scout report --list` 与 `scout --query report --list` 生成相同的输入。最后一个位置字段可以是字符串数组，收集剩余词，例如 `scout sales report --list` 得到 `["sales", "report"]`。同一字段混用位置参数和命名选项会返回 2。也可以使用重复选项，例如 `--path a --path b`。
 
-下面的命令还支持在脚本执行期间读入一份文本，并将验证后的输出立即写回。将 `scout` 放入创建沙箱时的 `commands` 列表即可运行。
+### 分别返回摘要和文件
+
+默认 `value` 模式把通过校验的结果写到标准输出。若命令要在当前目录写文件，或自定义标准错误和退出码，选择 `streams`。在输出模型里声明需要的字段。
+
+| Python / TypeScript | 类型和限制 | 脚本可见行为 |
+| --- | --- | --- |
+| `stdout` | 字符串，最多 64 KiB | 标准输出，默认空 |
+| `stderr` | 字符串，最多 64 KiB | 标准错误，默认空 |
+| `exit_code` / `exitCode` | 0–255 的整数，默认 0 | 非零时保留两路文本，丢弃文件内容 |
+| `file` | 可选 UTF-8 字符串，最多 8 MiB | 成功且指定输出选项时，将正文原子写入目标文件 |
+
+下面的命令在同一条 Shell 中读取上一步的输入，将完整内容写到 `list.tsv`，并单独打印一行摘要。将 `scout` 放入创建沙箱时的 `commands` 即可运行。
 
 ::: code-group
 ```python [Python]
-from pydantic import BaseModel, RootModel
+from pydantic import BaseModel
 from best_sandbox import Command
 
 class Lookup(BaseModel):
-    query: str
-    list: bool = False
+    query: list[str]
     within: str | None = None
     output: str | None = None
 
-def lookup(scope, request: Lookup) -> RootModel[str]:
-    return RootModel[str](request.query if request.list else request.within or "")
+class Answer(BaseModel):
+    stdout: str
+    stderr: str = ""
+    exit_code: int = 0
+    file: str | None = None
 
-scout = Command("scout", input=Lookup, output=RootModel[str], handler=lookup,
-                positionals=["query"], file_input="within", file_output="output")
+def lookup(scope, request: Lookup) -> Answer:
+    text = request.within or " ".join(request.query)
+    if request.output:
+        return Answer(stdout="list ready\n", file=text)
+    return Answer(stdout=text)
+
+scout = Command("scout", input=Lookup, output=Answer, handler=lookup,
+                positionals=["query"], file_input="within", file_output="output",
+                result_mode="streams")
 ```
 ```ts [TypeScript]
 import { Command } from "best-sandbox"
@@ -102,14 +122,22 @@ import { z } from "zod"
 
 const scout = new Command("scout", {
   input: z.object({
-    query: z.string(), list: z.boolean().default(false),
+    query: z.array(z.string()),
     within: z.string().optional(), output: z.string().optional(),
   }),
-  output: z.string(),
+  output: z.object({
+    stdout: z.string(), stderr: z.string().optional(),
+    exitCode: z.number().int().min(0).max(255).optional(),
+    file: z.string().optional(),
+  }),
   positionals: ["query"],
   fileInput: "within",
   fileOutput: "output",
-  handler: (_, req) => req.list ? req.query : (req.within ?? ""),
+  resultMode: "streams",
+  handler: (_, req) => {
+    const text = req.within ?? req.query.join(" ")
+    return req.output ? { stdout: "list ready\n", file: text } : { stdout: text }
+  },
 })
 ```
 :::
@@ -120,4 +148,6 @@ echo seed > prior.tsv
 scout query --within prior.tsv --output list.tsv && cat list.tsv
 ```
 
-输入文件最多 2 MiB。来宾客户端按当前目录和脚本权限读文件，将 UTF-8 正文作为 `within` 字段交给模型校验。处理器收到的 `output` 是来宾路径，宿主不得据此打开本地文件。只有成功的命令才在来宾中用临时文件原子替换目标。省略输出选项时写入标准输出。命令结果最多 8 MiB，大结果按 256 KiB 分块传输。后续脚本可立即读取，宿主能否保留文件由[提交策略](../concepts/workspace#传输与提交)决定。
+预期输出为两行，第一行是 `list ready`，第二行是 `seed`。来宾按当前目录和脚本权限读取最多 2 MiB UTF-8 正文，填入 `within`。处理器收到的 `output` 是来宾路径，不能用它打开宿主文件。大结果按 256 KiB 分块传输。指定输出路径时必须提供 `file`，省略路径时应省略文件字段。写入失败时不打印成功摘要。后续脚本能否读取成果取决于[提交策略](../concepts/workspace#传输与提交)。
+
+宿主直接调用 `invoke` 时直接取得校验后的 `CommandResult`，由宿主自行处理 `file`，不会在宿主机按命令参数写文件。

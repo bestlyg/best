@@ -112,6 +112,8 @@ _MAX_LIMITS = {
     "files": 4096,
     "timeout": 3600,
     "output_bytes": 33554432,
+    "stderr_bytes": 33554432,
+    "transfer_seconds": 3600,
 }
 
 
@@ -128,6 +130,8 @@ class ResourceLimits:
     files: int | None = None
     timeout: int | None = None
     output_bytes: int | None = None
+    stderr_bytes: int | None = None
+    transfer_seconds: int | None = None
 
     def __post_init__(self):
         for key, value in vars(self).items():

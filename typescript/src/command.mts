@@ -75,7 +75,8 @@ export function commandParser(
     keys.some(
       (k) =>
         !fields.has(k) ||
-        fields.get(k)!.multiple ||
+        (fields.get(k)!.multiple &&
+          (k !== positionals.at(-1) || fields.get(k)!.type !== "string")) ||
         fields.get(k)!.type === "boolean",
     ) ||
     fileFields.some((k) => fields.get(k)?.type !== "string")
@@ -91,12 +92,15 @@ export function commandParser(
       strict: true,
       allowPositionals: positionals.length > 0,
     });
-    if (rest.length > positionals.length)
+    if (
+      rest.length > positionals.length &&
+      !fields.get(positionals.at(-1)!)?.multiple
+    )
       throw Error("Too many positional arguments");
-    rest.forEach((s, i) => {
+    rest.slice(0, positionals.length).forEach((s, i) => {
       const k = positionals[i];
       if (Object.hasOwn(values, k)) throw Error("Duplicate argument");
-      values[k] = [s];
+      values[k] = fields.get(k)!.multiple ? rest.slice(i) : [s];
     });
     if (fileInput && Object.hasOwn(values, fileInput)) {
       if (file === undefined) throw Error("Missing file");

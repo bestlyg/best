@@ -16,7 +16,7 @@
 | `execution.end` | `on_execution_end` | `onExecutionEnd` | `call_id`、`status`、`elapsed_ms` |
 | `session.close` | `on_session_close` | `onSessionClose` | 无 |
 
-TypeScript 和 [JSON 日志](./logger)中对应的多词字段为 `instanceId`、`callId` 、`elapsedMs`、`sentBytes` 和 `receivedBytes`。后端可能不提供实例 ID，Python 此时为 `None`，TypeScript 为 `undefined`。事件中不含脚本正文、环境变量或执行输出。
+TypeScript 和 [JSON 日志](./logger)中对应的多词字段为 `instanceId`、`callId`、`elapsedMs`、`sentBytes` 和 `receivedBytes`。后端可能不提供实例 ID，Python 此时为 `None`，TypeScript 为 `undefined`。事件中不含脚本正文、环境变量或执行输出。
 
 ## 一次会话会产生哪些事件
 

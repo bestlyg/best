@@ -132,7 +132,7 @@ export class SandboxConfig {
   async backend(): Promise<SandboxBackend> {
     const config = this.config;
     const allowed: Record<string, string[]> = {
-      macos: ["volume_mode", "python"],
+      macos: ["volume_mode", "python", "runtime_paths"],
       linux: ["volume_mode"],
       docker: ["image"],
       wsl: ["distribution", "volume_mode"],
@@ -177,7 +177,10 @@ export class SandboxConfig {
       case "winfsp":
         return new WinFspBackend(local);
       case "macos":
-        return new MacOSSandboxBackend(local);
+        return new MacOSSandboxBackend({
+          ...local,
+          runtimePaths: v.runtime_paths,
+        });
       case "linux":
         return new LinuxSandboxBackend({ volumeMode: v.volume_mode });
       case "docker":

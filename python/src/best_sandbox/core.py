@@ -182,6 +182,7 @@ class Command(Generic[_Input, _Output]):
     positionals: Sequence[str] = ()
     file_input: str | None = None
     file_output: str | None = None
+    result_mode: Literal["value", "streams"] = "value"
     _parse: Callable = field(init=False, repr=False, compare=False)
 
     def __post_init__(self):
@@ -200,6 +201,10 @@ class Command(Generic[_Input, _Output]):
             for model in (self.input, self.output)
         ):
             raise TypeError("Expected Pydantic input and output model classes")
+        if self.result_mode not in ("value", "streams") or (
+            self.file_output and self.result_mode != "streams"
+        ):
+            raise ValueError("File output requires streams result mode")
         if isinstance(self.positionals, (str, bytes)):
             raise TypeError("Expected positional fields")
         object.__setattr__(self, "positionals", tuple(self.positionals))
@@ -220,7 +225,12 @@ class Command(Generic[_Input, _Output]):
             data = self._parse(args, file)
         except (ValueError, RecursionError):
             return CommandResult(stderr="Invalid command input\n", exit_code=2)
-        return await self.invoke(scope, data)
+        result = await self.invoke(scope, data)
+        if not result.exit_code and (self.file_output in data) != (
+            result.file is not None
+        ):
+            return CommandResult(stderr="Invalid command output\n", exit_code=1)
+        return result
 
     async def invoke(
         self, scope: SessionScope, input: _Input | dict[str, object]
@@ -246,6 +256,25 @@ class Command(Generic[_Input, _Output]):
                 result = result.model_dump(round_trip=True, warnings="error")
             checked = self.output.model_validate(result, by_name=True)
             data = checked.model_dump(mode="json", warnings="error")
+            if self.result_mode == "streams":
+                streams = CommandResult(**data)
+                if (
+                    type(streams.exit_code) is not int
+                    or not 0 <= streams.exit_code <= 255
+                    or not isinstance(streams.stdout, str)
+                    or not isinstance(streams.stderr, str)
+                    or len(streams.stderr.encode()) > 65536
+                    or len(streams.stdout.encode()) > 65536
+                    or (
+                        streams.file is not None
+                        and (
+                            not isinstance(streams.file, str)
+                            or len(streams.file.encode()) > 8 << 20
+                        )
+                    )
+                ):
+                    return failure
+                return replace(streams, file=None) if streams.exit_code else streams
             text = (
                 data
                 if isinstance(data, str)
@@ -265,12 +294,16 @@ class CommandResult:
     stdout: str = ""
     stderr: str = ""
     exit_code: int = 0
+    file: str | None = None
 
 
 @dataclass(frozen=True)
-class SandboxResult(CommandResult):
+class SandboxResult:
     """Execution output with the session-local call ID and a separate timeout flag."""
 
+    stdout: str = ""
+    stderr: str = ""
+    exit_code: int = 0
     timed_out: bool = False
     call_id: str = ""
 
@@ -608,7 +641,12 @@ class SandboxSession:
                     raise ValueError("File exceeds limit")
                 file = data.decode()
             r = await self.commands[name]._dispatch(scope, args, file)
-            body = r.stdout.encode()
+            result = {"stdout": r.stdout, "stderr": r.stderr, "exitCode": r.exit_code}
+            field = "stdout"
+            if r.file is not None:
+                result["file"] = r.file
+                field = "file"
+            body = result[field].encode()
             if len(body) > 8 << 20:
                 return {
                     "stdout": "",
@@ -617,8 +655,9 @@ class SandboxSession:
                 }
             if len(body) > 256 << 10:
                 self._chunk = (0, body)
-                return {"bytes": len(body), "stderr": r.stderr, "exitCode": r.exit_code}
-            return {"stdout": r.stdout, "stderr": r.stderr, "exitCode": r.exit_code}
+                result[field] = ""
+                result["bytes"] = len(body)
+            return result
         if frame.get("op") != "volume":
             raise ValueError("Invalid frame")
         op, path = frame["method"], frame["path"].removesuffix("/")
@@ -740,7 +779,17 @@ class SandboxSession:
         await self._workspace_job(drop)
 
     async def _execute(
-        self, kind, code, timeout, max_output_bytes, scope, entry, argv, cwd, stdin
+        self,
+        kind,
+        code,
+        timeout,
+        max_output_bytes,
+        scope,
+        entry,
+        argv,
+        cwd,
+        stdin,
+        deadline,
     ):
         """Keep private workspaces staged. Serve eligible service volumes on demand."""
         if self._pending is not None:
@@ -811,6 +860,19 @@ class SandboxSession:
             elif trees[root].get(rel) is None:
                 raise FileNotFoundError(entry)
         handle = await self._start()
+
+        async def dispatch(frame):
+            if transfer and frame.get("op") == "phase":
+                seconds = {
+                    "execute": timeout + 10,
+                    "collect": limits.transfer_seconds or 120,
+                }[frame["stage"]]
+                deadline.reschedule(asyncio.get_running_loop().time() + seconds)
+                return True
+            if transfer and frame.get("op") == "workspace":
+                return await transfer.dispatch(frame)
+            return await self._dispatch(frame, scope, cache)
+
         r = await handle.run(
             {
                 "protocol": 6,
@@ -839,11 +901,7 @@ class SandboxSession:
                     self.scope.permissions.deny_write + self.scope.permissions.deny_read
                 ),
             },
-            lambda frame: (
-                transfer.dispatch(frame)
-                if transfer and frame.get("op") == "workspace"
-                else self._dispatch(frame, scope, cache)
-            ),
+            dispatch,
         )
         if transfer:
             _dispatch(
@@ -1035,9 +1093,9 @@ class SandboxSession:
             async with self._lock:
                 self._ensure()
                 self._states[key] = "running"
-                async with asyncio.timeout(
-                    timeout + (10 if self.owner._commit != "success" else 0)
-                ):
+                transfer = limits.transfer_seconds or 120
+                budget = transfer if self._token else timeout + transfer
+                async with asyncio.timeout(budget) as deadline:
                     try:
                         return await self._execute(
                             kind,
@@ -1049,6 +1107,7 @@ class SandboxSession:
                             argv,
                             cwd,
                             stdin,
+                            deadline,
                         )
                     finally:
                         self._http.clear()
@@ -1063,8 +1122,8 @@ class SandboxSession:
         try:
             try:
                 result = await self._jobs[key]
-            except TimeoutError:
-                result = SandboxResult("", "Timeout", 124, True)
+            except TimeoutError as exc:
+                raise TimeoutError("Sandbox transfer timed out") from exc
             self._states[key] = (
                 "timed_out"
                 if result.timed_out

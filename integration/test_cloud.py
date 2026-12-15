@@ -70,6 +70,8 @@ class ControlPlane:
     def __init__(self, kind, missing):
         self.kind = kind
         self.missing = missing
+        self.health = iter([502, 503, 204])
+        self.probed = asyncio.Event()
         self.calls = []
         self.guest = rpc.ProcessASGIApplication(LocalEnvd())
 
@@ -99,6 +101,9 @@ class ControlPlane:
                 },
                 status_code=201,
             )
+        elif path == "/health":
+            self.probed.set()
+            response = Response(status_code=next(self.health, 503))
         elif (req.method, path) in {
             ("DELETE", "/sandboxes/fixture-id"),
             ("POST", "/sandboxes/fixture-id/timeout"),
@@ -173,10 +178,17 @@ async def run_python(kind, endpoint, missing):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("language", ["python", "node"])
 @pytest.mark.parametrize(
-    "kind,missing", [("e2b", False), ("cube", False), ("cube", True)]
+    "kind,mode",
+    [
+        ("e2b", "ok"),
+        *(("cube", mode) for mode in ("ok", "missing", "denied", "cancel", "timeout")),
+    ],
 )
-async def test_cloud_wire(monkeypatch, language, kind, missing):
+async def test_cloud_wire(monkeypatch, language, kind, mode):
+    missing = mode == "missing"
     app = ControlPlane(kind, missing)
+    if mode not in ("ok", "missing"):
+        app.health = iter([403] if mode == "denied" else [])
     async with loopback(app) as endpoint:
         for key in ("E2B_API_URL", "E2B_SANDBOX_URL"):
             monkeypatch.setenv(key, endpoint)
@@ -184,14 +196,27 @@ async def test_cloud_wire(monkeypatch, language, kind, missing):
         monkeypatch.setenv("E2B_HTTP_VERSION", "1.1")
         monkeypatch.setenv("NO_PROXY", "127.0.0.1,localhost")
         if language == "python":
-            await run_python(kind, endpoint, missing)
+            if mode == "cancel":
+                job = asyncio.create_task(run_python(kind, endpoint, False))
+                await asyncio.wait_for(app.probed.wait(), 5)
+                job.cancel()
+                with pytest.raises(asyncio.CancelledError):
+                    await job
+            elif mode in ("denied", "timeout"):
+                with pytest.raises(
+                    RuntimeError,
+                    match="rejected" if mode == "denied" else "readiness timed out",
+                ):
+                    await run_python(kind, endpoint, False)
+            else:
+                await run_python(kind, endpoint, missing)
         else:
             proc = await asyncio.create_subprocess_exec(
                 "node",
                 str(ROOT / "integration/cloud.mjs"),
                 kind,
                 endpoint,
-                "missing" if missing else "ok",
+                mode,
             )
             try:
                 assert await asyncio.wait_for(proc.wait(), 20) == 0
@@ -203,13 +228,19 @@ async def test_cloud_wire(monkeypatch, language, kind, missing):
         (verb, path) for verb, path, _ in app.calls if not path.startswith("/process.")
     ]
     expected = [("POST", "/v2/sandboxes")]
-    if not missing:
+    if mode not in ("ok", "missing"):
+        probes = sum(p == "/health" for _, p in lifecycle)
+        assert probes >= 1 and (mode != "denied" or probes == 1)
+        expected.extend([("GET", "/health")] * probes)
+    if mode == "ok":
+        if kind == "cube":
+            expected.extend([("GET", "/health")] * 3)
         expected.append(("POST", "/sandboxes/fixture-id/timeout"))
     assert lifecycle == [*expected, ("DELETE", "/sandboxes/fixture-id")]
     guest_calls = [path for _, path, _ in app.calls if path.startswith("/process.")]
     assert guest_calls == (
         []
-        if missing
+        if mode != "ok"
         else [
             "/process.Process/Start",
             "/process.Process/SendInput",
@@ -217,7 +248,7 @@ async def test_cloud_wire(monkeypatch, language, kind, missing):
         ]
     )
     for _, path, headers in app.calls:
-        if path.startswith("/process."):
+        if path.startswith("/process.") or path == "/health":
             assert headers.get("e2b-sandbox-id") == "fixture-id"
             assert headers.get("e2b-sandbox-port") == "49983"
             assert headers.get("x-access-token") == "fixture-envd"

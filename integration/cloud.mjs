@@ -34,7 +34,17 @@ const box = Sandbox.create({
 try {
   const session = await box.spawn();
   try {
-    if (mode === "missing") {
+    if (mode === "denied" || mode === "timeout") {
+      await assert.rejects(
+        session.bash("input_num"),
+        mode === "denied" ? /rejected/ : /readiness timed out/,
+      );
+    } else if (mode === "cancel") {
+      await assert.rejects(
+        session.bash("input_num", { signal: AbortSignal.timeout(1200) }),
+        { name: "TimeoutError" },
+      );
+    } else if (mode === "missing") {
       await assert.rejects(
         session.bash("input_num"),
         /traffic authentication required/i,

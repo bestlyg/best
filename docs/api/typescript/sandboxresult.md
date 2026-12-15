@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:SandboxResult -->
 
-类型 · `import type { SandboxResult } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L56)
+类型 · `import type { SandboxResult } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L57)
 
 ## 成员与类型
 
@@ -27,7 +27,7 @@ pageClass: api-reference api-detail
 
 ```ts
 /** Execution output with the session-local call ID and a separate timeout flag. */
-export type SandboxResult = Required<CommandResult> & {
+export type SandboxResult = Omit<CommandResult, "file"> & {
   timedOut: boolean;
   callId: string;
 };
