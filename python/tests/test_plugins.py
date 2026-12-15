@@ -156,6 +156,7 @@ def test_invalid_plugins():
             b.logger_plugin(invalid)
     for invalid in (
         object(),
+        b.SandboxPlugin(name="empty"),
         b.SandboxPlugin(on_event=42),
         b.SandboxPlugin(on_event=open_backend),
     ):

@@ -103,6 +103,15 @@ test("structured invocation, async transforms and text", async (t) => {
   }
 });
 
+test("untyped commands are rejected before a session is opened", async (t) => {
+  const commands = [{ name: "show", handler() {} }];
+  assert.throws(() => Sandbox.create({ commands }), /Command instance/);
+  const box = Sandbox.create();
+  t.after(() => box.close());
+  await assert.rejects(box.spawn({ commands }), /Command instance/);
+  assert.deepEqual(box.list(), []);
+});
+
 test("registration requires object input and schema output", () => {
   assert.throws(
     () =>

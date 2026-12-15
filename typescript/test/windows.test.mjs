@@ -25,6 +25,7 @@ test("Windows config, distribution validation and local selection", async (t) =>
     assert.equal(volumeMode, name === "projfs" ? "projfs" : "fuse");
     assert.equal(new cls({ volumeMode: "sync" }).volumeMode, "sync");
     assert.throws(() => new cls({ volumeMode: "invalid" }));
+    assert.throws(() => new cls({ image: "unused" }), /Unknown option/);
     const backend = await (await config(name)).backend();
     assert(backend instanceof cls);
     assert.equal(backend.volumeMode, volumeMode);

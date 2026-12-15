@@ -11,7 +11,7 @@ macOS 使用 Seatbelt，Linux 使用 Bubblewrap，Windows 使用 [WSL2](../../ba
 
 <!-- api:localBackend -->
 
-函数 · `import { localBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L285)
+函数 · `import { localBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L289)
 
 ## 参数与返回值
 

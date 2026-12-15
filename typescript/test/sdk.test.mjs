@@ -73,6 +73,30 @@ test("isolation keys and session scope are stable across fresh handles", async (
   }
 });
 
+test("validate all backend option names but resolve only the selected backend", async () => {
+  assert.throws(
+    () => new b.DockerSandboxBackend("local", { python: "unused" }),
+    TypeError,
+  );
+  assert.throws(
+    () => new b.MicroVMBackend("vm", { python: "unused" }),
+    TypeError,
+  );
+  const backend = { type: "macos", e2b: { api_key_file: "/not/read" } };
+  assert.equal(
+    (await new b.SandboxConfig({ backend }).backend()).name,
+    "macos",
+  );
+  for (const name of ["linux", "docker", "e2b"]) {
+    await assert.rejects(
+      new b.SandboxConfig({
+        backend: { ...backend, [name]: { python: "unused" } },
+      }).backend(),
+      /configuration keys/,
+    );
+  }
+});
+
 test("reject invalid identifiers and unknown options before starting a session", async () => {
   for (const invalid of [
     "",

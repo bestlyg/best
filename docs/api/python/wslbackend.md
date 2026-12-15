@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:WSLBackend -->
 
-类 · `from best_sandbox import WSLBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L189)
+类 · `from best_sandbox import WSLBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L190)
 
 ## 成员与类型
 

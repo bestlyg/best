@@ -143,8 +143,10 @@ export class SandboxConfig {
     const kind = config.type ?? "local";
     const key = kind === "local" ? localPlatform() : kind;
     if (!Object.hasOwn(allowed, key)) throw Error("Unknown backend");
+    // Check every table without reading credentials or instantiating inactive backends.
+    for (const [name, fields] of Object.entries(allowed))
+      if (Object.hasOwn(config, name)) keys(config[name], fields);
     const v = config[key] ?? {};
-    keys(v, allowed[key]);
     const local = { volumeMode: v.volume_mode, python: v.python };
     switch (key) {
       case "wsl":

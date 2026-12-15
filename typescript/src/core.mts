@@ -26,7 +26,7 @@ import {
   type SandboxIdentity,
   type BackendExecution,
   type SessionScope,
-  type Command,
+  Command,
   type SandboxServices,
   type SandboxBackend,
   type SandboxResult,
@@ -99,8 +99,13 @@ type SandboxRunOptions = {
   signal?: AbortSignal;
 };
 function commands(items: Command[]) {
-  const map = new Map(items.map((cmd) => [cmd.name, cmd]));
-  if (map.size !== items.length) throw Error("Duplicate command");
+  const map = new Map<string, Command>();
+  for (const cmd of items) {
+    if (!(cmd instanceof Command))
+      throw TypeError("Expected a Command instance");
+    if (map.has(cmd.name)) throw Error("Duplicate command");
+    map.set(cmd.name, cmd);
+  }
   return map;
 }
 /** Own the backend and shared capabilities for one identity. Close after all sessions have ended. */

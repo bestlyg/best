@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from best_sandbox import Command, Sandbox
@@ -96,6 +97,21 @@ async def test_structured_invocation_and_text():
             request.quantity = 0
             for invalid in [request, {"quantity": "1"}, ["--quantity", "1"], {}]:
                 assert (await command.invoke(session.scope, invalid)).exit_code == 2
+    finally:
+        await box.close()
+
+
+@pytest.mark.asyncio
+async def test_untyped_commands_are_rejected_before_opening_a_session():
+    commands = [SimpleNamespace(name="show", handler=print)]
+    with pytest.raises(TypeError, match="Command instance"):
+        Sandbox.create(commands=commands)
+    box = Sandbox.create()
+    try:
+        with pytest.raises(TypeError, match="Command instance"):
+            async with box.spawn(commands=commands):
+                pytest.fail("unexpected session")
+        assert not box.list()
     finally:
         await box.close()
 

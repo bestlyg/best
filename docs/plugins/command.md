@@ -67,7 +67,7 @@ console.log(result.exitCode, JSON.parse(result.stdout).total) // 0 42
 
 ## 授权与注册范围
 
-`Sandbox.create` 注册的命令在所有会话中可用。`spawn` 追加的命令只在当前会话中可用。命令名必须唯一，以小写字母开头，最长 64 个字符，后续允许小写字母、数字、下划线和短横线。`bash`、`python`、`node`、`cat` 等常见名称已保留。
+`commands` 中的每一项都必须是 `Command` 实例。SDK 在注册时检查，失败时不会创建会话。`Sandbox.create` 注册的命令在所有会话中可用。`spawn` 追加的命令只在当前会话中可用。命令名必须唯一，以小写字母开头，最长 64 个字符，后续允许小写字母、数字、下划线和短横线。`bash`、`python`、`node`、`cat` 等常见名称已保留。
 
 处理器在宿主进程中执行。使用 `scope.identity` 和宿主权限判断访问范围，用 `scope.env` 读取本次调用的[环境变量](../concepts/environment)。脚本可以任意构造参数，即使某个编号通过模型校验，也仍需检查调用者对该资源的访问权。
 

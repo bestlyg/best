@@ -277,6 +277,8 @@ async def _value(x):
 def _register(entries):
     registry = {}
     for cmd in entries:
+        if not isinstance(cmd, Command):
+            raise TypeError("Expected a Command instance")
         if cmd.name in registry:
             raise ValueError("Duplicate command")
         registry[cmd.name] = cmd

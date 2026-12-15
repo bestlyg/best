@@ -7,7 +7,7 @@ pageClass: api-reference api-detail
 
 [TypeScript API](../typescript) · [生命周期插件](../typescript#生命周期插件) · [Python 的 `SandboxPlugin`](../python/sandboxplugin)
 
-插件只接收事件，不修改会话权限、输入或结果。将插件放进 `Sandbox.create` 的 `plugins` 列表，按声明顺序分发。详见[生命周期插件](../../plugins/plugin)。
+插件只接收事件，不修改会话权限、输入或结果。注册到 `Sandbox.create` 的 `plugins` 列表时，每个插件至少要提供一个可调用的生命周期钩子。事件按注册顺序分发。详见[生命周期插件](../../plugins/plugin)。
 
 <!-- api:SandboxPlugin -->
 

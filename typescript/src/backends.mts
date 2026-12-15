@@ -240,6 +240,7 @@ export class ProjFSBackend implements SandboxBackend {
   readonly volumeMode: "sync" | "projfs";
   readonly python?: string;
   constructor(opts: { volumeMode?: "sync" | "projfs"; python?: string } = {}) {
+    checkOptions(opts, ["volumeMode", "python"]);
     const { volumeMode = "projfs", python } = opts;
     windowsOptions(volumeMode, "projfs", python);
     this.volumeMode = volumeMode;
@@ -257,6 +258,7 @@ export class WinFspBackend implements SandboxBackend {
   readonly volumeMode: "sync" | "fuse";
   readonly python?: string;
   constructor(opts: { volumeMode?: "sync" | "fuse"; python?: string } = {}) {
+    checkOptions(opts, ["volumeMode", "python"]);
     const { volumeMode = "fuse", python } = opts;
     windowsOptions(volumeMode, "fuse", python);
     this.volumeMode = volumeMode;
@@ -274,6 +276,8 @@ export class DockerSandboxBackend extends BaseLocalBackend {
   readonly supportsCommands = false;
   constructor(readonly image: string) {
     super();
+    if (arguments.length !== 1)
+      throw TypeError("DockerSandboxBackend expects only an image");
     if (
       typeof image !== "string" ||
       !/^[a-zA-Z0-9][a-zA-Z0-9./_:@-]+$/.test(image)
@@ -307,6 +311,7 @@ export class MicroVMBackend implements SandboxBackend {
       volumeMode?: "sync" | "fuse";
     } = {},
   ) {
+    checkOptions(opts, ["identityFile", "port", "ssh", "volumeMode"]);
     const { port, ssh = "ssh", identityFile } = opts;
     if (
       typeof host !== "string" ||

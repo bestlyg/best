@@ -87,10 +87,11 @@ export function preparePlugins(plugins: readonly SandboxPlugin[] = []) {
     if (
       !plugin ||
       typeof plugin !== "object" ||
-      (!hooks.some((k) => k in plugin) &&
-        Object.keys(plugin).some((k) => k !== "name"))
+      !hooks.some((name) => typeof plugin[name] === "function")
     )
-      throw TypeError("Expected SandboxPlugin in plugins");
+      throw TypeError(
+        "Expected a SandboxPlugin with at least one lifecycle hook",
+      );
     for (const name of hooks) {
       if (plugin[name] !== undefined && typeof plugin[name] !== "function")
         throw TypeError(name + " must be a function");

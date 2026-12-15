@@ -106,10 +106,14 @@ def _prepare_plugins(plugins: Sequence[SandboxPlugin]) -> tuple[SandboxPlugin, .
     for plugin in result:
         if not isinstance(plugin, SandboxPlugin):
             raise TypeError("Expected SandboxPlugin in plugins")
+        has_hook = False
         for name in ("on_event", *_HOOKS.values()):
             hook = getattr(plugin, name)
             if hook is not None:
                 _check_callback(name, hook)
+                has_hook = True
+        if not has_hook:
+            raise TypeError("Expected a SandboxPlugin with at least one lifecycle hook")
     return result
 
 

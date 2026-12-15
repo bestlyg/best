@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import inspect
 import json
 import os
 import re
@@ -647,17 +648,25 @@ def backend_from_config(cfg):
         kind = _platform_backend().name
     if kind not in types or set(cfg) - set(types) - {"type"}:
         raise ValueError("Unknown backend")
-    opts = dict(cfg.get(kind, {}))
-    if kind in ("cube", "e2b"):
-        if set(opts) - {
+    # Validate every table without opening credentials or constructing inactive backends.
+    for name, settings in cfg.items():
+        if name == "type":
+            continue
+        if not isinstance(settings, dict):
+            raise TypeError(f"Expected a backend table for {name}")
+        if name not in ("cube", "e2b"):
+            inspect.signature(types[name]).bind_partial(**settings)
+        elif set(settings) - {
             "template",
             "api_key_file",
             "max_instances",
             "idle_seconds",
             "volume_mode",
-            *({"endpoint", "sandbox_url"} if kind == "cube" else set()),
+            *({"endpoint", "sandbox_url"} if name == "cube" else set()),
         }:
             raise ValueError("Unsupported cloud configuration field")
+    opts = dict(cfg.get(kind, {}))
+    if kind in ("cube", "e2b"):
         file = Path(opts.pop("api_key_file"))
         if not file.is_absolute():
             raise ValueError("Expected absolute credential path")

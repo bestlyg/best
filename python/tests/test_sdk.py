@@ -24,6 +24,19 @@ HERE = Path(__file__).resolve().parents[2] / "contracts"
 pytestmark = pytest.mark.asyncio
 
 
+async def test_validate_all_backend_fields_but_only_resolve_the_selected_backend():
+    backend = {"type": "macos", "e2b": {"api_key_file": "/not/read"}}
+    box = b.SandboxConfig({"backend": backend}).create()
+    try:
+        assert box.backend.name == "macos"
+    finally:
+        await box.close()
+    for name in ("linux", "docker", "e2b"):
+        invalid = {**backend, name: {"python": "unused"}}
+        with pytest.raises(ValueError if name == "e2b" else TypeError):
+            b.SandboxConfig({"backend": invalid}).create()
+
+
 async def test_storage_contract():
     for fixture in json.loads((HERE / "identity.json").read_text()):
         identity = b.SandboxIdentity(**fixture["identity"])
