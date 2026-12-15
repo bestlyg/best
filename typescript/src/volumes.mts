@@ -75,6 +75,12 @@ export abstract class Volume {
   capabilities = new VolumeCapabilities();
   abstract listDir(path: string): Promise<string[]>;
   abstract read(path: string, options: ReadOptions): Promise<Uint8Array>;
+  /** @internal */
+  async webdavSize(path: string): Promise<number | undefined> {
+    // The default stat reads the entire file, which would defeat lazy listing.
+    if (this.stat !== Volume.prototype.stat)
+      return (await this.stat(path)).size;
+  }
   async stat(path: string): Promise<FileStat> {
     const data = await this.read(path, { maxBytes: limit });
     return { size: data.length, version: await digest(data) };
@@ -132,6 +138,10 @@ export class MemoryVolume extends Volume {
     }
     for (const d of this.dirs)
       if (this.files.has(d)) throw Error("File conflicts with directory");
+  }
+  /** @internal */
+  override async webdavSize(path: string) {
+    return this.files.get(path)?.length;
   }
   async listDir(path: string) {
     if (path && !this.dirs.has(path)) throw new MissingFile(path);
@@ -213,6 +223,27 @@ export class HttpVolume extends Volume {
   }
   async listDir(path: string) {
     return this.index.listDir(path);
+  }
+  /** @internal */
+  override async webdavSize(path: string) {
+    const url = this.urls.get(path);
+    if (!url) throw new MissingFile(path);
+    const headers = new Headers(this.options.headers);
+    headers.set("accept-encoding", "identity");
+    const res = await fetch(url, {
+      method: "HEAD",
+      headers,
+      redirect: "error",
+      signal: AbortSignal.timeout(5000),
+    });
+    const size = res.headers.get("content-length");
+    if (
+      res.ok &&
+      size &&
+      !res.headers.has("content-encoding") &&
+      Number.isSafeInteger(Number(size))
+    )
+      return Number(size);
   }
   async read(path: string, { maxBytes }: ReadOptions) {
     const url = this.urls.get(path);

@@ -126,7 +126,9 @@ class _Execution:
 
 class _Local(SandboxBackend):
     def __init__(self, *, volume_mode="sync", python=sys.executable):
-        if volume_mode not in ("sync", "fuse"):
+        if volume_mode not in ("sync", "fuse") and not (
+            self.name == "macos" and volume_mode == "webdav"
+        ):
             raise ValueError("Invalid volume mode")
         self.volume_mode = volume_mode
         self.python = python
@@ -144,6 +146,11 @@ class _Local(SandboxBackend):
                 {
                     **cfg,
                     "backend": self.name,
+                    **(
+                        {"webdav": True}
+                        if self.volume_mode == "webdav" and cfg["live"]
+                        else {}
+                    ),
                     "python": str(self.python),
                     "image": getattr(self, "image", None),
                 },
@@ -154,9 +161,12 @@ class _Local(SandboxBackend):
 
 
 class MacOSSandboxBackend(_Local):
-    """Use the macOS Seatbelt profile with staged files or read-only FUSE service volumes."""
+    """Use Seatbelt with read-only WebDAV service mounts by default and staged writes."""
 
     name = "macos"
+
+    def __init__(self, *, volume_mode="webdav", python=sys.executable):
+        super().__init__(volume_mode=volume_mode, python=python)
 
 
 class LinuxSandboxBackend(_Local):

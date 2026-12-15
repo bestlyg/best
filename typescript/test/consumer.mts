@@ -2,6 +2,9 @@ import {
   Sandbox,
   MemoryVolume,
   VirtualFileSystem,
+  MacOSSandboxBackend,
+  LinuxSandboxBackend,
+  localBackend,
   WinFspBackend,
   WSLBackend,
   type Mounts,
@@ -16,6 +19,11 @@ import {
   type ExecutionEndEvent,
   loggerPlugin,
 } from "best-sandbox";
+Sandbox.create({ backend: new MacOSSandboxBackend({ volumeMode: "webdav" }) });
+if (process.platform === "darwin") localBackend({ volumeMode: "webdav" });
+// @ts-expect-error WebDAV is only supported on the macOS backend.
+new LinuxSandboxBackend({ volumeMode: "webdav" });
+
 const input = new MemoryVolume({ rate: "6" });
 const mounts: Mounts = { "/catalog": input };
 const fs = new VirtualFileSystem(mounts);

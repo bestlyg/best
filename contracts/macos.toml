@@ -1,0 +1,5 @@
+[backend]
+type = "macos"
+
+[backend.macos]
+volume_mode = "webdav"

@@ -11,14 +11,14 @@ macOS、Linux、Docker 共享的基类。默认解释器在 Windows 为 `python`
 
 <!-- api:Local -->
 
-签名依赖，非公开导出 · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L94)
+签名依赖，非公开导出 · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L102)
 
 ## 成员与类型
 
 | [`Local`](#local) · 成员与类型 | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="local-name" data-path="name" href="#local-name"><code>name</code></a><br><code class="api-type">string</code><br><small>只读 · 属性</small> | 区分后端的名称，记录到每个生命周期事件的 backend 字段。 |
-| <a class="api-member" id="local-volumemode" data-path="volumeMode" href="#local-volumemode"><code>volumeMode</code></a><br><code class="api-type">"sync" &#124; "fuse"</code><br><small>只读 · 属性</small> | sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，私有工作区仍会暂存。 |
+| <a class="api-member" id="local-volumemode" data-path="volumeMode" href="#local-volumemode"><code>volumeMode</code></a><br><code class="api-type">"sync" &#124; "fuse" &#124; "webdav"</code><br><small>只读 · 属性</small> | macOS 默认用 webdav 按需读取只读服务卷，可写卷、工作区与目录卷使用 sync。显式 fuse 需要 macFUSE，其他平台不接受 webdav。 |
 | <a class="api-member" id="local-python" data-path="python" href="#local-python"><code>python</code></a><br><code class="api-type">string</code><br><small>只读 · 属性</small> | macOS 或 WinFsp 使用的 Python 解释器。Linux、WSL2 和 Docker 使用隔离环境中的 python3。 |
 | <a class="api-member" id="local-image" data-path="image" href="#local-image"><code>image</code></a><br><code class="api-type">string</code><br><small>只读 · 属性 · 可选</small> | 预先加载到本机的容器镜像引用。请确保镜像包含所需的执行环境。 |
 
@@ -41,7 +41,7 @@ macOS、Linux、Docker 共享的基类。默认解释器在 Windows 为 `python`
 ```ts
 declare abstract class Local implements SandboxBackend {
   abstract readonly name: string;
-  readonly volumeMode: "sync" | "fuse";
+  readonly volumeMode: "sync" | "fuse" | "webdav";
   readonly python: string;
   readonly image?: string;
   constructor(opts?: LocalOptions);

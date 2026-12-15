@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:WinFspBackend -->
 
-类 · `import { WinFspBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L184)
+类 · `import { WinFspBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L202)
 
 ## 成员与类型
 
@@ -27,9 +27,9 @@ pageClass: api-reference api-detail
 | [`WinFspBackend`](#winfspbackend) · `constructor` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="winfspbackend-constructor" data-path="constructor" href="#winfspbackend-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./winfspbackend.html">WinFspBackend</a></code><br><small>构造</small> | 使用 AppContainer 和 Job Object 启动 Windows 进程。实时服务卷使用 WinFsp，宿主命令不可用。 |
-| <a class="api-member" id="winfspbackend-constructor-opts" data-path="constructor.opts" href="#winfspbackend-constructor-opts"><code>opts</code></a><br><code class="api-type"><a href="./localoptions.html">LocalOptions</a></code><br><small>参数 · 可选 · 默认 `{}`</small> | Windows 解释器和服务卷模式。默认 fuse，sync 不加载 WinFsp。 |
-| <a class="api-member" id="winfspbackend-constructor-opts-volumemode" data-path="constructor.opts.volumeMode" href="#winfspbackend-constructor-opts-volumemode"><code>opts.<wbr>volumeMode</code></a><br><code class="api-type">"sync" &#124; "fuse"</code><br><small>字段 · 可选 · 来自 [LocalOptions](./localoptions)</small> | sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，私有工作区仍会暂存。 |
-| <a class="api-member" id="winfspbackend-constructor-opts-python" data-path="constructor.opts.python" href="#winfspbackend-constructor-opts-python"><code>opts.<wbr>python</code></a><br><code class="api-type">string</code><br><small>字段 · 可选 · 来自 [LocalOptions](./localoptions)</small> | 系统级 Python 可执行文件路径。省略时在宿主 PATH 上查找 python.exe，AppContainer 必须能读取该安装目录。 |
+| <a class="api-member" id="winfspbackend-constructor-opts" data-path="constructor.opts" href="#winfspbackend-constructor-opts"><code>opts</code></a><br><code class="api-type">{ volumeMode?: "sync" &#124; "fuse"; python?: string; }</code><br><small>参数 · 可选 · 默认 `{}`</small> | Windows 解释器和服务卷模式。默认 fuse，sync 不加载 WinFsp。 |
+| <a class="api-member" id="winfspbackend-constructor-opts-volumemode" data-path="constructor.opts.volumeMode" href="#winfspbackend-constructor-opts-volumemode"><code>opts.<wbr>volumeMode</code></a><br><code class="api-type">"sync" &#124; "fuse"</code><br><small>字段 · 可选</small> | sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，私有工作区仍会暂存。 |
+| <a class="api-member" id="winfspbackend-constructor-opts-python" data-path="constructor.opts.python" href="#winfspbackend-constructor-opts-python"><code>opts.<wbr>python</code></a><br><code class="api-type">string</code><br><small>字段 · 可选</small> | 系统级 Python 可执行文件路径。省略时在宿主 PATH 上查找 python.exe，AppContainer 必须能读取该安装目录。 |
 
 ## `open`
 
@@ -47,7 +47,7 @@ export declare class WinFspBackend implements SandboxBackend {
   readonly supportsCommands = false;
   readonly volumeMode: "sync" | "fuse";
   readonly python?: string;
-  constructor(opts?: LocalOptions);
+  constructor(opts?: { volumeMode?: "sync" | "fuse"; python?: string });
   open(scope: SessionScope): Promise<Execution>;
 }
 ```

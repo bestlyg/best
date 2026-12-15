@@ -8,7 +8,7 @@
 |---|---|
 | `/workspace`、`DirectoryVolume` | 始终使用[同步视图](./sync) |
 | 允许读取的其他服务卷 | 后端选择 `fuse` 后，通过宿主回调访问 |
-| macOS 上开放写操作的实时服务卷 | 不支持，应显式选择 `sync` |
+| macOS 上开放写操作的实时服务卷 | 不支持，请选择 `sync` 或默认的 [WebDAV](./webdav) 模式以同步回写 |
 | [WSL2](../backend/wsl) | 在发行版中通过 Linux FUSE 挂载服务卷 |
 | [WinFsp](../backend/winfsp) | 在原生 Windows 进程的执行目录中创建临时挂载点 |
 | Docker、AgentENV | 使用同步模式 |

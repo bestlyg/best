@@ -77,6 +77,10 @@ command -v bwrap
 
 进程传输使用外层 `result`，自定义句柄的 `run` 方法直接返回内层对象。返回的卷必须包含完整的新视图，缺少的文件可能被视为删除。省略整个卷表示保持原样。协议不保证多文件事务。
 
+## macOS 只读卷
+
+macOS 传输在使用 [WebDAV](../volumes/webdav) 且存在实时卷时附加 `webdav: true`。此时 `live` 只包含只读服务卷，和 `writable` 不相交。Runner 用 `list`（附带 `details: true`）获取可见的文件名和可选的大小，再通过 `stat` 和分块 `read` 获取选中文件。临时 WebDAV URL 和 Cookie 由 Runner 管理。未设置此标志的实时卷沿用 FUSE 协议。
+
 ## 宿主回调
 
 脚本运行期间，回调帧使用 `op: "command"` 或 `op: "volume"`。命令携带名称和参数列表，卷请求携带方法与逻辑路径。宿主校验后回复 `value`，失败时回复 `error`。共享运行时用锁把请求和响应配对。每条通道只能同时处理一次回调，回调中应避免递归等待同一 Session 的下一条命令。

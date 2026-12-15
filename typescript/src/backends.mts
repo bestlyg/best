@@ -43,7 +43,12 @@ async function reply(dispatch: Dispatch, msg: Record<string, unknown>) {
 }
 async function invoke(
   argv: string[],
-  config: Frame & { backend: string; image?: string; python?: string },
+  config: Frame & {
+    backend: string;
+    image?: string;
+    python?: string;
+    webdav?: boolean;
+  },
   dispatch: Dispatch,
   signal: AbortSignal,
   stopOnEof = false,
@@ -90,17 +95,23 @@ async function invoke(
     await closed.catch(() => {});
   }
 }
-export type LocalOptions = { volumeMode?: "sync" | "fuse"; python?: string };
+export type LocalOptions = {
+  volumeMode?: "sync" | "fuse" | "webdav";
+  python?: string;
+};
 abstract class Local implements SandboxBackend {
   abstract readonly name: string;
-  readonly volumeMode: "sync" | "fuse";
+  readonly volumeMode: "sync" | "fuse" | "webdav";
   readonly python: string;
   readonly image?: string;
   constructor(opts: LocalOptions = {}) {
     this.volumeMode = opts.volumeMode ?? "sync";
     this.python =
       opts.python ?? (process.platform === "win32" ? "python" : "python3");
-    if (!["sync", "fuse"].includes(this.volumeMode))
+    if (
+      !["sync", "fuse"].includes(this.volumeMode) &&
+      !(this.volumeMode === "webdav" && this instanceof MacOSSandboxBackend)
+    )
       throw Error("Invalid volume mode");
   }
   async open(scope: SessionScope): Promise<Execution> {
@@ -117,6 +128,9 @@ abstract class Local implements SandboxBackend {
           {
             ...cfg,
             backend: this.name,
+            ...(this.volumeMode === "webdav" && cfg.live.length
+              ? { webdav: true }
+              : {}),
             image: this.image,
             python: this.python,
           },
@@ -127,14 +141,18 @@ abstract class Local implements SandboxBackend {
     };
   }
 }
-/** Use the macOS Seatbelt profile with staged files or read-only FUSE service volumes. */
+/** Use Seatbelt with read-only WebDAV service mounts by default and staged writes. */
 export class MacOSSandboxBackend extends Local {
   readonly name = "macos";
+  constructor(opts: LocalOptions = {}) {
+    super({ ...opts, volumeMode: opts.volumeMode ?? "webdav" });
+  }
 }
 /** Run through Bubblewrap. Service mounts default to FUSE, while the workspace stays staged. */
 export class LinuxSandboxBackend extends Local {
   readonly name = "linux";
-  constructor(opts: LocalOptions = {}) {
+  declare readonly volumeMode: "sync" | "fuse";
+  constructor(opts: { volumeMode?: "sync" | "fuse"; python?: string } = {}) {
     super({ ...opts, volumeMode: opts.volumeMode ?? "fuse" });
   }
 }
@@ -186,7 +204,7 @@ export class WinFspBackend implements SandboxBackend {
   readonly supportsCommands = false;
   readonly volumeMode: "sync" | "fuse";
   readonly python?: string;
-  constructor(opts: LocalOptions = {}) {
+  constructor(opts: { volumeMode?: "sync" | "fuse"; python?: string } = {}) {
     const { volumeMode = "fuse", python } = opts;
     if (!["sync", "fuse"].includes(volumeMode))
       throw Error("Invalid volume mode");
@@ -219,6 +237,7 @@ export class WinFspBackend implements SandboxBackend {
 /** Use a preloaded local container image with no network or host command callbacks. */
 export class DockerSandboxBackend extends Local {
   readonly name = "docker";
+  declare readonly volumeMode: "sync";
   readonly supportsCommands = false;
   constructor(
     override readonly image: string,
@@ -237,7 +256,10 @@ export function localBackend(
   options: LocalOptions & { image?: string; distribution?: string } = {},
 ): SandboxBackend {
   if (process.platform === "darwin") return new MacOSSandboxBackend(options);
-  if (process.platform === "linux") return new LinuxSandboxBackend(options);
+  const { volumeMode } = options;
+  if (volumeMode === "webdav") throw Error("WebDAV requires macOS");
+  if (process.platform === "linux")
+    return new LinuxSandboxBackend({ ...options, volumeMode });
   if (process.platform === "win32") {
     if (options.image !== undefined) {
       if (
@@ -249,7 +271,7 @@ export function localBackend(
     }
     if (options.python !== undefined)
       throw Error("WSL uses the guest interpreter");
-    return new WSLBackend(options);
+    return new WSLBackend({ ...options, volumeMode });
   }
   throw Error("Unsupported host platform");
 }

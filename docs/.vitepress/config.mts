@@ -58,6 +58,7 @@ const sidebar: DefaultTheme.SidebarItem[] = [
       { text: "OpenDALVolume · 对象存储", link: "/volumes/opendal" },
       { text: "自定义卷", link: "/volumes/custom" },
       { text: "Sync · 同步回写", link: "/volumes/sync" },
+      { text: "WebDAV · 按需读取", link: "/volumes/webdav" },
       { text: "FUSE · 按需访问", link: "/volumes/fuse" },
     ],
   },

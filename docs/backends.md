@@ -4,7 +4,7 @@
 
 | 构造器 | 运行位置 | 默认服务卷模式 | 脚本命令回调 |
 |---|---|---|---|
-| [`MacOSSandboxBackend`](./backend/macos) | macOS Seatbelt | sync，支持只读 fuse | 支持 |
+| [`MacOSSandboxBackend`](./backend/macos) | macOS Seatbelt | [webdav](./volumes/webdav)，可选 sync 或 fuse | 支持 |
 | [`LinuxSandboxBackend`](./backend/linux) | Linux Bubblewrap | fuse，可选 sync | 支持 |
 | [`WSLBackend`](./backend/wsl) | Windows 宿主，WSL2 内运行 Bubblewrap | fuse，可选 sync | 支持 |
 | [`WinFspBackend`](./backend/winfsp) | 原生 Windows AppContainer | fuse，可选 sync | 拒绝注册 |
@@ -62,7 +62,7 @@ try {
 
 ## macOS
 
-[Seatbelt 后端](./backend/macos)适合在开发机运行，默认使用同步模式。只读实时卷需要额外安装 macFUSE。
+[Seatbelt 后端](./backend/macos)适合在开发机运行，默认用 [WebDAV](./volumes/webdav) 按需挂载只读服务卷，可写卷保持同步。仅显式选择 `fuse` 时需要 macFUSE。
 
 ## Linux
 

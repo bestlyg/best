@@ -1,0 +1,164 @@
+"""Default macOS WebDAV transport, with no external network or macFUSE required."""
+
+import asyncio
+import http.client
+import subprocess
+import sys
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlsplit
+
+import best_sandbox as b
+import pytest
+
+mac = pytest.mark.skipif(sys.platform != "darwin", reason="Requires macOS mount_webdav")
+
+
+def test_macos_volume_modes(monkeypatch):
+    cfg = b.SandboxConfig.from_file(
+        Path(__file__).resolve().parents[2] / "contracts/macos.toml"
+    )
+    assert cfg.create().backend.volume_mode == "webdav"
+    assert b.MacOSSandboxBackend().volume_mode == "webdav"
+    for mode in ("sync", "fuse", "webdav"):
+        assert b.MacOSSandboxBackend(volume_mode=mode).volume_mode == mode
+    for cls in (b.LinuxSandboxBackend, b.WSLBackend, b.WinFspBackend):
+        with pytest.raises(ValueError):
+            cls(volume_mode="webdav")
+    monkeypatch.setattr(b.backends.sys, "platform", "darwin")
+    assert b.local_backend().volume_mode == "webdav"
+    assert (
+        b.SandboxConfig({"backend": {"type": "local"}}).create().backend.volume_mode
+        == "webdav"
+    )
+
+
+@mac
+@pytest.mark.asyncio
+async def test_http_read_on_demand_and_staged_writes(monkeypatch):
+    monkeypatch.setenv("no_proxy", "127.0.0.1")
+    requests = []
+    payload = b"01234567" * 100000
+
+    class Origin(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_HEAD(self):
+            requests.append(
+                (self.command, self.path, self.headers.get("Authorization"))
+            )
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+
+        def do_GET(self):
+            self.do_HEAD()
+            self.wfile.write(payload)
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Origin)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{server.server_port}"
+    box = b.Sandbox.create(
+        mounts={
+            "/assets": b.HttpVolume(
+                {
+                    "nested/a & 字.txt": url + "/a",
+                    "nested/ignored": url + "/b",
+                    "nested/private": url + "/c",
+                },
+                headers={"Authorization": "Bearer demo"},
+            ),
+            "/output": b.MemoryVolume(capabilities=b.VolumeCapabilities.read_write()),
+        },
+        permissions=b.SandboxPermissions(deny_read=("/assets/nested/private",)),
+    )
+    try:
+        assert box.backend.volume_mode == "webdav"
+        async with box.spawn() as s:
+            result = await s.python("""
+import os
+from pathlib import Path
+root=Path("assets/nested")
+assert (root/'ignored').stat().st_size == 800000
+assert sorted(os.listdir(root))==['a & 字.txt','ignored']
+p=root/'a & 字.txt'
+assert p.stat().st_size == 800000
+assert not (root/'private').exists()
+assert p.read_bytes()==b'01234567'*100000
+try: p.write_bytes(b'overwritten')
+except OSError: pass
+else: raise AssertionError("writable WebDAV")
+Path('output/ok').write_text('yes')
+Path('workspace/x').write_text('42')
+print(os.getcwd())
+""")
+            assert result.exit_code == 0, result
+            assert not Path(result.stdout.strip()).exists()
+            assert [p for method, p, _ in requests if method == "GET"] == ["/a"]
+            assert all(p != "/c" and auth == "Bearer demo" for _, p, auth in requests)
+            assert await s.read_file("/output/ok") == "yes"
+            assert await s.read_file("/workspace/x") == "42"
+            failed = await s.bash("echo no > output/ok; exit 7")
+            assert failed.exit_code == 7
+            assert await s.read_file("/output/ok") == "yes"
+    finally:
+        await box.close()
+        server.shutdown()
+        server.server_close()
+
+
+@mac
+@pytest.mark.asyncio
+async def test_mount_cookie_and_cleanup_after_cancel():
+    ready = asyncio.Event()
+    directories = []
+
+    def mounted(scope, args):
+        directories.append(Path(args[0]))
+        ready.set()
+        return ""
+
+    box = b.Sandbox.create(
+        mounts={"/assets": b.MemoryVolume({"a": "42"})},
+        commands=[b.Command("mounted", mounted)],
+    )
+    try:
+        async with box.spawn() as s:
+            task = asyncio.create_task(s.bash('mounted "$PWD"; sleep 20'))
+            try:
+                await asyncio.wait_for(ready.wait(), 10)
+                marker = f" on {directories[0]}/assets (webdav,"
+                mounts = await asyncio.to_thread(
+                    subprocess.check_output, ["/sbin/mount"], text=True
+                )
+                endpoint = urlsplit(
+                    next(
+                        line.split(marker)[0]
+                        for line in mounts.splitlines()
+                        if marker in line
+                    )
+                )
+                assert endpoint.hostname == "127.0.0.1"
+
+                def probe():
+                    conn = http.client.HTTPConnection(
+                        "127.0.0.1", endpoint.port, timeout=3
+                    )
+                    try:
+                        conn.request("GET", endpoint.path.rstrip("/") + "/a")
+                        return conn.getresponse().status
+                    finally:
+                        conn.close()
+
+                assert await asyncio.to_thread(probe) == 403
+            finally:
+                task.cancel()
+                with pytest.raises(asyncio.CancelledError):
+                    await task
+            assert not directories[0].exists()
+            result = await s.bash("cat assets/a")
+            assert result.stdout == "42", result
+    finally:
+        await box.close()

@@ -842,6 +842,14 @@ const volumeMode = [
   'Literal["sync", "fuse"]',
   "sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，私有工作区仍会暂存。",
 ];
+const stagedMode = [
+  'Literal["sync"]',
+  "只使用同步视图，在脚本成功退出后校验并应用差异。",
+];
+const macVolumeMode = [
+  'Literal["webdav", "sync", "fuse"]',
+  "macOS 默认用 webdav 按需读取只读服务卷，可写卷、工作区与目录卷使用 sync。显式 fuse 需要 macFUSE，其他平台不接受 webdav。",
+];
 const python = [
   "str",
   "macOS 或 WinFsp 使用的 Python 解释器。Linux、WSL2 和 Docker 使用隔离环境中的 python3。",
@@ -889,7 +897,7 @@ const local = {
     "初始化平台后端共用的解释器和卷模式。",
   ),
 };
-const localOpt = { python, volumeMode };
+const localOpt = { python, volumeMode: macVolumeMode };
 const distribution = [
   "str | None",
   "WSL2 发行版的注册名，省略时使用系统默认发行版。名称作为单独的参数传给 wsl.exe。",
@@ -904,7 +912,7 @@ const localFactory = {
     "转交给当前平台的构造器。macOS 和 Linux 可传 volume_mode、python，Windows 默认使用 WSL2，可传 distribution、volume_mode。指定 image 时使用 Docker。",
   ],
   options:
-    "本机运行器设置。Windows 默认使用 WSL2，显式提供 image 时选择 Docker。macOS 默认 sync，Linux 默认 fuse。",
+    "本机运行器设置。Windows 默认使用 WSL2，显式提供 image 时选择 Docker。macOS 默认 webdav，Linux 默认 fuse。",
   ...group("options", { image, distribution, ...localOpt }),
   return: [
     "SandboxBackend",
@@ -1023,10 +1031,10 @@ Object.assign(common, {
     "run.signal": "超时或用户取消时触发。实现方应停止本次工作并回收子进程。",
     close: "释放此会话独占的句柄。云后端可能按配置把健康实例转为空闲状态。",
   },
-  SandboxBackend: backendSpec,
+  SandboxBackend: { ...backendSpec, volumeMode: macVolumeMode },
   LocalOptions: localOpt,
-  Local: local,
-  "backends._Local": local,
+  Local: { ...local, volumeMode: macVolumeMode },
+  "backends._Local": { ...local, volumeMode: macVolumeMode },
   localBackend: localFactory,
   local_backend: localFactory,
   "backends.backend_from_config": {
@@ -1041,9 +1049,14 @@ Object.assign(common, {
   },
   MacOSSandboxBackend: {
     ...local,
+    volumeMode: macVolumeMode,
     ...ctor(
       "MacOSSandboxBackend",
-      { ...localOpt, opts: "默认以 sync 暂存文件。只读服务卷可以配置 fuse。" },
+      {
+        ...localOpt,
+        ...group("opts", localOpt),
+        opts: "默认以 webdav 按需读取只读服务卷，可显式选择 sync 或 fuse。",
+      },
       "使用 macOS 的本地隔离环境。",
     ),
   },
@@ -1058,6 +1071,7 @@ Object.assign(common, {
           "转发基类的 python 参数。Linux 沙箱执行时由隔离环境解析 python3。",
         ],
         opts: "默认以 fuse 访问符合条件的服务卷。可改为 sync 或指定运行器解释器。",
+        ...group("opts", { python, volumeMode }),
       },
       "用 Bubblewrap 建立本地 Linux 隔离环境。",
     ),
@@ -1092,6 +1106,7 @@ Object.assign(common, {
   },
   DockerSandboxBackend: {
     ...backendSpec,
+    volumeMode: stagedMode,
     python,
     image,
     ...ctor(
@@ -1120,6 +1135,7 @@ Object.assign(common, {
   },
   AgentEnvBackend: {
     ...backendSpec,
+    volumeMode: stagedMode,
     cli,
     template,
     ...ctor(
@@ -1130,6 +1146,7 @@ Object.assign(common, {
   },
   CustomBackend: {
     ...backendSpec,
+    volumeMode: stagedMode,
     ...ctor(
       "CustomBackend",
       {
@@ -1353,7 +1370,11 @@ export function explain(language, symbol, path, member) {
   const [fallback, description] = Array.isArray(note)
     ? note
     : [undefined, note];
-  const type = member.type || (py ? fallback : undefined);
+  // Inherited Python mode attributes get their accepted values from each backend.
+  const type =
+    py && key === "volumeMode" && member.origin && member.inferred
+      ? fallback
+      : member.type || (py ? fallback : undefined);
   if (!description || !type)
     throw Error(
       language +

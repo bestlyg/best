@@ -1,6 +1,6 @@
 # 后端探针 · Python
 
-默认读取本目录的 `sandbox.toml`，在本机以同步模式验证挂载、执行、回写和新会话隔离。
+默认读取本目录的 `sandbox.toml`，验证挂载、执行、回写和新会话隔离。macOS 默认通过系统 WebDAV 读取输入卷，无需 macFUSE。Linux 和 WSL2 使用同步模式。
 
 使用 uv、Python 3.11 以上版本和 Rust 1.83 以上工具链。在此目录执行下列命令，uv 会根据 `pyproject.toml` 和仓库锁文件安装本地 SDK 与示例依赖。
 

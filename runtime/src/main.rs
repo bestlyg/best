@@ -22,6 +22,8 @@ mod ipc;
 mod launch;
 mod process;
 mod tree;
+#[cfg(target_os = "macos")]
+mod webdav;
 #[cfg(windows)]
 mod windows;
 #[cfg(windows)]
@@ -44,6 +46,8 @@ struct Frame {
     trees: BTreeMap<String, Tree>,
     writable: BTreeSet<String>,
     live: BTreeSet<String>,
+    #[serde(default)]
+    webdav: bool,
     commands: Vec<String>,
     deny_write: Vec<String>,
     image: Option<String>,
@@ -89,6 +93,10 @@ impl Frame {
             "Invalid limits"
         );
         validate_env(&self.env)?;
+        ensure!(
+            !self.webdav || (cfg!(target_os = "macos") && self.backend == "macos"),
+            "WebDAV mounts require the macOS backend"
+        );
         if let Some(entry) = &self.entry {
             ensure!(self.code.is_empty(), "File execution requires empty code");
             let path = entry.strip_prefix('/').context("Expected absolute entry")?;
@@ -214,12 +222,24 @@ fn execute(frame: Frame, stop: Arc<AtomicBool>) -> Result<Value> {
     }
     #[cfg(unix)]
     let mut mounts = Vec::new();
+    #[cfg(target_os = "macos")]
+    let mut dav_mounts = Vec::new();
     #[cfg(unix)]
     {
         if !frame.commands.is_empty() {
             bridge::commands(&root, &frame.commands)?;
         }
         for name in &frame.live {
+            #[cfg(target_os = "macos")]
+            if frame.webdav {
+                dav_mounts.push(webdav::Mount::start(
+                    &view.join(name),
+                    name,
+                    deadline,
+                    stop.clone(),
+                )?);
+                continue;
+            }
             mounts.push(fuse::Mount::start(
                 &view.join(name),
                 frame.writable.contains(name),
@@ -246,6 +266,10 @@ fn execute(frame: Frame, stop: Arc<AtomicBool>) -> Result<Value> {
     )?;
     #[cfg(unix)]
     for mount in mounts.iter_mut().rev() {
+        mount.close()?;
+    }
+    #[cfg(target_os = "macos")]
+    for mount in dav_mounts.iter_mut().rev() {
         mount.close()?;
     }
     let mut updates = BTreeMap::new();
@@ -291,7 +315,7 @@ fn main() -> Result<()> {
             &frame.backend,
         )?;
     }
-    if wsl || frame.backend == "winfsp" {
+    if wsl || frame.backend == "winfsp" || frame.webdav {
         ipc::watch(stop.clone());
     }
     let output = execute(frame, stop)?;

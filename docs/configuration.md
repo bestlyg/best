@@ -116,7 +116,8 @@ idle_seconds = 0
 
 | 表 | 可配置参数 |
 |---|---|
-| macos / linux | volume_mode、python |
+| macos | volume_mode 默认 [webdav](./volumes/webdav)，可选 sync 或 fuse。python 指定解释器 |
+| linux | volume_mode 默认 fuse，可选 sync。python 指定解释器 |
 | docker | image、python |
 | microvm | host、port、identity_file、ssh、volume_mode |
 | agentenv | template、cli |

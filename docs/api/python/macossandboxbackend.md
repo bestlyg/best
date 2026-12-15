@@ -7,11 +7,11 @@ pageClass: api-reference api-detail
 
 [Python API](../python) · [执行后端](../python#执行后端) · [TypeScript 的 `MacOSSandboxBackend`](../typescript/macossandboxbackend)
 
-使用 [macOS Seatbelt](../../backend/macos)，默认 `sync`。切换 `fuse` 后实时服务卷只支持读取。构造和打开方法继承自本地后端基类。
+使用 [macOS Seatbelt](../../backend/macos)，默认通过 [WebDAV](../../volumes/webdav) 按需读取只读服务卷。可写服务卷、工作区和目录卷同步回写。可显式选择 `sync` 或 `fuse`。
 
 <!-- api:MacOSSandboxBackend -->
 
-类 · `from best_sandbox import MacOSSandboxBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L156)
+类 · `from best_sandbox import MacOSSandboxBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L163)
 
 ## 成员与类型
 
@@ -19,7 +19,7 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="macossandboxbackend-supports-network" data-path="supports_network" href="#macossandboxbackend-supports-network"><code>supports_network</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `False` · 调用约定 · 来自 [backends._Local](./backends-local)</small> | 是否能强制执行网络策略。默认关闭，声明支持后实现方负责落实域名等限制。 |
 | <a class="api-member" id="macossandboxbackend-supports-commands" data-path="supports_commands" href="#macossandboxbackend-supports-commands"><code>supports_commands</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `True` · 调用约定 · 来自 [backends._Local](./backends-local)</small> | 是否可以把脚本中的命令转交宿主回调。为假时注册命令会导致会话创建失败。 |
-| <a class="api-member" id="macossandboxbackend-volume-mode" data-path="volume_mode" href="#macossandboxbackend-volume-mode"><code>volume_mode</code></a><br><code class="api-type">Literal&#91;"sync", "fuse"&#93;</code><br><small>属性 · 调用约定 · 来自 [backends._Local](./backends-local)</small> | sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，私有工作区仍会暂存。 |
+| <a class="api-member" id="macossandboxbackend-volume-mode" data-path="volume_mode" href="#macossandboxbackend-volume-mode"><code>volume_mode</code></a><br><code class="api-type">Literal&#91;"webdav", "sync", "fuse"&#93;</code><br><small>属性 · 调用约定 · 来自 [backends._Local](./backends-local)</small> | macOS 默认用 webdav 按需读取只读服务卷，可写卷、工作区与目录卷使用 sync。显式 fuse 需要 macFUSE，其他平台不接受 webdav。 |
 | <a class="api-member" id="macossandboxbackend-python" data-path="python" href="#macossandboxbackend-python"><code>python</code></a><br><code class="api-type">str</code><br><small>属性 · 调用约定 · 来自 [backends._Local](./backends-local)</small> | macOS 或 WinFsp 使用的 Python 解释器。Linux、WSL2 和 Docker 使用隔离环境中的 python3。 |
 | <a class="api-member" id="macossandboxbackend-name" data-path="name" href="#macossandboxbackend-name"><code>name</code></a><br><code class="api-type">str</code><br><small>属性 · 默认 `'macos'` · 调用约定</small> | 区分后端的名称，记录到每个生命周期事件的 backend 字段。 |
 
@@ -27,9 +27,9 @@ pageClass: api-reference api-detail
 
 | [`MacOSSandboxBackend`](#macossandboxbackend) · `__init__` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="macossandboxbackend-init" data-path="__init__" href="#macossandboxbackend-init"><code>__init__()</code></a><br><code class="api-type"><a href="./macossandboxbackend.html">MacOSSandboxBackend</a></code><br><small>构造 · 来自 [backends._Local](./backends-local)</small> | 使用 macOS 的本地隔离环境。 |
-| <a class="api-member" id="macossandboxbackend-init-volume-mode" data-path="__init__.volume_mode" href="#macossandboxbackend-init-volume-mode"><code>volume_mode</code></a><br><code class="api-type">Literal&#91;"sync", "fuse"&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `'sync'` · 调用约定 · 来自 [backends._Local](./backends-local)</small> | sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，私有工作区仍会暂存。 |
-| <a class="api-member" id="macossandboxbackend-init-python" data-path="__init__.python" href="#macossandboxbackend-init-python"><code>python</code></a><br><code class="api-type">str</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `sys.executable` · 调用约定 · 来自 [backends._Local](./backends-local)</small> | macOS 或 WinFsp 使用的 Python 解释器。Linux、WSL2 和 Docker 使用隔离环境中的 python3。 |
+| <a class="api-member" id="macossandboxbackend-init" data-path="__init__" href="#macossandboxbackend-init"><code>__init__()</code></a><br><code class="api-type"><a href="./macossandboxbackend.html">MacOSSandboxBackend</a></code><br><small>构造</small> | 使用 macOS 的本地隔离环境。 |
+| <a class="api-member" id="macossandboxbackend-init-volume-mode" data-path="__init__.volume_mode" href="#macossandboxbackend-init-volume-mode"><code>volume_mode</code></a><br><code class="api-type">Literal&#91;"webdav", "sync", "fuse"&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `'webdav'` · 调用约定</small> | macOS 默认用 webdav 按需读取只读服务卷，可写卷、工作区与目录卷使用 sync。显式 fuse 需要 macFUSE，其他平台不接受 webdav。 |
+| <a class="api-member" id="macossandboxbackend-init-python" data-path="__init__.python" href="#macossandboxbackend-init-python"><code>python</code></a><br><code class="api-type">str</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `sys.executable` · 调用约定</small> | macOS 或 WinFsp 使用的 Python 解释器。Linux、WSL2 和 Docker 使用隔离环境中的 python3。 |
 
 ## `close`
 
@@ -48,8 +48,10 @@ pageClass: api-reference api-detail
 
 ```python
 class MacOSSandboxBackend(_Local):
-    """Use the macOS Seatbelt profile with staged files or read-only FUSE service volumes."""
+    """Use Seatbelt with read-only WebDAV service mounts by default and staged writes."""
     name = 'macos'
+
+    def __init__(self, *, volume_mode="webdav", python=sys.executable): ...
 ```
 
 <!-- /api -->

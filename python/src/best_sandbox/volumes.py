@@ -84,6 +84,12 @@ class Volume(ABC):
     @abstractmethod
     async def read(self, path: str, *, max_bytes: int = LIMIT) -> bytes: ...
 
+    async def _webdav_size(self, path: str) -> int | None:
+        # Never run the default stat (a full read) on every directory entry.
+        if type(self).stat is not Volume.stat:
+            return (await self.stat(path)).size
+        return None
+
     async def stat(self, path: str) -> FileStat:
         data = await self.read(path, max_bytes=LIMIT)
         return FileStat(size=len(data), version=digest(data))
@@ -143,6 +149,9 @@ class MemoryVolume(Volume):
                 if n.startswith(prefix) and "/" not in n[len(prefix) :]
             ]
         )
+
+    async def _webdav_size(self, path):
+        return len(self._files[path])
 
     async def read(self, path, *, max_bytes=LIMIT):
         if path not in self._files:
@@ -316,6 +325,25 @@ class HttpVolume(Volume):
 
     async def listdir(self, path):
         return await self._index.listdir(path)
+
+    async def _webdav_size(self, path):
+        def head():
+            request = urllib.request.Request(
+                self._urls[path], headers=self._headers, method="HEAD"
+            )
+            with urllib.request.build_opener(_NoRedirect()).open(
+                request, timeout=5
+            ) as r:
+                size = r.headers.get("Content-Length", "")
+                if size.isdecimal():
+                    return int(size)
+            return None
+
+        try:
+            return await asyncio.to_thread(head)
+        except (OSError, ValueError):
+            # GET-only origins can still be read when HEAD is unavailable.
+            return None
 
     async def read(self, path, *, max_bytes=LIMIT):
         def fetch():

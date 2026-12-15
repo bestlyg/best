@@ -33,6 +33,7 @@ from .volumes import (
     DirectoryVolume,
     MemoryVolume,
     Mounts,
+    Volume,
     VolumeCapabilities,
     digest,
 )
@@ -475,7 +476,7 @@ class SandboxSession:
             raise PermissionError("Unknown service")
         return await _value(self.services[name](self.scope, input))
 
-    async def _dispatch(self, frame, scope):
+    async def _dispatch(self, frame, scope, cache=None):
         """Resolve runtime callbacks against the current session only."""
         if frame.get("op") == "command":
             name, args = frame["name"], frame["args"]
@@ -496,18 +497,60 @@ class SandboxSession:
         if "/" + path.split("/")[1] not in self._live:
             raise PermissionError(path)
         if op == "list":
-            return await self.listdir(path)
-        if op == "stat":
-            parent, _, name = path.rpartition("/")
-            if name + "/" in await self.listdir(parent):
-                return {"dir": True}
+            names = await self.listdir(path)
+            if cache is None or not frame.get("details"):
+                return names
+
+            async def detail(name):
+                entry = {"name": name}
+                if not name.endswith("/"):
+                    v, p = self.vfs._resolve(f"{path}/{name}", "read")
+                    try:
+                        entry["size"] = await v._webdav_size(p)
+                    except (OSError, KeyError, ValueError):
+                        # A missing HEAD or a concurrently removed file does
+                        # not invalidate the rest of the directory.
+                        pass
+                return entry
+
+            entries = []
+            for i in range(0, len(names), 8):
+                entries.extend(
+                    await asyncio.gather(*(detail(n) for n in names[i : i + 8]))
+                )
+            return entries
+        if op in ("stat", "read"):
+            if op == "stat":
+                parent, _, name = path.rpartition("/")
+                names = await self.listdir(parent)
+                if name + "/" in names:
+                    return {"dir": True}
+                if cache is not None and name not in names:
+                    raise FileNotFoundError(path)
             v, p = self.vfs._resolve(path, "read")
-            return {"size": (await v.stat(p)).size}
-        if op == "read":
-            v, p = self.vfs._resolve(path, "read")
-            return base64.b64encode(
-                await v.read_range(p, frame["offset"], frame["length"])
-            ).decode()
+            # Whole-file providers (including HttpVolume) would otherwise fetch
+            # the same object for each metadata lookup and each IPC chunk.
+            if (
+                cache is not None
+                and type(v).read_range is Volume.read_range
+                and (op == "read" or type(v).stat is Volume.stat)
+            ):
+                if op == "stat" and path not in cache:
+                    size = await v._webdav_size(p)
+                    if size is not None:
+                        return {"size": size}
+                if path not in cache:
+                    cache.clear()
+                    cache[path] = await self.download(path)
+                if op == "stat":
+                    return {"size": len(cache[path])}
+                offset = frame["offset"]
+                data = cache[path][offset : offset + frame["length"]]
+            elif op == "stat":
+                return {"size": (await v.stat(p)).size}
+            else:
+                data = await v.read_range(p, frame["offset"], frame["length"])
+            return base64.b64encode(data).decode()
         if op == "create":
             return await self.upload(path, b"", exclusive=True)
         if op in ("truncate", "write"):
@@ -531,9 +574,11 @@ class SandboxSession:
         raise ValueError("Unknown operation")
 
     async def _execute(self, kind, code, timeout, max_output_bytes, scope, entry):
-        """Keep private workspaces staged. Only eligible service volumes can stream through FUSE."""
+        """Keep private workspaces staged. Serve eligible volumes through WebDAV or FUSE."""
         backend = self.owner.backend
         self._live = set()
+        webdav = backend.volume_mode == "webdav"
+        cache = {} if webdav else None
         trees = {}
         original = {}
         writable = []
@@ -542,7 +587,15 @@ class SandboxSession:
             if v.capabilities.writable and not self.scope.permissions.denies(k, True):
                 writable.append(name)
             if (
-                backend.volume_mode == "fuse"
+                (
+                    backend.volume_mode == "fuse"
+                    or (
+                        webdav
+                        and name not in writable
+                        and v.capabilities.read
+                        and v.capabilities.listdir
+                    )
+                )
                 and k != "/workspace"
                 and not isinstance(v, DirectoryVolume)
                 and not self.scope.permissions.denies(k)
@@ -558,7 +611,13 @@ class SandboxSession:
             root, rel = _file(entry)
             if "/" + root in self._live:
                 volume, name = self.vfs._resolve(entry, "read")
-                if (await volume.stat(name)).is_dir:
+                if (
+                    webdav
+                    and type(volume).stat is Volume.stat
+                    and type(volume).read_range is Volume.read_range
+                ):
+                    cache[entry] = await self.download(entry)
+                elif (await volume.stat(name)).is_dir:
                     raise IsADirectoryError(entry)
             elif trees[root].get(rel) is None:
                 raise FileNotFoundError(entry)
@@ -583,7 +642,7 @@ class SandboxSession:
                     self.scope.permissions.deny_write + self.scope.permissions.deny_read
                 ),
             },
-            lambda frame: self._dispatch(frame, scope),
+            lambda frame: self._dispatch(frame, scope, cache),
         )
         if r["exitCode"] == 0:
             await self.vfs._publish(r.get("trees", {}), original)

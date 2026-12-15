@@ -43,7 +43,12 @@
           ]
         },
         "macos": {
-          "$ref": "#/$defs/native"
+          "type": "object",
+          "properties": {
+            "volume_mode": { "enum": ["webdav", "sync", "fuse"], "default": "webdav" },
+            "python": { "type": "string", "minLength": 1 }
+          },
+          "additionalProperties": false
         },
         "linux": {
           "$ref": "#/$defs/native"

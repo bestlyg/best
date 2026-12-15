@@ -63,7 +63,7 @@ TypeScript 示例首次安装依赖后，后续可直接运行 `pnpm start`。�
 
 | 后端 | 默认测试 | 可选实机验证 |
 |---|---|---|
-| macOS | macOS 上运行原生命令、只读挂载、拒绝读取、版本冲突和超时 | 开启 macFUSE 5 |
+| macOS | 运行原生命令、WebDAV 只读挂载、拒绝读取、版本冲突和超时 | 开启 macFUSE 5 |
 | Linux | Linux 上运行 Bubblewrap 同步模式 | 开启 FUSE |
 | WSL2 | 校验启动参数、双向回调和平台限制 | Windows 上配置 WSL2 和 Linux Runner |
 | WinFsp | 校验配置、路径、协议和拒绝宿主命令 | Windows 上安装 WinFsp 并配置解释器 |
@@ -85,6 +85,18 @@ pnpm run test
 ```
 
 JavaScript 容器测试独立开启。只有在 `BEST_TEST_NODE_IMAGE` 中指定已经预装 Node.js 的本地镜像名称时才会运行，测试不会拉取或构建镜像。测试检查 Node.js 进程能否读取注入的变量，并把文件写回工作区。
+
+## macOS WebDAV 实机验证 {#macos-webdav}
+
+在 macOS 上从仓库根目录运行，测试使用本地 HTTP 服务和虚构数据，无需开启 macFUSE。测试覆盖按需读取、拒绝写入、未授权请求、工作区回写、取消和超时清理。
+
+```sh
+pnpm run build
+uv run --locked python -m pytest -q python/tests/test_webdav.py
+node --test typescript/test/webdav.test.mjs
+```
+
+可将 `contracts/macos.toml` 作为后端探针参数显式测试 WebDAV。切换 `sync` 无需安装扩展。另行验证 FUSE 时需安装 macFUSE 5。
 
 ## Windows 实机验证 {#windows-validation}
 
@@ -134,7 +146,7 @@ Linux 来宾测试替换 SSH 和 AgentENV 的传输命令。测试将本机编�
 (cd examples/probe-ts && pnpm start ../../contracts/base.toml)
 ```
 
-省略配置路径时，两个项目都会读取各自的 `sandbox.toml`，使用本机同步模式。传入的相对路径以命令运行目录为准。预期在默认主机输出 `macos ok`、`linux ok` 或 `wsl ok`。探针从输入卷读取数字，Python 端执行 Bash 和 Python，Node 端执行 Bash 和 TypeScript，并校验跨命令计算结果。使用真实远程配置时，需要看到相应后端名称并确认实例已回收。协议测试不证明远程环境可用。
+省略配置路径时，两个项目都会读取各自的 `sandbox.toml`，macOS 使用默认的 WebDAV 读取输入卷，Linux 和 WSL2 使用同步模式。传入的相对路径以命令运行目录为准。预期在默认主机输出 `macos ok`、`linux ok` 或 `wsl ok`。探针从输入卷读取数字，Python 端执行 Bash 和 Python，Node 端执行 Bash 和 TypeScript，并校验跨命令计算结果。使用真实远程配置时，需要看到相应后端名称并确认实例已回收。协议测试不证明远程环境可用。
 
 ### 核对云端实例复用
 
@@ -149,7 +161,7 @@ Linux 来宾测试替换 SSH 和 AgentENV 的传输命令。测试将本机编�
 
 ### 本版验证范围
 
-0.3.0 的 Rust Runner 在 macOS 上通过两端测试，覆盖同步执行、macFUSE 只读卷、跨语言存储路径和本地模拟的实例复用。Docker 与真实云端仍需在目标环境复测。云端复用测试检查更换隔离键或版本后会分配新实例。Linux 来宾测试仍需在装有 Bubblewrap 的 Linux 环境运行。
+0.3.0 的 Rust Runner 在 macOS 上通过两端测试，覆盖同步执行、WebDAV 和 macFUSE 只读卷、跨语言存储路径和本地模拟的实例复用。Docker 与真实云端仍需在目标环境复测。云端复用测试检查更换隔离键或版本后会分配新实例。Linux 来宾测试仍需在装有 Bubblewrap 的 Linux 环境运行。
 
 下表记录此前版本的后端验证范围。新版未重新申请真实云端实例。
 

@@ -102,7 +102,7 @@ export interface Execution {
 /** Open a session-scoped execution handle and release any retained resources on close. */
 export interface SandboxBackend {
   readonly name: string;
-  readonly volumeMode?: "sync" | "fuse";
+  readonly volumeMode?: "sync" | "fuse" | "webdav";
   readonly supportsCommands?: boolean;
   readonly supportsNetwork?: boolean;
   open(scope: SessionScope, signal: AbortSignal): Promise<Execution>;

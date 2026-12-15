@@ -38,6 +38,7 @@ import {
   MemoryVolume,
   MissingFile,
   type Mounts,
+  Volume,
   VolumeCapabilities,
 } from "./volumes.mjs";
 import { DirectoryVolume } from "./directory.mjs";
@@ -319,6 +320,7 @@ export class SandboxSession<T extends Services = Services> {
   private async dispatch(
     f: Record<string, any>,
     scope: SessionScope,
+    cache?: Map<string, Uint8Array>,
   ): Promise<unknown> {
     if (f.op === "command") {
       const h = this.handlers.get(f.name);
@@ -341,21 +343,55 @@ export class SandboxSession<T extends Services = Services> {
       op = f.method;
     if (!this.live.has(parts(path)[0])) throw Error("Volume unavailable");
     switch (op) {
-      case "list":
-        return this.listDir(path);
-      case "stat": {
-        const i = path.lastIndexOf("/");
-        if (
-          (await this.listDir(path.slice(0, i))).includes(
-            path.slice(i + 1) + "/",
-          )
-        )
-          return { dir: true };
-        const [v, p] = this.vfs.resolve(path, "read");
-        return { size: (await v.stat(p)).size };
+      case "list": {
+        const names = await this.listDir(path);
+        if (!cache || !f.details) return names;
+        const detail = async (name: string) => {
+          if (name.endsWith("/")) return { name };
+          const [v, p] = this.vfs.resolve(path + "/" + name, "read");
+          // HEAD is optional. An unavailable size must not hide other entries.
+          return { name, size: await v.webdavSize(p).catch(() => undefined) };
+        };
+        const entries = [];
+        for (let i = 0; i < names.length; i += 8) {
+          entries.push(
+            ...(await Promise.all(names.slice(i, i + 8).map(detail))),
+          );
+        }
+        return entries;
       }
+      case "stat":
       case "read": {
+        if (op === "stat") {
+          const i = path.lastIndexOf("/");
+          const names = await this.listDir(path.slice(0, i)),
+            name = path.slice(i + 1);
+          if (names.includes(name + "/")) return { dir: true };
+          if (cache && !names.includes(name)) throw new MissingFile(path);
+        }
         const [v, p] = this.vfs.resolve(path, "read");
+        // Share one bounded whole-file download across stat and chunked reads.
+        if (
+          cache &&
+          v.readRange === Volume.prototype.readRange &&
+          (op === "read" || v.stat === Volume.prototype.stat)
+        ) {
+          let data = cache.get(path);
+          if (op === "stat" && !data) {
+            const size = await v.webdavSize(p).catch(() => undefined);
+            if (size !== undefined) return { size };
+          }
+          if (!data) {
+            cache.clear();
+            data = await this.download(path);
+            cache.set(path, data);
+          }
+          if (op === "stat") return { size: data.length };
+          return Buffer.from(
+            data.subarray(f.offset, f.offset + f.length),
+          ).toString("base64");
+        }
+        if (op === "stat") return { size: (await v.stat(p)).size };
         return Buffer.from(await v.readRange(p, f.offset, f.length)).toString(
           "base64",
         );
@@ -387,7 +423,7 @@ export class SandboxSession<T extends Services = Services> {
         throw Error("Unknown volume operation");
     }
   }
-  /** Keep private workspaces staged. Only eligible service volumes can stream through FUSE. */
+  /** Keep private workspaces staged. Serve eligible volumes through WebDAV or FUSE. */
   private async execute(
     kind: RuntimeKind,
     code: string,
@@ -401,12 +437,18 @@ export class SandboxSession<T extends Services = Services> {
       trees: Record<string, Tree> = Object.create(null),
       writable: string[] = [];
     this.live.clear();
+    const webdav = this.backend.volumeMode === "webdav";
+    const cache = webdav ? new Map<string, Uint8Array>() : undefined;
     for (const [root, v] of Object.entries(this.volumes)) {
       const name = root.slice(1);
       if (v.capabilities.writable && !this.scope.permissions.denies(root, true))
         writable.push(name);
       if (
-        this.backend.volumeMode === "fuse" &&
+        (this.backend.volumeMode === "fuse" ||
+          (webdav &&
+            !writable.includes(name) &&
+            v.capabilities.read &&
+            v.capabilities.listDir)) &&
         root !== "/workspace" &&
         !(v instanceof DirectoryVolume) &&
         !this.scope.permissions.denies(root)
@@ -426,7 +468,13 @@ export class SandboxSession<T extends Services = Services> {
       const [root, rel] = parts(entry);
       if (this.live.has(root)) {
         const [v, p] = this.vfs.resolve(entry, "read");
-        if ((await v.stat(p)).isDir) throw Error("Expected a script file");
+        if (
+          cache &&
+          v.stat === Volume.prototype.stat &&
+          v.readRange === Volume.prototype.readRange
+        )
+          cache.set(entry, await this.download(entry));
+        else if ((await v.stat(p)).isDir) throw Error("Expected a script file");
       } else if (snapshots.get(root.slice(1))?.tree[rel] == null)
         throw new MissingFile(entry);
     }
@@ -454,7 +502,7 @@ export class SandboxSession<T extends Services = Services> {
           ...this.scope.permissions.denyWrite,
         ],
       },
-      (f) => this.dispatch(f, scope),
+      (f) => this.dispatch(f, scope, cache),
       signal,
     );
     signal.throwIfAborted();
