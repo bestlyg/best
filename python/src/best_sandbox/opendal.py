@@ -3,11 +3,18 @@ from __future__ import annotations
 from collections.abc import Mapping
 from contextlib import contextmanager
 
-from .volumes import LIMIT, FileStat, Volume, VolumeCapabilities, check, digest
+from .volumes import (
+    VOLUME_MAX_BYTES,
+    Volume,
+    VolumeCapabilities,
+    VolumeFileStat,
+    sha256_digest,
+    validate_volume_path,
+)
 
 
 def _key(path: str):
-    check(path)
+    validate_volume_path(path)
     if path.strip() != path:
         raise ValueError("Ambiguous OpenDAL path")
     return path
@@ -101,18 +108,18 @@ class OpenDALVolume(Volume):
                 names.add(name)
         return sorted(names)
 
-    async def stat(self, path: str) -> FileStat:
+    async def stat(self, path: str) -> VolumeFileStat:
         _key(path)
         with _request(path):
             meta = await self._operator.stat(path)
         if meta.is_dir:
-            return FileStat(is_dir=True)
+            return VolumeFileStat(is_dir=True)
         if meta.content_length is None:
             raise ValueError("Missing OpenDAL size")
-        return FileStat(size=meta.content_length, version=meta.etag)
+        return VolumeFileStat(size=meta.content_length, version=meta.etag)
 
     async def _bytes(self, path, offset, length, whole):
-        if offset < 0 or not 0 <= length <= LIMIT:
+        if offset < 0 or not 0 <= length <= VOLUME_MAX_BYTES:
             raise ValueError("Invalid read range")
         meta = await self.stat(path)
         if meta.size is None:
@@ -133,7 +140,7 @@ class OpenDALVolume(Volume):
             raise ValueError("Invalid OpenDAL read length")
         return data
 
-    async def read(self, path: str, *, max_bytes: int = LIMIT) -> bytes:
+    async def read(self, path: str, *, max_bytes: int = VOLUME_MAX_BYTES) -> bytes:
         return await self._bytes(path, 0, max_bytes, True)
 
     async def read_range(self, path: str, offset: int, length: int) -> bytes:
@@ -141,7 +148,7 @@ class OpenDALVolume(Volume):
 
     async def commit(self, path: str, content: bytes, *, version: str | None) -> str:
         _key(path)
-        if len(content) > LIMIT or not (
+        if len(content) > VOLUME_MAX_BYTES or not (
             self.capabilities.create
             if version is None
             else self.capabilities.write and version
@@ -153,7 +160,7 @@ class OpenDALVolume(Volume):
         with _request(path):
             await self._operator.write(path, content, **condition)
         if not self.capabilities.write:
-            return digest(content)
+            return sha256_digest(content)
         # The Python binding returns None on write. Verify the new ETag still
         # identifies our bytes before handing it to a caller for another edit.
         current = await self.stat(path)
@@ -161,7 +168,7 @@ class OpenDALVolume(Volume):
             raise FileExistsError("Cannot confirm OpenDAL write")
         with _request(path):
             saved = await self._operator.read(
-                path, if_match=current.version, limit=LIMIT
+                path, if_match=current.version, limit=VOLUME_MAX_BYTES
             )
         if saved != content:
             raise FileExistsError("Version conflict")

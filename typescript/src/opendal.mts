@@ -1,19 +1,19 @@
 import { createRequire } from "node:module";
 import type { Operator } from "opendal";
 import {
-  check,
-  digest,
-  limit,
-  MissingFile,
+  validateVolumePath,
+  sha256Digest,
+  VOLUME_MAX_BYTES,
+  VolumeFileNotFoundError,
   Volume,
-  type FileStat,
-  type CommitOptions,
-  type Options,
-  type ReadOptions,
+  type VolumeFileStat,
+  type VolumeCommitOptions,
+  type VolumeOptions,
+  type VolumeReadOptions,
 } from "./volumes.mjs";
 
 function key(path: string) {
-  check(path);
+  validateVolumePath(path);
   if (path.trim() !== path) throw Error("Ambiguous OpenDAL path");
   return path;
 }
@@ -24,7 +24,7 @@ async function request<T>(path: string, fn: () => Promise<T>): Promise<T> {
     return await fn();
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
-    if (/^NotFound\b/.test(message)) throw new MissingFile(path);
+    if (/^NotFound\b/.test(message)) throw new VolumeFileNotFoundError(path);
     if (/^(ConditionNotMatch|AlreadyExists)\b/.test(message))
       throw Error("Version conflict");
     throw Error("OpenDAL operation failed");
@@ -37,7 +37,7 @@ export class OpenDALVolume extends Volume {
   constructor(
     scheme: string,
     options: Record<string, string> = {},
-    opts: Options = {},
+    opts: VolumeOptions = {},
   ) {
     super();
     if (
@@ -89,7 +89,7 @@ export class OpenDALVolume extends Volume {
     }
     return [...names].sort();
   }
-  override async stat(path: string): Promise<FileStat> {
+  override async stat(path: string): Promise<VolumeFileStat> {
     key(path);
     const meta = await request(path, () => this.operator.stat(path));
     if (meta.isDirectory()) return { isDir: true };
@@ -114,7 +114,7 @@ export class OpenDALVolume extends Volume {
       !Number.isSafeInteger(length) ||
       offset < 0 ||
       length < 0 ||
-      length > limit
+      length > VOLUME_MAX_BYTES
     )
       throw Error("Invalid read range");
     const { size, version } = await this.stat(path);
@@ -134,7 +134,7 @@ export class OpenDALVolume extends Volume {
     if (result.length !== count) throw Error("Invalid OpenDAL read length");
     return new Uint8Array(result);
   }
-  override async read(path: string, { maxBytes }: ReadOptions) {
+  override async read(path: string, { maxBytes }: VolumeReadOptions) {
     return this.bytes(path, 0, maxBytes, true);
   }
   override async readRange(path: string, offset: number, length: number) {
@@ -143,11 +143,11 @@ export class OpenDALVolume extends Volume {
   override async commit(
     path: string,
     content: Uint8Array,
-    { version }: CommitOptions,
+    { version }: VolumeCommitOptions,
   ) {
     key(path);
     if (
-      content.byteLength > limit ||
+      content.byteLength > VOLUME_MAX_BYTES ||
       !(version === null
         ? this.capabilities.create
         : this.capabilities.write && version)
@@ -162,7 +162,7 @@ export class OpenDALVolume extends Volume {
     );
     if (this.capabilities.write && !result.etag)
       throw Error("Missing OpenDAL ETag after commit");
-    return result.etag ?? (await digest(content));
+    return result.etag ?? (await sha256Digest(content));
   }
   override async mkdir(path: string) {
     key(path);

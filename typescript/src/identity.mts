@@ -5,22 +5,22 @@ export type SandboxIdentity = Readonly<{
 }>;
 
 /** Validate a nonblank Unicode identifier, preserving its exact spelling. */
-export function valid(s: string) {
+export function validateSandboxId(identifier: string) {
   // Match Python str.strip() and reject unpaired surrogates instead of hashing U+FFFD.
   if (
-    typeof s !== "string" ||
-    /^[\p{White_Space}\x1c-\x1f]*$/u.test(s) ||
-    /[\ud800-\udfff]/u.test(s)
+    typeof identifier !== "string" ||
+    /^[\p{White_Space}\x1c-\x1f]*$/u.test(identifier) ||
+    /[\ud800-\udfff]/u.test(identifier)
   )
     throw Error("Expected a nonblank Unicode identifier");
-  return s;
+  return identifier;
 }
 
 export function resolveIdentity(
   value: SandboxIdentity | string,
 ): Required<SandboxIdentity> {
   if (typeof value === "string")
-    return Object.freeze({ key: valid(value), version: 1 });
+    return Object.freeze({ key: validateSandboxId(value), version: 1 });
   if (
     !value ||
     typeof value !== "object" ||
@@ -31,5 +31,5 @@ export function resolveIdentity(
   const { key, version = 1 } = value;
   if (!Number.isSafeInteger(version) || version < 1)
     throw Error("Invalid version");
-  return Object.freeze({ key: valid(key), version });
+  return Object.freeze({ key: validateSandboxId(key), version });
 }

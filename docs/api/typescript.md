@@ -19,7 +19,7 @@ import ApiLookup from '../.vitepress/theme/ApiLookup.vue'
 
 - [Sandbox](./typescript/sandbox) 创建沙箱并管理会话
 - [SandboxOptions](./typescript/sandboxoptions) 设置共享卷、后端与命令
-- [SpawnOptions](./typescript/spawnoptions) 指定单个会话的资源与身份
+- [SandboxSpawnOptions](./typescript/sandboxspawnoptions) 指定单个会话的资源与身份
 - [SandboxSession](./typescript/sandboxsession) 运行脚本、操作文件与取消调用
 - [SandboxResult](./typescript/sandboxresult) 读取输出、退出码和超时状态
 - [RuntimeExecutor](./typescript/runtimeexecutor) 将已有工具的执行逻辑交给会话
@@ -38,20 +38,20 @@ import ApiLookup from '../.vitepress/theme/ApiLookup.vue'
 - [SandboxIdentity](./typescript/sandboxidentity) 标识隔离范围和版本
 - [SandboxStorage](./typescript/sandboxstorage) 生成会话和快照的存储路径
 - [SessionScope](./typescript/sessionscope) 获取当前调用的上下文
-- [id](./typescript/id) 生成随机标识
-- [valid](./typescript/valid) 校验标识字符串
+- [createSandboxId](./typescript/createsandboxid) 生成随机标识
+- [validateSandboxId](./typescript/validatesandboxid) 校验标识字符串
 
 ### 配置与权限
 
 - [SandboxConfig](./typescript/sandboxconfig) 加载并合并 TOML 配置
-- [Policy](./typescript/policy) 定义文件和网络规则
+- [SandboxPolicy](./typescript/sandboxpolicy) 定义文件和网络规则
 - [SandboxPermissions](./typescript/sandboxpermissions) 计算访问权限与管理员上限
 
 ### 宿主接口
 
 - [Command](./typescript/command) 用 Zod 4 定义宿主命令的输入与输出
 - [CommandResult](./typescript/commandresult) 返回命令输出与退出码
-- [Services](./typescript/services) 声明宿主服务注册表
+- [SandboxServices](./typescript/sandboxservices) 声明宿主服务注册表
 
 ### 生命周期插件
 
@@ -70,31 +70,31 @@ import ApiLookup from '../.vitepress/theme/ApiLookup.vue'
 
 - [VirtualFileSystem](./typescript/virtualfilesystem) 管理独立或会话内的挂载与文件操作
 - [OpenDALVolume](./typescript/opendalvolume) 通过 Apache OpenDAL 接入存储
-- [Mounts](./typescript/mounts) 从挂载路径到文件卷的映射
+- [VolumeMounts](./typescript/volumemounts) 从挂载路径到文件卷的映射
 - [Volume](./typescript/volume) 实现自定义卷
 - [VolumeCapabilities](./typescript/volumecapabilities) 声明支持的读写操作
-- [Capability](./typescript/capability) 指定单项文件操作
-- [Options](./typescript/options) 设置卷的读写能力
-- [FileStat](./typescript/filestat) 查看文件大小、类型与版本
-- [ReadOptions](./typescript/readoptions) 指定读取上限
-- [CommitOptions](./typescript/commitoptions) 指定写入的版本条件
+- [VolumeCapability](./typescript/volumecapability) 指定单项文件操作
+- [VolumeOptions](./typescript/volumeoptions) 设置卷的读写能力
+- [VolumeFileStat](./typescript/volumefilestat) 查看文件大小、类型与版本
+- [VolumeReadOptions](./typescript/volumereadoptions) 指定读取上限
+- [VolumeCommitOptions](./typescript/volumecommitoptions) 指定写入的版本条件
 - [MemoryVolume](./typescript/memoryvolume) 在内存中保存文件
 - [DirectoryVolume](./typescript/directoryvolume) 映射私有宿主目录
 - [HttpVolume](./typescript/httpvolume) 挂载只读 HTTP 文件
-- [MissingFile](./typescript/missingfile) 标记不存在的文件或目录
-- [limit](./typescript/limit) 文件和卷的容量上限
-- [check](./typescript/check) 校验卷内相对路径
-- [digest](./typescript/digest) 计算内容的 SHA-256 摘要
+- [VolumeFileNotFoundError](./typescript/volumefilenotfounderror) 标记不存在的文件或目录
+- [VOLUME_MAX_BYTES](./typescript/volume-max-bytes) 文件和卷的容量上限
+- [validateVolumePath](./typescript/validatevolumepath) 校验卷内相对路径
+- [sha256Digest](./typescript/sha256digest) 计算内容的 SHA-256 摘要
 
 ### 运行协议
 
 [Runner 协议](../concepts/protocol) 定义后端与宿主之间的请求、响应和回调。
 
-- [Tree](./typescript/tree) 表示卷内目录和文件内容
-- [Frame](./typescript/frame) 组装脚本执行请求
-- [Reply](./typescript/reply) 返回执行结果与变更的文件
-- [Dispatch](./typescript/dispatch) 处理宿主命令和卷回调
-- [Execution](./typescript/execution) 运行任务并释放执行句柄
+- [RunnerFileTree](./typescript/runnerfiletree) 表示卷内目录和文件内容
+- [RunnerFrame](./typescript/runnerframe) 组装脚本执行请求
+- [RunnerReply](./typescript/runnerreply) 返回执行结果与变更的文件
+- [RunnerDispatch](./typescript/runnerdispatch) 处理宿主命令和卷回调
+- [BackendExecution](./typescript/backendexecution) 运行任务并释放执行句柄
 
 ### 执行后端
 
@@ -102,7 +102,7 @@ import ApiLookup from '../.vitepress/theme/ApiLookup.vue'
 
 - [SandboxBackend](./typescript/sandboxbackend) 实现会话后端
 - [localBackend](./typescript/localbackend) 按当前平台选择本机后端
-- [LocalOptions](./typescript/localoptions) 设置本机卷模式与解释器
+- [LocalBackendOptions](./typescript/localbackendoptions) 设置本机卷模式与解释器
 - [MacOSSandboxBackend](./typescript/macossandboxbackend) 用 Seatbelt 隔离进程
 - [LinuxSandboxBackend](./typescript/linuxsandboxbackend) 用 Bubblewrap 隔离进程
 - [WSLBackend](./typescript/wslbackend) 在 WSL2 内运行 Linux Runner
@@ -111,7 +111,7 @@ import ApiLookup from '../.vitepress/theme/ApiLookup.vue'
 - [DockerSandboxBackend](./typescript/dockersandboxbackend) 在预装镜像中运行脚本
 - [MicroVMBackend](./typescript/microvmbackend) 通过 SSH 连接 Linux 来宾
 - [AgentEnvBackend](./typescript/agentenvbackend) 通过 AgentENV 管理实例
-- [CloudOptions](./typescript/cloudoptions) 设置模板、凭据与实例复用
+- [CloudBackendOptions](./typescript/cloudbackendoptions) 设置模板、凭据与实例复用
 - [CloudVM](./typescript/cloudvm) 实现云端实例接口
 - [E2BSandboxBackend](./typescript/e2bsandboxbackend) 在 E2B 中执行任务
 - [CubeSandboxBackend](./typescript/cubesandboxbackend) 连接 Cube 服务
@@ -121,11 +121,11 @@ import ApiLookup from '../.vitepress/theme/ApiLookup.vue'
 
 以下声明用于读懂上面的参数、继承关系和返回值。它们没有独立的 npm 导出路径，业务代码可以通过公开类型或 `Parameters`、`ConstructorParameters` 推导。
 
-- [Shared](./typescript/shared) 沙箱与会话共用的选项
-- [RunOptions](./typescript/runoptions) 单次脚本执行参数
-- [Table](./typescript/table) TOML 配置表
-- [Local](./typescript/local) 本机后端的共享实现
-- [CubeOptions](./typescript/cubeoptions) Cube 的连接选项
+- [SharedSandboxOptions](./typescript/sharedsandboxoptions) 沙箱与会话共用的选项
+- [SandboxRunOptions](./typescript/sandboxrunoptions) 单次脚本执行参数
+- [TomlTable](./typescript/tomltable) TOML 配置表
+- [BaseLocalBackend](./typescript/baselocalbackend) 本机后端的共享实现
+- [CubeBackendOptions](./typescript/cubebackendoptions) Cube 的连接选项
 
 ## 安装与用法
 
@@ -147,6 +147,6 @@ try {
 
 本页按 npm 包的 `exports` 整理根入口。定义取自编译产物 `.d.mts`，保留泛型、公开成员和原始 JSDoc。代码中的 `declare` 描述类型契约。部分签名使用包内的[辅助声明](#签名依赖)，这些名称无法从公开入口导入。
 
-从索引选择对象后，可点击成员名直达该字段或参数，例如 [会话级环境变量](./typescript/spawnoptions#spawnoptions-env)、[运行时标识](./typescript/runtimekind)、[结果的退出码](./typescript/sandboxresult#sandboxresult-exitcode) 和 [云命令的超时](./typescript/cloudvm#cloudvm-commands-run-opts-timeoutms)。点击类型名可以打开对应的独立页面。
+从索引选择对象后，可点击成员名直达该字段或参数，例如 [会话级环境变量](./typescript/sandboxspawnoptions#sandboxspawnoptions-env)、[运行时标识](./typescript/runtimekind)、[结果的退出码](./typescript/sandboxresult#sandboxresult-exitcode) 和 [云命令的超时](./typescript/cloudvm#cloudvm-commands-run-opts-timeoutms)。点击类型名可以打开对应的独立页面。
 
 表中展开继承字段、交叉类型、泛型约束和内联对象。参数默认值从实现源码中提取。签名中的 `?` 对应可选成员，`Promise<T>` 表示等待后得到 `T`。标有「调用约定」的条目说明通用记录或第三方接口在本包中的实际用法。在详情页的「定义与源码注释」中可查看未简写的声明和 JSDoc。

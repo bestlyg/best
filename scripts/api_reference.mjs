@@ -278,9 +278,9 @@ async function typescriptSymbols() {
   }
   // Resolve the local names used in public signatures without advertising them as exports.
   for (const [module, names] of Object.entries({
-    core: ["Shared", "RunOptions"],
-    config: ["Table"],
-    backends: ["Local", "CubeOptions"],
+    core: ["SharedSandboxOptions", "SandboxRunOptions"],
+    config: ["TomlTable"],
+    backends: ["BaseLocalBackend", "CubeBackendOptions"],
   })) {
     const file = program.getSourceFile(
       resolve("typescript/dist", module + ".d.mts"),

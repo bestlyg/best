@@ -1,5 +1,5 @@
-import { check } from "./volumes.mjs";
-export type Policy = {
+import { validateVolumePath } from "./volumes.mjs";
+export type SandboxPolicy = {
   denyRead?: string[];
   denyWrite?: string[];
   network?: "deny" | "allow" | "allowlist";
@@ -9,9 +9,9 @@ export type Policy = {
 export class SandboxPermissions {
   readonly denyRead: string[];
   readonly denyWrite: string[];
-  readonly network: NonNullable<Policy["network"]>;
+  readonly network: NonNullable<SandboxPolicy["network"]>;
   readonly allowedDomains: string[];
-  constructor(options: Policy = {}) {
+  constructor(options: SandboxPolicy = {}) {
     this.denyRead = options.denyRead ?? [];
     this.denyWrite = options.denyWrite ?? [];
     this.network = options.network ?? "deny";
@@ -23,7 +23,7 @@ export class SandboxPermissions {
     }
     for (const path of [...this.denyRead, ...this.denyWrite]) {
       if (!path.startsWith("/")) throw Error("Expected absolute path");
-      check(path.slice(1));
+      validateVolumePath(path.slice(1));
     }
     if (
       !["allow", "allowlist", "deny"].includes(this.network) ||
@@ -32,12 +32,12 @@ export class SandboxPermissions {
       throw Error("Invalid network policy");
     Object.freeze(this);
   }
-  intersect(policy?: Policy) {
+  intersect(policy?: SandboxPolicy) {
     if (!policy) return this;
     const other = new SandboxPermissions(policy);
     const modes = [this.network, other.network];
     let allowedDomains: string[] = [];
-    let network: Policy["network"] = "deny";
+    let network: SandboxPolicy["network"] = "deny";
     if (!modes.includes("deny")) {
       if (!modes.includes("allowlist")) network = "allow";
       else {

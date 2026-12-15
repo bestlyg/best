@@ -13,7 +13,7 @@ pageClass: api-reference api-detail
 
 <!-- api:Sandbox -->
 
-类 · `import { Sandbox } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L105)
+类 · `import { Sandbox } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L107)
 
 **方法索引**　[`create`](#sandbox-create) · [`spawn`](#sandbox-spawn) · [`list`](#sandbox-list) · [`get`](#sandbox-get) · [`close`](#sandbox-close)
 
@@ -21,7 +21,7 @@ pageClass: api-reference api-detail
 
 | [`Sandbox`](#sandbox) · 成员与类型 | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="sandbox-t" data-path="T" href="#sandbox-t"><code>T</code></a><br><code class="api-type"><a href="./services.html">Services</a></code><br><small>泛型约束 · 默认 `Services`</small> | 服务注册表的类型。键是可调用名称，值决定输入与返回类型。 |
+| <a class="api-member" id="sandbox-t" data-path="T" href="#sandbox-t"><code>T</code></a><br><code class="api-type"><a href="./sandboxservices.html">SandboxServices</a></code><br><small>泛型约束 · 默认 `SandboxServices`</small> | 服务注册表的类型。键是可调用名称，值决定输入与返回类型。 |
 | <a class="api-member" id="sandbox-identity" data-path="identity" href="#sandbox-identity"><code>identity</code></a><br><code class="api-type">Required&lt;<a href="./sandboxidentity.html">SandboxIdentity</a>&gt;</code><br><small>只读 · 属性</small> | 此对象持有的规范化身份。所有子会话共用同一个隔离键和版本。 |
 | <a class="api-member" id="sandbox-env" data-path="env" href="#sandbox-env"><code>env</code></a><br><code class="api-type">Readonly&lt;Record&lt;string, string&gt;&gt;</code><br><small>只读 · 属性</small> | 只读的默认环境。子会话可按键覆盖，宿主进程环境不会自动复制。 |
 | <a class="api-member" id="sandbox-backend" data-path="backend" href="#sandbox-backend"><code>backend</code></a><br><code class="api-type"><a href="./sandboxbackend.html">SandboxBackend</a></code><br><small>只读 · 属性</small> | 当前选择的计算后端。关闭 Sandbox 时会释放它保留的资源。 |
@@ -33,7 +33,7 @@ pageClass: api-reference api-detail
 | [`Sandbox`](#sandbox) · `create` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="sandbox-create" data-path="create" href="#sandbox-create"><code>create()</code></a><br><code class="api-type"><a href="./sandbox.html">Sandbox</a>&lt;T&gt;</code><br><small>静态 · 方法返回</small> | 从宿主配置创建 Sandbox。配置错误会在建立会话或申请实例之前被拒绝。 |
-| <a class="api-member" id="sandbox-create-t" data-path="create.T" href="#sandbox-create-t"><code>T</code></a><br><code class="api-type"><a href="./services.html">Services</a></code><br><small>泛型约束 · 默认 `{}`</small> | 服务注册表的类型。键是可调用名称，值决定输入与返回类型。 |
+| <a class="api-member" id="sandbox-create-t" data-path="create.T" href="#sandbox-create-t"><code>T</code></a><br><code class="api-type"><a href="./sandboxservices.html">SandboxServices</a></code><br><small>泛型约束 · 默认 `{}`</small> | 服务注册表的类型。键是可调用名称，值决定输入与返回类型。 |
 | <a class="api-member" id="sandbox-create-options" data-path="create.options" href="#sandbox-create-options"><code>options</code></a><br><code class="api-type"><a href="./sandboxoptions.html">SandboxOptions</a>&lt;T&gt;</code><br><small>参数 · 可选 · 默认 `{}`</small> | 共享配置。可设置身份、运行时、挂载、扩展与后端，省略时使用本地默认值。 |
 
 ## `spawn`
@@ -41,8 +41,8 @@ pageClass: api-reference api-detail
 | [`Sandbox`](#sandbox) · `spawn` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="sandbox-spawn" data-path="spawn" href="#sandbox-spawn"><code>spawn()</code></a><br><code class="api-type">Promise&lt;<a href="./sandboxsession.html">SandboxSession</a>&lt;T &amp; U&gt;&gt;</code><br><small>方法返回</small> | 异步打开独立的会话和执行队列。结束时调用会话的 close 或使用 await using。 |
-| <a class="api-member" id="sandbox-spawn-u" data-path="spawn.U" href="#sandbox-spawn-u"><code>U</code></a><br><code class="api-type"><a href="./services.html">Services</a></code><br><small>泛型约束 · 默认 `{}`</small> | 本次追加的服务表类型。返回值会同时保留共享服务与会话服务的类型。 |
-| <a class="api-member" id="sandbox-spawn-opts" data-path="spawn.opts" href="#sandbox-spawn-opts"><code>opts</code></a><br><code class="api-type"><a href="./spawnoptions.html">SpawnOptions</a>&lt;U&gt;</code><br><small>参数 · 可选 · 默认 `{}`</small> | 本轮的存储编号、挂载、服务、权限与启动策略。省略时使用新的工作区。 |
+| <a class="api-member" id="sandbox-spawn-u" data-path="spawn.U" href="#sandbox-spawn-u"><code>U</code></a><br><code class="api-type"><a href="./sandboxservices.html">SandboxServices</a></code><br><small>泛型约束 · 默认 `{}`</small> | 本次追加的服务表类型。返回值会同时保留共享服务与会话服务的类型。 |
+| <a class="api-member" id="sandbox-spawn-opts" data-path="spawn.opts" href="#sandbox-spawn-opts"><code>opts</code></a><br><code class="api-type"><a href="./sandboxspawnoptions.html">SandboxSpawnOptions</a>&lt;U&gt;</code><br><small>参数 · 可选 · 默认 `{}`</small> | 本轮的存储编号、挂载、服务、权限与启动策略。省略时使用新的工作区。 |
 
 ## `list`
 
@@ -77,19 +77,19 @@ pageClass: api-reference api-detail
 
 ```ts
 /** Own the backend and shared capabilities for one identity. Close after all sessions have ended. */
-export declare class Sandbox<T extends Services = Services> {
+export declare class Sandbox<T extends SandboxServices = SandboxServices> {
   readonly identity: Required<SandboxIdentity>;
   readonly env: Readonly<Record<string, string>>;
   readonly backend: SandboxBackend;
   readonly runtimes: readonly RuntimeKind[];
   private constructor();
   /** Configure shared defaults without starting a worker or allocating a virtual machine. */
-  static create<T extends Services = {}>(
+  static create<T extends SandboxServices = {}>(
     options?: SandboxOptions<T>,
   ): Sandbox<T>;
   /** Open a private session with additional mounts and restrictions. Compute starts on the first command by default. */
-  spawn<U extends Services = {}>(
-    opts?: SpawnOptions<U>,
+  spawn<U extends SandboxServices = {}>(
+    opts?: SandboxSpawnOptions<U>,
   ): Promise<SandboxSession<T & U>>;
   /** Return metadata for the currently open sessions. */
   list(): {

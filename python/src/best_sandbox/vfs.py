@@ -9,7 +9,7 @@ from types import MappingProxyType
 
 from ._snapshot import unpack
 from .config import SandboxPermissions
-from .volumes import LIMIT, Mounts, Volume, check
+from .volumes import VOLUME_MAX_BYTES, Volume, VolumeMounts, validate_volume_path
 
 _RESERVED_ROOTS = frozenset(
     [
@@ -46,7 +46,7 @@ def _add_mount(table: dict[str, Volume], target: str, source: Volume) -> None:
     table[target] = source
 
 
-def _merge_mounts(*layers: Mounts | None) -> dict[str, Volume]:
+def _merge_mounts(*layers: VolumeMounts | None) -> dict[str, Volume]:
     """Snapshot each mapping and reject collisions before any volume is used."""
     table = {}
     for layer in layers:
@@ -62,7 +62,7 @@ def _merge_mounts(*layers: Mounts | None) -> dict[str, Volume]:
 def _file(path):
     if not path.startswith("/"):
         raise ValueError("Use an absolute logical path")
-    return check(path[1:]).split("/", 1)
+    return validate_volume_path(path[1:]).split("/", 1)
 
 
 class VirtualFileSystem:
@@ -70,7 +70,7 @@ class VirtualFileSystem:
 
     def __init__(
         self,
-        mounts: Mounts | None = None,
+        mounts: VolumeMounts | None = None,
         *,
         permissions: SandboxPermissions | None = None,
     ):
@@ -88,7 +88,7 @@ class VirtualFileSystem:
             raise RuntimeError("Session mounts are fixed")
         _add_mount(self._volumes, target, source)
 
-    def _bindings(self) -> Mounts:
+    def _bindings(self) -> VolumeMounts:
         self._ensure()
         return MappingProxyType(self._volumes)
 
@@ -135,7 +135,7 @@ class VirtualFileSystem:
         v, p = self._resolve(path, "listdir")
         items = await v.listdir(p)
         for x in items:
-            if "/" in check(x.removesuffix("/")):
+            if "/" in validate_volume_path(x.removesuffix("/")):
                 raise ValueError("Invalid directory entry")
         return [
             x
@@ -143,7 +143,7 @@ class VirtualFileSystem:
             if not self._permissions.denies(path + "/" + x.removesuffix("/"))
         ]
 
-    async def download(self, path, *, max_bytes=LIMIT):
+    async def download(self, path, *, max_bytes=VOLUME_MAX_BYTES):
         """Read a logical file as bytes, rejecting content above the supplied byte limit."""
         v, p = self._resolve(path, "read")
         data = await v.read(p, max_bytes=max_bytes)
@@ -158,7 +158,7 @@ class VirtualFileSystem:
     async def upload(self, path, data, *, exclusive=False):
         """Conditionally replace a file or create it. Exclusive mode always requests a new file."""
         self._ensure()
-        if len(data) > LIMIT:
+        if len(data) > VOLUME_MAX_BYTES:
             raise ValueError("File exceeds limit")
         parts = _file(path)
         if len(parts) != 2:
@@ -223,7 +223,7 @@ class VirtualFileSystem:
                 else:
                     if v.capabilities.write:
                         versions[rel] = (await v.stat(rel)).version
-                    data = await self.download(full, max_bytes=LIMIT - size)
+                    data = await self.download(full, max_bytes=VOLUME_MAX_BYTES - size)
                     size += len(data)
                     tree[rel] = base64.b64encode(data).decode()
 
@@ -250,7 +250,7 @@ class VirtualFileSystem:
             root = "/" + name
             before, versions = original[name]
             for rel in sorted(set(before) | set(after)):
-                check(rel)
+                validate_volume_path(rel)
                 if rel in before and rel in after and before[rel] == after[rel]:
                     continue
                 if (
@@ -280,7 +280,7 @@ class VirtualFileSystem:
                     else b""
                 )
                 self._ensure()
-                if len(data) > LIMIT:
+                if len(data) > VOLUME_MAX_BYTES:
                     raise ValueError("File too large")
                 pending.append((op, v, p, data, versions.get(rel)))
         for op, v, p, data, version in sorted(

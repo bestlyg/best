@@ -16,10 +16,11 @@ from hashlib import sha256
 from pathlib import Path, PurePosixPath
 from typing import TypeAlias
 
-LIMIT = 32 * 1024 * 1024
+VOLUME_MAX_BYTES = 32 * 1024 * 1024
 
 
-def check(path: str) -> str:
+def validate_volume_path(path: str) -> str:
+    """Validate a nonempty, relative POSIX path within a volume."""
     if (
         not isinstance(path, str)
         or any(x in ("", ".", "..") for x in path.split("/"))
@@ -29,7 +30,8 @@ def check(path: str) -> str:
     return path
 
 
-def digest(data: bytes) -> str:
+def sha256_digest(data: bytes) -> str:
+    """Return a lowercase SHA-256 hex digest of the supplied bytes."""
     return sha256(data).hexdigest()
 
 
@@ -66,7 +68,7 @@ class VolumeCapabilities:
 
 
 @dataclass(frozen=True)
-class FileStat:
+class VolumeFileStat:
     """Optional byte size and version token used for range reads and conditional updates."""
 
     is_dir: bool = False
@@ -82,7 +84,7 @@ class Volume(ABC):
     @abstractmethod
     async def listdir(self, path: str) -> list[str]: ...
     @abstractmethod
-    async def read(self, path: str, *, max_bytes: int = LIMIT) -> bytes: ...
+    async def read(self, path: str, *, max_bytes: int = VOLUME_MAX_BYTES) -> bytes: ...
 
     async def _metadata_size(self, path: str) -> int | None:
         # Never run the default stat (a full read) on every directory entry.
@@ -90,12 +92,14 @@ class Volume(ABC):
             return (await self.stat(path)).size
         return None
 
-    async def stat(self, path: str) -> FileStat:
-        data = await self.read(path, max_bytes=LIMIT)
-        return FileStat(size=len(data), version=digest(data))
+    async def stat(self, path: str) -> VolumeFileStat:
+        data = await self.read(path, max_bytes=VOLUME_MAX_BYTES)
+        return VolumeFileStat(size=len(data), version=sha256_digest(data))
 
     async def read_range(self, path: str, offset: int, length: int) -> bytes:
-        return (await self.read(path, max_bytes=LIMIT))[offset : offset + length]
+        return (await self.read(path, max_bytes=VOLUME_MAX_BYTES))[
+            offset : offset + length
+        ]
 
     async def commit(self, path: str, content: bytes, *, version: str | None) -> str:
         """Compare the supplied version before replacing data. A missing version requests creation only."""
@@ -125,7 +129,7 @@ class MemoryVolume(Volume):
     ):
         self.capabilities = capabilities
         self._files = {
-            check(k): v.encode() if isinstance(v, str) else bytes(v)
+            validate_volume_path(k): v.encode() if isinstance(v, str) else bytes(v)
             for k, v in (files or {}).items()
         }
         self._dirs = {
@@ -153,7 +157,7 @@ class MemoryVolume(Volume):
     async def _metadata_size(self, path):
         return len(self._files[path])
 
-    async def read(self, path, *, max_bytes=LIMIT):
+    async def read(self, path, *, max_bytes=VOLUME_MAX_BYTES):
         if path not in self._files:
             raise FileNotFoundError(path)
         if len(self._files[path]) > max_bytes:
@@ -161,15 +165,17 @@ class MemoryVolume(Volume):
         return self._files[path]
 
     async def commit(self, path, content, *, version):
-        check(path)
+        validate_volume_path(path)
         if path in self._dirs:
             raise IsADirectoryError(path)
         if "/" in path and path.rpartition("/")[0] not in self._dirs:
             raise FileNotFoundError(path)
-        if (digest(self._files[path]) if path in self._files else None) != version:
+        if (
+            sha256_digest(self._files[path]) if path in self._files else None
+        ) != version:
             raise FileExistsError("Version conflict")
         self._files[path] = bytes(content)
-        return digest(content)
+        return sha256_digest(content)
 
     async def unlink(self, path):
         del self._files[path]
@@ -186,7 +192,7 @@ class MemoryVolume(Volume):
         parent = path.rpartition("/")[0]
         if parent and parent not in self._dirs:
             raise FileNotFoundError(parent)
-        self._dirs.add(check(path))
+        self._dirs.add(validate_volume_path(path))
 
     async def rmdir(self, path):
         if await self.listdir(path):
@@ -221,7 +227,7 @@ class DirectoryVolume(Volume):
 
     def _path(self, name):
         p = self.root
-        for part in check(name).split("/"):
+        for part in validate_volume_path(name).split("/"):
             if os.name == "nt":
                 _windows_component(part)
             p = p / part
@@ -266,7 +272,7 @@ class DirectoryVolume(Volume):
             raise ValueError("File exceeds limit")
         return data
 
-    async def read(self, path, *, max_bytes=LIMIT):
+    async def read(self, path, *, max_bytes=VOLUME_MAX_BYTES):
         return await asyncio.to_thread(self._read, path, max_bytes)
 
     async def commit(self, path, content, *, version):
@@ -278,12 +284,12 @@ class DirectoryVolume(Volume):
                 if version is None:
                     os.link(tmp.name, p)
                 else:
-                    if digest(self._read(path, LIMIT)) != version:
+                    if sha256_digest(self._read(path, VOLUME_MAX_BYTES)) != version:
                         raise FileExistsError("Version conflict")
                     os.replace(tmp.name, p)
             finally:
                 Path(tmp.name).unlink(missing_ok=True)
-            return digest(content)
+            return sha256_digest(content)
 
         async with self._lock:
             return await asyncio.to_thread(store)
@@ -345,7 +351,7 @@ class HttpVolume(Volume):
             # GET-only origins can still be read when HEAD is unavailable.
             return None
 
-    async def read(self, path, *, max_bytes=LIMIT):
+    async def read(self, path, *, max_bytes=VOLUME_MAX_BYTES):
         def fetch():
             if path not in self._urls:
                 raise FileNotFoundError(path)
@@ -361,4 +367,4 @@ class HttpVolume(Volume):
         return await asyncio.to_thread(fetch)
 
 
-Mounts: TypeAlias = Mapping[str, Volume]
+VolumeMounts: TypeAlias = Mapping[str, Volume]

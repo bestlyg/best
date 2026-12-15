@@ -3,9 +3,14 @@ import { z } from "zod";
 import type { RuntimeKind } from "./runtimes.mjs";
 import { createHash, randomUUID } from "node:crypto";
 import type { SandboxPermissions } from "./policy.mjs";
-import { resolveIdentity, valid, type SandboxIdentity } from "./identity.mjs";
-export { valid, type SandboxIdentity } from "./identity.mjs";
-export const id = () => randomUUID().replaceAll("-", "");
+import {
+  resolveIdentity,
+  validateSandboxId,
+  type SandboxIdentity,
+} from "./identity.mjs";
+export { validateSandboxId, type SandboxIdentity } from "./identity.mjs";
+/** Generate a random identifier for a sandbox, session, execution or call. */
+export const createSandboxId = () => randomUUID().replaceAll("-", "");
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 /** Derive portable storage keys. A session ID groups workspaces across runs without persisting files. */
 export class SandboxStorage {
@@ -22,9 +27,11 @@ export class SandboxStorage {
     const { key, version } = resolveIdentity(identity);
     this.root = "sandboxes/" + hash(JSON.stringify([key, version]));
     this.shared = this.root + "/shared";
-    this.session = this.root + "/sessions/" + hash(valid(sessionId));
+    this.session =
+      this.root + "/sessions/" + hash(validateSandboxId(sessionId));
     this.workspace = this.session + "/workspace";
-    this.snapshots = this.session + "/snapshots/" + hash(valid(executionId));
+    this.snapshots =
+      this.session + "/snapshots/" + hash(validateSandboxId(executionId));
     Object.freeze(this);
   }
 }
@@ -156,10 +163,14 @@ export class Command<
   }
 }
 /** Host-only functions callable through the session API. Script access requires an explicit Command. */
-export type Services = Record<string, (scope: SessionScope, input: any) => any>;
-export type Tree = Record<string, string | null>;
+export type SandboxServices = Record<
+  string,
+  (scope: SessionScope, input: any) => any
+>;
+/** Staged volume entries keyed by relative path, with base64 file contents or null for directories. */
+export type RunnerFileTree = Record<string, string | null>;
 /** A single Runner protocol for inline source and mounted scripts. */
-export type Frame = {
+export type RunnerFrame = {
   protocol: 5;
   kind: RuntimeKind;
   entry?: string;
@@ -169,21 +180,26 @@ export type Frame = {
   timeout: number;
   maxOutput: number;
   commands: string[];
-  trees: Record<string, Tree>;
+  trees: Record<string, RunnerFileTree>;
   live: string[];
   writable: string[];
   denyWrite: string[];
 };
 /** A successful staged update returns a complete tree for each changed mount. */
-export type Reply = Required<CommandResult> & {
+export type RunnerReply = Required<CommandResult> & {
   timedOut?: boolean;
-  trees?: Record<string, Tree>;
+  trees?: Record<string, RunnerFileTree>;
 };
-export type Dispatch = (frame: Record<string, any>) => Promise<unknown>;
+/** Handle a Runner callback for a host command or live volume operation. */
+export type RunnerDispatch = (frame: Record<string, any>) => Promise<unknown>;
 /** One open handle. Observe cancellation and finish all owned work before resolving a run. */
-export interface Execution {
+export interface BackendExecution {
   readonly instanceId?: string;
-  run(frame: Frame, dispatch: Dispatch, signal: AbortSignal): Promise<Reply>;
+  run(
+    frame: RunnerFrame,
+    dispatch: RunnerDispatch,
+    signal: AbortSignal,
+  ): Promise<RunnerReply>;
   close(): Promise<void>;
 }
 /** Open a session-scoped execution handle and release any retained resources on close. */
@@ -192,7 +208,7 @@ export interface SandboxBackend {
   readonly volumeMode?: "sync" | "fuse" | "webdav" | "projfs";
   readonly supportsCommands?: boolean;
   readonly supportsNetwork?: boolean;
-  open(scope: SessionScope, signal: AbortSignal): Promise<Execution>;
+  open(scope: SessionScope, signal: AbortSignal): Promise<BackendExecution>;
   close?(): Promise<void>;
 }
 /** Wrap a trusted execution factory. The provider must enforce the capabilities it advertises. */

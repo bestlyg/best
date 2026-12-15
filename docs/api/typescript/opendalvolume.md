@@ -28,7 +28,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="opendalvolume-constructor" data-path="constructor" href="#opendalvolume-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./opendalvolume.html">OpenDALVolume</a></code><br><small>构造</small> | 通过可选的 OpenDAL 依赖打开一个存储服务。初始化时检查是否支持请求的能力。 |
 | <a class="api-member" id="opendalvolume-constructor-scheme" data-path="constructor.scheme" href="#opendalvolume-constructor-scheme"><code>scheme</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | OpenDAL 服务名，例如 memory 或 s3。必须来自受信配置。 |
 | <a class="api-member" id="opendalvolume-constructor-options" data-path="constructor.options" href="#opendalvolume-constructor-options"><code>options</code></a><br><code class="api-type">Record&lt;string, string&gt;</code><br><small>参数 · 可选 · 默认 `{}`</small> | 传给宿主 Operator 的服务配置。键使用 snake_case，存储凭证不会随卷传给脚本。 |
-| <a class="api-member" id="opendalvolume-constructor-opts" data-path="constructor.opts" href="#opendalvolume-constructor-opts"><code>opts</code></a><br><code class="api-type"><a href="./options.html">Options</a></code><br><small>参数 · 可选 · 默认 `{}`</small> | 可通过 capabilities 指定允许的卷操作。省略时只允许读与列目录。 |
+| <a class="api-member" id="opendalvolume-constructor-opts" data-path="constructor.opts" href="#opendalvolume-constructor-opts"><code>opts</code></a><br><code class="api-type"><a href="./volumeoptions.html">VolumeOptions</a></code><br><small>参数 · 可选 · 默认 `{}`</small> | 可通过 capabilities 指定允许的卷操作。省略时只允许读与列目录。 |
 
 ## `unlink`
 
@@ -63,7 +63,7 @@ pageClass: api-reference api-detail
 
 | [`OpenDALVolume`](#opendalvolume) · `stat` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="opendalvolume-stat" data-path="stat" href="#opendalvolume-stat"><code>stat()</code></a><br><code class="api-type">Promise&lt;<a href="./filestat.html">FileStat</a>&gt;</code><br><small>方法返回</small> | 查询文件字节长度和服务返回的 ETag。缺少 ETag 的文件无法条件覆盖。 |
+| <a class="api-member" id="opendalvolume-stat" data-path="stat" href="#opendalvolume-stat"><code>stat()</code></a><br><code class="api-type">Promise&lt;<a href="./volumefilestat.html">VolumeFileStat</a>&gt;</code><br><small>方法返回</small> | 查询文件字节长度和服务返回的 ETag。缺少 ETag 的文件无法条件覆盖。 |
 | <a class="api-member" id="opendalvolume-stat-path" data-path="stat.path" href="#opendalvolume-stat-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
 
 ## `read`
@@ -72,7 +72,7 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="opendalvolume-read" data-path="read" href="#opendalvolume-read"><code>read()</code></a><br><code class="api-type">Promise&lt;Uint8Array&lt;ArrayBuffer&gt;&gt;</code><br><small>方法返回</small> | 读取文件的完整字节内容。实现应在读取时限制大小。 |
 | <a class="api-member" id="opendalvolume-read-path" data-path="read.path" href="#opendalvolume-read-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
-| <a class="api-member" id="opendalvolume-read-maxbytes" data-path="read.maxBytes" href="#opendalvolume-read-maxbytes"><code>maxBytes</code></a><br><code class="api-type">number</code><br><small>参数 · `ReadOptions` 内 · 必填</small> | 允许读取的最大字节数，默认 32 MiB。内容过大时读取失败，不返回截断数据。 |
+| <a class="api-member" id="opendalvolume-read-maxbytes" data-path="read.maxBytes" href="#opendalvolume-read-maxbytes"><code>maxBytes</code></a><br><code class="api-type">number</code><br><small>参数 · `VolumeReadOptions` 内 · 必填</small> | 允许读取的最大字节数，默认 32 MiB。内容过大时读取失败，不返回截断数据。 |
 
 ## `readRange`
 
@@ -90,7 +90,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="opendalvolume-commit" data-path="commit" href="#opendalvolume-commit"><code>commit()</code></a><br><code class="api-type">Promise&lt;string&gt;</code><br><small>方法返回</small> | 创建时要求目标不存在，覆盖时以 ETag 检查版本。不支持所需条件时拒绝写入。 |
 | <a class="api-member" id="opendalvolume-commit-path" data-path="commit.path" href="#opendalvolume-commit-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
 | <a class="api-member" id="opendalvolume-commit-content" data-path="commit.content" href="#opendalvolume-commit-content"><code>content</code></a><br><code class="api-type">Uint8Array</code><br><small>参数 · 必填</small> | 文件的完整新内容。这次写入会替换旧内容。 |
-| <a class="api-member" id="opendalvolume-commit-version" data-path="commit.version" href="#opendalvolume-commit-version"><code>version</code></a><br><code class="api-type">string &#124; null</code><br><small>参数 · `CommitOptions` 内 · 必填</small> | 已有文件的预期版本。传空值（Python 的 None 或 TS 的 null）仅允许新建，版本不一致时拒绝覆盖。 |
+| <a class="api-member" id="opendalvolume-commit-version" data-path="commit.version" href="#opendalvolume-commit-version"><code>version</code></a><br><code class="api-type">string &#124; null</code><br><small>参数 · `VolumeCommitOptions` 内 · 必填</small> | 已有文件的预期版本。传空值（Python 的 None 或 TS 的 null）仅允许新建，版本不一致时拒绝覆盖。 |
 
 ## `mkdir`
 
@@ -107,13 +107,13 @@ export declare class OpenDALVolume extends Volume {
   constructor(
     scheme: string,
     options?: Record<string, string>,
-    opts?: Options,
+    opts?: VolumeOptions,
   );
   listDir(path: string): Promise<string[]>;
-  stat(path: string): Promise<FileStat>;
+  stat(path: string): Promise<VolumeFileStat>;
   read(
     path: string,
-    { maxBytes }: ReadOptions,
+    { maxBytes }: VolumeReadOptions,
   ): Promise<Uint8Array<ArrayBuffer>>;
   readRange(
     path: string,
@@ -123,7 +123,7 @@ export declare class OpenDALVolume extends Volume {
   commit(
     path: string,
     content: Uint8Array,
-    { version }: CommitOptions,
+    { version }: VolumeCommitOptions,
   ): Promise<string>;
   mkdir(path: string): Promise<void>;
 }

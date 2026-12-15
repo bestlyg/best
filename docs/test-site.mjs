@@ -57,6 +57,7 @@ try {
     "pnpm add best-sandbox",
     "from best_sandbox import",
     'from "best-sandbox"',
+    'import type { VolumeCapability, VolumeOptions } from "best-sandbox"',
     "await box.close()",
     "quote --quantity 2",
   ]) {
@@ -223,11 +224,11 @@ try {
               return item.id;
             }),
           );
-        if (path.endsWith("/mounts")) {
+        if (path.endsWith("/volumemounts")) {
           const type = await page.locator("main .api-type").textContent();
           assert.equal(
             type,
-            path === "api/python/mounts"
+            path === "api/python/volumemounts"
               ? "Mapping[str, Volume]"
               : "Readonly<Record<`/${string}`, Volume>>",
           );
@@ -347,7 +348,13 @@ try {
       "typescript/sandboxresult#sandboxresult-exitcode",
       "typescript/sandboxoptions#sandboxoptions-env",
       "typescript/sandboxsession#sandboxsession-call-k",
-      "typescript/frame#frame-kind",
+      "typescript/runnerframe#runnerframe-kind",
+      "typescript/volumeoptions#volumeoptions-capabilities",
+      "typescript/volumecapability#volumecapability-listdir",
+      "typescript/volumecommitoptions#volumecommitoptions-version",
+      "typescript/volumereadoptions#volumereadoptions-maxbytes",
+      "typescript/sandboxspawnoptions#sandboxspawnoptions-env",
+      "python/volumefilestat#volumefilestat-version",
       "typescript/cloudvm#cloudvm-commands-run-opts-timeoutms",
       "typescript/runtimeexecutor#runtimeexecutor-context-signal",
       "typescript/sandboxsession#sandboxsession-bindruntime-maxoutputbytes",
@@ -480,8 +487,8 @@ try {
       [
         "typescript",
         "maxOutputBytes",
-        "runoptions",
-        "runoptions-maxoutputbytes",
+        "sandboxrunoptions",
+        "sandboxrunoptions-maxoutputbytes",
       ],
     ]) {
       const root = base + "api/" + language;
@@ -498,6 +505,18 @@ try {
         .first()
         .waitFor();
       assert.equal(await firstMatch.textContent(), "SandboxSession." + method);
+      if (language === "typescript") {
+        for (const name of ["VolumeOptions", "VolumeCapability"]) {
+          await lookup.fill(name);
+          await page
+            .locator(
+              `.api-lookup .results a[href$="/${name.toLowerCase()}.html"]`,
+            )
+            .first()
+            .waitFor();
+          assert.equal(await firstMatch.textContent(), name);
+        }
+      }
       await lookup.fill(term);
       await page.locator(".api-lookup .results a").first().click();
       await page.waitForURL(detail);

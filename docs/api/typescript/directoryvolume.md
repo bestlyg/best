@@ -28,13 +28,13 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="directoryvolume-constructor" data-path="constructor" href="#directoryvolume-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./directoryvolume.html">DirectoryVolume</a></code><br><small>构造</small> | 将一个宿主目录映射成卷。默认只读。 |
 | <a class="api-member" id="directoryvolume-constructor-root" data-path="constructor.root" href="#directoryvolume-constructor-root"><code>root</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 已存在的私有宿主目录。不能使用文件系统根目录，卷内路径不能经过符号链接。 |
-| <a class="api-member" id="directoryvolume-constructor-opts" data-path="constructor.opts" href="#directoryvolume-constructor-opts"><code>opts</code></a><br><code class="api-type"><a href="./options.html">Options</a></code><br><small>参数 · 可选 · 默认 `{}`</small> | 可通过 capabilities 指定允许的卷操作。省略时只允许读与列目录。 |
+| <a class="api-member" id="directoryvolume-constructor-opts" data-path="constructor.opts" href="#directoryvolume-constructor-opts"><code>opts</code></a><br><code class="api-type"><a href="./volumeoptions.html">VolumeOptions</a></code><br><small>参数 · 可选 · 默认 `{}`</small> | 可通过 capabilities 指定允许的卷操作。省略时只允许读与列目录。 |
 
 ## `stat`
 
 | [`DirectoryVolume`](#directoryvolume) · `stat` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="directoryvolume-stat" data-path="stat" href="#directoryvolume-stat"><code>stat()</code></a><br><code class="api-type">Promise&lt;<a href="./filestat.html">FileStat</a>&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 查询文件大小和内容版本。默认实现读取文件并对字节计算 SHA-256。 |
+| <a class="api-member" id="directoryvolume-stat" data-path="stat" href="#directoryvolume-stat"><code>stat()</code></a><br><code class="api-type">Promise&lt;<a href="./volumefilestat.html">VolumeFileStat</a>&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 查询文件大小和内容版本。默认实现读取文件并对字节计算 SHA-256。 |
 | <a class="api-member" id="directoryvolume-stat-path" data-path="stat.path" href="#directoryvolume-stat-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
 
 ## `readRange`
@@ -59,7 +59,7 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="directoryvolume-read" data-path="read" href="#directoryvolume-read"><code>read()</code></a><br><code class="api-type">Promise&lt;Uint8Array&lt;ArrayBuffer&gt;&gt;</code><br><small>方法返回</small> | 读取文件的完整字节内容。实现应在读取时限制大小。 |
 | <a class="api-member" id="directoryvolume-read-path" data-path="read.path" href="#directoryvolume-read-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
-| <a class="api-member" id="directoryvolume-read-maxbytes" data-path="read.maxBytes" href="#directoryvolume-read-maxbytes"><code>maxBytes</code></a><br><code class="api-type">number</code><br><small>参数 · `ReadOptions` 内 · 可选 · 默认 `limit`</small> | 允许读取的最大字节数，默认 32 MiB。内容过大时读取失败，不返回截断数据。 |
+| <a class="api-member" id="directoryvolume-read-maxbytes" data-path="read.maxBytes" href="#directoryvolume-read-maxbytes"><code>maxBytes</code></a><br><code class="api-type">number</code><br><small>参数 · `VolumeReadOptions` 内 · 可选 · 默认 `VOLUME_MAX_BYTES`</small> | 允许读取的最大字节数，默认 32 MiB。内容过大时读取失败，不返回截断数据。 |
 
 ## `commit`
 
@@ -68,7 +68,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="directoryvolume-commit" data-path="commit" href="#directoryvolume-commit"><code>commit()</code></a><br><code class="api-type">Promise&lt;string&gt;</code><br><small>方法返回</small> | 校验版本后写入文件并返回新版本。基类和只读卷拒绝写入。 |
 | <a class="api-member" id="directoryvolume-commit-path" data-path="commit.path" href="#directoryvolume-commit-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
 | <a class="api-member" id="directoryvolume-commit-content" data-path="commit.content" href="#directoryvolume-commit-content"><code>content</code></a><br><code class="api-type">Uint8Array</code><br><small>参数 · 必填</small> | 文件的完整新内容。这次写入会替换旧内容。 |
-| <a class="api-member" id="directoryvolume-commit-version" data-path="commit.version" href="#directoryvolume-commit-version"><code>version</code></a><br><code class="api-type">string &#124; null</code><br><small>参数 · `CommitOptions` 内 · 必填</small> | 已有文件的预期版本。传空值（Python 的 None 或 TS 的 null）仅允许新建，版本不一致时拒绝覆盖。 |
+| <a class="api-member" id="directoryvolume-commit-version" data-path="commit.version" href="#directoryvolume-commit-version"><code>version</code></a><br><code class="api-type">string &#124; null</code><br><small>参数 · `VolumeCommitOptions` 内 · 必填</small> | 已有文件的预期版本。传空值（Python 的 None 或 TS 的 null）仅允许新建，版本不一致时拒绝覆盖。 |
 
 ## `mkdir`
 
@@ -105,16 +105,16 @@ pageClass: api-reference api-detail
 /** Project a private host directory. Other processes must not replace its entries during execution. */
 export declare class DirectoryVolume extends Volume {
   readonly root: string;
-  constructor(root: string, opts?: Options);
+  constructor(root: string, opts?: VolumeOptions);
   listDir(path: string): Promise<string[]>;
   read(
     path: string,
-    { maxBytes }?: ReadOptions,
+    { maxBytes }?: VolumeReadOptions,
   ): Promise<Uint8Array<ArrayBuffer>>;
   commit(
     path: string,
     content: Uint8Array,
-    { version }: CommitOptions,
+    { version }: VolumeCommitOptions,
   ): Promise<string>;
   mkdir(path: string): Promise<void>;
   rmdir(path: string): Promise<void>;

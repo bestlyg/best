@@ -11,13 +11,13 @@ pageClass: api-reference api-detail
 
 <!-- api:CloudVM -->
 
-类型 · `import type { CloudVM } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L432)
+类型 · `import type { CloudVM } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L435)
 
 ## 成员与类型
 
 | [`CloudVM`](#cloudvm) · 成员与类型 | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="cloudvm-sandboxid" data-path="sandboxId" href="#cloudvm-sandboxid"><code>sandboxId</code></a><br><code class="api-type">string</code><br><small>字段 · 必填</small> | 云平台返回的实例编号，通常用作 Execution 的 instanceId。 |
+| <a class="api-member" id="cloudvm-sandboxid" data-path="sandboxId" href="#cloudvm-sandboxid"><code>sandboxId</code></a><br><code class="api-type">string</code><br><small>字段 · 必填</small> | 云平台返回的实例编号，通常用作 BackendExecution 的 instanceId。 |
 | <a class="api-member" id="cloudvm-commands" data-path="commands" href="#cloudvm-commands"><code>commands</code></a><br><code class="api-type">object</code><br><small>字段 · 必填</small> | 云平台的远程命令接口。一次 run 对应一个运行器进程。 |
 | <a class="api-member" id="cloudvm-commands-run" data-path="commands.run" href="#cloudvm-commands-run"><code>commands.<wbr>run</code></a><br><code class="api-type">(cmd, opts) =&gt; Promise&lt;object&gt;</code><br><small>字段 · 必填</small> | 异步在来宾中启动运行器，返回可写入、等待与终止的进程句柄。 |
 | <a class="api-member" id="cloudvm-commands-run-cmd" data-path="commands.run.cmd" href="#cloudvm-commands-run-cmd"><code>commands.<wbr>run.<wbr>cmd</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 启动运行器的命令行。脚本代码随后通过标准输入传递。 |

@@ -9,6 +9,28 @@ import pytest
 pytestmark = pytest.mark.asyncio
 
 
+async def test_volume_paths_and_content_versions():
+    from best_sandbox.volumes import (
+        VOLUME_MAX_BYTES,
+        sha256_digest,
+        validate_volume_path,
+    )
+
+    path = validate_volume_path("docs/a.txt")
+    with pytest.raises(ValueError):
+        validate_volume_path("../a.txt")
+    assert VOLUME_MAX_BYTES == 32 * 1024 * 1024
+    volume = b.MemoryVolume({path: "abc"})
+    data = await volume.read(path, max_bytes=VOLUME_MAX_BYTES)
+    assert await volume.stat(path) == b.VolumeFileStat(
+        size=3, version=sha256_digest(data)
+    )
+    assert (
+        sha256_digest(data)
+        == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    )
+
+
 async def test_standalone_and_session_views():
     fs = b.VirtualFileSystem(
         permissions=b.SandboxPermissions(deny_read=("/src/secret.py",))
@@ -153,7 +175,7 @@ async def test_mount_mappings_are_copied_and_layers_never_shadow():
 
     shared = b.MemoryVolume({"rate": "6"})
     mounts = {"/catalog": shared}
-    readonly: b.Mounts = MappingProxyType(mounts)
+    readonly: b.VolumeMounts = MappingProxyType(mounts)
     fs = b.VirtualFileSystem(readonly)
     box = b.Sandbox.create(mounts=mounts)
     mounts["/catalog"] = b.MemoryVolume({"rate": "99"})

@@ -36,7 +36,7 @@ pnpm run docs:preview
 
 在仓库根目录运行 `pnpm run docs:api`，用 Python 源文件和 TypeScript 编译声明更新 [Python](./api/python) 和 [TypeScript](./api/typescript) 的成员表、类型链接、签名与注释。脚本会覆盖标记内部的内容。符号简介与用法示例写在标记外。
 
-新增字段、方法、参数或返回值时，在 `scripts/api_notes.mjs` 中按符号和成员路径添加说明。例如 Python 的 `run.max_output_bytes` 和 TypeScript 的 `RunOptions.maxOutputBytes` 共用输出限制说明。未注解的 Python 成员用 `[类型, 说明]` 补充调用约定。若需展开通用字典、转发参数或外部框架的对象，在 `scripts/api_members.mjs` 中列出具体结构，再运行生成命令。
+新增字段、方法、参数或返回值时，在 `scripts/api_notes.mjs` 中按符号和成员路径添加说明。例如 Python 的 `run.max_output_bytes` 和 TypeScript 的 `SandboxRunOptions.maxOutputBytes` 共用输出限制说明。未注解的 Python 成员用 `[类型, 说明]` 补充调用约定。若需展开通用字典、转发参数或外部框架的对象，在 `scripts/api_members.mjs` 中列出具体结构，再运行生成命令。
 
 每个定义单独存放。以 Python 为例，在 `docs/api/python.md` 的对应分类中添加一行 `- [Sandbox](./python/sandbox) 创建沙箱并管理会话`。索引顺序同时决定侧栏和翻页顺序。在 `docs/api/python/sandbox.md` 中写一级标题 `# Sandbox {#sandbox}`、返回索引的链接和简介，末尾保留一对标记 `<!-- api:Sandbox -->` 和 `<!-- /api -->`。TypeScript 使用 `docs/api/typescript.md` 和同名目录。工具接入示例维护在 `examples/` 下，并由各框架指南引用。
 

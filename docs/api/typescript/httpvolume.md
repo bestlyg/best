@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:HttpVolume -->
 
-类 · `import { HttpVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/volumes.mts#L210)
+类 · `import { HttpVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/volumes.mts#L225)
 
 **方法索引**　[`constructor`](#httpvolume-constructor) · [`stat`](#httpvolume-stat) · [`readRange`](#httpvolume-readrange) · [`commit`](#httpvolume-commit) · [`unlink`](#httpvolume-unlink) · [`rename`](#httpvolume-rename) · [`mkdir`](#httpvolume-mkdir) · [`rmdir`](#httpvolume-rmdir) · [`listDir`](#httpvolume-listdir) · [`read`](#httpvolume-read)
 
@@ -34,7 +34,7 @@ pageClass: api-reference api-detail
 
 | [`HttpVolume`](#httpvolume) · `stat` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="httpvolume-stat" data-path="stat" href="#httpvolume-stat"><code>stat()</code></a><br><code class="api-type">Promise&lt;<a href="./filestat.html">FileStat</a>&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 查询文件大小和内容版本。默认实现读取文件并对字节计算 SHA-256。 |
+| <a class="api-member" id="httpvolume-stat" data-path="stat" href="#httpvolume-stat"><code>stat()</code></a><br><code class="api-type">Promise&lt;<a href="./volumefilestat.html">VolumeFileStat</a>&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 查询文件大小和内容版本。默认实现读取文件并对字节计算 SHA-256。 |
 | <a class="api-member" id="httpvolume-stat-path" data-path="stat.path" href="#httpvolume-stat-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
 
 ## `readRange`
@@ -53,7 +53,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="httpvolume-commit" data-path="commit" href="#httpvolume-commit"><code>commit()</code></a><br><code class="api-type">Promise&lt;string&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 校验版本后写入文件并返回新版本。基类和只读卷拒绝写入。 |
 | <a class="api-member" id="httpvolume-commit-path" data-path="commit.path" href="#httpvolume-commit-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
 | <a class="api-member" id="httpvolume-commit-content" data-path="commit.content" href="#httpvolume-commit-content"><code>content</code></a><br><code class="api-type">Uint8Array</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 文件的完整新内容。这次写入会替换旧内容。 |
-| <a class="api-member" id="httpvolume-commit-opts" data-path="commit.opts" href="#httpvolume-commit-opts"><code>opts</code></a><br><code class="api-type"><a href="./commitoptions.html">CommitOptions</a></code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 必须显式给出 version，区分创建和覆盖。 |
+| <a class="api-member" id="httpvolume-commit-opts" data-path="commit.opts" href="#httpvolume-commit-opts"><code>opts</code></a><br><code class="api-type"><a href="./volumecommitoptions.html">VolumeCommitOptions</a></code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 必须显式给出 version，区分创建和覆盖。 |
 
 ## `unlink`
 
@@ -97,7 +97,7 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="httpvolume-read" data-path="read" href="#httpvolume-read"><code>read()</code></a><br><code class="api-type">Promise&lt;Uint8Array&lt;ArrayBuffer&gt;&gt;</code><br><small>方法返回</small> | 读取文件的完整字节内容。实现应在读取时限制大小。 |
 | <a class="api-member" id="httpvolume-read-path" data-path="read.path" href="#httpvolume-read-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
-| <a class="api-member" id="httpvolume-read-maxbytes" data-path="read.maxBytes" href="#httpvolume-read-maxbytes"><code>maxBytes</code></a><br><code class="api-type">number</code><br><small>参数 · `ReadOptions` 内 · 必填</small> | 读取此 URL 时允许返回的最大字节数。必须传入，超限时读取失败。 |
+| <a class="api-member" id="httpvolume-read-maxbytes" data-path="read.maxBytes" href="#httpvolume-read-maxbytes"><code>maxBytes</code></a><br><code class="api-type">number</code><br><small>参数 · `VolumeReadOptions` 内 · 必填</small> | 读取此 URL 时允许返回的最大字节数。必须传入，超限时读取失败。 |
 
 ## 定义与源码注释
 
@@ -113,7 +113,7 @@ export declare class HttpVolume extends Volume {
   listDir(path: string): Promise<string[]>;
   read(
     path: string,
-    { maxBytes }: ReadOptions,
+    { maxBytes }: VolumeReadOptions,
   ): Promise<Uint8Array<ArrayBuffer>>;
 }
 ```

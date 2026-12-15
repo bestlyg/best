@@ -4,12 +4,35 @@ import { zipSync } from "fflate";
 import {
   Sandbox,
   OpenDALVolume,
-  MissingFile,
+  VolumeFileNotFoundError,
   localBackend,
   MemoryVolume,
   VirtualFileSystem,
   VolumeCapabilities,
+  VOLUME_MAX_BYTES,
+  validateVolumePath,
+  sha256Digest,
+  createSandboxId,
+  validateSandboxId,
 } from "best-sandbox";
+
+test("volume paths, content versions and sandbox identifiers", async () => {
+  const id = createSandboxId();
+  assert.match(validateSandboxId(id), /^[a-f0-9]{32}$/);
+  assert.throws(() => validateSandboxId(" "));
+  const path = validateVolumePath("docs/a.txt");
+  assert.throws(() => validateVolumePath("../a.txt"));
+  assert.equal(VOLUME_MAX_BYTES, 32 * 1024 * 1024);
+  const volume = new MemoryVolume({ [path]: "abc" });
+  const data = await volume.read(path, { maxBytes: VOLUME_MAX_BYTES });
+  const stat = await volume.stat(path);
+  assert.equal(stat.version, await sha256Digest(data));
+  assert.equal(
+    stat.version,
+    "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+  );
+  await assert.rejects(volume.read("missing"), VolumeFileNotFoundError);
+});
 
 test("standalone VFS grants only its visible files to a fixed session view", async () => {
   const fs = new VirtualFileSystem({}, { denyRead: ["/src/secret.ts"] });
@@ -171,7 +194,7 @@ test("OpenDAL uses native guarded creation, stat and range reads", async () => {
     fs.writeFile("/store/src/run.ts", "replace"),
     /conflict/,
   );
-  await assert.rejects(fs.readFile("/store/missing"), MissingFile);
+  await assert.rejects(fs.readFile("/store/missing"), VolumeFileNotFoundError);
   assert.throws(
     () =>
       new OpenDALVolume(

@@ -19,7 +19,7 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="sandboxpermissions-denyread" data-path="denyRead" href="#sandboxpermissions-denyread"><code>denyRead</code></a><br><code class="api-type">string&#91;&#93;</code><br><small>只读 · 属性</small> | 禁止读取的逻辑路径及其子树，同时禁止写入。按路径段匹配，默认空列表。 |
 | <a class="api-member" id="sandboxpermissions-denywrite" data-path="denyWrite" href="#sandboxpermissions-denywrite"><code>denyWrite</code></a><br><code class="api-type">string&#91;&#93;</code><br><small>只读 · 属性</small> | 额外禁止修改的逻辑路径及其子树，仍可读取未被读规则拒绝的内容。默认空列表。 |
-| <a class="api-member" id="sandboxpermissions-network" data-path="network" href="#sandboxpermissions-network"><code>network</code></a><br><code class="api-type">NonNullable&lt;<a href="./policy.html">Policy</a>&#91;"network"&#93;&gt;</code><br><small>只读 · 属性</small> | 默认 deny 禁止网络。allow 表示允许，allowlist 仅允许列出的域名。内置后端只接受 deny。 |
+| <a class="api-member" id="sandboxpermissions-network" data-path="network" href="#sandboxpermissions-network"><code>network</code></a><br><code class="api-type">NonNullable&lt;<a href="./sandboxpolicy.html">SandboxPolicy</a>&#91;"network"&#93;&gt;</code><br><small>只读 · 属性</small> | 默认 deny 禁止网络。allow 表示允许，allowlist 仅允许列出的域名。内置后端只接受 deny。 |
 | <a class="api-member" id="sandboxpermissions-alloweddomains" data-path="allowedDomains" href="#sandboxpermissions-alloweddomains"><code>allowedDomains</code></a><br><code class="api-type">string&#91;&#93;</code><br><small>只读 · 属性</small> | 仅 allowlist 模式可填，且必须非空。权限合并时按完整域名求交，空交集回退为 deny。 |
 
 ## `constructor`
@@ -27,14 +27,14 @@ pageClass: api-reference api-detail
 | [`SandboxPermissions`](#sandboxpermissions) · `constructor` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="sandboxpermissions-constructor" data-path="constructor" href="#sandboxpermissions-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./sandboxpermissions.html">SandboxPermissions</a></code><br><small>构造</small> | 校验路径、网络模式和域名组合，生成只读策略。 |
-| <a class="api-member" id="sandboxpermissions-constructor-options" data-path="constructor.options" href="#sandboxpermissions-constructor-options"><code>options</code></a><br><code class="api-type"><a href="./policy.html">Policy</a></code><br><small>参数 · 可选 · 默认 `{}`</small> | 部分策略配置。缺省为禁止网络且无额外文件拒绝规则。 |
+| <a class="api-member" id="sandboxpermissions-constructor-options" data-path="constructor.options" href="#sandboxpermissions-constructor-options"><code>options</code></a><br><code class="api-type"><a href="./sandboxpolicy.html">SandboxPolicy</a></code><br><small>参数 · 可选 · 默认 `{}`</small> | 部分策略配置。缺省为禁止网络且无额外文件拒绝规则。 |
 
 ## `intersect`
 
 | [`SandboxPermissions`](#sandboxpermissions) · `intersect` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="sandboxpermissions-intersect" data-path="intersect" href="#sandboxpermissions-intersect"><code>intersect()</code></a><br><code class="api-type"><a href="./sandboxpermissions.html">SandboxPermissions</a></code><br><small>方法返回</small> | 合并拒绝路径，网络取更严格的模式。两份白名单没有交集时禁止网络。 |
-| <a class="api-member" id="sandboxpermissions-intersect-policy" data-path="intersect.policy" href="#sandboxpermissions-intersect-policy"><code>policy</code></a><br><code class="api-type"><a href="./policy.html">Policy</a></code><br><small>参数 · 可选</small> | 追加限制。省略时返回当前策略，显式传空对象会采用默认的 deny 网络模式。 |
+| <a class="api-member" id="sandboxpermissions-intersect-policy" data-path="intersect.policy" href="#sandboxpermissions-intersect-policy"><code>policy</code></a><br><code class="api-type"><a href="./sandboxpolicy.html">SandboxPolicy</a></code><br><small>参数 · 可选</small> | 追加限制。省略时返回当前策略，显式传空对象会采用默认的 deny 网络模式。 |
 
 ## `denies`
 
@@ -51,10 +51,10 @@ pageClass: api-reference api-detail
 export declare class SandboxPermissions {
   readonly denyRead: string[];
   readonly denyWrite: string[];
-  readonly network: NonNullable<Policy["network"]>;
+  readonly network: NonNullable<SandboxPolicy["network"]>;
   readonly allowedDomains: string[];
-  constructor(options?: Policy);
-  intersect(policy?: Policy): SandboxPermissions;
+  constructor(options?: SandboxPolicy);
+  intersect(policy?: SandboxPolicy): SandboxPermissions;
   denies(path: string, write?: boolean): boolean;
 }
 ```

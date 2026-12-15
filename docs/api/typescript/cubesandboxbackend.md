@@ -7,11 +7,11 @@ pageClass: api-reference api-detail
 
 [TypeScript API](../typescript) · [执行后端](../typescript#执行后端) · [Python 的 `CubeSandboxBackend`](../python/cubesandboxbackend)
 
-使用 [Cube](../../backend/cube) 的控制面和私有来宾入口。`endpoint` 与 `sandboxUrl` 都需要提供，默认服务卷模式为 `fuse`。参数结构见 [CubeOptions](./cubeoptions)。
+使用 [Cube](../../backend/cube) 的控制面和私有来宾入口。`endpoint` 与 `sandboxUrl` 都需要提供，默认服务卷模式为 `fuse`。参数结构见 [CubeBackendOptions](./cubebackendoptions)。
 
 <!-- api:CubeSandboxBackend -->
 
-类 · `import { CubeSandboxBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L697)
+类 · `import { CubeSandboxBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L707)
 
 ## 成员与类型
 
@@ -25,13 +25,13 @@ pageClass: api-reference api-detail
 | [`CubeSandboxBackend`](#cubesandboxbackend) · `constructor` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="cubesandboxbackend-constructor" data-path="constructor" href="#cubesandboxbackend-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./cubesandboxbackend.html">CubeSandboxBackend</a></code><br><small>构造</small> | 通过兼容 E2B 的控制面申请实例。 |
-| <a class="api-member" id="cubesandboxbackend-constructor-options" data-path="constructor.options" href="#cubesandboxbackend-constructor-options"><code>options</code></a><br><code class="api-type"><a href="./cubeoptions.html">CubeOptions</a></code><br><small>参数 · 必填</small> | 在 CloudOptions 上补充控制面和来宾地址，卷模式默认为 fuse。 |
+| <a class="api-member" id="cubesandboxbackend-constructor-options" data-path="constructor.options" href="#cubesandboxbackend-constructor-options"><code>options</code></a><br><code class="api-type"><a href="./cubebackendoptions.html">CubeBackendOptions</a></code><br><small>参数 · 必填</small> | 在 CloudBackendOptions 上补充控制面和来宾地址，卷模式默认为 fuse。 |
 
 ## `open`
 
 | [`CubeSandboxBackend`](#cubesandboxbackend) · `open` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="cubesandboxbackend-open" data-path="open" href="#cubesandboxbackend-open"><code>open()</code></a><br><code class="api-type">Promise&lt;<a href="./execution.html">Execution</a>&gt;</code><br><small>方法返回 · 来自 [E2BSandboxBackend](./e2bsandboxbackend)</small> | 创建并返回此后端的会话执行句柄。释放会话时由 SDK 关闭。 |
+| <a class="api-member" id="cubesandboxbackend-open" data-path="open" href="#cubesandboxbackend-open"><code>open()</code></a><br><code class="api-type">Promise&lt;<a href="./backendexecution.html">BackendExecution</a>&gt;</code><br><small>方法返回 · 来自 [E2BSandboxBackend](./e2bsandboxbackend)</small> | 创建并返回此后端的会话执行句柄。释放会话时由 SDK 关闭。 |
 | <a class="api-member" id="cubesandboxbackend-open-scope" data-path="open.scope" href="#cubesandboxbackend-open-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope.html">SessionScope</a></code><br><small>参数 · 必填 · 来自 [E2BSandboxBackend](./e2bsandboxbackend)</small> | 该句柄绑定的身份、会话、存储键、权限和默认环境。 |
 | <a class="api-member" id="cubesandboxbackend-open-signal" data-path="open.signal" href="#cubesandboxbackend-open-signal"><code>signal</code></a><br><code class="api-type">AbortSignal</code><br><small>参数 · 必填 · 来自 [E2BSandboxBackend](./e2bsandboxbackend)</small> | 打开期间的取消信号。实现方应清理尚未交付的资源。 |
 
@@ -47,7 +47,7 @@ pageClass: api-reference api-detail
 /** Use an E2B-compatible control plane and a separately authenticated guest endpoint. */
 export declare class CubeSandboxBackend extends E2BSandboxBackend {
   readonly name = "cube";
-  constructor(options: CubeOptions);
+  constructor(options: CubeBackendOptions);
 }
 ```
 

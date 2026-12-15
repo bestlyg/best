@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:MemoryVolume -->
 
-类 · `import { MemoryVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/volumes.mts#L119)
+类 · `import { MemoryVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/volumes.mts#L131)
 
 **方法索引**　[`constructor`](#memoryvolume-constructor) · [`stat`](#memoryvolume-stat) · [`readRange`](#memoryvolume-readrange) · [`listDir`](#memoryvolume-listdir) · [`read`](#memoryvolume-read) · [`commit`](#memoryvolume-commit) · [`unlink`](#memoryvolume-unlink) · [`mkdir`](#memoryvolume-mkdir) · [`rmdir`](#memoryvolume-rmdir) · [`rename`](#memoryvolume-rename)
 
@@ -27,13 +27,13 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="memoryvolume-constructor" data-path="constructor" href="#memoryvolume-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./memoryvolume.html">MemoryVolume</a></code><br><small>构造</small> | 建立内存文件树。释放最后一个引用后数据不会持久保存。 |
 | <a class="api-member" id="memoryvolume-constructor-files" data-path="constructor.files" href="#memoryvolume-constructor-files"><code>files</code></a><br><code class="api-type">Record&lt;string, string &#124; Uint8Array&gt;</code><br><small>参数 · 可选 · 默认 `{}`</small> | 卷内相对路径到文本或字节内容的映射。默认空，文本按 UTF-8 编码并自动建立父目录。 |
-| <a class="api-member" id="memoryvolume-constructor-opts" data-path="constructor.opts" href="#memoryvolume-constructor-opts"><code>opts</code></a><br><code class="api-type"><a href="./options.html">Options</a></code><br><small>参数 · 可选 · 默认 `{}`</small> | 可通过 capabilities 指定允许的卷操作。省略时只允许读与列目录。 |
+| <a class="api-member" id="memoryvolume-constructor-opts" data-path="constructor.opts" href="#memoryvolume-constructor-opts"><code>opts</code></a><br><code class="api-type"><a href="./volumeoptions.html">VolumeOptions</a></code><br><small>参数 · 可选 · 默认 `{}`</small> | 可通过 capabilities 指定允许的卷操作。省略时只允许读与列目录。 |
 
 ## `stat`
 
 | [`MemoryVolume`](#memoryvolume) · `stat` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="memoryvolume-stat" data-path="stat" href="#memoryvolume-stat"><code>stat()</code></a><br><code class="api-type">Promise&lt;<a href="./filestat.html">FileStat</a>&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 查询文件大小和内容版本。默认实现读取文件并对字节计算 SHA-256。 |
+| <a class="api-member" id="memoryvolume-stat" data-path="stat" href="#memoryvolume-stat"><code>stat()</code></a><br><code class="api-type">Promise&lt;<a href="./volumefilestat.html">VolumeFileStat</a>&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 查询文件大小和内容版本。默认实现读取文件并对字节计算 SHA-256。 |
 | <a class="api-member" id="memoryvolume-stat-path" data-path="stat.path" href="#memoryvolume-stat-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
 
 ## `readRange`
@@ -58,7 +58,7 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="memoryvolume-read" data-path="read" href="#memoryvolume-read"><code>read()</code></a><br><code class="api-type">Promise&lt;Uint8Array&lt;ArrayBuffer&gt;&gt;</code><br><small>方法返回</small> | 读取文件的完整字节内容。实现应在读取时限制大小。 |
 | <a class="api-member" id="memoryvolume-read-path" data-path="read.path" href="#memoryvolume-read-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
-| <a class="api-member" id="memoryvolume-read-maxbytes" data-path="read.maxBytes" href="#memoryvolume-read-maxbytes"><code>maxBytes</code></a><br><code class="api-type">number</code><br><small>参数 · `ReadOptions` 内 · 可选 · 默认 `limit`</small> | 允许读取的最大字节数，默认 32 MiB。内容过大时读取失败，不返回截断数据。 |
+| <a class="api-member" id="memoryvolume-read-maxbytes" data-path="read.maxBytes" href="#memoryvolume-read-maxbytes"><code>maxBytes</code></a><br><code class="api-type">number</code><br><small>参数 · `VolumeReadOptions` 内 · 可选 · 默认 `VOLUME_MAX_BYTES`</small> | 允许读取的最大字节数，默认 32 MiB。内容过大时读取失败，不返回截断数据。 |
 
 ## `commit`
 
@@ -67,7 +67,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="memoryvolume-commit" data-path="commit" href="#memoryvolume-commit"><code>commit()</code></a><br><code class="api-type">Promise&lt;string&gt;</code><br><small>方法返回</small> | 校验版本后写入文件并返回新版本。基类和只读卷拒绝写入。 |
 | <a class="api-member" id="memoryvolume-commit-path" data-path="commit.path" href="#memoryvolume-commit-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
 | <a class="api-member" id="memoryvolume-commit-content" data-path="commit.content" href="#memoryvolume-commit-content"><code>content</code></a><br><code class="api-type">Uint8Array</code><br><small>参数 · 必填</small> | 文件的完整新内容。这次写入会替换旧内容。 |
-| <a class="api-member" id="memoryvolume-commit-version" data-path="commit.version" href="#memoryvolume-commit-version"><code>version</code></a><br><code class="api-type">string &#124; null</code><br><small>参数 · `CommitOptions` 内 · 必填</small> | 已有文件的预期版本。传空值（Python 的 None 或 TS 的 null）仅允许新建，版本不一致时拒绝覆盖。 |
+| <a class="api-member" id="memoryvolume-commit-version" data-path="commit.version" href="#memoryvolume-commit-version"><code>version</code></a><br><code class="api-type">string &#124; null</code><br><small>参数 · `VolumeCommitOptions` 内 · 必填</small> | 已有文件的预期版本。传空值（Python 的 None 或 TS 的 null）仅允许新建，版本不一致时拒绝覆盖。 |
 
 ## `unlink`
 
@@ -103,16 +103,19 @@ pageClass: api-reference api-detail
 ```ts
 /** An in-memory file tree with content-based versions. Share an instance only within one trust domain. */
 export declare class MemoryVolume extends Volume {
-  constructor(files?: Record<string, string | Uint8Array>, opts?: Options);
+  constructor(
+    files?: Record<string, string | Uint8Array>,
+    opts?: VolumeOptions,
+  );
   listDir(path: string): Promise<string[]>;
   read(
     path: string,
-    { maxBytes }?: ReadOptions,
+    { maxBytes }?: VolumeReadOptions,
   ): Promise<Uint8Array<ArrayBuffer>>;
   commit(
     path: string,
     content: Uint8Array,
-    { version }: CommitOptions,
+    { version }: VolumeCommitOptions,
   ): Promise<string>;
   unlink(path: string): Promise<void>;
   mkdir(path: string): Promise<void>;

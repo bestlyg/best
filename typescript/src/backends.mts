@@ -11,13 +11,13 @@ import { request as httpsRequest } from "node:https";
 import { once } from "node:events";
 import { createInterface } from "node:readline";
 import {
-  id,
+  createSandboxId,
   type SandboxBackend,
   type SessionScope,
-  type Frame,
-  type Reply,
-  type Dispatch,
-  type Execution,
+  type RunnerFrame,
+  type RunnerReply,
+  type RunnerDispatch,
+  type BackendExecution,
 } from "./contracts.mjs";
 const guest = "best-sandbox-runner";
 function runner() {
@@ -35,7 +35,7 @@ function runner() {
   return path;
 }
 const wire = (v: unknown) => JSON.stringify(v) + "\n";
-async function reply(dispatch: Dispatch, msg: Record<string, unknown>) {
+async function reply(dispatch: RunnerDispatch, msg: Record<string, unknown>) {
   try {
     const data = wire({ value: (await dispatch(msg)) ?? null });
     if (Buffer.byteLength(data) < 4194304) return data;
@@ -44,13 +44,13 @@ async function reply(dispatch: Dispatch, msg: Record<string, unknown>) {
 }
 async function invoke(
   argv: string[],
-  config: Frame & {
+  config: RunnerFrame & {
     backend: string;
     image?: string;
     python?: string;
     webdav?: boolean;
   },
-  dispatch: Dispatch,
+  dispatch: RunnerDispatch,
   signal: AbortSignal,
   stopOnEof = false,
 ) {
@@ -76,7 +76,7 @@ async function invoke(
   signal.addEventListener("abort", abort, { once: true });
   try {
     child.stdin.write(wire(config));
-    let result: Reply | undefined;
+    let result: RunnerReply | undefined;
     for await (const line of lines) {
       if (line.length > 67108864) throw Error("Response limit");
       const msg = JSON.parse(line);
@@ -96,11 +96,11 @@ async function invoke(
     await closed.catch(() => {});
   }
 }
-export type LocalOptions = {
+export type LocalBackendOptions = {
   volumeMode?: "sync" | "fuse" | "webdav";
   python?: string;
 };
-abstract class Local implements SandboxBackend {
+abstract class BaseLocalBackend implements SandboxBackend {
   abstract readonly name: string;
   readonly volumeMode: "sync" | "fuse" | "webdav";
   constructor(volumeMode: "sync" | "fuse" | "webdav" = "sync") {
@@ -111,7 +111,7 @@ abstract class Local implements SandboxBackend {
     )
       throw Error("Invalid volume mode");
   }
-  async open(scope: SessionScope): Promise<Execution> {
+  async open(scope: SessionScope): Promise<BackendExecution> {
     if (
       this.name !== "docker" &&
       this.name !== (process.platform === "darwin" ? "macos" : process.platform)
@@ -143,17 +143,17 @@ abstract class Local implements SandboxBackend {
   }
 }
 /** Use Seatbelt with read-only WebDAV service mounts by default and staged writes. */
-export class MacOSSandboxBackend extends Local {
+export class MacOSSandboxBackend extends BaseLocalBackend {
   readonly name = "macos";
   readonly python: string;
-  constructor(opts: LocalOptions = {}) {
+  constructor(opts: LocalBackendOptions = {}) {
     checkOptions(opts, ["volumeMode", "python"]);
     super(opts.volumeMode ?? "webdav");
     this.python = opts.python ?? "python3";
   }
 }
 /** Run through Bubblewrap. Service mounts default to FUSE, while the workspace stays staged. */
-export class LinuxSandboxBackend extends Local {
+export class LinuxSandboxBackend extends BaseLocalBackend {
   readonly name = "linux";
   declare readonly volumeMode: "sync" | "fuse";
   constructor(opts: { volumeMode?: "sync" | "fuse" } = {}) {
@@ -183,7 +183,7 @@ export class WSLBackend implements SandboxBackend {
     this.volumeMode = volumeMode;
     this.distribution = distribution;
   }
-  async open(scope: SessionScope): Promise<Execution> {
+  async open(scope: SessionScope): Promise<BackendExecution> {
     if (process.platform !== "win32" || !process.env.SystemRoot)
       throw Error("WSLBackend requires a Windows host");
     const argv = [join(process.env.SystemRoot, "System32", "wsl.exe")];
@@ -216,7 +216,7 @@ function windowsOptions(mode: string, live: string, python?: string) {
 function windowsExecution(
   backend: ProjFSBackend | WinFspBackend,
   scope: SessionScope,
-): Execution {
+): BackendExecution {
   if (process.platform !== "win32")
     throw Error(backend.constructor.name + " requires a Windows host");
   return {
@@ -245,7 +245,7 @@ export class ProjFSBackend implements SandboxBackend {
     this.volumeMode = volumeMode;
     this.python = python;
   }
-  async open(scope: SessionScope): Promise<Execution> {
+  async open(scope: SessionScope): Promise<BackendExecution> {
     return windowsExecution(this, scope);
   }
 }
@@ -262,13 +262,13 @@ export class WinFspBackend implements SandboxBackend {
     this.volumeMode = volumeMode;
     this.python = python;
   }
-  async open(scope: SessionScope): Promise<Execution> {
+  async open(scope: SessionScope): Promise<BackendExecution> {
     return windowsExecution(this, scope);
   }
 }
 
 /** Use a preloaded local container image with no network or host command callbacks. */
-export class DockerSandboxBackend extends Local {
+export class DockerSandboxBackend extends BaseLocalBackend {
   readonly name = "docker";
   declare readonly volumeMode: "sync";
   readonly supportsCommands = false;
@@ -283,7 +283,7 @@ export class DockerSandboxBackend extends Local {
 }
 /** Select Seatbelt on macOS, Bubblewrap on Linux or WSL2 on Windows. */
 export function localBackend(
-  options: LocalOptions & { distribution?: string } = {},
+  options: LocalBackendOptions & { distribution?: string } = {},
 ): SandboxBackend {
   const platform = localPlatform();
   if (platform === "macos") return new MacOSSandboxBackend(options);
@@ -332,7 +332,7 @@ export class MicroVMBackend implements SandboxBackend {
       host,
     ];
   }
-  async open(scope: SessionScope): Promise<Execution> {
+  async open(scope: SessionScope): Promise<BackendExecution> {
     return {
       instanceId: scope.sandboxId,
       run: (cfg, dispatch, signal) =>
@@ -370,7 +370,10 @@ export class AgentEnvBackend implements SandboxBackend {
     });
     return stdout.trim();
   }
-  async open(scope: SessionScope, signal: AbortSignal): Promise<Execution> {
+  async open(
+    scope: SessionScope,
+    signal: AbortSignal,
+  ): Promise<BackendExecution> {
     signal.throwIfAborted();
     // Finish allocation even on cancellation so we retain the ID for deletion.
     const vm = await this.cmd(["start", this.template, "--detach"]);
@@ -397,7 +400,7 @@ export class AgentEnvBackend implements SandboxBackend {
     return {
       instanceId: vm,
       run: async (cfg, _, signal) => {
-        const dest = "/tmp/best-" + id(),
+        const dest = "/tmp/best-" + createSandboxId(),
           dir = await fs.mkdtemp(join(tmpdir(), "best-"));
         try {
           await fs.writeFile(
@@ -451,7 +454,7 @@ export type CloudVM = {
     }>;
   };
 };
-export type CloudOptions = {
+export type CloudBackendOptions = {
   template: string;
   apiKey: string;
   volumeMode?: "sync" | "fuse";
@@ -459,14 +462,17 @@ export type CloudOptions = {
   maxInstances?: number;
   provider?: (opts: Record<string, unknown>) => Promise<CloudVM>;
 };
-type CubeOptions = CloudOptions & { endpoint: string; sandboxUrl: string };
+type CubeBackendOptions = CloudBackendOptions & {
+  endpoint: string;
+  sandboxUrl: string;
+};
 
 // Cube authenticates guest RPC separately. Keep the extra header off the API transport.
 async function cubeGuest(target: string) {
   const url = new URL(target);
   if (!["https:", "http:"].includes(url.protocol))
     throw Error("Invalid guest endpoint");
-  const prefix = "/" + id();
+  const prefix = "/" + createSandboxId();
   let token = "";
   const server = createServer((req, res) => {
     if (!token || !req.url?.startsWith(prefix + "/")) {
@@ -519,8 +525,8 @@ export class E2BSandboxBackend implements SandboxBackend {
   private leased = 0;
   private max: number;
   private ttl: number;
-  readonly #options: CloudOptions;
-  constructor(options: CloudOptions) {
+  readonly #options: CloudBackendOptions;
+  constructor(options: CloudBackendOptions) {
     this.#options = { ...options };
     this.max = options.maxInstances ?? 4;
     this.ttl = options.idleSeconds ?? 0;
@@ -540,7 +546,8 @@ export class E2BSandboxBackend implements SandboxBackend {
   }
   private async allocate() {
     const { apiKey, template, provider } = this.#options;
-    const cube = this.name === "cube" ? (this.#options as CubeOptions) : null;
+    const cube =
+      this.name === "cube" ? (this.#options as CubeBackendOptions) : null;
     const opts = {
       apiKey,
       secure: true,
@@ -589,7 +596,10 @@ export class E2BSandboxBackend implements SandboxBackend {
       throw e;
     }
   }
-  async open(scope: SessionScope, signal: AbortSignal): Promise<Execution> {
+  async open(
+    scope: SessionScope,
+    signal: AbortSignal,
+  ): Promise<BackendExecution> {
     const key = scope.storage.root,
       found = this.idle.get(key);
     let vm: CloudVM;
@@ -615,7 +625,7 @@ export class E2BSandboxBackend implements SandboxBackend {
       run: async (cfg, dispatch, signal) => {
         if (!usable) throw Error("Instance retired");
         let buf = "",
-          result: Reply | undefined;
+          result: RunnerReply | undefined;
         try {
           await vm.setTimeout((cfg.timeout + 60) * 1000);
           const command = await vm.commands.run(guest, {
@@ -696,7 +706,7 @@ export class E2BSandboxBackend implements SandboxBackend {
 /** Use an E2B-compatible control plane and a separately authenticated guest endpoint. */
 export class CubeSandboxBackend extends E2BSandboxBackend {
   override readonly name = "cube";
-  constructor(options: CubeOptions) {
+  constructor(options: CubeBackendOptions) {
     for (const url of [options.endpoint, options.sandboxUrl]) {
       const value = new URL(url);
       if (
@@ -711,6 +721,6 @@ export class CubeSandboxBackend extends E2BSandboxBackend {
     super({
       ...options,
       volumeMode: options.volumeMode ?? "fuse",
-    } as CubeOptions);
+    } as CubeBackendOptions);
   }
 }

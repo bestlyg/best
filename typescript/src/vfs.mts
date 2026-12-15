@@ -1,14 +1,14 @@
 import { zipSync } from "fflate";
 import {
-  check,
-  limit,
-  MissingFile,
-  type Mounts,
+  validateVolumePath,
+  VOLUME_MAX_BYTES,
+  VolumeFileNotFoundError,
+  type VolumeMounts,
   Volume,
-  type Capability,
+  type VolumeCapability,
 } from "./volumes.mjs";
-import { type Policy, SandboxPermissions } from "./policy.mjs";
-import type { Tree } from "./contracts.mjs";
+import { type SandboxPolicy, SandboxPermissions } from "./policy.mjs";
+import type { RunnerFileTree } from "./contracts.mjs";
 import { unpack } from "./snapshot.mjs";
 
 const reservedRoots = new Set(
@@ -33,7 +33,7 @@ function addMount(
   table[target] = source;
 }
 
-export function mergeMounts(...layers: (Mounts | undefined)[]) {
+export function mergeMounts(...layers: (VolumeMounts | undefined)[]) {
   const table: Record<string, Volume> = Object.create(null);
   for (const layer of layers) {
     if (layer === undefined) continue;
@@ -53,12 +53,12 @@ export function mergeMounts(...layers: (Mounts | undefined)[]) {
 }
 
 export type Snapshot = {
-  tree: Tree;
+  tree: RunnerFileTree;
   versions: Map<string, string | undefined>;
 };
 export function parts(path: string) {
   if (!path.startsWith("/")) throw Error("Expected absolute path");
-  const [name, ...rest] = check(path.slice(1)).split("/");
+  const [name, ...rest] = validateVolumePath(path.slice(1)).split("/");
   return ["/" + name, rest.join("/")];
 }
 
@@ -68,8 +68,8 @@ export class VirtualFileSystem {
   private permissions: SandboxPermissions;
   private readonly volumes: Record<string, Volume>;
   constructor(
-    mounts: Mounts = {},
-    permissions: Pick<Policy, "denyRead" | "denyWrite"> = {},
+    mounts: VolumeMounts = {},
+    permissions: Pick<SandboxPolicy, "denyRead" | "denyWrite"> = {},
   ) {
     this.permissions = new SandboxPermissions(permissions);
     this.volumes = mergeMounts(mounts);
@@ -83,7 +83,7 @@ export class VirtualFileSystem {
     addMount(this.volumes, target, source);
   }
   /** @internal */
-  bindings(): Mounts {
+  bindings(): VolumeMounts {
     this.ensure();
     return { ...this.volumes };
   }
@@ -94,7 +94,7 @@ export class VirtualFileSystem {
     return policy.intersect({ denyRead, denyWrite, network: "allow" });
   }
   /** @internal */
-  bind(guard: () => void): Mounts {
+  bind(guard: () => void): VolumeMounts {
     for (const p of [
       ...this.permissions.denyRead,
       ...this.permissions.denyWrite,
@@ -106,7 +106,7 @@ export class VirtualFileSystem {
   }
   /** Check both permissions and provider capabilities before returning a volume-relative path. */
   /** @internal */
-  resolve(path: string, op: Capability): [Volume, string] {
+  resolve(path: string, op: VolumeCapability): [Volume, string] {
     this.ensure();
     const [root, rel] = parts(path),
       v = this.volumes[root];
@@ -128,13 +128,13 @@ export class VirtualFileSystem {
         .map((k) => k.slice(1) + "/");
     const [v, p] = this.resolve(path, "listDir");
     return (await v.listDir(p)).filter((s) => {
-      const name = check(s.replace(/\/$/, ""));
+      const name = validateVolumePath(s.replace(/\/$/, ""));
       if (name.includes("/")) throw Error("Invalid directory entry");
       return !this.permissions.denies(path + "/" + name);
     });
   }
   /** Read a logical file as bytes, rejecting content above the supplied byte limit. */
-  async download(path: string, maxBytes = limit) {
+  async download(path: string, maxBytes = VOLUME_MAX_BYTES) {
     const [v, p] = this.resolve(path, "read"),
       data = await v.read(p, { maxBytes });
     if (data.length > maxBytes) throw Error("File exceeds limit");
@@ -154,7 +154,7 @@ export class VirtualFileSystem {
     if (
       !v ||
       !rel ||
-      data.byteLength > limit ||
+      data.byteLength > VOLUME_MAX_BYTES ||
       this.permissions.denies(path, true)
     )
       throw Error("Write denied");
@@ -165,7 +165,7 @@ export class VirtualFileSystem {
         if (!stat.version) throw Error("Missing version");
         version = stat.version;
       } catch (e) {
-        if (!(e instanceof MissingFile)) throw e;
+        if (!(e instanceof VolumeFileNotFoundError)) throw e;
       }
     }
     this.resolve(path, version === null ? "create" : "write");
@@ -199,7 +199,7 @@ export class VirtualFileSystem {
   /** Stage the permitted view and remember the versions needed for write-back. */
   /** @internal */
   async stage(root: string): Promise<Snapshot> {
-    const tree: Tree = Object.create(null),
+    const tree: RunnerFileTree = Object.create(null),
       versions = new Map<string, string | undefined>();
     this.ensure();
     const v = this.volumes[root];
@@ -217,7 +217,7 @@ export class VirtualFileSystem {
         } else {
           if (v.capabilities.write)
             versions.set(rel, (await v.stat(rel)).version);
-          const bytes = await this.download(full, limit - size);
+          const bytes = await this.download(full, VOLUME_MAX_BYTES - size);
           size += bytes.length;
           tree[rel] = Buffer.from(bytes).toString("base64");
         }
@@ -237,7 +237,7 @@ export class VirtualFileSystem {
   /** Validate the staged diff before writing. Each commit is independent and failures can leave partial changes. */
   /** @internal */
   async publish(
-    changes: Record<string, Tree>,
+    changes: Record<string, RunnerFileTree>,
     snapshots: Map<string, Snapshot>,
     signal: AbortSignal,
   ) {
@@ -248,7 +248,7 @@ export class VirtualFileSystem {
         ...Object.keys(before),
         ...Object.keys(after),
       ])) {
-        check(rel);
+        validateVolumePath(rel);
         const prev = before[rel],
           now = Object.hasOwn(after, rel) ? after[rel] : undefined;
         if (prev === now) continue;
@@ -276,7 +276,7 @@ export class VirtualFileSystem {
         )
           throw Error("Version conflict");
         const data = Buffer.from(now ?? "", "base64");
-        if (data.length > limit) throw Error("File exceeds limit");
+        if (data.length > VOLUME_MAX_BYTES) throw Error("File exceeds limit");
         jobs.push({
           rank:
             op === "mkdir" ? -p.length : op === "rmdir" ? 1e8 - p.length : 0,

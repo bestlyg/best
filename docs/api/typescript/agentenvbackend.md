@@ -32,7 +32,7 @@ pageClass: api-reference api-detail
 
 | [`AgentEnvBackend`](#agentenvbackend) · `open` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="agentenvbackend-open" data-path="open" href="#agentenvbackend-open"><code>open()</code></a><br><code class="api-type">Promise&lt;<a href="./execution.html">Execution</a>&gt;</code><br><small>方法返回</small> | 创建并返回此后端的会话执行句柄。释放会话时由 SDK 关闭。 |
+| <a class="api-member" id="agentenvbackend-open" data-path="open" href="#agentenvbackend-open"><code>open()</code></a><br><code class="api-type">Promise&lt;<a href="./backendexecution.html">BackendExecution</a>&gt;</code><br><small>方法返回</small> | 创建并返回此后端的会话执行句柄。释放会话时由 SDK 关闭。 |
 | <a class="api-member" id="agentenvbackend-open-scope" data-path="open.scope" href="#agentenvbackend-open-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope.html">SessionScope</a></code><br><small>参数 · 必填</small> | 该句柄绑定的身份、会话、存储键、权限和默认环境。 |
 | <a class="api-member" id="agentenvbackend-open-signal" data-path="open.signal" href="#agentenvbackend-open-signal"><code>signal</code></a><br><code class="api-type">AbortSignal</code><br><small>参数 · 必填</small> | 打开期间的取消信号。实现方应清理尚未交付的资源。 |
 
@@ -44,7 +44,7 @@ export declare class AgentEnvBackend implements SandboxBackend {
   readonly name = "agentenv";
   readonly supportsCommands = false;
   constructor(template: string, cli?: string);
-  open(scope: SessionScope, signal: AbortSignal): Promise<Execution>;
+  open(scope: SessionScope, signal: AbortSignal): Promise<BackendExecution>;
 }
 ```
 

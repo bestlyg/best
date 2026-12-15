@@ -2,7 +2,7 @@
 
 Python 和 TypeScript 的内置后端复用同一份 Rust 程序 `best-sandbox-runner`。一次脚本调用启动一次 Runner，进程退出后由宿主保存会话状态。自定义后端实现的是执行句柄，可以在句柄内把请求转换为其他传输格式。
 
-内置运行时接收以换行分隔的 JSON。TypeScript 的 `Frame` 和 `Reply` 描述执行请求和结果。下面列出同步执行的最小示意请求，内置后端还会补充受信的 `backend` 等运行参数。
+内置运行时接收以换行分隔的 JSON。TypeScript 的 `RunnerFrame` 和 `RunnerReply` 描述执行请求和结果。下面列出同步执行的最小示意请求，内置后端还会补充受信的 `backend` 等运行参数。
 
 [WSL2](../backend/wsl) 使用 Linux 请求帧，SDK 通过 `wsl.exe` 调用发行版中的 `/usr/local/bin/best-sandbox-runner --wsl2`。宿主事件仍标记为 `wsl`。原生 [ProjFS](../backend/projfs) 和 [WinFsp](../backend/winfsp) 分别使用 `backend = "projfs"` 和 `backend = "winfsp"`，只接受卷回调。Windows 后端在取消时都会先关闭标准输入，让 Runner 中断任务并释放资源。
 

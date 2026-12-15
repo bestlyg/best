@@ -8,7 +8,7 @@ from types import MappingProxyType
 
 from ._environment import guest_env
 from .runtimes import _runtime_names
-from .volumes import check
+from .volumes import validate_volume_path
 
 
 def _environment(*layers: Mapping[str, str] | None) -> Mapping[str, str]:
@@ -53,7 +53,7 @@ class SandboxPermissions:
         for p in self.deny_read + self.deny_write:
             if not p.startswith("/"):
                 raise ValueError("Expected absolute path")
-            check(p[1:])
+            validate_volume_path(p[1:])
         if self.network not in ("deny", "allow", "allowlist") or (
             self.network == "allowlist"
         ) != bool(self.allowed_domains):

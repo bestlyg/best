@@ -41,12 +41,12 @@ from .runtimes import BashRuntime, NodeRuntime, PythonRuntime
 from .vfs import VirtualFileSystem
 from .volumes import (
     DirectoryVolume,
-    FileStat,
     HttpVolume,
     MemoryVolume,
-    Mounts,
     Volume,
     VolumeCapabilities,
+    VolumeFileStat,
+    VolumeMounts,
 )
 from .workspace import Workspace, temporary_workspace
 
@@ -62,14 +62,12 @@ __all__ = [
     "E2BSandboxBackend",
     "ExecutionEndEvent",
     "ExecutionStartEvent",
-    "FileStat",
     "HttpVolume",
     "InstanceOpenEvent",
     "LinuxSandboxBackend",
     "MacOSSandboxBackend",
     "MemoryVolume",
     "MicroVMBackend",
-    "Mounts",
     "NodeRuntime",
     "OpenDALVolume",
     "ProjFSBackend",
@@ -91,6 +89,8 @@ __all__ = [
     "VirtualFileSystem",
     "Volume",
     "VolumeCapabilities",
+    "VolumeFileStat",
+    "VolumeMounts",
     "WSLBackend",
     "WinFspBackend",
     "Workspace",

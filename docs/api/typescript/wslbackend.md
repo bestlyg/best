@@ -34,7 +34,7 @@ pageClass: api-reference api-detail
 
 | [`WSLBackend`](#wslbackend) · `open` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="wslbackend-open" data-path="open" href="#wslbackend-open"><code>open()</code></a><br><code class="api-type">Promise&lt;<a href="./execution.html">Execution</a>&gt;</code><br><small>方法返回</small> | 创建并返回此后端的会话执行句柄。释放会话时由 SDK 关闭。 |
+| <a class="api-member" id="wslbackend-open" data-path="open" href="#wslbackend-open"><code>open()</code></a><br><code class="api-type">Promise&lt;<a href="./backendexecution.html">BackendExecution</a>&gt;</code><br><small>方法返回</small> | 创建并返回此后端的会话执行句柄。释放会话时由 SDK 关闭。 |
 | <a class="api-member" id="wslbackend-open-scope" data-path="open.scope" href="#wslbackend-open-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope.html">SessionScope</a></code><br><small>参数 · 必填</small> | 该句柄绑定的身份、会话、存储键、权限和默认环境。 |
 
 ## 定义与源码注释
@@ -49,7 +49,7 @@ export declare class WSLBackend implements SandboxBackend {
     distribution?: string;
     volumeMode?: "sync" | "fuse";
   });
-  open(scope: SessionScope): Promise<Execution>;
+  open(scope: SessionScope): Promise<BackendExecution>;
 }
 ```
 

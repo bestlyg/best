@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:Volume -->
 
-类 · `import { Volume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/volumes.mts#L74)
+类 · `import { Volume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/volumes.mts#L85)
 
 **方法索引**　[`listDir`](#volume-listdir) · [`read`](#volume-read) · [`stat`](#volume-stat) · [`readRange`](#volume-readrange) · [`commit`](#volume-commit) · [`unlink`](#volume-unlink) · [`rename`](#volume-rename) · [`mkdir`](#volume-mkdir) · [`rmdir`](#volume-rmdir)
 
@@ -34,13 +34,13 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="volume-read" data-path="read" href="#volume-read"><code>read()</code></a><br><code class="api-type">Promise&lt;Uint8Array&gt;</code><br><small>方法返回</small> | 读取文件的完整字节内容。实现应在读取时限制大小。 |
 | <a class="api-member" id="volume-read-path" data-path="read.path" href="#volume-read-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
-| <a class="api-member" id="volume-read-options" data-path="read.options" href="#volume-read-options"><code>options</code></a><br><code class="api-type"><a href="./readoptions.html">ReadOptions</a></code><br><small>参数 · 必填</small> | 传入 maxBytes 控制可读的字节上限。 |
+| <a class="api-member" id="volume-read-options" data-path="read.options" href="#volume-read-options"><code>options</code></a><br><code class="api-type"><a href="./volumereadoptions.html">VolumeReadOptions</a></code><br><small>参数 · 必填</small> | 传入 maxBytes 控制可读的字节上限。 |
 
 ## `stat`
 
 | [`Volume`](#volume) · `stat` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="volume-stat" data-path="stat" href="#volume-stat"><code>stat()</code></a><br><code class="api-type">Promise&lt;<a href="./filestat.html">FileStat</a>&gt;</code><br><small>方法返回</small> | 查询文件大小和内容版本。默认实现读取文件并对字节计算 SHA-256。 |
+| <a class="api-member" id="volume-stat" data-path="stat" href="#volume-stat"><code>stat()</code></a><br><code class="api-type">Promise&lt;<a href="./volumefilestat.html">VolumeFileStat</a>&gt;</code><br><small>方法返回</small> | 查询文件大小和内容版本。默认实现读取文件并对字节计算 SHA-256。 |
 | <a class="api-member" id="volume-stat-path" data-path="stat.path" href="#volume-stat-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
 
 ## `readRange`
@@ -59,7 +59,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="volume-commit" data-path="commit" href="#volume-commit"><code>commit()</code></a><br><code class="api-type">Promise&lt;string&gt;</code><br><small>方法返回</small> | 校验版本后写入文件并返回新版本。基类和只读卷拒绝写入。 |
 | <a class="api-member" id="volume-commit-path" data-path="commit.path" href="#volume-commit-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
 | <a class="api-member" id="volume-commit-content" data-path="commit.content" href="#volume-commit-content"><code>content</code></a><br><code class="api-type">Uint8Array</code><br><small>参数 · 必填</small> | 文件的完整新内容。这次写入会替换旧内容。 |
-| <a class="api-member" id="volume-commit-opts" data-path="commit.opts" href="#volume-commit-opts"><code>opts</code></a><br><code class="api-type"><a href="./commitoptions.html">CommitOptions</a></code><br><small>参数 · 必填</small> | 必须显式给出 version，区分创建和覆盖。 |
+| <a class="api-member" id="volume-commit-opts" data-path="commit.opts" href="#volume-commit-opts"><code>opts</code></a><br><code class="api-type"><a href="./volumecommitoptions.html">VolumeCommitOptions</a></code><br><small>参数 · 必填</small> | 必须显式给出 version，区分创建和覆盖。 |
 
 ## `unlink`
 
@@ -97,8 +97,11 @@ pageClass: api-reference api-detail
 export declare abstract class Volume {
   capabilities: VolumeCapabilities;
   abstract listDir(path: string): Promise<string[]>;
-  abstract read(path: string, options: ReadOptions): Promise<Uint8Array>;
-  stat(path: string): Promise<FileStat>;
+  abstract read(
+    path: string,
+    options: VolumeReadOptions,
+  ): Promise<Uint8Array>;
+  stat(path: string): Promise<VolumeFileStat>;
   readRange(
     path: string,
     offset: number,
@@ -108,7 +111,7 @@ export declare abstract class Volume {
   commit(
     path: string,
     content: Uint8Array,
-    opts: CommitOptions,
+    opts: VolumeCommitOptions,
   ): Promise<string>;
   unlink(path: string): Promise<void>;
   rename(source: string, target: string): Promise<void>;

@@ -27,7 +27,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandbox-env" data-path="env" href="#sandbox-env"><code>env</code></a><br><code class="api-type">Mapping&#91;str, str&#93;</code><br><small>属性 · 调用约定</small> | 只读的默认环境。子会话可按键覆盖，宿主进程环境不会自动复制。 |
 | <a class="api-member" id="sandbox-backend" data-path="backend" href="#sandbox-backend"><code>backend</code></a><br><code class="api-type"><a href="./sandboxbackend.html">SandboxBackend</a></code><br><small>属性 · 调用约定</small> | 当前选择的计算后端。关闭 Sandbox 时会释放它保留的资源。 |
 | <a class="api-member" id="sandbox-permissions" data-path="permissions" href="#sandbox-permissions"><code>permissions</code></a><br><code class="api-type"><a href="./sandboxpermissions.html">SandboxPermissions</a></code><br><small>属性 · 调用约定</small> | 后续会话权限的上限。与每次 spawn 传入的限制取交集。 |
-| <a class="api-member" id="sandbox-mounts" data-path="mounts" href="#sandbox-mounts"><code>mounts</code></a><br><code class="api-type"><a href="./mounts.html">Mounts</a></code><br><small>属性 · 调用约定</small> | 每次打开会话时加入的共享卷。私有工作区需要在 spawn 时配置。 |
+| <a class="api-member" id="sandbox-mounts" data-path="mounts" href="#sandbox-mounts"><code>mounts</code></a><br><code class="api-type"><a href="./volumemounts.html">VolumeMounts</a></code><br><small>属性 · 调用约定</small> | 每次打开会话时加入的共享卷。私有工作区需要在 spawn 时配置。 |
 | <a class="api-member" id="sandbox-commands" data-path="commands" href="#sandbox-commands"><code>commands</code></a><br><code class="api-type">tuple&#91;<a href="./command.html">Command</a>, ...&#93;</code><br><small>属性 · 调用约定</small> | 所有会话共用的命令定义。脚本只能调用已注册的回调。 |
 | <a class="api-member" id="sandbox-services" data-path="services" href="#sandbox-services"><code>services</code></a><br><code class="api-type">dict&#91;str, Callable&#93;</code><br><small>属性 · 调用约定</small> | 共享的宿主服务表，在会话创建时与本次指定的服务合并。 |
 | <a class="api-member" id="sandbox-runtimes" data-path="runtimes" href="#sandbox-runtimes"><code>runtimes</code></a><br><code class="api-type">tuple&#91;Literal&#91;'bash', 'python', 'js', 'ts'&#93;, ...&#93;</code><br><small>只读 · 属性</small> | 已启用入口的只读名称列表。只限制会话可运行的语言，不会向 Agent 添加工具。 |
@@ -41,7 +41,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandbox-init-runtimes" data-path="__init__.runtimes" href="#sandbox-init-runtimes"><code>runtimes</code></a><br><code class="api-type">Sequence&#91;str &#124; <a href="./bashruntime.html">BashRuntime</a> &#124; <a href="./pythonruntime.html">PythonRuntime</a> &#124; <a href="./noderuntime.html">NodeRuntime</a>&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `('bash', 'python')`</small> | 按注册顺序列出脚本入口。Python 包默认 bash、python，Node 包默认 bash、ts。显式列表替换默认值，不能为空或重复。 |
 | <a class="api-member" id="sandbox-init-env" data-path="__init__.env" href="#sandbox-init-env"><code>env</code></a><br><code class="api-type">Mapping&#91;str, str&#93; &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 显式传给脚本的字符串映射。按键覆盖上一层，合并后上限 64 KiB。不要放入密钥。 |
 | <a class="api-member" id="sandbox-init-backend" data-path="__init__.backend" href="#sandbox-init-backend"><code>backend</code></a><br><code class="api-type"><a href="./sandboxbackend.html">SandboxBackend</a> &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None` · 调用约定</small> | 计算提供方。默认按平台选择，首次需要执行脚本时才打开句柄。 |
-| <a class="api-member" id="sandbox-init-mounts" data-path="__init__.mounts" href="#sandbox-init-mounts"><code>mounts</code></a><br><code class="api-type"><a href="./mounts.html">Mounts</a> &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 从逻辑顶层路径到卷实例的映射。目标路径必须唯一，默认没有额外挂载。 |
+| <a class="api-member" id="sandbox-init-mounts" data-path="__init__.mounts" href="#sandbox-init-mounts"><code>mounts</code></a><br><code class="api-type"><a href="./volumemounts.html">VolumeMounts</a> &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 从逻辑顶层路径到卷实例的映射。目标路径必须唯一，默认没有额外挂载。 |
 | <a class="api-member" id="sandbox-init-vfs" data-path="__init__.vfs" href="#sandbox-init-vfs"><code>vfs</code></a><br><code class="api-type"><a href="./virtualfilesystem.html">VirtualFileSystem</a> &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 复制宿主虚拟文件系统的挂载表和路径限制，卷对象继续共享。含 /workspace 的视图只能传给 spawn。 |
 | <a class="api-member" id="sandbox-init-commands" data-path="__init__.commands" href="#sandbox-init-commands"><code>commands</code></a><br><code class="api-type">Sequence&#91;<a href="./command.html">Command</a>&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `()` · 调用约定</small> | 允许脚本调用的宿主命令。默认空，重复名称会在注册时被拒绝。 |
 | <a class="api-member" id="sandbox-init-services" data-path="__init__.services" href="#sandbox-init-services"><code>services</code></a><br><code class="api-type">Mapping&#91;str, Callable&#93; &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None` · 调用约定</small> | 按名注册宿主函数，仅能由会话的 call 调用。默认空。 |
@@ -56,7 +56,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandbox-create-identity" data-path="create.identity" href="#sandbox-create-identity"><code>identity</code></a><br><code class="api-type"><a href="./sandboxidentity.html">SandboxIdentity</a> &#124; str &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 宿主指定的隔离键或身份对象。省略时创建随机身份，版本默认为 1。 |
 | <a class="api-member" id="sandbox-create-runtimes" data-path="create.runtimes" href="#sandbox-create-runtimes"><code>runtimes</code></a><br><code class="api-type">Sequence&#91;str &#124; <a href="./bashruntime.html">BashRuntime</a> &#124; <a href="./pythonruntime.html">PythonRuntime</a> &#124; <a href="./noderuntime.html">NodeRuntime</a>&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `('bash', 'python')`</small> | 按注册顺序列出脚本入口。Python 包默认 bash、python，Node 包默认 bash、ts。显式列表替换默认值，不能为空或重复。 |
 | <a class="api-member" id="sandbox-create-env" data-path="create.env" href="#sandbox-create-env"><code>env</code></a><br><code class="api-type">Mapping&#91;str, str&#93; &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 显式传给脚本的字符串映射。按键覆盖上一层，合并后上限 64 KiB。不要放入密钥。 |
-| <a class="api-member" id="sandbox-create-mounts" data-path="create.mounts" href="#sandbox-create-mounts"><code>mounts</code></a><br><code class="api-type"><a href="./mounts.html">Mounts</a> &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 从逻辑顶层路径到卷实例的映射。目标路径必须唯一，默认没有额外挂载。 |
+| <a class="api-member" id="sandbox-create-mounts" data-path="create.mounts" href="#sandbox-create-mounts"><code>mounts</code></a><br><code class="api-type"><a href="./volumemounts.html">VolumeMounts</a> &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 从逻辑顶层路径到卷实例的映射。目标路径必须唯一，默认没有额外挂载。 |
 | <a class="api-member" id="sandbox-create-vfs" data-path="create.vfs" href="#sandbox-create-vfs"><code>vfs</code></a><br><code class="api-type"><a href="./virtualfilesystem.html">VirtualFileSystem</a> &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 复制宿主虚拟文件系统的挂载表和路径限制，卷对象继续共享。含 /workspace 的视图只能传给 spawn。 |
 | <a class="api-member" id="sandbox-create-plugins" data-path="create.plugins" href="#sandbox-create-plugins"><code>plugins</code></a><br><code class="api-type">Sequence&#91;<a href="./sandboxplugin.html">SandboxPlugin</a>&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `()`</small> | 按声明顺序接收所有会话的事件，默认空。每个插件先调用通用钩子，再调用相应的专用钩子。 |
 | <a class="api-member" id="sandbox-create-kwargs" data-path="create.&#42;&#42;kwargs" href="#sandbox-create-kwargs"><code>&#42;&#42;kwargs</code></a><br><code class="api-type">Any</code><br><small>透传 · 调用约定</small> | 转交给构造器的选项包括 backend、commands、services 和 permissions。 |
@@ -94,7 +94,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandbox-spawn-session-id" data-path="spawn.session_id" href="#sandbox-spawn-session-id"><code>session_id</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 可选 · 默认 `None`</small> | 逻辑会话编号，省略时自动生成。复用编号只会复用存储路径，不会共享默认内存卷。 |
 | <a class="api-member" id="sandbox-spawn-execution-id" data-path="spawn.execution_id" href="#sandbox-spawn-execution-id"><code>execution_id</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 本轮执行编号，省略时自动生成。它参与快照路径计算，与单次脚本调用 ID 分开。 |
 | <a class="api-member" id="sandbox-spawn-env" data-path="spawn.env" href="#sandbox-spawn-env"><code>env</code></a><br><code class="api-type">Mapping&#91;str, str&#93; &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 显式传给脚本的字符串映射。按键覆盖上一层，合并后上限 64 KiB。不要放入密钥。 |
-| <a class="api-member" id="sandbox-spawn-mounts" data-path="spawn.mounts" href="#sandbox-spawn-mounts"><code>mounts</code></a><br><code class="api-type"><a href="./mounts.html">Mounts</a> &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 本轮追加的路径到卷的映射。可在此指定 /workspace，省略时自动创建独立可写内存卷。 |
+| <a class="api-member" id="sandbox-spawn-mounts" data-path="spawn.mounts" href="#sandbox-spawn-mounts"><code>mounts</code></a><br><code class="api-type"><a href="./volumemounts.html">VolumeMounts</a> &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 本轮追加的路径到卷的映射。可在此指定 /workspace，省略时自动创建独立可写内存卷。 |
 | <a class="api-member" id="sandbox-spawn-vfs" data-path="spawn.vfs" href="#sandbox-spawn-vfs"><code>vfs</code></a><br><code class="api-type"><a href="./virtualfilesystem.html">VirtualFileSystem</a> &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 复制宿主虚拟文件系统的挂载表和路径限制，卷对象继续共享。含 /workspace 的视图只能传给 spawn。 |
 | <a class="api-member" id="sandbox-spawn-commands" data-path="spawn.commands" href="#sandbox-spawn-commands"><code>commands</code></a><br><code class="api-type">Sequence&#91;<a href="./command.html">Command</a>&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `()` · 调用约定</small> | 追加本轮命令，不能与已有命令重名。关闭会话时失效。 |
 | <a class="api-member" id="sandbox-spawn-services" data-path="spawn.services" href="#sandbox-spawn-services"><code>services</code></a><br><code class="api-type">Mapping&#91;str, Callable&#93; &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None` · 调用约定</small> | 本轮可调用的宿主服务。同名项覆盖 Sandbox 上的默认服务。 |
@@ -122,7 +122,7 @@ class Sandbox:
             "python",
         ),
         env: Mapping[str, str] | None = None,
-        mounts: Mounts | None = None,
+        mounts: VolumeMounts | None = None,
         vfs: VirtualFileSystem | None = None,
         plugins: Sequence[SandboxPlugin] = (),
         **kwargs,
@@ -140,7 +140,7 @@ class Sandbox:
         ),
         env: Mapping[str, str] | None = None,
         backend=None,
-        mounts: Mounts | None = None,
+        mounts: VolumeMounts | None = None,
         vfs: VirtualFileSystem | None = None,
         commands=(),
         services=None,
@@ -168,7 +168,7 @@ class Sandbox:
         *,
         execution_id: str | None = None,
         env: Mapping[str, str] | None = None,
-        mounts: Mounts | None = None,
+        mounts: VolumeMounts | None = None,
         vfs: VirtualFileSystem | None = None,
         commands=(),
         services=None,

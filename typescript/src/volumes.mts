@@ -1,24 +1,34 @@
-export const limit = 32 * 1024 * 1024;
-export function check(p: string) {
+/** Default byte limit for file transfers and staged volume snapshots. */
+export const VOLUME_MAX_BYTES = 32 * 1024 * 1024;
+/** Validate a nonempty, relative POSIX path within a volume. */
+export function validateVolumePath(path: string) {
   if (
-    !p ||
-    p.split("/").some((s) => !s || s === "." || s === "..") ||
-    /[\\\x00-\x1f]/.test(p)
+    !path ||
+    path.split("/").some((s) => !s || s === "." || s === "..") ||
+    /[\\\x00-\x1f]/.test(path)
   )
     throw Error("Expected a relative POSIX path");
-  return p;
+  return path;
 }
-export async function digest(data: Uint8Array) {
+/** Return a lowercase SHA-256 hex digest of the supplied bytes. */
+export async function sha256Digest(data: Uint8Array) {
   const bytes = await crypto.subtle.digest("SHA-256", new Uint8Array(data));
   return Array.from(new Uint8Array(bytes), (b) =>
     b.toString(16).padStart(2, "0"),
   ).join("");
 }
-export type ReadOptions = { maxBytes: number };
-export type CommitOptions = { version: string | null };
+/** Maximum number of bytes the provider may return in a read. */
+export type VolumeReadOptions = { maxBytes: number };
+/** Require a matching version, or null to create a new file. */
+export type VolumeCommitOptions = { version: string | null };
 /** Optional byte size and version token used for range reads and conditional updates. */
-export type FileStat = { isDir?: boolean; size?: number; version?: string };
-export type Capability =
+export type VolumeFileStat = {
+  isDir?: boolean;
+  size?: number;
+  version?: string;
+};
+/** One operation that a volume can permit or deny. */
+export type VolumeCapability =
   | "read"
   | "listDir"
   | "create"
@@ -37,7 +47,7 @@ export class VolumeCapabilities {
   readonly mkdir: boolean = false;
   readonly rmdir: boolean = false;
   readonly rename: boolean = false;
-  constructor(options: Partial<Record<Capability, boolean>> = {}) {
+  constructor(options: Partial<Record<VolumeCapability, boolean>> = {}) {
     for (const [k, v] of Object.entries(options)) {
       if (!Object.hasOwn(this, k) || typeof v !== "boolean")
         throw Error("Invalid capability");
@@ -69,24 +79,25 @@ export class VolumeCapabilities {
     );
   }
 }
-export class MissingFile extends Error {}
+/** A requested file or directory does not exist in this volume. */
+export class VolumeFileNotFoundError extends Error {}
 /** Host-side file provider. Paths are relative, the root is empty and directory entries end in a slash. */
 export abstract class Volume {
   capabilities = new VolumeCapabilities();
   abstract listDir(path: string): Promise<string[]>;
-  abstract read(path: string, options: ReadOptions): Promise<Uint8Array>;
+  abstract read(path: string, options: VolumeReadOptions): Promise<Uint8Array>;
   /** @internal */
   async metadataSize(path: string): Promise<number | undefined> {
     // The default stat reads the entire file, which would defeat lazy listing.
     if (this.stat !== Volume.prototype.stat)
       return (await this.stat(path)).size;
   }
-  async stat(path: string): Promise<FileStat> {
-    const data = await this.read(path, { maxBytes: limit });
-    return { size: data.length, version: await digest(data) };
+  async stat(path: string): Promise<VolumeFileStat> {
+    const data = await this.read(path, { maxBytes: VOLUME_MAX_BYTES });
+    return { size: data.length, version: await sha256Digest(data) };
   }
   async readRange(path: string, offset: number, length: number) {
-    return (await this.read(path, { maxBytes: limit })).slice(
+    return (await this.read(path, { maxBytes: VOLUME_MAX_BYTES })).slice(
       offset,
       offset + length,
     );
@@ -95,7 +106,7 @@ export abstract class Volume {
   async commit(
     path: string,
     content: Uint8Array,
-    opts: CommitOptions,
+    opts: VolumeCommitOptions,
   ): Promise<string> {
     throw Error("Write denied");
   }
@@ -113,21 +124,22 @@ export abstract class Volume {
   }
 }
 /** A top-level absolute path per volume. The SDK copies the mapping and shares the volume instances. */
-export type Mounts = Readonly<Record<`/${string}`, Volume>>;
-export type Options = { capabilities?: VolumeCapabilities };
+export type VolumeMounts = Readonly<Record<`/${string}`, Volume>>;
+/** Shared construction options for memory, directory and OpenDAL volumes. */
+export type VolumeOptions = { capabilities?: VolumeCapabilities };
 /** An in-memory file tree with content-based versions. Share an instance only within one trust domain. */
 export class MemoryVolume extends Volume {
   private files = new Map<string, Uint8Array>();
   private dirs = new Set<string>();
   constructor(
     files: Record<string, string | Uint8Array> = {},
-    opts: Options = {},
+    opts: VolumeOptions = {},
   ) {
     super();
     this.capabilities = opts.capabilities ?? this.capabilities;
     for (const [k, v] of Object.entries(files)) {
       this.files.set(
-        check(k),
+        validateVolumePath(k),
         typeof v === "string" ? new TextEncoder().encode(v) : new Uint8Array(v),
       );
       const parts = k.split("/");
@@ -144,7 +156,7 @@ export class MemoryVolume extends Volume {
     return this.files.get(path)?.length;
   }
   async listDir(path: string) {
-    if (path && !this.dirs.has(path)) throw new MissingFile(path);
+    if (path && !this.dirs.has(path)) throw new VolumeFileNotFoundError(path);
     const prefix = path ? path + "/" : "";
     const direct = (p: string) =>
       p.startsWith(prefix) && !p.slice(prefix.length).includes("/");
@@ -157,21 +169,24 @@ export class MemoryVolume extends Volume {
         .map((n) => n.slice(prefix.length) + "/"),
     ].sort();
   }
-  async read(path: string, { maxBytes }: ReadOptions = { maxBytes: limit }) {
+  async read(
+    path: string,
+    { maxBytes }: VolumeReadOptions = { maxBytes: VOLUME_MAX_BYTES },
+  ) {
     const data = this.files.get(path);
-    if (!data) throw new MissingFile(path);
+    if (!data) throw new VolumeFileNotFoundError(path);
     if (data.length > maxBytes) throw Error("File exceeds limit");
     return data.slice();
   }
   override async commit(
     path: string,
     content: Uint8Array,
-    { version }: CommitOptions,
+    { version }: VolumeCommitOptions,
   ) {
-    check(path);
+    validateVolumePath(path);
     const old = this.files.get(path);
     if (
-      (old ? await digest(old) : null) !== version ||
+      (old ? await sha256Digest(old) : null) !== version ||
       this.files.get(path) !== old
     )
       throw Error("Version conflict");
@@ -182,10 +197,10 @@ export class MemoryVolume extends Volume {
     )
       throw Error("Invalid parent");
     this.files.set(path, new Uint8Array(content));
-    return digest(content);
+    return sha256Digest(content);
   }
   override async unlink(path: string) {
-    if (!this.files.delete(path)) throw new MissingFile(path);
+    if (!this.files.delete(path)) throw new VolumeFileNotFoundError(path);
   }
   override async mkdir(path: string) {
     if (
@@ -195,7 +210,7 @@ export class MemoryVolume extends Volume {
         !this.dirs.has(path.slice(0, path.lastIndexOf("/"))))
     )
       throw Error("Invalid directory");
-    this.dirs.add(check(path));
+    this.dirs.add(validateVolumePath(path));
   }
   override async rmdir(path: string) {
     if ((await this.listDir(path)).length) throw Error("Directory not empty");
@@ -227,7 +242,7 @@ export class HttpVolume extends Volume {
   /** @internal */
   override async metadataSize(path: string) {
     const url = this.urls.get(path);
-    if (!url) throw new MissingFile(path);
+    if (!url) throw new VolumeFileNotFoundError(path);
     const headers = new Headers(this.options.headers);
     headers.set("accept-encoding", "identity");
     const res = await fetch(url, {
@@ -245,9 +260,9 @@ export class HttpVolume extends Volume {
     )
       return Number(size);
   }
-  async read(path: string, { maxBytes }: ReadOptions) {
+  async read(path: string, { maxBytes }: VolumeReadOptions) {
     const url = this.urls.get(path);
-    if (!url) throw new MissingFile(path);
+    if (!url) throw new VolumeFileNotFoundError(path);
     const res = await fetch(url, {
       headers: this.options.headers,
       redirect: "error",

@@ -28,8 +28,13 @@ async with box.spawn(mounts={"/plans": volume}) as s:
 ```
 ```ts [TypeScript]
 import { MemoryVolume, VolumeCapabilities } from "best-sandbox"
-const capabilities = new VolumeCapabilities({ write: true })
-const volume = new MemoryVolume({ "plan.txt": "v1" }, { capabilities })
+import type { VolumeCapability, VolumeOptions } from "best-sandbox"
+
+const operation: VolumeCapability = "write"
+const options: VolumeOptions = {
+  capabilities: new VolumeCapabilities({ [operation]: true }),
+}
+const volume = new MemoryVolume({ "plan.txt": "v1" }, options)
 const s = await box.spawn({ mounts: { "/plans": volume } })
 try {
   await s.writeFile("/plans/plan.txt", "v2")
@@ -39,6 +44,8 @@ try {
 :::
 
 在已有 [box](../concepts/sandbox) 上运行，预期读到 `v2`。将写入路径改成 `/plans/new.txt`，会因为缺少 `create` 被拒绝。传 `exclusive` 也需要创建能力。
+
+在 TypeScript 中，[VolumeCapability](../api/typescript/volumecapability) 是一个操作名，如 `"write"`。[VolumeCapabilities](../api/typescript/volumecapabilities) 保存每项操作是否允许。[VolumeOptions](../api/typescript/volumeoptions) 是传给卷构造器的选项，其中的 `capabilities` 接收这个能力集合。
 
 ## 容易混淆的权限
 

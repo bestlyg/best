@@ -30,13 +30,13 @@ from .plugins import (
 from .runtimes import BashRuntime, NodeRuntime, PythonRuntime, _runtime_names
 from .vfs import VirtualFileSystem, _file, _merge_mounts
 from .volumes import (
-    LIMIT,
+    VOLUME_MAX_BYTES,
     DirectoryVolume,
     MemoryVolume,
-    Mounts,
     Volume,
     VolumeCapabilities,
-    digest,
+    VolumeMounts,
+    sha256_digest,
 )
 
 
@@ -92,7 +92,7 @@ class SandboxStorage:
         payload = json.dumps(
             [i.key, i.version], ensure_ascii=False, separators=(",", ":")
         )
-        return "sandboxes/" + digest(payload.encode())
+        return "sandboxes/" + sha256_digest(payload.encode())
 
     @property
     def shared(self):
@@ -100,7 +100,7 @@ class SandboxStorage:
 
     @property
     def session(self):
-        return self.root + "/sessions/" + digest(self.session_id.encode())
+        return self.root + "/sessions/" + sha256_digest(self.session_id.encode())
 
     @property
     def workspace(self):
@@ -108,7 +108,7 @@ class SandboxStorage:
 
     @property
     def snapshots(self):
-        return self.session + "/snapshots/" + digest(self.execution_id.encode())
+        return self.session + "/snapshots/" + sha256_digest(self.execution_id.encode())
 
 
 @dataclass(frozen=True)
@@ -296,7 +296,7 @@ class Sandbox:
             "python",
         ),
         env: Mapping[str, str] | None = None,
-        mounts: Mounts | None = None,
+        mounts: VolumeMounts | None = None,
         vfs: VirtualFileSystem | None = None,
         plugins: Sequence[SandboxPlugin] = (),
         **kwargs,
@@ -322,7 +322,7 @@ class Sandbox:
         ),
         env: Mapping[str, str] | None = None,
         backend=None,
-        mounts: Mounts | None = None,
+        mounts: VolumeMounts | None = None,
         vfs: VirtualFileSystem | None = None,
         commands=(),
         services=None,
@@ -370,7 +370,7 @@ class Sandbox:
         *,
         execution_id: str | None = None,
         env: Mapping[str, str] | None = None,
-        mounts: Mounts | None = None,
+        mounts: VolumeMounts | None = None,
         vfs: VirtualFileSystem | None = None,
         commands=(),
         services=None,
@@ -425,7 +425,7 @@ class Sandbox:
 class SandboxSession:
     """A private workspace and a serial queue of executions. Host file and service calls can run independently."""
 
-    def __init__(self, owner, scope, mounts: Mounts, commands, services):
+    def __init__(self, owner, scope, mounts: VolumeMounts, commands, services):
         self.owner, self.scope = owner, scope
         self.commands, self.services = commands, services
         self._lock = asyncio.Lock()
@@ -486,7 +486,7 @@ class SandboxSession:
         """List the visible children of a logical directory, excluding denied paths."""
         return await self.vfs.listdir(path)
 
-    async def download(self, path, *, max_bytes=LIMIT):
+    async def download(self, path, *, max_bytes=VOLUME_MAX_BYTES):
         """Read a logical file as bytes, rejecting content above the supplied byte limit."""
         return await self.vfs.download(path, max_bytes=max_bytes)
 
@@ -620,7 +620,7 @@ class SandboxSession:
         if op in ("truncate", "write"):
             old = await self.download(path)
             offset = frame.get("offset", frame.get("size"))
-            if not 0 <= offset <= LIMIT:
+            if not 0 <= offset <= VOLUME_MAX_BYTES:
                 raise ValueError("Invalid offset")
             extra = base64.b64decode(frame.get("data", ""))
             return await self.upload(
@@ -725,7 +725,7 @@ class SandboxSession:
         self._ensure()
         if kind not in self.runtimes:
             raise ValueError("Unknown or disabled runtime")
-        if not 0 < timeout <= 3600 or not 0 < max_output_bytes <= LIMIT:
+        if not 0 < timeout <= 3600 or not 0 < max_output_bytes <= VOLUME_MAX_BYTES:
             raise ValueError("Invalid execution limits")
 
         async def execute(
@@ -821,7 +821,7 @@ class SandboxSession:
         if (
             key in self._states
             or not 0 < timeout <= 3600
-            or not 0 < max_output_bytes <= LIMIT
+            or not 0 < max_output_bytes <= VOLUME_MAX_BYTES
         ):
             raise ValueError("Invalid call or limits")
         self._states[key] = "queued"

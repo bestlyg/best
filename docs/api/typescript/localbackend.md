@@ -17,18 +17,18 @@ macOS 使用 Seatbelt，Linux 使用 Bubblewrap，Windows 使用 [WSL2](../../ba
 
 | [`localBackend`](#localbackend) · 成员与类型 | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="localbackend-options" data-path="options" href="#localbackend-options"><code>options</code></a><br><code class="api-type"><a href="./localoptions.html">LocalOptions</a> &amp; { distribution?: string; }</code><br><small>参数 · 可选 · 默认 `{}`</small> | 本机运行器设置。Windows 使用 WSL2，macOS 默认 webdav，Linux 默认 fuse。 |
+| <a class="api-member" id="localbackend-options" data-path="options" href="#localbackend-options"><code>options</code></a><br><code class="api-type"><a href="./localbackendoptions.html">LocalBackendOptions</a> &amp; { distribution?: string; }</code><br><small>参数 · 可选 · 默认 `{}`</small> | 本机运行器设置。Windows 使用 WSL2，macOS 默认 webdav，Linux 默认 fuse。 |
 | <a class="api-member" id="localbackend-options-distribution" data-path="options.distribution" href="#localbackend-options-distribution"><code>options.<wbr>distribution</code></a><br><code class="api-type">string</code><br><small>字段 · 可选</small> | WSL2 发行版的注册名，省略时使用系统默认发行版。名称作为单独的参数传给 wsl.exe。 |
 | <a class="api-member" id="localbackend-return" data-path="return" href="#localbackend-return"><code>返回值</code></a><br><code class="api-type"><a href="./sandboxbackend.html">SandboxBackend</a></code><br><small>返回</small> | 按当前平台选择 macOS、Linux 或 WSL2 后端。未支持的平台会报错。 |
-| <a class="api-member" id="localbackend-options-volumemode" data-path="options.volumeMode" href="#localbackend-options-volumemode"><code>options.<wbr>volumeMode</code></a><br><code class="api-type">"sync" &#124; "fuse" &#124; "webdav"</code><br><small>字段 · 可选 · 来自 [LocalOptions](./localoptions)</small> | macOS 默认用 webdav 按需读取只读服务卷，可写卷、工作区与目录卷使用 sync。显式 fuse 需要 macFUSE，其他平台不接受 webdav。 |
-| <a class="api-member" id="localbackend-options-python" data-path="options.python" href="#localbackend-options-python"><code>options.<wbr>python</code></a><br><code class="api-type">string</code><br><small>字段 · 可选 · 来自 [LocalOptions](./localoptions)</small> | macOS 使用的 Python 解释器。Linux、WSL2 和 Docker 在各自的执行环境中查找 python3。 |
+| <a class="api-member" id="localbackend-options-volumemode" data-path="options.volumeMode" href="#localbackend-options-volumemode"><code>options.<wbr>volumeMode</code></a><br><code class="api-type">"sync" &#124; "fuse" &#124; "webdav"</code><br><small>字段 · 可选 · 来自 [LocalBackendOptions](./localbackendoptions)</small> | macOS 默认用 webdav 按需读取只读服务卷，可写卷、工作区与目录卷使用 sync。显式 fuse 需要 macFUSE，其他平台不接受 webdav。 |
+| <a class="api-member" id="localbackend-options-python" data-path="options.python" href="#localbackend-options-python"><code>options.<wbr>python</code></a><br><code class="api-type">string</code><br><small>字段 · 可选 · 来自 [LocalBackendOptions](./localbackendoptions)</small> | macOS 使用的 Python 解释器。Linux、WSL2 和 Docker 在各自的执行环境中查找 python3。 |
 
 ## 定义与源码注释
 
 ```ts
 /** Select Seatbelt on macOS, Bubblewrap on Linux or WSL2 on Windows. */
 export declare function localBackend(
-  options?: LocalOptions & {
+  options?: LocalBackendOptions & {
     distribution?: string;
   },
 ): SandboxBackend;

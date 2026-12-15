@@ -6,19 +6,19 @@ import re
 import stat
 import zipfile
 
-from .volumes import LIMIT, check
+from .volumes import VOLUME_MAX_BYTES, validate_volume_path
 
 
 def unpack(data: bytes) -> dict[str, str | None]:
-    if len(data) > 2 * LIMIT:
+    if len(data) > 2 * VOLUME_MAX_BYTES:
         raise ValueError("Archive exceeds limit")
     tree: dict[str, str | None] = {}
-    remaining = LIMIT
+    remaining = VOLUME_MAX_BYTES
     with zipfile.ZipFile(io.BytesIO(data)) as z:
         if len(z.infolist()) > 4096:
             raise ValueError("Too many entries")
         for info in z.infolist():
-            path = check(info.orig_filename.removesuffix("/"))
+            path = validate_volume_path(info.orig_filename.removesuffix("/"))
             directory = info.is_dir()
             mode = stat.S_IFMT(info.external_attr >> 16)
             if (

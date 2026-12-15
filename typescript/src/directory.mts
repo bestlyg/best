@@ -3,20 +3,20 @@ import { join, resolve, dirname } from "node:path";
 import { randomUUID } from "node:crypto";
 import {
   Volume,
-  type Options,
-  type CommitOptions,
-  type ReadOptions,
-  check,
-  digest,
-  MissingFile,
-  limit,
+  type VolumeOptions,
+  type VolumeCommitOptions,
+  type VolumeReadOptions,
+  validateVolumePath,
+  sha256Digest,
+  VolumeFileNotFoundError,
+  VOLUME_MAX_BYTES,
 } from "./volumes.mjs";
 
 /** Project a private host directory. Other processes must not replace its entries during execution. */
 export class DirectoryVolume extends Volume {
   readonly root: string;
   private writing = Promise.resolve();
-  constructor(root: string, opts: Options = {}) {
+  constructor(root: string, opts: VolumeOptions = {}) {
     super();
     this.root = realpathSync(resolve(root));
     if (dirname(this.root) === this.root) throw Error("Root mount denied");
@@ -26,7 +26,7 @@ export class DirectoryVolume extends Volume {
     if ((await fs.realpath(this.root)) !== this.root)
       throw Error("Expected canonical directory");
     let p = this.root;
-    for (const x of path ? check(path).split("/") : []) {
+    for (const x of path ? validateVolumePath(path).split("/") : []) {
       if (
         process.platform === "win32" &&
         (/[<>:"|?*]|[. ]$/.test(x) ||
@@ -54,10 +54,13 @@ export class DirectoryVolume extends Volume {
       })
       .sort();
   }
-  async read(path: string, { maxBytes }: ReadOptions = { maxBytes: limit }) {
+  async read(
+    path: string,
+    { maxBytes }: VolumeReadOptions = { maxBytes: VOLUME_MAX_BYTES },
+  ) {
     const p = await this.path(path);
     const stat = await fs.lstat(p).catch((e) => {
-      if (e.code === "ENOENT") throw new MissingFile(path);
+      if (e.code === "ENOENT") throw new VolumeFileNotFoundError(path);
       throw e;
     });
     if (!stat.isFile() || stat.size > maxBytes)
@@ -83,7 +86,7 @@ export class DirectoryVolume extends Volume {
   override async commit(
     path: string,
     content: Uint8Array,
-    { version }: CommitOptions,
+    { version }: VolumeCommitOptions,
   ) {
     const job = this.writing.then(async () => {
       const p = await this.path(path),
@@ -92,14 +95,14 @@ export class DirectoryVolume extends Volume {
       try {
         if (version === null) await fs.link(tmp, p);
         else {
-          if ((await digest(await this.read(path))) !== version)
+          if ((await sha256Digest(await this.read(path))) !== version)
             throw Error("Version conflict");
           await fs.rename(tmp, p);
         }
       } finally {
         await fs.rm(tmp, { force: true });
       }
-      return digest(content);
+      return sha256Digest(content);
     });
     this.writing = job.then(
       () => {},

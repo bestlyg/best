@@ -59,7 +59,7 @@ Use logical absolute paths with SDK methods and paths relative to the working di
 
 ## Share input files
 
-Pass a [path-to-volume mapping](https://bestlyg.github.io/best-sandbox/volumes/vfs.html#bindings) to `Sandbox.create` for shared inputs or to `spawn` for task-specific data. In a `Mounts` mapping, each key is a top-level logical path and each value is a volume instance.
+Pass a [path-to-volume mapping](https://bestlyg.github.io/best-sandbox/volumes/vfs.html#bindings) to `Sandbox.create` for shared inputs or to `spawn` for task-specific data. In a `VolumeMounts` mapping, each key is a top-level logical path and each value is a volume instance.
 
 ```python
 from best_sandbox import MemoryVolume, Sandbox

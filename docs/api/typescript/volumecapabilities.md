@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:VolumeCapabilities -->
 
-类 · `import { VolumeCapabilities } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/volumes.mts#L31)
+类 · `import { VolumeCapabilities } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/volumes.mts#L41)
 
 ## 成员与类型
 
@@ -32,7 +32,7 @@ pageClass: api-reference api-detail
 | [`VolumeCapabilities`](#volumecapabilities) · `constructor` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="volumecapabilities-constructor" data-path="constructor" href="#volumecapabilities-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./volumecapabilities.html">VolumeCapabilities</a></code><br><small>构造</small> | 在默认只读能力上逐项启用或关闭操作。 |
-| <a class="api-member" id="volumecapabilities-constructor-options" data-path="constructor.options" href="#volumecapabilities-constructor-options"><code>options</code></a><br><code class="api-type">Partial&lt;Record&lt;<a href="./capability.html">Capability</a>, boolean&gt;&gt;</code><br><small>参数 · 可选 · 默认 `{}`</small> | 按操作名称传入布尔值，只覆盖提供的项。未知名称和非布尔值会被拒绝。 |
+| <a class="api-member" id="volumecapabilities-constructor-options" data-path="constructor.options" href="#volumecapabilities-constructor-options"><code>options</code></a><br><code class="api-type">Partial&lt;Record&lt;<a href="./volumecapability.html">VolumeCapability</a>, boolean&gt;&gt;</code><br><small>参数 · 可选 · 默认 `{}`</small> | 按操作名称传入布尔值，只覆盖提供的项。未知名称和非布尔值会被拒绝。 |
 
 ## `readOnly`
 
@@ -59,7 +59,7 @@ export declare class VolumeCapabilities {
   readonly mkdir: boolean;
   readonly rmdir: boolean;
   readonly rename: boolean;
-  constructor(options?: Partial<Record<Capability, boolean>>);
+  constructor(options?: Partial<Record<VolumeCapability, boolean>>);
   static readOnly(): VolumeCapabilities;
   static readWrite(): VolumeCapabilities;
   get writable(): boolean;

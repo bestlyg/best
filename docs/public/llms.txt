@@ -78,6 +78,7 @@ try {
 - Python SDK 默认启用 bash 和 python，Node SDK 默认启用 bash 和 ts。s.bash、s.python、s.ts、s.js 均为异步方法，也可用 s.run(kind, code)。启用 JavaScript 时显式设置 runtimes，例如 Python 的 Sandbox.create(runtimes=["bash", "python", "js"])，Node 的 Sandbox.create({ runtimes: ["bash", "ts", "js"] })。列表替换默认值。禁用入口不限制脚本启动其他进程。
 - 同一会话内的脚本排队执行，每次启动新进程。进程变量和当前目录不会传给下一次调用。env 只接受非敏感字符串，单次调用覆盖会话和沙箱默认值。默认超时 30 秒，输出上限 1 MiB。检查退出码、stderr 和 timed_out / timedOut，区分脚本失败、取消和后端异常。
 - 文件 API 使用逻辑绝对路径 /workspace/report.txt，脚本使用相对路径 workspace/report.txt。Python 使用 await s.write_file(path, text)、await s.read_file(path)、await s.run_file(path)。Node 使用 await s.writeFile(path, text)、await s.readFile(path)、await s.runFile(path)。
+- 两个 SDK 都用 VolumeMounts 表示挂载映射，用 VolumeFileStat 表示文件元数据。TypeScript 可用 import type { VolumeCapability, VolumeOptions } from "best-sandbox" 导入单项操作名和卷构造选项。VolumeCapabilities 是运行时类，使用普通导入。
 - mounts 是路径到 Volume 的映射。MemoryVolume 默认只读，/workspace 默认是会话私有可写内存卷。替换工作区时在 spawn 的 mounts 中指定 /workspace。同步模式下，非零退出不会提交本次脚本的文件差异。宿主回调和实时卷已发生的写入可能保留。关闭前读取产物或用 await s.archive() 保存工作区 ZIP。
 - 宿主决定可信的挂载、身份和权限。默认拒绝网络。不要把密钥传给脚本，也不要让模型直接指定宿主目录、外部 URL 或后端参数。生产部署需另行限制 CPU、进程数、磁盘与网络。
 

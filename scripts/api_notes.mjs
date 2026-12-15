@@ -32,7 +32,7 @@ const shared = {
   T: serviceType,
   env,
   mounts: [
-    "Mounts | None",
+    "VolumeMounts | None",
     "从逻辑顶层路径到卷实例的映射。目标路径必须唯一，默认没有额外挂载。",
   ],
   commands: [
@@ -63,7 +63,7 @@ const spawnOptions = {
   sessionId,
   executionId,
   mounts: [
-    "Mounts | None",
+    "VolumeMounts | None",
     "本轮追加的路径到卷的映射。可在此指定 /workspace，省略时自动创建独立可写内存卷。",
   ],
   commands: [
@@ -161,7 +161,7 @@ const sandbox = {
     "当前选择的计算后端。关闭 Sandbox 时会释放它保留的资源。",
   ],
   mounts: [
-    "Mounts",
+    "VolumeMounts",
     "每次打开会话时加入的共享卷。私有工作区需要在 spawn 时配置。",
   ],
   permissions: [
@@ -226,7 +226,7 @@ const session = {
         "当前调用的身份、编号、权限和环境。应由 spawn 建立。",
       ],
       backend: "当前会话委托计算的后端。直接构造时需自行管理它的生命周期。",
-      mounts: ["Mounts", "合并后的路径到卷的映射，目标必须唯一。"],
+      mounts: ["VolumeMounts", "合并后的路径到卷的映射，目标必须唯一。"],
       commands: ["dict[str, Command]", "已校验且按名称索引的命令定义。"],
       handlers: "按名称查找命令定义的映射，处理来宾发起的已授权回调。",
       services: [
@@ -246,7 +246,7 @@ const session = {
   ],
   owner: ["Sandbox", "拥有此会话的 Sandbox，负责后端及会话生命周期。"],
   mounts: [
-    "Mounts",
+    "VolumeMounts",
     "逻辑根路径到卷实例的只读映射，包括默认的 /workspace。直接访问卷会跳过会话路径限制。",
   ],
   commands: [
@@ -427,9 +427,9 @@ const common = {
   Sandbox: sandbox,
   SandboxSession: session,
   SandboxOptions: createOptions,
-  SpawnOptions: spawnOptions,
-  Shared: shared,
-  RunOptions: runOptions,
+  SandboxSpawnOptions: spawnOptions,
+  SharedSandboxOptions: shared,
+  SandboxRunOptions: runOptions,
   SandboxIdentity: {
     key: "非空白 Unicode 字符串，按原样参与散列。使用稳定值可复用存储命名空间，Python 省略时生成随机键。",
     version:
@@ -497,12 +497,12 @@ const common = {
     js: "Node.js JavaScript ES 模块，需显式启用。",
     value: "可用于 run 的入口标识。它们来自内置运行时对象的 kind 字段。",
   },
-  id: {
+  createSandboxId: {
     value: "无需参数的 ID 生成函数。每次调用独立生成随机值。",
     return: "去掉连字符的随机 UUID，包含 32 个十六进制字符。",
   },
-  valid: {
-    s: "待校验的标识字符串。空白值和未配对的 UTF-16 代理项会被拒绝。",
+  validateSandboxId: {
+    identifier: "待校验的标识字符串。空白值和未配对的 UTF-16 代理项会被拒绝。",
     return: "返回原字符串，保留大小写、前后空格及原始 Unicode 表示。",
   },
   SandboxConfig: {
@@ -567,7 +567,7 @@ const common = {
       "转发其他宿主配置，包括 identity、runtimes、mounts、commands、services 和 plugins。",
     ],
   },
-  Policy: policy,
+  SandboxPolicy: policy,
   SandboxPermissions: {
     ...policy,
     ...ctor(
@@ -635,7 +635,7 @@ const common = {
   },
   CommandResult: result,
   SandboxResult: result,
-  Services: {
+  SandboxServices: {
     "handler.scope": "SDK 注入的会话作用域，含默认的会话环境。",
     "handler.input": "由调用者传给 call 的业务数据。宿主负责校验。",
     "handler.return":
@@ -643,7 +643,7 @@ const common = {
     value:
       "以服务名为键的映射。函数接收当前会话作用域与业务输入，返回值可同步或异步。",
   },
-  Table: {
+  TomlTable: {
     value:
       "受信的 TOML 表或其子表。解析阶段会拒绝未知字段，后端配置还需通过对应构造器校验。",
   },
@@ -711,7 +711,7 @@ const opts = "可通过 capabilities 指定允许的卷操作。省略时只允�
 const maximum =
   "32 MiB（33,554,432 字节）。用于内置文件读取、上传和同步快照等容量检查。";
 const validate = {
-  p: "要检查的相对 POSIX 路径。拒绝绝对路径、空路径段、点段、反斜线和控制字符。",
+  path: "要检查的相对 POSIX 路径。拒绝绝对路径、空路径段、点段、反斜线和控制字符。",
   return: "合法路径按原样返回。校验失败时抛出异常。",
 };
 const digest = {
@@ -721,7 +721,7 @@ const digest = {
 const workspacePath =
   "工作目录下的相对路径。拒绝绝对路径和解析后越过工作目录的路径。";
 Object.assign(common, {
-  Mounts: {
+  VolumeMounts: {
     value:
       "键是 /input 这样的单层逻辑绝对路径，值是 Volume 实例。SDK 复制路径绑定，继续使用原卷对象。/workspace 只能在 spawn 时交给沙箱。",
   },
@@ -781,21 +781,21 @@ Object.assign(common, {
     readOnly: ["VolumeCapabilities", "生成只允许读取与列目录的能力对象。"],
     readWrite: ["VolumeCapabilities", "生成八项操作全部开启的能力对象。"],
   },
-  Capability: {
+  VolumeCapability: {
     ...caps,
     value: "一个卷操作的字面量名称。可用在 VolumeCapabilities 的构造选项中。",
   },
-  FileStat: {
+  VolumeFileStat: {
     isDir: "目录标志。普通文件为假，TypeScript 可省略。",
     size: "文件的字节数。未知时留空，0 表示空文件。",
     version:
       "当前内容版本。允许覆盖的文件需要稳定的非空版本，后续提交用它检测并发修改。",
   },
-  Options: { capabilities },
-  ReadOptions: {
+  VolumeOptions: { capabilities },
+  VolumeReadOptions: {
     maxBytes: "本次读取允许返回的最大字节数。超过该值时应使调用失败。",
   },
-  CommitOptions: { version },
+  VolumeCommitOptions: { version },
   MemoryVolume: {
     ...volume,
     ...ctor(
@@ -840,12 +840,12 @@ Object.assign(common, {
       "建立只读 URL 映射。内置下载器不跟随重定向。",
     ),
   },
-  limit: { value: maximum },
-  "volumes.LIMIT": { value: ["int", maximum] },
-  check: validate,
-  "volumes.check": { path: validate.p, return: validate.return },
-  digest,
-  "volumes.digest": digest,
+  VOLUME_MAX_BYTES: { value: maximum },
+  "volumes.VOLUME_MAX_BYTES": { value: ["int", maximum] },
+  validateVolumePath: validate,
+  "volumes.validate_volume_path": validate,
+  sha256Digest: digest,
+  "volumes.sha256_digest": digest,
   Workspace: {
     root: "受信宿主的工作目录。调用读写方法时会将相对路径解析到该目录内。",
     readText: "同步读取 UTF-8 文件并返回文本。",
@@ -912,7 +912,7 @@ const backendSpec = {
 const local = {
   ...backendSpec,
   ...ctor(
-    "Local",
+    "BaseLocalBackend",
     { volumeMode: macVolumeMode },
     "初始化本地执行后端的卷模式。",
   ),
@@ -998,13 +998,14 @@ const cube = {
     "转交给 E2BSandboxBackend。必须提供 api_key，实例上限、空闲复用和工厂沿用父类设置。",
   ],
 };
-const open = "异步工厂。收到上下文和取消信号后返回实现 Execution 的句柄。";
+const open =
+  "异步工厂。收到上下文和取消信号后返回实现 BackendExecution 的句柄。";
 Object.assign(common, {
-  Tree: {
+  RunnerFileTree: {
     value:
       "键是卷内相对 POSIX 路径。值为 Base64 字符串时表示文件，null 表示目录，空字符串表示零字节文件。",
   },
-  Frame: {
+  RunnerFrame: {
     protocol: "SDK 和 Runner 使用的协议版本，固定为 5。",
     kind: "选择 bash、python、js 或 ts。按文件执行时必须与文件后缀匹配。",
     env: "合并后的显式环境映射。省略时不额外注入变量。",
@@ -1015,16 +1016,16 @@ Object.assign(common, {
     maxOutput: "标准输出和标准错误合计允许返回的字节上限。",
     commands: "脚本可使用的宿主命令名列表。具体处理函数留在宿主。",
     trees: "以不带开头斜线的挂载名为键，值为该卷过滤后的完整暂存树。",
-    live: "按需访问的服务卷名列表，不带开头斜线。通过 Dispatch 请求宿主读取。",
+    live: "按需访问的服务卷名列表，不带开头斜线。通过 RunnerDispatch 请求宿主读取。",
     writable: "本次允许回写的暂存卷名列表。每项修改仍须通过权限与版本校验。",
     denyWrite: "禁止修改的逻辑路径及其子树。包括读拒绝和显式写拒绝两部分。",
   },
-  Reply: {
+  RunnerReply: {
     ...result,
     trees:
       "成功执行后按挂载名返回发生变化的完整文件树。缺项表示不更新该卷，空树可能删除其中的原有文件。",
   },
-  Dispatch: {
+  RunnerDispatch: {
     ...group("frame", {
       op: "选择宿主命令回调或在线卷操作，其他值会被拒绝。",
       name: "command 请求必须指定已注册的命令名称。",
@@ -1043,9 +1044,9 @@ Object.assign(common, {
     return:
       "异步返回命令结果或卷操作结果。未知操作、未授权命令或不可用的卷会使调用失败。",
   },
-  Execution: {
+  BackendExecution: {
     instanceId: snapshot.instanceId,
-    run: "执行一次脚本。必须在相关进程和回调完成清理后才结束，成功时返回 Reply。",
+    run: "执行一次脚本。必须在相关进程和回调完成清理后才结束，成功时返回 RunnerReply。",
     "run.frame": "本次语言、代码、资源预算和文件快照。",
     "run.dispatch": "把需要宿主处理的命令和在线卷请求送回当前会话。",
     "run.signal": "超时或用户取消时触发。实现方应停止本次工作并回收子进程。",
@@ -1058,8 +1059,8 @@ Object.assign(common, {
       "卷进入脚本的方式。sync 暂存文件，fuse 实时转发操作。webdav 和 projfs 分别在 macOS 和 Windows 按需读取只读服务卷。",
     ],
   },
-  LocalOptions: localOpt,
-  Local: { ...local, volumeMode: macVolumeMode },
+  LocalBackendOptions: localOpt,
+  BaseLocalBackend: { ...local, volumeMode: macVolumeMode },
   "backends._Local": { ...local, volumeMode: macVolumeMode },
   localBackend: localFactory,
   local_backend: localFactory,
@@ -1195,8 +1196,8 @@ Object.assign(common, {
       "将已有执行工厂适配成后端。默认允许命令回调并拒绝联网。",
     ),
   },
-  CloudOptions: cloud,
-  CubeOptions: cube,
+  CloudBackendOptions: cloud,
+  CubeBackendOptions: cube,
   E2BSandboxBackend: {
     ...backendSpec,
     ...ctor(
@@ -1211,13 +1212,15 @@ Object.assign(common, {
       "CubeSandboxBackend",
       {
         ...cube,
-        options: "在 CloudOptions 上补充控制面和来宾地址，卷模式默认为 fuse。",
+        options:
+          "在 CloudBackendOptions 上补充控制面和来宾地址，卷模式默认为 fuse。",
       },
       "通过兼容 E2B 的控制面申请实例。",
     ),
   },
   CloudVM: {
-    sandboxId: "云平台返回的实例编号，通常用作 Execution 的 instanceId。",
+    sandboxId:
+      "云平台返回的实例编号，通常用作 BackendExecution 的 instanceId。",
     setTimeout: "续设云实例的存活时间。完成后无需使用返回值。",
     "setTimeout.ms": "新的存活时间，单位为毫秒。与脚本超时的秒数区分。",
     kill: "销毁整台云实例，完成表示已向云平台执行回收。",
@@ -1267,9 +1270,9 @@ Object.assign(common, {
     "execute.cancelEvent":
       "事件置位时取消排队或执行中的任务。预先置位时不会入队，调用方收到 CancelledError。",
   },
-  MissingFile: {
+  VolumeFileNotFoundError: {
     message:
-      "异常携带的文件名或路径提示。用 instanceof MissingFile 区分缺失文件与权限等其他错误。",
+      "异常携带的文件名或路径提示。用 instanceof VolumeFileNotFoundError 区分缺失文件与权限等其他错误。",
     name: "继承自 Error 的异常名称，不应仅靠该字符串判断异常类别。",
     stack: "运行环境提供的调用栈，可用于宿主诊断。",
     cause: "可选的原始错误，由构造时传入的错误选项决定。",
@@ -1332,7 +1335,7 @@ const tsNotes = {
     exitCode:
       "执行退出状态。0 表示成功，非零值应结合 stderr 和 timedOut 处理。",
   },
-  Reply: {
+  RunnerReply: {
     stderr: "返回的标准错误文本，没有内容时也应传入空字符串。",
     exitCode: "运行器报告的退出状态，0 代表成功。不能省略该字段。",
   },
@@ -1342,13 +1345,13 @@ const tsNotes = {
       "按受信配置异步创建对应后端。云后端从 api_key_file 指定的文件读取凭证。",
   },
   SandboxBackend: {
-    open: "打开当前会话的执行句柄。实际运行、取消和回收遵循 Execution 接口。",
+    open: "打开当前会话的执行句柄。实际运行、取消和回收遵循 BackendExecution 接口。",
   },
   Sandbox: {
     spawn:
       "异步打开独立的会话和执行队列。结束时调用会话的 close 或使用 await using。",
   },
-  CubeOptions: {
+  CubeBackendOptions: {
     sandboxUrl:
       "来宾服务地址，必填。使用独立的来宾入口和访问令牌，不能带查询串或片段。",
   },
@@ -1358,7 +1361,7 @@ const tsNotes = {
   },
   ...Object.fromEntries(
     [
-      "Local",
+      "BaseLocalBackend",
       "WSLBackend",
       "ProjFSBackend",
       "WinFspBackend",

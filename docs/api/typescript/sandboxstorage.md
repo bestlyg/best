@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:SandboxStorage -->
 
-类 · `import { SandboxStorage } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L11)
+类 · `import { SandboxStorage } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L16)
 
 ## 成员与类型
 

@@ -10,7 +10,23 @@ import {
   WinFspBackend,
   ProjFSBackend,
   WSLBackend,
-  type Mounts,
+  VolumeCapabilities,
+  type VolumeCapability,
+  type VolumeOptions,
+  type VolumeReadOptions,
+  type VolumeCommitOptions,
+  type VolumeFileStat,
+  type VolumeMounts,
+  type SandboxPolicy,
+  type SandboxServices,
+  type SandboxSpawnOptions,
+  type LocalBackendOptions,
+  type CloudBackendOptions,
+  type BackendExecution,
+  type RunnerFrame,
+  type RunnerReply,
+  type RunnerFileTree,
+  type RunnerDispatch,
   NodeRuntime,
   BashRuntime,
   PythonRuntime,
@@ -22,13 +38,35 @@ import {
   type ExecutionEndEvent,
   loggerPlugin,
 } from "best-sandbox";
-Sandbox.create({ backend: new MacOSSandboxBackend({ volumeMode: "webdav" }) });
+const local: LocalBackendOptions = { volumeMode: "webdav" };
+Sandbox.create({ backend: new MacOSSandboxBackend(local) });
+const cloud: CloudBackendOptions = { template: "test", apiKey: "key" };
+function runBackend(
+  handle: BackendExecution,
+  frame: RunnerFrame,
+  dispatch: RunnerDispatch,
+): Promise<RunnerReply> {
+  const trees: Record<string, RunnerFileTree> = frame.trees;
+  return handle.run({ ...frame, trees }, dispatch, AbortSignal.timeout(1000));
+}
 if (process.platform === "darwin") localBackend({ volumeMode: "webdav" });
 // @ts-expect-error WebDAV is only supported on the macOS backend.
 new LinuxSandboxBackend({ volumeMode: "webdav" });
 
-const input = new MemoryVolume({ rate: "6" });
-const mounts: Mounts = { "/catalog": input };
+const operation: VolumeCapability = "write";
+// @ts-expect-error A volume capability is one of the supported operations.
+const unknownOperation: VolumeCapability = "execute";
+const options: VolumeOptions = {
+  capabilities: new VolumeCapabilities({ [operation]: true }),
+};
+const input = new MemoryVolume({ rate: "6" }, options);
+const read: VolumeReadOptions = { maxBytes: 64 };
+const stat: VolumeFileStat = await input.stat("rate");
+const update: VolumeCommitOptions = { version: stat.version! };
+await input.commit("rate", await input.read("rate", read), update);
+// @ts-expect-error Commit must include an explicit version or null.
+const unconditional: VolumeCommitOptions = {};
+const mounts: VolumeMounts = { "/catalog": input };
 const fs = new VirtualFileSystem(mounts);
 fs.mount("/data", input);
 const metrics: SandboxPlugin = {
@@ -48,16 +86,20 @@ const metrics: SandboxPlugin = {
     event.code;
   },
 };
+const permissions: SandboxPolicy = { network: "deny" };
+const services = { double: (_, x: number) => 2 * x } satisfies SandboxServices;
 const box = Sandbox.create({
   plugins: [metrics, loggerPlugin(console)] as const,
   mounts,
-  services: { double: (_, x: number) => 2 * x },
+  services,
+  permissions,
 });
-const s = await box.spawn({
+const spawnOptions = {
   sessionId: "job",
   executionId: "first",
   mounts: { "/input": input },
-});
+} satisfies SandboxSpawnOptions;
+const s = await box.spawn(spawnOptions);
 // @ts-expect-error A mount table is read-only.
 mounts["/other"] = input;
 // @ts-expect-error An array cannot serve as the mount table.

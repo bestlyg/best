@@ -18,12 +18,12 @@ function contracts(entries, py) {
         };
     }
   }
-  const table = py ? "dict" : "Table";
+  const table = py ? "dict" : "TomlTable";
   fields("SandboxConfig", (py ? "__init__" : "constructor") + ".data.", {
     "backend?": table,
     "env?": py ? "Mapping[str, str]" : "Record<string, string>",
     "runtimes?": py ? "list[str]" : "RuntimeKind[]",
-    "permissions?": py ? "dict[str, dict]" : "Record<string, Table>",
+    "permissions?": py ? "dict[str, dict]" : "Record<string, TomlTable>",
     "default_permissions?": str,
   });
   if (py) {
@@ -60,13 +60,13 @@ function contracts(entries, py) {
       });
   } else {
     fields(
-      "MissingFile",
+      "VolumeFileNotFoundError",
       "",
       { name: str, message: str, "stack?": str, "cause?": "unknown" },
       "属性",
     );
-    entries.Frame.members.entry.condition = "按文件执行时必填";
-    fields("Dispatch", "frame.", {
+    entries.RunnerFrame.members.entry.condition = "按文件执行时必填";
+    fields("RunnerDispatch", "frame.", {
       op: '"command" | "volume"',
       "name?": str,
       "args?": "string[]",
@@ -79,12 +79,12 @@ function contracts(entries, py) {
       "data?": str,
     });
     fields(
-      "Services",
+      "SandboxServices",
       "handler.",
       { scope: "SessionScope", input: "any" },
       "参数",
     );
-    fields("Services", "handler.", { return: "any" }, "返回");
+    fields("SandboxServices", "handler.", { return: "any" }, "返回");
   }
 }
 
@@ -111,15 +111,15 @@ function resolveMembers(entries, py) {
         if (row.role === "字段" && !path.includes(".")) row.role = "属性";
       }
     if (!py) {
-      if (["SandboxOptions", "SpawnOptions"].includes(symbol))
-        include("Shared");
-      if (["SandboxResult", "Reply"].includes(symbol))
+      if (["SandboxOptions", "SandboxSpawnOptions"].includes(symbol))
+        include("SharedSandboxOptions");
+      if (["SandboxResult", "RunnerReply"].includes(symbol))
         include(
           "CommandResult",
           () => true,
           () => ({ optional: false }),
         );
-      if (symbol === "CubeOptions") include("CloudOptions");
+      if (symbol === "CubeBackendOptions") include("CloudBackendOptions");
       if (symbol === "SandboxConfig") {
         for (const [key, value] of Object.entries(resolve("SandboxOptions"))) {
           if (!["permissions", "backend", "T"].includes(key))
@@ -130,11 +130,18 @@ function resolveMembers(entries, py) {
         }
       }
       if (symbol === "MacOSSandboxBackend")
-        for (const [key, value] of Object.entries(resolve("LocalOptions")))
-          own["constructor.opts." + key] = { ...value, origin: "LocalOptions" };
+        for (const [key, value] of Object.entries(
+          resolve("LocalBackendOptions"),
+        ))
+          own["constructor.opts." + key] = {
+            ...value,
+            origin: "LocalBackendOptions",
+          };
       if (symbol === "localBackend")
-        for (const [key, value] of Object.entries(resolve("LocalOptions")))
-          own["options." + key] = { ...value, origin: "LocalOptions" };
+        for (const [key, value] of Object.entries(
+          resolve("LocalBackendOptions"),
+        ))
+          own["options." + key] = { ...value, origin: "LocalBackendOptions" };
       if (symbol === "RuntimeKind")
         for (const lang of ["BashRuntime", "PythonRuntime", "NodeRuntime"]) {
           const { type } = entries[lang].members.kind;

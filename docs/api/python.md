@@ -59,20 +59,20 @@ import ApiLookup from '../.vitepress/theme/ApiLookup.vue'
 
 ### 卷与文件
 
-各卷的成员表已包含继承自 [Volume](./python/volume) 的方法。签名中的 `LIMIT` 来自 [best_sandbox.volumes](./python/volumes-limit)。
+各卷的成员表已包含继承自 [Volume](./python/volume) 的方法。签名中的 `VOLUME_MAX_BYTES` 来自 [best_sandbox.volumes](./python/volumes-volume-max-bytes)。
 
 - [VirtualFileSystem](./python/virtualfilesystem) 管理独立或会话内的挂载与文件操作
 - [OpenDALVolume](./python/opendalvolume) 通过 Apache OpenDAL 接入存储
-- [Mounts](./python/mounts) 从挂载路径到文件卷的映射
+- [VolumeMounts](./python/volumemounts) 从挂载路径到文件卷的映射
 - [Volume](./python/volume) 实现自定义卷
 - [VolumeCapabilities](./python/volumecapabilities) 声明支持的读写操作
-- [FileStat](./python/filestat) 查看文件大小、类型与版本
+- [VolumeFileStat](./python/volumefilestat) 查看文件大小、类型与版本
 - [MemoryVolume](./python/memoryvolume) 在内存中保存文件
 - [DirectoryVolume](./python/directoryvolume) 映射私有宿主目录
 - [HttpVolume](./python/httpvolume) 挂载只读 HTTP 文件
-- [volumes.LIMIT](./python/volumes-limit) 文件和卷的容量上限
-- [volumes.check](./python/volumes-check) 校验卷内相对路径
-- [volumes.digest](./python/volumes-digest) 计算内容的 SHA-256 摘要
+- [volumes.VOLUME_MAX_BYTES](./python/volumes-volume-max-bytes) 文件和卷的容量上限
+- [volumes.validate_volume_path](./python/volumes-validate-volume-path) 校验卷内相对路径
+- [volumes.sha256_digest](./python/volumes-sha256-digest) 计算内容的 SHA-256 摘要
 
 ### 执行后端
 

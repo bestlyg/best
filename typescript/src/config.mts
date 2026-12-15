@@ -6,7 +6,7 @@ import { environment } from "./environment.mjs";
 import { localPlatform } from "./options.mjs";
 import { Sandbox, type SandboxOptions } from "./core.mjs";
 import { SandboxPermissions } from "./policy.mjs";
-import type { SandboxBackend, Services } from "./contracts.mjs";
+import type { SandboxBackend, SandboxServices } from "./contracts.mjs";
 import {
   MacOSSandboxBackend,
   LinuxSandboxBackend,
@@ -19,22 +19,22 @@ import {
   AgentEnvBackend,
   MicroVMBackend,
 } from "./backends.mjs";
-type Table = Record<string, any>;
-function table(v: any): v is Table {
+type TomlTable = Record<string, any>;
+function table(v: any): v is TomlTable {
   return v !== null && typeof v === "object" && !Array.isArray(v);
 }
-function keys(v: Table, allowed: string[]) {
+function keys(v: TomlTable, allowed: string[]) {
   if (!table(v) || Object.keys(v).some((k) => !allowed.includes(k)))
     throw Error("Invalid configuration keys");
 }
-function merge(base: Table, layer: Table) {
-  const data: Table = Object.assign(Object.create(null), base);
+function merge(base: TomlTable, layer: TomlTable) {
+  const data: TomlTable = Object.assign(Object.create(null), base);
   for (const [k, v] of Object.entries(layer)) {
     data[k] = table(data[k]) && table(v) ? merge(data[k], v) : v;
   }
   return data;
 }
-function policy(v: Table) {
+function policy(v: TomlTable) {
   keys(v, ["network", "filesystem"]);
   const f = v.filesystem ?? {},
     n = v.network ?? {};
@@ -50,11 +50,11 @@ function policy(v: Table) {
 /** Load trusted TOML layers and intersect the selected permission profile with administrator limits. */
 export class SandboxConfig {
   private profiles = new Map<string | undefined, SandboxPermissions>();
-  private config: Table;
+  private config: TomlTable;
   private readonly runtimes: readonly RuntimeKind[];
   private readonly env: Readonly<Record<string, string>>;
   private name?: string;
-  constructor(data: Table, requirements?: Table) {
+  constructor(data: TomlTable, requirements?: TomlTable) {
     keys(data, [
       "backend",
       "permissions",
@@ -67,7 +67,7 @@ export class SandboxConfig {
     this.config = data.backend ?? {};
     this.name = data.default_permissions;
     const profiles = data.permissions ?? {};
-    function build(k: string, seen: string[]): Table {
+    function build(k: string, seen: string[]): TomlTable {
       if (!Object.hasOwn(profiles, k) || seen.includes(k))
         throw Error("Missing or cyclic profile");
       const { extends: parent, ...settings } = profiles[k];
@@ -194,7 +194,7 @@ export class SandboxConfig {
         throw Error("Unknown backend");
     }
   }
-  async create<T extends Services = {}>(
+  async create<T extends SandboxServices = {}>(
     options: Omit<SandboxOptions<T>, "backend" | "permissions"> & {
       profile?: string;
     } = {},

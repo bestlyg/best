@@ -7,7 +7,7 @@ pageClass: api-reference api-detail
 
 [TypeScript API](../typescript) · [配置与权限](../typescript#配置与权限) · [Python 的 `SandboxConfig`](../python/sandboxconfig)
 
-用 `await SandboxConfig.fromFiles(...)` 读取分层 [TOML](../../configuration)。`permissions` 同步返回最终策略。`backend` 异步构造后端，`create` 异步构造带策略上限的 Sandbox。构造器的字典类型见 [Table](./table)。
+用 `await SandboxConfig.fromFiles(...)` 读取分层 [TOML](../../configuration)。`permissions` 同步返回最终策略。`backend` 异步构造后端，`create` 异步构造带策略上限的 Sandbox。构造器的字典类型见 [TomlTable](./tomltable)。
 
 [TOML 全部字段](../../toml) · [主配置](../../toml/sandbox) · [管理员限制](../../toml/requirements)
 
@@ -22,12 +22,12 @@ pageClass: api-reference api-detail
 | [`SandboxConfig`](#sandboxconfig) · `constructor` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="sandboxconfig-constructor" data-path="constructor" href="#sandboxconfig-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./sandboxconfig.html">SandboxConfig</a></code><br><small>构造</small> | 校验受信配置、解析模板继承并计算权限上限。 |
-| <a class="api-member" id="sandboxconfig-constructor-data" data-path="constructor.data" href="#sandboxconfig-constructor-data"><code>data</code></a><br><code class="api-type"><a href="./table.html">Table</a></code><br><small>参数 · 必填</small> | 解析后的根配置，接受 backend、runtimes、env、permissions 和 default_permissions。 |
-| <a class="api-member" id="sandboxconfig-constructor-requirements" data-path="constructor.requirements" href="#sandboxconfig-constructor-requirements"><code>requirements</code></a><br><code class="api-type"><a href="./table.html">Table</a></code><br><small>参数 · 可选</small> | 已经解析的管理员权限字典。与各模板求交，省略时不额外收紧。 |
-| <a class="api-member" id="sandboxconfig-constructor-data-backend" data-path="constructor.data.backend" href="#sandboxconfig-constructor-data-backend"><code>data.<wbr>backend</code></a><br><code class="api-type"><a href="./table.html">Table</a></code><br><small>字段 · 可选 · 调用约定</small> | 后端配置表。type 选择后端，具体参数放在同名子表中。默认 local，按宿主平台选择。 |
+| <a class="api-member" id="sandboxconfig-constructor-data" data-path="constructor.data" href="#sandboxconfig-constructor-data"><code>data</code></a><br><code class="api-type"><a href="./tomltable.html">TomlTable</a></code><br><small>参数 · 必填</small> | 解析后的根配置，接受 backend、runtimes、env、permissions 和 default_permissions。 |
+| <a class="api-member" id="sandboxconfig-constructor-requirements" data-path="constructor.requirements" href="#sandboxconfig-constructor-requirements"><code>requirements</code></a><br><code class="api-type"><a href="./tomltable.html">TomlTable</a></code><br><small>参数 · 可选</small> | 已经解析的管理员权限字典。与各模板求交，省略时不额外收紧。 |
+| <a class="api-member" id="sandboxconfig-constructor-data-backend" data-path="constructor.data.backend" href="#sandboxconfig-constructor-data-backend"><code>data.<wbr>backend</code></a><br><code class="api-type"><a href="./tomltable.html">TomlTable</a></code><br><small>字段 · 可选 · 调用约定</small> | 后端配置表。type 选择后端，具体参数放在同名子表中。默认 local，按宿主平台选择。 |
 | <a class="api-member" id="sandboxconfig-constructor-data-env" data-path="constructor.data.env" href="#sandboxconfig-constructor-data-env"><code>data.<wbr>env</code></a><br><code class="api-type">Record&lt;string, string&gt;</code><br><small>字段 · 可选 · 调用约定</small> | 宿主提供的基础变量。create、spawn 和单次执行可以按名称覆盖。 |
 | <a class="api-member" id="sandboxconfig-constructor-data-runtimes" data-path="constructor.data.runtimes" href="#sandboxconfig-constructor-data-runtimes"><code>data.<wbr>runtimes</code></a><br><code class="api-type"><a href="./runtimekind.html">RuntimeKind</a>&#91;&#93;</code><br><small>字段 · 可选 · 调用约定</small> | 配置中只能写入口名。默认值在 Python 包是 bash、python，在 Node 包是 bash、ts。 |
-| <a class="api-member" id="sandboxconfig-constructor-data-permissions" data-path="constructor.data.permissions" href="#sandboxconfig-constructor-data-permissions"><code>data.<wbr>permissions</code></a><br><code class="api-type">Record&lt;string, <a href="./table.html">Table</a>&gt;</code><br><small>字段 · 可选 · 调用约定</small> | 按名称定义权限模板。extends 可指向父模板，不允许循环继承，最终权限受管理员策略限制。 |
+| <a class="api-member" id="sandboxconfig-constructor-data-permissions" data-path="constructor.data.permissions" href="#sandboxconfig-constructor-data-permissions"><code>data.<wbr>permissions</code></a><br><code class="api-type">Record&lt;string, <a href="./tomltable.html">TomlTable</a>&gt;</code><br><small>字段 · 可选 · 调用约定</small> | 按名称定义权限模板。extends 可指向父模板，不允许循环继承，最终权限受管理员策略限制。 |
 | <a class="api-member" id="sandboxconfig-constructor-data-default-permissions" data-path="constructor.data.default_permissions" href="#sandboxconfig-constructor-data-default-permissions"><code>data.<wbr>default_permissions</code></a><br><code class="api-type">string</code><br><small>字段 · 可选 · 调用约定</small> | 省略 profile 时选用的模板名。若未指定则采用默认策略并叠加管理员限制。 |
 
 ## `permissions`
@@ -66,14 +66,14 @@ pageClass: api-reference api-detail
 | [`SandboxConfig`](#sandboxconfig) · `create` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="sandboxconfig-create" data-path="create" href="#sandboxconfig-create"><code>create()</code></a><br><code class="api-type">Promise&lt;<a href="./sandbox.html">Sandbox</a>&lt;T&gt;&gt;</code><br><small>方法返回</small> | 用选定的后端和权限模板创建 Sandbox。未启动计算实例。 |
-| <a class="api-member" id="sandboxconfig-create-t" data-path="create.T" href="#sandboxconfig-create-t"><code>T</code></a><br><code class="api-type"><a href="./services.html">Services</a></code><br><small>泛型约束 · 默认 `{}`</small> | 服务注册表的类型。键是可调用名称，值决定输入与返回类型。 |
+| <a class="api-member" id="sandboxconfig-create-t" data-path="create.T" href="#sandboxconfig-create-t"><code>T</code></a><br><code class="api-type"><a href="./sandboxservices.html">SandboxServices</a></code><br><small>泛型约束 · 默认 `{}`</small> | 服务注册表的类型。键是可调用名称，值决定输入与返回类型。 |
 | <a class="api-member" id="sandboxconfig-create-options" data-path="create.options" href="#sandboxconfig-create-options"><code>options</code></a><br><code class="api-type">Omit&lt;<a href="./sandboxoptions.html">SandboxOptions</a>&lt;T&gt;, "backend" &#124; "permissions"&gt; &amp; { profile?: string; }</code><br><small>参数 · 可选 · 默认 `{}`</small> | 宿主可传入共享选项和 profile。后端与权限由配置决定。 |
 | <a class="api-member" id="sandboxconfig-create-options-profile" data-path="create.options.profile" href="#sandboxconfig-create-options-profile"><code>options.<wbr>profile</code></a><br><code class="api-type">string</code><br><small>字段 · 可选</small> | 权限模板名。省略时选择配置的默认模板，未知名称会报错。 |
 | <a class="api-member" id="sandboxconfig-create-options-env" data-path="create.options.env" href="#sandboxconfig-create-options-env"><code>options.<wbr>env</code></a><br><code class="api-type">Readonly&lt;Record&lt;string, string&gt;&gt;</code><br><small>字段 · 可选 · 来自 [SandboxOptions](./sandboxoptions)</small> | 显式传给脚本的字符串映射。按键覆盖上一层，合并后上限 64 KiB。不要放入密钥。 |
-| <a class="api-member" id="sandboxconfig-create-options-mounts" data-path="create.options.mounts" href="#sandboxconfig-create-options-mounts"><code>options.<wbr>mounts</code></a><br><code class="api-type"><a href="./mounts.html">Mounts</a></code><br><small>字段 · 可选 · 来自 [SandboxOptions](./sandboxoptions)</small> | 从逻辑顶层路径到卷实例的映射。目标路径必须唯一，默认没有额外挂载。 |
+| <a class="api-member" id="sandboxconfig-create-options-mounts" data-path="create.options.mounts" href="#sandboxconfig-create-options-mounts"><code>options.<wbr>mounts</code></a><br><code class="api-type"><a href="./volumemounts.html">VolumeMounts</a></code><br><small>字段 · 可选 · 来自 [SandboxOptions](./sandboxoptions)</small> | 从逻辑顶层路径到卷实例的映射。目标路径必须唯一，默认没有额外挂载。 |
 | <a class="api-member" id="sandboxconfig-create-options-vfs" data-path="create.options.vfs" href="#sandboxconfig-create-options-vfs"><code>options.<wbr>vfs</code></a><br><code class="api-type"><a href="./virtualfilesystem.html">VirtualFileSystem</a></code><br><small>字段 · 可选 · 来自 [SandboxOptions](./sandboxoptions)</small> | 复制宿主虚拟文件系统的挂载表和路径限制，卷对象继续共享。含 /workspace 的视图只能传给 spawn。 |
 | <a class="api-member" id="sandboxconfig-create-options-commands" data-path="create.options.commands" href="#sandboxconfig-create-options-commands"><code>options.<wbr>commands</code></a><br><code class="api-type"><a href="./command.html">Command</a>&#91;&#93;</code><br><small>字段 · 可选 · 来自 [SandboxOptions](./sandboxoptions)</small> | 允许脚本调用的宿主命令。默认空，重复名称会在注册时被拒绝。 |
-| <a class="api-member" id="sandboxconfig-create-options-services" data-path="create.options.services" href="#sandboxconfig-create-options-services"><code>options.<wbr>services</code></a><br><code class="api-type">T &amp; <a href="./services.html">Services</a></code><br><small>字段 · 可选 · 来自 [SandboxOptions](./sandboxoptions)</small> | 按名注册宿主函数，仅能由会话的 call 调用。默认空。 |
+| <a class="api-member" id="sandboxconfig-create-options-services" data-path="create.options.services" href="#sandboxconfig-create-options-services"><code>options.<wbr>services</code></a><br><code class="api-type">T &amp; <a href="./sandboxservices.html">SandboxServices</a></code><br><small>字段 · 可选 · 来自 [SandboxOptions](./sandboxoptions)</small> | 按名注册宿主函数，仅能由会话的 call 调用。默认空。 |
 | <a class="api-member" id="sandboxconfig-create-options-runtimes" data-path="create.options.runtimes" href="#sandboxconfig-create-options-runtimes"><code>options.<wbr>runtimes</code></a><br><code class="api-type">readonly (<a href="./runtimekind.html">RuntimeKind</a> &#124; <a href="./bashruntime.html">BashRuntime</a> &#124; <a href="./pythonruntime.html">PythonRuntime</a> &#124; <a href="./noderuntime.html">NodeRuntime</a>)&#91;&#93;</code><br><small>字段 · 可选 · 来自 [SandboxOptions](./sandboxoptions)</small> | 按注册顺序列出脚本入口。Python 包默认 bash、python，Node 包默认 bash、ts。显式列表替换默认值，不能为空或重复。 |
 | <a class="api-member" id="sandboxconfig-create-options-identity" data-path="create.options.identity" href="#sandboxconfig-create-options-identity"><code>options.<wbr>identity</code></a><br><code class="api-type"><a href="./sandboxidentity.html">SandboxIdentity</a> &#124; string</code><br><small>字段 · 可选 · 来自 [SandboxOptions](./sandboxoptions)</small> | 宿主指定的隔离键或身份对象。省略时创建随机身份，版本默认为 1。 |
 | <a class="api-member" id="sandboxconfig-create-options-plugins" data-path="create.options.plugins" href="#sandboxconfig-create-options-plugins"><code>options.<wbr>plugins</code></a><br><code class="api-type">readonly <a href="./sandboxplugin.html">SandboxPlugin</a>&#91;&#93;</code><br><small>字段 · 可选 · 来自 [SandboxOptions](./sandboxoptions)</small> | 按声明顺序接收所有会话的事件，默认空。每个插件先调用通用钩子，再调用相应的专用钩子。 |
@@ -83,7 +83,7 @@ pageClass: api-reference api-detail
 ```ts
 /** Load trusted TOML layers and intersect the selected permission profile with administrator limits. */
 export declare class SandboxConfig {
-  constructor(data: Table, requirements?: Table);
+  constructor(data: TomlTable, requirements?: TomlTable);
   permissions(profile?: string | undefined): SandboxPermissions;
   static fromFiles(
     paths: string[],
@@ -98,7 +98,7 @@ export declare class SandboxConfig {
     },
   ): Promise<SandboxConfig>;
   backend(): Promise<SandboxBackend>;
-  create<T extends Services = {}>(
+  create<T extends SandboxServices = {}>(
     options?: Omit<SandboxOptions<T>, "backend" | "permissions"> & {
       profile?: string;
     },

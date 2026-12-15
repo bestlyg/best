@@ -1,8 +1,8 @@
 import { crc32 } from "node:zlib";
 import type { Readable } from "node:stream";
 import yauzl, { type Entry, type ZipFile } from "yauzl";
-import { check, limit } from "./volumes.mjs";
-import type { Tree } from "./contracts.mjs";
+import { validateVolumePath, VOLUME_MAX_BYTES } from "./volumes.mjs";
+import type { RunnerFileTree } from "./contracts.mjs";
 
 // @types/yauzl still describes v2. The promise API in v3 always reads entries lazily.
 type Reader = ZipFile & {
@@ -17,10 +17,11 @@ const { fromBufferPromise } = yauzl as typeof yauzl & {
 };
 
 /** Validate all entries in memory before asking any volume to commit a change. */
-export async function unpack(data: Uint8Array): Promise<Tree> {
-  if (data.byteLength > 2 * limit) throw Error("Archive exceeds limit");
-  const tree: Tree = Object.create(null);
-  let remaining = limit;
+export async function unpack(data: Uint8Array): Promise<RunnerFileTree> {
+  if (data.byteLength > 2 * VOLUME_MAX_BYTES)
+    throw Error("Archive exceeds limit");
+  const tree: RunnerFileTree = Object.create(null);
+  let remaining = VOLUME_MAX_BYTES;
   const zip = await fromBufferPromise(Buffer.from(data), {
     strictFileNames: true,
   });
@@ -28,7 +29,7 @@ export async function unpack(data: Uint8Array): Promise<Tree> {
   try {
     if (count > 4096) throw Error("Too many entries");
     for await (const entry of zip.eachEntry()) {
-      const path = check(entry.fileName.replace(/\/$/, ""));
+      const path = validateVolumePath(entry.fileName.replace(/\/$/, ""));
       const directory = entry.fileName.endsWith("/");
       const mode = entry.externalFileAttributes >>> 28;
       if (

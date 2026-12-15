@@ -17,15 +17,15 @@ pageClass: api-reference api-detail
 
 ## 模块成员
 
-- [Mounts](./mounts)
+- [VolumeMounts](./volumemounts)
 - [Volume](./volume)
 - [VolumeCapabilities](./volumecapabilities)
-- [FileStat](./filestat)
+- [VolumeFileStat](./volumefilestat)
 - [MemoryVolume](./memoryvolume)
 - [DirectoryVolume](./directoryvolume)
 - [HttpVolume](./httpvolume)
-- [volumes.LIMIT](./volumes-limit)
-- [volumes.check](./volumes-check)
-- [volumes.digest](./volumes-digest)
+- [volumes.VOLUME_MAX_BYTES](./volumes-volume-max-bytes)
+- [volumes.validate_volume_path](./volumes-validate-volume-path)
+- [volumes.sha256_digest](./volumes-sha256-digest)
 
 <!-- /api -->

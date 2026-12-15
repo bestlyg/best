@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:OpenDALVolume -->
 
-类 · `from best_sandbox import OpenDALVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/opendal.py#L44)
+类 · `from best_sandbox import OpenDALVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/opendal.py#L51)
 
 **方法索引**　[`__init__`](#opendalvolume-init) · [`unlink`](#opendalvolume-unlink) · [`rename`](#opendalvolume-rename) · [`rmdir`](#opendalvolume-rmdir) · [`listdir`](#opendalvolume-listdir) · [`stat`](#opendalvolume-stat) · [`read`](#opendalvolume-read) · [`read_range`](#opendalvolume-read-range) · [`commit`](#opendalvolume-commit) · [`mkdir`](#opendalvolume-mkdir)
 
@@ -63,7 +63,7 @@ pageClass: api-reference api-detail
 
 | [`OpenDALVolume`](#opendalvolume) · `stat` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="opendalvolume-stat" data-path="stat" href="#opendalvolume-stat"><code>stat()</code></a><br><code class="api-type"><a href="./filestat.html">FileStat</a></code><br><small>async · 方法返回</small> | 查询文件字节长度和服务返回的 ETag。缺少 ETag 的文件无法条件覆盖。 |
+| <a class="api-member" id="opendalvolume-stat" data-path="stat" href="#opendalvolume-stat"><code>stat()</code></a><br><code class="api-type"><a href="./volumefilestat.html">VolumeFileStat</a></code><br><small>async · 方法返回</small> | 查询文件字节长度和服务返回的 ETag。缺少 ETag 的文件无法条件覆盖。 |
 | <a class="api-member" id="opendalvolume-stat-path" data-path="stat.path" href="#opendalvolume-stat-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
 
 ## `read`
@@ -72,7 +72,7 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="opendalvolume-read" data-path="read" href="#opendalvolume-read"><code>read()</code></a><br><code class="api-type">bytes</code><br><small>async · 方法返回</small> | 读取文件的完整字节内容。实现应在读取时限制大小。 |
 | <a class="api-member" id="opendalvolume-read-path" data-path="read.path" href="#opendalvolume-read-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
-| <a class="api-member" id="opendalvolume-read-max-bytes" data-path="read.max_bytes" href="#opendalvolume-read-max-bytes"><code>max_bytes</code></a><br><code class="api-type">int</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `LIMIT`</small> | 允许读取的最大字节数，默认 32 MiB。内容过大时读取失败，不返回截断数据。 |
+| <a class="api-member" id="opendalvolume-read-max-bytes" data-path="read.max_bytes" href="#opendalvolume-read-max-bytes"><code>max_bytes</code></a><br><code class="api-type">int</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `VOLUME_MAX_BYTES`</small> | 允许读取的最大字节数，默认 32 MiB。内容过大时读取失败，不返回截断数据。 |
 
 ## `read_range`
 
@@ -114,9 +114,9 @@ class OpenDALVolume(Volume):
 
     async def listdir(self, path: str) -> list[str]: ...
 
-    async def stat(self, path: str) -> FileStat: ...
+    async def stat(self, path: str) -> VolumeFileStat: ...
 
-    async def read(self, path: str, *, max_bytes: int = LIMIT) -> bytes: ...
+    async def read(self, path: str, *, max_bytes: int = VOLUME_MAX_BYTES) -> bytes: ...
 
     async def read_range(self, path: str, offset: int, length: int) -> bytes: ...
 

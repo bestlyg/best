@@ -22,29 +22,29 @@ import {
   type Snapshot,
 } from "./vfs.mjs";
 import {
-  type Tree,
+  type RunnerFileTree,
   type SandboxIdentity,
-  type Execution,
+  type BackendExecution,
   type SessionScope,
   type Command,
-  type Services,
+  type SandboxServices,
   type SandboxBackend,
   type SandboxResult,
-  id,
-  valid,
+  createSandboxId,
+  validateSandboxId,
   SandboxStorage,
 } from "./contracts.mjs";
 import {
-  limit,
+  VOLUME_MAX_BYTES,
   MemoryVolume,
-  MissingFile,
-  type Mounts,
+  VolumeFileNotFoundError,
+  type VolumeMounts,
   Volume,
   VolumeCapabilities,
 } from "./volumes.mjs";
 import { DirectoryVolume } from "./directory.mjs";
 import { localBackend } from "./backends.mjs";
-import { type Policy, SandboxPermissions } from "./policy.mjs";
+import { type SandboxPolicy, SandboxPermissions } from "./policy.mjs";
 
 const sharedOptions = [
   "env",
@@ -54,41 +54,43 @@ const sharedOptions = [
   "services",
   "permissions",
 ] as const;
-type Shared<T extends Services> = {
+type SharedSandboxOptions<T extends SandboxServices> = {
   /** Explicit, script-readable variables. Never pass host credentials. */
   env?: Readonly<Record<string, string>>;
   /** Bind shared inputs at creation and a private /workspace at spawn. */
-  mounts?: Mounts;
+  mounts?: VolumeMounts;
   vfs?: VirtualFileSystem;
   commands?: Command[];
   // Preserve inferred service names and input types while contextually typing scope.
-  services?: T & Services;
-  permissions?: Policy;
+  services?: T & SandboxServices;
+  permissions?: SandboxPolicy;
 };
 /** Trusted identity, shared mounts and instrumentation for one isolation key. */
-export type SandboxOptions<T extends Services = Services> = Shared<T> & {
-  /** Ordered SDK entry points. Defaults to Bash and TypeScript. */
-  runtimes?: readonly (
-    RuntimeKind | BashRuntime | PythonRuntime | NodeRuntime
-  )[];
-  backend?: SandboxBackend;
-  identity?: SandboxIdentity | string;
-  plugins?: readonly SandboxPlugin[];
-};
+export type SandboxOptions<T extends SandboxServices = SandboxServices> =
+  SharedSandboxOptions<T> & {
+    /** Ordered SDK entry points. Defaults to Bash and TypeScript. */
+    runtimes?: readonly (
+      RuntimeKind | BashRuntime | PythonRuntime | NodeRuntime
+    )[];
+    backend?: SandboxBackend;
+    identity?: SandboxIdentity | string;
+    plugins?: readonly SandboxPlugin[];
+  };
 /** Additional capabilities and restrictions scoped to a single execution session. */
-export type SpawnOptions<T extends Services = Services> = Shared<T> & {
-  /** Group storage across runs. Each spawn still opens a fresh handle and default workspace. */
-  sessionId?: string;
-  executionId?: string;
-  deferCompute?: boolean;
-};
+export type SandboxSpawnOptions<T extends SandboxServices = SandboxServices> =
+  SharedSandboxOptions<T> & {
+    /** Group storage across runs. Each spawn still opens a fresh handle and default workspace. */
+    sessionId?: string;
+    executionId?: string;
+    deferCompute?: boolean;
+  };
 /** A session-bound callback. The application controls its tool name, schema and output. */
 export type RuntimeExecutor = (
   code: string,
   context?: { callId?: string; signal?: AbortSignal },
 ) => Promise<SandboxResult>;
 
-type RunOptions = {
+type SandboxRunOptions = {
   /** Override session variables only for this call and its command callbacks. */
   env?: Readonly<Record<string, string>>;
   timeout?: number;
@@ -102,7 +104,7 @@ function commands(items: Command[]) {
   return map;
 }
 /** Own the backend and shared capabilities for one identity. Close after all sessions have ended. */
-export class Sandbox<T extends Services = Services> {
+export class Sandbox<T extends SandboxServices = SandboxServices> {
   readonly identity: Required<SandboxIdentity>;
   readonly env: Readonly<Record<string, string>>;
   readonly backend: SandboxBackend;
@@ -119,7 +121,7 @@ export class Sandbox<T extends Services = Services> {
     ]);
     this.plugins = preparePlugins(options.plugins);
     this.identity = resolveIdentity(
-      options.identity === undefined ? id() : options.identity,
+      options.identity === undefined ? createSandboxId() : options.identity,
     );
     this.runtimes = runtimeNames(options.runtimes);
     this.env = environment(options.env);
@@ -137,19 +139,24 @@ export class Sandbox<T extends Services = Services> {
     commands(options.commands ?? []);
   }
   /** Configure shared defaults without starting a worker or allocating a virtual machine. */
-  static create<T extends Services = {}>(options: SandboxOptions<T> = {}) {
+  static create<T extends SandboxServices = {}>(
+    options: SandboxOptions<T> = {},
+  ) {
     return new Sandbox<T>(options);
   }
   /** Open a private session with additional mounts and restrictions. Compute starts on the first command by default. */
-  async spawn<U extends Services = {}>(opts: SpawnOptions<U> = {}) {
+  async spawn<U extends SandboxServices = {}>(
+    opts: SandboxSpawnOptions<U> = {},
+  ) {
     checkOptions(opts, [
       ...sharedOptions,
       "sessionId",
       "executionId",
       "deferCompute",
     ]);
-    const { sessionId = id(), executionId = id() } = opts;
-    const sandboxId = id();
+    const { sessionId = createSandboxId(), executionId = createSandboxId() } =
+      opts;
+    const sandboxId = createSandboxId();
     const permissions = new SandboxPermissions(
       this.options.permissions,
     ).intersect(opts.permissions);
@@ -204,12 +211,12 @@ export class Sandbox<T extends Services = Services> {
 }
 
 /** A private workspace and a serial queue of executions. Host file and service calls can run independently. */
-export class SandboxSession<T extends Services = Services> {
+export class SandboxSession<T extends SandboxServices = SandboxServices> {
   readonly runtimes: readonly RuntimeKind[];
-  private handle?: Execution;
+  private handle?: BackendExecution;
   private closed = false;
   readonly vfs: VirtualFileSystem;
-  private readonly volumes: Mounts;
+  private readonly volumes: VolumeMounts;
   private live = new Set<string>();
   private jobs = new Map<string, AbortController>();
   private states = new Map<string, string>();
@@ -217,7 +224,7 @@ export class SandboxSession<T extends Services = Services> {
   constructor(
     readonly scope: SessionScope,
     private backend: SandboxBackend,
-    mounts: Mounts,
+    mounts: VolumeMounts,
     private handlers: Map<string, Command>,
     private services: T,
     private emit: (event: SandboxEvent) => void,
@@ -274,7 +281,7 @@ export class SandboxSession<T extends Services = Services> {
     return this.vfs.listDir(path);
   }
   /** Read a logical file as bytes, rejecting content above the supplied byte limit. */
-  async download(path: string, maxBytes = limit) {
+  async download(path: string, maxBytes = VOLUME_MAX_BYTES) {
     return this.vfs.download(path, maxBytes);
   }
   /** Decode a logical file as UTF-8. */
@@ -378,7 +385,8 @@ export class SandboxSession<T extends Services = Services> {
           const names = await this.listDir(path.slice(0, i)),
             name = path.slice(i + 1);
           if (names.includes(name + "/")) return { dir: true };
-          if (cache && !names.includes(name)) throw new MissingFile(path);
+          if (cache && !names.includes(name))
+            throw new VolumeFileNotFoundError(path);
         }
         const [v, p] = this.vfs.resolve(path, "read");
         // Share one bounded whole-file download across stat and chunked reads.
@@ -413,7 +421,11 @@ export class SandboxSession<T extends Services = Services> {
       case "truncate": {
         const old = await this.download(path);
         const offset = f.offset ?? f.size;
-        if (!Number.isSafeInteger(offset) || offset < 0 || offset > limit)
+        if (
+          !Number.isSafeInteger(offset) ||
+          offset < 0 ||
+          offset > VOLUME_MAX_BYTES
+        )
           throw Error("Invalid offset");
         const extra = Buffer.from(f.data ?? "", "base64");
         const buf = Buffer.alloc(
@@ -445,7 +457,7 @@ export class SandboxSession<T extends Services = Services> {
     entry?: string,
   ) {
     const snapshots = new Map<string, Snapshot>(),
-      trees: Record<string, Tree> = Object.create(null),
+      trees: Record<string, RunnerFileTree> = Object.create(null),
       writable: string[] = [];
     this.live.clear();
     const readOnlyLive =
@@ -489,7 +501,7 @@ export class SandboxSession<T extends Services = Services> {
           cache.set(entry, await this.download(entry));
         else if ((await v.stat(p)).isDir) throw Error("Expected a script file");
       } else if (snapshots.get(root.slice(1))?.tree[rel] == null)
-        throw new MissingFile(entry);
+        throw new VolumeFileNotFoundError(entry);
     }
     const h = await this.start(signal);
     signal.throwIfAborted();
@@ -532,7 +544,7 @@ export class SandboxSession<T extends Services = Services> {
       throw Error("Unknown or disabled runtime");
     if (
       !(timeout > 0 && timeout <= 3600) ||
-      !(maxOutputBytes > 0 && maxOutputBytes <= limit)
+      !(maxOutputBytes > 0 && maxOutputBytes <= VOLUME_MAX_BYTES)
     )
       throw Error("Invalid execution limits");
     return async (code, { callId, signal } = {}) => {
@@ -547,13 +559,16 @@ export class SandboxSession<T extends Services = Services> {
   async run(
     kind: RuntimeKind,
     code: string,
-    opts: RunOptions = {},
+    opts: SandboxRunOptions = {},
   ): Promise<SandboxResult> {
     return this.enqueue(kind, code, opts);
   }
 
   /** Run a mounted file with its real filename, selecting an enabled runtime by extension. */
-  async runFile(path: string, opts: RunOptions = {}): Promise<SandboxResult> {
+  async runFile(
+    path: string,
+    opts: SandboxRunOptions = {},
+  ): Promise<SandboxResult> {
     this.vfs.resolve(path, "read");
     const ext = path.slice(path.lastIndexOf("."));
     const kind = [".sh", ".bash"].includes(ext)
@@ -572,14 +587,18 @@ export class SandboxSession<T extends Services = Services> {
   private async enqueue(
     kind: RuntimeKind,
     code: string,
-    opts: RunOptions,
+    opts: SandboxRunOptions,
     entry?: string,
   ): Promise<SandboxResult> {
     this.ensure();
     if (!this.runtimes.includes(kind))
       throw Error("Unknown or disabled runtime");
-    const { callId = id(), timeout = 30, maxOutputBytes = 1048576 } = opts;
-    valid(callId);
+    const {
+      callId = createSandboxId(),
+      timeout = 30,
+      maxOutputBytes = 1048576,
+    } = opts;
+    validateSandboxId(callId);
     const scope =
       opts.env === undefined
         ? this.scope
@@ -590,7 +609,7 @@ export class SandboxSession<T extends Services = Services> {
     if (
       this.states.has(callId) ||
       !(timeout > 0 && timeout <= 3600) ||
-      !(maxOutputBytes > 0 && maxOutputBytes <= limit)
+      !(maxOutputBytes > 0 && maxOutputBytes <= VOLUME_MAX_BYTES)
     )
       throw Error("Invalid call or limits");
     const ac = new AbortController();
@@ -647,19 +666,19 @@ export class SandboxSession<T extends Services = Services> {
     });
   }
   /** Run Bash with a timeout in seconds. Inspect the returned exit status even when the call resolves. */
-  bash(code: string, opts: RunOptions = {}) {
+  bash(code: string, opts: SandboxRunOptions = {}) {
     return this.run("bash", code, opts);
   }
   /** Run a fresh Python interpreter. Files persist across commands in this session, interpreter globals do not. */
-  python(code: string, opts: RunOptions = {}) {
+  python(code: string, opts: SandboxRunOptions = {}) {
     return this.run("python", code, opts);
   }
   /** Execute an ES module using Node's TypeScript type stripping. This does not type-check. */
-  ts(code: string, opts: RunOptions = {}) {
+  ts(code: string, opts: SandboxRunOptions = {}) {
     return this.run("ts", code, opts);
   }
   /** Run a fresh Node.js ES module. Enable js in Sandbox.create before use. */
-  js(code: string, opts: RunOptions = {}) {
+  js(code: string, opts: SandboxRunOptions = {}) {
     return this.run("js", code, opts);
   }
   /** Request cancellation by call ID. Return false when that call is no longer pending. */

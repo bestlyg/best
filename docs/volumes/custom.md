@@ -29,15 +29,15 @@ async with box.spawn(mounts=mounts) as s:
     print(await s.read_file("/planning/plan.txt"))
 ```
 ```ts [TypeScript]
-import { MissingFile, Volume } from "best-sandbox"
+import { Volume, VolumeFileNotFoundError, type VolumeReadOptions } from "best-sandbox"
 
 class PlanVolume extends Volume {
   async listDir(path: string) {
-    if (path) throw new MissingFile(path)
+    if (path) throw new VolumeFileNotFoundError(path)
     return ["plan.txt"]
   }
-  async read(path: string, { maxBytes }: { maxBytes: number }) {
-    if (path !== "plan.txt") throw new MissingFile(path)
+  async read(path: string, { maxBytes }: VolumeReadOptions) {
+    if (path !== "plan.txt") throw new VolumeFileNotFoundError(path)
     const data = new TextEncoder().encode("42")
     if (data.length > maxBytes) throw Error("File exceeds limit")
     return data
@@ -53,12 +53,12 @@ try {
 
 ## 处理路径和缺失文件
 
-卷收到相对路径，根目录是空字符串。`listdir` / `listDir` 每次只返回一层目录，目录名带尾斜线。不存在的文件用 `FileNotFoundError` 或 `MissingFile`，访问拒绝应单独抛错。把访问拒绝当作缺失可能使上层误判为新建操作。
+卷收到相对路径，根目录是空字符串。`listdir` / `listDir` 每次只返回一层目录，目录名带尾斜线。不存在的文件用 `FileNotFoundError` 或 `VolumeFileNotFoundError`，访问拒绝应单独抛错。把访问拒绝当作缺失可能使上层误判为新建操作。
 
 ## 支持带版本的更新
 
 1. 明确设置 `write`、`create` 等[能力](./capabilities)。`stat` 返回内容对应的稳定版本和字节长度。
-2. Python 实现 `commit(path, content, *, version)`，Node 实现 `commit(path, content, { version })`。缺省版本值 `None` / `null` 代表只允许创建。
+2. Python 实现 `commit(path, content, *, version)`，Node 实现 `commit(path, content, { version })`。TypeScript 用 [VolumeCommitOptions](../api/typescript/volumecommitoptions) 声明提交条件。显式传入 `None` / `null` 代表只允许创建。
 3. 在数据源端原子比较版本并写入。例如用条件更新同时匹配资源 ID 和旧版本，零行更新视为冲突。写入成功后返回新版本字符串。
 4. 大文件另行覆盖 `read_range` / `readRange`，按偏移和长度返回字节。默认实现会先下载完整内容。
 
