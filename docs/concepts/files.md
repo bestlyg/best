@@ -28,7 +28,7 @@ console.log(new TextDecoder().decode(bytes), await s.listDir("/workspace/out"))
 ## 选择文本或字节接口
 
 - `read_file` / `readFile` 和 `write_file` / `writeFile` 使用 UTF-8。读取图片、压缩包和其他二进制内容时使用 `download`，写入使用 `upload`，数据分别为 Python `bytes` 和 TypeScript `Uint8Array`。
-- 下载上限超出时会失败。单个上传最大 32 MiB。`exclusive` 要求目标尚不存在，适合首次生成报告。
+- 下载上限超出时会失败。单个上传最大 64 MiB。`exclusive` 要求目标尚不存在，适合首次生成报告。
 - `rename` 只能在同一挂载下操作。跨卷搬运需要先复制并核对目标，再按权限决定是否移除源文件。
 - `remove(path)` 移除文件。移除空目录时 Python 传 `directory=True`，Node 传第二个参数 `true`。
 

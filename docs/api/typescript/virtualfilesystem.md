@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:VirtualFileSystem -->
 
-类 · `import { VirtualFileSystem } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/vfs.mts#L66)
+类 · `import { VirtualFileSystem } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/vfs.mts#L67)
 
 **方法索引**　[`constructor`](#virtualfilesystem-constructor) · [`mount`](#virtualfilesystem-mount) · [`listDir`](#virtualfilesystem-listdir) · [`download`](#virtualfilesystem-download) · [`readFile`](#virtualfilesystem-readfile) · [`upload`](#virtualfilesystem-upload) · [`writeFile`](#virtualfilesystem-writefile) · [`mkdir`](#virtualfilesystem-mkdir) · [`remove`](#virtualfilesystem-remove) · [`rename`](#virtualfilesystem-rename) · [`snapshot`](#virtualfilesystem-snapshot) · [`restore`](#virtualfilesystem-restore)
 
@@ -44,7 +44,7 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="virtualfilesystem-download" data-path="download" href="#virtualfilesystem-download"><code>download()</code></a><br><code class="api-type">Promise&lt;Uint8Array&lt;ArrayBufferLike&gt;&gt;</code><br><small>方法返回</small> | 读取文件的原始字节。二进制文件使用此方法。 |
 | <a class="api-member" id="virtualfilesystem-download-path" data-path="download.path" href="#virtualfilesystem-download-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 含挂载名的逻辑绝对路径，例如 /workspace/report.txt。不能包含空段、点段或反斜线。 |
-| <a class="api-member" id="virtualfilesystem-download-maxbytes" data-path="download.maxBytes" href="#virtualfilesystem-download-maxbytes"><code>maxBytes</code></a><br><code class="api-type">number</code><br><small>参数 · 可选 · 默认 `VOLUME_MAX_BYTES`</small> | 允许读取的最大字节数，默认 32 MiB。内容过大时读取失败，不返回截断数据。 |
+| <a class="api-member" id="virtualfilesystem-download-maxbytes" data-path="download.maxBytes" href="#virtualfilesystem-download-maxbytes"><code>maxBytes</code></a><br><code class="api-type">number</code><br><small>参数 · 可选 · 默认 `VOLUME_MAX_BYTES`</small> | 允许读取的最大字节数，默认 64 MiB。内容过大时读取失败，不返回截断数据。 |
 
 ## `readFile`
 
@@ -59,7 +59,7 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="virtualfilesystem-upload" data-path="upload" href="#virtualfilesystem-upload"><code>upload()</code></a><br><code class="api-type">Promise&lt;string&gt;</code><br><small>方法返回</small> | 写入字节，返回卷产生的新版本标识。覆盖前先检查文件版本。 |
 | <a class="api-member" id="virtualfilesystem-upload-path" data-path="upload.path" href="#virtualfilesystem-upload-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 含挂载名的逻辑绝对路径，例如 /workspace/report.txt。不能包含空段、点段或反斜线。 |
-| <a class="api-member" id="virtualfilesystem-upload-data" data-path="upload.data" href="#virtualfilesystem-upload-data"><code>data</code></a><br><code class="api-type">Uint8Array</code><br><small>参数 · 必填</small> | 要保存的二进制内容，最大 32 MiB。 |
+| <a class="api-member" id="virtualfilesystem-upload-data" data-path="upload.data" href="#virtualfilesystem-upload-data"><code>data</code></a><br><code class="api-type">Uint8Array</code><br><small>参数 · 必填</small> | 要保存的二进制内容，最大 64 MiB。 |
 | <a class="api-member" id="virtualfilesystem-upload-exclusive" data-path="upload.exclusive" href="#virtualfilesystem-upload-exclusive"><code>exclusive</code></a><br><code class="api-type">boolean &#124; undefined</code><br><small>参数 · 选项对象内 · 可选 · 默认 `false`</small> | 默认允许覆盖已有文件并校验版本。设为真时只允许新建，目标已存在会失败。 |
 
 ## `writeFile`

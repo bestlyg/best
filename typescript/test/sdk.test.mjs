@@ -350,7 +350,7 @@ for (const cube of [true, false])
                     assert.equal(frame.backend, "linux");
                     assert.deepEqual(
                       [frame.protocol, frame.kind],
-                      [5, received.length ? "js" : "bash"],
+                      [6, received.length ? "js" : "bash"],
                     );
                     received.push(frame.env);
                   },

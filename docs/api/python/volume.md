@@ -34,7 +34,7 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="volume-read" data-path="read" href="#volume-read"><code>read()</code></a><br><code class="api-type">bytes</code><br><small>async · 方法返回</small> | 读取文件的完整字节内容。实现应在读取时限制大小。 |
 | <a class="api-member" id="volume-read-path" data-path="read.path" href="#volume-read-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
-| <a class="api-member" id="volume-read-max-bytes" data-path="read.max_bytes" href="#volume-read-max-bytes"><code>max_bytes</code></a><br><code class="api-type">int</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `VOLUME_MAX_BYTES`</small> | 允许读取的最大字节数，默认 32 MiB。内容过大时读取失败，不返回截断数据。 |
+| <a class="api-member" id="volume-read-max-bytes" data-path="read.max_bytes" href="#volume-read-max-bytes"><code>max_bytes</code></a><br><code class="api-type">int</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `VOLUME_MAX_BYTES`</small> | 允许读取的最大字节数，默认 64 MiB。内容过大时读取失败，不返回截断数据。 |
 
 ## `stat`
 

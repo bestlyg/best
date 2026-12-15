@@ -291,7 +291,7 @@ async def test_cloud_protocol(cube):
         async def send_stdin(self, data):
             frame = json.loads(data)
             assert frame["backend"] == "linux"
-            assert frame["protocol"] == 5
+            assert frame["protocol"] == 6
             assert frame["kind"] == ("js" if received else "bash")
             received.append(frame["env"])
 

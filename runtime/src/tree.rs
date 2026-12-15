@@ -92,15 +92,29 @@ pub fn stage(root: &Path, tree: &Tree) -> Result<()> {
 }
 
 pub fn collect(root: &Path) -> Result<Tree> {
+    walk(root, 4096, LIMIT as u64, LIMIT as u64, |_, file, size| {
+        let mut buf = Vec::new();
+        file.take(size + 1).read_to_end(&mut buf)?;
+        ensure!(buf.len() as u64 == size, "File size changed");
+        Ok(BASE64.encode(buf))
+    })
+}
+pub fn walk(
+    root: &Path,
+    count: usize,
+    mut budget: u64,
+    limit: u64,
+    mut encode: impl FnMut(&str, fs::File, u64) -> Result<String>,
+) -> Result<Tree> {
     #[cfg(windows)]
     crate::windows::no_reparse(root)?;
     ensure!(root.symlink_metadata()?.is_dir(), "Mount root was replaced");
     let mut tree = Tree::new();
     let mut pending = vec![root.to_owned()];
-    let mut budget = LIMIT;
+
     while let Some(dir) = pending.pop() {
         for entry in fs::read_dir(dir)? {
-            ensure!(tree.len() < 4096, "Too many files");
+            ensure!(tree.len() < count, "Too many files");
             let entry = entry?;
             let path = entry.path();
             #[cfg(windows)]
@@ -133,12 +147,13 @@ pub fn collect(root: &Path) -> Result<Tree> {
                     use std::os::unix::fs::MetadataExt;
                     ensure!(info.nlink() == 1, "Hard links are not supported");
                 }
-                let mut buf = Vec::new();
-                file.take(budget as u64 + 1).read_to_end(&mut buf)?;
+                let size = info.len();
+                ensure!(size <= limit, "File exceeds limit");
                 budget = budget
-                    .checked_sub(buf.len())
-                    .context("Workspace exceeds 32 MiB")?;
-                tree.insert(key, Some(BASE64.encode(buf)));
+                    .checked_sub(size)
+                    .context("Workspace exceeds limit")?;
+                let data = encode(&key, file, size)?;
+                tree.insert(key, Some(data));
             }
         }
     }

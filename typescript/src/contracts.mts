@@ -167,11 +167,14 @@ export type SandboxServices = Record<
   string,
   (scope: SessionScope, input: any) => any
 >;
-/** Staged volume entries keyed by relative path, with base64 file contents or null for directories. */
+/** Staged volume entries keyed by relative path, with Base64, incremental size-digest keys or null for directories. */
 export type RunnerFileTree = Record<string, string | null>;
 /** A single Runner protocol for inline source and mounted scripts. */
 export type RunnerFrame = {
-  protocol: 5;
+  protocol: 6;
+  workspaceCache?: string;
+  collectOnFailure?: boolean;
+  purgeCache?: boolean;
   kind: RuntimeKind;
   entry?: string;
   /** Explicit guest overrides. Missing means no additional variables. */
@@ -188,6 +191,7 @@ export type RunnerFrame = {
 /** A successful staged update returns a complete tree for each changed mount. */
 export type RunnerReply = Required<CommandResult> & {
   timedOut?: boolean;
+  outputLimited?: boolean;
   trees?: Record<string, RunnerFileTree>;
 };
 /** Handle a Runner callback for a host command or live volume operation. */

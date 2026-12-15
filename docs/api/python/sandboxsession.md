@@ -11,9 +11,9 @@ pageClass: api-reference api-detail
 
 <!-- api:SandboxSession -->
 
-类 · `from best_sandbox import SandboxSession` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L427)
+类 · `from best_sandbox import SandboxSession` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L440)
 
-**方法索引**　[`__init__`](#sandboxsession-init) · [`inspect`](#sandboxsession-inspect) · [`listdir`](#sandboxsession-listdir) · [`download`](#sandboxsession-download) · [`read_file`](#sandboxsession-read-file) · [`upload`](#sandboxsession-upload) · [`write_file`](#sandboxsession-write-file) · [`mkdir`](#sandboxsession-mkdir) · [`remove`](#sandboxsession-remove) · [`rename`](#sandboxsession-rename) · [`archive`](#sandboxsession-archive) · [`snapshot`](#sandboxsession-snapshot) · [`restore`](#sandboxsession-restore) · [`call`](#sandboxsession-call) · [`bind_runtime`](#sandboxsession-bind-runtime) · [`run`](#sandboxsession-run) · [`run_file`](#sandboxsession-run-file) · [`bash`](#sandboxsession-bash) · [`python`](#sandboxsession-python) · [`ts`](#sandboxsession-ts) · [`js`](#sandboxsession-js) · [`cancel`](#sandboxsession-cancel) · [`close`](#sandboxsession-close)
+**方法索引**　[`__init__`](#sandboxsession-init) · [`inspect`](#sandboxsession-inspect) · [`listdir`](#sandboxsession-listdir) · [`download`](#sandboxsession-download) · [`read_file`](#sandboxsession-read-file) · [`upload`](#sandboxsession-upload) · [`write_file`](#sandboxsession-write-file) · [`mkdir`](#sandboxsession-mkdir) · [`remove`](#sandboxsession-remove) · [`rename`](#sandboxsession-rename) · [`archive`](#sandboxsession-archive) · [`snapshot`](#sandboxsession-snapshot) · [`restore`](#sandboxsession-restore) · [`call`](#sandboxsession-call) · [`commit`](#sandboxsession-commit) · [`discard`](#sandboxsession-discard) · [`bind_runtime`](#sandboxsession-bind-runtime) · [`run`](#sandboxsession-run) · [`run_file`](#sandboxsession-run-file) · [`bash`](#sandboxsession-bash) · [`python`](#sandboxsession-python) · [`ts`](#sandboxsession-ts) · [`js`](#sandboxsession-js) · [`cancel`](#sandboxsession-cancel) · [`close`](#sandboxsession-close)
 
 ## 成员与类型
 
@@ -63,7 +63,7 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="sandboxsession-download" data-path="download" href="#sandboxsession-download"><code>download()</code></a><br><code class="api-type">bytes</code><br><small>async · 方法返回 · 调用约定</small> | 读取文件的原始字节。二进制文件使用此方法。 |
 | <a class="api-member" id="sandboxsession-download-path" data-path="download.path" href="#sandboxsession-download-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 调用约定</small> | 含挂载名的逻辑绝对路径，例如 /workspace/report.txt。不能包含空段、点段或反斜线。 |
-| <a class="api-member" id="sandboxsession-download-max-bytes" data-path="download.max_bytes" href="#sandboxsession-download-max-bytes"><code>max_bytes</code></a><br><code class="api-type">int</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `VOLUME_MAX_BYTES` · 调用约定</small> | 允许读取的最大字节数，默认 32 MiB。内容过大时读取失败，不返回截断数据。 |
+| <a class="api-member" id="sandboxsession-download-max-bytes" data-path="download.max_bytes" href="#sandboxsession-download-max-bytes"><code>max_bytes</code></a><br><code class="api-type">int</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `VOLUME_MAX_BYTES` · 调用约定</small> | 允许读取的最大字节数，默认 64 MiB。内容过大时读取失败，不返回截断数据。 |
 
 ## `read_file`
 
@@ -78,7 +78,7 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="sandboxsession-upload" data-path="upload" href="#sandboxsession-upload"><code>upload()</code></a><br><code class="api-type">str</code><br><small>async · 方法返回 · 调用约定</small> | 写入字节，返回卷产生的新版本标识。覆盖前先检查文件版本。 |
 | <a class="api-member" id="sandboxsession-upload-path" data-path="upload.path" href="#sandboxsession-upload-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 调用约定</small> | 含挂载名的逻辑绝对路径，例如 /workspace/report.txt。不能包含空段、点段或反斜线。 |
-| <a class="api-member" id="sandboxsession-upload-data" data-path="upload.data" href="#sandboxsession-upload-data"><code>data</code></a><br><code class="api-type">bytes</code><br><small>参数 · 必填 · 调用约定</small> | 要保存的二进制内容，最大 32 MiB。 |
+| <a class="api-member" id="sandboxsession-upload-data" data-path="upload.data" href="#sandboxsession-upload-data"><code>data</code></a><br><code class="api-type">bytes</code><br><small>参数 · 必填 · 调用约定</small> | 要保存的二进制内容，最大 64 MiB。 |
 | <a class="api-member" id="sandboxsession-upload-exclusive" data-path="upload.exclusive" href="#sandboxsession-upload-exclusive"><code>exclusive</code></a><br><code class="api-type">bool</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `False` · 调用约定</small> | 默认允许覆盖已有文件并校验版本。设为真时只允许新建，目标已存在会失败。 |
 
 ## `write_file`
@@ -141,6 +141,18 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandboxsession-call" data-path="call" href="#sandboxsession-call"><code>call()</code></a><br><code class="api-type">Any</code><br><small>async · 方法返回 · 调用约定</small> | 直接调用宿主注册的服务，可等待异步结果。不会为此启动计算实例。 |
 | <a class="api-member" id="sandboxsession-call-name" data-path="call.name" href="#sandboxsession-call-name"><code>name</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 调用约定</small> | 服务注册名，必须在会话服务表中存在。 |
 | <a class="api-member" id="sandboxsession-call-input" data-path="call.input" href="#sandboxsession-call-input"><code>input</code></a><br><code class="api-type">Any</code><br><small>参数 · 必填 · 调用约定</small> | 传给服务的业务参数。处理器的第一个参数由 SDK 注入会话作用域。 |
+
+## `commit`
+
+| [`SandboxSession`](#sandboxsession) · `commit` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="sandboxsession-commit" data-path="commit" href="#sandboxsession-commit"><code>commit()</code></a><br><code class="api-type">None</code><br><small>async · 方法返回</small> | 提交手动模式下待处理的暂存卷差异。版本冲突时拒绝覆盖。 |
+
+## `discard`
+
+| [`SandboxSession`](#sandboxsession) · `discard` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="sandboxsession-discard" data-path="discard" href="#sandboxsession-discard"><code>discard()</code></a><br><code class="api-type">None</code><br><small>async · 方法返回</small> | 放弃待处理的暂存卷差异，保留宿主当前的文件。 |
 
 ## `bind_runtime`
 
@@ -299,6 +311,14 @@ class SandboxSession:
 
     async def call(self, name, input):
         """Invoke a trusted host service without booting compute or registering a shell command."""
+        ...
+
+    async def commit(self) -> None:
+        """Apply pending staged changes after checking the original versions."""
+        ...
+
+    async def discard(self) -> None:
+        """Drop a pending staged result without writing any files."""
         ...
 
     def bind_runtime(

@@ -12,6 +12,7 @@ import {
   dispatch,
   preparePlugins,
 } from "./plugins.mjs";
+import { Transfer } from "./workspace.mjs";
 import { checkOptions } from "./options.mjs";
 import { environment } from "./environment.mjs";
 import { resolveIdentity } from "./identity.mjs";
@@ -72,6 +73,8 @@ export type SandboxOptions<T extends SandboxServices = SandboxServices> =
     runtimes?: readonly (
       RuntimeKind | BashRuntime | PythonRuntime | NodeRuntime
     )[];
+    workspaceMode?: "sync" | "incremental";
+    workspaceCommit?: "success" | "completed" | "manual";
     backend?: SandboxBackend;
     identity?: SandboxIdentity | string;
     plugins?: readonly SandboxPlugin[];
@@ -123,6 +126,8 @@ export class Sandbox<T extends SandboxServices = SandboxServices> {
       "backend",
       "identity",
       "plugins",
+      "workspaceMode",
+      "workspaceCommit",
     ]);
     this.plugins = preparePlugins(options.plugins);
     this.identity = resolveIdentity(
@@ -131,6 +136,18 @@ export class Sandbox<T extends SandboxServices = SandboxServices> {
     this.runtimes = runtimeNames(options.runtimes);
     this.env = environment(options.env);
     this.backend = options.backend ?? localBackend();
+    if (
+      (options.workspaceMode !== undefined &&
+        !["sync", "incremental"].includes(options.workspaceMode)) ||
+      (options.workspaceCommit !== undefined &&
+        !["success", "completed", "manual"].includes(options.workspaceCommit))
+    )
+      throw Error("Invalid workspace options");
+    if (
+      options.workspaceMode === "incremental" &&
+      this.backend.name === "agentenv"
+    )
+      throw Error("AgentEnv cannot stream workspace blocks");
     const mounts = mergeMounts(options.vfs?.bindings(), options.mounts);
     if (Object.hasOwn(mounts, "/workspace"))
       throw Error("Workspace must belong to a session");
@@ -186,6 +203,8 @@ export class Sandbox<T extends SandboxServices = SandboxServices> {
       { ...this.options.services, ...opts.services } as T & U,
       emit,
       this.runtimes,
+      this.options.workspaceMode,
+      this.options.workspaceCommit,
     );
     this.active.set(sandboxId, session);
     emit({ op: "session.open", sandboxId, backend: this.backend.name });
@@ -219,6 +238,8 @@ export class Sandbox<T extends SandboxServices = SandboxServices> {
 export class SandboxSession<T extends SandboxServices = SandboxServices> {
   readonly runtimes: readonly RuntimeKind[];
   private handle?: BackendExecution;
+  private token?: string;
+  private pending?: () => Promise<void>;
   private closed = false;
   readonly vfs: VirtualFileSystem;
   private readonly volumes: VolumeMounts;
@@ -234,8 +255,11 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
     private services: T,
     private emit: (event: SandboxEvent) => void,
     runtimes?: readonly RuntimeKind[],
+    workspaceMode: "sync" | "incremental" = "sync",
+    private workspaceCommit: "success" | "completed" | "manual" = "success",
   ) {
     this.runtimes = runtimeNames(runtimes);
+    if (workspaceMode === "incremental") this.token = createSandboxId();
     this.vfs = new VirtualFileSystem(mounts, scope.permissions);
     if (!Object.hasOwn(mounts, "/workspace"))
       this.vfs.mount(
@@ -451,6 +475,22 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
         throw Error("Unknown volume operation");
     }
   }
+  /** Apply pending staged changes after checking the original versions. */
+  commit() {
+    return this.serialize(async () => {
+      this.ensure();
+      if (!this.pending) throw Error("No pending changes");
+      await this.pending();
+      this.pending = undefined;
+    });
+  }
+  /** Drop a pending staged result without writing any files. */
+  discard() {
+    return this.serialize(async () => {
+      this.ensure();
+      this.pending = undefined;
+    });
+  }
   /** Keep private workspaces staged. Serve eligible service volumes on demand. */
   private async execute(
     kind: RuntimeKind,
@@ -461,6 +501,8 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
     signal: AbortSignal,
     entry?: string,
   ) {
+    if (this.pending) throw Error("Commit or discard pending changes first");
+    const transfer = this.token ? new Transfer(this.vfs) : undefined;
     const snapshots = new Map<string, Snapshot>(),
       trees: Record<string, RunnerFileTree> = Object.create(null),
       writable: string[] = [];
@@ -488,7 +530,10 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
         this.live.add(root);
         trees[name] = {};
       } else {
-        const snap = await this.vfs.stage(root);
+        const snap = await this.vfs.stage(
+          root,
+          name === "workspace" ? transfer : undefined,
+        );
         snapshots.set(name, snap);
         trees[name] = { ...snap.tree };
       }
@@ -510,9 +555,15 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
     }
     const h = await this.start(signal);
     signal.throwIfAborted();
-    const { trees: updates, ...result } = await h.run(
+    const {
+      trees: updates,
+      outputLimited,
+      ...result
+    } = await h.run(
       {
-        protocol: 5,
+        protocol: 6,
+        ...(this.token ? { workspaceCache: this.token } : {}),
+        collectOnFailure: this.workspaceCommit !== "success",
         kind,
         ...(entry === undefined ? {} : { entry }),
         env: scope.env,
@@ -528,12 +579,34 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
           ...this.scope.permissions.denyWrite,
         ],
       },
-      (f) => this.dispatch(f, scope, cache),
+      (f) =>
+        transfer && f.op === "workspace"
+          ? transfer.dispatch(f)
+          : this.dispatch(f, scope, cache),
       signal,
     );
     signal.throwIfAborted();
-    if (!result.exitCode)
-      await this.vfs.publish(updates ?? {}, snapshots, signal);
+    if (
+      (result.exitCode === 0 ||
+        (result.exitCode > 0 && this.workspaceCommit !== "success")) &&
+      (!result.timedOut ||
+        (this.workspaceCommit !== "success" &&
+          result.exitCode === 124 &&
+          updates)) &&
+      !outputLimited
+    ) {
+      if (transfer && writable.includes("workspace"))
+        transfer.verify(snapshots.get("workspace")!.tree, updates?.workspace!);
+      if (this.workspaceCommit === "manual")
+        this.pending = () =>
+          this.vfs.publish(
+            updates ?? {},
+            snapshots,
+            new AbortController().signal,
+            transfer,
+          );
+      else await this.vfs.publish(updates ?? {}, snapshots, signal, transfer);
+    }
     return result;
   }
   /** Bind one enabled runtime and host limits without creating tools or changing the agent. */
@@ -549,7 +622,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
       throw Error("Unknown or disabled runtime");
     if (
       !(timeout > 0 && timeout <= 3600) ||
-      !(maxOutputBytes > 0 && maxOutputBytes <= VOLUME_MAX_BYTES)
+      !(maxOutputBytes > 0 && maxOutputBytes <= 32 << 20)
     )
       throw Error("Invalid execution limits");
     return async (code, { callId, signal } = {}) => {
@@ -614,7 +687,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
     if (
       this.states.has(callId) ||
       !(timeout > 0 && timeout <= 3600) ||
-      !(maxOutputBytes > 0 && maxOutputBytes <= VOLUME_MAX_BYTES)
+      !(maxOutputBytes > 0 && maxOutputBytes <= 32 << 20)
     )
       throw Error("Invalid call or limits");
     const ac = new AbortController();
@@ -624,7 +697,10 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
     this.emit({ ...this.eventBase, op: "execution.start", callId, kind });
     return this.serialize(async () => {
       let status: ExecutionEndEvent["status"] = "failed";
-      const deadline = AbortSignal.timeout(Math.ceil(timeout * 1000));
+      const deadline = AbortSignal.timeout(
+        Math.ceil(timeout * 1000) +
+          (this.workspaceCommit !== "success" ? 10000 : 0),
+      );
       const signal = AbortSignal.any([
         ac.signal,
         deadline,
@@ -699,7 +775,32 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
     for (const c of this.jobs.values()) c.abort();
     try {
       await this.tail;
-      await this.handle?.close();
+      this.pending = undefined;
+      try {
+        if (this.token && this.handle)
+          await this.handle.run(
+            {
+              protocol: 6,
+              kind: "bash",
+              code: "",
+              timeout: 5,
+              maxOutput: 1,
+              commands: [],
+              trees: {},
+              writable: [],
+              live: [],
+              denyWrite: [],
+              workspaceCache: this.token,
+              purgeCache: true,
+            },
+            async () => {
+              throw Error("Unexpected callback");
+            },
+            AbortSignal.timeout(10000),
+          );
+      } finally {
+        await this.handle?.close();
+      }
     } finally {
       this.emit({ ...this.eventBase, op: "session.close" });
     }

@@ -1,5 +1,5 @@
 /** Default byte limit for file transfers and staged volume snapshots. */
-export const VOLUME_MAX_BYTES = 32 * 1024 * 1024;
+export const VOLUME_MAX_BYTES = 64 * 1024 * 1024;
 /** Validate a nonempty, relative POSIX path within a volume. */
 export function validateVolumePath(path: string) {
   if (

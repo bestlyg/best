@@ -50,6 +50,14 @@ const shared = {
 };
 const createOptions = {
   ...shared,
+  workspaceMode: [
+    "Literal['sync','incremental']",
+    "私有工作区的传输方式。默认 sync 内联，incremental 用摘要和分块传输。",
+  ],
+  workspaceCommit: [
+    "Literal['success','completed','manual']",
+    "暂存卷提交策略。默认 success，completed 接受完整的非零退出结果，manual 由宿主决定。",
+  ],
   identity,
   runtimes,
   backend,
@@ -135,7 +143,7 @@ const filePath = [
 ];
 const fileLimit = [
   "int",
-  "允许读取的最大字节数，默认 32 MiB。内容过大时读取失败，不返回截断数据。",
+  "允许读取的最大字节数，默认 64 MiB。内容过大时读取失败，不返回截断数据。",
 ];
 const exclusive = [
   "bool",
@@ -216,10 +224,14 @@ const sandbox = {
     "在 await using 作用域结束时自动调用 close，先释放子会话。",
 };
 const session = {
+  commit: ["None", "提交手动模式下待处理的暂存卷差异。版本冲突时拒绝覆盖。"],
+  discard: ["None", "放弃待处理的暂存卷差异，保留宿主当前的文件。"],
   T: serviceType,
   ...ctor(
     "SandboxSession",
     {
+      workspaceMode: createOptions.workspaceMode,
+      workspaceCommit: createOptions.workspaceCommit,
       owner: ["Sandbox", "创建此句柄的 Sandbox，提供共享配置和后端。"],
       scope: [
         "SessionScope",
@@ -288,7 +300,7 @@ const session = {
   "readFile.path": filePath,
   upload: ["str", "写入字节，返回卷产生的新版本标识。覆盖前先检查文件版本。"],
   "upload.path": filePath,
-  "upload.data": ["bytes", "要保存的二进制内容，最大 32 MiB。"],
+  "upload.data": ["bytes", "要保存的二进制内容，最大 64 MiB。"],
   "upload.exclusive": exclusive,
   writeFile: ["str", "把文本编码为 UTF-8 并写入，返回文件的新版本标识。"],
   "writeFile.path": filePath,
@@ -709,7 +721,7 @@ const volume = {
 };
 const opts = "可通过 capabilities 指定允许的卷操作。省略时只允许读与列目录。";
 const maximum =
-  "32 MiB（33,554,432 字节）。用于内置文件读取、上传和同步快照等容量检查。";
+  "64 MiB（67,108,864 字节）。用于默认的单文件读取和上传上限。内联同步与 ZIP 另有总量限制。";
 const validate = {
   path: "要检查的相对 POSIX 路径。拒绝绝对路径、空路径段、点段、反斜线和控制字符。",
   return: "合法路径按原样返回。校验失败时抛出异常。",
@@ -1006,7 +1018,12 @@ Object.assign(common, {
       "键是卷内相对 POSIX 路径。值为 Base64 字符串时表示文件，null 表示目录，空字符串表示零字节文件。",
   },
   RunnerFrame: {
-    protocol: "SDK 和 Runner 使用的协议版本，固定为 5。",
+    workspaceCache:
+      "每次打开会话生成的独立缓存标识。指定时工作区树使用字节数和 SHA-256 摘要。",
+    purgeCache: "仅清理该会话的增量缓存，不启动脚本。",
+    collectOnFailure:
+      "收到完整非零退出结果时仍收集文件。输出超限与传输异常除外。",
+    protocol: "SDK 和 Runner 使用的协议版本，固定为 6。",
     kind: "选择 bash、python、js 或 ts。按文件执行时必须与文件后缀匹配。",
     env: "合并后的显式环境映射。省略时不额外注入变量。",
     code: "内联脚本的源码。按文件执行时传空字符串。",
@@ -1021,6 +1038,7 @@ Object.assign(common, {
     denyWrite: "禁止修改的逻辑路径及其子树。包括读拒绝和显式写拒绝两部分。",
   },
   RunnerReply: {
+    outputLimited: "执行因输出超限而终止，禁止提交暂存结果。",
     ...result,
     trees:
       "成功执行后按挂载名返回发生变化的完整文件树。缺项表示不更新该卷，空树可能删除其中的原有文件。",

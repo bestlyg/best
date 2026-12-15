@@ -505,12 +505,12 @@ pub fn execute(
     profile.grant(root, false, false)?;
     profile.grant(&view, false, false)?;
     profile.grant(&tmp, true, true)?;
-    for (name, data) in &frame.trees {
+    for name in frame.trees.keys() {
         if !frame.live.contains(name) {
             let path = view.join(name);
             fs::create_dir(&path)?;
             profile.grant(&path, frame.writable.contains(name), true)?;
-            tree::stage(&path, data)?;
+            frame.stage(name, &path)?;
         }
     }
     let mut mounts = Vec::new();
@@ -533,19 +533,12 @@ pub fn execute(
             stop,
         )?);
     }
-    let mut output = run(frame, root, &profile, command(frame)?, deadline, stop)?;
+    let output = run(frame, root, &profile, command(frame)?, deadline, stop)?;
     drop(projections);
     for mount in mounts.iter_mut().rev() {
         mount.close()?;
     }
-    let mut updates = BTreeMap::new();
-    if output["exitCode"] == 0 {
-        for name in frame.writable.difference(&frame.live) {
-            updates.insert(name, tree::collect(&view.join(name))?);
-        }
-    }
-    output["trees"] = serde_json::to_value(updates)?;
-    Ok(output)
+    frame.finish(&view, output)
 }
 
 #[cfg(test)]

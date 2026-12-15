@@ -7,7 +7,7 @@ import zipfile
 from collections.abc import Mapping
 from types import MappingProxyType
 
-from ._snapshot import unpack
+from ._snapshot import INLINE_LIMIT, unpack
 from .config import SandboxPermissions
 from .volumes import VOLUME_MAX_BYTES, Volume, VolumeMounts, validate_volume_path
 
@@ -200,7 +200,7 @@ class VirtualFileSystem:
             raise PermissionError("Cross-volume rename")
         await v.rename(p, q)
 
-    async def _tree(self, root):
+    async def _tree(self, root, transfer=None):
         """Stage the permitted view and remember the versions needed for write-back."""
         self._ensure()
         if root not in self._volumes:
@@ -213,17 +213,21 @@ class VirtualFileSystem:
         async def visit(path):
             nonlocal size
             for name in await self.listdir(path):
-                if len(tree) >= 4096:
+                if len(tree) >= (transfer.max_files if transfer else 4096):
                     raise ValueError("Too many entries")
                 full = path + "/" + name.removesuffix("/")
                 rel = full[len(root) + 1 :]
                 if name.endswith("/"):
                     tree[rel] = None
                     await visit(full)
+                elif transfer:
+                    tree[rel], version = await transfer.describe(rel)
+                    if v.capabilities.write:
+                        versions[rel] = version
                 else:
                     if v.capabilities.write:
                         versions[rel] = (await v.stat(rel)).version
-                    data = await self.download(full, max_bytes=VOLUME_MAX_BYTES - size)
+                    data = await self.download(full, max_bytes=INLINE_LIMIT - size)
                     size += len(data)
                     tree[rel] = base64.b64encode(data).decode()
 
@@ -243,7 +247,7 @@ class VirtualFileSystem:
                 )
         return buf.getvalue()
 
-    async def _publish(self, changes, original):
+    async def _publish(self, changes, original, transfer=None):
         """Validate the staged diff before writing. Each commit is independent and failures can leave partial changes."""
         pending = []
         for name, after in changes.items():
@@ -253,19 +257,27 @@ class VirtualFileSystem:
                 validate_volume_path(rel)
                 if rel in before and rel in after and before[rel] == after[rel]:
                     continue
-                if (
+                replacing = (
                     rel in before
                     and rel in after
                     and (before[rel] is None or after[rel] is None)
-                ):
-                    raise ValueError("Type change")
+                )
+                if replacing:
+                    remove = "rmdir" if before[rel] is None else "delete"
+                    v, p = self._resolve(root + "/" + rel, remove)
+                    if remove == "delete" and (
+                        not versions.get(rel)
+                        or (await v.stat(p)).version != versions[rel]
+                    ):
+                        raise FileExistsError("Version conflict")
+                    pending.append((remove, v, p, b"", None))
                 op = (
                     ("rmdir" if before[rel] is None else "delete")
                     if rel not in after
                     else (
                         "mkdir"
                         if after[rel] is None
-                        else ("write" if rel in before else "create")
+                        else ("write" if rel in before and not replacing else "create")
                     )
                 )
                 v, p = self._resolve(root + "/" + rel, op)
@@ -275,18 +287,24 @@ class VirtualFileSystem:
                 ):
                     raise FileExistsError("Version conflict")
                 data = (
-                    base64.b64decode(after[rel], validate=True)
+                    (
+                        bytes(transfer.received.get(rel, b""))
+                        if transfer and name == "workspace"
+                        else base64.b64decode(after[rel], validate=True)
+                    )
                     if op in ("write", "create")
                     else b""
                 )
                 self._ensure()
                 if len(data) > VOLUME_MAX_BYTES:
                     raise ValueError("File too large")
-                pending.append((op, v, p, data, versions.get(rel)))
+                pending.append(
+                    (op, v, p, data, None if replacing else versions.get(rel))
+                )
         for op, v, p, data, version in sorted(
             pending,
             key=lambda t: (
-                {"mkdir": 0, "rmdir": 3, "delete": 2}.get(t[0], 1),
+                {"delete": 0, "rmdir": 1, "mkdir": 2}.get(t[0], 3),
                 len(t[2]) * (-1 if t[0] == "rmdir" else 1),
             ),
         ):

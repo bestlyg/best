@@ -16,7 +16,7 @@ from hashlib import sha256
 from pathlib import Path, PurePosixPath
 from typing import TypeAlias
 
-VOLUME_MAX_BYTES = 32 * 1024 * 1024
+VOLUME_MAX_BYTES = 64 * 1024 * 1024
 
 
 def validate_volume_path(path: str) -> str:

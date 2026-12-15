@@ -17,7 +17,10 @@ pageClass: api-reference api-detail
 
 | [`RunnerFrame`](#runnerframe) · 成员与类型 | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="runnerframe-protocol" data-path="protocol" href="#runnerframe-protocol"><code>protocol</code></a><br><code class="api-type">5</code><br><small>字段 · 必填</small> | SDK 和 Runner 使用的协议版本，固定为 5。 |
+| <a class="api-member" id="runnerframe-protocol" data-path="protocol" href="#runnerframe-protocol"><code>protocol</code></a><br><code class="api-type">6</code><br><small>字段 · 必填</small> | SDK 和 Runner 使用的协议版本，固定为 6。 |
+| <a class="api-member" id="runnerframe-workspacecache" data-path="workspaceCache" href="#runnerframe-workspacecache"><code>workspaceCache</code></a><br><code class="api-type">string</code><br><small>字段 · 可选</small> | 每次打开会话生成的独立缓存标识。指定时工作区树使用字节数和 SHA-256 摘要。 |
+| <a class="api-member" id="runnerframe-collectonfailure" data-path="collectOnFailure" href="#runnerframe-collectonfailure"><code>collectOnFailure</code></a><br><code class="api-type">boolean</code><br><small>字段 · 可选</small> | 收到完整非零退出结果时仍收集文件。输出超限与传输异常除外。 |
+| <a class="api-member" id="runnerframe-purgecache" data-path="purgeCache" href="#runnerframe-purgecache"><code>purgeCache</code></a><br><code class="api-type">boolean</code><br><small>字段 · 可选</small> | 仅清理该会话的增量缓存，不启动脚本。 |
 | <a class="api-member" id="runnerframe-kind" data-path="kind" href="#runnerframe-kind"><code>kind</code></a><br><code class="api-type"><a href="./runtimekind.html">RuntimeKind</a></code><br><small>字段 · 必填</small> | 选择 bash、python、js 或 ts。按文件执行时必须与文件后缀匹配。 |
 | <a class="api-member" id="runnerframe-entry" data-path="entry" href="#runnerframe-entry"><code>entry</code></a><br><code class="api-type">string</code><br><small>字段 · 按文件执行时必填</small> | 按文件执行时指定脚本的逻辑绝对路径，必须在授权的挂载中可读。内联执行时省略。 |
 | <a class="api-member" id="runnerframe-env" data-path="env" href="#runnerframe-env"><code>env</code></a><br><code class="api-type">Readonly&lt;Record&lt;string, string&gt;&gt;</code><br><small>字段 · 可选</small> | 合并后的显式环境映射。省略时不额外注入变量。 |
@@ -35,7 +38,10 @@ pageClass: api-reference api-detail
 ```ts
 /** A single Runner protocol for inline source and mounted scripts. */
 export type RunnerFrame = {
-  protocol: 5;
+  protocol: 6;
+  workspaceCache?: string;
+  collectOnFailure?: boolean;
+  purgeCache?: boolean;
   kind: RuntimeKind;
   entry?: string;
   /** Explicit guest overrides. Missing means no additional variables. */

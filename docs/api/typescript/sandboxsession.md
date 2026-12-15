@@ -11,9 +11,9 @@ pageClass: api-reference api-detail
 
 <!-- api:SandboxSession -->
 
-类 · `import { SandboxSession } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L219)
+类 · `import { SandboxSession } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L238)
 
-**方法索引**　[`constructor`](#sandboxsession-constructor) · [`inspect`](#sandboxsession-inspect) · [`start`](#sandboxsession-start) · [`listDir`](#sandboxsession-listdir) · [`download`](#sandboxsession-download) · [`readFile`](#sandboxsession-readfile) · [`upload`](#sandboxsession-upload) · [`writeFile`](#sandboxsession-writefile) · [`mkdir`](#sandboxsession-mkdir) · [`remove`](#sandboxsession-remove) · [`rename`](#sandboxsession-rename) · [`archive`](#sandboxsession-archive) · [`snapshot`](#sandboxsession-snapshot) · [`restore`](#sandboxsession-restore) · [`call`](#sandboxsession-call) · [`bindRuntime`](#sandboxsession-bindruntime) · [`run`](#sandboxsession-run) · [`runFile`](#sandboxsession-runfile) · [`bash`](#sandboxsession-bash) · [`python`](#sandboxsession-python) · [`ts`](#sandboxsession-ts) · [`js`](#sandboxsession-js) · [`cancel`](#sandboxsession-cancel) · [`close`](#sandboxsession-close)
+**方法索引**　[`constructor`](#sandboxsession-constructor) · [`inspect`](#sandboxsession-inspect) · [`start`](#sandboxsession-start) · [`listDir`](#sandboxsession-listdir) · [`download`](#sandboxsession-download) · [`readFile`](#sandboxsession-readfile) · [`upload`](#sandboxsession-upload) · [`writeFile`](#sandboxsession-writefile) · [`mkdir`](#sandboxsession-mkdir) · [`remove`](#sandboxsession-remove) · [`rename`](#sandboxsession-rename) · [`archive`](#sandboxsession-archive) · [`snapshot`](#sandboxsession-snapshot) · [`restore`](#sandboxsession-restore) · [`call`](#sandboxsession-call) · [`commit`](#sandboxsession-commit) · [`discard`](#sandboxsession-discard) · [`bindRuntime`](#sandboxsession-bindruntime) · [`run`](#sandboxsession-run) · [`runFile`](#sandboxsession-runfile) · [`bash`](#sandboxsession-bash) · [`python`](#sandboxsession-python) · [`ts`](#sandboxsession-ts) · [`js`](#sandboxsession-js) · [`cancel`](#sandboxsession-cancel) · [`close`](#sandboxsession-close)
 
 ## 成员与类型
 
@@ -41,6 +41,8 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandboxsession-constructor-emit-event" data-path="constructor.emit.event" href="#sandboxsession-constructor-emit-event"><code>emit.<wbr>event</code></a><br><code class="api-type"><a href="./sandboxevent.html">SandboxEvent</a></code><br><small>参数 · 必填</small> | 本次生命周期事件，根据 op 区分各类元数据。 |
 | <a class="api-member" id="sandboxsession-constructor-emit-return" data-path="constructor.emit.return" href="#sandboxsession-constructor-emit-return"><code>emit.<wbr>return</code></a><br><code class="api-type">void</code><br><small>返回</small> | 同步发送，不读取回调返回值。 |
 | <a class="api-member" id="sandboxsession-constructor-runtimes" data-path="constructor.runtimes" href="#sandboxsession-constructor-runtimes"><code>runtimes</code></a><br><code class="api-type">readonly <a href="./runtimekind.html">RuntimeKind</a>&#91;&#93;</code><br><small>参数 · 可选</small> | 宿主允许的语言标识。省略时仅启用 Bash、TypeScript。 |
+| <a class="api-member" id="sandboxsession-constructor-workspacemode" data-path="constructor.workspaceMode" href="#sandboxsession-constructor-workspacemode"><code>workspaceMode</code></a><br><code class="api-type">"sync" &#124; "incremental"</code><br><small>参数 · 可选 · 默认 `"sync"`</small> | 私有工作区的传输方式。默认 sync 内联，incremental 用摘要和分块传输。 |
+| <a class="api-member" id="sandboxsession-constructor-workspacecommit" data-path="constructor.workspaceCommit" href="#sandboxsession-constructor-workspacecommit"><code>workspaceCommit</code></a><br><code class="api-type">"success" &#124; "completed" &#124; "manual"</code><br><small>参数 · 可选 · 默认 `"success"`</small> | 暂存卷提交策略。默认 success，completed 接受完整的非零退出结果，manual 由宿主决定。 |
 
 ## `inspect`
 
@@ -73,7 +75,7 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="sandboxsession-download" data-path="download" href="#sandboxsession-download"><code>download()</code></a><br><code class="api-type">Promise&lt;Uint8Array&lt;ArrayBufferLike&gt;&gt;</code><br><small>方法返回</small> | 读取文件的原始字节。二进制文件使用此方法。 |
 | <a class="api-member" id="sandboxsession-download-path" data-path="download.path" href="#sandboxsession-download-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 含挂载名的逻辑绝对路径，例如 /workspace/report.txt。不能包含空段、点段或反斜线。 |
-| <a class="api-member" id="sandboxsession-download-maxbytes" data-path="download.maxBytes" href="#sandboxsession-download-maxbytes"><code>maxBytes</code></a><br><code class="api-type">number</code><br><small>参数 · 可选 · 默认 `VOLUME_MAX_BYTES`</small> | 允许读取的最大字节数，默认 32 MiB。内容过大时读取失败，不返回截断数据。 |
+| <a class="api-member" id="sandboxsession-download-maxbytes" data-path="download.maxBytes" href="#sandboxsession-download-maxbytes"><code>maxBytes</code></a><br><code class="api-type">number</code><br><small>参数 · 可选 · 默认 `VOLUME_MAX_BYTES`</small> | 允许读取的最大字节数，默认 64 MiB。内容过大时读取失败，不返回截断数据。 |
 
 ## `readFile`
 
@@ -88,7 +90,7 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="sandboxsession-upload" data-path="upload" href="#sandboxsession-upload"><code>upload()</code></a><br><code class="api-type">Promise&lt;string&gt;</code><br><small>方法返回</small> | 写入字节，返回卷产生的新版本标识。覆盖前先检查文件版本。 |
 | <a class="api-member" id="sandboxsession-upload-path" data-path="upload.path" href="#sandboxsession-upload-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 含挂载名的逻辑绝对路径，例如 /workspace/report.txt。不能包含空段、点段或反斜线。 |
-| <a class="api-member" id="sandboxsession-upload-data" data-path="upload.data" href="#sandboxsession-upload-data"><code>data</code></a><br><code class="api-type">Uint8Array</code><br><small>参数 · 必填</small> | 要保存的二进制内容，最大 32 MiB。 |
+| <a class="api-member" id="sandboxsession-upload-data" data-path="upload.data" href="#sandboxsession-upload-data"><code>data</code></a><br><code class="api-type">Uint8Array</code><br><small>参数 · 必填</small> | 要保存的二进制内容，最大 64 MiB。 |
 | <a class="api-member" id="sandboxsession-upload-exclusive" data-path="upload.exclusive" href="#sandboxsession-upload-exclusive"><code>exclusive</code></a><br><code class="api-type">boolean &#124; undefined</code><br><small>参数 · 选项对象内 · 可选 · 默认 `false`</small> | 默认允许覆盖已有文件并校验版本。设为真时只允许新建，目标已存在会失败。 |
 
 ## `writeFile`
@@ -153,6 +155,18 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandboxsession-call-k" data-path="call.K" href="#sandboxsession-call-k"><code>K</code></a><br><code class="api-type">keyof T</code><br><small>泛型约束</small> | 从当前服务表中选出的键。它决定后续参数与返回值的类型。 |
 | <a class="api-member" id="sandboxsession-call-name" data-path="call.name" href="#sandboxsession-call-name"><code>name</code></a><br><code class="api-type">K</code><br><small>参数 · 必填</small> | 服务注册名，必须在会话服务表中存在。 |
 | <a class="api-member" id="sandboxsession-call-input" data-path="call.input" href="#sandboxsession-call-input"><code>input</code></a><br><code class="api-type">Parameters&lt;T&#91;K&#93;&gt;&#91;1&#93;</code><br><small>参数 · 必填</small> | 传给服务的业务参数。处理器的第一个参数由 SDK 注入会话作用域。 |
+
+## `commit`
+
+| [`SandboxSession`](#sandboxsession) · `commit` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="sandboxsession-commit" data-path="commit" href="#sandboxsession-commit"><code>commit()</code></a><br><code class="api-type">Promise&lt;void&gt;</code><br><small>方法返回</small> | 提交手动模式下待处理的暂存卷差异。版本冲突时拒绝覆盖。 |
+
+## `discard`
+
+| [`SandboxSession`](#sandboxsession) · `discard` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="sandboxsession-discard" data-path="discard" href="#sandboxsession-discard"><code>discard()</code></a><br><code class="api-type">Promise&lt;void&gt;</code><br><small>方法返回</small> | 放弃待处理的暂存卷差异，保留宿主当前的文件。 |
 
 ## `bindRuntime`
 
@@ -243,6 +257,8 @@ export declare class SandboxSession<
     services: T,
     emit: (event: SandboxEvent) => void,
     runtimes?: readonly RuntimeKind[],
+    workspaceMode?: "sync" | "incremental",
+    workspaceCommit?: "success" | "completed" | "manual",
   );
   get sandboxId(): string;
   get instanceId(): string | undefined;
@@ -303,6 +319,10 @@ export declare class SandboxSession<
     name: K,
     input: Parameters<T[K]>[1],
   ): Promise<Awaited<ReturnType<T[K]>>>;
+  /** Apply pending staged changes after checking the original versions. */
+  commit(): Promise<void>;
+  /** Drop a pending staged result without writing any files. */
+  discard(): Promise<void>;
   /** Bind one enabled runtime and host limits without creating tools or changing the agent. */
   bindRuntime(
     kind: RuntimeKind,

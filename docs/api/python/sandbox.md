@@ -15,7 +15,7 @@ pageClass: api-reference api-detail
 
 <!-- api:Sandbox -->
 
-类 · `from best_sandbox import Sandbox` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L288)
+类 · `from best_sandbox import Sandbox` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L289)
 
 **方法索引**　[`__init__`](#sandbox-init) · [`create`](#sandbox-create) · [`list`](#sandbox-list) · [`get`](#sandbox-get) · [`spawn`](#sandbox-spawn) · [`close`](#sandbox-close)
 
@@ -41,6 +41,8 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandbox-init-runtimes" data-path="__init__.runtimes" href="#sandbox-init-runtimes"><code>runtimes</code></a><br><code class="api-type">Sequence&#91;str &#124; <a href="./bashruntime.html">BashRuntime</a> &#124; <a href="./pythonruntime.html">PythonRuntime</a> &#124; <a href="./noderuntime.html">NodeRuntime</a>&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `('bash', 'python')`</small> | 按注册顺序列出脚本入口。Python 包默认 bash、python，Node 包默认 bash、ts。显式列表替换默认值，不能为空或重复。 |
 | <a class="api-member" id="sandbox-init-env" data-path="__init__.env" href="#sandbox-init-env"><code>env</code></a><br><code class="api-type">Mapping&#91;str, str&#93; &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 显式传给脚本的字符串映射。按键覆盖上一层，合并后上限 64 KiB。不要放入密钥。 |
 | <a class="api-member" id="sandbox-init-backend" data-path="__init__.backend" href="#sandbox-init-backend"><code>backend</code></a><br><code class="api-type"><a href="./sandboxbackend.html">SandboxBackend</a> &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None` · 调用约定</small> | 计算提供方。默认按平台选择，首次需要执行脚本时才打开句柄。 |
+| <a class="api-member" id="sandbox-init-workspace-mode" data-path="__init__.workspace_mode" href="#sandbox-init-workspace-mode"><code>workspace_mode</code></a><br><code class="api-type">Literal&#91;'sync', 'incremental'&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `'sync'`</small> | 私有工作区的传输方式。默认 sync 内联，incremental 用摘要和分块传输。 |
+| <a class="api-member" id="sandbox-init-workspace-commit" data-path="__init__.workspace_commit" href="#sandbox-init-workspace-commit"><code>workspace_commit</code></a><br><code class="api-type">Literal&#91;'success', 'completed', 'manual'&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `'success'`</small> | 暂存卷提交策略。默认 success，completed 接受完整的非零退出结果，manual 由宿主决定。 |
 | <a class="api-member" id="sandbox-init-mounts" data-path="__init__.mounts" href="#sandbox-init-mounts"><code>mounts</code></a><br><code class="api-type"><a href="./volumemounts.html">VolumeMounts</a> &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 从逻辑顶层路径到卷实例的映射。目标路径必须唯一，默认没有额外挂载。 |
 | <a class="api-member" id="sandbox-init-vfs" data-path="__init__.vfs" href="#sandbox-init-vfs"><code>vfs</code></a><br><code class="api-type"><a href="./virtualfilesystem.html">VirtualFileSystem</a> &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 复制宿主虚拟文件系统的挂载表和路径限制，卷对象继续共享。含 /workspace 的视图只能传给 spawn。 |
 | <a class="api-member" id="sandbox-init-commands" data-path="__init__.commands" href="#sandbox-init-commands"><code>commands</code></a><br><code class="api-type">Sequence&#91;<a href="./command.html">Command</a>&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `()` · 调用约定</small> | 允许脚本调用的宿主命令。默认空，重复名称会在注册时被拒绝。 |
@@ -61,6 +63,8 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandbox-create-plugins" data-path="create.plugins" href="#sandbox-create-plugins"><code>plugins</code></a><br><code class="api-type">Sequence&#91;<a href="./sandboxplugin.html">SandboxPlugin</a>&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `()`</small> | 按声明顺序接收所有会话的事件，默认空。每个插件先调用通用钩子，再调用相应的专用钩子。 |
 | <a class="api-member" id="sandbox-create-kwargs" data-path="create.&#42;&#42;kwargs" href="#sandbox-create-kwargs"><code>&#42;&#42;kwargs</code></a><br><code class="api-type">Any</code><br><small>透传 · 调用约定</small> | 转交给构造器的选项包括 backend、commands、services 和 permissions。 |
 | <a class="api-member" id="sandbox-create-backend" data-path="create.backend" href="#sandbox-create-backend"><code>backend</code></a><br><code class="api-type"><a href="./sandboxbackend.html">SandboxBackend</a> &#124; None</code><br><small>参数 · 关键字 · 可选 · 默认 `None` · 调用约定 · 转交 [`__init__`](./sandbox#sandbox-init)</small> | 计算提供方。默认按平台选择，首次需要执行脚本时才打开句柄。 |
+| <a class="api-member" id="sandbox-create-workspace-mode" data-path="create.workspace_mode" href="#sandbox-create-workspace-mode"><code>workspace_mode</code></a><br><code class="api-type">Literal&#91;'sync', 'incremental'&#93;</code><br><small>参数 · 关键字 · 可选 · 默认 `'sync'` · 转交 [`__init__`](./sandbox#sandbox-init)</small> | 私有工作区的传输方式。默认 sync 内联，incremental 用摘要和分块传输。 |
+| <a class="api-member" id="sandbox-create-workspace-commit" data-path="create.workspace_commit" href="#sandbox-create-workspace-commit"><code>workspace_commit</code></a><br><code class="api-type">Literal&#91;'success', 'completed', 'manual'&#93;</code><br><small>参数 · 关键字 · 可选 · 默认 `'success'` · 转交 [`__init__`](./sandbox#sandbox-init)</small> | 暂存卷提交策略。默认 success，completed 接受完整的非零退出结果，manual 由宿主决定。 |
 | <a class="api-member" id="sandbox-create-commands" data-path="create.commands" href="#sandbox-create-commands"><code>commands</code></a><br><code class="api-type">Sequence&#91;<a href="./command.html">Command</a>&#93;</code><br><small>参数 · 关键字 · 可选 · 默认 `()` · 调用约定 · 转交 [`__init__`](./sandbox#sandbox-init)</small> | 允许脚本调用的宿主命令。默认空，重复名称会在注册时被拒绝。 |
 | <a class="api-member" id="sandbox-create-services" data-path="create.services" href="#sandbox-create-services"><code>services</code></a><br><code class="api-type">Mapping&#91;str, Callable&#93; &#124; None</code><br><small>参数 · 关键字 · 可选 · 默认 `None` · 调用约定 · 转交 [`__init__`](./sandbox#sandbox-init)</small> | 按名注册宿主函数，仅能由会话的 call 调用。默认空。 |
 | <a class="api-member" id="sandbox-create-permissions" data-path="create.permissions" href="#sandbox-create-permissions"><code>permissions</code></a><br><code class="api-type"><a href="./sandboxpermissions.html">SandboxPermissions</a> &#124; None</code><br><small>参数 · 关键字 · 可选 · 默认 `None` · 调用约定 · 转交 [`__init__`](./sandbox#sandbox-init)</small> | 文件与网络限制，默认禁止联网。会话层的限制只能进一步收紧权限。 |
@@ -140,6 +144,8 @@ class Sandbox:
         ),
         env: Mapping[str, str] | None = None,
         backend=None,
+        workspace_mode: Literal["sync", "incremental"] = "sync",
+        workspace_commit: Literal["success", "completed", "manual"] = "success",
         mounts: VolumeMounts | None = None,
         vfs: VirtualFileSystem | None = None,
         commands=(),

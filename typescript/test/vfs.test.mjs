@@ -22,7 +22,7 @@ test("volume paths, content versions and sandbox identifiers", async () => {
   assert.throws(() => validateSandboxId(" "));
   const path = validateVolumePath("docs/a.txt");
   assert.throws(() => validateVolumePath("../a.txt"));
-  assert.equal(VOLUME_MAX_BYTES, 32 * 1024 * 1024);
+  assert.equal(VOLUME_MAX_BYTES, 64 * 1024 * 1024);
   const volume = new MemoryVolume({ [path]: "abc" });
   const data = await volume.read(path, { maxBytes: VOLUME_MAX_BYTES });
   const stat = await volume.stat(path);

@@ -22,7 +22,7 @@ pageClass: api-reference api-detail
 ## 定义与源码注释
 
 ```ts
-/** Staged volume entries keyed by relative path, with base64 file contents or null for directories. */
+/** Staged volume entries keyed by relative path, with Base64, incremental size-digest keys or null for directories. */
 export type RunnerFileTree = Record<string, string | null>;
 ```
 

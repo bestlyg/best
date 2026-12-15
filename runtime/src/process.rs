@@ -89,11 +89,14 @@ pub fn capture(
     drain(err, 1, tx);
     let mut buffers = [vec![], vec![]];
     let mut closed = 0;
+    let mut timeout = false;
+    let mut overflow = false;
     let status = loop {
         ensure!(!stop.load(Ordering::Relaxed), "Cancelled");
         let remaining = deadline.saturating_duration_since(Instant::now());
         if remaining.is_zero() {
             buffers[1] = b"Timeout".to_vec();
+            timeout = true;
             break 124;
         }
         let wait = remaining.min(Duration::from_millis(10));
@@ -112,6 +115,7 @@ pub fn capture(
                 }
                 if bytes.len() > limit {
                     buffers[1] = b"Output limit exceeded".to_vec();
+                    overflow = true;
                     break 1;
                 }
                 limit -= bytes.len();
@@ -122,6 +126,6 @@ pub fn capture(
         }
     };
     Ok(
-        json!({"stdout":String::from_utf8_lossy(&buffers[0]),"stderr":String::from_utf8_lossy(&buffers[1]),"exitCode":status,"timedOut":status==124}),
+        json!({"stdout":String::from_utf8_lossy(&buffers[0]),"stderr":String::from_utf8_lossy(&buffers[1]),"exitCode":status,"timedOut":timeout,"outputLimited":overflow}),
     )
 }

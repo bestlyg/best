@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Generic, Literal, Protocol, TypeVar
 from uuid import uuid4
 
 from ._command import command_parser as _command_parser
+from ._workspace import Transfer
 from .config import SandboxPermissions, _environment
 from .plugins import (
     ExecutionEndEvent,
@@ -324,6 +325,8 @@ class Sandbox:
         ),
         env: Mapping[str, str] | None = None,
         backend=None,
+        workspace_mode: Literal["sync", "incremental"] = "sync",
+        workspace_commit: Literal["success", "completed", "manual"] = "success",
         mounts: VolumeMounts | None = None,
         vfs: VirtualFileSystem | None = None,
         commands=(),
@@ -337,6 +340,16 @@ class Sandbox:
         self._runtimes = _runtime_names(runtimes)
         self.env = _environment(env)
         self.backend = backend or local_backend()
+        if workspace_mode not in ("sync", "incremental") or workspace_commit not in (
+            "success",
+            "completed",
+            "manual",
+        ):
+            raise ValueError("Invalid workspace options")
+        if workspace_mode == "incremental" and self.backend.name == "agentenv":
+            raise NotImplementedError("AgentEnv cannot stream workspace blocks")
+        self._mode = workspace_mode
+        self._commit = workspace_commit
         self.permissions = permissions or SandboxPermissions()
         if vfs is not None:
             self.permissions = vfs._restrict(self.permissions)
@@ -434,6 +447,8 @@ class SandboxSession:
         self._jobs = {}
         self._states = {}
         self._handle = None
+        self._pending = None
+        self._token = _id() if owner._mode == "incremental" else None
         self._closed = False
         self.vfs = VirtualFileSystem(mounts, permissions=scope.permissions)
         if "/workspace" not in mounts:
@@ -639,8 +654,30 @@ class SandboxSession:
             return await self.rename(path, frame["to"])
         raise ValueError("Unknown operation")
 
+    async def commit(self) -> None:
+        """Apply pending staged changes after checking the original versions."""
+
+        async def apply():
+            if self._pending is None:
+                raise RuntimeError("No pending changes")
+            await self.vfs._publish(*self._pending)
+            self._pending = None
+
+        await self._workspace_job(apply)
+
+    async def discard(self) -> None:
+        """Drop a pending staged result without writing any files."""
+
+        async def drop():
+            self._pending = None
+
+        await self._workspace_job(drop)
+
     async def _execute(self, kind, code, timeout, max_output_bytes, scope, entry):
         """Keep private workspaces staged. Serve eligible service volumes on demand."""
+        if self._pending is not None:
+            raise RuntimeError("Commit or discard pending changes first")
+        transfer = Transfer(self.vfs) if self._token else None
         backend = self.owner.backend
         self._live = set()
         read_only_live = backend.volume_mode in ("webdav", "projfs")
@@ -671,7 +708,9 @@ class SandboxSession:
                 self._live.add(k)
                 trees[name] = {}
             else:
-                original[name] = await self.vfs._tree(k)
+                original[name] = await self.vfs._tree(
+                    k, transfer if name == "workspace" else None
+                )
                 trees[name] = dict(original[name][0])
         if entry is not None:
             root, rel = _file(entry)
@@ -690,7 +729,9 @@ class SandboxSession:
         handle = await self._start()
         r = await handle.run(
             {
-                "protocol": 5,
+                "protocol": 6,
+                **({"workspaceCache": self._token} if transfer else {}),
+                "collectOnFailure": self.owner._commit != "success",
                 **({"entry": entry} if entry is not None else {}),
                 "env": dict(scope.env),
                 "kind": kind,
@@ -705,10 +746,34 @@ class SandboxSession:
                     self.scope.permissions.deny_write + self.scope.permissions.deny_read
                 ),
             },
-            lambda frame: self._dispatch(frame, scope, cache),
+            lambda frame: (
+                transfer.dispatch(frame)
+                if transfer and frame.get("op") == "workspace"
+                else self._dispatch(frame, scope, cache)
+            ),
         )
-        if r["exitCode"] == 0:
-            await self.vfs._publish(r.get("trees", {}), original)
+        if (
+            (
+                r["exitCode"] == 0
+                or (r["exitCode"] > 0 and self.owner._commit != "success")
+            )
+            and (
+                not r.get("timedOut")
+                or (
+                    self.owner._commit != "success"
+                    and r["exitCode"] == 124
+                    and "trees" in r
+                )
+            )
+            and not r.get("outputLimited")
+        ):
+            updates = r.get("trees", {})
+            if transfer and "workspace" in writable:
+                transfer.verify(original["workspace"][0], updates.get("workspace"))
+            if self.owner._commit == "manual":
+                self._pending = (updates, original, transfer)
+            else:
+                await self.vfs._publish(updates, original, transfer)
         return SandboxResult(
             r.get("stdout", ""),
             r.get("stderr", ""),
@@ -727,7 +792,7 @@ class SandboxSession:
         self._ensure()
         if kind not in self.runtimes:
             raise ValueError("Unknown or disabled runtime")
-        if not 0 < timeout <= 3600 or not 0 < max_output_bytes <= VOLUME_MAX_BYTES:
+        if not 0 < timeout <= 3600 or not 0 < max_output_bytes <= 32 << 20:
             raise ValueError("Invalid execution limits")
 
         async def execute(
@@ -823,7 +888,7 @@ class SandboxSession:
         if (
             key in self._states
             or not 0 < timeout <= 3600
-            or not 0 < max_output_bytes <= VOLUME_MAX_BYTES
+            or not 0 < max_output_bytes <= 32 << 20
         ):
             raise ValueError("Invalid call or limits")
         self._states[key] = "queued"
@@ -832,7 +897,9 @@ class SandboxSession:
             async with self._lock:
                 self._ensure()
                 self._states[key] = "running"
-                async with asyncio.timeout(timeout):
+                async with asyncio.timeout(
+                    timeout + (10 if self.owner._commit != "success" else 0)
+                ):
                     return await self._execute(
                         kind, code, timeout, max_output_bytes, scope, entry
                     )
@@ -912,5 +979,27 @@ class SandboxSession:
             job.cancel()
         await asyncio.gather(*active, return_exceptions=True)
         async with self._lock:
+            self._pending = None
             if self._handle:
-                await self._handle.close()
+                try:
+                    if self._token:
+                        async with asyncio.timeout(10):
+                            await self._handle.run(
+                                {
+                                    "protocol": 6,
+                                    "kind": "bash",
+                                    "code": "",
+                                    "timeout": 5,
+                                    "maxOutput": 1,
+                                    "trees": {},
+                                    "commands": [],
+                                    "writable": [],
+                                    "live": [],
+                                    "denyWrite": [],
+                                    "workspaceCache": self._token,
+                                    "purgeCache": True,
+                                },
+                                lambda f: self._dispatch(f, self.scope),
+                            )
+                finally:
+                    await self._handle.close()

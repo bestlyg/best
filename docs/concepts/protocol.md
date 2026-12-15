@@ -28,7 +28,7 @@ command -v bwrap
 
 ## 版本与语言
 
-所有请求都使用 `protocol: 5`。`kind` 选择解释器，`entry` 决定从文件还是标准输入读取脚本。Runner 会在创建执行目录之前检查版本与运行时。
+所有请求都使用 `protocol: 6`。`kind` 选择解释器，`entry` 决定从文件还是标准输入读取脚本。Runner 会在创建执行目录之前检查版本与运行时。
 
 | `kind` | 内联脚本的执行方式 |
 |---|---|
@@ -43,7 +43,7 @@ command -v bwrap
 
 ```json
 {
-  "protocol": 5,
+  "protocol": 6,
   "kind": "bash",
   "code": "cat \"$INPUT_FILE\" > workspace/result",
   "env": { "INPUT_FILE": "input/value" },
@@ -86,6 +86,12 @@ macOS 传输在使用 [WebDAV](../volumes/webdav) 且存在实时卷时附加 `w
 
 Windows 的 `projfs` 请求不带 WebDAV 标志。每个 `live` 根必须是只读服务卷，`trees` 对应项为空。Runner 通过 `list` 逐级核对 Windows 文件名，目录枚举时请求 `details: true`，打开文件后通过 `stat` 和分块 `read` 按需提供内容。若 `live` 为空则不加载 ProjFS。
 
+## 增量传输
+
+设置 `workspaceCache` 后，`trees.workspace` 以十进制字节数、连字符和小写 SHA-256 十六进制摘要标识普通文件。目录仍用 null。Runner 在受限进程外校验缓存，向 SDK 发送 `op: "workspace"`、`method: "get"`、相对路径 `path`、`offset` 和 `length` 获取缺失内容。回复的 value 为 Base64。写回时使用 `method: "put"` 和 `data`，逐块等待 true。空文件不需要分块。单块最多 1 MiB。
+
+执行结束后的树必须完整。宿主在收到终态后核对每个变化文件的大小与摘要，再决定是否发布。会话关闭时用 `purgeCache` 请求删除专属缓存。缓存键只在受信的 Runner 通道中传递，禁止复用其他会话的标识。
+
 ## 宿主回调
 
 脚本运行期间，回调帧使用 `op: "command"` 或 `op: "volume"`。命令携带名称和参数列表，卷请求携带方法与逻辑路径。宿主校验后回复 `value`，失败时回复 `error`。共享运行时用锁把请求和响应配对。每条通道只能同时处理一次回调，回调中应避免递归等待同一 Session 的下一条命令。
@@ -103,7 +109,7 @@ Windows 的 `projfs` 请求不带 WebDAV 标志。每个 `live` 根必须是只�
 
 | 情况 | 处理方式 |
 |---|---|
-| 脚本退出且 `exitCode` 非零 | 返回执行结果和标准错误，跳过同步卷回写 |
+| 脚本退出且 `exitCode` 非零 | 返回执行结果和标准错误，默认跳过暂存卷回写，其他策略见[工作区](./workspace) |
 | 收到未知协议版本或损坏的帧 | 终止本次通信并报告后端错误，避免把部分结果作为成功返回 |
 | 超时或上层取消 | 停止底层工作，等待资源回收，记录已确认完成的副作用 |
 | 同步回写遇到文件冲突 | 重新读取卷并核对差异。已提交的文件可能保留 |

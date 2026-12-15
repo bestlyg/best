@@ -6,14 +6,16 @@ import re
 import stat
 import zipfile
 
-from .volumes import VOLUME_MAX_BYTES, validate_volume_path
+from .volumes import validate_volume_path
+
+INLINE_LIMIT = 32 << 20
 
 
 def unpack(data: bytes) -> dict[str, str | None]:
-    if len(data) > 2 * VOLUME_MAX_BYTES:
+    if len(data) > 2 * INLINE_LIMIT:
         raise ValueError("Archive exceeds limit")
     tree: dict[str, str | None] = {}
-    remaining = VOLUME_MAX_BYTES
+    remaining = INLINE_LIMIT
     with zipfile.ZipFile(io.BytesIO(data)) as z:
         if len(z.infolist()) > 4096:
             raise ValueError("Too many entries")

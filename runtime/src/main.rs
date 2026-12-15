@@ -32,9 +32,10 @@ mod webdav;
 mod windows;
 #[cfg(windows)]
 mod winfsp;
+mod workspace;
 
 type Tree = BTreeMap<String, Option<String>>;
-const PROTOCOL: u8 = 5;
+const PROTOCOL: u8 = 6;
 const LIMIT: usize = 32 * 1024 * 1024;
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -46,6 +47,17 @@ struct Frame {
     entry: Option<String>,
     timeout: f64,
     max_output: usize,
+    workspace_cache: Option<String>,
+    #[serde(default)]
+    purge_cache: bool,
+    #[serde(default)]
+    collect_on_failure: bool,
+    #[serde(default = "default_file")]
+    max_file_bytes: u64,
+    #[serde(default = "default_workspace")]
+    max_workspace_bytes: u64,
+    #[serde(default = "default_count")]
+    max_files: usize,
     #[serde(default)]
     env: BTreeMap<String, String>,
     trees: BTreeMap<String, Tree>,
@@ -59,6 +71,15 @@ struct Frame {
     python: Option<String>,
 }
 
+fn default_file() -> u64 {
+    64 << 20
+}
+fn default_workspace() -> u64 {
+    256 << 20
+}
+fn default_count() -> usize {
+    4096
+}
 fn validate_env(vars: &BTreeMap<String, String>) -> Result<()> {
     const RESERVED: &str = "PATH HOME TMPDIR LANG ENV BASH_ENV NODE_OPTIONS NODE_PATH
         NODE_EXTRA_CA_CERTS NODE_V8_COVERAGE NODE_COMPILE_CACHE NODE_REDIRECT_WARNINGS
@@ -95,6 +116,12 @@ impl Frame {
         ensure!(
             self.timeout > 0.0 && self.timeout <= 3600.0 && (1..=LIMIT).contains(&self.max_output),
             "Invalid limits"
+        );
+        ensure!(
+            (1..=default_file()).contains(&self.max_file_bytes)
+                && (1..=default_workspace()).contains(&self.max_workspace_bytes)
+                && (1..=default_count()).contains(&self.max_files),
+            "Invalid workspace budget"
         );
         validate_env(&self.env)?;
         ensure!(
@@ -210,6 +237,9 @@ fn send(value: &Value) -> Result<()> {
 
 fn execute(frame: Frame, stop: Arc<AtomicBool>) -> Result<Value> {
     frame.validate()?;
+    if frame.purge_cache {
+        return workspace::purge(frame.workspace_cache.as_deref().context("No cache id")?);
+    }
     let deadline = Instant::now() + Duration::from_secs_f64(frame.timeout);
     let mut temp = tempfile::Builder::new();
     temp.prefix("bs-");
@@ -235,11 +265,11 @@ fn execute(frame: Frame, stop: Arc<AtomicBool>) -> Result<Value> {
     let view = root.join("view");
     fs::create_dir(&view)?;
     fs::create_dir(root.join("tmp"))?;
-    for (name, tree) in &frame.trees {
+    for name in frame.trees.keys() {
         let dest = view.join(name);
         fs::create_dir(&dest)?;
         if !frame.live.contains(name) {
-            tree::stage(&dest, tree)?;
+            frame.stage(name, &dest)?;
         }
     }
     #[cfg(unix)]
@@ -280,7 +310,7 @@ fn execute(frame: Frame, stop: Arc<AtomicBool>) -> Result<Value> {
     };
     let mut launch = launch::prepare(&frame, &root)?;
     ensure!(!stop.load(Ordering::Relaxed), "Cancelled");
-    let mut output = process::run(
+    let output = process::run(
         launch.command.stdin(input),
         frame.max_output,
         deadline,
@@ -294,14 +324,7 @@ fn execute(frame: Frame, stop: Arc<AtomicBool>) -> Result<Value> {
     for mount in dav_mounts.iter_mut().rev() {
         mount.close()?;
     }
-    let mut updates = BTreeMap::new();
-    if output["exitCode"] == 0 {
-        for name in frame.writable.difference(&frame.live) {
-            updates.insert(name, tree::collect(&view.join(name))?);
-        }
-    }
-    output["trees"] = json!(updates);
-    Ok(output)
+    frame.finish(&view, output)
 }
 
 fn check_wsl2(release: &str, backend: &str) -> Result<()> {

@@ -9,7 +9,8 @@ import {
 } from "./volumes.mjs";
 import { type SandboxPolicy, SandboxPermissions } from "./policy.mjs";
 import type { RunnerFileTree } from "./contracts.mjs";
-import { unpack } from "./snapshot.mjs";
+import type { Transfer } from "./workspace.mjs";
+import { INLINE_LIMIT, unpack } from "./snapshot.mjs";
 
 const reservedRoots = new Set(
   "etc bin sbin usr lib lib64 var dev tmp proc home root opt sys run".split(
@@ -198,7 +199,7 @@ export class VirtualFileSystem {
   }
   /** Stage the permitted view and remember the versions needed for write-back. */
   /** @internal */
-  async stage(root: string): Promise<Snapshot> {
+  async stage(root: string, transfer?: Transfer): Promise<Snapshot> {
     const tree: RunnerFileTree = Object.create(null),
       versions = new Map<string, string | undefined>();
     this.ensure();
@@ -208,16 +209,21 @@ export class VirtualFileSystem {
       count = 0;
     const visit = async (path: string) => {
       for (const item of await this.listDir(path)) {
-        if (++count > 4096) throw Error("Too many files");
+        if (++count > (transfer ? transfer.fileLimit : 4096))
+          throw Error("Too many files");
         const full = path + "/" + item.replace(/\/$/, ""),
           rel = full.slice(root.length + 1);
         if (item.endsWith("/")) {
           tree[rel] = null;
           await visit(full);
+        } else if (transfer) {
+          const { key, version } = await transfer.describe(rel);
+          tree[rel] = key;
+          if (v.capabilities.write) versions.set(rel, version);
         } else {
           if (v.capabilities.write)
             versions.set(rel, (await v.stat(rel)).version);
-          const bytes = await this.download(full, VOLUME_MAX_BYTES - size);
+          const bytes = await this.download(full, INLINE_LIMIT - size);
           size += bytes.length;
           tree[rel] = Buffer.from(bytes).toString("base64");
         }
@@ -240,6 +246,7 @@ export class VirtualFileSystem {
     changes: Record<string, RunnerFileTree>,
     snapshots: Map<string, Snapshot>,
     signal: AbortSignal,
+    transfer?: Transfer,
   ) {
     const jobs: { rank: number; action: () => Promise<unknown> }[] = [];
     for (const [name, after] of Object.entries(changes)) {
@@ -252,12 +259,27 @@ export class VirtualFileSystem {
         const prev = before[rel],
           now = Object.hasOwn(after, rel) ? after[rel] : undefined;
         if (prev === now) continue;
-        if (
+        const replacing =
           prev !== undefined &&
           now !== undefined &&
-          (prev === null || now === null)
-        )
-          throw Error("Type change");
+          (prev === null || now === null);
+        if (replacing) {
+          const [v, p] = this.resolve(
+            "/" + name + "/" + rel,
+            prev === null ? "rmdir" : "delete",
+          );
+          if (
+            prev !== null &&
+            (!versions.get(rel) ||
+              (await v.stat(p)).version !== versions.get(rel))
+          )
+            throw Error("Version conflict");
+          jobs.push(
+            prev === null
+              ? { rank: -2e8 - p.length, action: () => v.rmdir(p) }
+              : { rank: -3e8, action: () => v.unlink(p) },
+          );
+        }
         const op =
           now === undefined
             ? prev === null
@@ -265,21 +287,30 @@ export class VirtualFileSystem {
               : "delete"
             : now === null
               ? "mkdir"
-              : prev === undefined
+              : prev === undefined || replacing
                 ? "create"
                 : "write";
         const [v, p] = this.resolve("/" + name + "/" + rel, op);
-        const version = versions.get(rel) ?? null;
+        const version = replacing ? null : (versions.get(rel) ?? null);
         if (
           ["delete", "write"].includes(op) &&
           (!version || (await v.stat(p)).version !== version)
         )
           throw Error("Version conflict");
-        const data = Buffer.from(now ?? "", "base64");
+        const data =
+          transfer && name === "workspace"
+            ? (transfer.received.get(rel) ?? Buffer.alloc(0))
+            : Buffer.from(now ?? "", "base64");
         if (data.length > VOLUME_MAX_BYTES) throw Error("File exceeds limit");
         jobs.push({
           rank:
-            op === "mkdir" ? -p.length : op === "rmdir" ? 1e8 - p.length : 0,
+            op === "mkdir"
+              ? -1e8 + p.length
+              : op === "rmdir"
+                ? -2e8 - p.length
+                : op === "delete"
+                  ? -3e8
+                  : 0,
           action: () => {
             switch (op) {
               case "mkdir":

@@ -17,7 +17,7 @@ pageClass: api-reference api-detail
 
 | [`VOLUME_MAX_BYTES`](#volume-max-bytes) · 成员与类型 | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="volume-max-bytes-value" data-path="value" href="#volume-max-bytes-value"><code>VOLUME_MAX_BYTES</code></a><br><code class="api-type">number</code><br><small>常量</small> | 32 MiB（33,554,432 字节）。用于内置文件读取、上传和同步快照等容量检查。 |
+| <a class="api-member" id="volume-max-bytes-value" data-path="value" href="#volume-max-bytes-value"><code>VOLUME_MAX_BYTES</code></a><br><code class="api-type">number</code><br><small>常量</small> | 64 MiB（67,108,864 字节）。用于默认的单文件读取和上传上限。内联同步与 ZIP 另有总量限制。 |
 
 ## 定义与源码注释
 

@@ -53,3 +53,42 @@ try {
 - 一个会话中的文件可以跨脚本保留，解释器变量只在当前进程生效。脚本需要绝对工作区位置时读取 `BEST_SANDBOX_WORKSPACE`。
 - 工作区始终采用[同步回写](../volumes/sync)。即使后端启用了 FUSE，失败的脚本也不会自动提交工作区文件。
 - Python 的 `Workspace` 和 `temporary_workspace()` 用于受信宿主代码的临时目录管理，不提供进程隔离。
+
+## 传输与提交
+
+创建沙箱时用 `workspace_mode` 或 `workspaceMode` 选择私有工作区的传输方式。默认 `sync` 将内容随请求发送，适合合计不超过 32 MiB 的小工作区。`incremental` 先列举可见路径、字节数和 SHA-256，每次仅按需传输缺失或变化的文件。每个文件最多 64 MiB，默认总量 256 MiB，最多 4,096 个条目。超过预算会在执行或提交前失败。增量模式要求双向传输，AgentEnv 不支持。
+
+::: code-group
+```python [Python]
+from best_sandbox import Sandbox
+
+box = Sandbox.create(workspace_mode="incremental", workspace_commit="manual")
+async with box.spawn() as s:
+    result = await s.bash('echo detail > "$BEST_SANDBOX_WORKSPACE/log"; exit 7')
+    if result.exit_code == 7:
+        await s.commit()
+    else:
+        await s.discard()
+await box.close()
+```
+
+```ts [TypeScript]
+import { Sandbox } from "best-sandbox"
+
+await using box = Sandbox.create({ workspaceMode: "incremental", workspaceCommit: "manual" })
+await using s = await box.spawn()
+const result = await s.bash('echo detail > "$BEST_SANDBOX_WORKSPACE/log"; exit 7')
+if (result.exitCode === 7) await s.commit()
+else await s.discard()
+```
+:::
+
+| 提交策略 | 暂存卷的行为 |
+|---|---|
+| `success` | 默认。只在正常退出 0 后回写 |
+| `completed` | 接受完整非零退出结果，包括 Runner 已终止进程并返回完整文件树的超时 124。另留 10 秒接收终态 |
+| `manual` | 与 completed 收集相同的结果。下一次执行前须 commit 或 discard，关闭会话会丢弃待提交的改动 |
+
+取消、连接中断、没有终态、输出超限或分块校验失败时，不发布这次暂存结果。脚本主动退出 124 时超时标记为假。回写会逐文件校验原版本，支持删除及文件和目录互换。跨文件的写入并非原子事务。实时卷已完成的写入与宿主命令的外部副作用不会被撤销。
+
+缓存仅属于本次会话。再次执行时仍会在宿主核对文件摘要，并在 Runner 中创建全新的可写副本。重用会话名不会沿用旧缓存。正常关闭会删除缓存，若宿主异常终止，应由运行环境回收临时目录。

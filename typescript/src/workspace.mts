@@ -1,0 +1,118 @@
+import { createHash } from "node:crypto";
+import { VOLUME_MAX_BYTES, Volume, validateVolumePath } from "./volumes.mjs";
+import type { VirtualFileSystem } from "./vfs.mjs";
+import type { RunnerFileTree } from "./contracts.mjs";
+
+const BLOCK = 1 << 20;
+const digest = (data: Uint8Array) =>
+  createHash("sha256").update(data).digest("hex");
+
+export class Transfer {
+  private source = new Map<string, number>();
+  private blocks = new Map<string, { size: number; parts: Buffer[] }>();
+  readonly received = new Map<string, Buffer>();
+  private last?: { path: string; data: Uint8Array };
+  sentBytes = 0;
+  receivedBytes = 0;
+  private size = 0;
+  constructor(
+    private vfs: VirtualFileSystem,
+    private maxFile = VOLUME_MAX_BYTES,
+    private maxTotal = 256 << 20,
+    readonly fileLimit = 4096,
+  ) {}
+  async describe(rel: string) {
+    const path = "/workspace/" + rel,
+      [v, p] = this.vfs.resolve(path, "read"),
+      { size, version } = await v.stat(p);
+    if (
+      size === undefined ||
+      !Number.isSafeInteger(size) ||
+      size < 0 ||
+      size > Math.min(this.maxFile, this.maxTotal - this.size)
+    )
+      throw Error("Workspace exceeds limit");
+    this.size += size;
+    let hash = v.stat === Volume.prototype.stat ? version : undefined;
+    if (!hash) {
+      const data = await this.vfs.download(path, size);
+      if (data.length !== size) throw Error("File size changed");
+      hash = digest(data);
+    }
+    this.source.set(rel, size);
+    return { key: size + "-" + hash, version };
+  }
+  async dispatch(f: Record<string, any>) {
+    const path = validateVolumePath(f.path),
+      { offset, length } = f;
+    if (!Number.isSafeInteger(offset) || offset < 0)
+      throw Error("Invalid offset");
+    if (f.method === "get") {
+      const size = this.source.get(path);
+      if (
+        size === undefined ||
+        !Number.isSafeInteger(length) ||
+        length <= 0 ||
+        length > Math.min(BLOCK, size - offset, this.maxTotal - this.sentBytes)
+      )
+        throw Error("Invalid range");
+      const [v, p] = this.vfs.resolve("/workspace/" + path, "read");
+      let data: Uint8Array;
+      if (v.readRange === Volume.prototype.readRange) {
+        if (this.last?.path !== path)
+          this.last = { path, data: await v.read(p, { maxBytes: size }) };
+        data = this.last.data.subarray(offset, offset + length);
+      } else data = await v.readRange(p, offset, length);
+      if (data.length !== length) throw Error("Incomplete block");
+      this.sentBytes += length;
+      if (offset + length === size) this.last = undefined;
+      return Buffer.from(data).toString("base64");
+    }
+    if (f.method !== "put") throw Error("Unknown workspace operation");
+    const block = Buffer.from(f.data, "base64"),
+      file = this.blocks.get(path) ?? { size: 0, parts: [] as Buffer[] };
+    if (
+      offset !== file.size ||
+      !block.length ||
+      block.length >
+        Math.min(
+          BLOCK,
+          this.maxFile - offset,
+          this.maxTotal - this.receivedBytes,
+        )
+    )
+      throw Error("Invalid workspace block");
+    file.parts.push(block);
+    file.size += block.length;
+    this.receivedBytes += block.length;
+    this.blocks.set(path, file);
+    if (this.blocks.size > this.fileLimit) throw Error("Too many files");
+    return true;
+  }
+  verify(before: RunnerFileTree, after: RunnerFileTree) {
+    if (
+      !after ||
+      Array.isArray(after) ||
+      typeof after !== "object" ||
+      Object.keys(after).length > this.fileLimit
+    )
+      throw Error("Invalid workspace manifest");
+    let total = 0;
+    for (const [path, key] of Object.entries(after)) {
+      validateVolumePath(path);
+      if (key === null) continue;
+      if (before[path] === key) {
+        total += this.source.get(path)!;
+        continue;
+      }
+      const data = Buffer.concat(this.blocks.get(path)?.parts ?? []);
+      if (key !== data.length + "-" + digest(data))
+        throw Error("Workspace digest mismatch");
+      this.blocks.delete(path);
+      this.received.set(path, data);
+      total += data.length;
+    }
+    if (this.blocks.size || total > this.maxTotal)
+      throw Error("Invalid workspace transfer");
+  }
+}

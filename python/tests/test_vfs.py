@@ -19,7 +19,7 @@ async def test_volume_paths_and_content_versions():
     path = validate_volume_path("docs/a.txt")
     with pytest.raises(ValueError):
         validate_volume_path("../a.txt")
-    assert VOLUME_MAX_BYTES == 32 * 1024 * 1024
+    assert VOLUME_MAX_BYTES == 64 * 1024 * 1024
     volume = b.MemoryVolume({path: "abc"})
     data = await volume.read(path, max_bytes=VOLUME_MAX_BYTES)
     assert await volume.stat(path) == b.VolumeFileStat(
