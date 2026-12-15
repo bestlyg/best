@@ -13,7 +13,16 @@ declare const ctx: Context;
 declare const agent: Agent;
 declare const model: BaseChatModel;
 const box = Sandbox.create({ services: { double: (_, x: number) => 2 * x } });
-const s = await box.spawn();
+const s = await box.spawn({ sessionId: "job", executionId: "first" });
+const key: string = s.scope.identity.key;
+const version: number = s.scope.identity.version;
+const path: string = s.scope.storage.session;
+Sandbox.create({ identity: "build" });
+Sandbox.create({ identity: { key: "build", version: 2 } });
+// @ts-expect-error Legacy identity fields cannot define an isolation key.
+Sandbox.create({ identity: { userId: "old" } });
+// @ts-expect-error Use sessionId to group runs.
+await box.spawn({ conversationId: "old" });
 const answer: number = await s.call("double", 21);
 const cmd: SandboxResult = await s.python("print(42)");
 await langchain(s)[0].invoke({ code: "echo hi" });

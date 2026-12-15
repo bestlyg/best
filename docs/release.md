@@ -1,5 +1,7 @@
 # 构建与发布
 
+当前源码版本为 `0.3.0`。从 0.2.1 更新的项目需要[迁移隔离键和会话字段](./concepts/storage#migration)。
+
 先按[验证指南](./testing)检查变更。更新文档只需要构建站点和离线版，发布 Python 或 Node 包时再构建相应发行包。
 
 ## 构建文档与发行包
@@ -38,11 +40,11 @@ pnpm run docs:preview
 
 ## 离线文档和 Playground
 
-`pnpm run docs:build` 同时生成静态站点和 `dist/best-sandbox-docs-0.2.1.zip`。构建环境需要 Node.js 和 Python 3.11 以上。也可以从[Playground](./playground) 下载 `best-sandbox-docs.zip`。只运行自己构建或信任来源的文件。
+`pnpm run docs:build` 同时生成静态站点和 `dist/best-sandbox-docs-0.3.0.zip`。构建环境需要 Node.js 和 Python 3.11 以上。也可以从[Playground](./playground) 下载 `best-sandbox-docs.zip`。只运行自己构建或信任来源的文件。
 
 ```sh
 # 只需 Python 3.11 以上标准库，无需解压或安装项目依赖
-python3 dist/best-sandbox-docs-0.2.1.zip
+python3 dist/best-sandbox-docs-0.3.0.zip
 # 从网页下载后，在下载目录运行
 python3 best-sandbox-docs.zip
 ```
@@ -57,12 +59,12 @@ python3 best-sandbox-docs.zip
 
 ```sh
 uv init --bare --python 3.12
-uv add /path/to/dist/best_sandbox-0.2.1-py3-none-any.whl
+uv add /path/to/dist/best_sandbox-0.3.0-py3-none-any.whl
 pnpm init --bare
-pnpm add /path/to/dist/best-sandbox-0.2.1.tgz
+pnpm add /path/to/dist/best-sandbox-0.3.0.tgz
 ```
 
-为本地 wheel 启用 Python 扩展时，可使用 `uv add --extra langchain /path/to/dist/best_sandbox-0.2.1-py3-none-any.whl`。Node 的各框架是可选依赖，按[框架接入](./harness)安装相应 peer 依赖。运行云端探针还需安装 `e2b@2.67.1`。独立项目可先运行 [快速示例](./guide#生成一份报告)，再接入实际服务。
+为本地 wheel 启用 Python 扩展时，可使用 `uv add --extra langchain /path/to/dist/best_sandbox-0.3.0-py3-none-any.whl`。Node 的各框架是可选依赖，按[框架接入](./harness)安装相应 peer 依赖。运行云端探针还需安装 `e2b@2.67.1`。独立项目可先运行 [快速示例](./guide#生成一份报告)，再接入实际服务。
 
 ## 手动发布
 

@@ -12,7 +12,7 @@
 
 ## 让下一轮读到本轮成果
 
-下面使用已有的 [box](./sandbox) 和一个专用目录。首次运行后宿主目录中出现 `summary.txt`。下一次打开时给同一位用户挂载同一目录，即可读回 `10`。应用应按[存储键](./storage)选择目录并管理并发写入。
+下面使用已有的 [box](./sandbox) 和一个专用目录。首次运行后宿主目录中出现 `summary.txt`。下一次打开时在相同授权范围内挂载同一目录，即可读回 `10`。应用应按[存储键](./storage)选择目录并管理并发写入。
 
 ::: code-group
 ```python [Python]
@@ -22,7 +22,7 @@ from best_sandbox import DirectoryVolume, Mount, VolumeCapabilities
 folder = Path("reports").resolve()
 folder.mkdir(exist_ok=True)
 volume = DirectoryVolume(folder, capabilities=VolumeCapabilities.read_write())
-async with box.spawn("sales", mounts=[Mount("/workspace", volume)]) as session:
+async with box.spawn(session_id="sales", mounts=[Mount("/workspace", volume)]) as session:
     await session.write_file("/workspace/summary.txt", "10")
     Path("report.zip").write_bytes(await session.archive())
 ```
@@ -35,7 +35,7 @@ const volume = new DirectoryVolume("reports", {
   capabilities: VolumeCapabilities.readWrite()
 })
 const s = await box.spawn({
-  conversationId: "sales", mounts: [new Mount("/workspace", volume)]
+  sessionId: "sales", mounts: [new Mount("/workspace", volume)]
 })
 try {
   await s.writeFile("/workspace/summary.txt", "10")

@@ -8,7 +8,7 @@
 
 ## 安装
 
-本文对应两个 SDK 的 `0.2.1`。Python 使用 [uv](https://docs.astral.sh/uv/getting-started/installation/)，TypeScript 使用 [pnpm](https://pnpm.io/installation)。在自己的项目里选择对应语言安装。已有 `pyproject.toml` 或 `package.json` 时，跳过对应的初始化命令。
+本文介绍 `0.3.0` 的接口。Python 使用 [uv](https://docs.astral.sh/uv/getting-started/installation/)，TypeScript 使用 [pnpm](https://pnpm.io/installation)。在自己的项目里选择对应语言安装。已有 `pyproject.toml` 或 `package.json` 时，跳过对应的初始化命令。
 
 | 环境 | 要求 |
 |---|---|
@@ -17,6 +17,8 @@
 | macOS | 系统提供的 Seatbelt 和 `sandbox-exec`。同步模式不需要 macFUSE |
 | Linux | 安装 Bubblewrap 并允许创建所需的命名空间。快速示例使用同步模式 |
 | 远程 | 需要提供已配置的来宾环境，参考[后端指南](./backends) |
+
+以下命令安装已发布的 `0.2.1`，可运行本页的快速示例。要试用 `0.3.0` 的隔离键和会话接口，请[安装本地构建包](./release#使用本地发行包)。已有项目请先查看[迁移步骤](./concepts/storage#migration)。
 
 ::: code-group
 ```bash [Python · uv]
@@ -55,8 +57,8 @@ report-1
 
 ## 生命周期
 
-1. [Sandbox](./concepts/sandbox) 定义哪些能力可以共享，并绑定一个[身份](./concepts/identity)。
-2. [Session](./concepts/session) 对应一次 `spawn`，包含独立工作区。[Scope](./concepts/scope) 将当前用户与执行编号传入受信回调。
+1. [Sandbox](./concepts/sandbox) 定义哪些能力可以共享，并绑定一个[隔离键](./concepts/identity)，省略时自动生成。
+2. [Session](./concepts/session) 对应一次 `spawn`，包含独立工作区。[Scope](./concepts/scope) 将隔离键、逻辑会话编号和执行编号传入受信回调。
 3. 首次[执行](./concepts/execution)按需打开后端。相同会话里的脚本串行运行，文件可以传给下一次调用。
 4. 导出必要结果，释放框架工具和会话，最后关闭 Sandbox。
 
@@ -71,7 +73,7 @@ report-1
 | 下载单个文件 | [文件操作](./concepts/files) |
 | 打包本次任务产物 | [工作区归档](./concepts/archive) |
 | 在后续会话继续编辑 | [替换工作区](./concepts/workspace)和[目录卷](./volumes/directory) |
-| 按用户组织外部存储 | [存储键](./concepts/storage) |
+| 按隔离键和逻辑会话组织外部存储 | [存储键](./concepts/storage) |
 
 ## API 速查
 
@@ -90,6 +92,8 @@ report-1
 | `box.list` / `box.get` | 同名 | 查看当前对象的活动句柄 |
 
 ## 从早期版本升级
+
+从 0.2.1 升级时，将宿主定义的稳定字符串传给 `identity`，将逻辑会话编号传给 `session_id` / `sessionId`。依赖存储路径的应用需先完成[旧存储迁移](./concepts/storage#migration)。
 
 Python 的 `Workspace` 与 `temporary_workspace()` 继续用于受信代码的临时目录管理。原进程保留全部系统权限。执行不受信任的输入前，请阅读[隔离边界](./backends#安全边界)。
 

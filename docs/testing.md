@@ -48,10 +48,11 @@ pnpm run test
 
 ## 本地验证远程协议
 
-`integration/` 通过同一组测试驱动 Python 和 Node 客户端。先运行 `pnpm run build` 并安装上方列出的 Python 扩展。下面两组测试均无需真实云端凭据或模板。
+`integration/` 通过同一组测试驱动 Python 和 Node 客户端。先运行 `pnpm run build` 并安装上方列出的 Python 扩展。这些测试均无需真实云端凭据或模板。
 
 | 测试 | 运行环境 | 验收内容 |
 |---|---|---|
+| `test_storage.py` | macOS 或 Linux | 两端对相同的隔离键、版本和任务编号生成完全一致的存储路径 |
 | `test_cloud.py` | macOS 或 Linux | 两种语言各运行 E2B、Cube、Cube 无流量令牌三个场景 |
 | `test_guests.py` | 安装 Bubblewrap 的 Linux | 两种语言各运行 MicroVM 和 AgentENV 两个场景 |
 
@@ -83,7 +84,11 @@ pnpm exec node examples/probe.mjs /path/to/cloud.toml --reuse
 
 ### 本版验证范围
 
-| 环境 | 两个 SDK 的验证结果 |
+0.3.0 的隔离键与逻辑会话已在 macOS 上通过两端测试，覆盖 Docker、macFUSE、跨语言存储路径和本地模拟的实例复用。云端复用测试检查更换隔离键或版本后会分配新实例。Linux 来宾测试仍需在装有 Bubblewrap 的 Linux 环境运行。
+
+下表记录此前版本的后端验证范围。新版未重新申请真实云端实例。
+
+| 环境 | 此前版本的验证结果 |
 |---|---|
 | macOS、Linux、Docker | 实际运行命令。macOS 与 Linux 还验证了 FUSE 挂载 |
 | Cube | 在真实 VM 上分别测试 sync 与 FUSE，覆盖按次销毁和同身份复用。另用两台 VM 同时结束会话，控制面显示只保留一台，后续会话复用了该实例，关闭后活跃实例数回到零 |

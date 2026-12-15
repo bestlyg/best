@@ -13,7 +13,6 @@ const box = Sandbox.create({
   commands: [new Command("job_label", (scope) => scope.executionId + "\n")],
 });
 const session = await box.spawn({
-  conversationId: "demo",
   executionId: "report-1",
 });
 try {

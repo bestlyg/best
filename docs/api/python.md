@@ -5,9 +5,9 @@ pageClass: api-reference
 
 # Python API 参考
 
-`best-sandbox 0.2.1` · Python 3.11 及以上 · [TypeScript API](./typescript) · [符号索引](#符号索引) · [运行完整示例](../guide#生成一份报告)
+`best-sandbox 0.3.0` · Python 3.11 及以上 · [TypeScript API](./typescript) · [符号索引](#符号索引) · [运行完整示例](../guide#生成一份报告)
 
-在 [uv 项目](../guide#安装)运行 `uv add 'best-sandbox==0.2.1'`，导入名为 `best_sandbox`。下面的程序创建独立会话，在默认工作区读回一段文字，无需启动计算实例。
+用 `uv add /path/to/dist/best_sandbox-0.3.0-py3-none-any.whl` [安装本地 wheel](../release#使用本地发行包)，导入名为 `best_sandbox`。下面的程序在独立工作区读回一段文字，无需启动计算实例。
 
 ```python
 import asyncio
@@ -46,13 +46,13 @@ asyncio.run(main())
 
 ### Sandbox {#sandbox}
 
-一个授权主体对应一个 [Sandbox](../concepts/sandbox)。先调用 `Sandbox.create` 注册能力，再用 `spawn` 打开会话。`list` 和 `get` 返回元数据快照，使用会话对象操作文件。先关闭所有会话，最后关闭 Sandbox，释放后端保留的实例。
+一组共享配置和一个隔离键对应一个 [Sandbox](../concepts/sandbox)。先调用 `Sandbox.create` 注册能力，再用 `spawn` 打开会话。`list` 和 `get` 返回元数据快照，使用会话对象操作文件。先关闭所有会话，最后关闭 Sandbox，释放后端保留的实例。
 
-`create(**kwargs)` 接受下列构造器中的关键字。`spawn` 返回异步上下文管理器，使用 `async with`。`defer_compute=False` 会在进入上下文时打开后端。`get` 找不到活动会话时返回 `None`。
+`create` 接受下列构造器中的关键字。`spawn` 返回异步上下文管理器，使用 `async with`。`defer_compute=False` 会在进入上下文时打开后端。`get` 找不到活动会话时返回 `None`。
 
 <!-- api:Sandbox -->
 
-类 · `from best_sandbox import Sandbox` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L172)
+类 · `from best_sandbox import Sandbox` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L210)
 
 实例属性包括 `backend`、`commands`、`identity`、`logger`、`mounts`、`permissions`、`services`。
 
@@ -60,14 +60,14 @@ asyncio.run(main())
 class Sandbox:
     """Own the backend and shared capabilities for one identity. Close after all sessions have ended."""
     @classmethod
-    def create(cls, **kwargs):
+    def create(cls, *, identity: SandboxIdentity | str | None = None, **kwargs):
         """Configure shared defaults without starting a worker or allocating a virtual machine."""
         ...
 
     def __init__(
         self,
         *,
-        identity=None,
+        identity: SandboxIdentity | str | None = None,
         backend=None,
         mounts=(),
         commands=(),
@@ -89,16 +89,19 @@ class Sandbox:
     @asynccontextmanager
     async def spawn(
         self,
-        conversation_id=None,
+        session_id: str | None = None,
         *,
-        execution_id=None,
+        execution_id: str | None = None,
         mounts=(),
         commands=(),
         services=None,
         permissions=None,
         defer_compute=True,
     ):
-        """Open a private session with additional mounts and restrictions. Compute starts on the first command by default."""
+        """Open a fresh handle. Reusing session_id keeps the workspace key and opens a new default volume.
+
+        Compute starts on the first command by default.
+        """
         ...
 
     async def close(self):
@@ -124,7 +127,7 @@ class Sandbox:
 
 <!-- api:SandboxSession -->
 
-类 · `from best_sandbox import SandboxSession` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L278)
+类 · `from best_sandbox import SandboxSession` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L316)
 
 实例属性包括 `commands`、`mounts`、`owner`、`scope`、`services`。
 
@@ -204,7 +207,7 @@ class SandboxSession:
 
 <!-- api:SandboxResult -->
 
-类 · `from best_sandbox import SandboxResult` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L134)
+类 · `from best_sandbox import SandboxResult` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L172)
 
 ```python
 @dataclass(frozen=True)
@@ -220,39 +223,41 @@ class SandboxResult(CommandResult):
 
 ### SandboxIdentity {#sandboxidentity}
 
-[身份](../concepts/identity)由宿主根据登录信息确定。用户、租户、项目和版本共同决定存储命名空间。版本默认为 1，必须为正的安全整数，更换版本不会清理旧数据。 `user_id` 省略时由默认工厂生成随机 ID。
+宿主用[隔离键](../concepts/identity)和版本划分存储与空闲实例的复用范围。创建 Sandbox 时可以传入非空白字符串或 `SandboxIdentity`，也可以省略以生成随机键。`version` 默认为 1，必须是正的安全整数。
 
 <!-- api:SandboxIdentity -->
 
-类 · `from best_sandbox import SandboxIdentity` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L40)
+类 · `from best_sandbox import SandboxIdentity` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L43)
 
 ```python
 @dataclass(frozen=True)
 class SandboxIdentity:
-    """Identifies the authorization domain. Increment version to start a new storage namespace."""
-    user_id: str = field(default_factory=_id)
-    project_id: str | None = None
+    """Host-defined isolation key. Increment version to start a new storage and idle VM namespace."""
+    key: str = field(default_factory=_id)
     version: int = 1
-    tenant_id: str | None = None
 ```
 
 <!-- /api -->
 
 ### SandboxStorage {#sandboxstorage}
 
-生成可跨语言使用的 [SHA-256 存储键](../concepts/storage)。`root` 与 `shared` 按身份隔离，`conversation` 和 `workspace` 再按对话隔离，`snapshots` 还包括执行轮次。真正的保存与恢复由应用实现。
+生成跨语言一致的 [SHA-256 存储键](../concepts/storage)。`root` 与 `shared` 取决于隔离键和版本，`session` 与 `workspace` 再按逻辑会话分组，`snapshots` 进一步区分每次执行。保存与恢复由应用实现。
 
 <!-- api:SandboxStorage -->
 
-类 · `from best_sandbox import SandboxStorage` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L58)
+类 · `from best_sandbox import SandboxStorage` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L62)
 
 ```python
-@dataclass(frozen=True)
+@dataclass(frozen=True, init=False)
 class SandboxStorage:
-    """Derive portable storage keys from identity and task IDs. Creating keys does not persist any files."""
+    """Derive portable storage keys. A session ID groups workspaces across runs without persisting files."""
     identity: SandboxIdentity
-    conversation_id: str
+    session_id: str
     execution_id: str
+
+    def __init__(
+        self, identity: SandboxIdentity | str, session_id: str, execution_id: str
+    ): ...
 
     @property
     def root(self): ...
@@ -261,7 +266,7 @@ class SandboxStorage:
     def shared(self): ...
 
     @property
-    def conversation(self): ...
+    def session(self): ...
 
     @property
     def workspace(self): ...
@@ -274,18 +279,18 @@ class SandboxStorage:
 
 ### SessionScope {#sessionscope}
 
-传给宿主回调和后端的[上下文](../concepts/scope)。通过 `identity` 核对用户，`storage` 取存储键，`permissions` 取本次有效策略。会话编号、执行轮次和单次脚本调用编号各自独立。
+传给宿主回调和后端的[上下文](../concepts/scope)。`identity` 提供隔离键与版本，`storage` 提供存储键，`permissions` 提供本次有效策略。逻辑会话编号可跨运行复用，每次打开都会生成新的 `sandboxId`。
 
 <!-- api:SessionScope -->
 
-类 · `from best_sandbox import SessionScope` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L92)
+类 · `from best_sandbox import SessionScope` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L102)
 
 ```python
 @dataclass(frozen=True)
 class SessionScope:
     """Per-session identity, storage keys and effective policy passed to trusted callbacks."""
     identity: SandboxIdentity
-    conversation_id: str
+    session_id: str
     execution_id: str
     permissions: SandboxPermissions
     sandbox_id: str = field(default_factory=_id)
@@ -363,7 +368,7 @@ class SandboxPermissions:
 
 <!-- api:Command -->
 
-类 · `from best_sandbox import Command` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L108)
+类 · `from best_sandbox import Command` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L147)
 
 ```python
 @dataclass(frozen=True)
@@ -381,7 +386,7 @@ class Command:
 
 <!-- api:CommandResult -->
 
-类 · `from best_sandbox import CommandResult` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L125)
+类 · `from best_sandbox import CommandResult` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L163)
 
 ```python
 @dataclass(frozen=True)
@@ -400,7 +405,7 @@ class CommandResult:
 
 <!-- api:Observer -->
 
-类 · `from best_sandbox import Observer` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L141)
+类 · `from best_sandbox import Observer` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L179)
 
 ```python
 class Observer(Protocol):
@@ -416,7 +421,7 @@ class Observer(Protocol):
 
 <!-- api:Logger -->
 
-类 · `from best_sandbox import Logger` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L147)
+类 · `from best_sandbox import Logger` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L185)
 
 ```python
 class Logger(Protocol):

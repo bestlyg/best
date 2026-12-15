@@ -1,2 +1,6 @@
 packages:
   - typescript
+# Use prebuilt dependencies consistently, including pnpm's automatic pre-run checks.
+allowBuilds:
+  esbuild: false
+  protobufjs: false

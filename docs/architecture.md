@@ -21,11 +21,11 @@ Python 与 TypeScript 各自在宿主中实现 Session、授权、存储和后�
 
 ## 设计扩展时如何选择
 
-先确定执行任务的人、计算资源和数据分别由谁管理，再决定扩展哪一层。
+先确定任务调度、计算资源和数据分别由谁管理，再决定扩展哪一层。
 
 | 需要实现的行为 | 建议扩展点 | 需要处理的约束 |
 |---|---|---|
-| 把已经鉴权的用户绑定到本次任务 | [Identity](./concepts/identity) 和 [Scope](./concepts/scope) | 存储范围、会话生命周期 |
+| 为任务指定隔离键和执行上下文 | [Identity](./concepts/identity) 和 [Scope](./concepts/scope) | 存储范围、会话生命周期 |
 | 将远端对象映射成文件 | [Volume](./volumes/volume) 与 [Mount](./volumes/mount) | 相对路径、大小上限、读写能力和版本冲突 |
 | 让脚本显式调用宿主逻辑 | [Command](./plugins/command) | 验证参数与授权，约束输出，避免隐式重试 |
 | 仅供宿主调用的数据接口 | [Service](./plugins/service) | 按当前作用域鉴权 |

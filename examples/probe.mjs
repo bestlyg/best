@@ -16,7 +16,7 @@ const box = await cfg.create({
 });
 try {
   let instance;
-  const s = await box.spawn({ conversationId: "first", executionId: "one" });
+  const s = await box.spawn({ sessionId: "first", executionId: "one" });
   try {
     assert.equal(s.instanceId, undefined);
     const first = await s.bash("cat input/value > workspace/x");
@@ -33,7 +33,7 @@ try {
     await s.close();
   }
   const next = await box.spawn({
-    conversationId: "second",
+    sessionId: "second",
     executionId: "two",
   });
   try {

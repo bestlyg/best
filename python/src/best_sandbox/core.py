@@ -10,9 +10,10 @@ import json
 import re
 import time
 import zipfile
-from contextlib import asynccontextmanager
+from collections.abc import Callable
+from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass, field, replace
-from typing import Callable, Protocol
+from typing import Protocol
 from uuid import uuid4
 
 from .config import SandboxPermissions
@@ -30,62 +31,71 @@ def _id():
     return uuid4().hex
 
 
-def _valid(name):
+def _valid(name: str) -> str:
     if not isinstance(name, str) or not name.strip():
-        raise ValueError("Empty identity")
+        raise ValueError("Expected a nonblank identifier")
+    # Reject lone surrogates before hashing or passing an ID to a callback.
+    name.encode("utf-8")
     return name
 
 
 @dataclass(frozen=True)
 class SandboxIdentity:
-    """Identifies the authorization domain. Increment version to start a new storage namespace."""
+    """Host-defined isolation key. Increment version to start a new storage and idle VM namespace."""
 
-    user_id: str = field(default_factory=_id)
-    project_id: str | None = None
+    key: str = field(default_factory=_id)
     version: int = 1
-    tenant_id: str | None = None
 
     def __post_init__(self):
-        _valid(self.user_id)
-        for v in [self.tenant_id, self.project_id]:
-            if v is not None:
-                _valid(v)
-        if type(self.version) != int or not 1 <= self.version <= 2**53 - 1:
+        _valid(self.key)
+        if type(self.version) is not int or not 1 <= self.version <= 2**53 - 1:
             raise ValueError("Invalid version")
 
 
-@dataclass(frozen=True)
+def _identity(value: SandboxIdentity | str) -> SandboxIdentity:
+    if isinstance(value, SandboxIdentity):
+        return value
+    return SandboxIdentity(key=value)
+
+
+@dataclass(frozen=True, init=False)
 class SandboxStorage:
-    """Derive portable storage keys from identity and task IDs. Creating keys does not persist any files."""
+    """Derive portable storage keys. A session ID groups workspaces across runs without persisting files."""
 
     identity: SandboxIdentity
-    conversation_id: str
+    session_id: str
     execution_id: str
+
+    def __init__(
+        self, identity: SandboxIdentity | str, session_id: str, execution_id: str
+    ):
+        object.__setattr__(self, "identity", _identity(identity))
+        object.__setattr__(self, "session_id", _valid(session_id))
+        object.__setattr__(self, "execution_id", _valid(execution_id))
 
     @property
     def root(self):
         i = self.identity
-        return "sandboxes/" + digest(
-            json.dumps(
-                [i.tenant_id, i.user_id, i.project_id, i.version], separators=(",", ":")
-            ).encode()
+        payload = json.dumps(
+            [i.key, i.version], ensure_ascii=False, separators=(",", ":")
         )
+        return "sandboxes/" + digest(payload.encode())
 
     @property
     def shared(self):
         return self.root + "/shared"
 
     @property
-    def conversation(self):
-        return self.root + "/conversations/" + digest(self.conversation_id.encode())
+    def session(self):
+        return self.root + "/sessions/" + digest(self.session_id.encode())
 
     @property
     def workspace(self):
-        return self.conversation + "/workspace"
+        return self.session + "/workspace"
 
     @property
     def snapshots(self):
-        return self.conversation + "/snapshots/" + digest(self.execution_id.encode())
+        return self.session + "/snapshots/" + digest(self.execution_id.encode())
 
 
 @dataclass(frozen=True)
@@ -93,7 +103,7 @@ class SessionScope:
     """Per-session identity, storage keys and effective policy passed to trusted callbacks."""
 
     identity: SandboxIdentity
-    conversation_id: str
+    session_id: str
     execution_id: str
     permissions: SandboxPermissions
     sandbox_id: str = field(default_factory=_id)
@@ -101,7 +111,36 @@ class SessionScope:
     @property
     def storage(self):
         """Derive stable keys for an external storage implementation."""
-        return SandboxStorage(self.identity, self.conversation_id, self.execution_id)
+        return SandboxStorage(self.identity, self.session_id, self.execution_id)
+
+
+_RESERVED_COMMANDS = frozenset(
+    [
+        "bash",
+        "sh",
+        "python",
+        "python3",
+        "env",
+        "exit",
+        "cd",
+        "eval",
+        "exec",
+        "cat",
+        "ls",
+        "rm",
+        "cp",
+        "mv",
+        "chmod",
+        "mkdir",
+        "printf",
+        "echo",
+        "pwd",
+        "true",
+        "false",
+        "test",
+        "export",
+    ]
+)
 
 
 @dataclass(frozen=True)
@@ -114,8 +153,7 @@ class Command:
     def __post_init__(self):
         if (
             not re.fullmatch(r"[a-z][a-z0-9_-]{0,63}", self.name)
-            or self.name
-            in "bash sh python python3 env exit cd eval exec cat ls rm cp mv chmod mkdir printf echo pwd true false test export".split()
+            or self.name in _RESERVED_COMMANDS
             or not callable(self.handler)
         ):
             raise ValueError("Reserved or invalid command")
@@ -173,14 +211,14 @@ class Sandbox:
     """Own the backend and shared capabilities for one identity. Close after all sessions have ended."""
 
     @classmethod
-    def create(cls, **kwargs):
+    def create(cls, *, identity: SandboxIdentity | str | None = None, **kwargs):
         """Configure shared defaults without starting a worker or allocating a virtual machine."""
-        return cls(**kwargs)
+        return cls(identity=identity, **kwargs)
 
     def __init__(
         self,
         *,
-        identity=None,
+        identity: SandboxIdentity | str | None = None,
         backend=None,
         mounts=(),
         commands=(),
@@ -192,7 +230,7 @@ class Sandbox:
     ):
         from .backends import local_backend
 
-        self.identity = identity or SandboxIdentity()
+        self.identity = SandboxIdentity() if identity is None else _identity(identity)
         self.backend = backend or local_backend()
         self.permissions = permissions or SandboxPermissions()
         self.mounts = tuple(mounts)
@@ -209,16 +247,13 @@ class Sandbox:
         event = dict(
             op=op, sandboxId=scope.sandbox_id, backend=self.backend.name, **fields
         )
+        # A failing telemetry sink must not interrupt a session or silence other sinks.
         for sink in self._observers:
-            try:
+            with suppress(Exception):
                 sink.record(dict(event))
-            except Exception:
-                pass
         if self.logger:
-            try:
+            with suppress(Exception):
                 self.logger.info(json.dumps(event))
-            except Exception:
-                pass
 
     def list(self):
         """Return metadata for the currently open sessions."""
@@ -232,19 +267,22 @@ class Sandbox:
     @asynccontextmanager
     async def spawn(
         self,
-        conversation_id=None,
+        session_id: str | None = None,
         *,
-        execution_id=None,
+        execution_id: str | None = None,
         mounts=(),
         commands=(),
         services=None,
         permissions=None,
         defer_compute=True,
     ):
-        """Open a private session with additional mounts and restrictions. Compute starts on the first command by default."""
+        """Open a fresh handle. Reusing session_id keeps the workspace key and opens a new default volume.
+
+        Compute starts on the first command by default.
+        """
         scope = SessionScope(
             self.identity,
-            _id() if conversation_id is None else _valid(conversation_id),
+            _id() if session_id is None else _valid(session_id),
             _id() if execution_id is None else _valid(execution_id),
             self.permissions.intersect(permissions),
         )
@@ -441,7 +479,7 @@ class SandboxSession:
             r = await _value(self.commands[name](self.scope, tuple(args)))
             if isinstance(r, str):
                 r = CommandResult(r)
-            return dict(stdout=r.stdout, stderr=r.stderr, exitCode=r.exit_code)
+            return {"stdout": r.stdout, "stderr": r.stderr, "exitCode": r.exit_code}
         if frame.get("op") != "volume":
             raise ValueError("Invalid frame")
         op, path = frame["method"], frame["path"].removesuffix("/")
@@ -548,11 +586,11 @@ class SandboxSession:
                     )
                 )
                 v, p = self._resolve(root + "/" + rel, op)
-                if op in ("write", "delete"):
-                    if (await v.stat(p)).version != versions.get(
-                        rel
-                    ) or not versions.get(rel):
-                        raise FileExistsError("Version conflict")
+                if op in ("write", "delete") and (
+                    (await v.stat(p)).version != versions.get(rel)
+                    or not versions.get(rel)
+                ):
+                    raise FileExistsError("Version conflict")
                 data = (
                     base64.b64decode(after[rel], validate=True)
                     if op in ("write", "create")
@@ -603,20 +641,20 @@ class SandboxSession:
                 trees[name] = dict(original[name][0])
         handle = await self._start()
         r = await handle.run(
-            dict(
-                protocol=1,
-                kind=kind,
-                code=code,
-                timeout=timeout,
-                maxOutput=max_output_bytes,
-                commands=list(self.commands),
-                trees=trees,
-                live=[k[1:] for k in self._live],
-                writable=writable,
-                denyWrite=list(
+            {
+                "protocol": 1,
+                "kind": kind,
+                "code": code,
+                "timeout": timeout,
+                "maxOutput": max_output_bytes,
+                "commands": list(self.commands),
+                "trees": trees,
+                "live": [k[1:] for k in self._live],
+                "writable": writable,
+                "denyWrite": list(
                     self.scope.permissions.deny_write + self.scope.permissions.deny_read
                 ),
-            ),
+            },
             self._dispatch,
         )
         if r["exitCode"] == 0:
@@ -633,7 +671,7 @@ class SandboxSession:
     ):
         """Serialize commands per session. The execution timeout excludes time spent waiting in the queue."""
         self._ensure()
-        key = call_id or _id()
+        key = _id() if call_id is None else _valid(call_id)
         if (
             key in self._states
             or not 0 < timeout <= 3600

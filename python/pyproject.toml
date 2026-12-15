@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "best-sandbox"
-version = "0.2.1"
-description = "Async sandbox sessions, pluggable volumes and execution backends for agents"
+version = "0.3.0"
+description = "Async sandbox sessions, pluggable volumes and execution backends"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"

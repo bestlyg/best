@@ -42,7 +42,7 @@ try {
 
 | 参数 | `create` 的作用 | `spawn` 的作用 |
 |---|---|---|
-| `identity`、`backend` | 确定授权主体和实例提供方 | 沿用现有对象 |
+| `identity`、`backend` | 选择[隔离键](./identity)和实例提供方 | 沿用现有对象 |
 | `mounts` | 注册共享输入，不能指定 `/workspace` | 追加挂载或替换本次工作区 |
 | `commands` | 注册长期开放的脚本命令 | 追加任务命令，重名报错 |
 | `services` | 注册宿主服务 | 同名服务在本次会话覆盖默认实现 |

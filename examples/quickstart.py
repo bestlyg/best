@@ -9,7 +9,7 @@ async def main():
         mounts=[Mount("/input", MemoryVolume({"numbers.txt": "2\n3\n5\n"}))],
         commands=[Command("job_label", lambda scope, args: scope.execution_id + "\n")],
     )
-    async with box.spawn("demo", execution_id="report-1") as session:
+    async with box.spawn(execution_id="report-1") as session:
         result = await session.bash("job_label > workspace/report.txt")
         if result.exit_code:
             raise RuntimeError(result.stderr)

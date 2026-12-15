@@ -19,17 +19,90 @@ async function temp(t) {
   t.after(() => rm(dir, { recursive: true, force: true }));
   return dir;
 }
-test("identity storage, TOML inheritance and administrator caps", async () => {
-  for (const {
-    identity: [tenantId, userId, projectId, version],
-    key,
-  } of JSON.parse(await readFile(join(fixtures, "identity.json"), "utf8"))) {
-    assert.equal(
-      new b.SandboxStorage({ tenantId, userId, projectId, version }, "c", "e")
-        .root,
-      "sandboxes/" + key,
+test("portable storage keys with independent session and execution IDs", async () => {
+  for (const { identity, root } of JSON.parse(
+    await readFile(join(fixtures, "identity.json"), "utf8"),
+  )) {
+    assert.equal(new b.SandboxStorage(identity, "c", "e").root, root);
+  }
+  const a = new b.SandboxStorage("build", "job", "first");
+  const second = new b.SandboxStorage({ key: "build" }, "job", "second");
+  const other = new b.SandboxStorage("build", "other", "first");
+  assert.equal(a.root, other.root);
+  assert.equal(a.shared, other.shared);
+  assert.equal(a.shared, a.root + "/shared");
+  assert.ok(a.session.startsWith(a.root + "/sessions/"));
+  assert.equal(a.workspace, a.session + "/workspace");
+  assert.equal(a.workspace, second.workspace);
+  assert.notEqual(a.snapshots, second.snapshots);
+  assert.notEqual(a.session, other.session);
+  assert.notEqual(a.root, new b.SandboxStorage("test", "job", "first").root);
+});
+
+test("isolation keys and session scope are stable across fresh handles", async () => {
+  assert.notEqual(
+    b.Sandbox.create().identity.key,
+    b.Sandbox.create().identity.key,
+  );
+  const identity = { key: "build" };
+  const box = b.Sandbox.create({
+    identity,
+    services: { info: (scope) => scope },
+  });
+  identity.key = "changed";
+  const a = await box.spawn({ sessionId: "job" });
+  const other = await box.spawn({ sessionId: "job" });
+  const fresh = await box.spawn();
+  try {
+    const scope = await a.call("info", null);
+    assert.deepEqual(scope.identity, { key: "build", version: 1 });
+    assert.ok(Object.isFrozen(scope.identity));
+    assert.equal(scope.sessionId, "job");
+    assert.notEqual(scope.executionId, other.scope.executionId);
+    assert.notEqual(scope.sandboxId, other.sandboxId);
+    assert.equal(scope.storage.workspace, other.scope.storage.workspace);
+    assert.notEqual(scope.storage.snapshots, other.scope.storage.snapshots);
+    assert.notEqual(fresh.scope.sessionId, "job");
+    assert.equal(fresh.scope.storage.root, scope.storage.root);
+    await a.writeFile("/workspace/n", "42");
+    assert.deepEqual(await other.listDir("/workspace"), []);
+  } finally {
+    await Promise.all([a.close(), other.close(), fresh.close()]);
+    await box.close();
+  }
+});
+
+test("reject invalid identifiers and obsolete options before starting a session", async () => {
+  for (const invalid of [
+    "",
+    "  ",
+    "\ud800",
+    null,
+    false,
+    0,
+    { userId: "old" },
+    { key: "build", tenantId: "old" },
+  ]) {
+    assert.throws(() => b.Sandbox.create({ identity: invalid }));
+    assert.throws(() => new b.SandboxStorage("build", invalid, "e"));
+    assert.throws(() => new b.SandboxStorage("build", "s", invalid));
+  }
+  for (const version of [0, -1, true, 1.2, "2", 2 ** 53, null]) {
+    assert.throws(() =>
+      b.Sandbox.create({ identity: { key: "build", version } }),
     );
   }
+  const box = b.Sandbox.create();
+  await assert.rejects(box.spawn({ conversationId: "old" }), /sessionId/);
+  await assert.rejects(box.spawn({ sessionId: " " }));
+  assert.deepEqual(box.list(), []);
+  const session = await box.spawn();
+  await assert.rejects(session.bash("true", { callId: " " }));
+  assert.deepEqual(session.inspect().executions, {});
+  await session.close();
+});
+
+test("TOML inheritance and administrator caps", async () => {
   const base = join(fixtures, "base.toml");
   const cfg = await b.SandboxConfig.fromFile(base, {
     requirements: join(fixtures, "requirements.toml"),
@@ -44,7 +117,10 @@ test("identity storage, TOML inheritance and administrator caps", async () => {
   assert.throws(
     () => new b.SandboxConfig({ permissions: { a: { extends: "a" } } }),
   );
-  const s = await (await cfg.create({ profile: "reports" })).spawn();
+  const s = await (
+    await cfg.create({ profile: "reports", identity: "reports" })
+  ).spawn();
+  assert.equal(s.scope.identity.key, "reports");
   await assert.rejects(s.writeFile("/workspace/locked", "x"));
   await s.close();
 });
@@ -231,16 +307,28 @@ for (const cube of [true, false])
             sandboxUrl: "https://guest.example",
           })
         : new b.E2BSandboxBackend(config);
-      const box = b.Sandbox.create({ backend });
-      for (let i = 0; i < 2; i++) {
-        const s = await box.spawn();
+      for (const identity of [
+        "build",
+        { key: "build" },
+        "test",
+        { key: "build", version: 2 },
+      ]) {
+        const box = b.Sandbox.create({ backend, identity });
+        const s = await box.spawn({ sessionId: "job" });
         assert.equal(s.instanceId, undefined);
         assert.equal((await s.bash("echo ok")).stdout, "ok");
         assert.equal(s.instanceId, "vm");
         await s.close();
       }
-      await box.close();
-      assert.deepEqual(actions, ["allocate", "kill"]);
+      await backend.close();
+      assert.deepEqual(actions, [
+        "allocate",
+        "allocate",
+        "allocate",
+        "kill",
+        "kill",
+        "kill",
+      ]);
     },
   );
 for (const kind of ["agentenv", "microvm"])

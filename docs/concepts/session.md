@@ -1,23 +1,23 @@
 # SandboxSession 会话
 
-需要让两个工具共享一份中间文件时，给它们同一个 Session。每次 `spawn` 分配新的 `sandboxId`、默认工作区和执行队列。两次调用传相同对话编号也会得到两个会话。
+需要让两个工具共享一份中间文件时，给它们同一个 Session。每次 `spawn` 分配新的 `sandboxId`、默认工作区和执行队列。逻辑会话编号 `session_id` / `sessionId` 只用于关联任务和派生[存储键](./storage)。即使编号相同，两次 `spawn` 也会返回独立的句柄。
 
 ## 观察会话边界
 
-以下片段使用已创建的 [box](./sandbox)。会话 A 在自己的工作区写入一个文件，会话 B 使用相同对话编号。B 的目录仍为空。
+以下片段使用已创建的 [box](./sandbox)。会话 A 在自己的工作区写入一个文件，会话 B 使用相同逻辑会话编号。B 的目录仍为空。
 
 ::: code-group
 ```python [Python]
-async with box.spawn("sales") as a, box.spawn("sales") as b:
+async with box.spawn(session_id="sales") as a, box.spawn(session_id="sales") as b:
     await a.write_file("/workspace/n", "21")
     assert a.sandbox_id != b.sandbox_id
     assert await b.listdir("/workspace") == []
     print(a.inspect())
 ```
 ```ts [TypeScript]
-const a = await box.spawn({ conversationId: "sales" })
+const a = await box.spawn({ sessionId: "sales" })
 try {
-  const b = await box.spawn({ conversationId: "sales" })
+  const b = await box.spawn({ sessionId: "sales" })
   try {
     await a.writeFile("/workspace/n", "21")
     console.log(a.sandboxId !== b.sandboxId, await b.listDir("/workspace"))

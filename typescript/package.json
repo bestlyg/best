@@ -1,7 +1,7 @@
 {
   "name": "best-sandbox",
-  "version": "0.2.1",
-  "description": "Native TypeScript sandbox sessions, virtual volumes and execution backends for agents",
+  "version": "0.3.0",
+  "description": "Native TypeScript sandbox sessions, virtual volumes and execution backends",
   "license": "MIT",
   "type": "module",
   "repository": {

@@ -1,3 +1,4 @@
+import { resolveIdentity } from "./identity.mjs";
 import { zipSync } from "fflate";
 import {
   type Logger,
@@ -11,6 +12,7 @@ import {
   type SandboxBackend,
   type SandboxResult,
   id,
+  valid,
   SandboxStorage,
 } from "./contracts.mjs";
 import {
@@ -34,17 +36,18 @@ type Shared<T extends Services> = {
   services?: T & Services;
   permissions?: Policy;
 };
-/** Trusted identity, shared mounts and instrumentation for one sandbox owner. */
+/** Trusted identity, shared mounts and instrumentation for one isolation key. */
 export type SandboxOptions<T extends Services = Services> = Shared<T> & {
   backend?: SandboxBackend;
-  identity?: SandboxIdentity;
+  identity?: SandboxIdentity | string;
   observer?: Observer;
   logger?: Logger;
   plugins?: Observer[];
 };
 /** Additional capabilities and restrictions scoped to a single execution session. */
 export type SpawnOptions<T extends Services = Services> = Shared<T> & {
-  conversationId?: string;
+  /** Group storage across runs. Each spawn still opens a fresh handle and default workspace. */
+  sessionId?: string;
   executionId?: string;
   deferCompute?: boolean;
 };
@@ -67,13 +70,13 @@ function parts(path: string) {
 }
 /** Own the backend and shared capabilities for one identity. Close after all sessions have ended. */
 export class Sandbox<T extends Services = Services> {
-  readonly identity: SandboxIdentity;
+  readonly identity: Required<SandboxIdentity>;
   readonly backend: SandboxBackend;
   private active = new Map<string, SandboxSession<any>>();
   private constructor(private options: SandboxOptions<T>) {
-    this.identity = Object.freeze({
-      ...(options.identity ?? { userId: id() }),
-    });
+    this.identity = resolveIdentity(
+      options.identity === undefined ? id() : options.identity,
+    );
     this.backend = options.backend ?? localBackend();
     if (options.mounts?.some((m) => m.target === "/workspace"))
       throw Error("Workspace must belong to a session");
@@ -85,15 +88,16 @@ export class Sandbox<T extends Services = Services> {
   }
   /** Open a private session with additional mounts and restrictions. Compute starts on the first command by default. */
   async spawn<U extends Services = {}>(opts: SpawnOptions<U> = {}) {
-    const conversationId = opts.conversationId ?? id(),
-      executionId = opts.executionId ?? id(),
-      sandboxId = id();
+    if ("conversationId" in opts)
+      throw Error("Use sessionId instead of conversationId in spawn()");
+    const { sessionId = id(), executionId = id() } = opts;
+    const sandboxId = id();
     const scope = Object.freeze({
       identity: this.identity,
-      conversationId,
+      sessionId,
       executionId,
       sandboxId,
-      storage: new SandboxStorage(this.identity, conversationId, executionId),
+      storage: new SandboxStorage(this.identity, sessionId, executionId),
       permissions: new SandboxPermissions(this.options.permissions).intersect(
         opts.permissions,
       ),
@@ -548,8 +552,8 @@ export class SandboxSession<T extends Services = Services> {
   ): Promise<SandboxResult> {
     this.ensure();
     const { callId = id(), timeout = 30, maxOutputBytes = 1048576 } = opts;
+    valid(callId);
     if (
-      !callId ||
       this.states.has(callId) ||
       !(timeout > 0 && timeout <= 3600) ||
       !(maxOutputBytes > 0 && maxOutputBytes <= limit)

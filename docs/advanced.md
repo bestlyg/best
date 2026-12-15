@@ -9,9 +9,9 @@
 | 需要做的决定 | 对应概念 | 报表任务中的选择 |
 |---|---|---|
 | 哪些资源可以复用 | [Sandbox](./concepts/sandbox) | 同一授权范围共享后端与公共输入 |
-| 这是谁的任务 | [Identity](./concepts/identity) | 宿主从登录信息读取租户、用户和项目 |
+| 哪些任务能复用存储和空闲实例 | [Identity](./concepts/identity) | 按授权范围分配稳定的隔离键，临时任务可省略 |
 | 哪些调用共用文件 | [Session](./concepts/session) | 同一轮的 Bash 与 Python 绑定同一会话 |
-| 回调如何知道当前任务 | [Scope](./concepts/scope) | 用会话 ID 关联日志，用执行 ID 定位本轮成果 |
+| 回调如何知道当前任务 | [Scope](./concepts/scope) | 用 `sandboxId` 关联日志，用 `executionId` 定位本次成果 |
 | 如何读出脚本结果 | [执行脚本](./concepts/execution) | 校验退出码后再读取文件 |
 | 如何响应用户点击停止 | [取消调用](./concepts/cancellation) | 用调用 ID 找到任务，等待取消完成后清理 |
 

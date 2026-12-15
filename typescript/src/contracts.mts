@@ -1,53 +1,34 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { SandboxPermissions } from "./policy.mjs";
-/** Identifies the authorization domain. Increment version to start a new storage namespace. */
-export type SandboxIdentity = {
-  userId: string;
-  projectId?: string | null;
-  tenantId?: string | null;
-  version?: number;
-};
+import { resolveIdentity, valid, type SandboxIdentity } from "./identity.mjs";
+export { valid, type SandboxIdentity } from "./identity.mjs";
 export const id = () => randomUUID().replaceAll("-", "");
-export function valid(s: string) {
-  if (typeof s !== "string" || !s.trim()) throw Error("Invalid identity");
-  return s;
-}
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
-/** Derive portable storage keys from identity and task IDs. Creating keys does not persist any files. */
+/** Derive portable storage keys. A session ID groups workspaces across runs without persisting files. */
 export class SandboxStorage {
   readonly root: string;
-  readonly conversation: string;
+  readonly session: string;
   readonly shared: string;
   readonly workspace: string;
   readonly snapshots: string;
   constructor(
-    identity: SandboxIdentity,
-    conversationId: string,
+    identity: SandboxIdentity | string,
+    sessionId: string,
     executionId: string,
   ) {
-    const { tenantId = null, userId, projectId = null, version = 1 } = identity;
-    valid(userId);
-    if (tenantId !== null) valid(tenantId);
-    if (projectId !== null) valid(projectId);
-    if (!Number.isSafeInteger(version) || version < 1)
-      throw Error("Invalid version");
-    const key = JSON.stringify([tenantId, userId, projectId, version]).replace(
-      /[\x7f-\uffff]/g,
-      (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"),
-    );
-    this.root = "sandboxes/" + hash(key);
+    const { key, version } = resolveIdentity(identity);
+    this.root = "sandboxes/" + hash(JSON.stringify([key, version]));
     this.shared = this.root + "/shared";
-    this.conversation =
-      this.root + "/conversations/" + hash(valid(conversationId));
-    this.workspace = this.conversation + "/workspace";
-    this.snapshots =
-      this.conversation + "/snapshots/" + hash(valid(executionId));
+    this.session = this.root + "/sessions/" + hash(valid(sessionId));
+    this.workspace = this.session + "/workspace";
+    this.snapshots = this.session + "/snapshots/" + hash(valid(executionId));
+    Object.freeze(this);
   }
 }
 /** Per-session identity, storage keys and effective policy passed to trusted callbacks. */
 export type SessionScope = Readonly<{
-  identity: SandboxIdentity;
-  conversationId: string;
+  identity: Required<SandboxIdentity>;
+  sessionId: string;
   executionId: string;
   storage: SandboxStorage;
   permissions: SandboxPermissions;

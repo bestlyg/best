@@ -55,6 +55,12 @@ try {
 
 Use logical absolute paths with SDK methods and paths relative to the working directory in scripts. The default memory workspace is discarded on session close. Supply a private writable volume for persistence. Explicitly close a sandbox when using a cloud backend with idle retention.
 
+## Isolation keys and session IDs
+
+The 0.3.0 API accepts an optional host-defined isolation key. Omit it to create a random key per Sandbox. For repeatable storage paths, use `Sandbox.create(identity="build")` in Python or `Sandbox.create({ identity: "build" })` in TypeScript. Supply `SandboxIdentity(key="build", version=2)` or `{ key: "build", version: 2 }` to rotate the namespace. Choose the key in trusted application code and check access before mounting data.
+
+Pass `session_id` or `sessionId` to `spawn` to group related runs. Each handle still gets its own default workspace and `sandboxId`. The execution ID selects a snapshot path. Applications supply their own persistence. When upgrading from 0.2.1, [map old storage prefixes](https://bestlyg.github.io/best-sandbox/concepts/storage.html#migration) before switching writers. To try the current source before publication, use the [workspace instructions](#development).
+
 ## Agent tools
 
 Add the integration your application uses. For example, run `uv add 'best-sandbox[langchain]'` or `pnpm add best-sandbox langchain@^1.6.11 @langchain/core@^1.5.4 zod@^4.6.7`. Both tools take a single `code` argument and operate on the same session. The Node package exports native ESM `.mjs` modules with `.d.mts` declarations.
@@ -125,6 +131,6 @@ pnpm run pack:ts
 uv run --no-project python scripts/check_packages.py dist/*.whl dist/*.tar.gz dist/*.tgz
 ```
 
-Use `pnpm run docs:dev` for live preview, `pnpm run docs:api` to refresh API definitions after SDK changes, and `pnpm run docs:build` to verify declarations and generate the site. Open the offline ZIP with `python3 dist/best-sandbox-docs-0.2.1.zip`. Run `pnpm run docs:test` with Chrome installed. The [testing guide](https://bestlyg.github.io/best-sandbox/testing) covers host requirements, protocol fixtures and optional real backend tests.
+Use `pnpm run docs:dev` for live preview, `pnpm run docs:api` to refresh API definitions after SDK changes, and `pnpm run docs:build` to verify declarations and generate the site. Open the offline ZIP with `python3 dist/best-sandbox-docs-0.3.0.zip`. Run `pnpm run docs:test` with Chrome installed. The [testing guide](https://bestlyg.github.io/best-sandbox/testing) covers host requirements, protocol fixtures and optional real backend tests.
 
 This is an early release. Local implementations constrain filesystem and network access. They do not provide VM-level protection, hard quotas across every backend, or transactional multi-file updates. Review [SECURITY.md](https://github.com/bestlyg/best-sandbox/blob/main/SECURITY.md).

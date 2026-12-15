@@ -12,13 +12,71 @@ HERE = Path(__file__).resolve().parents[2] / "contracts"
 pytestmark = pytest.mark.asyncio
 
 
-async def test_contract():
+async def test_storage_contract():
     for fixture in json.loads((HERE / "identity.json").read_text()):
-        tenant, user, project, version = fixture["identity"]
-        key = b.SandboxStorage(
-            b.SandboxIdentity(user, project, version, tenant), "c", "e"
-        ).root
-        assert key == "sandboxes/" + fixture["key"]
+        identity = b.SandboxIdentity(**fixture["identity"])
+        assert b.SandboxStorage(identity, "c", "e").root == fixture["root"]
+
+    a = b.SandboxStorage("build", "job", "first")
+    second = b.SandboxStorage(b.SandboxIdentity(key="build"), "job", "second")
+    other = b.SandboxStorage("build", "other", "first")
+    assert a.identity == b.SandboxIdentity("build", 1)
+    assert a.root == second.root == other.root
+    assert a.shared == other.shared == a.root + "/shared"
+    assert a.session.startswith(a.root + "/sessions/")
+    assert a.workspace == second.workspace == a.session + "/workspace"
+    assert a.snapshots != second.snapshots
+    assert a.session != other.session
+    assert a.root != b.SandboxStorage("test", "job", "first").root
+
+
+async def test_identity_and_session_scope():
+    assert b.Sandbox.create().identity != b.Sandbox.create().identity
+    box = b.Sandbox.create(identity="build", services={"info": lambda scope, _: scope})
+    async with box.spawn(session_id="job") as a, box.spawn("job") as other:
+        scope = await a.call("info", None)
+        assert scope.identity == box.identity == b.SandboxIdentity("build")
+        assert scope.session_id == "job"
+        assert scope.execution_id != other.scope.execution_id
+        assert scope.sandbox_id != other.sandbox_id
+        assert scope.storage.workspace == other.scope.storage.workspace
+        assert scope.storage.snapshots != other.scope.storage.snapshots
+        await a.write_file("/workspace/n", "42")
+        assert not await other.listdir("/workspace")
+    async with box.spawn() as fresh:
+        assert fresh.scope.session_id != "job"
+        assert fresh.scope.storage.root == scope.storage.root
+    await box.close()
+
+
+async def test_invalid_identifiers():
+    for invalid in ["", "  ", "\ud800", 0, False, {"user_id": "old"}]:
+        with pytest.raises(ValueError):
+            b.Sandbox.create(identity=invalid)
+        with pytest.raises(ValueError):
+            b.SandboxStorage("build", invalid, "e")
+        with pytest.raises(ValueError):
+            b.SandboxStorage("build", "s", invalid)
+    for version in [0, -1, True, 1.2, "2", 2**53]:
+        with pytest.raises(ValueError):
+            b.SandboxIdentity("build", version)
+    with pytest.raises(TypeError):
+        b.SandboxIdentity(user_id="old")
+    box = b.Sandbox.create()
+    with pytest.raises(TypeError):
+        async with box.spawn(conversation_id="old"):
+            pass
+    with pytest.raises(ValueError):
+        async with box.spawn(session_id=" "):
+            pass
+    async with box.spawn() as session:
+        with pytest.raises(ValueError):
+            await session.bash("true", call_id=" ")
+        assert not session.inspect()["executions"]
+    assert not box.list()
+
+
+async def test_contract():
     config = b.SandboxConfig.from_file(
         HERE / "base.toml", requirements=HERE / "requirements.toml"
     )
@@ -31,7 +89,8 @@ async def test_contract():
         b.SandboxConfig.from_files([HERE / "base.toml"] * 2)
     with pytest.raises(ValueError):
         b.SandboxConfig({"permissions": {"a": {"extends": "a"}}})
-    async with config.create(profile="reports").spawn() as s:
+    async with config.create(profile="reports", identity="reports").spawn() as s:
+        assert s.scope.identity.key == "reports"
         with pytest.raises(PermissionError):
             await s.write_file("/workspace/managed", "x")
 
@@ -208,14 +267,20 @@ async def test_cloud_protocol(cube):
         if cube
         else b.E2BSandboxBackend(**opts)
     )
-    box = b.Sandbox.create(backend=backend)
-    for _ in range(2):
-        async with box.spawn() as s:
+    # A backend may retain a VM across handles, but never across isolation keys or versions.
+    for identity in [
+        "build",
+        b.SandboxIdentity("build"),
+        "test",
+        b.SandboxIdentity("build", 2),
+    ]:
+        box = b.Sandbox.create(backend=backend, identity=identity)
+        async with box.spawn(session_id="job") as s:
             assert s.instance_id is None
             assert (await s.bash("echo remote")).stdout == "remote"
             assert s.instance_id == "instance"
-    await box.close()
-    assert history == ["allocate", "kill"]
+    await backend.close()
+    assert history == ["allocate"] * 3 + ["kill"] * 3
 
 
 @pytest.mark.parametrize("kind", ["agentenv", "microvm"])

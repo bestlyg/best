@@ -18,7 +18,7 @@ async def main():
         commands=commands if args.reuse else [],
     )
     try:
-        async with box.spawn("first", execution_id="one") as s:
+        async with box.spawn(session_id="first", execution_id="one") as s:
             assert s.instance_id is None
             r = await s.bash("cat input/value > workspace/x")
             if r.exit_code:
@@ -28,7 +28,7 @@ async def main():
             if args.reuse:
                 instance = s.instance_id
                 assert instance and (await s.bash("job_label")).stdout == "one"
-        async with box.spawn("second", execution_id="two") as s:
+        async with box.spawn(session_id="second", execution_id="two") as s:
             assert s.instance_id is None
             assert "x" not in await s.listdir("/workspace")
             if args.reuse:

@@ -31,7 +31,7 @@ const sidebar: DefaultTheme.SidebarItem[] = [
     items: [
       { text: "按任务查找文档", link: "/advanced" },
       { text: "Sandbox · 应用入口", link: "/concepts/sandbox" },
-      { text: "Identity · 身份", link: "/concepts/identity" },
+      { text: "Identity · 隔离键", link: "/concepts/identity" },
       { text: "Session · 会话", link: "/concepts/session" },
       { text: "Scope · 调用上下文", link: "/concepts/scope" },
       { text: "执行脚本", link: "/concepts/execution" },
@@ -130,7 +130,7 @@ export default defineConfig({
       { text: "后端", link: "/backends", activeMatch: "^/backend" },
       { text: "API", activeMatch: "^/api/", items: api },
       { text: "Playground", link: "/playground" },
-      { text: "v0.2.1", link: "/release" },
+      { text: "v0.3.0", link: "/release" },
     ],
     socialLinks: [
       { icon: "github", link: "https://github.com/bestlyg/best-sandbox" },
