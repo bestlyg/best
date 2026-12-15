@@ -14,7 +14,7 @@ from .backends import (
     WSLBackend,
     local_backend,
 )
-from .config import SandboxConfig, SandboxPermissions
+from .config import ResourceLimits, SandboxConfig, SandboxPermissions
 from .core import (
     Command,
     CommandResult,
@@ -26,6 +26,7 @@ from .core import (
     SandboxStorage,
     SessionScope,
 )
+from .history import WorkspaceHistory
 from .opendal import OpenDALVolume
 from .plugins import (
     ExecutionEndEvent,
@@ -72,6 +73,7 @@ __all__ = [
     "OpenDALVolume",
     "ProjFSBackend",
     "PythonRuntime",
+    "ResourceLimits",
     "RuntimeExecutor",
     "Sandbox",
     "SandboxBackend",
@@ -94,6 +96,7 @@ __all__ = [
     "WSLBackend",
     "WinFspBackend",
     "Workspace",
+    "WorkspaceHistory",
     "backends",
     "config",
     "core",

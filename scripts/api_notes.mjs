@@ -48,7 +48,24 @@ const shared = {
     "文件与网络限制，默认禁止联网。会话层的限制只能进一步收紧权限。",
   ],
 };
+const limitFields = {
+  cpuSeconds: "每个进程的 CPU 秒数。与等待 I/O 期间也计时的 timeout 分开计算。",
+  memoryBytes:
+    "Linux 使用每进程虚拟地址空间上限，Docker 和 Windows 限制容器或作业内存。macOS 不支持。",
+  processes:
+    "Linux 使用真实用户的进程和线程数量上限。Docker 和 Windows 分别按容器和作业计数。macOS 不支持。",
+  fileBytes:
+    "脚本可写的单个普通文件上限。增量工作区每个文件至多 64 MiB。原生 Windows 不支持此项。",
+  scratchBytes:
+    "仅限制 /tmp 的临时磁盘用量，要求支持 --size 的 Bubblewrap 或 Docker。",
+  workspaceBytes:
+    "每次准备和提交工作区时的文件总字节上限。内联模式最多 32 MiB，增量模式最多 256 MiB。",
+  files: "工作区条目数，包括文件和目录。默认最多 4096 项。",
+  timeout: "单次执行的最长等待秒数。调用方只能缩短，排队时间不计入。",
+  outputBytes: "标准输出与标准错误合计的字节预算，调用方只能收紧。",
+};
 const createOptions = {
+  limits: ["ResourceLimits | None", "宿主指定的资源上限，调用参数只能收紧。"],
   ...shared,
   workspaceMode: [
     "Literal['sync','incremental']",
@@ -246,6 +263,7 @@ const session = {
   ...ctor(
     "SandboxSession",
     {
+      limits: createOptions.limits,
       workspaceMode: createOptions.workspaceMode,
       workspaceCommit: createOptions.workspaceCommit,
       owner: ["Sandbox", "创建此句柄的 Sandbox，提供共享配置和后端。"],
@@ -1047,7 +1065,45 @@ Object.assign(common, {
     value:
       "键是卷内相对 POSIX 路径。值为 Base64 字符串时表示文件，null 表示目录，空字符串表示零字节文件。",
   },
+  WorkspaceHistory: {
+    ...ctor(
+      "WorkspaceHistory",
+      {
+        store:
+          "独立的宿主存储卷，读取时要求可读，保存时还要求允许创建对象。请按授权范围隔离。",
+      },
+      "创建内容寻址的工作区快照存储。",
+    ),
+    capture: [
+      "str",
+      "排队保存当前工作区。相同内容复用已有分块，返回清单的 SHA-256。",
+    ],
+    "capture.session": "要保存的已打开会话。",
+    diff: "只读取两份清单，返回新增、删除与变化的相对路径列表。",
+    "diff.before": "旧版本的清单摘要。",
+    "diff.after": "新版本的清单摘要。",
+    "diff.return.added": "新出现的路径。",
+    "diff.return.removed": "删除的路径。",
+    "diff.return.changed": "内容或类型发生变化的路径。",
+    read: "逐块校验并读取指定版本的文件，无需启动计算实例。",
+    "read.version": "版本清单摘要。",
+    "read.path": relative,
+    restore:
+      "恢复可见文件，支持完整版本或指定单个文件。覆盖已有文件需要显式确认。",
+    "restore.session": "接收内容的会话。",
+    "restore.version": "要读取的版本清单摘要。",
+    "restore.path": relative,
+    "restore.options.path": relative,
+    "restore.options": "可指定文件和覆盖策略。",
+    "restore.replace": "明确允许覆盖现有内容。默认假。",
+    "restore.options.replace": "明确允许覆盖现有内容。默认假。",
+  },
+  ResourceLimits: {
+    ...limitFields,
+    ...ctor("ResourceLimits", limitFields, "创建并检查不可变的资源限制。"),
+  },
   RunnerFrame: {
+    limits: "当前沙箱的资源上限，由执行端实施。",
     argv: runOptions.argv,
     cwd: runOptions.cwd,
     stdin: runOptions.stdin,

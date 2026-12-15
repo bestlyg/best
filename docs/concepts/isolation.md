@@ -28,3 +28,37 @@
 2. 验证未授权的路径无法读取，受保护的文件没有被写回。检查另一个会话能否看到已关闭会话留下的数据。
 3. 测试失败、超时和取消。检查后台进程与临时文件是否清理，并到控制面核对资源释放。输出长度限制只控制返回数据量。
 4. 对照[后端选型](../backends)和[实机验证范围](../testing#本版验证范围)检查目标机器。本地 Seatbelt 与 Bubblewrap 共享宿主内核，远端来宾需要预先配置隔离设施。
+
+## 资源限制
+
+由宿主在创建沙箱时指定预算。也可在第一份 [sandbox.toml](../toml/sandbox#limits) 中使用 `[limits]`，其他配置层不能修改。所有值都是正整数，省略的操作系统限制沿用平台默认值。平台无法兑现显式设置时，Runner 会拒绝启动。自定义后端必须自行实现相应限制。
+
+::: code-group
+```python [Python]
+from best_sandbox import ResourceLimits, Sandbox
+
+box = Sandbox.create(limits=ResourceLimits(
+    timeout=30, output_bytes=65536, cpu_seconds=10, workspace_bytes=16 << 20,
+))
+```
+```ts [TypeScript]
+import { Sandbox, type ResourceLimits } from "best-sandbox"
+
+const limits: ResourceLimits = {
+  timeout: 30, outputBytes: 65536, cpuSeconds: 10, workspaceBytes: 16 << 20,
+}
+const box = Sandbox.create({ limits })
+```
+:::
+
+| 范围 | 约束与平台差异 |
+|---|---|
+| `timeout` 和 `output_bytes` | 两端取每次请求与宿主上限的较小值。前者以秒为单位，后者合计 stdout 和 stderr 的 UTF-8 字节数 |
+| `cpu_seconds` | Unix 和 Docker 使用 RLIMIT_CPU。Windows 使用 Job Object 的单进程用户态 CPU 时间。创建多个进程时各自计时 |
+| `memory_bytes` | Linux 限制单进程虚拟地址空间。Node.js 等运行时可能为堆预留较大空间。Docker 限制容器内存，Windows 限制作业提交内存。macOS 不支持 |
+| `processes` | Linux 的 RLIMIT_NPROC 按真实用户共享，可能受该用户其他进程影响，特权用户可能豁免。Docker 使用 PID 限制，Windows 使用作业活动进程上限。macOS 不支持 |
+| `file_bytes` | Unix 和 Docker 对脚本写入的单个普通文件设置 RLIMIT_FSIZE。Windows 原生后端不支持 |
+| `scratch_bytes` | 控制 Docker 或支持 `--size` 的 Bubblewrap 的 /tmp 文件系统容量。其他平台拒绝此项 |
+| `files` 与 `workspace_bytes` | 在准备和收集 /workspace 时检查条目数与正文总量，超限不提交。这两项不限制脚本运行期间的瞬时磁盘占用 |
+
+若需要整个任务的硬配额，部署方还应隔离执行用户、设置容器或虚拟机资源上限，并给运行目录配置文件系统配额。不能只凭一次返回值判断限制生效，建议在目标环境中分别执行内存分配、长计算、超限写文件与取消测试。

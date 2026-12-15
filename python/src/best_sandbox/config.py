@@ -102,17 +102,74 @@ class SandboxPermissions:
         )
 
 
+_MAX_LIMITS = {
+    "cpu_seconds": 3600,
+    "memory_bytes": 1099511627776,
+    "processes": 65535,
+    "file_bytes": 1099511627776,
+    "scratch_bytes": 1099511627776,
+    "workspace_bytes": 268435456,
+    "files": 4096,
+    "timeout": 3600,
+    "output_bytes": 33554432,
+}
+
+
+@dataclass(frozen=True)
+class ResourceLimits:
+    """Host-enforced ceilings. Unsupported operating system limits fail closed."""
+
+    cpu_seconds: int | None = None
+    memory_bytes: int | None = None
+    processes: int | None = None
+    file_bytes: int | None = None
+    scratch_bytes: int | None = None
+    workspace_bytes: int | None = None
+    files: int | None = None
+    timeout: int | None = None
+    output_bytes: int | None = None
+
+    def __post_init__(self):
+        for key, value in vars(self).items():
+            if value is not None and (
+                type(value) is not int or not 1 <= value <= _MAX_LIMITS[key]
+            ):
+                raise ValueError(f"Invalid resource limit: {key}")
+
+    def _frame(self):
+        return {
+            k.split("_")[0] + "".join(s.title() for s in k.split("_")[1:]): v
+            for k, v in vars(self).items()
+            if v is not None
+        }
+
+
 class SandboxConfig:
     """Load trusted TOML layers and intersect the selected permission profile with administrator limits."""
 
     def __init__(self, data, requirements=None):
         _keys(
-            data, ["default_permissions", "permissions", "backend", "env", "runtimes"]
+            data,
+            [
+                "default_permissions",
+                "permissions",
+                "backend",
+                "env",
+                "runtimes",
+                "limits",
+                "workspace_mode",
+                "workspace_commit",
+            ],
         )
         self._runtimes = _runtime_names(
             data.get("runtimes", ("bash", "python")), names_only=True
         )
         self._env = _environment(data.get("env"))
+        _keys(data.get("limits", {}), _MAX_LIMITS)
+        self._limits = ResourceLimits(**data["limits"]) if "limits" in data else None
+        self._workspace = {
+            k: data[k] for k in ("workspace_mode", "workspace_commit") if k in data
+        }
         self.backend = data.get("backend", {})
         self._default = data.get("default_permissions")
         self._profiles = {}
@@ -146,6 +203,10 @@ class SandboxConfig:
                 layer = tomllib.load(stream)
             if "env" in layer:
                 guest_env(layer["env"])
+            if i and layer.keys() & {"limits", "workspace_mode", "workspace_commit"}:
+                raise PermissionError(
+                    "Only the first layer sets workspace options and limits"
+                )
             if i and "runtimes" in layer:
                 raise PermissionError("Only the first file selects runtimes")
             if i and "backend" in layer:
@@ -170,6 +231,12 @@ class SandboxConfig:
         from .backends import backend_from_config
         from .core import Sandbox
 
+        if self._limits is not None:
+            if "limits" in kwargs:
+                raise ValueError("Limits already configured")
+            kwargs["limits"] = self._limits
+        for name, value in self._workspace.items():
+            kwargs.setdefault(name, value)
         kwargs.setdefault("runtimes", self._runtimes)
         return Sandbox.create(
             env=_environment(self._env, env),

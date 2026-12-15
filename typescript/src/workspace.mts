@@ -105,7 +105,9 @@ export class Transfer {
         total += this.source.get(path)!;
         continue;
       }
-      const data = Buffer.concat(this.blocks.get(path)?.parts ?? []);
+      const data =
+        this.received.get(path) ??
+        Buffer.concat(this.blocks.get(path)?.parts ?? []);
       if (key !== data.length + "-" + digest(data))
         throw Error("Workspace digest mismatch");
       this.blocks.delete(path);

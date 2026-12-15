@@ -12,6 +12,54 @@ PROFILE = "permissions.*"
 # Each note supplies the runtime default and the behavior that JSON Schema
 # cannot express. Types, bounds, enum choices and required keys come from Schema.
 NOTES = {
+    "workspace_mode": (
+        "sync",
+        "私有工作区的传输方式，增量传输要求双向通道。仅第一份配置可指定。",
+    ),
+    "workspace_commit": (
+        "success",
+        "执行成功、完整退出或由宿主手动提交。仅第一份配置可指定。",
+    ),
+    "limits": (
+        "按平台默认",
+        "宿主资源上限。仅第一份配置可指定。详见[资源限制](../concepts/isolation#资源限制)。",
+    ),
+    "limits.cpu_seconds": (
+        "使用后端默认",
+        "每个进程的 CPU 秒数。与等待 I/O 期间也计时的 timeout 分开计算。",
+    ),
+    "limits.memory_bytes": (
+        "使用后端默认",
+        "Linux 使用每进程虚拟地址空间上限，Docker 和 Windows 限制容器或作业内存。macOS 不支持。",
+    ),
+    "limits.processes": (
+        "使用后端默认",
+        "Linux 使用真实用户的进程和线程数量上限。Docker 和 Windows 分别按容器和作业计数。macOS 不支持。",
+    ),
+    "limits.file_bytes": (
+        "使用后端默认",
+        "脚本可写的单个普通文件上限。增量工作区每个文件至多 64 MiB。原生 Windows 不支持此项。",
+    ),
+    "limits.scratch_bytes": (
+        "使用后端默认",
+        "仅限制 /tmp 的临时磁盘用量，要求支持 --size 的 Bubblewrap 或 Docker。",
+    ),
+    "limits.workspace_bytes": (
+        "使用后端默认",
+        "每次准备和提交工作区时的文件总字节上限。内联模式最多 32 MiB，增量模式最多 256 MiB。",
+    ),
+    "limits.files": (
+        "使用后端默认",
+        "工作区条目数，包括文件和目录。默认最多 4096 项。",
+    ),
+    "limits.timeout": (
+        "使用后端默认",
+        "单次执行的最长等待秒数。调用方只能缩短，排队时间不计入。",
+    ),
+    "limits.output_bytes": (
+        "使用后端默认",
+        "标准输出与标准错误合计的字节预算，调用方只能收紧。",
+    ),
     "runtimes": (
         'Python `["bash", "python"]`，Node `["bash", "ts"]`',
         "按顺序启用脚本入口。显式列表整体替换默认值，执行端要安装对应解释器。只有第一份文件能设置。",
@@ -220,7 +268,7 @@ def schema_fields(schema):
 
 def page_for(path):
     parts = path.split(".")
-    if len(parts) == 1:
+    if len(parts) == 1 or parts[0] == "limits":
         return "sandbox"
     if parts[0] == "backend" and len(parts) == 3:
         return parts[1]

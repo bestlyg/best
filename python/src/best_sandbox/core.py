@@ -17,7 +17,7 @@ from uuid import uuid4
 
 from ._command import command_parser as _command_parser
 from ._workspace import Transfer
-from .config import SandboxPermissions, _environment
+from .config import ResourceLimits, SandboxPermissions, _environment
 from .plugins import (
     ExecutionEndEvent,
     ExecutionStartEvent,
@@ -340,6 +340,7 @@ class Sandbox:
         ),
         env: Mapping[str, str] | None = None,
         backend=None,
+        limits: ResourceLimits | None = None,
         workspace_mode: Literal["sync", "incremental"] = "sync",
         workspace_commit: Literal["success", "completed", "manual"] = "success",
         mounts: VolumeMounts | None = None,
@@ -363,6 +364,9 @@ class Sandbox:
             raise ValueError("Invalid workspace options")
         if workspace_mode == "incremental" and self.backend.name == "agentenv":
             raise NotImplementedError("AgentEnv cannot stream workspace blocks")
+        if limits is not None and not isinstance(limits, ResourceLimits):
+            raise TypeError("Expected ResourceLimits")
+        self._limits = limits or ResourceLimits()
         self._mode = workspace_mode
         self._commit = workspace_commit
         self.permissions = permissions or SandboxPermissions()
@@ -740,7 +744,17 @@ class SandboxSession:
         """Keep private workspaces staged. Serve eligible service volumes on demand."""
         if self._pending is not None:
             raise RuntimeError("Commit or discard pending changes first")
-        transfer = Transfer(self.vfs) if self._token else None
+        limits = self.owner._limits
+        transfer = (
+            Transfer(
+                self.vfs,
+                min(limits.file_bytes or VOLUME_MAX_BYTES, VOLUME_MAX_BYTES),
+                limits.workspace_bytes or 256 << 20,
+                limits.files or 4096,
+            )
+            if self._token
+            else None
+        )
         backend = self.owner.backend
         self._live = set()
         read_only_live = backend.volume_mode in ("webdav", "projfs")
@@ -810,6 +824,7 @@ class SandboxSession:
                 "code": code,
                 "timeout": timeout,
                 "maxOutput": max_output_bytes,
+                "limits": limits._frame(),
                 "commands": list(self.commands),
                 "commandFiles": {
                     k: [c.file_input or "", c.file_output or ""]
@@ -1000,6 +1015,9 @@ class SandboxSession:
             or not 0 < max_output_bytes <= 32 << 20
         ):
             raise ValueError("Invalid call or limits")
+        limits = self.owner._limits
+        timeout = min(timeout, limits.timeout or 3600)
+        max_output_bytes = min(max_output_bytes, limits.output_bytes or 32 << 20)
         self._states[key] = "queued"
 
         async def run():

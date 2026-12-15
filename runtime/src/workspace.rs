@@ -45,6 +45,9 @@ fn entry_size(id: &str) -> Result<u64> {
 fn directory(token: &str) -> Result<PathBuf> {
     check_id(token, 32)?;
     let path = std::env::temp_dir().join(format!("best-work-{token}"));
+    #[cfg(not(unix))]
+    let builder = fs::DirBuilder::new();
+    #[cfg(unix)]
     let mut builder = fs::DirBuilder::new();
     #[cfg(unix)]
     {
@@ -89,7 +92,7 @@ fn prune(cache: &Path, manifest: &Tree) -> Result<()> {
 }
 
 fn stage(cache: &Path, root: &Path, manifest: &Tree, frame: &Frame) -> Result<()> {
-    ensure!(manifest.len() <= frame.max_files, "Too many files");
+    ensure!(manifest.len() <= frame.max_files(), "Too many files");
     prune(cache, manifest)?;
     let mut total = 0;
     for (rel, item) in manifest {
@@ -101,7 +104,7 @@ fn stage(cache: &Path, root: &Path, manifest: &Tree, frame: &Frame) -> Result<()
         };
         let size = entry_size(id)?;
         ensure!(
-            size <= frame.max_file_bytes && size <= frame.max_workspace_bytes - total,
+            size <= frame.max_file_bytes() && size <= frame.max_workspace_bytes() - total,
             "Workspace exceeds limit"
         );
         total += size;
@@ -144,7 +147,26 @@ impl Frame {
                 return stage(&directory(token)?, root, files, self);
             }
         }
+        if name == "workspace" {
+            self.validate_inline(files)?;
+        }
         tree::stage(root, files)
+    }
+
+    fn validate_inline(&self, files: &Tree) -> Result<()> {
+        ensure!(files.len() <= self.max_files(), "Too many workspace files");
+        let mut size = 0;
+        for entry in files.values().flatten() {
+            let bytes = (entry.len() / 4 * 3)
+                .saturating_sub(entry.len() - entry.trim_end_matches('=').len())
+                as u64;
+            size += bytes;
+            ensure!(
+                bytes <= self.max_file_bytes() && size <= self.max_workspace_bytes(),
+                "Workspace exceeds limit"
+            );
+        }
+        Ok(())
     }
 
     pub fn finish(&self, view: &Path, mut output: Value) -> Result<Value> {
@@ -160,9 +182,9 @@ impl Frame {
                     let cache = directory(token)?;
                     let files = tree::walk(
                         &root,
-                        self.max_files,
-                        self.max_workspace_bytes,
-                        self.max_file_bytes,
+                        self.max_files(),
+                        self.max_workspace_bytes(),
+                        self.max_file_bytes(),
                         |rel, mut file, size| {
                             let id = key(&mut file, size)?;
                             if self.trees[name].get(rel).and_then(Option::as_ref) != Some(&id) {
@@ -188,7 +210,11 @@ impl Frame {
                     prune(&cache, &files)?;
                     updates.insert(name, files);
                 } else {
-                    updates.insert(name, tree::collect(&root)?);
+                    let files = tree::collect(&root)?;
+                    if name == "workspace" {
+                        self.validate_inline(&files)?;
+                    }
+                    updates.insert(name, files);
                 }
             }
         }

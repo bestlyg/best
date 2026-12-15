@@ -161,9 +161,11 @@ fn linux(frame: &Frame, root: &Path, node: Option<&Path>) -> Result<Command> {
             "ALL",
             "--dev",
             "/dev",
-            "--tmpfs",
-            "/tmp",
         ]);
+    if let Some(n) = frame.limits.scratch_bytes {
+        cmd.arg("--size").arg(n.to_string());
+    }
+    cmd.args(["--tmpfs", "/tmp"]);
     // Map a privileged runner to an unprivileged identity inside a fresh
     // user namespace. The outer mount owner stays unchanged for FUSE.
     #[cfg(target_os = "linux")]
@@ -255,15 +257,26 @@ fn docker(frame: &Frame, root: &Path, name: &str) -> Result<Command> {
         "--network=none",
         "--cap-drop=ALL",
         "--security-opt=no-new-privileges",
-        "--pids-limit=96",
-        "--memory=1g",
+        &format!("--pids-limit={}", frame.limits.processes.unwrap_or(96)),
+        &format!("--memory={}", frame.limits.memory_bytes.unwrap_or(1 << 30)),
         "--tmpfs",
-        "/tmp:rw,nosuid,nodev,size=64m",
+        &format!(
+            "/tmp:rw,nosuid,nodev,size={}",
+            frame.limits.scratch_bytes.unwrap_or(64 << 20)
+        ),
         "--user",
         "65534:65534",
         "-e",
         "BEST_SANDBOX_WORKSPACE=/workspace",
     ]);
+    for (name, value) in [
+        ("cpu", frame.limits.cpu_seconds),
+        ("fsize", frame.limits.file_bytes),
+    ] {
+        if let Some(n) = value {
+            cmd.arg("--ulimit").arg(format!("{name}={n}:{n}"));
+        }
+    }
     for (k, v) in &frame.env {
         cmd.arg("--env").arg(format!("{k}={v}"));
     }

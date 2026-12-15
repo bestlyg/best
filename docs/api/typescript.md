@@ -46,6 +46,7 @@ import ApiLookup from '../.vitepress/theme/ApiLookup.vue'
 - [SandboxConfig](./typescript/sandboxconfig) 加载并合并 TOML 配置
 - [SandboxPolicy](./typescript/sandboxpolicy) 定义文件和网络规则
 - [SandboxPermissions](./typescript/sandboxpermissions) 计算访问权限与管理员上限
+- [ResourceLimits](./typescript/resourcelimits) 设置脚本、临时磁盘和工作区的资源上限
 
 ### 宿主接口
 
@@ -69,6 +70,7 @@ import ApiLookup from '../.vitepress/theme/ApiLookup.vue'
 `Volume` 的路径相对于挂载根目录。`SandboxSession` 的路径是含挂载名的逻辑绝对路径。
 
 - [VirtualFileSystem](./typescript/virtualfilesystem) 管理独立或会话内的挂载与文件操作
+- [WorkspaceHistory](./typescript/workspacehistory) 按内容保存工作区版本、比较差异并恢复单个文件
 - [OpenDALVolume](./typescript/opendalvolume) 通过 Apache OpenDAL 接入存储
 - [VolumeMounts](./typescript/volumemounts) 从挂载路径到文件卷的映射
 - [Volume](./typescript/volume) 实现自定义卷

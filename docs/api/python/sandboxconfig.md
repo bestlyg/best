@@ -13,7 +13,7 @@ pageClass: api-reference api-detail
 
 <!-- api:SandboxConfig -->
 
-类 · `from best_sandbox import SandboxConfig` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/config.py#L105)
+类 · `from best_sandbox import SandboxConfig` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/config.py#L147)
 
 **方法索引**　[`__init__`](#sandboxconfig-init) · [`from_files`](#sandboxconfig-from-files) · [`from_file`](#sandboxconfig-from-file) · [`permissions`](#sandboxconfig-permissions) · [`create`](#sandboxconfig-create)
 
@@ -72,6 +72,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandboxconfig-create-mounts" data-path="create.mounts" href="#sandboxconfig-create-mounts"><code>mounts</code></a><br><code class="api-type"><a href="./volumemounts.html">VolumeMounts</a> &#124; None</code><br><small>参数 · 关键字 · 可选 · 默认 `None` · 转交 [`create`](./sandbox#sandbox-create)</small> | 从逻辑顶层路径到卷实例的映射。目标路径必须唯一，默认没有额外挂载。 |
 | <a class="api-member" id="sandboxconfig-create-vfs" data-path="create.vfs" href="#sandboxconfig-create-vfs"><code>vfs</code></a><br><code class="api-type"><a href="./virtualfilesystem.html">VirtualFileSystem</a> &#124; None</code><br><small>参数 · 关键字 · 可选 · 默认 `None` · 转交 [`create`](./sandbox#sandbox-create)</small> | 复制宿主虚拟文件系统的挂载表和路径限制，卷对象继续共享。含 /workspace 的视图只能传给 spawn。 |
 | <a class="api-member" id="sandboxconfig-create-plugins" data-path="create.plugins" href="#sandboxconfig-create-plugins"><code>plugins</code></a><br><code class="api-type">Sequence&#91;<a href="./sandboxplugin.html">SandboxPlugin</a>&#93;</code><br><small>参数 · 关键字 · 可选 · 默认 `()` · 转交 [`create`](./sandbox#sandbox-create)</small> | 按声明顺序接收所有会话的事件，默认空。每个插件先调用通用钩子，再调用相应的专用钩子。 |
+| <a class="api-member" id="sandboxconfig-create-limits" data-path="create.limits" href="#sandboxconfig-create-limits"><code>limits</code></a><br><code class="api-type"><a href="./resourcelimits.html">ResourceLimits</a> &#124; None</code><br><small>参数 · 关键字 · 可选 · 默认 `None` · 转交 [`create`](./sandbox#sandbox-create)</small> | 宿主指定的资源上限，调用参数只能收紧。 |
 | <a class="api-member" id="sandboxconfig-create-workspace-mode" data-path="create.workspace_mode" href="#sandboxconfig-create-workspace-mode"><code>workspace_mode</code></a><br><code class="api-type">Literal&#91;'sync', 'incremental'&#93;</code><br><small>参数 · 关键字 · 可选 · 默认 `'sync'` · 转交 [`create`](./sandbox#sandbox-create)</small> | 私有工作区的传输方式。默认 sync 内联，incremental 用摘要和分块传输。 |
 | <a class="api-member" id="sandboxconfig-create-workspace-commit" data-path="create.workspace_commit" href="#sandboxconfig-create-workspace-commit"><code>workspace_commit</code></a><br><code class="api-type">Literal&#91;'success', 'completed', 'manual'&#93;</code><br><small>参数 · 关键字 · 可选 · 默认 `'success'` · 转交 [`create`](./sandbox#sandbox-create)</small> | 暂存卷提交策略。默认 success，completed 接受完整的非零退出结果，manual 由宿主决定。 |
 | <a class="api-member" id="sandboxconfig-create-commands" data-path="create.commands" href="#sandboxconfig-create-commands"><code>commands</code></a><br><code class="api-type">Sequence&#91;<a href="./command.html">Command</a>&#93;</code><br><small>参数 · 关键字 · 可选 · 默认 `()` · 调用约定 · 转交 [`create`](./sandbox#sandbox-create)</small> | 允许脚本调用的宿主命令。默认空，重复名称会在注册时被拒绝。 |

@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:SandboxSession -->
 
-类 · `import { SandboxSession } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L242)
+类 · `import { SandboxSession } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L247)
 
 **方法索引**　[`constructor`](#sandboxsession-constructor) · [`inspect`](#sandboxsession-inspect) · [`start`](#sandboxsession-start) · [`listDir`](#sandboxsession-listdir) · [`download`](#sandboxsession-download) · [`readFile`](#sandboxsession-readfile) · [`upload`](#sandboxsession-upload) · [`writeFile`](#sandboxsession-writefile) · [`mkdir`](#sandboxsession-mkdir) · [`remove`](#sandboxsession-remove) · [`rename`](#sandboxsession-rename) · [`archive`](#sandboxsession-archive) · [`snapshot`](#sandboxsession-snapshot) · [`restore`](#sandboxsession-restore) · [`call`](#sandboxsession-call) · [`setResource`](#sandboxsession-setresource) · [`commit`](#sandboxsession-commit) · [`discard`](#sandboxsession-discard) · [`bindRuntime`](#sandboxsession-bindruntime) · [`run`](#sandboxsession-run) · [`runFile`](#sandboxsession-runfile) · [`bash`](#sandboxsession-bash) · [`python`](#sandboxsession-python) · [`ts`](#sandboxsession-ts) · [`js`](#sandboxsession-js) · [`cancel`](#sandboxsession-cancel) · [`close`](#sandboxsession-close)
 
@@ -43,6 +43,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandboxsession-constructor-runtimes" data-path="constructor.runtimes" href="#sandboxsession-constructor-runtimes"><code>runtimes</code></a><br><code class="api-type">readonly <a href="./runtimekind.html">RuntimeKind</a>&#91;&#93;</code><br><small>参数 · 可选</small> | 宿主允许的语言标识。省略时仅启用 Bash、TypeScript。 |
 | <a class="api-member" id="sandboxsession-constructor-workspacemode" data-path="constructor.workspaceMode" href="#sandboxsession-constructor-workspacemode"><code>workspaceMode</code></a><br><code class="api-type">"sync" &#124; "incremental"</code><br><small>参数 · 可选 · 默认 `"sync"`</small> | 私有工作区的传输方式。默认 sync 内联，incremental 用摘要和分块传输。 |
 | <a class="api-member" id="sandboxsession-constructor-workspacecommit" data-path="constructor.workspaceCommit" href="#sandboxsession-constructor-workspacecommit"><code>workspaceCommit</code></a><br><code class="api-type">"success" &#124; "completed" &#124; "manual"</code><br><small>参数 · 可选 · 默认 `"success"`</small> | 暂存卷提交策略。默认 success，completed 接受完整的非零退出结果，manual 由宿主决定。 |
+| <a class="api-member" id="sandboxsession-constructor-limits" data-path="constructor.limits" href="#sandboxsession-constructor-limits"><code>limits</code></a><br><code class="api-type"><a href="./resourcelimits.html">ResourceLimits</a></code><br><small>参数 · 可选 · 默认 `{}`</small> | 宿主指定的资源上限，调用参数只能收紧。 |
 
 ## `inspect`
 
@@ -267,6 +268,7 @@ export declare class SandboxSession<
     runtimes?: readonly RuntimeKind[],
     workspaceMode?: "sync" | "incremental",
     workspaceCommit?: "success" | "completed" | "manual",
+    limits?: ResourceLimits,
   );
   get sandboxId(): string;
   get instanceId(): string | undefined;

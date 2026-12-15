@@ -1,3 +1,4 @@
+import { tomlLimits, type ResourceLimits } from "./limits.mjs";
 import { readFile } from "node:fs/promises";
 import { isAbsolute } from "node:path";
 import { parse } from "smol-toml";
@@ -54,6 +55,8 @@ export class SandboxConfig {
   private readonly runtimes: readonly RuntimeKind[];
   private readonly env: Readonly<Record<string, string>>;
   private name?: string;
+  private limits?: ResourceLimits;
+  private workspace: Pick<SandboxOptions, "workspaceCommit" | "workspaceMode">;
   constructor(data: TomlTable, requirements?: TomlTable) {
     keys(data, [
       "backend",
@@ -61,9 +64,17 @@ export class SandboxConfig {
       "default_permissions",
       "env",
       "runtimes",
+      "limits",
+      "workspace_mode",
+      "workspace_commit",
     ]);
     this.runtimes = runtimeNames(data.runtimes, true);
     this.env = environment(data.env);
+    if (data.limits !== undefined) this.limits = tomlLimits(data.limits);
+    this.workspace = {
+      workspaceMode: data.workspace_mode,
+      workspaceCommit: data.workspace_commit,
+    };
     this.config = data.backend ?? {};
     this.name = data.default_permissions;
     const profiles = data.permissions ?? {};
@@ -95,6 +106,13 @@ export class SandboxConfig {
       const layer = parse(await readFile(path, "utf8"));
       if (Object.hasOwn(layer, "env"))
         environment(layer.env as Record<string, string>);
+      if (
+        i &&
+        ["limits", "workspace_mode", "workspace_commit"].some((k) =>
+          Object.hasOwn(layer, k),
+        )
+      )
+        throw Error("Only the first layer sets workspace options and limits");
       if (i && Object.hasOwn(layer, "runtimes"))
         throw Error("Only first layer may specify runtimes");
       if (i && Object.hasOwn(layer, "backend"))
@@ -202,8 +220,11 @@ export class SandboxConfig {
     } = {},
   ) {
     const { profile, ...opts } = options;
+    if (this.limits && opts.limits) throw Error("Limits already configured");
     return Sandbox.create<T>({
+      ...this.workspace,
       ...opts,
+      limits: this.limits ?? opts.limits,
       runtimes: opts.runtimes === undefined ? this.runtimes : opts.runtimes,
       env: environment(this.env, opts.env),
       backend: await this.backend(),

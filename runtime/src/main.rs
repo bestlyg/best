@@ -20,6 +20,7 @@ mod fuse;
 mod fuse_ops;
 mod ipc;
 mod launch;
+mod limits;
 mod process;
 #[cfg(any(windows, test))]
 mod projection;
@@ -58,12 +59,8 @@ struct Frame {
     purge_cache: bool,
     #[serde(default)]
     collect_on_failure: bool,
-    #[serde(default = "default_file")]
-    max_file_bytes: u64,
-    #[serde(default = "default_workspace")]
-    max_workspace_bytes: u64,
-    #[serde(default = "default_count")]
-    max_files: usize,
+    #[serde(default)]
+    limits: limits::Limits,
     #[serde(default)]
     env: BTreeMap<String, String>,
     trees: BTreeMap<String, Tree>,
@@ -77,15 +74,6 @@ struct Frame {
     python: Option<String>,
 }
 
-fn default_file() -> u64 {
-    64 << 20
-}
-fn default_workspace() -> u64 {
-    256 << 20
-}
-fn default_count() -> usize {
-    4096
-}
 fn validate_env(vars: &BTreeMap<String, String>) -> Result<()> {
     const RESERVED: &str = "PATH HOME TMPDIR LANG ENV BASH_ENV NODE_OPTIONS NODE_PATH
         NODE_EXTRA_CA_CERTS NODE_V8_COVERAGE NODE_COMPILE_CACHE NODE_REDIRECT_WARNINGS
@@ -123,12 +111,7 @@ impl Frame {
             self.timeout > 0.0 && self.timeout <= 3600.0 && (1..=LIMIT).contains(&self.max_output),
             "Invalid limits"
         );
-        ensure!(
-            (1..=default_file()).contains(&self.max_file_bytes)
-                && (1..=default_workspace()).contains(&self.max_workspace_bytes)
-                && (1..=default_count()).contains(&self.max_files),
-            "Invalid workspace budget"
-        );
+        self.validate_limits()?;
         validate_env(&self.env)?;
         ensure!(
             !self.webdav || (cfg!(target_os = "macos") && self.backend == "macos"),
@@ -352,6 +335,8 @@ fn execute(frame: Frame, stop: Arc<AtomicBool>) -> Result<Value> {
         code.into()
     };
     let mut launch = launch::prepare(&frame, &root)?;
+    #[cfg(unix)]
+    limits::apply(&mut launch.command, &frame);
     ensure!(!stop.load(Ordering::Relaxed), "Cancelled");
     let output = process::run(
         launch.command.stdin(input),

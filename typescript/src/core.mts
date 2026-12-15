@@ -12,6 +12,7 @@ import {
   dispatch,
   preparePlugins,
 } from "./plugins.mjs";
+import { type ResourceLimits, resourceLimits } from "./limits.mjs";
 import { Transfer } from "./workspace.mjs";
 import { checkOptions } from "./options.mjs";
 import { environment } from "./environment.mjs";
@@ -74,6 +75,7 @@ export type SandboxOptions<T extends SandboxServices = SandboxServices> =
     runtimes?: readonly (
       RuntimeKind | BashRuntime | PythonRuntime | NodeRuntime
     )[];
+    limits?: ResourceLimits;
     workspaceMode?: "sync" | "incremental";
     workspaceCommit?: "success" | "completed" | "manual";
     backend?: SandboxBackend;
@@ -130,6 +132,7 @@ export class Sandbox<T extends SandboxServices = SandboxServices> {
       "backend",
       "identity",
       "plugins",
+      "limits",
       "workspaceMode",
       "workspaceCommit",
     ]);
@@ -157,6 +160,7 @@ export class Sandbox<T extends SandboxServices = SandboxServices> {
       throw Error("Workspace must belong to a session");
     this.options = {
       ...options,
+      limits: resourceLimits(options.limits),
       mounts: Object.freeze(mounts),
       permissions:
         options.vfs?.restrict(new SandboxPermissions(options.permissions)) ??
@@ -209,6 +213,7 @@ export class Sandbox<T extends SandboxServices = SandboxServices> {
       this.runtimes,
       this.options.workspaceMode,
       this.options.workspaceCommit,
+      this.options.limits,
     );
     this.active.set(sandboxId, session);
     emit({ op: "session.open", sandboxId, backend: this.backend.name });
@@ -264,6 +269,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
     runtimes?: readonly RuntimeKind[],
     workspaceMode: "sync" | "incremental" = "sync",
     private workspaceCommit: "success" | "completed" | "manual" = "success",
+    private limits: ResourceLimits = {},
   ) {
     this.runtimes = runtimeNames(runtimes);
     if (workspaceMode === "incremental") this.token = createSandboxId();
@@ -349,6 +355,14 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
   /** Immediately export the visible workspace without waiting for queued scripts. */
   archive() {
     return this.vfs.snapshot();
+  }
+  /** @internal */
+  workspaceJob<R>(job: () => Promise<R>) {
+    return this.serialize(async () => {
+      this.ensure();
+      if (this.pending) throw Error("Commit or discard pending changes first");
+      return job();
+    });
   }
   private serialize<R>(fn: () => Promise<R>) {
     const job = this.tail.then(fn);
@@ -552,7 +566,14 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
     entry?: string,
   ) {
     if (this.pending) throw Error("Commit or discard pending changes first");
-    const transfer = this.token ? new Transfer(this.vfs) : undefined;
+    const transfer = this.token
+      ? new Transfer(
+          this.vfs,
+          Math.min(this.limits.fileBytes ?? VOLUME_MAX_BYTES, VOLUME_MAX_BYTES),
+          this.limits.workspaceBytes,
+          this.limits.files,
+        )
+      : undefined;
     const snapshots = new Map<string, Snapshot>(),
       trees: Record<string, RunnerFileTree> = Object.create(null),
       writable: string[] = [];
@@ -629,6 +650,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
         code,
         timeout,
         maxOutput,
+        limits: this.limits,
         commands: [...this.handlers.keys()],
         commandFiles: Object.fromEntries(
           [...this.handlers]
@@ -738,11 +760,17 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
     this.ensure();
     if (!this.runtimes.includes(kind))
       throw Error("Unknown or disabled runtime");
-    const {
-      callId = createSandboxId(),
-      timeout = 30,
-      maxOutputBytes = 1048576,
-    } = opts;
+    const { callId = createSandboxId() } = opts;
+    const timeout = Math.min(opts.timeout ?? 30, this.limits.timeout ?? 3600),
+      maxOutputBytes = Math.min(
+        opts.maxOutputBytes ?? 1048576,
+        this.limits.outputBytes ?? 32 << 20,
+      );
+    if (
+      (opts.timeout ?? 30) > 3600 ||
+      (opts.maxOutputBytes ?? 1048576) > 32 << 20
+    )
+      throw Error("Invalid call or limits");
     validateSandboxId(callId);
     const { argv = [], cwd, stdin } = opts;
     if (

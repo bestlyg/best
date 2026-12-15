@@ -99,3 +99,43 @@ await s.restore(data, { replace: true })
 - 恢复在内存中验证数据，再按工作区路径写入卷。解压成功不代表脚本可信。检查项目来源，在隔离环境中执行。
 - 队列只协调当前会话的脚本与快照操作。宿主直接调用文件 API、其他会话或其他存储客户端仍可能同时写入。制作一致副本前应暂停这些写入。
 - 宿主命令回调中不要等待同会话的 `snapshot` 或 `restore`，正在执行的脚本要等回调返回才能出队。
+
+## 按内容保存多个版本
+
+频繁保存的工作区可使用 [WorkspaceHistory](../api/python/workspacehistory)。先准备一个独立的宿主存储卷，按授权范围隔离，禁止将它挂给脚本。下面用内存卷演示，长期保存时改用专用目录卷。示例中的 `s` 是已经打开的会话。
+
+::: code-group
+```python [Python]
+from best_sandbox import MemoryVolume, VolumeCapabilities, WorkspaceHistory
+
+store = MemoryVolume(capabilities=VolumeCapabilities.read_write())
+history = WorkspaceHistory(store)
+await s.write_file("/workspace/notes", "v1")
+first = await history.capture(s)
+await s.write_file("/workspace/notes", "v2")
+second = await history.capture(s)
+print(await history.diff(first, second))
+async for block in history.read(first, "notes"):
+    print(len(block))
+await history.restore(s, first, path="notes", replace=True)
+```
+```ts [TypeScript]
+import { MemoryVolume, VolumeCapabilities, WorkspaceHistory } from "best-sandbox"
+
+const store = new MemoryVolume({}, { capabilities: VolumeCapabilities.readWrite() })
+const history = new WorkspaceHistory(store)
+await s.writeFile("/workspace/notes", "v1")
+const first = await history.capture(s)
+await s.writeFile("/workspace/notes", "v2")
+const second = await history.capture(s)
+console.log(await history.diff(first, second))
+for await (const block of history.read(first, "notes")) console.log(block.length)
+await history.restore(s, first, { path: "notes", replace: true })
+```
+:::
+
+每次保存都遍历可见工作区。文件按 1 MiB 切块，相同块只存一份。支持范围读取的提供方可分块传入，其他提供方可能读取完整的单个文件。清单记录 UTF-8 排序后的相对路径、大小、文件摘要和块摘要。两种 SDK 使用相同的 SHA-256 版本标识，比较两个版本时只读取清单。
+
+每个文件上限 64 MiB，正文合计最多 256 MiB，最多 4,096 个条目，清单最多 4 MiB。恢复前会先校验变化文件的所有分块，并在宿主暂存变化内容。指定 `path` 只恢复该相对路径。省略路径时默认要求空工作区，显式允许替换会删除目标版本中不存在的可见条目。跨文件的回写可能部分完成。
+
+将新版本恢复到独立会话后再开始编辑，可从同一父版本产生多个分支。业务决定版本与任务的对应关系、可见范围、保留期限和清理时机。相同分块会被多个版本引用，清理存储前应检查所有保留清单。

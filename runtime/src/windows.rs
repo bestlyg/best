@@ -210,7 +210,7 @@ impl Drop for Profile {
     }
 }
 
-fn job() -> Result<OwnedHandle> {
+fn job(frame: &Frame) -> Result<OwnedHandle> {
     unsafe {
         let raw = CreateJobObjectW(null(), null());
         if raw.is_null() {
@@ -221,8 +221,12 @@ fn job() -> Result<OwnedHandle> {
         limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_ACTIVE_PROCESS
             | JOB_OBJECT_LIMIT_JOB_MEMORY
             | JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-        limits.BasicLimitInformation.ActiveProcessLimit = 96;
-        limits.JobMemoryLimit = 1024 * 1024 * 1024;
+        limits.BasicLimitInformation.ActiveProcessLimit = frame.limits.processes.unwrap_or(96);
+        if let Some(seconds) = frame.limits.cpu_seconds {
+            limits.BasicLimitInformation.LimitFlags |= JOB_OBJECT_LIMIT_PROCESS_TIME;
+            limits.BasicLimitInformation.PerProcessUserTimeLimit = seconds as i64 * 10_000_000;
+        }
+        limits.JobMemoryLimit = frame.limits.memory_bytes.unwrap_or(1 << 30) as usize;
         check(SetInformationJobObject(
             raw,
             JobObjectExtendedLimitInformation,
@@ -388,7 +392,7 @@ fn run(
     deadline: Instant,
     stop: &AtomicBool,
 ) -> Result<Value> {
-    let job = job()?;
+    let job = job(frame)?;
     let (exe, mut args) = program;
     let env = environment(frame, root, &exe)?;
     let cwd = root

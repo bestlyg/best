@@ -24,7 +24,7 @@ import ApiLookup from './.vitepress/theme/ApiLookup.vue'
 ### 应用与权限
 
 - [sandbox.toml](./toml/sandbox) 主配置文件的顶层字段
-  <span class="toml-links"><a href="./toml/sandbox.html#runtimes">runtimes</a> <a href="./toml/sandbox.html#env">env</a> <a href="./toml/sandbox.html#backend">backend</a> <a href="./toml/sandbox.html#default-permissions">default_permissions</a> <a href="./toml/sandbox.html#permissions">permissions</a></span>
+  <span class="toml-links"><a href="./toml/sandbox.html#workspace-mode">workspace_mode</a> <a href="./toml/sandbox.html#workspace-commit">workspace_commit</a> <a href="./toml/sandbox.html#limits">limits</a> <a href="./toml/sandbox.html#limits-cpu-seconds">limits.cpu_seconds</a> <a href="./toml/sandbox.html#limits-memory-bytes">limits.memory_bytes</a> <a href="./toml/sandbox.html#limits-processes">limits.processes</a> <a href="./toml/sandbox.html#limits-file-bytes">limits.file_bytes</a> <a href="./toml/sandbox.html#limits-scratch-bytes">limits.scratch_bytes</a> <a href="./toml/sandbox.html#limits-workspace-bytes">limits.workspace_bytes</a> <a href="./toml/sandbox.html#limits-files">limits.files</a> <a href="./toml/sandbox.html#limits-timeout">limits.timeout</a> <a href="./toml/sandbox.html#limits-output-bytes">limits.output_bytes</a> <a href="./toml/sandbox.html#runtimes">runtimes</a> <a href="./toml/sandbox.html#env">env</a> <a href="./toml/sandbox.html#backend">backend</a> <a href="./toml/sandbox.html#default-permissions">default_permissions</a> <a href="./toml/sandbox.html#permissions">permissions</a></span>
 - [env](./toml/env) 脚本环境变量
   <span class="toml-links"><a href="./toml/env.html#env-name">env.&#42;</a></span>
 - [permissions](./toml/permissions) 命名权限模板与继承

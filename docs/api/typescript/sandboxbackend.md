@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:SandboxBackend -->
 
-接口 · `import type { SandboxBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L234)
+接口 · `import type { SandboxBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L235)
 
 ## 成员与类型
 

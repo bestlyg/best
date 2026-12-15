@@ -40,6 +40,7 @@ import ApiLookup from '../.vitepress/theme/ApiLookup.vue'
 
 - [SandboxConfig](./python/sandboxconfig) 加载并合并 TOML 配置
 - [SandboxPermissions](./python/sandboxpermissions) 计算访问权限与管理员上限
+- [ResourceLimits](./python/resourcelimits) 设置脚本、临时磁盘和工作区的资源上限
 
 ### 宿主接口
 
@@ -62,6 +63,7 @@ import ApiLookup from '../.vitepress/theme/ApiLookup.vue'
 各卷的成员表已包含继承自 [Volume](./python/volume) 的方法。签名中的 `VOLUME_MAX_BYTES` 来自 [best_sandbox.volumes](./python/volumes-volume-max-bytes)。
 
 - [VirtualFileSystem](./python/virtualfilesystem) 管理独立或会话内的挂载与文件操作
+- [WorkspaceHistory](./python/workspacehistory) 按内容保存工作区版本、比较差异并恢复单个文件
 - [OpenDALVolume](./python/opendalvolume) 通过 Apache OpenDAL 接入存储
 - [VolumeMounts](./python/volumemounts) 从挂载路径到文件卷的映射
 - [Volume](./python/volume) 实现自定义卷

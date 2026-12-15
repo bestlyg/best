@@ -6,7 +6,9 @@ export {
 } from "./runtimes.mjs";
 export * from "./contracts.mjs";
 export * from "./core.mjs";
+export { WorkspaceHistory } from "./history.mjs";
 export * from "./policy.mjs";
+export type { ResourceLimits } from "./limits.mjs";
 export * from "./backends.mjs";
 export * from "./directory.mjs";
 export * from "./volumes.mjs";

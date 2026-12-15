@@ -1,0 +1,88 @@
+import sys
+
+import best_sandbox as b
+import pytest
+
+pytestmark = pytest.mark.asyncio
+
+
+async def test_history_reuses_blocks_and_restores_one_file():
+    store = b.MemoryVolume(capabilities=b.VolumeCapabilities.read_write())
+    history = b.WorkspaceHistory(store)
+    box = b.Sandbox.create()
+    async with box.spawn() as s:
+        await s.mkdir("/workspace/sub")
+        await s.upload("/workspace/sub/a", b"x" * (2 << 20))
+        await s.write_file("/workspace/b", "before")
+        first = await history.capture(s)
+        assert await history.capture(s) == first and len(await store.listdir("")) == 3
+        await s.write_file("/workspace/b", "after")
+        await s.remove("/workspace/sub/a")
+        second = await history.capture(s)
+        assert await history.diff(first, second) == {
+            "added": [],
+            "changed": ["b"],
+            "removed": ["sub/a"],
+        }
+        await history.restore(s, first, path="sub/a")
+        assert await s.read_file("/workspace/b") == "after"
+        assert [len(chunk) async for chunk in history.read(first, "sub/a")] == [
+            1 << 20,
+            1 << 20,
+        ]
+        with pytest.raises(FileExistsError):
+            await history.restore(s, first)
+        await history.restore(s, first, replace=True)
+        assert await history.capture(s) == first
+        await store.commit(first, b"[]", version=first)
+        with pytest.raises(ValueError, match="digest"):
+            await history.restore(s, first, replace=True)
+    await box.close()
+
+
+async def test_limits_from_base_toml(tmp_path):
+    cfg = tmp_path / "sandbox.toml"
+    cfg.write_text(
+        'workspace_mode="incremental"\n[limits]\nfiles=2\nworkspace_bytes=16\noutput_bytes=8\ntimeout=1\n'
+    )
+    base = b.SandboxConfig.from_file(cfg)
+    box = base.create()
+    async with box.spawn() as s:
+        assert (await s.bash("printf 123456789", max_output_bytes=1024)).exit_code != 0
+        assert (await s.bash("sleep 5", timeout=5)).timed_out
+        with pytest.raises(RuntimeError):
+            await s.bash("touch a b c", cwd="/workspace")
+        assert not await s.listdir("/workspace")
+        with pytest.raises(RuntimeError):
+            await s.bash("echo 123456789123456789 > x", cwd="/workspace")
+        assert not await s.listdir("/workspace")
+    with pytest.raises(PermissionError):
+        b.SandboxConfig.from_files([cfg, cfg])
+    await box.close()
+
+
+@pytest.mark.skipif(sys.platform not in ("darwin", "linux"), reason="Unix rlimits")
+async def test_cpu_and_file_limits():
+    box = b.Sandbox.create(limits=b.ResourceLimits(cpu_seconds=1, file_bytes=4096))
+    async with box.spawn() as s:
+        assert (await s.bash("ulimit -t")).stdout.strip() == "1"
+        timed = await s.bash("while :; do :; done", timeout=6)
+        assert timed.exit_code != 0 and not timed.timed_out
+        result = await s.python("open('workspace/out','wb').write(b'x'*65536)")
+        assert result.exit_code != 0 and not await s.listdir("/workspace")
+    await box.close()
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="Linux rlimits")
+async def test_linux_process_and_memory_limits():
+    box = b.Sandbox.create(
+        limits=b.ResourceLimits(processes=4096, memory_bytes=128 << 20)
+    )
+    async with box.spawn() as s:
+        result = await s.python(
+            "import resource;print(resource.getrlimit(resource.RLIMIT_NPROC)[0]);print(resource.getrlimit(resource.RLIMIT_AS)[0]); a=bytearray(256<<20)"
+        )
+        assert (
+            result.stdout.split() == ["4096", str(128 << 20)] and result.exit_code != 0
+        ), result
+    await box.close()

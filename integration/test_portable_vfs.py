@@ -144,3 +144,31 @@ async def test_opendal_conditional_s3_writes():
         finally:
             server.shutdown()
             worker.join()
+
+
+async def test_cross_language_incremental_history(tmp_path):
+    store = b.DirectoryVolume(tmp_path, capabilities=b.VolumeCapabilities.read_write())
+    history = b.WorkspaceHistory(store)
+    box = b.Sandbox.create()
+    async with box.spawn() as s:
+        await s.upload("/workspace/中文", bytes(2 << 20))
+        version = await history.capture(s)
+        child = node(
+            """
+            import { readFileSync } from "node:fs";
+            import { Sandbox, WorkspaceHistory, DirectoryVolume, VolumeCapabilities } from "best-sandbox";
+            const [root, version] = JSON.parse(readFileSync(0, "utf8"));
+            const h = new WorkspaceHistory(new DirectoryVolume(root, {capabilities: VolumeCapabilities.readWrite()}));
+            const b = Sandbox.create(), s = await b.spawn();
+            try {
+                await h.restore(s,version);
+                if (await h.capture(s) !== version) throw Error("Incompatible manifests");
+                await s.writeFile("/workspace/new","v2");
+                process.stdout.write(await h.capture(s));
+            } finally { await s.close(); await b.close(); }
+            """,
+            json.dumps([str(tmp_path), version]).encode(),
+        ).decode()
+        await history.restore(s, child, path="new")
+        assert await s.read_file("/workspace/new") == "v2"
+    await box.close()

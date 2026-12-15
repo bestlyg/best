@@ -17,5 +17,6 @@ pageClass: api-reference api-detail
 
 - [SandboxConfig](./sandboxconfig)
 - [SandboxPermissions](./sandboxpermissions)
+- [ResourceLimits](./resourcelimits)
 
 <!-- /api -->

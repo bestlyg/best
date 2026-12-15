@@ -192,6 +192,7 @@ export type RunnerFileTree = Record<string, string | null>;
 /** A single Runner protocol for inline source and mounted scripts. */
 export type RunnerFrame = {
   protocol: 6;
+  limits?: import("./limits.mjs").ResourceLimits;
   workspaceCache?: string;
   collectOnFailure?: boolean;
   purgeCache?: boolean;
