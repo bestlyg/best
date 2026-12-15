@@ -1,0 +1,61 @@
+---
+title: AgentEnvBackend · Python API
+pageClass: api-reference api-detail
+---
+
+# AgentEnvBackend {#agentenvbackend}
+
+[Python API](../python) · [执行后端](../python#执行后端) · [TypeScript 的 `AgentEnvBackend`](../typescript/agentenvbackend)
+
+通过 [AgentENV CLI](../../backend/agentenv) 按模板创建临时环境。宿主需先完成认证，只支持同步卷，不提供脚本命令回调。
+
+<!-- api:AgentEnvBackend -->
+
+类 · `from best_sandbox import AgentEnvBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L232)
+
+## 成员与类型
+
+| [`AgentEnvBackend`](#agentenvbackend) · 成员与类型 | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="agentenvbackend-volume-mode" data-path="volume_mode" href="#agentenvbackend-volume-mode"><code>volume_mode</code></a><br><code class="api-type">Literal&#91;"sync", "fuse"&#93;</code><br><small>属性 · 默认 `'sync'` · 调用约定 · 来自 [SandboxBackend](./sandboxbackend)</small> | sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，私有工作区仍会暂存。 |
+| <a class="api-member" id="agentenvbackend-supports-network" data-path="supports_network" href="#agentenvbackend-supports-network"><code>supports_network</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `False` · 调用约定 · 来自 [SandboxBackend](./sandboxbackend)</small> | 是否能强制执行网络策略。默认关闭，声明支持后实现方负责落实域名等限制。 |
+| <a class="api-member" id="agentenvbackend-name" data-path="name" href="#agentenvbackend-name"><code>name</code></a><br><code class="api-type">str</code><br><small>属性 · 默认 `'agentenv'` · 调用约定</small> | 区分后端的名称，记录到每个生命周期事件的 backend 字段。 |
+| <a class="api-member" id="agentenvbackend-supports-commands" data-path="supports_commands" href="#agentenvbackend-supports-commands"><code>supports_commands</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `False` · 调用约定</small> | 是否可以把脚本中的命令转交宿主回调。为假时注册命令会导致会话创建失败。 |
+| <a class="api-member" id="agentenvbackend-cli" data-path="cli" href="#agentenvbackend-cli"><code>cli</code></a><br><code class="api-type">str</code><br><small>属性 · 调用约定</small> | AgentENV 可执行文件名或路径。默认从 PATH 查找 aenv。 |
+| <a class="api-member" id="agentenvbackend-template" data-path="template" href="#agentenvbackend-template"><code>template</code></a><br><code class="api-type">str</code><br><small>属性 · 调用约定</small> | 非空的实例模板名或模板 ID，模板需要包含所选语言的解释器。 |
+
+## `__init__`
+
+| [`AgentEnvBackend`](#agentenvbackend) · `__init__` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="agentenvbackend-init" data-path="__init__" href="#agentenvbackend-init"><code>__init__()</code></a><br><code class="api-type"><a href="./agentenvbackend.html">AgentEnvBackend</a></code><br><small>构造</small> | 通过 CLI 创建临时环境，使用同步卷传输，会话释放时删除环境。 |
+| <a class="api-member" id="agentenvbackend-init-template" data-path="__init__.template" href="#agentenvbackend-init-template"><code>template</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 调用约定</small> | 非空的实例模板名或模板 ID，模板需要包含所选语言的解释器。 |
+| <a class="api-member" id="agentenvbackend-init-cli" data-path="__init__.cli" href="#agentenvbackend-init-cli"><code>cli</code></a><br><code class="api-type">str</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `'aenv'` · 调用约定</small> | AgentENV 可执行文件名或路径。默认从 PATH 查找 aenv。 |
+
+## `close`
+
+| [`AgentEnvBackend`](#agentenvbackend) · `close` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="agentenvbackend-close" data-path="close" href="#agentenvbackend-close"><code>close()</code></a><br><code class="api-type">None</code><br><small>async · 方法返回 · 调用约定 · 来自 [SandboxBackend](./sandboxbackend)</small> | 释放后端保留的资源，包括云后端的空闲实例。单个会话的句柄由会话单独关闭。 |
+
+## `open`
+
+| [`AgentEnvBackend`](#agentenvbackend) · `open` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="agentenvbackend-open" data-path="open" href="#agentenvbackend-open"><code>open()</code></a><br><code class="api-type">执行句柄</code><br><small>async · 方法返回 · 调用约定</small> | 为指定会话创建一个执行句柄。Python 句柄提供 instance_id、异步 run(frame, dispatch) 和 close()。 |
+| <a class="api-member" id="agentenvbackend-open-scope" data-path="open.scope" href="#agentenvbackend-open-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope.html">SessionScope</a></code><br><small>参数 · 必填 · 调用约定</small> | 该句柄绑定的身份、会话、存储键、权限和默认环境。 |
+
+## 定义与源码注释
+
+```python
+class AgentEnvBackend(SandboxBackend):
+    """Provision a temporary environment with the AgentENV CLI. Only staged volumes are supported."""
+    name = 'agentenv'
+    supports_commands = False
+
+    def __init__(self, template, *, cli="aenv"): ...
+
+    async def open(self, scope): ...
+```
+
+<!-- /api -->

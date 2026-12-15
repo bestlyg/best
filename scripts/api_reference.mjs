@@ -1,9 +1,10 @@
 /** Refresh the member tables and declarations in both API guides. */
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { basename, resolve } from "node:path";
 import { format } from "prettier";
+import { apiCatalog } from "./api_catalog.mjs";
 import { renderMembers } from "./api_members.mjs";
 
 const ts = createRequire(resolve("typescript/package.json"))("typescript");
@@ -292,7 +293,7 @@ async function typescriptSymbols() {
   return result;
 }
 
-function render(language, key, entry, members) {
+function render(language, key, entry, members, entries, slugs) {
   const py = language === "python";
   const parts = key.split(".");
   const name = parts.pop();
@@ -312,17 +313,27 @@ function render(language, key, entry, members) {
   ];
   if (entry.kind === "模块") {
     if (entry.code) lines.push("> " + entry.code);
+    const symbols = [...slugs].filter(
+      ([symbol]) =>
+        symbol !== key &&
+        entries[symbol].source.split("#")[0] === entry.source.split("#")[0],
+    );
+    if (symbols.length)
+      lines.push(
+        "## 模块成员",
+        symbols
+          .map(([symbol, slug]) => "- [" + symbol + "](./" + slug + ")")
+          .join("\n"),
+      );
   } else {
     lines.push(
       members,
       [
-        "::: details 完整定义与源码注释",
+        "## 定义与源码注释",
         "",
         "```" + (py ? "python" : "ts"),
         entry.code,
         "```",
-        "",
-        ":::",
       ].join("\n"),
     );
   }
@@ -330,45 +341,57 @@ function render(language, key, entry, members) {
 }
 
 function refresh(language, entries) {
-  const path = "docs/api/" + language + ".md";
-  const before = read(path);
+  const dir = "docs/api/" + language;
+  const catalog = apiCatalog(language).flatMap((group) => group.items);
+  const slugs = new Map(catalog.map(({ key, slug }) => [key, slug]));
   const unused = new Set(Object.keys(entries));
-  const slugs = new Map();
-  for (const [, slug, summary, key] of before.matchAll(
-    /^### .+? \{#([^}]+)\}\n((?:(?!^### )[\s\S])*?)<!-- api:([\w.]+) -->/gm,
-  )) {
-    if (!summary.trim()) throw Error("Missing introduction: " + key);
-    slugs.set(key, slug);
+  const files = new Set(
+    readdirSync(dir).filter((file) => file.endsWith(".md")),
+  );
+  for (const [key, slug] of slugs) {
+    if (!unused.delete(key) || !files.delete(slug + ".md"))
+      throw Error(dir + " invalid API index entry: " + key);
   }
+  if (unused.size || files.size)
+    throw Error(
+      dir + " missing from index: " + [...unused, ...files].join(", "),
+    );
+
   const members = renderMembers(language, entries, slugs);
-  const after = before.replace(
-    /<!-- api:([\w.]+) -->[\s\S]*?<!-- \/api -->/g,
-    (_, key) => {
-      if (!unused.delete(key))
-        throw Error(path + " unknown or duplicate symbol: " + key);
-      return (
-        "<!-- api:" +
-        key +
-        " -->\n\n" +
-        render(language, key, entries[key], members.get(key)) +
-        "\n\n<!-- /api -->"
+  let count = 0;
+  for (const [key, slug] of slugs) {
+    const path = dir + "/" + slug + ".md";
+    const before = read(path);
+    const heading = "# " + key + " {#" + slug + "}";
+    const marker = "<!-- api:" + key + " -->";
+    const intro = before.split(marker)[0].split(heading)[1]?.trim();
+    if (
+      !intro?.includes("\n\n") ||
+      (before.match(/<!-- api:/g) ?? []).length !== 1 ||
+      !before.includes(marker) ||
+      !before.trimEnd().endsWith("<!-- /api -->")
+    )
+      throw Error(
+        path +
+          " expected heading, navigation, introduction and API markers for " +
+          key,
       );
-    },
-  );
-  if (unused.size)
-    throw Error(path + " missing symbols: " + [...unused].join(", "));
-  if (before !== after) {
-    if (process.argv.includes("--check"))
-      throw Error("Stale definitions in " + path + ". Run pnpm run docs:api.");
-    writeFileSync(path, after);
+    const after =
+      before.split(marker)[0] +
+      marker +
+      "\n\n" +
+      render(language, key, entries[key], members.get(key), entries, slugs) +
+      "\n\n<!-- /api -->\n";
+    count += (after.match(/class="api-member"/g) ?? []).length;
+    if (before !== after) {
+      if (process.argv.includes("--check"))
+        throw Error(
+          "Stale definitions in " + path + ". Run pnpm run docs:api.",
+        );
+      writeFileSync(path, after);
+    }
   }
-  console.log(
-    path,
-    Object.keys(entries).length,
-    "definitions,",
-    (after.match(/class="api-member"/g) ?? []).length,
-    "member rows checked",
-  );
+  console.log(dir, slugs.size, "pages,", count, "member rows checked");
 }
 
 const python = JSON.parse(

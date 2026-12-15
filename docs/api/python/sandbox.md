@@ -1,0 +1,188 @@
+---
+title: Sandbox · Python API
+pageClass: api-reference api-detail
+---
+
+# Sandbox {#sandbox}
+
+[Python API](../python) · [入口与会话](../python#入口与会话) · [TypeScript 的 `Sandbox`](../typescript/sandbox)
+
+`create` 和 `spawn` 都接受 [`env`](../../concepts/environment) 字符串映射。配置文件中的默认值可被 Sandbox、会话和单次执行按名称依次覆盖。`box.env` 保存当前 Sandbox 的只读默认值。
+
+一组共享配置和一个隔离键对应一个 [Sandbox](../../concepts/sandbox)。先调用 `Sandbox.create` 注册能力，再用 `spawn` 打开会话。`list` 和 `get` 返回元数据快照，使用会话对象操作文件。先关闭所有会话，最后关闭 Sandbox，释放后端保留的实例。
+
+`create` 的参数表同时列出由 `**kwargs` 传给构造器的关键字。`spawn` 返回异步上下文管理器，使用 `async with`。`defer_compute=False` 会在进入上下文时打开后端。`get` 找不到活动会话时返回 `None`。
+
+<!-- api:Sandbox -->
+
+类 · `from best_sandbox import Sandbox` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L216)
+
+**方法索引**　[`__init__`](#sandbox-init) · [`create`](#sandbox-create) · [`list`](#sandbox-list) · [`get`](#sandbox-get) · [`spawn`](#sandbox-spawn) · [`close`](#sandbox-close)
+
+## 成员与类型
+
+| [`Sandbox`](#sandbox) · 成员与类型 | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="sandbox-identity" data-path="identity" href="#sandbox-identity"><code>identity</code></a><br><code class="api-type"><a href="./sandboxidentity.html">SandboxIdentity</a></code><br><small>属性 · 调用约定</small> | 此对象持有的规范化身份。所有子会话共用同一个隔离键和版本。 |
+| <a class="api-member" id="sandbox-env" data-path="env" href="#sandbox-env"><code>env</code></a><br><code class="api-type">Mapping&#91;str, str&#93;</code><br><small>属性 · 调用约定</small> | 只读的默认环境。子会话可按键覆盖，宿主进程环境不会自动复制。 |
+| <a class="api-member" id="sandbox-backend" data-path="backend" href="#sandbox-backend"><code>backend</code></a><br><code class="api-type"><a href="./sandboxbackend.html">SandboxBackend</a></code><br><small>属性 · 调用约定</small> | 当前选择的计算后端。关闭 Sandbox 时会释放它保留的资源。 |
+| <a class="api-member" id="sandbox-permissions" data-path="permissions" href="#sandbox-permissions"><code>permissions</code></a><br><code class="api-type"><a href="./sandboxpermissions.html">SandboxPermissions</a></code><br><small>属性 · 调用约定</small> | 后续会话权限的上限。与每次 spawn 传入的限制取交集。 |
+| <a class="api-member" id="sandbox-mounts" data-path="mounts" href="#sandbox-mounts"><code>mounts</code></a><br><code class="api-type">tuple&#91;<a href="./mount.html">Mount</a>, ...&#93;</code><br><small>属性 · 调用约定</small> | 每次打开会话时加入的共享卷。私有工作区需要在 spawn 时配置。 |
+| <a class="api-member" id="sandbox-commands" data-path="commands" href="#sandbox-commands"><code>commands</code></a><br><code class="api-type">tuple&#91;<a href="./command.html">Command</a>, ...&#93;</code><br><small>属性 · 调用约定</small> | 所有会话共用的命令定义。脚本只能调用已注册的回调。 |
+| <a class="api-member" id="sandbox-services" data-path="services" href="#sandbox-services"><code>services</code></a><br><code class="api-type">dict&#91;str, Callable&#93;</code><br><small>属性 · 调用约定</small> | 共享的宿主服务表，在会话创建时与本次指定的服务合并。 |
+| <a class="api-member" id="sandbox-logger" data-path="logger" href="#sandbox-logger"><code>logger</code></a><br><code class="api-type"><a href="./logger.html">Logger</a> &#124; None</code><br><small>属性 · 调用约定</small> | 当前事件日志接收器。未设置时不写日志。 |
+| <a class="api-member" id="sandbox-runtimes" data-path="runtimes" href="#sandbox-runtimes"><code>runtimes</code></a><br><code class="api-type">tuple&#91;Literal&#91;'bash', 'python', 'js', 'ts'&#93;, ...&#93;</code><br><small>只读 · 属性</small> | 已启用入口的只读名称列表，决定会话可运行的语言和适配器注册的工具。 |
+
+## `__init__`
+
+| [`Sandbox`](#sandbox) · `__init__` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="sandbox-init" data-path="__init__" href="#sandbox-init"><code>__init__()</code></a><br><code class="api-type"><a href="./sandbox.html">Sandbox</a></code><br><small>构造</small> | 创建共享配置对象，不启动计算。通常使用 create。 |
+| <a class="api-member" id="sandbox-init-identity" data-path="__init__.identity" href="#sandbox-init-identity"><code>identity</code></a><br><code class="api-type"><a href="./sandboxidentity.html">SandboxIdentity</a> &#124; str &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 宿主指定的隔离键或身份对象。省略时创建随机身份，版本默认为 1。 |
+| <a class="api-member" id="sandbox-init-runtimes" data-path="__init__.runtimes" href="#sandbox-init-runtimes"><code>runtimes</code></a><br><code class="api-type">Sequence&#91;str &#124; <a href="./bashruntime.html">BashRuntime</a> &#124; <a href="./pythonruntime.html">PythonRuntime</a> &#124; <a href="./noderuntime.html">NodeRuntime</a>&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `('bash', 'python')`</small> | 按注册顺序列出脚本入口。Python 包默认 bash、python，Node 包默认 bash、ts。显式列表替换默认值，不能为空或重复。 |
+| <a class="api-member" id="sandbox-init-env" data-path="__init__.env" href="#sandbox-init-env"><code>env</code></a><br><code class="api-type">Mapping&#91;str, str&#93; &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 显式传给脚本的字符串映射。按键覆盖上一层，合并后上限 64 KiB。不要放入密钥。 |
+| <a class="api-member" id="sandbox-init-backend" data-path="__init__.backend" href="#sandbox-init-backend"><code>backend</code></a><br><code class="api-type"><a href="./sandboxbackend.html">SandboxBackend</a> &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None` · 调用约定</small> | 计算提供方。默认按平台选择，首次需要执行脚本时才打开句柄。 |
+| <a class="api-member" id="sandbox-init-mounts" data-path="__init__.mounts" href="#sandbox-init-mounts"><code>mounts</code></a><br><code class="api-type">Sequence&#91;<a href="./mount.html">Mount</a>&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `()` · 调用约定</small> | 要挂载的卷。目标路径必须唯一，默认没有额外挂载。 |
+| <a class="api-member" id="sandbox-init-commands" data-path="__init__.commands" href="#sandbox-init-commands"><code>commands</code></a><br><code class="api-type">Sequence&#91;<a href="./command.html">Command</a>&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `()` · 调用约定</small> | 允许脚本调用的宿主命令。默认空，重复名称会在注册时被拒绝。 |
+| <a class="api-member" id="sandbox-init-services" data-path="__init__.services" href="#sandbox-init-services"><code>services</code></a><br><code class="api-type">Mapping&#91;str, Callable&#93; &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None` · 调用约定</small> | 按名注册宿主函数，仅能由会话的 call 调用。默认空。 |
+| <a class="api-member" id="sandbox-init-permissions" data-path="__init__.permissions" href="#sandbox-init-permissions"><code>permissions</code></a><br><code class="api-type"><a href="./sandboxpermissions.html">SandboxPermissions</a> &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None` · 调用约定</small> | 文件与网络限制，默认禁止联网。会话层的限制只能进一步收紧权限。 |
+| <a class="api-member" id="sandbox-init-observer" data-path="__init__.observer" href="#sandbox-init-observer"><code>observer</code></a><br><code class="api-type"><a href="./observer.html">Observer</a> &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None` · 调用约定</small> | 同步接收生命周期事件，默认不注册。处理器异常不会中断任务。 |
+| <a class="api-member" id="sandbox-init-logger" data-path="__init__.logger" href="#sandbox-init-logger"><code>logger</code></a><br><code class="api-type"><a href="./logger.html">Logger</a> &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None` · 调用约定</small> | 接收序列化的事件文本，默认关闭。避免将敏感数据放入调用编号。 |
+| <a class="api-member" id="sandbox-init-plugins" data-path="__init__.plugins" href="#sandbox-init-plugins"><code>plugins</code></a><br><code class="api-type">Sequence&#91;<a href="./observer.html">Observer</a>&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `()` · 调用约定</small> | 附加观测器列表，默认空。按传入顺序在主观测器之后执行。 |
+
+## `create`
+
+| [`Sandbox`](#sandbox) · `create` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="sandbox-create" data-path="create" href="#sandbox-create"><code>create()</code></a><br><code class="api-type"><a href="./sandbox.html">Sandbox</a></code><br><small>类方法 · 方法返回 · 调用约定</small> | 从宿主配置创建 Sandbox。配置错误会在建立会话或申请实例之前被拒绝。 |
+| <a class="api-member" id="sandbox-create-identity" data-path="create.identity" href="#sandbox-create-identity"><code>identity</code></a><br><code class="api-type"><a href="./sandboxidentity.html">SandboxIdentity</a> &#124; str &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 宿主指定的隔离键或身份对象。省略时创建随机身份，版本默认为 1。 |
+| <a class="api-member" id="sandbox-create-runtimes" data-path="create.runtimes" href="#sandbox-create-runtimes"><code>runtimes</code></a><br><code class="api-type">Sequence&#91;str &#124; <a href="./bashruntime.html">BashRuntime</a> &#124; <a href="./pythonruntime.html">PythonRuntime</a> &#124; <a href="./noderuntime.html">NodeRuntime</a>&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `('bash', 'python')`</small> | 按注册顺序列出脚本入口。Python 包默认 bash、python，Node 包默认 bash、ts。显式列表替换默认值，不能为空或重复。 |
+| <a class="api-member" id="sandbox-create-env" data-path="create.env" href="#sandbox-create-env"><code>env</code></a><br><code class="api-type">Mapping&#91;str, str&#93; &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 显式传给脚本的字符串映射。按键覆盖上一层，合并后上限 64 KiB。不要放入密钥。 |
+| <a class="api-member" id="sandbox-create-kwargs" data-path="create.&#42;&#42;kwargs" href="#sandbox-create-kwargs"><code>&#42;&#42;kwargs</code></a><br><code class="api-type">Any</code><br><small>透传 · 调用约定</small> | 转交给构造器的选项包括 backend、mounts、commands、services、permissions、observer、logger 和 plugins。 |
+| <a class="api-member" id="sandbox-create-backend" data-path="create.backend" href="#sandbox-create-backend"><code>backend</code></a><br><code class="api-type"><a href="./sandboxbackend.html">SandboxBackend</a> &#124; None</code><br><small>参数 · 关键字 · 可选 · 默认 `None` · 调用约定 · 转交 [`__init__`](./sandbox#sandbox-init)</small> | 计算提供方。默认按平台选择，首次需要执行脚本时才打开句柄。 |
+| <a class="api-member" id="sandbox-create-mounts" data-path="create.mounts" href="#sandbox-create-mounts"><code>mounts</code></a><br><code class="api-type">Sequence&#91;<a href="./mount.html">Mount</a>&#93;</code><br><small>参数 · 关键字 · 可选 · 默认 `()` · 调用约定 · 转交 [`__init__`](./sandbox#sandbox-init)</small> | 要挂载的卷。目标路径必须唯一，默认没有额外挂载。 |
+| <a class="api-member" id="sandbox-create-commands" data-path="create.commands" href="#sandbox-create-commands"><code>commands</code></a><br><code class="api-type">Sequence&#91;<a href="./command.html">Command</a>&#93;</code><br><small>参数 · 关键字 · 可选 · 默认 `()` · 调用约定 · 转交 [`__init__`](./sandbox#sandbox-init)</small> | 允许脚本调用的宿主命令。默认空，重复名称会在注册时被拒绝。 |
+| <a class="api-member" id="sandbox-create-services" data-path="create.services" href="#sandbox-create-services"><code>services</code></a><br><code class="api-type">Mapping&#91;str, Callable&#93; &#124; None</code><br><small>参数 · 关键字 · 可选 · 默认 `None` · 调用约定 · 转交 [`__init__`](./sandbox#sandbox-init)</small> | 按名注册宿主函数，仅能由会话的 call 调用。默认空。 |
+| <a class="api-member" id="sandbox-create-permissions" data-path="create.permissions" href="#sandbox-create-permissions"><code>permissions</code></a><br><code class="api-type"><a href="./sandboxpermissions.html">SandboxPermissions</a> &#124; None</code><br><small>参数 · 关键字 · 可选 · 默认 `None` · 调用约定 · 转交 [`__init__`](./sandbox#sandbox-init)</small> | 文件与网络限制，默认禁止联网。会话层的限制只能进一步收紧权限。 |
+| <a class="api-member" id="sandbox-create-observer" data-path="create.observer" href="#sandbox-create-observer"><code>observer</code></a><br><code class="api-type"><a href="./observer.html">Observer</a> &#124; None</code><br><small>参数 · 关键字 · 可选 · 默认 `None` · 调用约定 · 转交 [`__init__`](./sandbox#sandbox-init)</small> | 同步接收生命周期事件，默认不注册。处理器异常不会中断任务。 |
+| <a class="api-member" id="sandbox-create-logger" data-path="create.logger" href="#sandbox-create-logger"><code>logger</code></a><br><code class="api-type"><a href="./logger.html">Logger</a> &#124; None</code><br><small>参数 · 关键字 · 可选 · 默认 `None` · 调用约定 · 转交 [`__init__`](./sandbox#sandbox-init)</small> | 接收序列化的事件文本，默认关闭。避免将敏感数据放入调用编号。 |
+| <a class="api-member" id="sandbox-create-plugins" data-path="create.plugins" href="#sandbox-create-plugins"><code>plugins</code></a><br><code class="api-type">Sequence&#91;<a href="./observer.html">Observer</a>&#93;</code><br><small>参数 · 关键字 · 可选 · 默认 `()` · 调用约定 · 转交 [`__init__`](./sandbox#sandbox-init)</small> | 附加观测器列表，默认空。按传入顺序在主观测器之后执行。 |
+
+## `list`
+
+| [`Sandbox`](#sandbox) · `list` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="sandbox-list" data-path="list" href="#sandbox-list"><code>list()</code></a><br><code class="api-type">list&#91;dict&#93;</code><br><small>方法返回 · 调用约定</small> | 返回所有活动会话的元数据快照。每一项的字段与 inspect 一致。 |
+| <a class="api-member" id="sandbox-list-return-sandboxid" data-path="list.return.sandboxId" href="#sandbox-list-return-sandboxid"><code>返回项.<wbr>sandboxId</code></a><br><code class="api-type">str</code><br><small>字段 · 必填 · 调用约定</small> | 本次打开的句柄 ID。可传给 Sandbox.get 查询活动会话。 |
+| <a class="api-member" id="sandbox-list-return-instanceid" data-path="list.return.instanceId" href="#sandbox-list-return-instanceid"><code>返回项.<wbr>instanceId</code></a><br><code class="api-type">str &#124; None</code><br><small>字段 · 必填 · 调用约定</small> | 后端分配的实例 ID。延迟启动期间可能为空，复用云实例时不同句柄也可能相同。 |
+| <a class="api-member" id="sandbox-list-return-mounts" data-path="list.return.mounts" href="#sandbox-list-return-mounts"><code>返回项.<wbr>mounts</code></a><br><code class="api-type">list&#91;str&#93;</code><br><small>字段 · 必填 · 调用约定</small> | 可用挂载的逻辑根路径列表，例如 /workspace。快照中没有文件内容。 |
+| <a class="api-member" id="sandbox-list-return-executions" data-path="list.return.executions" href="#sandbox-list-return-executions"><code>返回项.<wbr>executions</code></a><br><code class="api-type">dict&#91;str, str&#93;</code><br><small>字段 · 必填 · 调用约定</small> | 以调用 ID 为键的状态映射。值为 queued、running、succeeded、failed、timed_out 或 cancelled。 |
+
+## `get`
+
+| [`Sandbox`](#sandbox) · `get` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="sandbox-get" data-path="get" href="#sandbox-get"><code>get()</code></a><br><code class="api-type">dict &#124; None</code><br><small>方法返回 · 调用约定</small> | 按本次打开的句柄 ID 查找快照。找不到或已关闭时返回空值。 |
+| <a class="api-member" id="sandbox-get-sandbox-id" data-path="get.sandbox_id" href="#sandbox-get-sandbox-id"><code>sandbox_id</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 调用约定</small> | 传入会话的 sandbox ID，逻辑会话编号不能替代它。 |
+| <a class="api-member" id="sandbox-get-return-sandboxid" data-path="get.return.sandboxId" href="#sandbox-get-return-sandboxid"><code>返回值.<wbr>sandboxId</code></a><br><code class="api-type">str</code><br><small>字段 · 必填 · 调用约定</small> | 本次打开的句柄 ID。可传给 Sandbox.get 查询活动会话。 |
+| <a class="api-member" id="sandbox-get-return-instanceid" data-path="get.return.instanceId" href="#sandbox-get-return-instanceid"><code>返回值.<wbr>instanceId</code></a><br><code class="api-type">str &#124; None</code><br><small>字段 · 必填 · 调用约定</small> | 后端分配的实例 ID。延迟启动期间可能为空，复用云实例时不同句柄也可能相同。 |
+| <a class="api-member" id="sandbox-get-return-mounts" data-path="get.return.mounts" href="#sandbox-get-return-mounts"><code>返回值.<wbr>mounts</code></a><br><code class="api-type">list&#91;str&#93;</code><br><small>字段 · 必填 · 调用约定</small> | 可用挂载的逻辑根路径列表，例如 /workspace。快照中没有文件内容。 |
+| <a class="api-member" id="sandbox-get-return-executions" data-path="get.return.executions" href="#sandbox-get-return-executions"><code>返回值.<wbr>executions</code></a><br><code class="api-type">dict&#91;str, str&#93;</code><br><small>字段 · 必填 · 调用约定</small> | 以调用 ID 为键的状态映射。值为 queued、running、succeeded、failed、timed_out 或 cancelled。 |
+
+## `spawn`
+
+| [`Sandbox`](#sandbox) · `spawn` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="sandbox-spawn" data-path="spawn" href="#sandbox-spawn"><code>spawn()</code></a><br><code class="api-type">AsyncContextManager&#91;<a href="./sandboxsession.html">SandboxSession</a>&#93;</code><br><small>方法返回 · 调用约定</small> | 打开独立的会话和执行队列。使用结束后应关闭，Python 退出 async with 时自动关闭。 |
+| <a class="api-member" id="sandbox-spawn-session-id" data-path="spawn.session_id" href="#sandbox-spawn-session-id"><code>session_id</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 可选 · 默认 `None`</small> | 逻辑会话编号，省略时自动生成。复用编号只会复用存储路径，不会共享默认内存卷。 |
+| <a class="api-member" id="sandbox-spawn-execution-id" data-path="spawn.execution_id" href="#sandbox-spawn-execution-id"><code>execution_id</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 本轮执行编号，省略时自动生成。它参与快照路径计算，与单次脚本调用 ID 分开。 |
+| <a class="api-member" id="sandbox-spawn-env" data-path="spawn.env" href="#sandbox-spawn-env"><code>env</code></a><br><code class="api-type">Mapping&#91;str, str&#93; &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 显式传给脚本的字符串映射。按键覆盖上一层，合并后上限 64 KiB。不要放入密钥。 |
+| <a class="api-member" id="sandbox-spawn-mounts" data-path="spawn.mounts" href="#sandbox-spawn-mounts"><code>mounts</code></a><br><code class="api-type">Sequence&#91;<a href="./mount.html">Mount</a>&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `()` · 调用约定</small> | 追加本轮挂载。可在此指定 /workspace，省略时自动创建独立可写内存卷。 |
+| <a class="api-member" id="sandbox-spawn-commands" data-path="spawn.commands" href="#sandbox-spawn-commands"><code>commands</code></a><br><code class="api-type">Sequence&#91;<a href="./command.html">Command</a>&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `()` · 调用约定</small> | 追加本轮命令，不能与已有命令重名。关闭会话时失效。 |
+| <a class="api-member" id="sandbox-spawn-services" data-path="spawn.services" href="#sandbox-spawn-services"><code>services</code></a><br><code class="api-type">Mapping&#91;str, Callable&#93; &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None` · 调用约定</small> | 本轮可调用的宿主服务。同名项覆盖 Sandbox 上的默认服务。 |
+| <a class="api-member" id="sandbox-spawn-permissions" data-path="spawn.permissions" href="#sandbox-spawn-permissions"><code>permissions</code></a><br><code class="api-type"><a href="./sandboxpermissions.html">SandboxPermissions</a> &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None` · 调用约定</small> | 文件与网络限制，默认禁止联网。会话层的限制只能进一步收紧权限。 |
+| <a class="api-member" id="sandbox-spawn-defer-compute" data-path="spawn.defer_compute" href="#sandbox-spawn-defer-compute"><code>defer_compute</code></a><br><code class="api-type">bool</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `True` · 调用约定</small> | 默认延迟到首次脚本调用才分配计算资源。关闭延迟时，打开会话就会连接后端。 |
+
+## `close`
+
+| [`Sandbox`](#sandbox) · `close` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="sandbox-close" data-path="close" href="#sandbox-close"><code>close()</code></a><br><code class="api-type">None</code><br><small>async · 方法返回 · 调用约定</small> | 释放后端保留的空闲资源。若仍有活动会话，先关闭这些会话再重试。 |
+
+## 定义与源码注释
+
+```python
+class Sandbox:
+    """Own the backend and shared capabilities for one identity. Close after all sessions have ended."""
+    @classmethod
+    def create(
+        cls,
+        *,
+        identity: SandboxIdentity | str | None = None,
+        runtimes: Sequence[str | BashRuntime | PythonRuntime | NodeRuntime] = (
+            "bash",
+            "python",
+        ),
+        env: Mapping[str, str] | None = None,
+        **kwargs,
+    ):
+        """Configure shared defaults without starting a worker or allocating a virtual machine."""
+        ...
+
+    def __init__(
+        self,
+        *,
+        identity: SandboxIdentity | str | None = None,
+        runtimes: Sequence[str | BashRuntime | PythonRuntime | NodeRuntime] = (
+            "bash",
+            "python",
+        ),
+        env: Mapping[str, str] | None = None,
+        backend=None,
+        mounts=(),
+        commands=(),
+        services=None,
+        permissions=None,
+        observer=None,
+        logger=None,
+        plugins=(),
+    ): ...
+
+    @property
+    def runtimes(self) -> tuple[Literal["bash", "python", "js", "ts"], ...]:
+        """Enabled SDK entry points in tool registration order."""
+        ...
+
+    def list(self):
+        """Return metadata for the currently open sessions."""
+        ...
+
+    def get(self, sandbox_id):
+        """Inspect one active session by its sandbox ID."""
+        ...
+
+    @asynccontextmanager
+    async def spawn(
+        self,
+        session_id: str | None = None,
+        *,
+        execution_id: str | None = None,
+        env: Mapping[str, str] | None = None,
+        mounts=(),
+        commands=(),
+        services=None,
+        permissions=None,
+        defer_compute=True,
+    ):
+        """Open a fresh handle. Reusing session_id keeps the workspace key and opens a new default volume.
+
+        Compute starts on the first command by default.
+        """
+        ...
+
+    async def close(self):
+        """Release retained backend resources after all session handles have been closed."""
+        ...
+```
+
+<!-- /api -->

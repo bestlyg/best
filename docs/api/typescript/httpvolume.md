@@ -1,0 +1,121 @@
+---
+title: HttpVolume · TypeScript API
+pageClass: api-reference api-detail
+---
+
+# HttpVolume {#httpvolume}
+
+[TypeScript API](../typescript) · [卷与文件](../typescript#卷与文件) · [Python 的 `HttpVolume`](../python/httpvolume)
+
+将固定 URL 映射为[只读远程文件](../../volumes/http)。列目录从映射读取，下载由宿主发起，拒绝自动跳转。请求头会应用到该卷的所有地址，请只配置受信来源。
+
+<!-- api:HttpVolume -->
+
+类 · `import { HttpVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/volumes.mts#L217)
+
+**方法索引**　[`constructor`](#httpvolume-constructor) · [`stat`](#httpvolume-stat) · [`readRange`](#httpvolume-readrange) · [`commit`](#httpvolume-commit) · [`unlink`](#httpvolume-unlink) · [`rename`](#httpvolume-rename) · [`mkdir`](#httpvolume-mkdir) · [`rmdir`](#httpvolume-rmdir) · [`listDir`](#httpvolume-listdir) · [`read`](#httpvolume-read)
+
+## 成员与类型
+
+| [`HttpVolume`](#httpvolume) · 成员与类型 | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="httpvolume-capabilities" data-path="capabilities" href="#httpvolume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities.html">VolumeCapabilities</a></code><br><small>属性 · 来自 [Volume](./volume)</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
+
+## `constructor`
+
+| [`HttpVolume`](#httpvolume) · `constructor` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="httpvolume-constructor" data-path="constructor" href="#httpvolume-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./httpvolume.html">HttpVolume</a></code><br><small>构造</small> | 建立只读 URL 映射。内置下载器不跟随重定向。 |
+| <a class="api-member" id="httpvolume-constructor-files" data-path="constructor.files" href="#httpvolume-constructor-files"><code>files</code></a><br><code class="api-type">Record&lt;string, string&gt;</code><br><small>参数 · 必填</small> | 卷内文件名到受信 HTTP(S) URL 的固定映射。目录从文件名推导，读取时由宿主下载。 |
+| <a class="api-member" id="httpvolume-constructor-options" data-path="constructor.options" href="#httpvolume-constructor-options"><code>options</code></a><br><code class="api-type">{ headers?: Record&lt;string, string&gt;; }</code><br><small>参数 · 可选 · 默认 `{}`</small> | 外部下载选项，默认不额外添加请求头。 |
+| <a class="api-member" id="httpvolume-constructor-options-headers" data-path="constructor.options.headers" href="#httpvolume-constructor-options-headers"><code>options.<wbr>headers</code></a><br><code class="api-type">Record&lt;string, string&gt;</code><br><small>字段 · 可选</small> | 由宿主发送的 HTTP 头。不要对多个不同信任域共用敏感头。 |
+
+## `stat`
+
+| [`HttpVolume`](#httpvolume) · `stat` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="httpvolume-stat" data-path="stat" href="#httpvolume-stat"><code>stat()</code></a><br><code class="api-type">Promise&lt;<a href="./filestat.html">FileStat</a>&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 查询文件大小和内容版本。默认实现读取文件并对字节计算 SHA-256。 |
+| <a class="api-member" id="httpvolume-stat-path" data-path="stat.path" href="#httpvolume-stat-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+
+## `readRange`
+
+| [`HttpVolume`](#httpvolume) · `readRange` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="httpvolume-readrange" data-path="readRange" href="#httpvolume-readrange"><code>readRange()</code></a><br><code class="api-type">Promise&lt;Uint8Array&lt;ArrayBuffer&gt;&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 读取指定字节区间。默认实现先读取完整文件再切片，大文件服务可覆写。 |
+| <a class="api-member" id="httpvolume-readrange-path" data-path="readRange.path" href="#httpvolume-readrange-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+| <a class="api-member" id="httpvolume-readrange-offset" data-path="readRange.offset" href="#httpvolume-readrange-offset"><code>offset</code></a><br><code class="api-type">number</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 从 0 开始的字节偏移，按字节定位。 |
+| <a class="api-member" id="httpvolume-readrange-length" data-path="readRange.length" href="#httpvolume-readrange-length"><code>length</code></a><br><code class="api-type">number</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 最多返回的字节数，接近文件末尾时结果可能更短。 |
+
+## `commit`
+
+| [`HttpVolume`](#httpvolume) · `commit` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="httpvolume-commit" data-path="commit" href="#httpvolume-commit"><code>commit()</code></a><br><code class="api-type">Promise&lt;string&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 校验版本后写入文件并返回新版本。基类和只读卷拒绝写入。 |
+| <a class="api-member" id="httpvolume-commit-path" data-path="commit.path" href="#httpvolume-commit-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+| <a class="api-member" id="httpvolume-commit-content" data-path="commit.content" href="#httpvolume-commit-content"><code>content</code></a><br><code class="api-type">Uint8Array</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 文件的完整新内容。这次写入会替换旧内容。 |
+| <a class="api-member" id="httpvolume-commit-opts" data-path="commit.opts" href="#httpvolume-commit-opts"><code>opts</code></a><br><code class="api-type"><a href="./commitoptions.html">CommitOptions</a></code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 必须显式给出 version，区分创建和覆盖。 |
+
+## `unlink`
+
+| [`HttpVolume`](#httpvolume) · `unlink` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="httpvolume-unlink" data-path="unlink" href="#httpvolume-unlink"><code>unlink()</code></a><br><code class="api-type">Promise&lt;void&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 删除单个文件。只读卷拒绝该操作。 |
+| <a class="api-member" id="httpvolume-unlink-path" data-path="unlink.path" href="#httpvolume-unlink-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+
+## `rename`
+
+| [`HttpVolume`](#httpvolume) · `rename` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="httpvolume-rename" data-path="rename" href="#httpvolume-rename"><code>rename()</code></a><br><code class="api-type">Promise&lt;void&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 在卷内把源条目移动到未占用的目标路径。内存卷的实现只处理文件。 |
+| <a class="api-member" id="httpvolume-rename-source" data-path="rename.source" href="#httpvolume-rename-source"><code>source</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 已有条目的卷内相对路径。 |
+| <a class="api-member" id="httpvolume-rename-target" data-path="rename.target" href="#httpvolume-rename-target"><code>target</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 目标的卷内相对路径，不能与已有条目冲突。 |
+
+## `mkdir`
+
+| [`HttpVolume`](#httpvolume) · `mkdir` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="httpvolume-mkdir" data-path="mkdir" href="#httpvolume-mkdir"><code>mkdir()</code></a><br><code class="api-type">Promise&lt;void&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 新建子目录，内置可写卷要求父目录已经存在。 |
+| <a class="api-member" id="httpvolume-mkdir-path" data-path="mkdir.path" href="#httpvolume-mkdir-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+
+## `rmdir`
+
+| [`HttpVolume`](#httpvolume) · `rmdir` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="httpvolume-rmdir" data-path="rmdir" href="#httpvolume-rmdir"><code>rmdir()</code></a><br><code class="api-type">Promise&lt;void&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 移除空目录，有剩余条目时失败。 |
+| <a class="api-member" id="httpvolume-rmdir-path" data-path="rmdir.path" href="#httpvolume-rmdir-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+
+## `listDir`
+
+| [`HttpVolume`](#httpvolume) · `listDir` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="httpvolume-listdir" data-path="listDir" href="#httpvolume-listdir"><code>listDir()</code></a><br><code class="api-type">Promise&lt;string&#91;&#93;&gt;</code><br><small>方法返回</small> | 返回直接子项名称。目录名以 / 结尾，子项名称不携带父目录路径。 |
+| <a class="api-member" id="httpvolume-listdir-path" data-path="listDir.path" href="#httpvolume-listdir-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内目录，空字符串表示卷根目录。 |
+
+## `read`
+
+| [`HttpVolume`](#httpvolume) · `read` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="httpvolume-read" data-path="read" href="#httpvolume-read"><code>read()</code></a><br><code class="api-type">Promise&lt;Uint8Array&lt;ArrayBuffer&gt;&gt;</code><br><small>方法返回</small> | 读取文件的完整字节内容。实现应在读取时限制大小。 |
+| <a class="api-member" id="httpvolume-read-path" data-path="read.path" href="#httpvolume-read-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+| <a class="api-member" id="httpvolume-read-maxbytes" data-path="read.maxBytes" href="#httpvolume-read-maxbytes"><code>maxBytes</code></a><br><code class="api-type">number</code><br><small>参数 · `ReadOptions` 内 · 必填</small> | 读取此 URL 时允许返回的最大字节数。必须传入，超限时读取失败。 |
+
+## 定义与源码注释
+
+```ts
+/** Read explicitly mapped URLs on the host without following redirects. Only use trusted endpoints. */
+export declare class HttpVolume extends Volume {
+  constructor(
+    files: Record<string, string>,
+    options?: {
+      headers?: Record<string, string>;
+    },
+  );
+  listDir(path: string): Promise<string[]>;
+  read(
+    path: string,
+    { maxBytes }: ReadOptions,
+  ): Promise<Uint8Array<ArrayBuffer>>;
+}
+```
+
+<!-- /api -->

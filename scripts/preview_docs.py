@@ -55,7 +55,11 @@ class Preview(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
         if body:
-            self.wfile.write(data)
+            try:
+                self.wfile.write(data)
+            except (BrokenPipeError, ConnectionResetError):
+                # Navigating to a detail page can cancel in-flight prefetches.
+                return
 
     def log_message(self, *args):
         pass

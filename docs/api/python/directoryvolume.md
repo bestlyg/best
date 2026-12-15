@@ -1,0 +1,129 @@
+---
+title: DirectoryVolume · Python API
+pageClass: api-reference api-detail
+---
+
+# DirectoryVolume {#directoryvolume}
+
+[Python API](../python) · [卷与文件](../python#卷与文件) · [TypeScript 的 `DirectoryVolume`](../typescript/directoryvolume)
+
+把已存在的私有宿主目录映射成[目录卷](../../volumes/directory)。拒绝文件系统根目录和不安全的子路径。脚本通过同步视图访问，宿主文件 API 直接访问目录。
+
+<!-- api:DirectoryVolume -->
+
+类 · `from best_sandbox import DirectoryVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/volumes.py#L184)
+
+**方法索引**　[`__init__`](#directoryvolume-init) · [`stat`](#directoryvolume-stat) · [`read_range`](#directoryvolume-read-range) · [`listdir`](#directoryvolume-listdir) · [`read`](#directoryvolume-read) · [`commit`](#directoryvolume-commit) · [`unlink`](#directoryvolume-unlink) · [`mkdir`](#directoryvolume-mkdir) · [`rmdir`](#directoryvolume-rmdir) · [`rename`](#directoryvolume-rename)
+
+## 成员与类型
+
+| [`DirectoryVolume`](#directoryvolume) · 成员与类型 | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="directoryvolume-root" data-path="root" href="#directoryvolume-root"><code>root</code></a><br><code class="api-type">Path</code><br><small>属性 · 调用约定</small> | 解析后的宿主根目录。调用方需保证执行期间该目录内的条目不会被外部进程替换。 |
+| <a class="api-member" id="directoryvolume-capabilities" data-path="capabilities" href="#directoryvolume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities.html">VolumeCapabilities</a></code><br><small>属性 · 调用约定</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
+
+## `__init__`
+
+| [`DirectoryVolume`](#directoryvolume) · `__init__` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="directoryvolume-init" data-path="__init__" href="#directoryvolume-init"><code>__init__()</code></a><br><code class="api-type"><a href="./directoryvolume.html">DirectoryVolume</a></code><br><small>构造</small> | 将一个宿主目录映射成卷。默认只读。 |
+| <a class="api-member" id="directoryvolume-init-root" data-path="__init__.root" href="#directoryvolume-init-root"><code>root</code></a><br><code class="api-type">str &#124; Path</code><br><small>参数 · 必填</small> | 已存在的私有宿主目录。不能使用文件系统根目录，卷内路径不能经过符号链接。 |
+| <a class="api-member" id="directoryvolume-init-capabilities" data-path="__init__.capabilities" href="#directoryvolume-init-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities.html">VolumeCapabilities</a></code><br><small>参数 · 仅限关键字 · 可选 · 默认 `VolumeCapabilities()`</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
+
+## `stat`
+
+| [`DirectoryVolume`](#directoryvolume) · `stat` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="directoryvolume-stat" data-path="stat" href="#directoryvolume-stat"><code>stat()</code></a><br><code class="api-type"><a href="./filestat.html">FileStat</a></code><br><small>async · 方法返回 · 来自 [Volume](./volume)</small> | 查询文件大小和内容版本。默认实现读取文件并对字节计算 SHA-256。 |
+| <a class="api-member" id="directoryvolume-stat-path" data-path="stat.path" href="#directoryvolume-stat-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+
+## `read_range`
+
+| [`DirectoryVolume`](#directoryvolume) · `read_range` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="directoryvolume-read-range" data-path="read_range" href="#directoryvolume-read-range"><code>read_range()</code></a><br><code class="api-type">bytes</code><br><small>async · 方法返回 · 来自 [Volume](./volume)</small> | 读取指定字节区间。默认实现先读取完整文件再切片，大文件服务可覆写。 |
+| <a class="api-member" id="directoryvolume-read-range-path" data-path="read_range.path" href="#directoryvolume-read-range-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+| <a class="api-member" id="directoryvolume-read-range-offset" data-path="read_range.offset" href="#directoryvolume-read-range-offset"><code>offset</code></a><br><code class="api-type">int</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 从 0 开始的字节偏移，按字节定位。 |
+| <a class="api-member" id="directoryvolume-read-range-length" data-path="read_range.length" href="#directoryvolume-read-range-length"><code>length</code></a><br><code class="api-type">int</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 最多返回的字节数，接近文件末尾时结果可能更短。 |
+
+## `listdir`
+
+| [`DirectoryVolume`](#directoryvolume) · `listdir` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="directoryvolume-listdir" data-path="listdir" href="#directoryvolume-listdir"><code>listdir()</code></a><br><code class="api-type">list&#91;str&#93;</code><br><small>async · 方法返回 · 调用约定</small> | 返回直接子项名称。目录名以 / 结尾，子项名称不携带父目录路径。 |
+| <a class="api-member" id="directoryvolume-listdir-path" data-path="listdir.path" href="#directoryvolume-listdir-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 调用约定</small> | 卷内目录，空字符串表示卷根目录。 |
+
+## `read`
+
+| [`DirectoryVolume`](#directoryvolume) · `read` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="directoryvolume-read" data-path="read" href="#directoryvolume-read"><code>read()</code></a><br><code class="api-type">bytes</code><br><small>async · 方法返回 · 调用约定</small> | 读取文件的完整字节内容。实现应在读取时限制大小。 |
+| <a class="api-member" id="directoryvolume-read-path" data-path="read.path" href="#directoryvolume-read-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 调用约定</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+| <a class="api-member" id="directoryvolume-read-max-bytes" data-path="read.max_bytes" href="#directoryvolume-read-max-bytes"><code>max_bytes</code></a><br><code class="api-type">int</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `LIMIT` · 调用约定</small> | 允许读取的最大字节数，默认 32 MiB。内容过大时读取失败，不返回截断数据。 |
+
+## `commit`
+
+| [`DirectoryVolume`](#directoryvolume) · `commit` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="directoryvolume-commit" data-path="commit" href="#directoryvolume-commit"><code>commit()</code></a><br><code class="api-type">str</code><br><small>async · 方法返回 · 调用约定</small> | 校验版本后写入文件并返回新版本。基类和只读卷拒绝写入。 |
+| <a class="api-member" id="directoryvolume-commit-path" data-path="commit.path" href="#directoryvolume-commit-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 调用约定</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+| <a class="api-member" id="directoryvolume-commit-content" data-path="commit.content" href="#directoryvolume-commit-content"><code>content</code></a><br><code class="api-type">bytes</code><br><small>参数 · 必填 · 调用约定</small> | 文件的完整新内容。这次写入会替换旧内容。 |
+| <a class="api-member" id="directoryvolume-commit-version" data-path="commit.version" href="#directoryvolume-commit-version"><code>version</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 仅限关键字 · 必填 · 调用约定</small> | 已有文件的预期版本。传空值（Python 的 None 或 TS 的 null）仅允许新建，版本不一致时拒绝覆盖。 |
+
+## `unlink`
+
+| [`DirectoryVolume`](#directoryvolume) · `unlink` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="directoryvolume-unlink" data-path="unlink" href="#directoryvolume-unlink"><code>unlink()</code></a><br><code class="api-type">None</code><br><small>async · 方法返回 · 调用约定</small> | 删除单个文件。只读卷拒绝该操作。 |
+| <a class="api-member" id="directoryvolume-unlink-path" data-path="unlink.path" href="#directoryvolume-unlink-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 调用约定</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+
+## `mkdir`
+
+| [`DirectoryVolume`](#directoryvolume) · `mkdir` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="directoryvolume-mkdir" data-path="mkdir" href="#directoryvolume-mkdir"><code>mkdir()</code></a><br><code class="api-type">None</code><br><small>async · 方法返回 · 调用约定</small> | 新建子目录，内置可写卷要求父目录已经存在。 |
+| <a class="api-member" id="directoryvolume-mkdir-path" data-path="mkdir.path" href="#directoryvolume-mkdir-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 调用约定</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+
+## `rmdir`
+
+| [`DirectoryVolume`](#directoryvolume) · `rmdir` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="directoryvolume-rmdir" data-path="rmdir" href="#directoryvolume-rmdir"><code>rmdir()</code></a><br><code class="api-type">None</code><br><small>async · 方法返回 · 调用约定</small> | 移除空目录，有剩余条目时失败。 |
+| <a class="api-member" id="directoryvolume-rmdir-path" data-path="rmdir.path" href="#directoryvolume-rmdir-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 调用约定</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+
+## `rename`
+
+| [`DirectoryVolume`](#directoryvolume) · `rename` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="directoryvolume-rename" data-path="rename" href="#directoryvolume-rename"><code>rename()</code></a><br><code class="api-type">None</code><br><small>async · 方法返回 · 调用约定</small> | 在卷内把源条目移动到未占用的目标路径。内存卷的实现只处理文件。 |
+| <a class="api-member" id="directoryvolume-rename-source" data-path="rename.source" href="#directoryvolume-rename-source"><code>source</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 调用约定</small> | 已有条目的卷内相对路径。 |
+| <a class="api-member" id="directoryvolume-rename-target" data-path="rename.target" href="#directoryvolume-rename-target"><code>target</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 调用约定</small> | 目标的卷内相对路径，不能与已有条目冲突。 |
+
+## 定义与源码注释
+
+```python
+class DirectoryVolume(Volume):
+    """Project a private host directory. Other processes must not replace its entries during execution."""
+    def __init__(
+        self,
+        root: str | Path,
+        *,
+        capabilities: VolumeCapabilities = VolumeCapabilities(),
+    ): ...
+
+    async def listdir(self, path): ...
+
+    async def read(self, path, *, max_bytes=LIMIT): ...
+
+    async def commit(self, path, content, *, version): ...
+
+    async def unlink(self, path): ...
+
+    async def mkdir(self, path): ...
+
+    async def rmdir(self, path): ...
+
+    async def rename(self, source, target): ...
+```
+
+<!-- /api -->

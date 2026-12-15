@@ -1,4 +1,5 @@
 import { defineConfig, type DefaultTheme } from "vitepress";
+import { apiCatalog } from "../../scripts/api_catalog.mjs";
 
 const api = [
   { text: "TypeScript API", link: "/api/typescript" },
@@ -108,6 +109,28 @@ const sidebar: DefaultTheme.SidebarItem[] = [
   },
 ];
 
+function apiSidebar(language: string): DefaultTheme.SidebarItem[] {
+  const label = language === "python" ? "Python" : "TypeScript";
+  return [
+    {
+      text: label + " API",
+      items: [
+        { text: "全部符号", link: "/api/" + language },
+        { text: "返回指南", link: "/guide" },
+      ],
+    },
+    ...apiCatalog(language).map(({ title, items }, i) => ({
+      text: title,
+      collapsed: i !== 0,
+      items: items.map(({ key, slug }) => ({
+        text: key.split(".").at(-1),
+        docFooterText: key,
+        link: "/api/" + language + "/" + slug,
+      })),
+    })),
+  ];
+}
+
 export default defineConfig({
   lang: "zh-CN",
   title: "BestSandbox",
@@ -138,7 +161,11 @@ export default defineConfig({
     socialLinks: [
       { icon: "github", link: "https://github.com/bestlyg/best-sandbox" },
     ],
-    sidebar,
+    sidebar: {
+      "/api/python": apiSidebar("python"),
+      "/api/typescript": apiSidebar("typescript"),
+      "/": sidebar,
+    },
     search: {
       provider: "local",
       options: {

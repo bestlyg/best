@@ -1,0 +1,120 @@
+---
+title: Volume · TypeScript API
+pageClass: api-reference api-detail
+---
+
+# Volume {#volume}
+
+[TypeScript API](../typescript) · [卷与文件](../typescript#卷与文件) · [Python 的 `Volume`](../python/volume)
+
+[自定义卷](../../volumes/custom)实现相对路径的列举与字节读取。根目录用空字符串表示，子目录名称带尾斜线。默认元数据和范围读取会先读完整文件。写操作默认拒绝，开放写入时同时实现版本校验与对应的能力标记。
+
+<!-- api:Volume -->
+
+类 · `import { Volume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/volumes.mts#L74)
+
+**方法索引**　[`listDir`](#volume-listdir) · [`read`](#volume-read) · [`stat`](#volume-stat) · [`readRange`](#volume-readrange) · [`commit`](#volume-commit) · [`unlink`](#volume-unlink) · [`rename`](#volume-rename) · [`mkdir`](#volume-mkdir) · [`rmdir`](#volume-rmdir)
+
+## 成员与类型
+
+| [`Volume`](#volume) · 成员与类型 | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="volume-capabilities" data-path="capabilities" href="#volume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities.html">VolumeCapabilities</a></code><br><small>属性</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
+
+## `listDir`
+
+| [`Volume`](#volume) · `listDir` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="volume-listdir" data-path="listDir" href="#volume-listdir"><code>listDir()</code></a><br><code class="api-type">Promise&lt;string&#91;&#93;&gt;</code><br><small>方法返回</small> | 返回直接子项名称。目录名以 / 结尾，子项名称不携带父目录路径。 |
+| <a class="api-member" id="volume-listdir-path" data-path="listDir.path" href="#volume-listdir-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内目录，空字符串表示卷根目录。 |
+
+## `read`
+
+| [`Volume`](#volume) · `read` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="volume-read" data-path="read" href="#volume-read"><code>read()</code></a><br><code class="api-type">Promise&lt;Uint8Array&gt;</code><br><small>方法返回</small> | 读取文件的完整字节内容。实现应在读取时限制大小。 |
+| <a class="api-member" id="volume-read-path" data-path="read.path" href="#volume-read-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+| <a class="api-member" id="volume-read-options" data-path="read.options" href="#volume-read-options"><code>options</code></a><br><code class="api-type"><a href="./readoptions.html">ReadOptions</a></code><br><small>参数 · 必填</small> | 传入 maxBytes 控制可读的字节上限。 |
+
+## `stat`
+
+| [`Volume`](#volume) · `stat` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="volume-stat" data-path="stat" href="#volume-stat"><code>stat()</code></a><br><code class="api-type">Promise&lt;<a href="./filestat.html">FileStat</a>&gt;</code><br><small>方法返回</small> | 查询文件大小和内容版本。默认实现读取文件并对字节计算 SHA-256。 |
+| <a class="api-member" id="volume-stat-path" data-path="stat.path" href="#volume-stat-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+
+## `readRange`
+
+| [`Volume`](#volume) · `readRange` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="volume-readrange" data-path="readRange" href="#volume-readrange"><code>readRange()</code></a><br><code class="api-type">Promise&lt;Uint8Array&lt;ArrayBuffer&gt;&gt;</code><br><small>方法返回</small> | 读取指定字节区间。默认实现先读取完整文件再切片，大文件服务可覆写。 |
+| <a class="api-member" id="volume-readrange-path" data-path="readRange.path" href="#volume-readrange-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+| <a class="api-member" id="volume-readrange-offset" data-path="readRange.offset" href="#volume-readrange-offset"><code>offset</code></a><br><code class="api-type">number</code><br><small>参数 · 必填</small> | 从 0 开始的字节偏移，按字节定位。 |
+| <a class="api-member" id="volume-readrange-length" data-path="readRange.length" href="#volume-readrange-length"><code>length</code></a><br><code class="api-type">number</code><br><small>参数 · 必填</small> | 最多返回的字节数，接近文件末尾时结果可能更短。 |
+
+## `commit`
+
+| [`Volume`](#volume) · `commit` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="volume-commit" data-path="commit" href="#volume-commit"><code>commit()</code></a><br><code class="api-type">Promise&lt;string&gt;</code><br><small>方法返回</small> | 校验版本后写入文件并返回新版本。基类和只读卷拒绝写入。 |
+| <a class="api-member" id="volume-commit-path" data-path="commit.path" href="#volume-commit-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+| <a class="api-member" id="volume-commit-content" data-path="commit.content" href="#volume-commit-content"><code>content</code></a><br><code class="api-type">Uint8Array</code><br><small>参数 · 必填</small> | 文件的完整新内容。这次写入会替换旧内容。 |
+| <a class="api-member" id="volume-commit-opts" data-path="commit.opts" href="#volume-commit-opts"><code>opts</code></a><br><code class="api-type"><a href="./commitoptions.html">CommitOptions</a></code><br><small>参数 · 必填</small> | 必须显式给出 version，区分创建和覆盖。 |
+
+## `unlink`
+
+| [`Volume`](#volume) · `unlink` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="volume-unlink" data-path="unlink" href="#volume-unlink"><code>unlink()</code></a><br><code class="api-type">Promise&lt;void&gt;</code><br><small>方法返回</small> | 删除单个文件。只读卷拒绝该操作。 |
+| <a class="api-member" id="volume-unlink-path" data-path="unlink.path" href="#volume-unlink-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+
+## `rename`
+
+| [`Volume`](#volume) · `rename` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="volume-rename" data-path="rename" href="#volume-rename"><code>rename()</code></a><br><code class="api-type">Promise&lt;void&gt;</code><br><small>方法返回</small> | 在卷内把源条目移动到未占用的目标路径。内存卷的实现只处理文件。 |
+| <a class="api-member" id="volume-rename-source" data-path="rename.source" href="#volume-rename-source"><code>source</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 已有条目的卷内相对路径。 |
+| <a class="api-member" id="volume-rename-target" data-path="rename.target" href="#volume-rename-target"><code>target</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 目标的卷内相对路径，不能与已有条目冲突。 |
+
+## `mkdir`
+
+| [`Volume`](#volume) · `mkdir` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="volume-mkdir" data-path="mkdir" href="#volume-mkdir"><code>mkdir()</code></a><br><code class="api-type">Promise&lt;void&gt;</code><br><small>方法返回</small> | 新建子目录，内置可写卷要求父目录已经存在。 |
+| <a class="api-member" id="volume-mkdir-path" data-path="mkdir.path" href="#volume-mkdir-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+
+## `rmdir`
+
+| [`Volume`](#volume) · `rmdir` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="volume-rmdir" data-path="rmdir" href="#volume-rmdir"><code>rmdir()</code></a><br><code class="api-type">Promise&lt;void&gt;</code><br><small>方法返回</small> | 移除空目录，有剩余条目时失败。 |
+| <a class="api-member" id="volume-rmdir-path" data-path="rmdir.path" href="#volume-rmdir-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+
+## 定义与源码注释
+
+```ts
+/** Host-side file provider. Paths are relative, the root is empty and directory entries end in a slash. */
+export declare abstract class Volume {
+  capabilities: VolumeCapabilities;
+  abstract listDir(path: string): Promise<string[]>;
+  abstract read(path: string, options: ReadOptions): Promise<Uint8Array>;
+  stat(path: string): Promise<FileStat>;
+  readRange(
+    path: string,
+    offset: number,
+    length: number,
+  ): Promise<Uint8Array<ArrayBuffer>>;
+  /** Compare the supplied version before replacing data. A missing version requests creation only. */
+  commit(
+    path: string,
+    content: Uint8Array,
+    opts: CommitOptions,
+  ): Promise<string>;
+  unlink(path: string): Promise<void>;
+  rename(source: string, target: string): Promise<void>;
+  mkdir(path: string): Promise<void>;
+  rmdir(path: string): Promise<void>;
+}
+```
+
+<!-- /api -->

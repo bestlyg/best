@@ -38,7 +38,9 @@ pnpm run docs:preview
 
 新增字段、方法、参数或返回值时，在 `scripts/api_notes.mjs` 中按符号和成员路径添加说明。例如 Python 的 `run.max_output_bytes` 和 TypeScript 的 `RunOptions.maxOutputBytes` 共用输出限制说明。未注解的 Python 成员用 `[类型, 说明]` 补充调用约定。若需展开通用字典、转发参数或外部框架的对象，在 `scripts/api_members.mjs` 中列出具体结构，再运行生成命令。
 
-新增符号时，在对应分类下增加三级标题、索引链接和说明，再加入一对标记，例如 `<!-- api:Sandbox -->` 和 `<!-- /api -->`。框架入口用 `langchain.sandboxTools` 这类带模块名的键。删除或改名时也要更新索引与标记。运行 `pnpm run docs:build` 检查遗漏、重复、缺少说明或过期的定义，`pnpm run docs:test` 检查渲染后的成员、锚点和折叠区。
+每个定义单独存放。以 Python 为例，在 `docs/api/python.md` 的对应分类中添加一行 `- [Sandbox](./python/sandbox) 创建沙箱并管理会话`。索引顺序同时决定侧栏和翻页顺序。在 `docs/api/python/sandbox.md` 中写一级标题 `# Sandbox {#sandbox}`、返回索引的链接和简介，末尾保留一对标记 `<!-- api:Sandbox -->` 和 `<!-- /api -->`。TypeScript 使用 `docs/api/typescript.md` 和同名目录。框架入口用 `langchain.sandboxTools` 这类带模块名的键。
+
+删除或改名时同步更新详情页与索引。运行 `pnpm run docs:build` 检查遗漏、重复、缺少说明或过期的定义，`pnpm run docs:test` 验证侧栏、类型链接、成员搜索与旧书签跳转。
 
 ## 离线文档和 Playground
 

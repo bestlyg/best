@@ -58,6 +58,7 @@ try {
     });
     const anchors = new Map();
     const links = [];
+    const apiMembers = new Set();
     const prefix = new URL(base).pathname;
     const routeName = (path) =>
       path.slice(prefix.length).replace(/\.html$/, "");
@@ -67,7 +68,7 @@ try {
       "playground",
     ]) {
       const response = await page.goto(base + path, {
-        waitUntil: "networkidle",
+        waitUntil: path.startsWith("api/") ? "load" : "networkidle",
       });
       assert.equal(response.status(), 200, path);
       await page.locator("h1").first().waitFor();
@@ -87,18 +88,7 @@ try {
           "Hero image overlaps title",
         );
       }
-      if (path.startsWith("api/")) {
-        const missing = await page.locator("main").evaluate((main) => {
-          const links = new Set(
-            [...main.querySelectorAll("li a[href^='#']")].map((a) =>
-              a.hash.slice(1),
-            ),
-          );
-          return [...main.querySelectorAll("h3")]
-            .map((h) => h.id)
-            .filter((id) => !links.has(id));
-        });
-        assert.deepEqual(missing, [], path + " incomplete symbol index");
+      if (/^api\/\w+\//.test(path)) {
         const source = await readFile("docs/" + path + ".md", "utf8");
         const expected = [
           ...source.matchAll(/class="api-member" id="([^"]+)"/g),
@@ -133,50 +123,67 @@ try {
           info.ids.length,
           path + " duplicate anchors",
         );
-        const samples =
-          path === "api/python"
-            ? [
-                "sandboxresult-exit-code",
-                "sandboxsession-run-max-output-bytes",
-                "sandboxsession-python-timeout",
-                "command-handler-args",
-                "cubesandboxbackend-init-api-key",
-                "dsh-plugin-config-return-config-command",
-              ]
-            : [
-                "sandboxresult-exitcode",
-                "sandboxoptions-env",
-                "sandboxsession-call-k",
-                "frame-kind",
-                "cloudvm-commands-run-opts-timeoutms",
-                "runner-js",
-                "dsh-sandboxplugin-return-apply-ctx-tools",
-              ];
-        for (const name of samples)
-          assert.ok(members.includes(name), path + " missing " + name);
-        const details = page.locator("main details");
-        assert.equal(
-          await details.count(),
-          source.split("::: details 完整定义与源码注释").length - 1,
-        );
-        await details.first().locator("summary").click();
-        await details.first().locator("pre code").waitFor({ state: "visible" });
+        for (const id of members) apiMembers.add(path + "#" + id);
+        if (source.includes("## 定义与源码注释")) {
+          assert.ok(members.length > 0, path + " has no rendered members");
+          await page
+            .locator("main pre code")
+            .first()
+            .waitFor({ state: "visible" });
+        } else {
+          assert.ok(
+            source.includes("## 模块成员"),
+            path + " missing module links",
+          );
+        }
       }
       anchors.set(path, new Set(info.ids));
       for (const href of info.links) {
         if (href.startsWith(base)) links.push({ path, href });
       }
-      if (path === "guide") {
+      if (["guide", "api/python", "api/typescript"].includes(path)) {
         const sidebar = await page
           .locator("#VPSidebarNav a")
           .evaluateAll((items) => items.map((a) => a.pathname));
+        const api = path !== "guide";
+        const details = pages.filter((p) => p.startsWith(path + "/"));
+        const expected = api
+          ? [path, "guide", ...details].sort()
+          : pages.filter((p) => p && !/^api\/\w+\//.test(p));
         assert.deepEqual(
           sidebar.map(routeName).sort(),
-          pages.filter(Boolean),
-          "Sidebar must include each document once",
+          expected,
+          path + " sidebar",
         );
+        if (api) {
+          const index = await page
+            .locator("main li a")
+            .evaluateAll((items) => items.map((a) => a.pathname));
+          assert.deepEqual(
+            index.map(routeName).sort(),
+            details,
+            path + " symbol index",
+          );
+          assert.equal(await page.locator("main .api-member").count(), 0);
+        }
       }
     }
+    for (const member of [
+      "python/sandboxresult#sandboxresult-exit-code",
+      "python/sandboxsession#sandboxsession-run-max-output-bytes",
+      "python/sandboxsession#sandboxsession-python-timeout",
+      "python/command#command-handler-args",
+      "python/cubesandboxbackend#cubesandboxbackend-init-api-key",
+      "python/dsh-plugin-config#dsh-plugin-config-return-config-command",
+      "typescript/sandboxresult#sandboxresult-exitcode",
+      "typescript/sandboxoptions#sandboxoptions-env",
+      "typescript/sandboxsession#sandboxsession-call-k",
+      "typescript/frame#frame-kind",
+      "typescript/cloudvm#cloudvm-commands-run-opts-timeoutms",
+      "typescript/runner#runner-js",
+      "typescript/dsh-sandboxplugin#dsh-sandboxplugin-return-apply-ctx-tools",
+    ])
+      assert.ok(apiMembers.has("api/" + member), "missing member " + member);
     for (const { path, href } of links) {
       const { pathname, hash } = new URL(href);
       if (/\.(json|zip)$/.test(pathname)) continue;
@@ -227,8 +234,8 @@ try {
       ["Pi Agent", "agents/piagent"],
       ["SandboxStorage", "concepts/storage"],
       ["环境变量", "concepts/environment"],
-      ["attachSandboxTools", "api/typescript"],
-      ["temporary_workspace", "api/python"],
+      ["attachSandboxTools", "api/typescript/piagent-attachsandboxtools"],
+      ["temporary_workspace", "api/python/temporary-workspace"],
       ["取消调用", "concepts/cancellation"],
       ["自定义卷", "volumes/custom"],
       ["实例池", "backend/pool"],
@@ -240,6 +247,53 @@ try {
         .waitFor();
     }
     await page.keyboard.press("Escape");
+    for (const [language, term, target, anchor] of [
+      [
+        "python",
+        "run.max_output_bytes",
+        "sandboxsession",
+        "sandboxsession-run-max-output-bytes",
+      ],
+      [
+        "typescript",
+        "maxOutputBytes",
+        "runoptions",
+        "runoptions-maxoutputbytes",
+      ],
+    ]) {
+      const root = base + "api/" + language;
+      const detail = root + "/" + target + ".html#" + anchor;
+      await page.goto(root + ".html", { waitUntil: "networkidle" });
+      const lookup = page.getByRole("searchbox", {
+        name: "搜索符号、方法或字段",
+      });
+      await lookup.fill(term);
+      await page.locator(".api-lookup .results a").first().click();
+      await page.waitForURL(detail);
+      const field = page.locator("#" + anchor);
+      await field.waitFor();
+      await page.waitForFunction(
+        (id) => {
+          const y = document.getElementById(id)?.getBoundingClientRect().top;
+          return y >= 60 && y < window.innerHeight;
+        },
+        anchor,
+        { timeout: 5000 },
+      );
+      await page.goto(root + ".html#" + anchor, { waitUntil: "commit" });
+      await page.waitForURL(detail);
+      await field.waitFor();
+      await page.goto(root + ".html#sandbox", { waitUntil: "commit" });
+      await page.waitForURL(root + "/sandbox.html");
+      await page.locator("main #sandbox").waitFor();
+      const other = language === "python" ? "typescript" : "python";
+      await page
+        .locator(`main a[href$="/${other}/sandbox.html"]`)
+        .first()
+        .click();
+      await page.waitForURL(base + "api/" + other + "/sandbox.html");
+      await page.locator("main #sandbox").waitFor();
+    }
     assert.deepEqual(errors, []);
     console.log(
       width,

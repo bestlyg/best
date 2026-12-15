@@ -242,7 +242,7 @@ function typeLabel(type, slugs) {
     .map((token) => {
       if (!token) return "";
       if (!slugs.has(token) || !/^[A-Z]/.test(token)) return token;
-      return '<a href="#' + slugs.get(token) + '">' + token + "</a>";
+      return '<a href="./' + slugs.get(token) + '.html">' + token + "</a>";
     })
     .join("");
 }
@@ -302,10 +302,16 @@ function metadata(m, slugs, py) {
   if ((m.contract && !m.via) || m.inferred) hints.push("调用约定");
   if (m.via)
     hints.push(
-      "转交 [" + code(m.via) + "](#" + anchor(slugs.get(m.origin), m.via) + ")",
+      "转交 [" +
+        code(m.via) +
+        "](./" +
+        slugs.get(m.origin) +
+        "#" +
+        anchor(slugs.get(m.origin), m.via) +
+        ")",
     );
   else if (m.origin)
-    hints.push("来自 [" + m.origin + "](#" + slugs.get(m.origin) + ")");
+    hints.push("来自 [" + m.origin + "](./" + slugs.get(m.origin) + ")");
   return hints.join(" · ");
 }
 function formatMember(symbol, path, m, root, slugs, py, ids) {
@@ -324,6 +330,8 @@ function formatMember(symbol, path, m, root, slugs, py, ids) {
   const link =
     '<a class="api-member" id="' +
     id +
+    '" data-path="' +
+    escapeText(path) +
     '" href="#' +
     id +
     '"><code>' +
@@ -375,6 +383,11 @@ export function renderMembers(language, entries, slugs) {
     }
     for (const [root, lines] of groups) {
       if (!lines.length) continue;
+      if (root) chunks.push("## " + code(root));
+      else
+        chunks.push(
+          entry.kind === "函数" ? "## 参数与返回值" : "## 成员与类型",
+        );
       const title =
         "[" +
         code(key) +

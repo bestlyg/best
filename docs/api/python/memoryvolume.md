@@ -1,0 +1,128 @@
+---
+title: MemoryVolume · Python API
+pageClass: api-reference api-detail
+---
+
+# MemoryVolume {#memoryvolume}
+
+[Python API](../python) · [卷与文件](../python#卷与文件) · [TypeScript 的 `MemoryVolume`](../typescript/memoryvolume)
+
+以相对路径到内容的映射初始化[内存卷](../../volumes/memory)，文本按 UTF-8 编码。默认只读。复用同一可写对象会共享后续修改。需要任务隔离时为每个会话创建新卷。
+
+<!-- api:MemoryVolume -->
+
+类 · `from best_sandbox import MemoryVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/volumes.py#L110)
+
+**方法索引**　[`__init__`](#memoryvolume-init) · [`stat`](#memoryvolume-stat) · [`read_range`](#memoryvolume-read-range) · [`listdir`](#memoryvolume-listdir) · [`read`](#memoryvolume-read) · [`commit`](#memoryvolume-commit) · [`unlink`](#memoryvolume-unlink) · [`rename`](#memoryvolume-rename) · [`mkdir`](#memoryvolume-mkdir) · [`rmdir`](#memoryvolume-rmdir)
+
+## 成员与类型
+
+| [`MemoryVolume`](#memoryvolume) · 成员与类型 | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="memoryvolume-capabilities" data-path="capabilities" href="#memoryvolume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities.html">VolumeCapabilities</a></code><br><small>属性 · 调用约定</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
+
+## `__init__`
+
+| [`MemoryVolume`](#memoryvolume) · `__init__` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="memoryvolume-init" data-path="__init__" href="#memoryvolume-init"><code>__init__()</code></a><br><code class="api-type"><a href="./memoryvolume.html">MemoryVolume</a></code><br><small>构造</small> | 建立内存文件树。释放最后一个引用后数据不会持久保存。 |
+| <a class="api-member" id="memoryvolume-init-files" data-path="__init__.files" href="#memoryvolume-init-files"><code>files</code></a><br><code class="api-type">Mapping&#91;str, str &#124; bytes&#93; &#124; None</code><br><small>参数 · 可选 · 默认 `None`</small> | 卷内相对路径到文本或字节内容的映射。默认空，文本按 UTF-8 编码并自动建立父目录。 |
+| <a class="api-member" id="memoryvolume-init-capabilities" data-path="__init__.capabilities" href="#memoryvolume-init-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities.html">VolumeCapabilities</a></code><br><small>参数 · 仅限关键字 · 可选 · 默认 `VolumeCapabilities()`</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
+
+## `stat`
+
+| [`MemoryVolume`](#memoryvolume) · `stat` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="memoryvolume-stat" data-path="stat" href="#memoryvolume-stat"><code>stat()</code></a><br><code class="api-type"><a href="./filestat.html">FileStat</a></code><br><small>async · 方法返回 · 来自 [Volume](./volume)</small> | 查询文件大小和内容版本。默认实现读取文件并对字节计算 SHA-256。 |
+| <a class="api-member" id="memoryvolume-stat-path" data-path="stat.path" href="#memoryvolume-stat-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+
+## `read_range`
+
+| [`MemoryVolume`](#memoryvolume) · `read_range` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="memoryvolume-read-range" data-path="read_range" href="#memoryvolume-read-range"><code>read_range()</code></a><br><code class="api-type">bytes</code><br><small>async · 方法返回 · 来自 [Volume](./volume)</small> | 读取指定字节区间。默认实现先读取完整文件再切片，大文件服务可覆写。 |
+| <a class="api-member" id="memoryvolume-read-range-path" data-path="read_range.path" href="#memoryvolume-read-range-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+| <a class="api-member" id="memoryvolume-read-range-offset" data-path="read_range.offset" href="#memoryvolume-read-range-offset"><code>offset</code></a><br><code class="api-type">int</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 从 0 开始的字节偏移，按字节定位。 |
+| <a class="api-member" id="memoryvolume-read-range-length" data-path="read_range.length" href="#memoryvolume-read-range-length"><code>length</code></a><br><code class="api-type">int</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 最多返回的字节数，接近文件末尾时结果可能更短。 |
+
+## `listdir`
+
+| [`MemoryVolume`](#memoryvolume) · `listdir` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="memoryvolume-listdir" data-path="listdir" href="#memoryvolume-listdir"><code>listdir()</code></a><br><code class="api-type">list&#91;str&#93;</code><br><small>async · 方法返回 · 调用约定</small> | 返回直接子项名称。目录名以 / 结尾，子项名称不携带父目录路径。 |
+| <a class="api-member" id="memoryvolume-listdir-path" data-path="listdir.path" href="#memoryvolume-listdir-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 调用约定</small> | 卷内目录，空字符串表示卷根目录。 |
+
+## `read`
+
+| [`MemoryVolume`](#memoryvolume) · `read` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="memoryvolume-read" data-path="read" href="#memoryvolume-read"><code>read()</code></a><br><code class="api-type">bytes</code><br><small>async · 方法返回 · 调用约定</small> | 读取文件的完整字节内容。实现应在读取时限制大小。 |
+| <a class="api-member" id="memoryvolume-read-path" data-path="read.path" href="#memoryvolume-read-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 调用约定</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+| <a class="api-member" id="memoryvolume-read-max-bytes" data-path="read.max_bytes" href="#memoryvolume-read-max-bytes"><code>max_bytes</code></a><br><code class="api-type">int</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `LIMIT` · 调用约定</small> | 允许读取的最大字节数，默认 32 MiB。内容过大时读取失败，不返回截断数据。 |
+
+## `commit`
+
+| [`MemoryVolume`](#memoryvolume) · `commit` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="memoryvolume-commit" data-path="commit" href="#memoryvolume-commit"><code>commit()</code></a><br><code class="api-type">str</code><br><small>async · 方法返回 · 调用约定</small> | 校验版本后写入文件并返回新版本。基类和只读卷拒绝写入。 |
+| <a class="api-member" id="memoryvolume-commit-path" data-path="commit.path" href="#memoryvolume-commit-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 调用约定</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+| <a class="api-member" id="memoryvolume-commit-content" data-path="commit.content" href="#memoryvolume-commit-content"><code>content</code></a><br><code class="api-type">bytes</code><br><small>参数 · 必填 · 调用约定</small> | 文件的完整新内容。这次写入会替换旧内容。 |
+| <a class="api-member" id="memoryvolume-commit-version" data-path="commit.version" href="#memoryvolume-commit-version"><code>version</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 仅限关键字 · 必填 · 调用约定</small> | 已有文件的预期版本。传空值（Python 的 None 或 TS 的 null）仅允许新建，版本不一致时拒绝覆盖。 |
+
+## `unlink`
+
+| [`MemoryVolume`](#memoryvolume) · `unlink` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="memoryvolume-unlink" data-path="unlink" href="#memoryvolume-unlink"><code>unlink()</code></a><br><code class="api-type">None</code><br><small>async · 方法返回 · 调用约定</small> | 删除单个文件。只读卷拒绝该操作。 |
+| <a class="api-member" id="memoryvolume-unlink-path" data-path="unlink.path" href="#memoryvolume-unlink-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 调用约定</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+
+## `rename`
+
+| [`MemoryVolume`](#memoryvolume) · `rename` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="memoryvolume-rename" data-path="rename" href="#memoryvolume-rename"><code>rename()</code></a><br><code class="api-type">None</code><br><small>async · 方法返回 · 调用约定</small> | 在卷内把源条目移动到未占用的目标路径。内存卷的实现只处理文件。 |
+| <a class="api-member" id="memoryvolume-rename-source" data-path="rename.source" href="#memoryvolume-rename-source"><code>source</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 调用约定</small> | 已有条目的卷内相对路径。 |
+| <a class="api-member" id="memoryvolume-rename-target" data-path="rename.target" href="#memoryvolume-rename-target"><code>target</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 调用约定</small> | 目标的卷内相对路径，不能与已有条目冲突。 |
+
+## `mkdir`
+
+| [`MemoryVolume`](#memoryvolume) · `mkdir` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="memoryvolume-mkdir" data-path="mkdir" href="#memoryvolume-mkdir"><code>mkdir()</code></a><br><code class="api-type">None</code><br><small>async · 方法返回 · 调用约定</small> | 新建子目录，内置可写卷要求父目录已经存在。 |
+| <a class="api-member" id="memoryvolume-mkdir-path" data-path="mkdir.path" href="#memoryvolume-mkdir-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 调用约定</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+
+## `rmdir`
+
+| [`MemoryVolume`](#memoryvolume) · `rmdir` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="memoryvolume-rmdir" data-path="rmdir" href="#memoryvolume-rmdir"><code>rmdir()</code></a><br><code class="api-type">None</code><br><small>async · 方法返回 · 调用约定</small> | 移除空目录，有剩余条目时失败。 |
+| <a class="api-member" id="memoryvolume-rmdir-path" data-path="rmdir.path" href="#memoryvolume-rmdir-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 调用约定</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+
+## 定义与源码注释
+
+```python
+class MemoryVolume(Volume):
+    """An in-memory file tree with content-based versions. Share an instance only within one trust domain."""
+    def __init__(
+        self,
+        files: Mapping[str, str | bytes] | None = None,
+        *,
+        capabilities: VolumeCapabilities = VolumeCapabilities(),
+    ): ...
+
+    async def listdir(self, path): ...
+
+    async def read(self, path, *, max_bytes=LIMIT): ...
+
+    async def commit(self, path, content, *, version): ...
+
+    async def unlink(self, path): ...
+
+    async def rename(self, source, target): ...
+
+    async def mkdir(self, path): ...
+
+    async def rmdir(self, path): ...
+```
+
+<!-- /api -->
