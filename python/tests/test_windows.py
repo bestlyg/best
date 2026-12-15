@@ -46,9 +46,17 @@ def test_backend_configuration(monkeypatch):
             b.WSLBackend(distribution=invalid)
     monkeypatch.setattr(b.backends, "sys", SimpleNamespace(platform="win32"))
     assert isinstance(b.local_backend(), b.WSLBackend)
-    assert isinstance(b.local_backend(image="local"), b.DockerSandboxBackend)
+    with pytest.raises(TypeError):
+        b.local_backend(image="local")
     local = {"type": "local", "docker": {"image": "local"}}
-    assert b.SandboxConfig({"backend": local}).create().backend.name == "docker"
+    assert b.SandboxConfig({"backend": local}).create().backend.name == "wsl"
+    explicit = {**local, "type": "docker"}
+    assert b.SandboxConfig({"backend": explicit}).create().backend.name == "docker"
+    for kind in ("linux", "docker"):
+        with pytest.raises(TypeError):
+            b.SandboxConfig(
+                {"backend": {"type": kind, kind: {"python": "unknown"}}}
+            ).create()
     local["wsl"] = {"image": "invalid"}
     with pytest.raises(TypeError):
         b.SandboxConfig({"backend": local}).create()

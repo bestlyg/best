@@ -1,3 +1,4 @@
+import type { RuntimeKind } from "./runtimes.mjs";
 import { createHash, randomUUID } from "node:crypto";
 import type { SandboxPermissions } from "./policy.mjs";
 import { resolveIdentity, valid, type SandboxIdentity } from "./identity.mjs";
@@ -69,13 +70,11 @@ export class Command {
 /** Host-only functions callable through the session API. Script access requires an explicit Command. */
 export type Services = Record<string, (scope: SessionScope, input: any) => any>;
 export type Tree = Record<string, string | null>;
-/** Use v1 for Bash/Python, v2 for JavaScript v3 for TypeScript and v4 for files. Trees contain Base64 files and null directories. */
-export type Frame = (
-  | { protocol: 1; kind: "bash" | "python" }
-  | { protocol: 2; kind: "js" }
-  | { protocol: 3; kind: "ts" }
-  | { protocol: 4; kind: "bash" | "python" | "js" | "ts"; entry: string }
-) & {
+/** A single Runner protocol for inline source and mounted scripts. */
+export type Frame = {
+  protocol: 5;
+  kind: RuntimeKind;
+  entry?: string;
   /** Explicit guest overrides. Missing means no additional variables. */
   env?: Readonly<Record<string, string>>;
   code: string;

@@ -18,7 +18,7 @@ pageClass: api-reference api-detail
 | [`SandboxIdentity`](#sandboxidentity) · 成员与类型 | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="sandboxidentity-key" data-path="key" href="#sandboxidentity-key"><code>key</code></a><br><code class="api-type">string</code><br><small>只读 · 字段 · 必填</small> | 必填的非空白 Unicode 字符串。拼写会原样参与散列，稳定键可复用存储命名空间。 |
-| <a class="api-member" id="sandboxidentity-version" data-path="version" href="#sandboxidentity-version"><code>version</code></a><br><code class="api-type">number</code><br><small>只读 · 字段 · 可选</small> | 正整数，默认 1，最大 2⁵³ − 1。递增会换用新的存储前缀与空闲实例池，不会迁移旧数据。 |
+| <a class="api-member" id="sandboxidentity-version" data-path="version" href="#sandboxidentity-version"><code>version</code></a><br><code class="api-type">number</code><br><small>只读 · 字段 · 可选</small> | 正整数，默认 1，最大 2⁵³ − 1。不同版本使用独立的存储前缀与空闲实例池。 |
 
 ## 定义与源码注释
 

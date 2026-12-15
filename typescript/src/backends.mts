@@ -1,3 +1,4 @@
+import { checkOptions, localPlatform } from "./options.mjs";
 import { spawn, execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { setTimeout as delay } from "node:timers/promises";
@@ -102,12 +103,8 @@ export type LocalOptions = {
 abstract class Local implements SandboxBackend {
   abstract readonly name: string;
   readonly volumeMode: "sync" | "fuse" | "webdav";
-  readonly python: string;
-  readonly image?: string;
-  constructor(opts: LocalOptions = {}) {
-    this.volumeMode = opts.volumeMode ?? "sync";
-    this.python =
-      opts.python ?? (process.platform === "win32" ? "python" : "python3");
+  constructor(volumeMode: "sync" | "fuse" | "webdav" = "sync") {
+    this.volumeMode = volumeMode;
     if (
       !["sync", "fuse"].includes(this.volumeMode) &&
       !(this.volumeMode === "webdav" && this instanceof MacOSSandboxBackend)
@@ -131,8 +128,12 @@ abstract class Local implements SandboxBackend {
             ...(this.volumeMode === "webdav" && cfg.live.length
               ? { webdav: true }
               : {}),
-            image: this.image,
-            python: this.python,
+            ...(this instanceof DockerSandboxBackend
+              ? { image: this.image }
+              : {}),
+            ...(this instanceof MacOSSandboxBackend
+              ? { python: this.python }
+              : {}),
           },
           dispatch,
           signal,
@@ -144,16 +145,20 @@ abstract class Local implements SandboxBackend {
 /** Use Seatbelt with read-only WebDAV service mounts by default and staged writes. */
 export class MacOSSandboxBackend extends Local {
   readonly name = "macos";
+  readonly python: string;
   constructor(opts: LocalOptions = {}) {
-    super({ ...opts, volumeMode: opts.volumeMode ?? "webdav" });
+    checkOptions(opts, ["volumeMode", "python"]);
+    super(opts.volumeMode ?? "webdav");
+    this.python = opts.python ?? "python3";
   }
 }
 /** Run through Bubblewrap. Service mounts default to FUSE, while the workspace stays staged. */
 export class LinuxSandboxBackend extends Local {
   readonly name = "linux";
   declare readonly volumeMode: "sync" | "fuse";
-  constructor(opts: { volumeMode?: "sync" | "fuse"; python?: string } = {}) {
-    super({ ...opts, volumeMode: opts.volumeMode ?? "fuse" });
+  constructor(opts: { volumeMode?: "sync" | "fuse" } = {}) {
+    checkOptions(opts, ["volumeMode"]);
+    super(opts.volumeMode ?? "fuse");
   }
 }
 /** Run the Linux worker in a WSL2 distribution via wsl.exe, without a shell. */
@@ -164,6 +169,7 @@ export class WSLBackend implements SandboxBackend {
   constructor(
     opts: { distribution?: string; volumeMode?: "sync" | "fuse" } = {},
   ) {
+    checkOptions(opts, ["volumeMode", "distribution"]);
     const { distribution, volumeMode = "fuse" } = opts;
     if (
       distribution !== undefined &&
@@ -266,11 +272,8 @@ export class DockerSandboxBackend extends Local {
   readonly name = "docker";
   declare readonly volumeMode: "sync";
   readonly supportsCommands = false;
-  constructor(
-    override readonly image: string,
-    opts: Pick<LocalOptions, "python"> = {},
-  ) {
-    super(opts);
+  constructor(readonly image: string) {
+    super();
     if (
       typeof image !== "string" ||
       !/^[a-zA-Z0-9][a-zA-Z0-9./_:@-]+$/.test(image)
@@ -278,29 +281,17 @@ export class DockerSandboxBackend extends Local {
       throw Error("Invalid image");
   }
 }
-/** Select the platform backend. Windows uses WSL2 unless a Docker image is specified. */
+/** Select Seatbelt on macOS, Bubblewrap on Linux or WSL2 on Windows. */
 export function localBackend(
-  options: LocalOptions & { image?: string; distribution?: string } = {},
+  options: LocalOptions & { distribution?: string } = {},
 ): SandboxBackend {
-  if (process.platform === "darwin") return new MacOSSandboxBackend(options);
+  const platform = localPlatform();
+  if (platform === "macos") return new MacOSSandboxBackend(options);
   const { volumeMode } = options;
   if (volumeMode === "webdav") throw Error("WebDAV requires macOS");
-  if (process.platform === "linux")
-    return new LinuxSandboxBackend({ ...options, volumeMode });
-  if (process.platform === "win32") {
-    if (options.image !== undefined) {
-      if (
-        options.distribution !== undefined ||
-        options.volumeMode !== undefined
-      )
-        throw Error("Docker does not accept WSL options");
-      return new DockerSandboxBackend(options.image, options);
-    }
-    if (options.python !== undefined)
-      throw Error("WSL uses the guest interpreter");
-    return new WSLBackend({ ...options, volumeMode });
-  }
-  throw Error("Unsupported host platform");
+  return platform === "linux"
+    ? new LinuxSandboxBackend({ ...options, volumeMode })
+    : new WSLBackend({ ...options, volumeMode });
 }
 /** Connect to an already provisioned Linux guest over SSH. The caller owns the VM lifecycle. */
 export class MicroVMBackend implements SandboxBackend {

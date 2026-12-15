@@ -87,7 +87,8 @@ export function preparePlugins(plugins: readonly SandboxPlugin[] = []) {
     if (
       !plugin ||
       typeof plugin !== "object" ||
-      ("record" in plugin && !hooks.some((k) => k in plugin))
+      (!hooks.some((k) => k in plugin) &&
+        Object.keys(plugin).some((k) => k !== "name"))
     )
       throw TypeError("Expected SandboxPlugin in plugins");
     for (const name of hooks) {

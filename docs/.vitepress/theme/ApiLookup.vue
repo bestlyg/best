@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import { withBase, useRouter } from "vitepress";
 import { data } from "./api.data";
 
@@ -17,36 +17,6 @@ function url(slug: string, anchor?: string) {
     (anchor ? "#" + anchor : "")
   );
 }
-
-function redirectBookmark() {
-  const hash = window.location.hash.slice(1);
-  if (!hash || document.getElementById(hash)) return;
-  if (hash === "mount" || hash.startsWith("mount-")) {
-    window.location.replace(url("mounts"));
-    return;
-  }
-  if (hash === "observer" || hash.startsWith("observer-record")) {
-    window.location.replace(url("sandboxplugin"));
-    return;
-  }
-  if (hash === "logger" || hash.startsWith("logger-info")) {
-    window.location.replace(
-      url(props.language === "python" ? "logger-plugin" : "loggerplugin"),
-    );
-    return;
-  }
-  for (const { slug, members } of entries.value) {
-    if (hash === slug || members.some(([, id]) => id === hash)) {
-      window.location.replace(url(slug, hash === slug ? undefined : hash));
-      return;
-    }
-  }
-}
-onMounted(() => {
-  redirectBookmark();
-  window.addEventListener("hashchange", redirectBookmark);
-});
-onUnmounted(() => window.removeEventListener("hashchange", redirectBookmark));
 
 const normalize = (text: string) =>
   text.toLowerCase().replace(/[._\s()-]/g, "");

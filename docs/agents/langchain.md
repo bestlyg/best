@@ -50,4 +50,4 @@ Python 使用异步 `ainvoke`。TypeScript 从 LangChain 回调配置里读取 `
 ```
 :::
 
-预期分别输出 `LangChain 42` 和 `LangChain middleware 42`。若依然出现额外工具，检查应用是否仍加载旧的工具工厂或中间件。若会话里没有结果文件，检查现有处理函数是否仍在启动本机进程。
+预期分别输出 `LangChain 42` 和 `LangChain middleware 42`。若会话里没有结果文件，检查工具的执行函数是否已绑定当前会话。

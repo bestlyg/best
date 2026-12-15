@@ -43,4 +43,4 @@ pnpm add best-sandbox @deepseek-ai/dsh-tools@0.2.2-rc.5
 (cd examples/dsh-python-ts && pnpm start)
 ```
 
-预期依次输出 `DSH 42`、`DSH Python 42` 和 `DSH → Python 42`。迁移时移除原先 SDK 提供的 DSH 注册插件和 MCP 客户端配置，避免模型仍看到额外的命名空间工具。
+预期依次输出 `DSH 42`、`DSH Python 42` 和 `DSH → Python 42`。

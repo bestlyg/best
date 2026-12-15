@@ -47,29 +47,3 @@ console.log(a.root)
 ## 接入持久存储
 
 打开会话后从 `s.scope.storage` 取键。需要提前选择挂载位置时，先构造 `SandboxStorage`，随后用相同的隔离键、会话 ID 和执行 ID 创建会话。应用应验证访问权，再选择[目录卷](../volumes/directory)或[自定义卷](../volumes/custom)。多个任务同时写入同一路径时，请在宿主管理并发。
-
-## 迁移旧存储 {#migration}
-
-0.3.0 修改了公开字段和路径。若只使用默认临时工作区并且没有保存派生路径，更新调用代码即可。使用外部存储时，先保留旧版本计算出的 `root` 和新旧隔离范围的对应关系。
-
-| 0.2.1 | 0.3.0 |
-|---|---|
-| Python `user_id`、`tenant_id`、`project_id` 或 TypeScript `userId`、`tenantId`、`projectId` | 由宿主为每个独立授权范围分配唯一的 `key`，保留对应的 `version` |
-| `spawn(conversation_id=...)` / `spawn({ conversationId })` | `spawn(session_id=...)` / `spawn({ sessionId })` |
-| `scope.conversation_id` / `scope.conversationId` | `scope.session_id` / `scope.sessionId` |
-| `storage.conversation` | `storage.session` |
-
-1. 升级前，使用 0.2.1 的 `SandboxStorage` 记录每个旧 `root`。旧摘要依赖四个字段，无法从摘要反推出原值。不要把不同租户下的同名用户合并为一个键。
-2. 使用新版本计算目标根键。下面的示例只输出两组前缀，不修改文件。将 `old_root` 换成上一步记录的值，并为每个旧范围指定对应的新键和版本。
-
-```python
-from best_sandbox import SandboxStorage
-
-old_root = "sandboxes/378e0b625ab4230ac3a9cc6d93c3bcb609cb7d9cd1c2b602f51df7c1404c1c59"
-new_root = SandboxStorage("build", "job", "run-1").root
-print(old_root + "/shared/", "→", new_root + "/shared/")
-print(old_root + "/conversations/", "→", new_root + "/sessions/")
-```
-
-3. 暂停写入，备份旧数据。会话与执行 ID 原值不变时，其摘要不变，可以按上面的前缀复制共享文件、工作区和快照，保留其余路径。若同时更改了 ID，需要分别重新计算目标路径。
-4. 对照源和目标的文件数量、校验值与访问权限，试读后再切换。新版本不会尝试读取旧路径。确认迁移完成之前保留旧数据以便回退。

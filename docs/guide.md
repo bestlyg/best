@@ -19,17 +19,17 @@
 | Windows | 默认使用 [WSL2](./backend/wsl)。快速示例依赖 Command。原生程序可选 [ProjFS](./backend/projfs) 按需读取或 [WinFsp](./backend/winfsp) 实时读写。Windows 支持处于实验阶段 |
 | 远程 | 需要提供已配置的来宾环境，参考[后端指南](./backends) |
 
-以下命令安装已发布的 `0.2.1`，该版仍使用 Python Runner。本页示例使用 `0.3.0` 的新接口，请从源码运行或[安装本地构建包](./release#使用本地发行包)。已有项目请先查看[迁移步骤](./concepts/storage#migration)。
+先从源码[构建本地发行包](./release#构建文档与发行包)，再在应用目录执行以下命令。将示例路径替换为构建产物的实际路径。Python 示例使用源码包，需要 Rust 工具链。也可以直接安装[对应平台的 wheel](./release#使用本地发行包)。
 
 ::: code-group
 ```bash [Python · uv]
 uv init --bare --python 3.12
-uv add 'best-sandbox==0.2.1'
+uv add /path/to/best-sandbox/dist/best_sandbox-0.3.0.tar.gz
 ```
 
 ```bash [TypeScript · pnpm]
 pnpm init --bare
-pnpm add best-sandbox@0.2.1
+pnpm add /path/to/best-sandbox/dist/best-sandbox-0.3.0.tgz
 ```
 :::
 
@@ -113,14 +113,6 @@ report-1
 | `archive` | `archive` | 返回工作区 ZIP |
 | `inspect` / `cancel` | 同名 | 查询状态、按调用 ID 取消 |
 | `box.list` / `box.get` | 同名 | 查看当前对象的活动句柄 |
-
-## 从早期版本升级
-
-从 0.2.1 升级时，将宿主定义的稳定字符串传给 `identity`，将逻辑会话编号传给 `session_id` / `sessionId`。依赖存储路径的应用需先完成[旧存储迁移](./concepts/storage#migration)。
-
-Node 项目如果已有 `s.python(...)` 调用，创建 Sandbox 时可传 `{ runtimes: ["bash", "python"] }` 保留这两个脚本入口。使用远程 Linux 模板时，先[安装同版本 Runner](./concepts/protocol#构建和自检)。
-
-Python 的 `Workspace` 与 `temporary_workspace()` 继续用于受信代码的临时目录管理。原进程保留全部系统权限。执行不受信任的输入前，请阅读[隔离边界](./backends#安全边界)。
 
 ## 接入现有 Agent
 

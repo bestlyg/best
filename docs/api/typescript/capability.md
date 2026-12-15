@@ -21,7 +21,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="capability-read" data-path="read" href="#capability-read"><code>read</code></a><br><code class="api-type">"read"</code><br><small>取值</small> | 读取已有文件的内容。默认开启。 |
 | <a class="api-member" id="capability-listdir" data-path="listDir" href="#capability-listdir"><code>listDir</code></a><br><code class="api-type">"listDir"</code><br><small>取值</small> | 列举目录的直接子项。默认开启，关闭后也会影响同步快照的生成。 |
 | <a class="api-member" id="capability-create" data-path="create" href="#capability-create"><code>create</code></a><br><code class="api-type">"create"</code><br><small>取值</small> | 新建文件。与覆盖已有文件的权限分开，默认关闭。 |
-| <a class="api-member" id="capability-write" data-path="write" href="#capability-write"><code>write</code></a><br><code class="api-type">"write"</code><br><small>取值</small> | 覆盖已有文件，提交时需提供旧版本。默认关闭。 |
+| <a class="api-member" id="capability-write" data-path="write" href="#capability-write"><code>write</code></a><br><code class="api-type">"write"</code><br><small>取值</small> | 覆盖已有文件，提交时需提供读取时的版本。默认关闭。 |
 | <a class="api-member" id="capability-delete" data-path="delete" href="#capability-delete"><code>delete</code></a><br><code class="api-type">"delete"</code><br><small>取值</small> | 删除已有文件。移除目录需要单独的 rmdir 权限，默认关闭。 |
 | <a class="api-member" id="capability-rename" data-path="rename" href="#capability-rename"><code>rename</code></a><br><code class="api-type">"rename"</code><br><small>取值</small> | 在同一个卷内更改路径。不能跨挂载移动，默认关闭。 |
 | <a class="api-member" id="capability-mkdir" data-path="mkdir" href="#capability-mkdir"><code>mkdir</code></a><br><code class="api-type">"mkdir"</code><br><small>取值</small> | 在已有目录下创建子目录，默认关闭。 |

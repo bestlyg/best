@@ -19,7 +19,7 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="volumecapabilities-read" data-path="read" href="#volumecapabilities-read"><code>read</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性</small> | 读取已有文件的内容。默认开启。 |
 | <a class="api-member" id="volumecapabilities-listdir" data-path="listDir" href="#volumecapabilities-listdir"><code>listDir</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性</small> | 列举目录的直接子项。默认开启，关闭后也会影响同步快照的生成。 |
-| <a class="api-member" id="volumecapabilities-write" data-path="write" href="#volumecapabilities-write"><code>write</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性</small> | 覆盖已有文件，提交时需提供旧版本。默认关闭。 |
+| <a class="api-member" id="volumecapabilities-write" data-path="write" href="#volumecapabilities-write"><code>write</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性</small> | 覆盖已有文件，提交时需提供读取时的版本。默认关闭。 |
 | <a class="api-member" id="volumecapabilities-create" data-path="create" href="#volumecapabilities-create"><code>create</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性</small> | 新建文件。与覆盖已有文件的权限分开，默认关闭。 |
 | <a class="api-member" id="volumecapabilities-delete" data-path="delete" href="#volumecapabilities-delete"><code>delete</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性</small> | 删除已有文件。移除目录需要单独的 rmdir 权限，默认关闭。 |
 | <a class="api-member" id="volumecapabilities-mkdir" data-path="mkdir" href="#volumecapabilities-mkdir"><code>mkdir</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性</small> | 在已有目录下创建子目录，默认关闭。 |

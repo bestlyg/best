@@ -57,16 +57,69 @@ try {
 
 宿主重启后还需要打开项目时，可以把内存卷换成[可写目录卷](./directory#持久化工作区)，或把[快照](../concepts/archive)保存在外部存储。执行环境变化时，目标后端仍需提供对应的解释器和依赖。
 
-## 在哪一层挂载
+## 挂载表 {#bindings}
+
+用 `mounts` 把沙箱里的顶层路径映射到 [Volume](./volume) 实例。比如 `{"/input": source}` 让会话通过 `/input/plan.txt` 访问 `source` 中的 `plan.txt`。脚本从工作目录读取 `input/plan.txt`，无需知道宿主文件的位置。
+
+### 共享输入和任务输入
+
+把所有任务共用的费率挂到 `/catalog`，再把本次订单的数量挂到 `/order`。下面的代码只调用宿主文件 API，不会启动计算实例。
+
+::: code-group
+```python [Python]
+import asyncio
+from best_sandbox import MemoryVolume, Sandbox
+
+async def main():
+    catalog = MemoryVolume({"rate": "6"})
+    order = MemoryVolume({"count": "7"})
+    box = Sandbox.create(mounts={"/catalog": catalog})
+    try:
+        async with box.spawn(mounts={"/order": order}) as s:
+            rate = int(await s.read_file("/catalog/rate"))
+            count = int(await s.read_file("/order/count"))
+            print(rate * count)  # 42
+    finally:
+        await box.close()
+
+asyncio.run(main())
+```
+```ts [TypeScript]
+import { MemoryVolume, Sandbox } from "best-sandbox"
+
+const catalog = new MemoryVolume({ rate: "6" })
+const order = new MemoryVolume({ count: "7" })
+const box = Sandbox.create({ mounts: { "/catalog": catalog } })
+try {
+  const s = await box.spawn({ mounts: { "/order": order } })
+  try {
+    const rate = Number(await s.readFile("/catalog/rate"))
+    const count = Number(await s.readFile("/order/count"))
+    console.log(rate * count) // 42
+  } finally { await s.close() }
+} finally { await box.close() }
+```
+:::
+
+下一次调用 `box.spawn()` 仍能访问 `/catalog`，但看不到上一份订单。每次会话默认得到一个新的可写内存工作区。需要保留工作区时，在 `spawn` 的挂载表中加入 `"/workspace"`，并传入你管理的[工作区卷](../concepts/workspace)。`Sandbox.create` 会拒绝共享这个路径。
+
+### 路径和冲突
+
+- 挂载路径只允许一层，以 `/` 和小写字母开头，后面可跟小写字母、数字、短横线和下划线。`/report_1` 有效，`/data/reports`、`/Data` 和 `reports` 无效。
+- 系统保留 `/etc`、`/bin`、`/sbin`、`/usr`、`/lib`、`/lib64`、`/var`、`/dev`、`/tmp`、`/proc`、`/home`、`/root`、`/opt`、`/sys` 和 `/run`。
+- 合并 `vfs` 和 `mounts` 时，或合并共享层和会话层时，重复路径会报错。要按订单切换 `/order` 的内容，只在 `spawn` 设置这个路径。
+- 在同一个 Python 字典或 JavaScript 对象中多次赋值给同一个键，语言会保留最后一次赋值。SDK 收到映射时已经无法发现之前的值。
+
+### 在哪一层挂载
 
 | 位置 | 适用情况 | 生命周期 |
 |---|---|---|
-| 独立的 `fs.mount("/src", volume)` | 在宿主准备或检查项目 | 可传入初始[挂载表](./mount)，也可以从空视图逐一添加 |
+| 独立的 `fs.mount("/src", volume)` | 在宿主准备或检查项目 | 可传入初始挂载表，也可以从空视图逐一添加 |
 | `Sandbox.create` 的 `vfs` | 多个任务共用的只读源文件、输入数据 | 创建时复制挂载表，禁止包含 `/workspace` |
 | `spawn` 的 `vfs` | 单次任务的项目目录与输入 | 打开时复制挂载表。若没有 `/workspace`，自动补一个私有可写内存卷 |
 | `session.vfs` | 按当前任务权限读写 | 挂载表固定，会话关闭后不可再使用 |
 
-同一层可以同时传入 `vfs` 和 `mounts`。所有目标路径必须唯一。复制挂载表后，给原 VFS 增加目录不会改变已有视图。卷对象仍然共享，两个会话写入同一份卷时要考虑并发与版本冲突。
+复制挂载表后，给原 VFS 增加目录不会改变已有视图。卷对象仍然共享，两个会话写入同一份卷时要考虑并发与版本冲突。
 
 ## 权限在哪里生效
 

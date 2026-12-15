@@ -54,12 +54,24 @@ test("Windows config, distribution validation and local selection", async (t) =>
     assert.throws(() => new b.WSLBackend({ distribution }));
   platform(t, "win32");
   assert(b.localBackend() instanceof b.WSLBackend);
-  assert(b.localBackend({ image: "local" }) instanceof b.DockerSandboxBackend);
+  assert.throws(() => b.localBackend({ image: "local" }), /Unknown option/);
   const backend = { type: "local", docker: { image: "local" } };
+  assert.equal((await new b.SandboxConfig({ backend }).backend()).name, "wsl");
   assert.equal(
-    (await new b.SandboxConfig({ backend }).backend()).name,
+    (
+      await new b.SandboxConfig({
+        backend: { ...backend, type: "docker" },
+      }).backend()
+    ).name,
     "docker",
   );
+  for (const type of ["linux", "docker"])
+    await assert.rejects(
+      new b.SandboxConfig({
+        backend: { type, [type]: { python: "unknown" } },
+      }).backend(),
+      /configuration keys/,
+    );
   backend.wsl = { distribution: "My Distro" };
   assert.equal(
     (await new b.SandboxConfig({ backend }).backend()).distribution,

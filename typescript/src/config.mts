@@ -3,11 +3,11 @@ import { isAbsolute } from "node:path";
 import { parse } from "smol-toml";
 import { runtimeNames, type RuntimeKind } from "./runtimes.mjs";
 import { environment } from "./environment.mjs";
+import { localPlatform } from "./options.mjs";
 import { Sandbox, type SandboxOptions } from "./core.mjs";
 import { SandboxPermissions } from "./policy.mjs";
 import type { SandboxBackend, Services } from "./contracts.mjs";
 import {
-  localBackend,
   MacOSSandboxBackend,
   LinuxSandboxBackend,
   DockerSandboxBackend,
@@ -113,36 +113,10 @@ export class SandboxConfig {
   }
   async backend(): Promise<SandboxBackend> {
     const config = this.config;
-    keys(config, [
-      "type",
-      "local",
-      "macos",
-      "linux",
-      "docker",
-      "wsl",
-      "projfs",
-      "winfsp",
-      "cube",
-      "e2b",
-      "agentenv",
-      "microvm",
-    ]);
-    const kind = config.type ?? "local";
-    const key =
-      kind === "local"
-        ? process.platform === "darwin"
-          ? "macos"
-          : process.platform === "win32"
-            ? "docker" in config && !("wsl" in config)
-              ? "docker"
-              : "wsl"
-            : process.platform
-        : kind;
-    const v = config[key] ?? {};
     const allowed: Record<string, string[]> = {
       macos: ["volume_mode", "python"],
-      linux: ["volume_mode", "python"],
-      docker: ["image", "python"],
+      linux: ["volume_mode"],
+      docker: ["image"],
       wsl: ["distribution", "volume_mode"],
       projfs: ["volume_mode", "python"],
       winfsp: ["volume_mode", "python"],
@@ -165,16 +139,14 @@ export class SandboxConfig {
       microvm: ["host", "port", "ssh", "identity_file", "volume_mode"],
       agentenv: ["template", "cli"],
     };
+    keys(config, ["type", ...Object.keys(allowed)]);
+    const kind = config.type ?? "local";
+    const key = kind === "local" ? localPlatform() : kind;
     if (!Object.hasOwn(allowed, key)) throw Error("Unknown backend");
+    const v = config[key] ?? {};
     keys(v, allowed[key]);
     const local = { volumeMode: v.volume_mode, python: v.python };
-    switch (kind) {
-      case "local":
-        return localBackend({
-          ...local,
-          image: v.image,
-          distribution: v.distribution,
-        });
+    switch (key) {
       case "wsl":
         return new WSLBackend({
           distribution: v.distribution,
@@ -187,9 +159,9 @@ export class SandboxConfig {
       case "macos":
         return new MacOSSandboxBackend(local);
       case "linux":
-        return new LinuxSandboxBackend(local);
+        return new LinuxSandboxBackend({ volumeMode: v.volume_mode });
       case "docker":
-        return new DockerSandboxBackend(v.image, { python: v.python });
+        return new DockerSandboxBackend(v.image);
       case "microvm":
         return new MicroVMBackend(v.host, {
           volumeMode: v.volume_mode,
@@ -209,7 +181,7 @@ export class SandboxConfig {
           maxInstances: v.max_instances,
           idleSeconds: v.idle_seconds,
         };
-        return kind === "cube"
+        return key === "cube"
           ? new CubeSandboxBackend({
               ...options,
               endpoint: v.endpoint,

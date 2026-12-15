@@ -34,6 +34,7 @@ mod windows;
 mod winfsp;
 
 type Tree = BTreeMap<String, Option<String>>;
+const PROTOCOL: u8 = 5;
 const LIMIT: usize = 32 * 1024 * 1024;
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -86,15 +87,10 @@ impl Frame {
     }
 
     fn validate(&self) -> Result<()> {
+        ensure!(self.protocol == PROTOCOL, "Unsupported Runner protocol");
         ensure!(
-            matches!(
-                (self.protocol, self.kind.as_str(), self.entry.is_some()),
-                (1, "bash" | "python", false)
-                    | (2, "js", false)
-                    | (3, "ts", false)
-                    | (4, "bash" | "python" | "ts" | "js", true)
-            ),
-            "Incompatible protocol or unknown runtime"
+            matches!(self.kind.as_str(), "bash" | "python" | "js" | "ts"),
+            "Unknown runtime"
         );
         ensure!(
             self.timeout > 0.0 && self.timeout <= 3600.0 && (1..=LIMIT).contains(&self.max_output),
@@ -352,9 +348,9 @@ fn main() -> Result<()> {
 mod tests {
     use super::*;
 
-    fn frame(protocol: u8, kind: &str) -> Frame {
+    fn frame(kind: &str) -> Frame {
         serde_json::from_value(json!({
-            "protocol":protocol,"kind":kind,"backend":"docker","image":"local",
+            "protocol":PROTOCOL,"kind":kind,"backend":"docker","image":"local",
             "code":"","timeout":1,"maxOutput":32,"commands":[],
             "trees":{"workspace":{}},"live":[],"writable":["workspace"],"denyWrite":[]
         }))
@@ -372,7 +368,7 @@ mod tests {
 
     #[test]
     fn projfs_rejects_mixed_or_writable_live_roots_before_launch() {
-        let mut f = frame(1, "python");
+        let mut f = frame("python");
         f.backend = "projfs".into();
         f.live.insert("workspace".into());
         f.writable.clear();
@@ -409,21 +405,21 @@ mod tests {
     }
 
     #[test]
-    fn only_supported_protocol_pairs_are_valid() {
-        for version in 0..=4 {
-            for kind in ["bash", "python", "ts", "js", "shell", "unknown"] {
-                let expected = matches!(
-                    (version, kind),
-                    (1, "bash" | "python") | (2, "js") | (3, "ts")
-                );
-                assert_eq!(frame(version, kind).validate().is_ok(), expected);
+    fn one_protocol_for_all_runtimes() {
+        for kind in ["bash", "python", "js", "ts"] {
+            let mut f = frame(kind);
+            f.validate().unwrap();
+            for version in [PROTOCOL - 1, PROTOCOL + 1] {
+                f.protocol = version;
+                assert!(f.validate().is_err());
             }
         }
+        assert!(frame("unknown").validate().is_err());
     }
 
     #[test]
     fn file_protocol_requires_a_matching_visible_file() {
-        let mut f = frame(4, "ts");
+        let mut f = frame("ts");
         f.trees
             .get_mut("workspace")
             .unwrap()
@@ -442,13 +438,13 @@ mod tests {
         f.kind = "js".into();
         assert!(f.validate().is_err());
         f.kind = "ts".into();
-        f.protocol = 3;
+        f.protocol = PROTOCOL - 1;
         assert!(f.validate().is_err());
     }
 
     #[test]
     fn validate_frame_before_staging() {
-        let mut cfg = frame(1, "bash");
+        let mut cfg = frame("bash");
         cfg.trees.insert("../bad".into(), Tree::new());
         assert!(cfg.validate().is_err());
         for name in [

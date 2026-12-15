@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:Reply -->
 
-类型 · `import type { Reply } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L91)
+类型 · `import type { Reply } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L90)
 
 ## 成员与类型
 

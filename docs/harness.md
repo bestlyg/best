@@ -61,9 +61,3 @@ async function bash({ command }: { command: string }) {
 3. 调用 ID 在同一会话内必须唯一。可选的取消参数是 Python 的 `cancel_event` 和 TypeScript 的 `signal`，详见[取消调用](./concepts/cancellation)。会话仍会按顺序执行脚本。
 4. 超时会返回退出码 `124`。取消、会话关闭和后端错误会中断调用。保留原工具的错误处理，禁止在失败后改用宿主 Shell 重试。
 5. 等待工具结束后关闭会话，再关闭 Sandbox。绑定的函数随原会话失效。需要跨会话保留成果时，使用[工作区卷](./concepts/workspace)或[快照](./concepts/archive)。
-
-## 迁移旧版接入
-
-移除原来的 SDK 工具工厂、注入工具的中间件、Pi 挂载函数和 DSH 自动注册插件。旧的框架子路径及 Python 框架扩展包已经移除。改为从根包导入 `Sandbox`，保留应用自己的工具定义，在其执行入口调用绑定函数。使用过 DSH MCP 自动发现的应用可参考[私有 Python 进程](./agents/dsh#私有-python-进程)。
-
-验证时对比接入前后的模型工具清单、参数和系统提示。再让 `bash` 写入 `workspace/value`，通过 `session.read_file("/workspace/value")` 或 `session.readFile("/workspace/value")` 读回，确认代码确实在目标会话执行。

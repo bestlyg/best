@@ -51,5 +51,3 @@ console.log(a.identity.key === b.identity.key, c.identity.version) // true 2
 ## 验证隔离
 
 只有宿主能选择隔离键，不能直接采用脚本、模型或外部请求声明的值。键相同不会自动挂载文件，键不同也无法隔离由宿主显式共享的可写目录。可通过 [SandboxStorage](./storage) 检查目标路径，再逐一确认实际挂载和权限。
-
-从 0.2.1 升级时，请先查看[字段和存储迁移步骤](./storage#migration)。

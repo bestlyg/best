@@ -6,11 +6,11 @@ BestSandbox lets an application give a task a private workspace, mount authorize
 
 The Python SDK needs Python 3.11+. The Node SDK needs Node.js 22.19+. The local 0.3.0 build supports macOS with Seatbelt and Linux with Bubblewrap. On macOS, readable, listable, read-only service volumes default to [WebDAV](https://bestlyg.github.io/best-sandbox/volumes/webdav) via the built-in `mount_webdav` client. Writable volumes, private workspaces and directory mounts use sync. Choose `sync` to avoid mounting or `fuse` to opt into macFUSE. Linux uses FUSE by default. Docker uses a preloaded image. Remote Linux templates must provide `best-sandbox-runner` on PATH and the interpreters you enable. See [backend prerequisites](https://bestlyg.github.io/best-sandbox/backends) before running untrusted input.
 
-Windows support is experimental. The Windows SDK defaults to [WSL2](https://bestlyg.github.io/best-sandbox/backend/wsl.html) with the matching Linux runner installed at `/usr/local/bin/best-sandbox-runner` in the distribution. Supplying a Docker image keeps the Docker route. For native AppContainer execution, choose [ProjFSBackend](https://bestlyg.github.io/best-sandbox/backend/projfs.html) for on-demand read-only volumes using the optional Windows Client-ProjFS feature, or [WinFspBackend](https://bestlyg.github.io/best-sandbox/backend/winfsp.html) for live writes using WinFsp 2.x. Both support explicit `sync` without either filesystem component. Native host command callbacks are unavailable. Run the [Windows checks](https://bestlyg.github.io/best-sandbox/testing.html#windows-validation) before using a Windows backend.
+Windows support is experimental. The Windows SDK defaults to [WSL2](https://bestlyg.github.io/best-sandbox/backend/wsl.html) with the matching Linux runner installed at `/usr/local/bin/best-sandbox-runner` in the distribution. For container execution, select `DockerSandboxBackend` explicitly. For native AppContainer execution, choose [ProjFSBackend](https://bestlyg.github.io/best-sandbox/backend/projfs.html) for on-demand read-only volumes using the optional Windows Client-ProjFS feature, or [WinFspBackend](https://bestlyg.github.io/best-sandbox/backend/winfsp.html) for live writes using WinFsp 2.x. Both support explicit `sync` without either filesystem component. Native host command callbacks are unavailable. Run the [Windows checks](https://bestlyg.github.io/best-sandbox/testing.html#windows-validation) before using a Windows backend.
 
 ## Install in your project
 
-Use [uv](https://docs.astral.sh/uv/) for Python and [pnpm](https://pnpm.io/) for TypeScript. In an empty directory, initialize the project once with `uv init --bare --python 3.12` or `pnpm init --bare`. Skip initialization if your project already has the corresponding manifest.
+Use [uv](https://docs.astral.sh/uv/) for Python and [pnpm](https://pnpm.io/) for TypeScript. In an empty directory, initialize the project once with `uv init --bare --python 3.12` or `pnpm init --bare`. Skip initialization if your project already has the corresponding manifest. The commands below install the registry releases. To run the 0.3.0 examples from this checkout, [build the packages](#development) and install them with `uv add /path/to/dist/best_sandbox-0.3.0.tar.gz` or `pnpm add /path/to/dist/best-sandbox-0.3.0.tgz`.
 
 ## Python
 
@@ -57,9 +57,9 @@ try {
 
 Use logical absolute paths with SDK methods and paths relative to the working directory in scripts. The default memory workspace is discarded on session close. Supply a private writable volume for persistence. Explicitly close a sandbox when using a cloud backend with idle retention.
 
-## Mount input files
+## Share input files
 
-Pass a [mount table](https://bestlyg.github.io/best-sandbox/volumes/mount.html) to `Sandbox.create` for shared inputs or to `spawn` for task-specific data. Each key is a top-level logical path. Each value is a volume instance.
+Pass a [path-to-volume mapping](https://bestlyg.github.io/best-sandbox/volumes/vfs.html#bindings) to `Sandbox.create` for shared inputs or to `spawn` for task-specific data. In a `Mounts` mapping, each key is a top-level logical path and each value is a volume instance.
 
 ```python
 from best_sandbox import MemoryVolume, Sandbox
@@ -75,9 +75,7 @@ const source = new MemoryVolume({ "plan.txt": "42" })
 const box = Sandbox.create({ mounts: { "/input": source } })
 ```
 
-A session can read `/input/plan.txt` through the SDK or `input/plan.txt` from a script. Only `spawn` accepts a custom `/workspace`. Mount paths must be unique across shared and session settings. The SDK copies the bindings and keeps the same volume instances.
-
-**Upgrading from the array API** — Remove the `Mount` import and replace each array of bindings with a single mapping. The optional `Mounts` type describes the mapping in both SDKs. The `VirtualFileSystem` constructor uses the same format. Its `mount(path, volume)` method still adds one volume at a time.
+A session can read `/input/plan.txt` through the SDK or `input/plan.txt` from a script. Only `spawn` accepts a custom `/workspace`. Paths must be unique across shared and session settings. The SDK copies the bindings and keeps the same volume instances.
 
 ## Run a project and save its workspace
 
@@ -98,7 +96,7 @@ if (result.exitCode) throw Error(result.stderr)
 const data = await session.snapshot()
 ```
 
-[File execution](https://bestlyg.github.io/best-sandbox/concepts/execution.html) selects an enabled runtime by extension and passes the actual filename to the interpreter. Remote guests need a Runner supporting protocol 4. The host can save the ZIP and call `await nextSession.restore(data)` in a fresh session, including one using another backend or SDK. [Snapshot and restore](https://bestlyg.github.io/best-sandbox/concepts/archive.html) share the script queue. Replacement requires explicit opt-in and may delete visible files. Inline script calls do not save source files.
+[File execution](https://bestlyg.github.io/best-sandbox/concepts/execution.html) selects an enabled runtime by extension and passes the actual filename to the interpreter. Use the matching Rust Runner in remote guests. The host can save the ZIP and call `await nextSession.restore(data)` in a fresh session, including one using another backend or SDK. [Snapshot and restore](https://bestlyg.github.io/best-sandbox/concepts/archive.html) share the script queue. Replacement requires explicit opt-in and may delete visible files. Inline script calls do not save source files.
 
 For optional [OpenDAL storage](https://bestlyg.github.io/best-sandbox/volumes/opendal.html), install `uv add 'best-sandbox[opendal]'` or `pnpm add best-sandbox opendal@^0.50.0` on the host. OpenDAL volumes default to read-only. Request only the conditional writes supported by your storage service.
 
@@ -106,7 +104,7 @@ For optional [OpenDAL storage](https://bestlyg.github.io/best-sandbox/volumes/op
 
 The 0.3.0 API accepts an optional host-defined isolation key. Omit it to create a random key per Sandbox. For repeatable storage paths, use `Sandbox.create(identity="build")` in Python or `Sandbox.create({ identity: "build" })` in TypeScript. Supply `SandboxIdentity(key="build", version=2)` or `{ key: "build", version: 2 }` to rotate the namespace. Choose the key in trusted application code and check access before mounting data.
 
-Pass `session_id` or `sessionId` to `spawn` to group related runs. Each handle still gets its own default workspace and `sandboxId`. The execution ID selects a snapshot path. Applications supply their own persistence. When upgrading from 0.2.1, [map old storage prefixes](https://bestlyg.github.io/best-sandbox/concepts/storage.html#migration) before switching writers. To try the current source before publication, use the [workspace instructions](#development).
+Pass `session_id` or `sessionId` to `spawn` to group related runs. Each handle still gets its own default workspace and `sandboxId`. The execution ID selects a snapshot path. Applications supply their own persistence. See [storage keys](https://bestlyg.github.io/best-sandbox/concepts/storage.html) for the namespace and session layout. To try the current source before publication, use the [workspace instructions](#development).
 
 ## TypeScript and JavaScript execution
 
@@ -171,7 +169,7 @@ async function bash({ command }: { command: string }) {
 
 The host chooses one enabled runtime and sets the budget (30 seconds and 65,536 output bytes by default). Pass a unique call ID and cancellation context from the framework when available. Bound functions expire with the session. Never fall back to a host shell after a failure. Other tools continue to use their own handlers.
 
-**Migration** — Remove the SDK tool factories, middleware, plugin registration and automatic MCP discovery. The framework subpaths and Python framework extras have been removed. Import the SDK from its root and install framework dependencies in the application. See the runnable [LangChain](https://bestlyg.github.io/best-sandbox/agents/langchain.html), [DeepSeek Harness](https://bestlyg.github.io/best-sandbox/agents/dsh.html) and [Pi Agent](https://bestlyg.github.io/best-sandbox/agents/piagent.html) examples.
+Install framework dependencies in the application. See the runnable [LangChain](https://bestlyg.github.io/best-sandbox/agents/langchain.html), [DeepSeek Harness](https://bestlyg.github.io/best-sandbox/agents/dsh.html) and [Pi Agent](https://bestlyg.github.io/best-sandbox/agents/piagent.html) examples.
 
 ## Extensions
 
@@ -203,7 +201,7 @@ const box = Sandbox.create({
 })
 ```
 
-**Migration** — The `observer` and `logger` options and the `Observer` and `Logger` types have been removed. Replace `record` with `on_event` in Python or `onEvent` in TypeScript. Python events now use attributes such as `event.call_id`. Both JSON log formats keep `callId`. See the [plugin guide](https://bestlyg.github.io/best-sandbox/plugins/plugin.html) and [optional RxPY and RxJS examples](https://bestlyg.github.io/best-sandbox/plugins/reactive.html). Neither SDK depends on a reactive library.
+See the [plugin guide](https://bestlyg.github.io/best-sandbox/plugins/plugin.html) and [optional RxPY and RxJS examples](https://bestlyg.github.io/best-sandbox/plugins/reactive.html). Neither SDK depends on a reactive library.
 
 ## Development
 

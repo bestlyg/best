@@ -555,7 +555,7 @@ mod tests {
 
     fn frame() -> Frame {
         serde_json::from_value(json!({
-            "backend":"winfsp","protocol":1,"kind":"bash","code":"","timeout":10,
+            "backend":"winfsp","protocol":crate::PROTOCOL,"kind":"bash","code":"","timeout":10,
             "maxOutput":4096,"trees":{"workspace":{}},"live":[],"writable":["workspace"],
             "commands":[],"denyWrite":[],"env":{"LABEL":"isolated"}
         }))

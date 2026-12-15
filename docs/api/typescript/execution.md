@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:Execution -->
 
-接口 · `import type { Execution } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L97)
+接口 · `import type { Execution } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L96)
 
 ## 成员与类型
 

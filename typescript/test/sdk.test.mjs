@@ -72,7 +72,7 @@ test("isolation keys and session scope are stable across fresh handles", async (
   }
 });
 
-test("reject invalid identifiers and obsolete options before starting a session", async () => {
+test("reject invalid identifiers and unknown options before starting a session", async () => {
   for (const invalid of [
     "",
     "  ",
@@ -80,8 +80,8 @@ test("reject invalid identifiers and obsolete options before starting a session"
     null,
     false,
     0,
-    { userId: "old" },
-    { key: "build", tenantId: "old" },
+    { key: 42 },
+    { key: "build", unexpected: true },
   ]) {
     assert.throws(() => b.Sandbox.create({ identity: invalid }));
     assert.throws(() => new b.SandboxStorage("build", invalid, "e"));
@@ -93,7 +93,7 @@ test("reject invalid identifiers and obsolete options before starting a session"
     );
   }
   const box = b.Sandbox.create();
-  await assert.rejects(box.spawn({ conversationId: "old" }), /sessionId/);
+  await assert.rejects(box.spawn({ unexpected: "bad" }), /Unknown option/);
   await assert.rejects(box.spawn({ sessionId: " " }));
   assert.deepEqual(box.list(), []);
   const session = await box.spawn();
@@ -114,6 +114,16 @@ test("TOML inheritance and administrator caps", async () => {
       p.denies("/workspace/locked", true),
   );
   await assert.rejects(b.SandboxConfig.fromFiles([base, base]));
+  await assert.rejects(
+    new b.SandboxConfig({
+      backend: { local: { volume_mode: "sync" } },
+    }).backend(),
+    /configuration keys/,
+  );
+  assert.throws(
+    () => new b.LinuxSandboxBackend({ python: "unused" }),
+    /Unknown option/,
+  );
   assert.throws(
     () => new b.SandboxConfig({ permissions: { a: { extends: "a" } } }),
   );
@@ -254,7 +264,9 @@ for (const mode of ["docker", "fuse"])
           ? new b.DockerSandboxBackend("python:3.12-slim")
           : b.localBackend({
               volumeMode: "fuse",
-              python: process.env.BEST_TEST_PYTHON,
+              ...(process.platform === "darwin"
+                ? { python: process.env.BEST_TEST_PYTHON }
+                : {}),
             });
       const s = await b.Sandbox.create({
         backend,
@@ -302,7 +314,7 @@ for (const cube of [true, false])
                     assert.equal(frame.backend, "linux");
                     assert.deepEqual(
                       [frame.protocol, frame.kind],
-                      received.length ? [2, "js"] : [1, "bash"],
+                      [5, received.length ? "js" : "bash"],
                     );
                     received.push(frame.env);
                   },

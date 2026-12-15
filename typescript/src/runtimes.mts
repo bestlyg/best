@@ -8,7 +8,7 @@ export class PythonRuntime {
 }
 /** Run an ES module using Node's type stripping ("ts") or plain JavaScript ("js"). */
 export class NodeRuntime {
-  constructor(readonly kind: "js" | "ts" = "js") {
+  constructor(readonly kind: "js" | "ts" = "ts") {
     if (kind !== "js" && kind !== "ts") throw Error("Unknown Node runtime");
   }
 }

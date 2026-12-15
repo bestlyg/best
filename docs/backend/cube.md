@@ -30,7 +30,7 @@ const backend = new CubeSandboxBackend({
 
 ## 两条链路的认证
 
-`endpoint` 是控制面，`sandboxUrl` 是已认证的来宾入口。创建 Cube 实例时，SDK 同时禁用互联网出站和公开入站。后者通过 `network.allowPublicTraffic = false` 请求私有入口，控制面据此签发流量令牌。来宾请求附加该令牌，同时保留 E2B 的实例 ID、端口和来宾认证头。控制面返回缺少流量令牌的实例时，SDK 在执行脚本之前尝试销毁该实例。两个 SDK 接入 Cube 时均应使用 0.2.1 或更高版本。TypeScript 通过短生命周期的本地回环转发器隔离来宾请求头。控制密钥仅由受信客户端持有。配置禁止来自模型输入。生产部署使用 TLS。
+`endpoint` 是控制面，`sandboxUrl` 是已认证的来宾入口。创建 Cube 实例时，SDK 同时禁用互联网出站和公开入站。后者通过 `network.allowPublicTraffic = false` 请求私有入口，控制面据此签发流量令牌。来宾请求附加该令牌，同时保留 E2B 的实例 ID、端口和来宾认证头。控制面返回缺少流量令牌的实例时，SDK 在执行脚本之前尝试销毁该实例。TypeScript 通过短生命周期的本地回环转发器隔离来宾请求头。控制密钥仅由受信客户端持有。配置禁止来自模型输入。生产部署使用 TLS。
 
 ## 逐步验收
 

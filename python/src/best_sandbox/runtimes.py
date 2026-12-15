@@ -23,7 +23,7 @@ class PythonRuntime:
 class NodeRuntime:
     """Select Node.js ES modules. Use 'ts' for type stripping or 'js' for plain JavaScript."""
 
-    kind: Literal["js", "ts"] = "js"
+    kind: Literal["js", "ts"] = "ts"
 
     def __post_init__(self):
         if self.kind not in ("js", "ts"):

@@ -65,7 +65,7 @@ function contracts(entries, py) {
       { name: str, message: str, "stack?": str, "cause?": "unknown" },
       "属性",
     );
-    entries.Frame.members.entry.condition = "仅协议 4 必填";
+    entries.Frame.members.entry.condition = "按文件执行时必填";
     fields("Dispatch", "frame.", {
       op: '"command" | "volume"',
       "name?": str,

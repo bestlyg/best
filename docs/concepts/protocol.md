@@ -1,4 +1,4 @@
-# Runner 协议 {#runner-协议版本-1}
+# Runner 协议
 
 Python 和 TypeScript 的内置后端复用同一份 Rust 程序 `best-sandbox-runner`。一次脚本调用启动一次 Runner，进程退出后由宿主保存会话状态。自定义后端实现的是执行句柄，可以在句柄内把请求转换为其他传输格式。
 
@@ -24,25 +24,26 @@ best-sandbox-runner --version
 command -v bwrap
 ```
 
-确保实际执行远程命令的非交互进程也能在 `PATH` 中找到程序。`cargo install` 默认安装在 `$HOME/.cargo/bin`。按需安装 Bash、Python 或 Node.js，使用实时卷时另需 libfuse 2。用[实机探针](../testing#在指定后端运行)确认执行和文件回写。远端不再接收宿主上传的 Python Runner 脚本。
+确保实际执行远程命令的非交互进程也能在 `PATH` 中找到程序。`cargo install` 默认安装在 `$HOME/.cargo/bin`。按需安装 Bash、Python 或 Node.js，使用实时卷时另需 libfuse 2。用[实机探针](../testing#在指定后端运行)确认执行和文件回写。
 
 ## 版本与语言
 
-| `protocol` | `kind` | 执行方式 |
-|---|---|---|
-| 1 | `bash` | `/bin/bash --noprofile --norc -s` |
-| 1 | `python` | Python 3 隔离模式，使用 `-I -B -` |
-| 2 | `js` | `node --no-global-search-paths --input-type=module -` |
-| 3 | `ts` | `node --no-global-search-paths --experimental-strip-types --input-type=module-typescript -` |
-| 4 | `bash`、`python`、`js`、`ts` | [按文件执行](./execution#按文件执行)，由 `entry` 指定已挂载的文件 |
+所有请求都使用 `protocol: 5`。`kind` 选择解释器，`entry` 决定从文件还是标准输入读取脚本。Runner 会在创建执行目录之前检查版本与运行时。
 
-协议 1 至 3 使用标准输入传入源码。协议 4 将 `code` 置为空字符串，新增 `entry` 字段，解释器的标准输入为空。自定义后端应校验版本和语言组合，拒绝所有未知组合。解释器由执行端解析，请勿从模型参数中读取命令行或解释器路径。
+| `kind` | 内联脚本的执行方式 |
+|---|---|
+| `bash` | Bash 跳过启动配置，使用 `--noprofile --norc -s` |
+| `python` | Python 3 隔离模式，使用 `-I -B -` |
+| `js` | Node.js ES 模块，使用 `--input-type=module` |
+| `ts` | Node.js 擦除类型，使用 `--experimental-strip-types --input-type=module-typescript` |
+
+运行内联脚本时，省略 `entry` 并用 `code` 传入源码。[按文件执行](./execution#按文件执行)时，`entry` 必须指向可读的挂载文件，`kind` 与后缀匹配，`code` 为空字符串。解释器由执行端解析，请勿从模型参数中读取命令行或解释器路径。
 
 ## 请求帧
 
 ```json
 {
-  "protocol": 1,
+  "protocol": 5,
   "kind": "bash",
   "code": "cat \"$INPUT_FILE\" > workspace/result",
   "env": { "INPUT_FILE": "input/value" },
@@ -56,7 +57,7 @@ command -v bwrap
 }
 ```
 
-运行同一段已保存的 Bash 脚本时，将上面的 `protocol` 改为 `4`，保留 `kind: "bash"`，设置 `code: ""` 和 `entry: "/workspace/main.sh"`。`trees.workspace` 中需要有 `main.sh` 的 Base64 文件正文。实时卷入口由已授权的 `live` 回调提供。Runner 拒绝越界路径、未知挂载、同步视图中不存在的文件和不匹配的后缀。路径作为单个参数传入，不能拼接成 shell 命令。
+运行同一段已保存的 Bash 脚本时，保留 `kind: "bash"`，设置 `code: ""` 和 `entry: "/workspace/main.sh"`。`trees.workspace` 中需要有 `main.sh` 的 Base64 文件正文。实时卷入口由已授权的 `live` 回调提供。Runner 拒绝越界路径、未知挂载、同步视图中不存在的文件和不匹配的后缀。路径作为单个参数传入，不能拼接成 shell 命令。
 
 `env` 是可选的字符串映射，携带本次调用合并后的[环境变量](./environment)。缺省时没有额外变量。自定义后端应把它交给当前执行的子进程，不能写入宿主全局环境或复用实例的持久配置。命令回调只传名称和参数，宿主从本次调用的上下文读取变量。
 

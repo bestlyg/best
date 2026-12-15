@@ -59,7 +59,7 @@ test("Node ESM shares staged files, command callbacks and call environment", asy
 test("runtime selection rejects invalid entries and disabled calls before compute", async () => {
   for (const runtimes of [
     [],
-    ["js", new b.NodeRuntime()],
+    ["ts", new b.NodeRuntime()],
     ["node"],
     "js",
     [null],
@@ -94,7 +94,7 @@ test("Node failures skip write-back and respect limits and cancellation", async 
   const runtimes = [
     new b.BashRuntime(),
     new b.PythonRuntime(),
-    new b.NodeRuntime(),
+    new b.NodeRuntime("js"),
   ];
   const box = b.Sandbox.create({ runtimes });
   runtimes.length = 0;

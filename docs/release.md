@@ -1,6 +1,6 @@
 # 构建与发布
 
-当前源码版本为 `0.3.0`。从 0.2.1 更新的项目需要[迁移隔离键和会话字段](./concepts/storage#migration)。
+当前源码版本为 `0.3.0`。每个版本独立定义 API 和运行协议。为应用和远程执行环境安装同一版本的 SDK 和 Runner。
 
 先按[验证指南](./testing)检查变更。更新文档只需要构建站点和离线版，发布 Python 或 Node 包时再构建相应发行包。
 
@@ -40,7 +40,7 @@ pnpm run docs:preview
 
 每个定义单独存放。以 Python 为例，在 `docs/api/python.md` 的对应分类中添加一行 `- [Sandbox](./python/sandbox) 创建沙箱并管理会话`。索引顺序同时决定侧栏和翻页顺序。在 `docs/api/python/sandbox.md` 中写一级标题 `# Sandbox {#sandbox}`、返回索引的链接和简介，末尾保留一对标记 `<!-- api:Sandbox -->` 和 `<!-- /api -->`。TypeScript 使用 `docs/api/typescript.md` 和同名目录。工具接入示例维护在 `examples/` 下，并由各框架指南引用。
 
-删除或改名时同步更新详情页与索引。运行 `pnpm run docs:build` 检查遗漏、重复、缺少说明或过期的定义，`pnpm run docs:test` 验证侧栏、类型链接、成员搜索与旧书签跳转。
+删除或改名时同步更新详情页与索引。运行 `pnpm run docs:build` 检查遗漏、重复、缺少说明或过期的定义，`pnpm run docs:test` 验证侧栏、类型链接、成员搜索与详情页导航。
 
 ## 离线文档和 Playground
 
@@ -59,11 +59,11 @@ python3 best-sandbox-docs.zip
 
 ## 使用本地发行包
 
-在仓库外的新项目中安装这两个产物。将下面的路径换成构建目录的绝对路径。这一步只在本机安装，包管理器仍需获取缺少的依赖。
+在仓库外的新项目中安装这两个产物。以下以 Apple 芯片的 macOS 为例，将路径和 wheel 文件名换成本机对应的构建产物。这一步只在本机安装，包管理器仍需获取缺少的依赖。
 
 ```sh
 uv init --bare --python 3.12
-uv add /path/to/dist/best_sandbox-0.3.0-py3-none-*.whl
+uv add /path/to/dist/best_sandbox-0.3.0-py3-none-macosx_11_0_arm64.whl
 pnpm init --bare
 pnpm add /path/to/dist/best-sandbox-0.3.0.tgz
 ```

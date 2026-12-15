@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:Tree -->
 
-类型 · `import type { Tree } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L71)
+类型 · `import type { Tree } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L72)
 
 ## 成员与类型
 

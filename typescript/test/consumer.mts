@@ -65,7 +65,7 @@ await box.spawn({ mounts: { input } });
 // @ts-expect-error Mount values must implement Volume.
 new VirtualFileSystem({ "/input": "data" });
 const jsBox = Sandbox.create({
-  runtimes: [new BashRuntime(), new PythonRuntime(), new NodeRuntime()],
+  runtimes: [new BashRuntime(), new PythonRuntime(), new NodeRuntime("js")],
 });
 const js = await jsBox.spawn();
 const kind: RuntimeKind = js.runtimes[2];
@@ -88,10 +88,10 @@ const version: number = s.scope.identity.version;
 const path: string = s.scope.storage.session;
 Sandbox.create({ identity: "build" });
 Sandbox.create({ identity: { key: "build", version: 2 } });
-// @ts-expect-error Legacy identity fields cannot define an isolation key.
-Sandbox.create({ identity: { userId: "old" } });
-// @ts-expect-error Use sessionId to group runs.
-await box.spawn({ conversationId: "old" });
+// @ts-expect-error Identity keys must be strings.
+Sandbox.create({ identity: { key: 42 } });
+// @ts-expect-error Session IDs must be strings.
+await box.spawn({ sessionId: 42 });
 const answer: number = await s.call("double", 21);
 const cmd: SandboxResult = await s.ts("console.log(42)");
 const runCommand: RuntimeExecutor = s.bindRuntime("bash", { timeout: 10 });
@@ -109,12 +109,10 @@ await box.close();
 await s.call("missing", 1);
 // @ts-expect-error Wrong parameter type.
 await s.call("double", "x");
-// @ts-expect-error Use a plugin with onEvent.
-Sandbox.create({ observer: { record() {} } });
-// @ts-expect-error Use loggerPlugin through plugins.
-Sandbox.create({ logger: console });
-// @ts-expect-error Legacy record-only objects are not plugins.
-Sandbox.create({ plugins: [{ record() {} }] });
+// @ts-expect-error Plugins need a callable hook.
+Sandbox.create({ plugins: [{ onEvent: 42 }] });
+// @ts-expect-error Local selection only accepts platform settings.
+localBackend({ image: "local" });
 
 Sandbox.create({
   backend: new WSLBackend({ distribution: "Ubuntu", volumeMode: "fuse" }),

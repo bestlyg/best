@@ -151,7 +151,6 @@ async def test_opendal_conditionally_create_and_read():
 async def test_mount_mappings_are_copied_and_layers_never_shadow():
     from types import MappingProxyType
 
-    assert not hasattr(b, "Mount")
     shared = b.MemoryVolume({"rate": "6"})
     mounts = {"/catalog": shared}
     readonly: b.Mounts = MappingProxyType(mounts)
@@ -192,7 +191,6 @@ async def test_mount_validation_is_shared_by_all_entry_points():
     for bad in (
         [],
         [("/input", src)],
-        {"target": "/input", "source": src},
         {"/input": object()},
         *(
             {k: src}

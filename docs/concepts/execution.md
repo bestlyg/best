@@ -90,7 +90,7 @@ const result = await s.js("console.log(await Promise.resolve(6 * 7))")
 ```
 :::
 
-使用运行时对象配置时，`NodeRuntime("ts")` 选择 TypeScript，`NodeRuntime()` 默认选择 JavaScript。TypeScript 宿主构造对象时加 `new`。两种入口的[协议版本](./protocol#版本与语言)分别为 3 和 2。
+使用运行时对象配置时，`NodeRuntime()` 默认选择 TypeScript，`NodeRuntime("js")` 选择 JavaScript。TypeScript 宿主构造对象时加 `new`。
 
 ## 按文件执行
 
@@ -129,7 +129,7 @@ console.log(result.stdout.trim())
 
 工作目录仍是挂载根目录。打开数据文件时写 `workspace/data.csv`，导入同目录模块时按脚本语言使用相对导入。文件入口也可以位于只读的 `/src`，这时把结果写入 `workspace/`。要复用整个项目，参见[虚拟文件系统](../volumes/vfs)与[工作区快照](./archive)。
 
-未知后缀、未开启的运行时、未授权的路径都会被拒绝。同步卷中的入口在轮到本次执行时从当前视图取得，前一条脚本成功生成的文件可以直接运行。旧版远程 Runner 不支持[文件协议 4](./protocol#版本与语言)，需要先更新来宾程序。
+未知后缀、未开启的运行时、未授权的路径都会被拒绝。同步卷中的入口在轮到本次执行时从当前视图取得，前一条脚本成功生成的文件可以直接运行。
 
 ## 设置执行预算
 

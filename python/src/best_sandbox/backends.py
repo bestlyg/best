@@ -125,13 +125,12 @@ class _Execution:
 
 
 class _Local(SandboxBackend):
-    def __init__(self, *, volume_mode="sync", python=sys.executable):
+    def __init__(self, *, volume_mode="sync"):
         if volume_mode not in ("sync", "fuse") and not (
             self.name == "macos" and volume_mode == "webdav"
         ):
             raise ValueError("Invalid volume mode")
         self.volume_mode = volume_mode
-        self.python = python
 
     async def open(self, scope):
         if self.name not in (
@@ -151,8 +150,16 @@ class _Local(SandboxBackend):
                         if self.volume_mode == "webdav" and cfg["live"]
                         else {}
                     ),
-                    "python": str(self.python),
-                    "image": getattr(self, "image", None),
+                    **(
+                        {"python": str(self.python)}
+                        if isinstance(self, MacOSSandboxBackend)
+                        else {}
+                    ),
+                    **(
+                        {"image": self.image}
+                        if isinstance(self, DockerSandboxBackend)
+                        else {}
+                    ),
                 },
                 dispatch,
             )
@@ -166,7 +173,8 @@ class MacOSSandboxBackend(_Local):
     name = "macos"
 
     def __init__(self, *, volume_mode="webdav", python=sys.executable):
-        super().__init__(volume_mode=volume_mode, python=python)
+        super().__init__(volume_mode=volume_mode)
+        self.python = python
 
 
 class LinuxSandboxBackend(_Local):
@@ -174,8 +182,8 @@ class LinuxSandboxBackend(_Local):
 
     name = "linux"
 
-    def __init__(self, *, volume_mode="fuse", **kwargs):
-        super().__init__(volume_mode=volume_mode, **kwargs)
+    def __init__(self, *, volume_mode="fuse"):
+        super().__init__(volume_mode=volume_mode)
 
 
 class WSLBackend(SandboxBackend):
@@ -273,24 +281,26 @@ class DockerSandboxBackend(_Local):
     name = "docker"
     supports_commands = False
 
-    def __init__(self, image, *, python=sys.executable):
+    def __init__(self, image):
         if not re.fullmatch("[a-zA-Z0-9][a-zA-Z0-9./_:@-]+", image):
             raise ValueError("Invalid image")
         self.image = image
-        super().__init__(python=python)
+        super().__init__()
+
+
+def _platform_backend():
+    if sys.platform == "linux":
+        return LinuxSandboxBackend
+    if sys.platform == "darwin":
+        return MacOSSandboxBackend
+    if sys.platform == "win32":
+        return WSLBackend
+    raise RuntimeError("Unsupported host platform")
 
 
 def local_backend(**kwargs):
-    """Select the platform backend. Windows uses WSL2 unless a Docker image is specified."""
-    if sys.platform == "linux":
-        return LinuxSandboxBackend(**kwargs)
-    if sys.platform == "darwin":
-        return MacOSSandboxBackend(**kwargs)
-    if sys.platform == "win32":
-        if "image" in kwargs:
-            return DockerSandboxBackend(**kwargs)
-        return WSLBackend(**kwargs)
-    raise RuntimeError("Unsupported host platform")
+    """Select Seatbelt on macOS, Bubblewrap on Linux or WSL2 on Windows."""
+    return _platform_backend()(**kwargs)
 
 
 class MicroVMBackend(SandboxBackend):
@@ -622,7 +632,6 @@ class CubeSandboxBackend(E2BSandboxBackend):
 def backend_from_config(cfg):
     kind = cfg.get("type", "local")
     types = {
-        "local": local_backend,
         "macos": MacOSSandboxBackend,
         "linux": LinuxSandboxBackend,
         "docker": DockerSandboxBackend,
@@ -634,15 +643,11 @@ def backend_from_config(cfg):
         "microvm": MicroVMBackend,
         "agentenv": AgentEnvBackend,
     }
+    if kind == "local":
+        kind = _platform_backend().name
     if kind not in types or set(cfg) - set(types) - {"type"}:
         raise ValueError("Unknown backend")
-    windows = "docker" if "docker" in cfg and "wsl" not in cfg else "wsl"
-    target = (
-        {"darwin": "macos", "linux": "linux", "win32": windows}.get(sys.platform)
-        if kind == "local"
-        else kind
-    )
-    opts = dict(cfg.get(target, {}))
+    opts = dict(cfg.get(kind, {}))
     if kind in ("cube", "e2b"):
         if set(opts) - {
             "template",
@@ -657,4 +662,4 @@ def backend_from_config(cfg):
         if not file.is_absolute():
             raise ValueError("Expected absolute credential path")
         opts["api_key"] = file.read_text().strip()
-    return types[target if kind == "local" and target else kind](**opts)
+    return types[kind](**opts)

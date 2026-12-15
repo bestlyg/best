@@ -28,16 +28,14 @@ Python 与 TypeScript 各自在宿主中实现 Session、授权、存储和后�
 | 需要实现的行为 | 建议扩展点 | 需要处理的约束 |
 |---|---|---|
 | 为任务指定隔离键和执行上下文 | [Identity](./concepts/identity) 和 [Scope](./concepts/scope) | 存储范围、会话生命周期 |
-| 将远端对象映射成文件 | [Volume](./volumes/volume) 与 [挂载表](./volumes/mount) | 相对路径、大小上限、读写能力和版本冲突 |
+| 将远端对象映射成文件 | [Volume](./volumes/volume) 与 [挂载表](./volumes/vfs#bindings) | 相对路径、大小上限、读写能力和版本冲突 |
 | 让脚本显式调用宿主逻辑 | [Command](./plugins/command) | 验证参数与授权，约束输出，避免隐式重试 |
 | 仅供宿主调用的数据接口 | [Service](./plugins/service) | 按当前作用域鉴权 |
 | 接入日志和指标 | [生命周期插件](./plugins/plugin)与[日志插件](./plugins/logger) | 快速返回，避免记录机密，按 ID 关联 |
 | 使用已有计算平台 | [自定义后端](./backend/custom) | 执行隔离、传输、释放、取消与容量 |
 | 接入已有 Agent 工具 | [运行时绑定](./harness) | 在工具内部调用会话执行函数，保留原名称、参数和审批 |
 
-## 运行协议与兼容性 {#协议版本-1}
-
-Bash 与 Python 沿用 v1，JavaScript 使用 v2，TypeScript 使用 v3。旧版 Runner 会在分派前拒绝不支持的协议组合。
+## 运行协议
 
 SDK 将授权后的文件视图和执行参数交给后端。共享 Runner 使用逐行 JSON 传输请求、回调与最终结果。对接其他计算平台时，先核对[运行协议中的帧结构](./concepts/protocol)，再决定是否直接使用 Runner。
 

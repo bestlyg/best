@@ -40,7 +40,7 @@ async def test_js_module_and_cross_language_files(monkeypatch):
 
 
 async def test_runtime_selection_and_protocol(tmp_path, monkeypatch):
-    for bad in [[], ["js", b.NodeRuntime()], ["node"], "js", [None]]:
+    for bad in [[], ["ts", b.NodeRuntime()], ["node"], "js", [None]]:
         with pytest.raises(ValueError):
             b.Sandbox.create(runtimes=bad)
     with pytest.raises(ValueError):
@@ -83,16 +83,17 @@ async def test_runtime_selection_and_protocol(tmp_path, monkeypatch):
         assert r.returncode and not r.stdout
         return r.stderr
 
-    for protocol, kind in [(1, "js"), (2, "bash"), (1, "other"), (2, "ts"), (3, "js")]:
-        assert "protocol" in failure(protocol, kind)
+    for protocol in (0, 4, 6):
+        assert "protocol" in failure(protocol, "bash")
+    assert "runtime" in failure(5, "unknown")
     for name in json.loads((HERE / "env-invalid.json").read_text()):
-        assert "environment" in failure(1, "bash", env={name: "x"})
+        assert "environment" in failure(5, "bash", env={name: "x"})
     monkeypatch.setenv("PATH", str(tmp_path))
-    assert "require node" in failure(2, "js")
+    assert "require node" in failure(5, "js")
 
 
 async def test_explicit_typescript():
-    box = b.Sandbox.create(runtimes=[b.NodeRuntime("ts")])
+    box = b.Sandbox.create(runtimes=[b.NodeRuntime()])
     async with box.spawn() as s:
         assert s.runtimes == ("ts",)
         result = await s.ts(
@@ -103,7 +104,7 @@ async def test_explicit_typescript():
 
 
 async def test_js_limits_cancellation_and_failed_writes():
-    enabled = [b.BashRuntime(), b.PythonRuntime(), b.NodeRuntime()]
+    enabled = [b.BashRuntime(), b.PythonRuntime(), b.NodeRuntime("js")]
     box = b.Sandbox.create(runtimes=enabled)
     enabled.clear()
     async with box.spawn() as s:
@@ -132,7 +133,7 @@ async def test_js_limits_cancellation_and_failed_writes():
 @pytest.mark.parametrize(
     ("runtime", "code"),
     [
-        (b.NodeRuntime(), "console.log(42)"),
+        (b.NodeRuntime("js"), "console.log(42)"),
         (b.NodeRuntime("ts"), "const n: number = 42; console.log(n)"),
     ],
 )

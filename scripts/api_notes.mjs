@@ -428,7 +428,7 @@ const common = {
   SandboxIdentity: {
     key: "非空白 Unicode 字符串，按原样参与散列。使用稳定值可复用存储命名空间，Python 省略时生成随机键。",
     version:
-      "正整数，默认 1，最大 2⁵³ − 1。递增会换用新的存储前缀与空闲实例池，不会迁移旧数据。",
+      "正整数，默认 1，最大 2⁵³ − 1。不同版本使用独立的存储前缀与空闲实例池。",
   },
   SandboxStorage: {
     ...ctor(
@@ -483,14 +483,13 @@ const common = {
       },
       "选择 Node.js 的 ES 模块解析模式。",
     ),
-    kind: "用 ts 启用原生类型擦除，用 js 执行普通 JavaScript。为兼容已有的显式配置，单独构造 NodeRuntime() 默认取 js。",
+    kind: "默认使用 ts 启用原生类型擦除。指定 js 执行普通 JavaScript。",
   },
   RuntimeKind: {
-    bash: "非交互式 Bash 脚本，内联执行使用协议 1，文件执行使用协议 4。",
-    python:
-      "隔离模式下的 Python 3 脚本，内联执行使用协议 1，文件执行使用协议 4。",
-    ts: "Node.js 原生 TypeScript 模块，内联执行使用协议 3，文件执行使用协议 4。Node SDK 默认启用。",
-    js: "Node.js JavaScript，内联执行使用协议 2，文件执行使用协议 4，需要显式启用。",
+    bash: "非交互式 Bash 脚本。两个 SDK 默认启用。",
+    python: "隔离模式下的 Python 3 脚本。Python SDK 默认启用。",
+    ts: "Node.js 原生 TypeScript 模块。Node SDK 默认启用。",
+    js: "Node.js JavaScript ES 模块，需显式启用。",
     value: "可用于 run 的入口标识。它们来自内置运行时对象的 kind 字段。",
   },
   id: {
@@ -630,7 +629,7 @@ const common = {
 const caps = {
   read: "读取已有文件的内容。默认开启。",
   listDir: "列举目录的直接子项。默认开启，关闭后也会影响同步快照的生成。",
-  write: "覆盖已有文件，提交时需提供旧版本。默认关闭。",
+  write: "覆盖已有文件，提交时需提供读取时的版本。默认关闭。",
   create: "新建文件。与覆盖已有文件的权限分开，默认关闭。",
   delete: "删除已有文件。移除目录需要单独的 rmdir 权限，默认关闭。",
   rename: "在同一个卷内更改路径。不能跨挂载移动，默认关闭。",
@@ -856,7 +855,7 @@ const macVolumeMode = [
 ];
 const python = [
   "str",
-  "macOS 或原生 Windows 后端使用的 Python 解释器。Linux、WSL2 和 Docker 使用隔离环境中的 python3。",
+  "macOS 使用的 Python 解释器。Linux、WSL2 和 Docker 在各自的执行环境中查找 python3。",
 ];
 const image = [
   "str",
@@ -889,16 +888,10 @@ const backendSpec = {
 };
 const local = {
   ...backendSpec,
-  python,
-  image,
   ...ctor(
     "Local",
-    {
-      volumeMode,
-      python,
-      opts: "本地后端的卷模式和 macOS 来宾的 Python 路径。基类默认使用 sync。",
-    },
-    "初始化平台后端共用的解释器和卷模式。",
+    { volumeMode: macVolumeMode },
+    "初始化本地执行后端的卷模式。",
   ),
 };
 const localOpt = { python, volumeMode: macVolumeMode };
@@ -913,14 +906,14 @@ const winPython = [
 const localFactory = {
   "**kwargs": [
     "str",
-    "转交给当前平台的构造器。macOS 和 Linux 可传 volume_mode、python，Windows 默认使用 WSL2，可传 distribution、volume_mode。指定 image 时使用 Docker。",
+    "各平台可传 volume_mode，macOS 还可传 python，Windows 可传 distribution。",
   ],
   options:
-    "本机运行器设置。Windows 默认使用 WSL2，显式提供 image 时选择 Docker。macOS 默认 webdav，Linux 默认 fuse。",
-  ...group("options", { image, distribution, ...localOpt }),
+    "本机运行器设置。Windows 使用 WSL2，macOS 默认 webdav，Linux 默认 fuse。",
+  ...group("options", { distribution, ...localOpt }),
   return: [
     "SandboxBackend",
-    "按当前平台选择 macOS、Linux、WSL2 或带镜像的 Docker 后端。未支持的平台会报错。",
+    "按当前平台选择 macOS、Linux 或 WSL2 后端。未支持的平台会报错。",
   ],
 };
 const host = [
@@ -989,12 +982,12 @@ Object.assign(common, {
       "键是卷内相对 POSIX 路径。值为 Base64 字符串时表示文件，null 表示目录，空字符串表示零字节文件。",
   },
   Frame: {
-    protocol:
-      "协议版本与 kind 必须配对。1 用于 Bash 和 Python，2 用于 JavaScript，3 用于 TypeScript，4 用于按路径运行文件。",
-    kind: "文件模式由后缀选择 bash、python、js 或 ts。内联脚本使用协议 1 至 3。",
+    protocol: "SDK 和 Runner 使用的协议版本，固定为 5。",
+    kind: "选择 bash、python、js 或 ts。按文件执行时必须与文件后缀匹配。",
     env: "合并后的显式环境映射。省略时不额外注入变量。",
-    code: "内联脚本的源码。协议 4 要求传空字符串。",
-    entry: "仅协议 4 要求此字段。必须是本次挂载中可读的脚本逻辑绝对路径。",
+    code: "内联脚本的源码。按文件执行时传空字符串。",
+    entry:
+      "按文件执行时指定脚本的逻辑绝对路径，必须在授权的挂载中可读。内联执行时省略。",
     timeout: "本次执行的超时秒数。运行器应在超时后结束本次任务。",
     maxOutput: "标准输出和标准错误合计允许返回的字节上限。",
     commands: "脚本可使用的宿主命令名列表。具体处理函数留在宿主。",
@@ -1059,6 +1052,7 @@ Object.assign(common, {
   },
   MacOSSandboxBackend: {
     ...local,
+    python,
     volumeMode: macVolumeMode,
     ...ctor(
       "MacOSSandboxBackend",
@@ -1076,12 +1070,8 @@ Object.assign(common, {
       "LinuxSandboxBackend",
       {
         volumeMode,
-        "**kwargs": [
-          "str",
-          "转发基类的 python 参数。Linux 沙箱执行时由隔离环境解析 python3。",
-        ],
-        opts: "默认以 fuse 访问符合条件的服务卷。可改为 sync 或指定运行器解释器。",
-        ...group("opts", { python, volumeMode }),
+        opts: "默认以 fuse 访问符合条件的服务卷，也可选择 sync。",
+        ...group("opts", { volumeMode }),
       },
       "用 Bubblewrap 建立本地 Linux 隔离环境。",
     ),
@@ -1132,14 +1122,11 @@ Object.assign(common, {
   DockerSandboxBackend: {
     ...backendSpec,
     volumeMode: stagedMode,
-    python,
     image,
     ...ctor(
       "DockerSandboxBackend",
       {
         image,
-        python,
-        opts: "保留 python 选项以兼容已有配置。解释器由容器镜像提供。卷使用 sync，宿主命令回调不可用。",
       },
       "用本机已有镜像离线运行。",
     ),

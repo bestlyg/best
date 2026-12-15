@@ -298,20 +298,6 @@ try {
         .waitFor();
     }
     await page.keyboard.press("Escape");
-    await page.goto(base + "plugins/observer.html", { waitUntil: "commit" });
-    await page.waitForURL(base + "plugins/events.html");
-    for (const [legacy, section] of [
-      ["javascript.html", "javascript"],
-      ["typescript.html", "typescript"],
-      ["javascript.html#让三种语言共享文件", "让三种语言共享文件"],
-      ["typescript.html#导入模块和传递数据", "导入挂载的模块"],
-    ]) {
-      await page.goto(base + "concepts/" + legacy, { waitUntil: "commit" });
-      await page.waitForURL(
-        base + "concepts/execution.html#" + encodeURIComponent(section),
-      );
-      await page.locator("main #" + section).waitFor();
-    }
     for (const [language, term, target, anchor] of [
       [
         "python",
@@ -327,22 +313,6 @@ try {
       ],
     ]) {
       const root = base + "api/" + language;
-      for (const suffix of ["/mount.html#mount-source", ".html#mount"]) {
-        await page.goto(root + suffix, { waitUntil: "commit" });
-        await page.waitForURL(root + "/mounts.html");
-        await page.locator("main #mounts-value").waitFor();
-      }
-      const logger = language === "python" ? "logger-plugin" : "loggerplugin";
-      for (const [suffix, slug] of [
-        ["/observer.html#observer-record", "sandboxplugin"],
-        [".html#observer", "sandboxplugin"],
-        ["/logger.html", logger],
-        [".html#logger-info", logger],
-      ]) {
-        await page.goto(root + suffix, { waitUntil: "commit" });
-        await page.waitForURL(root + "/" + slug + ".html");
-        await page.locator("main #" + slug).waitFor();
-      }
       const detail = root + "/" + target + ".html#" + anchor;
       await page.goto(root + ".html", { waitUntil: "networkidle" });
       const lookup = page.getByRole("searchbox", {
@@ -369,11 +339,7 @@ try {
         anchor,
         { timeout: 5000 },
       );
-      await page.goto(root + ".html#" + anchor, { waitUntil: "commit" });
-      await page.waitForURL(detail);
-      await field.waitFor();
-      await page.goto(root + ".html#sandbox", { waitUntil: "commit" });
-      await page.waitForURL(root + "/sandbox.html");
+      await page.goto(root + "/sandbox.html", { waitUntil: "commit" });
       await page.locator("main #sandbox").waitFor();
       const other = language === "python" ? "typescript" : "python";
       await page

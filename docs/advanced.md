@@ -58,7 +58,7 @@ try {
 
 ## 让输入和产物走不同的路径
 
-1. **导入原始数据**。把 CSV 放进只读[卷](./volumes/volume)，通过 [挂载表](./volumes/mount) 挂到 `/input`。由[卷能力](./volumes/capabilities)限制操作，再用[权限规则](./concepts/permissions)过滤不应出现的路径。
+1. **导入原始数据**。把 CSV 放进只读[卷](./volumes/volume)，通过 [挂载表](./volumes/vfs#bindings) 挂到 `/input`。由[卷能力](./volumes/capabilities)限制操作，再用[权限规则](./concepts/permissions)过滤不应出现的路径。
 2. **运行分析**。把中间结果放在 [Workspace](./concepts/workspace)。同会话的脚本可通过文件传值。了解 [Sync](./volumes/sync)、[WebDAV](./volumes/webdav)、[ProjFS](./backend/projfs) 和 [FUSE](./volumes/fuse) 的访问与提交时机后，再决定数据源怎样参与计算。
 3. **交付结果**。只返回一份文件时，用[文件 API](./concepts/files)下载。需要保存整轮成果时，在关闭前[归档工作区](./concepts/archive)，让应用按[存储键](./concepts/storage)保存 ZIP。
 
@@ -69,5 +69,5 @@ try {
 | 让已有 Agent 工具在沙箱内执行 | [LangChain](./agents/langchain)、[DeepSeek Harness](./agents/dsh)、[Pi Agent](./agents/piagent) |
 | 让脚本读取本次任务信息，或让应用保存结果 | [Command](./plugins/command) 与 [Service](./plugins/service) |
 | 记录执行耗时、错误率与关联 ID | [生命周期插件](./plugins/plugin)、[事件字段](./plugins/events)与[日志插件](./plugins/logger) |
-| 从本机迁移到容器或云端 | [后端选型](./backends)、[配置分层](./configuration)与[隔离边界](./concepts/isolation) |
+| 在容器或云端执行 | [后端选型](./backends)、[配置分层](./configuration)与[隔离边界](./concepts/isolation) |
 | 检查部署环境确实能运行任务 | [实机探针](./testing#在指定后端运行)与[实例复用验证](./testing#核对云端实例复用) |

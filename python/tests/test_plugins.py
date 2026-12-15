@@ -146,9 +146,7 @@ async def test_plugin_cleanup_on_failed_open():
     await box.close()
 
 
-def test_removed_options_and_invalid_plugins():
-    assert not hasattr(b, "Observer") and not hasattr(b, "Logger")
-
+def test_invalid_plugins():
     class AsyncLog:
         async def info(self, message):
             pass
@@ -156,9 +154,6 @@ def test_removed_options_and_invalid_plugins():
     for invalid in (object(), AsyncLog()):
         with pytest.raises(TypeError, match="logger.info"):
             b.logger_plugin(invalid)
-    for option in ("observer", "logger"):
-        with pytest.raises(TypeError):
-            b.Sandbox.create(**{option: None})
     for invalid in (
         object(),
         b.SandboxPlugin(on_event=42),

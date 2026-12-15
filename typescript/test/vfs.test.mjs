@@ -195,7 +195,6 @@ test("OpenDAL uses native guarded creation, stat and range reads", async () => {
 });
 
 test("mount mappings are copied and layers never shadow", async () => {
-  assert.equal("Mount" in (await import("best-sandbox")), false);
   const shared = new MemoryVolume({ rate: "6" });
   const mounts = { "/catalog": shared };
   const fs = new VirtualFileSystem(mounts);
@@ -242,12 +241,11 @@ test("mount mappings are copied and layers never shadow", async () => {
   }
 });
 
-test("all entry points reject old arrays and invalid mount keys or volumes", async () => {
+test("all entry points require a valid path-to-volume mapping", async () => {
   const box = Sandbox.create();
   const src = new MemoryVolume();
   for (const mounts of [
     [],
-    [{ target: "/input", source: src }],
     new Map(),
     { "/input": {} },
     { [Symbol()]: src },

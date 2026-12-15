@@ -12,6 +12,7 @@ import {
   dispatch,
   preparePlugins,
 } from "./plugins.mjs";
+import { checkOptions } from "./options.mjs";
 import { environment } from "./environment.mjs";
 import { resolveIdentity } from "./identity.mjs";
 import {
@@ -45,6 +46,14 @@ import { DirectoryVolume } from "./directory.mjs";
 import { localBackend } from "./backends.mjs";
 import { type Policy, SandboxPermissions } from "./policy.mjs";
 
+const sharedOptions = [
+  "env",
+  "mounts",
+  "vfs",
+  "commands",
+  "services",
+  "permissions",
+] as const;
 type Shared<T extends Services> = {
   /** Explicit, script-readable variables. Never pass host credentials. */
   env?: Readonly<Record<string, string>>;
@@ -101,10 +110,13 @@ export class Sandbox<T extends Services = Services> {
   private active = new Map<string, SandboxSession<any>>();
   private readonly plugins: readonly SandboxPlugin[];
   private constructor(private options: SandboxOptions<T>) {
-    if ("observer" in options || "logger" in options)
-      throw TypeError(
-        "Use plugins with onEvent or loggerPlugin instead of observer or logger",
-      );
+    checkOptions(options, [
+      ...sharedOptions,
+      "runtimes",
+      "backend",
+      "identity",
+      "plugins",
+    ]);
     this.plugins = preparePlugins(options.plugins);
     this.identity = resolveIdentity(
       options.identity === undefined ? id() : options.identity,
@@ -130,8 +142,12 @@ export class Sandbox<T extends Services = Services> {
   }
   /** Open a private session with additional mounts and restrictions. Compute starts on the first command by default. */
   async spawn<U extends Services = {}>(opts: SpawnOptions<U> = {}) {
-    if ("conversationId" in opts)
-      throw Error("Use sessionId instead of conversationId in spawn()");
+    checkOptions(opts, [
+      ...sharedOptions,
+      "sessionId",
+      "executionId",
+      "deferCompute",
+    ]);
     const { sessionId = id(), executionId = id() } = opts;
     const sandboxId = id();
     const permissions = new SandboxPermissions(
@@ -484,13 +500,9 @@ export class SandboxSession<T extends Services = Services> {
     signal.throwIfAborted();
     const { trees: updates, ...result } = await h.run(
       {
-        ...(entry !== undefined
-          ? { protocol: 4 as const, kind, entry }
-          : kind === "ts"
-            ? { protocol: 3 as const, kind }
-            : kind === "js"
-              ? { protocol: 2 as const, kind }
-              : { protocol: 1 as const, kind }),
+        protocol: 5,
+        kind,
+        ...(entry === undefined ? {} : { entry }),
         env: scope.env,
         code,
         timeout,

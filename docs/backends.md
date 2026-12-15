@@ -72,7 +72,7 @@ try {
 
 ## Windows
 
-Windows 默认选择 [WSL2](./backend/wsl)，支持 Linux 命令和宿主回调。使用原生 Windows 解释器时，优先选 [ProjFS](./backend/projfs) 按需读取远端文件。需要实时写入服务卷时选 [WinFsp](./backend/winfsp)。两种原生后端均可显式选择 `sync`，无需安装文件系统组件。Windows 支持仍处于实验阶段，请先完成[实机验证](./testing#windows-validation)。显式提供 Docker 镜像的旧配置仍可用。
+Windows 默认选择 [WSL2](./backend/wsl)，支持 Linux 命令和宿主回调。使用原生 Windows 解释器时，优先选 [ProjFS](./backend/projfs) 按需读取远端文件。需要实时写入服务卷时选 [WinFsp](./backend/winfsp)。两种原生后端均可显式选择 `sync`，无需安装文件系统组件。Windows 支持仍处于实验阶段，请先完成[实机验证](./testing#windows-validation)。使用镜像时选择 [Docker](./backend/docker)。
 
 ## Docker
 

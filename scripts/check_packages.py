@@ -37,8 +37,6 @@ def files(path):
 
 
 def check_python(content, prefix):
-    if prefix + "_runtime/runner.py" in content:
-        raise ValueError("Obsolete Python runner")
     for key in content:
         if (
             key.startswith(prefix)
@@ -53,7 +51,7 @@ def check_python(content, prefix):
 
 
 def check_node(content):
-    if "package/runtime/runner.py" in content or NATIVE not in content:
+    if NATIVE not in content:
         raise ValueError(f"Expected native Node runner {NATIVE}")
     binary = RUNTIME / "target/release" / RUNNER
     if content[NATIVE] != binary.read_bytes():

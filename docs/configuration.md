@@ -12,7 +12,7 @@
 
 ### Windows 后端选择
 
-`type = "local"` 根据运行 SDK 的系统选择后端。在 Windows 上，省略镜像时默认使用 [WSL2](./backend/wsl)。只有 `[backend.docker]` 而没有 `[backend.wsl]` 的旧配置继续使用 Docker。两者同时存在时优先选择 WSL2。原生 Windows 后端需显式指定 `type = "projfs"` 或 `type = "winfsp"`。以下三份配置可以直接用于[后端探针](./testing#windows-validation)。
+`type = "local"` 根据运行 SDK 的系统选择后端。在 Windows 上使用 [WSL2](./backend/wsl)。容器执行需显式指定 `type = "docker"`。原生 Windows 后端需显式指定 `type = "projfs"` 或 `type = "winfsp"`。以下三份配置可以直接用于[后端探针](./testing#windows-validation)。
 
 ::: code-group
 <<< ../contracts/wsl.toml{toml} [WSL2]
@@ -94,7 +94,7 @@ const box = await config.create()
 | 找不到模板 | 检查拼写、`extends` 链以及合并后的 `default_permissions` |
 | 后续文件无法加载 | 确认没有重复声明 `runtimes`、`[backend]` 或其子表，再用 Schema 检查未知字段 |
 | 拒绝规则变少 | 检查子模板是否替换了整个数组，将强制限制移到 `requirements.toml` |
-| 读写结果和模板不同 | 对照[权限交集](./concepts/permissions)、[挂载](./volumes/mount)和[卷能力](./volumes/capabilities)，逐层确认路径和操作 |
+| 读写结果和模板不同 | 对照[权限交集](./concepts/permissions)、[挂载](./volumes/vfs#bindings)和[卷能力](./volumes/capabilities)，逐层确认路径和操作 |
 
 ## 云端配置
 
@@ -114,19 +114,19 @@ max_instances = 4
 idle_seconds = 0
 ```
 
-只把密钥文件的绝对路径写入 TOML。不要提交真实部署配置。`type` 还可以选择 `local`、`macos`、`linux`、`wsl`、`projfs`、`winfsp`、`docker`、`microvm`、`e2b`、`agentenv`。每个后端从对应的 `[backend.<type>]` 表读取参数。
+只把密钥文件的绝对路径写入 TOML。不要提交真实部署配置。`type` 还可以选择 `local`、`macos`、`linux`、`wsl`、`projfs`、`winfsp`、`docker`、`microvm`、`e2b`、`agentenv`。为具体后端设置参数时，使用下表对应的 `[backend.<type>]` 配置表。
 
 | 表 | 可配置参数 |
 |---|---|
 | macos | volume_mode 默认 [webdav](./volumes/webdav)，可选 sync 或 fuse。python 指定解释器 |
-| linux | volume_mode 默认 fuse，可选 sync。python 指定解释器 |
+| linux | volume_mode 默认 fuse，可选 sync |
 | wsl | distribution 可指定发行版。volume_mode 默认 fuse，可选 sync |
 | projfs | volume_mode 默认 [projfs](./backend/projfs)，可选 sync。python 可指定 Windows 解释器 |
 | winfsp | volume_mode 默认 [fuse](./backend/winfsp)，可选 sync。python 可指定 Windows 解释器 |
-| docker | image、python |
+| docker | image |
 | microvm | host、port、identity_file、ssh、volume_mode |
 | agentenv | template、cli |
 | e2b | template、api_key_file、volume_mode、max_instances、idle_seconds |
 | cube | 与 e2b 相同，另加 endpoint、sandbox_url |
 
-`local` 会从当前系统对应的表读取配置。正式部署之前请用[双端实机探针](./testing)验证镜像和运行环境。
+`local` 只负责选择平台。设置 `type = "local"` 时，参数写在 `[backend.macos]`、`[backend.linux]` 或 `[backend.wsl]` 中。正式部署之前请用[双端实机探针](./testing)验证镜像和运行环境。

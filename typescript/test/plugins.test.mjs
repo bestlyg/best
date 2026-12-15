@@ -170,12 +170,11 @@ test("failed eager opens release the session and notify once", async () => {
   await box.close();
 });
 
-test("retired options and malformed plugins fail at configuration", () => {
+test("unknown options and malformed plugins fail at configuration", () => {
   assert.throws(() => loggerPlugin({}), /logger.info/);
   for (const options of [
-    { observer: {} },
-    { logger: {} },
-    { plugins: [{ record() {} }] },
+    { unexpected: true },
+    { plugins: [{ onUnknown() {} }] },
     { plugins: [{ onEvent: 42 }] },
   ])
     assert.throws(() => Sandbox.create(options), TypeError);

@@ -624,11 +624,8 @@ class SandboxSession:
         handle = await self._start()
         r = await handle.run(
             {
-                **(
-                    {"protocol": 4, "entry": entry}
-                    if entry is not None
-                    else {"protocol": {"js": 2, "ts": 3}.get(kind, 1)}
-                ),
+                "protocol": 5,
+                **({"entry": entry} if entry is not None else {}),
                 "env": dict(scope.env),
                 "kind": kind,
                 "code": code,

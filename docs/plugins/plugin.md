@@ -31,16 +31,4 @@
 
 钩子在宿主中同步执行。Python 在创建时检查异步回调，TypeScript 不等待钩子返回的 Promise。耗时上报可在钩子中尝试写入有界队列，由后台任务批量发送。队列满时如何处理、失败重试和关闭时排空队列都由应用负责。需要组合和过滤事件流时，可以[接入 RxPY 或 RxJS](./reactive)。
 
-## 从旧配置迁移
-
-此改动移除了 `Observer`、`Logger` 导出以及 `Sandbox.create` 的 `observer`、`logger` 选项。旧配置会在创建时失败。把下表中的新插件放到同一个 `plugins` 列表中。要保持旧顺序，先放原来的单个观察者，再放其他插件，最后放日志插件。
-
-| 旧用法 | Python | TypeScript |
-| --- | --- | --- |
-| `observer` 或 `plugins` 里的 `record(event)` | `SandboxPlugin(on_event=receive)` | `{ onEvent: receive }` |
-| `record` 里只处理执行结束 | `SandboxPlugin(on_execution_end=count)` | `{ onExecutionEnd: count }` |
-| `logger` | `logger_plugin(log)` | `loggerPlugin(log)` |
-
-Python 回调应将字典访问如 `event["callId"]` 改为属性访问 `event.call_id`。TypeScript 回调先用 `event.op` 缩小类型，再读取专有字段。已有日志分析器可以继续使用 `callId` 等驼峰字段。
-
 查看完整签名与每个钩子的参数说明，见 [Python SandboxPlugin](../api/python/sandboxplugin) 和 [TypeScript SandboxPlugin](../api/typescript/sandboxplugin)。

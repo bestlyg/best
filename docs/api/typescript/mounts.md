@@ -7,7 +7,7 @@ pageClass: api-reference api-detail
 
 [TypeScript API](../typescript) · [卷与文件](../typescript#卷与文件) · [Python 的 `Mounts`](../python/mounts)
 
-使用普通对象，例如 `{"/input": volume}`。每个键是唯一的顶层路径，每个值是一个 [Volume](./volume)。用 `Sandbox.create` 共享输入，用 `spawn` 追加任务输入或指定工作区。详见[挂载规则与迁移示例](../../volumes/mount)。
+使用普通对象，例如 `{"/input": volume}`。每个键是唯一的顶层路径，每个值是一个 [Volume](./volume)。用 `Sandbox.create` 共享输入，用 `spawn` 追加任务输入或指定工作区。详见[挂载规则与示例](../../volumes/vfs#bindings)。
 
 <!-- api:Mounts -->
 

@@ -12,7 +12,7 @@ declare const data: Record<string, Entry[]>;
 export { data };
 
 // Keep full tables out of the landing pages. Only names and anchor targets
-// are needed to search a language or resolve bookmarks from the old guides.
+// are needed for member search and navigation.
 export default {
   watch: ["../../api/*.md", "../../api/*/*.md"],
   load() {

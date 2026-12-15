@@ -34,4 +34,4 @@ console.log(new TextDecoder().decode(bytes), await s.listDir("/workspace/out"))
 
 ## 路径被拒绝时
 
-检查路径是否包含空段、`.`、`..` 或反斜线，确认父目录存在。然后对照[挂载表](../volumes/mount)、[卷能力](../volumes/capabilities)和[会话权限](./permissions)。列出文件不代表应用有权覆盖它。
+检查路径是否包含空段、`.`、`..` 或反斜线，确认父目录存在。然后对照[挂载表](../volumes/vfs#bindings)、[卷能力](../volumes/capabilities)和[会话权限](./permissions)。列出文件不代表应用有权覆盖它。

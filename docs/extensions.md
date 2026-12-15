@@ -4,7 +4,7 @@
 
 | 场景 | 扩展点 | 谁负责安全检查 |
 |---|---|---|
-| 让脚本读取一份数据 | [Volume](./volumes/volume) 和 [挂载表](./volumes/mount) | 宿主选取数据，SDK 检查路径和能力 |
+| 让脚本读取一份数据 | [Volume](./volumes/volume) 和 [挂载表](./volumes/vfs#bindings) | 宿主选取数据，SDK 检查路径和能力 |
 | 脚本需要请求一次受限计算 | [Command](./plugins/command) | 命令处理器检查参数与身份 |
 | 宿主需要查询或提交业务数据 | [Service](./plugins/service) | 服务处理器执行鉴权 |
 | 需要统计失败率或计算耗时 | [生命周期插件](./plugins/plugin) | 插件选择需要的事件和字段 |

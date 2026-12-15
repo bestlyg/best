@@ -50,7 +50,7 @@ async def test_identity_and_session_scope():
 
 
 async def test_invalid_identifiers():
-    for invalid in ["", "  ", "\ud800", 0, False, {"user_id": "old"}]:
+    for invalid in ["", "  ", "\ud800", 0, False, {"key": 42}]:
         with pytest.raises(ValueError):
             b.Sandbox.create(identity=invalid)
         with pytest.raises(ValueError):
@@ -61,10 +61,10 @@ async def test_invalid_identifiers():
         with pytest.raises(ValueError):
             b.SandboxIdentity("build", version)
     with pytest.raises(TypeError):
-        b.SandboxIdentity(user_id="old")
+        b.SandboxIdentity(unknown="bad")
     box = b.Sandbox.create()
     with pytest.raises(TypeError):
-        async with box.spawn(conversation_id="old"):
+        async with box.spawn(unknown="bad"):
             pass
     with pytest.raises(ValueError):
         async with box.spawn(session_id=" "):
@@ -89,6 +89,8 @@ async def test_contract():
         b.SandboxConfig.from_files([HERE / "base.toml"] * 2)
     with pytest.raises(ValueError):
         b.SandboxConfig({"permissions": {"a": {"extends": "a"}}})
+    with pytest.raises(ValueError, match="Unknown backend"):
+        b.SandboxConfig({"backend": {"local": {"volume_mode": "sync"}}}).create()
     async with config.create(profile="reports", identity="reports").spawn() as s:
         assert s.scope.identity.key == "reports"
         with pytest.raises(PermissionError):
@@ -250,9 +252,8 @@ async def test_cloud_protocol(cube):
         async def send_stdin(self, data):
             frame = json.loads(data)
             assert frame["backend"] == "linux"
-            assert (frame["protocol"], frame["kind"]) == (
-                (1, "bash") if not received else (2, "js")
-            )
+            assert frame["protocol"] == 5
+            assert frame["kind"] == ("js" if received else "bash")
             received.append(frame["env"])
 
         async def wait(self):
