@@ -86,6 +86,9 @@ report-1
 | 希望实现 | 下一步 |
 |---|---|
 | 把文件路径和任务参数传给脚本 | [环境变量](./concepts/environment) |
+| 执行已有项目中的入口文件 | [按文件执行](./concepts/execution#按文件执行) |
+| 切换后端后继续编辑项目 | [VFS 挂载](./volumes/vfs) 与 [工作区快照](./concepts/archive) |
+| 读取 S3 等对象存储 | [OpenDALVolume](./volumes/opendal) |
 | 下载单个文件 | [文件操作](./concepts/files) |
 | 打包本次任务产物 | [工作区归档](./concepts/archive) |
 | 在后续会话继续编辑 | [替换工作区](./concepts/workspace)和[目录卷](./volumes/directory) |

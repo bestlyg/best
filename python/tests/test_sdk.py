@@ -215,9 +215,17 @@ async def test_optional(mode):
         else b.local_backend(volume_mode="fuse")
     )
     async with b.Sandbox.create(
-        backend=backend, mounts=[b.Mount("/source", b.MemoryVolume({"file": "123"}))]
+        backend=backend,
+        mounts=[
+            b.Mount(
+                "/source",
+                b.MemoryVolume(
+                    {"file": "123", "read.sh": 'cat "$SOURCE" > workspace/x'}
+                ),
+            )
+        ],
     ).spawn() as s:
-        r = await s.bash('cat "$SOURCE" > workspace/x', env={"SOURCE": "source/file"})
+        r = await s.run_file("/source/read.sh", env={"SOURCE": "source/file"})
         assert r.exit_code == 0, r
         assert await s.read_file("/workspace/x") == "123"
 

@@ -12,6 +12,8 @@
 | 哪些任务能复用存储和空闲实例 | [Identity](./concepts/identity) | 按授权范围分配稳定的隔离键，临时任务可省略 |
 | 哪些调用共用文件 | [Session](./concepts/session) | 同一轮的 Bash 与 Python 绑定同一会话 |
 | 回调如何知道当前任务 | [Scope](./concepts/scope) | 用 `sandboxId` 关联日志，用 `executionId` 定位本次成果 |
+| 如何在多个后端间复用项目 | [VFS](./volumes/vfs) 与 [工作区快照](./concepts/archive) | 为新会话挂载同一项目卷，或恢复先前保存的 ZIP |
+| 如何接入对象存储 | [OpenDALVolume](./volumes/opendal) | 把任务专用的 S3 前缀挂到只读目录 |
 | 如何运行脚本并读取结果 | [执行脚本](./concepts/execution) | 选择 Bash、Python、TypeScript 或 JavaScript，设置超时并检查退出码 |
 | 如何传递运行参数 | [环境变量](./concepts/environment) | 把文件路径和任务标签交给脚本与宿主命令 |
 | 如何响应用户点击停止 | [取消调用](./concepts/cancellation) | 用调用 ID 找到任务，等待取消完成后清理 |

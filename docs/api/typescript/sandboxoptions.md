@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:SandboxOptions -->
 
-类型 · `import type { SandboxOptions } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L50)
+类型 · `import type { SandboxOptions } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L49)
 
 ## 成员与类型
 
@@ -19,6 +19,7 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="sandboxoptions-env" data-path="env" href="#sandboxoptions-env"><code>env</code></a><br><code class="api-type">Readonly&lt;Record&lt;string, string&gt;&gt;</code><br><small>字段 · 可选 · 来自 [Shared](./shared)</small> | 显式传给脚本的字符串映射。按键覆盖上一层，合并后上限 64 KiB。不要放入密钥。 |
 | <a class="api-member" id="sandboxoptions-mounts" data-path="mounts" href="#sandboxoptions-mounts"><code>mounts</code></a><br><code class="api-type"><a href="./mount.html">Mount</a>&#91;&#93;</code><br><small>字段 · 可选 · 来自 [Shared](./shared)</small> | 要挂载的卷。目标路径必须唯一，默认没有额外挂载。 |
+| <a class="api-member" id="sandboxoptions-vfs" data-path="vfs" href="#sandboxoptions-vfs"><code>vfs</code></a><br><code class="api-type"><a href="./virtualfilesystem.html">VirtualFileSystem</a></code><br><small>字段 · 可选 · 来自 [Shared](./shared)</small> | 复制宿主虚拟文件系统的挂载表和路径限制，卷对象继续共享。含 /workspace 的视图只能传给 spawn。 |
 | <a class="api-member" id="sandboxoptions-commands" data-path="commands" href="#sandboxoptions-commands"><code>commands</code></a><br><code class="api-type"><a href="./command.html">Command</a>&#91;&#93;</code><br><small>字段 · 可选 · 来自 [Shared](./shared)</small> | 允许脚本调用的宿主命令。默认空，重复名称会在注册时被拒绝。 |
 | <a class="api-member" id="sandboxoptions-services" data-path="services" href="#sandboxoptions-services"><code>services</code></a><br><code class="api-type">T &amp; <a href="./services.html">Services</a></code><br><small>字段 · 可选 · 来自 [Shared](./shared)</small> | 按名注册宿主函数，仅能由会话的 call 调用。默认空。 |
 | <a class="api-member" id="sandboxoptions-permissions" data-path="permissions" href="#sandboxoptions-permissions"><code>permissions</code></a><br><code class="api-type"><a href="./policy.html">Policy</a></code><br><small>字段 · 可选 · 来自 [Shared](./shared)</small> | 文件与网络限制，默认禁止联网。会话层的限制只能进一步收紧权限。 |

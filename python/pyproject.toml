@@ -13,6 +13,7 @@ license-files = ["LICENSE"]
 dependencies = []
 
 [project.optional-dependencies]
+opendal = ["opendal>=0.48,<0.49"]
 cloud = ["e2b==2.67.1"]
 langchain = ["langchain>=1.6,<2", "langchain-core>=1.9.4,<2"]
 dsh = ["mcp>=1.30,<2"]

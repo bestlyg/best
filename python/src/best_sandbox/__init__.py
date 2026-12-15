@@ -24,7 +24,9 @@ from .core import (
     SandboxStorage,
     SessionScope,
 )
+from .opendal import OpenDALVolume
 from .runtimes import BashRuntime, NodeRuntime, PythonRuntime
+from .vfs import VirtualFileSystem
 from .volumes import (
     DirectoryVolume,
     FileStat,
@@ -56,6 +58,7 @@ __all__ = [
     "Mount",
     "NodeRuntime",
     "Observer",
+    "OpenDALVolume",
     "PythonRuntime",
     "Sandbox",
     "SandboxBackend",
@@ -66,6 +69,7 @@ __all__ = [
     "SandboxSession",
     "SandboxStorage",
     "SessionScope",
+    "VirtualFileSystem",
     "Volume",
     "VolumeCapabilities",
     "Workspace",

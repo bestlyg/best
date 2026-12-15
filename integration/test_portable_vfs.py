@@ -1,0 +1,146 @@
+"""Use both installed SDKs with in-memory ZIPs and a loopback-only S3 fixture."""
+
+import json
+import subprocess
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+
+import best_sandbox as b
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+pytestmark = pytest.mark.asyncio
+
+
+def node(script, data):
+    return subprocess.run(
+        ["node", "--input-type=module", "-e", script],
+        cwd=ROOT,
+        input=data,
+        capture_output=True,
+        check=True,
+        timeout=20,
+    ).stdout
+
+
+async def test_cross_language_snapshot_roundtrip():
+    box = b.Sandbox.create()
+    async with box.spawn() as first:
+        await first.mkdir("/workspace/src")
+        await first.mkdir("/workspace/empty")
+        await first.write_file("/workspace/src/运行.sh", "echo saved > workspace/value")
+        await first.upload("/workspace/data", b"\x00\xff")
+        data = await first.snapshot()
+    saved = node(
+        """
+        import { readFileSync } from 'node:fs';
+        import { Sandbox } from 'best-sandbox';
+        const box = Sandbox.create();
+        const s = await box.spawn();
+        try {
+            await s.restore(readFileSync(0));
+            const r = await s.runFile("/workspace/src/运行.sh");
+            if(r.exitCode) throw Error(r.stderr);
+            process.stdout.write(await s.snapshot());
+        } finally { await s.close(); await box.close(); }
+    """,
+        data,
+    )
+    async with box.spawn() as last:
+        await last.restore(saved)
+        assert await last.read_file("/workspace/value") == "saved\n"
+        assert await last.download("/workspace/data") == b"\x00\xff"
+        assert await last.listdir("/workspace/empty") == []
+        assert last.instance_id is None
+    await box.close()
+
+
+async def test_opendal_conditional_s3_writes():
+    writes = []
+    objects = {}
+
+    class Storage(BaseHTTPRequestHandler):
+        def reply(self, status, body=b"", tag=None):
+            self.send_response(status)
+            if tag:
+                self.send_header("ETag", tag)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(body)
+
+        def do_GET(self):
+            if self.path not in objects:
+                self.reply(404)
+                return
+            tag, data = objects[self.path]
+            if self.headers.get("If-Match", tag) != tag:
+                self.reply(412)
+                return
+            self.reply(200, data, tag)
+
+        do_HEAD = do_GET
+
+        def do_PUT(self):
+            match = self.headers.get("If-Match")
+            create = self.headers.get("If-None-Match")
+            body = self.rfile.read(int(self.headers["Content-Length"]))
+            writes.append((match, create))
+            old = objects.get(self.path)
+            if (create == "*" and old) or (match and (not old or match != old[0])):
+                self.reply(412, b"<Error><Code>PreconditionFailed</Code></Error>")
+                return
+            tag = f'"version-{len(writes)}"'
+            objects[self.path] = (tag, body)
+            self.reply(200, tag=tag)
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Storage) as server:
+        worker = Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        try:
+            options = {
+                "bucket": "projects",
+                "region": "us-east-1",
+                "access_key_id": "fake",
+                "secret_access_key": "fake",
+                "endpoint": f"http://127.0.0.1:{server.server_port}",
+            }
+            volume = b.OpenDALVolume(
+                "s3",
+                options,
+                capabilities=b.VolumeCapabilities(create=True, write=True),
+            )
+            version = await volume.commit("main.py", b"one", version=None)
+            assert (
+                await volume.commit("main.py", b"two", version=version) == '"version-2"'
+            )
+            with pytest.raises(FileExistsError):
+                await volume.commit("main.py", b"stale", version=version)
+            node(
+                """
+                import {readFileSync} from "node:fs";
+                import {OpenDALVolume, VolumeCapabilities} from "best-sandbox";
+                import assert from "node:assert/strict";
+                const volume=new OpenDALVolume("s3",JSON.parse(readFileSync(0,"utf8")),{
+                   capabilities:new VolumeCapabilities({create:true,write:true})});
+                const old=await volume.stat("main.py");
+                assert.equal(old.version,'"version-2"');
+                await volume.commit("main.py",Buffer.from("three"),{version:old.version});
+                await assert.rejects(volume.commit("main.py",Buffer.from("bad"),{version:old.version}),/conflict/);
+                await assert.rejects(volume.commit("main.py",Buffer.from("bad"),{version:null}),/conflict/);
+            """,
+                json.dumps(options).encode(),
+            )
+            assert await volume.read("main.py") == b"three"
+            assert writes == [
+                (None, "*"),
+                ('"version-1"', None),
+                ('"version-1"', None),
+                ('"version-2"', None),
+                ('"version-2"', None),
+                (None, "*"),
+            ]
+        finally:
+            server.shutdown()
+            worker.join()

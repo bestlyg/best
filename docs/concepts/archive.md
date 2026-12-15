@@ -1,6 +1,50 @@
-# Archive 归档工作区
+# 工作区快照与恢复 {#archive-归档工作区}
 
-需要把一轮任务的产物交给用户下载时，在最后一次执行成功后调用 `archive()`。它生成当前会话可见工作区的 ZIP 字节，宿主负责命名、鉴权、保存和过期删除。
+要让另一个会话继续执行项目，可以用 `snapshot()` 保存工作区，把 ZIP 字节交给宿主存储，再用 `restore(data)` 恢复。Python 和 TypeScript 可以互相读取对方的快照。生成和恢复 ZIP 都不需要启动计算实例。
+
+| 方法 | 调用时机 | 操作范围 |
+|---|---|---|
+| `await s.snapshot()` | 排在已提交脚本之后 | 导出当前会话可见的 `/workspace` |
+| `await s.restore(data)` | 与脚本串行 | 校验 ZIP，再恢复到空工作区 |
+| `await s.archive()` | 立即读取，不等待执行队列 | 导出相同格式的 ZIP，适合已确认写入完成的场景 |
+| `await fs.snapshot()`、`await fs.restore(data)` | 直接访问 VFS | 要求已挂载 `/workspace`，不等待会话队列 |
+
+## 在新会话中恢复项目
+
+以下代码在[已有的 box](../advanced#用一个最小会话运行各页示例) 上运行。第一次会话准备源码并生成快照。会话关闭后，第二次会话用新工作区恢复源码并执行，输出 `42`。也可以让第二次会话使用另一个已配置好的 Sandbox。
+
+::: code-group
+```python [Python]
+async with box.spawn() as first:
+    await first.write_file("/workspace/main.py", "print(6 * 7)")
+    data = await first.snapshot()
+
+async with box.spawn() as second:
+    await second.restore(data)
+    result = await second.run_file("/workspace/main.py")
+    if result.exit_code:
+        raise RuntimeError(result.stderr)
+    print(result.stdout.strip())
+```
+```ts [TypeScript]
+const first = await box.spawn()
+let data: Uint8Array
+try {
+  await first.writeFile("/workspace/main.mts", "const x: number = 6; console.log(x * 7)")
+  data = await first.snapshot()
+} finally { await first.close() }
+
+const second = await box.spawn()
+try {
+  await second.restore(data)
+  const result = await second.runFile("/workspace/main.mts")
+  if (result.exitCode) throw Error(result.stderr)
+  console.log(result.stdout.trim())
+} finally { await second.close() }
+```
+:::
+
+需要跨进程恢复时，在宿主用 `s.scope.storage.snapshots` 派生保存位置，为每次归档选择唯一的文件名。可以保存在本机，也可以将 ZIP 作为单个文件写入独立的 [OpenDAL 卷](../volumes/opendal)。宿主应验证访问者、归属与完整性，再把读回的字节交给 `restore`。重复 `sessionId` 不会自动加载文件。
 
 ## 保存一个小型归档
 
@@ -32,8 +76,26 @@ await writeFile("report.zip", data)
 - `/input` 等其他挂载不会直接进入归档。若脚本把输入复制到工作区，副本会作为工作区文件导出。下载前仍要核对输出授权。
 - 拒绝读取的路径不会出现在工作区视图中。归档不会保存进程内存、调用日志、执行凭据或 VM 状态。
 
-## 一致性与恢复
+## 恢复到已有工作区
 
-先等待当前脚本及并发写入完成。归档从卷中读取当前可见的内容，不会替你等待执行队列。遍历受同步视图的条目数和字节上限约束，整个 ZIP 在内存生成。
+默认情况下，只要工作区里有可见条目，恢复就会失败。要回到指定版本，可先保存原有快照，确认允许删除额外文件后再显式替换。
 
-建议用 [snapshots 存储键](./storage)组织每一轮的归档。恢复时在宿主校验文件名、大小和归属，再通过[文件 API](./files)把选中的文件写入新会话。相同的逻辑会话 ID 不会触发自动解压。
+::: code-group
+```python [Python]
+backup = await s.snapshot()
+await s.restore(data, replace=True)
+```
+```ts [TypeScript]
+const backup = await s.snapshot()
+await s.restore(data, { replace: true })
+```
+:::
+
+**替换会删除快照中没有的可见文件和目录。** 恢复不会修改其他挂载，也不会主动删除隐藏内容。SDK 会先校验路径、卷能力和版本。删除、创建和覆盖分别需要授权。文件与目录不能互相替换。提交逐项进行，遇到并发冲突或存储故障时，之前的写入可能已经生效。需要保留原项目时，优先在新会话中恢复并验证。
+
+## 限制与并发
+
+- 仅接受普通文件和目录，支持 ZIP 的 Store 和 Deflate。拒绝越界路径、重复条目、加密项和符号链接。ZIP 输入最大 64 MiB，可展开的文件正文合计最大 32 MiB，含目录最多 4,096 个条目。
+- 恢复在内存中验证数据，再按工作区路径写入卷。解压成功不代表脚本可信。检查项目来源，在隔离环境中执行。
+- 队列只协调当前会话的脚本与快照操作。宿主直接调用文件 API、其他会话或其他存储客户端仍可能同时写入。制作一致副本前应暂停这些写入。
+- 宿主命令回调中不要等待同会话的 `snapshot` 或 `restore`，正在执行的脚本要等回调返回才能出队。

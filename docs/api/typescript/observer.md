@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:Observer -->
 
-接口 · `import type { Observer } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L111)
+接口 · `import type { Observer } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L112)
 
 ## `record`
 

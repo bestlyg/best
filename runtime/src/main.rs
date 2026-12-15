@@ -30,6 +30,7 @@ struct Frame {
     kind: String,
     backend: String,
     code: String,
+    entry: Option<String>,
     timeout: f64,
     max_output: usize,
     #[serde(default)]
@@ -69,8 +70,11 @@ impl Frame {
     fn validate(&self) -> Result<()> {
         ensure!(
             matches!(
-                (self.protocol, self.kind.as_str()),
-                (1, "bash" | "python") | (2, "js") | (3, "ts")
+                (self.protocol, self.kind.as_str(), self.entry.is_some()),
+                (1, "bash" | "python", false)
+                    | (2, "js", false)
+                    | (3, "ts", false)
+                    | (4, "bash" | "python" | "ts" | "js", true)
             ),
             "Incompatible protocol or unknown runtime"
         );
@@ -79,6 +83,28 @@ impl Frame {
             "Invalid limits"
         );
         validate_env(&self.env)?;
+        if let Some(entry) = &self.entry {
+            ensure!(self.code.is_empty(), "File execution requires empty code");
+            let path = entry.strip_prefix('/').context("Expected absolute entry")?;
+            tree::relative(path)?;
+            let (mount, rel) = path.split_once('/').context("Missing filename")?;
+            let files = self.trees.get(mount).context("Unknown entry mount")?;
+            ensure!(
+                self.live.contains(mount) || matches!(files.get(rel), Some(Some(_))),
+                "Missing entry file"
+            );
+            let ext = rel.rsplit_once('.').context("Missing extension")?.1;
+            ensure!(
+                matches!(
+                    (self.kind.as_str(), ext),
+                    ("bash", "sh" | "bash")
+                        | ("python", "py")
+                        | ("js", "js" | "mjs" | "cjs")
+                        | ("ts", "ts" | "mts" | "cts")
+                ),
+                "Incompatible entry extension"
+            );
+        }
         for name in self.trees.keys() {
             ensure!(
                 tree::simple(name)
@@ -184,13 +210,18 @@ fn execute(frame: Frame, stop: Arc<AtomicBool>) -> Result<Value> {
             )?);
         }
     }
-    let mut code = tempfile::tempfile()?;
-    code.write_all(frame.code.as_bytes())?;
-    code.rewind()?;
+    let input = if frame.entry.is_some() {
+        std::process::Stdio::null()
+    } else {
+        let mut code = tempfile::tempfile()?;
+        code.write_all(frame.code.as_bytes())?;
+        code.rewind()?;
+        code.into()
+    };
     let mut launch = launch::prepare(&frame, &root)?;
     ensure!(!stop.load(Ordering::Relaxed), "Cancelled");
     let mut output = process::run(
-        launch.command.stdin(code),
+        launch.command.stdin(input),
         frame.max_output,
         deadline,
         &stop,
@@ -254,6 +285,31 @@ mod tests {
                 assert_eq!(frame(version, kind).validate().is_ok(), expected);
             }
         }
+    }
+
+    #[test]
+    fn file_protocol_requires_a_matching_visible_file() {
+        let mut f = frame(4, "ts");
+        f.trees
+            .get_mut("workspace")
+            .unwrap()
+            .insert("my main.ts".into(), Some(String::new()));
+        for path in [
+            "workspace/main.ts",
+            "/workspace/../main.ts",
+            "/missing/a.ts",
+            "/workspace/a.ts",
+        ] {
+            f.entry = Some(path.to_owned());
+            assert!(f.validate().is_err());
+        }
+        f.entry = Some("/workspace/my main.ts".into());
+        f.validate().unwrap();
+        f.kind = "js".into();
+        assert!(f.validate().is_err());
+        f.kind = "ts".into();
+        f.protocol = 3;
+        assert!(f.validate().is_err());
     }
 
     #[test]

@@ -7,7 +7,7 @@ import {
 } from "./runtimes.mjs";
 import { environment } from "./environment.mjs";
 import { resolveIdentity } from "./identity.mjs";
-import { zipSync } from "fflate";
+import { VirtualFileSystem, parts, type Snapshot } from "./vfs.mjs";
 import {
   type Logger,
   type Observer,
@@ -24,14 +24,12 @@ import {
   SandboxStorage,
 } from "./contracts.mjs";
 import {
-  check,
   limit,
   MemoryVolume,
   MissingFile,
-  type Mount,
+  Mount,
   Volume,
   VolumeCapabilities,
-  type Capability,
 } from "./volumes.mjs";
 import { DirectoryVolume } from "./directory.mjs";
 import { localBackend } from "./backends.mjs";
@@ -41,6 +39,7 @@ type Shared<T extends Services> = {
   /** Explicit, script-readable variables. Never pass host credentials. */
   env?: Readonly<Record<string, string>>;
   mounts?: Mount[];
+  vfs?: VirtualFileSystem;
   commands?: Command[];
   // Preserve inferred service names and input types while contextually typing scope.
   services?: T & Services;
@@ -73,16 +72,10 @@ type RunOptions = {
   callId?: string;
   signal?: AbortSignal;
 };
-type Snapshot = { tree: Tree; versions: Map<string, string | undefined> };
 function commands(items: Command[]) {
   const map = new Map(items.map((cmd) => [cmd.name, cmd.handler]));
   if (map.size !== items.length) throw Error("Duplicate command");
   return map;
-}
-function parts(path: string) {
-  if (!path.startsWith("/")) throw Error("Expected absolute path");
-  const [name, ...rest] = check(path.slice(1)).split("/");
-  return ["/" + name, rest.join("/")];
 }
 /** Own the backend and shared capabilities for one identity. Close after all sessions have ended. */
 export class Sandbox<T extends Services = Services> {
@@ -98,7 +91,15 @@ export class Sandbox<T extends Services = Services> {
     this.runtimes = runtimeNames(options.runtimes);
     this.env = environment(options.env);
     this.backend = options.backend ?? localBackend();
-    if (options.mounts?.some((m) => m.target === "/workspace"))
+    if (options.vfs)
+      this.options = {
+        ...options,
+        mounts: [...options.vfs.bindings(), ...(options.mounts ?? [])],
+        permissions: options.vfs.restrict(
+          new SandboxPermissions(options.permissions),
+        ),
+      };
+    if (this.options.mounts?.some((m) => m.target === "/workspace"))
       throw Error("Workspace must belong to a session");
     commands(options.commands ?? []);
   }
@@ -112,6 +113,9 @@ export class Sandbox<T extends Services = Services> {
       throw Error("Use sessionId instead of conversationId in spawn()");
     const { sessionId = id(), executionId = id() } = opts;
     const sandboxId = id();
+    const permissions = new SandboxPermissions(
+      this.options.permissions,
+    ).intersect(opts.permissions);
     const scope = Object.freeze({
       identity: this.identity,
       env: environment(this.env, opts.env),
@@ -119,9 +123,7 @@ export class Sandbox<T extends Services = Services> {
       executionId,
       sandboxId,
       storage: new SandboxStorage(this.identity, sessionId, executionId),
-      permissions: new SandboxPermissions(this.options.permissions).intersect(
-        opts.permissions,
-      ),
+      permissions: opts.vfs?.restrict(permissions) ?? permissions,
     });
     const emit = (op: string, fields: Record<string, unknown> = {}) => {
       const event = Object.freeze({
@@ -146,7 +148,11 @@ export class Sandbox<T extends Services = Services> {
     const session = new SandboxSession<T & U>(
       scope,
       this.backend,
-      [...(this.options.mounts ?? []), ...(opts.mounts ?? [])],
+      [
+        ...(this.options.mounts ?? []),
+        ...(opts.vfs?.bindings() ?? []),
+        ...(opts.mounts ?? []),
+      ],
       commands([...(this.options.commands ?? []), ...(opts.commands ?? [])]),
       { ...this.options.services, ...opts.services } as T & U,
       emit,
@@ -185,7 +191,8 @@ export class SandboxSession<T extends Services = Services> {
   readonly runtimes: readonly RuntimeKind[];
   private handle?: Execution;
   private closed = false;
-  private volumes = new Map<string, Volume>();
+  readonly vfs: VirtualFileSystem;
+  private volumes: ReadonlyMap<string, Volume>;
   private live = new Set<string>();
   private jobs = new Map<string, AbortController>();
   private states = new Map<string, string>();
@@ -200,21 +207,19 @@ export class SandboxSession<T extends Services = Services> {
     runtimes?: readonly RuntimeKind[],
   ) {
     this.runtimes = runtimeNames(runtimes);
-    for (const m of mounts) {
-      if (this.volumes.has(m.target)) throw Error("Duplicate mount");
-      this.volumes.set(m.target, m.source);
-    }
-    if (!this.volumes.has("/workspace"))
-      this.volumes.set(
-        "/workspace",
-        new MemoryVolume({}, { capabilities: VolumeCapabilities.readWrite() }),
-      );
-    for (const path of [
-      ...scope.permissions.denyRead,
-      ...scope.permissions.denyWrite,
-    ])
-      if (!this.volumes.has(parts(path)[0]))
-        throw Error("Permission refers to unmounted volume");
+    if (!mounts.some((m) => m.target === "/workspace"))
+      mounts = [
+        ...mounts,
+        new Mount(
+          "/workspace",
+          new MemoryVolume(
+            {},
+            { capabilities: VolumeCapabilities.readWrite() },
+          ),
+        ),
+      ];
+    this.vfs = new VirtualFileSystem(mounts, scope.permissions);
+    this.volumes = this.vfs.bind(() => this.ensure());
     if (scope.permissions.network !== "deny" && !backend.supportsNetwork)
       throw Error("Backend only supports offline execution");
     if (handlers.size && backend.supportsCommands === false)
@@ -246,92 +251,59 @@ export class SandboxSession<T extends Services = Services> {
     }
     return this.handle;
   }
-  /** Check both permissions and provider capabilities before returning a volume-relative path. */
-  private resolve(path: string, op: Capability): [Volume, string] {
-    this.ensure();
-    const [root, rel] = parts(path),
-      v = this.volumes.get(root);
-    if (
-      !v ||
-      !v.capabilities[op] ||
-      this.scope.permissions.denies(path, !["read", "listDir"].includes(op))
-    )
-      throw Error("Permission denied");
-    if (!rel && op !== "listDir") throw Error("File path required");
-    return [v, rel];
-  }
   /** List the visible children of a logical directory, excluding denied paths. */
   async listDir(path: string) {
-    this.ensure();
-    if (path === "/")
-      return [...this.volumes.keys()]
-        .filter((k) => !this.scope.permissions.denies(k))
-        .map((k) => k.slice(1) + "/");
-    const [v, p] = this.resolve(path, "listDir");
-    return (await v.listDir(p)).filter((s) => {
-      const name = check(s.replace(/\/$/, ""));
-      if (name.includes("/")) throw Error("Invalid directory entry");
-      return !this.scope.permissions.denies(path + "/" + name);
-    });
+    return this.vfs.listDir(path);
   }
   /** Read a logical file as bytes, rejecting content above the supplied byte limit. */
   async download(path: string, maxBytes = limit) {
-    const [v, p] = this.resolve(path, "read"),
-      data = await v.read(p, { maxBytes });
-    if (data.length > maxBytes) throw Error("File exceeds limit");
-    return data;
+    return this.vfs.download(path, maxBytes);
   }
   /** Decode a logical file as UTF-8. */
   async readFile(path: string) {
-    return new TextDecoder("utf-8", { fatal: true }).decode(
-      await this.download(path),
-    );
+    return this.vfs.readFile(path);
   }
   /** Conditionally replace a file or create it. Exclusive mode always requests a new file. */
   async upload(path: string, data: Uint8Array, { exclusive = false } = {}) {
-    this.ensure();
-    const [root, rel] = parts(path),
-      v = this.volumes.get(root);
-    if (
-      !v ||
-      !rel ||
-      data.byteLength > limit ||
-      this.scope.permissions.denies(path, true)
-    )
-      throw Error("Write denied");
-    let version: string | null = null;
-    if (v.capabilities.write && !exclusive) {
-      try {
-        const stat = await v.stat(rel);
-        if (!stat.version) throw Error("Missing version");
-        version = stat.version;
-      } catch (e) {
-        if (!(e instanceof MissingFile)) throw e;
-      }
-    }
-    this.resolve(path, version === null ? "create" : "write");
-    return v.commit(rel, data, { version });
+    return this.vfs.upload(path, data, { exclusive });
   }
   /** Encode text as UTF-8 and apply the same version checks as a binary upload. */
-  async writeFile(path: string, text: string, opts = {}) {
-    return this.upload(path, new TextEncoder().encode(text), opts);
+  async writeFile(
+    path: string,
+    text: string,
+    opts: { exclusive?: boolean } = {},
+  ) {
+    return this.vfs.writeFile(path, text, opts);
   }
   async mkdir(path: string) {
-    const [v, p] = this.resolve(path, "mkdir");
-    await v.mkdir(p);
+    return this.vfs.mkdir(path);
   }
   async remove(path: string, directory = false) {
-    const [v, p] = this.resolve(path, directory ? "rmdir" : "delete");
-    if (directory) await v.rmdir(p);
-    else await v.unlink(p);
+    return this.vfs.remove(path, directory);
   }
   /** Move an entry within a single volume after checking both paths. */
   async rename(path: string, to: string) {
-    const [v, p] = this.resolve(path, "rename"),
-      [w, q] = this.resolve(to, "rename");
-    if (v !== w || parts(path)[0] !== parts(to)[0])
-      throw Error("Cross-volume rename");
-    await v.rename(p, q);
+    return this.vfs.rename(path, to);
+  }
+  /** Immediately export the visible workspace without waiting for queued scripts. */
+  archive() {
+    return this.vfs.snapshot();
+  }
+  private serialize<R>(fn: () => Promise<R>) {
+    const job = this.tail.then(fn);
+    this.tail = job.then(
+      () => {},
+      () => {},
+    );
+    return job;
+  }
+  /** Capture a workspace ZIP after previously queued scripts finish. */
+  snapshot() {
+    return this.serialize(() => this.vfs.snapshot());
+  }
+  /** Serialize a workspace restore with scripts. Replacing visible files requires explicit opt-in. */
+  restore(data: Uint8Array, opts: { replace?: boolean } = {}) {
+    return this.serialize(() => this.vfs.restore(data, opts));
   }
   /** Invoke a trusted host service without booting compute or registering a shell command. */
   async call<K extends keyof T>(
@@ -378,11 +350,11 @@ export class SandboxSession<T extends Services = Services> {
           )
         )
           return { dir: true };
-        const [v, p] = this.resolve(path, "read");
+        const [v, p] = this.vfs.resolve(path, "read");
         return { size: (await v.stat(p)).size };
       }
       case "read": {
-        const [v, p] = this.resolve(path, "read");
+        const [v, p] = this.vfs.resolve(path, "read");
         return Buffer.from(await v.readRange(p, f.offset, f.length)).toString(
           "base64",
         );
@@ -414,106 +386,6 @@ export class SandboxSession<T extends Services = Services> {
         throw Error("Unknown volume operation");
     }
   }
-  /** Stage the permitted view and remember the versions needed for write-back. */
-  private async snapshot(root: string): Promise<Snapshot> {
-    const tree: Tree = Object.create(null),
-      versions = new Map<string, string | undefined>();
-    const v = this.volumes.get(root)!;
-    let size = 0,
-      count = 0;
-    const visit = async (path: string) => {
-      for (const item of await this.listDir(path)) {
-        if (++count > 4096) throw Error("Too many files");
-        const full = path + "/" + item.replace(/\/$/, ""),
-          rel = full.slice(root.length + 1);
-        if (item.endsWith("/")) {
-          tree[rel] = null;
-          await visit(full);
-        } else {
-          if (v.capabilities.write)
-            versions.set(rel, (await v.stat(rel)).version);
-          const bytes = await this.download(full, limit - size);
-          size += bytes.length;
-          tree[rel] = Buffer.from(bytes).toString("base64");
-        }
-      }
-    };
-    if (!this.scope.permissions.denies(root)) await visit(root);
-    return { tree, versions };
-  }
-  /** Build an in-memory ZIP of the visible workspace. */
-  async archive() {
-    const { tree } = await this.snapshot("/workspace");
-    const files: Record<string, Uint8Array> = Object.create(null);
-    for (const [k, data] of Object.entries(tree))
-      files[data === null ? k + "/" : k] = Buffer.from(data ?? "", "base64");
-    return zipSync(files);
-  }
-  /** Validate the staged diff before writing. Each commit is independent and failures can leave partial changes. */
-  private async publish(
-    changes: Record<string, Tree>,
-    snapshots: Map<string, Snapshot>,
-    signal: AbortSignal,
-  ) {
-    const jobs: { rank: number; action: () => Promise<unknown> }[] = [];
-    for (const [name, after] of Object.entries(changes)) {
-      const { tree: before, versions } = snapshots.get(name)!;
-      for (const rel of new Set([
-        ...Object.keys(before),
-        ...Object.keys(after),
-      ])) {
-        check(rel);
-        const prev = before[rel],
-          now = Object.hasOwn(after, rel) ? after[rel] : undefined;
-        if (prev === now) continue;
-        if (
-          prev !== undefined &&
-          now !== undefined &&
-          (prev === null || now === null)
-        )
-          throw Error("Type change");
-        const op =
-          now === undefined
-            ? prev === null
-              ? "rmdir"
-              : "delete"
-            : now === null
-              ? "mkdir"
-              : prev === undefined
-                ? "create"
-                : "write";
-        const [v, p] = this.resolve("/" + name + "/" + rel, op);
-        const version = versions.get(rel) ?? null;
-        if (
-          ["delete", "write"].includes(op) &&
-          (!version || (await v.stat(p)).version !== version)
-        )
-          throw Error("Version conflict");
-        const data = Buffer.from(now ?? "", "base64");
-        if (data.length > limit) throw Error("File exceeds limit");
-        jobs.push({
-          rank:
-            op === "mkdir" ? -p.length : op === "rmdir" ? 1e8 - p.length : 0,
-          action: () => {
-            switch (op) {
-              case "mkdir":
-                return v.mkdir(p);
-              case "rmdir":
-                return v.rmdir(p);
-              case "delete":
-                return v.unlink(p);
-              default:
-                return v.commit(p, data, { version });
-            }
-          },
-        });
-      }
-    }
-    for (const job of jobs.sort((a, b) => a.rank - b.rank)) {
-      signal.throwIfAborted();
-      await job.action();
-    }
-  }
   /** Keep private workspaces staged. Only eligible service volumes can stream through FUSE. */
   private async execute(
     kind: RuntimeKind,
@@ -522,6 +394,7 @@ export class SandboxSession<T extends Services = Services> {
     maxOutput: number,
     scope: SessionScope,
     signal: AbortSignal,
+    entry?: string,
   ) {
     const snapshots = new Map<string, Snapshot>(),
       trees: Record<string, Tree> = Object.create(null),
@@ -542,21 +415,31 @@ export class SandboxSession<T extends Services = Services> {
         this.live.add(root);
         trees[name] = {};
       } else {
-        const snap = await this.snapshot(root);
+        const snap = await this.vfs.stage(root);
         snapshots.set(name, snap);
         trees[name] = { ...snap.tree };
       }
     }
     signal.throwIfAborted();
+    if (entry !== undefined) {
+      const [root, rel] = parts(entry);
+      if (this.live.has(root)) {
+        const [v, p] = this.vfs.resolve(entry, "read");
+        if ((await v.stat(p)).isDir) throw Error("Expected a script file");
+      } else if (snapshots.get(root.slice(1))?.tree[rel] == null)
+        throw new MissingFile(entry);
+    }
     const h = await this.start(signal);
     signal.throwIfAborted();
     const { trees: updates, ...result } = await h.run(
       {
-        ...(kind === "ts"
-          ? { protocol: 3 as const, kind }
-          : kind === "js"
-            ? { protocol: 2 as const, kind }
-            : { protocol: 1 as const, kind }),
+        ...(entry !== undefined
+          ? { protocol: 4 as const, kind, entry }
+          : kind === "ts"
+            ? { protocol: 3 as const, kind }
+            : kind === "js"
+              ? { protocol: 2 as const, kind }
+              : { protocol: 1 as const, kind }),
         env: scope.env,
         code,
         timeout,
@@ -574,7 +457,8 @@ export class SandboxSession<T extends Services = Services> {
       signal,
     );
     signal.throwIfAborted();
-    if (!result.exitCode) await this.publish(updates ?? {}, snapshots, signal);
+    if (!result.exitCode)
+      await this.vfs.publish(updates ?? {}, snapshots, signal);
     return result;
   }
   /** Serialize commands per session. The execution timeout excludes time spent waiting in the queue. */
@@ -582,6 +466,32 @@ export class SandboxSession<T extends Services = Services> {
     kind: RuntimeKind,
     code: string,
     opts: RunOptions = {},
+  ): Promise<SandboxResult> {
+    return this.enqueue(kind, code, opts);
+  }
+
+  /** Run a mounted file with its real filename, selecting an enabled runtime by extension. */
+  async runFile(path: string, opts: RunOptions = {}): Promise<SandboxResult> {
+    this.vfs.resolve(path, "read");
+    const ext = path.slice(path.lastIndexOf("."));
+    const kind = [".sh", ".bash"].includes(ext)
+      ? "bash"
+      : ext === ".py"
+        ? "python"
+        : [".js", ".mjs", ".cjs"].includes(ext)
+          ? "js"
+          : [".ts", ".mts", ".cts"].includes(ext)
+            ? "ts"
+            : undefined;
+    if (!kind) throw Error("Unsupported script extension");
+    return this.enqueue(kind, "", opts, path);
+  }
+
+  private async enqueue(
+    kind: RuntimeKind,
+    code: string,
+    opts: RunOptions,
+    entry?: string,
   ): Promise<SandboxResult> {
     this.ensure();
     if (!this.runtimes.includes(kind))
@@ -606,7 +516,7 @@ export class SandboxSession<T extends Services = Services> {
     this.states.set(callId, "queued");
     this.emit("execution.start", { callId, kind });
     const started = performance.now();
-    const job = this.tail.then(async () => {
+    return this.serialize(async () => {
       const deadline = AbortSignal.timeout(Math.ceil(timeout * 1000));
       const signal = AbortSignal.any([
         ac.signal,
@@ -623,6 +533,7 @@ export class SandboxSession<T extends Services = Services> {
           maxOutputBytes,
           scope,
           signal,
+          entry,
         );
         this.states.set(
           callId,
@@ -651,11 +562,6 @@ export class SandboxSession<T extends Services = Services> {
         });
       }
     });
-    this.tail = job.then(
-      () => {},
-      () => {},
-    );
-    return job;
   }
   /** Run Bash with a timeout in seconds. Inspect the returned exit status even when the call resolves. */
   bash(code: string, opts: RunOptions = {}) {

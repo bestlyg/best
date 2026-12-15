@@ -13,6 +13,21 @@
 | [`AgentEnvBackend`](./backend/agentenv) | kvcache-ai/AgentENV | sync | 拒绝注册 |
 | [`CustomBackend`](./backend/custom) | 应用提供 | 由扩展实现决定 | 可声明关闭 |
 
+## 源码保存在哪里
+
+从 [VFS](./volumes/vfs) 中[按文件执行](./concepts/execution#按文件执行)时，源码保留在所挂载的卷里。默认 `/workspace` 是私有内存卷，计算实例销毁后能否再次打开项目，取决于宿主是否复用了这个卷或保存了[工作区快照](./concepts/archive)。
+
+| 后端 | 如何接收执行请求 |
+|---|---|
+| macOS、Linux | SDK 把请求写入本机 Rust Runner，通过进程隔离提供文件视图 |
+| Docker | 本机 Runner 将同步视图挂入临时容器，容器退出后移除 |
+| MicroVM | 通过 SSH 把请求传给来宾 Runner |
+| E2B、Cube | 通过云端执行通道把请求传给来宾 Runner |
+| AgentENV | CLI 把请求暂存为文件并上传，正常退出时清理来宾临时文件，宿主清理本地副本 |
+| CustomBackend | 实现方负责请求传输、隔离和临时文件回收 |
+
+内联脚本由 Runner 写入临时文件作为解释器的标准输入。它不会自动出现在工作区 ZIP 里。临时文件、服务端日志和故障残留的保留策略也应在目标环境核对。需要留存的源码请先用文件 API 显式写入卷。
+
 ## 后端怎样接入会话
 
 获得本节各页的 `backend` 对象后，在 `Sandbox.create` 时传入。以下示例只运行一个脚本。若要核对输入卷、文件传递、隔离和资源回收，使用[后端探针](./testing#在指定后端运行)。

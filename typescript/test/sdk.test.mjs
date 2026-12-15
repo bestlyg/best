@@ -258,10 +258,18 @@ for (const mode of ["docker", "fuse"])
             });
       const s = await b.Sandbox.create({
         backend,
-        mounts: [new b.Mount("/source", new b.MemoryVolume({ file: "123" }))],
+        mounts: [
+          new b.Mount(
+            "/source",
+            new b.MemoryVolume({
+              file: "123",
+              "read.sh": 'cat "$SOURCE" > workspace/x',
+            }),
+          ),
+        ],
       }).spawn();
       t.after(() => s.close());
-      const r = await s.bash('cat "$SOURCE" > workspace/x', {
+      const r = await s.runFile("/source/read.sh", {
         env: { SOURCE: "source/file" },
       });
       assert.equal(r.exitCode, 0, r.stderr);

@@ -5,11 +5,9 @@ from __future__ import annotations
 import asyncio
 import base64
 import inspect
-import io
 import json
 import re
 import time
-import zipfile
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass, field, replace
@@ -18,12 +16,13 @@ from uuid import uuid4
 
 from .config import SandboxPermissions, _environment
 from .runtimes import BashRuntime, NodeRuntime, PythonRuntime, _runtime_names
+from .vfs import VirtualFileSystem, _file
 from .volumes import (
     LIMIT,
     DirectoryVolume,
     MemoryVolume,
+    Mount,
     VolumeCapabilities,
-    check,
     digest,
 )
 
@@ -207,12 +206,6 @@ def _register(entries):
     return registry
 
 
-def _file(path):
-    if not path.startswith("/"):
-        raise ValueError("Use an absolute logical path")
-    return check(path[1:]).split("/", 1)
-
-
 class Sandbox:
     """Own the backend and shared capabilities for one identity. Close after all sessions have ended."""
 
@@ -242,6 +235,7 @@ class Sandbox:
         env: Mapping[str, str] | None = None,
         backend=None,
         mounts=(),
+        vfs: VirtualFileSystem | None = None,
         commands=(),
         services=None,
         permissions=None,
@@ -256,8 +250,10 @@ class Sandbox:
         self.env = _environment(env)
         self.backend = backend or local_backend()
         self.permissions = permissions or SandboxPermissions()
-        self.mounts = tuple(mounts)
-        if any(m.target == "/workspace" for m in mounts):
+        if vfs is not None:
+            self.permissions = vfs._restrict(self.permissions)
+        self.mounts = (*(vfs._bindings() if vfs is not None else ()), *mounts)
+        if any(m.target == "/workspace" for m in self.mounts):
             raise ValueError("Workspace is private to spawn")
         self.commands = tuple(commands)
         _register(self.commands)
@@ -300,6 +296,7 @@ class Sandbox:
         execution_id: str | None = None,
         env: Mapping[str, str] | None = None,
         mounts=(),
+        vfs: VirtualFileSystem | None = None,
         commands=(),
         services=None,
         permissions=None,
@@ -316,6 +313,9 @@ class Sandbox:
             self.permissions.intersect(permissions),
             env=_environment(self.env, env),
         )
+        if vfs is not None:
+            scope = replace(scope, permissions=vfs._restrict(scope.permissions))
+            mounts = (*vfs._bindings(), *mounts)
         session = SandboxSession(
             self,
             scope,
@@ -354,17 +354,16 @@ class SandboxSession:
         self._states = {}
         self._handle = None
         self._closed = False
-        self.mounts = {}
-        for m in mounts:
-            if m.target in self.mounts:
-                raise ValueError("Duplicate mount")
-            self.mounts[m.target] = m.source
-        self.mounts.setdefault(
-            "/workspace", MemoryVolume(capabilities=VolumeCapabilities.read_write())
-        )
-        for path in scope.permissions.deny_read + scope.permissions.deny_write:
-            if "/" + path.split("/")[1] not in self.mounts:
-                raise ValueError("Permission refers to unmounted volume")
+        if not any(m.target == "/workspace" for m in mounts):
+            mounts = [
+                *mounts,
+                Mount(
+                    "/workspace",
+                    MemoryVolume(capabilities=VolumeCapabilities.read_write()),
+                ),
+            ]
+        self.vfs = VirtualFileSystem(mounts, permissions=scope.permissions)
+        self.mounts = self.vfs._bind(self._ensure)
         if scope.permissions.network != "deny" and not owner.backend.supports_network:
             raise NotImplementedError("Backend only supports offline execution")
         if commands and not owner.backend.supports_commands:
@@ -403,95 +402,57 @@ class SandboxSession:
             self.owner._emit("instance.open", self.scope, instanceId=self.instance_id)
         return self._handle
 
-    def _resolve(self, path, op):
-        """Check both permissions and provider capabilities before returning a volume-relative path."""
-        self._ensure()
-        parts = _file(path)
-        volume = self.mounts.get("/" + parts[0])
-        mutating = op not in ("listdir", "read")
-        if (
-            volume is None
-            or not getattr(volume.capabilities, op)
-            or self.scope.permissions.denies(path, mutating)
-        ):
-            raise PermissionError(path)
-        if len(parts) == 1 and op != "listdir":
-            raise ValueError("File path required")
-        return volume, parts[1] if len(parts) == 2 else ""
-
     async def listdir(self, path):
         """List the visible children of a logical directory, excluding denied paths."""
-        self._ensure()
-        if path == "/":
-            return [
-                k[1:] + "/" for k in self.mounts if not self.scope.permissions.denies(k)
-            ]
-        v, p = self._resolve(path, "listdir")
-        items = await v.listdir(p)
-        for x in items:
-            if "/" in check(x.removesuffix("/")):
-                raise ValueError("Invalid directory entry")
-        return [
-            x
-            for x in items
-            if not self.scope.permissions.denies(path + "/" + x.removesuffix("/"))
-        ]
+        return await self.vfs.listdir(path)
 
     async def download(self, path, *, max_bytes=LIMIT):
         """Read a logical file as bytes, rejecting content above the supplied byte limit."""
-        v, p = self._resolve(path, "read")
-        data = await v.read(p, max_bytes=max_bytes)
-        if len(data) > max_bytes:
-            raise ValueError("File exceeds limit")
-        return data
+        return await self.vfs.download(path, max_bytes=max_bytes)
 
     async def read_file(self, path):
         """Decode a logical file as UTF-8."""
-        return (await self.download(path)).decode()
+        return await self.vfs.read_file(path)
 
     async def upload(self, path, data, *, exclusive=False):
         """Conditionally replace a file or create it. Exclusive mode always requests a new file."""
-        if len(data) > LIMIT:
-            raise ValueError("File exceeds limit")
-        parts = _file(path)
-        if len(parts) != 2:
-            raise ValueError("Missing file")
-        v = self.mounts.get("/" + parts[0])
-        if v is None or self.scope.permissions.denies(path, True):
-            raise PermissionError(path)
-        token = None
-        if not exclusive and v.capabilities.write:
-            try:
-                token = (await v.stat(parts[1])).version
-                if token is None:
-                    raise ValueError("Writable file requires version")
-            except FileNotFoundError:
-                pass
-        v, p = self._resolve(path, "create" if token is None else "write")
-        return await v.commit(p, bytes(data), version=token)
+        return await self.vfs.upload(path, data, exclusive=exclusive)
 
     async def write_file(self, path, text, **kwargs):
         """Encode text as UTF-8 and apply the same version checks as a binary upload."""
-        return await self.upload(path, text.encode(), **kwargs)
+        return await self.vfs.write_file(path, text, **kwargs)
 
     async def mkdir(self, path):
-        v, p = self._resolve(path, "mkdir")
-        await v.mkdir(p)
+        return await self.vfs.mkdir(path)
 
     async def remove(self, path, *, directory=False):
-        v, p = self._resolve(path, "rmdir" if directory else "delete")
-        if directory:
-            await v.rmdir(p)
-        else:
-            await v.unlink(p)
+        return await self.vfs.remove(path, directory=directory)
 
     async def rename(self, path, target):
         """Move an entry within a single volume after checking both paths."""
-        v, p = self._resolve(path, "rename")
-        w, q = self._resolve(target, "rename")
-        if w is not v or path.split("/")[1] != target.split("/")[1]:
-            raise PermissionError("Cross-volume rename")
-        await v.rename(p, q)
+        return await self.vfs.rename(path, target)
+
+    async def archive(self) -> bytes:
+        """Immediately export the visible workspace as a ZIP, without waiting for queued scripts."""
+        return await self.vfs.snapshot()
+
+    async def snapshot(self) -> bytes:
+        """Capture a workspace ZIP after previously queued scripts have finished."""
+        return await self._workspace_job(self.vfs.snapshot)
+
+    async def restore(self, data: bytes, *, replace: bool = False) -> None:
+        """Serialize a workspace restore with scripts. Replacing visible contents requires explicit opt-in."""
+        await self._workspace_job(lambda: self.vfs.restore(data, replace=replace))
+
+    async def _workspace_job(self, operation):
+        # Queue with create_task like _enqueue, so a just-submitted script gets
+        # its turn before a snapshot even when it hasn't acquired the lock yet.
+        async def run():
+            async with self._lock:
+                self._ensure()
+                return await operation()
+
+        return await asyncio.create_task(run())
 
     async def call(self, name, input):
         """Invoke a trusted host service without booting compute or registering a shell command."""
@@ -526,10 +487,10 @@ class SandboxSession:
             parent, _, name = path.rpartition("/")
             if name + "/" in await self.listdir(parent):
                 return {"dir": True}
-            v, p = self._resolve(path, "read")
+            v, p = self.vfs._resolve(path, "read")
             return {"size": (await v.stat(p)).size}
         if op == "read":
-            v, p = self._resolve(path, "read")
+            v, p = self.vfs._resolve(path, "read")
             return base64.b64encode(
                 await v.read_range(p, frame["offset"], frame["length"])
             ).decode()
@@ -555,102 +516,7 @@ class SandboxSession:
             return await self.rename(path, frame["to"])
         raise ValueError("Unknown operation")
 
-    async def _tree(self, root):
-        """Stage the permitted view and remember the versions needed for write-back."""
-        v = self.mounts[root]
-        tree = {}
-        versions = {}
-        size = 0
-
-        async def visit(path):
-            nonlocal size
-            for name in await self.listdir(path):
-                if len(tree) >= 4096:
-                    raise ValueError("Too many entries")
-                full = path + "/" + name.removesuffix("/")
-                rel = full[len(root) + 1 :]
-                if name.endswith("/"):
-                    tree[rel] = None
-                    await visit(full)
-                else:
-                    if v.capabilities.write:
-                        versions[rel] = (await v.stat(rel)).version
-                    data = await self.download(full, max_bytes=LIMIT - size)
-                    size += len(data)
-                    tree[rel] = base64.b64encode(data).decode()
-
-        if not self.scope.permissions.denies(root):
-            await visit(root)
-        return tree, versions
-
-    async def archive(self):
-        """Build an in-memory ZIP of the visible workspace."""
-        tree, _ = await self._tree("/workspace")
-        buf = io.BytesIO()
-        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-            for k, data in tree.items():
-                z.writestr(
-                    k + "/" if data is None else k,
-                    b"" if data is None else base64.b64decode(data),
-                )
-        return buf.getvalue()
-
-    async def _publish(self, changes, original):
-        """Validate the staged diff before writing. Each commit is independent and failures can leave partial changes."""
-        pending = []
-        for name, after in changes.items():
-            root = "/" + name
-            before, versions = original[name]
-            for rel in sorted(set(before) | set(after)):
-                check(rel)
-                if rel in before and rel in after and before[rel] == after[rel]:
-                    continue
-                if (
-                    rel in before
-                    and rel in after
-                    and (before[rel] is None or after[rel] is None)
-                ):
-                    raise ValueError("Type change")
-                op = (
-                    ("rmdir" if before[rel] is None else "delete")
-                    if rel not in after
-                    else (
-                        "mkdir"
-                        if after[rel] is None
-                        else ("write" if rel in before else "create")
-                    )
-                )
-                v, p = self._resolve(root + "/" + rel, op)
-                if op in ("write", "delete") and (
-                    (await v.stat(p)).version != versions.get(rel)
-                    or not versions.get(rel)
-                ):
-                    raise FileExistsError("Version conflict")
-                data = (
-                    base64.b64decode(after[rel], validate=True)
-                    if op in ("write", "create")
-                    else b""
-                )
-                if len(data) > LIMIT:
-                    raise ValueError("File too large")
-                pending.append((op, v, p, data, versions.get(rel)))
-        for op, v, p, data, version in sorted(
-            pending,
-            key=lambda t: (
-                {"mkdir": 0, "rmdir": 3, "delete": 2}.get(t[0], 1),
-                len(t[2]) * (-1 if t[0] == "rmdir" else 1),
-            ),
-        ):
-            if op == "mkdir":
-                await v.mkdir(p)
-            elif op == "rmdir":
-                await v.rmdir(p)
-            elif op == "delete":
-                await v.unlink(p)
-            else:
-                await v.commit(p, data, version=version)
-
-    async def _execute(self, kind, code, timeout, max_output_bytes, scope):
+    async def _execute(self, kind, code, timeout, max_output_bytes, scope, entry):
         """Keep private workspaces staged. Only eligible service volumes can stream through FUSE."""
         backend = self.owner.backend
         self._live = set()
@@ -672,12 +538,24 @@ class SandboxSession:
                 self._live.add(k)
                 trees[name] = {}
             else:
-                original[name] = await self._tree(k)
+                original[name] = await self.vfs._tree(k)
                 trees[name] = dict(original[name][0])
+        if entry is not None:
+            root, rel = _file(entry)
+            if "/" + root in self._live:
+                volume, name = self.vfs._resolve(entry, "read")
+                if (await volume.stat(name)).is_dir:
+                    raise IsADirectoryError(entry)
+            elif trees[root].get(rel) is None:
+                raise FileNotFoundError(entry)
         handle = await self._start()
         r = await handle.run(
             {
-                "protocol": {"js": 2, "ts": 3}.get(kind, 1),
+                **(
+                    {"protocol": 4, "entry": entry}
+                    if entry is not None
+                    else {"protocol": {"js": 2, "ts": 3}.get(kind, 1)}
+                ),
                 "env": dict(scope.env),
                 "kind": kind,
                 "code": code,
@@ -694,7 +572,7 @@ class SandboxSession:
             lambda frame: self._dispatch(frame, scope),
         )
         if r["exitCode"] == 0:
-            await self._publish(r.get("trees", {}), original)
+            await self.vfs._publish(r.get("trees", {}), original)
         return SandboxResult(
             r.get("stdout", ""),
             r.get("stderr", ""),
@@ -713,6 +591,41 @@ class SandboxSession:
         env: Mapping[str, str] | None = None,
     ) -> SandboxResult:
         """Serialize commands per session. The execution timeout excludes time spent waiting in the queue."""
+        return await self._enqueue(
+            kind, code, None, timeout, max_output_bytes, call_id, env
+        )
+
+    async def run_file(
+        self,
+        path: str,
+        *,
+        timeout=30,
+        max_output_bytes=1048576,
+        call_id=None,
+        env: Mapping[str, str] | None = None,
+    ) -> SandboxResult:
+        """Run an existing mounted script by filename, using its extension to select an enabled runtime."""
+        self.vfs._resolve(path, "read")
+        kind = {
+            "sh": "bash",
+            "bash": "bash",
+            "py": "python",
+            "js": "js",
+            "mjs": "js",
+            "cjs": "js",
+            "ts": "ts",
+            "mts": "ts",
+            "cts": "ts",
+        }.get(path.rsplit(".", 1)[-1])
+        if kind is None:
+            raise ValueError("Unsupported script extension")
+        return await self._enqueue(
+            kind, "", path, timeout, max_output_bytes, call_id, env
+        )
+
+    async def _enqueue(
+        self, kind, code, entry, timeout, max_output_bytes, call_id, env
+    ):
         self._ensure()
         if kind not in self.runtimes:
             raise ValueError("Unknown or disabled runtime")
@@ -736,7 +649,7 @@ class SandboxSession:
                 self._states[key] = "running"
                 async with asyncio.timeout(timeout):
                     return await self._execute(
-                        kind, code, timeout, max_output_bytes, scope
+                        kind, code, timeout, max_output_bytes, scope, entry
                     )
 
         started = time.monotonic()
@@ -807,5 +720,6 @@ class SandboxSession:
         for job in active:
             job.cancel()
         await asyncio.gather(*active, return_exceptions=True)
-        if self._handle:
-            await self._handle.close()
+        async with self._lock:
+            if self._handle:
+                await self._handle.close()

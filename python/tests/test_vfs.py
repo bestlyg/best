@@ -1,0 +1,148 @@
+import asyncio
+import io
+import stat
+import zipfile
+
+import best_sandbox as b
+import pytest
+
+pytestmark = pytest.mark.asyncio
+
+
+async def test_standalone_and_session_views():
+    fs = b.VirtualFileSystem(
+        permissions=b.SandboxPermissions(deny_read=("/src/secret.py",))
+    )
+    volume = b.MemoryVolume({"main.py": "print(1)", "secret.py": "private"})
+    fs.mount("/src", volume)
+    assert await fs.listdir("/src") == ["main.py"]
+    with pytest.raises(ValueError):
+        fs.mount("/src", volume)
+    box = b.Sandbox.create(vfs=fs, backend=b.local_backend(volume_mode="sync"))
+    fs.mount("/late", volume)
+    async with box.spawn() as s:
+        assert await s.vfs.listdir("/") == ["src/", "workspace/"]
+        with pytest.raises(RuntimeError):
+            s.vfs.mount("/extra", volume)
+        with pytest.raises(PermissionError):
+            await s.run_file("/src/secret.py")
+        with pytest.raises(PermissionError):
+            await s.vfs.write_file("/src/main.py", "oops")
+        with pytest.raises(ValueError, match="disabled"):
+            await s.run_file("/workspace/main.ts")
+        with pytest.raises(ValueError):
+            await s.run_file("/workspace/../outside.py")
+        with pytest.raises(ValueError):
+            await s.run_file("/workspace/a.txt")
+        with pytest.raises(FileNotFoundError):
+            await s.run_file("/workspace/missing.py")
+        assert s.instance_id is None
+        await s.vfs.write_file("/workspace/state", "before")
+        assert await s.read_file("/workspace/state") == "before"
+    with pytest.raises(RuntimeError):
+        await s.vfs.listdir("/")
+    assert await fs.read_file("/src/main.py") == "print(1)"
+    await box.close()
+
+
+async def test_run_file_project_and_persistence(tmp_path):
+    fs = b.VirtualFileSystem()
+    fs.mount(
+        "/workspace",
+        b.DirectoryVolume(tmp_path, capabilities=b.VolumeCapabilities.read_write()),
+    )
+    with pytest.raises(ValueError):
+        b.Sandbox.create(vfs=fs)
+    await fs.mkdir("/workspace/sub")
+    await fs.write_file("/workspace/sub/helper.py", "number = 42")
+    path = "/workspace/sub/main file.py"
+    await fs.write_file(
+        path,
+        """import os, sys
+from helper import number
+assert __file__.endswith('/sub/main file.py')
+assert sys.flags.isolated
+print(number, os.environ["LABEL"])
+open("workspace/result", "w").write(str(number))
+""",
+    )
+    box = b.Sandbox.create()
+    async with box.spawn(vfs=fs) as s:
+        r = await s.run_file(path, env={"LABEL": "ok"}, call_id="file-1")
+        assert not r.exit_code, r.stderr
+        assert r.stdout == "42 ok\n" and r.call_id == "file-1"
+        await s.write_file("/workspace/fail.sh", "echo bad > workspace/result; exit 9")
+        assert (await s.run_file("/workspace/fail.sh")).exit_code == 9
+    assert (tmp_path / "result").read_text() == "42"
+    async with box.spawn(vfs=fs) as s:
+        assert await s.read_file("/workspace/result") == "42"
+    await box.close()
+
+
+async def test_snapshot_restore_limits_and_queue():
+    box = b.Sandbox.create()
+    async with box.spawn() as s:
+        await s.mkdir("/workspace/empty")
+        await s.upload("/workspace/文件", b"\x00\xff")
+        job = asyncio.create_task(s.bash("echo saved > workspace/log"))
+        await asyncio.sleep(0)
+        snap = await s.snapshot()
+        assert not (await job).exit_code
+        await s.write_file("/workspace/extra", "keep")
+        with pytest.raises(FileExistsError):
+            await s.restore(snap)
+        await s.restore(snap, replace=True)
+        assert sorted(await s.listdir("/workspace")) == ["empty/", "log", "文件"]
+    async with box.spawn() as s:
+        await s.restore(snap)
+        assert await s.read_file("/workspace/log") == "saved\n"
+        assert await s.download("/workspace/文件") == b"\x00\xff"
+        assert s.instance_id is None
+    async with box.spawn(
+        permissions=b.SandboxPermissions(deny_write=("/workspace/log",))
+    ) as s:
+        with pytest.raises(PermissionError):
+            await s.restore(snap)
+        assert await s.listdir("/workspace") == []
+    await box.close()
+
+
+async def test_bad_snapshot_does_not_modify_workspace():
+    box = b.Sandbox.create()
+    link = zipfile.ZipInfo("link")
+    link.external_attr = (stat.S_IFLNK | 0o777) << 16
+    async with box.spawn() as s:
+        for bad in ("../oops", "/input/run", "a\\b", "C:/tmp", link, "x/file"):
+            buf = io.BytesIO()
+            with zipfile.ZipFile(buf, "w") as z:
+                z.writestr("x", b"keep")
+                z.writestr(bad, b"x")
+            with pytest.raises(ValueError):
+                await s.restore(buf.getvalue())
+            assert await s.listdir("/workspace") == []
+    await box.close()
+
+
+async def test_opendal_conditionally_create_and_read():
+    volume = b.OpenDALVolume(
+        "memory", capabilities=b.VolumeCapabilities(create=True, mkdir=True)
+    )
+    fs = b.VirtualFileSystem([b.Mount("/store", volume)])
+    await fs.mkdir("/store/src")
+    await fs.write_file("/store/src/run.py", "print(42)")
+    assert await fs.listdir("/store") == ["src/"]
+    assert await fs.listdir("/store/src") == ["run.py"]
+    assert await volume.read_range("src/run.py", 6, 15) == b"42)"
+    assert await volume.read_range("src/run.py", 30, 3) == b""
+    with pytest.raises(ValueError, match="limit"):
+        await fs.download("/store/src/run.py", max_bytes=3)
+    with pytest.raises(FileExistsError):
+        await fs.write_file("/store/src/run.py", "replace")
+    with pytest.raises(FileNotFoundError):
+        await fs.read_file("/store/missing")
+    with pytest.raises(ValueError, match="Unsupported"):
+        b.OpenDALVolume("memory", capabilities=b.VolumeCapabilities(write=True))
+    box = b.Sandbox.create(vfs=fs, backend=b.local_backend(volume_mode="sync"))
+    async with box.spawn() as s:
+        assert (await s.run_file("/store/src/run.py")).stdout == "42\n"
+    await box.close()

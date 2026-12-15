@@ -2,6 +2,8 @@
 
 在同一个[会话](./session)里，你可以先用 Bash 整理文件，再用 Python、TypeScript 或 JavaScript 处理数据。**宿主 SDK 决定默认开启哪些入口，调用的方法决定沙箱运行哪种语言。** 例如，Python 应用也能用 `s.ts(...)` 运行 TypeScript。
 
+手上已有一段源码时，直接调用下面的语言入口。如果代码来自挂载卷，或者项目需要相对导入，请用[按文件执行](#按文件执行)。两种方式都遵循相同的排队、权限、超时和取消规则。
+
 ## 按语言选择入口
 
 | 脚本语言 | 会话方法 | 默认启用的 SDK |
@@ -89,6 +91,45 @@ const result = await s.js("console.log(await Promise.resolve(6 * 7))")
 :::
 
 使用运行时对象配置时，`NodeRuntime("ts")` 选择 TypeScript，`NodeRuntime()` 默认选择 JavaScript。TypeScript 宿主构造对象时加 `new`。两种入口的[协议版本](./protocol#版本与语言)分别为 3 和 2。
+
+## 按文件执行
+
+`run_file(path)` / `runFile(path)` 接受包含挂载名的逻辑绝对路径。SDK 用后缀选择运行时，Runner 把文件路径作为单独的参数传给解释器。这样脚本可以使用真实文件名和同目录模块。直接传入的内联代码不会自动保存在工作区。
+
+在[已打开的会话 s](../advanced#用一个最小会话运行各页示例) 中创建一个有两个文件的项目。两段代码都输出 `42`，随后可以修改任意文件并再次执行入口。
+
+::: code-group
+```python [Python]
+await s.mkdir("/workspace/src")
+await s.write_file("/workspace/src/math_helper.py", "def twice(n): return n * 2")
+await s.write_file("/workspace/src/main.py",
+                   "from math_helper import twice\nprint(twice(21))")
+result = await s.run_file("/workspace/src/main.py", timeout=10)
+if result.exit_code:
+    raise RuntimeError(result.stderr)
+print(result.stdout.strip())
+```
+```ts [TypeScript]
+await s.mkdir("/workspace/src")
+await s.writeFile("/workspace/src/helper.mts", "export const twice = (n: number) => n * 2")
+await s.writeFile("/workspace/src/main.mts",
+  'import { twice } from "./helper.mts"; console.log(twice(21))')
+const result = await s.runFile("/workspace/src/main.mts", { timeout: 10 })
+if (result.exitCode) throw Error(result.stderr)
+console.log(result.stdout.trim())
+```
+:::
+
+| 文件后缀 | 入口 | 脚本执行时的行为 |
+|---|---|---|
+| `.sh`、`.bash` | `bash` | 使用 Bash，路径作为文件参数传入，无需可执行位 |
+| `.py` | `python` | 保留隔离模式，额外把入口所在目录放入模块搜索路径，可以导入同级模块 |
+| `.ts`、`.mts`、`.cts` | `ts` | 使用 Node 原生类型擦除，建议 ES 模块使用 `.mts` |
+| `.js`、`.mjs`、`.cjs` | `js` | 需显式启用 `js`。文件按 Node 的模块解析规则加载 |
+
+工作目录仍是挂载根目录。打开数据文件时写 `workspace/data.csv`，导入同目录模块时按脚本语言使用相对导入。文件入口也可以位于只读的 `/src`，这时把结果写入 `workspace/`。要复用整个项目，参见[虚拟文件系统](../volumes/vfs)与[工作区快照](./archive)。
+
+未知后缀、未开启的运行时、未授权的路径都会被拒绝。同步卷中的入口在轮到本次执行时从当前视图取得，前一条脚本成功生成的文件可以直接运行。旧版远程 Runner 不支持[文件协议 4](./protocol#版本与语言)，需要先更新来宾程序。
 
 ## 设置执行预算
 

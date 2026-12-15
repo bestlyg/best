@@ -14,7 +14,7 @@ best-sandbox = { workspace = true }
 
 [dependency-groups]
 dev = [
-    "best-sandbox[cloud,dsh,langchain,piagent]",
+    "best-sandbox[cloud,dsh,langchain,opendal,piagent]",
     "pytest>=8",
     "pytest-asyncio>=1",
     "ruff>=0.11",

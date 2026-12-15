@@ -11,3 +11,5 @@ export * from "./backends.mjs";
 export * from "./directory.mjs";
 export * from "./volumes.mjs";
 export * from "./config.mjs";
+export { VirtualFileSystem } from "./vfs.mjs";
+export { OpenDALVolume } from "./opendal.mjs";

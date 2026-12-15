@@ -55,6 +55,29 @@ try {
 
 Use logical absolute paths with SDK methods and paths relative to the working directory in scripts. The default memory workspace is discarded on session close. Supply a private writable volume for persistence. Explicitly close a sandbox when using a cloud backend with idle retention.
 
+## Run a project and save its workspace
+
+Use [VirtualFileSystem](https://bestlyg.github.io/best-sandbox/volumes/vfs.html) to prepare mounts before starting compute. Pass shared inputs to `Sandbox.create` and private workspaces to `spawn`. The session exposes the effective view as `session.vfs`. The following snippets use an open session.
+
+```python
+await session.write_file("/workspace/main.py", "print(6 * 7)")
+result = await session.run_file("/workspace/main.py")
+if result.exit_code:
+    raise RuntimeError(result.stderr)
+data = await session.snapshot()
+```
+
+```ts
+await session.writeFile("/workspace/main.mts", "const n: number = 6; console.log(n * 7)")
+const result = await session.runFile("/workspace/main.mts")
+if (result.exitCode) throw Error(result.stderr)
+const data = await session.snapshot()
+```
+
+[File execution](https://bestlyg.github.io/best-sandbox/concepts/execution.html) selects an enabled runtime by extension and passes the actual filename to the interpreter. Remote guests need a Runner supporting protocol 4. The host can save the ZIP and call `await nextSession.restore(data)` in a fresh session, including one using another backend or SDK. [Snapshot and restore](https://bestlyg.github.io/best-sandbox/concepts/archive.html) share the script queue. Replacement requires explicit opt-in and may delete visible files. Inline script calls do not save source files.
+
+For optional [OpenDAL storage](https://bestlyg.github.io/best-sandbox/volumes/opendal.html), install `uv add 'best-sandbox[opendal]'` or `pnpm add best-sandbox opendal@^0.50.0` on the host. OpenDAL volumes default to read-only. Request only the conditional writes supported by your storage service.
+
 ## Isolation keys and session IDs
 
 The 0.3.0 API accepts an optional host-defined isolation key. Omit it to create a random key per Sandbox. For repeatable storage paths, use `Sandbox.create(identity="build")` in Python or `Sandbox.create({ identity: "build" })` in TypeScript. Supply `SandboxIdentity(key="build", version=2)` or `{ key: "build", version: 2 }` to rotate the namespace. Choose the key in trusted application code and check access before mounting data.
@@ -149,7 +172,7 @@ Select a backend for local execution, Docker, E2B, Cube, an existing Linux VM ov
 
 ## Development
 
-Building either SDK from source requires Rust 1.83+ and Cargo. Run commands from the repository root. The uv workspace uses Python 3.12 by default. Its development group installs the local SDK with the cloud and agent integrations. The pnpm workspace uses Node 24 in CI and pins pnpm in `package.json`. The [example projects](https://github.com/bestlyg/best-sandbox/tree/main/examples) declare their own dependencies and use the local SDKs.
+Building either SDK from source requires Rust 1.83+ and Cargo. Run commands from the repository root. The uv workspace uses Python 3.12 by default. Its development group installs the local SDK with the cloud, OpenDAL and agent integrations. The pnpm workspace uses Node 24 in CI and pins pnpm in `package.json`. The [example projects](https://github.com/bestlyg/best-sandbox/tree/main/examples) declare their own dependencies and use the local SDKs.
 
 ```sh
 uv sync --locked

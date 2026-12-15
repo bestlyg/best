@@ -198,7 +198,7 @@ def main():
                     parent = ast.unparse(base)
                     if parent == "_Local":
                         parent = "backends._Local"
-                    if parent in symbols:
+                    if parent in symbols or parent in roots:
                         symbols[key]["parent"] = parent
     missing = set(best_sandbox.__all__) - symbols.keys()
     if missing:

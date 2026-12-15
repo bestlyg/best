@@ -46,7 +46,8 @@
   },
   "dependencies": {
     "fflate": "^0.8.4",
-    "smol-toml": "^1.4.2"
+    "smol-toml": "^1.4.2",
+    "yauzl": "^3.4.0"
   },
   "peerDependencies": {
     "@deepseek-ai/dsh-tools": "0.2.2-rc.5",
@@ -55,7 +56,8 @@
     "@langchain/core": "^1.5.4",
     "e2b": "2.67.1",
     "zod": "^4.6.7",
-    "langchain": "^1.6.11"
+    "langchain": "^1.6.11",
+    "opendal": "^0.50.0"
   },
   "peerDependenciesMeta": {
     "e2b": {
@@ -78,6 +80,9 @@
     },
     "langchain": {
       "optional": true
+    },
+    "opendal": {
+      "optional": true
     }
   },
   "devDependencies": {
@@ -90,7 +95,9 @@
     "e2b": "2.67.1",
     "langchain": "^1.6.11",
     "typescript": "^5.9.3",
-    "zod": "^4.6.7"
+    "zod": "^4.6.7",
+    "opendal": "^0.50.0",
+    "@types/yauzl": "^2.10.3"
   },
   "publishConfig": {
     "access": "public"

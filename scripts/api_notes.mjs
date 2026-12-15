@@ -25,6 +25,10 @@ const backend = [
   "计算提供方。默认按平台选择，首次需要执行脚本时才打开句柄。",
 ];
 const shared = {
+  vfs: [
+    "VirtualFileSystem | None",
+    "复制宿主虚拟文件系统的挂载表和路径限制，卷对象继续共享。含 /workspace 的视图只能传给 spawn。",
+  ],
   T: serviceType,
   env,
   mounts: [
@@ -252,8 +256,8 @@ const session = {
   ],
   owner: ["Sandbox", "拥有此会话的 Sandbox，负责后端及会话生命周期。"],
   mounts: [
-    "dict[str, Volume]",
-    "逻辑根路径到卷实例的映射，包括默认的 /workspace。",
+    "Mapping[str, Volume]",
+    "逻辑根路径到卷实例的只读映射，包括默认的 /workspace。直接访问卷会跳过会话路径限制。",
   ],
   commands: [
     "dict[str, Callable]",
@@ -294,7 +298,7 @@ const session = {
   "writeFile.path": filePath,
   "writeFile.text": ["str", "要保存的完整文本。已有内容会被替换。"],
   "writeFile.opts":
-    "透传给 upload 的写入选项。当前声明为 {}，运行时可传 { exclusive: true } 仅允许新建。",
+    "透传给 upload 的写入选项。可传 { exclusive: true } 仅允许新建。",
   "writeFile.opts.exclusive": exclusive,
   "writeFile.**kwargs": [
     "bool",
@@ -322,6 +326,27 @@ const session = {
     "Any",
     "传给服务的业务参数。处理器的第一个参数由 SDK 注入会话作用域。",
   ],
+  vfs: [
+    "VirtualFileSystem",
+    "与会话共享文件和权限的固定视图，不能再挂载新卷。会话关闭后停止服务。",
+  ],
+  snapshot: ["bytes", "等待前面的脚本完成，再把可见的工作区保存为 ZIP 字节。"],
+  restore: ["None", "在脚本队列中验证并恢复 ZIP。默认要求可见工作区为空。"],
+  "restore.data": "内存 ZIP 字节，只包含工作区根目录下的相对路径。",
+  "restore.opts": "恢复选项，默认不允许替换现有工作区。",
+  "restore.opts.replace":
+    "允许用快照替换当前可见文件。快照中缺失的可见文件会被删除。",
+  "restore.replace":
+    "显式开启后替换可见工作区，删除快照中没有的可见文件。默认关闭。",
+  runFile: [
+    "SandboxResult",
+    "按逻辑路径执行已挂载的文件。后缀选择运行时，未启用的语言会被拒绝。",
+  ],
+  ...group("runFile", {
+    ...runOptions,
+    path: filePath,
+    opts: scriptParams.opts,
+  }),
   archive: ["bytes", "将可见的工作区内容打包为内存 ZIP，不包括其他挂载。"],
   run: "按已启用的语言名称执行代码，返回输出、退出码和调用编号。超时通常返回 124，取消会中断等待。",
   ...group("run", {
@@ -465,10 +490,11 @@ const common = {
     kind: "用 ts 启用原生类型擦除，用 js 执行普通 JavaScript。为兼容已有的显式配置，单独构造 NodeRuntime() 默认取 js。",
   },
   RuntimeKind: {
-    bash: "非交互式 Bash 脚本，使用协议 1。",
-    python: "隔离模式下的 Python 3 脚本，使用协议 1。",
-    ts: "Node.js 原生 TypeScript 模块，使用协议 3。Node SDK 默认启用。",
-    js: "Node.js ES 模块，使用协议 2，需要显式启用。",
+    bash: "非交互式 Bash 脚本，内联执行使用协议 1，文件执行使用协议 4。",
+    python:
+      "隔离模式下的 Python 3 脚本，内联执行使用协议 1，文件执行使用协议 4。",
+    ts: "Node.js 原生 TypeScript 模块，内联执行使用协议 3，文件执行使用协议 4。Node SDK 默认启用。",
+    js: "Node.js JavaScript，内联执行使用协议 2，文件执行使用协议 4，需要显式启用。",
     value: "可用于 run 的入口标识。它们来自内置运行时对象的 kind 字段。",
   },
   id: {
@@ -700,6 +726,44 @@ Object.assign(common, {
       "当源卷至少开放一种修改操作时为真。仍需核对具体操作和路径权限。",
     ],
   },
+  VirtualFileSystem: {
+    ...session,
+    ...ctor(
+      "VirtualFileSystem",
+      {
+        mounts: shared.mounts,
+        permissions:
+          "路径限制，传入会话时只合并文件拒绝规则。网络由沙箱策略控制。",
+      },
+      "创建独立的宿主文件视图。独立使用时可用 mount 添加卷，工作区需自行挂载。",
+    ),
+    mount: "添加顶层挂载。与现有路径重名时失败，会话内的视图不可再添加挂载。",
+    "mount.target": "单层逻辑绝对路径，例如 /input。",
+    "mount.source": "应用授权的卷对象。多个视图可引用同一对象。",
+    snapshot:
+      "立即导出已挂载的 /workspace 中的可见文件和目录。需要等待脚本时使用会话的 snapshot。",
+    restore:
+      "立即验证并恢复 ZIP 到已挂载的 /workspace。需要排队时使用会话的 restore。",
+  },
+  OpenDALVolume: {
+    ...volume,
+    ...ctor(
+      "OpenDALVolume",
+      {
+        scheme: "OpenDAL 服务名，例如 memory 或 s3。必须来自受信配置。",
+        options:
+          "传给宿主 Operator 的服务配置。键使用 snake_case，存储凭证不会随卷传给脚本。",
+        opts,
+        capabilities,
+      },
+      "通过可选的 OpenDAL 依赖打开一个存储服务。初始化时检查是否支持请求的能力。",
+    ),
+    stat: "查询文件字节长度和服务返回的 ETag。缺少 ETag 的文件无法条件覆盖。",
+    readRange: "按偏移和可用长度向服务请求字节范围，超出文件尾返回空字节。",
+    commit:
+      "创建时要求目标不存在，覆盖时以 ETag 检查版本。不支持所需条件时拒绝写入。",
+    mkdir: "请求服务创建目录或目录标记，需要显式授予 mkdir。",
+  },
   Volume: volume,
   VolumeCapabilities: {
     ...caps,
@@ -929,10 +993,11 @@ Object.assign(common, {
   },
   Frame: {
     protocol:
-      "协议版本与 kind 必须配对。1 用于 Bash 和 Python，2 用于 JavaScript，3 用于 TypeScript。",
-    kind: "本次使用的入口。bash 和 python 只使用协议 1，js 使用协议 2，ts 使用协议 3。",
+      "协议版本与 kind 必须配对。1 用于 Bash 和 Python，2 用于 JavaScript，3 用于 TypeScript，4 用于按路径运行文件。",
+    kind: "文件模式由后缀选择 bash、python、js 或 ts。内联脚本使用协议 1 至 3。",
     env: "合并后的显式环境映射。省略时不额外注入变量。",
-    code: "交给目标语言解释器的一段源码。文件通过工作区传递。",
+    code: "内联脚本的源码。协议 4 要求传空字符串。",
+    entry: "仅协议 4 要求此字段。必须是本次挂载中可读的脚本逻辑绝对路径。",
     timeout: "本次执行的超时秒数。运行器应在超时后结束本次任务。",
     maxOutput: "标准输出和标准错误合计允许返回的字节上限。",
     commands: "脚本可使用的宿主命令名列表。具体处理函数留在宿主。",

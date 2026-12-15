@@ -28,7 +28,10 @@ async def main():
             )
             if r.exit_code:
                 raise RuntimeError(r.stderr)
-            result = await s.python("print(2*int(open('workspace/x').read()))")
+            await s.write_file(
+                "/workspace/probe.py", "print(2*int(open('workspace/x').read()))"
+            )
+            result = await s.run_file("/workspace/probe.py")
             assert result.exit_code == 0 and result.stdout.strip() == "42", result
             if args.reuse:
                 instance = s.instance_id

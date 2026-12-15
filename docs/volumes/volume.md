@@ -9,11 +9,12 @@
 | 本次请求生成的小文件 | [MemoryVolume](./memory) | 由内存对象的生命周期决定 |
 | 宿主已有的受信目录 | [DirectoryVolume](./directory) | 跟随宿主文件存储 |
 | 固定、已审核的下载地址 | [HttpVolume](./http) | 每次读取取决于源站 |
-| 对象存储、数据库或业务接口 | [自定义卷](./custom) | 由应用控制 |
+| S3 等 OpenDAL 服务 | [OpenDALVolume](./opendal) | 跟随对应的存储服务 |
+| 数据库或业务接口 | [自定义卷](./custom) | 由应用控制 |
 
 ## 从原始数据到脚本视图
 
-以 `Mount("/input", source)` 为例。宿主查询 `/input/plan.txt` 时，会话先核对[权限](../concepts/permissions)和[卷能力](./capabilities)，再让 `source` 读取 `plan.txt`。宿主直接调用卷的底层方法时不经过会话策略，因此面向用户的读写入口应走 Session。
+[VFS](./vfs) 把多个挂载组成一个文件视图。以 `Mount("/input", source)` 为例。宿主查询 `/input/plan.txt` 时，会话先核对[权限](../concepts/permissions)和[卷能力](./capabilities)，再让 `source` 读取 `plan.txt`。宿主直接调用卷的底层方法时不经过会话策略，因此面向用户的读写入口应走 Session。
 
 脚本运行时，[Sync](./sync) 在启动前读取可见文件，[FUSE](./fuse) 在实际访问时请求文件内容。脚本中同样可以写 `cat input/plan.txt`。工作区和物理目录总是使用同步视图。
 

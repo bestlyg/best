@@ -58,6 +58,8 @@ import ApiLookup from '../.vitepress/theme/ApiLookup.vue'
 
 `Volume` 的路径相对于挂载根目录。`SandboxSession` 的路径是含挂载名的逻辑绝对路径。
 
+- [VirtualFileSystem](./typescript/virtualfilesystem) 管理独立或会话内的挂载与文件操作
+- [OpenDALVolume](./typescript/opendalvolume) 通过 Apache OpenDAL 接入存储
 - [Mount](./typescript/mount) 把文件卷挂到逻辑路径
 - [Volume](./typescript/volume) 实现自定义卷
 - [VolumeCapabilities](./typescript/volumecapabilities) 声明支持的读写操作

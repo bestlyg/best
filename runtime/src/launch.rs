@@ -348,7 +348,32 @@ pub fn prepare(frame: &Frame, root: &Path) -> Result<Launch> {
     if container {
         command.arg(frame.image.as_ref().unwrap());
     }
-    command.args(flags);
+    if let Some(entry) = &frame.entry {
+        // Always pass the path as a single argument relative to the execution root.
+        // Python isolated mode omits the script directory. Add only that directory
+        // so sibling imports work without adding the entire working directory.
+        let file_flags: &[&str] = match frame.kind.as_str() {
+            "bash" => &["--noprofile", "--norc", "--"],
+            "python" => &[
+                "-I",
+                "-B",
+                "-c",
+                concat!(
+                    "import os, runpy, sys\n",
+                    "sys.argv.pop(0)\n",
+                    "path = os.path.abspath(sys.argv[0])\n",
+                    "sys.path.insert(0, os.path.dirname(path))\n",
+                    "runpy.run_path(path, run_name='__main__')"
+                ),
+            ],
+            "ts" => &["--no-global-search-paths", "--experimental-strip-types"],
+            "js" => &["--no-global-search-paths"],
+            _ => anyhow::bail!("Unknown runtime"),
+        };
+        command.args(file_flags).arg(format!(".{entry}"));
+    } else {
+        command.args(flags);
+    }
     Ok(Launch {
         command,
         container: name,

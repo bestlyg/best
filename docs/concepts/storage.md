@@ -1,6 +1,6 @@
 # SandboxStorage 存储键
 
-需要在不同执行之间找到同一份文件时，宿主可以用 `SandboxStorage` 计算路径。相同输入在 Python 和 TypeScript 里得到相同的键。SDK 只派生路径，文件保存、挂载、归档与恢复由宿主负责。
+需要在不同执行之间找到同一份文件时，宿主可以用 `SandboxStorage` 计算路径。相同输入在 Python 和 TypeScript 里得到相同的键。`SandboxStorage` 只派生路径。宿主决定保存位置和归属，再调用[工作区快照与恢复](./archive)读写 ZIP。
 
 ## 键的层次
 

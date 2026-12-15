@@ -88,7 +88,7 @@ function contracts(entries, py) {
       "属性",
     );
     fields("parameters", "", { code: str });
-    fields("SandboxSession", "writeFile.opts.", { "exclusive?": "boolean" });
+    entries.Frame.members.entry.condition = "仅协议 4 必填";
     fields("Dispatch", "frame.", {
       op: '"command" | "volume"',
       "name?": str,
@@ -205,9 +205,10 @@ function resolveMembers(entries, py) {
         }
       }
       if (symbol === "Sandbox") forward("create", "__init__");
-      if (symbol === "SandboxSession") {
-        for (const lang of ["bash", "python", "ts", "js"])
-          forward(lang, "run", symbol, ["kind"]);
+      if (symbol === "SandboxSession" || symbol === "VirtualFileSystem") {
+        if (symbol === "SandboxSession")
+          for (const lang of ["bash", "python", "ts", "js"])
+            forward(lang, "run", symbol, ["kind"]);
         forward("write_file", "upload", symbol, ["data"]);
       }
       if (symbol === "LinuxSandboxBackend")
@@ -297,6 +298,7 @@ function metadata(m, slugs, py) {
       (m.role === "固定" || m.role === "常量" ? "值 " : "默认 ") +
         code(m.default),
     );
+  else if (m.condition) hints.push(m.condition);
   else if (m.optional) hints.push("可选");
   else if (["参数", "字段"].includes(m.role)) hints.push("必填");
   if ((m.contract && !m.via) || m.inferred) hints.push("调用约定");

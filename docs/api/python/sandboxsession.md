@@ -13,13 +13,14 @@ pageClass: api-reference api-detail
 
 类 · `from best_sandbox import SandboxSession` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L346)
 
-**方法索引**　[`__init__`](#sandboxsession-init) · [`inspect`](#sandboxsession-inspect) · [`listdir`](#sandboxsession-listdir) · [`download`](#sandboxsession-download) · [`read_file`](#sandboxsession-read-file) · [`upload`](#sandboxsession-upload) · [`write_file`](#sandboxsession-write-file) · [`mkdir`](#sandboxsession-mkdir) · [`remove`](#sandboxsession-remove) · [`rename`](#sandboxsession-rename) · [`call`](#sandboxsession-call) · [`archive`](#sandboxsession-archive) · [`run`](#sandboxsession-run) · [`bash`](#sandboxsession-bash) · [`python`](#sandboxsession-python) · [`ts`](#sandboxsession-ts) · [`js`](#sandboxsession-js) · [`cancel`](#sandboxsession-cancel) · [`close`](#sandboxsession-close)
+**方法索引**　[`__init__`](#sandboxsession-init) · [`inspect`](#sandboxsession-inspect) · [`listdir`](#sandboxsession-listdir) · [`download`](#sandboxsession-download) · [`read_file`](#sandboxsession-read-file) · [`upload`](#sandboxsession-upload) · [`write_file`](#sandboxsession-write-file) · [`mkdir`](#sandboxsession-mkdir) · [`remove`](#sandboxsession-remove) · [`rename`](#sandboxsession-rename) · [`archive`](#sandboxsession-archive) · [`snapshot`](#sandboxsession-snapshot) · [`restore`](#sandboxsession-restore) · [`call`](#sandboxsession-call) · [`run`](#sandboxsession-run) · [`run_file`](#sandboxsession-run-file) · [`bash`](#sandboxsession-bash) · [`python`](#sandboxsession-python) · [`ts`](#sandboxsession-ts) · [`js`](#sandboxsession-js) · [`cancel`](#sandboxsession-cancel) · [`close`](#sandboxsession-close)
 
 ## 成员与类型
 
 | [`SandboxSession`](#sandboxsession) · 成员与类型 | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="sandboxsession-mounts" data-path="mounts" href="#sandboxsession-mounts"><code>mounts</code></a><br><code class="api-type">dict&#91;str, <a href="./volume.html">Volume</a>&#93;</code><br><small>属性 · 调用约定</small> | 逻辑根路径到卷实例的映射，包括默认的 /workspace。 |
+| <a class="api-member" id="sandboxsession-vfs" data-path="vfs" href="#sandboxsession-vfs"><code>vfs</code></a><br><code class="api-type"><a href="./virtualfilesystem.html">VirtualFileSystem</a></code><br><small>属性 · 调用约定</small> | 与会话共享文件和权限的固定视图，不能再挂载新卷。会话关闭后停止服务。 |
+| <a class="api-member" id="sandboxsession-mounts" data-path="mounts" href="#sandboxsession-mounts"><code>mounts</code></a><br><code class="api-type">Mapping&#91;str, <a href="./volume.html">Volume</a>&#93;</code><br><small>属性 · 调用约定</small> | 逻辑根路径到卷实例的只读映射，包括默认的 /workspace。直接访问卷会跳过会话路径限制。 |
 | <a class="api-member" id="sandboxsession-owner" data-path="owner" href="#sandboxsession-owner"><code>owner</code></a><br><code class="api-type"><a href="./sandbox.html">Sandbox</a></code><br><small>属性 · 调用约定</small> | 拥有此会话的 Sandbox，负责后端及会话生命周期。 |
 | <a class="api-member" id="sandboxsession-scope" data-path="scope" href="#sandboxsession-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope.html">SessionScope</a></code><br><small>属性 · 调用约定</small> | 当前身份与权限快照。会话默认环境可从 scope.env 读取。 |
 | <a class="api-member" id="sandboxsession-commands" data-path="commands" href="#sandboxsession-commands"><code>commands</code></a><br><code class="api-type">dict&#91;str, Callable&#93;</code><br><small>属性 · 调用约定</small> | 当前可由脚本调用的命令处理器，按命令名称索引。 |
@@ -113,6 +114,26 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandboxsession-rename-path" data-path="rename.path" href="#sandboxsession-rename-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 调用约定</small> | 含挂载名的逻辑绝对路径，例如 /workspace/report.txt。不能包含空段、点段或反斜线。 |
 | <a class="api-member" id="sandboxsession-rename-target" data-path="rename.target" href="#sandboxsession-rename-target"><code>target</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 调用约定</small> | 目标的逻辑绝对路径，必须与源路径属于同一挂载。 |
 
+## `archive`
+
+| [`SandboxSession`](#sandboxsession) · `archive` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="sandboxsession-archive" data-path="archive" href="#sandboxsession-archive"><code>archive()</code></a><br><code class="api-type">bytes</code><br><small>async · 方法返回</small> | 将可见的工作区内容打包为内存 ZIP，不包括其他挂载。 |
+
+## `snapshot`
+
+| [`SandboxSession`](#sandboxsession) · `snapshot` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="sandboxsession-snapshot" data-path="snapshot" href="#sandboxsession-snapshot"><code>snapshot()</code></a><br><code class="api-type">bytes</code><br><small>async · 方法返回</small> | 等待前面的脚本完成，再把可见的工作区保存为 ZIP 字节。 |
+
+## `restore`
+
+| [`SandboxSession`](#sandboxsession) · `restore` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="sandboxsession-restore" data-path="restore" href="#sandboxsession-restore"><code>restore()</code></a><br><code class="api-type">None</code><br><small>async · 方法返回</small> | 在脚本队列中验证并恢复 ZIP。默认要求可见工作区为空。 |
+| <a class="api-member" id="sandboxsession-restore-data" data-path="restore.data" href="#sandboxsession-restore-data"><code>data</code></a><br><code class="api-type">bytes</code><br><small>参数 · 必填</small> | 内存 ZIP 字节，只包含工作区根目录下的相对路径。 |
+| <a class="api-member" id="sandboxsession-restore-replace" data-path="restore.replace" href="#sandboxsession-restore-replace"><code>replace</code></a><br><code class="api-type">bool</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `False`</small> | 显式开启后替换可见工作区，删除快照中没有的可见文件。默认关闭。 |
+
 ## `call`
 
 | [`SandboxSession`](#sandboxsession) · `call` | 作用与约束 |
@@ -120,12 +141,6 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandboxsession-call" data-path="call" href="#sandboxsession-call"><code>call()</code></a><br><code class="api-type">Any</code><br><small>async · 方法返回 · 调用约定</small> | 直接调用宿主注册的服务，可等待异步结果。不会为此启动计算实例。 |
 | <a class="api-member" id="sandboxsession-call-name" data-path="call.name" href="#sandboxsession-call-name"><code>name</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 调用约定</small> | 服务注册名，必须在会话服务表中存在。 |
 | <a class="api-member" id="sandboxsession-call-input" data-path="call.input" href="#sandboxsession-call-input"><code>input</code></a><br><code class="api-type">Any</code><br><small>参数 · 必填 · 调用约定</small> | 传给服务的业务参数。处理器的第一个参数由 SDK 注入会话作用域。 |
-
-## `archive`
-
-| [`SandboxSession`](#sandboxsession) · `archive` | 作用与约束 |
-| --- | --- |
-| <a class="api-member" id="sandboxsession-archive" data-path="archive" href="#sandboxsession-archive"><code>archive()</code></a><br><code class="api-type">bytes</code><br><small>async · 方法返回 · 调用约定</small> | 将可见的工作区内容打包为内存 ZIP，不包括其他挂载。 |
 
 ## `run`
 
@@ -138,6 +153,17 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandboxsession-run-max-output-bytes" data-path="run.max_output_bytes" href="#sandboxsession-run-max-output-bytes"><code>max_output_bytes</code></a><br><code class="api-type">int</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `1048576` · 调用约定</small> | 标准输出与标准错误共用的字节上限。默认 1 MiB，最大 32 MiB，内置运行器超限时停止进程并返回退出码 1。 |
 | <a class="api-member" id="sandboxsession-run-call-id" data-path="run.call_id" href="#sandboxsession-run-call-id"><code>call_id</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None` · 调用约定</small> | 本次脚本的唯一编号，省略时自动生成。即使任务已结束，同一会话也不能重复使用。 |
 | <a class="api-member" id="sandboxsession-run-env" data-path="run.env" href="#sandboxsession-run-env"><code>env</code></a><br><code class="api-type">Mapping&#91;str, str&#93; &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 仅覆盖本次执行、子进程与命令回调的变量。下一次调用仍使用会话默认值。 |
+
+## `run_file`
+
+| [`SandboxSession`](#sandboxsession) · `run_file` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="sandboxsession-run-file" data-path="run_file" href="#sandboxsession-run-file"><code>run_file()</code></a><br><code class="api-type"><a href="./sandboxresult.html">SandboxResult</a></code><br><small>async · 方法返回</small> | 按逻辑路径执行已挂载的文件。后缀选择运行时，未启用的语言会被拒绝。 |
+| <a class="api-member" id="sandboxsession-run-file-path" data-path="run_file.path" href="#sandboxsession-run-file-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 含挂载名的逻辑绝对路径，例如 /workspace/report.txt。不能包含空段、点段或反斜线。 |
+| <a class="api-member" id="sandboxsession-run-file-timeout" data-path="run_file.timeout" href="#sandboxsession-run-file-timeout"><code>timeout</code></a><br><code class="api-type">float</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `30` · 调用约定</small> | 脚本开始运行后的时间预算，默认 30 秒，范围大于 0 且不超过 3600。排队时间不计入。 |
+| <a class="api-member" id="sandboxsession-run-file-max-output-bytes" data-path="run_file.max_output_bytes" href="#sandboxsession-run-file-max-output-bytes"><code>max_output_bytes</code></a><br><code class="api-type">int</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `1048576` · 调用约定</small> | 标准输出与标准错误共用的字节上限。默认 1 MiB，最大 32 MiB，内置运行器超限时停止进程并返回退出码 1。 |
+| <a class="api-member" id="sandboxsession-run-file-call-id" data-path="run_file.call_id" href="#sandboxsession-run-file-call-id"><code>call_id</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None` · 调用约定</small> | 本次脚本的唯一编号，省略时自动生成。即使任务已结束，同一会话也不能重复使用。 |
+| <a class="api-member" id="sandboxsession-run-file-env" data-path="run_file.env" href="#sandboxsession-run-file-env"><code>env</code></a><br><code class="api-type">Mapping&#91;str, str&#93; &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 仅覆盖本次执行、子进程与命令回调的变量。下一次调用仍使用会话默认值。 |
 
 ## `bash`
 
@@ -250,12 +276,20 @@ class SandboxSession:
         """Move an entry within a single volume after checking both paths."""
         ...
 
-    async def call(self, name, input):
-        """Invoke a trusted host service without booting compute or registering a shell command."""
+    async def archive(self) -> bytes:
+        """Immediately export the visible workspace as a ZIP, without waiting for queued scripts."""
         ...
 
-    async def archive(self):
-        """Build an in-memory ZIP of the visible workspace."""
+    async def snapshot(self) -> bytes:
+        """Capture a workspace ZIP after previously queued scripts have finished."""
+        ...
+
+    async def restore(self, data: bytes, *, replace: bool = False) -> None:
+        """Serialize a workspace restore with scripts. Replacing visible contents requires explicit opt-in."""
+        ...
+
+    async def call(self, name, input):
+        """Invoke a trusted host service without booting compute or registering a shell command."""
         ...
 
     async def run(
@@ -269,6 +303,18 @@ class SandboxSession:
         env: Mapping[str, str] | None = None,
     ) -> SandboxResult:
         """Serialize commands per session. The execution timeout excludes time spent waiting in the queue."""
+        ...
+
+    async def run_file(
+        self,
+        path: str,
+        *,
+        timeout=30,
+        max_output_bytes=1048576,
+        call_id=None,
+        env: Mapping[str, str] | None = None,
+    ) -> SandboxResult:
+        """Run an existing mounted script by filename, using its extension to select an enabled runtime."""
         ...
 
     async def bash(self, code, *, env: Mapping[str, str] | None = None, **kwargs):

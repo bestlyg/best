@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:Logger -->
 
-接口 · `import type { Logger } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L115)
+接口 · `import type { Logger } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L116)
 
 ## `info`
 

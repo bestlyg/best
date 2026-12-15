@@ -1,0 +1,268 @@
+from __future__ import annotations
+
+import base64
+import io
+import zipfile
+from collections.abc import Sequence
+from types import MappingProxyType
+
+from ._snapshot import unpack
+from .config import SandboxPermissions
+from .volumes import LIMIT, Mount, Volume, check
+
+
+def _file(path):
+    if not path.startswith("/"):
+        raise ValueError("Use an absolute logical path")
+    return check(path[1:]).split("/", 1)
+
+
+class VirtualFileSystem:
+    """Route absolute paths to host volumes without allocating compute. Session views have fixed mounts."""
+
+    def __init__(
+        self,
+        mounts: Sequence[Mount] = (),
+        *,
+        permissions: SandboxPermissions | None = None,
+    ):
+        self._permissions = permissions or SandboxPermissions()
+        self._volumes: dict[str, Volume] = {}
+        self._guard = None
+        for item in mounts:
+            self.mount(item.target, item.source)
+
+    def _ensure(self):
+        if self._guard:
+            self._guard()
+
+    def mount(self, target: str, source: Volume) -> None:
+        """Add a top-level mount to a standalone view. Existing session views stay unchanged."""
+        if self._guard:
+            raise RuntimeError("Session mounts are fixed")
+        item = Mount(target, source)
+        if item.target in self._volumes:
+            raise ValueError("Duplicate mount")
+        self._volumes[target] = source
+
+    def _bindings(self):
+        self._ensure()
+        return tuple(Mount(k, v) for k, v in self._volumes.items())
+
+    def _restrict(self, policy):
+        self._ensure()
+        return policy.intersect(
+            SandboxPermissions(
+                self._permissions.deny_read,
+                self._permissions.deny_write,
+                network="allow",
+            )
+        )
+
+    def _bind(self, guard):
+        for path in self._permissions.deny_read + self._permissions.deny_write:
+            if "/" + _file(path)[0] not in self._volumes:
+                raise ValueError("Permission refers to unmounted volume")
+        self._guard = guard
+        return MappingProxyType(self._volumes)
+
+    def _resolve(self, path, op):
+        """Check both permissions and provider capabilities before returning a volume-relative path."""
+        self._ensure()
+        parts = _file(path)
+        volume = self._volumes.get("/" + parts[0])
+        mutating = op not in ("listdir", "read")
+        if (
+            volume is None
+            or not getattr(volume.capabilities, op)
+            or self._permissions.denies(path, mutating)
+        ):
+            raise PermissionError(path)
+        if len(parts) == 1 and op != "listdir":
+            raise ValueError("File path required")
+        return volume, parts[1] if len(parts) == 2 else ""
+
+    async def listdir(self, path):
+        """List the visible children of a logical directory, excluding denied paths."""
+        self._ensure()
+        if path == "/":
+            return [
+                k[1:] + "/" for k in self._volumes if not self._permissions.denies(k)
+            ]
+        v, p = self._resolve(path, "listdir")
+        items = await v.listdir(p)
+        for x in items:
+            if "/" in check(x.removesuffix("/")):
+                raise ValueError("Invalid directory entry")
+        return [
+            x
+            for x in items
+            if not self._permissions.denies(path + "/" + x.removesuffix("/"))
+        ]
+
+    async def download(self, path, *, max_bytes=LIMIT):
+        """Read a logical file as bytes, rejecting content above the supplied byte limit."""
+        v, p = self._resolve(path, "read")
+        data = await v.read(p, max_bytes=max_bytes)
+        if len(data) > max_bytes:
+            raise ValueError("File exceeds limit")
+        return data
+
+    async def read_file(self, path):
+        """Decode a logical file as UTF-8."""
+        return (await self.download(path)).decode()
+
+    async def upload(self, path, data, *, exclusive=False):
+        """Conditionally replace a file or create it. Exclusive mode always requests a new file."""
+        self._ensure()
+        if len(data) > LIMIT:
+            raise ValueError("File exceeds limit")
+        parts = _file(path)
+        if len(parts) != 2:
+            raise ValueError("Missing file")
+        v = self._volumes.get("/" + parts[0])
+        if v is None or self._permissions.denies(path, True):
+            raise PermissionError(path)
+        token = None
+        if not exclusive and v.capabilities.write:
+            try:
+                token = (await v.stat(parts[1])).version
+                if token is None:
+                    raise ValueError("Writable file requires version")
+            except FileNotFoundError:
+                pass
+        v, p = self._resolve(path, "create" if token is None else "write")
+        return await v.commit(p, bytes(data), version=token)
+
+    async def write_file(self, path, text, **kwargs):
+        """Encode text as UTF-8 and apply the same version checks as a binary upload."""
+        return await self.upload(path, text.encode(), **kwargs)
+
+    async def mkdir(self, path):
+        v, p = self._resolve(path, "mkdir")
+        await v.mkdir(p)
+
+    async def remove(self, path, *, directory=False):
+        v, p = self._resolve(path, "rmdir" if directory else "delete")
+        if directory:
+            await v.rmdir(p)
+        else:
+            await v.unlink(p)
+
+    async def rename(self, path, target):
+        """Move an entry within a single volume after checking both paths."""
+        v, p = self._resolve(path, "rename")
+        w, q = self._resolve(target, "rename")
+        if w is not v or path.split("/")[1] != target.split("/")[1]:
+            raise PermissionError("Cross-volume rename")
+        await v.rename(p, q)
+
+    async def _tree(self, root):
+        """Stage the permitted view and remember the versions needed for write-back."""
+        self._ensure()
+        if root not in self._volumes:
+            raise ValueError("Missing workspace mount")
+        v = self._volumes[root]
+        tree = {}
+        versions = {}
+        size = 0
+
+        async def visit(path):
+            nonlocal size
+            for name in await self.listdir(path):
+                if len(tree) >= 4096:
+                    raise ValueError("Too many entries")
+                full = path + "/" + name.removesuffix("/")
+                rel = full[len(root) + 1 :]
+                if name.endswith("/"):
+                    tree[rel] = None
+                    await visit(full)
+                else:
+                    if v.capabilities.write:
+                        versions[rel] = (await v.stat(rel)).version
+                    data = await self.download(full, max_bytes=LIMIT - size)
+                    size += len(data)
+                    tree[rel] = base64.b64encode(data).decode()
+
+        if not self._permissions.denies(root):
+            await visit(root)
+        return tree, versions
+
+    async def snapshot(self) -> bytes:
+        """Build an in-memory ZIP of the visible workspace."""
+        tree, _ = await self._tree("/workspace")
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            for k, data in tree.items():
+                z.writestr(
+                    k + "/" if data is None else k,
+                    b"" if data is None else base64.b64decode(data),
+                )
+        return buf.getvalue()
+
+    async def _publish(self, changes, original):
+        """Validate the staged diff before writing. Each commit is independent and failures can leave partial changes."""
+        pending = []
+        for name, after in changes.items():
+            root = "/" + name
+            before, versions = original[name]
+            for rel in sorted(set(before) | set(after)):
+                check(rel)
+                if rel in before and rel in after and before[rel] == after[rel]:
+                    continue
+                if (
+                    rel in before
+                    and rel in after
+                    and (before[rel] is None or after[rel] is None)
+                ):
+                    raise ValueError("Type change")
+                op = (
+                    ("rmdir" if before[rel] is None else "delete")
+                    if rel not in after
+                    else (
+                        "mkdir"
+                        if after[rel] is None
+                        else ("write" if rel in before else "create")
+                    )
+                )
+                v, p = self._resolve(root + "/" + rel, op)
+                if op in ("write", "delete") and (
+                    (await v.stat(p)).version != versions.get(rel)
+                    or not versions.get(rel)
+                ):
+                    raise FileExistsError("Version conflict")
+                data = (
+                    base64.b64decode(after[rel], validate=True)
+                    if op in ("write", "create")
+                    else b""
+                )
+                self._ensure()
+                if len(data) > LIMIT:
+                    raise ValueError("File too large")
+                pending.append((op, v, p, data, versions.get(rel)))
+        for op, v, p, data, version in sorted(
+            pending,
+            key=lambda t: (
+                {"mkdir": 0, "rmdir": 3, "delete": 2}.get(t[0], 1),
+                len(t[2]) * (-1 if t[0] == "rmdir" else 1),
+            ),
+        ):
+            if op == "mkdir":
+                await v.mkdir(p)
+            elif op == "rmdir":
+                await v.rmdir(p)
+            elif op == "delete":
+                await v.unlink(p)
+            else:
+                await v.commit(p, data, version=version)
+
+    async def restore(self, data: bytes, *, replace: bool = False) -> None:
+        """Restore a validated ZIP to an empty workspace, or explicitly replace its visible contents."""
+        self._ensure()
+        if self._permissions.denies("/workspace", True):
+            raise PermissionError("/workspace")
+        tree = unpack(data)
+        previous = await self._tree("/workspace")
+        if previous[0] and replace is not True:
+            raise FileExistsError("Workspace is not empty")
+        await self._publish({"workspace": tree}, {"workspace": previous})

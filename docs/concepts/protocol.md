@@ -32,8 +32,9 @@ command -v bwrap
 | 1 | `python` | Python 3 隔离模式，使用 `-I -B -` |
 | 2 | `js` | `node --no-global-search-paths --input-type=module -` |
 | 3 | `ts` | `node --no-global-search-paths --experimental-strip-types --input-type=module-typescript -` |
+| 4 | `bash`、`python`、`js`、`ts` | [按文件执行](./execution#按文件执行)，由 `entry` 指定已挂载的文件 |
 
-JavaScript 和 TypeScript 分别使用版本 2、3，避免旧版 Runner 误用其他解释器。其他字段和响应格式保持一致。自定义后端应校验版本和语言组合，拒绝所有未知组合。脚本经标准输入传递。解释器由执行端解析，请勿从模型参数中读取命令行或解释器路径。
+协议 1 至 3 使用标准输入传入源码。协议 4 将 `code` 置为空字符串，新增 `entry` 字段，解释器的标准输入为空。自定义后端应校验版本和语言组合，拒绝所有未知组合。解释器由执行端解析，请勿从模型参数中读取命令行或解释器路径。
 
 ## 请求帧
 
@@ -52,6 +53,8 @@ JavaScript 和 TypeScript 分别使用版本 2、3，避免旧版 Runner 误用�
   "maxOutput": 65536
 }
 ```
+
+运行同一段已保存的 Bash 脚本时，将上面的 `protocol` 改为 `4`，保留 `kind: "bash"`，设置 `code: ""` 和 `entry: "/workspace/main.sh"`。`trees.workspace` 中需要有 `main.sh` 的 Base64 文件正文。实时卷入口由已授权的 `live` 回调提供。Runner 拒绝越界路径、未知挂载、同步视图中不存在的文件和不匹配的后缀。路径作为单个参数传入，不能拼接成 shell 命令。
 
 `env` 是可选的字符串映射，携带本次调用合并后的[环境变量](./environment)。缺省时没有额外变量。自定义后端应把它交给当前执行的子进程，不能写入宿主全局环境或复用实例的持久配置。命令回调只传名称和参数，宿主从本次调用的上下文读取变量。
 

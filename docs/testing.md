@@ -88,6 +88,7 @@ JavaScript 容器测试独立开启。只有在 `BEST_TEST_NODE_IMAGE` 中指定
 
 | 测试 | 运行环境 | 验收内容 |
 |---|---|---|
+| `test_portable_vfs.py` | macOS 或 Linux | Python 保存 ZIP，Node 恢复并运行项目，Python 再读回结果。两端通过 OpenDAL 访问本地模拟的 S3 条件读写接口 |
 | `test_storage.py` | macOS 或 Linux | 两端对相同的隔离键、版本和任务编号生成完全一致的存储路径 |
 | `test_cloud.py` | macOS 或 Linux | 两种语言各运行 E2B、Cube、Cube 无流量令牌三个场景 |
 | `test_guests.py` | 安装 Bubblewrap 的 Linux | 两种语言各运行 MicroVM 和 AgentENV 两个场景 |

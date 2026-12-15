@@ -6,7 +6,9 @@ Python 与 TypeScript 各自在宿主中实现 Session、授权、存储和后�
 |---|---|---|
 | Agent 工具 | 可选框架适配器 | 参数结构、调用 ID、取消信号、结果格式 |
 | 应用 | 业务宿主 | 确定身份、接入鉴权、选择数据、控制会话生命周期 |
-| SDK | Python 或 TypeScript | 挂载表、权限交集、执行队列、事件、受信回调 |
+| SDK | Python 或 TypeScript | 会话、执行队列、事件、受信回调 |
+| [VFS](./volumes/vfs) | 宿主 SDK | 挂载表、路径权限、同步差异、工作区快照与恢复 |
+| [Volume](./volumes/volume) | 内置卷、[OpenDAL](./volumes/opendal) 或自定义实现 | 实际存储、条件提交、范围读取 |
 | Backend | 平台适配器 | 分配实例、传输请求、处理取消、回收资源 |
 | Runner | Rust 独立可执行程序 | 投影文件、选择系统隔离策略、执行脚本并收集结果 |
 
@@ -14,7 +16,7 @@ Python 与 TypeScript 各自在宿主中实现 Session、授权、存储和后�
 
 1. 宿主调用 `Sandbox.create`，指定身份、后端、共享挂载和插件。此时不会申请 VM。
 2. `spawn` 生成新的 `sandboxId`，合并会话挂载与命令，校验权限和能力。文件 API 与 Service 直接在宿主侧调用。
-3. `run` 及快捷方式 `bash`、`python`、`ts`、`js` 创建 `callId`，记录 `execution.start` 并排队。轮到此调用时开始计算超时。SDK 按策略过滤目录，给同步卷记录文件版本，给实时卷登记回调。
+3. `run_file` / `runFile`、`run` 及快捷方式 `bash`、`python`、`ts`、`js` 创建 `callId`，记录 `execution.start` 并排队。轮到此调用时开始计算超时。SDK 按策略过滤目录，给同步卷记录文件版本，给实时卷登记回调。
 4. SDK 在首次需要时打开执行句柄，读取后端提供的可选 `instanceId`。后端将请求交给运行时。脚本可以读取文件并调用显式注册的命令，无法直接获得宿主服务对象。
 5. 同步模式下，退出码为零时 SDK 先检查返回的文件差异和权限，再逐项应用修改。实时卷的写入可以在执行期间生效。SDK 记录 `execution.end`，返回结果或抛出异常。
 6. 关闭会话会取消未完成的执行并释放句柄。关闭 Sandbox 会释放后端保留的空闲资源。持久数据由应用选择的卷管理。

@@ -53,7 +53,12 @@ function memberInfo(node, checker) {
       throw Error("Ambiguous member " + path);
     rows[path] = {
       role,
-      type: previous ? previous.type + " | " + value : value,
+      type:
+        previous && previous.type !== value
+          ? [
+              ...new Set([previous.type, value].flatMap((v) => v.split(" | "))),
+            ].join(" | ")
+          : value,
       optional,
     };
   }

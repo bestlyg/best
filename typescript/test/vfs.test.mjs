@@ -1,0 +1,196 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { zipSync } from "fflate";
+import {
+  Sandbox,
+  OpenDALVolume,
+  MissingFile,
+  localBackend,
+  MemoryVolume,
+  VirtualFileSystem,
+  Mount,
+  VolumeCapabilities,
+} from "best-sandbox";
+
+test("standalone VFS grants only its visible files to a fixed session view", async () => {
+  const fs = new VirtualFileSystem([], { denyRead: ["/src/secret.ts"] });
+  const src = new MemoryVolume({
+    "main.ts": "console.log(42)",
+    "secret.ts": "private",
+  });
+  fs.mount("/src", src);
+  assert.throws(() => fs.mount("/src", src));
+  assert.deepEqual(await fs.listDir("/src"), ["main.ts"]);
+  const box = Sandbox.create({
+    vfs: fs,
+    backend: localBackend({ volumeMode: "sync" }),
+  });
+  fs.mount("/late", src);
+  const s = await box.spawn();
+  try {
+    assert.deepEqual(await s.vfs.listDir("/"), ["src/", "workspace/"]);
+    assert.throws(() => s.vfs.mount("/more", src));
+    await assert.rejects(s.runFile("/src/secret.ts"), /denied/);
+    await assert.rejects(s.vfs.writeFile("/src/main.ts", "x"), /denied/);
+    await assert.rejects(s.runFile("/workspace/main.py"), /disabled/);
+    for (const path of [
+      "/workspace/../main.ts",
+      "/workspace/a.txt",
+      "/workspace/missing.ts",
+    ])
+      await assert.rejects(s.runFile(path));
+    assert.equal(s.instanceId, undefined);
+    const r = await s.runFile("/src/main.ts");
+    assert.equal(r.stdout, "42\n", r.stderr);
+  } finally {
+    await s.close();
+    await box.close();
+  }
+  await assert.rejects(s.vfs.listDir("/"));
+  assert.equal(await fs.readFile("/src/main.ts"), "console.log(42)");
+});
+
+test("real entry names, relative imports and staged rollback", async () => {
+  const fs = new VirtualFileSystem([
+    new Mount(
+      "/workspace",
+      new MemoryVolume({}, { capabilities: VolumeCapabilities.readWrite() }),
+    ),
+  ]);
+  assert.throws(() => Sandbox.create({ vfs: fs }), /Workspace/);
+  await fs.mkdir("/workspace/sub");
+  await fs.writeFile("/workspace/sub/n.mts", "export const n:number=42");
+  const path = "/workspace/sub/main file.ts";
+  await fs.writeFile(
+    path,
+    'import { n } from "./n.mts"; const x: number = n; console.log(x, process.env.LABEL, import.meta.filename.endsWith("main file.ts"))',
+  );
+  const box = Sandbox.create({ runtimes: ["ts", "bash", "js"] });
+  const s = await box.spawn({ vfs: fs });
+  try {
+    const r = await s.runFile(path, { env: { LABEL: "ok" }, callId: "file-1" });
+    assert.equal(r.exitCode, 0, r.stderr);
+    assert.equal(r.stdout, "42 ok true\n");
+    assert.equal(r.callId, "file-1");
+    await s.writeFile(
+      "/workspace/run.mjs",
+      'import {writeFile} from "node:fs/promises"; await writeFile("workspace/result","42")',
+    );
+    assert.equal((await s.runFile("/workspace/run.mjs")).exitCode, 0);
+    await s.writeFile(
+      "/workspace/fail.sh",
+      "echo bad > workspace/result; exit 9",
+    );
+    assert.equal((await s.runFile("/workspace/fail.sh")).exitCode, 9);
+  } finally {
+    await s.close();
+    await box.close();
+  }
+  assert.equal(await fs.readFile("/workspace/result"), "42");
+});
+
+test("queued ZIP snapshot, explicit replacement and permission preflight", async () => {
+  const box = Sandbox.create();
+  const s = await box.spawn();
+  let zip;
+  try {
+    await s.mkdir("/workspace/empty");
+    await s.upload("/workspace/文件", Uint8Array.of(0, 255));
+    const job = s.bash("echo saved > workspace/log");
+    zip = await s.snapshot();
+    assert.equal((await job).exitCode, 0);
+    await s.writeFile("/workspace/extra", "keep");
+    await assert.rejects(s.restore(zip), /not empty/);
+    await s.restore(zip, { replace: true });
+    assert.deepEqual((await s.listDir("/workspace")).sort(), [
+      "empty/",
+      "log",
+      "文件",
+    ]);
+  } finally {
+    await s.close();
+  }
+  const next = await box.spawn();
+  try {
+    await next.restore(zip);
+    assert.equal(await next.readFile("/workspace/log"), "saved\n");
+    assert.deepEqual([...(await next.download("/workspace/文件"))], [0, 255]);
+    assert.equal(next.instanceId, undefined);
+  } finally {
+    await next.close();
+  }
+  const locked = await box.spawn({
+    permissions: { denyWrite: ["/workspace/log"] },
+  });
+  try {
+    await assert.rejects(locked.restore(zip), /denied/);
+    assert.deepEqual(await locked.listDir("/workspace"), []);
+  } finally {
+    await locked.close();
+    await box.close();
+  }
+});
+
+test("invalid ZIP entries are rejected before any write", async () => {
+  const box = Sandbox.create();
+  const s = await box.spawn();
+  try {
+    for (const name of ["../escape", "/input/a", "a\\b", "C:/tmp", "x/file"]) {
+      const zip = zipSync({ x: Uint8Array.of(1), [name]: Uint8Array.of(2) });
+      await assert.rejects(s.restore(zip));
+      assert.deepEqual(await s.listDir("/workspace"), []);
+    }
+    await assert.rejects(
+      s.restore(
+        zipSync({ link: [Uint8Array.of(1), { attrs: 0xa1ff0000, os: 3 }] }),
+      ),
+    );
+  } finally {
+    await s.close();
+    await box.close();
+  }
+});
+
+test("OpenDAL uses native guarded creation, stat and range reads", async () => {
+  const volume = new OpenDALVolume(
+    "memory",
+    {},
+    { capabilities: new VolumeCapabilities({ create: true, mkdir: true }) },
+  );
+  const fs = new VirtualFileSystem([new Mount("/store", volume)]);
+  await fs.mkdir("/store/src");
+  await fs.writeFile("/store/src/run.ts", "console.log(42)");
+  assert.deepEqual(await fs.listDir("/store"), ["src/"]);
+  assert.deepEqual(await fs.listDir("/store/src"), ["run.ts"]);
+  assert.equal(
+    Buffer.from(await volume.readRange("src/run.ts", 12, 8)).toString(),
+    "42)",
+  );
+  assert.equal((await volume.readRange("src/run.ts", 20, 8)).length, 0);
+  await assert.rejects(fs.download("/store/src/run.ts", 3), /limit/);
+  await assert.rejects(
+    fs.writeFile("/store/src/run.ts", "replace"),
+    /conflict/,
+  );
+  await assert.rejects(fs.readFile("/store/missing"), MissingFile);
+  assert.throws(
+    () =>
+      new OpenDALVolume(
+        "memory",
+        {},
+        { capabilities: new VolumeCapabilities({ write: true }) },
+      ),
+    /Unsupported/,
+  );
+  const box = Sandbox.create({
+    vfs: fs,
+    backend: localBackend({ volumeMode: "sync" }),
+  });
+  const s = await box.spawn();
+  try {
+    assert.equal((await s.runFile("/store/src/run.ts")).stdout, "42\n");
+  } finally {
+    await s.close();
+    await box.close();
+  }
+});
