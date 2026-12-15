@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:VirtualFileSystem -->
 
-类 · `from best_sandbox import VirtualFileSystem` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/vfs.py#L20)
+类 · `from best_sandbox import VirtualFileSystem` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/vfs.py#L68)
 
 **方法索引**　[`__init__`](#virtualfilesystem-init) · [`mount`](#virtualfilesystem-mount) · [`listdir`](#virtualfilesystem-listdir) · [`download`](#virtualfilesystem-download) · [`read_file`](#virtualfilesystem-read-file) · [`upload`](#virtualfilesystem-upload) · [`write_file`](#virtualfilesystem-write-file) · [`mkdir`](#virtualfilesystem-mkdir) · [`remove`](#virtualfilesystem-remove) · [`rename`](#virtualfilesystem-rename) · [`snapshot`](#virtualfilesystem-snapshot) · [`restore`](#virtualfilesystem-restore)
 
@@ -20,7 +20,7 @@ pageClass: api-reference api-detail
 | [`VirtualFileSystem`](#virtualfilesystem) · `__init__` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="virtualfilesystem-init" data-path="__init__" href="#virtualfilesystem-init"><code>__init__()</code></a><br><code class="api-type"><a href="./virtualfilesystem.html">VirtualFileSystem</a></code><br><small>构造</small> | 创建独立的宿主文件视图。独立使用时可用 mount 添加卷，工作区需自行挂载。 |
-| <a class="api-member" id="virtualfilesystem-init-mounts" data-path="__init__.mounts" href="#virtualfilesystem-init-mounts"><code>mounts</code></a><br><code class="api-type">Sequence&#91;<a href="./mount.html">Mount</a>&#93;</code><br><small>参数 · 可选 · 默认 `()`</small> | 要挂载的卷。目标路径必须唯一，默认没有额外挂载。 |
+| <a class="api-member" id="virtualfilesystem-init-mounts" data-path="__init__.mounts" href="#virtualfilesystem-init-mounts"><code>mounts</code></a><br><code class="api-type"><a href="./mounts.html">Mounts</a> &#124; None</code><br><small>参数 · 可选 · 默认 `None`</small> | 从逻辑顶层路径到卷实例的映射。目标路径必须唯一，默认没有额外挂载。 |
 | <a class="api-member" id="virtualfilesystem-init-permissions" data-path="__init__.permissions" href="#virtualfilesystem-init-permissions"><code>permissions</code></a><br><code class="api-type"><a href="./sandboxpermissions.html">SandboxPermissions</a> &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 路径限制，传入会话时只合并文件拒绝规则。网络由沙箱策略控制。 |
 
 ## `mount`
@@ -116,7 +116,7 @@ class VirtualFileSystem:
     """Route absolute paths to host volumes without allocating compute. Session views have fixed mounts."""
     def __init__(
         self,
-        mounts: Sequence[Mount] = (),
+        mounts: Mounts | None = None,
         *,
         permissions: SandboxPermissions | None = None,
     ): ...

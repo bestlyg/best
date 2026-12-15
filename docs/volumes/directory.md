@@ -8,15 +8,15 @@
 
 ::: code-group
 ```python [Python]
-from best_sandbox import DirectoryVolume, Mount
+from best_sandbox import DirectoryVolume
 source = DirectoryVolume("data")
-async with box.spawn(mounts=[Mount("/input", source)]) as s:
+async with box.spawn(mounts={"/input": source}) as s:
     print(await s.listdir("/input"))
 ```
 ```ts [TypeScript]
-import { DirectoryVolume, Mount } from "best-sandbox"
+import { DirectoryVolume } from "best-sandbox"
 const source = new DirectoryVolume("data")
-const s = await box.spawn({ mounts: [new Mount("/input", source)] })
+const s = await box.spawn({ mounts: { "/input": source } })
 try { console.log(await s.listDir("/input")) }
 finally { await s.close() }
 ```

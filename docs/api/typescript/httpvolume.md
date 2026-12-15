@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:HttpVolume -->
 
-类 · `import { HttpVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/volumes.mts#L217)
+类 · `import { HttpVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/volumes.mts#L200)
 
 **方法索引**　[`constructor`](#httpvolume-constructor) · [`stat`](#httpvolume-stat) · [`readRange`](#httpvolume-readrange) · [`commit`](#httpvolume-commit) · [`unlink`](#httpvolume-unlink) · [`rename`](#httpvolume-rename) · [`mkdir`](#httpvolume-mkdir) · [`rmdir`](#httpvolume-rmdir) · [`listDir`](#httpvolume-listdir) · [`read`](#httpvolume-read)
 

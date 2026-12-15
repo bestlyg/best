@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:MemoryVolume -->
 
-类 · `import { MemoryVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/volumes.mts#L130)
+类 · `import { MemoryVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/volumes.mts#L113)
 
 **方法索引**　[`constructor`](#memoryvolume-constructor) · [`stat`](#memoryvolume-stat) · [`readRange`](#memoryvolume-readrange) · [`listDir`](#memoryvolume-listdir) · [`read`](#memoryvolume-read) · [`commit`](#memoryvolume-commit) · [`unlink`](#memoryvolume-unlink) · [`mkdir`](#memoryvolume-mkdir) · [`rmdir`](#memoryvolume-rmdir) · [`rename`](#memoryvolume-rename)
 

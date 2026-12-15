@@ -127,7 +127,7 @@ async def test_opendal_conditionally_create_and_read():
     volume = b.OpenDALVolume(
         "memory", capabilities=b.VolumeCapabilities(create=True, mkdir=True)
     )
-    fs = b.VirtualFileSystem([b.Mount("/store", volume)])
+    fs = b.VirtualFileSystem({"/store": volume})
     await fs.mkdir("/store/src")
     await fs.write_file("/store/src/run.py", "print(42)")
     assert await fs.listdir("/store") == ["src/"]
@@ -145,4 +145,66 @@ async def test_opendal_conditionally_create_and_read():
     box = b.Sandbox.create(vfs=fs, backend=b.local_backend(volume_mode="sync"))
     async with box.spawn() as s:
         assert (await s.run_file("/store/src/run.py")).stdout == "42\n"
+    await box.close()
+
+
+async def test_mount_mappings_are_copied_and_layers_never_shadow():
+    from types import MappingProxyType
+
+    assert not hasattr(b, "Mount")
+    shared = b.MemoryVolume({"rate": "6"})
+    mounts = {"/catalog": shared}
+    readonly: b.Mounts = MappingProxyType(mounts)
+    fs = b.VirtualFileSystem(readonly)
+    box = b.Sandbox.create(mounts=mounts)
+    mounts["/catalog"] = b.MemoryVolume({"rate": "99"})
+    assert await fs.read_file("/catalog/rate") == "6"
+    with pytest.raises(TypeError):
+        box.mounts["/catalog"] = shared
+    with pytest.raises(ValueError, match="Duplicate"):
+        b.Sandbox.create(vfs=fs, mounts=mounts)
+    with pytest.raises(ValueError, match="Workspace"):
+        b.Sandbox.create(mounts={"/workspace": shared})
+    for kwargs in ({"mounts": mounts}, {"vfs": fs}):
+        with pytest.raises(ValueError, match="Duplicate"):
+            async with box.spawn(**kwargs):
+                pytest.fail("expected mount collision")
+    workspace = b.MemoryVolume(capabilities=b.VolumeCapabilities.read_write())
+    extra = {"/workspace": workspace}
+    order = b.VirtualFileSystem({"/order": b.MemoryVolume({"count": "7"})})
+    async with box.spawn(vfs=order, mounts=extra) as s:
+        extra.clear()
+        assert s.inspect()["mounts"] == ["/catalog", "/order", "/workspace"]
+        assert await s.read_file("/catalog/rate") == "6"
+        assert await s.read_file("/order/count") == "7"
+        await s.write_file("/workspace/out", "42")
+        assert await workspace.read("out") == b"42"
+        assert s.instance_id is None
+    async with box.spawn() as next_session:
+        assert await next_session.listdir("/") == ["catalog/", "workspace/"]
+        assert await next_session.listdir("/workspace") == []
+    await box.close()
+
+
+async def test_mount_validation_is_shared_by_all_entry_points():
+    box = b.Sandbox.create()
+    src = b.MemoryVolume()
+    for bad in (
+        [],
+        [("/input", src)],
+        {"target": "/input", "source": src},
+        {"/input": object()},
+        *(
+            {k: src}
+            for k in ("input", "/", "/etc", "/Upper", "/input/child", "/a\n", 1)
+        ),
+    ):
+        with pytest.raises((TypeError, ValueError)):
+            b.VirtualFileSystem(bad)
+        with pytest.raises((TypeError, ValueError)):
+            b.Sandbox.create(mounts=bad)
+        with pytest.raises((TypeError, ValueError)):
+            async with box.spawn(mounts=bad):
+                pytest.fail("invalid mounts accepted")
+    assert not box.list()
     await box.close()

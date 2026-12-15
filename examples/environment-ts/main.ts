@@ -1,10 +1,4 @@
-import {
-  Command,
-  MemoryVolume,
-  Mount,
-  Sandbox,
-  localBackend,
-} from "best-sandbox";
+import { Command, MemoryVolume, Sandbox, localBackend } from "best-sandbox";
 
 const source = new MemoryVolume({
   "numbers.txt": "20 22",
@@ -16,7 +10,7 @@ console.log(raw.split(" ").reduce((sum, n) => sum + Number(n), 0))
 const box = Sandbox.create({
   backend: localBackend({ volumeMode: "sync" }),
   env: { INPUT_FILE: "input/numbers.txt", LABEL: "default" },
-  mounts: [new Mount("/input", source)],
+  mounts: { "/input": source },
   commands: [new Command("job_label", (scope) => scope.env.LABEL + "\n")],
 });
 try {

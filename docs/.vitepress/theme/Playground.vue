@@ -3,18 +3,14 @@ import { ref, computed } from "vue";
 import {
   MemoryVolume,
   VolumeCapabilities,
-  Mount,
 } from "../../../typescript/src/volumes.mts";
 import { SandboxPermissions } from "../../../typescript/src/policy.mts";
 import { withBase } from "vitepress";
 const seed = "name,count\napple,12\npear,8\n";
 function create() {
-  return new Mount(
-    "/workspace",
-    new MemoryVolume(
-      { "stock.csv": seed },
-      { capabilities: VolumeCapabilities.readWrite() },
-    ),
+  return new MemoryVolume(
+    { "stock.csv": seed },
+    { capabilities: VolumeCapabilities.readWrite() },
   );
 }
 let spaces = [create(), create()];
@@ -61,10 +57,10 @@ try {
   await s.close()
 }`,
 );
-const mount = () => spaces[active.value];
+const workspace = () => spaces[active.value];
 async function read(name: string) {
   return new TextDecoder().decode(
-    await mount().source.read(name, { maxBytes: 65536 }),
+    await workspace().read(name, { maxBytes: 65536 }),
   );
 }
 async function select(name: string) {
@@ -72,7 +68,7 @@ async function select(name: string) {
   body.value = await read(name);
 }
 async function refresh() {
-  files.value = await mount().source.listDir("");
+  files.value = await workspace().listDir("");
   if (!files.value.includes(selected.value)) selected.value = files.value[0];
   await select(selected.value);
 }
@@ -87,7 +83,7 @@ function log(text: string, failed = false) {
 }
 async function save(name: string, content: string) {
   const path = "/workspace/" + name;
-  const v = mount().source;
+  const v = workspace();
   if (
     new SandboxPermissions({
       denyWrite: locked.value ? ["/workspace"] : [],
@@ -118,7 +114,7 @@ async function run() {
       log("❯ " + cmd);
       const m = cmd.match(/^(cat|sum) ([\w.-]+)(?:\s*>\s*([\w.-]+))?$/);
       const echo = cmd.match(/^echo (.*) > ([\w.-]+)$/);
-      if (cmd === "ls") log((await mount().source.listDir("")).join("  "));
+      if (cmd === "ls") log((await workspace().listDir("")).join("  "));
       else if (echo) await save(echo[2], echo[1] + "\n");
       else if (m) {
         const src = await read(m[2]);

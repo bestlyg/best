@@ -137,6 +137,15 @@ try {
               return item.id;
             }),
           );
+        if (path.endsWith("/mounts")) {
+          const type = await page.locator("main .api-type").textContent();
+          assert.equal(
+            type,
+            path === "api/python/mounts"
+              ? "Mapping[str, Volume]"
+              : "Readonly<Record<`/${string}`, Volume>>",
+          );
+        }
         assert.deepEqual(
           members,
           expected,
@@ -299,6 +308,11 @@ try {
       ],
     ]) {
       const root = base + "api/" + language;
+      for (const suffix of ["/mount.html#mount-source", ".html#mount"]) {
+        await page.goto(root + suffix, { waitUntil: "commit" });
+        await page.waitForURL(root + "/mounts.html");
+        await page.locator("main #mounts-value").waitFor();
+      }
       const detail = root + "/" + target + ".html#" + anchor;
       await page.goto(root + ".html", { waitUntil: "networkidle" });
       const lookup = page.getByRole("searchbox", {

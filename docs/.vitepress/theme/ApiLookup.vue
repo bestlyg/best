@@ -21,6 +21,10 @@ function url(slug: string, anchor?: string) {
 function redirectBookmark() {
   const hash = window.location.hash.slice(1);
   if (!hash || document.getElementById(hash)) return;
+  if (hash === "mount" || hash.startsWith("mount-")) {
+    window.location.replace(url("mounts"));
+    return;
+  }
   for (const { slug, members } of entries.value) {
     if (hash === slug || members.some(([, id]) => id === hash)) {
       window.location.replace(url(slug, hash === slug ? undefined : hash));

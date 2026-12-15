@@ -32,7 +32,7 @@ from .volumes import (
     FileStat,
     HttpVolume,
     MemoryVolume,
-    Mount,
+    Mounts,
     Volume,
     VolumeCapabilities,
 )
@@ -55,7 +55,7 @@ __all__ = [
     "MacOSSandboxBackend",
     "MemoryVolume",
     "MicroVMBackend",
-    "Mount",
+    "Mounts",
     "NodeRuntime",
     "Observer",
     "OpenDALVolume",

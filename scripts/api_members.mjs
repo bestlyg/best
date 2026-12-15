@@ -255,6 +255,7 @@ function escapeText(text) {
     .replaceAll("|", "&#124;")
     .replaceAll("[", "&#91;")
     .replaceAll("]", "&#93;")
+    .replaceAll("`", "&#96;")
     .replaceAll("*", "&#42;");
 }
 function formatType(row, slugs) {

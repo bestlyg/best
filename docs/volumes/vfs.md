@@ -12,8 +12,8 @@ import asyncio
 from best_sandbox import MemoryVolume, Sandbox, VirtualFileSystem, VolumeCapabilities
 
 async def main():
-    fs = VirtualFileSystem()
-    fs.mount("/workspace", MemoryVolume(capabilities=VolumeCapabilities.read_write()))
+    workspace = MemoryVolume(capabilities=VolumeCapabilities.read_write())
+    fs = VirtualFileSystem({"/workspace": workspace})
     await fs.write_file("/workspace/main.py", 'open("workspace/out", "w").write(str(6 * 7))')
     box = Sandbox.create()
     try:
@@ -32,8 +32,8 @@ asyncio.run(main())
 ```ts [TypeScript]
 import { MemoryVolume, Sandbox, VirtualFileSystem, VolumeCapabilities } from "best-sandbox"
 
-const fs = new VirtualFileSystem()
-fs.mount("/workspace", new MemoryVolume({}, { capabilities: VolumeCapabilities.readWrite() }))
+const workspace = new MemoryVolume({}, { capabilities: VolumeCapabilities.readWrite() })
+const fs = new VirtualFileSystem({ "/workspace": workspace })
 await fs.writeFile("/workspace/main.mts", `
   import { writeFile } from "node:fs/promises"
   const answer: number = 6 * 7
@@ -61,7 +61,7 @@ try {
 
 | 位置 | 适用情况 | 生命周期 |
 |---|---|---|
-| 独立的 `fs.mount("/src", volume)` | 在宿主准备或检查项目 | 初始没有挂载，可以逐一添加 |
+| 独立的 `fs.mount("/src", volume)` | 在宿主准备或检查项目 | 可传入初始[挂载表](./mount)，也可以从空视图逐一添加 |
 | `Sandbox.create` 的 `vfs` | 多个任务共用的只读源文件、输入数据 | 创建时复制挂载表，禁止包含 `/workspace` |
 | `spawn` 的 `vfs` | 单次任务的项目目录与输入 | 打开时复制挂载表。若没有 `/workspace`，自动补一个私有可写内存卷 |
 | `session.vfs` | 按当前任务权限读写 | 挂载表固定，会话关闭后不可再使用 |

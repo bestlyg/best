@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:volumes.digest -->
 
-函数 · `from best_sandbox.volumes import digest` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/volumes.py#L31)
+函数 · `from best_sandbox.volumes import digest` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/volumes.py#L32)
 
 ## 参数与返回值
 

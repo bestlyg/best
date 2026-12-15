@@ -7,7 +7,12 @@ import {
 } from "./runtimes.mjs";
 import { environment } from "./environment.mjs";
 import { resolveIdentity } from "./identity.mjs";
-import { VirtualFileSystem, parts, type Snapshot } from "./vfs.mjs";
+import {
+  VirtualFileSystem,
+  mergeMounts,
+  parts,
+  type Snapshot,
+} from "./vfs.mjs";
 import {
   type Logger,
   type Observer,
@@ -27,8 +32,7 @@ import {
   limit,
   MemoryVolume,
   MissingFile,
-  Mount,
-  Volume,
+  type Mounts,
   VolumeCapabilities,
 } from "./volumes.mjs";
 import { DirectoryVolume } from "./directory.mjs";
@@ -38,7 +42,8 @@ import { type Policy, SandboxPermissions } from "./policy.mjs";
 type Shared<T extends Services> = {
   /** Explicit, script-readable variables. Never pass host credentials. */
   env?: Readonly<Record<string, string>>;
-  mounts?: Mount[];
+  /** Bind shared inputs at creation and a private /workspace at spawn. */
+  mounts?: Mounts;
   vfs?: VirtualFileSystem;
   commands?: Command[];
   // Preserve inferred service names and input types while contextually typing scope.
@@ -91,16 +96,16 @@ export class Sandbox<T extends Services = Services> {
     this.runtimes = runtimeNames(options.runtimes);
     this.env = environment(options.env);
     this.backend = options.backend ?? localBackend();
-    if (options.vfs)
-      this.options = {
-        ...options,
-        mounts: [...options.vfs.bindings(), ...(options.mounts ?? [])],
-        permissions: options.vfs.restrict(
-          new SandboxPermissions(options.permissions),
-        ),
-      };
-    if (this.options.mounts?.some((m) => m.target === "/workspace"))
+    const mounts = mergeMounts(options.vfs?.bindings(), options.mounts);
+    if (Object.hasOwn(mounts, "/workspace"))
       throw Error("Workspace must belong to a session");
+    this.options = {
+      ...options,
+      mounts: Object.freeze(mounts),
+      permissions:
+        options.vfs?.restrict(new SandboxPermissions(options.permissions)) ??
+        options.permissions,
+    };
     commands(options.commands ?? []);
   }
   /** Configure shared defaults without starting a worker or allocating a virtual machine. */
@@ -148,11 +153,7 @@ export class Sandbox<T extends Services = Services> {
     const session = new SandboxSession<T & U>(
       scope,
       this.backend,
-      [
-        ...(this.options.mounts ?? []),
-        ...(opts.vfs?.bindings() ?? []),
-        ...(opts.mounts ?? []),
-      ],
+      mergeMounts(this.options.mounts, opts.vfs?.bindings(), opts.mounts),
       commands([...(this.options.commands ?? []), ...(opts.commands ?? [])]),
       { ...this.options.services, ...opts.services } as T & U,
       emit,
@@ -192,7 +193,7 @@ export class SandboxSession<T extends Services = Services> {
   private handle?: Execution;
   private closed = false;
   readonly vfs: VirtualFileSystem;
-  private volumes: ReadonlyMap<string, Volume>;
+  private readonly volumes: Mounts;
   private live = new Set<string>();
   private jobs = new Map<string, AbortController>();
   private states = new Map<string, string>();
@@ -200,25 +201,19 @@ export class SandboxSession<T extends Services = Services> {
   constructor(
     readonly scope: SessionScope,
     private backend: SandboxBackend,
-    mounts: Mount[],
+    mounts: Mounts,
     private handlers: Map<string, Command["handler"]>,
     private services: T,
     private emit: (op: string, fields?: Record<string, unknown>) => void,
     runtimes?: readonly RuntimeKind[],
   ) {
     this.runtimes = runtimeNames(runtimes);
-    if (!mounts.some((m) => m.target === "/workspace"))
-      mounts = [
-        ...mounts,
-        new Mount(
-          "/workspace",
-          new MemoryVolume(
-            {},
-            { capabilities: VolumeCapabilities.readWrite() },
-          ),
-        ),
-      ];
     this.vfs = new VirtualFileSystem(mounts, scope.permissions);
+    if (!Object.hasOwn(mounts, "/workspace"))
+      this.vfs.mount(
+        "/workspace",
+        new MemoryVolume({}, { capabilities: VolumeCapabilities.readWrite() }),
+      );
     this.volumes = this.vfs.bind(() => this.ensure());
     if (scope.permissions.network !== "deny" && !backend.supportsNetwork)
       throw Error("Backend only supports offline execution");
@@ -236,7 +231,7 @@ export class SandboxSession<T extends Services = Services> {
     return {
       sandboxId: this.sandboxId,
       instanceId: this.instanceId,
-      mounts: [...this.volumes.keys()],
+      mounts: Object.keys(this.volumes),
       executions: Object.fromEntries(this.states),
     };
   }
@@ -400,7 +395,7 @@ export class SandboxSession<T extends Services = Services> {
       trees: Record<string, Tree> = Object.create(null),
       writable: string[] = [];
     this.live.clear();
-    for (const [root, v] of this.volumes) {
+    for (const [root, v] of Object.entries(this.volumes)) {
       const name = root.slice(1);
       if (v.capabilities.writable && !this.scope.permissions.denies(root, true))
         writable.push(name);

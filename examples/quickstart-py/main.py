@@ -1,12 +1,12 @@
 import asyncio
 
-from best_sandbox import Command, MemoryVolume, Mount, Sandbox, local_backend
+from best_sandbox import Command, MemoryVolume, Sandbox, local_backend
 
 
 async def main():
     box = Sandbox.create(
         backend=local_backend(volume_mode="sync"),
-        mounts=[Mount("/input", MemoryVolume({"numbers.txt": "2\n3\n5\n"}))],
+        mounts={"/input": MemoryVolume({"numbers.txt": "2\n3\n5\n"})},
         commands=[Command("job_label", lambda scope, args: scope.execution_id + "\n")],
     )
     async with box.spawn(execution_id="report-1") as session:

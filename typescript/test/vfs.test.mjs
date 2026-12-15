@@ -8,12 +8,11 @@ import {
   localBackend,
   MemoryVolume,
   VirtualFileSystem,
-  Mount,
   VolumeCapabilities,
 } from "best-sandbox";
 
 test("standalone VFS grants only its visible files to a fixed session view", async () => {
-  const fs = new VirtualFileSystem([], { denyRead: ["/src/secret.ts"] });
+  const fs = new VirtualFileSystem({}, { denyRead: ["/src/secret.ts"] });
   const src = new MemoryVolume({
     "main.ts": "console.log(42)",
     "secret.ts": "private",
@@ -51,12 +50,12 @@ test("standalone VFS grants only its visible files to a fixed session view", asy
 });
 
 test("real entry names, relative imports and staged rollback", async () => {
-  const fs = new VirtualFileSystem([
-    new Mount(
-      "/workspace",
-      new MemoryVolume({}, { capabilities: VolumeCapabilities.readWrite() }),
+  const fs = new VirtualFileSystem({
+    "/workspace": new MemoryVolume(
+      {},
+      { capabilities: VolumeCapabilities.readWrite() },
     ),
-  ]);
+  });
   assert.throws(() => Sandbox.create({ vfs: fs }), /Workspace/);
   await fs.mkdir("/workspace/sub");
   await fs.writeFile("/workspace/sub/n.mts", "export const n:number=42");
@@ -157,7 +156,7 @@ test("OpenDAL uses native guarded creation, stat and range reads", async () => {
     {},
     { capabilities: new VolumeCapabilities({ create: true, mkdir: true }) },
   );
-  const fs = new VirtualFileSystem([new Mount("/store", volume)]);
+  const fs = new VirtualFileSystem({ "/store": volume });
   await fs.mkdir("/store/src");
   await fs.writeFile("/store/src/run.ts", "console.log(42)");
   assert.deepEqual(await fs.listDir("/store"), ["src/"]);
@@ -193,4 +192,73 @@ test("OpenDAL uses native guarded creation, stat and range reads", async () => {
     await s.close();
     await box.close();
   }
+});
+
+test("mount mappings are copied and layers never shadow", async () => {
+  assert.equal("Mount" in (await import("best-sandbox")), false);
+  const shared = new MemoryVolume({ rate: "6" });
+  const mounts = { "/catalog": shared };
+  const fs = new VirtualFileSystem(mounts);
+  const box = Sandbox.create({ mounts });
+  mounts["/catalog"] = new MemoryVolume({ rate: "99" });
+  assert.equal(await fs.readFile("/catalog/rate"), "6");
+  assert.throws(() => Sandbox.create({ vfs: fs, mounts }), /Duplicate/);
+  assert.throws(
+    () => Sandbox.create({ mounts: { "/workspace": shared } }),
+    /Workspace/,
+  );
+  await assert.rejects(box.spawn({ mounts }), /Duplicate/);
+  await assert.rejects(box.spawn({ vfs: fs }), /Duplicate/);
+  const workspace = new MemoryVolume(
+    {},
+    { capabilities: VolumeCapabilities.readWrite() },
+  );
+  const extra = { "/workspace": workspace };
+  const order = new VirtualFileSystem({
+    "/order": new MemoryVolume({ count: "7" }),
+  });
+  const s = await box.spawn({ vfs: order, mounts: extra });
+  try {
+    delete extra["/workspace"];
+    assert.deepEqual(s.inspect().mounts, ["/catalog", "/order", "/workspace"]);
+    assert.equal(await s.readFile("/catalog/rate"), "6");
+    assert.equal(await s.readFile("/order/count"), "7");
+    await s.writeFile("/workspace/out", "42");
+    assert.equal(
+      new TextDecoder().decode(await workspace.read("out", { maxBytes: 2 })),
+      "42",
+    );
+    assert.equal(s.instanceId, undefined);
+  } finally {
+    await s.close();
+  }
+  const next = await box.spawn();
+  try {
+    assert.deepEqual(await next.listDir("/"), ["catalog/", "workspace/"]);
+    assert.deepEqual(await next.listDir("/workspace"), []);
+  } finally {
+    await next.close();
+    await box.close();
+  }
+});
+
+test("all entry points reject old arrays and invalid mount keys or volumes", async () => {
+  const box = Sandbox.create();
+  const src = new MemoryVolume();
+  for (const mounts of [
+    [],
+    [{ target: "/input", source: src }],
+    new Map(),
+    { "/input": {} },
+    { [Symbol()]: src },
+    ...["input", "/", "/etc", "/Upper", "/input/child", "/a\n"].map((k) => ({
+      [k]: src,
+    })),
+  ]) {
+    assert.throws(() => new VirtualFileSystem(mounts));
+    assert.throws(() => Sandbox.create({ mounts }));
+    await assert.rejects(box.spawn({ mounts }));
+  }
+  assert.deepEqual(box.list(), []);
+  await box.close();
 });

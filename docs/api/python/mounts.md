@@ -1,0 +1,28 @@
+---
+title: Mounts · Python API
+pageClass: api-reference api-detail
+---
+
+# Mounts {#mounts}
+
+[Python API](../python) · [卷与文件](../python#卷与文件) · [TypeScript 的 `Mounts`](../typescript/mounts)
+
+使用字典，例如 `{"/input": volume}`。每个键是唯一的顶层路径，每个值是一个 [Volume](./volume)。用 `Sandbox.create` 共享输入，用 `spawn` 追加任务输入或指定工作区。详见[挂载规则与迁移示例](../../volumes/mount)。
+
+<!-- api:Mounts -->
+
+类型 · `from best_sandbox import Mounts` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/volumes.py#L311)
+
+## 成员与类型
+
+| [`Mounts`](#mounts) · 成员与类型 | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="mounts-value" data-path="value" href="#mounts-value"><code>Mounts</code></a><br><code class="api-type">Mapping&#91;str, <a href="./volume.html">Volume</a>&#93;</code><br><small>类型</small> | 键是 /input 这样的单层逻辑绝对路径，值是 Volume 实例。SDK 复制路径绑定，继续使用原卷对象。/workspace 只能在 spawn 时交给沙箱。 |
+
+## 定义与源码注释
+
+```python
+Mounts: TypeAlias = Mapping[str, Volume]
+```
+
+<!-- /api -->

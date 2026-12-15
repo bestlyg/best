@@ -2,13 +2,61 @@ from __future__ import annotations
 
 import base64
 import io
+import re
 import zipfile
-from collections.abc import Sequence
+from collections.abc import Mapping
 from types import MappingProxyType
 
 from ._snapshot import unpack
 from .config import SandboxPermissions
-from .volumes import LIMIT, Mount, Volume, check
+from .volumes import LIMIT, Mounts, Volume, check
+
+_RESERVED_ROOTS = frozenset(
+    [
+        "etc",
+        "bin",
+        "sbin",
+        "usr",
+        "lib",
+        "lib64",
+        "var",
+        "dev",
+        "tmp",
+        "proc",
+        "home",
+        "root",
+        "opt",
+        "sys",
+        "run",
+    ]
+)
+
+
+def _add_mount(table: dict[str, Volume], target: str, source: Volume) -> None:
+    if (
+        not isinstance(target, str)
+        or not re.fullmatch(r"/[a-z][a-z0-9_-]*", target)
+        or target[1:] in _RESERVED_ROOTS
+    ):
+        raise ValueError("Invalid mount")
+    if not isinstance(source, Volume):
+        raise TypeError("Expected Volume")
+    if target in table:
+        raise ValueError(f"Duplicate mount: {target}")
+    table[target] = source
+
+
+def _merge_mounts(*layers: Mounts | None) -> dict[str, Volume]:
+    """Snapshot each mapping and reject collisions before any volume is used."""
+    table = {}
+    for layer in layers:
+        if layer is None:
+            continue
+        if not isinstance(layer, Mapping):
+            raise TypeError("Expected mounts to map absolute paths to Volume instances")
+        for target, source in layer.items():
+            _add_mount(table, target, source)
+    return table
 
 
 def _file(path):
@@ -22,15 +70,13 @@ class VirtualFileSystem:
 
     def __init__(
         self,
-        mounts: Sequence[Mount] = (),
+        mounts: Mounts | None = None,
         *,
         permissions: SandboxPermissions | None = None,
     ):
         self._permissions = permissions or SandboxPermissions()
-        self._volumes: dict[str, Volume] = {}
+        self._volumes = _merge_mounts(mounts)
         self._guard = None
-        for item in mounts:
-            self.mount(item.target, item.source)
 
     def _ensure(self):
         if self._guard:
@@ -40,14 +86,11 @@ class VirtualFileSystem:
         """Add a top-level mount to a standalone view. Existing session views stay unchanged."""
         if self._guard:
             raise RuntimeError("Session mounts are fixed")
-        item = Mount(target, source)
-        if item.target in self._volumes:
-            raise ValueError("Duplicate mount")
-        self._volumes[target] = source
+        _add_mount(self._volumes, target, source)
 
-    def _bindings(self):
+    def _bindings(self) -> Mounts:
         self._ensure()
-        return tuple(Mount(k, v) for k, v in self._volumes.items())
+        return MappingProxyType(self._volumes)
 
     def _restrict(self, policy):
         self._ensure()

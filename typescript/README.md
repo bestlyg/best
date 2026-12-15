@@ -55,6 +55,28 @@ try {
 
 Use logical absolute paths with SDK methods and paths relative to the working directory in scripts. The default memory workspace is discarded on session close. Supply a private writable volume for persistence. Explicitly close a sandbox when using a cloud backend with idle retention.
 
+## Mount input files
+
+Pass a [mount table](https://bestlyg.github.io/best-sandbox/volumes/mount.html) to `Sandbox.create` for shared inputs or to `spawn` for task-specific data. Each key is a top-level logical path. Each value is a volume instance.
+
+```python
+from best_sandbox import MemoryVolume, Sandbox
+
+source = MemoryVolume({"plan.txt": "42"})
+box = Sandbox.create(mounts={"/input": source})
+```
+
+```ts
+import { MemoryVolume, Sandbox } from "best-sandbox"
+
+const source = new MemoryVolume({ "plan.txt": "42" })
+const box = Sandbox.create({ mounts: { "/input": source } })
+```
+
+A session can read `/input/plan.txt` through the SDK or `input/plan.txt` from a script. Only `spawn` accepts a custom `/workspace`. Mount paths must be unique across shared and session settings. The SDK copies the bindings and keeps the same volume instances.
+
+**Upgrading from the array API** — Remove the `Mount` import and replace each array of bindings with a single mapping. The optional `Mounts` type describes the mapping in both SDKs. The `VirtualFileSystem` constructor uses the same format. Its `mount(path, volume)` method still adds one volume at a time.
+
 ## Run a project and save its workspace
 
 Use [VirtualFileSystem](https://bestlyg.github.io/best-sandbox/volumes/vfs.html) to prepare mounts before starting compute. Pass shared inputs to `Sandbox.create` and private workspaces to `spawn`. The session exposes the effective view as `session.vfs`. The following snippets use an open session.

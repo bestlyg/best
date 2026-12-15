@@ -58,7 +58,7 @@ try {
 
 ## 让输入和产物走不同的路径
 
-1. **导入原始数据**。把 CSV 放进只读[卷](./volumes/volume)，通过 [Mount](./volumes/mount) 挂到 `/input`。由[卷能力](./volumes/capabilities)限制操作，再用[权限规则](./concepts/permissions)过滤不应出现的路径。
+1. **导入原始数据**。把 CSV 放进只读[卷](./volumes/volume)，通过 [挂载表](./volumes/mount) 挂到 `/input`。由[卷能力](./volumes/capabilities)限制操作，再用[权限规则](./concepts/permissions)过滤不应出现的路径。
 2. **运行分析**。把中间结果放在 [Workspace](./concepts/workspace)。同会话的脚本可通过文件传值。了解 [Sync](./volumes/sync) 和 [FUSE](./volumes/fuse) 的提交时机后，再决定数据源怎样参与计算。
 3. **交付结果**。只返回一份文件时，用[文件 API](./concepts/files)下载。需要保存整轮成果时，在关闭前[归档工作区](./concepts/archive)，让应用按[存储键](./concepts/storage)保存 ZIP。
 

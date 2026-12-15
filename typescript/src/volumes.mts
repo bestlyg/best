@@ -106,25 +106,8 @@ export abstract class Volume {
     throw Error("Remove denied");
   }
 }
-/** Attach a volume at a single absolute top-level path. Bind the private workspace at spawn time. */
-export class Mount {
-  constructor(
-    readonly target: string,
-    readonly source: Volume,
-  ) {
-    if (
-      !/^\/[a-z][a-z0-9_-]*$/.test(target) ||
-      "etc bin sbin usr lib lib64 var dev tmp proc home root opt sys run"
-        .split(" ")
-        .includes(target.slice(1))
-    )
-      throw Error("Invalid mount");
-    if (!(source instanceof Volume)) throw TypeError("Expected Volume");
-  }
-  get writable() {
-    return this.source.capabilities.writable;
-  }
-}
+/** A top-level absolute path per volume. The SDK copies the mapping and shares the volume instances. */
+export type Mounts = Readonly<Record<`/${string}`, Volume>>;
 export type Options = { capabilities?: VolumeCapabilities };
 /** An in-memory file tree with content-based versions. Share an instance only within one trust domain. */
 export class MemoryVolume extends Volume {

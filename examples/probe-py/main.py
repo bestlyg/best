@@ -4,7 +4,7 @@ import argparse
 import asyncio
 from pathlib import Path
 
-from best_sandbox import Command, MemoryVolume, Mount, SandboxConfig
+from best_sandbox import Command, MemoryVolume, SandboxConfig
 
 
 async def main():
@@ -17,7 +17,7 @@ async def main():
     # The optional check needs a backend with callbacks and positive idle_seconds.
     commands = [Command("job_label", lambda scope, _: scope.execution_id)]
     box = SandboxConfig.from_file(args.config).create(
-        mounts=[Mount("/input", MemoryVolume({"value": "21"}))],
+        mounts={"/input": MemoryVolume({"value": "21"})},
         commands=commands if args.reuse else [],
     )
     try:

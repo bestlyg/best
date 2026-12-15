@@ -4,11 +4,11 @@
 
 ## 最小只读实现
 
-下面把宿主已有的常量转换成一份虚拟文件。把 `mount` 传入 [spawn](../concepts/session)，然后使用 `read_file` 或 `readFile` 读取 `/planning/plan.txt`，应得到 `42`。换成业务客户端时，先在宿主绑定授权主体。
+下面把宿主已有的常量转换成一份虚拟文件。使用已有的 [box](../concepts/sandbox) 打开会话，读取 `/planning/plan.txt`，应得到 `42`。换成业务客户端时，先在宿主绑定授权主体。
 
 ::: code-group
 ```python [Python]
-from best_sandbox import Mount, Volume
+from best_sandbox import Volume
 
 class PlanVolume(Volume):
     async def listdir(self, path):
@@ -24,10 +24,12 @@ class PlanVolume(Volume):
             raise ValueError("File exceeds limit")
         return data
 
-mount = Mount("/planning", PlanVolume())
+mounts = {"/planning": PlanVolume()}
+async with box.spawn(mounts=mounts) as s:
+    print(await s.read_file("/planning/plan.txt"))
 ```
 ```ts [TypeScript]
-import { MissingFile, Mount, Volume } from "best-sandbox"
+import { MissingFile, Volume } from "best-sandbox"
 
 class PlanVolume extends Volume {
   async listDir(path: string) {
@@ -41,7 +43,11 @@ class PlanVolume extends Volume {
     return data
   }
 }
-const mount = new Mount("/planning", new PlanVolume())
+const mounts = { "/planning": new PlanVolume() }
+const s = await box.spawn({ mounts })
+try {
+  console.log(await s.readFile("/planning/plan.txt"))
+} finally { await s.close() }
 ```
 :::
 

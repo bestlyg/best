@@ -17,7 +17,7 @@ pageClass: api-reference api-detail
 
 ## 模块成员
 
-- [Mount](./mount)
+- [Mounts](./mounts)
 - [Volume](./volume)
 - [VolumeCapabilities](./volumecapabilities)
 - [FileStat](./filestat)

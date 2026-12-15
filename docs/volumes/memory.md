@@ -6,16 +6,16 @@
 
 ::: code-group
 ```python [Python]
-from best_sandbox import MemoryVolume, Mount
+from best_sandbox import MemoryVolume
 source = MemoryVolume({"sales/q1.csv": "amount\n42\n", "unit": "CNY"})
-async with box.spawn(mounts=[Mount("/input", source)]) as s:
+async with box.spawn(mounts={"/input": source}) as s:
     print(await s.listdir("/input"))
     print(await s.read_file("/input/sales/q1.csv"))
 ```
 ```ts [TypeScript]
-import { MemoryVolume, Mount } from "best-sandbox"
+import { MemoryVolume } from "best-sandbox"
 const source = new MemoryVolume({ "sales/q1.csv": "amount\n42\n", unit: "CNY" })
-const s = await box.spawn({ mounts: [new Mount("/input", source)] })
+const s = await box.spawn({ mounts: { "/input": source } })
 try {
   console.log(await s.listDir("/input"))
   console.log(await s.readFile("/input/sales/q1.csv"))

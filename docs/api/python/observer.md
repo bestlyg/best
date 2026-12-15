@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:Observer -->
 
-类 · `from best_sandbox import Observer` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L184)
+类 · `from best_sandbox import Observer` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L185)
 
 ## `record`
 

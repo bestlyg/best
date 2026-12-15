@@ -19,18 +19,18 @@
 
 ::: code-group
 ```python [Python]
-from best_sandbox import MemoryVolume, Mount, VolumeCapabilities
+from best_sandbox import MemoryVolume, VolumeCapabilities
 caps = VolumeCapabilities(write=True)
 volume = MemoryVolume({"plan.txt": "v1"}, capabilities=caps)
-async with box.spawn(mounts=[Mount("/plans", volume)]) as s:
+async with box.spawn(mounts={"/plans": volume}) as s:
     await s.write_file("/plans/plan.txt", "v2")
     print(await s.read_file("/plans/plan.txt"))
 ```
 ```ts [TypeScript]
-import { MemoryVolume, Mount, VolumeCapabilities } from "best-sandbox"
+import { MemoryVolume, VolumeCapabilities } from "best-sandbox"
 const capabilities = new VolumeCapabilities({ write: true })
 const volume = new MemoryVolume({ "plan.txt": "v1" }, { capabilities })
-const s = await box.spawn({ mounts: [new Mount("/plans", volume)] })
+const s = await box.spawn({ mounts: { "/plans": volume } })
 try {
   await s.writeFile("/plans/plan.txt", "v2")
   console.log(await s.readFile("/plans/plan.txt"))

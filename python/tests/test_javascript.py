@@ -18,7 +18,7 @@ async def test_js_module_and_cross_language_files(monkeypatch):
     config = b.SandboxConfig.from_file(HERE / "javascript.toml")
     source = b.MemoryVolume({"report.mjs": (HERE / "report.mjs").read_text()})
     box = config.create(
-        mounts=[b.Mount("/input", source)],
+        mounts={"/input": source},
         commands=[b.Command("job_label", lambda s, a: s.env["LABEL"] + "-" + a[0])],
     )
     async with box.spawn() as s:

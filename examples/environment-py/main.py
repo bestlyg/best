@@ -1,6 +1,6 @@
 import asyncio
 
-from best_sandbox import Command, MemoryVolume, Mount, Sandbox, local_backend
+from best_sandbox import Command, MemoryVolume, Sandbox, local_backend
 
 
 async def main():
@@ -16,7 +16,7 @@ with open(os.environ["INPUT_FILE"]) as data:
     box = Sandbox.create(
         backend=local_backend(volume_mode="sync"),
         env={"INPUT_FILE": "input/numbers.txt", "LABEL": "default"},
-        mounts=[Mount("/input", source)],
+        mounts={"/input": source},
         commands=[Command("job_label", lambda scope, _: scope.env["LABEL"] + "\n")],
     )
     try:

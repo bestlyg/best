@@ -60,13 +60,13 @@ DSH 会发现 `mcp__best__sandbox_bash` 和 `mcp__best__sandbox_python`。同一
 默认服务使用 `Sandbox.create`。在本地 0.3.0 中，`create_server` 调用一次 `factory` 以确定工具列表，进入服务生命周期后才打开会话。在下面的工厂中给 `Sandbox.create` 加上 `runtimes=["bash", "python", "js"]`，DSH 即可发现 `mcp__best__sandbox_js`。TypeScript 插件会按会话的相同配置注册 `sandbox_js`。两种接法均需在实际执行环境中准备 [Node.js](../concepts/execution#选择运行环境)。要挂载一份只读输入，可把下面的文件保存为 `report_server.py`，将客户端的 `args` 改为这个文件的绝对路径。由 DSH 启动它，工具命名空间仍由 `serverName` 决定。
 
 ```python
-from best_sandbox import MemoryVolume, Mount, Sandbox, local_backend
+from best_sandbox import MemoryVolume, Sandbox, local_backend
 from best_sandbox.dsh import create_server
 
 def make_box():
     return Sandbox.create(
         backend=local_backend(volume_mode="sync"),
-        mounts=[Mount("/input", MemoryVolume({"value": "21"}))],
+        mounts={"/input": MemoryVolume({"value": "21"})},
     )
 
 create_server(factory=make_box, timeout=10, max_output_bytes=8192).run(transport="stdio")

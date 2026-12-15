@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:MemoryVolume -->
 
-类 · `from best_sandbox import MemoryVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/volumes.py#L110)
+类 · `from best_sandbox import MemoryVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/volumes.py#L111)
 
 **方法索引**　[`__init__`](#memoryvolume-init) · [`stat`](#memoryvolume-stat) · [`read_range`](#memoryvolume-read-range) · [`listdir`](#memoryvolume-listdir) · [`read`](#memoryvolume-read) · [`commit`](#memoryvolume-commit) · [`unlink`](#memoryvolume-unlink) · [`rename`](#memoryvolume-rename) · [`mkdir`](#memoryvolume-mkdir) · [`rmdir`](#memoryvolume-rmdir)
 

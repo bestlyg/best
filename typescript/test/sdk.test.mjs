@@ -130,7 +130,7 @@ test("directory ownership, version conflicts and snapshots", async (t) => {
     capabilities: b.VolumeCapabilities.readWrite(),
   });
   const box = b.Sandbox.create({ services: { add: (_, n) => n + 1 } });
-  const opts = { mounts: [new b.Mount("/workspace", vol)] };
+  const opts = { mounts: { "/workspace": vol } };
   const a = await box.spawn(opts),
     other = await box.spawn();
   await a.mkdir("/workspace/out");
@@ -232,7 +232,7 @@ test("conditional write conflict and unsupported operations", async (t) => {
   });
   const s = await b.Sandbox.create({
     backend: b.localBackend({ volumeMode: "sync" }),
-    mounts: [new b.Mount("/source", mem)],
+    mounts: { "/source": mem },
     commands: [cmd],
   }).spawn();
   t.after(() => s.close());
@@ -258,15 +258,12 @@ for (const mode of ["docker", "fuse"])
             });
       const s = await b.Sandbox.create({
         backend,
-        mounts: [
-          new b.Mount(
-            "/source",
-            new b.MemoryVolume({
-              file: "123",
-              "read.sh": 'cat "$SOURCE" > workspace/x',
-            }),
-          ),
-        ],
+        mounts: {
+          "/source": new b.MemoryVolume({
+            file: "123",
+            "read.sh": 'cat "$SOURCE" > workspace/x',
+          }),
+        },
       }).spawn();
       t.after(() => s.close());
       const r = await s.runFile("/source/read.sh", {

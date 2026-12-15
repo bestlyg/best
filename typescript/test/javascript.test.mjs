@@ -22,7 +22,7 @@ test("Node ESM shares staged files, command callbacks and call environment", asy
     "report.mjs": await readFile(fixture("report.mjs")),
   });
   const box = await config.create({
-    mounts: [new b.Mount("/input", source)],
+    mounts: { "/input": source },
     commands: [
       new b.Command(
         "job_label",

@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 
 import pytest
-from best_sandbox import Command, MemoryVolume, Mount, Sandbox, SandboxConfig
+from best_sandbox import Command, MemoryVolume, Sandbox, SandboxConfig
 from best_sandbox._environment import guest_env
 
 HERE = Path(__file__).resolve().parents[2] / "contracts"
@@ -38,7 +38,7 @@ async def test_guest_files_callbacks_and_layers(monkeypatch, tmp_path):
     defaults = {"REGION": "west"}
     box = config.create(
         env=defaults,
-        mounts=[Mount("/input", source)],
+        mounts={"/input": source},
         commands=[Command("show_value", show)],
         services={"current": lambda scope, _: scope.env["APP_ENV"]},
         logger=Log(),

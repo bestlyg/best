@@ -1,15 +1,7 @@
-import {
-  Sandbox,
-  Command,
-  Mount,
-  MemoryVolume,
-  localBackend,
-} from "best-sandbox";
+import { Sandbox, Command, MemoryVolume, localBackend } from "best-sandbox";
 const box = Sandbox.create({
   backend: localBackend({ volumeMode: "sync" }),
-  mounts: [
-    new Mount("/input", new MemoryVolume({ "numbers.txt": "2\n3\n5\n" })),
-  ],
+  mounts: { "/input": new MemoryVolume({ "numbers.txt": "2\n3\n5\n" }) },
   commands: [new Command("job_label", (scope) => scope.executionId + "\n")],
 });
 const session = await box.spawn({

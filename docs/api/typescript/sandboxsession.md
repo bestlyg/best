@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:SandboxSession -->
 
-类 · `import { SandboxSession } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L190)
+类 · `import { SandboxSession } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L191)
 
 **方法索引**　[`constructor`](#sandboxsession-constructor) · [`inspect`](#sandboxsession-inspect) · [`start`](#sandboxsession-start) · [`listDir`](#sandboxsession-listdir) · [`download`](#sandboxsession-download) · [`readFile`](#sandboxsession-readfile) · [`upload`](#sandboxsession-upload) · [`writeFile`](#sandboxsession-writefile) · [`mkdir`](#sandboxsession-mkdir) · [`remove`](#sandboxsession-remove) · [`rename`](#sandboxsession-rename) · [`archive`](#sandboxsession-archive) · [`snapshot`](#sandboxsession-snapshot) · [`restore`](#sandboxsession-restore) · [`call`](#sandboxsession-call) · [`run`](#sandboxsession-run) · [`runFile`](#sandboxsession-runfile) · [`bash`](#sandboxsession-bash) · [`python`](#sandboxsession-python) · [`ts`](#sandboxsession-ts) · [`js`](#sandboxsession-js) · [`cancel`](#sandboxsession-cancel) · [`close`](#sandboxsession-close)
 
@@ -34,7 +34,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandboxsession-constructor" data-path="constructor" href="#sandboxsession-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./sandboxsession.html">SandboxSession</a></code><br><small>构造</small> | 会话的底层构造器。应用应使用 Sandbox.spawn 以正确登记和清理会话。 |
 | <a class="api-member" id="sandboxsession-constructor-scope" data-path="constructor.scope" href="#sandboxsession-constructor-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope.html">SessionScope</a></code><br><small>参数 · 必填</small> | 当前调用的身份、编号、权限和环境。应由 spawn 建立。 |
 | <a class="api-member" id="sandboxsession-constructor-backend" data-path="constructor.backend" href="#sandboxsession-constructor-backend"><code>backend</code></a><br><code class="api-type"><a href="./sandboxbackend.html">SandboxBackend</a></code><br><small>参数 · 必填</small> | 当前会话委托计算的后端。直接构造时需自行管理它的生命周期。 |
-| <a class="api-member" id="sandboxsession-constructor-mounts" data-path="constructor.mounts" href="#sandboxsession-constructor-mounts"><code>mounts</code></a><br><code class="api-type"><a href="./mount.html">Mount</a>&#91;&#93;</code><br><small>参数 · 必填</small> | 合并后的挂载定义，必须保证目标唯一。 |
+| <a class="api-member" id="sandboxsession-constructor-mounts" data-path="constructor.mounts" href="#sandboxsession-constructor-mounts"><code>mounts</code></a><br><code class="api-type"><a href="./mounts.html">Mounts</a></code><br><small>参数 · 必填</small> | 合并后的路径到卷的映射，目标必须唯一。 |
 | <a class="api-member" id="sandboxsession-constructor-handlers" data-path="constructor.handlers" href="#sandboxsession-constructor-handlers"><code>handlers</code></a><br><code class="api-type">Map&lt;string, <a href="./command.html">Command</a>&#91;"handler"&#93;&gt;</code><br><small>参数 · 必填</small> | 按命令名查找处理函数的映射，处理来宾发起的已授权回调。 |
 | <a class="api-member" id="sandboxsession-constructor-services" data-path="constructor.services" href="#sandboxsession-constructor-services"><code>services</code></a><br><code class="api-type">T</code><br><small>参数 · 必填</small> | 合并后的宿主服务，提供给 call 方法。 |
 | <a class="api-member" id="sandboxsession-constructor-emit" data-path="constructor.emit" href="#sandboxsession-constructor-emit"><code>emit</code></a><br><code class="api-type">(op: string, fields?: Record&lt;string, unknown&gt;) =&gt; void</code><br><small>参数 · 必填</small> | 向持有者报告生命周期事件的回调。 |
@@ -228,7 +228,7 @@ export declare class SandboxSession<T extends Services = Services> {
   constructor(
     scope: SessionScope,
     backend: SandboxBackend,
-    mounts: Mount[],
+    mounts: Mounts,
     handlers: Map<string, Command["handler"]>,
     services: T,
     emit: (op: string, fields?: Record<string, unknown>) => void,

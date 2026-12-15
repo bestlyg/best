@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:FileStat -->
 
-类 · `from best_sandbox import FileStat` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/volumes.py#L68)
+类 · `from best_sandbox import FileStat` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/volumes.py#L69)
 
 ## 成员与类型
 

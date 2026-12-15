@@ -53,7 +53,7 @@ import ApiLookup from '../.vitepress/theme/ApiLookup.vue'
 
 - [VirtualFileSystem](./python/virtualfilesystem) 管理独立或会话内的挂载与文件操作
 - [OpenDALVolume](./python/opendalvolume) 通过 Apache OpenDAL 接入存储
-- [Mount](./python/mount) 把文件卷挂到逻辑路径
+- [Mounts](./python/mounts) 从挂载路径到文件卷的映射
 - [Volume](./python/volume) 实现自定义卷
 - [VolumeCapabilities](./python/volumecapabilities) 声明支持的读写操作
 - [FileStat](./python/filestat) 查看文件大小、类型与版本

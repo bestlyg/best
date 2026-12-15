@@ -14,6 +14,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import Path
+from typing import TypeAlias
 
 LIMIT = 32 * 1024 * 1024
 
@@ -307,35 +308,4 @@ class HttpVolume(Volume):
         return await asyncio.to_thread(fetch)
 
 
-@dataclass(frozen=True)
-class Mount:
-    """Attach a volume at a single absolute top-level path. Bind the private workspace at spawn time."""
-
-    target: str
-    source: Volume
-
-    def __post_init__(self):
-        if not re.fullmatch(r"/[a-z][a-z0-9_-]*", self.target) or self.target[1:] in [
-            "etc",
-            "bin",
-            "sbin",
-            "usr",
-            "lib",
-            "lib64",
-            "var",
-            "dev",
-            "tmp",
-            "proc",
-            "home",
-            "root",
-            "opt",
-            "sys",
-            "run",
-        ]:
-            raise ValueError("Invalid mount")
-        if not isinstance(self.source, Volume):
-            raise TypeError("Expected Volume")
-
-    @property
-    def writable(self):
-        return self.source.capabilities.writable
+Mounts: TypeAlias = Mapping[str, Volume]

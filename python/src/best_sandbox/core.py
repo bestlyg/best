@@ -11,17 +11,18 @@ import time
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass, field, replace
+from types import MappingProxyType
 from typing import Literal, Protocol
 from uuid import uuid4
 
 from .config import SandboxPermissions, _environment
 from .runtimes import BashRuntime, NodeRuntime, PythonRuntime, _runtime_names
-from .vfs import VirtualFileSystem, _file
+from .vfs import VirtualFileSystem, _file, _merge_mounts
 from .volumes import (
     LIMIT,
     DirectoryVolume,
     MemoryVolume,
-    Mount,
+    Mounts,
     VolumeCapabilities,
     digest,
 )
@@ -219,10 +220,19 @@ class Sandbox:
             "python",
         ),
         env: Mapping[str, str] | None = None,
+        mounts: Mounts | None = None,
+        vfs: VirtualFileSystem | None = None,
         **kwargs,
     ):
         """Configure shared defaults without starting a worker or allocating a virtual machine."""
-        return cls(identity=identity, runtimes=runtimes, env=env, **kwargs)
+        return cls(
+            identity=identity,
+            runtimes=runtimes,
+            env=env,
+            mounts=mounts,
+            vfs=vfs,
+            **kwargs,
+        )
 
     def __init__(
         self,
@@ -234,7 +244,7 @@ class Sandbox:
         ),
         env: Mapping[str, str] | None = None,
         backend=None,
-        mounts=(),
+        mounts: Mounts | None = None,
         vfs: VirtualFileSystem | None = None,
         commands=(),
         services=None,
@@ -252,8 +262,10 @@ class Sandbox:
         self.permissions = permissions or SandboxPermissions()
         if vfs is not None:
             self.permissions = vfs._restrict(self.permissions)
-        self.mounts = (*(vfs._bindings() if vfs is not None else ()), *mounts)
-        if any(m.target == "/workspace" for m in self.mounts):
+        self.mounts = MappingProxyType(
+            _merge_mounts(vfs._bindings() if vfs is not None else None, mounts)
+        )
+        if "/workspace" in self.mounts:
             raise ValueError("Workspace is private to spawn")
         self.commands = tuple(commands)
         _register(self.commands)
@@ -295,7 +307,7 @@ class Sandbox:
         *,
         execution_id: str | None = None,
         env: Mapping[str, str] | None = None,
-        mounts=(),
+        mounts: Mounts | None = None,
         vfs: VirtualFileSystem | None = None,
         commands=(),
         services=None,
@@ -315,11 +327,12 @@ class Sandbox:
         )
         if vfs is not None:
             scope = replace(scope, permissions=vfs._restrict(scope.permissions))
-            mounts = (*vfs._bindings(), *mounts)
         session = SandboxSession(
             self,
             scope,
-            [*self.mounts, *mounts],
+            _merge_mounts(
+                self.mounts, vfs._bindings() if vfs is not None else None, mounts
+            ),
             _register((*self.commands, *commands)),
             {**self.services, **(services or {})},
         )
@@ -346,7 +359,7 @@ class Sandbox:
 class SandboxSession:
     """A private workspace and a serial queue of executions. Host file and service calls can run independently."""
 
-    def __init__(self, owner, scope, mounts, commands, services):
+    def __init__(self, owner, scope, mounts: Mounts, commands, services):
         self.owner, self.scope = owner, scope
         self.commands, self.services = commands, services
         self._lock = asyncio.Lock()
@@ -354,15 +367,11 @@ class SandboxSession:
         self._states = {}
         self._handle = None
         self._closed = False
-        if not any(m.target == "/workspace" for m in mounts):
-            mounts = [
-                *mounts,
-                Mount(
-                    "/workspace",
-                    MemoryVolume(capabilities=VolumeCapabilities.read_write()),
-                ),
-            ]
         self.vfs = VirtualFileSystem(mounts, permissions=scope.permissions)
+        if "/workspace" not in mounts:
+            self.vfs.mount(
+                "/workspace", MemoryVolume(capabilities=VolumeCapabilities.read_write())
+            )
         self.mounts = self.vfs._bind(self._ensure)
         if scope.permissions.network != "deny" and not owner.backend.supports_network:
             raise NotImplementedError("Backend only supports offline execution")

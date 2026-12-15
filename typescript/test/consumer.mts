@@ -1,5 +1,8 @@
 import {
   Sandbox,
+  MemoryVolume,
+  VirtualFileSystem,
+  type Mounts,
   NodeRuntime,
   BashRuntime,
   PythonRuntime,
@@ -19,8 +22,27 @@ import type { BaseChatModel } from "@langchain/core/language_models/chat_models"
 declare const ctx: Context;
 declare const agent: Agent;
 declare const model: BaseChatModel;
-const box = Sandbox.create({ services: { double: (_, x: number) => 2 * x } });
-const s = await box.spawn({ sessionId: "job", executionId: "first" });
+const input = new MemoryVolume({ rate: "6" });
+const mounts: Mounts = { "/catalog": input };
+const fs = new VirtualFileSystem(mounts);
+fs.mount("/data", input);
+const box = Sandbox.create({
+  mounts,
+  services: { double: (_, x: number) => 2 * x },
+});
+const s = await box.spawn({
+  sessionId: "job",
+  executionId: "first",
+  mounts: { "/input": input },
+});
+// @ts-expect-error A mount table is read-only.
+mounts["/other"] = input;
+// @ts-expect-error An array cannot serve as the mount table.
+Sandbox.create({ mounts: [] });
+// @ts-expect-error Mount keys must be absolute paths.
+await box.spawn({ mounts: { input } });
+// @ts-expect-error Mount values must implement Volume.
+new VirtualFileSystem({ "/input": "data" });
 const jsBox = Sandbox.create({
   runtimes: [new BashRuntime(), new PythonRuntime(), new NodeRuntime()],
 });

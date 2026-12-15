@@ -84,20 +84,20 @@ try {
 
 ::: code-group
 ```python [Python]
-from best_sandbox import Mount, OpenDALVolume
+from best_sandbox import OpenDALVolume
 
 src = OpenDALVolume("s3", {"bucket": bucket, "region": region, "root": prefix})
-async with box.spawn(mounts=[Mount("/src", src)]) as s:
+async with box.spawn(mounts={"/src": src}) as s:
     result = await s.run_file("/src/main.sh")
     if result.exit_code:
         raise RuntimeError(result.stderr)
     print(result.stdout.strip())
 ```
 ```ts [TypeScript]
-import { Mount, OpenDALVolume } from "best-sandbox"
+import { OpenDALVolume } from "best-sandbox"
 
 const src = new OpenDALVolume("s3", { bucket, region, root: prefix })
-const s = await box.spawn({ mounts: [new Mount("/src", src)] })
+const s = await box.spawn({ mounts: { "/src": src } })
 try {
   const result = await s.runFile("/src/main.sh")
   if (result.exitCode) throw Error(result.stderr)

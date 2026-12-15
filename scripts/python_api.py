@@ -19,6 +19,12 @@ def assigned_name(node):
         return node.targets[0].id
 
 
+def type_alias(node):
+    return (
+        isinstance(node, ast.AnnAssign) and ast.unparse(node.annotation) == "TypeAlias"
+    )
+
+
 def signature(node, lines):
     """Keep declaration spelling, decorators, defaults and docstrings, eliding bodies."""
     first = min([node.lineno] + [d.lineno for d in node.decorator_list])
@@ -136,6 +142,8 @@ def members(node):
                     rows[key]["readonly"] = True
     elif isinstance(node, FUNCTION):
         function(node, "")
+    elif type_alias(node):
+        add("value", "类型", node.value)
     else:
         add("value", "常量", getattr(node, "annotation", None), node.value)
     return rows
@@ -147,9 +155,11 @@ def describe(path, node):
         kind = "类"
     elif isinstance(node, FUNCTION):
         kind = "函数"
+    elif type_alias(node):
+        kind = "类型"
     else:
         kind = "常量"
-    code = ast.unparse(node) if kind == "常量" else signature(node, lines)
+    code = ast.unparse(node) if kind in ("常量", "类型") else signature(node, lines)
     ast.parse(code)
     return {
         "kind": kind,
@@ -171,11 +181,12 @@ def main():
         if isinstance(value, types.ModuleType):
             modules.append(name)
         else:
-            roots[name] = value.__module__.split(".")[-1]
+            roots[name] = value
 
     symbols = {}
     for path in sorted(PACKAGE.glob("[a-z]*.py")):
         module = path.stem
+        owner = sys.modules.get(f"best_sandbox.{module}")
         tree = ast.parse(path.read_text())
         if module in modules or ast.get_docstring(tree):
             symbols[module] = {
@@ -191,7 +202,9 @@ def main():
             )
             if not name or (name.startswith("_") and name != "_Local"):
                 continue
-            key = name if roots.get(name) == module else f"{module}.{name}"
+            # Generic aliases report their origin's __module__, not the declaring module.
+            exported = name in roots and getattr(owner, name, None) is roots[name]
+            key = name if exported else f"{module}.{name}"
             symbols[key] = describe(path, node)
             if isinstance(node, ast.ClassDef):
                 for base in node.bases:

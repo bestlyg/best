@@ -60,7 +60,7 @@ import ApiLookup from '../.vitepress/theme/ApiLookup.vue'
 
 - [VirtualFileSystem](./typescript/virtualfilesystem) 管理独立或会话内的挂载与文件操作
 - [OpenDALVolume](./typescript/opendalvolume) 通过 Apache OpenDAL 接入存储
-- [Mount](./typescript/mount) 把文件卷挂到逻辑路径
+- [Mounts](./typescript/mounts) 从挂载路径到文件卷的映射
 - [Volume](./typescript/volume) 实现自定义卷
 - [VolumeCapabilities](./typescript/volumecapabilities) 声明支持的读写操作
 - [Capability](./typescript/capability) 指定单项文件操作

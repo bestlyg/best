@@ -1,4 +1,4 @@
-import { Command, SandboxConfig, Mount, MemoryVolume } from "best-sandbox";
+import { Command, SandboxConfig, MemoryVolume } from "best-sandbox";
 import assert from "node:assert/strict";
 import { parseArgs } from "node:util";
 
@@ -11,7 +11,7 @@ const cfg = await SandboxConfig.fromFile(
 );
 // The optional check needs a backend with callbacks and positive idle_seconds.
 const box = await cfg.create({
-  mounts: [new Mount("/input", new MemoryVolume({ value: "21" }))],
+  mounts: { "/input": new MemoryVolume({ value: "21" }) },
   commands: values.reuse
     ? [new Command("job_label", (scope) => scope.executionId)]
     : [],

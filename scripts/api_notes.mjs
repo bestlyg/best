@@ -32,8 +32,8 @@ const shared = {
   T: serviceType,
   env,
   mounts: [
-    "Sequence[Mount]",
-    "要挂载的卷。目标路径必须唯一，默认没有额外挂载。",
+    "Mounts | None",
+    "从逻辑顶层路径到卷实例的映射。目标路径必须唯一，默认没有额外挂载。",
   ],
   commands: [
     "Sequence[Command]",
@@ -71,8 +71,8 @@ const spawnOptions = {
   sessionId,
   executionId,
   mounts: [
-    "Sequence[Mount]",
-    "追加本轮挂载。可在此指定 /workspace，省略时自动创建独立可写内存卷。",
+    "Mounts | None",
+    "本轮追加的路径到卷的映射。可在此指定 /workspace，省略时自动创建独立可写内存卷。",
   ],
   commands: [
     "Sequence[Command]",
@@ -169,7 +169,7 @@ const sandbox = {
     "当前选择的计算后端。关闭 Sandbox 时会释放它保留的资源。",
   ],
   mounts: [
-    "tuple[Mount, ...]",
+    "Mounts",
     "每次打开会话时加入的共享卷。私有工作区需要在 spawn 时配置。",
   ],
   permissions: [
@@ -197,7 +197,7 @@ const sandbox = {
       "共享配置。可设置身份、运行时、挂载、扩展与后端，省略时使用本地默认值。",
     "**kwargs": [
       "Any",
-      "转交给构造器的选项包括 backend、mounts、commands、services、permissions、observer、logger 和 plugins。",
+      "转交给构造器的选项包括 backend、commands、services、permissions、observer、logger 和 plugins。",
     ],
   }),
   spawn: [
@@ -235,7 +235,7 @@ const session = {
         "当前调用的身份、编号、权限和环境。应由 spawn 建立。",
       ],
       backend: "当前会话委托计算的后端。直接构造时需自行管理它的生命周期。",
-      mounts: ["Sequence[Mount]", "合并后的挂载定义，必须保证目标唯一。"],
+      mounts: ["Mounts", "合并后的路径到卷的映射，目标必须唯一。"],
       commands: ["dict[str, Callable]", "已校验且按名称索引的命令处理器。"],
       handlers: "按命令名查找处理函数的映射，处理来宾发起的已授权回调。",
       services: [
@@ -256,7 +256,7 @@ const session = {
   ],
   owner: ["Sandbox", "拥有此会话的 Sandbox，负责后端及会话生命周期。"],
   mounts: [
-    "Mapping[str, Volume]",
+    "Mounts",
     "逻辑根路径到卷实例的只读映射，包括默认的 /workspace。直接访问卷会跳过会话路径限制。",
   ],
   commands: [
@@ -640,12 +640,6 @@ const common = {
   },
 };
 
-const mount = {
-  target:
-    "唯一的顶层绝对路径，例如 /input。目录名以小写字母开头，不能覆盖保留的系统目录。",
-  source:
-    "提供内容与操作能力的卷实例。复用同一个对象可能让多个会话看到同一批数据。",
-};
 const caps = {
   read: "读取已有文件的内容。默认开启。",
   listDir: "列举目录的直接子项。默认开启，关闭后也会影响同步快照的生成。",
@@ -718,13 +712,9 @@ const digest = {
 const workspacePath =
   "工作目录下的相对路径。拒绝绝对路径和解析后越过工作目录的路径。";
 Object.assign(common, {
-  Mount: {
-    ...mount,
-    ...ctor("Mount", mount, "把卷暴露到一个逻辑根路径。"),
-    writable: [
-      "bool",
-      "当源卷至少开放一种修改操作时为真。仍需核对具体操作和路径权限。",
-    ],
+  Mounts: {
+    value:
+      "键是 /input 这样的单层逻辑绝对路径，值是 Volume 实例。SDK 复制路径绑定，继续使用原卷对象。/workspace 只能在 spawn 时交给沙箱。",
   },
   VirtualFileSystem: {
     ...session,

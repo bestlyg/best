@@ -4,13 +4,7 @@ import { readFile, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-  Command,
-  MemoryVolume,
-  Mount,
-  Sandbox,
-  SandboxConfig,
-} from "best-sandbox";
+import { Command, MemoryVolume, Sandbox, SandboxConfig } from "best-sandbox";
 
 const contracts = fileURLToPath(new URL("../../contracts/", import.meta.url));
 test("guest programs, commands and services see the right environment layer", async (t) => {
@@ -28,18 +22,15 @@ test("guest programs, commands and services see the right environment layer", as
   const box = await config.create({
     runtimes: ["bash", "python"],
     env: defaults,
-    mounts: [
-      new Mount(
-        "/input",
-        new MemoryVolume({
-          "numbers.txt": "42",
-          "read.py": 'import os; print(open(os.environ["INPUT_FILE"]).read())',
-          "read.sh": 'printf "%s" "$APP_ENV"',
-          literal: "$APP_ENV",
-          ".env": "APP_ENV=ignored",
-        }),
-      ),
-    ],
+    mounts: {
+      "/input": new MemoryVolume({
+        "numbers.txt": "42",
+        "read.py": 'import os; print(open(os.environ["INPUT_FILE"]).read())',
+        "read.sh": 'printf "%s" "$APP_ENV"',
+        literal: "$APP_ENV",
+        ".env": "APP_ENV=ignored",
+      }),
+    },
     commands: [
       new Command("show_value", (scope, args) => {
         assert.deepEqual(args, ["changed"]);

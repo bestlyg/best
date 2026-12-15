@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:VirtualFileSystem -->
 
-类 · `import { VirtualFileSystem } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/vfs.mts#L25)
+类 · `import { VirtualFileSystem } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/vfs.mts#L66)
 
 **方法索引**　[`constructor`](#virtualfilesystem-constructor) · [`mount`](#virtualfilesystem-mount) · [`listDir`](#virtualfilesystem-listdir) · [`download`](#virtualfilesystem-download) · [`readFile`](#virtualfilesystem-readfile) · [`upload`](#virtualfilesystem-upload) · [`writeFile`](#virtualfilesystem-writefile) · [`mkdir`](#virtualfilesystem-mkdir) · [`remove`](#virtualfilesystem-remove) · [`rename`](#virtualfilesystem-rename) · [`snapshot`](#virtualfilesystem-snapshot) · [`restore`](#virtualfilesystem-restore)
 
@@ -20,7 +20,7 @@ pageClass: api-reference api-detail
 | [`VirtualFileSystem`](#virtualfilesystem) · `constructor` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="virtualfilesystem-constructor" data-path="constructor" href="#virtualfilesystem-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./virtualfilesystem.html">VirtualFileSystem</a></code><br><small>构造</small> | 创建独立的宿主文件视图。独立使用时可用 mount 添加卷，工作区需自行挂载。 |
-| <a class="api-member" id="virtualfilesystem-constructor-mounts" data-path="constructor.mounts" href="#virtualfilesystem-constructor-mounts"><code>mounts</code></a><br><code class="api-type">readonly <a href="./mount.html">Mount</a>&#91;&#93;</code><br><small>参数 · 可选 · 默认 `[]`</small> | 要挂载的卷。目标路径必须唯一，默认没有额外挂载。 |
+| <a class="api-member" id="virtualfilesystem-constructor-mounts" data-path="constructor.mounts" href="#virtualfilesystem-constructor-mounts"><code>mounts</code></a><br><code class="api-type"><a href="./mounts.html">Mounts</a></code><br><small>参数 · 可选 · 默认 `{}`</small> | 从逻辑顶层路径到卷实例的映射。目标路径必须唯一，默认没有额外挂载。 |
 | <a class="api-member" id="virtualfilesystem-constructor-permissions" data-path="constructor.permissions" href="#virtualfilesystem-constructor-permissions"><code>permissions</code></a><br><code class="api-type">Pick&lt;<a href="./policy.html">Policy</a>, "denyRead" &#124; "denyWrite"&gt;</code><br><small>参数 · 可选 · 默认 `{}`</small> | 路径限制，传入会话时只合并文件拒绝规则。网络由沙箱策略控制。 |
 
 ## `mount`
@@ -115,7 +115,7 @@ pageClass: api-reference api-detail
 /** Route logical paths to host volumes without allocating compute. Session views have fixed mounts. */
 export declare class VirtualFileSystem {
   constructor(
-    mounts?: readonly Mount[],
+    mounts?: Mounts,
     permissions?: Pick<Policy, "denyRead" | "denyWrite">,
   );
   /** Add a top-level mount to a standalone view. Existing sessions retain their bindings. */

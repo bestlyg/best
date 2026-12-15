@@ -3,13 +3,54 @@ import {
   check,
   limit,
   MissingFile,
-  Mount,
+  type Mounts,
   Volume,
   type Capability,
 } from "./volumes.mjs";
 import { type Policy, SandboxPermissions } from "./policy.mjs";
 import type { Tree } from "./contracts.mjs";
 import { unpack } from "./snapshot.mjs";
+
+const reservedRoots = new Set(
+  "etc bin sbin usr lib lib64 var dev tmp proc home root opt sys run".split(
+    " ",
+  ),
+);
+
+function addMount(
+  table: Record<string, Volume>,
+  target: string,
+  source: Volume,
+) {
+  if (
+    typeof target !== "string" ||
+    !/^\/[a-z][a-z0-9_-]*$/.test(target) ||
+    reservedRoots.has(target.slice(1))
+  )
+    throw Error("Invalid mount");
+  if (!(source instanceof Volume)) throw TypeError("Expected Volume");
+  if (Object.hasOwn(table, target)) throw Error("Duplicate mount: " + target);
+  table[target] = source;
+}
+
+export function mergeMounts(...layers: (Mounts | undefined)[]) {
+  const table: Record<string, Volume> = Object.create(null);
+  for (const layer of layers) {
+    if (layer === undefined) continue;
+    if (
+      !layer ||
+      typeof layer !== "object" ||
+      ![Object.prototype, null].includes(Object.getPrototypeOf(layer)) ||
+      Object.getOwnPropertySymbols(layer).length
+    )
+      throw TypeError(
+        "Expected mounts to map absolute paths to Volume instances",
+      );
+    for (const [target, source] of Object.entries(layer))
+      addMount(table, target, source);
+  }
+  return table;
+}
 
 export type Snapshot = {
   tree: Tree;
@@ -25,13 +66,13 @@ export function parts(path: string) {
 export class VirtualFileSystem {
   private guard?: () => void;
   private permissions: SandboxPermissions;
-  private volumes = new Map<string, Volume>();
+  private readonly volumes: Record<string, Volume>;
   constructor(
-    mounts: readonly Mount[] = [],
+    mounts: Mounts = {},
     permissions: Pick<Policy, "denyRead" | "denyWrite"> = {},
   ) {
     this.permissions = new SandboxPermissions(permissions);
-    for (const m of mounts) this.mount(m.target, m.source);
+    this.volumes = mergeMounts(mounts);
   }
   private ensure() {
     this.guard?.();
@@ -39,14 +80,12 @@ export class VirtualFileSystem {
   /** Add a top-level mount to a standalone view. Existing sessions retain their bindings. */
   mount(target: string, source: Volume) {
     if (this.guard) throw Error("Session mounts are fixed");
-    const m = new Mount(target, source);
-    if (this.volumes.has(m.target)) throw Error("Duplicate mount");
-    this.volumes.set(m.target, m.source);
+    addMount(this.volumes, target, source);
   }
   /** @internal */
-  bindings() {
+  bindings(): Mounts {
     this.ensure();
-    return Array.from(this.volumes, ([k, v]) => new Mount(k, v));
+    return { ...this.volumes };
   }
   /** @internal */
   restrict(policy: SandboxPermissions) {
@@ -55,22 +94,22 @@ export class VirtualFileSystem {
     return policy.intersect({ denyRead, denyWrite, network: "allow" });
   }
   /** @internal */
-  bind(guard: () => void): ReadonlyMap<string, Volume> {
+  bind(guard: () => void): Mounts {
     for (const p of [
       ...this.permissions.denyRead,
       ...this.permissions.denyWrite,
     ])
-      if (!this.volumes.has(parts(p)[0]))
+      if (!Object.hasOwn(this.volumes, parts(p)[0]))
         throw Error("Permission refers to unmounted volume");
     this.guard = guard;
-    return this.volumes;
+    return Object.freeze(this.volumes);
   }
   /** Check both permissions and provider capabilities before returning a volume-relative path. */
   /** @internal */
   resolve(path: string, op: Capability): [Volume, string] {
     this.ensure();
     const [root, rel] = parts(path),
-      v = this.volumes.get(root);
+      v = this.volumes[root];
     if (
       !v ||
       !v.capabilities[op] ||
@@ -84,7 +123,7 @@ export class VirtualFileSystem {
   async listDir(path: string) {
     this.ensure();
     if (path === "/")
-      return [...this.volumes.keys()]
+      return Object.keys(this.volumes)
         .filter((k) => !this.permissions.denies(k))
         .map((k) => k.slice(1) + "/");
     const [v, p] = this.resolve(path, "listDir");
@@ -111,7 +150,7 @@ export class VirtualFileSystem {
   async upload(path: string, data: Uint8Array, { exclusive = false } = {}) {
     this.ensure();
     const [root, rel] = parts(path),
-      v = this.volumes.get(root);
+      v = this.volumes[root];
     if (
       !v ||
       !rel ||
@@ -163,7 +202,7 @@ export class VirtualFileSystem {
     const tree: Tree = Object.create(null),
       versions = new Map<string, string | undefined>();
     this.ensure();
-    const v = this.volumes.get(root);
+    const v = this.volumes[root];
     if (!v) throw Error("Missing workspace mount");
     let size = 0,
       count = 0;

@@ -18,25 +18,25 @@
 ::: code-group
 ```python [Python]
 from pathlib import Path
-from best_sandbox import DirectoryVolume, Mount, VolumeCapabilities
+from best_sandbox import DirectoryVolume, VolumeCapabilities
 
 folder = Path("reports").resolve()
 folder.mkdir(exist_ok=True)
 volume = DirectoryVolume(folder, capabilities=VolumeCapabilities.read_write())
-async with box.spawn(session_id="sales", mounts=[Mount("/workspace", volume)]) as session:
+async with box.spawn(session_id="sales", mounts={"/workspace": volume}) as session:
     await session.write_file("/workspace/summary.txt", "10")
     Path("report.zip").write_bytes(await session.archive())
 ```
 ```ts [TypeScript]
 import { mkdir, writeFile } from "node:fs/promises"
-import { DirectoryVolume, Mount, VolumeCapabilities } from "best-sandbox"
+import { DirectoryVolume, VolumeCapabilities } from "best-sandbox"
 
 await mkdir("reports", { recursive: true })
 const volume = new DirectoryVolume("reports", {
   capabilities: VolumeCapabilities.readWrite()
 })
 const s = await box.spawn({
-  sessionId: "sales", mounts: [new Mount("/workspace", volume)]
+  sessionId: "sales", mounts: { "/workspace": volume }
 })
 try {
   await s.writeFile("/workspace/summary.txt", "10")

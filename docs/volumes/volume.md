@@ -14,7 +14,7 @@
 
 ## 从原始数据到脚本视图
 
-[VFS](./vfs) 把多个挂载组成一个文件视图。以 `Mount("/input", source)` 为例。宿主查询 `/input/plan.txt` 时，会话先核对[权限](../concepts/permissions)和[卷能力](./capabilities)，再让 `source` 读取 `plan.txt`。宿主直接调用卷的底层方法时不经过会话策略，因此面向用户的读写入口应走 Session。
+[VFS](./vfs) 根据[挂载表](./mount)把多个卷组成一个文件视图。传入 `{"/input": source}` 后，宿主查询 `/input/plan.txt` 时，会话先核对[权限](../concepts/permissions)和[卷能力](./capabilities)，再让 `source` 读取 `plan.txt`。宿主直接调用卷的底层方法时不经过会话策略，因此面向用户的读写入口应走 Session。
 
 脚本运行时，[Sync](./sync) 在启动前读取可见文件，[FUSE](./fuse) 在实际访问时请求文件内容。脚本中同样可以写 `cat input/plan.txt`。工作区和物理目录总是使用同步视图。
 

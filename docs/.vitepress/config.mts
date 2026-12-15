@@ -50,7 +50,7 @@ const sidebar: DefaultTheme.SidebarItem[] = [
     items: [
       { text: "VFS · 虚拟文件系统", link: "/volumes/vfs" },
       { text: "Volume · 文件卷", link: "/volumes/volume" },
-      { text: "Mount · 挂载", link: "/volumes/mount" },
+      { text: "mounts · 挂载表", link: "/volumes/mount" },
       { text: "Capabilities · 卷能力", link: "/volumes/capabilities" },
       { text: "MemoryVolume · 内存", link: "/volumes/memory" },
       { text: "DirectoryVolume · 目录", link: "/volumes/directory" },

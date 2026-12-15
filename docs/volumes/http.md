@@ -8,24 +8,24 @@
 
 ::: code-group
 ```python [Python]
-from best_sandbox import HttpVolume, Mount
+from best_sandbox import HttpVolume
 volume = HttpVolume(
     {"catalog.csv": "https://example.org/catalog.csv"},
     headers={"Accept": "text/csv"},
 )
-mount = Mount("/input", volume)
+mounts = {"/input": volume}
 ```
 ```ts [TypeScript]
-import { HttpVolume, Mount } from "best-sandbox"
+import { HttpVolume } from "best-sandbox"
 const volume = new HttpVolume(
   { "catalog.csv": "https://example.org/catalog.csv" },
   { headers: { Accept: "text/csv" } }
 )
-const mount = new Mount("/input", volume)
+const mounts = { "/input": volume }
 ```
 :::
 
-将 `mount` 传入 `spawn` 后，先列举 `/input` 确认文件名，再调用 `download("/input/catalog.csv")` 检查宿主能否取到内容。目录列举来自映射，列举成功无法证明源站可访问。
+在 Python 中使用 `box.spawn(mounts=mounts)`，在 TypeScript 中使用 `await box.spawn({ mounts })`。打开会话后先列举 `/input` 确认文件名，再调用 `download("/input/catalog.csv")` 检查宿主能否取到内容。目录列举来自映射，列举成功无法证明源站可访问。
 
 ## 网络与授权
 

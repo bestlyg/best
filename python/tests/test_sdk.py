@@ -99,7 +99,7 @@ async def test_memory_and_storage(tmp_path):
     volume = b.DirectoryVolume(tmp_path, capabilities=b.VolumeCapabilities.read_write())
     box = b.Sandbox.create(services={"sum": lambda scope, args: sum(args)})
     async with (
-        box.spawn("c", mounts=[b.Mount("/workspace", volume)]) as a,
+        box.spawn("c", mounts={"/workspace": volume}) as a,
         box.spawn("c") as other,
     ):
         assert a.sandbox_id != other.sandbox_id
@@ -118,7 +118,7 @@ async def test_memory_and_storage(tmp_path):
     assert not box.list()
     with pytest.raises(RuntimeError):
         await a.read_file("/workspace/output/试.txt")
-    async with box.spawn("c", mounts=[b.Mount("/workspace", volume)]) as c:
+    async with box.spawn("c", mounts={"/workspace": volume}) as c:
         assert await c.read_file("/workspace/output/试.txt") == "test"
 
 
@@ -191,7 +191,7 @@ async def test_native_permissions_and_conflict(tmp_path):
 
     box = b.Sandbox.create(
         backend=b.local_backend(volume_mode="sync"),
-        mounts=[b.Mount("/source", mem)],
+        mounts={"/source": mem},
         commands=[b.Command("change_version", replace)],
     )
     async with box.spawn() as s:
@@ -216,14 +216,11 @@ async def test_optional(mode):
     )
     async with b.Sandbox.create(
         backend=backend,
-        mounts=[
-            b.Mount(
-                "/source",
-                b.MemoryVolume(
-                    {"file": "123", "read.sh": 'cat "$SOURCE" > workspace/x'}
-                ),
+        mounts={
+            "/source": b.MemoryVolume(
+                {"file": "123", "read.sh": 'cat "$SOURCE" > workspace/x'}
             )
-        ],
+        },
     ).spawn() as s:
         r = await s.run_file("/source/read.sh", env={"SOURCE": "source/file"})
         assert r.exit_code == 0, r
