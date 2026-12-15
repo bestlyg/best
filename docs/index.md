@@ -12,8 +12,8 @@ hero:
       text: 快速接入
       link: /guide
     - theme: alt
-      text: 深入使用
-      link: /advanced
+      text: 核心概念
+      link: /concepts
     - theme: alt
       text: Playground
       link: /playground

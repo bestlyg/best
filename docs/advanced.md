@@ -1,8 +1,8 @@
-# 深入使用
+# 按任务查找
 
 以一个报表 Agent 为例。用户上传 CSV，Agent 先用 Bash 检查表头，再让 Python 生成报表。你需要决定两次调用共享哪些数据、谁能读取结果，以及用户取消生成后如何处理已写入的文件。
 
-查询单个类或函数时，直接打开 [TypeScript 符号索引](./api/typescript#符号索引)或 [Python 符号索引](./api/python#符号索引)。
+需要了解对象之间的关系时，先看[核心概念](./concepts)。查询单个类或函数时，直接打开 [TypeScript 符号索引](./api/typescript#符号索引)或 [Python 符号索引](./api/python#符号索引)。
 
 ## 先确定对象的生命周期
 

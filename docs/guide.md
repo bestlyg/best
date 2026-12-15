@@ -1,10 +1,14 @@
-# 快速接入与核心概念
+# 快速接入
 
 用一次小任务验证沙箱是否可用。应用把三条数据挂到只读目录，Bash 写入任务编号，再用 Python 或 TypeScript 把合计值写进同一个工作区。完整示例不需要模型密钥。
 
-::: tip 直接试用
-[打开 Playground](./playground) 可以在浏览器中体验工作区切换和只读策略。下方程序会在本机执行 Bash 和所选 SDK 的默认脚本语言。
-:::
+想先了解各个对象如何协作，可以阅读[核心概念](./concepts)。也可以在 [Playground](./playground) 体验工作区切换和只读策略。下方程序将在本机执行。
+
+<script setup>
+import AiGuide from './.vitepress/theme/AiGuide.vue'
+</script>
+
+<AiGuide />
 
 ## 安装
 
@@ -80,7 +84,7 @@ report-1
 3. 首次[执行](./concepts/execution)按需打开后端。相同会话里的脚本串行运行，文件可以传给下一次调用。
 4. 导出必要结果，等待工具调用完成并关闭会话，最后关闭 Sandbox。
 
-进入[深入使用](./advanced)，可以按任务查找概念、复制最小会话模板，或查看如何[取消一次调用](./concepts/cancellation)。
+在[任务索引](./advanced)中可以按场景查找概念、复制最小会话模板，或查看如何[取消一次调用](./concepts/cancellation)。
 
 ## 路径和持久化
 

@@ -233,3 +233,200 @@
   outline-offset: 2px;
   border-radius: 2px;
 }
+
+/* Keep the section header, its children and the active route distinct. */
+#VPSidebarNav {
+  padding: 14px 0;
+}
+.VPSidebar #VPSidebarNav .group {
+  padding-top: 0;
+  border: 0;
+}
+#VPSidebarNav .VPSidebarItem.level-0 {
+  padding-bottom: 10px;
+}
+#VPSidebarNav .VPSidebarItem.level-0.collapsed {
+  padding-bottom: 2px;
+}
+#VPSidebarNav .level-0 > .item {
+  align-items: center;
+  min-height: 38px;
+}
+#VPSidebarNav .level-0 > .item > .text {
+  font-weight: 600;
+  color: var(--vp-c-text-1);
+}
+#VPSidebarNav .level-0 > .items {
+  position: relative;
+  margin: 3px 0 4px 5px;
+  border-left: 1px solid var(--vp-c-divider);
+}
+#VPSidebarNav .level-1 .link {
+  min-width: 0;
+  padding: 5px 10px 5px 14px;
+  border-radius: 0 6px 6px 0;
+}
+#VPSidebarNav .level-1 .text {
+  padding: 0;
+  font-size: 14px;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+}
+#VPSidebarNav .level-1 .link:hover {
+  background: var(--vp-c-default-soft);
+}
+#VPSidebarNav .level-1.is-active .link {
+  background: var(--vp-c-brand-soft);
+}
+#VPSidebarNav .level-1.is-active .text {
+  color: var(--vp-c-brand-1);
+  font-weight: 600;
+}
+#VPSidebarNav .level-1.is-active .indicator {
+  background: var(--vp-c-brand-1);
+  inset: 0 auto 0 -1px;
+}
+#VPSidebarNav .caret {
+  color: var(--vp-c-text-2);
+}
+#VPSidebarNav :is(a, [role="button"]):focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: 1px;
+  border-radius: 4px;
+}
+#VPSidebarNav .reference-tabs {
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--vp-c-divider);
+  margin: 0 0 10px;
+}
+.reference-tabs a {
+  color: var(--vp-c-text-2);
+  font-size: 13px;
+  line-height: 34px;
+  font-weight: 500;
+  padding: 0 2px;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+.reference-tabs a:hover,
+.reference-tabs a[aria-current] {
+  color: var(--vp-c-brand-1);
+  border-color: currentColor;
+}
+#VPSidebarNav:has(.reference-tabs) .level-1 .text {
+  font-family: var(--vp-font-family-mono);
+  font-size: 13px;
+}
+@media (max-width: 959px) {
+  #VPSidebarNav {
+    padding-top: 0;
+  }
+  #VPSidebarNav .level-0 > .item,
+  #VPSidebarNav .level-1 .link {
+    min-height: 44px;
+  }
+}
+
+.concept-flow {
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 12px;
+  padding: 6px 20px;
+  margin: 20px 0;
+}
+.vp-doc .concept-flow ol {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  counter-reset: step;
+}
+.vp-doc .concept-flow li {
+  display: grid;
+  grid-template-columns: 24px 86px 1fr;
+  gap: 12px;
+  align-items: baseline;
+  position: relative;
+  padding: 12px 0;
+  margin: 0;
+  font-size: 14px;
+  line-height: 24px;
+  color: var(--vp-c-text-2);
+}
+.concept-flow li::before {
+  counter-increment: step;
+  content: counter(step);
+  color: var(--vp-c-brand-1);
+  background: var(--vp-c-brand-soft);
+  border-radius: 50%;
+  text-align: center;
+  font: 600 12px/24px var(--vp-font-family-mono);
+}
+.concept-flow li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  top: 40px;
+  bottom: -8px;
+  border-left: 1px solid var(--vp-c-divider);
+}
+.vp-doc .concept-flow a {
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.vp-doc .concept-flow a:hover {
+  text-decoration: underline;
+}
+@media (max-width: 639px) {
+  .vp-doc .concept-flow li {
+    grid-template-columns: 24px 1fr;
+    gap: 4px 12px;
+  }
+  .concept-flow li::before {
+    grid-row: span 2;
+  }
+}
+
+/* Leave room for the longest configuration key, permissions.*.filesystem. */
+#VPSidebarNav:has(.reference-tabs) .level-1 .link {
+  padding-inline: 10px 3px;
+}
+@media (min-width: 960px) {
+  :root {
+    --vp-sidebar-width: 284px;
+  }
+}
+@media (min-width: 768px) and (max-width: 1159px) {
+  .VPNavBar .VPNavBarSearch {
+    padding-left: 12px;
+  }
+  #local-search .DocSearch-Button {
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+  }
+  #local-search .DocSearch-Search-Icon {
+    margin: 0;
+    width: 16px;
+    height: 16px;
+    top: 0;
+  }
+  #local-search :is(.DocSearch-Button-Placeholder, .DocSearch-Button-Keys) {
+    display: none;
+  }
+  .VPNavBar .VPNavBarMenuLink,
+  .VPNavBar .VPNavBarMenuGroup .button {
+    padding-inline: 7px;
+  }
+}
+@media (min-width: 768px) and (max-width: 859px) {
+  .VPNavBar .wrapper {
+    padding-inline: 24px;
+  }
+  .VPNavBar .VPNavBarMenuLink,
+  .VPNavBar .VPNavBarMenuGroup .button {
+    padding-inline: 5px;
+    font-size: 13px;
+  }
+}

@@ -40,6 +40,39 @@ try {
       await client.dispose();
     }
   }
+  // AI tools should be able to fetch this resource without executing the site.
+  const plain = await browser.newPage();
+  const guide = await plain.goto(base + "llms.txt");
+  assert.equal(guide.status(), 200);
+  assert.match(guide.headers()["content-type"], /^text\/plain\b/);
+  const text = await plain.locator("body").textContent();
+  assert.equal(
+    text.trim(),
+    (await readFile("docs/public/llms.txt", "utf8")).trim(),
+  );
+  assert.match(text, /^# BestSandbox/);
+  assert.ok(text.includes("安装与导入") && !text.includes("�"), "UTF-8 text");
+  for (const snippet of [
+    "uv add best-sandbox",
+    "pnpm add best-sandbox",
+    "from best_sandbox import",
+    'from "best-sandbox"',
+    "await box.close()",
+    "quote --quantity 2",
+  ]) {
+    assert.ok(text.includes(snippet), "Missing AI guide example " + snippet);
+  }
+  const { version } = JSON.parse(
+    await readFile("typescript/package.json", "utf8"),
+  );
+  assert.ok(text.includes("源码版本 " + version));
+  for (const [, path] of text.matchAll(
+    /https:\/\/bestlyg\.github\.io\/best-sandbox\/([^\s)]+)\.html/g,
+  )) {
+    assert.ok(pages.includes(path), "Missing AI guide target " + path);
+  }
+  await plain.close();
+
   for (const width of [1280, 390]) {
     const page = await browser.newPage({ viewport: { width, height: 850 } });
     page.setDefaultTimeout(6000);
@@ -73,6 +106,19 @@ try {
       });
       assert.equal(response.status(), 200, path);
       await page.locator("h1").first().waitFor();
+      if (path && path !== "playground") {
+        const active = page.locator('#VPSidebarNav a[aria-current="page"]');
+        await active.waitFor({ state: "attached" });
+        const { href, y, bottom } = await active.evaluate((link) => {
+          const { y, bottom } = link.getBoundingClientRect();
+          return { href: link.pathname, y, bottom };
+        });
+        assert.equal(routeName(href), path, "current sidebar page");
+        assert.ok(
+          y >= (width >= 960 ? 64 : 0) && bottom <= 850 && bottom > y,
+          path + " selected row outside sidebar viewport at " + width,
+        );
+      }
       const info = await page.evaluate(() => ({
         overflow: document.documentElement.scrollWidth > innerWidth + 1,
         ids: [...document.querySelectorAll("main [id]")].map((el) => el.id),
@@ -88,6 +134,45 @@ try {
           image.y + image.height < title.y,
           "Hero image overlaps title",
         );
+      }
+      if (path === "guide") {
+        const ai = page.locator('main a[href$="/llms.txt"]');
+        assert.equal(await ai.getAttribute("href"), prefix + "llms.txt");
+        // Test the copy action without touching the machine's clipboard.
+        await page.evaluate(() => {
+          Object.defineProperty(navigator, "clipboard", {
+            value: {
+              writeText: async (value) => {
+                window.copiedGuide = value;
+              },
+            },
+          });
+        });
+        await page.getByRole("button", { name: "复制给 AI" }).click();
+        await page.getByText("已复制指南", { exact: true }).waitFor();
+        assert.equal(
+          await page.evaluate(() => window.copiedGuide.trim()),
+          text.trim(),
+        );
+        if (width === 1280) {
+          for (const w of [768, 860, 960, 1024, 1160, 1280]) {
+            await page.setViewportSize({ width: w, height: 850 });
+            const fits = await page.evaluate(() => {
+              const header = document.querySelector(".VPNavBarMenu");
+              const search = document.querySelector("#local-search button");
+              const rect = header.getBoundingClientRect();
+              return (
+                rect.left >= search.getBoundingClientRect().right - 1 &&
+                rect.right <= innerWidth &&
+                document.querySelector(".VPNavBar .content-body").scrollWidth <=
+                  document.querySelector(".VPNavBar .content-body")
+                    .clientWidth +
+                    16
+              );
+            });
+            assert.ok(fits, "Navigation clipped at " + w);
+          }
+        }
       }
       if (path === "concepts/execution") {
         assert.ok(
@@ -184,19 +269,34 @@ try {
       }
       if (["guide", "api/python", "api/typescript", "toml"].includes(path)) {
         const sidebar = await page
-          .locator("#VPSidebarNav a")
+          .locator("#VPSidebarNav .group a")
           .evaluateAll((items) => items.map((a) => a.pathname));
         const api = path.startsWith("api/");
         const details = pages.filter((p) => p.startsWith(path + "/"));
         const expected =
           path === "guide"
-            ? pages.filter((p) => p && !/^(api\/\w+|toml)\//.test(p))
-            : [path, api ? "guide" : "configuration", ...details].sort();
+            ? pages.filter(
+                (p) => p && p !== "playground" && !/^(api\/\w+|toml)\//.test(p),
+              )
+            : [path, ...details].sort();
         assert.deepEqual(
           sidebar.map(routeName).sort(),
           expected,
           path + " sidebar",
         );
+        if (api || path === "toml") {
+          const tabs = page.locator(".reference-tabs a");
+          assert.deepEqual(
+            await tabs
+              .evaluateAll((as) => as.map((a) => a.pathname))
+              .then((paths) => paths.map(routeName)),
+            ["api/python", "api/typescript", "toml"],
+          );
+          assert.equal(
+            await page.locator(".pager-link.next").evaluate((a) => a.pathname),
+            sidebar[1],
+          );
+        }
         if (path === "toml") {
           const entries = await page
             .locator("main .toml-links a")
@@ -255,7 +355,8 @@ try {
       assert.ok(apiMembers.has("api/" + member), "missing member " + member);
     for (const { path, href } of links) {
       const { pathname, hash } = new URL(href);
-      if (/\.(json|zip)$/.test(pathname)) continue;
+      if (/\.(json|zip)$/.test(pathname) || pathname === prefix + "llms.txt")
+        continue;
       const target = anchors.get(routeName(pathname));
       assert.ok(
         target && (!hash || target.has(decodeURIComponent(hash.slice(1)))),
@@ -298,6 +399,8 @@ try {
     assert.equal(await page.locator(".entry").count(), 1);
     await page.locator("#local-search button").click();
     for (const [term, target] of [
+      ["核心概念", "concepts.html"],
+      ["挂载模式", "volumes/modes"],
       ["LangChain", "agents/langchain"],
       ["DeepSeek", "agents/dsh"],
       ["Pi Agent", "agents/piagent"],
@@ -322,6 +425,24 @@ try {
         .waitFor();
     }
     await page.keyboard.press("Escape");
+    await page.goto(base + "concepts.html", { waitUntil: "networkidle" });
+    if (width < 960) await page.locator(".VPLocalNav .menu").click();
+    const group = page
+      .locator("#VPSidebarNav .level-0")
+      .filter({ hasText: "脚本执行" });
+    await group.locator("h2").click();
+    await group.getByRole("link", { name: "运行时与执行环境" }).click();
+    await page.waitForURL(base + "concepts/runtime.html");
+    await page
+      .locator(
+        '#VPSidebarNav a[aria-current="page"][href$="/concepts/runtime.html"]',
+      )
+      .waitFor({ state: "attached" });
+    if (width < 960) await page.locator(".VPNavBarHamburger").click();
+    const nav = width < 960 ? "#VPNavScreen" : ".VPNavBarMenu";
+    const raw = page.locator(nav + ' a[href$="/llms.txt"]');
+    assert.equal(await raw.getAttribute("href"), prefix + "llms.txt");
+    assert.ok(await raw.isVisible());
     await page.goto(base + "toml.html", { waitUntil: "networkidle" });
     const search = page.getByRole("searchbox", {
       name: "搜索 TOML 字段或路径",

@@ -1,6 +1,6 @@
 # BestSandbox
 
-[Guide](https://bestlyg.github.io/best-sandbox/guide) · [Playground](https://bestlyg.github.io/best-sandbox/playground) · [PyPI](https://pypi.org/project/best-sandbox/) · [npm](https://www.npmjs.com/package/best-sandbox)
+[Guide](https://bestlyg.github.io/best-sandbox/guide) · [Core concepts](https://bestlyg.github.io/best-sandbox/concepts.html) · [AI guide (llms.txt)](https://bestlyg.github.io/best-sandbox/llms.txt) · [Playground](https://bestlyg.github.io/best-sandbox/playground) · [PyPI](https://pypi.org/project/best-sandbox/) · [npm](https://www.npmjs.com/package/best-sandbox)
 
 BestSandbox lets an application give a task a private workspace, mount authorized data, expose selected host commands, and observe execution. Python and TypeScript each own their session lifecycle and extension APIs. In 0.3.0 the two SDKs use a standalone Rust executable, `best-sandbox-runner`, for process isolation, filesystem projection and guest communication.
 

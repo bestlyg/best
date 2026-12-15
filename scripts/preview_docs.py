@@ -53,6 +53,8 @@ class Preview(BaseHTTPRequestHandler):
                 self.send_error(404)
                 return
         content_type = mimetypes.guess_type(path)[0] or "text/html"
+        if path.endswith(".txt"):
+            content_type = "text/plain; charset=utf-8"
         if path.endswith(".js"):
             content_type = "text/javascript"
         self.send_response(200)
