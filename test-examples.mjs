@@ -14,6 +14,8 @@ const expected = {
   "langchain-middleware": "LangChain middleware 42",
   "langchain-tools": "LangChain 42",
   piagent: "Pi Agent 42",
+  plugins: "plugins 1 succeeded",
+  reactive: "reactive 1 failed",
   probe: process.platform === "darwin" ? "macos ok" : "linux ok",
   quickstart: "report-1\n10",
 };

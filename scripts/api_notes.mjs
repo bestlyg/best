@@ -53,17 +53,9 @@ const createOptions = {
   identity,
   runtimes,
   backend,
-  observer: [
-    "Observer | None",
-    "同步接收生命周期事件，默认不注册。处理器异常不会中断任务。",
-  ],
-  logger: [
-    "Logger | None",
-    "接收序列化的事件文本，默认关闭。避免将敏感数据放入调用编号。",
-  ],
   plugins: [
-    "Sequence[Observer]",
-    "附加观测器列表，默认空。按传入顺序在主观测器之后执行。",
+    "Sequence[SandboxPlugin]",
+    "按声明顺序接收所有会话的事件，默认空。每个插件先调用通用钩子，再调用相应的专用钩子。",
   ],
 };
 const spawnOptions = {
@@ -184,7 +176,6 @@ const sandbox = {
     "tuple[Command, ...]",
     "所有会话共用的命令定义。脚本只能调用已注册的回调。",
   ],
-  logger: ["Logger | None", "当前事件日志接收器。未设置时不写日志。"],
   runtimes:
     "已启用入口的只读名称列表。只限制会话可运行的语言，不会向 Agent 添加工具。",
   create: [
@@ -197,7 +188,7 @@ const sandbox = {
       "共享配置。可设置身份、运行时、挂载、扩展与后端，省略时使用本地默认值。",
     "**kwargs": [
       "Any",
-      "转交给构造器的选项包括 backend、commands、services、permissions、observer、logger 和 plugins。",
+      "转交给构造器的选项包括 backend、commands、services 和 permissions。",
     ],
   }),
   spawn: [
@@ -243,8 +234,7 @@ const session = {
         "合并后的宿主服务，提供给 call 方法。",
       ],
       emit: "向持有者报告生命周期事件的回调。",
-      "emit.op": "事件名称，例如 execution.start。",
-      "emit.fields": "可选事件元数据，例如调用 ID 和耗时。",
+      "emit.event": "本次生命周期事件，根据 op 区分各类元数据。",
       "emit.return": "同步发送，不读取回调返回值。",
       runtimes: "宿主允许的语言标识。省略时仅启用 Bash、TypeScript。",
     },
@@ -570,7 +560,7 @@ const common = {
     "create.env": env,
     "create.**kwargs": [
       "Any",
-      "转发其他宿主配置，包括 identity、runtimes、mounts、commands、services、observer、logger 和 plugins。",
+      "转发其他宿主配置，包括 identity、runtimes、mounts、commands、services 和 plugins。",
     ],
   },
   Policy: policy,
@@ -630,15 +620,6 @@ const common = {
       "可返回普通值或可等待的结果。call 会等待并保留具体服务的返回类型。",
     value:
       "以服务名为键的映射。函数接收当前会话作用域与业务输入，返回值可同步或异步。",
-  },
-  Observer: {
-    record: "同步消费一次生命周期通知。慢操作宜交给外部队列。",
-    "record.event": "只包含生命周期元数据的事件对象，字段随 op 变化。",
-  },
-  Logger: {
-    info: "记录一次事件。日志写入失败不会中断调用。",
-    "info.message":
-      "已序列化的 JSON 事件，内容与 Observer.record 接收的元数据一致。",
   },
   Table: {
     value:
@@ -1215,9 +1196,45 @@ const events = {
   callId: "execution.start 和 execution.end 中用于关联同一次执行的编号。",
   status:
     "execution.end 中的最终状态，可取 succeeded、failed、cancelled 或 timed_out。",
-  elapsedMs: "execution.end 中从提交到结束的耗时毫秒数，包含排队时间。",
+  elapsedMs: "从提交到结束的毫秒数，包含启动钩子和排队耗时，不含结束钩子。",
 };
-Object.assign(common.Observer, group("record.event", events));
+const hooks = {
+  onEvent: "接收全部事件。与专用钩子同时存在时先调用本钩子。",
+  onSessionOpen: "会话已登记。此时可能还没有分配计算资源。",
+  onSessionClose: "会话已从活动列表移除，包括预启动失败后的清理。",
+  onInstanceOpen: "首次打开后端执行句柄时调用。复用同一句柄不会再次触发。",
+  onExecutionStart: "一次脚本请求进入队列。此时脚本可能还未运行。",
+  onExecutionEnd: "一次执行结束，包含成功、失败、超时和取消。",
+};
+const loggerPlugin = {
+  logger: "应用提供的日志对象，需支持同步 info(message) 方法。",
+  "logger.info": "写入一条 JSON 格式的事件日志。",
+  "logger.info.message":
+    "单条 JSON 文本。字段统一使用 sandboxId、callId 等驼峰名称。",
+  return: "只实现通用事件钩子的日志插件。将它放入 plugins 后才开始记录。",
+};
+Object.assign(common, {
+  SandboxPlugin: {
+    name: "可选的插件名称，供宿主识别。分发顺序只取决于配置顺序。",
+    ...hooks,
+    ...Object.fromEntries(
+      Object.entries(hooks).map(([name, description]) => [
+        name + ".event",
+        "只读事件。" + description,
+      ]),
+    ),
+  },
+  SandboxEvent: {
+    value: "五种生命周期事件的联合类型。按 op 区分，再访问该事件独有的字段。",
+  },
+  SessionOpenEvent: events,
+  SessionCloseEvent: events,
+  InstanceOpenEvent: events,
+  ExecutionStartEvent: events,
+  ExecutionEndEvent: events,
+  logger_plugin: loggerPlugin,
+  loggerPlugin,
+});
 const tsNotes = {
   SandboxIdentity: {
     key: "必填的非空白 Unicode 字符串。拼写会原样参与散列，稳定键可复用存储命名空间。",

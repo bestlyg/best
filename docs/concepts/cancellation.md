@@ -51,6 +51,6 @@ TypeScript 的排队任务收到取消信号后，要等前面的任务让出队
 
 ## 再试之前要检查什么
 
-- 用 [Observer](../plugins/observer) 中的 `sandboxId` 和 `callId` 核对最终状态。重试时使用新的调用 ID，同一会话已用过的 ID 不能再次使用。
+- 用[执行结束事件](../plugins/events)中的 `sandbox_id` / `sandboxId` 和 `call_id` / `callId` 核对最终状态。重试时使用新的调用 ID，同一会话已用过的 ID 不能再次使用。
 - 检查[同步写回](../volumes/sync)是否已开始。部分文件可能已经提交，[实时卷](../volumes/fuse)和[宿主命令](../plugins/command)也可能已产生外部副作用。
 - 用户只是中止一条脚本时，可以继续使用会话。若整个请求结束，先导出有权保留的成果，再关闭会话和不再需要的 Sandbox。

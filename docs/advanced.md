@@ -68,6 +68,6 @@ try {
 |---|---|
 | 让已有 Agent 工具在沙箱内执行 | [LangChain](./agents/langchain)、[DeepSeek Harness](./agents/dsh)、[Pi Agent](./agents/piagent) |
 | 让脚本读取本次任务信息，或让应用保存结果 | [Command](./plugins/command) 与 [Service](./plugins/service) |
-| 记录执行耗时、错误率与关联 ID | [Observer](./plugins/observer)、[Logger](./plugins/logger) 与[插件组合](./plugins/plugin) |
+| 记录执行耗时、错误率与关联 ID | [生命周期插件](./plugins/plugin)、[事件字段](./plugins/events)与[日志插件](./plugins/logger) |
 | 从本机迁移到容器或云端 | [后端选型](./backends)、[配置分层](./configuration)与[隔离边界](./concepts/isolation) |
 | 检查部署环境确实能运行任务 | [实机探针](./testing#在指定后端运行)与[实例复用验证](./testing#核对云端实例复用) |

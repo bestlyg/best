@@ -9,13 +9,23 @@ import json
 import re
 import time
 from collections.abc import Callable, Mapping, Sequence
-from contextlib import asynccontextmanager, suppress
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from types import MappingProxyType
 from typing import Literal, Protocol
 from uuid import uuid4
 
 from .config import SandboxPermissions, _environment
+from .plugins import (
+    ExecutionEndEvent,
+    ExecutionStartEvent,
+    InstanceOpenEvent,
+    SandboxPlugin,
+    SessionCloseEvent,
+    SessionOpenEvent,
+    _dispatch,
+    _prepare_plugins,
+)
 from .runtimes import BashRuntime, NodeRuntime, PythonRuntime, _runtime_names
 from .vfs import VirtualFileSystem, _file, _merge_mounts
 from .volumes import (
@@ -194,18 +204,6 @@ class RuntimeExecutor(Protocol):
     ) -> SandboxResult: ...
 
 
-class Observer(Protocol):
-    """Receive lifecycle metadata synchronously. Enqueue slow telemetry outside the execution path."""
-
-    def record(self, event: dict) -> None: ...
-
-
-class Logger(Protocol):
-    """Accept a JSON event string. Do not put secrets in application-supplied IDs."""
-
-    def info(self, message: str) -> None: ...
-
-
 async def _value(x):
     return await x if inspect.isawaitable(x) else x
 
@@ -234,6 +232,7 @@ class Sandbox:
         env: Mapping[str, str] | None = None,
         mounts: Mounts | None = None,
         vfs: VirtualFileSystem | None = None,
+        plugins: Sequence[SandboxPlugin] = (),
         **kwargs,
     ):
         """Configure shared defaults without starting a worker or allocating a virtual machine."""
@@ -243,6 +242,7 @@ class Sandbox:
             env=env,
             mounts=mounts,
             vfs=vfs,
+            plugins=plugins,
             **kwargs,
         )
 
@@ -261,9 +261,7 @@ class Sandbox:
         commands=(),
         services=None,
         permissions=None,
-        observer=None,
-        logger=None,
-        plugins=(),
+        plugins: Sequence[SandboxPlugin] = (),
     ):
         from .backends import local_backend
 
@@ -282,26 +280,13 @@ class Sandbox:
         self.commands = tuple(commands)
         _register(self.commands)
         self.services = dict(services or {})
-        self._observers = ([observer] if observer else []) + list(plugins)
-        self.logger = logger
+        self._plugins = _prepare_plugins(plugins)
         self._active = {}
 
     @property
     def runtimes(self) -> tuple[Literal["bash", "python", "js", "ts"], ...]:
         """Enabled SDK entry points in host configuration order."""
         return self._runtimes
-
-    def _emit(self, op, scope, **fields):
-        event = dict(
-            op=op, sandboxId=scope.sandbox_id, backend=self.backend.name, **fields
-        )
-        # A failing telemetry sink must not interrupt a session or silence other sinks.
-        for sink in self._observers:
-            with suppress(Exception):
-                sink.record(dict(event))
-        if self.logger:
-            with suppress(Exception):
-                self.logger.info(json.dumps(event))
 
     def list(self):
         """Return metadata for the currently open sessions."""
@@ -349,7 +334,7 @@ class Sandbox:
             {**self.services, **(services or {})},
         )
         self._active[scope.sandbox_id] = session
-        self._emit("session.open", scope)
+        _dispatch(self._plugins, SessionOpenEvent(scope.sandbox_id, self.backend.name))
         try:
             if not defer_compute:
                 await session._start()
@@ -359,7 +344,10 @@ class Sandbox:
                 await session.close()
             finally:
                 self._active.pop(scope.sandbox_id, None)
-                self._emit("session.close", scope)
+                _dispatch(
+                    self._plugins,
+                    SessionCloseEvent(scope.sandbox_id, self.backend.name),
+                )
 
     async def close(self):
         """Release retained backend resources after all session handles have been closed."""
@@ -420,7 +408,12 @@ class SandboxSession:
         self._ensure()
         if not self._handle:
             self._handle = await self.owner.backend.open(self.scope)
-            self.owner._emit("instance.open", self.scope, instanceId=self.instance_id)
+            _dispatch(
+                self.owner._plugins,
+                InstanceOpenEvent(
+                    self.sandbox_id, self.owner.backend.name, self.instance_id
+                ),
+            )
         return self._handle
 
     async def listdir(self, path):
@@ -724,7 +717,10 @@ class SandboxSession:
 
         started = time.monotonic()
         self._jobs[key] = asyncio.create_task(run())
-        self.owner._emit("execution.start", self.scope, callId=key, kind=kind)
+        _dispatch(
+            self.owner._plugins,
+            ExecutionStartEvent(self.sandbox_id, self.owner.backend.name, key, kind),
+        )
         try:
             try:
                 result = await self._jobs[key]
@@ -746,12 +742,15 @@ class SandboxSession:
             raise
         finally:
             self._jobs.pop(key, None)
-            self.owner._emit(
-                "execution.end",
-                self.scope,
-                callId=key,
-                elapsedMs=round(1000 * (time.monotonic() - started)),
-                status=self._states[key],
+            _dispatch(
+                self.owner._plugins,
+                ExecutionEndEvent(
+                    self.sandbox_id,
+                    self.owner.backend.name,
+                    key,
+                    status=self._states[key],
+                    elapsed_ms=round(1000 * (time.monotonic() - started)),
+                ),
             )
 
     async def bash(self, code, *, env: Mapping[str, str] | None = None, **kwargs):

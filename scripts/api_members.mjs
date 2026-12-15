@@ -18,16 +18,6 @@ function contracts(entries, py) {
         };
     }
   }
-  fields("Observer", "record.event.", {
-    op: str,
-    backend: str,
-    sandboxId: str,
-    "instanceId?": py ? "str | None" : "string | undefined",
-    "callId?": str,
-    "kind?": str,
-    "elapsedMs?": num,
-    "status?": str,
-  });
   const table = py ? "dict" : "Table";
   fields("SandboxConfig", (py ? "__init__" : "constructor") + ".data.", {
     "backend?": table,

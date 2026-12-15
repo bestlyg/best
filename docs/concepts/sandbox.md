@@ -50,7 +50,7 @@ try {
 | `commands` | 注册长期开放的脚本命令 | 追加任务命令，重名报错 |
 | `services` | 注册宿主服务 | 同名服务在本次会话覆盖默认实现 |
 | `permissions` | 设置策略上限 | 只可收紧 |
-| `observer`、`plugins`、`logger` | 订阅本对象的事件 | 沿用现有配置 |
+| `plugins` | 用[生命周期插件](../plugins/plugin)订阅全部会话的事件 | 沿用现有配置 |
 
 ## 查看正在运行的任务
 

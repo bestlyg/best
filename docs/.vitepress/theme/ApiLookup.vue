@@ -25,6 +25,16 @@ function redirectBookmark() {
     window.location.replace(url("mounts"));
     return;
   }
+  if (hash === "observer" || hash.startsWith("observer-record")) {
+    window.location.replace(url("sandboxplugin"));
+    return;
+  }
+  if (hash === "logger" || hash.startsWith("logger-info")) {
+    window.location.replace(
+      url(props.language === "python" ? "logger-plugin" : "loggerplugin"),
+    );
+    return;
+  }
   for (const { slug, members } of entries.value) {
     if (hash === slug || members.some(([, id]) => id === hash)) {
       window.location.replace(url(slug, hash === slug ? undefined : hash));

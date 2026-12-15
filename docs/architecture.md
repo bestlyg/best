@@ -31,7 +31,7 @@ Python 与 TypeScript 各自在宿主中实现 Session、授权、存储和后�
 | 将远端对象映射成文件 | [Volume](./volumes/volume) 与 [挂载表](./volumes/mount) | 相对路径、大小上限、读写能力和版本冲突 |
 | 让脚本显式调用宿主逻辑 | [Command](./plugins/command) | 验证参数与授权，约束输出，避免隐式重试 |
 | 仅供宿主调用的数据接口 | [Service](./plugins/service) | 按当前作用域鉴权 |
-| 接入日志和指标 | [Logger](./plugins/logger)、[Observer](./plugins/observer) 与[插件](./plugins/plugin) | 快速返回，避免记录机密，按 ID 关联 |
+| 接入日志和指标 | [生命周期插件](./plugins/plugin)与[日志插件](./plugins/logger) | 快速返回，避免记录机密，按 ID 关联 |
 | 使用已有计算平台 | [自定义后端](./backend/custom) | 执行隔离、传输、释放、取消与容量 |
 | 接入已有 Agent 工具 | [运行时绑定](./harness) | 在工具内部调用会话执行函数，保留原名称、参数和审批 |
 

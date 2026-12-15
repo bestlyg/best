@@ -45,8 +45,17 @@ import ApiLookup from '../.vitepress/theme/ApiLookup.vue'
 
 - [Command](./python/command) 注册脚本能调用的宿主命令
 - [CommandResult](./python/commandresult) 返回命令输出与退出码
-- [Observer](./python/observer) 接收执行和生命周期事件
-- [Logger](./python/logger) 记录结构化日志
+
+### 生命周期插件
+
+- [SandboxPlugin](./python/sandboxplugin) 按需声明生命周期钩子
+- [SandboxEvent](./python/sandboxevent) 区分五种只读事件
+- [SessionOpenEvent](./python/sessionopenevent) 观察会话登记
+- [SessionCloseEvent](./python/sessioncloseevent) 观察会话释放
+- [InstanceOpenEvent](./python/instanceopenevent) 观察后端句柄打开
+- [ExecutionStartEvent](./python/executionstartevent) 观察脚本入队
+- [ExecutionEndEvent](./python/executionendevent) 统计状态与耗时
+- [logger_plugin](./python/logger-plugin) 将事件写为 JSON 日志
 
 ### 卷与文件
 

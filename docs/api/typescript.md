@@ -52,8 +52,17 @@ import ApiLookup from '../.vitepress/theme/ApiLookup.vue'
 - [Command](./typescript/command) 注册脚本能调用的宿主命令
 - [CommandResult](./typescript/commandresult) 返回命令输出与退出码
 - [Services](./typescript/services) 声明宿主服务注册表
-- [Observer](./typescript/observer) 接收执行和生命周期事件
-- [Logger](./typescript/logger) 记录结构化日志
+
+### 生命周期插件
+
+- [SandboxPlugin](./typescript/sandboxplugin) 按需声明生命周期钩子
+- [SandboxEvent](./typescript/sandboxevent) 区分五种只读事件
+- [SessionOpenEvent](./typescript/sessionopenevent) 观察会话登记
+- [SessionCloseEvent](./typescript/sessioncloseevent) 观察会话释放
+- [InstanceOpenEvent](./typescript/instanceopenevent) 观察后端句柄打开
+- [ExecutionStartEvent](./typescript/executionstartevent) 观察脚本入队
+- [ExecutionEndEvent](./typescript/executionendevent) 统计状态与耗时
+- [loggerPlugin](./typescript/loggerplugin) 将事件写为 JSON 日志
 
 ### 卷与文件
 

@@ -1,0 +1,145 @@
+from __future__ import annotations
+
+import asyncio
+import inspect
+import json
+import logging
+from collections.abc import Callable, Sequence
+from contextlib import suppress
+from dataclasses import dataclass, field, fields
+from typing import Literal, TypeAlias
+
+
+@dataclass(frozen=True, slots=True)
+class SessionOpenEvent:
+    """The host has registered a new session, possibly before allocating compute."""
+
+    sandbox_id: str
+    backend: str
+    op: Literal["session.open"] = field(init=False, default="session.open")
+
+
+@dataclass(frozen=True, slots=True)
+class SessionCloseEvent:
+    """The session has left the active registry, including after a failed start."""
+
+    sandbox_id: str
+    backend: str
+    op: Literal["session.close"] = field(init=False, default="session.close")
+
+
+@dataclass(frozen=True, slots=True)
+class InstanceOpenEvent:
+    """The backend has opened an execution handle. A provider ID is optional."""
+
+    sandbox_id: str
+    backend: str
+    instance_id: str | None
+    op: Literal["instance.open"] = field(init=False, default="instance.open")
+
+
+@dataclass(frozen=True, slots=True)
+class ExecutionStartEvent:
+    """An enabled execution has entered the queue. Script contents are excluded."""
+
+    sandbox_id: str
+    backend: str
+    call_id: str
+    kind: Literal["bash", "python", "js", "ts"]
+    op: Literal["execution.start"] = field(init=False, default="execution.start")
+
+
+@dataclass(frozen=True, slots=True)
+class ExecutionEndEvent:
+    """Final status and elapsed milliseconds since submission, including queue time."""
+
+    sandbox_id: str
+    backend: str
+    call_id: str
+    status: Literal["succeeded", "failed", "timed_out", "cancelled"]
+    elapsed_ms: int
+    op: Literal["execution.end"] = field(init=False, default="execution.end")
+
+
+SandboxEvent: TypeAlias = (
+    SessionOpenEvent
+    | SessionCloseEvent
+    | InstanceOpenEvent
+    | ExecutionStartEvent
+    | ExecutionEndEvent
+)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SandboxPlugin:
+    """Synchronous lifecycle callbacks. Each event goes to on_event before its specific hook."""
+
+    name: str | None = None
+    on_event: Callable[[SandboxEvent], None] | None = None
+    on_session_open: Callable[[SessionOpenEvent], None] | None = None
+    on_session_close: Callable[[SessionCloseEvent], None] | None = None
+    on_instance_open: Callable[[InstanceOpenEvent], None] | None = None
+    on_execution_start: Callable[[ExecutionStartEvent], None] | None = None
+    on_execution_end: Callable[[ExecutionEndEvent], None] | None = None
+
+
+_HOOKS = {
+    "session.open": "on_session_open",
+    "session.close": "on_session_close",
+    "instance.open": "on_instance_open",
+    "execution.start": "on_execution_start",
+    "execution.end": "on_execution_end",
+}
+
+
+def _check_callback(name: str, hook: object) -> None:
+    if (
+        not callable(hook)
+        or inspect.iscoroutinefunction(hook)
+        or inspect.iscoroutinefunction(hook.__call__)
+    ):
+        raise TypeError(f"{name} must be a synchronous callback")
+
+
+def _prepare_plugins(plugins: Sequence[SandboxPlugin]) -> tuple[SandboxPlugin, ...]:
+    result = tuple(plugins)
+    for plugin in result:
+        if not isinstance(plugin, SandboxPlugin):
+            raise TypeError("Expected SandboxPlugin in plugins")
+        for name in ("on_event", *_HOOKS.values()):
+            hook = getattr(plugin, name)
+            if hook is not None:
+                _check_callback(name, hook)
+    return result
+
+
+def _dispatch(plugins: tuple[SandboxPlugin, ...], event: SandboxEvent) -> None:
+    specific = _HOOKS[event.op]
+    for plugin in plugins:
+        for hook in (plugin.on_event, getattr(plugin, specific)):
+            if hook is not None:
+                with suppress(Exception, asyncio.CancelledError):
+                    hook(event)
+
+
+_JSON_KEYS = {
+    "sandbox_id": "sandboxId",
+    "instance_id": "instanceId",
+    "call_id": "callId",
+    "elapsed_ms": "elapsedMs",
+}
+
+
+def logger_plugin(logger: logging.Logger) -> SandboxPlugin:
+    """Send one JSON line per event to logger.info, preserving the cross-SDK field names."""
+
+    _check_callback("logger.info", getattr(logger, "info", None))
+
+    def write(event: SandboxEvent) -> None:
+        payload = {
+            _JSON_KEYS.get(f.name, f.name): getattr(event, f.name)
+            for f in fields(event)
+        }
+        logger.info(json.dumps(payload))
+
+    return SandboxPlugin(name="logger", on_event=write)

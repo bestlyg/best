@@ -108,14 +108,6 @@ export interface SandboxBackend {
   open(scope: SessionScope, signal: AbortSignal): Promise<Execution>;
   close?(): Promise<void>;
 }
-/** Receive lifecycle metadata synchronously. Enqueue slow telemetry outside the execution path. */
-export interface Observer {
-  record(event: Readonly<Record<string, unknown>>): void;
-}
-/** Accept a JSON event string. Do not put secrets in application-supplied IDs. */
-export interface Logger {
-  info(message: string): void;
-}
 /** Wrap a trusted execution factory. The provider must enforce the capabilities it advertises. */
 export class CustomBackend implements SandboxBackend {
   readonly name = "custom";

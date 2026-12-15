@@ -7,9 +7,9 @@
 | 让脚本读取一份数据 | [Volume](./volumes/volume) 和 [挂载表](./volumes/mount) | 宿主选取数据，SDK 检查路径和能力 |
 | 脚本需要请求一次受限计算 | [Command](./plugins/command) | 命令处理器检查参数与身份 |
 | 宿主需要查询或提交业务数据 | [Service](./plugins/service) | 服务处理器执行鉴权 |
-| 需要统计失败率或计算耗时 | [Observer](./plugins/observer) | 事件接收器控制采集字段 |
-| 需要接入现有日志框架 | [Logger](./plugins/logger) | 日志接收器处理脱敏与保存 |
-| 多个系统都需要事件 | [Plugins](./plugins/plugin) | 应用配置接收器与生命周期 |
+| 需要统计失败率或计算耗时 | [生命周期插件](./plugins/plugin) | 插件选择需要的事件和字段 |
+| 需要接入现有日志框架 | [日志插件](./plugins/logger) | 宿主负责脱敏与保存 |
+| 多个订阅者需要过滤或聚合事件 | [RxPY 和 RxJS](./plugins/reactive) | 宿主管理订阅、缓冲与释放 |
 | 应用已有计算资源 | [CustomBackend](./backend/custom) | 后端实现隔离、执行与释放 |
 
 ## 文件卷
@@ -24,9 +24,9 @@
 
 例如脚本只需要知道本次执行编号，可以公开一个 `job_label` 命令。若任务结束后需要写入业务数据库，让应用核对结果后再调用 `session.call`。两者都能取得[调用上下文](./concepts/scope)，只有命令会进入脚本的搜索路径。
 
-## Observer 与 Logger
+## 生命周期插件
 
-Observer 收到结构化对象，Logger 收到同一事件的 JSON 文本。对一条事件做多种处理时，可在 `plugins` 中组合多个接收器。观测回调的异常不会阻止执行，授权与配额检查应放在任务入口。
+在 `Sandbox.create` 的 `plugins` 中组合多个插件。每个插件都可以订阅全部[生命周期事件](./plugins/events)或只处理某个阶段。例如用日志插件写入 JSON，同时在执行结束时统计错误率。钩子抛出异常不会阻止脚本执行，授权与配额检查应放在任务入口。
 
 ## 自定义 Backend
 

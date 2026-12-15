@@ -129,9 +129,8 @@ async def test_custom_backend_events_and_cancel():
         def info(self, message):
             events.append(json.loads(message))
 
-    class Observer:
-        def record(self, event):
-            raise ValueError()
+    def broken(event):
+        raise ValueError()
 
     class Handle:
         async def run(self, frame, dispatch):
@@ -146,7 +145,8 @@ async def test_custom_backend_events_and_cancel():
         return Handle()
 
     box = b.Sandbox.create(
-        backend=b.CustomBackend(open_backend), plugins=[Observer()], logger=Log()
+        backend=b.CustomBackend(open_backend),
+        plugins=[b.SandboxPlugin(on_event=broken), b.logger_plugin(Log())],
     )
     async with box.spawn() as s:
         job = asyncio.create_task(s.bash("slow", call_id="x"))

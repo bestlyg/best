@@ -7,7 +7,7 @@ pageClass: api-reference api-detail
 
 [Python API](../python) · [根包模块](../python#根包模块)
 
-定义会话、身份、存储、命令、执行结果和观测接口。
+定义会话、身份、存储、命令和执行结果。
 
 <!-- api:core -->
 
@@ -26,7 +26,5 @@ pageClass: api-reference api-detail
 - [SessionScope](./sessionscope)
 - [Command](./command)
 - [CommandResult](./commandresult)
-- [Observer](./observer)
-- [Logger](./logger)
 
 <!-- /api -->

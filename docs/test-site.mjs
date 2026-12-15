@@ -206,6 +206,12 @@ try {
       "python/sandboxsession#sandboxsession-run-max-output-bytes",
       "python/sandboxsession#sandboxsession-python-timeout",
       "python/command#command-handler-args",
+      "python/sandboxplugin#sandboxplugin-on-execution-end",
+      "python/executionendevent#executionendevent-elapsed-ms",
+      "python/logger-plugin#logger-plugin-logger",
+      "typescript/sandboxplugin#sandboxplugin-onexecutionend-event",
+      "typescript/executionendevent#executionendevent-elapsedms",
+      "typescript/loggerplugin#loggerplugin-logger-info-message",
       "python/cubesandboxbackend#cubesandboxbackend-init-api-key",
       "python/runtimeexecutor#runtimeexecutor-call-cancel-event",
       "typescript/sandboxresult#sandboxresult-exitcode",
@@ -268,6 +274,8 @@ try {
       ["SandboxStorage", "concepts/storage"],
       ["环境变量", "concepts/environment"],
       ["RuntimeExecutor", "api/typescript/runtimeexecutor"],
+      ["SandboxPlugin", "plugins/plugin"],
+      ["RxPY", "plugins/reactive"],
       ["temporary_workspace", "api/python/temporary-workspace"],
       ["执行脚本", "concepts/execution"],
       ["取消调用", "concepts/cancellation"],
@@ -281,6 +289,8 @@ try {
         .waitFor();
     }
     await page.keyboard.press("Escape");
+    await page.goto(base + "plugins/observer.html", { waitUntil: "commit" });
+    await page.waitForURL(base + "plugins/events.html");
     for (const [legacy, section] of [
       ["javascript.html", "javascript"],
       ["typescript.html", "typescript"],
@@ -312,6 +322,17 @@ try {
         await page.goto(root + suffix, { waitUntil: "commit" });
         await page.waitForURL(root + "/mounts.html");
         await page.locator("main #mounts-value").waitFor();
+      }
+      const logger = language === "python" ? "logger-plugin" : "loggerplugin";
+      for (const [suffix, slug] of [
+        ["/observer.html#observer-record", "sandboxplugin"],
+        [".html#observer", "sandboxplugin"],
+        ["/logger.html", logger],
+        [".html#logger-info", logger],
+      ]) {
+        await page.goto(root + suffix, { waitUntil: "commit" });
+        await page.waitForURL(root + "/" + slug + ".html");
+        await page.locator("main #" + slug).waitFor();
       }
       const detail = root + "/" + target + ".html#" + anchor;
       await page.goto(root + ".html", { waitUntil: "networkidle" });

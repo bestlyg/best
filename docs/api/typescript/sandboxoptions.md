@@ -7,11 +7,11 @@ pageClass: api-reference api-detail
 
 [TypeScript API](../typescript) · [入口与会话](../typescript#入口与会话)
 
-`Sandbox.create` 的参数。`T` 表示[宿主服务](../../plugins/service)注册表。共享的挂载、命令、服务和权限来自 [Shared](./shared)。`observer`、`plugins` 与 `logger` 只负责观测。
+`Sandbox.create` 的参数。`T` 表示[宿主服务](../../plugins/service)注册表。共享的挂载、命令、服务和权限来自 [Shared](./shared)。通过 `plugins` 注册[生命周期插件](../../plugins/plugin)，接收只读事件。
 
 <!-- api:SandboxOptions -->
 
-类型 · `import type { SandboxOptions } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L54)
+类型 · `import type { SandboxOptions } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L59)
 
 ## 成员与类型
 
@@ -27,9 +27,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandboxoptions-runtimes" data-path="runtimes" href="#sandboxoptions-runtimes"><code>runtimes</code></a><br><code class="api-type">readonly (<a href="./runtimekind.html">RuntimeKind</a> &#124; <a href="./bashruntime.html">BashRuntime</a> &#124; <a href="./pythonruntime.html">PythonRuntime</a> &#124; <a href="./noderuntime.html">NodeRuntime</a>)&#91;&#93;</code><br><small>字段 · 可选</small> | 按注册顺序列出脚本入口。Python 包默认 bash、python，Node 包默认 bash、ts。显式列表替换默认值，不能为空或重复。 |
 | <a class="api-member" id="sandboxoptions-backend" data-path="backend" href="#sandboxoptions-backend"><code>backend</code></a><br><code class="api-type"><a href="./sandboxbackend.html">SandboxBackend</a></code><br><small>字段 · 可选</small> | 计算提供方。默认按平台选择，首次需要执行脚本时才打开句柄。 |
 | <a class="api-member" id="sandboxoptions-identity" data-path="identity" href="#sandboxoptions-identity"><code>identity</code></a><br><code class="api-type"><a href="./sandboxidentity.html">SandboxIdentity</a> &#124; string</code><br><small>字段 · 可选</small> | 宿主指定的隔离键或身份对象。省略时创建随机身份，版本默认为 1。 |
-| <a class="api-member" id="sandboxoptions-observer" data-path="observer" href="#sandboxoptions-observer"><code>observer</code></a><br><code class="api-type"><a href="./observer.html">Observer</a></code><br><small>字段 · 可选</small> | 同步接收生命周期事件，默认不注册。处理器异常不会中断任务。 |
-| <a class="api-member" id="sandboxoptions-logger" data-path="logger" href="#sandboxoptions-logger"><code>logger</code></a><br><code class="api-type"><a href="./logger.html">Logger</a></code><br><small>字段 · 可选</small> | 接收序列化的事件文本，默认关闭。避免将敏感数据放入调用编号。 |
-| <a class="api-member" id="sandboxoptions-plugins" data-path="plugins" href="#sandboxoptions-plugins"><code>plugins</code></a><br><code class="api-type"><a href="./observer.html">Observer</a>&#91;&#93;</code><br><small>字段 · 可选</small> | 附加观测器列表，默认空。按传入顺序在主观测器之后执行。 |
+| <a class="api-member" id="sandboxoptions-plugins" data-path="plugins" href="#sandboxoptions-plugins"><code>plugins</code></a><br><code class="api-type">readonly <a href="./sandboxplugin.html">SandboxPlugin</a>&#91;&#93;</code><br><small>字段 · 可选</small> | 按声明顺序接收所有会话的事件，默认空。每个插件先调用通用钩子，再调用相应的专用钩子。 |
 
 ## 定义与源码注释
 
@@ -42,9 +40,7 @@ export type SandboxOptions<T extends Services = Services> = Shared<T> & {
   )[];
   backend?: SandboxBackend;
   identity?: SandboxIdentity | string;
-  observer?: Observer;
-  logger?: Logger;
-  plugins?: Observer[];
+  plugins?: readonly SandboxPlugin[];
 };
 ```
 

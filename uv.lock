@@ -24,8 +24,10 @@ members = [
     "best-sandbox-example-langchain-middleware",
     "best-sandbox-example-langchain-tools",
     "best-sandbox-example-piagent",
+    "best-sandbox-example-plugins",
     "best-sandbox-example-probe",
     "best-sandbox-example-quickstart",
+    "best-sandbox-example-reactive",
     "best-sandbox-workspace",
 ]
 
@@ -163,6 +165,17 @@ requires-dist = [
 ]
 
 [[package]]
+name = "best-sandbox-example-plugins"
+version = "0.0.0"
+source = { virtual = "examples/plugins-py" }
+dependencies = [
+    { name = "best-sandbox" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "best-sandbox", editable = "python" }]
+
+[[package]]
 name = "best-sandbox-example-probe"
 version = "0.0.0"
 source = { virtual = "examples/probe-py" }
@@ -183,6 +196,21 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [{ name = "best-sandbox", editable = "python" }]
+
+[[package]]
+name = "best-sandbox-example-reactive"
+version = "0.0.0"
+source = { virtual = "examples/reactive-py" }
+dependencies = [
+    { name = "best-sandbox" },
+    { name = "reactivex" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "best-sandbox", editable = "python" },
+    { name = "reactivex", specifier = ">=4.0.4,<5" },
+]
 
 [[package]]
 name = "best-sandbox-workspace"
@@ -1328,6 +1356,18 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/eb/d7/b00074526c27e4fb2076a4d8e749c9647b8124ca21b2429f9bb8d67e6db1/pyyaml-6.0.5-cp315-cp315t-musllinux_1_2_x86_64.whl", hash = "sha256:ac872f477d3bc86414a25276fa040f2845e90436b9d1ab1615a59e67435b88df", size = 846283 },
     { url = "https://files.pythonhosted.org/packages/26/16/4ac78656daf5b8882e19d779e85039bc70869a01ef8d855f9c7caf9d0319/pyyaml-6.0.5-cp315-cp315t-win_amd64.whl", hash = "sha256:0ca525bb8f626a083c253ec7ce5ab1df26e9452055511fab49b936b080a012fd", size = 163718 },
     { url = "https://files.pythonhosted.org/packages/bb/39/75ea031221bd3a4529c1004e500591678965377152abb2c6fd6a6d8cbf26/pyyaml-6.0.5-cp315-cp315t-win_arm64.whl", hash = "sha256:36eb9133875df9c67a76d2896f6ca8bfd02202e7b1b133ded8986c585e7a02a3", size = 157506 },
+]
+
+[[package]]
+name = "reactivex"
+version = "4.1.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/b6/af/38a4b62468e4c5bd50acf511d86fe62e65a466aa6abb55b1d59a4a9e57f3/reactivex-4.1.0.tar.gz", hash = "sha256:c7499e3c802bccaa20839b3e17355a7d939573fded3f38ba3d4796278a169a3d", size = 113482 }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ba/9e/3c2f5d3abb6c5d82f7696e1e3c69b7279049e928596ce82ed25ca97a08f3/reactivex-4.1.0-py3-none-any.whl", hash = "sha256:485750ec8d9b34bcc8ff4318971d234dc4f595058a1b4435a74aefef4b2bc9bd", size = 218588 },
 ]
 
 [[package]]

@@ -13,3 +13,13 @@ export * from "./volumes.mjs";
 export * from "./config.mjs";
 export { VirtualFileSystem } from "./vfs.mjs";
 export { OpenDALVolume } from "./opendal.mjs";
+export {
+  type SandboxPlugin,
+  type SandboxEvent,
+  type SessionOpenEvent,
+  type SessionCloseEvent,
+  type InstanceOpenEvent,
+  type ExecutionStartEvent,
+  type ExecutionEndEvent,
+  loggerPlugin,
+} from "./plugins.mjs";

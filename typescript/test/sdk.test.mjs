@@ -167,13 +167,13 @@ test("custom backend, instrumentation and cancellation", async () => {
   }));
   const s = await b.Sandbox.create({
     backend,
-    logger: { info: (m) => events.push(JSON.parse(m).op) },
     plugins: [
       {
-        record() {
+        onEvent() {
           throw Error();
         },
       },
+      b.loggerPlugin({ info: (m) => events.push(JSON.parse(m).op) }),
     ],
   }).spawn();
   const slow = s.bash("slow", { callId: "abc" });

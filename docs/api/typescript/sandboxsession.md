@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:SandboxSession -->
 
-类 · `import { SandboxSession } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L197)
+类 · `import { SandboxSession } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L190)
 
 **方法索引**　[`constructor`](#sandboxsession-constructor) · [`inspect`](#sandboxsession-inspect) · [`start`](#sandboxsession-start) · [`listDir`](#sandboxsession-listdir) · [`download`](#sandboxsession-download) · [`readFile`](#sandboxsession-readfile) · [`upload`](#sandboxsession-upload) · [`writeFile`](#sandboxsession-writefile) · [`mkdir`](#sandboxsession-mkdir) · [`remove`](#sandboxsession-remove) · [`rename`](#sandboxsession-rename) · [`archive`](#sandboxsession-archive) · [`snapshot`](#sandboxsession-snapshot) · [`restore`](#sandboxsession-restore) · [`call`](#sandboxsession-call) · [`bindRuntime`](#sandboxsession-bindruntime) · [`run`](#sandboxsession-run) · [`runFile`](#sandboxsession-runfile) · [`bash`](#sandboxsession-bash) · [`python`](#sandboxsession-python) · [`ts`](#sandboxsession-ts) · [`js`](#sandboxsession-js) · [`cancel`](#sandboxsession-cancel) · [`close`](#sandboxsession-close)
 
@@ -37,9 +37,8 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandboxsession-constructor-mounts" data-path="constructor.mounts" href="#sandboxsession-constructor-mounts"><code>mounts</code></a><br><code class="api-type"><a href="./mounts.html">Mounts</a></code><br><small>参数 · 必填</small> | 合并后的路径到卷的映射，目标必须唯一。 |
 | <a class="api-member" id="sandboxsession-constructor-handlers" data-path="constructor.handlers" href="#sandboxsession-constructor-handlers"><code>handlers</code></a><br><code class="api-type">Map&lt;string, <a href="./command.html">Command</a>&#91;"handler"&#93;&gt;</code><br><small>参数 · 必填</small> | 按命令名查找处理函数的映射，处理来宾发起的已授权回调。 |
 | <a class="api-member" id="sandboxsession-constructor-services" data-path="constructor.services" href="#sandboxsession-constructor-services"><code>services</code></a><br><code class="api-type">T</code><br><small>参数 · 必填</small> | 合并后的宿主服务，提供给 call 方法。 |
-| <a class="api-member" id="sandboxsession-constructor-emit" data-path="constructor.emit" href="#sandboxsession-constructor-emit"><code>emit</code></a><br><code class="api-type">(op: string, fields?: Record&lt;string, unknown&gt;) =&gt; void</code><br><small>参数 · 必填</small> | 向持有者报告生命周期事件的回调。 |
-| <a class="api-member" id="sandboxsession-constructor-emit-op" data-path="constructor.emit.op" href="#sandboxsession-constructor-emit-op"><code>emit.<wbr>op</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 事件名称，例如 execution.start。 |
-| <a class="api-member" id="sandboxsession-constructor-emit-fields" data-path="constructor.emit.fields" href="#sandboxsession-constructor-emit-fields"><code>emit.<wbr>fields</code></a><br><code class="api-type">Record&lt;string, unknown&gt;</code><br><small>参数 · 可选</small> | 可选事件元数据，例如调用 ID 和耗时。 |
+| <a class="api-member" id="sandboxsession-constructor-emit" data-path="constructor.emit" href="#sandboxsession-constructor-emit"><code>emit</code></a><br><code class="api-type">(event: <a href="./sandboxevent.html">SandboxEvent</a>) =&gt; void</code><br><small>参数 · 必填</small> | 向持有者报告生命周期事件的回调。 |
+| <a class="api-member" id="sandboxsession-constructor-emit-event" data-path="constructor.emit.event" href="#sandboxsession-constructor-emit-event"><code>emit.<wbr>event</code></a><br><code class="api-type"><a href="./sandboxevent.html">SandboxEvent</a></code><br><small>参数 · 必填</small> | 本次生命周期事件，根据 op 区分各类元数据。 |
 | <a class="api-member" id="sandboxsession-constructor-emit-return" data-path="constructor.emit.return" href="#sandboxsession-constructor-emit-return"><code>emit.<wbr>return</code></a><br><code class="api-type">void</code><br><small>返回</small> | 同步发送，不读取回调返回值。 |
 | <a class="api-member" id="sandboxsession-constructor-runtimes" data-path="constructor.runtimes" href="#sandboxsession-constructor-runtimes"><code>runtimes</code></a><br><code class="api-type">readonly <a href="./runtimekind.html">RuntimeKind</a>&#91;&#93;</code><br><small>参数 · 可选</small> | 宿主允许的语言标识。省略时仅启用 Bash、TypeScript。 |
 
@@ -240,7 +239,7 @@ export declare class SandboxSession<T extends Services = Services> {
     mounts: Mounts,
     handlers: Map<string, Command["handler"]>,
     services: T,
-    emit: (op: string, fields?: Record<string, unknown>) => void,
+    emit: (event: SandboxEvent) => void,
     runtimes?: readonly RuntimeKind[],
   );
   get sandboxId(): string;

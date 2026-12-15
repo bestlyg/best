@@ -48,6 +48,8 @@ pnpm run typecheck
 | [快速接入](./guide) | `quickstart-py` | `quickstart-ts` |
 | [环境变量](./concepts/environment) | `environment-py` | `environment-ts` |
 | [执行 JavaScript](./concepts/execution#让三种语言共享文件) | `javascript-py` | `javascript-ts` |
+| [日志和指标](./plugins/plugin) | `plugins-py` | `plugins-ts` |
+| [RxPY 和 RxJS](./plugins/reactive) | `reactive-py` | `reactive-ts` |
 | [后端探针](#在指定后端运行) | `probe-py` | `probe-ts` |
 | [LangChain 工具](./agents/langchain) | `langchain-tools-py` | `langchain-tools-ts` |
 | [LangChain 中间件](./agents/langchain) | `langchain-middleware-py` | `langchain-middleware-ts` |

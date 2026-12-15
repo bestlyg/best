@@ -173,7 +173,35 @@ The host chooses one enabled runtime and sets the budget (30 seconds and 65,536 
 
 ## Extensions
 
-Select a backend for local execution, Docker, E2B, Cube, an existing Linux VM over SSH, or AgentENV. Implement a custom execution handle to integrate another platform. Services stay on the host. Commands expose explicit callbacks to scripts. Volumes accept individual capabilities, and observers receive lifecycle events without script bodies. See [extension examples](https://bestlyg.github.io/best-sandbox/extensions).
+Select a backend for local execution, Docker, E2B, Cube, an existing Linux VM over SSH, or AgentENV. Implement a custom execution handle to integrate another platform. Services stay on the host. Commands expose explicit callbacks to scripts. Volumes accept individual capabilities. See [extension examples](https://bestlyg.github.io/best-sandbox/extensions).
+
+### Lifecycle plugins
+
+Use `plugins` to combine JSON logging and per-execution metrics. The SDK calls each plugin in declaration order. Its general event hook runs before the matching lifecycle hook. Hooks are synchronous and receive read-only metadata without scripts, environment variables or output. An exception in one hook does not stop the others.
+
+```python
+import logging
+from best_sandbox import Sandbox, SandboxPlugin, logger_plugin
+
+logging.basicConfig(level=logging.INFO)
+box = Sandbox.create(plugins=[
+    logger_plugin(logging.getLogger("sandbox")),
+    SandboxPlugin(on_execution_end=lambda e: print(e.status, e.elapsed_ms)),
+])
+```
+
+```ts
+import { Sandbox, loggerPlugin } from "best-sandbox"
+
+const box = Sandbox.create({
+  plugins: [
+    loggerPlugin(console),
+    { onExecutionEnd(event) { console.log(event.status, event.elapsedMs) } },
+  ],
+})
+```
+
+**Migration** — The `observer` and `logger` options and the `Observer` and `Logger` types have been removed. Replace `record` with `on_event` in Python or `onEvent` in TypeScript. Python events now use attributes such as `event.call_id`. Both JSON log formats keep `callId`. See the [plugin guide](https://bestlyg.github.io/best-sandbox/plugins/plugin.html) and [optional RxPY and RxJS examples](https://bestlyg.github.io/best-sandbox/plugins/reactive.html). Neither SDK depends on a reactive library.
 
 ## Development
 

@@ -9,12 +9,34 @@ import {
   type RuntimeKind,
   type RuntimeExecutor,
   type SandboxResult,
+  type SandboxEvent,
+  type SandboxPlugin,
+  type ExecutionEndEvent,
+  loggerPlugin,
 } from "best-sandbox";
 const input = new MemoryVolume({ rate: "6" });
 const mounts: Mounts = { "/catalog": input };
 const fs = new VirtualFileSystem(mounts);
 fs.mount("/data", input);
+const metrics: SandboxPlugin = {
+  onEvent(event: SandboxEvent) {
+    if (event.op === "execution.start") {
+      const kind: RuntimeKind = event.kind;
+      // @ts-expect-error Only terminal events have a status.
+      event.status;
+    }
+    // @ts-expect-error Event metadata is read-only.
+    event.backend = "other";
+  },
+  onExecutionEnd(event) {
+    const status: ExecutionEndEvent["status"] = event.status;
+    const elapsed: number = event.elapsedMs;
+    // @ts-expect-error Code is not in the telemetry payload.
+    event.code;
+  },
+};
 const box = Sandbox.create({
+  plugins: [metrics, loggerPlugin(console)] as const,
   mounts,
   services: { double: (_, x: number) => 2 * x },
 });
@@ -76,3 +98,9 @@ await box.close();
 await s.call("missing", 1);
 // @ts-expect-error Wrong parameter type.
 await s.call("double", "x");
+// @ts-expect-error Use a plugin with onEvent.
+Sandbox.create({ observer: { record() {} } });
+// @ts-expect-error Use loggerPlugin through plugins.
+Sandbox.create({ logger: console });
+// @ts-expect-error Legacy record-only objects are not plugins.
+Sandbox.create({ plugins: [{ record() {} }] });

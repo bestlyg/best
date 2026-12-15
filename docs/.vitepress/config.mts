@@ -77,9 +77,10 @@ const sidebar: DefaultTheme.SidebarItem[] = [
       { text: "选择扩展点", link: "/extensions" },
       { text: "Command · 脚本命令", link: "/plugins/command" },
       { text: "Service · 宿主服务", link: "/plugins/service" },
-      { text: "Observer · 事件观测", link: "/plugins/observer" },
-      { text: "Logger · 日志", link: "/plugins/logger" },
-      { text: "Plugins · 组合插件", link: "/plugins/plugin" },
+      { text: "SandboxPlugin · 生命周期插件", link: "/plugins/plugin" },
+      { text: "生命周期事件", link: "/plugins/events" },
+      { text: "日志插件", link: "/plugins/logger" },
+      { text: "接入 RxPY 和 RxJS", link: "/plugins/reactive" },
     ],
   },
   {

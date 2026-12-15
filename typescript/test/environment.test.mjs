@@ -4,7 +4,13 @@ import { readFile, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Command, MemoryVolume, Sandbox, SandboxConfig } from "best-sandbox";
+import {
+  Command,
+  MemoryVolume,
+  Sandbox,
+  SandboxConfig,
+  loggerPlugin,
+} from "best-sandbox";
 
 const contracts = fileURLToPath(new URL("../../contracts/", import.meta.url));
 test("guest programs, commands and services see the right environment layer", async (t) => {
@@ -38,7 +44,7 @@ test("guest programs, commands and services see the right environment layer", as
       }),
     ],
     services: { current: (scope) => scope.env.APP_ENV },
-    logger: { info: (x) => events.push(x) },
+    plugins: [loggerPlugin({ info: (x) => events.push(x) })],
   });
   defaults.REGION = "late";
   assert.equal(box.env.REGION, "west");

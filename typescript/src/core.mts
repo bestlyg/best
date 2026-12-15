@@ -5,6 +5,13 @@ import {
   type PythonRuntime,
   type NodeRuntime,
 } from "./runtimes.mjs";
+import {
+  type SandboxPlugin,
+  type SandboxEvent,
+  type ExecutionEndEvent,
+  dispatch,
+  preparePlugins,
+} from "./plugins.mjs";
 import { environment } from "./environment.mjs";
 import { resolveIdentity } from "./identity.mjs";
 import {
@@ -14,8 +21,6 @@ import {
   type Snapshot,
 } from "./vfs.mjs";
 import {
-  type Logger,
-  type Observer,
   type Tree,
   type SandboxIdentity,
   type Execution,
@@ -58,9 +63,7 @@ export type SandboxOptions<T extends Services = Services> = Shared<T> & {
   )[];
   backend?: SandboxBackend;
   identity?: SandboxIdentity | string;
-  observer?: Observer;
-  logger?: Logger;
-  plugins?: Observer[];
+  plugins?: readonly SandboxPlugin[];
 };
 /** Additional capabilities and restrictions scoped to a single execution session. */
 export type SpawnOptions<T extends Services = Services> = Shared<T> & {
@@ -95,7 +98,13 @@ export class Sandbox<T extends Services = Services> {
   readonly backend: SandboxBackend;
   readonly runtimes: readonly RuntimeKind[];
   private active = new Map<string, SandboxSession<any>>();
+  private readonly plugins: readonly SandboxPlugin[];
   private constructor(private options: SandboxOptions<T>) {
+    if ("observer" in options || "logger" in options)
+      throw TypeError(
+        "Use plugins with onEvent or loggerPlugin instead of observer or logger",
+      );
+    this.plugins = preparePlugins(options.plugins);
     this.identity = resolveIdentity(
       options.identity === undefined ? id() : options.identity,
     );
@@ -136,25 +145,9 @@ export class Sandbox<T extends Services = Services> {
       storage: new SandboxStorage(this.identity, sessionId, executionId),
       permissions: opts.vfs?.restrict(permissions) ?? permissions,
     });
-    const emit = (op: string, fields: Record<string, unknown> = {}) => {
-      const event = Object.freeze({
-        op,
-        backend: this.backend.name,
-        sandboxId,
-        ...fields,
-      });
-      for (const plugin of [
-        this.options.observer,
-        ...(this.options.plugins ?? []),
-      ]) {
-        try {
-          plugin?.record(event);
-        } catch {}
-      }
-      try {
-        this.options.logger?.info(JSON.stringify(event));
-      } catch {}
-      if (op === "session.close") this.active.delete(sandboxId);
+    const emit = (event: SandboxEvent) => {
+      if (event.op === "session.close") this.active.delete(sandboxId);
+      dispatch(this.plugins, event);
     };
     const session = new SandboxSession<T & U>(
       scope,
@@ -166,7 +159,7 @@ export class Sandbox<T extends Services = Services> {
       this.runtimes,
     );
     this.active.set(sandboxId, session);
-    emit("session.open");
+    emit({ op: "session.open", sandboxId, backend: this.backend.name });
     try {
       if (opts.deferCompute === false) await session.start();
       return session;
@@ -210,7 +203,7 @@ export class SandboxSession<T extends Services = Services> {
     mounts: Mounts,
     private handlers: Map<string, Command["handler"]>,
     private services: T,
-    private emit: (op: string, fields?: Record<string, unknown>) => void,
+    private emit: (event: SandboxEvent) => void,
     runtimes?: readonly RuntimeKind[],
   ) {
     this.runtimes = runtimeNames(runtimes);
@@ -225,6 +218,9 @@ export class SandboxSession<T extends Services = Services> {
       throw Error("Backend only supports offline execution");
     if (handlers.size && backend.supportsCommands === false)
       throw Error("Host commands unavailable");
+  }
+  private get eventBase() {
+    return { sandboxId: this.sandboxId, backend: this.backend.name };
   }
   get sandboxId() {
     return this.scope.sandboxId;
@@ -248,7 +244,11 @@ export class SandboxSession<T extends Services = Services> {
     this.ensure();
     if (!this.handle) {
       this.handle = await this.backend.open(this.scope, signal);
-      this.emit("instance.open", { instanceId: this.instanceId });
+      this.emit({
+        ...this.eventBase,
+        op: "instance.open",
+        instanceId: this.instanceId,
+      });
     }
     return this.handle;
   }
@@ -539,9 +539,10 @@ export class SandboxSession<T extends Services = Services> {
     const ac = new AbortController();
     this.jobs.set(callId, ac);
     this.states.set(callId, "queued");
-    this.emit("execution.start", { callId, kind });
     const started = performance.now();
+    this.emit({ ...this.eventBase, op: "execution.start", callId, kind });
     return this.serialize(async () => {
+      let status: ExecutionEndEvent["status"] = "failed";
       const deadline = AbortSignal.timeout(Math.ceil(timeout * 1000));
       const signal = AbortSignal.any([
         ac.signal,
@@ -560,14 +561,11 @@ export class SandboxSession<T extends Services = Services> {
           signal,
           entry,
         );
-        this.states.set(
-          callId,
-          r.timedOut ? "timed_out" : r.exitCode ? "failed" : "succeeded",
-        );
+        status = r.timedOut ? "timed_out" : r.exitCode ? "failed" : "succeeded";
         return { ...r, timedOut: r.timedOut ?? false, callId };
       } catch (e) {
         if (deadline.aborted) {
-          this.states.set(callId, "timed_out");
+          status = "timed_out";
           return {
             stdout: "",
             stderr: "Timeout",
@@ -576,14 +574,17 @@ export class SandboxSession<T extends Services = Services> {
             callId,
           };
         }
-        this.states.set(callId, signal.aborted ? "cancelled" : "failed");
+        status = signal.aborted ? "cancelled" : "failed";
         throw e;
       } finally {
+        this.states.set(callId, status);
         this.jobs.delete(callId);
-        this.emit("execution.end", {
+        this.emit({
+          ...this.eventBase,
+          op: "execution.end",
           callId,
           elapsedMs: Math.round(performance.now() - started),
-          status: this.states.get(callId),
+          status,
         });
       }
     });
@@ -619,7 +620,7 @@ export class SandboxSession<T extends Services = Services> {
       await this.tail;
       await this.handle?.close();
     } finally {
-      this.emit("session.close");
+      this.emit({ ...this.eventBase, op: "session.close" });
     }
   }
   [Symbol.asyncDispose]() {
