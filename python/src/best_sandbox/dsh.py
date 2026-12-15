@@ -56,7 +56,18 @@ def create_server(
             ctx.request_context.lifespan_context, "js", code, timeout, max_output_bytes
         )
 
-    tools = {"bash": sandbox_bash, "python": sandbox_python, "js": sandbox_js}
+    async def sandbox_ts(code: str, ctx: Context) -> dict[str, str | int | bool]:
+        """Run TypeScript with erasable types on Node.js in the sandbox. Use workspace/ for files and check exit_code."""
+        return await execute(
+            ctx.request_context.lifespan_context, "ts", code, timeout, max_output_bytes
+        )
+
+    tools = {
+        "bash": sandbox_bash,
+        "python": sandbox_python,
+        "js": sandbox_js,
+        "ts": sandbox_ts,
+    }
     for kind in box.runtimes:
         server.add_tool(tools[kind])
     return server

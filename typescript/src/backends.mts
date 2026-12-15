@@ -1,11 +1,10 @@
 import { spawn, execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { setTimeout as delay } from "node:timers/promises";
-import { readFileSync, promises as fs } from "node:fs";
+import { existsSync, promises as fs } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { deflateSync } from "node:zlib";
 import { createServer, request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { once } from "node:events";
@@ -19,11 +18,21 @@ import {
   type Dispatch,
   type Execution,
 } from "./contracts.mjs";
-const runner = fileURLToPath(new URL("../runtime/runner.py", import.meta.url));
-const guest = () =>
-  "python3 -I -c \"import zlib,base64;exec(zlib.decompress(base64.b64decode('" +
-  deflateSync(readFileSync(runner)).toString("base64") +
-  "')))\"";
+const guest = "best-sandbox-runner";
+function runner() {
+  const exe = guest + (process.platform === "win32" ? ".exe" : "");
+  const path = fileURLToPath(
+    new URL(
+      `../runtime/${process.platform}-${process.arch}/${exe}`,
+      import.meta.url,
+    ),
+  );
+  if (!existsSync(path))
+    throw Error(
+      `Missing native runner for ${process.platform}-${process.arch}. Install a package for this platform.`,
+    );
+  return path;
+}
 const wire = (v: unknown) => JSON.stringify(v) + "\n";
 async function reply(dispatch: Dispatch, msg: Record<string, unknown>) {
   try {
@@ -34,7 +43,7 @@ async function reply(dispatch: Dispatch, msg: Record<string, unknown>) {
 }
 async function invoke(
   argv: string[],
-  config: Frame & { backend: string; image?: string },
+  config: Frame & { backend: string; image?: string; python?: string },
   dispatch: Dispatch,
   signal: AbortSignal,
 ) {
@@ -100,8 +109,13 @@ abstract class Local implements SandboxBackend {
       instanceId: scope.sandboxId,
       run: (cfg, dispatch, signal) =>
         invoke(
-          [this.python, "-I", runner],
-          { ...cfg, backend: this.name, image: this.image },
+          [runner()],
+          {
+            ...cfg,
+            backend: this.name,
+            image: this.image,
+            python: this.python,
+          },
           dispatch,
           signal,
         ),
@@ -190,7 +204,7 @@ export class MicroVMBackend implements SandboxBackend {
       instanceId: scope.sandboxId,
       run: (cfg, dispatch, signal) =>
         invoke(
-          [...this.argv, guest()],
+          [...this.argv, guest],
           { ...cfg, backend: "linux" },
           dispatch,
           signal,
@@ -266,7 +280,7 @@ export class AgentEnvBackend implements SandboxBackend {
               "--",
               "/bin/sh",
               "-c",
-              'trap "rm -f ' + dest + '" EXIT; ' + guest() + " < " + dest,
+              'trap "rm -f ' + dest + '" EXIT; ' + guest + " < " + dest,
             ],
             signal,
           );
@@ -471,7 +485,7 @@ export class E2BSandboxBackend implements SandboxBackend {
           result: Reply | undefined;
         try {
           await vm.setTimeout((cfg.timeout + 60) * 1000);
-          const command = await vm.commands.run(guest(), {
+          const command = await vm.commands.run(guest, {
             background: true,
             stdin: true,
             user: "root",

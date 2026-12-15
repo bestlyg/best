@@ -16,7 +16,7 @@ class OfflineModel extends BaseChatModel {
   bindTools(tools: BindToolsInput[]) {
     assert.deepEqual(
       tools.map((t) => ("name" in t ? t.name : undefined)).sort(),
-      ["sandbox_bash", "sandbox_python"],
+      ["sandbox_bash", "sandbox_ts"],
     );
     return this;
   }
@@ -25,7 +25,10 @@ class OfflineModel extends BaseChatModel {
     assert.match(messages[0].text, /workspace\//);
     const calls = [
       ["sandbox_bash", "echo 21 > workspace/value"],
-      ["sandbox_python", "print(2 * int(open('workspace/value').read()))"],
+      [
+        "sandbox_ts",
+        "import {readFileSync} from 'node:fs'; const n: number = Number(readFileSync('workspace/value','utf8')); console.log(n*2)",
+      ],
     ];
     const next =
       calls[messages.filter((m) => ToolMessage.isInstance(m)).length];

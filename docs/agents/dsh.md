@@ -4,7 +4,7 @@
 
 | 项目 | TypeScript 插件 | Python MCP |
 |---|---|---|
-| 工具名示例 | `sandbox_python` | `mcp__best__sandbox_python` |
+| 工具名示例 | `sandbox_ts` | `mcp__best__sandbox_python` |
 | 谁打开会话 | 应用在加载插件前打开 | 服务在生命周期开始时打开 |
 | 数据如何共享 | 同一个 Session 对象 | 同一个 stdio 服务进程 |
 | 结果的退出码 | JSON 中的 `exitCode` | Python 结构化结果中的 `exit_code` |

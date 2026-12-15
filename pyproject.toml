@@ -19,7 +19,6 @@ dev = [
     "pytest-asyncio>=1",
     "ruff>=0.11",
 ]
-fuse = ["best-sandbox[fuse]"]
 
 [tool.pytest.ini_options]
 testpaths = ["python/tests", "integration"]

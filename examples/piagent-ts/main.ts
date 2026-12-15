@@ -12,13 +12,13 @@ try {
     },
   });
   const detach = attachSandboxTools(agent, session, { timeout: 10 });
-  const [bash, python] = agent.state.tools;
+  const [bash, ts] = agent.state.tools;
   const first = await bash.execute("one", {
     code: "echo 21 > workspace/value",
   });
   assert.equal(first.details.exitCode, 0, first.details.stderr);
-  const result = await python.execute("two", {
-    code: "print(2 * int(open('workspace/value').read()))",
+  const result = await ts.execute("two", {
+    code: "import {readFileSync} from 'node:fs'; const n: number = Number(readFileSync('workspace/value','utf8')); console.log(n*2)",
   });
   assert.equal(result.details.exitCode, 0, result.details.stderr);
   assert.equal(result.details.callId, "two");

@@ -25,7 +25,9 @@ try {
       env: { PROBE_INPUT: "input/value" },
     });
     assert.equal(first.exitCode, 0, first.stderr);
-    const second = await s.python("print(2*int(open('workspace/x').read()))");
+    const second = await s.ts(
+      "import {readFileSync} from 'node:fs'; const n: number = Number(readFileSync('workspace/x','utf8')); console.log(n*2)",
+    );
     assert.equal(second.exitCode, 0, second.stderr);
     assert.equal(second.stdout.trim(), "42");
     if (values.reuse) {

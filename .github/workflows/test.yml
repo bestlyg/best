@@ -26,6 +26,11 @@ jobs:
           sudo apt-get install -y bubblewrap
           docker pull python:3.12-slim
           echo "BEST_TEST_DOCKER=1" >> "$GITHUB_ENV"
+      - name: Check the shared Rust runner
+        run: |
+          cargo fmt --manifest-path runtime/Cargo.toml --check
+          cargo clippy --manifest-path runtime/Cargo.toml --locked --all-targets -- -D warnings
+          cargo test --manifest-path runtime/Cargo.toml --locked
       # Both archives must be buildable before any root build script has run.
       - name: Build Python and run the wheel in isolation
         run: |
@@ -40,7 +45,11 @@ jobs:
           cp examples/quickstart-ts/main.ts "$stage/quickstart.mts"
           pnpm --dir "$stage" init --bare --no-init-package-manager
           pnpm --dir "$stage" add --ignore-scripts "$PWD"/dist/*.tgz
-          pnpm --dir "$stage" exec node quickstart.mts
+          # Exercise both Node defaults without a host Python on PATH.
+          mkdir "$stage/bin"
+          ln -s "$(command -v node)" "$stage/bin/node"
+          if [ "$RUNNER_OS" = Linux ]; then ln -s "$(command -v bwrap)" "$stage/bin/bwrap"; fi
+          PATH="$stage/bin" node "$stage/quickstart.mts"
       - run: uv sync --locked
       - run: uv run --locked pytest -q python/tests
       - run: uv run --locked pytest -q integration

@@ -1,4 +1,4 @@
-// Mirror guest_env in the standalone Python runner. Never copy process.env.
+// Mirror validate_env in the standalone Rust runner. Never copy process.env.
 const reserved = new Set([
   "PATH",
   "HOME",

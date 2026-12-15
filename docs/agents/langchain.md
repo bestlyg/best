@@ -1,6 +1,6 @@
 # LangChain 中间件与工具
 
-当一个 Agent 需要先用 Bash 整理文件，再让 Python 分析同一批数据时，创建一个会话并把它交给中间件。保留会话直到最后一条工具调用结束。下一位用户应得到新的会话和独立的中间件。
+当一个 Agent 需要先用 Bash 整理文件，再让 Python 或 TypeScript 分析同一批数据时，创建一个会话并把它交给中间件。保留会话直到最后一条工具调用结束。下一位用户应得到新的会话和独立的中间件。
 
 | 需求 | Python | TypeScript |
 |---|---|---|
@@ -10,7 +10,7 @@
 
 ## Agent 中间件
 
-从 0.2.0 开始，Python 提供 `AgentMiddleware` 子类，TypeScript 提供 `createMiddleware` 工厂。两端默认注册 Bash 和 Python。使用本地 0.3.0 的 [JavaScript 会话](../concepts/javascript) 时，中间件和工具工厂会按 `session.runtimes` 注册工具。例如 `["js"]` 只生成 `sandbox_js`，在模型调用前可按工具名检查。在工具可见时，中间件追加工作区路径和退出码提示，保留应用已有的系统消息。一个中间件绑定一个由宿主创建的 Session，Agent 执行完成或异常退出后，由宿主关闭它。
+从 0.2.0 开始，Python 提供 `AgentMiddleware` 子类，TypeScript 提供 `createMiddleware` 工厂。Python 端默认注册 Bash 和 Python，Node 端默认注册 Bash 和 TypeScript。本地 0.3.0 的中间件和工具工厂会按 `session.runtimes` 注册工具。例如 `["js"]` 只生成 `sandbox_js`，在模型调用前可按工具名检查。在工具可见时，中间件追加工作区路径和退出码提示，保留应用已有的系统消息。一个中间件绑定一个由宿主创建的 Session，Agent 执行完成或异常退出后，由宿主关闭它。
 
 ::: code-group
 ```sh [Python 安装]
@@ -24,7 +24,7 @@ pnpm add best-sandbox langchain@^1.6.11 @langchain/core@^1.5.4 zod@^4.6.7
 
 在已有应用里，Python 将 `SandboxMiddleware(session, timeout=10)` 放进 `create_agent` 的 `middleware` 列表，并使用 `await agent.ainvoke(...)`。Node 将 `sandboxMiddleware(session, { timeout: 10 })` 放进 `createAgent` 的 `middleware` 数组。中间件按本次请求可见的工具名称决定是否加入提示，后续请求仍保留原始系统消息。
 
-下面的两个示例都运行完整的 LangChain Agent 循环。模型响应由测试代码给定，Bash 和 Python 工具在真实系统沙箱执行。接入实际模型时，将 `OfflineModel` 换成业务使用的模型对象。两个工具已随中间件注册，无需再放入 `tools`。
+下面的两个示例都运行完整的 LangChain Agent 循环。模型响应由测试代码给定，Bash 和当前 SDK 的默认脚本工具在真实系统沙箱执行。接入实际模型时，将 `OfflineModel` 换成业务使用的模型对象。两个工具已随中间件注册，无需再放入 `tools`。
 
 ::: code-group
 <<< ../../examples/langchain-middleware-py/main.py{python} [Python]

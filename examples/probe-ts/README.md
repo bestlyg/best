@@ -2,7 +2,7 @@
 
 默认读取本目录的 `sandbox.toml`，在本机以同步模式验证挂载、执行、回写和新会话隔离。
 
-使用 pnpm、Node.js 22.19 以上版本和 Python 3.11 以上版本。在此目录首次安装依赖，之后运行 `pnpm start` 即可。启动前会自动编译仓库内的 TypeScript SDK。
+使用 pnpm、Node.js 22.19 以上版本和 Rust 1.83 以上工具链。在此目录首次安装依赖，之后运行 `pnpm start` 即可。启动前会自动编译仓库内的 TypeScript SDK。
 
 ```sh
 pnpm install --frozen-lockfile --ignore-scripts

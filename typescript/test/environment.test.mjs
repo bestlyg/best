@@ -26,6 +26,7 @@ test("guest programs, commands and services see the right environment layer", as
   const events = [];
   const defaults = { REGION: "west" };
   const box = await config.create({
+    runtimes: ["bash", "python"],
     env: defaults,
     mounts: [
       new Mount(

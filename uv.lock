@@ -72,9 +72,6 @@ cloud = [
 dsh = [
     { name = "mcp" },
 ]
-fuse = [
-    { name = "fusepy" },
-]
 langchain = [
     { name = "langchain" },
     { name = "langchain-core" },
@@ -86,13 +83,12 @@ piagent = [
 [package.metadata]
 requires-dist = [
     { name = "e2b", marker = "extra == 'cloud'", specifier = "==2.67.1" },
-    { name = "fusepy", marker = "extra == 'fuse'", specifier = "==3.0.1" },
     { name = "langchain", marker = "extra == 'langchain'", specifier = ">=1.6,<2" },
     { name = "langchain-core", marker = "extra == 'langchain'", specifier = ">=1.9.4,<2" },
     { name = "mcp", marker = "extra == 'dsh'", specifier = ">=1.30,<2" },
     { name = "pi-agent-core", marker = "extra == 'piagent'", specifier = "==0.1.1" },
 ]
-provides-extras = ["fuse", "cloud", "langchain", "dsh", "piagent"]
+provides-extras = ["cloud", "langchain", "dsh", "piagent"]
 
 [[package]]
 name = "best-sandbox-example-dsh"
@@ -194,9 +190,6 @@ dev = [
     { name = "pytest-asyncio" },
     { name = "ruff" },
 ]
-fuse = [
-    { name = "best-sandbox", extra = ["fuse"] },
-]
 
 [package.metadata]
 
@@ -207,7 +200,6 @@ dev = [
     { name = "pytest-asyncio", specifier = ">=1" },
     { name = "ruff", specifier = ">=0.11" },
 ]
-fuse = [{ name = "best-sandbox", extras = ["fuse"], editable = "python" }]
 
 [[package]]
 name = "bracex"
@@ -639,12 +631,6 @@ sdist = { url = "https://files.pythonhosted.org/packages/38/a1/a9ed52edfccca5bf2
 wheels = [
     { url = "https://files.pythonhosted.org/packages/79/ec/973456753f7ad91b707124be6cb401dc358c8b71638e4f698ba903ce6c31/e2b_dockerfile_utils-0.1.2-py3-none-any.whl", hash = "sha256:5991ec2e4282372464ad39178580e9bb9a3efba7f396b8859b954b0d81050d40", size = 19900 },
 ]
-
-[[package]]
-name = "fusepy"
-version = "3.0.1"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/04/0b/4506cb2e831cea4b0214d3625430e921faaa05a7fb520458c75a2dbd2152/fusepy-3.0.1.tar.gz", hash = "sha256:72ff783ec2f43de3ab394e3f7457605bf04c8cf288a2f4068b4cde141d4ee6bd", size = 11519 }
 
 [[package]]
 name = "h11"

@@ -19,7 +19,7 @@ const sessionId =
 const executionId =
   "本轮执行编号，省略时自动生成。它参与快照路径计算，与单次脚本调用 ID 分开。";
 const runtimes =
-  "按注册顺序列出脚本入口。默认 bash、python，执行 JavaScript 需加入 js。列表不能为空或重复。";
+  "按注册顺序列出脚本入口。Python 包默认 bash、python，Node 包默认 bash、ts。显式列表替换默认值，不能为空或重复。";
 const backend = [
   "SandboxBackend | None",
   "计算提供方。默认按平台选择，首次需要执行脚本时才打开句柄。",
@@ -242,7 +242,7 @@ const session = {
       "emit.op": "事件名称，例如 execution.start。",
       "emit.fields": "可选事件元数据，例如调用 ID 和耗时。",
       "emit.return": "同步发送，不读取回调返回值。",
-      runtimes: "宿主允许的语言标识。省略时仅启用 Bash、Python。",
+      runtimes: "宿主允许的语言标识。省略时仅启用 Bash、TypeScript。",
     },
     "会话的底层构造器。应用应使用 Sandbox.spawn 以正确登记和清理会话。",
   ),
@@ -327,7 +327,7 @@ const session = {
   ...group("run", {
     ...scriptParams,
     ...runOptions,
-    kind: "内置入口 bash、python 或 js。未启用的名称在入队前报错。",
+    kind: "内置入口 bash、python、ts 或 js。未启用的名称在入队前报错。",
   }),
   ...script(
     "bash",
@@ -336,6 +336,10 @@ const session = {
   ...script(
     "python",
     "在独立的 Python 3 解释器中执行。变量不会跨调用保留，工作区文件可以保留。",
+  ),
+  ...script(
+    "ts",
+    "以 Node.js ES 模块运行 TypeScript，执行前擦除类型，支持顶层 await。不会检查类型或读取 tsconfig。Python SDK 需显式启用 ts。",
   ),
   ...script(
     "js",
@@ -451,13 +455,21 @@ const common = {
   },
   PythonRuntime: { kind: "固定为 python，使用隔离模式启动 Python 3 解释器。" },
   NodeRuntime: {
-    kind: "固定为 js，以 Node.js ES 模块执行。需要执行端提供 node。",
+    ...ctor(
+      "NodeRuntime",
+      {
+        kind: "可选 ts 或 js。ts 支持可擦除的 TypeScript 类型，js 使用纯 JavaScript 解析。",
+      },
+      "选择 Node.js 的 ES 模块解析模式。",
+    ),
+    kind: "用 ts 启用原生类型擦除，用 js 执行普通 JavaScript。为兼容已有的显式配置，单独构造 NodeRuntime() 默认取 js。",
   },
   RuntimeKind: {
     bash: "非交互式 Bash 脚本，使用协议 1。",
     python: "隔离模式下的 Python 3 脚本，使用协议 1。",
+    ts: "Node.js 原生 TypeScript 模块，使用协议 3。Node SDK 默认启用。",
     js: "Node.js ES 模块，使用协议 2，需要显式启用。",
-    value: "可用于 run 的三种入口标识。它们来自内置运行时对象的 kind 字段。",
+    value: "可用于 run 的入口标识。它们来自内置运行时对象的 kind 字段。",
   },
   id: {
     value: "无需参数的 ID 生成函数。每次调用独立生成随机值。",
@@ -488,7 +500,7 @@ const common = {
         "后端配置表。type 选择后端，具体参数放在同名子表中。默认 local，按宿主平台选择。",
       env: "宿主提供的基础变量。create、spawn 和单次执行可以按名称覆盖。",
       runtimes:
-        "配置中只能写入口名。默认按 bash、python 的顺序启用，需要使用 JavaScript 时加入 js。",
+        "配置中只能写入口名。默认值在 Python 包是 bash、python，在 Node 包是 bash、ts。",
       permissions:
         "按名称定义权限模板。extends 可指向父模板，不允许循环继承，最终权限受管理员策略限制。",
       defaultPermissions:
@@ -791,7 +803,7 @@ const volumeMode = [
 ];
 const python = [
   "str",
-  "启动本地运行器的 Python 解释器。Python 包默认使用当前解释器，TS 包在 Windows 默认使用 python，其他系统使用 python3。",
+  "macOS 来宾使用的 Python 解释器。Rust Runner 直接启动，Linux 和 Docker 使用各自隔离环境里的 python3。",
 ];
 const image = [
   "str",
@@ -831,7 +843,7 @@ const local = {
     {
       volumeMode,
       python,
-      opts: "本地运行器的卷模式和 Python 路径。基类默认使用 sync。",
+      opts: "本地后端的卷模式和 macOS 来宾的 Python 路径。基类默认使用 sync。",
     },
     "初始化平台后端共用的解释器和卷模式。",
   ),
@@ -917,8 +929,8 @@ Object.assign(common, {
   },
   Frame: {
     protocol:
-      "协议版本与 kind 必须配对。1 用于 Bash 和 Python，2 用于 JavaScript。",
-    kind: "本次使用的入口。bash 和 python 只使用协议 1，js 只使用协议 2。",
+      "协议版本与 kind 必须配对。1 用于 Bash 和 Python，2 用于 JavaScript，3 用于 TypeScript。",
+    kind: "本次使用的入口。bash 和 python 只使用协议 1，js 使用协议 2，ts 使用协议 3。",
     env: "合并后的显式环境映射。省略时不额外注入变量。",
     code: "交给目标语言解释器的一段源码。文件通过工作区传递。",
     timeout: "本次执行的超时秒数。运行器应在超时后结束本次任务。",
@@ -991,7 +1003,10 @@ Object.assign(common, {
       "LinuxSandboxBackend",
       {
         volumeMode,
-        "**kwargs": ["str", "转发本地运行器的 Python 路径，默认当前解释器。"],
+        "**kwargs": [
+          "str",
+          "转发基类的 python 参数。Linux 沙箱执行时由隔离环境解析 python3。",
+        ],
         opts: "默认以 fuse 访问符合条件的服务卷。可改为 sync 或指定运行器解释器。",
       },
       "用 Bubblewrap 建立本地 Linux 隔离环境。",
@@ -1006,7 +1021,7 @@ Object.assign(common, {
       {
         image,
         python,
-        opts: "可指定宿主运行器的 Python 路径。卷使用 sync，宿主命令回调不可用。",
+        opts: "保留 python 选项以兼容已有配置。解释器由容器镜像提供。卷使用 sync，宿主命令回调不可用。",
       },
       "用本机已有镜像离线运行。",
     ),
@@ -1118,13 +1133,17 @@ const tools = {
 const codeInput = "模型提供的非空白源码字符串，是唯一需要模型填写的参数。";
 const toolFields = (json) =>
   Object.fromEntries(
-    ["Bash", "Python", "Js"].flatMap((kind) => {
+    ["Bash", "Python", "Js", "Ts"].flatMap((kind) => {
       const name = "sandbox" + kind;
       return [
         [
           name,
           "仅启用对应语言时注册。执行" +
-            (kind === "Js" ? " Node.js ES 模块" : " " + kind + " 脚本") +
+            (kind === "Ts"
+              ? " TypeScript 模块"
+              : kind === "Js"
+                ? " Node.js ES 模块"
+                : " " + kind + " 脚本") +
             "，返回 SandboxResult 的" +
             (json ? " JSON 文本。" : "字段字典。"),
         ],
@@ -1156,7 +1175,7 @@ const ctxTools =
 Object.assign(common, {
   Runner: {
     value:
-      "框架适配器需要的会话子集。未提供 runtimes 时默认注册 Bash 与 Python。启用 js 还须实现 js 方法。",
+      "框架适配器需要的会话子集。未提供 runtimes 时默认注册 Bash 与 TypeScript。启用 python 或 js 时还须实现相应方法。",
     ...session,
   },
   ToolOptions: toolLimits,

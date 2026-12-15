@@ -2,7 +2,6 @@ import asyncio
 import json
 
 import pytest
-
 from best_sandbox import Sandbox
 
 pytestmark = pytest.mark.asyncio
@@ -12,7 +11,8 @@ async def test_langchain_validation_and_limits():
     adapters = pytest.importorskip("best_sandbox.langchain", exc_type=ImportError)
     box = Sandbox.create()
     async with box.spawn() as session:
-        bash, _ = adapters.sandbox_tools(session, timeout=0.2)
+        bash, python = adapters.sandbox_tools(session, timeout=0.2)
+        assert [bash.name, python.name] == ["sandbox_bash", "sandbox_python"]
         with pytest.raises(ValueError):
             await bash.ainvoke({"code": " "})
         assert not session.inspect()["executions"]
@@ -56,10 +56,16 @@ async def test_piagent_scoped_registration():
         )
         agent.set_tools([existing])
         with adapters.attach_sandbox_tools(agent, session):
-            assert len(agent.state.tools) == 3
-            with pytest.raises(ValueError, match="already registered"):
-                with adapters.attach_sandbox_tools(agent, session):
-                    pytest.fail("duplicate registration accepted")
+            assert [tool.name for tool in agent.state.tools] == [
+                "existing",
+                "sandbox_bash",
+                "sandbox_python",
+            ]
+            with (
+                pytest.raises(ValueError, match="already registered"),
+                adapters.attach_sandbox_tools(agent, session),
+            ):
+                pytest.fail("duplicate registration accepted")
         assert agent.state.tools == [existing]
     await box.close()
 

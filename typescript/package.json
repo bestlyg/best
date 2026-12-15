@@ -35,7 +35,7 @@
   "files": [
     "dist/*.mjs",
     "dist/*.d.mts",
-    "runtime/*.py",
+    "runtime/*/best-sandbox-runner*",
     "README.md",
     "LICENSE"
   ],

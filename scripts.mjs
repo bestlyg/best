@@ -1,10 +1,27 @@
-import { copyFileSync, mkdirSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { copyFileSync, chmodSync, mkdirSync, renameSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
-// Resolve from this file so root and workspace lifecycle commands behave alike.
-const worker = new URL(
-  "./python/src/best_sandbox/_runtime/runner.py",
+const crate = new URL("./runtime/", import.meta.url);
+const bin =
+  "best-sandbox-runner" + (process.platform === "win32" ? ".exe" : "");
+const target = new URL("target/", crate);
+execFileSync(
+  "cargo",
+  ["build", "--release", "--locked", "--target-dir", fileURLToPath(target)],
+  {
+    cwd: crate,
+    stdio: "inherit",
+  },
+);
+const dir = new URL(
+  `./typescript/runtime/${process.platform}-${process.arch}/`,
   import.meta.url,
 );
-const runtime = new URL("./typescript/runtime/", import.meta.url);
-mkdirSync(runtime, { recursive: true });
-copyFileSync(worker, new URL("runner.py", runtime));
+mkdirSync(dir, { recursive: true });
+const dest = new URL(bin, dir);
+// Replace atomically so a running Linux session can keep using the old inode.
+const staged = new URL(".runner-" + process.pid, dir);
+copyFileSync(new URL("release/" + bin, target), staged);
+chmodSync(staged, 0o755);
+renameSync(staged, dest);

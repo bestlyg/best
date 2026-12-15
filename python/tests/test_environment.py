@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 from best_sandbox import Command, MemoryVolume, Mount, Sandbox, SandboxConfig
-from best_sandbox._runtime.runner import guest_env
+from best_sandbox._environment import guest_env
 
 HERE = Path(__file__).resolve().parents[2] / "contracts"
 

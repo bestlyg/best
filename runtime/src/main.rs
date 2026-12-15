@@ -1,0 +1,307 @@
+//! One process per invocation. Stdout is reserved for the SDK's JSON line protocol.
+use anyhow::{ensure, Context, Result};
+use serde::Deserialize;
+use serde_json::{json, Value};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    env, fs,
+    io::{self, BufRead, Seek, Write},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc,
+    },
+    time::{Duration, Instant},
+};
+
+#[cfg(unix)]
+mod bridge;
+#[cfg(unix)]
+mod fuse;
+mod launch;
+mod process;
+mod tree;
+
+type Tree = BTreeMap<String, Option<String>>;
+const LIMIT: usize = 32 * 1024 * 1024;
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Frame {
+    protocol: u8,
+    kind: String,
+    backend: String,
+    code: String,
+    timeout: f64,
+    max_output: usize,
+    #[serde(default)]
+    env: BTreeMap<String, String>,
+    trees: BTreeMap<String, Tree>,
+    writable: BTreeSet<String>,
+    live: BTreeSet<String>,
+    commands: Vec<String>,
+    deny_write: Vec<String>,
+    image: Option<String>,
+    python: Option<String>,
+}
+
+fn validate_env(vars: &BTreeMap<String, String>) -> Result<()> {
+    const RESERVED: &str = "PATH HOME TMPDIR LANG ENV BASH_ENV NODE_OPTIONS NODE_PATH
+        NODE_EXTRA_CA_CERTS NODE_V8_COVERAGE NODE_COMPILE_CACHE NODE_REDIRECT_WARNINGS
+        BASHOPTS SHELLOPTS IFS CDPATH GLOBIGNORE PWD OLDPWD SHLVL _";
+    let mut size = 0;
+    for (key, val) in vars {
+        ensure!(
+            key.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+                && key.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_')
+                && !RESERVED.split_whitespace().any(|r| r == key)
+                && !["BEST_SANDBOX_", "LD_", "DYLD_", "PYTHON"]
+                    .iter()
+                    .any(|p| key.starts_with(p))
+                && !val.contains('\0'),
+            "Invalid or reserved environment variable"
+        );
+        size += key.len() + val.len() + 2;
+    }
+    ensure!(size <= 65536, "Guest environment exceeds 64 KiB");
+    Ok(())
+}
+
+impl Frame {
+    fn validate(&self) -> Result<()> {
+        ensure!(
+            matches!(
+                (self.protocol, self.kind.as_str()),
+                (1, "bash" | "python") | (2, "js") | (3, "ts")
+            ),
+            "Incompatible protocol or unknown runtime"
+        );
+        ensure!(
+            self.timeout > 0.0 && self.timeout <= 3600.0 && (1..=LIMIT).contains(&self.max_output),
+            "Invalid limits"
+        );
+        validate_env(&self.env)?;
+        for name in self.trees.keys() {
+            ensure!(
+                tree::simple(name)
+                    && !"etc bin sbin usr lib lib64 var dev tmp proc home root opt sys run"
+                        .split_whitespace()
+                        .any(|x| x == name),
+                "Invalid mount"
+            );
+        }
+        ensure!(
+            self.live
+                .union(&self.writable)
+                .all(|name| self.trees.contains_key(name)),
+            "Unknown mount"
+        );
+        for path in &self.deny_write {
+            tree::relative(path.strip_prefix('/').context("Expected absolute path")?)?;
+        }
+        for name in &self.commands {
+            ensure!(tree::simple(name) && name.len() <= 64, "Invalid command");
+        }
+        if self.backend == "docker" {
+            ensure!(
+                self.live.is_empty() && self.commands.is_empty(),
+                "Docker only supports staged files"
+            );
+            let image = self.image.as_deref().context("Missing image")?;
+            ensure!(
+                image.starts_with(|c: char| c.is_ascii_alphanumeric())
+                    && image
+                        .bytes()
+                        .all(|c| c.is_ascii_alphanumeric() || b"./_:@-".contains(&c)),
+                "Invalid image"
+            );
+        } else {
+            ensure!(
+                self.backend == env::consts::OS
+                    && matches!(self.backend.as_str(), "macos" | "linux"),
+                "Wrong host platform"
+            );
+            ensure!(
+                self.backend != "macos" || self.writable.is_disjoint(&self.live),
+                "Writable service volumes require sync"
+            );
+        }
+        Ok(())
+    }
+}
+
+fn line(reader: impl BufRead, limit: u64) -> Result<Value> {
+    let mut buf = Vec::new();
+    reader.take(limit + 1).read_until(b'\n', &mut buf)?;
+    ensure!(
+        buf.len() <= limit as usize && buf.last() == Some(&b'\n'),
+        "Invalid or oversized protocol frame"
+    );
+    Ok(serde_json::from_slice(&buf)?)
+}
+fn send(value: &Value) -> Result<()> {
+    let mut out = io::stdout().lock();
+    serde_json::to_writer(&mut out, value)?;
+    out.write_all(b"\n")?;
+    out.flush()?;
+    Ok(())
+}
+
+fn execute(frame: Frame, stop: Arc<AtomicBool>) -> Result<Value> {
+    frame.validate()?;
+    let deadline = Instant::now() + Duration::from_secs_f64(frame.timeout);
+    let mut temp = tempfile::Builder::new();
+    temp.prefix("bs-");
+    let dir = if cfg!(target_os = "macos") && frame.backend == "docker" {
+        temp.tempdir_in(env::var_os("HOME").context("Missing HOME")?)?
+    } else if cfg!(unix) {
+        temp.tempdir_in("/tmp")?
+    } else {
+        temp.tempdir()?
+    };
+    let root = dir.path().canonicalize()?;
+    let view = root.join("view");
+    fs::create_dir(&view)?;
+    fs::create_dir(root.join("tmp"))?;
+    for (name, tree) in &frame.trees {
+        let dest = view.join(name);
+        fs::create_dir(&dest)?;
+        if !frame.live.contains(name) {
+            tree::stage(&dest, tree)?;
+        }
+    }
+    #[cfg(unix)]
+    let mut mounts = Vec::new();
+    #[cfg(unix)]
+    {
+        if !frame.commands.is_empty() {
+            bridge::commands(&root, &frame.commands)?;
+        }
+        for name in &frame.live {
+            mounts.push(fuse::Mount::start(
+                &view.join(name),
+                frame.writable.contains(name),
+                deadline,
+                &stop,
+            )?);
+        }
+    }
+    let mut code = tempfile::tempfile()?;
+    code.write_all(frame.code.as_bytes())?;
+    code.rewind()?;
+    let mut launch = launch::prepare(&frame, &root)?;
+    ensure!(!stop.load(Ordering::Relaxed), "Cancelled");
+    let mut output = process::run(
+        launch.command.stdin(code),
+        frame.max_output,
+        deadline,
+        &stop,
+    )?;
+    #[cfg(unix)]
+    for mount in mounts.iter_mut().rev() {
+        mount.close()?;
+    }
+    let mut updates = BTreeMap::new();
+    if output["exitCode"] == 0 {
+        for name in frame.writable.difference(&frame.live) {
+            updates.insert(name, tree::collect(&view.join(name))?);
+        }
+    }
+    output["trees"] = json!(updates);
+    Ok(output)
+}
+
+fn main() -> Result<()> {
+    #[cfg(unix)]
+    match env::args().nth(1).as_deref() {
+        Some("--client") => return bridge::client(),
+        Some("--mount") => return fuse::serve(),
+        _ => {}
+    }
+    if env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--version")) {
+        println!("best-sandbox-runner {}", env!("CARGO_PKG_VERSION"));
+        return Ok(());
+    }
+    let stop = Arc::new(AtomicBool::new(false));
+    #[cfg(unix)]
+    for sig in [libc::SIGTERM, libc::SIGINT, libc::SIGHUP] {
+        signal_hook::flag::register(sig, stop.clone())?;
+    }
+    let frame = serde_json::from_value(line(io::stdin().lock(), 64 * 1024 * 1024)?)?;
+    let output = execute(frame, stop)?;
+    send(&json!({"result":output}))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn frame(protocol: u8, kind: &str) -> Frame {
+        serde_json::from_value(json!({
+            "protocol":protocol,"kind":kind,"backend":"docker","image":"local",
+            "code":"","timeout":1,"maxOutput":32,"commands":[],
+            "trees":{"workspace":{}},"live":[],"writable":["workspace"],"denyWrite":[]
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn only_supported_protocol_pairs_are_valid() {
+        for version in 0..=4 {
+            for kind in ["bash", "python", "ts", "js", "shell", "unknown"] {
+                let expected = matches!(
+                    (version, kind),
+                    (1, "bash" | "python") | (2, "js") | (3, "ts")
+                );
+                assert_eq!(frame(version, kind).validate().is_ok(), expected);
+            }
+        }
+    }
+
+    #[test]
+    fn validate_frame_before_staging() {
+        let mut cfg = frame(1, "bash");
+        cfg.trees.insert("../bad".into(), Tree::new());
+        assert!(cfg.validate().is_err());
+        for name in [
+            "PATH",
+            "NODE_OPTIONS",
+            "PYTHONHOME",
+            "BEST_SANDBOX_X",
+            "LD_PRELOAD",
+            "7abc",
+            "A=B",
+        ] {
+            assert!(validate_env(&BTreeMap::from([(name.to_owned(), "x".into())])).is_err());
+        }
+        assert!(validate_env(&BTreeMap::from([("LABEL".into(), "数".repeat(22000))])).is_err());
+        assert!(line(&b"{}\n"[..], 2).is_err());
+        assert!(line(&b"{}"[..], 10).is_err());
+    }
+
+    #[test]
+    fn staging_round_trip_and_unsafe_names() {
+        let dir = tempfile::tempdir().unwrap();
+        let tree = Tree::from([
+            ("sub".into(), None),
+            ("sub/data".into(), Some("AP8=".into())),
+            ("empty".into(), Some("".into())),
+        ]);
+        tree::stage(dir.path(), &tree).unwrap();
+        assert_eq!(tree::collect(dir.path()).unwrap(), tree);
+        for name in ["../x", "/x", "dir/./x", "a//b", "dir\\x", "hidden\0file"] {
+            assert!(tree::relative(name).is_err());
+        }
+        #[cfg(unix)]
+        {
+            fs::hard_link(dir.path().join("empty"), dir.path().join("alias")).unwrap();
+            assert!(tree::collect(dir.path()).is_err());
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn collect_rejects_links() {
+        let dir = tempfile::tempdir().unwrap();
+        std::os::unix::fs::symlink("missing", dir.path().join("link")).unwrap();
+        assert!(tree::collect(dir.path()).is_err());
+    }
+}

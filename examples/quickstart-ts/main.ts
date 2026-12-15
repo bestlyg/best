@@ -18,10 +18,11 @@ const session = await box.spawn({
 try {
   const first = await session.bash("job_label > workspace/report.txt");
   if (first.exitCode) throw Error(first.stderr);
-  const second = await session.python(`
-total = sum(int(line) for line in open('input/numbers.txt'))
-with open('workspace/report.txt', 'a') as f:
-    print(total, file=f)
+  const second = await session.ts(`
+import { readFile, appendFile } from "node:fs/promises"
+const data: string = await readFile("input/numbers.txt", "utf8")
+const total = data.trim().split("\\n").reduce((sum, line) => sum + Number(line), 0)
+await appendFile("workspace/report.txt", String(total) + "\\n")
 `);
   if (second.exitCode) throw Error(second.stderr);
   console.log((await session.readFile("/workspace/report.txt")).trim());

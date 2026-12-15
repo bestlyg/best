@@ -13,7 +13,7 @@
 
 ## 启用前的检查
 
-在实际运行脚本的机器上准备挂载条件。[Linux](../backend/linux) 检查 `/dev/fuse`、libfuse 2 和卸载命令。[macOS](../backend/macos) 需要可用的 macFUSE 5。共享运行时使用的 Python 环境应安装 `fusepy==3.0.1`。
+在实际运行脚本的机器上准备挂载条件。[Linux](../backend/linux) 检查 `/dev/fuse`、libfuse 2 和卸载命令。[macOS](../backend/macos) 需要可用的 macFUSE 5。Rust Runner 在挂载时动态加载系统的 libfuse 2。
 
 ::: code-group
 ```python [Python]
@@ -22,7 +22,7 @@ backend = local_backend(volume_mode="fuse")
 ```
 ```ts [TypeScript]
 import { localBackend } from "best-sandbox"
-const backend = localBackend({ volumeMode: "fuse", python: "python3" })
+const backend = localBackend({ volumeMode: "fuse" })
 ```
 :::
 

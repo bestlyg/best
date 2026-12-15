@@ -1,10 +1,16 @@
 # 执行脚本
 
-默认启用 `bash` 和 `python`，需要执行 [JavaScript](./javascript) 时在 `runtimes` 中加入 `js`。每次调用启动独立的解释器。要把第一步的结果交给第二步，请写入[工作区](./workspace)。Python 变量、Shell 环境变量和当前目录的改变不会自动延续。
+Python SDK 默认启用 `bash` 和 `python`，Node SDK 默认启用 `bash` 和 [`ts`](./typescript)。需要执行 [JavaScript](./javascript) 时在 `runtimes` 中加入 `js`。每次调用启动独立的解释器。要把第一步的结果交给第二步，请写入[工作区](./workspace)。Python 变量、Shell 环境变量和当前目录的改变不会自动延续。
 
 ## 按语言选择入口
 
-当任务自带语言标识时，可直接使用 `await s.run(kind, code)`。`kind` 取 `"bash"`、`"python"` 或 `"js"`，分别对应 `s.bash`、`s.python` 和 `s.js`。三种调用共享同一队列、权限和预算规则。可以先查看 `s.runtimes`。传入未启用的名字会在排队前报错。
+当任务自带语言标识时，可直接使用 `await s.run(kind, code)`。`kind` 取 `"bash"`、`"python"`、`"ts"` 或 `"js"`，分别对应 `s.bash`、`s.python`、`s.ts` 和 `s.js`。这些调用共享同一队列、权限和预算规则。可以先查看 `s.runtimes`。传入未启用的名字会在排队前报错。
+
+## 为什么入口叫 bash
+
+Runner 固定执行 `/bin/bash --noprofile --norc -s`。可以使用 `[[ ... ]]` 和 Bash 数组，用户的登录 Shell 与初始化文件不会改变解释器。名称 `bash` 能明确这一约定，`shell` 则无法说明脚本可以依赖哪种语法。
+
+`runtimes` 决定 SDK 可以调用的入口和 Agent 可见的工具。Bash 仍能调用隔离环境内可用的程序。需要严格限制解释器时，应同时控制来宾中安装的程序、挂载范围和执行权限。
 
 ## 设置执行预算
 
@@ -19,7 +25,7 @@ if r.exit_code:
 print(r.call_id, r.stdout.strip())
 ```
 ```ts [TypeScript]
-const r = await s.python("print(6 * 7)", {
+const r = await s.ts("const n: number = 6; console.log(n * 7)", {
   callId: "calc-1", timeout: 10, maxOutputBytes: 8192
 })
 if (r.exitCode) throw Error(r.stderr)

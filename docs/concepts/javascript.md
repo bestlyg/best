@@ -2,7 +2,7 @@
 
 两个 SDK 都可以用 `await s.js(code)` 执行 JavaScript。代码作为 Node.js ES 模块从标准输入读取，可以使用 `import`、顶层 `await`、`node:fs/promises` 和 `process.env`。每次调用启动一个新进程，文件通过同一会话的[工作区](./workspace)传递。
 
-本页使用[本地 0.3.0 包](../release#使用本地发行包)。建议在实际执行代码的环境中使用 Node.js 24。默认启用 Bash 和 Python。为保持现有应用的工具列表稳定，使用 JavaScript 时需要显式设置 `runtimes`。
+本页使用[本地 0.3.0 包](../release#使用本地发行包)。建议在实际执行代码的环境中使用 Node.js 24。Python 端默认启用 Bash 和 Python，Node 端默认启用 Bash 和 TypeScript。为保持现有应用的工具列表稳定，使用 JavaScript 时需要显式设置 `runtimes`。
 
 ## 只运行 JavaScript
 
@@ -82,8 +82,8 @@ const r = await s.run("js", 'import "./workspace/show.mjs"', {
 |---|---|---|
 | [macOS](../backend/macos) | Runner 所在进程的受信 `PATH` | 解析符号链接后只给选中的可执行文件追加读取权限。依赖其他目录的动态库可能需要改用独立发行版 |
 | [Linux](../backend/linux) | 运行 Bubblewrap 的机器 | 将 Node 二进制只读绑定为 `/run/best/node`。共享库需能在系统目录中解析 |
-| [Docker](../backend/docker) | 容器镜像中的 `node` | 先预拉镜像。只跑 JS 可用 `node:24-bookworm-slim`，宿主仍需 Python 运行辅助程序。Docker 不提供宿主命令回调 |
-| 云端、MicroVM、AgentENV | 来宾镜像内的 Node | 来宾还要有 Python 与 Bubblewrap。先在目标模板上验证 `s.js("console.log(process.version)")` |
+| [Docker](../backend/docker) | 容器镜像中的 `node` | 先预拉镜像。只跑 JS 可用 `node:24-bookworm-slim`，由宿主 Rust Runner 调用 Docker CLI。Docker 不提供宿主命令回调 |
+| 云端、MicroVM、AgentENV | 来宾镜像内的 Node | 来宾还要有同版本的 [Rust Runner](./protocol#构建和自检) 与 Bubblewrap。先在目标模板上验证 `s.js("console.log(process.version)")` |
 | [自定义后端](../backend/custom) | 后端自行提供 | 正确处理 `protocol: 2` 和 `kind: "js"`，在隔离环境中执行，拒绝未知组合 |
 
 `box.runtimes` 与 `s.runtimes` 是宿主选定的入口列表，创建 Sandbox 时不会申请实例或探测远端软件。它们决定 SDK 接受哪些调用，也决定[框架](../harness)注册哪些工具。只启用 `js` 时，模型只会获得 `sandbox_js`。若要限制脚本启动其他进程，还需在镜像和[系统隔离策略](./isolation)中约束可执行程序。
@@ -94,7 +94,7 @@ const r = await s.run("js", 'import "./workspace/show.mjs"', {
 |---|---|
 | `Unknown or disabled runtime` | 在 `Sandbox.create` 或基础 TOML 的 `runtimes` 中加入 `"js"`。不要传 `"node"` |
 | 找不到 `node` | 检查执行端的受信 `PATH` 或镜像。宿主装有 Node 不能保证容器和远端模板也有 |
-| `require is not defined` | 用 `import` 加载模块。脚本按 ESM 解释，不能直接运行含类型标注的 TypeScript 源码 |
+| `require is not defined` | 用 `import` 加载模块。`js` 脚本按 ESM 解释。含类型标注的源码请用 [TypeScript 入口](./typescript) |
 | `document is not defined` | Node 不提供浏览器 DOM。需要 DOM 的任务应选择带相应依赖的执行环境 |
 | 模块找不到 | 优先用 `node:` 内置模块和挂载的相对路径。启动时禁用全局模块搜索路径，SDK 不自动安装依赖，也不挂载宿主项目的 `node_modules` |
 

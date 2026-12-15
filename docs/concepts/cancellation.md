@@ -43,7 +43,7 @@ try {
 | 场景 | 机制 | 调用方如何判断 |
 |---|---|---|
 | 用户停止指定任务 | `s.cancel` | 等待原任务，核对 `cancelled` 和取消异常 |
-| Node 请求已经有取消信号 | `s.python(code, { signal })` | 传递上游 `AbortSignal`，处理 Promise 拒绝 |
+| Node 请求已经有取消信号 | `s.ts(code, { signal })` | 传递上游 `AbortSignal`，处理 Promise 拒绝 |
 | 限制单次运行时长 | [执行超时](./execution#设置执行预算) | 检查 `timed_out` / `timedOut` 和退出码 124 |
 | 整个任务结束 | `await s.close()` | 取消本会话未完成的工作并释放执行句柄 |
 

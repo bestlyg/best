@@ -34,7 +34,7 @@ const box = Sandbox.create({ backend })
 try {
   const s = await box.spawn()
   try {
-    const result = await s.python("print(6 * 7)")
+    const result = await s.ts("console.log(6 * 7)")
     console.log(result.exitCode, result.stdout, result.stderr)
   } finally { await s.close() }
 } finally { await box.close() }

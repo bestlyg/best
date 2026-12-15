@@ -7,7 +7,7 @@ pageClass: api-reference
 
 `best-sandbox 0.3.0` · Python 3.11 及以上 · [TypeScript API](./typescript) · [符号索引](#符号索引) · [运行完整示例](../guide#生成一份报告)
 
-用 `uv add /path/to/dist/best_sandbox-0.3.0-py3-none-any.whl` [安装本地 wheel](../release#使用本地发行包)，导入名为 `best_sandbox`。下面的程序在独立工作区读回一段文字，无需启动计算实例。
+用 `uv add /path/to/dist/best_sandbox-0.3.0-py3-none-*.whl` [安装本地 wheel](../release#使用本地发行包)，导入名为 `best_sandbox`。下面的程序在独立工作区读回一段文字，无需启动计算实例。
 
 ```python
 import asyncio
@@ -71,13 +71,13 @@ asyncio.run(main())
 | <a class="api-member" id="sandbox-commands" href="#sandbox-commands"><code>commands</code></a><br><code class="api-type">tuple&#91;<a href="#command">Command</a>, ...&#93;</code><br><small>属性 · 调用约定</small> | 所有会话共用的命令定义。脚本只能调用已注册的回调。 |
 | <a class="api-member" id="sandbox-services" href="#sandbox-services"><code>services</code></a><br><code class="api-type">dict&#91;str, Callable&#93;</code><br><small>属性 · 调用约定</small> | 共享的宿主服务表，在会话创建时与本次指定的服务合并。 |
 | <a class="api-member" id="sandbox-logger" href="#sandbox-logger"><code>logger</code></a><br><code class="api-type"><a href="#logger">Logger</a> &#124; None</code><br><small>属性 · 调用约定</small> | 当前事件日志接收器。未设置时不写日志。 |
-| <a class="api-member" id="sandbox-runtimes" href="#sandbox-runtimes"><code>runtimes</code></a><br><code class="api-type">tuple&#91;Literal&#91;'bash', 'python', 'js'&#93;, ...&#93;</code><br><small>只读 · 属性</small> | 已启用入口的只读名称列表，决定会话可运行的语言和适配器注册的工具。 |
+| <a class="api-member" id="sandbox-runtimes" href="#sandbox-runtimes"><code>runtimes</code></a><br><code class="api-type">tuple&#91;Literal&#91;'bash', 'python', 'js', 'ts'&#93;, ...&#93;</code><br><small>只读 · 属性</small> | 已启用入口的只读名称列表，决定会话可运行的语言和适配器注册的工具。 |
 
 | [`Sandbox`](#sandbox) · `__init__` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="sandbox-init" href="#sandbox-init"><code>__init__()</code></a><br><code class="api-type"><a href="#sandbox">Sandbox</a></code><br><small>构造</small> | 创建共享配置对象，不启动计算。通常使用 create。 |
 | <a class="api-member" id="sandbox-init-identity" href="#sandbox-init-identity"><code>identity</code></a><br><code class="api-type"><a href="#sandboxidentity">SandboxIdentity</a> &#124; str &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 宿主指定的隔离键或身份对象。省略时创建随机身份，版本默认为 1。 |
-| <a class="api-member" id="sandbox-init-runtimes" href="#sandbox-init-runtimes"><code>runtimes</code></a><br><code class="api-type">Sequence&#91;str &#124; <a href="#bashruntime">BashRuntime</a> &#124; <a href="#pythonruntime">PythonRuntime</a> &#124; <a href="#noderuntime">NodeRuntime</a>&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `('bash', 'python')`</small> | 按注册顺序列出脚本入口。默认 bash、python，执行 JavaScript 需加入 js。列表不能为空或重复。 |
+| <a class="api-member" id="sandbox-init-runtimes" href="#sandbox-init-runtimes"><code>runtimes</code></a><br><code class="api-type">Sequence&#91;str &#124; <a href="#bashruntime">BashRuntime</a> &#124; <a href="#pythonruntime">PythonRuntime</a> &#124; <a href="#noderuntime">NodeRuntime</a>&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `('bash', 'python')`</small> | 按注册顺序列出脚本入口。Python 包默认 bash、python，Node 包默认 bash、ts。显式列表替换默认值，不能为空或重复。 |
 | <a class="api-member" id="sandbox-init-env" href="#sandbox-init-env"><code>env</code></a><br><code class="api-type">Mapping&#91;str, str&#93; &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 显式传给脚本的字符串映射。按键覆盖上一层，合并后上限 64 KiB。不要放入密钥。 |
 | <a class="api-member" id="sandbox-init-backend" href="#sandbox-init-backend"><code>backend</code></a><br><code class="api-type"><a href="#sandboxbackend">SandboxBackend</a> &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None` · 调用约定</small> | 计算提供方。默认按平台选择，首次需要执行脚本时才打开句柄。 |
 | <a class="api-member" id="sandbox-init-mounts" href="#sandbox-init-mounts"><code>mounts</code></a><br><code class="api-type">Sequence&#91;<a href="#mount">Mount</a>&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `()` · 调用约定</small> | 要挂载的卷。目标路径必须唯一，默认没有额外挂载。 |
@@ -92,7 +92,7 @@ asyncio.run(main())
 | --- | --- |
 | <a class="api-member" id="sandbox-create" href="#sandbox-create"><code>create()</code></a><br><code class="api-type"><a href="#sandbox">Sandbox</a></code><br><small>类方法 · 方法返回 · 调用约定</small> | 从宿主配置创建 Sandbox。配置错误会在建立会话或申请实例之前被拒绝。 |
 | <a class="api-member" id="sandbox-create-identity" href="#sandbox-create-identity"><code>identity</code></a><br><code class="api-type"><a href="#sandboxidentity">SandboxIdentity</a> &#124; str &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 宿主指定的隔离键或身份对象。省略时创建随机身份，版本默认为 1。 |
-| <a class="api-member" id="sandbox-create-runtimes" href="#sandbox-create-runtimes"><code>runtimes</code></a><br><code class="api-type">Sequence&#91;str &#124; <a href="#bashruntime">BashRuntime</a> &#124; <a href="#pythonruntime">PythonRuntime</a> &#124; <a href="#noderuntime">NodeRuntime</a>&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `('bash', 'python')`</small> | 按注册顺序列出脚本入口。默认 bash、python，执行 JavaScript 需加入 js。列表不能为空或重复。 |
+| <a class="api-member" id="sandbox-create-runtimes" href="#sandbox-create-runtimes"><code>runtimes</code></a><br><code class="api-type">Sequence&#91;str &#124; <a href="#bashruntime">BashRuntime</a> &#124; <a href="#pythonruntime">PythonRuntime</a> &#124; <a href="#noderuntime">NodeRuntime</a>&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `('bash', 'python')`</small> | 按注册顺序列出脚本入口。Python 包默认 bash、python，Node 包默认 bash、ts。显式列表替换默认值，不能为空或重复。 |
 | <a class="api-member" id="sandbox-create-env" href="#sandbox-create-env"><code>env</code></a><br><code class="api-type">Mapping&#91;str, str&#93; &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 显式传给脚本的字符串映射。按键覆盖上一层，合并后上限 64 KiB。不要放入密钥。 |
 | <a class="api-member" id="sandbox-create-kwargs" href="#sandbox-create-kwargs"><code>&#42;&#42;kwargs</code></a><br><code class="api-type">Any</code><br><small>透传 · 调用约定</small> | 转交给构造器的选项包括 backend、mounts、commands、services、permissions、observer、logger 和 plugins。 |
 | <a class="api-member" id="sandbox-create-backend" href="#sandbox-create-backend"><code>backend</code></a><br><code class="api-type"><a href="#sandboxbackend">SandboxBackend</a> &#124; None</code><br><small>参数 · 关键字 · 可选 · 默认 `None` · 调用约定 · 转交 [`__init__`](#sandbox-init)</small> | 计算提供方。默认按平台选择，首次需要执行脚本时才打开句柄。 |
@@ -177,7 +177,7 @@ class Sandbox:
     ): ...
 
     @property
-    def runtimes(self) -> tuple[Literal["bash", "python", "js"], ...]:
+    def runtimes(self) -> tuple[Literal["bash", "python", "js", "ts"], ...]:
         """Enabled SDK entry points in tool registration order."""
         ...
 
@@ -225,7 +225,7 @@ class Sandbox:
 
 类 · `from best_sandbox import SandboxSession` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L346)
 
-**方法索引**　[`__init__`](#sandboxsession-init) · [`inspect`](#sandboxsession-inspect) · [`listdir`](#sandboxsession-listdir) · [`download`](#sandboxsession-download) · [`read_file`](#sandboxsession-read-file) · [`upload`](#sandboxsession-upload) · [`write_file`](#sandboxsession-write-file) · [`mkdir`](#sandboxsession-mkdir) · [`remove`](#sandboxsession-remove) · [`rename`](#sandboxsession-rename) · [`call`](#sandboxsession-call) · [`archive`](#sandboxsession-archive) · [`run`](#sandboxsession-run) · [`bash`](#sandboxsession-bash) · [`python`](#sandboxsession-python) · [`js`](#sandboxsession-js) · [`cancel`](#sandboxsession-cancel) · [`close`](#sandboxsession-close)
+**方法索引**　[`__init__`](#sandboxsession-init) · [`inspect`](#sandboxsession-inspect) · [`listdir`](#sandboxsession-listdir) · [`download`](#sandboxsession-download) · [`read_file`](#sandboxsession-read-file) · [`upload`](#sandboxsession-upload) · [`write_file`](#sandboxsession-write-file) · [`mkdir`](#sandboxsession-mkdir) · [`remove`](#sandboxsession-remove) · [`rename`](#sandboxsession-rename) · [`call`](#sandboxsession-call) · [`archive`](#sandboxsession-archive) · [`run`](#sandboxsession-run) · [`bash`](#sandboxsession-bash) · [`python`](#sandboxsession-python) · [`ts`](#sandboxsession-ts) · [`js`](#sandboxsession-js) · [`cancel`](#sandboxsession-cancel) · [`close`](#sandboxsession-close)
 
 | [`SandboxSession`](#sandboxsession) · 成员与类型 | 作用与约束 |
 | --- | --- |
@@ -234,7 +234,7 @@ class Sandbox:
 | <a class="api-member" id="sandboxsession-scope" href="#sandboxsession-scope"><code>scope</code></a><br><code class="api-type"><a href="#sessionscope">SessionScope</a></code><br><small>属性 · 调用约定</small> | 当前身份与权限快照。会话默认环境可从 scope.env 读取。 |
 | <a class="api-member" id="sandboxsession-commands" href="#sandboxsession-commands"><code>commands</code></a><br><code class="api-type">dict&#91;str, Callable&#93;</code><br><small>属性 · 调用约定</small> | 当前可由脚本调用的命令处理器，按命令名称索引。 |
 | <a class="api-member" id="sandboxsession-services" href="#sandboxsession-services"><code>services</code></a><br><code class="api-type">Mapping&#91;str, Callable&#93;</code><br><small>属性 · 调用约定</small> | 当前宿主服务及其处理函数。模型看不到此对象。 |
-| <a class="api-member" id="sandboxsession-runtimes" href="#sandboxsession-runtimes"><code>runtimes</code></a><br><code class="api-type">tuple&#91;Literal&#91;'bash', 'python', 'js'&#93;, ...&#93;</code><br><small>只读 · 属性</small> | 可执行的语言标识，顺序与工具注册顺序一致。 |
+| <a class="api-member" id="sandboxsession-runtimes" href="#sandboxsession-runtimes"><code>runtimes</code></a><br><code class="api-type">tuple&#91;Literal&#91;'bash', 'python', 'js', 'ts'&#93;, ...&#93;</code><br><small>只读 · 属性</small> | 可执行的语言标识，顺序与工具注册顺序一致。 |
 | <a class="api-member" id="sandboxsession-sandbox-id" href="#sandboxsession-sandbox-id"><code>sandbox_id</code></a><br><code class="api-type">str</code><br><small>只读 · 属性 · 调用约定</small> | 本次打开的句柄 ID。可传给 Sandbox.get 查询活动会话。 |
 | <a class="api-member" id="sandboxsession-instance-id" href="#sandboxsession-instance-id"><code>instance_id</code></a><br><code class="api-type">str &#124; None</code><br><small>只读 · 属性 · 调用约定</small> | 后端分配的实例 ID。延迟启动期间可能为空，复用云实例时不同句柄也可能相同。 |
 
@@ -316,7 +316,7 @@ class Sandbox:
 | [`SandboxSession`](#sandboxsession) · `run` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="sandboxsession-run" href="#sandboxsession-run"><code>run()</code></a><br><code class="api-type"><a href="#sandboxresult">SandboxResult</a></code><br><small>async · 方法返回</small> | 按已启用的语言名称执行代码，返回输出、退出码和调用编号。超时通常返回 124，取消会中断等待。 |
-| <a class="api-member" id="sandboxsession-run-kind" href="#sandboxsession-run-kind"><code>kind</code></a><br><code class="api-type">Literal&#91;'bash', 'python', 'js'&#93;</code><br><small>参数 · 必填</small> | 内置入口 bash、python 或 js。未启用的名称在入队前报错。 |
+| <a class="api-member" id="sandboxsession-run-kind" href="#sandboxsession-run-kind"><code>kind</code></a><br><code class="api-type">Literal&#91;'bash', 'python', 'js', 'ts'&#93;</code><br><small>参数 · 必填</small> | 内置入口 bash、python、ts 或 js。未启用的名称在入队前报错。 |
 | <a class="api-member" id="sandboxsession-run-code" href="#sandboxsession-run-code"><code>code</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 传给解释器的源码文本。需要返回值时写到标准输出或工作区文件。 |
 | <a class="api-member" id="sandboxsession-run-timeout" href="#sandboxsession-run-timeout"><code>timeout</code></a><br><code class="api-type">float</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `30` · 调用约定</small> | 脚本开始运行后的时间预算，默认 30 秒，范围大于 0 且不超过 3600。排队时间不计入。 |
 | <a class="api-member" id="sandboxsession-run-max-output-bytes" href="#sandboxsession-run-max-output-bytes"><code>max_output_bytes</code></a><br><code class="api-type">int</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `1048576` · 调用约定</small> | 标准输出与标准错误共用的字节上限。默认 1 MiB，最大 32 MiB，内置运行器超限时停止进程并返回退出码 1。 |
@@ -342,6 +342,16 @@ class Sandbox:
 | <a class="api-member" id="sandboxsession-python-timeout" href="#sandboxsession-python-timeout"><code>timeout</code></a><br><code class="api-type">float</code><br><small>参数 · 关键字 · 可选 · 默认 `30` · 调用约定 · 转交 [`run`](#sandboxsession-run)</small> | 脚本开始运行后的时间预算，默认 30 秒，范围大于 0 且不超过 3600。排队时间不计入。 |
 | <a class="api-member" id="sandboxsession-python-max-output-bytes" href="#sandboxsession-python-max-output-bytes"><code>max_output_bytes</code></a><br><code class="api-type">int</code><br><small>参数 · 关键字 · 可选 · 默认 `1048576` · 调用约定 · 转交 [`run`](#sandboxsession-run)</small> | 标准输出与标准错误共用的字节上限。默认 1 MiB，最大 32 MiB，内置运行器超限时停止进程并返回退出码 1。 |
 | <a class="api-member" id="sandboxsession-python-call-id" href="#sandboxsession-python-call-id"><code>call_id</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 关键字 · 可选 · 默认 `None` · 调用约定 · 转交 [`run`](#sandboxsession-run)</small> | 本次脚本的唯一编号，省略时自动生成。即使任务已结束，同一会话也不能重复使用。 |
+
+| [`SandboxSession`](#sandboxsession) · `ts` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="sandboxsession-ts" href="#sandboxsession-ts"><code>ts()</code></a><br><code class="api-type"><a href="#sandboxresult">SandboxResult</a></code><br><small>async · 方法返回</small> | 以 Node.js ES 模块运行 TypeScript，执行前擦除类型，支持顶层 await。不会检查类型或读取 tsconfig。Python SDK 需显式启用 ts。 |
+| <a class="api-member" id="sandboxsession-ts-code" href="#sandboxsession-ts-code"><code>code</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 传给解释器的源码文本。需要返回值时写到标准输出或工作区文件。 |
+| <a class="api-member" id="sandboxsession-ts-env" href="#sandboxsession-ts-env"><code>env</code></a><br><code class="api-type">Mapping&#91;str, str&#93; &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 仅覆盖本次执行、子进程与命令回调的变量。下一次调用仍使用会话默认值。 |
+| <a class="api-member" id="sandboxsession-ts-kwargs" href="#sandboxsession-ts-kwargs"><code>&#42;&#42;kwargs</code></a><br><code class="api-type">int &#124; float &#124; str &#124; None</code><br><small>透传 · 调用约定</small> | 其余关键字与 run 一致。超时默认 30 秒，输出上限默认 1 MiB，调用 ID 默认自动生成。 |
+| <a class="api-member" id="sandboxsession-ts-timeout" href="#sandboxsession-ts-timeout"><code>timeout</code></a><br><code class="api-type">float</code><br><small>参数 · 关键字 · 可选 · 默认 `30` · 调用约定 · 转交 [`run`](#sandboxsession-run)</small> | 脚本开始运行后的时间预算，默认 30 秒，范围大于 0 且不超过 3600。排队时间不计入。 |
+| <a class="api-member" id="sandboxsession-ts-max-output-bytes" href="#sandboxsession-ts-max-output-bytes"><code>max_output_bytes</code></a><br><code class="api-type">int</code><br><small>参数 · 关键字 · 可选 · 默认 `1048576` · 调用约定 · 转交 [`run`](#sandboxsession-run)</small> | 标准输出与标准错误共用的字节上限。默认 1 MiB，最大 32 MiB，内置运行器超限时停止进程并返回退出码 1。 |
+| <a class="api-member" id="sandboxsession-ts-call-id" href="#sandboxsession-ts-call-id"><code>call_id</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 关键字 · 可选 · 默认 `None` · 调用约定 · 转交 [`run`](#sandboxsession-run)</small> | 本次脚本的唯一编号，省略时自动生成。即使任务已结束，同一会话也不能重复使用。 |
 
 | [`SandboxSession`](#sandboxsession) · `js` | 作用与约束 |
 | --- | --- |
@@ -370,7 +380,7 @@ class SandboxSession:
     def __init__(self, owner, scope, mounts, commands, services): ...
 
     @property
-    def runtimes(self) -> tuple[Literal["bash", "python", "js"], ...]:
+    def runtimes(self) -> tuple[Literal["bash", "python", "js", "ts"], ...]:
         """The immutable runtime list selected by the sandbox owner."""
         ...
 
@@ -422,7 +432,7 @@ class SandboxSession:
 
     async def run(
         self,
-        kind: Literal["bash", "python", "js"],
+        kind: Literal["bash", "python", "js", "ts"],
         code: str,
         *,
         timeout=30,
@@ -439,6 +449,12 @@ class SandboxSession:
 
     async def python(self, code, *, env: Mapping[str, str] | None = None, **kwargs):
         """Run a fresh Python interpreter. Files persist across commands in this session, interpreter globals do not."""
+        ...
+
+    async def ts(
+        self, code: str, *, env: Mapping[str, str] | None = None, **kwargs
+    ) -> SandboxResult:
+        """Run TypeScript as a Node.js ES module with erasable types and no type checking."""
         ...
 
     async def js(self, code: str, *, env: Mapping[str, str] | None = None, **kwargs):
@@ -544,7 +560,7 @@ class PythonRuntime:
 
 ### NodeRuntime {#noderuntime}
 
-启用 `js`。通过 `s.js(code)` 或 `s.run("js", code)` 执行 [Node.js ES 模块](../concepts/javascript)，支持顶层 `await`。执行环境需要提供 Node.js。
+使用 `NodeRuntime("ts")` 选择 TypeScript，`NodeRuntime()` 保留 JavaScript 模式。两者都使用 [Node.js ES 模块](../concepts/javascript)，支持顶层 `await`。可直接在 `runtimes` 列表中写 `"ts"` 或 `"js"`。
 
 <!-- api:NodeRuntime -->
 
@@ -552,15 +568,15 @@ class PythonRuntime:
 
 | [`NodeRuntime`](#noderuntime) · 成员与类型 | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="noderuntime-kind" href="#noderuntime-kind"><code>kind</code></a><br><code class="api-type">Literal&#91;'js'&#93;</code><br><small>只读 · 固定 · 值 `'js'`</small> | 固定为 js，以 Node.js ES 模块执行。需要执行端提供 node。 |
+| <a class="api-member" id="noderuntime-kind" href="#noderuntime-kind"><code>kind</code></a><br><code class="api-type">Literal&#91;'js', 'ts'&#93;</code><br><small>只读 · 字段 · 默认 `'js'`</small> | 用 ts 启用原生类型擦除，用 js 执行普通 JavaScript。为兼容已有的显式配置，单独构造 NodeRuntime() 默认取 js。 |
 
 ::: details 完整定义与源码注释
 
 ```python
 @dataclass(frozen=True)
 class NodeRuntime:
-    """Select JavaScript as a Node.js ES module with top-level await."""
-    kind: Literal['js'] = field(default='js', init=False)
+    """Select Node.js ES modules. Use 'ts' for type stripping or 'js' for plain JavaScript."""
+    kind: Literal['js', 'ts'] = 'js'
 ```
 
 :::
@@ -722,7 +738,7 @@ class SessionScope:
 | <a class="api-member" id="sandboxconfig-init-requirements" href="#sandboxconfig-init-requirements"><code>requirements</code></a><br><code class="api-type">dict &#124; None</code><br><small>参数 · 可选 · 默认 `None` · 调用约定</small> | 已经解析的管理员权限字典。与各模板求交，省略时不额外收紧。 |
 | <a class="api-member" id="sandboxconfig-init-data-backend" href="#sandboxconfig-init-data-backend"><code>data.<wbr>backend</code></a><br><code class="api-type">dict</code><br><small>字段 · 可选 · 调用约定</small> | 后端配置表。type 选择后端，具体参数放在同名子表中。默认 local，按宿主平台选择。 |
 | <a class="api-member" id="sandboxconfig-init-data-env" href="#sandboxconfig-init-data-env"><code>data.<wbr>env</code></a><br><code class="api-type">Mapping&#91;str, str&#93;</code><br><small>字段 · 可选 · 调用约定</small> | 宿主提供的基础变量。create、spawn 和单次执行可以按名称覆盖。 |
-| <a class="api-member" id="sandboxconfig-init-data-runtimes" href="#sandboxconfig-init-data-runtimes"><code>data.<wbr>runtimes</code></a><br><code class="api-type">list&#91;str&#93;</code><br><small>字段 · 可选 · 调用约定</small> | 配置中只能写入口名。默认按 bash、python 的顺序启用，需要使用 JavaScript 时加入 js。 |
+| <a class="api-member" id="sandboxconfig-init-data-runtimes" href="#sandboxconfig-init-data-runtimes"><code>data.<wbr>runtimes</code></a><br><code class="api-type">list&#91;str&#93;</code><br><small>字段 · 可选 · 调用约定</small> | 配置中只能写入口名。默认值在 Python 包是 bash、python，在 Node 包是 bash、ts。 |
 | <a class="api-member" id="sandboxconfig-init-data-permissions" href="#sandboxconfig-init-data-permissions"><code>data.<wbr>permissions</code></a><br><code class="api-type">dict&#91;str, dict&#93;</code><br><small>字段 · 可选 · 调用约定</small> | 按名称定义权限模板。extends 可指向父模板，不允许循环继承，最终权限受管理员策略限制。 |
 | <a class="api-member" id="sandboxconfig-init-data-default-permissions" href="#sandboxconfig-init-data-default-permissions"><code>data.<wbr>default_permissions</code></a><br><code class="api-type">str</code><br><small>字段 · 可选 · 调用约定</small> | 省略 profile 时选用的模板名。若未指定则采用默认策略并叠加管理员限制。 |
 
@@ -1551,7 +1567,7 @@ def digest(data: bytes) -> str: ...
 
 <!-- api:SandboxBackend -->
 
-类 · `from best_sandbox import SandboxBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L78)
+类 · `from best_sandbox import SandboxBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L82)
 
 | [`SandboxBackend`](#sandboxbackend) · 成员与类型 | 作用与约束 |
 | --- | --- |
@@ -1594,7 +1610,7 @@ class SandboxBackend:
 
 <!-- api:local_backend -->
 
-函数 · `from best_sandbox import local_backend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L170)
+函数 · `from best_sandbox import local_backend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L179)
 
 | [`local_backend`](#local-backend) · 成员与类型 | 作用与约束 |
 | --- | --- |
@@ -1619,21 +1635,21 @@ def local_backend(**kwargs):
 
 <!-- api:MacOSSandboxBackend -->
 
-类 · `from best_sandbox import MacOSSandboxBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L142)
+类 · `from best_sandbox import MacOSSandboxBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L151)
 
 | [`MacOSSandboxBackend`](#macossandboxbackend) · 成员与类型 | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="macossandboxbackend-supports-network" href="#macossandboxbackend-supports-network"><code>supports_network</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `False` · 调用约定 · 来自 [backends._Local](#backends-local)</small> | 是否能强制执行网络策略。默认关闭，声明支持后实现方负责落实域名等限制。 |
 | <a class="api-member" id="macossandboxbackend-supports-commands" href="#macossandboxbackend-supports-commands"><code>supports_commands</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `True` · 调用约定 · 来自 [backends._Local](#backends-local)</small> | 是否可以把脚本中的命令转交宿主回调。为假时注册命令会导致会话创建失败。 |
 | <a class="api-member" id="macossandboxbackend-volume-mode" href="#macossandboxbackend-volume-mode"><code>volume_mode</code></a><br><code class="api-type">Literal&#91;"sync", "fuse"&#93;</code><br><small>属性 · 调用约定 · 来自 [backends._Local](#backends-local)</small> | sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，私有工作区仍会暂存。 |
-| <a class="api-member" id="macossandboxbackend-python" href="#macossandboxbackend-python"><code>python</code></a><br><code class="api-type">str</code><br><small>属性 · 调用约定 · 来自 [backends._Local](#backends-local)</small> | 启动本地运行器的 Python 解释器。Python 包默认使用当前解释器，TS 包在 Windows 默认使用 python，其他系统使用 python3。 |
+| <a class="api-member" id="macossandboxbackend-python" href="#macossandboxbackend-python"><code>python</code></a><br><code class="api-type">str</code><br><small>属性 · 调用约定 · 来自 [backends._Local](#backends-local)</small> | macOS 来宾使用的 Python 解释器。Rust Runner 直接启动，Linux 和 Docker 使用各自隔离环境里的 python3。 |
 | <a class="api-member" id="macossandboxbackend-name" href="#macossandboxbackend-name"><code>name</code></a><br><code class="api-type">str</code><br><small>属性 · 默认 `'macos'` · 调用约定</small> | 区分后端的名称，记录到每个生命周期事件的 backend 字段。 |
 
 | [`MacOSSandboxBackend`](#macossandboxbackend) · `__init__` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="macossandboxbackend-init" href="#macossandboxbackend-init"><code>__init__()</code></a><br><code class="api-type"><a href="#macossandboxbackend">MacOSSandboxBackend</a></code><br><small>构造 · 来自 [backends._Local](#backends-local)</small> | 使用 macOS 的本地隔离环境。 |
 | <a class="api-member" id="macossandboxbackend-init-volume-mode" href="#macossandboxbackend-init-volume-mode"><code>volume_mode</code></a><br><code class="api-type">Literal&#91;"sync", "fuse"&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `'sync'` · 调用约定 · 来自 [backends._Local](#backends-local)</small> | sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，私有工作区仍会暂存。 |
-| <a class="api-member" id="macossandboxbackend-init-python" href="#macossandboxbackend-init-python"><code>python</code></a><br><code class="api-type">str</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `sys.executable` · 调用约定 · 来自 [backends._Local](#backends-local)</small> | 启动本地运行器的 Python 解释器。Python 包默认使用当前解释器，TS 包在 Windows 默认使用 python，其他系统使用 python3。 |
+| <a class="api-member" id="macossandboxbackend-init-python" href="#macossandboxbackend-init-python"><code>python</code></a><br><code class="api-type">str</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `sys.executable` · 调用约定 · 来自 [backends._Local](#backends-local)</small> | macOS 来宾使用的 Python 解释器。Rust Runner 直接启动，Linux 和 Docker 使用各自隔离环境里的 python3。 |
 
 | [`MacOSSandboxBackend`](#macossandboxbackend) · `close` | 作用与约束 |
 | --- | --- |
@@ -1662,22 +1678,22 @@ class MacOSSandboxBackend(_Local):
 
 <!-- api:LinuxSandboxBackend -->
 
-类 · `from best_sandbox import LinuxSandboxBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L148)
+类 · `from best_sandbox import LinuxSandboxBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L157)
 
 | [`LinuxSandboxBackend`](#linuxsandboxbackend) · 成员与类型 | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="linuxsandboxbackend-supports-network" href="#linuxsandboxbackend-supports-network"><code>supports_network</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `False` · 调用约定 · 来自 [backends._Local](#backends-local)</small> | 是否能强制执行网络策略。默认关闭，声明支持后实现方负责落实域名等限制。 |
 | <a class="api-member" id="linuxsandboxbackend-supports-commands" href="#linuxsandboxbackend-supports-commands"><code>supports_commands</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `True` · 调用约定 · 来自 [backends._Local](#backends-local)</small> | 是否可以把脚本中的命令转交宿主回调。为假时注册命令会导致会话创建失败。 |
 | <a class="api-member" id="linuxsandboxbackend-volume-mode" href="#linuxsandboxbackend-volume-mode"><code>volume_mode</code></a><br><code class="api-type">Literal&#91;"sync", "fuse"&#93;</code><br><small>属性 · 调用约定 · 来自 [backends._Local](#backends-local)</small> | sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，私有工作区仍会暂存。 |
-| <a class="api-member" id="linuxsandboxbackend-python" href="#linuxsandboxbackend-python"><code>python</code></a><br><code class="api-type">str</code><br><small>属性 · 调用约定 · 来自 [backends._Local](#backends-local)</small> | 启动本地运行器的 Python 解释器。Python 包默认使用当前解释器，TS 包在 Windows 默认使用 python，其他系统使用 python3。 |
+| <a class="api-member" id="linuxsandboxbackend-python" href="#linuxsandboxbackend-python"><code>python</code></a><br><code class="api-type">str</code><br><small>属性 · 调用约定 · 来自 [backends._Local](#backends-local)</small> | macOS 来宾使用的 Python 解释器。Rust Runner 直接启动，Linux 和 Docker 使用各自隔离环境里的 python3。 |
 | <a class="api-member" id="linuxsandboxbackend-name" href="#linuxsandboxbackend-name"><code>name</code></a><br><code class="api-type">str</code><br><small>属性 · 默认 `'linux'` · 调用约定</small> | 区分后端的名称，记录到每个生命周期事件的 backend 字段。 |
 
 | [`LinuxSandboxBackend`](#linuxsandboxbackend) · `__init__` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="linuxsandboxbackend-init" href="#linuxsandboxbackend-init"><code>__init__()</code></a><br><code class="api-type"><a href="#linuxsandboxbackend">LinuxSandboxBackend</a></code><br><small>构造</small> | 用 Bubblewrap 建立本地 Linux 隔离环境。 |
 | <a class="api-member" id="linuxsandboxbackend-init-volume-mode" href="#linuxsandboxbackend-init-volume-mode"><code>volume_mode</code></a><br><code class="api-type">Literal&#91;"sync", "fuse"&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `'fuse'` · 调用约定</small> | sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，私有工作区仍会暂存。 |
-| <a class="api-member" id="linuxsandboxbackend-init-kwargs" href="#linuxsandboxbackend-init-kwargs"><code>&#42;&#42;kwargs</code></a><br><code class="api-type">str</code><br><small>透传 · 调用约定</small> | 转发本地运行器的 Python 路径，默认当前解释器。 |
-| <a class="api-member" id="linuxsandboxbackend-init-python" href="#linuxsandboxbackend-init-python"><code>python</code></a><br><code class="api-type">str</code><br><small>参数 · 关键字 · 可选 · 默认 `sys.executable` · 调用约定 · 转交 [`__init__`](#backends-local-init)</small> | 启动本地运行器的 Python 解释器。Python 包默认使用当前解释器，TS 包在 Windows 默认使用 python，其他系统使用 python3。 |
+| <a class="api-member" id="linuxsandboxbackend-init-kwargs" href="#linuxsandboxbackend-init-kwargs"><code>&#42;&#42;kwargs</code></a><br><code class="api-type">str</code><br><small>透传 · 调用约定</small> | 转发基类的 python 参数。Linux 沙箱执行时由隔离环境解析 python3。 |
+| <a class="api-member" id="linuxsandboxbackend-init-python" href="#linuxsandboxbackend-init-python"><code>python</code></a><br><code class="api-type">str</code><br><small>参数 · 关键字 · 可选 · 默认 `sys.executable` · 调用约定 · 转交 [`__init__`](#backends-local-init)</small> | macOS 来宾使用的 Python 解释器。Rust Runner 直接启动，Linux 和 Docker 使用各自隔离环境里的 python3。 |
 
 | [`LinuxSandboxBackend`](#linuxsandboxbackend) · `close` | 作用与约束 |
 | --- | --- |
@@ -1708,13 +1724,13 @@ class LinuxSandboxBackend(_Local):
 
 <!-- api:DockerSandboxBackend -->
 
-类 · `from best_sandbox import DockerSandboxBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L157)
+类 · `from best_sandbox import DockerSandboxBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L166)
 
 | [`DockerSandboxBackend`](#dockersandboxbackend) · 成员与类型 | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="dockersandboxbackend-supports-network" href="#dockersandboxbackend-supports-network"><code>supports_network</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `False` · 调用约定 · 来自 [backends._Local](#backends-local)</small> | 是否能强制执行网络策略。默认关闭，声明支持后实现方负责落实域名等限制。 |
 | <a class="api-member" id="dockersandboxbackend-volume-mode" href="#dockersandboxbackend-volume-mode"><code>volume_mode</code></a><br><code class="api-type">Literal&#91;"sync", "fuse"&#93;</code><br><small>属性 · 调用约定 · 来自 [backends._Local](#backends-local)</small> | sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，私有工作区仍会暂存。 |
-| <a class="api-member" id="dockersandboxbackend-python" href="#dockersandboxbackend-python"><code>python</code></a><br><code class="api-type">str</code><br><small>属性 · 调用约定 · 来自 [backends._Local](#backends-local)</small> | 启动本地运行器的 Python 解释器。Python 包默认使用当前解释器，TS 包在 Windows 默认使用 python，其他系统使用 python3。 |
+| <a class="api-member" id="dockersandboxbackend-python" href="#dockersandboxbackend-python"><code>python</code></a><br><code class="api-type">str</code><br><small>属性 · 调用约定 · 来自 [backends._Local](#backends-local)</small> | macOS 来宾使用的 Python 解释器。Rust Runner 直接启动，Linux 和 Docker 使用各自隔离环境里的 python3。 |
 | <a class="api-member" id="dockersandboxbackend-name" href="#dockersandboxbackend-name"><code>name</code></a><br><code class="api-type">str</code><br><small>属性 · 默认 `'docker'` · 调用约定</small> | 区分后端的名称，记录到每个生命周期事件的 backend 字段。 |
 | <a class="api-member" id="dockersandboxbackend-supports-commands" href="#dockersandboxbackend-supports-commands"><code>supports_commands</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `False` · 调用约定</small> | 是否可以把脚本中的命令转交宿主回调。为假时注册命令会导致会话创建失败。 |
 | <a class="api-member" id="dockersandboxbackend-image" href="#dockersandboxbackend-image"><code>image</code></a><br><code class="api-type">str</code><br><small>属性 · 调用约定</small> | 预先加载到本机的容器镜像引用。请确保镜像包含所需的执行环境。 |
@@ -1723,7 +1739,7 @@ class LinuxSandboxBackend(_Local):
 | --- | --- |
 | <a class="api-member" id="dockersandboxbackend-init" href="#dockersandboxbackend-init"><code>__init__()</code></a><br><code class="api-type"><a href="#dockersandboxbackend">DockerSandboxBackend</a></code><br><small>构造</small> | 用本机已有镜像离线运行。 |
 | <a class="api-member" id="dockersandboxbackend-init-image" href="#dockersandboxbackend-init-image"><code>image</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 调用约定</small> | 预先加载到本机的容器镜像引用。请确保镜像包含所需的执行环境。 |
-| <a class="api-member" id="dockersandboxbackend-init-python" href="#dockersandboxbackend-init-python"><code>python</code></a><br><code class="api-type">str</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `sys.executable` · 调用约定</small> | 启动本地运行器的 Python 解释器。Python 包默认使用当前解释器，TS 包在 Windows 默认使用 python，其他系统使用 python3。 |
+| <a class="api-member" id="dockersandboxbackend-init-python" href="#dockersandboxbackend-init-python"><code>python</code></a><br><code class="api-type">str</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `sys.executable` · 调用约定</small> | macOS 来宾使用的 Python 解释器。Rust Runner 直接启动，Linux 和 Docker 使用各自隔离环境里的 python3。 |
 
 | [`DockerSandboxBackend`](#dockersandboxbackend) · `close` | 作用与约束 |
 | --- | --- |
@@ -1755,7 +1771,7 @@ class DockerSandboxBackend(_Local):
 
 <!-- api:MicroVMBackend -->
 
-类 · `from best_sandbox import MicroVMBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L181)
+类 · `from best_sandbox import MicroVMBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L190)
 
 | [`MicroVMBackend`](#microvmbackend) · 成员与类型 | 作用与约束 |
 | --- | --- |
@@ -1807,7 +1823,7 @@ class MicroVMBackend(SandboxBackend):
 
 <!-- api:AgentEnvBackend -->
 
-类 · `from best_sandbox import AgentEnvBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L223)
+类 · `from best_sandbox import AgentEnvBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L232)
 
 | [`AgentEnvBackend`](#agentenvbackend) · 成员与类型 | 作用与约束 |
 | --- | --- |
@@ -1856,7 +1872,7 @@ class AgentEnvBackend(SandboxBackend):
 
 <!-- api:E2BSandboxBackend -->
 
-类 · `from best_sandbox import E2BSandboxBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L301)
+类 · `from best_sandbox import E2BSandboxBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L310)
 
 | [`E2BSandboxBackend`](#e2bsandboxbackend) · 成员与类型 | 作用与约束 |
 | --- | --- |
@@ -1917,7 +1933,7 @@ class E2BSandboxBackend(SandboxBackend):
 
 <!-- api:CubeSandboxBackend -->
 
-类 · `from best_sandbox import CubeSandboxBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L478)
+类 · `from best_sandbox import CubeSandboxBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L487)
 
 | [`CubeSandboxBackend`](#cubesandboxbackend) · 成员与类型 | 作用与约束 |
 | --- | --- |
@@ -1970,7 +1986,7 @@ class CubeSandboxBackend(E2BSandboxBackend):
 
 <!-- api:CustomBackend -->
 
-类 · `from best_sandbox import CustomBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L93)
+类 · `from best_sandbox import CustomBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L97)
 
 | [`CustomBackend`](#custombackend) · 成员与类型 | 作用与约束 |
 | --- | --- |
@@ -2018,7 +2034,7 @@ class CustomBackend(SandboxBackend):
 
 <!-- api:backends.backend_from_config -->
 
-函数 · `from best_sandbox.backends import backend_from_config` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L507)
+函数 · `from best_sandbox.backends import backend_from_config` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L516)
 
 | [`backends.backend_from_config`](#backends-backend-from-config) · 成员与类型 | 作用与约束 |
 | --- | --- |
@@ -2130,7 +2146,7 @@ def temporary_workspace() -> Iterator[Workspace]:
 
 <!-- api:langchain.SandboxMiddleware -->
 
-类 · `from best_sandbox.langchain import SandboxMiddleware` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/langchain.py#L46)
+类 · `from best_sandbox.langchain import SandboxMiddleware` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/langchain.py#L59)
 
 | [`langchain.SandboxMiddleware`](#langchain-sandboxmiddleware) · 成员与类型 | 作用与约束 |
 | --- | --- |
@@ -2177,11 +2193,13 @@ class SandboxMiddleware(AgentMiddleware):
 
 ### langchain.sandbox_tools {#langchain-sandbox-tools}
 
-按会话启用的运行时返回异步工具，启用 JavaScript 时包含 `sandbox_js`。按 `{"code": "..."}` 传参，返回包含 `exit_code` 的 JSON 字符串。内部的工具函数由工厂返回，不能从模块直接导入。
+按会话启用的运行时返回异步工具，启用 TypeScript 或 JavaScript 时分别包含 `sandbox_ts` 或 `sandbox_js`。按 `{"code": "..."}` 传参，返回包含 `exit_code` 的 JSON 字符串。内部的工具函数由工厂返回，不能从模块直接导入。
 
 <!-- api:langchain.sandbox_tools -->
 
 函数 · `from best_sandbox.langchain import sandbox_tools` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/langchain.py#L13)
+
+**方法索引**　[`sandbox_bash`](#langchain-sandbox-tools-sandbox-bash) · [`sandbox_python`](#langchain-sandbox-tools-sandbox-python) · [`sandbox_js`](#langchain-sandbox-tools-sandbox-js) · [`sandbox_ts`](#langchain-sandbox-tools-sandbox-ts)
 
 | [`langchain.sandbox_tools`](#langchain-sandbox-tools) · 成员与类型 | 作用与约束 |
 | --- | --- |
@@ -2205,6 +2223,11 @@ class SandboxMiddleware(AgentMiddleware):
 | <a class="api-member" id="langchain-sandbox-tools-sandbox-js" href="#langchain-sandbox-tools-sandbox-js"><code>sandbox_js()</code></a><br><code class="api-type">str</code><br><small>async · 方法返回</small> | 仅启用对应语言时注册。执行 Node.js ES 模块，返回 SandboxResult 的 JSON 文本。 |
 | <a class="api-member" id="langchain-sandbox-tools-sandbox-js-code" href="#langchain-sandbox-tools-sandbox-js-code"><code>code</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 模型提供的非空白源码字符串，是唯一需要模型填写的参数。 |
 
+| [`langchain.sandbox_tools`](#langchain-sandbox-tools) · `sandbox_ts` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="langchain-sandbox-tools-sandbox-ts" href="#langchain-sandbox-tools-sandbox-ts"><code>sandbox_ts()</code></a><br><code class="api-type">str</code><br><small>async · 方法返回</small> | 仅启用对应语言时注册。执行 TypeScript 模块，返回 SandboxResult 的 JSON 文本。 |
+| <a class="api-member" id="langchain-sandbox-tools-sandbox-ts-code" href="#langchain-sandbox-tools-sandbox-ts-code"><code>code</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 模型提供的非空白源码字符串，是唯一需要模型填写的参数。 |
+
 ::: details 完整定义与源码注释
 
 ```python
@@ -2226,6 +2249,11 @@ def sandbox_tools(
     @tool
     async def sandbox_js(code: str) -> str:
         """Run a Node.js ES module in the sandbox. Use workspace/ for files and check exit_code."""
+        ...
+
+    @tool
+    async def sandbox_ts(code: str) -> str:
+        """Run TypeScript with erasable types on Node.js in the sandbox. Use workspace/ for files and check exit_code."""
         ...
     ...
 ```
@@ -2258,6 +2286,8 @@ def sandbox_tools(
 
 函数 · `from best_sandbox.dsh import create_server` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/dsh.py#L14)
 
+**方法索引**　[`sandbox_bash`](#dsh-create-server-sandbox-bash) · [`sandbox_python`](#dsh-create-server-sandbox-python) · [`sandbox_js`](#dsh-create-server-sandbox-js) · [`sandbox_ts`](#dsh-create-server-sandbox-ts)
+
 | [`dsh.create_server`](#dsh-create-server) · 成员与类型 | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="dsh-create-server-factory" href="#dsh-create-server-factory"><code>factory</code></a><br><code class="api-type">Callable&#91;&#91;&#93;, <a href="#sandbox">Sandbox</a>&#93;</code><br><small>参数 · 可选 · 默认 `Sandbox.create`</small> | 无参同步工厂。创建服务时调用一次以确定工具列表，进入 stdio 生命周期时才打开会话。 |
@@ -2283,6 +2313,12 @@ def sandbox_tools(
 | <a class="api-member" id="dsh-create-server-sandbox-js-code" href="#dsh-create-server-sandbox-js-code"><code>code</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 模型提供的非空白源码字符串，是唯一需要模型填写的参数。 |
 | <a class="api-member" id="dsh-create-server-sandbox-js-ctx" href="#dsh-create-server-sandbox-js-ctx"><code>ctx</code></a><br><code class="api-type">Context</code><br><small>参数 · 必填</small> | FastMCP 注入的请求上下文，用它取得该进程的私有会话。 |
 
+| [`dsh.create_server`](#dsh-create-server) · `sandbox_ts` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="dsh-create-server-sandbox-ts" href="#dsh-create-server-sandbox-ts"><code>sandbox_ts()</code></a><br><code class="api-type">dict&#91;str, str &#124; int &#124; bool&#93;</code><br><small>async · 方法返回</small> | 仅启用对应语言时注册。执行 TypeScript 模块，返回 SandboxResult 的字段字典。 |
+| <a class="api-member" id="dsh-create-server-sandbox-ts-code" href="#dsh-create-server-sandbox-ts-code"><code>code</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 模型提供的非空白源码字符串，是唯一需要模型填写的参数。 |
+| <a class="api-member" id="dsh-create-server-sandbox-ts-ctx" href="#dsh-create-server-sandbox-ts-ctx"><code>ctx</code></a><br><code class="api-type">Context</code><br><small>参数 · 必填</small> | FastMCP 注入的请求上下文，用它取得该进程的私有会话。 |
+
 ::: details 完整定义与源码注释
 
 ```python
@@ -2305,6 +2341,10 @@ def create_server(
     async def sandbox_js(code: str, ctx: Context) -> dict[str, str | int | bool]:
         """Run a Node.js ES module in the sandbox. Use workspace/ for files and check exit_code."""
         ...
+
+    async def sandbox_ts(code: str, ctx: Context) -> dict[str, str | int | bool]:
+        """Run TypeScript with erasable types on Node.js in the sandbox. Use workspace/ for files and check exit_code."""
+        ...
     ...
 ```
 
@@ -2318,7 +2358,7 @@ def create_server(
 
 <!-- api:dsh.plugin_config -->
 
-函数 · `from best_sandbox.dsh import plugin_config` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/dsh.py#L65)
+函数 · `from best_sandbox.dsh import plugin_config` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/dsh.py#L76)
 
 | [`dsh.plugin_config`](#dsh-plugin-config) · 成员与类型 | 作用与约束 |
 | --- | --- |
@@ -2397,7 +2437,7 @@ def sandbox_tools(
 
 <!-- api:piagent.attach_sandbox_tools -->
 
-函数 · `from best_sandbox.piagent import attach_sandbox_tools` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/piagent.py#L75)
+函数 · `from best_sandbox.piagent import attach_sandbox_tools` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/piagent.py#L78)
 
 | [`piagent.attach_sandbox_tools`](#piagent-attach-sandbox-tools) · 成员与类型 | 作用与约束 |
 | --- | --- |
@@ -2508,7 +2548,7 @@ def attach_sandbox_tools(
 
 <!-- api:backends._Local -->
 
-签名依赖，非公开导出 · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L118)
+签名依赖，非公开导出 · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L122)
 
 | [`backends._Local`](#backends-local) · 成员与类型 | 作用与约束 |
 | --- | --- |
@@ -2516,13 +2556,13 @@ def attach_sandbox_tools(
 | <a class="api-member" id="backends-local-supports-network" href="#backends-local-supports-network"><code>supports_network</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `False` · 调用约定 · 来自 [SandboxBackend](#sandboxbackend)</small> | 是否能强制执行网络策略。默认关闭，声明支持后实现方负责落实域名等限制。 |
 | <a class="api-member" id="backends-local-supports-commands" href="#backends-local-supports-commands"><code>supports_commands</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `True` · 调用约定 · 来自 [SandboxBackend](#sandboxbackend)</small> | 是否可以把脚本中的命令转交宿主回调。为假时注册命令会导致会话创建失败。 |
 | <a class="api-member" id="backends-local-volume-mode" href="#backends-local-volume-mode"><code>volume_mode</code></a><br><code class="api-type">Literal&#91;"sync", "fuse"&#93;</code><br><small>属性 · 调用约定</small> | sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，私有工作区仍会暂存。 |
-| <a class="api-member" id="backends-local-python" href="#backends-local-python"><code>python</code></a><br><code class="api-type">str</code><br><small>属性 · 调用约定</small> | 启动本地运行器的 Python 解释器。Python 包默认使用当前解释器，TS 包在 Windows 默认使用 python，其他系统使用 python3。 |
+| <a class="api-member" id="backends-local-python" href="#backends-local-python"><code>python</code></a><br><code class="api-type">str</code><br><small>属性 · 调用约定</small> | macOS 来宾使用的 Python 解释器。Rust Runner 直接启动，Linux 和 Docker 使用各自隔离环境里的 python3。 |
 
 | [`backends._Local`](#backends-local) · `__init__` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="backends-local-init" href="#backends-local-init"><code>__init__()</code></a><br><code class="api-type">_Local</code><br><small>构造</small> | 初始化平台后端共用的解释器和卷模式。 |
 | <a class="api-member" id="backends-local-init-volume-mode" href="#backends-local-init-volume-mode"><code>volume_mode</code></a><br><code class="api-type">Literal&#91;"sync", "fuse"&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `'sync'` · 调用约定</small> | sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，私有工作区仍会暂存。 |
-| <a class="api-member" id="backends-local-init-python" href="#backends-local-init-python"><code>python</code></a><br><code class="api-type">str</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `sys.executable` · 调用约定</small> | 启动本地运行器的 Python 解释器。Python 包默认使用当前解释器，TS 包在 Windows 默认使用 python，其他系统使用 python3。 |
+| <a class="api-member" id="backends-local-init-python" href="#backends-local-init-python"><code>python</code></a><br><code class="api-type">str</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `sys.executable` · 调用约定</small> | macOS 来宾使用的 Python 解释器。Rust Runner 直接启动，Linux 和 Docker 使用各自隔离环境里的 python3。 |
 
 | [`backends._Local`](#backends-local) · `close` | 作用与约束 |
 | --- | --- |

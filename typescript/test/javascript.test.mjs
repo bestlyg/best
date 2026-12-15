@@ -81,7 +81,8 @@ test("runtime selection rejects invalid entries and disabled calls before comput
   const box = b.Sandbox.create();
   const s = await box.spawn();
   try {
-    assert.deepEqual(s.runtimes, ["bash", "python"]);
+    assert.deepEqual(s.runtimes, ["bash", "ts"]);
+    await assert.rejects(s.python("ignored"), /disabled/);
     assert.throws(() => s.runtimes.push("js"));
     await assert.rejects(s.js("ignored"), /disabled/);
     await assert.rejects(s.run("other", "ignored"), /Unknown/);
@@ -195,3 +196,34 @@ test(
     }
   },
 );
+
+test("default Node tools and configuration execute TypeScript without Python", async () => {
+  const cfg = await b.SandboxConfig.fromFile(fixture("base.toml"));
+  const box = await cfg.create();
+  const session = await box.spawn();
+  try {
+    assert.deepEqual(session.runtimes, ["bash", "ts"]);
+    for (const list of [
+      sandboxMiddleware(session).tools,
+      pi(session),
+      dsh(session),
+    ])
+      assert.deepEqual(
+        list.map((t) => t.name),
+        ["sandbox_bash", "sandbox_ts"],
+      );
+    const code =
+      "type User = { n: number }; const user: User = await Promise.resolve({n:21}); console.log(user.n*2)";
+    const r = await session.ts(code);
+    assert.equal(r.exitCode, 0, r.stderr);
+    assert.equal(r.stdout, "42\n");
+    assert.equal(
+      JSON.parse(await sandboxMiddleware(session).tools[1].invoke({ code }))
+        .stdout,
+      r.stdout,
+    );
+  } finally {
+    await session.close();
+    await box.close();
+  }
+});

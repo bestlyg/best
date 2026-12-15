@@ -8,7 +8,7 @@ from .core import SandboxSession
 
 async def execute(
     session: SandboxSession,
-    kind: Literal["bash", "python", "js"],
+    kind: Literal["bash", "python", "js", "ts"],
     code: str,
     timeout: float,
     max_output_bytes: int,

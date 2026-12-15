@@ -4,7 +4,7 @@ Cube 后端使用 E2B 协议申请虚拟机。控制面负责实例创建、续�
 
 ## 准备模板与客户端
 
-安装 `uv add 'best-sandbox[cloud]'` 或 `pnpm add best-sandbox e2b@2.67.1`。来宾模板需要 Python 3.11 以上、Bash、Bubblewrap 以及创建隔离进程的权限。Cube 默认使用 [FUSE](../volumes/fuse)，初次联调可显式改为 `sync`，先排除挂载故障。
+安装 `uv add 'best-sandbox[cloud]'` 或 `pnpm add best-sandbox e2b@2.67.1`。来宾模板需要 `best-sandbox-runner`、Bash、所需解释器、Bubblewrap 以及创建隔离进程的权限。Cube 默认使用 [FUSE](../volumes/fuse)，初次联调可显式改为 `sync`，先排除挂载故障。
 
 ## 初始化
 

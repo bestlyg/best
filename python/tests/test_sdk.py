@@ -238,7 +238,7 @@ async def test_cloud_protocol(cube):
             history.append("kill")
 
         async def run(self, source, **kw):
-            assert kw["stdin"] and "python3" in source
+            assert kw["stdin"] and source == "best-sandbox-runner"
             self.receive = kw["on_stdout"]
             return self
 

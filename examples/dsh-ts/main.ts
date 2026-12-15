@@ -37,8 +37,8 @@ try {
   const first = await call("sandbox_bash", "echo 21 > workspace/value", "one");
   assert.equal(first.exitCode, 0, first.stderr);
   const result = await call(
-    "sandbox_python",
-    "print(2 * int(open('workspace/value').read()))",
+    "sandbox_ts",
+    "import {readFileSync} from 'node:fs'; const n: number = Number(readFileSync('workspace/value','utf8')); console.log(n*2)",
     "two",
   );
   assert.equal(result.exitCode, 0, result.stderr);

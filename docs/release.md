@@ -6,7 +6,7 @@
 
 ## 构建文档与发行包
 
-在仓库根目录按需选择构建命令。使用 uv 管理 Python，使用 pnpm 管理 TypeScript。Python 包可以在未安装 Node.js 的环境中单独构建。Node 包由 `prepack` 在打包时编译，运行打包命令前安装工作区依赖即可。
+在仓库根目录按需选择构建命令。使用 uv 管理 Python，使用 pnpm 管理 TypeScript。从源码构建任一 SDK 都需要 Rust 1.83 以上和 Cargo。Python 包可以在未安装 Node.js 的环境中单独构建。Node 包的 `prepack` 在打包时编译本机 Runner 与 TypeScript SDK。
 
 ::: code-group
 ```sh [Python · uv]
@@ -28,7 +28,7 @@ pnpm run docs:preview
 ```
 :::
 
-`check_packages.py` 使用 Python 3.11 以上标准库，无需网络或发布权限。它会检查归档文件名与版本、Python 模块、各框架的 ESM 入口和类型声明，并逐字节比较两个包内的运行时和源码。CI 在干净目录中构建并试用两个发行包。开发时可用 `pnpm run docs:dev` 启动实时预览。
+`check_packages.py` 使用 Python 3.11 以上标准库，无需网络或发布权限。它会检查归档文件名与版本、Python 模块、各框架的 ESM 入口和类型声明，核对平台 wheel 的二进制和可执行权限、源码包的 Rust 工程及 npm 包的本机 Runner。CI 在干净目录中构建并试用两个发行包。开发时可用 `pnpm run docs:dev` 启动实时预览。
 
 站点基路径为 `/best-sandbox/`。静态产物位于 `docs/.vitepress/dist`。仓库的 Pages 来源设为 GitHub Actions 时，推送到 `main` 或手动运行 `docs.yml` 都会触发文档构建。通过离线测试后，工作流将站点部署到 [GitHub Pages](https://bestlyg.github.io/best-sandbox/)。文档部署和包发布分别触发。发布前应在干净环境安装 wheel 和 npm tarball 并运行快速示例。
 
@@ -42,7 +42,7 @@ pnpm run docs:preview
 
 ## 离线文档和 Playground
 
-`pnpm run docs:build` 同时生成静态站点和 `dist/best-sandbox-docs-0.3.0.zip`。构建环境需要 Node.js 和 Python 3.11 以上。也可以从[Playground](./playground) 下载 `best-sandbox-docs.zip`。只运行自己构建或信任来源的文件。
+`pnpm run docs:build` 同时生成静态站点和 `dist/best-sandbox-docs-0.3.0.zip`。构建环境需要 Node.js、Python 3.11 以上和 Rust 1.83 以上工具链。也可以从[Playground](./playground) 下载 `best-sandbox-docs.zip`。只运行自己构建或信任来源的文件。
 
 ```sh
 # 只需 Python 3.11 以上标准库，无需解压或安装项目依赖
@@ -61,13 +61,15 @@ python3 best-sandbox-docs.zip
 
 ```sh
 uv init --bare --python 3.12
-uv add /path/to/dist/best_sandbox-0.3.0-py3-none-any.whl
+uv add /path/to/dist/best_sandbox-0.3.0-py3-none-*.whl
 pnpm init --bare
 pnpm add /path/to/dist/best-sandbox-0.3.0.tgz
 ```
 
-为本地 wheel 启用 Python 扩展时，可使用 `uv add --extra langchain /path/to/dist/best_sandbox-0.3.0-py3-none-any.whl`。Node 的各框架是可选依赖，按[框架接入](./harness)安装相应 peer 依赖。运行云端探针还需安装 `e2b@2.67.1`。独立项目可先运行 [快速示例](./guide#生成一份报告)，再接入实际服务。
+为本地 wheel 启用 Python 扩展时，可使用 `uv add --extra langchain /path/to/dist/best_sandbox-0.3.0-py3-none-*.whl`。Node 的各框架是可选依赖，按[框架接入](./harness)安装相应 peer 依赖。运行云端探针还需安装 `e2b@2.67.1`。独立项目可先运行 [快速示例](./guide#生成一份报告)，再接入实际服务。
 
 ## 手动发布
+
+本机构建的 wheel 和 Node 包包含当前平台的 Runner。手动工作流分别为 macOS、Linux 的 x64 与 arm64 以及 Windows x64 编译。Python 按平台生成 wheel，另附带 Rust 源码的 sdist。Node 将各平台可执行文件合并到一个包中。Windows 仅支持通过 Docker 或远程后端执行。
 
 两个包各有独立的手动发布流程。Python 通过 `uv publish` 发布到 PyPI，TypeScript 通过 `pnpm publish` 发布到 npm。配置 Trusted Publishing 时使用仓库 `bestlyg/best-sandbox`，PyPI 绑定 `publish-pypi.yml` 与 `pypi` 环境，npm 绑定 `publish-npm.yml` 与 `npm` 环境。先确认待发布版本号未被占用，发布后重新从对应注册表安装并验证。

@@ -3,28 +3,32 @@
 from __future__ import annotations
 
 import asyncio
-import base64
 import contextlib
 import json
 import re
-import shlex
 import sys
 import tempfile
 import uuid
-import zlib
 from pathlib import Path
 from urllib.parse import urlsplit
 
+# Linux templates install a target-native runner on PATH.
+_GUEST = "best-sandbox-runner"
+
 
 def _runner():
-    # The helper travels with the package, including direct Python-only builds.
-    return Path(__file__).with_name("_runtime") / "runner.py"
-
-
-def _guest():
-    payload = base64.b64encode(zlib.compress(_runner().read_bytes())).decode()
-    return "python3 -I -c " + shlex.quote(
-        "import zlib,base64;exec(zlib.decompress(base64.b64decode('" + payload + "')))"
+    name = _GUEST + (".exe" if sys.platform == "win32" else "")
+    package = Path(__file__).resolve().parent
+    binary = package / "_runtime" / name
+    if binary.is_file():
+        return binary
+    # Hatch builds the same Rust target when installing this workspace editable.
+    crate = package.parent.parent.parent / "runtime"
+    local = crate / "target/release" / name
+    if (crate / "Cargo.toml").is_file() and local.is_file():
+        return local
+    raise RuntimeError(
+        "Missing native best-sandbox-runner. Install the matching wheel or build runtime/Cargo.toml."
     )
 
 
@@ -131,8 +135,13 @@ class _Local(SandboxBackend):
 
         async def run(cfg, dispatch):
             return await _process(
-                [self.python, "-I", str(_runner())],
-                {**cfg, "backend": self.name, "image": getattr(self, "image", None)},
+                [str(_runner())],
+                {
+                    **cfg,
+                    "backend": self.name,
+                    "python": str(self.python),
+                    "image": getattr(self, "image", None),
+                },
                 dispatch,
             )
 
@@ -212,7 +221,7 @@ class MicroVMBackend(SandboxBackend):
     async def open(self, scope):
         async def run(cfg, dispatch):
             return await _process(
-                [*self._args, self.host, _guest()],
+                [*self._args, self.host, _GUEST],
                 {**cfg, "backend": "linux"},
                 dispatch,
             )
@@ -288,7 +297,7 @@ class AgentEnvBackend(SandboxBackend):
                     "--",
                     "/bin/sh",
                     "-c",
-                    'trap "rm -f ' + dest + '" EXIT; ' + _guest() + " < " + dest,
+                    'trap "rm -f ' + dest + '" EXIT; ' + _GUEST + " < " + dest,
                 )
                 return json.loads(result)["result"]
 
@@ -418,7 +427,7 @@ class E2BSandboxBackend(SandboxBackend):
             try:
                 await vm.set_timeout(int(cfg["timeout"]) + 60)
                 proc = await vm.commands.run(
-                    _guest(),
+                    _GUEST,
                     background=True,
                     stdin=True,
                     on_stdout=receive,

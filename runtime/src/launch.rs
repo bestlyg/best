@@ -1,0 +1,356 @@
+use crate::Frame;
+use anyhow::{ensure, Context, Result};
+#[cfg(unix)]
+use std::fs;
+use std::{
+    env,
+    path::{Path, PathBuf},
+    process::{Command, Stdio},
+};
+
+pub struct Launch {
+    pub command: Command,
+    container: Option<String>,
+}
+impl Drop for Launch {
+    fn drop(&mut self) {
+        if let Some(name) = &self.container {
+            let _ = Command::new("docker")
+                .args(["rm", "-f", name])
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status();
+        }
+    }
+}
+
+fn resolve(program: &str) -> Option<PathBuf> {
+    let path = Path::new(program);
+    if path.is_absolute() {
+        return path.canonicalize().ok();
+    }
+    env::split_paths(&env::var_os("PATH")?)
+        .filter(|p| p.is_absolute())
+        .map(|p| p.join(program))
+        .find(|p| p.is_file())?
+        .canonicalize()
+        .ok()
+}
+fn macos(
+    frame: &Frame,
+    root: &Path,
+    node: Option<&Path>,
+    python: Option<&Path>,
+) -> Result<Command> {
+    let view = root.join("view");
+    let tmp = root.join("tmp");
+    let bin = root.join("bin");
+    let q = |p: &Path| serde_json::to_string(p).unwrap();
+    let mut profile = String::from(
+        r#"(version 1)
+(deny default)
+(allow file-read* (literal "/"))
+(allow process-exec process-fork sysctl-read file-read-metadata)
+(allow signal (target same-sandbox))
+(allow file-write* (literal "/dev/null"))
+"#,
+    );
+    for folder in [
+        "/bin",
+        "/sbin",
+        "/usr/bin",
+        "/usr/lib",
+        "/usr/share",
+        "/System",
+        "/Library/Apple",
+        "/dev/null",
+        "/dev/random",
+        "/dev/urandom",
+        "/private/etc",
+        "/private/var/db/timezone",
+    ] {
+        profile += &format!("(allow file-read* (subpath {}))\n", q(Path::new(folder)));
+    }
+    for p in [&view, &tmp, &bin] {
+        profile += &format!("(allow file-read* (subpath {}))\n", q(p));
+    }
+    let mut search = vec![bin.clone()];
+    if let Some(exe) = python {
+        let dir = exe.parent().context("Invalid Python interpreter")?;
+        // Grant only the interpreter's installation, never a project or home directory.
+        ensure!(
+            dir.ends_with("bin"),
+            "Expected a Python installation bin directory"
+        );
+        let prefix = dir.parent().context("Invalid Python installation")?;
+        if prefix != Path::new("/") && prefix != Path::new("/usr") {
+            // Do not expose an entire prefix such as /usr/local or $HOME.
+            for path in [dir.to_owned(), prefix.join("lib")] {
+                profile += &format!("(allow file-read* (subpath {}))\n", q(&path));
+            }
+            // Framework builds load libpython from the version directory.
+            if prefix
+                .parent()
+                .is_some_and(|p| p.ends_with("Python.framework/Versions"))
+            {
+                profile += &format!(
+                    "(allow file-read* (literal {}))\n",
+                    q(&prefix.join("Python"))
+                );
+                profile += &format!(
+                    "(allow file-read* (subpath {}))\n",
+                    q(&prefix.join("Resources"))
+                );
+            }
+        }
+        search.push(dir.to_owned());
+    }
+    if let Some(exe) = node {
+        profile += &format!("(allow file-read* (literal {}))\n", q(exe));
+    }
+    if !frame.commands.is_empty() {
+        profile += &format!(
+            "(allow network-outbound (remote unix-socket (path {})))\n",
+            q(&bin.join("host.sock"))
+        );
+    }
+    profile += &format!("(allow file-write* (subpath {}))\n", q(&tmp));
+    for name in &frame.writable {
+        profile += &format!("(allow file-write* (subpath {}))\n", q(&view.join(name)));
+    }
+    for path in &frame.deny_write {
+        profile += &format!(
+            "(deny file-write* (subpath {}))\n",
+            q(&view.join(&path[1..]))
+        );
+    }
+    search.extend([PathBuf::from("/usr/bin"), PathBuf::from("/bin")]);
+    let mut cmd = Command::new("/usr/bin/sandbox-exec");
+    cmd.env_clear()
+        .current_dir(&view)
+        .env("LANG", "C.UTF-8")
+        .env("HOME", &tmp)
+        .env("TMPDIR", &tmp)
+        .env("PATH", env::join_paths(search)?)
+        .env("BEST_SANDBOX_WORKSPACE", view.join("workspace"))
+        .arg("-p")
+        .arg(profile);
+    if !frame.env.is_empty() {
+        cmd.arg("/usr/bin/env");
+        for (k, v) in &frame.env {
+            cmd.arg(format!("{k}={v}"));
+        }
+    }
+    Ok(cmd)
+}
+
+fn linux(frame: &Frame, root: &Path, node: Option<&Path>) -> Result<Command> {
+    let mut cmd = Command::new(resolve("bwrap").context("Bubblewrap required")?);
+    cmd.env_clear()
+        .current_dir(root.join("view"))
+        .env("HOME", "/tmp")
+        .env("TMPDIR", "/tmp")
+        .env("LANG", "C.UTF-8")
+        .env("PATH", "/run/best/bin:/usr/local/bin:/usr/bin:/bin")
+        .env("BEST_SANDBOX_WORKSPACE", "/workspace")
+        .args([
+            "--unshare-all",
+            "--die-with-parent",
+            "--new-session",
+            "--cap-drop",
+            "ALL",
+            "--dev",
+            "/dev",
+            "--tmpfs",
+            "/tmp",
+        ]);
+    for p in [
+        "/usr",
+        "/bin",
+        "/lib",
+        "/lib64",
+        "/sbin",
+        "/etc/ld.so.cache",
+        "/etc/alternatives",
+    ] {
+        if Path::new(p).exists() {
+            cmd.args(["--ro-bind", p, p]);
+        }
+    }
+    for name in frame.trees.keys() {
+        cmd.arg(if frame.writable.contains(name) {
+            "--bind"
+        } else {
+            "--ro-bind"
+        })
+        .arg(root.join("view").join(name))
+        .arg(format!("/{name}"));
+    }
+    if let Some(exe) = node {
+        cmd.arg("--ro-bind").arg(exe).arg("/run/best/node");
+    }
+    if !frame.commands.is_empty() {
+        cmd.arg("--ro-bind")
+            .arg(root.join("bin"))
+            .arg("/run/best/bin");
+    }
+    for (k, v) in &frame.env {
+        cmd.args(["--setenv", k, v]);
+    }
+    cmd.args(["--remount-ro", "/", "--chdir", "/", "--"]);
+    Ok(cmd)
+}
+
+#[cfg(unix)]
+fn writable(dir: &Path) -> Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    fs::set_permissions(dir, fs::Permissions::from_mode(0o777))?;
+    for file in fs::read_dir(dir)? {
+        let p = file?.path();
+        if p.is_dir() {
+            writable(&p)?;
+        } else {
+            fs::set_permissions(p, fs::Permissions::from_mode(0o666))?;
+        }
+    }
+    Ok(())
+}
+
+fn docker(frame: &Frame, root: &Path, name: &str) -> Result<Command> {
+    let mut cmd = Command::new("docker");
+    cmd.env_clear();
+    for key in [
+        "PATH",
+        "HOME",
+        "DOCKER_HOST",
+        "DOCKER_CONTEXT",
+        "DOCKER_CONFIG",
+        "USERPROFILE",
+        "SYSTEMROOT",
+    ] {
+        if let Some(val) = env::var_os(key) {
+            cmd.env(key, val);
+        }
+    }
+    cmd.args([
+        "run",
+        "-i",
+        "--rm",
+        "--pull=never",
+        "--name",
+        name,
+        "--read-only",
+        "--network=none",
+        "--cap-drop=ALL",
+        "--security-opt=no-new-privileges",
+        "--pids-limit=96",
+        "--memory=1g",
+        "--tmpfs",
+        "/tmp:rw,nosuid,nodev,size=64m",
+        "--user",
+        "65534:65534",
+        "-e",
+        "BEST_SANDBOX_WORKSPACE=/workspace",
+    ]);
+    for (k, v) in &frame.env {
+        cmd.arg("--env").arg(format!("{k}={v}"));
+    }
+    for key in frame.trees.keys() {
+        let p = root.join("view").join(key);
+        let write = frame.writable.contains(key);
+        #[cfg(unix)]
+        if write {
+            writable(&p)?;
+        }
+        let source = p
+            .to_str()
+            .context("Invalid mount path")?
+            .trim_start_matches(r"\\?\");
+        ensure!(!source.contains(','), "Invalid Docker mount path");
+        cmd.arg("--mount").arg(format!(
+            "type=bind,source={source},target=/{key}{}",
+            if write { "" } else { ",readonly" }
+        ));
+    }
+    cmd.args(["--workdir", "/", "--entrypoint"]);
+    Ok(cmd)
+}
+
+pub fn prepare(frame: &Frame, root: &Path) -> Result<Launch> {
+    let container = frame.backend == "docker";
+    let mac = frame.backend == "macos";
+    let mut node = None;
+    let python = if mac && !matches!(frame.kind.as_str(), "ts" | "js") {
+        // A Python shim outside an installation's bin directory must not
+        // prevent a standalone Bash task from starting.
+        resolve(frame.python.as_deref().unwrap_or("python3")).filter(|p| {
+            frame.kind == "python" || p.parent().is_some_and(|dir| dir.ends_with("bin"))
+        })
+    } else {
+        None
+    };
+    let (binary, flags): (PathBuf, &[&str]) = match frame.kind.as_str() {
+        "bash" => ("/bin/bash".into(), &["--noprofile", "--norc", "-s"]),
+        "python" => {
+            let bin = if mac {
+                python
+                    .clone()
+                    .context("Python requires a Python interpreter")?
+            } else {
+                "python3".into()
+            };
+            (bin, &["-I", "-B", "-"])
+        }
+        "js" | "ts" => {
+            let bin = if container {
+                "node".into()
+            } else {
+                let exe = resolve("node")
+                    .context("JavaScript and TypeScript require node on the runner PATH")?;
+                node = Some(exe.clone());
+                if mac {
+                    exe
+                } else {
+                    "/run/best/node".into()
+                }
+            };
+            let flags: &[&str] = if frame.kind == "ts" {
+                &[
+                    "--no-global-search-paths",
+                    "--experimental-strip-types",
+                    "--input-type=module-typescript",
+                    "-",
+                ]
+            } else {
+                &["--no-global-search-paths", "--input-type=module", "-"]
+            };
+            (bin, flags)
+        }
+        _ => anyhow::bail!("Unknown runtime"),
+    };
+    let mut name = None;
+    let mut command = match frame.backend.as_str() {
+        "macos" => macos(frame, root, node.as_deref(), python.as_deref())?,
+        "linux" => linux(frame, root, node.as_deref())?,
+        "docker" => {
+            let id = format!(
+                "best-{}-{}",
+                std::process::id(),
+                root.file_name().unwrap().to_string_lossy()
+            );
+            let cmd = docker(frame, root, &id)?;
+            name = Some(id);
+            cmd
+        }
+        _ => anyhow::bail!("Unknown platform"),
+    };
+    command.arg(binary);
+    if container {
+        command.arg(frame.image.as_ref().unwrap());
+    }
+    command.args(flags);
+    Ok(Launch {
+        command,
+        container: name,
+    })
+}

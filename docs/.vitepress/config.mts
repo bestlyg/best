@@ -36,6 +36,7 @@ const sidebar: DefaultTheme.SidebarItem[] = [
       { text: "Scope · 调用上下文", link: "/concepts/scope" },
       { text: "Env · 环境变量", link: "/concepts/environment" },
       { text: "执行脚本", link: "/concepts/execution" },
+      { text: "TypeScript · Node.js", link: "/concepts/typescript" },
       { text: "JavaScript · Node.js", link: "/concepts/javascript" },
       { text: "取消调用", link: "/concepts/cancellation" },
       { text: "Storage · 存储键", link: "/concepts/storage" },

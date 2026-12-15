@@ -29,7 +29,7 @@ const box = Sandbox.create({
   }
 })
 const s = await box.spawn()
-try { await s.python("print(42)", { callId: "check" }) }
+try { await s.ts("console.log(42)", { callId: "check" }) }
 finally { await s.close() }
 await box.close()
 ```

@@ -4,9 +4,28 @@ permissions:
   contents: read
   id-token: write
 jobs:
+  native:
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04-arm, macos-15, macos-15-intel, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node scripts.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: runner-${{ matrix.os }}
+          path: typescript/runtime/
+          if-no-files-found: error
   publish:
+    needs: native
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     environment: npm
     steps:
       - uses: actions/checkout@v4
@@ -21,9 +40,18 @@ jobs:
           cache: pnpm
           registry-url: https://registry.npmjs.org/
       - run: pnpm install --frozen-lockfile --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: runner-*
+          path: typescript/runtime
+          merge-multiple: true
       - name: Pack and verify the exact tarball to publish
         run: |
           mkdir -p dist
+          chmod +x typescript/runtime/*/best-sandbox-runner*
+          for platform in darwin-arm64 darwin-x64 linux-arm64 linux-x64 win32-x64; do
+            test -d "typescript/runtime/$platform"
+          done
           pnpm run pack:ts
           uv run --no-project python scripts/check_packages.py dist/*.tgz
       - run: pnpm publish ./dist/*.tgz --access public --provenance

@@ -36,7 +36,7 @@ class LocalEnvd(rpc.Process):
 
     async def start(self, request, ctx):
         assert request.stdin
-        assert "python3" in " ".join(request.process.args)
+        assert "best-sandbox-runner" in " ".join(request.process.args)
         yield event("start", pb.ProcessEvent.StartEvent(pid=17))
         frame = await asyncio.wait_for(self.inputs.get(), 5)
         assert frame["code"] == "input_num" and frame["backend"] == "linux"

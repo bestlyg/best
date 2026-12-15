@@ -4,7 +4,7 @@
 
 ## 选择镜像
 
-镜像必须预先拉取，并包含选定的解释器。默认启用 Bash 和 Python。运行时关闭网络、根目录只读、临时目录内存挂载、去除 capabilities 并以普通 UID 运行。默认限制 96 个进程和 1 GiB 内存。使用本机可挂载宿主临时目录的 Docker daemon。
+镜像必须预先拉取，并包含选定的解释器。Python 端默认启用 Bash 和 Python，Node 端默认启用 Bash 和 TypeScript。运行时关闭网络、根目录只读、临时目录内存挂载、去除 capabilities 并以普通 UID 运行。默认限制 96 个进程和 1 GiB 内存。使用本机可挂载宿主临时目录的 Docker daemon。
 
 ```sh
 docker pull python:3.12-slim
@@ -17,7 +17,7 @@ backend = DockerSandboxBackend("python:3.12-slim")
 ```
 ```ts [TypeScript]
 import { DockerSandboxBackend } from "best-sandbox"
-const backend = new DockerSandboxBackend("python:3.12-slim")
+const backend = new DockerSandboxBackend("node:24-bookworm-slim")
 ```
 :::
 
@@ -33,7 +33,7 @@ type = "docker"
 image = "python:3.12-slim"
 ```
 
-进入 `examples/probe-py` 或 `examples/probe-ts`，按[单独启动示例](../testing#单独启动示例)准备依赖。把配置保存到当前目录的 `docker.toml`，执行 `uv run --locked main.py docker.toml` 或 `pnpm start docker.toml`，预期得到 `docker ok`。SDK 通过宿主上的 Docker CLI 启动容器，宿主也需要能执行共享运行时的 Python。
+进入 `examples/probe-py` 或 `examples/probe-ts`，按[单独启动示例](../testing#单独启动示例)准备依赖。把配置保存到当前目录的 `docker.toml`，执行 `uv run --locked main.py docker.toml` 或 `pnpm start docker.toml`，预期得到 `docker ok`。SDK 通过宿主上的 Docker CLI 启动容器，宿主运行 Rust Runner。上面的镜像适用于 Python 探针，Node 探针请把 image 换成已准备好的 `node:24-bookworm-slim`。
 
 ## 只执行 JavaScript
 

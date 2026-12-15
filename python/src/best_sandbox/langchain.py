@@ -39,7 +39,20 @@ def sandbox_tools(
             ensure_ascii=False,
         )
 
-    tools = {"bash": sandbox_bash, "python": sandbox_python, "js": sandbox_js}
+    @tool
+    async def sandbox_ts(code: str) -> str:
+        """Run TypeScript with erasable types on Node.js in the sandbox. Use workspace/ for files and check exit_code."""
+        return json.dumps(
+            await execute(session, "ts", code, timeout, max_output_bytes),
+            ensure_ascii=False,
+        )
+
+    tools = {
+        "bash": sandbox_bash,
+        "python": sandbox_python,
+        "js": sandbox_js,
+        "ts": sandbox_ts,
+    }
     return [tools[kind] for kind in session.runtimes]
 
 

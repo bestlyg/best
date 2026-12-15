@@ -148,12 +148,12 @@ function resolveMembers(entries, py) {
       if (symbol === "Runner")
         include(
           "SandboxSession",
-          (name) => ["bash", "python", "runtimes", "js"].includes(name),
+          (name) => ["bash", "ts", "python", "runtimes", "js"].includes(name),
           (name, m) => ({
             optional:
               m.role === "参数"
                 ? m.optional
-                : ["runtimes", "js"].includes(name),
+                : ["runtimes", "js", "python"].includes(name),
           }),
         );
       if (symbol === "SandboxConfig") {
@@ -171,7 +171,12 @@ function resolveMembers(entries, py) {
       if (symbol === "RuntimeKind")
         for (const lang of ["BashRuntime", "PythonRuntime", "NodeRuntime"]) {
           const { type } = entries[lang].members.kind;
-          own[JSON.parse(type)] = { role: "取值", type, origin: lang };
+          for (const literal of type.split(" | "))
+            own[JSON.parse(literal)] = {
+              role: "取值",
+              type: literal,
+              origin: lang,
+            };
         }
     }
     Object.assign(rows, own);
@@ -201,7 +206,7 @@ function resolveMembers(entries, py) {
       }
       if (symbol === "Sandbox") forward("create", "__init__");
       if (symbol === "SandboxSession") {
-        for (const lang of ["bash", "python", "js"])
+        for (const lang of ["bash", "python", "ts", "js"])
           forward(lang, "run", symbol, ["kind"]);
         forward("write_file", "upload", symbol, ["data"]);
       }

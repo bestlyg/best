@@ -21,9 +21,13 @@ class PythonRuntime:
 
 @dataclass(frozen=True)
 class NodeRuntime:
-    """Select JavaScript as a Node.js ES module with top-level await."""
+    """Select Node.js ES modules. Use 'ts' for type stripping or 'js' for plain JavaScript."""
 
-    kind: Literal["js"] = field(default="js", init=False)
+    kind: Literal["js", "ts"] = "js"
+
+    def __post_init__(self):
+        if self.kind not in ("js", "ts"):
+            raise ValueError("Unknown Node runtime")
 
 
 def _runtime_names(items, *, names_only=False):
@@ -35,7 +39,7 @@ def _runtime_names(items, *, names_only=False):
             item, (BashRuntime, PythonRuntime, NodeRuntime)
         ):
             item = item.kind
-        if not isinstance(item, str) or item not in ("bash", "python", "js"):
+        if not isinstance(item, str) or item not in ("bash", "python", "js", "ts"):
             raise ValueError("Unknown runtime")
         if item in names:
             raise ValueError("Duplicate runtime")

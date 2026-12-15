@@ -5,11 +5,10 @@
   "properties": {
     "runtimes": {
       "type": "array",
-      "description": "Enabled SDK entry points in registration order. Only the base layer may set these.",
+      "description": "Enabled SDK entry points in registration order. Only the base layer may set these. Python defaults to bash and python. Node defaults to bash and ts.",
       "minItems": 1,
       "uniqueItems": true,
-      "items": { "enum": ["bash", "python", "js"] },
-      "default": ["bash", "python"]
+      "items": { "enum": ["bash", "python", "ts", "js"] }
     },
     "env": {
       "type": "object",

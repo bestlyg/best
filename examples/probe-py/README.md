@@ -2,7 +2,7 @@
 
 默认读取本目录的 `sandbox.toml`，在本机以同步模式验证挂载、执行、回写和新会话隔离。
 
-使用 uv 和 Python 3.11 以上版本。在此目录执行下列命令，uv 会根据 `pyproject.toml` 和仓库锁文件安装本地 SDK 与示例依赖。
+使用 uv、Python 3.11 以上版本和 Rust 1.83 以上工具链。在此目录执行下列命令，uv 会根据 `pyproject.toml` 和仓库锁文件安装本地 SDK 与示例依赖。
 
 ```sh
 uv run --locked main.py

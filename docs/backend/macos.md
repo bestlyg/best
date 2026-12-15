@@ -4,7 +4,7 @@
 
 ## 默认同步模式
 
-先在终端确认 `/usr/bin/sandbox-exec` 和 Python 解释器存在。使用 `MacOSSandboxBackend()` 或 `new MacOSSandboxBackend()` 即可。通过 TOML 可为特定部署固定解释器路径，无需改动应用。
+先在终端确认 `/usr/bin/sandbox-exec` 和所需的解释器存在。使用 `MacOSSandboxBackend()` 或 `new MacOSSandboxBackend()` 即可。需要固定来宾 Python 解释器时，可在 `[backend.macos]` 指定 `python` 的绝对路径。
 
 ```toml
 [backend]
@@ -18,7 +18,7 @@ volume_mode = "sync"
 
 ## 启用只读实时卷
 
-对于大型服务目录，可安装 macFUSE 5，在系统设置中启用 macFUSE (local)，并为运行辅助程序的 Python 安装 `fusepy==3.0.1`。macOS 的实时服务卷仅支持读取。通过 `python` 参数显式指定含 fusepy 的解释器。
+对于大型服务目录，可安装 macFUSE 5，在系统设置中启用 macFUSE (local)，Rust Runner 会按需加载 macFUSE 的 libfuse 2 兼容库。macOS 的实时服务卷仅支持读取。`python` 选项用于指定来宾的 Python 解释器。
 
 ::: code-group
 ```python [Python]
@@ -28,11 +28,11 @@ backend = MacOSSandboxBackend(volume_mode="fuse")
 ```ts [TypeScript]
 import { MacOSSandboxBackend } from "best-sandbox"
 const backend = new MacOSSandboxBackend({
-  volumeMode: "fuse", python: "/path/to/venv/bin/python"
+  volumeMode: "fuse"
 })
 ```
 :::
 
 ## 排查环境错误
 
-若只读卷也无法挂载，确认执行运行时的 Python 能导入 `fuse`，并检查系统已允许 macFUSE。若要修改实时服务卷，改用 [Sync](../volumes/sync)。需要在 CI 或生产环境运行时，应在对应账户下重新做[实机验证](../testing#在指定后端运行)。
+若只读卷也无法挂载，检查系统是否允许 macFUSE，确认 `/usr/local/lib/libfuse.2.dylib` 可加载。若要修改实时服务卷，改用 [Sync](../volumes/sync)。需要在 CI 或生产环境运行时，应在对应账户下重新做[实机验证](../testing#在指定后端运行)。

@@ -2,9 +2,9 @@
 
 [Guide](https://bestlyg.github.io/best-sandbox/guide) · [Playground](https://bestlyg.github.io/best-sandbox/playground) · [PyPI](https://pypi.org/project/best-sandbox/) · [npm](https://www.npmjs.com/package/best-sandbox)
 
-BestSandbox lets an application give a task a private workspace, mount authorized data, expose selected host commands, and observe execution. Python and TypeScript each own their session lifecycle and extension APIs. Both packages include the same small Python runtime helper for process isolation, filesystem projection and guest communication.
+BestSandbox lets an application give a task a private workspace, mount authorized data, expose selected host commands, and observe execution. Python and TypeScript each own their session lifecycle and extension APIs. In 0.3.0 the two SDKs use a standalone Rust executable, `best-sandbox-runner`, for process isolation, filesystem projection and guest communication.
 
-**Runtime requirements** — Python 3.11+ for the local helper, macOS with Seatbelt or Linux with Bubblewrap. Node requires 22.19+. Use a preloaded Docker image for a container backend. Install fusepy and the platform FUSE runtime for live service mounts. See [backend prerequisites and security boundaries](https://bestlyg.github.io/best-sandbox/backends) before running untrusted input.
+The Python SDK needs Python 3.11+. The Node SDK needs Node.js 22.19+. The local 0.3.0 build supports macOS with Seatbelt and Linux with Bubblewrap. Live mounts use the system FUSE 2 library. Docker uses a preloaded image. Remote Linux templates must provide `best-sandbox-runner` on PATH and the interpreters you enable. See [backend prerequisites](https://bestlyg.github.io/best-sandbox/backends) before running untrusted input.
 
 ## Install in your project
 
@@ -61,9 +61,9 @@ The 0.3.0 API accepts an optional host-defined isolation key. Omit it to create 
 
 Pass `session_id` or `sessionId` to `spawn` to group related runs. Each handle still gets its own default workspace and `sandboxId`. The execution ID selects a snapshot path. Applications supply their own persistence. When upgrading from 0.2.1, [map old storage prefixes](https://bestlyg.github.io/best-sandbox/concepts/storage.html#migration) before switching writers. To try the current source before publication, use the [workspace instructions](#development).
 
-## JavaScript execution
+## TypeScript and JavaScript execution
 
-In 0.3.0, select the execution entry points in trusted code. Bash and Python stay enabled by default. To run Node.js ES modules, include `"js"` and provide Node on the execution machine or in the container image. Use the [local build](#development) to try this before publication.
+In 0.3.0, select the execution entry points in trusted code. Python defaults to `["bash", "python"]`. Node defaults to `["bash", "ts"]` and can run both without Python. Pass an explicit list to replace these defaults. For example, `await session.ts("const n: number = 21; console.log(n * 2)")` uses Node's built-in type stripping without type checking. Use erasable TypeScript syntax and explicit extensions in local imports. To run Node.js ES modules, include `"js"` and provide Node on the execution machine or in the container image. Use the [local build](#development) to try this before publication.
 
 ```python
 box = Sandbox.create(runtimes=["bash", "python", "js"])
@@ -94,13 +94,13 @@ Both SDKs support `session.js(code)` and `session.run("js", code)`. The [JavaScr
 
 ## Environment variables
 
-In 0.3.0, set `env` in trusted TOML, on `Sandbox.create`, on `spawn` or for a single `bash`, `python`, `js` or `run` call. Later layers override matching names. For example, use `await session.bash('echo "$LABEL"', env={"LABEL": "sample"})` in Python or `await session.bash('echo "$LABEL"', { env: { LABEL: "sample" } })` in TypeScript.
+In 0.3.0, set `env` in trusted TOML, on `Sandbox.create`, on `spawn` or for a single `bash`, `python`, `ts`, `js` or `run` call. Later layers override matching names. For example, use `await session.bash('echo "$LABEL"', env={"LABEL": "sample"})` in Python or `await session.bash('echo "$LABEL"', { env: { LABEL: "sample" } })` in TypeScript.
 
 A registered Command reads the effective call values from `scope.env`. Host services see session defaults. Changes made by a script remain local to its process and children. Inject only non-secret strings. See the [environment guide](https://bestlyg.github.io/best-sandbox/concepts/environment) for reserved names and examples.
 
 ## Agent tools
 
-Add the integration your application uses. For example, run `uv add 'best-sandbox[langchain]'` or `pnpm add best-sandbox langchain@^1.6.11 @langchain/core@^1.5.4 zod@^4.6.7`. Enabled tools (`sandbox_bash`, `sandbox_python` and optionally `sandbox_js`) take a single `code` argument and operate on the same session. The Node package exports native ESM `.mjs` modules with `.d.mts` declarations.
+Add the integration your application uses. For example, run `uv add 'best-sandbox[langchain]'` or `pnpm add best-sandbox langchain@^1.6.11 @langchain/core@^1.5.4 zod@^4.6.7`. Enabled tools (`sandbox_bash` and `sandbox_ts` on Node, `sandbox_bash` and `sandbox_python` on Python, optionally `sandbox_js`) take a single `code` argument and operate on the same session. The Node package exports native ESM `.mjs` modules with `.d.mts` declarations.
 
 | Framework | Python extra and entry | Node peers and entry |
 |---|---|---|
@@ -149,7 +149,7 @@ Select a backend for local execution, Docker, E2B, Cube, an existing Linux VM ov
 
 ## Development
 
-Run commands from the repository root. The uv workspace uses Python 3.12 by default. Its development group installs the local SDK with the cloud and agent integrations. Add `--group fuse` to uv commands for optional FUSE tests. The pnpm workspace uses Node 24 in CI and pins pnpm in `package.json`. The [example projects](https://github.com/bestlyg/best-sandbox/tree/main/examples) declare their own dependencies and use the local SDKs.
+Building either SDK from source requires Rust 1.83+ and Cargo. Run commands from the repository root. The uv workspace uses Python 3.12 by default. Its development group installs the local SDK with the cloud and agent integrations. The pnpm workspace uses Node 24 in CI and pins pnpm in `package.json`. The [example projects](https://github.com/bestlyg/best-sandbox/tree/main/examples) declare their own dependencies and use the local SDKs.
 
 ```sh
 uv sync --locked
@@ -173,7 +173,7 @@ pnpm install --frozen-lockfile --ignore-scripts
 pnpm start
 ```
 
-To use the local Python SDK from another uv project, run `uv add --editable /absolute/path/to/best-sandbox/python`. Python builds include the worker directly from `python/src/best_sandbox/_runtime/runner.py` and need no Node.js installation. The TypeScript prepack step compiles the SDK and copies the same worker.
+To use the local Python SDK from another uv project, run `uv add --editable /absolute/path/to/best-sandbox/python`. The wheel and the Node package include a native executable for the build platform. Build the standalone runner with `cargo build --manifest-path runtime/Cargo.toml --release --locked`. To provision a Linux guest, install the matching binary from `runtime/target/release/` in its PATH. See [the runner protocol](https://bestlyg.github.io/best-sandbox/concepts/protocol).
 
 ```sh
 uv build --package best-sandbox --out-dir dist

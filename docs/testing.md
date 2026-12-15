@@ -2,12 +2,13 @@
 
 ## 从仓库构建
 
-仓库根目录同时管理两个工作区。使用 [uv](https://docs.astral.sh/uv/getting-started/installation/) 和 [pnpm](https://pnpm.io/installation)。开发环境默认 Python 3.12，CI 使用 Node.js 24，pnpm 版本见根目录 `package.json` 的 `packageManager` 字段。
+仓库根目录同时管理两个工作区。使用 [uv](https://docs.astral.sh/uv/getting-started/installation/) 和 [pnpm](https://pnpm.io/installation)。从源码构建还需要 Rust 1.83 以上和 Cargo。开发环境默认 Python 3.12，CI 使用 Node.js 24，pnpm 版本见根目录 `package.json` 的 `packageManager` 字段。
 
 ```sh
 uv sync --locked
 pnpm install --frozen-lockfile --ignore-scripts
 pnpm run build
+cargo test --locked --manifest-path runtime/Cargo.toml
 uv run --locked pytest -q
 pnpm run test
 pnpm run examples
@@ -20,7 +21,7 @@ pnpm run examples
 
 `pnpm run examples` 逐个进入 `examples/` 下的应用目录，从各自的入口启动，核对输出并运行 TypeScript 严格类型检查。Python 验证使用隔离环境，只安装该项目声明的依赖。
 
-共享运行时的源文件在 `python/src/best_sandbox/_runtime/runner.py`。Python 构建会直接包含它。TypeScript 编译时会复制这份文件，`pnpm run pack:ts` 在打包前自动触发编译。两个 SDK 共享 `contracts` 下的身份样本、配置和测试协议。
+共享 Runner 的 Rust 入口在 `runtime/src/main.rs`。两个 SDK 都调用 Cargo 编译它。只改 Rust 源码时，先运行 `pnpm run build` 更新两端本地二进制。仅开发 Python 时也可以运行 `cargo build --release --locked --manifest-path runtime/Cargo.toml`。Python wheel 带本机二进制，sdist 包含 Rust 源码，Node 包按系统与 CPU 架构查找二进制。两个 SDK 共享 `contracts` 下的身份样本、配置和测试协议。
 
 ## 单独启动示例
 
@@ -64,7 +65,7 @@ TypeScript 示例首次安装依赖后，后续可直接运行 `pnpm start`。�
 | Linux | Linux 上运行 Bubblewrap 同步模式 | 开启 FUSE |
 | Docker | 默认跳过 | 本地守护程序与预装镜像 |
 | E2B / Cube | 官方 SDK 连接本地 REST 和 Connect RPC 服务，检查身份、授权头、回调和释放。独立测试验证实例池 | 真实模板与凭据 |
-| MicroVM | 本地替代 SSH 传输，在 Linux 上执行压缩的来宾程序 | 已配置的 SSH 主机别名 |
+| MicroVM | 本地替代 SSH 传输，在 Linux 上执行本机 Rust Runner | 已配置的 SSH 主机别名 |
 | AgentENV | 本地模拟 CLI 在 Linux 上执行上传、解释器调用与清理 | 已认证的 aenv CLI 与模板 |
 | Custom | 注入应用端后端、取消执行、观测与关闭 | 应用自行加入契约测试 |
 
@@ -72,11 +73,10 @@ TypeScript 示例首次安装依赖后，后续可直接运行 `pnpm start`。�
 
 ```sh
 docker pull python:3.12-slim
-uv sync --locked --group fuse
+uv sync --locked
 export BEST_TEST_DOCKER=1
 export BEST_TEST_FUSE=1
-export BEST_TEST_PYTHON="$PWD/.venv/bin/python"
-uv run --locked --group fuse pytest -q python/tests
+uv run --locked pytest -q python/tests
 pnpm run test
 ```
 
@@ -94,7 +94,7 @@ JavaScript 容器测试独立开启。只有在 `BEST_TEST_NODE_IMAGE` 中指定
 
 云端协议测试使用官方 E2B 客户端和只监听本机的测试服务。控制面处理创建、续期和删除请求。来宾端模拟进程 RPC，将一条命令回调拆成两段输出，再检查 SDK 是否回传宿主执行结果。测试会检查创建实例时已禁用互联网出站，Cube 还必须关闭公开入站。控制密钥只允许出现在控制面。Cube 请求必须同时携带实例路由信息、来宾认证和流量令牌。实例分配成功却没有收到流量令牌时，测试要求 SDK 跳过执行并释放实例。
 
-Linux 来宾测试替换 SSH 和 AgentENV 的传输命令。SDK 发送的压缩运行时在本机 Linux 用户空间启动 Bubblewrap，执行真实的 Bash 和 Python 脚本。测试验证工作区写回、新会话隔离和上传临时文件清理。AgentENV 测试让首次就绪检查返回失败，随后检查上传与执行次数。单元测试另行覆盖等候就绪期间的取消和实例删除。这组模拟测试无法验证远程登录、服务配额和 VM 调度。
+Linux 来宾测试替换 SSH 和 AgentENV 的传输命令。测试将本机编译的 Runner 加入来宾 PATH，再由它启动 Bubblewrap，执行 Bash、Python 或 TypeScript。测试验证工作区写回、新会话隔离和上传临时文件清理。AgentENV 测试让首次就绪检查返回失败，随后检查上传与执行次数。单元测试另行覆盖等候就绪期间的取消和实例删除。这组模拟测试无法验证远程登录、服务配额和 VM 调度。
 
 ## 在指定后端运行
 
@@ -105,7 +105,7 @@ Linux 来宾测试替换 SSH 和 AgentENV 的传输命令。SDK 发送的压缩�
 (cd examples/probe-ts && pnpm start ../../contracts/base.toml)
 ```
 
-省略配置路径时，两个项目都会读取各自的 `sandbox.toml`，使用本机同步模式。传入的相对路径以命令运行目录为准。预期在默认主机输出 `macos ok` 或 `linux ok`。探针从输入卷读取数字，执行 Bash 和 Python，并校验跨命令计算结果。使用真实远程配置时，需要看到相应后端名称并确认实例已回收。协议测试不证明远程环境可用。
+省略配置路径时，两个项目都会读取各自的 `sandbox.toml`，使用本机同步模式。传入的相对路径以命令运行目录为准。预期在默认主机输出 `macos ok` 或 `linux ok`。探针从输入卷读取数字，Python 端执行 Bash 和 Python，Node 端执行 Bash 和 TypeScript，并校验跨命令计算结果。使用真实远程配置时，需要看到相应后端名称并确认实例已回收。协议测试不证明远程环境可用。
 
 ### 核对云端实例复用
 
@@ -120,7 +120,7 @@ Linux 来宾测试替换 SSH 和 AgentENV 的传输命令。SDK 发送的压缩�
 
 ### 本版验证范围
 
-0.3.0 的隔离键与逻辑会话已在 macOS 上通过两端测试，覆盖 Docker、macFUSE、跨语言存储路径和本地模拟的实例复用。云端复用测试检查更换隔离键或版本后会分配新实例。Linux 来宾测试仍需在装有 Bubblewrap 的 Linux 环境运行。
+0.3.0 的 Rust Runner 在 macOS 上通过两端测试，覆盖同步执行、macFUSE 只读卷、跨语言存储路径和本地模拟的实例复用。Docker 与真实云端仍需在目标环境复测。云端复用测试检查更换隔离键或版本后会分配新实例。Linux 来宾测试仍需在装有 Bubblewrap 的 Linux 环境运行。
 
 下表记录此前版本的后端验证范围。新版未重新申请真实云端实例。
 

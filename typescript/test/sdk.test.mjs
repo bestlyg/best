@@ -180,7 +180,7 @@ test("custom backend, instrumentation and cancellation", async () => {
   await new Promise((r) => setTimeout(r, 10));
   assert.equal(s.cancel("abc"), true);
   await assert.rejects(slow);
-  assert.equal((await s.python("secret input")).stdout, "ok");
+  assert.equal((await s.ts("secret input")).stdout, "ok");
   await s.close();
   assert.deepEqual(events.slice(-2), ["release", "session.close"]);
 });
@@ -206,7 +206,11 @@ test("native workspace, commands, cancellation and denied host files", async (t)
     "Monday",
   );
   assert.equal(
-    (await s.python("print(open('workspace/msg').read())")).stdout.trim(),
+    (
+      await s.ts(
+        "import { readFileSync } from 'node:fs'; const msg: string = readFileSync('workspace/msg','utf8'); console.log(msg)",
+      )
+    ).stdout.trim(),
     "turn Ada",
   );
   assert.ok((await s.bash("cat " + join(dir, "private"))).exitCode);
@@ -286,7 +290,7 @@ for (const cube of [true, false])
             },
             commands: {
               async run(program, opts) {
-                assert.ok(program.includes("python3") && opts.stdin);
+                assert.ok(program === "best-sandbox-runner" && opts.stdin);
                 return {
                   async sendStdin(line) {
                     const frame = JSON.parse(line);
@@ -358,7 +362,7 @@ for (const kind of ["agentenv", "microvm"])
       kind === "agentenv"
         ? new b.AgentEnvBackend("example", cli)
         : new b.MicroVMBackend("vm.example", { ssh: cli });
-    const s = await b.Sandbox.create({ backend }).spawn();
+    const s = await b.Sandbox.create({ backend, runtimes: ["python"] }).spawn();
     assert.equal(
       (await s.python("print(7)", { env: { MODE: "guest" } })).stdout,
       "7\n",

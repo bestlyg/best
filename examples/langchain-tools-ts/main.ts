@@ -5,14 +5,14 @@ import { sandboxTools } from "best-sandbox/langchain";
 const box = Sandbox.create();
 const session = await box.spawn();
 try {
-  const [bash, python] = sandboxTools(session, { timeout: 10 });
+  const [bash, ts] = sandboxTools(session, { timeout: 10 });
   const first = JSON.parse(
     await bash.invoke({ code: "echo 21 > workspace/value" }),
   );
   assert.equal(first.exitCode, 0, first.stderr);
   const result = JSON.parse(
-    await python.invoke({
-      code: "print(2 * int(open('workspace/value').read()))",
+    await ts.invoke({
+      code: "import {readFileSync} from 'node:fs'; const n: number = Number(readFileSync('workspace/value','utf8')); console.log(n*2)",
     }),
   );
   assert.equal(result.exitCode, 0, result.stderr);

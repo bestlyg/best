@@ -1,11 +1,13 @@
 import asyncio
 import json
 import os
+import subprocess
+import sys
 from pathlib import Path
 
 import best_sandbox as b
 import pytest
-from best_sandbox._runtime.runner import execute
+from best_sandbox.backends import _runner
 
 HERE = Path(__file__).resolve().parents[2] / "contracts"
 pytestmark = pytest.mark.asyncio
@@ -49,17 +51,55 @@ async def test_runtime_selection_and_protocol(tmp_path, monkeypatch):
     async with box.spawn() as s:
         assert s.runtimes == ("bash", "python")
         with pytest.raises(ValueError, match="disabled"):
+            await s.ts("ignored")
+        with pytest.raises(ValueError, match="disabled"):
             await s.js("ignored")
         with pytest.raises(ValueError, match="Unknown"):
             await s.run("other", "ignored")
         assert not s.inspect()["executions"] and not s.instance_id
     await box.close()
-    for protocol, kind in [(1, "js"), (2, "bash"), (1, "other")]:
-        with pytest.raises(ValueError, match="protocol"):
-            execute({"backend": "linux", "kind": kind, "protocol": protocol})
+    cfg = {
+        "backend": "macos" if sys.platform == "darwin" else "linux",
+        "code": "echo ignored",
+        "timeout": 5,
+        "maxOutput": 1024,
+        "commands": [],
+        "trees": {},
+        "live": [],
+        "writable": [],
+        "denyWrite": [],
+    }
+
+    def failure(protocol, kind, **options):
+        frame = dict(cfg, protocol=protocol, kind=kind, **options)
+        r = subprocess.run(
+            [_runner()],
+            check=False,
+            text=True,
+            input=json.dumps(frame) + "\n",
+            capture_output=True,
+            timeout=5,
+        )
+        assert r.returncode and not r.stdout
+        return r.stderr
+
+    for protocol, kind in [(1, "js"), (2, "bash"), (1, "other"), (2, "ts"), (3, "js")]:
+        assert "protocol" in failure(protocol, kind)
+    for name in json.loads((HERE / "env-invalid.json").read_text()):
+        assert "environment" in failure(1, "bash", env={name: "x"})
     monkeypatch.setenv("PATH", str(tmp_path))
-    with pytest.raises(RuntimeError, match="requires node"):
-        execute({"backend": "linux", "kind": "js", "protocol": 2})
+    assert "require node" in failure(2, "js")
+
+
+async def test_explicit_typescript():
+    box = b.Sandbox.create(runtimes=[b.NodeRuntime("ts")])
+    async with box.spawn() as s:
+        assert s.runtimes == ("ts",)
+        result = await s.ts(
+            "const x: number = await Promise.resolve(21); console.log(2*x)"
+        )
+        assert (result.exit_code, result.stdout) == (0, "42\n"), result.stderr
+    await box.close()
 
 
 async def test_js_limits_cancellation_and_failed_writes():
@@ -89,7 +129,15 @@ async def test_js_limits_cancellation_and_failed_writes():
     await box.close()
 
 
-async def test_js_only_tools():
+@pytest.mark.parametrize(
+    ("runtime", "code"),
+    [
+        (b.NodeRuntime(), "console.log(42)"),
+        (b.NodeRuntime("ts"), "const n: number = 42; console.log(n)"),
+    ],
+)
+async def test_node_only_tools(runtime, code):
+    name, args = f"sandbox_{runtime.kind}", {"code": code}
     langchain = pytest.importorskip("best_sandbox.langchain", exc_type=ImportError)
     pi = pytest.importorskip("best_sandbox.piagent", exc_type=ImportError)
     dsh = pytest.importorskip("best_sandbox.dsh", exc_type=ImportError)
@@ -97,26 +145,23 @@ async def test_js_only_tools():
     from pi_agent_core import Agent
 
     def factory():
-        return b.Sandbox.create(runtimes=[b.NodeRuntime()])
+        return b.Sandbox.create(runtimes=[runtime])
 
     server = dsh.create_server(factory)
     async with create_connected_server_and_client_session(server) as client:
-        assert [tool.name for tool in (await client.list_tools()).tools] == [
-            "sandbox_js"
-        ]
-        reply = await client.call_tool("sandbox_js", {"code": "console.log(42)"})
+        assert [tool.name for tool in (await client.list_tools()).tools] == [name]
+        reply = await client.call_tool(name, args)
         assert not reply.isError and reply.structuredContent["stdout"] == "42\n"
     box = factory()
     async with box.spawn() as s:
         with pytest.raises(ValueError, match="disabled"):
             await s.bash("echo 1")
         tools = langchain.SandboxMiddleware(s).tools
-        assert [t.name for t in tools] == ["sandbox_js"]
-        args = {"code": "console.log(42)"}
+        assert [t.name for t in tools] == [name]
         assert json.loads(await tools[0].ainvoke(args))["stdout"] == "42\n"
         agent = Agent()
         with pi.attach_sandbox_tools(agent, s) as tools:
-            assert [t.name for t in agent.state.tools] == ["sandbox_js"]
+            assert [t.name for t in agent.state.tools] == [name]
             assert (await tools[0].execute("one", args)).details["stdout"] == "42\n"
         assert not agent.state.tools
     await box.close()

@@ -2,6 +2,8 @@
 
 import argparse
 import json
+import platform
+import sys
 import tarfile
 import tomllib
 import zipfile
@@ -9,7 +11,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PYTHON = ROOT / "python/src/best_sandbox"
-WORKER = PYTHON / "_runtime/runner.py"
+RUNTIME = ROOT / "runtime"
+RUNNER = "best-sandbox-runner" + (".exe" if sys.platform == "win32" else "")
+ARCH = {"x86_64": "x64", "amd64": "x64", "aarch64": "arm64"}.get(
+    platform.machine().lower(), platform.machine().lower()
+)
+NATIVE = f"package/runtime/{sys.platform}-{ARCH}/{RUNNER}"
 NODE = ROOT / "typescript"
 VERSION = tomllib.loads((ROOT / "python/pyproject.toml").read_text())["project"][
     "version"
@@ -30,16 +37,20 @@ def files(path):
 
 
 def check_python(content, prefix):
-    # Include the helper itself, optional framework modules, and PEP 561 marker.
-    for file in [WORKER, PYTHON / "py.typed", *PYTHON.glob("*.py")]:
+    if prefix + "_runtime/runner.py" in content:
+        raise ValueError("Obsolete Python runner")
+    for file in [PYTHON / "py.typed", *PYTHON.glob("*.py")]:
         key = prefix + file.relative_to(PYTHON).as_posix()
         if content.get(key) != file.read_bytes():
             raise ValueError(f"Missing or stale Python package file {key}")
 
 
 def check_node(content):
-    if content.get("package/runtime/runner.py") != WORKER.read_bytes():
-        raise ValueError("Missing or stale Node runtime helper")
+    if "package/runtime/runner.py" in content or NATIVE not in content:
+        raise ValueError(f"Expected native Node runner {NATIVE}")
+    binary = RUNTIME / "target/release" / RUNNER
+    if content[NATIVE] != binary.read_bytes():
+        raise ValueError("Stale Node runner")
     manifest = json.loads(content["package/package.json"])
     if manifest["name"] != "best-sandbox" or manifest["version"] != VERSION:
         raise ValueError("Unexpected Node package name or version")
@@ -72,14 +83,45 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archives", type=Path, nargs="+")
     args = parser.parse_args()
+    if (
+        tomllib.loads((RUNTIME / "Cargo.toml").read_text())["package"]["version"]
+        != VERSION
+    ):
+        raise ValueError("Runner and SDK versions must match")
     base = f"best_sandbox-{VERSION}"
     for path in args.archives:
-        if path.name == f"{base}-py3-none-any.whl":
-            check_python(files(path), "best_sandbox/")
+        if path.name.startswith(f"{base}-py3-none-") and path.suffix == ".whl":
+            data = files(path)
+            check_python(data, "best_sandbox/")
+            worker = "best_sandbox/_runtime/" + RUNNER
+            if path.name.endswith("-any.whl") or not data.get(worker):
+                raise ValueError("Expected a platform wheel with a native runner")
+            with zipfile.ZipFile(path) as archive:
+                if (
+                    sys.platform != "win32"
+                    and not (archive.getinfo(worker).external_attr >> 16) & 0o111
+                ):
+                    raise ValueError("Runner is not executable")
         elif path.name == f"{base}.tar.gz":
-            check_python(files(path), f"{base}/src/best_sandbox/")
+            data = files(path)
+            check_python(data, f"{base}/src/best_sandbox/")
+            for source in [
+                RUNTIME / "Cargo.toml",
+                RUNTIME / "Cargo.lock",
+                *(RUNTIME / "src").glob("*.rs"),
+            ]:
+                key = f"{base}/_runner/{source.relative_to(RUNTIME).as_posix()}"
+                if data.get(key) != source.read_bytes():
+                    raise ValueError(f"Missing or stale Rust source {key}")
         elif path.name == f"best-sandbox-{VERSION}.tgz":
             check_node(files(path))
+            with tarfile.open(path, "r:gz") as archive:
+                for item in archive:
+                    if (
+                        item.name.endswith("/best-sandbox-runner")
+                        and not item.mode & 0o111
+                    ):
+                        raise ValueError(f"Runner is not executable: {item.name}")
         else:
             parser.error(f"Unexpected archive name or version {path}")
         print(f"Verified {path.name}")

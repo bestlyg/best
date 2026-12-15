@@ -12,7 +12,7 @@
 
 ## 脚本运行时
 
-0.3.0 支持在基础文件开头的顶层指定 `runtimes`。它按顺序决定 SDK 入口和框架工具。默认启用 Bash 与 Python，只接入 [Node.js](./concepts/javascript) 时使用 `runtimes = ["js"]`。列表不能为空，重复或未知名称会报错。
+0.3.0 支持在基础文件开头的顶层指定 `runtimes`。它按顺序决定 SDK 入口和框架工具。Python 端默认为 `["bash", "python"]`，Node 端默认为 `["bash", "ts"]`。显式配置会替换默认列表。只执行 [TypeScript](./concepts/typescript) 时使用 `runtimes = ["ts"]`，只执行 [JavaScript](./concepts/javascript) 时使用 `runtimes = ["js"]`。列表不能为空，重复或未知名称会报错。
 
 ```toml
 runtimes = ["bash", "python", "js"]

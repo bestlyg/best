@@ -1,8 +1,28 @@
 # Runner 协议 {#runner-协议版本-1}
 
-Python 和 TypeScript 的内置后端复用同一份 Python 运行时。一次脚本调用启动一次 Runner，进程退出后由宿主保存会话状态。自定义后端实现的是执行句柄，可以在句柄内把请求转换为其他传输格式。
+Python 和 TypeScript 的内置后端复用同一份 Rust 程序 `best-sandbox-runner`。一次脚本调用启动一次 Runner，进程退出后由宿主保存会话状态。自定义后端实现的是执行句柄，可以在句柄内把请求转换为其他传输格式。
 
 内置运行时接收以换行分隔的 JSON。TypeScript 的 `Frame` 和 `Reply` 描述执行请求和结果。下面列出同步执行的最小示意请求，内置后端还会补充受信的 `backend` 等运行参数。
+
+## 构建和自检
+
+本机 wheel 和 Node 包按平台提供可执行文件。使用源码时，在仓库根目录用 Rust 1.83 以上工具链构建。运行 `--version` 无需启动沙箱。
+
+```sh
+cargo build --release --locked --manifest-path runtime/Cargo.toml
+runtime/target/release/best-sandbox-runner --version
+```
+
+使用 MicroVM、AgentENV、E2B 或 Cube 时，先在目标 Linux 上安装与 SDK 同版本的 Runner，也可从匹配目标架构及系统库版本的构建机复制二进制。下面的命令在 Linux 源码目录中执行。
+
+```sh
+cargo install --path runtime --locked
+command -v best-sandbox-runner
+best-sandbox-runner --version
+command -v bwrap
+```
+
+确保实际执行远程命令的非交互进程也能在 `PATH` 中找到程序。`cargo install` 默认安装在 `$HOME/.cargo/bin`。按需安装 Bash、Python 或 Node.js，使用实时卷时另需 libfuse 2。用[实机探针](../testing#在指定后端运行)确认执行和文件回写。远端不再接收宿主上传的 Python Runner 脚本。
 
 ## 版本与语言
 
@@ -11,8 +31,9 @@ Python 和 TypeScript 的内置后端复用同一份 Python 运行时。一次�
 | 1 | `bash` | `/bin/bash --noprofile --norc -s` |
 | 1 | `python` | Python 3 隔离模式，使用 `-I -B -` |
 | 2 | `js` | `node --no-global-search-paths --input-type=module -` |
+| 3 | `ts` | `node --no-global-search-paths --experimental-strip-types --input-type=module-typescript -` |
 
-JavaScript 单独使用版本 2，防止只认识版本 1 的旧 Runner 将它按 Bash 执行。其他字段和响应格式保持一致。自定义后端应校验版本和语言组合，拒绝所有未知组合。脚本经标准输入传递。解释器由执行端解析，请勿从模型参数中读取命令行或解释器路径。
+JavaScript 和 TypeScript 分别使用版本 2、3，避免旧版 Runner 误用其他解释器。其他字段和响应格式保持一致。自定义后端应校验版本和语言组合，拒绝所有未知组合。脚本经标准输入传递。解释器由执行端解析，请勿从模型参数中读取命令行或解释器路径。
 
 ## 请求帧
 

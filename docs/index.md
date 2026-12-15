@@ -19,7 +19,7 @@ hero:
       link: /playground
 features:
   - title: 会话内连续执行
-    details: Bash 写下的文件可以交给下一条 Python 脚本处理。默认工作区随会话释放，也可以挂载自己的持久卷。
+    details: Bash 写下的文件可以交给下一条 Python 或 TypeScript 脚本处理。默认工作区随会话释放，也可以挂载自己的持久卷。
     link: /concepts/session
     linkText: 理解会话
   - title: 把 API 挂成目录

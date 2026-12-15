@@ -267,7 +267,7 @@ class Sandbox:
         self._active = {}
 
     @property
-    def runtimes(self) -> tuple[Literal["bash", "python", "js"], ...]:
+    def runtimes(self) -> tuple[Literal["bash", "python", "js", "ts"], ...]:
         """Enabled SDK entry points in tool registration order."""
         return self._runtimes
 
@@ -371,7 +371,7 @@ class SandboxSession:
             raise NotImplementedError("Host commands unavailable")
 
     @property
-    def runtimes(self) -> tuple[Literal["bash", "python", "js"], ...]:
+    def runtimes(self) -> tuple[Literal["bash", "python", "js", "ts"], ...]:
         """The immutable runtime list selected by the sandbox owner."""
         return self.owner.runtimes
 
@@ -677,7 +677,7 @@ class SandboxSession:
         handle = await self._start()
         r = await handle.run(
             {
-                "protocol": 2 if kind == "js" else 1,
+                "protocol": {"js": 2, "ts": 3}.get(kind, 1),
                 "env": dict(scope.env),
                 "kind": kind,
                 "code": code,
@@ -704,7 +704,7 @@ class SandboxSession:
 
     async def run(
         self,
-        kind: Literal["bash", "python", "js"],
+        kind: Literal["bash", "python", "js", "ts"],
         code: str,
         *,
         timeout=30,
@@ -778,6 +778,12 @@ class SandboxSession:
     async def python(self, code, *, env: Mapping[str, str] | None = None, **kwargs):
         """Run a fresh Python interpreter. Files persist across commands in this session, interpreter globals do not."""
         return await self.run("python", code, env=env, **kwargs)
+
+    async def ts(
+        self, code: str, *, env: Mapping[str, str] | None = None, **kwargs
+    ) -> SandboxResult:
+        """Run TypeScript as a Node.js ES module with erasable types and no type checking."""
+        return await self.run("ts", code, env=env, **kwargs)
 
     async def js(self, code: str, *, env: Mapping[str, str] | None = None, **kwargs):
         """Run a fresh Node.js ES module. Enable js in Sandbox.create before use."""

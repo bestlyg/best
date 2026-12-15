@@ -22,7 +22,7 @@ def sandbox_tools(
 ) -> list[AgentTool]:
     """Bind the enabled runtime tools to an existing session. Keep it open for the entire agent run."""
 
-    def build(kind: Literal["bash", "python", "js"]) -> AgentTool:
+    def build(kind: Literal["bash", "python", "js", "ts"]) -> AgentTool:
         async def run(tool_call_id, params, cancel_event=None, on_update=None):
             if cancel_event is not None and cancel_event.is_set():
                 raise asyncio.CancelledError
@@ -56,7 +56,10 @@ def sandbox_tools(
                 raise RuntimeError(text)
             return AgentToolResult(content=[TextContent(text=text)], details=details)
 
-        language = "Node.js ES module" if kind == "js" else kind
+        language = {
+            "js": "Node.js ES module",
+            "ts": "TypeScript with erasable types on Node.js",
+        }.get(kind, kind)
         return AgentTool(
             name=f"sandbox_{kind}",
             label=f"Sandbox {kind}",

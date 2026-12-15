@@ -56,7 +56,7 @@ test("DSH refuses malformed arguments and rolls back partial registration", asyn
       bash.execute({ code: 1 }, { signal: new AbortController().signal }),
     );
     assert.deepEqual(session.inspect().executions, {});
-    const registry = new Set(["sandbox_python"]);
+    const registry = new Set(["sandbox_ts"]);
     const ctx = {
       tools: {
         register({ name }) {
@@ -67,7 +67,7 @@ test("DSH refuses malformed arguments and rolls back partial registration", asyn
       },
     };
     assert.throws(() => registerSandboxTools(ctx, session), /duplicate/);
-    assert.deepEqual([...registry], ["sandbox_python"]);
+    assert.deepEqual([...registry], ["sandbox_ts"]);
   } finally {
     await session.close();
     await box.close();

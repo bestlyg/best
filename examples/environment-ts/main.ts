@@ -8,9 +8,9 @@ import {
 
 const source = new MemoryVolume({
   "numbers.txt": "20 22",
-  "sum.py": `import os
-with open(os.environ["INPUT_FILE"]) as data:
-    print(sum(map(int, data.read().split())))
+  "sum.mts": `import { readFile } from "node:fs/promises"
+const raw: string = await readFile(process.env.INPUT_FILE!, "utf8")
+console.log(raw.split(" ").reduce((sum, n) => sum + Number(n), 0))
 `,
 });
 const box = Sandbox.create({
@@ -22,12 +22,17 @@ const box = Sandbox.create({
 try {
   const s = await box.spawn({ env: { LABEL: "session" } });
   try {
-    const run = await s.bash(
-      'set -e\nprintf "%s\\n" "$LABEL"\npython3 input/sum.py\njob_label',
+    const run = await s.ts(
+      `
+      import { execFileSync } from "node:child_process"
+      console.log(process.env.LABEL)
+      await import("./input/sum.mts")
+      process.stdout.write(execFileSync("job_label"))
+    `,
       { env: { LABEL: "once" } },
     );
     if (run.exitCode) throw Error(run.stderr);
-    const after = await s.python('import os; print(os.environ["LABEL"])');
+    const after = await s.ts("console.log(process.env.LABEL)");
     if (after.exitCode) throw Error(after.stderr);
     process.stdout.write(run.stdout + after.stdout);
   } finally {

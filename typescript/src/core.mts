@@ -48,7 +48,7 @@ type Shared<T extends Services> = {
 };
 /** Trusted identity, shared mounts and instrumentation for one isolation key. */
 export type SandboxOptions<T extends Services = Services> = Shared<T> & {
-  /** Ordered SDK entry points. Defaults to Bash and Python. */
+  /** Ordered SDK entry points. Defaults to Bash and TypeScript. */
   runtimes?: readonly (
     RuntimeKind | BashRuntime | PythonRuntime | NodeRuntime
   )[];
@@ -552,9 +552,11 @@ export class SandboxSession<T extends Services = Services> {
     signal.throwIfAborted();
     const { trees: updates, ...result } = await h.run(
       {
-        ...(kind === "js"
-          ? { protocol: 2 as const, kind }
-          : { protocol: 1 as const, kind }),
+        ...(kind === "ts"
+          ? { protocol: 3 as const, kind }
+          : kind === "js"
+            ? { protocol: 2 as const, kind }
+            : { protocol: 1 as const, kind }),
         env: scope.env,
         code,
         timeout,
@@ -662,6 +664,10 @@ export class SandboxSession<T extends Services = Services> {
   /** Run a fresh Python interpreter. Files persist across commands in this session, interpreter globals do not. */
   python(code: string, opts: RunOptions = {}) {
     return this.run("python", code, opts);
+  }
+  /** Execute an ES module using Node's TypeScript type stripping. This does not type-check. */
+  ts(code: string, opts: RunOptions = {}) {
+    return this.run("ts", code, opts);
   }
   /** Run a fresh Node.js ES module. Enable js in Sandbox.create before use. */
   js(code: string, opts: RunOptions = {}) {

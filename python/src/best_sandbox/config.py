@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
 
-from ._runtime.runner import guest_env
+from ._environment import guest_env
 from .runtimes import _runtime_names
 from .volumes import check
 
