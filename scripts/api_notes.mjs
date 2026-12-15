@@ -186,7 +186,7 @@ const sandbox = {
   ],
   logger: ["Logger | None", "当前事件日志接收器。未设置时不写日志。"],
   runtimes:
-    "已启用入口的只读名称列表，决定会话可运行的语言和适配器注册的工具。",
+    "已启用入口的只读名称列表。只限制会话可运行的语言，不会向 Agent 添加工具。",
   create: [
     "Sandbox",
     "从宿主配置创建 Sandbox。配置错误会在建立会话或申请实例之前被拒绝。",
@@ -267,7 +267,7 @@ const session = {
     "Mapping[str, Callable]",
     "当前宿主服务及其处理函数。模型看不到此对象。",
   ],
-  runtimes: "可执行的语言标识，顺序与工具注册顺序一致。",
+  runtimes: "可执行的语言标识，顺序由宿主配置决定。",
   sandboxId: ["str", snapshot.sandboxId],
   instanceId: ["str | None", snapshot.instanceId],
   inspect: [
@@ -275,6 +275,12 @@ const session = {
     "返回此刻的挂载名、实例 ID 和执行状态快照，不包含源码、环境变量或文件内容。",
   ],
   ...group("inspect.return", snapshot),
+  bindRuntime:
+    "为现有工具绑定执行函数，固定会话、语言和资源上限。绑定时不启动计算或注册工具。",
+  "bindRuntime.kind":
+    "宿主从 runtimes 选择一个已启用的入口。禁用的入口在绑定时就会报错。",
+  "bindRuntime.timeout": "每次执行的超时秒数，默认 30 秒，不计排队时间。",
+  "bindRuntime.maxOutputBytes": "单次执行的合计输出上限，默认 65,536 字节。",
   start: "显式打开或复用当前执行句柄。通常由首次脚本调用自动完成。",
   "start.signal": signal,
   listDir: [
@@ -1174,157 +1180,23 @@ Object.assign(common, {
   },
 });
 
-const toolLimits = {
-  timeout: "单次工具调用的执行预算，默认 30 秒。由宿主设置，模型不能修改。",
-  maxOutputBytes:
-    "单次工具调用的合计输出上限，默认 65,536 字节。这个默认值比直接调用会话方法小。",
-};
-const tools = {
-  ...toolLimits,
-  session:
-    "已经打开的会话。按已启用的语言依次创建工具，调用方需保持会话存活至本轮 Agent 结束。",
-  options: "可选的宿主预算。省略时超时为 30 秒，输出上限为 64 KiB。",
-};
-const codeInput = "模型提供的非空白源码字符串，是唯一需要模型填写的参数。";
-const toolFields = (json) =>
-  Object.fromEntries(
-    ["Bash", "Python", "Js", "Ts"].flatMap((kind) => {
-      const name = "sandbox" + kind;
-      return [
-        [
-          name,
-          "仅启用对应语言时注册。执行" +
-            (kind === "Ts"
-              ? " TypeScript 模块"
-              : kind === "Js"
-                ? " Node.js ES 模块"
-                : " " + kind + " 脚本") +
-            "，返回 SandboxResult 的" +
-            (json ? " JSON 文本。" : "字段字典。"),
-        ],
-        [name + ".code", codeInput],
-        [name + ".ctx", "FastMCP 注入的请求上下文，用它取得该进程的私有会话。"],
-      ];
-    }),
-  );
-const langTools = {
-  ...tools,
-  "return.parameters.code": codeInput,
-  ...toolFields(true),
-  return:
-    "按语言返回绑定到会话的 LangChain 工具。模型提交 code，调用结果为含执行状态的 JSON 文本。",
-};
-const piTools = {
-  ...tools,
-  "return.parameters.code": codeInput,
-  return:
-    "按语言返回 Pi 工具。输入只有 code，成功时 content 包含 JSON 文本，details 保存结构化执行结果。",
-};
-const piAttach = {
-  ...tools,
-  agent: "要扩展的 Pi Agent。保留已有工具，注册前会检查同名冲突。",
-};
-const ctx = "当前 DSH 注册作用域，要能访问工具服务。";
-const ctxTools =
-  "只需要 ToolsService 的 register 方法，每次注册会返回对应的卸载函数。";
+const executorCode =
+  "应用从原工具参数中提取的非空脚本文本，例如 bash 的 command。";
+const executorId =
+  "宿主提供的调用编号，在同一个会话中必须唯一。省略时由 SDK 生成。";
 Object.assign(common, {
-  Runner: {
-    value:
-      "框架适配器需要的会话子集。未提供 runtimes 时默认注册 Bash 与 TypeScript。启用 python 或 js 时还须实现相应方法。",
-    ...session,
-  },
-  ToolOptions: toolLimits,
-  parameters: {
-    value: "Pi 工具共用的输入校验模式。只接收 code，不允许模型指定预算或环境。",
-    code: codeInput,
-  },
-  "langchain.sandbox_tools": langTools,
-  "langchain.sandboxTools": langTools,
-  "langchain.SandboxMiddleware": {
-    ...ctor(
-      "SandboxMiddleware",
-      tools,
-      "为当前会话创建一组工具，并在模型请求期间按需补充工作区指引。",
-    ),
-    tools: [
-      "list[BaseTool]",
-      "暴露给 Agent 的工具实例，顺序和名称取决于会话启用的语言。",
-    ],
-    awrapModelCall: [
-      "ModelResponse",
-      "本轮包含沙盒工具时保留原系统消息并追加工作区说明，返回下游模型调用结果。",
-    ],
-    "awrapModelCall.request":
-      "本次模型请求，包含实际开放的工具及可选系统消息。",
-    "awrapModelCall.handler": [
-      "Callable[[ModelRequest], Awaitable[ModelResponse]]",
-      "接收处理后的请求并异步调用后续中间件或模型。",
-    ],
-  },
-  "langchain.sandboxMiddleware": {
-    ...tools,
+  RuntimeExecutor: {
+    code: executorCode,
+    context: "宿主可选的调用上下文，只转发调用编号和取消信号。",
+    "context.callId": executorId,
+    "context.signal": signal,
     return:
-      "绑定工具的 LangChain 中间件。按请求追加工作区指引，原系统消息仍保留，会话由调用方关闭。",
-  },
-  "dsh.create_server": {
-    ...toolLimits,
-    ...toolFields(false),
-    factory:
-      "无参同步工厂。创建服务时调用一次以确定工具列表，进入 stdio 生命周期时才打开会话。",
-    return:
-      "带已注册工具的 FastMCP 服务。进程退出时关闭私有会话和对应的 Sandbox。",
-  },
-  "dsh.plugin_config": {
-    serverName: "服务标识，限 1 到 32 个 ASCII 字母、数字、连字符或下划线。",
-    python:
-      "启动 stdio 子进程的 Python 可执行路径。解释器环境需已安装 DSH 适配所需依赖。",
-    return: "可写入 DSH 插件列表的一条配置，返回时尚未启动进程。",
-    "return.id": "插件实例 ID，由 mcp- 加服务标识组成。",
-    "return.name": "固定为 @deepseek-ai/dsh-mcp-client，指定 MCP 客户端插件。",
-    "return.config": "交给插件的服务启动配置。",
-    ...group("return.config", {
-      serverName: "MCP 服务标识，取自 server_name。",
-      transport: "固定使用 stdio，独立进程通过标准输入输出通信。",
-      command: "启动服务的 Python 解释器路径。",
-      args: "固定为 -m 和 best_sandbox.dsh 两个参数。",
-      failOnStartupError: "固定为 True，服务启动失败时报告插件初始化失败。",
-    }),
-  },
-  "dsh.sandboxTools": {
-    ...tools,
-    "return.parameters.code": codeInput,
-    return:
-      "DSH 工具定义数组。每项只接收 code，执行时沿用框架的信号和调用 ID，返回 JSON 文本。",
-  },
-  "dsh.registerSandboxTools": {
-    ...tools,
-    ctx,
-    "ctx.tools": ctxTools,
-    return: "返回统一卸载函数。若其中一次注册失败，会撤销本次已经完成的注册。",
-    "return.return": "按注册的逆序卸载本批工具，不关闭调用方的会话。",
-  },
-  "dsh.sandboxPlugin": {
-    ...tools,
-    return: "可传给 ctx.plugin 的插件对象。工具随 DSH 插件作用域卸载。",
-    "return.name": "固定插件名 best-sandbox。",
-    "return.inject": "声明对 tools 服务的依赖。",
-    "return.apply": "插件挂载时注册当前会话的工具，清理由 DSH 管理。",
-    "return.apply.ctx": ctx,
-    "return.apply.ctx.tools": ctxTools,
-  },
-  "piagent.sandbox_tools": piTools,
-  "piagent.sandboxTools": piTools,
-  "piagent.attach_sandbox_tools": {
-    ...piAttach,
-    return: [
-      "ContextManager[list[AgentTool]]",
-      "用 with 取得本次注册的工具。退出时仅移除这批工具，保留其他注册。",
-    ],
-  },
-  "piagent.attachSandboxTools": {
-    ...piAttach,
-    return: "返回本次注册对应的卸载函数。Agent 后续新增的其他工具会保留。",
-    "return.return": "移除本次注册的对象，保持会话打开。",
+      "沙箱的完整执行结果。工具自行决定如何处理退出码以及返回给模型的内容。",
+    execute: "异步调用绑定的运行时，返回完整执行结果。工具自行处理非零退出码。",
+    "execute.code": executorCode,
+    "execute.callId": executorId,
+    "execute.cancelEvent":
+      "事件置位时取消排队或执行中的任务。预先置位时不会入队，调用方收到 CancelledError。",
   },
   MissingFile: {
     message:
@@ -1407,9 +1279,11 @@ function canonical(path) {
     .map((name) =>
       name === "__init__"
         ? "constructor"
-        : name === "listdir"
-          ? "listDir"
-          : name.replace(/_([a-z])/g, (_, ch) => ch.toUpperCase()),
+        : name === "__call__"
+          ? "execute"
+          : name === "listdir"
+            ? "listDir"
+            : name.replace(/_([a-z])/g, (_, ch) => ch.toUpperCase()),
     )
     .join(".");
 }

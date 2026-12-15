@@ -17,18 +17,6 @@
     ".": {
       "types": "./dist/index.d.mts",
       "import": "./dist/index.mjs"
-    },
-    "./langchain": {
-      "types": "./dist/langchain.d.mts",
-      "import": "./dist/langchain.mjs"
-    },
-    "./dsh": {
-      "types": "./dist/dsh.d.mts",
-      "import": "./dist/dsh.mjs"
-    },
-    "./piagent": {
-      "types": "./dist/piagent.d.mts",
-      "import": "./dist/piagent.mjs"
     }
   },
   "types": "./dist/index.d.mts",
@@ -50,35 +38,11 @@
     "yauzl": "^3.4.0"
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh-tools": "0.2.2-rc.5",
-    "@earendil-works/pi-agent-core": "^1.10.0",
-    "@earendil-works/pi-schema": "^1.10.0",
-    "@langchain/core": "^1.5.4",
     "e2b": "2.67.1",
-    "zod": "^4.6.7",
-    "langchain": "^1.6.11",
     "opendal": "^0.50.0"
   },
   "peerDependenciesMeta": {
     "e2b": {
-      "optional": true
-    },
-    "@deepseek-ai/dsh-tools": {
-      "optional": true
-    },
-    "@earendil-works/pi-agent-core": {
-      "optional": true
-    },
-    "@earendil-works/pi-schema": {
-      "optional": true
-    },
-    "@langchain/core": {
-      "optional": true
-    },
-    "zod": {
-      "optional": true
-    },
-    "langchain": {
       "optional": true
     },
     "opendal": {
@@ -86,16 +50,9 @@
     }
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "4.1.0",
-    "@deepseek-ai/dsh-tools": "0.2.2-rc.5",
-    "@earendil-works/pi-agent-core": "^1.10.0",
-    "@earendil-works/pi-schema": "^1.10.0",
-    "@langchain/core": "^1.5.4",
     "@types/node": "^22.19.0",
     "e2b": "2.67.1",
-    "langchain": "^1.6.11",
     "typescript": "^5.9.3",
-    "zod": "^4.6.7",
     "opendal": "^0.50.0",
     "@types/yauzl": "^2.10.3"
   },

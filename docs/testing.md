@@ -14,7 +14,7 @@ pnpm run test
 pnpm run examples
 ```
 
-- `uv sync --locked` 按 `uv.lock` 建立根目录的 `.venv`。默认开发组包含本地 Python SDK、云端客户端、三个框架扩展和测试依赖。通过 `uv run` 运行命令，无需手动激活环境。
+- `uv sync --locked` 按 `uv.lock` 建立根目录的 `.venv`。默认开发组包含本地 Python SDK、云端客户端、OpenDAL 和测试依赖。各示例独立声明框架依赖。通过 `uv run` 运行命令，无需手动激活环境。
 - `pnpm install --frozen-lockfile --ignore-scripts` 使用 `pnpm-lock.yaml` 安装根项目和 `typescript/`，示例通过 `workspace:*` 引用本地 SDK。先执行 `pnpm run build`，为跨语言集成测试生成 TypeScript 产物。
 - `uv run --locked pytest -q` 同时运行 Python 单元测试和跨语言集成测试。只跑其中一组时，在命令末尾加上 `python/tests` 或 `integration`。
 - 修改 Python SDK 的依赖时，使用 `uv add --package best-sandbox 包名`。修改 TypeScript SDK 时，使用 `pnpm --filter best-sandbox add 包名`。提交对应清单及锁文件。
@@ -52,10 +52,10 @@ pnpm run typecheck
 | [LangChain 工具](./agents/langchain) | `langchain-tools-py` | `langchain-tools-ts` |
 | [LangChain 中间件](./agents/langchain) | `langchain-middleware-py` | `langchain-middleware-ts` |
 | [DeepSeek Harness](./agents/dsh) | `dsh-py` | `dsh-ts` |
-| [DSH 官方客户端](./agents/dsh) | 服务由客户端启动 | `dsh-mcp-ts` |
+| [DSH 调用 Python](./agents/dsh) | 由调用端启动执行进程 | `dsh-python-ts` |
 | [Pi Agent](./agents/piagent) | `piagent-py` | `piagent-ts` |
 
-TypeScript 示例首次安装依赖后，后续可直接运行 `pnpm start`。使用本地 TypeScript SDK 的项目会在启动前自动编译。`dsh-mcp-ts` 通过 uv 启动 Python 服务，也可以通过 `PYTHON` 指定一个已安装 `best-sandbox[dsh]` 的解释器绝对路径。
+TypeScript 示例首次安装依赖后，后续可直接运行 `pnpm start`。使用本地 TypeScript SDK 的项目会在启动前自动编译。`dsh-python-ts` 会用 uv 启动同仓库的 `dsh-py` 执行进程。
 
 ## 执行矩阵
 

@@ -182,6 +182,18 @@ class SandboxResult(CommandResult):
     call_id: str = ""
 
 
+class RuntimeExecutor(Protocol):
+    """A session-bound callable for an application-owned handler. The host fixes the runtime and limits."""
+
+    async def __call__(
+        self,
+        code: str,
+        *,
+        call_id: str | None = None,
+        cancel_event: asyncio.Event | None = None,
+    ) -> SandboxResult: ...
+
+
 class Observer(Protocol):
     """Receive lifecycle metadata synchronously. Enqueue slow telemetry outside the execution path."""
 
@@ -276,7 +288,7 @@ class Sandbox:
 
     @property
     def runtimes(self) -> tuple[Literal["bash", "python", "js", "ts"], ...]:
-        """Enabled SDK entry points in tool registration order."""
+        """Enabled SDK entry points in host configuration order."""
         return self._runtimes
 
     def _emit(self, op, scope, **fields):
@@ -588,6 +600,55 @@ class SandboxSession:
             r["exitCode"],
             r.get("timedOut", False),
         )
+
+    def bind_runtime(
+        self,
+        kind: Literal["bash", "python", "js", "ts"],
+        *,
+        timeout: float = 30,
+        max_output_bytes: int = 65536,
+    ) -> RuntimeExecutor:
+        """Bind one enabled runtime to a callback without creating tools or changing the agent."""
+        self._ensure()
+        if kind not in self.runtimes:
+            raise ValueError("Unknown or disabled runtime")
+        if not 0 < timeout <= 3600 or not 0 < max_output_bytes <= LIMIT:
+            raise ValueError("Invalid execution limits")
+
+        async def execute(
+            code: str,
+            *,
+            call_id: str | None = None,
+            cancel_event: asyncio.Event | None = None,
+        ) -> SandboxResult:
+            if not isinstance(code, str) or not code.strip():
+                raise ValueError("Expected nonempty code")
+            if cancel_event is not None and cancel_event.is_set():
+                raise asyncio.CancelledError
+            pending = self.run(
+                kind,
+                code,
+                call_id=call_id,
+                timeout=timeout,
+                max_output_bytes=max_output_bytes,
+            )
+            if cancel_event is None:
+                return await pending
+            job = asyncio.create_task(pending)
+            stop = asyncio.create_task(cancel_event.wait())
+            try:
+                done, _ = await asyncio.wait(
+                    (job, stop), return_when=asyncio.FIRST_COMPLETED
+                )
+                if job not in done:
+                    raise asyncio.CancelledError
+                return await job
+            finally:
+                job.cancel()
+                stop.cancel()
+                await asyncio.gather(job, stop, return_exceptions=True)
+
+        return execute
 
     async def run(
         self,

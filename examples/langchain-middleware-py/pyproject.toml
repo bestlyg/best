@@ -2,7 +2,7 @@
 name = "best-sandbox-example-langchain-middleware"
 version = "0.0.0"
 requires-python = ">=3.11"
-dependencies = ["best-sandbox[langchain]"]
+dependencies = ["best-sandbox", "langchain>=1.6,<2", "langchain-core>=1.9.4,<2"]
 
 [tool.uv.sources]
 best-sandbox = { workspace = true }

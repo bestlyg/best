@@ -12,13 +12,13 @@
 
 ## 脚本运行时
 
-0.3.0 支持在基础文件开头的顶层指定 `runtimes`。它按顺序决定 SDK 入口和框架工具。Python 端默认为 `["bash", "python"]`，Node 端默认为 `["bash", "ts"]`。显式配置会替换默认列表。只执行 [TypeScript](./concepts/execution#typescript) 时使用 `runtimes = ["ts"]`，只执行 [JavaScript](./concepts/execution#javascript) 时使用 `runtimes = ["js"]`。列表不能为空，重复或未知名称会报错。
+0.3.0 支持在基础文件开头的顶层指定 `runtimes`。它决定可用的脚本入口，不会修改 Agent 工具列表。Python 端默认为 `["bash", "python"]`，Node 端默认为 `["bash", "ts"]`。显式配置会替换默认列表。只执行 [TypeScript](./concepts/execution#typescript) 时使用 `runtimes = ["ts"]`，只执行 [JavaScript](./concepts/execution#javascript) 时使用 `runtimes = ["js"]`。列表不能为空，重复或未知名称会报错。
 
 ```toml
 runtimes = ["bash", "python", "js"]
 ```
 
-受信应用还可以在 `config.create` 中显式替换列表。模型工具只接受 `code`，不能更改运行时配置。部署时需要为执行端准备相应解释器。
+受信应用还可以在 `config.create` 中显式替换列表。应用将选择好的语言[绑定到现有工具](./harness)，只向模型开放原本的参数。部署时需要为执行端准备相应解释器。
 
 ## 环境变量
 

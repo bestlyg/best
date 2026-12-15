@@ -68,18 +68,6 @@ function contracts(entries, py) {
         mounts: "list[str]",
         executions: "dict[str, str]",
       });
-    fields("dsh.plugin_config", "return.", {
-      id: str,
-      name: str,
-      config: "dict",
-    });
-    fields("dsh.plugin_config", "return.config.", {
-      serverName: str,
-      transport: str,
-      command: str,
-      args: "list[str]",
-      failOnStartupError: "bool",
-    });
   } else {
     fields(
       "MissingFile",
@@ -87,7 +75,6 @@ function contracts(entries, py) {
       { name: str, message: str, "stack?": str, "cause?": "unknown" },
       "属性",
     );
-    fields("parameters", "", { code: str });
     entries.Frame.members.entry.condition = "仅协议 4 必填";
     fields("Dispatch", "frame.", {
       op: '"command" | "volume"',
@@ -108,8 +95,6 @@ function contracts(entries, py) {
       "参数",
     );
     fields("Services", "handler.", { return: "any" }, "返回");
-    for (const lang of ["langchain", "dsh", "piagent"])
-      fields(lang + ".sandboxTools", "return.parameters.", { code: str });
   }
 }
 
@@ -145,17 +130,6 @@ function resolveMembers(entries, py) {
           () => ({ optional: false }),
         );
       if (symbol === "CubeOptions") include("CloudOptions");
-      if (symbol === "Runner")
-        include(
-          "SandboxSession",
-          (name) => ["bash", "ts", "python", "runtimes", "js"].includes(name),
-          (name, m) => ({
-            optional:
-              m.role === "参数"
-                ? m.optional
-                : ["runtimes", "js", "python"].includes(name),
-          }),
-        );
       if (symbol === "SandboxConfig") {
         for (const [key, value] of Object.entries(resolve("SandboxOptions"))) {
           if (!["permissions", "backend", "T"].includes(key))
@@ -263,11 +237,7 @@ function formatType(row, slugs) {
   // Inline return structures have individual rows below. The complete signature
   // is always available in the definition block, including third-party generics.
   if (type.length > 112) {
-    if (type.startsWith('import("langchain").'))
-      type = type.includes(".AgentMiddleware<")
-        ? "AgentMiddleware<…>"
-        : "DynamicStructuredTool<…>[]";
-    else if (type.startsWith("{"))
+    if (type.startsWith("{"))
       type = type.endsWith("[]")
         ? "object[]"
         : type.endsWith("undefined")
@@ -325,10 +295,7 @@ function formatMember(symbol, path, m, root, slugs, py, ids) {
   if (name === "value") name = symbol.split(".").at(-1);
   if (name === "return") name = "返回值";
   if (name.startsWith("return."))
-    name =
-      (root === "list" || symbol.endsWith(".sandboxTools")
-        ? "返回项."
-        : "返回值.") + name.slice(7);
+    name = (root === "list" ? "返回项." : "返回值.") + name.slice(7);
   if (method(m)) name += "()";
   const link =
     '<a class="api-member" id="' +

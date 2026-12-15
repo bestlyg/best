@@ -136,34 +136,13 @@ async def test_js_limits_cancellation_and_failed_writes():
         (b.NodeRuntime("ts"), "const n: number = 42; console.log(n)"),
     ],
 )
-async def test_node_only_tools(runtime, code):
-    name, args = f"sandbox_{runtime.kind}", {"code": code}
-    langchain = pytest.importorskip("best_sandbox.langchain", exc_type=ImportError)
-    pi = pytest.importorskip("best_sandbox.piagent", exc_type=ImportError)
-    dsh = pytest.importorskip("best_sandbox.dsh", exc_type=ImportError)
-    from mcp.shared.memory import create_connected_server_and_client_session
-    from pi_agent_core import Agent
-
-    def factory():
-        return b.Sandbox.create(runtimes=[runtime])
-
-    server = dsh.create_server(factory)
-    async with create_connected_server_and_client_session(server) as client:
-        assert [tool.name for tool in (await client.list_tools()).tools] == [name]
-        reply = await client.call_tool(name, args)
-        assert not reply.isError and reply.structuredContent["stdout"] == "42\n"
-    box = factory()
+async def test_node_only_executor(runtime, code):
+    box = b.Sandbox.create(runtimes=[runtime])
     async with box.spawn() as s:
         with pytest.raises(ValueError, match="disabled"):
-            await s.bash("echo 1")
-        tools = langchain.SandboxMiddleware(s).tools
-        assert [t.name for t in tools] == [name]
-        assert json.loads(await tools[0].ainvoke(args))["stdout"] == "42\n"
-        agent = Agent()
-        with pi.attach_sandbox_tools(agent, s) as tools:
-            assert [t.name for t in agent.state.tools] == [name]
-            assert (await tools[0].execute("one", args)).details["stdout"] == "42\n"
-        assert not agent.state.tools
+            s.bind_runtime("bash")
+        run = s.bind_runtime(runtime.kind)
+        assert (await run(code)).stdout == "42\n"
     await box.close()
 
 

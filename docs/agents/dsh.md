@@ -1,87 +1,46 @@
-# DeepSeek Harness 接入
+# DeepSeek Harness 工具接入
 
-在 Node 宿主里使用自定义命令、业务挂载或插件作用域时，选择 TypeScript 插件。需要由 Python 管理执行环境时，使用 DSH 的 MCP 客户端连接独立服务。两条路径可以在不同任务中使用，各自维护会话。
+保留 DSH 中原有的 `bash` 名称和 `command` 参数，在工具的 `execute` 里调用沙箱。应用决定工具是否对模型可见，也负责审批和结果渲染。以下两种方式都不会通过 MCP 自动发现工具。
 
-| 项目 | TypeScript 插件 | Python MCP |
-|---|---|---|
-| 工具名示例 | `sandbox_ts` | `mcp__best__sandbox_python` |
-| 谁打开会话 | 应用在加载插件前打开 | 服务在生命周期开始时打开 |
-| 数据如何共享 | 同一个 Session 对象 | 同一个 stdio 服务进程 |
-| 结果的退出码 | JSON 中的 `exitCode` | Python 结构化结果中的 `exit_code` |
+## TypeScript 进程内执行
 
-## TypeScript 插件
-
-针对 `@deepseek-ai/dsh-tools@0.2.2-rc.5`。在已有的作用域中调用 `const plugin = ctx.plugin(sandboxPlugin(session))`，等待 `await plugin` 完成装载，结束时用 `await plugin.dispose()` 移除该插件的工具。DSH 的工具服务负责在插件卸载时撤销注册。已有插件也可以调用 `registerSandboxTools(ctx, session)` 获取手动释放函数。也可以用 `sandboxTools(session)` 获得所有已启用的 `defineTool` 定义并按名称选择。DSH 提供的调用 ID 和取消信号会传给 Session。
+在已有工具定义中，将原先负责启动命令的函数替换为 `session.bindRuntime("bash", { timeout: 10 })`，把 `exec.callId` 和 `exec.signal` 从框架传给它。多次请求共用同一个工具对象时，可用 Node 的 `AsyncLocalStorage` 将执行函数限定在本次请求内。工具执行时使用同一会话的卷、环境和权限。会话结束前等待所有调用完成。
 
 ```sh
 pnpm add best-sandbox @deepseek-ai/dsh-tools@0.2.2-rc.5
-# 独立示例还会创建自己的插件容器与系统提示服务
-pnpm add @deepseek-ai/cordis@4.1.0 @deepseek-ai/dsh-system-prompt@0.2.2-rc.5 @deepseek-ai/dsh-llm@0.2.2-rc.5
 ```
+
+示例在空的 Cordis 上下文中离线运行，应用初始化时只定义一个 `bash` 工具。已有同名工具的应用只需修改原实现，不要再调用 `ctx.tools.register`。如果内置工具不开放执行器配置，先在框架的工具装配处替换原实现。创建会话本身不会接管它。
 
 <<< ../../examples/dsh-ts/main.ts{ts}
 
-示例直接调用注册表中的工具以检查参数和工作区。在真实部署中交给 DSH 执行器调度，以保留宿主的审批、权限和日志流程。
+示例在创建沙箱之前就已完成工具注册。缺少执行上下文时，调用会失败。绑定后通过 `ctx.tools.executable("bash")` 发起两次真实调用，检查工具清单、调用 ID 和工作区文件。`definitions()` 在绑定前后保持一致，始终只有应用声明的 `bash`。
 
-## Python MCP 服务
+## 私有 Python 进程
 
-```sh
-uv add 'best-sandbox[dsh]'
-uv run python -m best_sandbox.dsh
-```
+如果必须用 Python SDK，DSH 的 `bash` 也可以调用应用私有的 Python 子进程。进程不向模型声明任何工具。示例在创建沙箱之前就已完成工具注册。缺少执行上下文时，调用会失败。绑定后通过标准输入输出传输每行一条 JSON 消息，适合验证同一台机器上的跨语言调用。
 
-用 `uv run python -m best_sandbox.dsh --plugin-config` 可生成包含当前解释器绝对路径的 DSH 插件配置，或者在 Python 中调用 `plugin_config(server_name="best")` 获取同样的字典。
-
-`uv run python -m best_sandbox.dsh` 启动标准输入输出服务，等待客户端握手。带 `--plugin-config` 时只打印配置。接入 DSH 时由其自动启动进程，可在插件列表中加入下面的配置。替换为安装了该扩展的解释器绝对路径。
-
-```yaml
-- id: mcp-best
-  name: '@deepseek-ai/dsh-mcp-client'
-  config:
-    serverName: best
-    transport: stdio
-    command: /absolute/path/to/.venv/bin/python
-    args: ['-m', 'best_sandbox.dsh']
-    failOnStartupError: true
-```
-
-DSH 会发现 `mcp__best__sandbox_bash` 和 `mcp__best__sandbox_python`。同一个服务进程的调用会共享工作区，断开并重启后得到新的工作区。每个独立授权范围使用自己的进程。若需定制挂载和权限，在自己的启动模块里用 `create_server(factory=...)` 提供返回新 Sandbox 的工厂，再调用 `.run(transport="stdio")`。请把服务日志写到 stderr，保留 stdout 用于协议。
-
-以下两种客户端都会自行启动并关闭服务。Node 示例还需要 `pnpm add @deepseek-ai/dsh-mcp-client@0.2.2-rc.5` 和上面的插件容器依赖。仓库内的客户端默认用 uv 在隔离环境中加载本地 Python SDK。可设置环境变量 `PYTHON` 指定已经安装 `best-sandbox[dsh]` 的解释器。
+1. TypeScript 应用用 uv 启动一次 `examples/dsh-py/main.py --stdio`，一个进程对应一个会话。
+2. DSH 工具从已验证的参数取出 `command`，从执行上下文取出 `callId`，向子进程写入这两个字段。
+3. Python 只执行绑定好的 Bash，返回包含 `call_id`、`exit_code`、`stdout` 和 `stderr` 的执行结果。应用核对调用 ID，按原协议返回输出。
+4. 关闭输入后，会话和沙箱依次释放。示例每次只接受一个请求。取消时会终止整个示例进程，后续任务应重新建立进程。需要逐次取消或并发调用时建议使用上方的进程内方式。
 
 ::: code-group
-<<< ../../examples/dsh-py/main.py{python} [MCP Python 客户端]
+<<< ../../examples/dsh-py/main.py{python} [Python 执行端]
 
-<<< ../../examples/dsh-mcp-ts/main.ts{ts} [DSH 官方客户端]
+<<< ../../examples/dsh-python-ts/main.ts{ts} [TypeScript 调用端]
 :::
 
-## 自定义服务实例
+这是示例应用的私有通信约定。标准输出只传递结果，日志写入标准错误。生产环境应限制请求长度、验证消息、处理异常退出，并按授权范围隔离进程。
 
-默认服务使用 `Sandbox.create`。在本地 0.3.0 中，`create_server` 调用一次 `factory` 以确定工具列表，进入服务生命周期后才打开会话。在下面的工厂中给 `Sandbox.create` 加上 `runtimes=["bash", "python", "js"]`，DSH 即可发现 `mcp__best__sandbox_js`。TypeScript 插件会按会话的相同配置注册 `sandbox_js`。两种接法均需在实际执行环境中准备 [Node.js](../concepts/execution#选择运行环境)。要挂载一份只读输入，可把下面的文件保存为 `report_server.py`，将客户端的 `args` 改为这个文件的绝对路径。由 DSH 启动它，工具命名空间仍由 `serverName` 决定。
+## 在本地验证
 
-```python
-from best_sandbox import MemoryVolume, Sandbox, local_backend
-from best_sandbox.dsh import create_server
+完成[示例环境准备](../testing#单独启动示例)后，从仓库根目录执行。最后一项依赖同一仓库中的 `dsh-py`，会自动启动 Python 子进程。
 
-def make_box():
-    return Sandbox.create(
-        backend=local_backend(volume_mode="sync"),
-        mounts={"/input": MemoryVolume({"value": "21"})},
-    )
-
-create_server(factory=make_box, timeout=10, max_output_bytes=8192).run(transport="stdio")
+```sh
+(cd examples/dsh-ts && pnpm start)
+(cd examples/dsh-py && uv run --locked main.py)
+(cd examples/dsh-python-ts && pnpm start)
 ```
 
-## 验证与排错
-
-按[示例启动说明](../testing#单独启动示例)准备依赖，然后进入相应目录。三个示例都在本地执行，预期均得到 `42`。
-
-| 目录 | 启动命令 | 检查内容 |
-|---|---|---|
-| `examples/dsh-ts` | `pnpm start` | 插件装载、调用 ID 和卸载 |
-| `examples/dsh-py` | `uv run --locked main.py` | Python MCP 客户端与服务端 |
-| `examples/dsh-mcp-ts` | `pnpm start` | 官方客户端到 Python 服务的完整调用 |
-
-- 插件找不到 `tools` 时，检查当前上下文是否已经加载工具服务。手动注册中途失败时，`registerSandboxTools` 会撤销本次已完成的注册。
-- MCP 启动后没有工具时，先核对 `--plugin-config` 输出的解释器是否安装了 `dsh` 扩展，再检查工具名前缀。不要向 stdout 打印调试信息。
-- 切换用户时停止旧服务，避免复用上一个用户的工作区。若要保留已授权成果，在关闭前由宿主[导出归档](../concepts/archive)。
+预期依次输出 `DSH 42`、`DSH Python 42` 和 `DSH → Python 42`。迁移时移除原先 SDK 提供的 DSH 注册插件和 MCP 客户端配置，避免模型仍看到额外的命名空间工具。

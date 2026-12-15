@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:Logger -->
 
-类 · `from best_sandbox import Logger` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L191)
+类 · `from best_sandbox import Logger` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L203)
 
 ## `info`
 

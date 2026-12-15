@@ -22,10 +22,11 @@ import ApiLookup from '../.vitepress/theme/ApiLookup.vue'
 - [SpawnOptions](./typescript/spawnoptions) 指定单个会话的资源与身份
 - [SandboxSession](./typescript/sandboxsession) 运行脚本、操作文件与取消调用
 - [SandboxResult](./typescript/sandboxresult) 读取输出、退出码和超时状态
+- [RuntimeExecutor](./typescript/runtimeexecutor) 将已有工具的执行逻辑交给会话
 
 ### 脚本运行时
 
-`Sandbox.create` 的 `runtimes` 选项接受内置对象或字符串标识。列表至少包含一项，每种语言只能出现一次。`box.runtimes` 和 `session.runtimes` 以只读形式给出选定的名称。`run` 会在入队前拒绝未启用的运行时，框架工具按同一份列表注册。实际的解释器由执行端提供。
+`Sandbox.create` 的 `runtimes` 选项接受内置对象或字符串标识。列表至少包含一项，每种语言只能出现一次。`box.runtimes` 和 `session.runtimes` 以只读形式给出选定的名称。`run` 会在入队前拒绝未启用的运行时。应用自行决定哪些工具使用[沙箱执行函数](../harness)。实际的解释器由执行端提供。
 
 - [BashRuntime](./typescript/bashruntime) 选择非交互式 Bash
 - [PythonRuntime](./typescript/pythonruntime) 选择隔离模式的 Python
@@ -104,28 +105,6 @@ import ApiLookup from '../.vitepress/theme/ApiLookup.vue'
 - [CubeSandboxBackend](./typescript/cubesandboxbackend) 连接 Cube 服务
 - [CustomBackend](./typescript/custombackend) 包装自定义执行工厂
 
-### LangChain
-
-依赖安装和 Agent 示例见 [LangChain 指南](../agents/langchain)。三个框架均使用 [Runner](./typescript/runner) 与 [ToolOptions](./typescript/tooloptions)。
-
-- [langchain.sandboxMiddleware](./typescript/langchain-sandboxmiddleware) 创建会话中间件
-- [langchain.sandboxTools](./typescript/langchain-sandboxtools) 生成 LangChain 工具
-
-### DeepSeek Harness
-
-依赖版本和上下文初始化见 [DSH 指南](../agents/dsh)。
-
-- [dsh.sandboxPlugin](./typescript/dsh-sandboxplugin) 创建 DSH 插件
-- [dsh.registerSandboxTools](./typescript/dsh-registersandboxtools) 注册工具并获取卸载函数
-- [dsh.sandboxTools](./typescript/dsh-sandboxtools) 生成 DSH 工具
-
-### Pi Agent
-
-安装与卸载示例见 [Pi Agent 指南](../agents/piagent)。
-
-- [piagent.attachSandboxTools](./typescript/piagent-attachsandboxtools) 临时挂载会话工具
-- [piagent.sandboxTools](./typescript/piagent-sandboxtools) 生成 Pi Agent 工具
-
 ### 签名依赖
 
 以下声明用于读懂上面的参数、继承关系和返回值。它们没有独立的 npm 导出路径，业务代码可以通过公开类型或 `Parameters`、`ConstructorParameters` 推导。
@@ -135,9 +114,6 @@ import ApiLookup from '../.vitepress/theme/ApiLookup.vue'
 - [Table](./typescript/table) TOML 配置表
 - [Local](./typescript/local) 本机后端的共享实现
 - [CubeOptions](./typescript/cubeoptions) Cube 的连接选项
-- [Runner](./typescript/runner) 框架工具使用的执行接口
-- [ToolOptions](./typescript/tooloptions) 框架工具的执行预算
-- [parameters](./typescript/parameters) Pi 工具参数结构
 
 ## 安装与用法
 
@@ -157,7 +133,7 @@ try {
 } finally { await box.close() }
 ```
 
-本页按 npm 包的 `exports` 整理根入口与三个框架子路径。定义取自编译产物 `.d.mts`，保留泛型、公开成员和原始 JSDoc。代码中的 `declare` 描述类型契约。部分签名使用包内的[辅助声明](#签名依赖)，这些名称无法从公开入口导入。
+本页按 npm 包的 `exports` 整理根入口。定义取自编译产物 `.d.mts`，保留泛型、公开成员和原始 JSDoc。代码中的 `declare` 描述类型契约。部分签名使用包内的[辅助声明](#签名依赖)，这些名称无法从公开入口导入。
 
 从索引选择对象后，可点击成员名直达该字段或参数，例如 [会话级环境变量](./typescript/spawnoptions#spawnoptions-env)、[运行时标识](./typescript/runtimekind)、[结果的退出码](./typescript/sandboxresult#sandboxresult-exitcode) 和 [云命令的超时](./typescript/cloudvm#cloudvm-commands-run-opts-timeoutms)。点击类型名可以打开对应的独立页面。
 

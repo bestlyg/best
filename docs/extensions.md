@@ -30,4 +30,4 @@ Observer 收到结构化对象，Logger 收到同一事件的 JSON 文本。对�
 
 ## 自定义 Backend
 
-当业务需要接入现有的计算平台时，先实现[执行句柄](./backend/custom)，再根据[运行协议](./concepts/protocol)处理文件树和回调。若只是希望让某个框架发现沙箱工具，参见[框架接入](./harness)。
+当业务需要接入现有的计算平台时，先实现[执行句柄](./backend/custom)，再根据[运行协议](./concepts/protocol)处理文件树和回调。若希望已有工具把命令交给沙箱执行，参见[框架接入](./harness)。

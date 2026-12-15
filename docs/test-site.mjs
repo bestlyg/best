@@ -207,14 +207,14 @@ try {
       "python/sandboxsession#sandboxsession-python-timeout",
       "python/command#command-handler-args",
       "python/cubesandboxbackend#cubesandboxbackend-init-api-key",
-      "python/dsh-plugin-config#dsh-plugin-config-return-config-command",
+      "python/runtimeexecutor#runtimeexecutor-call-cancel-event",
       "typescript/sandboxresult#sandboxresult-exitcode",
       "typescript/sandboxoptions#sandboxoptions-env",
       "typescript/sandboxsession#sandboxsession-call-k",
       "typescript/frame#frame-kind",
       "typescript/cloudvm#cloudvm-commands-run-opts-timeoutms",
-      "typescript/runner#runner-js",
-      "typescript/dsh-sandboxplugin#dsh-sandboxplugin-return-apply-ctx-tools",
+      "typescript/runtimeexecutor#runtimeexecutor-context-signal",
+      "typescript/sandboxsession#sandboxsession-bindruntime-maxoutputbytes",
     ])
       assert.ok(apiMembers.has("api/" + member), "missing member " + member);
     for (const { path, href } of links) {
@@ -267,7 +267,7 @@ try {
       ["Pi Agent", "agents/piagent"],
       ["SandboxStorage", "concepts/storage"],
       ["环境变量", "concepts/environment"],
-      ["attachSandboxTools", "api/typescript/piagent-attachsandboxtools"],
+      ["RuntimeExecutor", "api/typescript/runtimeexecutor"],
       ["temporary_workspace", "api/python/temporary-workspace"],
       ["执行脚本", "concepts/execution"],
       ["取消调用", "concepts/cancellation"],
@@ -318,6 +318,14 @@ try {
       const lookup = page.getByRole("searchbox", {
         name: "搜索符号、方法或字段",
       });
+      const method = language === "python" ? "bind_runtime" : "bindRuntime";
+      await lookup.fill(method);
+      const firstMatch = page.locator(".api-lookup .results a").first();
+      await page
+        .locator('.api-lookup .results a[href*="sandboxsession-bind"]')
+        .first()
+        .waitFor();
+      assert.equal(await firstMatch.textContent(), "SandboxSession." + method);
       await lookup.fill(term);
       await page.locator(".api-lookup .results a").first().click();
       await page.waitForURL(detail);

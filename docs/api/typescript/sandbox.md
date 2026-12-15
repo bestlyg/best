@@ -13,7 +13,7 @@ pageClass: api-reference api-detail
 
 <!-- api:Sandbox -->
 
-类 · `import { Sandbox } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L86)
+类 · `import { Sandbox } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L92)
 
 **方法索引**　[`create`](#sandbox-create) · [`spawn`](#sandbox-spawn) · [`list`](#sandbox-list) · [`get`](#sandbox-get) · [`close`](#sandbox-close)
 
@@ -25,7 +25,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandbox-identity" data-path="identity" href="#sandbox-identity"><code>identity</code></a><br><code class="api-type">Required&lt;<a href="./sandboxidentity.html">SandboxIdentity</a>&gt;</code><br><small>只读 · 属性</small> | 此对象持有的规范化身份。所有子会话共用同一个隔离键和版本。 |
 | <a class="api-member" id="sandbox-env" data-path="env" href="#sandbox-env"><code>env</code></a><br><code class="api-type">Readonly&lt;Record&lt;string, string&gt;&gt;</code><br><small>只读 · 属性</small> | 只读的默认环境。子会话可按键覆盖，宿主进程环境不会自动复制。 |
 | <a class="api-member" id="sandbox-backend" data-path="backend" href="#sandbox-backend"><code>backend</code></a><br><code class="api-type"><a href="./sandboxbackend.html">SandboxBackend</a></code><br><small>只读 · 属性</small> | 当前选择的计算后端。关闭 Sandbox 时会释放它保留的资源。 |
-| <a class="api-member" id="sandbox-runtimes" data-path="runtimes" href="#sandbox-runtimes"><code>runtimes</code></a><br><code class="api-type">readonly <a href="./runtimekind.html">RuntimeKind</a>&#91;&#93;</code><br><small>只读 · 属性</small> | 已启用入口的只读名称列表，决定会话可运行的语言和适配器注册的工具。 |
+| <a class="api-member" id="sandbox-runtimes" data-path="runtimes" href="#sandbox-runtimes"><code>runtimes</code></a><br><code class="api-type">readonly <a href="./runtimekind.html">RuntimeKind</a>&#91;&#93;</code><br><small>只读 · 属性</small> | 已启用入口的只读名称列表。只限制会话可运行的语言，不会向 Agent 添加工具。 |
 | <a class="api-member" id="sandbox-symbol-asyncdispose" data-path="&#91;Symbol.asyncDispose&#93;" href="#sandbox-symbol-asyncdispose"><code>&#91;Symbol.<wbr>asyncDispose&#93;()</code></a><br><code class="api-type">Promise&lt;void&gt;</code><br><small>方法返回</small> | 在 await using 作用域结束时自动调用 close，先释放子会话。 |
 
 ## `create`

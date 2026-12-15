@@ -57,10 +57,11 @@ const matches = computed(() => {
           label,
           href: url(slug, id),
           score:
-            normalize(label) === term ||
-            normalize(path.split(".").at(-1)!) === term
+            normalize(label) === term || normalize(path) === term
               ? 1
-              : 3,
+              : normalize(path.split(".").at(-1)!) === term
+                ? 2
+                : 3,
         });
     }
   }

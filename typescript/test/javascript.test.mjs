@@ -3,10 +3,6 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import * as b from "best-sandbox";
-import { sandboxMiddleware } from "best-sandbox/langchain";
-import { sandboxTools as pi } from "best-sandbox/piagent";
-import { sandboxTools as dsh, registerSandboxTools } from "best-sandbox/dsh";
-
 const fixture = (name) =>
   fileURLToPath(new URL("../../contracts/" + name, import.meta.url));
 
@@ -129,45 +125,13 @@ test("Node failures skip write-back and respect limits and cancellation", async 
   }
 });
 
-test("only enabled tools register with LangChain, Pi and DSH", async () => {
+test("only enabled runtimes can be bound", async () => {
   const box = b.Sandbox.create({ runtimes: ["js"] });
   const s = await box.spawn();
   try {
     await assert.rejects(s.python("print(0)"), /disabled/);
-    const tools = sandboxMiddleware(s).tools;
-    for (const list of [tools, pi(s), dsh(s)]) {
-      assert.deepEqual(
-        list.map((t) => t.name),
-        ["sandbox_js"],
-      );
-    }
-    const args = { code: "console.log(42)" };
-    assert.equal(JSON.parse(await tools[0].invoke(args)).stdout, "42\n");
-    assert.equal((await pi(s)[0].execute("pi", args)).details.stdout, "42\n");
-    assert.equal(
-      JSON.parse(
-        await dsh(s)[0].execute(args, {
-          signal: new AbortController().signal,
-          callId: "dsh",
-        }),
-      ).stdout,
-      "42\n",
-    );
-    const names = new Set();
-    const dispose = registerSandboxTools(
-      {
-        tools: {
-          register({ name }) {
-            names.add(name);
-            return () => names.delete(name);
-          },
-        },
-      },
-      s,
-    );
-    assert.deepEqual([...names], ["sandbox_js"]);
-    dispose();
-    assert.equal(names.size, 0);
+    assert.throws(() => s.bindRuntime("bash"), /disabled/);
+    assert.equal((await s.bindRuntime("js")("console.log(42)")).stdout, "42\n");
   } finally {
     await s.close();
     await box.close();
@@ -197,31 +161,18 @@ test(
   },
 );
 
-test("default Node tools and configuration execute TypeScript without Python", async () => {
+test("default Node runtime bindings and configuration execute TypeScript without Python", async () => {
   const cfg = await b.SandboxConfig.fromFile(fixture("base.toml"));
   const box = await cfg.create();
   const session = await box.spawn();
   try {
     assert.deepEqual(session.runtimes, ["bash", "ts"]);
-    for (const list of [
-      sandboxMiddleware(session).tools,
-      pi(session),
-      dsh(session),
-    ])
-      assert.deepEqual(
-        list.map((t) => t.name),
-        ["sandbox_bash", "sandbox_ts"],
-      );
     const code =
       "type User = { n: number }; const user: User = await Promise.resolve({n:21}); console.log(user.n*2)";
     const r = await session.ts(code);
     assert.equal(r.exitCode, 0, r.stderr);
     assert.equal(r.stdout, "42\n");
-    assert.equal(
-      JSON.parse(await sandboxMiddleware(session).tools[1].invoke({ code }))
-        .stdout,
-      r.stdout,
-    );
+    assert.equal((await session.bindRuntime("ts")(code)).stdout, r.stdout);
   } finally {
     await session.close();
     await box.close();

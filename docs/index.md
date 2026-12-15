@@ -31,7 +31,7 @@ features:
     link: /backends
     linkText: 比较后端
   - title: 接入 Agent 框架
-    details: 为 LangChain 注册中间件，向 DeepSeek Harness 添加插件，或为 Pi Agent 临时挂载沙箱工具。
+    details: 保留 LangChain、DeepSeek Harness 和 Pi Agent 里的工具名与参数，把现有 bash 命令交给沙箱执行。
     link: /harness
     linkText: 选择框架
 ---

@@ -1,103 +1,101 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Sandbox } from "best-sandbox";
-import { sandboxTools as langchain } from "best-sandbox/langchain";
-import { sandboxTools as pi } from "best-sandbox/piagent";
-import { registerSandboxTools, sandboxTools as dsh } from "best-sandbox/dsh";
 
-test("LangChain validates input, applies host limits and respects session closure", async () => {
+test("the application keeps its own names, arguments and return shape", async () => {
   const box = Sandbox.create();
   const session = await box.spawn();
-  const [bash] = langchain(session, { timeout: 0.2 });
+  const run = session.bindRuntime("bash");
+  const tools = {
+    bash: async ({ command }) => (await run(command)).stdout.trim(),
+    lookup: String,
+  };
   try {
-    await assert.rejects(bash.invoke({ code: "echo ignored", timeout: 60 }));
+    assert.equal(session.instanceId, undefined);
     assert.deepEqual(session.inspect().executions, {});
-    const result = JSON.parse(await bash.invoke({ code: "sleep 5" }));
-    assert.equal(result.exitCode, 124);
-    assert.equal(result.timedOut, true);
+    await tools.bash({ command: "echo 21 > workspace/n" });
+    assert.equal(
+      await tools.bash({ command: "echo $((2 * $(cat workspace/n)))" }),
+      "42",
+    );
+    assert.equal(await session.readFile("/workspace/n"), "21\n");
+    assert.deepEqual(Object.keys(tools), ["bash", "lookup"]);
+    assert.equal(tools.lookup, String);
   } finally {
     await session.close();
     await box.close();
   }
-  await assert.rejects(bash.invoke({ code: "echo after-close" }), /closed/i);
+  await assert.rejects(run("echo after-close"), /closed/i);
+  assert.throws(() => session.bindRuntime("bash"), /closed/i);
 });
 
-test("Pi forwards call IDs, abort and error status", async () => {
+test("callbacks capture budgets and ignore extra model fields", async () => {
   const box = Sandbox.create();
   const session = await box.spawn();
   try {
-    const [bash] = pi(session);
-    const failed = await bash.execute("failed", { code: "exit 7" });
-    assert.equal(failed.isError, true);
-    assert.equal(failed.details.exitCode, 7);
+    assert.throws(() => session.bindRuntime("bash", { timeout: 0 }));
+    const limits = { timeout: 0.2 };
+    const run = session.bindRuntime("bash", limits);
+    limits.timeout = 60;
+    for (const code of [" ", null, { command: "echo ignored" }])
+      await assert.rejects(run(code), /nonempty/);
+    assert.deepEqual(session.inspect().executions, {});
+    const timed = await run("sleep 5", { timeout: 60 });
+    assert.equal(timed.exitCode, 124);
+    assert.equal(timed.timedOut, true);
+    const small = session.bindRuntime("bash", { maxOutputBytes: 3 });
+    assert.ok((await small("printf abcdef", { maxOutputBytes: 999 })).exitCode);
+    assert.equal(
+      (await run('echo "$EXTRA"', { env: { EXTRA: "leak" } })).stdout,
+      "\n",
+    );
+  } finally {
+    await session.close();
+    await box.close();
+  }
+});
+
+test("callbacks forward IDs, cancellation and failures", async () => {
+  const box = Sandbox.create();
+  const session = await box.spawn();
+  try {
+    const run = session.bindRuntime("bash");
+    const failed = await run("exit 7", { callId: "failed" });
+    assert.equal(failed.callId, "failed");
+    assert.equal(failed.exitCode, 7);
     const ac = new AbortController();
-    const pending = bash.execute("stop", { code: "sleep 10" }, ac.signal);
+    const pending = run("sleep 10", { callId: "stop", signal: ac.signal });
     ac.abort();
     await assert.rejects(pending, { name: "AbortError" });
     assert.equal(session.inspect().executions.stop, "cancelled");
+    await assert.rejects(
+      run("echo ignored", { callId: "skip", signal: ac.signal }),
+      { name: "AbortError" },
+    );
+    assert.equal(session.inspect().executions.skip, undefined);
+    assert.equal((await run("echo ready")).stdout.trim(), "ready");
+  } finally {
+    await session.close();
+    await box.close();
+  }
+});
+
+test("bindings never cross session boundaries", async () => {
+  const box = Sandbox.create();
+  const a = await box.spawn(),
+    b = await box.spawn();
+  try {
+    const left = a.bindRuntime("bash"),
+      right = b.bindRuntime("bash");
+    await left("echo private > workspace/value", { callId: "same" });
     assert.equal(
-      (
-        await bash.execute("again", { code: "echo ready" })
-      ).details.stdout.trim(),
-      "ready",
+      (await right("test ! -e workspace/value", { callId: "same" })).exitCode,
+      0,
     );
+    assert.equal(await a.readFile("/workspace/value"), "private\n");
   } finally {
-    await session.close();
-    await box.close();
-  }
-});
-
-test("DSH refuses malformed arguments and rolls back partial registration", async () => {
-  const box = Sandbox.create();
-  const session = await box.spawn();
-  try {
-    const [bash] = dsh(session);
-    await assert.rejects(async () =>
-      bash.execute({ code: 1 }, { signal: new AbortController().signal }),
-    );
-    assert.deepEqual(session.inspect().executions, {});
-    const registry = new Set(["sandbox_ts"]);
-    const ctx = {
-      tools: {
-        register({ name }) {
-          if (registry.has(name)) throw Error("duplicate");
-          registry.add(name);
-          return () => registry.delete(name);
-        },
-      },
-    };
-    assert.throws(() => registerSandboxTools(ctx, session), /duplicate/);
-    assert.deepEqual([...registry], ["sandbox_ts"]);
-  } finally {
-    await session.close();
-    await box.close();
-  }
-});
-
-test("Pi attachment leaves unrelated tools on the scoped agent", async () => {
-  const { attachSandboxTools } = await import("best-sandbox/piagent");
-  const { Agent } = await import("@earendil-works/pi-agent-core");
-  const box = Sandbox.create();
-  const session = await box.spawn();
-  try {
-    const original = { ...pi(session)[0], name: "existing" };
-    const agent = new Agent({
-      initialState: { tools: [original] },
-      streamFn: () => {
-        throw Error("offline");
-      },
-    });
-    const detach = attachSandboxTools(agent, session);
-    assert.equal(agent.state.tools.length, 3);
-    assert.throws(
-      () => attachSandboxTools(agent, session),
-      /already registered/,
-    );
-    detach();
-    detach();
-    assert.deepEqual(agent.state.tools, [original]);
-  } finally {
-    await session.close();
+    await a.close();
+    await b.close();
     await box.close();
   }
 });

@@ -6,9 +6,9 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("./examples/", import.meta.url));
 const expected = {
-  "dsh-py": "DSH MCP 42",
+  "dsh-py": "DSH Python 42",
   "dsh-ts": "DSH 42",
-  "dsh-mcp-ts": "DSH → Python 42",
+  "dsh-python-ts": "DSH → Python 42",
   environment: "once\n42\nonce\nsession",
   javascript: "30",
   "langchain-middleware": "LangChain middleware 42",

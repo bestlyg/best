@@ -1,37 +1,60 @@
 import asyncio
-import json
 
 import pytest
-from best_sandbox import Sandbox
+from best_sandbox import RuntimeExecutor, Sandbox
 
 pytestmark = pytest.mark.asyncio
 
 
-async def test_langchain_validation_and_limits():
-    adapters = pytest.importorskip("best_sandbox.langchain", exc_type=ImportError)
+async def test_bind_only_changes_the_execution_dependency():
     box = Sandbox.create()
     async with box.spawn() as session:
-        bash, python = adapters.sandbox_tools(session, timeout=0.2)
-        assert [bash.name, python.name] == ["sandbox_bash", "sandbox_python"]
-        with pytest.raises(ValueError):
-            await bash.ainvoke({"code": " "})
-        assert not session.inspect()["executions"]
-        output = json.loads(await bash.ainvoke({"code": "sleep 5"}))
-        assert output["timed_out"] and output["exit_code"] == 124
-    with pytest.raises(RuntimeError):
-        await bash.ainvoke({"code": "echo after-close"})
+        run: RuntimeExecutor = session.bind_runtime("bash")
+
+        async def bash(command: str):
+            return (await run(command)).stdout.strip()
+
+        tools = {"bash": bash, "lookup": str}
+        assert session.instance_id is None and not session.inspect()["executions"]
+        assert await tools["bash"](command="echo 21 > workspace/n") == ""
+        assert await tools["bash"](command="echo $((2 * $(cat workspace/n)))") == "42"
+        assert await session.read_file("/workspace/n") == "21\n"
+        assert tools == {"bash": bash, "lookup": str}
+        assert (await session.bind_runtime("python")("print(42)")).stdout == "42\n"
+    with pytest.raises(RuntimeError, match="closed"):
+        await run("echo after-close")
+    with pytest.raises(RuntimeError, match="closed"):
+        session.bind_runtime("bash")
     await box.close()
 
 
-async def test_piagent_failure_and_cancellation():
-    adapters = pytest.importorskip("best_sandbox.piagent", exc_type=ImportError)
+async def test_bound_limits_and_input_are_host_controlled():
     box = Sandbox.create()
     async with box.spawn() as session:
-        bash, _ = adapters.sandbox_tools(session)
-        with pytest.raises(RuntimeError, match='"exit_code": 7'):
-            await bash.execute("bad", {"code": "exit 7"})
+        with pytest.raises(ValueError):
+            session.bind_runtime("bash", timeout=0)
+        run = session.bind_runtime("bash", timeout=0.2)
+        for code in (" ", None, {"command": "echo ignored"}):
+            with pytest.raises(ValueError):
+                await run(code)
+        with pytest.raises(TypeError):
+            await run("echo ignored", timeout=60)
+        assert not session.inspect()["executions"]
+        result = await run("sleep 5")
+        assert result.timed_out and result.exit_code == 124
+        small = session.bind_runtime("bash", max_output_bytes=3)
+        assert (await small("printf abcdef")).exit_code
+    await box.close()
+
+
+async def test_bound_cancellation_and_failure_do_not_fall_back():
+    box = Sandbox.create()
+    async with box.spawn() as session:
+        run = session.bind_runtime("bash")
+        failed = await run("exit 7", call_id="bad")
+        assert failed.exit_code == 7 and failed.call_id == "bad"
         cancel = asyncio.Event()
-        task = asyncio.create_task(bash.execute("stop", {"code": "sleep 10"}, cancel))
+        task = asyncio.create_task(run("sleep 10", call_id="stop", cancel_event=cancel))
         async with asyncio.timeout(4):
             while session.inspect()["executions"].get("stop") != "running":
                 await asyncio.sleep(0.01)
@@ -39,44 +62,20 @@ async def test_piagent_failure_and_cancellation():
             with pytest.raises(asyncio.CancelledError):
                 await task
         assert session.inspect()["executions"]["stop"] == "cancelled"
-        result = await bash.execute("again", {"code": "echo ready"})
-        assert result.details["stdout"].strip() == "ready"
+        with pytest.raises(asyncio.CancelledError):
+            await run("echo ignored", call_id="skip", cancel_event=cancel)
+        assert "skip" not in session.inspect()["executions"]
+        assert (await run("echo ready")).stdout.strip() == "ready"
     await box.close()
 
 
-async def test_piagent_scoped_registration():
-    adapters = pytest.importorskip("best_sandbox.piagent", exc_type=ImportError)
-    from pi_agent_core import Agent
-
-    agent = Agent()
+async def test_executors_are_scoped_to_the_original_session():
     box = Sandbox.create()
-    async with box.spawn() as session:
-        existing = adapters.sandbox_tools(session)[0].model_copy(
-            update={"name": "existing"}
-        )
-        agent.set_tools([existing])
-        with adapters.attach_sandbox_tools(agent, session):
-            assert [tool.name for tool in agent.state.tools] == [
-                "existing",
-                "sandbox_bash",
-                "sandbox_python",
-            ]
-            with (
-                pytest.raises(ValueError, match="already registered"),
-                adapters.attach_sandbox_tools(agent, session),
-            ):
-                pytest.fail("duplicate registration accepted")
-        assert agent.state.tools == [existing]
+    async with box.spawn() as first, box.spawn() as second:
+        left = first.bind_runtime("bash")
+        right = second.bind_runtime("bash")
+        await left("echo private > workspace/value", call_id="same")
+        result = await right("test ! -e workspace/value", call_id="same")
+        assert result.exit_code == 0
+        assert await first.read_file("/workspace/value") == "private\n"
     await box.close()
-
-
-async def test_dsh_plugin_entry():
-    adapters = pytest.importorskip("best_sandbox.dsh", exc_type=ImportError)
-    entry = adapters.plugin_config(
-        server_name="worker-1", python="/opt/venv/bin/python"
-    )
-    assert entry["name"] == "@deepseek-ai/dsh-mcp-client"
-    assert entry["config"]["command"] == "/opt/venv/bin/python"
-    assert entry["config"]["args"] == ["-m", "best_sandbox.dsh"]
-    with pytest.raises(ValueError):
-        adapters.plugin_config(server_name="invalid name")

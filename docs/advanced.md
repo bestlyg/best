@@ -66,7 +66,7 @@ try {
 
 | 下一步 | 入口 |
 |---|---|
-| 把沙箱工具注册给 Agent | [LangChain](./agents/langchain)、[DeepSeek Harness](./agents/dsh)、[Pi Agent](./agents/piagent) |
+| 让已有 Agent 工具在沙箱内执行 | [LangChain](./agents/langchain)、[DeepSeek Harness](./agents/dsh)、[Pi Agent](./agents/piagent) |
 | 让脚本读取本次任务信息，或让应用保存结果 | [Command](./plugins/command) 与 [Service](./plugins/service) |
 | 记录执行耗时、错误率与关联 ID | [Observer](./plugins/observer)、[Logger](./plugins/logger) 与[插件组合](./plugins/plugin) |
 | 从本机迁移到容器或云端 | [后端选型](./backends)、[配置分层](./configuration)与[隔离边界](./concepts/isolation) |

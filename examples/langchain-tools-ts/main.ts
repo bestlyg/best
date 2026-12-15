@@ -1,23 +1,36 @@
 import assert from "node:assert/strict";
-import { Sandbox } from "best-sandbox";
-import { sandboxTools } from "best-sandbox/langchain";
+import { tool } from "@langchain/core/tools";
+import { z } from "zod";
+import { Sandbox, type RuntimeExecutor } from "best-sandbox";
+
+function bashTool(execute: RuntimeExecutor) {
+  return tool(
+    async ({ command }, config) => {
+      const result = await execute(command, { signal: config.signal });
+      if (result.exitCode)
+        throw Error(result.stderr || "Exit " + result.exitCode);
+      return result.stdout;
+    },
+    {
+      name: "bash",
+      description: "Run a shell command and return its output.",
+      schema: z.strictObject({ command: z.string().min(1) }),
+    },
+  );
+}
 
 const box = Sandbox.create();
 const session = await box.spawn();
 try {
-  const [bash, ts] = sandboxTools(session, { timeout: 10 });
-  const first = JSON.parse(
-    await bash.invoke({ code: "echo 21 > workspace/value" }),
-  );
-  assert.equal(first.exitCode, 0, first.stderr);
-  const result = JSON.parse(
-    await ts.invoke({
-      code: "import {readFileSync} from 'node:fs'; const n: number = Number(readFileSync('workspace/value','utf8')); console.log(n*2)",
-    }),
-  );
-  assert.equal(result.exitCode, 0, result.stderr);
-  assert.equal(result.stdout.trim(), "42");
-  console.log("LangChain", result.stdout.trim());
+  const bash = bashTool(session.bindRuntime("bash", { timeout: 10 }));
+  assert.equal(bash.name, "bash");
+  await bash.invoke({ command: "echo 21 > workspace/value" });
+  const output = await bash.invoke({
+    command: "echo $((2 * $(cat workspace/value)))",
+  });
+  assert.equal(output.trim(), "42");
+  assert.equal(await session.readFile("/workspace/value"), "21\n");
+  console.log("LangChain", output.trim());
 } finally {
   await session.close();
   await box.close();

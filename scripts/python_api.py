@@ -1,4 +1,4 @@
-"""Extract public Python signatures without loading optional framework packages."""
+"""Extract public Python signatures from the installed SDK source."""
 
 import ast
 import json
@@ -30,27 +30,23 @@ def signature(node, lines):
     first = min([node.lineno] + [d.lineno for d in node.decorator_list])
     body = node.body[0]
     doc = ast.get_docstring(node)
-    if body.lineno == node.lineno:  # A one-line abstract method.
-        return dedent("\n".join(lines[first - 1 : node.lineno]))
+    if body.lineno == node.lineno or (
+        isinstance(body, ast.Expr)
+        and isinstance(body.value, ast.Constant)
+        and body.value.value is Ellipsis
+    ):
+        return dedent("\n".join(lines[first - 1 : body.end_lineno]))
     last = body.end_lineno if doc else body.lineno - 1
     while lines[last - 1].lstrip().startswith("#") or not lines[last - 1].strip():
         last -= 1
     header = dedent("\n".join(lines[first - 1 : last]))
     if isinstance(node, FUNCTION):
-        # Include the tool signatures and their model-facing docstrings.
-        tools = [
-            signature(f, lines)
-            for f in node.body
-            if isinstance(f, FUNCTION) and ast.get_docstring(f)
-        ]
-        if tools:
-            return header + "\n\n" + indent("\n\n".join(tools), "    ") + "\n    ..."
         return header + ("\n    ..." if doc else " ...")
     fields = []
     members = []
     for child in node.body:
         if isinstance(child, FUNCTION):
-            if not child.name.startswith("_") or child.name == "__init__":
+            if not child.name.startswith("_") or child.name in ("__init__", "__call__"):
                 members.append(signature(child, lines))
         elif (name := assigned_name(child)) and not name.startswith("_"):
             fields.append(ast.unparse(child))
@@ -97,9 +93,6 @@ def members(node):
                 add(prefix + stars + arg.arg, "透传", arg.annotation)
         if not name:
             add("return", "返回", fn.returns)
-            for tool in fn.body:
-                if isinstance(tool, FUNCTION) and ast.get_docstring(tool):
-                    function(tool, tool.name)
 
     if isinstance(node, ast.ClassDef):
         data = next(
@@ -125,7 +118,9 @@ def members(node):
                             and not attr.attr.startswith("_")
                         ):
                             add(attr.attr, "属性")
-                if child.name == "__init__" or not child.name.startswith("_"):
+                if child.name in ("__init__", "__call__") or not child.name.startswith(
+                    "_"
+                ):
                     function(child, child.name)
             elif (key := assigned_name(child)) and not key.startswith("_"):
                 value = child.value

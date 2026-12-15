@@ -4,7 +4,7 @@ Python 与 TypeScript 各自在宿主中实现 Session、授权、存储和后�
 
 | 层 | 由谁实现 | 主要职责 |
 |---|---|---|
-| Agent 工具 | 可选框架适配器 | 参数结构、调用 ID、取消信号、结果格式 |
+| Agent 工具 | 应用现有的工具处理函数 | 参数结构、调用 ID、取消信号、结果格式 |
 | 应用 | 业务宿主 | 确定身份、接入鉴权、选择数据、控制会话生命周期 |
 | SDK | Python 或 TypeScript | 会话、执行队列、事件、受信回调 |
 | [VFS](./volumes/vfs) | 宿主 SDK | 挂载表、路径权限、同步差异、工作区快照与恢复 |
@@ -33,7 +33,7 @@ Python 与 TypeScript 各自在宿主中实现 Session、授权、存储和后�
 | 仅供宿主调用的数据接口 | [Service](./plugins/service) | 按当前作用域鉴权 |
 | 接入日志和指标 | [Logger](./plugins/logger)、[Observer](./plugins/observer) 与[插件](./plugins/plugin) | 快速返回，避免记录机密，按 ID 关联 |
 | 使用已有计算平台 | [自定义后端](./backend/custom) | 执行隔离、传输、释放、取消与容量 |
-| 增加 Agent 框架 | [框架适配器](./harness) | 与现有 Session 绑定，仅把必要参数开放给模型 |
+| 接入已有 Agent 工具 | [运行时绑定](./harness) | 在工具内部调用会话执行函数，保留原名称、参数和审批 |
 
 ## 运行协议与兼容性 {#协议版本-1}
 

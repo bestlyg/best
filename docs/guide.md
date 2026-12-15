@@ -75,7 +75,7 @@ report-1
 1. [Sandbox](./concepts/sandbox) 定义哪些能力可以共享，并绑定一个[隔离键](./concepts/identity)，省略时自动生成。
 2. [Session](./concepts/session) 对应一次 `spawn`，包含独立工作区。[Scope](./concepts/scope) 将隔离键、逻辑会话编号和执行编号传入受信回调。
 3. 首次[执行](./concepts/execution)按需打开后端。相同会话里的脚本串行运行，文件可以传给下一次调用。
-4. 导出必要结果，释放框架工具和会话，最后关闭 Sandbox。
+4. 导出必要结果，等待工具调用完成并关闭会话，最后关闭 Sandbox。
 
 进入[深入使用](./advanced)，可以按任务查找概念、复制最小会话模板，或查看如何[取消一次调用](./concepts/cancellation)。
 
@@ -96,12 +96,13 @@ report-1
 
 ## API 速查
 
-按语言查看 [TypeScript API](./api/typescript) 或 [Python API](./api/python)。两页都列出导入路径、声明、源码注释和框架入口，可以从索引直接跳到目标符号。
+按语言查看 [TypeScript API](./api/typescript) 或 [Python API](./api/python)。两页都列出导入路径、声明、源码注释和成员类型，可以从索引直接跳到目标符号。
 
 | Python | TypeScript | 语义 |
 |---|---|---|
 | `bash` / `python` | `bash` / [`ts`](./concepts/execution#typescript) | 默认脚本入口，超时 30 秒，输出上限 1 MiB |
 | `ts` / `js` | `python` / `js` | 在 [`runtimes`](./configuration#脚本运行时) 中显式启用。两端都可按需选择 [JavaScript](./concepts/execution#javascript) |
+| `bind_runtime` | `bindRuntime` | 为[已有工具](./harness)绑定执行函数，固定语言和预算 |
 | `run` | `run` | 按名称选择当前会话已启用的入口 |
 | `listdir` | `listDir` | 列举可见子项，目录名以斜线结尾 |
 | `read_file` / `write_file` | `readFile` / `writeFile` | UTF-8 文本。可选 `exclusive` 禁止覆盖 |
@@ -116,10 +117,10 @@ report-1
 
 从 0.2.1 升级时，将宿主定义的稳定字符串传给 `identity`，将逻辑会话编号传给 `session_id` / `sessionId`。依赖存储路径的应用需先完成[旧存储迁移](./concepts/storage#migration)。
 
-Node 项目如果已有 `s.python(...)` 调用，创建 Sandbox 时可传 `{ runtimes: ["bash", "python"] }` 保留原有工具列表。使用远程 Linux 模板时，先[安装同版本 Runner](./concepts/protocol#构建和自检)。
+Node 项目如果已有 `s.python(...)` 调用，创建 Sandbox 时可传 `{ runtimes: ["bash", "python"] }` 保留这两个脚本入口。使用远程 Linux 模板时，先[安装同版本 Runner](./concepts/protocol#构建和自检)。
 
 Python 的 `Workspace` 与 `temporary_workspace()` 继续用于受信代码的临时目录管理。原进程保留全部系统权限。执行不受信任的输入前，请阅读[隔离边界](./backends#安全边界)。
 
 ## 接入现有 Agent
 
-已使用 [LangChain](./agents/langchain)、[DeepSeek Harness](./agents/dsh) 或 [Pi Agent](./agents/piagent) 时，按对应教程安装可选依赖。如果有自己的工具系统，先阅读[宿主扩展选型](./extensions)。
+已使用 [LangChain](./agents/langchain)、[DeepSeek Harness](./agents/dsh) 或 [Pi Agent](./agents/piagent) 时，保留现有工具，在处理函数中调用[绑定到会话的执行函数](./harness)。框架依赖由应用自行管理。

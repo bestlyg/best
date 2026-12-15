@@ -1,5 +1,12 @@
 import { execFileSync } from "node:child_process";
-import { copyFileSync, chmodSync, mkdirSync, renameSync } from "node:fs";
+import {
+  copyFileSync,
+  chmodSync,
+  mkdirSync,
+  renameSync,
+  readdirSync,
+  unlinkSync,
+} from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const crate = new URL("./runtime/", import.meta.url);
@@ -25,3 +32,14 @@ const staged = new URL(".runner-" + process.pid, dir);
 copyFileSync(new URL("release/" + bin, target), staged);
 chmodSync(staged, 0o755);
 renameSync(staged, dest);
+
+// tsc leaves removed entry points in dist. Keep them out of local tarballs.
+const sources = new Set(
+  readdirSync(new URL("./typescript/src/", import.meta.url)),
+);
+const dist = new URL("./typescript/dist/", import.meta.url);
+mkdirSync(dist, { recursive: true });
+for (const file of readdirSync(dist)) {
+  const source = file.replace(/\.(?:mjs|d\.mts)$/, ".mts");
+  if (source !== file && !sources.has(source)) unlinkSync(new URL(file, dist));
+}

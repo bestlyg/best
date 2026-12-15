@@ -2,7 +2,7 @@
 name = "best-sandbox-example-piagent"
 version = "0.0.0"
 requires-python = ">=3.11"
-dependencies = ["best-sandbox[piagent]"]
+dependencies = ["best-sandbox", "pi-agent-core==0.1.1"]
 
 [tool.uv.sources]
 best-sandbox = { workspace = true }

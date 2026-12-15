@@ -69,6 +69,12 @@ export type SpawnOptions<T extends Services = Services> = Shared<T> & {
   executionId?: string;
   deferCompute?: boolean;
 };
+/** A session-bound callback. The application controls its tool name, schema and output. */
+export type RuntimeExecutor = (
+  code: string,
+  context?: { callId?: string; signal?: AbortSignal },
+) => Promise<SandboxResult>;
+
 type RunOptions = {
   /** Override session variables only for this call and its command callbacks. */
   env?: Readonly<Record<string, string>>;
@@ -456,6 +462,30 @@ export class SandboxSession<T extends Services = Services> {
       await this.vfs.publish(updates ?? {}, snapshots, signal);
     return result;
   }
+  /** Bind one enabled runtime and host limits without creating tools or changing the agent. */
+  bindRuntime(
+    kind: RuntimeKind,
+    {
+      timeout = 30,
+      maxOutputBytes = 65536,
+    }: { timeout?: number; maxOutputBytes?: number } = {},
+  ): RuntimeExecutor {
+    this.ensure();
+    if (!this.runtimes.includes(kind))
+      throw Error("Unknown or disabled runtime");
+    if (
+      !(timeout > 0 && timeout <= 3600) ||
+      !(maxOutputBytes > 0 && maxOutputBytes <= limit)
+    )
+      throw Error("Invalid execution limits");
+    return async (code, { callId, signal } = {}) => {
+      if (typeof code !== "string" || !code.trim())
+        throw Error("Expected nonempty code");
+      signal?.throwIfAborted();
+      return this.run(kind, code, { timeout, maxOutputBytes, callId, signal });
+    };
+  }
+
   /** Serialize commands per session. The execution timeout excludes time spent waiting in the queue. */
   async run(
     kind: RuntimeKind,

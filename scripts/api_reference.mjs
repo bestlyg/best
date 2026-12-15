@@ -281,8 +281,6 @@ async function typescriptSymbols() {
     core: ["Shared", "RunOptions"],
     config: ["Table"],
     backends: ["Local", "CubeOptions"],
-    harness: ["Runner", "ToolOptions"],
-    piagent: ["parameters"],
   })) {
     const file = program.getSourceFile(
       resolve("typescript/dist", module + ".d.mts"),

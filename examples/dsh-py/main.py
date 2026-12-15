@@ -1,36 +1,36 @@
-"""Check the MCP stdio server used by DeepSeek Harness, without a model."""
+"""Private execution process for the DSH example. One process owns one session."""
 
 import asyncio
+import json
 import sys
+from dataclasses import asdict
 
-from mcp import ClientSession, StdioServerParameters
-from mcp.client.stdio import stdio_client
+from best_sandbox import Sandbox
 
 
 async def main():
-    server = StdioServerParameters(
-        command=sys.executable,
-        args=["-m", "best_sandbox.dsh"],
-    )
-    async with (
-        stdio_client(server) as (reader, writer),
-        ClientSession(reader, writer) as client,
-    ):
-        await client.initialize()
-        tools = await client.list_tools()
-        assert {t.name for t in tools.tools} == {"sandbox_bash", "sandbox_python"}
-        first = await client.call_tool(
-            "sandbox_bash", {"code": "echo 21 > workspace/value"}
-        )
-        assert not first.isError and first.structuredContent["exit_code"] == 0, first
-        result = await client.call_tool(
-            "sandbox_python",
-            {"code": "print(2 * int(open('workspace/value').read()))"},
-        )
-        assert not result.isError, result
-        data = result.structuredContent
-        assert data["exit_code"] == 0 and data["stdout"].strip() == "42", data
-        print("DSH MCP", data["stdout"].strip())
+    box = Sandbox.create()
+    try:
+        async with box.spawn() as session:
+            execute = session.bind_runtime("bash", timeout=10)
+            if sys.argv[1:] == ["--stdio"]:
+                for line in sys.stdin:
+                    request = json.loads(line)
+                    result = await execute(
+                        request["command"], call_id=request["callId"]
+                    )
+                    print(json.dumps(asdict(result)), flush=True)
+                return
+
+            first = await execute("echo 21 > workspace/value", call_id="one")
+            assert first.exit_code == 0, first
+            second = await execute(
+                "echo $((2 * $(cat workspace/value)))", call_id="two"
+            )
+            assert second.exit_code == 0 and second.stdout.strip() == "42", second
+            print("DSH Python", second.stdout.strip())
+    finally:
+        await box.close()
 
 
 asyncio.run(main())

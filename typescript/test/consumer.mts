@@ -7,21 +7,9 @@ import {
   BashRuntime,
   PythonRuntime,
   type RuntimeKind,
+  type RuntimeExecutor,
   type SandboxResult,
 } from "best-sandbox";
-import {
-  sandboxTools as langchain,
-  sandboxMiddleware,
-} from "best-sandbox/langchain";
-import { sandboxTools as pi, attachSandboxTools } from "best-sandbox/piagent";
-import { registerSandboxTools, sandboxPlugin } from "best-sandbox/dsh";
-import type { Context } from "@deepseek-ai/cordis";
-import type { Agent } from "@earendil-works/pi-agent-core";
-import { createAgent } from "langchain";
-import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
-declare const ctx: Context;
-declare const agent: Agent;
-declare const model: BaseChatModel;
 const input = new MemoryVolume({ rate: "6" });
 const mounts: Mounts = { "/catalog": input };
 const fs = new VirtualFileSystem(mounts);
@@ -73,16 +61,15 @@ Sandbox.create({ identity: { userId: "old" } });
 await box.spawn({ conversationId: "old" });
 const answer: number = await s.call("double", 21);
 const cmd: SandboxResult = await s.ts("console.log(42)");
-await langchain(s)[0].invoke({ code: "echo hi" });
-await pi(s)[1].execute("sample", { code: "console.log(2)" });
-const dispose = registerSandboxTools(ctx, s);
-dispose();
-const plugin = ctx.plugin(sandboxPlugin(s));
-await plugin;
-await plugin.dispose();
-const detach = attachSandboxTools(agent, s);
-detach();
-createAgent({ model, middleware: [sandboxMiddleware(s)] });
+const runCommand: RuntimeExecutor = s.bindRuntime("bash", { timeout: 10 });
+const response: SandboxResult = await runCommand("echo hi", {
+  callId: "tool-1",
+  signal: AbortSignal.timeout(12000),
+});
+// @ts-expect-error The runtime is selected by the host.
+s.bindRuntime("ruby");
+// @ts-expect-error Callers cannot replace the host's execution budget.
+await runCommand("echo hi", { timeout: 600 });
 await s.close();
 await box.close();
 // @ts-expect-error Unregistered service.

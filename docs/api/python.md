@@ -20,10 +20,11 @@ import ApiLookup from '../.vitepress/theme/ApiLookup.vue'
 - [Sandbox](./python/sandbox) 创建沙箱并管理会话
 - [SandboxSession](./python/sandboxsession) 运行脚本、操作文件与取消调用
 - [SandboxResult](./python/sandboxresult) 读取输出、退出码和超时状态
+- [RuntimeExecutor](./python/runtimeexecutor) 将已有工具的执行逻辑交给会话
 
 ### 脚本运行时
 
-`Sandbox.create` 的 `runtimes` 选项接受内置对象或字符串标识。列表至少包含一项，每种语言只能出现一次。`box.runtimes` 和 `session.runtimes` 以只读形式给出选定的名称。`run` 会在入队前拒绝未启用的运行时，框架工具按同一份列表注册。实际的解释器由执行端提供。
+`Sandbox.create` 的 `runtimes` 选项接受内置对象或字符串标识。列表至少包含一项，每种语言只能出现一次。`box.runtimes` 和 `session.runtimes` 以只读形式给出选定的名称。`run` 会在入队前拒绝未启用的运行时。应用自行决定哪些工具使用[沙箱执行函数](../harness)。实际的解释器由执行端提供。
 
 - [BashRuntime](./python/bashruntime) 选择非交互式 Bash
 - [PythonRuntime](./python/pythonruntime) 选择隔离模式的 Python
@@ -87,24 +88,6 @@ import ApiLookup from '../.vitepress/theme/ApiLookup.vue'
 - [Workspace](./python/workspace) 在受信宿主目录读写文件
 - [temporary_workspace](./python/temporary-workspace) 创建并自动清理临时目录
 
-### LangChain
-
-- [langchain](./python/module-langchain) 工具与中间件模块
-- [langchain.SandboxMiddleware](./python/langchain-sandboxmiddleware) 把会话工具接入 Agent
-- [langchain.sandbox_tools](./python/langchain-sandbox-tools) 生成 LangChain 工具
-
-### DeepSeek Harness
-
-- [dsh](./python/module-dsh) MCP 服务与插件配置模块
-- [dsh.create_server](./python/dsh-create-server) 创建独立 MCP 服务
-- [dsh.plugin_config](./python/dsh-plugin-config) 生成客户端插件配置
-
-### Pi Agent
-
-- [piagent](./python/module-piagent) Pi 工具注册模块
-- [piagent.sandbox_tools](./python/piagent-sandbox-tools) 生成 Pi Agent 工具
-- [piagent.attach_sandbox_tools](./python/piagent-attach-sandbox-tools) 临时挂载会话工具
-
 ### 根包模块
 
 以下六个模块对象也在 `best_sandbox.__all__` 中。模块内重复引用的对象在上方只列一次。
@@ -140,6 +123,6 @@ async def main():
 asyncio.run(main())
 ```
 
-本页覆盖根包 `__all__`、公开子模块中自行定义的 API 和三个可选框架入口。先从索引选对象，再点击成员名定位到对应条目。例如 [run 的输出上限](./python/sandboxsession#sandboxsession-run-max-output-bytes)、[结果的退出码](./python/sandboxresult#sandboxresult-exit-code) 和 [命令回调的参数](./python/command#command-handler-args)。
+本页覆盖根包 `__all__`、公开子模块中自行定义的 API。先从索引选对象，再点击成员名定位到对应条目。例如 [run 的输出上限](./python/sandboxsession#sandboxsession-run-max-output-bytes)、[结果的退出码](./python/sandboxresult#sandboxresult-exit-code) 和 [命令回调的参数](./python/command#command-handler-args)。
 
 表中列出字段、构造参数、继承成员和返回值。`async` 方法的类型表示 `await` 后的结果。标有「调用约定」的类型依据实现补充，包含未注解的参数和字典中的键。在详情页的「定义与源码注释」中可核对原始签名、装饰器、默认值与文档字符串，`...` 省略函数体。

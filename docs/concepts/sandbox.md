@@ -43,7 +43,7 @@ try {
 | 参数 | `create` 的作用 | `spawn` 的作用 |
 |---|---|---|
 | `identity`、`backend` | 选择[隔离键](./identity)和实例提供方 | 沿用现有对象 |
-| [`runtimes`](./execution#按语言选择入口) | 选择脚本入口及框架工具，Python 默认启用 `bash` 和 `python`，Node 默认启用 `bash` 和 `ts` | 沿用宿主选择 |
+| [`runtimes`](./execution#按语言选择入口) | 选择可用的脚本入口，Python 默认启用 `bash` 和 `python`，Node 默认启用 `bash` 和 `ts` | 沿用宿主选择 |
 | [`env`](./environment) | 设置脚本可读的默认变量 | 按名称覆盖，各脚本入口还可为单次执行指定值 |
 | [`mounts`](../volumes/mount) | 用 `{"/input": volume}` 注册共享输入，禁止 `/workspace` | 追加挂载或指定本次工作区，路径不能与共享层重复 |
 | [`vfs`](../volumes/vfs) | 复制宿主视图的挂载表与路径限制 | 复制本次任务的挂载表与路径限制，可包含 `/workspace` |

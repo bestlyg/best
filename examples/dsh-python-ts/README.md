@@ -1,6 +1,6 @@
-# DSH 客户端连接 Python 服务 · TypeScript
+# DSH 工具调用 Python 沙箱 · TypeScript
 
-用 DSH 官方 MCP 客户端启动本仓库的 Python 服务并调用工具。默认需要 `uv`，会自动准备隔离的 Python 环境。也可以将 `PYTHON` 指向已安装 `best-sandbox[dsh]` 的解释器绝对路径。
+应用的 `bash(command)` 通过标准输入输出请求 Python 沙箱执行。启动时使用 uv 运行同仓库的 `dsh-py`。示例串行处理请求，取消会终止执行进程。
 
 使用 Rust 1.83 以上工具链、uv、pnpm、Node.js 22.19 以上版本和 Python 3.11 以上版本。在此目录首次安装依赖，之后运行 `pnpm start` 即可。
 

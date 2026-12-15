@@ -1,30 +1,56 @@
 import assert from "node:assert/strict";
-import { Agent } from "@earendil-works/pi-agent-core";
-import { Sandbox } from "best-sandbox";
-import { attachSandboxTools } from "best-sandbox/piagent";
+import { Agent, type AgentTool } from "@earendil-works/pi-agent-core";
+import { obj, str } from "@earendil-works/pi-schema";
+import {
+  Sandbox,
+  type RuntimeExecutor,
+  type SandboxResult,
+} from "best-sandbox";
+
+const parameters = obj({ command: str({ minLength: 1 }) });
+function bashTool(
+  run: RuntimeExecutor,
+): AgentTool<typeof parameters, SandboxResult> {
+  return {
+    name: "bash",
+    label: "Bash",
+    description: "Run a shell command and return its output.",
+    parameters,
+    executionMode: "sequential",
+    replay: "never",
+    async execute(callId, { command }, signal) {
+      const details = await run(command, { callId, signal });
+      const isError = details.exitCode !== 0;
+      const text = isError
+        ? details.stderr || "Exit " + details.exitCode
+        : details.stdout;
+      return { content: [{ type: "text", text }], details, isError };
+    },
+  };
+}
 
 const box = Sandbox.create();
 const session = await box.spawn();
 try {
+  const bash = bashTool(session.bindRuntime("bash", { timeout: 10 }));
   const agent = new Agent({
+    initialState: { tools: [bash] },
     streamFn: () => {
       throw Error("This example calls tools offline");
     },
   });
-  const detach = attachSandboxTools(agent, session, { timeout: 10 });
-  const [bash, ts] = agent.state.tools;
-  const first = await bash.execute("one", {
-    code: "echo 21 > workspace/value",
+  assert.deepEqual(
+    agent.state.tools.map((t) => t.name),
+    ["bash"],
+  );
+  await bash.execute("one", { command: "echo 21 > workspace/value" });
+  const result = await bash.execute("two", {
+    command: "echo $((2 * $(cat workspace/value)))",
   });
-  assert.equal(first.details.exitCode, 0, first.details.stderr);
-  const result = await ts.execute("two", {
-    code: "import {readFileSync} from 'node:fs'; const n: number = Number(readFileSync('workspace/value','utf8')); console.log(n*2)",
-  });
-  assert.equal(result.details.exitCode, 0, result.details.stderr);
+  assert.equal(result.isError, false);
   assert.equal(result.details.callId, "two");
   assert.equal(result.details.stdout.trim(), "42");
-  detach();
-  assert.equal(agent.state.tools.length, 0);
+  assert.equal(await session.readFile("/workspace/value"), "21\n");
   console.log("Pi Agent", result.details.stdout.trim());
 } finally {
   await session.close();

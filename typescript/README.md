@@ -135,7 +135,7 @@ try {
 }
 ```
 
-Both SDKs support `session.js(code)` and `session.run("js", code)`. The [script execution guide](https://bestlyg.github.io/best-sandbox/concepts/execution.html#javascript) covers all four languages, module imports, host commands and file exchange. The runtime list controls SDK entry points and tool registration. To restrict which other programs a script can start, enforce that policy in the execution environment.
+Both SDKs support `session.js(code)` and `session.run("js", code)`. The [script execution guide](https://bestlyg.github.io/best-sandbox/concepts/execution.html#javascript) covers all four languages, module imports, host commands and file exchange. The runtime list controls which SDK execution methods are available. It never changes the model’s tools. To restrict which other programs a script can start, enforce that policy in the execution environment.
 
 ## Environment variables
 
@@ -143,50 +143,33 @@ In 0.3.0, set `env` in trusted TOML, on `Sandbox.create`, on `spawn` or for a si
 
 A registered Command reads the effective call values from `scope.env`. Host services see session defaults. Changes made by a script remain local to its process and children. Inject only non-secret strings. See the [environment guide](https://bestlyg.github.io/best-sandbox/concepts/environment) for reserved names and examples.
 
-## Agent tools
+## Run existing agent tools in the sandbox
 
-Add the integration your application uses. For example, run `uv add 'best-sandbox[langchain]'` or `pnpm add best-sandbox langchain@^1.6.11 @langchain/core@^1.5.4 zod@^4.6.7`. Enabled tools (`sandbox_bash` and `sandbox_ts` on Node, `sandbox_bash` and `sandbox_python` on Python, optionally `sandbox_js`) take a single `code` argument and operate on the same session. The Node package exports native ESM `.mjs` modules with `.d.mts` declarations.
-
-| Framework | Python extra and entry | Node peers and entry |
-|---|---|---|
-| LangChain | `best-sandbox[langchain]` · `best_sandbox.langchain` | `langchain@^1.6.11`, `@langchain/core` and `zod` · `best-sandbox/langchain` |
-| DeepSeek Harness | `best-sandbox[dsh]` · `uv run python -m best_sandbox.dsh` over MCP stdio | `@deepseek-ai/dsh-tools@0.2.2-rc.5` · `best-sandbox/dsh` |
-| Pi Agent | `best-sandbox[piagent]` · `best_sandbox.piagent` | `@earendil-works/pi-agent-core` and `@earendil-works/pi-schema` · `best-sandbox/piagent` |
-
-### LangChain middleware
-
-Pass a caller-owned session to the middleware. It contributes the tools and workspace instructions. Use one session per authorization scope and close the session after the agent finishes.
+Keep your application's tool names, argument schemas, approval checks and result format. BestSandbox leaves the model's tool list and system prompt untouched. To run an existing `bash(command)` tool in the sandbox, replace its local process call with a function bound to the current session. These examples assume an open session.
 
 ```python
-from langchain.agents import create_agent
-from best_sandbox.langchain import SandboxMiddleware
+execute = session.bind_runtime("bash", timeout=10, max_output_bytes=8192)
 
-agent = create_agent(model, middleware=[SandboxMiddleware(session)])
+async def bash(command: str) -> str:
+    result = await execute(command)
+    if result.exit_code:
+        raise RuntimeError(result.stderr or f"Exit {result.exit_code}")
+    return result.stdout
 ```
 
 ```ts
-import { createAgent } from "langchain"
-import { sandboxMiddleware } from "best-sandbox/langchain"
+const execute = session.bindRuntime("bash", { timeout: 10, maxOutputBytes: 8192 })
 
-const agent = createAgent({ model, middleware: [sandboxMiddleware(session)] })
+async function bash({ command }: { command: string }) {
+  const result = await execute(command)
+  if (result.exitCode) throw Error(result.stderr || "Exit " + result.exitCode)
+  return result.stdout
+}
 ```
 
-### DeepSeek Harness plugin
+The host chooses one enabled runtime and sets the budget (30 seconds and 65,536 output bytes by default). Pass a unique call ID and cancellation context from the framework when available. Bound functions expire with the session. Never fall back to a host shell after a failure. Other tools continue to use their own handlers.
 
-```ts
-import { sandboxPlugin } from "best-sandbox/dsh"
-
-const plugin = ctx.plugin(sandboxPlugin(session))
-await plugin
-// Run the scoped agent, then release its tools before closing the session.
-await plugin.dispose()
-```
-
-In Python, run `uv run python -m best_sandbox.dsh --plugin-config` to generate the official DSH MCP client entry. The server uses one private session per stdio process.
-
-### Pi Agent
-
-Use `with attach_sandbox_tools(agent, session):` in Python. In Node call `const detach = attachSandboxTools(agent, session)` and invoke `detach()` in a finally block. Both preserve unrelated agent tools. The adapters also provide direct tool factories for custom registries.
+**Migration** — Remove the SDK tool factories, middleware, plugin registration and automatic MCP discovery. The framework subpaths and Python framework extras have been removed. Import the SDK from its root and install framework dependencies in the application. See the runnable [LangChain](https://bestlyg.github.io/best-sandbox/agents/langchain.html), [DeepSeek Harness](https://bestlyg.github.io/best-sandbox/agents/dsh.html) and [Pi Agent](https://bestlyg.github.io/best-sandbox/agents/piagent.html) examples.
 
 ## Extensions
 
@@ -194,7 +177,7 @@ Select a backend for local execution, Docker, E2B, Cube, an existing Linux VM ov
 
 ## Development
 
-Building either SDK from source requires Rust 1.83+ and Cargo. Run commands from the repository root. The uv workspace uses Python 3.12 by default. Its development group installs the local SDK with the cloud, OpenDAL and agent integrations. The pnpm workspace uses Node 24 in CI and pins pnpm in `package.json`. The [example projects](https://github.com/bestlyg/best-sandbox/tree/main/examples) declare their own dependencies and use the local SDKs.
+Building either SDK from source requires Rust 1.83+ and Cargo. Run commands from the repository root. The uv workspace uses Python 3.12 by default. Its development group installs the local SDK with the cloud and OpenDAL integrations. The pnpm workspace uses Node 24 in CI and pins pnpm in `package.json`. The [example projects](https://github.com/bestlyg/best-sandbox/tree/main/examples) declare their own dependencies and use the local SDKs.
 
 ```sh
 uv sync --locked

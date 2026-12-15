@@ -26,7 +26,7 @@ const box = Sandbox.create({ runtimes: ["bash", "ts", "js"] })
 ```
 :::
 
-只启用 JavaScript 时传 `["js"]`。要运行下方全部示例，传入 `["bash", "python", "ts", "js"]`，并在[执行环境](#选择运行环境)里准备对应的解释器。也可以通过[基础 TOML](../configuration#脚本运行时)设置列表。[框架适配器](../harness)按列表顺序注册工具，工具名是 `sandbox_` 加上入口名，例如 `sandbox_ts` 和 `sandbox_js`。
+只启用 JavaScript 时传 `["js"]`。要运行下方全部示例，传入 `["bash", "python", "ts", "js"]`，并在[执行环境](#选择运行环境)里准备对应的解释器。也可以通过[基础 TOML](../configuration#脚本运行时)设置列表。可用的运行时由宿主选择。接入 [Agent 工具](../harness)时，需要在工具实现里显式调用对应的执行函数。
 
 ## 运行第一段脚本
 
@@ -47,7 +47,7 @@ const result = await s.bash("nums=(20 22); echo $((nums[0] + nums[1]))")
 
 <span id="为什么入口叫-bash"></span>
 
-`runtimes` 控制 SDK 入口和工具列表。Bash 仍能调用隔离环境中可用的其他程序。需要限制子进程时，同时控制来宾中安装的程序、挂载范围和[执行权限](./isolation)。
+`runtimes` 只控制可用的 SDK 脚本入口。Bash 仍能调用隔离环境中可用的其他程序。需要限制子进程时，同时控制来宾中安装的程序、挂载范围和[执行权限](./isolation)。
 
 ### Python
 
@@ -147,12 +147,12 @@ const result = await s.bash("echo 42", {
 ```
 :::
 
-| 参数 | 直接使用 Session | 框架工具 |
+| 参数 | 直接使用 Session | [绑定给工具的执行函数](../harness) |
 |---|---|---|
 | [`env`](./environment) | 仅覆盖本次调用，值为字符串 | 由宿主在 Sandbox 或会话中注入，模型不提供此参数 |
 | `timeout` | 默认 30 秒，大于 0 且不超过 3600 秒 | 默认 30 秒，由宿主设置 |
 | `max_output_bytes` / `maxOutputBytes` | 默认 1 MiB，大于 0 且不超过 32 MiB | 默认 65,536 字节 |
-| `call_id` / `callId` | 缺省自动生成，同一会话内不能复用 | DSH Node 与 Pi 透传工具调用 ID |
+| `call_id` / `callId` | 缺省自动生成，同一会话内不能复用 | 宿主可显式传入框架调用 ID |
 
 ## 判断执行结果
 

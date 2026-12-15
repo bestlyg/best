@@ -2,6 +2,8 @@
 
 每个目录对应一个应用。Python 项目使用自己的 `pyproject.toml` 和 `main.py`，TypeScript 项目使用自己的 `package.json`、`tsconfig.json` 和 `main.ts`。它们通过仓库的 uv 或 pnpm 工作区引用本地 SDK，分别共用 `uv.lock` 和 `pnpm-lock.yaml`。请保留完整源码目录。运行本地示例无需模型密钥、云端账户或 Docker。
 
+框架示例由应用定义 `bash(command)`，工具内部调用绑定到会话的执行函数。SDK 不修改工具列表或系统提示。
+
 ## 选择示例
 
 | 主题 | Python | TypeScript | 预期结果 |
@@ -12,8 +14,8 @@
 | 后端探针 | [probe-py](./probe-py/) | [probe-ts](./probe-ts/) | `macos ok` 或 `linux ok` |
 | LangChain 工具 | [langchain-tools-py](./langchain-tools-py/) | [langchain-tools-ts](./langchain-tools-ts/) | `LangChain 42` |
 | LangChain 中间件 | [langchain-middleware-py](./langchain-middleware-py/) | [langchain-middleware-ts](./langchain-middleware-ts/) | `LangChain middleware 42` |
-| DeepSeek Harness | [dsh-py](./dsh-py/) | [dsh-ts](./dsh-ts/) | `DSH MCP 42` 或 `DSH 42` |
-| DSH 官方客户端连接 Python | 客户端自动启动服务 | [dsh-mcp-ts](./dsh-mcp-ts/) | `DSH → Python 42` |
+| DeepSeek Harness | [dsh-py](./dsh-py/) | [dsh-ts](./dsh-ts/) | `DSH Python 42` 或 `DSH 42` |
+| DSH 工具调用 Python | 自动启动执行进程 | [dsh-python-ts](./dsh-python-ts/) | `DSH → Python 42` |
 | Pi Agent | [piagent-py](./piagent-py/) | [piagent-ts](./piagent-ts/) | `Pi Agent 42` |
 
 ## 在示例目录运行
@@ -34,7 +36,7 @@ pnpm start
 pnpm run typecheck
 ```
 
-TypeScript 示例使用 Node.js 22.19 以上版本直接运行 `main.ts`。完成首次安装后，在示例目录执行 `pnpm start`。使用 TypeScript SDK 的示例会先构建本地 SDK。`dsh-mcp-ts` 通过 uv 自动启动 Python 服务，详情见[项目说明](./dsh-mcp-ts/)。
+TypeScript 示例使用 Node.js 22.19 以上版本直接运行 `main.ts`。完成首次安装后，在示例目录执行 `pnpm start`。使用 TypeScript SDK 的示例会先构建本地 SDK。`dsh-python-ts` 通过 uv 启动私有 Python 执行进程，详情见[项目说明](./dsh-python-ts/)。
 
 探针默认使用自己目录内的 `sandbox.toml`。传入自定义配置时，路径相对于启动目录解析。使用外部云端配置可能产生费用，详见[实例复用验证](../docs/testing.md#核对云端实例复用)。
 

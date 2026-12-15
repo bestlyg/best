@@ -28,7 +28,7 @@ pnpm run docs:preview
 ```
 :::
 
-`check_packages.py` 使用 Python 3.11 以上标准库，无需网络或发布权限。它会检查归档文件名与版本、Python 模块、各框架的 ESM 入口和类型声明，核对平台 wheel 的二进制和可执行权限、源码包的 Rust 工程及 npm 包的本机 Runner。CI 在干净目录中构建并试用两个发行包。开发时可用 `pnpm run docs:dev` 启动实时预览。
+`check_packages.py` 使用 Python 3.11 以上标准库，无需网络或发布权限。它会检查归档文件名与版本、Python 模块、SDK 的 ESM 根入口和类型声明，核对平台 wheel 的二进制和可执行权限、源码包的 Rust 工程及 npm 包的本机 Runner。CI 在干净目录中构建并试用两个发行包。开发时可用 `pnpm run docs:dev` 启动实时预览。
 
 站点基路径为 `/best-sandbox/`。静态产物位于 `docs/.vitepress/dist`。仓库的 Pages 来源设为 GitHub Actions 时，推送到 `main` 或手动运行 `docs.yml` 都会触发文档构建。通过离线测试后，工作流将站点部署到 [GitHub Pages](https://bestlyg.github.io/best-sandbox/)。文档部署和包发布分别触发。发布前应在干净环境安装 wheel 和 npm tarball 并运行快速示例。
 
@@ -38,7 +38,7 @@ pnpm run docs:preview
 
 新增字段、方法、参数或返回值时，在 `scripts/api_notes.mjs` 中按符号和成员路径添加说明。例如 Python 的 `run.max_output_bytes` 和 TypeScript 的 `RunOptions.maxOutputBytes` 共用输出限制说明。未注解的 Python 成员用 `[类型, 说明]` 补充调用约定。若需展开通用字典、转发参数或外部框架的对象，在 `scripts/api_members.mjs` 中列出具体结构，再运行生成命令。
 
-每个定义单独存放。以 Python 为例，在 `docs/api/python.md` 的对应分类中添加一行 `- [Sandbox](./python/sandbox) 创建沙箱并管理会话`。索引顺序同时决定侧栏和翻页顺序。在 `docs/api/python/sandbox.md` 中写一级标题 `# Sandbox {#sandbox}`、返回索引的链接和简介，末尾保留一对标记 `<!-- api:Sandbox -->` 和 `<!-- /api -->`。TypeScript 使用 `docs/api/typescript.md` 和同名目录。框架入口用 `langchain.sandboxTools` 这类带模块名的键。
+每个定义单独存放。以 Python 为例，在 `docs/api/python.md` 的对应分类中添加一行 `- [Sandbox](./python/sandbox) 创建沙箱并管理会话`。索引顺序同时决定侧栏和翻页顺序。在 `docs/api/python/sandbox.md` 中写一级标题 `# Sandbox {#sandbox}`、返回索引的链接和简介，末尾保留一对标记 `<!-- api:Sandbox -->` 和 `<!-- /api -->`。TypeScript 使用 `docs/api/typescript.md` 和同名目录。工具接入示例维护在 `examples/` 下，并由各框架指南引用。
 
 删除或改名时同步更新详情页与索引。运行 `pnpm run docs:build` 检查遗漏、重复、缺少说明或过期的定义，`pnpm run docs:test` 验证侧栏、类型链接、成员搜索与旧书签跳转。
 
@@ -68,7 +68,7 @@ pnpm init --bare
 pnpm add /path/to/dist/best-sandbox-0.3.0.tgz
 ```
 
-为本地 wheel 启用 Python 扩展时，可使用 `uv add --extra langchain /path/to/dist/best_sandbox-0.3.0-py3-none-*.whl`。Node 的各框架是可选依赖，按[框架接入](./harness)安装相应 peer 依赖。运行云端探针还需安装 `e2b@2.67.1`。独立项目可先运行 [快速示例](./guide#生成一份报告)，再接入实际服务。
+框架依赖由应用直接安装。参见[框架接入](./harness)。运行云端探针还需安装 `e2b@2.67.1`。独立项目可先运行 [快速示例](./guide#生成一份报告)，再接入实际服务。
 
 ## 手动发布
 

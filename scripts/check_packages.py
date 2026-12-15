@@ -39,6 +39,13 @@ def files(path):
 def check_python(content, prefix):
     if prefix + "_runtime/runner.py" in content:
         raise ValueError("Obsolete Python runner")
+    for key in content:
+        if (
+            key.startswith(prefix)
+            and key.endswith(".py")
+            and not (PYTHON / key.removeprefix(prefix)).is_file()
+        ):
+            raise ValueError(f"Unexpected Python module {key}")
     for file in [PYTHON / "py.typed", *PYTHON.glob("*.py")]:
         key = prefix + file.relative_to(PYTHON).as_posix()
         if content.get(key) != file.read_bytes():
@@ -58,8 +65,12 @@ def check_node(content):
         entry.endswith((".js", ".cjs", ".cts", ".d.ts")) for entry in content
     ):
         raise ValueError("Expected an ESM-only Node package")
-    for subpath in (".", "./langchain", "./piagent", "./dsh"):
-        export = manifest["exports"][subpath]
+    if (
+        manifest["exports"]
+        != json.loads((NODE / "package.json").read_text())["exports"]
+    ):
+        raise ValueError("Node exports differ from the SDK manifest")
+    for subpath, export in manifest["exports"].items():
         for field, suffix in (("import", ".mjs"), ("types", ".d.mts")):
             entry = export[field]
             if not entry.endswith(suffix) or not content.get(

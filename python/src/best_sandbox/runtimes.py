@@ -1,4 +1,4 @@
-"""Built-in execution entry points selected by the host, in tool registration order."""
+"""Built-in execution entry points selected by the host, in host configuration order."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field

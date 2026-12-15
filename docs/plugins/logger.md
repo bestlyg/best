@@ -37,6 +37,6 @@ await box.close()
 
 ## 日志缺失或重复
 
-Python 默认日志级别可能忽略 INFO。MCP stdio 服务必须保留 stdout 给协议，可以像上例一样写到 stderr。避免在 `logger` 和 `plugins` 中同时向同一目标发送相同记录。
+Python 默认日志级别可能忽略 INFO。使用标准输入输出通信的应用需要保留 stdout 给协议，可以像上例一样写到 stderr。避免在 `logger` 和 `plugins` 中同时向同一目标发送相同记录。
 
 日志器运行在宿主同步调用路径上。把耗时写入交给有容量限制的队列，在应用退出时冲刷。不要把凭据、真实文件路径或用户输入放入自定义调用 ID。

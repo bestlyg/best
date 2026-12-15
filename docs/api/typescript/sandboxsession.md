@@ -11,9 +11,9 @@ pageClass: api-reference api-detail
 
 <!-- api:SandboxSession -->
 
-类 · `import { SandboxSession } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L191)
+类 · `import { SandboxSession } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L197)
 
-**方法索引**　[`constructor`](#sandboxsession-constructor) · [`inspect`](#sandboxsession-inspect) · [`start`](#sandboxsession-start) · [`listDir`](#sandboxsession-listdir) · [`download`](#sandboxsession-download) · [`readFile`](#sandboxsession-readfile) · [`upload`](#sandboxsession-upload) · [`writeFile`](#sandboxsession-writefile) · [`mkdir`](#sandboxsession-mkdir) · [`remove`](#sandboxsession-remove) · [`rename`](#sandboxsession-rename) · [`archive`](#sandboxsession-archive) · [`snapshot`](#sandboxsession-snapshot) · [`restore`](#sandboxsession-restore) · [`call`](#sandboxsession-call) · [`run`](#sandboxsession-run) · [`runFile`](#sandboxsession-runfile) · [`bash`](#sandboxsession-bash) · [`python`](#sandboxsession-python) · [`ts`](#sandboxsession-ts) · [`js`](#sandboxsession-js) · [`cancel`](#sandboxsession-cancel) · [`close`](#sandboxsession-close)
+**方法索引**　[`constructor`](#sandboxsession-constructor) · [`inspect`](#sandboxsession-inspect) · [`start`](#sandboxsession-start) · [`listDir`](#sandboxsession-listdir) · [`download`](#sandboxsession-download) · [`readFile`](#sandboxsession-readfile) · [`upload`](#sandboxsession-upload) · [`writeFile`](#sandboxsession-writefile) · [`mkdir`](#sandboxsession-mkdir) · [`remove`](#sandboxsession-remove) · [`rename`](#sandboxsession-rename) · [`archive`](#sandboxsession-archive) · [`snapshot`](#sandboxsession-snapshot) · [`restore`](#sandboxsession-restore) · [`call`](#sandboxsession-call) · [`bindRuntime`](#sandboxsession-bindruntime) · [`run`](#sandboxsession-run) · [`runFile`](#sandboxsession-runfile) · [`bash`](#sandboxsession-bash) · [`python`](#sandboxsession-python) · [`ts`](#sandboxsession-ts) · [`js`](#sandboxsession-js) · [`cancel`](#sandboxsession-cancel) · [`close`](#sandboxsession-close)
 
 ## 成员与类型
 
@@ -21,7 +21,7 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="sandboxsession-t" data-path="T" href="#sandboxsession-t"><code>T</code></a><br><code class="api-type"><a href="./services.html">Services</a></code><br><small>泛型约束 · 默认 `Services`</small> | 服务注册表的类型。键是可调用名称，值决定输入与返回类型。 |
 | <a class="api-member" id="sandboxsession-scope" data-path="scope" href="#sandboxsession-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope.html">SessionScope</a></code><br><small>只读 · 属性</small> | 当前身份与权限快照。会话默认环境可从 scope.env 读取。 |
-| <a class="api-member" id="sandboxsession-runtimes" data-path="runtimes" href="#sandboxsession-runtimes"><code>runtimes</code></a><br><code class="api-type">readonly <a href="./runtimekind.html">RuntimeKind</a>&#91;&#93;</code><br><small>只读 · 属性</small> | 可执行的语言标识，顺序与工具注册顺序一致。 |
+| <a class="api-member" id="sandboxsession-runtimes" data-path="runtimes" href="#sandboxsession-runtimes"><code>runtimes</code></a><br><code class="api-type">readonly <a href="./runtimekind.html">RuntimeKind</a>&#91;&#93;</code><br><small>只读 · 属性</small> | 可执行的语言标识，顺序由宿主配置决定。 |
 | <a class="api-member" id="sandboxsession-vfs" data-path="vfs" href="#sandboxsession-vfs"><code>vfs</code></a><br><code class="api-type"><a href="./virtualfilesystem.html">VirtualFileSystem</a></code><br><small>只读 · 属性</small> | 与会话共享文件和权限的固定视图，不能再挂载新卷。会话关闭后停止服务。 |
 | <a class="api-member" id="sandboxsession-sandboxid" data-path="sandboxId" href="#sandboxsession-sandboxid"><code>sandboxId</code></a><br><code class="api-type">string</code><br><small>只读 · 属性</small> | 本次打开的句柄 ID。可传给 Sandbox.get 查询活动会话。 |
 | <a class="api-member" id="sandboxsession-instanceid" data-path="instanceId" href="#sandboxsession-instanceid"><code>instanceId</code></a><br><code class="api-type">string &#124; undefined</code><br><small>只读 · 属性</small> | 后端分配的实例 ID。延迟启动期间可能为空，复用云实例时不同句柄也可能相同。 |
@@ -154,6 +154,15 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandboxsession-call-k" data-path="call.K" href="#sandboxsession-call-k"><code>K</code></a><br><code class="api-type">keyof T</code><br><small>泛型约束</small> | 从当前服务表中选出的键。它决定后续参数与返回值的类型。 |
 | <a class="api-member" id="sandboxsession-call-name" data-path="call.name" href="#sandboxsession-call-name"><code>name</code></a><br><code class="api-type">K</code><br><small>参数 · 必填</small> | 服务注册名，必须在会话服务表中存在。 |
 | <a class="api-member" id="sandboxsession-call-input" data-path="call.input" href="#sandboxsession-call-input"><code>input</code></a><br><code class="api-type">Parameters&lt;T&#91;K&#93;&gt;&#91;1&#93;</code><br><small>参数 · 必填</small> | 传给服务的业务参数。处理器的第一个参数由 SDK 注入会话作用域。 |
+
+## `bindRuntime`
+
+| [`SandboxSession`](#sandboxsession) · `bindRuntime` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="sandboxsession-bindruntime" data-path="bindRuntime" href="#sandboxsession-bindruntime"><code>bindRuntime()</code></a><br><code class="api-type"><a href="./runtimeexecutor.html">RuntimeExecutor</a></code><br><small>方法返回</small> | 为现有工具绑定执行函数，固定会话、语言和资源上限。绑定时不启动计算或注册工具。 |
+| <a class="api-member" id="sandboxsession-bindruntime-kind" data-path="bindRuntime.kind" href="#sandboxsession-bindruntime-kind"><code>kind</code></a><br><code class="api-type"><a href="./runtimekind.html">RuntimeKind</a></code><br><small>参数 · 必填</small> | 宿主从 runtimes 选择一个已启用的入口。禁用的入口在绑定时就会报错。 |
+| <a class="api-member" id="sandboxsession-bindruntime-timeout" data-path="bindRuntime.timeout" href="#sandboxsession-bindruntime-timeout"><code>timeout</code></a><br><code class="api-type">number</code><br><small>参数 · 选项对象内 · 可选 · 默认 `30`</small> | 每次执行的超时秒数，默认 30 秒，不计排队时间。 |
+| <a class="api-member" id="sandboxsession-bindruntime-maxoutputbytes" data-path="bindRuntime.maxOutputBytes" href="#sandboxsession-bindruntime-maxoutputbytes"><code>maxOutputBytes</code></a><br><code class="api-type">number</code><br><small>参数 · 选项对象内 · 可选 · 默认 `65536`</small> | 单次执行的合计输出上限，默认 65,536 字节。 |
 
 ## `run`
 
@@ -293,6 +302,17 @@ export declare class SandboxSession<T extends Services = Services> {
     name: K,
     input: Parameters<T[K]>[1],
   ): Promise<Awaited<ReturnType<T[K]>>>;
+  /** Bind one enabled runtime and host limits without creating tools or changing the agent. */
+  bindRuntime(
+    kind: RuntimeKind,
+    {
+      timeout,
+      maxOutputBytes,
+    }?: {
+      timeout?: number;
+      maxOutputBytes?: number;
+    },
+  ): RuntimeExecutor;
   /** Serialize commands per session. The execution timeout excludes time spent waiting in the queue. */
   run(
     kind: RuntimeKind,
