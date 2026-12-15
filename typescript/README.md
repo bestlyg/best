@@ -90,7 +90,7 @@ try {
 }
 ```
 
-Both SDKs support `session.js(code)` and `session.run("js", code)`. The [JavaScript guide](https://bestlyg.github.io/best-sandbox/concepts/javascript) covers module imports, host commands and file exchange. The runtime list controls SDK entry points and tool registration. To restrict which other programs a script can start, enforce that policy in the execution environment.
+Both SDKs support `session.js(code)` and `session.run("js", code)`. The [script execution guide](https://bestlyg.github.io/best-sandbox/concepts/execution.html#javascript) covers all four languages, module imports, host commands and file exchange. The runtime list controls SDK entry points and tool registration. To restrict which other programs a script can start, enforce that policy in the execution environment.
 
 ## Environment variables
 

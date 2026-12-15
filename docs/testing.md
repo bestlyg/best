@@ -27,7 +27,7 @@ pnpm run examples
 
 每个 `-py` 目录都有 `pyproject.toml` 和 `main.py`，每个 `-ts` 目录都有 `package.json`、`tsconfig.json` 和 `main.ts`。两类项目分别共用 uv 与 pnpm 工作区的锁文件，引用仓库里的 SDK。请保留整个源码目录。无需提前构建 SDK。
 
-下面以[三语言示例](./concepts/javascript)为例，两组命令分别从仓库根目录开始，预期输出 `30`。
+下面以[三语言示例](./concepts/execution#让三种语言共享文件)为例，两组命令分别从仓库根目录开始，预期输出 `30`。
 
 ::: code-group
 ```sh [Python]
@@ -47,7 +47,7 @@ pnpm run typecheck
 |---|---|---|
 | [快速接入](./guide) | `quickstart-py` | `quickstart-ts` |
 | [环境变量](./concepts/environment) | `environment-py` | `environment-ts` |
-| [执行 JavaScript](./concepts/javascript) | `javascript-py` | `javascript-ts` |
+| [执行 JavaScript](./concepts/execution#让三种语言共享文件) | `javascript-py` | `javascript-ts` |
 | [后端探针](#在指定后端运行) | `probe-py` | `probe-ts` |
 | [LangChain 工具](./agents/langchain) | `langchain-tools-py` | `langchain-tools-ts` |
 | [LangChain 中间件](./agents/langchain) | `langchain-middleware-py` | `langchain-middleware-ts` |

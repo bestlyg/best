@@ -88,6 +88,30 @@ try {
           "Hero image overlaps title",
         );
       }
+      if (path === "concepts/execution") {
+        assert.ok(
+          await page
+            .locator("main table")
+            .first()
+            .evaluate((table) => table.scrollWidth <= table.clientWidth),
+          "Runtime overview requires horizontal scrolling",
+        );
+        const languages = await page
+          .locator("main h3")
+          .evaluateAll((items) => items.slice(0, 4).map((item) => item.id));
+        assert.deepEqual(languages, [
+          "bash",
+          "python",
+          "typescript",
+          "javascript",
+        ]);
+        for (const id of languages) {
+          assert.equal(
+            await page.locator(`main table a[href="#${id}"]`).count(),
+            1,
+          );
+        }
+      }
       if (/^api\/\w+\//.test(path)) {
         const source = await readFile("docs/" + path + ".md", "utf8");
         const expected = [
@@ -236,6 +260,7 @@ try {
       ["环境变量", "concepts/environment"],
       ["attachSandboxTools", "api/typescript/piagent-attachsandboxtools"],
       ["temporary_workspace", "api/python/temporary-workspace"],
+      ["执行脚本", "concepts/execution"],
       ["取消调用", "concepts/cancellation"],
       ["自定义卷", "volumes/custom"],
       ["实例池", "backend/pool"],
@@ -247,6 +272,18 @@ try {
         .waitFor();
     }
     await page.keyboard.press("Escape");
+    for (const [legacy, section] of [
+      ["javascript.html", "javascript"],
+      ["typescript.html", "typescript"],
+      ["javascript.html#让三种语言共享文件", "让三种语言共享文件"],
+      ["typescript.html#导入模块和传递数据", "导入挂载的模块"],
+    ]) {
+      await page.goto(base + "concepts/" + legacy, { waitUntil: "commit" });
+      await page.waitForURL(
+        base + "concepts/execution.html#" + encodeURIComponent(section),
+      );
+      await page.locator("main #" + section).waitFor();
+    }
     for (const [language, term, target, anchor] of [
       [
         "python",

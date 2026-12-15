@@ -7,7 +7,7 @@ pageClass: api-reference api-detail
 
 [Python API](../python) · [脚本运行时](../python#脚本运行时) · [TypeScript 的 `NodeRuntime`](../typescript/noderuntime)
 
-使用 `NodeRuntime("ts")` 选择 TypeScript，`NodeRuntime()` 保留 JavaScript 模式。两者都使用 [Node.js ES 模块](../../concepts/javascript)，支持顶层 `await`。可直接在 `runtimes` 列表中写 `"ts"` 或 `"js"`。
+使用 `NodeRuntime("ts")` 选择 TypeScript，`NodeRuntime()` 保留 JavaScript 模式。两者都使用 [Node.js ES 模块](../../concepts/execution#导入挂载的模块)，支持顶层 `await`。可直接在 `runtimes` 列表中写 `"ts"` 或 `"js"`。
 
 <!-- api:NodeRuntime -->
 

@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="robots" content="noindex" />
+  <title>执行脚本 · TypeScript</title>
+  <a href="./execution.html#typescript">查看执行脚本中的 TypeScript 用法</a>
+  <script>
+    const sections = [
+      ["在两个-sdk-中选择入口", "按语言选择入口"],
+      ["导入模块和传递数据", "导入挂载的模块"],
+    ];
+    const target = sections.find(
+      ([s]) => location.hash === "#" + encodeURIComponent(s),
+    );
+    location.replace("./execution.html#" + (target?.[1] || "typescript"));
+  </script>
+</html>

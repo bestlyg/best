@@ -1,6 +1,6 @@
 # Env 环境变量
 
-把文件路径、任务标签、语言偏好等非敏感参数放进 `env`。Bash 内置命令、Python、[TypeScript](./typescript)、[JavaScript](./javascript) 和脚本启动的子进程都能读取。你可以把同一份程序挂进不同会话，只改输入路径。
+把文件路径、任务标签、语言偏好等非敏感参数放进 `env`。[四种脚本入口](./execution#按语言选择入口)、Bash 内置命令和脚本启动的子进程都能读取。你可以把同一份程序挂进不同会话，只改输入路径。
 
 ::: warning 只注入允许脚本读取的数据
 脚本可以打印变量、写入工作区或传给其他程序。执行请求、进程参数和容器元数据也可能包含这些值。请把密钥、令牌和登录凭据留在宿主，通过受控的 [Command](../plugins/command) 或 [Service](../plugins/service) 提供必要能力。避免复制整个 `os.environ` 或 `process.env`。

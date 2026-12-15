@@ -5,6 +5,7 @@ import mimetypes
 import sys
 import webbrowser
 import zipfile
+from contextlib import suppress
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -14,6 +15,11 @@ BUNDLE = Path(sys.argv[0]).resolve()
 
 
 class Preview(BaseHTTPRequestHandler):
+    def handle(self):
+        # A redirect or navigation may cancel prefetches before headers are sent.
+        with suppress(BrokenPipeError, ConnectionResetError):
+            super().handle()
+
     def do_GET(self):
         self.respond(body=True)
 
@@ -55,11 +61,7 @@ class Preview(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
         if body:
-            try:
-                self.wfile.write(data)
-            except (BrokenPipeError, ConnectionResetError):
-                # Navigating to a detail page can cancel in-flight prefetches.
-                return
+            self.wfile.write(data)
 
     def log_message(self, *args):
         pass

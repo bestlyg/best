@@ -7,7 +7,7 @@ pageClass: api-reference api-detail
 
 [TypeScript API](../typescript) · [脚本运行时](../typescript#脚本运行时)
 
-统一执行入口 `session.run(kind, code, options)` 接受的语言标识，也是 `session.runtimes` 中的元素类型。Node 默认启用 `bash` 和 [`ts`](../../concepts/typescript)，`python` 和 [`js`](../../concepts/javascript) 按需开启。
+统一执行入口 `session.run(kind, code, options)` 接受的语言标识，也是 `session.runtimes` 中的元素类型。Node 默认启用 `bash` 和 [`ts`](../../concepts/execution#typescript)，`python` 和 [`js`](../../concepts/execution#javascript) 按需开启。
 
 <!-- api:RuntimeKind -->
 

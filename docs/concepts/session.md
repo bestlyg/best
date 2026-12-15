@@ -35,6 +35,6 @@ try {
 
 ## 并发与关闭
 
-同一个会话中的 Bash、Python、[TypeScript](./typescript) 和 [JavaScript](./javascript) 按提交顺序运行。文件 API 和宿主服务可以与脚本并行，修改同一文件可能产生[版本冲突](../volumes/sync)。多个会话可以并发，仍受[实例池](../backend/pool)容量限制。
+同一会话的[脚本调用](./execution)按提交顺序运行。文件 API 和宿主服务可以与脚本并行，修改同一文件可能产生[版本冲突](../volumes/sync)。多个会话可以并发，仍受[实例池](../backend/pool)容量限制。
 
 退出 Python 的 `async with` 或调用 Node 的 `await s.close()` 会[取消未完成的脚本](./cancellation)并释放句柄。关闭前保存需要的[归档](./archive)。关闭后继续调用受保护的操作会报 `Session closed`。

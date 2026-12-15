@@ -97,8 +97,8 @@ report-1
 
 | Python | TypeScript | 语义 |
 |---|---|---|
-| `bash` / `python` | `bash` / [`ts`](./concepts/typescript) | 默认脚本入口，超时 30 秒，输出上限 1 MiB |
-| `ts` / `js` | `python` / `js` | 在 [`runtimes`](./configuration#脚本运行时) 中显式启用。两端都可按需选择 [JavaScript](./concepts/javascript) |
+| `bash` / `python` | `bash` / [`ts`](./concepts/execution#typescript) | 默认脚本入口，超时 30 秒，输出上限 1 MiB |
+| `ts` / `js` | `python` / `js` | 在 [`runtimes`](./configuration#脚本运行时) 中显式启用。两端都可按需选择 [JavaScript](./concepts/execution#javascript) |
 | `run` | `run` | 按名称选择当前会话已启用的入口 |
 | `listdir` | `listDir` | 列举可见子项，目录名以斜线结尾 |
 | `read_file` / `write_file` | `readFile` / `writeFile` | UTF-8 文本。可选 `exclusive` 禁止覆盖 |

@@ -37,7 +37,7 @@ image = "python:3.12-slim"
 
 ## 只执行 JavaScript
 
-先运行 `docker pull node:24-bookworm-slim`，再加载下面的配置。用 [JavaScript 示例](../concepts/javascript) 中的 `s.js` 验证。要在同一工作区交替执行三种语言，请选用同时提供 Bash、Python 和 Node.js 的镜像，并将三种入口都写入 `runtimes`。
+先运行 `docker pull node:24-bookworm-slim`，再加载下面的配置。用 [JavaScript 示例](../concepts/execution#javascript) 中的 `s.js` 验证。要在同一工作区交替执行三种语言，请选用同时提供 Bash、Python 和 Node.js 的镜像，并将三种入口都写入 `runtimes`。
 
 ```toml
 runtimes = ["js"]

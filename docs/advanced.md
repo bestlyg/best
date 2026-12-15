@@ -12,10 +12,8 @@
 | 哪些任务能复用存储和空闲实例 | [Identity](./concepts/identity) | 按授权范围分配稳定的隔离键，临时任务可省略 |
 | 哪些调用共用文件 | [Session](./concepts/session) | 同一轮的 Bash 与 Python 绑定同一会话 |
 | 回调如何知道当前任务 | [Scope](./concepts/scope) | 用 `sandboxId` 关联日志，用 `executionId` 定位本次成果 |
+| 如何运行脚本并读取结果 | [执行脚本](./concepts/execution) | 选择 Bash、Python、TypeScript 或 JavaScript，设置超时并检查退出码 |
 | 如何传递运行参数 | [环境变量](./concepts/environment) | 把文件路径和任务标签交给脚本与宿主命令 |
-| 如何运行 TS | [TypeScript 与 Node.js](./concepts/typescript) | 在 Node 默认会话中执行带类型标注的模块 |
-| 如何运行 JS | [JavaScript 与 Node.js](./concepts/javascript) | 选择运行时，导入模块，在三种语言间传递文件 |
-| 如何读出脚本结果 | [执行脚本](./concepts/execution) | 校验退出码后再读取文件 |
 | 如何响应用户点击停止 | [取消调用](./concepts/cancellation) | 用调用 ID 找到任务，等待取消完成后清理 |
 
 ## 用一个最小会话运行各页示例

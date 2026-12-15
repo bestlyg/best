@@ -28,7 +28,7 @@ Pi 的工具调用 ID 在同一个 Session 内必须唯一。Node 通过 `isErro
 
 1. 宿主先打开[会话](../concepts/session)，准备好授权数据和权限。注册工具本身不会启动执行实例。
 2. Python 在 `with attach_sandbox_tools(agent, session, timeout=10)` 内等待 Agent 任务结束。Node 在 `try` 中等待任务，在 `finally` 中先调用 `detach()` 再关闭 Session。
-3. 只开放 Python 可设置 `runtimes` 为 `["python"]`。使用本地 0.3.0 的 [JavaScript 会话](../concepts/javascript) 时，`["js"]` 只注册 `sandbox_js`。已有工具列表的顺序可能变化，业务代码应按名称查找。
+3. 只开放 Python 可设置 `runtimes` 为 `["python"]`。使用本地 0.3.0 的 [JavaScript 会话](../concepts/execution#javascript) 时，`["js"]` 只注册 `sandbox_js`。已有工具列表的顺序可能变化，业务代码应按名称查找。
 4. 工具注册会改变 `agent.state.tools`。同时为两位用户处理任务时，各用独立的 Agent 和 Session。若原 Agent 已持有直连宿主的 Shell 工具，需在宿主另行限制。
 
 ## 读取结果和取消

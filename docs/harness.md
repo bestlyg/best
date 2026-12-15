@@ -8,7 +8,7 @@
 | DeepSeek Harness | [DSH 插件或 MCP 服务](./agents/dsh) | 卸载插件或结束独立服务进程 |
 | Pi Agent | [Pi 工具注册](./agents/piagent) | 离开 Python 上下文或调用 Node 卸载函数 |
 
-适配器按 `session.runtimes` 注册工具。Python 端默认提供 `sandbox_bash` 和 `sandbox_python`，Node 端默认提供 `sandbox_bash` 和 [`sandbox_ts`](./concepts/typescript)，启用 [JavaScript](./concepts/javascript) 后还可使用 `sandbox_js`。模型只需要提交一个非空字符串字段 `code`。后端、身份、文件和时间限制由宿主预先确定。同一组工具绑定到一个[会话](./concepts/session)，可以用工作区传递文件。
+适配器按 `session.runtimes` 注册工具。Python 端默认提供 `sandbox_bash` 和 `sandbox_python`，Node 端默认提供 `sandbox_bash` 和 [`sandbox_ts`](./concepts/execution#typescript)，启用 [JavaScript](./concepts/execution#javascript) 后还可使用 `sandbox_js`。模型只需要提交一个非空字符串字段 `code`。后端、身份、文件和时间限制由宿主预先确定。同一组工具绑定到一个[会话](./concepts/session)，可以用工作区传递文件。
 
 ## LangChain
 
