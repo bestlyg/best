@@ -90,6 +90,8 @@ const sidebar: DefaultTheme.SidebarItem[] = [
       { text: "Backend · 后端选型", link: "/backends" },
       { text: "macOS · Seatbelt", link: "/backend/macos" },
       { text: "Linux · Bubblewrap", link: "/backend/linux" },
+      { text: "Windows · WSL2", link: "/backend/wsl" },
+      { text: "Windows · WinFsp", link: "/backend/winfsp" },
       { text: "Docker", link: "/backend/docker" },
       { text: "Cube", link: "/backend/cube" },
       { text: "E2B", link: "/backend/e2b" },

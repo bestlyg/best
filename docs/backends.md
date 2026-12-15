@@ -6,6 +6,8 @@
 |---|---|---|---|
 | [`MacOSSandboxBackend`](./backend/macos) | macOS Seatbelt | sync，支持只读 fuse | 支持 |
 | [`LinuxSandboxBackend`](./backend/linux) | Linux Bubblewrap | fuse，可选 sync | 支持 |
+| [`WSLBackend`](./backend/wsl) | Windows 宿主，WSL2 内运行 Bubblewrap | fuse，可选 sync | 支持 |
+| [`WinFspBackend`](./backend/winfsp) | 原生 Windows AppContainer | fuse，可选 sync | 拒绝注册 |
 | [`DockerSandboxBackend`](./backend/docker) | 本地 Docker Engine | sync | 拒绝注册 |
 | [`CubeSandboxBackend`](./backend/cube) | Cube VM，E2B 协议 | fuse，可选 sync | 支持 |
 | [`E2BSandboxBackend`](./backend/e2b) | E2B 云端模板 | sync，可选 fuse | 支持 |
@@ -20,6 +22,8 @@
 | 后端 | 如何接收执行请求 |
 |---|---|
 | macOS、Linux | SDK 把请求写入本机 Rust Runner，通过进程隔离提供文件视图 |
+| WSL2 | Windows SDK 通过 `wsl.exe` 调用发行版内的 Linux Runner，文件操作经标准输入输出回传 |
+| WinFsp | Windows Runner 用 AppContainer 执行程序，按需将实时卷挂到临时目录 |
 | Docker | 本机 Runner 将同步视图挂入临时容器，容器退出后移除 |
 | MicroVM | 通过 SSH 把请求传给来宾 Runner |
 | E2B、Cube | 通过云端执行通道把请求传给来宾 Runner |
@@ -63,6 +67,10 @@ try {
 ## Linux
 
 [Bubblewrap 后端](./backend/linux)依赖 Linux 命名空间。服务卷默认使用 FUSE，环境没有挂载能力时可以显式使用同步模式。
+
+## Windows
+
+Windows 默认选择 [WSL2](./backend/wsl)，支持 Linux 命令和宿主回调。需要原生 Windows 解释器时显式选择 [WinFsp](./backend/winfsp)。两个后端均为实验性支持，请先完成[实机验证](./testing#windows-validation)。显式提供 Docker 镜像的旧配置仍可用。
 
 ## Docker
 

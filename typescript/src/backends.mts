@@ -46,6 +46,7 @@ async function invoke(
   config: Frame & { backend: string; image?: string; python?: string },
   dispatch: Dispatch,
   signal: AbortSignal,
+  stopOnEof = false,
 ) {
   signal.throwIfAborted();
   const child = spawn(argv[0], argv.slice(1), { stdio: "pipe" });
@@ -53,6 +54,8 @@ async function invoke(
     child.on("error", reject);
     child.on("close", resolve);
   });
+  // A missing executable can reject before the line reader ends.
+  void closed.catch(() => {});
   let error = "";
   child.stderr.on("data", (chunk) => {
     if (error.length < 8192) error += chunk;
@@ -60,7 +63,8 @@ async function invoke(
   child.stdin.on("error", () => {});
   const lines = createInterface({ input: child.stdout, crlfDelay: Infinity });
   const abort = () => {
-    child.kill("SIGTERM");
+    if (stopOnEof) child.stdin.end();
+    else child.kill("SIGTERM");
     setTimeout(() => child.kill("SIGKILL"), 4000).unref();
   };
   signal.addEventListener("abort", abort, { once: true });
@@ -134,6 +138,84 @@ export class LinuxSandboxBackend extends Local {
     super({ ...opts, volumeMode: opts.volumeMode ?? "fuse" });
   }
 }
+/** Run the Linux worker in a WSL2 distribution via wsl.exe, without a shell. */
+export class WSLBackend implements SandboxBackend {
+  readonly name = "wsl";
+  readonly volumeMode: "sync" | "fuse";
+  readonly distribution?: string;
+  constructor(
+    opts: { distribution?: string; volumeMode?: "sync" | "fuse" } = {},
+  ) {
+    const { distribution, volumeMode = "fuse" } = opts;
+    if (
+      distribution !== undefined &&
+      (typeof distribution !== "string" ||
+        !/^[A-Za-z0-9][A-Za-z0-9_. -]{0,127}$/.test(distribution) ||
+        distribution.endsWith(" "))
+    )
+      throw Error("Invalid WSL distribution");
+    if (!["sync", "fuse"].includes(volumeMode))
+      throw Error("Invalid volume mode");
+    this.volumeMode = volumeMode;
+    this.distribution = distribution;
+  }
+  async open(scope: SessionScope): Promise<Execution> {
+    if (process.platform !== "win32" || !process.env.SystemRoot)
+      throw Error("WSLBackend requires a Windows host");
+    const argv = [join(process.env.SystemRoot, "System32", "wsl.exe")];
+    if (this.distribution) argv.push("--distribution", this.distribution);
+    argv.push(
+      "--cd",
+      "/",
+      "--exec",
+      "/usr/local/bin/best-sandbox-runner",
+      "--wsl2",
+    );
+    return {
+      instanceId: scope.sandboxId,
+      run: (cfg, dispatch, signal) =>
+        invoke(argv, { ...cfg, backend: "linux" }, dispatch, signal, true),
+      async close() {},
+    };
+  }
+}
+
+/** Run native Windows programs in AppContainer with WinFsp service mounts. */
+export class WinFspBackend implements SandboxBackend {
+  readonly name = "winfsp";
+  readonly supportsCommands = false;
+  readonly volumeMode: "sync" | "fuse";
+  readonly python?: string;
+  constructor(opts: LocalOptions = {}) {
+    const { volumeMode = "fuse", python } = opts;
+    if (!["sync", "fuse"].includes(volumeMode))
+      throw Error("Invalid volume mode");
+    if (
+      python !== undefined &&
+      (typeof python !== "string" || !python || python.includes("\0"))
+    )
+      throw Error("Invalid Python executable");
+    this.volumeMode = volumeMode;
+    this.python = python;
+  }
+  async open(scope: SessionScope): Promise<Execution> {
+    if (process.platform !== "win32")
+      throw Error("WinFspBackend requires a Windows host");
+    return {
+      instanceId: scope.sandboxId,
+      run: (cfg, dispatch, signal) =>
+        invoke(
+          [runner()],
+          { ...cfg, backend: this.name, python: this.python },
+          dispatch,
+          signal,
+          true,
+        ),
+      async close() {},
+    };
+  }
+}
+
 /** Use a preloaded local container image with no network or host command callbacks. */
 export class DockerSandboxBackend extends Local {
   readonly name = "docker";
@@ -150,15 +232,26 @@ export class DockerSandboxBackend extends Local {
       throw Error("Invalid image");
   }
 }
-/** Select the platform backend. Windows requires a preloaded container image. */
+/** Select the platform backend. Windows uses WSL2 unless a Docker image is specified. */
 export function localBackend(
-  options: LocalOptions & { image?: string } = {},
+  options: LocalOptions & { image?: string; distribution?: string } = {},
 ): SandboxBackend {
   if (process.platform === "darwin") return new MacOSSandboxBackend(options);
   if (process.platform === "linux") return new LinuxSandboxBackend(options);
-  if (process.platform === "win32" && options.image)
-    return new DockerSandboxBackend(options.image, options);
-  throw Error("Unsupported host or missing container image");
+  if (process.platform === "win32") {
+    if (options.image !== undefined) {
+      if (
+        options.distribution !== undefined ||
+        options.volumeMode !== undefined
+      )
+        throw Error("Docker does not accept WSL options");
+      return new DockerSandboxBackend(options.image, options);
+    }
+    if (options.python !== undefined)
+      throw Error("WSL uses the guest interpreter");
+    return new WSLBackend(options);
+  }
+  throw Error("Unsupported host platform");
 }
 /** Connect to an already provisioned Linux guest over SSH. The caller owns the VM lifecycle. */
 export class MicroVMBackend implements SandboxBackend {

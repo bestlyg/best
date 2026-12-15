@@ -10,6 +10,16 @@
 
 <<< ../contracts/base.toml
 
+### Windows 后端选择
+
+`type = "local"` 根据运行 SDK 的系统选择后端。在 Windows 上，省略镜像时默认使用 [WSL2](./backend/wsl)。只有 `[backend.docker]` 而没有 `[backend.wsl]` 的旧配置继续使用 Docker。两者同时存在时优先选择 WSL2。需要原生 [WinFsp](./backend/winfsp) 时须显式指定 `type = "winfsp"`。以下两个配置可以直接用于[后端探针](./testing#windows-validation)。
+
+::: code-group
+<<< ../contracts/wsl.toml{toml} [WSL2]
+
+<<< ../contracts/winfsp.toml{toml} [WinFsp]
+:::
+
 ## 脚本运行时
 
 0.3.0 支持在基础文件开头的顶层指定 `runtimes`。它决定可用的脚本入口，不会修改 Agent 工具列表。Python 端默认为 `["bash", "python"]`，Node 端默认为 `["bash", "ts"]`。显式配置会替换默认列表。只执行 [TypeScript](./concepts/execution#typescript) 时使用 `runtimes = ["ts"]`，只执行 [JavaScript](./concepts/execution#javascript) 时使用 `runtimes = ["js"]`。列表不能为空，重复或未知名称会报错。

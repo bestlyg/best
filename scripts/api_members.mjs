@@ -129,6 +129,9 @@ function resolveMembers(entries, py) {
             };
         }
       }
+      if (symbol === "WinFspBackend")
+        for (const [key, value] of Object.entries(resolve("LocalOptions")))
+          own["constructor.opts." + key] = { ...value, origin: "LocalOptions" };
       if (symbol === "localBackend")
         for (const [key, value] of Object.entries(resolve("LocalOptions")))
           own["options." + key] = { ...value, origin: "LocalOptions" };

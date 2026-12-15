@@ -2,6 +2,8 @@ import {
   Sandbox,
   MemoryVolume,
   VirtualFileSystem,
+  WinFspBackend,
+  WSLBackend,
   type Mounts,
   NodeRuntime,
   BashRuntime,
@@ -104,3 +106,14 @@ Sandbox.create({ observer: { record() {} } });
 Sandbox.create({ logger: console });
 // @ts-expect-error Legacy record-only objects are not plugins.
 Sandbox.create({ plugins: [{ record() {} }] });
+
+Sandbox.create({
+  backend: new WSLBackend({ distribution: "Ubuntu", volumeMode: "fuse" }),
+});
+Sandbox.create({
+  backend: new WinFspBackend({ python: "python.exe", volumeMode: "sync" }),
+});
+// @ts-expect-error The native Windows backend does not take WSL settings.
+new WinFspBackend({ distribution: "Ubuntu" });
+// @ts-expect-error The WSL transport cannot silently switch to Docker.
+new WSLBackend({ image: "local" });

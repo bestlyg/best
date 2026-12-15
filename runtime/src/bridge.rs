@@ -1,5 +1,5 @@
 //! Serialize request/reply pairs on the runner's single connection to its SDK.
-use crate::{line, send};
+use crate::{ipc::request, line};
 use anyhow::{ensure, Context, Result};
 use serde_json::{json, Value};
 use std::{
@@ -10,17 +10,9 @@ use std::{
         net::{UnixListener, UnixStream},
     },
     path::Path,
-    sync::Mutex,
     thread,
     time::Duration,
 };
-static CHANNEL: Mutex<()> = Mutex::new(());
-pub fn request(message: &Value) -> Result<Value> {
-    let _lock = CHANNEL.lock().unwrap();
-    send(message)?;
-    line(io::stdin().lock(), 4 * 1024 * 1024)
-}
-
 // One JSON line in each direction. Do not rely on a half-close to signal
 // end-of-message: both peers must be able to keep the socket open for replies.
 fn write_message(mut socket: &UnixStream, message: &Value) -> Result<()> {

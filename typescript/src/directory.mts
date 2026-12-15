@@ -27,11 +27,21 @@ export class DirectoryVolume extends Volume {
       throw Error("Expected canonical directory");
     let p = this.root;
     for (const x of path ? check(path).split("/") : []) {
+      if (
+        process.platform === "win32" &&
+        (/[<>:"|?*]|[. ]$/.test(x) ||
+          /^(?:CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(?:COM|LPT)[0-9¹²³])$/i.test(
+            x.split(".")[0].trimEnd(),
+          ))
+      )
+        throw Error("Invalid Windows path component");
       p = join(p, x);
       const st = await fs.lstat(p).catch((e) => {
         if (e.code !== "ENOENT") throw e;
       });
       if (st?.isSymbolicLink()) throw Error("Symlinks denied");
+      if (st && process.platform === "win32" && (await fs.realpath(p)) !== p)
+        throw Error("Unsupported Windows alias");
     }
     return p;
   }

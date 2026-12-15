@@ -11,6 +11,8 @@ import {
   MacOSSandboxBackend,
   LinuxSandboxBackend,
   DockerSandboxBackend,
+  WinFspBackend,
+  WSLBackend,
   E2BSandboxBackend,
   CubeSandboxBackend,
   AgentEnvBackend,
@@ -116,6 +118,8 @@ export class SandboxConfig {
       "macos",
       "linux",
       "docker",
+      "wsl",
+      "winfsp",
       "cube",
       "e2b",
       "agentenv",
@@ -127,7 +131,9 @@ export class SandboxConfig {
         ? process.platform === "darwin"
           ? "macos"
           : process.platform === "win32"
-            ? "docker"
+            ? "docker" in config && !("wsl" in config)
+              ? "docker"
+              : "wsl"
             : process.platform
         : kind;
     const v = config[key] ?? {};
@@ -135,6 +141,8 @@ export class SandboxConfig {
       macos: ["volume_mode", "python"],
       linux: ["volume_mode", "python"],
       docker: ["image", "python"],
+      wsl: ["distribution", "volume_mode"],
+      winfsp: ["volume_mode", "python"],
       cube: [
         "template",
         "api_key_file",
@@ -159,7 +167,18 @@ export class SandboxConfig {
     const local = { volumeMode: v.volume_mode, python: v.python };
     switch (kind) {
       case "local":
-        return localBackend({ ...local, image: v.image });
+        return localBackend({
+          ...local,
+          image: v.image,
+          distribution: v.distribution,
+        });
+      case "wsl":
+        return new WSLBackend({
+          distribution: v.distribution,
+          volumeMode: v.volume_mode,
+        });
+      case "winfsp":
+        return new WinFspBackend(local);
       case "macos":
         return new MacOSSandboxBackend(local);
       case "linux":

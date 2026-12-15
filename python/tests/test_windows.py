@@ -1,0 +1,169 @@
+"""Portable routing tests and opt-in integration against real Windows mounts."""
+
+import base64
+import os
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import best_sandbox as b
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def test_backend_configuration(monkeypatch):
+    for name, cls in (("winfsp", b.WinFspBackend), ("wsl", b.WSLBackend)):
+        box = b.SandboxConfig.from_file(ROOT / "contracts" / f"{name}.toml").create()
+        assert isinstance(box.backend, cls)
+        assert box.backend.name == name and box.backend.volume_mode == "fuse"
+        assert cls(volume_mode="sync").volume_mode == "sync"
+        with pytest.raises(ValueError):
+            cls(volume_mode="other")
+        with pytest.raises(TypeError):
+            b.SandboxConfig(
+                {"backend": {"type": name, name: {"unexpected": 1}}}
+            ).create()
+    for invalid in ("--help", "", "Ubuntu\n", "a/b", "a;b", "A" * 129, 1):
+        with pytest.raises(ValueError):
+            b.WSLBackend(distribution=invalid)
+    monkeypatch.setattr(b.backends, "sys", SimpleNamespace(platform="win32"))
+    assert isinstance(b.local_backend(), b.WSLBackend)
+    assert isinstance(b.local_backend(image="local"), b.DockerSandboxBackend)
+    local = {"type": "local", "docker": {"image": "local"}}
+    assert b.SandboxConfig({"backend": local}).create().backend.name == "docker"
+    local["wsl"] = {"image": "invalid"}
+    with pytest.raises(TypeError):
+        b.SandboxConfig({"backend": local}).create()
+    local["wsl"] = {"distribution": "Ubuntu 24.04"}
+    assert (
+        b.SandboxConfig({"backend": local}).create().backend.distribution
+        == "Ubuntu 24.04"
+    )
+
+
+@pytest.mark.asyncio
+async def test_win_not_available_never_uses_host(monkeypatch):
+    monkeypatch.setattr(b.backends, "sys", SimpleNamespace(platform="darwin"))
+    for backend in (b.WinFspBackend(), b.WSLBackend()):
+        box = b.Sandbox.create(backend=backend)
+        with pytest.raises(RuntimeError, match="Windows host"):
+            async with box.spawn(defer_compute=False):
+                pytest.fail("unexpected host fallback")
+        assert not box.list()
+    with pytest.raises(NotImplementedError, match="commands"):
+        async with b.Sandbox.create(
+            backend=b.WinFspBackend(), commands=[b.Command("test_cmd", lambda *_: "no")]
+        ).spawn():
+            pytest.fail("WinFsp does not expose host commands")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("wsl", [True, False])
+async def test_windows_transport_and_live_callback(monkeypatch, tmp_path, wsl):
+    monkeypatch.setattr(b.backends, "sys", SimpleNamespace(platform="win32"))
+    monkeypatch.setenv("SystemRoot", str(tmp_path))
+    monkeypatch.setattr(b.backends, "_runner", lambda: tmp_path / "runner.exe")
+
+    async def transport(argv, cfg, dispatch, *, stop_on_eof):
+        assert stop_on_eof
+        assert cfg["code"] == "echo 42" and cfg["env"] == {"TEST": "42"}
+        assert cfg["live"] == ["input"] and cfg["trees"]["input"] == {}
+        assert "workspace" in cfg["trees"]
+        if wsl:
+            assert argv == [
+                str(tmp_path / "System32" / "wsl.exe"),
+                "--distribution",
+                "My Distro",
+                "--cd",
+                "/",
+                "--exec",
+                "/usr/local/bin/best-sandbox-runner",
+                "--wsl2",
+            ]
+            assert cfg["backend"] == "linux"
+            command = await dispatch({"op": "command", "name": "demo", "args": ["42"]})
+            assert command["stdout"] == "42"
+        else:
+            assert argv == [str(tmp_path / "runner.exe")]
+            assert cfg["backend"] == "winfsp" and cfg["python"] == "python.exe"
+        data = await dispatch(
+            {
+                "op": "volume",
+                "method": "read",
+                "path": "/input/file",
+                "offset": 1,
+                "length": 2,
+            }
+        )
+        assert base64.b64decode(data) == b"42"
+        return {"exitCode": 0, "stdout": "ok", "trees": {}}
+
+    monkeypatch.setattr(b.backends, "_process", transport)
+    backend = (
+        b.WSLBackend(distribution="My Distro")
+        if wsl
+        else b.WinFspBackend(python="python.exe")
+    )
+    box = b.Sandbox.create(
+        backend=backend,
+        mounts={"/input": b.MemoryVolume({"file": "-42-"})},
+        commands=[b.Command("demo", lambda scope, args: args[0])] if wsl else [],
+    )
+    async with box.spawn() as s:
+        assert (await s.bash("echo 42", env={"TEST": "42"})).stdout == "ok"
+    await box.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name", ["winfsp", "wsl"])
+async def test_real_windows(name, tmp_path):
+    if sys.platform != "win32" or not os.getenv("BEST_TEST_" + name.upper()):
+        pytest.skip("Requires Windows and configured " + name)
+    secret = tmp_path / "private.txt"
+    secret.write_text("not for the guest")
+    box = b.SandboxConfig.from_file(ROOT / "contracts" / f"{name}.toml").create(
+        mounts={
+            "/input": b.MemoryVolume({"x": "42"}),
+            "/output": b.MemoryVolume(capabilities=b.VolumeCapabilities.read_write()),
+        },
+        commands=[b.Command("demo", lambda *_: "42")] if name == "wsl" else [],
+    )
+    try:
+        async with box.spawn() as s:
+            result = await s.python(
+                "from pathlib import Path\nimport os\n"
+                "assert Path('input/x').read_text()==os.environ['EXPECTED']\n"
+                "try: Path('input/x').write_text('0')\n"
+                "except OSError: pass\n"
+                "else: raise AssertionError('read-only mount')\n"
+                "Path('output/a').write_text('42')\n"
+                "Path('workspace/ok').write_text('42')",
+                env={"EXPECTED": "42"},
+            )
+            assert result.exit_code == 0, result
+            assert await s.read_file("/output/a") == "42"
+            assert await s.read_file("/workspace/ok") == "42"
+            if name == "winfsp":
+                result = await s.python(f"open({str(secret)!r}).read()")
+                assert result.exit_code and "PermissionError" in result.stderr, result
+            else:
+                assert (await s.bash("demo")).stdout == "42"
+            result = await s.python(
+                "open('workspace/ok','w').write('0')\nraise SystemExit(7)"
+            )
+            assert result.exit_code == 7 and await s.read_file("/workspace/ok") == "42"
+    finally:
+        await box.close()
+
+
+@pytest.mark.asyncio
+async def test_windows_volume_names():
+    from best_sandbox.volumes import _windows_component
+
+    for name in ("a:stream", "d:", "LPT1.txt", "NUL", "con .txt", "x ", "x."):
+        with pytest.raises(PermissionError):
+            _windows_component(name)
+    v = b.MemoryVolume({"one/two/three": "ok"})
+    assert await v.listdir("one") == ["two/"]
+    assert await v.listdir("one/two") == ["three"]

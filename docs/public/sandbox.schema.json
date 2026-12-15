@@ -34,6 +34,8 @@
             "macos",
             "linux",
             "docker",
+            "wsl",
+            "winfsp",
             "cube",
             "e2b",
             "agentenv",
@@ -46,6 +48,18 @@
         "linux": {
           "$ref": "#/$defs/native"
         },
+        "wsl": {
+          "type": "object",
+          "properties": {
+            "distribution": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9_. -]{0,126}[A-Za-z0-9_.-])?$"
+            },
+            "volume_mode": { "enum": ["sync", "fuse"] }
+          },
+          "additionalProperties": false
+        },
+        "winfsp": { "$ref": "#/$defs/native" },
         "docker": {
           "type": "object",
           "properties": {

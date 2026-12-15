@@ -3,3 +3,6 @@ type = "local"
 
 [backend.linux]
 volume_mode = "sync"
+
+[backend.wsl]
+volume_mode = "sync"

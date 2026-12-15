@@ -4,7 +4,9 @@
 
 BestSandbox lets an application give a task a private workspace, mount authorized data, expose selected host commands, and observe execution. Python and TypeScript each own their session lifecycle and extension APIs. In 0.3.0 the two SDKs use a standalone Rust executable, `best-sandbox-runner`, for process isolation, filesystem projection and guest communication.
 
-The Python SDK needs Python 3.11+. The Node SDK needs Node.js 22.19+. The local 0.3.0 build supports macOS with Seatbelt and Linux with Bubblewrap. Live mounts use the system FUSE 2 library. Docker uses a preloaded image. Remote Linux templates must provide `best-sandbox-runner` on PATH and the interpreters you enable. See [backend prerequisites](https://bestlyg.github.io/best-sandbox/backends) before running untrusted input.
+The Python SDK needs Python 3.11+. The Node SDK needs Node.js 22.19+. The local 0.3.0 build supports macOS with Seatbelt and Linux with Bubblewrap. Live mounts on these systems use the system FUSE 2 library. Docker uses a preloaded image. Remote Linux templates must provide `best-sandbox-runner` on PATH and the interpreters you enable. See [backend prerequisites](https://bestlyg.github.io/best-sandbox/backends) before running untrusted input.
+
+Windows support is experimental. The Windows SDK defaults to [WSL2](https://bestlyg.github.io/best-sandbox/backend/wsl.html) with the matching Linux runner installed at `/usr/local/bin/best-sandbox-runner` in the distribution. Supplying a Docker image keeps the Docker route. Select [WinFspBackend](https://bestlyg.github.io/best-sandbox/backend/winfsp.html) explicitly for native AppContainer execution. Live Windows mounts require WinFsp 2.x. Native host command callbacks are unavailable. Run the [Windows checks](https://bestlyg.github.io/best-sandbox/testing.html#windows-validation) before using either backend.
 
 ## Install in your project
 

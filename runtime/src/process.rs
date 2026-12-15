@@ -17,7 +17,11 @@ type Chunk = (usize, io::Result<Vec<u8>>);
 fn drain(mut stream: impl Read + Send + 'static, index: usize, tx: SyncSender<Chunk>) {
     thread::spawn(move || loop {
         let mut buf = vec![0; 16384];
-        let read = stream.read(&mut buf);
+        let read = match stream.read(&mut buf) {
+            #[cfg(windows)]
+            Err(e) if e.kind() == io::ErrorKind::BrokenPipe => Ok(0),
+            other => other,
+        };
         let done = !matches!(read,Ok(n) if n>0);
         if tx
             .send((
@@ -49,21 +53,40 @@ impl Drop for Guest {
     }
 }
 
-pub fn run(
-    cmd: &mut Command,
-    mut limit: usize,
-    deadline: Instant,
-    stop: &AtomicBool,
-) -> Result<Value> {
+pub fn run(cmd: &mut Command, limit: usize, deadline: Instant, stop: &AtomicBool) -> Result<Value> {
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;
         cmd.process_group(0);
     }
     let mut guest = Guest(cmd.stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?);
+    let out = guest.0.stdout.take().unwrap();
+    let err = guest.0.stderr.take().unwrap();
+    capture(out, err, limit, deadline, stop, || {
+        let Some(s) = guest.0.try_wait()? else {
+            return Ok(None);
+        };
+        #[cfg(unix)]
+        {
+            use std::os::unix::process::ExitStatusExt;
+            Ok(Some(s.code().unwrap_or_else(|| -s.signal().unwrap_or(1))))
+        }
+        #[cfg(not(unix))]
+        Ok(Some(s.code().unwrap_or(1)))
+    })
+}
+
+pub fn capture(
+    out: impl Read + Send + 'static,
+    err: impl Read + Send + 'static,
+    mut limit: usize,
+    deadline: Instant,
+    stop: &AtomicBool,
+    mut poll: impl FnMut() -> Result<Option<i32>>,
+) -> Result<Value> {
     let (tx, rx) = sync_channel(4);
-    drain(guest.0.stdout.take().unwrap(), 0, tx.clone());
-    drain(guest.0.stderr.take().unwrap(), 1, tx);
+    drain(out, 0, tx.clone());
+    drain(err, 1, tx);
     let mut buffers = [vec![], vec![]];
     let mut closed = 0;
     let status = loop {
@@ -75,14 +98,8 @@ pub fn run(
         }
         let wait = remaining.min(Duration::from_millis(10));
         if closed == 2 {
-            if let Some(s) = guest.0.try_wait()? {
-                #[cfg(unix)]
-                {
-                    use std::os::unix::process::ExitStatusExt;
-                    break s.code().unwrap_or_else(|| -s.signal().unwrap_or(1));
-                }
-                #[cfg(not(unix))]
-                break s.code().unwrap_or(1);
+            if let Some(code) = poll()? {
+                break code;
             }
             thread::sleep(wait);
             continue;

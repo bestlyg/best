@@ -9,6 +9,8 @@ from .backends import (
     MacOSSandboxBackend,
     MicroVMBackend,
     SandboxBackend,
+    WinFspBackend,
+    WSLBackend,
     local_backend,
 )
 from .config import SandboxConfig, SandboxPermissions
@@ -87,6 +89,8 @@ __all__ = [
     "VirtualFileSystem",
     "Volume",
     "VolumeCapabilities",
+    "WSLBackend",
+    "WinFspBackend",
     "Workspace",
     "backends",
     "config",

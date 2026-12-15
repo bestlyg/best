@@ -82,6 +82,8 @@ import ApiLookup from '../.vitepress/theme/ApiLookup.vue'
 - [local_backend](./python/local-backend) 按当前平台选择本机后端
 - [MacOSSandboxBackend](./python/macossandboxbackend) 用 Seatbelt 隔离进程
 - [LinuxSandboxBackend](./python/linuxsandboxbackend) 用 Bubblewrap 隔离进程
+- [WSLBackend](./python/wslbackend) 在 WSL2 内运行 Linux Runner
+- [WinFspBackend](./python/winfspbackend) 用 AppContainer 和 WinFsp 运行 Windows 程序
 - [DockerSandboxBackend](./python/dockersandboxbackend) 在预装镜像中运行脚本
 - [MicroVMBackend](./python/microvmbackend) 通过 SSH 连接 Linux 来宾
 - [AgentEnvBackend](./python/agentenvbackend) 通过 AgentENV 管理实例

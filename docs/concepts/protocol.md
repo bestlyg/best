@@ -4,6 +4,8 @@ Python 和 TypeScript 的内置后端复用同一份 Rust 程序 `best-sandbox-r
 
 内置运行时接收以换行分隔的 JSON。TypeScript 的 `Frame` 和 `Reply` 描述执行请求和结果。下面列出同步执行的最小示意请求，内置后端还会补充受信的 `backend` 等运行参数。
 
+[WSL2](../backend/wsl) 使用 Linux 请求帧，SDK 通过 `wsl.exe` 调用发行版中的 `/usr/local/bin/best-sandbox-runner --wsl2`。宿主事件仍标记为 `wsl`。[WinFsp](../backend/winfsp) 使用 `backend = "winfsp"`，只接受卷回调。两种 Windows 传输在取消时都会先关闭标准输入，让 Runner 中断任务并释放资源。
+
 ## 构建和自检
 
 本机 wheel 和 Node 包按平台提供可执行文件。使用源码时，在仓库根目录用 Rust 1.83 以上工具链构建。运行 `--version` 无需启动沙箱。

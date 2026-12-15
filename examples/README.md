@@ -13,7 +13,7 @@
 | Bash → JavaScript → Python | [javascript-py](./javascript-py/) | [javascript-ts](./javascript-ts/) | `30` |
 | 日志和指标 | [plugins-py](./plugins-py/) | [plugins-ts](./plugins-ts/) | `plugins 1 succeeded` |
 | RxPY 和 RxJS | [reactive-py](./reactive-py/) | [reactive-ts](./reactive-ts/) | `reactive 1 failed` |
-| 后端探针 | [probe-py](./probe-py/) | [probe-ts](./probe-ts/) | `macos ok` 或 `linux ok` |
+| 后端探针 | [probe-py](./probe-py/) | [probe-ts](./probe-ts/) | `macos ok`、`linux ok`、`wsl ok` 或 `winfsp ok` |
 | LangChain 工具 | [langchain-tools-py](./langchain-tools-py/) | [langchain-tools-ts](./langchain-tools-ts/) | `LangChain 42` |
 | LangChain 中间件 | [langchain-middleware-py](./langchain-middleware-py/) | [langchain-middleware-ts](./langchain-middleware-ts/) | `LangChain middleware 42` |
 | DeepSeek Harness | [dsh-py](./dsh-py/) | [dsh-ts](./dsh-ts/) | `DSH Python 42` 或 `DSH 42` |
@@ -22,7 +22,7 @@
 
 ## 在示例目录运行
 
-从源码启动示例需要 Rust 1.83 以上工具链，用于编译公共 Runner。Python 示例使用 Python 3.11 以上版本，Node 示例使用 Node.js 22.19 以上版本。使用支持 Seatbelt 的 macOS 或装有 Bubblewrap 的 Linux，详见[后端要求](../docs/backends.md)。以下两组命令分别从仓库根目录开始，可将目录名替换为表中同一列的任意项目。
+从源码启动示例需要 Rust 1.83 以上工具链，用于编译公共 Runner。Python 示例使用 Python 3.11 以上版本，Node 示例使用 Node.js 22.19 以上版本。使用支持 Seatbelt 的 macOS、装有 Bubblewrap 的 Linux，或已配置 [WSL2](../docs/backend/wsl.md) 的 Windows，详见[后端要求](../docs/backends.md)。以下两组命令分别从仓库根目录开始，可将目录名替换为表中同一列的任意项目。
 
 ```sh
 cd examples/quickstart-py

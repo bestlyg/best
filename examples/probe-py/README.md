@@ -14,6 +14,6 @@ uv run --locked main.py
 macos ok
 ```
 
-Linux 上预期为 `linux ok`。可运行 `uv run --locked main.py /path/to/backend.toml` 切换后端。仅在已配置空闲保留的云端模板上追加 `--reuse` 检查实例复用。访问远端可能产生费用。
+Linux 上预期为 `linux ok`。Windows 默认使用 WSL2，预期为 `wsl ok`。可传入 `../../contracts/winfsp.toml` 检查原生后端，预期为 `winfsp ok`。详见[Windows 实机验证](../../docs/testing.md#windows-validation)。可运行 `uv run --locked main.py /path/to/backend.toml` 切换后端。仅在已配置空闲保留的云端模板上追加 `--reuse` 检查实例复用。访问远端可能产生费用。
 
 [使用说明](../../docs/testing.md) · [所有示例](../README.md)

@@ -844,7 +844,7 @@ const volumeMode = [
 ];
 const python = [
   "str",
-  "macOS 来宾使用的 Python 解释器。Rust Runner 直接启动，Linux 和 Docker 使用各自隔离环境里的 python3。",
+  "macOS 或 WinFsp 使用的 Python 解释器。Linux、WSL2 和 Docker 使用隔离环境中的 python3。",
 ];
 const image = [
   "str",
@@ -890,17 +890,25 @@ const local = {
   ),
 };
 const localOpt = { python, volumeMode };
+const distribution = [
+  "str | None",
+  "WSL2 发行版的注册名，省略时使用系统默认发行版。名称作为单独的参数传给 wsl.exe。",
+];
+const winPython = [
+  "str | None",
+  "系统级 Python 可执行文件路径。省略时在宿主 PATH 上查找 python.exe，AppContainer 必须能读取该安装目录。",
+];
 const localFactory = {
   "**kwargs": [
     "str",
-    "转交给当前平台的构造器。macOS 和 Linux 可传 volume_mode、python，Windows 需提供 image，可传 python。",
+    "转交给当前平台的构造器。macOS 和 Linux 可传 volume_mode、python，Windows 默认使用 WSL2，可传 distribution、volume_mode。指定 image 时使用 Docker。",
   ],
   options:
-    "本机运行器设置。Windows 必须提供 image，macOS 和 Linux 分别默认使用 sync、fuse。",
-  ...group("options", { image, ...localOpt }),
+    "本机运行器设置。Windows 默认使用 WSL2，显式提供 image 时选择 Docker。macOS 默认 sync，Linux 默认 fuse。",
+  ...group("options", { image, distribution, ...localOpt }),
   return: [
     "SandboxBackend",
-    "按当前平台选择 macOS、Linux 或 Windows 上的 Docker 后端。未支持的平台会报错。",
+    "按当前平台选择 macOS、Linux、WSL2 或带镜像的 Docker 后端。未支持的平台会报错。",
   ],
 };
 const host = [
@@ -1052,6 +1060,34 @@ Object.assign(common, {
         opts: "默认以 fuse 访问符合条件的服务卷。可改为 sync 或指定运行器解释器。",
       },
       "用 Bubblewrap 建立本地 Linux 隔离环境。",
+    ),
+  },
+  WSLBackend: {
+    ...backendSpec,
+    distribution,
+    ...ctor(
+      "WSLBackend",
+      {
+        distribution,
+        volumeMode,
+        opts: "WSL2 发行版和卷模式。默认选择系统默认发行版，服务卷使用 fuse。",
+        ...group("opts", { distribution, volumeMode }),
+      },
+      "通过 wsl.exe 在 WSL2 内启动 Linux Runner，支持宿主命令和实时卷。",
+    ),
+  },
+  WinFspBackend: {
+    ...backendSpec,
+    python: winPython,
+    ...ctor(
+      "WinFspBackend",
+      {
+        python: winPython,
+        volumeMode,
+        opts: "Windows 解释器和服务卷模式。默认 fuse，sync 不加载 WinFsp。",
+        ...group("opts", { python: winPython, volumeMode }),
+      },
+      "使用 AppContainer 和 Job Object 启动 Windows 进程。实时服务卷使用 WinFsp，宿主命令不可用。",
     ),
   },
   DockerSandboxBackend: {
@@ -1271,6 +1307,8 @@ const tsNotes = {
   ...Object.fromEntries(
     [
       "Local",
+      "WSLBackend",
+      "WinFspBackend",
       "LinuxSandboxBackend",
       "MacOSSandboxBackend",
       "DockerSandboxBackend",

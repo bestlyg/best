@@ -1,0 +1,5 @@
+[backend]
+type = "wsl"
+
+[backend.wsl]
+volume_mode = "fuse"

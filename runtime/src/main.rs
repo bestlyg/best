@@ -17,9 +17,15 @@ use std::{
 mod bridge;
 #[cfg(unix)]
 mod fuse;
+mod fuse_ops;
+mod ipc;
 mod launch;
 mod process;
 mod tree;
+#[cfg(windows)]
+mod windows;
+#[cfg(windows)]
+mod winfsp;
 
 type Tree = BTreeMap<String, Option<String>>;
 const LIMIT: usize = 32 * 1024 * 1024;
@@ -139,6 +145,14 @@ impl Frame {
                         .all(|c| c.is_ascii_alphanumeric() || b"./_:@-".contains(&c)),
                 "Invalid image"
             );
+        } else if self.backend == "winfsp" {
+            ensure!(cfg!(windows), "WinFsp requires a Windows host");
+            ensure!(
+                self.commands.is_empty(),
+                "WinFsp does not support host commands"
+            );
+            #[cfg(windows)]
+            windows::validate(self)?;
         } else {
             ensure!(
                 self.backend == env::consts::OS
@@ -184,6 +198,10 @@ fn execute(frame: Frame, stop: Arc<AtomicBool>) -> Result<Value> {
         temp.tempdir()?
     };
     let root = dir.path().canonicalize()?;
+    #[cfg(windows)]
+    if frame.backend == "winfsp" {
+        return windows::execute(&frame, &root, deadline, &stop);
+    }
     let view = root.join("view");
     fs::create_dir(&view)?;
     fs::create_dir(root.join("tmp"))?;
@@ -240,6 +258,15 @@ fn execute(frame: Frame, stop: Arc<AtomicBool>) -> Result<Value> {
     Ok(output)
 }
 
+fn check_wsl2(release: &str, backend: &str) -> Result<()> {
+    let name = release.trim().to_ascii_lowercase();
+    ensure!(
+        backend == "linux" && name.contains("microsoft") && name.contains("wsl2"),
+        "Expected a WSL2 distribution with the Microsoft WSL2 kernel"
+    );
+    Ok(())
+}
+
 fn main() -> Result<()> {
     #[cfg(unix)]
     match env::args().nth(1).as_deref() {
@@ -256,7 +283,17 @@ fn main() -> Result<()> {
     for sig in [libc::SIGTERM, libc::SIGINT, libc::SIGHUP] {
         signal_hook::flag::register(sig, stop.clone())?;
     }
-    let frame = serde_json::from_value(line(io::stdin().lock(), 64 * 1024 * 1024)?)?;
+    let wsl = env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--wsl2"));
+    let frame: Frame = serde_json::from_value(line(io::stdin().lock(), 64 * 1024 * 1024)?)?;
+    if wsl {
+        check_wsl2(
+            &fs::read_to_string("/proc/sys/kernel/osrelease").context("WSL2 kernel required")?,
+            &frame.backend,
+        )?;
+    }
+    if wsl || frame.backend == "winfsp" {
+        ipc::watch(stop.clone());
+    }
     let output = execute(frame, stop)?;
     send(&json!({"result":output}))
 }
@@ -272,6 +309,15 @@ mod tests {
             "trees":{"workspace":{}},"live":[],"writable":["workspace"],"denyWrite":[]
         }))
         .unwrap()
+    }
+
+    #[test]
+    fn wsl_requires_a_linux_frame_and_wsl2_kernel() {
+        let release = "6.6.87.2-microsoft-standard-WSL2\n";
+        assert!(check_wsl2(release, "linux").is_ok());
+        assert!(check_wsl2(release, "docker").is_err());
+        assert!(check_wsl2("4.4.0-19041-Microsoft", "linux").is_err());
+        assert!(check_wsl2("6.8.0-generic", "linux").is_err());
     }
 
     #[test]

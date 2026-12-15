@@ -13,7 +13,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Mapping
 from dataclasses import dataclass
 from hashlib import sha256
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import TypeAlias
 
 LIMIT = 32 * 1024 * 1024
@@ -123,7 +123,10 @@ class MemoryVolume(Volume):
             for k, v in (files or {}).items()
         }
         self._dirs = {
-            str(p) for name in self._files for p in Path(name).parents if str(p) != "."
+            str(p)
+            for name in self._files
+            for p in PurePosixPath(name).parents
+            if str(p) != "."
         }
         if self._dirs.intersection(self._files):
             raise ValueError("File conflicts with directory")
@@ -182,6 +185,16 @@ class MemoryVolume(Volume):
         self._dirs.remove(path)
 
 
+def _windows_component(part: str) -> None:
+    stem = part.partition(".")[0].rstrip().upper()
+    if (
+        re.search(r'[<>:"|?*]', part)
+        or part.endswith((".", " "))
+        or re.fullmatch(r"CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(?:COM|LPT)[0-9¹²³]", stem)
+    ):
+        raise PermissionError("Invalid Windows path component")
+
+
 class DirectoryVolume(Volume):
     """Project a private host directory. Other processes must not replace its entries during execution."""
 
@@ -200,7 +213,19 @@ class DirectoryVolume(Volume):
     def _path(self, name):
         p = self.root
         for part in check(name).split("/"):
+            if os.name == "nt":
+                _windows_component(part)
             p = p / part
+            if os.name == "nt":
+                try:
+                    attrs = p.lstat().st_file_attributes
+                except FileNotFoundError:
+                    continue
+                if (
+                    attrs & stat.FILE_ATTRIBUTE_REPARSE_POINT
+                    or p.resolve(strict=True).name != part
+                ):
+                    raise PermissionError("Unsupported Windows alias")
             if p.is_symlink():
                 raise PermissionError("Symlinks are not supported")
         return p

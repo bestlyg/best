@@ -11,7 +11,7 @@ SandboxConfig 使用的配置字典。具体可用键由 TOML Schema 和运行�
 
 <!-- api:Table -->
 
-签名依赖，非公开导出 · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/config.mts#L19)
+签名依赖，非公开导出 · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/config.mts#L21)
 
 ## 成员与类型
 

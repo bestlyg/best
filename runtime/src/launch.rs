@@ -24,7 +24,7 @@ impl Drop for Launch {
     }
 }
 
-fn resolve(program: &str) -> Option<PathBuf> {
+pub(crate) fn resolve(program: &str) -> Option<PathBuf> {
     let path = Path::new(program);
     if path.is_absolute() {
         return path.canonicalize().ok();
@@ -348,6 +348,14 @@ pub fn prepare(frame: &Frame, root: &Path) -> Result<Launch> {
     if container {
         command.arg(frame.image.as_ref().unwrap());
     }
+    script_args(&mut command, frame, flags)?;
+    Ok(Launch {
+        command,
+        container: name,
+    })
+}
+
+pub(crate) fn script_args(command: &mut Command, frame: &Frame, flags: &[&str]) -> Result<()> {
     if let Some(entry) = &frame.entry {
         // Always pass the path as a single argument relative to the execution root.
         // Python isolated mode omits the script directory. Add only that directory
@@ -374,8 +382,5 @@ pub fn prepare(frame: &Frame, root: &Path) -> Result<Launch> {
     } else {
         command.args(flags);
     }
-    Ok(Launch {
-        command,
-        container: name,
-    })
+    Ok(())
 }

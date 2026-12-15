@@ -1,0 +1,5 @@
+[backend]
+type = "winfsp"
+
+[backend.winfsp]
+volume_mode = "fuse"

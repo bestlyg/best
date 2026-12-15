@@ -9,7 +9,7 @@ import { defineTool, type ToolExecutionToken } from "@deepseek-ai/dsh-tools";
 
 const worker = spawn(
   "uv",
-  ["run", "--isolated", "--locked", "--no-dev", "main.py", "--stdio"],
+  ["run", "--isolated", "--locked", "--no-dev", "python", "main.py", "--stdio"],
   {
     cwd: resolve(import.meta.dirname, "../dsh-py"),
     stdio: ["pipe", "pipe", "inherit"],

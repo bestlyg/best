@@ -9,11 +9,13 @@
 | `/workspace`、`DirectoryVolume` | 始终使用[同步视图](./sync) |
 | 允许读取的其他服务卷 | 后端选择 `fuse` 后，通过宿主回调访问 |
 | macOS 上开放写操作的实时服务卷 | 不支持，应显式选择 `sync` |
+| [WSL2](../backend/wsl) | 在发行版中通过 Linux FUSE 挂载服务卷 |
+| [WinFsp](../backend/winfsp) | 在原生 Windows 进程的执行目录中创建临时挂载点 |
 | Docker、AgentENV | 使用同步模式 |
 
 ## 启用前的检查
 
-在实际运行脚本的机器上准备挂载条件。[Linux](../backend/linux) 检查 `/dev/fuse`、libfuse 2 和卸载命令。[macOS](../backend/macos) 需要可用的 macFUSE 5。Rust Runner 在挂载时动态加载系统的 libfuse 2。
+在实际运行脚本的机器上准备挂载条件。[Linux](../backend/linux) 检查 `/dev/fuse`、libfuse 2 和卸载命令。[macOS](../backend/macos) 需要可用的 macFUSE 5。在 Windows 上，WSL2 需要在发行版内满足 Linux 条件，原生后端需要安装 WinFsp 2.x 和使用本地 NTFS 临时目录。
 
 ::: code-group
 ```python [Python]

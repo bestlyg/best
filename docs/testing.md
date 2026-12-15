@@ -65,6 +65,8 @@ TypeScript 示例首次安装依赖后，后续可直接运行 `pnpm start`。�
 |---|---|---|
 | macOS | macOS 上运行原生命令、只读挂载、拒绝读取、版本冲突和超时 | 开启 macFUSE 5 |
 | Linux | Linux 上运行 Bubblewrap 同步模式 | 开启 FUSE |
+| WSL2 | 校验启动参数、双向回调和平台限制 | Windows 上配置 WSL2 和 Linux Runner |
+| WinFsp | 校验配置、路径、协议和拒绝宿主命令 | Windows 上安装 WinFsp 并配置解释器 |
 | Docker | 默认跳过 | 本地守护程序与预装镜像 |
 | E2B / Cube | 官方 SDK 连接本地 REST 和 Connect RPC 服务，检查身份、授权头、回调和释放。独立测试验证实例池 | 真实模板与凭据 |
 | MicroVM | 本地替代 SSH 传输，在 Linux 上执行本机 Rust Runner | 已配置的 SSH 主机别名 |
@@ -83,6 +85,30 @@ pnpm run test
 ```
 
 JavaScript 容器测试独立开启。只有在 `BEST_TEST_NODE_IMAGE` 中指定已经预装 Node.js 的本地镜像名称时才会运行，测试不会拉取或构建镜像。测试检查 Node.js 进程能否读取注入的变量，并把文件写回工作区。
+
+## Windows 实机验证 {#windows-validation}
+
+在 Windows 主机上先按[WSL2](./backend/wsl)或[WinFsp](./backend/winfsp)准备环境。以下命令从仓库根目录启动，使用 PowerShell。按环境选择一个开关。不要用 Windows 宿主的 `BEST_TEST_FUSE` 代替这两个专用开关。
+
+```powershell
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm run build
+$env:BEST_TEST_WSL = "1"
+# 测试原生后端时改用 $env:BEST_TEST_WINFSP = "1"
+uv run --locked pytest -q -rs python/tests/test_windows.py
+node --test typescript/test/windows.test.mjs
+```
+
+WSL2 测试使用系统默认发行版。Python 检查实时卷读写、只读保护、同步回写、失败时保留原工作区，以及 WSL2 的命令回调或原生 AppContainer 的私有文件隔离。Node 从工作区启动 TypeScript 文件并校验读写和失败后保留的文件。确认目标后端的测试实际运行，不能将跳过记为通过。切换后端前可用 `Remove-Item Env:BEST_TEST_WSL` 清除前一个开关。
+
+探针还会跨两条命令检查工作区，原生模式需要额外安装 Git for Windows。把文件名换成 `winfsp.toml` 可测试原生后端。
+
+```powershell
+uv run --locked --project examples/probe-py examples/probe-py/main.py contracts/wsl.toml
+pnpm --dir examples/probe-ts start ../../contracts/wsl.toml
+```
+
+预期输出 `wsl ok` 或 `winfsp ok`。对比 `sync` 和 `fuse` 时，请使用独立的 TOML 文件，保留仓库里的实时挂载测试配置。
 
 ## 本地验证远程协议
 
@@ -108,7 +134,7 @@ Linux 来宾测试替换 SSH 和 AgentENV 的传输命令。测试将本机编�
 (cd examples/probe-ts && pnpm start ../../contracts/base.toml)
 ```
 
-省略配置路径时，两个项目都会读取各自的 `sandbox.toml`，使用本机同步模式。传入的相对路径以命令运行目录为准。预期在默认主机输出 `macos ok` 或 `linux ok`。探针从输入卷读取数字，Python 端执行 Bash 和 Python，Node 端执行 Bash 和 TypeScript，并校验跨命令计算结果。使用真实远程配置时，需要看到相应后端名称并确认实例已回收。协议测试不证明远程环境可用。
+省略配置路径时，两个项目都会读取各自的 `sandbox.toml`，使用本机同步模式。传入的相对路径以命令运行目录为准。预期在默认主机输出 `macos ok`、`linux ok` 或 `wsl ok`。探针从输入卷读取数字，Python 端执行 Bash 和 Python，Node 端执行 Bash 和 TypeScript，并校验跨命令计算结果。使用真实远程配置时，需要看到相应后端名称并确认实例已回收。协议测试不证明远程环境可用。
 
 ### 核对云端实例复用
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import os
 import re
 import sys
 import tempfile
@@ -45,7 +46,7 @@ async def _reply(dispatch, frame):
     return b'{"error":true}\n'
 
 
-async def _process(argv, config, dispatch):
+async def _process(argv, config, dispatch, *, stop_on_eof=False):
     proc = await asyncio.create_subprocess_exec(
         *argv, stdin=-1, stdout=-1, stderr=-1, limit=64 * 1024 * 1024
     )
@@ -68,8 +69,12 @@ async def _process(argv, config, dispatch):
         return result
     finally:
         if proc.returncode is None:
-            with contextlib.suppress(ProcessLookupError):
-                proc.terminate()
+            if stop_on_eof:
+                # Give the Windows runner / WSL guest time to release its mounts.
+                proc.stdin.close()
+            else:
+                with contextlib.suppress(ProcessLookupError):
+                    proc.terminate()
             try:
                 await asyncio.wait_for(proc.wait(), 4)
             except TimeoutError:
@@ -163,6 +168,72 @@ class LinuxSandboxBackend(_Local):
         super().__init__(volume_mode=volume_mode, **kwargs)
 
 
+class WSLBackend(SandboxBackend):
+    """Run the Linux worker in a WSL2 distribution via wsl.exe, without a shell."""
+
+    name = "wsl"
+
+    def __init__(self, *, distribution: str | None = None, volume_mode="fuse"):
+        if distribution is not None and (
+            not isinstance(distribution, str)
+            or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_. -]{0,127}", distribution)
+            or distribution.endswith(" ")
+        ):
+            raise ValueError("Invalid WSL distribution")
+        if volume_mode not in ("sync", "fuse"):
+            raise ValueError("Invalid volume mode")
+        self.distribution = distribution
+        self.volume_mode = volume_mode
+
+    async def open(self, scope):
+        if sys.platform != "win32":
+            raise RuntimeError("WSLBackend requires a Windows host")
+        argv = [str(Path(os.environ["SystemRoot"]) / "System32" / "wsl.exe")]
+        if self.distribution:
+            argv.extend(["--distribution", self.distribution])
+        argv.extend(
+            ["--cd", "/", "--exec", "/usr/local/bin/best-sandbox-runner", "--wsl2"]
+        )
+
+        async def run(cfg, dispatch):
+            return await _process(
+                argv, {**cfg, "backend": "linux"}, dispatch, stop_on_eof=True
+            )
+
+        return _Execution(scope.sandbox_id, run)
+
+
+class WinFspBackend(SandboxBackend):
+    """Run native Windows programs in AppContainer with WinFsp service mounts."""
+
+    name = "winfsp"
+    supports_commands = False
+
+    def __init__(self, *, volume_mode="fuse", python: str | None = None):
+        if volume_mode not in ("sync", "fuse"):
+            raise ValueError("Invalid volume mode")
+        if python is not None and (
+            not isinstance(python, str) or not python or "\0" in python
+        ):
+            raise ValueError("Invalid Python executable")
+        self.volume_mode = volume_mode
+        self.python = python
+
+    async def open(self, scope):
+        if sys.platform != "win32":
+            raise RuntimeError("WinFspBackend requires a Windows host")
+
+        async def run(cfg, dispatch):
+            return await _process(
+                [str(_runner())],
+                {**cfg, "backend": self.name, "python": self.python},
+                dispatch,
+                stop_on_eof=True,
+            )
+
+        return _Execution(scope.sandbox_id, run)
+
+
 class DockerSandboxBackend(_Local):
     """Use a preloaded local container image with no network or host command callbacks."""
 
@@ -177,13 +248,15 @@ class DockerSandboxBackend(_Local):
 
 
 def local_backend(**kwargs):
-    """Select the platform backend. Windows requires a preloaded container image."""
+    """Select the platform backend. Windows uses WSL2 unless a Docker image is specified."""
     if sys.platform == "linux":
         return LinuxSandboxBackend(**kwargs)
     if sys.platform == "darwin":
         return MacOSSandboxBackend(**kwargs)
     if sys.platform == "win32":
-        return DockerSandboxBackend(**kwargs)
+        if "image" in kwargs:
+            return DockerSandboxBackend(**kwargs)
+        return WSLBackend(**kwargs)
     raise RuntimeError("Unsupported host platform")
 
 
@@ -520,6 +593,8 @@ def backend_from_config(cfg):
         "macos": MacOSSandboxBackend,
         "linux": LinuxSandboxBackend,
         "docker": DockerSandboxBackend,
+        "wsl": WSLBackend,
+        "winfsp": WinFspBackend,
         "cube": CubeSandboxBackend,
         "e2b": E2BSandboxBackend,
         "microvm": MicroVMBackend,
@@ -527,8 +602,9 @@ def backend_from_config(cfg):
     }
     if kind not in types or set(cfg) - set(types) - {"type"}:
         raise ValueError("Unknown backend")
+    windows = "docker" if "docker" in cfg and "wsl" not in cfg else "wsl"
     target = (
-        {"darwin": "macos", "linux": "linux", "win32": "docker"}.get(sys.platform)
+        {"darwin": "macos", "linux": "linux", "win32": windows}.get(sys.platform)
         if kind == "local"
         else kind
     )
@@ -547,4 +623,4 @@ def backend_from_config(cfg):
         if not file.is_absolute():
             raise ValueError("Expected absolute credential path")
         opts["api_key"] = file.read_text().strip()
-    return types[kind](**opts)
+    return types[target if kind == "local" and target else kind](**opts)
