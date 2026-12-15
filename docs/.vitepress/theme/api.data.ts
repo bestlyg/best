@@ -14,14 +14,20 @@ export { data };
 // Keep full tables out of the landing pages. Only names and anchor targets
 // are needed for member search and navigation.
 export default {
-  watch: ["../../api/*.md", "../../api/*/*.md"],
+  watch: [
+    "../../api/*.md",
+    "../../api/*/*.md",
+    "../../toml.md",
+    "../../toml/*.md",
+  ],
   load() {
     const index: typeof data = {};
-    for (const language of ["python", "typescript"]) {
+    for (const language of ["python", "typescript", "toml"]) {
+      const directory = language === "toml" ? "toml" : `api/${language}`;
       index[language] = apiCatalog(language).flatMap(({ items }) =>
         items.map((item) => {
           const source = readFileSync(
-            `docs/api/${language}/${item.slug}.md`,
+            `docs/${directory}/${item.slug}.md`,
             "utf8",
           );
           const members = Array.from(

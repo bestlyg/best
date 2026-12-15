@@ -1,5 +1,7 @@
 # 配置与权限
 
+查具体键名、默认值和可选范围，请打开 [TOML 字段参考](./toml)。也可以直接查看[后端参数](./toml/backend)、[权限模板](./toml/permissions)或[管理员文件](./toml/requirements)。
+
 应用可以直接传对象或显式指定 TOML 文件。配置只从宿主选择的路径读取。管理员上限通过独立的 `requirements` 传入。脚本对工作区的写权限不会改变部署设置。
 
 编辑器可加载 [Sandbox JSON Schema](/sandbox.schema.json) 和 [Requirements JSON Schema](/requirements.schema.json) 校验字段。继承关系、挂载归属和最终权限由 SDK 在运行时检查。

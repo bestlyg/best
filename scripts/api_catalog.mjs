@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs";
 
-// The two hand-written indexes set the order of both the sidebar and the
+// The reference indexes set the order of both the sidebar and the
 // previous/next links. Details and search data are keyed by the same slugs.
 export function apiCatalog(language) {
-  const path = "docs/api/" + language + ".md";
+  const path =
+    language === "toml" ? "docs/toml.md" : "docs/api/" + language + ".md";
   const groups = [];
   const names = new Set();
   const slugs = new Set();
@@ -11,7 +12,7 @@ export function apiCatalog(language) {
     if (line.startsWith("### "))
       groups.push({ title: line.slice(4), items: [] });
     if (!line.startsWith("- [")) continue;
-    const link = /^- \[([\w.]+)\]\(\.\/(\w+)\/([a-z0-9-]+)\) (.+)$/.exec(line);
+    const link = /^- \[([\w.*]+)\]\(\.\/(\w+)\/([a-z0-9-]+)\) (.+)$/.exec(line);
     if (!link || link[2] !== language || !groups.length)
       throw Error(path + " invalid catalog entry: " + line);
     const [, key, , slug, summary] = link;

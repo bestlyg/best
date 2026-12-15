@@ -9,6 +9,8 @@ pageClass: api-reference api-detail
 
 从字典或受信的 [TOML 文件](../../configuration)创建配置。`from_files` 依次合并配置，只有第一层能指定后端。`permissions(profile)` 返回与管理员上限求交后的策略，`create` 使用它同步构造 Sandbox。
 
+[TOML 全部字段](../../toml) · [主配置](../../toml/sandbox) · [管理员限制](../../toml/requirements)
+
 <!-- api:SandboxConfig -->
 
 类 · `from best_sandbox import SandboxConfig` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/config.py#L105)

@@ -42,6 +42,12 @@ pnpm run docs:preview
 
 删除或改名时同步更新详情页与索引。运行 `pnpm run docs:build` 检查遗漏、重复、缺少说明或过期的定义，`pnpm run docs:test` 验证侧栏、类型链接、成员搜索与详情页导航。
 
+## 更新 TOML 字段参考
+
+[TOML 索引](./toml)和字段表由 `pnpm run docs:toml` 生成。字段树、类型和枚举来自 `docs/public` 中两份 JSON Schema，默认值与执行条件维护在 `scripts/toml_reference.py`。各页的示例和用法写在 `docs/toml/` 的自动生成标记之外。
+
+每页第一段 TOML 应能独立解析并展示本页所有字段。`pnpm run docs:build` 会检查两份 Schema 的字段覆盖、示例和生成内容，`pnpm run docs:test` 验证索引链接和字段搜索。
+
 ## 离线文档和 Playground
 
 `pnpm run docs:build` 同时生成静态站点和 `dist/best-sandbox-docs-0.3.0.zip`。构建环境需要 Node.js、Python 3.11 以上和 Rust 1.83 以上工具链。也可以从[Playground](./playground) 下载 `best-sandbox-docs.zip`。只运行自己构建或信任来源的文件。

@@ -59,6 +59,7 @@ try {
     const anchors = new Map();
     const links = [];
     const apiMembers = new Set();
+    const tomlIndex = [];
     const prefix = new URL(base).pathname;
     const routeName = (path) =>
       path.slice(prefix.length).replace(/\.html$/, "");
@@ -68,7 +69,7 @@ try {
       "playground",
     ]) {
       const response = await page.goto(base + path, {
-        waitUntil: path.startsWith("api/") ? "load" : "networkidle",
+        waitUntil: /^(api|toml)\//.test(path) ? "load" : "networkidle",
       });
       assert.equal(response.status(), 200, path);
       await page.locator("h1").first().waitFor();
@@ -112,7 +113,7 @@ try {
           );
         }
       }
-      if (/^api\/\w+\//.test(path)) {
+      if (/^(api\/\w+|toml)\//.test(path)) {
         const source = await readFile("docs/" + path + ".md", "utf8");
         const expected = [
           ...source.matchAll(/class="api-member" id="([^"]+)"/g),
@@ -157,7 +158,14 @@ try {
           path + " duplicate anchors",
         );
         for (const id of members) apiMembers.add(path + "#" + id);
-        if (source.includes("## 定义与源码注释")) {
+        if (path.startsWith("toml/")) {
+          assert.ok(members.length);
+          assert.equal(
+            await page.locator("main tbody small").count(),
+            members.length,
+          );
+          await page.locator("main .language-toml pre code").first().waitFor();
+        } else if (source.includes("## 定义与源码注释")) {
           assert.ok(members.length > 0, path + " has no rendered members");
           await page
             .locator("main pre code")
@@ -174,20 +182,28 @@ try {
       for (const href of info.links) {
         if (href.startsWith(base)) links.push({ path, href });
       }
-      if (["guide", "api/python", "api/typescript"].includes(path)) {
+      if (["guide", "api/python", "api/typescript", "toml"].includes(path)) {
         const sidebar = await page
           .locator("#VPSidebarNav a")
           .evaluateAll((items) => items.map((a) => a.pathname));
-        const api = path !== "guide";
+        const api = path.startsWith("api/");
         const details = pages.filter((p) => p.startsWith(path + "/"));
-        const expected = api
-          ? [path, "guide", ...details].sort()
-          : pages.filter((p) => p && !/^api\/\w+\//.test(p));
+        const expected =
+          path === "guide"
+            ? pages.filter((p) => p && !/^(api\/\w+|toml)\//.test(p))
+            : [path, api ? "guide" : "configuration", ...details].sort();
         assert.deepEqual(
           sidebar.map(routeName).sort(),
           expected,
           path + " sidebar",
         );
+        if (path === "toml") {
+          const entries = await page
+            .locator("main .toml-links a")
+            .evaluateAll((items) => items.map((a) => [a.pathname, a.hash]));
+          for (const [pathname, hash] of entries)
+            tomlIndex.push(routeName(pathname) + hash);
+        }
         if (api) {
           const index = await page
             .locator("main li a")
@@ -201,6 +217,11 @@ try {
         }
       }
     }
+    assert.deepEqual(
+      tomlIndex.sort(),
+      [...apiMembers].filter((key) => key.startsWith("toml/")).sort(),
+      "TOML index must link to each field exactly once",
+    );
     for (const member of [
       "python/sandboxresult#sandboxresult-exit-code",
       "python/sandboxsession#sandboxsession-run-max-output-bytes",
@@ -298,6 +319,33 @@ try {
         .waitFor();
     }
     await page.keyboard.press("Escape");
+    await page.goto(base + "toml.html", { waitUntil: "networkidle" });
+    const search = page.getByRole("searchbox", {
+      name: "搜索 TOML 字段或路径",
+    });
+    await search.fill("volume_mode");
+    const results = page.locator(".api-lookup .results a");
+    assert.equal(await results.count(), 8);
+    await search.fill("env.APP_ENV");
+    assert.equal(await results.first().textContent(), "env.*");
+    await search.fill("requirements.toml.network.mode");
+    assert.equal(
+      await results.first().textContent(),
+      "requirements.toml · network.mode",
+    );
+    await search.fill("permissions.reports.network.allowed_domains");
+    assert.equal(
+      await results.first().textContent(),
+      "permissions.*.network.allowed_domains",
+    );
+    await search.fill("backend.cube.idle_seconds");
+    await search.press("Enter");
+    await page.waitForURL(base + "toml/cube.html#backend-cube-idle-seconds");
+    await page.waitForFunction(() => {
+      const row = document.querySelector("#backend-cube-idle-seconds:focus");
+      const y = row?.getBoundingClientRect().top;
+      return y >= 60 && y < innerHeight;
+    });
     for (const [language, term, target, anchor] of [
       [
         "python",

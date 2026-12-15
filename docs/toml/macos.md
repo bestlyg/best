@@ -1,0 +1,38 @@
+---
+title: macOS 本机执行 · TOML
+pageClass: api-reference toml-detail
+---
+
+# macOS 本机执行
+
+[TOML 字段索引](../toml) · [加载配置](../configuration#分层加载) · [校验规则](/sandbox.schema.json)
+
+在第一份配置文件的 `[backend]` 中指定 `type = "macos"`，参数写入 `[backend.macos]`。在 macOS 上选择 `local` 时也会读取本表。
+
+## 字段
+
+<!-- fields -->
+
+| 字段与类型 | 用途与约束 |
+| --- | --- |
+| <a class="api-member" id="backend-macos-volume-mode" data-path="backend.macos.volume_mode" href="#backend-macos-volume-mode"><code>backend.macos.volume_mode</code></a><br><code class="api-type">字符串</code><br><small>可选 · 默认 `"webdav"`</small> | 取值 `"webdav"`、`"sync"`、`"fuse"`。WebDAV 用系统客户端按需读取只读服务卷。可写卷使用同步回写。显式选择 `fuse` 需要 macFUSE，实时服务卷只支持读取。 |
+| <a class="api-member" id="backend-macos-python" data-path="backend.macos.python" href="#backend-macos-python"><code>backend.macos.python</code></a><br><code class="api-type">字符串</code><br><small>可选 · 默认 Python SDK 用 `sys.executable`，Node SDK 用 `"python3"`</small> | 非空。在宿主上解析 Python 解释器名称或路径。用于 Python 脚本，解释器及依赖必须能在 Seatbelt 限制下读取。 |
+
+<!-- /fields -->
+
+## sandbox.toml 示例
+
+```toml
+[backend]
+type = "macos"
+
+[backend.macos]
+volume_mode = "webdav"
+python = "python3"
+```
+
+## 使用条件
+
+运行 Python 时，示例会在宿主查找 `python3`。若要使用启动 Python SDK 的虚拟环境，省略 `python`。工作区和物理目录始终走同步视图。详见 [WebDAV](../volumes/webdav)。
+
+[后端准备与运行示例](../backend/macos) · [选择其他后端](./backend)

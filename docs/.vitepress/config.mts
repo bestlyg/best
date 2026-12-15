@@ -66,6 +66,7 @@ const sidebar: DefaultTheme.SidebarItem[] = [
     collapsed: true,
     items: [
       { text: "SandboxConfig · 配置", link: "/configuration" },
+      { text: "TOML 字段参考", link: "/toml" },
       { text: "Permissions · 权限", link: "/concepts/permissions" },
       { text: "隔离边界", link: "/concepts/isolation" },
     ],
@@ -113,6 +114,26 @@ const sidebar: DefaultTheme.SidebarItem[] = [
   },
 ];
 
+function tomlSidebar(): DefaultTheme.SidebarItem[] {
+  return [
+    {
+      text: "TOML 字段参考",
+      items: [
+        { text: "全部字段", link: "/toml" },
+        { text: "加载与合并配置", link: "/configuration" },
+      ],
+    },
+    ...apiCatalog("toml").map(({ title, items }) => ({
+      text: title,
+      items: items.map(({ key, slug, summary }) => ({
+        text: key,
+        docFooterText: summary,
+        link: "/toml/" + slug,
+      })),
+    })),
+  ];
+}
+
 function apiSidebar(language: string): DefaultTheme.SidebarItem[] {
   const label = language === "python" ? "Python" : "TypeScript";
   return [
@@ -158,6 +179,7 @@ export default defineConfig({
         activeMatch: "^/(agents/|harness)",
       },
       { text: "后端", link: "/backends", activeMatch: "^/backend" },
+      { text: "TOML", link: "/toml", activeMatch: "^/toml" },
       { text: "API", activeMatch: "^/api/", items: api },
       { text: "Playground", link: "/playground" },
       { text: "v0.3.0", link: "/release" },
@@ -166,6 +188,7 @@ export default defineConfig({
       { icon: "github", link: "https://github.com/bestlyg/best-sandbox" },
     ],
     sidebar: {
+      "/toml": tomlSidebar(),
       "/api/python": apiSidebar("python"),
       "/api/typescript": apiSidebar("typescript"),
       "/": sidebar,

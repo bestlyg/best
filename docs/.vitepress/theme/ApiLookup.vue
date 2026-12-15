@@ -3,8 +3,17 @@ import { computed, ref, watch } from "vue";
 import { withBase, useRouter } from "vitepress";
 import { data } from "./api.data";
 
-const props = defineProps<{ language: "python" | "typescript" }>();
+const props = defineProps<{ language: "python" | "typescript" | "toml" }>();
+const toml = computed(() => props.language === "toml");
+const prompt = computed(() =>
+  toml.value ? "搜索 TOML 字段或路径" : "搜索符号、方法或字段",
+);
 const entries = computed(() => data[props.language]);
+const count = computed(() =>
+  toml.value
+    ? entries.value.reduce((n, entry) => n + entry.members.length, 0)
+    : entries.value.length,
+);
 const router = useRouter();
 const input = ref("");
 const showAll = ref(false);
@@ -13,25 +22,39 @@ watch(input, () => {
 });
 function url(slug: string, anchor?: string) {
   return (
-    withBase(`/api/${props.language}/${slug}.html`) +
-    (anchor ? "#" + anchor : "")
+    withBase(
+      toml.value ? `/toml/${slug}.html` : `/api/${props.language}/${slug}.html`,
+    ) + (anchor ? "#" + anchor : "")
   );
 }
 
 const normalize = (text: string) =>
-  text.toLowerCase().replace(/[._\s()-]/g, "");
-const query = computed(() => normalize(input.value));
+  text.toLowerCase().replace(/[._·\s()-]/g, "");
+const query = computed(() => {
+  let value = input.value.trim();
+  if (toml.value) {
+    value = value
+      .replace(/^\[(.+)\]$/, "$1")
+      .replace(/^sandbox\.toml[.\s]+/i, "")
+      .replace(/^permissions\.[^.]+\./i, "permissions.*.")
+      .replace(/^env\.[^.]+$/i, "env.*");
+  }
+  return normalize(value);
+});
 const matches = computed(() => {
   const term = query.value;
   if (!term) return [];
   const found: { label: string; href: string; score: number }[] = [];
   for (const { key, slug, members, summary } of entries.value) {
     const name = normalize(key);
-    if (name.includes(term) || summary.toLowerCase().includes(term))
+    if (
+      ((!toml.value || key.endsWith(".toml")) && name.includes(term)) ||
+      summary.toLowerCase().includes(term)
+    )
       found.push({ label: key, href: url(slug), score: name === term ? 0 : 2 });
     for (const [path, id] of members) {
       if (path === "value") continue;
-      const label = key + "." + path;
+      const label = toml.value ? path : key + "." + path;
       if (normalize(label).includes(term))
         found.push({
           label,
@@ -54,7 +77,11 @@ function openFirst() {
 </script>
 
 <template>
-  <div class="api-lookup" role="search" aria-label="当前语言 API">
+  <div
+    class="api-lookup"
+    role="search"
+    :aria-label="toml ? 'TOML 字段' : '当前语言 API'"
+  >
     <div class="search-field">
       <svg
         width="18"
@@ -71,13 +98,13 @@ function openFirst() {
       <input
         v-model="input"
         type="search"
-        aria-label="搜索符号、方法或字段"
-        placeholder="搜索符号、方法或字段"
+        :aria-label="prompt"
+        :placeholder="prompt"
         autocomplete="off"
         spellcheck="false"
         @keydown.enter.prevent="openFirst"
       />
-      <span v-if="!query">{{ entries.length }} 个定义</span>
+      <span v-if="!query">{{ count }} {{ toml ? "个字段" : "个定义" }}</span>
     </div>
     <div v-if="query" class="results">
       <small role="status">{{
@@ -140,6 +167,7 @@ span {
 .results a {
   display: block;
   text-decoration: none;
+  overflow-wrap: anywhere;
   font: 14px/1.5 var(--vp-font-family-mono);
   padding: 7px 0;
 }

@@ -203,3 +203,33 @@
     flex-direction: column;
   }
 }
+
+.toml-index .vp-doc .toml-links {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  margin: 6px 0 4px;
+}
+.toml-index .vp-doc .toml-links a {
+  padding: 3px 7px;
+  font-size: 12px;
+  line-height: 1.6;
+  font-weight: 500;
+  color: var(--vp-c-text-1);
+  background: var(--vp-c-bg-soft);
+  border-radius: 4px;
+}
+.toml-index .vp-doc .toml-links a:is(:hover, :focus-visible) {
+  color: var(--vp-c-brand-1);
+  background: var(--vp-c-brand-soft);
+}
+.toml-detail .vp-doc tr:has(.api-member:focus) {
+  background: var(--vp-c-brand-soft);
+}
+.toml-detail .vp-doc .api-member:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: 2px;
+  border-radius: 2px;
+}

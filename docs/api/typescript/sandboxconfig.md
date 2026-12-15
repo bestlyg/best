@@ -9,6 +9,8 @@ pageClass: api-reference api-detail
 
 用 `await SandboxConfig.fromFiles(...)` 读取分层 [TOML](../../configuration)。`permissions` 同步返回最终策略。`backend` 异步构造后端，`create` 异步构造带策略上限的 Sandbox。构造器的字典类型见 [Table](./table)。
 
+[TOML 全部字段](../../toml) · [主配置](../../toml/sandbox) · [管理员限制](../../toml/requirements)
+
 <!-- api:SandboxConfig -->
 
 类 · `import { SandboxConfig } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/config.mts#L51)
