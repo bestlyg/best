@@ -675,6 +675,13 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
       signal,
     );
     signal.throwIfAborted();
+    if (transfer)
+      this.emit({
+        ...this.eventBase,
+        op: "workspace.transfer",
+        sentBytes: transfer.sentBytes,
+        receivedBytes: transfer.receivedBytes,
+      });
     if (
       (result.exitCode === 0 ||
         (result.exitCode > 0 && this.workspaceCommit !== "success")) &&

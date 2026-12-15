@@ -130,7 +130,7 @@ try {
 ## 文件何时可见
 
 - 宿主调用文件 API 会直接读写卷。像 `/workspace/src/a.py` 这样的逻辑路径在脚本中写成 `workspace/src/a.py`。
-- [按文件执行](../concepts/execution#按文件执行)时，Runner 将同步视图放进隔离环境。工作区修改只在脚本成功后按差异回写。
+- [按文件执行](../concepts/execution#按文件执行)时，Runner 将同步视图放进隔离环境。工作区修改默认在脚本成功后按差异回写。
 - 只读服务卷可以由 macOS [WebDAV](./webdav) 或原生 Windows [ProjFS](../backend/projfs) 按需提供。
 - 服务卷也可以通过 [FUSE](./fuse) 按需访问。实时写入可能在脚本退出前生效。
 - 要等待排队中的脚本完成再导出或恢复，用 `session.snapshot()` 和 `session.restore(...)`。独立 VFS 的同名方法直接访问已挂载的 `/workspace`。

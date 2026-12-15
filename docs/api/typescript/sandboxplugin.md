@@ -11,9 +11,9 @@ pageClass: api-reference api-detail
 
 <!-- api:SandboxPlugin -->
 
-接口 · `import type { SandboxPlugin } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/plugins.mts#L53)
+接口 · `import type { SandboxPlugin } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/plugins.mts#L63)
 
-**方法索引**　[`onEvent`](#sandboxplugin-onevent) · [`onSessionOpen`](#sandboxplugin-onsessionopen) · [`onSessionClose`](#sandboxplugin-onsessionclose) · [`onInstanceOpen`](#sandboxplugin-oninstanceopen) · [`onExecutionStart`](#sandboxplugin-onexecutionstart) · [`onExecutionEnd`](#sandboxplugin-onexecutionend)
+**方法索引**　[`onEvent`](#sandboxplugin-onevent) · [`onSessionOpen`](#sandboxplugin-onsessionopen) · [`onSessionClose`](#sandboxplugin-onsessionclose) · [`onInstanceOpen`](#sandboxplugin-oninstanceopen) · [`onExecutionStart`](#sandboxplugin-onexecutionstart) · [`onWorkspaceTransfer`](#sandboxplugin-onworkspacetransfer) · [`onExecutionEnd`](#sandboxplugin-onexecutionend)
 
 ## 成员与类型
 
@@ -56,6 +56,13 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandboxplugin-onexecutionstart" data-path="onExecutionStart" href="#sandboxplugin-onexecutionstart"><code>onExecutionStart()</code></a><br><code class="api-type">void</code><br><small>方法返回 · 可选</small> | 一次脚本请求进入队列。此时脚本可能还未运行。 |
 | <a class="api-member" id="sandboxplugin-onexecutionstart-event" data-path="onExecutionStart.event" href="#sandboxplugin-onexecutionstart-event"><code>event</code></a><br><code class="api-type"><a href="./executionstartevent.html">ExecutionStartEvent</a></code><br><small>参数 · 必填</small> | 只读事件。一次脚本请求进入队列。此时脚本可能还未运行。 |
 
+## `onWorkspaceTransfer`
+
+| [`SandboxPlugin`](#sandboxplugin) · `onWorkspaceTransfer` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="sandboxplugin-onworkspacetransfer" data-path="onWorkspaceTransfer" href="#sandboxplugin-onworkspacetransfer"><code>onWorkspaceTransfer()</code></a><br><code class="api-type">void</code><br><small>方法返回 · 可选</small> | 增量工作区收到执行终态后报告文件字节数，不包含协议封装。 |
+| <a class="api-member" id="sandboxplugin-onworkspacetransfer-event" data-path="onWorkspaceTransfer.event" href="#sandboxplugin-onworkspacetransfer-event"><code>event</code></a><br><code class="api-type"><a href="./workspacetransferevent.html">WorkspaceTransferEvent</a></code><br><small>参数 · 必填</small> | 只读事件。增量工作区收到执行终态后报告文件字节数，不包含协议封装。 |
+
 ## `onExecutionEnd`
 
 | [`SandboxPlugin`](#sandboxplugin) · `onExecutionEnd` | 作用与约束 |
@@ -74,6 +81,7 @@ export interface SandboxPlugin {
   onSessionClose?(event: SessionCloseEvent): void;
   onInstanceOpen?(event: InstanceOpenEvent): void;
   onExecutionStart?(event: ExecutionStartEvent): void;
+  onWorkspaceTransfer?(event: WorkspaceTransferEvent): void;
   onExecutionEnd?(event: ExecutionEndEvent): void;
 }
 ```

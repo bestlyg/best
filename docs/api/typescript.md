@@ -61,6 +61,7 @@ import ApiLookup from '../.vitepress/theme/ApiLookup.vue'
 - [SessionOpenEvent](./typescript/sessionopenevent) 观察会话登记
 - [SessionCloseEvent](./typescript/sessioncloseevent) 观察会话释放
 - [InstanceOpenEvent](./typescript/instanceopenevent) 观察后端句柄打开
+- [WorkspaceTransferEvent](./typescript/workspacetransferevent) 观察增量工作区发送和接收的原始字节数
 - [ExecutionStartEvent](./typescript/executionstartevent) 观察脚本入队
 - [ExecutionEndEvent](./typescript/executionendevent) 统计状态与耗时
 - [loggerPlugin](./typescript/loggerplugin) 将事件写为 JSON 日志
@@ -117,6 +118,7 @@ import ApiLookup from '../.vitepress/theme/ApiLookup.vue'
 - [CloudVM](./typescript/cloudvm) 实现云端实例接口
 - [E2BSandboxBackend](./typescript/e2bsandboxbackend) 在 E2B 中执行任务
 - [CubeSandboxBackend](./typescript/cubesandboxbackend) 连接 Cube 服务
+- [ManagedBackend](./typescript/managedbackend) 通过受信 Unix 套接字连接实例管理器
 - [CustomBackend](./typescript/custombackend) 包装自定义执行工厂
 
 ### 签名依赖

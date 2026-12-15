@@ -54,6 +54,8 @@ import ApiLookup from '../.vitepress/theme/ApiLookup.vue'
 - [SessionOpenEvent](./python/sessionopenevent) 观察会话登记
 - [SessionCloseEvent](./python/sessioncloseevent) 观察会话释放
 - [InstanceOpenEvent](./python/instanceopenevent) 观察后端句柄打开
+- [InstancePoolEvent](./python/instancepoolevent) 在管理器进程观察实例与租约变动
+- [WorkspaceTransferEvent](./python/workspacetransferevent) 观察增量工作区发送和接收的原始字节数
 - [ExecutionStartEvent](./python/executionstartevent) 观察脚本入队
 - [ExecutionEndEvent](./python/executionendevent) 统计状态与耗时
 - [logger_plugin](./python/logger-plugin) 将事件写为 JSON 日志
@@ -92,6 +94,8 @@ import ApiLookup from '../.vitepress/theme/ApiLookup.vue'
 - [AgentEnvBackend](./python/agentenvbackend) 通过 AgentENV 管理实例
 - [E2BSandboxBackend](./python/e2bsandboxbackend) 在 E2B 中执行任务
 - [CubeSandboxBackend](./python/cubesandboxbackend) 连接 Cube 服务
+- [ManagedBackend](./python/managedbackend) 通过受信 Unix 套接字连接实例管理器
+- [InstanceManager](./python/instancemanager) 在独立进程管理租约、共享配额和空闲实例
 - [CustomBackend](./python/custombackend) 包装自定义执行工厂
 - [backends.backend_from_config](./python/backends-backend-from-config) 根据配置创建后端
 

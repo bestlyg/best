@@ -1398,6 +1398,9 @@ const events = {
   elapsedMs: "从提交到结束的毫秒数，包含启动钩子和排队耗时，不含结束钩子。",
 };
 const hooks = {
+  onWorkspaceTransfer:
+    "增量工作区收到执行终态后报告文件字节数，不包含协议封装。",
+  onInstancePool: "在管理器进程报告分配、租用、续期、释放与回收。",
   onEvent: "接收全部事件。与专用钩子同时存在时先调用本钩子。",
   onSessionOpen: "会话已登记。此时可能还没有分配计算资源。",
   onSessionClose: "会话已从活动列表移除，包括预启动失败后的清理。",
@@ -1424,11 +1427,63 @@ Object.assign(common, {
     ),
   },
   SandboxEvent: {
-    value: "五种生命周期事件的联合类型。按 op 区分，再访问该事件独有的字段。",
+    value: "生命周期事件的联合类型。按 op 区分，再访问该事件独有的字段。",
   },
   SessionOpenEvent: events,
   SessionCloseEvent: events,
   InstanceOpenEvent: events,
+  WorkspaceTransferEvent: {
+    ...events,
+    sentBytes: "从 SDK 向 Runner 发送的文件正文总字节数。",
+    receivedBytes: "从 Runner 收回的变化文件正文总字节数。",
+  },
+  InstancePoolEvent: {
+    ...events,
+    action:
+      "分配 allocate、租用 acquire、续期 renew、释放 release、退役 retire 或清理失败 cleanup_failed。",
+    leases: "事件发生时该实例上持有的租约数量。",
+  },
+  InstanceManager: {
+    ...ctor(
+      "InstanceManager",
+      {
+        backend: "专用于管理器的双向执行后端。云后端应关闭自带空闲池。",
+        socketPath: "受信进程共享的套接字路径，父目录限当前用户访问。",
+        maxInstances: "同时保留的实例总数上限，默认 4。",
+        maxLeases: "每个实例可并发的同身份租约数，默认 1。",
+        idleSeconds:
+          "释放最后一个租约后保留实例的秒数。默认 30，0 表示立即回收。",
+        leaseSeconds: "连接心跳的有效秒数，默认 30，取值 3 到 600。",
+        plugins: "仅在管理器进程接收池事件的插件，按声明顺序回调。",
+      },
+      "创建独立实例管理器，调用 start 开始接受连接。",
+    ),
+    status: "查询实例编号、租约数量与退役状态，不返回身份键。",
+    start: "获取进程锁，核对上次异常退出留下的云实例并开始监听。",
+    revoke: "断开指定身份的当前及更早版本，后续请求需要更高版本。",
+    "revoke.identity": "要撤销的受信身份与授权版本。",
+    close: "停止接收租约，取消正在进行的调用并回收实例。",
+  },
+  ManagedBackend: {
+    "status.return.instanceId": "执行后端分配的实例编号。",
+    "status.return.leases": "当前持有的租约数量。",
+    "status.return.retired": "实例是否已停止接受新任务。",
+    ...backendSpec,
+    volumeMode: [
+      'Literal["sync", "fuse", "webdav"]',
+      "与管理器一致的服务卷模式。默认 sync，按需选择 fuse 或 webdav。",
+    ],
+    open: ["执行句柄", "为会话申请租约。收到中断后，该句柄不能再次提交脚本。"],
+    ...ctor(
+      "ManagedBackend",
+      {
+        socketPath: "管理器的私有 Unix 套接字路径。",
+        volumeMode: "与管理器执行端一致的服务卷模式，默认 sync。",
+      },
+      "创建管理器客户端，首次申请计算实例时建立连接。",
+    ),
+    status: "查询实例编号、租用数量与退役状态，查询本身不申请实例。",
+  },
   ExecutionStartEvent: events,
   ExecutionEndEvent: events,
   logger_plugin: loggerPlugin,

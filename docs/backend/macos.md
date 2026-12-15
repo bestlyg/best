@@ -34,7 +34,7 @@ volume_mode = "webdav"
 | `sync` | 执行前暂存 | 同步回写 |
 | `fuse` | 通过 macFUSE 按需读取 | 拒绝执行，需切换模式 |
 
-工作区和目录卷始终[同步回写](../volumes/sync)。配置已显式使用 `sync` 的项目可以保留原有行为。若要固定来宾 Python 解释器，可在 `[backend.macos]` 下设置 `python` 为受信的解释器绝对路径。
+目录卷默认[同步回写](../volumes/sync)，工作区可选[增量传输](../concepts/workspace#传输与提交)。配置已显式使用 `sync` 的项目可以保留原有行为。若要固定来宾 Python 解释器，可在 `[backend.macos]` 下设置 `python` 为受信的解释器绝对路径。
 
 ## 可选的 macFUSE
 

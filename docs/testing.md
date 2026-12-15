@@ -163,19 +163,36 @@ Linux 来宾测试替换 SSH 和 AgentENV 的传输命令。测试将本机编�
 
 以 Cube 为例，成功时两条命令分别输出 `cube reuse ok`。探针先在第一个会话写入文件并完成计算，然后切换会话，验证实例 ID 相同、新来宾工作区中不存在旧文件，并且宿主回调读取到了第二次执行的 ID。两次会话都会显式关闭，随后关闭 Backend。请通过控制面独立核对实例是否销毁。若服务端未返回流量令牌，请核对模板和私有入口配置，保留来宾认证与 TLS 校验。
 
+### 复测增量传输与跨进程租约
+
+先从仓库根目录构建。下列测试使用临时工作区和私有套接字。最后一条命令只在测试环境临时安装 WebSocket 客户端和服务端。
+
+```sh
+pnpm run build
+uv run --locked pytest -q python/tests/test_incremental.py python/tests/test_history_limits.py
+uv run --locked pytest -q python/tests/test_resources.py python/tests/test_script_io.py
+uv run --locked pytest -q python/tests/test_manager.py integration/test_managed.py
+uv run --locked --with 'websockets>=15' python -m pytest -q integration/test_relay.py
+```
+
+- 同一会话连续执行三次，对 9 MiB 输入统计 `workspace.transfer`。应得到 9 MiB、0、0。再加入 24 MiB 和 64 MiB 文件，每次只传新增文件。将文件换成超过预算的版本时，执行前拒绝整次请求，原文件保持不变。
+- 对比 `success`、`completed` 和 `manual`。检查正常退出、非零退出、完整超时终态、输出超限、主动取消和断开连接后的文件内容。检查写入前版本，避免覆盖宿主后续修改。
+- 两个进程共享容量上限 1、租约上限 2。相同身份并发操作同名文件时结果独立，额外租约应被拒绝。回环代理测试检查未授权连接、9 MiB 双向传输、命令回调、取消和撤销。退出后查看管理器状态，并用云控制面独立核对归属。
+
 ### 本版验证范围
 
-0.3.0 的 Rust Runner 在 macOS 上通过两端测试，覆盖同步执行、WebDAV 和 macFUSE 只读卷、跨语言存储路径和本地模拟的实例复用。Docker 与真实云端仍需在目标环境复测。云端复用测试检查更换隔离键或版本后会分配新实例。Linux 来宾测试仍需在装有 Bubblewrap 的 Linux 环境运行。
-
-下表记录此前版本的后端验证范围。新版未重新申请真实云端实例。
-
-| 环境 | 此前版本的验证结果 |
+| 环境 | 已核对内容 |
 |---|---|
-| macOS、Linux、Docker | 实际运行命令。macOS 与 Linux 还验证了 FUSE 挂载 |
-| Cube | 在真实 VM 上分别测试 sync 与 FUSE，覆盖按次销毁和同身份复用。另用两台 VM 同时结束会话，控制面显示只保留一台，后续会话复用了该实例，关闭后活跃实例数回到零 |
-| MicroVM | 通过 OpenSSH 在已启动的 Linux 环境中运行 Bubblewrap。未测试特定虚拟化平台的创建或销毁 |
-| E2B 公有云 | 真实客户端连接本机协议服务，未向公有云申请实例 |
-| AgentENV | 核对官方 CLI 参数并模拟传输，在 Linux 上运行真实来宾程序。未连接独立的 AgentENV 服务 |
+| macOS | 两端 SDK、WebDAV、跨语言历史快照、独立管理器和回环 WebSocket 传输 |
+| Linux | 非 root 宿主的 Bubblewrap、FUSE、资源限制和取消后后台进程清理 |
+| Cube | 临时 Linux VM 上的 FUSE、降权、同实例并发、命令文件交接、Python 与 Node 跨进程调用、闲置释放和重启对账 |
+| E2B 公有云 | 使用官方 SDK 连接本机协议服务。未向公有云申请实例 |
+| Windows | 交叉编译原生 Runner。原生挂载与 WSL2 需要在目标主机复测 |
+| Docker、MicroVM、AgentENV | 需要在目标环境复测镜像、虚拟机和服务生命周期 |
+
+Cube 文件链路测试使用合成输入。将一个带有 9 MiB 随机附件的工作簿、一页 PDF、20 MiB 二进制文件和 300 个未选条目映射到同一 HTTP 卷。用 openpyxl 只读打开工作簿，pypdfium2 读取 PDF，再随机读取二进制文件的两个区间。一次测试用时 4.18 秒，源站 5 次 GET 合计 792,714 字节，其中工作簿 267,081 字节，未选条目无正文请求。额外使用 LibreOffice 将文本转成 PDF 并校验页数。计时包含来宾执行和回调，实际下载量取决于文件布局、读取方式和预读策略。
+
+真实测试实例临时安装了匹配的 Runner、Bubblewrap 和 libfuse 2。复测时先核对模板依赖。企业身份、业务资源授权和生产代理路由由应用单独验收。
 
 ## 构建文档与发行包
 

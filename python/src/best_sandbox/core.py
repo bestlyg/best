@@ -25,6 +25,7 @@ from .plugins import (
     SandboxPlugin,
     SessionCloseEvent,
     SessionOpenEvent,
+    WorkspaceTransferEvent,
     _dispatch,
     _prepare_plugins,
 )
@@ -844,6 +845,16 @@ class SandboxSession:
                 else self._dispatch(frame, scope, cache)
             ),
         )
+        if transfer:
+            _dispatch(
+                self.owner._plugins,
+                WorkspaceTransferEvent(
+                    self.sandbox_id,
+                    backend.name,
+                    transfer.sent_bytes,
+                    transfer.received_bytes,
+                ),
+            )
         if (
             (
                 r["exitCode"] == 0
@@ -1122,23 +1133,30 @@ class SandboxSession:
             if self._handle:
                 try:
                     if self._token:
-                        async with asyncio.timeout(10):
-                            await self._handle.run(
-                                {
-                                    "protocol": 6,
-                                    "kind": "bash",
-                                    "code": "",
-                                    "timeout": 5,
-                                    "maxOutput": 1,
-                                    "trees": {},
-                                    "commands": [],
-                                    "writable": [],
-                                    "live": [],
-                                    "denyWrite": [],
-                                    "workspaceCache": self._token,
-                                    "purgeCache": True,
-                                },
-                                lambda f: self._dispatch(f, self.scope),
-                            )
+                        await _purge_cache(self._handle, self._token)
                 finally:
                     await self._handle.close()
+
+
+async def _purge_cache(handle, token):
+    async def unexpected(_):
+        raise RuntimeError("Unexpected callback during cache cleanup")
+
+    async with asyncio.timeout(10):
+        await handle.run(
+            {
+                "protocol": 6,
+                "kind": "bash",
+                "code": "",
+                "timeout": 5,
+                "maxOutput": 1,
+                "trees": {},
+                "commands": [],
+                "writable": [],
+                "live": [],
+                "denyWrite": [],
+                "workspaceCache": token,
+                "purgeCache": True,
+            },
+            unexpected,
+        )

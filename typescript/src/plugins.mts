@@ -41,8 +41,18 @@ export interface ExecutionEndEvent {
   readonly elapsedMs: number;
 }
 
+/** Raw incremental file bytes transferred for one completed Runner request. */
+export interface WorkspaceTransferEvent {
+  readonly op: "workspace.transfer";
+  readonly sandboxId: string;
+  readonly backend: string;
+  readonly sentBytes: number;
+  readonly receivedBytes: number;
+}
+
 /** Narrow on op to access event-specific fields. */
 export type SandboxEvent =
+  | WorkspaceTransferEvent
   | SessionOpenEvent
   | SessionCloseEvent
   | InstanceOpenEvent
@@ -57,6 +67,7 @@ export interface SandboxPlugin {
   onSessionClose?(event: SessionCloseEvent): void;
   onInstanceOpen?(event: InstanceOpenEvent): void;
   onExecutionStart?(event: ExecutionStartEvent): void;
+  onWorkspaceTransfer?(event: WorkspaceTransferEvent): void;
   onExecutionEnd?(event: ExecutionEndEvent): void;
 }
 
@@ -78,6 +89,7 @@ const hooks = [
   "onSessionClose",
   "onInstanceOpen",
   "onExecutionStart",
+  "onWorkspaceTransfer",
   "onExecutionEnd",
 ] as const satisfies readonly (keyof SandboxPlugin)[];
 
@@ -127,6 +139,8 @@ export function dispatch(
           return plugin.onInstanceOpen?.(event);
         case "execution.start":
           return plugin.onExecutionStart?.(event);
+        case "workspace.transfer":
+          return plugin.onWorkspaceTransfer?.(event);
         case "execution.end":
           return plugin.onExecutionEnd?.(event);
       }

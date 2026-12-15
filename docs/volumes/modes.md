@@ -6,7 +6,7 @@
 
 | 挂载目标或类型 | 脚本如何访问 |
 |---|---|
-| `/workspace` | 始终使用同步视图，适合保存本次执行的中间结果 |
+| `/workspace` | 默认同步，可选[增量传输](../concepts/workspace#传输与提交) |
 | [DirectoryVolume](./directory) | 始终使用同步视图，宿主目录与脚本临时文件分开 |
 | 其余卷，例如挂到 `/assets` 的 [HttpVolume](./http) | 按后端、挂载模式和卷能力选择同步或按需访问 |
 

@@ -39,6 +39,8 @@ command -v bwrap
 
 运行内联脚本时，省略 `entry` 并用 `code` 传入源码。[按文件执行](./execution#按文件执行)时，`entry` 必须指向可读的挂载文件，`kind` 与后缀匹配，`code` 为空字符串。解释器由执行端解析，请勿从模型参数中读取命令行或解释器路径。
 
+提供 `stdin` 时，内联脚本改为通过解释器的命令参数传入，标准输入留给脚本。文件入口使用真实文件路径。可用 `argv` 传递字面参数数组，用 `cwd` 指定挂载内的工作目录。
+
 ## 请求帧
 
 ```json
@@ -96,7 +98,7 @@ Windows 的 `projfs` 请求不带 WebDAV 标志。每个 `live` 根必须是只�
 
 脚本运行期间，回调帧使用 `op: "command"` 或 `op: "volume"`。命令携带名称和参数列表，卷请求携带方法与逻辑路径。宿主校验后回复 `value`，失败时回复 `error`。共享运行时用锁把请求和响应配对。每条通道只能同时处理一次回调，回调中应避免递归等待同一 Session 的下一条命令。
 
-例如脚本执行 `job_label --suffix summary`。Runner 将命令名和参数写入一行请求，宿主用 `dispatch` 找到已注册的 [Command](../plugins/command)。`args` 仅用于内部传输。SDK 先解析命名选项，再用 Pydantic 或 Zod 校验。处理器收到包含 `suffix` 的对象。输出校验成功后宿主通过标准输入回复一行。
+例如脚本执行 `job_label --suffix summary`。Runner 将命令名和参数写入一行请求，宿主用 `dispatch` 找到已注册的 [Command](../plugins/command)。`args` 仅用于内部传输。SDK 先解析已声明的位置参数和命名选项，再用 Pydantic 或 Zod 校验。处理器收到包含 `suffix` 的对象。输出校验成功后宿主通过标准输入回复一行。
 
 ```jsonl
 {"op":"command","name":"job_label","args":["--suffix","summary"]}
@@ -115,3 +117,11 @@ Windows 的 `projfs` 请求不带 WebDAV 标志。每个 `live` 根必须是只�
 | 同步回写遇到文件冲突 | 重新读取卷并核对差异。已提交的文件可能保留 |
 
 第一次实现可先运行[自定义后端的回显示例](../backend/custom)，再加入文件传输与命令回调。同步写回和实时访问的差异见 [Sync](../volumes/sync) 与 [FUSE](../volumes/fuse)。
+
+## 代理传输 {#relay}
+
+[独立管理器](../backend/pool#manager)每个租约使用一条有序双向字节流。管理器通道和 Runner 的换行 JSON 分别处理。管理器使用 4 字节大端长度和 UTF-8 JSON，长度为零表示心跳，单条消息上限 64 MiB。SDK 分段发送，单段最多 256 KiB。读取方依据长度组装数据，不能假设一次读取正好收到整条消息。
+
+受信代理可以通过有界的二进制消息转发字节流。每个租约的读写方向独立推进，写入端等待流量控制，任一方向断开时关闭另一方向。授权过期时取消调用并关闭连接，避免重试未知终态。不同租约可并行，单个会话的脚本仍然串行。使用自定义接入协议时，优先实现公开的 [Backend 接口](../backend/custom)。
+
+仓库的 `integration/test_relay.py` 用回环 WebSocket 和一次性测试凭据验证分块、并发、回调和中断。该测试假设两端都是受信进程。生产接入由服务端鉴权、选择租约身份并构造授权范围，未经验证的客户端不得直接提交协议帧。

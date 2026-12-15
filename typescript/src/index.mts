@@ -10,6 +10,7 @@ export { WorkspaceHistory } from "./history.mjs";
 export * from "./policy.mjs";
 export type { ResourceLimits } from "./limits.mjs";
 export * from "./backends.mjs";
+export { ManagedBackend } from "./managed.mjs";
 export * from "./directory.mjs";
 export * from "./volumes.mjs";
 export * from "./config.mjs";
@@ -20,6 +21,7 @@ export {
   type SandboxEvent,
   type SessionOpenEvent,
   type SessionCloseEvent,
+  type WorkspaceTransferEvent,
   type InstanceOpenEvent,
   type ExecutionStartEvent,
   type ExecutionEndEvent,

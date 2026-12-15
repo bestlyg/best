@@ -86,3 +86,39 @@ async def test_linux_process_and_memory_limits():
             result.stdout.split() == ["4096", str(128 << 20)] and result.exit_code != 0
         ), result
     await box.close()
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="Linux process namespace")
+async def test_cancel_reaps_background_descendants():
+    import asyncio
+    import secrets
+    from pathlib import Path
+
+    marker = secrets.token_hex(16)
+
+    def alive():
+        for proc in Path("/proc").glob("[0-9]*/cmdline"):
+            try:
+                if marker.encode() in proc.read_bytes():
+                    return True
+            except OSError:
+                continue
+        return False
+
+    box = b.Sandbox.create()
+    try:
+        async with box.spawn() as s:
+            task = asyncio.create_task(
+                s.bash(f"bash -c 'exec -a {marker} sleep 30' & wait", call_id="tree")
+            )
+            async with asyncio.timeout(6):
+                while not alive():
+                    await asyncio.sleep(0.05)
+            assert await s.cancel("tree")
+            with pytest.raises(asyncio.CancelledError):
+                await task
+            async with asyncio.timeout(4):
+                while alive():
+                    await asyncio.sleep(0.05)
+    finally:
+        await box.close()

@@ -6,7 +6,8 @@
 
 | 挂载或环境 | 行为 |
 |---|---|
-| `/workspace`、`DirectoryVolume` | 始终使用[同步视图](./sync) |
+| `/workspace` | 默认[同步](./sync)，可选[增量传输](../concepts/workspace#传输与提交) |
+| 其他 `DirectoryVolume` | 使用[同步视图](./sync) |
 | 允许读取的其他服务卷 | 后端选择 `fuse` 后，通过宿主回调访问 |
 | macOS 上开放写操作的实时服务卷 | 不支持，请选择 `sync` 或默认的 [WebDAV](./webdav) 模式以同步回写 |
 | [WSL2](../backend/wsl) | 在发行版中通过 Linux FUSE 挂载服务卷 |

@@ -12,7 +12,10 @@ import sys
 import tempfile
 import uuid
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
+from urllib.request import Request, build_opener
+
+from .volumes import _NoRedirect
 
 # Linux templates install a target-native runner on PATH.
 _GUEST = "best-sandbox-runner"
@@ -459,13 +462,19 @@ class E2BSandboxBackend(SandboxBackend):
             "timeout": 300,
         }
         self._provider = provider
+        self._capacity = max_instances
         self._slots = asyncio.Semaphore(max_instances)
         self._idle = {}
         self._ttl = idle_seconds
 
-    async def _allocate(self):
+    async def _allocate(self, owner=None):
+        options = (
+            self._options
+            if owner is None
+            else {**self._options, "metadata": {"best_sandbox_owner": owner}}
+        )
         if self._provider:
-            return await self._provider(**self._options)
+            return await self._provider(**options)
         from e2b import AsyncSandbox
 
         if self.name == "cube":
@@ -487,16 +496,44 @@ class E2BSandboxBackend(SandboxBackend):
                         )
                     super().__init__(**kw)
 
-            vm = await Guest.create(**self._options)
+            vm = await Guest.create(**options)
             if not vm.traffic_access_token:
                 # Allocation already succeeded. Reject before executing guest RPCs
                 # but keep the handle long enough to release the remote resource.
                 await vm.kill()
                 raise RuntimeError("Cube traffic authentication required")
             return vm
-        return await AsyncSandbox.create(**self._options)
+        return await AsyncSandbox.create(**options)
+
+    async def _reconcile(self, owner):
+        if self._provider:
+            await self._provider.reconcile(owner)
+            return
+        from e2b import AsyncSandbox, SandboxQuery
+
+        opts = {
+            k: self._options[k] for k in ("api_key", "api_url") if k in self._options
+        }
+        if self.name == "cube":
+            # Only the ID and ownership tag are needed. Cube does not expose
+            # every billing and retention field in E2B's SandboxInfo model.
+            owned = await asyncio.to_thread(_cube_owned, opts, owner)
+        else:
+            paginator = AsyncSandbox.list(
+                query=SandboxQuery(metadata={"best_sandbox_owner": owner}), **opts
+            )
+            owned = []
+            while paginator.has_next:
+                for vm in await paginator.next_items():
+                    if (vm.metadata or {}).get("best_sandbox_owner") == owner:
+                        owned.append(vm.sandbox_id)
+        for sandbox_id in owned:
+            await AsyncSandbox.kill(sandbox_id, **opts)
 
     async def open(self, scope):
+        return await self._open(scope)
+
+    async def _open(self, scope, owner=None):
         key = scope.storage.root
         pair = self._idle.pop(key, None)
         if pair:
@@ -508,7 +545,7 @@ class E2BSandboxBackend(SandboxBackend):
             if self._slots.locked():
                 raise RuntimeError("Instance capacity exhausted")
             await self._slots.acquire()
-            allocation = asyncio.create_task(self._allocate())
+            allocation = asyncio.create_task(self._allocate(owner))
             try:
                 vm = await asyncio.shield(allocation)
             except BaseException:
@@ -523,7 +560,7 @@ class E2BSandboxBackend(SandboxBackend):
 
         async def run(cfg, dispatch):
             nonlocal usable
-            if not usable:
+            if not usable and not cfg.get("purgeCache"):
                 raise RuntimeError("Instance retired")
             result = None
             buffer = ""
@@ -541,8 +578,10 @@ class E2BSandboxBackend(SandboxBackend):
                     else:
                         await proc.send_stdin(await _reply(dispatch, frame))
 
+            proc = None
             try:
-                await vm.set_timeout(int(cfg["timeout"]) + 60)
+                if owner is None:
+                    await vm.set_timeout(int(cfg["timeout"]) + 60)
                 proc = await vm.commands.run(
                     _GUEST,
                     background=True,
@@ -558,7 +597,16 @@ class E2BSandboxBackend(SandboxBackend):
                     raise RuntimeError("No runtime result")
                 return result
             except BaseException:
-                usable = False
+                # The manager retires the VM once its other leases drain.
+                if owner is None:
+                    usable = False
+                if proc is not None:
+                    with contextlib.suppress(Exception):
+                        async with asyncio.timeout(3):
+                            await proc.kill()
+                    with contextlib.suppress(Exception):
+                        async with asyncio.timeout(3):
+                            await proc.disconnect()
                 raise
 
         async def expire():
@@ -583,7 +631,9 @@ class E2BSandboxBackend(SandboxBackend):
                     finally:
                         self._slots.release()
 
-        return _Execution(vm.sandbox_id, run, release)
+        handle = _Execution(vm.sandbox_id, run, release)
+        handle._renew = vm.set_timeout
+        return handle
 
     async def _discard(self, key):
         pair = self._idle.pop(key, None)
@@ -599,6 +649,30 @@ class E2BSandboxBackend(SandboxBackend):
     async def close(self):
         for k in list(self._idle):
             await self._discard(k)
+
+
+def _cube_owned(opts, owner):
+    params = {"metadata": urlencode({"best_sandbox_owner": owner})}
+    base = opts["api_url"].rstrip("/") + "/v2/sandboxes?"
+    owned = []
+    seen = set()
+    while True:
+        req = Request(base + urlencode(params), headers={"X-API-Key": opts["api_key"]})
+        with build_opener(_NoRedirect()).open(req, timeout=10) as response:
+            rows = json.loads(response.read(4 << 20))
+            token = response.headers.get("X-Next-Token")
+        for row in rows:
+            if (row.get("metadata") or {}).get("best_sandbox_owner") == owner:
+                ident = row["sandboxID"]
+                if not re.fullmatch("[a-zA-Z0-9_-]+", ident):
+                    raise ValueError("Invalid owned instance ID")
+                owned.append(ident)
+        if not token:
+            return owned
+        if token in seen:
+            raise ValueError("Repeated pagination token")
+        seen.add(token)
+        params["nextToken"] = token
 
 
 class CubeSandboxBackend(E2BSandboxBackend):

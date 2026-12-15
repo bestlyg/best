@@ -4,17 +4,19 @@
 
 ## 事件与钩子
 
-每个事件都包含 `op`、后端名称 `backend` 和会话句柄 ID `sandbox_id` / `sandboxId`。下表的附加字段使用 Python 名称。
+每个事件都包含 `op` 和后端名称 `backend`。除管理器池事件外，还包含会话句柄 ID `sandbox_id` / `sandboxId`。下表的附加字段使用 Python 名称。
 
 | `op` | Python 钩子 | TypeScript 钩子 | 附加字段 |
 | --- | --- | --- | --- |
 | `session.open` | `on_session_open` | `onSessionOpen` | 无 |
 | `instance.open` | `on_instance_open` | `onInstanceOpen` | `instance_id` |
 | `execution.start` | `on_execution_start` | `onExecutionStart` | `call_id`、`kind` |
+| `workspace.transfer` | `on_workspace_transfer` | `onWorkspaceTransfer` | `sent_bytes`、`received_bytes` |
+| `instance.pool` | `on_instance_pool` | 由 Python 管理器发出 | `instance_id`、`action`、`leases` |
 | `execution.end` | `on_execution_end` | `onExecutionEnd` | `call_id`、`status`、`elapsed_ms` |
 | `session.close` | `on_session_close` | `onSessionClose` | 无 |
 
-TypeScript 和 [JSON 日志](./logger)中对应的多词字段为 `instanceId`、`callId` 和 `elapsedMs`。后端可能不提供实例 ID，Python 此时为 `None`，TypeScript 为 `undefined`。事件中不含脚本正文、环境变量或执行输出。
+TypeScript 和 [JSON 日志](./logger)中对应的多词字段为 `instanceId`、`callId` 、`elapsedMs`、`sentBytes` 和 `receivedBytes`。后端可能不提供实例 ID，Python 此时为 `None`，TypeScript 为 `undefined`。事件中不含脚本正文、环境变量或执行输出。
 
 ## 一次会话会产生哪些事件
 
@@ -46,7 +48,7 @@ session.close
 
 ## 在通用钩子里区分类型
 
-通用钩子收到的 `SandboxEvent` 是五种只读事件的联合类型。下面只打印失败执行的 ID 与总耗时。如果只使用结束事件，直接注册专用钩子即可省去类型判断。
+通用钩子收到的 `SandboxEvent` 包含当前 SDK 支持的只读事件。下面只打印失败执行的 ID 与总耗时。如果只使用结束事件，直接注册专用钩子即可省去类型判断。
 
 ::: code-group
 ```python [Python]
@@ -72,3 +74,9 @@ const failures: SandboxPlugin = {
 :::
 
 各类型的定义与字段见 [Python SandboxEvent](../api/python/sandboxevent) 和 [TypeScript SandboxEvent](../api/typescript/sandboxevent)。
+
+## 统计实际传输和实例数
+
+启用[增量工作区](../concepts/workspace#传输与提交)后，Runner 返回终态时会在 `execution.end` 之前发出 `workspace.transfer`。两个计数分别是传给 Runner 和传回宿主的文件内容字节数。它们不含 Base64、清单、协议开销或 HTTP 流量，不能据此推断结果已提交。中断时可能收不到传输事件。
+
+将插件传给 [InstanceManager](../backend/pool#manager) 可接收 `instance.pool`。用 `action` 区分分配（`allocate`）、获取租约（`acquire`）、归还（`release`）、续期（`renew`）、销毁（`retire`）与清理异常（`cleanup_failed`）。`leases` 是事件发生时该实例持有的租约数。

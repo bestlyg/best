@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:SandboxPlugin -->
 
-类 · `from best_sandbox import SandboxPlugin` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/plugins.py#L74)
+类 · `from best_sandbox import SandboxPlugin` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/plugins.py#L98)
 
 ## 成员与类型
 
@@ -23,6 +23,8 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandboxplugin-on-session-close" data-path="on_session_close" href="#sandboxplugin-on-session-close"><code>on_session_close</code></a><br><code class="api-type">Callable&#91;&#91;<a href="./sessioncloseevent.html">SessionCloseEvent</a>&#93;, None&#93; &#124; None</code><br><small>只读 · 字段 · 默认 `None`</small> | 会话已从活动列表移除，包括预启动失败后的清理。 |
 | <a class="api-member" id="sandboxplugin-on-instance-open" data-path="on_instance_open" href="#sandboxplugin-on-instance-open"><code>on_instance_open</code></a><br><code class="api-type">Callable&#91;&#91;<a href="./instanceopenevent.html">InstanceOpenEvent</a>&#93;, None&#93; &#124; None</code><br><small>只读 · 字段 · 默认 `None`</small> | 首次打开后端执行句柄时调用。复用同一句柄不会再次触发。 |
 | <a class="api-member" id="sandboxplugin-on-execution-start" data-path="on_execution_start" href="#sandboxplugin-on-execution-start"><code>on_execution_start</code></a><br><code class="api-type">Callable&#91;&#91;<a href="./executionstartevent.html">ExecutionStartEvent</a>&#93;, None&#93; &#124; None</code><br><small>只读 · 字段 · 默认 `None`</small> | 一次脚本请求进入队列。此时脚本可能还未运行。 |
+| <a class="api-member" id="sandboxplugin-on-workspace-transfer" data-path="on_workspace_transfer" href="#sandboxplugin-on-workspace-transfer"><code>on_workspace_transfer</code></a><br><code class="api-type">Callable&#91;&#91;<a href="./workspacetransferevent.html">WorkspaceTransferEvent</a>&#93;, None&#93; &#124; None</code><br><small>只读 · 字段 · 默认 `None`</small> | 增量工作区收到执行终态后报告文件字节数，不包含协议封装。 |
+| <a class="api-member" id="sandboxplugin-on-instance-pool" data-path="on_instance_pool" href="#sandboxplugin-on-instance-pool"><code>on_instance_pool</code></a><br><code class="api-type">Callable&#91;&#91;<a href="./instancepoolevent.html">InstancePoolEvent</a>&#93;, None&#93; &#124; None</code><br><small>只读 · 字段 · 默认 `None`</small> | 在管理器进程报告分配、租用、续期、释放与回收。 |
 | <a class="api-member" id="sandboxplugin-on-execution-end" data-path="on_execution_end" href="#sandboxplugin-on-execution-end"><code>on_execution_end</code></a><br><code class="api-type">Callable&#91;&#91;<a href="./executionendevent.html">ExecutionEndEvent</a>&#93;, None&#93; &#124; None</code><br><small>只读 · 字段 · 默认 `None`</small> | 一次执行结束，包含成功、失败、超时和取消。 |
 
 ## 定义与源码注释
@@ -37,6 +39,8 @@ class SandboxPlugin:
     on_session_close: Callable[[SessionCloseEvent], None] | None = None
     on_instance_open: Callable[[InstanceOpenEvent], None] | None = None
     on_execution_start: Callable[[ExecutionStartEvent], None] | None = None
+    on_workspace_transfer: Callable[[WorkspaceTransferEvent], None] | None = None
+    on_instance_pool: Callable[[InstancePoolEvent], None] | None = None
     on_execution_end: Callable[[ExecutionEndEvent], None] | None = None
 ```
 

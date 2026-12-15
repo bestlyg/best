@@ -27,15 +27,18 @@ from .core import (
     SessionScope,
 )
 from .history import WorkspaceHistory
+from .manager import InstanceManager, ManagedBackend
 from .opendal import OpenDALVolume
 from .plugins import (
     ExecutionEndEvent,
     ExecutionStartEvent,
     InstanceOpenEvent,
+    InstancePoolEvent,
     SandboxEvent,
     SandboxPlugin,
     SessionCloseEvent,
     SessionOpenEvent,
+    WorkspaceTransferEvent,
     logger_plugin,
 )
 from .runtimes import BashRuntime, NodeRuntime, PythonRuntime
@@ -64,9 +67,12 @@ __all__ = [
     "ExecutionEndEvent",
     "ExecutionStartEvent",
     "HttpVolume",
+    "InstanceManager",
     "InstanceOpenEvent",
+    "InstancePoolEvent",
     "LinuxSandboxBackend",
     "MacOSSandboxBackend",
+    "ManagedBackend",
     "MemoryVolume",
     "MicroVMBackend",
     "NodeRuntime",
@@ -97,6 +103,7 @@ __all__ = [
     "WinFspBackend",
     "Workspace",
     "WorkspaceHistory",
+    "WorkspaceTransferEvent",
     "backends",
     "config",
     "core",

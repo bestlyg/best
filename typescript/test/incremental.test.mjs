@@ -1,15 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Sandbox } from "../dist/index.mjs";
-import { Transfer } from "../dist/workspace.mjs";
 test("incremental workspace sends only changed file bodies", async (t) => {
-  const counts = [],
-    verify = Transfer.prototype.verify;
-  t.mock.method(Transfer.prototype, "verify", function (...args) {
-    verify.call(this, ...args);
-    counts.push([this.sentBytes, this.receivedBytes]);
-  });
+  const counts = [];
   const box = Sandbox.create({
+      plugins: [
+        {
+          onWorkspaceTransfer: ({ sentBytes, receivedBytes }) =>
+            counts.push([sentBytes, receivedBytes]),
+        },
+      ],
       workspaceMode: "incremental",
       workspaceCommit: "completed",
     }),
@@ -20,7 +20,7 @@ test("incremental workspace sends only changed file bodies", async (t) => {
   });
   const m = 1 << 20;
   await s.upload("/workspace/one", Buffer.alloc(9 * m, 1));
-  for (let i = 0; i < 2; i++)
+  for (let i = 0; i < 3; i++)
     assert.equal(
       (await s.bash('test -f "$BEST_SANDBOX_WORKSPACE/one"')).exitCode,
       0,
@@ -33,6 +33,7 @@ test("incremental workspace sends only changed file bodies", async (t) => {
   );
   assert.deepEqual(counts, [
     [9 * m, 0],
+    [0, 0],
     [0, 0],
     [24 * m, 3],
   ]);

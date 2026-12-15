@@ -2,32 +2,32 @@ import asyncio
 
 import best_sandbox as b
 import pytest
-from best_sandbox._workspace import Transfer
 
 pytestmark = pytest.mark.asyncio
 
 
-async def test_incremental_blocks_and_replacement(monkeypatch):
+async def test_incremental_blocks_and_replacement():
     counts = []
-    verify = Transfer.verify
 
-    def check(self, *args):
-        verify(self, *args)
-        counts.append((self.sent_bytes, self.received_bytes))
+    def record(event):
+        counts.append((event.sent_bytes, event.received_bytes))
 
-    monkeypatch.setattr(Transfer, "verify", check)
-    box = b.Sandbox.create(workspace_mode="incremental", workspace_commit="completed")
+    box = b.Sandbox.create(
+        workspace_mode="incremental",
+        workspace_commit="completed",
+        plugins=[b.SandboxPlugin(on_workspace_transfer=record)],
+    )
     async with box.spawn() as s:
         m = 1 << 20
         await s.upload("/workspace/one", b"x" * (9 * m))
-        for _ in range(2):
+        for _ in range(3):
             assert (
                 await s.bash('test -f "$BEST_SANDBOX_WORKSPACE/one"')
             ).exit_code == 0
         await s.upload("/workspace/two", b"y" * (24 * m))
         result = await s.bash('cd "$BEST_SANDBOX_WORKSPACE"; echo ok > log; exit 7')
         assert result.exit_code == 7 and await s.read_file("/workspace/log") == "ok\n"
-        assert counts == [(9 * m, 0), (0, 0), (24 * m, 3)]
+        assert counts == [(9 * m, 0), (0, 0), (0, 0), (24 * m, 3)]
         result = await s.bash(
             'cd "$BEST_SANDBOX_WORKSPACE"; rm one log; mkdir log; echo hello > log/sub; : > empty'
         )
@@ -83,4 +83,26 @@ async def test_completed_requires_terminal_result():
         with pytest.raises(asyncio.CancelledError):
             await task
         assert await s.read_file("/workspace/log") == "ok\n"
+    await box.close()
+
+
+async def test_oversized_replacement_rejects_execution_and_preserves_host():
+    events = []
+    box = b.Sandbox.create(
+        workspace_mode="incremental",
+        limits=b.ResourceLimits(file_bytes=4096),
+        plugins=[b.SandboxPlugin(on_workspace_transfer=events.append)],
+    )
+    async with box.spawn() as s:
+        path = "/workspace/report"
+        await s.write_file(path, "old")
+        assert (await s.bash("cat workspace/report")).stdout == "old"
+        await s.upload(path, bytes(4097))
+        with pytest.raises(ValueError, match="limit"):
+            await s.bash("echo overwrite > workspace/report")
+        assert len(events) == 1
+        assert await s.download(path) == bytes(4097)
+        await s.remove(path)
+        assert (await s.bash("test ! -e workspace/report")).exit_code == 0
+        assert events[-1].sent_bytes == 0
     await box.close()

@@ -161,6 +161,10 @@ fn linux(frame: &Frame, root: &Path, node: Option<&Path>) -> Result<Command> {
             "ALL",
             "--dev",
             "/dev",
+            "--proc",
+            "/proc",
+            "--remount-ro",
+            "/proc",
         ]);
     if let Some(n) = frame.limits.scratch_bytes {
         cmd.arg("--size").arg(n.to_string());
@@ -180,6 +184,8 @@ fn linux(frame: &Frame, root: &Path, node: Option<&Path>) -> Result<Command> {
         "/sbin",
         "/etc/ld.so.cache",
         "/etc/alternatives",
+        "/etc/fonts",
+        "/etc/libreoffice",
     ] {
         if Path::new(p).exists() {
             cmd.args(["--ro-bind", p, p]);

@@ -61,8 +61,32 @@ class ExecutionEndEvent:
     op: Literal["execution.end"] = field(init=False, default="execution.end")
 
 
+@dataclass(frozen=True, slots=True)
+class WorkspaceTransferEvent:
+    """Raw incremental file bytes transferred for one completed Runner request."""
+
+    sandbox_id: str
+    backend: str
+    sent_bytes: int
+    received_bytes: int
+    op: Literal["workspace.transfer"] = field(init=False, default="workspace.transfer")
+
+
+@dataclass(frozen=True, slots=True)
+class InstancePoolEvent:
+    """Lease or provider lifecycle observation from the manager process."""
+
+    instance_id: str | None
+    backend: str
+    action: str
+    leases: int
+    op: Literal["instance.pool"] = field(init=False, default="instance.pool")
+
+
 SandboxEvent: TypeAlias = (
-    SessionOpenEvent
+    WorkspaceTransferEvent
+    | InstancePoolEvent
+    | SessionOpenEvent
     | SessionCloseEvent
     | InstanceOpenEvent
     | ExecutionStartEvent
@@ -80,10 +104,14 @@ class SandboxPlugin:
     on_session_close: Callable[[SessionCloseEvent], None] | None = None
     on_instance_open: Callable[[InstanceOpenEvent], None] | None = None
     on_execution_start: Callable[[ExecutionStartEvent], None] | None = None
+    on_workspace_transfer: Callable[[WorkspaceTransferEvent], None] | None = None
+    on_instance_pool: Callable[[InstancePoolEvent], None] | None = None
     on_execution_end: Callable[[ExecutionEndEvent], None] | None = None
 
 
 _HOOKS = {
+    "workspace.transfer": "on_workspace_transfer",
+    "instance.pool": "on_instance_pool",
     "session.open": "on_session_open",
     "session.close": "on_session_close",
     "instance.open": "on_instance_open",
@@ -127,6 +155,8 @@ def _dispatch(plugins: tuple[SandboxPlugin, ...], event: SandboxEvent) -> None:
 
 
 _JSON_KEYS = {
+    "sent_bytes": "sentBytes",
+    "received_bytes": "receivedBytes",
     "sandbox_id": "sandboxId",
     "instance_id": "instanceId",
     "call_id": "callId",

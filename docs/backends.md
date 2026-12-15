@@ -13,6 +13,7 @@
 | [`CubeSandboxBackend`](./backend/cube) | Cube VM，E2B 协议 | fuse，可选 sync | 支持 |
 | [`E2BSandboxBackend`](./backend/e2b) | E2B 云端模板 | sync，可选 fuse | 支持 |
 | [`MicroVMBackend`](./backend/microvm) | 已启动的 Firecracker 或 Cloud Hypervisor Linux VM | sync，可选 fuse | 支持 |
+| [`ManagedBackend`](./backend/pool#manager) | 受信 Unix 套接字连接独立管理器 | sync、fuse 或 webdav，须与管理器一致 | 支持 |
 | [`AgentEnvBackend`](./backend/agentenv) | kvcache-ai/AgentENV | sync | 拒绝注册 |
 | [`CustomBackend`](./backend/custom) | 应用提供 | 由扩展实现决定 | 可声明关闭 |
 

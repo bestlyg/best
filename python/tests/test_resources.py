@@ -81,3 +81,44 @@ async def test_update_resource_after_script():
         with pytest.raises(PermissionError):
             await s.download("/skills/x")
     await box.close()
+
+
+async def test_revoked_http_range_cannot_be_served_from_cache():
+    import urllib.error
+
+    allowed = True
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_HEAD(self):
+            if not allowed:
+                self.send_error(403)
+                return
+            self.send_response(200)
+            self.send_header("ETag", '"pinned"')
+            self.send_header("Content-Length", "4")
+            self.end_headers()
+
+        def do_GET(self):
+            self.send_response(206)
+            self.send_header("ETag", '"pinned"')
+            self.send_header("Content-Range", "bytes 0-3/4")
+            self.end_headers()
+            self.wfile.write(b"data")
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            volume = b.HttpVolume(
+                {"item": f"http://127.0.0.1:{server.server_port}/item"}
+            )
+            assert await volume.read_range("item", 0, 4) == b"data"
+            allowed = False
+            with pytest.raises(urllib.error.HTTPError) as revoked:
+                await volume.read_range("item", 0, 4)
+            assert revoked.value.code == 403
+            revoked.value.close()
+        finally:
+            server.shutdown()
