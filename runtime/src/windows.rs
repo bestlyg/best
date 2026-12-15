@@ -69,7 +69,15 @@ pub fn validate(frame: &Frame) -> Result<()> {
         ensure!(
             !matches!(
                 name.as_str(),
-                "SYSTEMROOT" | "WINDIR" | "COMSPEC" | "TEMP" | "TMP" | "USERPROFILE" | "PATHEXT"
+                "SYSTEMROOT"
+                    | "WINDIR"
+                    | "COMSPEC"
+                    | "TEMP"
+                    | "TMP"
+                    | "USERPROFILE"
+                    | "APPDATA"
+                    | "LOCALAPPDATA"
+                    | "PATHEXT"
             ) && env.insert(name, value.clone()).is_none(),
             "Reserved or duplicate Windows environment key"
         );
@@ -370,6 +378,10 @@ fn environment(frame: &Frame, root: &Path, exe: &Path) -> Result<Vec<u16>> {
         ("TEMP", &tmp),
         ("TMPDIR", &tmp),
         ("USERPROFILE", &tmp),
+        // AppContainer startup resolves these paths from the supplied environment.
+        // Keep the profile local to this run, including on hosted Windows workers.
+        ("APPDATA", &tmp),
+        ("LOCALAPPDATA", &tmp),
         ("LANG", "C.UTF-8"),
         ("PATH", path.to_str().context("Invalid Windows PATH")?),
         (
@@ -585,7 +597,15 @@ mod tests {
     fn reject_ambiguous_names_and_environment() {
         let mut f = frame();
         f.validate().unwrap();
-        for key in ["Path", "lAbEl", "WINDIR", "Tmp", "pythonPath"] {
+        for key in [
+            "Path",
+            "lAbEl",
+            "WINDIR",
+            "Tmp",
+            "pythonPath",
+            "AppData",
+            "LocalAppData",
+        ] {
             f.env.insert(key.into(), "invalid".into());
             assert!(f.validate().is_err());
             f.env.remove(key);

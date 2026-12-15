@@ -23,7 +23,7 @@ jobs:
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y bubblewrap
+          sudo apt-get install -y bubblewrap libfuse2t64 fuse3
           docker pull python:3.12-slim
           echo "BEST_TEST_DOCKER=1" >> "$GITHUB_ENV"
       - name: Check the shared Rust runner

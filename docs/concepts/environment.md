@@ -74,4 +74,6 @@ session
 | Node.js 启动、加载和诊断 | `NODE_OPTIONS`、`NODE_PATH`、`NODE_EXTRA_CA_CERTS`、`NODE_V8_COVERAGE`、`NODE_COMPILE_CACHE`、`NODE_REDIRECT_WARNINGS` |
 | 运行时与加载器前缀 | `BEST_SANDBOX_`、`LD_`、`DYLD_`、`PYTHON` |
 
+Windows 原生后端对变量名进行不区分大小写的检查。另保留 `SystemRoot`、`WINDIR`、`COMSPEC`、`PATHEXT`、`TEMP`、`TMP`、`USERPROFILE`、`APPDATA` 和 `LOCALAPPDATA`。个人目录和应用数据目录指向本次执行的临时空间。
+
 内置事件、日志与 `inspect()` 不记录变量表。脚本标准输出、归档内容和自定义日志仍需由应用检查。

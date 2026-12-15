@@ -68,7 +68,11 @@ async def test_cpu_and_file_limits():
         assert (await s.bash("ulimit -t")).stdout.strip() == "1"
         timed = await s.bash("while :; do :; done", timeout=6)
         assert timed.exit_code != 0 and not timed.timed_out
-        result = await s.python("open('workspace/out','wb').write(b'x'*65536)")
+        # A buffered write can fail only on close. Make that error part of the
+        # script instead of leaving it to Python's file finalizer.
+        result = await s.python(
+            "with open('workspace/out', 'wb') as f: f.write(b'x' * 65536)"
+        )
         assert result.exit_code != 0 and not await s.listdir("/workspace")
     await box.close()
 
