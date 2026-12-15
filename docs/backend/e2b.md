@@ -4,7 +4,7 @@
 
 ## 模板要求
 
-安装 `python -m pip install 'best-sandbox[cloud]'` 或 `npm install best-sandbox e2b@2.67.1`。镜像要包含 Python 3.11 以上、Bash 与 Bubblewrap，并允许启动所需命名空间。普通云模板可能缺少这些条件。默认使用 [Sync](../volumes/sync)，选择 FUSE 前先检查来宾的挂载能力。
+安装 `uv add 'best-sandbox[cloud]'` 或 `pnpm add best-sandbox e2b@2.67.1`。镜像要包含 Python 3.11 以上、Bash 与 Bubblewrap，并允许启动所需命名空间。普通云模板可能缺少这些条件。默认使用 [Sync](../volumes/sync)，选择 FUSE 前先检查来宾的挂载能力。
 
 ## 初始化
 

@@ -1,0 +1,26 @@
+[project]
+name = "best-sandbox-workspace"
+version = "0.0.0"
+requires-python = ">=3.11"
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["python"]
+
+[tool.uv.sources]
+best-sandbox = { workspace = true }
+
+[dependency-groups]
+dev = [
+    "best-sandbox[cloud,dsh,langchain,piagent]",
+    "pytest>=8",
+    "pytest-asyncio>=1",
+    "ruff>=0.11",
+]
+fuse = ["best-sandbox[fuse]"]
+
+[tool.pytest.ini_options]
+testpaths = ["python/tests", "integration"]
+asyncio_default_fixture_loop_scope = "function"

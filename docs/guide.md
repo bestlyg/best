@@ -8,7 +8,7 @@
 
 ## 安装
 
-本文对应 Python 和 Node 两端的 `0.2.1`。若只使用其中一端，选择对应标签即可。
+本文对应两个 SDK 的 `0.2.1`。Python 使用 [uv](https://docs.astral.sh/uv/getting-started/installation/)，TypeScript 使用 [pnpm](https://pnpm.io/installation)。在自己的项目里选择对应语言安装。已有 `pyproject.toml` 或 `package.json` 时，跳过对应的初始化命令。
 
 | 环境 | 要求 |
 |---|---|
@@ -19,22 +19,24 @@
 | 远程 | 需要提供已配置的来宾环境，参考[后端指南](./backends) |
 
 ::: code-group
-```bash [Python]
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install best-sandbox==0.2.1
+```bash [Python · uv]
+uv init --bare --python 3.12
+uv add 'best-sandbox==0.2.1'
 ```
 
-```bash [TypeScript]
-npm install best-sandbox@0.2.1
+```bash [TypeScript · pnpm]
+pnpm init --bare
+pnpm add best-sandbox@0.2.1
 ```
 :::
+
+uv 自动管理项目虚拟环境和 `uv.lock`，可直接使用 `uv run` 执行。pnpm 将依赖写入 `package.json` 和 `pnpm-lock.yaml`。下载源码后开发 SDK 时，使用[仓库工作区安装步骤](./testing#从仓库构建)。
 
 Node 的 SDK 是原生 ESM，随包提供 `.mjs` 和 `.d.mts`。本地执行时需要 Python 解释器，无需额外安装 Python SDK。参见[双端架构](./architecture)。
 
 ## 生成一份报告
 
-把对应示例保存为 `quickstart.py` 或 `quickstart.mjs`。在终端运行 `python quickstart.py` 或 `node quickstart.mjs`。
+把对应示例保存为 `quickstart.py` 或 `quickstart.mjs`。在终端运行 `uv run python quickstart.py` 或 `pnpm exec node quickstart.mjs`。
 
 ::: code-group
 <<< ../examples/quickstart.py{python}

@@ -33,7 +33,7 @@ type = "docker"
 image = "python:3.12-slim"
 ```
 
-把配置保存为 `docker.toml`，运行 `python examples/probe.py docker.toml` 或 `node examples/probe.mjs docker.toml`，预期得到 `docker ok`。SDK 通过宿主上的 Docker CLI 启动容器，宿主也需要能执行共享运行时的 Python。
+把配置保存为 `docker.toml`，运行 `uv run --locked python examples/probe.py docker.toml` 或 `pnpm exec node examples/probe.mjs docker.toml`，预期得到 `docker ok`。SDK 通过宿主上的 Docker CLI 启动容器，宿主也需要能执行共享运行时的 Python。
 
 ## 常见失败
 

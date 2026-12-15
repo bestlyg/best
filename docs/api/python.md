@@ -7,7 +7,7 @@ pageClass: api-reference
 
 `best-sandbox 0.2.1` · Python 3.11 及以上 · [TypeScript API](./typescript) · [符号索引](#符号索引) · [运行完整示例](../guide#生成一份报告)
 
-安装 `python -m pip install best-sandbox==0.2.1`，导入名为 `best_sandbox`。下面的程序创建独立会话，在默认工作区读回一段文字，无需启动计算实例。
+在 [uv 项目](../guide#安装)运行 `uv add 'best-sandbox==0.2.1'`，导入名为 `best_sandbox`。下面的程序创建独立会话，在默认工作区读回一段文字，无需启动计算实例。
 
 ```python
 import asyncio
@@ -979,7 +979,7 @@ def temporary_workspace() -> Iterator[Workspace]:
 
 <!-- /api -->
 
-安装 `python -m pip install 'best-sandbox[langchain]'`。参见[中间件与工具示例](../agents/langchain)。
+安装 `uv add 'best-sandbox[langchain]'`。参见[中间件与工具示例](../agents/langchain)。
 
 ### langchain.SandboxMiddleware {#langchain-sandboxmiddleware}
 
@@ -1053,7 +1053,7 @@ def sandbox_tools(
 
 <!-- /api -->
 
-安装 `python -m pip install 'best-sandbox[dsh]'`。执行 `python -m best_sandbox.dsh` 启动 stdio 服务。参见 [DSH 接入](../agents/dsh)。
+安装 `uv add 'best-sandbox[dsh]'`。执行 `uv run python -m best_sandbox.dsh` 启动 stdio 服务。参见 [DSH 接入](../agents/dsh)。
 
 ### dsh.create_server {#dsh-create-server}
 
@@ -1114,7 +1114,7 @@ def plugin_config(*, server_name: str = "best", python: str = sys.executable) ->
 
 <!-- /api -->
 
-安装 `python -m pip install 'best-sandbox[piagent]'`。参见 [Pi 工具注册](../agents/piagent)。
+安装 `uv add 'best-sandbox[piagent]'`。参见 [Pi 工具注册](../agents/piagent)。
 
 ### piagent.sandbox_tools {#piagent-sandbox-tools}
 

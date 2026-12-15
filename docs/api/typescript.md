@@ -7,7 +7,7 @@ pageClass: api-reference
 
 `best-sandbox 0.2.1` · Node.js 22.19 及以上 · ESM · [Python API](./python) · [符号索引](#符号索引) · [运行完整示例](../guide#生成一份报告)
 
-安装 `npm install best-sandbox@0.2.1`。类、常量和函数使用普通导入，接口与类型别名使用 `import type`。下面的例子只调用宿主文件 API，无需启动计算实例。
+在 [pnpm 项目](../guide#安装)运行 `pnpm add best-sandbox@0.2.1`。类、常量和函数使用普通导入，接口与类型别名使用 `import type`。下面的例子只调用宿主文件 API，无需启动计算实例。
 
 ```ts
 import { Sandbox, type SandboxOptions } from "best-sandbox"

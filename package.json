@@ -1,25 +1,29 @@
 {
   "private": true,
   "name": "best-sandbox-workspace",
-  "workspaces": [
-    "typescript"
-  ],
+  "packageManager": "pnpm@12.15.0",
   "type": "module",
   "scripts": {
     "prepare:runtime": "node scripts.mjs",
-    "build": "npm run build -w best-sandbox",
-    "test": "npm run build && npm test -w best-sandbox",
+    "build": "pnpm --filter best-sandbox run build",
+    "test": "pnpm run build && pnpm --filter best-sandbox run test",
     "docs:dev": "vitepress dev docs",
-    "docs:api": "npm run build && node scripts/api_reference.mjs",
-    "docs:build": "npm run build && node scripts/api_reference.mjs --check && vitepress build docs && python3 scripts/pack_docs.py",
-    "docs:test": "node docs/test-site.mjs --offline",
+    "docs:api": "pnpm run build && uv run --no-project node scripts/api_reference.mjs",
+    "docs:build": "pnpm run build && uv run --no-project node scripts/api_reference.mjs --check && vitepress build docs && uv run --no-project python scripts/pack_docs.py",
+    "docs:test": "uv run --no-project node docs/test-site.mjs --offline",
     "docs:preview": "vitepress preview docs",
-    "examples": "npm run build && node test-examples.mjs"
+    "examples": "pnpm run build && uv run --locked node test-examples.mjs",
+    "pack:ts": "pnpm --dir typescript pack --pack-destination ../dist"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "4.1.0",
     "@deepseek-ai/dsh-mcp-client": "0.2.2-rc.5",
     "@deepseek-ai/dsh-system-prompt": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-tools": "0.2.2-rc.5",
+    "@earendil-works/pi-agent-core": "^1.10.0",
+    "@langchain/core": "^1.5.4",
+    "best-sandbox": "workspace:*",
+    "langchain": "^1.6.11",
     "playwright": "^1.55.0",
     "prettier": "^3.5.3",
     "vitepress": "1.6.4",

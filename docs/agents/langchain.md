@@ -14,11 +14,11 @@
 
 ::: code-group
 ```sh [Python 安装]
-python -m pip install 'best-sandbox[langchain]'
+uv add 'best-sandbox[langchain]'
 ```
 
 ```sh [Node 安装]
-npm install best-sandbox langchain@^1.6.11 @langchain/core@^1.5.4 zod@^4.6.7
+pnpm add best-sandbox langchain@^1.6.11 @langchain/core@^1.5.4 zod@^4.6.7
 ```
 :::
 
@@ -48,12 +48,12 @@ npm install best-sandbox langchain@^1.6.11 @langchain/core@^1.5.4 zod@^4.6.7
 
 ::: code-group
 ```sh [Python]
-python examples/langchain/middleware.py
-python examples/langchain/main.py
+uv run --locked python examples/langchain/middleware.py
+uv run --locked python examples/langchain/main.py
 ```
 ```sh [Node ESM]
-node examples/langchain/middleware.mjs
-node examples/langchain/main.mjs
+pnpm exec node examples/langchain/middleware.mjs
+pnpm exec node examples/langchain/main.mjs
 ```
 :::
 

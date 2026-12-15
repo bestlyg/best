@@ -8,11 +8,11 @@ Python 使用 `pi-agent-core`，Node 使用 `@earendil-works/pi-agent-core` 和�
 
 ::: code-group
 ```sh [Python 安装]
-python -m pip install 'best-sandbox[piagent]'
+uv add 'best-sandbox[piagent]'
 ```
 
 ```sh [Node 安装]
-npm install best-sandbox @earendil-works/pi-agent-core@1.10.0 @earendil-works/pi-schema@1.10.0
+pnpm add best-sandbox @earendil-works/pi-agent-core@1.10.0 @earendil-works/pi-schema@1.10.0
 ```
 :::
 
@@ -44,6 +44,6 @@ Node 工具声明顺序执行，并将 `replay` 设为 `never`。这对可能触
 
 ## 运行验证
 
-先按[环境要求](../guide#安装)准备本地执行环境。在仓库根目录运行 `python examples/piagent/main.py` 或 `node examples/piagent/main.mjs`。示例直接执行已注册的工具，断言第二次调用读取第一次写入的文件、返回 `42`，并检查卸载后的工具列表。
+先按[环境要求](../guide#安装)准备本地执行环境。在仓库根目录运行 `uv run --locked python examples/piagent/main.py` 或 `pnpm exec node examples/piagent/main.mjs`。示例直接执行已注册的工具，断言第二次调用读取第一次写入的文件、返回 `42`，并检查卸载后的工具列表。
 
 出现 `Sandbox tools already registered` 时，检查上一次任务是否已退出注册上下文。若工具仍然存在但执行报会话关闭，检查卸载和关闭是否放在正确的 `finally` 层级。

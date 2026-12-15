@@ -2,21 +2,25 @@
 
 ## 从仓库构建
 
+仓库根目录同时管理两个工作区。使用 [uv](https://docs.astral.sh/uv/getting-started/installation/) 和 [pnpm](https://pnpm.io/installation)。开发环境默认 Python 3.12，CI 使用 Node.js 24，pnpm 版本见根目录 `package.json` 的 `packageManager` 字段。
+
 ```sh
-npm ci --ignore-scripts
-npm run build
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -e './python[langchain,dsh,piagent,cloud]' pytest pytest-asyncio
-python -m pytest -q python/tests
-python -m pytest -q -c python/pyproject.toml integration
-npm test
-npm run examples
+uv sync --locked
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm run build
+uv run --locked pytest -q
+pnpm run test
+pnpm run examples
 ```
 
-示例检查自动发现 `examples/` 下的 Python 和 Node 程序。它在当前虚拟环境中运行，包含三个框架的双端调用、DSH 官方客户端到 Python 服务的联调、快速示例与本地后端探针。可通过 `PYTHON` 指定 Python 解释器的绝对路径。
+- `uv sync --locked` 按 `uv.lock` 建立根目录的 `.venv`。默认开发组包含本地 Python SDK、云端客户端、三个框架扩展和测试依赖。通过 `uv run` 运行命令，无需手动激活环境。
+- `pnpm install --frozen-lockfile --ignore-scripts` 使用 `pnpm-lock.yaml` 安装根项目和 `typescript/`，示例通过 `workspace:*` 引用本地 SDK。先执行 `pnpm run build`，为跨语言集成测试生成 TypeScript 产物。
+- `uv run --locked pytest -q` 同时运行 Python 单元测试和跨语言集成测试。只跑其中一组时，在命令末尾加上 `python/tests` 或 `integration`。
+- 修改 Python SDK 的依赖时，使用 `uv add --package best-sandbox 包名`。修改 TypeScript SDK 时，使用 `pnpm --filter best-sandbox add 包名`。提交对应清单及锁文件。
 
-共享运行时的源文件在 `python/src/best_sandbox/_runtime/runner.py`。Python 构建会直接包含它。TypeScript 编译时会复制这份文件，`npm pack` 在打包前自动触发编译。两个 SDK 共享 `contracts` 下的身份样本、配置和测试协议。
+示例检查自动发现 `examples/` 下的 Python 和 Node 程序。它先构建 TypeScript，再在 uv 环境中运行，包含三个框架的双端调用、DSH 官方客户端到 Python 服务的联调、快速示例与本地后端探针。可通过 `PYTHON` 指定 Python 解释器的绝对路径。
+
+共享运行时的源文件在 `python/src/best_sandbox/_runtime/runner.py`。Python 构建会直接包含它。TypeScript 编译时会复制这份文件，`pnpm run pack:ts` 在打包前自动触发编译。两个 SDK 共享 `contracts` 下的身份样本、配置和测试协议。
 
 ## 执行矩阵
 
@@ -34,17 +38,17 @@ npm run examples
 
 ```sh
 docker pull python:3.12-slim
-python -m pip install 'fusepy==3.0.1'
+uv sync --locked --group fuse
 export BEST_TEST_DOCKER=1
 export BEST_TEST_FUSE=1
 export BEST_TEST_PYTHON="$PWD/.venv/bin/python"
-python -m pytest -q python/tests
-npm test
+uv run --locked --group fuse pytest -q python/tests
+pnpm run test
 ```
 
 ## 本地验证远程协议
 
-`integration/` 通过同一组测试驱动 Python 和 Node 客户端。先运行 `npm run build` 并安装上方列出的 Python 扩展。下面两组测试均无需真实云端凭据或模板。
+`integration/` 通过同一组测试驱动 Python 和 Node 客户端。先运行 `pnpm run build` 并安装上方列出的 Python 扩展。下面两组测试均无需真实云端凭据或模板。
 
 | 测试 | 运行环境 | 验收内容 |
 |---|---|---|
@@ -60,8 +64,8 @@ Linux 来宾测试替换 SSH 和 AgentENV 的传输命令。SDK 发送的压缩�
 编辑独立的 TOML 文件，参考[配置示例](./configuration)。探针使用调用方指定的真实计算环境。云端调用会产生资源费用，请先确认模板和配额。
 
 ```sh
-python examples/probe.py contracts/base.toml
-node examples/probe.mjs contracts/base.toml
+uv run --locked python examples/probe.py contracts/base.toml
+pnpm exec node examples/probe.mjs contracts/base.toml
 ```
 
 预期在默认主机输出 `macos ok` 或 `linux ok`。探针从输入卷读取数字，执行 Bash 和 Python，并校验跨命令计算结果。使用真实远程配置时，需要看到相应后端名称并确认实例已回收。协议测试不证明远程环境可用。
@@ -71,8 +75,8 @@ node examples/probe.mjs contracts/base.toml
 在私有 Cube 或 E2B 配置中设置 `idle_seconds = 30` 和 `max_instances = 1`，选择模板支持的 `volume_mode`。保持脚本命令回调可用。传入受信配置文件，避免提交密钥或内部地址。
 
 ```sh
-python examples/probe.py /path/to/cloud.toml --reuse
-node examples/probe.mjs /path/to/cloud.toml --reuse
+uv run --locked python examples/probe.py /path/to/cloud.toml --reuse
+pnpm exec node examples/probe.mjs /path/to/cloud.toml --reuse
 ```
 
 以 Cube 为例，成功时两条命令分别输出 `cube reuse ok`。探针先在第一个会话写入文件并完成计算，然后切换会话，验证实例 ID 相同、新来宾工作区中不存在旧文件，并且宿主回调读取到了第二次执行的 ID。两次会话都会显式关闭，随后关闭 Backend。请通过控制面独立核对实例是否销毁。若服务端未返回流量令牌，请核对模板和私有入口配置，保留来宾认证与 TLS 校验。

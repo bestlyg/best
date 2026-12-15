@@ -177,7 +177,7 @@ function refresh(language, entries) {
     throw Error(path + " missing symbols: " + [...unused].join(", "));
   if (before !== after) {
     if (process.argv.includes("--check"))
-      throw Error("Stale definitions in " + path + ". Run npm run docs:api.");
+      throw Error("Stale definitions in " + path + ". Run pnpm run docs:api.");
     writeFileSync(path, after);
   }
   console.log(path, Object.keys(entries).length, "definitions checked");

@@ -6,25 +6,16 @@ BestSandbox lets an application give a task a private workspace, mount authorize
 
 **Runtime requirements** — Python 3.11+ for the local helper, macOS with Seatbelt or Linux with Bubblewrap. Node requires 22.19+. Use a preloaded Docker image for a container backend. Install fusepy and the platform FUSE runtime for live service mounts. See [backend prerequisites and security boundaries](https://bestlyg.github.io/best-sandbox/backends) before running untrusted input.
 
-## Try the source checkout
+## Install in your project
 
-The integration examples require both SDKs at 0.2.0 or later. Use 0.2.1 or later for private Cube traffic. To test the checked-out version, build from the repository root and use the local packages in a separate environment. The unversioned registry commands below install the latest published versions, which may be older.
-
-```sh
-npm ci --ignore-scripts
-npm run build
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -e './python[langchain,dsh,piagent,cloud]'
-npm run examples
-```
-
-For a Python-only installation from a source checkout, use `python -m pip install ./python`. No Node build step is required. To verify local distributions without publishing them, run `python scripts/check_packages.py dist/*.whl dist/*.tar.gz dist/*.tgz` after building both packages.
+Use [uv](https://docs.astral.sh/uv/) for Python and [pnpm](https://pnpm.io/) for TypeScript. In an empty directory, initialize the project once with `uv init --bare --python 3.12` or `pnpm init --bare`. Skip initialization if your project already has the corresponding manifest.
 
 ## Python
 
+Save the example as `hello.py` and run it with `uv run python hello.py`. See the [Python API](https://bestlyg.github.io/best-sandbox/api/python.html) for all imports.
+
 ```sh
-pip install best-sandbox
+uv add best-sandbox
 ```
 
 ```python
@@ -43,8 +34,10 @@ asyncio.run(main())
 
 ## TypeScript
 
+Save the example as `hello.mjs` and run it with `pnpm exec node hello.mjs`. See the [TypeScript API](https://bestlyg.github.io/best-sandbox/api/typescript.html) for exported types and values.
+
 ```sh
-npm install best-sandbox
+pnpm add best-sandbox
 ```
 
 ```ts
@@ -64,12 +57,12 @@ Use logical absolute paths with SDK methods and paths relative to the working di
 
 ## Agent tools
 
-Install only the integration that your application uses. Both tools take a single `code` argument and operate on the same session. The Node package exports native ESM `.mjs` modules with `.d.mts` declarations.
+Add the integration your application uses. For example, run `uv add 'best-sandbox[langchain]'` or `pnpm add best-sandbox langchain@^1.6.11 @langchain/core@^1.5.4 zod@^4.6.7`. Both tools take a single `code` argument and operate on the same session. The Node package exports native ESM `.mjs` modules with `.d.mts` declarations.
 
 | Framework | Python extra and entry | Node peers and entry |
 |---|---|---|
 | LangChain | `best-sandbox[langchain]` · `best_sandbox.langchain` | `langchain@^1.6.11`, `@langchain/core` and `zod` · `best-sandbox/langchain` |
-| DeepSeek Harness | `best-sandbox[dsh]` · `python -m best_sandbox.dsh` over MCP stdio | `@deepseek-ai/dsh-tools@0.2.2-rc.5` · `best-sandbox/dsh` |
+| DeepSeek Harness | `best-sandbox[dsh]` · `uv run python -m best_sandbox.dsh` over MCP stdio | `@deepseek-ai/dsh-tools@0.2.2-rc.5` · `best-sandbox/dsh` |
 | Pi Agent | `best-sandbox[piagent]` · `best_sandbox.piagent` | `@earendil-works/pi-agent-core` and `@earendil-works/pi-schema` · `best-sandbox/piagent` |
 
 ### LangChain middleware
@@ -101,7 +94,7 @@ await plugin
 await plugin.dispose()
 ```
 
-In Python, run `python -m best_sandbox.dsh --plugin-config` to generate the official DSH MCP client entry. The server uses one private session per stdio process.
+In Python, run `uv run python -m best_sandbox.dsh --plugin-config` to generate the official DSH MCP client entry. The server uses one private session per stdio process.
 
 ### Pi Agent
 
@@ -113,19 +106,25 @@ Select a backend for local execution, Docker, E2B, Cube, an existing Linux VM ov
 
 ## Development
 
+Run commands from the repository root. The uv workspace uses Python 3.12 by default. Its development group installs the local SDK with the cloud and agent integrations. Add `--group fuse` to uv commands for optional FUSE tests. The pnpm workspace uses Node 24 in CI and pins pnpm in `package.json`. Its examples resolve `best-sandbox` from `typescript/`.
+
 ```sh
-npm ci
-npm run build
-python3 -m venv .venv
-. .venv/bin/activate
-pip install -e './python[langchain,dsh,piagent,cloud]' pytest pytest-asyncio
-python -m pytest python/tests
-python -m pytest -q -c python/pyproject.toml integration
-npm test
-npm run examples
-npm run docs:dev
+uv sync --locked
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm run build
+uv run --locked pytest -q
+pnpm run test
+pnpm run examples
 ```
 
-Python builds include the worker directly from `python/src/best_sandbox/_runtime/runner.py`. The TypeScript build copies the same file into the Node package. Running `npm pack -w best-sandbox` after `npm ci` compiles the package automatically. Run `npm run docs:build` to generate the static site and a self-contained documentation ZIP. Open the ZIP with `python3 dist/best-sandbox-docs-0.2.1.zip` to use the guide and Playground offline. The integration suite uses the official E2B clients against a local test service. On Linux it also runs guest workers with Bubblewrap through simulated SSH and AgentENV transports. Integration switches and the shared test fixtures are documented in [the guide](https://bestlyg.github.io/best-sandbox/testing).
+To use the local Python SDK from another uv project, run `uv add --editable /absolute/path/to/best-sandbox/python`. Python builds include the worker directly from `python/src/best_sandbox/_runtime/runner.py` and need no Node.js installation. The TypeScript prepack step compiles the SDK and copies the same worker.
+
+```sh
+uv build --package best-sandbox --out-dir dist
+pnpm run pack:ts
+uv run --no-project python scripts/check_packages.py dist/*.whl dist/*.tar.gz dist/*.tgz
+```
+
+Use `pnpm run docs:dev` for live preview, `pnpm run docs:api` to refresh API definitions after SDK changes, and `pnpm run docs:build` to verify declarations and generate the site. Open the offline ZIP with `python3 dist/best-sandbox-docs-0.2.1.zip`. Run `pnpm run docs:test` with Chrome installed. The [testing guide](https://bestlyg.github.io/best-sandbox/testing) covers host requirements, protocol fixtures and optional real backend tests.
 
 This is an early release. Local implementations constrain filesystem and network access. They do not provide VM-level protection, hard quotas across every backend, or transactional multi-file updates. Review [SECURITY.md](https://github.com/bestlyg/best-sandbox/blob/main/SECURITY.md).

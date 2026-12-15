@@ -41,7 +41,7 @@
   ],
   "scripts": {
     "build": "node ../scripts.mjs && tsc -p tsconfig.json",
-    "prepack": "npm run build",
+    "prepack": "pnpm run build",
     "test": "tsc --noEmit --strict --module NodeNext --target ES2023 --skipLibCheck test/consumer.mts && node --test test/*.test.mjs"
   },
   "dependencies": {
