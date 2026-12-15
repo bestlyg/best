@@ -193,6 +193,7 @@ export class Sandbox<T extends SandboxServices = SandboxServices> {
     const scope = Object.freeze({
       identity: this.identity,
       env: environment(this.env, opts.env),
+      limits: this.options.limits!,
       sessionId,
       executionId,
       sandboxId,
@@ -213,7 +214,6 @@ export class Sandbox<T extends SandboxServices = SandboxServices> {
       this.runtimes,
       this.options.workspaceMode,
       this.options.workspaceCommit,
-      this.options.limits,
     );
     this.active.set(sandboxId, session);
     emit({ op: "session.open", sandboxId, backend: this.backend.name });
@@ -269,7 +269,6 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
     runtimes?: readonly RuntimeKind[],
     workspaceMode: "sync" | "incremental" = "sync",
     private workspaceCommit: "success" | "completed" | "manual" = "success",
-    private limits: ResourceLimits = {},
   ) {
     this.runtimes = runtimeNames(runtimes);
     if (workspaceMode === "incremental") this.token = createSandboxId();
@@ -419,20 +418,19 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
         file = new TextDecoder("utf-8", { fatal: true }).decode(buf);
       }
       const r = await command.dispatch(scope, f.args, file);
-      const data = Buffer.from(r.file ?? r.stdout);
-      if (data.length > 8 << 20)
+      // The Runner splits the reassembled bytes at field boundaries before decoding UTF-8.
+      const parts = [Buffer.from(r.stdout), Buffer.from(r.stderr)];
+      if (r.file !== undefined) parts.push(Buffer.from(r.file));
+      if (command.resultMode === "value" && parts[0].length > 8 << 20)
         return {
           exitCode: 1,
           stderr: "Command output too large\n",
           stdout: "",
         };
-      if (data.length > 256 << 10) {
-        this.chunk = { offset: 0, data };
-        return {
-          ...r,
-          [r.file === undefined ? "stdout" : "file"]: "",
-          bytes: data.length,
-        };
+      const bytes = parts.map((p) => p.length);
+      if (bytes.reduce((n, size) => n + size, 0) > 256 << 10) {
+        this.chunk = { offset: 0, data: Buffer.concat(parts) };
+        return { exitCode: r.exitCode, bytes };
       }
       return r;
     }
@@ -574,9 +572,12 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
     const transfer = this.token
       ? new Transfer(
           this.vfs,
-          Math.min(this.limits.fileBytes ?? VOLUME_MAX_BYTES, VOLUME_MAX_BYTES),
-          this.limits.workspaceBytes,
-          this.limits.files,
+          Math.min(
+            this.scope.limits.fileBytes ?? VOLUME_MAX_BYTES,
+            VOLUME_MAX_BYTES,
+          ),
+          this.scope.limits.workspaceBytes,
+          this.scope.limits.files,
         )
       : undefined;
     const snapshots = new Map<string, Snapshot>(),
@@ -655,7 +656,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
         code,
         timeout,
         maxOutput,
-        limits: this.limits,
+        limits: this.scope.limits,
         commands: [...this.handlers.keys()],
         commandFiles: Object.fromEntries(
           [...this.handlers]
@@ -680,7 +681,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
           reset(
             f.stage === "execute"
               ? timeout + 10
-              : (this.limits.transferSeconds ?? 120),
+              : (this.scope.limits.transferSeconds ?? 120),
           );
           return true;
         }
@@ -784,10 +785,13 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
     if (!this.runtimes.includes(kind))
       throw Error("Unknown or disabled runtime");
     const { callId = createSandboxId() } = opts;
-    const timeout = Math.min(opts.timeout ?? 30, this.limits.timeout ?? 3600),
+    const timeout = Math.min(
+        opts.timeout ?? 30,
+        this.scope.limits.timeout ?? 3600,
+      ),
       maxOutputBytes = Math.min(
         opts.maxOutputBytes ?? 1048576,
-        this.limits.outputBytes ?? 32 << 20,
+        this.scope.limits.outputBytes ?? 32 << 20,
       );
     if (
       (opts.timeout ?? 30) > 3600 ||
@@ -838,7 +842,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
     this.emit({ ...this.eventBase, op: "execution.start", callId, kind });
     return this.serialize(async () => {
       let status: ExecutionEndEvent["status"] = "failed";
-      const transfer = this.limits.transferSeconds ?? 120;
+      const transfer = this.scope.limits.transferSeconds ?? 120;
       const clock = new AbortController();
       let timer: NodeJS.Timeout;
       function reset(seconds: number) {

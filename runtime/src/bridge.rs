@@ -88,7 +88,7 @@ pub fn client() -> Result<()> {
 fn exchange(dir: &Path, message: &Value) -> Result<Value> {
     let socket = UnixStream::connect(dir.join("host.sock"))?;
     write_message(&socket, message)?;
-    line(BufReader::new(socket), 52 << 20)
+    read_reply(socket)
 }
 
 // Linux denies connect() even for filesystem sockets. A private FIFO pair
@@ -104,10 +104,41 @@ fn exchange(dir: &Path, message: &Value) -> Result<Value> {
         fs::OpenOptions::new().write(true).open(dir.join(".in"))?,
         message,
     )?;
-    line(BufReader::new(fs::File::open(dir.join(".out"))?), 52 << 20)
+    read_reply(fs::File::open(dir.join(".out"))?)
 }
 
-fn forward(message: Value, names: &[String]) -> Result<Value> {
+// Large responses have one header followed by exact UTF-8 byte lengths in
+// stdout, stderr, file order. No JSON escaping or Base64 on the local pipe.
+fn sizes(header: &Value) -> Result<Vec<usize>> {
+    let Some(bytes) = header.get("bytes") else {
+        return Ok(Vec::new());
+    };
+    let sizes: Vec<usize> = serde_json::from_value(bytes.clone())?;
+    ensure!(
+        (2..=3).contains(&sizes.len())
+            && sizes[0] <= 32 << 20
+            && sizes[1] <= 32 << 20
+            && sizes.get(2).is_none_or(|n| *n <= 8 << 20),
+        "Invalid command lengths"
+    );
+    Ok(sizes)
+}
+
+fn read_reply(input: impl Read) -> Result<Value> {
+    let mut input = BufReader::new(input);
+    let mut header = line(&mut input, 4 << 20)?;
+    for (key, size) in ["stdout", "stderr", "file"]
+        .into_iter()
+        .zip(sizes(&header)?)
+    {
+        let mut bytes = vec![0; size];
+        input.read_exact(&mut bytes)?;
+        header[key] = Value::String(String::from_utf8(bytes)?);
+    }
+    Ok(header)
+}
+
+fn forward(message: Value, names: &[String]) -> Result<(Value, Vec<u8>)> {
     let (name, args, file): (String, Vec<String>, Option<String>) =
         serde_json::from_value(message)?;
     ensure!(
@@ -121,28 +152,20 @@ fn forward(message: Value, names: &[String]) -> Result<Value> {
     if let Some(data) = file {
         message["file"] = json!(data);
     }
-    let mut reply = request(&message)?["value"].take();
-    ensure!(reply.is_object(), "Command failed");
-    if let Some(n) = reply["bytes"].as_u64() {
-        ensure!(n <= 8 << 20, "Command output too large");
-        let mut data = Vec::new();
-        while data.len() < n as usize {
-            let part = request(&json!({"op":"commandChunk","offset":data.len()}))?;
-            let buf = BASE64.decode(part["value"].as_str().context("Missing command block")?)?;
-            ensure!(
-                !buf.is_empty() && buf.len() <= 256 << 10 && buf.len() + data.len() <= n as usize,
-                "Invalid command block"
-            );
-            data.extend(buf);
-        }
-        let field = if reply.get("file").is_some() {
-            "file"
-        } else {
-            "stdout"
-        };
-        reply[field] = json!(String::from_utf8(data)?);
+    let header = request(&message)?["value"].take();
+    ensure!(header.is_object(), "Command failed");
+    let n = sizes(&header)?.iter().sum::<usize>();
+    let mut data = Vec::with_capacity(n);
+    while data.len() < n {
+        let part = request(&json!({"op":"commandChunk","offset":data.len()}))?;
+        let buf = BASE64.decode(part["value"].as_str().context("Missing command block")?)?;
+        ensure!(
+            !buf.is_empty() && buf.len() <= 256 << 10 && buf.len() + data.len() <= n,
+            "Invalid command block"
+        );
+        data.extend(buf);
     }
-    Ok(reply)
+    Ok((header, data))
 }
 pub fn commands(
     root: &Path,
@@ -175,10 +198,19 @@ pub fn commands(
     serve(&bin, names.to_owned())
 }
 
-fn reply(reader: impl Read, allowed: &[String]) -> Value {
-    line(BufReader::new(reader), 4 << 20)
+fn reply(reader: impl Read, mut writer: impl Write, allowed: &[String]) -> Result<()> {
+    // Finish fetching the entire response before publishing a success header.
+    let (header, body) = line(BufReader::new(reader), 4 << 20)
         .and_then(|value| forward(value, allowed))
-        .unwrap_or_else(|_| json!({"stdout":"","stderr":"Command failed\n","exitCode":1}))
+        .unwrap_or_else(|_| {
+            (
+                json!({"stdout":"","stderr":"Command failed\n","exitCode":1}),
+                Vec::new(),
+            )
+        });
+    write_message(&mut writer, &header)?;
+    writer.write_all(&body)?;
+    Ok(())
 }
 
 #[cfg(not(target_os = "linux"))]
@@ -190,7 +222,7 @@ fn serve(bin: &Path, allowed: Vec<String>) -> Result<()> {
                 .set_read_timeout(Some(Duration::from_secs(30)))
                 .is_ok()
             {
-                let _ = write_message(&socket, &reply(&socket, &allowed));
+                let _ = reply(&socket, &socket, &allowed);
             }
         }
     });
@@ -210,7 +242,7 @@ fn serve(bin: &Path, allowed: Vec<String>) -> Result<()> {
     };
     let input = pipe(".in")?;
     let output = pipe(".out")?;
-    thread::spawn(move || while write_message(&output, &reply(&input, &allowed)).is_ok() {});
+    thread::spawn(move || while reply(&input, &output, &allowed).is_ok() {});
     Ok(())
 }
 
@@ -226,5 +258,26 @@ fn command_messages_complete_while_both_sockets_are_open() -> Result<()> {
     let reply = json!({"exitCode":0,"stdout":"first\nsecond\n"});
     write_message(&server, &reply)?;
     assert_eq!(line(BufReader::new(&client), 4 * 1024 * 1024)?, reply);
+    Ok(())
+}
+
+#[test]
+fn command_parts_have_independent_byte_lengths() -> Result<()> {
+    let mut input = Vec::new();
+    write_message(&mut input, &json!({"exitCode":0, "bytes":[3,2,0]}))?;
+    input.extend_from_slice("好a\n".as_bytes());
+    let reply = read_reply(input.as_slice())?;
+    assert_eq!(reply["stdout"], "好");
+    assert_eq!(reply["stderr"], "a\n");
+    assert_eq!(reply["file"], "");
+    assert!(read_reply(&input[..input.len() - 1]).is_err());
+    for lengths in [
+        json!([0]),
+        json!([0, 0, 8388609]),
+        json!([0, 33554433]),
+        json!(1),
+    ] {
+        assert!(sizes(&json!({"bytes":lengths})).is_err());
+    }
     Ok(())
 }

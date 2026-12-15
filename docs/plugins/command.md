@@ -83,10 +83,34 @@ console.log(result.exitCode, JSON.parse(result.stdout).total) // 0 42
 
 | Python / TypeScript | 类型和限制 | 脚本可见行为 |
 | --- | --- | --- |
-| `stdout` | 字符串，最多 64 KiB | 标准输出，默认空 |
-| `stderr` | 字符串，最多 64 KiB | 标准错误，默认空 |
+| `stdout` | UTF-8 字符串，受输出预算限制 | 标准输出，默认空 |
+| `stderr` | UTF-8 字符串，可设置独立预算 | 标准错误，默认空 |
 | `exit_code` / `exitCode` | 0–255 的整数，默认 0 | 非零时保留两路文本，丢弃文件内容 |
 | `file` | 可选 UTF-8 字符串，最多 8 MiB | 成功且指定输出选项时，将正文原子写入目标文件 |
+
+#### 配置大摘要与文件的预算
+
+`streams` 模式按 UTF-8 字节数校验每次回调的文本。默认两路文本合计最多 1 MiB。用 [ResourceLimits](../toml/sandbox) 指定标准错误的独立上限后，输出预算只约束标准输出。下面的设置允许两路文本各返回 1,000,000 字节，另可写入一个 8 MiB 文件。
+
+::: code-group
+```python [Python]
+from best_sandbox import ResourceLimits, Sandbox
+
+limits = ResourceLimits(output_bytes=1_000_000, stderr_bytes=1_000_000)
+box = Sandbox.create(limits=limits, commands=[scout])
+```
+
+```ts [TypeScript]
+import { Sandbox } from "best-sandbox"
+
+const limits = { outputBytes: 1_000_000, stderrBytes: 1_000_000 }
+const box = Sandbox.create({ limits, commands: [scout] })
+```
+:::
+
+校验失败时命令返回 1，保留原文件。校验通过后，Runner 还会对整条脚本实际输出的字节数计量。脚本里的其他指令也会消耗这份预算。输出多份摘要时可用重定向或管道，只把需要的文本打印给调用方。单次脚本的 `max_output_bytes` / `maxOutputBytes` 只控制脚本输出，宿主回调读取 `scope.limits` 中的沙箱配置。
+
+#### 完整示例
 
 下面的命令在同一条 Shell 中读取上一步的输入，将完整内容写到 `list.tsv`，并单独打印一行摘要。将 `scout` 放入创建沙箱时的 `commands` 即可运行。
 
@@ -150,4 +174,4 @@ scout query --within prior.tsv --output list.tsv && cat list.tsv
 
 预期输出为两行，第一行是 `list ready`，第二行是 `seed`。来宾按当前目录和脚本权限读取最多 2 MiB UTF-8 正文，填入 `within`。处理器收到的 `output` 是来宾路径，不能用它打开宿主文件。大结果按 256 KiB 分块传输。指定输出路径时必须提供 `file`，省略路径时应省略文件字段。写入失败时不打印成功摘要。后续脚本能否读取成果取决于[提交策略](../concepts/workspace#传输与提交)。
 
-宿主直接调用 `invoke` 时直接取得校验后的 `CommandResult`，由宿主自行处理 `file`，不会在宿主机按命令参数写文件。
+宿主调用 `invoke` 时取得校验后的 `CommandResult`，由宿主自行处理 `file`，不会在宿主机按命令参数写文件。

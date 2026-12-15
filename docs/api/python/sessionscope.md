@@ -25,6 +25,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sessionscope-permissions" data-path="permissions" href="#sessionscope-permissions"><code>permissions</code></a><br><code class="api-type"><a href="./sandboxpermissions.html">SandboxPermissions</a></code><br><small>只读 · 字段 · 必填</small> | 管理员、Sandbox 和会话限制合并后的实际策略。授权还受卷能力限制。 |
 | <a class="api-member" id="sessionscope-sandbox-id" data-path="sandbox_id" href="#sessionscope-sandbox-id"><code>sandbox_id</code></a><br><code class="api-type">str</code><br><small>只读 · 字段 · 默认 `_id()`</small> | 当前活动句柄的唯一编号，用于关联观测事件和查询状态。 |
 | <a class="api-member" id="sessionscope-env" data-path="env" href="#sessionscope-env"><code>env</code></a><br><code class="api-type">Mapping&#91;str, str&#93;</code><br><small>只读 · 字段 · 默认 `dict()`</small> | 只读变量表。宿主服务读取会话默认值，命令回调会看到本次脚本的覆盖值。 |
+| <a class="api-member" id="sessionscope-limits" data-path="limits" href="#sessionscope-limits"><code>limits</code></a><br><code class="api-type"><a href="./resourcelimits.html">ResourceLimits</a></code><br><small>只读 · 字段 · 默认 `ResourceLimits()`</small> | 宿主设置的资源上限。streams 回调按输出预算检查两路文本，文件正文另计。 |
 | <a class="api-member" id="sessionscope-storage" data-path="storage" href="#sessionscope-storage"><code>storage</code></a><br><code class="api-type"><a href="./sandboxstorage.html">SandboxStorage</a></code><br><small>只读 · 属性 · 调用约定</small> | 按当前身份和编号派生的根键、共享键、会话、工作区和快照路径。 |
 
 ## 定义与源码注释
@@ -39,6 +40,7 @@ class SessionScope:
     permissions: SandboxPermissions
     sandbox_id: str = field(default_factory=_id)
     env: Mapping[str, str] = field(default_factory=dict, repr=False, hash=False)
+    limits: ResourceLimits = field(default_factory=ResourceLimits)
 
     @property
     def storage(self):

@@ -81,5 +81,20 @@ jobs:
           } else {
             Write-Host 'Client-ProjFS unavailable. Live projection tests will be skipped.'
           }
-      - run: uv run --locked pytest -q -rs python/tests/test_windows.py python/tests/test_webdav.py
+      - name: Prepare standalone interpreters for AppContainer
+        shell: pwsh
+        run: |
+          uv sync --locked
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          # The virtual environment launcher requires the host's private pyvenv.cfg.
+          # Only the disposable interpreter copy is readable by application packages.
+          $base = .\.venv\Scripts\python.exe -c "import sys; print(sys.base_prefix)"
+          $guest = Join-Path $env:RUNNER_TEMP 'guest-runtime'
+          New-Item -ItemType Directory -Path $guest | Out-Null
+          icacls $guest /grant '*S-1-15-2-1:(OI)(CI)RX'
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Copy-Item "$base\*" $guest -Recurse
+          Copy-Item (Get-Command node.exe).Source $guest
+          $guest >> $env:GITHUB_PATH
+      - run: .\.venv\Scripts\python.exe -m pytest -q -rs python/tests/test_windows.py python/tests/test_webdav.py
       - run: node --test typescript/test/windows.test.mjs typescript/test/webdav.test.mjs

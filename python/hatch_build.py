@@ -26,6 +26,10 @@ class RunnerBuild(BuildHookInterface):
             import platform as host
 
             platform = platform.removesuffix("universal2") + host.machine()
+        # A universal Python may report the Intel deployment target even on
+        # Apple Silicon. The first valid macOS arm64 wheel tag is 11_0.
+        if platform.startswith("macosx_10_") and platform.endswith("_arm64"):
+            platform = "macosx_11_0_arm64"
         build_data["pure_python"] = False
         build_data["tag"] = "py3-none-" + platform
         build_data["force_include"][str(target / "release" / name)] = (

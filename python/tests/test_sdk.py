@@ -441,3 +441,15 @@ async def test_explicit_runtime_dependency(tmp_path):
         assert r.stdout == "visible" and r.exit_code == 0, r
     await box.close()
     assert dependency.read_text() == "visible"
+
+
+async def test_runner_error_collects_split_diagnostics():
+    from best_sandbox.backends import _process
+
+    script = (
+        "import os, time; os.write(2, b'Error: '); time.sleep(0.05); "
+        "os.write(2, b'runner unavailable' + b'!' * 20000); raise SystemExit(1)"
+    )
+    with pytest.raises(RuntimeError, match="Error: runner unavailable") as exc:
+        await _process([sys.executable, "-c", script], {}, None)
+    assert len(str(exc.value)) <= len("Runtime failed: ") + 300

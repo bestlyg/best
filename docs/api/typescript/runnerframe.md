@@ -11,14 +11,14 @@ pageClass: api-reference api-detail
 
 <!-- api:RunnerFrame -->
 
-类型 · `import type { RunnerFrame } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L243)
+类型 · `import type { RunnerFrame } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L252)
 
 ## 成员与类型
 
 | [`RunnerFrame`](#runnerframe) · 成员与类型 | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="runnerframe-protocol" data-path="protocol" href="#runnerframe-protocol"><code>protocol</code></a><br><code class="api-type">6</code><br><small>字段 · 必填</small> | SDK 和 Runner 使用的协议版本，固定为 6。 |
-| <a class="api-member" id="runnerframe-limits" data-path="limits" href="#runnerframe-limits"><code>limits</code></a><br><code class="api-type">import("./limits.mjs").<a href="./resourcelimits.html">ResourceLimits</a></code><br><small>字段 · 可选</small> | 当前沙箱的资源上限，由执行端实施。 |
+| <a class="api-member" id="runnerframe-limits" data-path="limits" href="#runnerframe-limits"><code>limits</code></a><br><code class="api-type"><a href="./resourcelimits.html">ResourceLimits</a></code><br><small>字段 · 可选</small> | 当前沙箱的资源上限，由执行端实施。 |
 | <a class="api-member" id="runnerframe-workspacecache" data-path="workspaceCache" href="#runnerframe-workspacecache"><code>workspaceCache</code></a><br><code class="api-type">string</code><br><small>字段 · 可选</small> | 每次打开会话生成的独立缓存标识。指定时工作区树使用字节数和 SHA-256 摘要。 |
 | <a class="api-member" id="runnerframe-collectonfailure" data-path="collectOnFailure" href="#runnerframe-collectonfailure"><code>collectOnFailure</code></a><br><code class="api-type">boolean</code><br><small>字段 · 可选</small> | 收到完整非零退出结果时仍收集文件。输出超限与传输异常除外。 |
 | <a class="api-member" id="runnerframe-purgecache" data-path="purgeCache" href="#runnerframe-purgecache"><code>purgeCache</code></a><br><code class="api-type">boolean</code><br><small>字段 · 可选</small> | 仅清理该会话的增量缓存，不启动脚本。 |
@@ -44,7 +44,7 @@ pageClass: api-reference api-detail
 /** A single Runner protocol for inline source and mounted scripts. */
 export type RunnerFrame = {
   protocol: 6;
-  limits?: import("./limits.mjs").ResourceLimits;
+  limits?: ResourceLimits;
   workspaceCache?: string;
   collectOnFailure?: boolean;
   purgeCache?: boolean;

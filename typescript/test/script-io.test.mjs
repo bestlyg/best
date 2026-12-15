@@ -119,3 +119,64 @@ test("typed positionals and command file bridge", async (t) => {
   );
   assert.equal((await s.download("/workspace/tmp/list.tsv")).length, 8 << 20);
 });
+
+test("stream budgets and chunked file", async (t) => {
+  const limit = 1_000_000,
+    summary = "数".repeat(333_333) + "\n",
+    error = "检".repeat(333_333) + "\n",
+    body = "x".repeat(8 << 20);
+  const cmd = new Command("search", {
+    input: z.object({ query: z.string(), output: z.string() }),
+    output: z.object({
+      stdout: z.string(),
+      stderr: z.string().optional(),
+      file: z.string(),
+    }),
+    positionals: ["query"],
+    fileOutput: "output",
+    resultMode: "streams",
+    handler: (_, req) =>
+      req.query === "small"
+        ? {
+            stdout: summary.slice(0, 28_097) + "\n",
+            file: body.slice(0, 83_215),
+          }
+        : {
+            stdout: summary + (req.query === "stdout" ? "!" : ""),
+            stderr: error + (req.query === "stderr" ? "!" : ""),
+            file: req.query === "large" ? body : "wrong",
+          },
+  });
+  const box = Sandbox.create({
+    commands: [cmd],
+    workspaceMode: "incremental",
+    workspaceCommit: "completed",
+    limits: { outputBytes: limit, stderrBytes: limit },
+  });
+  const s = await box.spawn();
+  t.after(async () => {
+    await s.close();
+    await box.close();
+  });
+  const small = await s.bash("search small --output workspace/list");
+  assert.equal(small.exitCode, 0);
+  assert.equal(Buffer.byteLength(small.stdout), 84_292);
+  assert.equal((await s.download("/workspace/list")).length, 83_215);
+  const result = await s.bash(
+    'search large --output workspace/list && test "$(wc -c < workspace/list)" -eq 8388608',
+    { timeout: 90 },
+  );
+  assert.equal(result.exitCode, 0);
+  assert.ok(result.stdout === summary && result.stderr === error);
+  for (const key of ["stdout", "stderr"]) {
+    const failed = await s.bash("search " + key + " --output workspace/list");
+    assert.equal(failed.exitCode, 1);
+    assert.equal(failed.stdout, "");
+    assert.equal(failed.stderr, "Invalid command output\n");
+    assert.ok(
+      Buffer.from(await s.download("/workspace/list")).equals(
+        Buffer.from(body),
+      ),
+    );
+  }
+});

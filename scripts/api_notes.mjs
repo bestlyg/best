@@ -66,7 +66,7 @@ const limitFields = {
     "工作区传输时限，默认 120 秒。增量模式对准备和回收分别计时，脚本独立计时。",
   stderrBytes:
     "标准错误独立字节上限。配置后 outputBytes 单独限制标准输出，省略时两者共用预算。",
-  outputBytes: "默认限制两个输出流的总字节数，调用方只能收紧。",
+  outputBytes: "限制脚本输出，也用于每次 streams 回调的文本校验。默认两路合计 1 MiB，指定 stderrBytes 时只限制标准输出。",
 };
 const createOptions = {
   limits: ["ResourceLimits | None", "宿主指定的资源上限，调用参数只能收紧。"],
@@ -522,6 +522,8 @@ const common = {
     ],
   },
   SessionScope: {
+    limits:
+      "宿主设置的资源上限。streams 回调按输出预算检查两路文本，文件正文另计。",
     identity: "包含版本的已解析身份，决定存储与云实例的隔离范围。",
     sessionId: "逻辑会话分组编号。两个独立句柄可以共享此值。",
     executionId: "当前轮次编号，命令回调可据此关联任务与快照。",

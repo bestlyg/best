@@ -54,7 +54,16 @@ async def _process(argv, config, dispatch, *, stop_on_eof=False):
     proc = await asyncio.create_subprocess_exec(
         *argv, stdin=-1, stdout=-1, stderr=-1, limit=64 * 1024 * 1024
     )
-    errors = asyncio.create_task(proc.stderr.read(8192))
+
+    async def diagnostics():
+        # Rust may emit the prefix and cause in separate writes. Drain to EOF
+        # even after capturing the prefix so a noisy child cannot block on stderr.
+        prefix = bytearray()
+        while chunk := await proc.stderr.read(8192):
+            prefix.extend(chunk[: 8192 - len(prefix)])
+        return prefix
+
+    errors = asyncio.create_task(diagnostics())
     try:
         proc.stdin.write(_wire(config))
         await proc.stdin.drain()

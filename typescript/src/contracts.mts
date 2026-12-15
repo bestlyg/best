@@ -1,3 +1,4 @@
+import type { ResourceLimits } from "./limits.mjs";
 import { commandParser } from "./command.mjs";
 import { z } from "zod";
 import type { RuntimeKind } from "./runtimes.mjs";
@@ -44,6 +45,7 @@ export type SessionScope = Readonly<{
   executionId: string;
   storage: SandboxStorage;
   permissions: SandboxPermissions;
+  limits: ResourceLimits;
   sandboxId: string;
 }>;
 /** Output of a host command. A nonzero exit status indicates a command failure. */
@@ -206,13 +208,20 @@ export class Command<
         if (
           typeof stdout !== "string" ||
           typeof stderr !== "string" ||
-          Buffer.byteLength(stdout) > 65536 ||
-          Buffer.byteLength(stderr) > 65536 ||
           !Number.isInteger(exitCode) ||
           exitCode < 0 ||
           exitCode > 255 ||
           (file !== undefined &&
             (typeof file !== "string" || Buffer.byteLength(file) > 8 << 20))
+        )
+          return failure;
+        const out = Buffer.byteLength(stdout),
+          err = Buffer.byteLength(stderr);
+        const limit = scope.limits.outputBytes ?? 1 << 20;
+        if (
+          scope.limits.stderrBytes === undefined
+            ? out + err > limit
+            : out > limit || err > scope.limits.stderrBytes
         )
           return failure;
         return {
@@ -242,7 +251,7 @@ export type RunnerFileTree = Record<string, string | null>;
 /** A single Runner protocol for inline source and mounted scripts. */
 export type RunnerFrame = {
   protocol: 6;
-  limits?: import("./limits.mjs").ResourceLimits;
+  limits?: ResourceLimits;
   workspaceCache?: string;
   collectOnFailure?: boolean;
   purgeCache?: boolean;

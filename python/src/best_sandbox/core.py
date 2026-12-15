@@ -124,6 +124,7 @@ class SessionScope:
     permissions: SandboxPermissions
     sandbox_id: str = field(default_factory=_id)
     env: Mapping[str, str] = field(default_factory=dict, repr=False, hash=False)
+    limits: ResourceLimits = field(default_factory=ResourceLimits)
 
     def __post_init__(self):
         object.__setattr__(self, "env", _environment(self.env))
@@ -263,8 +264,6 @@ class Command(Generic[_Input, _Output]):
                     or not 0 <= streams.exit_code <= 255
                     or not isinstance(streams.stdout, str)
                     or not isinstance(streams.stderr, str)
-                    or len(streams.stderr.encode()) > 65536
-                    or len(streams.stdout.encode()) > 65536
                     or (
                         streams.file is not None
                         and (
@@ -273,6 +272,13 @@ class Command(Generic[_Input, _Output]):
                         )
                     )
                 ):
+                    return failure
+                out, err = len(streams.stdout.encode()), len(streams.stderr.encode())
+                limit = scope.limits.output_bytes or 1 << 20
+                if scope.limits.stderr_bytes is None:
+                    if out + err > limit:
+                        return failure
+                elif out > limit or err > scope.limits.stderr_bytes:
                     return failure
                 return replace(streams, file=None) if streams.exit_code else streams
             text = (
@@ -455,6 +461,7 @@ class Sandbox:
             _id() if execution_id is None else _valid(execution_id),
             self.permissions.intersect(permissions),
             env=_environment(self.env, env),
+            limits=self._limits,
         )
         if vfs is not None:
             scope = replace(scope, permissions=vfs._restrict(scope.permissions))
@@ -642,21 +649,22 @@ class SandboxSession:
                 file = data.decode()
             r = await self.commands[name]._dispatch(scope, args, file)
             result = {"stdout": r.stdout, "stderr": r.stderr, "exitCode": r.exit_code}
-            field = "stdout"
             if r.file is not None:
                 result["file"] = r.file
-                field = "file"
-            body = result[field].encode()
-            if len(body) > 8 << 20:
+            # One ordered byte stream keeps UTF-8 boundaries and file data independent.
+            parts = [
+                result[k].encode() for k in ("stdout", "stderr", "file") if k in result
+            ]
+            sizes = [len(part) for part in parts]
+            if self.commands[name].result_mode == "value" and sizes[0] > 8 << 20:
                 return {
                     "stdout": "",
                     "stderr": "Command output too large\n",
                     "exitCode": 1,
                 }
-            if len(body) > 256 << 10:
-                self._chunk = (0, body)
-                result[field] = ""
-                result["bytes"] = len(body)
+            if sum(sizes) > 256 << 10:
+                self._chunk = (0, b"".join(parts))
+                return {"exitCode": r.exit_code, "bytes": sizes}
             return result
         if frame.get("op") != "volume":
             raise ValueError("Invalid frame")
@@ -794,7 +802,7 @@ class SandboxSession:
         """Keep private workspaces staged. Serve eligible service volumes on demand."""
         if self._pending is not None:
             raise RuntimeError("Commit or discard pending changes first")
-        limits = self.owner._limits
+        limits = self.scope.limits
         transfer = (
             Transfer(
                 self.vfs,
@@ -1084,7 +1092,7 @@ class SandboxSession:
             or not 0 < max_output_bytes <= 32 << 20
         ):
             raise ValueError("Invalid call or limits")
-        limits = self.owner._limits
+        limits = self.scope.limits
         timeout = min(timeout, limits.timeout or 3600)
         max_output_bytes = min(max_output_bytes, limits.output_bytes or 32 << 20)
         self._states[key] = "queued"

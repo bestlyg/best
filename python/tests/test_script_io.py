@@ -110,3 +110,54 @@ async def test_command_file_bridge():
         )
         assert len(await s.download("/workspace/tmp/list.tsv")) == 8 << 20
     await box.close()
+
+
+async def test_stream_budgets_and_chunked_file():
+    limit = 1_000_000
+    summary = "数" * 333_333 + "\n"
+    error = "检" * 333_333 + "\n"
+    body = "x" * (8 << 20)
+
+    def run(scope, req):
+        if req.query == ["small"]:
+            return FileAnswer(stdout=summary[:28_097] + "\n", file=body[:83_215])
+        return FileAnswer(
+            stdout=summary + ("!" if req.query == ["stdout"] else ""),
+            stderr=error + ("!" if req.query == ["stderr"] else ""),
+            file=body if req.query == ["large"] else "wrong",
+        )
+
+    cmd = b.Command(
+        "search",
+        Lookup,
+        FileAnswer,
+        run,
+        positionals=["query"],
+        file_output="output",
+        result_mode="streams",
+    )
+    box = b.Sandbox.create(
+        commands=[cmd],
+        workspace_mode="incremental",
+        workspace_commit="completed",
+        limits=b.ResourceLimits(output_bytes=limit, stderr_bytes=limit),
+    )
+    async with box.spawn() as s:
+        result = await s.bash("search small --output workspace/list")
+        assert result.exit_code == 0 and len(result.stdout.encode()) == 84_292
+        assert len(await s.download("/workspace/list")) == 83_215
+        result = await s.bash(
+            'search large --output workspace/list && test "$(wc -c < workspace/list)" -eq 8388608',
+            timeout=90,
+        )
+        assert (
+            result.exit_code == 0
+            and result.stdout == summary
+            and result.stderr == error
+        )
+        for key in ["stdout", "stderr"]:
+            failed = await s.bash(f"search {key} --output workspace/list")
+            assert failed.exit_code == 1 and not failed.stdout
+            assert failed.stderr == "Invalid command output\n"
+            assert await s.download("/workspace/list") == body.encode()
+    await box.close()

@@ -66,7 +66,7 @@ NOTES = {
     ),
     "limits.output_bytes": (
         "使用后端默认",
-        "默认限制标准输出与标准错误合计的字节预算，调用方只能收紧。",
+        "限制脚本输出与每次 streams 命令回调。默认两路文本合计 1 MiB，文件正文另计。",
     ),
     "runtimes": (
         'Python `["bash", "python"]`，Node `["bash", "ts"]`',

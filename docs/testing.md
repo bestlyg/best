@@ -210,6 +210,10 @@ Cube 文件链路测试使用合成输入。将一个带有 9 MiB 随机附件�
 
 验证通过后，可按[手动发布说明](./release#手动发布)分别发布两个 SDK。仅更新文档时无需发布 SDK。
 
+## 大摘要与文件交付
+
+用 `uv run --locked pytest -q python/tests/test_script_io.py` 和 `node --test typescript/test/script-io.test.mjs` 复测。先校验 84,292 字节摘要和 83,215 字节文件，再同时交付各 1,000,000 字节的标准输出与标准错误和 8 MiB 文件。同一条 Shell 必须能立即核对文件大小，两路文本中任一路超出预算 1 字节都必须保留原文件。两个 SDK 已在 macOS、Linux 和临时 Cube 实例上验证该场景。
+
 ## 隔离与就绪回归
 
 执行 `uv run --locked pytest -q integration/test_cloud.py`，两个 SDK 均覆盖数据面先后返回 502、503、204，拒绝认证、缺少流量令牌、取消和等待超时。失败路径检查没有启动业务命令且已删除本次实例。

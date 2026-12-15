@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:CommandResult -->
 
-类型 · `import type { CommandResult } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L50)
+类型 · `import type { CommandResult } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L52)
 
 ## 成员与类型
 
