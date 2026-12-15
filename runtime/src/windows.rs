@@ -333,6 +333,11 @@ fn command(frame: &Frame) -> Result<(PathBuf, Vec<u16>)> {
         "Missing native .exe interpreter (Bash requires Git for Windows)"
     );
     let mut cmd = Command::new(&exe);
+    // Node's default realpath walks the drive root, outside the AppContainer
+    // grants. Resolve the main file and its imports by their in-view paths.
+    if matches!(frame.kind.as_str(), "ts" | "js") {
+        cmd.args(["--preserve-symlinks-main", "--preserve-symlinks"]);
+    }
     launch::script_args(&mut cmd, frame, flags)?;
     // Quote each argument with the Windows C runtime backslash rules.
     let mut line = format!("\"{}\"", plain(&exe)?);

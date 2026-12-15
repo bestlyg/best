@@ -272,8 +272,10 @@ for (const name of ["winfsp", "wsl", "projfs"]) {
 test("Windows directory volumes reject device and stream names", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "bs-names-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
+  await writeFile(join(dir, "normal.txt"), "ok");
   const v = new b.DirectoryVolume(dir);
   platform(t, "win32");
+  assert.equal(new TextDecoder().decode(await v.read("normal.txt")), "ok");
   for (const name of [
     "a:stream",
     "d:",

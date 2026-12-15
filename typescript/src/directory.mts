@@ -18,7 +18,7 @@ export class DirectoryVolume extends Volume {
   private writing = Promise.resolve();
   constructor(root: string, opts: VolumeOptions = {}) {
     super();
-    this.root = realpathSync(resolve(root));
+    this.root = realpathSync.native(resolve(root));
     if (dirname(this.root) === this.root) throw Error("Root mount denied");
     this.capabilities = opts.capabilities ?? this.capabilities;
   }
