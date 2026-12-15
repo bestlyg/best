@@ -10,7 +10,8 @@
     "build": "npm run build -w best-sandbox",
     "test": "npm run build && npm test -w best-sandbox",
     "docs:dev": "vitepress dev docs",
-    "docs:build": "npm run build && vitepress build docs && python3 scripts/pack_docs.py",
+    "docs:api": "npm run build && node scripts/api_reference.mjs",
+    "docs:build": "npm run build && node scripts/api_reference.mjs --check && vitepress build docs && python3 scripts/pack_docs.py",
     "docs:test": "node docs/test-site.mjs --offline",
     "docs:preview": "vitepress preview docs",
     "examples": "npm run build && node test-examples.mjs"

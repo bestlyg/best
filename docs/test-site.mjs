@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { readFile, readdir } from "node:fs/promises";
 import { createInterface } from "node:readline";
-import { chromium } from "playwright";
+import { chromium, request } from "playwright";
 import assert from "node:assert/strict";
 const pages = (await readdir("docs", { recursive: true }))
   .map((file) => file.replaceAll("\\", "/"))
@@ -28,14 +28,17 @@ try {
     const lines = createInterface({ input: preview.stdout });
     [base] = await once(lines, "line", { signal: AbortSignal.timeout(10000) });
     assert.match(base, /^http:\/\/127\.0\.0\.1:\d+\/best-sandbox\/$/);
-    const response = await fetch(base + "best-sandbox-docs.zip");
-    assert.deepEqual(
-      Buffer.from(await response.arrayBuffer()),
-      await readFile(bundle),
-    );
-    assert.equal((await fetch(base + "__main__.py")).status, 404);
-    assert.equal((await fetch(base + "absent")).status, 404);
-    assert.equal((await fetch(base + "guide.html")).status, 200);
+    const client = await request.newContext({ baseURL: base });
+    try {
+      const response = await client.get("best-sandbox-docs.zip");
+      assert.equal(response.status(), 200);
+      assert.deepEqual(await response.body(), await readFile(bundle));
+      assert.equal((await client.get("__main__.py")).status(), 404);
+      assert.equal((await client.get("absent")).status(), 404);
+      assert.equal((await client.get("guide.html")).status(), 200);
+    } finally {
+      await client.dispose();
+    }
   }
   for (const width of [1280, 390]) {
     const page = await browser.newPage({ viewport: { width, height: 850 } });
@@ -83,6 +86,19 @@ try {
           image.y + image.height < title.y,
           "Hero image overlaps title",
         );
+      }
+      if (path.startsWith("api/")) {
+        const missing = await page.locator("main").evaluate((main) => {
+          const links = new Set(
+            [...main.querySelectorAll("li a[href^='#']")].map((a) =>
+              a.hash.slice(1),
+            ),
+          );
+          return [...main.querySelectorAll("h3")]
+            .map((h) => h.id)
+            .filter((id) => !links.has(id));
+        });
+        assert.deepEqual(missing, [], path + " incomplete symbol index");
       }
       anchors.set(path, new Set(info.ids));
       for (const href of info.links) {
@@ -148,6 +164,8 @@ try {
       ["DeepSeek", "agents/dsh"],
       ["Pi Agent", "agents/piagent"],
       ["SandboxStorage", "concepts/storage"],
+      ["attachSandboxTools", "api/typescript"],
+      ["temporary_workspace", "api/python"],
       ["取消调用", "concepts/cancellation"],
       ["自定义卷", "volumes/custom"],
       ["实例池", "backend/pool"],

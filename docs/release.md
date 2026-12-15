@@ -31,6 +31,12 @@ npm run docs:preview
 
 站点基路径为 `/best-sandbox/`。静态产物位于 `docs/.vitepress/dist`。仓库的 Pages 来源设为 GitHub Actions 时，推送到 `main` 或手动运行 `docs.yml` 都会触发文档构建。通过离线测试后，工作流将站点部署到 [GitHub Pages](https://bestlyg.github.io/best-sandbox/)。文档部署和包发布分别触发。发布前应在干净环境安装 wheel 和 npm tarball 并运行快速示例。
 
+## 更新 API 参考
+
+修改 SDK 后，在仓库根目录运行 `npm run docs:api`。脚本从 TypeScript 编译声明与 Python 源文件提取签名和注释，更新 [TypeScript](./api/typescript) 与 [Python](./api/python) 页的定义区块。每个区块外的中文说明和示例由维护者编写。
+
+新增符号时，在对应分类下增加三级标题、索引链接和说明，再加入一对标记，例如 `<!-- api:Sandbox -->` 和 `<!-- /api -->`。框架入口用 `langchain.sandboxTools` 这类带模块名的键。删除或改名时也要更新索引与标记。文档构建会检查遗漏、重复和过期的定义。
+
 ## 离线文档和 Playground
 
 `npm run docs:build` 同时生成静态站点和 `dist/best-sandbox-docs-0.2.1.zip`。构建环境需要 Node.js 和 Python 3.11 以上。也可以从[Playground](./playground) 下载 `best-sandbox-docs.zip`。只运行自己构建或信任来源的文件。

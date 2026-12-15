@@ -73,6 +73,8 @@ report-1
 
 ## API 速查
 
+按语言查看 [TypeScript API](./api/typescript) 或 [Python API](./api/python)。两页都列出导入路径、声明、源码注释和框架入口，可以从索引直接跳到目标符号。
+
 | Python | TypeScript | 语义 |
 |---|---|---|
 | `bash` / `python` | `bash` / `python` | 执行源码，默认超时 30 秒，输出上限 1 MiB |

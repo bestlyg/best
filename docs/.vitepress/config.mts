@@ -1,5 +1,10 @@
 import { defineConfig, type DefaultTheme } from "vitepress";
 
+const api = [
+  { text: "TypeScript API", link: "/api/typescript" },
+  { text: "Python API", link: "/api/python" },
+];
+
 const sidebar: DefaultTheme.SidebarItem[] = [
   {
     text: "上手",
@@ -9,6 +14,7 @@ const sidebar: DefaultTheme.SidebarItem[] = [
       { text: "Playground", link: "/playground" },
     ],
   },
+  { text: "API 参考", collapsed: false, items: api },
   {
     text: "接入 Agent 框架",
     collapsed: false,
@@ -122,6 +128,7 @@ export default defineConfig({
         activeMatch: "^/(agents/|harness)",
       },
       { text: "后端", link: "/backends", activeMatch: "^/backend" },
+      { text: "API", activeMatch: "^/api/", items: api },
       { text: "Playground", link: "/playground" },
       { text: "v0.2.1", link: "/release" },
     ],

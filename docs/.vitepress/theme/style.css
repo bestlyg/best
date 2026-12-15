@@ -74,3 +74,19 @@
     font-size: min(30px, 7.8vw);
   }
 }
+
+.api-reference .vp-doc div[class*="language-"] code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.api-reference .vp-doc h3 {
+  margin-top: 40px;
+  font-family: var(--vp-font-family-mono);
+  overflow-wrap: anywhere;
+}
+.api-reference .vp-doc a {
+  overflow-wrap: anywhere;
+}
+.api-reference .vp-doc a[target="_blank"] {
+  white-space: nowrap;
+}
