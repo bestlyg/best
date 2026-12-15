@@ -7,9 +7,11 @@ import os
 import re
 import stat
 import tempfile
+import urllib.error
 import urllib.parse
 import urllib.request
 from abc import ABC, abstractmethod
+from collections import OrderedDict
 from collections.abc import Mapping
 from dataclasses import dataclass
 from hashlib import sha256
@@ -315,56 +317,190 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 class HttpVolume(Volume):
-    """Read explicitly mapped URLs on the host without following redirects. Only use trusted endpoints."""
+    """Read authorized HTTP resources via HEAD and bounded, versioned Range requests."""
+
+    _block = 256 << 10
+    _budget = 8 << 20
 
     def __init__(
         self, files: Mapping[str, str], *, headers: Mapping[str, str] | None = None
     ):
         self._index = MemoryVolume({k: "" for k in files})
         if any(
-            urllib.parse.urlsplit(v).scheme not in ("https", "http")
+            urllib.parse.urlsplit(v).scheme not in ("http", "https")
             for v in files.values()
         ):
             raise ValueError("Expected HTTP(S) URL")
         self._urls = dict(files)
-        self._headers = dict(headers or {})
+        self._headers = {
+            k: v
+            for k, v in (headers or {}).items()
+            if k.lower() not in {"range", "if-match", "if-range", "accept-encoding"}
+        }
+        self._headers["Accept-Encoding"] = "identity"
+        self._pinned = False
+        self._stats = {}
+        self._blocks = OrderedDict()
+        self._bytes = 0
+        self._inflight = {}
+
+    def _view(self):
+        view = HttpVolume(self._urls, headers=self._headers)
+        view._pinned = True
+        return view
 
     async def listdir(self, path):
         return await self._index.listdir(path)
 
-    async def _metadata_size(self, path):
+    def _request(self, path, method="GET", headers=None):
+        if path not in self._urls:
+            raise FileNotFoundError(path)
+        req = urllib.request.Request(
+            self._urls[path],
+            headers={**self._headers, **(headers or {})},
+            method=method,
+        )
+        r = urllib.request.build_opener(_NoRedirect()).open(
+            req, timeout=5 if method == "HEAD" else 20
+        )
+        if r.headers.get("Content-Encoding", "identity").lower() != "identity":
+            r.close()
+            raise ValueError("Encoded response")
+        return r
+
+    async def _once(self, key, fn):
+        if key not in self._inflight:
+            job = asyncio.create_task(fn())
+            self._inflight[key] = job
+            job.add_done_callback(lambda _: self._inflight.pop(key, None))
+        return await asyncio.shield(self._inflight[key])
+
+    async def _head(self, path):
+        if path in self._stats:
+            return self._stats[path]
+
         def head():
-            request = urllib.request.Request(
-                self._urls[path], headers=self._headers, method="HEAD"
-            )
-            with urllib.request.build_opener(_NoRedirect()).open(
-                request, timeout=5
-            ) as r:
-                size = r.headers.get("Content-Length", "")
-                if size.isdecimal():
-                    return int(size)
+            try:
+                with self._request(path, "HEAD") as r:
+                    n = r.headers.get("Content-Length", "")
+                    tag = r.headers.get("ETag", "")
+                    if r.status == 200 and n.isdecimal():
+                        return VolumeFileStat(
+                            size=int(n),
+                            version=tag
+                            if tag.startswith('"') and tag.endswith('"')
+                            else None,
+                        )
+            except urllib.error.HTTPError as e:
+                if e.code not in (405, 501):
+                    raise
             return None
 
-        try:
-            return await asyncio.to_thread(head)
-        except (OSError, ValueError):
-            # GET-only origins can still be read when HEAD is unavailable.
-            return None
+        async def load():
+            info = await asyncio.to_thread(head)
+            if self._pinned:
+                self._stats[path] = info
+            return info
+
+        return await self._once(("head", path), load)
+
+    async def _metadata_size(self, path):
+        info = await self._head(path)
+        return info.size if info else None
+
+    def _remember(self, key, data):
+        if len(data) > self._budget or not self._pinned and not key[1]:
+            return
+        self._bytes -= len(self._blocks.pop(key, b""))
+        while self._bytes + len(data) > self._budget:
+            self._bytes -= len(self._blocks.popitem(last=False)[1])
+        self._blocks[key] = data
+        self._bytes += len(data)
+
+    async def stat(self, path: str) -> VolumeFileStat:
+        info = await self._head(path)
+        if info:
+            return info
+        data = await self.read(path)
+        self._remember((path, None, -1), data)
+        info = VolumeFileStat(size=len(data))
+        if self._pinned:
+            self._stats[path] = info
+        return info
 
     async def read(self, path, *, max_bytes=VOLUME_MAX_BYTES):
         def fetch():
-            if path not in self._urls:
-                raise FileNotFoundError(path)
-            with urllib.request.build_opener(_NoRedirect()).open(
-                urllib.request.Request(self._urls[path], headers=self._headers),
-                timeout=20,
-            ) as r:
+            with self._request(path) as r:
+                if r.status != 200:
+                    raise ValueError("Expected complete response")
                 data = r.read(max_bytes + 1)
-            if len(data) > max_bytes:
-                raise ValueError("File exceeds limit")
-            return data
+                if len(data) > max_bytes or int(
+                    r.headers.get("Content-Length", len(data))
+                ) != len(data):
+                    raise ValueError("Invalid file size")
+                return data
 
         return await asyncio.to_thread(fetch)
+
+    async def _part(self, path, info, start):
+        end = min(start + self._block, info.size)
+        key = (path, info.version, start)
+        full = (path, info.version, -1)
+        for k in (full, key):
+            if k in self._blocks:
+                self._blocks.move_to_end(k)
+                data = self._blocks[k]
+                return data[start:end] if k == full else data
+
+        def fetch():
+            headers = {"Range": f"bytes={start}-{end - 1}"}
+            if info.version:
+                headers["If-Match"] = info.version
+            with self._request(path, headers=headers) as r:
+                if info.version and r.headers.get("ETag") != info.version:
+                    raise ValueError("HTTP version changed")
+                whole = r.status == 200
+                if whole:
+                    if info.size > self._budget:
+                        raise ValueError("Large HTTP files require Range support")
+                elif (
+                    r.status != 206
+                    or r.headers.get("Content-Range")
+                    != f"bytes {start}-{end - 1}/{info.size}"
+                ):
+                    raise ValueError("Invalid Content-Range")
+                expected = info.size if whole else end - start
+                data = r.read(expected + 1)
+                if len(data) != expected:
+                    raise ValueError("Incomplete HTTP body")
+                return whole, data
+
+        async def load():
+            whole, data = await asyncio.to_thread(fetch)
+            self._remember(full if whole else key, data)
+            return data[start:end] if whole else data
+
+        return await self._once(key, load)
+
+    async def read_range(self, path: str, offset: int, length: int) -> bytes:
+        if (
+            type(offset) is not int
+            or type(length) is not int
+            or offset < 0
+            or not 0 <= length <= VOLUME_MAX_BYTES
+        ):
+            raise ValueError("Invalid range")
+        if not length:
+            return b""
+        info = await self.stat(path)
+        end = min(info.size, offset + length)
+        result = bytearray()
+        while offset < end:
+            start = offset // self._block * self._block
+            part = await self._part(path, info, start)
+            result.extend(part[offset - start : end - start])
+            offset = start + len(part)
+        return bytes(result)
 
 
 VolumeMounts: TypeAlias = Mapping[str, Volume]

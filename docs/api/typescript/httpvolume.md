@@ -13,7 +13,7 @@ pageClass: api-reference api-detail
 
 类 · `import { HttpVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/volumes.mts#L225)
 
-**方法索引**　[`constructor`](#httpvolume-constructor) · [`stat`](#httpvolume-stat) · [`readRange`](#httpvolume-readrange) · [`commit`](#httpvolume-commit) · [`unlink`](#httpvolume-unlink) · [`rename`](#httpvolume-rename) · [`mkdir`](#httpvolume-mkdir) · [`rmdir`](#httpvolume-rmdir) · [`listDir`](#httpvolume-listdir) · [`read`](#httpvolume-read)
+**方法索引**　[`constructor`](#httpvolume-constructor) · [`commit`](#httpvolume-commit) · [`unlink`](#httpvolume-unlink) · [`rename`](#httpvolume-rename) · [`mkdir`](#httpvolume-mkdir) · [`rmdir`](#httpvolume-rmdir) · [`listDir`](#httpvolume-listdir) · [`stat`](#httpvolume-stat) · [`read`](#httpvolume-read) · [`readRange`](#httpvolume-readrange)
 
 ## 成员与类型
 
@@ -29,22 +29,6 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="httpvolume-constructor-files" data-path="constructor.files" href="#httpvolume-constructor-files"><code>files</code></a><br><code class="api-type">Record&lt;string, string&gt;</code><br><small>参数 · 必填</small> | 卷内文件名到受信 HTTP(S) URL 的固定映射。目录从文件名推导，读取时由宿主下载。 |
 | <a class="api-member" id="httpvolume-constructor-options" data-path="constructor.options" href="#httpvolume-constructor-options"><code>options</code></a><br><code class="api-type">{ headers?: Record&lt;string, string&gt;; }</code><br><small>参数 · 可选 · 默认 `{}`</small> | 外部下载选项，默认不额外添加请求头。 |
 | <a class="api-member" id="httpvolume-constructor-options-headers" data-path="constructor.options.headers" href="#httpvolume-constructor-options-headers"><code>options.<wbr>headers</code></a><br><code class="api-type">Record&lt;string, string&gt;</code><br><small>字段 · 可选</small> | 由宿主发送的 HTTP 头。不要对多个不同信任域共用敏感头。 |
-
-## `stat`
-
-| [`HttpVolume`](#httpvolume) · `stat` | 作用与约束 |
-| --- | --- |
-| <a class="api-member" id="httpvolume-stat" data-path="stat" href="#httpvolume-stat"><code>stat()</code></a><br><code class="api-type">Promise&lt;<a href="./volumefilestat.html">VolumeFileStat</a>&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 查询文件大小和内容版本。默认实现读取文件并对字节计算 SHA-256。 |
-| <a class="api-member" id="httpvolume-stat-path" data-path="stat.path" href="#httpvolume-stat-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
-
-## `readRange`
-
-| [`HttpVolume`](#httpvolume) · `readRange` | 作用与约束 |
-| --- | --- |
-| <a class="api-member" id="httpvolume-readrange" data-path="readRange" href="#httpvolume-readrange"><code>readRange()</code></a><br><code class="api-type">Promise&lt;Uint8Array&lt;ArrayBuffer&gt;&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 读取指定字节区间。默认实现先读取完整文件再切片，大文件服务可覆写。 |
-| <a class="api-member" id="httpvolume-readrange-path" data-path="readRange.path" href="#httpvolume-readrange-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
-| <a class="api-member" id="httpvolume-readrange-offset" data-path="readRange.offset" href="#httpvolume-readrange-offset"><code>offset</code></a><br><code class="api-type">number</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 从 0 开始的字节偏移，按字节定位。 |
-| <a class="api-member" id="httpvolume-readrange-length" data-path="readRange.length" href="#httpvolume-readrange-length"><code>length</code></a><br><code class="api-type">number</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 最多返回的字节数，接近文件末尾时结果可能更短。 |
 
 ## `commit`
 
@@ -91,6 +75,13 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="httpvolume-listdir" data-path="listDir" href="#httpvolume-listdir"><code>listDir()</code></a><br><code class="api-type">Promise&lt;string&#91;&#93;&gt;</code><br><small>方法返回</small> | 返回直接子项名称。目录名以 / 结尾，子项名称不携带父目录路径。 |
 | <a class="api-member" id="httpvolume-listdir-path" data-path="listDir.path" href="#httpvolume-listdir-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内目录，空字符串表示卷根目录。 |
 
+## `stat`
+
+| [`HttpVolume`](#httpvolume) · `stat` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="httpvolume-stat" data-path="stat" href="#httpvolume-stat"><code>stat()</code></a><br><code class="api-type">Promise&lt;<a href="./volumefilestat.html">VolumeFileStat</a>&gt;</code><br><small>方法返回</small> | 优先读取 HEAD 的大小与强 ETag。HEAD 不可用时限量读取文件。 |
+| <a class="api-member" id="httpvolume-stat-path" data-path="stat.path" href="#httpvolume-stat-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+
 ## `read`
 
 | [`HttpVolume`](#httpvolume) · `read` | 作用与约束 |
@@ -99,10 +90,19 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="httpvolume-read-path" data-path="read.path" href="#httpvolume-read-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
 | <a class="api-member" id="httpvolume-read-maxbytes" data-path="read.maxBytes" href="#httpvolume-read-maxbytes"><code>maxBytes</code></a><br><code class="api-type">number</code><br><small>参数 · `VolumeReadOptions` 内 · 必填</small> | 读取此 URL 时允许返回的最大字节数。必须传入，超限时读取失败。 |
 
+## `readRange`
+
+| [`HttpVolume`](#httpvolume) · `readRange` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="httpvolume-readrange" data-path="readRange" href="#httpvolume-readrange"><code>readRange()</code></a><br><code class="api-type">Promise&lt;Uint8Array&lt;ArrayBuffer&gt;&gt;</code><br><small>方法返回</small> | 按 256 KiB 对齐请求字节区间，校验 Content-Range、长度与版本。同一区间并发读取共享一次下载。 |
+| <a class="api-member" id="httpvolume-readrange-path" data-path="readRange.path" href="#httpvolume-readrange-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+| <a class="api-member" id="httpvolume-readrange-offset" data-path="readRange.offset" href="#httpvolume-readrange-offset"><code>offset</code></a><br><code class="api-type">number</code><br><small>参数 · 必填</small> | 从 0 开始的字节偏移，按字节定位。 |
+| <a class="api-member" id="httpvolume-readrange-length" data-path="readRange.length" href="#httpvolume-readrange-length"><code>length</code></a><br><code class="api-type">number</code><br><small>参数 · 必填</small> | 最多返回的字节数，接近文件末尾时结果可能更短。 |
+
 ## 定义与源码注释
 
 ```ts
-/** Read explicitly mapped URLs on the host without following redirects. Only use trusted endpoints. */
+/** Read authorized HTTP resources via HEAD and bounded, versioned Range requests. */
 export declare class HttpVolume extends Volume {
   constructor(
     files: Record<string, string>,
@@ -111,9 +111,15 @@ export declare class HttpVolume extends Volume {
     },
   );
   listDir(path: string): Promise<string[]>;
+  stat(path: string): Promise<VolumeFileStat>;
   read(
     path: string,
     { maxBytes }: VolumeReadOptions,
+  ): Promise<Uint8Array<ArrayBuffer>>;
+  readRange(
+    path: string,
+    offset: number,
+    length: number,
   ): Promise<Uint8Array<ArrayBuffer>>;
 }
 ```

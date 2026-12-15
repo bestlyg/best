@@ -164,6 +164,12 @@ fn linux(frame: &Frame, root: &Path, node: Option<&Path>) -> Result<Command> {
             "--tmpfs",
             "/tmp",
         ]);
+    // Map a privileged runner to an unprivileged identity inside a fresh
+    // user namespace. The outer mount owner stays unchanged for FUSE.
+    #[cfg(target_os = "linux")]
+    if unsafe { libc::geteuid() } == 0 {
+        cmd.args(["--unshare-user", "--uid", "65534", "--gid", "65534"]);
+    }
     for p in [
         "/usr",
         "/bin",

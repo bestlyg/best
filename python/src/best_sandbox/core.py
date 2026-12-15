@@ -33,6 +33,7 @@ from .vfs import VirtualFileSystem, _file, _merge_mounts
 from .volumes import (
     VOLUME_MAX_BYTES,
     DirectoryVolume,
+    HttpVolume,
     MemoryVolume,
     Volume,
     VolumeCapabilities,
@@ -447,6 +448,7 @@ class SandboxSession:
         self._jobs = {}
         self._states = {}
         self._handle = None
+        self._resources = set()
         self._pending = None
         self._token = _id() if owner._mode == "incremental" else None
         self._closed = False
@@ -609,7 +611,8 @@ class SandboxSession:
                 if cache is not None and name not in names:
                     raise FileNotFoundError(path)
             v, p = self.vfs._resolve(path, "read")
-            # Whole-file providers (including HttpVolume) would otherwise fetch
+            v = self._http.get("/" + path.split("/")[1], v)
+            # Whole-file providers would otherwise fetch
             # the same object for each metadata lookup and each IPC chunk.
             if (
                 cache is not None
@@ -654,6 +657,24 @@ class SandboxSession:
             return await self.rename(path, frame["to"])
         raise ValueError("Unknown operation")
 
+    async def set_resource(self, target: str, source: Volume | None) -> None:
+        """Queue an authorized read-only resource for later scripts. Pass None to revoke it."""
+
+        async def update():
+            if self._pending is not None:
+                raise RuntimeError("Commit or discard pending changes first")
+            if target not in self._resources and (
+                target in self.mounts or source is None
+            ):
+                raise ValueError("Cannot modify a static or unknown mount")
+            self.vfs._resource(target, source)
+            if source is None:
+                self._resources.remove(target)
+            else:
+                self._resources.add(target)
+
+        await self._workspace_job(update)
+
     async def commit(self) -> None:
         """Apply pending staged changes after checking the original versions."""
 
@@ -679,6 +700,7 @@ class SandboxSession:
             raise RuntimeError("Commit or discard pending changes first")
         transfer = Transfer(self.vfs) if self._token else None
         backend = self.owner.backend
+        self._http = {}
         self._live = set()
         read_only_live = backend.volume_mode in ("webdav", "projfs")
         cache = {} if read_only_live else None
@@ -705,6 +727,8 @@ class SandboxSession:
             ):
                 if backend.name == "macos" and name in writable:
                     raise NotImplementedError("Writable service volumes require sync")
+                if type(v) is HttpVolume:
+                    self._http[k] = v._view()
                 self._live.add(k)
                 trees[name] = {}
             else:
@@ -716,6 +740,7 @@ class SandboxSession:
             root, rel = _file(entry)
             if "/" + root in self._live:
                 volume, name = self.vfs._resolve(entry, "read")
+                volume = self._http.get("/" + root, volume)
                 if (
                     read_only_live
                     and type(volume).stat is Volume.stat
@@ -900,9 +925,12 @@ class SandboxSession:
                 async with asyncio.timeout(
                     timeout + (10 if self.owner._commit != "success" else 0)
                 ):
-                    return await self._execute(
-                        kind, code, timeout, max_output_bytes, scope, entry
-                    )
+                    try:
+                        return await self._execute(
+                            kind, code, timeout, max_output_bytes, scope, entry
+                        )
+                    finally:
+                        self._http.clear()
 
         started = time.monotonic()
         self._jobs[key] = asyncio.create_task(run())

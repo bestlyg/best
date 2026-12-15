@@ -136,3 +136,27 @@ try {
 - 要等待排队中的脚本完成再导出或恢复，用 `session.snapshot()` 和 `session.restore(...)`。独立 VFS 的同名方法直接访问已挂载的 `/workspace`。
 
 完整成员见 [Python API](../api/python/virtualfilesystem) 和 [TypeScript API](../api/typescript/virtualfilesystem)。
+
+## 动态授权只读资源
+
+在宿主完成鉴权后，使用会话的 `set_resource` 或 `setResource` 发布一个新的顶层只读目录。它与脚本共用队列，前一个脚本完成后才会变更。相同路径可替换，传入空值即撤销。不要在等待当前脚本返回的命令回调中等待同一队列。
+
+::: code-group
+```python [Python]
+from best_sandbox import MemoryVolume
+
+await s.set_resource("/skills", MemoryVolume({"guide.txt": "v1"}))
+print(await s.read_file("/skills/guide.txt"))
+await s.set_resource("/skills", None)
+```
+
+```ts [TypeScript]
+import { MemoryVolume } from "best-sandbox"
+
+await s.setResource("/skills", new MemoryVolume({ "guide.txt": "v1" }))
+console.log(await s.readFile("/skills/guide.txt"))
+await s.setResource("/skills", null)
+```
+:::
+
+不能覆盖固定挂载、工作区、系统保留路径或添加可写资源。撤销只影响后续访问。若必须立即停止正在运行的脚本，先取消执行。已经复制到工作区的数据须另外处理。

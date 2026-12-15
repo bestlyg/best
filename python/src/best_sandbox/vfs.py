@@ -88,6 +88,17 @@ class VirtualFileSystem:
             raise RuntimeError("Session mounts are fixed")
         _add_mount(self._volumes, target, source)
 
+    def _resource(self, target, source):
+        self._ensure()
+        if source is None:
+            del self._volumes[target]
+        else:
+            table = {}
+            _add_mount(table, target, source)
+            if source.capabilities.writable or self._permissions.denies(target):
+                raise PermissionError("Expected an authorized read-only resource")
+            self._volumes.update(table)
+
     def _bindings(self) -> VolumeMounts:
         self._ensure()
         return MappingProxyType(self._volumes)

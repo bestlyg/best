@@ -221,13 +221,21 @@ export class MemoryVolume extends Volume {
     await this.unlink(source);
   }
 }
-/** Read explicitly mapped URLs on the host without following redirects. Only use trusted endpoints. */
+/** Read authorized HTTP resources via HEAD and bounded, versioned Range requests. */
 export class HttpVolume extends Volume {
   private index: MemoryVolume;
   private urls: Map<string, string>;
+  private headers: Headers;
+  private pinned = false;
+  private stats = new Map<string, VolumeFileStat | undefined>();
+  private blocks = new Map<string, Uint8Array>();
+  private bytes = 0;
+  private inflight = new Map<string, Promise<unknown>>();
+  private static block = 256 << 10;
+  private static budget = 8 << 20;
   constructor(
     files: Record<string, string>,
-    private options: { headers?: Record<string, string> } = {},
+    options: { headers?: Record<string, string> } = {},
   ) {
     super();
     this.urls = new Map(Object.entries(files));
@@ -235,46 +243,111 @@ export class HttpVolume extends Volume {
       if (!["https:", "http:"].includes(new URL(u).protocol))
         throw Error("Invalid URL");
     this.index = new MemoryVolume(files);
+    this.headers = new Headers(options.headers);
+    for (const k of ["range", "if-match", "if-range"]) this.headers.delete(k);
+    this.headers.set("accept-encoding", "identity");
+  }
+  /** @internal */
+  view() {
+    const view = new HttpVolume(Object.fromEntries(this.urls), {
+      headers: Object.fromEntries(this.headers.entries()),
+    });
+    view.pinned = true;
+    return view;
   }
   async listDir(path: string) {
     return this.index.listDir(path);
   }
-  /** @internal */
-  override async metadataSize(path: string) {
+  private async request(
+    path: string,
+    method = "GET",
+    extra: Record<string, string> = {},
+  ) {
     const url = this.urls.get(path);
     if (!url) throw new VolumeFileNotFoundError(path);
-    const headers = new Headers(this.options.headers);
-    headers.set("accept-encoding", "identity");
+    const headers = new Headers(this.headers);
+    for (const [k, v] of Object.entries(extra)) headers.set(k, v);
     const res = await fetch(url, {
-      method: "HEAD",
+      method,
       headers,
       redirect: "error",
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(method === "HEAD" ? 5000 : 20000),
     });
-    const size = res.headers.get("content-length");
     if (
-      res.ok &&
-      size &&
-      !res.headers.has("content-encoding") &&
-      Number.isSafeInteger(Number(size))
-    )
-      return Number(size);
+      (res.headers.get("content-encoding") ?? "identity").toLowerCase() !==
+      "identity"
+    ) {
+      await res.body?.cancel();
+      throw Error("Encoded response");
+    }
+    return res;
   }
-  async read(path: string, { maxBytes }: VolumeReadOptions) {
-    const url = this.urls.get(path);
-    if (!url) throw new VolumeFileNotFoundError(path);
-    const res = await fetch(url, {
-      headers: this.options.headers,
-      redirect: "error",
-      signal: AbortSignal.timeout(20000),
+  private async once<T>(key: string, load: () => Promise<T>) {
+    if (!this.inflight.has(key))
+      this.inflight.set(
+        key,
+        load().finally(() => {
+          this.inflight.delete(key);
+        }),
+      );
+    return this.inflight.get(key) as Promise<T>;
+  }
+  private async head(path: string) {
+    if (this.stats.has(path)) return this.stats.get(path);
+    return this.once("head:" + path, async () => {
+      const r = await this.request(path, "HEAD");
+      if (![200, 405, 501].includes(r.status))
+        throw Error("HTTP metadata unavailable");
+      const n = r.headers.get("content-length"),
+        etag = r.headers.get("etag");
+      const info =
+        r.status === 200 &&
+        n &&
+        /^\d+$/.test(n) &&
+        Number.isSafeInteger(Number(n))
+          ? {
+              size: Number(n),
+              version:
+                etag?.startsWith('"') && etag.endsWith('"') ? etag : undefined,
+            }
+          : undefined;
+      if (this.pinned) this.stats.set(path, info);
+      return info;
     });
-    if (!res.ok || !res.body) throw Error("HTTP volume request failed");
+  }
+  /** @internal */
+  override async metadataSize(path: string) {
+    return (await this.head(path))?.size;
+  }
+  private remember(key: string, data: Uint8Array, tag?: string) {
+    if (data.length > HttpVolume.budget || (!this.pinned && !tag)) return;
+    this.bytes -= this.blocks.get(key)?.length ?? 0;
+    this.blocks.delete(key);
+    while (this.bytes + data.length > HttpVolume.budget) {
+      const [old, block] = this.blocks.entries().next().value!;
+      this.blocks.delete(old);
+      this.bytes -= block.length;
+    }
+    this.blocks.set(key, data);
+    this.bytes += data.length;
+  }
+  override async stat(path: string): Promise<VolumeFileStat> {
+    const info = await this.head(path);
+    if (info) return info;
+    const data = await this.read(path, { maxBytes: VOLUME_MAX_BYTES });
+    this.remember(JSON.stringify([path, null, -1]), data);
+    const result = { size: data.length };
+    if (this.pinned) this.stats.set(path, result);
+    return result;
+  }
+  private async body(res: Response, maxBytes: number) {
+    if (!res.body) throw Error("Missing body");
     const reader = res.body.getReader(),
       chunks: Uint8Array[] = [];
     let size = 0;
     try {
-      for (;;) {
-        const { done, value } = await reader.read();
+      while (true) {
+        const { value, done } = await reader.read();
         if (done) break;
         if ((size += value.length) > maxBytes)
           throw Error("File exceeds limit");
@@ -283,12 +356,82 @@ export class HttpVolume extends Volume {
     } finally {
       await reader.cancel();
     }
-    const bytes = new Uint8Array(size);
-    let cursor = 0;
-    for (const chunk of chunks) {
-      bytes.set(chunk, cursor);
-      cursor += chunk.length;
+    if (
+      res.headers.has("content-length") &&
+      size !== Number(res.headers.get("content-length"))
+    )
+      throw Error("Incomplete HTTP body");
+    return new Uint8Array(Buffer.concat(chunks, size));
+  }
+  async read(path: string, { maxBytes }: VolumeReadOptions) {
+    const r = await this.request(path);
+    if (r.status !== 200) {
+      await r.body?.cancel();
+      throw Error("Expected complete response");
     }
-    return bytes;
+    return this.body(r, maxBytes);
+  }
+  private async part(path: string, info: VolumeFileStat, start: number) {
+    const end = Math.min(start + HttpVolume.block, info.size!),
+      key = JSON.stringify([path, info.version, start]),
+      full = JSON.stringify([path, info.version, -1]);
+    for (const k of [full, key]) {
+      const data = this.blocks.get(k);
+      if (data) {
+        this.blocks.delete(k);
+        this.blocks.set(k, data);
+        return k === full ? data.subarray(start, end) : data;
+      }
+    }
+    return this.once(key, async () => {
+      const r = await this.request(path, "GET", {
+        Range: "bytes=" + start + "-" + (end - 1),
+        ...(info.version ? { "If-Match": info.version } : {}),
+      });
+      const whole = r.status === 200;
+      try {
+        if (info.version && r.headers.get("etag") !== info.version)
+          throw Error("HTTP version changed");
+        if (whole) {
+          if (info.size! > HttpVolume.budget)
+            throw Error("Large HTTP files require Range support");
+        } else if (
+          r.status !== 206 ||
+          r.headers.get("content-range") !==
+            "bytes " + start + "-" + (end - 1) + "/" + info.size
+        )
+          throw Error("Invalid Content-Range");
+      } catch (e) {
+        await r.body?.cancel();
+        throw e;
+      }
+      const expected = whole ? info.size! : end - start,
+        data = await this.body(r, expected);
+      if (data.length !== expected) throw Error("Incomplete HTTP body");
+      this.remember(whole ? full : key, data, info.version);
+      return whole ? data.subarray(start, end) : data;
+    });
+  }
+  override async readRange(path: string, offset: number, length: number) {
+    if (
+      !Number.isSafeInteger(offset) ||
+      !Number.isSafeInteger(length) ||
+      offset < 0 ||
+      length < 0 ||
+      length > VOLUME_MAX_BYTES
+    )
+      throw Error("Invalid range");
+    if (!length) return new Uint8Array();
+    const info = await this.stat(path),
+      end = Math.min(info.size!, offset + length),
+      result = new Uint8Array(Math.max(0, end - offset)),
+      base = offset;
+    while (offset < end) {
+      const start = Math.floor(offset / HttpVolume.block) * HttpVolume.block,
+        part = await this.part(path, info, start);
+      result.set(part.subarray(offset - start, end - start), offset - base);
+      offset = start + part.length;
+    }
+    return result;
   }
 }

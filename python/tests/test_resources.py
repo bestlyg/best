@@ -1,0 +1,83 @@
+import asyncio
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import best_sandbox as b
+import pytest
+
+pytestmark = pytest.mark.asyncio
+
+
+async def test_http_ranges_coalesce_validate_and_pin():
+    requests = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_HEAD(self):
+            self.send_response(200)
+            self.send_header("Content-Length", str(1 << 30))
+            self.send_header("ETag", '"a"')
+            self.end_headers()
+
+        def do_GET(self):
+            start, end = map(int, self.headers["Range"][6:].split("-"))
+            requests.append((start, end, self.headers["If-Match"]))
+            self.send_response(206)
+            self.send_header(
+                "Content-Range",
+                f"bytes {start}-{end}/{(1 << 30) + (self.path == '/invalid')}",
+            )
+            self.send_header("ETag", '"b"' if self.path == "/changed" else '"a"')
+            self.end_headers()
+            try:
+                self.wfile.write(b"x" * (end - start + 1))
+            except OSError:
+                pass
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            volume = b.HttpVolume(
+                {
+                    p: f"http://127.0.0.1:{server.server_port}/{p}"
+                    for p in ("a", "invalid", "changed")
+                }
+            )
+            assert (await volume.stat("a")).size == 1 << 30 and not requests
+            chunks = await asyncio.gather(
+                *(volume.read_range("a", i, 4096) for i in range(8))
+            )
+            assert chunks == [b"x" * 4096] * 8
+            assert await volume.read_range("a", 5000, 1) == b"x"
+            assert requests == [(0, 262143, '"a"')]
+            for p in ["invalid", "changed"]:
+                with pytest.raises(ValueError):
+                    await volume.read_range(p, 0, 1)
+        finally:
+            server.shutdown()
+
+
+async def test_update_resource_after_script():
+    box = b.Sandbox.create(mounts={"/fixed": b.MemoryVolume()})
+    async with box.spawn() as s:
+        for path in ["/fixed", "/workspace", "/tmp", "/x/y"]:
+            with pytest.raises(ValueError):
+                await s.set_resource(path, b.MemoryVolume())
+        with pytest.raises(PermissionError):
+            await s.set_resource(
+                "/skills",
+                b.MemoryVolume(capabilities=b.VolumeCapabilities.read_write()),
+            )
+        await s.set_resource("/skills", b.MemoryVolume({"x": "old"}))
+        a = asyncio.create_task(s.bash("cat skills/x"))
+        await asyncio.sleep(0.05)
+        await s.set_resource("/skills", b.MemoryVolume({"x": "new"}))
+        assert (await a).stdout == "old"
+        assert (await s.bash("cat skills/x")).stdout == "new"
+        await s.set_resource("/skills", None)
+        assert (await s.bash("test ! -e skills/x")).exit_code == 0
+        with pytest.raises(PermissionError):
+            await s.download("/skills/x")
+    await box.close()

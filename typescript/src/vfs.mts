@@ -103,7 +103,19 @@ export class VirtualFileSystem {
       if (!Object.hasOwn(this.volumes, parts(p)[0]))
         throw Error("Permission refers to unmounted volume");
     this.guard = guard;
-    return Object.freeze(this.volumes);
+    return this.volumes;
+  }
+  /** @internal */
+  resource(target: string, source: Volume | null) {
+    this.ensure();
+    if (source === null) {
+      delete this.volumes[target];
+      return;
+    }
+    const table = mergeMounts({ [target]: source });
+    if (source.capabilities.writable || this.permissions.denies(target))
+      throw Error("Expected an authorized read-only resource");
+    Object.assign(this.volumes, table);
   }
   /** Check both permissions and provider capabilities before returning a volume-relative path. */
   /** @internal */

@@ -11,9 +11,9 @@ pageClass: api-reference api-detail
 
 <!-- api:SandboxSession -->
 
-类 · `import { SandboxSession } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L238)
+类 · `import { SandboxSession } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L239)
 
-**方法索引**　[`constructor`](#sandboxsession-constructor) · [`inspect`](#sandboxsession-inspect) · [`start`](#sandboxsession-start) · [`listDir`](#sandboxsession-listdir) · [`download`](#sandboxsession-download) · [`readFile`](#sandboxsession-readfile) · [`upload`](#sandboxsession-upload) · [`writeFile`](#sandboxsession-writefile) · [`mkdir`](#sandboxsession-mkdir) · [`remove`](#sandboxsession-remove) · [`rename`](#sandboxsession-rename) · [`archive`](#sandboxsession-archive) · [`snapshot`](#sandboxsession-snapshot) · [`restore`](#sandboxsession-restore) · [`call`](#sandboxsession-call) · [`commit`](#sandboxsession-commit) · [`discard`](#sandboxsession-discard) · [`bindRuntime`](#sandboxsession-bindruntime) · [`run`](#sandboxsession-run) · [`runFile`](#sandboxsession-runfile) · [`bash`](#sandboxsession-bash) · [`python`](#sandboxsession-python) · [`ts`](#sandboxsession-ts) · [`js`](#sandboxsession-js) · [`cancel`](#sandboxsession-cancel) · [`close`](#sandboxsession-close)
+**方法索引**　[`constructor`](#sandboxsession-constructor) · [`inspect`](#sandboxsession-inspect) · [`start`](#sandboxsession-start) · [`listDir`](#sandboxsession-listdir) · [`download`](#sandboxsession-download) · [`readFile`](#sandboxsession-readfile) · [`upload`](#sandboxsession-upload) · [`writeFile`](#sandboxsession-writefile) · [`mkdir`](#sandboxsession-mkdir) · [`remove`](#sandboxsession-remove) · [`rename`](#sandboxsession-rename) · [`archive`](#sandboxsession-archive) · [`snapshot`](#sandboxsession-snapshot) · [`restore`](#sandboxsession-restore) · [`call`](#sandboxsession-call) · [`setResource`](#sandboxsession-setresource) · [`commit`](#sandboxsession-commit) · [`discard`](#sandboxsession-discard) · [`bindRuntime`](#sandboxsession-bindruntime) · [`run`](#sandboxsession-run) · [`runFile`](#sandboxsession-runfile) · [`bash`](#sandboxsession-bash) · [`python`](#sandboxsession-python) · [`ts`](#sandboxsession-ts) · [`js`](#sandboxsession-js) · [`cancel`](#sandboxsession-cancel) · [`close`](#sandboxsession-close)
 
 ## 成员与类型
 
@@ -155,6 +155,14 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandboxsession-call-k" data-path="call.K" href="#sandboxsession-call-k"><code>K</code></a><br><code class="api-type">keyof T</code><br><small>泛型约束</small> | 从当前服务表中选出的键。它决定后续参数与返回值的类型。 |
 | <a class="api-member" id="sandboxsession-call-name" data-path="call.name" href="#sandboxsession-call-name"><code>name</code></a><br><code class="api-type">K</code><br><small>参数 · 必填</small> | 服务注册名，必须在会话服务表中存在。 |
 | <a class="api-member" id="sandboxsession-call-input" data-path="call.input" href="#sandboxsession-call-input"><code>input</code></a><br><code class="api-type">Parameters&lt;T&#91;K&#93;&gt;&#91;1&#93;</code><br><small>参数 · 必填</small> | 传给服务的业务参数。处理器的第一个参数由 SDK 注入会话作用域。 |
+
+## `setResource`
+
+| [`SandboxSession`](#sandboxsession) · `setResource` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="sandboxsession-setresource" data-path="setResource" href="#sandboxsession-setresource"><code>setResource()</code></a><br><code class="api-type">Promise&lt;void&gt;</code><br><small>方法返回</small> | 在执行队列中增删或替换本会话的动态只读卷，不能修改固定挂载。 |
+| <a class="api-member" id="sandboxsession-setresource-target" data-path="setResource.target" href="#sandboxsession-setresource-target"><code>target</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 唯一的顶层逻辑路径，例如 /skills。 |
+| <a class="api-member" id="sandboxsession-setresource-source" data-path="setResource.source" href="#sandboxsession-setresource-source"><code>source</code></a><br><code class="api-type"><a href="./volume.html">Volume</a> &#124; null</code><br><small>参数 · 必填</small> | 由宿主授权的只读卷。传入 None 或 null 撤销已添加的资源。 |
 
 ## `commit`
 
@@ -319,6 +327,8 @@ export declare class SandboxSession<
     name: K,
     input: Parameters<T[K]>[1],
   ): Promise<Awaited<ReturnType<T[K]>>>;
+  /** Queue a read-only resource for later scripts. Pass null to revoke it. */
+  setResource(target: string, source: Volume | null): Promise<void>;
   /** Apply pending staged changes after checking the original versions. */
   commit(): Promise<void>;
   /** Drop a pending staged result without writing any files. */

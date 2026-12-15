@@ -99,7 +99,7 @@ const mounts = { "/assets": new HttpVolume({ "rates/today.txt": "https://example
 | 再次读取 | Windows 可能使用本次执行已落盘的内容。下一次脚本调用重新建立视图 |
 | 修改输入 | AppContainer 对投影目录只有读取和执行权限，Runner 只提供查询和读取回调 |
 
-`HttpVolume` 单文件上限为 32 MiB，SDK 在一次执行中缓存最近下载的完整文件。源站不支持 HEAD 时，列表中的大小可能暂时为 0，打开文件确定大小时可能提前 GET。系统预读也可能取回整个文件。需要按字节范围访问大文件时，使用有高效 `stat` 和范围读取能力的[自定义卷](../volumes/custom)。
+[HTTP 卷](../volumes/http)使用 HEAD 和分块 Range 请求。Windows 可能同时发起预读。
 
 ## 写入与隔离
 

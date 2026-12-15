@@ -11,9 +11,9 @@ pageClass: api-reference api-detail
 
 <!-- api:SandboxSession -->
 
-类 · `from best_sandbox import SandboxSession` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L440)
+类 · `from best_sandbox import SandboxSession` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L441)
 
-**方法索引**　[`__init__`](#sandboxsession-init) · [`inspect`](#sandboxsession-inspect) · [`listdir`](#sandboxsession-listdir) · [`download`](#sandboxsession-download) · [`read_file`](#sandboxsession-read-file) · [`upload`](#sandboxsession-upload) · [`write_file`](#sandboxsession-write-file) · [`mkdir`](#sandboxsession-mkdir) · [`remove`](#sandboxsession-remove) · [`rename`](#sandboxsession-rename) · [`archive`](#sandboxsession-archive) · [`snapshot`](#sandboxsession-snapshot) · [`restore`](#sandboxsession-restore) · [`call`](#sandboxsession-call) · [`commit`](#sandboxsession-commit) · [`discard`](#sandboxsession-discard) · [`bind_runtime`](#sandboxsession-bind-runtime) · [`run`](#sandboxsession-run) · [`run_file`](#sandboxsession-run-file) · [`bash`](#sandboxsession-bash) · [`python`](#sandboxsession-python) · [`ts`](#sandboxsession-ts) · [`js`](#sandboxsession-js) · [`cancel`](#sandboxsession-cancel) · [`close`](#sandboxsession-close)
+**方法索引**　[`__init__`](#sandboxsession-init) · [`inspect`](#sandboxsession-inspect) · [`listdir`](#sandboxsession-listdir) · [`download`](#sandboxsession-download) · [`read_file`](#sandboxsession-read-file) · [`upload`](#sandboxsession-upload) · [`write_file`](#sandboxsession-write-file) · [`mkdir`](#sandboxsession-mkdir) · [`remove`](#sandboxsession-remove) · [`rename`](#sandboxsession-rename) · [`archive`](#sandboxsession-archive) · [`snapshot`](#sandboxsession-snapshot) · [`restore`](#sandboxsession-restore) · [`call`](#sandboxsession-call) · [`set_resource`](#sandboxsession-set-resource) · [`commit`](#sandboxsession-commit) · [`discard`](#sandboxsession-discard) · [`bind_runtime`](#sandboxsession-bind-runtime) · [`run`](#sandboxsession-run) · [`run_file`](#sandboxsession-run-file) · [`bash`](#sandboxsession-bash) · [`python`](#sandboxsession-python) · [`ts`](#sandboxsession-ts) · [`js`](#sandboxsession-js) · [`cancel`](#sandboxsession-cancel) · [`close`](#sandboxsession-close)
 
 ## 成员与类型
 
@@ -141,6 +141,14 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandboxsession-call" data-path="call" href="#sandboxsession-call"><code>call()</code></a><br><code class="api-type">Any</code><br><small>async · 方法返回 · 调用约定</small> | 直接调用宿主注册的服务，可等待异步结果。不会为此启动计算实例。 |
 | <a class="api-member" id="sandboxsession-call-name" data-path="call.name" href="#sandboxsession-call-name"><code>name</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 调用约定</small> | 服务注册名，必须在会话服务表中存在。 |
 | <a class="api-member" id="sandboxsession-call-input" data-path="call.input" href="#sandboxsession-call-input"><code>input</code></a><br><code class="api-type">Any</code><br><small>参数 · 必填 · 调用约定</small> | 传给服务的业务参数。处理器的第一个参数由 SDK 注入会话作用域。 |
+
+## `set_resource`
+
+| [`SandboxSession`](#sandboxsession) · `set_resource` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="sandboxsession-set-resource" data-path="set_resource" href="#sandboxsession-set-resource"><code>set_resource()</code></a><br><code class="api-type">None</code><br><small>async · 方法返回</small> | 在执行队列中增删或替换本会话的动态只读卷，不能修改固定挂载。 |
+| <a class="api-member" id="sandboxsession-set-resource-target" data-path="set_resource.target" href="#sandboxsession-set-resource-target"><code>target</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 唯一的顶层逻辑路径，例如 /skills。 |
+| <a class="api-member" id="sandboxsession-set-resource-source" data-path="set_resource.source" href="#sandboxsession-set-resource-source"><code>source</code></a><br><code class="api-type"><a href="./volume.html">Volume</a> &#124; None</code><br><small>参数 · 必填</small> | 由宿主授权的只读卷。传入 None 或 null 撤销已添加的资源。 |
 
 ## `commit`
 
@@ -311,6 +319,10 @@ class SandboxSession:
 
     async def call(self, name, input):
         """Invoke a trusted host service without booting compute or registering a shell command."""
+        ...
+
+    async def set_resource(self, target: str, source: Volume | None) -> None:
+        """Queue an authorized read-only resource for later scripts. Pass None to revoke it."""
         ...
 
     async def commit(self) -> None:

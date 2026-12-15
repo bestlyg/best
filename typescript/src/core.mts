@@ -37,6 +37,7 @@ import {
 } from "./contracts.mjs";
 import {
   VOLUME_MAX_BYTES,
+  HttpVolume,
   MemoryVolume,
   VolumeFileNotFoundError,
   type VolumeMounts,
@@ -238,6 +239,8 @@ export class Sandbox<T extends SandboxServices = SandboxServices> {
 export class SandboxSession<T extends SandboxServices = SandboxServices> {
   readonly runtimes: readonly RuntimeKind[];
   private handle?: BackendExecution;
+  private resources = new Set<string>();
+  private http = new Map<string, HttpVolume>();
   private token?: string;
   private pending?: () => Promise<void>;
   private closed = false;
@@ -417,7 +420,8 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
           if (cache && !names.includes(name))
             throw new VolumeFileNotFoundError(path);
         }
-        const [v, p] = this.vfs.resolve(path, "read");
+        const [volume, p] = this.vfs.resolve(path, "read"),
+          v = this.http.get(parts(path)[0]) ?? volume;
         // Share one bounded whole-file download across stat and chunked reads.
         if (
           cache &&
@@ -475,6 +479,21 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
         throw Error("Unknown volume operation");
     }
   }
+  /** Queue a read-only resource for later scripts. Pass null to revoke it. */
+  setResource(target: string, source: Volume | null): Promise<void> {
+    return this.serialize(async () => {
+      this.ensure();
+      if (this.pending) throw Error("Commit or discard pending changes first");
+      if (
+        !this.resources.has(target) &&
+        (Object.hasOwn(this.volumes, target) || source === null)
+      )
+        throw Error("Cannot modify a static or unknown mount");
+      this.vfs.resource(target, source);
+      if (source === null) this.resources.delete(target);
+      else this.resources.add(target);
+    });
+  }
   /** Apply pending staged changes after checking the original versions. */
   commit() {
     return this.serialize(async () => {
@@ -506,6 +525,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
     const snapshots = new Map<string, Snapshot>(),
       trees: Record<string, RunnerFileTree> = Object.create(null),
       writable: string[] = [];
+    this.http.clear();
     this.live.clear();
     const readOnlyLive =
       this.backend.volumeMode === "webdav" ||
@@ -527,6 +547,8 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
       ) {
         if (this.backend.name === "macos" && writable.includes(name))
           throw Error("Writable service volumes require sync");
+        if (v.constructor === HttpVolume)
+          this.http.set(root, (v as HttpVolume).view());
         this.live.add(root);
         trees[name] = {};
       } else {
@@ -542,7 +564,8 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
     if (entry !== undefined) {
       const [root, rel] = parts(entry);
       if (this.live.has(root)) {
-        const [v, p] = this.vfs.resolve(entry, "read");
+        const [volume, p] = this.vfs.resolve(entry, "read"),
+          v = this.http.get(root) ?? volume;
         if (
           cache &&
           v.stat === Volume.prototype.stat &&
@@ -734,6 +757,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
         status = signal.aborted ? "cancelled" : "failed";
         throw e;
       } finally {
+        this.http.clear();
         this.states.set(callId, status);
         this.jobs.delete(callId);
         this.emit({

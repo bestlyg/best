@@ -224,6 +224,13 @@ const sandbox = {
     "在 await using 作用域结束时自动调用 close，先释放子会话。",
 };
 const session = {
+  setResource: [
+    "None",
+    "在执行队列中增删或替换本会话的动态只读卷，不能修改固定挂载。",
+  ],
+  "setResource.target": "唯一的顶层逻辑路径，例如 /skills。",
+  "setResource.source":
+    "由宿主授权的只读卷。传入 None 或 null 撤销已添加的资源。",
   commit: ["None", "提交手动模式下待处理的暂存卷差异。版本冲突时拒绝覆盖。"],
   discard: ["None", "放弃待处理的暂存卷差异，保留宿主当前的文件。"],
   T: serviceType,
@@ -839,6 +846,14 @@ Object.assign(common, {
   },
   HttpVolume: {
     ...volume,
+    stat: [
+      "VolumeFileStat",
+      "优先读取 HEAD 的大小与强 ETag。HEAD 不可用时限量读取文件。",
+    ],
+    readRange: [
+      "bytes",
+      "按 256 KiB 对齐请求字节区间，校验 Content-Range、长度与版本。同一区间并发读取共享一次下载。",
+    ],
     ...ctor(
       "HttpVolume",
       {
