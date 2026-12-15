@@ -36,7 +36,12 @@ function decode(value: string | boolean, type?: string) {
 }
 
 /** Compile Zod's input shape once. Validation and transforms stay in Zod. */
-export function commandParser(input: z.ZodType) {
+export function commandParser(
+  input: z.ZodType,
+  positionals: readonly string[],
+  fileInput?: string,
+  fileOutput?: string,
+) {
   const schema = z.toJSONSchema(input, { io: "input", unrepresentable: "any" });
   if (schema.type !== "object" || !schema.properties)
     throw TypeError("Command input must declare named object fields");
@@ -61,16 +66,42 @@ export function commandParser(input: z.ZodType) {
       type: type === "array" ? kind(array?.items ?? {}) : type,
     });
   }
-  return (args: string[]) => {
+  const fileFields = [fileInput, fileOutput].filter(
+    (k): k is string => k !== undefined,
+  );
+  const keys = [...positionals, ...fileFields];
+  if (
+    new Set(keys).size !== keys.length ||
+    keys.some(
+      (k) =>
+        !fields.has(k) ||
+        fields.get(k)!.multiple ||
+        fields.get(k)!.type === "boolean",
+    ) ||
+    fileFields.some((k) => fields.get(k)?.type !== "string")
+  )
+    throw Error("Invalid positional or file field");
+  return (args: string[], file?: string) => {
     // There is no positional tail after an option terminator.
     if (args.includes("--")) throw TypeError("Unexpected option terminator");
-    const { values } = parseArgs({
+    const { values, positionals: rest } = parseArgs({
       args,
       options,
       allowNegative: true,
       strict: true,
-      allowPositionals: false,
+      allowPositionals: positionals.length > 0,
     });
+    if (rest.length > positionals.length)
+      throw Error("Too many positional arguments");
+    rest.forEach((s, i) => {
+      const k = positionals[i];
+      if (Object.hasOwn(values, k)) throw Error("Duplicate argument");
+      values[k] = [s];
+    });
+    if (fileInput && Object.hasOwn(values, fileInput)) {
+      if (file === undefined) throw Error("Missing file");
+      values[fileInput] = [file];
+    } else if (file !== undefined) throw Error("Unexpected file");
     const result: Record<string, unknown> = Object.create(null);
     for (const [key, items] of Object.entries(values)) {
       const field = fields.get(key);

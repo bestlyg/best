@@ -17,6 +17,9 @@ pageClass: api-reference api-detail
 
 | [`SandboxRunOptions`](#sandboxrunoptions) · 成员与类型 | 作用与约束 |
 | --- | --- |
+| <a class="api-member" id="sandboxrunoptions-argv" data-path="argv" href="#sandboxrunoptions-argv"><code>argv</code></a><br><code class="api-type">readonly string&#91;&#93;</code><br><small>字段 · 可选</small> | 逐项传给脚本的参数。最多 256 项，每项不超过 8192 字节，合计最多 64 KiB。 |
+| <a class="api-member" id="sandboxrunoptions-cwd" data-path="cwd" href="#sandboxrunoptions-cwd"><code>cwd</code></a><br><code class="api-type">string</code><br><small>字段 · 可选</small> | 已授权的挂载内工作目录，使用逻辑绝对路径。默认在挂载根目录执行。 |
+| <a class="api-member" id="sandboxrunoptions-stdin" data-path="stdin" href="#sandboxrunoptions-stdin"><code>stdin</code></a><br><code class="api-type">string</code><br><small>字段 · 可选</small> | 单独写入标准输入的 UTF-8 文本，最多 8 MiB。 |
 | <a class="api-member" id="sandboxrunoptions-env" data-path="env" href="#sandboxrunoptions-env"><code>env</code></a><br><code class="api-type">Readonly&lt;Record&lt;string, string&gt;&gt;</code><br><small>字段 · 可选</small> | 仅覆盖本次执行、子进程与命令回调的变量。下一次调用仍使用会话默认值。 |
 | <a class="api-member" id="sandboxrunoptions-timeout" data-path="timeout" href="#sandboxrunoptions-timeout"><code>timeout</code></a><br><code class="api-type">number</code><br><small>字段 · 可选</small> | 脚本开始运行后的时间预算，默认 30 秒，范围大于 0 且不超过 3600。排队时间不计入。 |
 | <a class="api-member" id="sandboxrunoptions-maxoutputbytes" data-path="maxOutputBytes" href="#sandboxrunoptions-maxoutputbytes"><code>maxOutputBytes</code></a><br><code class="api-type">number</code><br><small>字段 · 可选</small> | 标准输出与标准错误共用的字节上限。默认 1 MiB，最大 32 MiB，内置运行器超限时停止进程并返回退出码 1。 |
@@ -27,6 +30,9 @@ pageClass: api-reference api-detail
 
 ```ts
 type SandboxRunOptions = {
+  argv?: readonly string[];
+  cwd?: string;
+  stdin?: string;
   /** Override session variables only for this call and its command callbacks. */
   env?: Readonly<Record<string, string>>;
   timeout?: number;

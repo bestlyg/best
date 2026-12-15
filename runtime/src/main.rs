@@ -45,6 +45,12 @@ struct Frame {
     backend: String,
     code: String,
     entry: Option<String>,
+    cwd: Option<String>,
+    stdin: Option<String>,
+    #[serde(default)]
+    argv: Vec<String>,
+    #[serde(default)]
+    command_files: BTreeMap<String, [String; 2]>,
     timeout: f64,
     max_output: usize,
     workspace_cache: Option<String>,
@@ -128,6 +134,43 @@ impl Frame {
             !self.webdav || (cfg!(target_os = "macos") && self.backend == "macos"),
             "WebDAV mounts require the macOS backend"
         );
+        ensure!(
+            self.argv.len() <= 256
+                && self
+                    .argv
+                    .iter()
+                    .all(|s| s.len() <= 8192 && !s.contains('\0'))
+                && self.argv.iter().map(|s| s.len() + 1).sum::<usize>() <= 65536,
+            "Invalid arguments"
+        );
+        if let Some(input) = &self.stdin {
+            ensure!(input.len() <= 8 << 20, "Input too large");
+            if self.entry.is_none() {
+                ensure!(
+                    self.code.len() <= 96 << 10 && !self.code.contains('\0'),
+                    "Invalid inline script"
+                );
+            }
+        }
+        if let Some(path) = &self.cwd {
+            let path = path.strip_prefix('/').context("Expected absolute cwd")?;
+            tree::relative(path)?;
+            let (mount, rel) = path.split_once('/').unwrap_or((path, ""));
+            let files = self.trees.get(mount).context("Unknown working directory")?;
+            ensure!(
+                rel.is_empty() || self.live.contains(mount) || matches!(files.get(rel), Some(None)),
+                "Expected directory"
+            );
+        }
+        for (cmd, fields) in &self.command_files {
+            ensure!(
+                self.commands.contains(cmd)
+                    && fields.iter().all(|s| s
+                        .bytes()
+                        .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-'))),
+                "Invalid command file options"
+            );
+        }
         if let Some(entry) = &self.entry {
             ensure!(self.code.is_empty(), "File execution requires empty code");
             let path = entry.strip_prefix('/').context("Expected absolute entry")?;
@@ -279,7 +322,7 @@ fn execute(frame: Frame, stop: Arc<AtomicBool>) -> Result<Value> {
     #[cfg(unix)]
     {
         if !frame.commands.is_empty() {
-            bridge::commands(&root, &frame.commands)?;
+            bridge::commands(&root, &frame.commands, &frame.command_files)?;
         }
         for name in &frame.live {
             #[cfg(target_os = "macos")]
@@ -300,11 +343,11 @@ fn execute(frame: Frame, stop: Arc<AtomicBool>) -> Result<Value> {
             )?);
         }
     }
-    let input = if frame.entry.is_some() {
+    let input = if frame.entry.is_some() && frame.stdin.is_none() {
         std::process::Stdio::null()
     } else {
         let mut code = tempfile::tempfile()?;
-        code.write_all(frame.code.as_bytes())?;
+        code.write_all(frame.stdin.as_ref().unwrap_or(&frame.code).as_bytes())?;
         code.rewind()?;
         code.into()
     };

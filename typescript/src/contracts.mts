@@ -75,6 +75,9 @@ export class Command<
   OutputSchema extends z.ZodType = z.ZodType,
 > {
   private readonly parse;
+  readonly positionals: readonly string[];
+  readonly fileInput?: string;
+  readonly fileOutput?: string;
   readonly input: InputSchema;
   readonly output: OutputSchema;
   readonly handler: (
@@ -85,6 +88,9 @@ export class Command<
   constructor(
     readonly name: string,
     options: {
+      positionals?: readonly string[];
+      fileInput?: string;
+      fileOutput?: string;
       input: InputSchema;
       output: OutputSchema;
       handler: (
@@ -110,16 +116,30 @@ export class Command<
     this.input = options.input;
     this.output = options.output;
     this.handler = options.handler;
-    this.parse = commandParser(this.input);
+    if (
+      options.positionals !== undefined &&
+      !Array.isArray(options.positionals)
+    )
+      throw TypeError("Expected positional fields");
+    this.positionals = Object.freeze([...(options.positionals ?? [])]);
+    this.fileInput = options.fileInput;
+    this.fileOutput = options.fileOutput;
+    this.parse = commandParser(
+      this.input,
+      this.positionals,
+      this.fileInput,
+      this.fileOutput,
+    );
   }
 
   /** @internal */
   async dispatch(
     scope: SessionScope,
     args: string[],
+    file?: string,
   ): Promise<Required<CommandResult>> {
     try {
-      return this.execute(scope, this.parse(args));
+      return this.execute(scope, this.parse(args, file));
     } catch {
       return { stdout: "", stderr: "Invalid command input\n", exitCode: 2 };
     }
@@ -177,6 +197,10 @@ export type RunnerFrame = {
   purgeCache?: boolean;
   kind: RuntimeKind;
   entry?: string;
+  argv?: readonly string[];
+  cwd?: string;
+  stdin?: string;
+  commandFiles?: Record<string, [string, string]>;
   /** Explicit guest overrides. Missing means no additional variables. */
   env?: Readonly<Record<string, string>>;
   code: string;

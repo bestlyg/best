@@ -38,7 +38,7 @@ def _decode(value, kind):
     return value
 
 
-def command_parser(name, schema):
+def command_parser(name, schema, positionals, file_input, file_output):
     if schema.get("type") != "object" or "properties" not in schema:
         raise TypeError("Command input must declare named object fields")
     parser = _Parser(
@@ -67,11 +67,42 @@ def command_parser(name, schema):
         else:
             fields[key] = False, kind
 
-    def parse(args):
+    file_fields = [key for key in (file_input, file_output) if key is not None]
+    keys = [*positionals, *file_fields]
+    if (
+        len(set(keys)) != len(keys)
+        or any(
+            key not in fields or fields[key][0] or fields[key][1] == "boolean"
+            for key in keys
+        )
+        or any(fields[k][1] != "string" for k in file_fields)
+    ):
+        raise ValueError("Invalid positional or file field")
+    if positionals:
+        parser.add_argument("_positional", nargs="*")
+
+    def parse(args, file=None):
         # Like node:util.parseArgs, require --key=-1 for negative values.
         if any(re.match(r"^-[0-9.]", arg) or arg == "--" for arg in args):
             raise ValueError("Ambiguous command option")
-        values = vars(parser.parse_args(args))
+        values = vars(
+            parser.parse_intermixed_args(args)
+            if positionals
+            else parser.parse_args(args)
+        )
+        rest = values.pop("_positional", [])
+        if len(rest) > len(positionals):
+            raise ValueError("Too many positional arguments")
+        for key, value in zip(positionals, rest):
+            if key in values:
+                raise ValueError("Duplicate argument")
+            values[key] = [value]
+        if file_input in values:
+            if file is None:
+                raise ValueError("Missing file")
+            values[file_input] = [file]
+        elif file is not None:
+            raise ValueError("Unexpected file")
         result = {}
         for key, items in values.items():
             multiple, kind = fields[key]

@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:SandboxSession -->
 
-类 · `from best_sandbox import SandboxSession` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L441)
+类 · `from best_sandbox import SandboxSession` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L455)
 
 **方法索引**　[`__init__`](#sandboxsession-init) · [`inspect`](#sandboxsession-inspect) · [`listdir`](#sandboxsession-listdir) · [`download`](#sandboxsession-download) · [`read_file`](#sandboxsession-read-file) · [`upload`](#sandboxsession-upload) · [`write_file`](#sandboxsession-write-file) · [`mkdir`](#sandboxsession-mkdir) · [`remove`](#sandboxsession-remove) · [`rename`](#sandboxsession-rename) · [`archive`](#sandboxsession-archive) · [`snapshot`](#sandboxsession-snapshot) · [`restore`](#sandboxsession-restore) · [`call`](#sandboxsession-call) · [`set_resource`](#sandboxsession-set-resource) · [`commit`](#sandboxsession-commit) · [`discard`](#sandboxsession-discard) · [`bind_runtime`](#sandboxsession-bind-runtime) · [`run`](#sandboxsession-run) · [`run_file`](#sandboxsession-run-file) · [`bash`](#sandboxsession-bash) · [`python`](#sandboxsession-python) · [`ts`](#sandboxsession-ts) · [`js`](#sandboxsession-js) · [`cancel`](#sandboxsession-cancel) · [`close`](#sandboxsession-close)
 
@@ -180,6 +180,9 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandboxsession-run-code" data-path="run.code" href="#sandboxsession-run-code"><code>code</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 传给解释器的源码文本。需要返回值时写到标准输出或工作区文件。 |
 | <a class="api-member" id="sandboxsession-run-timeout" data-path="run.timeout" href="#sandboxsession-run-timeout"><code>timeout</code></a><br><code class="api-type">float</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `30` · 调用约定</small> | 脚本开始运行后的时间预算，默认 30 秒，范围大于 0 且不超过 3600。排队时间不计入。 |
 | <a class="api-member" id="sandboxsession-run-max-output-bytes" data-path="run.max_output_bytes" href="#sandboxsession-run-max-output-bytes"><code>max_output_bytes</code></a><br><code class="api-type">int</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `1048576` · 调用约定</small> | 标准输出与标准错误共用的字节上限。默认 1 MiB，最大 32 MiB，内置运行器超限时停止进程并返回退出码 1。 |
+| <a class="api-member" id="sandboxsession-run-argv" data-path="run.argv" href="#sandboxsession-run-argv"><code>argv</code></a><br><code class="api-type">Sequence&#91;str&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `()`</small> | 逐项传给脚本的参数。最多 256 项，每项不超过 8192 字节，合计最多 64 KiB。 |
+| <a class="api-member" id="sandboxsession-run-cwd" data-path="run.cwd" href="#sandboxsession-run-cwd"><code>cwd</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 已授权的挂载内工作目录，使用逻辑绝对路径。默认在挂载根目录执行。 |
+| <a class="api-member" id="sandboxsession-run-stdin" data-path="run.stdin" href="#sandboxsession-run-stdin"><code>stdin</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 单独写入标准输入的 UTF-8 文本，最多 8 MiB。 |
 | <a class="api-member" id="sandboxsession-run-call-id" data-path="run.call_id" href="#sandboxsession-run-call-id"><code>call_id</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None` · 调用约定</small> | 本次脚本的唯一编号，省略时自动生成。即使任务已结束，同一会话也不能重复使用。 |
 | <a class="api-member" id="sandboxsession-run-env" data-path="run.env" href="#sandboxsession-run-env"><code>env</code></a><br><code class="api-type">Mapping&#91;str, str&#93; &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 仅覆盖本次执行、子进程与命令回调的变量。下一次调用仍使用会话默认值。 |
 
@@ -191,6 +194,9 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandboxsession-run-file-path" data-path="run_file.path" href="#sandboxsession-run-file-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 含挂载名的逻辑绝对路径，例如 /workspace/report.txt。不能包含空段、点段或反斜线。 |
 | <a class="api-member" id="sandboxsession-run-file-timeout" data-path="run_file.timeout" href="#sandboxsession-run-file-timeout"><code>timeout</code></a><br><code class="api-type">float</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `30` · 调用约定</small> | 脚本开始运行后的时间预算，默认 30 秒，范围大于 0 且不超过 3600。排队时间不计入。 |
 | <a class="api-member" id="sandboxsession-run-file-max-output-bytes" data-path="run_file.max_output_bytes" href="#sandboxsession-run-file-max-output-bytes"><code>max_output_bytes</code></a><br><code class="api-type">int</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `1048576` · 调用约定</small> | 标准输出与标准错误共用的字节上限。默认 1 MiB，最大 32 MiB，内置运行器超限时停止进程并返回退出码 1。 |
+| <a class="api-member" id="sandboxsession-run-file-argv" data-path="run_file.argv" href="#sandboxsession-run-file-argv"><code>argv</code></a><br><code class="api-type">Sequence&#91;str&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `()`</small> | 逐项传给脚本的参数。最多 256 项，每项不超过 8192 字节，合计最多 64 KiB。 |
+| <a class="api-member" id="sandboxsession-run-file-cwd" data-path="run_file.cwd" href="#sandboxsession-run-file-cwd"><code>cwd</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 已授权的挂载内工作目录，使用逻辑绝对路径。默认在挂载根目录执行。 |
+| <a class="api-member" id="sandboxsession-run-file-stdin" data-path="run_file.stdin" href="#sandboxsession-run-file-stdin"><code>stdin</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 单独写入标准输入的 UTF-8 文本，最多 8 MiB。 |
 | <a class="api-member" id="sandboxsession-run-file-call-id" data-path="run_file.call_id" href="#sandboxsession-run-file-call-id"><code>call_id</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None` · 调用约定</small> | 本次脚本的唯一编号，省略时自动生成。即使任务已结束，同一会话也不能重复使用。 |
 | <a class="api-member" id="sandboxsession-run-file-env" data-path="run_file.env" href="#sandboxsession-run-file-env"><code>env</code></a><br><code class="api-type">Mapping&#91;str, str&#93; &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 仅覆盖本次执行、子进程与命令回调的变量。下一次调用仍使用会话默认值。 |
 
@@ -204,6 +210,9 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandboxsession-bash-kwargs" data-path="bash.&#42;&#42;kwargs" href="#sandboxsession-bash-kwargs"><code>&#42;&#42;kwargs</code></a><br><code class="api-type">int &#124; float &#124; str &#124; None</code><br><small>透传 · 调用约定</small> | 其余关键字与 run 一致。超时默认 30 秒，输出上限默认 1 MiB，调用 ID 默认自动生成。 |
 | <a class="api-member" id="sandboxsession-bash-timeout" data-path="bash.timeout" href="#sandboxsession-bash-timeout"><code>timeout</code></a><br><code class="api-type">float</code><br><small>参数 · 关键字 · 可选 · 默认 `30` · 调用约定 · 转交 [`run`](./sandboxsession#sandboxsession-run)</small> | 脚本开始运行后的时间预算，默认 30 秒，范围大于 0 且不超过 3600。排队时间不计入。 |
 | <a class="api-member" id="sandboxsession-bash-max-output-bytes" data-path="bash.max_output_bytes" href="#sandboxsession-bash-max-output-bytes"><code>max_output_bytes</code></a><br><code class="api-type">int</code><br><small>参数 · 关键字 · 可选 · 默认 `1048576` · 调用约定 · 转交 [`run`](./sandboxsession#sandboxsession-run)</small> | 标准输出与标准错误共用的字节上限。默认 1 MiB，最大 32 MiB，内置运行器超限时停止进程并返回退出码 1。 |
+| <a class="api-member" id="sandboxsession-bash-argv" data-path="bash.argv" href="#sandboxsession-bash-argv"><code>argv</code></a><br><code class="api-type">Sequence&#91;str&#93;</code><br><small>参数 · 关键字 · 可选 · 默认 `()` · 转交 [`run`](./sandboxsession#sandboxsession-run)</small> | 逐项传给脚本的参数。最多 256 项，每项不超过 8192 字节，合计最多 64 KiB。 |
+| <a class="api-member" id="sandboxsession-bash-cwd" data-path="bash.cwd" href="#sandboxsession-bash-cwd"><code>cwd</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 关键字 · 可选 · 默认 `None` · 转交 [`run`](./sandboxsession#sandboxsession-run)</small> | 已授权的挂载内工作目录，使用逻辑绝对路径。默认在挂载根目录执行。 |
+| <a class="api-member" id="sandboxsession-bash-stdin" data-path="bash.stdin" href="#sandboxsession-bash-stdin"><code>stdin</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 关键字 · 可选 · 默认 `None` · 转交 [`run`](./sandboxsession#sandboxsession-run)</small> | 单独写入标准输入的 UTF-8 文本，最多 8 MiB。 |
 | <a class="api-member" id="sandboxsession-bash-call-id" data-path="bash.call_id" href="#sandboxsession-bash-call-id"><code>call_id</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 关键字 · 可选 · 默认 `None` · 调用约定 · 转交 [`run`](./sandboxsession#sandboxsession-run)</small> | 本次脚本的唯一编号，省略时自动生成。即使任务已结束，同一会话也不能重复使用。 |
 
 ## `python`
@@ -216,6 +225,9 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandboxsession-python-kwargs" data-path="python.&#42;&#42;kwargs" href="#sandboxsession-python-kwargs"><code>&#42;&#42;kwargs</code></a><br><code class="api-type">int &#124; float &#124; str &#124; None</code><br><small>透传 · 调用约定</small> | 其余关键字与 run 一致。超时默认 30 秒，输出上限默认 1 MiB，调用 ID 默认自动生成。 |
 | <a class="api-member" id="sandboxsession-python-timeout" data-path="python.timeout" href="#sandboxsession-python-timeout"><code>timeout</code></a><br><code class="api-type">float</code><br><small>参数 · 关键字 · 可选 · 默认 `30` · 调用约定 · 转交 [`run`](./sandboxsession#sandboxsession-run)</small> | 脚本开始运行后的时间预算，默认 30 秒，范围大于 0 且不超过 3600。排队时间不计入。 |
 | <a class="api-member" id="sandboxsession-python-max-output-bytes" data-path="python.max_output_bytes" href="#sandboxsession-python-max-output-bytes"><code>max_output_bytes</code></a><br><code class="api-type">int</code><br><small>参数 · 关键字 · 可选 · 默认 `1048576` · 调用约定 · 转交 [`run`](./sandboxsession#sandboxsession-run)</small> | 标准输出与标准错误共用的字节上限。默认 1 MiB，最大 32 MiB，内置运行器超限时停止进程并返回退出码 1。 |
+| <a class="api-member" id="sandboxsession-python-argv" data-path="python.argv" href="#sandboxsession-python-argv"><code>argv</code></a><br><code class="api-type">Sequence&#91;str&#93;</code><br><small>参数 · 关键字 · 可选 · 默认 `()` · 转交 [`run`](./sandboxsession#sandboxsession-run)</small> | 逐项传给脚本的参数。最多 256 项，每项不超过 8192 字节，合计最多 64 KiB。 |
+| <a class="api-member" id="sandboxsession-python-cwd" data-path="python.cwd" href="#sandboxsession-python-cwd"><code>cwd</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 关键字 · 可选 · 默认 `None` · 转交 [`run`](./sandboxsession#sandboxsession-run)</small> | 已授权的挂载内工作目录，使用逻辑绝对路径。默认在挂载根目录执行。 |
+| <a class="api-member" id="sandboxsession-python-stdin" data-path="python.stdin" href="#sandboxsession-python-stdin"><code>stdin</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 关键字 · 可选 · 默认 `None` · 转交 [`run`](./sandboxsession#sandboxsession-run)</small> | 单独写入标准输入的 UTF-8 文本，最多 8 MiB。 |
 | <a class="api-member" id="sandboxsession-python-call-id" data-path="python.call_id" href="#sandboxsession-python-call-id"><code>call_id</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 关键字 · 可选 · 默认 `None` · 调用约定 · 转交 [`run`](./sandboxsession#sandboxsession-run)</small> | 本次脚本的唯一编号，省略时自动生成。即使任务已结束，同一会话也不能重复使用。 |
 
 ## `ts`
@@ -228,6 +240,9 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandboxsession-ts-kwargs" data-path="ts.&#42;&#42;kwargs" href="#sandboxsession-ts-kwargs"><code>&#42;&#42;kwargs</code></a><br><code class="api-type">int &#124; float &#124; str &#124; None</code><br><small>透传 · 调用约定</small> | 其余关键字与 run 一致。超时默认 30 秒，输出上限默认 1 MiB，调用 ID 默认自动生成。 |
 | <a class="api-member" id="sandboxsession-ts-timeout" data-path="ts.timeout" href="#sandboxsession-ts-timeout"><code>timeout</code></a><br><code class="api-type">float</code><br><small>参数 · 关键字 · 可选 · 默认 `30` · 调用约定 · 转交 [`run`](./sandboxsession#sandboxsession-run)</small> | 脚本开始运行后的时间预算，默认 30 秒，范围大于 0 且不超过 3600。排队时间不计入。 |
 | <a class="api-member" id="sandboxsession-ts-max-output-bytes" data-path="ts.max_output_bytes" href="#sandboxsession-ts-max-output-bytes"><code>max_output_bytes</code></a><br><code class="api-type">int</code><br><small>参数 · 关键字 · 可选 · 默认 `1048576` · 调用约定 · 转交 [`run`](./sandboxsession#sandboxsession-run)</small> | 标准输出与标准错误共用的字节上限。默认 1 MiB，最大 32 MiB，内置运行器超限时停止进程并返回退出码 1。 |
+| <a class="api-member" id="sandboxsession-ts-argv" data-path="ts.argv" href="#sandboxsession-ts-argv"><code>argv</code></a><br><code class="api-type">Sequence&#91;str&#93;</code><br><small>参数 · 关键字 · 可选 · 默认 `()` · 转交 [`run`](./sandboxsession#sandboxsession-run)</small> | 逐项传给脚本的参数。最多 256 项，每项不超过 8192 字节，合计最多 64 KiB。 |
+| <a class="api-member" id="sandboxsession-ts-cwd" data-path="ts.cwd" href="#sandboxsession-ts-cwd"><code>cwd</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 关键字 · 可选 · 默认 `None` · 转交 [`run`](./sandboxsession#sandboxsession-run)</small> | 已授权的挂载内工作目录，使用逻辑绝对路径。默认在挂载根目录执行。 |
+| <a class="api-member" id="sandboxsession-ts-stdin" data-path="ts.stdin" href="#sandboxsession-ts-stdin"><code>stdin</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 关键字 · 可选 · 默认 `None` · 转交 [`run`](./sandboxsession#sandboxsession-run)</small> | 单独写入标准输入的 UTF-8 文本，最多 8 MiB。 |
 | <a class="api-member" id="sandboxsession-ts-call-id" data-path="ts.call_id" href="#sandboxsession-ts-call-id"><code>call_id</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 关键字 · 可选 · 默认 `None` · 调用约定 · 转交 [`run`](./sandboxsession#sandboxsession-run)</small> | 本次脚本的唯一编号，省略时自动生成。即使任务已结束，同一会话也不能重复使用。 |
 
 ## `js`
@@ -240,6 +255,9 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandboxsession-js-kwargs" data-path="js.&#42;&#42;kwargs" href="#sandboxsession-js-kwargs"><code>&#42;&#42;kwargs</code></a><br><code class="api-type">int &#124; float &#124; str &#124; None</code><br><small>透传 · 调用约定</small> | 其余关键字与 run 一致。超时默认 30 秒，输出上限默认 1 MiB，调用 ID 默认自动生成。 |
 | <a class="api-member" id="sandboxsession-js-timeout" data-path="js.timeout" href="#sandboxsession-js-timeout"><code>timeout</code></a><br><code class="api-type">float</code><br><small>参数 · 关键字 · 可选 · 默认 `30` · 调用约定 · 转交 [`run`](./sandboxsession#sandboxsession-run)</small> | 脚本开始运行后的时间预算，默认 30 秒，范围大于 0 且不超过 3600。排队时间不计入。 |
 | <a class="api-member" id="sandboxsession-js-max-output-bytes" data-path="js.max_output_bytes" href="#sandboxsession-js-max-output-bytes"><code>max_output_bytes</code></a><br><code class="api-type">int</code><br><small>参数 · 关键字 · 可选 · 默认 `1048576` · 调用约定 · 转交 [`run`](./sandboxsession#sandboxsession-run)</small> | 标准输出与标准错误共用的字节上限。默认 1 MiB，最大 32 MiB，内置运行器超限时停止进程并返回退出码 1。 |
+| <a class="api-member" id="sandboxsession-js-argv" data-path="js.argv" href="#sandboxsession-js-argv"><code>argv</code></a><br><code class="api-type">Sequence&#91;str&#93;</code><br><small>参数 · 关键字 · 可选 · 默认 `()` · 转交 [`run`](./sandboxsession#sandboxsession-run)</small> | 逐项传给脚本的参数。最多 256 项，每项不超过 8192 字节，合计最多 64 KiB。 |
+| <a class="api-member" id="sandboxsession-js-cwd" data-path="js.cwd" href="#sandboxsession-js-cwd"><code>cwd</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 关键字 · 可选 · 默认 `None` · 转交 [`run`](./sandboxsession#sandboxsession-run)</small> | 已授权的挂载内工作目录，使用逻辑绝对路径。默认在挂载根目录执行。 |
+| <a class="api-member" id="sandboxsession-js-stdin" data-path="js.stdin" href="#sandboxsession-js-stdin"><code>stdin</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 关键字 · 可选 · 默认 `None` · 转交 [`run`](./sandboxsession#sandboxsession-run)</small> | 单独写入标准输入的 UTF-8 文本，最多 8 MiB。 |
 | <a class="api-member" id="sandboxsession-js-call-id" data-path="js.call_id" href="#sandboxsession-js-call-id"><code>call_id</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 关键字 · 可选 · 默认 `None` · 调用约定 · 转交 [`run`](./sandboxsession#sandboxsession-run)</small> | 本次脚本的唯一编号，省略时自动生成。即使任务已结束，同一会话也不能重复使用。 |
 
 ## `cancel`
@@ -350,6 +368,9 @@ class SandboxSession:
         *,
         timeout=30,
         max_output_bytes=1048576,
+        argv: Sequence[str] = (),
+        cwd: str | None = None,
+        stdin: str | None = None,
         call_id=None,
         env: Mapping[str, str] | None = None,
     ) -> SandboxResult:
@@ -362,6 +383,9 @@ class SandboxSession:
         *,
         timeout=30,
         max_output_bytes=1048576,
+        argv: Sequence[str] = (),
+        cwd: str | None = None,
+        stdin: str | None = None,
         call_id=None,
         env: Mapping[str, str] | None = None,
     ) -> SandboxResult:

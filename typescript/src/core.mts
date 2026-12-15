@@ -95,6 +95,9 @@ export type RuntimeExecutor = (
 ) => Promise<SandboxResult>;
 
 type SandboxRunOptions = {
+  argv?: readonly string[];
+  cwd?: string;
+  stdin?: string;
   /** Override session variables only for this call and its command callbacks. */
   env?: Readonly<Record<string, string>>;
   timeout?: number;
@@ -239,6 +242,7 @@ export class Sandbox<T extends SandboxServices = SandboxServices> {
 export class SandboxSession<T extends SandboxServices = SandboxServices> {
   readonly runtimes: readonly RuntimeKind[];
   private handle?: BackendExecution;
+  private chunk?: { offset: number; data: Buffer };
   private resources = new Set<string>();
   private http = new Map<string, HttpVolume>();
   private token?: string;
@@ -377,6 +381,14 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
     scope: SessionScope,
     cache?: Map<string, Uint8Array>,
   ): Promise<unknown> {
+    if (f.op === "commandChunk") {
+      if (!this.chunk || f.offset !== this.chunk.offset)
+        throw Error("Unexpected block");
+      const { offset, data } = this.chunk,
+        end = Math.min(offset + (256 << 10), data.length);
+      this.chunk = end < data.length ? { offset: end, data } : undefined;
+      return data.subarray(offset, end).toString("base64");
+    }
     if (f.op === "command") {
       const command = this.handlers.get(f.name);
       if (
@@ -386,7 +398,25 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
         !f.args.every((s: unknown) => typeof s === "string" && s.length <= 8192)
       )
         throw Error("Invalid command");
-      return command.dispatch(scope, f.args);
+      let file: string | undefined;
+      if (f.file !== undefined) {
+        const buf = Buffer.from(f.file, "base64");
+        if (buf.length > 2 << 20) throw Error("File exceeds limit");
+        file = new TextDecoder("utf-8", { fatal: true }).decode(buf);
+      }
+      const r = await command.dispatch(scope, f.args, file);
+      const data = Buffer.from(r.stdout);
+      if (data.length > 8 << 20)
+        return {
+          exitCode: 1,
+          stderr: "Command output too large\n",
+          stdout: "",
+        };
+      if (data.length > 256 << 10) {
+        this.chunk = { offset: 0, data };
+        return { bytes: data.length, exitCode: r.exitCode, stderr: r.stderr };
+      }
+      return r;
     }
     if (f.op !== "volume") throw Error("Invalid runtime frame");
     const path = (f.path as string).replace(/\/$/, ""),
@@ -518,6 +548,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
     maxOutput: number,
     scope: SessionScope,
     signal: AbortSignal,
+    args: Pick<SandboxRunOptions, "argv" | "cwd" | "stdin">,
     entry?: string,
   ) {
     if (this.pending) throw Error("Commit or discard pending changes first");
@@ -561,6 +592,10 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
       }
     }
     signal.throwIfAborted();
+    if (args.cwd !== undefined) {
+      this.vfs.resolve(args.cwd, "listDir");
+      await this.listDir(args.cwd);
+    }
     if (entry !== undefined) {
       const [root, rel] = parts(entry);
       if (this.live.has(root)) {
@@ -585,6 +620,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
     } = await h.run(
       {
         protocol: 6,
+        ...args,
         ...(this.token ? { workspaceCache: this.token } : {}),
         collectOnFailure: this.workspaceCommit !== "success",
         kind,
@@ -594,6 +630,14 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
         timeout,
         maxOutput,
         commands: [...this.handlers.keys()],
+        commandFiles: Object.fromEntries(
+          [...this.handlers]
+            .filter(([, c]) => c.fileInput || c.fileOutput)
+            .map(([k, c]) => [
+              k,
+              [c.fileInput ?? "", c.fileOutput ?? ""] as [string, string],
+            ]),
+        ),
         trees,
         live: [...this.live].map((k) => k.slice(1)),
         writable,
@@ -700,6 +744,29 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
       maxOutputBytes = 1048576,
     } = opts;
     validateSandboxId(callId);
+    const { argv = [], cwd, stdin } = opts;
+    if (
+      !Array.isArray(argv) ||
+      argv.length > 256 ||
+      argv.some(
+        (a) =>
+          typeof a !== "string" ||
+          a.includes("\0") ||
+          Buffer.byteLength(a) > 8192,
+      ) ||
+      argv.reduce((n, a) => n + 1 + Buffer.byteLength(a), 0) > 65536
+    )
+      throw Error("Invalid arguments");
+    if (
+      stdin !== undefined &&
+      (typeof stdin !== "string" || Buffer.byteLength(stdin) > 8 << 20)
+    )
+      throw Error("Invalid stdin");
+    const args = {
+      argv: [...argv],
+      ...(cwd === undefined ? {} : { cwd }),
+      ...(stdin === undefined ? {} : { stdin }),
+    };
     const scope =
       opts.env === undefined
         ? this.scope
@@ -739,6 +806,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
           maxOutputBytes,
           scope,
           signal,
+          args,
           entry,
         );
         status = r.timedOut ? "timed_out" : r.exitCode ? "failed" : "succeeded";
@@ -758,6 +826,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
         throw e;
       } finally {
         this.http.clear();
+        this.chunk = undefined;
         this.states.set(callId, status);
         this.jobs.delete(callId);
         this.emit({

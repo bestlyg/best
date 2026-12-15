@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:RuntimeExecutor -->
 
-类 · `from best_sandbox import RuntimeExecutor` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L263)
+类 · `from best_sandbox import RuntimeExecutor` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L277)
 
 ## `__call__`
 

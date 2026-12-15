@@ -127,7 +127,7 @@ console.log(result.stdout.trim())
 | `.ts`、`.mts`、`.cts` | `ts` | 使用 Node 原生类型擦除，建议 ES 模块使用 `.mts` |
 | `.js`、`.mjs`、`.cjs` | `js` | 需显式启用 `js`。文件按 Node 的模块解析规则加载 |
 
-工作目录仍是挂载根目录。打开数据文件时写 `workspace/data.csv`，导入同目录模块时按脚本语言使用相对导入。文件入口也可以位于只读的 `/src`，这时把结果写入 `workspace/`。要复用整个项目，参见[虚拟文件系统](../volumes/vfs)与[工作区快照](./archive)。
+默认工作目录是挂载根目录。打开数据文件时写 `workspace/data.csv`，导入同目录模块时按脚本语言使用相对导入。文件入口也可以位于只读的 `/src`，这时把结果写入 `workspace/`。要复用整个项目，参见[虚拟文件系统](../volumes/vfs)与[工作区快照](./archive)。
 
 未知后缀、未开启的运行时、未授权的路径都会被拒绝。同步卷中的入口在轮到本次执行时从当前视图取得，前一条脚本成功生成的文件可以直接运行。
 
@@ -149,6 +149,9 @@ const result = await s.bash("echo 42", {
 
 | 参数 | 直接使用 Session | [绑定给工具的执行函数](../harness) |
 |---|---|---|
+| `argv` | 字符串列表，逐项作为字面参数，最多 256 项，每项 8192 字节，合计 64 KiB | 在宿主闭包中绑定 |
+| `cwd` | 已存在的挂载目录，如 `/workspace/out` | 在宿主闭包中绑定 |
+| `stdin` | 最多 8 MiB 的 UTF-8 文本 | 在宿主闭包中绑定 |
 | [`env`](./environment) | 仅覆盖本次调用，值为字符串 | 由宿主在 Sandbox 或会话中注入，模型不提供此参数 |
 | `timeout` | 默认 30 秒，大于 0 且不超过 3600 秒 | 默认 30 秒，由宿主设置 |
 | `max_output_bytes` / `maxOutputBytes` | 默认 1 MiB，大于 0 且不超过 32 MiB | 默认 65,536 字节 |
@@ -239,3 +242,22 @@ const result = await s.run("js", 'import "./workspace/show.mjs"', {
 | `require is not defined` | 用 ES 模块的 `import` 加载依赖 |
 | `document is not defined` | Node.js 没有浏览器 DOM，需要选择带相应依赖的环境 |
 | 模块找不到 | 检查卷内路径和扩展名。Node.js 禁用全局模块搜索路径，宿主项目的 `node_modules` 不会自动挂载 |
+
+## 脚本参数、输入和当前目录
+
+假设 `/workspace/jobs/main.py` 和 `/workspace/jobs/main.mts` 已经存在，脚本可以在 `/workspace` 中创建相对路径文件，仍能导入 `jobs` 下的同目录模块。
+
+::: code-group
+```python [Python]
+result = await s.run_file("/workspace/jobs/main.py",
+                          argv=["--name", "sales Q1"],
+                          cwd="/workspace", stdin='{"year":2026}\n')
+```
+```ts [TypeScript]
+const result = await s.runFile("/workspace/jobs/main.mts", {
+  argv: ["--name", "sales Q1"], cwd: "/workspace", stdin: '{"year":2026}\n',
+})
+```
+:::
+
+参数经进程接口逐项传递，无需 shell 转义。工作目录不能指向挂载以外的位置。内联执行同时提供 `stdin` 时，解释器从命令行接收源码，源码最多 96 KiB。系统可能另有命令行长度限制。超过限制或不希望源码出现在进程参数中时，请使用文件入口。

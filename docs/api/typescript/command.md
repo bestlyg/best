@@ -20,6 +20,9 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="command-inputschema" data-path="InputSchema" href="#command-inputschema"><code>InputSchema</code></a><br><code class="api-type">z.ZodType</code><br><small>泛型约束 · 默认 `z.ZodType<any>`</small> | Zod 输入模式类型。处理器参数取其解析后的类型 `z.output<InputSchema>`。 |
 | <a class="api-member" id="command-outputschema" data-path="OutputSchema" href="#command-outputschema"><code>OutputSchema</code></a><br><code class="api-type">z.ZodType</code><br><small>泛型约束 · 默认 `z.ZodType`</small> | Zod 输出模式类型。处理器返回值须符合转换前的 `z.input<OutputSchema>`。 |
 | <a class="api-member" id="command-name" data-path="name" href="#command-name"><code>name</code></a><br><code class="api-type">string</code><br><small>只读 · 属性</small> | 脚本使用的可执行名称。小写字母开头，后续允许小写字母、数字、短横线和下划线，最长 64 字符，不能使用保留名。 |
+| <a class="api-member" id="command-positionals" data-path="positionals" href="#command-positionals"><code>positionals</code></a><br><code class="api-type">readonly string&#91;&#93;</code><br><small>只读 · 属性</small> | 按顺序接收位置参数的字段名。只允许非数组、非布尔的独立字段，不可与同名选项重复。 |
+| <a class="api-member" id="command-fileinput" data-path="fileInput" href="#command-fileinput"><code>fileInput</code></a><br><code class="api-type">string</code><br><small>只读 · 属性 · 可选</small> | 表示输入文件的字符串选项名。执行端读取最多 2 MiB 的 UTF-8 文件，用内容填充该模型字段。 |
+| <a class="api-member" id="command-fileoutput" data-path="fileOutput" href="#command-fileoutput"><code>fileOutput</code></a><br><code class="api-type">string</code><br><small>只读 · 属性 · 可选</small> | 表示输出文件的字符串选项名。命令成功时由执行端原子替换文件，最多写入 8 MiB。 |
 | <a class="api-member" id="command-input" data-path="input" href="#command-input"><code>input</code></a><br><code class="api-type">InputSchema</code><br><small>只读 · 属性</small> | 输入模型。顶层对象的字段决定命名选项、布尔开关和可重复的数组选项。解析后执行模型校验。 |
 | <a class="api-member" id="command-output" data-path="output" href="#command-output"><code>output</code></a><br><code class="api-type">OutputSchema</code><br><small>只读 · 属性</small> | 输出模型。处理器完成后执行校验和转换。字符串原样输出，其他可序列化的值按单行 JSON 输出。 |
 | <a class="api-member" id="command-handler" data-path="handler" href="#command-handler"><code>handler</code></a><br><code class="api-type">(scope: <a href="./sessionscope.html">SessionScope</a>, input: z.output&lt;InputSchema&gt;) =&gt; z.input&lt;OutputSchema&gt; &#124; Promise&lt;z.input&lt;OutputSchema&gt;&gt;</code><br><small>只读 · 属性</small> | 宿主处理器。接收本次调用的作用域和校验后的输入，可同步或异步返回。 |
@@ -34,6 +37,9 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="command-constructor" data-path="constructor" href="#command-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./command.html">Command</a></code><br><small>构造</small> | 从输入模式生成命令行选项并保存处理器。用 create 或 spawn 注册实例。 |
 | <a class="api-member" id="command-constructor-name" data-path="constructor.name" href="#command-constructor-name"><code>name</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 脚本使用的可执行名称。小写字母开头，后续允许小写字母、数字、短横线和下划线，最长 64 字符，不能使用保留名。 |
 | <a class="api-member" id="command-constructor-options" data-path="constructor.options" href="#command-constructor-options"><code>options</code></a><br><code class="api-type">object</code><br><small>参数 · 必填</small> | 必填的命令定义，同时提供两个 Zod 模式和一个宿主处理器。 |
+| <a class="api-member" id="command-constructor-options-positionals" data-path="constructor.options.positionals" href="#command-constructor-options-positionals"><code>options.<wbr>positionals</code></a><br><code class="api-type">readonly string&#91;&#93;</code><br><small>字段 · 可选</small> | 按顺序接收位置参数的字段名。只允许非数组、非布尔的独立字段，不可与同名选项重复。 |
+| <a class="api-member" id="command-constructor-options-fileinput" data-path="constructor.options.fileInput" href="#command-constructor-options-fileinput"><code>options.<wbr>fileInput</code></a><br><code class="api-type">string</code><br><small>字段 · 可选</small> | 表示输入文件的字符串选项名。执行端读取最多 2 MiB 的 UTF-8 文件，用内容填充该模型字段。 |
+| <a class="api-member" id="command-constructor-options-fileoutput" data-path="constructor.options.fileOutput" href="#command-constructor-options-fileoutput"><code>options.<wbr>fileOutput</code></a><br><code class="api-type">string</code><br><small>字段 · 可选</small> | 表示输出文件的字符串选项名。命令成功时由执行端原子替换文件，最多写入 8 MiB。 |
 | <a class="api-member" id="command-constructor-options-input" data-path="constructor.options.input" href="#command-constructor-options-input"><code>options.<wbr>input</code></a><br><code class="api-type">InputSchema</code><br><small>字段 · 必填</small> | 输入模型。顶层对象的字段决定命名选项、布尔开关和可重复的数组选项。解析后执行模型校验。 |
 | <a class="api-member" id="command-constructor-options-output" data-path="constructor.options.output" href="#command-constructor-options-output"><code>options.<wbr>output</code></a><br><code class="api-type">OutputSchema</code><br><small>字段 · 必填</small> | 输出模型。处理器完成后执行校验和转换。字符串原样输出，其他可序列化的值按单行 JSON 输出。 |
 | <a class="api-member" id="command-constructor-options-handler" data-path="constructor.options.handler" href="#command-constructor-options-handler"><code>options.<wbr>handler</code></a><br><code class="api-type">(scope: <a href="./sessionscope.html">SessionScope</a>, input: z.output&lt;InputSchema&gt;) =&gt; z.input&lt;OutputSchema&gt; &#124; Promise&lt;z.input&lt;OutputSchema&gt;&gt;</code><br><small>字段 · 必填</small> | 宿主处理器。接收本次调用的作用域和校验后的输入，可同步或异步返回。 |
@@ -58,6 +64,9 @@ export declare class Command<
   OutputSchema extends z.ZodType = z.ZodType,
 > {
   readonly name: string;
+  readonly positionals: readonly string[];
+  readonly fileInput?: string;
+  readonly fileOutput?: string;
   readonly input: InputSchema;
   readonly output: OutputSchema;
   readonly handler: (
@@ -67,6 +76,9 @@ export declare class Command<
   constructor(
     name: string,
     options: {
+      positionals?: readonly string[];
+      fileInput?: string;
+      fileOutput?: string;
       input: InputSchema;
       output: OutputSchema;
       handler: (

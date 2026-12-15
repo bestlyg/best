@@ -178,6 +178,9 @@ class Command(Generic[_Input, _Output]):
     input: type[_Input]
     output: type[_Output]
     handler: Callable[[SessionScope, _Input], _Output | Awaitable[_Output]]
+    positionals: Sequence[str] = ()
+    file_input: str | None = None
+    file_output: str | None = None
     _parse: Callable = field(init=False, repr=False, compare=False)
 
     def __post_init__(self):
@@ -196,13 +199,24 @@ class Command(Generic[_Input, _Output]):
             for model in (self.input, self.output)
         ):
             raise TypeError("Expected Pydantic input and output model classes")
+        if isinstance(self.positionals, (str, bytes)):
+            raise TypeError("Expected positional fields")
+        object.__setattr__(self, "positionals", tuple(self.positionals))
         object.__setattr__(
-            self, "_parse", _command_parser(self.name, self.input.model_json_schema())
+            self,
+            "_parse",
+            _command_parser(
+                self.name,
+                self.input.model_json_schema(),
+                self.positionals,
+                self.file_input,
+                self.file_output,
+            ),
         )
 
-    async def _dispatch(self, scope, args):
+    async def _dispatch(self, scope, args, file=None):
         try:
-            data = self._parse(args)
+            data = self._parse(args, file)
         except (ValueError, RecursionError):
             return CommandResult(stderr="Invalid command input\n", exit_code=2)
         return await self.invoke(scope, data)
@@ -448,6 +462,8 @@ class SandboxSession:
         self._jobs = {}
         self._states = {}
         self._handle = None
+        self._http = {}
+        self._chunk = None
         self._resources = set()
         self._pending = None
         self._token = _id() if owner._mode == "incremental" else None
@@ -562,6 +578,14 @@ class SandboxSession:
 
     async def _dispatch(self, frame, scope, cache=None):
         """Resolve runtime callbacks against the current session only."""
+        if frame.get("op") == "commandChunk":
+            offset = frame["offset"]
+            if not self._chunk or offset != self._chunk[0]:
+                raise ValueError("Unexpected block")
+            data = self._chunk[1]
+            end = min(offset + (256 << 10), len(data))
+            self._chunk = (end, data) if end < len(data) else None
+            return base64.b64encode(data[offset:end]).decode()
         if frame.get("op") == "command":
             name = frame["name"]
             args = frame.get("args")
@@ -572,7 +596,23 @@ class SandboxSession:
                 or not all(isinstance(a, str) and len(a) <= 8192 for a in args)
             ):
                 raise PermissionError("Invalid command")
-            r = await self.commands[name]._dispatch(scope, args)
+            file = None
+            if "file" in frame:
+                data = base64.b64decode(frame["file"], validate=True)
+                if len(data) > 2 << 20:
+                    raise ValueError("File exceeds limit")
+                file = data.decode()
+            r = await self.commands[name]._dispatch(scope, args, file)
+            body = r.stdout.encode()
+            if len(body) > 8 << 20:
+                return {
+                    "stdout": "",
+                    "stderr": "Command output too large\n",
+                    "exitCode": 1,
+                }
+            if len(body) > 256 << 10:
+                self._chunk = (0, body)
+                return {"bytes": len(body), "stderr": r.stderr, "exitCode": r.exit_code}
             return {"stdout": r.stdout, "stderr": r.stderr, "exitCode": r.exit_code}
         if frame.get("op") != "volume":
             raise ValueError("Invalid frame")
@@ -694,13 +734,14 @@ class SandboxSession:
 
         await self._workspace_job(drop)
 
-    async def _execute(self, kind, code, timeout, max_output_bytes, scope, entry):
+    async def _execute(
+        self, kind, code, timeout, max_output_bytes, scope, entry, argv, cwd, stdin
+    ):
         """Keep private workspaces staged. Serve eligible service volumes on demand."""
         if self._pending is not None:
             raise RuntimeError("Commit or discard pending changes first")
         transfer = Transfer(self.vfs) if self._token else None
         backend = self.owner.backend
-        self._http = {}
         self._live = set()
         read_only_live = backend.volume_mode in ("webdav", "projfs")
         cache = {} if read_only_live else None
@@ -736,6 +777,9 @@ class SandboxSession:
                     k, transfer if name == "workspace" else None
                 )
                 trees[name] = dict(original[name][0])
+        if cwd is not None:
+            self.vfs._resolve(cwd, "listdir")
+            await self.listdir(cwd)
         if entry is not None:
             root, rel = _file(entry)
             if "/" + root in self._live:
@@ -760,10 +804,18 @@ class SandboxSession:
                 **({"entry": entry} if entry is not None else {}),
                 "env": dict(scope.env),
                 "kind": kind,
+                "argv": list(argv),
+                **({"cwd": cwd} if cwd is not None else {}),
+                **({"stdin": stdin} if stdin is not None else {}),
                 "code": code,
                 "timeout": timeout,
                 "maxOutput": max_output_bytes,
                 "commands": list(self.commands),
+                "commandFiles": {
+                    k: [c.file_input or "", c.file_output or ""]
+                    for k, c in self.commands.items()
+                    if c.file_input or c.file_output
+                },
                 "trees": trees,
                 "live": [k[1:] for k in self._live],
                 "writable": writable,
@@ -862,12 +914,15 @@ class SandboxSession:
         *,
         timeout=30,
         max_output_bytes=1048576,
+        argv: Sequence[str] = (),
+        cwd: str | None = None,
+        stdin: str | None = None,
         call_id=None,
         env: Mapping[str, str] | None = None,
     ) -> SandboxResult:
         """Serialize commands per session. The execution timeout excludes time spent waiting in the queue."""
         return await self._enqueue(
-            kind, code, None, timeout, max_output_bytes, call_id, env
+            kind, code, None, timeout, max_output_bytes, call_id, env, argv, cwd, stdin
         )
 
     async def run_file(
@@ -876,6 +931,9 @@ class SandboxSession:
         *,
         timeout=30,
         max_output_bytes=1048576,
+        argv: Sequence[str] = (),
+        cwd: str | None = None,
+        stdin: str | None = None,
         call_id=None,
         env: Mapping[str, str] | None = None,
     ) -> SandboxResult:
@@ -895,11 +953,21 @@ class SandboxSession:
         if kind is None:
             raise ValueError("Unsupported script extension")
         return await self._enqueue(
-            kind, "", path, timeout, max_output_bytes, call_id, env
+            kind, "", path, timeout, max_output_bytes, call_id, env, argv, cwd, stdin
         )
 
     async def _enqueue(
-        self, kind, code, entry, timeout, max_output_bytes, call_id, env
+        self,
+        kind,
+        code,
+        entry,
+        timeout,
+        max_output_bytes,
+        call_id,
+        env,
+        argv,
+        cwd,
+        stdin,
     ):
         self._ensure()
         if kind not in self.runtimes:
@@ -909,6 +977,22 @@ class SandboxSession:
             if env is None
             else replace(self.scope, env=_environment(self.scope.env, env))
         )
+        if (
+            isinstance(argv, (str, bytes))
+            or not isinstance(argv, Sequence)
+            or len(argv) > 256
+            or not all(
+                isinstance(a, str) and "\0" not in a and len(a.encode()) <= 8192
+                for a in argv
+            )
+            or sum(len(a.encode()) + 1 for a in argv) > 65536
+        ):
+            raise ValueError("Invalid arguments")
+        argv = tuple(argv)
+        if stdin is not None and (
+            not isinstance(stdin, str) or len(stdin.encode()) > 8 << 20
+        ):
+            raise ValueError("Invalid stdin")
         key = _id() if call_id is None else _valid(call_id)
         if (
             key in self._states
@@ -927,10 +1011,19 @@ class SandboxSession:
                 ):
                     try:
                         return await self._execute(
-                            kind, code, timeout, max_output_bytes, scope, entry
+                            kind,
+                            code,
+                            timeout,
+                            max_output_bytes,
+                            scope,
+                            entry,
+                            argv,
+                            cwd,
+                            stdin,
                         )
                     finally:
                         self._http.clear()
+                        self._chunk = None
 
         started = time.monotonic()
         self._jobs[key] = asyncio.create_task(run())

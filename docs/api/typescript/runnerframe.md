@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:RunnerFrame -->
 
-类型 · `import type { RunnerFrame } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L173)
+类型 · `import type { RunnerFrame } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L193)
 
 ## 成员与类型
 
@@ -23,6 +23,10 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="runnerframe-purgecache" data-path="purgeCache" href="#runnerframe-purgecache"><code>purgeCache</code></a><br><code class="api-type">boolean</code><br><small>字段 · 可选</small> | 仅清理该会话的增量缓存，不启动脚本。 |
 | <a class="api-member" id="runnerframe-kind" data-path="kind" href="#runnerframe-kind"><code>kind</code></a><br><code class="api-type"><a href="./runtimekind.html">RuntimeKind</a></code><br><small>字段 · 必填</small> | 选择 bash、python、js 或 ts。按文件执行时必须与文件后缀匹配。 |
 | <a class="api-member" id="runnerframe-entry" data-path="entry" href="#runnerframe-entry"><code>entry</code></a><br><code class="api-type">string</code><br><small>字段 · 按文件执行时必填</small> | 按文件执行时指定脚本的逻辑绝对路径，必须在授权的挂载中可读。内联执行时省略。 |
+| <a class="api-member" id="runnerframe-argv" data-path="argv" href="#runnerframe-argv"><code>argv</code></a><br><code class="api-type">readonly string&#91;&#93;</code><br><small>字段 · 可选</small> | 逐项传给脚本的参数。最多 256 项，每项不超过 8192 字节，合计最多 64 KiB。 |
+| <a class="api-member" id="runnerframe-cwd" data-path="cwd" href="#runnerframe-cwd"><code>cwd</code></a><br><code class="api-type">string</code><br><small>字段 · 可选</small> | 已授权的挂载内工作目录，使用逻辑绝对路径。默认在挂载根目录执行。 |
+| <a class="api-member" id="runnerframe-stdin" data-path="stdin" href="#runnerframe-stdin"><code>stdin</code></a><br><code class="api-type">string</code><br><small>字段 · 可选</small> | 单独写入标准输入的 UTF-8 文本，最多 8 MiB。 |
+| <a class="api-member" id="runnerframe-commandfiles" data-path="commandFiles" href="#runnerframe-commandfiles"><code>commandFiles</code></a><br><code class="api-type">Record&lt;string, &#91;string, string&#93;&gt;</code><br><small>字段 · 可选</small> | 按命令名记录输入、输出文件选项名。未启用的一侧为空字符串。 |
 | <a class="api-member" id="runnerframe-env" data-path="env" href="#runnerframe-env"><code>env</code></a><br><code class="api-type">Readonly&lt;Record&lt;string, string&gt;&gt;</code><br><small>字段 · 可选</small> | 合并后的显式环境映射。省略时不额外注入变量。 |
 | <a class="api-member" id="runnerframe-code" data-path="code" href="#runnerframe-code"><code>code</code></a><br><code class="api-type">string</code><br><small>字段 · 必填</small> | 内联脚本的源码。按文件执行时传空字符串。 |
 | <a class="api-member" id="runnerframe-timeout" data-path="timeout" href="#runnerframe-timeout"><code>timeout</code></a><br><code class="api-type">number</code><br><small>字段 · 必填</small> | 本次执行的超时秒数。运行器应在超时后结束本次任务。 |
@@ -44,6 +48,10 @@ export type RunnerFrame = {
   purgeCache?: boolean;
   kind: RuntimeKind;
   entry?: string;
+  argv?: readonly string[];
+  cwd?: string;
+  stdin?: string;
+  commandFiles?: Record<string, [string, string]>;
   /** Explicit guest overrides. Missing means no additional variables. */
   env?: Readonly<Record<string, string>>;
   code: string;

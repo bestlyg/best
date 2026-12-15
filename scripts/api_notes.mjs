@@ -118,6 +118,15 @@ const callId = [
   "本次脚本的唯一编号，省略时自动生成。即使任务已结束，同一会话也不能重复使用。",
 ];
 const runOptions = {
+  argv: [
+    "Sequence[str]",
+    "逐项传给脚本的参数。最多 256 项，每项不超过 8192 字节，合计最多 64 KiB。",
+  ],
+  cwd: [
+    "str | None",
+    "已授权的挂载内工作目录，使用逻辑绝对路径。默认在挂载根目录执行。",
+  ],
+  stdin: ["str | None", "单独写入标准输入的 UTF-8 文本，最多 8 MiB。"],
   timeout,
   maxOutputBytes,
   callId,
@@ -421,6 +430,12 @@ const configFile = {
 const commandName =
   "脚本使用的可执行名称。小写字母开头，后续允许小写字母、数字、短横线和下划线，最长 64 字符，不能使用保留名。";
 const commandFields = {
+  positionals:
+    "按顺序接收位置参数的字段名。只允许非数组、非布尔的独立字段，不可与同名选项重复。",
+  fileInput:
+    "表示输入文件的字符串选项名。执行端读取最多 2 MiB 的 UTF-8 文件，用内容填充该模型字段。",
+  fileOutput:
+    "表示输出文件的字符串选项名。命令成功时由执行端原子替换文件，最多写入 8 MiB。",
   input:
     "输入模型。顶层对象的字段决定命名选项、布尔开关和可重复的数组选项。解析后执行模型校验。",
   output:
@@ -439,7 +454,7 @@ const result = {
   exitCode:
     "退出状态。0 表示成功。宿主命令输入错误为 2，处理器或输出错误为 1。脚本也可自行指定退出码。",
   timedOut:
-    "是否因超时结束，默认假。内置运行时以 124 表示超时，脚本应避免自行使用该退出码。",
+    "是否因超时结束，默认假。内置运行时超时返回 124，脚本主动退出 124 时该标记仍为假。",
   callId: "在该会话内唯一的调用 ID，可与 inspect 中的状态和执行事件对应。",
 };
 const common = {
@@ -1033,6 +1048,10 @@ Object.assign(common, {
       "键是卷内相对 POSIX 路径。值为 Base64 字符串时表示文件，null 表示目录，空字符串表示零字节文件。",
   },
   RunnerFrame: {
+    argv: runOptions.argv,
+    cwd: runOptions.cwd,
+    stdin: runOptions.stdin,
+    commandFiles: "按命令名记录输入、输出文件选项名。未启用的一侧为空字符串。",
     workspaceCache:
       "每次打开会话生成的独立缓存标识。指定时工作区树使用字节数和 SHA-256 摘要。",
     purgeCache: "仅清理该会话的增量缓存，不启动脚本。",

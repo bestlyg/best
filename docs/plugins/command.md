@@ -33,7 +33,7 @@ Python 使用标准库 [argparse](https://docs.python.org/3/library/argparse.htm
 
 - 使用输入模型公开的字段名，大小写保持一致。选项名以英文字母开头，后续允许字母、数字、下划线和短横线。`no-` 前缀保留给布尔开关。
 - 负数和以短横线开头的文本用等号形式，如 `--offset=-3`。数字采用 JSON 数字格式。字段包含多种可选类型时，建议明确使用字符串并在模型中定义转换。
-- 位置参数、独立的 `--`、未知选项、缩写、缺少选项值和重复的单值选项都会失败。`--gift --no-gift` 也属于重复。仅数组允许重复，按出现顺序收集。
+- 未声明的位置参数、独立的 `--`、未知选项、缩写、缺少选项值和重复的单值选项都会失败。`--gift --no-gift` 也属于重复。仅数组允许重复，按出现顺序收集。
 - 无参命令使用空的 `BaseModel` 子类或 `z.strictObject({})`。脚本直接调用命令名即可。
 - Runner 的[内部协议](../concepts/protocol#宿主回调)最多传递 256 个参数，每个长度上限为 8192。选项名和值分开写时各占一项。
 
@@ -72,3 +72,52 @@ console.log(result.exitCode, JSON.parse(result.stdout).total) // 0 42
 处理器在宿主进程中执行。使用 `scope.identity` 和宿主权限判断访问范围，用 `scope.env` 读取本次调用的[环境变量](../concepts/environment)。脚本可以任意构造参数，即使某个编号通过模型校验，也仍需检查调用者对该资源的访问权。
 
 输出校验发生在处理器执行之后，无法撤销已发生的写入。对外部写操作要考虑幂等性。处理器中不要等待同一会话的下一条脚本，以免相互等待。[不支持命令回调的后端](../backends)可在宿主使用 [Service](./service)。
+
+## 位置参数与执行中的文件
+
+为字段声明位置后，`scout report --list` 与 `scout --query report --list` 生成相同的输入。混用同一字段的两种写法会返回 2。数组字段仍用重复选项传入，例如 `--path a --path b`。
+
+下面的命令还支持在脚本执行期间读入一份文本，并将验证后的输出立即写回。将 `scout` 放入创建沙箱时的 `commands` 列表即可运行。
+
+::: code-group
+```python [Python]
+from pydantic import BaseModel, RootModel
+from best_sandbox import Command
+
+class Lookup(BaseModel):
+    query: str
+    list: bool = False
+    within: str | None = None
+    output: str | None = None
+
+def lookup(scope, request: Lookup) -> RootModel[str]:
+    return RootModel[str](request.query if request.list else request.within or "")
+
+scout = Command("scout", input=Lookup, output=RootModel[str], handler=lookup,
+                positionals=["query"], file_input="within", file_output="output")
+```
+```ts [TypeScript]
+import { Command } from "best-sandbox"
+import { z } from "zod"
+
+const scout = new Command("scout", {
+  input: z.object({
+    query: z.string(), list: z.boolean().default(false),
+    within: z.string().optional(), output: z.string().optional(),
+  }),
+  output: z.string(),
+  positionals: ["query"],
+  fileInput: "within",
+  fileOutput: "output",
+  handler: (_, req) => req.list ? req.query : (req.within ?? ""),
+})
+```
+:::
+
+```bash
+cd "$BEST_SANDBOX_WORKSPACE" && mkdir -p tmp && cd tmp
+echo seed > prior.tsv
+scout query --within prior.tsv --output list.tsv && cat list.tsv
+```
+
+输入文件最多 2 MiB。来宾客户端按当前目录和脚本权限读文件，将 UTF-8 正文作为 `within` 字段交给模型校验。处理器收到的 `output` 是来宾路径，宿主不得据此打开本地文件。只有成功的命令才在来宾中用临时文件原子替换目标。省略输出选项时写入标准输出。命令结果最多 8 MiB，大结果按 256 KiB 分块传输。后续脚本可立即读取，宿主能否保留文件由[提交策略](../concepts/workspace#传输与提交)决定。

@@ -46,7 +46,11 @@ test("callbacks capture budgets and ignore extra model fields", async () => {
     const small = session.bindRuntime("bash", { maxOutputBytes: 3 });
     assert.ok((await small("printf abcdef", { maxOutputBytes: 999 })).exitCode);
     assert.equal(
-      (await run('echo "$EXTRA"', { env: { EXTRA: "leak" } })).stdout,
+      (
+        await session.bindRuntime("bash")('echo "$EXTRA"', {
+          env: { EXTRA: "leak" },
+        })
+      ).stdout,
       "\n",
     );
   } finally {

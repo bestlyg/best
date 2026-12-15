@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:CommandResult -->
 
-类 · `from best_sandbox import CommandResult` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L247)
+类 · `from best_sandbox import CommandResult` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L261)
 
 ## 成员与类型
 

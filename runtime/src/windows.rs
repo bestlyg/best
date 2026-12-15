@@ -322,17 +322,28 @@ fn command(frame: &Frame) -> Result<(PathBuf, Vec<u16>)> {
     );
     let mut cmd = Command::new(&exe);
     launch::script_args(&mut cmd, frame, flags)?;
-    // No shell, user code or environment interpolation. All dynamic args are
-    // verified file paths, which cannot contain quotes or trailing separators.
+    // Quote each argument with the Windows C runtime backslash rules.
     let mut line = format!("\"{}\"", plain(&exe)?);
     for arg in cmd.get_args() {
         let text = arg.to_str().context("Invalid Windows argument")?;
-        ensure!(
-            !text.contains('"') && !text.ends_with('\\'),
-            "Invalid Windows argument"
-        );
-        line.push_str(&format!(" \"{text}\""));
+        line.push_str(" \"");
+        let mut slashes = 0;
+        for ch in text.chars() {
+            if ch == '\\' {
+                slashes += 1;
+                continue;
+            }
+            line.push_str(&"\\".repeat(if ch == '"' { slashes * 2 + 1 } else { slashes }));
+            slashes = 0;
+            line.push(ch);
+        }
+        line.push_str(&"\\".repeat(slashes * 2));
+        line.push('"');
     }
+    ensure!(
+        line.encode_utf16().count() < 32767,
+        "Windows command line too long"
+    );
     Ok((exe, wide(line)))
 }
 fn environment(frame: &Frame, root: &Path, exe: &Path) -> Result<Vec<u16>> {
@@ -380,9 +391,11 @@ fn run(
     let job = job()?;
     let (exe, mut args) = program;
     let env = environment(frame, root, &exe)?;
-    let cwd = root.join("view");
+    let cwd = root
+        .join("view")
+        .join(frame.cwd.as_deref().unwrap_or("/").trim_start_matches('/'));
     let mut input = tempfile::tempfile_in(root)?;
-    input.write_all(frame.code.as_bytes())?;
+    input.write_all(frame.stdin.as_ref().unwrap_or(&frame.code).as_bytes())?;
     input.rewind()?;
     let (stdout, out) = pipe()?;
     let (stderr, err) = pipe()?;

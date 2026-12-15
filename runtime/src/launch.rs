@@ -127,7 +127,7 @@ fn macos(
     search.extend([PathBuf::from("/usr/bin"), PathBuf::from("/bin")]);
     let mut cmd = Command::new("/usr/bin/sandbox-exec");
     cmd.env_clear()
-        .current_dir(&view)
+        .current_dir(view.join(frame.cwd.as_deref().unwrap_or("/").trim_start_matches('/')))
         .env("LANG", "C.UTF-8")
         .env("HOME", &tmp)
         .env("TMPDIR", &tmp)
@@ -203,7 +203,13 @@ fn linux(frame: &Frame, root: &Path, node: Option<&Path>) -> Result<Command> {
     for (k, v) in &frame.env {
         cmd.args(["--setenv", k, v]);
     }
-    cmd.args(["--remount-ro", "/", "--chdir", "/", "--"]);
+    cmd.args([
+        "--remount-ro",
+        "/",
+        "--chdir",
+        frame.cwd.as_deref().unwrap_or("/"),
+        "--",
+    ]);
     Ok(cmd)
 }
 
@@ -278,7 +284,11 @@ fn docker(frame: &Frame, root: &Path, name: &str) -> Result<Command> {
             if write { "" } else { ",readonly" }
         ));
     }
-    cmd.args(["--workdir", "/", "--entrypoint"]);
+    cmd.args([
+        "--workdir",
+        frame.cwd.as_deref().unwrap_or("/"),
+        "--entrypoint",
+    ]);
     Ok(cmd)
 }
 
@@ -384,9 +394,33 @@ pub(crate) fn script_args(command: &mut Command, frame: &Frame, flags: &[&str]) 
             "js" => &["--no-global-search-paths"],
             _ => anyhow::bail!("Unknown runtime"),
         };
-        command.args(file_flags).arg(format!(".{entry}"));
+        let depth = frame
+            .cwd
+            .as_deref()
+            .map_or(0, |path| path.matches('/').count());
+        command
+            .args(file_flags)
+            .arg(format!("{}.{entry}", "../".repeat(depth)));
+    } else if frame.stdin.is_some() {
+        // Keep inline source separate from the program's standard input.
+        command.args(&flags[..flags.len() - 1]);
+        match frame.kind.as_str() {
+            "bash" => {
+                command.arg("-c").arg(&frame.code).arg("bash");
+            }
+            "python" => {
+                command.arg("-c").arg(&frame.code);
+            }
+            _ => {
+                command.arg("--eval").arg(&frame.code).arg("--");
+            }
+        }
     } else {
         command.args(flags);
+        if frame.kind == "bash" {
+            command.arg("--");
+        }
     }
+    command.args(&frame.argv);
     Ok(())
 }
