@@ -7,6 +7,7 @@
 | [`MacOSSandboxBackend`](./backend/macos) | macOS Seatbelt | [webdav](./volumes/webdav)，可选 sync 或 fuse | 支持 |
 | [`LinuxSandboxBackend`](./backend/linux) | Linux Bubblewrap | fuse，可选 sync | 支持 |
 | [`WSLBackend`](./backend/wsl) | Windows 宿主，WSL2 内运行 Bubblewrap | fuse，可选 sync | 支持 |
+| [`ProjFSBackend`](./backend/projfs) | 原生 Windows AppContainer | 只读卷默认 projfs，可写卷用 sync，可显式选择全量 sync | 拒绝注册 |
 | [`WinFspBackend`](./backend/winfsp) | 原生 Windows AppContainer | fuse，可选 sync | 拒绝注册 |
 | [`DockerSandboxBackend`](./backend/docker) | 本地 Docker Engine | sync | 拒绝注册 |
 | [`CubeSandboxBackend`](./backend/cube) | Cube VM，E2B 协议 | fuse，可选 sync | 支持 |
@@ -23,6 +24,7 @@
 |---|---|
 | macOS、Linux | SDK 把请求写入本机 Rust Runner，通过进程隔离提供文件视图 |
 | WSL2 | Windows SDK 通过 `wsl.exe` 调用发行版内的 Linux Runner，文件操作经标准输入输出回传 |
+| ProjFS | Windows Runner 在临时 NTFS 目录按需提供只读文件，退出后停止投影 |
 | WinFsp | Windows Runner 用 AppContainer 执行程序，按需将实时卷挂到临时目录 |
 | Docker | 本机 Runner 将同步视图挂入临时容器，容器退出后移除 |
 | MicroVM | 通过 SSH 把请求传给来宾 Runner |
@@ -70,7 +72,7 @@ try {
 
 ## Windows
 
-Windows 默认选择 [WSL2](./backend/wsl)，支持 Linux 命令和宿主回调。需要原生 Windows 解释器时显式选择 [WinFsp](./backend/winfsp)。两个后端均为实验性支持，请先完成[实机验证](./testing#windows-validation)。显式提供 Docker 镜像的旧配置仍可用。
+Windows 默认选择 [WSL2](./backend/wsl)，支持 Linux 命令和宿主回调。使用原生 Windows 解释器时，优先选 [ProjFS](./backend/projfs) 按需读取远端文件。需要实时写入服务卷时选 [WinFsp](./backend/winfsp)。两种原生后端均可显式选择 `sync`，无需安装文件系统组件。Windows 支持仍处于实验阶段，请先完成[实机验证](./testing#windows-validation)。显式提供 Docker 镜像的旧配置仍可用。
 
 ## Docker
 

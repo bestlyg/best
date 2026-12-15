@@ -84,7 +84,7 @@ class Volume(ABC):
     @abstractmethod
     async def read(self, path: str, *, max_bytes: int = LIMIT) -> bytes: ...
 
-    async def _webdav_size(self, path: str) -> int | None:
+    async def _metadata_size(self, path: str) -> int | None:
         # Never run the default stat (a full read) on every directory entry.
         if type(self).stat is not Volume.stat:
             return (await self.stat(path)).size
@@ -150,7 +150,7 @@ class MemoryVolume(Volume):
             ]
         )
 
-    async def _webdav_size(self, path):
+    async def _metadata_size(self, path):
         return len(self._files[path])
 
     async def read(self, path, *, max_bytes=LIMIT):
@@ -326,7 +326,7 @@ class HttpVolume(Volume):
     async def listdir(self, path):
         return await self._index.listdir(path)
 
-    async def _webdav_size(self, path):
+    async def _metadata_size(self, path):
         def head():
             request = urllib.request.Request(
                 self._urls[path], headers=self._headers, method="HEAD"

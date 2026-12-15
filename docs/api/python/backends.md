@@ -22,6 +22,7 @@ pageClass: api-reference api-detail
 - [MacOSSandboxBackend](./macossandboxbackend)
 - [LinuxSandboxBackend](./linuxsandboxbackend)
 - [WSLBackend](./wslbackend)
+- [ProjFSBackend](./projfsbackend)
 - [WinFspBackend](./winfspbackend)
 - [DockerSandboxBackend](./dockersandboxbackend)
 - [MicroVMBackend](./microvmbackend)

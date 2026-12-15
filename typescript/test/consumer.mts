@@ -6,6 +6,7 @@ import {
   LinuxSandboxBackend,
   localBackend,
   WinFspBackend,
+  ProjFSBackend,
   WSLBackend,
   type Mounts,
   NodeRuntime,
@@ -121,6 +122,10 @@ Sandbox.create({
 Sandbox.create({
   backend: new WinFspBackend({ python: "python.exe", volumeMode: "sync" }),
 });
+Sandbox.create({ backend: new ProjFSBackend({ volumeMode: "projfs" }) });
+new ProjFSBackend({ volumeMode: "sync", python: "python.exe" });
+// @ts-expect-error Writable live mounts require the WinFsp backend.
+new ProjFSBackend({ volumeMode: "fuse" });
 // @ts-expect-error The native Windows backend does not take WSL settings.
 new WinFspBackend({ distribution: "Ubuntu" });
 // @ts-expect-error The WSL transport cannot silently switch to Docker.

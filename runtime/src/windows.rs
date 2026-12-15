@@ -1,6 +1,6 @@
-//! Native Windows execution. WinFsp supplies files only. AppContainer and
+//! Native Windows execution. ProjFS and WinFsp supply files only. AppContainer and
 //! an atomic job assignment are mandatory even when there are no live mounts.
-use crate::{launch, process, tree, winfsp, Frame};
+use crate::{launch, process, projfs, tree, winfsp, Frame};
 use anyhow::{ensure, Context, Result};
 use serde_json::Value;
 use std::{
@@ -18,7 +18,10 @@ use std::{
     path::{Path, PathBuf},
     process::Command,
     ptr::{null, null_mut},
-    sync::atomic::{AtomicBool, Ordering},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc,
+    },
     thread,
     time::{Duration, Instant},
 };
@@ -31,7 +34,7 @@ use windows_sys::Win32::{
     System::{JobObjects::*, Pipes::CreatePipe, Threading::*},
 };
 
-fn wide(text: impl AsRef<OsStr>) -> Vec<u16> {
+pub(crate) fn wide(text: impl AsRef<OsStr>) -> Vec<u16> {
     text.as_ref().encode_wide().chain([0]).collect()
 }
 fn check(result: BOOL) -> io::Result<()> {
@@ -479,14 +482,21 @@ fn run(
     result
 }
 
-pub fn execute(frame: &Frame, root: &Path, deadline: Instant, stop: &AtomicBool) -> Result<Value> {
-    winfsp::initialize(
-        frame
-            .live
-            .iter()
-            .map(|k| (format!("/{k}"), frame.writable.contains(k)))
-            .collect(),
-    )?;
+pub fn execute(
+    frame: &Frame,
+    root: &Path,
+    deadline: Instant,
+    stop: &Arc<AtomicBool>,
+) -> Result<Value> {
+    if frame.backend == "winfsp" {
+        winfsp::initialize(
+            frame
+                .live
+                .iter()
+                .map(|k| (format!("/{k}"), frame.writable.contains(k)))
+                .collect(),
+        )?;
+    }
     let profile = Profile::new(root)?;
     let view = root.join("view");
     let tmp = root.join("tmp");
@@ -504,7 +514,16 @@ pub fn execute(frame: &Frame, root: &Path, deadline: Instant, stop: &AtomicBool)
         }
     }
     let mut mounts = Vec::new();
+    let mut projections = Vec::new();
     for (index, name) in frame.live.iter().enumerate() {
+        if frame.backend == "projfs" {
+            let path = view.join(name);
+            fs::create_dir(&path)?;
+            // The read-only AppContainer ACL is inherited by hydrated files.
+            profile.grant(&path, false, true)?;
+            projections.push(projfs::Mount::start(&path, name, deadline, stop.clone())?);
+            continue;
+        }
         let acl = profile.security(frame.writable.contains(name), false);
         mounts.push(winfsp::Mount::start(
             &view.join(name),
@@ -515,6 +534,7 @@ pub fn execute(frame: &Frame, root: &Path, deadline: Instant, stop: &AtomicBool)
         )?);
     }
     let mut output = run(frame, root, &profile, command(frame)?, deadline, stop)?;
+    drop(projections);
     for mount in mounts.iter_mut().rev() {
         mount.close()?;
     }

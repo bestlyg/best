@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:CubeOptions -->
 
-签名依赖，非公开导出 · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L444)
+签名依赖，非公开导出 · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L471)
 
 ## 成员与类型
 

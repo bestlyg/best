@@ -21,6 +21,10 @@ mod fuse_ops;
 mod ipc;
 mod launch;
 mod process;
+#[cfg(any(windows, test))]
+mod projection;
+#[cfg(windows)]
+mod projfs;
 mod tree;
 #[cfg(target_os = "macos")]
 mod webdav;
@@ -77,6 +81,10 @@ fn validate_env(vars: &BTreeMap<String, String>) -> Result<()> {
 }
 
 impl Frame {
+    fn native_windows(&self) -> bool {
+        matches!(self.backend.as_str(), "winfsp" | "projfs")
+    }
+
     fn validate(&self) -> Result<()> {
         ensure!(
             matches!(
@@ -153,11 +161,22 @@ impl Frame {
                         .all(|c| c.is_ascii_alphanumeric() || b"./_:@-".contains(&c)),
                 "Invalid image"
             );
-        } else if self.backend == "winfsp" {
-            ensure!(cfg!(windows), "WinFsp requires a Windows host");
+        } else if self.native_windows() {
             ensure!(
                 self.commands.is_empty(),
-                "WinFsp does not support host commands"
+                "Native Windows does not support host commands"
+            );
+            if self.backend == "projfs" {
+                ensure!(
+                    self.live.is_disjoint(&self.writable)
+                        && !self.live.contains("workspace")
+                        && self.live.iter().all(|name| self.trees[name].is_empty()),
+                    "ProjFS only accepts read-only service volumes without staged data"
+                );
+            }
+            ensure!(
+                cfg!(windows),
+                "Native Windows backend requires a Windows host"
             );
             #[cfg(windows)]
             windows::validate(self)?;
@@ -207,8 +226,15 @@ fn execute(frame: Frame, stop: Arc<AtomicBool>) -> Result<Value> {
     };
     let root = dir.path().canonicalize()?;
     #[cfg(windows)]
-    if frame.backend == "winfsp" {
-        return windows::execute(&frame, &root, deadline, &stop);
+    if frame.native_windows() {
+        let result = windows::execute(&frame, &root, deadline, &stop);
+        if frame.backend == "projfs" {
+            // Hydrated contents are cached on NTFS. Do not report success
+            // if the private view could not be removed after stopping ProjFS.
+            dir.close()
+                .context("Cannot clean up the ProjFS execution directory")?;
+        }
+        return result;
     }
     let view = root.join("view");
     fs::create_dir(&view)?;
@@ -315,7 +341,7 @@ fn main() -> Result<()> {
             &frame.backend,
         )?;
     }
-    if wsl || frame.backend == "winfsp" || frame.webdav {
+    if wsl || frame.native_windows() || frame.webdav {
         ipc::watch(stop.clone());
     }
     let output = execute(frame, stop)?;
@@ -342,6 +368,44 @@ mod tests {
         assert!(check_wsl2(release, "docker").is_err());
         assert!(check_wsl2("4.4.0-19041-Microsoft", "linux").is_err());
         assert!(check_wsl2("6.8.0-generic", "linux").is_err());
+    }
+
+    #[test]
+    fn projfs_rejects_mixed_or_writable_live_roots_before_launch() {
+        let mut f = frame(1, "python");
+        f.backend = "projfs".into();
+        f.live.insert("workspace".into());
+        f.writable.clear();
+        let rejected = |f: &Frame| {
+            assert!(f
+                .validate()
+                .unwrap_err()
+                .to_string()
+                .contains("ProjFS only"))
+        };
+        rejected(&f);
+        f.live.clear();
+        f.live.insert("assets".into());
+        f.trees.insert("assets".into(), Tree::new());
+        assert_eq!(f.validate().is_ok(), cfg!(windows));
+        f.writable.insert("assets".into());
+        rejected(&f);
+        f.writable.clear();
+        f.trees
+            .get_mut("assets")
+            .unwrap()
+            .insert("staged".into(), None);
+        rejected(&f);
+        f.trees.get_mut("assets").unwrap().clear();
+        f.commands.push("demo".into());
+        assert!(f
+            .validate()
+            .unwrap_err()
+            .to_string()
+            .contains("host commands"));
+        f.commands.clear();
+        f.webdav = true;
+        assert!(f.validate().unwrap_err().to_string().contains("macOS"));
     }
 
     #[test]

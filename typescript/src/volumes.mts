@@ -76,7 +76,7 @@ export abstract class Volume {
   abstract listDir(path: string): Promise<string[]>;
   abstract read(path: string, options: ReadOptions): Promise<Uint8Array>;
   /** @internal */
-  async webdavSize(path: string): Promise<number | undefined> {
+  async metadataSize(path: string): Promise<number | undefined> {
     // The default stat reads the entire file, which would defeat lazy listing.
     if (this.stat !== Volume.prototype.stat)
       return (await this.stat(path)).size;
@@ -140,7 +140,7 @@ export class MemoryVolume extends Volume {
       if (this.files.has(d)) throw Error("File conflicts with directory");
   }
   /** @internal */
-  override async webdavSize(path: string) {
+  override async metadataSize(path: string) {
     return this.files.get(path)?.length;
   }
   async listDir(path: string) {
@@ -225,7 +225,7 @@ export class HttpVolume extends Volume {
     return this.index.listDir(path);
   }
   /** @internal */
-  override async webdavSize(path: string) {
+  override async metadataSize(path: string) {
     const url = this.urls.get(path);
     if (!url) throw new MissingFile(path);
     const headers = new Headers(this.options.headers);

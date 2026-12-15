@@ -16,7 +16,7 @@
 | TypeScript | Node.js 22.19 以上，ESM。本地 0.3.0 包的默认入口无需 Python |
 | macOS | 系统提供的 Seatbelt 和 `sandbox-exec`。默认通过系统自带的 [WebDAV](./volumes/webdav) 读取只读服务卷，无需 macFUSE |
 | Linux | 安装 Bubblewrap 并允许创建所需的命名空间。快速示例使用同步模式 |
-| Windows | 默认使用 [WSL2](./backend/wsl)。快速示例依赖 Command。原生 [WinFsp](./backend/winfsp) 可用于无需命令回调的程序。两者均为实验性支持 |
+| Windows | 默认使用 [WSL2](./backend/wsl)。快速示例依赖 Command。原生程序可选 [ProjFS](./backend/projfs) 按需读取或 [WinFsp](./backend/winfsp) 实时读写。Windows 支持处于实验阶段 |
 | 远程 | 需要提供已配置的来宾环境，参考[后端指南](./backends) |
 
 以下命令安装已发布的 `0.2.1`，该版仍使用 Python Runner。本页示例使用 `0.3.0` 的新接口，请从源码运行或[安装本地构建包](./release#使用本地发行包)。已有项目请先查看[迁移步骤](./concepts/storage#migration)。

@@ -17,7 +17,7 @@ pageClass: api-reference api-detail
 
 | [`LinuxSandboxBackend`](#linuxsandboxbackend) · 成员与类型 | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="linuxsandboxbackend-python" data-path="python" href="#linuxsandboxbackend-python"><code>python</code></a><br><code class="api-type">string</code><br><small>只读 · 属性 · 来自 [Local](./local)</small> | macOS 或 WinFsp 使用的 Python 解释器。Linux、WSL2 和 Docker 使用隔离环境中的 python3。 |
+| <a class="api-member" id="linuxsandboxbackend-python" data-path="python" href="#linuxsandboxbackend-python"><code>python</code></a><br><code class="api-type">string</code><br><small>只读 · 属性 · 来自 [Local](./local)</small> | macOS 或原生 Windows 后端使用的 Python 解释器。Linux、WSL2 和 Docker 使用隔离环境中的 python3。 |
 | <a class="api-member" id="linuxsandboxbackend-image" data-path="image" href="#linuxsandboxbackend-image"><code>image</code></a><br><code class="api-type">string</code><br><small>只读 · 属性 · 可选 · 来自 [Local](./local)</small> | 预先加载到本机的容器镜像引用。请确保镜像包含所需的执行环境。 |
 | <a class="api-member" id="linuxsandboxbackend-name" data-path="name" href="#linuxsandboxbackend-name"><code>name</code></a><br><code class="api-type">"linux"</code><br><small>只读 · 属性</small> | 区分后端的名称，记录到每个生命周期事件的 backend 字段。 |
 | <a class="api-member" id="linuxsandboxbackend-volumemode" data-path="volumeMode" href="#linuxsandboxbackend-volumemode"><code>volumeMode</code></a><br><code class="api-type">"sync" &#124; "fuse"</code><br><small>只读 · 属性</small> | sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，私有工作区仍会暂存。 |
@@ -29,7 +29,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="linuxsandboxbackend-constructor" data-path="constructor" href="#linuxsandboxbackend-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./linuxsandboxbackend.html">LinuxSandboxBackend</a></code><br><small>构造</small> | 用 Bubblewrap 建立本地 Linux 隔离环境。 |
 | <a class="api-member" id="linuxsandboxbackend-constructor-opts" data-path="constructor.opts" href="#linuxsandboxbackend-constructor-opts"><code>opts</code></a><br><code class="api-type">{ volumeMode?: "sync" &#124; "fuse"; python?: string; }</code><br><small>参数 · 可选 · 默认 `{}`</small> | 默认以 fuse 访问符合条件的服务卷。可改为 sync 或指定运行器解释器。 |
 | <a class="api-member" id="linuxsandboxbackend-constructor-opts-volumemode" data-path="constructor.opts.volumeMode" href="#linuxsandboxbackend-constructor-opts-volumemode"><code>opts.<wbr>volumeMode</code></a><br><code class="api-type">"sync" &#124; "fuse"</code><br><small>字段 · 可选</small> | sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，私有工作区仍会暂存。 |
-| <a class="api-member" id="linuxsandboxbackend-constructor-opts-python" data-path="constructor.opts.python" href="#linuxsandboxbackend-constructor-opts-python"><code>opts.<wbr>python</code></a><br><code class="api-type">string</code><br><small>字段 · 可选</small> | macOS 或 WinFsp 使用的 Python 解释器。Linux、WSL2 和 Docker 使用隔离环境中的 python3。 |
+| <a class="api-member" id="linuxsandboxbackend-constructor-opts-python" data-path="constructor.opts.python" href="#linuxsandboxbackend-constructor-opts-python"><code>opts.<wbr>python</code></a><br><code class="api-type">string</code><br><small>字段 · 可选</small> | macOS 或原生 Windows 后端使用的 Python 解释器。Linux、WSL2 和 Docker 使用隔离环境中的 python3。 |
 
 ## `open`
 

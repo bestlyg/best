@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:SandboxConfig -->
 
-类 · `import { SandboxConfig } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/config.mts#L50)
+类 · `import { SandboxConfig } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/config.mts#L51)
 
 **方法索引**　[`constructor`](#sandboxconfig-constructor) · [`permissions`](#sandboxconfig-permissions) · [`fromFiles`](#sandboxconfig-fromfiles) · [`fromFile`](#sandboxconfig-fromfile) · [`backend`](#sandboxconfig-backend) · [`create`](#sandboxconfig-create)
 

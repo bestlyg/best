@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:backends.backend_from_config -->
 
-函数 · `from best_sandbox.backends import backend_from_config` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L599)
+函数 · `from best_sandbox.backends import backend_from_config` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L622)
 
 ## 参数与返回值
 

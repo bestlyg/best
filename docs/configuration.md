@@ -12,10 +12,12 @@
 
 ### Windows 后端选择
 
-`type = "local"` 根据运行 SDK 的系统选择后端。在 Windows 上，省略镜像时默认使用 [WSL2](./backend/wsl)。只有 `[backend.docker]` 而没有 `[backend.wsl]` 的旧配置继续使用 Docker。两者同时存在时优先选择 WSL2。需要原生 [WinFsp](./backend/winfsp) 时须显式指定 `type = "winfsp"`。以下两个配置可以直接用于[后端探针](./testing#windows-validation)。
+`type = "local"` 根据运行 SDK 的系统选择后端。在 Windows 上，省略镜像时默认使用 [WSL2](./backend/wsl)。只有 `[backend.docker]` 而没有 `[backend.wsl]` 的旧配置继续使用 Docker。两者同时存在时优先选择 WSL2。原生 Windows 后端需显式指定 `type = "projfs"` 或 `type = "winfsp"`。以下三份配置可以直接用于[后端探针](./testing#windows-validation)。
 
 ::: code-group
 <<< ../contracts/wsl.toml{toml} [WSL2]
+
+<<< ../contracts/projfs.toml{toml} [ProjFS]
 
 <<< ../contracts/winfsp.toml{toml} [WinFsp]
 :::
@@ -112,12 +114,15 @@ max_instances = 4
 idle_seconds = 0
 ```
 
-只把密钥文件的绝对路径写入 TOML。不要提交真实部署配置。`type` 还可以选择 `local`、`macos`、`linux`、`docker`、`microvm`、`e2b`、`agentenv`。每个后端从对应的 `[backend.<type>]` 表读取参数。
+只把密钥文件的绝对路径写入 TOML。不要提交真实部署配置。`type` 还可以选择 `local`、`macos`、`linux`、`wsl`、`projfs`、`winfsp`、`docker`、`microvm`、`e2b`、`agentenv`。每个后端从对应的 `[backend.<type>]` 表读取参数。
 
 | 表 | 可配置参数 |
 |---|---|
 | macos | volume_mode 默认 [webdav](./volumes/webdav)，可选 sync 或 fuse。python 指定解释器 |
 | linux | volume_mode 默认 fuse，可选 sync。python 指定解释器 |
+| wsl | distribution 可指定发行版。volume_mode 默认 fuse，可选 sync |
+| projfs | volume_mode 默认 [projfs](./backend/projfs)，可选 sync。python 可指定 Windows 解释器 |
+| winfsp | volume_mode 默认 [fuse](./backend/winfsp)，可选 sync。python 可指定 Windows 解释器 |
 | docker | image、python |
 | microvm | host、port、identity_file、ssh、volume_mode |
 | agentenv | template、cli |

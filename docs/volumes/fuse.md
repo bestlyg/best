@@ -15,7 +15,7 @@
 
 ## 启用前的检查
 
-在实际运行脚本的机器上准备挂载条件。[Linux](../backend/linux) 检查 `/dev/fuse`、libfuse 2 和卸载命令。[macOS](../backend/macos) 需要可用的 macFUSE 5。在 Windows 上，WSL2 需要在发行版内满足 Linux 条件，原生后端需要安装 WinFsp 2.x 和使用本地 NTFS 临时目录。
+在实际运行脚本的机器上准备挂载条件。[Linux](../backend/linux) 检查 `/dev/fuse`、libfuse 2 和卸载命令。[macOS](../backend/macos) 需要可用的 macFUSE 5。在 Windows 上，WSL2 需要在发行版内满足 Linux 条件，原生 FUSE 挂载需要安装 WinFsp 2.x 和使用本地 NTFS 临时目录。只读按需访问还可使用 [ProjFS](../backend/projfs)。
 
 ::: code-group
 ```python [Python]

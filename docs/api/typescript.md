@@ -106,6 +106,7 @@ import ApiLookup from '../.vitepress/theme/ApiLookup.vue'
 - [MacOSSandboxBackend](./typescript/macossandboxbackend) 用 Seatbelt 隔离进程
 - [LinuxSandboxBackend](./typescript/linuxsandboxbackend) 用 Bubblewrap 隔离进程
 - [WSLBackend](./typescript/wslbackend) 在 WSL2 内运行 Linux Runner
+- [ProjFSBackend](./typescript/projfsbackend) 在 Windows AppContainer 中按需读取只读服务卷
 - [WinFspBackend](./typescript/winfspbackend) 用 AppContainer 和 WinFsp 运行 Windows 程序
 - [DockerSandboxBackend](./typescript/dockersandboxbackend) 在预装镜像中运行脚本
 - [MicroVMBackend](./typescript/microvmbackend) 通过 SSH 连接 Linux 来宾

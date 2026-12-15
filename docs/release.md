@@ -72,6 +72,6 @@ pnpm add /path/to/dist/best-sandbox-0.3.0.tgz
 
 ## 手动发布
 
-本机构建的 wheel 和 Node 包包含当前平台的 Runner。手动工作流分别为 macOS、Linux 的 x64 与 arm64 以及 Windows x64 编译。Python 按平台生成 wheel，另附带 Rust 源码的 sdist。Node 将各平台可执行文件合并到一个包中。Windows 包含原生 Runner。[WSL2](./backend/wsl) 另需在发行版中安装同版本 Linux Runner。[WinFsp](./backend/winfsp) 实时挂载所需的驱动由用户另行安装。
+本机构建的 wheel 和 Node 包包含当前平台的 Runner。手动工作流分别为 macOS、Linux 的 x64 与 arm64 以及 Windows x64 编译。Python 按平台生成 wheel，另附带 Rust 源码的 sdist。Node 将各平台可执行文件合并到一个包中。Windows 包含原生 Runner。[WSL2](./backend/wsl) 另需在发行版中安装同版本 Linux Runner。[ProjFS](./backend/projfs) 按需加载 Windows 可选组件，安装包不含系统 DLL。[WinFsp](./backend/winfsp) 实时挂载所需的驱动由用户另行安装。
 
 两个包各有独立的手动发布流程。Python 通过 `uv publish` 发布到 PyPI，TypeScript 通过 `pnpm publish` 发布到 npm。配置 Trusted Publishing 时使用仓库 `bestlyg/best-sandbox`，PyPI 绑定 `publish-pypi.yml` 与 `pypi` 环境，npm 绑定 `publish-npm.yml` 与 `npm` 环境。先确认待发布版本号未被占用，发布后重新从对应注册表安装并验证。

@@ -13,7 +13,7 @@
 | Bash → JavaScript → Python | [javascript-py](./javascript-py/) | [javascript-ts](./javascript-ts/) | `30` |
 | 日志和指标 | [plugins-py](./plugins-py/) | [plugins-ts](./plugins-ts/) | `plugins 1 succeeded` |
 | RxPY 和 RxJS | [reactive-py](./reactive-py/) | [reactive-ts](./reactive-ts/) | `reactive 1 failed` |
-| 后端探针 | [probe-py](./probe-py/) | [probe-ts](./probe-ts/) | `macos ok`、`linux ok`、`wsl ok` 或 `winfsp ok` |
+| 后端探针 | [probe-py](./probe-py/) | [probe-ts](./probe-ts/) | `macos ok`、`linux ok`、`wsl ok`、`projfs ok` 或 `winfsp ok` |
 | LangChain 工具 | [langchain-tools-py](./langchain-tools-py/) | [langchain-tools-ts](./langchain-tools-ts/) | `LangChain 42` |
 | LangChain 中间件 | [langchain-middleware-py](./langchain-middleware-py/) | [langchain-middleware-ts](./langchain-middleware-ts/) | `LangChain middleware 42` |
 | DeepSeek Harness | [dsh-py](./dsh-py/) | [dsh-ts](./dsh-ts/) | `DSH Python 42` 或 `DSH 42` |

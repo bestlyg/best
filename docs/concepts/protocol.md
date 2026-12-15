@@ -4,7 +4,7 @@ Python 和 TypeScript 的内置后端复用同一份 Rust 程序 `best-sandbox-r
 
 内置运行时接收以换行分隔的 JSON。TypeScript 的 `Frame` 和 `Reply` 描述执行请求和结果。下面列出同步执行的最小示意请求，内置后端还会补充受信的 `backend` 等运行参数。
 
-[WSL2](../backend/wsl) 使用 Linux 请求帧，SDK 通过 `wsl.exe` 调用发行版中的 `/usr/local/bin/best-sandbox-runner --wsl2`。宿主事件仍标记为 `wsl`。[WinFsp](../backend/winfsp) 使用 `backend = "winfsp"`，只接受卷回调。两种 Windows 传输在取消时都会先关闭标准输入，让 Runner 中断任务并释放资源。
+[WSL2](../backend/wsl) 使用 Linux 请求帧，SDK 通过 `wsl.exe` 调用发行版中的 `/usr/local/bin/best-sandbox-runner --wsl2`。宿主事件仍标记为 `wsl`。原生 [ProjFS](../backend/projfs) 和 [WinFsp](../backend/winfsp) 分别使用 `backend = "projfs"` 和 `backend = "winfsp"`，只接受卷回调。Windows 后端在取消时都会先关闭标准输入，让 Runner 中断任务并释放资源。
 
 ## 构建和自检
 
@@ -79,7 +79,11 @@ command -v bwrap
 
 ## macOS 只读卷
 
-macOS 传输在使用 [WebDAV](../volumes/webdav) 且存在实时卷时附加 `webdav: true`。此时 `live` 只包含只读服务卷，和 `writable` 不相交。Runner 用 `list`（附带 `details: true`）获取可见的文件名和可选的大小，再通过 `stat` 和分块 `read` 获取选中文件。临时 WebDAV URL 和 Cookie 由 Runner 管理。未设置此标志的实时卷沿用 FUSE 协议。
+macOS 传输在使用 [WebDAV](../volumes/webdav) 且存在实时卷时附加 `webdav: true`。此时 `live` 只包含只读服务卷，和 `writable` 不相交。Runner 用 `list`（附带 `details: true`）获取可见的文件名和可选的大小，再通过 `stat` 和分块 `read` 获取选中文件。临时 WebDAV URL 和 Cookie 由 Runner 管理。macOS 未设置此标志的实时卷沿用 FUSE 协议。
+
+## Windows 只读卷
+
+Windows 的 `projfs` 请求不带 WebDAV 标志。每个 `live` 根必须是只读服务卷，`trees` 对应项为空。Runner 通过 `list` 逐级核对 Windows 文件名，目录枚举时请求 `details: true`，打开文件后通过 `stat` 和分块 `read` 按需提供内容。若 `live` 为空则不加载 ProjFS。
 
 ## 宿主回调
 

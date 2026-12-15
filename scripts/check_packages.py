@@ -104,12 +104,18 @@ def main():
         if path.name.startswith(f"{base}-py3-none-") and path.suffix == ".whl":
             data = files(path)
             check_python(data, "best_sandbox/")
-            worker = "best_sandbox/_runtime/" + RUNNER
+            # Archives can target a different OS than the verification host.
+            windows = path.stem.rsplit("-", 1)[-1].startswith("win")
+            worker = "best_sandbox/_runtime/best-sandbox-runner"
+            if windows:
+                worker += ".exe"
+                if not data.get(worker, b"").startswith(b"MZ"):
+                    raise ValueError("Expected a Windows executable in the wheel")
             if path.name.endswith("-any.whl") or not data.get(worker):
                 raise ValueError("Expected a platform wheel with a native runner")
             with zipfile.ZipFile(path) as archive:
                 if (
-                    sys.platform != "win32"
+                    not windows
                     and not (archive.getinfo(worker).external_attr >> 16) & 0o111
                 ):
                     raise ValueError("Runner is not executable")

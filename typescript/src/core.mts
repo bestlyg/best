@@ -350,7 +350,7 @@ export class SandboxSession<T extends Services = Services> {
           if (name.endsWith("/")) return { name };
           const [v, p] = this.vfs.resolve(path + "/" + name, "read");
           // HEAD is optional. An unavailable size must not hide other entries.
-          return { name, size: await v.webdavSize(p).catch(() => undefined) };
+          return { name, size: await v.metadataSize(p).catch(() => undefined) };
         };
         const entries = [];
         for (let i = 0; i < names.length; i += 8) {
@@ -378,7 +378,7 @@ export class SandboxSession<T extends Services = Services> {
         ) {
           let data = cache.get(path);
           if (op === "stat" && !data) {
-            const size = await v.webdavSize(p).catch(() => undefined);
+            const size = await v.metadataSize(p).catch(() => undefined);
             if (size !== undefined) return { size };
           }
           if (!data) {
@@ -423,7 +423,7 @@ export class SandboxSession<T extends Services = Services> {
         throw Error("Unknown volume operation");
     }
   }
-  /** Keep private workspaces staged. Serve eligible volumes through WebDAV or FUSE. */
+  /** Keep private workspaces staged. Serve eligible service volumes on demand. */
   private async execute(
     kind: RuntimeKind,
     code: string,
@@ -437,15 +437,17 @@ export class SandboxSession<T extends Services = Services> {
       trees: Record<string, Tree> = Object.create(null),
       writable: string[] = [];
     this.live.clear();
-    const webdav = this.backend.volumeMode === "webdav";
-    const cache = webdav ? new Map<string, Uint8Array>() : undefined;
+    const readOnlyLive =
+      this.backend.volumeMode === "webdav" ||
+      this.backend.volumeMode === "projfs";
+    const cache = readOnlyLive ? new Map<string, Uint8Array>() : undefined;
     for (const [root, v] of Object.entries(this.volumes)) {
       const name = root.slice(1);
       if (v.capabilities.writable && !this.scope.permissions.denies(root, true))
         writable.push(name);
       if (
         (this.backend.volumeMode === "fuse" ||
-          (webdav &&
+          (readOnlyLive &&
             !writable.includes(name) &&
             v.capabilities.read &&
             v.capabilities.listDir)) &&

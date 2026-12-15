@@ -19,20 +19,29 @@ function platform(t, value) {
 }
 
 test("Windows config, distribution validation and local selection", async (t) => {
-  for (const cls of [b.WSLBackend, b.WinFspBackend]) {
+  for (const cls of [b.WSLBackend, b.WinFspBackend, b.ProjFSBackend]) {
     const { name, volumeMode } = new cls();
-    assert.equal(volumeMode, "fuse");
+    assert.equal(volumeMode, name === "projfs" ? "projfs" : "fuse");
     assert.equal(new cls({ volumeMode: "sync" }).volumeMode, "sync");
     assert.throws(() => new cls({ volumeMode: "invalid" }));
     const backend = await (await config(name)).backend();
     assert(backend instanceof cls);
-    assert.equal(backend.volumeMode, "fuse");
+    assert.equal(backend.volumeMode, volumeMode);
     await assert.rejects(
       new b.SandboxConfig({
         backend: { type: name, [name]: { unexpected: 1 } },
       }).backend(),
     );
   }
+  for (const volumeMode of ["fuse", "webdav"])
+    assert.throws(() => new b.ProjFSBackend({ volumeMode }));
+  for (const C of [
+    b.WSLBackend,
+    b.WinFspBackend,
+    b.LinuxSandboxBackend,
+    b.MacOSSandboxBackend,
+  ])
+    assert.throws(() => new C({ volumeMode: "projfs" }));
   for (const distribution of [
     "",
     "a;b",
@@ -60,16 +69,22 @@ test("Windows config, distribution validation and local selection", async (t) =>
 
 test("no Windows host fallback or unsupported native commands", async (t) => {
   platform(t, "darwin");
-  for (const backend of [new b.WSLBackend(), new b.WinFspBackend()]) {
+  for (const backend of [
+    new b.WSLBackend(),
+    new b.WinFspBackend(),
+    new b.ProjFSBackend(),
+  ]) {
     const box = b.Sandbox.create({ backend });
     await assert.rejects(box.spawn({ deferCompute: false }), /Windows host/);
     assert.deepEqual(box.list(), []);
   }
-  const box = b.Sandbox.create({
-    backend: new b.WinFspBackend(),
-    commands: [new b.Command("demo", () => "no")],
-  });
-  await assert.rejects(box.spawn(), /commands unavailable/);
+  for (const backend of [new b.WinFspBackend(), new b.ProjFSBackend()]) {
+    const box = b.Sandbox.create({
+      backend,
+      commands: [new b.Command("demo", () => "no")],
+    });
+    await assert.rejects(box.spawn(), /commands unavailable/);
+  }
 });
 
 test(
@@ -123,7 +138,61 @@ test(
   },
 );
 
-for (const name of ["winfsp", "wsl"]) {
+test("ProjFS projects only authorized read-only volumes and shares whole-file downloads", async () => {
+  const backend = new b.ProjFSBackend();
+  let reads = 0;
+  class Input extends b.MemoryVolume {
+    async read(path, opts) {
+      reads++;
+      return super.read(path, opts);
+    }
+  }
+  backend.open = async () => ({
+    async run(cfg, dispatch) {
+      assert.deepEqual(cfg.live, ["assets"]);
+      assert.deepEqual(cfg.trees.assets, {});
+      assert(cfg.writable.includes("output"));
+      assert.equal(cfg.trees.output.x, "eA==");
+      const call = (method, path, extra = {}) =>
+        dispatch({ op: "volume", method, path, ...extra });
+      assert.deepEqual(await call("list", "/assets/", { details: true }), [
+        { name: "data", size: 4 },
+      ]);
+      assert.deepEqual(await call("stat", "/assets/data"), { size: 4 });
+      assert.equal(reads, 0);
+      for (const path of ["/assets/secret", "/workspace/x", "/output/x"])
+        await assert.rejects(call("read", path, { offset: 0, length: 1 }));
+      for (const offset of [0, 2])
+        assert.equal(
+          await call("read", "/assets/data", { offset, length: 2 }),
+          "NDI=",
+        );
+      assert.equal(reads, 1);
+      return { exitCode: 0, stdout: "ok", stderr: "", trees: {} };
+    },
+    async close() {},
+  });
+  const box = b.Sandbox.create({
+    backend,
+    mounts: {
+      "/assets": new Input({ data: "4242", secret: "hidden" }),
+      "/output": new b.MemoryVolume(
+        { x: "x" },
+        { capabilities: b.VolumeCapabilities.readWrite() },
+      ),
+    },
+    permissions: new b.SandboxPermissions({ denyRead: ["/assets/secret"] }),
+  });
+  const s = await box.spawn();
+  try {
+    assert.equal((await s.ts("1")).stdout, "ok");
+  } finally {
+    await s.close();
+    await box.close();
+  }
+});
+
+for (const name of ["winfsp", "wsl", "projfs"]) {
   test(
     "real Windows " + name + " live and staged writes",
     {

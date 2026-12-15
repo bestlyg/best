@@ -30,8 +30,12 @@ test("macOS defaults to WebDAV and other backends reject it", async () => {
 
 const mac = { skip: process.platform !== "darwin" };
 test(
-  "WebDAV reads selected HTTP files and runs a TypeScript entry from a second mount",
-  mac,
+  "WebDAV or ProjFS reads selected HTTP files and runs a TypeScript entry from a second mount",
+  {
+    skip:
+      process.platform !== "darwin" &&
+      !(process.platform === "win32" && process.env.BEST_TEST_PROJFS),
+  },
   async () => {
     const requests = [];
     const server = createServer((req, res) => {
@@ -43,6 +47,10 @@ test(
     await once(server, "listening");
     const url = "http://127.0.0.1:" + server.address().port;
     const box = b.Sandbox.create({
+      backend:
+        process.platform === "win32"
+          ? new b.ProjFSBackend()
+          : new b.MacOSSandboxBackend(),
       mounts: {
         "/assets": new b.HttpVolume(
           { "a & 字.txt": url + "/a", unused: url + "/unused" },

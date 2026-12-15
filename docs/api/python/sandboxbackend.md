@@ -18,7 +18,7 @@ pageClass: api-reference api-detail
 | [`SandboxBackend`](#sandboxbackend) · 成员与类型 | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="sandboxbackend-name" data-path="name" href="#sandboxbackend-name"><code>name</code></a><br><code class="api-type">str</code><br><small>属性 · 默认 `'custom'` · 调用约定</small> | 区分后端的名称，记录到每个生命周期事件的 backend 字段。 |
-| <a class="api-member" id="sandboxbackend-volume-mode" data-path="volume_mode" href="#sandboxbackend-volume-mode"><code>volume_mode</code></a><br><code class="api-type">Literal&#91;"webdav", "sync", "fuse"&#93;</code><br><small>属性 · 默认 `'sync'` · 调用约定</small> | macOS 默认用 webdav 按需读取只读服务卷，可写卷、工作区与目录卷使用 sync。显式 fuse 需要 macFUSE，其他平台不接受 webdav。 |
+| <a class="api-member" id="sandboxbackend-volume-mode" data-path="volume_mode" href="#sandboxbackend-volume-mode"><code>volume_mode</code></a><br><code class="api-type">Literal&#91;"sync", "fuse", "webdav", "projfs"&#93;</code><br><small>属性 · 默认 `'sync'` · 调用约定</small> | 卷进入脚本的方式。sync 暂存文件，fuse 实时转发操作。webdav 和 projfs 分别在 macOS 和 Windows 按需读取只读服务卷。 |
 | <a class="api-member" id="sandboxbackend-supports-network" data-path="supports_network" href="#sandboxbackend-supports-network"><code>supports_network</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `False` · 调用约定</small> | 是否能强制执行网络策略。默认关闭，声明支持后实现方负责落实域名等限制。 |
 | <a class="api-member" id="sandboxbackend-supports-commands" data-path="supports_commands" href="#sandboxbackend-supports-commands"><code>supports_commands</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `True` · 调用约定</small> | 是否可以把脚本中的命令转交宿主回调。为假时注册命令会导致会话创建失败。 |
 

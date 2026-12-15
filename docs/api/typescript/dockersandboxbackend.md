@@ -11,13 +11,13 @@ pageClass: api-reference api-detail
 
 <!-- api:DockerSandboxBackend -->
 
-类 · `import { DockerSandboxBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L238)
+类 · `import { DockerSandboxBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L265)
 
 ## 成员与类型
 
 | [`DockerSandboxBackend`](#dockersandboxbackend) · 成员与类型 | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="dockersandboxbackend-python" data-path="python" href="#dockersandboxbackend-python"><code>python</code></a><br><code class="api-type">string</code><br><small>只读 · 属性 · 来自 [Local](./local)</small> | macOS 或 WinFsp 使用的 Python 解释器。Linux、WSL2 和 Docker 使用隔离环境中的 python3。 |
+| <a class="api-member" id="dockersandboxbackend-python" data-path="python" href="#dockersandboxbackend-python"><code>python</code></a><br><code class="api-type">string</code><br><small>只读 · 属性 · 来自 [Local](./local)</small> | macOS 或原生 Windows 后端使用的 Python 解释器。Linux、WSL2 和 Docker 使用隔离环境中的 python3。 |
 | <a class="api-member" id="dockersandboxbackend-image" data-path="image" href="#dockersandboxbackend-image"><code>image</code></a><br><code class="api-type">string</code><br><small>只读 · 属性</small> | 预先加载到本机的容器镜像引用。请确保镜像包含所需的执行环境。 |
 | <a class="api-member" id="dockersandboxbackend-name" data-path="name" href="#dockersandboxbackend-name"><code>name</code></a><br><code class="api-type">"docker"</code><br><small>只读 · 属性</small> | 区分后端的名称，记录到每个生命周期事件的 backend 字段。 |
 | <a class="api-member" id="dockersandboxbackend-volumemode" data-path="volumeMode" href="#dockersandboxbackend-volumemode"><code>volumeMode</code></a><br><code class="api-type">"sync"</code><br><small>只读 · 属性</small> | 只使用同步视图，在脚本成功退出后校验并应用差异。 |

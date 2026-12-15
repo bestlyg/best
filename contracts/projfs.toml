@@ -1,0 +1,5 @@
+[backend]
+type = "projfs"
+
+[backend.projfs]
+volume_mode = "projfs"

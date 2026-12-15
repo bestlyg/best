@@ -506,7 +506,7 @@ class SandboxSession:
                 if not name.endswith("/"):
                     v, p = self.vfs._resolve(f"{path}/{name}", "read")
                     try:
-                        entry["size"] = await v._webdav_size(p)
+                        entry["size"] = await v._metadata_size(p)
                     except (OSError, KeyError, ValueError):
                         # A missing HEAD or a concurrently removed file does
                         # not invalidate the rest of the directory.
@@ -536,7 +536,7 @@ class SandboxSession:
                 and (op == "read" or type(v).stat is Volume.stat)
             ):
                 if op == "stat" and path not in cache:
-                    size = await v._webdav_size(p)
+                    size = await v._metadata_size(p)
                     if size is not None:
                         return {"size": size}
                 if path not in cache:
@@ -574,11 +574,11 @@ class SandboxSession:
         raise ValueError("Unknown operation")
 
     async def _execute(self, kind, code, timeout, max_output_bytes, scope, entry):
-        """Keep private workspaces staged. Serve eligible volumes through WebDAV or FUSE."""
+        """Keep private workspaces staged. Serve eligible service volumes on demand."""
         backend = self.owner.backend
         self._live = set()
-        webdav = backend.volume_mode == "webdav"
-        cache = {} if webdav else None
+        read_only_live = backend.volume_mode in ("webdav", "projfs")
+        cache = {} if read_only_live else None
         trees = {}
         original = {}
         writable = []
@@ -590,7 +590,7 @@ class SandboxSession:
                 (
                     backend.volume_mode == "fuse"
                     or (
-                        webdav
+                        read_only_live
                         and name not in writable
                         and v.capabilities.read
                         and v.capabilities.listdir
@@ -612,7 +612,7 @@ class SandboxSession:
             if "/" + root in self._live:
                 volume, name = self.vfs._resolve(entry, "read")
                 if (
-                    webdav
+                    read_only_live
                     and type(volume).stat is Volume.stat
                     and type(volume).read_range is Volume.read_range
                 ):

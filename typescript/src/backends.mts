@@ -198,6 +198,52 @@ export class WSLBackend implements SandboxBackend {
   }
 }
 
+function windowsOptions(mode: string, live: string, python?: string) {
+  if (mode !== live && mode !== "sync") throw Error("Invalid volume mode");
+  if (
+    python !== undefined &&
+    (typeof python !== "string" || !python || python.includes("\0"))
+  )
+    throw Error("Invalid Python executable");
+}
+
+function windowsExecution(
+  backend: ProjFSBackend | WinFspBackend,
+  scope: SessionScope,
+): Execution {
+  if (process.platform !== "win32")
+    throw Error(backend.constructor.name + " requires a Windows host");
+  return {
+    instanceId: scope.sandboxId,
+    run: (cfg, dispatch, signal) =>
+      invoke(
+        [runner()],
+        { ...cfg, backend: backend.name, python: backend.python },
+        dispatch,
+        signal,
+        true,
+      ),
+    async close() {},
+  };
+}
+
+/** Run in Windows AppContainer with read-only ProjFS service volumes and staged writes. */
+export class ProjFSBackend implements SandboxBackend {
+  readonly name = "projfs";
+  readonly supportsCommands = false;
+  readonly volumeMode: "sync" | "projfs";
+  readonly python?: string;
+  constructor(opts: { volumeMode?: "sync" | "projfs"; python?: string } = {}) {
+    const { volumeMode = "projfs", python } = opts;
+    windowsOptions(volumeMode, "projfs", python);
+    this.volumeMode = volumeMode;
+    this.python = python;
+  }
+  async open(scope: SessionScope): Promise<Execution> {
+    return windowsExecution(this, scope);
+  }
+}
+
 /** Run native Windows programs in AppContainer with WinFsp service mounts. */
 export class WinFspBackend implements SandboxBackend {
   readonly name = "winfsp";
@@ -206,31 +252,12 @@ export class WinFspBackend implements SandboxBackend {
   readonly python?: string;
   constructor(opts: { volumeMode?: "sync" | "fuse"; python?: string } = {}) {
     const { volumeMode = "fuse", python } = opts;
-    if (!["sync", "fuse"].includes(volumeMode))
-      throw Error("Invalid volume mode");
-    if (
-      python !== undefined &&
-      (typeof python !== "string" || !python || python.includes("\0"))
-    )
-      throw Error("Invalid Python executable");
+    windowsOptions(volumeMode, "fuse", python);
     this.volumeMode = volumeMode;
     this.python = python;
   }
   async open(scope: SessionScope): Promise<Execution> {
-    if (process.platform !== "win32")
-      throw Error("WinFspBackend requires a Windows host");
-    return {
-      instanceId: scope.sandboxId,
-      run: (cfg, dispatch, signal) =>
-        invoke(
-          [runner()],
-          { ...cfg, backend: this.name, python: this.python },
-          dispatch,
-          signal,
-          true,
-        ),
-      async close() {},
-    };
+    return windowsExecution(this, scope);
   }
 }
 

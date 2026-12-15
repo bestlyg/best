@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:CloudVM -->
 
-类型 · `import type { CloudVM } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L414)
+类型 · `import type { CloudVM } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L441)
 
 ## 成员与类型
 

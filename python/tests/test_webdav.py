@@ -1,7 +1,8 @@
-"""Default macOS WebDAV transport, with no external network or macFUSE required."""
+"""macOS WebDAV and the HTTP contract shared with Windows ProjFS."""
 
 import asyncio
 import http.client
+import os
 import subprocess
 import sys
 import threading
@@ -34,7 +35,11 @@ def test_macos_volume_modes(monkeypatch):
     )
 
 
-@mac
+@pytest.mark.skipif(
+    sys.platform != "darwin"
+    and not (sys.platform == "win32" and os.getenv("BEST_TEST_PROJFS")),
+    reason="Requires macOS WebDAV or enabled Windows ProjFS",
+)
 @pytest.mark.asyncio
 async def test_http_read_on_demand_and_staged_writes(monkeypatch):
     monkeypatch.setenv("no_proxy", "127.0.0.1")
@@ -60,7 +65,9 @@ async def test_http_read_on_demand_and_staged_writes(monkeypatch):
     server = ThreadingHTTPServer(("127.0.0.1", 0), Origin)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{server.server_port}"
+    windows = sys.platform == "win32"
     box = b.Sandbox.create(
+        backend=b.ProjFSBackend() if windows else b.MacOSSandboxBackend(),
         mounts={
             "/assets": b.HttpVolume(
                 {
@@ -75,7 +82,7 @@ async def test_http_read_on_demand_and_staged_writes(monkeypatch):
         permissions=b.SandboxPermissions(deny_read=("/assets/nested/private",)),
     )
     try:
-        assert box.backend.volume_mode == "webdav"
+        assert box.backend.volume_mode == ("projfs" if windows else "webdav")
         async with box.spawn() as s:
             result = await s.python("""
 import os
@@ -89,7 +96,7 @@ assert not (root/'private').exists()
 assert p.read_bytes()==b'01234567'*100000
 try: p.write_bytes(b'overwritten')
 except OSError: pass
-else: raise AssertionError("writable WebDAV")
+else: raise AssertionError("writable input")
 Path('output/ok').write_text('yes')
 Path('workspace/x').write_text('42')
 print(os.getcwd())
@@ -100,7 +107,9 @@ print(os.getcwd())
             assert all(p != "/c" and auth == "Bearer demo" for _, p, auth in requests)
             assert await s.read_file("/output/ok") == "yes"
             assert await s.read_file("/workspace/x") == "42"
-            failed = await s.bash("echo no > output/ok; exit 7")
+            failed = await s.python(
+                "open('output/ok','w').write('no')\nraise SystemExit(7)"
+            )
             assert failed.exit_code == 7
             assert await s.read_file("/output/ok") == "yes"
     finally:

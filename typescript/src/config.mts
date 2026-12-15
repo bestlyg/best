@@ -11,6 +11,7 @@ import {
   MacOSSandboxBackend,
   LinuxSandboxBackend,
   DockerSandboxBackend,
+  ProjFSBackend,
   WinFspBackend,
   WSLBackend,
   E2BSandboxBackend,
@@ -119,6 +120,7 @@ export class SandboxConfig {
       "linux",
       "docker",
       "wsl",
+      "projfs",
       "winfsp",
       "cube",
       "e2b",
@@ -142,6 +144,7 @@ export class SandboxConfig {
       linux: ["volume_mode", "python"],
       docker: ["image", "python"],
       wsl: ["distribution", "volume_mode"],
+      projfs: ["volume_mode", "python"],
       winfsp: ["volume_mode", "python"],
       cube: [
         "template",
@@ -177,6 +180,8 @@ export class SandboxConfig {
           distribution: v.distribution,
           volumeMode: v.volume_mode,
         });
+      case "projfs":
+        return new ProjFSBackend(local);
       case "winfsp":
         return new WinFspBackend(local);
       case "macos":

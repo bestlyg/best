@@ -846,13 +846,17 @@ const stagedMode = [
   'Literal["sync"]',
   "只使用同步视图，在脚本成功退出后校验并应用差异。",
 ];
+const projVolumeMode = [
+  'Literal["projfs", "sync"]',
+  "默认通过 Windows ProjFS 按需读取只读服务卷。可写卷、工作区与目录卷使用 sync。显式选择 sync 可跳过系统组件。",
+];
 const macVolumeMode = [
   'Literal["webdav", "sync", "fuse"]',
   "macOS 默认用 webdav 按需读取只读服务卷，可写卷、工作区与目录卷使用 sync。显式 fuse 需要 macFUSE，其他平台不接受 webdav。",
 ];
 const python = [
   "str",
-  "macOS 或 WinFsp 使用的 Python 解释器。Linux、WSL2 和 Docker 使用隔离环境中的 python3。",
+  "macOS 或原生 Windows 后端使用的 Python 解释器。Linux、WSL2 和 Docker 使用隔离环境中的 python3。",
 ];
 const image = [
   "str",
@@ -1031,7 +1035,13 @@ Object.assign(common, {
     "run.signal": "超时或用户取消时触发。实现方应停止本次工作并回收子进程。",
     close: "释放此会话独占的句柄。云后端可能按配置把健康实例转为空闲状态。",
   },
-  SandboxBackend: { ...backendSpec, volumeMode: macVolumeMode },
+  SandboxBackend: {
+    ...backendSpec,
+    volumeMode: [
+      'Literal["sync", "fuse", "webdav", "projfs"]',
+      "卷进入脚本的方式。sync 暂存文件，fuse 实时转发操作。webdav 和 projfs 分别在 macOS 和 Windows 按需读取只读服务卷。",
+    ],
+  },
   LocalOptions: localOpt,
   Local: { ...local, volumeMode: macVolumeMode },
   "backends._Local": { ...local, volumeMode: macVolumeMode },
@@ -1088,6 +1098,21 @@ Object.assign(common, {
         ...group("opts", { distribution, volumeMode }),
       },
       "通过 wsl.exe 在 WSL2 内启动 Linux Runner，支持宿主命令和实时卷。",
+    ),
+  },
+  ProjFSBackend: {
+    ...backendSpec,
+    volumeMode: projVolumeMode,
+    python: winPython,
+    ...ctor(
+      "ProjFSBackend",
+      {
+        python: winPython,
+        volumeMode: projVolumeMode,
+        opts: "Windows 解释器和服务卷模式。省略时使用 projfs，sync 无需启用 ProjFS。",
+        ...group("opts", { python: winPython, volumeMode: projVolumeMode }),
+      },
+      "在 Windows AppContainer 中启动进程，由系统 ProjFS 按需读取只读服务卷。拒绝注册宿主命令。",
     ),
   },
   WinFspBackend: {
@@ -1325,6 +1350,7 @@ const tsNotes = {
     [
       "Local",
       "WSLBackend",
+      "ProjFSBackend",
       "WinFspBackend",
       "LinuxSandboxBackend",
       "MacOSSandboxBackend",

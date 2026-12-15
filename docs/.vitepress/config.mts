@@ -92,6 +92,7 @@ const sidebar: DefaultTheme.SidebarItem[] = [
       { text: "macOS · Seatbelt", link: "/backend/macos" },
       { text: "Linux · Bubblewrap", link: "/backend/linux" },
       { text: "Windows · WSL2", link: "/backend/wsl" },
+      { text: "Windows · ProjFS", link: "/backend/projfs" },
       { text: "Windows · WinFsp", link: "/backend/winfsp" },
       { text: "Docker", link: "/backend/docker" },
       { text: "Cube", link: "/backend/cube" },

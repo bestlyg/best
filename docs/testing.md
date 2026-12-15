@@ -66,6 +66,7 @@ TypeScript 示例首次安装依赖后，后续可直接运行 `pnpm start`。�
 | macOS | 运行原生命令、WebDAV 只读挂载、拒绝读取、版本冲突和超时 | 开启 macFUSE 5 |
 | Linux | Linux 上运行 Bubblewrap 同步模式 | 开启 FUSE |
 | WSL2 | 校验启动参数、双向回调和平台限制 | Windows 上配置 WSL2 和 Linux Runner |
+| ProjFS | 校验卷选择、只读回调、名称及分块范围 | Windows 启用 Client-ProjFS 并配置解释器 |
 | WinFsp | 校验配置、路径、协议和拒绝宿主命令 | Windows 上安装 WinFsp 并配置解释器 |
 | Docker | 默认跳过 | 本地守护程序与预装镜像 |
 | E2B / Cube | 官方 SDK 连接本地 REST 和 Connect RPC 服务，检查身份、授权头、回调和释放。独立测试验证实例池 | 真实模板与凭据 |
@@ -100,27 +101,27 @@ node --test typescript/test/webdav.test.mjs
 
 ## Windows 实机验证 {#windows-validation}
 
-在 Windows 主机上先按[WSL2](./backend/wsl)或[WinFsp](./backend/winfsp)准备环境。以下命令从仓库根目录启动，使用 PowerShell。按环境选择一个开关。不要用 Windows 宿主的 `BEST_TEST_FUSE` 代替这两个专用开关。
+在 Windows 主机上先按 [WSL2](./backend/wsl)、[ProjFS](./backend/projfs) 或 [WinFsp](./backend/winfsp) 准备环境。以下命令从仓库根目录启动，使用 PowerShell。按环境选择一个开关。不要用 Windows 宿主的 `BEST_TEST_FUSE` 代替这些专用开关。
 
 ```powershell
 pnpm install --frozen-lockfile --ignore-scripts
 pnpm run build
-$env:BEST_TEST_WSL = "1"
-# 测试原生后端时改用 $env:BEST_TEST_WINFSP = "1"
-uv run --locked pytest -q -rs python/tests/test_windows.py
-node --test typescript/test/windows.test.mjs
+$env:BEST_TEST_PROJFS = "1"
+# 另两个后端分别使用 BEST_TEST_WSL 和 BEST_TEST_WINFSP
+uv run --locked pytest -q -rs python/tests/test_windows.py python/tests/test_webdav.py
+node --test typescript/test/windows.test.mjs typescript/test/webdav.test.mjs
 ```
 
-WSL2 测试使用系统默认发行版。Python 检查实时卷读写、只读保护、同步回写、失败时保留原工作区，以及 WSL2 的命令回调或原生 AppContainer 的私有文件隔离。Node 从工作区启动 TypeScript 文件并校验读写和失败后保留的文件。确认目标后端的测试实际运行，不能将跳过记为通过。切换后端前可用 `Remove-Item Env:BEST_TEST_WSL` 清除前一个开关。
+ProjFS 与 macOS WebDAV 共用本地 HTTP 源站测试。检查嵌套目录、中文文件名、只读保护、凭据、未访问文件的 GET 次数和按文件执行。WSL2 测试使用系统默认发行版。Python 检查实时卷读写、只读保护、同步回写、失败时保留原工作区，以及 WSL2 的命令回调或原生 AppContainer 的私有文件隔离。Node 从工作区启动 TypeScript 文件并校验读写和失败后保留的文件。确认目标后端的测试实际运行，不能将跳过记为通过。切换后端前可用 `Remove-Item Env:BEST_TEST_PROJFS` 清除前一个开关。
 
-探针还会跨两条命令检查工作区，原生模式需要额外安装 Git for Windows。把文件名换成 `winfsp.toml` 可测试原生后端。
+探针还会跨两条命令检查工作区，原生模式需要额外安装 Git for Windows。把文件名换成 `winfsp.toml` 或 `wsl.toml` 可测试其他 Windows 后端。
 
 ```powershell
-uv run --locked --project examples/probe-py examples/probe-py/main.py contracts/wsl.toml
-pnpm --dir examples/probe-ts start ../../contracts/wsl.toml
+uv run --locked --project examples/probe-py examples/probe-py/main.py contracts/projfs.toml
+pnpm --dir examples/probe-ts start ../../contracts/projfs.toml
 ```
 
-预期输出 `wsl ok` 或 `winfsp ok`。对比 `sync` 和 `fuse` 时，请使用独立的 TOML 文件，保留仓库里的实时挂载测试配置。
+预期输出 `projfs ok`、`winfsp ok` 或 `wsl ok`。对比 `sync` 和按需挂载时，请使用独立的 TOML 文件，保留仓库里的实时挂载测试配置。
 
 ## 本地验证远程协议
 

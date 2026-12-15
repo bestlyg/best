@@ -213,6 +213,45 @@ class WSLBackend(SandboxBackend):
         return _Execution(scope.sandbox_id, run)
 
 
+def _windows_options(volume_mode, live_mode, python):
+    if volume_mode not in ("sync", live_mode):
+        raise ValueError("Invalid volume mode")
+    if python is not None and (
+        not isinstance(python, str) or not python or "\0" in python
+    ):
+        raise ValueError("Invalid Python executable")
+
+
+def _windows_execution(backend, scope):
+    if sys.platform != "win32":
+        raise RuntimeError(f"{type(backend).__name__} requires a Windows host")
+
+    async def run(cfg, dispatch):
+        return await _process(
+            [str(_runner())],
+            {**cfg, "backend": backend.name, "python": backend.python},
+            dispatch,
+            stop_on_eof=True,
+        )
+
+    return _Execution(scope.sandbox_id, run)
+
+
+class ProjFSBackend(SandboxBackend):
+    """Run in Windows AppContainer with read-only ProjFS service volumes and staged writes."""
+
+    name = "projfs"
+    supports_commands = False
+
+    def __init__(self, *, volume_mode="projfs", python: str | None = None):
+        _windows_options(volume_mode, "projfs", python)
+        self.volume_mode = volume_mode
+        self.python = python
+
+    async def open(self, scope):
+        return _windows_execution(self, scope)
+
+
 class WinFspBackend(SandboxBackend):
     """Run native Windows programs in AppContainer with WinFsp service mounts."""
 
@@ -220,28 +259,12 @@ class WinFspBackend(SandboxBackend):
     supports_commands = False
 
     def __init__(self, *, volume_mode="fuse", python: str | None = None):
-        if volume_mode not in ("sync", "fuse"):
-            raise ValueError("Invalid volume mode")
-        if python is not None and (
-            not isinstance(python, str) or not python or "\0" in python
-        ):
-            raise ValueError("Invalid Python executable")
+        _windows_options(volume_mode, "fuse", python)
         self.volume_mode = volume_mode
         self.python = python
 
     async def open(self, scope):
-        if sys.platform != "win32":
-            raise RuntimeError("WinFspBackend requires a Windows host")
-
-        async def run(cfg, dispatch):
-            return await _process(
-                [str(_runner())],
-                {**cfg, "backend": self.name, "python": self.python},
-                dispatch,
-                stop_on_eof=True,
-            )
-
-        return _Execution(scope.sandbox_id, run)
+        return _windows_execution(self, scope)
 
 
 class DockerSandboxBackend(_Local):
@@ -604,6 +627,7 @@ def backend_from_config(cfg):
         "linux": LinuxSandboxBackend,
         "docker": DockerSandboxBackend,
         "wsl": WSLBackend,
+        "projfs": ProjFSBackend,
         "winfsp": WinFspBackend,
         "cube": CubeSandboxBackend,
         "e2b": E2BSandboxBackend,
