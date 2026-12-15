@@ -21,6 +21,8 @@ pnpm run examples
 
 `pnpm run examples` 逐个进入 `examples/` 下的应用目录，从各自的入口启动，核对输出并运行 TypeScript 严格类型检查。Python 验证使用隔离环境，只安装该项目声明的依赖。
 
+命令测试共用 `contracts/command.json`。每一行依次给出 Bash 命令、退出码、标准输出和标准错误。运行 `uv run --locked pytest -q python/tests/test_command.py` 和 `pnpm run build && node --test typescript/test/command.test.mjs` 可单独比对两端解析和校验行为。
+
 共享 Runner 的 Rust 入口在 `runtime/src/main.rs`。两个 SDK 都调用 Cargo 编译它。只改 Rust 源码时，先运行 `pnpm run build` 更新两端本地二进制。仅开发 Python 时也可以运行 `cargo build --release --locked --manifest-path runtime/Cargo.toml`。Python wheel 带本机二进制，sdist 包含 Rust 源码，Node 包按系统与 CPU 架构查找二进制。两个 SDK 共享 `contracts` 下的身份样本、配置和测试协议。
 
 ## 单独启动示例
@@ -46,6 +48,7 @@ pnpm run typecheck
 | 内容 | Python 目录 | TypeScript 目录 |
 |---|---|---|
 | [快速接入](./guide) | `quickstart-py` | `quickstart-ts` |
+| [命令参数与结果校验](./plugins/command) | `typed-command-py` | `typed-command-ts` |
 | [环境变量](./concepts/environment) | `environment-py` | `environment-ts` |
 | [执行 JavaScript](./concepts/execution#让三种语言共享文件) | `javascript-py` | `javascript-ts` |
 | [日志和指标](./plugins/plugin) | `plugins-py` | `plugins-ts` |

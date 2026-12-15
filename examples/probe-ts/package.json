@@ -13,7 +13,8 @@
   },
   "dependencies": {
     "best-sandbox": "workspace:*",
-    "e2b": "2.67.1"
+    "e2b": "2.67.1",
+    "zod": "^4.0.0"
   },
   "devDependencies": {
     "@types/node": "^22.19.0",

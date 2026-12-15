@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { Command } from "best-sandbox";
 import {
   Sandbox,
   MemoryVolume,
@@ -128,3 +130,27 @@ new ProjFSBackend({ volumeMode: "fuse" });
 new WinFspBackend({ distribution: "Ubuntu" });
 // @ts-expect-error The WSL transport cannot silently switch to Docker.
 new WSLBackend({ image: "local" });
+
+const price = new Command("price", {
+  input: z.object({ cents: z.string().transform(Number) }),
+  output: z.number().transform(String),
+  handler(scope, order) {
+    const amount: number = order.cents;
+    // @ts-expect-error The handler receives the parsed value.
+    order.cents.toUpperCase();
+    // @ts-expect-error No unregistered fields.
+    order.secret;
+    return amount;
+  },
+});
+Sandbox.create({ commands: [price] });
+const transformed: string = price.output.parse(42);
+await price.invoke(s.scope, { cents: "42" });
+// @ts-expect-error Structured calls use the input type before transforms.
+await price.invoke(s.scope, { cents: 42 });
+new Command("invalid", {
+  input: z.strictObject({}),
+  output: z.object({ total: z.number() }),
+  // @ts-expect-error The output schema requires a number.
+  handler: () => ({ total: "not a number" }),
+});

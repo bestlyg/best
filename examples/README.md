@@ -9,6 +9,7 @@
 | 主题 | Python | TypeScript | 预期结果 |
 |---|---|---|---|
 | 第一份报告 | [quickstart-py](./quickstart-py/) | [quickstart-ts](./quickstart-ts/) | `report-1`、`10` |
+| 命令参数与结果校验 | [typed-command-py](./typed-command-py/) | [typed-command-ts](./typed-command-ts/) | `42`、`2` |
 | 环境变量和命令回调 | [environment-py](./environment-py/) | [environment-ts](./environment-ts/) | `once`、`42`、`once`、`session` |
 | Bash → JavaScript → Python | [javascript-py](./javascript-py/) | [javascript-ts](./javascript-ts/) | `30` |
 | 日志和指标 | [plugins-py](./plugins-py/) | [plugins-ts](./plugins-ts/) | `plugins 1 succeeded` |

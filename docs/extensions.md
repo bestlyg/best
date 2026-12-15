@@ -5,7 +5,7 @@
 | 场景 | 扩展点 | 谁负责安全检查 |
 |---|---|---|
 | 让脚本读取一份数据 | [Volume](./volumes/volume) 和 [挂载表](./volumes/vfs#bindings) | 宿主选取数据，SDK 检查路径和能力 |
-| 脚本需要请求一次受限计算 | [Command](./plugins/command) | 命令处理器检查参数与身份 |
+| 脚本需要请求一次受限计算 | [Command](./plugins/command) | Pydantic 或 Zod 校验输入与输出，处理器检查访问权 |
 | 宿主需要查询或提交业务数据 | [Service](./plugins/service) | 服务处理器执行鉴权 |
 | 需要统计失败率或计算耗时 | [生命周期插件](./plugins/plugin) | 插件选择需要的事件和字段 |
 | 需要接入现有日志框架 | [日志插件](./plugins/logger) | 宿主负责脱敏与保存 |
@@ -22,7 +22,7 @@
 
 ## Command 与 Service
 
-例如脚本只需要知道本次执行编号，可以公开一个 `job_label` 命令。若任务结束后需要写入业务数据库，让应用核对结果后再调用 `session.call`。两者都能取得[调用上下文](./concepts/scope)，只有命令会进入脚本的搜索路径。
+脚本调用 `quote --quantity 2` 时，SDK 解析命名选项并交给输入模型校验。处理器收到订单对象，输出模型决定返回给脚本的报价。参见[命令定义和示例](./plugins/command)。若任务结束后需要写入业务数据库，让应用核对结果后再调用 `session.call`。两者都能取得[调用上下文](./concepts/scope)，只有命令会进入脚本的搜索路径。
 
 ## 生命周期插件
 

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { Command, SandboxConfig, MemoryVolume } from "best-sandbox";
 import assert from "node:assert/strict";
 import { parseArgs } from "node:util";
@@ -13,7 +14,13 @@ const cfg = await SandboxConfig.fromFile(
 const box = await cfg.create({
   mounts: { "/input": new MemoryVolume({ value: "21" }) },
   commands: values.reuse
-    ? [new Command("job_label", (scope) => scope.executionId)]
+    ? [
+        new Command("job_label", {
+          input: z.strictObject({}),
+          output: z.string(),
+          handler: (scope) => scope.executionId,
+        }),
+      ]
     : [],
 });
 try {

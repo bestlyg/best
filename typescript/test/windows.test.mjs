@@ -1,3 +1,4 @@
+import { z } from "zod";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -93,7 +94,13 @@ test("no Windows host fallback or unsupported native commands", async (t) => {
   for (const backend of [new b.WinFspBackend(), new b.ProjFSBackend()]) {
     const box = b.Sandbox.create({
       backend,
-      commands: [new b.Command("demo", () => "no")],
+      commands: [
+        new b.Command("demo", {
+          input: z.strictObject({}),
+          output: z.string(),
+          handler: () => "no",
+        }),
+      ],
     });
     await assert.rejects(box.spawn(), /commands unavailable/);
   }
@@ -124,7 +131,7 @@ test(
         ' assert.equal(data.env.TEST,"42");assert.equal(data.code,"echo 42");',
         ' console.log(JSON.stringify({op:"volume",method:"read",path:"/input/file",offset:1,length:2}));',
         ' } else if(i===2){assert.equal(Buffer.from(data.value,"base64").toString(),"42");',
-        ' console.log(JSON.stringify({op:"command",name:"demo",args:["42"]}));',
+        ' console.log(JSON.stringify({op:"command",name:"demo",args:["--value","42"]}));',
         ' } else {assert.equal(data.value.stdout,"42");console.log(JSON.stringify({result:{stdout:"ok",stderr:"",exitCode:0,trees:{}}}));process.exit(0);}',
         "});",
       ].join("\n"),
@@ -135,7 +142,13 @@ test(
     const box = b.Sandbox.create({
       backend: new b.WSLBackend({ distribution: "My Distro" }),
       mounts: { "/input": new b.MemoryVolume({ file: "-42-" }) },
-      commands: [new b.Command("demo", (_, args) => args[0])],
+      commands: [
+        new b.Command("demo", {
+          input: z.strictObject({ value: z.number().int() }),
+          output: z.string(),
+          handler: (_, request) => String(request.value),
+        }),
+      ],
     });
     const s = await box.spawn();
     try {

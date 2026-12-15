@@ -49,7 +49,7 @@ import ApiLookup from '../.vitepress/theme/ApiLookup.vue'
 
 ### 宿主接口
 
-- [Command](./typescript/command) 注册脚本能调用的宿主命令
+- [Command](./typescript/command) 用 Zod 4 定义宿主命令的输入与输出
 - [CommandResult](./typescript/commandresult) 返回命令输出与退出码
 - [Services](./typescript/services) 声明宿主服务注册表
 

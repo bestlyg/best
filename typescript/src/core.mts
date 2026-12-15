@@ -97,7 +97,7 @@ type RunOptions = {
   signal?: AbortSignal;
 };
 function commands(items: Command[]) {
-  const map = new Map(items.map((cmd) => [cmd.name, cmd.handler]));
+  const map = new Map(items.map((cmd) => [cmd.name, cmd]));
   if (map.size !== items.length) throw Error("Duplicate command");
   return map;
 }
@@ -218,7 +218,7 @@ export class SandboxSession<T extends Services = Services> {
     readonly scope: SessionScope,
     private backend: SandboxBackend,
     mounts: Mounts,
-    private handlers: Map<string, Command["handler"]>,
+    private handlers: Map<string, Command>,
     private services: T,
     private emit: (event: SandboxEvent) => void,
     runtimes?: readonly RuntimeKind[],
@@ -339,20 +339,15 @@ export class SandboxSession<T extends Services = Services> {
     cache?: Map<string, Uint8Array>,
   ): Promise<unknown> {
     if (f.op === "command") {
-      const h = this.handlers.get(f.name);
+      const command = this.handlers.get(f.name);
       if (
-        !h ||
+        !command ||
         !Array.isArray(f.args) ||
         f.args.length > 256 ||
         !f.args.every((s: unknown) => typeof s === "string" && s.length <= 8192)
       )
         throw Error("Invalid command");
-      const r = await h(scope, f.args);
-      return {
-        stderr: "",
-        exitCode: 0,
-        ...(typeof r === "string" ? { stdout: r } : r),
-      };
+      return command.dispatch(scope, f.args);
     }
     if (f.op !== "volume") throw Error("Invalid runtime frame");
     const path = (f.path as string).replace(/\/$/, ""),

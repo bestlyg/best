@@ -1,13 +1,27 @@
 import asyncio
 
 from best_sandbox import Command, MemoryVolume, Sandbox, local_backend
+from pydantic import BaseModel, RootModel
+
+Text = RootModel[str]
+
+
+class NoArgs(BaseModel, extra="forbid"):
+    pass
 
 
 async def main():
     box = Sandbox.create(
         backend=local_backend(volume_mode="sync"),
         mounts={"/input": MemoryVolume({"numbers.txt": "2\n3\n5\n"})},
-        commands=[Command("job_label", lambda scope, args: scope.execution_id + "\n")],
+        commands=[
+            Command(
+                "job_label",
+                input=NoArgs,
+                output=Text,
+                handler=lambda scope, _: Text(scope.execution_id + "\n"),
+            )
+        ],
     )
     async with box.spawn(execution_id="report-1") as session:
         result = await session.bash("job_label > workspace/report.txt")

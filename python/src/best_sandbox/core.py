@@ -8,13 +8,14 @@ import inspect
 import json
 import re
 import time
-from collections.abc import Callable, Mapping, Sequence
-from contextlib import asynccontextmanager
+from collections.abc import Awaitable, Callable, Mapping, Sequence
+from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass, field, replace
 from types import MappingProxyType
-from typing import Literal, Protocol
+from typing import TYPE_CHECKING, Generic, Literal, Protocol, TypeVar
 from uuid import uuid4
 
+from ._command import command_parser as _command_parser
 from .config import SandboxPermissions, _environment
 from .plugins import (
     ExecutionEndEvent,
@@ -130,6 +131,13 @@ class SessionScope:
         return SandboxStorage(self.identity, self.session_id, self.execution_id)
 
 
+if TYPE_CHECKING:
+    from pydantic import BaseModel
+
+_Input = TypeVar("_Input", bound="BaseModel")
+_Output = TypeVar("_Output", bound="BaseModel")
+
+
 _RESERVED_COMMANDS = frozenset(
     [
         "bash",
@@ -161,19 +169,76 @@ _RESERVED_COMMANDS = frozenset(
 
 
 @dataclass(frozen=True)
-class Command:
-    """Expose a named host callback to scripts. Treat every argument as untrusted input."""
+class Command(Generic[_Input, _Output]):
+    """Expose a host callback with Pydantic input and output models."""
 
     name: str
-    handler: Callable
+    input: type[_Input]
+    output: type[_Output]
+    handler: Callable[[SessionScope, _Input], _Output | Awaitable[_Output]]
+    _parse: Callable = field(init=False, repr=False, compare=False)
 
     def __post_init__(self):
+        from pydantic import BaseModel
+
         if (
             not re.fullmatch(r"[a-z][a-z0-9_-]{0,63}", self.name)
             or self.name in _RESERVED_COMMANDS
             or not callable(self.handler)
         ):
             raise ValueError("Reserved or invalid command")
+        if not all(
+            isinstance(model, type)
+            and issubclass(model, BaseModel)
+            and model is not BaseModel
+            for model in (self.input, self.output)
+        ):
+            raise TypeError("Expected Pydantic input and output model classes")
+        object.__setattr__(
+            self, "_parse", _command_parser(self.name, self.input.model_json_schema())
+        )
+
+    async def _dispatch(self, scope, args):
+        try:
+            data = self._parse(args)
+        except (ValueError, RecursionError):
+            return CommandResult(stderr="Invalid command input\n", exit_code=2)
+        return await self.invoke(scope, data)
+
+    async def invoke(
+        self, scope: SessionScope, input: _Input | dict[str, object]
+    ) -> CommandResult:
+        """Validate a structured request, run the handler and emit the checked output."""
+        from pydantic import BaseModel
+
+        # Keep rejected values, validation details and host exceptions off the wire.
+        failure = CommandResult(stderr="Invalid command input\n", exit_code=2)
+        with suppress(Exception):
+            if isinstance(input, self.input):
+                data = input.model_dump(round_trip=True, warnings="error")
+                request = self.input.model_validate(data, by_name=True)
+            elif isinstance(input, dict):
+                request = self.input.model_validate(input)
+            else:
+                return failure
+            failure = CommandResult(stderr="Command failed\n", exit_code=1)
+            result = await _value(self.handler(scope, request))
+            failure = CommandResult(stderr="Invalid command output\n", exit_code=1)
+            # Do not trust a mutated or constructed model instance.
+            if isinstance(result, BaseModel):
+                result = result.model_dump(round_trip=True, warnings="error")
+            checked = self.output.model_validate(result, by_name=True)
+            data = checked.model_dump(mode="json", warnings="error")
+            text = (
+                data
+                if isinstance(data, str)
+                else json.dumps(
+                    data, ensure_ascii=False, allow_nan=False, separators=(",", ":")
+                )
+                + "\n"
+            )
+            return CommandResult(stdout=text)
+        return failure
 
 
 @dataclass(frozen=True)
@@ -214,7 +279,7 @@ def _register(entries):
     for cmd in entries:
         if cmd.name in registry:
             raise ValueError("Duplicate command")
-        registry[cmd.name] = cmd.handler
+        registry[cmd.name] = cmd
     return registry
 
 
@@ -479,7 +544,8 @@ class SandboxSession:
     async def _dispatch(self, frame, scope, cache=None):
         """Resolve runtime callbacks against the current session only."""
         if frame.get("op") == "command":
-            name, args = frame["name"], frame["args"]
+            name = frame["name"]
+            args = frame.get("args")
             if (
                 name not in self.commands
                 or not isinstance(args, list)
@@ -487,9 +553,7 @@ class SandboxSession:
                 or not all(isinstance(a, str) and len(a) <= 8192 for a in args)
             ):
                 raise PermissionError("Invalid command")
-            r = await _value(self.commands[name](scope, tuple(args)))
-            if isinstance(r, str):
-                r = CommandResult(r)
+            r = await self.commands[name]._dispatch(scope, args)
             return {"stdout": r.stdout, "stderr": r.stderr, "exitCode": r.exit_code}
         if frame.get("op") != "volume":
             raise ValueError("Invalid frame")

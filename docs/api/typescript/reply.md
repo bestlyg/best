@@ -11,13 +11,13 @@ pageClass: api-reference api-detail
 
 <!-- api:Reply -->
 
-类型 · `import type { Reply } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L90)
+类型 · `import type { Reply } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L178)
 
 ## 成员与类型
 
 | [`Reply`](#reply) · 成员与类型 | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="reply-stdout" data-path="stdout" href="#reply-stdout"><code>stdout</code></a><br><code class="api-type">string</code><br><small>字段 · 必填 · 来自 [CommandResult](./commandresult)</small> | 标准输出文本。命令回调可直接返回字符串，脚本结果保留原始换行。 |
+| <a class="api-member" id="reply-stdout" data-path="stdout" href="#reply-stdout"><code>stdout</code></a><br><code class="api-type">string</code><br><small>字段 · 必填 · 来自 [CommandResult](./commandresult)</small> | 标准输出文本。命令成功时包含校验后的结果，脚本输出保留原始换行。 |
 | <a class="api-member" id="reply-stderr" data-path="stderr" href="#reply-stderr"><code>stderr</code></a><br><code class="api-type">string</code><br><small>字段 · 必填 · 来自 [CommandResult](./commandresult)</small> | 返回的标准错误文本，没有内容时也应传入空字符串。 |
 | <a class="api-member" id="reply-exitcode" data-path="exitCode" href="#reply-exitcode"><code>exitCode</code></a><br><code class="api-type">number</code><br><small>字段 · 必填 · 来自 [CommandResult](./commandresult)</small> | 运行器报告的退出状态，0 代表成功。不能省略该字段。 |
 | <a class="api-member" id="reply-timedout" data-path="timedOut" href="#reply-timedout"><code>timedOut</code></a><br><code class="api-type">boolean</code><br><small>字段 · 可选</small> | 是否因超时结束，默认假。内置运行时以 124 表示超时，脚本应避免自行使用该退出码。 |

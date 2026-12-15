@@ -43,7 +43,7 @@ import ApiLookup from '../.vitepress/theme/ApiLookup.vue'
 
 ### 宿主接口
 
-- [Command](./python/command) 注册脚本能调用的宿主命令
+- [Command](./python/command) 用 Pydantic v2 定义宿主命令的输入与输出
 - [CommandResult](./python/commandresult) 返回命令输出与退出码
 
 ### 生命周期插件
@@ -135,6 +135,6 @@ async def main():
 asyncio.run(main())
 ```
 
-本页覆盖根包 `__all__`、公开子模块中自行定义的 API。先从索引选对象，再点击成员名定位到对应条目。例如 [run 的输出上限](./python/sandboxsession#sandboxsession-run-max-output-bytes)、[结果的退出码](./python/sandboxresult#sandboxresult-exit-code) 和 [命令回调的参数](./python/command#command-handler-args)。
+本页覆盖根包 `__all__`、公开子模块中自行定义的 API。先从索引选对象，再点击成员名定位到对应条目。例如 [run 的输出上限](./python/sandboxsession#sandboxsession-run-max-output-bytes)、[结果的退出码](./python/sandboxresult#sandboxresult-exit-code) 和 [命令回调的输入模型](./python/command#command-handler-input)。
 
 表中列出字段、构造参数、继承成员和返回值。`async` 方法的类型表示 `await` 后的结果。标有「调用约定」的类型依据实现补充，包含未注解的参数和字典中的键。在详情页的「定义与源码注释」中可核对原始签名、装饰器、默认值与文档字符串，`...` 省略函数体。

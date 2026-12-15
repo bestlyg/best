@@ -1,3 +1,4 @@
+import { z } from "zod";
 // The integration test supplies loopback endpoints for both official SDKs.
 import assert from "node:assert/strict";
 import {
@@ -22,7 +23,13 @@ const backend =
     : new E2BSandboxBackend(options);
 const box = Sandbox.create({
   backend,
-  commands: [new Command("input_num", (scope) => scope.env.NUMBER)],
+  commands: [
+    new Command("input_num", {
+      input: z.strictObject({}),
+      output: z.string(),
+      handler: (scope) => scope.env.NUMBER,
+    }),
+  ],
 });
 try {
   const session = await box.spawn();

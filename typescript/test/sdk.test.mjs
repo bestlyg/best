@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as b from "../dist/index.mjs";
@@ -200,19 +201,26 @@ test("native workspace, commands, cancellation and denied host files", async (t)
   const box = b.Sandbox.create({
     backend: b.localBackend({ volumeMode: "sync" }),
     commands: [
-      new b.Command(
-        "say_hi",
-        (scope, args) => scope.executionId + " " + args[0],
-      ),
+      new b.Command("say_hi", {
+        input: z.strictObject({ name: z.string() }),
+        output: z.string(),
+        handler: (scope, request) => scope.executionId + " " + request.name,
+      }),
     ],
   });
   const s = await box.spawn({
     executionId: "turn",
-    commands: [new b.Command("day_name", () => "Monday")],
+    commands: [
+      new b.Command("day_name", {
+        input: z.strictObject({}),
+        output: z.string(),
+        handler: () => "Monday",
+      }),
+    ],
   });
   t.after(() => s.close());
   assert.equal(
-    (await s.bash("say_hi Ada > workspace/msg && day_name")).stdout,
+    (await s.bash("say_hi --name Ada > workspace/msg && day_name")).stdout,
     "Monday",
   );
   assert.equal(
@@ -234,11 +242,15 @@ test("conditional write conflict and unsupported operations", async (t) => {
     { test: "v1" },
     { capabilities: new b.VolumeCapabilities({ write: true }) },
   );
-  const cmd = new b.Command("change_version", async () => {
-    await mem.commit("test", Buffer.from("v2"), {
-      version: (await mem.stat("test")).version,
-    });
-    return "";
+  const cmd = new b.Command("change_version", {
+    input: z.strictObject({}),
+    output: z.string(),
+    async handler() {
+      await mem.commit("test", Buffer.from("v2"), {
+        version: (await mem.stat("test")).version,
+      });
+      return "";
+    },
   });
   const s = await b.Sandbox.create({
     backend: b.localBackend({ volumeMode: "sync" }),

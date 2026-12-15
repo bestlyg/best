@@ -5,6 +5,13 @@ import asyncio
 from pathlib import Path
 
 from best_sandbox import Command, MemoryVolume, SandboxConfig
+from pydantic import BaseModel, RootModel
+
+Text = RootModel[str]
+
+
+class NoArgs(BaseModel, extra="forbid"):
+    pass
 
 
 async def main():
@@ -15,7 +22,14 @@ async def main():
     parser.add_argument("--reuse", action="store_true", help="expect the same cloud VM")
     args = parser.parse_args()
     # The optional check needs a backend with callbacks and positive idle_seconds.
-    commands = [Command("job_label", lambda scope, _: scope.execution_id)]
+    commands = [
+        Command(
+            "job_label",
+            input=NoArgs,
+            output=Text,
+            handler=lambda scope, _: Text(scope.execution_id),
+        )
+    ]
     box = SandboxConfig.from_file(args.config).create(
         mounts={"/input": MemoryVolume({"value": "21"})},
         commands=commands if args.reuse else [],

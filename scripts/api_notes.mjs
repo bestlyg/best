@@ -227,8 +227,8 @@ const session = {
       ],
       backend: "当前会话委托计算的后端。直接构造时需自行管理它的生命周期。",
       mounts: ["Mounts", "合并后的路径到卷的映射，目标必须唯一。"],
-      commands: ["dict[str, Callable]", "已校验且按名称索引的命令处理器。"],
-      handlers: "按命令名查找处理函数的映射，处理来宾发起的已授权回调。",
+      commands: ["dict[str, Command]", "已校验且按名称索引的命令定义。"],
+      handlers: "按名称查找命令定义的映射，处理来宾发起的已授权回调。",
       services: [
         "Mapping[str, Callable]",
         "合并后的宿主服务，提供给 call 方法。",
@@ -250,8 +250,8 @@ const session = {
     "逻辑根路径到卷实例的只读映射，包括默认的 /workspace。直接访问卷会跳过会话路径限制。",
   ],
   commands: [
-    "dict[str, Callable]",
-    "当前可由脚本调用的命令处理器，按命令名称索引。",
+    "dict[str, Command]",
+    "当前可由脚本调用的命令定义，按命令名称索引。",
   ],
   services: [
     "Mapping[str, Callable]",
@@ -399,21 +399,26 @@ const configFile = {
   "options.requirements": requirements,
   requirements,
 };
-const cmd = {
-  name: "脚本使用的可执行名称。小写字母开头，后续允许小写字母、数字、短横线和下划线，最长 64 字符，不能使用保留名。",
-  handler:
-    "宿主回调。接收作用域和参数列表，可同步或异步返回字符串或 CommandResult。仅返回字符串时作为成功的标准输出。",
-  "handler.scope": "调用方的受信上下文，包含单次执行合并后的环境变量。",
-  "handler.args":
-    "脚本传入的参数，不含命令名。最多 256 项，单项长度上限 8192。宿主需要校验内容和访问权限。",
+const commandName =
+  "脚本使用的可执行名称。小写字母开头，后续允许小写字母、数字、短横线和下划线，最长 64 字符，不能使用保留名。";
+const commandFields = {
+  input:
+    "输入模型。顶层对象的字段决定命名选项、布尔开关和可重复的数组选项。解析后执行模型校验。",
+  output:
+    "输出模型。处理器完成后执行校验和转换。字符串原样输出，其他可序列化的值按单行 JSON 输出。",
+  handler: "宿主处理器。接收本次调用的作用域和校验后的输入，可同步或异步返回。",
+  "handler.scope":
+    "宿主提供的上下文，包含调用身份和本次执行合并后的环境变量。处理器应据此检查访问权。",
+  "handler.input": "输入模型校验和转换后的值。未通过输入校验时不会调用处理器。",
   "handler.return":
-    "字符串会被转换为成功结果。需要报告错误时返回带退出码的 CommandResult。",
+    "交给输出模型校验的业务结果。输出校验失败时标准输出为空，退出码为 1。",
 };
 const result = {
-  stdout: "标准输出文本。命令回调可直接返回字符串，脚本结果保留原始换行。",
-  stderr: "标准错误文本。命令回调未提供时使用空字符串。非空也可能正常退出。",
+  stdout: "标准输出文本。命令成功时包含校验后的结果，脚本输出保留原始换行。",
+  stderr:
+    "标准错误文本。命令失败时 SDK 仅给出固定提示，避免泄露宿主异常或校验详情。",
   exitCode:
-    "退出状态。0 表示成功，非零值要检查标准错误。命令回调省略时按 0 处理。",
+    "退出状态。0 表示成功。宿主命令输入错误为 2，处理器或输出错误为 1。脚本也可自行指定退出码。",
   timedOut:
     "是否因超时结束，默认假。内置运行时以 124 表示超时，脚本应避免自行使用该退出码。",
   callId: "在该会话内唯一的调用 ID，可与 inspect 中的状态和执行事件对应。",
@@ -607,8 +612,26 @@ const common = {
     ],
   },
   Command: {
-    ...cmd,
-    ...ctor("Command", cmd, "将一个受信宿主回调注册为脚本可调用的命令。"),
+    InputSchema:
+      "Zod 输入模式类型。处理器参数取其解析后的类型 `z.output<InputSchema>`。",
+    OutputSchema:
+      "Zod 输出模式类型。处理器返回值须符合转换前的 `z.input<OutputSchema>`。",
+    name: commandName,
+    ...commandFields,
+    ...ctor(
+      "Command",
+      {
+        name: commandName,
+        options: "必填的命令定义，同时提供两个 Zod 模式和一个宿主处理器。",
+        ...group("options", commandFields),
+      },
+      "从输入模式生成命令行选项并保存处理器。用 create 或 spawn 注册实例。",
+    ),
+    invoke:
+      "从宿主直接传入结构化数据，执行输入校验、调用处理器、校验输出，返回命令结果。",
+    "invoke.scope": "用于本次调用的受信作用域，例如已打开会话的 scope。",
+    "invoke.input":
+      "输入模型接受的结构化数据。直接调用会跳过命令行解析，仍需通过模型校验。",
   },
   CommandResult: result,
   SandboxResult: result,
@@ -1005,7 +1028,7 @@ Object.assign(common, {
     ...group("frame", {
       op: "选择宿主命令回调或在线卷操作，其他值会被拒绝。",
       name: "command 请求必须指定已注册的命令名称。",
-      args: "command 请求的字符串参数数组，最多 256 项，每项最多 8192 个字符。",
+      args: "Runner 传来的命令行参数，最多 256 项，每项最多 8192 个字符。SDK 解析并校验后才调用处理器。",
       path: "volume 请求要访问的逻辑绝对路径，挂载必须支持实时访问。",
       method:
         "volume 请求的具体操作，例如 list、stat 或 read。每个操作单独校验权限。",

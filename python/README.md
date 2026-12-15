@@ -141,6 +141,12 @@ Both SDKs support `session.js(code)` and `session.run("js", code)`. The [script 
 
 In 0.3.0, set `env` in trusted TOML, on `Sandbox.create`, on `spawn` or for a single `bash`, `python`, `ts`, `js` or `run` call. Later layers override matching names. For example, use `await session.bash('echo "$LABEL"', env={"LABEL": "sample"})` in Python or `await session.bash('echo "$LABEL"', { env: { LABEL: "sample" } })` in TypeScript.
 
+## Typed host commands
+
+A script can run `quote --quantity 2` and read `{"total":42}` from stdout. Declare an input model, an output model and a handler for each [Command](https://bestlyg.github.io/best-sandbox/plugins/command.html). Python uses `argparse` and Pydantic v2. Node uses `node:util.parseArgs` and Zod 4. The SDK derives named options from the input model and validates both sides of the call. The handler receives the session scope and parsed input. Invalid input exits with status 2 before the handler runs. Handler or output failures exit with status 1.
+
+The [Python example](https://github.com/bestlyg/best-sandbox/tree/main/examples/typed-command-py) and [TypeScript example](https://github.com/bestlyg/best-sandbox/tree/main/examples/typed-command-ts) include both accepted and rejected orders. In applications that import the validation library directly, declare it with `uv add 'pydantic>=2.11,<3'` or `pnpm add zod@^4`.
+
 A registered Command reads the effective call values from `scope.env`. Host services see session defaults. Changes made by a script remain local to its process and children. Inject only non-secret strings. See the [environment guide](https://bestlyg.github.io/best-sandbox/concepts/environment) for reserved names and examples.
 
 ## Run existing agent tools in the sandbox

@@ -11,13 +11,13 @@ pageClass: api-reference api-detail
 
 <!-- api:SandboxResult -->
 
-类型 · `import type { SandboxResult } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L47)
+类型 · `import type { SandboxResult } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L49)
 
 ## 成员与类型
 
 | [`SandboxResult`](#sandboxresult) · 成员与类型 | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="sandboxresult-stdout" data-path="stdout" href="#sandboxresult-stdout"><code>stdout</code></a><br><code class="api-type">string</code><br><small>字段 · 必填 · 来自 [CommandResult](./commandresult)</small> | 标准输出文本。命令回调可直接返回字符串，脚本结果保留原始换行。 |
+| <a class="api-member" id="sandboxresult-stdout" data-path="stdout" href="#sandboxresult-stdout"><code>stdout</code></a><br><code class="api-type">string</code><br><small>字段 · 必填 · 来自 [CommandResult](./commandresult)</small> | 标准输出文本。命令成功时包含校验后的结果，脚本输出保留原始换行。 |
 | <a class="api-member" id="sandboxresult-stderr" data-path="stderr" href="#sandboxresult-stderr"><code>stderr</code></a><br><code class="api-type">string</code><br><small>字段 · 必填 · 来自 [CommandResult](./commandresult)</small> | 本次执行的标准错误文本。无错误输出时为空字符串。 |
 | <a class="api-member" id="sandboxresult-exitcode" data-path="exitCode" href="#sandboxresult-exitcode"><code>exitCode</code></a><br><code class="api-type">number</code><br><small>字段 · 必填 · 来自 [CommandResult](./commandresult)</small> | 执行退出状态。0 表示成功，非零值应结合 stderr 和 timedOut 处理。 |
 | <a class="api-member" id="sandboxresult-timedout" data-path="timedOut" href="#sandboxresult-timedout"><code>timedOut</code></a><br><code class="api-type">boolean</code><br><small>字段 · 必填</small> | 是否因超时结束，默认假。内置运行时以 124 表示超时，脚本应避免自行使用该退出码。 |

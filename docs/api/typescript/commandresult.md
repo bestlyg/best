@@ -7,19 +7,19 @@ pageClass: api-reference api-detail
 
 [TypeScript API](../typescript) · [宿主接口](../typescript#宿主接口) · [Python 的 `CommandResult`](../python/commandresult)
 
-字符串输出是必填项。处理器返回对象时至少提供 `stdout`，没有输出时传空字符串。`stderr` 和 `exitCode` 可以省略。
+[Command.invoke](./command#command-invoke) 返回的命令执行结果。SDK 将校验通过的数据写入 `stdout`。失败时 `stdout` 为空，`stderr` 包含固定提示，`exitCode` 区分输入错误（2）与处理器或输出错误（1）。详见[处理结果和错误](../../plugins/command#处理结果和错误)。
 
 <!-- api:CommandResult -->
 
-类型 · `import type { CommandResult } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L41)
+类型 · `import type { CommandResult } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L43)
 
 ## 成员与类型
 
 | [`CommandResult`](#commandresult) · 成员与类型 | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="commandresult-stdout" data-path="stdout" href="#commandresult-stdout"><code>stdout</code></a><br><code class="api-type">string</code><br><small>字段 · 必填</small> | 标准输出文本。命令回调可直接返回字符串，脚本结果保留原始换行。 |
-| <a class="api-member" id="commandresult-stderr" data-path="stderr" href="#commandresult-stderr"><code>stderr</code></a><br><code class="api-type">string</code><br><small>字段 · 可选</small> | 标准错误文本。命令回调未提供时使用空字符串。非空也可能正常退出。 |
-| <a class="api-member" id="commandresult-exitcode" data-path="exitCode" href="#commandresult-exitcode"><code>exitCode</code></a><br><code class="api-type">number</code><br><small>字段 · 可选</small> | 退出状态。0 表示成功，非零值要检查标准错误。命令回调省略时按 0 处理。 |
+| <a class="api-member" id="commandresult-stdout" data-path="stdout" href="#commandresult-stdout"><code>stdout</code></a><br><code class="api-type">string</code><br><small>字段 · 必填</small> | 标准输出文本。命令成功时包含校验后的结果，脚本输出保留原始换行。 |
+| <a class="api-member" id="commandresult-stderr" data-path="stderr" href="#commandresult-stderr"><code>stderr</code></a><br><code class="api-type">string</code><br><small>字段 · 可选</small> | 标准错误文本。命令失败时 SDK 仅给出固定提示，避免泄露宿主异常或校验详情。 |
+| <a class="api-member" id="commandresult-exitcode" data-path="exitCode" href="#commandresult-exitcode"><code>exitCode</code></a><br><code class="api-type">number</code><br><small>字段 · 可选</small> | 退出状态。0 表示成功。宿主命令输入错误为 2，处理器或输出错误为 1。脚本也可自行指定退出码。 |
 
 ## 定义与源码注释
 

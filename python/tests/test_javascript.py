@@ -8,6 +8,14 @@ from pathlib import Path
 import best_sandbox as b
 import pytest
 from best_sandbox.backends import _runner
+from pydantic import BaseModel, RootModel
+
+Text = RootModel[str]
+
+
+class Label(BaseModel, extra="forbid"):
+    suffix: str
+
 
 HERE = Path(__file__).resolve().parents[2] / "contracts"
 pytestmark = pytest.mark.asyncio
@@ -19,7 +27,14 @@ async def test_js_module_and_cross_language_files(monkeypatch):
     source = b.MemoryVolume({"report.mjs": (HERE / "report.mjs").read_text()})
     box = config.create(
         mounts={"/input": source},
-        commands=[b.Command("job_label", lambda s, a: s.env["LABEL"] + "-" + a[0])],
+        commands=[
+            b.Command(
+                "job_label",
+                input=Label,
+                output=Text,
+                handler=lambda s, request: Text(s.env["LABEL"] + "-" + request.suffix),
+            )
+        ],
     )
     async with box.spawn() as s:
         assert s.runtimes == ("js", "bash", "python")
@@ -44,7 +59,7 @@ async def test_runtime_selection_and_protocol(tmp_path, monkeypatch):
         with pytest.raises(ValueError):
             b.Sandbox.create(runtimes=bad)
     with pytest.raises(ValueError):
-        b.Command("node", lambda *_: "")
+        b.Command("node", input=Label, output=Text, handler=lambda *_: Text(""))
     with pytest.raises(PermissionError):
         b.SandboxConfig.from_files([HERE / "base.toml", HERE / "javascript.toml"])
     box = b.Sandbox.create()

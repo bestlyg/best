@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:Dispatch -->
 
-类型 · `import type { Dispatch } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L94)
+类型 · `import type { Dispatch } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L182)
 
 ## 成员与类型
 
@@ -21,7 +21,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="dispatch-return" data-path="return" href="#dispatch-return"><code>返回值</code></a><br><code class="api-type">Promise&lt;unknown&gt;</code><br><small>返回</small> | 异步返回命令结果或卷操作结果。未知操作、未授权命令或不可用的卷会使调用失败。 |
 | <a class="api-member" id="dispatch-frame-op" data-path="frame.op" href="#dispatch-frame-op"><code>frame.<wbr>op</code></a><br><code class="api-type">"command" &#124; "volume"</code><br><small>字段 · 必填 · 调用约定</small> | 选择宿主命令回调或在线卷操作，其他值会被拒绝。 |
 | <a class="api-member" id="dispatch-frame-name" data-path="frame.name" href="#dispatch-frame-name"><code>frame.<wbr>name</code></a><br><code class="api-type">string</code><br><small>字段 · 可选 · 调用约定</small> | command 请求必须指定已注册的命令名称。 |
-| <a class="api-member" id="dispatch-frame-args" data-path="frame.args" href="#dispatch-frame-args"><code>frame.<wbr>args</code></a><br><code class="api-type">string&#91;&#93;</code><br><small>字段 · 可选 · 调用约定</small> | command 请求的字符串参数数组，最多 256 项，每项最多 8192 个字符。 |
+| <a class="api-member" id="dispatch-frame-args" data-path="frame.args" href="#dispatch-frame-args"><code>frame.<wbr>args</code></a><br><code class="api-type">string&#91;&#93;</code><br><small>字段 · 可选 · 调用约定</small> | Runner 传来的命令行参数，最多 256 项，每项最多 8192 个字符。SDK 解析并校验后才调用处理器。 |
 | <a class="api-member" id="dispatch-frame-path" data-path="frame.path" href="#dispatch-frame-path"><code>frame.<wbr>path</code></a><br><code class="api-type">string</code><br><small>字段 · 可选 · 调用约定</small> | volume 请求要访问的逻辑绝对路径，挂载必须支持实时访问。 |
 | <a class="api-member" id="dispatch-frame-method" data-path="frame.method" href="#dispatch-frame-method"><code>frame.<wbr>method</code></a><br><code class="api-type">string</code><br><small>字段 · 可选 · 调用约定</small> | volume 请求的具体操作，例如 list、stat 或 read。每个操作单独校验权限。 |
 | <a class="api-member" id="dispatch-frame-offset" data-path="frame.offset" href="#dispatch-frame-offset"><code>frame.<wbr>offset</code></a><br><code class="api-type">number</code><br><small>字段 · 可选 · 调用约定</small> | 分段读取或写入的起始字节偏移，从 0 开始。 |

@@ -33,6 +33,7 @@
     "test": "tsc --noEmit --strict --module NodeNext --target ES2023 --skipLibCheck test/consumer.mts && node --test test/*.test.mjs"
   },
   "dependencies": {
+    "zod": "^4.0.0",
     "fflate": "^0.8.4",
     "smol-toml": "^1.4.2",
     "yauzl": "^3.4.0"

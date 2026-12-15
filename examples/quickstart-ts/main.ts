@@ -1,8 +1,15 @@
+import { z } from "zod";
 import { Sandbox, Command, MemoryVolume, localBackend } from "best-sandbox";
 const box = Sandbox.create({
   backend: localBackend({ volumeMode: "sync" }),
   mounts: { "/input": new MemoryVolume({ "numbers.txt": "2\n3\n5\n" }) },
-  commands: [new Command("job_label", (scope) => scope.executionId + "\n")],
+  commands: [
+    new Command("job_label", {
+      input: z.strictObject({}),
+      output: z.string(),
+      handler: (scope) => scope.executionId + "\n",
+    }),
+  ],
 });
 const session = await box.spawn({
   executionId: "report-1",

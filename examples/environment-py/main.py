@@ -1,6 +1,13 @@
 import asyncio
 
 from best_sandbox import Command, MemoryVolume, Sandbox, local_backend
+from pydantic import BaseModel, RootModel
+
+Text = RootModel[str]
+
+
+class NoArgs(BaseModel, extra="forbid"):
+    pass
 
 
 async def main():
@@ -17,7 +24,14 @@ with open(os.environ["INPUT_FILE"]) as data:
         backend=local_backend(volume_mode="sync"),
         env={"INPUT_FILE": "input/numbers.txt", "LABEL": "default"},
         mounts={"/input": source},
-        commands=[Command("job_label", lambda scope, _: scope.env["LABEL"] + "\n")],
+        commands=[
+            Command(
+                "job_label",
+                input=NoArgs,
+                output=Text,
+                handler=lambda scope, _: Text(scope.env["LABEL"] + "\n"),
+            )
+        ],
     )
     try:
         async with box.spawn(env={"LABEL": "session"}) as s:

@@ -7,6 +7,18 @@ from pathlib import Path
 
 import best_sandbox as b
 import pytest
+from pydantic import BaseModel, RootModel
+
+Text = RootModel[str]
+
+
+class Hello(BaseModel, extra="forbid"):
+    name: str
+
+
+class NoArgs(BaseModel, extra="forbid"):
+    pass
+
 
 HERE = Path(__file__).resolve().parents[2] / "contracts"
 pytestmark = pytest.mark.asyncio
@@ -163,15 +175,27 @@ async def test_custom_backend_events_and_cancel():
 
 async def test_native():
     commands = [
-        b.Command("say_hi", lambda scope, args: scope.execution_id + " " + args[0])
+        b.Command(
+            "say_hi",
+            input=Hello,
+            output=Text,
+            handler=lambda scope, request: Text(
+                scope.execution_id + " " + request.name
+            ),
+        )
     ]
     box = b.Sandbox.create(
         backend=b.local_backend(volume_mode="sync"), commands=commands
     )
     async with box.spawn(
-        execution_id="turn", commands=[b.Command("day_name", lambda *_: "Monday")]
+        execution_id="turn",
+        commands=[
+            b.Command(
+                "day_name", input=NoArgs, output=Text, handler=lambda *_: Text("Monday")
+            )
+        ],
     ) as s:
-        r = await s.bash("say_hi Ada > workspace/msg && day_name")
+        r = await s.bash("say_hi --name Ada > workspace/msg && day_name")
         assert r.exit_code == 0 and r.stdout == "Monday", r
         assert (
             await s.python("print(open('workspace/msg').read())")
@@ -187,14 +211,16 @@ async def test_native_permissions_and_conflict(tmp_path):
     secret.write_text("private data")
     mem = b.MemoryVolume({"test": "v1"}, capabilities=b.VolumeCapabilities(write=True))
 
-    async def replace(*args):
+    async def replace(scope, request):
         await mem.commit("test", b"v2", version=(await mem.stat("test")).version)
-        return ""
+        return Text("")
 
     box = b.Sandbox.create(
         backend=b.local_backend(volume_mode="sync"),
         mounts={"/source": mem},
-        commands=[b.Command("change_version", replace)],
+        commands=[
+            b.Command("change_version", input=NoArgs, output=Text, handler=replace)
+        ],
     )
     async with box.spawn() as s:
         assert (await s.bash("cat " + str(secret))).exit_code != 0

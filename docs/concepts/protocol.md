@@ -90,11 +90,11 @@ Windows 的 `projfs` 请求不带 WebDAV 标志。每个 `live` 根必须是只�
 
 脚本运行期间，回调帧使用 `op: "command"` 或 `op: "volume"`。命令携带名称和参数列表，卷请求携带方法与逻辑路径。宿主校验后回复 `value`，失败时回复 `error`。共享运行时用锁把请求和响应配对。每条通道只能同时处理一次回调，回调中应避免递归等待同一 Session 的下一条命令。
 
-例如脚本执行 `job_label summary`，Runner 在标准输出发送一行，宿主用 `dispatch` 把请求交给已注册的处理器，再通过标准输入回复一行。这里展示一次成功调用，要求 `commands` 已包含 `job_label`。
+例如脚本执行 `job_label --suffix summary`。Runner 将命令名和参数写入一行请求，宿主用 `dispatch` 找到已注册的 [Command](../plugins/command)。`args` 仅用于内部传输。SDK 先解析命名选项，再用 Pydantic 或 Zod 校验。处理器收到包含 `suffix` 的对象。输出校验成功后宿主通过标准输入回复一行。
 
 ```jsonl
-{"op":"command","name":"job_label","args":["summary"]}
-{"value":{"stdout":"report-1\n","stderr":"","exitCode":0}}
+{"op":"command","name":"job_label","args":["--suffix","summary"]}
+{"value":{"stdout":"report-1-summary\n","stderr":"","exitCode":0}}
 ```
 
 自定义句柄内直接调用 `dispatch` 时使用请求对象，返回值由传输层包装。把调试日志发往独立日志通道，以免日志被解析成回调或最终结果。

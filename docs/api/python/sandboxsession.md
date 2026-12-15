@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:SandboxSession -->
 
-类 · `from best_sandbox import SandboxSession` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L360)
+类 · `from best_sandbox import SandboxSession` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L425)
 
 **方法索引**　[`__init__`](#sandboxsession-init) · [`inspect`](#sandboxsession-inspect) · [`listdir`](#sandboxsession-listdir) · [`download`](#sandboxsession-download) · [`read_file`](#sandboxsession-read-file) · [`upload`](#sandboxsession-upload) · [`write_file`](#sandboxsession-write-file) · [`mkdir`](#sandboxsession-mkdir) · [`remove`](#sandboxsession-remove) · [`rename`](#sandboxsession-rename) · [`archive`](#sandboxsession-archive) · [`snapshot`](#sandboxsession-snapshot) · [`restore`](#sandboxsession-restore) · [`call`](#sandboxsession-call) · [`bind_runtime`](#sandboxsession-bind-runtime) · [`run`](#sandboxsession-run) · [`run_file`](#sandboxsession-run-file) · [`bash`](#sandboxsession-bash) · [`python`](#sandboxsession-python) · [`ts`](#sandboxsession-ts) · [`js`](#sandboxsession-js) · [`cancel`](#sandboxsession-cancel) · [`close`](#sandboxsession-close)
 
@@ -23,7 +23,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandboxsession-mounts" data-path="mounts" href="#sandboxsession-mounts"><code>mounts</code></a><br><code class="api-type"><a href="./mounts.html">Mounts</a></code><br><small>属性 · 调用约定</small> | 逻辑根路径到卷实例的只读映射，包括默认的 /workspace。直接访问卷会跳过会话路径限制。 |
 | <a class="api-member" id="sandboxsession-owner" data-path="owner" href="#sandboxsession-owner"><code>owner</code></a><br><code class="api-type"><a href="./sandbox.html">Sandbox</a></code><br><small>属性 · 调用约定</small> | 拥有此会话的 Sandbox，负责后端及会话生命周期。 |
 | <a class="api-member" id="sandboxsession-scope" data-path="scope" href="#sandboxsession-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope.html">SessionScope</a></code><br><small>属性 · 调用约定</small> | 当前身份与权限快照。会话默认环境可从 scope.env 读取。 |
-| <a class="api-member" id="sandboxsession-commands" data-path="commands" href="#sandboxsession-commands"><code>commands</code></a><br><code class="api-type">dict&#91;str, Callable&#93;</code><br><small>属性 · 调用约定</small> | 当前可由脚本调用的命令处理器，按命令名称索引。 |
+| <a class="api-member" id="sandboxsession-commands" data-path="commands" href="#sandboxsession-commands"><code>commands</code></a><br><code class="api-type">dict&#91;str, <a href="./command.html">Command</a>&#93;</code><br><small>属性 · 调用约定</small> | 当前可由脚本调用的命令定义，按命令名称索引。 |
 | <a class="api-member" id="sandboxsession-services" data-path="services" href="#sandboxsession-services"><code>services</code></a><br><code class="api-type">Mapping&#91;str, Callable&#93;</code><br><small>属性 · 调用约定</small> | 当前宿主服务及其处理函数。模型看不到此对象。 |
 | <a class="api-member" id="sandboxsession-runtimes" data-path="runtimes" href="#sandboxsession-runtimes"><code>runtimes</code></a><br><code class="api-type">tuple&#91;Literal&#91;'bash', 'python', 'js', 'ts'&#93;, ...&#93;</code><br><small>只读 · 属性</small> | 可执行的语言标识，顺序由宿主配置决定。 |
 | <a class="api-member" id="sandboxsession-sandbox-id" data-path="sandbox_id" href="#sandboxsession-sandbox-id"><code>sandbox_id</code></a><br><code class="api-type">str</code><br><small>只读 · 属性 · 调用约定</small> | 本次打开的句柄 ID。可传给 Sandbox.get 查询活动会话。 |
@@ -37,7 +37,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandboxsession-init-owner" data-path="__init__.owner" href="#sandboxsession-init-owner"><code>owner</code></a><br><code class="api-type"><a href="./sandbox.html">Sandbox</a></code><br><small>参数 · 必填 · 调用约定</small> | 创建此句柄的 Sandbox，提供共享配置和后端。 |
 | <a class="api-member" id="sandboxsession-init-scope" data-path="__init__.scope" href="#sandboxsession-init-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope.html">SessionScope</a></code><br><small>参数 · 必填 · 调用约定</small> | 当前调用的身份、编号、权限和环境。应由 spawn 建立。 |
 | <a class="api-member" id="sandboxsession-init-mounts" data-path="__init__.mounts" href="#sandboxsession-init-mounts"><code>mounts</code></a><br><code class="api-type"><a href="./mounts.html">Mounts</a></code><br><small>参数 · 必填</small> | 合并后的路径到卷的映射，目标必须唯一。 |
-| <a class="api-member" id="sandboxsession-init-commands" data-path="__init__.commands" href="#sandboxsession-init-commands"><code>commands</code></a><br><code class="api-type">dict&#91;str, Callable&#93;</code><br><small>参数 · 必填 · 调用约定</small> | 已校验且按名称索引的命令处理器。 |
+| <a class="api-member" id="sandboxsession-init-commands" data-path="__init__.commands" href="#sandboxsession-init-commands"><code>commands</code></a><br><code class="api-type">dict&#91;str, <a href="./command.html">Command</a>&#93;</code><br><small>参数 · 必填 · 调用约定</small> | 已校验且按名称索引的命令定义。 |
 | <a class="api-member" id="sandboxsession-init-services" data-path="__init__.services" href="#sandboxsession-init-services"><code>services</code></a><br><code class="api-type">Mapping&#91;str, Callable&#93;</code><br><small>参数 · 必填 · 调用约定</small> | 合并后的宿主服务，提供给 call 方法。 |
 
 ## `inspect`

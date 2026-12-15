@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile, mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -38,9 +39,13 @@ test("guest programs, commands and services see the right environment layer", as
       }),
     },
     commands: [
-      new Command("show_value", (scope, args) => {
-        assert.deepEqual(args, ["changed"]);
-        return scope.env.APP_ENV;
+      new Command("show_value", {
+        input: z.strictObject({ value: z.string() }),
+        output: z.string(),
+        handler(scope, request) {
+          assert.equal(request.value, "changed");
+          return scope.env.APP_ENV;
+        },
       }),
     ],
     services: { current: (scope) => scope.env.APP_ENV },
@@ -69,7 +74,7 @@ printf "%s:" "$APP_ENV"
 bash input/read.sh
 python3 input/read.py
 export APP_ENV=changed
-show_value "$APP_ENV"`,
+show_value --value "$APP_ENV"`,
       { env: { APP_ENV: "call-marker" } },
     );
     assert.equal(result.exitCode, 0, result.stderr);
@@ -95,7 +100,13 @@ show_value "$APP_ENV"`,
 test("parallel sessions and queued invocations keep their own command contexts", async () => {
   const box = Sandbox.create({
     env: { LABEL: "default" },
-    commands: [new Command("label", (scope) => scope.env.LABEL)],
+    commands: [
+      new Command("label", {
+        input: z.strictObject({}),
+        output: z.string(),
+        handler: (scope) => scope.env.LABEL,
+      }),
+    ],
   });
   const a = await box.spawn({ env: { LABEL: "a" } }),
     b = await box.spawn({ env: { LABEL: "b" } });

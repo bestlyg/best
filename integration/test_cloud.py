@@ -16,8 +16,16 @@ from best_sandbox import Command, CubeSandboxBackend, E2BSandboxBackend, Sandbox
 from e2b.envd.process import process_connect as rpc
 from e2b.envd.process import process_pb as pb
 from protobuf import Oneof
+from pydantic import BaseModel, RootModel
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
+
+Text = RootModel[str]
+
+
+class NoArgs(BaseModel, extra="forbid"):
+    pass
+
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -133,7 +141,14 @@ async def run_python(kind, endpoint, missing):
     )
     box = Sandbox.create(
         backend=backend,
-        commands=[Command("input_num", lambda scope, args: scope.env["NUMBER"])],
+        commands=[
+            Command(
+                "input_num",
+                input=NoArgs,
+                output=Text,
+                handler=lambda scope, _: Text(scope.env["NUMBER"]),
+            )
+        ],
     )
     try:
         async with box.spawn() as session:

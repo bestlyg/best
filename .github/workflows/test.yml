@@ -44,7 +44,7 @@ jobs:
           stage=$(mktemp -d)
           cp examples/quickstart-ts/main.ts "$stage/quickstart.mts"
           pnpm --dir "$stage" init --bare --no-init-package-manager
-          pnpm --dir "$stage" add --ignore-scripts "$PWD"/dist/*.tgz
+          pnpm --dir "$stage" add --ignore-scripts "$PWD"/dist/*.tgz zod@^4
           # Exercise both Node defaults without a host Python on PATH.
           mkdir "$stage/bin"
           ln -s "$(command -v node)" "$stage/bin/node"

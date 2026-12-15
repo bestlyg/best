@@ -51,7 +51,7 @@ session
 
 `scope.env` 是只读快照，只包含宿主通过上述四层注入的变量。运行时自动设置的 `PATH`、`BEST_SANDBOX_WORKSPACE` 等值只存在于执行环境中。
 
-- [Command](../plugins/command) 看到当前调用合并后的值。脚本自行修改的环境不会回传到宿主。比如先执行 `export LABEL=changed`，再执行 `job_label "$LABEL"`，命令参数收到 `changed`，`scope.env` 仍保存宿主指定的值。宿主应独立校验参数。
+- [Command](../plugins/command) 看到当前调用合并后的值。脚本自行修改的环境不会回传到宿主。上面的 `job_label` 使用空输入模型。若另行注册带字符串字段 `value` 的 `show_value`，脚本可在 `export LABEL=changed` 后执行 `show_value --value "$LABEL"`。处理器收到的 `request.value` 为 `changed`，`scope.env` 仍保存宿主指定的值。
 - [Service](../plugins/service) 通过 `s.call` 直接调用，读取会话默认值。即使有脚本正在执行，服务也看不到该脚本的临时覆盖。
 - Docker 和 AgentENV 支持脚本环境变量，仍不支持注册命令回调。自定义后端通过 [Frame.env](./protocol#请求帧) 获取本次执行所需的变量。
 

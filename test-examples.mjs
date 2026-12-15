@@ -20,6 +20,7 @@ const expected = {
     process.platform
   ],
   quickstart: "report-1\n10",
+  "typed-command": "42\n2",
 };
 const projects = readdirSync(root, { withFileTypes: true })
   .filter(

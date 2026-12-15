@@ -12,8 +12,8 @@
 
 | 环境 | 要求 |
 |---|---|
-| Python | Python 3.11 以上，安装平台 wheel 后同步模式无需额外的 Python 包 |
-| TypeScript | Node.js 22.19 以上，ESM。本地 0.3.0 包的默认入口无需 Python |
+| Python | Python 3.11 以上，uv 自动安装 Pydantic v2 |
+| TypeScript | Node.js 22.19 以上，ESM。示例使用 Zod 4。本地 0.3.0 包的默认入口无需 Python |
 | macOS | 系统提供的 Seatbelt 和 `sandbox-exec`。默认通过系统自带的 [WebDAV](./volumes/webdav) 读取只读服务卷，无需 macFUSE |
 | Linux | 安装 Bubblewrap 并允许创建所需的命名空间。快速示例使用同步模式 |
 | Windows | 默认使用 [WSL2](./backend/wsl)。快速示例依赖 Command。原生程序可选 [ProjFS](./backend/projfs) 按需读取或 [WinFsp](./backend/winfsp) 实时读写。Windows 支持处于实验阶段 |
@@ -24,12 +24,12 @@
 ::: code-group
 ```bash [Python · uv]
 uv init --bare --python 3.12
-uv add /path/to/best-sandbox/dist/best_sandbox-0.3.0.tar.gz
+uv add /path/to/best-sandbox/dist/best_sandbox-0.3.0.tar.gz 'pydantic>=2.11,<3'
 ```
 
 ```bash [TypeScript · pnpm]
 pnpm init --bare
-pnpm add /path/to/best-sandbox/dist/best-sandbox-0.3.0.tgz
+pnpm add /path/to/best-sandbox/dist/best-sandbox-0.3.0.tgz zod@^4
 ```
 :::
 

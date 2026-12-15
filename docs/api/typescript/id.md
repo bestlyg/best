@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:id -->
 
-常量 · `import { id } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L6)
+常量 · `import { id } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L8)
 
 ## 成员与类型
 

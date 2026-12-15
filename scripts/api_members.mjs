@@ -38,13 +38,13 @@ function contracts(entries, py) {
     fields(
       "Command",
       "handler.",
-      { scope: "SessionScope", args: "tuple[str, ...]" },
+      { scope: "SessionScope", input: "_Input" },
       "参数",
     );
     fields(
       "Command",
       "handler.",
-      { return: "str | CommandResult | Awaitable[str | CommandResult]" },
+      { return: "_Output | Awaitable[_Output]" },
       "返回",
     );
     for (const [owner, name] of [

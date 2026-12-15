@@ -2,7 +2,7 @@
 name = "best-sandbox-example-environment"
 version = "0.0.0"
 requires-python = ">=3.11"
-dependencies = ["best-sandbox"]
+dependencies = ["best-sandbox", "pydantic>=2.11,<3"]
 
 [tool.uv.sources]
 best-sandbox = { workspace = true }

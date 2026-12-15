@@ -1,3 +1,5 @@
+import { commandParser } from "./command.mjs";
+import { z } from "zod";
 import type { RuntimeKind } from "./runtimes.mjs";
 import { createHash, randomUUID } from "node:crypto";
 import type { SandboxPermissions } from "./policy.mjs";
@@ -48,23 +50,109 @@ export type SandboxResult = Required<CommandResult> & {
   timedOut: boolean;
   callId: string;
 };
-/** Expose a named host callback to scripts. Treat every argument as untrusted input. */
-export class Command {
+// Avoid silently replacing non-finite numbers with null or dropping invalid values.
+function jsonValue(_key: string, value: unknown) {
+  if (
+    (typeof value === "number" && !Number.isFinite(value)) ||
+    typeof value === "undefined" ||
+    typeof value === "function" ||
+    typeof value === "symbol"
+  )
+    throw TypeError("Expected a JSON value");
+  return value;
+}
+
+/** Expose a host callback with Zod input and output schemas. */
+export class Command<
+  InputSchema extends z.ZodType = z.ZodType<any>,
+  OutputSchema extends z.ZodType = z.ZodType,
+> {
+  private readonly parse;
+  readonly input: InputSchema;
+  readonly output: OutputSchema;
+  readonly handler: (
+    scope: SessionScope,
+    input: z.output<InputSchema>,
+  ) => z.input<OutputSchema> | Promise<z.input<OutputSchema>>;
+
   constructor(
     readonly name: string,
-    readonly handler: (
-      scope: SessionScope,
-      args: readonly string[],
-    ) => string | CommandResult | Promise<string | CommandResult>,
+    options: {
+      input: InputSchema;
+      output: OutputSchema;
+      handler: (
+        scope: SessionScope,
+        input: z.output<InputSchema>,
+      ) => z.input<OutputSchema> | Promise<z.input<OutputSchema>>;
+    },
   ) {
     if (
       !/^[a-z][a-z0-9_-]{0,63}$/.test(name) ||
       "bash sh python python3 node env exit cd eval exec cat ls rm cp mv chmod mkdir printf echo pwd true false test export"
         .split(" ")
         .includes(name) ||
-      typeof handler !== "function"
+      typeof options?.handler !== "function"
     )
       throw Error("Reserved or invalid command");
+    if (
+      [options.input, options.output].some(
+        (schema) => !(schema instanceof z.ZodType),
+      )
+    )
+      throw TypeError("Expected Zod input and output schemas");
+    this.input = options.input;
+    this.output = options.output;
+    this.handler = options.handler;
+    this.parse = commandParser(this.input);
+  }
+
+  /** @internal */
+  async dispatch(
+    scope: SessionScope,
+    args: string[],
+  ): Promise<Required<CommandResult>> {
+    try {
+      return this.execute(scope, this.parse(args));
+    } catch {
+      return { stdout: "", stderr: "Invalid command input\n", exitCode: 2 };
+    }
+  }
+
+  /** Validate a structured request, run the handler and emit the checked output. */
+  invoke(
+    scope: SessionScope,
+    input: z.input<InputSchema>,
+  ): Promise<Required<CommandResult>> {
+    return this.execute(scope, input);
+  }
+
+  private async execute(
+    scope: SessionScope,
+    input: unknown,
+  ): Promise<Required<CommandResult>> {
+    // Never pass validation issues or host exceptions to the script.
+    const failure = {
+      stdout: "",
+      stderr: "Invalid command input\n",
+      exitCode: 2,
+    };
+    if (!input || typeof input !== "object" || Array.isArray(input))
+      return failure;
+    try {
+      const request = await this.input.parseAsync(input);
+      failure.stderr = "Command failed\n";
+      failure.exitCode = 1;
+      const result = await this.handler(scope, request);
+      failure.stderr = "Invalid command output\n";
+      const checked = await this.output.parseAsync(result);
+      const stdout =
+        typeof checked === "string"
+          ? checked
+          : JSON.stringify(checked, jsonValue) + "\n";
+      return { stdout, stderr: "", exitCode: 0 };
+    } catch {
+      return failure;
+    }
   }
 }
 /** Host-only functions callable through the session API. Script access requires an explicit Command. */

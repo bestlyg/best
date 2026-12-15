@@ -35,7 +35,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandboxsession-constructor-scope" data-path="constructor.scope" href="#sandboxsession-constructor-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope.html">SessionScope</a></code><br><small>参数 · 必填</small> | 当前调用的身份、编号、权限和环境。应由 spawn 建立。 |
 | <a class="api-member" id="sandboxsession-constructor-backend" data-path="constructor.backend" href="#sandboxsession-constructor-backend"><code>backend</code></a><br><code class="api-type"><a href="./sandboxbackend.html">SandboxBackend</a></code><br><small>参数 · 必填</small> | 当前会话委托计算的后端。直接构造时需自行管理它的生命周期。 |
 | <a class="api-member" id="sandboxsession-constructor-mounts" data-path="constructor.mounts" href="#sandboxsession-constructor-mounts"><code>mounts</code></a><br><code class="api-type"><a href="./mounts.html">Mounts</a></code><br><small>参数 · 必填</small> | 合并后的路径到卷的映射，目标必须唯一。 |
-| <a class="api-member" id="sandboxsession-constructor-handlers" data-path="constructor.handlers" href="#sandboxsession-constructor-handlers"><code>handlers</code></a><br><code class="api-type">Map&lt;string, <a href="./command.html">Command</a>&#91;"handler"&#93;&gt;</code><br><small>参数 · 必填</small> | 按命令名查找处理函数的映射，处理来宾发起的已授权回调。 |
+| <a class="api-member" id="sandboxsession-constructor-handlers" data-path="constructor.handlers" href="#sandboxsession-constructor-handlers"><code>handlers</code></a><br><code class="api-type">Map&lt;string, <a href="./command.html">Command</a>&gt;</code><br><small>参数 · 必填</small> | 按名称查找命令定义的映射，处理来宾发起的已授权回调。 |
 | <a class="api-member" id="sandboxsession-constructor-services" data-path="constructor.services" href="#sandboxsession-constructor-services"><code>services</code></a><br><code class="api-type">T</code><br><small>参数 · 必填</small> | 合并后的宿主服务，提供给 call 方法。 |
 | <a class="api-member" id="sandboxsession-constructor-emit" data-path="constructor.emit" href="#sandboxsession-constructor-emit"><code>emit</code></a><br><code class="api-type">(event: <a href="./sandboxevent.html">SandboxEvent</a>) =&gt; void</code><br><small>参数 · 必填</small> | 向持有者报告生命周期事件的回调。 |
 | <a class="api-member" id="sandboxsession-constructor-emit-event" data-path="constructor.emit.event" href="#sandboxsession-constructor-emit-event"><code>emit.<wbr>event</code></a><br><code class="api-type"><a href="./sandboxevent.html">SandboxEvent</a></code><br><small>参数 · 必填</small> | 本次生命周期事件，根据 op 区分各类元数据。 |
@@ -237,7 +237,7 @@ export declare class SandboxSession<T extends Services = Services> {
     scope: SessionScope,
     backend: SandboxBackend,
     mounts: Mounts,
-    handlers: Map<string, Command["handler"]>,
+    handlers: Map<string, Command>,
     services: T,
     emit: (event: SandboxEvent) => void,
     runtimes?: readonly RuntimeKind[],

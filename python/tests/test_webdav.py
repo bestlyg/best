@@ -12,6 +12,14 @@ from urllib.parse import urlsplit
 
 import best_sandbox as b
 import pytest
+from pydantic import BaseModel, RootModel
+
+Text = RootModel[str]
+
+
+class Mounted(BaseModel, extra="forbid"):
+    path: str
+
 
 mac = pytest.mark.skipif(sys.platform != "darwin", reason="Requires macOS mount_webdav")
 
@@ -124,18 +132,18 @@ async def test_mount_cookie_and_cleanup_after_cancel():
     ready = asyncio.Event()
     directories = []
 
-    def mounted(scope, args):
-        directories.append(Path(args[0]))
+    def mounted(scope, request):
+        directories.append(Path(request.path))
         ready.set()
-        return ""
+        return Text("")
 
     box = b.Sandbox.create(
         mounts={"/assets": b.MemoryVolume({"a": "42"})},
-        commands=[b.Command("mounted", mounted)],
+        commands=[b.Command("mounted", input=Mounted, output=Text, handler=mounted)],
     )
     try:
         async with box.spawn() as s:
-            task = asyncio.create_task(s.bash('mounted "$PWD"; sleep 20'))
+            task = asyncio.create_task(s.bash('mounted --path "$PWD"; sleep 20'))
             try:
                 await asyncio.wait_for(ready.wait(), 10)
                 marker = f" on {directories[0]}/assets (webdav,"

@@ -1,47 +1,74 @@
 # Command 命令回调
 
-Command 让脚本通过命令行调用一项明确授权的宿主能力。宿主持有真实的客户端和凭据，脚本只得到标准输出、标准错误和退出码。适合查询任务编号、读取受限元数据等小型操作。
+脚本执行 `quote --quantity 2`，宿主收到数量为整数 `2` 的订单，脚本从标准输出读到 `{"total":42}`。用 [Python Command](../api/python/command) 或 [TypeScript Command](../api/typescript/command) 注册这项能力。定价规则、真实客户端和凭据都留在宿主。
 
-## 注册一个带参数检查的命令
+## 定义输入、输出和处理器
 
-在已有的 [box](../concepts/sandbox) 上为单次任务添加 `job_label`。只接受一个固定参数 `short`，其他参数返回退出码 2。
+每个命令都需要 `input`、`output` 和 `handler`。Python 传入两个 Pydantic v2 模型类，Node 传入两个 Zod 4 模式。宿主可用同步或异步函数实现处理器。命令选项从输入模型生成，字段的必填性、默认值和取值范围只需在模型里声明一次。
+
+在仓库中按[示例启动说明](../testing#单独启动示例)准备依赖。在 `examples/typed-command-py` 运行 `uv run --locked python main.py`，或在 `examples/typed-command-ts` 运行 `pnpm start`。在已有的 SDK 项目中直接导入校验库时，使用 `uv add 'pydantic>=2.11,<3'` 或 `pnpm add zod@^4` 声明应用依赖。
+
+::: code-group
+<<< ../../examples/typed-command-py/main.py{python} [Python]
+
+<<< ../../examples/typed-command-ts/main.ts{ts} [TypeScript]
+:::
+
+两个程序都打印两行。第一行的 `42` 来自输出对象的 `total`。第二行的 `2` 是 `quote --quantity 0` 的退出码，数量低于下限，处理器没有执行。
+
+## 命令行选项
+
+Python 使用标准库 [argparse](https://docs.python.org/3/library/argparse.html)，Node 使用 [node:util.parseArgs](https://nodejs.org/api/util.html#utilparseargsconfig)。注册时 SDK 读取输入模型的 JSON Schema，按顶层字段建立长选项。调用时先解析选项和基础类型，再交给 Pydantic 的 `model_validate` 或 Zod 的 `parseAsync` 校验。
+
+| 模型中的字段 | 脚本写法 | 交给输入模型的值 |
+|---|---|---|
+| 整数 `quantity` | `--quantity 2` 或 `--quantity=2` | 数字 `2` |
+| 字符串 `sku` | `--sku 001` | 字符串 `"001"`，保留前导零 |
+| 布尔值 `gift` | `--gift` 或 `--no-gift` | `true` 或 `false` |
+| 字符串数组 `tags` | `--tags red --tags 'large box'` | `["red","large box"]` |
+| 对象 `meta` | `--meta '{"rate":3}'` | 一个对象，内部字段由嵌套模型校验 |
+| 有默认值的字段 | 省略该选项 | 由模型填充默认值 |
+
+表中各行是独立的字段示例。上面的 `quote` 只声明了 `quantity`。如果再声明 `tags` 和 `gift`，脚本就可以调用 `quote --quantity 2 --tags red --tags blue --no-gift`。
+
+- 使用输入模型公开的字段名，大小写保持一致。选项名以英文字母开头，后续允许字母、数字、下划线和短横线。`no-` 前缀保留给布尔开关。
+- 负数和以短横线开头的文本用等号形式，如 `--offset=-3`。数字采用 JSON 数字格式。字段包含多种可选类型时，建议明确使用字符串并在模型中定义转换。
+- 位置参数、独立的 `--`、未知选项、缩写、缺少选项值和重复的单值选项都会失败。`--gift --no-gift` 也属于重复。仅数组允许重复，按出现顺序收集。
+- 无参命令使用空的 `BaseModel` 子类或 `z.strictObject({})`。脚本直接调用命令名即可。
+- Runner 的[内部协议](../concepts/protocol#宿主回调)最多传递 256 个参数，每个长度上限为 8192。选项名和值分开写时各占一项。
+
+## 处理结果和错误
+
+处理器的第一个参数是 [SessionScope](../concepts/scope)，第二个参数是校验后的输入。Python 处理器返回输出模型实例。TypeScript 中，输入包含转换时，处理器接收 `z.output<typeof input>`。输出包含转换时，处理器返回 `z.input<typeof output>`，SDK 执行最终转换。
+
+| 结果 | 退出码 | 标准输出 | 标准错误 |
+|---|---|---|---|
+| 校验成功 | `0` | 字符串原样输出，其他结果为一行紧凑 JSON，末尾有换行 | 空 |
+| 选项解析或输入校验失败 | `2` | 空 | `Invalid command input` |
+| 处理器抛出异常 | `1` | 空 | `Command failed` |
+| 输出校验或序列化失败 | `1` | 空 | `Invalid command output` |
+
+需要纯文本时，将输出设为 Python 的 `RootModel[str]` 或 TypeScript 的 `z.string()`。如需末尾换行，处理器应在字符串中显式添加 `\n`。输出模型只声明允许脚本看到的字段。错误提示使用固定文本，避免将校验细节和宿主异常带回脚本。
+
+宿主单独测试命令时可调用 `invoke`，传入结构化对象，依次执行输入校验、处理器和输出校验。下面复用示例中的命令和已打开会话。
 
 ::: code-group
 ```python [Python]
-from best_sandbox import Command, CommandResult
-
-def label(scope, args):
-    if tuple(args) != ("short",):
-        return CommandResult(stderr="expected short", exit_code=2)
-    return scope.execution_id + "\n"
-
-async with box.spawn(execution_id="run-7", commands=[Command("job_label", label)]) as s:
-    print((await s.bash("job_label short")).stdout.strip())
-    assert (await s.bash("job_label other")).exit_code == 2
+result = await command.invoke(session.scope, Order(quantity=2))
+assert result.exit_code == 0
+assert json.loads(result.stdout) == {"total": 42}
 ```
+
 ```ts [TypeScript]
-import { Command } from "best-sandbox"
-const label = new Command("job_label", (scope, args) => {
-  if (args.length !== 1 || args[0] !== "short")
-    return { stdout: "", stderr: "expected short", exitCode: 2 }
-  return scope.executionId + "\n"
-})
-const s = await box.spawn({ executionId: "run-7", commands: [label] })
-try {
-  console.log((await s.bash("job_label short")).stdout.trim())
-  console.log((await s.bash("job_label other")).exitCode)
-} finally { await s.close() }
+const result = await quote.invoke(session.scope, { quantity: 2 })
+console.log(result.exitCode, JSON.parse(result.stdout).total) // 0 42
 ```
 :::
 
-## 注册范围
+## 授权与注册范围
 
-通过 `scope.env` 读取 SDK 注入的[环境变量](../concepts/environment)。回调在宿主进程执行，`os.environ` 和 `process.env` 读取的是宿主环境。脚本自行设置的值需要通过参数显式传入，收到后按外部输入校验。
+`Sandbox.create` 注册的命令在所有会话中可用。`spawn` 追加的命令只在当前会话中可用。命令名必须唯一，以小写字母开头，最长 64 个字符，后续允许小写字母、数字、下划线和短横线。`bash`、`python`、`node`、`cat` 等常见名称已保留。
 
-`create` 注册的命令在每个会话中可用。`spawn` 追加的命令只在本次会话中可用。命令重名时拒绝注册。名称必须以小写字母开头，最长 64 个字符，其余字符可使用小写字母、数字、下划线和短横线。`bash`、`python`、`node`、`cat` 等常用命令名被保留。
+处理器在宿主进程中执行。使用 `scope.identity` 和宿主权限判断访问范围，用 `scope.env` 读取本次调用的[环境变量](../concepts/environment)。脚本可以任意构造参数，即使某个编号通过模型校验，也仍需检查调用者对该资源的访问权。
 
-## 处理失败与重试
-
-宿主最多接收 256 个字符串参数，单个参数长度上限为 8192。应用应进一步约束取值范围，不能信任脚本传入的用户编号或文件名。回调可同步返回，也可异步完成。字符串作为成功输出返回，预期内的失败可通过结果对象表达。
-
-不要在回调里等待同一会话的另一条脚本，否则后者会一直排在当前脚本之后。需要外部写操作时先设计幂等策略。Docker 与 AgentENV 不支持命令回调，可以改用宿主侧 [Service](./service)。
+输出校验发生在处理器执行之后，无法撤销已发生的写入。对外部写操作要考虑幂等性。处理器中不要等待同一会话的下一条脚本，以免相互等待。[不支持命令回调的后端](../backends)可在宿主使用 [Service](./service)。

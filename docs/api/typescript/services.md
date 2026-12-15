@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:Services -->
 
-类型 · `import type { Services } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L71)
+类型 · `import type { Services } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L159)
 
 ## 成员与类型
 

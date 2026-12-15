@@ -6,6 +6,18 @@ from pathlib import Path
 import pytest
 from best_sandbox import Command, MemoryVolume, Sandbox, SandboxConfig, logger_plugin
 from best_sandbox._environment import guest_env
+from pydantic import BaseModel, RootModel
+
+Text = RootModel[str]
+
+
+class Value(BaseModel, extra="forbid"):
+    value: str
+
+
+class NoArgs(BaseModel, extra="forbid"):
+    pass
+
 
 HERE = Path(__file__).resolve().parents[2] / "contracts"
 
@@ -22,9 +34,9 @@ async def test_guest_files_callbacks_and_layers(monkeypatch, tmp_path):
         def info(self, message):
             events.append(message)
 
-    def show(scope, args):
-        assert args == ("changed",)
-        return scope.env["APP_ENV"]
+    def show(scope, request: Value):
+        assert request.value == "changed"
+        return Text(scope.env["APP_ENV"])
 
     source = MemoryVolume(
         {
@@ -39,7 +51,7 @@ async def test_guest_files_callbacks_and_layers(monkeypatch, tmp_path):
     box = config.create(
         env=defaults,
         mounts={"/input": source},
-        commands=[Command("show_value", show)],
+        commands=[Command("show_value", input=Value, output=Text, handler=show)],
         services={"current": lambda scope, _: scope.env["APP_ENV"]},
         plugins=[logger_plugin(Log())],
     )
@@ -63,7 +75,7 @@ printf "%s:" "$APP_ENV"
 bash input/read.sh
 python3 input/read.py
 export APP_ENV=changed
-show_value "$APP_ENV"
+show_value --value "$APP_ENV"
 """,
             env={"APP_ENV": "call-marker"},
         )
@@ -87,7 +99,14 @@ show_value "$APP_ENV"
 async def test_concurrent_environments():
     box = Sandbox.create(
         env={"LABEL": "default"},
-        commands=[Command("label", lambda scope, _: scope.env["LABEL"])],
+        commands=[
+            Command(
+                "label",
+                input=NoArgs,
+                output=Text,
+                handler=lambda scope, _: Text(scope.env["LABEL"]),
+            )
+        ],
     )
     async with box.spawn(env={"LABEL": "a"}) as a, box.spawn(env={"LABEL": "b"}) as b:
         results = await asyncio.gather(

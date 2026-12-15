@@ -8,6 +8,18 @@ from types import SimpleNamespace
 
 import best_sandbox as b
 import pytest
+from pydantic import BaseModel, RootModel
+
+Text = RootModel[str]
+
+
+class Value(BaseModel, extra="forbid"):
+    value: int
+
+
+class NoArgs(BaseModel, extra="forbid"):
+    pass
+
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -79,7 +91,15 @@ async def test_win_not_available_never_uses_host(monkeypatch):
     for backend in (b.WinFspBackend(), b.ProjFSBackend()):
         with pytest.raises(NotImplementedError, match="commands"):
             async with b.Sandbox.create(
-                backend=backend, commands=[b.Command("test_cmd", lambda *_: "no")]
+                backend=backend,
+                commands=[
+                    b.Command(
+                        "test_cmd",
+                        input=NoArgs,
+                        output=Text,
+                        handler=lambda *_: Text("no"),
+                    )
+                ],
             ).spawn():
                 pytest.fail("Native Windows does not expose host commands")
 
@@ -109,7 +129,9 @@ async def test_windows_transport_and_live_callback(monkeypatch, tmp_path, name):
                 "--wsl2",
             ]
             assert cfg["backend"] == "linux"
-            command = await dispatch({"op": "command", "name": "demo", "args": ["42"]})
+            command = await dispatch(
+                {"op": "command", "name": "demo", "args": ["--value", "42"]}
+            )
             assert command["stdout"] == "42"
         else:
             assert argv == [str(tmp_path / "runner.exe")]
@@ -163,7 +185,16 @@ async def test_windows_transport_and_live_callback(monkeypatch, tmp_path, name):
         backend=backend,
         mounts=mounts,
         permissions=b.SandboxPermissions(deny_read=("/input/secret",)),
-        commands=[b.Command("demo", lambda scope, args: args[0])] if wsl else [],
+        commands=[
+            b.Command(
+                "demo",
+                input=Value,
+                output=Text,
+                handler=lambda scope, request: Text(str(request.value)),
+            )
+        ]
+        if wsl
+        else [],
     )
     async with box.spawn() as s:
         assert (await s.bash("echo 42", env={"TEST": "42"})).stdout == "ok"
@@ -182,7 +213,11 @@ async def test_real_windows(name, tmp_path):
             "/input": b.MemoryVolume({"x": "42"}),
             "/output": b.MemoryVolume(capabilities=b.VolumeCapabilities.read_write()),
         },
-        commands=[b.Command("demo", lambda *_: "42")] if name == "wsl" else [],
+        commands=[
+            b.Command("demo", input=NoArgs, output=Text, handler=lambda *_: Text("42"))
+        ]
+        if name == "wsl"
+        else [],
     )
     try:
         async with box.spawn() as s:

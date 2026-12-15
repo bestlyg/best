@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -20,10 +21,11 @@ test("Node ESM shares staged files, command callbacks and call environment", asy
   const box = await config.create({
     mounts: { "/input": source },
     commands: [
-      new b.Command(
-        "job_label",
-        (scope, args) => scope.env.LABEL + "-" + args[0],
-      ),
+      new b.Command("job_label", {
+        input: z.strictObject({ suffix: z.string() }),
+        output: z.string(),
+        handler: (scope, request) => scope.env.LABEL + "-" + request.suffix,
+      }),
     ],
   });
   const s = await box.spawn();
@@ -66,7 +68,15 @@ test("runtime selection rejects invalid entries and disabled calls before comput
   ]) {
     assert.throws(() => b.Sandbox.create({ runtimes }), /runtime/);
   }
-  assert.throws(() => new b.Command("node", () => ""), /Reserved/);
+  assert.throws(
+    () =>
+      new b.Command("node", {
+        input: z.strictObject({}),
+        output: z.string(),
+        handler: () => "",
+      }),
+    /Reserved/,
+  );
   await assert.rejects(
     b.SandboxConfig.fromFiles([
       fixture("base.toml"),

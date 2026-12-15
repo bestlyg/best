@@ -69,9 +69,9 @@ python3 best-sandbox-docs.zip
 
 ```sh
 uv init --bare --python 3.12
-uv add /path/to/dist/best_sandbox-0.3.0-py3-none-macosx_11_0_arm64.whl
+uv add /path/to/dist/best_sandbox-0.3.0-py3-none-macosx_11_0_arm64.whl 'pydantic>=2.11,<3'
 pnpm init --bare
-pnpm add /path/to/dist/best-sandbox-0.3.0.tgz
+pnpm add /path/to/dist/best-sandbox-0.3.0.tgz zod@^4
 ```
 
 框架依赖由应用直接安装。参见[框架接入](./harness)。运行云端探针还需安装 `e2b@2.67.1`。独立项目可先运行 [快速示例](./guide#生成一份报告)，再接入实际服务。

@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
-dependencies = []
+dependencies = ["pydantic>=2.11,<3"]
 
 [project.optional-dependencies]
 opendal = ["opendal>=0.48,<0.49"]
