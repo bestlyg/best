@@ -6,6 +6,12 @@
 [Windows CI](https://github.com/bestlyg/best-sandbox/actions/runs/49603051790) 已在启用 Client-ProjFS 的环境中验证 AppContainer、HTTP 文件按需读取、Node 文件入口和执行后清理。未启用该组件的运行器会跳过真实挂载测试。请在目标机器上[核对解释器权限、挂载和清理](../testing#windows-validation)，验证前请勿运行不可信代码。Windows 默认选择 [WSL2](./wsl)。
 :::
 
+## 优势与限制
+
+- **优势**　适合原生 Windows 程序浏览大目录、只打开少量文件。系统按访问请求填充文件内容，应用可以沿用 Windows 版依赖。
+- **限制**　需要启用 Client-ProjFS 并使用本地 NTFS。读取的内容可能暂时落盘。投影仅支持只读服务卷，脚本无法调用宿主 Command。
+- **如何选择**　读输入、写报告时，将结果放进 `/workspace` 即可。若外部系统需要在执行过程中看见修改，考虑 [WinFsp](./winfsp)。若脚本需要调用宿主命令，选择 [WSL2](./wsl)。
+
 ## 首次准备
 
 使用 Windows 10 1809 或更新版本，临时目录放在本机 NTFS 卷上。微软的 [Projected File System](https://learn.microsoft.com/windows/win32/projfs/projected-file-system) 是 Windows 可选功能。可以在“启用或关闭 Windows 功能”中勾选“Windows 投影文件系统”，也可以在管理员 PowerShell 中检查状态。
@@ -103,7 +109,7 @@ const mounts = { "/assets": new HttpVolume({ "rates/today.txt": "https://example
 
 ## 写入与隔离
 
-- 仅投影允许读取、列出且有效权限为只读的服务卷。可写卷、`DirectoryVolume` 和 `/workspace` 使用 [sync](../volumes/sync)。脚本成功退出后才检查并提交这些目录的修改。
+- 仅投影允许读取、列出且有效权限为只读的服务卷。可写卷、`DirectoryVolume` 和 `/workspace` 使用 [sync](../volumes/sync)。默认要求脚本成功退出后再校验和写回，其他[提交策略](../concepts/workspace#传输与提交)可由宿主选择。
 - 每次执行创建独立 AppContainer 和 Job Object。应用容器不申请网络能力，系统资源和授予所有应用包访问权的路径仍可能可见。宿主侧 [Service](../plugins/service) 可用，脚本侧 [Command](../plugins/command) 不可用。
 - 退出、超时和正常取消时，Runner 结束作业进程并停止投影，随后清理临时目录。强制终止 Runner 或系统故障可能留下缓存文件和应用容器配置。敏感数据应使用受控临时目录。
 

@@ -190,6 +190,33 @@ try {
           }
         }
       }
+      if (path === "backends") {
+        for (const section of ["backend-comparison", "backend-modes"]) {
+          const choices = page.locator(`main .${section} tbody tr`);
+          const targets = await choices
+            .locator("td:first-child a")
+            .evaluateAll((links) => links.map((a) => a.pathname));
+          assert.deepEqual(
+            targets.map(routeName).sort(),
+            pages.filter((name) => name.startsWith("backend/")),
+            section + " must link to every backend guide",
+          );
+          assert.ok(
+            await choices.evaluateAll((rows) =>
+              rows.every(
+                (row) =>
+                  row.cells.length === 3 &&
+                  [...row.cells].every(
+                    (cell) =>
+                      cell.innerText.trim() &&
+                      cell.scrollWidth <= cell.clientWidth + 1,
+                  ),
+              ),
+            ),
+            "Missing or clipped content in " + section,
+          );
+        }
+      }
       if (path === "concepts/execution") {
         assert.ok(
           await page

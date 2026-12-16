@@ -2,6 +2,12 @@
 
 此处针对 [kvcache-ai/AgentENV](https://github.com/kvcache-ai/AgentENV) 的 `aenv` CLI。适配器按 [v0.2.3 的命令定义](https://github.com/kvcache-ai/AgentENV/tree/v0.2.3/crates/aenv/src/commands) 实现。按照官方说明安装 CLI 并执行 `aenv auth`，PyPI 上的同名 `aenv` 属于另一个项目。模板应提供 `/bin/true`、`/bin/sh`、`best-sandbox-runner`、所选解释器、Bash 和 Bubblewrap。
 
+## 优势与限制
+
+- **优势**　已有 AgentENV 模板和服务账户时，可沿用 CLI 的认证和调度流程。SDK 在打开执行句柄时申请环境，同一会话的多次调用可以使用同一环境。
+- **限制**　每次调用都要先上传请求再启动脚本。当前通道只支持同步卷，不支持 [FUSE](../volumes/fuse)、脚本命令回调和增量工作区。反复传递大文件会增加等待时间。
+- **如何选择**　输入在执行前就能确定的批处理任务可用此后端。若脚本需要根据中间结果临时查询宿主，考虑 [E2B](./e2b)、[Cube](./cube) 或 [MicroVM](./microvm)。
+
 ## 启动、执行与回收
 
 SDK 使用 `start --detach` 获取实例 ID。此时来宾服务可能尚未就绪，SDK 通过 `exec <id> -- /bin/true` 等待，最多 30 秒，调用方的超时也会生效。随后用 `upload` 传递临时输入，调用 `exec` 执行来宾程序，最后用 `delete` 释放本次创建的实例。只有就绪检查会重试，上传和用户脚本都只执行一次。CLI 的 exec 通道未提供交互式 stdin，因此当前支持同步卷与宿主侧 Service，不提供 FUSE 和脚本回调。

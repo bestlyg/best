@@ -75,6 +75,69 @@
   }
 }
 
+.backend-guide .vp-doc table {
+  display: table;
+  width: 100%;
+}
+.backend-guide .vp-doc :is(td, th) {
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.backend-guide .vp-doc td code {
+  white-space: normal;
+}
+.backend-guide .vp-doc .backend-modes :is(td:first-child code, th:last-child) {
+  white-space: nowrap;
+}
+.backend-modes {
+  --second-column: "服务卷";
+  --third-column: "命令回调";
+}
+.backend-comparison th:first-child {
+  width: 21%;
+}
+.backend-comparison th:last-child {
+  width: 41%;
+}
+.backend-comparison td:first-child a {
+  font-weight: 600;
+}
+@media (max-width: 639px) {
+  .backend-guide .vp-doc :is(td, th) {
+    padding: 8px;
+  }
+  .backend-guide
+    .vp-doc
+    :is(.backend-comparison, .backend-modes)
+    :is(table, tbody, tr, td) {
+    display: block;
+  }
+  :is(.backend-comparison, .backend-modes) thead {
+    display: none;
+  }
+  :is(.backend-comparison, .backend-modes) tr {
+    border: 1px solid var(--vp-c-divider);
+    border-radius: 8px;
+    margin: 12px 0;
+    padding: 12px 14px;
+  }
+  .backend-guide .vp-doc :is(.backend-comparison, .backend-modes) td {
+    padding: 0;
+    border: 0;
+  }
+  :is(.backend-comparison, .backend-modes) td + td {
+    margin-top: 6px;
+  }
+  :is(.backend-comparison, .backend-modes) td + td::before {
+    content: var(--second-column, "优势");
+    margin-right: 0.6em;
+    font-weight: 600;
+  }
+  :is(.backend-comparison, .backend-modes) td:last-child::before {
+    content: var(--third-column, "限制");
+  }
+}
+
 .api-reference .vp-doc div[class*="language-"] code {
   white-space: pre-wrap;
   overflow-wrap: anywhere;

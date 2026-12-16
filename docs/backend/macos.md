@@ -2,6 +2,12 @@
 
 在 macOS 上，`Sandbox.create()`、`local_backend()` 和 `localBackend()` 默认选择 Seatbelt。每次执行使用独立的临时目录。系统需要提供 `/usr/bin/sandbox-exec` 和脚本所需的解释器。
 
+## 优势与限制
+
+- **优势**　已有 Python、Node.js 或字体依赖的开发机可以直接运行脚本。只读 HTTP 目录使用系统客户端挂载，普通用户无需安装额外驱动。
+- **限制**　Seatbelt 与宿主共享内核。WebDAV 需要临时回环监听和系统挂载，客户端可能预读文件。即使选择 macFUSE，本后端也不提供可写实时卷。
+- **如何选择**　禁止本地监听或只处理少量文件时用 `sync`。希望脚本修改服务卷后立刻让外部系统看到结果时，考虑支持可写 FUSE 的 [Linux](./linux) 环境。
+
 ## 默认使用 WebDAV
 
 无需安装 macFUSE，也无需修改系统设置。Runner 使用系统自带的 `/sbin/mount_webdav`，为只读服务卷创建临时挂载。查看 [WebDAV 按需读取](../volumes/webdav) 了解如何把 HTTP 文件映射到 `assets/`。

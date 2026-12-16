@@ -6,6 +6,12 @@ Windows 应用需要运行 Bash、Linux 工具或宿主 [Command](../plugins/com
 当前为实验性支持。已检查 Linux 目标编译、启动参数和模拟回调。真实挂载和隔离需要在目标 Windows 机器上运行[实机测试](../testing#windows-validation)。
 :::
 
+## 优势与限制
+
+- **优势**　Windows 宿主可以保留现有 Python 或 Node 应用，脚本使用 Linux 路径和工具。需要在 Bash 里调用宿主注册的命令时，WSL2 支持完整的往返调用。
+- **限制**　发行版内的 Runner、解释器和依赖需要单独安装和更新。每次执行都经过 `wsl.exe`，首次唤醒发行版还要额外等待。
+- **如何选择**　项目依赖 Windows 原生扩展或程序时，读取远端只读文件可选 [ProjFS](./projfs)，实时修改服务卷可选 [WinFsp](./winfsp)。这两条原生路径都不支持脚本命令回调。
+
 ## 准备发行版
 
 在 Windows PowerShell 中运行 `wsl.exe --list --verbose`，确认目标发行版的 VERSION 列为 `2`。没有发行版时先按 [Microsoft 的安装说明](https://learn.microsoft.com/windows/wsl/install)安装。以下示例使用 Ubuntu 24.04，名称以本机列表为准。
