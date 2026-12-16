@@ -53,5 +53,5 @@ jobs:
             test -d "typescript/runtime/$platform"
           done
           pnpm run pack:ts
-          uv run --no-project python scripts/check_packages.py dist/*.tgz
+          uv run --no-project python scripts/check_packages.py --guests dist/*.tgz
       - run: pnpm publish ./dist/*.tgz --access public --provenance

@@ -135,8 +135,8 @@ pnpm --dir examples/probe-ts start ../../contracts/projfs.toml
 | `test_llms.py` | macOS 或 Linux | 从 [AI 纯文本指南](/llms.txt) 提取两个最小程序和两个宿主命令示例，分别执行并核对输出 |
 | `test_portable_vfs.py` | macOS 或 Linux | Python 保存 ZIP，Node 恢复并运行项目，Python 再读回结果。两端通过 OpenDAL 访问本地模拟的 S3 条件读写接口 |
 | `test_storage.py` | macOS 或 Linux | 两端对相同的隔离键、版本和任务编号生成完全一致的存储路径 |
-| `test_cloud.py` | macOS 或 Linux | 两种语言各运行 E2B、Cube、Cube 无流量令牌三个场景 |
-| `test_guests.py` | 安装 Bubblewrap 的 Linux | 两种语言各运行 MicroVM 和 AgentENV 两个场景 |
+| `test_cloud.py` | macOS 或 Linux | 两端通过官方客户端连接本地服务，覆盖预装、分块上传、缺依赖回收和 Cube 认证、超时与取消 |
+| `test_guests.py` | 安装 Bubblewrap 的 Linux | SSH 和 AgentENV 替身执行真实 Linux Runner，覆盖预装、版本不匹配、上传校验和缓存重建 |
 
 云端协议测试使用官方 E2B 客户端和只监听本机的测试服务。控制面处理创建、续期和删除请求。来宾端模拟进程 RPC，将一条命令回调拆成两段输出，再检查 SDK 是否回传宿主执行结果。测试会检查创建实例时已禁用互联网出站，Cube 还必须关闭公开入站。控制密钥只允许出现在控制面。Cube 请求必须同时携带实例路由信息、来宾认证和流量令牌。实例分配成功却没有收到流量令牌时，测试要求 SDK 跳过执行并释放实例。
 
@@ -193,7 +193,7 @@ uv run --locked --with 'websockets>=15' python -m pytest -q integration/test_rel
 
 Cube 文件链路测试使用合成输入。将一个带有 9 MiB 随机附件的工作簿、一页 PDF、20 MiB 二进制文件和 300 个未选条目映射到同一 HTTP 卷。用 openpyxl 只读打开工作簿，pypdfium2 读取 PDF，再随机读取二进制文件的两个区间。一次测试用时 4.18 秒，源站 5 次 GET 合计 792,714 字节，其中工作簿 267,081 字节，未选条目无正文请求。额外使用 LibreOffice 将文本转成 PDF 并校验页数。计时包含来宾执行和回调，实际下载量取决于文件布局、读取方式和预读策略。
 
-真实测试实例临时安装了匹配的 Runner、Bubblewrap 和 libfuse 2。复测时先核对模板依赖。企业身份、业务资源授权和生产代理路由由应用单独验收。
+当时的真实测试实例临时安装了匹配的 Runner、Bubblewrap 和 libfuse 2。验证[自动部署](./concepts/protocol#guest-setup)时，选用已提供系统依赖但未安装 Runner 的实例，确认首次上传、第二次复用缓存和最终回收。企业身份、业务资源授权和生产代理路由由应用单独验收。
 
 ## 构建文档与发行包
 

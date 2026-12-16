@@ -44,6 +44,8 @@ try {
         session.bash("input_num", { signal: AbortSignal.timeout(1200) }),
         { name: "TimeoutError" },
       );
+    } else if (mode === "unprepared") {
+      await assert.rejects(session.bash("input_num"), /bubblewrap/);
     } else if (mode === "missing") {
       await assert.rejects(
         session.bash("input_num"),

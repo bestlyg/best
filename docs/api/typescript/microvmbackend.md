@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:MicroVMBackend -->
 
-类 · `import { MicroVMBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L313)
+类 · `import { MicroVMBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L314)
 
 ## 成员与类型
 
@@ -38,6 +38,7 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="microvmbackend-open" data-path="open" href="#microvmbackend-open"><code>open()</code></a><br><code class="api-type">Promise&lt;<a href="./backendexecution.html">BackendExecution</a>&gt;</code><br><small>方法返回</small> | 创建并返回此后端的会话执行句柄。释放会话时由 SDK 关闭。 |
 | <a class="api-member" id="microvmbackend-open-scope" data-path="open.scope" href="#microvmbackend-open-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope.html">SessionScope</a></code><br><small>参数 · 必填</small> | 该句柄绑定的身份、会话、存储键、权限和默认环境。 |
+| <a class="api-member" id="microvmbackend-open-signal" data-path="open.signal" href="#microvmbackend-open-signal"><code>signal</code></a><br><code class="api-type">AbortSignal</code><br><small>参数 · 必填</small> | 打开期间的取消信号。实现方应清理尚未交付的资源。 |
 
 ## 定义与源码注释
 
@@ -55,7 +56,7 @@ export declare class MicroVMBackend implements SandboxBackend {
       volumeMode?: "sync" | "fuse";
     },
   );
-  open(scope: SessionScope): Promise<BackendExecution>;
+  open(scope: SessionScope, signal: AbortSignal): Promise<BackendExecution>;
 }
 ```
 

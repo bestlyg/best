@@ -2,6 +2,19 @@
 
 当前源码版本为 `0.3.0`。每个版本独立定义 API 和运行协议。为应用和远程执行环境安装同一版本的 SDK 和 Runner。
 
+## 为远程执行准备二进制 {#guest-binaries}
+
+发布工作流为 Linux x64 和 ARM64 准备两份来宾程序。Python 的各平台 wheel 和 sdist 都附带压缩的 Linux 二进制。npm 包复用 `runtime/linux-x64` 和 `runtime/linux-arm64` 中的程序。常规本地构建只编译宿主目标。从源码在 macOS 或 Linux 上开发跨平台部署时，先运行以下命令。
+
+```sh
+rustup target add x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu
+pnpm run build:guests
+```
+
+只使用 Python 时也能运行 `uv run --no-project --with ziglang==0.13.0 python scripts/build_guests.py`。脚本在项目里准备两个 SDK 的本地构建产物。更新 Rust 源码后重跑，再按下文打包。仅验证 Linux 本机架构可使用 `uv run --no-project python scripts/build_guests.py --native`。本机构建包若不含远端目标，仍可使用来宾 PATH 中的同版本 Runner。
+
+检查含两种来宾架构的完整发行包时，为 `scripts/check_packages.py` 添加 `--guests`。脚本核对两个 ELF 文件的目标架构和共享安装脚本。准备、校验与缓存逻辑见[远程 Runner 自动部署](./concepts/protocol#guest-setup)。
+
 先按[验证指南](./testing)检查变更。更新文档只需要构建站点和离线版，发布 Python 或 Node 包时再构建相应发行包。
 
 ## 构建文档与发行包

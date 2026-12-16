@@ -13,3 +13,4 @@ coverage/
 typescript/runtime/
 
 /runtime/target/
+/python/guest-runners/

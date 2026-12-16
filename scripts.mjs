@@ -39,6 +39,10 @@ const sources = new Set(
 );
 const dist = new URL("./typescript/dist/", import.meta.url);
 mkdirSync(dist, { recursive: true });
+copyFileSync(
+  new URL("./python/src/best_sandbox/_guest.sh", import.meta.url),
+  new URL("_guest.txt", dist),
+);
 for (const file of readdirSync(dist)) {
   const source = file.replace(/\.(?:mjs|d\.mts)$/, ".mts");
   if (source !== file && !sources.has(source)) unlinkSync(new URL(file, dist));

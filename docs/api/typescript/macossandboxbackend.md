@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:MacOSSandboxBackend -->
 
-类 · `import { MacOSSandboxBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L147)
+类 · `import { MacOSSandboxBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L148)
 
 ## 成员与类型
 

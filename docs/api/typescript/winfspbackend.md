@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:WinFspBackend -->
 
-类 · `import { WinFspBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L267)
+类 · `import { WinFspBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L268)
 
 ## 成员与类型
 

@@ -5,8 +5,12 @@ a provider. Only synthetic credentials are used.
 """
 
 import asyncio
+import base64
+import hashlib
 import json
+import re
 import socket
+import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -39,12 +43,49 @@ def stdout(data):
 
 
 class LocalEnvd(rpc.Process):
-    def __init__(self):
+    def __init__(self, mode):
+        self.mode = mode
         self.inputs = asyncio.Queue()
+        self.install = asyncio.Queue()
+        self.digest = None
+        self.chunks = 0
 
     async def start(self, request, ctx):
         assert request.stdin
-        assert "best-sandbox-runner" in " ".join(request.process.args)
+        command = " ".join(request.process.args)
+        if "best-sandbox-prepare " in command:
+            yield event("start", pb.ProcessEvent.StartEvent(pid=18))
+            if "best-sandbox-prepare probe " in command:
+                reply = {
+                    "deploy": "linux-x64",
+                    "unprepared": "error:bubblewrap",
+                }.get(self.mode, "preinstalled")
+            elif "best-sandbox-prepare check " in command:
+                reply = "upload"
+            else:
+                assert "best-sandbox-prepare install " in command
+                match = re.search(r"([0-9a-f]{64}) (\d+)", command)
+                self.digest, size = match.groups()
+                encoded = bytearray()
+                while len(encoded) < int(size):
+                    chunk = await asyncio.wait_for(self.install.get(), 5)
+                    assert 0 < len(chunk) <= 65536
+                    encoded.extend(chunk)
+                    self.chunks += 1
+                data = base64.b64decode(encoded, validate=True)
+                assert data.startswith(b"\x7fELF") and data[18:20] == b"\x3e\x00"
+                assert hashlib.sha256(data).hexdigest() == self.digest
+                reply = "installed"
+            yield stdout((reply + "\n").encode())
+            yield event(
+                "end",
+                pb.ProcessEvent.EndEvent(exit_code=0, exited=True, status="exited"),
+            )
+            return
+        if self.mode == "deploy":
+            assert self.digest and (".best-sandbox-runners/" + self.digest) in command
+        else:
+            assert "best-sandbox-runner" in command
         yield event("start", pb.ProcessEvent.StartEvent(pid=17))
         frame = await asyncio.wait_for(self.inputs.get(), 5)
         assert frame["code"] == "input_num" and frame["backend"] == "linux"
@@ -61,19 +102,23 @@ class LocalEnvd(rpc.Process):
         )
 
     async def send_input(self, request, ctx):
+        if request.process.selector.value == 18:
+            self.install.put_nowait(request.input.input.value)
+            return pb.SendInputResponse()
         assert request.process.selector.value == 17
         self.inputs.put_nowait(json.loads(request.input.input.value))
         return pb.SendInputResponse()
 
 
 class ControlPlane:
-    def __init__(self, kind, missing):
+    def __init__(self, kind, missing, mode):
         self.kind = kind
         self.missing = missing
         self.health = iter([502, 503, 204])
         self.probed = asyncio.Event()
         self.calls = []
-        self.guest = rpc.ProcessASGIApplication(LocalEnvd())
+        self.envd = LocalEnvd(mode)
+        self.guest = rpc.ProcessASGIApplication(self.envd)
 
     async def __call__(self, scope, receive, send):
         req = Request(scope, receive)
@@ -181,13 +226,22 @@ async def run_python(kind, endpoint, missing):
     "kind,mode",
     [
         ("e2b", "ok"),
+        ("cube", "deploy"),
+        ("cube", "unprepared"),
+        ("e2b", "deploy"),
         *(("cube", mode) for mode in ("ok", "missing", "denied", "cancel", "timeout")),
     ],
 )
 async def test_cloud_wire(monkeypatch, language, kind, mode):
     missing = mode == "missing"
-    app = ControlPlane(kind, missing)
-    if mode not in ("ok", "missing"):
+    if (
+        mode == "deploy"
+        and sys.platform != "linux"
+        and not (ROOT / "python/guest-runners/linux-x64.gz").exists()
+    ):
+        pytest.skip("Cross-compiled guest binaries not staged on this host")
+    app = ControlPlane(kind, missing, mode)
+    if mode not in ("ok", "deploy", "missing", "unprepared"):
         app.health = iter([403] if mode == "denied" else [])
     async with loopback(app) as endpoint:
         for key in ("E2B_API_URL", "E2B_SANDBOX_URL"):
@@ -202,6 +256,9 @@ async def test_cloud_wire(monkeypatch, language, kind, mode):
                 job.cancel()
                 with pytest.raises(asyncio.CancelledError):
                     await job
+            elif mode == "unprepared":
+                with pytest.raises(RuntimeError, match="bubblewrap"):
+                    await run_python(kind, endpoint, False)
             elif mode in ("denied", "timeout"):
                 with pytest.raises(
                     RuntimeError,
@@ -228,25 +285,29 @@ async def test_cloud_wire(monkeypatch, language, kind, mode):
         (verb, path) for verb, path, _ in app.calls if not path.startswith("/process.")
     ]
     expected = [("POST", "/v2/sandboxes")]
-    if mode not in ("ok", "missing"):
+    if mode not in ("ok", "deploy", "missing"):
         probes = sum(p == "/health" for _, p in lifecycle)
         assert probes >= 1 and (mode != "denied" or probes == 1)
         expected.extend([("GET", "/health")] * probes)
-    if mode == "ok":
+    if mode in ("ok", "deploy"):
         if kind == "cube":
             expected.extend([("GET", "/health")] * 3)
         expected.append(("POST", "/sandboxes/fixture-id/timeout"))
     assert lifecycle == [*expected, ("DELETE", "/sandboxes/fixture-id")]
     guest_calls = [path for _, path, _ in app.calls if path.startswith("/process.")]
-    assert guest_calls == (
-        []
-        if mode != "ok"
-        else [
-            "/process.Process/Start",
-            "/process.Process/SendInput",
-            "/process.Process/SendInput",
-        ]
-    )
+    start, send = "/process.Process/Start", "/process.Process/SendInput"
+    preparation = [start]
+    if mode == "deploy":
+        assert app.envd.chunks > 1
+        preparation.extend([start, start] + [send] * app.envd.chunks)
+    if mode == "unprepared":
+        assert guest_calls == [
+            start
+        ]  # No user frame or replacement VM after a failed probe.
+    else:
+        assert guest_calls == (
+            preparation + [start, send, send] if mode in ("ok", "deploy") else []
+        )
     for _, path, headers in app.calls:
         if path.startswith("/process.") or path == "/health":
             assert headers.get("e2b-sandbox-id") == "fixture-id"

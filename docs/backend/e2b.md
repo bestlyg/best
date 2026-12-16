@@ -5,12 +5,12 @@
 ## 优势与限制
 
 - **优势**　沿用已有 E2B 账户、模板和官方客户端。SDK 管理实例申请与释放，默认同步模式可以在没有 FUSE 的模板上运行，仍能处理宿主命令回调。
-- **限制**　要把代码和授权输入传到云端，需评估数据范围、配额、计费及启动等待。同步模式会预先读取全部可见输入，普通模板也可能缺少 Runner 或 Bubblewrap。
+- **限制**　要把代码和授权输入传到云端，需评估数据范围、配额、计费及启动等待。同步模式会预先读取全部可见输入，普通模板也可能缺少 Bubblewrap 或可执行的缓存目录。
 - **如何选择**　连续任务能共享同一授权范围时，可评估[短时复用](./pool)。若平台要求独立的控制面和带流量令牌的来宾入口，使用 [Cube](./cube)。
 
 ## 模板要求
 
-安装 `uv add 'best-sandbox[cloud]'` 或 `pnpm add best-sandbox e2b@2.67.1`。镜像要包含 `best-sandbox-runner`、Bash、Bubblewrap 和所需的解释器，并允许启动所需命名空间。普通云模板可能缺少这些条件。默认使用 [Sync](../volumes/sync)，选择 FUSE 前先检查来宾的挂载能力。
+安装 `uv add 'best-sandbox[cloud]'` 或 `pnpm add best-sandbox e2b@2.67.1`。模板要包含 Bash、Bubblewrap 和所需解释器，并允许启动所需的命名空间。SDK 在拿到 VM 后[检查并按需上传 Runner](../concepts/protocol#guest-setup)。预装版本匹配时可跳过上传。默认使用 [Sync](../volumes/sync)，选择 FUSE 前先检查来宾的挂载能力。
 
 ## 初始化
 

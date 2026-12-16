@@ -34,7 +34,7 @@ volume_mode = "sync"
 
 ## 验证预置来宾
 
-在运行 SDK 的同一账户下确认非交互登录成功。来宾的 PATH 应提供同版本的 `best-sandbox-runner`、所选解释器、Bash 和 [Bubblewrap](./linux)。默认使用同步卷，只有在来宾满足挂载条件时才切换到 `fuse`。
+在运行 SDK 的同一账户下确认非交互登录成功。来宾需提供所选解释器、Bash 和 [Bubblewrap](./linux)。SDK 在打开会话的执行句柄时通过 SSH [检查并按需上传 Runner](../concepts/protocol#guest-setup)，缓存保留在远端账户的主目录。只读账户可在可信 PATH 中预装同版本的程序。默认使用同步卷，只有在来宾满足挂载条件时才切换到 `fuse`。
 
 用[真实后端探针](../testing#在指定后端运行)验证两次脚本执行和文件传递。主机密钥不匹配时应由基础设施负责人确认变更。保持严格校验，避免将 SSH agent 转发给来宾。
 

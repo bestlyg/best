@@ -102,7 +102,7 @@ if (result.exitCode) throw Error(result.stderr)
 const data = await session.snapshot()
 ```
 
-[File execution](https://bestlyg.github.io/best-sandbox/concepts/execution.html) selects an enabled runtime by extension and passes the actual filename to the interpreter. Use the matching Rust Runner in remote guests. The host can save the ZIP and call `await nextSession.restore(data)` in a fresh session, including one using another backend or SDK. [Snapshot and restore](https://bestlyg.github.io/best-sandbox/concepts/archive.html) share the script queue. Replacement requires explicit opt-in and may delete visible files. Inline script calls do not save source files.
+[File execution](https://bestlyg.github.io/best-sandbox/concepts/execution.html) selects an enabled runtime by extension and passes the actual filename to the interpreter. Cube, E2B, SSH MicroVM and AgentENV [reuse or upload the Linux Runner](https://bestlyg.github.io/best-sandbox/concepts/protocol.html#guest-setup) when opening an instance. The guest still needs Bash, Bubblewrap and the selected interpreters. The host can save the ZIP and call `await nextSession.restore(data)` in a fresh session, including one using another backend or SDK. [Snapshot and restore](https://bestlyg.github.io/best-sandbox/concepts/archive.html) share the script queue. Replacement requires explicit opt-in and may delete visible files. Inline script calls do not save source files.
 
 For optional [OpenDAL storage](https://bestlyg.github.io/best-sandbox/volumes/opendal.html), install `uv add 'best-sandbox[opendal]'` or `pnpm add best-sandbox opendal@^0.50.0` on the host. OpenDAL volumes default to read-only. Request only the conditional writes supported by your storage service.
 

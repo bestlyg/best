@@ -285,6 +285,11 @@ async def test_cloud_protocol(cube):
             history.append("kill")
 
         async def run(self, source, **kw):
+            if "best-sandbox-prepare probe " in source:
+                from unittest.mock import AsyncMock
+
+                await kw["on_stdout"]("preinstalled")
+                return AsyncMock()
             assert kw["stdin"] and source == "best-sandbox-runner"
             self.receive = kw["on_stdout"]
             return self
@@ -391,6 +396,14 @@ async def test_concurrent_pool_release():
     class VM:
         def __init__(self, identifier):
             self.sandbox_id = identifier
+            self.commands = self
+
+        async def run(self, command, **kw):
+            from unittest.mock import AsyncMock
+
+            assert "best-sandbox-prepare probe " in command
+            await kw["on_stdout"]("preinstalled")
+            return AsyncMock()
 
         async def set_timeout(self, _):
             await asyncio.sleep(0)  # Let both releases observe the empty cache.

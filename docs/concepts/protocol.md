@@ -15,7 +15,33 @@ cargo build --release --locked --manifest-path runtime/Cargo.toml
 runtime/target/release/best-sandbox-runner --version
 ```
 
-使用 MicroVM、AgentENV、E2B 或 Cube 时，先在目标 Linux 上安装与 SDK 同版本的 Runner，也可从匹配目标架构及系统库版本的构建机复制二进制。下面的命令在 Linux 源码目录中执行。
+## 远程 Runner 自动部署 {#guest-setup}
+
+[Cube](../backend/cube)、[E2B](../backend/e2b)、[MicroVM](../backend/microvm) 和 [AgentENV](../backend/agentenv) 使用相同的准备流程。**可以使用没有预装 Runner 的 Linux 环境。** Cube、E2B 和 AgentENV 仍需指定现有模板，MicroVM 连接已有 SSH 主机。SDK 仅在当前实例内准备程序，原模板和系统安装保持不变。
+
+默认情况下，构造后端和调用 `Sandbox.create` 只保存配置。首次执行脚本时，`backend.open` 申请或复用实例，之后执行下列步骤。需要在任务开始时发现问题，可在 `spawn` 指定 `defer_compute=False` 或 `deferCompute: false`。
+
+1. **检查环境**　通过受信通道运行固定的准备脚本，检查 Linux、Bash 和 Bubblewrap。若非交互 `PATH` 中的 `best-sandbox-runner --version` 与宿主 SDK 版本一致，直接使用。
+2. **查找缓存**　缺少程序或版本不同时，根据来宾的 `uname -m` 选择 Linux x64 或 ARM64 二进制。SDK 计算 SHA-256，在远端账户的 `$HOME/.best-sandbox-runners/` 检查同摘要文件。文件内容和版本均匹配时跳过上传。
+3. **传输与校验**　SDK 从宿主包传输程序，来宾无需联网。来宾写入私有临时文件，核对 SHA-256 后授予执行权限，运行 `--version`，最后在同一目录原子改名。校验失败会中止准备，受损缓存可在下次打开时重建。
+4. **执行脚本**　准备成功后才把执行请求交给 Runner。后续脚本各自启动进程，复用同一个程序文件。复用 VM 可保留缓存，销毁 VM 后缓存随之消失。长期使用的 SSH 主机由部署方清理已停用版本的缓存。
+
+| 接入方式 | 传输途径 | 准备失败时 |
+|---|---|---|
+| Cube、E2B | 使用来宾命令通道分块传递 Base64，每块最多 64 KiB。Cube 先验证私有入口和流量令牌 | 请求销毁实例并释放本地容量，不放回空闲池 |
+| MicroVM | 通过已校验主机密钥的 SSH 会话写入标准输入 | 关闭传输，不销毁外部 VM |
+| AgentENV | 使用 `aenv upload` 上传临时文件，再用 `aenv exec` 安装 | 请求删除本次分配的环境 |
+
+### 部署前提和排错
+
+- 准备脚本需要 `/bin/sh`。自动上传还需要可写且允许执行的用户主目录、GNU Coreutils（包括 `stat`、`sha256sum`、`head`、`base64`、`mv`）及匹配的 Linux 动态库。缓存目录必须属于执行账户，权限为 `0700`。只读环境可提前把匹配版本安装到可信 `PATH`。
+- SDK 不安装操作系统软件包。模板要提供 `/bin/bash`、`bwrap` 和所需解释器，并允许所需的命名空间。实际挂载 [FUSE](../volumes/fuse) 时还需要设备、libfuse 2 和卸载工具。只使用同步卷时无需 FUSE。环境检查成功后，仍应运行目标语言和真实挂载的[后端探针](../testing#在指定后端运行)。
+- `Missing linux-… Runner` 表示宿主包缺少目标程序。从源码运行时先[构建来宾程序](../release#guest-binaries)。`home` 表示需要核对缓存目录，`checksum` 表示上传内容不匹配，`executable` 表示程序无法执行或版本不符。排查架构、动态库、挂载权限以及 SDK 与 Runner 的版本。
+- 准备有独立的 120 秒时限，脚本执行预算从准备完成后开始计算。中断后请核对资源回收状态。SDK 不会自动重放业务脚本。
+
+### 预装到自管模板
+
+希望减少新实例首次执行的传输量时，可在目标 Linux 上安装同版本 Runner，也可从匹配架构和系统库的构建机复制二进制。下面的命令在 Linux 源码目录中执行。
 
 ```sh
 cargo install --path runtime --locked

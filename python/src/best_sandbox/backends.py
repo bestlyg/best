@@ -15,9 +15,9 @@ from pathlib import Path
 from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, build_opener
 
+from ._guest import prepare as _prepare_guest
 from .volumes import _NoRedirect
 
-# Linux templates install a target-native runner on PATH.
 _GUEST = "best-sandbox-runner"
 
 
@@ -360,9 +360,30 @@ class MicroVMBackend(SandboxBackend):
             self._args += ["-i", str(identity_file)]
 
     async def open(self, scope):
+        async def exchange(command, payload):
+            proc = await asyncio.create_subprocess_exec(
+                *self._args,
+                self.host,
+                command,
+                stdin=asyncio.subprocess.PIPE,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.DEVNULL,
+            )
+            try:
+                out, _ = await proc.communicate(payload.encode("ascii"))
+            finally:
+                if proc.returncode is None:
+                    proc.kill()
+                    await proc.wait()
+            if proc.returncode or len(out) > 1024:
+                raise RuntimeError("SSH guest Runner preparation failed")
+            return out.decode("ascii")
+
+        runner = await _prepare_guest(exchange)
+
         async def run(cfg, dispatch):
             return await _process(
-                [*self._args, self.host, _GUEST],
+                [*self._args, self.host, runner],
                 {**cfg, "backend": "linux"},
                 dispatch,
             )
@@ -412,6 +433,19 @@ class AgentEnvBackend(SandboxBackend):
                 await self._exec("delete", await allocation)
             raise
 
+        async def exchange(command, payload):
+            args = ("exec", ident, "--", "/bin/sh", "-c")
+            if not payload:
+                return await self._exec(*args, command)
+            dest = "/tmp/best-" + uuid.uuid4().hex
+            with tempfile.TemporaryDirectory() as d:
+                source = Path(d) / "runner"
+                source.write_bytes(payload.encode("ascii"))
+                await self._exec("upload", ident, str(source), dest)
+            return await self._exec(
+                *args, f"""trap 'rm -f {dest}' EXIT; {command} < {dest}"""
+            )
+
         # Detached starts return before envd is ready. Retry only this read-only
         # check. Upload and execution must never be replayed on transport failure.
         try:
@@ -422,6 +456,7 @@ class AgentEnvBackend(SandboxBackend):
                         break
                     except RuntimeError:
                         await asyncio.sleep(0.25)
+            runner = await _prepare_guest(exchange)
         except BaseException:
             await self._exec("delete", ident)
             raise
@@ -438,7 +473,7 @@ class AgentEnvBackend(SandboxBackend):
                     "--",
                     "/bin/sh",
                     "-c",
-                    'trap "rm -f ' + dest + '" EXIT; ' + _GUEST + " < " + dest,
+                    'trap "rm -f ' + dest + '" EXIT; ' + runner + " < " + dest,
                 )
                 return json.loads(result)["result"]
 
@@ -467,6 +502,42 @@ async def _wait_for_cube(vm):
                 await asyncio.sleep(0.25)
     except TimeoutError as exc:
         raise RuntimeError("Cube guest readiness timed out") from exc
+
+
+async def _cloud_prepare(vm):
+    async def exchange(command, payload):
+        output = ""
+
+        async def receive(chunk):
+            nonlocal output
+            if len(output) + len(chunk) > 1024:
+                raise RuntimeError("Invalid guest Runner preparation response")
+            output += chunk
+
+        proc = await vm.commands.run(
+            command,
+            background=True,
+            stdin=True,
+            user="root",
+            retain_output=False,
+            timeout=120,
+            on_stdout=receive,
+        )
+        try:
+            for start in range(0, len(payload), 65536):
+                await proc.send_stdin(payload[start : start + 65536])
+            await proc.wait()
+            return output
+        except BaseException:
+            with contextlib.suppress(Exception):
+                async with asyncio.timeout(3):
+                    await proc.kill()
+            with contextlib.suppress(Exception):
+                async with asyncio.timeout(3):
+                    await proc.disconnect()
+            raise
+
+    return await _prepare_guest(exchange)
 
 
 class E2BSandboxBackend(SandboxBackend):
@@ -600,6 +671,17 @@ class E2BSandboxBackend(SandboxBackend):
                 finally:
                     self._slots.release()
                 raise
+        try:
+            if pair:
+                # A reused VM may have only a few seconds left on its idle lease.
+                await vm.set_timeout(180)
+            runner = await _cloud_prepare(vm)
+        except BaseException:
+            try:
+                await vm.kill()
+            finally:
+                self._slots.release()
+            raise
         usable = True
 
         async def run(cfg, dispatch):
@@ -635,7 +717,7 @@ class E2BSandboxBackend(SandboxBackend):
                 if owner is None:
                     await vm.set_timeout(int(budget) + 60)
                 proc = await vm.commands.run(
-                    _GUEST,
+                    runner,
                     background=True,
                     stdin=True,
                     on_stdout=receive,

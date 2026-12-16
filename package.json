@@ -4,6 +4,7 @@
   "packageManager": "pnpm@12.15.0",
   "type": "module",
   "scripts": {
+    "build:guests": "uv run --no-project --with ziglang==0.13.0 python scripts/build_guests.py",
     "prepare:runtime": "node scripts.mjs",
     "build": "pnpm --filter best-sandbox run build",
     "test": "pnpm run build && pnpm --filter best-sandbox run test",

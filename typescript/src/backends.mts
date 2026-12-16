@@ -1,3 +1,4 @@
+import { prepareCloud, prepareGuest } from "./guest.mjs";
 import { checkOptions, localPlatform } from "./options.mjs";
 import { spawn, execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -349,12 +350,31 @@ export class MicroVMBackend implements SandboxBackend {
       host,
     ];
   }
-  async open(scope: SessionScope): Promise<BackendExecution> {
+  async open(
+    scope: SessionScope,
+    signal: AbortSignal,
+  ): Promise<BackendExecution> {
+    const program = await prepareGuest(async (command, payload, deadline) => {
+      const pending = exec(this.argv[0], [...this.argv.slice(1), command], {
+        encoding: "utf8",
+        maxBuffer: 8192,
+        signal: deadline,
+        timeout: 120000,
+      });
+      pending.child.stdin?.on("error", () => {});
+      pending.child.stdin?.end(payload);
+      try {
+        return (await pending).stdout;
+      } catch {
+        deadline.throwIfAborted();
+        throw Error("SSH guest Runner preparation failed");
+      }
+    }, signal);
     return {
       instanceId: scope.sandboxId,
       run: (cfg, dispatch, signal) =>
         invoke(
-          [...this.argv, guest],
+          [...this.argv, program],
           { ...cfg, backend: "linux" },
           dispatch,
           signal,
@@ -397,6 +417,7 @@ export class AgentEnvBackend implements SandboxBackend {
     if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(vm))
       throw Error("Missing sandbox ID");
     // Detached starts may race envd. Never retry uploads or user commands.
+    let program: string;
     const ready = AbortSignal.any([signal, AbortSignal.timeout(30000)]);
     try {
       for (;;) {
@@ -410,6 +431,23 @@ export class AgentEnvBackend implements SandboxBackend {
         }
       }
       ready.throwIfAborted();
+      program = await prepareGuest(async (command, payload, deadline) => {
+        const args = ["exec", vm, "--", "/bin/sh", "-c"];
+        if (!payload) return await this.cmd([...args, command], deadline);
+        const dest = "/tmp/best-" + createSandboxId();
+        const dir = await fs.mkdtemp(join(tmpdir(), "best-"));
+        try {
+          const source = join(dir, "runner");
+          await fs.writeFile(source, payload, { mode: 0o600 });
+          await this.cmd(["upload", vm, source, dest], deadline);
+          return await this.cmd(
+            [...args, `trap 'rm -f ${dest}' EXIT; ${command} < ${dest}`],
+            deadline,
+          );
+        } finally {
+          await fs.rm(dir, { recursive: true, force: true });
+        }
+      }, signal);
     } catch (error) {
       await this.cmd(["delete", vm]);
       throw error;
@@ -433,7 +471,7 @@ export class AgentEnvBackend implements SandboxBackend {
               "--",
               "/bin/sh",
               "-c",
-              'trap "rm -f ' + dest + '" EXIT; ' + guest + " < " + dest,
+              'trap "rm -f ' + dest + '" EXIT; ' + program + " < " + dest,
             ],
             signal,
           );
@@ -658,6 +696,19 @@ export class E2BSandboxBackend implements SandboxBackend {
         throw e;
       }
     }
+    let program: string;
+    try {
+      // Allow for setup even when the idle lease was very short.
+      if (found) await vm.setTimeout(180000);
+      program = await prepareCloud(vm, signal);
+    } catch (error) {
+      try {
+        await vm.kill();
+      } finally {
+        this.leased--;
+      }
+      throw error;
+    }
     let usable = !signal.aborted;
     return {
       instanceId: vm.sandboxId,
@@ -672,7 +723,7 @@ export class E2BSandboxBackend implements SandboxBackend {
           const budget =
             cfg.timeout + 2 * (cfg.limits?.transferSeconds ?? 120) + 10;
           await vm.setTimeout((budget + 60) * 1000);
-          const command = await vm.commands.run(guest, {
+          const command = await vm.commands.run(program, {
             background: true,
             stdin: true,
             user: "root",

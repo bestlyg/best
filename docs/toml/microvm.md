@@ -39,6 +39,6 @@ volume_mode = "sync"
 
 ## 使用条件
 
-连接已部署的 Linux 来宾。宿主预先登记主机密钥，使用非交互认证。来宾需要在非交互命令的 PATH 中提供同版本 Runner。关闭会话不会销毁虚拟机。
+连接已部署的 Linux 来宾。宿主预先登记主机密钥，使用非交互认证。SDK 通过非交互 SSH [检查并按需上传 Runner](../concepts/protocol#guest-setup)。关闭会话不会销毁虚拟机。
 
 [后端准备与运行示例](../backend/microvm) · [选择其他后端](./backend)

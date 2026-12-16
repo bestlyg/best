@@ -66,7 +66,8 @@ const limitFields = {
     "工作区传输时限，默认 120 秒。增量模式对准备和回收分别计时，脚本独立计时。",
   stderrBytes:
     "标准错误独立字节上限。配置后 outputBytes 单独限制标准输出，省略时两者共用预算。",
-  outputBytes: "限制脚本输出，也用于每次 streams 回调的文本校验。默认两路合计 1 MiB，指定 stderrBytes 时只限制标准输出。",
+  outputBytes:
+    "限制脚本输出，也用于每次 streams 回调的文本校验。默认两路合计 1 MiB，指定 stderrBytes 时只限制标准输出。",
 };
 const createOptions = {
   limits: ["ResourceLimits | None", "宿主指定的资源上限，调用参数只能收紧。"],
@@ -1348,28 +1349,32 @@ Object.assign(common, {
     setTimeout: "续设云实例的存活时间。完成后无需使用返回值。",
     "setTimeout.ms": "新的存活时间，单位为毫秒。与脚本超时的秒数区分。",
     kill: "销毁整台云实例，完成表示已向云平台执行回收。",
-    commands: "云平台的远程命令接口。一次 run 对应一个运行器进程。",
+    commands:
+      "云平台的远程命令接口。用于检查环境、按需安装 Runner 和执行脚本。",
     "commands.run":
-      "异步在来宾中启动运行器，返回可写入、等待与终止的进程句柄。",
-    "commands.run.cmd": "启动运行器的命令行。脚本代码随后通过标准输入传递。",
+      "异步在来宾中启动准备命令或 Runner，返回可写入、等待与终止的进程句柄。",
+    "commands.run.cmd":
+      "SDK 生成的准备或启动命令。脚本代码随后通过标准输入传递。",
     "commands.run.opts":
       "交互式运行命令需要的后台执行、流处理、用户和超时选项。",
     ...group("commands.run.opts", {
       background: "固定为 true，启动后立即获得进程句柄。",
-      stdin: "固定为 true，允许后续发送执行帧和回调结果。",
+      stdin: "固定为 true，允许发送安装数据、执行帧和回调结果。",
       retainOutput: "固定为 false，输出由回调消费。",
       user: "运行该命令的来宾用户，内置实现传 root。",
-      timeoutMs: "命令超时毫秒数。内置实现给脚本预算再留 10 秒用于通信与清理。",
+      timeoutMs:
+        "命令超时毫秒数。准备命令使用 120 秒，执行请求包含脚本、传输和清理时间。",
       onStdout:
-        "接收输出片段并按换行符组装 JSON 消息。回调可能需要异步响应宿主请求。",
+        "准备时接收短状态文本。执行时按行组装 JSON 消息，并按需响应宿主请求。",
       "onStdout.s":
         "本次标准输出片段。一个片段可能有多条消息，也可能只有半条。",
       "onStdout.return": "处理完片段后完成，返回值不参与协议。",
     }),
     "commands.run.return": "本次远程命令的句柄。其生命周期短于云实例本身。",
     ...group("commands.run.return", {
-      sendStdin: "把一段协议数据写入运行器的标准输入并等待写入完成。",
-      "sendStdin.data": "按行编码的 JSON 数据，包含结尾的换行符。",
+      sendStdin: "把安装数据或协议数据写入远程进程的标准输入并等待写入完成。",
+      "sendStdin.data":
+        "上传时为不超过 64 KiB 的 Base64 片段，脚本执行时为带换行符的 JSON 帧。",
       wait: "等待远程命令结束。最终执行结果来自标准输出的协议帧。",
       kill: "请求停止这条命令，布尔值由云平台返回。回收整台实例需调用外层 kill。",
     }),

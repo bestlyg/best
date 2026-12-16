@@ -10,7 +10,7 @@ Cube 后端使用 E2B 协议申请虚拟机。控制面负责实例创建、续�
 
 ## 准备模板与客户端
 
-安装 `uv add 'best-sandbox[cloud]'` 或 `pnpm add best-sandbox e2b@2.67.1`。来宾模板需要 `best-sandbox-runner`、Bash、所需解释器、Bubblewrap 以及创建隔离进程的权限。Cube 默认使用 [FUSE](../volumes/fuse)，初次联调可显式改为 `sync`，先排除挂载故障。
+安装 `uv add 'best-sandbox[cloud]'` 或 `pnpm add best-sandbox e2b@2.67.1`。`template` 仍为必填。模板需要 Bash、所需解释器、Bubblewrap 以及创建隔离进程的权限。SDK 在 VM 就绪后[检查并按需上传 Runner](../concepts/protocol#guest-setup)，无需修改原模板。Cube 默认使用 [FUSE](../volumes/fuse)，初次联调可显式改为 `sync`，先排除挂载故障。
 
 ## 初始化
 
@@ -46,4 +46,4 @@ const backend = new CubeSandboxBackend({
 
 ## 创建后等待来宾就绪
 
-内置客户端拿到私有流量令牌后，先通过已认证的数据面请求 `GET /health`。仅对暂时不可用的连接和 502、503、504 等待后再次检查，最长 10 秒。认证被拒绝、超时或取消时释放本次实例。通过检查后才启动 Runner，业务命令不会自动重试。自定义 provider 负责交付已就绪的实例。
+内置客户端拿到私有流量令牌后，先通过已认证的数据面请求 `GET /health`。仅对暂时不可用的连接和 502、503、504 等待后再次检查，最长 10 秒。认证被拒绝、超时或取消时释放本次实例。通过检查后，SDK 才通过来宾命令通道准备 Runner。预装版本匹配时可省去传输。自定义 provider 负责交付已就绪的实例，并支持准备命令和分块输入。准备失败时请求回收实例，业务命令不会自动重试。

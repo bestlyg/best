@@ -1,6 +1,7 @@
 """Check local SDK archives against the source tree, without contacting a registry."""
 
 import argparse
+import gzip
 import json
 import platform
 import sys
@@ -44,7 +45,7 @@ def check_python(content, prefix):
             and not (PYTHON / key.removeprefix(prefix)).is_file()
         ):
             raise ValueError(f"Unexpected Python module {key}")
-    for file in [PYTHON / "py.typed", *PYTHON.glob("*.py")]:
+    for file in [PYTHON / "_guest.sh", PYTHON / "py.typed", *PYTHON.glob("*.py")]:
         key = prefix + file.relative_to(PYTHON).as_posix()
         if content.get(key) != file.read_bytes():
             raise ValueError(f"Missing or stale Python package file {key}")
@@ -81,6 +82,9 @@ def check_node(content):
         for source in (NODE / "src").glob("*.mts")
         for suffix in (".mjs", ".d.mts")
     }
+    expected.add("package/dist/_guest.txt")
+    if content.get("package/dist/_guest.txt") != (PYTHON / "_guest.sh").read_bytes():
+        raise ValueError("Missing or stale guest bootstrap")
     actual = {name for name in content if name.startswith("package/dist/")}
     if actual != expected:
         raise ValueError(
@@ -88,8 +92,23 @@ def check_node(content):
         )
 
 
+def check_guests(content, prefix, node=False):
+    for name, machine in (("linux-x64", 62), ("linux-arm64", 183)):
+        if node:
+            data = content[f"package/runtime/{name}/best-sandbox-runner"]
+        else:
+            data = gzip.decompress(content[f"{prefix}/{name}.gz"])
+        if data[:6] != b"\x7fELF\x02\x01" or data[18:20] != bytes([machine, 0]):
+            raise ValueError(f"Invalid {name} guest binary")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--guests",
+        action="store_true",
+        help="Require both Linux guest binaries in release artifacts",
+    )
     parser.add_argument("archives", type=Path, nargs="+")
     args = parser.parse_args()
     if (
@@ -102,6 +121,8 @@ def main():
         if path.name.startswith(f"{base}-py3-none-") and path.suffix == ".whl":
             data = files(path)
             check_python(data, "best_sandbox/")
+            if args.guests:
+                check_guests(data, "best_sandbox/_runtime")
             # Archives can target a different OS than the verification host.
             windows = path.stem.rsplit("-", 1)[-1].startswith("win")
             worker = "best_sandbox/_runtime/best-sandbox-runner"
@@ -120,6 +141,8 @@ def main():
         elif path.name == f"{base}.tar.gz":
             data = files(path)
             check_python(data, f"{base}/src/best_sandbox/")
+            if args.guests:
+                check_guests(data, f"{base}/guest-runners")
             for source in [
                 RUNTIME / "Cargo.toml",
                 RUNTIME / "Cargo.lock",
@@ -129,7 +152,10 @@ def main():
                 if data.get(key) != source.read_bytes():
                     raise ValueError(f"Missing or stale Rust source {key}")
         elif path.name == f"best-sandbox-{VERSION}.tgz":
-            check_node(files(path))
+            data = files(path)
+            check_node(data)
+            if args.guests:
+                check_guests(data, "", node=True)
             with tarfile.open(path, "r:gz") as archive:
                 for item in archive:
                     if (

@@ -20,7 +20,11 @@ with (base / "events").open("a") as log:
 if args[0] == "-T":
     assert args[-2] == "vm.example" and "StrictHostKeyChecking=yes" in args
     assert "ForwardAgent=no" in args and "BatchMode=yes" in args
-    assert args[-1] == "best-sandbox-runner"
+    assert (
+        "best-sandbox-prepare " in args[-1]
+        or args[-1] == "best-sandbox-runner"
+        or re.fullmatch(r'"\$HOME/\.best-sandbox-runners/[0-9a-f]{64}"', args[-1])
+    )
     os.execl("/bin/sh", "sh", "-c", args[-1])
 elif args[0] == "start":
     assert args == ["start", "example", "--detach"]
@@ -39,6 +43,11 @@ elif args[0] == "upload":
     shutil.copyfile(args[2], base / "guest" / Path(args[3]).name)
 elif args[0] == "exec":
     assert args[1:5] == ["fixture-id", "--", "/bin/sh", "-c"]
+    if (
+        "best-sandbox-prepare " in args[5]
+        and "best-sandbox-prepare install " not in args[5]
+    ):
+        os.execl("/bin/sh", "sh", "-c", args[5])
     (uploaded,) = (base / "guest").iterdir()
     # Map guest /tmp to the private test directory, including the EXIT trap.
     target = "/tmp/" + uploaded.name

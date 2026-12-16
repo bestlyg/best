@@ -22,6 +22,7 @@
   "types": "./dist/index.d.mts",
   "files": [
     "dist/*.mjs",
+    "dist/_guest.txt",
     "dist/*.d.mts",
     "runtime/*/best-sandbox-runner*",
     "README.md",

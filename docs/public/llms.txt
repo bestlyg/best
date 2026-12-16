@@ -101,6 +101,7 @@ try {
 
 - 本机默认选择 macOS Seatbelt、Linux Bubblewrap 或 Windows WSL2。需要 Windows 原生程序时，ProjFS 可按需读取只读输入，WinFsp 可实时写入授权卷。Docker 适合固定镜像依赖，每次执行启动新容器。
 - 远程虚拟机按会话申请可选 E2B 或 Cube。Cube 需要私有来宾认证并默认使用 FUSE。已有 Linux 虚拟机且由应用管理生命周期时，可选 MicroVM 通过 SSH 执行。已有 AgentENV 模板可用 CLI 投递同步任务。
+- Cube、E2B、AgentENV 仍需指定 template，MicroVM 使用已有 SSH 主机。backend.open 在实例就绪后检查 Runner，预装版本匹配就直接用，否则从宿主包上传 Linux x64 或 ARM64 程序，按 SHA-256 缓存和校验。不改变原模板。来宾需提供 Bash、Bubblewrap、解释器及相应权限，自动上传需要可执行的私有缓存目录。详情见 https://bestlyg.github.io/best-sandbox/concepts/protocol.html#guest-setup
 - 脚本需要宿主 Command 时，排除 Docker、ProjFS、WinFsp 和 AgentENV。后者也不支持增量工作区。宿主直接调用 Service 不受此限制。
 - 多进程统一管理实例配额用 ManagedBackend，接入自有调度协议用 CustomBackend。逐项优劣和前提见 https://bestlyg.github.io/best-sandbox/backends.html#comparison
 

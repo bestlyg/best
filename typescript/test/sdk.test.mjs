@@ -343,6 +343,10 @@ for (const cube of [true, false])
             },
             commands: {
               async run(program, opts) {
+                if (program.includes("best-sandbox-prepare probe ")) {
+                  await opts.onStdout("preinstalled");
+                  return { async wait() {} };
+                }
                 assert.ok(program === "best-sandbox-runner" && opts.stdin);
                 return {
                   async sendStdin(line) {
@@ -466,6 +470,13 @@ test("concurrent pool release keeps one idle VM and deletes the other", async ()
       const sandboxId = String(++created);
       return {
         sandboxId,
+        commands: {
+          async run(command, opts) {
+            assert.match(command, /best-sandbox-prepare probe /);
+            await opts.onStdout("preinstalled");
+            return { async wait() {} };
+          },
+        },
         async setTimeout() {
           await Promise.resolve();
         },

@@ -23,6 +23,8 @@
 
 Rust 从 [runtime/src/main.rs](runtime/src/main.rs) 解析[逐行 JSON 协议](docs/concepts/protocol.md)。进程启动、回收和限制看 `launch.rs`、`process.rs`、`limits.rs`，回调和增量传输看 `bridge.rs`、`workspace.rs`。协议变动要一起核对两端请求、返回类型、回调和来宾 Runner 版本。独立管理器使用另一套长度前缀协议。
 
+远端初始化见 [自动部署](docs/concepts/protocol.md#guest-setup)。两端共用 `python/src/best_sandbox/_guest.sh`，Python 的 `_guest.py` 和 TypeScript 的 `guest.mts` 负责选择二进制与核对响应。改动后测试 `integration/test_cloud.py` 与 `integration/test_guests.py`。更新来宾程序时见[发行包构建](docs/release.md#guest-binaries)。
+
 排查挂载时先确认实际后端和卷模式。macOS 默认用 WebDAV 读取只读服务卷，Linux 默认用 FUSE，Windows 默认走 WSL2，原生后端可选 ProjFS 或 WinFsp。远程执行时，在来宾环境核对 Runner、解释器和系统依赖。本地示例使用 `sync`，不能验证按需读取。
 
 ## 保持的设计约定

@@ -30,6 +30,12 @@ class RunnerBuild(BuildHookInterface):
         # Apple Silicon. The first valid macOS arm64 wheel tag is 11_0.
         if platform.startswith("macosx_10_") and platform.endswith("_arm64"):
             platform = "macosx_11_0_arm64"
+        for guest in ("linux-x64.gz", "linux-arm64.gz"):
+            archive = root / "guest-runners" / guest
+            if archive.is_file():
+                build_data["force_include"][str(archive)] = (
+                    "best_sandbox/_runtime/" + guest
+                )
         build_data["pure_python"] = False
         build_data["tag"] = "py3-none-" + platform
         build_data["force_include"][str(target / "release" / name)] = (

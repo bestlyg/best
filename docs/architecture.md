@@ -43,4 +43,4 @@ SDK 将授权后的文件视图和执行参数交给后端。共享 Runner 使�
 
 ## 部署边界
 
-本地后端依赖系统提供的隔离机制。本地安装包提供对应平台的 Rust 二进制，Node 默认执行 Bash 与 TypeScript 时无需安装 Python。远端 Linux 来宾需预装同版本的 `best-sandbox-runner` 和所选解释器。自定义 Backend 负责落实自身的隔离约定。处理对抗性代码时，需要在宿主以外配置进程数、CPU、磁盘与网络限制。请先核对[后端支持范围](./backends)与[验证矩阵](./testing)。 [隔离边界](./concepts/isolation)列出了宿主与执行环境各自需要承担的责任。
+本地后端依赖系统提供的隔离机制。本地安装包提供对应平台的 Rust 二进制，Node 默认执行 Bash 与 TypeScript 时无需安装 Python。远程后端在分配实例后[检查并按需上传 Runner](./concepts/protocol#guest-setup)。执行端仍需提供所选解释器和系统依赖。自定义 Backend 负责落实自身的隔离约定。处理对抗性代码时，需要在宿主以外配置进程数、CPU、磁盘与网络限制。请先核对[后端支持范围](./backends)与[验证矩阵](./testing)。 [隔离边界](./concepts/isolation)列出了宿主与执行环境各自需要承担的责任。
