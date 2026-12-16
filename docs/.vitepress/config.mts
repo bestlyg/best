@@ -48,6 +48,7 @@ const sidebar: DefaultTheme.SidebarItem[] = [
     ["存储键", "/concepts/storage"],
   ]),
   chapter("虚拟文件系统", [
+    ["给 AI 一个统一的文件视图", "/volumes/ai-file-view"],
     ["路径与挂载表", "/volumes/vfs"],
     ["选择文件卷", "/volumes/volume"],
     ["卷能力", "/volumes/capabilities"],

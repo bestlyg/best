@@ -37,6 +37,7 @@ const diagramPages = {
   "concepts/workspace": ["decision"],
   harness: ["sequence"],
   "plugins/command": ["sequence"],
+  "volumes/ai-file-view": ["sequence"],
   "volumes/http": ["sequence"],
   "volumes/modes": ["decision"],
 };
@@ -626,6 +627,9 @@ try {
     for (const [term, target] of [
       ["核心概念", "concepts.html"],
       ["挂载模式", "volumes/modes"],
+      ["统一的文件视图", "volumes/ai-file-view"],
+      ["统一视图", "volumes/ai-file-view"],
+      ["文件视图", "volumes/ai-file-view"],
       ["LangChain", "agents/langchain"],
       ["DeepSeek", "agents/dsh"],
       ["Pi Agent", "agents/piagent"],

@@ -8,6 +8,8 @@ import SequenceDiagram from "./.vitepress/theme/SequenceDiagram.vue"
 
 BestSandbox 不注册工具，不改系统提示，也不会自动拦截宿主上的进程调用。仅创建沙箱不会改变现有工具的执行位置。
 
+如果搜索工具返回了文件路径，下一次 `bash` 或 Python 调用能直接打开吗？可以跟着[给 AI 一个统一的文件视图](./volumes/ai-file-view)检查搜索、授权、挂载与结果交付。
+
 ## 从一个 bash 工具开始
 
 <SequenceDiagram

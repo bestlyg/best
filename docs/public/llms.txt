@@ -90,6 +90,8 @@ try {
 
 ## 文件、挂载和工作区
 
+- [给 AI 一个统一的文件视图](https://bestlyg.github.io/best-sandbox/volumes/ai-file-view.html) 记录搜索结果、脚本路径与文件卷如何配合。接入时用全新会话分别验证 Bash 和 Python 首次读取，再验证同一会话内的跨工具交付。
+
 - 文件 API 使用逻辑绝对路径 /workspace/report.txt，脚本使用相对路径 workspace/report.txt。Python 使用 await s.write_file(path, text)、await s.read_file(path)、await s.run_file(path)。Node 使用 await s.writeFile(path, text)、await s.readFile(path)、await s.runFile(path)。
 - listdir / listDir 返回 VolumeEntry 数组，每一项的 name 不带斜线，type 为 file 或 directory。可选 size 为文件字节长度，未知时省略，version 是宿主使用的版本标识。自定义卷可用 iterdir / iterDir 按页产出条目，大文件提供 read_range / readRange。
 - 在首层 TOML [limits] 或 Sandbox.create 的 limits 中设置实时卷预算，两种配置来源不能同时设置。进程共享、单次执行和只读 FUSE 索引默认分别为 128、16、8 MiB，分块默认 256 KiB。io_concurrency / ioConcurrency 控制请求并发，volume_entries / volumeEntries 限制遍历总量。示例和适用范围见 https://bestlyg.github.io/best-sandbox/volumes/budgets.html
