@@ -71,6 +71,14 @@ try {
 }
 ```
 
+## 按抽象选择实现
+
+- [实现与策略索引](https://bestlyg.github.io/best-sandbox/concepts.html#implementations) 汇总各实现的优点、限制和对应示例。先选执行地点与语言，再选数据来源、传输和提交方式。最后决定宿主需要开放哪些能力。
+- [运行时](https://bestlyg.github.io/best-sandbox/concepts/runtime.html#comparison) 有三个类。BashRuntime 组合命令，PythonRuntime 运行隔离模式的 Python 3，NodeRuntime() 运行只需要擦除类型的 ts，NodeRuntime("js") 运行 js。Node 不会替项目做类型检查。
+- [卷实现](https://bestlyg.github.io/best-sandbox/volumes/volume.html) 有内置的 MemoryVolume、DirectoryVolume、HttpVolume 和 OpenDALVolume，分别用于临时小文件、宿主目录、固定只读 URL 和对象存储。需要动态授权目录时可自定义 Volume。[挂载模式](https://bestlyg.github.io/best-sandbox/volumes/modes.html) 决定全量准备或按需读取。目录卷不能通过 FUSE 按需读取。
+- [工作区](https://bestlyg.github.io/best-sandbox/concepts/workspace.html) 只在同一会话中默认延续。指定可写卷可继续编辑同一份项目。s.snapshot() 等待先前提交的脚本，s.archive() 立即读取，二者都返回 ZIP。[版本历史](https://bestlyg.github.io/best-sandbox/concepts/archive.html#comparison) 可复用内容块和恢复单个文件。宿主负责持久化和授权。
+- [宿主扩展](https://bestlyg.github.io/best-sandbox/extensions.html#comparison) 中，脚本可以调用 Command，Service 只供宿主调用。记录所有事件用 logger_plugin / loggerPlugin，统计单一状态用专用钩子。RxPY 和 RxJS 由应用选装。[框架示例](https://bestlyg.github.io/best-sandbox/harness.html) 展示 LangChain、DeepSeek Harness 和 Pi Agent 已有工具的接入位置。
+
 ## 会话和执行
 
 - Sandbox.create 设置可复用配置。每次 spawn 创建独立会话，默认延迟分配计算实例。一个任务中需要共享文件的调用使用同一个会话。先关闭会话，再关闭 Sandbox。

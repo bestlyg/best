@@ -46,11 +46,19 @@ async function bash({ command }: { command: string }) {
 
 ## 按框架接入
 
-| 框架 | 修改位置 | 示例验证 |
+以下都是应用侧的接入示例。按已有框架找到工具处理器，再决定会话如何传入。SDK 不会自动安装适配器。
+
+<div class="choice-table">
+
+| 接入方式 | 优势与适用场景 | 代价与限制 |
 |---|---|---|
-| [LangChain](./agents/langchain) | 现有 `@tool` 或 `tool` 的回调 | 真实 Agent 循环中只有原来的 `bash(command)`，系统提示保持不变 |
-| [DeepSeek Harness](./agents/dsh) | 现有工具的 `execute` | 传递调用 ID 和中止信号，或让私有 Python 进程执行 |
-| [Pi Agent](./agents/piagent) | 原 `AgentTool.execute` | 保留输入结构、模型文本和应用可读的 `details` |
+| [LangChain 工具](./agents/langchain#直接调用工具) | 在原来的 `@tool` 或 `tool` 回调中传入执行器，能独立测试输入和返回格式 | 直接调用工具不会覆盖完整 Agent 循环，需要另外验证审批与中间件顺序 |
+| [LangChain 中间件](./agents/langchain#agent-中间件) | 在真实 Agent 循环中沿用原有审核和审计，验证模型仍只看见原工具 | 组装流程更长。共享图实例时要为每次请求正确选择会话 |
+| [DSH 进程内](./agents/dsh#typescript-进程内执行) | TypeScript 的 `execute` 可直接传入调用 ID 和中止信号，适合逐次取消 | 需能替换原工具的执行依赖，并在并发请求之间隔离会话 |
+| [DSH 跨进程](./agents/dsh#私有-python-进程) | TypeScript 工具能复用私有 Python 进程中的 SDK 和业务处理逻辑 | 额外维护进程和逐行 JSON 协议。示例一次处理一个请求，取消会终止整个子进程 |
+| [Pi Agent](./agents/piagent) | `AgentTool.execute` 可分别返回模型可读的文本和应用需要的 `details` | 需显式映射调用 ID、取消信号和错误状态。两端示例的错误返回方式不同 |
+
+</div>
 
 每个示例都是[独立项目](./testing#单独启动示例)。应用只需安装所用的框架和 SDK。
 

@@ -4,6 +4,7 @@ import { access, readFile, readdir } from "node:fs/promises";
 import { createInterface } from "node:readline";
 import { chromium, request } from "playwright";
 import assert from "node:assert/strict";
+import { apiCatalog } from "../scripts/api_catalog.mjs";
 
 // These entry points live outside VitePress, so its link checks miss them.
 const agents = await readFile("AGENTS.md", "utf8");
@@ -28,6 +29,59 @@ const pages = (await readdir("docs", { recursive: true }))
   )
   .map((file) => (file === "index.md" ? "" : file.slice(0, -3)))
   .sort();
+const comparisonGuides = {
+  extensions: pages.filter((name) => name.startsWith("plugins/")),
+  harness: pages.filter((name) => name.startsWith("agents/")),
+  "volumes/volume": ["memory", "directory", "http", "opendal", "custom"].map(
+    (name) => "volumes/" + name,
+  ),
+  "volumes/modes": [
+    "volumes/sync",
+    "volumes/webdav",
+    "volumes/fuse",
+    "backend/macos",
+    "backend/projfs",
+    "backend/winfsp",
+  ],
+  "concepts/runtime": ["bash", "python", "typescript", "javascript"].map(
+    (id) => "concepts/execution#" + id,
+  ),
+};
+// Include an implementation even if only one SDK has exported it so far.
+const implementations = new Set(
+  ["python", "typescript"].flatMap((language) =>
+    apiCatalog(language).flatMap(({ items }) => items.map(({ key }) => key)),
+  ),
+);
+
+function incompleteRows(tables) {
+  return tables.flatMap((table) => {
+    const rows = [...table.querySelectorAll("tbody tr")];
+    if (!rows.length) return ["empty table"];
+    const labels = table.classList.contains("choice-table")
+      ? ["优势", "限制"]
+      : ["服务卷", "命令回调"];
+    return rows
+      .filter(({ cells }) => {
+        if (cells.length !== 3) return true;
+        return [...cells].some((cell, i) => {
+          if (
+            !cell.innerText.trim() ||
+            !cell.clientWidth ||
+            cell.scrollWidth > cell.clientWidth + 1
+          )
+            return true;
+          if (innerWidth >= 640 || i === 0) return false;
+          return (
+            getComputedStyle(cell, "::before").content !==
+            JSON.stringify(labels[i - 1])
+          );
+        });
+      })
+      .map((row) => row.innerText);
+  });
+}
+
 const browser = await chromium.launch({
   channel: process.env.CHROME_CHANNEL || "chrome",
 });
@@ -107,6 +161,8 @@ try {
     });
     const anchors = new Map();
     const links = [];
+    const choicePages = new Set();
+    const implementationIndex = new Set();
     const apiMembers = new Set();
     const tomlIndex = [];
     const prefix = new URL(base).pathname;
@@ -190,33 +246,61 @@ try {
           }
         }
       }
+      if (path === "concepts") {
+        const entries = await page
+          .locator("main #implementations ~ ul a")
+          .evaluateAll((links) => links.map((link) => link.pathname));
+        for (const entry of entries) implementationIndex.add(routeName(entry));
+      }
+      const tables = page.locator("main :is(.choice-table, .backend-modes)");
+      if (await tables.count()) {
+        choicePages.add(path);
+        const invalid = await tables.evaluateAll(incompleteRows);
+
+        assert.deepEqual(
+          invalid,
+          [],
+          path + " incomplete comparison at " + width,
+        );
+      }
       if (path === "backends") {
-        for (const section of ["backend-comparison", "backend-modes"]) {
-          const choices = page.locator(`main .${section} tbody tr`);
-          const targets = await choices
-            .locator("td:first-child a")
+        for (const section of ["choice-table", "backend-modes"]) {
+          const targets = await page
+            .locator(`main .${section} tbody td:first-child a`)
             .evaluateAll((links) => links.map((a) => a.pathname));
           assert.deepEqual(
             targets.map(routeName).sort(),
             pages.filter((name) => name.startsWith("backend/")),
             section + " must link to every backend guide",
           );
+        }
+      }
+      if (comparisonGuides[path]) {
+        const targets = await tables
+          .locator("td:first-child a")
+          .evaluateAll((items) =>
+            items.map((item) => [item.pathname, item.hash]),
+          );
+        for (const guide of comparisonGuides[path]) {
           assert.ok(
-            await choices.evaluateAll((rows) =>
-              rows.every(
-                (row) =>
-                  row.cells.length === 3 &&
-                  [...row.cells].every(
-                    (cell) =>
-                      cell.innerText.trim() &&
-                      cell.scrollWidth <= cell.clientWidth + 1,
-                  ),
-              ),
-            ),
-            "Missing or clipped content in " + section,
+            targets.some(([name, hash]) => {
+              const target = routeName(name);
+              return target === guide || target + hash === guide;
+            }),
+            path + " missing " + guide,
           );
         }
       }
+      if (path === "concepts/runtime" || path === "volumes/volume") {
+        const suffix = path === "concepts/runtime" ? "Runtime" : "Volume";
+        const names = await tables.locator("td code").allTextContents();
+        const documented = new Set(names.map((name) => name.split("(")[0]));
+        for (const key of implementations) {
+          if (key.endsWith(suffix))
+            assert.ok(documented.has(key), path + " missing export " + key);
+        }
+      }
+
       if (path === "concepts/execution") {
         assert.ok(
           await page
@@ -360,6 +444,12 @@ try {
         }
       }
     }
+    for (const path of choicePages)
+      assert.ok(
+        implementationIndex.has(path),
+        "Missing comparison in concept index: " + path,
+      );
+
     assert.deepEqual(
       tomlIndex.sort(),
       [...apiMembers].filter((key) => key.startsWith("toml/")).sort(),

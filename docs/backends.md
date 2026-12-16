@@ -12,7 +12,7 @@ pageClass: backend-guide
 
 ### 本机与容器
 
-<div class="backend-comparison">
+<div class="choice-table">
 
 | 后端 | 优势与适用场景 | 代价与限制 |
 |---|---|---|
@@ -29,7 +29,7 @@ Windows 后端仍处于实验阶段。需要原生程序时，先看只读投影
 
 ### 远程执行
 
-<div class="backend-comparison">
+<div class="choice-table">
 
 | 后端 | 优势与适用场景 | 代价与限制 |
 |---|---|---|
@@ -44,7 +44,7 @@ Windows 后端仍处于实验阶段。需要原生程序时，先看只读投影
 
 ### 多进程与自定义平台
 
-<div class="backend-comparison">
+<div class="choice-table">
 
 | 后端 | 优势与适用场景 | 代价与限制 |
 |---|---|---|

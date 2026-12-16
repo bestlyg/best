@@ -4,6 +4,19 @@
 
 沿着这次任务，可以把 BestSandbox 的对象分成三组。沙箱和会话管理任务，文件卷保存数据，后端在选定的环境里执行代码。
 
+## 按抽象选择实现 {#implementations}
+
+先找要解决的问题。各页列出可选实现或策略的优势、限制和适用场景。框架接入与响应式订阅由应用实现，示例保留原有工具接口。
+
+- **执行代码**　选[后端](./backends#comparison)决定运行地点，选[运行时](./concepts/runtime#comparison)决定脚本语言，再根据请求决定[何时分配实例](./concepts/session#何时分配计算资源)、[是否复用](./backend/pool)和[怎样停止](./concepts/cancellation#选择停止方式)。
+- **提供文件**　先选[文件卷](./volumes/volume#如何选择)，再选[挂载范围](./volumes/vfs#在哪一层挂载)、[卷能力](./volumes/capabilities#怎样选择能力集合)与[挂载模式](./volumes/modes#按任务选择)。宿主可直接读写[文本或字节](./concepts/files#选择文本或字节接口)。
+- **保留工作成果**　按[保留期限](./concepts/workspace#选择保留期限)选工作区，分别决定[传输方式](./concepts/workspace#传输与提交)与[提交策略](./concepts/workspace#commit)。要下载、迁移或回到某个版本，比较[归档、快照和版本历史](./concepts/archive#comparison)。
+- **调用宿主能力**　比较[文件卷、命令、服务与插件](./extensions#comparison)。脚本需要命令时，再选[参数与返回方式](./plugins/command#comparison)。已有 Agent 则看[各框架接法](./harness#按框架接入)。
+- **观察执行**　按[日志、钩子和响应式订阅](./extensions#生命周期插件)选择观测方式，再按[事件类型](./plugins/events#选择统计事件)选择统计字段。
+- **限定访问范围**　选择[配置来源](./configuration#comparison)、[隔离键](./concepts/identity#选择稳定字段)和[网络策略](./concepts/permissions#选择网络策略)，用[环境变量](./concepts/environment#选择变量的作用范围)传入脚本可以读取的非敏感值。
+
+例如，脚本要读取一份远端订单清单并交付报告。用 HTTP 卷决定可见文件，按需挂载决定什么时候下载，工作区负责暂存报告。如果只需交付最终报告，下载一个文件即可。要重现整个项目时，再保存工作区快照。
+
 ## 一份报告的生命周期
 
 <div class="concept-flow">
@@ -63,7 +76,7 @@ console.log(await s.readFile("/workspace/report"))
 
 - 应用通过[隔离键](./concepts/identity)确定哪些任务可以共享存储命名空间和空闲实例。宿主处理器从[调用上下文](./concepts/scope)获取任务编号与权限。
 - [虚拟文件系统](./volumes/vfs)把文件卷映射到逻辑路径。例如将只读订单数据挂到 `/input`，将报告写到 `/workspace`。一次写入要同时满足[卷能力](./volumes/capabilities)和[路径权限](./concepts/permissions)。
-- [挂载模式](./volumes/modes)决定文件何时传输、修改何时生效。工作区走同步回写，脚本非零退出时本次工作区修改不会提交。实时卷写入和外部调用可能已经生效。
+- [挂载模式](./volumes/modes)决定文件何时传输、修改何时生效。默认 `success` 策略下，脚本非零退出时工作区修改不会提交。要保留失败报告，可调整[提交策略](./concepts/workspace#commit)。实时卷写入和外部调用可能已经生效。
 
 ## 谁在执行代码
 

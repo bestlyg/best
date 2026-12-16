@@ -24,7 +24,7 @@ const sidebar: DefaultTheme.SidebarItem[] = [
     "开始使用",
     [
       ["快速接入", "/guide"],
-      ["核心概念", "/concepts"],
+      ["核心概念与实现", "/concepts"],
       ["按任务查找", "/advanced"],
     ],
     false,
@@ -49,7 +49,7 @@ const sidebar: DefaultTheme.SidebarItem[] = [
   ]),
   chapter("虚拟文件系统", [
     ["路径与挂载表", "/volumes/vfs"],
-    ["文件卷", "/volumes/volume"],
+    ["选择文件卷", "/volumes/volume"],
     ["卷能力", "/volumes/capabilities"],
     ["内存卷", "/volumes/memory"],
     ["目录卷", "/volumes/directory"],

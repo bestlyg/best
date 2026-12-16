@@ -46,4 +46,6 @@ console.log(a.root)
 
 ## 接入持久存储
 
+存储键只提供命名规则。选择[工作区卷](./workspace)可以让下一轮继续改同一份项目。给[快照](./archive#comparison)分配独立的键可以保存某个时间点的副本。需要比较版本时，用专用宿主卷存放 `WorkspaceHistory` 的清单和数据块。三种方式的保留期限与清理都由应用决定。
+
 打开会话后从 `s.scope.storage` 取键。需要提前选择挂载位置时，先构造 `SandboxStorage`，随后用相同的隔离键、会话 ID 和执行 ID 创建会话。应用应验证访问权，再选择[目录卷](../volumes/directory)或[自定义卷](../volumes/custom)。多个任务同时写入同一路径时，请在宿主管理并发。

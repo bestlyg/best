@@ -69,6 +69,7 @@ Python 测试主动延迟文件传输，检查短时限脚本仍能执行。Node
 | 对外导出、字段或配置 | 按[生成规则](./release#更新-api-参考)维护独立 API 页和 [TOML 字段参考](./release#更新-toml-字段参考)，补齐类型、默认值、约束和失败行为 |
 | 安装、导入、使用方式或安全边界 | 同步用户指南、相关示例和 `docs/public/llms.txt`。根目录与两个包的 README 保持一致 |
 | 新框架或概念 | 各自建立页面并登记侧栏。框架示例放入 `examples/` 的独立项目，加入 `test-examples.mjs` |
+| 同一抽象的新实现或策略 | 从[实现索引](./concepts#implementations)找到对照表，补齐适用场景、优势、限制与详情链接。写清默认行为、依赖和验证范围，标明内置实现与应用示例 |
 | 平台支持 | 记录实际运行环境、跳过条件和可复测命令，区分模拟协议、真实挂载和生产部署 |
 
 在已构建的仓库里，运行 `uv run --locked pytest -q integration/test_llms.py` 验证纯文本指南中的程序。运行 `pnpm run examples` 核对独立示例。更新站点后运行 `pnpm run docs:build` 和 `pnpm run docs:test`，后者需要 Chrome。文档上线与 SDK 发布分别按[构建与发布](./release)核对。

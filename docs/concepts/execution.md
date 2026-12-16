@@ -34,7 +34,9 @@ const box = Sandbox.create({ runtimes: ["bash", "ts", "js"] })
 
 ### Bash
 
-Runner 固定执行 `/bin/bash --noprofile --norc -s`，支持 Bash 数组和 `[[ ... ]]`，不读取用户的登录 Shell 配置。
+适合把 `cat`、`sort` 等已有程序串成管道。传入文件名等外部数据时，用 `argv` 和带引号的 `"$1"`，避免将内容直接拼进命令。
+
+在 Unix 上，Runner 默认用 `/bin/bash --noprofile --norc -s` 执行内联脚本，支持 Bash 数组和 `[[ ... ]]`。原生 Windows 后端需要 [Git for Windows](../backend/winfsp) 提供 Bash。
 
 ::: code-group
 ```python [Python SDK]
@@ -51,7 +53,9 @@ const result = await s.bash("nums=(20 22); echo $((nums[0] + nums[1]))")
 
 ### Python
 
-Runner 用 `-I -B -` 启动 Python 3。隔离模式下，当前目录和用户级包目录不会自动加入模块搜索路径。需要读取输入时，直接用相对路径打开挂载的文件，例如 `open("input/data.csv")`。
+处理结构化文件或做数值计算时，可以用 Python 标准库把解析、校验和计算放进同一进程。需要导入相邻模块时用[文件入口](#按文件执行)。
+
+对内联源码，Runner 默认用 `-I -B -` 启动 Python 3。隔离模式下，当前目录和用户级包目录不会自动加入模块搜索路径。需要读取输入时，直接用相对路径打开挂载的文件，例如 `open("input/data.csv")`。
 
 ::: code-group
 ```python [Python SDK]
@@ -63,6 +67,8 @@ const result = await s.python("print(sum([20, 22]))")
 :::
 
 ### TypeScript
+
+当现成的 TypeScript 函数只含可擦除的类型标注时，可以直接运行源码，省去每次为短脚本构建产物的步骤。
 
 执行端需要 Node.js 22.19 以上，推荐使用 24。`ts` 把脚本作为 ES 模块执行，支持顶层 `await`。Node.js 会擦除类型标注，不做类型检查，也不读取 `tsconfig.json`。
 
@@ -79,7 +85,9 @@ const result = await s.ts("const n: number = 21; console.log(n * 2)")
 
 ### JavaScript
 
-两个 SDK 都需要显式启用 `"js"`。脚本按 Node.js ES 模块执行，支持 `import`、顶层 `await`、`node:fs/promises` 和 `process.env`。要把表达式的值传回宿主，使用 `console.log` 或写入文件。
+已有可运行的 Node 代码或编译产物时选 JavaScript。需要 CommonJS 的项目可用 `.cjs` 文件入口。依赖浏览器 DOM 的脚本无法直接运行。
+
+两个 SDK 都需要显式启用 `"js"`。内联脚本按 Node.js ES 模块执行，支持 `import`、顶层 `await`、`node:fs/promises` 和 `process.env`。要把表达式的值传回宿主，使用 `console.log` 或写入文件。
 
 ::: code-group
 ```python [Python SDK]

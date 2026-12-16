@@ -14,13 +14,20 @@
 
 ## 按任务选择
 
-| 任务 | 建议 | 需要注意 |
+服务卷有四种模式。先确定[执行后端](../backends#capabilities)能用哪些模式，再看脚本是扫描整个目录，还是只读其中几个文件。下表中的 `fuse` 按执行平台列出三种实现。
+
+<div class="choice-table">
+
+| 模式与平台 | 优势与适用场景 | 代价与限制 |
 |---|---|---|
-| 少量输入，脚本成功后再写回 | [Sync](./sync) | 执行前递归读取可见目录，受同步条目数和总字节数限制 |
-| macOS 上浏览大量只读文件 | [WebDAV](./webdav) | 使用系统自带的挂载程序，开放写能力的卷走同步回写 |
-| Linux 或 WSL2 按需读写 | [FUSE](./fuse) | 执行环境需要可用的 FUSE。实时写入可能在脚本结束前生效 |
-| 原生 Windows 按需读取 | [ProjFS](../backend/projfs) | 启用 Windows 可选组件，只读卷按需读取，可写卷同步回写 |
-| 原生 Windows 需要实时写入 | [WinFsp](../backend/winfsp) | 需要安装 WinFsp，并满足临时目录要求 |
+| [同步](./sync) `sync` | 一次备齐本轮的输入，之后在临时副本里操作。小项目或每次都要读全量时无需挂载驱动 | 即使只读一个文件也要准备整个可见目录。单卷最多 4,096 项、32 MiB 正文 |
+| [WebDAV](./webdav) `webdav` | macOS 自带客户端，免装驱动即可按需读只读服务卷 | 需要本机回环监听和系统挂载权限。客户端可能预读，可写卷走同步 |
+| [Linux FUSE](./fuse) `fuse` | Linux、WSL2 及支持回调的 Linux 来宾可按需读写，大目录中只取几份文件时能减少传输 | 需要设备和运行库。频繁小读会增加往返，成功的实时写入可能在脚本失败后保留 |
+| [macFUSE](../backend/macos#可选的-macfuse) `fuse` | 已经部署 macFUSE 的 Mac 可沿用 FUSE 接口按需读取 | 需要可用的 macFUSE 5。仅支持只读实时卷，写入任务请换模式 |
+| [ProjFS](../backend/projfs) `projfs` | 原生 Windows 使用系统投影功能按需读取，无需另装第三方驱动 | 需要启用可选组件和本地 NTFS。可写卷仍走同步 |
+| [WinFsp](../backend/winfsp) `fuse` | 原生 Windows 需要脚本运行时就更新授权服务卷时可用 | 需 WinFsp 2.x 和本地 NTFS 临时目录。实时写入不会随脚本失败撤回 |
+
+</div>
 
 macOS 默认使用 WebDAV，Linux 和 Windows 默认的 WSL2 后端使用 FUSE。Docker 和 AgentENV 使用同步模式。具体支持范围见[后端对照表](../backends)。
 

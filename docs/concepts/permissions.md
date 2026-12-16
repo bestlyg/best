@@ -26,6 +26,20 @@ console.log(policy.denies("/workspace/final"), policy.denies("/workspace/final",
 
 读拒绝同时阻止写入。写拒绝仍允许读取。`private-copy` 与 `private` 是不同路径段。将策略传入 `Sandbox.create(permissions=policy)` 或 `Sandbox.create({ permissions: policy })`，再在 `spawn` 追加更窄的限制。规则引用不存在的挂载会使打开会话失败。
 
+## 选择网络策略
+
+<div class="choice-table">
+
+| 最终策略 | 优势与适用场景 | 代价与限制 |
+|---|---|---|
+| `deny` | 阻止脚本直接联网，适合离线计算。内置后端要求最终策略为这一项 | 脚本无法自行下载数据。可由宿主用 [HTTP 卷](../volumes/http)提供经过审核的文件 |
+| `allowlist` | 由支持域名过滤的自定义后端限制目标，适合依赖少数外部服务的脚本 | 需要非空域名列表，执行端必须落实过滤。最终仍为此策略时，内置后端会拒绝执行 |
+| `allow` | 允许自定义执行环境按其网络配置提供访问，适合已有独立网络管控的部署 | 此策略本身不限定目标，部署方要负责出站限制。最终仍为此策略时，内置后端会拒绝执行 |
+
+</div>
+
+权限可以逐层收紧。选择后端时，检查应用、会话和管理员上限合并后的实际策略。
+
 ## 网络策略的交集
 
 | 应用策略 | 附加策略 | 结果 |

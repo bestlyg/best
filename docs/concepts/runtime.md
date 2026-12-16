@@ -15,9 +15,26 @@
 
 宿主与执行端可以是两台机器。远程运行时，在笔记本安装 Node.js 只会改变笔记本上的环境。云端模板还需提供匹配的 [Runner](./protocol#构建和自检) 和目标解释器。自定义后端由实现方决定如何执行请求。
 
+## 选择运行时 {#comparison}
+
+三个运行时类对应四个入口。两端的代码配置都可以传运行时对象或其名称，TOML 只写名称。Python 默认启用 `bash` 和 `python`，TypeScript 默认启用 `bash` 和 `ts`。
+
+<div class="choice-table">
+
+| 脚本入口 | 优势与适用场景 | 代价与限制 |
+|---|---|---|
+| [Bash](./execution#bash) `bash` | `BashRuntime` 适合管道、重定向和串联执行端已有的命令行工具 | 依赖 Bash 和工具本身。直接拼接参数会触发 Shell 解析，复杂数据更适合通过文件传入 |
+| [Python](./execution#python) `python` | `PythonRuntime` 可用 Python 3 的标准库处理 CSV、JSON 或批量计算 | 隔离模式不自动加载用户安装的包。额外依赖要提前放到执行端可访问的位置 |
+| [TypeScript](./execution#typescript) `ts` | `NodeRuntime()` 直接运行只需擦除类型标注的源码，适合带类型的短脚本 | Node 不做类型检查，也不按项目的 `tsconfig.json` 转译。需要编译的语法要先构建 |
+| [JavaScript](./execution#javascript) `js` | `NodeRuntime("js")` 适合已有的 Node 脚本或编译后的 JS，可以直接使用 Node 内置模块 | 两端都要显式开启。脚本无法直接使用浏览器 DOM，也不能含 TypeScript 类型标注 |
+
+</div>
+
+如果只是要把一个 CSV 文件交给现有命令，选 Bash 即可。遇到带引号、转义和跨行字段的报表，选 Python 的 `csv` 模块可以避免自行拆分列。项目已有 Node 处理函数时，按实际入口文件的后缀选择 `ts` 或 `js`。
+
 ## 怎样确认当前会话的入口
 
-Python SDK 默认开放 `bash`、`python`，TypeScript SDK 默认开放 `bash`、`ts`。下面的例子给 Python 应用增加 TypeScript，给 Node 应用增加 Python。显式设置 `runtimes` 会替换默认列表。
+下面的例子给 Python 应用增加 TypeScript，给 Node 应用增加 Python。显式设置 `runtimes` 会替换默认列表。
 
 ::: code-group
 ```python [Python]
