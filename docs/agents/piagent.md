@@ -28,7 +28,7 @@ pnpm add best-sandbox @earendil-works/pi-agent-core@^1.10.0 @earendil-works/pi-s
 按[示例环境说明](../testing#单独启动示例)准备依赖，从仓库根目录运行。
 
 ```sh
-(cd examples/piagent-py && uv run --locked main.py)
+(cd examples/piagent-py && uv run --locked python main.py)
 (cd examples/piagent-ts && pnpm start)
 ```
 

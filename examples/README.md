@@ -27,10 +27,10 @@
 
 ```sh
 cd examples/quickstart-py
-uv run --locked main.py
+uv run --locked python main.py
 ```
 
-uv 会自动准备依赖。需要单独的临时环境时可以用 `uv run --locked --isolated --no-dev main.py`。执行 JavaScript 的 Python 示例还需要 Node.js。
+uv 会自动准备依赖。需要单独的临时环境时可以用 `uv run --locked --isolated --no-dev python main.py`。执行 JavaScript 的 Python 示例还需要 Node.js。
 
 ```sh
 cd examples/quickstart-ts

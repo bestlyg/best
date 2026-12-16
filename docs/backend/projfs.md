@@ -3,7 +3,7 @@
 `ProjFSBackend` 适合想用 Windows 版 Python、Node.js 或 Git Bash 处理远端只读文件的应用。把 [HttpVolume](../volumes/http) 挂到 `/assets`，脚本就可以打开 `assets/report.csv`。Windows 把文件请求交给 Rust Runner，宿主 SDK 用自己的凭据访问 HTTP 源站。全程无需安装 WinFsp、启动本地 HTTP 服务或给脚本开放网络。
 
 ::: warning 实验性支持
-Windows x64 Runner 已通过交叉编译和链接。真实挂载、AppContainer 权限和清理仍需在目标 Windows 上完成[实机验证](../testing#windows-validation)。验证前请勿运行不可信代码。Windows 自动选择的后端仍是 [WSL2](./wsl)。
+[Windows CI](https://github.com/bestlyg/best-sandbox/actions/runs/49603051790) 已在启用 Client-ProjFS 的环境中验证 AppContainer、HTTP 文件按需读取、Node 文件入口和执行后清理。未启用该组件的运行器会跳过真实挂载测试。请在目标机器上[核对解释器权限、挂载和清理](../testing#windows-validation)，验证前请勿运行不可信代码。Windows 默认选择 [WSL2](./wsl)。
 :::
 
 ## 首次准备

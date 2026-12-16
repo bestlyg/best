@@ -39,7 +39,7 @@ pnpm add best-sandbox @deepseek-ai/dsh-tools@0.2.2-rc.5
 
 ```sh
 (cd examples/dsh-ts && pnpm start)
-(cd examples/dsh-py && uv run --locked main.py)
+(cd examples/dsh-py && uv run --locked python main.py)
 (cd examples/dsh-python-ts && pnpm start)
 ```
 

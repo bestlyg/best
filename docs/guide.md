@@ -37,7 +37,7 @@ pnpm add /path/to/best-sandbox/dist/best-sandbox-0.3.0.tgz zod@^4
 ```
 :::
 
-uv 自动管理项目虚拟环境和 `uv.lock`，可直接使用 `uv run` 执行。pnpm 将依赖写入 `package.json` 和 `pnpm-lock.yaml`。下载源码后开发 SDK 时，使用[仓库工作区安装步骤](./testing#从仓库构建)。
+uv 自动管理项目虚拟环境和 `uv.lock`，可直接使用 `uv run` 执行。pnpm 将依赖写入 `package.json` 和 `pnpm-lock.yaml`。准备修改 SDK 源码时，从[参与开发](./development)了解仓库结构、安装步骤和验证方式。
 
 Node 的 SDK 是原生 ESM，随包提供 `.mjs` 和 `.d.mts`。0.3.0 使用独立 Rust Runner。两个 SDK 从源码构建时都需要 Rust 1.83 以上和 Cargo，安装预编译包时无需 Rust。参见[双端架构](./architecture)。
 
@@ -50,7 +50,7 @@ Node 的 SDK 是原生 ESM，随包提供 `.mjs` 和 `.d.mts`。0.3.0 使用独�
 ::: code-group
 ```sh [Python]
 cd examples/quickstart-py
-uv run --locked main.py
+uv run --locked python main.py
 ```
 
 ```sh [TypeScript]
@@ -60,7 +60,7 @@ pnpm start
 ```
 :::
 
-在已经安装 SDK 的外部项目里，也可以将下方代码保存为 `quickstart.py` 或 `quickstart.mts`，执行 `uv run quickstart.py` 或 `pnpm exec node quickstart.mts`。
+在已经安装 SDK 的外部项目里，也可以将下方代码保存为 `quickstart.py` 或 `quickstart.mts`，执行 `uv run python quickstart.py` 或 `pnpm exec node quickstart.mts`。
 
 ::: code-group
 <<< ../examples/quickstart-py/main.py{python}

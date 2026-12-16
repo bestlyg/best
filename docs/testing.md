@@ -34,7 +34,7 @@ pnpm run examples
 ::: code-group
 ```sh [Python]
 cd examples/javascript-py
-uv run --locked main.py
+uv run --locked python main.py
 ```
 
 ```sh [TypeScript]
@@ -120,7 +120,7 @@ ProjFS 与 macOS WebDAV 共用本地 HTTP 源站测试。检查嵌套目录、�
 探针还会跨两条命令检查工作区，原生模式需要额外安装 Git for Windows。把文件名换成 `winfsp.toml` 或 `wsl.toml` 可测试其他 Windows 后端。
 
 ```powershell
-uv run --locked --project examples/probe-py examples/probe-py/main.py contracts/projfs.toml
+uv run --locked --project examples/probe-py python examples/probe-py/main.py contracts/projfs.toml
 pnpm --dir examples/probe-ts start ../../contracts/projfs.toml
 ```
 
@@ -132,6 +132,7 @@ pnpm --dir examples/probe-ts start ../../contracts/projfs.toml
 
 | 测试 | 运行环境 | 验收内容 |
 |---|---|---|
+| `test_llms.py` | macOS 或 Linux | 从 [AI 纯文本指南](/llms.txt) 提取两个最小程序和两个宿主命令示例，分别执行并核对输出 |
 | `test_portable_vfs.py` | macOS 或 Linux | Python 保存 ZIP，Node 恢复并运行项目，Python 再读回结果。两端通过 OpenDAL 访问本地模拟的 S3 条件读写接口 |
 | `test_storage.py` | macOS 或 Linux | 两端对相同的隔离键、版本和任务编号生成完全一致的存储路径 |
 | `test_cloud.py` | macOS 或 Linux | 两种语言各运行 E2B、Cube、Cube 无流量令牌三个场景 |
@@ -146,7 +147,7 @@ Linux 来宾测试替换 SSH 和 AgentENV 的传输命令。测试将本机编�
 编辑独立的 TOML 文件，参考[配置示例](./configuration)。探针使用调用方指定的真实计算环境。云端调用会产生资源费用，请先确认模板和配额。
 
 ```sh
-(cd examples/probe-py && uv run --locked main.py ../../contracts/base.toml)
+(cd examples/probe-py && uv run --locked python main.py ../../contracts/base.toml)
 (cd examples/probe-ts && pnpm start ../../contracts/base.toml)
 ```
 
@@ -157,7 +158,7 @@ Linux 来宾测试替换 SSH 和 AgentENV 的传输命令。测试将本机编�
 在私有 Cube 或 E2B 配置中设置 `idle_seconds = 30` 和 `max_instances = 1`，选择模板支持的 `volume_mode`。保持脚本命令回调可用。传入受信配置文件，避免提交密钥或内部地址。
 
 ```sh
-(cd examples/probe-py && uv run --locked main.py /path/to/cloud.toml --reuse)
+(cd examples/probe-py && uv run --locked python main.py /path/to/cloud.toml --reuse)
 (cd examples/probe-ts && pnpm start /path/to/cloud.toml --reuse)
 ```
 
@@ -187,7 +188,7 @@ uv run --locked --with 'websockets>=15' python -m pytest -q integration/test_rel
 | Linux | 非 root 宿主的 Bubblewrap、FUSE、资源限制和取消后后台进程清理 |
 | Cube | 临时 Linux VM 上的 FUSE、降权、同实例并发、命令文件交接、Python 与 Node 跨进程调用、闲置释放和重启对账 |
 | E2B 公有云 | 使用官方 SDK 连接本机协议服务。未向公有云申请实例 |
-| Windows | 交叉编译原生 Runner。原生挂载与 WSL2 需要在目标主机复测 |
+| Windows | [Windows CI](https://github.com/bestlyg/best-sandbox/actions/runs/49603051790) 已实测 AppContainer 与 ProjFS，包括 HTTP 只读卷、Node 文件入口和执行后清理。WinFsp 和 WSL2 的真实挂载仍需单独验证 |
 | Docker、MicroVM、AgentENV | 需要在目标环境复测镜像、虚拟机和服务生命周期 |
 
 Cube 文件链路测试使用合成输入。将一个带有 9 MiB 随机附件的工作簿、一页 PDF、20 MiB 二进制文件和 300 个未选条目映射到同一 HTTP 卷。用 openpyxl 只读打开工作簿，pypdfium2 读取 PDF，再随机读取二进制文件的两个区间。一次测试用时 4.18 秒，源站 5 次 GET 合计 792,714 字节，其中工作簿 267,081 字节，未选条目无正文请求。额外使用 LibreOffice 将文本转成 PDF 并校验页数。计时包含来宾执行和回调，实际下载量取决于文件布局、读取方式和预读策略。

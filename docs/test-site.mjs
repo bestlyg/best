@@ -1,9 +1,24 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { readFile, readdir } from "node:fs/promises";
+import { access, readFile, readdir } from "node:fs/promises";
 import { createInterface } from "node:readline";
 import { chromium, request } from "playwright";
 import assert from "node:assert/strict";
+
+// These entry points live outside VitePress, so its link checks miss them.
+const agents = await readFile("AGENTS.md", "utf8");
+for (const [, target] of agents.matchAll(/\]\(([^\s)#]+)(?:#[^)]*)?\)/g)) {
+  if (!/^[a-z]+:/i.test(target)) await access(target);
+}
+const readme = await readFile("README.md", "utf8");
+for (const path of ["python/README.md", "typescript/README.md"]) {
+  assert.equal(
+    await readFile(path, "utf8"),
+    readme,
+    path + " differs from README.md",
+  );
+}
+
 const pages = (await readdir("docs", { recursive: true }))
   .map((file) => file.replaceAll("\\", "/"))
   .filter(

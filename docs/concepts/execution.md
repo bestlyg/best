@@ -194,7 +194,7 @@ console.log(result.stdout.trim())
 
 Bash 将 `15` 写入 `workspace/value`，JavaScript 从环境变量读取倍数并把乘积写回工作区，最后由 Python 读出 `30`。下面两个完整项目使用相同的三个入口，等价于 `["bash", "python", "js"]`。
 
-按[示例启动说明](../testing#单独启动示例)准备依赖。进入 `examples/javascript-py` 运行 `uv run --locked main.py`，或进入 `examples/javascript-ts` 运行 `pnpm start`。
+按[示例启动说明](../testing#单独启动示例)准备依赖。进入 `examples/javascript-py` 运行 `uv run --locked python main.py`，或进入 `examples/javascript-ts` 运行 `pnpm start`。
 
 ::: code-group
 <<< ../../examples/javascript-py/main.py{python} [Python SDK]

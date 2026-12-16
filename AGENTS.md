@@ -3,12 +3,12 @@
 ## 新会话从这里开始
 
 1. 在仓库根目录运行 `git rev-parse --show-toplevel`、`git status -sb`、`git log -5 --oneline`。确认分支和已有改动，续接未完成的任务时也看 `git diff` 和 `git diff --cached`。
-2. 先读[一次执行的流程](docs/architecture.md)，再按下表找源码和对应测试。了解 SDK 用法可看 [README](README.md) 或 [llms.txt](docs/public/llms.txt)。
+2. 先读[一次执行的流程](docs/architecture.md)，再按下表找源码和对应测试。[开发规范](docs/development.md)用传输时限演示一次跨语言修改。了解 SDK 用法可看 [README](README.md) 或 [llms.txt](docs/public/llms.txt)。
 3. 涉及脚本、凭据、文件访问或实例复用时，先读[安全边界](SECURITY.md)。判断当前行为以所在分支的源码和测试为准，线上文档可能来自另一提交。
 
 ## 沿一次调用定位代码
 
-从 [Python 示例](examples/quickstart-py/main.py)或 [TypeScript 示例](examples/quickstart-ts/main.ts) 跟踪 `Sandbox.create → spawn → session.bash → session.close → box.close`。两端各自实现宿主逻辑，共用 Rust 可执行程序 `best-sandbox-runner`。需要实例的内置后端在首次执行时才申请资源。
+从 [Python 示例](examples/quickstart-py/main.py) 或 [TypeScript 示例](examples/quickstart-ts/main.ts) 跟踪 `Sandbox.create → spawn → session.bash → session.close → box.close`。两端各自实现宿主逻辑，共用 Rust 可执行程序 `best-sandbox-runner`。默认延迟分配实例，选择预分配时会在 `spawn` 阶段打开后端。
 
 下表中的 Python 文件位于 [python/src/best_sandbox](python/src/best_sandbox/)，TypeScript 文件位于 [typescript/src](typescript/src/)。
 
@@ -19,7 +19,7 @@
 | 挂载、权限、工作区增量、历史 | `vfs.py`、`volumes.py`、`_workspace.py`、`history.py` | `vfs.mts`、`volumes.mts`、`workspace.mts`、`history.mts` | [工作区](docs/concepts/workspace.md)、[跨语言快照](integration/test_portable_vfs.py) |
 | 本地和远端执行、回调、实例回收 | `backends.py` | `backends.mts` | [后端矩阵](docs/backends.md)、[集成测试](integration/) |
 | 跨进程租约 | `manager.py` | `managed.mts` | Python 提供 `InstanceManager`，两端均有 `ManagedBackend`。[租约测试](integration/test_managed.py) |
-| TOML 与运行时选择 | `config.py`、`runtimes.py` | `config.mts`、`runtimes.mts` | [配置说明](docs/configuration.md)、[运行时](docs/concepts/runtime.md) |
+| TOML、资源限制与运行时选择 | `config.py`、`runtimes.py` | `config.mts`、`limits.mts`、`runtimes.mts` | [配置说明](docs/configuration.md)、[运行时](docs/concepts/runtime.md) |
 
 Rust 从 [runtime/src/main.rs](runtime/src/main.rs) 解析[逐行 JSON 协议](docs/concepts/protocol.md)。进程启动、回收和限制看 `launch.rs`、`process.rs`、`limits.rs`，回调和增量传输看 `bridge.rs`、`workspace.rs`。协议变动要一起核对两端请求、返回类型、回调和来宾 Runner 版本。独立管理器使用另一套长度前缀协议。
 
@@ -27,10 +27,12 @@ Rust 从 [runtime/src/main.rs](runtime/src/main.rs) 解析[逐行 JSON 协议](d
 
 ## 保持的设计约定
 
-- 通用 SDK 只接收宿主提供的隔离键和版本。业务身份、资源授权和路由由应用决定。凭据留在宿主，显式传入 `env` 的值对脚本可见。
+- `SandboxIdentity` 只表达隔离键和版本。宿主负责业务身份、资源授权、历史文件筛选和执行位置路由。凭据留在宿主，显式传入 `env` 的值对脚本可见。
+- 通用能力同步核对 Python、TypeScript 和共享用例。Python 与 TOML 用 `snake_case`，TypeScript 用 `camelCase`，协议字段按协议定义。公开类型名带上所属概念，如 `VolumeOptions`、`VolumeCapability`。改名直接移除旧导出、旧配置解析和旧用法。
 - Python 默认启用 `bash`、`python`，TypeScript 默认启用 `bash`、`ts`。按需显式开启 `js`。Agent 保留原工具名和审批流程，在处理函数内调用会话。SDK 不自动注册工具。
 - 挂载用路径到 Volume 的映射。同步卷默认在成功退出后按文件回写，实时可写卷可能在执行中生效。超时或取消不能保证回滚。
-- Command 的输入和输出由 Pydantic 或 Zod 校验。日志和观测走插件。公共接口改名时同步清理旧入口、示例和文档，不保留旧版别名。
+- Command 先用 argparse 或 `node:util.parseArgs` 解析参数，再用 Pydantic 或 Zod 校验输入、输出。处理器接收结构化对象。日志和观测走插件。
+- 增量工作区分开计算准备、执行、回收时限。传输中断或缺失完整终态时不发布暂存差异，不自动重放命令。改变实例复用时检查隔离键、版本、取消、撤销和回收。
 
 ## 首次运行
 
@@ -48,12 +50,32 @@ pnpm run build
 
 ## 按改动选择验证
 
-- 改命令可先跑 `uv run --locked pytest -q python/tests/test_command.py` 和 `node --test typescript/test/command.test.mjs`。其他功能按 [Python 测试](python/tests/)和 [Node 测试](typescript/test/) 中的对应文件定位。
+- 改命令可先跑 `uv run --locked pytest -q python/tests/test_command.py` 和 `node --test typescript/test/command.test.mjs`。其他功能按 [Python 测试](python/tests/) 和 [Node 测试](typescript/test/) 中的对应文件定位。
 - 两端回归用 `uv run --locked pytest -q python/tests`、`pnpm run test`，跨语言用 `uv run --locked pytest -q integration`。每个示例都是独立项目，`pnpm run examples` 验证启动和类型检查。
 - Rust 用 `cargo test --locked --manifest-path runtime/Cargo.toml`。格式、Clippy、平台依赖和 Windows 专项测试见 [SDK CI](.github/workflows/test.yml)。区分跳过、模拟服务和实机验证，云端实例需单独核对回收。
 - 改公开 API 时同步两端索引、每个导出的独立页面和 `scripts/api_notes.mjs`，需要展开成员时更新 `scripts/api_members.mjs`，再跑 `pnpm run docs:api`。改 TOML 时核对 [两份 Schema](docs/public/) 和 `scripts/toml_reference.py`，再跑 `pnpm run docs:toml`。生成区外维护说明和示例。
-- 按[生成规则](docs/release.md)检查用户指南、示例及 `docs/public/llms.txt`。站点验证依次运行 `pnpm run docs:build`、`pnpm run docs:test`，后者需要 Chrome。推送到 main 会触发 [Pages 部署](.github/workflows/docs.yml)，软件包发布是独立流程。
+
+## 同步文档
+
+| 读者 | 维护位置 | 何时更新 |
+|---|---|---|
+| 接手源码开发的助手 | 本文件 | 模块、工具链、测试入口或长期设计约定改变 |
+| 使用 SDK 的编程助手 | [llms.txt](docs/public/llms.txt) | 安装、导入、默认行为、接入示例或安全边界改变。用 `uv run --locked pytest -q integration/test_llms.py` 直接验证文中程序 |
+| 开发者和使用者 | [文档站](docs/) 与 [示例](examples/) | 概念和框架各自成页，脚本语言放在执行脚本页。新增页面登记到[侧栏](docs/.vitepress/config.mts)，示例登记到[启动测试](test-examples.mjs) |
+
+按[生成规则](docs/release.md)更新字段和签名。根目录与两个 SDK 的 README 保持同步。站点验证依次运行 `pnpm run docs:build`、`pnpm run docs:test`，后者需要 Chrome。推送到 main 会触发 [Pages 部署](.github/workflows/docs.yml)，软件包发布是独立流程。
 
 ## 交接未完成的任务
 
-在交接消息中写下目标与验收条件、分支和提交、未提交的文件、已跑的测试与跳过项、下一步。记录可复现的命令，省略密钥和临时实例地址。长期设计决定更新到对应文档，当前进度从 Git 和对应提交的 CI 记录核对。
+归档前可将下列内容放入任务说明或交接消息。新会话从实际工作树和对应提交的 CI 记录复核。长期决定写入上表对应文档，避免依赖某次对话、未跟踪的报告或本机路径。
+
+```text
+目标与验收条件
+分支、提交、未提交的文件
+已决事项及原因、仍待确认的条件
+验证命令、环境、结果及跳过项
+已提交 / 已推送 / 已部署 / 已发布的范围
+下一步及对应源码或测试
+```
+
+省略密钥和临时实例地址。推送、部署及发布按当前任务授权执行。

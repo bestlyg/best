@@ -41,8 +41,8 @@ Python 使用异步 `ainvoke`。TypeScript 从 LangChain 回调配置里读取 `
 
 ::: code-group
 ```sh [Python]
-(cd examples/langchain-tools-py && uv run --locked main.py)
-(cd examples/langchain-middleware-py && uv run --locked main.py)
+(cd examples/langchain-tools-py && uv run --locked python main.py)
+(cd examples/langchain-middleware-py && uv run --locked python main.py)
 ```
 ```sh [TypeScript]
 (cd examples/langchain-tools-ts && pnpm start)

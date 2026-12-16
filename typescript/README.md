@@ -219,6 +219,8 @@ See the [plugin guide](https://bestlyg.github.io/best-sandbox/plugins/plugin.htm
 
 ## Development
 
+Start with the [contributor guide](https://bestlyg.github.io/best-sandbox/development.html) for a worked example of changing both SDKs. [AGENTS.md](https://github.com/bestlyg/best-sandbox/blob/main/AGENTS.md) maps source files to tests and explains how to resume work in this repository. For applications using the SDK, see [llms.txt](https://bestlyg.github.io/best-sandbox/llms.txt).
+
 Building either SDK from source requires Rust 1.83+ and Cargo. Run commands from the repository root. The uv workspace uses Python 3.12 by default. Its development group installs the local SDK with the cloud and OpenDAL integrations. The pnpm workspace uses Node 24 in CI and pins pnpm in `package.json`. The [example projects](https://github.com/bestlyg/best-sandbox/tree/main/examples) declare their own dependencies and use the local SDKs.
 
 ```sh
@@ -234,7 +236,7 @@ Run a single example from its own directory. Each command block starts at the re
 
 ```sh
 cd examples/quickstart-py
-uv run --locked main.py
+uv run --locked python main.py
 ```
 
 ```sh

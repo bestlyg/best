@@ -27,7 +27,7 @@ pnpm add rxjs
 
 :::
 
-进入 `examples/reactive-py` 执行 `uv run --locked main.py`，或进入 `examples/reactive-ts` 执行 `pnpm start`。首次安装见[验证与发布](../testing)。
+进入 `examples/reactive-py` 执行 `uv run --locked python main.py`，或进入 `examples/reactive-ts` 执行 `pnpm start`。首次安装见[验证与发布](../testing)。
 
 ## 订阅的生命周期
 

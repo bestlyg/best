@@ -14,7 +14,7 @@
 
 :::
 
-从源码运行时，进入 `examples/plugins-py` 执行 `uv run --locked main.py`，或进入 `examples/plugins-ts` 执行 `pnpm start`。首次安装见[验证与发布](../testing)。
+从源码运行时，进入 `examples/plugins-py` 执行 `uv run --locked python main.py`，或进入 `examples/plugins-ts` 执行 `pnpm start`。首次安装见[验证与发布](../testing)。
 
 ## 分发顺序与错误处理
 
