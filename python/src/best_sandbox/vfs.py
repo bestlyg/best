@@ -9,7 +9,14 @@ from types import MappingProxyType
 
 from ._snapshot import INLINE_LIMIT, unpack
 from .config import SandboxPermissions
-from .volumes import VOLUME_MAX_BYTES, Volume, VolumeMounts, validate_volume_path
+from .volumes import (
+    VOLUME_MAX_BYTES,
+    MemoryVolume,
+    Volume,
+    VolumeEntry,
+    VolumeMounts,
+    validate_volume_path,
+)
 
 _RESERVED_ROOTS = frozenset(
     [
@@ -77,6 +84,7 @@ class VirtualFileSystem:
         self._permissions = permissions or SandboxPermissions()
         self._volumes = _merge_mounts(mounts)
         self._guard = None
+        self._generation = 0
 
     def _ensure(self):
         if self._guard:
@@ -136,23 +144,33 @@ class VirtualFileSystem:
             raise ValueError("File path required")
         return volume, parts[1] if len(parts) == 2 else ""
 
-    async def listdir(self, path):
-        """List the visible children of a logical directory, excluding denied paths."""
+    async def listdir(self, path: str) -> list[VolumeEntry]:
+        """List authorized direct children without exposing hidden paths."""
         self._ensure()
         if path == "/":
             return [
-                k[1:] + "/" for k in self._volumes if not self._permissions.denies(k)
+                VolumeEntry(k[1:], "directory")
+                for k in self._volumes
+                if not self._permissions.denies(k)
             ]
+        return [entry async for entry in self._entries(path)]
+
+    async def _entries(self, path, charge=None):
         v, p = self._resolve(path, "listdir")
-        items = await v.listdir(p)
-        for x in items:
-            if "/" in validate_volume_path(x.removesuffix("/")):
+        seen = set()
+        entries = v._children(p) if charge and type(v) is MemoryVolume else v.iterdir(p)
+        async for entry in entries:
+            if not isinstance(entry, VolumeEntry) or entry.name in seen:
                 raise ValueError("Invalid directory entry")
-        return [
-            x
-            for x in items
-            if not self._permissions.denies(path + "/" + x.removesuffix("/"))
-        ]
+            if charge:
+                charge(entry)
+            seen.add(entry.name)
+            if not self._permissions.denies(path + "/" + entry.name):
+                yield (
+                    entry
+                    if v.capabilities.read
+                    else VolumeEntry(entry.name, entry.type)
+                )
 
     async def download(self, path, *, max_bytes=VOLUME_MAX_BYTES):
         """Read a logical file as bytes, rejecting content above the supplied byte limit."""
@@ -186,7 +204,9 @@ class VirtualFileSystem:
             except FileNotFoundError:
                 pass
         v, p = self._resolve(path, "create" if token is None else "write")
-        return await v.commit(p, bytes(data), version=token)
+        result = await v.commit(p, bytes(data), version=token)
+        self._generation += 1
+        return result
 
     async def write_file(self, path, text, **kwargs):
         """Encode text as UTF-8 and apply the same version checks as a binary upload."""
@@ -195,6 +215,7 @@ class VirtualFileSystem:
     async def mkdir(self, path):
         v, p = self._resolve(path, "mkdir")
         await v.mkdir(p)
+        self._generation += 1
 
     async def remove(self, path, *, directory=False):
         v, p = self._resolve(path, "rmdir" if directory else "delete")
@@ -202,6 +223,7 @@ class VirtualFileSystem:
             await v.rmdir(p)
         else:
             await v.unlink(p)
+        self._generation += 1
 
     async def rename(self, path, target):
         """Move an entry within a single volume after checking both paths."""
@@ -210,6 +232,7 @@ class VirtualFileSystem:
         if w is not v or path.split("/")[1] != target.split("/")[1]:
             raise PermissionError("Cross-volume rename")
         await v.rename(p, q)
+        self._generation += 1
 
     async def _tree(self, root, transfer=None):
         """Stage the permitted view and remember the versions needed for write-back."""
@@ -223,12 +246,12 @@ class VirtualFileSystem:
 
         async def visit(path):
             nonlocal size
-            for name in await self.listdir(path):
+            async for entry in self._entries(path):
                 if len(tree) >= (transfer.max_files if transfer else 4096):
                     raise ValueError("Too many entries")
-                full = path + "/" + name.removesuffix("/")
+                full = path + "/" + entry.name
                 rel = full[len(root) + 1 :]
-                if name.endswith("/"):
+                if entry.type == "directory":
                     tree[rel] = None
                     await visit(full)
                 elif transfer:
@@ -237,7 +260,7 @@ class VirtualFileSystem:
                         versions[rel] = version
                 else:
                     if v.capabilities.write:
-                        versions[rel] = (await v.stat(rel)).version
+                        versions[rel] = entry.version or (await v.stat(rel)).version
                     data = await self.download(full, max_bytes=INLINE_LIMIT - size)
                     size += len(data)
                     tree[rel] = base64.b64encode(data).decode()

@@ -17,6 +17,7 @@
 | 导出、会话、执行参数、取消 | `__init__.py`、`core.py` | `index.mts`、`core.mts`、`contracts.mts` | 两端 SDK 测试和公开类型 |
 | 环境、命令解析与校验、事件 | `_environment.py`、`_command.py`、`core.py`、`plugins.py` | `environment.mts`、`command.mts`、`contracts.mts`、`plugins.mts` | [共享用例](contracts/)，尤其是 `command.json` |
 | 挂载、权限、工作区增量、历史 | `vfs.py`、`volumes.py`、`_workspace.py`、`history.py` | `vfs.mts`、`volumes.mts`、`workspace.mts`、`history.mts` | [工作区](docs/concepts/workspace.md)、[跨语言快照](integration/test_portable_vfs.py) |
+| 实时卷目录项、分页、缓存、I/O | `_metadata.py`、`_budget.py` | `metadata.mts`、`budget.mts` | [实时卷预算](docs/volumes/budgets.md)、`runtime/src/fuse_ops.rs`、`runtime/src/ipc.rs` 和两端 volume metadata 测试 |
 | 本地和远端执行、回调、实例回收 | `backends.py` | `backends.mts` | [后端矩阵](docs/backends.md)、[集成测试](integration/) |
 | 跨进程租约 | `manager.py` | `managed.mts` | Python 提供 `InstanceManager`，两端均有 `ManagedBackend`。[租约测试](integration/test_managed.py) |
 | TOML、资源限制与运行时选择 | `config.py`、`runtimes.py` | `config.mts`、`limits.mts`、`runtimes.mts` | [配置说明](docs/configuration.md)、[运行时](docs/concepts/runtime.md) |

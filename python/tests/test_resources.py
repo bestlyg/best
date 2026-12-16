@@ -4,6 +4,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import best_sandbox as b
 import pytest
+from best_sandbox._budget import Budget, VolumeLimitError
 
 pytestmark = pytest.mark.asyncio
 
@@ -22,6 +23,11 @@ async def test_http_ranges_coalesce_validate_and_pin():
             self.end_headers()
 
         def do_GET(self):
+            if self.path == "/whole":
+                self.send_response(200)
+                self.send_header("ETag", '"a"')
+                self.end_headers()
+                return
             start, end = map(int, self.headers["Range"][6:].split("-"))
             requests.append((start, end, self.headers["If-Match"]))
             self.send_response(206)
@@ -42,7 +48,7 @@ async def test_http_ranges_coalesce_validate_and_pin():
             volume = b.HttpVolume(
                 {
                     p: f"http://127.0.0.1:{server.server_port}/{p}"
-                    for p in ("a", "invalid", "changed")
+                    for p in ("a", "invalid", "changed", "whole", "z/nested", "z0")
                 }
             )
             assert (await volume.stat("a")).size == 1 << 30 and not requests
@@ -52,6 +58,34 @@ async def test_http_ranges_coalesce_validate_and_pin():
             assert chunks == [b"x" * 4096] * 8
             assert await volume.read_range("a", 5000, 1) == b"x"
             assert requests == [(0, 262143, '"a"')]
+            assert [e.name for e in await volume.listdir("")] == [
+                "a",
+                "changed",
+                "invalid",
+                "whole",
+                "z",
+                "z0",
+            ]
+            assert (await volume.listdir("z")) == [b.VolumeEntry("nested", "file")]
+            budget = Budget(
+                b.ResourceLimits(
+                    io_chunk_bytes=1024, execution_cache_bytes=1800, cache_ttl_ms=10000
+                )
+            )
+            try:
+                view = volume._view(budget)
+                for offset in [0, 1, 1024, 0]:
+                    assert await view.read_range("a", offset, 1) == b"x"
+                    assert budget.bytes <= 1800
+                assert requests[1:] == [
+                    (0, 1023, '"a"'),
+                    (1024, 2047, '"a"'),
+                    (0, 1023, '"a"'),
+                ]
+                with pytest.raises(VolumeLimitError, match="Range support"):
+                    await view.read_range("whole", 0, 1)
+            finally:
+                budget.close()
             for p in ["invalid", "changed"]:
                 with pytest.raises(ValueError):
                     await volume.read_range(p, 0, 1)

@@ -53,7 +53,7 @@ try {
   });
   try {
     assert.equal(next.instanceId, undefined);
-    assert.ok(!(await next.listDir("/workspace")).includes("x"));
+    assert.ok(!(await next.listDir("/workspace")).some((e) => e.name === "x"));
     if (values.reuse) {
       // Check the guest view and the new callback scope on the same VM.
       const result = await next.bash("test ! -e workspace/x && job_label");

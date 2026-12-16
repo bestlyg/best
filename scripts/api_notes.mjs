@@ -62,6 +62,28 @@ const limitFields = {
     "每次准备和提交工作区时的文件总字节上限。内联模式最多 32 MiB，增量模式最多 256 MiB。",
   files: "工作区条目数，包括文件和目录。默认最多 4096 项。",
   timeout: "单次执行的最长等待秒数。调用方只能缩短，排队时间不计入。",
+  processCacheBytes:
+    "SDK 共享缓存预算，单位为字节。并发执行采用活动配置中最小的上限。默认 134217728，取值 1–1073741824。",
+  executionCacheBytes:
+    "单次执行所有实时卷共享的目录、版本和文件块缓存预算，单位为字节。默认 16777216，取值 1–1073741824。",
+  runnerCacheBytes:
+    "单次 Runner 的 FUSE 目录缓存总预算，单位为字节。各挂载平分，只读挂载生效。默认 8388608，取值 1–268435456。",
+  cacheTtlMs:
+    "目录项和文件块缓存的最长保留毫秒数。可写卷目录最多保留 250 毫秒。默认 2000，取值 1–60000。",
+  ioConcurrency:
+    "SDK 同时处理的实时卷 I/O 请求数。并发执行共享上限。默认 8，取值 1–128。",
+  ioInflightBytes:
+    "SDK 实时卷请求合计可预留的在途数据字节数。按活动配置中的最小上限调度。默认 33554432，取值 1–1073741824。",
+  ioChunkBytes:
+    "文件范围读取和 Runner 实时卷分块的最大字节数。实际按在途预算缩小。默认 262144，取值 1–1048576。",
+  volumeFallbackBytes:
+    "实时卷缺少范围读取或源站忽略 Range 时允许整读的最大字节数，同时受在途预算约束。默认 8388608，取值 1–67108864。",
+  directoryPageEntries:
+    "Runner 单次请求返回的最大目录条目数。末页之后结束枚举。默认 256，取值 1–4096。",
+  volumeOperations:
+    "单次执行全部实时卷的宿主回调总次数，包括目录分页和分块读取。默认 100000，取值 1–10000000。",
+  volumeEntries:
+    "单次执行从实时卷提供方获取的目录条目总数。缓存命中不重复计数。默认 100000，取值 1–1000000。",
   transferSeconds:
     "工作区传输时限，默认 120 秒。增量模式对准备和回收分别计时，脚本独立计时。",
   stderrBytes:
@@ -325,8 +347,8 @@ const session = {
   start: "显式打开或复用当前执行句柄。通常由首次脚本调用自动完成。",
   "start.signal": signal,
   listDir: [
-    "list[str]",
-    "列举可见的直接子项。目录条目以斜线结尾，拒绝读取的路径不会列出。",
+    "list[VolumeEntry]",
+    "列举可见的直接子项，返回名称、类型和可用的元数据。拒绝读取的路径不会列出。",
   ],
   "listDir.path": [
     "str",
@@ -738,10 +760,15 @@ const version = [
 const volume = {
   capabilities,
   listDir: [
-    "list[str]",
-    "返回直接子项名称。目录名以 / 结尾，子项名称不携带父目录路径。",
+    "list[VolumeEntry]",
+    "返回直接子项，目录用 type 标识，名称不含父路径和斜线。",
   ],
   "listDir.path": ["str", "卷内目录，空字符串表示卷根目录。"],
+  iterDir: [
+    "AsyncIterator[VolumeEntry]",
+    "按顺序产出直接子项。默认遍历完整列表，支持分页的数据源可覆盖此方法逐页获取。",
+  ],
+  "iterDir.path": ["str", "卷内目录，空字符串表示卷根目录。"],
   read: ["bytes", "读取文件的完整字节内容。实现应在读取时限制大小。"],
   "read.path": relative,
   "read.options": "传入 maxBytes 控制可读的字节上限。",
@@ -848,6 +875,12 @@ Object.assign(common, {
   VolumeCapability: {
     ...caps,
     value: "一个卷操作的字面量名称。可用在 VolumeCapabilities 的构造选项中。",
+  },
+  VolumeEntry: {
+    name: "单个子项名，不含斜线、父路径或末尾分隔符。目录内不可重名。",
+    type: "file 表示普通文件，directory 表示子目录。",
+    size: "仅文件可以提供字节长度。未知时省略，0 表示空文件。",
+    version: "提供方给出的可选版本标识。仅宿主使用，不随目录页发送给脚本。",
   },
   VolumeFileStat: {
     isDir: "目录标志。普通文件为假，TypeScript 可省略。",
@@ -1129,7 +1162,7 @@ Object.assign(common, {
     purgeCache: "仅清理该会话的增量缓存，不启动脚本。",
     collectOnFailure:
       "收到完整非零退出结果时仍收集文件。输出超限与传输异常除外。",
-    protocol: "SDK 和 Runner 使用的协议版本，固定为 6。",
+    protocol: "SDK 和 Runner 使用的协议版本，固定为 7。",
     kind: "选择 bash、python、js 或 ts。按文件执行时必须与文件后缀匹配。",
     env: "合并后的显式环境映射。省略时不额外注入变量。",
     code: "内联脚本的源码。按文件执行时传空字符串。",
@@ -1578,7 +1611,9 @@ function canonical(path) {
           ? "execute"
           : name === "listdir"
             ? "listDir"
-            : name.replace(/_([a-z])/g, (_, ch) => ch.toUpperCase()),
+            : name === "iterdir"
+              ? "iterDir"
+              : name.replace(/_([a-z])/g, (_, ch) => ch.toUpperCase()),
     )
     .join(".");
 }

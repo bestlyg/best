@@ -59,6 +59,7 @@ const sidebar: DefaultTheme.SidebarItem[] = [
   ]),
   chapter("挂载模式", [
     ["选择挂载模式", "/volumes/modes"],
+    ["缓存与 I/O 限制", "/volumes/budgets"],
     ["Sync 同步回写", "/volumes/sync"],
     ["WebDAV 按需读取", "/volumes/webdav"],
     ["FUSE 按需访问", "/volumes/fuse"],

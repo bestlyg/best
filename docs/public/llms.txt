@@ -1,6 +1,6 @@
 ﻿# BestSandbox
 
-> Python 和 TypeScript 的沙箱 SDK。宿主应用提供受控的会话、文件和命令，内置后端通过独立的 Rust Runner 执行脚本。本文面向使用 SDK 编写应用的开发者和编程助手，适用源码版本 0.3.0。
+> Python 和 TypeScript 的沙箱 SDK。宿主应用提供受控的会话、文件和命令，内置后端通过独立的 Rust Runner 执行脚本。本文面向使用 SDK 编写应用的开发者和编程助手，适用源码版本 0.4.0。
 
 项目 https://github.com/bestlyg/best-sandbox
 文档 https://bestlyg.github.io/best-sandbox/
@@ -12,7 +12,7 @@
 - Python >= 3.11。空项目先用 uv init --bare --python 3.12，已有项目直接用 uv add best-sandbox。包名是 best-sandbox，导入名是 best_sandbox。
 - TypeScript 使用 Node.js >= 22.19 和 ESM。空项目先用 pnpm init --bare，已有项目直接用 pnpm add best-sandbox。按名称从 "best-sandbox" 导入。
 - 如需本次源码接口，在源码仓库根目录运行 uv build --package best-sandbox --out-dir dist，或运行 pnpm install --frozen-lockfile --ignore-scripts 和 pnpm run pack:ts。从源码构建需要 Rust >= 1.83 和 Cargo。
-- 在应用目录用 uv add /path/to/dist/best_sandbox-0.3.0.tar.gz 或 pnpm add /path/to/dist/best-sandbox-0.3.0.tgz 安装本地产物。Python 也可用 uv add 加上对应平台的 wheel 文件路径。
+- 在应用目录用 uv add /path/to/dist/best_sandbox-0.4.0.tar.gz 或 pnpm add /path/to/dist/best-sandbox-0.4.0.tgz 安装本地产物。Python 也可用 uv add 加上对应平台的 wheel 文件路径。
 - 本地执行需要实际的解释器和隔离环境。macOS 使用 Seatbelt 和 sandbox-exec，Linux 需要 Bubblewrap 和可用的命名空间。Windows 默认用 WSL2，发行版内需安装同版本 Linux Runner 和 Bubblewrap。下例选用 sync，无需挂载驱动。
 
 ## Python 最小程序
@@ -91,6 +91,8 @@ try {
 ## 文件、挂载和工作区
 
 - 文件 API 使用逻辑绝对路径 /workspace/report.txt，脚本使用相对路径 workspace/report.txt。Python 使用 await s.write_file(path, text)、await s.read_file(path)、await s.run_file(path)。Node 使用 await s.writeFile(path, text)、await s.readFile(path)、await s.runFile(path)。
+- listdir / listDir 返回 VolumeEntry 数组，每一项的 name 不带斜线，type 为 file 或 directory。可选 size 为文件字节长度，未知时省略，version 是宿主使用的版本标识。自定义卷可用 iterdir / iterDir 按页产出条目，大文件提供 read_range / readRange。
+- 在首层 TOML [limits] 或 Sandbox.create 的 limits 中设置实时卷预算，两种配置来源不能同时设置。进程共享、单次执行和只读 FUSE 索引默认分别为 128、16、8 MiB，分块默认 256 KiB。io_concurrency / ioConcurrency 控制请求并发，volume_entries / volumeEntries 限制遍历总量。示例和适用范围见 https://bestlyg.github.io/best-sandbox/volumes/budgets.html
 - 两个 SDK 都用 VolumeMounts 表示挂载映射，用 VolumeFileStat 表示文件元数据。TypeScript 可用 import type { VolumeCapability, VolumeOptions } from "best-sandbox" 导入单项操作名和卷构造选项。VolumeCapabilities 是运行时类，使用普通导入。
 - mounts 是路径到 Volume 的映射。MemoryVolume 默认只读，/workspace 默认是会话私有可写内存卷。替换工作区时在 spawn 的 mounts 中指定 /workspace。默认提交策略下，非零退出不会提交本次脚本的文件差异。宿主回调和实时卷已发生的写入可能保留。关闭前读取产物或用 await s.archive() 保存工作区 ZIP。
 - 用 set_resource / setResource 替换或删除动态只读挂载。读取 HTTP 数据时，宿主保留源站凭据。需要按需读取时，macOS 可用 WebDAV，Linux 和 WSL2 可用 FUSE，Windows 原生可选 ProjFS。用脚本实际打开文件并核对源站请求，宿主文件 API 直接读取卷时不会经过 Runner。

@@ -11,12 +11,15 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from abc import ABC, abstractmethod
-from collections import OrderedDict
-from collections.abc import Mapping
+from bisect import bisect_left
+from collections.abc import AsyncIterator, Mapping
+from copy import copy
 from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import Path, PurePosixPath
-from typing import TypeAlias
+from typing import Literal, TypeAlias
+
+from ._budget import Budget
 
 VOLUME_MAX_BYTES = 64 * 1024 * 1024
 
@@ -78,13 +81,45 @@ class VolumeFileStat:
     version: str | None = None
 
 
+@dataclass(frozen=True)
+class VolumeEntry:
+    """One immediate child. A missing byte size means unknown, never zero."""
+
+    name: str
+    type: Literal["file", "directory"]
+    size: int | None = None
+    version: str | None = None
+
+    def __post_init__(self):
+        if (
+            "/" in validate_volume_path(self.name)
+            or self.type not in ("file", "directory")
+            or (
+                self.size is not None
+                and (
+                    self.type != "file"
+                    or type(self.size) is not int
+                    or not 0 <= self.size <= 2**53 - 1
+                )
+            )
+            or (self.version is not None and not isinstance(self.version, str))
+        ):
+            raise ValueError("Invalid directory entry")
+
+
 class Volume(ABC):
-    """Host-side file provider. Paths are relative, the root is empty and directory entries end in a slash."""
+    """Host-side file provider. Paths are relative. List the root with an empty string."""
 
     capabilities = VolumeCapabilities()
 
     @abstractmethod
-    async def listdir(self, path: str) -> list[str]: ...
+    async def listdir(self, path: str) -> list[VolumeEntry]: ...
+
+    async def iterdir(self, path: str) -> AsyncIterator[VolumeEntry]:
+        """Stream children to the VFS. Paged providers can override this method."""
+        for entry in await self.listdir(path):
+            yield entry
+
     @abstractmethod
     async def read(self, path: str, *, max_bytes: int = VOLUME_MAX_BYTES) -> bytes: ...
 
@@ -130,76 +165,98 @@ class MemoryVolume(Volume):
         capabilities: VolumeCapabilities = VolumeCapabilities(),
     ):
         self.capabilities = capabilities
-        self._files = {
-            validate_volume_path(k): v.encode() if isinstance(v, str) else bytes(v)
-            for k, v in (files or {}).items()
-        }
-        self._dirs = {
-            str(p)
-            for name in self._files
-            for p in PurePosixPath(name).parents
-            if str(p) != "."
-        }
-        if self._dirs.intersection(self._files):
-            raise ValueError("File conflicts with directory")
+        # Group the original contents by parent so a walk never rescans siblings'
+        # entire subtrees. None represents a directory, b"" is an empty file.
+        self._dirs: dict[str, dict[str, bytes | None]] = {"": {}}
+        for path, data in (files or {}).items():
+            parent, _, name = validate_volume_path(path).rpartition("/")
+            current = parent
+            while current and current not in self._dirs:
+                self._dirs[current] = {}
+                current = current.rpartition("/")[0]
+            self._dirs[parent][name] = (
+                data.encode() if isinstance(data, str) else bytes(data)
+            )
+        for path in self._dirs:
+            if path:
+                parent, _, name = path.rpartition("/")
+                if name in self._dirs[parent]:
+                    raise ValueError("File conflicts with directory")
+                self._dirs[parent][name] = None
 
-    async def listdir(self, path):
-        if path and path not in self._dirs:
+    def _parent(self, path):
+        parent, _, name = validate_volume_path(path).rpartition("/")
+        if parent not in self._dirs:
+            raise FileNotFoundError(parent)
+        return self._dirs[parent], name
+
+    async def _children(self, path):
+        if path not in self._dirs:
             raise FileNotFoundError(path)
-        prefix = path + "/" if path else ""
+        for name, data in self._dirs[path].items():
+            yield (
+                VolumeEntry(name, "directory")
+                if data is None
+                else VolumeEntry(name, "file", len(data))
+            )
+
+    async def listdir(self, path: str) -> list[VolumeEntry]:
         return sorted(
-            [
-                n[len(prefix) :] + suffix
-                for items, suffix in [(self._files, ""), (self._dirs, "/")]
-                for n in items
-                if n.startswith(prefix) and "/" not in n[len(prefix) :]
-            ]
+            [entry async for entry in self._children(path)], key=lambda e: e.name
         )
 
+    def _data(self, path):
+        parent, name = self._parent(path)
+        data = parent.get(name)
+        if data is None:
+            raise FileNotFoundError(path)
+        return data
+
     async def _metadata_size(self, path):
-        return len(self._files[path])
+        return len(self._data(path))
 
     async def read(self, path, *, max_bytes=VOLUME_MAX_BYTES):
-        if path not in self._files:
-            raise FileNotFoundError(path)
-        if len(self._files[path]) > max_bytes:
+        data = self._data(path)
+        if len(data) > max_bytes:
             raise ValueError("File exceeds limit")
-        return self._files[path]
+        return data
 
     async def commit(self, path, content, *, version):
-        validate_volume_path(path)
+        parent, name = self._parent(path)
         if path in self._dirs:
             raise IsADirectoryError(path)
-        if "/" in path and path.rpartition("/")[0] not in self._dirs:
-            raise FileNotFoundError(path)
-        if (
-            sha256_digest(self._files[path]) if path in self._files else None
-        ) != version:
+        if (sha256_digest(parent[name]) if name in parent else None) != version:
             raise FileExistsError("Version conflict")
-        self._files[path] = bytes(content)
+        parent[name] = bytes(content)
         return sha256_digest(content)
 
     async def unlink(self, path):
-        del self._files[path]
+        parent, name = self._parent(path)
+        if parent.get(name) is None:
+            raise FileNotFoundError(path)
+        del parent[name]
 
     async def rename(self, source, target):
-        if target in self._files or target in self._dirs:
+        if target in self._dirs:
             raise FileExistsError(target)
-        await self.commit(target, self._files[source], version=None)
-        del self._files[source]
+        await self.commit(target, self._data(source), version=None)
+        await self.unlink(source)
 
     async def mkdir(self, path):
-        if path in self._dirs or path in self._files:
+        parent, name = self._parent(path)
+        if name in parent:
             raise FileExistsError(path)
-        parent = path.rpartition("/")[0]
-        if parent and parent not in self._dirs:
-            raise FileNotFoundError(parent)
-        self._dirs.add(validate_volume_path(path))
+        self._dirs[path] = {}
+        parent[name] = None
 
     async def rmdir(self, path):
-        if await self.listdir(path):
+        parent, name = self._parent(path)
+        if path not in self._dirs:
+            raise FileNotFoundError(path)
+        if self._dirs[path]:
             raise OSError("Directory not empty")
-        self._dirs.remove(path)
+        del self._dirs[path]
+        del parent[name]
 
 
 def _windows_component(part: str) -> None:
@@ -247,14 +304,18 @@ class DirectoryVolume(Volume):
                 raise PermissionError("Symlinks are not supported")
         return p
 
-    async def listdir(self, path):
+    async def listdir(self, path: str) -> list[VolumeEntry]:
         def ls():
             result = []
             for p in (self._path(path) if path else self.root).iterdir():
-                if p.is_symlink() or not (p.is_dir() or p.is_file()):
+                info = p.lstat()
+                if stat.S_ISDIR(info.st_mode):
+                    result.append(VolumeEntry(p.name, "directory"))
+                elif stat.S_ISREG(info.st_mode):
+                    result.append(VolumeEntry(p.name, "file", info.st_size))
+                else:
                     raise PermissionError("Unsupported filesystem entry")
-                result.append(p.name + ("/" if p.is_dir() else ""))
-            return sorted(result)
+            return sorted(result, key=lambda e: e.name)
 
         return await asyncio.to_thread(ls)
 
@@ -319,13 +380,13 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 class HttpVolume(Volume):
     """Read authorized HTTP resources via HEAD and bounded, versioned Range requests."""
 
-    _block = 256 << 10
-    _budget = 8 << 20
-
     def __init__(
         self, files: Mapping[str, str], *, headers: Mapping[str, str] | None = None
     ):
-        self._index = MemoryVolume({k: "" for k in files})
+        self._paths = sorted(validate_volume_path(k) for k in files)
+        for path in self._paths:
+            if any(str(p) in files for p in PurePosixPath(path).parents):
+                raise ValueError("File conflicts with directory")
         if any(
             urllib.parse.urlsplit(v).scheme not in ("http", "https")
             for v in files.values()
@@ -338,19 +399,33 @@ class HttpVolume(Volume):
             if k.lower() not in {"range", "if-match", "if-range", "accept-encoding"}
         }
         self._headers["Accept-Encoding"] = "identity"
+        self._budget = Budget()
+        self._scope = object()
         self._pinned = False
-        self._stats = {}
-        self._blocks = OrderedDict()
-        self._bytes = 0
         self._inflight = {}
 
-    def _view(self):
-        view = HttpVolume(self._urls, headers=self._headers)
+    def _view(self, budget):
+        # Share the immutable URL and directory index, never the user data cache.
+        view = copy(self)
+        view._scope = object()
+        view._budget = budget
+        view._inflight = {}
         view._pinned = True
         return view
 
-    async def listdir(self, path):
-        return await self._index.listdir(path)
+    async def listdir(self, path: str) -> list[VolumeEntry]:
+        return sorted([e async for e in self.iterdir(path)], key=lambda e: e.name)
+
+    async def iterdir(self, path: str) -> AsyncIterator[VolumeEntry]:
+        prefix = validate_volume_path(path) + "/" if path else ""
+        i = bisect_left(self._paths, prefix)
+        if path and (i == len(self._paths) or not self._paths[i].startswith(prefix)):
+            raise FileNotFoundError(path)
+        while i < len(self._paths) and self._paths[i].startswith(prefix):
+            child, sep, _ = self._paths[i][len(prefix) :].partition("/")
+            yield VolumeEntry(child, "directory" if sep else "file")
+            # Skip every descendant of this child. ASCII '0' follows '/'.
+            i = bisect_left(self._paths, prefix + child + "0", i + 1) if sep else i + 1
 
     def _request(self, path, method="GET", headers=None):
         if path not in self._urls:
@@ -370,14 +445,39 @@ class HttpVolume(Volume):
 
     async def _once(self, key, fn):
         if key not in self._inflight:
-            job = asyncio.create_task(fn())
+            if len(self._inflight) >= self._budget.concurrency:
+                while len(self._inflight) >= self._budget.concurrency:
+                    await asyncio.sleep(0.005)
+                if key in self._inflight:
+                    return await asyncio.shield(self._inflight[key])
+
+            async def run():
+                if self._pinned:
+                    return await fn()
+                amount = (
+                    0
+                    if key[0] == "head" and len(key) == 2
+                    else max(self._budget.fallback, self._budget.chunk)
+                )
+                async with self._budget.io(amount, count=False):
+                    return await fn()
+
+            job = asyncio.create_task(run())
             self._inflight[key] = job
             job.add_done_callback(lambda _: self._inflight.pop(key, None))
-        return await asyncio.shield(self._inflight[key])
+        job = self._inflight[key]
+        try:
+            return await asyncio.shield(job)
+        except asyncio.CancelledError:
+            # A worker thread may still own the live I/O reservation.
+            if self._pinned:
+                await asyncio.gather(job, return_exceptions=True)
+            raise
 
     async def _head(self, path):
-        if path in self._stats:
-            return self._stats[path]
+        cached = self._budget.get((self._scope, "head", path))
+        if cached is not None:
+            return cached
 
         def head():
             try:
@@ -398,8 +498,8 @@ class HttpVolume(Volume):
 
         async def load():
             info = await asyncio.to_thread(head)
-            if self._pinned:
-                self._stats[path] = info
+            if self._pinned and info is not None:
+                self._pin(path, info)
             return info
 
         return await self._once(("head", path), load)
@@ -408,24 +508,31 @@ class HttpVolume(Volume):
         info = await self._head(path)
         return info.size if info else None
 
+    def _pin(self, path, info):
+        cost = 192 + len(path.encode()) + len((info.version or "").encode())
+        self._budget.put((self._scope, "head", path), info, cost, pin=True)
+
     def _remember(self, key, data):
-        if len(data) > self._budget or not self._pinned and not key[1]:
-            return
-        self._bytes -= len(self._blocks.pop(key, b""))
-        while self._bytes + len(data) > self._budget:
-            self._bytes -= len(self._blocks.popitem(last=False)[1])
-        self._blocks[key] = data
-        self._bytes += len(data)
+        if self._pinned or key[1]:
+            cost = len(data) + 128 + len(key[0].encode()) + len((key[1] or "").encode())
+            self._budget.put((self._scope, "block", key), data, cost)
 
     async def stat(self, path: str) -> VolumeFileStat:
         info = await self._head(path)
         if info:
             return info
-        data = await self.read(path)
+        try:
+            data = await self.read(path, max_bytes=self._budget.fallback)
+        except ValueError:
+            if self._pinned:
+                self._budget.fail(
+                    "HTTP whole-file fallback failed or exceeded byte limit"
+                )
+            raise
         self._remember((path, None, -1), data)
         info = VolumeFileStat(size=len(data))
         if self._pinned:
-            self._stats[path] = info
+            self._pin(path, info)
         return info
 
     async def read(self, path, *, max_bytes=VOLUME_MAX_BYTES):
@@ -443,13 +550,12 @@ class HttpVolume(Volume):
         return await asyncio.to_thread(fetch)
 
     async def _part(self, path, info, start):
-        end = min(start + self._block, info.size)
+        end = min(start + self._budget.chunk, info.size)
         key = (path, info.version, start)
         full = (path, info.version, -1)
         for k in (full, key):
-            if k in self._blocks:
-                self._blocks.move_to_end(k)
-                data = self._blocks[k]
+            data = self._budget.get((self._scope, "block", k))
+            if data is not None:
                 return data[start:end] if k == full else data
 
         def fetch():
@@ -461,8 +567,10 @@ class HttpVolume(Volume):
                     raise ValueError("HTTP version changed")
                 whole = r.status == 200
                 if whole:
-                    if info.size > self._budget:
-                        raise ValueError("Large HTTP files require Range support")
+                    if info.size > self._budget.fallback:
+                        if not self._pinned:
+                            raise ValueError("Large HTTP files require Range support")
+                        self._budget.fail("Large HTTP files require Range support")
                 elif (
                     r.status != 206
                     or r.headers.get("Content-Range")
@@ -496,7 +604,7 @@ class HttpVolume(Volume):
         end = min(info.size, offset + length)
         result = bytearray()
         while offset < end:
-            start = offset // self._block * self._block
+            start = offset // self._budget.chunk * self._budget.chunk
             part = await self._part(path, info, start)
             result.extend(part[offset - start : end - start])
             offset = start + len(part)

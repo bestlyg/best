@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import * as b from "../dist/index.mjs";
+import { Budget } from "../dist/budget.mjs";
 test("coalesced range requests check file size and ETag", async (t) => {
   const requests = [],
     server = createServer((req, res) => {
@@ -10,6 +11,7 @@ test("coalesced range requests check file size and ETag", async (t) => {
         res.setHeader("Content-Length", 1 << 30);
         return res.end();
       }
+      if (req.url === "/whole") return res.end();
       const [start, end] = req.headers.range.slice(6).split("-").map(Number);
       requests.push([start, end, req.headers["if-match"]]);
       if (req.url === "/changed") res.setHeader("ETag", '"b"');
@@ -30,6 +32,9 @@ test("coalesced range requests check file size and ETag", async (t) => {
   const volume = new b.HttpVolume({
     a: base + "/a",
     invalid: base + "/invalid",
+    whole: base + "/whole",
+    "z/nested": base + "/a",
+    z0: base + "/a",
     changed: base + "/changed",
   });
   assert.equal((await volume.stat("a")).size, 1 << 30);
@@ -40,6 +45,33 @@ test("coalesced range requests check file size and ETag", async (t) => {
   assert.ok(chunks.every((v) => v.length === 4096 && v[0] === 120));
   assert.equal((await volume.readRange("a", 5000, 1))[0], 120);
   assert.deepEqual(requests, [[0, 262143, '"a"']]);
+  assert.deepEqual(
+    (await volume.listDir("")).map((e) => e.name),
+    ["a", "changed", "invalid", "whole", "z", "z0"],
+  );
+  assert.deepEqual(await volume.listDir("z"), [
+    { name: "nested", type: "file" },
+  ]);
+  const budget = new Budget({
+    ioChunkBytes: 1024,
+    executionCacheBytes: 1800,
+    cacheTtlMs: 10000,
+  });
+  try {
+    const view = volume.view(budget, "/data");
+    for (const offset of [0, 1, 1024, 0]) {
+      assert.equal((await view.readRange("a", offset, 1))[0], 120);
+      assert(budget.bytes <= 1800);
+    }
+    assert.deepEqual(requests.slice(1), [
+      [0, 1023, '"a"'],
+      [1024, 2047, '"a"'],
+      [0, 1023, '"a"'],
+    ]);
+    await assert.rejects(view.readRange("whole", 0, 1), /Range support/);
+  } finally {
+    budget.close();
+  }
   for (const name of ["invalid", "changed"])
     await assert.rejects(volume.readRange(name, 0, 1));
 });

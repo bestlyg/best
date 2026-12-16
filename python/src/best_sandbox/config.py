@@ -113,6 +113,17 @@ _MAX_LIMITS = {
     "timeout": 3600,
     "output_bytes": 33554432,
     "stderr_bytes": 33554432,
+    "process_cache_bytes": 1073741824,
+    "execution_cache_bytes": 1073741824,
+    "runner_cache_bytes": 268435456,
+    "cache_ttl_ms": 60000,
+    "io_concurrency": 128,
+    "io_inflight_bytes": 1073741824,
+    "io_chunk_bytes": 1048576,
+    "volume_fallback_bytes": 67108864,
+    "directory_page_entries": 4096,
+    "volume_operations": 10000000,
+    "volume_entries": 1000000,
     "transfer_seconds": 3600,
 }
 
@@ -132,6 +143,17 @@ class ResourceLimits:
     output_bytes: int | None = None
     stderr_bytes: int | None = None
     transfer_seconds: int | None = None
+    process_cache_bytes: int | None = None
+    execution_cache_bytes: int | None = None
+    runner_cache_bytes: int | None = None
+    cache_ttl_ms: int | None = None
+    io_concurrency: int | None = None
+    io_inflight_bytes: int | None = None
+    io_chunk_bytes: int | None = None
+    volume_fallback_bytes: int | None = None
+    directory_page_entries: int | None = None
+    volume_operations: int | None = None
+    volume_entries: int | None = None
 
     def __post_init__(self):
         for key, value in vars(self).items():

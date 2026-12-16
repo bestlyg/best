@@ -11,9 +11,9 @@ pageClass: api-reference api-detail
 
 <!-- api:OpenDALVolume -->
 
-类 · `import { OpenDALVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/opendal.mts#L35)
+类 · `import { OpenDALVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/opendal.mts#L36)
 
-**方法索引**　[`constructor`](#opendalvolume-constructor) · [`unlink`](#opendalvolume-unlink) · [`rename`](#opendalvolume-rename) · [`rmdir`](#opendalvolume-rmdir) · [`listDir`](#opendalvolume-listdir) · [`stat`](#opendalvolume-stat) · [`read`](#opendalvolume-read) · [`readRange`](#opendalvolume-readrange) · [`commit`](#opendalvolume-commit) · [`mkdir`](#opendalvolume-mkdir)
+**方法索引**　[`constructor`](#opendalvolume-constructor) · [`iterDir`](#opendalvolume-iterdir) · [`unlink`](#opendalvolume-unlink) · [`rename`](#opendalvolume-rename) · [`rmdir`](#opendalvolume-rmdir) · [`listDir`](#opendalvolume-listdir) · [`stat`](#opendalvolume-stat) · [`read`](#opendalvolume-read) · [`readRange`](#opendalvolume-readrange) · [`commit`](#opendalvolume-commit) · [`mkdir`](#opendalvolume-mkdir)
 
 ## 成员与类型
 
@@ -29,6 +29,13 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="opendalvolume-constructor-scheme" data-path="constructor.scheme" href="#opendalvolume-constructor-scheme"><code>scheme</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | OpenDAL 服务名，例如 memory 或 s3。必须来自受信配置。 |
 | <a class="api-member" id="opendalvolume-constructor-options" data-path="constructor.options" href="#opendalvolume-constructor-options"><code>options</code></a><br><code class="api-type">Record&lt;string, string&gt;</code><br><small>参数 · 可选 · 默认 `{}`</small> | 传给宿主 Operator 的服务配置。键使用 snake_case，存储凭证不会随卷传给脚本。 |
 | <a class="api-member" id="opendalvolume-constructor-opts" data-path="constructor.opts" href="#opendalvolume-constructor-opts"><code>opts</code></a><br><code class="api-type"><a href="./volumeoptions.html">VolumeOptions</a></code><br><small>参数 · 可选 · 默认 `{}`</small> | 可通过 capabilities 指定允许的卷操作。省略时只允许读与列目录。 |
+
+## `iterDir`
+
+| [`OpenDALVolume`](#opendalvolume) · `iterDir` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="opendalvolume-iterdir" data-path="iterDir" href="#opendalvolume-iterdir"><code>iterDir()</code></a><br><code class="api-type">AsyncIterable&lt;<a href="./volumeentry.html">VolumeEntry</a>&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 按顺序产出直接子项。默认遍历完整列表，支持分页的数据源可覆盖此方法逐页获取。 |
+| <a class="api-member" id="opendalvolume-iterdir-path" data-path="iterDir.path" href="#opendalvolume-iterdir-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内目录，空字符串表示卷根目录。 |
 
 ## `unlink`
 
@@ -56,7 +63,7 @@ pageClass: api-reference api-detail
 
 | [`OpenDALVolume`](#opendalvolume) · `listDir` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="opendalvolume-listdir" data-path="listDir" href="#opendalvolume-listdir"><code>listDir()</code></a><br><code class="api-type">Promise&lt;string&#91;&#93;&gt;</code><br><small>方法返回</small> | 返回直接子项名称。目录名以 / 结尾，子项名称不携带父目录路径。 |
+| <a class="api-member" id="opendalvolume-listdir" data-path="listDir" href="#opendalvolume-listdir"><code>listDir()</code></a><br><code class="api-type">Promise&lt;<a href="./volumeentry.html">VolumeEntry</a>&#91;&#93;&gt;</code><br><small>方法返回</small> | 返回直接子项，目录用 type 标识，名称不含父路径和斜线。 |
 | <a class="api-member" id="opendalvolume-listdir-path" data-path="listDir.path" href="#opendalvolume-listdir-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内目录，空字符串表示卷根目录。 |
 
 ## `stat`
@@ -109,7 +116,7 @@ export declare class OpenDALVolume extends Volume {
     options?: Record<string, string>,
     opts?: VolumeOptions,
   );
-  listDir(path: string): Promise<string[]>;
+  listDir(path: string): Promise<VolumeEntry[]>;
   stat(path: string): Promise<VolumeFileStat>;
   read(
     path: string,

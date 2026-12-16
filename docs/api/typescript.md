@@ -5,7 +5,7 @@ pageClass: api-reference api-index
 
 # TypeScript API 参考
 
-`best-sandbox 0.3.0` · Node.js 22.19 及以上 · ESM · [Python API](./python) · [安装与用法](#安装与用法) · [运行完整示例](../guide#生成一份报告)
+`best-sandbox 0.4.0` · Node.js 22.19 及以上 · ESM · [Python API](./python) · [安装与用法](#安装与用法) · [运行完整示例](../guide#生成一份报告)
 
 <script setup>
 import ApiLookup from '../.vitepress/theme/ApiLookup.vue'
@@ -78,6 +78,7 @@ import ApiLookup from '../.vitepress/theme/ApiLookup.vue'
 - [VolumeCapabilities](./typescript/volumecapabilities) 声明支持的读写操作
 - [VolumeCapability](./typescript/volumecapability) 指定单项文件操作
 - [VolumeOptions](./typescript/volumeoptions) 设置卷的读写能力
+- [VolumeEntry](./typescript/volumeentry) 读取目录项名称、类型、大小和版本
 - [VolumeFileStat](./typescript/volumefilestat) 查看文件大小、类型与版本
 - [VolumeReadOptions](./typescript/volumereadoptions) 指定读取上限
 - [VolumeCommitOptions](./typescript/volumecommitoptions) 指定写入的版本条件
@@ -133,7 +134,7 @@ import ApiLookup from '../.vitepress/theme/ApiLookup.vue'
 
 ## 安装与用法
 
-用 `pnpm add /path/to/dist/best-sandbox-0.3.0.tgz` [安装本地压缩包](../release#使用本地发行包)。类、常量和函数使用普通导入，接口与类型别名使用 `import type`。下例只调用宿主文件 API，无需启动计算实例。
+用 `pnpm add /path/to/dist/best-sandbox-0.4.0.tgz` [安装本地压缩包](../release#使用本地发行包)。类、常量和函数使用普通导入，接口与类型别名使用 `import type`。下例只调用宿主文件 API，无需启动计算实例。
 
 ```ts
 import { Sandbox, type SandboxOptions } from "best-sandbox"

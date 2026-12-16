@@ -1,12 +1,13 @@
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import AsyncIterator, Mapping
 from contextlib import contextmanager
 
 from .volumes import (
     VOLUME_MAX_BYTES,
     Volume,
     VolumeCapabilities,
+    VolumeEntry,
     VolumeFileStat,
     sha256_digest,
     validate_volume_path,
@@ -94,9 +95,11 @@ class OpenDALVolume(Volume):
             raise ValueError("Unsupported OpenDAL capabilities")
         self.capabilities = capabilities
 
-    async def listdir(self, path: str) -> list[str]:
+    async def listdir(self, path: str) -> list[VolumeEntry]:
+        return sorted([e async for e in self.iterdir(path)], key=lambda e: e.name)
+
+    async def iterdir(self, path: str) -> AsyncIterator[VolumeEntry]:
         prefix = _key(path) + "/" if path else ""
-        names = set()
         with _request(path):
             async for entry in await self._operator.list(prefix):
                 full = entry.path
@@ -105,8 +108,10 @@ class OpenDALVolume(Volume):
                 name = full.removeprefix(prefix)
                 if not full.startswith(prefix) or "/" in _key(name.removesuffix("/")):
                     raise ValueError("Invalid directory entry")
-                names.add(name)
-        return sorted(names)
+                yield VolumeEntry(
+                    name.removesuffix("/"),
+                    "directory" if name.endswith("/") else "file",
+                )
 
     async def stat(self, path: str) -> VolumeFileStat:
         _key(path)

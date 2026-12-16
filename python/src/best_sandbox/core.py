@@ -15,7 +15,9 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING, Generic, Literal, Protocol, TypeVar
 from uuid import uuid4
 
+from ._budget import Budget
 from ._command import command_parser as _command_parser
+from ._metadata import DirectoryCache
 from ._workspace import Transfer
 from .config import ResourceLimits, SandboxPermissions, _environment
 from .plugins import (
@@ -38,6 +40,7 @@ from .volumes import (
     MemoryVolume,
     Volume,
     VolumeCapabilities,
+    VolumeEntry,
     VolumeMounts,
     sha256_digest,
 )
@@ -562,7 +565,7 @@ class SandboxSession:
             )
         return self._handle
 
-    async def listdir(self, path):
+    async def listdir(self, path: str) -> list[VolumeEntry]:
         """List the visible children of a logical directory, excluding denied paths."""
         return await self.vfs.listdir(path)
 
@@ -621,7 +624,7 @@ class SandboxSession:
             raise PermissionError("Unknown service")
         return await _value(self.services[name](self.scope, input))
 
-    async def _dispatch(self, frame, scope, cache=None):
+    async def _dispatch(self, frame, scope, directories):
         """Resolve runtime callbacks against the current session only."""
         if frame.get("op") == "commandChunk":
             offset = frame["offset"]
@@ -647,6 +650,7 @@ class SandboxSession:
                 if len(data) > 2 << 20:
                     raise ValueError("File exceeds limit")
                 file = data.decode()
+            directories.clear()
             r = await self.commands[name]._dispatch(scope, args, file)
             result = {"stdout": r.stdout, "stderr": r.stderr, "exitCode": r.exit_code}
             if r.file is not None:
@@ -671,70 +675,60 @@ class SandboxSession:
         op, path = frame["method"], frame["path"].removesuffix("/")
         if "/" + path.split("/")[1] not in self._live:
             raise PermissionError(path)
+        budget = directories.budget
         if op == "list":
-            names = await self.listdir(path)
-            if cache is None or not frame.get("details"):
-                return names
-
-            async def detail(name):
-                entry = {"name": name}
-                if not name.endswith("/"):
-                    v, p = self.vfs._resolve(f"{path}/{name}", "read")
-                    try:
-                        entry["size"] = await v._metadata_size(p)
-                    except (OSError, KeyError, ValueError):
-                        # A missing HEAD or a concurrently removed file does
-                        # not invalidate the rest of the directory.
-                        pass
-                return entry
-
-            entries = []
-            for i in range(0, len(names), 8):
-                entries.extend(
-                    await asyncio.gather(*(detail(n) for n in names[i : i + 8]))
-                )
-            return entries
+            return await directories.page(
+                path,
+                frame.get("offset", 0),
+                frame.get("details", False),
+                self._http.get("/" + path.split("/")[1]),
+            )
         if op in ("stat", "read"):
             if op == "stat":
                 parent, _, name = path.rpartition("/")
-                names = await self.listdir(parent)
-                if name + "/" in names:
-                    return {"dir": True}
-                if cache is not None and name not in names:
+                _, index = await directories.get(parent)
+                child = index.get(name)
+                if child is None:
                     raise FileNotFoundError(path)
+                if child.type == "directory":
+                    return {"dir": True}
             v, p = self.vfs._resolve(path, "read")
             v = self._http.get("/" + path.split("/")[1], v)
-            # Whole-file providers would otherwise fetch
-            # the same object for each metadata lookup and each IPC chunk.
+            if op == "stat":
+                size = child.size
+                if size is None:
+                    size = await directories.size(path, v, p)
+                return {"size": size}
+            offset, length = frame["offset"], frame["length"]
             if (
-                cache is not None
-                and type(v).read_range is Volume.read_range
-                and (op == "read" or type(v).stat is Volume.stat)
+                type(offset) is not int
+                or offset < 0
+                or type(length) is not int
+                or not 0 <= length <= budget.chunk
             ):
-                if op == "stat" and path not in cache:
-                    size = await v._metadata_size(p)
-                    if size is not None:
-                        return {"size": size}
-                if path not in cache:
-                    cache.clear()
-                    cache[path] = await self.download(path)
-                if op == "stat":
-                    return {"size": len(cache[path])}
-                offset = frame["offset"]
-                data = cache[path][offset : offset + frame["length"]]
-            elif op == "stat":
-                return {"size": (await v.stat(p)).size}
+                budget.fail("Volume chunk limit exceeded")
+            if type(v) is MemoryVolume:
+                # Slice immutable source bytes without materializing a fallback copy.
+                data = v._data(p)[offset : offset + length]
+            elif type(v).read_range is Volume.read_range:
+                whole = await directories.whole(path, v, p)
+                data = whole[offset : offset + length]
             else:
-                data = await v.read_range(p, frame["offset"], frame["length"])
+                data = await v.read_range(p, offset, length)
+            if len(data) > length:
+                budget.fail("Oversized volume read")
             return base64.b64encode(data).decode()
         if op == "create":
             return await self.upload(path, b"", exclusive=True)
         if op in ("truncate", "write"):
-            old = await self.download(path)
+            v, p = self.vfs._resolve(path, "read")
+            old = await directories.whole(path, v, p)
             offset = frame.get("offset", frame.get("size"))
             if not 0 <= offset <= VOLUME_MAX_BYTES:
                 raise ValueError("Invalid offset")
             extra = base64.b64decode(frame.get("data", ""))
+            if len(extra) > budget.chunk or offset + len(extra) > budget.fallback:
+                budget.fail("Volume write exceeds whole-file fallback limit")
             return await self.upload(
                 path,
                 old[:offset].ljust(offset, b"\0")
@@ -798,6 +792,7 @@ class SandboxSession:
         cwd,
         stdin,
         deadline,
+        budget,
     ):
         """Keep private workspaces staged. Serve eligible service volumes on demand."""
         if self._pending is not None:
@@ -816,7 +811,7 @@ class SandboxSession:
         backend = self.owner.backend
         self._live = set()
         read_only_live = backend.volume_mode in ("webdav", "projfs")
-        cache = {} if read_only_live else None
+        directories = DirectoryCache(self.vfs, budget)
         trees = {}
         original = {}
         writable = []
@@ -841,7 +836,7 @@ class SandboxSession:
                 if backend.name == "macos" and name in writable:
                     raise NotImplementedError("Writable service volumes require sync")
                 if type(v) is HttpVolume:
-                    self._http[k] = v._view()
+                    self._http[k] = v._view(budget)
                 self._live.add(k)
                 trees[name] = {}
             else:
@@ -851,20 +846,22 @@ class SandboxSession:
                 trees[name] = dict(original[name][0])
         if cwd is not None:
             self.vfs._resolve(cwd, "listdir")
-            await self.listdir(cwd)
+            if "/" + _file(cwd)[0] in self._live:
+                async with budget.io(budget.directory_bytes):
+                    await directories.get(cwd)
+            else:
+                await self.listdir(cwd)
         if entry is not None:
             root, rel = _file(entry)
             if "/" + root in self._live:
                 volume, name = self.vfs._resolve(entry, "read")
                 volume = self._http.get("/" + root, volume)
-                if (
-                    read_only_live
-                    and type(volume).stat is Volume.stat
-                    and type(volume).read_range is Volume.read_range
-                ):
-                    cache[entry] = await self.download(entry)
-                elif (await volume.stat(name)).is_dir:
-                    raise IsADirectoryError(entry)
+                async with budget.io(budget.fallback):
+                    if type(volume).stat is Volume.stat:
+                        if await volume._metadata_size(name) is None:
+                            await directories.whole(entry, volume, name)
+                    elif (await volume.stat(name)).is_dir:
+                        raise IsADirectoryError(entry)
             elif trees[root].get(rel) is None:
                 raise FileNotFoundError(entry)
         handle = await self._start()
@@ -879,11 +876,28 @@ class SandboxSession:
                 return True
             if transfer and frame.get("op") == "workspace":
                 return await transfer.dispatch(frame)
-            return await self._dispatch(frame, scope, cache)
+            if frame.get("op") != "volume":
+                return await self._dispatch(frame, scope, directories)
+            method = frame.get("method")
+            amount = 0
+            if method in ("list", "stat"):
+                amount = budget.directory_bytes
+            elif method == "read":
+                source, _ = self.vfs._resolve(frame["path"], "read")
+                amount = budget.chunk
+                if type(source) is HttpVolume or (
+                    type(source) is not MemoryVolume
+                    and type(source).read_range is Volume.read_range
+                ):
+                    amount = max(amount, budget.fallback)
+            elif method in ("write", "truncate"):
+                amount = budget.fallback
+            async with budget.io(amount):
+                return await self._dispatch(frame, scope, directories)
 
         r = await handle.run(
             {
-                "protocol": 6,
+                "protocol": 7,
                 **({"workspaceCache": self._token} if transfer else {}),
                 "collectOnFailure": self.owner._commit != "success",
                 **({"entry": entry} if entry is not None else {}),
@@ -911,6 +925,8 @@ class SandboxSession:
             },
             dispatch,
         )
+        if budget.error:
+            raise budget.error
         if transfer:
             _dispatch(
                 self.owner._plugins,
@@ -1104,6 +1120,7 @@ class SandboxSession:
                 transfer = limits.transfer_seconds or 120
                 budget = transfer if self._token else timeout + transfer
                 async with asyncio.timeout(budget) as deadline:
+                    volume_budget = Budget(limits)
                     try:
                         return await self._execute(
                             kind,
@@ -1116,8 +1133,10 @@ class SandboxSession:
                             cwd,
                             stdin,
                             deadline,
+                            volume_budget,
                         )
                     finally:
+                        volume_budget.close()
                         self._http.clear()
                         self._chunk = None
 
@@ -1212,7 +1231,7 @@ async def _purge_cache(handle, token):
     async with asyncio.timeout(10):
         await handle.run(
             {
-                "protocol": 6,
+                "protocol": 7,
                 "kind": "bash",
                 "code": "",
                 "timeout": 5,

@@ -25,20 +25,12 @@ pub fn listing(value: &Value, compare: Compare) -> Result<Vec<Entry>> {
     ensure!(items.len() <= 4096, "Too many directory entries");
     let mut entries = Vec::with_capacity(items.len());
     for item in items {
-        let raw = item
-            .as_str()
-            .or_else(|| item["name"].as_str())
-            .context("Invalid entry")?;
-        let name = raw.strip_suffix('/').unwrap_or(raw);
+        let (name, directory, size) = tree::volume_entry(item)?;
         component(name)?;
-        let size = match item.get("size") {
-            None | Some(Value::Null) => 0,
-            Some(n) => n.as_i64().filter(|s| *s >= 0).context("Invalid size")?,
-        };
         entries.push(Entry {
             name: name.to_owned(),
-            directory: raw.ends_with('/'),
-            size,
+            directory,
+            size: size.unwrap_or_default(),
         });
     }
     entries.sort_unstable_by(|a, b| compare(&a.name, &b.name));
@@ -90,11 +82,12 @@ pub fn transfer(
     mut offset: u64,
     mut remaining: u32,
     alignment: u32,
+    chunk: usize,
     mut read: impl FnMut(u64, u32) -> Result<Value>,
     mut write: impl FnMut(u64, &[u8]) -> Result<()>,
 ) -> Result<()> {
     ensure!(
-        alignment.is_power_of_two() && alignment <= CHUNK,
+        chunk > 0 && alignment.is_power_of_two() && alignment <= CHUNK,
         "Invalid alignment"
     );
     ensure!(
@@ -107,9 +100,14 @@ pub fn transfer(
         } else {
             remaining
         };
-        let data = read(offset, len)?;
-        let bytes = STANDARD.decode(data.as_str().context("Invalid read")?)?;
-        ensure!(bytes.len() == len as usize, "Unexpected read length");
+        let mut bytes = Vec::with_capacity(len as usize);
+        while bytes.len() < len as usize {
+            let n = chunk.min(len as usize - bytes.len());
+            let data = read(offset + bytes.len() as u64, n as u32)?;
+            let block = STANDARD.decode(data.as_str().context("Invalid read")?)?;
+            ensure!(block.len() == n, "Unexpected read length");
+            bytes.extend(block);
+        }
         write(offset, &bytes)?;
         offset += u64::from(len);
         remaining -= len;
@@ -132,29 +130,36 @@ mod tests {
         let resolved = resolve(r"DATA\报告.txt", cmp, |parent| {
             visited.push(parent.to_owned());
             Ok(if parent.is_empty() {
-                json!(["Data/"])
+                json!([{"name":"Data","type":"directory"}])
             } else {
-                json!(["报告.TXT"])
+                json!([{"name":"报告.TXT","type":"file"}])
             })
         })
         .unwrap();
         assert_eq!(resolved, ("Data/报告.TXT".into(), false));
         assert_eq!(visited, ["", "Data"]);
-        let entries = listing(&json!([{"name":"b/"},{"name":"A","size":42}]), cmp).unwrap();
+        let entries = listing(
+            &json!([{"name":"b","type":"directory"},{"name":"A","type":"file","size":42}]),
+            cmp,
+        )
+        .unwrap();
         assert_eq!(entries[0].size, 42);
         assert!(entries[1].directory);
         for path in ["..", "x:ads", r"\x", "CON", "a/b", "file.", "x "] {
             assert!(resolve(path, cmp, |_| panic!("invalid component")).is_err());
         }
         for bad in [
-            json!(["X", "x/"]),
-            json!(["a//"]),
+            json!([{"name":"X","type":"file"},{"name":"x","type":"directory"}]),
+            json!([{"name":"a/","type":"file"}]),
             json!(["x/../b"]),
-            json!([{"name":"file","size":-1}]),
+            json!([{"name":"file","type":"file","size":-1}]),
         ] {
             assert!(listing(&bad, cmp).is_err());
         }
-        assert!(resolve(r"file\other", cmp, |_| Ok(json!(["file"]))).is_err());
+        assert!(resolve(r"file\other", cmp, |_| Ok(
+            json!([{"name":"file","type":"file"}])
+        ))
+        .is_err());
     }
 
     #[test]
@@ -164,7 +169,11 @@ mod tests {
             7,
             CHUNK + 10,
             4096,
-            |_, n| Ok(json!(STANDARD.encode(vec![42; n as usize]))),
+            1024,
+            |_, n| {
+                assert!(n <= 1024);
+                Ok(json!(STANDARD.encode(vec![42; n as usize])))
+            },
             |offset, bytes| {
                 assert!(bytes.iter().all(|x| *x == 42));
                 parts.push((offset, bytes.len()));
@@ -174,8 +183,24 @@ mod tests {
         .unwrap();
         assert_eq!(parts, [(7, CHUNK as usize - 7), (u64::from(CHUNK), 17)]);
         for bytes in ["", "YXNk", "?"] {
-            assert!(transfer(0, 2, 1, |_, _| Ok(json!(bytes)), |_, _| panic!("bad data")).is_err());
+            assert!(transfer(
+                0,
+                2,
+                1,
+                8,
+                |_, _| Ok(json!(bytes)),
+                |_, _| panic!("bad data")
+            )
+            .is_err());
         }
-        assert!(transfer(u64::MAX, 2, 1, |_, _| unreachable!(), |_, _| unreachable!()).is_err());
+        assert!(transfer(
+            u64::MAX,
+            2,
+            1,
+            8,
+            |_, _| unreachable!(),
+            |_, _| unreachable!()
+        )
+        .is_err());
     }
 }

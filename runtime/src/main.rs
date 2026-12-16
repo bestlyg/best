@@ -39,7 +39,7 @@ mod winfsp;
 mod workspace;
 
 type Tree = BTreeMap<String, Option<String>>;
-const PROTOCOL: u8 = 6;
+const PROTOCOL: u8 = 7;
 const LIMIT: usize = 32 * 1024 * 1024;
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -291,6 +291,12 @@ impl Frame {
 
 fn execute(frame: Frame, stop: Arc<AtomicBool>) -> Result<Value> {
     frame.validate()?;
+    ensure!(
+        limits::VOLUME_POLICY
+            .set(frame.limits.volume_policy(frame.live.len()))
+            .is_ok(),
+        "Duplicate volume policy"
+    );
     if frame.purge_cache {
         return workspace::purge(frame.workspace_cache.as_deref().context("No cache id")?);
     }

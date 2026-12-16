@@ -9,6 +9,8 @@ pageClass: api-reference toml-detail
 
 应用通过 [Python 的 from_file](../api/python/sandboxconfig) 或 [TypeScript 的 fromFile](../api/typescript/sandboxconfig) 指定配置文件。文件名可自定。顶层的 `runtimes`、`default_permissions` 要写在第一个表声明之前。
 
+实时卷相关参数可对照[缓存与 I/O 限制](../volumes/budgets)中的三种等价配置。
+
 ## 字段
 
 <!-- fields -->
@@ -26,6 +28,17 @@ pageClass: api-reference toml-detail
 | <a class="api-member" id="limits-workspace-bytes" data-path="limits.workspace_bytes" href="#limits-workspace-bytes"><code>limits.workspace_bytes</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 使用后端默认</small> | 1–268435456。每次准备和提交工作区时的文件总字节上限。内联模式最多 32 MiB，增量模式最多 256 MiB。 |
 | <a class="api-member" id="limits-files" data-path="limits.files" href="#limits-files"><code>limits.files</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 使用后端默认</small> | 1–4096。工作区条目数，包括文件和目录。默认最多 4096 项。 |
 | <a class="api-member" id="limits-timeout" data-path="limits.timeout" href="#limits-timeout"><code>limits.timeout</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 使用后端默认</small> | 1–3600。单次执行的最长等待秒数。调用方只能缩短，排队时间不计入。 |
+| <a class="api-member" id="limits-process-cache-bytes" data-path="limits.process_cache_bytes" href="#limits-process-cache-bytes"><code>limits.process_cache_bytes</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 `134217728`</small> | 1–1073741824。SDK 共享缓存预算，单位为字节。并发执行采用活动配置中最小的上限。 |
+| <a class="api-member" id="limits-execution-cache-bytes" data-path="limits.execution_cache_bytes" href="#limits-execution-cache-bytes"><code>limits.execution_cache_bytes</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 `16777216`</small> | 1–1073741824。单次执行所有实时卷共享的目录、版本和文件块缓存预算，单位为字节。 |
+| <a class="api-member" id="limits-runner-cache-bytes" data-path="limits.runner_cache_bytes" href="#limits-runner-cache-bytes"><code>limits.runner_cache_bytes</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 `8388608`</small> | 1–268435456。单次 Runner 的 FUSE 目录缓存总预算，单位为字节。各挂载平分，只读挂载生效。 |
+| <a class="api-member" id="limits-cache-ttl-ms" data-path="limits.cache_ttl_ms" href="#limits-cache-ttl-ms"><code>limits.cache_ttl_ms</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 `2000`</small> | 1–60000。目录项和文件块缓存的最长保留毫秒数。可写卷目录最多保留 250 毫秒。 |
+| <a class="api-member" id="limits-io-concurrency" data-path="limits.io_concurrency" href="#limits-io-concurrency"><code>limits.io_concurrency</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 `8`</small> | 1–128。SDK 同时处理的实时卷 I/O 请求数。并发执行共享上限。 |
+| <a class="api-member" id="limits-io-inflight-bytes" data-path="limits.io_inflight_bytes" href="#limits-io-inflight-bytes"><code>limits.io_inflight_bytes</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 `33554432`</small> | 1–1073741824。SDK 实时卷请求合计可预留的在途数据字节数。按活动配置中的最小上限调度。 |
+| <a class="api-member" id="limits-io-chunk-bytes" data-path="limits.io_chunk_bytes" href="#limits-io-chunk-bytes"><code>limits.io_chunk_bytes</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 `262144`</small> | 1–1048576。文件范围读取和 Runner 实时卷分块的最大字节数。实际按在途预算缩小。 |
+| <a class="api-member" id="limits-volume-fallback-bytes" data-path="limits.volume_fallback_bytes" href="#limits-volume-fallback-bytes"><code>limits.volume_fallback_bytes</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 `8388608`</small> | 1–67108864。实时卷缺少范围读取或源站忽略 Range 时允许整读的最大字节数，同时受在途预算约束。 |
+| <a class="api-member" id="limits-directory-page-entries" data-path="limits.directory_page_entries" href="#limits-directory-page-entries"><code>limits.directory_page_entries</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 `256`</small> | 1–4096。Runner 单次请求返回的最大目录条目数。末页之后结束枚举。 |
+| <a class="api-member" id="limits-volume-operations" data-path="limits.volume_operations" href="#limits-volume-operations"><code>limits.volume_operations</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 `100000`</small> | 1–10000000。单次执行全部实时卷的宿主回调总次数，包括目录分页和分块读取。 |
+| <a class="api-member" id="limits-volume-entries" data-path="limits.volume_entries" href="#limits-volume-entries"><code>limits.volume_entries</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 `100000`</small> | 1–1000000。单次执行从实时卷提供方获取的目录条目总数。缓存命中不重复计数。 |
 | <a class="api-member" id="limits-transfer-seconds" data-path="limits.transfer_seconds" href="#limits-transfer-seconds"><code>limits.transfer_seconds</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 120</small> | 1–3600。工作区传输时限。增量模式下，准备和回收各有一份独立的秒数预算。 |
 | <a class="api-member" id="limits-stderr-bytes" data-path="limits.stderr_bytes" href="#limits-stderr-bytes"><code>limits.stderr_bytes</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 共用输出预算</small> | 1–33554432。单独限制标准错误字节数。设置后 output_bytes 只限制标准输出。 |
 | <a class="api-member" id="limits-output-bytes" data-path="limits.output_bytes" href="#limits-output-bytes"><code>limits.output_bytes</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 使用后端默认</small> | 1–33554432。限制脚本输出与每次 streams 命令回调。默认两路文本合计 1 MiB，文件正文另计。 |
@@ -57,6 +70,17 @@ timeout = 30
 output_bytes = 1048576
 stderr_bytes = 65536
 transfer_seconds = 120
+process_cache_bytes = 134217728
+execution_cache_bytes = 16777216
+runner_cache_bytes = 8388608
+cache_ttl_ms = 2000
+io_concurrency = 8
+io_inflight_bytes = 33554432
+io_chunk_bytes = 262144
+volume_fallback_bytes = 8388608
+directory_page_entries = 256
+volume_operations = 100000
+volume_entries = 100000
 
 [env]
 REPORT_FORMAT = "csv"

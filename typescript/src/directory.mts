@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import {
   Volume,
   type VolumeOptions,
+  type VolumeEntry,
   type VolumeCommitOptions,
   type VolumeReadOptions,
   validateVolumePath,
@@ -45,14 +46,18 @@ export class DirectoryVolume extends Volume {
     }
     return p;
   }
-  async listDir(path: string) {
-    return (await fs.readdir(await this.path(path), { withFileTypes: true }))
-      .map((e) => {
-        if (!e.isDirectory() && !e.isFile())
-          throw Error("Unsupported file type");
-        return e.name + (e.isDirectory() ? "/" : "");
-      })
-      .sort();
+  async listDir(path: string): Promise<VolumeEntry[]> {
+    const dir = await this.path(path);
+    const names = (await fs.readdir(dir)).sort();
+    const entries: VolumeEntry[] = [];
+    for (const name of names) {
+      const info = await fs.lstat(join(dir, name));
+      if (info.isDirectory()) entries.push({ name, type: "directory" });
+      else if (info.isFile())
+        entries.push({ name, type: "file", size: info.size });
+      else throw Error("Unsupported file type");
+    }
+    return entries;
   }
   async read(
     path: string,

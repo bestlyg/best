@@ -7,11 +7,11 @@ pageClass: api-reference api-detail
 
 [Python API](../python)
 
-设置脚本、临时磁盘和工作区的资源上限。
+设置脚本、临时磁盘、工作区和实时卷的资源上限。对照[缓存与 I/O 限制](../../volumes/budgets)和[平台差异](../../concepts/isolation)选择数值。
 
 <!-- api:ResourceLimits -->
 
-类 · `from best_sandbox import ResourceLimits` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/config.py#L121)
+类 · `from best_sandbox import ResourceLimits` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/config.py#L132)
 
 ## 成员与类型
 
@@ -28,6 +28,17 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="resourcelimits-output-bytes" data-path="output_bytes" href="#resourcelimits-output-bytes"><code>output_bytes</code></a><br><code class="api-type">int &#124; None</code><br><small>只读 · 字段 · 默认 `None`</small> | 限制脚本输出，也用于每次 streams 回调的文本校验。默认两路合计 1 MiB，指定 stderrBytes 时只限制标准输出。 |
 | <a class="api-member" id="resourcelimits-stderr-bytes" data-path="stderr_bytes" href="#resourcelimits-stderr-bytes"><code>stderr_bytes</code></a><br><code class="api-type">int &#124; None</code><br><small>只读 · 字段 · 默认 `None`</small> | 标准错误独立字节上限。配置后 outputBytes 单独限制标准输出，省略时两者共用预算。 |
 | <a class="api-member" id="resourcelimits-transfer-seconds" data-path="transfer_seconds" href="#resourcelimits-transfer-seconds"><code>transfer_seconds</code></a><br><code class="api-type">int &#124; None</code><br><small>只读 · 字段 · 默认 `None`</small> | 工作区传输时限，默认 120 秒。增量模式对准备和回收分别计时，脚本独立计时。 |
+| <a class="api-member" id="resourcelimits-process-cache-bytes" data-path="process_cache_bytes" href="#resourcelimits-process-cache-bytes"><code>process_cache_bytes</code></a><br><code class="api-type">int &#124; None</code><br><small>只读 · 字段 · 默认 `None`</small> | SDK 共享缓存预算，单位为字节。并发执行采用活动配置中最小的上限。默认 134217728，取值 1–1073741824。 |
+| <a class="api-member" id="resourcelimits-execution-cache-bytes" data-path="execution_cache_bytes" href="#resourcelimits-execution-cache-bytes"><code>execution_cache_bytes</code></a><br><code class="api-type">int &#124; None</code><br><small>只读 · 字段 · 默认 `None`</small> | 单次执行所有实时卷共享的目录、版本和文件块缓存预算，单位为字节。默认 16777216，取值 1–1073741824。 |
+| <a class="api-member" id="resourcelimits-runner-cache-bytes" data-path="runner_cache_bytes" href="#resourcelimits-runner-cache-bytes"><code>runner_cache_bytes</code></a><br><code class="api-type">int &#124; None</code><br><small>只读 · 字段 · 默认 `None`</small> | 单次 Runner 的 FUSE 目录缓存总预算，单位为字节。各挂载平分，只读挂载生效。默认 8388608，取值 1–268435456。 |
+| <a class="api-member" id="resourcelimits-cache-ttl-ms" data-path="cache_ttl_ms" href="#resourcelimits-cache-ttl-ms"><code>cache_ttl_ms</code></a><br><code class="api-type">int &#124; None</code><br><small>只读 · 字段 · 默认 `None`</small> | 目录项和文件块缓存的最长保留毫秒数。可写卷目录最多保留 250 毫秒。默认 2000，取值 1–60000。 |
+| <a class="api-member" id="resourcelimits-io-concurrency" data-path="io_concurrency" href="#resourcelimits-io-concurrency"><code>io_concurrency</code></a><br><code class="api-type">int &#124; None</code><br><small>只读 · 字段 · 默认 `None`</small> | SDK 同时处理的实时卷 I/O 请求数。并发执行共享上限。默认 8，取值 1–128。 |
+| <a class="api-member" id="resourcelimits-io-inflight-bytes" data-path="io_inflight_bytes" href="#resourcelimits-io-inflight-bytes"><code>io_inflight_bytes</code></a><br><code class="api-type">int &#124; None</code><br><small>只读 · 字段 · 默认 `None`</small> | SDK 实时卷请求合计可预留的在途数据字节数。按活动配置中的最小上限调度。默认 33554432，取值 1–1073741824。 |
+| <a class="api-member" id="resourcelimits-io-chunk-bytes" data-path="io_chunk_bytes" href="#resourcelimits-io-chunk-bytes"><code>io_chunk_bytes</code></a><br><code class="api-type">int &#124; None</code><br><small>只读 · 字段 · 默认 `None`</small> | 文件范围读取和 Runner 实时卷分块的最大字节数。实际按在途预算缩小。默认 262144，取值 1–1048576。 |
+| <a class="api-member" id="resourcelimits-volume-fallback-bytes" data-path="volume_fallback_bytes" href="#resourcelimits-volume-fallback-bytes"><code>volume_fallback_bytes</code></a><br><code class="api-type">int &#124; None</code><br><small>只读 · 字段 · 默认 `None`</small> | 实时卷缺少范围读取或源站忽略 Range 时允许整读的最大字节数，同时受在途预算约束。默认 8388608，取值 1–67108864。 |
+| <a class="api-member" id="resourcelimits-directory-page-entries" data-path="directory_page_entries" href="#resourcelimits-directory-page-entries"><code>directory_page_entries</code></a><br><code class="api-type">int &#124; None</code><br><small>只读 · 字段 · 默认 `None`</small> | Runner 单次请求返回的最大目录条目数。末页之后结束枚举。默认 256，取值 1–4096。 |
+| <a class="api-member" id="resourcelimits-volume-operations" data-path="volume_operations" href="#resourcelimits-volume-operations"><code>volume_operations</code></a><br><code class="api-type">int &#124; None</code><br><small>只读 · 字段 · 默认 `None`</small> | 单次执行全部实时卷的宿主回调总次数，包括目录分页和分块读取。默认 100000，取值 1–10000000。 |
+| <a class="api-member" id="resourcelimits-volume-entries" data-path="volume_entries" href="#resourcelimits-volume-entries"><code>volume_entries</code></a><br><code class="api-type">int &#124; None</code><br><small>只读 · 字段 · 默认 `None`</small> | 单次执行从实时卷提供方获取的目录条目总数。缓存命中不重复计数。默认 100000，取值 1–1000000。 |
 
 ## 定义与源码注释
 
@@ -46,6 +57,17 @@ class ResourceLimits:
     output_bytes: int | None = None
     stderr_bytes: int | None = None
     transfer_seconds: int | None = None
+    process_cache_bytes: int | None = None
+    execution_cache_bytes: int | None = None
+    runner_cache_bytes: int | None = None
+    cache_ttl_ms: int | None = None
+    io_concurrency: int | None = None
+    io_inflight_bytes: int | None = None
+    io_chunk_bytes: int | None = None
+    volume_fallback_bytes: int | None = None
+    directory_page_entries: int | None = None
+    volume_operations: int | None = None
+    volume_entries: int | None = None
 ```
 
 <!-- /api -->

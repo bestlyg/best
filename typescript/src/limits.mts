@@ -12,6 +12,17 @@ export type ResourceLimits = Readonly<{
   outputBytes?: number;
   stderrBytes?: number;
   transferSeconds?: number;
+  processCacheBytes?: number;
+  executionCacheBytes?: number;
+  runnerCacheBytes?: number;
+  cacheTtlMs?: number;
+  ioConcurrency?: number;
+  ioInflightBytes?: number;
+  ioChunkBytes?: number;
+  volumeFallbackBytes?: number;
+  directoryPageEntries?: number;
+  volumeOperations?: number;
+  volumeEntries?: number;
 }>;
 const maximum = {
   cpuSeconds: 3600,
@@ -25,6 +36,17 @@ const maximum = {
   outputBytes: 33554432,
   stderrBytes: 33554432,
   transferSeconds: 3600,
+  processCacheBytes: 1073741824,
+  executionCacheBytes: 1073741824,
+  runnerCacheBytes: 268435456,
+  cacheTtlMs: 60000,
+  ioConcurrency: 128,
+  ioInflightBytes: 1073741824,
+  ioChunkBytes: 1048576,
+  volumeFallbackBytes: 67108864,
+  directoryPageEntries: 4096,
+  volumeOperations: 10000000,
+  volumeEntries: 1000000,
 };
 export function resourceLimits(values: ResourceLimits = {}): ResourceLimits {
   if (!values || typeof values !== "object" || Array.isArray(values))

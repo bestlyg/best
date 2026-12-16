@@ -11,9 +11,9 @@ pageClass: api-reference api-detail
 
 <!-- api:DirectoryVolume -->
 
-类 · `import { DirectoryVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/directory.mts#L16)
+类 · `import { DirectoryVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/directory.mts#L17)
 
-**方法索引**　[`constructor`](#directoryvolume-constructor) · [`stat`](#directoryvolume-stat) · [`readRange`](#directoryvolume-readrange) · [`listDir`](#directoryvolume-listdir) · [`read`](#directoryvolume-read) · [`commit`](#directoryvolume-commit) · [`mkdir`](#directoryvolume-mkdir) · [`rmdir`](#directoryvolume-rmdir) · [`unlink`](#directoryvolume-unlink) · [`rename`](#directoryvolume-rename)
+**方法索引**　[`constructor`](#directoryvolume-constructor) · [`iterDir`](#directoryvolume-iterdir) · [`stat`](#directoryvolume-stat) · [`readRange`](#directoryvolume-readrange) · [`listDir`](#directoryvolume-listdir) · [`read`](#directoryvolume-read) · [`commit`](#directoryvolume-commit) · [`mkdir`](#directoryvolume-mkdir) · [`rmdir`](#directoryvolume-rmdir) · [`unlink`](#directoryvolume-unlink) · [`rename`](#directoryvolume-rename)
 
 ## 成员与类型
 
@@ -29,6 +29,13 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="directoryvolume-constructor" data-path="constructor" href="#directoryvolume-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./directoryvolume.html">DirectoryVolume</a></code><br><small>构造</small> | 将一个宿主目录映射成卷。默认只读。 |
 | <a class="api-member" id="directoryvolume-constructor-root" data-path="constructor.root" href="#directoryvolume-constructor-root"><code>root</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 已存在的私有宿主目录。不能使用文件系统根目录，卷内路径不能经过符号链接。 |
 | <a class="api-member" id="directoryvolume-constructor-opts" data-path="constructor.opts" href="#directoryvolume-constructor-opts"><code>opts</code></a><br><code class="api-type"><a href="./volumeoptions.html">VolumeOptions</a></code><br><small>参数 · 可选 · 默认 `{}`</small> | 可通过 capabilities 指定允许的卷操作。省略时只允许读与列目录。 |
+
+## `iterDir`
+
+| [`DirectoryVolume`](#directoryvolume) · `iterDir` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="directoryvolume-iterdir" data-path="iterDir" href="#directoryvolume-iterdir"><code>iterDir()</code></a><br><code class="api-type">AsyncIterable&lt;<a href="./volumeentry.html">VolumeEntry</a>&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 按顺序产出直接子项。默认遍历完整列表，支持分页的数据源可覆盖此方法逐页获取。 |
+| <a class="api-member" id="directoryvolume-iterdir-path" data-path="iterDir.path" href="#directoryvolume-iterdir-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内目录，空字符串表示卷根目录。 |
 
 ## `stat`
 
@@ -50,7 +57,7 @@ pageClass: api-reference api-detail
 
 | [`DirectoryVolume`](#directoryvolume) · `listDir` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="directoryvolume-listdir" data-path="listDir" href="#directoryvolume-listdir"><code>listDir()</code></a><br><code class="api-type">Promise&lt;string&#91;&#93;&gt;</code><br><small>方法返回</small> | 返回直接子项名称。目录名以 / 结尾，子项名称不携带父目录路径。 |
+| <a class="api-member" id="directoryvolume-listdir" data-path="listDir" href="#directoryvolume-listdir"><code>listDir()</code></a><br><code class="api-type">Promise&lt;<a href="./volumeentry.html">VolumeEntry</a>&#91;&#93;&gt;</code><br><small>方法返回</small> | 返回直接子项，目录用 type 标识，名称不含父路径和斜线。 |
 | <a class="api-member" id="directoryvolume-listdir-path" data-path="listDir.path" href="#directoryvolume-listdir-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内目录，空字符串表示卷根目录。 |
 
 ## `read`
@@ -106,7 +113,7 @@ pageClass: api-reference api-detail
 export declare class DirectoryVolume extends Volume {
   readonly root: string;
   constructor(root: string, opts?: VolumeOptions);
-  listDir(path: string): Promise<string[]>;
+  listDir(path: string): Promise<VolumeEntry[]>;
   read(
     path: string,
     { maxBytes }?: VolumeReadOptions,

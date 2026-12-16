@@ -35,6 +35,7 @@ impl Mount {
             .arg("--mount")
             .arg(path)
             .arg(if writable { "rw" } else { "ro" })
+            .arg(serde_json::to_string(&crate::limits::volume())?)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()?;
@@ -105,6 +106,11 @@ impl Drop for Mount {
 pub fn serve() -> Result<()> {
     let path = env::args().nth(2).context("Missing mount")?;
     let mode = env::args().nth(3).context("Missing mount mode")?;
+    let policy = serde_json::from_str(&env::args().nth(4).context("Missing volume policy")?)?;
+    ensure!(
+        crate::limits::VOLUME_POLICY.set(policy).is_ok(),
+        "Duplicate volume policy"
+    );
     let name = Path::new(&path)
         .file_name()
         .and_then(|s| s.to_str())

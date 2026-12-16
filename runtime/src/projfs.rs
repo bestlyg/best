@@ -165,6 +165,20 @@ impl Provider {
         ensure!(reply.get("value").is_some(), "Volume request refused");
         Ok(reply["value"].take())
     }
+    fn list(&self, path: &str, details: bool) -> Result<Value> {
+        let mut items = Vec::new();
+        ipc::pages(
+            0,
+            |offset| self.call("list", path, json!({"offset":offset, "details":details})),
+            |_, item| {
+                ensure!(items.len() < 4096, "Too many directory entries");
+                items.push(item.clone());
+                Ok(true)
+            },
+        )?;
+        Ok(Value::Array(items))
+    }
+
     fn resolve(&self, data: &Data) -> Result<(String, bool)> {
         // ProjFS owns this nul-terminated UTF-16 path for the callback.
         let path = unsafe {
@@ -177,9 +191,7 @@ impl Provider {
             }
             String::from_utf16(std::slice::from_raw_parts(p, len))?
         };
-        projection::resolve(&path, compare, |parent| {
-            self.call("list", parent, json!({}))
-        })
+        projection::resolve(&path, compare, |parent| self.list(parent, false))
     }
 }
 
@@ -237,7 +249,7 @@ unsafe extern "system" fn enumerate(
         if scan.is_none() || data.Flags & PRJ_CB_DATA_FLAG_ENUM_RESTART_SCAN != 0 {
             let (path, directory) = provider.resolve(data)?;
             ensure!(directory, "Not a directory");
-            let reply = provider.call("list", &path, json!({"details":true}))?;
+            let reply = provider.list(&path, true)?;
             let mut entries = projection::listing(&reply, compare)?;
             if !pattern.is_null() {
                 entries.retain(|e| (api().matches)(wide(&e.name).as_ptr(), pattern) != 0);
@@ -315,6 +327,7 @@ unsafe extern "system" fn hydrate(data: *const Data, offset: u64, len: u32) -> H
             offset,
             len,
             instance.WriteAlignment,
+            crate::limits::volume().chunk,
             |position, length| {
                 provider.call("read", &path, json!({"offset":position,"length":length}))
             },

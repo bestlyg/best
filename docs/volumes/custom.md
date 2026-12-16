@@ -14,13 +14,13 @@
 
 ::: code-group
 ```python [Python]
-from best_sandbox import Volume
+from best_sandbox import Volume, VolumeEntry
 
 class PlanVolume(Volume):
     async def listdir(self, path):
         if path:
             raise FileNotFoundError(path)
-        return ["plan.txt"]
+        return [VolumeEntry("plan.txt", "file", size=2)]
 
     async def read(self, path, *, max_bytes):
         if path != "plan.txt":
@@ -35,12 +35,12 @@ async with box.spawn(mounts=mounts) as s:
     print(await s.read_file("/planning/plan.txt"))
 ```
 ```ts [TypeScript]
-import { Volume, VolumeFileNotFoundError, type VolumeReadOptions } from "best-sandbox"
+import { Volume, VolumeFileNotFoundError, type VolumeEntry, type VolumeReadOptions } from "best-sandbox"
 
 class PlanVolume extends Volume {
-  async listDir(path: string) {
+  async listDir(path: string): Promise<VolumeEntry[]> {
     if (path) throw new VolumeFileNotFoundError(path)
-    return ["plan.txt"]
+    return [{ name: "plan.txt", type: "file", size: 2 }]
   }
   async read(path: string, { maxBytes }: VolumeReadOptions) {
     if (path !== "plan.txt") throw new VolumeFileNotFoundError(path)
@@ -59,7 +59,13 @@ try {
 
 ## 处理路径和缺失文件
 
-卷收到相对路径，根目录是空字符串。`listdir` / `listDir` 每次只返回一层目录，目录名带尾斜线。不存在的文件用 `FileNotFoundError` 或 `VolumeFileNotFoundError`，访问拒绝应单独抛错。把访问拒绝当作缺失可能使上层误判为新建操作。
+卷收到相对路径，根目录是空字符串。`listdir` / `listDir` 每次只返回一层目录，每项用 `VolumeEntry` 表示。`name` 不带斜线，`type` 取 `directory` 或 `file`。文件大小未知时省略 `size`，空文件才填 0。不存在的文件用 `FileNotFoundError` 或 `VolumeFileNotFoundError`，访问拒绝应单独抛错。把访问拒绝当作缺失可能使上层误判为新建操作。
+
+## 给大目录提供迭代接口
+
+实现 Python 的 `async def iterdir(self, path)` 或 TypeScript 的 `async *iterDir(path: string)`，循环获取数据源的下一页，逐个 `yield` 对应的目录项。保留返回完整数组的 `listdir` 或 `listDir`，方便宿主直接调用。每页都要遵守当前授权，名称不可跨页重复。
+
+SDK 会在迭代过程中计数和检查大小，形成有界的目录快照，再按 Runner 请求分页。已有大小直接放进条目里。若大小未知，提供轻量的 `stat`，避免每次查属性都下载正文。大文件实现范围读取，整读实现应在分配缓冲区前检查 `max_bytes` 或 `maxBytes`。详见[缓存与 I/O 限制](./budgets)。
 
 ## 支持带版本的更新
 

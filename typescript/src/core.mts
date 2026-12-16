@@ -13,6 +13,8 @@ import {
   preparePlugins,
 } from "./plugins.mjs";
 import { type ResourceLimits, resourceLimits } from "./limits.mjs";
+import { Budget } from "./budget.mjs";
+import { DirectoryCache } from "./metadata.mjs";
 import { Transfer } from "./workspace.mjs";
 import { checkOptions } from "./options.mjs";
 import { environment } from "./environment.mjs";
@@ -42,6 +44,7 @@ import {
   MemoryVolume,
   VolumeFileNotFoundError,
   type VolumeMounts,
+  type VolumeEntry,
   Volume,
   VolumeCapabilities,
 } from "./volumes.mjs";
@@ -392,7 +395,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
   private async dispatch(
     f: Record<string, any>,
     scope: SessionScope,
-    cache?: Map<string, Uint8Array>,
+    directories: DirectoryCache,
   ): Promise<unknown> {
     if (f.op === "commandChunk") {
       if (!this.chunk || f.offset !== this.chunk.offset)
@@ -417,6 +420,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
         if (buf.length > 2 << 20) throw Error("File exceeds limit");
         file = new TextDecoder("utf-8", { fatal: true }).decode(buf);
       }
+      directories.clear();
       const r = await command.dispatch(scope, f.args, file);
       // The Runner splits the reassembled bytes at field boundaries before decoding UTF-8.
       const parts = [Buffer.from(r.stdout), Buffer.from(r.stderr)];
@@ -438,67 +442,58 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
     const path = (f.path as string).replace(/\/$/, ""),
       op = f.method;
     if (!this.live.has(parts(path)[0])) throw Error("Volume unavailable");
+    const { budget } = directories;
     switch (op) {
-      case "list": {
-        const names = await this.listDir(path);
-        if (!cache || !f.details) return names;
-        const detail = async (name: string) => {
-          if (name.endsWith("/")) return { name };
-          const [v, p] = this.vfs.resolve(path + "/" + name, "read");
-          // HEAD is optional. An unavailable size must not hide other entries.
-          return { name, size: await v.metadataSize(p).catch(() => undefined) };
-        };
-        const entries = [];
-        for (let i = 0; i < names.length; i += 8) {
-          entries.push(
-            ...(await Promise.all(names.slice(i, i + 8).map(detail))),
-          );
-        }
-        return entries;
-      }
+      case "list":
+        return directories.page(
+          path,
+          f.offset ?? 0,
+          !!f.details,
+          this.http.get(parts(path)[0]),
+        );
       case "stat":
       case "read": {
+        let child: VolumeEntry | undefined;
         if (op === "stat") {
           const i = path.lastIndexOf("/");
-          const names = await this.listDir(path.slice(0, i)),
-            name = path.slice(i + 1);
-          if (names.includes(name + "/")) return { dir: true };
-          if (cache && !names.includes(name))
-            throw new VolumeFileNotFoundError(path);
+          const { index } = await directories.get(path.slice(0, i));
+          child = index.get(path.slice(i + 1));
+          if (!child) throw new VolumeFileNotFoundError(path);
+          if (child.type === "directory") return { dir: true };
         }
-        const [volume, p] = this.vfs.resolve(path, "read"),
-          v = this.http.get(parts(path)[0]) ?? volume;
-        // Share one bounded whole-file download across stat and chunked reads.
+        const [volume, p] = this.vfs.resolve(path, "read");
+        const v = this.http.get(parts(path)[0]) ?? volume;
+        if (op === "stat") {
+          const size = child?.size ?? (await directories.size(path, v, p));
+          return { size };
+        }
+        const { offset, length } = f;
         if (
-          cache &&
-          v.readRange === Volume.prototype.readRange &&
-          (op === "read" || v.stat === Volume.prototype.stat)
-        ) {
-          let data = cache.get(path);
-          if (op === "stat" && !data) {
-            const size = await v.metadataSize(p).catch(() => undefined);
-            if (size !== undefined) return { size };
-          }
-          if (!data) {
-            cache.clear();
-            data = await this.download(path);
-            cache.set(path, data);
-          }
-          if (op === "stat") return { size: data.length };
-          return Buffer.from(
-            data.subarray(f.offset, f.offset + f.length),
-          ).toString("base64");
-        }
-        if (op === "stat") return { size: (await v.stat(p)).size };
-        return Buffer.from(await v.readRange(p, f.offset, f.length)).toString(
-          "base64",
-        );
+          !Number.isSafeInteger(offset) ||
+          offset < 0 ||
+          !Number.isSafeInteger(length) ||
+          length < 0 ||
+          length > budget.chunk
+        )
+          budget.fail("Volume chunk limit exceeded");
+        const data =
+          Object.getPrototypeOf(v) === MemoryVolume.prototype
+            ? (v as MemoryVolume).slice(p, offset, length)
+            : v.readRange === Volume.prototype.readRange
+              ? (await directories.whole(path, v, p)).subarray(
+                  offset,
+                  offset + length,
+                )
+              : await v.readRange(p, offset, length);
+        if (data.byteLength > length) budget.fail("Oversized volume read");
+        return Buffer.from(data).toString("base64");
       }
       case "create":
         return this.upload(path, new Uint8Array(), { exclusive: true });
       case "write":
       case "truncate": {
-        const old = await this.download(path);
+        const [volume, p] = this.vfs.resolve(path, "read");
+        const old = await directories.whole(path, volume, p);
         const offset = f.offset ?? f.size;
         if (
           !Number.isSafeInteger(offset) ||
@@ -507,6 +502,11 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
         )
           throw Error("Invalid offset");
         const extra = Buffer.from(f.data ?? "", "base64");
+        if (
+          extra.length > budget.chunk ||
+          offset + extra.length > budget.fallback
+        )
+          budget.fail("Volume write exceeds whole-file fallback limit");
         const buf = Buffer.alloc(
           op === "write" ? Math.max(old.length, offset + extra.length) : offset,
         );
@@ -566,6 +566,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
     signal: AbortSignal,
     args: Pick<SandboxRunOptions, "argv" | "cwd" | "stdin">,
     reset: (seconds: number) => void,
+    budget: Budget,
     entry?: string,
   ) {
     if (this.pending) throw Error("Commit or discard pending changes first");
@@ -588,7 +589,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
     const readOnlyLive =
       this.backend.volumeMode === "webdav" ||
       this.backend.volumeMode === "projfs";
-    const cache = readOnlyLive ? new Map<string, Uint8Array>() : undefined;
+    const directories = new DirectoryCache(this.vfs, budget);
     for (const [root, v] of Object.entries(this.volumes)) {
       const name = root.slice(1);
       if (v.capabilities.writable && !this.scope.permissions.denies(root, true))
@@ -606,7 +607,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
         if (this.backend.name === "macos" && writable.includes(name))
           throw Error("Writable service volumes require sync");
         if (v.constructor === HttpVolume)
-          this.http.set(root, (v as HttpVolume).view());
+          this.http.set(root, (v as HttpVolume).view(budget, root));
         this.live.add(root);
         trees[name] = {};
       } else {
@@ -621,20 +622,23 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
     signal.throwIfAborted();
     if (args.cwd !== undefined) {
       this.vfs.resolve(args.cwd, "listDir");
-      await this.listDir(args.cwd);
+      const cwd = args.cwd;
+      if (this.live.has(parts(cwd)[0]))
+        await budget.io(budget.directoryBytes, () => directories.get(cwd));
+      else await this.listDir(cwd);
     }
     if (entry !== undefined) {
       const [root, rel] = parts(entry);
       if (this.live.has(root)) {
         const [volume, p] = this.vfs.resolve(entry, "read"),
           v = this.http.get(root) ?? volume;
-        if (
-          cache &&
-          v.stat === Volume.prototype.stat &&
-          v.readRange === Volume.prototype.readRange
-        )
-          cache.set(entry, await this.download(entry));
-        else if ((await v.stat(p)).isDir) throw Error("Expected a script file");
+        await budget.io(budget.fallback, async () => {
+          if (v.stat === Volume.prototype.stat) {
+            if ((await v.metadataSize(p)) === undefined)
+              await directories.whole(entry, v, p);
+          } else if ((await v.stat(p)).isDir)
+            throw Error("Expected a script file");
+        });
       } else if (snapshots.get(root.slice(1))?.tree[rel] == null)
         throw new VolumeFileNotFoundError(entry);
     }
@@ -646,7 +650,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
       ...result
     } = await h.run(
       {
-        protocol: 6,
+        protocol: 7,
         ...args,
         ...(this.token ? { workspaceCache: this.token } : {}),
         collectOnFailure: this.workspaceCommit !== "success",
@@ -685,13 +689,28 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
           );
           return true;
         }
-        return transfer && f.op === "workspace"
-          ? transfer.dispatch(f)
-          : this.dispatch(f, scope, cache);
+        if (transfer && f.op === "workspace") return transfer.dispatch(f);
+        if (f.op !== "volume") return this.dispatch(f, scope, directories);
+        let amount = 0;
+        if (f.method === "list" || f.method === "stat")
+          amount = budget.directoryBytes;
+        else if (f.method === "read") {
+          const [source] = this.vfs.resolve(f.path as string, "read");
+          amount = budget.chunk;
+          if (
+            source instanceof HttpVolume ||
+            (Object.getPrototypeOf(source) !== MemoryVolume.prototype &&
+              source.readRange === Volume.prototype.readRange)
+          )
+            amount = Math.max(amount, budget.fallback);
+        } else if (f.method === "write" || f.method === "truncate")
+          amount = budget.fallback;
+        return budget.io(amount, () => this.dispatch(f, scope, directories));
       },
       signal,
     );
     signal.throwIfAborted();
+    if (budget.error) throw budget.error;
     if (transfer)
       this.emit({
         ...this.eventBase,
@@ -859,8 +878,10 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
         deadline,
         ...(opts.signal ? [opts.signal] : []),
       ]);
+      let volumeBudget: Budget | undefined;
       try {
         signal.throwIfAborted();
+        volumeBudget = new Budget(this.scope.limits);
         this.states.set(callId, "running");
         const r = await this.execute(
           kind,
@@ -871,6 +892,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
           signal,
           args,
           reset,
+          volumeBudget,
           entry,
         );
         status = r.timedOut ? "timed_out" : r.exitCode ? "failed" : "succeeded";
@@ -882,6 +904,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
         throw e;
       } finally {
         clearTimeout(timer!);
+        volumeBudget?.close();
         this.http.clear();
         this.chunk = undefined;
         this.states.set(callId, status);
@@ -930,7 +953,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
         if (this.token && this.handle)
           await this.handle.run(
             {
-              protocol: 6,
+              protocol: 7,
               kind: "bash",
               code: "",
               timeout: 5,

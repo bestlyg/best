@@ -142,6 +142,12 @@ pnpm --dir examples/probe-ts start ../../contracts/projfs.toml
 
 Linux 来宾测试替换 SSH 和 AgentENV 的传输命令。测试将本机编译的 Runner 加入来宾 PATH，再由它启动 Bubblewrap，执行 Bash、Python 或 TypeScript。测试验证工作区写回、新会话隔离和上传临时文件清理。AgentENV 测试让首次就绪检查返回失败，随后检查上传与执行次数。单元测试另行覆盖等候就绪期间的取消和实例删除。这组模拟测试无法验证远程登录、服务配额和 VM 调度。
 
+## 目录遍历与实时卷限额
+
+`uv run --locked pytest -q python/tests/test_volume_metadata.py python/tests/test_resources.py` 和 `node --test typescript/test/volume-metadata.test.mjs typescript/test/resources.test.mjs` 覆盖配置传递、目录分页、缓存淘汰、条件读取和多个会话的共享限制。先执行 `pnpm run build` 更新本地 Runner 和 Node SDK。
+
+在已配置 FUSE 的 macOS 或 Linux 上执行 `BEST_TEST_FUSE=1 uv run --locked pytest -q python/tests/test_volume_metadata.py -k real_glob`。真实挂载测试使用每页 2 项的配置，逐项核对 `ls -d */*/` 和 `find . -maxdepth 2` 的结果。每条命令应只向提供方列举根目录和 3 个子目录。操作系统回调次数可能不同。
+
 ## 在指定后端运行
 
 编辑独立的 TOML 文件，参考[配置示例](./configuration)。探针使用调用方指定的真实计算环境。云端调用会产生资源费用，请先确认模板和配额。

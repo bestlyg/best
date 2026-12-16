@@ -7,13 +7,13 @@ pageClass: api-reference api-detail
 
 [Python API](../python) · [卷与文件](../python#卷与文件) · [TypeScript 的 `Volume`](../typescript/volume)
 
-[自定义卷](../../volumes/custom)实现相对路径的列举与字节读取。根目录用空字符串表示，子目录名称带尾斜线。默认元数据和范围读取会先读完整文件。写操作默认拒绝，开放写入时同时实现版本校验与对应的能力标记。
+[自定义卷](../../volumes/custom)实现相对路径的列举与字节读取。根目录用空字符串表示，用 [`VolumeEntry`](./volumeentry) 的 `type` 区分目录和文件。默认元数据和范围读取会先读完整文件。写操作默认拒绝，开放写入时同时实现版本校验与对应的能力标记。
 
 <!-- api:Volume -->
 
-类 · `from best_sandbox import Volume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/volumes.py#L81)
+类 · `from best_sandbox import Volume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/volumes.py#L110)
 
-**方法索引**　[`listdir`](#volume-listdir) · [`read`](#volume-read) · [`stat`](#volume-stat) · [`read_range`](#volume-read-range) · [`commit`](#volume-commit) · [`unlink`](#volume-unlink) · [`rename`](#volume-rename) · [`mkdir`](#volume-mkdir) · [`rmdir`](#volume-rmdir)
+**方法索引**　[`listdir`](#volume-listdir) · [`iterdir`](#volume-iterdir) · [`read`](#volume-read) · [`stat`](#volume-stat) · [`read_range`](#volume-read-range) · [`commit`](#volume-commit) · [`unlink`](#volume-unlink) · [`rename`](#volume-rename) · [`mkdir`](#volume-mkdir) · [`rmdir`](#volume-rmdir)
 
 ## 成员与类型
 
@@ -25,8 +25,15 @@ pageClass: api-reference api-detail
 
 | [`Volume`](#volume) · `listdir` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="volume-listdir" data-path="listdir" href="#volume-listdir"><code>listdir()</code></a><br><code class="api-type">list&#91;str&#93;</code><br><small>async · 方法返回</small> | 返回直接子项名称。目录名以 / 结尾，子项名称不携带父目录路径。 |
+| <a class="api-member" id="volume-listdir" data-path="listdir" href="#volume-listdir"><code>listdir()</code></a><br><code class="api-type">list&#91;<a href="./volumeentry.html">VolumeEntry</a>&#93;</code><br><small>async · 方法返回</small> | 返回直接子项，目录用 type 标识，名称不含父路径和斜线。 |
 | <a class="api-member" id="volume-listdir-path" data-path="listdir.path" href="#volume-listdir-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 卷内目录，空字符串表示卷根目录。 |
+
+## `iterdir`
+
+| [`Volume`](#volume) · `iterdir` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="volume-iterdir" data-path="iterdir" href="#volume-iterdir"><code>iterdir()</code></a><br><code class="api-type">AsyncIterator&#91;<a href="./volumeentry.html">VolumeEntry</a>&#93;</code><br><small>async · 方法返回</small> | 按顺序产出直接子项。默认遍历完整列表，支持分页的数据源可覆盖此方法逐页获取。 |
+| <a class="api-member" id="volume-iterdir-path" data-path="iterdir.path" href="#volume-iterdir-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 卷内目录，空字符串表示卷根目录。 |
 
 ## `read`
 
@@ -94,11 +101,15 @@ pageClass: api-reference api-detail
 
 ```python
 class Volume(ABC):
-    """Host-side file provider. Paths are relative, the root is empty and directory entries end in a slash."""
+    """Host-side file provider. Paths are relative. List the root with an empty string."""
     capabilities = VolumeCapabilities()
 
     @abstractmethod
-    async def listdir(self, path: str) -> list[str]: ...
+    async def listdir(self, path: str) -> list[VolumeEntry]: ...
+
+    async def iterdir(self, path: str) -> AsyncIterator[VolumeEntry]:
+        """Stream children to the VFS. Paged providers can override this method."""
+        ...
 
     @abstractmethod
     async def read(self, path: str, *, max_bytes: int = VOLUME_MAX_BYTES) -> bytes: ...

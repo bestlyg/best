@@ -11,9 +11,9 @@ pageClass: api-reference api-detail
 
 <!-- api:HttpVolume -->
 
-类 · `from best_sandbox import HttpVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/volumes.py#L319)
+类 · `from best_sandbox import HttpVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/volumes.py#L380)
 
-**方法索引**　[`__init__`](#httpvolume-init) · [`commit`](#httpvolume-commit) · [`unlink`](#httpvolume-unlink) · [`rename`](#httpvolume-rename) · [`mkdir`](#httpvolume-mkdir) · [`rmdir`](#httpvolume-rmdir) · [`listdir`](#httpvolume-listdir) · [`stat`](#httpvolume-stat) · [`read`](#httpvolume-read) · [`read_range`](#httpvolume-read-range)
+**方法索引**　[`__init__`](#httpvolume-init) · [`commit`](#httpvolume-commit) · [`unlink`](#httpvolume-unlink) · [`rename`](#httpvolume-rename) · [`mkdir`](#httpvolume-mkdir) · [`rmdir`](#httpvolume-rmdir) · [`listdir`](#httpvolume-listdir) · [`iterdir`](#httpvolume-iterdir) · [`stat`](#httpvolume-stat) · [`read`](#httpvolume-read) · [`read_range`](#httpvolume-read-range)
 
 ## 成员与类型
 
@@ -71,8 +71,15 @@ pageClass: api-reference api-detail
 
 | [`HttpVolume`](#httpvolume) · `listdir` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="httpvolume-listdir" data-path="listdir" href="#httpvolume-listdir"><code>listdir()</code></a><br><code class="api-type">list&#91;str&#93;</code><br><small>async · 方法返回 · 调用约定</small> | 返回直接子项名称。目录名以 / 结尾，子项名称不携带父目录路径。 |
-| <a class="api-member" id="httpvolume-listdir-path" data-path="listdir.path" href="#httpvolume-listdir-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 调用约定</small> | 卷内目录，空字符串表示卷根目录。 |
+| <a class="api-member" id="httpvolume-listdir" data-path="listdir" href="#httpvolume-listdir"><code>listdir()</code></a><br><code class="api-type">list&#91;<a href="./volumeentry.html">VolumeEntry</a>&#93;</code><br><small>async · 方法返回</small> | 返回直接子项，目录用 type 标识，名称不含父路径和斜线。 |
+| <a class="api-member" id="httpvolume-listdir-path" data-path="listdir.path" href="#httpvolume-listdir-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 卷内目录，空字符串表示卷根目录。 |
+
+## `iterdir`
+
+| [`HttpVolume`](#httpvolume) · `iterdir` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="httpvolume-iterdir" data-path="iterdir" href="#httpvolume-iterdir"><code>iterdir()</code></a><br><code class="api-type">AsyncIterator&#91;<a href="./volumeentry.html">VolumeEntry</a>&#93;</code><br><small>async · 方法返回</small> | 按顺序产出直接子项。默认遍历完整列表，支持分页的数据源可覆盖此方法逐页获取。 |
+| <a class="api-member" id="httpvolume-iterdir-path" data-path="iterdir.path" href="#httpvolume-iterdir-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 卷内目录，空字符串表示卷根目录。 |
 
 ## `stat`
 
@@ -107,7 +114,9 @@ class HttpVolume(Volume):
         self, files: Mapping[str, str], *, headers: Mapping[str, str] | None = None
     ): ...
 
-    async def listdir(self, path): ...
+    async def listdir(self, path: str) -> list[VolumeEntry]: ...
+
+    async def iterdir(self, path: str) -> AsyncIterator[VolumeEntry]: ...
 
     async def stat(self, path: str) -> VolumeFileStat: ...
 

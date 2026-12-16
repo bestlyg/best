@@ -41,7 +41,11 @@ test("incremental workspace sends only changed file bodies", async (t) => {
   await s.bash(
     'cd "$BEST_SANDBOX_WORKSPACE"; rm one log; mkdir log; echo hello > log/sub; : > empty',
   );
-  assert.deepEqual(await s.listDir("/workspace"), ["empty", "log/", "two"]);
+  assert.deepEqual(await s.listDir("/workspace"), [
+    { name: "empty", type: "file", size: 0 },
+    { name: "log", type: "directory" },
+    { name: "two", type: "file", size: 24 * m },
+  ]);
   await s.bash('cd "$BEST_SANDBOX_WORKSPACE"; rm -r log; echo hello > log');
   assert.equal(await s.readFile("/workspace/log"), "hello\n");
   assert.deepEqual(counts.at(-1), [0, 6]);

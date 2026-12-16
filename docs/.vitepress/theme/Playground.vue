@@ -67,8 +67,11 @@ async function select(name: string) {
   selected.value = name;
   body.value = await read(name);
 }
+async function fileNames() {
+  return (await workspace().listDir("")).map((entry) => entry.name);
+}
 async function refresh() {
-  files.value = await workspace().listDir("");
+  files.value = await fileNames();
   if (!files.value.includes(selected.value)) selected.value = files.value[0];
   await select(selected.value);
 }
@@ -92,7 +95,7 @@ async function save(name: string, content: string) {
     trace.value.push("policy.deny  " + path);
     throw Error("写入被当前只读策略拒绝");
   }
-  const exists = (await v.listDir("")).includes(name);
+  const exists = (await fileNames()).includes(name);
   const version = exists ? (await v.stat(name)).version! : null;
   const next = await v.commit(name, new TextEncoder().encode(content), {
     version,
@@ -114,7 +117,7 @@ async function run() {
       log("❯ " + cmd);
       const m = cmd.match(/^(cat|sum) ([\w.-]+)(?:\s*>\s*([\w.-]+))?$/);
       const echo = cmd.match(/^echo (.*) > ([\w.-]+)$/);
-      if (cmd === "ls") log((await workspace().listDir("")).join("  "));
+      if (cmd === "ls") log((await fileNames()).join("  "));
       else if (echo) await save(echo[2], echo[1] + "\n");
       else if (m) {
         const src = await read(m[2]);

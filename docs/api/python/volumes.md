@@ -20,6 +20,7 @@ pageClass: api-reference api-detail
 - [VolumeMounts](./volumemounts)
 - [Volume](./volume)
 - [VolumeCapabilities](./volumecapabilities)
+- [VolumeEntry](./volumeentry)
 - [VolumeFileStat](./volumefilestat)
 - [MemoryVolume](./memoryvolume)
 - [DirectoryVolume](./directoryvolume)

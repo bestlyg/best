@@ -17,7 +17,7 @@ pageClass: api-reference api-detail
 
 | [`RunnerFrame`](#runnerframe) · 成员与类型 | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="runnerframe-protocol" data-path="protocol" href="#runnerframe-protocol"><code>protocol</code></a><br><code class="api-type">6</code><br><small>字段 · 必填</small> | SDK 和 Runner 使用的协议版本，固定为 6。 |
+| <a class="api-member" id="runnerframe-protocol" data-path="protocol" href="#runnerframe-protocol"><code>protocol</code></a><br><code class="api-type">7</code><br><small>字段 · 必填</small> | SDK 和 Runner 使用的协议版本，固定为 7。 |
 | <a class="api-member" id="runnerframe-limits" data-path="limits" href="#runnerframe-limits"><code>limits</code></a><br><code class="api-type"><a href="./resourcelimits.html">ResourceLimits</a></code><br><small>字段 · 可选</small> | 当前沙箱的资源上限，由执行端实施。 |
 | <a class="api-member" id="runnerframe-workspacecache" data-path="workspaceCache" href="#runnerframe-workspacecache"><code>workspaceCache</code></a><br><code class="api-type">string</code><br><small>字段 · 可选</small> | 每次打开会话生成的独立缓存标识。指定时工作区树使用字节数和 SHA-256 摘要。 |
 | <a class="api-member" id="runnerframe-collectonfailure" data-path="collectOnFailure" href="#runnerframe-collectonfailure"><code>collectOnFailure</code></a><br><code class="api-type">boolean</code><br><small>字段 · 可选</small> | 收到完整非零退出结果时仍收集文件。输出超限与传输异常除外。 |
@@ -43,7 +43,7 @@ pageClass: api-reference api-detail
 ```ts
 /** A single Runner protocol for inline source and mounted scripts. */
 export type RunnerFrame = {
-  protocol: 6;
+  protocol: 7;
   limits?: ResourceLimits;
   workspaceCache?: string;
   collectOnFailure?: boolean;

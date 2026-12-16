@@ -52,7 +52,7 @@ async def main():
                 assert instance and (await s.bash("job_label")).stdout == "one"
         async with box.spawn(session_id="second", execution_id="two") as s:
             assert s.instance_id is None
-            assert "x" not in await s.listdir("/workspace")
+            assert all(e.name != "x" for e in await s.listdir("/workspace"))
             if args.reuse:
                 # Check the guest view and the new callback scope on the same VM.
                 result = await s.bash("test ! -e workspace/x && job_label")

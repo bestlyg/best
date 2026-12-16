@@ -23,7 +23,6 @@ use std::{
     time::{Duration, Instant, SystemTime},
 };
 
-const CHUNK: usize = 256 * 1024;
 const SEGMENT: &AsciiSet = &NON_ALPHANUMERIC
     .remove(b'-')
     .remove(b'.')
@@ -201,20 +200,21 @@ impl Server {
         body += &self.prop(path, size.is_none(), size);
         if list && size.is_none() {
             // Directory enumeration must never fetch the contents of every child.
-            let children = self.call("list", path, json!({"details":true}))?;
-            for entry in children.as_array().context("Invalid list")? {
-                let name = entry["name"].as_str().context("Invalid child")?;
-                let child = name.strip_suffix('/').unwrap_or(name);
-                ensure!(!child.contains('/'), "Invalid child");
-                tree::relative(child)?;
-                let rel = if path.is_empty() {
-                    child.to_owned()
-                } else {
-                    format!("{path}/{child}")
-                };
-                body += &self.prop(&rel, name.ends_with('/'), entry["size"].as_u64());
-                ensure!(body.len() <= crate::LIMIT, "Oversized directory");
-            }
+            ipc::pages(
+                0,
+                |offset| self.call("list", path, json!({"details":true,"offset":offset})),
+                |_, entry| {
+                    let (child, directory, bytes) = tree::volume_entry(entry)?;
+                    let rel = if path.is_empty() {
+                        child.to_owned()
+                    } else {
+                        format!("{path}/{child}")
+                    };
+                    body += &self.prop(&rel, directory, bytes.map(|n| n as u64));
+                    ensure!(body.len() <= crate::LIMIT, "Oversized directory");
+                    Ok(true)
+                },
+            )?;
         }
         body += "</D:multistatus>";
         Ok(body)
@@ -299,7 +299,7 @@ impl Server {
         };
         let mut offset = start;
         while offset < end {
-            let len = (end - offset).min(CHUNK as u64);
+            let len = (end - offset).min(crate::limits::volume().chunk as u64);
             let data = self.call("read", path, json!({"offset":offset,"length":len}))?;
             let bytes = STANDARD.decode(data.as_str().context("Invalid read")?)?;
             ensure!(

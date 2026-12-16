@@ -7,7 +7,7 @@ pageClass: api-reference api-detail
 
 [TypeScript API](../typescript)
 
-设置脚本、临时磁盘和工作区的资源上限。
+设置脚本、临时磁盘、工作区和实时卷的资源上限。对照[缓存与 I/O 限制](../../volumes/budgets)和[平台差异](../../concepts/isolation)选择数值。
 
 <!-- api:ResourceLimits -->
 
@@ -28,6 +28,17 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="resourcelimits-outputbytes" data-path="outputBytes" href="#resourcelimits-outputbytes"><code>outputBytes</code></a><br><code class="api-type">number</code><br><small>只读 · 字段 · 可选</small> | 限制脚本输出，也用于每次 streams 回调的文本校验。默认两路合计 1 MiB，指定 stderrBytes 时只限制标准输出。 |
 | <a class="api-member" id="resourcelimits-stderrbytes" data-path="stderrBytes" href="#resourcelimits-stderrbytes"><code>stderrBytes</code></a><br><code class="api-type">number</code><br><small>只读 · 字段 · 可选</small> | 标准错误独立字节上限。配置后 outputBytes 单独限制标准输出，省略时两者共用预算。 |
 | <a class="api-member" id="resourcelimits-transferseconds" data-path="transferSeconds" href="#resourcelimits-transferseconds"><code>transferSeconds</code></a><br><code class="api-type">number</code><br><small>只读 · 字段 · 可选</small> | 工作区传输时限，默认 120 秒。增量模式对准备和回收分别计时，脚本独立计时。 |
+| <a class="api-member" id="resourcelimits-processcachebytes" data-path="processCacheBytes" href="#resourcelimits-processcachebytes"><code>processCacheBytes</code></a><br><code class="api-type">number</code><br><small>只读 · 字段 · 可选</small> | SDK 共享缓存预算，单位为字节。并发执行采用活动配置中最小的上限。默认 134217728，取值 1–1073741824。 |
+| <a class="api-member" id="resourcelimits-executioncachebytes" data-path="executionCacheBytes" href="#resourcelimits-executioncachebytes"><code>executionCacheBytes</code></a><br><code class="api-type">number</code><br><small>只读 · 字段 · 可选</small> | 单次执行所有实时卷共享的目录、版本和文件块缓存预算，单位为字节。默认 16777216，取值 1–1073741824。 |
+| <a class="api-member" id="resourcelimits-runnercachebytes" data-path="runnerCacheBytes" href="#resourcelimits-runnercachebytes"><code>runnerCacheBytes</code></a><br><code class="api-type">number</code><br><small>只读 · 字段 · 可选</small> | 单次 Runner 的 FUSE 目录缓存总预算，单位为字节。各挂载平分，只读挂载生效。默认 8388608，取值 1–268435456。 |
+| <a class="api-member" id="resourcelimits-cachettlms" data-path="cacheTtlMs" href="#resourcelimits-cachettlms"><code>cacheTtlMs</code></a><br><code class="api-type">number</code><br><small>只读 · 字段 · 可选</small> | 目录项和文件块缓存的最长保留毫秒数。可写卷目录最多保留 250 毫秒。默认 2000，取值 1–60000。 |
+| <a class="api-member" id="resourcelimits-ioconcurrency" data-path="ioConcurrency" href="#resourcelimits-ioconcurrency"><code>ioConcurrency</code></a><br><code class="api-type">number</code><br><small>只读 · 字段 · 可选</small> | SDK 同时处理的实时卷 I/O 请求数。并发执行共享上限。默认 8，取值 1–128。 |
+| <a class="api-member" id="resourcelimits-ioinflightbytes" data-path="ioInflightBytes" href="#resourcelimits-ioinflightbytes"><code>ioInflightBytes</code></a><br><code class="api-type">number</code><br><small>只读 · 字段 · 可选</small> | SDK 实时卷请求合计可预留的在途数据字节数。按活动配置中的最小上限调度。默认 33554432，取值 1–1073741824。 |
+| <a class="api-member" id="resourcelimits-iochunkbytes" data-path="ioChunkBytes" href="#resourcelimits-iochunkbytes"><code>ioChunkBytes</code></a><br><code class="api-type">number</code><br><small>只读 · 字段 · 可选</small> | 文件范围读取和 Runner 实时卷分块的最大字节数。实际按在途预算缩小。默认 262144，取值 1–1048576。 |
+| <a class="api-member" id="resourcelimits-volumefallbackbytes" data-path="volumeFallbackBytes" href="#resourcelimits-volumefallbackbytes"><code>volumeFallbackBytes</code></a><br><code class="api-type">number</code><br><small>只读 · 字段 · 可选</small> | 实时卷缺少范围读取或源站忽略 Range 时允许整读的最大字节数，同时受在途预算约束。默认 8388608，取值 1–67108864。 |
+| <a class="api-member" id="resourcelimits-directorypageentries" data-path="directoryPageEntries" href="#resourcelimits-directorypageentries"><code>directoryPageEntries</code></a><br><code class="api-type">number</code><br><small>只读 · 字段 · 可选</small> | Runner 单次请求返回的最大目录条目数。末页之后结束枚举。默认 256，取值 1–4096。 |
+| <a class="api-member" id="resourcelimits-volumeoperations" data-path="volumeOperations" href="#resourcelimits-volumeoperations"><code>volumeOperations</code></a><br><code class="api-type">number</code><br><small>只读 · 字段 · 可选</small> | 单次执行全部实时卷的宿主回调总次数，包括目录分页和分块读取。默认 100000，取值 1–10000000。 |
+| <a class="api-member" id="resourcelimits-volumeentries" data-path="volumeEntries" href="#resourcelimits-volumeentries"><code>volumeEntries</code></a><br><code class="api-type">number</code><br><small>只读 · 字段 · 可选</small> | 单次执行从实时卷提供方获取的目录条目总数。缓存命中不重复计数。默认 100000，取值 1–1000000。 |
 
 ## 定义与源码注释
 
@@ -45,6 +56,17 @@ export type ResourceLimits = Readonly<{
   outputBytes?: number;
   stderrBytes?: number;
   transferSeconds?: number;
+  processCacheBytes?: number;
+  executionCacheBytes?: number;
+  runnerCacheBytes?: number;
+  cacheTtlMs?: number;
+  ioConcurrency?: number;
+  ioInflightBytes?: number;
+  ioChunkBytes?: number;
+  volumeFallbackBytes?: number;
+  directoryPageEntries?: number;
+  volumeOperations?: number;
+  volumeEntries?: number;
 }>;
 ```
 

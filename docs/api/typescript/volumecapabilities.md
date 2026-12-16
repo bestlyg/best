@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:VolumeCapabilities -->
 
-类 · `import { VolumeCapabilities } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/volumes.mts#L41)
+类 · `import { VolumeCapabilities } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/volumes.mts#L49)
 
 ## 成员与类型
 

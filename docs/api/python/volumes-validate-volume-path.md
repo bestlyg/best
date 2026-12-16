@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:volumes.validate_volume_path -->
 
-函数 · `from best_sandbox.volumes import validate_volume_path` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/volumes.py#L24)
+函数 · `from best_sandbox.volumes import validate_volume_path` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/volumes.py#L27)
 
 ## 参数与返回值
 

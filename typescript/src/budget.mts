@@ -1,0 +1,180 @@
+import type { ResourceLimits } from "./limits.mjs";
+
+export class VolumeLimitError extends Error {}
+type RecordEntry = {
+  owner: Budget;
+  key: string;
+  cost: number;
+  value: unknown;
+  expires?: number;
+};
+
+// One host LRU. The owner is part of the key, never a way to share user data.
+const active = new Set<Budget>();
+const lru = new Set<RecordEntry>();
+let capacity = 128 << 20,
+  bytes = 0,
+  requests = 0,
+  busy = 0;
+let concurrency = 8,
+  inflight = 32 << 20;
+function configure() {
+  capacity = concurrency = inflight = Infinity;
+  for (const b of active) {
+    capacity = Math.min(capacity, b.process);
+    concurrency = Math.min(concurrency, b.concurrency);
+    inflight = Math.min(inflight, b.inflight);
+  }
+  if (!active.size) {
+    capacity = 128 << 20;
+    concurrency = 8;
+    inflight = 32 << 20;
+  }
+}
+
+function evict(amount: number) {
+  while (bytes + amount > capacity && lru.size) {
+    const first = lru.values().next().value!;
+    first.owner.drop(first.key);
+  }
+  return bytes + amount <= capacity;
+}
+
+export class Budget {
+  readonly process: number;
+  readonly capacity: number;
+  readonly concurrency: number;
+  readonly inflight: number;
+  readonly chunk: number;
+  readonly directoryBytes: number;
+  readonly fallback: number;
+  readonly ttl: number;
+  readonly page: number;
+  entries: number;
+  operations: number;
+  error?: VolumeLimitError;
+  private closed = false;
+  private items = new Map<string, RecordEntry>();
+  private recent = new Set<RecordEntry>();
+  bytes = 0;
+  constructor(limits?: ResourceLimits) {
+    this.process = limits?.processCacheBytes ?? 128 << 20;
+    this.capacity = limits?.executionCacheBytes ?? 16 << 20;
+    this.inflight = limits?.ioInflightBytes ?? 32 << 20;
+    this.concurrency = limits?.ioConcurrency ?? 8;
+    this.chunk = Math.min(this.inflight, limits?.ioChunkBytes ?? 256 << 10);
+    this.fallback = Math.min(
+      this.inflight,
+      limits?.volumeFallbackBytes ?? 8 << 20,
+    );
+    this.directoryBytes = Math.min(
+      this.inflight,
+      Math.max(4 << 20, this.fallback, this.chunk),
+    );
+    this.ttl = limits?.cacheTtlMs ?? 2000;
+    this.page = limits?.directoryPageEntries ?? 256;
+    this.operations = limits?.volumeOperations ?? 100000;
+    this.entries = limits?.volumeEntries ?? 100000;
+    if (limits) {
+      active.add(this);
+      configure();
+      if (!evict(0)) {
+        this.close();
+        throw new VolumeLimitError("Process cache occupied by pinned versions");
+      }
+    }
+  }
+  get<T>(key: string): T | undefined {
+    const item = this.items.get(key);
+    if (!item) return;
+    if (item.expires !== undefined) {
+      if (item.expires <= performance.now()) {
+        this.drop(key);
+        return;
+      }
+      this.recent.delete(item);
+      this.recent.add(item);
+      lru.delete(item);
+      lru.add(item);
+    }
+    return item.value as T;
+  }
+  drop(key: string) {
+    const item = this.items.get(key);
+    if (!item) return;
+    this.items.delete(key);
+    this.recent.delete(item);
+    lru.delete(item);
+    bytes -= item.cost;
+    this.bytes -= item.cost;
+  }
+  put(key: string, value: unknown, cost: number, ttl = this.ttl, pin = false) {
+    if (this.closed) return false;
+    this.drop(key);
+    if (cost <= Math.min(capacity, this.capacity)) {
+      while (this.bytes + cost > this.capacity && this.recent.size)
+        this.drop(this.recent.values().next().value!.key);
+      if (this.bytes + cost <= this.capacity && evict(cost)) {
+        const item = {
+          owner: this,
+          key,
+          cost,
+          value,
+          expires: pin
+            ? undefined
+            : performance.now() + Math.min(ttl, this.ttl),
+        };
+        this.items.set(key, item);
+        if (!pin) {
+          this.recent.add(item);
+          lru.add(item);
+        }
+        this.bytes += cost;
+        bytes += cost;
+        return true;
+      }
+    }
+    if (pin) this.fail("Insufficient cache for HTTP version");
+    return false;
+  }
+  close() {
+    this.closed = true;
+    for (const key of this.items.keys()) this.drop(key);
+    active.delete(this);
+    configure();
+    evict(0);
+  }
+  fail(message: string): never {
+    this.error ??= new VolumeLimitError(message);
+    throw this.error;
+  }
+  async io<T>(
+    amount: number,
+    work: () => Promise<T>,
+    count = true,
+  ): Promise<T> {
+    if (this.error) throw this.error;
+    if (count && this.operations-- <= 0)
+      this.fail("Volume operation limit exceeded");
+    for (;;) {
+      if (this.error) throw this.error;
+      if (
+        this.closed ||
+        !Number.isSafeInteger(amount) ||
+        amount < 0 ||
+        amount > inflight
+      )
+        this.fail("Volume in-flight byte limit exceeded");
+      if (requests < concurrency && busy + amount <= inflight) break;
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    requests++;
+    busy += amount;
+    try {
+      return await work();
+    } finally {
+      requests--;
+      busy -= amount;
+    }
+  }
+}

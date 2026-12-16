@@ -5,7 +5,7 @@ pageClass: api-reference api-index
 
 # Python API 参考
 
-`best-sandbox 0.3.0` · Python 3.11 及以上 · [TypeScript API](./typescript) · [安装与用法](#安装与用法) · [运行完整示例](../guide#生成一份报告)
+`best-sandbox 0.4.0` · Python 3.11 及以上 · [TypeScript API](./typescript) · [安装与用法](#安装与用法) · [运行完整示例](../guide#生成一份报告)
 
 <script setup>
 import ApiLookup from '../.vitepress/theme/ApiLookup.vue'
@@ -70,6 +70,7 @@ import ApiLookup from '../.vitepress/theme/ApiLookup.vue'
 - [VolumeMounts](./python/volumemounts) 从挂载路径到文件卷的映射
 - [Volume](./python/volume) 实现自定义卷
 - [VolumeCapabilities](./python/volumecapabilities) 声明支持的读写操作
+- [VolumeEntry](./python/volumeentry) 读取目录项名称、类型、大小和版本
 - [VolumeFileStat](./python/volumefilestat) 查看文件大小、类型与版本
 - [MemoryVolume](./python/memoryvolume) 在内存中保存文件
 - [DirectoryVolume](./python/directoryvolume) 映射私有宿主目录
@@ -123,7 +124,7 @@ import ApiLookup from '../.vitepress/theme/ApiLookup.vue'
 
 ## 安装与用法
 
-用 `uv add /path/to/dist/best_sandbox-0.3.0-py3-none-*.whl` [安装本地 wheel](../release#使用本地发行包)，导入名为 `best_sandbox`。下面的程序在独立工作区读回一段文字，无需启动计算实例。
+用 `uv add /path/to/dist/best_sandbox-0.4.0-py3-none-*.whl` [安装本地 wheel](../release#使用本地发行包)，导入名为 `best_sandbox`。下面的程序在独立工作区读回一段文字，无需启动计算实例。
 
 ```python
 import asyncio

@@ -1,9 +1,11 @@
 import { zipSync } from "fflate";
 import {
+  MemoryVolume,
   validateVolumePath,
   VOLUME_MAX_BYTES,
   VolumeFileNotFoundError,
   type VolumeMounts,
+  type VolumeEntry,
   Volume,
   type VolumeCapability,
 } from "./volumes.mjs";
@@ -65,6 +67,8 @@ export function parts(path: string) {
 
 /** Route logical paths to host volumes without allocating compute. Session views have fixed mounts. */
 export class VirtualFileSystem {
+  /** @internal */
+  generation = 0;
   private guard?: () => void;
   private permissions: SandboxPermissions;
   private readonly volumes: Record<string, Volume>;
@@ -133,18 +137,49 @@ export class VirtualFileSystem {
     return [v, rel];
   }
   /** List the visible children of a logical directory, excluding denied paths. */
-  async listDir(path: string) {
+  async listDir(path: string): Promise<VolumeEntry[]> {
     this.ensure();
     if (path === "/")
       return Object.keys(this.volumes)
         .filter((k) => !this.permissions.denies(k))
-        .map((k) => k.slice(1) + "/");
+        .map((k) => ({ name: k.slice(1), type: "directory" }));
+    const visible: VolumeEntry[] = [];
+    for await (const entry of this.entries(path)) visible.push(entry);
+    return visible;
+  }
+  /** @internal */
+  async *entries(
+    path: string,
+    charge?: (entry: VolumeEntry) => void,
+  ): AsyncIterable<VolumeEntry> {
     const [v, p] = this.resolve(path, "listDir");
-    return (await v.listDir(p)).filter((s) => {
-      const name = validateVolumePath(s.replace(/\/$/, ""));
-      if (name.includes("/")) throw Error("Invalid directory entry");
-      return !this.permissions.denies(path + "/" + name);
-    });
+    const seen = new Set<string>();
+    const entries =
+      charge && Object.getPrototypeOf(v) === MemoryVolume.prototype
+        ? (v as MemoryVolume).children(p)
+        : v.iterDir(p);
+    for await (const entry of entries) {
+      const { name, type, size, version } = entry;
+      if (
+        typeof name !== "string" ||
+        validateVolumePath(name).includes("/") ||
+        seen.has(name) ||
+        (type !== "file" && type !== "directory") ||
+        (size !== undefined &&
+          (type !== "file" || !Number.isSafeInteger(size) || size < 0)) ||
+        (version !== undefined && typeof version !== "string")
+      )
+        throw Error("Invalid directory entry");
+      charge?.(entry);
+      seen.add(name);
+      if (this.permissions.denies(path + "/" + name)) continue;
+      yield {
+        name,
+        type,
+        ...(v.capabilities.read && size !== undefined && { size }),
+        ...(v.capabilities.read && version !== undefined && { version }),
+      };
+    }
   }
   /** Read a logical file as bytes, rejecting content above the supplied byte limit. */
   async download(path: string, maxBytes = VOLUME_MAX_BYTES) {
@@ -182,7 +217,9 @@ export class VirtualFileSystem {
       }
     }
     this.resolve(path, version === null ? "create" : "write");
-    return v.commit(rel, data, { version });
+    const result = await v.commit(rel, data, { version });
+    this.generation++;
+    return result;
   }
   /** Encode text as UTF-8 and apply the same version checks as a binary upload. */
   async writeFile(
@@ -195,11 +232,13 @@ export class VirtualFileSystem {
   async mkdir(path: string) {
     const [v, p] = this.resolve(path, "mkdir");
     await v.mkdir(p);
+    this.generation++;
   }
   async remove(path: string, directory = false) {
     const [v, p] = this.resolve(path, directory ? "rmdir" : "delete");
     if (directory) await v.rmdir(p);
     else await v.unlink(p);
+    this.generation++;
   }
   /** Move an entry within a single volume after checking both paths. */
   async rename(path: string, to: string) {
@@ -208,6 +247,7 @@ export class VirtualFileSystem {
     if (v !== w || parts(path)[0] !== parts(to)[0])
       throw Error("Cross-volume rename");
     await v.rename(p, q);
+    this.generation++;
   }
   /** Stage the permitted view and remember the versions needed for write-back. */
   /** @internal */
@@ -220,12 +260,12 @@ export class VirtualFileSystem {
     let size = 0,
       count = 0;
     const visit = async (path: string) => {
-      for (const item of await this.listDir(path)) {
+      for await (const item of this.entries(path)) {
         if (++count > (transfer ? transfer.fileLimit : 4096))
           throw Error("Too many files");
-        const full = path + "/" + item.replace(/\/$/, ""),
+        const full = path + "/" + item.name,
           rel = full.slice(root.length + 1);
-        if (item.endsWith("/")) {
+        if (item.type === "directory") {
           tree[rel] = null;
           await visit(full);
         } else if (transfer) {
@@ -234,7 +274,7 @@ export class VirtualFileSystem {
           if (v.capabilities.write) versions.set(rel, version);
         } else {
           if (v.capabilities.write)
-            versions.set(rel, (await v.stat(rel)).version);
+            versions.set(rel, item.version ?? (await v.stat(rel)).version);
           const bytes = await this.download(full, INLINE_LIMIT - size);
           size += bytes.length;
           tree[rel] = Buffer.from(bytes).toString("base64");

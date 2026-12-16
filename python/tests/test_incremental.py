@@ -32,7 +32,11 @@ async def test_incremental_blocks_and_replacement():
             'cd "$BEST_SANDBOX_WORKSPACE"; rm one log; mkdir log; echo hello > log/sub; : > empty'
         )
         assert result.exit_code == 0 and counts[-1] == (0, 6)
-        assert await s.listdir("/workspace") == ["empty", "log/", "two"]
+        assert await s.listdir("/workspace") == [
+            b.VolumeEntry("empty", "file", 0),
+            b.VolumeEntry("log", "directory"),
+            b.VolumeEntry("two", "file", 24 * m),
+        ]
         await s.bash('cd "$BEST_SANDBOX_WORKSPACE"; rm -r log; echo hello > log')
         assert await s.read_file("/workspace/log") == "hello\n"
         assert counts[-1] == (0, 6)

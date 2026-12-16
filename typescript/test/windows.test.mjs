@@ -181,9 +181,10 @@ test("ProjFS projects only authorized read-only volumes and shares whole-file do
       assert.equal(cfg.trees.output.x, "eA==");
       const call = (method, path, extra = {}) =>
         dispatch({ op: "volume", method, path, ...extra });
-      assert.deepEqual(await call("list", "/assets/", { details: true }), [
-        { name: "data", size: 4 },
-      ]);
+      assert.deepEqual(await call("list", "/assets/", { details: true }), {
+        entries: [{ name: "data", type: "file", size: 4 }],
+        next: null,
+      });
       assert.deepEqual(await call("stat", "/assets/data"), { size: 4 });
       assert.equal(reads, 0);
       for (const path of ["/assets/secret", "/workspace/x", "/output/x"])

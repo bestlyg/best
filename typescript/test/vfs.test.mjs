@@ -42,7 +42,9 @@ test("standalone VFS grants only its visible files to a fixed session view", asy
   });
   fs.mount("/src", src);
   assert.throws(() => fs.mount("/src", src));
-  assert.deepEqual(await fs.listDir("/src"), ["main.ts"]);
+  assert.deepEqual(await fs.listDir("/src"), [
+    { name: "main.ts", type: "file", size: 15 },
+  ]);
   const box = Sandbox.create({
     vfs: fs,
     backend: localBackend({ volumeMode: "sync" }),
@@ -50,7 +52,10 @@ test("standalone VFS grants only its visible files to a fixed session view", asy
   fs.mount("/late", src);
   const s = await box.spawn();
   try {
-    assert.deepEqual(await s.vfs.listDir("/"), ["src/", "workspace/"]);
+    assert.deepEqual(await s.vfs.listDir("/"), [
+      { name: "src", type: "directory" },
+      { name: "workspace", type: "directory" },
+    ]);
     assert.throws(() => s.vfs.mount("/more", src));
     await assert.rejects(s.runFile("/src/secret.ts"), /denied/);
     await assert.rejects(s.vfs.writeFile("/src/main.ts", "x"), /denied/);
@@ -124,10 +129,10 @@ test("queued ZIP snapshot, explicit replacement and permission preflight", async
     await s.writeFile("/workspace/extra", "keep");
     await assert.rejects(s.restore(zip), /not empty/);
     await s.restore(zip, { replace: true });
-    assert.deepEqual((await s.listDir("/workspace")).sort(), [
-      "empty/",
-      "log",
-      "文件",
+    assert.deepEqual(await s.listDir("/workspace"), [
+      { name: "empty", type: "directory" },
+      { name: "log", type: "file", size: 6 },
+      { name: "文件", type: "file", size: 2 },
     ]);
   } finally {
     await s.close();
@@ -182,8 +187,12 @@ test("OpenDAL uses native guarded creation, stat and range reads", async () => {
   const fs = new VirtualFileSystem({ "/store": volume });
   await fs.mkdir("/store/src");
   await fs.writeFile("/store/src/run.ts", "console.log(42)");
-  assert.deepEqual(await fs.listDir("/store"), ["src/"]);
-  assert.deepEqual(await fs.listDir("/store/src"), ["run.ts"]);
+  assert.deepEqual(await fs.listDir("/store"), [
+    { name: "src", type: "directory" },
+  ]);
+  assert.deepEqual(await fs.listDir("/store/src"), [
+    { name: "run.ts", type: "file" },
+  ]);
   assert.equal(
     Buffer.from(await volume.readRange("src/run.ts", 12, 8)).toString(),
     "42)",
@@ -256,7 +265,10 @@ test("mount mappings are copied and layers never shadow", async () => {
   }
   const next = await box.spawn();
   try {
-    assert.deepEqual(await next.listDir("/"), ["catalog/", "workspace/"]);
+    assert.deepEqual(await next.listDir("/"), [
+      { name: "catalog", type: "directory" },
+      { name: "workspace", type: "directory" },
+    ]);
     assert.deepEqual(await next.listDir("/workspace"), []);
   } finally {
     await next.close();

@@ -37,13 +37,16 @@ async def test_standalone_and_session_views():
     )
     volume = b.MemoryVolume({"main.py": "print(1)", "secret.py": "private"})
     fs.mount("/src", volume)
-    assert await fs.listdir("/src") == ["main.py"]
+    assert await fs.listdir("/src") == [b.VolumeEntry("main.py", "file", 8)]
     with pytest.raises(ValueError):
         fs.mount("/src", volume)
     box = b.Sandbox.create(vfs=fs, backend=b.local_backend(volume_mode="sync"))
     fs.mount("/late", volume)
     async with box.spawn() as s:
-        assert await s.vfs.listdir("/") == ["src/", "workspace/"]
+        assert await s.vfs.listdir("/") == [
+            b.VolumeEntry("src", "directory"),
+            b.VolumeEntry("workspace", "directory"),
+        ]
         with pytest.raises(RuntimeError):
             s.vfs.mount("/extra", volume)
         with pytest.raises(PermissionError):
@@ -114,7 +117,11 @@ async def test_snapshot_restore_limits_and_queue():
         with pytest.raises(FileExistsError):
             await s.restore(snap)
         await s.restore(snap, replace=True)
-        assert sorted(await s.listdir("/workspace")) == ["empty/", "log", "文件"]
+        assert await s.listdir("/workspace") == [
+            b.VolumeEntry("empty", "directory"),
+            b.VolumeEntry("log", "file", 6),
+            b.VolumeEntry("文件", "file", 2),
+        ]
     async with box.spawn() as s:
         await s.restore(snap)
         assert await s.read_file("/workspace/log") == "saved\n"
@@ -152,8 +159,8 @@ async def test_opendal_conditionally_create_and_read():
     fs = b.VirtualFileSystem({"/store": volume})
     await fs.mkdir("/store/src")
     await fs.write_file("/store/src/run.py", "print(42)")
-    assert await fs.listdir("/store") == ["src/"]
-    assert await fs.listdir("/store/src") == ["run.py"]
+    assert await fs.listdir("/store") == [b.VolumeEntry("src", "directory")]
+    assert await fs.listdir("/store/src") == [b.VolumeEntry("run.py", "file")]
     assert await volume.read_range("src/run.py", 6, 15) == b"42)"
     assert await volume.read_range("src/run.py", 30, 3) == b""
     with pytest.raises(ValueError, match="limit"):
@@ -202,7 +209,10 @@ async def test_mount_mappings_are_copied_and_layers_never_shadow():
         assert await workspace.read("out") == b"42"
         assert s.instance_id is None
     async with box.spawn() as next_session:
-        assert await next_session.listdir("/") == ["catalog/", "workspace/"]
+        assert await next_session.listdir("/") == [
+            b.VolumeEntry("catalog", "directory"),
+            b.VolumeEntry("workspace", "directory"),
+        ]
         assert await next_session.listdir("/workspace") == []
     await box.close()
 

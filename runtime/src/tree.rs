@@ -72,6 +72,27 @@ pub fn relative(name: &str) -> Result<()> {
     );
     Ok(())
 }
+/// Validate the wire format once for FUSE, WebDAV and ProjFS.
+pub fn volume_entry(item: &serde_json::Value) -> Result<(&str, bool, Option<i64>)> {
+    let name = item["name"].as_str().context("Missing entry name")?;
+    ensure!(!name.contains('/'), "Expected one child");
+    relative(name)?;
+    let directory = match item["type"].as_str() {
+        Some("directory") => true,
+        Some("file") => false,
+        _ => anyhow::bail!("Invalid volume entry type"),
+    };
+    let size = item
+        .get("size")
+        .map(|v| {
+            v.as_i64()
+                .filter(|n| !directory && *n >= 0)
+                .context("Invalid file size")
+        })
+        .transpose()?;
+    Ok((name, directory, size))
+}
+
 pub fn stage(root: &Path, tree: &Tree) -> Result<()> {
     ensure!(tree.len() <= 4096, "Too many entries");
     let mut size = 0;

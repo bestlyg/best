@@ -39,9 +39,13 @@
 <<< ../contracts/winfsp.toml{toml} [WinFsp]
 :::
 
+## 脚本与文件访问上限
+
+使用 `[limits]` 或代码中的 `ResourceLimits` 设置额度。脚本运行时间、进程内存、CPU 和工作区容量见[资源隔离](./concepts/isolation)。若需要限制目录遍历、文件分块、缓存和并发，请看[实时卷的缓存与 I/O 限制](./volumes/budgets)，其中列出了 TOML、Python 和 TypeScript 的等价配置。
+
 ## 脚本运行时
 
-0.3.0 支持在基础文件开头的顶层指定 `runtimes`。它决定可用的脚本入口，不会修改 Agent 工具列表。Python 端默认为 `["bash", "python"]`，Node 端默认为 `["bash", "ts"]`。显式配置会替换默认列表。只执行 [TypeScript](./concepts/execution#typescript) 时使用 `runtimes = ["ts"]`，只执行 [JavaScript](./concepts/execution#javascript) 时使用 `runtimes = ["js"]`。列表不能为空，重复或未知名称会报错。
+0.4.0 支持在基础文件开头的顶层指定 `runtimes`。它决定可用的脚本入口，不会修改 Agent 工具列表。Python 端默认为 `["bash", "python"]`，Node 端默认为 `["bash", "ts"]`。显式配置会替换默认列表。只执行 [TypeScript](./concepts/execution#typescript) 时使用 `runtimes = ["ts"]`，只执行 [JavaScript](./concepts/execution#javascript) 时使用 `runtimes = ["js"]`。列表不能为空，重复或未知名称会报错。
 
 ```toml
 runtimes = ["bash", "python", "js"]

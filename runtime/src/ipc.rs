@@ -15,6 +15,80 @@ use std::{
 
 static CHANNEL: Mutex<Option<Receiver<Value>>> = Mutex::new(None);
 
+/// Request one bounded page at a time. Never accept a skipped or repeated cursor.
+pub fn pages(
+    offset: usize,
+    fetch: impl FnMut(usize) -> Result<Value>,
+    visit: impl FnMut(usize, &Value) -> Result<bool>,
+) -> Result<bool> {
+    read_pages(crate::limits::volume(), offset, fetch, visit)
+}
+
+fn read_pages(
+    limits: crate::limits::VolumePolicy,
+    mut offset: usize,
+    mut fetch: impl FnMut(usize) -> Result<Value>,
+    mut visit: impl FnMut(usize, &Value) -> Result<bool>,
+) -> Result<bool> {
+    loop {
+        let reply = fetch(offset)?;
+        let items = reply["entries"]
+            .as_array()
+            .ok_or_else(|| anyhow::anyhow!("Invalid directory page"))?;
+        ensure!(
+            items.len() <= limits.page && offset.saturating_add(items.len()) <= limits.entries,
+            "Oversized directory"
+        );
+        for item in items {
+            if !visit(offset, item)? {
+                return Ok(false);
+            }
+            offset += 1;
+        }
+        match reply.get("next") {
+            Some(Value::Null) => return Ok(true),
+            Some(n) if !items.is_empty() && n.as_u64() == Some(offset as u64) => (),
+            _ => anyhow::bail!("Invalid directory cursor"),
+        }
+    }
+}
+
+#[test]
+fn page_cursor_accepts_only_exact_forward_progress() {
+    use serde_json::json;
+    let mut policy = crate::limits::Limits::default().volume_policy(1);
+    policy.page = 2;
+    policy.entries = 3;
+    let mut seen = vec![];
+    let completed = read_pages(
+        policy,
+        0,
+        |offset| {
+            Ok(match offset {
+                0 => json!({"entries":[1,2],"next":2}),
+                2 => json!({"entries":[3],"next":null}),
+                _ => panic!(),
+            })
+        },
+        |i, item| {
+            seen.push((i, item.as_u64().unwrap()));
+            Ok(true)
+        },
+    )
+    .unwrap();
+    assert!(completed);
+    assert_eq!(seen, [(0, 1), (1, 2), (2, 3)]);
+    for bad in [
+        json!({"entries":[1],"next":0}),
+        json!({"entries":[1],"next":2}),
+        json!({"entries":[],"next":0}),
+        json!({"entries":[1,2,3],"next":null}),
+        json!({"entries":[]}),
+    ] {
+        assert!(read_pages(policy, 0, |_| Ok(bad.clone()), |_, _| Ok(true)).is_err());
+    }
+}
+
 // EOF cancels live mounts even when no callback is in flight.
 pub fn watch(stop: Arc<AtomicBool>) {
     let (tx, rx) = sync_channel(1);

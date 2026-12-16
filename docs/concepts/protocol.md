@@ -72,7 +72,7 @@ command -v bwrap
 
 ## 版本与语言
 
-所有请求都使用 `protocol: 6`。`kind` 选择解释器，`entry` 决定从文件还是标准输入读取脚本。Runner 会在创建执行目录之前检查版本与运行时。
+所有请求都使用 `protocol: 7`。`kind` 选择解释器，`entry` 决定从文件还是标准输入读取脚本。Runner 会在创建执行目录之前检查版本与运行时。
 
 | `kind` | 内联脚本的执行方式 |
 |---|---|
@@ -89,7 +89,7 @@ command -v bwrap
 
 ```json
 {
-  "protocol": 6,
+  "protocol": 7,
   "kind": "bash",
   "code": "cat \"$INPUT_FILE\" > workspace/result",
   "env": { "INPUT_FILE": "input/value" },
@@ -123,6 +123,21 @@ command -v bwrap
 ```
 
 进程传输使用外层 `result`，自定义句柄的 `run` 方法直接返回内层对象。返回的卷必须包含完整的新视图，缺少的文件可能被视为删除。省略整个卷表示保持原样。协议不保证多文件事务。
+
+## 目录分页和文件分块
+
+协议 7 的实时卷列举请求使用条目偏移 `offset`，从 0 开始。下例中第一页返回一个子目录和一个空文件，下一次从第 2 项继续。
+
+```json
+{"op":"volume","method":"list","path":"/assets/","offset":0}
+{"value":{"entries":[{"name":"reports","type":"directory"},{"name":"empty","type":"file","size":0}],"next":2}}
+{"op":"volume","method":"list","path":"/assets/","offset":2}
+{"value":{"entries":[{"name":"data.csv","type":"file"}],"next":null}}
+```
+
+`next` 等于当前偏移加本页项数，末页用 `null`。空页不能携带继续游标。名称不含斜线，缺失的 `size` 表示未知。请求指定 `details: true` 时，宿主尝试补齐文件元数据，不会为了列目录主动调用默认的整文件读取。版本标记只在宿主使用。
+
+`limits` 在协议中使用 camelCase。Runner 根据 `directoryPageEntries` 和 `volumeEntries` 校验页长及位置，通过 `runnerCacheBytes` 和 `cacheTtlMs` 控制只读 FUSE 索引。实时卷的 `read` 使用字节偏移及长度，返回 Base64。分块上限取 `ioChunkBytes` 和 `ioInflightBytes` 的较小值。SDK 另行检查总调用次数、在途占用和共享预算，详见[缓存与 I/O 限制](../volumes/budgets)。
 
 ## macOS 只读卷
 

@@ -6,6 +6,7 @@ import {
   VOLUME_MAX_BYTES,
   VolumeFileNotFoundError,
   Volume,
+  type VolumeEntry,
   type VolumeFileStat,
   type VolumeCommitOptions,
   type VolumeOptions,
@@ -72,7 +73,7 @@ export class OpenDALVolume extends Volume {
     )
       throw Error("Unsupported OpenDAL capabilities");
   }
-  override async listDir(path: string) {
+  override async listDir(path: string): Promise<VolumeEntry[]> {
     const prefix = path ? key(path) + "/" : "";
     const entries = await request(path, () => this.operator.list(prefix));
     const names = new Set<string>();
@@ -87,7 +88,10 @@ export class OpenDALVolume extends Volume {
         throw Error("Invalid directory entry");
       names.add(name);
     }
-    return [...names].sort();
+    return [...names].sort().map((name) => ({
+      name: name.replace(/\/$/, ""),
+      type: name.endsWith("/") ? "directory" : "file",
+    }));
   }
   override async stat(path: string): Promise<VolumeFileStat> {
     key(path);

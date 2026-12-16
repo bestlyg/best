@@ -250,7 +250,7 @@ export type SandboxServices = Record<
 export type RunnerFileTree = Record<string, string | null>;
 /** A single Runner protocol for inline source and mounted scripts. */
 export type RunnerFrame = {
-  protocol: 6;
+  protocol: 7;
   limits?: ResourceLimits;
   workspaceCache?: string;
   collectOnFailure?: boolean;

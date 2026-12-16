@@ -141,7 +141,10 @@ async def test_windows_transport_and_live_callback(monkeypatch, tmp_path, name):
             assert cfg["trees"]["output"] == {"x": "eA=="}
             assert await dispatch(
                 {"op": "volume", "method": "list", "path": "/input/", "details": True}
-            ) == [{"name": "file", "size": 4}]
+            ) == {
+                "entries": [{"name": "file", "type": "file", "size": 4}],
+                "next": None,
+            }
             assert await dispatch(
                 {"op": "volume", "method": "stat", "path": "/input/file"}
             ) == {"size": 4}
@@ -258,5 +261,5 @@ async def test_windows_volume_names():
         with pytest.raises(PermissionError):
             _windows_component(name)
     v = b.MemoryVolume({"one/two/three": "ok"})
-    assert await v.listdir("one") == ["two/"]
-    assert await v.listdir("one/two") == ["three"]
+    assert await v.listdir("one") == [b.VolumeEntry("two", "directory")]
+    assert await v.listdir("one/two") == [b.VolumeEntry("three", "file", 2)]

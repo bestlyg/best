@@ -1,3 +1,4 @@
+import { Budget } from "./budget.mjs";
 /** Default byte limit for file transfers and staged volume snapshots. */
 export const VOLUME_MAX_BYTES = 64 * 1024 * 1024;
 /** Validate a nonempty, relative POSIX path within a volume. */
@@ -27,6 +28,13 @@ export type VolumeFileStat = {
   size?: number;
   version?: string;
 };
+/** One immediate child. An omitted size means unknown, never zero. */
+export interface VolumeEntry {
+  readonly name: string;
+  readonly type: "file" | "directory";
+  readonly size?: number;
+  readonly version?: string;
+}
 /** One operation that a volume can permit or deny. */
 export type VolumeCapability =
   | "read"
@@ -81,10 +89,14 @@ export class VolumeCapabilities {
 }
 /** A requested file or directory does not exist in this volume. */
 export class VolumeFileNotFoundError extends Error {}
-/** Host-side file provider. Paths are relative, the root is empty and directory entries end in a slash. */
+/** Host-side file provider. Paths are relative. List the root with an empty string. */
 export abstract class Volume {
   capabilities = new VolumeCapabilities();
-  abstract listDir(path: string): Promise<string[]>;
+  abstract listDir(path: string): Promise<VolumeEntry[]>;
+  /** Stream children to the VFS. Paged providers can override this method. */
+  async *iterDir(path: string): AsyncIterable<VolumeEntry> {
+    yield* await this.listDir(path);
+  }
   abstract read(path: string, options: VolumeReadOptions): Promise<Uint8Array>;
   /** @internal */
   async metadataSize(path: string): Promise<number | undefined> {
@@ -129,52 +141,82 @@ export type VolumeMounts = Readonly<Record<`/${string}`, Volume>>;
 export type VolumeOptions = { capabilities?: VolumeCapabilities };
 /** An in-memory file tree with content-based versions. Share an instance only within one trust domain. */
 export class MemoryVolume extends Volume {
-  private files = new Map<string, Uint8Array>();
-  private dirs = new Set<string>();
+  // Contents are stored once under their parent. A null entry is a directory.
+  private dirs = new Map<string, Map<string, Uint8Array | null>>([
+    ["", new Map()],
+  ]);
   constructor(
     files: Record<string, string | Uint8Array> = {},
     opts: VolumeOptions = {},
   ) {
     super();
     this.capabilities = opts.capabilities ?? this.capabilities;
-    for (const [k, v] of Object.entries(files)) {
-      this.files.set(
-        validateVolumePath(k),
-        typeof v === "string" ? new TextEncoder().encode(v) : new Uint8Array(v),
-      );
-      const parts = k.split("/");
-      while (parts.length > 1) {
-        parts.pop();
-        this.dirs.add(parts.join("/"));
-      }
+    for (const [path, data] of Object.entries(files)) {
+      validateVolumePath(path);
+      const i = path.lastIndexOf("/");
+      const parent = path.slice(0, Math.max(0, i));
+      for (
+        let p = parent;
+        p && !this.dirs.has(p);
+        p = p.slice(0, Math.max(0, p.lastIndexOf("/")))
+      )
+        this.dirs.set(p, new Map());
+      this.dirs
+        .get(parent)!
+        .set(
+          path.slice(i + 1),
+          typeof data === "string"
+            ? new TextEncoder().encode(data)
+            : new Uint8Array(data),
+        );
     }
-    for (const d of this.dirs)
-      if (this.files.has(d)) throw Error("File conflicts with directory");
+    for (const path of this.dirs.keys()) {
+      if (!path) continue;
+      const [dir, name] = this.parent(path);
+      if (dir.has(name)) throw Error("File conflicts with directory");
+      dir.set(name, null);
+    }
+  }
+  private parent(path: string) {
+    const i = validateVolumePath(path).lastIndexOf("/");
+    const dir = this.dirs.get(path.slice(0, Math.max(0, i)));
+    if (!dir) throw new VolumeFileNotFoundError(path);
+    return [dir, path.slice(i + 1)] as const;
+  }
+  private data(path: string) {
+    const [dir, name] = this.parent(path);
+    const data = dir.get(name);
+    if (!data) throw new VolumeFileNotFoundError(path);
+    return data;
+  }
+  /** @internal */
+  slice(path: string, offset: number, length: number) {
+    return this.data(path).slice(offset, offset + length);
   }
   /** @internal */
   override async metadataSize(path: string) {
-    return this.files.get(path)?.length;
+    return this.data(path).length;
   }
-  async listDir(path: string) {
-    if (path && !this.dirs.has(path)) throw new VolumeFileNotFoundError(path);
-    const prefix = path ? path + "/" : "";
-    const direct = (p: string) =>
-      p.startsWith(prefix) && !p.slice(prefix.length).includes("/");
-    return [
-      ...Array.from(this.files.keys())
-        .filter(direct)
-        .map((n) => n.slice(prefix.length)),
-      ...Array.from(this.dirs)
-        .filter(direct)
-        .map((n) => n.slice(prefix.length) + "/"),
-    ].sort();
+  /** @internal */
+  *children(path: string): Iterable<VolumeEntry> {
+    const dir = this.dirs.get(path);
+    if (!dir) throw new VolumeFileNotFoundError(path);
+    for (const [name, data] of dir) {
+      yield data === null
+        ? { name, type: "directory" }
+        : { name, type: "file", size: data.length };
+    }
+  }
+  async listDir(path: string): Promise<VolumeEntry[]> {
+    return [...this.children(path)].sort((a, b) =>
+      a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
+    );
   }
   async read(
     path: string,
     { maxBytes }: VolumeReadOptions = { maxBytes: VOLUME_MAX_BYTES },
   ) {
-    const data = this.files.get(path);
-    if (!data) throw new VolumeFileNotFoundError(path);
+    const data = this.data(path);
     if (data.length > maxBytes) throw Error("File exceeds limit");
     return data.slice();
   }
@@ -183,38 +225,36 @@ export class MemoryVolume extends Volume {
     content: Uint8Array,
     { version }: VolumeCommitOptions,
   ) {
-    validateVolumePath(path);
-    const old = this.files.get(path);
+    const [dir, name] = this.parent(path);
+    const old = dir.get(name);
     if (
+      old === null ||
       (old ? await sha256Digest(old) : null) !== version ||
-      this.files.get(path) !== old
+      this.parent(path)[0] !== dir ||
+      dir.get(name) !== old
     )
       throw Error("Version conflict");
-    if (
-      this.dirs.has(path) ||
-      (path.includes("/") &&
-        !this.dirs.has(path.slice(0, path.lastIndexOf("/"))))
-    )
-      throw Error("Invalid parent");
-    this.files.set(path, new Uint8Array(content));
+    dir.set(name, new Uint8Array(content));
     return sha256Digest(content);
   }
   override async unlink(path: string) {
-    if (!this.files.delete(path)) throw new VolumeFileNotFoundError(path);
+    const [dir, name] = this.parent(path);
+    if (!dir.get(name)) throw new VolumeFileNotFoundError(path);
+    dir.delete(name);
   }
   override async mkdir(path: string) {
-    if (
-      this.files.has(path) ||
-      this.dirs.has(path) ||
-      (path.includes("/") &&
-        !this.dirs.has(path.slice(0, path.lastIndexOf("/"))))
-    )
-      throw Error("Invalid directory");
-    this.dirs.add(validateVolumePath(path));
+    const [dir, name] = this.parent(path);
+    if (dir.has(name)) throw Error("Invalid directory");
+    this.dirs.set(path, new Map());
+    dir.set(name, null);
   }
   override async rmdir(path: string) {
-    if ((await this.listDir(path)).length) throw Error("Directory not empty");
+    const [dir, name] = this.parent(path);
+    const child = this.dirs.get(path);
+    if (!child) throw new VolumeFileNotFoundError(path);
+    if (child.size) throw Error("Directory not empty");
     this.dirs.delete(path);
+    dir.delete(name);
   }
   override async rename(source: string, target: string) {
     await this.commit(target, await this.read(source), { version: null });
@@ -223,16 +263,13 @@ export class MemoryVolume extends Volume {
 }
 /** Read authorized HTTP resources via HEAD and bounded, versioned Range requests. */
 export class HttpVolume extends Volume {
-  private index: MemoryVolume;
+  private paths: string[];
   private urls: Map<string, string>;
   private headers: Headers;
   private pinned = false;
-  private stats = new Map<string, VolumeFileStat | undefined>();
-  private blocks = new Map<string, Uint8Array>();
-  private bytes = 0;
+  private budget = new Budget();
+  private scope = "";
   private inflight = new Map<string, Promise<unknown>>();
-  private static block = 256 << 10;
-  private static budget = 8 << 20;
   constructor(
     files: Record<string, string>,
     options: { headers?: Record<string, string> } = {},
@@ -242,21 +279,63 @@ export class HttpVolume extends Volume {
     for (const u of this.urls.values())
       if (!["https:", "http:"].includes(new URL(u).protocol))
         throw Error("Invalid URL");
-    this.index = new MemoryVolume(files);
+    this.paths = [...this.urls.keys()].map(validateVolumePath).sort();
+    for (const path of this.paths) {
+      for (let i = path.indexOf("/"); i >= 0; i = path.indexOf("/", i + 1)) {
+        if (this.urls.has(path.slice(0, i)))
+          throw Error("File conflicts with directory");
+      }
+    }
     this.headers = new Headers(options.headers);
     for (const k of ["range", "if-match", "if-range"]) this.headers.delete(k);
     this.headers.set("accept-encoding", "identity");
   }
   /** @internal */
-  view() {
-    const view = new HttpVolume(Object.fromEntries(this.urls), {
-      headers: Object.fromEntries(this.headers.entries()),
-    });
+  view(budget: Budget, root: string) {
+    const view: HttpVolume = Object.assign(
+      Object.create(HttpVolume.prototype),
+      this,
+    );
+    view.inflight = new Map();
+    view.scope = root;
+    view.budget = budget;
     view.pinned = true;
     return view;
   }
-  async listDir(path: string) {
-    return this.index.listDir(path);
+  async listDir(path: string): Promise<VolumeEntry[]> {
+    const entries: VolumeEntry[] = [];
+    for await (const entry of this.iterDir(path)) entries.push(entry);
+    return entries.sort((a, b) =>
+      a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
+    );
+  }
+  private lowerBound(key: string, low = 0) {
+    let high = this.paths.length;
+    while (low < high) {
+      const mid = Math.floor((low + high) / 2);
+      if (this.paths[mid] < key) low = mid + 1;
+      else high = mid;
+    }
+    return low;
+  }
+  override async *iterDir(path: string): AsyncIterable<VolumeEntry> {
+    const prefix = path ? validateVolumePath(path) + "/" : "";
+    let i = this.lowerBound(prefix);
+    if (path && !this.paths[i]?.startsWith(prefix))
+      throw new VolumeFileNotFoundError(path);
+    while (this.paths[i]?.startsWith(prefix)) {
+      const current = this.paths[i].slice(prefix.length);
+      const slash = current.indexOf("/");
+      if (slash < 0) {
+        yield { name: current, type: "file" };
+        i++;
+      } else {
+        const name = current.slice(0, slash);
+        yield { name, type: "directory" };
+        // Skip every descendant of this child. ASCII '0' follows '/'.
+        i = this.lowerBound(prefix + name + "0", i + 1);
+      }
+    }
   }
   private async request(
     path: string,
@@ -283,17 +362,34 @@ export class HttpVolume extends Volume {
     return res;
   }
   private async once<T>(key: string, load: () => Promise<T>) {
+    while (
+      !this.inflight.has(key) &&
+      this.inflight.size >= this.budget.concurrency
+    )
+      await new Promise((resolve) => setTimeout(resolve, 5));
     if (!this.inflight.has(key))
       this.inflight.set(
         key,
-        load().finally(() => {
+        (this.pinned
+          ? load()
+          : this.budget.io(
+              key.startsWith("head:")
+                ? 0
+                : Math.max(this.budget.chunk, this.budget.fallback),
+              load,
+              false,
+            )
+        ).finally(() => {
           this.inflight.delete(key);
         }),
       );
     return this.inflight.get(key) as Promise<T>;
   }
   private async head(path: string) {
-    if (this.stats.has(path)) return this.stats.get(path);
+    const cached = this.budget.get<VolumeFileStat>(
+      "head:" + this.scope + "/" + path,
+    );
+    if (cached) return cached;
     return this.once("head:" + path, async () => {
       const r = await this.request(path, "HEAD");
       if (![200, 405, 501].includes(r.status))
@@ -311,7 +407,7 @@ export class HttpVolume extends Volume {
                 etag?.startsWith('"') && etag.endsWith('"') ? etag : undefined,
             }
           : undefined;
-      if (this.pinned) this.stats.set(path, info);
+      if (this.pinned && info) this.pin(path, info);
       return info;
     });
   }
@@ -319,25 +415,36 @@ export class HttpVolume extends Volume {
   override async metadataSize(path: string) {
     return (await this.head(path))?.size;
   }
+  private pin(path: string, info: VolumeFileStat) {
+    const key = "head:" + this.scope + "/" + path;
+    this.budget.put(
+      key,
+      info,
+      192 + Buffer.byteLength(key) + Buffer.byteLength(info.version ?? ""),
+      undefined,
+      true,
+    );
+  }
   private remember(key: string, data: Uint8Array, tag?: string) {
-    if (data.length > HttpVolume.budget || (!this.pinned && !tag)) return;
-    this.bytes -= this.blocks.get(key)?.length ?? 0;
-    this.blocks.delete(key);
-    while (this.bytes + data.length > HttpVolume.budget) {
-      const [old, block] = this.blocks.entries().next().value!;
-      this.blocks.delete(old);
-      this.bytes -= block.length;
-    }
-    this.blocks.set(key, data);
-    this.bytes += data.length;
+    if (!this.pinned && !tag) return;
+    const id = "block:" + this.scope + ":" + key;
+    this.budget.put(id, data, 128 + data.length + Buffer.byteLength(id));
   }
   override async stat(path: string): Promise<VolumeFileStat> {
     const info = await this.head(path);
     if (info) return info;
-    const data = await this.read(path, { maxBytes: VOLUME_MAX_BYTES });
+    const data = await this.read(path, {
+      maxBytes: this.budget.fallback,
+    }).catch((e) => {
+      if (this.pinned)
+        this.budget.fail(
+          "HTTP whole-file fallback failed or exceeded byte limit",
+        );
+      throw e;
+    });
     this.remember(JSON.stringify([path, null, -1]), data);
     const result = { size: data.length };
-    if (this.pinned) this.stats.set(path, result);
+    if (this.pinned) this.pin(path, result);
     return result;
   }
   private async body(res: Response, maxBytes: number) {
@@ -361,7 +468,8 @@ export class HttpVolume extends Volume {
       size !== Number(res.headers.get("content-length"))
     )
       throw Error("Incomplete HTTP body");
-    return new Uint8Array(Buffer.concat(chunks, size));
+    const bytes = Buffer.concat(chunks, size);
+    return new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.length);
   }
   async read(path: string, { maxBytes }: VolumeReadOptions) {
     const r = await this.request(path);
@@ -372,14 +480,12 @@ export class HttpVolume extends Volume {
     return this.body(r, maxBytes);
   }
   private async part(path: string, info: VolumeFileStat, start: number) {
-    const end = Math.min(start + HttpVolume.block, info.size!),
+    const end = Math.min(start + this.budget.chunk, info.size!),
       key = JSON.stringify([path, info.version, start]),
       full = JSON.stringify([path, info.version, -1]);
     for (const k of [full, key]) {
-      const data = this.blocks.get(k);
+      const data = this.budget.get<Uint8Array>("block:" + this.scope + ":" + k);
       if (data) {
-        this.blocks.delete(k);
-        this.blocks.set(k, data);
         return k === full ? data.subarray(start, end) : data;
       }
     }
@@ -393,8 +499,11 @@ export class HttpVolume extends Volume {
         if (info.version && r.headers.get("etag") !== info.version)
           throw Error("HTTP version changed");
         if (whole) {
-          if (info.size! > HttpVolume.budget)
-            throw Error("Large HTTP files require Range support");
+          if (info.size! > this.budget.fallback) {
+            if (!this.pinned)
+              throw Error("Large HTTP files require Range support");
+            this.budget.fail("Large HTTP files require Range support");
+          }
         } else if (
           r.status !== 206 ||
           r.headers.get("content-range") !==
@@ -427,7 +536,7 @@ export class HttpVolume extends Volume {
       result = new Uint8Array(Math.max(0, end - offset)),
       base = offset;
     while (offset < end) {
-      const start = Math.floor(offset / HttpVolume.block) * HttpVolume.block,
+      const start = Math.floor(offset / this.budget.chunk) * this.budget.chunk,
         part = await this.part(path, info, start);
       result.set(part.subarray(offset - start, end - start), offset - base);
       offset = start + part.length;

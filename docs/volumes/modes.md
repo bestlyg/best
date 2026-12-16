@@ -31,6 +31,8 @@ import DecisionDiagram from "../.vitepress/theme/DecisionDiagram.vue"
 
 例如同一份 [HTTP 卷](./http#按需读取与一致性)挂在 `/assets` 时可以按需拉取，换成同步模式就会在执行前准备可见文件。选择 FUSE 时还要核对平台对可写卷的支持。
 
+按需访问时，目录遍历和文件分块共享单次执行额度。配置缓存、并发和遍历上限见[缓存与 I/O 限制](./budgets)。
+
 ## 按任务选择
 
 服务卷有四种模式。先确定[执行后端](../backends#capabilities)能用哪些模式，再看脚本是扫描整个目录，还是只读其中几个文件。下表中的 `fuse` 按执行平台列出三种实现。

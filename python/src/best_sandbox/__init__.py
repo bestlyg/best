@@ -49,6 +49,7 @@ from .volumes import (
     MemoryVolume,
     Volume,
     VolumeCapabilities,
+    VolumeEntry,
     VolumeFileStat,
     VolumeMounts,
 )
@@ -97,6 +98,7 @@ __all__ = [
     "VirtualFileSystem",
     "Volume",
     "VolumeCapabilities",
+    "VolumeEntry",
     "VolumeFileStat",
     "VolumeMounts",
     "WSLBackend",

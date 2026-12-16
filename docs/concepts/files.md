@@ -23,7 +23,7 @@ console.log(new TextDecoder().decode(bytes), await s.listDir("/workspace/out"))
 ```
 :::
 
-目录中只剩 `b.txt`。`listdir` / `listDir` 列举直接子项，返回的目录名带尾斜线。继续访问该目录时移除尾斜线，例如 `/workspace/out`。
+目录中只剩 `b.txt`。`listdir` / `listDir` 返回直接子项数组。每个条目的 `name` 是不带斜线的名称，`type` 为 `file` 或 `directory`。文件的 `size` 按字节计，未知时留空。`version` 为可选版本标识。字段见 [Python VolumeEntry](../api/python/volumeentry) 和 [TypeScript VolumeEntry](../api/typescript/volumeentry)。
 
 ## 选择文本或字节接口
 

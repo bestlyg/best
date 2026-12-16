@@ -11,9 +11,9 @@ pageClass: api-reference api-detail
 
 <!-- api:MemoryVolume -->
 
-类 · `import { MemoryVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/volumes.mts#L131)
+类 · `import { MemoryVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/volumes.mts#L143)
 
-**方法索引**　[`constructor`](#memoryvolume-constructor) · [`stat`](#memoryvolume-stat) · [`readRange`](#memoryvolume-readrange) · [`listDir`](#memoryvolume-listdir) · [`read`](#memoryvolume-read) · [`commit`](#memoryvolume-commit) · [`unlink`](#memoryvolume-unlink) · [`mkdir`](#memoryvolume-mkdir) · [`rmdir`](#memoryvolume-rmdir) · [`rename`](#memoryvolume-rename)
+**方法索引**　[`constructor`](#memoryvolume-constructor) · [`iterDir`](#memoryvolume-iterdir) · [`stat`](#memoryvolume-stat) · [`readRange`](#memoryvolume-readrange) · [`listDir`](#memoryvolume-listdir) · [`read`](#memoryvolume-read) · [`commit`](#memoryvolume-commit) · [`unlink`](#memoryvolume-unlink) · [`mkdir`](#memoryvolume-mkdir) · [`rmdir`](#memoryvolume-rmdir) · [`rename`](#memoryvolume-rename)
 
 ## 成员与类型
 
@@ -28,6 +28,13 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="memoryvolume-constructor" data-path="constructor" href="#memoryvolume-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./memoryvolume.html">MemoryVolume</a></code><br><small>构造</small> | 建立内存文件树。释放最后一个引用后数据不会持久保存。 |
 | <a class="api-member" id="memoryvolume-constructor-files" data-path="constructor.files" href="#memoryvolume-constructor-files"><code>files</code></a><br><code class="api-type">Record&lt;string, string &#124; Uint8Array&gt;</code><br><small>参数 · 可选 · 默认 `{}`</small> | 卷内相对路径到文本或字节内容的映射。默认空，文本按 UTF-8 编码并自动建立父目录。 |
 | <a class="api-member" id="memoryvolume-constructor-opts" data-path="constructor.opts" href="#memoryvolume-constructor-opts"><code>opts</code></a><br><code class="api-type"><a href="./volumeoptions.html">VolumeOptions</a></code><br><small>参数 · 可选 · 默认 `{}`</small> | 可通过 capabilities 指定允许的卷操作。省略时只允许读与列目录。 |
+
+## `iterDir`
+
+| [`MemoryVolume`](#memoryvolume) · `iterDir` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="memoryvolume-iterdir" data-path="iterDir" href="#memoryvolume-iterdir"><code>iterDir()</code></a><br><code class="api-type">AsyncIterable&lt;<a href="./volumeentry.html">VolumeEntry</a>&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 按顺序产出直接子项。默认遍历完整列表，支持分页的数据源可覆盖此方法逐页获取。 |
+| <a class="api-member" id="memoryvolume-iterdir-path" data-path="iterDir.path" href="#memoryvolume-iterdir-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内目录，空字符串表示卷根目录。 |
 
 ## `stat`
 
@@ -49,7 +56,7 @@ pageClass: api-reference api-detail
 
 | [`MemoryVolume`](#memoryvolume) · `listDir` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="memoryvolume-listdir" data-path="listDir" href="#memoryvolume-listdir"><code>listDir()</code></a><br><code class="api-type">Promise&lt;string&#91;&#93;&gt;</code><br><small>方法返回</small> | 返回直接子项名称。目录名以 / 结尾，子项名称不携带父目录路径。 |
+| <a class="api-member" id="memoryvolume-listdir" data-path="listDir" href="#memoryvolume-listdir"><code>listDir()</code></a><br><code class="api-type">Promise&lt;<a href="./volumeentry.html">VolumeEntry</a>&#91;&#93;&gt;</code><br><small>方法返回</small> | 返回直接子项，目录用 type 标识，名称不含父路径和斜线。 |
 | <a class="api-member" id="memoryvolume-listdir-path" data-path="listDir.path" href="#memoryvolume-listdir-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内目录，空字符串表示卷根目录。 |
 
 ## `read`
@@ -107,7 +114,7 @@ export declare class MemoryVolume extends Volume {
     files?: Record<string, string | Uint8Array>,
     opts?: VolumeOptions,
   );
-  listDir(path: string): Promise<string[]>;
+  listDir(path: string): Promise<VolumeEntry[]>;
   read(
     path: string,
     { maxBytes }?: VolumeReadOptions,
