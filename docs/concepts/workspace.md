@@ -1,3 +1,7 @@
+<script setup>
+import DecisionDiagram from "../.vitepress/theme/DecisionDiagram.vue"
+</script>
+
 # Workspace 工作区
 
 `/workspace` 是每次会话的默认可写目录。未指定挂载时，SDK 为每个会话创建一个全新的可读写内存卷。输入数据可以挂到单独的只读目录，让脚本只把最终成果写入工作区。
@@ -74,6 +78,21 @@ try {
 只有 `/workspace` 可使用增量传输，其余卷按[挂载模式](../volumes/modes)处理。增量模式的准备与回收各自计算[传输时限](./execution#文件传输与执行时限)。文件超出预算时会在执行或提交前失败。
 
 ### 选择提交策略 {#commit}
+
+假设测试脚本写出报告后主动退出，退出码是 `7`。默认策略跳过回写，`completed` 尝试保留报告，`manual` 允许应用先看到退出码再决定。
+
+<DecisionDiagram
+  title="暂存文件何时回写？"
+  :steps="[
+    ['结果完整且输出未超限？', '否', '不发布暂存差异', '是'],
+    ['脚本正常退出或已确认超时？', '否', '不发布暂存差异', '是'],
+    ['选用 manual？', '是', '等待 commit 或 discard', '否'],
+    ['策略为 completed 或脚本成功退出？', '否', '跳过回写', '是'],
+  ]"
+  end="校验版本，逐项回写"
+/>
+
+这里的正常退出包括脚本主动返回非零退出码。确认超时要求 Runner 同时返回超时标记、退出码 `124` 和完整文件树。`commit()` 与自动回写执行相同的版本检查。实时卷已经完成的写入不经过这条流程。
 
 <div class="choice-table">
 

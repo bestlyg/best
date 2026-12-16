@@ -29,6 +29,84 @@ const pages = (await readdir("docs", { recursive: true }))
   )
   .map((file) => (file === "index.md" ? "" : file.slice(0, -3)))
   .sort();
+const diagramPages = {
+  architecture: ["architecture", "sequence"],
+  "backend/cube": ["sequence"],
+  "backend/pool": ["decision"],
+  "concepts/protocol": ["decision"],
+  "concepts/workspace": ["decision"],
+  harness: ["sequence"],
+  "plugins/command": ["sequence"],
+  "volumes/http": ["sequence"],
+  "volumes/modes": ["decision"],
+};
+
+// Check the rendered geometry, including wrapped labels on narrow screens.
+function inspectDiagrams(figures) {
+  return figures.map((figure) => {
+    const bounds = figure.getBoundingClientRect();
+    const caption = figure.querySelector("figcaption")?.innerText;
+    if (!caption || !bounds.width) throw Error("Missing diagram or caption");
+    for (const element of figure.querySelectorAll(
+      ".node, .label, .edge span",
+    )) {
+      // Connector pseudo-elements intentionally reach beyond the text box.
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const rect = range.getBoundingClientRect();
+      const box = element.getBoundingClientRect();
+      if (
+        !element.innerText.trim() ||
+        !rect.width ||
+        rect.left < bounds.left ||
+        rect.right > bounds.right ||
+        rect.left < box.left - 1 ||
+        rect.right > box.right + 1
+      )
+        throw Error("Clipped label in " + caption + " " + element.innerText);
+    }
+    if (figure.matches(".architecture")) {
+      if (figure.querySelectorAll("a.node[href]").length !== 7)
+        throw Error("Missing architecture links");
+      return "architecture";
+    }
+    if (figure.matches(".sequence")) {
+      const lines = [...figure.querySelectorAll(".lifelines i")].map(
+        (line) => line.getBoundingClientRect().x,
+      );
+      const messages = figure.querySelectorAll(".message");
+      if (lines.length !== 3 || !messages.length) throw Error(caption);
+      for (const message of messages) {
+        const { left, right } = message.getBoundingClientRect();
+        if (
+          left >= right ||
+          ![left, right].every((x) =>
+            lines.some((line) => Math.abs(line - x) < 2),
+          )
+        )
+          throw Error("Detached arrow in " + caption);
+      }
+      return "sequence";
+    }
+    const arrows = figure.querySelectorAll(".down");
+    if (!arrows.length) throw Error(caption);
+    const nodes = figure.querySelectorAll(
+      ".node:not(.blue), .canvas > :last-child",
+    );
+    for (const [i, arrow] of arrows.entries()) {
+      const { top, bottom } = arrow.getBoundingClientRect();
+      const from = nodes[i];
+      const to = nodes[i + 1];
+      if (
+        Math.abs(from.getBoundingClientRect().bottom - top) > 1 ||
+        Math.abs(to.getBoundingClientRect().top - bottom) > 1
+      )
+        throw Error("Detached branch in " + caption);
+    }
+    return "decision";
+  });
+}
+
 const comparisonGuides = {
   extensions: pages.filter((name) => name.startsWith("plugins/")),
   harness: pages.filter((name) => name.startsWith("agents/")),
@@ -199,6 +277,14 @@ try {
         ),
       }));
       assert.ok(!info.overflow, path + " horizontal overflow");
+      if (diagramPages[path]) {
+        const figures = page.locator("main figure.bs-figure");
+        assert.deepEqual(
+          await figures.evaluateAll(inspectDiagrams),
+          diagramPages[path],
+          path + " diagrams at " + width,
+        );
+      }
       if (!path && width === 390) {
         const image = await page.locator(".VPHero .image-src").boundingBox();
         const title = await page.locator(".VPHero h1").boundingBox();

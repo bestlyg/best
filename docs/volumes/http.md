@@ -1,3 +1,7 @@
+<script setup>
+import SequenceDiagram from "../.vitepress/theme/SequenceDiagram.vue"
+</script>
+
 # HttpVolume 远程文件
 
 把经过审核的下载链接映射成只读文件。脚本可以读取 `input/catalog.csv`，实际网络请求由宿主发送。脚本不能通过文件路径指定任意 URL。
@@ -38,6 +42,25 @@ const mounts = { "/input": volume }
 只接受 HTTP 或 HTTPS，客户端拒绝自动跟随重定向，读取设置了 20 秒超时。生产环境建议使用 HTTPS。请求头会用于该卷配置的地址，多个来源需要不同凭据时拆成不同卷。不要将用户自由输入的 URL 和受信请求头组合。
 
 ## 按需读取与一致性
+
+假设 Linux 上通过 [FUSE](./fuse) 挂载了上面的 `/input`。脚本打开 `input/catalog.csv`，从头读取一小段。下图假设文件超过 256 KiB，源站支持 HEAD、范围读取和强 ETag，省略了系统预读和重复的元数据查询。
+
+<SequenceDiagram
+  title="首次读取一个尚未缓存的文件块"
+  :actors="['脚本与 FUSE', '宿主 HTTP 卷', '源站']"
+  :steps="[
+    [1, 2, '查询文件信息'],
+    [2, 3, 'HEAD 请求'],
+    [3, 2, '文件大小与强 ETag', 'reply'],
+    [2, 1, '返回文件大小', 'reply'],
+    [1, 2, '读取文件开头'],
+    [2, 3, 'Range 与 If-Match'],
+    [3, 2, '206，首块 256 KiB', 'reply'],
+    [2, 1, '返回所需的字节', 'reply'],
+  ]"
+/>
+
+同一次执行中，后续读取如果命中缓存，宿主可以直接返回已有字节。脚本拿到的是文件内容，下载地址与请求头由宿主保管。
 
 实时挂载通过 HEAD 查询大小。定位读取时，`read_range` 和 `readRange` 将请求对齐到 256 KiB，合并同一区间的并发请求。SDK 检查 206、Content-Range 和正文长度。源站返回强 ETag 时，每次后续下载携带 If-Match，版本变化会中止读取。没有强 ETag 的资源应使用不可变 URL，避免不同请求读到不同版本。
 

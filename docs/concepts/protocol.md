@@ -1,3 +1,7 @@
+<script setup>
+import DecisionDiagram from "../.vitepress/theme/DecisionDiagram.vue"
+</script>
+
 # Runner 协议
 
 Python 和 TypeScript 的内置后端复用同一份 Rust 程序 `best-sandbox-runner`。一次脚本调用启动一次 Runner，进程退出后由宿主保存会话状态。自定义后端实现的是执行句柄，可以在句柄内把请求转换为其他传输格式。
@@ -20,6 +24,20 @@ runtime/target/release/best-sandbox-runner --version
 [Cube](../backend/cube)、[E2B](../backend/e2b)、[MicroVM](../backend/microvm) 和 [AgentENV](../backend/agentenv) 使用相同的准备流程。**可以使用没有预装 Runner 的 Linux 环境。** Cube、E2B 和 AgentENV 仍需指定现有模板，MicroVM 连接已有 SSH 主机。SDK 仅在当前实例内准备程序，原模板和系统安装保持不变。
 
 默认情况下，构造后端和调用 `Sandbox.create` 只保存配置。首次执行脚本时，`backend.open` 申请或复用实例，之后执行下列步骤。需要在任务开始时发现问题，可在 `spawn` 指定 `defer_compute=False` 或 `deferCompute: false`。
+
+<DecisionDiagram
+  title="远端需要上传 Runner 吗？"
+  :steps="[
+    ['Linux、Bash、bwrap 可用？', '否', '中止，检查系统依赖', '是'],
+    ['预装版本匹配？', '是', '使用预装程序', '否'],
+    ['SDK 有目标架构的程序？', '否', '中止，补齐宿主包', '是'],
+    ['缓存摘要和版本匹配？', '是', '复用缓存文件', '否'],
+    ['上传后校验通过？', '否', '中止，清理临时文件', '是'],
+  ]"
+  end="安装并使用新程序"
+/>
+
+预装、缓存和上传三条路径都能为本次句柄提供可执行文件。准备失败时，SDK 不会发送业务脚本。
 
 1. **检查环境**　通过受信通道运行固定的准备脚本，检查 Linux、Bash 和 Bubblewrap。若非交互 `PATH` 中的 `best-sandbox-runner --version` 与宿主 SDK 版本一致，直接使用。
 2. **查找缓存**　缺少程序或版本不同时，根据来宾的 `uname -m` 选择 Linux x64 或 ARM64 二进制。SDK 计算 SHA-256，在远端账户的 `$HOME/.best-sandbox-runners/` 检查同摘要文件。文件内容和版本均匹配时跳过上传。

@@ -1,3 +1,7 @@
+<script setup>
+import SequenceDiagram from "./.vitepress/theme/SequenceDiagram.vue"
+</script>
+
 # 让已有工具在沙箱里执行
 
 假设模型原来会调用 `bash({"command":"cat workspace/report.txt"})`。接入后，模型看到的工具名、描述、参数和返回格式都可以保持原样。应用在 `bash` 的处理函数里把命令交给当前会话，原有的参数校验、审批和审计仍由应用处理。
@@ -5,6 +9,19 @@
 BestSandbox 不注册工具，不改系统提示，也不会自动拦截宿主上的进程调用。仅创建沙箱不会改变现有工具的执行位置。
 
 ## 从一个 bash 工具开始
+
+<SequenceDiagram
+  title="一次由模型发起的 bash 工具调用"
+  :actors="['模型', '工具处理器', '沙箱会话']"
+  :steps="[
+    [1, 2, '调用原有 bash 工具'],
+    [2, 3, '校验和审批后提交脚本'],
+    [3, 2, '输出、错误与退出码', 'reply'],
+    [2, 1, '按原格式返回工具结果', 'reply'],
+  ]"
+/>
+
+模型只调用已有工具。如果应用拒绝这次调用，处理器就不向会话提交脚本。脚本执行期间还可以反向调用宿主显式注册的 [Command](./plugins/command#定义输入、输出和处理器)，这条路径由脚本发起。
 
 在已有的 [Session](./concepts/session) 内准备执行函数。应用负责把它交给原来的工具，示例假定这个工具接收 `command`，成功时返回标准输出，失败时抛出异常。
 

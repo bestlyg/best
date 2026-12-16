@@ -72,6 +72,8 @@ Python 测试主动延迟文件传输，检查短时限脚本仍能执行。Node
 | 同一抽象的新实现或策略 | 从[实现索引](./concepts#implementations)找到对照表，补齐适用场景、优势、限制与详情链接。写清默认行为、依赖和验证范围，标明内置实现与应用示例 |
 | 平台支持 | 记录实际运行环境、跳过条件和可复测命令，区分模拟协议、真实挂载和生产部署 |
 
+维护[架构与流程图](./architecture#diagrams)时，在对应的 Markdown 页内修改图题和步骤。时序图 `SequenceDiagram` 用从 1 开始的列号指定发送方与接收方，返回消息加 `reply` 显示为虚线。流程图 `DecisionDiagram` 的每行依次填写判断条件、向右的选项、右侧结果、向下的选项，最后的结果写在 `end`。可点击的架构图和公共样式位于 `docs/.vitepress/theme/`。图旁保留关键行为的文字说明，方便离线搜索和文本阅读。
+
 在已构建的仓库里，运行 `uv run --locked pytest -q integration/test_llms.py` 验证纯文本指南中的程序。运行 `pnpm run examples` 核对独立示例。更新站点后运行 `pnpm run docs:build` 和 `pnpm run docs:test`，后者需要 Chrome。文档上线与 SDK 发布分别按[构建与发布](./release)核对。
 
 ## 交给下一位开发者

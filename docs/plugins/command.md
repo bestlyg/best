@@ -1,3 +1,7 @@
+<script setup>
+import SequenceDiagram from "../.vitepress/theme/SequenceDiagram.vue"
+</script>
+
 # Command 命令回调
 
 脚本执行 `quote --quantity 2`，宿主收到数量为整数 `2` 的订单，脚本从标准输出读到 `{"total":42}`。用 [Python Command](../api/python/command) 或 [TypeScript Command](../api/typescript/command) 注册这项能力。定价规则、真实客户端和凭据都留在宿主。
@@ -27,6 +31,19 @@
 ## 定义输入、输出和处理器
 
 每个命令都需要 `input`、`output` 和 `handler`。Python 传入两个 Pydantic v2 模型类，Node 传入两个 Zod 4 模式。宿主可用同步或异步函数实现处理器。命令选项从输入模型生成，字段的必填性、默认值和取值范围只需在模型里声明一次。
+
+<SequenceDiagram
+  title="脚本通过 quote 查询两件商品的总价"
+  :actors="['脚本', '宿主 SDK', '业务处理器']"
+  :steps="[
+    [1, 2, 'quote --quantity 2'],
+    [2, 3, '校验后传入订单对象'],
+    [3, 2, '返回总价 42', 'reply'],
+    [2, 1, '校验并写出 JSON', 'reply'],
+  ]"
+/>
+
+图中省略了负责转发的 Runner。输入校验失败时，SDK 直接向脚本返回错误。输出校验失败时，处理器已经运行，调用外部服务产生的变更可能已经生效。
 
 在仓库中按[示例启动说明](../testing#单独启动示例)准备依赖。在 `examples/typed-command-py` 运行 `uv run --locked python main.py`，或在 `examples/typed-command-ts` 运行 `pnpm start`。在已有的 SDK 项目中直接导入校验库时，使用 `uv add 'pydantic>=2.11,<3'` 或 `pnpm add zod@^4` 声明应用依赖。
 

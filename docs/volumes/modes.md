@@ -1,3 +1,7 @@
+<script setup>
+import DecisionDiagram from "../.vitepress/theme/DecisionDiagram.vue"
+</script>
+
 # 选择挂载模式
 
 假设脚本只需读取 `assets/today.csv`，而 `/assets` 下有几千份历史文件。文件卷决定这些内容从哪里来，挂载模式决定执行前要准备多少数据，以及写入何时可见。换一个模式，脚本仍可以使用相同的路径。
@@ -11,6 +15,21 @@
 | 其余卷，例如挂到 `/assets` 的 [HttpVolume](./http) | 按后端、挂载模式和卷能力选择同步或按需访问 |
 
 宿主直接调用 `s.read_file("/assets/today.csv")` 或 `s.readFile("/assets/today.csv")` 时，由 VFS 访问卷。此时无需启动 Runner，单次宿主读取成功也不能证明脚本已经按需挂载。
+
+先看脚本要访问的路径，再看卷类型。以下判断假设该路径允许读取，后端也已支持所选模式。
+
+<DecisionDiagram
+  title="脚本读取文件时，何时准备正文？"
+  :steps="[
+    ['位于 /workspace？', '是', '按工作区策略同步或增量传输', '否'],
+    ['目录卷或 sync 模式？', '是', '执行前准备同步副本', '否'],
+    ['使用 FUSE？', '是', '按需回调宿主', '否'],
+    ['可读、可列举且无写权限？', '否', '回到同步视图', '是'],
+  ]"
+  end="WebDAV 或 ProjFS 按需读取"
+/>
+
+例如同一份 [HTTP 卷](./http#按需读取与一致性)挂在 `/assets` 时可以按需拉取，换成同步模式就会在执行前准备可见文件。选择 FUSE 时还要核对平台对可写卷的支持。
 
 ## 按任务选择
 

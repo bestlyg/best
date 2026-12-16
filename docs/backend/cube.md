@@ -1,3 +1,7 @@
+<script setup>
+import SequenceDiagram from "../.vitepress/theme/SequenceDiagram.vue"
+</script>
+
 # Cube 虚拟机
 
 Cube 后端使用 E2B 协议申请虚拟机。控制面负责实例创建、续期和删除，来宾入口负责运行命令和传递回调。两条链路应分别验证。
@@ -35,6 +39,26 @@ const backend = new CubeSandboxBackend({
 :::
 
 ## 两条链路的认证
+
+下图跟踪内置客户端首次申请 VM 并执行一条脚本的成功路径。宿主 SDK 在中间，向左管理实例，向右与 VM 内的来宾服务通信。
+
+<SequenceDiagram
+  title="新建 Cube 实例，执行后按默认策略释放"
+  :actors="['控制面', '宿主 SDK', '来宾入口']"
+  :steps="[
+    [2, 1, '按模板申请私有 VM'],
+    [1, 2, '实例 ID 与流量令牌', 'reply'],
+    [2, 3, '携令牌检查 /health'],
+    [3, 2, '来宾就绪', 'reply'],
+    [2, 3, '按需部署 Runner'],
+    [3, 2, '确认程序可用', 'reply'],
+    [2, 3, '提交执行请求'],
+    [3, 2, '返回输出与文件变更', 'reply'],
+    [2, 1, '会话关闭，请求销毁'],
+  ]"
+/>
+
+控制面返回实例 ID 时，来宾服务可能仍在启动。如果能申请 VM 却无法执行，先检查流量令牌和来宾健康检查，再排查 [Runner 部署](../concepts/protocol#guest-setup)与挂载。
 
 `endpoint` 是控制面，`sandboxUrl` 是已认证的来宾入口。创建 Cube 实例时，SDK 同时禁用互联网出站和公开入站。后者通过 `network.allowPublicTraffic = false` 请求私有入口，控制面据此签发流量令牌。来宾请求附加该令牌，同时保留 E2B 的实例 ID、端口和来宾认证头。控制面返回缺少流量令牌的实例时，SDK 在执行脚本之前尝试销毁该实例。TypeScript 通过短生命周期的本地回环转发器隔离来宾请求头。控制密钥仅由受信客户端持有。配置禁止来自模型输入。生产部署使用 TLS。
 
