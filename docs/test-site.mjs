@@ -29,15 +29,16 @@ const pages = (await readdir("docs", { recursive: true }))
   )
   .map((file) => (file === "index.md" ? "" : file.slice(0, -3)))
   .sort();
+const isBlog = (path) => path === "blog" || path.startsWith("blog/");
 const diagramPages = {
   architecture: ["architecture", "sequence"],
   "backend/cube": ["sequence"],
   "backend/pool": ["decision"],
+  "blog/ai-file-view": ["sequence"],
   "concepts/protocol": ["decision"],
   "concepts/workspace": ["decision"],
   harness: ["sequence"],
   "plugins/command": ["sequence"],
-  "volumes/ai-file-view": ["sequence"],
   "volumes/http": ["sequence"],
   "volumes/modes": ["decision"],
 };
@@ -257,7 +258,45 @@ try {
       });
       assert.equal(response.status(), 200, path);
       await page.locator("h1").first().waitFor();
-      if (path && path !== "playground") {
+      if (isBlog(path)) {
+        assert.equal(await page.locator("#VPSidebarNav").count(), 0, path);
+        assert.equal(
+          await page
+            .locator('.VPNavBarMenu a.active[href$="/blog.html"]')
+            .count(),
+          1,
+          path + " active blog navigation",
+        );
+        if (path === "blog") {
+          const posts = await page
+            .locator("main article")
+            .evaluateAll((items) =>
+              items.map((item) => ({
+                path: item.querySelector("h2 a").pathname,
+                date: item.querySelector("time").dateTime,
+              })),
+            );
+          assert.deepEqual(
+            posts.map(({ path }) => routeName(path)).sort(),
+            pages.filter((p) => p.startsWith("blog/")),
+            "blog index must list every post exactly once",
+          );
+          const dates = posts.map(({ date }) => date);
+          assert.deepEqual(
+            dates,
+            [...dates].sort().reverse(),
+            "newest post first",
+          );
+        } else {
+          assert.equal(
+            await page
+              .locator('main a[href$="/blog.html"]')
+              .evaluate((a) => a.pathname),
+            prefix + "blog.html",
+            path + " return to blog",
+          );
+        }
+      } else if (path && path !== "playground") {
         const active = page.locator('#VPSidebarNav a[aria-current="page"]');
         await active.waitFor({ state: "attached" });
         const { href, y, bottom } = await active.evaluate((link) => {
@@ -314,7 +353,7 @@ try {
           text.trim(),
         );
         if (width === 1280) {
-          for (const w of [768, 860, 960, 1024, 1160, 1280]) {
+          for (const w of [768, 860, 960, 1024, 1160, 1200, 1280]) {
             await page.setViewportSize({ width: w, height: 850 });
             const fits = await page.evaluate(() => {
               const header = document.querySelector(".VPNavBarMenu");
@@ -490,7 +529,11 @@ try {
         const expected =
           path === "guide"
             ? pages.filter(
-                (p) => p && p !== "playground" && !/^(api\/\w+|toml)\//.test(p),
+                (p) =>
+                  p &&
+                  p !== "playground" &&
+                  !isBlog(p) &&
+                  !/^(api\/\w+|toml)\//.test(p),
               )
             : [path, ...details].sort();
         assert.deepEqual(
@@ -627,9 +670,10 @@ try {
     for (const [term, target] of [
       ["核心概念", "concepts.html"],
       ["挂载模式", "volumes/modes"],
-      ["统一的文件视图", "volumes/ai-file-view"],
-      ["统一视图", "volumes/ai-file-view"],
-      ["文件视图", "volumes/ai-file-view"],
+      ["博客", "blog.html"],
+      ["统一的文件视图", "blog/ai-file-view"],
+      ["统一视图", "blog/ai-file-view"],
+      ["文件视图", "blog/ai-file-view"],
       ["LangChain", "agents/langchain"],
       ["DeepSeek", "agents/dsh"],
       ["Pi Agent", "agents/piagent"],
@@ -672,6 +716,15 @@ try {
     const raw = page.locator(nav + ' a[href$="/llms.txt"]');
     assert.equal(await raw.getAttribute("href"), prefix + "llms.txt");
     assert.ok(await raw.isVisible());
+    await page
+      .locator(nav)
+      .getByRole("link", { name: "博客", exact: true })
+      .click();
+    await page.waitForURL(base + "blog.html");
+    await page.locator('main a[href$="/blog/ai-file-view.html"]').click();
+    await page.waitForURL(base + "blog/ai-file-view.html");
+    await page.locator('main a[href$="/blog.html"]').click();
+    await page.waitForURL(base + "blog.html");
     await page.goto(base + "toml.html", { waitUntil: "networkidle" });
     const search = page.getByRole("searchbox", {
       name: "搜索 TOML 字段或路径",

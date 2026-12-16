@@ -64,7 +64,9 @@ pnpm run build
 |---|---|---|
 | 接手源码开发的助手 | 本文件 | 模块、工具链、测试入口或长期设计约定改变 |
 | 使用 SDK 的编程助手 | [llms.txt](docs/public/llms.txt) | 安装、导入、默认行为、接入示例或安全边界改变。用 `uv run --locked pytest -q integration/test_llms.py` 直接验证文中程序 |
-| 开发者和使用者 | [文档站](docs/) 与 [示例](examples/) | 概念和框架各自成页，脚本语言放在执行脚本页。新增页面登记到[侧栏](docs/.vitepress/config.mts)，示例登记到[启动测试](test-examples.mjs) |
+| 开发者和使用者 | [文档站](docs/) 与 [示例](examples/) | 概念和框架各自成页，脚本语言放在执行脚本页。新增指南登记到[侧栏](docs/.vitepress/config.mts)，示例登记到[启动测试](test-examples.mjs) |
+
+开发手记放在 [docs/blog](docs/blog/) 下，每篇一个 Markdown 文件，填写 `title`、`description` 和带引号的 `date`（YYYY-MM-DD），正文保留返回博客的链接。[博客首页](docs/blog.md)按日期倒序自动收录，文章不进文档侧栏。
 
 同一抽象增加实现或策略时，更新[实现索引](docs/concepts.md#implementations)和对应的选型表。写明适用场景、优势、限制、默认值和运行条件，链接到具体用法。区分 SDK 内置实现、平台支持和应用侧示例。
 

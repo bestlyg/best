@@ -48,7 +48,6 @@ const sidebar: DefaultTheme.SidebarItem[] = [
     ["存储键", "/concepts/storage"],
   ]),
   chapter("虚拟文件系统", [
-    ["给 AI 一个统一的文件视图", "/volumes/ai-file-view"],
     ["路径与挂载表", "/volumes/vfs"],
     ["选择文件卷", "/volumes/volume"],
     ["卷能力", "/volumes/capabilities"],
@@ -171,6 +170,7 @@ export default defineConfig({
       },
       { text: "执行后端", link: "/backends", activeMatch: "^/backend" },
       { text: "参考手册", activeMatch: "^/(api/|toml)", items: references },
+      { text: "博客", link: "/blog", activeMatch: "^/blog" },
       { text: "Playground", link: "/playground" },
       { text: "AI 纯文本", link: "/best-sandbox/llms.txt", target: "_blank" },
     ],
@@ -178,6 +178,7 @@ export default defineConfig({
       { icon: "github", link: "https://github.com/bestlyg/best-sandbox" },
     ],
     sidebar: {
+      "/blog": [],
       "/toml": referenceSidebar("toml"),
       "/api/python": referenceSidebar("python"),
       "/api/typescript": referenceSidebar("typescript"),
