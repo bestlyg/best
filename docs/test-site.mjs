@@ -151,7 +151,7 @@ function incompleteRows(tables) {
   return tables.flatMap((table) => {
     const rows = [...table.querySelectorAll("tbody tr")];
     if (!rows.length) return ["empty table"];
-    const labels = table.matches(".write-modes, .write-volumes")
+    const labels = table.matches(".write-modes, .write-volumes, .mount-modes")
       ? [...table.querySelectorAll("thead th")]
           .slice(1)
           .map((th) => th.textContent)
@@ -160,7 +160,7 @@ function incompleteRows(tables) {
         : ["服务卷", "命令回调"];
     return rows
       .filter(({ cells }) => {
-        if (cells.length !== 3) return true;
+        if (cells.length !== labels.length + 1) return true;
         return [...cells].some((cell, i) => {
           if (
             !cell.innerText.trim() ||
@@ -505,6 +505,31 @@ try {
           [],
           path + " incomplete comparison at " + width,
         );
+      }
+      if (path === "volumes/modes") {
+        const modes = page.locator("main .mount-modes");
+        assert.equal(
+          await modes.locator("th:nth-child(2)").textContent(),
+          "写入支持",
+        );
+        const writes = await modes
+          .locator("tbody tr")
+          .evaluateAll((rows) =>
+            Object.fromEntries(
+              rows.map((row) => [
+                row.cells[0].querySelector("a").textContent,
+                row.cells[1].textContent,
+              ]),
+            ),
+          );
+        assert.deepEqual(writes, {
+          同步: "同步回写",
+          WebDAV: "只读挂载，可写卷自动同步回写",
+          "Linux FUSE": "实时写入",
+          macFUSE: "只读挂载，拒绝可写卷",
+          ProjFS: "只读挂载，可写卷自动同步回写",
+          WinFsp: "实时写入",
+        });
       }
       if (path === "backends") {
         for (const section of ["choice-table", "backend-modes"]) {

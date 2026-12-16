@@ -5,7 +5,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 假设脚本只需读取 `assets/today.csv`，而 `/assets` 下有几千份历史文件。文件卷决定这些内容从哪里来，挂载模式决定执行前要准备多少数据，以及写入何时可见。换一个模式，脚本仍可以使用相同的路径。
 
-需要改动原件时，先查[哪些挂载支持写入](./writes)，再决定是否允许脚本在运行中提交修改。
+需要修改文件时，可以直接对照[各模式的写入支持](#按任务选择)。
 
 ## 先判断这个挂载是否受模式影响
 
@@ -36,22 +36,22 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 ## 按任务选择
 
-服务卷有四种模式。先确定[执行后端](../backends#capabilities)能用哪些模式，再看脚本是扫描整个目录，还是只读其中几个文件。下表中的 `fuse` 按执行平台列出三种实现。
+先确认[执行后端](../backends#capabilities)支持的模式，再看下表的**写入支持**。实时写入可以在脚本运行中修改原卷，同步回写则先改临时副本，默认在脚本成功退出后提交。两者都要求[卷能力](./capabilities)和[会话权限](../concepts/permissions)允许写入。
 
-<div className="choice-table">
+<div className="choice-table mount-modes">
 
-| 模式与平台 | 优势与适用场景 | 代价与限制 |
-|---|---|---|
-| [同步](./sync) `sync` | 一次备齐本轮的输入，之后在临时副本里操作。小项目或每次都要读全量时无需挂载驱动 | 即使只读一个文件也要准备整个可见目录。单卷最多 4,096 项、32 MiB 正文 |
-| [WebDAV](./webdav) `webdav` | macOS 自带客户端，免装驱动即可按需读只读服务卷 | 需要本机回环监听和系统挂载权限。客户端可能预读，可写卷走同步 |
-| [Linux FUSE](./fuse) `fuse` | Linux、WSL2 及支持回调的 Linux 来宾可按需读写，大目录中只取几份文件时能减少传输 | 需要设备和运行库。频繁小读会增加往返，成功的实时写入可能在脚本失败后保留 |
-| [macFUSE](../backend/macos#可选的-macfuse) `fuse` | 已经部署 macFUSE 的 Mac 可沿用 FUSE 接口按需读取 | 需要可用的 macFUSE 5。仅支持只读实时卷，写入任务请换模式 |
-| [ProjFS](../backend/projfs) `projfs` | 原生 Windows 使用系统投影功能按需读取，无需另装第三方驱动 | 需要启用可选组件和本地 NTFS。可写卷仍走同步 |
-| [WinFsp](../backend/winfsp) `fuse` | 原生 Windows 需要脚本运行时就更新授权服务卷时可用 | 需 WinFsp 2.x 和本地 NTFS 临时目录。实时写入不会随脚本失败撤回 |
+| 模式与平台 | 写入支持 | 优势 | 限制 |
+|---|---|---|---|
+| [同步](./sync) `sync` | **同步回写** | 无需挂载驱动，适合小目录或全量读取 | 预先复制全部可见输入。单卷最多 4,096 项、32 MiB 正文 |
+| [WebDAV](./webdav) `webdav` | **只读挂载**，可写卷自动同步回写 | macOS 自带客户端，按需读取，免装驱动 | 需要回环监听和系统挂载权限，客户端可能预读 |
+| [Linux FUSE](./fuse) `fuse` | **实时写入** | Linux、WSL2 和支持回调的 Linux 来宾可按需读写 | 需要 FUSE 设备和运行库，频繁小读会增加往返 |
+| [macFUSE](../backend/macos#可选的-macfuse) `fuse` | **只读挂载**，拒绝可写卷 | 已安装 macFUSE 的 Mac 可按需读取 | 需要 macFUSE 5。写入时须改选 `sync` 或 `webdav` |
+| [ProjFS](../backend/projfs) `projfs` | **只读挂载**，可写卷自动同步回写 | Windows 原生按需读取，无需第三方驱动 | 需要启用 ProjFS 组件和使用本地 NTFS |
+| [WinFsp](../backend/winfsp) `fuse` | **实时写入** | Windows 原生进程可在执行中更新服务卷 | 需要 WinFsp 2.x 和本地 NTFS 临时目录 |
 
 </div>
 
-macOS 默认使用 WebDAV，Linux 和 Windows 默认的 WSL2 后端使用 FUSE。Docker 和 AgentENV 使用同步模式。具体支持范围见[后端对照表](../backends)。
+macOS 默认使用 WebDAV，Linux 和 Windows 默认的 WSL2 后端使用 FUSE。Docker 和 AgentENV 只支持同步模式。要核对具体文件卷的写入操作或验证失败后的结果，见[写入对照与示例](./writes)。
 
 ## 用同一份输入验证选择
 

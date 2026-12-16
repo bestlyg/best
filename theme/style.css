@@ -40,6 +40,22 @@
 :is(.write-modes, .write-volumes) th:last-child {
   width: 50%;
 }
+.mount-modes {
+  --second-column: "写入支持";
+  --third-column: "优势";
+}
+.mount-modes th:nth-child(2) {
+  width: 19%;
+}
+.mount-modes th:last-child {
+  width: 32%;
+}
+@media (min-width: 640px) {
+  .rp-doc .mount-modes :is(th, td) {
+    min-width: 0;
+    padding-inline: 8px;
+  }
+}
 .choice-table td:first-child a {
   font-weight: 600;
 }
@@ -71,8 +87,11 @@
     margin-right: 0.6em;
     font-weight: 600;
   }
-  :is(.choice-table, .backend-modes) td:last-child::before {
+  :is(.choice-table, .backend-modes) td:nth-child(3)::before {
     content: var(--third-column, "限制");
+  }
+  .mount-modes td:nth-child(4)::before {
+    content: "限制";
   }
 }
 
