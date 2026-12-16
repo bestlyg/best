@@ -122,6 +122,12 @@ const comparisonGuides = {
   "volumes/volume": ["memory", "directory", "http", "opendal", "custom"].map(
     (name) => "volumes/" + name,
   ),
+  "volumes/writes": [
+    ...pages.filter((name) => name.startsWith("backend/")),
+    ...["memory", "directory", "http", "opendal", "custom"].map(
+      (name) => "volumes/" + name,
+    ),
+  ],
   "volumes/modes": [
     "volumes/sync",
     "volumes/webdav",
@@ -145,9 +151,13 @@ function incompleteRows(tables) {
   return tables.flatMap((table) => {
     const rows = [...table.querySelectorAll("tbody tr")];
     if (!rows.length) return ["empty table"];
-    const labels = table.classList.contains("choice-table")
-      ? ["优势", "限制"]
-      : ["服务卷", "命令回调"];
+    const labels = table.matches(".write-modes, .write-volumes")
+      ? [...table.querySelectorAll("thead th")]
+          .slice(1)
+          .map((th) => th.textContent)
+      : table.classList.contains("choice-table")
+        ? ["优势", "限制"]
+        : ["服务卷", "命令回调"];
     return rows
       .filter(({ cells }) => {
         if (cells.length !== 3) return true;
@@ -787,6 +797,7 @@ try {
     for (const [term, target] of [
       ["核心概念", "concepts"],
       ["挂载模式", "volumes/modes"],
+      ["哪些挂载支持写入", "volumes/writes"],
       ["博客", "blog"],
       ["统一的文件视图", "blog/ai-file-view"],
       ["统一视图", "blog/ai-file-view"],

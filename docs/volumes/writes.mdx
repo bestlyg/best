@@ -1,0 +1,145 @@
+---
+description: 对照 BestSandbox 各执行后端和文件卷的写入能力，区分只读、实时写入与同步回写。用 Python 和 TypeScript 验证脚本失败后文件是否改变。
+---
+
+import { Tabs, Tab } from "@rspress/core/theme"
+
+# 哪些挂载支持写入
+
+假设脚本从 `assets/orders.csv` 读取订单，把汇总结果写到 `reports/total.csv`。有两个问题要分别确认。**卷和会话权限决定能不能写，执行后端和挂载模式决定修改何时传回宿主。**
+
+- **只想生成一份报告**，直接写 `workspace/total.csv`。各内置执行后端都支持默认的可写工作区，输入卷可以保持只读。
+- **要修改已有文件**，先查[文件卷的能力](#volumes)。例如 `HttpVolume` 只读，换成支持实时写入的后端也不能覆盖源站文件。
+- **要让宿主在脚本结束前收到修改**，查下面的实时写入列。只需在脚本成功后交付时，可以选 [Sync 同步回写](./sync)。
+
+## 后端何时能把修改写回去 {#backends}
+
+下表针对挂在 `/reports` 等路径上的**可写服务卷**，假定卷已开放所需操作、会话也允许写入。这里讨论的是 BestSandbox 当前实现。表中的「不支持」只针对实时写入。
+
+<div className="choice-table write-modes">
+
+| 后端与模式 | 实时写入 | 可写服务卷的处理方式 |
+|---|---|---|
+| [macOS](../backend/macos) 默认 `webdav` | 不支持 | 只读输入走 [WebDAV](./webdav)，可写卷自动走 `sync`。两种卷可以在同一次执行中共存 |
+| [macOS](../backend/macos#可选的-macfuse) 显式 `fuse` | 不支持 | 发现可写服务卷时，执行前报错。改用 `sync` 或默认的 `webdav` |
+| [Windows ProjFS](../backend/projfs) | 不支持 | 只投影只读输入，可写卷自动走 `sync` |
+| [Docker](../backend/docker)、[AgentENV](../backend/agentenv) | 不支持 | 只提供 `sync`，执行结束后按提交策略回写 |
+| [Linux](../backend/linux)、[Windows WSL2](../backend/wsl)、[Cube](../backend/cube) | 支持，默认 `fuse` | 通过 Linux FUSE 实时写入。需要延后提交时显式选 `sync` |
+| [Windows WinFsp](../backend/winfsp) | 支持，默认 `fuse` | 在原生 Windows 上需要 WinFsp 驱动。也可以显式选 `sync` |
+| [E2B](../backend/e2b)、[MicroVM](../backend/microvm) | 可选 `fuse` | 默认 `sync`。来宾具备 [FUSE 运行条件](./fuse#启用前的检查)后，可显式开启实时写入 |
+| [ManagedBackend](../backend/pool#manager) | 取决于底层后端 | 客户端与管理器的模式必须一致。使用可写 FUSE 前要确认实际执行平台支持 |
+| [自定义后端](../backend/custom) | 由实现决定 | 默认 `sync`。实时访问需要后端实现文件回调，并落实声明的权限 |
+
+</div>
+
+**两个例外。** [目录卷](./directory)总是给脚本一份同步副本。`/workspace` 走独立的[工作区传输策略](../concepts/workspace#传输与提交)，默认同步，也可以在支持的后端启用增量传输。这两者都不会因为后端选了 `fuse` 就变成实时挂载。
+
+以上针对脚本进程。宿主直接调用 `session.write_file()` 或 `session.writeFile()` 时，SDK 通过[虚拟文件系统](./vfs)访问卷，不用等下一次脚本执行。卷能力和会话权限仍然生效。
+
+## 文件卷允许哪些修改 {#volumes}
+
+<div className="choice-table write-volumes">
+
+| 文件卷 | 默认权限 | 可开放的写入操作 |
+|---|---|---|
+| [HttpVolume](./http) | 固定只读 | 无。需要上传结果时，由宿主调用上传接口，或提供支持写入的自定义卷 |
+| [MemoryVolume](./memory) | 手动创建时只读 | 可按需开启创建、覆盖、删除、改名和目录操作。内容保存在宿主内存中 |
+| [DirectoryVolume](./directory) | 只读 | 可按需开放文件和目录修改。脚本的修改经同步回写到指定的宿主目录 |
+| [OpenDALVolume](./opendal#为不同数据选择写入能力) | 只读 | 可按存储服务能力开启新建、条件覆盖和建目录。当前适配器不支持删除、改名和移除目录 |
+| [自定义 Volume](./custom) | 基类默认只读 | 需要声明能力，并实现对应操作与版本校验 |
+
+</div>
+
+`create` 用于新建文件，`write` 用于覆盖已有文件。只授予 `write` 时，第一次生成 `total.csv` 就可能失败。一个先写临时文件、再改名替换原件的程序，还会用到创建和改名等操作。可以按程序的实际行为[逐项授权](./capabilities#八种操作)。
+
+会话的 [`deny_write` / `denyWrite`](../concepts/permissions) 可以进一步限制路径。即使脚本能在暂存目录生成临时文件，宿主回写时仍会检查目标路径、操作能力和原文件版本。
+
+## 实测一次成功和一次失败 {#example}
+
+在已[安装 SDK](../guide#安装) 的项目里运行下面任一示例。这里固定使用 `sync`，让不同平台都能观察到相同的写回时机。输入卷 `/assets` 保持只读，只给输出卷 `/reports` 开放创建和覆盖。
+
+<Tabs>
+
+<Tab label="Python">
+
+保存为 `writes.py`，执行 `uv run python writes.py`。
+
+```python
+import asyncio
+from best_sandbox import MemoryVolume, Sandbox, VolumeCapabilities, local_backend
+
+
+async def main():
+    box = Sandbox.create(
+        backend=local_backend(volume_mode="sync"),
+        mounts={
+            "/assets": MemoryVolume({"amount.txt": "42"}),
+            "/reports": MemoryVolume(
+                capabilities=VolumeCapabilities(create=True, write=True)
+            ),
+        },
+    )
+    try:
+        async with box.spawn() as s:
+            saved = await s.bash("cat assets/amount.txt > reports/total.txt")
+            assert saved.exit_code == 0, saved.stderr
+            assert await s.read_file("/reports/total.txt") == "42"
+
+            failed = await s.bash("echo 99 > reports/total.txt && exit 7")
+            assert failed.exit_code == 7
+            print(await s.read_file("/reports/total.txt"))
+    finally:
+        await box.close()
+
+
+asyncio.run(main())
+```
+
+</Tab>
+
+<Tab label="TypeScript">
+
+使用 Node.js 22.19 及以上版本，保存为 `writes.mts`，执行 `pnpm exec node writes.mts`。
+
+```ts
+import assert from "node:assert/strict"
+import { MemoryVolume, Sandbox, VolumeCapabilities, localBackend } from "best-sandbox"
+
+const box = Sandbox.create({
+  backend: localBackend({ volumeMode: "sync" }),
+  mounts: {
+    "/assets": new MemoryVolume({ "amount.txt": "42" }),
+    "/reports": new MemoryVolume({}, {
+      capabilities: new VolumeCapabilities({ create: true, write: true }),
+    }),
+  },
+})
+try {
+  const s = await box.spawn()
+  try {
+    const saved = await s.bash("cat assets/amount.txt > reports/total.txt")
+    assert.equal(saved.exitCode, 0, saved.stderr)
+    assert.equal(await s.readFile("/reports/total.txt"), "42")
+
+    const failed = await s.bash("echo 99 > reports/total.txt && exit 7")
+    assert.equal(failed.exitCode, 7)
+    console.log(await s.readFile("/reports/total.txt"))
+  } finally {
+    await s.close()
+  }
+} finally {
+  await box.close()
+}
+```
+
+</Tab>
+
+</Tabs>
+
+两段程序最后都打印 **42**。第一次脚本退出码为 0，宿主收到新文件。第二次脚本在临时副本里写入 99，随后以 7 退出。默认 `success` 策略丢弃了这次暂存修改，宿主仍读到第一次提交的内容。
+
+## 写入失败时，先检查哪里 {#diagnosis}
+
+- **Mac 上连 `cat` 都没启动，提示 `Writable service volumes require sync`。** SDK 在启动脚本前根据卷权限选择挂载方式。即使这条命令只读，显式 `fuse` 也不接收可写服务卷。只需读时收紧卷权限，需要写时切换模式。
+- **脚本里读到了新值，宿主仍看到旧值。** 先核对退出码和[提交策略](../concepts/workspace#commit)。`manual` 需要显式 `commit()`，提交时还可能遇到版本冲突。同步模式会先准备整个可见卷，大目录也要检查[同步容量限制](./sync#一次执行的三个阶段)。
+- **脚本失败，源文件却已经变了。** [实时卷](./fuse#写入时序与性能)可能在运行中就提交写入。同步模式也按文件逐项提交，后一个文件失败不会自动撤销前一个文件。需要整批结果同时生效时，先写私有工作区，交给宿主校验，再由支持事务的目标系统统一发布。

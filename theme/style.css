@@ -20,11 +20,25 @@
   --second-column: "服务卷";
   --third-column: "命令回调";
 }
+.write-modes {
+  --second-column: "实时写入";
+  --third-column: "可写服务卷的处理方式";
+}
+.write-volumes {
+  --second-column: "默认权限";
+  --third-column: "可开放的写入操作";
+}
 .choice-table th:first-child {
   width: 21%;
 }
 .choice-table th:last-child {
   width: 41%;
+}
+:is(.write-modes, .write-volumes) th:first-child {
+  width: 27%;
+}
+:is(.write-modes, .write-volumes) th:last-child {
+  width: 50%;
 }
 .choice-table td:first-child a {
   font-weight: 600;

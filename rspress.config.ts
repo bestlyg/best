@@ -62,6 +62,7 @@ const sidebar: SidebarGroup[] = [
   ]),
   chapter("挂载模式", [
     ["选择挂载模式", "/volumes/modes"],
+    ["哪些挂载支持写入", "/volumes/writes"],
     ["缓存与 I/O 限制", "/volumes/budgets"],
     ["Sync 同步回写", "/volumes/sync"],
     ["WebDAV 按需读取", "/volumes/webdav"],
