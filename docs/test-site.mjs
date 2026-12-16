@@ -39,6 +39,8 @@ const diagramPages = {
   "backend/cube": ["sequence"],
   "backend/pool": ["decision"],
   "blog/ai-file-view": ["sequence"],
+  "blog/fuse-and-open": ["sequence"],
+  "blog/webdav-on-macos": ["sequence"],
   "concepts/protocol": ["decision"],
   "concepts/workspace": ["decision"],
   harness: ["sequence"],
@@ -365,6 +367,13 @@ try {
         ),
       }));
       assert.ok(!info.overflow, path + " horizontal overflow");
+      if (path === "blog/webdav-on-macos") {
+        const table = page.locator("main .blog-metrics table");
+        assert.ok(
+          await table.evaluate((t) => t.offsetWidth <= t.parentElement.clientWidth),
+          "GET counts and response bytes should fit together at " + width,
+        );
+      }
       if (diagramPages[path]) {
         const figures = page.locator("main figure.bs-figure");
         assert.deepEqual(
@@ -751,6 +760,9 @@ try {
       ["统一的文件视图", "blog/ai-file-view"],
       ["统一视图", "blog/ai-file-view"],
       ["文件视图", "blog/ai-file-view"],
+      ["为什么选 FUSE", "blog/fuse-and-open"],
+      ["macFUSE 装好了", "blog/macfuse-on-desktop"],
+      ["读一个字节", "blog/webdav-on-macos"],
       ["LangChain", "agents/langchain"],
       ["DeepSeek", "agents/dsh"],
       ["Pi Agent", "agents/piagent"],

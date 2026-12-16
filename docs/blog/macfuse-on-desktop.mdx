@@ -1,0 +1,107 @@
+---
+title: macFUSE 装好了，为什么还要进系统设置？
+date: "2026-12-16"
+sidebar: false
+footer: false
+description: 开发机上早就启用的文件系统扩展，成了用户第一次打开桌面应用的门槛。从一条 cat 命令讲起，看看怎样确认挂载真的生效，以及我们为什么改用系统自带的客户端。
+---
+
+import { PostDate } from "../../theme/Blog"
+
+# macFUSE 装好了，为什么还要进系统设置？
+
+[← 返回博客](../blog) · <PostDate />
+
+把 [FUSE 按需读文件的方案](./fuse-and-open)搬到桌面端时，我很希望 Mac 和 Linux 能共用一套实现。Runner 已经会处理目录、属性和读取请求，Mac 上接入 macFUSE，连上层脚本都不用改。
+
+站在第一次打开桌面应用的用户那边，这件事就有点奇怪了。
+
+> 我只想让 AI 看一张表，为什么要先装一个叫 macFUSE 的东西，还要去系统设置里打开一个开关？
+
+在我自己的开发机上，这个开关只要打开一次。之后每次演示，我都从**已经配好**的状态开始。桌面应用交给别人时，每个人都要经历那次被我跳过的准备。
+
+## 安装包、系统开关、实际挂载是三件事
+
+排查时，第一件事很容易确认。BestSandbox 的 Rust Runner 在需要挂载时才加载 `/usr/local/lib/libfuse.2.dylib`。能找到这个文件，说明库在机器上。接下来还要看 Runner 选择了哪条路径。
+
+```text
+backend=fskit,local,nobrowse
+```
+
+这里的 `backend=fskit` 是传给 macFUSE 的挂载选项。它和 BestSandbox 配置里选择本地执行还是远端 VM 的 `backend` 分属两层。我们用 macFUSE 5 的 FSKit 实现，本地卷还要在系统设置的文件系统扩展里确认 **macFUSE (local)** 已启用。
+
+搜安装问题时，很容易读到另一套说明，里面提到了恢复模式、内核扩展和重启。macFUSE 确实还提供内核后端，Apple 芯片的 Mac 在首次允许第三方内核扩展时可能涉及启动安全策略。**这里选用的 FSKit 路径无需为此修改启动安全策略。** 排查前值得先核对 [macFUSE 的两种后端](https://github.com/macfuse/macfuse/wiki/FUSE-Backends)和[各自的安装说明](https://github.com/macfuse/macfuse/wiki/Getting-Started)。
+
+这仍然留下了那个系统开关。如果公司的设备策略不允许用户启用扩展，多写几行安装教程也解决不了问题。
+
+## 最容易误判的两次成功
+
+我想确认一台 Mac 能不能挂载，最顺手的两个测试都不够。
+
+**第一回，宿主读到了文件。** 调用 `session.read_file("/assets/check.txt")` 能拿到内容，证明宿主的挂载表和数据源能工作。这条路径压根没经过系统挂载。
+
+**第二回，沙箱也跑通了。** 在空工作区里执行 `echo 42`，Runner 能启动脚本。可默认工作区使用同步副本，这次调用还用不上 macFUSE。
+
+后来我把测试缩到只剩一个文件。显式选 `fuse`，挂一个只读内存卷，让单独的 `cat` 进程把内容读出来。这样暂时不用排查 HTTP 地址、认证和网络。
+
+```python
+import asyncio
+from best_sandbox import MacOSSandboxBackend, MemoryVolume, Sandbox
+
+
+async def main():
+    box = Sandbox.create(
+        backend=MacOSSandboxBackend(volume_mode="fuse"),
+        mounts={"/assets": MemoryVolume({"check.txt": "42"})},
+    )
+    try:
+        async with box.spawn() as session:
+            result = await session.bash("cat assets/check.txt")
+            assert result.exit_code == 0, result.stderr
+            assert result.stdout == "42"
+            print(result.stdout)
+    finally:
+        await box.close()
+
+
+asyncio.run(main())
+```
+
+我在启用了 macFUSE 的 Mac 上跑这段程序，得到了 `42`。如果在启动脚本前就出现 `FUSE unavailable` 或 `FUSE mount timeout`，可以先核对当前账户的扩展状态和程序实际加载的库。Runner 启动挂载进程后，还会等挂载点的设备号改变才继续。单看进程已经启动，仍然早了一步。
+
+## 差一个斜线，查错了整台机器
+
+上面两次读取，一个写 `/assets/check.txt`，另一个写 `assets/check.txt`。我希望把同一个路径同时交给搜索工具和脚本，这个斜线最容易漏掉。
+
+在 SDK 里，`/` 从会话的逻辑根目录算起。Mac 的 [Seatbelt 后端](../backend/macos)给每次执行准备独立目录，挂载点在这个目录下。脚本里的 `/` 依旧指向系统根目录。即使挂载成功，`cat /assets/check.txt` 也会去别处查找。
+
+我现在给 AI 的路径相对于脚本的起始目录。程序如果需要先 `cd`，就提前保存绝对路径。
+
+```bash
+input="$PWD/assets/check.txt"
+cd workspace
+cat "$input"
+```
+
+这个约定也让应用不用把每轮都会变化的临时目录写进对话历史。
+
+## 明明只跑了 cat，为什么提示需要同步
+
+我又把例子里的 `MemoryVolume` 改成可读写，脚本仍是同一句 `cat assets/check.txt`。两种模式给出了不同的结果。
+
+| Mac 上的模式 | 同一个可写服务卷，同一条命令 |
+|---|---|
+| 显式 `fuse` | 执行前收到 `Writable service volumes require sync` |
+| 默认 `webdav` | 读到 `42`，该卷走同步副本 |
+
+SDK 在启动进程前就得决定怎么准备这个卷。它看的是卷能力和本次会话允许的操作。哪怕这一轮脚本只打算读，挂载时仍得为已经授予的写权限负责。**这是 BestSandbox 当前 macOS 后端的限制**，不能据此推断 macFUSE 本身只能读。
+
+对这类任务，我把输入卷设为只读，让脚本把新结果写进 `workspace/`。用户想改原文件时，再单独决定要不要写回。
+
+## 最后，拿掉了首次使用前的安装步骤
+
+我们保留了显式的 `fuse` 选项，已经部署 macFUSE 的环境仍能用。普通 Mac 上，符合条件的只读服务卷交给系统自带的 WebDAV 客户端。输入很小，或设备策略连本地监听都不允许时，可以显式选择 [Sync](../volumes/sync)。
+
+挂载失败时我也不希望程序悄悄改成全量同步。用户允许 AI 在一个目录里选一张表，和愿意等整个目录复制完，是两件相差很远的事。
+
+换掉默认值之后，新的问题变成了，数据源只提供普通 HTTP，谁来和 Mac 说 WebDAV？我在[下一篇](./webdav-on-macos)里搭了一个本地源站，把三种方式实际取走的字节数都记了下来。

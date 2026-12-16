@@ -1,0 +1,163 @@
+---
+title: 用 WebDAV 读一个字节，源站发了多少数据？
+date: "2026-12-16"
+sidebar: false
+footer: false
+description: 换用 Mac 自带的 WebDAV 客户端之后，普通 HTTP 接口也能变成脚本里的目录。我让同一个脚本分别跑在 Sync、WebDAV 和 macFUSE 上，记录了源站实际发出的响应正文。
+---
+
+import { PostDate } from "../../theme/Blog"
+import SequenceDiagram from "../../theme/SequenceDiagram"
+
+# 用 WebDAV 读一个字节，源站发了多少数据？
+
+[← 返回博客](../blog) · <PostDate />
+
+我在 Mac 上给沙箱准备了两份文件，各 800,000 字节。Python 只问了两个问题。
+
+```python
+from pathlib import Path
+
+print(Path("assets/b").stat().st_size)
+with open("assets/a", "rb") as f:
+    print(f.read(1))
+```
+
+先问 `b` 有多大，再取 `a` 的第一个字节。使用默认 WebDAV 挂载时，源站一共发出了 **786,432 字节**的正文。这里面属于 `b` 的字节数是 **0**。
+
+这两个数字放在一起，恰好能解释我为什么愿意把 WebDAV 设成 [Mac 桌面端的默认选项](./macfuse-on-desktop)，以及为什么我不会承诺“脚本读多少，网络就下载多少”。
+
+## 从普通 HTTP 到一个可打开的目录
+
+当初我有个顾虑。外部服务已经能给出下载地址，难道要让每个提供文件的团队都再实现一遍 WebDAV？
+
+后来我们把 WebDAV 放在了同一台 Mac 的两个进程之间。Runner 在回环地址启动临时服务，调用系统自带的 `/sbin/mount_webdav` 把目录挂进本次执行的 `assets/`。应用依旧用 [HttpVolume](../volumes/http) 把文件名对应到受信的下载地址。
+
+<SequenceDiagram
+  title="查 b 的大小，再读取 a 的内容"
+  actors={['Mac 系统客户端', '本地 Runner', '宿主 SDK']}
+  steps={[
+    [1, 2, '查询文件属性'],
+    [2, 3, '请求 b 的大小'],
+    [3, 2, '通过 HEAD 得到大小', 'reply'],
+    [2, 1, '返回文件属性', 'reply'],
+    [1, 2, 'GET 请求读取 a'],
+    [2, 3, '请求 a 的一段数据'],
+    [3, 2, '从源站获取文件块', 'reply'],
+    [2, 1, '返回文件内容', 'reply'],
+  ]}
+/>
+
+图里只画主要步骤。左边是系统客户端和 Runner 之间的 WebDAV。客户端可以用 [PROPFIND](https://datatracker.ietf.org/doc/html/rfc4918#section-9.1) 查询属性和目录成员。右边是宿主按卷的能力取数据。源站看到的是普通 HTTP 的 `HEAD` 和 `GET`。如果换成内存卷，连这两种源站请求也省了。
+
+对脚本来说，拿到的是文件描述符。源站的认证头留在宿主，脚本无需自己联网。这里有两个不同的请求记录可以看，**要算远端流量，就得去源站记账**。数 Python 调了几次 `read`，或者数本机收到了几次 WebDAV 请求，都得不到答案。
+
+## 三种挂载方式的实测结果 {#experiment}
+
+我在同一台搭载 Apple 芯片的 Mac 上跑了三轮，macFUSE 采用 FSKit 后端。每轮为每种模式新建沙箱和 HTTP 卷，使用默认的 256 KiB 分块。本地模拟源站支持 `HEAD` 和单段 `Range`。下面统计源站写出的 GET 响应正文，不含响应头、挂载协议开销和其他通信。三轮记录相同。
+
+<div className="blog-metrics">
+
+| 模式 | GET a | GET b | 正文（字节） |
+|---|---:|---:|---:|
+| Sync | 1 次 | 1 次 | 1,600,000 |
+| WebDAV | 3 次 | 0 次 | 786,432 |
+| macFUSE | 4 次 | 0 次 | 800,000 |
+
+</div>
+
+**为什么 `b` 没有正文？** 两种按需模式都向源站查询了 `b` 的大小。源站在 `HEAD` 响应里给出了 `Content-Length`。如果服务端不支持这一步，SDK 可能需要整读才能确定大小。同步模式则在脚本启动前就把两份可见文件备齐了。
+
+**为什么 `a` 发了这么多？** 应用读一个字节，Python 可以使用缓冲，操作系统和挂载客户端也可以预读。等到宿主 HTTP 卷收到读取请求，它还会按块取数据。我看到 WebDAV 这一轮发了三个 262,144 字节的块，macFUSE 多取了最后的 13,568 字节。单靠源站日志，无法把每一次预读精确归因给某一层。
+
+我又让源站忽略 `Range`，直接返回整份文件和状态码 `200`。这次两种按需模式都取回了 `a` 的 800,000 字节。这个小文件在默认的整读回退额度内，换成超过额度的大文件，SDK 会[拒绝整读](../volumes/budgets)。
+
+<details>
+<summary>展开复现实验的 Python 代码</summary>
+
+在已完成[本地构建](../development)的仓库根目录，将代码保存为 `measure.py`，执行 `uv run --locked python measure.py`。源站和沙箱都在本机运行，无需外部服务。机器未启用 macFUSE 时，从循环中去掉 `"fuse"` 即可。下面保留源站请求日志，把文章开头的两次打印改成断言。
+
+```python
+import asyncio
+import os
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from best_sandbox import HttpVolume, MacOSSandboxBackend, Sandbox
+
+os.environ["no_proxy"] = "127.0.0.1"
+body = b"x" * 800_000
+gets = []
+
+
+class Origin(BaseHTTPRequestHandler):
+    def do_HEAD(self):
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+
+    def do_GET(self):
+        if self.headers.get("Range"):
+            start, end = map(int, self.headers["Range"][6:].split("-"))
+            chunk = body[start:end + 1]
+            self.send_response(206)
+            self.send_header("Content-Range", f"bytes {start}-{end}/{len(body)}")
+            self.send_header("Content-Length", str(len(chunk)))
+            self.end_headers()
+        else:
+            self.do_HEAD()
+            chunk = body
+        self.wfile.write(chunk)
+        gets.append((self.path, len(chunk)))
+
+
+async def run(mode, url):
+    gets.clear()
+    box = Sandbox.create(
+        backend=MacOSSandboxBackend(volume_mode=mode),
+        mounts={"/assets": HttpVolume({"a": url + "/a", "b": url + "/b"})},
+    )
+    try:
+        async with box.spawn() as s:
+            result = await s.python("""
+from pathlib import Path
+assert Path('assets/b').stat().st_size == 800_000
+with open('assets/a', 'rb') as f:
+    assert f.read(1) == b'x'
+""")
+            assert result.exit_code == 0, result.stderr
+            print(mode, sorted(gets), sum(n for _, n in gets))
+    finally:
+        await box.close()
+
+
+with ThreadingHTTPServer(("127.0.0.1", 0), Origin) as server:
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        for mode in ("sync", "webdav", "fuse"):
+            asyncio.run(run(mode, f"http://127.0.0.1:{server.server_port}"))
+    finally:
+        server.shutdown()
+```
+
+把 `if self.headers.get("Range"):` 改成 `if False:`，就能让测试源站始终返回完整正文。这个简化的服务只处理实验使用的请求格式。
+
+</details>
+
+这个实验能回答的是，在这台机器、这两份文件和这种访问顺序下，哪些数据到过宿主。换个文件大小、操作系统版本，甚至让进程多活一会儿，预读结果都可能变。这里没有测吞吐或延迟，也排不出通用的性能名次。
+
+## 还有一个容易忽略的地址
+
+Runner 把服务监听在 `127.0.0.1`，每次挂载都换端口和随机路径。起初看到这里，很容易认为只有系统客户端知道这个地址。但在 Mac 上查系统挂载表，就可能看见本次挂载的 URL。
+
+所以我还关心一个问题。脚本跑到一半，另一个本地进程拿了这个 URL，能直接把文件读走吗？
+
+我们把这个场景写进了[实机测试](../testing#macos-webdav)。测试等脚本启动，从挂载表找到地址，另开一个没有挂载 Cookie 的 HTTP 连接去读文件。这次得到了 `403`。Runner 在挂载初始握手时只签发一次临时 Cookie，后续访问要带上它。这个检查只覆盖上述情形，仍应使用受信的本地账户。
+
+随后测试取消正在运行的脚本，确认临时目录消失，再在同一个会话里执行 `cat assets/a`，读到了 `42`。会话可以继续用，系统挂载却是随每次脚本执行重新建立的。强制杀掉 Runner 仍可能留下失效挂载，正常取消和进程被直接终止要分开看。
+
+## 现在我会先看哪两项数字
+
+如果问题是“用户只选了一张表，为什么其余表也下载了”，我先按文件名分组看 GET。如果问题是“只看表头，为什么一张表还是下了这么多”，我再看这一个文件的 `Range`、响应状态和字节数。
+
+前者帮助判断[挂载方式](../volumes/modes)是否合适。后者决定要不要调整数据源、文件布局和[分块策略](../volumes/budgets)。至于连文件都没打开，只列目录就很慢的情况，我在[另一篇手记](./ai-file-view#traversal)里记录了追到卷方法调用的过程。

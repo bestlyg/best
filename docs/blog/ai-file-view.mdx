@@ -98,7 +98,7 @@ with open("assets/2026-12/orders.csv", encoding="utf-8") as f:
 
 这也是我后来把数据源和[挂载方式](../volumes/modes)分开的原因。HTTP 决定去哪里取数据，FUSE 或 WebDAV 决定程序怎么像读文件一样读它。把一份 URL 清单挂成目录，只能浏览清单里的文件。想按需发现远端新增的目录，还得让[自定义卷](../volumes/custom)实现列举。
 
-到了 macOS，要求每位用户先安装并启用 macFUSE，光是读一张表就多了一道门槛。于是对符合条件的只读服务卷，默认用系统自带的 WebDAV 客户端。Linux 和 Windows 默认的 WSL2 后端走 FUSE。不同机器可以用不同的办法，脚本仍然打开同一个相对路径。
+在 Linux 和 Windows 默认的 WSL2 后端，我选择了 [FUSE](./fuse-and-open)。到了 macOS，要求每位用户先[安装并启用 macFUSE](./macfuse-on-desktop)，光是读一张表就多了一道门槛。于是对符合条件的只读服务卷，默认用系统自带的 WebDAV 客户端。脚本仍然打开同一个相对路径，[源站发出的字节数](./webdav-on-macos#experiment)却可能不同。
 
 ## 只列目录，为什么连正文都读了 {#traversal}
 
