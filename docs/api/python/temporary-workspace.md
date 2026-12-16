@@ -17,7 +17,7 @@ pageClass: api-reference api-detail
 
 | [`temporary_workspace`](#temporary-workspace) · 成员与类型 | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="temporary-workspace-return" data-path="return" href="#temporary-workspace-return"><code>返回值</code></a><br><code class="api-type">Iterator&#91;<a href="./workspace.html">Workspace</a>&#93;</code><br><small>返回</small> | 使用 with 获取临时工作区。退出上下文时连同其中的文件一起清理。 |
+| <a class="api-member" id="temporary-workspace-return" data-path="return" href="#temporary-workspace-return"><code>返回值</code></a><br><code class="api-type">Iterator&#91;<a href="./workspace">Workspace</a>&#93;</code><br><small>返回</small> | 使用 with 获取临时工作区。退出上下文时连同其中的文件一起清理。 |
 
 ## 定义与源码注释
 

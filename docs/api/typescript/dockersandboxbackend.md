@@ -26,15 +26,15 @@ pageClass: api-reference api-detail
 
 | [`DockerSandboxBackend`](#dockersandboxbackend) · `constructor` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="dockersandboxbackend-constructor" data-path="constructor" href="#dockersandboxbackend-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./dockersandboxbackend.html">DockerSandboxBackend</a></code><br><small>构造</small> | 用本机已有镜像离线运行。 |
+| <a class="api-member" id="dockersandboxbackend-constructor" data-path="constructor" href="#dockersandboxbackend-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./dockersandboxbackend">DockerSandboxBackend</a></code><br><small>构造</small> | 用本机已有镜像离线运行。 |
 | <a class="api-member" id="dockersandboxbackend-constructor-image" data-path="constructor.image" href="#dockersandboxbackend-constructor-image"><code>image</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 预先加载到本机的容器镜像引用。请确保镜像包含所需的执行环境。 |
 
 ## `open`
 
 | [`DockerSandboxBackend`](#dockersandboxbackend) · `open` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="dockersandboxbackend-open" data-path="open" href="#dockersandboxbackend-open"><code>open()</code></a><br><code class="api-type">Promise&lt;<a href="./backendexecution.html">BackendExecution</a>&gt;</code><br><small>方法返回 · 来自 [BaseLocalBackend](./baselocalbackend)</small> | 创建并返回此后端的会话执行句柄。释放会话时由 SDK 关闭。 |
-| <a class="api-member" id="dockersandboxbackend-open-scope" data-path="open.scope" href="#dockersandboxbackend-open-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope.html">SessionScope</a></code><br><small>参数 · 必填 · 来自 [BaseLocalBackend](./baselocalbackend)</small> | 该句柄绑定的身份、会话、存储键、权限和默认环境。 |
+| <a class="api-member" id="dockersandboxbackend-open" data-path="open" href="#dockersandboxbackend-open"><code>open()</code></a><br><code class="api-type">Promise&lt;<a href="./backendexecution">BackendExecution</a>&gt;</code><br><small>方法返回 · 来自 [BaseLocalBackend](./baselocalbackend)</small> | 创建并返回此后端的会话执行句柄。释放会话时由 SDK 关闭。 |
+| <a class="api-member" id="dockersandboxbackend-open-scope" data-path="open.scope" href="#dockersandboxbackend-open-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope">SessionScope</a></code><br><small>参数 · 必填 · 来自 [BaseLocalBackend](./baselocalbackend)</small> | 该句柄绑定的身份、会话、存储键、权限和默认环境。 |
 
 ## 定义与源码注释
 

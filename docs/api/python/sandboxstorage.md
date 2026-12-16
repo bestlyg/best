@@ -17,7 +17,7 @@ pageClass: api-reference api-detail
 
 | [`SandboxStorage`](#sandboxstorage) · 成员与类型 | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="sandboxstorage-identity" data-path="identity" href="#sandboxstorage-identity"><code>identity</code></a><br><code class="api-type"><a href="./sandboxidentity.html">SandboxIdentity</a></code><br><small>只读 · 属性</small> | 规范化后的隔离键和版本。 |
+| <a class="api-member" id="sandboxstorage-identity" data-path="identity" href="#sandboxstorage-identity"><code>identity</code></a><br><code class="api-type"><a href="./sandboxidentity">SandboxIdentity</a></code><br><small>只读 · 属性</small> | 规范化后的隔离键和版本。 |
 | <a class="api-member" id="sandboxstorage-session-id" data-path="session_id" href="#sandboxstorage-session-id"><code>session_id</code></a><br><code class="api-type">str</code><br><small>只读 · 属性</small> | 用于派生会话路径的原始逻辑编号。 |
 | <a class="api-member" id="sandboxstorage-execution-id" data-path="execution_id" href="#sandboxstorage-execution-id"><code>execution_id</code></a><br><code class="api-type">str</code><br><small>只读 · 属性</small> | 用于派生快照路径的原始执行编号。 |
 | <a class="api-member" id="sandboxstorage-root" data-path="root" href="#sandboxstorage-root"><code>root</code></a><br><code class="api-type">str</code><br><small>只读 · 属性 · 调用约定</small> | 隔离根键。sandboxes/ 后接身份键与版本组成的 JSON 数组的 SHA-256 摘要。 |
@@ -30,8 +30,8 @@ pageClass: api-reference api-detail
 
 | [`SandboxStorage`](#sandboxstorage) · `__init__` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="sandboxstorage-init" data-path="__init__" href="#sandboxstorage-init"><code>__init__()</code></a><br><code class="api-type"><a href="./sandboxstorage.html">SandboxStorage</a></code><br><small>构造</small> | 根据身份与两级编号派生可移植的存储路径。不会创建实际目录。 |
-| <a class="api-member" id="sandboxstorage-init-identity" data-path="__init__.identity" href="#sandboxstorage-init-identity"><code>identity</code></a><br><code class="api-type"><a href="./sandboxidentity.html">SandboxIdentity</a> &#124; str</code><br><small>参数 · 必填</small> | 宿主身份对象或稳定字符串。字符串按版本 1 处理。 |
+| <a class="api-member" id="sandboxstorage-init" data-path="__init__" href="#sandboxstorage-init"><code>&#95;&#95;init&#95;&#95;()</code></a><br><code class="api-type"><a href="./sandboxstorage">SandboxStorage</a></code><br><small>构造</small> | 根据身份与两级编号派生可移植的存储路径。不会创建实际目录。 |
+| <a class="api-member" id="sandboxstorage-init-identity" data-path="__init__.identity" href="#sandboxstorage-init-identity"><code>identity</code></a><br><code class="api-type"><a href="./sandboxidentity">SandboxIdentity</a> &#124; str</code><br><small>参数 · 必填</small> | 宿主身份对象或稳定字符串。字符串按版本 1 处理。 |
 | <a class="api-member" id="sandboxstorage-init-session-id" data-path="__init__.session_id" href="#sandboxstorage-init-session-id"><code>session_id</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 用于派生会话存储键的非空编号。 |
 | <a class="api-member" id="sandboxstorage-init-execution-id" data-path="__init__.execution_id" href="#sandboxstorage-init-execution-id"><code>execution_id</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 用于区分快照的非空执行编号。 |
 

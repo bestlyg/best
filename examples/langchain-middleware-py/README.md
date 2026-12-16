@@ -14,4 +14,4 @@ uv run --locked python main.py
 LangChain middleware 42
 ```
 
-[使用说明](../../docs/agents/langchain.md) · [所有示例](../README.md)
+[使用说明](../../docs/agents/langchain.mdx) · [所有示例](../README.md)

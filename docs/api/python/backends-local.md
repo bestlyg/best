@@ -26,7 +26,7 @@ pageClass: api-reference api-detail
 
 | [`backends._Local`](#backends-local) · `__init__` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="backends-local-init" data-path="__init__" href="#backends-local-init"><code>__init__()</code></a><br><code class="api-type">_Local</code><br><small>构造</small> | 初始化本地执行后端的卷模式。 |
+| <a class="api-member" id="backends-local-init" data-path="__init__" href="#backends-local-init"><code>&#95;&#95;init&#95;&#95;()</code></a><br><code class="api-type">_Local</code><br><small>构造</small> | 初始化本地执行后端的卷模式。 |
 | <a class="api-member" id="backends-local-init-volume-mode" data-path="__init__.volume_mode" href="#backends-local-init-volume-mode"><code>volume_mode</code></a><br><code class="api-type">Literal&#91;"webdav", "sync", "fuse"&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `'sync'` · 调用约定</small> | macOS 默认用 webdav 按需读取只读服务卷，可写卷、工作区与目录卷使用 sync。显式 fuse 需要 macFUSE，其他平台不接受 webdav。 |
 
 ## `close`
@@ -40,7 +40,7 @@ pageClass: api-reference api-detail
 | [`backends._Local`](#backends-local) · `open` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="backends-local-open" data-path="open" href="#backends-local-open"><code>open()</code></a><br><code class="api-type">执行句柄</code><br><small>async · 方法返回 · 调用约定</small> | 为指定会话创建一个执行句柄。Python 句柄提供 instance_id、异步 run(frame, dispatch) 和 close()。 |
-| <a class="api-member" id="backends-local-open-scope" data-path="open.scope" href="#backends-local-open-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope.html">SessionScope</a></code><br><small>参数 · 必填 · 调用约定</small> | 该句柄绑定的身份、会话、存储键、权限和默认环境。 |
+| <a class="api-member" id="backends-local-open-scope" data-path="open.scope" href="#backends-local-open-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope">SessionScope</a></code><br><small>参数 · 必填 · 调用约定</small> | 该句柄绑定的身份、会话、存储键、权限和默认环境。 |
 
 ## 定义与源码注释
 

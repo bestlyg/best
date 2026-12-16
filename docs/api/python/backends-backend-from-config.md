@@ -18,7 +18,7 @@ pageClass: api-reference api-detail
 | [`backends.backend_from_config`](#backends-backend-from-config) · 成员与类型 | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="backends-backend-from-config-cfg" data-path="cfg" href="#backends-backend-from-config-cfg"><code>cfg</code></a><br><code class="api-type">dict</code><br><small>参数 · 必填 · 调用约定</small> | 包含后端类型和该类型允许的构造参数的配置表。传入前应完成配置合并。 |
-| <a class="api-member" id="backends-backend-from-config-return" data-path="return" href="#backends-backend-from-config-return"><code>返回值</code></a><br><code class="api-type"><a href="./sandboxbackend.html">SandboxBackend</a></code><br><small>返回 · 调用约定</small> | 校验后创建对应后端。未知类型和不匹配的参数会报错。 |
+| <a class="api-member" id="backends-backend-from-config-return" data-path="return" href="#backends-backend-from-config-return"><code>返回值</code></a><br><code class="api-type"><a href="./sandboxbackend">SandboxBackend</a></code><br><small>返回 · 调用约定</small> | 校验后创建对应后端。未知类型和不匹配的参数会报错。 |
 
 ## 定义与源码注释
 

@@ -19,20 +19,20 @@ pageClass: api-reference api-detail
 
 | [`Volume`](#volume) · 成员与类型 | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="volume-capabilities" data-path="capabilities" href="#volume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities.html">VolumeCapabilities</a></code><br><small>属性 · 默认 `VolumeCapabilities()` · 调用约定</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
+| <a class="api-member" id="volume-capabilities" data-path="capabilities" href="#volume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>属性 · 默认 `VolumeCapabilities()` · 调用约定</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
 
 ## `listdir`
 
 | [`Volume`](#volume) · `listdir` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="volume-listdir" data-path="listdir" href="#volume-listdir"><code>listdir()</code></a><br><code class="api-type">list&#91;<a href="./volumeentry.html">VolumeEntry</a>&#93;</code><br><small>async · 方法返回</small> | 返回直接子项，目录用 type 标识，名称不含父路径和斜线。 |
+| <a class="api-member" id="volume-listdir" data-path="listdir" href="#volume-listdir"><code>listdir()</code></a><br><code class="api-type">list&#91;<a href="./volumeentry">VolumeEntry</a>&#93;</code><br><small>async · 方法返回</small> | 返回直接子项，目录用 type 标识，名称不含父路径和斜线。 |
 | <a class="api-member" id="volume-listdir-path" data-path="listdir.path" href="#volume-listdir-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 卷内目录，空字符串表示卷根目录。 |
 
 ## `iterdir`
 
 | [`Volume`](#volume) · `iterdir` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="volume-iterdir" data-path="iterdir" href="#volume-iterdir"><code>iterdir()</code></a><br><code class="api-type">AsyncIterator&#91;<a href="./volumeentry.html">VolumeEntry</a>&#93;</code><br><small>async · 方法返回</small> | 按顺序产出直接子项。默认遍历完整列表，支持分页的数据源可覆盖此方法逐页获取。 |
+| <a class="api-member" id="volume-iterdir" data-path="iterdir" href="#volume-iterdir"><code>iterdir()</code></a><br><code class="api-type">AsyncIterator&#91;<a href="./volumeentry">VolumeEntry</a>&#93;</code><br><small>async · 方法返回</small> | 按顺序产出直接子项。默认遍历完整列表，支持分页的数据源可覆盖此方法逐页获取。 |
 | <a class="api-member" id="volume-iterdir-path" data-path="iterdir.path" href="#volume-iterdir-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 卷内目录，空字符串表示卷根目录。 |
 
 ## `read`
@@ -47,7 +47,7 @@ pageClass: api-reference api-detail
 
 | [`Volume`](#volume) · `stat` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="volume-stat" data-path="stat" href="#volume-stat"><code>stat()</code></a><br><code class="api-type"><a href="./volumefilestat.html">VolumeFileStat</a></code><br><small>async · 方法返回</small> | 查询文件大小和内容版本。默认实现读取文件并对字节计算 SHA-256。 |
+| <a class="api-member" id="volume-stat" data-path="stat" href="#volume-stat"><code>stat()</code></a><br><code class="api-type"><a href="./volumefilestat">VolumeFileStat</a></code><br><small>async · 方法返回</small> | 查询文件大小和内容版本。默认实现读取文件并对字节计算 SHA-256。 |
 | <a class="api-member" id="volume-stat-path" data-path="stat.path" href="#volume-stat-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
 
 ## `read_range`

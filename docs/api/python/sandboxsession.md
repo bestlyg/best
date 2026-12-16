@@ -19,11 +19,11 @@ pageClass: api-reference api-detail
 
 | [`SandboxSession`](#sandboxsession) · 成员与类型 | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="sandboxsession-vfs" data-path="vfs" href="#sandboxsession-vfs"><code>vfs</code></a><br><code class="api-type"><a href="./virtualfilesystem.html">VirtualFileSystem</a></code><br><small>属性 · 调用约定</small> | 与会话共享文件和权限的固定视图，不能再挂载新卷。会话关闭后停止服务。 |
-| <a class="api-member" id="sandboxsession-mounts" data-path="mounts" href="#sandboxsession-mounts"><code>mounts</code></a><br><code class="api-type"><a href="./volumemounts.html">VolumeMounts</a></code><br><small>属性 · 调用约定</small> | 逻辑根路径到卷实例的只读映射，包括默认的 /workspace。直接访问卷会跳过会话路径限制。 |
-| <a class="api-member" id="sandboxsession-owner" data-path="owner" href="#sandboxsession-owner"><code>owner</code></a><br><code class="api-type"><a href="./sandbox.html">Sandbox</a></code><br><small>属性 · 调用约定</small> | 拥有此会话的 Sandbox，负责后端及会话生命周期。 |
-| <a class="api-member" id="sandboxsession-scope" data-path="scope" href="#sandboxsession-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope.html">SessionScope</a></code><br><small>属性 · 调用约定</small> | 当前身份与权限快照。会话默认环境可从 scope.env 读取。 |
-| <a class="api-member" id="sandboxsession-commands" data-path="commands" href="#sandboxsession-commands"><code>commands</code></a><br><code class="api-type">dict&#91;str, <a href="./command.html">Command</a>&#93;</code><br><small>属性 · 调用约定</small> | 当前可由脚本调用的命令定义，按命令名称索引。 |
+| <a class="api-member" id="sandboxsession-vfs" data-path="vfs" href="#sandboxsession-vfs"><code>vfs</code></a><br><code class="api-type"><a href="./virtualfilesystem">VirtualFileSystem</a></code><br><small>属性 · 调用约定</small> | 与会话共享文件和权限的固定视图，不能再挂载新卷。会话关闭后停止服务。 |
+| <a class="api-member" id="sandboxsession-mounts" data-path="mounts" href="#sandboxsession-mounts"><code>mounts</code></a><br><code class="api-type"><a href="./volumemounts">VolumeMounts</a></code><br><small>属性 · 调用约定</small> | 逻辑根路径到卷实例的只读映射，包括默认的 /workspace。直接访问卷会跳过会话路径限制。 |
+| <a class="api-member" id="sandboxsession-owner" data-path="owner" href="#sandboxsession-owner"><code>owner</code></a><br><code class="api-type"><a href="./sandbox">Sandbox</a></code><br><small>属性 · 调用约定</small> | 拥有此会话的 Sandbox，负责后端及会话生命周期。 |
+| <a class="api-member" id="sandboxsession-scope" data-path="scope" href="#sandboxsession-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope">SessionScope</a></code><br><small>属性 · 调用约定</small> | 当前身份与权限快照。会话默认环境可从 scope.env 读取。 |
+| <a class="api-member" id="sandboxsession-commands" data-path="commands" href="#sandboxsession-commands"><code>commands</code></a><br><code class="api-type">dict&#91;str, <a href="./command">Command</a>&#93;</code><br><small>属性 · 调用约定</small> | 当前可由脚本调用的命令定义，按命令名称索引。 |
 | <a class="api-member" id="sandboxsession-services" data-path="services" href="#sandboxsession-services"><code>services</code></a><br><code class="api-type">Mapping&#91;str, Callable&#93;</code><br><small>属性 · 调用约定</small> | 当前宿主服务及其处理函数。模型看不到此对象。 |
 | <a class="api-member" id="sandboxsession-runtimes" data-path="runtimes" href="#sandboxsession-runtimes"><code>runtimes</code></a><br><code class="api-type">tuple&#91;Literal&#91;'bash', 'python', 'js', 'ts'&#93;, ...&#93;</code><br><small>只读 · 属性</small> | 可执行的语言标识，顺序由宿主配置决定。 |
 | <a class="api-member" id="sandboxsession-sandbox-id" data-path="sandbox_id" href="#sandboxsession-sandbox-id"><code>sandbox_id</code></a><br><code class="api-type">str</code><br><small>只读 · 属性 · 调用约定</small> | 本次打开的句柄 ID。可传给 Sandbox.get 查询活动会话。 |
@@ -33,11 +33,11 @@ pageClass: api-reference api-detail
 
 | [`SandboxSession`](#sandboxsession) · `__init__` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="sandboxsession-init" data-path="__init__" href="#sandboxsession-init"><code>__init__()</code></a><br><code class="api-type"><a href="./sandboxsession.html">SandboxSession</a></code><br><small>构造</small> | 会话的底层构造器。应用应使用 Sandbox.spawn 以正确登记和清理会话。 |
-| <a class="api-member" id="sandboxsession-init-owner" data-path="__init__.owner" href="#sandboxsession-init-owner"><code>owner</code></a><br><code class="api-type"><a href="./sandbox.html">Sandbox</a></code><br><small>参数 · 必填 · 调用约定</small> | 创建此句柄的 Sandbox，提供共享配置和后端。 |
-| <a class="api-member" id="sandboxsession-init-scope" data-path="__init__.scope" href="#sandboxsession-init-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope.html">SessionScope</a></code><br><small>参数 · 必填 · 调用约定</small> | 当前调用的身份、编号、权限和环境。应由 spawn 建立。 |
-| <a class="api-member" id="sandboxsession-init-mounts" data-path="__init__.mounts" href="#sandboxsession-init-mounts"><code>mounts</code></a><br><code class="api-type"><a href="./volumemounts.html">VolumeMounts</a></code><br><small>参数 · 必填</small> | 合并后的路径到卷的映射，目标必须唯一。 |
-| <a class="api-member" id="sandboxsession-init-commands" data-path="__init__.commands" href="#sandboxsession-init-commands"><code>commands</code></a><br><code class="api-type">dict&#91;str, <a href="./command.html">Command</a>&#93;</code><br><small>参数 · 必填 · 调用约定</small> | 已校验且按名称索引的命令定义。 |
+| <a class="api-member" id="sandboxsession-init" data-path="__init__" href="#sandboxsession-init"><code>&#95;&#95;init&#95;&#95;()</code></a><br><code class="api-type"><a href="./sandboxsession">SandboxSession</a></code><br><small>构造</small> | 会话的底层构造器。应用应使用 Sandbox.spawn 以正确登记和清理会话。 |
+| <a class="api-member" id="sandboxsession-init-owner" data-path="__init__.owner" href="#sandboxsession-init-owner"><code>owner</code></a><br><code class="api-type"><a href="./sandbox">Sandbox</a></code><br><small>参数 · 必填 · 调用约定</small> | 创建此句柄的 Sandbox，提供共享配置和后端。 |
+| <a class="api-member" id="sandboxsession-init-scope" data-path="__init__.scope" href="#sandboxsession-init-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope">SessionScope</a></code><br><small>参数 · 必填 · 调用约定</small> | 当前调用的身份、编号、权限和环境。应由 spawn 建立。 |
+| <a class="api-member" id="sandboxsession-init-mounts" data-path="__init__.mounts" href="#sandboxsession-init-mounts"><code>mounts</code></a><br><code class="api-type"><a href="./volumemounts">VolumeMounts</a></code><br><small>参数 · 必填</small> | 合并后的路径到卷的映射，目标必须唯一。 |
+| <a class="api-member" id="sandboxsession-init-commands" data-path="__init__.commands" href="#sandboxsession-init-commands"><code>commands</code></a><br><code class="api-type">dict&#91;str, <a href="./command">Command</a>&#93;</code><br><small>参数 · 必填 · 调用约定</small> | 已校验且按名称索引的命令定义。 |
 | <a class="api-member" id="sandboxsession-init-services" data-path="__init__.services" href="#sandboxsession-init-services"><code>services</code></a><br><code class="api-type">Mapping&#91;str, Callable&#93;</code><br><small>参数 · 必填 · 调用约定</small> | 合并后的宿主服务，提供给 call 方法。 |
 
 ## `inspect`
@@ -54,7 +54,7 @@ pageClass: api-reference api-detail
 
 | [`SandboxSession`](#sandboxsession) · `listdir` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="sandboxsession-listdir" data-path="listdir" href="#sandboxsession-listdir"><code>listdir()</code></a><br><code class="api-type">list&#91;<a href="./volumeentry.html">VolumeEntry</a>&#93;</code><br><small>async · 方法返回</small> | 列举可见的直接子项，返回名称、类型和可用的元数据。拒绝读取的路径不会列出。 |
+| <a class="api-member" id="sandboxsession-listdir" data-path="listdir" href="#sandboxsession-listdir"><code>listdir()</code></a><br><code class="api-type">list&#91;<a href="./volumeentry">VolumeEntry</a>&#93;</code><br><small>async · 方法返回</small> | 列举可见的直接子项，返回名称、类型和可用的元数据。拒绝读取的路径不会列出。 |
 | <a class="api-member" id="sandboxsession-listdir-path" data-path="listdir.path" href="#sandboxsession-listdir-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 逻辑目录路径。传 / 列出顶层挂载，传 /workspace 列出工作区内容。 |
 
 ## `download`
@@ -148,7 +148,7 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="sandboxsession-set-resource" data-path="set_resource" href="#sandboxsession-set-resource"><code>set_resource()</code></a><br><code class="api-type">None</code><br><small>async · 方法返回</small> | 在执行队列中增删或替换本会话的动态只读卷，不能修改固定挂载。 |
 | <a class="api-member" id="sandboxsession-set-resource-target" data-path="set_resource.target" href="#sandboxsession-set-resource-target"><code>target</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 唯一的顶层逻辑路径，例如 /skills。 |
-| <a class="api-member" id="sandboxsession-set-resource-source" data-path="set_resource.source" href="#sandboxsession-set-resource-source"><code>source</code></a><br><code class="api-type"><a href="./volume.html">Volume</a> &#124; None</code><br><small>参数 · 必填</small> | 由宿主授权的只读卷。传入 None 或 null 撤销已添加的资源。 |
+| <a class="api-member" id="sandboxsession-set-resource-source" data-path="set_resource.source" href="#sandboxsession-set-resource-source"><code>source</code></a><br><code class="api-type"><a href="./volume">Volume</a> &#124; None</code><br><small>参数 · 必填</small> | 由宿主授权的只读卷。传入 None 或 null 撤销已添加的资源。 |
 
 ## `commit`
 
@@ -166,7 +166,7 @@ pageClass: api-reference api-detail
 
 | [`SandboxSession`](#sandboxsession) · `bind_runtime` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="sandboxsession-bind-runtime" data-path="bind_runtime" href="#sandboxsession-bind-runtime"><code>bind_runtime()</code></a><br><code class="api-type"><a href="./runtimeexecutor.html">RuntimeExecutor</a></code><br><small>方法返回</small> | 为现有工具绑定执行函数，固定会话、语言和资源上限。绑定时不启动计算或注册工具。 |
+| <a class="api-member" id="sandboxsession-bind-runtime" data-path="bind_runtime" href="#sandboxsession-bind-runtime"><code>bind_runtime()</code></a><br><code class="api-type"><a href="./runtimeexecutor">RuntimeExecutor</a></code><br><small>方法返回</small> | 为现有工具绑定执行函数，固定会话、语言和资源上限。绑定时不启动计算或注册工具。 |
 | <a class="api-member" id="sandboxsession-bind-runtime-kind" data-path="bind_runtime.kind" href="#sandboxsession-bind-runtime-kind"><code>kind</code></a><br><code class="api-type">Literal&#91;'bash', 'python', 'js', 'ts'&#93;</code><br><small>参数 · 必填</small> | 宿主从 runtimes 选择一个已启用的入口。禁用的入口在绑定时就会报错。 |
 | <a class="api-member" id="sandboxsession-bind-runtime-timeout" data-path="bind_runtime.timeout" href="#sandboxsession-bind-runtime-timeout"><code>timeout</code></a><br><code class="api-type">float</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `30`</small> | 每次执行的超时秒数，默认 30 秒，不计排队时间。 |
 | <a class="api-member" id="sandboxsession-bind-runtime-max-output-bytes" data-path="bind_runtime.max_output_bytes" href="#sandboxsession-bind-runtime-max-output-bytes"><code>max_output_bytes</code></a><br><code class="api-type">int</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `65536`</small> | 单次执行的合计输出上限，默认 65,536 字节。 |
@@ -175,7 +175,7 @@ pageClass: api-reference api-detail
 
 | [`SandboxSession`](#sandboxsession) · `run` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="sandboxsession-run" data-path="run" href="#sandboxsession-run"><code>run()</code></a><br><code class="api-type"><a href="./sandboxresult.html">SandboxResult</a></code><br><small>async · 方法返回</small> | 按已启用的语言名称执行代码，返回输出、退出码和调用编号。超时通常返回 124，取消会中断等待。 |
+| <a class="api-member" id="sandboxsession-run" data-path="run" href="#sandboxsession-run"><code>run()</code></a><br><code class="api-type"><a href="./sandboxresult">SandboxResult</a></code><br><small>async · 方法返回</small> | 按已启用的语言名称执行代码，返回输出、退出码和调用编号。超时通常返回 124，取消会中断等待。 |
 | <a class="api-member" id="sandboxsession-run-kind" data-path="run.kind" href="#sandboxsession-run-kind"><code>kind</code></a><br><code class="api-type">Literal&#91;'bash', 'python', 'js', 'ts'&#93;</code><br><small>参数 · 必填</small> | 内置入口 bash、python、ts 或 js。未启用的名称在入队前报错。 |
 | <a class="api-member" id="sandboxsession-run-code" data-path="run.code" href="#sandboxsession-run-code"><code>code</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 传给解释器的源码文本。需要返回值时写到标准输出或工作区文件。 |
 | <a class="api-member" id="sandboxsession-run-timeout" data-path="run.timeout" href="#sandboxsession-run-timeout"><code>timeout</code></a><br><code class="api-type">float</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `30` · 调用约定</small> | 脚本开始运行后的时间预算，默认 30 秒，范围大于 0 且不超过 3600。排队时间不计入。 |
@@ -190,7 +190,7 @@ pageClass: api-reference api-detail
 
 | [`SandboxSession`](#sandboxsession) · `run_file` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="sandboxsession-run-file" data-path="run_file" href="#sandboxsession-run-file"><code>run_file()</code></a><br><code class="api-type"><a href="./sandboxresult.html">SandboxResult</a></code><br><small>async · 方法返回</small> | 按逻辑路径执行已挂载的文件。后缀选择运行时，未启用的语言会被拒绝。 |
+| <a class="api-member" id="sandboxsession-run-file" data-path="run_file" href="#sandboxsession-run-file"><code>run_file()</code></a><br><code class="api-type"><a href="./sandboxresult">SandboxResult</a></code><br><small>async · 方法返回</small> | 按逻辑路径执行已挂载的文件。后缀选择运行时，未启用的语言会被拒绝。 |
 | <a class="api-member" id="sandboxsession-run-file-path" data-path="run_file.path" href="#sandboxsession-run-file-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 含挂载名的逻辑绝对路径，例如 /workspace/report.txt。不能包含空段、点段或反斜线。 |
 | <a class="api-member" id="sandboxsession-run-file-timeout" data-path="run_file.timeout" href="#sandboxsession-run-file-timeout"><code>timeout</code></a><br><code class="api-type">float</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `30` · 调用约定</small> | 脚本开始运行后的时间预算，默认 30 秒，范围大于 0 且不超过 3600。排队时间不计入。 |
 | <a class="api-member" id="sandboxsession-run-file-max-output-bytes" data-path="run_file.max_output_bytes" href="#sandboxsession-run-file-max-output-bytes"><code>max_output_bytes</code></a><br><code class="api-type">int</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `1048576` · 调用约定</small> | 标准输出与标准错误共用的字节上限。默认 1 MiB，最大 32 MiB，内置运行器超限时停止进程并返回退出码 1。 |
@@ -204,7 +204,7 @@ pageClass: api-reference api-detail
 
 | [`SandboxSession`](#sandboxsession) · `bash` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="sandboxsession-bash" data-path="bash" href="#sandboxsession-bash"><code>bash()</code></a><br><code class="api-type"><a href="./sandboxresult.html">SandboxResult</a></code><br><small>async · 方法返回 · 调用约定</small> | 在独立的 Bash 进程里执行，返回执行结果。环境修改只在本次进程树中生效。 |
+| <a class="api-member" id="sandboxsession-bash" data-path="bash" href="#sandboxsession-bash"><code>bash()</code></a><br><code class="api-type"><a href="./sandboxresult">SandboxResult</a></code><br><small>async · 方法返回 · 调用约定</small> | 在独立的 Bash 进程里执行，返回执行结果。环境修改只在本次进程树中生效。 |
 | <a class="api-member" id="sandboxsession-bash-code" data-path="bash.code" href="#sandboxsession-bash-code"><code>code</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 调用约定</small> | 传给解释器的源码文本。需要返回值时写到标准输出或工作区文件。 |
 | <a class="api-member" id="sandboxsession-bash-env" data-path="bash.env" href="#sandboxsession-bash-env"><code>env</code></a><br><code class="api-type">Mapping&#91;str, str&#93; &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 仅覆盖本次执行、子进程与命令回调的变量。下一次调用仍使用会话默认值。 |
 | <a class="api-member" id="sandboxsession-bash-kwargs" data-path="bash.&#42;&#42;kwargs" href="#sandboxsession-bash-kwargs"><code>&#42;&#42;kwargs</code></a><br><code class="api-type">int &#124; float &#124; str &#124; None</code><br><small>透传 · 调用约定</small> | 其余关键字与 run 一致。超时默认 30 秒，输出上限默认 1 MiB，调用 ID 默认自动生成。 |
@@ -219,7 +219,7 @@ pageClass: api-reference api-detail
 
 | [`SandboxSession`](#sandboxsession) · `python` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="sandboxsession-python" data-path="python" href="#sandboxsession-python"><code>python()</code></a><br><code class="api-type"><a href="./sandboxresult.html">SandboxResult</a></code><br><small>async · 方法返回 · 调用约定</small> | 在独立的 Python 3 解释器中执行。变量不会跨调用保留，工作区文件可以保留。 |
+| <a class="api-member" id="sandboxsession-python" data-path="python" href="#sandboxsession-python"><code>python()</code></a><br><code class="api-type"><a href="./sandboxresult">SandboxResult</a></code><br><small>async · 方法返回 · 调用约定</small> | 在独立的 Python 3 解释器中执行。变量不会跨调用保留，工作区文件可以保留。 |
 | <a class="api-member" id="sandboxsession-python-code" data-path="python.code" href="#sandboxsession-python-code"><code>code</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 调用约定</small> | 传给解释器的源码文本。需要返回值时写到标准输出或工作区文件。 |
 | <a class="api-member" id="sandboxsession-python-env" data-path="python.env" href="#sandboxsession-python-env"><code>env</code></a><br><code class="api-type">Mapping&#91;str, str&#93; &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 仅覆盖本次执行、子进程与命令回调的变量。下一次调用仍使用会话默认值。 |
 | <a class="api-member" id="sandboxsession-python-kwargs" data-path="python.&#42;&#42;kwargs" href="#sandboxsession-python-kwargs"><code>&#42;&#42;kwargs</code></a><br><code class="api-type">int &#124; float &#124; str &#124; None</code><br><small>透传 · 调用约定</small> | 其余关键字与 run 一致。超时默认 30 秒，输出上限默认 1 MiB，调用 ID 默认自动生成。 |
@@ -234,7 +234,7 @@ pageClass: api-reference api-detail
 
 | [`SandboxSession`](#sandboxsession) · `ts` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="sandboxsession-ts" data-path="ts" href="#sandboxsession-ts"><code>ts()</code></a><br><code class="api-type"><a href="./sandboxresult.html">SandboxResult</a></code><br><small>async · 方法返回</small> | 以 Node.js ES 模块运行 TypeScript，执行前擦除类型，支持顶层 await。不会检查类型或读取 tsconfig。Python SDK 需显式启用 ts。 |
+| <a class="api-member" id="sandboxsession-ts" data-path="ts" href="#sandboxsession-ts"><code>ts()</code></a><br><code class="api-type"><a href="./sandboxresult">SandboxResult</a></code><br><small>async · 方法返回</small> | 以 Node.js ES 模块运行 TypeScript，执行前擦除类型，支持顶层 await。不会检查类型或读取 tsconfig。Python SDK 需显式启用 ts。 |
 | <a class="api-member" id="sandboxsession-ts-code" data-path="ts.code" href="#sandboxsession-ts-code"><code>code</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 传给解释器的源码文本。需要返回值时写到标准输出或工作区文件。 |
 | <a class="api-member" id="sandboxsession-ts-env" data-path="ts.env" href="#sandboxsession-ts-env"><code>env</code></a><br><code class="api-type">Mapping&#91;str, str&#93; &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 仅覆盖本次执行、子进程与命令回调的变量。下一次调用仍使用会话默认值。 |
 | <a class="api-member" id="sandboxsession-ts-kwargs" data-path="ts.&#42;&#42;kwargs" href="#sandboxsession-ts-kwargs"><code>&#42;&#42;kwargs</code></a><br><code class="api-type">int &#124; float &#124; str &#124; None</code><br><small>透传 · 调用约定</small> | 其余关键字与 run 一致。超时默认 30 秒，输出上限默认 1 MiB，调用 ID 默认自动生成。 |
@@ -249,7 +249,7 @@ pageClass: api-reference api-detail
 
 | [`SandboxSession`](#sandboxsession) · `js` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="sandboxsession-js" data-path="js" href="#sandboxsession-js"><code>js()</code></a><br><code class="api-type"><a href="./sandboxresult.html">SandboxResult</a></code><br><small>async · 方法返回 · 调用约定</small> | 按 Node.js ES 模块执行，支持顶层 await。需要预先启用 js 并在执行端安装 Node。 |
+| <a class="api-member" id="sandboxsession-js" data-path="js" href="#sandboxsession-js"><code>js()</code></a><br><code class="api-type"><a href="./sandboxresult">SandboxResult</a></code><br><small>async · 方法返回 · 调用约定</small> | 按 Node.js ES 模块执行，支持顶层 await。需要预先启用 js 并在执行端安装 Node。 |
 | <a class="api-member" id="sandboxsession-js-code" data-path="js.code" href="#sandboxsession-js-code"><code>code</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 传给解释器的源码文本。需要返回值时写到标准输出或工作区文件。 |
 | <a class="api-member" id="sandboxsession-js-env" data-path="js.env" href="#sandboxsession-js-env"><code>env</code></a><br><code class="api-type">Mapping&#91;str, str&#93; &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 仅覆盖本次执行、子进程与命令回调的变量。下一次调用仍使用会话默认值。 |
 | <a class="api-member" id="sandboxsession-js-kwargs" data-path="js.&#42;&#42;kwargs" href="#sandboxsession-js-kwargs"><code>&#42;&#42;kwargs</code></a><br><code class="api-type">int &#124; float &#124; str &#124; None</code><br><small>透传 · 调用约定</small> | 其余关键字与 run 一致。超时默认 30 秒，输出上限默认 1 MiB，调用 ID 默认自动生成。 |

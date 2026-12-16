@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 // previous/next links. Details and search data are keyed by the same slugs.
 export function apiCatalog(language) {
   const path =
-    language === "toml" ? "docs/toml.md" : "docs/api/" + language + ".md";
+    language === "toml" ? "docs/toml.mdx" : "docs/api/" + language + ".mdx";
   const groups = [];
   const names = new Set();
   const slugs = new Set();

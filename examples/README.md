@@ -23,7 +23,7 @@
 
 ## 在示例目录运行
 
-从源码启动示例需要 Rust 1.83 以上工具链，用于编译公共 Runner。Python 示例使用 Python 3.11 以上版本，Node 示例使用 Node.js 22.19 以上版本。使用支持 Seatbelt 的 macOS、装有 Bubblewrap 的 Linux，或已配置 [WSL2](../docs/backend/wsl.md) 的 Windows，详见[后端要求](../docs/backends.md)。以下两组命令分别从仓库根目录开始，可将目录名替换为表中同一列的任意项目。
+从源码启动示例需要 Rust 1.83 以上工具链，用于编译公共 Runner。Python 示例使用 Python 3.11 以上版本，Node 示例使用 Node.js 22.19 以上版本。使用支持 Seatbelt 的 macOS、装有 Bubblewrap 的 Linux，或已配置 [WSL2](../docs/backend/wsl.mdx) 的 Windows，详见[后端要求](../docs/backends.mdx)。以下两组命令分别从仓库根目录开始，可将目录名替换为表中同一列的任意项目。
 
 ```sh
 cd examples/quickstart-py
@@ -41,7 +41,7 @@ pnpm run typecheck
 
 TypeScript 示例使用 Node.js 22.19 以上版本直接运行 `main.ts`。完成首次安装后，在示例目录执行 `pnpm start`。使用 TypeScript SDK 的示例会先构建本地 SDK。`dsh-python-ts` 通过 uv 启动私有 Python 执行进程，详情见[项目说明](./dsh-python-ts/)。
 
-探针默认使用自己目录内的 `sandbox.toml`。传入自定义配置时，路径相对于启动目录解析。使用外部云端配置可能产生费用，详见[实例复用验证](../docs/testing.md#核对云端实例复用)。
+探针默认使用自己目录内的 `sandbox.toml`。传入自定义配置时，路径相对于启动目录解析。使用外部云端配置可能产生费用，详见[实例复用验证](../docs/testing.mdx#核对云端实例复用)。
 
 ## 一次验证所有项目
 

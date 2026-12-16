@@ -14,4 +14,4 @@ uv run --locked python main.py
 Pi Agent 42
 ```
 
-[使用说明](../../docs/agents/piagent.md) · [所有示例](../README.md)
+[使用说明](../../docs/agents/piagent.mdx) · [所有示例](../README.md)

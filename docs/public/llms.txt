@@ -4,6 +4,8 @@
 
 项目 https://github.com/bestlyg/best-sandbox
 文档 https://bestlyg.github.io/best-sandbox/
+完整文档 https://bestlyg.github.io/best-sandbox/llms-full.txt
+在页面路径后加 .md 可读取 Markdown，例如 https://bestlyg.github.io/best-sandbox/guide.md
 
 ## 安装与导入
 
@@ -73,11 +75,11 @@ try {
 
 ## 按抽象选择实现
 
-- [实现与策略索引](https://bestlyg.github.io/best-sandbox/concepts.html#implementations) 汇总各实现的优点、限制和对应示例。先选执行地点与语言，再选数据来源、传输和提交方式。最后决定宿主需要开放哪些能力。
-- [运行时](https://bestlyg.github.io/best-sandbox/concepts/runtime.html#comparison) 有三个类。BashRuntime 组合命令，PythonRuntime 运行隔离模式的 Python 3，NodeRuntime() 运行只需要擦除类型的 ts，NodeRuntime("js") 运行 js。Node 不会替项目做类型检查。
-- [卷实现](https://bestlyg.github.io/best-sandbox/volumes/volume.html) 有内置的 MemoryVolume、DirectoryVolume、HttpVolume 和 OpenDALVolume，分别用于临时小文件、宿主目录、固定只读 URL 和对象存储。需要动态授权目录时可自定义 Volume。[挂载模式](https://bestlyg.github.io/best-sandbox/volumes/modes.html) 决定全量准备或按需读取。目录卷不能通过 FUSE 按需读取。
-- [工作区](https://bestlyg.github.io/best-sandbox/concepts/workspace.html) 只在同一会话中默认延续。指定可写卷可继续编辑同一份项目。s.snapshot() 等待先前提交的脚本，s.archive() 立即读取，二者都返回 ZIP。[版本历史](https://bestlyg.github.io/best-sandbox/concepts/archive.html#comparison) 可复用内容块和恢复单个文件。宿主负责持久化和授权。
-- [宿主扩展](https://bestlyg.github.io/best-sandbox/extensions.html#comparison) 中，脚本可以调用 Command，Service 只供宿主调用。记录所有事件用 logger_plugin / loggerPlugin，统计单一状态用专用钩子。RxPY 和 RxJS 由应用选装。[框架示例](https://bestlyg.github.io/best-sandbox/harness.html) 展示 LangChain、DeepSeek Harness 和 Pi Agent 已有工具的接入位置。
+- [实现与策略索引](https://bestlyg.github.io/best-sandbox/concepts#implementations) 汇总各实现的优点、限制和对应示例。先选执行地点与语言，再选数据来源、传输和提交方式。最后决定宿主需要开放哪些能力。
+- [运行时](https://bestlyg.github.io/best-sandbox/concepts/runtime#comparison) 有三个类。BashRuntime 组合命令，PythonRuntime 运行隔离模式的 Python 3，NodeRuntime() 运行只需要擦除类型的 ts，NodeRuntime("js") 运行 js。Node 不会替项目做类型检查。
+- [卷实现](https://bestlyg.github.io/best-sandbox/volumes/volume) 有内置的 MemoryVolume、DirectoryVolume、HttpVolume 和 OpenDALVolume，分别用于临时小文件、宿主目录、固定只读 URL 和对象存储。需要动态授权目录时可自定义 Volume。[挂载模式](https://bestlyg.github.io/best-sandbox/volumes/modes) 决定全量准备或按需读取。目录卷不能通过 FUSE 按需读取。
+- [工作区](https://bestlyg.github.io/best-sandbox/concepts/workspace) 只在同一会话中默认延续。指定可写卷可继续编辑同一份项目。s.snapshot() 等待先前提交的脚本，s.archive() 立即读取，二者都返回 ZIP。[版本历史](https://bestlyg.github.io/best-sandbox/concepts/archive#comparison) 可复用内容块和恢复单个文件。宿主负责持久化和授权。
+- [宿主扩展](https://bestlyg.github.io/best-sandbox/extensions#comparison) 中，脚本可以调用 Command，Service 只供宿主调用。记录所有事件用 logger_plugin / loggerPlugin，统计单一状态用专用钩子。RxPY 和 RxJS 由应用选装。[框架示例](https://bestlyg.github.io/best-sandbox/harness) 展示 LangChain、DeepSeek Harness 和 Pi Agent 已有工具的接入位置。
 
 ## 会话和执行
 
@@ -90,24 +92,24 @@ try {
 
 ## 文件、挂载和工作区
 
-- [给 AI 一个统一的文件视图](https://bestlyg.github.io/best-sandbox/blog/ai-file-view.html) 记录搜索结果、脚本路径与文件卷如何配合。接入时用全新会话分别验证 Bash 和 Python 首次读取，再验证同一会话内的跨工具交付。
+- [给 AI 一个统一的文件视图](https://bestlyg.github.io/best-sandbox/blog/ai-file-view) 记录搜索结果、脚本路径与文件卷如何配合。接入时用全新会话分别验证 Bash 和 Python 首次读取，再验证同一会话内的跨工具交付。
 
 - 文件 API 使用逻辑绝对路径 /workspace/report.txt，脚本使用相对路径 workspace/report.txt。Python 使用 await s.write_file(path, text)、await s.read_file(path)、await s.run_file(path)。Node 使用 await s.writeFile(path, text)、await s.readFile(path)、await s.runFile(path)。
 - listdir / listDir 返回 VolumeEntry 数组，每一项的 name 不带斜线，type 为 file 或 directory。可选 size 为文件字节长度，未知时省略，version 是宿主使用的版本标识。自定义卷可用 iterdir / iterDir 按页产出条目，大文件提供 read_range / readRange。
-- 在首层 TOML [limits] 或 Sandbox.create 的 limits 中设置实时卷预算，两种配置来源不能同时设置。进程共享、单次执行和只读 FUSE 索引默认分别为 128、16、8 MiB，分块默认 256 KiB。io_concurrency / ioConcurrency 控制请求并发，volume_entries / volumeEntries 限制遍历总量。示例和适用范围见 https://bestlyg.github.io/best-sandbox/volumes/budgets.html
+- 在首层 TOML [limits] 或 Sandbox.create 的 limits 中设置实时卷预算，两种配置来源不能同时设置。进程共享、单次执行和只读 FUSE 索引默认分别为 128、16、8 MiB，分块默认 256 KiB。io_concurrency / ioConcurrency 控制请求并发，volume_entries / volumeEntries 限制遍历总量。示例和适用范围见 https://bestlyg.github.io/best-sandbox/volumes/budgets
 - 两个 SDK 都用 VolumeMounts 表示挂载映射，用 VolumeFileStat 表示文件元数据。TypeScript 可用 import type { VolumeCapability, VolumeOptions } from "best-sandbox" 导入单项操作名和卷构造选项。VolumeCapabilities 是运行时类，使用普通导入。
 - mounts 是路径到 Volume 的映射。MemoryVolume 默认只读，/workspace 默认是会话私有可写内存卷。替换工作区时在 spawn 的 mounts 中指定 /workspace。默认提交策略下，非零退出不会提交本次脚本的文件差异。宿主回调和实时卷已发生的写入可能保留。关闭前读取产物或用 await s.archive() 保存工作区 ZIP。
 - 用 set_resource / setResource 替换或删除动态只读挂载。读取 HTTP 数据时，宿主保留源站凭据。需要按需读取时，macOS 可用 WebDAV，Linux 和 WSL2 可用 FUSE，Windows 原生可选 ProjFS。用脚本实际打开文件并核对源站请求，宿主文件 API 直接读取卷时不会经过 Runner。
 - 频繁复用工作区时在 Sandbox.create 设置 workspace_mode="incremental" / workspaceMode: "incremental"。首次传输后只传变化文件。workspace_commit / workspaceCommit 默认 success，completed 接受非零退出和有完整终态的超时，manual 要求显式 commit() 或 discard()。取消、输出超限、缺失终态都不发布暂存结果。WorkspaceHistory 使用宿主卷按块保存多个版本。
-- ResourceLimits 限制资源。transfer_seconds / transferSeconds 默认 120 秒，增量模式下文件准备和回收各自计时，脚本 timeout 独立。多进程可在受信 Unix 主机启动 Python InstanceManager，两个 SDK 用 ManagedBackend 连接。identity 及版本由宿主鉴权后指定。断连时禁止自动重放命令。详见 https://bestlyg.github.io/best-sandbox/backend/pool.html#manager
+- ResourceLimits 限制资源。transfer_seconds / transferSeconds 默认 120 秒，增量模式下文件准备和回收各自计时，脚本 timeout 独立。多进程可在受信 Unix 主机启动 Python InstanceManager，两个 SDK 用 ManagedBackend 连接。identity 及版本由宿主鉴权后指定。断连时禁止自动重放命令。详见 https://bestlyg.github.io/best-sandbox/backend/pool#manager
 
 ## 选择执行后端
 
 - 本机默认选择 macOS Seatbelt、Linux Bubblewrap 或 Windows WSL2。需要 Windows 原生程序时，ProjFS 可按需读取只读输入，WinFsp 可实时写入授权卷。Docker 适合固定镜像依赖，每次执行启动新容器。
 - 远程虚拟机按会话申请可选 E2B 或 Cube。Cube 需要私有来宾认证并默认使用 FUSE。已有 Linux 虚拟机且由应用管理生命周期时，可选 MicroVM 通过 SSH 执行。已有 AgentENV 模板可用 CLI 投递同步任务。
-- Cube、E2B、AgentENV 仍需指定 template，MicroVM 使用已有 SSH 主机。backend.open 在实例就绪后检查 Runner，预装版本匹配就直接用，否则从宿主包上传 Linux x64 或 ARM64 程序，按 SHA-256 缓存和校验。不改变原模板。来宾需提供 Bash、Bubblewrap、解释器及相应权限，自动上传需要可执行的私有缓存目录。详情见 https://bestlyg.github.io/best-sandbox/concepts/protocol.html#guest-setup
+- Cube、E2B、AgentENV 仍需指定 template，MicroVM 使用已有 SSH 主机。backend.open 在实例就绪后检查 Runner，预装版本匹配就直接用，否则从宿主包上传 Linux x64 或 ARM64 程序，按 SHA-256 缓存和校验。不改变原模板。来宾需提供 Bash、Bubblewrap、解释器及相应权限，自动上传需要可执行的私有缓存目录。详情见 https://bestlyg.github.io/best-sandbox/concepts/protocol#guest-setup
 - 脚本需要宿主 Command 时，排除 Docker、ProjFS、WinFsp 和 AgentENV。后者也不支持增量工作区。宿主直接调用 Service 不受此限制。
-- 多进程统一管理实例配额用 ManagedBackend，接入自有调度协议用 CustomBackend。逐项优劣和前提见 https://bestlyg.github.io/best-sandbox/backends.html#comparison
+- 多进程统一管理实例配额用 ManagedBackend，接入自有调度协议用 CustomBackend。逐项优劣和前提见 https://bestlyg.github.io/best-sandbox/backends#comparison
 
 ## 接入 Agent 和宿主命令
 
@@ -181,17 +183,17 @@ try {
 
 ## 进一步查阅
 
-- [快速接入](https://bestlyg.github.io/best-sandbox/guide.html)
-- [核心概念](https://bestlyg.github.io/best-sandbox/concepts.html)
-- [Python API](https://bestlyg.github.io/best-sandbox/api/python.html)
-- [TypeScript API](https://bestlyg.github.io/best-sandbox/api/typescript.html)
-- [TOML 配置字段](https://bestlyg.github.io/best-sandbox/toml.html)
-- [执行脚本](https://bestlyg.github.io/best-sandbox/concepts/execution.html)
-- [挂载表与 VFS](https://bestlyg.github.io/best-sandbox/volumes/vfs.html)
-- [Agent 工具接入](https://bestlyg.github.io/best-sandbox/harness.html)
-- [宿主命令](https://bestlyg.github.io/best-sandbox/plugins/command.html)
-- [后端对照表](https://bestlyg.github.io/best-sandbox/backends.html)
-- [隔离边界](https://bestlyg.github.io/best-sandbox/concepts/isolation.html)
+- [快速接入](https://bestlyg.github.io/best-sandbox/guide)
+- [核心概念](https://bestlyg.github.io/best-sandbox/concepts)
+- [Python API](https://bestlyg.github.io/best-sandbox/api/python)
+- [TypeScript API](https://bestlyg.github.io/best-sandbox/api/typescript)
+- [TOML 配置字段](https://bestlyg.github.io/best-sandbox/toml)
+- [执行脚本](https://bestlyg.github.io/best-sandbox/concepts/execution)
+- [挂载表与 VFS](https://bestlyg.github.io/best-sandbox/volumes/vfs)
+- [Agent 工具接入](https://bestlyg.github.io/best-sandbox/harness)
+- [宿主命令](https://bestlyg.github.io/best-sandbox/plugins/command)
+- [后端对照表](https://bestlyg.github.io/best-sandbox/backends)
+- [隔离边界](https://bestlyg.github.io/best-sandbox/concepts/isolation)
 - [独立示例](https://github.com/bestlyg/best-sandbox/tree/main/examples)
 
-维护 SDK 源码时，请从当前检出版本的 AGENTS.md 开始。在线开发规范 https://bestlyg.github.io/best-sandbox/development.html
+维护 SDK 源码时，请从当前检出版本的 AGENTS.md 开始。在线开发规范 https://bestlyg.github.io/best-sandbox/development

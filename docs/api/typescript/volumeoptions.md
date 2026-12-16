@@ -17,7 +17,7 @@ pageClass: api-reference api-detail
 
 | [`VolumeOptions`](#volumeoptions) · 成员与类型 | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="volumeoptions-capabilities" data-path="capabilities" href="#volumeoptions-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities.html">VolumeCapabilities</a></code><br><small>字段 · 可选</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
+| <a class="api-member" id="volumeoptions-capabilities" data-path="capabilities" href="#volumeoptions-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>字段 · 可选</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
 
 ## 定义与源码注释
 

@@ -22,7 +22,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="runnerreply-exitcode" data-path="exitCode" href="#runnerreply-exitcode"><code>exitCode</code></a><br><code class="api-type">number</code><br><small>字段 · 必填 · 来自 [CommandResult](./commandresult)</small> | 运行器报告的退出状态，0 代表成功。不能省略该字段。 |
 | <a class="api-member" id="runnerreply-timedout" data-path="timedOut" href="#runnerreply-timedout"><code>timedOut</code></a><br><code class="api-type">boolean</code><br><small>字段 · 可选</small> | 是否因超时结束，默认假。内置运行时超时返回 124，脚本主动退出 124 时该标记仍为假。 |
 | <a class="api-member" id="runnerreply-outputlimited" data-path="outputLimited" href="#runnerreply-outputlimited"><code>outputLimited</code></a><br><code class="api-type">boolean</code><br><small>字段 · 可选</small> | 执行因输出超限而终止，禁止提交暂存结果。 |
-| <a class="api-member" id="runnerreply-trees" data-path="trees" href="#runnerreply-trees"><code>trees</code></a><br><code class="api-type">Record&lt;string, <a href="./runnerfiletree.html">RunnerFileTree</a>&gt;</code><br><small>字段 · 可选</small> | 成功执行后按挂载名返回发生变化的完整文件树。缺项表示不更新该卷，空树可能删除其中的原有文件。 |
+| <a class="api-member" id="runnerreply-trees" data-path="trees" href="#runnerreply-trees"><code>trees</code></a><br><code class="api-type">Record&lt;string, <a href="./runnerfiletree">RunnerFileTree</a>&gt;</code><br><small>字段 · 可选</small> | 成功执行后按挂载名返回发生变化的完整文件树。缺项表示不更新该卷，空树可能删除其中的原有文件。 |
 
 ## 定义与源码注释
 

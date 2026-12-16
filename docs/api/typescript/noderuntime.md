@@ -23,7 +23,7 @@ pageClass: api-reference api-detail
 
 | [`NodeRuntime`](#noderuntime) · `constructor` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="noderuntime-constructor" data-path="constructor" href="#noderuntime-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./noderuntime.html">NodeRuntime</a></code><br><small>构造</small> | 选择 Node.js 的 ES 模块解析模式。 |
+| <a class="api-member" id="noderuntime-constructor" data-path="constructor" href="#noderuntime-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./noderuntime">NodeRuntime</a></code><br><small>构造</small> | 选择 Node.js 的 ES 模块解析模式。 |
 | <a class="api-member" id="noderuntime-constructor-kind" data-path="constructor.kind" href="#noderuntime-constructor-kind"><code>kind</code></a><br><code class="api-type">"js" &#124; "ts"</code><br><small>参数 · 可选 · 默认 `"ts"`</small> | 可选 ts 或 js。ts 支持可擦除的 TypeScript 类型，js 使用纯 JavaScript 解析。 |
 
 ## 定义与源码注释

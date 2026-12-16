@@ -26,8 +26,8 @@ pageClass: api-reference api-detail
 
 | [`CustomBackend`](#custombackend) · `__init__` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="custombackend-init" data-path="__init__" href="#custombackend-init"><code>__init__()</code></a><br><code class="api-type"><a href="./custombackend.html">CustomBackend</a></code><br><small>构造</small> | 将已有执行工厂适配成后端。默认允许命令回调并拒绝联网。 |
-| <a class="api-member" id="custombackend-init-opener" data-path="__init__.opener" href="#custombackend-init-opener"><code>opener</code></a><br><code class="api-type">Callable&#91;&#91;<a href="./sessionscope.html">SessionScope</a>&#93;, Awaitable&#91;执行句柄&#93;&#93;</code><br><small>参数 · 必填 · 调用约定</small> | 异步接收作用域，返回带 instance_id、run 和 close 的会话句柄。 |
+| <a class="api-member" id="custombackend-init" data-path="__init__" href="#custombackend-init"><code>&#95;&#95;init&#95;&#95;()</code></a><br><code class="api-type"><a href="./custombackend">CustomBackend</a></code><br><small>构造</small> | 将已有执行工厂适配成后端。默认允许命令回调并拒绝联网。 |
+| <a class="api-member" id="custombackend-init-opener" data-path="__init__.opener" href="#custombackend-init-opener"><code>opener</code></a><br><code class="api-type">Callable&#91;&#91;<a href="./sessionscope">SessionScope</a>&#93;, Awaitable&#91;执行句柄&#93;&#93;</code><br><small>参数 · 必填 · 调用约定</small> | 异步接收作用域，返回带 instance_id、run 和 close 的会话句柄。 |
 | <a class="api-member" id="custombackend-init-name" data-path="__init__.name" href="#custombackend-init-name"><code>name</code></a><br><code class="api-type">str</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `'custom'` · 调用约定</small> | 区分后端的名称，记录到每个生命周期事件的 backend 字段。 |
 | <a class="api-member" id="custombackend-init-supports-commands" data-path="__init__.supports_commands" href="#custombackend-init-supports-commands"><code>supports_commands</code></a><br><code class="api-type">bool</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `True` · 调用约定</small> | 是否可以把脚本中的命令转交宿主回调。为假时注册命令会导致会话创建失败。 |
 | <a class="api-member" id="custombackend-init-supports-network" data-path="__init__.supports_network" href="#custombackend-init-supports-network"><code>supports_network</code></a><br><code class="api-type">bool</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `False` · 调用约定</small> | 是否能强制执行网络策略。默认关闭，声明支持后实现方负责落实域名等限制。 |
@@ -43,7 +43,7 @@ pageClass: api-reference api-detail
 | [`CustomBackend`](#custombackend) · `open` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="custombackend-open" data-path="open" href="#custombackend-open"><code>open()</code></a><br><code class="api-type">执行句柄</code><br><small>async · 方法返回 · 调用约定</small> | 为指定会话创建一个执行句柄。Python 句柄提供 instance_id、异步 run(frame, dispatch) 和 close()。 |
-| <a class="api-member" id="custombackend-open-scope" data-path="open.scope" href="#custombackend-open-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope.html">SessionScope</a></code><br><small>参数 · 必填 · 调用约定</small> | 该句柄绑定的身份、会话、存储键、权限和默认环境。 |
+| <a class="api-member" id="custombackend-open-scope" data-path="open.scope" href="#custombackend-open-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope">SessionScope</a></code><br><small>参数 · 必填 · 调用约定</small> | 该句柄绑定的身份、会话、存储键、权限和默认环境。 |
 
 ## 定义与源码注释
 

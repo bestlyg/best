@@ -28,7 +28,7 @@ pageClass: api-reference api-detail
 
 | [`ManagedBackend`](#managedbackend) · `__init__` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="managedbackend-init" data-path="__init__" href="#managedbackend-init"><code>__init__()</code></a><br><code class="api-type"><a href="./managedbackend.html">ManagedBackend</a></code><br><small>构造</small> | 创建管理器客户端，首次申请计算实例时建立连接。 |
+| <a class="api-member" id="managedbackend-init" data-path="__init__" href="#managedbackend-init"><code>&#95;&#95;init&#95;&#95;()</code></a><br><code class="api-type"><a href="./managedbackend">ManagedBackend</a></code><br><small>构造</small> | 创建管理器客户端，首次申请计算实例时建立连接。 |
 | <a class="api-member" id="managedbackend-init-socket-path" data-path="__init__.socket_path" href="#managedbackend-init-socket-path"><code>socket_path</code></a><br><code class="api-type">str &#124; Path</code><br><small>参数 · 必填</small> | 管理器的私有 Unix 套接字路径。 |
 | <a class="api-member" id="managedbackend-init-volume-mode" data-path="__init__.volume_mode" href="#managedbackend-init-volume-mode"><code>volume_mode</code></a><br><code class="api-type">str</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `'sync'`</small> | 与管理器执行端一致的服务卷模式，默认 sync。 |
 
@@ -49,7 +49,7 @@ pageClass: api-reference api-detail
 | [`ManagedBackend`](#managedbackend) · `open` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="managedbackend-open" data-path="open" href="#managedbackend-open"><code>open()</code></a><br><code class="api-type">执行句柄</code><br><small>async · 方法返回 · 调用约定</small> | 为会话申请租约。收到中断后，该句柄不能再次提交脚本。 |
-| <a class="api-member" id="managedbackend-open-scope" data-path="open.scope" href="#managedbackend-open-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope.html">SessionScope</a></code><br><small>参数 · 必填 · 调用约定</small> | 该句柄绑定的身份、会话、存储键、权限和默认环境。 |
+| <a class="api-member" id="managedbackend-open-scope" data-path="open.scope" href="#managedbackend-open-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope">SessionScope</a></code><br><small>参数 · 必填 · 调用约定</small> | 该句柄绑定的身份、会话、存储键、权限和默认环境。 |
 
 ## 定义与源码注释
 

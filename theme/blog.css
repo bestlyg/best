@@ -1,0 +1,29 @@
+.blog-entry {
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid var(--rp-c-divider);
+}
+.blog-entry time {
+  color: var(--rp-c-text-2);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.blog-entry h2 {
+  font-size: clamp(20px, 2vw, 24px);
+  line-height: 1.5;
+  color: var(--rp-c-brand);
+  margin: 8px 0;
+  padding: 0;
+  border: 0;
+}
+.blog-entry a {
+  font-weight: 600;
+  text-decoration: none;
+}
+.blog-entry a:hover {
+  text-decoration: underline;
+}
+.blog-entry p {
+  line-height: 1.8;
+  margin-top: 8px;
+}

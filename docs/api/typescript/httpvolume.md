@@ -19,13 +19,13 @@ pageClass: api-reference api-detail
 
 | [`HttpVolume`](#httpvolume) · 成员与类型 | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="httpvolume-capabilities" data-path="capabilities" href="#httpvolume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities.html">VolumeCapabilities</a></code><br><small>属性 · 来自 [Volume](./volume)</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
+| <a class="api-member" id="httpvolume-capabilities" data-path="capabilities" href="#httpvolume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>属性 · 来自 [Volume](./volume)</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
 
 ## `constructor`
 
 | [`HttpVolume`](#httpvolume) · `constructor` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="httpvolume-constructor" data-path="constructor" href="#httpvolume-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./httpvolume.html">HttpVolume</a></code><br><small>构造</small> | 建立只读 URL 映射。内置下载器不跟随重定向。 |
+| <a class="api-member" id="httpvolume-constructor" data-path="constructor" href="#httpvolume-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./httpvolume">HttpVolume</a></code><br><small>构造</small> | 建立只读 URL 映射。内置下载器不跟随重定向。 |
 | <a class="api-member" id="httpvolume-constructor-files" data-path="constructor.files" href="#httpvolume-constructor-files"><code>files</code></a><br><code class="api-type">Record&lt;string, string&gt;</code><br><small>参数 · 必填</small> | 卷内文件名到受信 HTTP(S) URL 的固定映射。目录从文件名推导，读取时由宿主下载。 |
 | <a class="api-member" id="httpvolume-constructor-options" data-path="constructor.options" href="#httpvolume-constructor-options"><code>options</code></a><br><code class="api-type">{ headers?: Record&lt;string, string&gt;; }</code><br><small>参数 · 可选 · 默认 `{}`</small> | 外部下载选项，默认不额外添加请求头。 |
 | <a class="api-member" id="httpvolume-constructor-options-headers" data-path="constructor.options.headers" href="#httpvolume-constructor-options-headers"><code>options.<wbr>headers</code></a><br><code class="api-type">Record&lt;string, string&gt;</code><br><small>字段 · 可选</small> | 由宿主发送的 HTTP 头。不要对多个不同信任域共用敏感头。 |
@@ -37,7 +37,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="httpvolume-commit" data-path="commit" href="#httpvolume-commit"><code>commit()</code></a><br><code class="api-type">Promise&lt;string&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 校验版本后写入文件并返回新版本。基类和只读卷拒绝写入。 |
 | <a class="api-member" id="httpvolume-commit-path" data-path="commit.path" href="#httpvolume-commit-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
 | <a class="api-member" id="httpvolume-commit-content" data-path="commit.content" href="#httpvolume-commit-content"><code>content</code></a><br><code class="api-type">Uint8Array</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 文件的完整新内容。这次写入会替换旧内容。 |
-| <a class="api-member" id="httpvolume-commit-opts" data-path="commit.opts" href="#httpvolume-commit-opts"><code>opts</code></a><br><code class="api-type"><a href="./volumecommitoptions.html">VolumeCommitOptions</a></code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 必须显式给出 version，区分创建和覆盖。 |
+| <a class="api-member" id="httpvolume-commit-opts" data-path="commit.opts" href="#httpvolume-commit-opts"><code>opts</code></a><br><code class="api-type"><a href="./volumecommitoptions">VolumeCommitOptions</a></code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 必须显式给出 version，区分创建和覆盖。 |
 
 ## `unlink`
 
@@ -72,21 +72,21 @@ pageClass: api-reference api-detail
 
 | [`HttpVolume`](#httpvolume) · `listDir` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="httpvolume-listdir" data-path="listDir" href="#httpvolume-listdir"><code>listDir()</code></a><br><code class="api-type">Promise&lt;<a href="./volumeentry.html">VolumeEntry</a>&#91;&#93;&gt;</code><br><small>方法返回</small> | 返回直接子项，目录用 type 标识，名称不含父路径和斜线。 |
+| <a class="api-member" id="httpvolume-listdir" data-path="listDir" href="#httpvolume-listdir"><code>listDir()</code></a><br><code class="api-type">Promise&lt;<a href="./volumeentry">VolumeEntry</a>&#91;&#93;&gt;</code><br><small>方法返回</small> | 返回直接子项，目录用 type 标识，名称不含父路径和斜线。 |
 | <a class="api-member" id="httpvolume-listdir-path" data-path="listDir.path" href="#httpvolume-listdir-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内目录，空字符串表示卷根目录。 |
 
 ## `iterDir`
 
 | [`HttpVolume`](#httpvolume) · `iterDir` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="httpvolume-iterdir" data-path="iterDir" href="#httpvolume-iterdir"><code>iterDir()</code></a><br><code class="api-type">AsyncIterable&lt;<a href="./volumeentry.html">VolumeEntry</a>&gt;</code><br><small>方法返回</small> | 按顺序产出直接子项。默认遍历完整列表，支持分页的数据源可覆盖此方法逐页获取。 |
+| <a class="api-member" id="httpvolume-iterdir" data-path="iterDir" href="#httpvolume-iterdir"><code>iterDir()</code></a><br><code class="api-type">AsyncIterable&lt;<a href="./volumeentry">VolumeEntry</a>&gt;</code><br><small>方法返回</small> | 按顺序产出直接子项。默认遍历完整列表，支持分页的数据源可覆盖此方法逐页获取。 |
 | <a class="api-member" id="httpvolume-iterdir-path" data-path="iterDir.path" href="#httpvolume-iterdir-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内目录，空字符串表示卷根目录。 |
 
 ## `stat`
 
 | [`HttpVolume`](#httpvolume) · `stat` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="httpvolume-stat" data-path="stat" href="#httpvolume-stat"><code>stat()</code></a><br><code class="api-type">Promise&lt;<a href="./volumefilestat.html">VolumeFileStat</a>&gt;</code><br><small>方法返回</small> | 优先读取 HEAD 的大小与强 ETag。HEAD 不可用时限量读取文件。 |
+| <a class="api-member" id="httpvolume-stat" data-path="stat" href="#httpvolume-stat"><code>stat()</code></a><br><code class="api-type">Promise&lt;<a href="./volumefilestat">VolumeFileStat</a>&gt;</code><br><small>方法返回</small> | 优先读取 HEAD 的大小与强 ETag。HEAD 不可用时限量读取文件。 |
 | <a class="api-member" id="httpvolume-stat-path" data-path="stat.path" href="#httpvolume-stat-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
 
 ## `read`

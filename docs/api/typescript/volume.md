@@ -19,20 +19,20 @@ pageClass: api-reference api-detail
 
 | [`Volume`](#volume) · 成员与类型 | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="volume-capabilities" data-path="capabilities" href="#volume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities.html">VolumeCapabilities</a></code><br><small>属性</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
+| <a class="api-member" id="volume-capabilities" data-path="capabilities" href="#volume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>属性</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
 
 ## `listDir`
 
 | [`Volume`](#volume) · `listDir` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="volume-listdir" data-path="listDir" href="#volume-listdir"><code>listDir()</code></a><br><code class="api-type">Promise&lt;<a href="./volumeentry.html">VolumeEntry</a>&#91;&#93;&gt;</code><br><small>方法返回</small> | 返回直接子项，目录用 type 标识，名称不含父路径和斜线。 |
+| <a class="api-member" id="volume-listdir" data-path="listDir" href="#volume-listdir"><code>listDir()</code></a><br><code class="api-type">Promise&lt;<a href="./volumeentry">VolumeEntry</a>&#91;&#93;&gt;</code><br><small>方法返回</small> | 返回直接子项，目录用 type 标识，名称不含父路径和斜线。 |
 | <a class="api-member" id="volume-listdir-path" data-path="listDir.path" href="#volume-listdir-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内目录，空字符串表示卷根目录。 |
 
 ## `iterDir`
 
 | [`Volume`](#volume) · `iterDir` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="volume-iterdir" data-path="iterDir" href="#volume-iterdir"><code>iterDir()</code></a><br><code class="api-type">AsyncIterable&lt;<a href="./volumeentry.html">VolumeEntry</a>&gt;</code><br><small>方法返回</small> | 按顺序产出直接子项。默认遍历完整列表，支持分页的数据源可覆盖此方法逐页获取。 |
+| <a class="api-member" id="volume-iterdir" data-path="iterDir" href="#volume-iterdir"><code>iterDir()</code></a><br><code class="api-type">AsyncIterable&lt;<a href="./volumeentry">VolumeEntry</a>&gt;</code><br><small>方法返回</small> | 按顺序产出直接子项。默认遍历完整列表，支持分页的数据源可覆盖此方法逐页获取。 |
 | <a class="api-member" id="volume-iterdir-path" data-path="iterDir.path" href="#volume-iterdir-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内目录，空字符串表示卷根目录。 |
 
 ## `read`
@@ -41,13 +41,13 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="volume-read" data-path="read" href="#volume-read"><code>read()</code></a><br><code class="api-type">Promise&lt;Uint8Array&gt;</code><br><small>方法返回</small> | 读取文件的完整字节内容。实现应在读取时限制大小。 |
 | <a class="api-member" id="volume-read-path" data-path="read.path" href="#volume-read-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
-| <a class="api-member" id="volume-read-options" data-path="read.options" href="#volume-read-options"><code>options</code></a><br><code class="api-type"><a href="./volumereadoptions.html">VolumeReadOptions</a></code><br><small>参数 · 必填</small> | 传入 maxBytes 控制可读的字节上限。 |
+| <a class="api-member" id="volume-read-options" data-path="read.options" href="#volume-read-options"><code>options</code></a><br><code class="api-type"><a href="./volumereadoptions">VolumeReadOptions</a></code><br><small>参数 · 必填</small> | 传入 maxBytes 控制可读的字节上限。 |
 
 ## `stat`
 
 | [`Volume`](#volume) · `stat` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="volume-stat" data-path="stat" href="#volume-stat"><code>stat()</code></a><br><code class="api-type">Promise&lt;<a href="./volumefilestat.html">VolumeFileStat</a>&gt;</code><br><small>方法返回</small> | 查询文件大小和内容版本。默认实现读取文件并对字节计算 SHA-256。 |
+| <a class="api-member" id="volume-stat" data-path="stat" href="#volume-stat"><code>stat()</code></a><br><code class="api-type">Promise&lt;<a href="./volumefilestat">VolumeFileStat</a>&gt;</code><br><small>方法返回</small> | 查询文件大小和内容版本。默认实现读取文件并对字节计算 SHA-256。 |
 | <a class="api-member" id="volume-stat-path" data-path="stat.path" href="#volume-stat-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
 
 ## `readRange`
@@ -66,7 +66,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="volume-commit" data-path="commit" href="#volume-commit"><code>commit()</code></a><br><code class="api-type">Promise&lt;string&gt;</code><br><small>方法返回</small> | 校验版本后写入文件并返回新版本。基类和只读卷拒绝写入。 |
 | <a class="api-member" id="volume-commit-path" data-path="commit.path" href="#volume-commit-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
 | <a class="api-member" id="volume-commit-content" data-path="commit.content" href="#volume-commit-content"><code>content</code></a><br><code class="api-type">Uint8Array</code><br><small>参数 · 必填</small> | 文件的完整新内容。这次写入会替换旧内容。 |
-| <a class="api-member" id="volume-commit-opts" data-path="commit.opts" href="#volume-commit-opts"><code>opts</code></a><br><code class="api-type"><a href="./volumecommitoptions.html">VolumeCommitOptions</a></code><br><small>参数 · 必填</small> | 必须显式给出 version，区分创建和覆盖。 |
+| <a class="api-member" id="volume-commit-opts" data-path="commit.opts" href="#volume-commit-opts"><code>opts</code></a><br><code class="api-type"><a href="./volumecommitoptions">VolumeCommitOptions</a></code><br><small>参数 · 必填</small> | 必须显式给出 version，区分创建和覆盖。 |
 
 ## `unlink`
 

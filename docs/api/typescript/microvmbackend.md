@@ -24,7 +24,7 @@ pageClass: api-reference api-detail
 
 | [`MicroVMBackend`](#microvmbackend) · `constructor` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="microvmbackend-constructor" data-path="constructor" href="#microvmbackend-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./microvmbackend.html">MicroVMBackend</a></code><br><small>构造</small> | 通过 SSH 连接已经运行的 Linux 虚拟机。 |
+| <a class="api-member" id="microvmbackend-constructor" data-path="constructor" href="#microvmbackend-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./microvmbackend">MicroVMBackend</a></code><br><small>构造</small> | 通过 SSH 连接已经运行的 Linux 虚拟机。 |
 | <a class="api-member" id="microvmbackend-constructor-host" data-path="constructor.host" href="#microvmbackend-constructor-host"><code>host</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 预先配置的 SSH 目标，例如 user@host。应用负责虚拟机的创建与回收。 |
 | <a class="api-member" id="microvmbackend-constructor-opts" data-path="constructor.opts" href="#microvmbackend-constructor-opts"><code>opts</code></a><br><code class="api-type">{ identityFile?: string; port?: number; ssh?: string; volumeMode?: "sync" &#124; "fuse"; }</code><br><small>参数 · 可选 · 默认 `{}`</small> | SSH 身份、端口、可执行文件和卷模式。省略时使用 SSH 默认配置与 sync。 |
 | <a class="api-member" id="microvmbackend-constructor-opts-identityfile" data-path="constructor.opts.identityFile" href="#microvmbackend-constructor-opts-identityfile"><code>opts.<wbr>identityFile</code></a><br><code class="api-type">string</code><br><small>字段 · 可选</small> | SSH 私钥文件路径。省略时使用客户端默认的身份配置。 |
@@ -36,8 +36,8 @@ pageClass: api-reference api-detail
 
 | [`MicroVMBackend`](#microvmbackend) · `open` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="microvmbackend-open" data-path="open" href="#microvmbackend-open"><code>open()</code></a><br><code class="api-type">Promise&lt;<a href="./backendexecution.html">BackendExecution</a>&gt;</code><br><small>方法返回</small> | 创建并返回此后端的会话执行句柄。释放会话时由 SDK 关闭。 |
-| <a class="api-member" id="microvmbackend-open-scope" data-path="open.scope" href="#microvmbackend-open-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope.html">SessionScope</a></code><br><small>参数 · 必填</small> | 该句柄绑定的身份、会话、存储键、权限和默认环境。 |
+| <a class="api-member" id="microvmbackend-open" data-path="open" href="#microvmbackend-open"><code>open()</code></a><br><code class="api-type">Promise&lt;<a href="./backendexecution">BackendExecution</a>&gt;</code><br><small>方法返回</small> | 创建并返回此后端的会话执行句柄。释放会话时由 SDK 关闭。 |
+| <a class="api-member" id="microvmbackend-open-scope" data-path="open.scope" href="#microvmbackend-open-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope">SessionScope</a></code><br><small>参数 · 必填</small> | 该句柄绑定的身份、会话、存储键、权限和默认环境。 |
 | <a class="api-member" id="microvmbackend-open-signal" data-path="open.signal" href="#microvmbackend-open-signal"><code>signal</code></a><br><code class="api-type">AbortSignal</code><br><small>参数 · 必填</small> | 打开期间的取消信号。实现方应清理尚未交付的资源。 |
 
 ## 定义与源码注释

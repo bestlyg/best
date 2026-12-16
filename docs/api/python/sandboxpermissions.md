@@ -26,8 +26,8 @@ pageClass: api-reference api-detail
 
 | [`SandboxPermissions`](#sandboxpermissions) · `intersect` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="sandboxpermissions-intersect" data-path="intersect" href="#sandboxpermissions-intersect"><code>intersect()</code></a><br><code class="api-type"><a href="./sandboxpermissions.html">SandboxPermissions</a></code><br><small>方法返回 · 调用约定</small> | 合并拒绝路径，网络取更严格的模式。两份白名单没有交集时禁止网络。 |
-| <a class="api-member" id="sandboxpermissions-intersect-other" data-path="intersect.other" href="#sandboxpermissions-intersect-other"><code>other</code></a><br><code class="api-type"><a href="./sandboxpermissions.html">SandboxPermissions</a> &#124; None</code><br><small>参数 · 必填 · 调用约定</small> | 需要叠加的限制。传 None 保留当前策略。 |
+| <a class="api-member" id="sandboxpermissions-intersect" data-path="intersect" href="#sandboxpermissions-intersect"><code>intersect()</code></a><br><code class="api-type"><a href="./sandboxpermissions">SandboxPermissions</a></code><br><small>方法返回 · 调用约定</small> | 合并拒绝路径，网络取更严格的模式。两份白名单没有交集时禁止网络。 |
+| <a class="api-member" id="sandboxpermissions-intersect-other" data-path="intersect.other" href="#sandboxpermissions-intersect-other"><code>other</code></a><br><code class="api-type"><a href="./sandboxpermissions">SandboxPermissions</a> &#124; None</code><br><small>参数 · 必填 · 调用约定</small> | 需要叠加的限制。传 None 保留当前策略。 |
 
 ## `denies`
 
@@ -41,7 +41,7 @@ pageClass: api-reference api-detail
 
 | [`SandboxPermissions`](#sandboxpermissions) · `parse` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="sandboxpermissions-parse" data-path="parse" href="#sandboxpermissions-parse"><code>parse()</code></a><br><code class="api-type"><a href="./sandboxpermissions.html">SandboxPermissions</a></code><br><small>类方法 · 方法返回 · 调用约定</small> | 从单个权限表解析策略。出现未知键时拒绝加载。 |
+| <a class="api-member" id="sandboxpermissions-parse" data-path="parse" href="#sandboxpermissions-parse"><code>parse()</code></a><br><code class="api-type"><a href="./sandboxpermissions">SandboxPermissions</a></code><br><small>类方法 · 方法返回 · 调用约定</small> | 从单个权限表解析策略。出现未知键时拒绝加载。 |
 | <a class="api-member" id="sandboxpermissions-parse-data" data-path="parse.data" href="#sandboxpermissions-parse-data"><code>data</code></a><br><code class="api-type">dict</code><br><small>参数 · 必填 · 调用约定</small> | 只含 filesystem 与 network 子表的权限配置，可以省略任一子表。 |
 | <a class="api-member" id="sandboxpermissions-parse-data-filesystem" data-path="parse.data.filesystem" href="#sandboxpermissions-parse-data-filesystem"><code>data.<wbr>filesystem</code></a><br><code class="api-type">dict</code><br><small>字段 · 可选 · 调用约定</small> | 文件系统限制表，省略时不添加拒绝路径。 |
 | <a class="api-member" id="sandboxpermissions-parse-data-filesystem-deny-read" data-path="parse.data.filesystem.deny_read" href="#sandboxpermissions-parse-data-filesystem-deny-read"><code>data.<wbr>filesystem.<wbr>deny_read</code></a><br><code class="api-type">list&#91;str&#93;</code><br><small>字段 · 可选 · 调用约定</small> | 禁止读取的逻辑路径及其子树，同时禁止写入。按路径段匹配，默认空列表。 |

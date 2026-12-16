@@ -24,15 +24,15 @@ pageClass: api-reference api-detail
 
 | [`E2BSandboxBackend`](#e2bsandboxbackend) · `constructor` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="e2bsandboxbackend-constructor" data-path="constructor" href="#e2bsandboxbackend-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./e2bsandboxbackend.html">E2BSandboxBackend</a></code><br><small>构造</small> | 为每个活动会话独占租用一台云实例。 |
-| <a class="api-member" id="e2bsandboxbackend-constructor-options" data-path="constructor.options" href="#e2bsandboxbackend-constructor-options"><code>options</code></a><br><code class="api-type"><a href="./cloudbackendoptions.html">CloudBackendOptions</a></code><br><small>参数 · 必填</small> | 实例模板、凭证与池设置。卷模式默认为 sync。 |
+| <a class="api-member" id="e2bsandboxbackend-constructor" data-path="constructor" href="#e2bsandboxbackend-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./e2bsandboxbackend">E2BSandboxBackend</a></code><br><small>构造</small> | 为每个活动会话独占租用一台云实例。 |
+| <a class="api-member" id="e2bsandboxbackend-constructor-options" data-path="constructor.options" href="#e2bsandboxbackend-constructor-options"><code>options</code></a><br><code class="api-type"><a href="./cloudbackendoptions">CloudBackendOptions</a></code><br><small>参数 · 必填</small> | 实例模板、凭证与池设置。卷模式默认为 sync。 |
 
 ## `open`
 
 | [`E2BSandboxBackend`](#e2bsandboxbackend) · `open` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="e2bsandboxbackend-open" data-path="open" href="#e2bsandboxbackend-open"><code>open()</code></a><br><code class="api-type">Promise&lt;<a href="./backendexecution.html">BackendExecution</a>&gt;</code><br><small>方法返回</small> | 创建并返回此后端的会话执行句柄。释放会话时由 SDK 关闭。 |
-| <a class="api-member" id="e2bsandboxbackend-open-scope" data-path="open.scope" href="#e2bsandboxbackend-open-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope.html">SessionScope</a></code><br><small>参数 · 必填</small> | 该句柄绑定的身份、会话、存储键、权限和默认环境。 |
+| <a class="api-member" id="e2bsandboxbackend-open" data-path="open" href="#e2bsandboxbackend-open"><code>open()</code></a><br><code class="api-type">Promise&lt;<a href="./backendexecution">BackendExecution</a>&gt;</code><br><small>方法返回</small> | 创建并返回此后端的会话执行句柄。释放会话时由 SDK 关闭。 |
+| <a class="api-member" id="e2bsandboxbackend-open-scope" data-path="open.scope" href="#e2bsandboxbackend-open-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope">SessionScope</a></code><br><small>参数 · 必填</small> | 该句柄绑定的身份、会话、存储键、权限和默认环境。 |
 | <a class="api-member" id="e2bsandboxbackend-open-signal" data-path="open.signal" href="#e2bsandboxbackend-open-signal"><code>signal</code></a><br><code class="api-type">AbortSignal</code><br><small>参数 · 必填</small> | 打开期间的取消信号。实现方应清理尚未交付的资源。 |
 
 ## `close`

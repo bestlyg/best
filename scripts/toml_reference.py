@@ -409,8 +409,13 @@ def main():
 
     def update(file, body):
         source = file.read_text()
-        before, start, rest = source.partition("<!-- fields -->")
-        _, end, after = rest.partition("<!-- /fields -->")
+        mdx = file.suffix == ".mdx"
+        if mdx:
+            body = body.replace(' class="', ' className="').replace("<br>", "<br />")
+        before, start, rest = source.partition(
+            "{/* fields */}" if mdx else "<!-- fields -->"
+        )
+        _, end, after = rest.partition("{/* /fields */}" if mdx else "<!-- /fields -->")
         if not start or not end:
             raise ValueError(f"Missing field markers in {file}")
         result = f"{before}{start}\n\n{body}\n\n{end}{after}"
@@ -432,12 +437,13 @@ def main():
             pages[page][key] = render(key, field, required, notes[key], admin)
 
     root = DOCS / "toml"
-    if diff := {p.stem for p in root.glob("*.md")} ^ pages.keys():
+    sources = {p.stem: p for p in root.iterdir() if p.suffix in (".md", ".mdx")}
+    if diff := sources.keys() ^ pages.keys():
         raise ValueError(f"TOML pages differ from schema: {sorted(diff)}")
     for page, items in pages.items():
         table = ["| 字段与类型 | 用途与约束 |", "| --- | --- |"]
         table.extend(row for _, row in items.values())
-        source = update(root / f"{page}.md", "\n".join(table))
+        source = update(sources[page], "\n".join(table))
         check_example(source, items, page)
 
     index = []
@@ -476,17 +482,17 @@ def main():
                 if page in ("env", "permissions", "backend")
                 else "backend." + page,
             )
-            title = (root / f"{page}.md").read_text().split("# ", 1)[1].splitlines()[0]
+            title = sources[page].read_text().split("# ", 1)[1].splitlines()[0]
             index.append(f"- [{label}](./toml/{page}) {title}")
             links = [
-                f'<a href="./toml/{page}.html#{anchor}">{path.replace("*", "&#42;")}</a>'
+                f'<a href="./toml/{page}#{anchor}">{path.replace("*", "&#42;")}</a>'
                 for path, (anchor, _) in pages[page].items()
             ]
             index.append('  <span class="toml-links">' + " ".join(links) + "</span>")
         index.append("")
     if seen != pages.keys():
         raise ValueError("Missing TOML index entries")
-    update(DOCS / "toml.md", "\n".join(index).strip())
+    update(DOCS / "toml.mdx", "\n".join(index).strip())
     print(
         f"TOML: {len(pages)} pages, {len(NOTES)} sandbox fields, {len(LIMITS)} administrator fields checked"
     )

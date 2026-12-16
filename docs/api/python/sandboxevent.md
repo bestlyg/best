@@ -17,7 +17,7 @@ pageClass: api-reference api-detail
 
 | [`SandboxEvent`](#sandboxevent) · 成员与类型 | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="sandboxevent-value" data-path="value" href="#sandboxevent-value"><code>SandboxEvent</code></a><br><code class="api-type"><a href="./workspacetransferevent.html">WorkspaceTransferEvent</a> &#124; <a href="./instancepoolevent.html">InstancePoolEvent</a> &#124; <a href="./sessionopenevent.html">SessionOpenEvent</a> &#124; <a href="./sessioncloseevent.html">SessionCloseEvent</a> &#124; <a href="./instanceopenevent.html">InstanceOpenEvent</a> &#124; <a href="./executionstartevent.html">ExecutionStartEvent</a> &#124; <a href="./executionendevent.html">ExecutionEndEvent</a></code><br><small>类型</small> | 生命周期事件的联合类型。按 op 区分，再访问该事件独有的字段。 |
+| <a class="api-member" id="sandboxevent-value" data-path="value" href="#sandboxevent-value"><code>SandboxEvent</code></a><br><code class="api-type"><a href="./workspacetransferevent">WorkspaceTransferEvent</a> &#124; <a href="./instancepoolevent">InstancePoolEvent</a> &#124; <a href="./sessionopenevent">SessionOpenEvent</a> &#124; <a href="./sessioncloseevent">SessionCloseEvent</a> &#124; <a href="./instanceopenevent">InstanceOpenEvent</a> &#124; <a href="./executionstartevent">ExecutionStartEvent</a> &#124; <a href="./executionendevent">ExecutionEndEvent</a></code><br><small>类型</small> | 生命周期事件的联合类型。按 op 区分，再访问该事件独有的字段。 |
 
 ## 定义与源码注释
 

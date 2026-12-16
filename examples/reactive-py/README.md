@@ -14,4 +14,4 @@ uv run --locked python main.py
 reactive 1 failed
 ```
 
-[使用说明](../../docs/plugins/reactive.md) · [所有示例](../README.md)
+[使用说明](../../docs/plugins/reactive.mdx) · [所有示例](../README.md)

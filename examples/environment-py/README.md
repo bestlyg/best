@@ -17,4 +17,4 @@ once
 session
 ```
 
-[使用说明](../../docs/concepts/environment.md) · [所有示例](../README.md)
+[使用说明](../../docs/concepts/environment.mdx) · [所有示例](../README.md)

@@ -18,7 +18,7 @@ pageClass: api-reference api-detail
 | [`logger_plugin`](#logger-plugin) · 成员与类型 | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="logger-plugin-logger" data-path="logger" href="#logger-plugin-logger"><code>logger</code></a><br><code class="api-type">logging.Logger</code><br><small>参数 · 必填</small> | 应用提供的日志对象，需支持同步 info(message) 方法。 |
-| <a class="api-member" id="logger-plugin-return" data-path="return" href="#logger-plugin-return"><code>返回值</code></a><br><code class="api-type"><a href="./sandboxplugin.html">SandboxPlugin</a></code><br><small>返回</small> | 只实现通用事件钩子的日志插件。将它放入 plugins 后才开始记录。 |
+| <a class="api-member" id="logger-plugin-return" data-path="return" href="#logger-plugin-return"><code>返回值</code></a><br><code class="api-type"><a href="./sandboxplugin">SandboxPlugin</a></code><br><small>返回</small> | 只实现通用事件钩子的日志插件。将它放入 plugins 后才开始记录。 |
 
 ## 定义与源码注释
 

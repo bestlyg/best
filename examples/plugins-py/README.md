@@ -14,4 +14,4 @@ uv run --locked python main.py
 plugins 1 succeeded
 ```
 
-[使用说明](../../docs/plugins/plugin.md) · [所有示例](../README.md)
+[使用说明](../../docs/plugins/plugin.mdx) · [所有示例](../README.md)

@@ -14,6 +14,11 @@ BASE = "/best-sandbox/"
 BUNDLE = Path(sys.argv[0]).resolve()
 
 
+class SiteServer(ThreadingHTTPServer):
+    # The browser requests multiple JS, CSS and font chunks on the first load.
+    request_queue_size = 128
+
+
 class Preview(BaseHTTPRequestHandler):
     def handle(self):
         # A redirect or navigation may cancel prefetches before headers are sent.
@@ -55,6 +60,8 @@ class Preview(BaseHTTPRequestHandler):
         content_type = mimetypes.guess_type(path)[0] or "text/html"
         if path.endswith(".txt"):
             content_type = "text/plain; charset=utf-8"
+        if path.endswith(".md"):
+            content_type = "text/markdown; charset=utf-8"
         if path.endswith(".js"):
             content_type = "text/javascript"
         self.send_response(200)
@@ -76,7 +83,7 @@ def main():
     args = parser.parse_args()
     with (
         zipfile.ZipFile(BUNDLE) as site,
-        ThreadingHTTPServer(("127.0.0.1", args.port), Preview) as server,
+        SiteServer(("127.0.0.1", args.port), Preview) as server,
     ):
         server.site = site
         url = f"http://127.0.0.1:{server.server_port}{BASE}"

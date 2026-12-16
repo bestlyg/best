@@ -6,7 +6,7 @@ import { chromium, request } from "playwright";
 import assert from "node:assert/strict";
 import { apiCatalog } from "../scripts/api_catalog.mjs";
 
-// These entry points live outside VitePress, so its link checks miss them.
+// These entry points live outside Rspress, so its link checks miss them.
 const agents = await readFile("AGENTS.md", "utf8");
 for (const [, target] of agents.matchAll(/\]\(([^\s)#]+)(?:#[^)]*)?\)/g)) {
   if (!/^[a-z]+:/i.test(target)) await access(target);
@@ -20,15 +20,19 @@ for (const path of ["python/README.md", "typescript/README.md"]) {
   );
 }
 
-const pages = (await readdir("docs", { recursive: true }))
+const sources = (await readdir("docs", { recursive: true }))
   .map((file) => file.replaceAll("\\", "/"))
   .filter(
     (file) =>
-      file.endsWith(".md") &&
+      /\.mdx?$/.test(file) &&
       !file.split("/").some((part) => part.startsWith(".")),
   )
-  .map((file) => (file === "index.md" ? "" : file.slice(0, -3)))
-  .sort();
+  .map((file) => [
+    file === "index.md" ? "" : file.replace(/\.mdx?$/, ""),
+    file,
+  ]);
+const files = new Map(sources);
+const pages = [...files.keys()].sort();
 const isBlog = (path) => path === "blog" || path.startsWith("blog/");
 const diagramPages = {
   architecture: ["architecture", "sequence"],
@@ -170,7 +174,7 @@ let preview;
 try {
   if (process.argv.includes("--offline")) {
     // Exercise the downloadable file as-is, including its loopback web server.
-    const bundle = "docs/.vitepress/dist/best-sandbox-docs.zip";
+    const bundle = "dist/site/best-sandbox-docs.zip";
     preview = spawn(process.env.PYTHON ?? "python3", [bundle, "--no-browser"], {
       stdio: ["ignore", "pipe", "inherit"],
     });
@@ -184,7 +188,28 @@ try {
       assert.deepEqual(await response.body(), await readFile(bundle));
       assert.equal((await client.get("__main__.py")).status(), 404);
       assert.equal((await client.get("absent")).status(), 404);
-      assert.equal((await client.get("guide.html")).status(), 200);
+      assert.equal((await client.get("guide")).status(), 200);
+      const markdown = await client.get("guide.md");
+      assert.match(markdown.headers()["content-type"], /^text\/markdown/);
+      const quickstart = await markdown.text();
+      for (const file of ["quickstart-py/main.py", "quickstart-ts/main.ts"]) {
+        const sample = await readFile("examples/" + file, "utf8");
+        assert.ok(
+          quickstart.includes(sample.trim()),
+          "Missing Markdown example " + file,
+        );
+      }
+      const full = await (await client.get("llms-full.txt")).text();
+      const sources = [
+        ...full.matchAll(
+          /^url: https:\/\/bestlyg\.github\.io\/best-sandbox\/(.+)\.md$/gm,
+        ),
+      ];
+      assert.deepEqual(
+        sources.map(([, path]) => path).sort(),
+        pages.map((path) => path || "index").sort(),
+        "Full AI guide coverage",
+      );
     } finally {
       await client.dispose();
     }
@@ -217,7 +242,7 @@ try {
   );
   assert.ok(text.includes("源码版本 " + version));
   for (const [, path] of text.matchAll(
-    /https:\/\/bestlyg\.github\.io\/best-sandbox\/([^\s)]+)\.html/g,
+    /https:\/\/bestlyg\.github\.io\/best-sandbox\/([a-z0-9/-]+)(?=[\s)#]|$)/gm,
   )) {
     assert.ok(pages.includes(path), "Missing AI guide target " + path);
   }
@@ -246,8 +271,7 @@ try {
     const apiMembers = new Set();
     const tomlIndex = [];
     const prefix = new URL(base).pathname;
-    const routeName = (path) =>
-      path.slice(prefix.length).replace(/\.html$/, "");
+    const routeName = (path) => path.slice(prefix.length);
     // Leave the interactive page open for the Playground checks below.
     for (const path of [
       ...pages.filter((p) => p !== "playground"),
@@ -257,12 +281,19 @@ try {
         waitUntil: /^(api|toml)\//.test(path) ? "load" : "networkidle",
       });
       assert.equal(response.status(), 200, path);
-      await page.locator("h1").first().waitFor();
+      await page
+        .locator(path ? "h1" : ".rp-home-hero__title")
+        .first()
+        .waitFor();
       if (isBlog(path)) {
-        assert.equal(await page.locator("#VPSidebarNav").count(), 0, path);
+        assert.equal(
+          await page.locator(".rp-doc-layout__sidebar").count(),
+          0,
+          path,
+        );
         assert.equal(
           await page
-            .locator('.VPNavBarMenu a.active[href$="/blog.html"]')
+            .locator('.rp-nav-menu__item--active a[href$="/blog"]')
             .count(),
           1,
           path + " active blog navigation",
@@ -290,24 +321,41 @@ try {
         } else {
           assert.equal(
             await page
-              .locator('main a[href$="/blog.html"]')
+              .locator('main a[href$="/blog"]')
               .evaluate((a) => a.pathname),
-            prefix + "blog.html",
+            prefix + "blog",
             path + " return to blog",
           );
         }
       } else if (path && path !== "playground") {
-        const active = page.locator('#VPSidebarNav a[aria-current="page"]');
-        await active.waitFor({ state: "attached" });
-        const { href, y, bottom } = await active.evaluate((link) => {
-          const { y, bottom } = link.getBoundingClientRect();
-          return { href: link.pathname, y, bottom };
-        });
-        assert.equal(routeName(href), path, "current sidebar page");
-        assert.ok(
-          y >= (width >= 960 ? 64 : 0) && bottom <= 850 && bottom > y,
-          path + " selected row outside sidebar viewport at " + width,
+        // Wait for hydration to scroll the selected item into the sidebar viewport.
+        const current = await page
+          .waitForFunction(() => {
+            const row = document.querySelector(
+              ".rp-doc-layout__sidebar a.rp-sidebar-item--active",
+            );
+            if (!row) return false;
+            const { y, bottom } = row.getBoundingClientRect();
+            if (
+              y >= (innerWidth >= 960 ? 64 : 0) &&
+              bottom <= innerHeight &&
+              bottom > y
+            )
+              return row.pathname;
+            return false;
+          })
+          .catch((error) => {
+            throw Error(
+              path + " sidebar did not reveal the current item at " + width,
+              { cause: error },
+            );
+          });
+        assert.equal(
+          routeName(await current.jsonValue()),
+          path,
+          "current sidebar page",
         );
+        await current.dispose();
       }
       const info = await page.evaluate(() => ({
         overflow: document.documentElement.scrollWidth > innerWidth + 1,
@@ -326,14 +374,30 @@ try {
         );
       }
       if (!path && width === 390) {
-        const image = await page.locator(".VPHero .image-src").boundingBox();
-        const title = await page.locator(".VPHero h1").boundingBox();
+        const image = await page
+          .locator(".rp-home-hero__image img:visible")
+          .boundingBox();
+        const title = await page.locator(".rp-home-hero__title").boundingBox();
         assert.ok(
           image.y + image.height < title.y,
           "Hero image overlaps title",
         );
       }
       if (path === "guide") {
+        const samples = page.locator("main .rp-tabs").last();
+        for (const [language, needle] of [
+          ["TypeScript", 'from "best-sandbox"'],
+          ["Python", "from best_sandbox import"],
+        ]) {
+          await samples.getByText(language, { exact: true }).first().click();
+          const sample = samples.locator(
+            '.rp-tabs__content__item[aria-hidden="false"] pre code',
+          );
+          assert.ok(
+            (await sample.textContent()).includes(needle),
+            language + " tab did not switch",
+          );
+        }
         const ai = page.locator('main a[href$="/llms.txt"]');
         assert.equal(await ai.getAttribute("href"), prefix + "llms.txt");
         // Test the copy action without touching the machine's clipboard.
@@ -353,19 +417,22 @@ try {
           text.trim(),
         );
         if (width === 1280) {
-          for (const w of [768, 860, 960, 1024, 1160, 1200, 1280]) {
+          for (const w of [769, 860, 960, 1024, 1160, 1200, 1280]) {
             await page.setViewportSize({ width: w, height: 850 });
             const fits = await page.evaluate(() => {
-              const header = document.querySelector(".VPNavBarMenu");
-              const search = document.querySelector("#local-search button");
-              const rect = header.getBoundingClientRect();
+              const nav = document.querySelector(".rp-nav");
+              const left = nav
+                .querySelector(".rp-nav__left")
+                .getBoundingClientRect();
+              const right = nav
+                .querySelector(".rp-nav__right")
+                .getBoundingClientRect();
+              const blog = nav.querySelector('a[href$="/blog"]');
               return (
-                rect.left >= search.getBoundingClientRect().right - 1 &&
-                rect.right <= innerWidth &&
-                document.querySelector(".VPNavBar .content-body").scrollWidth <=
-                  document.querySelector(".VPNavBar .content-body")
-                    .clientWidth +
-                    16
+                left.right <= right.left + 1 &&
+                right.right <= innerWidth + 1 &&
+                nav.scrollWidth <= nav.clientWidth + 1 &&
+                blog.getBoundingClientRect().width > 0
               );
             });
             assert.ok(fits, "Navigation clipped at " + w);
@@ -452,9 +519,9 @@ try {
         }
       }
       if (/^(api\/\w+|toml)\//.test(path)) {
-        const source = await readFile("docs/" + path + ".md", "utf8");
+        const source = await readFile("docs/" + files.get(path), "utf8");
         const expected = [
-          ...source.matchAll(/class="api-member" id="([^"]+)"/g),
+          ...source.matchAll(/class(?:Name)?="api-member" id="([^"]+)"/g),
         ].map((m) => m[1]);
         const members = await page
           .locator("main .api-member")
@@ -476,6 +543,12 @@ try {
               return item.id;
             }),
           );
+        if (path === "api/python/sandbox") {
+          assert.equal(
+            await page.locator("#sandbox-init").textContent(),
+            "__init__()",
+          );
+        }
         if (path.endsWith("/volumemounts")) {
           const type = await page.locator("main .api-type").textContent();
           assert.equal(
@@ -522,7 +595,7 @@ try {
       }
       if (["guide", "api/python", "api/typescript", "toml"].includes(path)) {
         const sidebar = await page
-          .locator("#VPSidebarNav .group a")
+          .locator(".rp-doc-layout__sidebar a.rp-sidebar-item")
           .evaluateAll((items) => items.map((a) => a.pathname));
         const api = path.startsWith("api/");
         const details = pages.filter((p) => p.startsWith(path + "/"));
@@ -550,7 +623,9 @@ try {
             ["api/python", "api/typescript", "toml"],
           );
           assert.equal(
-            await page.locator(".pager-link.next").evaluate((a) => a.pathname),
+            await page
+              .locator(".rp-prev-next-page__next")
+              .evaluate((a) => a.pathname),
             sidebar[1],
           );
         }
@@ -666,11 +741,13 @@ try {
     await reset();
     assert.equal(await editor.inputValue(), initial);
     assert.equal(await page.locator(".entry").count(), 1);
-    await page.locator("#local-search button").click();
+    await page
+      .locator(".rp-search-button:visible, .rp-search-button--mobile:visible")
+      .click();
     for (const [term, target] of [
-      ["核心概念", "concepts.html"],
+      ["核心概念", "concepts"],
       ["挂载模式", "volumes/modes"],
-      ["博客", "blog.html"],
+      ["博客", "blog"],
       ["统一的文件视图", "blog/ai-file-view"],
       ["统一视图", "blog/ai-file-view"],
       ["文件视图", "blog/ai-file-view"],
@@ -691,28 +768,31 @@ try {
       ["自定义卷", "volumes/custom"],
       ["实例池", "backend/pool"],
     ]) {
-      await page.locator("#localsearch-input").fill(term);
+      await page.locator(".rp-search-panel__input").fill(term);
       await page
-        .locator('#localsearch-list a[href*="' + target + '"]')
+        .locator('.rp-search-panel__results a[href*="' + target + '"]')
         .first()
         .waitFor();
     }
     await page.keyboard.press("Escape");
-    await page.goto(base + "concepts.html", { waitUntil: "networkidle" });
-    if (width < 960) await page.locator(".VPLocalNav .menu").click();
+    await page.goto(base + "concepts", { waitUntil: "networkidle" });
+    if (width < 960) await page.locator(".rp-sidebar-menu__left").click();
     const group = page
-      .locator("#VPSidebarNav .level-0")
+      .locator(".rp-doc-layout__sidebar .rp-sidebar-group")
       .filter({ hasText: "脚本执行" });
-    await group.locator("h2").click();
-    await group.getByRole("link", { name: "运行时与执行环境" }).click();
-    await page.waitForURL(base + "concepts/runtime.html");
+    await group.click();
+    await page
+      .locator(".rp-doc-layout__sidebar")
+      .getByRole("link", { name: "运行时与执行环境" })
+      .click();
+    await page.waitForURL(base + "concepts/runtime");
     await page
       .locator(
-        '#VPSidebarNav a[aria-current="page"][href$="/concepts/runtime.html"]',
+        '.rp-doc-layout__sidebar a.rp-sidebar-item--active[href$="/concepts/runtime"]',
       )
       .waitFor({ state: "attached" });
-    if (width < 960) await page.locator(".VPNavBarHamburger").click();
-    const nav = width < 960 ? "#VPNavScreen" : ".VPNavBarMenu";
+    if (width < 960) await page.locator(".rp-nav-hamburger:visible").click();
+    const nav = width < 960 ? ".rp-nav-screen" : ".rp-nav";
     const raw = page.locator(nav + ' a[href$="/llms.txt"]');
     assert.equal(await raw.getAttribute("href"), prefix + "llms.txt");
     assert.ok(await raw.isVisible());
@@ -720,12 +800,12 @@ try {
       .locator(nav)
       .getByRole("link", { name: "博客", exact: true })
       .click();
-    await page.waitForURL(base + "blog.html");
-    await page.locator('main a[href$="/blog/ai-file-view.html"]').click();
-    await page.waitForURL(base + "blog/ai-file-view.html");
-    await page.locator('main a[href$="/blog.html"]').click();
-    await page.waitForURL(base + "blog.html");
-    await page.goto(base + "toml.html", { waitUntil: "networkidle" });
+    await page.waitForURL(base + "blog");
+    await page.locator('main a[href$="/blog/ai-file-view"]').click();
+    await page.waitForURL(base + "blog/ai-file-view");
+    await page.locator('main a[href$="/blog"]').click();
+    await page.waitForURL(base + "blog");
+    await page.goto(base + "toml", { waitUntil: "networkidle" });
     const search = page.getByRole("searchbox", {
       name: "搜索 TOML 字段或路径",
     });
@@ -746,7 +826,7 @@ try {
     );
     await search.fill("backend.cube.idle_seconds");
     await search.press("Enter");
-    await page.waitForURL(base + "toml/cube.html#backend-cube-idle-seconds");
+    await page.waitForURL(base + "toml/cube#backend-cube-idle-seconds");
     await page.waitForFunction(() => {
       const row = document.querySelector("#backend-cube-idle-seconds:focus");
       const y = row?.getBoundingClientRect().top;
@@ -767,8 +847,8 @@ try {
       ],
     ]) {
       const root = base + "api/" + language;
-      const detail = root + "/" + target + ".html#" + anchor;
-      await page.goto(root + ".html", { waitUntil: "networkidle" });
+      const detail = root + "/" + target + "#" + anchor;
+      await page.goto(root, { waitUntil: "networkidle" });
       const lookup = page.getByRole("searchbox", {
         name: "搜索符号、方法或字段",
       });
@@ -784,9 +864,7 @@ try {
         for (const name of ["VolumeOptions", "VolumeCapability"]) {
           await lookup.fill(name);
           await page
-            .locator(
-              `.api-lookup .results a[href$="/${name.toLowerCase()}.html"]`,
-            )
+            .locator(`.api-lookup .results a[href$="/${name.toLowerCase()}"]`)
             .first()
             .waitFor();
           assert.equal(await firstMatch.textContent(), name);
@@ -805,14 +883,11 @@ try {
         anchor,
         { timeout: 5000 },
       );
-      await page.goto(root + "/sandbox.html", { waitUntil: "commit" });
+      await page.goto(root + "/sandbox", { waitUntil: "commit" });
       await page.locator("main #sandbox").waitFor();
       const other = language === "python" ? "typescript" : "python";
-      await page
-        .locator(`main a[href$="/${other}/sandbox.html"]`)
-        .first()
-        .click();
-      await page.waitForURL(base + "api/" + other + "/sandbox.html");
+      await page.locator(`main a[href$="/${other}/sandbox"]`).first().click();
+      await page.waitForURL(base + "api/" + other + "/sandbox");
       await page.locator("main #sandbox").waitFor();
     }
     assert.deepEqual(errors, []);

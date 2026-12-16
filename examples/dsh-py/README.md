@@ -14,4 +14,4 @@ uv run --locked python main.py
 DSH Python 42
 ```
 
-[使用说明](../../docs/agents/dsh.md) · [所有示例](../README.md)
+[使用说明](../../docs/agents/dsh.mdx) · [所有示例](../README.md)

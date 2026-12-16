@@ -26,7 +26,7 @@ pageClass: api-reference api-detail
 
 | [`E2BSandboxBackend`](#e2bsandboxbackend) · `__init__` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="e2bsandboxbackend-init" data-path="__init__" href="#e2bsandboxbackend-init"><code>__init__()</code></a><br><code class="api-type"><a href="./e2bsandboxbackend.html">E2BSandboxBackend</a></code><br><small>构造</small> | 为每个活动会话独占租用一台云实例。 |
+| <a class="api-member" id="e2bsandboxbackend-init" data-path="__init__" href="#e2bsandboxbackend-init"><code>&#95;&#95;init&#95;&#95;()</code></a><br><code class="api-type"><a href="./e2bsandboxbackend">E2BSandboxBackend</a></code><br><small>构造</small> | 为每个活动会话独占租用一台云实例。 |
 | <a class="api-member" id="e2bsandboxbackend-init-template" data-path="__init__.template" href="#e2bsandboxbackend-init-template"><code>template</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 调用约定</small> | 非空的实例模板名或模板 ID，模板需要包含所选语言的解释器。 |
 | <a class="api-member" id="e2bsandboxbackend-init-api-key" data-path="__init__.api_key" href="#e2bsandboxbackend-init-api-key"><code>api_key</code></a><br><code class="api-type">str</code><br><small>参数 · 仅限关键字 · 必填 · 调用约定</small> | 控制面鉴权使用的非空密钥。由宿主保管，不放入脚本环境。TOML 配置改用 api_key_file 指定密钥文件的绝对路径。 |
 | <a class="api-member" id="e2bsandboxbackend-init-volume-mode" data-path="__init__.volume_mode" href="#e2bsandboxbackend-init-volume-mode"><code>volume_mode</code></a><br><code class="api-type">Literal&#91;"sync", "fuse"&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `'sync'` · 调用约定</small> | sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，私有工作区仍会暂存。 |
@@ -39,7 +39,7 @@ pageClass: api-reference api-detail
 | [`E2BSandboxBackend`](#e2bsandboxbackend) · `open` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="e2bsandboxbackend-open" data-path="open" href="#e2bsandboxbackend-open"><code>open()</code></a><br><code class="api-type">执行句柄</code><br><small>async · 方法返回 · 调用约定</small> | 为指定会话创建一个执行句柄。Python 句柄提供 instance_id、异步 run(frame, dispatch) 和 close()。 |
-| <a class="api-member" id="e2bsandboxbackend-open-scope" data-path="open.scope" href="#e2bsandboxbackend-open-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope.html">SessionScope</a></code><br><small>参数 · 必填 · 调用约定</small> | 该句柄绑定的身份、会话、存储键、权限和默认环境。 |
+| <a class="api-member" id="e2bsandboxbackend-open-scope" data-path="open.scope" href="#e2bsandboxbackend-open-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope">SessionScope</a></code><br><small>参数 · 必填 · 调用约定</small> | 该句柄绑定的身份、会话、存储键、权限和默认环境。 |
 
 ## `close`
 

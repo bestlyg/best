@@ -1,0 +1,331 @@
+:root {
+  --diagram-secondary: #6747a5;
+  --diagram-secondary-soft: #f2edff;
+}
+.rp-dark {
+  --diagram-secondary: #cabdff;
+  --diagram-secondary-soft: #302b47;
+}
+.rp-doc .bs-figure {
+  --ink: var(--rp-c-link);
+  --shade: var(--rp-c-brand-tint);
+  --line: var(--rp-c-text-2);
+  margin: 22px 0;
+  border: 1px solid var(--rp-c-divider);
+  border-radius: 12px;
+  background: var(--rp-c-bg);
+  color: var(--rp-c-text-1);
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: center;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  break-inside: avoid;
+  container-type: inline-size;
+}
+.bs-figure figcaption {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--rp-c-divider);
+  text-align: left;
+  font-weight: 600;
+}
+.bs-figure figcaption span {
+  color: var(--ink);
+  font-size: 12px;
+  flex: none;
+  letter-spacing: 0.08em;
+}
+.bs-figure .canvas {
+  padding: 20px;
+  background-image: radial-gradient(
+    var(--rp-c-divider) 0.7px,
+    transparent 0.8px
+  );
+  background-size: 16px 16px;
+}
+.bs-figure .node {
+  display: grid;
+  place-content: center;
+  gap: 2px;
+  padding: 9px 6px;
+  border: 1px solid color-mix(in srgb, var(--ink) 42%, var(--rp-c-bg));
+  border-radius: 8px;
+  color: var(--ink);
+  background: linear-gradient(var(--shade), var(--shade)), var(--rp-c-bg);
+  font-weight: 600;
+}
+.bs-figure .blue {
+  --ink: var(--diagram-secondary);
+  --shade: var(--diagram-secondary-soft);
+}
+.bs-figure .node small {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--rp-c-text-2);
+  font-weight: 400;
+}
+.bs-figure .tip {
+  position: absolute;
+  width: 0;
+  height: 0;
+  border-block: 4px solid transparent;
+  border-left: 7px solid currentColor;
+}
+@container (max-width: 470px) {
+  .bs-figure .canvas {
+    padding: 14px 8px;
+  }
+  .bs-figure figcaption {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  .bs-figure .node {
+    padding: 8px 4px;
+    font-size: 13px;
+  }
+  .bs-figure .node small {
+    font-size: 12px;
+  }
+}
+
+.bs-figure.architecture {
+  .canvas {
+    --branch-gap: 12px;
+  }
+  .zone {
+    color: var(--ink);
+    text-align: left;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+  a.node {
+    text-decoration: none;
+  }
+  a.node:is(:hover, :focus-visible) {
+    border-color: var(--ink);
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+  .canvas > .node {
+    width: min(80%, 325px);
+    margin: auto;
+  }
+  .stem,
+  .branches,
+  .bridge {
+    position: relative;
+  }
+  .stem {
+    height: 22px;
+    color: var(--ink);
+  }
+  .stem::before,
+  .branches::before,
+  .bridge::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 0;
+    height: 100%;
+    border-left: 1.5px solid currentColor;
+  }
+  .stem::after,
+  .branches a::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    transform: translateX(-45%);
+    bottom: 0;
+    border-inline: 4px solid transparent;
+    border-top: 6px solid currentColor;
+  }
+  .branches {
+    color: var(--ink);
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--branch-gap);
+    padding-top: 32px;
+  }
+  .branches::before {
+    height: 32px;
+  }
+  .branches a {
+    position: relative;
+  }
+  .branches a::after {
+    bottom: 100%;
+  }
+  .branches a:first-child::before,
+  .branches a:last-child::before {
+    content: "";
+    position: absolute;
+    bottom: 100%;
+    height: 16px;
+    width: calc(100% + 2px + var(--branch-gap));
+    border-top: 1.5px solid currentColor;
+  }
+  .branches a:first-child::before {
+    left: 50%;
+    border-left: 1.5px solid currentColor;
+    border-top-left-radius: 6px;
+  }
+  .branches a:last-child::before {
+    right: 50%;
+    border-right: 1.5px solid currentColor;
+    border-top-right-radius: 6px;
+  }
+  .bridge {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 26px;
+    padding: 17px 0;
+    font-size: 13px;
+    color: var(--line);
+  }
+  .bridge span:first-child {
+    text-align: right;
+  }
+  .bridge span:last-child {
+    text-align: left;
+  }
+  .zone.blue {
+    position: relative;
+    border-top: 1px dashed var(--rp-c-divider);
+    padding-top: 6px;
+  }
+  .zone.blue::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: -1px;
+    bottom: -6px;
+    border-left: 1.5px solid var(--line);
+  }
+  @container (max-width: 470px) {
+    .canvas {
+      --branch-gap: 6px;
+    }
+    .branches .node {
+      font-size: 12px;
+      padding-inline: 2px;
+    }
+  }
+}
+
+.bs-figure.sequence {
+  .actors,
+  .lifelines,
+  .messages {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .actors .node {
+    margin-inline: 4%;
+  }
+  .messages {
+    position: relative;
+    /* A pair of equal tracks per actor puts arrows on lane centres. */
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    padding-bottom: 18px;
+  }
+  .lifelines {
+    position: absolute;
+    inset: 0;
+  }
+  .lifelines i {
+    justify-self: center;
+    border-left: 1px dashed var(--line);
+    opacity: 0.52;
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .message {
+    position: relative;
+    padding-block: 12px 3px;
+    border-bottom: 1.5px solid var(--ink);
+    color: var(--ink);
+  }
+  .label {
+    display: inline-block;
+    background: var(--rp-c-bg);
+    color: var(--rp-c-text-1);
+    padding-inline: 5px;
+  }
+  .tip {
+    bottom: -4.5px;
+    right: 0;
+  }
+  .reverse .tip {
+    left: 0;
+    transform: rotate(180deg);
+  }
+  .reply {
+    color: var(--diagram-secondary);
+    border-color: currentColor;
+    border-bottom-style: dashed;
+  }
+  @container (max-width: 470px) {
+    .actors .node {
+      margin-inline: 2px;
+    }
+    .message {
+      font-size: 13px;
+    }
+    .label {
+      margin-inline: -16%;
+      padding-inline: 3px;
+    }
+  }
+}
+
+.bs-figure.decision {
+  .canvas {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(46px, 14%, 84px) minmax(0, 1fr);
+  }
+  .node:not(.blue),
+  .canvas > :last-child {
+    grid-column: 1;
+  }
+  .edge {
+    position: relative;
+    display: grid;
+    color: var(--line);
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .across {
+    align-self: center;
+    border-bottom: 1px solid currentColor;
+    padding-bottom: 2px;
+    transform: translateY(-50%);
+  }
+  .across .tip {
+    bottom: -4.5px;
+    right: 0;
+  }
+  .down {
+    grid-column: 1;
+    height: 40px;
+    align-content: center;
+    justify-self: start;
+    margin-left: 50%;
+    border-left: 1px solid currentColor;
+    padding-left: 9px;
+  }
+  .down .tip {
+    left: -4px;
+    bottom: 0;
+    transform: rotate(90deg);
+  }
+}

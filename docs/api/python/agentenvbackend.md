@@ -28,7 +28,7 @@ pageClass: api-reference api-detail
 
 | [`AgentEnvBackend`](#agentenvbackend) · `__init__` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="agentenvbackend-init" data-path="__init__" href="#agentenvbackend-init"><code>__init__()</code></a><br><code class="api-type"><a href="./agentenvbackend.html">AgentEnvBackend</a></code><br><small>构造</small> | 通过 CLI 创建临时环境，使用同步卷传输，会话释放时删除环境。 |
+| <a class="api-member" id="agentenvbackend-init" data-path="__init__" href="#agentenvbackend-init"><code>&#95;&#95;init&#95;&#95;()</code></a><br><code class="api-type"><a href="./agentenvbackend">AgentEnvBackend</a></code><br><small>构造</small> | 通过 CLI 创建临时环境，使用同步卷传输，会话释放时删除环境。 |
 | <a class="api-member" id="agentenvbackend-init-template" data-path="__init__.template" href="#agentenvbackend-init-template"><code>template</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 调用约定</small> | 非空的实例模板名或模板 ID，模板需要包含所选语言的解释器。 |
 | <a class="api-member" id="agentenvbackend-init-cli" data-path="__init__.cli" href="#agentenvbackend-init-cli"><code>cli</code></a><br><code class="api-type">str</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `'aenv'` · 调用约定</small> | AgentENV 可执行文件名或路径。默认从 PATH 查找 aenv。 |
 
@@ -43,7 +43,7 @@ pageClass: api-reference api-detail
 | [`AgentEnvBackend`](#agentenvbackend) · `open` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="agentenvbackend-open" data-path="open" href="#agentenvbackend-open"><code>open()</code></a><br><code class="api-type">执行句柄</code><br><small>async · 方法返回 · 调用约定</small> | 为指定会话创建一个执行句柄。Python 句柄提供 instance_id、异步 run(frame, dispatch) 和 close()。 |
-| <a class="api-member" id="agentenvbackend-open-scope" data-path="open.scope" href="#agentenvbackend-open-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope.html">SessionScope</a></code><br><small>参数 · 必填 · 调用约定</small> | 该句柄绑定的身份、会话、存储键、权限和默认环境。 |
+| <a class="api-member" id="agentenvbackend-open-scope" data-path="open.scope" href="#agentenvbackend-open-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope">SessionScope</a></code><br><small>参数 · 必填 · 调用约定</small> | 该句柄绑定的身份、会话、存储键、权限和默认环境。 |
 
 ## 定义与源码注释
 

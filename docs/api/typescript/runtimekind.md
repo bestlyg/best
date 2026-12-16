@@ -17,7 +17,7 @@ pageClass: api-reference api-detail
 
 | [`RuntimeKind`](#runtimekind) · 成员与类型 | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="runtimekind-value" data-path="value" href="#runtimekind-value"><code>RuntimeKind</code></a><br><code class="api-type">(<a href="./bashruntime.html">BashRuntime</a> &#124; <a href="./pythonruntime.html">PythonRuntime</a> &#124; <a href="./noderuntime.html">NodeRuntime</a>)&#91;"kind"&#93;</code><br><small>类型</small> | 可用于 run 的入口标识。它们来自内置运行时对象的 kind 字段。 |
+| <a class="api-member" id="runtimekind-value" data-path="value" href="#runtimekind-value"><code>RuntimeKind</code></a><br><code class="api-type">(<a href="./bashruntime">BashRuntime</a> &#124; <a href="./pythonruntime">PythonRuntime</a> &#124; <a href="./noderuntime">NodeRuntime</a>)&#91;"kind"&#93;</code><br><small>类型</small> | 可用于 run 的入口标识。它们来自内置运行时对象的 kind 字段。 |
 | <a class="api-member" id="runtimekind-bash" data-path="bash" href="#runtimekind-bash"><code>bash</code></a><br><code class="api-type">"bash"</code><br><small>取值 · 来自 [BashRuntime](./bashruntime)</small> | 非交互式 Bash 脚本。两个 SDK 默认启用。 |
 | <a class="api-member" id="runtimekind-python" data-path="python" href="#runtimekind-python"><code>python</code></a><br><code class="api-type">"python"</code><br><small>取值 · 来自 [PythonRuntime](./pythonruntime)</small> | 隔离模式下的 Python 3 脚本。Python SDK 默认启用。 |
 | <a class="api-member" id="runtimekind-js" data-path="js" href="#runtimekind-js"><code>js</code></a><br><code class="api-type">"js"</code><br><small>取值 · 来自 [NodeRuntime](./noderuntime)</small> | Node.js JavaScript ES 模块，需显式启用。 |

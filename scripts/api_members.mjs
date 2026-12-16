@@ -213,7 +213,7 @@ function typeLabel(type, slugs) {
     .map((token) => {
       if (!token) return "";
       if (!slugs.has(token) || !/^[A-Z]/.test(token)) return token;
-      return '<a href="./' + slugs.get(token) + '.html">' + token + "</a>";
+      return '<a href="./' + slugs.get(token) + '">' + token + "</a>";
     })
     .join("");
 }
@@ -301,7 +301,7 @@ function formatMember(symbol, path, m, root, slugs, py, ids) {
     '" href="#' +
     id +
     '"><code>' +
-    escapeText(name).replaceAll(".", ".<wbr>") +
+    escapeText(name).replaceAll("__", "&#95;&#95;").replaceAll(".", ".<wbr>") +
     "</code></a>";
   return (
     "| " +

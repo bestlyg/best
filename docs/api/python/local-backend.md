@@ -18,7 +18,7 @@ macOS 使用 Seatbelt，Linux 使用 Bubblewrap，Windows 使用 [WSL2](../../ba
 | [`local_backend`](#local-backend) · 成员与类型 | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="local-backend-kwargs" data-path="&#42;&#42;kwargs" href="#local-backend-kwargs"><code>&#42;&#42;kwargs</code></a><br><code class="api-type">str</code><br><small>透传 · 调用约定</small> | 各平台可传 volume_mode，macOS 还可传 python，Windows 可传 distribution。 |
-| <a class="api-member" id="local-backend-return" data-path="return" href="#local-backend-return"><code>返回值</code></a><br><code class="api-type"><a href="./sandboxbackend.html">SandboxBackend</a></code><br><small>返回 · 调用约定</small> | 按当前平台选择 macOS、Linux 或 WSL2 后端。未支持的平台会报错。 |
+| <a class="api-member" id="local-backend-return" data-path="return" href="#local-backend-return"><code>返回值</code></a><br><code class="api-type"><a href="./sandboxbackend">SandboxBackend</a></code><br><small>返回 · 调用约定</small> | 按当前平台选择 macOS、Linux 或 WSL2 后端。未支持的平台会报错。 |
 
 ## 定义与源码注释
 

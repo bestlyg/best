@@ -31,13 +31,13 @@ pageClass: api-reference api-detail
 
 | [`VolumeCapabilities`](#volumecapabilities) · `read_write` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="volumecapabilities-read-write" data-path="read_write" href="#volumecapabilities-read-write"><code>read_write()</code></a><br><code class="api-type"><a href="./volumecapabilities.html">VolumeCapabilities</a></code><br><small>类方法 · 方法返回 · 调用约定</small> | 生成八项操作全部开启的能力对象。 |
+| <a class="api-member" id="volumecapabilities-read-write" data-path="read_write" href="#volumecapabilities-read-write"><code>read_write()</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>类方法 · 方法返回 · 调用约定</small> | 生成八项操作全部开启的能力对象。 |
 
 ## `read_only`
 
 | [`VolumeCapabilities`](#volumecapabilities) · `read_only` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="volumecapabilities-read-only" data-path="read_only" href="#volumecapabilities-read-only"><code>read_only()</code></a><br><code class="api-type"><a href="./volumecapabilities.html">VolumeCapabilities</a></code><br><small>类方法 · 方法返回 · 调用约定</small> | 生成只允许读取与列目录的能力对象。 |
+| <a class="api-member" id="volumecapabilities-read-only" data-path="read_only" href="#volumecapabilities-read-only"><code>read_only()</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>类方法 · 方法返回 · 调用约定</small> | 生成只允许读取与列目录的能力对象。 |
 
 ## 定义与源码注释
 

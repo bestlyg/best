@@ -3,7 +3,7 @@
 ## 新会话从这里开始
 
 1. 在仓库根目录运行 `git rev-parse --show-toplevel`、`git status -sb`、`git log -5 --oneline`。确认分支和已有改动，续接未完成的任务时也看 `git diff` 和 `git diff --cached`。
-2. 先读[一次执行的流程](docs/architecture.md)，再按下表找源码和对应测试。[开发规范](docs/development.md)用传输时限演示一次跨语言修改。了解 SDK 用法可看 [README](README.md) 或 [llms.txt](docs/public/llms.txt)。
+2. 先读[一次执行的流程](docs/architecture.mdx)，再按下表找源码和对应测试。[开发规范](docs/development.mdx)用传输时限演示一次跨语言修改。了解 SDK 用法可看 [README](README.md) 或 [llms.txt](docs/public/llms.txt)。
 3. 涉及脚本、凭据、文件访问或实例复用时，先读[安全边界](SECURITY.md)。判断当前行为以所在分支的源码和测试为准，线上文档可能来自另一提交。
 
 ## 沿一次调用定位代码
@@ -16,15 +16,15 @@
 |---|---|---|---|
 | 导出、会话、执行参数、取消 | `__init__.py`、`core.py` | `index.mts`、`core.mts`、`contracts.mts` | 两端 SDK 测试和公开类型 |
 | 环境、命令解析与校验、事件 | `_environment.py`、`_command.py`、`core.py`、`plugins.py` | `environment.mts`、`command.mts`、`contracts.mts`、`plugins.mts` | [共享用例](contracts/)，尤其是 `command.json` |
-| 挂载、权限、工作区增量、历史 | `vfs.py`、`volumes.py`、`_workspace.py`、`history.py` | `vfs.mts`、`volumes.mts`、`workspace.mts`、`history.mts` | [工作区](docs/concepts/workspace.md)、[跨语言快照](integration/test_portable_vfs.py) |
-| 实时卷目录项、分页、缓存、I/O | `_metadata.py`、`_budget.py` | `metadata.mts`、`budget.mts` | [实时卷预算](docs/volumes/budgets.md)、`runtime/src/fuse_ops.rs`、`runtime/src/ipc.rs` 和两端 volume metadata 测试 |
-| 本地和远端执行、回调、实例回收 | `backends.py` | `backends.mts` | [后端矩阵](docs/backends.md)、[集成测试](integration/) |
+| 挂载、权限、工作区增量、历史 | `vfs.py`、`volumes.py`、`_workspace.py`、`history.py` | `vfs.mts`、`volumes.mts`、`workspace.mts`、`history.mts` | [工作区](docs/concepts/workspace.mdx)、[跨语言快照](integration/test_portable_vfs.py) |
+| 实时卷目录项、分页、缓存、I/O | `_metadata.py`、`_budget.py` | `metadata.mts`、`budget.mts` | [实时卷预算](docs/volumes/budgets.mdx)、`runtime/src/fuse_ops.rs`、`runtime/src/ipc.rs` 和两端 volume metadata 测试 |
+| 本地和远端执行、回调、实例回收 | `backends.py` | `backends.mts` | [后端矩阵](docs/backends.mdx)、[集成测试](integration/) |
 | 跨进程租约 | `manager.py` | `managed.mts` | Python 提供 `InstanceManager`，两端均有 `ManagedBackend`。[租约测试](integration/test_managed.py) |
-| TOML、资源限制与运行时选择 | `config.py`、`runtimes.py` | `config.mts`、`limits.mts`、`runtimes.mts` | [配置说明](docs/configuration.md)、[运行时](docs/concepts/runtime.md) |
+| TOML、资源限制与运行时选择 | `config.py`、`runtimes.py` | `config.mts`、`limits.mts`、`runtimes.mts` | [配置说明](docs/configuration.mdx)、[运行时](docs/concepts/runtime.mdx) |
 
-Rust 从 [runtime/src/main.rs](runtime/src/main.rs) 解析[逐行 JSON 协议](docs/concepts/protocol.md)。进程启动、回收和限制看 `launch.rs`、`process.rs`、`limits.rs`，回调和增量传输看 `bridge.rs`、`workspace.rs`。协议变动要一起核对两端请求、返回类型、回调和来宾 Runner 版本。独立管理器使用另一套长度前缀协议。
+Rust 从 [runtime/src/main.rs](runtime/src/main.rs) 解析[逐行 JSON 协议](docs/concepts/protocol.mdx)。进程启动、回收和限制看 `launch.rs`、`process.rs`、`limits.rs`，回调和增量传输看 `bridge.rs`、`workspace.rs`。协议变动要一起核对两端请求、返回类型、回调和来宾 Runner 版本。独立管理器使用另一套长度前缀协议。
 
-远端初始化见 [自动部署](docs/concepts/protocol.md#guest-setup)。两端共用 `python/src/best_sandbox/_guest.sh`，Python 的 `_guest.py` 和 TypeScript 的 `guest.mts` 负责选择二进制与核对响应。改动后测试 `integration/test_cloud.py` 与 `integration/test_guests.py`。更新来宾程序时见[发行包构建](docs/release.md#guest-binaries)。
+远端初始化见 [自动部署](docs/concepts/protocol.mdx#guest-setup)。两端共用 `python/src/best_sandbox/_guest.sh`，Python 的 `_guest.py` 和 TypeScript 的 `guest.mts` 负责选择二进制与核对响应。改动后测试 `integration/test_cloud.py` 与 `integration/test_guests.py`。更新来宾程序时见[发行包构建](docs/release.mdx#guest-binaries)。
 
 排查挂载时先确认实际后端和卷模式。macOS 默认用 WebDAV 读取只读服务卷，Linux 默认用 FUSE，Windows 默认走 WSL2，原生后端可选 ProjFS 或 WinFsp。远程执行时，在来宾环境核对 Runner、解释器和系统依赖。本地示例使用 `sync`，不能验证按需读取。
 
@@ -39,7 +39,7 @@ Rust 从 [runtime/src/main.rs](runtime/src/main.rs) 解析[逐行 JSON 协议](d
 
 ## 首次运行
 
-在仓库根目录使用 Python 3.12、Node.js 24、Rust 1.83+ 和 Cargo。用 uv 和 pnpm 管理两个工作区，pnpm 版本见 [package.json](package.json)。本地隔离依赖见[验证指南](docs/testing.md)。
+在仓库根目录使用 Python 3.12、Node.js 24、Rust 1.83+ 和 Cargo。用 uv 和 pnpm 管理两个工作区，pnpm 版本见 [package.json](package.json)。本地隔离依赖见[验证指南](docs/testing.mdx)。
 
 ```sh
 uv sync --locked
@@ -64,13 +64,15 @@ pnpm run build
 |---|---|---|
 | 接手源码开发的助手 | 本文件 | 模块、工具链、测试入口或长期设计约定改变 |
 | 使用 SDK 的编程助手 | [llms.txt](docs/public/llms.txt) | 安装、导入、默认行为、接入示例或安全边界改变。用 `uv run --locked pytest -q integration/test_llms.py` 直接验证文中程序 |
-| 开发者和使用者 | [文档站](docs/) 与 [示例](examples/) | 概念和框架各自成页，脚本语言放在执行脚本页。新增指南登记到[侧栏](docs/.vitepress/config.mts)，示例登记到[启动测试](test-examples.mjs) |
+| 开发者和使用者 | [文档站](docs/) 与 [示例](examples/) | 概念和框架各自成页，脚本语言放在执行脚本页。新增指南登记到[侧栏](rspress.config.ts)，示例登记到[启动测试](test-examples.mjs) |
 
-开发手记放在 [docs/blog](docs/blog/) 下，每篇一个 Markdown 文件，填写 `title`、`description` 和带引号的 `date`（YYYY-MM-DD），正文保留返回博客的链接。[博客首页](docs/blog.md)按日期倒序自动收录，文章不进文档侧栏。
+开发手记放在 [docs/blog](docs/blog/) 下，每篇一个 `.md` 或 `.mdx` 文件，填写 `title`、`description` 和带引号的 `date`（YYYY-MM-DD），设置 `sidebar: false` 和 `footer: false`，正文保留返回博客的链接。[博客首页](docs/blog.mdx)按日期倒序自动收录，文章不进文档侧栏。
 
-同一抽象增加实现或策略时，更新[实现索引](docs/concepts.md#implementations)和对应的选型表。写明适用场景、优势、限制、默认值和运行条件，链接到具体用法。区分 SDK 内置实现、平台支持和应用侧示例。
+同一抽象增加实现或策略时，更新[实现索引](docs/concepts.mdx#implementations)和对应的选型表。写明适用场景、优势、限制、默认值和运行条件，链接到具体用法。区分 SDK 内置实现、平台支持和应用侧示例。
 
-按[生成规则](docs/release.md)更新字段和签名。根目录与两个 SDK 的 README 保持同步。站点验证依次运行 `pnpm run docs:build`、`pnpm run docs:test`，后者需要 Chrome。推送到 main 会触发 [Pages 部署](.github/workflows/docs.yml)，软件包发布是独立流程。
+站点使用 Rspress 和 React，组件放在 [theme](theme/) 中。纯文字使用 Markdown，交互示例和图表使用 MDX。用 `pnpm run docs:dev` 开发，[文档站维护说明](docs/development.mdx#维护文档站)列出内容入口。
+
+按[生成规则](docs/release.mdx)更新字段和签名。根目录与两个 SDK 的 README 保持同步。站点验证依次运行 `pnpm run docs:build`、`pnpm run docs:test`，后者需要 Chrome。推送到 main 会触发 [Pages 部署](.github/workflows/docs.yml)，软件包发布是独立流程。
 
 ## 交接未完成的任务
 

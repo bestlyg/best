@@ -21,7 +21,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="executionstartevent-sandboxid" data-path="sandboxId" href="#executionstartevent-sandboxid"><code>sandboxId</code></a><br><code class="api-type">string</code><br><small>只读 · 字段 · 必填</small> | 本次打开的句柄 ID。可传给 Sandbox.get 查询活动会话。 |
 | <a class="api-member" id="executionstartevent-backend" data-path="backend" href="#executionstartevent-backend"><code>backend</code></a><br><code class="api-type">string</code><br><small>只读 · 字段 · 必填</small> | 发出事件的会话所用后端名称。 |
 | <a class="api-member" id="executionstartevent-callid" data-path="callId" href="#executionstartevent-callid"><code>callId</code></a><br><code class="api-type">string</code><br><small>只读 · 字段 · 必填</small> | execution.start 和 execution.end 中用于关联同一次执行的编号。 |
-| <a class="api-member" id="executionstartevent-kind" data-path="kind" href="#executionstartevent-kind"><code>kind</code></a><br><code class="api-type"><a href="./runtimekind.html">RuntimeKind</a></code><br><small>只读 · 字段 · 必填</small> | execution.start 中要运行的语言名称。 |
+| <a class="api-member" id="executionstartevent-kind" data-path="kind" href="#executionstartevent-kind"><code>kind</code></a><br><code class="api-type"><a href="./runtimekind">RuntimeKind</a></code><br><small>只读 · 字段 · 必填</small> | execution.start 中要运行的语言名称。 |
 
 ## 定义与源码注释
 

@@ -17,7 +17,7 @@ pageClass: api-reference api-detail
 
 | [`RuntimeExecutor`](#runtimeexecutor) · `__call__` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="runtimeexecutor-call" data-path="__call__" href="#runtimeexecutor-call"><code>__call__()</code></a><br><code class="api-type"><a href="./sandboxresult.html">SandboxResult</a></code><br><small>async · 方法返回</small> | 异步调用绑定的运行时，返回完整执行结果。工具自行处理非零退出码。 |
+| <a class="api-member" id="runtimeexecutor-call" data-path="__call__" href="#runtimeexecutor-call"><code>&#95;&#95;call&#95;&#95;()</code></a><br><code class="api-type"><a href="./sandboxresult">SandboxResult</a></code><br><small>async · 方法返回</small> | 异步调用绑定的运行时，返回完整执行结果。工具自行处理非零退出码。 |
 | <a class="api-member" id="runtimeexecutor-call-code" data-path="__call__.code" href="#runtimeexecutor-call-code"><code>code</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 应用从原工具参数中提取的非空脚本文本，例如 bash 的 command。 |
 | <a class="api-member" id="runtimeexecutor-call-call-id" data-path="__call__.call_id" href="#runtimeexecutor-call-call-id"><code>call_id</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 宿主提供的调用编号，在同一个会话中必须唯一。省略时由 SDK 生成。 |
 | <a class="api-member" id="runtimeexecutor-call-cancel-event" data-path="__call__.cancel_event" href="#runtimeexecutor-call-cancel-event"><code>cancel_event</code></a><br><code class="api-type">asyncio.Event &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 事件置位时取消排队或执行中的任务。预先置位时不会入队，调用方收到 CancelledError。 |

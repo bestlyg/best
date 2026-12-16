@@ -31,20 +31,20 @@ pageClass: api-reference api-detail
 
 | [`VolumeCapabilities`](#volumecapabilities) · `constructor` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="volumecapabilities-constructor" data-path="constructor" href="#volumecapabilities-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./volumecapabilities.html">VolumeCapabilities</a></code><br><small>构造</small> | 在默认只读能力上逐项启用或关闭操作。 |
-| <a class="api-member" id="volumecapabilities-constructor-options" data-path="constructor.options" href="#volumecapabilities-constructor-options"><code>options</code></a><br><code class="api-type">Partial&lt;Record&lt;<a href="./volumecapability.html">VolumeCapability</a>, boolean&gt;&gt;</code><br><small>参数 · 可选 · 默认 `{}`</small> | 按操作名称传入布尔值，只覆盖提供的项。未知名称和非布尔值会被拒绝。 |
+| <a class="api-member" id="volumecapabilities-constructor" data-path="constructor" href="#volumecapabilities-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>构造</small> | 在默认只读能力上逐项启用或关闭操作。 |
+| <a class="api-member" id="volumecapabilities-constructor-options" data-path="constructor.options" href="#volumecapabilities-constructor-options"><code>options</code></a><br><code class="api-type">Partial&lt;Record&lt;<a href="./volumecapability">VolumeCapability</a>, boolean&gt;&gt;</code><br><small>参数 · 可选 · 默认 `{}`</small> | 按操作名称传入布尔值，只覆盖提供的项。未知名称和非布尔值会被拒绝。 |
 
 ## `readOnly`
 
 | [`VolumeCapabilities`](#volumecapabilities) · `readOnly` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="volumecapabilities-readonly" data-path="readOnly" href="#volumecapabilities-readonly"><code>readOnly()</code></a><br><code class="api-type"><a href="./volumecapabilities.html">VolumeCapabilities</a></code><br><small>静态 · 方法返回</small> | 生成只允许读取与列目录的能力对象。 |
+| <a class="api-member" id="volumecapabilities-readonly" data-path="readOnly" href="#volumecapabilities-readonly"><code>readOnly()</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>静态 · 方法返回</small> | 生成只允许读取与列目录的能力对象。 |
 
 ## `readWrite`
 
 | [`VolumeCapabilities`](#volumecapabilities) · `readWrite` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="volumecapabilities-readwrite" data-path="readWrite" href="#volumecapabilities-readwrite"><code>readWrite()</code></a><br><code class="api-type"><a href="./volumecapabilities.html">VolumeCapabilities</a></code><br><small>静态 · 方法返回</small> | 生成八项操作全部开启的能力对象。 |
+| <a class="api-member" id="volumecapabilities-readwrite" data-path="readWrite" href="#volumecapabilities-readwrite"><code>readWrite()</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>静态 · 方法返回</small> | 生成八项操作全部开启的能力对象。 |
 
 ## 定义与源码注释
 

@@ -20,7 +20,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="loggerplugin-logger" data-path="logger" href="#loggerplugin-logger"><code>logger</code></a><br><code class="api-type">{ info(message: string): void; }</code><br><small>参数 · 必填</small> | 应用提供的日志对象，需支持同步 info(message) 方法。 |
 | <a class="api-member" id="loggerplugin-logger-info" data-path="logger.info" href="#loggerplugin-logger-info"><code>logger.<wbr>info()</code></a><br><code class="api-type">void</code><br><small>方法返回</small> | 写入一条 JSON 格式的事件日志。 |
 | <a class="api-member" id="loggerplugin-logger-info-message" data-path="logger.info.message" href="#loggerplugin-logger-info-message"><code>logger.<wbr>info.<wbr>message</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 单条 JSON 文本。字段统一使用 sandboxId、callId 等驼峰名称。 |
-| <a class="api-member" id="loggerplugin-return" data-path="return" href="#loggerplugin-return"><code>返回值</code></a><br><code class="api-type"><a href="./sandboxplugin.html">SandboxPlugin</a></code><br><small>返回</small> | 只实现通用事件钩子的日志插件。将它放入 plugins 后才开始记录。 |
+| <a class="api-member" id="loggerplugin-return" data-path="return" href="#loggerplugin-return"><code>返回值</code></a><br><code class="api-type"><a href="./sandboxplugin">SandboxPlugin</a></code><br><small>返回</small> | 只实现通用事件钩子的日志插件。将它放入 plugins 后才开始记录。 |
 
 ## 定义与源码注释
 

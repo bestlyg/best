@@ -26,8 +26,8 @@ pageClass: api-reference api-detail
 
 | [`MacOSSandboxBackend`](#macossandboxbackend) · `constructor` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="macossandboxbackend-constructor" data-path="constructor" href="#macossandboxbackend-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./macossandboxbackend.html">MacOSSandboxBackend</a></code><br><small>构造</small> | 使用 macOS 的本地隔离环境。 |
-| <a class="api-member" id="macossandboxbackend-constructor-opts" data-path="constructor.opts" href="#macossandboxbackend-constructor-opts"><code>opts</code></a><br><code class="api-type"><a href="./localbackendoptions.html">LocalBackendOptions</a></code><br><small>参数 · 可选 · 默认 `{}`</small> | 默认以 webdav 按需读取只读服务卷，可显式选择 sync 或 fuse。 |
+| <a class="api-member" id="macossandboxbackend-constructor" data-path="constructor" href="#macossandboxbackend-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./macossandboxbackend">MacOSSandboxBackend</a></code><br><small>构造</small> | 使用 macOS 的本地隔离环境。 |
+| <a class="api-member" id="macossandboxbackend-constructor-opts" data-path="constructor.opts" href="#macossandboxbackend-constructor-opts"><code>opts</code></a><br><code class="api-type"><a href="./localbackendoptions">LocalBackendOptions</a></code><br><small>参数 · 可选 · 默认 `{}`</small> | 默认以 webdav 按需读取只读服务卷，可显式选择 sync 或 fuse。 |
 | <a class="api-member" id="macossandboxbackend-constructor-opts-volumemode" data-path="constructor.opts.volumeMode" href="#macossandboxbackend-constructor-opts-volumemode"><code>opts.<wbr>volumeMode</code></a><br><code class="api-type">"sync" &#124; "fuse" &#124; "webdav"</code><br><small>字段 · 可选 · 来自 [LocalBackendOptions](./localbackendoptions)</small> | macOS 默认用 webdav 按需读取只读服务卷，可写卷、工作区与目录卷使用 sync。显式 fuse 需要 macFUSE，其他平台不接受 webdav。 |
 | <a class="api-member" id="macossandboxbackend-constructor-opts-python" data-path="constructor.opts.python" href="#macossandboxbackend-constructor-opts-python"><code>opts.<wbr>python</code></a><br><code class="api-type">string</code><br><small>字段 · 可选 · 来自 [LocalBackendOptions](./localbackendoptions)</small> | macOS 使用的 Python 解释器。Linux、WSL2 和 Docker 在各自的执行环境中查找 python3。 |
 | <a class="api-member" id="macossandboxbackend-constructor-opts-runtimepaths" data-path="constructor.opts.runtimePaths" href="#macossandboxbackend-constructor-opts-runtimepaths"><code>opts.<wbr>runtimePaths</code></a><br><code class="api-type">readonly string&#91;&#93;</code><br><small>字段 · 可选 · 来自 [LocalBackendOptions](./localbackendoptions)</small> | 仅 macOS。最多 32 个受信依赖的绝对路径。只读授权文件或整个目录树，不会修改 PATH。 |
@@ -36,8 +36,8 @@ pageClass: api-reference api-detail
 
 | [`MacOSSandboxBackend`](#macossandboxbackend) · `open` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="macossandboxbackend-open" data-path="open" href="#macossandboxbackend-open"><code>open()</code></a><br><code class="api-type">Promise&lt;<a href="./backendexecution.html">BackendExecution</a>&gt;</code><br><small>方法返回 · 来自 [BaseLocalBackend](./baselocalbackend)</small> | 创建并返回此后端的会话执行句柄。释放会话时由 SDK 关闭。 |
-| <a class="api-member" id="macossandboxbackend-open-scope" data-path="open.scope" href="#macossandboxbackend-open-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope.html">SessionScope</a></code><br><small>参数 · 必填 · 来自 [BaseLocalBackend](./baselocalbackend)</small> | 该句柄绑定的身份、会话、存储键、权限和默认环境。 |
+| <a class="api-member" id="macossandboxbackend-open" data-path="open" href="#macossandboxbackend-open"><code>open()</code></a><br><code class="api-type">Promise&lt;<a href="./backendexecution">BackendExecution</a>&gt;</code><br><small>方法返回 · 来自 [BaseLocalBackend](./baselocalbackend)</small> | 创建并返回此后端的会话执行句柄。释放会话时由 SDK 关闭。 |
+| <a class="api-member" id="macossandboxbackend-open-scope" data-path="open.scope" href="#macossandboxbackend-open-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope">SessionScope</a></code><br><small>参数 · 必填 · 来自 [BaseLocalBackend](./baselocalbackend)</small> | 该句柄绑定的身份、会话、存储键、权限和默认环境。 |
 
 ## 定义与源码注释
 

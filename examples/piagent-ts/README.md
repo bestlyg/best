@@ -17,4 +17,4 @@ Pi Agent 42
 
 运行 `pnpm run typecheck` 检查类型。
 
-[使用说明](../../docs/agents/piagent.md) · [所有示例](../README.md)
+[使用说明](../../docs/agents/piagent.mdx) · [所有示例](../README.md)

@@ -19,13 +19,13 @@ pageClass: api-reference api-detail
 
 | [`HttpVolume`](#httpvolume) · 成员与类型 | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="httpvolume-capabilities" data-path="capabilities" href="#httpvolume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities.html">VolumeCapabilities</a></code><br><small>属性 · 默认 `VolumeCapabilities()` · 调用约定 · 来自 [Volume](./volume)</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
+| <a class="api-member" id="httpvolume-capabilities" data-path="capabilities" href="#httpvolume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>属性 · 默认 `VolumeCapabilities()` · 调用约定 · 来自 [Volume](./volume)</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
 
 ## `__init__`
 
 | [`HttpVolume`](#httpvolume) · `__init__` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="httpvolume-init" data-path="__init__" href="#httpvolume-init"><code>__init__()</code></a><br><code class="api-type"><a href="./httpvolume.html">HttpVolume</a></code><br><small>构造</small> | 建立只读 URL 映射。内置下载器不跟随重定向。 |
+| <a class="api-member" id="httpvolume-init" data-path="__init__" href="#httpvolume-init"><code>&#95;&#95;init&#95;&#95;()</code></a><br><code class="api-type"><a href="./httpvolume">HttpVolume</a></code><br><small>构造</small> | 建立只读 URL 映射。内置下载器不跟随重定向。 |
 | <a class="api-member" id="httpvolume-init-files" data-path="__init__.files" href="#httpvolume-init-files"><code>files</code></a><br><code class="api-type">Mapping&#91;str, str&#93;</code><br><small>参数 · 必填</small> | 卷内文件名到受信 HTTP(S) URL 的固定映射。目录从文件名推导，读取时由宿主下载。 |
 | <a class="api-member" id="httpvolume-init-headers" data-path="__init__.headers" href="#httpvolume-init-headers"><code>headers</code></a><br><code class="api-type">Mapping&#91;str, str&#93; &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 宿主下载请求附带的头字段。只应发送给受信端点。 |
 
@@ -71,21 +71,21 @@ pageClass: api-reference api-detail
 
 | [`HttpVolume`](#httpvolume) · `listdir` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="httpvolume-listdir" data-path="listdir" href="#httpvolume-listdir"><code>listdir()</code></a><br><code class="api-type">list&#91;<a href="./volumeentry.html">VolumeEntry</a>&#93;</code><br><small>async · 方法返回</small> | 返回直接子项，目录用 type 标识，名称不含父路径和斜线。 |
+| <a class="api-member" id="httpvolume-listdir" data-path="listdir" href="#httpvolume-listdir"><code>listdir()</code></a><br><code class="api-type">list&#91;<a href="./volumeentry">VolumeEntry</a>&#93;</code><br><small>async · 方法返回</small> | 返回直接子项，目录用 type 标识，名称不含父路径和斜线。 |
 | <a class="api-member" id="httpvolume-listdir-path" data-path="listdir.path" href="#httpvolume-listdir-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 卷内目录，空字符串表示卷根目录。 |
 
 ## `iterdir`
 
 | [`HttpVolume`](#httpvolume) · `iterdir` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="httpvolume-iterdir" data-path="iterdir" href="#httpvolume-iterdir"><code>iterdir()</code></a><br><code class="api-type">AsyncIterator&#91;<a href="./volumeentry.html">VolumeEntry</a>&#93;</code><br><small>async · 方法返回</small> | 按顺序产出直接子项。默认遍历完整列表，支持分页的数据源可覆盖此方法逐页获取。 |
+| <a class="api-member" id="httpvolume-iterdir" data-path="iterdir" href="#httpvolume-iterdir"><code>iterdir()</code></a><br><code class="api-type">AsyncIterator&#91;<a href="./volumeentry">VolumeEntry</a>&#93;</code><br><small>async · 方法返回</small> | 按顺序产出直接子项。默认遍历完整列表，支持分页的数据源可覆盖此方法逐页获取。 |
 | <a class="api-member" id="httpvolume-iterdir-path" data-path="iterdir.path" href="#httpvolume-iterdir-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 卷内目录，空字符串表示卷根目录。 |
 
 ## `stat`
 
 | [`HttpVolume`](#httpvolume) · `stat` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="httpvolume-stat" data-path="stat" href="#httpvolume-stat"><code>stat()</code></a><br><code class="api-type"><a href="./volumefilestat.html">VolumeFileStat</a></code><br><small>async · 方法返回</small> | 优先读取 HEAD 的大小与强 ETag。HEAD 不可用时限量读取文件。 |
+| <a class="api-member" id="httpvolume-stat" data-path="stat" href="#httpvolume-stat"><code>stat()</code></a><br><code class="api-type"><a href="./volumefilestat">VolumeFileStat</a></code><br><small>async · 方法返回</small> | 优先读取 HEAD 的大小与强 ETag。HEAD 不可用时限量读取文件。 |
 | <a class="api-member" id="httpvolume-stat-path" data-path="stat.path" href="#httpvolume-stat-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
 
 ## `read`

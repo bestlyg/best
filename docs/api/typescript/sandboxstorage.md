@@ -27,8 +27,8 @@ pageClass: api-reference api-detail
 
 | [`SandboxStorage`](#sandboxstorage) · `constructor` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="sandboxstorage-constructor" data-path="constructor" href="#sandboxstorage-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./sandboxstorage.html">SandboxStorage</a></code><br><small>构造</small> | 根据身份与两级编号派生可移植的存储路径。不会创建实际目录。 |
-| <a class="api-member" id="sandboxstorage-constructor-identity" data-path="constructor.identity" href="#sandboxstorage-constructor-identity"><code>identity</code></a><br><code class="api-type"><a href="./sandboxidentity.html">SandboxIdentity</a> &#124; string</code><br><small>参数 · 必填</small> | 宿主身份对象或稳定字符串。字符串按版本 1 处理。 |
+| <a class="api-member" id="sandboxstorage-constructor" data-path="constructor" href="#sandboxstorage-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./sandboxstorage">SandboxStorage</a></code><br><small>构造</small> | 根据身份与两级编号派生可移植的存储路径。不会创建实际目录。 |
+| <a class="api-member" id="sandboxstorage-constructor-identity" data-path="constructor.identity" href="#sandboxstorage-constructor-identity"><code>identity</code></a><br><code class="api-type"><a href="./sandboxidentity">SandboxIdentity</a> &#124; string</code><br><small>参数 · 必填</small> | 宿主身份对象或稳定字符串。字符串按版本 1 处理。 |
 | <a class="api-member" id="sandboxstorage-constructor-sessionid" data-path="constructor.sessionId" href="#sandboxstorage-constructor-sessionid"><code>sessionId</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 用于派生会话存储键的非空编号。 |
 | <a class="api-member" id="sandboxstorage-constructor-executionid" data-path="constructor.executionId" href="#sandboxstorage-constructor-executionid"><code>executionId</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 用于区分快照的非空执行编号。 |
 

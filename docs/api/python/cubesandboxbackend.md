@@ -26,7 +26,7 @@ pageClass: api-reference api-detail
 
 | [`CubeSandboxBackend`](#cubesandboxbackend) · `__init__` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="cubesandboxbackend-init" data-path="__init__" href="#cubesandboxbackend-init"><code>__init__()</code></a><br><code class="api-type"><a href="./cubesandboxbackend.html">CubeSandboxBackend</a></code><br><small>构造</small> | 通过兼容 E2B 的控制面申请实例。 |
+| <a class="api-member" id="cubesandboxbackend-init" data-path="__init__" href="#cubesandboxbackend-init"><code>&#95;&#95;init&#95;&#95;()</code></a><br><code class="api-type"><a href="./cubesandboxbackend">CubeSandboxBackend</a></code><br><small>构造</small> | 通过兼容 E2B 的控制面申请实例。 |
 | <a class="api-member" id="cubesandboxbackend-init-template" data-path="__init__.template" href="#cubesandboxbackend-init-template"><code>template</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 调用约定</small> | 非空的实例模板名或模板 ID，模板需要包含所选语言的解释器。 |
 | <a class="api-member" id="cubesandboxbackend-init-endpoint" data-path="__init__.endpoint" href="#cubesandboxbackend-init-endpoint"><code>endpoint</code></a><br><code class="api-type">str</code><br><small>参数 · 仅限关键字 · 必填 · 调用约定</small> | 必填的控制面 HTTP(S) 地址，用于申请和管理实例。不能包含用户名、密码、查询串或片段。 |
 | <a class="api-member" id="cubesandboxbackend-init-sandbox-url" data-path="__init__.sandbox_url" href="#cubesandboxbackend-init-sandbox-url"><code>sandbox_url</code></a><br><code class="api-type">str</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None` · 调用约定</small> | 必填的来宾服务地址，必须通过地址校验。Python 签名允许传 None，但初始化时会拒绝缺失值。 |
@@ -42,7 +42,7 @@ pageClass: api-reference api-detail
 | [`CubeSandboxBackend`](#cubesandboxbackend) · `open` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="cubesandboxbackend-open" data-path="open" href="#cubesandboxbackend-open"><code>open()</code></a><br><code class="api-type">执行句柄</code><br><small>async · 方法返回 · 调用约定 · 来自 [E2BSandboxBackend](./e2bsandboxbackend)</small> | 为指定会话创建一个执行句柄。Python 句柄提供 instance_id、异步 run(frame, dispatch) 和 close()。 |
-| <a class="api-member" id="cubesandboxbackend-open-scope" data-path="open.scope" href="#cubesandboxbackend-open-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope.html">SessionScope</a></code><br><small>参数 · 必填 · 调用约定 · 来自 [E2BSandboxBackend](./e2bsandboxbackend)</small> | 该句柄绑定的身份、会话、存储键、权限和默认环境。 |
+| <a class="api-member" id="cubesandboxbackend-open-scope" data-path="open.scope" href="#cubesandboxbackend-open-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope">SessionScope</a></code><br><small>参数 · 必填 · 调用约定 · 来自 [E2BSandboxBackend](./e2bsandboxbackend)</small> | 该句柄绑定的身份、会话、存储键、权限和默认环境。 |
 
 ## `close`
 

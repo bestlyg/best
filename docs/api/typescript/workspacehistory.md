@@ -19,15 +19,15 @@ pageClass: api-reference api-detail
 
 | [`WorkspaceHistory`](#workspacehistory) · `constructor` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="workspacehistory-constructor" data-path="constructor" href="#workspacehistory-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./workspacehistory.html">WorkspaceHistory</a></code><br><small>构造</small> | 创建内容寻址的工作区快照存储。 |
-| <a class="api-member" id="workspacehistory-constructor-store" data-path="constructor.store" href="#workspacehistory-constructor-store"><code>store</code></a><br><code class="api-type"><a href="./volume.html">Volume</a></code><br><small>参数 · 必填</small> | 独立的宿主存储卷，读取时要求可读，保存时还要求允许创建对象。请按授权范围隔离。 |
+| <a class="api-member" id="workspacehistory-constructor" data-path="constructor" href="#workspacehistory-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./workspacehistory">WorkspaceHistory</a></code><br><small>构造</small> | 创建内容寻址的工作区快照存储。 |
+| <a class="api-member" id="workspacehistory-constructor-store" data-path="constructor.store" href="#workspacehistory-constructor-store"><code>store</code></a><br><code class="api-type"><a href="./volume">Volume</a></code><br><small>参数 · 必填</small> | 独立的宿主存储卷，读取时要求可读，保存时还要求允许创建对象。请按授权范围隔离。 |
 
 ## `capture`
 
 | [`WorkspaceHistory`](#workspacehistory) · `capture` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="workspacehistory-capture" data-path="capture" href="#workspacehistory-capture"><code>capture()</code></a><br><code class="api-type">Promise&lt;string&gt;</code><br><small>方法返回</small> | 排队保存当前工作区。相同内容复用已有分块，返回清单的 SHA-256。 |
-| <a class="api-member" id="workspacehistory-capture-session" data-path="capture.session" href="#workspacehistory-capture-session"><code>session</code></a><br><code class="api-type"><a href="./sandboxsession.html">SandboxSession</a></code><br><small>参数 · 必填</small> | 要保存的已打开会话。 |
+| <a class="api-member" id="workspacehistory-capture-session" data-path="capture.session" href="#workspacehistory-capture-session"><code>session</code></a><br><code class="api-type"><a href="./sandboxsession">SandboxSession</a></code><br><small>参数 · 必填</small> | 要保存的已打开会话。 |
 
 ## `diff`
 
@@ -53,7 +53,7 @@ pageClass: api-reference api-detail
 | [`WorkspaceHistory`](#workspacehistory) · `restore` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="workspacehistory-restore" data-path="restore" href="#workspacehistory-restore"><code>restore()</code></a><br><code class="api-type">Promise&lt;void&gt;</code><br><small>方法返回</small> | 恢复可见文件，支持完整版本或指定单个文件。覆盖已有文件需要显式确认。 |
-| <a class="api-member" id="workspacehistory-restore-session" data-path="restore.session" href="#workspacehistory-restore-session"><code>session</code></a><br><code class="api-type"><a href="./sandboxsession.html">SandboxSession</a></code><br><small>参数 · 必填</small> | 接收内容的会话。 |
+| <a class="api-member" id="workspacehistory-restore-session" data-path="restore.session" href="#workspacehistory-restore-session"><code>session</code></a><br><code class="api-type"><a href="./sandboxsession">SandboxSession</a></code><br><small>参数 · 必填</small> | 接收内容的会话。 |
 | <a class="api-member" id="workspacehistory-restore-version" data-path="restore.version" href="#workspacehistory-restore-version"><code>version</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 要读取的版本清单摘要。 |
 | <a class="api-member" id="workspacehistory-restore-options" data-path="restore.options" href="#workspacehistory-restore-options"><code>options</code></a><br><code class="api-type">{ path?: string; replace?: boolean; }</code><br><small>参数 · 可选 · 默认 `{}`</small> | 可指定文件和覆盖策略。 |
 | <a class="api-member" id="workspacehistory-restore-options-path" data-path="restore.options.path" href="#workspacehistory-restore-options-path"><code>options.<wbr>path</code></a><br><code class="api-type">string</code><br><small>字段 · 可选</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |

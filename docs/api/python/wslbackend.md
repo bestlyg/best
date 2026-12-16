@@ -27,7 +27,7 @@ pageClass: api-reference api-detail
 
 | [`WSLBackend`](#wslbackend) · `__init__` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="wslbackend-init" data-path="__init__" href="#wslbackend-init"><code>__init__()</code></a><br><code class="api-type"><a href="./wslbackend.html">WSLBackend</a></code><br><small>构造</small> | 通过 wsl.exe 在 WSL2 内启动 Linux Runner，支持宿主命令和实时卷。 |
+| <a class="api-member" id="wslbackend-init" data-path="__init__" href="#wslbackend-init"><code>&#95;&#95;init&#95;&#95;()</code></a><br><code class="api-type"><a href="./wslbackend">WSLBackend</a></code><br><small>构造</small> | 通过 wsl.exe 在 WSL2 内启动 Linux Runner，支持宿主命令和实时卷。 |
 | <a class="api-member" id="wslbackend-init-distribution" data-path="__init__.distribution" href="#wslbackend-init-distribution"><code>distribution</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | WSL2 发行版的注册名，省略时使用系统默认发行版。名称作为单独的参数传给 wsl.exe。 |
 | <a class="api-member" id="wslbackend-init-volume-mode" data-path="__init__.volume_mode" href="#wslbackend-init-volume-mode"><code>volume_mode</code></a><br><code class="api-type">Literal&#91;"sync", "fuse"&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `'fuse'` · 调用约定</small> | sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，私有工作区仍会暂存。 |
 
@@ -42,7 +42,7 @@ pageClass: api-reference api-detail
 | [`WSLBackend`](#wslbackend) · `open` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="wslbackend-open" data-path="open" href="#wslbackend-open"><code>open()</code></a><br><code class="api-type">执行句柄</code><br><small>async · 方法返回 · 调用约定</small> | 为指定会话创建一个执行句柄。Python 句柄提供 instance_id、异步 run(frame, dispatch) 和 close()。 |
-| <a class="api-member" id="wslbackend-open-scope" data-path="open.scope" href="#wslbackend-open-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope.html">SessionScope</a></code><br><small>参数 · 必填 · 调用约定</small> | 该句柄绑定的身份、会话、存储键、权限和默认环境。 |
+| <a class="api-member" id="wslbackend-open-scope" data-path="open.scope" href="#wslbackend-open-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope">SessionScope</a></code><br><small>参数 · 必填 · 调用约定</small> | 该句柄绑定的身份、会话、存储键、权限和默认环境。 |
 
 ## 定义与源码注释
 

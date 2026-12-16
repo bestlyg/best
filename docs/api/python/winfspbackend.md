@@ -27,7 +27,7 @@ pageClass: api-reference api-detail
 
 | [`WinFspBackend`](#winfspbackend) · `__init__` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="winfspbackend-init" data-path="__init__" href="#winfspbackend-init"><code>__init__()</code></a><br><code class="api-type"><a href="./winfspbackend.html">WinFspBackend</a></code><br><small>构造</small> | 使用 AppContainer 和 Job Object 启动 Windows 进程。实时服务卷使用 WinFsp，宿主命令不可用。 |
+| <a class="api-member" id="winfspbackend-init" data-path="__init__" href="#winfspbackend-init"><code>&#95;&#95;init&#95;&#95;()</code></a><br><code class="api-type"><a href="./winfspbackend">WinFspBackend</a></code><br><small>构造</small> | 使用 AppContainer 和 Job Object 启动 Windows 进程。实时服务卷使用 WinFsp，宿主命令不可用。 |
 | <a class="api-member" id="winfspbackend-init-volume-mode" data-path="__init__.volume_mode" href="#winfspbackend-init-volume-mode"><code>volume_mode</code></a><br><code class="api-type">Literal&#91;"sync", "fuse"&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `'fuse'` · 调用约定</small> | sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，私有工作区仍会暂存。 |
 | <a class="api-member" id="winfspbackend-init-python" data-path="__init__.python" href="#winfspbackend-init-python"><code>python</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 系统级 Python 可执行文件路径。省略时在宿主 PATH 上查找 python.exe，AppContainer 必须能读取该安装目录。 |
 
@@ -42,7 +42,7 @@ pageClass: api-reference api-detail
 | [`WinFspBackend`](#winfspbackend) · `open` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="winfspbackend-open" data-path="open" href="#winfspbackend-open"><code>open()</code></a><br><code class="api-type">执行句柄</code><br><small>async · 方法返回 · 调用约定</small> | 为指定会话创建一个执行句柄。Python 句柄提供 instance_id、异步 run(frame, dispatch) 和 close()。 |
-| <a class="api-member" id="winfspbackend-open-scope" data-path="open.scope" href="#winfspbackend-open-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope.html">SessionScope</a></code><br><small>参数 · 必填 · 调用约定</small> | 该句柄绑定的身份、会话、存储键、权限和默认环境。 |
+| <a class="api-member" id="winfspbackend-open-scope" data-path="open.scope" href="#winfspbackend-open-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope">SessionScope</a></code><br><small>参数 · 必填 · 调用约定</small> | 该句柄绑定的身份、会话、存储键、权限和默认环境。 |
 
 ## 定义与源码注释
 

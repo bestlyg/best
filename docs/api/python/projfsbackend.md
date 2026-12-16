@@ -27,7 +27,7 @@ pageClass: api-reference api-detail
 
 | [`ProjFSBackend`](#projfsbackend) · `__init__` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="projfsbackend-init" data-path="__init__" href="#projfsbackend-init"><code>__init__()</code></a><br><code class="api-type"><a href="./projfsbackend.html">ProjFSBackend</a></code><br><small>构造</small> | 在 Windows AppContainer 中启动进程，由系统 ProjFS 按需读取只读服务卷。拒绝注册宿主命令。 |
+| <a class="api-member" id="projfsbackend-init" data-path="__init__" href="#projfsbackend-init"><code>&#95;&#95;init&#95;&#95;()</code></a><br><code class="api-type"><a href="./projfsbackend">ProjFSBackend</a></code><br><small>构造</small> | 在 Windows AppContainer 中启动进程，由系统 ProjFS 按需读取只读服务卷。拒绝注册宿主命令。 |
 | <a class="api-member" id="projfsbackend-init-volume-mode" data-path="__init__.volume_mode" href="#projfsbackend-init-volume-mode"><code>volume_mode</code></a><br><code class="api-type">Literal&#91;"projfs", "sync"&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `'projfs'` · 调用约定</small> | 默认通过 Windows ProjFS 按需读取只读服务卷。可写卷、工作区与目录卷使用 sync。显式选择 sync 可跳过系统组件。 |
 | <a class="api-member" id="projfsbackend-init-python" data-path="__init__.python" href="#projfsbackend-init-python"><code>python</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 系统级 Python 可执行文件路径。省略时在宿主 PATH 上查找 python.exe，AppContainer 必须能读取该安装目录。 |
 
@@ -42,7 +42,7 @@ pageClass: api-reference api-detail
 | [`ProjFSBackend`](#projfsbackend) · `open` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="projfsbackend-open" data-path="open" href="#projfsbackend-open"><code>open()</code></a><br><code class="api-type">执行句柄</code><br><small>async · 方法返回 · 调用约定</small> | 为指定会话创建一个执行句柄。Python 句柄提供 instance_id、异步 run(frame, dispatch) 和 close()。 |
-| <a class="api-member" id="projfsbackend-open-scope" data-path="open.scope" href="#projfsbackend-open-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope.html">SessionScope</a></code><br><small>参数 · 必填 · 调用约定</small> | 该句柄绑定的身份、会话、存储键、权限和默认环境。 |
+| <a class="api-member" id="projfsbackend-open-scope" data-path="open.scope" href="#projfsbackend-open-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope">SessionScope</a></code><br><small>参数 · 必填 · 调用约定</small> | 该句柄绑定的身份、会话、存储键、权限和默认环境。 |
 
 ## 定义与源码注释
 

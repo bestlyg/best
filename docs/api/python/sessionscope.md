@@ -19,14 +19,14 @@ pageClass: api-reference api-detail
 
 | [`SessionScope`](#sessionscope) · 成员与类型 | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="sessionscope-identity" data-path="identity" href="#sessionscope-identity"><code>identity</code></a><br><code class="api-type"><a href="./sandboxidentity.html">SandboxIdentity</a></code><br><small>只读 · 字段 · 必填</small> | 包含版本的已解析身份，决定存储与云实例的隔离范围。 |
+| <a class="api-member" id="sessionscope-identity" data-path="identity" href="#sessionscope-identity"><code>identity</code></a><br><code class="api-type"><a href="./sandboxidentity">SandboxIdentity</a></code><br><small>只读 · 字段 · 必填</small> | 包含版本的已解析身份，决定存储与云实例的隔离范围。 |
 | <a class="api-member" id="sessionscope-session-id" data-path="session_id" href="#sessionscope-session-id"><code>session_id</code></a><br><code class="api-type">str</code><br><small>只读 · 字段 · 必填</small> | 逻辑会话分组编号。两个独立句柄可以共享此值。 |
 | <a class="api-member" id="sessionscope-execution-id" data-path="execution_id" href="#sessionscope-execution-id"><code>execution_id</code></a><br><code class="api-type">str</code><br><small>只读 · 字段 · 必填</small> | 当前轮次编号，命令回调可据此关联任务与快照。 |
-| <a class="api-member" id="sessionscope-permissions" data-path="permissions" href="#sessionscope-permissions"><code>permissions</code></a><br><code class="api-type"><a href="./sandboxpermissions.html">SandboxPermissions</a></code><br><small>只读 · 字段 · 必填</small> | 管理员、Sandbox 和会话限制合并后的实际策略。授权还受卷能力限制。 |
+| <a class="api-member" id="sessionscope-permissions" data-path="permissions" href="#sessionscope-permissions"><code>permissions</code></a><br><code class="api-type"><a href="./sandboxpermissions">SandboxPermissions</a></code><br><small>只读 · 字段 · 必填</small> | 管理员、Sandbox 和会话限制合并后的实际策略。授权还受卷能力限制。 |
 | <a class="api-member" id="sessionscope-sandbox-id" data-path="sandbox_id" href="#sessionscope-sandbox-id"><code>sandbox_id</code></a><br><code class="api-type">str</code><br><small>只读 · 字段 · 默认 `_id()`</small> | 当前活动句柄的唯一编号，用于关联观测事件和查询状态。 |
 | <a class="api-member" id="sessionscope-env" data-path="env" href="#sessionscope-env"><code>env</code></a><br><code class="api-type">Mapping&#91;str, str&#93;</code><br><small>只读 · 字段 · 默认 `dict()`</small> | 只读变量表。宿主服务读取会话默认值，命令回调会看到本次脚本的覆盖值。 |
-| <a class="api-member" id="sessionscope-limits" data-path="limits" href="#sessionscope-limits"><code>limits</code></a><br><code class="api-type"><a href="./resourcelimits.html">ResourceLimits</a></code><br><small>只读 · 字段 · 默认 `ResourceLimits()`</small> | 宿主设置的资源上限。streams 回调按输出预算检查两路文本，文件正文另计。 |
-| <a class="api-member" id="sessionscope-storage" data-path="storage" href="#sessionscope-storage"><code>storage</code></a><br><code class="api-type"><a href="./sandboxstorage.html">SandboxStorage</a></code><br><small>只读 · 属性 · 调用约定</small> | 按当前身份和编号派生的根键、共享键、会话、工作区和快照路径。 |
+| <a class="api-member" id="sessionscope-limits" data-path="limits" href="#sessionscope-limits"><code>limits</code></a><br><code class="api-type"><a href="./resourcelimits">ResourceLimits</a></code><br><small>只读 · 字段 · 默认 `ResourceLimits()`</small> | 宿主设置的资源上限。streams 回调按输出预算检查两路文本，文件正文另计。 |
+| <a class="api-member" id="sessionscope-storage" data-path="storage" href="#sessionscope-storage"><code>storage</code></a><br><code class="api-type"><a href="./sandboxstorage">SandboxStorage</a></code><br><small>只读 · 属性 · 调用约定</small> | 按当前身份和编号派生的根键、共享键、会话、工作区和快照路径。 |
 
 ## 定义与源码注释
 
