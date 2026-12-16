@@ -88,7 +88,7 @@ Python 测试主动延迟文件传输，检查短时限脚本仍能执行。Node
 
 站点使用 Rspress 和 React。运行 `pnpm run docs:dev` 开启本地开发，导航和侧栏由 `rspress.config.ts` 配置。纯文字页面使用 Markdown，需要交互、图表或代码选项卡时使用 MDX。示例可以通过代码围栏的 `file` 属性直接引用源码，写法见 `docs/guide.mdx`。
 
-[博客](./blog)独立于指南侧栏。把文章放入 `docs/blog/`，在 frontmatter 填写标题、摘要、带引号的日期，并设置 `sidebar: false` 和 `footer: false`。首页从文章元数据自动生成。修改博客元数据或 API 索引后，重启开发服务刷新索引。
+[博客](./blog)独立于指南侧栏。把文章放入 `docs/blog/`，在 frontmatter 填写标题、摘要、带引号的日期，并设置 `sidebar: false` 和 `footer: false`。首页从文章元数据自动生成，按日期倒序排列。同一天发布的系列文章可用正整数 `order` 指定阅读顺序，未设置的排在当天末尾。修改博客元数据或 API 索引后，重启开发服务刷新索引。
 
 维护[架构与流程图](./architecture#diagrams)时，在对应的 MDX 页内修改图题和步骤。时序图 `SequenceDiagram` 用从 1 开始的列号指定发送方与接收方，返回消息加 `reply` 显示为虚线。流程图 `DecisionDiagram` 的每行依次填写判断条件、向右的选项、右侧结果、向下的选项，最后的结果写在 `end`。可点击的架构图和公共样式位于 `theme/`。图旁保留关键行为的文字说明，方便离线搜索和文本阅读。
 

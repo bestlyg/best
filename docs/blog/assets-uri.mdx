@@ -1,0 +1,125 @@
+---
+title: "试过 assets:// 之后，我把搜索结果和文件路径分开了"
+date: "2026-12-16"
+order: 7
+sidebar: false
+footer: false
+description: "借鉴 OpenViking 用 URI 组织资源的思路，先查目录和摘要，再取原件。拿两份同名订单表做一次对账，看看哪个名字应该留在引用里，哪个名字应该传给 Python。"
+---
+
+import { PostDate } from "../../theme/Blog"
+
+# 试过 assets:// 之后，我把搜索结果和文件路径分开了
+
+[← 返回博客](../blog) · <PostDate />
+
+有一阵子，我一边想让远端资料库用起来像个普通目录，一边又在想办法阻止 AI 对它执行 `grep -r`。
+
+从模型的角度，这个命令很合理。既然给了一个目录，让它找包含“退款”的文件，它当然可以逐个打开。可资料库可能早就建好了索引，查一次就能得到几十条候选。把整个目录搬到[远端虚拟机](./fuse-in-vm)里，也不会让逐个打开文件变成一次索引查询。
+
+于是我们试了另一条路。**先让 AI 知道有哪份资料，等它需要计算时，再把原件交给程序。**
+
+## 从 OpenViking 借来的想法
+
+[OpenViking 的 Viking URI](https://github.com/volcengine/OpenViking/blob/main/docs/en/concepts/04-viking-uri.md) 用 `viking://` 组织资源、用户和 Agent 的上下文。例如 `viking://resources/reports/orders.csv`。我喜欢的是这种逐步探索的方式。先看一个目录里有什么，再看可能相关的摘要，最后才打开值得细读的内容。
+
+在我们试过的方案里，项目资料和用户上传的附件也各有一个入口。这里用 `assets://` 演示这套约定。它是应用给资源起的名字，OpenViking 和 BestSandbox 都不需要认识这个自定义前缀。
+
+```text
+assets://project/2026-12/orders.csv
+assets://upload/orders.csv
+```
+
+现在两份表都叫 `orders.csv`。如果 AI 只想知道“哪个是我刚上传的”，看名字就能回答。想知道金额单位，可以先看字段说明或表头。直到用户要求“帮我对一下两张表差多少钱”，才值得把完整数据交给脚本。
+
+## 一道斜线暴露了问题
+
+我把第一条 URI 原样交给 Python，想看看文件工具会怎么处理。
+
+```python
+from pathlib import Path
+
+uri = "assets://project/2026-12/orders.csv"
+print(Path(uri))
+```
+
+在 Mac 上打印出来的是 `assets:/project/2026-12/orders.csv`。中间少了一道斜线。直接在空目录执行 `open(uri)`，也只得到 `FileNotFoundError`。
+
+`Path` 按本地路径处理这个字符串。就算我把两道斜线保留下来，普通文件操作也不会自动调用应用的资源服务。可以为特定库注册协议处理器，但下一个程序可能是 `head`，也可能是完全独立的办公软件。
+
+## 先把文件名交接清楚
+
+如果下载器只取最后一段文件名，两份原件就会争用同一个 `orders.csv`。更糟的情况是第二份覆盖了第一份，程序拿同一份数据跟自己比较，算出了一个非常漂亮的零。
+
+我现在让宿主保留来源，并为每个获准的输入分配一个互不冲突的脚本路径。
+
+```text
+assets://project/2026-12/orders.csv
+    → assets/project/2026-12/orders.csv
+
+assets://upload/orders.csv
+    → assets/upload/orders.csv
+```
+
+这个对应关系由宿主建立。用户能手写一条 URI，不能因此取得文件。服务要结合当前请求核对范围、身份和版本，确认可以读取，再把实际可用的路径交给 AI。换一个会话要重新检查。
+
+## 用两张同名表对账
+
+第一份表有 1,240 分和 860 分两笔订单，上传的表只有一笔 3,000 分。下面用已经取回的字节模拟两份获准输入，省略检索服务和下载过程。在[完成本地构建](../development)的仓库根目录，保存为 `compare.py`，执行 `uv run --locked python compare.py`。
+
+```python
+import asyncio
+from pathlib import Path
+
+from best_sandbox import MemoryVolume, Sandbox
+
+
+async def main():
+    uri = "assets://project/2026-12/orders.csv"
+    print(Path(uri))
+
+    # 模拟宿主按本次授权选出的两份数据
+    approved = {
+        uri: ("project/2026-12/orders.csv", "cents\n1240\n860\n"),
+        "assets://upload/orders.csv": ("upload/orders.csv", "cents\n3000\n"),
+    }
+    files = {path: data for path, data in approved.values()}
+    box = Sandbox.create(mounts={"/assets": MemoryVolume(files)})
+    try:
+        async with box.spawn() as session:
+            result = await session.python("""
+from csv import DictReader
+from pathlib import Path
+
+def total(path):
+    with path.open() as f:
+        return sum(int(row["cents"]) for row in DictReader(f))
+
+a = total(Path("assets/project/2026-12/orders.csv"))
+b = total(Path("assets/upload/orders.csv"))
+Path("workspace/diff.txt").write_text(str(b - a))
+""")
+            assert result.exit_code == 0, result.stderr
+            print(await session.read_file("/workspace/diff.txt"))
+    finally:
+        await box.close()
+
+
+asyncio.run(main())
+```
+
+在我的 Mac 上，宿主最后读到了 **900**，也就是相差 9 元。脚本里没有下载地址，也没有为 `assets://` 写特殊的打开函数。这个例子把两份小文件放到了[只读内存卷](../volumes/memory)里。它验证了同名文件的交接，未连接实际的资源服务。
+
+## URI 和挂载可以同时存在
+
+在一次实验里，我们把列目录、搜索、预览、下载都放回服务端的资源工具。脚本只看得到已经取回的文件。这条路线很适合“搜索后选两份原件”，尤其是执行环境不方便安装驱动的时候。代价也很清楚，AI 忘了取原件，程序就打不开。预览看到了前十行，也不能拿这十行去算全月总额。
+
+另一些任务要等程序解析完一份清单，才知道还要打开哪些文件。可以让应用在获准的范围内提供[按需挂载](./fuse-and-open)。检索仍走索引，脚本需要的内容按访问取回。想把外部搜索接进来，也可以继续使用应用已有的工具，BestSandbox 不会自动添加一套资产工具。
+
+我会把三个问题分开回答。
+
+- **回答里该引用什么？** 应用能够再次解析、重新鉴权并定位相应版本的资源引用。
+- **脚本里该打开什么？** 当前执行目录中实际可读的路径。
+- **用户下次还能拿到什么？** 宿主确认保存过的输入版本和交付物。临时路径本身留不住内容。
+
+最后这件事，在用户说“图不错，把柱子按销量排一下”的时候，特别容易被忽略。下一篇用[第二轮改图](./chart-handoff)试试看。

@@ -40,6 +40,7 @@ const diagramPages = {
   "backend/pool": ["decision"],
   "blog/ai-file-view": ["sequence"],
   "blog/fuse-and-open": ["sequence"],
+  "blog/fuse-in-vm": ["sequence"],
   "blog/webdav-on-macos": ["sequence"],
   "concepts/protocol": ["decision"],
   "concepts/workspace": ["decision"],
@@ -367,10 +368,40 @@ try {
         ),
       }));
       assert.ok(!info.overflow, path + " horizontal overflow");
+      if (path === "blog/chart-handoff") {
+        const chart = page.locator("main .chart-revision");
+        const rows = chart.locator(".region");
+        const values = () =>
+          rows.evaluateAll((items) => items.map((row) => row.textContent));
+        assert.deepEqual(await values(), [
+          "海湾42",
+          "西岭68",
+          "江城0",
+          "松林未上报",
+        ]);
+        await chart.getByLabel("按销量降序").check();
+        assert.deepEqual(await values(), [
+          "西岭68",
+          "海湾42",
+          "江城0",
+          "松林未上报",
+        ]);
+        assert.match(await chart.locator(".source").innerText(), /110 台/);
+        await chart.getByLabel("使用更新后的表").check();
+        assert.deepEqual(await values(), [
+          "海湾85",
+          "西岭68",
+          "江城0",
+          "松林未上报",
+        ]);
+        assert.match(await chart.locator(".source").innerText(), /153 台/);
+      }
       if (path === "blog/webdav-on-macos") {
         const table = page.locator("main .blog-metrics table");
         assert.ok(
-          await table.evaluate((t) => t.offsetWidth <= t.parentElement.clientWidth),
+          await table.evaluate(
+            (t) => t.offsetWidth <= t.parentElement.clientWidth,
+          ),
           "GET counts and response bytes should fit together at " + width,
         );
       }
@@ -763,6 +794,10 @@ try {
       ["为什么选 FUSE", "blog/fuse-and-open"],
       ["macFUSE 装好了", "blog/macfuse-on-desktop"],
       ["读一个字节", "blog/webdav-on-macos"],
+      ["just-bash", "blog/vbash-and-just-bash"],
+      ["搬进虚拟机", "blog/fuse-in-vm"],
+      ["搜索结果和文件路径", "blog/assets-uri"],
+      ["为什么销量也变了", "blog/chart-handoff"],
       ["LangChain", "agents/langchain"],
       ["DeepSeek", "agents/dsh"],
       ["Pi Agent", "agents/piagent"],

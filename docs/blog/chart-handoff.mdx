@@ -1,0 +1,107 @@
+---
+title: "只是让 AI 改个排序，为什么销量也变了？"
+date: "2026-12-16"
+order: 8
+sidebar: false
+footer: false
+description: "第一轮生成了图，第二轮用户只想调整顺序。用一张能切换数据版本的图，看看输入快照、脚本工作区和最终交付物分别要保存什么。"
+---
+
+import { PostDate } from "../../theme/Blog"
+import ChartRevision from "../../theme/ChartRevision"
+
+# 只是让 AI 改个排序，为什么销量也变了？
+
+[← 返回博客](../blog) · <PostDate />
+
+> 把刚才那张图按销量从高到低排一下，其他别动。
+
+如果第一名从西岭换成了海湾，可能是排序写错了。也可能两次排序都没问题，只是这期间海湾补交了一批数据。
+
+我想用一次改图，看看 AI 眼中的“刚才那份文件”到底指什么。
+
+## 先试着改一次图
+
+这是一组演示数据。海湾第一版上报 42 台，第二版更新为 85 台。江城确认卖了 0 台，松林还没有上报。
+
+先勾选“按销量降序”，再勾选“使用更新后的表”。两个操作可以独立切换，数据都在页面里。
+
+<ChartRevision />
+
+只调整顺序，西岭的 68 台排在最前，已上报的销量仍是 110 台。换成新表，海湾排到第一，总数变成 153 台。两张图都能正常显示，只有前一种操作符合“其他别动”。
+
+还有一个更细的地方。江城和松林都没有蓝色柱子。一个明确为零，另一个没有数据。如果读 CSV 时随手把空值填成零，这个区别到图上就很难补回来了。
+
+## 模型先看预览，程序再读完整文件
+
+在一个绘图流程里，主 Agent 拿到查询结果，另一个负责绘图的 Agent 收到需求、字段说明和几行预览。预览足够让它决定横轴放地区，纵轴放销量。计算总数和排序时，程序还得读完整文件。
+
+这里其实已经有两次读取了。假设宿主上午取了前十行交给模型，下午才让程序重新执行查询，预览和正式制图用的数据就可能来自不同版本。即使用户没有追问第二轮，这个问题也会发生。
+
+我会先把本次查询的完整结果保存为一个版本，再从同一份结果提取字段和预览。给模型的上下文可以很短，交给 Python 的输入仍然完整。文件来自[远端 URI](./assets-uri)时也一样。要么能按版本重新取回，要么在允许保留的期限内保存实际用过的内容。
+
+## 关掉第一轮会话，再试一次
+
+我用 BestSandbox 做了一个小实验。先写入四行数据，保存工作区快照，再把当前文件里的 `42` 更新为 `85`。关闭会话，另开一个会话从快照恢复，只做排序。
+
+下面的程序在[本地构建](../development)后可以用 `uv run --locked python sort_chart.py` 运行。示例销量都是非负整数，排序时让缺失项排在最后。
+
+```python
+import asyncio
+from best_sandbox import Sandbox
+
+
+async def main():
+    box = Sandbox.create()
+    try:
+        async with box.spawn() as first:
+            csv = "地区,销量\n海湾,42\n西岭,68\n江城,0\n松林,\n"
+            await first.write_file("/workspace/sales.csv", csv)
+            saved = await first.snapshot()
+            await first.write_file("/workspace/sales.csv", csv.replace("42", "85"))
+
+        async with box.spawn() as second:
+            await second.restore(saved)
+            result = await second.python("""
+import csv
+with open("workspace/sales.csv", encoding="utf-8") as f:
+    rows = list(csv.DictReader(f))
+rows.sort(key=lambda r: int(r["销量"] or -1), reverse=True)
+for row in rows:
+    print(row["地区"], row["销量"] or "未上报")
+""")
+            assert result.exit_code == 0, result.stderr
+            print(result.stdout.strip())
+    finally:
+        await box.close()
+
+
+asyncio.run(main())
+```
+
+在我的 Mac 上，第二个会话打印了下面四行。
+
+```text
+西岭 68
+海湾 42
+江城 0
+松林 未上报
+```
+
+这里特意把 CSV 写到了 `/workspace`。默认的[工作区快照](../concepts/archive)只保存工作区。假如脚本一直读 `assets/sales.csv`，我却只保存了工作区里的绘图代码，恢复时再次打开输入卷，看到的很可能已经是 85 台。
+
+示例把压缩包保存在宿主进程的变量里。跨进程继续任务，需要宿主持久保存快照，并在读取时重新核对访问权限。保留几天、谁能取回，都得由应用决定。
+
+## Python 成功退出，图就算画完了吗
+
+用 Python 生成 HTML 时，脚本正常退出只说明这一步跑完了。浏览器打开文件后才会加载绘图库、计算布局、画出标签。一张缺少运行库的空白页面也可以有完整的 HTML 源码。
+
+我会把交付拆成三次检查。
+
+1. **核对数据。** 程序读到了本轮完整输入。合计能对上，排序符合要求，零值与缺失值保留各自的含义。
+2. **实际渲染。** 在独立的浏览器环境打开成品，检查脚本错误、图形是否可见、标签有无重叠，保留预览图和必要的诊断信息。
+3. **重新打开。** 关闭执行会话，从回答里的引用再取一次已发布的版本。下一次编辑另存一版，旧回答里的图仍然指向原来的结果。
+
+浏览器渲染和发布由绘图应用负责。沙箱能帮忙运行程序、保存文件，无法单凭退出码判断一张图是否画对了。
+
+回到第一句，我会把“按销量排序”和“用今天的数据重画”当作两种不同的请求。前者沿用原始输入和上一版绘图代码，后者才申请新数据，标明新的取数时间。到这时，[给 AI 一个统一的文件视图](./ai-file-view)还得多回答一个问题，**这条路径在这一轮代表哪个版本？**

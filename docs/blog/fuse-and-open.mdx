@@ -1,6 +1,7 @@
 ---
 title: 让 AI 读远端文件，为什么选 FUSE？
 date: "2026-12-16"
+order: 2
 sidebar: false
 footer: false
 description: Python 读完第一份文件才知道第二份叫什么，真正打开它的还是另一个进程。沿着这两次读取，看看提前下载、改写文件 API 和挂载各能解决什么。
@@ -15,7 +16,7 @@ import SequenceDiagram from "../../theme/SequenceDiagram"
 
 假如用户把一份订单表拖进对话框，要 AI 帮忙看一下表头，我会直接把文件复制进沙箱。为这一个文件装一套文件系统，确实有点费劲。
 
-后来，问题换了一个说法。
+在[虚拟 Bash 的实验](./vbash-and-just-bash)里，一份小表甚至可以一直待在内存里。后来，问题换了一个说法。
 
 > 看一下最近一个已结算日的订单表，和上次相比多了哪些列？
 

@@ -1,0 +1,107 @@
+---
+title: "从 just-bash 说起，AI 写的文件去哪了？"
+date: "2026-12-16"
+order: 1
+sidebar: false
+footer: false
+description: "最早做 vBash 时，一条管道就能把两笔订单加起来。让虚拟 Shell、它里面的 Python 和外面的 Node.js 先后读同一个目录，第三次却找不到结果了。"
+---
+
+import { PostDate } from "../../theme/Blog"
+
+# 从 just-bash 说起，AI 写的文件去哪了？
+
+[← 返回博客](../blog) · <PostDate />
+
+起初我想给 AI 一把很小的工具。它需要知道目录里有哪些文件，翻几行看看格式，再把感兴趣的行挑出来。给它一个 `bash`，模型自己就知道怎么组合这些动作。
+
+举个例子。订单文件里只有一列金额，单位是分。
+
+```csv
+cents
+1240
+860
+```
+
+想把两笔订单加起来，模型可以这样写。
+
+```bash
+tail -n +2 orders.csv | awk '{s += $1} END {print s}' > total.txt
+```
+
+这么简单的事，要为每段对话启动一台机器吗？
+
+## 最早的 vBash
+
+当时试过在应用进程里解释 Shell 命令。我们把这条路线叫作 **vBash**。想理解它，可以从 [just-bash](https://github.com/vercel-labs/just-bash) 开始。它提供用 TypeScript 编写的虚拟 Bash 环境，可以给它一组文件，再交给它一段命令。我们也试过在 Python 侧实现常用命令，两边的实现各有取舍。
+
+这个办法的吸引力在于，我只用把那张两行的订单表放进一个对象里。`tail` 能读它，`awk` 能处理上一步的输出，重定向又能在同一个文件系统里创建 `total.txt`。第二轮 AI 想复核，执行 `cat total.txt` 就行。
+
+如果数据源是一个有索引的远端服务，应用还可以提供一条懂得调用搜索接口的命令。模型拿文件名继续工作，宿主不用为了回答“哪些文档里有退款条款”就把所有文档下载一遍。
+
+## 在同一段程序里读三次
+
+我用 `just-bash@3.4.2` 重做了一个小实验。为了排除“工作目录写错了”，先在 Mac 上创建一个真实的空目录，再把它的绝对路径交给虚拟 Bash。两边连目录名字都一样。
+
+在空目录执行 `pnpm init` 和 `pnpm add -E just-bash@3.4.2`，把下面的代码保存成 `demo.mjs`，用 `node demo.mjs` 运行。这是独立实验，BestSandbox 不依赖这个包。
+
+```js
+import { Bash } from "just-bash"
+import { mkdtempSync, readdirSync, rmdirSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+
+const dir = mkdtempSync(join(tmpdir(), "vbash-"))
+try {
+  const shell = new Bash({
+    cwd: dir,
+    python: true,
+    files: { [join(dir, "orders.csv")]: "cents\n1240\n860\n" },
+  })
+  async function run(command) {
+    const result = await shell.exec(command)
+    if (result.exitCode) throw new Error(result.stderr)
+    return result.stdout.trim()
+  }
+  await run("tail -n +2 orders.csv | awk '{s += $1} END {print s}' > total.txt")
+  console.log("cat", await run("cat total.txt"))
+  console.log("python", await run(`python3 -c 'print(open("total.txt").read())'`))
+  console.log("node:fs", readdirSync(dir))
+} finally {
+  rmdirSync(dir)
+}
+```
+
+在 Node.js 24 上得到的结果是这样的。
+
+```text
+cat 2100
+python 2100
+node:fs []
+```
+
+第二行很重要。这个版本的 just-bash 可以选择启用编译到 WebAssembly 的 Python，它也能读这里的文件。真正出现分歧的是第三行。`node:fs` 问操作系统“刚刚创建的目录里有什么”，系统如实返回了一个空列表。
+
+我没有删除 `total.txt`。这个例子使用默认的内存文件系统，文件一直在那个 `Bash` 实例里。从宿主看，创建临时目录后就再也没有往里面写过文件。
+
+## 真正让我改主意的是下一句需求
+
+> 把订单表按模板填进 Excel，再转成 PDF 发给我。
+
+到这里，一个原来很好用的技巧开始有了代价。只要下一步仍在虚拟环境里，文件就能接着用。可一旦我打算调用机器上已有的 Office 转换程序，它会自己打开工作簿，还可能读取同目录下的图片、字体或引用文件。
+
+能不能在调用前，把文件写一份到真实目录？当然可以。只处理一个自包含的工作簿，我现在也愿意这么做。可接着就得回答几个很具体的问题。
+
+- 程序会再打开哪些文件，能在执行前列全吗？
+- 工具新生成了 PDF 和几个临时文件，哪些要带回下一轮对话？
+- 转换到一半失败，前一轮已经交付的 PDF 还在吗？
+
+为了兼容一种工具，可以专门写一次导入、执行、导出。工具一多，每个入口都得决定文件怎么交接。给命令行里的路径做字符串替换也帮不上太多忙，工作簿内部引用的相对路径根本没出现在命令里。
+
+## 我保留了什么
+
+我仍然喜欢最初那条管道。模型知道如何组合小工具，文件又天然适合在多轮对话间传递。现在应用仍然可以保留原来的 [bash 工具和审批流程](../harness)，把执行交给沙箱会话。
+
+改变的是判断“文件已经准备好”的方法。以前只要在同一个解释器里 `cat` 一次。后来我会找一个没有参与创建文件的程序，让它在约定的环境里独立打开这份文件。
+
+如果输入就两份，执行前[同步](../volumes/sync)很方便。可如果程序读完第一份文件，才知道第二份叫什么呢？这就是我开始研究[让操作系统接手路径解析](./fuse-and-open)的原因。
