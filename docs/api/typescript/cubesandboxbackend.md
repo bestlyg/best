@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:CubeSandboxBackend -->
 
-类 · `import { CubeSandboxBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L872)
+类 · `import { CubeSandboxBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L873)
 
 ## 成员与类型
 
@@ -32,7 +32,7 @@ pageClass: api-reference api-detail
 | [`CubeSandboxBackend`](#cubesandboxbackend) · `open` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="cubesandboxbackend-open" data-path="open" href="#cubesandboxbackend-open"><code>open()</code></a><br><code class="api-type">Promise&lt;<a href="./backendexecution">BackendExecution</a>&gt;</code><br><small>方法返回 · 来自 [E2BSandboxBackend](./e2bsandboxbackend)</small> | 创建并返回此后端的会话执行句柄。释放会话时由 SDK 关闭。 |
-| <a class="api-member" id="cubesandboxbackend-open-scope" data-path="open.scope" href="#cubesandboxbackend-open-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope">SessionScope</a></code><br><small>参数 · 必填 · 来自 [E2BSandboxBackend](./e2bsandboxbackend)</small> | 该句柄绑定的身份、会话、存储键、权限和默认环境。 |
+| <a class="api-member" id="cubesandboxbackend-open-scope" data-path="open.scope" href="#cubesandboxbackend-open-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope">SessionScope</a></code><br><small>参数 · 必填 · 来自 [E2BSandboxBackend](./e2bsandboxbackend)</small> | 该句柄绑定的身份、会话与执行编号、权限和默认环境。 |
 | <a class="api-member" id="cubesandboxbackend-open-signal" data-path="open.signal" href="#cubesandboxbackend-open-signal"><code>signal</code></a><br><code class="api-type">AbortSignal</code><br><small>参数 · 必填 · 来自 [E2BSandboxBackend](./e2bsandboxbackend)</small> | 打开期间的取消信号。实现方应清理尚未交付的资源。 |
 
 ## `close`

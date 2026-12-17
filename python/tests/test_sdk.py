@@ -38,24 +38,6 @@ async def test_validate_all_backend_fields_but_only_resolve_the_selected_backend
             b.SandboxConfig({"backend": invalid}).create()
 
 
-async def test_storage_contract():
-    for fixture in json.loads((HERE / "identity.json").read_text()):
-        identity = b.SandboxIdentity(**fixture["identity"])
-        assert b.SandboxStorage(identity, "c", "e").root == fixture["root"]
-
-    a = b.SandboxStorage("build", "job", "first")
-    second = b.SandboxStorage(b.SandboxIdentity(key="build"), "job", "second")
-    other = b.SandboxStorage("build", "other", "first")
-    assert a.identity == b.SandboxIdentity("build", 1)
-    assert a.root == second.root == other.root
-    assert a.shared == other.shared == a.root + "/shared"
-    assert a.session.startswith(a.root + "/sessions/")
-    assert a.workspace == second.workspace == a.session + "/workspace"
-    assert a.snapshots != second.snapshots
-    assert a.session != other.session
-    assert a.root != b.SandboxStorage("test", "job", "first").root
-
-
 async def test_identity_and_session_scope():
     assert b.Sandbox.create().identity != b.Sandbox.create().identity
     box = b.Sandbox.create(identity="build", services={"info": lambda scope, _: scope})
@@ -65,35 +47,31 @@ async def test_identity_and_session_scope():
         assert scope.session_id == "job"
         assert scope.execution_id != other.scope.execution_id
         assert scope.sandbox_id != other.sandbox_id
-        assert scope.storage.workspace == other.scope.storage.workspace
-        assert scope.storage.snapshots != other.scope.storage.snapshots
+        assert scope.identity == other.scope.identity
         await a.vfs.write_file("/workspace/n", "42")
         assert not await other.vfs.listdir("/workspace")
     async with box.spawn() as fresh:
         assert fresh.scope.session_id != "job"
-        assert fresh.scope.storage.root == scope.storage.root
+        assert fresh.scope.identity == scope.identity
     await box.close()
 
 
 async def test_invalid_identifiers():
+    box = b.Sandbox.create()
     for invalid in ["", "  ", "\ud800", 0, False, {"key": 42}]:
         with pytest.raises(ValueError):
             b.Sandbox.create(identity=invalid)
-        with pytest.raises(ValueError):
-            b.SandboxStorage("build", invalid, "e")
-        with pytest.raises(ValueError):
-            b.SandboxStorage("build", "s", invalid)
+        for arg in ("session_id", "execution_id"):
+            with pytest.raises(ValueError):
+                async with box.spawn(**{arg: invalid}):
+                    pytest.fail("invalid identifier accepted")
     for version in [0, -1, True, 1.2, "2", 2**53]:
         with pytest.raises(ValueError):
             b.SandboxIdentity("build", version)
     with pytest.raises(TypeError):
         b.SandboxIdentity(unknown="bad")
-    box = b.Sandbox.create()
     with pytest.raises(TypeError):
         async with box.spawn(unknown="bad"):
-            pass
-    with pytest.raises(ValueError):
-        async with box.spawn(session_id=" "):
             pass
     async with box.spawn() as session:
         with pytest.raises(ValueError):
@@ -123,7 +101,7 @@ async def test_contract():
             await s.vfs.write_file("/workspace/managed", "x")
 
 
-async def test_memory_and_storage(tmp_path):
+async def test_persistence_requires_remounting_the_directory(tmp_path):
     volume = b.DirectoryVolume(tmp_path, capabilities=b.VolumeCapabilities.read_write())
     box = b.Sandbox.create(services={"sum": lambda scope, args: sum(args)})
     async with (
@@ -271,11 +249,11 @@ async def test_optional(mode):
 
 @pytest.mark.parametrize("cube", [True, False])
 async def test_cloud_protocol(cube):
+    cases = json.loads((HERE / "identity.json").read_text())
     history = []
     received = []
 
     class FakeVM:
-        sandbox_id = "instance"
         commands = None
 
         async def set_timeout(self, t):
@@ -308,6 +286,7 @@ async def test_cloud_protocol(cube):
         history.append("allocate")
         assert opts["secure"] and not opts["allow_internet_access"]
         vm = FakeVM()
+        vm.sandbox_id = str(history.count("allocate"))
         vm.commands = vm
         return vm
 
@@ -315,6 +294,7 @@ async def test_cloud_protocol(cube):
         "api_key": "fixture",
         "template": "guest",
         "idle_seconds": 30,
+        "max_instances": len(cases),
         "provider": provider,
     }
     backend = (
@@ -325,16 +305,14 @@ async def test_cloud_protocol(cube):
         else b.E2BSandboxBackend(**opts)
     )
     # A backend may retain a VM across handles, but never across isolation keys or versions.
-    for identity in [
-        "build",
-        b.SandboxIdentity("build"),
-        "test",
-        b.SandboxIdentity("build", 2),
-    ]:
+    for case in cases:
+        identity = case["identity"]
+        if isinstance(identity, dict):
+            identity = b.SandboxIdentity(**identity)
         box = b.Sandbox.create(
             backend=backend, identity=identity, runtimes=["bash", "js"]
         )
-        async with box.spawn(session_id="job") as s:
+        async with box.spawn(session_id=case["sessionId"]) as s:
             assert s.instance_id is None
             env = {"FIRST": "yes"} if not received else {}
             result = (
@@ -343,10 +321,11 @@ async def test_cloud_protocol(cube):
                 else await s.js("console.log(1)")
             )
             assert result.stdout == "remote"
-            assert s.instance_id == "instance"
+            assert s.instance_id == str(case["vm"])
     await backend.close()
-    assert received == [{"FIRST": "yes"}, {}, {}, {}]
-    assert history == ["allocate"] * 3 + ["kill"] * 3
+    assert received == [{"FIRST": "yes"}] + [{}] * (len(cases) - 1)
+    count = len({case["vm"] for case in cases})
+    assert history == ["allocate"] * count + ["kill"] * count
 
 
 @pytest.mark.parametrize("kind", ["agentenv", "microvm"])

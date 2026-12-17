@@ -2,48 +2,19 @@ import type { ResourceLimits } from "./limits.mjs";
 import { commandParser } from "./command.mjs";
 import { z } from "zod";
 import type { RuntimeKind } from "./runtimes.mjs";
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import type { SandboxPermissions } from "./policy.mjs";
-import {
-  resolveIdentity,
-  validateSandboxId,
-  type SandboxIdentity,
-} from "./identity.mjs";
+import type { SandboxIdentity } from "./identity.mjs";
 export { validateSandboxId, type SandboxIdentity } from "./identity.mjs";
 /** Generate a random identifier for a sandbox, session, execution or call. */
 export const createSandboxId = () => randomUUID().replaceAll("-", "");
-const hash = (s: string) => createHash("sha256").update(s).digest("hex");
-/** Derive portable storage keys. A session ID groups workspaces across runs without persisting files. */
-export class SandboxStorage {
-  readonly root: string;
-  readonly session: string;
-  readonly shared: string;
-  readonly workspace: string;
-  readonly snapshots: string;
-  constructor(
-    identity: SandboxIdentity | string,
-    sessionId: string,
-    executionId: string,
-  ) {
-    const { key, version } = resolveIdentity(identity);
-    this.root = "sandboxes/" + hash(JSON.stringify([key, version]));
-    this.shared = this.root + "/shared";
-    this.session =
-      this.root + "/sessions/" + hash(validateSandboxId(sessionId));
-    this.workspace = this.session + "/workspace";
-    this.snapshots =
-      this.session + "/snapshots/" + hash(validateSandboxId(executionId));
-    Object.freeze(this);
-  }
-}
-/** Per-session identity, storage keys and effective policy passed to trusted callbacks. */
+/** Per-session identity, identifiers and effective policy passed to trusted callbacks. */
 export type SessionScope = Readonly<{
   identity: Required<SandboxIdentity>;
   /** Trusted call variables in commands and session defaults in services. */
   env: Readonly<Record<string, string>>;
   sessionId: string;
   executionId: string;
-  storage: SandboxStorage;
   permissions: SandboxPermissions;
   limits: ResourceLimits;
   sandboxId: string;

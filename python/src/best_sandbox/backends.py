@@ -684,7 +684,7 @@ class E2BSandboxBackend(SandboxBackend):
         return await self._open(scope)
 
     async def _open(self, scope, owner=None):
-        key = scope.storage.root
+        key = scope.identity
         pair = self._idle.pop(key, None)
         if pair:
             vm, timer = pair

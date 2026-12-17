@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:RunnerFrame -->
 
-类型 · `import type { RunnerFrame } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L252)
+类型 · `import type { RunnerFrame } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L223)
 
 ## 成员与类型
 

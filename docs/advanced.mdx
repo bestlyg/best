@@ -11,7 +11,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 | 需要做的决定 | 对应概念 | 报表任务中的选择 |
 |---|---|---|
 | 哪些资源可以复用 | [Sandbox](./concepts/sandbox) | 同一授权范围共享后端与公共输入 |
-| 哪些任务能复用存储和空闲实例 | [Identity](./concepts/identity) | 按授权范围分配稳定的隔离键，临时任务可省略 |
+| 哪些任务能复用空闲实例 | [Identity](./concepts/identity) | 按授权范围分配稳定的隔离键，临时任务可省略 |
 | 哪些调用共用文件 | [Session](./concepts/session) | 同一轮的 Bash 与 Python 绑定同一会话 |
 | 回调如何知道当前任务 | [Scope](./concepts/scope) | 用 `sandboxId` 关联日志，用 `executionId` 定位本次成果 |
 | 如何在多个后端间复用项目 | [VFS](./volumes/vfs) 与 [工作区快照](./concepts/archive) | 为新会话挂载同一项目卷，或恢复先前保存的 ZIP |
@@ -73,7 +73,7 @@ try {
 
 1. **导入原始数据**。把 CSV 放进只读[卷](./volumes/volume)，通过 [挂载表](./volumes/vfs#bindings) 挂到 `/input`。由[卷能力](./volumes/capabilities)限制操作，再用[权限规则](./concepts/permissions)过滤不应出现的路径。
 2. **运行分析**。把中间结果放在 [Workspace](./concepts/workspace)。同会话的脚本可通过文件传值。了解 [Sync](./volumes/sync)、[WebDAV](./volumes/webdav)、[ProjFS](./backend/projfs) 和 [FUSE](./volumes/fuse) 的访问与提交时机后，再决定数据源怎样参与计算。
-3. **交付结果**。只返回一份文件时，用[文件 API](./concepts/files)下载。需要保存整轮成果时，在关闭前[归档工作区](./concepts/archive)，让应用按[存储键](./concepts/storage)保存 ZIP。
+3. **交付结果**。只返回一份文件时，用[文件 API](./concepts/files)下载。需要保存整轮成果时，在关闭前[归档工作区](./concepts/archive)，由宿主将 ZIP 保存到专用的[文件卷](./volumes/volume)。
 
 ## 接入真实应用
 

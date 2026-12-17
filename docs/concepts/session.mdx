@@ -2,7 +2,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 # SandboxSession 会话
 
-需要让两个工具共享一份中间文件时，给它们同一个 Session。每次 `spawn` 分配新的 `sandboxId`、默认工作区和执行队列。逻辑会话编号 `session_id` / `sessionId` 只用于关联任务和派生[存储键](./storage)。即使编号相同，两次 `spawn` 也会返回独立的句柄。
+需要让两个工具共享一份中间文件时，给它们同一个 Session。每次 `spawn` 分配新的 `sandboxId`、默认工作区和执行队列。逻辑会话编号 `session_id` / `sessionId` 用于关联同一任务的多次运行。即使编号相同，两次 `spawn` 也会返回独立的句柄。
 
 ## 观察会话边界
 

@@ -1,44 +1,22 @@
 [
+  { "identity": "build", "sessionId": "first", "vm": 1 },
+  { "identity": { "key": "build", "version": 1 }, "sessionId": "job", "vm": 1 },
+  { "identity": { "key": "build", "version": 2 }, "sessionId": "job", "vm": 2 },
   {
-    "identity": {
-      "key": "build",
-      "version": 1
-    },
-    "root": "sandboxes/861a021bd8d1f6db8d189b569bc0c36a2395afdbea05de1adc3bf782057d30d7"
+    "identity": { "key": "构建😀", "version": 42 },
+    "sessionId": "job",
+    "vm": 3
   },
   {
-    "identity": {
-      "key": "build",
-      "version": 2
-    },
-    "root": "sandboxes/5da29fb6142d701cf8065495c716a03921703c878d349cc95ca8542397d423f1"
+    "identity": { "key": "a\u007f\n\"\\", "version": 9007199254740991 },
+    "sessionId": "job",
+    "vm": 4
   },
+  { "identity": { "key": "é", "version": 1 }, "sessionId": "job", "vm": 5 },
+  { "identity": { "key": "é", "version": 1 }, "sessionId": "job", "vm": 6 },
   {
-    "identity": {
-      "key": "构建😀",
-      "version": 42
-    },
-    "root": "sandboxes/a88fefa23d3c61ab6a78faf62210119b4a35e0b3bc2ae6db624c5c6fd71267ed"
-  },
-  {
-    "identity": {
-      "key": "a\n\"\\",
-      "version": 9007199254740991
-    },
-    "root": "sandboxes/5b34667853ae18e5e7a0f9e4de1b2c71aa2063917730d543870ab4db8cb6e4fc"
-  },
-  {
-    "identity": {
-      "key": "é",
-      "version": 1
-    },
-    "root": "sandboxes/76b1a36a9c302d571eb79d2ec0905d7f26573c1537e1ddf88dc02a52d8819c4b"
-  },
-  {
-    "identity": {
-      "key": "é",
-      "version": 1
-    },
-    "root": "sandboxes/ddfd6ac9292fe9157547b324bd55b462345352d0df4d9e151d7cd8a719b12360"
+    "identity": { "key": "构建😀", "version": 42 },
+    "sessionId": "构建/😀",
+    "vm": 3
   }
 ]

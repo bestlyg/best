@@ -48,7 +48,6 @@ const sidebar: SidebarGroup[] = [
     ["工作区", "/concepts/workspace"],
     ["文件操作", "/concepts/files"],
     ["快照与恢复", "/concepts/archive"],
-    ["存储键", "/concepts/storage"],
   ]),
   chapter("虚拟文件系统", [
     ["路径与挂载表", "/volumes/vfs"],

@@ -37,7 +37,7 @@ pageClass: api-reference api-detail
 | [`MacOSSandboxBackend`](#macossandboxbackend) · `open` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="macossandboxbackend-open" data-path="open" href="#macossandboxbackend-open"><code>open()</code></a><br><code class="api-type">Promise&lt;<a href="./backendexecution">BackendExecution</a>&gt;</code><br><small>方法返回 · 来自 [BaseLocalBackend](./baselocalbackend)</small> | 创建并返回此后端的会话执行句柄。释放会话时由 SDK 关闭。 |
-| <a class="api-member" id="macossandboxbackend-open-scope" data-path="open.scope" href="#macossandboxbackend-open-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope">SessionScope</a></code><br><small>参数 · 必填 · 来自 [BaseLocalBackend](./baselocalbackend)</small> | 该句柄绑定的身份、会话、存储键、权限和默认环境。 |
+| <a class="api-member" id="macossandboxbackend-open-scope" data-path="open.scope" href="#macossandboxbackend-open-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope">SessionScope</a></code><br><small>参数 · 必填 · 来自 [BaseLocalBackend](./baselocalbackend)</small> | 该句柄绑定的身份、会话与执行编号、权限和默认环境。 |
 
 ## 定义与源码注释
 

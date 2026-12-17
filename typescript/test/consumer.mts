@@ -131,7 +131,8 @@ s.scope.env.TASK = "override";
 // @ts-expect-error Process environments contain string values.
 await s.ts("console.log(1)", { env: { NUMBER: 1 } });
 const version: number = s.scope.identity.version;
-const path: string = s.scope.storage.session;
+const sessionId: string = s.scope.sessionId;
+const executionId: string = s.scope.executionId;
 Sandbox.create({ identity: "build" });
 Sandbox.create({ identity: { key: "build", version: 2 } });
 // @ts-expect-error Identity keys must be strings.

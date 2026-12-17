@@ -65,7 +65,7 @@ try {
 
 </Tabs>
 
-需要跨进程恢复时，在宿主用 `s.scope.storage.snapshots` 派生保存位置，为每次归档选择唯一的文件名。可以保存在本机，也可以将 ZIP 作为单个文件写入独立的 [OpenDAL 卷](../volumes/opendal)。宿主应验证访问者、归属与完整性，再把读回的字节交给 `restore`。重复 `sessionId` 不会自动加载文件。
+需要跨进程恢复时，由宿主选择归档位置，为每份 ZIP 分配唯一文件名并记录它所属的任务。可以保存在本机，也可以将 ZIP 作为单个文件写入独立的 [OpenDAL 卷](../volumes/opendal)。宿主应验证访问者、归属与完整性，再把读回的字节交给 `restore`。重复 `sessionId` 不会自动加载文件。
 
 ## 保存一个小型归档
 

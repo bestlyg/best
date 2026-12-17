@@ -8,8 +8,8 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 | 标识 | 谁提供 | 如何使用 |
 |---|---|---|
-| `sessionId` | 宿主指定，缺省随机 | 将同一逻辑任务的多次执行归到一个工作区键 |
-| `executionId` | 宿主指定，缺省随机 | 区分同一逻辑会话下不同执行的快照 |
+| `sessionId` | 宿主指定，缺省随机 | 关联同一逻辑任务的多次运行 |
+| `executionId` | 宿主指定，缺省随机 | 区分同一逻辑任务的不同执行轮次 |
 | `sandboxId` | 每次打开自动生成 | 关联这一次 `spawn` 返回的句柄、日志和事件 |
 | `instanceId` | 由后端句柄提供 | 到控制面定位实际实例，可能跨会话重复 |
 | `callId` | 每次执行指定或生成 | 在会话中定位和取消单次调用 |
@@ -55,4 +55,4 @@ await box.close()
 
 </Tabs>
 
-两端都输出 `run-7`。`scope.identity` 给出隔离键和版本，`scope.storage` 给出[逻辑存储键](./storage)，`scope.permissions` 给出交集后的权限。宿主服务访问外部系统时仍需执行自身鉴权。不要把完整上下文回传给模型。
+两端都输出 `run-7`。`scope.identity` 给出隔离键和版本，`scope.permissions` 给出交集后的权限。宿主服务访问外部系统时仍需执行自身鉴权。不要把完整上下文回传给模型。

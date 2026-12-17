@@ -15,7 +15,7 @@ pageClass: api-reference api-detail
 
 <!-- api:Sandbox -->
 
-类 · `from best_sandbox import Sandbox` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L348)
+类 · `from best_sandbox import Sandbox` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L302)
 
 **方法索引**　[`__init__`](#sandbox-init) · [`create`](#sandbox-create) · [`list`](#sandbox-list) · [`get`](#sandbox-get) · [`spawn`](#sandbox-spawn) · [`close`](#sandbox-close)
 
@@ -97,8 +97,8 @@ pageClass: api-reference api-detail
 | [`Sandbox`](#sandbox) · `spawn` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="sandbox-spawn" data-path="spawn" href="#sandbox-spawn"><code>spawn()</code></a><br><code class="api-type">AsyncContextManager&#91;<a href="./sandboxsession">SandboxSession</a>&#93;</code><br><small>方法返回 · 调用约定</small> | 打开独立的会话和执行队列。使用结束后应关闭，Python 退出 async with 时自动关闭。 |
-| <a class="api-member" id="sandbox-spawn-session-id" data-path="spawn.session_id" href="#sandbox-spawn-session-id"><code>session_id</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 可选 · 默认 `None`</small> | 逻辑会话编号，省略时自动生成。复用编号只会复用存储路径，不会共享默认内存卷。 |
-| <a class="api-member" id="sandbox-spawn-execution-id" data-path="spawn.execution_id" href="#sandbox-spawn-execution-id"><code>execution_id</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 本轮执行编号，省略时自动生成。它参与快照路径计算，与单次脚本调用 ID 分开。 |
+| <a class="api-member" id="sandbox-spawn-session-id" data-path="spawn.session_id" href="#sandbox-spawn-session-id"><code>session_id</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 可选 · 默认 `None`</small> | 逻辑会话编号，省略时自动生成。相同编号可关联多次运行，每次打开仍有独立的默认工作区。 |
+| <a class="api-member" id="sandbox-spawn-execution-id" data-path="spawn.execution_id" href="#sandbox-spawn-execution-id"><code>execution_id</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 本轮执行编号，省略时自动生成。宿主可据此关联本轮的多次脚本调用。 |
 | <a class="api-member" id="sandbox-spawn-env" data-path="spawn.env" href="#sandbox-spawn-env"><code>env</code></a><br><code class="api-type">Mapping&#91;str, str&#93; &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 显式传给脚本的字符串映射。按键覆盖上一层，合并后上限 64 KiB。不要放入密钥。 |
 | <a class="api-member" id="sandbox-spawn-mounts" data-path="spawn.mounts" href="#sandbox-spawn-mounts"><code>mounts</code></a><br><code class="api-type"><a href="./volumemounts">VolumeMounts</a> &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 本轮追加的路径到卷的映射。可在此指定 /workspace，省略时自动创建独立可写内存卷。 |
 | <a class="api-member" id="sandbox-spawn-vfs" data-path="spawn.vfs" href="#sandbox-spawn-vfs"><code>vfs</code></a><br><code class="api-type"><a href="./virtualfilesystem">VirtualFileSystem</a> &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 复制宿主虚拟文件系统的挂载表和路径限制，卷对象继续共享。含 /workspace 的视图只能传给 spawn。 |
@@ -184,7 +184,7 @@ class Sandbox:
         permissions=None,
         defer_compute=True,
     ):
-        """Open a fresh handle. Reusing session_id keeps the workspace key and opens a new default volume.
+        """Open a fresh handle. Reusing session_id groups runs but each default workspace is private.
 
         Compute starts on the first command by default.
         """

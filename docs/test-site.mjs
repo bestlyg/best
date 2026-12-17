@@ -855,7 +855,7 @@ try {
       ["DeepSeek", "agents/dsh"],
       ["Pi Agent", "agents/piagent"],
       ["FreeHand", "agents/freehand"],
-      ["SandboxStorage", "concepts/storage"],
+      ["SandboxIdentity", "concepts/identity"],
       ["环境变量", "concepts/environment"],
       ["RuntimeExecutor", "api/typescript/runtimeexecutor"],
       ["SandboxPlugin", "plugins/plugin"],

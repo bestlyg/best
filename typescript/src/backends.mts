@@ -740,7 +740,8 @@ export class E2BSandboxBackend implements SandboxBackend {
     scope: SessionScope,
     signal: AbortSignal,
   ): Promise<BackendExecution> {
-    const key = scope.storage.root,
+    // Compare the values across Sandbox objects without delimiter collisions.
+    const key = JSON.stringify([scope.identity.key, scope.identity.version]),
       found = this.idle.get(key);
     let vm: CloudVM;
     if (found) {

@@ -7,7 +7,7 @@ pageClass: api-reference api-detail
 
 [Python API](../python) · [根包模块](../python#根包模块)
 
-定义会话、身份、存储、命令和执行结果。
+定义会话、身份、命令和执行结果。
 
 <!-- api:core -->
 
@@ -22,7 +22,6 @@ pageClass: api-reference api-detail
 - [SandboxResult](./sandboxresult)
 - [RuntimeExecutor](./runtimeexecutor)
 - [SandboxIdentity](./sandboxidentity)
-- [SandboxStorage](./sandboxstorage)
 - [SessionScope](./sessionscope)
 - [Command](./command)
 - [CommandResult](./commandresult)

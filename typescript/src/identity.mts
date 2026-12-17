@@ -1,4 +1,4 @@
-/** Host-defined isolation key. Increment version to start a new storage and idle VM namespace. */
+/** Host-defined isolation key. Idle VM reuse requires the same key and version. */
 export type SandboxIdentity = Readonly<{
   key: string;
   version?: number;

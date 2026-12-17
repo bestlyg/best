@@ -85,11 +85,11 @@ console.log(await s.vfs.readFile("/workspace/report"))
 | [一次调用](./concepts/execution#设置执行预算) | 脚本进程、超时、输出上限和调用编号 | 每次运行脚本时 |
 | [Volume](./volumes/volume) | 文件内容、可执行的操作和版本 | 数据源或需要共享的文件集合改变时 |
 
-给两个会话传相同的 `sessionId` 只会关联[存储键](./concepts/storage)。每次 `spawn` 仍会得到独立的句柄和默认工作区。要在明天继续编辑报告，今天关闭会话前应先[导出快照](./concepts/archive)，或从一开始就挂载可持久化的[工作区](./concepts/workspace)。
+宿主可以用相同的 `sessionId` 关联同一任务的多次运行。每次 `spawn` 仍会得到独立的句柄和默认工作区。要在明天继续编辑报告，今天关闭会话前应先[导出快照](./concepts/archive)，或从一开始就挂载可持久化的[工作区](./concepts/workspace)。
 
 ## 谁能看见哪些数据
 
-- 应用通过[隔离键](./concepts/identity)确定哪些任务可以共享存储命名空间和空闲实例。宿主处理器从[调用上下文](./concepts/scope)获取任务编号与权限。
+- 应用通过[隔离键](./concepts/identity)确定哪些任务可以复用空闲实例。宿主处理器从[调用上下文](./concepts/scope)获取任务编号与权限。
 - [虚拟文件系统](./volumes/vfs)把文件卷映射到逻辑路径。例如将只读订单数据挂到 `/input`，将报告写到 `/workspace`。一次写入要同时满足[卷能力](./volumes/capabilities)和[路径权限](./concepts/permissions)。
 - [挂载模式](./volumes/modes)决定文件何时传输、修改何时生效。默认 `success` 策略下，脚本非零退出时工作区修改不会提交。要保留失败报告，可调整[提交策略](./concepts/workspace#commit)。实时卷写入和外部调用可能已经生效。
 

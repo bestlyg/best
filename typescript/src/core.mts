@@ -34,7 +34,6 @@ import {
   type SandboxResult,
   createSandboxId,
   validateSandboxId,
-  SandboxStorage,
 } from "./contracts.mjs";
 import {
   VOLUME_MAX_BYTES,
@@ -90,7 +89,7 @@ export type SandboxOptions<T extends SandboxServices = SandboxServices> =
 /** Additional capabilities and restrictions scoped to a single execution session. */
 export type SandboxSpawnOptions<T extends SandboxServices = SandboxServices> =
   SharedSandboxOptions<T> & {
-    /** Group storage across runs. Each spawn still opens a fresh handle and default workspace. */
+    /** Group related runs. Each spawn still opens a fresh handle and default workspace. */
     sessionId?: string;
     executionId?: string;
     deferCompute?: boolean;
@@ -199,10 +198,9 @@ export class Sandbox<T extends SandboxServices = SandboxServices> {
       identity: this.identity,
       env: environment(this.env, opts.env),
       limits: this.options.limits!,
-      sessionId,
-      executionId,
+      sessionId: validateSandboxId(sessionId),
+      executionId: validateSandboxId(executionId),
       sandboxId,
-      storage: new SandboxStorage(this.identity, sessionId, executionId),
       permissions: opts.vfs?.restrict(permissions) ?? permissions,
     });
     const emit = (event: SandboxEvent) => {

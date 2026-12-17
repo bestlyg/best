@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:SandboxSpawnOptions -->
 
-类型 · `import type { SandboxSpawnOptions } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L91)
+类型 · `import type { SandboxSpawnOptions } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L90)
 
 ## 成员与类型
 
@@ -24,8 +24,8 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandboxspawnoptions-services" data-path="services" href="#sandboxspawnoptions-services"><code>services</code></a><br><code class="api-type">T &amp; <a href="./sandboxservices">SandboxServices</a></code><br><small>字段 · 可选 · 来自 [SharedSandboxOptions](./sharedsandboxoptions)</small> | 本轮可调用的宿主服务。同名项覆盖 Sandbox 上的默认服务。 |
 | <a class="api-member" id="sandboxspawnoptions-permissions" data-path="permissions" href="#sandboxspawnoptions-permissions"><code>permissions</code></a><br><code class="api-type"><a href="./sandboxpolicy">SandboxPolicy</a></code><br><small>字段 · 可选 · 来自 [SharedSandboxOptions](./sharedsandboxoptions)</small> | 文件与网络限制，默认禁止联网。会话层的限制只能进一步收紧权限。 |
 | <a class="api-member" id="sandboxspawnoptions-t" data-path="T" href="#sandboxspawnoptions-t"><code>T</code></a><br><code class="api-type"><a href="./sandboxservices">SandboxServices</a></code><br><small>泛型约束 · 默认 `SandboxServices`</small> | 服务注册表的类型。键是可调用名称，值决定输入与返回类型。 |
-| <a class="api-member" id="sandboxspawnoptions-sessionid" data-path="sessionId" href="#sandboxspawnoptions-sessionid"><code>sessionId</code></a><br><code class="api-type">string</code><br><small>字段 · 可选</small> | 逻辑会话编号，省略时自动生成。复用编号只会复用存储路径，不会共享默认内存卷。 |
-| <a class="api-member" id="sandboxspawnoptions-executionid" data-path="executionId" href="#sandboxspawnoptions-executionid"><code>executionId</code></a><br><code class="api-type">string</code><br><small>字段 · 可选</small> | 本轮执行编号，省略时自动生成。它参与快照路径计算，与单次脚本调用 ID 分开。 |
+| <a class="api-member" id="sandboxspawnoptions-sessionid" data-path="sessionId" href="#sandboxspawnoptions-sessionid"><code>sessionId</code></a><br><code class="api-type">string</code><br><small>字段 · 可选</small> | 逻辑会话编号，省略时自动生成。相同编号可关联多次运行，每次打开仍有独立的默认工作区。 |
+| <a class="api-member" id="sandboxspawnoptions-executionid" data-path="executionId" href="#sandboxspawnoptions-executionid"><code>executionId</code></a><br><code class="api-type">string</code><br><small>字段 · 可选</small> | 本轮执行编号，省略时自动生成。宿主可据此关联本轮的多次脚本调用。 |
 | <a class="api-member" id="sandboxspawnoptions-defercompute" data-path="deferCompute" href="#sandboxspawnoptions-defercompute"><code>deferCompute</code></a><br><code class="api-type">boolean</code><br><small>字段 · 可选</small> | 默认延迟到首次脚本调用才分配计算资源。关闭延迟时，打开会话就会连接后端。 |
 
 ## 定义与源码注释
@@ -35,7 +35,7 @@ pageClass: api-reference api-detail
 export type SandboxSpawnOptions<
   T extends SandboxServices = SandboxServices,
 > = SharedSandboxOptions<T> & {
-  /** Group storage across runs. Each spawn still opens a fresh handle and default workspace. */
+  /** Group related runs. Each spawn still opens a fresh handle and default workspace. */
   sessionId?: string;
   executionId?: string;
   deferCompute?: boolean;

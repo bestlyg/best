@@ -20,26 +20,6 @@ async function temp(t) {
   t.after(() => rm(dir, { recursive: true, force: true }));
   return dir;
 }
-test("portable storage keys with independent session and execution IDs", async () => {
-  for (const { identity, root } of JSON.parse(
-    await readFile(join(fixtures, "identity.json"), "utf8"),
-  )) {
-    assert.equal(new b.SandboxStorage(identity, "c", "e").root, root);
-  }
-  const a = new b.SandboxStorage("build", "job", "first");
-  const second = new b.SandboxStorage({ key: "build" }, "job", "second");
-  const other = new b.SandboxStorage("build", "other", "first");
-  assert.equal(a.root, other.root);
-  assert.equal(a.shared, other.shared);
-  assert.equal(a.shared, a.root + "/shared");
-  assert.ok(a.session.startsWith(a.root + "/sessions/"));
-  assert.equal(a.workspace, a.session + "/workspace");
-  assert.equal(a.workspace, second.workspace);
-  assert.notEqual(a.snapshots, second.snapshots);
-  assert.notEqual(a.session, other.session);
-  assert.notEqual(a.root, new b.SandboxStorage("test", "job", "first").root);
-});
-
 test("isolation keys and session scope are stable across fresh handles", async () => {
   assert.notEqual(
     b.Sandbox.create().identity.key,
@@ -61,10 +41,9 @@ test("isolation keys and session scope are stable across fresh handles", async (
     assert.equal(scope.sessionId, "job");
     assert.notEqual(scope.executionId, other.scope.executionId);
     assert.notEqual(scope.sandboxId, other.sandboxId);
-    assert.equal(scope.storage.workspace, other.scope.storage.workspace);
-    assert.notEqual(scope.storage.snapshots, other.scope.storage.snapshots);
+    assert.deepEqual(scope.identity, other.scope.identity);
     assert.notEqual(fresh.scope.sessionId, "job");
-    assert.equal(fresh.scope.storage.root, scope.storage.root);
+    assert.deepEqual(fresh.scope.identity, scope.identity);
     await a.vfs.writeFile("/workspace/n", "42");
     assert.deepEqual(await other.vfs.listDir("/workspace"), []);
   } finally {
@@ -98,6 +77,7 @@ test("validate all backend option names but resolve only the selected backend", 
 });
 
 test("reject invalid identifiers and unknown options before starting a session", async () => {
+  const box = b.Sandbox.create();
   for (const invalid of [
     "",
     "  ",
@@ -109,17 +89,15 @@ test("reject invalid identifiers and unknown options before starting a session",
     { key: "build", unexpected: true },
   ]) {
     assert.throws(() => b.Sandbox.create({ identity: invalid }));
-    assert.throws(() => new b.SandboxStorage("build", invalid, "e"));
-    assert.throws(() => new b.SandboxStorage("build", "s", invalid));
+    await assert.rejects(box.spawn({ sessionId: invalid }), /identifier/);
+    await assert.rejects(box.spawn({ executionId: invalid }), /identifier/);
   }
   for (const version of [0, -1, true, 1.2, "2", 2 ** 53, null]) {
     assert.throws(() =>
       b.Sandbox.create({ identity: { key: "build", version } }),
     );
   }
-  const box = b.Sandbox.create();
   await assert.rejects(box.spawn({ unexpected: "bad" }), /Unknown option/);
-  await assert.rejects(box.spawn({ sessionId: " " }));
   assert.deepEqual(box.list(), []);
   const session = await box.spawn();
   await assert.rejects(session.bash("true", { callId: " " }));
@@ -325,18 +303,22 @@ for (const cube of [true, false])
   test(
     "cloud protocol and identity pooling " + (cube ? "cube" : "e2b"),
     async () => {
+      const cases = JSON.parse(
+        await readFile(join(fixtures, "identity.json"), "utf8"),
+      );
       const actions = [],
         received = [];
       const config = {
         apiKey: "fixture",
         template: "guest",
         idleSeconds: 30,
+        maxInstances: cases.length,
         provider: async (opts) => {
           actions.push("allocate");
           assert.equal(opts.secure, true);
           assert.equal(opts.allowInternetAccess, false);
           return {
-            sandboxId: "vm",
+            sandboxId: String(actions.length),
             async setTimeout() {},
             async kill() {
               actions.push("kill");
@@ -377,35 +359,30 @@ for (const cube of [true, false])
             sandboxUrl: "https://guest.example",
           })
         : new b.E2BSandboxBackend(config);
-      for (const identity of [
-        "build",
-        { key: "build" },
-        "test",
-        { key: "build", version: 2 },
-      ]) {
+      for (const { identity, sessionId, vm } of cases) {
         const box = b.Sandbox.create({
           backend,
           identity,
           runtimes: ["bash", "js"],
         });
-        const s = await box.spawn({ sessionId: "job" });
+        const s = await box.spawn({ sessionId });
         assert.equal(s.instanceId, undefined);
         const result = received.length
           ? await s.js("console.log(1)")
           : await s.bash("echo ok", { env: { FIRST: "yes" } });
         assert.equal(result.stdout, "ok");
-        assert.equal(s.instanceId, "vm");
+        assert.equal(s.instanceId, String(vm));
         await s.close();
       }
       await backend.close();
-      assert.deepEqual(received, [{ FIRST: "yes" }, {}, {}, {}]);
+      assert.deepEqual(received, [
+        { FIRST: "yes" },
+        ...Array(cases.length - 1).fill({}),
+      ]);
+      const count = new Set(cases.map((c) => c.vm)).size;
       assert.deepEqual(actions, [
-        "allocate",
-        "allocate",
-        "allocate",
-        "kill",
-        "kill",
-        "kill",
+        ...Array(count).fill("allocate"),
+        ...Array(count).fill("kill"),
       ]);
     },
   );

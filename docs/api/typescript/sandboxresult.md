@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:SandboxResult -->
 
-类型 · `import type { SandboxResult } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L59)
+类型 · `import type { SandboxResult } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L30)
 
 ## 成员与类型
 

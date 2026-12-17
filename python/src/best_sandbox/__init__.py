@@ -24,7 +24,6 @@ from .core import (
     SandboxIdentity,
     SandboxResult,
     SandboxSession,
-    SandboxStorage,
     SessionScope,
 )
 from .database import DatabaseVolume
@@ -104,7 +103,6 @@ __all__ = [
     "SandboxPlugin",
     "SandboxResult",
     "SandboxSession",
-    "SandboxStorage",
     "SessionCloseEvent",
     "SessionOpenEvent",
     "SessionScope",

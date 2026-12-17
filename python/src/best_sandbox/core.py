@@ -43,7 +43,6 @@ from .volumes import (
     Volume,
     VolumeCapabilities,
     VolumeMounts,
-    sha256_digest,
 )
 
 
@@ -54,14 +53,14 @@ def _id():
 def _valid(name: str) -> str:
     if not isinstance(name, str) or not name.strip():
         raise ValueError("Expected a nonblank identifier")
-    # Reject lone surrogates before hashing or passing an ID to a callback.
+    # Reject lone surrogates before passing an ID to a callback.
     name.encode("utf-8")
     return name
 
 
 @dataclass(frozen=True)
 class SandboxIdentity:
-    """Host-defined isolation key. Increment version to start a new storage and idle VM namespace."""
+    """Host-defined isolation key. Idle VM reuse requires the same key and version."""
 
     key: str = field(default_factory=_id)
     version: int = 1
@@ -78,46 +77,6 @@ def _identity(value: SandboxIdentity | str) -> SandboxIdentity:
     return SandboxIdentity(key=value)
 
 
-@dataclass(frozen=True, init=False)
-class SandboxStorage:
-    """Derive portable storage keys. A session ID groups workspaces across runs without persisting files."""
-
-    identity: SandboxIdentity
-    session_id: str
-    execution_id: str
-
-    def __init__(
-        self, identity: SandboxIdentity | str, session_id: str, execution_id: str
-    ):
-        object.__setattr__(self, "identity", _identity(identity))
-        object.__setattr__(self, "session_id", _valid(session_id))
-        object.__setattr__(self, "execution_id", _valid(execution_id))
-
-    @property
-    def root(self):
-        i = self.identity
-        payload = json.dumps(
-            [i.key, i.version], ensure_ascii=False, separators=(",", ":")
-        )
-        return "sandboxes/" + sha256_digest(payload.encode())
-
-    @property
-    def shared(self):
-        return self.root + "/shared"
-
-    @property
-    def session(self):
-        return self.root + "/sessions/" + sha256_digest(self.session_id.encode())
-
-    @property
-    def workspace(self):
-        return self.session + "/workspace"
-
-    @property
-    def snapshots(self):
-        return self.session + "/snapshots/" + sha256_digest(self.execution_id.encode())
-
-
 @dataclass(frozen=True)
 class SessionScope:
     """Trusted context. Commands see the effective call environment, services see session defaults."""
@@ -132,11 +91,6 @@ class SessionScope:
 
     def __post_init__(self):
         object.__setattr__(self, "env", _environment(self.env))
-
-    @property
-    def storage(self):
-        """Derive stable keys for an external storage implementation."""
-        return SandboxStorage(self.identity, self.session_id, self.execution_id)
 
 
 if TYPE_CHECKING:
@@ -455,7 +409,7 @@ class Sandbox:
         permissions=None,
         defer_compute=True,
     ):
-        """Open a fresh handle. Reusing session_id keeps the workspace key and opens a new default volume.
+        """Open a fresh handle. Reusing session_id groups runs but each default workspace is private.
 
         Compute starts on the first command by default.
         """

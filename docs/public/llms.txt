@@ -86,7 +86,7 @@ try {
 ## 会话和执行
 
 - Sandbox.create 设置可复用配置。每次 spawn 创建独立会话，默认延迟分配计算实例。一个任务中需要共享文件的调用使用同一个会话。先关闭会话，再关闭 Sandbox。
-- identity 是可选的稳定隔离键，可传字符串或带 key、version 的身份对象。session_id / sessionId 用于关联逻辑任务，相同编号不会自动恢复文件。每次 spawn 都有自己的 sandbox_id / sandboxId。
+- identity 是可选的隔离键，可传字符串或带 key、version 的身份对象。E2B 和 Cube 在同一后端启用空闲实例复用后按 key 和 version 匹配。工作区持久化由宿主在 spawn 时显式挂载 /workspace 卷或恢复快照。session_id / sessionId 用于关联逻辑任务，相同编号不会自动恢复文件。每次 spawn 都有自己的 sandbox_id / sandboxId。
 - Python SDK 默认启用 bash 和 python，Node SDK 默认启用 bash 和 ts。s.bash、s.python、s.ts、s.js 均为异步方法，也可用 s.run(kind, code)。启用 JavaScript 时显式设置 runtimes，例如 Python 的 Sandbox.create(runtimes=["bash", "python", "js"])，Node 的 Sandbox.create({ runtimes: ["bash", "ts", "js"] })。列表替换默认值。禁用入口不限制脚本启动其他进程。
 - 同一会话内的脚本排队执行，每次启动新进程。进程变量和当前目录不会传给下一次调用。默认超时 30 秒，输出上限 1 MiB。检查退出码、stderr 和 timed_out / timedOut，区分脚本失败、取消和后端异常。
 - 内置后端要求脚本网络策略为 deny。env 只传非敏感字符串，单次调用覆盖会话和沙箱默认值。脚本及子进程都能读取这些值。密钥留在宿主，禁止转发整个宿主环境。

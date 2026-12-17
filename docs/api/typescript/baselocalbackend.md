@@ -32,7 +32,7 @@ macOS、Linux、Docker 共用的执行基类。具体后端决定卷模式和运
 | [`BaseLocalBackend`](#baselocalbackend) · `open` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="baselocalbackend-open" data-path="open" href="#baselocalbackend-open"><code>open()</code></a><br><code class="api-type">Promise&lt;<a href="./backendexecution">BackendExecution</a>&gt;</code><br><small>方法返回</small> | 创建并返回此后端的会话执行句柄。释放会话时由 SDK 关闭。 |
-| <a class="api-member" id="baselocalbackend-open-scope" data-path="open.scope" href="#baselocalbackend-open-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope">SessionScope</a></code><br><small>参数 · 必填</small> | 该句柄绑定的身份、会话、存储键、权限和默认环境。 |
+| <a class="api-member" id="baselocalbackend-open-scope" data-path="open.scope" href="#baselocalbackend-open-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope">SessionScope</a></code><br><small>参数 · 必填</small> | 该句柄绑定的身份、会话与执行编号、权限和默认环境。 |
 
 ## 定义与源码注释
 

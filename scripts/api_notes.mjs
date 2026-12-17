@@ -16,9 +16,9 @@ const env =
 const identity =
   "宿主指定的隔离键或身份对象。省略时创建随机身份，版本默认为 1。";
 const sessionId =
-  "逻辑会话编号，省略时自动生成。复用编号只会复用存储路径，不会共享默认内存卷。";
+  "逻辑会话编号，省略时自动生成。相同编号可关联多次运行，每次打开仍有独立的默认工作区。";
 const executionId =
-  "本轮执行编号，省略时自动生成。它参与快照路径计算，与单次脚本调用 ID 分开。";
+  "本轮执行编号，省略时自动生成。宿主可据此关联本轮的多次脚本调用。";
 const runtimes =
   "按注册顺序列出脚本入口。Python 包默认 bash、python，Node 包默认 bash、ts。显式列表替换默认值，不能为空或重复。";
 const backend = [
@@ -235,7 +235,7 @@ const sandbox = {
   ...group("spawn", {
     ...spawnOptions,
     U: "本次追加的服务表类型。返回值会同时保留共享服务与会话服务的类型。",
-    opts: "本轮的存储编号、挂载、服务、权限与启动策略。省略时使用新的工作区。",
+    opts: "本轮的会话和执行编号、挂载、服务、权限与启动策略。省略时使用新的工作区。",
   }),
   list: [
     "list[dict]",
@@ -448,52 +448,19 @@ const common = {
   SharedSandboxOptions: shared,
   SandboxRunOptions: runOptions,
   SandboxIdentity: {
-    key: "非空白 Unicode 字符串，按原样参与散列。使用稳定值可复用存储命名空间，Python 省略时生成随机键。",
-    version:
-      "正整数，默认 1，最大 2⁵³ − 1。不同版本使用独立的存储前缀与空闲实例池。",
-  },
-  SandboxStorage: {
-    ...ctor(
-      "SandboxStorage",
-      {
-        identity: "宿主身份对象或稳定字符串。字符串按版本 1 处理。",
-        sessionId: "用于派生会话存储键的非空编号。",
-        executionId: "用于区分快照的非空执行编号。",
-      },
-      "根据身份与两级编号派生可移植的存储路径。不会创建实际目录。",
-    ),
-    identity: "规范化后的隔离键和版本。",
-    sessionId: "用于派生会话路径的原始逻辑编号。",
-    executionId: "用于派生快照路径的原始执行编号。",
-    root: [
-      "str",
-      "隔离根键。sandboxes/ 后接身份键与版本组成的 JSON 数组的 SHA-256 摘要。",
-    ],
-    shared: ["str", "根键下的 shared 前缀，适合显式共享给同一身份的多个会话。"],
-    session: [
-      "str",
-      "根键下的 sessions/ 与逻辑会话编号摘要。相同身份与逻辑编号会得到相同的前缀。",
-    ],
-    workspace: ["str", "会话键下的 workspace 前缀。需由应用将它映射到持久卷。"],
-    snapshots: [
-      "str",
-      "会话键下的 snapshots/ 与执行编号摘要，可按轮次保存独立快照。",
-    ],
+    key: "非空白 Unicode 字符串，按原始拼写区分隔离范围。Python 省略时生成随机键。",
+    version: "正整数，默认 1，最大 2⁵³ − 1。不同版本不能复用彼此的空闲实例。",
   },
   SessionScope: {
     limits:
       "宿主设置的资源上限。streams 回调按输出预算检查两路文本，文件正文另计。",
-    identity: "包含版本的已解析身份，决定存储与云实例的隔离范围。",
+    identity: "包含隔离键与版本的身份，用于宿主鉴权和云端实例复用。",
     sessionId: "逻辑会话分组编号。两个独立句柄可以共享此值。",
     executionId: "当前轮次编号，命令回调可据此关联任务与快照。",
     permissions:
       "管理员、Sandbox 和会话限制合并后的实际策略。授权还受卷能力限制。",
     sandboxId: "当前活动句柄的唯一编号，用于关联观测事件和查询状态。",
     env: "只读变量表。宿主服务读取会话默认值，命令回调会看到本次脚本的覆盖值。",
-    storage: [
-      "SandboxStorage",
-      "按当前身份和编号派生的根键、共享键、会话、工作区和快照路径。",
-    ],
   },
   RuntimeKind: {
     bash: "非交互式 Bash 脚本。两个 SDK 默认启用。",
@@ -1066,7 +1033,7 @@ const backendSpec = {
   ],
   "open.scope": [
     "SessionScope",
-    "该句柄绑定的身份、会话、存储键、权限和默认环境。",
+    "该句柄绑定的身份、会话与执行编号、权限和默认环境。",
   ],
   "open.signal": "打开期间的取消信号。实现方应清理尚未交付的资源。",
   close: [
@@ -1623,7 +1590,7 @@ Object.assign(common, {
 });
 const tsNotes = {
   SandboxIdentity: {
-    key: "必填的非空白 Unicode 字符串。拼写会原样参与散列，稳定键可复用存储命名空间。",
+    key: "必填的非空白 Unicode 字符串。按原始拼写区分隔离范围。",
   },
   SandboxResult: {
     stderr: "本次执行的标准错误文本。无错误输出时为空字符串。",

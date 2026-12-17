@@ -112,9 +112,9 @@ For optional [OpenDAL storage](https://bestlyg.github.io/best-sandbox/volumes/op
 
 ## Isolation keys and session IDs
 
-The 0.6.0 API accepts an optional host-defined isolation key. Omit it to create a random key per Sandbox. For repeatable storage paths, use `Sandbox.create(identity="build")` in Python or `Sandbox.create({ identity: "build" })` in TypeScript. Supply `SandboxIdentity(key="build", version=2)` or `{ key: "build", version: 2 }` to rotate the namespace. Choose the key in trusted application code and check access before mounting data.
+The host chooses an optional [isolation key](https://bestlyg.github.io/best-sandbox/concepts/identity). Each Sandbox gets a random key by default. Use `Sandbox.create(identity="build")` in Python or `Sandbox.create({ identity: "build" })` in TypeScript for a stable key. When idle retention is enabled, E2B and Cube reuse a VM only within the same backend and matching identity key and version.
 
-Pass `session_id` or `sessionId` to `spawn` to group related runs. Each handle still gets its own default workspace and `sandboxId`. The execution ID selects a snapshot path. Applications supply their own persistence. See [storage keys](https://bestlyg.github.io/best-sandbox/concepts/storage) for the namespace and session layout. To try the current source before publication, use the [workspace instructions](#development).
+Pass `session_id` or `sessionId` to `spawn` to group related runs. The execution ID distinguishes runs within that group. Each handle has its own default workspace. To keep files across sessions, mount the same authorized volume at `/workspace` or [restore a snapshot](https://bestlyg.github.io/best-sandbox/concepts/archive). To try the current source before publication, use the [workspace instructions](#development).
 
 ## TypeScript and JavaScript execution
 
