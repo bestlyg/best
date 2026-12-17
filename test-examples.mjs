@@ -10,6 +10,7 @@ const expected = {
   "dsh-ts": "DSH 42",
   "dsh-python-ts": "DSH → Python 42",
   environment: "once\n42\nonce\nsession",
+  "freehand-py": "42\n[exit 0]",
   javascript: "30",
   "langchain-middleware": "LangChain middleware 42",
   "langchain-tools": "LangChain 42",

@@ -594,7 +594,7 @@ const common = {
       {
         data: [
           "dict",
-          "解析后的根配置，接受 backend、runtimes、env、permissions 和 default_permissions。",
+          "解析后的根配置，接受 backend、mounts、runtimes、env、limits、workspace_mode、workspace_commit、permissions 和 default_permissions。",
         ],
         requirements: [
           "dict | None",
@@ -605,6 +605,8 @@ const common = {
     ),
     backend: ["dict", "保存后端原始配置表。创建 Sandbox 时据此选择后端。"],
     ...group("constructor.data", {
+      mounts:
+        "按名称声明宿主目录。type 为 directory，path 为已存在的绝对路径，mode 默认 sync，writable 默认 false。仅允许第一层配置，目标名不得与程序传入的卷重复。",
       backend:
         "后端配置表。type 选择后端，具体参数放在同名子表中。默认 local，按宿主平台选择。",
       env: "宿主提供的基础变量。create、spawn 和单次执行可以按名称覆盖。",
@@ -908,6 +910,10 @@ Object.assign(common, {
   },
   DirectoryVolume: {
     ...volume,
+    mode: [
+      'Literal["sync", "bind"]',
+      "目录投影模式。sync 准备同步副本，bind 将整个宿主目录交给本地 Linux 或 Docker。",
+    ],
     root: [
       "Path",
       "解析后的宿主根目录。调用方需保证执行期间该目录内的条目不会被外部进程替换。",
@@ -916,7 +922,11 @@ Object.assign(common, {
       "DirectoryVolume",
       {
         root: "已存在的私有宿主目录。不能使用文件系统根目录，卷内路径不能经过符号链接。",
-        opts,
+        opts: "capabilities 默认只读，mode 默认 sync。本地 Linux 和 Docker 可显式选择 bind。",
+        mode: "sync 为默认值。bind 直接挂载整个目录，写入立即改变源文件，不能逐文件过滤。",
+        "opts.mode":
+          "sync 为默认值。bind 直接挂载整个目录，写入立即改变源文件，不能逐文件过滤。",
+        "opts.capabilities": capabilities,
         capabilities,
       },
       "将一个宿主目录映射成卷。默认只读。",
@@ -1152,6 +1162,9 @@ Object.assign(common, {
     ...ctor("ResourceLimits", limitFields, "创建并检查不可变的资源限制。"),
   },
   RunnerFrame: {
+    binds:
+      "仅本地 Linux 和 Docker 可用。键为不含斜杠的挂载名，值为受信目录的绝对路径。对应 trees 项为空，不参与回写。",
+    "binds.[key]": "已授权的宿主目录绝对路径。禁止转发给远端 Runner。",
     limits: "当前沙箱的资源上限，由执行端实施。",
     argv: runOptions.argv,
     cwd: runOptions.cwd,
@@ -1303,12 +1316,21 @@ Object.assign(common, {
   },
   DockerSandboxBackend: {
     ...backendSpec,
+    lifecycle: [
+      'Literal["execution", "session"]',
+      "execution 每次启动临时容器。session 仅在当前会话内复用干净的容器。",
+    ],
     volumeMode: stagedMode,
     image,
     ...ctor(
       "DockerSandboxBackend",
       {
         image,
+        lifecycle:
+          "默认 execution。session 在同一会话的连续成功调用间复用容器，关闭时回收。",
+        options: "容器生命周期设置。默认每次执行创建临时容器。",
+        "options.lifecycle":
+          "默认 execution。session 在同一会话的连续成功调用间复用容器，关闭时回收。",
       },
       "用本机已有镜像离线运行。",
     ),

@@ -1,4 +1,4 @@
-//! One process per invocation. Stdout is reserved for the SDK's JSON line protocol.
+//! One process per invocation or per explicitly retained Docker session. Stdout is reserved for the SDK's JSON line protocol.
 use anyhow::{ensure, Context, Result};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -16,6 +16,7 @@ use std::{
 
 #[cfg(unix)]
 mod bridge;
+mod docker_session;
 #[cfg(unix)]
 mod fuse;
 mod fuse_ops;
@@ -67,6 +68,8 @@ struct Frame {
     #[serde(default)]
     env: BTreeMap<String, String>,
     trees: BTreeMap<String, Tree>,
+    #[serde(default)]
+    binds: BTreeMap<String, PathBuf>,
     writable: BTreeSet<String>,
     live: BTreeSet<String>,
     #[serde(default)]
@@ -151,7 +154,10 @@ impl Frame {
             let (mount, rel) = path.split_once('/').unwrap_or((path, ""));
             let files = self.trees.get(mount).context("Unknown working directory")?;
             ensure!(
-                rel.is_empty() || self.live.contains(mount) || matches!(files.get(rel), Some(None)),
+                rel.is_empty()
+                    || self.live.contains(mount)
+                    || self.binds.contains_key(mount)
+                    || matches!(files.get(rel), Some(None)),
                 "Expected directory"
             );
         }
@@ -171,7 +177,9 @@ impl Frame {
             let (mount, rel) = path.split_once('/').context("Missing filename")?;
             let files = self.trees.get(mount).context("Unknown entry mount")?;
             ensure!(
-                self.live.contains(mount) || matches!(files.get(rel), Some(Some(_))),
+                self.live.contains(mount)
+                    || self.binds.contains_key(mount)
+                    || matches!(files.get(rel), Some(Some(_))),
                 "Missing entry file"
             );
             let ext = rel.rsplit_once('.').context("Missing extension")?.1;
@@ -201,6 +209,57 @@ impl Frame {
                 .all(|name| self.trees.contains_key(name)),
             "Unknown mount"
         );
+        for (name, source) in &self.binds {
+            ensure!(
+                matches!(self.backend.as_str(), "linux" | "docker")
+                    && name != "workspace"
+                    && !self.live.contains(name)
+                    && self.trees.get(name).is_some_and(Tree::is_empty)
+                    && source.is_absolute()
+                    && source.parent().is_some()
+                    && source.is_dir()
+                    && source.canonicalize()? == *source,
+                "Invalid local bind directory"
+            );
+            ensure!(
+                !self
+                    .deny_write
+                    .iter()
+                    .any(|p| p.starts_with(&format!("/{name}/"))
+                        || (p == &format!("/{name}") && self.writable.contains(name))),
+                "bind cannot filter paths"
+            );
+            for (other, path) in &self.binds {
+                ensure!(
+                    other == name || !path.starts_with(source),
+                    "Overlapping bind directories"
+                );
+            }
+            // Do not follow guest-controlled links when validating an entry on the host.
+            for (path, directory) in [(&self.cwd, true), (&self.entry, false)] {
+                if let Some(rel) = path
+                    .as_ref()
+                    .and_then(|p| p.strip_prefix(&format!("/{name}/")))
+                {
+                    let mut file = source.clone();
+                    for part in rel.split('/') {
+                        file.push(part);
+                        ensure!(
+                            !file.symlink_metadata()?.is_symlink(),
+                            "Symlink in bind entry"
+                        );
+                    }
+                    ensure!(
+                        if directory {
+                            file.is_dir()
+                        } else {
+                            file.is_file()
+                        },
+                        "Invalid bind entry"
+                    );
+                }
+            }
+        }
         for path in &self.deny_write {
             tree::relative(path.strip_prefix('/').context("Expected absolute path")?)?;
         }
@@ -210,7 +269,7 @@ impl Frame {
         if self.backend == "docker" {
             ensure!(
                 self.live.is_empty() && self.commands.is_empty(),
-                "Docker only supports staged files"
+                "Docker does not support live callbacks"
             );
             let image = self.image.as_deref().context("Missing image")?;
             ensure!(
@@ -289,47 +348,64 @@ impl Frame {
     }
 }
 
-fn execute(frame: Frame, stop: Arc<AtomicBool>) -> Result<Value> {
+fn execute(
+    frame: Frame,
+    stop: Arc<AtomicBool>,
+    mut session: Option<&mut docker_session::Session>,
+) -> Result<Value> {
     frame.validate()?;
-    ensure!(
-        limits::VOLUME_POLICY
-            .set(frame.limits.volume_policy(frame.live.len()))
-            .is_ok(),
-        "Duplicate volume policy"
-    );
+    if session.is_none() {
+        ensure!(
+            limits::VOLUME_POLICY
+                .set(frame.limits.volume_policy(frame.live.len()))
+                .is_ok(),
+            "Duplicate volume policy"
+        );
+    }
     if frame.purge_cache {
         return workspace::purge(frame.workspace_cache.as_deref().context("No cache id")?);
     }
     let deadline = Instant::now()
         + Duration::from_secs_f64(frame.timeout)
         + Duration::from_secs(frame.limits.transfer_seconds.unwrap_or(120));
-    let mut temp = tempfile::Builder::new();
-    temp.prefix("bs-");
-    let dir = if cfg!(target_os = "macos") && frame.backend == "docker" {
-        temp.tempdir_in(env::var_os("HOME").context("Missing HOME")?)?
-    } else if cfg!(unix) {
-        temp.tempdir_in("/tmp")?
+    let mut temporary_dir = None;
+    let (root, reused) = if let Some(state) = session.as_deref_mut() {
+        state.prepare(&frame)?
     } else {
-        temp.tempdir()?
+        (
+            temporary_dir
+                .insert(temporary(&frame)?)
+                .path()
+                .canonicalize()?,
+            false,
+        )
     };
-    let root = dir.path().canonicalize()?;
+    ensure!(
+        !frame.binds.values().any(|p| root.starts_with(p)),
+        "bind would expose Runner files"
+    );
     #[cfg(windows)]
     if frame.native_windows() {
         let result = windows::execute(&frame, &root, deadline, &stop);
         if frame.backend == "projfs" {
             // Hydrated contents are cached on NTFS. Do not report success
             // if the private view could not be removed after stopping ProjFS.
-            dir.close()
+            temporary_dir
+                .unwrap()
+                .close()
                 .context("Cannot clean up the ProjFS execution directory")?;
         }
         return result;
     }
     let view = root.join("view");
-    fs::create_dir(&view)?;
-    fs::create_dir(root.join("tmp"))?;
+    fs::create_dir_all(&view)?;
+    fs::create_dir_all(root.join("tmp"))?;
     for name in frame.trees.keys() {
+        if reused || frame.binds.contains_key(name) {
+            continue;
+        }
         let dest = view.join(name);
-        fs::create_dir(&dest)?;
+        fs::create_dir_all(&dest)?;
         if !frame.live.contains(name) {
             frame.stage(name, &dest)?;
         }
@@ -370,7 +446,11 @@ fn execute(frame: Frame, stop: Arc<AtomicBool>) -> Result<Value> {
         code.rewind()?;
         code.into()
     };
-    let mut launch = launch::prepare(&frame, &root)?;
+    let id = session
+        .as_deref_mut()
+        .map(|state| state.start(&frame, &root))
+        .transpose()?;
+    let mut launch = launch::prepare(&frame, &root, id)?;
     #[cfg(unix)]
     limits::apply(&mut launch.command, &frame);
     ensure!(!stop.load(Ordering::Relaxed), "Cancelled");
@@ -381,6 +461,9 @@ fn execute(frame: Frame, stop: Arc<AtomicBool>) -> Result<Value> {
         frame.start_script()?,
         &stop,
     )?;
+    if let Some(state) = session.as_deref_mut() {
+        state.after_command(&output)?;
+    }
     frame.phase("collect")?;
     #[cfg(unix)]
     for mount in mounts.iter_mut().rev() {
@@ -390,7 +473,23 @@ fn execute(frame: Frame, stop: Arc<AtomicBool>) -> Result<Value> {
     for mount in dav_mounts.iter_mut().rev() {
         mount.close()?;
     }
-    frame.finish(&view, output)
+    let result = frame.finish(&view, output)?;
+    if let Some(state) = session {
+        state.record(&result)?;
+    }
+    Ok(result)
+}
+
+fn temporary(frame: &Frame) -> Result<tempfile::TempDir> {
+    let mut temp = tempfile::Builder::new();
+    temp.prefix("bs-");
+    Ok(if cfg!(target_os = "macos") && frame.backend == "docker" {
+        temp.tempdir_in(env::var_os("HOME").context("Missing HOME")?)?
+    } else if cfg!(unix) {
+        temp.tempdir_in("/tmp")?
+    } else {
+        temp.tempdir()?
+    })
 }
 
 fn check_wsl2(release: &str, backend: &str) -> Result<()> {
@@ -418,8 +517,15 @@ fn main() -> Result<()> {
     for sig in [libc::SIGTERM, libc::SIGINT, libc::SIGHUP] {
         signal_hook::flag::register(sig, stop.clone())?;
     }
+    if env::args().nth(1).as_deref() == Some("--docker-session") {
+        return docker_session::serve(stop);
+    }
     let wsl = env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--wsl2"));
     let frame: Frame = serde_json::from_value(line(io::stdin().lock(), 64 * 1024 * 1024)?)?;
+    ensure!(
+        frame.binds.is_empty() || env::args().nth(1).as_deref() == Some("--local-bind"),
+        "Local bind transport required"
+    );
     if wsl {
         check_wsl2(
             &fs::read_to_string("/proc/sys/kernel/osrelease").context("WSL2 kernel required")?,
@@ -429,7 +535,7 @@ fn main() -> Result<()> {
     if wsl || frame.native_windows() || frame.webdav {
         ipc::watch(stop.clone());
     }
-    let output = execute(frame, stop)?;
+    let output = execute(frame, stop, None)?;
     send(&json!({"result":output}))
 }
 
@@ -444,6 +550,42 @@ mod tests {
             "trees":{"workspace":{}},"live":[],"writable":["workspace"],"denyWrite":[]
         }))
         .unwrap()
+    }
+
+    #[test]
+    fn bind_checks_whole_directory_authority_and_entry_paths() {
+        let temp = tempfile::tempdir().unwrap();
+        let source = temp.path().canonicalize().unwrap();
+        fs::write(source.join("main.sh"), "true").unwrap();
+        let mut f = frame("bash");
+        f.trees.insert("project".into(), Tree::new());
+        f.binds.insert("project".into(), source.clone());
+        f.entry = Some("/project/main.sh".into());
+        f.validate().unwrap();
+        f.deny_write.push("/project/private".into());
+        assert!(f.validate().is_err());
+        f.deny_write.clear();
+        f.live.insert("project".into());
+        assert!(f.validate().is_err());
+        f.live.clear();
+        f.binds.insert("workspace".into(), source.clone());
+        assert!(f.validate().is_err());
+        f.binds.remove("workspace");
+        f.trees
+            .get_mut("project")
+            .unwrap()
+            .insert("shadow".into(), None);
+        assert!(f.validate().is_err());
+        f.trees.get_mut("project").unwrap().clear();
+        f.cwd = Some("/project/main.sh".into());
+        assert!(f.validate().is_err());
+        #[cfg(unix)]
+        {
+            f.cwd = None;
+            std::os::unix::fs::symlink("main.sh", source.join("linked.sh")).unwrap();
+            f.entry = Some("/project/linked.sh".into());
+            assert!(f.validate().is_err());
+        }
     }
 
     #[test]

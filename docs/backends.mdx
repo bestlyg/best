@@ -23,7 +23,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 | [WSL2](./backend/wsl) | Windows 应用可使用 Linux 工具、路径和命令回调 | 要维护发行版及 Linux Runner，首次启动有额外等待 |
 | [ProjFS](./backend/projfs) | Windows 原生解释器可按需读取只读输入，无需第三方驱动 | 需要系统可选组件和 NTFS。不能实时写入服务卷或调用宿主命令 |
 | [WinFsp](./backend/winfsp) | Windows 原生进程可实时读写已授权的服务卷 | 实时模式需安装驱动。已提交的写入可能在脚本失败后保留，不支持命令回调 |
-| [Docker](./backend/docker) | 在镜像中固定解释器和依赖，每条脚本从新容器启动 | 每次都需启动容器并准备同步卷，不支持按需挂载和命令回调 |
+| [Docker](./backend/docker) | 固定解释器和依赖，可在会话中复用容器并直接挂载宿主目录 | 服务卷须同步，不支持命令回调。复用时临时文件可被后续脚本读取 |
 
 </div>
 
@@ -61,7 +61,7 @@ Windows 后端仍处于实验阶段。需要原生程序时，先看只读投影
 
 ## 服务卷与命令回调 {#capabilities}
 
-下面的[挂载模式](./volumes/modes)适用于服务卷。`DirectoryVolume` 使用同步视图，`/workspace` 单独选择[同步或增量传输](./concepts/workspace#传输与提交)。脚本侧 [Command](./plugins/command) 需要双向通道，宿主侧 [Service](./plugins/service) 可独立使用。
+下面的[挂载模式](./volumes/modes)适用于服务卷。`DirectoryVolume` 默认同步，本地 Linux 与 Docker 可选 [bind](./volumes/bind)，`/workspace` 单独选择[同步或增量传输](./concepts/workspace#传输与提交)。脚本侧 [Command](./plugins/command) 需要双向通道，宿主侧 [Service](./plugins/service) 可独立使用。
 
 要判断脚本写入后宿主何时能看到结果，可以直接查[各后端的实时写入与同步回写](./volumes/writes#backends)。
 
@@ -98,7 +98,7 @@ Windows 后端仍处于实验阶段。需要原生程序时，先看只读投影
 | WSL2 | Windows SDK 通过 `wsl.exe` 调用发行版内的 Linux Runner，文件操作经标准输入输出回传 |
 | ProjFS | Windows Runner 在临时 NTFS 目录按需提供只读文件，退出后停止投影 |
 | WinFsp | Windows Runner 用 AppContainer 执行程序，按需将实时卷挂到临时目录 |
-| Docker | 本机 Runner 将同步视图挂入临时容器，容器退出后移除 |
+| Docker | 默认逐次创建容器。可显式选择[会话复用](./backend/docker#session)，仅在同一执行句柄内生效 |
 | MicroVM | 通过 SSH 把请求传给来宾 Runner |
 | E2B、Cube | 通过云端执行通道把请求传给来宾 Runner |
 | AgentENV | CLI 把请求暂存为文件并上传，正常退出时清理来宾临时文件，宿主清理本地副本 |

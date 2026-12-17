@@ -1,0 +1,91 @@
+import { Tabs, Tab } from "@rspress/core/theme"
+
+# Bind 原生目录挂载
+
+仓库有几十万个文件，脚本只想看一个清单。可以在 [DirectoryVolume](./directory) 上设置 `mode="bind"`，由本机的 Bubblewrap 或 Docker 直接挂载源目录。SDK 不列举整棵目录树，不把文件编码到执行请求中，也不在结束后扫描变化。
+
+默认仍是 `sync`。如果脚本需要逐文件授权、冲突检查或等成功后才发布结果，请用[同步副本](./sync)。
+
+## 只读项目与持久缓存
+
+假设宿主已有两个互不包含的私有目录。将项目放在 `project`，在同级建立 `cache`。确认 Docker 能看到两个目录并已安装示例镜像。两端都运行 Bash，写入的缓存可供同一个授权范围内的后续会话使用。
+
+<Tabs>
+
+<Tab label="Python">
+
+```python
+from best_sandbox import DirectoryVolume, DockerSandboxBackend, Sandbox, VolumeCapabilities
+
+box = Sandbox.create(
+    backend=DockerSandboxBackend("python:3.12-slim", lifecycle="session"),
+    mounts={
+        "/project": DirectoryVolume("project", mode="bind"),
+        "/cache": DirectoryVolume("cache", mode="bind",
+                                  capabilities=VolumeCapabilities.read_write()),
+    },
+    env={"XDG_CACHE_HOME": "/cache"},
+)
+try:
+    async with box.spawn() as s:
+        result = await s.bash("ls -A /project > /cache/list", cwd="/project")
+        if result.exit_code:
+            raise RuntimeError(result.stderr)
+    async with box.spawn() as s:
+        print((await s.bash("head /cache/list")).stdout)
+finally:
+    await box.close()
+```
+
+</Tab>
+
+<Tab label="TypeScript">
+
+```ts
+import { DirectoryVolume, DockerSandboxBackend, Sandbox, VolumeCapabilities } from "best-sandbox"
+
+const box = Sandbox.create({
+  backend: new DockerSandboxBackend("python:3.12-slim", { lifecycle: "session" }),
+  mounts: {
+    "/project": new DirectoryVolume("project", { mode: "bind" }),
+    "/cache": new DirectoryVolume("cache", { mode: "bind", capabilities: VolumeCapabilities.readWrite() }),
+  },
+  env: { XDG_CACHE_HOME: "/cache" },
+})
+try {
+  {
+    await using s = await box.spawn()
+    const result = await s.bash("ls -A /project > /cache/list", { cwd: "/project" })
+    if (result.exitCode) throw Error(result.stderr)
+  }
+  await using next = await box.spawn()
+  console.log((await next.bash("head /cache/list")).stdout)
+} finally {
+  await box.close()
+}
+```
+
+</Tab>
+
+</Tabs>
+
+Python 片段放在异步函数中。配置文件写法见 [mounts.*](../toml/mounts)。使用本地 Linux 时，将执行后端改成 [LinuxSandboxBackend](../backend/linux) 即可。
+
+## 文件能保留多久
+
+| 路径 | 谁负责保存 | 何时可以看到修改 |
+|---|---|---|
+| `/project` | 宿主的原始目录 | 示例只读。整卷授权读写后直接修改原文件 |
+| `/workspace` | SDK 的私有工作区 | 默认在脚本成功退出后提交给当前会话 |
+| `/cache` | 应用指定的独立目录 | 写入立即生效。只有再次挂载同一目录的会话可复用 |
+| `/tmp` | Docker 容器的临时文件系统 | 容器回收后清空。会话内也可能[重建容器](../backend/docker#session) |
+
+`/cache` 是示例选择的普通目录卷。应用负责按身份、授权版本和依赖版本划分目录，限制磁盘用量，清理过期数据。不要把不同用户的可写缓存混用，也不要在宿主直接执行缓存中的文件。这里的持久化文件和 [SDK 内存预算](./budgets) 分开管理。
+
+## 授权前核对
+
+- 只支持本地 Linux 和本机 Docker。macOS 的 Docker 运行环境需要先共享源路径。不能把宿主路径传给 WSL2、云端虚拟机或实例管理器。
+- 授权涵盖整个目录，包含隐藏文件和可访问的套接字。不要选择含有嵌套挂载的目录。Docker 直挂要求支持 `bind-recursive=disabled`，以排除子挂载。准备独立目录，排除密钥、Docker socket、个人主目录和不需要的 Git 配置。宿主 VFS 的逐项校验不覆盖脚本的原生系统调用。
+- 默认整卷只读。开放修改要授予完整读写能力。整卷 `deny_write` 可以收紧为只读。拒绝读取、子路径规则、部分能力、重叠目录、直接挂载 `/workspace` 和可写直挂配合 `manual` 都会报错。
+- `echo change > /cache/x; exit 7` 会留下文件，即使工作区仍使用默认提交策略。超时和取消同样无法撤销直挂写入。若要审核成果，先写工作区。
+- 同步的 4,096 项和 32 MiB 限额不适用于直挂目录。脚本时间、输出、进程资源和宿主文件系统权限仍然有效。扫描整个目录仍会产生真实磁盘 I/O。

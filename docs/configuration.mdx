@@ -2,7 +2,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 # 配置与权限
 
-查具体键名、默认值和可选范围，请打开 [TOML 字段参考](./toml)。也可以直接查看[后端参数](./toml/backend)、[权限模板](./toml/permissions)或[管理员文件](./toml/requirements)。
+查具体键名、默认值和可选范围，请打开 [TOML 字段参考](./toml)。也可以直接查看[目录挂载](./toml/mounts)、[后端参数](./toml/backend)、[权限模板](./toml/permissions)或[管理员文件](./toml/requirements)。
 
 应用可以直接传对象或显式指定 TOML 文件。配置只从宿主选择的路径读取。管理员上限通过独立的 `requirements` 传入。脚本对工作区的写权限不会改变部署设置。
 
@@ -133,7 +133,7 @@ const box = await config.create()
 
 默认模板来自最后一次设置的 `default_permissions`。需要按任务明确选择时，可调用 `config.create(profile="reports")` 或 `await config.create({ profile: "reports" })`。用完后关闭 `box`，参见 [Sandbox](./concepts/sandbox)。
 
-1. 只有第一个文件可以选择后端和 `runtimes`。后续文件递归覆盖表，数组整体替换。
+1. 只有第一个文件可以设置后端、`runtimes`、`limits`、工作区策略和 [mounts](./toml/mounts)。后续文件递归覆盖表，数组整体替换。
 2. `extends` 按父模板再子模板的顺序合并配置。循环继承和不存在的模板都会报错。模板继承用于复用配置，管理员强制策略始终放在独立文件。
 3. 选中的模板与管理员上限求交集。读取拒绝也阻止写入。路径必须是已挂载的顶层目录或其子路径，按路径分段匹配。
 4. `spawn` 可以增加拒绝规则，无法取消原有限制。卷本身的能力同样构成上限。
@@ -146,7 +146,7 @@ const box = await config.create()
 | 现象 | 检查顺序 |
 |---|---|
 | 找不到模板 | 检查拼写、`extends` 链以及合并后的 `default_permissions` |
-| 后续文件无法加载 | 确认没有重复声明 `runtimes`、`[backend]` 或其子表，再用 Schema 检查未知字段 |
+| 后续文件无法加载 | 确认没有重复声明 `[mounts]`、`runtimes`、`[backend]` 或其子表，再用 Schema 检查未知字段 |
 | 拒绝规则变少 | 检查子模板是否替换了整个数组，将强制限制移到 `requirements.toml` |
 | 读写结果和模板不同 | 对照[权限交集](./concepts/permissions)、[挂载](./volumes/vfs#bindings)和[卷能力](./volumes/capabilities)，逐层确认路径和操作 |
 

@@ -1,4 +1,5 @@
-import { constants, realpathSync, promises as fs } from "node:fs";
+import { checkOptions } from "./options.mjs";
+import { constants, realpathSync, statSync, promises as fs } from "node:fs";
 import { join, resolve, dirname } from "node:path";
 import { randomUUID } from "node:crypto";
 import {
@@ -17,10 +18,19 @@ import {
 export class DirectoryVolume extends Volume {
   readonly root: string;
   private writing = Promise.resolve();
-  constructor(root: string, opts: VolumeOptions = {}) {
+  readonly mode: "sync" | "bind";
+  constructor(
+    root: string,
+    opts: VolumeOptions & { mode?: "sync" | "bind" } = {},
+  ) {
     super();
+    checkOptions(opts, ["mode", "capabilities"]);
+    this.mode = opts.mode === undefined ? "sync" : opts.mode;
+    if (!["sync", "bind"].includes(this.mode))
+      throw Error("Unknown directory mode");
     this.root = realpathSync.native(resolve(root));
-    if (dirname(this.root) === this.root) throw Error("Root mount denied");
+    if (!statSync(this.root).isDirectory() || dirname(this.root) === this.root)
+      throw Error("Root mount denied");
     this.capabilities = opts.capabilities ?? this.capabilities;
   }
   private async path(path: string) {

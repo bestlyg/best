@@ -277,7 +277,11 @@ class DirectoryVolume(Volume):
         root: str | Path,
         *,
         capabilities: VolumeCapabilities = VolumeCapabilities(),
+        mode: Literal["sync", "bind"] = "sync",
     ):
+        if mode not in ("sync", "bind"):
+            raise ValueError("Unknown directory mode")
+        self.mode = mode
         self.root = Path(root).resolve(strict=True)
         if not self.root.is_dir() or self.root.parent == self.root:
             raise ValueError("Expected a non-root directory")

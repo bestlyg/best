@@ -49,7 +49,12 @@ import {
   VolumeCapabilities,
 } from "./volumes.mjs";
 import { DirectoryVolume } from "./directory.mjs";
-import { localBackend } from "./backends.mjs";
+import { sep } from "node:path";
+import {
+  DockerSandboxBackend,
+  LinuxSandboxBackend,
+  localBackend,
+} from "./backends.mjs";
 import { type SandboxPolicy, SandboxPermissions } from "./policy.mjs";
 
 const sharedOptions = [
@@ -282,10 +287,61 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
         new MemoryVolume({}, { capabilities: VolumeCapabilities.readWrite() }),
       );
     this.volumes = this.vfs.bind(() => this.ensure());
+    this.directoryBinds();
     if (scope.permissions.network !== "deny" && !backend.supportsNetwork)
       throw Error("Backend only supports offline execution");
     if (handlers.size && backend.supportsCommands === false)
       throw Error("Host commands unavailable");
+  }
+  private directoryBinds() {
+    const permissions = this.scope.permissions;
+    const binds: Record<string, string> = Object.create(null);
+    for (const [target, v] of Object.entries(this.volumes)) {
+      if (!(v instanceof DirectoryVolume) || v.mode !== "bind") continue;
+      if (
+        this.backend.constructor !== LinuxSandboxBackend &&
+        this.backend.constructor !== DockerSandboxBackend
+      )
+        throw Error("bind requires a local Linux or Docker backend");
+      if (target === "/workspace")
+        throw Error("bind is unavailable for /workspace");
+      const c = v.capabilities;
+      if (
+        v.constructor !== DirectoryVolume ||
+        !c.read ||
+        !c.listDir ||
+        (c.writable &&
+          !(c.write && c.create && c.delete && c.rename && c.mkdir && c.rmdir))
+      )
+        throw Error(
+          "bind requires a complete read-only or read-write directory",
+        );
+      if (
+        permissions.denies(target) ||
+        [...permissions.denyRead, ...permissions.denyWrite].some((path) =>
+          path.startsWith(target + "/"),
+        )
+      )
+        throw Error("bind cannot filter paths inside a directory");
+      if (
+        c.writable &&
+        !permissions.denies(target, true) &&
+        this.workspaceCommit === "manual"
+      )
+        throw Error("Writable bind cannot use manual commit");
+      for (const [other, source] of Object.entries(this.volumes)) {
+        if (
+          other !== target &&
+          source instanceof DirectoryVolume &&
+          (v.root === source.root ||
+            v.root.startsWith(source.root + sep) ||
+            source.root.startsWith(v.root + sep))
+        )
+          throw Error("Overlapping bind directories");
+      }
+      binds[target.slice(1)] = v.root;
+    }
+    return binds;
   }
   private get eventBase() {
     return { sandboxId: this.sandboxId, backend: this.backend.name };
@@ -586,6 +642,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
       writable: string[] = [];
     this.http.clear();
     this.live.clear();
+    const binds = this.directoryBinds();
     const readOnlyLive =
       this.backend.volumeMode === "webdav" ||
       this.backend.volumeMode === "projfs";
@@ -594,6 +651,10 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
       const name = root.slice(1);
       if (v.capabilities.writable && !this.scope.permissions.denies(root, true))
         writable.push(name);
+      if (Object.hasOwn(binds, name)) {
+        trees[name] = {};
+        continue;
+      }
       if (
         (this.backend.volumeMode === "fuse" ||
           (readOnlyLive &&
@@ -625,11 +686,13 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
       const cwd = args.cwd;
       if (this.live.has(parts(cwd)[0]))
         await budget.io(budget.directoryBytes, () => directories.get(cwd));
-      else await this.listDir(cwd);
+      else if (!Object.hasOwn(binds, parts(cwd)[0].slice(1)))
+        await this.listDir(cwd);
     }
     if (entry !== undefined) {
       const [root, rel] = parts(entry);
-      if (this.live.has(root)) {
+      if (Object.hasOwn(binds, root.slice(1))) this.vfs.resolve(entry, "read");
+      else if (this.live.has(root)) {
         const [volume, p] = this.vfs.resolve(entry, "read"),
           v = this.http.get(root) ?? volume;
         await budget.io(budget.fallback, async () => {
@@ -671,6 +734,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
             ]),
         ),
         trees,
+        ...(Object.keys(binds).length ? { binds } : {}),
         live: [...this.live].map((k) => k.slice(1)),
         writable,
         denyWrite: [

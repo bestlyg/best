@@ -7,11 +7,11 @@ pageClass: api-reference api-detail
 
 [TypeScript API](../typescript) · [卷与文件](../typescript#卷与文件) · [Python 的 `DirectoryVolume`](../python/directoryvolume)
 
-把已存在的私有宿主目录映射成[目录卷](../../volumes/directory)。拒绝文件系统根目录和不安全的子路径。脚本通过同步视图访问，宿主文件 API 直接访问目录。
+把已存在的私有宿主目录映射成[目录卷](../../volumes/directory)。拒绝文件系统根目录和不安全的子路径。脚本默认使用同步副本，本地 Linux 或 Docker 可显式选择 [bind](../../volumes/bind) 直接访问整个目录。宿主文件 API 直接访问目录。
 
 <!-- api:DirectoryVolume -->
 
-类 · `import { DirectoryVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/directory.mts#L17)
+类 · `import { DirectoryVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/directory.mts#L18)
 
 **方法索引**　[`constructor`](#directoryvolume-constructor) · [`iterDir`](#directoryvolume-iterdir) · [`stat`](#directoryvolume-stat) · [`readRange`](#directoryvolume-readrange) · [`listDir`](#directoryvolume-listdir) · [`read`](#directoryvolume-read) · [`commit`](#directoryvolume-commit) · [`mkdir`](#directoryvolume-mkdir) · [`rmdir`](#directoryvolume-rmdir) · [`unlink`](#directoryvolume-unlink) · [`rename`](#directoryvolume-rename)
 
@@ -21,6 +21,7 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="directoryvolume-capabilities" data-path="capabilities" href="#directoryvolume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>属性 · 来自 [Volume](./volume)</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
 | <a class="api-member" id="directoryvolume-root" data-path="root" href="#directoryvolume-root"><code>root</code></a><br><code class="api-type">string</code><br><small>只读 · 属性</small> | 解析后的宿主根目录。调用方需保证执行期间该目录内的条目不会被外部进程替换。 |
+| <a class="api-member" id="directoryvolume-mode" data-path="mode" href="#directoryvolume-mode"><code>mode</code></a><br><code class="api-type">"sync" &#124; "bind"</code><br><small>只读 · 属性</small> | 目录投影模式。sync 准备同步副本，bind 将整个宿主目录交给本地 Linux 或 Docker。 |
 
 ## `constructor`
 
@@ -28,7 +29,8 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="directoryvolume-constructor" data-path="constructor" href="#directoryvolume-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./directoryvolume">DirectoryVolume</a></code><br><small>构造</small> | 将一个宿主目录映射成卷。默认只读。 |
 | <a class="api-member" id="directoryvolume-constructor-root" data-path="constructor.root" href="#directoryvolume-constructor-root"><code>root</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 已存在的私有宿主目录。不能使用文件系统根目录，卷内路径不能经过符号链接。 |
-| <a class="api-member" id="directoryvolume-constructor-opts" data-path="constructor.opts" href="#directoryvolume-constructor-opts"><code>opts</code></a><br><code class="api-type"><a href="./volumeoptions">VolumeOptions</a></code><br><small>参数 · 可选 · 默认 `{}`</small> | 可通过 capabilities 指定允许的卷操作。省略时只允许读与列目录。 |
+| <a class="api-member" id="directoryvolume-constructor-opts" data-path="constructor.opts" href="#directoryvolume-constructor-opts"><code>opts</code></a><br><code class="api-type"><a href="./volumeoptions">VolumeOptions</a> &amp; { mode?: "sync" &#124; "bind"; }</code><br><small>参数 · 可选 · 默认 `{}`</small> | capabilities 默认只读，mode 默认 sync。本地 Linux 和 Docker 可显式选择 bind。 |
+| <a class="api-member" id="directoryvolume-constructor-opts-mode" data-path="constructor.opts.mode" href="#directoryvolume-constructor-opts-mode"><code>opts.<wbr>mode</code></a><br><code class="api-type">"sync" &#124; "bind"</code><br><small>字段 · 可选</small> | sync 为默认值。bind 直接挂载整个目录，写入立即改变源文件，不能逐文件过滤。 |
 
 ## `iterDir`
 
@@ -112,7 +114,13 @@ pageClass: api-reference api-detail
 /** Project a private host directory. Other processes must not replace its entries during execution. */
 export declare class DirectoryVolume extends Volume {
   readonly root: string;
-  constructor(root: string, opts?: VolumeOptions);
+  readonly mode: "sync" | "bind";
+  constructor(
+    root: string,
+    opts?: VolumeOptions & {
+      mode?: "sync" | "bind";
+    },
+  );
   listDir(path: string): Promise<VolumeEntry[]>;
   read(
     path: string,

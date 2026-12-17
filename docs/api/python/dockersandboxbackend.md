@@ -7,11 +7,11 @@ pageClass: api-reference api-detail
 
 [Python API](../python) · [执行后端](../python#执行后端) · [TypeScript 的 `DockerSandboxBackend`](../typescript/dockersandboxbackend)
 
-使用已预拉取的[本地镜像](../../backend/docker)。每次执行创建临时容器，只支持同步卷。镜像要提供所选的解释器，不能注册脚本命令回调。
+使用已预拉取的[本地镜像](../../backend/docker)。默认每次执行创建临时容器，可选择会话复用。服务卷同步传递，本地目录可用 [bind](../../volumes/bind)。镜像要提供所选的解释器，不能注册脚本命令回调。
 
 <!-- api:DockerSandboxBackend -->
 
-类 · `from best_sandbox import DockerSandboxBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L303)
+类 · `from best_sandbox import DockerSandboxBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L337)
 
 ## 成员与类型
 
@@ -21,6 +21,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="dockersandboxbackend-volume-mode" data-path="volume_mode" href="#dockersandboxbackend-volume-mode"><code>volume_mode</code></a><br><code class="api-type">Literal&#91;"sync"&#93;</code><br><small>属性 · 调用约定 · 来自 [backends._Local](./backends-local)</small> | 只使用同步视图，在脚本成功退出后校验并应用差异。 |
 | <a class="api-member" id="dockersandboxbackend-name" data-path="name" href="#dockersandboxbackend-name"><code>name</code></a><br><code class="api-type">str</code><br><small>属性 · 默认 `'docker'` · 调用约定</small> | 区分后端的名称，记录到每个生命周期事件的 backend 字段。 |
 | <a class="api-member" id="dockersandboxbackend-supports-commands" data-path="supports_commands" href="#dockersandboxbackend-supports-commands"><code>supports_commands</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `False` · 调用约定</small> | 是否可以把脚本中的命令转交宿主回调。为假时注册命令会导致会话创建失败。 |
+| <a class="api-member" id="dockersandboxbackend-lifecycle" data-path="lifecycle" href="#dockersandboxbackend-lifecycle"><code>lifecycle</code></a><br><code class="api-type">Literal&#91;"execution", "session"&#93;</code><br><small>属性 · 调用约定</small> | execution 每次启动临时容器。session 仅在当前会话内复用干净的容器。 |
 | <a class="api-member" id="dockersandboxbackend-image" data-path="image" href="#dockersandboxbackend-image"><code>image</code></a><br><code class="api-type">str</code><br><small>属性 · 调用约定</small> | 预先加载到本机的容器镜像引用。请确保镜像包含所需的执行环境。 |
 
 ## `__init__`
@@ -28,7 +29,8 @@ pageClass: api-reference api-detail
 | [`DockerSandboxBackend`](#dockersandboxbackend) · `__init__` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="dockersandboxbackend-init" data-path="__init__" href="#dockersandboxbackend-init"><code>&#95;&#95;init&#95;&#95;()</code></a><br><code class="api-type"><a href="./dockersandboxbackend">DockerSandboxBackend</a></code><br><small>构造</small> | 用本机已有镜像离线运行。 |
-| <a class="api-member" id="dockersandboxbackend-init-image" data-path="__init__.image" href="#dockersandboxbackend-init-image"><code>image</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 调用约定</small> | 预先加载到本机的容器镜像引用。请确保镜像包含所需的执行环境。 |
+| <a class="api-member" id="dockersandboxbackend-init-image" data-path="__init__.image" href="#dockersandboxbackend-init-image"><code>image</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 预先加载到本机的容器镜像引用。请确保镜像包含所需的执行环境。 |
+| <a class="api-member" id="dockersandboxbackend-init-lifecycle" data-path="__init__.lifecycle" href="#dockersandboxbackend-init-lifecycle"><code>lifecycle</code></a><br><code class="api-type">Literal&#91;'execution', 'session'&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `'execution'`</small> | 默认 execution。session 在同一会话的连续成功调用间复用容器，关闭时回收。 |
 
 ## `close`
 
@@ -51,7 +53,9 @@ class DockerSandboxBackend(_Local):
     name = 'docker'
     supports_commands = False
 
-    def __init__(self, image): ...
+    def __init__(
+        self, image: str, *, lifecycle: Literal["execution", "session"] = "execution"
+    ): ...
 ```
 
 <!-- /api -->

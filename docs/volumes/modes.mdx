@@ -12,7 +12,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 | 挂载目标或类型 | 脚本如何访问 |
 |---|---|
 | `/workspace` | 默认同步，可选[增量传输](../concepts/workspace#传输与提交) |
-| [DirectoryVolume](./directory) | 始终使用同步视图，宿主目录与脚本临时文件分开 |
+| [DirectoryVolume](./directory) | 默认同步。本地 Linux 和 Docker 可在卷上指定 [bind](./bind) 直接访问源目录 |
 | 其余卷，例如挂到 `/assets` 的 [HttpVolume](./http) | 按后端、挂载模式和卷能力选择同步或按需访问 |
 
 宿主直接调用 `s.read_file("/assets/today.csv")` 或 `s.readFile("/assets/today.csv")` 时，由 VFS 访问卷。此时无需启动 Runner，单次宿主读取成功也不能证明脚本已经按需挂载。
@@ -23,6 +23,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
   title="脚本读取文件时，何时准备正文？"
   steps={[
     ['位于 /workspace？', '是', '按工作区策略同步或增量传输', '否'],
+    ['目录卷指定 bind？', '是', '直接挂载整个宿主目录', '否'],
     ['目录卷或 sync 模式？', '是', '执行前准备同步副本', '否'],
     ['使用 FUSE？', '是', '按需回调宿主', '否'],
     ['可读、可列举且无写权限？', '否', '回到同步视图', '是'],
@@ -32,7 +33,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 例如同一份 [HTTP 卷](./http#按需读取与一致性)挂在 `/assets` 时可以按需拉取，换成同步模式就会在执行前准备可见文件。选择 FUSE 时还要核对平台对可写卷的支持。
 
-按需访问时，目录遍历和文件分块共享单次执行额度。配置缓存、并发和遍历上限见[缓存与 I/O 限制](./budgets)。
+通过 SDK 回调按需访问时，目录遍历和文件分块共享单次执行额度。原生目录的读写不经过回调。配置缓存、并发和遍历上限见[缓存与 I/O 限制](./budgets)。
 
 ## 按任务选择
 
@@ -43,6 +44,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 | 模式与平台 | 写入支持 | 优势 | 限制 |
 |---|---|---|---|
 | [同步](./sync) `sync` | **同步回写** | 无需挂载驱动，适合小目录或全量读取 | 预先复制全部可见输入。单卷最多 4,096 项、32 MiB 正文 |
+| [原生目录](./bind) `bind` | **只读或实时写入** | 本地大目录免预复制，无需 FUSE | 仅本地 Linux 和 Docker。按整个目录授权，写入无法撤销 |
 | [WebDAV](./webdav) `webdav` | **只读挂载**，可写卷自动同步回写 | macOS 自带客户端，按需读取，免装驱动 | 需要回环监听和系统挂载权限，客户端可能预读 |
 | [Linux FUSE](./fuse) `fuse` | **实时写入** | Linux、WSL2 和支持回调的 Linux 来宾可按需读写 | 需要 FUSE 设备和运行库，频繁小读会增加往返 |
 | [macFUSE](../backend/macos#可选的-macfuse) `fuse` | **只读挂载**，拒绝可写卷 | 已安装 macFUSE 的 Mac 可按需读取 | 需要 macFUSE 5。写入时须改选 `sync` 或 `webdav` |
@@ -51,7 +53,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 </div>
 
-macOS 默认使用 WebDAV，Linux 和 Windows 默认的 WSL2 后端使用 FUSE。Docker 和 AgentENV 只支持同步模式。要核对具体文件卷的写入操作或验证失败后的结果，见[写入对照与示例](./writes)。
+macOS 默认使用 WebDAV，Linux 和 Windows 默认的 WSL2 后端使用 FUSE。Docker 和 AgentENV 对服务卷只支持同步模式。Docker 可另外直挂本地目录。要核对具体文件卷的写入操作或验证失败后的结果，见[写入对照与示例](./writes)。
 
 ## 用同一份输入验证选择
 
@@ -113,4 +115,4 @@ Python 片段放在异步函数中。第一次运行应打印 `42`。去掉 `bac
 
 ## 写入失败后还能看到什么
 
-默认提交策略下脚本非零退出时不会提交该次脚本的文件差异。成功退出后的逐文件回写可能遇到版本冲突，已提交的其他文件仍会保留。实时卷已完成的写入和[命令回调](../plugins/command)产生的外部操作也可能保留。需要整批确认时，先让脚本输出到工作区，由宿主检查产物后再提交。
+默认提交策略下脚本非零退出时不会提交该次脚本的暂存差异。成功退出后的逐文件回写可能遇到版本冲突，已提交的其他文件仍会保留。实时卷已完成的写入和[命令回调](../plugins/command)产生的外部操作也可能保留。需要整批确认时，先让脚本输出到工作区，由宿主检查产物后再提交。

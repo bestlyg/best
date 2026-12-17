@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:HttpVolume -->
 
-类 · `from best_sandbox import HttpVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/volumes.py#L380)
+类 · `from best_sandbox import HttpVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/volumes.py#L384)
 
 **方法索引**　[`__init__`](#httpvolume-init) · [`commit`](#httpvolume-commit) · [`unlink`](#httpvolume-unlink) · [`rename`](#httpvolume-rename) · [`mkdir`](#httpvolume-mkdir) · [`rmdir`](#httpvolume-rmdir) · [`listdir`](#httpvolume-listdir) · [`iterdir`](#httpvolume-iterdir) · [`stat`](#httpvolume-stat) · [`read`](#httpvolume-read) · [`read_range`](#httpvolume-read-range)
 

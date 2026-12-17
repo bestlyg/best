@@ -522,10 +522,57 @@ class SandboxSession:
                 "/workspace", MemoryVolume(capabilities=VolumeCapabilities.read_write())
             )
         self.mounts = self.vfs._bind(self._ensure)
+        self._directory_binds()
         if scope.permissions.network != "deny" and not owner.backend.supports_network:
             raise NotImplementedError("Backend only supports offline execution")
         if commands and not owner.backend.supports_commands:
             raise NotImplementedError("Host commands unavailable")
+
+    def _directory_binds(self):
+        from .backends import DockerSandboxBackend, LinuxSandboxBackend
+
+        permissions = self.scope.permissions
+        result = {}
+        for target, volume in self.mounts.items():
+            if not isinstance(volume, DirectoryVolume) or volume.mode != "bind":
+                continue
+            if type(self.owner.backend) not in (
+                LinuxSandboxBackend,
+                DockerSandboxBackend,
+            ):
+                raise ValueError("bind requires a local Linux or Docker backend")
+            if target == "/workspace":
+                raise ValueError("bind is unavailable for /workspace")
+            if type(volume) is not DirectoryVolume or volume.capabilities not in (
+                VolumeCapabilities.read_only(),
+                VolumeCapabilities.read_write(),
+            ):
+                raise ValueError(
+                    "bind requires a complete read-only or read-write directory"
+                )
+            if permissions.denies(target) or any(
+                path.startswith(target + "/")
+                for path in permissions.deny_read + permissions.deny_write
+            ):
+                raise PermissionError("bind cannot filter paths inside a directory")
+            if (
+                volume.capabilities.writable
+                and not permissions.denies(target, True)
+                and self.owner._commit == "manual"
+            ):
+                raise ValueError("Writable bind cannot use manual commit")
+            for other, source in self.mounts.items():
+                if (
+                    other != target
+                    and isinstance(source, DirectoryVolume)
+                    and (
+                        volume.root.is_relative_to(source.root)
+                        or source.root.is_relative_to(volume.root)
+                    )
+                ):
+                    raise ValueError("Overlapping bind directories")
+            result[target[1:]] = str(volume.root)
+        return result
 
     @property
     def runtimes(self) -> tuple[Literal["bash", "python", "js", "ts"], ...]:
@@ -809,6 +856,7 @@ class SandboxSession:
             else None
         )
         backend = self.owner.backend
+        binds = self._directory_binds()
         self._live = set()
         read_only_live = backend.volume_mode in ("webdav", "projfs")
         directories = DirectoryCache(self.vfs, budget)
@@ -819,6 +867,9 @@ class SandboxSession:
             name = k[1:]
             if v.capabilities.writable and not self.scope.permissions.denies(k, True):
                 writable.append(name)
+            if name in binds:
+                trees[name] = {}
+                continue
             if (
                 (
                     backend.volume_mode == "fuse"
@@ -846,14 +897,17 @@ class SandboxSession:
                 trees[name] = dict(original[name][0])
         if cwd is not None:
             self.vfs._resolve(cwd, "listdir")
-            if "/" + _file(cwd)[0] in self._live:
+            mount = _file(cwd)[0]
+            if "/" + mount in self._live:
                 async with budget.io(budget.directory_bytes):
                     await directories.get(cwd)
-            else:
+            elif mount not in binds:
                 await self.listdir(cwd)
         if entry is not None:
             root, rel = _file(entry)
-            if "/" + root in self._live:
+            if root in binds:
+                self.vfs._resolve(entry, "read")
+            elif "/" + root in self._live:
                 volume, name = self.vfs._resolve(entry, "read")
                 volume = self._http.get("/" + root, volume)
                 async with budget.io(budget.fallback):
@@ -917,6 +971,7 @@ class SandboxSession:
                     if c.file_input or c.file_output
                 },
                 "trees": trees,
+                **({"binds": binds} if binds else {}),
                 "live": [k[1:] for k in self._live],
                 "writable": writable,
                 "denyWrite": list(

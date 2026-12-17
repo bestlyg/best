@@ -130,6 +130,7 @@ const comparisonGuides = {
   ],
   "volumes/modes": [
     "volumes/sync",
+    "volumes/bind",
     "volumes/webdav",
     "volumes/fuse",
     "backend/macos",
@@ -524,6 +525,7 @@ try {
           );
         assert.deepEqual(writes, {
           同步: "同步回写",
+          原生目录: "只读或实时写入",
           WebDAV: "只读挂载，可写卷自动同步回写",
           "Linux FUSE": "实时写入",
           macFUSE: "只读挂载，拒绝可写卷",
@@ -837,6 +839,7 @@ try {
       ["LangChain", "agents/langchain"],
       ["DeepSeek", "agents/dsh"],
       ["Pi Agent", "agents/piagent"],
+      ["FreeHand", "agents/freehand"],
       ["SandboxStorage", "concepts/storage"],
       ["环境变量", "concepts/environment"],
       ["RuntimeExecutor", "api/typescript/runtimeexecutor"],

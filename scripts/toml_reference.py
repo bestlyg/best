@@ -12,6 +12,13 @@ PROFILE = "permissions.*"
 # Each note supplies the runtime default and the behavior that JSON Schema
 # cannot express. Types, bounds, enum choices and required keys come from Schema.
 NOTES = {
+    "mounts": ("`{}`", "受信宿主目录映射。只有第一份配置可设置，目标名不能和程序提供的挂载重复。"),
+    "mounts.*": (None, "星号替换为顶级目录名，如 project 对应 /project。以小写字母开头，后续可用小写字母、数字、下划线和短横线。不能覆盖工作区或系统路径。"),
+    "mounts.*.type": (None, "指定目录卷。服务卷通过程序构造。"),
+    "mounts.*.path": (None, "宿主机已存在的专用目录的绝对路径，不能使用文件系统根目录。"),
+    "mounts.*.mode": ('`"sync"`', "sync 使用同步副本。bind 直接挂载整个目录，限本地 Linux 和 Docker。"),
+    "mounts.*.writable": ("`false`", "开启全部修改能力，仍受会话权限限制。bind 会立即修改源文件，退出失败也不撤销。"),
+    "backend.docker.lifecycle": ('`"execution"`', "execution 每次运行使用独立容器。session 在同一会话内复用容器，失败、超时或视图变化时回收。"),
     "workspace_mode": (
         "sync",
         "私有工作区的传输方式，增量传输要求双向通道。仅第一份配置可指定。",
@@ -324,6 +331,8 @@ def schema_fields(schema):
 
 def page_for(path):
     parts = path.split(".")
+    if path == "mounts":
+        return "mounts"
     if len(parts) == 1 or parts[0] == "limits":
         return "sandbox"
     if parts[0] == "backend" and len(parts) == 3:
@@ -340,6 +349,7 @@ def signature(field):
         "array": "字符串数组",
         "string": "字符串",
         "integer": "整数",
+        "boolean": "布尔值",
         "object": "表",
     }
     constraints = []
@@ -363,6 +373,8 @@ def render(path, field, required, note, admin):
     if required != (default is None):
         raise ValueError(f"{path}: required flag and documented default disagree")
     status = "选用此后端时必填 · 无默认值" if required else "可选"
+    if path.startswith("mounts.") and required:
+        status = "声明此挂载时必填 · 无默认值"
     if path.endswith(".allowed_domains"):
         status = "allowlist 模式必填"
     if default is not None:
@@ -373,7 +385,7 @@ def render(path, field, required, note, admin):
     if bounds:
         description = bounds + "。" + description
     anchor = (
-        path.replace("*", "name" if path == "env.*" else "profile")
+        path.replace("*", "name" if path.startswith(("mounts.", "env.")) else "profile")
         .replace(".", "-")
         .replace("_", "-")
     )
@@ -449,7 +461,7 @@ def main():
     index = []
     seen = set()
     for section, entries in [
-        ("应用与权限", ["sandbox", "env", "permissions", "network", "filesystem"]),
+        ("应用与权限", ["sandbox", "env", "mounts", "permissions", "network", "filesystem"]),
         (
             "执行后端",
             [
@@ -479,7 +491,7 @@ def main():
             }.get(
                 page,
                 page
-                if page in ("env", "permissions", "backend")
+                if page in ("env", "permissions", "backend", "mounts")
                 else "backend." + page,
             )
             title = sources[page].read_text().split("# ", 1)[1].splitlines()[0]

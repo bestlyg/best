@@ -268,6 +268,8 @@ export type RunnerFrame = {
   maxOutput: number;
   commands: string[];
   trees: Record<string, RunnerFileTree>;
+  /** Trusted local DirectoryVolume roots, keyed by mount name without the slash. */
+  binds?: Record<string, string>;
   live: string[];
   writable: string[];
   denyWrite: string[];

@@ -13,7 +13,7 @@ pageClass: api-reference api-detail
 
 <!-- api:SandboxConfig -->
 
-类 · `import { SandboxConfig } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/config.mts#L52)
+类 · `import { SandboxConfig } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/config.mts#L81)
 
 **方法索引**　[`constructor`](#sandboxconfig-constructor) · [`permissions`](#sandboxconfig-permissions) · [`fromFiles`](#sandboxconfig-fromfiles) · [`fromFile`](#sandboxconfig-fromfile) · [`backend`](#sandboxconfig-backend) · [`create`](#sandboxconfig-create)
 
@@ -22,9 +22,10 @@ pageClass: api-reference api-detail
 | [`SandboxConfig`](#sandboxconfig) · `constructor` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="sandboxconfig-constructor" data-path="constructor" href="#sandboxconfig-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./sandboxconfig">SandboxConfig</a></code><br><small>构造</small> | 校验受信配置、解析模板继承并计算权限上限。 |
-| <a class="api-member" id="sandboxconfig-constructor-data" data-path="constructor.data" href="#sandboxconfig-constructor-data"><code>data</code></a><br><code class="api-type"><a href="./tomltable">TomlTable</a></code><br><small>参数 · 必填</small> | 解析后的根配置，接受 backend、runtimes、env、permissions 和 default_permissions。 |
+| <a class="api-member" id="sandboxconfig-constructor-data" data-path="constructor.data" href="#sandboxconfig-constructor-data"><code>data</code></a><br><code class="api-type"><a href="./tomltable">TomlTable</a></code><br><small>参数 · 必填</small> | 解析后的根配置，接受 backend、mounts、runtimes、env、limits、workspace_mode、workspace_commit、permissions 和 default_permissions。 |
 | <a class="api-member" id="sandboxconfig-constructor-requirements" data-path="constructor.requirements" href="#sandboxconfig-constructor-requirements"><code>requirements</code></a><br><code class="api-type"><a href="./tomltable">TomlTable</a></code><br><small>参数 · 可选</small> | 已经解析的管理员权限字典。与各模板求交，省略时不额外收紧。 |
 | <a class="api-member" id="sandboxconfig-constructor-data-backend" data-path="constructor.data.backend" href="#sandboxconfig-constructor-data-backend"><code>data.<wbr>backend</code></a><br><code class="api-type"><a href="./tomltable">TomlTable</a></code><br><small>字段 · 可选 · 调用约定</small> | 后端配置表。type 选择后端，具体参数放在同名子表中。默认 local，按宿主平台选择。 |
+| <a class="api-member" id="sandboxconfig-constructor-data-mounts" data-path="constructor.data.mounts" href="#sandboxconfig-constructor-data-mounts"><code>data.<wbr>mounts</code></a><br><code class="api-type"><a href="./tomltable">TomlTable</a></code><br><small>字段 · 可选 · 调用约定</small> | 按名称声明宿主目录。type 为 directory，path 为已存在的绝对路径，mode 默认 sync，writable 默认 false。仅允许第一层配置，目标名不得与程序传入的卷重复。 |
 | <a class="api-member" id="sandboxconfig-constructor-data-env" data-path="constructor.data.env" href="#sandboxconfig-constructor-data-env"><code>data.<wbr>env</code></a><br><code class="api-type">Record&lt;string, string&gt;</code><br><small>字段 · 可选 · 调用约定</small> | 宿主提供的基础变量。create、spawn 和单次执行可以按名称覆盖。 |
 | <a class="api-member" id="sandboxconfig-constructor-data-runtimes" data-path="constructor.data.runtimes" href="#sandboxconfig-constructor-data-runtimes"><code>data.<wbr>runtimes</code></a><br><code class="api-type"><a href="./runtimekind">RuntimeKind</a>&#91;&#93;</code><br><small>字段 · 可选 · 调用约定</small> | 配置中只能写入口名。默认值在 Python 包是 bash、python，在 Node 包是 bash、ts。 |
 | <a class="api-member" id="sandboxconfig-constructor-data-permissions" data-path="constructor.data.permissions" href="#sandboxconfig-constructor-data-permissions"><code>data.<wbr>permissions</code></a><br><code class="api-type">Record&lt;string, <a href="./tomltable">TomlTable</a>&gt;</code><br><small>字段 · 可选 · 调用约定</small> | 按名称定义权限模板。extends 可指向父模板，不允许循环继承，最终权限受管理员策略限制。 |

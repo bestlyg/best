@@ -91,11 +91,19 @@ fn page_cursor_accepts_only_exact_forward_progress() {
 
 // EOF cancels live mounts even when no callback is in flight.
 pub fn watch(stop: Arc<AtomicBool>) {
+    watch_frames(stop, 4 * 1024 * 1024);
+}
+
+pub fn next_frame() -> Option<Value> {
+    CHANNEL.lock().ok()?.as_ref()?.recv().ok()
+}
+
+pub fn watch_frames(stop: Arc<AtomicBool>, max: u64) {
     let (tx, rx) = sync_channel(1);
     *CHANNEL.lock().unwrap() = Some(rx);
     thread::spawn(move || {
         let mut input = io::stdin().lock();
-        while let Ok(value) = line(&mut input, 4 * 1024 * 1024) {
+        while let Ok(value) = line(&mut input, max) {
             if tx.send(value).is_err() {
                 break;
             }

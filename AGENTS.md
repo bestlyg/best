@@ -33,9 +33,11 @@ Rust 从 [runtime/src/main.rs](runtime/src/main.rs) 解析[逐行 JSON 协议](d
 - `SandboxIdentity` 只表达隔离键和版本。宿主负责业务身份、资源授权、历史文件筛选和执行位置路由。凭据留在宿主，显式传入 `env` 的值对脚本可见。
 - 通用能力同步核对 Python、TypeScript 和共享用例。Python 与 TOML 用 `snake_case`，TypeScript 用 `camelCase`，协议字段按协议定义。公开类型名带上所属概念，如 `VolumeOptions`、`VolumeCapability`。改名直接移除旧导出、旧配置解析和旧用法。
 - Python 默认启用 `bash`、`python`，TypeScript 默认启用 `bash`、`ts`。按需显式开启 `js`。Agent 保留原工具名和审批流程，在处理函数内调用会话。SDK 不自动注册工具。
-- 挂载用路径到 Volume 的映射。同步卷默认在成功退出后按文件回写，实时可写卷可能在执行中生效。超时或取消不能保证回滚。
+- 挂载用路径到 Volume 的映射。目录卷默认同步，本机 Linux 和 Docker 可选 [bind](docs/volumes/bind.mdx)，仅允许整卷授权。直挂路径不能发给云端或实例管理器。同步卷默认在成功退出后按文件回写，实时可写卷可能在执行中生效。超时或取消不能保证回滚。
 - Command 先用 argparse 或 `node:util.parseArgs` 解析参数，再用 Pydantic 或 Zod 校验输入、输出。处理器接收结构化对象。日志和观测走插件。
 - 增量工作区分开计算准备、执行、回收时限。传输中断或缺失完整终态时不发布暂存差异，不自动重放命令。改变实例复用时检查隔离键、版本、取消、撤销和回收。
+
+Docker 默认按调用创建容器。改会话复用时核对 [docker_session.rs](runtime/src/docker_session.rs)、两端后端管道和 [Python](python/tests/test_bind.py)、[TypeScript](typescript/test/bind.test.mjs) 实机用例。使用预装镜像设置 `BEST_TEST_DOCKER=1`。回收容器后不得遗留进程，禁止对直挂源目录递归改权。
 
 ## 首次运行
 

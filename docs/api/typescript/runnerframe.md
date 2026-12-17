@@ -34,6 +34,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="runnerframe-maxoutput" data-path="maxOutput" href="#runnerframe-maxoutput"><code>maxOutput</code></a><br><code class="api-type">number</code><br><small>字段 · 必填</small> | 标准输出和标准错误合计允许返回的字节上限。 |
 | <a class="api-member" id="runnerframe-commands" data-path="commands" href="#runnerframe-commands"><code>commands</code></a><br><code class="api-type">string&#91;&#93;</code><br><small>字段 · 必填</small> | 脚本可使用的宿主命令名列表。具体处理函数留在宿主。 |
 | <a class="api-member" id="runnerframe-trees" data-path="trees" href="#runnerframe-trees"><code>trees</code></a><br><code class="api-type">Record&lt;string, <a href="./runnerfiletree">RunnerFileTree</a>&gt;</code><br><small>字段 · 必填</small> | 以不带开头斜线的挂载名为键，值为该卷过滤后的完整暂存树。 |
+| <a class="api-member" id="runnerframe-binds" data-path="binds" href="#runnerframe-binds"><code>binds</code></a><br><code class="api-type">Record&lt;string, string&gt;</code><br><small>字段 · 可选</small> | 仅本地 Linux 和 Docker 可用。键为不含斜杠的挂载名，值为受信目录的绝对路径。对应 trees 项为空，不参与回写。 |
 | <a class="api-member" id="runnerframe-live" data-path="live" href="#runnerframe-live"><code>live</code></a><br><code class="api-type">string&#91;&#93;</code><br><small>字段 · 必填</small> | 按需访问的服务卷名列表，不带开头斜线。通过 RunnerDispatch 请求宿主读取。 |
 | <a class="api-member" id="runnerframe-writable" data-path="writable" href="#runnerframe-writable"><code>writable</code></a><br><code class="api-type">string&#91;&#93;</code><br><small>字段 · 必填</small> | 本次允许回写的暂存卷名列表。每项修改仍须通过权限与版本校验。 |
 | <a class="api-member" id="runnerframe-denywrite" data-path="denyWrite" href="#runnerframe-denywrite"><code>denyWrite</code></a><br><code class="api-type">string&#91;&#93;</code><br><small>字段 · 必填</small> | 禁止修改的逻辑路径及其子树。包括读拒绝和显式写拒绝两部分。 |
@@ -61,6 +62,8 @@ export type RunnerFrame = {
   maxOutput: number;
   commands: string[];
   trees: Record<string, RunnerFileTree>;
+  /** Trusted local DirectoryVolume roots, keyed by mount name without the slash. */
+  binds?: Record<string, string>;
   live: string[];
   writable: string[];
   denyWrite: string[];

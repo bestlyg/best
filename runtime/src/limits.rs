@@ -2,7 +2,7 @@ use crate::Frame;
 use anyhow::{ensure, Result};
 use serde::Deserialize;
 
-#[derive(Default, Deserialize)]
+#[derive(Default, Deserialize, Clone, PartialEq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Limits {
     pub cpu_seconds: Option<u64>,

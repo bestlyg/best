@@ -96,6 +96,6 @@ deny_write = ["/workspace/final"]
 
 这份配置启用 Bash、Python 和 TypeScript。运行 Python 需要执行端提供 Python 3，运行 TypeScript 需要支持类型擦除的 Node.js。可选的 `js` 入口使用独立的 JavaScript 解析方式。参见[执行脚本](../concepts/execution)。
 
-多份配置按传入顺序合并。只有第一份文件能指定 `runtimes` 和 `backend`。后续文件可修改默认模板、模板内容和环境变量。表递归合并，数组整体替换。管理员通过独立的 [requirements.toml](./requirements) 设置不可放宽的上限。
+多份配置按传入顺序合并。`runtimes`、`backend`、[mounts](./mounts)、资源上限和工作区策略只能由第一份文件指定。后续文件可修改默认模板、模板内容和环境变量。表递归合并，数组整体替换。管理员通过独立的 [requirements.toml](./requirements) 设置不可放宽的上限。
 
 创建实例时，宿主可显式指定 `runtimes` 或选择其他 `profile`。文件里的键统一使用下划线，例如 `default_permissions`。

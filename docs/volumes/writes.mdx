@@ -32,7 +32,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 </div>
 
-**两个例外。** [目录卷](./directory)总是给脚本一份同步副本。`/workspace` 走独立的[工作区传输策略](../concepts/workspace#传输与提交)，默认同步，也可以在支持的后端启用增量传输。这两者都不会因为后端选了 `fuse` 就变成实时挂载。
+**本地目录和工作区单独选择。** [目录卷](./directory)默认使用同步副本。Docker 和本地 Linux 还可以用 [bind](./bind) 直接挂宿主目录，开放写权限后立即生效。`/workspace` 走独立的[工作区传输策略](../concepts/workspace#传输与提交)，默认同步，也可以在支持的后端启用增量传输。这两者都不会因为后端选了 `fuse` 就变成实时挂载。
 
 以上针对脚本进程。宿主直接调用 `session.write_file()` 或 `session.writeFile()` 时，SDK 通过[虚拟文件系统](./vfs)访问卷，不用等下一次脚本执行。卷能力和会话权限仍然生效。
 
@@ -44,7 +44,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 |---|---|---|
 | [HttpVolume](./http) | 固定只读 | 无。需要上传结果时，由宿主调用上传接口，或提供支持写入的自定义卷 |
 | [MemoryVolume](./memory) | 手动创建时只读 | 可按需开启创建、覆盖、删除、改名和目录操作。内容保存在宿主内存中 |
-| [DirectoryVolume](./directory) | 只读 | 可按需开放文件和目录修改。脚本的修改经同步回写到指定的宿主目录 |
+| [DirectoryVolume](./directory) | 只读 | 默认同步回写，可按操作授权。本地 Linux 和 Docker 的 `bind` 只能整卷只读或实时读写 |
 | [OpenDALVolume](./opendal#为不同数据选择写入能力) | 只读 | 可按存储服务能力开启新建、条件覆盖和建目录。当前适配器不支持删除、改名和移除目录 |
 | [自定义 Volume](./custom) | 基类默认只读 | 需要声明能力，并实现对应操作与版本校验 |
 

@@ -64,6 +64,7 @@ const sidebar: SidebarGroup[] = [
     ["选择挂载模式", "/volumes/modes"],
     ["哪些挂载支持写入", "/volumes/writes"],
     ["缓存与 I/O 限制", "/volumes/budgets"],
+    ["Bind 原生目录挂载", "/volumes/bind"],
     ["Sync 同步回写", "/volumes/sync"],
     ["WebDAV 按需读取", "/volumes/webdav"],
     ["FUSE 按需访问", "/volumes/fuse"],
@@ -77,6 +78,7 @@ const sidebar: SidebarGroup[] = [
     ["绑定已有工具", "/harness"],
     ["LangChain", "/agents/langchain"],
     ["DeepSeek Harness", "/agents/dsh"],
+    ["FreeHand", "/agents/freehand"],
     ["Pi Agent", "/agents/piagent"],
   ]),
   chapter("宿主扩展", [

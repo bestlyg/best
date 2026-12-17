@@ -100,6 +100,8 @@ uv run --locked pytest -q python/tests
 pnpm run test
 ```
 
+启用 Docker 后，两端的 `test_bind.py` 和 `bind.test.mjs` 使用预装的 Python 镜像运行 Bash。验证 65 MiB 文件直接访问、只读拦截、可写缓存、会话复用、失败隔离和清理。在 Linux 上还会使用 Bubblewrap 测试直挂。可从 [FreeHand 项目](./agents/freehand)运行 `uv run --isolated --no-dev --locked python main.py --docker` 检查真实工具分派。
+
 JavaScript 容器测试独立开启。只有在 `BEST_TEST_NODE_IMAGE` 中指定已经预装 Node.js 的本地镜像名称时才会运行，测试不会拉取或构建镜像。测试检查 Node.js 进程能否读取注入的变量，并把文件写回工作区。
 
 ## macOS WebDAV 实机验证 {#macos-webdav}

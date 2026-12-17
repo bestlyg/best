@@ -8,7 +8,7 @@ from types import MappingProxyType
 
 from ._environment import guest_env
 from .runtimes import _runtime_names
-from .volumes import validate_volume_path
+from .volumes import DirectoryVolume, VolumeCapabilities, validate_volume_path
 
 
 def _environment(*layers: Mapping[str, str] | None) -> Mapping[str, str]:
@@ -170,6 +170,34 @@ class ResourceLimits:
         }
 
 
+def _directories(items):
+    if not isinstance(items, dict):
+        raise TypeError("Expected a mounts table")
+    for name, options in items.items():
+        _keys(options, ["type", "path", "mode", "writable"])
+        path = options.get("path")
+        writable = options.get("writable", False)
+        if (
+            options.get("type") != "directory"
+            or not isinstance(path, str)
+            or not Path(path).is_absolute()
+            or type(writable) is not bool
+        ):
+            raise ValueError(
+                "Expected directory mount with absolute path and boolean writable"
+            )
+        yield (
+            "/" + name,
+            DirectoryVolume(
+                path,
+                mode=options.get("mode", "sync"),
+                capabilities=VolumeCapabilities.read_write()
+                if writable
+                else VolumeCapabilities.read_only(),
+            ),
+        )
+
+
 class SandboxConfig:
     """Load trusted TOML layers and intersect the selected permission profile with administrator limits."""
 
@@ -180,6 +208,7 @@ class SandboxConfig:
                 "default_permissions",
                 "permissions",
                 "backend",
+                "mounts",
                 "env",
                 "runtimes",
                 "limits",
@@ -196,6 +225,7 @@ class SandboxConfig:
         self._workspace = {
             k: data[k] for k in ("workspace_mode", "workspace_commit") if k in data
         }
+        self._mounts = dict(_directories(data.get("mounts", {})))
         self.backend = data.get("backend", {})
         self._default = data.get("default_permissions")
         self._profiles = {}
@@ -235,6 +265,8 @@ class SandboxConfig:
                 )
             if i and "runtimes" in layer:
                 raise PermissionError("Only the first file selects runtimes")
+            if i and "mounts" in layer:
+                raise PermissionError("Only the first file selects mounts")
             if i and "backend" in layer:
                 raise PermissionError("Only the first file selects a backend")
             merged = _merge(merged, layer)
@@ -256,6 +288,9 @@ class SandboxConfig:
     def create(self, *, profile=None, env: Mapping[str, str] | None = None, **kwargs):
         from .backends import backend_from_config
         from .core import Sandbox
+        from .vfs import _merge_mounts
+
+        kwargs["mounts"] = _merge_mounts(self._mounts, kwargs.get("mounts"))
 
         if self._limits is not None:
             if "limits" in kwargs:

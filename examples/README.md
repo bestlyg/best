@@ -19,6 +19,7 @@
 | LangChain 中间件 | [langchain-middleware-py](./langchain-middleware-py/) | [langchain-middleware-ts](./langchain-middleware-ts/) | `LangChain middleware 42` |
 | DeepSeek Harness | [dsh-py](./dsh-py/) | [dsh-ts](./dsh-ts/) | `DSH Python 42` 或 `DSH 42` |
 | DSH 工具调用 Python | 自动启动执行进程 | [dsh-python-ts](./dsh-python-ts/) | `DSH → Python 42` |
+| FreeHand 原有 bash 工具 | [freehand-py](./freehand-py/) | Python 框架 | `42`、`[exit 0]`，可选 `--docker` |
 | Pi Agent | [piagent-py](./piagent-py/) | [piagent-ts](./piagent-ts/) | `Pi Agent 42` |
 
 ## 在示例目录运行

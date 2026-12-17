@@ -412,6 +412,8 @@ class InstanceManager:
                     frame = msg["run"]
                     if not isinstance(frame, dict):
                         raise TypeError("Invalid execution request")
+                    if "binds" in frame:
+                        raise ValueError("Local bind mounts cannot be forwarded")
                     if "workspaceCache" in frame:
                         if token and token != frame["workspaceCache"]:
                             raise ValueError("Workspace changed within lease")

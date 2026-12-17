@@ -177,6 +177,9 @@ impl Frame {
                 && output["outputLimited"] != true)
         {
             for name in self.writable.difference(&self.live) {
+                if self.binds.contains_key(name) {
+                    continue;
+                }
                 let root = view.join(name);
                 if let (Some(token), "workspace") = (&self.workspace_cache, name.as_str()) {
                     let cache = directory(token)?;

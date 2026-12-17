@@ -6,6 +6,9 @@ import { runtimeNames, type RuntimeKind } from "./runtimes.mjs";
 import { environment } from "./environment.mjs";
 import { localPlatform } from "./options.mjs";
 import { Sandbox, type SandboxOptions } from "./core.mjs";
+import { DirectoryVolume } from "./directory.mjs";
+import { VolumeCapabilities } from "./volumes.mjs";
+import { mergeMounts } from "./vfs.mjs";
 import { SandboxPermissions } from "./policy.mjs";
 import type { SandboxBackend, SandboxServices } from "./contracts.mjs";
 import {
@@ -48,9 +51,36 @@ function policy(v: TomlTable) {
     allowedDomains: n.allowed_domains,
   });
 }
+function directories(items: TomlTable = {}) {
+  if (!table(items)) throw TypeError("Expected a mounts table");
+  return Object.fromEntries(
+    Object.entries(items).map(([name, spec]) => {
+      keys(spec, ["type", "path", "mode", "writable"]);
+      if (
+        spec.type !== "directory" ||
+        typeof spec.path !== "string" ||
+        !isAbsolute(spec.path) ||
+        (spec.writable !== undefined && typeof spec.writable !== "boolean")
+      )
+        throw Error(
+          "Expected directory mount with absolute path and boolean writable",
+        );
+      return [
+        "/" + name,
+        new DirectoryVolume(spec.path, {
+          mode: spec.mode,
+          capabilities: spec.writable
+            ? VolumeCapabilities.readWrite()
+            : VolumeCapabilities.readOnly(),
+        }),
+      ];
+    }),
+  );
+}
 /** Load trusted TOML layers and intersect the selected permission profile with administrator limits. */
 export class SandboxConfig {
   private profiles = new Map<string | undefined, SandboxPermissions>();
+  private readonly mounts: Record<string, DirectoryVolume>;
   private config: TomlTable;
   private readonly runtimes: readonly RuntimeKind[];
   private readonly env: Readonly<Record<string, string>>;
@@ -59,6 +89,7 @@ export class SandboxConfig {
   private workspace: Pick<SandboxOptions, "workspaceCommit" | "workspaceMode">;
   constructor(data: TomlTable, requirements?: TomlTable) {
     keys(data, [
+      "mounts",
       "backend",
       "permissions",
       "default_permissions",
@@ -75,6 +106,7 @@ export class SandboxConfig {
       workspaceMode: data.workspace_mode,
       workspaceCommit: data.workspace_commit,
     };
+    this.mounts = directories(data.mounts);
     this.config = data.backend ?? {};
     this.name = data.default_permissions;
     const profiles = data.permissions ?? {};
@@ -115,6 +147,8 @@ export class SandboxConfig {
         throw Error("Only the first layer sets workspace options and limits");
       if (i && Object.hasOwn(layer, "runtimes"))
         throw Error("Only first layer may specify runtimes");
+      if (i && Object.hasOwn(layer, "mounts"))
+        throw Error("Only first layer may specify mounts");
       if (i && Object.hasOwn(layer, "backend"))
         throw Error("Only first layer may specify a backend");
       data = merge(data, layer);
@@ -134,7 +168,7 @@ export class SandboxConfig {
     const allowed: Record<string, string[]> = {
       macos: ["volume_mode", "python", "runtime_paths"],
       linux: ["volume_mode"],
-      docker: ["image"],
+      docker: ["image", "lifecycle"],
       wsl: ["distribution", "volume_mode"],
       projfs: ["volume_mode", "python"],
       winfsp: ["volume_mode", "python"],
@@ -184,7 +218,7 @@ export class SandboxConfig {
       case "linux":
         return new LinuxSandboxBackend({ volumeMode: v.volume_mode });
       case "docker":
-        return new DockerSandboxBackend(v.image);
+        return new DockerSandboxBackend(v.image, { lifecycle: v.lifecycle });
       case "microvm":
         return new MicroVMBackend(v.host, {
           volumeMode: v.volume_mode,
@@ -227,6 +261,7 @@ export class SandboxConfig {
     return Sandbox.create<T>({
       ...this.workspace,
       ...opts,
+      mounts: mergeMounts(this.mounts, opts.mounts),
       limits: this.limits ?? opts.limits,
       runtimes: opts.runtimes === undefined ? this.runtimes : opts.runtimes,
       env: environment(this.env, opts.env),

@@ -4,6 +4,8 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 适合在已配置 Bubblewrap 的 Linux 主机或来宾中运行脚本。默认通过 [FUSE](../volumes/fuse) 访问服务卷。
 
+本机目录可用 [bind](../volumes/bind) 直接交给 Bubblewrap，无需 FUSE。即使服务卷设置为 sync，也可以单独直挂目录。WSL2 和远端 Linux 不接收本机源路径。
+
 ## 优势与限制
 
 - **优势**　直接启动隔离进程，支持系统工具和宿主命令回调。FUSE 可让脚本只读取大目录中的少量输入，也能向授权卷实时写入。

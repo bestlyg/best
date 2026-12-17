@@ -43,6 +43,89 @@ async function reply(dispatch: RunnerDispatch, msg: Record<string, unknown>) {
   } catch {}
   return '{"error":true}\n';
 }
+// A persistent pipe belongs to one serialized session. Never retry a command
+// when the connection closes before its result arrives.
+function runnerPipe(argv: string[], persistent = false, stopOnEof = false) {
+  let pipe: ReturnType<typeof connect> | undefined;
+  function connect() {
+    const child = spawn(argv[0], argv.slice(1), { stdio: "pipe" });
+    const closed = new Promise<number | null>((resolve, reject) => {
+      child.on("error", reject);
+      child.on("close", resolve);
+    });
+    // A missing executable can reject before the line reader ends.
+    void closed.catch(() => {});
+    let error = "";
+    child.stderr.on("data", (chunk) => {
+      if (error.length < 8192) error += chunk;
+    });
+    child.stdin.on("error", () => {});
+    const lines = createInterface({ input: child.stdout, crlfDelay: Infinity });
+    const iterator = lines[Symbol.asyncIterator]();
+    const stop = () => {
+      if (stopOnEof || persistent) child.stdin.end();
+      else child.kill("SIGTERM");
+      setTimeout(() => child.kill("SIGKILL"), 4000).unref();
+    };
+    return {
+      child,
+      closed,
+      iterator,
+      stop,
+      diagnostic: () => error.slice(0, 300),
+    };
+  }
+  async function close(check = true) {
+    const active = pipe;
+    pipe = undefined;
+    if (active) {
+      if (active.child.exitCode === null && !active.child.signalCode)
+        active.stop();
+      const status = await active.closed.catch(() => null);
+      if (check && persistent && status !== 0)
+        throw Error("Docker session cleanup could not be confirmed");
+    }
+  }
+  async function run(
+    config: RunnerFrame & {
+      backend: string;
+      image?: string;
+      python?: string;
+      webdav?: boolean;
+    },
+    dispatch: RunnerDispatch,
+    signal: AbortSignal,
+  ): Promise<RunnerReply> {
+    signal.throwIfAborted();
+    const current = (pipe ??= connect());
+    const { child, closed, iterator, stop } = current;
+    signal.addEventListener("abort", stop, { once: true });
+    let keep = false;
+    try {
+      child.stdin.write(wire(config));
+      for (;;) {
+        const { value: line, done } = await iterator.next();
+        if (done) break;
+        if (line.length > 67108864) throw Error("Response limit");
+        const msg = JSON.parse(line);
+        if (msg.result) {
+          if (!persistent && (await closed)) break;
+          signal.throwIfAborted();
+          keep = persistent;
+          return msg.result;
+        }
+        child.stdin.write(await reply(dispatch, msg));
+      }
+      await closed;
+      signal.throwIfAborted();
+      throw Error("Runtime failed: " + current.diagnostic());
+    } finally {
+      signal.removeEventListener("abort", stop);
+      if (!keep) await close(false);
+    }
+  }
+  return { run, close };
+}
 async function invoke(
   argv: string[],
   config: RunnerFrame & {
@@ -55,47 +138,7 @@ async function invoke(
   signal: AbortSignal,
   stopOnEof = false,
 ) {
-  signal.throwIfAborted();
-  const child = spawn(argv[0], argv.slice(1), { stdio: "pipe" });
-  const closed = new Promise<number | null>((resolve, reject) => {
-    child.on("error", reject);
-    child.on("close", resolve);
-  });
-  // A missing executable can reject before the line reader ends.
-  void closed.catch(() => {});
-  let error = "";
-  child.stderr.on("data", (chunk) => {
-    if (error.length < 8192) error += chunk;
-  });
-  child.stdin.on("error", () => {});
-  const lines = createInterface({ input: child.stdout, crlfDelay: Infinity });
-  const abort = () => {
-    if (stopOnEof) child.stdin.end();
-    else child.kill("SIGTERM");
-    setTimeout(() => child.kill("SIGKILL"), 4000).unref();
-  };
-  signal.addEventListener("abort", abort, { once: true });
-  try {
-    child.stdin.write(wire(config));
-    let result: RunnerReply | undefined;
-    for await (const line of lines) {
-      if (line.length > 67108864) throw Error("Response limit");
-      const msg = JSON.parse(line);
-      if (msg.result) {
-        result = msg.result;
-        break;
-      }
-      child.stdin.write(await reply(dispatch, msg));
-    }
-    const code = await closed;
-    signal.throwIfAborted();
-    if (code || !result) throw Error("Runtime failed: " + error.slice(0, 300));
-    return result;
-  } finally {
-    signal.removeEventListener("abort", abort);
-    if (child.exitCode === null && !child.signalCode) child.kill();
-    await closed.catch(() => {});
-  }
+  return runnerPipe(argv, false, stopOnEof).run(config, dispatch, signal);
 }
 export type LocalBackendOptions = {
   volumeMode?: "sync" | "fuse" | "webdav";
@@ -119,11 +162,17 @@ abstract class BaseLocalBackend implements SandboxBackend {
       this.name !== (process.platform === "darwin" ? "macos" : process.platform)
     )
       throw Error("Wrong host platform");
+    const session =
+      this instanceof DockerSandboxBackend && this.lifecycle === "session"
+        ? runnerPipe([runner(), "--docker-session"], true)
+        : undefined;
     return {
       instanceId: scope.sandboxId,
       run: (cfg, dispatch, signal) =>
-        invoke(
-          [runner()],
+        (
+          session ??
+          runnerPipe([runner(), ...(cfg.binds ? ["--local-bind"] : [])])
+        ).run(
           {
             ...cfg,
             backend: this.name,
@@ -140,7 +189,9 @@ abstract class BaseLocalBackend implements SandboxBackend {
           dispatch,
           signal,
         ),
-      async close() {},
+      async close() {
+        await session?.close();
+      },
     };
   }
 }
@@ -287,10 +338,17 @@ export class DockerSandboxBackend extends BaseLocalBackend {
   readonly name = "docker";
   declare readonly volumeMode: "sync";
   readonly supportsCommands = false;
-  constructor(readonly image: string) {
+  readonly lifecycle: "execution" | "session";
+  constructor(
+    readonly image: string,
+    options: { lifecycle?: "execution" | "session" } = {},
+  ) {
     super();
-    if (arguments.length !== 1)
-      throw TypeError("DockerSandboxBackend expects only an image");
+    checkOptions(options, ["lifecycle"]);
+    this.lifecycle =
+      options.lifecycle === undefined ? "execution" : options.lifecycle;
+    if (!["execution", "session"].includes(this.lifecycle))
+      throw Error("Invalid Docker lifecycle");
     if (
       typeof image !== "string" ||
       !/^[a-zA-Z0-9][a-zA-Z0-9./_:@-]+$/.test(image)

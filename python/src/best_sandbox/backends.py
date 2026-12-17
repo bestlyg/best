@@ -12,6 +12,7 @@ import sys
 import tempfile
 import uuid
 from pathlib import Path
+from typing import Literal
 from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, build_opener
 
@@ -50,40 +51,57 @@ async def _reply(dispatch, frame):
     return b'{"error":true}\n'
 
 
-async def _process(argv, config, dispatch, *, stop_on_eof=False):
-    proc = await asyncio.create_subprocess_exec(
-        *argv, stdin=-1, stdout=-1, stderr=-1, limit=64 * 1024 * 1024
-    )
+class _RunnerPipe:
+    """One serialized pipe per handle. A broken exchange is never retried."""
 
-    async def diagnostics():
-        # Rust may emit the prefix and cause in separate writes. Drain to EOF
-        # even after capturing the prefix so a noisy child cannot block on stderr.
+    def __init__(self, argv, *, persistent=False, stop_on_eof=False):
+        self.argv = argv
+        self.persistent = persistent
+        self.stop_on_eof = stop_on_eof or persistent
+        self.proc = None
+
+    @staticmethod
+    async def _diagnostics(stream):
         prefix = bytearray()
-        while chunk := await proc.stderr.read(8192):
+        while chunk := await stream.read(8192):
             prefix.extend(chunk[: 8192 - len(prefix)])
         return prefix
 
-    errors = asyncio.create_task(diagnostics())
-    try:
-        proc.stdin.write(_wire(config))
-        await proc.stdin.drain()
-        result = None
-        while line := await proc.stdout.readline():
-            msg = json.loads(line)
-            if "result" in msg:
-                result = msg["result"]
-                break
-            proc.stdin.write(await _reply(dispatch, msg))
-            await proc.stdin.drain()
-        if await proc.wait() or result is None:
-            raise RuntimeError(
-                "Runtime failed: " + (await errors).decode(errors="replace")[:300]
+    async def run(self, config, dispatch):
+        if self.proc is None:
+            self.proc = await asyncio.create_subprocess_exec(
+                *self.argv, stdin=-1, stdout=-1, stderr=-1, limit=64 * 1024 * 1024
             )
-        return result
-    finally:
+            self.errors = asyncio.create_task(self._diagnostics(self.proc.stderr))
+        proc = self.proc
+        keep = False
+        try:
+            proc.stdin.write(_wire(config))
+            await proc.stdin.drain()
+            while line := await proc.stdout.readline():
+                msg = json.loads(line)
+                if "result" in msg:
+                    if self.persistent:
+                        keep = True
+                    elif await proc.wait():
+                        break
+                    return msg["result"]
+                proc.stdin.write(await _reply(dispatch, msg))
+                await proc.stdin.drain()
+            await proc.wait()
+            raise RuntimeError(
+                "Runtime failed: " + (await self.errors).decode(errors="replace")[:300]
+            )
+        finally:
+            if not keep:
+                await self.close(check=False)
+
+    async def close(self, *, check=True):
+        proc, self.proc = self.proc, None
+        if proc is None:
+            return
         if proc.returncode is None:
-            if stop_on_eof:
-                # Give the Windows runner / WSL guest time to release its mounts.
+            if self.stop_on_eof:
                 proc.stdin.close()
             else:
                 with contextlib.suppress(ProcessLookupError):
@@ -91,10 +109,17 @@ async def _process(argv, config, dispatch, *, stop_on_eof=False):
             try:
                 await asyncio.wait_for(proc.wait(), 4)
             except TimeoutError:
-                proc.kill()
+                with contextlib.suppress(ProcessLookupError):
+                    proc.kill()
                 await proc.wait()
         proc.stdin.close()
-        errors.cancel()
+        self.errors.cancel()
+        if check and self.persistent and proc.returncode != 0:
+            raise RuntimeError("Docker session cleanup could not be confirmed")
+
+
+async def _process(argv, config, dispatch, *, stop_on_eof=False):
+    return await _RunnerPipe(argv, stop_on_eof=stop_on_eof).run(config, dispatch)
 
 
 class SandboxBackend:
@@ -152,9 +177,18 @@ class _Local(SandboxBackend):
         ):
             raise RuntimeError("Wrong host platform")
 
+        session = isinstance(self, DockerSandboxBackend) and self.lifecycle == "session"
+        pipe = (
+            _RunnerPipe([str(_runner()), "--docker-session"], persistent=True)
+            if session
+            else None
+        )
+
         async def run(cfg, dispatch):
-            return await _process(
-                [str(_runner())],
+            local = pipe or _RunnerPipe(
+                [str(_runner()), *(["--local-bind"] if cfg.get("binds") else [])]
+            )
+            return await local.run(
                 {
                     **cfg,
                     "backend": self.name,
@@ -177,7 +211,7 @@ class _Local(SandboxBackend):
                 dispatch,
             )
 
-        return _Execution(scope.sandbox_id, run)
+        return _Execution(scope.sandbox_id, run, pipe.close if pipe else None)
 
 
 class MacOSSandboxBackend(_Local):
@@ -306,7 +340,12 @@ class DockerSandboxBackend(_Local):
     name = "docker"
     supports_commands = False
 
-    def __init__(self, image):
+    def __init__(
+        self, image: str, *, lifecycle: Literal["execution", "session"] = "execution"
+    ):
+        if lifecycle not in ("execution", "session"):
+            raise ValueError("Invalid Docker lifecycle")
+        self.lifecycle = lifecycle
         if not re.fullmatch("[a-zA-Z0-9][a-zA-Z0-9./_:@-]+", image):
             raise ValueError("Invalid image")
         self.image = image

@@ -211,7 +211,13 @@ fn linux(frame: &Frame, root: &Path, node: Option<&Path>) -> Result<Command> {
         } else {
             "--ro-bind"
         })
-        .arg(root.join("view").join(name))
+        .arg(
+            frame
+                .binds
+                .get(name)
+                .cloned()
+                .unwrap_or_else(|| root.join("view").join(name)),
+        )
         .arg(format!("/{name}"));
     }
     if let Some(exe) = node {
@@ -250,7 +256,7 @@ fn writable(dir: &Path) -> Result<()> {
     Ok(())
 }
 
-fn docker(frame: &Frame, root: &Path, name: &str) -> Result<Command> {
+pub(crate) fn docker_cli() -> Command {
     let mut cmd = Command::new("docker");
     cmd.env_clear();
     for key in [
@@ -266,9 +272,24 @@ fn docker(frame: &Frame, root: &Path, name: &str) -> Result<Command> {
             cmd.env(key, val);
         }
     }
+    cmd
+}
+
+pub(crate) fn docker(frame: &Frame, root: &Path, name: &str, session: bool) -> Result<Command> {
+    let mut cmd = docker_cli();
+    let user = String::from("65534:65534");
+    #[cfg(unix)]
+    let user = {
+        let (uid, gid) = unsafe { (libc::geteuid(), libc::getegid()) };
+        if !frame.binds.is_empty() && uid != 0 && gid != 0 {
+            format!("{uid}:{gid}")
+        } else {
+            user
+        }
+    };
     cmd.args([
         "run",
-        "-i",
+        if session { "-d" } else { "-i" },
         "--rm",
         "--pull=never",
         "--name",
@@ -285,7 +306,7 @@ fn docker(frame: &Frame, root: &Path, name: &str) -> Result<Command> {
             frame.limits.scratch_bytes.unwrap_or(64 << 20)
         ),
         "--user",
-        "65534:65534",
+        &user,
         "-e",
         "BEST_SANDBOX_WORKSPACE=/workspace",
     ]);
@@ -297,35 +318,46 @@ fn docker(frame: &Frame, root: &Path, name: &str) -> Result<Command> {
             cmd.arg("--ulimit").arg(format!("{name}={n}:{n}"));
         }
     }
-    for (k, v) in &frame.env {
-        cmd.arg("--env").arg(format!("{k}={v}"));
-    }
     for key in frame.trees.keys() {
-        let p = root.join("view").join(key);
+        let direct = frame.binds.get(key);
+        let p = direct
+            .cloned()
+            .unwrap_or_else(|| root.join("view").join(key));
         let write = frame.writable.contains(key);
         #[cfg(unix)]
-        if write {
+        if write && direct.is_none() {
             writable(&p)?;
         }
         let source = p
             .to_str()
             .context("Invalid mount path")?
             .trim_start_matches(r"\\?\");
-        ensure!(!source.contains(','), "Invalid Docker mount path");
+        ensure!(
+            !source.contains([',', '"', '\n', '\r']),
+            "Invalid Docker mount path"
+        );
         cmd.arg("--mount").arg(format!(
-            "type=bind,source={source},target=/{key}{}",
-            if write { "" } else { ",readonly" }
+            "type=bind,source={source},target=/{key}{}{}",
+            if write { "" } else { ",readonly" },
+            if direct.is_some() {
+                ",bind-recursive=disabled"
+            } else {
+                ""
+            }
         ));
     }
-    cmd.args([
-        "--workdir",
-        frame.cwd.as_deref().unwrap_or("/"),
-        "--entrypoint",
-    ]);
     Ok(cmd)
 }
 
-pub fn prepare(frame: &Frame, root: &Path) -> Result<Launch> {
+pub(crate) fn docker_name(root: &Path) -> String {
+    format!(
+        "best-{}-{}",
+        std::process::id(),
+        root.file_name().unwrap().to_string_lossy()
+    )
+}
+
+pub fn prepare(frame: &Frame, root: &Path, session_id: Option<&str>) -> Result<Launch> {
     let container = frame.backend == "docker";
     let mac = frame.backend == "macos";
     let mut node = None;
@@ -382,19 +414,30 @@ pub fn prepare(frame: &Frame, root: &Path) -> Result<Launch> {
         "macos" => macos(frame, root, node.as_deref(), python.as_deref())?,
         "linux" => linux(frame, root, node.as_deref())?,
         "docker" => {
-            let id = format!(
-                "best-{}-{}",
-                std::process::id(),
-                root.file_name().unwrap().to_string_lossy()
-            );
-            let cmd = docker(frame, root, &id)?;
-            name = Some(id);
+            let mut cmd = if session_id.is_some() {
+                let mut exec = docker_cli();
+                exec.args(["exec", "-i"]);
+                exec
+            } else {
+                let id = docker_name(root);
+                let run = docker(frame, root, &id, false)?;
+                name = Some(id);
+                run
+            };
+            for (k, v) in &frame.env {
+                cmd.arg("--env").arg(format!("{k}={v}"));
+            }
+            cmd.args([
+                "--workdir",
+                frame.cwd.as_deref().unwrap_or("/"),
+                session_id.unwrap_or("--entrypoint"),
+            ]);
             cmd
         }
         _ => anyhow::bail!("Unknown platform"),
     };
     command.arg(binary);
-    if container {
+    if container && session_id.is_none() {
         command.arg(frame.image.as_ref().unwrap());
     }
     script_args(&mut command, frame, flags)?;

@@ -3,6 +3,24 @@
   "title": "BestSandbox sandbox",
   "type": "object",
   "properties": {
+    "mounts": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_-]*$",
+        "not": { "enum": ["workspace", "etc", "bin", "sbin", "usr", "lib", "lib64", "var", "dev", "tmp", "proc", "home", "root", "opt", "sys", "run"] }
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": ["type", "path"],
+        "additionalProperties": false,
+        "properties": {
+          "type": { "enum": ["directory"] },
+          "path": { "type": "string", "minLength": 1 },
+          "mode": { "enum": ["sync", "bind"], "default": "sync" },
+          "writable": { "type": "boolean", "default": false }
+        }
+      }
+    },
     "workspace_mode": {"type": "string", "enum": ["sync", "incremental"]},
     "workspace_commit": {"type": "string", "enum": ["success", "completed", "manual"]},
     "limits": {"type": "object", "additionalProperties": false, "properties": {"cpu_seconds": {"type": "integer", "minimum": 1, "maximum": 3600}, "memory_bytes": {"type": "integer", "minimum": 1, "maximum": 1099511627776}, "processes": {"type": "integer", "minimum": 1, "maximum": 65535}, "file_bytes": {"type": "integer", "minimum": 1, "maximum": 1099511627776}, "scratch_bytes": {"type": "integer", "minimum": 1, "maximum": 1099511627776}, "workspace_bytes": {"type": "integer", "minimum": 1, "maximum": 268435456}, "files": {"type": "integer", "minimum": 1, "maximum": 4096}, "timeout": {"type": "integer", "minimum": 1, "maximum": 3600}, "process_cache_bytes": {"type": "integer", "minimum": 1, "maximum": 1073741824, "default": 134217728}, "execution_cache_bytes": {"type": "integer", "minimum": 1, "maximum": 1073741824, "default": 16777216}, "runner_cache_bytes": {"type": "integer", "minimum": 1, "maximum": 268435456, "default": 8388608}, "cache_ttl_ms": {"type": "integer", "minimum": 1, "maximum": 60000, "default": 2000}, "io_concurrency": {"type": "integer", "minimum": 1, "maximum": 128, "default": 8}, "io_inflight_bytes": {"type": "integer", "minimum": 1, "maximum": 1073741824, "default": 33554432}, "io_chunk_bytes": {"type": "integer", "minimum": 1, "maximum": 1048576, "default": 262144}, "volume_fallback_bytes": {"type": "integer", "minimum": 1, "maximum": 67108864, "default": 8388608}, "directory_page_entries": {"type": "integer", "minimum": 1, "maximum": 4096, "default": 256}, "volume_operations": {"type": "integer", "minimum": 1, "maximum": 10000000, "default": 100000}, "volume_entries": {"type": "integer", "minimum": 1, "maximum": 1000000, "default": 100000}, "transfer_seconds": {"type": "integer", "minimum": 1, "maximum": 3600}, "stderr_bytes": {"type": "integer", "minimum": 1, "maximum": 33554432}, "output_bytes": {"type": "integer", "minimum": 1, "maximum": 33554432}}},
@@ -83,6 +101,7 @@
         "docker": {
           "type": "object",
           "properties": {
+            "lifecycle": { "enum": ["execution", "session"], "default": "execution" },
             "image": {
               "type": "string",
               "minLength": 1
