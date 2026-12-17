@@ -112,18 +112,7 @@
 }
 
 .api-reference .rp-doc table {
-  display: table;
-  overflow: visible;
   table-layout: fixed;
-  width: 100%;
-  margin: 20px 0;
-}
-.api-reference .rp-doc thead {
-  position: sticky;
-  top: var(--rp-nav-height);
-  z-index: 1;
-  background: var(--rp-c-bg-soft);
-  box-shadow: 0 1px var(--rp-c-divider);
 }
 .api-reference .rp-doc th:first-child {
   width: 43%;
@@ -138,7 +127,7 @@
   overflow-wrap: anywhere;
 }
 .api-reference .rp-doc .api-member {
-  scroll-margin-top: 156px;
+  scroll-margin-top: calc(var(--rp-nav-height) + 16px);
   font-weight: 650;
   text-decoration: none;
 }

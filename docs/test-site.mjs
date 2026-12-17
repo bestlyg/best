@@ -619,6 +619,19 @@ try {
                 item.closest("details")
               )
                 throw Error("Incomplete or clipped API row " + item.id);
+              // A sticky header inside Rspress's scroll container can cover
+              // the first parameter even when the table fits horizontally.
+              if (row.sectionRowIndex === 0) {
+                const header = row.closest("table").tHead;
+                if (
+                  !header ||
+                  header.getBoundingClientRect().bottom >
+                    row.getBoundingClientRect().top + 1
+                )
+                  throw Error(
+                    "Missing or overlapping table header: " + item.id,
+                  );
+              }
               return item.id;
             }),
           );
