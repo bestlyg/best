@@ -7,26 +7,43 @@ from types import SimpleNamespace
 
 import best_sandbox as b
 import pytest
+from best_sandbox.backends import (
+    ExecutionPipe,
+    collect_files,
+    execute_process,
+    prepare_guest,
+    stage_files,
+)
 
 
 def test_backend_abstract_contracts():
-    for cls in (b.SandboxBackend, b.LocalBackend, b.BackendExecution):
+    for cls in (b.SandboxBackend, b.BackendExecution):
         assert inspect.isabstract(cls)
         with pytest.raises(TypeError):
             cls()
     for name in b.__all__:
-        if name.endswith("Backend") and name not in ("SandboxBackend", "LocalBackend"):
+        if name.endswith("Backend") and name != "SandboxBackend":
             cls = getattr(b, name)
             assert issubclass(cls, b.SandboxBackend) and not inspect.isabstract(cls)
-    assert issubclass(b.ExecutionPipe, b.BackendExecution)
+    assert issubclass(ExecutionPipe, b.BackendExecution)
+    for helper in (
+        ExecutionPipe,
+        stage_files,
+        collect_files,
+        execute_process,
+        prepare_guest,
+    ):
+        assert not hasattr(b, helper.__name__)
+    with pytest.raises(TypeError, match="run or open"):
+
+        class Incomplete(b.SandboxBackend):
+            name = "incomplete"
 
 
 @pytest.mark.asyncio
-async def test_local_backend_binds_scope_and_checks_platform():
-    class Echo(b.LocalBackend):
+async def test_default_open_binds_scope_and_checks_platform():
+    class Echo(b.SandboxBackend):
         name = "echo-service"
-        supports_commands = False
-        supports_incremental = False
 
         async def run(self, scope, frame, dispatch):
             return {"stdout": scope.sandbox_id, "stderr": "", "exitCode": 0}
@@ -127,17 +144,17 @@ async def test_callback_handle_cleanup_is_idempotent():
 async def test_public_synchronized_file_helpers(tmp_path):
     tree = {"nested": None, "nested/x": "AP8=", "empty": "", "empty-dir": None}
     limits = b.ResourceLimits(files=4, file_bytes=2, workspace_bytes=2)
-    await b.stage_files(tmp_path, tree, limits)
-    assert await b.collect_files(tmp_path, limits) == tree
+    await stage_files(tmp_path, tree, limits)
+    assert await collect_files(tmp_path, limits) == tree
     with pytest.raises(ValueError, match="empty staging"):
-        await b.stage_files(tmp_path, {"empty": "eA=="})
+        await stage_files(tmp_path, {"empty": "eA=="})
     assert (tmp_path / "empty").read_bytes() == b""
     with pytest.raises(ValueError, match="limit"):
-        await b.collect_files(tmp_path, b.ResourceLimits(workspace_bytes=1))
+        await collect_files(tmp_path, b.ResourceLimits(workspace_bytes=1))
     if sys.platform != "win32":
         (tmp_path / "link").symlink_to(tmp_path / "nested/x")
         with pytest.raises(ValueError, match="Unsafe"):
-            await b.collect_files(tmp_path)
+            await collect_files(tmp_path)
 
 
 @pytest.mark.asyncio
@@ -154,7 +171,7 @@ async def test_public_synchronized_file_helpers(tmp_path):
 )
 async def test_staging_rejects_invalid_paths_data_and_limits(tmp_path, tree):
     with pytest.raises(ValueError):
-        await b.stage_files(tmp_path, tree, b.ResourceLimits(file_bytes=2, files=2))
+        await stage_files(tmp_path, tree, b.ResourceLimits(file_bytes=2, files=2))
     assert not (tmp_path.parent / "escaped").exists()
 
 
@@ -180,7 +197,7 @@ for request in sys.stdin:
         await release.wait()
         return "ok"
 
-    pipe = b.ExecutionPipe(argv, persistent=True)
+    pipe = ExecutionPipe(argv, persistent=True)
     try:
         pending = asyncio.create_task(pipe.run({"keep": True}, dispatch))
         await asyncio.wait_for(waiting.wait(), 5)
@@ -193,7 +210,7 @@ for request in sys.stdin:
     finally:
         release.set()
         await pipe.close()
-    assert (await b.execute_process(argv, {"keep": False}, dispatch))["stdout"] == "ok"
+    assert (await execute_process(argv, {"keep": False}, dispatch))["stdout"] == "ok"
     assert len(pids) == 3
 
 
@@ -203,6 +220,89 @@ async def test_guest_bootstrap_cache_hit_uses_public_api():
         assert "best-sandbox-prepare probe py " in command and not payload
         return "cached"
 
-    assert (await b.prepare_guest(exchange)).startswith(
+    assert (await prepare_guest(exchange)).startswith(
         'python3 -IB "$HOME/.best-sandbox-exec/'
     )
+
+
+@pytest.mark.asyncio
+async def test_backend_factory_binds_scope_and_requires_explicit_capabilities():
+    log = []
+
+    async def run(scope, frame, dispatch):
+        log.append(scope.sandbox_id)
+        return {"stdout": frame["code"], "stderr": "", "exitCode": 0}
+
+    async def close():
+        log.append("close")
+
+    for invalid in [
+        {},
+        {"run": run, "open": run},
+        {"run": True},
+        {"run": run, "supports_commands": "yes"},
+        {"open": run, "close": 0},
+    ]:
+        with pytest.raises(TypeError):
+            b.SandboxBackend.create(name="probe", **invalid)
+    backend = b.SandboxBackend.create(name="probe", run=run, close=close)
+    assert not (
+        backend.supports_network
+        or backend.supports_commands
+        or backend.supports_incremental
+    )
+    with pytest.raises(NotImplementedError, match="workspace"):
+        b.Sandbox.create(backend=backend, workspace_mode="incremental")
+    box = b.Sandbox.create(backend=backend)
+    try:
+        async with box.spawn() as session:
+            assert (await session.bash("first")).stdout == "first"
+            assert log == [session.sandbox_id]
+            assert session.instance_id == session.sandbox_id
+    finally:
+        await box.close()
+    assert log == [session.sandbox_id, "close"]
+    for allow in (False, True):
+        backend = b.SandboxBackend.create(name="probe", run=run, supports_network=allow)
+        box = b.Sandbox.create(
+            backend=backend, permissions=b.SandboxPermissions(network="allow")
+        )
+        try:
+            if allow:
+                async with box.spawn() as session:
+                    assert (await session.bash("probe")).stdout == "probe"
+            else:
+                with pytest.raises(NotImplementedError, match="offline"):
+                    async with box.spawn():
+                        pytest.fail("unexpected network capability")
+        finally:
+            await box.close()
+
+
+@pytest.mark.asyncio
+async def test_host_commands_require_explicit_opt_in():
+    from pydantic import BaseModel, RootModel
+
+    class Empty(BaseModel, extra="forbid"):
+        pass
+
+    text = RootModel[str]
+    cmd = b.Command("probe", input=Empty, output=text, handler=lambda *_: text("ok"))
+
+    async def run(scope, frame, dispatch):
+        reply = await dispatch({"op": "command", "name": "probe", "args": []})
+        return {"exitCode": 0, "stdout": reply["stdout"], "stderr": ""}
+
+    for options in ({}, {"supports_commands": True}):
+        backend = b.SandboxBackend.create(name="tool", run=run, **options)
+        box = b.Sandbox.create(backend=backend, commands=[cmd])
+        try:
+            if options:
+                async with box.spawn() as session:
+                    assert (await session.bash("probe")).stdout == "ok"
+            else:
+                with pytest.raises(NotImplementedError, match="Host commands"):
+                    async with box.spawn():
+                        pytest.fail("unexpected command callback")
+        finally:
+            await box.close()

@@ -54,6 +54,8 @@ class ManagedBackend(SandboxBackend):
     """Use the trusted manager over a private Unix socket. Each session has one non-replayable lease."""
 
     name = "managed"
+    supports_commands = True
+    supports_incremental = True
 
     def __init__(self, socket_path: str | Path, *, volume_mode: str = "sync"):
         if volume_mode not in ("sync", "fuse", "webdav"):
@@ -176,7 +178,7 @@ class InstanceManager:
         ):
             if type(value) is not int or not lo <= value <= hi:
                 raise ValueError("Invalid pool limits")
-        if not backend.supports_commands or backend.volume_mode not in (
+        if backend.supports_commands is not True or backend.volume_mode not in (
             "sync",
             "fuse",
             "webdav",
@@ -423,6 +425,8 @@ class InstanceManager:
                     ):
                         raise ValueError("Invalid mount for managed execution")
                     if "workspaceCache" in frame:
+                        if self._backend.supports_incremental is not True:
+                            raise ValueError("Backend cannot stream workspace blocks")
                         if token and token != frame["workspaceCache"]:
                             raise ValueError("Workspace changed within lease")
                         token = frame["workspaceCache"]

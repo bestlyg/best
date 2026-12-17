@@ -45,8 +45,6 @@ class SyncBackend(SandboxBackend):
     """Bridge a trusted isolated job API using absolute paths and bytes, without a local execution process."""
 
     name = "sync"
-    supports_commands = False
-    supports_incremental = False
 
     def __init__(self, execute: Callable[[SyncRequest], Awaitable[SyncResult]]):
         if not callable(execute):

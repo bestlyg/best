@@ -219,35 +219,11 @@ function localPipe(cfg: BackendFrame) {
   return new ExecutionPipe([...worker, ...(bind ? ["--local-bind"] : [])]);
 }
 
-/** A stateless backend that shares the default session lifecycle. */
-export abstract class LocalBackend extends SandboxBackend {
-  readonly platform?: NodeJS.Platform;
-
-  async open(
-    scope: SessionScope,
-    signal: AbortSignal,
-  ): Promise<BackendExecution> {
-    signal.throwIfAborted();
-    if (this.platform !== undefined && this.platform !== process.platform)
-      throw Error("Wrong host platform");
-    return BackendExecution.create({
-      instanceId: scope.sandboxId,
-      run: (frame, dispatch, signal) =>
-        this.run(scope, frame, dispatch, signal),
-    });
-  }
-
-  /** Execute a single call without storing session state on the backend. */
-  abstract run(
-    scope: SessionScope,
-    frame: BackendFrame,
-    dispatch: BackendDispatch,
-    signal: AbortSignal,
-  ): Promise<BackendReply>;
-}
 /** Use Seatbelt with read-only WebDAV service mounts by default and staged writes. */
-export class MacOSSandboxBackend extends LocalBackend {
+export class MacOSSandboxBackend extends SandboxBackend {
   readonly name: string = "macos";
+  override readonly supportsCommands = true;
+  override readonly supportsIncremental = true;
   override readonly platform = "darwin";
   override readonly volumeMode: "webdav" | "fuse" | "sync";
   override readonly readOnlyFuse = true;
@@ -271,7 +247,7 @@ export class MacOSSandboxBackend extends LocalBackend {
       throw Error("Expected absolute macOS runtime paths");
     this.runtimePaths = Object.freeze([...paths]);
   }
-  async run(
+  override async run(
     scope: SessionScope,
     frame: BackendFrame,
     dispatch: BackendDispatch,
@@ -290,8 +266,10 @@ export class MacOSSandboxBackend extends LocalBackend {
   }
 }
 /** Run through Bubblewrap. Service mounts default to FUSE, while the workspace stays staged. */
-export class LinuxSandboxBackend extends LocalBackend {
+export class LinuxSandboxBackend extends SandboxBackend {
   readonly name: string = "linux";
+  override readonly supportsCommands = true;
+  override readonly supportsIncremental = true;
   override readonly platform = "linux";
   override readonly volumeMode: "sync" | "fuse";
   constructor(opts: { volumeMode?: "sync" | "fuse" } = {}) {
@@ -301,7 +279,7 @@ export class LinuxSandboxBackend extends LocalBackend {
     if (!["sync", "fuse"].includes(this.volumeMode))
       throw Error("Invalid volume mode");
   }
-  async run(
+  override async run(
     scope: SessionScope,
     frame: BackendFrame,
     dispatch: BackendDispatch,
@@ -317,6 +295,8 @@ export class LinuxSandboxBackend extends LocalBackend {
 /** Run the SDK execution module inside WSL2 via wsl.exe and wslpath. */
 export class WSLBackend extends SandboxBackend {
   readonly name: string = "wsl";
+  override readonly supportsCommands = true;
+  override readonly supportsIncremental = true;
   override readonly volumeMode: "sync" | "fuse";
   readonly distribution?: string;
   constructor(
@@ -337,7 +317,7 @@ export class WSLBackend extends SandboxBackend {
     this.volumeMode = volumeMode;
     this.distribution = distribution;
   }
-  async open(scope: SessionScope): Promise<BackendExecution> {
+  override async open(scope: SessionScope): Promise<BackendExecution> {
     if (process.platform !== "win32" || !process.env.SystemRoot)
       throw Error("WSLBackend requires a Windows host");
     const argv = [join(process.env.SystemRoot, "System32", "wsl.exe")];
@@ -394,7 +374,7 @@ function windowsExecution(
 /** Run in Windows AppContainer with read-only ProjFS service volumes and staged writes. */
 export class ProjFSBackend extends SandboxBackend {
   readonly name: string = "projfs";
-  override readonly supportsCommands = false;
+  override readonly supportsIncremental = true;
   override readonly volumeMode: "sync" | "projfs";
   readonly python?: string;
   constructor(opts: { volumeMode?: "sync" | "projfs"; python?: string } = {}) {
@@ -405,7 +385,7 @@ export class ProjFSBackend extends SandboxBackend {
     this.volumeMode = volumeMode;
     this.python = python;
   }
-  async open(scope: SessionScope): Promise<BackendExecution> {
+  override async open(scope: SessionScope): Promise<BackendExecution> {
     return windowsExecution(this, scope, "projfs");
   }
 }
@@ -413,7 +393,7 @@ export class ProjFSBackend extends SandboxBackend {
 /** Run native Windows programs in AppContainer with WinFsp service mounts. */
 export class WinFspBackend extends SandboxBackend {
   readonly name: string = "winfsp";
-  override readonly supportsCommands = false;
+  override readonly supportsIncremental = true;
   override readonly volumeMode: "sync" | "fuse";
   readonly python?: string;
   constructor(opts: { volumeMode?: "sync" | "fuse"; python?: string } = {}) {
@@ -424,7 +404,7 @@ export class WinFspBackend extends SandboxBackend {
     this.volumeMode = volumeMode;
     this.python = python;
   }
-  async open(scope: SessionScope): Promise<BackendExecution> {
+  override async open(scope: SessionScope): Promise<BackendExecution> {
     return windowsExecution(this, scope, "winfsp");
   }
 }
@@ -432,8 +412,8 @@ export class WinFspBackend extends SandboxBackend {
 /** Use a preloaded local container image with no network or host command callbacks. */
 export class DockerSandboxBackend extends SandboxBackend {
   readonly name: string = "docker";
+  override readonly supportsIncremental = true;
   override readonly volumeMode = "sync";
-  override readonly supportsCommands = false;
   readonly lifecycle: "execution" | "session";
   constructor(
     readonly image: string,
@@ -451,7 +431,7 @@ export class DockerSandboxBackend extends SandboxBackend {
     )
       throw Error("Invalid image");
   }
-  async open(scope: SessionScope): Promise<BackendExecution> {
+  override async open(scope: SessionScope): Promise<BackendExecution> {
     const session =
       this.lifecycle === "session"
         ? new ExecutionPipe([...worker, "--docker-session"], {
@@ -487,6 +467,8 @@ export function localBackend(
 /** Connect to an already provisioned Linux guest over SSH. The caller owns the VM lifecycle. */
 export class MicroVMBackend extends SandboxBackend {
   readonly name: string = "microvm";
+  override readonly supportsCommands = true;
+  override readonly supportsIncremental = true;
   override readonly volumeMode: "sync" | "fuse";
   private argv: string[];
   constructor(
@@ -525,7 +507,7 @@ export class MicroVMBackend extends SandboxBackend {
       host,
     ];
   }
-  async open(
+  override async open(
     scope: SessionScope,
     signal: AbortSignal,
   ): Promise<BackendExecution> {
@@ -561,8 +543,6 @@ const exec = promisify(execFile);
 /** Provision a temporary environment with the AgentENV CLI. Only staged volumes are supported. */
 export class AgentEnvBackend extends SandboxBackend {
   readonly name: string = "agentenv";
-  override readonly supportsIncremental = false;
-  override readonly supportsCommands = false;
   constructor(
     private template: string,
     private cli = "aenv",
@@ -583,7 +563,7 @@ export class AgentEnvBackend extends SandboxBackend {
     });
     return stdout.trim();
   }
-  async open(
+  override async open(
     scope: SessionScope,
     signal: AbortSignal,
   ): Promise<BackendExecution> {
@@ -784,6 +764,8 @@ async function cubeGuest(target: string) {
 /** Lease one cloud VM per session. Idle reuse is opt-in and keyed by the identity namespace. */
 export class E2BSandboxBackend extends SandboxBackend {
   readonly name: string = "e2b";
+  override readonly supportsCommands = true;
+  override readonly supportsIncremental = true;
   override readonly volumeMode: "sync" | "fuse";
   private idle = new Map<string, { vm: CloudVM; timer: NodeJS.Timeout }>();
   private leased = 0;
@@ -869,7 +851,7 @@ export class E2BSandboxBackend extends SandboxBackend {
       throw e;
     }
   }
-  async open(
+  override async open(
     scope: SessionScope,
     signal: AbortSignal,
   ): Promise<BackendExecution> {

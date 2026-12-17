@@ -61,7 +61,10 @@ async def test_plugin_order_event_types_and_log_contract():
         ),
         b.logger_plugin(Log()),
     ]
-    box = b.Sandbox.create(backend=b.CustomBackend(open_backend), plugins=plugins)
+    box = b.Sandbox.create(
+        backend=b.SandboxBackend.create(name="custom", open=open_backend),
+        plugins=plugins,
+    )
     plugins.clear()
     async with box.spawn() as s:
         result = await s.bash("private input", call_id="one", env={"SECRET": "hidden"})
@@ -104,7 +107,7 @@ async def test_plugin_terminal_states_and_start_hook_time():
             time.sleep(0.025)
 
     box = b.Sandbox.create(
-        backend=b.CustomBackend(open_backend),
+        backend=b.SandboxBackend.create(name="custom", open=open_backend),
         plugins=[b.SandboxPlugin(on_event=events.append, on_execution_start=delay)],
     )
     async with box.spawn(defer_compute=False) as s:
@@ -139,7 +142,8 @@ async def test_plugin_cleanup_on_failed_open():
 
     events = []
     box = b.Sandbox.create(
-        backend=b.CustomBackend(fail), plugins=[b.SandboxPlugin(on_event=events.append)]
+        backend=b.SandboxBackend.create(name="custom", open=fail),
+        plugins=[b.SandboxPlugin(on_event=events.append)],
     )
     with pytest.raises(RuntimeError, match="cannot open"):
         async with box.spawn(defer_compute=False):

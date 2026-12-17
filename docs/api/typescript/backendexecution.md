@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:BackendExecution -->
 
-类 · `import { BackendExecution } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L259)
+类 · `import { BackendExecution } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L260)
 
 **方法索引**　[`constructor`](#backendexecution-constructor) · [`run`](#backendexecution-run) · [`close`](#backendexecution-close) · [`create`](#backendexecution-create)
 

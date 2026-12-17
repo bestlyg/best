@@ -1,29 +1,29 @@
 ---
-title: ExecutionPipe · TypeScript API
+title: backend.ExecutionPipe · TypeScript API
 pageClass: api-reference api-detail
 ---
 
-# ExecutionPipe {#executionpipe}
+# backend.ExecutionPipe {#executionpipe}
 
 [TypeScript API](../typescript) · [执行后端](../typescript#执行后端) · [Python 的 `ExecutionPipe`](../python/executionpipe)
 
 [逐行 JSON](../../concepts/protocol) 通道，继承 [BackendExecution](./backendexecution)。仅传入宿主选定的受信任程序和参数。默认每次运行创建新进程，持久模式只适用于支持连续请求的程序。并发调用会被拒绝，失败后不会重放请求。
 
-<!-- api:ExecutionPipe -->
+<!-- api:backend.ExecutionPipe -->
 
-类 · `import { ExecutionPipe } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L76)
+类 · `import { ExecutionPipe } from "best-sandbox/backend"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L76)
 
 **方法索引**　[`constructor`](#executionpipe-constructor) · [`create`](#executionpipe-create) · [`close`](#executionpipe-close) · [`run`](#executionpipe-run)
 
 ## 成员与类型
 
-| [`ExecutionPipe`](#executionpipe) · 成员与类型 | 作用与约束 |
+| [`backend.ExecutionPipe`](#executionpipe) · 成员与类型 | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="executionpipe-instanceid" data-path="instanceId" href="#executionpipe-instanceid"><code>instanceId</code></a><br><code class="api-type">string &#124; undefined</code><br><small>只读 · 属性 · 可选 · 来自 [BackendExecution](./backendexecution)</small> | 后端分配的实例 ID。延迟启动期间可能为空，复用云实例时不同句柄也可能相同。 |
 
 ## `constructor`
 
-| [`ExecutionPipe`](#executionpipe) · `constructor` | 作用与约束 |
+| [`backend.ExecutionPipe`](#executionpipe) · `constructor` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="executionpipe-constructor" data-path="constructor" href="#executionpipe-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./executionpipe">ExecutionPipe</a></code><br><small>构造</small> | 指定可信的协议程序。首次运行时启动，关闭后释放子进程。 |
 | <a class="api-member" id="executionpipe-constructor-argv" data-path="constructor.argv" href="#executionpipe-constructor-argv"><code>argv</code></a><br><code class="api-type">readonly string&#91;&#93;</code><br><small>参数 · 必填</small> | 由宿主选定的受信程序及独立参数。程序必须实现逐行 JSON 协议，脚本通过标准输入传递。 |
@@ -33,7 +33,7 @@ pageClass: api-reference api-detail
 
 ## `create`
 
-| [`ExecutionPipe`](#executionpipe) · `create` | 作用与约束 |
+| [`backend.ExecutionPipe`](#executionpipe) · `create` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="executionpipe-create" data-path="create" href="#executionpipe-create"><code>create()</code></a><br><code class="api-type"><a href="./backendexecution">BackendExecution</a></code><br><small>静态 · 方法返回 · 来自 [BackendExecution](./backendexecution)</small> | 用异步函数创建会话句柄。重复关闭只触发一次释放，关闭后不可再运行。 |
 | <a class="api-member" id="executionpipe-create-options" data-path="create.options" href="#executionpipe-create-options"><code>options</code></a><br><code class="api-type">{ instanceId?: string; run: <a href="./backendexecution">BackendExecution</a>&#91;"run"&#93;; close?: <a href="./backendexecution">BackendExecution</a>&#91;"close"&#93;; }</code><br><small>参数 · 必填 · 来自 [BackendExecution](./backendexecution)</small> | 会话实例标识、运行函数和可选的清理函数。 |
@@ -43,13 +43,13 @@ pageClass: api-reference api-detail
 
 ## `close`
 
-| [`ExecutionPipe`](#executionpipe) · `close` | 作用与约束 |
+| [`backend.ExecutionPipe`](#executionpipe) · `close` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="executionpipe-close" data-path="close" href="#executionpipe-close"><code>close()</code></a><br><code class="api-type">Promise&lt;void&gt;</code><br><small>方法返回</small> | 停止进程并等待退出。持久进程异常退出时报告回收失败。 |
 
 ## `run`
 
-| [`ExecutionPipe`](#executionpipe) · `run` | 作用与约束 |
+| [`backend.ExecutionPipe`](#executionpipe) · `run` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="executionpipe-run" data-path="run" href="#executionpipe-run"><code>run()</code></a><br><code class="api-type">Promise&lt;<a href="./backendreply">BackendReply</a>&gt;</code><br><small>方法返回</small> | 发送一个请求并处理回调，等待完整结果。同一管道拒绝并发调用。 |
 | <a class="api-member" id="executionpipe-run-t" data-path="run.T" href="#executionpipe-run-t"><code>T</code></a><br><code class="api-type"><a href="./backendframe">BackendFrame</a></code><br><small>泛型约束</small> | 在通用请求字段上可加入受信任的后端专用参数。 |

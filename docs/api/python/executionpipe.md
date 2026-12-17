@@ -1,29 +1,29 @@
 ---
-title: ExecutionPipe · Python API
+title: backends.ExecutionPipe · Python API
 pageClass: api-reference api-detail
 ---
 
-# ExecutionPipe {#executionpipe}
+# backends.ExecutionPipe {#executionpipe}
 
 [Python API](../python) · [执行后端](../python#执行后端) · [TypeScript 的 `ExecutionPipe`](../typescript/executionpipe)
 
 [逐行 JSON](../../concepts/protocol) 通道，继承 [BackendExecution](./backendexecution)。仅传入宿主选定的受信任程序和参数。默认每次运行创建新进程，持久模式只适用于支持连续请求的程序。并发调用会被拒绝，失败后不会重放请求。
 
-<!-- api:ExecutionPipe -->
+<!-- api:backends.ExecutionPipe -->
 
-类 · `from best_sandbox import ExecutionPipe` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L132)
+类 · `from best_sandbox.backends import ExecutionPipe` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L185)
 
 **方法索引**　[`__init__`](#executionpipe-init) · [`create`](#executionpipe-create) · [`run`](#executionpipe-run) · [`close`](#executionpipe-close)
 
 ## 成员与类型
 
-| [`ExecutionPipe`](#executionpipe) · 成员与类型 | 作用与约束 |
+| [`backends.ExecutionPipe`](#executionpipe) · 成员与类型 | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="executionpipe-instance-id" data-path="instance_id" href="#executionpipe-instance-id"><code>instance_id</code></a><br><code class="api-type">str &#124; None</code><br><small>属性 · 调用约定 · 来自 [BackendExecution](./backendexecution)</small> | 后端分配的实例 ID。延迟启动期间可能为空，复用云实例时不同句柄也可能相同。 |
 
 ## `__init__`
 
-| [`ExecutionPipe`](#executionpipe) · `__init__` | 作用与约束 |
+| [`backends.ExecutionPipe`](#executionpipe) · `__init__` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="executionpipe-init" data-path="__init__" href="#executionpipe-init"><code>&#95;&#95;init&#95;&#95;()</code></a><br><code class="api-type"><a href="./executionpipe">ExecutionPipe</a></code><br><small>构造</small> | 指定可信的协议程序。首次运行时启动，关闭后释放子进程。 |
 | <a class="api-member" id="executionpipe-init-argv" data-path="__init__.argv" href="#executionpipe-init-argv"><code>argv</code></a><br><code class="api-type">Sequence&#91;str&#93;</code><br><small>参数 · 必填</small> | 由宿主选定的受信程序及独立参数。程序必须实现逐行 JSON 协议，脚本通过标准输入传递。 |
@@ -32,7 +32,7 @@ pageClass: api-reference api-detail
 
 ## `create`
 
-| [`ExecutionPipe`](#executionpipe) · `create` | 作用与约束 |
+| [`backends.ExecutionPipe`](#executionpipe) · `create` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="executionpipe-create" data-path="create" href="#executionpipe-create"><code>create()</code></a><br><code class="api-type"><a href="./backendexecution">BackendExecution</a></code><br><small>类方法 · 方法返回 · 来自 [BackendExecution](./backendexecution)</small> | 用异步函数创建会话句柄。重复关闭只触发一次释放，关闭后不可再运行。 |
 | <a class="api-member" id="executionpipe-create-run" data-path="create.run" href="#executionpipe-create-run"><code>run</code></a><br><code class="api-type">Callable&#91;&#91;dict, Callable&#91;&#91;dict&#93;, Awaitable&#91;Any&#93;&#93;&#93;, Awaitable&#91;dict&#93;&#93;</code><br><small>参数 · 必填 · 来自 [BackendExecution](./backendexecution)</small> | 每次运行接收执行帧和宿主回调，返回完整结果。 |
@@ -41,7 +41,7 @@ pageClass: api-reference api-detail
 
 ## `run`
 
-| [`ExecutionPipe`](#executionpipe) · `run` | 作用与约束 |
+| [`backends.ExecutionPipe`](#executionpipe) · `run` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="executionpipe-run" data-path="run" href="#executionpipe-run"><code>run()</code></a><br><code class="api-type">dict</code><br><small>async · 方法返回</small> | 发送一个请求并处理回调，等待完整结果。同一管道拒绝并发调用。 |
 | <a class="api-member" id="executionpipe-run-frame" data-path="run.frame" href="#executionpipe-run-frame"><code>frame</code></a><br><code class="api-type">dict&#91;str, Any&#93;</code><br><small>参数 · 必填</small> | 本次调用的协议帧，含脚本、挂载、限制及本次显式环境变量。 |
@@ -49,7 +49,7 @@ pageClass: api-reference api-detail
 
 ## `close`
 
-| [`ExecutionPipe`](#executionpipe) · `close` | 作用与约束 |
+| [`backends.ExecutionPipe`](#executionpipe) · `close` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="executionpipe-close" data-path="close" href="#executionpipe-close"><code>close()</code></a><br><code class="api-type">None</code><br><small>async · 方法返回</small> | 停止进程并等待退出。持久进程异常退出时报告回收失败。 |
 

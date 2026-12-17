@@ -2,7 +2,7 @@ import DecisionDiagram from "../../theme/DecisionDiagram"
 
 # 后端执行协议
 
-Python SDK 和 TypeScript SDK 分别实现自己的执行模块。两端共享请求与回调的语义。应用使用 [VFS](../volumes/vfs) 时不启动执行进程。[SyncBackend](../backend/sync) 直接调用应用提供的作业接口。[CustomBackend](../backend/custom) 可以把执行请求转换成平台自己的数据结构。
+Python SDK 和 TypeScript SDK 分别实现自己的执行模块。两端共享请求与回调的语义。应用使用 [VFS](../volumes/vfs) 时不启动执行进程。[SyncBackend](../backend/sync) 直接调用应用提供的作业接口。[SandboxBackend](../backend/custom) 可以把执行请求转换成平台自己的数据结构。
 
 内置后端使用换行分隔的 JSON。TypeScript 的 `BackendFrame`、`BackendReply` 和 `BackendDispatch` 描述请求、终态和回调。本地执行默认每次启动一个同语言子进程。选择 [Docker 会话复用](../backend/docker#session) 时，一个会话的多次请求共用一条串行管道，关闭后移除容器。Linux 和 Docker 只有本机入口允许 [bind](../volumes/bind)，请勿将宿主目录路径发给来宾或管理器。
 

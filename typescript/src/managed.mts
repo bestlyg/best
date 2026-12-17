@@ -73,6 +73,8 @@ async function connect(path: string, signal?: AbortSignal) {
 /** Use a private Unix socket to obtain one non-replayable lease per session. */
 export class ManagedBackend extends SandboxBackend {
   readonly name: string = "managed";
+  override readonly supportsCommands = true;
+  override readonly supportsIncremental = true;
   constructor(
     private socketPath: string,
     override readonly volumeMode: "sync" | "fuse" | "webdav" = "sync",
@@ -93,7 +95,7 @@ export class ManagedBackend extends SandboxBackend {
       socket.destroy();
     }
   }
-  async open(
+  override async open(
     scope: SessionScope,
     signal: AbortSignal,
   ): Promise<BackendExecution> {

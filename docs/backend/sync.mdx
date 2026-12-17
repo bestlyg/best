@@ -95,7 +95,7 @@ try {
 2. 将 `files` 中的逻辑路径映射到任务私有根。目录和挂载根用 Python 的 `None` 或 TypeScript 的 `null` 表示，空文件用零长度字节数组表示。按可写根与路径策略限制写入，不要把逻辑绝对路径直接当成宿主路径。
 3. 将 `kind`、`code` 或 `entry`、`argv`、`cwd`、`stdin` 和 `scope.env` 分别传给平台。文件入口的源码已在 `files` 里。按[工作区约定](../concepts/workspace#paths)提供工作区和私有临时目录，平台密钥保留在客户端。
 4. 只返回有变化的 `files`。删除用 `removed` 明确列出。新建嵌套目录时也要返回各级新目录。未返回的文件保持原样。SDK 校验路径、写权限和版本，沿用[提交策略](../concepts/workspace#commit)。写回按文件进行，存储故障可能造成部分提交。
-5. Python 回调处理任务取消，TypeScript 回调把 `AbortSignal` 传给服务客户端。用 `finally` 清理每次调用的作业和临时文件。SDK 关闭会话无法代替远端清理。需要持有跨调用的实例时，使用 [CustomBackend](./custom)。
+5. Python 回调处理任务取消，TypeScript 回调把 `AbortSignal` 传给服务客户端。用 `finally` 清理每次调用的作业和临时文件。SDK 关闭会话无法代替远端清理。需要持有跨调用的实例时，使用 [SandboxBackend.open](./custom#session)。
 
 ## 能力与限制
 

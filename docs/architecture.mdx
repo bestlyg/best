@@ -79,7 +79,7 @@ Python 执行模块位于 `python/src/best_sandbox/_execution.py`，TypeScript �
 | 仅供宿主调用的数据接口 | [Service](./plugins/service) | 按当前作用域鉴权 |
 | 接入日志和指标 | [生命周期插件](./plugins/plugin)与[日志插件](./plugins/logger) | 快速返回，避免记录机密，按 ID 关联 |
 | 已有隔离作业 API | [同步接入](./backend/sync) | 授权文件字节、显式变更、终止与回收 |
-| 使用已有计算平台 | [自定义后端](./backend/custom) | `SandboxBackend` 管理共享连接，`BackendExecution` 管理会话实例。无状态调用可继承 `LocalBackend` |
+| 使用已有计算平台 | [自定义后端](./backend/custom) | `SandboxBackend` 管理共享连接，`BackendExecution` 管理会话实例。无状态调用只需提供 `run` |
 | 接入已有 Agent 工具 | [运行时绑定](./harness) | 在工具内部调用会话执行函数，保留原名称、参数和审批 |
 
 ## 运行协议

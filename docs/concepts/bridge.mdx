@@ -32,8 +32,8 @@
 | --- | --- | --- |
 | 浏览、上传、组装或快照文件 | [独立 VFS](../volumes/vfs) | 无需创建计算实例 |
 | 已有隔离平台提供上传、执行、取回产物的 API | [SyncBackend](../backend/sync) | 无需安装，平台负责代码执行和隔离 |
-| 每次调用独立完成，无须保留实例 | [LocalBackend](../backend/custom#stateless) | 父类绑定会话作用域，子类只处理单次调用 |
-| 调度器按会话分配实例，需要处理双向回调 | [SandboxBackend 和 BackendExecution](../backend/custom#session) | 后端管理共享资源，句柄管理单个会话。已有工厂可以用 `CustomBackend` 包装 |
+| 每次调用独立完成，无须保留实例 | [SandboxBackend.create](../backend/custom#stateless) | 传入 `run`，SDK 负责绑定会话作用域 |
+| 调度器按会话分配实例，需要处理双向回调 | [SandboxBackend 和 BackendExecution](../backend/custom#session) | 后端管理共享资源，句柄管理单个会话。已有工厂可以交给 `SandboxBackend.create` 的 `open` 参数 |
 | 本地原生隔离、Docker、WSL2、远端 Linux 等标准执行路径 | [内置执行后端](../backends) | 使用执行模块投递文件、启动脚本和收集结果 |
 | 连接独立管理器 | [ManagedBackend](../backend/pool#manager) | 由管理器后面的实际后端决定 |
 

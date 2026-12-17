@@ -55,8 +55,9 @@ async def test_sweep_respects_busy_sessions_and_refreshes_on_completion():
         lifecycle=b.SandboxLifecycle(1, 0, 1),
         mounts={"/data": SlowVolume({"n": "42"})},
         services={"wait": wait},
-        backend=b.CustomBackend(
-            AsyncMock(return_value=SimpleNamespace(run=wait, close=AsyncMock()))
+        backend=b.SandboxBackend.create(
+            name="custom",
+            open=AsyncMock(return_value=SimpleNamespace(run=wait, close=AsyncMock())),
         ),
     )
     async with (
@@ -92,7 +93,9 @@ async def test_max_age_cancels_script_and_queue():
 
     handle = SimpleNamespace(run=run, close=AsyncMock())
     box = b.Sandbox.create(
-        backend=b.CustomBackend(AsyncMock(return_value=handle)),
+        backend=b.SandboxBackend.create(
+            name="custom", open=AsyncMock(return_value=handle)
+        ),
         lifecycle=b.SandboxLifecycle(0, 1, 60),
     )
     async with box.spawn() as s:
@@ -114,7 +117,7 @@ async def test_cascading_shutdown_preserves_external_volume_and_frees_private_vi
 
         return SimpleNamespace(close=close)
 
-    backend = b.CustomBackend(factory)
+    backend = b.SandboxBackend.create(name="custom", open=factory)
     backend.close = AsyncMock(side_effect=lambda: trace.append("backend"))
     vol = b.MemoryVolume({"n": "saved"}, capabilities=b.VolumeCapabilities.read_write())
     box = b.Sandbox.create(backend=backend)
@@ -142,7 +145,7 @@ async def test_close_during_preallocation():
         entered.set()
         await asyncio.sleep(20)
 
-    box = b.Sandbox.create(backend=b.CustomBackend(factory))
+    box = b.Sandbox.create(backend=b.SandboxBackend.create(name="custom", open=factory))
 
     async def open_session():
         async with box.spawn(defer_compute=False):
@@ -192,7 +195,7 @@ async def test_cleanup_failure_does_not_skip_siblings_or_backend():
 
         return SimpleNamespace(close=close)
 
-    backend = b.CustomBackend(acquire)
+    backend = b.SandboxBackend.create(name="custom", open=acquire)
     backend.close = AsyncMock(side_effect=lambda: events.append("backend"))
     box = b.Sandbox.create(backend=backend)
     async with box.spawn(session_id="ok", defer_compute=False):

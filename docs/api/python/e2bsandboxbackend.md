@@ -11,17 +11,17 @@ pageClass: api-reference api-detail
 
 <!-- api:E2BSandboxBackend -->
 
-类 · `from best_sandbox import E2BSandboxBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L763)
+类 · `from best_sandbox import E2BSandboxBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L797)
 
 ## 成员与类型
 
 | [`E2BSandboxBackend`](#e2bsandboxbackend) · 成员与类型 | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="e2bsandboxbackend-supports-network" data-path="supports_network" href="#e2bsandboxbackend-supports-network"><code>supports_network</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `False` · 调用约定 · 来自 [SandboxBackend](./sandboxbackend)</small> | 是否能强制执行网络策略。默认关闭，声明支持后实现方负责落实域名等限制。 |
-| <a class="api-member" id="e2bsandboxbackend-supports-commands" data-path="supports_commands" href="#e2bsandboxbackend-supports-commands"><code>supports_commands</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `True` · 调用约定 · 来自 [SandboxBackend](./sandboxbackend)</small> | 是否可以把脚本中的命令转交宿主回调。为假时注册命令会导致会话创建失败。 |
-| <a class="api-member" id="e2bsandboxbackend-supports-incremental" data-path="supports_incremental" href="#e2bsandboxbackend-supports-incremental"><code>supports_incremental</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `True` · 调用约定 · 来自 [SandboxBackend](./sandboxbackend)</small> | 是否可按块交换工作区差异。声明不支持时，SDK 在创建阶段拒绝 incremental。 |
 | <a class="api-member" id="e2bsandboxbackend-read-only-fuse" data-path="read_only_fuse" href="#e2bsandboxbackend-read-only-fuse"><code>read_only_fuse</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `False` · 调用约定 · 来自 [SandboxBackend](./sandboxbackend)</small> | 仅限制 FUSE 挂载。为真时拒绝可写的实时卷，其他模式仍由各自的规则决定。 |
 | <a class="api-member" id="e2bsandboxbackend-name" data-path="name" href="#e2bsandboxbackend-name"><code>name</code></a><br><code class="api-type">str</code><br><small>属性 · 默认 `'e2b'` · 调用约定</small> | 区分后端的名称，记录到每个生命周期事件的 backend 字段。 |
+| <a class="api-member" id="e2bsandboxbackend-supports-commands" data-path="supports_commands" href="#e2bsandboxbackend-supports-commands"><code>supports_commands</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `True` · 调用约定</small> | 是否可以把脚本中的命令转交宿主回调。为假时注册命令会导致会话创建失败。 |
+| <a class="api-member" id="e2bsandboxbackend-supports-incremental" data-path="supports_incremental" href="#e2bsandboxbackend-supports-incremental"><code>supports_incremental</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `True` · 调用约定</small> | 是否可按块交换工作区差异。声明不支持时，SDK 在创建阶段拒绝 incremental。 |
 | <a class="api-member" id="e2bsandboxbackend-volume-mode" data-path="volume_mode" href="#e2bsandboxbackend-volume-mode"><code>volume_mode</code></a><br><code class="api-type">Literal&#91;"sync", "fuse"&#93;</code><br><small>属性 · 调用约定</small> | sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，私有工作区仍会暂存。 |
 
 ## `__init__`
@@ -55,6 +55,8 @@ pageClass: api-reference api-detail
 class E2BSandboxBackend(SandboxBackend):
     """Lease one cloud VM per session. Idle reuse is opt-in and keyed by the identity namespace."""
     name = 'e2b'
+    supports_commands = True
+    supports_incremental = True
 
     def __init__(
         self,

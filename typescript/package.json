@@ -17,6 +17,10 @@
     ".": {
       "types": "./dist/index.d.mts",
       "import": "./dist/index.mjs"
+    },
+    "./backend": {
+      "types": "./dist/backend.d.mts",
+      "import": "./dist/backend.mjs"
     }
   },
   "types": "./dist/index.d.mts",

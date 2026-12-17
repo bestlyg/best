@@ -31,7 +31,7 @@ import {
   type SessionScope,
   Command,
   type SandboxServices,
-  type SandboxBackend,
+  SandboxBackend,
   type SandboxResult,
   createSandboxId,
   validateSandboxId,
@@ -155,6 +155,12 @@ export class Sandbox<T extends SandboxServices = SandboxServices> {
     this.env = environment(options.env);
     this.backend = options.backend ?? localBackend();
     if (
+      typeof this.backend.open !== "function" ||
+      (this.backend.open === SandboxBackend.prototype.open &&
+        typeof this.backend.run !== "function")
+    )
+      throw TypeError("Backend must implement run or open");
+    if (
       (options.workspaceMode !== undefined &&
         !["sync", "incremental"].includes(options.workspaceMode)) ||
       (options.workspaceCommit !== undefined &&
@@ -163,7 +169,7 @@ export class Sandbox<T extends SandboxServices = SandboxServices> {
       throw Error("Invalid workspace options");
     if (
       options.workspaceMode === "incremental" &&
-      this.backend.supportsIncremental === false
+      this.backend.supportsIncremental !== true
     )
       throw Error("Backend cannot stream workspace blocks");
     const mounts = mergeMounts(options.vfs?.bindings(), options.mounts);
@@ -344,9 +350,12 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
       () => this.begin(),
     );
     this.planMounts(this.volumes);
-    if (scope.permissions.network !== "deny" && !backend.supportsNetwork)
+    if (
+      scope.permissions.network !== "deny" &&
+      backend.supportsNetwork !== true
+    )
       throw Error("Backend only supports offline execution");
-    if (handlers.size && backend.supportsCommands === false)
+    if (handlers.size && backend.supportsCommands !== true)
       throw Error("Host commands unavailable");
   }
   private planMounts(volumes: VolumeMounts): BackendFrame["mounts"] {

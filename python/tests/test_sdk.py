@@ -151,7 +151,7 @@ async def test_custom_backend_events_and_cancel():
         return Handle()
 
     box = b.Sandbox.create(
-        backend=b.CustomBackend(open_backend),
+        backend=b.SandboxBackend.create(name="custom", open=open_backend),
         plugins=[b.SandboxPlugin(on_event=broken), b.logger_plugin(Log())],
     )
     async with box.spawn() as s:
@@ -440,7 +440,7 @@ async def test_explicit_runtime_dependency(tmp_path):
 
 
 async def test_worker_error_collects_split_diagnostics():
-    from best_sandbox import execute_process
+    from best_sandbox.backends import execute_process
 
     script = (
         "import os, time; os.write(2, b'Error: '); time.sleep(0.05); "

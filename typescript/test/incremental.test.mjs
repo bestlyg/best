@@ -99,29 +99,33 @@ test("separate preparation, collection and stream budgets", async (t) => {
 });
 
 test("timeout waiting for a transfer is not a completed script", async (t) => {
-  const { CustomBackend } = await import("../dist/index.mjs");
+  const { SandboxBackend } = await import("../dist/index.mjs");
   let runs = 0;
-  const backend = new CustomBackend(async () => ({
-    async run(frame, dispatch, signal) {
-      if (frame.purgeCache) return { exitCode: 0, stdout: "", stderr: "" };
-      runs++;
-      await dispatch({ op: "phase", stage: "execute" });
-      await dispatch({ op: "phase", stage: "collect" });
-      await new Promise((resolve, reject) => {
-        const wait = setTimeout(resolve, 5000);
-        signal.addEventListener(
-          "abort",
-          () => {
-            clearTimeout(wait);
-            reject(signal.reason);
-          },
-          { once: true },
-        );
-      });
-      throw Error("should have been interrupted");
-    },
-    async close() {},
-  }));
+  const backend = SandboxBackend.create({
+    name: "custom",
+    supportsIncremental: true,
+    open: async () => ({
+      async run(frame, dispatch, signal) {
+        if (frame.purgeCache) return { exitCode: 0, stdout: "", stderr: "" };
+        runs++;
+        await dispatch({ op: "phase", stage: "execute" });
+        await dispatch({ op: "phase", stage: "collect" });
+        await new Promise((resolve, reject) => {
+          const wait = setTimeout(resolve, 5000);
+          signal.addEventListener(
+            "abort",
+            () => {
+              clearTimeout(wait);
+              reject(signal.reason);
+            },
+            { once: true },
+          );
+        });
+        throw Error("should have been interrupted");
+      },
+      async close() {},
+    }),
+  });
   const box = Sandbox.create({
     backend,
     workspaceMode: "incremental",

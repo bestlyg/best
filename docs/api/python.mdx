@@ -84,16 +84,15 @@ import ApiLookup from "../../theme/ApiLookup"
 
 ### 执行后端
 
-[选择后端](../backends)后，将实例传给 `Sandbox.create(backend=backend)`。自定义实现可继承 [SandboxBackend](./python/sandboxbackend) 或 [LocalBackend](./python/localbackend)。
+[选择后端](../backends)后，将实例传给 `Sandbox.create(backend=backend)`。自定义后端可使用 [SandboxBackend.create](./python/sandboxbackend#sandboxbackend-create) 或继承基类。底层工具从 `best_sandbox.backends` 导入。
 
 - [SandboxBackend](./python/sandboxbackend) 实现会话后端
 - [BackendExecution](./python/backendexecution) 为每次会话提供执行句柄
-- [LocalBackend](./python/localbackend) 复用无状态后端的会话管理
-- [ExecutionPipe](./python/executionpipe) 通过子进程交换请求和回调
-- [execute_process](./python/execute-process) 向受信任进程发送一次请求
-- [prepare_guest](./python/prepare-guest) 检查并部署远端执行模块
-- [stage_files](./python/stage-files) 把同步卷写入空目录
-- [collect_files](./python/collect-files) 收集同步卷的完整文件树
+- [backends.ExecutionPipe](./python/executionpipe) 通过子进程交换请求和回调
+- [backends.execute_process](./python/execute-process) 向受信任进程发送一次请求
+- [backends.prepare_guest](./python/prepare-guest) 检查并部署远端执行模块
+- [backends.stage_files](./python/stage-files) 把同步卷写入空目录
+- [backends.collect_files](./python/collect-files) 收集同步卷的完整文件树
 - [local_backend](./python/local-backend) 按当前平台选择本机后端
 - [MacOSSandboxBackend](./python/macossandboxbackend) 用 Seatbelt 隔离进程
 - [LinuxSandboxBackend](./python/linuxsandboxbackend) 用 Bubblewrap 隔离进程
@@ -110,7 +109,6 @@ import ApiLookup from "../../theme/ApiLookup"
 - [SyncBackend](./python/syncbackend) 用文件快照接入已有执行服务
 - [SyncRequest](./python/syncrequest) 传给执行服务的文件与脚本
 - [SyncResult](./python/syncresult) 执行状态与文件变更
-- [CustomBackend](./python/custombackend) 包装自定义执行工厂
 - [backends.backend_from_config](./python/backends-backend-from-config) 根据配置创建后端
 
 ### 根包模块

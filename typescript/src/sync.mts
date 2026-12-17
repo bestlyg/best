@@ -38,9 +38,6 @@ export type SyncResult = {
 export class SyncBackend extends SandboxBackend {
   readonly name: string = "sync";
   override readonly volumeMode = "sync";
-  override readonly supportsCommands = false;
-  override readonly supportsNetwork = false;
-  override readonly supportsIncremental = false;
 
   constructor(
     private readonly execute: (
@@ -53,7 +50,7 @@ export class SyncBackend extends SandboxBackend {
       throw TypeError("Expected an async execution callback");
   }
 
-  async open(
+  override async open(
     scope: SessionScope,
     signal: AbortSignal,
   ): Promise<BackendExecution> {

@@ -17,12 +17,12 @@ pageClass: api-reference api-detail
 
 | [`SyncBackend`](#syncbackend) · 成员与类型 | 作用与约束 |
 | --- | --- |
+| <a class="api-member" id="syncbackend-supportscommands" data-path="supportsCommands" href="#syncbackend-supportscommands"><code>supportsCommands</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性 · 来自 [SandboxBackend](./sandboxbackend)</small> | 是否可以把脚本中的命令转交宿主回调。为假时注册命令会导致会话创建失败。 |
+| <a class="api-member" id="syncbackend-supportsnetwork" data-path="supportsNetwork" href="#syncbackend-supportsnetwork"><code>supportsNetwork</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性 · 来自 [SandboxBackend](./sandboxbackend)</small> | 是否能强制执行网络策略。默认关闭，声明支持后实现方负责落实域名等限制。 |
+| <a class="api-member" id="syncbackend-supportsincremental" data-path="supportsIncremental" href="#syncbackend-supportsincremental"><code>supportsIncremental</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性 · 来自 [SandboxBackend](./sandboxbackend)</small> | 是否可按块交换工作区差异。声明不支持时，SDK 在创建阶段拒绝 incremental。 |
 | <a class="api-member" id="syncbackend-readonlyfuse" data-path="readOnlyFuse" href="#syncbackend-readonlyfuse"><code>readOnlyFuse</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性 · 来自 [SandboxBackend](./sandboxbackend)</small> | 仅限制 FUSE 挂载。为真时拒绝可写的实时卷，其他模式仍由各自的规则决定。 |
 | <a class="api-member" id="syncbackend-name" data-path="name" href="#syncbackend-name"><code>name</code></a><br><code class="api-type">string</code><br><small>只读 · 属性</small> | 区分后端的名称，记录到每个生命周期事件的 backend 字段。 |
 | <a class="api-member" id="syncbackend-volumemode" data-path="volumeMode" href="#syncbackend-volumemode"><code>volumeMode</code></a><br><code class="api-type">"sync"</code><br><small>只读 · 属性</small> | 只使用同步视图，在脚本成功退出后校验并应用差异。 |
-| <a class="api-member" id="syncbackend-supportscommands" data-path="supportsCommands" href="#syncbackend-supportscommands"><code>supportsCommands</code></a><br><code class="api-type">false</code><br><small>只读 · 属性</small> | 是否可以把脚本中的命令转交宿主回调。为假时注册命令会导致会话创建失败。 |
-| <a class="api-member" id="syncbackend-supportsnetwork" data-path="supportsNetwork" href="#syncbackend-supportsnetwork"><code>supportsNetwork</code></a><br><code class="api-type">false</code><br><small>只读 · 属性</small> | 是否能强制执行网络策略。默认关闭，声明支持后实现方负责落实域名等限制。 |
-| <a class="api-member" id="syncbackend-supportsincremental" data-path="supportsIncremental" href="#syncbackend-supportsincremental"><code>supportsIncremental</code></a><br><code class="api-type">false</code><br><small>只读 · 属性</small> | 是否可按块交换工作区差异。声明不支持时，SDK 在创建阶段拒绝 incremental。 |
 
 ## `constructor`
 
@@ -55,9 +55,6 @@ pageClass: api-reference api-detail
 export declare class SyncBackend extends SandboxBackend {
   readonly name: string;
   readonly volumeMode = "sync";
-  readonly supportsCommands = false;
-  readonly supportsNetwork = false;
-  readonly supportsIncremental = false;
   constructor(
     execute: (
       request: SyncRequest,

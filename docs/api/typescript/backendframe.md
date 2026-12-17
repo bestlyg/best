@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:BackendFrame -->
 
-类型 · `import type { BackendFrame } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L223)
+类型 · `import type { BackendFrame } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L224)
 
 ## 成员与类型
 

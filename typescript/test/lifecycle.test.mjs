@@ -8,7 +8,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import {
   Sandbox,
   SandboxConfig,
-  CustomBackend,
+  SandboxBackend,
   MemoryVolume,
 } from "best-sandbox";
 
@@ -73,13 +73,16 @@ test("idle expiry skips scripts, services and file operations until completion",
     },
     mounts: { "/data": new SlowVolume({ n: "42" }) },
     services: { wait: () => gate },
-    backend: new CustomBackend(async () => ({
-      async run() {
-        await gate;
-        return { exitCode: 0 };
-      },
-      async close() {},
-    })),
+    backend: SandboxBackend.create({
+      name: "custom",
+      open: async () => ({
+        async run() {
+          await gate;
+          return { exitCode: 0 };
+        },
+        async close() {},
+      }),
+    }),
   });
   t.after(() => {
     resume();
@@ -106,15 +109,18 @@ test("idle expiry skips scripts, services and file operations until completion",
 test("max age cancels running and queued scripts", async () => {
   let releases = 0;
   const box = Sandbox.create({
-    backend: new CustomBackend(async () => ({
-      async run(_frame, _dispatch, signal) {
-        await sleep(5000, null, { signal });
-        return { exitCode: 0 };
-      },
-      async close() {
-        releases++;
-      },
-    })),
+    backend: SandboxBackend.create({
+      name: "custom",
+      open: async () => ({
+        async run(_frame, _dispatch, signal) {
+          await sleep(5000, null, { signal });
+          return { exitCode: 0 };
+        },
+        async close() {
+          releases++;
+        },
+      }),
+    }),
     lifecycle: {
       sessionIdleSeconds: 0,
       sessionMaxSeconds: 1,
@@ -135,12 +141,15 @@ test("max age cancels running and queued scripts", async () => {
 
 test("cascade detaches private views without clearing host volumes", async () => {
   const trace = [];
-  const backend = new CustomBackend(async (scope) => ({
-    instanceId: "vm-" + scope.sandboxId,
-    async close() {
-      trace.push(scope.sandboxId);
-    },
-  }));
+  const backend = SandboxBackend.create({
+    name: "custom",
+    open: async (scope) => ({
+      instanceId: "vm-" + scope.sandboxId,
+      async close() {
+        trace.push(scope.sandboxId);
+      },
+    }),
+  });
   backend.close = async () => trace.push("backend");
   const box = Sandbox.create({ backend });
   const vol = new MemoryVolume({ n: "saved" });
@@ -168,12 +177,13 @@ test("a late backend handle is released during shutdown", async () => {
   let resolve,
     releases = 0;
   const box = Sandbox.create({
-    backend: new CustomBackend(
-      () =>
+    backend: SandboxBackend.create({
+      name: "custom",
+      open: () =>
         new Promise((r) => {
           resolve = r;
         }),
-    ),
+    }),
   });
   const opening = box.spawn({ deferCompute: false });
   const closing = box.close();
@@ -213,12 +223,15 @@ test(
 
 test("cleanup failure does not skip siblings or backend", async () => {
   const events = [];
-  const backend = new CustomBackend(async ({ sessionId }) => ({
-    async close() {
-      events.push(sessionId);
-      if (sessionId === "broken") throw Error("release failure");
-    },
-  }));
+  const backend = SandboxBackend.create({
+    name: "custom",
+    open: async ({ sessionId }) => ({
+      async close() {
+        events.push(sessionId);
+        if (sessionId === "broken") throw Error("release failure");
+      },
+    }),
+  });
   backend.close = async () => events.push("backend");
   const box = Sandbox.create({ backend });
   await box.spawn({ sessionId: "broken", deferCompute: false });

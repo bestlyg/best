@@ -166,18 +166,21 @@ test("directory ownership, version conflicts and snapshots", async (t) => {
 });
 test("custom backend, instrumentation and cancellation", async () => {
   const events = [];
-  const backend = new b.CustomBackend(async () => ({
-    async run(frame, dispatch, signal) {
-      if (frame.code === "slow")
-        await new Promise((resolve, reject) =>
-          signal.addEventListener("abort", () => reject(signal.reason)),
-        );
-      return { exitCode: 0, stdout: "ok", stderr: "" };
-    },
-    async close() {
-      events.push("release");
-    },
-  }));
+  const backend = b.SandboxBackend.create({
+    name: "custom",
+    open: async () => ({
+      async run(frame, dispatch, signal) {
+        if (frame.code === "slow")
+          await new Promise((resolve, reject) =>
+            signal.addEventListener("abort", () => reject(signal.reason)),
+          );
+        return { exitCode: 0, stdout: "ok", stderr: "" };
+      },
+      async close() {
+        events.push("release");
+      },
+    }),
+  });
   const s = await b.Sandbox.create({
     backend,
     plugins: [

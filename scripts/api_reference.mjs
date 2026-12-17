@@ -54,15 +54,21 @@ function memberInfo(node, checker) {
     const previous = rows[path];
     if (previous && previous.role !== role)
       throw Error("Ambiguous member " + path);
+    // Union branches may exclude a callback with "field?: never".
+    // Document the accepted type, independent of the order of the branches.
+    if (previous && value === "never") {
+      previous.optional = true;
+      return;
+    }
     rows[path] = {
       role,
       type:
-        previous && previous.type !== value
+        previous && previous.type !== "never" && previous.type !== value
           ? [
               ...new Set([previous.type, value].flatMap((v) => v.split(" | "))),
             ].join(" | ")
           : value,
-      optional,
+      optional: optional || !!previous?.optional,
     };
   }
   function generics(n, prefix) {

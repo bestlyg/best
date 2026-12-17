@@ -10,9 +10,8 @@ from best_sandbox import (
     Sandbox,
     SandboxBackend,
     SessionScope,
-    collect_files,
-    stage_files,
 )
+from best_sandbox.backends import collect_files, stage_files
 
 COPY = "cp workspace/input.txt workspace/report.txt"
 
@@ -50,8 +49,6 @@ class CopyExecution(BackendExecution):
 
 class CopyBackend(SandboxBackend):
     name = "copy"
-    supports_commands = False
-    supports_incremental = False
 
     async def open(self, scope: SessionScope) -> BackendExecution:
         return CopyExecution(scope)

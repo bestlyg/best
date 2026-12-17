@@ -5,8 +5,22 @@ export { WorkspaceHistory } from "./history.mjs";
 export * from "./policy.mjs";
 export type { SandboxLifecycle } from "./lifecycle.mjs";
 export type { ResourceLimits } from "./limits.mjs";
-export * from "./backends.mjs";
-export { prepareGuest, type GuestExchange } from "./guest.mjs";
+export {
+  localBackend,
+  type LocalBackendOptions,
+  MacOSSandboxBackend,
+  LinuxSandboxBackend,
+  WSLBackend,
+  ProjFSBackend,
+  WinFspBackend,
+  DockerSandboxBackend,
+  MicroVMBackend,
+  AgentEnvBackend,
+  type CloudVM,
+  type CloudBackendOptions,
+  E2BSandboxBackend,
+  CubeSandboxBackend,
+} from "./backends.mjs";
 export { SyncBackend, type SyncRequest, type SyncResult } from "./sync.mjs";
 export { ManagedBackend } from "./managed.mjs";
 export * from "./directory.mjs";

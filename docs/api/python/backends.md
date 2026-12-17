@@ -19,12 +19,11 @@ pageClass: api-reference api-detail
 
 - [SandboxBackend](./sandboxbackend)
 - [BackendExecution](./backendexecution)
-- [LocalBackend](./localbackend)
-- [ExecutionPipe](./executionpipe)
-- [execute_process](./execute-process)
-- [prepare_guest](./prepare-guest)
-- [stage_files](./stage-files)
-- [collect_files](./collect-files)
+- [backends.ExecutionPipe](./executionpipe)
+- [backends.execute_process](./execute-process)
+- [backends.prepare_guest](./prepare-guest)
+- [backends.stage_files](./stage-files)
+- [backends.collect_files](./collect-files)
 - [local_backend](./local-backend)
 - [MacOSSandboxBackend](./macossandboxbackend)
 - [LinuxSandboxBackend](./linuxsandboxbackend)
@@ -36,7 +35,6 @@ pageClass: api-reference api-detail
 - [AgentEnvBackend](./agentenvbackend)
 - [E2BSandboxBackend](./e2bsandboxbackend)
 - [CubeSandboxBackend](./cubesandboxbackend)
-- [CustomBackend](./custombackend)
 - [backends.backend_from_config](./backends-backend-from-config)
 
 <!-- /api -->

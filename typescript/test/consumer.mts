@@ -25,11 +25,11 @@ import {
   type CloudBackendOptions,
   BackendExecution,
   SandboxBackend,
-  LocalBackend,
   type BackendFrame,
   type BackendReply,
   type BackendFileTree,
   type BackendDispatch,
+  type SessionScope,
   type RuntimeKind,
   type RuntimeExecutor,
   type SandboxResult,
@@ -38,19 +38,43 @@ import {
   type ExecutionEndEvent,
   loggerPlugin,
 } from "best-sandbox";
-// @ts-expect-error A backend must provide a name and open.
+// @ts-expect-error The abstract base cannot be instantiated.
 new SandboxBackend();
-// @ts-expect-error A local backend must provide run.
-new LocalBackend();
 // @ts-expect-error Execution handles must provide run.
 new BackendExecution();
-// @ts-expect-error Declaring a name alone cannot create a concrete backend.
-class MissingOpen extends SandboxBackend {
-  readonly name = "missing";
-}
-// @ts-expect-error LocalBackend implements open but still requires run.
-class MissingRun extends LocalBackend {
-  readonly name = "missing";
+// @ts-expect-error Supply one execution strategy.
+SandboxBackend.create({ name: "empty" });
+// @ts-expect-error Two execution strategies would be ambiguous.
+SandboxBackend.create({
+  name: "both",
+  async run() {
+    throw Error();
+  },
+  async open() {
+    throw Error();
+  },
+});
+// @ts-expect-error File utilities belong to the backend entry point.
+import { stageFiles } from "best-sandbox";
+import { stageFiles as stage, type GuestExchange } from "best-sandbox/backend";
+const stateless: SandboxBackend = SandboxBackend.create({
+  name: "probe",
+  async run(scope, frame, dispatch, signal) {
+    signal.throwIfAborted();
+    return { stdout: scope.sandboxId + frame.kind, stderr: "", exitCode: 0 };
+  },
+});
+SandboxBackend.create({
+  name: "stateful",
+  async open(scope, signal) {
+    return stateless.open(scope, signal);
+  },
+});
+class NamedBackend extends SandboxBackend {
+  readonly name = "independent";
+  override async run(scope: SessionScope, frame: BackendFrame) {
+    return { stdout: scope.sandboxId + frame.kind, stderr: "", exitCode: 0 };
+  }
 }
 const lifecycle: SandboxLifecycle = {
   sessionIdleSeconds: 900,

@@ -1,21 +1,21 @@
 ---
-title: executeProcess · TypeScript API
+title: backend.executeProcess · TypeScript API
 pageClass: api-reference api-detail
 ---
 
-# executeProcess {#executeprocess}
+# backend.executeProcess {#executeprocess}
 
 [TypeScript API](../typescript) · [执行后端](../typescript#执行后端) · [Python 的 `execute_process`](../python/execute-process)
 
 适合只处理一次[执行协议](../../concepts/protocol)请求的进程。通过标准输入输出收发帧，子进程退出后才返回。执行程序负责隔离与脚本时限。需要复用进程时选择 [ExecutionPipe](./executionpipe)。
 
-<!-- api:executeProcess -->
+<!-- api:backend.executeProcess -->
 
-函数 · `import { executeProcess } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L176)
+函数 · `import { executeProcess } from "best-sandbox/backend"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L176)
 
 ## 参数与返回值
 
-| [`executeProcess`](#executeprocess) · 成员与类型 | 作用与约束 |
+| [`backend.executeProcess`](#executeprocess) · 成员与类型 | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="executeprocess-t" data-path="T" href="#executeprocess-t"><code>T</code></a><br><code class="api-type"><a href="./backendframe">BackendFrame</a></code><br><small>泛型约束</small> | 在通用请求字段上可加入受信任的后端专用参数。 |
 | <a class="api-member" id="executeprocess-argv" data-path="argv" href="#executeprocess-argv"><code>argv</code></a><br><code class="api-type">readonly string&#91;&#93;</code><br><small>参数 · 必填</small> | 由宿主选定的受信程序及独立参数。程序必须实现逐行 JSON 协议，脚本通过标准输入传递。 |

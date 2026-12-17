@@ -18,6 +18,13 @@ function contracts(entries, py) {
         };
     }
   }
+  for (const choice of ["run", "open"]) {
+    const callback =
+      entries.SandboxBackend.members[
+        (py ? "create." : "create.options.") + choice
+      ];
+    callback.condition = "二选一";
+  }
   const table = py ? "dict" : "TomlTable";
   fields("SandboxConfig", (py ? "__init__" : "constructor") + ".data.", {
     "workspace_mode?": str,
@@ -124,7 +131,15 @@ function resolveMembers(entries, py) {
       }
     }
     if (entry.parent && Object.hasOwn(entries, entry.parent))
-      include(entry.parent);
+      // A session-owning driver uses its handle's run, and the static
+      // factory creates independent backends, not driver instances.
+      include(
+        entry.parent,
+        (root) =>
+          entry.parent !== "SandboxBackend" ||
+          (root !== "create" &&
+            !(own.open && (root === "run" || root === "platform"))),
+      );
     if (!py && entry.kind === "类")
       for (const [path, row] of Object.entries(own)) {
         if (row.role === "字段" && !path.includes(".")) row.role = "属性";
@@ -219,8 +234,12 @@ function typeLabel(type, slugs) {
     .split(/(\b[A-Za-z_]\w*\b)/)
     .map((token) => {
       if (!token) return "";
-      if (!slugs.has(token) || !/^[A-Z]/.test(token)) return token;
-      return '<a href="./' + slugs.get(token) + '">' + token + "</a>";
+      const target =
+        slugs.get(token) ??
+        slugs.get("backend." + token) ??
+        slugs.get("backends." + token);
+      if (!target || !/^[A-Z]/.test(token)) return token;
+      return '<a href="./' + target + '">' + token + "</a>";
     })
     .join("");
 }
@@ -266,15 +285,18 @@ function metadata(m, slugs, py) {
       m.binding.startsWith("{") ? "选项对象内" : code(m.binding) + " 内",
     );
   if (m.keyword) hints.push(m.via ? "关键字" : "仅限关键字");
-  if (m.default !== undefined && m.role === "参数") hints.push("可选");
+  if (m.condition) hints.push(m.condition);
+  if (!m.condition && m.default !== undefined && m.role === "参数")
+    hints.push("可选");
   if (m.default !== undefined)
     hints.push(
       (m.role === "固定" || m.role === "常量" ? "值 " : "默认 ") +
         code(m.default),
     );
-  else if (m.condition) hints.push(m.condition);
-  else if (m.optional) hints.push("可选");
-  else if (["参数", "字段"].includes(m.role)) hints.push("必填");
+  else if (!m.condition) {
+    if (m.optional) hints.push("可选");
+    else if (["参数", "字段"].includes(m.role)) hints.push("必填");
+  }
   if ((m.contract && !m.via) || m.inferred) hints.push("调用约定");
   if (m.via)
     hints.push(

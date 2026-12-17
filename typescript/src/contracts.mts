@@ -1,3 +1,4 @@
+import { checkOptions } from "./options.mjs";
 import type { ResourceLimits } from "./limits.mjs";
 import { commandParser } from "./command.mjs";
 import { z } from "zod";
@@ -301,30 +302,101 @@ class CallbackExecution extends BackendExecution {
   }
 }
 
-/** Own shared resources and open an execution handle per session. */
+/** Implement run for independent calls, or open for a session-owned execution. */
 export abstract class SandboxBackend {
   abstract readonly name: string;
   readonly volumeMode: "sync" | "fuse" | "webdav" | "projfs" = "sync";
-  readonly supportsCommands: boolean = true;
+  readonly platform?: NodeJS.Platform;
+  readonly supportsCommands: boolean = false;
   readonly supportsNetwork: boolean = false;
-  readonly supportsIncremental: boolean = true;
+  readonly supportsIncremental: boolean = false;
   readonly readOnlyFuse: boolean = false;
-  abstract open(
+
+  /** Stateless entry point, bound to each session by the default open. */
+  run?(
+    scope: SessionScope,
+    frame: BackendFrame,
+    dispatch: BackendDispatch,
+    signal: AbortSignal,
+  ): Promise<BackendReply>;
+
+  /** Override to acquire a session-specific resource. */
+  async open(
     scope: SessionScope,
     signal: AbortSignal,
-  ): Promise<BackendExecution>;
+  ): Promise<BackendExecution> {
+    signal.throwIfAborted();
+    if (this.platform !== undefined && this.platform !== process.platform)
+      throw Error("Wrong host platform");
+    if (!this.run) throw TypeError("Backend must implement run or open");
+    return BackendExecution.create({
+      instanceId: scope.sandboxId,
+      run: this.run.bind(this, scope),
+    });
+  }
+
   /** Called after the sandbox has closed all its sessions. */
   async close(): Promise<void> {}
-}
 
-/** Wrap a trusted execution factory. The provider must enforce the capabilities it advertises. */
-export class CustomBackend extends SandboxBackend {
-  readonly name: string = "custom";
-  constructor(
-    readonly open: SandboxBackend["open"],
-    override readonly supportsCommands = true,
-    override readonly supportsNetwork = false,
-  ) {
-    super();
+  /** Build a backend with exactly one run or open callback and optional shared cleanup. */
+  static create(
+    options: {
+      name: string;
+      close?: SandboxBackend["close"];
+      supportsCommands?: boolean;
+      supportsIncremental?: boolean;
+      supportsNetwork?: boolean;
+    } & (
+      | { run: NonNullable<SandboxBackend["run"]>; open?: never }
+      | { open: SandboxBackend["open"]; run?: never }
+    ),
+  ): SandboxBackend {
+    checkOptions(options, [
+      "name",
+      "run",
+      "open",
+      "close",
+      "supportsCommands",
+      "supportsIncremental",
+      "supportsNetwork",
+    ]);
+    const {
+      name,
+      run,
+      open,
+      close,
+      supportsCommands = false,
+      supportsIncremental = false,
+      supportsNetwork = false,
+    } = options;
+    if (typeof name !== "string" || !name.trim())
+      throw TypeError("Expected a backend name");
+    if (
+      (run === undefined) === (open === undefined) ||
+      typeof (run ?? open) !== "function"
+    )
+      throw TypeError("Expected exactly one run or open callback");
+    if (close !== undefined && typeof close !== "function")
+      throw TypeError("Expected a close callback");
+    if (
+      ![supportsCommands, supportsIncremental, supportsNetwork].every(
+        (v) => typeof v === "boolean",
+      )
+    )
+      throw TypeError("Expected boolean backend capabilities");
+    return new (class extends SandboxBackend {
+      readonly name = name;
+      override readonly supportsCommands = supportsCommands;
+      override readonly supportsIncremental = supportsIncremental;
+      override readonly supportsNetwork = supportsNetwork;
+      override readonly run = run;
+      override async open(scope: SessionScope, signal: AbortSignal) {
+        signal.throwIfAborted();
+        return open ? open(scope, signal) : super.open(scope, signal);
+      }
+      override async close() {
+        await close?.();
+      }
+    })();
   }
 }

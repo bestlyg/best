@@ -11,9 +11,9 @@
 
 - 只访问文件时单独用 VirtualFileSystem，无需创建 Sandbox 或启动计算进程。设计理念见 https://bestlyg.github.io/best-sandbox/concepts/bridge
 - 已有受信隔离作业服务时用 SyncBackend(execute)，TypeScript 使用 new SyncBackend(execute)。回调接收 SyncRequest，files 以逻辑绝对路径映射到字节或空目录标记。SyncResult 仅返回变更的 files 与显式删除的 removed。Python 键为 exit_code，TypeScript 为 exitCode。平台自行落实离线、隔离与取消。禁止直接在宿主执行模型代码。无需执行模块。示例见 https://bestlyg.github.io/best-sandbox/backend/sync
-- 自有平台需要保留实例时继承 SandboxBackend，声明 name，实现 open 返回 BackendExecution 子类或 BackendExecution.create 创建的句柄。会话的 run 接收 frame、dispatch，TypeScript 还接收 AbortSignal。句柄 close 释放会话资源，后端 close 释放共享资源。只有单次调用逻辑时继承 LocalBackend，实现 name 和 run(scope, frame, dispatch[, signal])。已有工厂可直接用 CustomBackend 包装。
-- 两端从包根导入。支持命令回调和增量工作区的标志默认开启，未实现时显式关闭 supports_commands、supports_incremental（TypeScript 用 supportsCommands、supportsIncremental）。网络策略能力默认关闭。后端自行落实隔离、权限、资源限制和取消。
-- 按需组合 ExecutionPipe、execute_process / executeProcess、prepare_guest / prepareGuest。stage_files / stageFiles 只接收单个同步卷的相对路径和 Base64 文件树，写入私有空目录。停止写入后再 collect_files / collectFiles，调用方清理临时文件。选择 sync 只改变传输方式。详见 https://bestlyg.github.io/best-sandbox/backend/custom
+- 通用后端从包根导入 SandboxBackend 和 BackendExecution。Python 可写 SandboxBackend.create(name="probe", run=probe)，TypeScript 可写 SandboxBackend.create({ name: "probe", run: probe })。run(scope, frame, dispatch) 只处理一次请求，TypeScript 还接收第四个参数 AbortSignal。需要按会话租用实例时改传 open，返回 BackendExecution 的子类实例或 BackendExecution.create 创建的句柄。run 和 open 必须二选一。也可继承 SandboxBackend 并声明 name，实现 run 或覆盖 open。
+- 句柄 close 释放会话资源，后端 close 释放共享资源。命令回调、增量工作区、网络策略能力默认关闭。后端确实支持时显式开启 supports_commands、supports_incremental、supports_network（TypeScript 用 supportsCommands、supportsIncremental、supportsNetwork）。后端自行落实隔离、权限、资源限制和取消。
+- Python 的进程和文件工具从 best_sandbox.backends 导入，TypeScript 从 "best-sandbox/backend" 导入。按需组合 ExecutionPipe、execute_process / executeProcess、prepare_guest / prepareGuest。stage_files / stageFiles 只接收单个同步卷的相对路径和 Base64 文件树，写入私有空目录。停止写入后再 collect_files / collectFiles，调用方清理临时文件。选择 sync 只改变传输方式。详见 https://bestlyg.github.io/best-sandbox/backend/custom
 
 ## 安装与导入
 
@@ -121,7 +121,7 @@ try {
 - 远程虚拟机按会话申请可选 E2B 或 Cube。Cube 需要私有来宾认证并默认使用 FUSE。已有 Linux 虚拟机且由应用管理生命周期时，可选 MicroVM 通过 SSH 执行。已有 AgentENV 模板可用 CLI 投递同步任务。
 - Cube、E2B、AgentENV 仍需指定 template，MicroVM 使用已有 SSH 主机。backend.open 在实例就绪后校验并按需上传本语言模块，按 SHA-256 缓存。Linux 需提供 Bash、Bubblewrap、对应 SDK 的解释器和脚本所需的其他解释器。Node 的实时 FUSE 还需来宾中的 koffi。详见 https://bestlyg.github.io/best-sandbox/concepts/protocol#guest-setup
 - 脚本需要宿主 Command 时，排除 Docker、ProjFS、WinFsp 和 AgentENV。后者也不支持增量工作区。宿主直接调用 Service 不受此限制。
-- 多进程统一管理实例配额用 ManagedBackend，接入自有调度协议可继承 SandboxBackend 或用 CustomBackend 包装工厂。逐项优劣和前提见 https://bestlyg.github.io/best-sandbox/backends#comparison
+- 多进程统一管理实例配额用 ManagedBackend，接入自有调度协议可继承 SandboxBackend 或用 SandboxBackend.create 包装工厂。逐项优劣和前提见 https://bestlyg.github.io/best-sandbox/backends#comparison
 
 ## 接入 Agent 和宿主命令
 

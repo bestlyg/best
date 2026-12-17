@@ -1088,13 +1088,22 @@ const execution = {
   "create.options.run": "接收执行帧、回调和取消信号的异步执行函数。",
   "create.options.close": "异步释放此会话资源的函数。",
 };
-const local = {
+const backendMethods = {
   ...backendSpec,
   platform:
     "可选的宿主系统名，通过 sys.platform 或 process.platform 对照。省略时不限制宿主。与事件中的后端名称独立。",
-  run: "无状态后端的单次执行入口。会话句柄已由父类创建，子类只需完成本次调用。",
+  run: "无状态后端的单次执行入口，默认 open 将会话作用域传入。覆盖 open 的后端通过返回的句柄执行。",
   "run.scope": backendSpec["open.scope"],
   ...group("run", runFrame),
+};
+const factoryNotes = {
+  name: "事件中的后端名称。必须是非空字符串，不用于选择驱动。",
+  run: "按调用接收作用域、协议帧和回调。默认 open 将作用域绑定到本次会话。",
+  open: "按会话返回独立的 BackendExecution 句柄。与 run 互斥。",
+  close: "所有会话结束后释放共享资源。省略时无需额外清理。",
+  supportsCommands: "是否处理命令回调。默认关闭。",
+  supportsIncremental: "是否处理增量工作区的分块与清理。默认关闭。",
+  supportsNetwork: "是否能实施网络策略。默认关闭。",
 };
 const pipeArgs = {
   argv: "由宿主选定的受信程序及独立参数。程序必须实现逐行 JSON 协议，脚本通过标准输入传递。",
@@ -1109,6 +1118,22 @@ const executeProcessNotes = {
   options: "单次进程的停止方式。",
   "options.stopOnEof": pipeArgs.stopOnEof,
   return: "协议终态中的执行结果。协议错误和异常退出会抛出错误，不会重放。",
+};
+const pipeNotes = {
+  ...execution,
+  ...ctor(
+    "ExecutionPipe",
+    {
+      ...pipeArgs,
+      options: "是否保留进程以及如何通知进程退出。",
+      "options.persistent": pipeArgs.persistent,
+      "options.stopOnEof": pipeArgs.stopOnEof,
+    },
+    "指定可信的协议程序。首次运行时启动，关闭后释放子进程。",
+  ),
+  "run.T": executeProcessNotes.T,
+  run: "发送一个请求并处理回调，等待完整结果。同一管道拒绝并发调用。",
+  close: "停止进程并等待退出。持久进程异常退出时报告回收失败。",
 };
 const prepareGuestNotes = {
   exchange:
@@ -1215,8 +1240,6 @@ const cube = {
     "转交给 E2BSandboxBackend。必须提供 api_key，实例上限、空闲复用和工厂沿用父类设置。",
   ],
 };
-const open =
-  "异步工厂。收到上下文和取消信号后返回实现 BackendExecution 的句柄。";
 Object.assign(common, {
   BackendFileTree: {
     value:
@@ -1338,42 +1361,32 @@ Object.assign(common, {
       "在句柄子类中设置可选的实例标识。",
     ),
   },
-  ExecutionPipe: {
-    ...execution,
-    ...ctor(
-      "ExecutionPipe",
-      {
-        ...pipeArgs,
-        options: "是否保留进程以及如何通知进程退出。",
-        "options.persistent": pipeArgs.persistent,
-        "options.stopOnEof": pipeArgs.stopOnEof,
-      },
-      "指定可信的协议程序。首次运行时启动，关闭后释放子进程。",
-    ),
-    "run.T": executeProcessNotes.T,
-    run: "发送一个请求并处理回调，等待完整结果。同一管道拒绝并发调用。",
-    close: "停止进程并等待退出。持久进程异常退出时报告回收失败。",
-  },
-  executeProcess: executeProcessNotes,
-  execute_process: executeProcessNotes,
-  prepareGuest: prepareGuestNotes,
-  prepare_guest: prepareGuestNotes,
-  GuestExchange: {
+  "backend.ExecutionPipe": pipeNotes,
+  "backends.ExecutionPipe": pipeNotes,
+  "backend.executeProcess": executeProcessNotes,
+  "backends.execute_process": executeProcessNotes,
+  "backend.prepareGuest": prepareGuestNotes,
+  "backends.prepare_guest": prepareGuestNotes,
+  "backend.GuestExchange": {
     command: "SDK 构造的来宾准备命令，经受信传输交给 Linux shell。",
     payload: "写入命令标准输入的 ASCII 内容，探测命令传空字符串。",
     signal: "取消或准备超时时通知传输层停止来宾命令。",
     return: "命令返回的短状态文本。启动与传输错误应抛出异常。",
   },
-  stageFiles: stageNotes,
-  stage_files: stageNotes,
-  collectFiles: collectNotes,
-  collect_files: collectNotes,
+  "backend.stageFiles": stageNotes,
+  "backends.stage_files": stageNotes,
+  "backend.collectFiles": collectNotes,
+  "backends.collect_files": collectNotes,
   SandboxBackend: {
-    ...backendSpec,
+    ...backendMethods,
     volumeMode: backendVolumeMode,
+    create:
+      "创建后端。每次独立完成任务时传 run，按会话分配资源时传 open，二者只能选择一个。",
+    "create.options": "后端名称、执行方式、能力声明和可选的共享清理函数。",
+    ...group("create", factoryNotes),
+    ...group("create.options", factoryNotes),
   },
   LocalBackendOptions: localOpt,
-  LocalBackend: { ...local, volumeMode: backendVolumeMode },
   localBackend: localFactory,
   local_backend: localFactory,
   "backends.backend_from_config": {
@@ -1387,7 +1400,7 @@ Object.assign(common, {
     ],
   },
   MacOSSandboxBackend: {
-    ...local,
+    ...backendMethods,
     runtimePaths,
     python,
     volumeMode: macVolumeMode,
@@ -1402,7 +1415,7 @@ Object.assign(common, {
     ),
   },
   LinuxSandboxBackend: {
-    ...local,
+    ...backendMethods,
     ...ctor(
       "LinuxSandboxBackend",
       {
@@ -1541,22 +1554,6 @@ Object.assign(common, {
       "仅返回新建或更新的逻辑绝对路径。文件用原始字节，目录用 None 或 null。未返回的路径保持不变。",
     removed:
       "明确删除的逻辑绝对路径列表。删除目录须包含子项，不能与 files 重复。",
-  },
-  CustomBackend: {
-    ...backendSpec,
-    volumeMode: stagedMode,
-    ...ctor(
-      "CustomBackend",
-      {
-        ...backendSpec,
-        opener: [
-          "Callable[[SessionScope], Awaitable[执行句柄]]",
-          "异步接收作用域，返回带 instance_id、run 和 close 的会话句柄。",
-        ],
-        open,
-      },
-      "将已有执行工厂适配成后端。默认允许命令回调并拒绝联网。",
-    ),
   },
   CloudBackendOptions: cloud,
   CubeBackendOptions: cube,
@@ -1782,7 +1779,6 @@ const tsNotes = {
   },
   ...Object.fromEntries(
     [
-      "LocalBackend",
       "WSLBackend",
       "ProjFSBackend",
       "WinFspBackend",
@@ -1793,14 +1789,10 @@ const tsNotes = {
       "MicroVMBackend",
       "E2BSandboxBackend",
       "CubeSandboxBackend",
-      "CustomBackend",
     ].map((k) => [
       k,
       {
-        open:
-          k === "CustomBackend"
-            ? open
-            : "创建并返回此后端的会话执行句柄。释放会话时由 SDK 关闭。",
+        open: "创建并返回此后端的会话执行句柄。释放会话时由 SDK 关闭。",
       },
     ]),
   ),

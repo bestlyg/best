@@ -19,10 +19,14 @@ def socket_path():
         yield Path(tmp) / "leases.sock"
 
 
-@pytest.mark.parametrize("mode", ["bind", "sync"])
-async def test_manager_never_forwards_local_sources(socket_path, mode):
+@pytest.mark.parametrize("mode", ["bind", "sync", "incremental"])
+async def test_manager_rejects_local_sources_and_unsupported_incremental(
+    socket_path, mode
+):
     provider = AsyncMock(instance_id="fake")
-    backend = b.CustomBackend(AsyncMock(return_value=provider))
+    backend = b.SandboxBackend.create(
+        name="custom", supports_commands=True, open=AsyncMock(return_value=provider)
+    )
     owner = b.InstanceManager(backend, socket_path)
     await owner.start()
     try:
@@ -33,8 +37,11 @@ async def test_manager_never_forwards_local_sources(socket_path, mode):
         handle = await client.open(scope)
         try:
             mount = {"mode": mode, "source": str(socket_path.parent), "writable": False}
+            frame = {"protocol": 9, "mounts": {"data": mount}}
+            if mode == "incremental":
+                frame = {"protocol": 9, "mounts": {}, "workspaceCache": "session"}
             with pytest.raises(RuntimeError, match="Manager request failed"):
-                await handle.run({"protocol": 9, "mounts": {"data": mount}}, None)
+                await handle.run(frame, None)
             provider.run.assert_not_called()
         finally:
             await handle.close()

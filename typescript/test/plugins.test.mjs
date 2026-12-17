@@ -1,28 +1,33 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CustomBackend, Sandbox, loggerPlugin } from "best-sandbox";
+import { SandboxBackend, Sandbox, loggerPlugin } from "best-sandbox";
 
-const backend = new CustomBackend(async () => ({
-  instanceId: "provider-1",
-  async run(frame, _, signal) {
-    if (frame.code === "timeout") {
-      await new Promise((resolve) => setTimeout(resolve, frame.timeout * 1000));
-      return { exitCode: 124, timedOut: true, stdout: "", stderr: "Timeout" };
-    }
-    if (frame.code === "slow") {
-      signal.throwIfAborted();
-      await new Promise((_, reject) =>
-        signal.addEventListener("abort", () => reject(signal.reason)),
-      );
-    }
-    return {
-      exitCode: frame.code === "fail" ? 7 : 0,
-      stdout: "private output",
-      stderr: "",
-    };
-  },
-  async close() {},
-}));
+const backend = SandboxBackend.create({
+  name: "custom",
+  open: async () => ({
+    instanceId: "provider-1",
+    async run(frame, _, signal) {
+      if (frame.code === "timeout") {
+        await new Promise((resolve) =>
+          setTimeout(resolve, frame.timeout * 1000),
+        );
+        return { exitCode: 124, timedOut: true, stdout: "", stderr: "Timeout" };
+      }
+      if (frame.code === "slow") {
+        signal.throwIfAborted();
+        await new Promise((_, reject) =>
+          signal.addEventListener("abort", () => reject(signal.reason)),
+        );
+      }
+      return {
+        exitCode: frame.code === "fail" ? 7 : 0,
+        stdout: "private output",
+        stderr: "",
+      };
+    },
+    async close() {},
+  }),
+});
 
 test("each plugin gets the generic hook then the named hook, independently", async () => {
   const trace = [],
@@ -157,8 +162,11 @@ test("final statuses and elapsedMs include time in start hooks", async () => {
 test("failed eager opens release the session and notify once", async () => {
   const events = [];
   const box = Sandbox.create({
-    backend: new CustomBackend(async () => {
-      throw Error("cannot open");
+    backend: SandboxBackend.create({
+      name: "custom",
+      open: async () => {
+        throw Error("cannot open");
+      },
     }),
     plugins: [
       {

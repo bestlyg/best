@@ -42,7 +42,7 @@ Python 的 `_execution.py` 和 TypeScript 的 `execution.mts` 各自实现[逐�
 - [工作区与临时目录](docs/concepts/workspace.mdx#paths)由 SDK 和执行模块统一约定。宿主用 `/workspace`，脚本用 `BEST_SANDBOX_WORKSPACE` 和 `TMPDIR`。其他目录通过 `mounts` 提供。调整时同步核对权限、快照、增量传输、历史和 Docker 复用，并运行两端 paths 测试。
 - 挂载用路径到 Volume 的映射。创建会话和更换动态资源时校验整张表，失败保留原卷。执行模块请求按卷发送 `mounts` 记录，响应的 `trees` 只包含同步卷更新。目录卷默认同步，本机 Linux 和 Docker 可选 [bind](docs/volumes/bind.mdx)，仅允许整卷授权。直挂路径不能发给云端或实例管理器。同步卷默认在成功退出后按文件回写，实时可写卷可能在执行中生效。超时或取消不能保证回滚。
 - Command 先用 argparse 或 `node:util.parseArgs` 解析参数，再用 Pydantic 或 Zod 校验输入、输出。处理器接收结构化对象。日志和观测走插件。
-- 后端继承 `SandboxBackend`，每个会话的资源由 `BackendExecution` 持有。无状态后端可继承 `LocalBackend`。复用包根导出的进程、来宾准备与同步文件函数，避免从名称推断平台或授予宿主目录权限。检查第三方示例能否仅通过公开 API 运行。
+- 后端继承 `SandboxBackend`，每个会话的资源由 `BackendExecution` 持有。无状态后端实现 `run`，按会话持有资源时覆盖 `open`。`SandboxBackend.create` 接受二者之一。命令回调、增量工作区、网络策略能力默认关闭。进程、来宾准备与同步文件工具从 `best_sandbox.backends` 或 `best-sandbox/backend` 导入，避免从名称推断平台或授予宿主目录权限。检查第三方示例能否仅通过公开 API 运行。
 - [会话生命周期](docs/concepts/session.mdx#expiry)由两个 SDK 的 Sandbox 计时。检查自动关闭、并发关闭、预分配和一次性插件事件时运行两端 lifecycle 测试。执行模块的遗留目录回收仅针对有租约标记的私有目录，跳过外部挂载和 Docker 执行目录。
 - 增量工作区分开计算准备、执行、回收时限。传输中断或缺失完整终态时不发布暂存差异，不自动重放命令。改变实例复用时检查隔离键、版本、取消、撤销和回收。
 

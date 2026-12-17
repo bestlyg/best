@@ -6,12 +6,11 @@ import {
   BackendExecution,
   Sandbox,
   SandboxBackend,
-  collectFiles,
-  stageFiles,
   type BackendDispatch,
   type BackendFrame,
   type SessionScope,
 } from "best-sandbox";
+import { collectFiles, stageFiles } from "best-sandbox/backend";
 
 const copy = "cp workspace/input.txt workspace/report.txt";
 
@@ -59,10 +58,8 @@ class CopyExecution extends BackendExecution {
 
 class CopyBackend extends SandboxBackend {
   readonly name = "copy";
-  override readonly supportsCommands = false;
-  override readonly supportsIncremental = false;
 
-  async open(scope: SessionScope, signal: AbortSignal) {
+  override async open(scope: SessionScope, signal: AbortSignal) {
     signal.throwIfAborted();
     const directory = await mkdtemp(join(tmpdir(), "copy-"));
     try {

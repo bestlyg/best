@@ -4,14 +4,15 @@ import { mkdtemp, readFile, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as sdk from "best-sandbox";
-
-const {
-  SandboxBackend,
-  LocalBackend,
-  BackendExecution,
+import {
   ExecutionPipe,
-  Sandbox,
-} = sdk;
+  executeProcess,
+  prepareGuest,
+  stageFiles,
+  collectFiles,
+} from "best-sandbox/backend";
+
+const { SandboxBackend, BackendExecution, Sandbox } = sdk;
 
 test("public backend classes share one contract", () => {
   for (const [name, cls] of Object.entries(sdk)) {
@@ -19,13 +20,26 @@ test("public backend classes share one contract", () => {
       assert.ok(cls.prototype instanceof SandboxBackend, name);
   }
   assert.ok(ExecutionPipe.prototype instanceof BackendExecution);
+  for (const helper of [
+    ExecutionPipe,
+    stageFiles,
+    collectFiles,
+    executeProcess,
+    prepareGuest,
+  ])
+    assert.equal(helper.name in sdk, false);
+  class Incomplete extends SandboxBackend {
+    name = "incomplete";
+  }
+  assert.throws(
+    () => Sandbox.create({ backend: new Incomplete() }),
+    /run or open/,
+  );
 });
 
-test("local backend binds each session scope and checks the platform", async () => {
-  class Echo extends LocalBackend {
+test("default open binds each session scope and checks the platform", async () => {
+  class Echo extends SandboxBackend {
     name = "echo";
-    supportsCommands = false;
-    supportsIncremental = false;
     async run(scope) {
       return { stdout: scope.sandboxId, stderr: "", exitCode: 0 };
     }
@@ -161,18 +175,15 @@ test("full sync helpers enforce limits, reject traversal and leave host stdin al
   };
   const limits = { files: 4, fileBytes: 2, workspaceBytes: 2 };
   const listeners = process.stdin.listenerCount("data");
-  await sdk.stageFiles(root, files, limits);
-  assert.deepEqual({ ...(await sdk.collectFiles(root, limits)) }, files);
+  await stageFiles(root, files, limits);
+  assert.deepEqual({ ...(await collectFiles(root, limits)) }, files);
   assert.equal(process.stdin.listenerCount("data"), listeners);
-  await assert.rejects(
-    sdk.stageFiles(root, { empty: "eA==" }),
-    /empty staging/,
-  );
+  await assert.rejects(stageFiles(root, { empty: "eA==" }), /empty staging/);
   assert.equal((await readFile(join(root, "empty"))).length, 0);
-  await assert.rejects(sdk.collectFiles(root, { workspaceBytes: 1 }), /limit/i);
+  await assert.rejects(collectFiles(root, { workspaceBytes: 1 }), /limit/i);
   if (process.platform !== "win32") {
     await symlink(join(root, "nested/x"), join(root, "link"));
-    await assert.rejects(sdk.collectFiles(root), /Unsafe/i);
+    await assert.rejects(collectFiles(root), /Unsafe/i);
   }
   for (const bad of [
     { "../escaped": "YQ==" },
@@ -183,9 +194,7 @@ test("full sync helpers enforce limits, reject traversal and leave host stdin al
     { a: "YWJj" },
   ]) {
     const target = await mkdtemp(join(parent, "invalid-"));
-    await assert.rejects(
-      sdk.stageFiles(target, bad, { files: 2, fileBytes: 2 }),
-    );
+    await assert.rejects(stageFiles(target, bad, { files: 2, fileBytes: 2 }));
   }
   await assert.rejects(readFile(join(parent, "escaped")), { code: "ENOENT" });
 });
@@ -234,8 +243,7 @@ test(
       await pipe.close();
     }
     assert.equal(
-      (await sdk.executeProcess(argv, { keep: false }, dispatch, signal))
-        .stdout,
+      (await executeProcess(argv, { keep: false }, dispatch, signal)).stdout,
       "ok",
     );
     assert.equal(pids.length, 3);
@@ -243,11 +251,99 @@ test(
 );
 
 test("prepareGuest only probes on a cache hit", async () => {
-  const cmd = await sdk.prepareGuest(async (command, payload, signal) => {
+  const cmd = await prepareGuest(async (command, payload, signal) => {
     signal.throwIfAborted();
     assert.match(command, /best-sandbox-prepare probe mjs /);
     assert.equal(payload, "");
     return "cached";
   }, AbortSignal.timeout(5000));
   assert.ok(cmd.startsWith('node "$HOME/.best-sandbox-exec/'));
+});
+
+test("backend factory binds scope and requires explicit capabilities", async () => {
+  const log = [];
+  async function run(scope, frame, dispatch, signal) {
+    signal.throwIfAborted();
+    log.push(scope.sandboxId);
+    return { stdout: frame.code, stderr: "", exitCode: 0 };
+  }
+  for (const invalid of [
+    {},
+    { run, open: run },
+    { run: true },
+    { run, supportsCommands: "yes" },
+    { open: run, close: 0 },
+    { run, unknown: true },
+  ])
+    assert.throws(
+      () => SandboxBackend.create({ name: "probe", ...invalid }),
+      TypeError,
+    );
+  const backend = SandboxBackend.create({
+    name: "probe",
+    run,
+    async close() {
+      log.push("close");
+    },
+  });
+  assert.equal(backend.supportsCommands, false);
+  assert.equal(backend.supportsIncremental, false);
+  assert.equal(backend.supportsNetwork, false);
+  assert.throws(
+    () => Sandbox.create({ backend, workspaceMode: "incremental" }),
+    /workspace/,
+  );
+  const box = Sandbox.create({ backend });
+  const session = await box.spawn();
+  try {
+    assert.equal((await session.bash("first")).stdout, "first");
+    assert.equal(session.instanceId, session.sandboxId);
+    assert.deepEqual(log, [session.sandboxId]);
+  } finally {
+    await box.close();
+  }
+  assert.deepEqual(log, [session.sandboxId, "close"]);
+  for (const allow of [false, true]) {
+    const service = Sandbox.create({
+      backend: SandboxBackend.create({
+        name: "probe",
+        run,
+        supportsNetwork: allow,
+      }),
+      permissions: { network: "allow" },
+    });
+    try {
+      if (allow) {
+        const session = await service.spawn();
+        assert.equal((await session.bash("probe")).stdout, "probe");
+      } else await assert.rejects(service.spawn(), /offline/);
+    } finally {
+      await service.close();
+    }
+  }
+});
+
+test("host commands require explicit opt-in", async () => {
+  const { z } = await import("zod");
+  const command = new sdk.Command("probe", {
+    input: z.strictObject({}),
+    output: z.string(),
+    handler: () => "ok",
+  });
+  async function run(scope, frame, dispatch) {
+    const reply = await dispatch({ op: "command", name: "probe", args: [] });
+    return { exitCode: 0, stdout: reply.stdout, stderr: "" };
+  }
+  for (const options of [{}, { supportsCommands: true }]) {
+    const backend = SandboxBackend.create({ name: "tool", run, ...options });
+    const box = Sandbox.create({ backend, commands: [command] });
+    try {
+      if (options.supportsCommands) {
+        const session = await box.spawn();
+        assert.equal((await session.bash("probe")).stdout, "ok");
+      } else await assert.rejects(box.spawn(), /Host commands/);
+    } finally {
+      await box.close();
+    }
+  }
 });

@@ -13,6 +13,7 @@ import tempfile
 import uuid
 from abc import ABC, abstractmethod
 from collections.abc import Awaitable, Callable, Mapping, Sequence
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 from urllib.parse import urlencode, urlsplit
@@ -88,45 +89,97 @@ class _CallbackExecution(BackendExecution):
 
 
 class SandboxBackend(ABC):
-    """Own backend-wide resources and open one execution handle per session."""
+    """Implement run for independent calls, or open for a session-owned execution."""
 
     @property
     @abstractmethod
     def name(self) -> str:
-        """Stable backend name used by lifecycle events. A class attribute is sufficient."""
+        """Stable event label, independent of the execution driver."""
         ...
 
     volume_mode = "sync"
+    platform: str | None = None
     supports_network = False
-    supports_commands = True
-    supports_incremental = True
+    supports_commands = False
+    supports_incremental = False
     read_only_fuse = False
 
-    @abstractmethod
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        if cls.open is SandboxBackend.open and cls.run is SandboxBackend.run:
+            raise TypeError("Backend must implement run or open")
+
+    async def run(
+        self,
+        scope: SessionScope,
+        frame: dict[str, Any],
+        dispatch: Callable[[dict], Awaitable[Any]],
+    ) -> dict:
+        """Stateless entry point. Backends overriding open use their own handle instead."""
+        raise NotImplementedError("Use the execution returned by open")
+
     async def open(self, scope: SessionScope) -> BackendExecution:
-        """Acquire the session handle. Release partial allocations on failure."""
-        ...
+        """Bind run to this scope. Override to acquire a session-specific resource."""
+        if self.platform is not None and self.platform != sys.platform:
+            raise RuntimeError("Wrong host platform")
+        return BackendExecution.create(
+            partial(self.run, scope), instance_id=scope.sandbox_id
+        )
 
     async def close(self) -> None:
         """Release shared resources once the sandbox has closed all sessions."""
 
+    @staticmethod
+    def create(
+        *,
+        name: str,
+        run: Callable[
+            [SessionScope, dict[str, Any], Callable[[dict], Awaitable[Any]]],
+            Awaitable[dict],
+        ]
+        | None = None,
+        open: Callable[[SessionScope], Awaitable[BackendExecution]] | None = None,
+        close: Callable[[], Awaitable[None]] | None = None,
+        supports_commands: bool = False,
+        supports_incremental: bool = False,
+        supports_network: bool = False,
+    ) -> SandboxBackend:
+        """Build a backend with exactly one run or open callback and an optional shared cleanup."""
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("Expected a backend name")
+        if (run is None) == (open is None) or not callable(
+            run if run is not None else open
+        ):
+            raise TypeError("Expected exactly one run or open callback")
+        if close is not None and not callable(close):
+            raise TypeError("Expected a close callback")
+        if not all(
+            isinstance(flag, bool)
+            for flag in (supports_commands, supports_incremental, supports_network)
+        ):
+            raise TypeError("Expected boolean backend capabilities")
+        backend = _CallbackBackend(name, run, open, close)
+        backend.supports_commands = supports_commands
+        backend.supports_incremental = supports_incremental
+        backend.supports_network = supports_network
+        return backend
 
-class CustomBackend(SandboxBackend):
-    """Wrap a trusted execution factory. The provider must enforce the capabilities it advertises."""
 
-    name = "custom"
+class _CallbackBackend(SandboxBackend):
+    name = ""
 
-    def __init__(
-        self, opener, *, name="custom", supports_commands=True, supports_network=False
-    ):
-        self.name, self._opener = name, opener
-        self.supports_network, self.supports_commands = (
-            supports_network,
-            supports_commands,
-        )
+    def __init__(self, name, run, opener, close):
+        self.name = name
+        self._opener = opener
+        if run is not None:
+            self.run = run
+        if close is not None:
+            self.close = close
 
-    async def open(self, scope: SessionScope) -> BackendExecution:
-        return await self._opener(scope)
+    async def open(self, scope):
+        if self._opener is not None:
+            return await self._opener(scope)
+        return await super().open(scope)
 
 
 class ExecutionPipe(BackendExecution):
@@ -292,31 +345,6 @@ async def collect_files(
     )
 
 
-class LocalBackend(SandboxBackend):
-    """Stateless execution. Supply a name and run operation, sharing the session handle lifecycle."""
-
-    platform: str | None = None
-
-    async def open(self, scope: SessionScope) -> BackendExecution:
-        if self.platform is not None and self.platform != sys.platform:
-            raise RuntimeError("Wrong host platform")
-
-        async def run(frame, dispatch):
-            return await self.run(scope, frame, dispatch)
-
-        return BackendExecution.create(run, instance_id=scope.sandbox_id)
-
-    @abstractmethod
-    async def run(
-        self,
-        scope: SessionScope,
-        frame: dict[str, Any],
-        dispatch: Callable[[dict], Awaitable[Any]],
-    ) -> dict:
-        """Run one call on this platform without storing per-session state on the backend."""
-        ...
-
-
 def _local_pipe(cfg):
     args = list(_WORKER)
     if any(m["mode"] == "bind" for m in cfg["mounts"].values()):
@@ -324,10 +352,12 @@ def _local_pipe(cfg):
     return ExecutionPipe(args)
 
 
-class MacOSSandboxBackend(LocalBackend):
+class MacOSSandboxBackend(SandboxBackend):
     """Use Seatbelt with read-only WebDAV service mounts by default and staged writes."""
 
     name = "macos"
+    supports_commands = True
+    supports_incremental = True
     platform: str = "darwin"
     read_only_fuse = True
 
@@ -366,10 +396,12 @@ class MacOSSandboxBackend(LocalBackend):
         )
 
 
-class LinuxSandboxBackend(LocalBackend):
+class LinuxSandboxBackend(SandboxBackend):
     """Run through Bubblewrap. Service mounts default to FUSE, while the workspace stays staged."""
 
     name = "linux"
+    supports_commands = True
+    supports_incremental = True
     platform: str = "linux"
 
     def __init__(self, *, volume_mode="fuse"):
@@ -390,6 +422,8 @@ class WSLBackend(SandboxBackend):
     """Run the SDK execution module inside WSL2 via wsl.exe and wslpath."""
 
     name = "wsl"
+    supports_commands = True
+    supports_incremental = True
 
     def __init__(self, *, distribution: str | None = None, volume_mode="fuse"):
         if distribution is not None and (
@@ -458,7 +492,7 @@ class ProjFSBackend(SandboxBackend):
     """Run in Windows AppContainer with read-only ProjFS service volumes and staged writes."""
 
     name = "projfs"
-    supports_commands = False
+    supports_incremental = True
 
     def __init__(self, *, volume_mode="projfs", python: str | None = None):
         _windows_options(volume_mode, "projfs", python)
@@ -473,7 +507,7 @@ class WinFspBackend(SandboxBackend):
     """Run native Windows programs in AppContainer with WinFsp service mounts."""
 
     name = "winfsp"
-    supports_commands = False
+    supports_incremental = True
 
     def __init__(self, *, volume_mode="fuse", python: str | None = None):
         _windows_options(volume_mode, "fuse", python)
@@ -488,7 +522,7 @@ class DockerSandboxBackend(SandboxBackend):
     """Use a preloaded local container image with no network or host command callbacks."""
 
     name = "docker"
-    supports_commands = False
+    supports_incremental = True
 
     def __init__(
         self, image: str, *, lifecycle: Literal["execution", "session"] = "execution"
@@ -536,6 +570,8 @@ class MicroVMBackend(SandboxBackend):
     """Connect to an already provisioned Linux guest over SSH. The caller owns the VM lifecycle."""
 
     name = "microvm"
+    supports_commands = True
+    supports_incremental = True
 
     def __init__(
         self, host, *, identity_file=None, port=None, ssh="ssh", volume_mode="sync"
@@ -599,8 +635,6 @@ class AgentEnvBackend(SandboxBackend):
     """Provision a temporary environment with the AgentENV CLI. Only staged volumes are supported."""
 
     name = "agentenv"
-    supports_incremental = False
-    supports_commands = False
 
     def __init__(self, template, *, cli="aenv"):
         if not re.fullmatch("[A-Za-z0-9][A-Za-z0-9_./:@-]*", template):
@@ -764,6 +798,8 @@ class E2BSandboxBackend(SandboxBackend):
     """Lease one cloud VM per session. Idle reuse is opt-in and keyed by the identity namespace."""
 
     name = "e2b"
+    supports_commands = True
+    supports_incremental = True
 
     def __init__(
         self,

@@ -7,21 +7,21 @@ import { Tabs, Tab } from "@rspress/core/theme"
 | 平台提供什么 | 适合的入口 | 接入方负责什么 |
 | --- | --- | --- |
 | 接收文件，返回产物 | [SyncBackend](./sync) | 实现作业回调，按逻辑绝对路径读写字节，无须处理协议帧 |
-| 每次请求独立完成 | [LocalBackend](#stateless) | 声明名称、能力和 `run`，父类绑定会话作用域 |
+| 每次请求独立完成 | [SandboxBackend.create](#stateless) | 只传 `name` 和 `run`，SDK 为每个会话绑定作用域 |
 | 按会话分配实例或连接 | [SandboxBackend 和 BackendExecution](#session) | 按会话获取、使用和释放资源，后端保留共享连接池 |
-| 已有创建句柄的异步函数 | [CustomBackend](#factory) | 把工厂直接交给 SDK，需要时用 `BackendExecution.create` 包装回调 |
+| 已有创建句柄的异步函数 | [SandboxBackend.create](#factory) | 传入 `name` 和 `open`，需要时用 `BackendExecution.create` 包装回调 |
 
 如果只想把新数据源映射到目录，优先实现[自定义卷](../volumes/custom)。需要跨进程分享实例配额时可用[独立管理器](./pool#manager)。
 
 ## 优势与限制
 
-应用可以保留现有调度器和执行服务。SDK 继续负责会话队列、授权文件视图和宿主回调。所有内置后端都继承 `SandboxBackend`，其中 macOS 和 Linux 也展示了如何复用 `LocalBackend`。
+应用可以保留现有调度器和执行服务。SDK 继续负责会话队列、授权文件视图和宿主回调。所有内置后端都继承 `SandboxBackend`。macOS 和 Linux 实现 `run`，Docker 和 Cube 通过 `open` 持有会话资源。
 
 执行平台负责隔离脚本、兑现权限与资源限制、终止任务和回收资源。继承抽象类不会自动提供操作系统隔离。请勿把模型生成的脚本直接交给宿主 Shell。
 
 ## 无状态执行 {#stateless}
 
-例如，一个探测服务只需返回本次请求的语言。下面的 `Probe` 不运行脚本，只用于检查接线。它无需自行实现 `open` 或创建句柄。
+例如，一个探测服务只需返回本次请求的语言。下面的回显函数只用于检查接线，不会执行传入的脚本。创建后端时只需指定 `name` 和 `run`。SDK 会在 `open` 时绑定本次会话的 `scope`。
 
 <Tabs>
 
@@ -29,18 +29,14 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 ```python
 import asyncio
-from best_sandbox import LocalBackend, Sandbox
+from best_sandbox import Sandbox, SandboxBackend
 
-class Probe(LocalBackend):
-    name = "probe"
-    supports_commands = False
-    supports_incremental = False
-
-    async def run(self, scope, frame, dispatch):
-        return {"stdout": frame["kind"], "stderr": "", "exitCode": 0}
+async def probe(scope, frame, dispatch):
+    return {"stdout": frame["kind"], "stderr": "", "exitCode": 0}
 
 async def main():
-    box = Sandbox.create(backend=Probe())
+    backend = SandboxBackend.create(name="probe", run=probe)
+    box = Sandbox.create(backend=backend)
     try:
         async with box.spawn() as session:
             print((await session.bash("echo hi")).stdout)  # bash
@@ -55,24 +51,17 @@ asyncio.run(main())
 <Tab label="TypeScript">
 
 ```ts
-import {
-  LocalBackend, Sandbox,
-  type SessionScope, type BackendFrame, type BackendDispatch,
-} from "best-sandbox"
+import { Sandbox, SandboxBackend } from "best-sandbox"
 
-class Probe extends LocalBackend {
-  readonly name = "probe"
-  override readonly supportsCommands = false
-  override readonly supportsIncremental = false
-
-  async run(scope: SessionScope, frame: BackendFrame,
-            dispatch: BackendDispatch, signal: AbortSignal) {
+const backend = SandboxBackend.create({
+  name: "probe",
+  async run(scope, frame, dispatch, signal) {
     signal.throwIfAborted()
     return { stdout: frame.kind, stderr: "", exitCode: 0 }
-  }
-}
+  },
+})
 
-const box = Sandbox.create({ backend: new Probe() })
+const box = Sandbox.create({ backend })
 try {
   const session = await box.spawn()
   console.log((await session.bash("echo hi")).stdout)  // bash
@@ -85,7 +74,7 @@ try {
 
 </Tabs>
 
-`LocalBackend.open` 会把 `SessionScope` 绑定到本次会话。多个会话可以共用同一个后端对象，当前会话的身份、权限和环境应从 `scope` 读取。设置 `platform` 后，父类在打开句柄时对照 `sys.platform` 或 `process.platform` 检查。`name` 用于标识后端，改名或继承内置类都不能获得宿主目录的 [bind 授权](../volumes/bind)。
+如果需要维护共享的客户端或配置，也可以继承 `SandboxBackend`，声明 `name` 并实现同一签名的 `run`。默认的 `open` 会把 `SessionScope` 绑定到本次会话。多个会话可以共用同一个后端对象，当前会话的身份、权限和环境应从 `scope` 读取。设置 `platform` 后，父类在打开句柄时对照 `sys.platform` 或 `process.platform` 检查。`name` 用于标识后端，改名或继承内置类都不能获得宿主目录的 [bind 授权](../volumes/bind)。
 
 ## 按会话持有资源 {#session}
 
@@ -129,21 +118,21 @@ try {
 
 ## 已有异步工厂 {#factory}
 
-如果已有分配函数，可以将其传入 `CustomBackend`。以下示例把回显函数绑定到一个会话。实际使用时，可在 `create` 中传入异步 `close` 回调来释放工厂分配的资源。生成的句柄只会调用一次释放函数，关闭后再调用 `run` 会报错。
+`SandboxBackend.create` 的 `run` 和 `open` 必须且只能提供一个。已有分配函数时选 `open`。以下示例把回显函数绑定到一个会话。`BackendExecution.create` 的 `close` 负责释放该会话的资源，`SandboxBackend.create` 的 `close` 负责共享资源。生成的句柄只会调用一次释放函数，关闭后再调用 `run` 会报错。
 
 <Tabs>
 
 <Tab label="Python">
 
 ```python
-from best_sandbox import BackendExecution, CustomBackend
+from best_sandbox import BackendExecution, SandboxBackend
 
 async def open_session(scope):
     async def run(frame, dispatch):
         return {"stdout": frame["kind"], "stderr": "", "exitCode": 0}
     return BackendExecution.create(run, instance_id=scope.sandbox_id)
 
-backend = CustomBackend(open_session, supports_commands=False)
+backend = SandboxBackend.create(name="leased", open=open_session)
 ```
 
 </Tab>
@@ -151,18 +140,21 @@ backend = CustomBackend(open_session, supports_commands=False)
 <Tab label="TypeScript">
 
 ```ts
-import { BackendExecution, CustomBackend } from "best-sandbox"
+import { BackendExecution, SandboxBackend } from "best-sandbox"
 
-const backend = new CustomBackend(async (scope, signal) => {
-  signal.throwIfAborted()
-  return BackendExecution.create({
-    instanceId: scope.sandboxId,
-    async run(frame, dispatch, signal) {
-      signal.throwIfAborted()
-      return { stdout: frame.kind, stderr: "", exitCode: 0 }
-    },
-  })
-}, false)
+const backend = SandboxBackend.create({
+  name: "leased",
+  async open(scope, signal) {
+    signal.throwIfAborted()
+    return BackendExecution.create({
+      instanceId: scope.sandboxId,
+      async run(frame, dispatch, signal) {
+        signal.throwIfAborted()
+        return { stdout: frame.kind, stderr: "", exitCode: 0 }
+      },
+    })
+  },
+})
 ```
 
 </Tab>
@@ -171,7 +163,7 @@ const backend = new CustomBackend(async (scope, signal) => {
 
 ## 按需组合公共函数 {#helpers}
 
-下列类和函数都可以从 `best_sandbox` 或 `best-sandbox` 包根导入。平台已有自己的传输或文件 API 时，只选用缺少的部分即可。
+`SandboxBackend`、`BackendExecution` 和 `SyncBackend` 从包根导入。进程通信、来宾准备与同步文件工具单独提供。Python 使用 `from best_sandbox.backends import stage_files, collect_files`，TypeScript 使用 `import { stageFiles, collectFiles } from "best-sandbox/backend"`。平台已有自己的传输或文件 API 时只需选用缺少的部分。
 
 | 需求 | Python | TypeScript | 使用边界 |
 | --- | --- | --- | --- |
@@ -188,7 +180,7 @@ const backend = new CustomBackend(async (scope, signal) => {
 
 ## 接入前核对 {#checklist}
 
-- **能力**　基类默认使用 `sync`，命令回调和增量工作区标志默认开启。没有实现这些操作时，像 `Probe` 一样关闭 `supports_commands`、`supports_incremental`，TypeScript 对应 `supportsCommands`、`supportsIncremental`。上面的工厂回显示例只用于默认同步工作区。只有能实施网络策略时才启用 `supports_network` 或 `supportsNetwork`。
+- **能力**　默认使用 `sync`，命令回调、增量工作区与网络策略均默认关闭。只有服务已实现相应能力时才开启。可以在子类中声明，也可以传给 `SandboxBackend.create`。Python 字段为 `supports_commands`、`supports_incremental`、`supports_network`，TypeScript 对应 `supportsCommands`、`supportsIncremental`、`supportsNetwork`。例如，支持命令回调的应用可传 `supports_commands=True` 或 `supportsCommands: true`。开启网络策略能力后仍需按会话权限决定是否放行网络。
 - **脚本**　核对 `protocol = 9` 与 `kind`。内联源码在 `code`，按文件执行时从 `entry` 读取。按[工作区约定](../concepts/workspace#paths)准备 `BEST_SANDBOX_WORKSPACE` 和 `TMPDIR`，拒绝未实现的请求。
 - **文件**　按 `mounts` 中每项的 `mode` 和 `writable` 处理。结果的 `trees` 只包含有更新的可写同步卷，每个卷需返回完整视图。省略整个卷表示保持原样。
 - **失败路径**　验证分配中断、非零退出、超时、取消、越权读写、并发关闭和资源回收。平台无法提供声明的能力时应拒绝请求。

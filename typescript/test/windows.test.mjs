@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import * as b from "best-sandbox";
+import { ExecutionPipe } from "best-sandbox/backend";
 
 const config = (name) =>
   b.SandboxConfig.fromFile(
@@ -21,7 +22,7 @@ function platform(t, value) {
 
 test("a custom backend name cannot select a different Windows driver", async (t) => {
   platform(t, "win32");
-  t.mock.method(b.ExecutionPipe.prototype, "run", async (frame) => frame);
+  t.mock.method(ExecutionPipe.prototype, "run", async (frame) => frame);
   for (const [Driver, expected] of [
     [b.ProjFSBackend, "projfs"],
     [b.WinFspBackend, "winfsp"],

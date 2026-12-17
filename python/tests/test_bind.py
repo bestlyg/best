@@ -64,7 +64,14 @@ async def test_bind_rejects_filtered_or_forwarded_views(tmp_path):
         ({"permissions": b.SandboxPermissions(deny_write=["/project/x"])}, {}),
         ({"workspace_commit": "manual"}, {}),
         ({"backend": b.MacOSSandboxBackend()}, {}),
-        ({"backend": b.CustomBackend(None, name="docker")}, {}),
+        (
+            {
+                "backend": b.SandboxBackend.create(
+                    name="docker", open=b.DockerSandboxBackend(IMAGE).open
+                )
+            },
+            {},
+        ),
         ({"backend": DerivedDocker(IMAGE)}, {}),
         ({"backend": DerivedLinux()}, {}),
         ({}, {"/other": b.DirectoryVolume(tmp_path)}),

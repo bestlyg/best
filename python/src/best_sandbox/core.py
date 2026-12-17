@@ -364,7 +364,10 @@ class Sandbox:
             "manual",
         ):
             raise ValueError("Invalid workspace options")
-        if workspace_mode == "incremental" and not self.backend.supports_incremental:
+        if (
+            workspace_mode == "incremental"
+            and self.backend.supports_incremental is not True
+        ):
             raise NotImplementedError("Backend cannot stream workspace blocks")
         if limits is not None and not isinstance(limits, ResourceLimits):
             raise TypeError("Expected ResourceLimits")
@@ -535,9 +538,12 @@ class SandboxSession:
             )
         self.mounts = self.vfs._bind(self._ensure, self._activity)
         self._plan_mounts(self.mounts)
-        if scope.permissions.network != "deny" and not owner.backend.supports_network:
+        if (
+            scope.permissions.network != "deny"
+            and owner.backend.supports_network is not True
+        ):
             raise NotImplementedError("Backend only supports offline execution")
-        if commands and not owner.backend.supports_commands:
+        if commands and owner.backend.supports_commands is not True:
             raise NotImplementedError("Host commands unavailable")
 
     def _plan_mounts(self, volumes):

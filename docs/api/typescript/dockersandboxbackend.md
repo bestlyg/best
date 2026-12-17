@@ -11,19 +11,19 @@ pageClass: api-reference api-detail
 
 <!-- api:DockerSandboxBackend -->
 
-类 · `import { DockerSandboxBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L433)
+类 · `import { DockerSandboxBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L413)
 
 ## 成员与类型
 
 | [`DockerSandboxBackend`](#dockersandboxbackend) · 成员与类型 | 作用与约束 |
 | --- | --- |
+| <a class="api-member" id="dockersandboxbackend-supportscommands" data-path="supportsCommands" href="#dockersandboxbackend-supportscommands"><code>supportsCommands</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性 · 来自 [SandboxBackend](./sandboxbackend)</small> | 是否可以把脚本中的命令转交宿主回调。为假时注册命令会导致会话创建失败。 |
 | <a class="api-member" id="dockersandboxbackend-supportsnetwork" data-path="supportsNetwork" href="#dockersandboxbackend-supportsnetwork"><code>supportsNetwork</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性 · 来自 [SandboxBackend](./sandboxbackend)</small> | 是否能强制执行网络策略。默认关闭，声明支持后实现方负责落实域名等限制。 |
-| <a class="api-member" id="dockersandboxbackend-supportsincremental" data-path="supportsIncremental" href="#dockersandboxbackend-supportsincremental"><code>supportsIncremental</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性 · 来自 [SandboxBackend](./sandboxbackend)</small> | 是否可按块交换工作区差异。声明不支持时，SDK 在创建阶段拒绝 incremental。 |
 | <a class="api-member" id="dockersandboxbackend-readonlyfuse" data-path="readOnlyFuse" href="#dockersandboxbackend-readonlyfuse"><code>readOnlyFuse</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性 · 来自 [SandboxBackend](./sandboxbackend)</small> | 仅限制 FUSE 挂载。为真时拒绝可写的实时卷，其他模式仍由各自的规则决定。 |
 | <a class="api-member" id="dockersandboxbackend-image" data-path="image" href="#dockersandboxbackend-image"><code>image</code></a><br><code class="api-type">string</code><br><small>只读 · 属性</small> | 预先加载到本机的容器镜像引用。请确保镜像包含所需的执行环境。 |
 | <a class="api-member" id="dockersandboxbackend-name" data-path="name" href="#dockersandboxbackend-name"><code>name</code></a><br><code class="api-type">string</code><br><small>只读 · 属性</small> | 区分后端的名称，记录到每个生命周期事件的 backend 字段。 |
+| <a class="api-member" id="dockersandboxbackend-supportsincremental" data-path="supportsIncremental" href="#dockersandboxbackend-supportsincremental"><code>supportsIncremental</code></a><br><code class="api-type">true</code><br><small>只读 · 属性</small> | 是否可按块交换工作区差异。声明不支持时，SDK 在创建阶段拒绝 incremental。 |
 | <a class="api-member" id="dockersandboxbackend-volumemode" data-path="volumeMode" href="#dockersandboxbackend-volumemode"><code>volumeMode</code></a><br><code class="api-type">"sync"</code><br><small>只读 · 属性</small> | 只使用同步视图，在脚本成功退出后校验并应用差异。 |
-| <a class="api-member" id="dockersandboxbackend-supportscommands" data-path="supportsCommands" href="#dockersandboxbackend-supportscommands"><code>supportsCommands</code></a><br><code class="api-type">false</code><br><small>只读 · 属性</small> | 是否可以把脚本中的命令转交宿主回调。为假时注册命令会导致会话创建失败。 |
 | <a class="api-member" id="dockersandboxbackend-lifecycle" data-path="lifecycle" href="#dockersandboxbackend-lifecycle"><code>lifecycle</code></a><br><code class="api-type">"execution" &#124; "session"</code><br><small>只读 · 属性</small> | execution 每次启动临时容器。session 仅在当前会话内复用干净的容器。 |
 
 ## `constructor`
@@ -55,8 +55,8 @@ pageClass: api-reference api-detail
 export declare class DockerSandboxBackend extends SandboxBackend {
   readonly image: string;
   readonly name: string;
+  readonly supportsIncremental = true;
   readonly volumeMode = "sync";
-  readonly supportsCommands = false;
   readonly lifecycle: "execution" | "session";
   constructor(
     image: string,

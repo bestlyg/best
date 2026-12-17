@@ -104,16 +104,15 @@ import ApiLookup from "../../theme/ApiLookup"
 
 ### 执行后端
 
-将构造出的对象传给 `Sandbox.create({ backend })`。涉及云端实例时请核对服务配额和计费。
+将构造出的对象传给 `Sandbox.create({ backend })`。自定义后端可使用 [SandboxBackend.create](./typescript/sandboxbackend#sandboxbackend-create) 或继承基类。底层工具从 `best-sandbox/backend` 导入。涉及云端实例时请核对服务配额和计费。
 
 - [SandboxBackend](./typescript/sandboxbackend) 实现会话后端
-- [LocalBackend](./typescript/local-backend-class) 复用无状态后端的会话管理
-- [ExecutionPipe](./typescript/executionpipe) 通过子进程交换请求和回调
-- [executeProcess](./typescript/executeprocess) 向受信任进程发送一次请求
-- [prepareGuest](./typescript/prepareguest) 检查并部署远端执行模块
-- [stageFiles](./typescript/stagefiles) 把同步卷写入空目录
-- [collectFiles](./typescript/collectfiles) 收集同步卷的完整文件树
-- [GuestExchange](./typescript/guestexchange) 定义来宾安装通道
+- [backend.ExecutionPipe](./typescript/executionpipe) 通过子进程交换请求和回调
+- [backend.executeProcess](./typescript/executeprocess) 向受信任进程发送一次请求
+- [backend.prepareGuest](./typescript/prepareguest) 检查并部署远端执行模块
+- [backend.stageFiles](./typescript/stagefiles) 把同步卷写入空目录
+- [backend.collectFiles](./typescript/collectfiles) 收集同步卷的完整文件树
+- [backend.GuestExchange](./typescript/guestexchange) 定义来宾安装通道
 - [localBackend](./typescript/localbackend) 按当前平台选择本机后端
 - [LocalBackendOptions](./typescript/localbackendoptions) 设置本机卷模式与解释器
 - [MacOSSandboxBackend](./typescript/macossandboxbackend) 用 Seatbelt 隔离进程
@@ -132,7 +131,6 @@ import ApiLookup from "../../theme/ApiLookup"
 - [SyncBackend](./typescript/syncbackend) 用文件快照接入已有执行服务
 - [SyncRequest](./typescript/syncrequest) 传给执行服务的文件与脚本
 - [SyncResult](./typescript/syncresult) 执行状态与文件变更
-- [CustomBackend](./typescript/custombackend) 包装自定义执行工厂
 
 ### 签名依赖
 
