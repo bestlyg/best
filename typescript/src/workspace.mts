@@ -22,7 +22,7 @@ export class Transfer {
     readonly fileLimit = 4096,
   ) {}
   async describe(rel: string) {
-    const path = "/workspace/" + rel,
+    const path = this.vfs.workspacePath + "/" + rel,
       [v, p] = this.vfs.resolve(path, "read"),
       { size, version } = await v.stat(p);
     if (
@@ -56,7 +56,10 @@ export class Transfer {
         length > Math.min(BLOCK, size - offset, this.maxTotal - this.sentBytes)
       )
         throw Error("Invalid range");
-      const [v, p] = this.vfs.resolve("/workspace/" + path, "read");
+      const [v, p] = this.vfs.resolve(
+        this.vfs.workspacePath + "/" + path,
+        "read",
+      );
       let data: Uint8Array;
       if (v.readRange === Volume.prototype.readRange) {
         if (this.last?.path !== path)

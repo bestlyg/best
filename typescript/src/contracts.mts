@@ -18,6 +18,8 @@ export type SessionScope = Readonly<{
   permissions: SandboxPermissions;
   limits: ResourceLimits;
   sandboxId: string;
+  workspacePath: string;
+  tempPath: string;
 }>;
 /** Output of a host command. A nonzero exit status indicates a command failure. */
 export type CommandResult = {
@@ -221,7 +223,9 @@ export type SandboxServices = Record<
 export type RunnerFileTree = Record<string, string | null>;
 /** A single Runner protocol for inline source and mounted scripts. */
 export type RunnerFrame = {
-  protocol: 8;
+  protocol: 9;
+  workspacePath?: string;
+  tempPath?: string;
   limits?: ResourceLimits;
   workspaceCache?: string;
   collectOnFailure?: boolean;

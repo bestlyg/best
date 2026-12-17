@@ -230,6 +230,8 @@ for (const name of ["winfsp", "wsl", "projfs"]) {
       const box = await (
         await config(name)
       ).create({
+        workspacePath: "/project",
+        tempPath: "/scratch",
         mounts: {
           "/input": new b.MemoryVolume({ x: "42" }),
           "/output": new b.MemoryVolume(
@@ -241,26 +243,31 @@ for (const name of ["winfsp", "wsl", "projfs"]) {
       const s = await box.spawn();
       try {
         await s.vfs.writeFile(
-          "/workspace/main.mts",
+          "/project/main.mts",
           [
             'import {readFileSync,writeFileSync} from "node:fs"',
             'const n: string = readFileSync("input/x","utf8")',
             'if(n!==process.env.EXPECTED) throw Error("unexpected input")',
             'writeFileSync("output/a",n)',
-            'writeFileSync("workspace/ok",n)',
+            'import {tmpdir} from "node:os"',
+            'import {basename,join} from "node:path"',
+            "const root=process.env.BEST_SANDBOX_WORKSPACE!",
+            'if (basename(root)!=="project" || basename(tmpdir())!=="scratch") throw Error("unexpected path")',
+            'writeFileSync(join(tmpdir(),"temp"),n)',
+            'writeFileSync(join(root,"ok"),readFileSync(join(tmpdir(),"temp")))',
           ].join("\n"),
         );
-        const result = await s.runFile("/workspace/main.mts", {
+        const result = await s.runFile("/project/main.mts", {
           env: { EXPECTED: "42" },
         });
         assert.equal(result.exitCode, 0, result.stderr);
         assert.equal(await s.vfs.readFile("/output/a"), "42");
-        assert.equal(await s.vfs.readFile("/workspace/ok"), "42");
+        assert.equal(await s.vfs.readFile("/project/ok"), "42");
         const failure = await s.ts(
-          'import {writeFileSync} from "node:fs";writeFileSync("workspace/ok","0");process.exit(7)',
+          'import {writeFileSync} from "node:fs";writeFileSync("project/ok","0");process.exit(7)',
         );
         assert.equal(failure.exitCode, 7, failure.stderr);
-        assert.equal(await s.vfs.readFile("/workspace/ok"), "42");
+        assert.equal(await s.vfs.readFile("/project/ok"), "42");
       } finally {
         await s.close();
         await box.close();

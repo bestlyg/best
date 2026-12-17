@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:RunnerReply -->
 
-类型 · `import type { RunnerReply } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L251)
+类型 · `import type { RunnerReply } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L255)
 
 ## 成员与类型
 

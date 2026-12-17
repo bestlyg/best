@@ -5,6 +5,78 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 `/workspace` 是每次会话的默认可写目录。未指定挂载时，SDK 为每个会话创建一个全新的可读写内存卷。输入数据可以挂到单独的只读目录，让脚本只把最终成果写入工作区。
 
+## 自定义工作区和临时目录 {#paths}
+
+工作区用来交付文件，临时目录用来存放中间结果。宿主侧 Runner 在系统临时目录下创建私有执行目录，macOS 上的 Docker 使用用户主目录以便共享。脚本的临时目录配置只作用于隔离环境。下表给出两个默认路径。本文其余示例使用这组默认值。
+
+| 用途 | Python 与 TOML | TypeScript 创建参数 | 脚本内的实际位置 |
+|---|---|---|---|
+| 会话工作区 | `workspace_path = "/workspace"` | `workspacePath: "/workspace"` | `$BEST_SANDBOX_WORKSPACE` |
+| 临时文件 | `temp_path = "/tmp"` | `tempPath: "/tmp"` | `$TMPDIR`，`TMP` 和 `TEMP` 也指向这里 |
+
+例如将工作区改成 `/project`，临时目录改成 `/scratch`。以下 Python 片段放入异步函数中运行。脚本先在临时目录生成结果，再把成品复制到工作区。结束时 SDK 只需读取成品。
+
+<Tabs>
+
+<Tab label="Python">
+
+```python
+from best_sandbox import Sandbox
+
+box = Sandbox.create(workspace_path="/project", temp_path="/scratch")
+try:
+    async with box.spawn() as s:
+        result = await s.bash(
+            'echo 42 > "$TMPDIR/part" && cp "$TMPDIR/part" "$BEST_SANDBOX_WORKSPACE/result"'
+        )
+        if result.exit_code:
+            raise RuntimeError(result.stderr)
+        print(await s.vfs.read_file(f"{s.scope.workspace_path}/result"))
+finally:
+    await box.close()
+```
+
+</Tab>
+<Tab label="TypeScript">
+
+```ts
+import { Sandbox } from "best-sandbox"
+
+const box = Sandbox.create({ workspacePath: "/project", tempPath: "/scratch" })
+try {
+  const s = await box.spawn()
+  const result = await s.bash(
+    'echo 42 > "$TMPDIR/part" && cp "$TMPDIR/part" "$BEST_SANDBOX_WORKSPACE/result"'
+  )
+  if (result.exitCode) throw Error(result.stderr)
+  console.log(await s.vfs.readFile(s.scope.workspacePath + "/result"))
+} finally {
+  await box.close()
+}
+```
+
+</Tab>
+<Tab label="TOML">
+
+```toml
+workspace_path = "/project"
+temp_path = "/scratch"
+```
+
+写在基础文件的顶层，放在首个表头之前。两个 SDK 的 `SandboxConfig` 使用相同的键。调用 `config.create` 时可以显式覆盖。后续配置层和 `spawn` 无法更改路径。
+
+</Tab>
+</Tabs>
+
+### 脚本如何找到文件
+
+- 宿主使用逻辑路径，如 `/project/result`。`cwd`、入口文件和读写权限规则也要使用新路径。改名不会自动改写旧规则或脚本中的字符串。指定 `cwd="/project"` 后可直接用相对路径 `result`。
+- 脚本用环境变量获取真实目录。Python 可用 `tempfile.gettempdir()` 和 `os.environ["BEST_SANDBOX_WORKSPACE"]`，Node 可用 `os.tmpdir()` 和 `process.env.BEST_SANDBOX_WORKSPACE`。这些变量由 Runner 设置，不能在 `env` 中覆盖。
+- Linux、WSL2、Linux 来宾和 Docker 中，这个例子的临时文件系统挂在 `/scratch`。`scratch_bytes` 限制也随之移动。macOS 和原生 Windows 将路径名放入每次执行独有的私有目录，实际前缀会变化。配置不会授予对宿主 `/project` 或 `/scratch` 的访问权。
+- 临时目录不出现在 `session.vfs`、工作区快照和历史中。通常每次执行后清空。[复用 Docker 容器](../backend/docker#session)时，临时文件可能留到容器重建或会话结束。需要跨调用读取的内容请写入工作区。
+
+两个路径都只接受单层绝对路径，名称以小写字母开头，之后可用小写字母、数字、下划线或短横线，最多 255 个字符。两者必须不同，遵循[挂载命名限制](../volumes/vfs#bindings)，其中 `/tmp` 仅可用作临时目录。共享卷不能占用这两个路径。可以在 `spawn` 指定工作区卷，临时目录始终由 Runner 管理。工作区改名后，`/workspace` 可以作为普通卷挂载。
+
 ## 选择保留期限
 
 <div className="choice-table">
@@ -66,7 +138,7 @@ try {
 
 ## 常见误解
 
-- 将 `/workspace` 放到 `Sandbox.create` 会失败。共享输入挂在 `create`，工作区绑定在 `spawn`。
+- 将工作区卷（默认 `/workspace`）放到 `Sandbox.create` 会失败。共享输入挂在 `create`，工作区绑定在 `spawn`。
 - 一个会话中的文件可以跨脚本保留，解释器变量只在当前进程生效。脚本需要绝对工作区位置时读取 `BEST_SANDBOX_WORKSPACE`。
 - 后端启用 FUSE 后，工作区仍然先暂存改动。是否保留非零退出时的文件由提交策略决定。
 
@@ -83,7 +155,7 @@ try {
 
 </div>
 
-只有 `/workspace` 可使用增量传输，其余卷按[挂载模式](../volumes/modes)处理。增量模式的准备与回收各自计算[传输时限](./execution#文件传输与执行时限)。文件超出预算时会在执行或提交前失败。
+只有配置的工作区可使用增量传输，其余卷按[挂载模式](../volumes/modes)处理。增量模式的准备与回收各自计算[传输时限](./execution#文件传输与执行时限)。文件超出预算时会在执行或提交前失败。
 
 ### 选择提交策略 {#commit}
 

@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:BackendExecution -->
 
-接口 · `import type { BackendExecution } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L259)
+接口 · `import type { BackendExecution } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L263)
 
 ## 成员与类型
 

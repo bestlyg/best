@@ -17,7 +17,7 @@ pageClass: api-reference api-detail
 
 | [`VolumeMounts`](#volumemounts) · 成员与类型 | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="volumemounts-value" data-path="value" href="#volumemounts-value"><code>VolumeMounts</code></a><br><code class="api-type">Readonly&lt;Record&lt;&#96;/${string}&#96;, <a href="./volume">Volume</a>&gt;&gt;</code><br><small>类型</small> | 键是 /input 这样的单层逻辑绝对路径，值是 Volume 实例。SDK 复制路径绑定，继续使用原卷对象。/workspace 只能在 spawn 时交给沙箱。 |
+| <a class="api-member" id="volumemounts-value" data-path="value" href="#volumemounts-value"><code>VolumeMounts</code></a><br><code class="api-type">Readonly&lt;Record&lt;&#96;/${string}&#96;, <a href="./volume">Volume</a>&gt;&gt;</code><br><small>类型</small> | 键是 /input 这样的单层逻辑绝对路径，值是 Volume 实例。SDK 复制路径绑定，继续使用原卷对象。工作区卷只能在 spawn 时交给沙箱。 |
 
 ## 定义与源码注释
 

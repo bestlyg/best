@@ -17,6 +17,8 @@ use std::{
 #[derive(PartialEq)]
 struct Settings {
     image: String,
+    workspace_path: String,
+    temp_path: String,
     limits: Limits,
     mounts: BTreeMap<String, (bool, [u8; 32])>,
     cache: Option<String>,
@@ -52,6 +54,8 @@ impl Settings {
             mounts.insert(name.clone(), (mount.writable(), fingerprint));
         }
         Ok(Self {
+            workspace_path: frame.workspace_path.clone(),
+            temp_path: frame.temp_path.clone(),
             image: frame.image.clone().context("Missing image")?,
             limits: frame.limits.clone(),
             mounts,

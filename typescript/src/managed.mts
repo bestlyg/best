@@ -112,6 +112,8 @@ export class ManagedBackend implements SandboxBackend {
         mode: this.volumeMode,
         sandboxId: scope.sandboxId,
         sessionId: scope.sessionId,
+        workspacePath: scope.workspacePath,
+        tempPath: scope.tempPath,
         executionId: scope.executionId,
       });
       const hello = await receive();

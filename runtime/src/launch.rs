@@ -43,7 +43,7 @@ fn macos(
     python: Option<&Path>,
 ) -> Result<Command> {
     let view = root.join("view");
-    let tmp = root.join("tmp");
+    let tmp = frame.private_tmp(root);
     let bin = root.join("bin");
     let q = |p: &Path| serde_json::to_string(p).unwrap();
     let mut profile = String::from(
@@ -147,8 +147,10 @@ fn macos(
         .env("LANG", "C.UTF-8")
         .env("HOME", &tmp)
         .env("TMPDIR", &tmp)
+        .env("TEMP", &tmp)
+        .env("TMP", &tmp)
         .env("PATH", env::join_paths(search)?)
-        .env("BEST_SANDBOX_WORKSPACE", view.join("workspace"))
+        .env("BEST_SANDBOX_WORKSPACE", view.join(frame.workspace_name()))
         .arg("-p")
         .arg(profile);
     if !frame.env.is_empty() {
@@ -164,11 +166,13 @@ fn linux(frame: &Frame, root: &Path, node: Option<&Path>) -> Result<Command> {
     let mut cmd = Command::new(resolve("bwrap").context("Bubblewrap required")?);
     cmd.env_clear()
         .current_dir(root.join("view"))
-        .env("HOME", "/tmp")
-        .env("TMPDIR", "/tmp")
+        .env("HOME", &frame.temp_path)
+        .env("TMPDIR", &frame.temp_path)
+        .env("TMP", &frame.temp_path)
+        .env("TEMP", &frame.temp_path)
         .env("LANG", "C.UTF-8")
         .env("PATH", "/run/best/bin:/usr/local/bin:/usr/bin:/bin")
-        .env("BEST_SANDBOX_WORKSPACE", "/workspace")
+        .env("BEST_SANDBOX_WORKSPACE", &frame.workspace_path)
         .args([
             "--unshare-all",
             "--die-with-parent",
@@ -185,7 +189,7 @@ fn linux(frame: &Frame, root: &Path, node: Option<&Path>) -> Result<Command> {
     if let Some(n) = frame.limits.scratch_bytes {
         cmd.arg("--size").arg(n.to_string());
     }
-    cmd.args(["--tmpfs", "/tmp"]);
+    cmd.arg("--tmpfs").arg(&frame.temp_path);
     // The external owner is unchanged, including for FUSE mounted by the runner.
     cmd.args(["--unshare-user", "--uid", "65534", "--gid", "65534"]);
     #[cfg(target_os = "linux")]
@@ -301,14 +305,18 @@ pub(crate) fn docker(frame: &Frame, root: &Path, name: &str, session: bool) -> R
         &format!("--memory={}", frame.limits.memory_bytes.unwrap_or(1 << 30)),
         "--tmpfs",
         &format!(
-            "/tmp:rw,nosuid,nodev,size={}",
+            "{}:rw,nosuid,nodev,size={}",
+            frame.temp_path,
             frame.limits.scratch_bytes.unwrap_or(64 << 20)
         ),
         "--user",
         &user,
         "-e",
-        "BEST_SANDBOX_WORKSPACE=/workspace",
+        &format!("BEST_SANDBOX_WORKSPACE={}", frame.workspace_path),
     ]);
+    for key in ["HOME", "TMPDIR", "TMP", "TEMP"] {
+        cmd.arg("-e").arg(format!("{key}={}", frame.temp_path));
+    }
     for (name, value) in [
         ("cpu", frame.limits.cpu_seconds),
         ("fsize", frame.limits.file_bytes),

@@ -11,9 +11,15 @@ pageClass: api-reference api-detail
 
 <!-- api:VirtualFileSystem -->
 
-类 · `import { VirtualFileSystem } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/vfs.mts#L82)
+类 · `import { VirtualFileSystem } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/vfs.mts#L100)
 
 **方法索引**　[`constructor`](#virtualfilesystem-constructor) · [`mount`](#virtualfilesystem-mount) · [`listDir`](#virtualfilesystem-listdir) · [`download`](#virtualfilesystem-download) · [`readFile`](#virtualfilesystem-readfile) · [`upload`](#virtualfilesystem-upload) · [`writeFile`](#virtualfilesystem-writefile) · [`mkdir`](#virtualfilesystem-mkdir) · [`remove`](#virtualfilesystem-remove) · [`rename`](#virtualfilesystem-rename) · [`snapshot`](#virtualfilesystem-snapshot) · [`restore`](#virtualfilesystem-restore)
+
+## 成员与类型
+
+| [`VirtualFileSystem`](#virtualfilesystem) · 成员与类型 | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="virtualfilesystem-workspacepath" data-path="workspacePath" href="#virtualfilesystem-workspacepath"><code>workspacePath</code></a><br><code class="api-type">string</code><br><small>只读 · 属性</small> | 工作区单层逻辑路径，默认 /workspace。宿主文件 API、快照和增量传输使用该路径。脚本从 BEST_SANDBOX_WORKSPACE 获取实际路径。 |
 
 ## `constructor`
 
@@ -22,6 +28,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="virtualfilesystem-constructor" data-path="constructor" href="#virtualfilesystem-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./virtualfilesystem">VirtualFileSystem</a></code><br><small>构造</small> | 创建独立的宿主文件视图。独立使用时可用 mount 添加卷，工作区需自行挂载。 |
 | <a class="api-member" id="virtualfilesystem-constructor-mounts" data-path="constructor.mounts" href="#virtualfilesystem-constructor-mounts"><code>mounts</code></a><br><code class="api-type"><a href="./volumemounts">VolumeMounts</a></code><br><small>参数 · 可选 · 默认 `{}`</small> | 从逻辑顶层路径到卷实例的映射。目标路径必须唯一，默认没有额外挂载。 |
 | <a class="api-member" id="virtualfilesystem-constructor-permissions" data-path="constructor.permissions" href="#virtualfilesystem-constructor-permissions"><code>permissions</code></a><br><code class="api-type">Pick&lt;<a href="./sandboxpolicy">SandboxPolicy</a>, "denyRead" &#124; "denyWrite"&gt;</code><br><small>参数 · 可选 · 默认 `{}`</small> | 路径限制，传入会话时只合并文件拒绝规则。网络由沙箱策略控制。 |
+| <a class="api-member" id="virtualfilesystem-constructor-workspacepath" data-path="constructor.workspacePath" href="#virtualfilesystem-constructor-workspacepath"><code>workspacePath</code></a><br><code class="api-type">string</code><br><small>参数 · 可选 · 默认 `"/workspace"`</small> | 工作区单层逻辑路径，默认 /workspace。宿主文件 API、快照和增量传输使用该路径。脚本从 BEST_SANDBOX_WORKSPACE 获取实际路径。 |
 
 ## `mount`
 
@@ -36,7 +43,7 @@ pageClass: api-reference api-detail
 | [`VirtualFileSystem`](#virtualfilesystem) · `listDir` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="virtualfilesystem-listdir" data-path="listDir" href="#virtualfilesystem-listdir"><code>listDir()</code></a><br><code class="api-type">Promise&lt;<a href="./volumeentry">VolumeEntry</a>&#91;&#93;&gt;</code><br><small>方法返回</small> | 列举可见的直接子项，返回名称、类型和可用的元数据。拒绝读取的路径不会列出。 |
-| <a class="api-member" id="virtualfilesystem-listdir-path" data-path="listDir.path" href="#virtualfilesystem-listdir-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 逻辑目录路径。传 / 列出顶层挂载，传 /workspace 列出工作区内容。 |
+| <a class="api-member" id="virtualfilesystem-listdir-path" data-path="listDir.path" href="#virtualfilesystem-listdir-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 逻辑目录路径。传 / 列出顶层挂载，传工作区路径（默认 /workspace）列出工作区内容。 |
 
 ## `download`
 
@@ -99,13 +106,13 @@ pageClass: api-reference api-detail
 
 | [`VirtualFileSystem`](#virtualfilesystem) · `snapshot` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="virtualfilesystem-snapshot" data-path="snapshot" href="#virtualfilesystem-snapshot"><code>snapshot()</code></a><br><code class="api-type">Promise&lt;Uint8Array&lt;ArrayBuffer&gt;&gt;</code><br><small>方法返回</small> | 立即导出已挂载的 /workspace 中的可见文件和目录。需要等待脚本时使用会话的 snapshot。 |
+| <a class="api-member" id="virtualfilesystem-snapshot" data-path="snapshot" href="#virtualfilesystem-snapshot"><code>snapshot()</code></a><br><code class="api-type">Promise&lt;Uint8Array&lt;ArrayBuffer&gt;&gt;</code><br><small>方法返回</small> | 立即导出已挂载的工作区 中的可见文件和目录。需要等待脚本时使用会话的 snapshot。 |
 
 ## `restore`
 
 | [`VirtualFileSystem`](#virtualfilesystem) · `restore` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="virtualfilesystem-restore" data-path="restore" href="#virtualfilesystem-restore"><code>restore()</code></a><br><code class="api-type">Promise&lt;void&gt;</code><br><small>方法返回</small> | 立即验证并恢复 ZIP 到已挂载的 /workspace。需要排队时使用会话的 restore。 |
+| <a class="api-member" id="virtualfilesystem-restore" data-path="restore" href="#virtualfilesystem-restore"><code>restore()</code></a><br><code class="api-type">Promise&lt;void&gt;</code><br><small>方法返回</small> | 立即验证并恢复 ZIP 到已挂载的工作区。需要排队时使用会话的 restore。 |
 | <a class="api-member" id="virtualfilesystem-restore-data" data-path="restore.data" href="#virtualfilesystem-restore-data"><code>data</code></a><br><code class="api-type">Uint8Array</code><br><small>参数 · 必填</small> | 内存 ZIP 字节，只包含工作区根目录下的相对路径。 |
 | <a class="api-member" id="virtualfilesystem-restore-replace" data-path="restore.replace" href="#virtualfilesystem-restore-replace"><code>replace</code></a><br><code class="api-type">boolean &#124; undefined</code><br><small>参数 · 选项对象内 · 可选 · 默认 `false`</small> | 显式开启后替换可见工作区，删除快照中没有的可见文件。默认关闭。 |
 
@@ -114,9 +121,11 @@ pageClass: api-reference api-detail
 ```ts
 /** Route logical paths to host volumes without allocating compute. Session views have fixed mounts. */
 export declare class VirtualFileSystem {
+  readonly workspacePath: string;
   constructor(
     mounts?: VolumeMounts,
     permissions?: Pick<SandboxPolicy, "denyRead" | "denyWrite">,
+    workspacePath?: string,
   );
   /** Add a top-level mount to a standalone view. Existing sessions retain their bindings. */
   mount(target: string, source: Volume): void;

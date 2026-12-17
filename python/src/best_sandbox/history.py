@@ -59,12 +59,14 @@ class WorkspaceHistory:
             if session._pending is not None:
                 raise RuntimeError("Commit or discard pending changes first")
             transfer = Transfer(session.vfs)
-            tree, _ = await session.vfs._tree("/workspace", transfer)
+            tree, _ = await session.vfs._tree(session.vfs.workspace_path, transfer)
             rows = []
             for path, key in sorted(tree.items()):
                 parts = []
                 if key:
-                    v, p = session.vfs._resolve("/workspace/" + path, "read")
+                    v, p = session.vfs._resolve(
+                        session.vfs.workspace_path + "/" + path, "read"
+                    )
                     n = transfer.source[path]
                     whole = (
                         await v.read(p, max_bytes=n)
@@ -179,7 +181,7 @@ class WorkspaceHistory:
                 raise RuntimeError("Commit or discard pending changes first")
             manifest = await self._manifest(version)
             transfer = Transfer(session.vfs)
-            original = await session.vfs._tree("/workspace", transfer)
+            original = await session.vfs._tree(session.vfs.workspace_path, transfer)
             before = original[0]
             if path is None:
                 after = {p: item[0] for p, item in manifest.items()}
@@ -208,9 +210,8 @@ class WorkspaceHistory:
                     async for block in self._blocks(manifest[rel]):
                         data.extend(block)
             transfer.verify(before, after)
-            await session.vfs._publish(
-                {"workspace": after}, {"workspace": original}, transfer
-            )
+            name = session.vfs.workspace_path[1:]
+            await session.vfs._publish({name: after}, {name: original}, transfer)
 
         await session._workspace_job(apply)
 

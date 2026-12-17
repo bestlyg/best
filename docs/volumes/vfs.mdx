@@ -125,11 +125,13 @@ try {
 
 </Tabs>
 
-下一次调用 `box.spawn()` 仍能访问 `/catalog`，但看不到上一份订单。每次会话默认得到一个新的可写内存工作区。需要保留工作区时，在 `spawn` 的挂载表中加入 `"/workspace"`，并传入你管理的[工作区卷](../concepts/workspace)。`Sandbox.create` 会拒绝共享这个路径。
+下一次调用 `box.spawn()` 仍能访问 `/catalog`，但看不到上一份订单。每次会话默认得到一个新的可写内存工作区。需要保留工作区时，在 `spawn` 的挂载表中加入工作区路径（默认 `"/workspace"`），并传入你管理的[工作区卷](../concepts/workspace)。`Sandbox.create` 会拒绝共享这个路径。
 
 ### 路径和冲突
 
 - 挂载路径只允许一层，以 `/` 和小写字母开头，后面可跟小写字母、数字、短横线和下划线。`/report_1` 有效，`/data/reports`、`/Data` 和 `reports` 无效。
+- [工作区和临时目录](../concepts/workspace#paths)由 `Sandbox.create` 选定。独立 VFS 的快照使用构造时的 `workspace_path`（TypeScript 为第三个参数 `workspacePath`）。传给沙箱时仅复制挂载和路径权限，工作区以沙箱配置为准。
+- 顶层名称最多 255 个字符，保留 Windows 设备名 `con`、`nul`、`aux`、`prn` 以及 `com0` 至 `com9`、`lpt0` 至 `lpt9`。
 - 系统保留 `/etc`、`/bin`、`/sbin`、`/usr`、`/lib`、`/lib64`、`/var`、`/dev`、`/tmp`、`/proc`、`/home`、`/root`、`/opt`、`/sys` 和 `/run`。
 - 合并 `vfs` 和 `mounts` 时，或合并共享层和会话层时，重复路径会报错。要按订单切换 `/order` 的内容，只在 `spawn` 设置这个路径。
 - 在同一个 Python 字典或 JavaScript 对象中多次赋值给同一个键，语言会保留最后一次赋值。SDK 收到映射时已经无法发现之前的值。
@@ -141,7 +143,7 @@ try {
 | 挂载方式 | 优势与适用场景 | 代价与限制 |
 |---|---|---|
 | 独立 VFS | 用 `fs.mount` 逐一装配项目，启动会话前就能校验文件，也能让多个会话复用卷 | 宿主自行管理卷的生命周期，后续对挂载表的调整不会传到已打开的会话 |
-| 沙箱级挂载 | 在 `Sandbox.create` 传入 `mounts` 或 `vfs`，让多个任务共享公共资料 | 每个会话都能在权限范围内访问。不能在这里绑定 `/workspace`，避免混入任务私有数据 |
+| 沙箱级挂载 | 在 `Sandbox.create` 传入 `mounts` 或 `vfs`，让多个任务共享公共资料 | 每个会话都能在权限范围内访问。不能在这里绑定工作区卷，避免混入任务私有数据 |
 | 会话级挂载 | 在 `spawn` 绑定本次授权的订单或工作区，`session.vfs` 按本次权限访问 | 固定挂载不能在运行中替换。会话关闭后，其文件接口也会失效 |
 | [动态资源](#动态授权只读资源) | 用 `set_resource` / `setResource` 在同一会话中追加、更换或撤销只读资料 | 无法替换固定挂载或提供可写卷。撤销不会清除已经复制的内容 |
 
@@ -161,7 +163,7 @@ try {
 - [按文件执行](../concepts/execution#按文件执行)时，Runner 将同步视图放进隔离环境。工作区修改默认在脚本成功后按差异回写。
 - 只读服务卷可以由 macOS [WebDAV](./webdav) 或原生 Windows [ProjFS](../backend/projfs) 按需提供。
 - 服务卷也可以通过 [FUSE](./fuse) 按需访问。实时写入可能在脚本退出前生效。
-- 要等待排队中的脚本完成再导出或恢复，用 `session.snapshot()` 和 `session.restore(...)`。独立 VFS 的同名方法直接访问已挂载的 `/workspace`。
+- 要等待排队中的脚本完成再导出或恢复，用 `session.snapshot()` 和 `session.restore(...)`。独立 VFS 的同名方法直接访问已挂载的工作区。
 
 完整成员见 [Python API](../api/python/virtualfilesystem) 和 [TypeScript API](../api/typescript/virtualfilesystem)。
 

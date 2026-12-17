@@ -86,6 +86,8 @@ class ManagedBackend(SandboxBackend):
                     "version": scope.identity.version,
                     "mode": self.volume_mode,
                     "sandboxId": scope.sandbox_id,
+                    "workspacePath": scope.workspace_path,
+                    "tempPath": scope.temp_path,
                     "sessionId": scope.session_id,
                     "executionId": scope.execution_id,
                 }
@@ -383,6 +385,8 @@ class InstanceManager:
                 hello["executionId"],
                 SandboxPermissions(),
                 sandbox_id=hello["sandboxId"],
+                workspace_path=hello["workspacePath"],
+                temp_path=hello["tempPath"],
             )
             item = await self._acquire(scope, writer)
             await _send(

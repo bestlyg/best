@@ -28,7 +28,7 @@ const backend = [
 const shared = {
   vfs: [
     "VirtualFileSystem | None",
-    "复制宿主虚拟文件系统的挂载表和路径限制，卷对象继续共享。含 /workspace 的视图只能传给 spawn。",
+    "复制宿主虚拟文件系统的挂载表和路径限制，卷对象继续共享。含工作区卷的视图只能传给 spawn。",
   ],
   T: serviceType,
   env,
@@ -70,7 +70,20 @@ const fieldNotes = (group) =>
   );
 const limitFields = fieldNotes(schema.properties.limits);
 const lifecycleFields = fieldNotes(schema.properties.lifecycle);
+export const pathDefaults = new Map([
+  ["_DEFAULT_WORKSPACE_PATH", schema.properties.workspace_path.default],
+  ["defaultWorkspacePath", schema.properties.workspace_path.default],
+  ["_DEFAULT_TEMP_PATH", schema.properties.temp_path.default],
+  ["defaultTempPath", schema.properties.temp_path.default],
+]);
+const paths = {
+  workspacePath:
+    "工作区单层逻辑路径，默认 /workspace。宿主文件 API、快照和增量传输使用该路径。脚本从 BEST_SANDBOX_WORKSPACE 获取实际路径。",
+  tempPath:
+    "临时目录的单层逻辑路径，默认 /tmp。与工作区及卷路径互斥。脚本读取 TMPDIR 获取实际目录，临时文件不进入工作区快照。",
+};
 const createOptions = {
+  ...paths,
   lifecycle: [
     "SandboxLifecycle | None",
     "会话空闲期限、最长寿命和清理间隔。默认分别为 900、3600 和 60 秒。与已加载的 lifecycle 配置互斥。",
@@ -99,7 +112,7 @@ const spawnOptions = {
   executionId,
   mounts: [
     "VolumeMounts | None",
-    "本轮追加的路径到卷的映射。可在此指定 /workspace，省略时自动创建独立可写内存卷。",
+    "本轮追加的路径到卷的映射。可在此绑定工作区卷（默认 /workspace），省略时自动创建独立可写内存卷。",
   ],
   commands: [
     "Sequence[Command]",
@@ -186,6 +199,7 @@ const exclusive = [
   "默认允许覆盖已有文件并校验版本。设为真时只允许新建，目标已存在会失败。",
 ];
 const sandbox = {
+  ...paths,
   T: serviceType,
   ...ctor(
     "Sandbox",
@@ -303,7 +317,7 @@ const session = {
   owner: ["Sandbox", "拥有此会话的 Sandbox，负责后端及会话生命周期。"],
   mounts: [
     "VolumeMounts",
-    "逻辑根路径到卷实例的只读映射，包括默认的 /workspace。直接访问卷会跳过会话路径限制。",
+    "逻辑根路径到卷实例的只读映射，包括工作区（默认 /workspace）。直接访问卷会跳过会话路径限制。",
   ],
   commands: [
     "dict[str, Command]",
@@ -459,6 +473,7 @@ const common = {
     version: "正整数，默认 1，最大 2⁵³ − 1。不同版本不能复用彼此的空闲实例。",
   },
   SessionScope: {
+    ...paths,
     limits:
       "宿主设置的资源上限。streams 回调按输出预算检查两路文本，文件正文另计。",
     identity: "包含隔离键与版本的身份，用于宿主鉴权和云端实例复用。",
@@ -490,7 +505,7 @@ const common = {
       {
         data: [
           "dict",
-          "解析后的根配置，接受 backend、mounts、runtimes、env、limits、lifecycle、workspace_mode、workspace_commit、permissions 和 default_permissions。",
+          "解析后的根配置，接受 backend、mounts、runtimes、env、limits、lifecycle、workspace_path、temp_path、workspace_mode、workspace_commit、permissions 和 default_permissions。",
         ],
         requirements: [
           "dict | None",
@@ -501,6 +516,14 @@ const common = {
     ),
     backend: ["dict", "保存后端原始配置表。创建 Sandbox 时据此选择后端。"],
     ...group("constructor.data", {
+      ...paths,
+      workspace_path: paths.workspacePath,
+      temp_path: paths.tempPath,
+      workspaceMode: createOptions.workspaceMode,
+      workspaceCommit: createOptions.workspaceCommit,
+      workspace_mode: createOptions.workspaceMode,
+      workspace_commit: createOptions.workspaceCommit,
+      limits: "资源限制表。使用下划线字段，仅第一层可指定。",
       lifecycle:
         "使用下划线字段设置会话的空闲期限、最长寿命和检查间隔。仅第一层可以指定。",
       ...group("lifecycle", lifecycleFields),
@@ -713,9 +736,10 @@ const digest = {
 Object.assign(common, {
   VolumeMounts: {
     value:
-      "键是 /input 这样的单层逻辑绝对路径，值是 Volume 实例。SDK 复制路径绑定，继续使用原卷对象。/workspace 只能在 spawn 时交给沙箱。",
+      "键是 /input 这样的单层逻辑绝对路径，值是 Volume 实例。SDK 复制路径绑定，继续使用原卷对象。工作区卷只能在 spawn 时交给沙箱。",
   },
   VirtualFileSystem: {
+    workspacePath: paths.workspacePath,
     ...session,
     listDir: [
       "list[VolumeEntry]",
@@ -723,7 +747,7 @@ Object.assign(common, {
     ],
     "listDir.path": [
       "str",
-      "逻辑目录路径。传 / 列出顶层挂载，传 /workspace 列出工作区内容。",
+      "逻辑目录路径。传 / 列出顶层挂载，传工作区路径（默认 /workspace）列出工作区内容。",
     ],
     download: ["bytes", "读取文件的原始字节。二进制文件使用此方法。"],
     "download.path": filePath,
@@ -761,6 +785,7 @@ Object.assign(common, {
       "VirtualFileSystem",
       {
         mounts: shared.mounts,
+        workspacePath: paths.workspacePath,
         permissions:
           "路径限制，传入会话时只合并文件拒绝规则。网络由沙箱策略控制。",
       },
@@ -770,9 +795,9 @@ Object.assign(common, {
     "mount.target": "单层逻辑绝对路径，例如 /input。",
     "mount.source": "应用授权的卷对象。多个视图可引用同一对象。",
     snapshot:
-      "立即导出已挂载的 /workspace 中的可见文件和目录。需要等待脚本时使用会话的 snapshot。",
+      "立即导出已挂载的工作区 中的可见文件和目录。需要等待脚本时使用会话的 snapshot。",
     restore:
-      "立即验证并恢复 ZIP 到已挂载的 /workspace。需要排队时使用会话的 restore。",
+      "立即验证并恢复 ZIP 到已挂载的工作区。需要排队时使用会话的 restore。",
   },
   OpenDALVolume: {
     ...volume,
@@ -1214,12 +1239,13 @@ Object.assign(common, {
     cwd: runOptions.cwd,
     stdin: runOptions.stdin,
     commandFiles: "按命令名记录输入、输出文件选项名。未启用的一侧为空字符串。",
+    ...paths,
     workspaceCache:
       "每次打开会话生成的独立缓存标识。指定时工作区树使用字节数和 SHA-256 摘要。",
     purgeCache: "仅清理该会话的增量缓存，不启动脚本。",
     collectOnFailure:
       "收到完整非零退出结果时仍收集文件。输出超限与传输异常除外。",
-    protocol: "SDK 和 Runner 使用的协议版本，固定为 8。",
+    protocol: "SDK 和 Runner 使用的协议版本，固定为 9。",
     kind: "选择 bash、python、js 或 ts。按文件执行时必须与文件后缀匹配。",
     env: "合并后的显式环境映射。省略时不额外注入变量。",
     code: "内联脚本的源码。按文件执行时传空字符串。",

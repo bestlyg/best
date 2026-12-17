@@ -21,7 +21,15 @@ from ._command import command_parser as _command_parser
 from ._limit_values import _DEFAULT_LIMITS
 from ._metadata import DirectoryCache
 from ._workspace import Transfer
-from .config import ResourceLimits, SandboxLifecycle, SandboxPermissions, _environment
+from .config import (
+    _DEFAULT_TEMP_PATH,
+    _DEFAULT_WORKSPACE_PATH,
+    ResourceLimits,
+    SandboxLifecycle,
+    SandboxPermissions,
+    _environment,
+    _validate_paths,
+)
 from .plugins import (
     ExecutionEndEvent,
     ExecutionStartEvent,
@@ -89,8 +97,11 @@ class SessionScope:
     sandbox_id: str = field(default_factory=_id)
     env: Mapping[str, str] = field(default_factory=dict, repr=False, hash=False)
     limits: ResourceLimits = field(default_factory=ResourceLimits)
+    workspace_path: str = _DEFAULT_WORKSPACE_PATH
+    temp_path: str = _DEFAULT_TEMP_PATH
 
     def __post_init__(self):
+        _validate_paths(self.workspace_path, self.temp_path)
         object.__setattr__(self, "env", _environment(self.env))
 
 
@@ -341,6 +352,8 @@ class Sandbox:
         backend=None,
         limits: ResourceLimits | None = None,
         lifecycle: SandboxLifecycle | None = None,
+        workspace_path: str = _DEFAULT_WORKSPACE_PATH,
+        temp_path: str = _DEFAULT_TEMP_PATH,
         workspace_mode: Literal["sync", "incremental"] = "sync",
         workspace_commit: Literal["success", "completed", "manual"] = "success",
         mounts: VolumeMounts | None = None,
@@ -372,6 +385,9 @@ class Sandbox:
         self._timer = None
         self._closing = None
         self._limits = limits or ResourceLimits()
+        _validate_paths(workspace_path, temp_path)
+        self._workspace_path = workspace_path
+        self._temp_path = temp_path
         self._mode = workspace_mode
         self._commit = workspace_commit
         self.permissions = permissions or SandboxPermissions()
@@ -380,13 +396,25 @@ class Sandbox:
         self.mounts = MappingProxyType(
             _merge_mounts(vfs._bindings() if vfs is not None else None, mounts)
         )
-        if "/workspace" in self.mounts:
+        if temp_path in self.mounts:
+            raise ValueError("Cannot mount the temporary path")
+        if workspace_path in self.mounts:
             raise ValueError("Workspace is private to spawn")
         self.commands = tuple(commands)
         _register(self.commands)
         self.services = dict(services or {})
         self._plugins = _prepare_plugins(plugins)
         self._active = {}
+
+    @property
+    def workspace_path(self) -> str:
+        """Logical path of each session's private workspace."""
+        return self._workspace_path
+
+    @property
+    def temp_path(self) -> str:
+        """Logical scratch path. Scripts use TMPDIR for the actual location."""
+        return self._temp_path
 
     @property
     def runtimes(self) -> tuple[RuntimeKind, ...]:
@@ -429,6 +457,8 @@ class Sandbox:
             self.permissions.intersect(permissions),
             env=_environment(self.env, env),
             limits=self._limits,
+            workspace_path=self.workspace_path,
+            temp_path=self.temp_path,
         )
         if vfs is not None:
             scope = replace(scope, permissions=vfs._restrict(scope.permissions))
@@ -526,10 +556,13 @@ class SandboxSession:
         self._closing = None
         self._created = self._last = time.monotonic()
         self._busy = 0
-        self.vfs = VirtualFileSystem(mounts, permissions=scope.permissions)
-        if "/workspace" not in mounts:
+        self.vfs = VirtualFileSystem(
+            mounts, permissions=scope.permissions, workspace_path=scope.workspace_path
+        )
+        if scope.workspace_path not in mounts:
             self.vfs.mount(
-                "/workspace", MemoryVolume(capabilities=VolumeCapabilities.read_write())
+                scope.workspace_path,
+                MemoryVolume(capabilities=VolumeCapabilities.read_write()),
             )
         self.mounts = self.vfs._bind(self._ensure, self._activity)
         self._plan_mounts(self.mounts)
@@ -546,13 +579,15 @@ class SandboxSession:
         backend = self.owner.backend
         mode = backend.volume_mode
         result = {}
+        if self.scope.temp_path in volumes:
+            raise ValueError("Cannot mount the temporary path")
         for target, volume in volumes.items():
             caps = volume.capabilities
             writable = caps.writable and not permissions.denies(target, True)
             name = target[1:]
             if not isinstance(volume, DirectoryVolume) or volume.mode != "bind":
                 live = (
-                    target != "/workspace"
+                    target != self.scope.workspace_path
                     and not isinstance(volume, DirectoryVolume)
                     and not permissions.denies(target)
                     and (
@@ -574,8 +609,8 @@ class SandboxSession:
                 DockerSandboxBackend,
             ):
                 raise ValueError("bind requires a local Linux or Docker backend")
-            if target == "/workspace":
-                raise ValueError("bind is unavailable for /workspace")
+            if target == self.scope.workspace_path:
+                raise ValueError(f"bind is unavailable for {self.scope.workspace_path}")
             if type(volume) is not DirectoryVolume or volume.capabilities not in (
                 VolumeCapabilities.read_only(),
                 VolumeCapabilities.read_write(),
@@ -887,6 +922,7 @@ class SandboxSession:
             else None
         )
         backend = self.owner.backend
+        workspace = scope.workspace_path[1:]
         mounts = self._plan_mounts(self.mounts)
         self._live = set()
         directories = DirectoryCache(self.vfs, budget)
@@ -895,7 +931,7 @@ class SandboxSession:
             target = "/" + name
             if mount["mode"] == "sync":
                 original[name] = await self.vfs._tree(
-                    target, transfer if name == "workspace" else None
+                    target, transfer if name == workspace else None
                 )
                 mount["files"] = dict(original[name][0])
             elif mount["mode"] != "bind":
@@ -957,7 +993,9 @@ class SandboxSession:
 
         r = await handle.run(
             {
-                "protocol": 8,
+                "protocol": 9,
+                "workspacePath": scope.workspace_path,
+                "tempPath": scope.temp_path,
                 **({"workspaceCache": self._token} if transfer else {}),
                 "collectOnFailure": self.owner._commit != "success",
                 **({"entry": entry} if entry is not None else {}),
@@ -1011,8 +1049,8 @@ class SandboxSession:
             and not r.get("outputLimited")
         ):
             updates = r.get("trees", {})
-            if transfer and mounts["workspace"]["writable"]:
-                transfer.verify(original["workspace"][0], updates.get("workspace"))
+            if transfer and mounts[workspace]["writable"]:
+                transfer.verify(original[workspace][0], updates.get(workspace))
             if self.owner._commit == "manual":
                 self._pending = (updates, original, transfer)
             else:
@@ -1303,7 +1341,7 @@ async def _purge_cache(handle, token):
     async with asyncio.timeout(10):
         await handle.run(
             {
-                "protocol": 8,
+                "protocol": 9,
                 "kind": "bash",
                 "code": "",
                 "timeout": 5,

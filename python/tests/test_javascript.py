@@ -96,13 +96,13 @@ async def test_runtime_selection_and_protocol(tmp_path, monkeypatch):
         assert r.returncode and not r.stdout
         return r.stderr
 
-    for protocol in (0, 7, 9):
+    for protocol in (0, 8, 10):
         assert "protocol" in failure(protocol, "bash")
-    assert "runtime" in failure(8, "unknown")
+    assert "runtime" in failure(9, "unknown")
     for name in json.loads((HERE / "env-invalid.json").read_text()):
-        assert "environment" in failure(8, "bash", env={name: "x"})
+        assert "environment" in failure(9, "bash", env={name: "x"})
     monkeypatch.setenv("PATH", str(tmp_path))
-    assert "require node" in failure(8, "js")
+    assert "require node" in failure(9, "js")
 
 
 async def test_explicit_typescript():

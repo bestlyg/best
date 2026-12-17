@@ -121,12 +121,10 @@ fn stage(cache: &Path, root: &Path, manifest: &Tree, frame: &Frame) -> Result<()
 
 impl Frame {
     pub fn stage(&self, name: &str, root: &Path, files: &Tree) -> Result<()> {
-        if name == "workspace" {
+        if name == self.workspace_name() {
             if let Some(token) = &self.workspace_cache {
                 return stage(&directory(token)?, root, files, self);
             }
-        }
-        if name == "workspace" {
             self.validate_inline(files)?;
         }
         tree::stage(root, files)
@@ -164,7 +162,11 @@ impl Frame {
                     continue;
                 };
                 let root = view.join(name);
-                if let (Some(token), "workspace") = (&self.workspace_cache, name.as_str()) {
+                if let Some(token) = self
+                    .workspace_cache
+                    .as_ref()
+                    .filter(|_| name == self.workspace_name())
+                {
                     let cache = directory(token)?;
                     let files = tree::walk(
                         &root,
@@ -197,7 +199,7 @@ impl Frame {
                     updates.insert(name, files);
                 } else {
                     let files = tree::collect(&root)?;
-                    if name == "workspace" {
+                    if name == self.workspace_name() {
                         self.validate_inline(&files)?;
                     }
                     updates.insert(name, files);

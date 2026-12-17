@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:SandboxSession -->
 
-类 · `from best_sandbox import SandboxSession` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L510)
+类 · `from best_sandbox import SandboxSession` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L540)
 
 **方法索引**　[`__init__`](#sandboxsession-init) · [`inspect`](#sandboxsession-inspect) · [`snapshot`](#sandboxsession-snapshot) · [`restore`](#sandboxsession-restore) · [`call`](#sandboxsession-call) · [`set_resource`](#sandboxsession-set-resource) · [`commit`](#sandboxsession-commit) · [`discard`](#sandboxsession-discard) · [`bind_runtime`](#sandboxsession-bind-runtime) · [`run`](#sandboxsession-run) · [`run_file`](#sandboxsession-run-file) · [`bash`](#sandboxsession-bash) · [`python`](#sandboxsession-python) · [`ts`](#sandboxsession-ts) · [`js`](#sandboxsession-js) · [`cancel`](#sandboxsession-cancel) · [`close`](#sandboxsession-close)
 
@@ -20,7 +20,7 @@ pageClass: api-reference api-detail
 | [`SandboxSession`](#sandboxsession) · 成员与类型 | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="sandboxsession-vfs" data-path="vfs" href="#sandboxsession-vfs"><code>vfs</code></a><br><code class="api-type"><a href="./virtualfilesystem">VirtualFileSystem</a></code><br><small>属性 · 调用约定</small> | 与会话共享文件和权限的固定视图，不能再挂载新卷。会话关闭后停止服务。 |
-| <a class="api-member" id="sandboxsession-mounts" data-path="mounts" href="#sandboxsession-mounts"><code>mounts</code></a><br><code class="api-type"><a href="./volumemounts">VolumeMounts</a></code><br><small>属性 · 调用约定</small> | 逻辑根路径到卷实例的只读映射，包括默认的 /workspace。直接访问卷会跳过会话路径限制。 |
+| <a class="api-member" id="sandboxsession-mounts" data-path="mounts" href="#sandboxsession-mounts"><code>mounts</code></a><br><code class="api-type"><a href="./volumemounts">VolumeMounts</a></code><br><small>属性 · 调用约定</small> | 逻辑根路径到卷实例的只读映射，包括工作区（默认 /workspace）。直接访问卷会跳过会话路径限制。 |
 | <a class="api-member" id="sandboxsession-owner" data-path="owner" href="#sandboxsession-owner"><code>owner</code></a><br><code class="api-type"><a href="./sandbox">Sandbox</a></code><br><small>属性 · 调用约定</small> | 拥有此会话的 Sandbox，负责后端及会话生命周期。 |
 | <a class="api-member" id="sandboxsession-scope" data-path="scope" href="#sandboxsession-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope">SessionScope</a></code><br><small>属性 · 调用约定</small> | 当前身份与权限快照。会话默认环境可从 scope.env 读取。 |
 | <a class="api-member" id="sandboxsession-commands" data-path="commands" href="#sandboxsession-commands"><code>commands</code></a><br><code class="api-type">dict&#91;str, <a href="./command">Command</a>&#93;</code><br><small>属性 · 调用约定</small> | 当前可由脚本调用的命令定义，按命令名称索引。 |

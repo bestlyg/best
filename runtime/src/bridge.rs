@@ -186,7 +186,7 @@ pub fn commands(
         // Only validated command identifiers and runner-owned paths appear here.
         let path = bin.join(name);
         let [input, output] = files.get(name).cloned().unwrap_or_default();
-        let dir = dir.to_str().context("Invalid path")?;
+        let dir = dir.to_str().context("Invalid path")?.replace('\'', "'\\''");
         fs::write(
             &path,
             format!(
@@ -215,7 +215,8 @@ fn reply(reader: impl Read, mut writer: impl Write, allowed: &[String]) -> Resul
 
 #[cfg(not(target_os = "linux"))]
 fn serve(bin: &Path, allowed: Vec<String>) -> Result<()> {
-    let server = UnixListener::bind(bin.join("host.sock"))?;
+    let server = UnixListener::bind(bin.join("host.sock"))
+        .context("Cannot bind command socket. Use a shorter host TMPDIR if the path is too long")?;
     thread::spawn(move || {
         for socket in server.incoming().map_while(Result::ok) {
             if socket

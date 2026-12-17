@@ -3,6 +3,8 @@ const reserved = new Set([
   "PATH",
   "HOME",
   "TMPDIR",
+  "TMP",
+  "TEMP",
   "LANG",
   "ENV",
   "BASH_ENV",

@@ -54,7 +54,7 @@ const box = Sandbox.create({ backend })
 
 </Tabs>
 
-所有请求使用 `frame.protocol = 8`。`kind` 指定 `bash`、`python`、`js` 或 `ts`。内联脚本在 `code` 中传入源码。按文件执行时，`entry` 指向授权卷中的脚本，`code` 为空字符串。请校验协议，并拒绝尚未实现的请求。
+所有请求使用 `frame.protocol = 9`。执行端需识别 `workspacePath` 和 `tempPath`，按[目录配置](../concepts/workspace#paths)设置 `BEST_SANDBOX_WORKSPACE` 和 `TMPDIR`。无法满足时请拒绝执行。`kind` 指定 `bash`、`python`、`js` 或 `ts`。内联脚本在 `code` 中传入源码。按文件执行时，`entry` 指向授权卷中的脚本，`code` 为空字符串。请校验协议，并拒绝尚未实现的请求。
 
 [请求帧](../concepts/protocol#请求帧)的 `mounts` 按挂载名保存记录。同步卷的 `mode` 是 `"sync"`，`files` 中的文件内容采用 Base64，目录为 null。每条记录的 `writable` 标识能否写入。成功结果中的 `trees` 应包含相应卷的完整更新视图，未返回的卷保持原样。内置的 `CustomBackend` 包装器默认使用同步卷。支持命令回调时，通过 `dispatch` 请求宿主执行已注册命令。每次调用完成后释放子进程与临时文件，关闭句柄时回收后端资源。
 

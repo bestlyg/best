@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:ResourceLimits -->
 
-类 · `from best_sandbox import ResourceLimits` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/config.py#L122)
+类 · `from best_sandbox import ResourceLimits` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/config.py#L162)
 
 ## 成员与类型
 
@@ -21,7 +21,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="resourcelimits-memory-bytes" data-path="memory_bytes" href="#resourcelimits-memory-bytes"><code>memory_bytes</code></a><br><code class="api-type">int &#124; None</code><br><small>只读 · 字段 · 默认 `None`</small> | Linux 使用每进程虚拟地址空间上限，Docker 和 Windows 限制容器或作业内存。macOS 不支持。取值 1–1099511627776。 |
 | <a class="api-member" id="resourcelimits-processes" data-path="processes" href="#resourcelimits-processes"><code>processes</code></a><br><code class="api-type">int &#124; None</code><br><small>只读 · 字段 · 默认 `None`</small> | Linux 使用真实用户的进程和线程数量上限。Docker 和 Windows 分别按容器和作业计数。macOS 不支持。取值 1–65535。 |
 | <a class="api-member" id="resourcelimits-file-bytes" data-path="file_bytes" href="#resourcelimits-file-bytes"><code>file_bytes</code></a><br><code class="api-type">int &#124; None</code><br><small>只读 · 字段 · 默认 `None`</small> | 脚本可写的单个普通文件上限。增量工作区每个文件至多 64 MiB。原生 Windows 不支持此项。取值 1–1099511627776。 |
-| <a class="api-member" id="resourcelimits-scratch-bytes" data-path="scratch_bytes" href="#resourcelimits-scratch-bytes"><code>scratch_bytes</code></a><br><code class="api-type">int &#124; None</code><br><small>只读 · 字段 · 默认 `None`</small> | 仅限制 /tmp 的临时磁盘用量，要求支持 --size 的 Bubblewrap 或 Docker。取值 1–1099511627776。 |
+| <a class="api-member" id="resourcelimits-scratch-bytes" data-path="scratch_bytes" href="#resourcelimits-scratch-bytes"><code>scratch_bytes</code></a><br><code class="api-type">int &#124; None</code><br><small>只读 · 字段 · 默认 `None`</small> | 仅限制 temp_path 指定的临时文件系统容量，要求支持 --size 的 Bubblewrap 或 Docker。取值 1–1099511627776。 |
 | <a class="api-member" id="resourcelimits-workspace-bytes" data-path="workspace_bytes" href="#resourcelimits-workspace-bytes"><code>workspace_bytes</code></a><br><code class="api-type">int &#124; None</code><br><small>只读 · 字段 · 默认 `None`</small> | 每次准备和提交工作区时的文件总字节上限。内联模式最多 32 MiB，增量模式最多 256 MiB。取值 1–268435456。 |
 | <a class="api-member" id="resourcelimits-files" data-path="files" href="#resourcelimits-files"><code>files</code></a><br><code class="api-type">int &#124; None</code><br><small>只读 · 字段 · 默认 `None`</small> | 工作区条目数，包括文件和目录。默认最多 4096 项。取值 1–4096。 |
 | <a class="api-member" id="resourcelimits-timeout" data-path="timeout" href="#resourcelimits-timeout"><code>timeout</code></a><br><code class="api-type">int &#124; None</code><br><small>只读 · 字段 · 默认 `None`</small> | 单次执行的最长等待秒数。调用方只能缩短，排队时间不计入。取值 1–3600。 |

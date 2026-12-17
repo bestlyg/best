@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:SandboxPermissions -->
 
-类 · `from best_sandbox import SandboxPermissions` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/config.py#L38)
+类 · `from best_sandbox import SandboxPermissions` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/config.py#L78)
 
 ## 成员与类型
 

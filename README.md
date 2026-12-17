@@ -2,15 +2,15 @@
 
 [Guide](https://bestlyg.github.io/best-sandbox/guide) · [Core concepts](https://bestlyg.github.io/best-sandbox/concepts) · [AI guide (llms.txt)](https://bestlyg.github.io/best-sandbox/llms.txt) · [Playground](https://bestlyg.github.io/best-sandbox/playground) · [PyPI](https://pypi.org/project/best-sandbox/) · [npm](https://www.npmjs.com/package/best-sandbox)
 
-BestSandbox lets an application give a task a private workspace, mount authorized data, expose selected host commands, and observe execution. Python and TypeScript each own their session lifecycle and extension APIs. In 0.7.0 the two SDKs use a standalone Rust executable, `best-sandbox-runner`, for process isolation, filesystem projection and guest communication.
+BestSandbox lets an application give a task a private workspace, mount authorized data, expose selected host commands, and observe execution. Python and TypeScript each own their session lifecycle and extension APIs. In 0.8.0 the two SDKs use a standalone Rust executable, `best-sandbox-runner`, for process isolation, filesystem projection and guest communication.
 
-The Python SDK needs Python 3.11+. The Node SDK needs Node.js 22.19+. The local 0.7.0 build supports macOS with Seatbelt and Linux with Bubblewrap. On macOS, readable, listable, read-only service volumes default to [WebDAV](https://bestlyg.github.io/best-sandbox/volumes/webdav) via the built-in `mount_webdav` client. Writable volumes, private workspaces and directory mounts default to sync. Choose `sync` to avoid mounting or `fuse` to opt into macFUSE. Linux uses FUSE by default. Docker uses a preloaded image. Supported remote Linux backends can provision the matching Runner from the SDK. The guest still needs the enabled interpreters and [system dependencies](https://bestlyg.github.io/best-sandbox/concepts/protocol#guest-setup). See [backend prerequisites](https://bestlyg.github.io/best-sandbox/backends) before running untrusted input.
+The Python SDK needs Python 3.11+. The Node SDK needs Node.js 22.19+. The local 0.8.0 build supports macOS with Seatbelt and Linux with Bubblewrap. On macOS, readable, listable, read-only service volumes default to [WebDAV](https://bestlyg.github.io/best-sandbox/volumes/webdav) via the built-in `mount_webdav` client. Writable volumes, private workspaces and directory mounts default to sync. Choose `sync` to avoid mounting or `fuse` to opt into macFUSE. Linux uses FUSE by default. Docker uses a preloaded image. Supported remote Linux backends can provision the matching Runner from the SDK. The guest still needs the enabled interpreters and [system dependencies](https://bestlyg.github.io/best-sandbox/concepts/protocol#guest-setup). See [backend prerequisites](https://bestlyg.github.io/best-sandbox/backends) before running untrusted input.
 
 Windows support is experimental. The Windows SDK defaults to [WSL2](https://bestlyg.github.io/best-sandbox/backend/wsl) with the matching Linux runner installed at `/usr/local/bin/best-sandbox-runner` in the distribution. For container execution, select `DockerSandboxBackend` explicitly. For native AppContainer execution, choose [ProjFSBackend](https://bestlyg.github.io/best-sandbox/backend/projfs) for on-demand read-only volumes using the optional Windows Client-ProjFS feature, or [WinFspBackend](https://bestlyg.github.io/best-sandbox/backend/winfsp) for live writes using WinFsp 2.x. Both support explicit `sync` without either filesystem component. Native host command callbacks are unavailable. Run the [Windows checks](https://bestlyg.github.io/best-sandbox/testing#windows-validation) before using a Windows backend.
 
 ## Install in your project
 
-Use [uv](https://docs.astral.sh/uv/) for Python and [pnpm](https://pnpm.io/) for TypeScript. In an empty directory, initialize the project once with `uv init --bare --python 3.12` or `pnpm init --bare`. Skip initialization if your project already has the corresponding manifest. The commands below install the registry releases. To run the 0.7.0 examples from this checkout, [build the packages](#development) and install them with `uv add /path/to/dist/best_sandbox-0.7.0.tar.gz` or `pnpm add /path/to/dist/best-sandbox-0.7.0.tgz`.
+Use [uv](https://docs.astral.sh/uv/) for Python and [pnpm](https://pnpm.io/) for TypeScript. In an empty directory, initialize the project once with `uv init --bare --python 3.12` or `pnpm init --bare`. Skip initialization if your project already has the corresponding manifest. The commands below install the registry releases. To run the 0.8.0 examples from this checkout, [build the packages](#development) and install them with `uv add /path/to/dist/best_sandbox-0.8.0.tar.gz` or `pnpm add /path/to/dist/best-sandbox-0.8.0.tgz`.
 
 ## Python
 
@@ -55,7 +55,9 @@ try {
 }
 ```
 
-Use logical absolute paths with SDK methods and paths relative to the working directory in scripts. The default memory workspace is discarded on session close. Supply a private writable volume for persistence. Close each session after retrieving its output. Calling `await box.close()` closes all remaining sessions, releases the backend and prevents new sessions.
+The examples use the default workspace `/workspace` and scratch directory `/tmp`. Set `workspace_path="/project"` and `temp_path="/scratch"` in Python or top-level TOML, or pass `{ workspacePath: "/project", tempPath: "/scratch" }` to `Sandbox.create` in TypeScript. Use the configured logical path in SDK methods, `cwd` and permission rules. Scripts can read `BEST_SANDBOX_WORKSPACE` and `TMPDIR` for the actual paths, including native macOS and Windows paths. See [directory configuration](https://bestlyg.github.io/best-sandbox/concepts/workspace#paths).
+
+Temporary files are outside the workspace and its snapshots. A reused Docker container can retain them until the container is removed. The default memory workspace is discarded on session close. Supply a private writable volume for persistence. Close each session after retrieving its output. Calling `await box.close()` closes all remaining sessions, releases the backend and prevents new sessions.
 
 Sessions expire after 15 minutes of inactivity or one hour from creation by default. Configure [session lifetimes and cleanup](https://bestlyg.github.io/best-sandbox/concepts/session#expiry) in the first TOML file or pass `lifecycle` to `Sandbox.create`. Use `SandboxLifecycle` in Python and the corresponding camelCase options in TypeScript. Set either deadline to zero to disable it.
 
@@ -84,7 +86,7 @@ const source = new MemoryVolume({ "plan.txt": "42" })
 const box = Sandbox.create({ mounts: { "/input": source } })
 ```
 
-A session can read `/input/plan.txt` through the SDK or `input/plan.txt` from a script. Only `spawn` accepts a custom `/workspace`. Paths must be unique across shared and session settings. The SDK copies the bindings and keeps the same volume instances.
+A session can read `/input/plan.txt` through the SDK or `input/plan.txt` from a script. Only `spawn` accepts a custom volume at the workspace path. Paths must be unique across shared and session settings. The SDK copies the bindings and keeps the same volume instances.
 
 Use `set_resource` or `setResource` to replace a session's dynamic read-only mount between scripts. For a large remote input, [HttpVolume](https://bestlyg.github.io/best-sandbox/volumes/http) can fetch validated ranges on demand. Pass literal `argv`, a mounted `cwd` and text `stdin` to a script. Declare `positionals` and optional file input and output fields on a typed command when it needs data produced by the running script.
 
@@ -123,11 +125,11 @@ For optional [OpenDAL storage](https://bestlyg.github.io/best-sandbox/volumes/op
 
 The host chooses an optional [isolation key](https://bestlyg.github.io/best-sandbox/concepts/identity). Each Sandbox gets a random key by default. Use `Sandbox.create(identity="build")` in Python or `Sandbox.create({ identity: "build" })` in TypeScript for a stable key. When idle retention is enabled, E2B and Cube reuse a VM only within the same backend and matching identity key and version.
 
-Pass `session_id` or `sessionId` to `spawn` to group related runs. The execution ID distinguishes runs within that group. Each handle has its own default workspace. To keep files across sessions, mount the same authorized volume at `/workspace` or [restore a snapshot](https://bestlyg.github.io/best-sandbox/concepts/archive). To try the current source before publication, use the [workspace instructions](#development).
+Pass `session_id` or `sessionId` to `spawn` to group related runs. The execution ID distinguishes runs within that group. Each handle has its own default workspace. To keep files across sessions, mount the same authorized volume at the configured workspace path or [restore a snapshot](https://bestlyg.github.io/best-sandbox/concepts/archive). To try the current source before publication, use the [workspace instructions](#development).
 
 ## TypeScript and JavaScript execution
 
-In 0.7.0, select the execution entry points in trusted code. Python defaults to `["bash", "python"]`. Node defaults to `["bash", "ts"]` and can run both without Python. Pass an explicit list to replace these defaults. For example, `await session.ts("const n: number = 21; console.log(n * 2)")` uses Node's built-in type stripping without type checking. Use erasable TypeScript syntax and explicit extensions in local imports. To run Node.js ES modules, include `"js"` and provide Node on the execution machine or in the container image. Use the [local build](#development) to try this before publication.
+In 0.8.0, select the execution entry points in trusted code. Python defaults to `["bash", "python"]`. Node defaults to `["bash", "ts"]` and can run both without Python. Pass an explicit list to replace these defaults. For example, `await session.ts("const n: number = 21; console.log(n * 2)")` uses Node's built-in type stripping without type checking. Use erasable TypeScript syntax and explicit extensions in local imports. To run Node.js ES modules, include `"js"` and provide Node on the execution machine or in the container image. Use the [local build](#development) to try this before publication.
 
 ```python
 box = Sandbox.create(runtimes=["bash", "python", "js"])
@@ -158,7 +160,7 @@ Both SDKs support `session.js(code)` and `session.run("js", code)`. The [script 
 
 ## Environment variables
 
-In 0.7.0, set `env` in trusted TOML, on `Sandbox.create`, on `spawn` or for a single `bash`, `python`, `ts`, `js` or `run` call. Later layers override matching names. For example, use `await session.bash('echo "$LABEL"', env={"LABEL": "sample"})` in Python or `await session.bash('echo "$LABEL"', { env: { LABEL: "sample" } })` in TypeScript.
+In 0.8.0, set `env` in trusted TOML, on `Sandbox.create`, on `spawn` or for a single `bash`, `python`, `ts`, `js` or `run` call. Later layers override matching names. For example, use `await session.bash('echo "$LABEL"', env={"LABEL": "sample"})` in Python or `await session.bash('echo "$LABEL"', { env: { LABEL: "sample" } })` in TypeScript.
 
 ## Typed host commands
 
@@ -266,6 +268,6 @@ pnpm run pack:ts
 uv run --no-project python scripts/check_packages.py dist/*.whl dist/*.tar.gz dist/*.tgz
 ```
 
-Use `pnpm run docs:dev` for live preview, `pnpm run docs:api` to refresh API definitions after SDK changes, and `pnpm run docs:build` to verify declarations and generate the site. Open the offline ZIP with `python3 dist/best-sandbox-docs-0.7.0.zip`. Run `pnpm run docs:test` with Chrome installed. The [testing guide](https://bestlyg.github.io/best-sandbox/testing) covers host requirements, protocol fixtures and optional real backend tests.
+Use `pnpm run docs:dev` for live preview, `pnpm run docs:api` to refresh API definitions after SDK changes, and `pnpm run docs:build` to verify declarations and generate the site. Open the offline ZIP with `python3 dist/best-sandbox-docs-0.8.0.zip`. Run `pnpm run docs:test` with Chrome installed. The [testing guide](https://bestlyg.github.io/best-sandbox/testing) covers host requirements, protocol fixtures and optional real backend tests.
 
 This is an early release. Local implementations constrain filesystem and network access. They do not provide VM-level protection, hard quotas across every backend, or transactional multi-file updates. Review [SECURITY.md](https://github.com/bestlyg/best-sandbox/blob/main/SECURITY.md).

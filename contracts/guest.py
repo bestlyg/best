@@ -12,13 +12,21 @@ if "best-sandbox-prepare probe " in args[-1]:
 elif args[0] == "start":
     assert args == ["start", "example", "--detach"]
     print("fixture-id")
-elif args == ["exec", "fixture-id", "--", "/bin/true"]:
+elif args == [
+    "exec",
+    "fixture-id",
+    "--",
+    "/bin/sh",
+    "-c",
+    "printf '%s' \"${TMPDIR:-/tmp}\"",
+]:
     (base / "checking").touch()
     if (base / "cold").exists():
         sys.exit(1)
+    print("/var/run-tmp/")
 elif args[0] == "upload":
     assert (base / "checking").exists()
-    assert args[1] == "fixture-id" and args[3].startswith("/tmp/best-")
+    assert args[1] == "fixture-id" and args[3].startswith("/var/run-tmp/best-")
     (base / "request").write_bytes(Path(args[2]).read_bytes())
 elif args[0] == "delete":
     assert args == ["delete", "fixture-id"]

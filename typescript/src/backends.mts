@@ -498,13 +498,23 @@ export class AgentEnvBackend implements SandboxBackend {
     if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(vm))
       throw Error("Missing sandbox ID");
     // Detached starts may race envd. Never retry uploads or user commands.
-    let program: string;
+    let program: string, temp: string;
     const ready = AbortSignal.any([signal, AbortSignal.timeout(30000)]);
     try {
       for (;;) {
         ready.throwIfAborted();
         try {
-          await this.cmd(["exec", vm, "--", "/bin/true"], ready);
+          temp = await this.cmd(
+            [
+              "exec",
+              vm,
+              "--",
+              "/bin/sh",
+              "-c",
+              "printf '%s' \"${TMPDIR:-/tmp}\"",
+            ],
+            ready,
+          );
           break;
         } catch {
           ready.throwIfAborted();
@@ -512,10 +522,17 @@ export class AgentEnvBackend implements SandboxBackend {
         }
       }
       ready.throwIfAborted();
+      // Remote transport paths are interpolated into a shell trap outside the sandbox.
+      temp = temp.replace(/\/+$/, "");
+      if (
+        !/^(\/[\w.-]+)+$/.test(temp) ||
+        temp.split("/").some((x) => x === "." || x === "..")
+      )
+        throw Error("Invalid AgentENV temporary directory");
       program = await prepareGuest(async (command, payload, deadline) => {
         const args = ["exec", vm, "--", "/bin/sh", "-c"];
         if (!payload) return await this.cmd([...args, command], deadline);
-        const dest = "/tmp/best-" + createSandboxId();
+        const dest = temp + "/best-" + createSandboxId();
         const dir = await fs.mkdtemp(join(tmpdir(), "best-"));
         try {
           const source = join(dir, "runner");
@@ -536,7 +553,7 @@ export class AgentEnvBackend implements SandboxBackend {
     return {
       instanceId: vm,
       run: async (cfg, _, signal) => {
-        const dest = "/tmp/best-" + createSandboxId(),
+        const dest = temp + "/best-" + createSandboxId(),
           dir = await fs.mkdtemp(join(tmpdir(), "best-"));
         try {
           await fs.writeFile(

@@ -21,7 +21,7 @@ class Transfer:
         self._last = None
 
     async def describe(self, rel):
-        path = "/workspace/" + rel
+        path = self.vfs.workspace_path + "/" + rel
         v, p = self.vfs._resolve(path, "read")
         stat = await v.stat(p)
         size = stat.size
@@ -54,7 +54,7 @@ class Transfer:
                 BLOCK, size - offset, self.max_total - self.sent_bytes
             ):
                 raise ValueError("Invalid range")
-            v, p = self.vfs._resolve("/workspace/" + path, "read")
+            v, p = self.vfs._resolve(self.vfs.workspace_path + "/" + path, "read")
             if type(v).read_range is Volume.read_range:
                 if not self._last or self._last[0] != path:
                     self._last = path, await v.read(p, max_bytes=size)

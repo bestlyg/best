@@ -17,6 +17,8 @@ pageClass: api-reference toml-detail
 
 | 字段与类型 | 用途与约束 |
 | --- | --- |
+| <a class="api-member" id="workspace-path" data-path="workspace_path" href="#workspace-path"><code>workspace_path</code></a><br><code class="api-type">字符串</code><br><small>可选 · 默认 `"/workspace"`</small> | 单层工作区路径，如 /project。仅首层可设，不能与共享挂载或临时目录重名。权限规则按实际逻辑路径填写。 |
+| <a class="api-member" id="temp-path" data-path="temp_path" href="#temp-path"><code>temp_path</code></a><br><code class="api-type">字符串</code><br><small>可选 · 默认 `"/tmp"`</small> | 单层临时目录，如 /scratch。仅首层可设，不允许挂载同名卷。脚本通过 TMPDIR 读取实际路径。 |
 | <a class="api-member" id="workspace-mode" data-path="workspace_mode" href="#workspace-mode"><code>workspace_mode</code></a><br><code class="api-type">字符串</code><br><small>可选 · 默认 sync</small> | 取值 `"sync"`、`"incremental"`。私有工作区的传输方式，增量传输要求双向通道。仅第一份配置可指定。 |
 | <a class="api-member" id="workspace-commit" data-path="workspace_commit" href="#workspace-commit"><code>workspace_commit</code></a><br><code class="api-type">字符串</code><br><small>可选 · 默认 success</small> | 取值 `"success"`、`"completed"`、`"manual"`。执行成功、完整退出或由宿主手动提交。仅第一份配置可指定。 |
 | <a class="api-member" id="lifecycle" data-path="lifecycle" href="#lifecycle"><code>lifecycle</code></a><br><code class="api-type">表</code><br><small>可选 · 默认 按字段默认</small> | SDK 的[会话生命周期](../concepts/session#expiry)。只有首层可配置。已配置时不能在 create 中重复指定。 |
@@ -28,7 +30,7 @@ pageClass: api-reference toml-detail
 | <a class="api-member" id="limits-memory-bytes" data-path="limits.memory_bytes" href="#limits-memory-bytes"><code>limits.memory_bytes</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 使用后端默认</small> | 1–1099511627776。Linux 使用每进程虚拟地址空间上限，Docker 和 Windows 限制容器或作业内存。macOS 不支持。 |
 | <a class="api-member" id="limits-processes" data-path="limits.processes" href="#limits-processes"><code>limits.processes</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 使用后端默认</small> | 1–65535。Linux 使用真实用户的进程和线程数量上限。Docker 和 Windows 分别按容器和作业计数。macOS 不支持。 |
 | <a class="api-member" id="limits-file-bytes" data-path="limits.file_bytes" href="#limits-file-bytes"><code>limits.file_bytes</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 使用后端默认</small> | 1–1099511627776。脚本可写的单个普通文件上限。增量工作区每个文件至多 64 MiB。原生 Windows 不支持此项。 |
-| <a class="api-member" id="limits-scratch-bytes" data-path="limits.scratch_bytes" href="#limits-scratch-bytes"><code>limits.scratch_bytes</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 使用后端默认</small> | 1–1099511627776。仅限制 /tmp 的临时磁盘用量，要求支持 --size 的 Bubblewrap 或 Docker。 |
+| <a class="api-member" id="limits-scratch-bytes" data-path="limits.scratch_bytes" href="#limits-scratch-bytes"><code>limits.scratch_bytes</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 使用后端默认</small> | 1–1099511627776。仅限制 temp_path 指定的临时文件系统容量，要求支持 --size 的 Bubblewrap 或 Docker。 |
 | <a class="api-member" id="limits-workspace-bytes" data-path="limits.workspace_bytes" href="#limits-workspace-bytes"><code>limits.workspace_bytes</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 使用后端默认</small> | 1–268435456。每次准备和提交工作区时的文件总字节上限。内联模式最多 32 MiB，增量模式最多 256 MiB。 |
 | <a class="api-member" id="limits-files" data-path="limits.files" href="#limits-files"><code>limits.files</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 使用后端默认</small> | 1–4096。工作区条目数，包括文件和目录。默认最多 4096 项。 |
 | <a class="api-member" id="limits-timeout" data-path="limits.timeout" href="#limits-timeout"><code>limits.timeout</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 使用后端默认</small> | 1–3600。单次执行的最长等待秒数。调用方只能缩短，排队时间不计入。 |
@@ -59,6 +61,8 @@ pageClass: api-reference toml-detail
 ```toml
 runtimes = ["bash", "python", "ts"]
 default_permissions = "reports"
+workspace_path = "/workspace"
+temp_path = "/tmp"
 workspace_mode = "incremental"
 workspace_commit = "success"
 

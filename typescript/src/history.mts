@@ -59,13 +59,16 @@ export class WorkspaceHistory {
   capture(session: SandboxSession): Promise<string> {
     return session.workspaceJob(async () => {
       const transfer = new Transfer(session.vfs),
-        { tree } = await session.vfs.stage("/workspace", transfer),
+        { tree } = await session.vfs.stage(session.vfs.workspacePath, transfer),
         rows = [];
       for (const path of Object.keys(tree).sort(order)) {
         const key = tree[path],
           parts: string[] = [];
         if (key) {
-          const [v, p] = session.vfs.resolve("/workspace/" + path, "read"),
+          const [v, p] = session.vfs.resolve(
+              session.vfs.workspacePath + "/" + path,
+              "read",
+            ),
             n = Number(key.split("-")[0]);
           const whole =
             v.readRange === Volume.prototype.readRange
@@ -227,7 +230,10 @@ export class WorkspaceHistory {
     return session.workspaceJob(async () => {
       const manifest = await this.manifest(version),
         transfer = new Transfer(session.vfs);
-      const original = await session.vfs.stage("/workspace", transfer),
+      const original = await session.vfs.stage(
+          session.vfs.workspacePath,
+          transfer,
+        ),
         before = original.tree;
       const after: RunnerFileTree = Object.create(null);
       if (path === undefined) {
@@ -260,8 +266,8 @@ export class WorkspaceHistory {
       }
       transfer.verify(before, after);
       await session.vfs.publish(
-        { workspace: after },
-        new Map([["workspace", original]]),
+        { [session.vfs.workspacePath.slice(1)]: after },
+        new Map([[session.vfs.workspacePath.slice(1), original]]),
         new AbortController().signal,
         transfer,
       );

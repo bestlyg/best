@@ -15,7 +15,7 @@ pageClass: api-reference api-detail
 
 <!-- api:Sandbox -->
 
-类 · `from best_sandbox import Sandbox` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L303)
+类 · `from best_sandbox import Sandbox` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L314)
 
 **方法索引**　[`__init__`](#sandbox-init) · [`create`](#sandbox-create) · [`list`](#sandbox-list) · [`get`](#sandbox-get) · [`spawn`](#sandbox-spawn) · [`close`](#sandbox-close)
 
@@ -30,6 +30,8 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandbox-mounts" data-path="mounts" href="#sandbox-mounts"><code>mounts</code></a><br><code class="api-type"><a href="./volumemounts">VolumeMounts</a></code><br><small>属性 · 调用约定</small> | 每次打开会话时加入的共享卷。私有工作区需要在 spawn 时配置。 |
 | <a class="api-member" id="sandbox-commands" data-path="commands" href="#sandbox-commands"><code>commands</code></a><br><code class="api-type">tuple&#91;<a href="./command">Command</a>, ...&#93;</code><br><small>属性 · 调用约定</small> | 所有会话共用的命令定义。脚本只能调用已注册的回调。 |
 | <a class="api-member" id="sandbox-services" data-path="services" href="#sandbox-services"><code>services</code></a><br><code class="api-type">dict&#91;str, Callable&#93;</code><br><small>属性 · 调用约定</small> | 共享的宿主服务表，在会话创建时与本次指定的服务合并。 |
+| <a class="api-member" id="sandbox-workspace-path" data-path="workspace_path" href="#sandbox-workspace-path"><code>workspace_path</code></a><br><code class="api-type">str</code><br><small>只读 · 属性</small> | 工作区单层逻辑路径，默认 /workspace。宿主文件 API、快照和增量传输使用该路径。脚本从 BEST_SANDBOX_WORKSPACE 获取实际路径。 |
+| <a class="api-member" id="sandbox-temp-path" data-path="temp_path" href="#sandbox-temp-path"><code>temp_path</code></a><br><code class="api-type">str</code><br><small>只读 · 属性</small> | 临时目录的单层逻辑路径，默认 /tmp。与工作区及卷路径互斥。脚本读取 TMPDIR 获取实际目录，临时文件不进入工作区快照。 |
 | <a class="api-member" id="sandbox-runtimes" data-path="runtimes" href="#sandbox-runtimes"><code>runtimes</code></a><br><code class="api-type">tuple&#91;<a href="./runtimekind">RuntimeKind</a>, ...&#93;</code><br><small>只读 · 属性</small> | 已启用入口的只读名称列表。只限制会话可运行的语言，不会向 Agent 添加工具。 |
 
 ## `__init__`
@@ -43,10 +45,12 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandbox-init-backend" data-path="__init__.backend" href="#sandbox-init-backend"><code>backend</code></a><br><code class="api-type"><a href="./sandboxbackend">SandboxBackend</a> &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None` · 调用约定</small> | 计算提供方。默认按平台选择，首次需要执行脚本时才打开句柄。 |
 | <a class="api-member" id="sandbox-init-limits" data-path="__init__.limits" href="#sandbox-init-limits"><code>limits</code></a><br><code class="api-type"><a href="./resourcelimits">ResourceLimits</a> &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 宿主指定的资源上限，调用参数只能收紧。 |
 | <a class="api-member" id="sandbox-init-lifecycle" data-path="__init__.lifecycle" href="#sandbox-init-lifecycle"><code>lifecycle</code></a><br><code class="api-type"><a href="./sandboxlifecycle">SandboxLifecycle</a> &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 会话空闲期限、最长寿命和清理间隔。默认分别为 900、3600 和 60 秒。与已加载的 lifecycle 配置互斥。 |
+| <a class="api-member" id="sandbox-init-workspace-path" data-path="__init__.workspace_path" href="#sandbox-init-workspace-path"><code>workspace_path</code></a><br><code class="api-type">str</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `"/workspace"`</small> | 工作区单层逻辑路径，默认 /workspace。宿主文件 API、快照和增量传输使用该路径。脚本从 BEST_SANDBOX_WORKSPACE 获取实际路径。 |
+| <a class="api-member" id="sandbox-init-temp-path" data-path="__init__.temp_path" href="#sandbox-init-temp-path"><code>temp_path</code></a><br><code class="api-type">str</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `"/tmp"`</small> | 临时目录的单层逻辑路径，默认 /tmp。与工作区及卷路径互斥。脚本读取 TMPDIR 获取实际目录，临时文件不进入工作区快照。 |
 | <a class="api-member" id="sandbox-init-workspace-mode" data-path="__init__.workspace_mode" href="#sandbox-init-workspace-mode"><code>workspace_mode</code></a><br><code class="api-type">Literal&#91;'sync', 'incremental'&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `'sync'`</small> | 私有工作区的传输方式。默认 sync 内联，incremental 用摘要和分块传输。 |
 | <a class="api-member" id="sandbox-init-workspace-commit" data-path="__init__.workspace_commit" href="#sandbox-init-workspace-commit"><code>workspace_commit</code></a><br><code class="api-type">Literal&#91;'success', 'completed', 'manual'&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `'success'`</small> | 暂存卷提交策略。默认 success，completed 接受完整的非零退出结果，manual 由宿主决定。 |
 | <a class="api-member" id="sandbox-init-mounts" data-path="__init__.mounts" href="#sandbox-init-mounts"><code>mounts</code></a><br><code class="api-type"><a href="./volumemounts">VolumeMounts</a> &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 从逻辑顶层路径到卷实例的映射。目标路径必须唯一，默认没有额外挂载。 |
-| <a class="api-member" id="sandbox-init-vfs" data-path="__init__.vfs" href="#sandbox-init-vfs"><code>vfs</code></a><br><code class="api-type"><a href="./virtualfilesystem">VirtualFileSystem</a> &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 复制宿主虚拟文件系统的挂载表和路径限制，卷对象继续共享。含 /workspace 的视图只能传给 spawn。 |
+| <a class="api-member" id="sandbox-init-vfs" data-path="__init__.vfs" href="#sandbox-init-vfs"><code>vfs</code></a><br><code class="api-type"><a href="./virtualfilesystem">VirtualFileSystem</a> &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 复制宿主虚拟文件系统的挂载表和路径限制，卷对象继续共享。含工作区卷的视图只能传给 spawn。 |
 | <a class="api-member" id="sandbox-init-commands" data-path="__init__.commands" href="#sandbox-init-commands"><code>commands</code></a><br><code class="api-type">Sequence&#91;<a href="./command">Command</a>&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `()` · 调用约定</small> | 允许脚本调用的宿主命令。默认空，重复名称会在注册时被拒绝。 |
 | <a class="api-member" id="sandbox-init-services" data-path="__init__.services" href="#sandbox-init-services"><code>services</code></a><br><code class="api-type">Mapping&#91;str, Callable&#93; &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None` · 调用约定</small> | 按名注册宿主函数，仅能由会话的 call 调用。默认空。 |
 | <a class="api-member" id="sandbox-init-permissions" data-path="__init__.permissions" href="#sandbox-init-permissions"><code>permissions</code></a><br><code class="api-type"><a href="./sandboxpermissions">SandboxPermissions</a> &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None` · 调用约定</small> | 文件与网络限制，默认禁止联网。会话层的限制只能进一步收紧权限。 |
@@ -61,12 +65,14 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandbox-create-runtimes" data-path="create.runtimes" href="#sandbox-create-runtimes"><code>runtimes</code></a><br><code class="api-type">Sequence&#91;<a href="./runtimekind">RuntimeKind</a>&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `('bash', 'python')`</small> | 按注册顺序列出脚本入口。Python 包默认 bash、python，Node 包默认 bash、ts。显式列表替换默认值，不能为空或重复。 |
 | <a class="api-member" id="sandbox-create-env" data-path="create.env" href="#sandbox-create-env"><code>env</code></a><br><code class="api-type">Mapping&#91;str, str&#93; &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 显式传给脚本的字符串映射。按键覆盖上一层，合并后上限 64 KiB。不要放入密钥。 |
 | <a class="api-member" id="sandbox-create-mounts" data-path="create.mounts" href="#sandbox-create-mounts"><code>mounts</code></a><br><code class="api-type"><a href="./volumemounts">VolumeMounts</a> &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 从逻辑顶层路径到卷实例的映射。目标路径必须唯一，默认没有额外挂载。 |
-| <a class="api-member" id="sandbox-create-vfs" data-path="create.vfs" href="#sandbox-create-vfs"><code>vfs</code></a><br><code class="api-type"><a href="./virtualfilesystem">VirtualFileSystem</a> &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 复制宿主虚拟文件系统的挂载表和路径限制，卷对象继续共享。含 /workspace 的视图只能传给 spawn。 |
+| <a class="api-member" id="sandbox-create-vfs" data-path="create.vfs" href="#sandbox-create-vfs"><code>vfs</code></a><br><code class="api-type"><a href="./virtualfilesystem">VirtualFileSystem</a> &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 复制宿主虚拟文件系统的挂载表和路径限制，卷对象继续共享。含工作区卷的视图只能传给 spawn。 |
 | <a class="api-member" id="sandbox-create-plugins" data-path="create.plugins" href="#sandbox-create-plugins"><code>plugins</code></a><br><code class="api-type">Sequence&#91;<a href="./sandboxplugin">SandboxPlugin</a>&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `()`</small> | 按声明顺序接收所有会话的事件，默认空。每个插件先调用通用钩子，再调用相应的专用钩子。 |
 | <a class="api-member" id="sandbox-create-kwargs" data-path="create.&#42;&#42;kwargs" href="#sandbox-create-kwargs"><code>&#42;&#42;kwargs</code></a><br><code class="api-type">Any</code><br><small>透传 · 调用约定</small> | 转交给构造器的选项包括 backend、commands、services 和 permissions。 |
 | <a class="api-member" id="sandbox-create-backend" data-path="create.backend" href="#sandbox-create-backend"><code>backend</code></a><br><code class="api-type"><a href="./sandboxbackend">SandboxBackend</a> &#124; None</code><br><small>参数 · 关键字 · 可选 · 默认 `None` · 调用约定 · 转交 [`__init__`](./sandbox#sandbox-init)</small> | 计算提供方。默认按平台选择，首次需要执行脚本时才打开句柄。 |
 | <a class="api-member" id="sandbox-create-limits" data-path="create.limits" href="#sandbox-create-limits"><code>limits</code></a><br><code class="api-type"><a href="./resourcelimits">ResourceLimits</a> &#124; None</code><br><small>参数 · 关键字 · 可选 · 默认 `None` · 转交 [`__init__`](./sandbox#sandbox-init)</small> | 宿主指定的资源上限，调用参数只能收紧。 |
 | <a class="api-member" id="sandbox-create-lifecycle" data-path="create.lifecycle" href="#sandbox-create-lifecycle"><code>lifecycle</code></a><br><code class="api-type"><a href="./sandboxlifecycle">SandboxLifecycle</a> &#124; None</code><br><small>参数 · 关键字 · 可选 · 默认 `None` · 转交 [`__init__`](./sandbox#sandbox-init)</small> | 会话空闲期限、最长寿命和清理间隔。默认分别为 900、3600 和 60 秒。与已加载的 lifecycle 配置互斥。 |
+| <a class="api-member" id="sandbox-create-workspace-path" data-path="create.workspace_path" href="#sandbox-create-workspace-path"><code>workspace_path</code></a><br><code class="api-type">str</code><br><small>参数 · 关键字 · 可选 · 默认 `"/workspace"` · 转交 [`__init__`](./sandbox#sandbox-init)</small> | 工作区单层逻辑路径，默认 /workspace。宿主文件 API、快照和增量传输使用该路径。脚本从 BEST_SANDBOX_WORKSPACE 获取实际路径。 |
+| <a class="api-member" id="sandbox-create-temp-path" data-path="create.temp_path" href="#sandbox-create-temp-path"><code>temp_path</code></a><br><code class="api-type">str</code><br><small>参数 · 关键字 · 可选 · 默认 `"/tmp"` · 转交 [`__init__`](./sandbox#sandbox-init)</small> | 临时目录的单层逻辑路径，默认 /tmp。与工作区及卷路径互斥。脚本读取 TMPDIR 获取实际目录，临时文件不进入工作区快照。 |
 | <a class="api-member" id="sandbox-create-workspace-mode" data-path="create.workspace_mode" href="#sandbox-create-workspace-mode"><code>workspace_mode</code></a><br><code class="api-type">Literal&#91;'sync', 'incremental'&#93;</code><br><small>参数 · 关键字 · 可选 · 默认 `'sync'` · 转交 [`__init__`](./sandbox#sandbox-init)</small> | 私有工作区的传输方式。默认 sync 内联，incremental 用摘要和分块传输。 |
 | <a class="api-member" id="sandbox-create-workspace-commit" data-path="create.workspace_commit" href="#sandbox-create-workspace-commit"><code>workspace_commit</code></a><br><code class="api-type">Literal&#91;'success', 'completed', 'manual'&#93;</code><br><small>参数 · 关键字 · 可选 · 默认 `'success'` · 转交 [`__init__`](./sandbox#sandbox-init)</small> | 暂存卷提交策略。默认 success，completed 接受完整的非零退出结果，manual 由宿主决定。 |
 | <a class="api-member" id="sandbox-create-commands" data-path="create.commands" href="#sandbox-create-commands"><code>commands</code></a><br><code class="api-type">Sequence&#91;<a href="./command">Command</a>&#93;</code><br><small>参数 · 关键字 · 可选 · 默认 `()` · 调用约定 · 转交 [`__init__`](./sandbox#sandbox-init)</small> | 允许脚本调用的宿主命令。默认空，重复名称会在注册时被拒绝。 |
@@ -102,8 +108,8 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandbox-spawn-session-id" data-path="spawn.session_id" href="#sandbox-spawn-session-id"><code>session_id</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 可选 · 默认 `None`</small> | 逻辑会话编号，省略时自动生成。相同编号可关联多次运行，每次打开仍有独立的默认工作区。 |
 | <a class="api-member" id="sandbox-spawn-execution-id" data-path="spawn.execution_id" href="#sandbox-spawn-execution-id"><code>execution_id</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 本轮执行编号，省略时自动生成。宿主可据此关联本轮的多次脚本调用。 |
 | <a class="api-member" id="sandbox-spawn-env" data-path="spawn.env" href="#sandbox-spawn-env"><code>env</code></a><br><code class="api-type">Mapping&#91;str, str&#93; &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 显式传给脚本的字符串映射。按键覆盖上一层，合并后上限 64 KiB。不要放入密钥。 |
-| <a class="api-member" id="sandbox-spawn-mounts" data-path="spawn.mounts" href="#sandbox-spawn-mounts"><code>mounts</code></a><br><code class="api-type"><a href="./volumemounts">VolumeMounts</a> &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 本轮追加的路径到卷的映射。可在此指定 /workspace，省略时自动创建独立可写内存卷。 |
-| <a class="api-member" id="sandbox-spawn-vfs" data-path="spawn.vfs" href="#sandbox-spawn-vfs"><code>vfs</code></a><br><code class="api-type"><a href="./virtualfilesystem">VirtualFileSystem</a> &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 复制宿主虚拟文件系统的挂载表和路径限制，卷对象继续共享。含 /workspace 的视图只能传给 spawn。 |
+| <a class="api-member" id="sandbox-spawn-mounts" data-path="spawn.mounts" href="#sandbox-spawn-mounts"><code>mounts</code></a><br><code class="api-type"><a href="./volumemounts">VolumeMounts</a> &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 本轮追加的路径到卷的映射。可在此绑定工作区卷（默认 /workspace），省略时自动创建独立可写内存卷。 |
+| <a class="api-member" id="sandbox-spawn-vfs" data-path="spawn.vfs" href="#sandbox-spawn-vfs"><code>vfs</code></a><br><code class="api-type"><a href="./virtualfilesystem">VirtualFileSystem</a> &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 复制宿主虚拟文件系统的挂载表和路径限制，卷对象继续共享。含工作区卷的视图只能传给 spawn。 |
 | <a class="api-member" id="sandbox-spawn-commands" data-path="spawn.commands" href="#sandbox-spawn-commands"><code>commands</code></a><br><code class="api-type">Sequence&#91;<a href="./command">Command</a>&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `()` · 调用约定</small> | 追加本轮命令，不能与已有命令重名。关闭会话时失效。 |
 | <a class="api-member" id="sandbox-spawn-services" data-path="spawn.services" href="#sandbox-spawn-services"><code>services</code></a><br><code class="api-type">Mapping&#91;str, Callable&#93; &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None` · 调用约定</small> | 本轮可调用的宿主服务。同名项覆盖 Sandbox 上的默认服务。 |
 | <a class="api-member" id="sandbox-spawn-permissions" data-path="spawn.permissions" href="#sandbox-spawn-permissions"><code>permissions</code></a><br><code class="api-type"><a href="./sandboxpermissions">SandboxPermissions</a> &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None` · 调用约定</small> | 文件与网络限制，默认禁止联网。会话层的限制只能进一步收紧权限。 |
@@ -150,6 +156,8 @@ class Sandbox:
         backend=None,
         limits: ResourceLimits | None = None,
         lifecycle: SandboxLifecycle | None = None,
+        workspace_path: str = _DEFAULT_WORKSPACE_PATH,
+        temp_path: str = _DEFAULT_TEMP_PATH,
         workspace_mode: Literal["sync", "incremental"] = "sync",
         workspace_commit: Literal["success", "completed", "manual"] = "success",
         mounts: VolumeMounts | None = None,
@@ -159,6 +167,16 @@ class Sandbox:
         permissions=None,
         plugins: Sequence[SandboxPlugin] = (),
     ): ...
+
+    @property
+    def workspace_path(self) -> str:
+        """Logical path of each session's private workspace."""
+        ...
+
+    @property
+    def temp_path(self) -> str:
+        """Logical scratch path. Scripts use TMPDIR for the actual location."""
+        ...
 
     @property
     def runtimes(self) -> tuple[RuntimeKind, ...]:

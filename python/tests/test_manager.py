@@ -34,7 +34,7 @@ async def test_manager_never_forwards_local_sources(socket_path, mode):
         try:
             mount = {"mode": mode, "source": str(socket_path.parent), "writable": False}
             with pytest.raises(RuntimeError, match="Manager request failed"):
-                await handle.run({"protocol": 8, "mounts": {"data": mount}}, None)
+                await handle.run({"protocol": 9, "mounts": {"data": mount}}, None)
             provider.run.assert_not_called()
         finally:
             await handle.close()

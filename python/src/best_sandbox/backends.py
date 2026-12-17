@@ -475,7 +475,7 @@ class AgentEnvBackend(SandboxBackend):
             args = ("exec", ident, "--", "/bin/sh", "-c")
             if not payload:
                 return await self._exec(*args, command)
-            dest = "/tmp/best-" + uuid.uuid4().hex
+            dest = temp + "/best-" + uuid.uuid4().hex
             with tempfile.TemporaryDirectory() as d:
                 source = Path(d) / "runner"
                 source.write_bytes(payload.encode("ascii"))
@@ -490,17 +490,32 @@ class AgentEnvBackend(SandboxBackend):
             async with asyncio.timeout(30):
                 while True:
                     try:
-                        await self._exec("exec", ident, "--", "/bin/true")
+                        temp = await self._exec(
+                            "exec",
+                            ident,
+                            "--",
+                            "/bin/sh",
+                            "-c",
+                            "printf '%s' \"${TMPDIR:-/tmp}\"",
+                        )
                         break
                     except RuntimeError:
                         await asyncio.sleep(0.25)
+            # This is the transport directory outside the sandbox. Only allow
+            # absolute, shell-safe components before interpolating into a trap.
+            temp = temp.rstrip("/")
+            if not re.fullmatch(r"(/[\w.-]+)+", temp, re.ASCII) or {
+                "..",
+                ".",
+            }.intersection(temp.split("/")):
+                raise RuntimeError("Invalid AgentENV temporary directory")
             runner = await _prepare_guest(exchange)
         except BaseException:
             await self._exec("delete", ident)
             raise
 
         async def run(cfg, dispatch):
-            dest = "/tmp/best-" + uuid.uuid4().hex
+            dest = temp + "/best-" + uuid.uuid4().hex
             with tempfile.TemporaryDirectory() as d:
                 p = Path(d) / "input"
                 p.write_bytes(_wire({**cfg, "backend": "linux"}))

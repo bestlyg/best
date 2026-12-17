@@ -13,12 +13,14 @@ PROFILE = "permissions.*"
 # cannot express. Types, bounds, enum choices and required keys come from Schema.
 NOTES = {
     "mounts": ("`{}`", "受信宿主目录映射。只有第一份配置可设置，目标名不能和程序提供的挂载重复。"),
-    "mounts.*": (None, "星号替换为顶级目录名，如 project 对应 /project。以小写字母开头，后续可用小写字母、数字、下划线和短横线。不能覆盖工作区或系统路径。"),
+    "mounts.*": (None, "星号替换为顶级目录名，如 project 对应 /project。以小写字母开头，后续可用小写字母、数字、下划线和短横线。最多 255 个字符。不能覆盖工作区、临时目录或系统路径，也不能使用 Windows 设备名。"),
     "mounts.*.type": (None, "指定目录卷。服务卷通过程序构造。"),
     "mounts.*.path": (None, "宿主机已存在的专用目录的绝对路径，不能使用文件系统根目录。"),
     "mounts.*.mode": ('`"sync"`', "sync 使用同步副本。bind 直接挂载整个目录，限本地 Linux 和 Docker。"),
     "mounts.*.writable": ("`false`", "开启全部修改能力，仍受会话权限限制。bind 会立即修改源文件，退出失败也不撤销。"),
     "backend.docker.lifecycle": ('`"execution"`', "execution 每次运行使用独立容器。session 在同一会话内复用容器，失败、超时或视图变化时回收。"),
+    "workspace_path": ('`"/workspace"`', "单层工作区路径，如 /project。仅首层可设，不能与共享挂载或临时目录重名。权限规则按实际逻辑路径填写。"),
+    "temp_path": ('`"/tmp"`', "单层临时目录，如 /scratch。仅首层可设，不允许挂载同名卷。脚本通过 TMPDIR 读取实际路径。"),
     "workspace_mode": (
         "sync",
         "私有工作区的传输方式，增量传输要求双向通道。仅第一份配置可指定。",

@@ -131,7 +131,7 @@ async def test_authorized_pages_stat_and_no_cross_session_reuse():
     catalog = Catalog()
 
     async def check(cfg, call):
-        assert cfg["protocol"] == 8 and cfg["limits"]["directoryPageEntries"] == 31
+        assert cfg["protocol"] == 9 and cfg["limits"]["directoryPageEntries"] == 31
         result = []
         offset = 0
         while True:

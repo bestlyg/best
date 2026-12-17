@@ -17,10 +17,18 @@ import os, asyncio, sys
 from best_sandbox import Sandbox, local_backend
 
 async def main():
-    box = Sandbox.create(backend=local_backend(volume_mode="sync"), workspace_mode="incremental")
+    box = Sandbox.create(
+        backend=local_backend(volume_mode="sync"),
+        workspace_mode="incremental",
+        workspace_path="/work",
+        temp_path="/scratch",
+    )
     async with box.spawn() as session:
-        await session.vfs.write_file("/workspace/message", "retained")
-        assert (await session.bash("cat workspace/message")).stdout == "retained"
+        await session.vfs.write_file("/work/message", "retained")
+        result = await session.bash(
+            'test "$(basename "$TMPDIR")" = scratch && cat "$BEST_SANDBOX_WORKSPACE/message"'
+        )
+        assert result.stdout == "retained", result
         if sys.argv[1] == 'crash':
             print(session._token, flush=True)
             os._exit(0)

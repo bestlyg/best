@@ -72,7 +72,7 @@ command -v bwrap
 
 ## 版本与语言
 
-所有请求都使用 `protocol: 8`。`kind` 选择解释器，`entry` 决定从文件还是标准输入读取脚本。Runner 会在创建执行目录之前检查版本与运行时。
+所有请求都使用 `protocol: 9`。`kind` 选择解释器，`entry` 决定从文件还是标准输入读取脚本。Runner 会在创建执行目录之前检查版本与运行时。
 
 | `kind` | 内联脚本的执行方式 |
 |---|---|
@@ -89,7 +89,9 @@ command -v bwrap
 
 ```json
 {
-  "protocol": 8,
+  "protocol": 9,
+  "workspacePath": "/workspace",
+  "tempPath": "/tmp",
   "kind": "bash",
   "code": "cat \"$INPUT_FILE\" > workspace/result",
   "env": { "INPUT_FILE": "input/value" },
@@ -104,6 +106,8 @@ command -v bwrap
 }
 ```
 
+`workspacePath` 和 `tempPath` 指定[工作区与临时目录](./workspace#paths)，清理缓存的帧可以省略它们。设置 `workspacePath: "/project"` 后，输入树对应 `mounts.project.files`，输出树对应 `trees.project`。工作区仍使用同步挂载，临时目录由 Runner 单独创建，不进入 `mounts`。以下例子沿用默认路径。
+
 运行同一段已保存的 Bash 脚本时，保留 `kind: "bash"`，设置 `code: ""` 和 `entry: "/workspace/main.sh"`。`mounts.workspace.files` 中需要有 `main.sh` 的 Base64 文件正文。实时卷入口由已授权的卷回调提供。Runner 拒绝越界路径、未知挂载、同步视图中不存在的文件和不匹配的后缀。路径作为单个参数传入，不能拼接成 shell 命令。
 
 `env` 是可选的字符串映射，携带本次调用合并后的[环境变量](./environment)。缺省时没有额外变量。自定义后端应把它交给当前执行的子进程，不能写入宿主全局环境或复用实例的持久配置。命令回调只传名称和参数，宿主从本次调用的上下文读取变量。
@@ -112,7 +116,7 @@ command -v bwrap
 
 | 模式 | 额外字段 | 处理方式 |
 |---|---|---|
-| `sync` | 必填 `files` | 相对路径映射到 Base64 文件正文，目录用 `null`。`workspace` 固定使用此模式，增量传输时用摘要表示文件 |
+| `sync` | 必填 `files` | 相对路径映射到 Base64 文件正文，目录用 `null`。工作区固定使用此模式，增量传输时用摘要表示文件 |
 | `bind` | 必填 `source` | 直接使用本机 Linux 或 Docker 上的完整目录，修改直接生效 |
 | `fuse` | 无 | 通过宿主回调按需访问，写入能力取决于平台、卷和授权 |
 | `webdav` / `projfs` | 无 | 分别用于 macOS 和原生 Windows 的只读服务卷 |
@@ -136,7 +140,7 @@ command -v bwrap
 
 ## 目录分页和文件分块
 
-协议 8 的实时卷列举请求使用条目偏移 `offset`，从 0 开始。下例中第一页返回一个子目录和一个空文件，下一次从第 2 项继续。
+协议 9 的实时卷列举请求使用条目偏移 `offset`，从 0 开始。下例中第一页返回一个子目录和一个空文件，下一次从第 2 项继续。
 
 ```json
 {"op":"volume","method":"list","path":"/assets/","offset":0}

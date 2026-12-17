@@ -21,6 +21,9 @@ import { resolveIdentity } from "./identity.mjs";
 import {
   VirtualFileSystem,
   mergeMounts,
+  validatePaths,
+  defaultWorkspacePath,
+  defaultTempPath,
   parts,
   type Snapshot,
 } from "./vfs.mjs";
@@ -67,7 +70,7 @@ const sharedOptions = [
 type SharedSandboxOptions<T extends SandboxServices> = {
   /** Explicit, script-readable variables. Never pass host credentials. */
   env?: Readonly<Record<string, string>>;
-  /** Bind shared inputs at creation and a private /workspace at spawn. */
+  /** Bind shared inputs at creation and a private workspace at spawn. */
   mounts?: VolumeMounts;
   vfs?: VirtualFileSystem;
   commands?: Command[];
@@ -82,6 +85,8 @@ export type SandboxOptions<T extends SandboxServices = SandboxServices> =
     runtimes?: readonly RuntimeKind[];
     limits?: ResourceLimits;
     lifecycle?: SandboxLifecycle;
+    workspacePath?: string;
+    tempPath?: string;
     workspaceMode?: "sync" | "incremental";
     workspaceCommit?: "success" | "completed" | "manual";
     backend?: SandboxBackend;
@@ -129,6 +134,8 @@ export class Sandbox<T extends SandboxServices = SandboxServices> {
   readonly env: Readonly<Record<string, string>>;
   readonly backend: SandboxBackend;
   readonly runtimes: readonly RuntimeKind[];
+  readonly workspacePath: string;
+  readonly tempPath: string;
   private readonly lifecycle: Required<SandboxLifecycle>;
   private timer?: NodeJS.Timeout;
   private closing?: Promise<void>;
@@ -143,6 +150,8 @@ export class Sandbox<T extends SandboxServices = SandboxServices> {
       "plugins",
       "limits",
       "lifecycle",
+      "workspacePath",
+      "tempPath",
       "workspaceMode",
       "workspaceCommit",
     ]);
@@ -166,8 +175,15 @@ export class Sandbox<T extends SandboxServices = SandboxServices> {
       this.backend.name === "agentenv"
     )
       throw Error("AgentEnv cannot stream workspace blocks");
+    const { workspacePath = defaultWorkspacePath, tempPath = defaultTempPath } =
+      options;
+    validatePaths(workspacePath, tempPath);
+    this.workspacePath = workspacePath;
+    this.tempPath = tempPath;
     const mounts = mergeMounts(options.vfs?.bindings(), options.mounts);
-    if (Object.hasOwn(mounts, "/workspace"))
+    if (Object.hasOwn(mounts, tempPath))
+      throw Error("Cannot mount the temporary path");
+    if (Object.hasOwn(mounts, workspacePath))
       throw Error("Workspace must belong to a session");
     this.options = {
       ...options,
@@ -206,6 +222,8 @@ export class Sandbox<T extends SandboxServices = SandboxServices> {
       identity: this.identity,
       env: environment(this.env, opts.env),
       limits: this.options.limits!,
+      workspacePath: this.workspacePath,
+      tempPath: this.tempPath,
       sessionId: validateSandboxId(sessionId),
       executionId: validateSandboxId(executionId),
       sandboxId,
@@ -333,10 +351,14 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
   ) {
     this.runtimes = runtimeNames(runtimes);
     if (workspaceMode === "incremental") this.token = createSandboxId();
-    this.vfs = new VirtualFileSystem(mounts, scope.permissions);
-    if (!Object.hasOwn(mounts, "/workspace"))
+    this.vfs = new VirtualFileSystem(
+      mounts,
+      scope.permissions,
+      scope.workspacePath,
+    );
+    if (!Object.hasOwn(mounts, scope.workspacePath))
       this.vfs.mount(
-        "/workspace",
+        scope.workspacePath,
         new MemoryVolume({}, { capabilities: VolumeCapabilities.readWrite() }),
       );
     this.volumes = this.vfs.bind(
@@ -353,13 +375,15 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
     const permissions = this.scope.permissions;
     const mode = this.backend.volumeMode ?? "sync";
     const mounts: RunnerFrame["mounts"] = Object.create(null);
+    if (Object.hasOwn(volumes, this.scope.tempPath))
+      throw Error("Cannot mount the temporary path");
     for (const [target, v] of Object.entries(volumes)) {
       const name = target.slice(1);
       const c = v.capabilities;
       const writable = c.writable && !permissions.denies(target, true);
       if (!(v instanceof DirectoryVolume) || v.mode !== "bind") {
         const live =
-          target !== "/workspace" &&
+          target !== this.scope.workspacePath &&
           !(v instanceof DirectoryVolume) &&
           !permissions.denies(target) &&
           (mode === "fuse" ||
@@ -379,8 +403,8 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
         this.backend.constructor !== DockerSandboxBackend
       )
         throw Error("bind requires a local Linux or Docker backend");
-      if (target === "/workspace")
-        throw Error("bind is unavailable for /workspace");
+      if (target === this.scope.workspacePath)
+        throw Error("bind is unavailable for " + this.scope.workspacePath);
       if (
         v.constructor !== DirectoryVolume ||
         !c.read ||
@@ -711,6 +735,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
       : undefined;
     const snapshots = new Map<string, Snapshot>();
     this.live.clear();
+    const workspace = scope.workspacePath.slice(1);
     const mounts = this.planMounts(this.volumes);
     const directories = new DirectoryCache(this.vfs, budget);
     for (const [name, mount] of Object.entries(mounts)) {
@@ -718,7 +743,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
       if (mount.mode === "sync") {
         const snap = await this.vfs.stage(
           root,
-          name === "workspace" ? transfer : undefined,
+          name === workspace ? transfer : undefined,
         );
         snapshots.set(name, snap);
         mount.files = { ...snap.tree };
@@ -761,8 +786,10 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
       ...result
     } = await h.run(
       {
-        protocol: 8,
+        protocol: 9,
         ...args,
+        workspacePath: scope.workspacePath,
+        tempPath: scope.tempPath,
         ...(this.token ? { workspaceCache: this.token } : {}),
         collectOnFailure: this.workspaceCommit !== "success",
         kind,
@@ -839,8 +866,8 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
           updates)) &&
       !outputLimited
     ) {
-      if (transfer && mounts.workspace.writable)
-        transfer.verify(snapshots.get("workspace")!.tree, updates?.workspace!);
+      if (transfer && mounts[workspace].writable)
+        transfer.verify(snapshots.get(workspace)!.tree, updates?.[workspace]!);
       if (this.workspaceCommit === "manual")
         this.pending = () =>
           this.vfs.publish(
@@ -1069,7 +1096,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
         if (this.token && this.handle)
           await this.handle.run(
             {
-              protocol: 8,
+              protocol: 9,
               kind: "bash",
               code: "",
               timeout: 5,

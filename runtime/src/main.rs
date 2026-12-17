@@ -41,7 +41,7 @@ mod winfsp;
 mod workspace;
 
 type Tree = BTreeMap<String, Option<String>>;
-const PROTOCOL: u8 = 8;
+const PROTOCOL: u8 = 9;
 const LIMIT: usize = 32 * 1024 * 1024;
 #[derive(Deserialize)]
 #[serde(tag = "mode", rename_all = "lowercase", deny_unknown_fields)]
@@ -99,6 +99,10 @@ struct Frame {
     command_files: BTreeMap<String, [String; 2]>,
     timeout: f64,
     max_output: usize,
+    #[serde(default = "default_workspace_path")]
+    workspace_path: String,
+    #[serde(default = "default_temp_path")]
+    temp_path: String,
     workspace_cache: Option<String>,
     #[serde(default)]
     purge_cache: bool,
@@ -117,8 +121,24 @@ struct Frame {
     python: Option<String>,
 }
 
+fn default_workspace_path() -> String {
+    "/workspace".into()
+}
+fn default_temp_path() -> String {
+    "/tmp".into()
+}
+
+fn valid_root(name: &str) -> bool {
+    name.len() <= 255
+        && tree::simple(name)
+        && tree::windows_component(name).is_ok()
+        && !"etc bin sbin usr lib lib64 var dev tmp proc home root opt sys run"
+            .split_whitespace()
+            .any(|x| x == name)
+}
+
 fn validate_env(vars: &BTreeMap<String, String>) -> Result<()> {
-    const RESERVED: &str = "PATH HOME TMPDIR LANG ENV BASH_ENV NODE_OPTIONS NODE_PATH
+    const RESERVED: &str = "PATH HOME TMPDIR TEMP TMP LANG ENV BASH_ENV NODE_OPTIONS NODE_PATH
         NODE_EXTRA_CA_CERTS NODE_V8_COVERAGE NODE_COMPILE_CACHE NODE_REDIRECT_WARNINGS
         BASHOPTS SHELLOPTS IFS CDPATH GLOBIGNORE PWD OLDPWD SHLVL _";
     let mut size = 0;
@@ -140,6 +160,20 @@ fn validate_env(vars: &BTreeMap<String, String>) -> Result<()> {
 }
 
 impl Frame {
+    fn workspace_name(&self) -> &str {
+        self.workspace_path.trim_start_matches('/')
+    }
+
+    fn temp_name(&self) -> &str {
+        self.temp_path.trim_start_matches('/')
+    }
+
+    // Native sandboxes do not virtualize the filesystem root. Only use the
+    // validated single component under a Runner-owned, per-invocation parent.
+    fn private_tmp(&self, root: &std::path::Path) -> PathBuf {
+        root.join("scratch").join(self.temp_name())
+    }
+
     fn binds(&self) -> impl Iterator<Item = (&String, &PathBuf)> {
         self.mounts
             .iter()
@@ -156,6 +190,15 @@ impl Frame {
 
     fn validate(&self) -> Result<()> {
         ensure!(self.protocol == PROTOCOL, "Unsupported Runner protocol");
+        ensure!(
+            self.workspace_path
+                .strip_prefix('/')
+                .is_some_and(valid_root)
+                && (self.temp_path == "/tmp"
+                    || self.temp_path.strip_prefix('/').is_some_and(valid_root))
+                && self.workspace_path != self.temp_path,
+            "Invalid workspace or temporary path"
+        );
         ensure!(
             matches!(self.kind.as_str(), "bash" | "python" | "js" | "ts"),
             "Unknown runtime"
@@ -240,14 +283,11 @@ impl Frame {
         }
         for (name, mount) in &self.mounts {
             ensure!(
-                tree::simple(name)
-                    && !"etc bin sbin usr lib lib64 var dev tmp proc home root opt sys run"
-                        .split_whitespace()
-                        .any(|x| x == name),
+                valid_root(name) && name != self.temp_name(),
                 "Invalid mount"
             );
             ensure!(
-                name != "workspace" || mount.files().is_some(),
+                name != self.workspace_name() || mount.files().is_some(),
                 "Workspace must use sync"
             );
             let source = match mount {
@@ -467,7 +507,9 @@ fn execute(
     }
     let view = root.join("view");
     fs::create_dir_all(&view)?;
-    fs::create_dir_all(root.join("tmp"))?;
+    if frame.backend == "macos" {
+        fs::create_dir_all(frame.private_tmp(&root))?;
+    }
     for (name, mount) in &frame.mounts {
         if reused || mount.source().is_some() {
             continue;
@@ -558,8 +600,6 @@ fn temporary(frame: &Frame) -> Result<tempfile::TempDir> {
     }
     let parent = if cfg!(target_os = "macos") && frame.backend == "docker" {
         PathBuf::from(env::var_os("HOME").context("Missing HOME")?)
-    } else if cfg!(unix) {
-        PathBuf::from("/tmp")
     } else {
         env::temp_dir()
     };
@@ -711,6 +751,38 @@ mod tests {
             .unwrap_err()
             .to_string()
             .contains("host commands"));
+    }
+
+    #[test]
+    fn configured_roots_are_disjoint_and_never_host_paths() {
+        let mut f = frame("bash");
+        f.workspace_path = "/project".into();
+        f.temp_path = "/scratch".into();
+        let data = f.mounts.remove("workspace").unwrap();
+        f.mounts.insert("project".into(), data);
+        f.validate().unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        assert!(f.private_tmp(dir.path()).starts_with(dir.path()));
+        fs::create_dir_all(dir.path().join("view/project")).unwrap();
+        let command = launch::docker(&f, dir.path(), "test", true).unwrap();
+        let args: Vec<_> = command.get_args().map(|s| s.to_str().unwrap()).collect();
+        assert!(args.contains(&"TMPDIR=/scratch"));
+        assert!(args.contains(&"BEST_SANDBOX_WORKSPACE=/project"));
+        assert!(args
+            .iter()
+            .any(|s| s.starts_with("/scratch:rw,nosuid,nodev,size=")));
+        for path in [
+            "", "/", "local", "/a/b", "//etc", "/var", "/nul", "/../x", "/A", "/project",
+        ] {
+            f.temp_path = path.into();
+            assert!(f.validate().is_err(), "{path}");
+        }
+        f.temp_path = "/scratch".into();
+        f.workspace_path = "/tmp".into();
+        assert!(f.validate().is_err());
+        f.workspace_path = "/data".into();
+        f.temp_path = "/project".into();
+        assert!(f.validate().is_err());
     }
 
     #[test]

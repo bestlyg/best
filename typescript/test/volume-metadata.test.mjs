@@ -129,7 +129,7 @@ test("authorized pages, no file reads, versions stay on host and scans reset", a
     { "/assets": new Catalog() },
     { directoryPageEntries: 31, volumeEntries: 2050 },
     async (cfg, call) => {
-      assert.equal(cfg.protocol, 8);
+      assert.equal(cfg.protocol, 9);
       assert.equal(cfg.limits.directoryPageEntries, 31);
       const result = [];
       let offset = 0;

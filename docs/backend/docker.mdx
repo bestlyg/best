@@ -116,4 +116,4 @@ lifecycle = "session"
 - **镜像条件**　需要 `/bin/sleep`，容器进程上限要给常驻进程和脚本留出空间。空闲进程从启动起最多运行 24 小时。宿主需能运行 `docker top` 核对剩余进程，无法确认时放弃复用。
 - **运行身份**　默认使用 65534:65534。本机 Unix 直接挂载目录时，如调用方的有效 UID 和 GID 都非零，则沿用这组 UID 和 GID。Runner 不更改直挂目录的权限。遇到写入失败请核对目录权限和 Docker 路径共享。
 
-可在同一会话中先执行 `echo "$HOSTNAME"; touch /tmp/check`，再执行 `echo "$HOSTNAME"; test -f /tmp/check`。两次容器名相同且测试成功表示本次复用了容器。长期缓存应使用[应用管理的独立目录](../volumes/bind)，不要依赖临时文件。
+容器的临时文件系统默认挂在 `/tmp`，可用 [temp_path](../concepts/workspace#paths) 调整。可在同一会话中先执行 `echo "$HOSTNAME"; touch "$TMPDIR/check"`，再执行 `echo "$HOSTNAME"; test -f "$TMPDIR/check"`。两次容器名相同且测试成功表示本次复用了容器。长期缓存应使用[应用管理的独立目录](../volumes/bind)，不要依赖临时文件。

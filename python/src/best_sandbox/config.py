@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import tomllib
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -10,6 +11,45 @@ from ._environment import guest_env
 from ._limit_values import _MAX_LIMITS
 from .runtimes import _runtime_names
 from .volumes import DirectoryVolume, VolumeCapabilities, validate_volume_path
+
+_DEFAULT_WORKSPACE_PATH = "/workspace"
+_DEFAULT_TEMP_PATH = "/tmp"
+_RESERVED_ROOTS = frozenset(
+    [
+        "etc",
+        "bin",
+        "sbin",
+        "usr",
+        "lib",
+        "lib64",
+        "var",
+        "dev",
+        "tmp",
+        "proc",
+        "home",
+        "root",
+        "opt",
+        "sys",
+        "run",
+    ]
+)
+
+
+def _validate_root(path: str, *, temp: bool = False) -> None:
+    if (
+        not isinstance(path, str)
+        or not re.fullmatch(r"/[a-z][a-z0-9_-]{0,254}", path)
+        or (path[1:] in _RESERVED_ROOTS and not (temp and path == _DEFAULT_TEMP_PATH))
+        or re.fullmatch(r"/(?:con|prn|aux|nul|com[0-9]|lpt[0-9])", path)
+    ):
+        raise ValueError("Invalid mount or sandbox path")
+
+
+def _validate_paths(workspace_path: str, temp_path: str) -> None:
+    _validate_root(workspace_path)
+    _validate_root(temp_path, temp=True)
+    if workspace_path == temp_path:
+        raise ValueError("Workspace and temporary paths must differ")
 
 
 def _environment(*layers: Mapping[str, str] | None) -> Mapping[str, str]:
@@ -204,6 +244,8 @@ class SandboxConfig:
                 "runtimes",
                 "limits",
                 "lifecycle",
+                "workspace_path",
+                "temp_path",
                 "workspace_mode",
                 "workspace_commit",
             ],
@@ -216,8 +258,19 @@ class SandboxConfig:
         if "lifecycle" in data:
             _keys(data["lifecycle"], SandboxLifecycle.__dataclass_fields__)
             self._lifecycle = SandboxLifecycle(**data["lifecycle"])
+        _validate_paths(
+            data.get("workspace_path", _DEFAULT_WORKSPACE_PATH),
+            data.get("temp_path", _DEFAULT_TEMP_PATH),
+        )
         self._workspace = {
-            k: data[k] for k in ("workspace_mode", "workspace_commit") if k in data
+            k: data[k]
+            for k in (
+                "workspace_path",
+                "temp_path",
+                "workspace_mode",
+                "workspace_commit",
+            )
+            if k in data
         }
         self._mounts = dict(_directories(data.get("mounts", {})))
         self.backend = data.get("backend", {})
@@ -256,6 +309,8 @@ class SandboxConfig:
             if i and layer.keys() & {
                 "limits",
                 "lifecycle",
+                "workspace_path",
+                "temp_path",
                 "workspace_mode",
                 "workspace_commit",
             }:

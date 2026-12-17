@@ -13,7 +13,6 @@ pub fn simple(name: &str) -> bool {
             .bytes()
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, b'-' | b'_'))
 }
-#[cfg(any(windows, test))]
 pub fn windows_component(name: &str) -> Result<()> {
     let stem = name
         .split('.')

@@ -30,7 +30,7 @@ async def test_cross_language_snapshot_roundtrip():
         await first.vfs.mkdir("/workspace/src")
         await first.vfs.mkdir("/workspace/empty")
         await first.vfs.write_file(
-            "/workspace/src/运行.sh", "echo saved > workspace/value"
+            "/workspace/src/运行.sh", 'echo saved > "$BEST_SANDBOX_WORKSPACE/value"'
         )
         await first.vfs.upload("/workspace/data", b"\x00\xff")
         data = await first.snapshot()
@@ -38,11 +38,11 @@ async def test_cross_language_snapshot_roundtrip():
         """
         import { readFileSync } from 'node:fs';
         import { Sandbox } from 'best-sandbox';
-        const box = Sandbox.create();
+        const box = Sandbox.create({ workspacePath: "/code", tempPath: "/scratch" });
         const s = await box.spawn();
         try {
             await s.restore(readFileSync(0));
-            const r = await s.runFile("/workspace/src/运行.sh");
+            const r = await s.runFile("/code/src/运行.sh");
             if(r.exitCode) throw Error(r.stderr);
             process.stdout.write(await s.snapshot());
         } finally { await s.close(); await box.close(); }

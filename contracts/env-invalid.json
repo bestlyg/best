@@ -7,6 +7,8 @@
   "PATH",
   "HOME",
   "TMPDIR",
+  "TMP",
+  "TEMP",
   "LANG",
   "PWD",
   "OLDPWD",

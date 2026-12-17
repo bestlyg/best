@@ -6,8 +6,8 @@
     "mounts": {
       "type": "object",
       "propertyNames": {
-        "pattern": "^[a-z][a-z0-9_-]*$",
-        "not": { "enum": ["workspace", "etc", "bin", "sbin", "usr", "lib", "lib64", "var", "dev", "tmp", "proc", "home", "root", "opt", "sys", "run"] }
+        "pattern": "^(?!(?:con|prn|aux|nul|com[0-9]|lpt[0-9])$)[a-z][a-z0-9_-]{0,254}$",
+        "not": { "enum": ["etc", "bin", "sbin", "usr", "lib", "lib64", "var", "dev", "tmp", "proc", "home", "root", "opt", "sys", "run"] }
       },
       "additionalProperties": {
         "type": "object",
@@ -20,6 +20,18 @@
           "writable": { "type": "boolean", "default": false }
         }
       }
+    },
+    "workspace_path": {
+      "type": "string",
+      "default": "/workspace",
+      "pattern": "^/(?!(?:etc|bin|sbin|usr|lib|lib64|var|dev|tmp|proc|home|root|opt|sys|run|con|prn|aux|nul|com[0-9]|lpt[0-9])$)[a-z][a-z0-9_-]{0,254}$",
+      "description": "会话工作区的单层逻辑绝对路径。不能与共享挂载或临时目录重叠。"
+    },
+    "temp_path": {
+      "type": "string",
+      "default": "/tmp",
+      "pattern": "^/(?!(?:etc|bin|sbin|usr|lib|lib64|var|dev|proc|home|root|opt|sys|run|con|prn|aux|nul|com[0-9]|lpt[0-9])$)[a-z][a-z0-9_-]{0,254}$",
+      "description": "脚本临时目录的单层逻辑路径。实际位置读取 TMPDIR。不可作为卷挂载。"
     },
     "workspace_mode": {"type": "string", "enum": ["sync", "incremental"]},
     "workspace_commit": {"type": "string", "enum": ["success", "completed", "manual"]},
@@ -82,7 +94,7 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 1099511627776,
-          "description": "仅限制 /tmp 的临时磁盘用量，要求支持 --size 的 Bubblewrap 或 Docker。"
+          "description": "仅限制 temp_path 指定的临时文件系统容量，要求支持 --size 的 Bubblewrap 或 Docker。"
         },
         "workspace_bytes": {
           "type": "integer",
