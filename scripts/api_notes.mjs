@@ -1033,6 +1033,14 @@ const image = [
   "预先加载到本机的容器镜像引用。请确保镜像包含所需的执行环境。",
 ];
 const backendSpec = {
+  supportsIncremental: [
+    "bool",
+    "是否可按块交换工作区差异。声明不支持时，SDK 在创建阶段拒绝 incremental。",
+  ],
+  readOnlyFuse: [
+    "bool",
+    "仅限制 FUSE 挂载。为真时拒绝可写的实时卷，其他模式仍由各自的规则决定。",
+  ],
   name: ["str", "区分后端的名称，记录到每个生命周期事件的 backend 字段。"],
   volumeMode,
   supportsCommands: [
@@ -1406,6 +1414,46 @@ Object.assign(common, {
       { template, cli },
       "通过 CLI 创建临时环境，使用同步卷传输，会话释放时删除环境。",
     ),
+  },
+  SyncBackend: {
+    ...backendSpec,
+    volumeMode: stagedMode,
+    ...ctor(
+      "SyncBackend",
+      {
+        execute: [
+          "Callable[[SyncRequest], Awaitable[SyncResult]]",
+          "受信的异步回调。每次调用负责把文件送入隔离环境、运行任务并清理，禁止在宿主直接执行脚本。",
+        ],
+        "execute.request": "经过权限过滤的字节快照与本次脚本参数。",
+        "execute.signal": "收到取消信号后终止任务并回收资源。",
+        "execute.return": "返回输出、退出状态及变更的路径。",
+      },
+      "适配已有的隔离执行服务。无需启动 Rust Runner，仅支持同步挂载。",
+    ),
+  },
+  SyncRequest: {
+    scope: "本次会话标识、最终环境变量、权限与资源上限。只交给受信适配器。",
+    kind: "宿主允许的脚本语言。服务未实现时必须拒绝。",
+    code: "内联源码。按文件运行时为空字符串。",
+    entry: "按文件运行时的逻辑绝对路径，在 files 中查找脚本。",
+    argv: "按原顺序传给脚本的参数，不做 shell 拼接。",
+    cwd: "指定时用作脚本工作目录的逻辑绝对路径。",
+    stdin: "传给脚本的标准输入文本。",
+    timeout: "脚本执行时限，单位为秒。服务负责按时终止进程。",
+    maxOutputBytes:
+      "输出字节上限。默认两路共享，配置了独立错误流上限时仅限制标准输出。",
+    files:
+      "本次可见文件的绝对路径到原始字节映射。目录与挂载根为 None 或 null，零字节文件仍是字节数组。",
+    writableMounts: "允许写入的挂载根。写入具体路径仍须满足权限和卷能力。",
+  },
+  SyncResult: {
+    ...result,
+    timedOut: "仅在服务确认任务已超时并终止后设为真，退出码须为 124。",
+    files:
+      "仅返回新建或更新的逻辑绝对路径。文件用原始字节，目录用 None 或 null。未返回的路径保持不变。",
+    removed:
+      "明确删除的逻辑绝对路径列表。删除目录须包含子项，不能与 files 重复。",
   },
   CustomBackend: {
     ...backendSpec,

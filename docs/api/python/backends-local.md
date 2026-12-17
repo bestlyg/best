@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:backends._Local -->
 
-签名依赖，非公开导出 · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L167)
+签名依赖，非公开导出 · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L169)
 
 ## 成员与类型
 
@@ -20,6 +20,8 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="backends-local-name" data-path="name" href="#backends-local-name"><code>name</code></a><br><code class="api-type">str</code><br><small>属性 · 默认 `'custom'` · 调用约定 · 来自 [SandboxBackend](./sandboxbackend)</small> | 区分后端的名称，记录到每个生命周期事件的 backend 字段。 |
 | <a class="api-member" id="backends-local-supports-network" data-path="supports_network" href="#backends-local-supports-network"><code>supports_network</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `False` · 调用约定 · 来自 [SandboxBackend](./sandboxbackend)</small> | 是否能强制执行网络策略。默认关闭，声明支持后实现方负责落实域名等限制。 |
 | <a class="api-member" id="backends-local-supports-commands" data-path="supports_commands" href="#backends-local-supports-commands"><code>supports_commands</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `True` · 调用约定 · 来自 [SandboxBackend](./sandboxbackend)</small> | 是否可以把脚本中的命令转交宿主回调。为假时注册命令会导致会话创建失败。 |
+| <a class="api-member" id="backends-local-supports-incremental" data-path="supports_incremental" href="#backends-local-supports-incremental"><code>supports_incremental</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `True` · 调用约定 · 来自 [SandboxBackend](./sandboxbackend)</small> | 是否可按块交换工作区差异。声明不支持时，SDK 在创建阶段拒绝 incremental。 |
+| <a class="api-member" id="backends-local-read-only-fuse" data-path="read_only_fuse" href="#backends-local-read-only-fuse"><code>read_only_fuse</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `False` · 调用约定 · 来自 [SandboxBackend](./sandboxbackend)</small> | 仅限制 FUSE 挂载。为真时拒绝可写的实时卷，其他模式仍由各自的规则决定。 |
 | <a class="api-member" id="backends-local-volume-mode" data-path="volume_mode" href="#backends-local-volume-mode"><code>volume_mode</code></a><br><code class="api-type">Literal&#91;"webdav", "sync", "fuse"&#93;</code><br><small>属性 · 调用约定</small> | macOS 默认用 webdav 按需读取只读服务卷，可写卷、工作区与目录卷使用 sync。显式 fuse 需要 macFUSE，其他平台不接受 webdav。 |
 
 ## `__init__`

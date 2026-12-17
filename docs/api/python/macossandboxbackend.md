@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:MacOSSandboxBackend -->
 
-类 · `from best_sandbox import MacOSSandboxBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L203)
+类 · `from best_sandbox import MacOSSandboxBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L205)
 
 ## 成员与类型
 
@@ -19,8 +19,10 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="macossandboxbackend-supports-network" data-path="supports_network" href="#macossandboxbackend-supports-network"><code>supports_network</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `False` · 调用约定 · 来自 [backends._Local](./backends-local)</small> | 是否能强制执行网络策略。默认关闭，声明支持后实现方负责落实域名等限制。 |
 | <a class="api-member" id="macossandboxbackend-supports-commands" data-path="supports_commands" href="#macossandboxbackend-supports-commands"><code>supports_commands</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `True` · 调用约定 · 来自 [backends._Local](./backends-local)</small> | 是否可以把脚本中的命令转交宿主回调。为假时注册命令会导致会话创建失败。 |
+| <a class="api-member" id="macossandboxbackend-supports-incremental" data-path="supports_incremental" href="#macossandboxbackend-supports-incremental"><code>supports_incremental</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `True` · 调用约定 · 来自 [backends._Local](./backends-local)</small> | 是否可按块交换工作区差异。声明不支持时，SDK 在创建阶段拒绝 incremental。 |
 | <a class="api-member" id="macossandboxbackend-volume-mode" data-path="volume_mode" href="#macossandboxbackend-volume-mode"><code>volume_mode</code></a><br><code class="api-type">Literal&#91;"webdav", "sync", "fuse"&#93;</code><br><small>属性 · 调用约定 · 来自 [backends._Local](./backends-local)</small> | macOS 默认用 webdav 按需读取只读服务卷，可写卷、工作区与目录卷使用 sync。显式 fuse 需要 macFUSE，其他平台不接受 webdav。 |
 | <a class="api-member" id="macossandboxbackend-name" data-path="name" href="#macossandboxbackend-name"><code>name</code></a><br><code class="api-type">str</code><br><small>属性 · 默认 `'macos'` · 调用约定</small> | 区分后端的名称，记录到每个生命周期事件的 backend 字段。 |
+| <a class="api-member" id="macossandboxbackend-read-only-fuse" data-path="read_only_fuse" href="#macossandboxbackend-read-only-fuse"><code>read_only_fuse</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `True` · 调用约定</small> | 仅限制 FUSE 挂载。为真时拒绝可写的实时卷，其他模式仍由各自的规则决定。 |
 | <a class="api-member" id="macossandboxbackend-python" data-path="python" href="#macossandboxbackend-python"><code>python</code></a><br><code class="api-type">str</code><br><small>属性 · 调用约定</small> | macOS 使用的 Python 解释器。Linux、WSL2 和 Docker 在各自的执行环境中查找 python3。 |
 | <a class="api-member" id="macossandboxbackend-runtime-paths" data-path="runtime_paths" href="#macossandboxbackend-runtime-paths"><code>runtime_paths</code></a><br><code class="api-type">Sequence&#91;str&#93;</code><br><small>属性 · 调用约定</small> | 仅 macOS。最多 32 个受信依赖的绝对路径。只读授权文件或整个目录树，不会修改 PATH。 |
 
@@ -52,6 +54,7 @@ pageClass: api-reference api-detail
 class MacOSSandboxBackend(_Local):
     """Use Seatbelt with read-only WebDAV service mounts by default and staged writes."""
     name = 'macos'
+    read_only_fuse = True
 
     def __init__(
         self, *, volume_mode="webdav", python=sys.executable, runtime_paths=()

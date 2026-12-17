@@ -11,13 +11,14 @@ pageClass: api-reference api-detail
 
 <!-- api:AgentEnvBackend -->
 
-类 · `import { AgentEnvBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L469)
+类 · `import { AgentEnvBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L470)
 
 ## 成员与类型
 
 | [`AgentEnvBackend`](#agentenvbackend) · 成员与类型 | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="agentenvbackend-name" data-path="name" href="#agentenvbackend-name"><code>name</code></a><br><code class="api-type">"agentenv"</code><br><small>只读 · 属性</small> | 区分后端的名称，记录到每个生命周期事件的 backend 字段。 |
+| <a class="api-member" id="agentenvbackend-supportsincremental" data-path="supportsIncremental" href="#agentenvbackend-supportsincremental"><code>supportsIncremental</code></a><br><code class="api-type">false</code><br><small>只读 · 属性</small> | 是否可按块交换工作区差异。声明不支持时，SDK 在创建阶段拒绝 incremental。 |
 | <a class="api-member" id="agentenvbackend-supportscommands" data-path="supportsCommands" href="#agentenvbackend-supportscommands"><code>supportsCommands</code></a><br><code class="api-type">false</code><br><small>只读 · 属性</small> | 是否可以把脚本中的命令转交宿主回调。为假时注册命令会导致会话创建失败。 |
 
 ## `constructor`
@@ -42,6 +43,7 @@ pageClass: api-reference api-detail
 /** Provision a temporary environment with the AgentENV CLI. Only staged volumes are supported. */
 export declare class AgentEnvBackend implements SandboxBackend {
   readonly name = "agentenv";
+  readonly supportsIncremental = false;
   readonly supportsCommands = false;
   constructor(template: string, cli?: string);
   open(scope: SessionScope, signal: AbortSignal): Promise<BackendExecution>;

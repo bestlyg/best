@@ -1,0 +1,58 @@
+---
+pageType: custom
+title: BestSandbox
+description: 面向 AI Agent 的沙箱桥接层。通过统一的虚拟文件系统，把应用授权的数据提供给不同的执行后端。
+---
+
+import { withBase } from "@rspress/core/runtime"
+import BridgeHome from "../theme/BridgeHome"
+
+<main className="bridge-home">
+<BridgeHome />
+
+<section className="bh-intro">
+
+## BestSandbox 如何连接文件与执行环境
+
+BestSandbox 是应用和沙箱之间的桥接层。应用选择数据和权限，Agent 用同一条路径打开文件。更换执行环境时，适配器负责把可见文件交给后端。
+
+<div className="bh-columns">
+
+<div>
+
+### Volume
+
+<a href={withBase("/volumes/volume")}>接入数据源</a>
+
+把数据库、对象存储或业务 API 映射为文件。卷决定能否列目录、分段读取或提交修改。
+
+</div>
+<div>
+
+### VFS
+
+<a href={withBase("/volumes/vfs")}>组织文件视图</a>
+
+把不同来源挂到逻辑路径，按会话限制访问范围。只读写文件时，无需启动虚拟机或 Runner。
+
+</div>
+<div>
+
+### Backend
+
+<a href={withBase("/backends")}>选择执行环境</a>
+
+根据后端能力选择按需读取或同步。已有隔离服务可以通过 <a href={withBase("/backend/sync")}>SyncBackend</a> 直接交换文件字节。
+
+</div>
+</div>
+
+<nav aria-label="了解更多">
+<a href={withBase("/concepts/bridge")}>设计理念</a>
+<a href={withBase("/architecture")}>架构与执行流程</a>
+<a href={withBase("/harness")}>接入 Agent</a>
+<a href={withBase("/llms.txt")}>AI 纯文本指南</a>
+</nav>
+
+</section>
+</main>

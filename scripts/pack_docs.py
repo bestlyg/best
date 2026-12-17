@@ -3,6 +3,7 @@
 import json
 import shutil
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -25,13 +26,20 @@ def main():
             if not target.is_file() or not target.stat().st_size:
                 raise FileNotFoundError(f"Missing Rspress output for {target}")
     ARCHIVE.parent.mkdir(exist_ok=True)
-    with ZipFile(ARCHIVE, "w", ZIP_DEFLATED) as archive:
-        archive.write(Path(__file__).with_name("preview_docs.py"), "__main__.py")
-        for file in sorted(SITE.rglob("*")):
-            # Keep repeated builds from embedding a copy of the previous ZIP.
-            if file.is_file() and file != DOWNLOAD:
-                archive.write(file, "best-sandbox/" + file.relative_to(SITE).as_posix())
-    shutil.copyfile(ARCHIVE, DOWNLOAD)
+    # A local preview can still be serving the previous ZIP by its open handle.
+    # Replacing a finished archive keeps its central directory valid during rebuilds.
+    with TemporaryDirectory(dir=ARCHIVE.parent) as staging:
+        output = Path(staging) / ARCHIVE.name
+        with ZipFile(output, "w", ZIP_DEFLATED) as archive:
+            archive.write(Path(__file__).with_name("preview_docs.py"), "__main__.py")
+            for file in sorted(SITE.rglob("*")):
+                if file.is_file() and file != DOWNLOAD:
+                    archive.write(
+                        file, "best-sandbox/" + file.relative_to(SITE).as_posix()
+                    )
+        output.replace(ARCHIVE)
+        shutil.copyfile(ARCHIVE, output)
+        output.replace(DOWNLOAD)
     print(f"Preview with python3 {ARCHIVE.relative_to(ROOT)}")
 
 

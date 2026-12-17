@@ -2,6 +2,8 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 # 核心概念
 
+BestSandbox 把应用授权的文件视图交给不同的执行后端。先看[设计理念](./concepts/bridge)，再决定使用独立 VFS、标准执行后端还是自有计算服务。
+
 假设一个 Agent 要计算两笔订单的合计。它先用 Bash 写入订单金额，再运行一段 Python 或 TypeScript 代码，把总额写入报告。**要让两次调用共享这份报告，应用需要保留同一个会话。**
 
 沿着这次任务，可以把 BestSandbox 的对象分成三组。沙箱和会话管理任务，文件卷保存数据，后端在选定的环境里执行代码。可以先看[架构图](./architecture#layers)，再按问题查找[执行、挂载和回收流程图](./architecture#diagrams)。
@@ -12,6 +14,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 先找要解决的问题。各页列出可选实现或策略的优势、限制和适用场景。框架接入与响应式订阅由应用实现，示例保留原有工具接口。
 
+- **接入计算平台**　对接文件上传和结果下载 API 用 [SyncBackend](./backend/sync)，需要管理会话句柄与协议回调用 [CustomBackend](./backend/custom)。
 - **执行代码**　选[后端](./backends#comparison)决定运行地点，选[运行时](./concepts/runtime#comparison)决定脚本语言，再根据请求决定[何时分配实例](./concepts/session#何时分配计算资源)、[是否复用](./backend/pool)、[Docker 会话复用](./backend/docker#session)和[怎样停止](./concepts/cancellation#选择停止方式)。
 - **提供文件**　先选[文件卷](./volumes/volume#如何选择)，再选[挂载范围](./volumes/vfs#在哪一层挂载)、[卷能力](./volumes/capabilities#怎样选择能力集合)与[挂载模式](./volumes/modes#按任务选择)。本地大目录和持久缓存可用 [bind](./volumes/bind)。需要修改文件时，查看[哪些挂载支持写入](./volumes/writes)。宿主可直接读写[文本或字节](./concepts/files#选择文本或字节接口)。
 - **保留工作成果**　按[保留期限](./concepts/workspace#选择保留期限)选工作区，分别决定[传输方式](./concepts/workspace#传输与提交)与[提交策略](./concepts/workspace#commit)。要下载、迁移或回到某个版本，比较[归档、快照和版本历史](./concepts/archive#comparison)。
@@ -95,7 +98,7 @@ console.log(await s.vfs.readFile("/workspace/report"))
 
 ## 谁在执行代码
 
-[运行时](./concepts/runtime)选择脚本语言，[后端](./backends)决定运行地点。比如 Python 应用可以让 Linux 后端执行 JavaScript，前提是应用启用了 `js`，执行端也装有 Node.js。内置后端使用共享的 Rust Runner 启动进程。部署前要检查[隔离边界](./concepts/isolation)。
+[运行时](./concepts/runtime)选择脚本语言，[后端](./backends)决定运行地点。比如 Python 应用可以让 Linux 后端执行 JavaScript，前提是应用启用了 `js`，执行端也装有 Node.js。标准执行后端使用共享的 Rust Runner 启动进程。自有服务可以直接接收 [SyncRequest](./backend/sync)。部署前要检查[隔离边界](./concepts/isolation)。
 
 | 发起方 | 需求 | 应用接入点 |
 |---|---|---|

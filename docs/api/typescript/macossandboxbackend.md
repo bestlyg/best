@@ -19,6 +19,7 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="macossandboxbackend-volumemode" data-path="volumeMode" href="#macossandboxbackend-volumemode"><code>volumeMode</code></a><br><code class="api-type">"sync" &#124; "fuse" &#124; "webdav"</code><br><small>只读 · 属性 · 来自 [BaseLocalBackend](./baselocalbackend)</small> | macOS 默认用 webdav 按需读取只读服务卷，可写卷、工作区与目录卷使用 sync。显式 fuse 需要 macFUSE，其他平台不接受 webdav。 |
 | <a class="api-member" id="macossandboxbackend-name" data-path="name" href="#macossandboxbackend-name"><code>name</code></a><br><code class="api-type">"macos"</code><br><small>只读 · 属性</small> | 区分后端的名称，记录到每个生命周期事件的 backend 字段。 |
+| <a class="api-member" id="macossandboxbackend-readonlyfuse" data-path="readOnlyFuse" href="#macossandboxbackend-readonlyfuse"><code>readOnlyFuse</code></a><br><code class="api-type">true</code><br><small>只读 · 属性</small> | 仅限制 FUSE 挂载。为真时拒绝可写的实时卷，其他模式仍由各自的规则决定。 |
 | <a class="api-member" id="macossandboxbackend-python" data-path="python" href="#macossandboxbackend-python"><code>python</code></a><br><code class="api-type">string</code><br><small>只读 · 属性</small> | macOS 使用的 Python 解释器。Linux、WSL2 和 Docker 在各自的执行环境中查找 python3。 |
 | <a class="api-member" id="macossandboxbackend-runtimepaths" data-path="runtimePaths" href="#macossandboxbackend-runtimepaths"><code>runtimePaths</code></a><br><code class="api-type">readonly string&#91;&#93;</code><br><small>只读 · 属性</small> | 仅 macOS。最多 32 个受信依赖的绝对路径。只读授权文件或整个目录树，不会修改 PATH。 |
 
@@ -45,6 +46,7 @@ pageClass: api-reference api-detail
 /** Use Seatbelt with read-only WebDAV service mounts by default and staged writes. */
 export declare class MacOSSandboxBackend extends BaseLocalBackend {
   readonly name = "macos";
+  readonly readOnlyFuse = true;
   readonly python: string;
   readonly runtimePaths: readonly string[];
   constructor(opts?: LocalBackendOptions);

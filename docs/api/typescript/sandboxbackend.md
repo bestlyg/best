@@ -21,6 +21,8 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandboxbackend-volumemode" data-path="volumeMode" href="#sandboxbackend-volumemode"><code>volumeMode</code></a><br><code class="api-type">"sync" &#124; "fuse" &#124; "webdav" &#124; "projfs"</code><br><small>只读 · 字段 · 可选</small> | 卷进入脚本的方式。sync 暂存文件，fuse 实时转发操作。webdav 和 projfs 分别在 macOS 和 Windows 按需读取只读服务卷。 |
 | <a class="api-member" id="sandboxbackend-supportscommands" data-path="supportsCommands" href="#sandboxbackend-supportscommands"><code>supportsCommands</code></a><br><code class="api-type">boolean</code><br><small>只读 · 字段 · 可选</small> | 是否可以把脚本中的命令转交宿主回调。为假时注册命令会导致会话创建失败。 |
 | <a class="api-member" id="sandboxbackend-supportsnetwork" data-path="supportsNetwork" href="#sandboxbackend-supportsnetwork"><code>supportsNetwork</code></a><br><code class="api-type">boolean</code><br><small>只读 · 字段 · 可选</small> | 是否能强制执行网络策略。默认关闭，声明支持后实现方负责落实域名等限制。 |
+| <a class="api-member" id="sandboxbackend-supportsincremental" data-path="supportsIncremental" href="#sandboxbackend-supportsincremental"><code>supportsIncremental</code></a><br><code class="api-type">boolean</code><br><small>只读 · 字段 · 可选</small> | 是否可按块交换工作区差异。声明不支持时，SDK 在创建阶段拒绝 incremental。 |
+| <a class="api-member" id="sandboxbackend-readonlyfuse" data-path="readOnlyFuse" href="#sandboxbackend-readonlyfuse"><code>readOnlyFuse</code></a><br><code class="api-type">boolean</code><br><small>只读 · 字段 · 可选</small> | 仅限制 FUSE 挂载。为真时拒绝可写的实时卷，其他模式仍由各自的规则决定。 |
 
 ## `open`
 
@@ -45,6 +47,8 @@ export interface SandboxBackend {
   readonly volumeMode?: "sync" | "fuse" | "webdav" | "projfs";
   readonly supportsCommands?: boolean;
   readonly supportsNetwork?: boolean;
+  readonly supportsIncremental?: boolean;
+  readonly readOnlyFuse?: boolean;
   open(scope: SessionScope, signal: AbortSignal): Promise<BackendExecution>;
   close?(): Promise<void>;
 }

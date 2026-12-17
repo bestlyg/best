@@ -1,11 +1,17 @@
 ﻿# BestSandbox
 
-> Python 和 TypeScript 的沙箱 SDK。宿主应用提供受控的会话、文件和命令，内置后端通过独立的 Rust Runner 执行脚本。本文面向使用 SDK 编写应用的开发者和编程助手，适用源码版本 0.8.0。
+> BestSandbox 是面向 AI Agent 的沙箱桥接层。Python 和 TypeScript SDK 用 Volume 接入数据源，通过 VFS 组织授权文件视图，由 Backend 对接执行环境。本文面向使用 SDK 编写应用的开发者和编程助手，适用源码版本 0.8.0。
 
 项目 https://github.com/bestlyg/best-sandbox
 文档 https://bestlyg.github.io/best-sandbox/
 完整文档 https://bestlyg.github.io/best-sandbox/llms-full.txt
 在页面路径后加 .md 可读取 Markdown，例如 https://bestlyg.github.io/best-sandbox/guide.md
+
+## 先选择接入方式
+
+- 只访问文件时单独用 VirtualFileSystem，无需创建 Sandbox 或准备 Rust。设计理念见 https://bestlyg.github.io/best-sandbox/concepts/bridge
+- 已有受信隔离作业服务时用 SyncBackend(execute)，TypeScript 使用 new SyncBackend(execute)。回调接收 SyncRequest，files 以逻辑绝对路径映射到字节或空目录标记。SyncResult 仅返回变更的 files 与显式删除的 removed。Python 键为 exit_code，TypeScript 为 exitCode。平台自行落实离线、隔离与取消。禁止直接在宿主执行模型代码。无需 Runner。示例见 https://bestlyg.github.io/best-sandbox/backend/sync
+- 需要执行句柄、实例复用或双向回调时可实现 CustomBackend。使用标准原生、容器和远程 Linux 后端时保留 Runner。把 volume_mode 设为 sync 只会改变文件传输方式。
 
 ## 安装与导入
 

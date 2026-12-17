@@ -63,11 +63,16 @@ export default function ApiLookup({
             label,
             href: url(slug, id),
             score:
-              normalize(label) === term || normalize(path) === term
-                ? 1
-                : normalize(path.split(".").at(-1)!) === term
-                  ? 2
-                  : 3,
+              // A bare option is usually a configuration lookup. Keep it ahead
+              // of the same field in requests delivered to backend implementers.
+              normalize(label) === term ||
+              (normalize(path) === term && key.endsWith("Options"))
+                ? 0
+                : normalize(path) === term
+                  ? 1
+                  : normalize(path.split(".").at(-1)!) === term
+                    ? 2
+                    : 3,
           });
       }
     }

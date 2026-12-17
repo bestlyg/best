@@ -2,7 +2,9 @@ import DecisionDiagram from "../../theme/DecisionDiagram"
 
 # Runner 协议
 
-Python 和 TypeScript 的内置后端复用同一份 Rust 程序 `best-sandbox-runner`。默认每次调用启动一个 Runner。选择 [Docker 会话复用](../backend/docker#session) 后，同一 Runner 在专用管道上按顺序处理多帧，管道关闭时释放容器。自定义后端实现的是执行句柄，可以在句柄内把请求转换为其他传输格式。
+只操作 [VFS](../volumes/vfs) 或使用 [SyncBackend](../backend/sync) 时不需要这个协议。使用 [CustomBackend](../backend/custom) 时由适配器决定是否调用二进制。
+
+Python 和 TypeScript 的标准本地、容器和远端执行后端复用同一份 Rust 程序 `best-sandbox-runner`。默认每次调用启动一个 Runner。选择 [Docker 会话复用](../backend/docker#session) 后，同一 Runner 在专用管道上按顺序处理多帧，管道关闭时释放容器。自定义后端实现的是执行句柄，可以在句柄内把请求转换为其他传输格式。
 
 内置运行时接收以换行分隔的 JSON。TypeScript 的 `RunnerFrame` 和 `RunnerReply` 描述执行请求和结果。下面列出同步执行的最小示意请求，内置后端还会补充受信的 `backend` 等运行参数。
 

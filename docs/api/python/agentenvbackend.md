@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:AgentEnvBackend -->
 
-类 · `from best_sandbox import AgentEnvBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L432)
+类 · `from best_sandbox import AgentEnvBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L435)
 
 ## 成员与类型
 
@@ -19,7 +19,9 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="agentenvbackend-volume-mode" data-path="volume_mode" href="#agentenvbackend-volume-mode"><code>volume_mode</code></a><br><code class="api-type">Literal&#91;"sync"&#93;</code><br><small>属性 · 默认 `'sync'` · 调用约定 · 来自 [SandboxBackend](./sandboxbackend)</small> | 只使用同步视图，在脚本成功退出后校验并应用差异。 |
 | <a class="api-member" id="agentenvbackend-supports-network" data-path="supports_network" href="#agentenvbackend-supports-network"><code>supports_network</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `False` · 调用约定 · 来自 [SandboxBackend](./sandboxbackend)</small> | 是否能强制执行网络策略。默认关闭，声明支持后实现方负责落实域名等限制。 |
+| <a class="api-member" id="agentenvbackend-read-only-fuse" data-path="read_only_fuse" href="#agentenvbackend-read-only-fuse"><code>read_only_fuse</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `False` · 调用约定 · 来自 [SandboxBackend](./sandboxbackend)</small> | 仅限制 FUSE 挂载。为真时拒绝可写的实时卷，其他模式仍由各自的规则决定。 |
 | <a class="api-member" id="agentenvbackend-name" data-path="name" href="#agentenvbackend-name"><code>name</code></a><br><code class="api-type">str</code><br><small>属性 · 默认 `'agentenv'` · 调用约定</small> | 区分后端的名称，记录到每个生命周期事件的 backend 字段。 |
+| <a class="api-member" id="agentenvbackend-supports-incremental" data-path="supports_incremental" href="#agentenvbackend-supports-incremental"><code>supports_incremental</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `False` · 调用约定</small> | 是否可按块交换工作区差异。声明不支持时，SDK 在创建阶段拒绝 incremental。 |
 | <a class="api-member" id="agentenvbackend-supports-commands" data-path="supports_commands" href="#agentenvbackend-supports-commands"><code>supports_commands</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `False` · 调用约定</small> | 是否可以把脚本中的命令转交宿主回调。为假时注册命令会导致会话创建失败。 |
 | <a class="api-member" id="agentenvbackend-cli" data-path="cli" href="#agentenvbackend-cli"><code>cli</code></a><br><code class="api-type">str</code><br><small>属性 · 调用约定</small> | AgentENV 可执行文件名或路径。默认从 PATH 查找 aenv。 |
 | <a class="api-member" id="agentenvbackend-template" data-path="template" href="#agentenvbackend-template"><code>template</code></a><br><code class="api-type">str</code><br><small>属性 · 调用约定</small> | 非空的实例模板名或模板 ID，模板需要包含所选语言的解释器。 |
@@ -51,6 +53,7 @@ pageClass: api-reference api-detail
 class AgentEnvBackend(SandboxBackend):
     """Provision a temporary environment with the AgentENV CLI. Only staged volumes are supported."""
     name = 'agentenv'
+    supports_incremental = False
     supports_commands = False
 
     def __init__(self, template, *, cli="aenv"): ...

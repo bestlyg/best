@@ -3,7 +3,9 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 # 快速接入
 
-用一次小任务验证沙箱是否可用。应用把三条数据挂到只读目录，Bash 写入任务编号，再用 Python 或 TypeScript 把合计值写进同一个工作区。完整示例不需要模型密钥。
+BestSandbox 把同一份文件视图交给不同的执行环境。先看[桥接层如何工作](./concepts/bridge)，或直接用下面的任务验证本地执行。已有隔离服务、无需本地进程时，可从 [SyncBackend](./backend/sync) 开始。
+
+应用把三条数据挂到只读目录，Bash 写入任务编号，再用 Python 或 TypeScript 把合计值写进同一个工作区。完整示例不需要模型密钥。
 
 想先了解各个对象如何协作，可以阅读[核心概念](./concepts)或查看[架构与执行时序图](./architecture#layers)。也可以在 [Playground](./playground) 体验工作区切换和只读策略。下方程序将在本机执行。
 

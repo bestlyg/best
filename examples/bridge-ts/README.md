@@ -1,0 +1,6 @@
+# Bridge a file-based job service
+
+Run `pnpm start` from this directory.
+The callback simulates one allowed copy operation and prints `orders,42`.
+It never invokes a shell. Replace the callback with a trusted isolated service that
+enforces permissions, deadlines and cleanup before accepting arbitrary scripts.

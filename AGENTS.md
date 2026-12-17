@@ -6,9 +6,13 @@
 2. 先读[一次执行的流程](docs/architecture.mdx)，再按下表找源码和对应测试。[开发规范](docs/development.mdx)用传输时限演示一次跨语言修改。了解 SDK 用法可看 [README](README.md) 或 [llms.txt](docs/public/llms.txt)。
 3. 涉及脚本、凭据、文件访问或实例复用时，先读[安全边界](SECURITY.md)。判断当前行为以所在分支的源码和测试为准，线上文档可能来自另一提交。
 
+## 桥接层的边界
+
+[设计理念](docs/concepts/bridge.mdx)以 Volume、VFS 和 Backend 为核心。数据源与平台独立扩展。先确定是否需要计算、实时访问和回调。文件操作可独立使用 VFS。已有隔离作业服务用 [SyncBackend](docs/backend/sync.mdx)，实现见 [Python](python/src/best_sandbox/sync.py) 和 [TypeScript](typescript/src/sync.mts)。两端测试分别为 `test_sync_backend.py` 和 `sync-backend.test.mjs`。标准内置执行路径保留 Rust Runner。平台无法满足隔离与权限时拒绝执行。
+
 ## 沿一次调用定位代码
 
-从 [Python 示例](examples/quickstart-py/main.py) 或 [TypeScript 示例](examples/quickstart-ts/main.ts) 跟踪 `Sandbox.create → spawn → session.bash → session.close → box.close`。两端各自实现宿主逻辑，共用 Rust 可执行程序 `best-sandbox-runner`。默认延迟分配实例，选择预分配时会在 `spawn` 阶段打开后端。
+从 [Python 示例](examples/quickstart-py/main.py) 或 [TypeScript 示例](examples/quickstart-ts/main.ts) 跟踪 `Sandbox.create → spawn → session.bash → session.close → box.close`。两端各自实现宿主逻辑，标准执行后端共用 Rust 可执行程序 `best-sandbox-runner`。默认延迟分配实例，选择预分配时会在 `spawn` 阶段打开后端。
 
 下表中的 Python 文件位于 [python/src/best_sandbox](python/src/best_sandbox/)，TypeScript 文件位于 [typescript/src](typescript/src/)。
 

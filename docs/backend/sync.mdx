@@ -1,0 +1,117 @@
+import { Tabs, Tab } from "@rspress/core/theme"
+
+# SyncBackend 同步接入自有服务
+
+当计算平台已经能隔离运行脚本并交换文件时，给 `SyncBackend` 一个受信的异步函数即可。SDK 传入可见文件和脚本参数，函数返回执行状态和文件变更。接入方无需部署 Rust Runner、解析逐行协议或编码 Base64。
+
+**适合**输入可一次传完、计算平台只返回少量产物的任务。**代价**是每次调用都要准备完整的授权视图。若要按需读取大量远程文件、执行宿主命令或跨调用传递增量块，请比较[其他后端](../backends#capabilities)。
+
+## 先跑通文件交接
+
+下面用固定的复制操作模拟一个作业服务。它只识别这一条命令，绝不会在宿主执行任意脚本。两端都应输出 `orders,42`。将回调替换为你已有平台的客户端即可保留同一套挂载和会话代码。
+
+<Tabs>
+
+<Tab label="Python">
+
+```python
+import asyncio
+
+from best_sandbox import MemoryVolume, Sandbox, SyncBackend, SyncRequest, SyncResult
+
+
+async def execute(job: SyncRequest) -> SyncResult:
+    # A fixed test double for an isolated job service. Never eval arbitrary input here.
+    if job.kind != "bash" or job.code != "cp /assets/orders.csv /workspace/report.csv":
+        raise ValueError("Unsupported job")
+    data = job.files["/assets/orders.csv"]
+    return SyncResult(exit_code=0, files={"/workspace/report.csv": data})
+
+
+async def main():
+    box = Sandbox.create(
+        backend=SyncBackend(execute),
+        mounts={"/assets": MemoryVolume({"orders.csv": "orders,42"})},
+        runtimes=["bash"],
+    )
+    try:
+        async with box.spawn() as session:
+            await session.bash("cp /assets/orders.csv /workspace/report.csv")
+            print(await session.vfs.read_file("/workspace/report.csv"))
+    finally:
+        await box.close()
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
+```
+
+参数见 [SyncBackend](../api/python/syncbackend)、[SyncRequest](../api/python/syncrequest) 和 [SyncResult](../api/python/syncresult)。
+
+</Tab>
+
+<Tab label="TypeScript">
+
+```ts
+import { MemoryVolume, Sandbox, SyncBackend } from "best-sandbox";
+
+const backend = new SyncBackend(async (job, signal) => {
+  // A fixed test double for an isolated job service. Never eval arbitrary input here.
+  signal.throwIfAborted();
+  if (
+    job.kind !== "bash" ||
+    job.code !== "cp /assets/orders.csv /workspace/report.csv"
+  )
+    throw Error("Unsupported job");
+  return {
+    exitCode: 0,
+    files: { "/workspace/report.csv": job.files["/assets/orders.csv"] },
+  };
+});
+
+const box = Sandbox.create({
+  backend,
+  mounts: { "/assets": new MemoryVolume({ "orders.csv": "orders,42" }) },
+  runtimes: ["bash"],
+});
+try {
+  const session = await box.spawn();
+  await session.bash("cp /assets/orders.csv /workspace/report.csv");
+  console.log(await session.vfs.readFile("/workspace/report.csv"));
+} finally {
+  await box.close();
+}
+```
+
+参数见 [SyncBackend](../api/typescript/syncbackend)、[SyncRequest](../api/typescript/syncrequest) 和 [SyncResult](../api/typescript/syncresult)。
+
+</Tab>
+
+</Tabs>
+
+## 对接真实平台
+
+1. 使用当前请求的 `scope` 在可信侧取得授权，创建独立执行环境。检查服务是否能强制离线、限制时间和输出、拒绝不支持的运行时。不能满足约束时中止。
+2. 将 `files` 中的逻辑路径映射到任务私有根。目录和挂载根用 Python 的 `None` 或 TypeScript 的 `null` 表示，空文件用零长度字节数组表示。按可写根与路径策略限制写入，不要把逻辑绝对路径直接当成宿主路径。
+3. 将 `kind`、`code` 或 `entry`、`argv`、`cwd`、`stdin` 和 `scope.env` 分别传给平台。文件入口的源码已在 `files` 里。按[工作区约定](../concepts/workspace#paths)提供工作区和私有临时目录，平台密钥保留在客户端。
+4. 只返回有变化的 `files`。删除用 `removed` 明确列出。新建嵌套目录时也要返回各级新目录。未返回的文件保持原样。SDK 校验路径、写权限和版本，沿用[提交策略](../concepts/workspace#commit)。写回按文件进行，存储故障可能造成部分提交。
+5. Python 回调处理任务取消，TypeScript 回调把 `AbortSignal` 传给服务客户端。用 `finally` 清理每次调用的作业和临时文件。SDK 关闭会话无法代替远端清理。需要持有跨调用的实例时，使用 [CustomBackend](./custom)。
+
+## 能力与限制
+
+- 只支持同步卷和同步工作区。拒绝 bind、增量工作区、宿主命令、联网许可和白名单。SDK 的拒绝检查不会替服务配置防火墙。
+- 每次输入快照与返回变更分别跨卷合计，默认各至多 32 MiB 裸文件数据和 4,096 项。可以用 `workspace_bytes`、`files` 和 `file_bytes` 收紧。目录计入项数，挂载根不计。限额针对交接数据，编码和暂存另占内存。
+- `timeout` 由服务落实。确认超时终止时返回退出码 124 并设置超时标志。输出按 UTF-8 字节计，默认标准输出与错误输出共享上限。超限结果被拒绝。此适配器无法验证操作系统级 CPU、内存、进程数或临时磁盘上限，显式设置这些限制会在打开执行句柄时失败。
+- 执行函数由受信应用代码提供。通过代码创建后端，TOML 无法指定或导入任意回调。普通后端的 `volume_mode = "sync"` 只控制文件传输方式，仍保留该后端原有的执行机制。
+
+## 只构建 SDK
+
+正式发布流程仍包含平台 Runner。只开发 VFS 或接入自有服务时，可以在仓库根目录运行以下命令。Python 示例使用独立环境，TypeScript 示例的启动脚本只编译 SDK。
+
+```sh
+(cd examples/bridge-py && BEST_SANDBOX_SKIP_RUNNER=1 uv run --isolated --locked python main.py)
+pnpm install --frozen-lockfile --ignore-scripts
+(cd examples/bridge-ts && pnpm start)
+```
+
+单独构建时使用 `BEST_SANDBOX_SKIP_RUNNER=1 uv build --wheel python` 或 `pnpm run build:sdk`。后者不会移除以前构建的二进制。需要标准本地执行后端时，使用完整构建并检查[系统依赖](../testing)。

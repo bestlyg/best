@@ -6,6 +6,7 @@
   "scripts": {
     "build:guests": "uv run --no-project --with ziglang==0.13.0 python scripts/build_guests.py",
     "prepare:runtime": "node scripts.mjs",
+    "build:sdk": "pnpm --filter best-sandbox run build:sdk",
     "build": "pnpm --filter best-sandbox run build",
     "test": "pnpm run build && pnpm --filter best-sandbox run test",
     "docs:dev": "rspress dev",

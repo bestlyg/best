@@ -444,37 +444,3 @@
   font-family: var(--rp-font-family-mono);
   font-size: 13px;
 }
-/* Keep the Chinese headline together and the illustration inside narrow screens. */
-.rp-home-hero .rp-home-hero__subtitle {
-  font-size: clamp(24px, 3vw, 44px);
-  line-height: 1.4;
-}
-.rp-home-hero .rp-home-hero__tagline {
-  max-width: 520px;
-  font-size: 18px;
-  line-height: 1.75;
-}
-@media (min-width: 1001px) {
-  .rp-home-hero {
-    align-items: center;
-  }
-  .rp-home-hero .rp-home-hero__container {
-    flex: 1.25;
-  }
-}
-@media (max-width: 1000px) {
-  .rp-home-hero {
-    gap: 12px;
-  }
-  .rp-home-hero .rp-home-hero__image {
-    max-width: min(82vw, 380px);
-  }
-  .rp-home-hero .rp-home-hero__tagline {
-    font-size: 16px;
-  }
-}
-@media (max-width: 400px) {
-  .rp-home-hero .rp-home-hero__title {
-    font-size: min(10vw, 40px);
-  }
-}

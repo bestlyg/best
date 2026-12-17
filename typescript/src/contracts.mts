@@ -271,6 +271,8 @@ export interface SandboxBackend {
   readonly volumeMode?: "sync" | "fuse" | "webdav" | "projfs";
   readonly supportsCommands?: boolean;
   readonly supportsNetwork?: boolean;
+  readonly supportsIncremental?: boolean;
+  readonly readOnlyFuse?: boolean;
   open(scope: SessionScope, signal: AbortSignal): Promise<BackendExecution>;
   close?(): Promise<void>;
 }

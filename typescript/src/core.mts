@@ -163,9 +163,9 @@ export class Sandbox<T extends SandboxServices = SandboxServices> {
       throw Error("Invalid workspace options");
     if (
       options.workspaceMode === "incremental" &&
-      this.backend.name === "agentenv"
+      this.backend.supportsIncremental === false
     )
-      throw Error("AgentEnv cannot stream workspace blocks");
+      throw Error("Backend cannot stream workspace blocks");
     const mounts = mergeMounts(options.vfs?.bindings(), options.mounts);
     if (Object.hasOwn(mounts, WORKSPACE))
       throw Error("Workspace must belong to a session");
@@ -367,7 +367,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
               !writable &&
               c.read &&
               c.listDir));
-        if (live && this.backend.name === "macos" && writable)
+        if (live && writable && this.backend.readOnlyFuse)
           throw Error("Writable service volumes require sync");
         mounts[name] = live
           ? { mode, writable }

@@ -37,6 +37,14 @@ jobs:
           uv build --package best-sandbox --out-dir dist
           uv run --no-project --isolated --with "$PWD"/dist/*.whl python examples/quickstart-py/main.py
       - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Exercise both file bridges without packaged Runner binaries
+        run: |
+          stage=$(mktemp -d)
+          BEST_SANDBOX_SKIP_RUNNER=1 uv build --wheel python --out-dir "$stage"
+          uv run --no-project --isolated --with "$stage"/*-py3-none-any.whl python examples/bridge-py/main.py
+          pnpm run build:sdk
+          test ! -d typescript/runtime
+          node examples/bridge-ts/main.ts
       - name: Pack ESM, check all archives and test outside the workspace
         run: |
           pnpm run pack:ts

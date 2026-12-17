@@ -27,6 +27,7 @@ const sidebar: SidebarGroup[] = [
     "开始使用",
     [
       ["快速接入", "/guide"],
+      ["设计理念", "/concepts/bridge"],
       ["核心概念与实现", "/concepts"],
       ["按任务查找", "/advanced"],
     ],
@@ -100,6 +101,7 @@ const sidebar: SidebarGroup[] = [
   ]),
   chapter("执行后端", [
     ["选择执行后端", "/backends"],
+    ["同步接入自有服务", "/backend/sync"],
     ["macOS 与 Seatbelt", "/backend/macos"],
     ["Linux 与 Bubblewrap", "/backend/linux"],
     ["Windows 与 WSL2", "/backend/wsl"],
@@ -167,7 +169,7 @@ export default defineConfig({
   logo: "/mark.svg",
   logoText: "BestSandbox",
   icon: "/mark.svg",
-  description: "为 Python 和 TypeScript 提供一致的沙箱会话、文件卷和执行后端。",
+  description: "面向 AI Agent 的沙箱桥接层。用 Python 和 TypeScript 将统一的文件视图连接到不同执行环境。",
   route: { exclude: ["**/test-site.mjs"] },
   markdown: {
     link: {

@@ -10,6 +10,8 @@ from hatchling.builders.hooks.plugin.interface import BuildHookInterface
 
 class RunnerBuild(BuildHookInterface):
     def initialize(self, version, build_data):
+        if os.environ.get("BEST_SANDBOX_SKIP_RUNNER") == "1":
+            return
         root = Path(self.root)
         crate = root / "_runner"
         if not crate.exists():

@@ -204,6 +204,7 @@ abstract class BaseLocalBackend implements SandboxBackend {
 /** Use Seatbelt with read-only WebDAV service mounts by default and staged writes. */
 export class MacOSSandboxBackend extends BaseLocalBackend {
   readonly name = "macos";
+  readonly readOnlyFuse = true;
   readonly python: string;
   readonly runtimePaths: readonly string[];
   constructor(opts: LocalBackendOptions = {}) {
@@ -468,6 +469,7 @@ const exec = promisify(execFile);
 /** Provision a temporary environment with the AgentENV CLI. Only staged volumes are supported. */
 export class AgentEnvBackend implements SandboxBackend {
   readonly name = "agentenv";
+  readonly supportsIncremental = false;
   readonly supportsCommands = false;
   constructor(
     private template: string,

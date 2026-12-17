@@ -131,6 +131,8 @@ class SandboxBackend:
     volume_mode = "sync"
     supports_network = False
     supports_commands = True
+    supports_incremental = True
+    read_only_fuse = False
 
     async def open(self, scope):
         raise NotImplementedError
@@ -204,6 +206,7 @@ class MacOSSandboxBackend(_Local):
     """Use Seatbelt with read-only WebDAV service mounts by default and staged writes."""
 
     name = "macos"
+    read_only_fuse = True
 
     def __init__(
         self, *, volume_mode="webdav", python=sys.executable, runtime_paths=()
@@ -433,6 +436,7 @@ class AgentEnvBackend(SandboxBackend):
     """Provision a temporary environment with the AgentENV CLI. Only staged volumes are supported."""
 
     name = "agentenv"
+    supports_incremental = False
     supports_commands = False
 
     def __init__(self, template, *, cli="aenv"):

@@ -3,7 +3,9 @@ import SequenceDiagram from "../theme/SequenceDiagram"
 
 # 架构与执行流程
 
-应用通过 Python 或 TypeScript SDK 管理会话。内置后端把脚本交给执行环境里的 Rust Runner。宿主保留挂载表、回调函数和源站凭据，向 Runner 发送本次执行需要的文件视图、脚本、参数和可用命令名。
+BestSandbox 通过 [Volume、VFS 和 Backend](./concepts/bridge) 连接数据和执行环境。应用可以单独使用 VFS，可以用 [SyncBackend](./backend/sync) 把文件交给自有服务，也可以采用下图中的 Rust Runner 执行路径。
+
+在这条路径中，应用通过 Python 或 TypeScript SDK 管理会话。宿主保留挂载表、回调函数和源站凭据，向 Runner 发送本次执行需要的文件视图、脚本、参数和可用命令名。
 
 ## 宿主与执行环境 {#layers}
 
@@ -76,12 +78,13 @@ import SequenceDiagram from "../theme/SequenceDiagram"
 | 让脚本显式调用宿主逻辑 | [Command](./plugins/command) | 验证参数与授权，约束输出，避免隐式重试 |
 | 仅供宿主调用的数据接口 | [Service](./plugins/service) | 按当前作用域鉴权 |
 | 接入日志和指标 | [生命周期插件](./plugins/plugin)与[日志插件](./plugins/logger) | 快速返回，避免记录机密，按 ID 关联 |
+| 已有隔离作业 API | [同步接入](./backend/sync) | 授权文件字节、显式变更、终止与回收 |
 | 使用已有计算平台 | [自定义后端](./backend/custom) | 执行隔离、传输、释放、取消与容量 |
 | 接入已有 Agent 工具 | [运行时绑定](./harness) | 在工具内部调用会话执行函数，保留原名称、参数和审批 |
 
 ## 运行协议
 
-SDK 将授权后的文件视图和执行参数交给后端。共享 Runner 使用逐行 JSON 传输请求、回调与最终结果。对接其他计算平台时，先核对[运行协议中的帧结构](./concepts/protocol)，再决定是否直接使用 Runner。
+SDK 将授权后的文件视图和执行参数交给后端。共享 Runner 使用逐行 JSON 传输请求、回调与最终结果。对接其他计算平台时，可先判断能否直接使用 [SyncBackend](./backend/sync)。需要双向通信时，再核对[协议帧](./concepts/protocol)。
 
 ## 部署边界
 

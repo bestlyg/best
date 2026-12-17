@@ -43,6 +43,7 @@ from .plugins import (
     logger_plugin,
 )
 from .runtimes import RuntimeKind
+from .sync import SyncBackend, SyncRequest, SyncResult
 from .vfs import VirtualFileSystem
 from .views import (
     CompositeVolume,
@@ -108,6 +109,9 @@ __all__ = [
     "SessionOpenEvent",
     "SessionScope",
     "SubVolume",
+    "SyncBackend",
+    "SyncRequest",
+    "SyncResult",
     "VirtualFileSystem",
     "Volume",
     "VolumeCapabilities",

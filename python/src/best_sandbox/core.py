@@ -362,8 +362,8 @@ class Sandbox:
             "manual",
         ):
             raise ValueError("Invalid workspace options")
-        if workspace_mode == "incremental" and self.backend.name == "agentenv":
-            raise NotImplementedError("AgentEnv cannot stream workspace blocks")
+        if workspace_mode == "incremental" and not self.backend.supports_incremental:
+            raise NotImplementedError("Backend cannot stream workspace blocks")
         if limits is not None and not isinstance(limits, ResourceLimits):
             raise TypeError("Expected ResourceLimits")
         if lifecycle is not None and not isinstance(lifecycle, SandboxLifecycle):
@@ -565,7 +565,7 @@ class SandboxSession:
                         )
                     )
                 )
-                if live and backend.name == "macos" and writable:
+                if live and writable and backend.read_only_fuse:
                     raise NotImplementedError("Writable service volumes require sync")
                 result[name] = {"mode": mode if live else "sync", "writable": writable}
                 continue
@@ -983,6 +983,10 @@ class SandboxSession:
             },
             dispatch,
         )
+        # A provider can swallow cancellation while finishing remote cleanup.
+        # A late reply must not make the cancelled job publish staged writes.
+        if asyncio.current_task().cancelling():
+            raise asyncio.CancelledError
         if budget.error:
             raise budget.error
         if transfer:

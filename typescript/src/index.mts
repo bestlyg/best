@@ -6,6 +6,7 @@ export * from "./policy.mjs";
 export type { SandboxLifecycle } from "./lifecycle.mjs";
 export type { ResourceLimits } from "./limits.mjs";
 export * from "./backends.mjs";
+export { SyncBackend, type SyncRequest, type SyncResult } from "./sync.mjs";
 export { ManagedBackend } from "./managed.mjs";
 export * from "./directory.mjs";
 export * from "./volumes.mjs";

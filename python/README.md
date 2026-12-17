@@ -2,7 +2,11 @@
 
 [Guide](https://bestlyg.github.io/best-sandbox/guide) · [Core concepts](https://bestlyg.github.io/best-sandbox/concepts) · [AI guide (llms.txt)](https://bestlyg.github.io/best-sandbox/llms.txt) · [Playground](https://bestlyg.github.io/best-sandbox/playground) · [PyPI](https://pypi.org/project/best-sandbox/) · [npm](https://www.npmjs.com/package/best-sandbox)
 
-BestSandbox lets an application give a task a private workspace, mount authorized data, expose selected host commands, and observe execution. Python and TypeScript each own their session lifecycle and extension APIs. In 0.8.0 the two SDKs use a standalone Rust executable, `best-sandbox-runner`, for process isolation, filesystem projection and guest communication.
+**One file view across execution backends.** BestSandbox bridges your application and the environments that run its code. A `Volume` connects a data source, the `VirtualFileSystem` assigns paths and checks permissions, and a backend delivers the authorized view to an execution environment. Agents can keep their existing tools and approval flows. See the [design principles](https://bestlyg.github.io/best-sandbox/concepts/bridge).
+
+- Use the [VFS](https://bestlyg.github.io/best-sandbox/volumes/vfs) directly for file operations without provisioning compute.
+- Connect an existing isolated job service with [SyncBackend](https://bestlyg.github.io/best-sandbox/backend/sync). The callback receives paths and bytes and returns explicit changes. The service owns isolation, deadlines and cleanup. No Runner is needed.
+- Use the standard local, container and remote execution backends with the shared Rust Runner. For custom session handles or callbacks, see [CustomBackend](https://bestlyg.github.io/best-sandbox/backend/custom).
 
 The Python SDK needs Python 3.11+. The Node SDK needs Node.js 22.19+. The local 0.8.0 build supports macOS with Seatbelt and Linux with Bubblewrap. On macOS, readable, listable, read-only service volumes default to [WebDAV](https://bestlyg.github.io/best-sandbox/volumes/webdav) via the built-in `mount_webdav` client. Writable volumes, private workspaces and directory mounts default to sync. Choose `sync` to avoid mounting or `fuse` to opt into macFUSE. Linux uses FUSE by default. Docker uses a preloaded image. Supported remote Linux backends can provision the matching Runner from the SDK. The guest still needs the enabled interpreters and [system dependencies](https://bestlyg.github.io/best-sandbox/concepts/protocol#guest-setup). See [backend prerequisites](https://bestlyg.github.io/best-sandbox/backends) before running untrusted input.
 
@@ -236,7 +240,7 @@ See the [plugin guide](https://bestlyg.github.io/best-sandbox/plugins/plugin) an
 
 Start with the [contributor guide](https://bestlyg.github.io/best-sandbox/development) for a worked example of changing both SDKs. [AGENTS.md](https://github.com/bestlyg/best-sandbox/blob/main/AGENTS.md) maps source files to tests and explains how to resume work in this repository. For applications using the SDK, see [llms.txt](https://bestlyg.github.io/best-sandbox/llms.txt).
 
-Building either SDK from source requires Rust 1.83+ and Cargo. Run commands from the repository root. The uv workspace uses Python 3.12 by default. Its development group installs the local SDK with the cloud and OpenDAL integrations. The pnpm workspace uses Node 24 in CI and pins pnpm in `package.json`. The [example projects](https://github.com/bestlyg/best-sandbox/tree/main/examples) declare their own dependencies and use the local SDKs.
+For SDK-only development, use `BEST_SANDBOX_SKIP_RUNNER=1 uv build --wheel python` or `pnpm run build:sdk`. The [Python](https://github.com/bestlyg/best-sandbox/tree/main/examples/bridge-py) and [TypeScript](https://github.com/bestlyg/best-sandbox/tree/main/examples/bridge-ts) bridge examples simulate a job service without running a shell. Full builds include the Runner and require Rust 1.83+ and Cargo. Run commands from the repository root. The uv workspace uses Python 3.12 by default. Its development group installs the local SDK with the cloud and OpenDAL integrations. The pnpm workspace uses Node 24 in CI and pins pnpm in `package.json`. The [example projects](https://github.com/bestlyg/best-sandbox/tree/main/examples) declare their own dependencies and use the local SDKs.
 
 ```sh
 uv sync --locked

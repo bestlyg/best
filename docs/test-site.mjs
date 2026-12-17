@@ -28,7 +28,7 @@ const sources = (await readdir("docs", { recursive: true }))
       !file.split("/").some((part) => part.startsWith(".")),
   )
   .map((file) => [
-    file === "index.md" ? "" : file.replace(/\.mdx?$/, ""),
+    file === "index.mdx" ? "" : file.replace(/\.mdx?$/, ""),
     file,
   ]);
 const files = new Map(sources);
@@ -213,6 +213,13 @@ try {
           "Missing Markdown example " + file,
         );
       }
+      const bridge = await (await client.get("backend/sync.md")).text();
+      for (const file of ["bridge-py/main.py", "bridge-ts/main.ts"]) {
+        assert.ok(
+          bridge.includes((await readFile("examples/" + file, "utf8")).trim()),
+          "Stale bridge example " + file,
+        );
+      }
       const full = await (await client.get("llms-full.txt")).text();
       const sources = [
         ...full.matchAll(
@@ -295,10 +302,7 @@ try {
         waitUntil: /^(api|toml)\//.test(path) ? "load" : "networkidle",
       });
       assert.equal(response.status(), 200, path);
-      await page
-        .locator(path ? "h1" : ".rp-home-hero__title")
-        .first()
-        .waitFor();
+      await page.locator("h1").first().waitFor();
       if (isBlog(path)) {
         assert.equal(
           await page.locator(".rp-doc-layout__sidebar").count(),
@@ -424,15 +428,67 @@ try {
           path + " diagrams at " + width,
         );
       }
-      if (!path && width === 390) {
-        const image = await page
-          .locator(".rp-home-hero__image img:visible")
-          .boundingBox();
-        const title = await page.locator(".rp-home-hero__title").boundingBox();
-        assert.ok(
-          image.y + image.height < title.y,
-          "Hero image overlaps title",
+      if (!path) {
+        const home = page.locator("main.bridge-home");
+        const columns = home.locator(".bh-columns > div");
+        assert.equal(await columns.count(), 3);
+        const columnBounds = await columns.evaluateAll((items) =>
+          items.map((node) => node.getBoundingClientRect().y),
         );
+        if (width === 1280) assert.equal(new Set(columnBounds).size, 1);
+        else
+          assert.ok(
+            columnBounds[0] < columnBounds[1] &&
+              columnBounds[1] < columnBounds[2],
+          );
+        const nodes = home.locator(".bh-nodes button");
+        assert.equal(await nodes.count(), 6);
+        const button = (name) =>
+          home.getByRole("button", { name, exact: true });
+        await button("Git").click();
+        await button("自有服务").click();
+        assert.match(
+          await home.locator(".bh-detail").innerText(),
+          /GitVolume[\s\S]*无需 Runner/,
+        );
+        await button("S3").click();
+        await button("Docker").click();
+        assert.match(
+          await home.locator(".bh-detail").innerText(),
+          /OpenDALVolume[\s\S]*Rust Runner/,
+        );
+        assert.equal(
+          await home.locator(".bh-path code").textContent(),
+          "cat /assets/orders.csv",
+        );
+        await button("TypeScript").click();
+        assert.equal(
+          await home.locator(".bh-shell code").textContent(),
+          "pnpm add best-sandbox",
+        );
+        await button("Python").click();
+        assert.equal(
+          await home.locator(".bh-shell code").textContent(),
+          "uv add best-sandbox",
+        );
+        assert.ok(
+          await home
+            .locator("a")
+            .evaluateAll(
+              (links, prefix) =>
+                links.every((a) => a.pathname.startsWith(prefix)),
+              prefix,
+            ),
+          "Home links must respect the site base",
+        );
+        const bounds = await nodes.evaluateAll((items) =>
+          items.map(
+            (item) =>
+              item.scrollWidth <= item.clientWidth + 1 &&
+              item.getBoundingClientRect().height >= 32,
+          ),
+        );
+        assert.ok(bounds.every(Boolean), "Bridge selector must fit " + width);
       }
       if (path === "guide") {
         const samples = page.locator("main .rp-tabs").last();
@@ -971,6 +1027,10 @@ try {
           assert.equal(await firstMatch.textContent(), name);
         }
       }
+      const jobField =
+        language === "python" ? "max_output_bytes" : "maxOutputBytes";
+      await lookup.fill("SyncRequest." + jobField);
+      assert.equal(await firstMatch.textContent(), "SyncRequest." + jobField);
       await lookup.fill(term);
       await page.locator(".api-lookup .results a").first().click();
       await page.waitForURL(detail);
