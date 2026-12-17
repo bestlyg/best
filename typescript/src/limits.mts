@@ -15,7 +15,7 @@ export type ResourceLimits = Readonly<{
   transferSeconds?: number;
   processCacheBytes?: number;
   executionCacheBytes?: number;
-  runnerCacheBytes?: number;
+  mountCacheBytes?: number;
   cacheTtlMs?: number;
   ioConcurrency?: number;
   ioInflightBytes?: number;
@@ -39,7 +39,7 @@ const maximum = {
   transferSeconds: 3600,
   processCacheBytes: 1073741824,
   executionCacheBytes: 1073741824,
-  runnerCacheBytes: 268435456,
+  mountCacheBytes: 268435456,
   cacheTtlMs: 60000,
   ioConcurrency: 128,
   ioInflightBytes: 1073741824,
@@ -53,7 +53,7 @@ export const limitDefaults = {
   transferSeconds: 120,
   processCacheBytes: 134217728,
   executionCacheBytes: 16777216,
-  runnerCacheBytes: 8388608,
+  mountCacheBytes: 8388608,
   cacheTtlMs: 2000,
   ioConcurrency: 8,
   ioInflightBytes: 33554432,

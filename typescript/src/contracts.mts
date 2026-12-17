@@ -218,9 +218,9 @@ export type SandboxServices = Record<
   (scope: SessionScope, input: any) => any
 >;
 /** Staged volume entries keyed by relative path, with Base64, incremental size-digest keys or null for directories. */
-export type RunnerFileTree = Record<string, string | null>;
-/** A single Runner protocol for inline source and mounted scripts. */
-export type RunnerFrame = {
+export type BackendFileTree = Record<string, string | null>;
+/** A single worker protocol for inline source and mounted scripts. */
+export type BackendFrame = {
   protocol: 9;
   limits?: ResourceLimits;
   workspaceCache?: string;
@@ -241,28 +241,28 @@ export type RunnerFrame = {
   /** One descriptor per mount name without the leading slash. Bind sources are local only. */
   mounts: Record<
     string,
-    | { mode: "sync"; files: RunnerFileTree; writable: boolean }
+    | { mode: "sync"; files: BackendFileTree; writable: boolean }
     | { mode: "bind"; source: string; writable: boolean }
     | { mode: "fuse" | "webdav" | "projfs"; writable: boolean }
   >;
   denyWrite: string[];
 };
 /** A successful staged update returns a complete tree for each changed mount. */
-export type RunnerReply = Omit<CommandResult, "file"> & {
+export type BackendReply = Omit<CommandResult, "file"> & {
   timedOut?: boolean;
   outputLimited?: boolean;
-  trees?: Record<string, RunnerFileTree>;
+  trees?: Record<string, BackendFileTree>;
 };
-/** Handle a Runner callback for a host command or live volume operation. */
-export type RunnerDispatch = (frame: Record<string, any>) => Promise<unknown>;
+/** Handle an execution worker callback for a host command or live volume operation. */
+export type BackendDispatch = (frame: Record<string, any>) => Promise<unknown>;
 /** One open handle. Observe cancellation and finish all owned work before resolving a run. */
 export interface BackendExecution {
   readonly instanceId?: string;
   run(
-    frame: RunnerFrame,
-    dispatch: RunnerDispatch,
+    frame: BackendFrame,
+    dispatch: BackendDispatch,
     signal: AbortSignal,
-  ): Promise<RunnerReply>;
+  ): Promise<BackendReply>;
   close(): Promise<void>;
 }
 /** Open a session-scoped execution handle and release any retained resources on close. */

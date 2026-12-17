@@ -110,7 +110,7 @@ const box = Sandbox.create({ backend: client, identity: "reports", workspaceMode
 | 管理器参数 | 默认值 | 约束 |
 | --- | --- | --- |
 | `max_instances` | 4 | 1–128。包括活动、空闲和正在退役的实例 |
-| `max_leases` | 1 | 1–128。大于 1 时只允许同一身份和版本共用实例，每个会话仍有独立的工作区、命令回调和 Runner |
+| `max_leases` | 1 | 1–128。大于 1 时只允许同一身份和版本共用实例，每个会话仍有独立的工作区、命令回调和执行模块 |
 | `idle_seconds` | 30 | 0–600。最后一个租约释放后开始计时，0 表示立即销毁 |
 | `lease_seconds` | 30 | 3–600。客户端每隔三分之一周期发一次心跳。连接断开或租约过期会中断执行 |
 

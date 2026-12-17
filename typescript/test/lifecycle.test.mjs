@@ -230,7 +230,7 @@ test("cleanup failure does not skip siblings or backend", async () => {
 });
 
 test(
-  "closing during a blocked host callback releases the Runner before forced termination",
+  "closing during a blocked host callback releases the worker before forced termination",
   { skip: process.platform === "win32", timeout: 10000 },
   async (t) => {
     const { Transfer } = await import("../dist/workspace.mjs");

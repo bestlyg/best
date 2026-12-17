@@ -119,7 +119,7 @@ const sidebar: SidebarGroup[] = [
   chapter("架构与开发", [
     ["架构与执行流程", "/architecture"],
     ["参与开发", "/development"],
-    ["Runner 运行协议", "/concepts/protocol"],
+    ["后端执行协议", "/concepts/protocol"],
     ["自定义后端", "/backend/custom"],
     ["测试与实机验证", "/testing"],
     ["构建与发布", "/release"],

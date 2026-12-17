@@ -63,7 +63,7 @@ class ExecutionEndEvent:
 
 @dataclass(frozen=True, slots=True)
 class WorkspaceTransferEvent:
-    """Raw incremental file bytes transferred for one completed Runner request."""
+    """Raw incremental file bytes transferred for one completed worker request."""
 
     sandbox_id: str
     backend: str

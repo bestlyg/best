@@ -1,4 +1,4 @@
-"""Exercise Linux policy with the real target-native runner."""
+"""Exercise Linux policy with the Python execution module."""
 
 import asyncio
 import os

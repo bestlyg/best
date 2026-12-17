@@ -171,7 +171,7 @@ async def test_interrupted_cloud_call_is_not_replayed_during_close():
 
         async def run(self, *args, **kw):
             if "best-sandbox-prepare probe " in args[0]:
-                await kw["on_stdout"]("preinstalled")
+                await kw["on_stdout"]("cached")
                 return self
             calls.append("run")
             return self

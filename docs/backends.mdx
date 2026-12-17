@@ -20,7 +20,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 |---|---|---|
 | [macOS](./backend/macos) | 直接使用本机工具，系统自带 WebDAV 可按需读取只读服务卷 | 与宿主共享内核。可写卷需暂存，系统可能预读文件 |
 | [Linux](./backend/linux) | 无需为每次任务创建容器。支持 FUSE 实时读写和命令回调 | 与宿主共享内核。依赖命名空间，实时卷还需 FUSE 设备和库 |
-| [WSL2](./backend/wsl) | Windows 应用可使用 Linux 工具、路径和命令回调 | 要维护发行版及 Linux Runner，首次启动有额外等待 |
+| [WSL2](./backend/wsl) | Windows 应用可使用 Linux 工具、路径和命令回调 | 要维护发行版及 Linux 执行模块，首次启动有额外等待 |
 | [ProjFS](./backend/projfs) | Windows 原生解释器可按需读取只读输入，无需第三方驱动 | 需要系统可选组件和 NTFS。不能实时写入服务卷或调用宿主命令 |
 | [WinFsp](./backend/winfsp) | Windows 原生进程可实时读写已授权的服务卷 | 实时模式需安装驱动。已提交的写入可能在脚本失败后保留，不支持命令回调 |
 | [Docker](./backend/docker) | 固定解释器和依赖，可在会话中复用容器并直接挂载宿主目录 | 服务卷须同步，不支持命令回调。复用时临时文件可被后续脚本读取 |
@@ -31,7 +31,7 @@ Windows 后端仍处于实验阶段。需要原生程序时，先看只读投影
 
 ### 远程执行
 
-这四种后端在打开执行句柄时都会[检查并按需上传 Linux Runner](./concepts/protocol#guest-setup)。云平台仍需指定模板。预装匹配版本可以节省首次传输时间，部署方负责提供解释器和系统依赖。
+这四种后端在打开执行句柄时都会[检查并按需上传 Linux 执行模块](./concepts/protocol#guest-setup)。云平台仍需指定模板。缓存命中时可以省去上传，部署方负责提供解释器和系统依赖。
 
 <div className="choice-table">
 
@@ -53,7 +53,7 @@ Windows 后端仍处于实验阶段。需要原生程序时，先看只读投影
 | 后端 | 优势与适用场景 | 代价与限制 |
 |---|---|---|
 | [独立管理器](./backend/pool) | 多个 Python 和 Node 进程共用实例配额，集中管理凭据、续期和回收 | 要运行独立管理器并保护 Unix 套接字。隔离能力取决于底层后端 |
-| [同步接入自有服务](./backend/sync) | 单次回调接收授权文件字节并返回变更，无需 Runner | 服务负责隔离与回收，需完整传入可见文件，不支持实时回调或增量工作区 |
+| [同步接入自有服务](./backend/sync) | 单次回调接收授权文件字节并返回变更，无需执行模块 | 服务负责隔离与回收，需完整传入可见文件，不支持实时回调或增量工作区 |
 | [自定义后端](./backend/custom) | 接入现有调度器，保留 SDK 的会话、卷和调用方式 | 平台接入方需要自行实现并验证隔离、通信、取消、超时与清理 |
 
 </div>
@@ -81,7 +81,7 @@ Windows 后端仍处于实验阶段。需要原生程序时，先看只读投影
 | [`MicroVMBackend`](./backend/microvm) | 默认 `sync`，可选 `fuse` | 支持 |
 | [`AgentEnvBackend`](./backend/agentenv) | 仅 `sync` | 不支持 |
 | [`ManagedBackend`](./backend/pool#manager) | 默认 `sync`，可选 `fuse` 或 `webdav`，须与管理器一致 | 支持 |
-| [`SyncBackend`](./backend/sync) | 仅 `sync`，无需 Runner | 不支持 |
+| [`SyncBackend`](./backend/sync) | 仅 `sync`，无需执行模块 | 不支持 |
 | [`CustomBackend`](./backend/custom) | 默认 `sync` | 由实现决定 |
 
 </div>
@@ -96,19 +96,19 @@ Windows 后端仍处于实验阶段。需要原生程序时，先看只读投影
 
 | 后端 | 如何接收执行请求 |
 |---|---|
-| macOS、Linux | SDK 把请求写入本机 Rust Runner，通过进程隔离提供文件视图 |
-| WSL2 | Windows SDK 通过 `wsl.exe` 调用发行版内的 Linux Runner，文件操作经标准输入输出回传 |
-| ProjFS | Windows Runner 在临时 NTFS 目录按需提供只读文件，退出后停止投影 |
-| WinFsp | Windows Runner 用 AppContainer 执行程序，按需将实时卷挂到临时目录 |
+| macOS、Linux | SDK 把请求写入本机执行模块，通过进程隔离提供文件视图 |
+| WSL2 | Windows SDK 通过 `wsl.exe` 调用发行版内的 Linux 执行模块，文件操作经标准输入输出回传 |
+| ProjFS | Windows 执行模块在临时 NTFS 目录按需提供只读文件，退出后停止投影 |
+| WinFsp | Windows 执行模块用 AppContainer 执行程序，按需将实时卷挂到临时目录 |
 | Docker | 默认逐次创建容器。可显式选择[会话复用](./backend/docker#session)，仅在同一执行句柄内生效 |
-| MicroVM | 通过 SSH 把请求传给来宾 Runner |
-| E2B、Cube | 通过云端执行通道把请求传给来宾 Runner |
+| MicroVM | 通过 SSH 把请求传给来宾执行模块 |
+| E2B、Cube | 通过云端执行通道把请求传给来宾执行模块 |
 | AgentENV | CLI 把请求暂存为文件并上传，正常退出时清理来宾临时文件，宿主清理本地副本 |
 | 独立管理器 | 客户端通过受信 Unix 套接字传给管理器，再由管理器使用底层后端投递 |
 | SyncBackend | 每次调用把脚本、参数与可见文件字节交给受信回调，平台负责运行及清理 |
 | 自定义后端 | 实现方负责请求传输、隔离和临时文件回收 |
 
-使用 Runner 时，内联代码随请求传入，默认通过标准输入交给解释器。另传 `stdin` 时，代码改由解释器参数传入。内联代码不会自动出现在工作区 ZIP 里。临时文件、服务端日志和故障残留的保留策略也应在目标环境核对。需要留存的源码请先用文件 API 显式写入卷。
+使用执行模块时，内联代码随请求传入，默认通过标准输入交给解释器。另传 `stdin` 时，代码改由解释器参数传入。内联代码不会自动出现在工作区 ZIP 里。临时文件、服务端日志和故障残留的保留策略也应在目标环境核对。需要留存的源码请先用文件 API 显式写入卷。
 
 ## 后端怎样接入会话
 

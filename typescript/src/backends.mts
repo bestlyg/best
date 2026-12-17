@@ -4,7 +4,7 @@ import { checkOptions, localPlatform } from "./options.mjs";
 import { spawn, execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { setTimeout as delay } from "node:timers/promises";
-import { existsSync, promises as fs } from "node:fs";
+import { promises as fs } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -16,28 +16,17 @@ import {
   createSandboxId,
   type SandboxBackend,
   type SessionScope,
-  type RunnerFrame,
-  type RunnerReply,
-  type RunnerDispatch,
+  type BackendFrame,
+  type BackendReply,
+  type BackendDispatch,
   type BackendExecution,
 } from "./contracts.mjs";
-const guest = "best-sandbox-runner";
-function runner() {
-  const exe = guest + (process.platform === "win32" ? ".exe" : "");
-  const path = fileURLToPath(
-    new URL(
-      `../runtime/${process.platform}-${process.arch}/${exe}`,
-      import.meta.url,
-    ),
-  );
-  if (!existsSync(path))
-    throw Error(
-      `Missing native runner for ${process.platform}-${process.arch}. Install a package for this platform.`,
-    );
-  return path;
-}
+const worker = [
+  process.execPath,
+  fileURLToPath(new URL("./execution.mjs", import.meta.url)),
+];
 const wire = (v: unknown) => JSON.stringify(v) + "\n";
-async function reply(dispatch: RunnerDispatch, msg: Record<string, unknown>) {
+async function reply(dispatch: BackendDispatch, msg: Record<string, unknown>) {
   try {
     const data = wire({ value: (await dispatch(msg)) ?? null });
     if (Buffer.byteLength(data) < 4194304) return data;
@@ -46,7 +35,7 @@ async function reply(dispatch: RunnerDispatch, msg: Record<string, unknown>) {
 }
 // A persistent pipe belongs to one serialized session. Never retry a command
 // when the connection closes before its result arrives.
-function runnerPipe(argv: string[], persistent = false, stopOnEof = false) {
+function executionPipe(argv: string[], persistent = false, stopOnEof = false) {
   let pipe: ReturnType<typeof connect> | undefined;
   function connect() {
     const child = spawn(argv[0], argv.slice(1), { stdio: "pipe" });
@@ -67,8 +56,9 @@ function runnerPipe(argv: string[], persistent = false, stopOnEof = false) {
     const stop = () => {
       if (stopped) return;
       stopped = true;
-      if (!stopOnEof && !persistent) child.kill("SIGTERM");
-      // A Runner blocked on a callback needs EOF to unwind and drop its view.
+      if (!stopOnEof && !persistent && process.platform !== "win32")
+        child.kill("SIGTERM");
+      // An execution worker blocked on a callback needs EOF to unwind and drop its view.
       child.stdin.end();
       setTimeout(() => child.kill("SIGKILL"), 4000).unref();
     };
@@ -92,14 +82,14 @@ function runnerPipe(argv: string[], persistent = false, stopOnEof = false) {
     }
   }
   async function run(
-    config: RunnerFrame & {
+    config: BackendFrame & {
       backend: string;
       image?: string;
       python?: string;
     },
-    dispatch: RunnerDispatch,
+    dispatch: BackendDispatch,
     signal: AbortSignal,
-  ): Promise<RunnerReply> {
+  ): Promise<BackendReply> {
     signal.throwIfAborted();
     const current = (pipe ??= connect());
     const { child, closed, iterator, stop } = current;
@@ -146,25 +136,25 @@ function runnerPipe(argv: string[], persistent = false, stopOnEof = false) {
 }
 async function invoke(
   argv: string[],
-  config: RunnerFrame & {
+  config: BackendFrame & {
     backend: string;
     image?: string;
     python?: string;
   },
-  dispatch: RunnerDispatch,
+  dispatch: BackendDispatch,
   signal: AbortSignal,
   stopOnEof = false,
 ) {
-  return runnerPipe(argv, false, stopOnEof).run(config, dispatch, signal);
+  return executionPipe(argv, false, stopOnEof).run(config, dispatch, signal);
 }
 export type LocalBackendOptions = {
   volumeMode?: "sync" | "fuse" | "webdav";
   python?: string;
   runtimePaths?: readonly string[];
 };
-function localPipe(cfg: RunnerFrame) {
+function localPipe(cfg: BackendFrame) {
   const bind = Object.values(cfg.mounts).some((m) => m.mode === "bind");
-  return runnerPipe([runner(), ...(bind ? ["--local-bind"] : [])]);
+  return executionPipe([...worker, ...(bind ? ["--local-bind"] : [])]);
 }
 
 abstract class BaseLocalBackend implements SandboxBackend {
@@ -232,7 +222,7 @@ export class LinuxSandboxBackend extends BaseLocalBackend {
     super(opts.volumeMode ?? "fuse");
   }
 }
-/** Run the Linux worker in a WSL2 distribution via wsl.exe, without a shell. */
+/** Run the SDK execution module inside WSL2 via wsl.exe and wslpath. */
 export class WSLBackend implements SandboxBackend {
   readonly name = "wsl";
   readonly volumeMode: "sync" | "fuse";
@@ -263,8 +253,11 @@ export class WSLBackend implements SandboxBackend {
       "--cd",
       "/",
       "--exec",
-      "/usr/local/bin/best-sandbox-runner",
-      "--wsl2",
+      "/bin/sh",
+      "-c",
+      'grep -qi microsoft-standard /proc/sys/kernel/osrelease || exit 1; exec node "$(wslpath -u "$1")"',
+      "sdk",
+      worker[1],
     );
     return {
       instanceId: scope.sandboxId,
@@ -294,7 +287,7 @@ function windowsExecution(
     instanceId: scope.sandboxId,
     run: (cfg, dispatch, signal) =>
       invoke(
-        [runner()],
+        worker,
         { ...cfg, backend: backend.name, python: backend.python },
         dispatch,
         signal,
@@ -364,7 +357,7 @@ export class DockerSandboxBackend implements SandboxBackend {
   async open(scope: SessionScope): Promise<BackendExecution> {
     const session =
       this.lifecycle === "session"
-        ? runnerPipe([runner(), "--docker-session"], true)
+        ? executionPipe([...worker, "--docker-session"], true)
         : undefined;
     return {
       instanceId: scope.sandboxId,
@@ -449,7 +442,7 @@ export class MicroVMBackend implements SandboxBackend {
         return (await pending).stdout;
       } catch {
         deadline.throwIfAborted();
-        throw Error("SSH guest Runner preparation failed");
+        throw Error("SSH guest module preparation failed");
       }
     }, signal);
     return {
@@ -537,7 +530,7 @@ export class AgentEnvBackend implements SandboxBackend {
         const dest = temp + "/best-" + createSandboxId();
         const dir = await fs.mkdtemp(join(tmpdir(), "best-"));
         try {
-          const source = join(dir, "runner");
+          const source = join(dir, "worker");
           await fs.writeFile(source, payload, { mode: 0o600 });
           await this.cmd(["upload", vm, source, dest], deadline);
           return await this.cmd(
@@ -819,7 +812,7 @@ export class E2BSandboxBackend implements SandboxBackend {
           throw Error("Instance retired");
         }
         let buf = "",
-          result: RunnerReply | undefined;
+          result: BackendReply | undefined;
         try {
           const budget =
             cfg.timeout +

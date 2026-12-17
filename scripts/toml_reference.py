@@ -134,7 +134,7 @@ NOTES = {
     ),
     "backend.agentenv.template": (
         None,
-        "交给 `aenv start` 的模板标识。以英文字母或数字开头，后续还允许 `_./:@-`。模板需包含 Bash、Bubblewrap 和脚本解释器。SDK 可自动上传 Runner。",
+        "交给 `aenv start` 的模板标识。以英文字母或数字开头，后续还允许 `_./:@-`。模板需包含 Bash、Bubblewrap 和脚本解释器。SDK 可自动上传 执行模块。",
     ),
     "backend.agentenv.cli": (
         '`"aenv"`',
@@ -160,7 +160,7 @@ for backend, mode in (("cube", "fuse"), ("e2b", "sync")):
     for name, note in {
         "template": (
             None,
-            "创建实例时使用的模板标识。模板需提供 Bash、Bubblewrap 以及启用的解释器。SDK 可自动上传 Linux Runner。",
+            "创建实例时使用的模板标识。模板需提供 Bash、Bubblewrap 以及启用的解释器。SDK 可自动上传 Linux 执行模块。",
         ),
         "api_key_file": (
             None,

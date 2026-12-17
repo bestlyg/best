@@ -10,7 +10,3 @@ dist/
 *.tgz
 .env*
 coverage/
-typescript/runtime/
-
-/runtime/target/
-/python/guest-runners/

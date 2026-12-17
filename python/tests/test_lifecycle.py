@@ -157,7 +157,7 @@ async def test_close_during_preallocation():
     assert not box.list()
 
 
-@pytest.mark.skipif(os.name == "nt", reason="Unix local runner")
+@pytest.mark.skipif(os.name == "nt", reason="Unix local worker")
 async def test_real_cache_purged_on_automatic_close():
     box = b.SandboxConfig(
         {
@@ -206,7 +206,7 @@ async def test_cleanup_failure_does_not_skip_siblings_or_backend():
 
 
 @pytest.mark.skipif(os.name == "nt", reason="Unix pipe cancellation")
-async def test_shutdown_during_blocked_runner_callback(monkeypatch):
+async def test_shutdown_during_blocked_worker_callback(monkeypatch):
     from best_sandbox._workspace import Transfer
 
     ready = asyncio.Event()
@@ -222,7 +222,7 @@ async def test_shutdown_during_blocked_runner_callback(monkeypatch):
         job = asyncio.create_task(session.bash("true"))
         await asyncio.wait_for(ready.wait(), 5)
         # Graceful EOF must wake the callback reader before the four-second
-        # SIGKILL fallback, or the Runner cannot drop its temporary directory.
+        # SIGKILL fallback, or the worker cannot drop its temporary directory.
         await asyncio.wait_for(box.close(), 3)
         with pytest.raises(asyncio.CancelledError):
             await job

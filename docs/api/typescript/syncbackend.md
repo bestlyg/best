@@ -7,7 +7,7 @@ pageClass: api-reference api-detail
 
 [TypeScript API](../typescript) · [执行后端](../typescript#执行后端) · [Python 的 `SyncBackend`](../python/syncbackend)
 
-用一个异步回调连接已有的隔离执行服务。SDK 负责整理授权文件、核对返回路径和提交差异。详见[无需 Runner 的同步接入](../../backend/sync)。
+用一个异步回调连接已有的隔离执行服务。SDK 负责整理授权文件、核对返回路径和提交差异。详见[无需 执行模块 的同步接入](../../backend/sync)。
 
 <!-- api:SyncBackend -->
 
@@ -27,7 +27,7 @@ pageClass: api-reference api-detail
 
 | [`SyncBackend`](#syncbackend) · `constructor` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="syncbackend-constructor" data-path="constructor" href="#syncbackend-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./syncbackend">SyncBackend</a></code><br><small>构造</small> | 适配已有的隔离执行服务。无需启动 Rust Runner，仅支持同步挂载。 |
+| <a class="api-member" id="syncbackend-constructor" data-path="constructor" href="#syncbackend-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./syncbackend">SyncBackend</a></code><br><small>构造</small> | 适配已有的隔离执行服务。仅支持同步挂载。 |
 | <a class="api-member" id="syncbackend-constructor-execute" data-path="constructor.execute" href="#syncbackend-constructor-execute"><code>execute</code></a><br><code class="api-type">(request: <a href="./syncrequest">SyncRequest</a>, signal: AbortSignal) =&gt; Promise&lt;<a href="./syncresult">SyncResult</a>&gt;</code><br><small>参数 · 必填</small> | 受信的异步回调。每次调用负责把文件送入隔离环境、运行任务并清理，禁止在宿主直接执行脚本。 |
 | <a class="api-member" id="syncbackend-constructor-execute-request" data-path="constructor.execute.request" href="#syncbackend-constructor-execute-request"><code>execute.<wbr>request</code></a><br><code class="api-type"><a href="./syncrequest">SyncRequest</a></code><br><small>参数 · 必填</small> | 经过权限过滤的字节快照与本次脚本参数。 |
 | <a class="api-member" id="syncbackend-constructor-execute-signal" data-path="constructor.execute.signal" href="#syncbackend-constructor-execute-signal"><code>execute.<wbr>signal</code></a><br><code class="api-type">AbortSignal</code><br><small>参数 · 必填</small> | 收到取消信号后终止任务并回收资源。 |
@@ -44,7 +44,7 @@ pageClass: api-reference api-detail
 ## 定义与源码注释
 
 ```ts
-/** Bridge a trusted isolated job API using absolute paths and bytes, without a Runner. */
+/** Bridge a trusted isolated job API using absolute paths and bytes, without a local execution process. */
 export declare class SyncBackend implements SandboxBackend {
   readonly name = "sync";
   readonly volumeMode = "sync";

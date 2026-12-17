@@ -1,4 +1,4 @@
-// Mirror validate_env in the standalone Rust runner. Never copy process.env.
+// Never copy process.env.
 const reserved = new Set([
   "PATH",
   "HOME",

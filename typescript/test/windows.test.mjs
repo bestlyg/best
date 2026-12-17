@@ -124,7 +124,7 @@ test(
       [
         "#!" + process.execPath,
         'const assert=require("node:assert/strict");',
-        'assert.deepEqual(process.argv.slice(2),["--distribution","My Distro","--cd","/","--exec","/usr/local/bin/best-sandbox-runner","--wsl2"]);',
+        'assert.deepEqual(process.argv.slice(2,9),["--distribution","My Distro","--cd","/","--exec","/bin/sh","-c"]);assert.ok(process.argv[9].includes("exec node"));assert.ok(process.argv[11].endsWith("execution.mjs"));',
         'let i=0;require("node:readline").createInterface({input:process.stdin}).on("line",line=>{',
         " const data=JSON.parse(line);",
         " if(i++===0) {",

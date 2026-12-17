@@ -26,24 +26,16 @@ jobs:
           sudo apt-get install -y bubblewrap libfuse2t64 fuse3
           docker pull python:3.12-slim
           echo "BEST_TEST_DOCKER=1" >> "$GITHUB_ENV"
-      - name: Check the shared Rust runner
-        run: |
-          cargo fmt --manifest-path runtime/Cargo.toml --check
-          cargo clippy --manifest-path runtime/Cargo.toml --locked --all-targets -- -D warnings
-          cargo test --manifest-path runtime/Cargo.toml --locked
       # Both archives must be buildable before any root build script has run.
       - name: Build Python and run the wheel in isolation
         run: |
           uv build --package best-sandbox --out-dir dist
           uv run --no-project --isolated --with "$PWD"/dist/*.whl python examples/quickstart-py/main.py
       - run: pnpm install --frozen-lockfile --ignore-scripts
-      - name: Exercise both file bridges without packaged Runner binaries
+      - name: Exercise file bridges
         run: |
-          stage=$(mktemp -d)
-          BEST_SANDBOX_SKIP_RUNNER=1 uv build --wheel python --out-dir "$stage"
-          uv run --no-project --isolated --with "$stage"/*-py3-none-any.whl python examples/bridge-py/main.py
-          pnpm run build:sdk
-          test ! -d typescript/runtime
+          uv run --no-project --isolated --with "$PWD"/dist/*.whl python examples/bridge-py/main.py
+          pnpm run build
           node examples/bridge-ts/main.ts
       - name: Pack ESM, check all archives and test outside the workspace
         run: |
@@ -76,8 +68,6 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-      - run: cargo clippy --locked --manifest-path runtime/Cargo.toml --all-targets -- -D warnings
-      - run: cargo test --locked --manifest-path runtime/Cargo.toml
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm run build
       - name: Detect the optional Windows ProjFS feature

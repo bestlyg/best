@@ -14,13 +14,12 @@ node --test typescript/test/views.test.mjs typescript/test/volume-metadata.test.
 
 ## 从仓库构建
 
-仓库根目录同时管理两个工作区。使用 [uv](https://docs.astral.sh/uv/getting-started/installation/) 和 [pnpm](https://pnpm.io/installation)。从源码构建还需要 Rust 1.83 以上和 Cargo。开发环境默认 Python 3.12，CI 使用 Node.js 24，pnpm 版本见根目录 `package.json` 的 `packageManager` 字段。
+仓库根目录同时管理两个工作区。使用 [uv](https://docs.astral.sh/uv/getting-started/installation/) 和 [pnpm](https://pnpm.io/installation)。开发环境默认 Python 3.12，CI 使用 Node.js 24，pnpm 版本见根目录 `package.json` 的 `packageManager` 字段。
 
 ```sh
 uv sync --locked
 pnpm install --frozen-lockfile --ignore-scripts
 pnpm run build
-cargo test --locked --manifest-path runtime/Cargo.toml
 uv run --locked pytest -q
 pnpm run test
 pnpm run examples
@@ -35,7 +34,7 @@ pnpm run examples
 
 命令测试共用 `contracts/command.json`。每一行依次给出 Bash 命令、退出码、标准输出和标准错误。运行 `uv run --locked pytest -q python/tests/test_command.py` 和 `pnpm run build && node --test typescript/test/command.test.mjs` 可单独比对两端解析和校验行为。
 
-共享 Runner 的 Rust 入口在 `runtime/src/main.rs`。两个 SDK 都调用 Cargo 编译它。只改 Rust 源码时，先运行 `pnpm run build` 更新两端本地二进制。仅开发 Python 时也可以运行 `cargo build --release --locked --manifest-path runtime/Cargo.toml`。Python wheel 带本机二进制，sdist 包含 Rust 源码，Node 包按系统与 CPU 架构查找二进制。两个 SDK 共享 `contracts` 下的身份样本、配置和测试协议。
+Python 修改直接通过 uv 运行。TypeScript 修改先执行 `pnpm run build` 更新编译产物。两端分别实现进程隔离、文件投影和回调，需要各自运行相关测试。
 
 ## 单独启动示例
 
@@ -90,12 +89,12 @@ TypeScript 示例首次安装依赖后，后续可直接运行 `pnpm start`。�
 |---|---|---|
 | macOS | 运行原生命令、WebDAV 只读挂载、拒绝读取、版本冲突和超时 | 开启 macFUSE 5 |
 | Linux | Linux 上运行 Bubblewrap 同步模式 | 开启 FUSE |
-| WSL2 | 校验启动参数、双向回调和平台限制 | Windows 上配置 WSL2 和 Linux Runner |
+| WSL2 | 校验启动参数、双向回调和平台限制 | Windows 上配置 WSL2 和对应解释器 |
 | ProjFS | 校验卷选择、只读回调、名称及分块范围 | Windows 启用 Client-ProjFS 并配置解释器 |
 | WinFsp | 校验配置、路径、协议和拒绝宿主命令 | Windows 上安装 WinFsp 并配置解释器 |
 | Docker | 默认跳过 | 本地守护程序与预装镜像 |
 | E2B / Cube | 官方 SDK 连接本地 REST 和 Connect RPC 服务，检查身份、授权头、回调和释放。独立测试验证实例池 | 真实模板与凭据 |
-| MicroVM | 本地替代 SSH 传输，在 Linux 上执行本机 Rust Runner | 已配置的 SSH 主机别名 |
+| MicroVM | 本地替代 SSH 传输，在 Linux 上执行本机执行模块 | 已配置的 SSH 主机别名 |
 | AgentENV | 本地模拟 CLI 在 Linux 上执行上传、解释器调用与清理 | 已认证的 aenv CLI 与模板 |
 | Custom | 注入应用端后端、取消执行、观测与关闭 | 应用自行加入契约测试 |
 
@@ -159,17 +158,18 @@ pnpm --dir examples/probe-ts start ../../contracts/projfs.toml
 | `test_llms.py` | macOS 或 Linux | 从 [AI 纯文本指南](/llms.txt) 提取两个最小程序和两个宿主命令示例，分别执行并核对输出 |
 | `test_portable_vfs.py` | macOS 或 Linux | 两端互读工作区 ZIP、校验 SQLite 文件版本，并通过 OpenDAL 访问本地模拟的 S3 条件读写接口 |
 | `test_cloud.py` | macOS 或 Linux | 两端通过官方客户端连接本地服务，覆盖预装、分块上传、缺依赖回收和 Cube 认证、超时与取消 |
-| `test_guests.py` | 安装 Bubblewrap 的 Linux | SSH 和 AgentENV 替身执行真实 Linux Runner，覆盖预装、版本不匹配、上传校验和缓存重建 |
+| `test_execution_modules.py` | macOS 或安装 Bubblewrap 的 Linux | 独立复制单个执行模块，检查隔离启动、非法请求拒绝和符号链接回写保护 |
+| `test_guests.py` | 安装 Bubblewrap 的 Linux | SSH 和 AgentENV 替身执行真实 Linux 执行模块，覆盖缓存命中、缺失、上传校验和缓存重建 |
 
 两个 SDK 的单元测试共用 `contracts/identity.json`，检查 E2B 和 Cube 在会话编号变化时仍可复用相同身份的空闲实例，并确保不同隔离键和版本各自分配实例。
 
 云端协议测试使用官方 E2B 客户端和只监听本机的测试服务。控制面处理创建、续期和删除请求。来宾端模拟进程 RPC，将一条命令回调拆成两段输出，再检查 SDK 是否回传宿主执行结果。测试会检查创建实例时已禁用互联网出站，Cube 还必须关闭公开入站。控制密钥只允许出现在控制面。Cube 请求必须同时携带实例路由信息、来宾认证和流量令牌。实例分配成功却没有收到流量令牌时，测试要求 SDK 跳过执行并释放实例。
 
-Linux 来宾测试替换 SSH 和 AgentENV 的传输命令。测试将本机编译的 Runner 加入来宾 PATH，再由它启动 Bubblewrap，执行 Bash、Python 或 TypeScript。测试验证工作区写回、新会话隔离和上传临时文件清理。AgentENV 测试让首次就绪检查返回失败，随后检查上传与执行次数。单元测试另行覆盖等候就绪期间的取消和实例删除。这组模拟测试无法验证远程登录、服务配额和 VM 调度。
+Linux 来宾测试替换 SSH 和 AgentENV 的传输命令。两端用各自的模块启动 Bubblewrap，验证工作区写回、新会话隔离、摘要检查和上传临时文件清理。
 
 ## 目录遍历与实时卷限额
 
-`uv run --locked pytest -q python/tests/test_volume_metadata.py python/tests/test_resources.py` 和 `node --test typescript/test/volume-metadata.test.mjs typescript/test/resources.test.mjs` 覆盖配置传递、目录分页、缓存淘汰、条件读取和多个会话的共享限制。先执行 `pnpm run build` 更新本地 Runner 和 Node SDK。
+`uv run --locked pytest -q python/tests/test_volume_metadata.py python/tests/test_resources.py` 和 `node --test typescript/test/volume-metadata.test.mjs typescript/test/resources.test.mjs` 覆盖配置传递、目录分页、缓存淘汰、条件读取和多个会话的共享限制。先执行 `pnpm run build` 更新本地执行模块和 Node SDK。
 
 在已配置 FUSE 的 macOS 或 Linux 上执行 `BEST_TEST_FUSE=1 uv run --locked pytest -q python/tests/test_volume_metadata.py -k real_glob`。真实挂载测试使用每页 2 项的配置，逐项核对 `ls -d */*/` 和 `find . -maxdepth 2` 的结果。每条命令应只向提供方列举根目录和 3 个子目录。操作系统回调次数可能不同。
 
@@ -213,18 +213,18 @@ uv run --locked --with 'websockets>=15' python -m pytest -q integration/test_rel
 
 ### 本版验证范围
 
-| 环境 | 已核对内容 |
+Python 和 TypeScript 现在分别提供执行模块。下表区分本次迁移的实测范围与还需要在目标环境完成的验证。
+
+| 环境 | 已核对内容和待验证项 |
 |---|---|
-| macOS | 两端 SDK、WebDAV、跨语言历史快照、独立管理器和回环 WebSocket 传输 |
-| Linux | 非 root 宿主的 Bubblewrap、FUSE、资源限制和取消后后台进程清理 |
-| Cube | 临时 Linux VM 上的 FUSE、降权、同实例并发、命令文件交接、Python 与 Node 跨进程调用、闲置释放和重启对账 |
-| E2B 公有云 | 使用官方 SDK 连接本机协议服务。未向公有云申请实例 |
-| Windows | [Windows CI](https://github.com/bestlyg/best-sandbox/actions/runs/49603051790) 已实测 AppContainer 与 ProjFS，包括 HTTP 只读卷、Node 文件入口和执行后清理。WinFsp 和 WSL2 的真实挂载仍需单独验证 |
-| Docker、MicroVM、AgentENV | 需要在目标环境复测镜像、虚拟机和服务生命周期 |
+| macOS | 两端 SDK、Seatbelt、WebDAV、macFUSE、增量工作区、命令回调、跨语言集成和安装包独立运行 |
+| Docker | macOS 宿主使用本地已有镜像验证绑定目录、容器复用、超时、取消与回收。其他宿主需复测 |
+| Linux | 需要在允许用户命名空间的宿主复测 Bubblewrap、FUSE、进程树清理和资源限制 |
+| Cube、E2B | 使用本地协议服务核对远端交互。真实实例的自动部署、执行、缓存与回收需重新验收 |
+| Windows | 本地覆盖配置与模拟传输。两端的 AppContainer、ProjFS、WinFsp 及 WSL2 需要在 Windows 上[实测](#windows-validation) |
+| MicroVM、SSH、AgentENV | 需要在目标环境复测依赖、文件传输与实例生命周期 |
 
-Cube 文件链路测试使用合成输入。将一个带有 9 MiB 随机附件的工作簿、一页 PDF、20 MiB 二进制文件和 300 个未选条目映射到同一 HTTP 卷。用 openpyxl 只读打开工作簿，pypdfium2 读取 PDF，再随机读取二进制文件的两个区间。一次测试用时 4.18 秒，源站 5 次 GET 合计 792,714 字节，其中工作簿 267,081 字节，未选条目无正文请求。额外使用 LibreOffice 将文本转成 PDF 并校验页数。计时包含来宾执行和回调，实际下载量取决于文件布局、读取方式和预读策略。
-
-当时的真实测试实例临时安装了匹配的 Runner、Bubblewrap 和 libfuse 2。验证[自动部署](./concepts/protocol#guest-setup)时，选用已提供系统依赖但未安装 Runner 的实例，确认首次上传、第二次复用缓存和最终回收。企业身份、业务资源授权和生产代理路由由应用单独验收。
+复测 Cube 时，准备已安装系统依赖但尚无执行模块的实例，核对[首次上传、缓存复用](./concepts/protocol#guest-setup)和回收。将工作簿、PDF、20 MiB 二进制文件和 300 个未选条目映射到同一 HTTP 卷。只读打开工作簿和 PDF，再随机读取二进制文件的两个区间。记录源站请求次数与下载量，确认未选文件不产生正文请求。企业身份、业务授权和生产代理路由由应用单独验收。
 
 ## 构建文档与发行包
 
@@ -244,10 +244,10 @@ Cube 文件链路测试使用合成输入。将一个带有 9 MiB 随机附件�
 
 ## 大摘要与文件交付
 
-用 `uv run --locked pytest -q python/tests/test_script_io.py` 和 `node --test typescript/test/script-io.test.mjs` 复测。先校验 84,292 字节摘要和 83,215 字节文件，再同时交付各 1,000,000 字节的标准输出与标准错误和 8 MiB 文件。同一条 Shell 必须能立即核对文件大小，两路文本中任一路超出预算 1 字节都必须保留原文件。两个 SDK 已在 macOS、Linux 和临时 Cube 实例上验证该场景。
+用 `uv run --locked pytest -q python/tests/test_script_io.py` 和 `node --test typescript/test/script-io.test.mjs` 复测。先校验 84,292 字节摘要和 83,215 字节文件，再同时交付各 1,000,000 字节的标准输出与标准错误和 8 MiB 文件。同一条 Shell 必须能立即核对文件大小，两路文本中任一路超出预算 1 字节都必须保留原文件。在目标后端上分别运行两端用例。
 
 ## 隔离与就绪回归
 
 执行 `uv run --locked pytest -q integration/test_cloud.py`，两个 SDK 均覆盖数据面先后返回 502、503、204，拒绝认证、缺少流量令牌、取消和等待超时。失败路径检查没有启动业务命令且已删除本次实例。
 
-执行 `uv run --locked pytest -q python/tests/test_linux_isolation.py python/tests/test_incremental.py`，验证强制隔离和增量传输的独立时限。在非特权 Linux 宿主及由 root 启动 Runner 的临时 Cube 实例上，验证脚本身份、只读资源、私有临时目录、资源配额、命令回调和通信限制。一次 Cube 复测中，64 MiB 新增文件耗时约 47 秒，实际脚本时限为 1 秒，统计文件大小的命令成功。该数值取决于网络与实例负载。
+执行 `uv run --locked pytest -q python/tests/test_linux_isolation.py python/tests/test_incremental.py`，验证强制隔离和增量传输的独立时限。在非特权 Linux 宿主及由 root 启动执行模块的临时 Cube 实例上，验证脚本身份、只读资源、私有临时目录、资源配额、命令回调和通信限制。将脚本时限设为 1 秒并传输 64 MiB 新增文件，即使传输超过 1 秒，统计文件大小的脚本仍应获得完整的执行时限。

@@ -266,9 +266,13 @@ async def test_cloud_protocol(cube):
             if "best-sandbox-prepare probe " in source:
                 from unittest.mock import AsyncMock
 
-                await kw["on_stdout"]("preinstalled")
+                await kw["on_stdout"]("cached")
                 return AsyncMock()
-            assert kw["stdin"] and source == "best-sandbox-runner"
+            assert (
+                kw["stdin"]
+                and source.startswith('python3 -IB "$HOME/.best-sandbox-exec/')
+                and source.endswith('.py"')
+            )
             self.receive = kw["on_stdout"]
             return self
 
@@ -381,7 +385,7 @@ async def test_concurrent_pool_release():
             from unittest.mock import AsyncMock
 
             assert "best-sandbox-prepare probe " in command
-            await kw["on_stdout"]("preinstalled")
+            await kw["on_stdout"]("cached")
             return AsyncMock()
 
         async def set_timeout(self, _):
@@ -435,13 +439,13 @@ async def test_explicit_runtime_dependency(tmp_path):
     assert dependency.read_text() == "visible"
 
 
-async def test_runner_error_collects_split_diagnostics():
+async def test_worker_error_collects_split_diagnostics():
     from best_sandbox.backends import _process
 
     script = (
         "import os, time; os.write(2, b'Error: '); time.sleep(0.05); "
-        "os.write(2, b'runner unavailable' + b'!' * 20000); raise SystemExit(1)"
+        "os.write(2, b'worker unavailable' + b'!' * 20000); raise SystemExit(1)"
     )
-    with pytest.raises(RuntimeError, match="Error: runner unavailable") as exc:
+    with pytest.raises(RuntimeError, match="Error: worker unavailable") as exc:
         await _process([sys.executable, "-c", script], {}, None)
     assert len(str(exc.value)) <= len("Runtime failed: ") + 300

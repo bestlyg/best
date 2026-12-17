@@ -32,7 +32,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 ### 工作区与临时目录
 
-SDK 将工作区固定在 `/workspace`，Runner 负责创建和清理临时目录。需要 `/project` 或 `/assets` 时，使用 [mounts](./toml/mounts) 挂载卷。脚本可以设置 `cwd` 切换起始目录。[查看两个 SDK 的示例](./concepts/workspace#paths)。
+SDK 将工作区固定在 `/workspace`，执行模块负责创建和清理临时目录。需要 `/project` 或 `/assets` 时，使用 [mounts](./toml/mounts) 挂载卷。脚本可以设置 `cwd` 切换起始目录。[查看两个 SDK 的示例](./concepts/workspace#paths)。
 
 ### Windows 后端选择
 

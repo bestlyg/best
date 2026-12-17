@@ -46,7 +46,7 @@
           "minimum": 1,
           "maximum": 3600,
           "default": 60,
-          "description": "宿主检查活动会话的最大间隔秒数。已知截止时间更近时提前检查。此值不控制云实例池或 Runner 磁盘扫描。"
+          "description": "宿主检查活动会话的最大间隔秒数。已知截止时间更近时提前检查。此值不控制云实例池或执行模块的磁盘扫描。"
         }
       }
     },
@@ -135,12 +135,12 @@
           "default": 16777216,
           "description": "单次执行所有实时卷共享的目录、版本和文件块缓存预算，单位为字节。"
         },
-        "runner_cache_bytes": {
+        "mount_cache_bytes": {
           "type": "integer",
           "minimum": 1,
           "maximum": 268435456,
           "default": 8388608,
-          "description": "单次 Runner 的 FUSE 目录缓存总预算，单位为字节。各挂载平分，只读挂载生效。"
+          "description": "每次执行的 FUSE 和 WinFsp 目录缓存总预算，单位为字节。各实时文件系统挂载平分预算，仅只读挂载使用缓存。"
         },
         "cache_ttl_ms": {
           "type": "integer",
@@ -168,7 +168,7 @@
           "minimum": 1,
           "maximum": 1048576,
           "default": 262144,
-          "description": "文件范围读取和 Runner 实时卷分块的最大字节数。实际按在途预算缩小。"
+          "description": "文件范围读取和实时卷分块的最大字节数。实际按在途预算缩小。"
         },
         "volume_fallback_bytes": {
           "type": "integer",
@@ -182,7 +182,7 @@
           "minimum": 1,
           "maximum": 4096,
           "default": 256,
-          "description": "Runner 单次请求返回的最大目录条目数。末页之后结束枚举。"
+          "description": "每次目录请求最多返回的条目数。末页之后结束枚举。"
         },
         "volume_operations": {
           "type": "integer",

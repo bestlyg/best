@@ -35,10 +35,10 @@ function contracts(entries, py) {
     "default_permissions?": str,
   });
   if (!py) {
-    fields("RunnerFrame", "mounts.[key].", {
+    fields("BackendFrame", "mounts.[key].", {
       mode: '"sync" | "bind" | "fuse" | "webdav" | "projfs"',
       writable: "boolean",
-      "files?": "RunnerFileTree",
+      "files?": "BackendFileTree",
       "source?": "string",
     });
   }
@@ -81,9 +81,12 @@ function contracts(entries, py) {
       { name: str, message: str, "stack?": str, "cause?": "unknown" },
       "属性",
     );
-    entries.RunnerFrame.members.entry.condition = "按文件执行时必填";
-    fields("RunnerDispatch", "frame.", {
-      op: '"command" | "volume"',
+    entries.BackendFrame.members.entry.condition = "按文件执行时必填";
+    fields("BackendDispatch", "frame.", {
+      op: '"command" | "commandChunk" | "volume" | "workspace" | "phase"',
+      "stage?": '"execute" | "collect"',
+      "details?": "boolean",
+      "file?": str,
       "name?": str,
       "args?": "string[]",
       "path?": str,
@@ -129,7 +132,7 @@ function resolveMembers(entries, py) {
     if (!py) {
       if (["SandboxOptions", "SandboxSpawnOptions"].includes(symbol))
         include("SharedSandboxOptions");
-      if (["SandboxResult", "RunnerReply"].includes(symbol))
+      if (["SandboxResult", "BackendReply"].includes(symbol))
         include("CommandResult", (name) => name !== "file");
       if (symbol === "CubeBackendOptions") include("CloudBackendOptions");
       if (symbol === "SandboxConfig") {

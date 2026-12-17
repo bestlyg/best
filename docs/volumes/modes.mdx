@@ -15,7 +15,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 | [DirectoryVolume](./directory) | 默认同步。本地 Linux 和 Docker 可在卷上指定 [bind](./bind) 直接访问源目录 |
 | 其余卷，例如挂到 `/assets` 的 [HttpVolume](./http) | 按后端、挂载模式和卷能力选择同步或按需访问 |
 
-宿主直接调用 `s.vfs.read_file("/assets/today.csv")` 或 `s.vfs.readFile("/assets/today.csv")` 时，由 VFS 访问卷。此时无需启动 Runner，单次宿主读取成功也不能证明脚本已经按需挂载。
+宿主直接调用 `s.vfs.read_file("/assets/today.csv")` 或 `s.vfs.readFile("/assets/today.csv")` 时，由 VFS 访问卷。此时无需启动执行模块，单次宿主读取成功也不能证明脚本已经按需挂载。
 
 先看脚本要访问的路径，再看卷类型。以下判断假设该路径允许读取，后端也已支持所选模式。
 

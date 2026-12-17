@@ -2,7 +2,7 @@
 
 在原有 `bash(command)` 的执行函数中转发 Pi 的调用 ID 和取消信号，核对工作区和返回内容。
 
-使用 uv、Python 3.11 以上版本和 Rust 1.83 以上工具链。在此目录执行下列命令，uv 会根据 `pyproject.toml` 和仓库锁文件安装本地 SDK 与示例依赖。
+使用 uv、Python 3.11 以上版本。在此目录执行下列命令，uv 会根据 `pyproject.toml` 和仓库锁文件安装本地 SDK 与示例依赖。
 
 ```sh
 uv run --locked python main.py

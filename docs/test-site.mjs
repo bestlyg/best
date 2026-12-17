@@ -449,13 +449,13 @@ try {
         await button("自有服务").click();
         assert.match(
           await home.locator(".bh-detail").innerText(),
-          /GitVolume[\s\S]*无需 Runner/,
+          /GitVolume[\s\S]*自有服务/,
         );
         await button("S3").click();
         await button("Docker").click();
         assert.match(
           await home.locator(".bh-detail").innerText(),
-          /OpenDALVolume[\s\S]*Rust Runner/,
+          /OpenDALVolume[\s\S]*容器执行/,
         );
         assert.equal(
           await home.locator(".bh-path code").textContent(),
@@ -833,7 +833,7 @@ try {
       "typescript/sandboxresult#sandboxresult-exitcode",
       "typescript/sandboxoptions#sandboxoptions-env",
       "typescript/sandboxsession#sandboxsession-call-k",
-      "typescript/runnerframe#runnerframe-kind",
+      "typescript/backendframe#backendframe-kind",
       "typescript/volumeoptions#volumeoptions-capabilities",
       "typescript/volumecapability#volumecapability-listdir",
       "typescript/volumecommitoptions#volumecommitoptions-version",

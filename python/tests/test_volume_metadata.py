@@ -46,7 +46,7 @@ async def execute(box):
 async def test_config_roundtrip(tmp_path):
     config = tmp_path / "sandbox.toml"
     config.write_text(
-        "[limits]\ndirectory_page_entries=3\nio_chunk_bytes=1024\nrunner_cache_bytes=777\n"
+        "[limits]\ndirectory_page_entries=3\nio_chunk_bytes=1024\nmount_cache_bytes=777\n"
     )
     cfg = b.SandboxConfig.from_file(config)
     with pytest.raises(ValueError, match="already configured"):
@@ -56,7 +56,7 @@ async def test_config_roundtrip(tmp_path):
         assert session.scope.limits._frame() == {
             "directoryPageEntries": 3,
             "ioChunkBytes": 1024,
-            "runnerCacheBytes": 777,
+            "mountCacheBytes": 777,
         }
     await box.close()
     for value in [0, 129, True]:
@@ -294,6 +294,21 @@ async def test_real_glob_and_find():
                 r = await s.bash("cd assets && " + cmd, timeout=15)
                 assert r.exit_code == 0 and set(r.stdout.splitlines()) == expected
                 assert vol.scans == 4
+    finally:
+        await box.close()
+
+
+@pytest.mark.skipif(not os.getenv("BEST_TEST_FUSE"), reason="requires live FUSE")
+async def test_live_read_respects_smaller_inflight_budget():
+    box = b.Sandbox.create(
+        backend=b.local_backend(volume_mode="fuse"),
+        mounts={"/assets": b.MemoryVolume({"x": "z" * 65537})},
+        limits=b.ResourceLimits(io_chunk_bytes=65536, io_inflight_bytes=4096),
+    )
+    try:
+        async with box.spawn() as session:
+            result = await session.bash("wc -c < assets/x")
+            assert result.exit_code == 0 and result.stdout.strip() == "65537", result
     finally:
         await box.close()
 

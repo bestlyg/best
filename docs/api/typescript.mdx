@@ -94,12 +94,12 @@ import ApiLookup from "../../theme/ApiLookup"
 
 ### 运行协议
 
-[Runner 协议](../concepts/protocol) 定义后端与宿主之间的请求、响应和回调。
+[后端执行协议](../concepts/protocol)定义后端与宿主之间的请求、响应和回调。
 
-- [RunnerFileTree](./typescript/runnerfiletree) 表示卷内目录和文件内容
-- [RunnerFrame](./typescript/runnerframe) 组装脚本执行请求
-- [RunnerReply](./typescript/runnerreply) 返回执行结果与变更的文件
-- [RunnerDispatch](./typescript/runnerdispatch) 处理宿主命令和卷回调
+- [BackendFileTree](./typescript/backendfiletree) 表示卷内目录和文件内容
+- [BackendFrame](./typescript/backendframe) 组装脚本执行请求
+- [BackendReply](./typescript/backendreply) 返回执行结果与变更的文件
+- [BackendDispatch](./typescript/backenddispatch) 处理宿主命令和卷回调
 - [BackendExecution](./typescript/backendexecution) 运行任务并释放执行句柄
 
 ### 执行后端
@@ -111,7 +111,7 @@ import ApiLookup from "../../theme/ApiLookup"
 - [LocalBackendOptions](./typescript/localbackendoptions) 设置本机卷模式与解释器
 - [MacOSSandboxBackend](./typescript/macossandboxbackend) 用 Seatbelt 隔离进程
 - [LinuxSandboxBackend](./typescript/linuxsandboxbackend) 用 Bubblewrap 隔离进程
-- [WSLBackend](./typescript/wslbackend) 在 WSL2 内运行 Linux Runner
+- [WSLBackend](./typescript/wslbackend) 在 WSL2 内运行 Linux 执行模块
 - [ProjFSBackend](./typescript/projfsbackend) 在 Windows AppContainer 中按需读取只读服务卷
 - [WinFspBackend](./typescript/winfspbackend) 用 AppContainer 和 WinFsp 运行 Windows 程序
 - [DockerSandboxBackend](./typescript/dockersandboxbackend) 在预装镜像中运行脚本

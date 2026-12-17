@@ -41,7 +41,7 @@ export interface ExecutionEndEvent {
   readonly elapsedMs: number;
 }
 
-/** Raw incremental file bytes transferred for one completed Runner request. */
+/** Raw incremental file bytes transferred for one completed worker request. */
 export interface WorkspaceTransferEvent {
   readonly op: "workspace.transfer";
   readonly sandboxId: string;

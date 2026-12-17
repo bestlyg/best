@@ -42,7 +42,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
   ]}
 />
 
-图中省略了负责转发的 Runner。输入校验失败时，SDK 直接向脚本返回错误。输出校验失败时，处理器已经运行，调用外部服务产生的变更可能已经生效。
+图中省略了负责转发的执行模块。输入校验失败时，SDK 直接向脚本返回错误。输出校验失败时，处理器已经运行，调用外部服务产生的变更可能已经生效。
 
 在仓库中按[示例启动说明](../testing#单独启动示例)准备依赖。在 `examples/typed-command-py` 运行 `uv run --locked python main.py`，或在 `examples/typed-command-ts` 运行 `pnpm start`。在已有的 SDK 项目中直接导入校验库时，使用 `uv add 'pydantic>=2.11,<3'` 或 `pnpm add zod@^4` 声明应用依赖。
 
@@ -85,7 +85,7 @@ Python 使用标准库 [argparse](https://docs.python.org/3/library/argparse.htm
 - 负数和以短横线开头的文本用等号形式，如 `--offset=-3`。数字采用 JSON 数字格式。字段包含多种可选类型时，建议明确使用字符串并在模型中定义转换。
 - 未声明的位置参数、独立的 `--`、未知选项、缩写、缺少选项值和重复的单值选项都会失败。`--gift --no-gift` 也属于重复。仅数组允许重复，按出现顺序收集。
 - 无参命令使用空的 `BaseModel` 子类或 `z.strictObject({})`。脚本直接调用命令名即可。
-- Runner 的[内部协议](../concepts/protocol#宿主回调)最多传递 256 个参数，每个长度上限为 8192。选项名和值分开写时各占一项。
+- 执行模块的[内部协议](../concepts/protocol#宿主回调)最多传递 256 个参数，每个长度上限为 8192。选项名和值分开写时各占一项。
 
 ## 处理结果和错误
 
@@ -178,7 +178,7 @@ const box = Sandbox.create({ limits, commands: [scout] })
 
 </Tabs>
 
-校验失败时命令返回 1，保留原文件。校验通过后，Runner 还会对整条脚本实际输出的字节数计量。脚本里的其他指令也会消耗这份预算。输出多份摘要时可用重定向或管道，只把需要的文本打印给调用方。单次脚本的 `max_output_bytes` / `maxOutputBytes` 只控制脚本输出，宿主回调读取 `scope.limits` 中的沙箱配置。
+校验失败时命令返回 1，保留原文件。校验通过后，执行模块还会对整条脚本实际输出的字节数计量。脚本里的其他指令也会消耗这份预算。输出多份摘要时可用重定向或管道，只把需要的文本打印给调用方。单次脚本的 `max_output_bytes` / `maxOutputBytes` 只控制脚本输出，宿主回调读取 `scope.limits` 中的沙箱配置。
 
 #### 完整示例
 

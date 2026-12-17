@@ -7,11 +7,11 @@ pageClass: api-reference api-detail
 
 [TypeScript API](../typescript) · [执行后端](../typescript#执行后端) · [Python 的 `WSLBackend`](../python/wslbackend)
 
-在 Windows 宿主上通过 [WSL2](../../backend/wsl) 执行脚本。需要在发行版中安装 Linux Runner 和 Bubblewrap。支持宿主命令，默认使用 FUSE。
+在 Windows 宿主上通过 [WSL2](../../backend/wsl) 执行脚本。需要在发行版中安装 Linux 执行模块 和 Bubblewrap。支持宿主命令，默认使用 FUSE。
 
 <!-- api:WSLBackend -->
 
-类 · `import { WSLBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L236)
+类 · `import { WSLBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L226)
 
 ## 成员与类型
 
@@ -25,7 +25,7 @@ pageClass: api-reference api-detail
 
 | [`WSLBackend`](#wslbackend) · `constructor` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="wslbackend-constructor" data-path="constructor" href="#wslbackend-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./wslbackend">WSLBackend</a></code><br><small>构造</small> | 通过 wsl.exe 在 WSL2 内启动 Linux Runner，支持宿主命令和实时卷。 |
+| <a class="api-member" id="wslbackend-constructor" data-path="constructor" href="#wslbackend-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./wslbackend">WSLBackend</a></code><br><small>构造</small> | 通过 wsl.exe 在 WSL2 内启动 Linux 执行模块，支持宿主命令和实时卷。 |
 | <a class="api-member" id="wslbackend-constructor-opts" data-path="constructor.opts" href="#wslbackend-constructor-opts"><code>opts</code></a><br><code class="api-type">{ distribution?: string; volumeMode?: "sync" &#124; "fuse"; }</code><br><small>参数 · 可选 · 默认 `{}`</small> | WSL2 发行版和卷模式。默认选择系统默认发行版，服务卷使用 fuse。 |
 | <a class="api-member" id="wslbackend-constructor-opts-distribution" data-path="constructor.opts.distribution" href="#wslbackend-constructor-opts-distribution"><code>opts.<wbr>distribution</code></a><br><code class="api-type">string</code><br><small>字段 · 可选</small> | WSL2 发行版的注册名，省略时使用系统默认发行版。名称作为单独的参数传给 wsl.exe。 |
 | <a class="api-member" id="wslbackend-constructor-opts-volumemode" data-path="constructor.opts.volumeMode" href="#wslbackend-constructor-opts-volumemode"><code>opts.<wbr>volumeMode</code></a><br><code class="api-type">"sync" &#124; "fuse"</code><br><small>字段 · 可选</small> | sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，私有工作区仍会暂存。 |
@@ -40,7 +40,7 @@ pageClass: api-reference api-detail
 ## 定义与源码注释
 
 ```ts
-/** Run the Linux worker in a WSL2 distribution via wsl.exe, without a shell. */
+/** Run the SDK execution module inside WSL2 via wsl.exe and wslpath. */
 export declare class WSLBackend implements SandboxBackend {
   readonly name = "wsl";
   readonly volumeMode: "sync" | "fuse";

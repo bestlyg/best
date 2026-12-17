@@ -7,7 +7,7 @@ from pathlib import Path
 
 import best_sandbox as b
 import pytest
-from best_sandbox.backends import _runner
+from best_sandbox.backends import _WORKER
 from pydantic import BaseModel, RootModel
 
 Text = RootModel[str]
@@ -86,7 +86,7 @@ async def test_runtime_selection_and_protocol(tmp_path, monkeypatch):
     def failure(protocol, kind, **options):
         frame = dict(cfg, protocol=protocol, kind=kind, **options)
         r = subprocess.run(
-            [_runner()],
+            _WORKER,
             check=False,
             text=True,
             input=json.dumps(frame) + "\n",

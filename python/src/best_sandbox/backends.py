@@ -20,23 +20,7 @@ from ._guest import prepare as _prepare_guest
 from ._limit_values import _DEFAULT_LIMITS
 from .volumes import _NoRedirect
 
-_GUEST = "best-sandbox-runner"
-
-
-def _runner():
-    name = _GUEST + (".exe" if sys.platform == "win32" else "")
-    package = Path(__file__).resolve().parent
-    binary = package / "_runtime" / name
-    if binary.is_file():
-        return binary
-    # Hatch builds the same Rust target when installing this workspace editable.
-    crate = package.parent.parent.parent / "runtime"
-    local = crate / "target/release" / name
-    if (crate / "Cargo.toml").is_file() and local.is_file():
-        return local
-    raise RuntimeError(
-        "Missing native best-sandbox-runner. Install the matching wheel or build runtime/Cargo.toml."
-    )
+_WORKER = [sys.executable, "-I", "-B", str(Path(__file__).with_name("_execution.py"))]
 
 
 def _wire(obj):
@@ -52,7 +36,7 @@ async def _reply(dispatch, frame):
     return b'{"error":true}\n'
 
 
-class _RunnerPipe:
+class _ExecutionPipe:
     """One serialized pipe per handle. A broken exchange is never retried."""
 
     def __init__(self, argv, *, persistent=False, stop_on_eof=False):
@@ -102,11 +86,13 @@ class _RunnerPipe:
         if proc is None:
             return
         if proc.returncode is None:
-            if not self.stop_on_eof:
+            if sys.platform != "win32" and (
+                not self.stop_on_eof or (self.persistent and not check)
+            ):
                 with contextlib.suppress(ProcessLookupError):
                     proc.terminate()
             # SIGTERM sets the stop flag but cannot wake a blocking callback
-            # read. Send EOF before waiting so the Runner can drop its view.
+            # read. Send EOF before waiting so the worker can drop its view.
             proc.stdin.close()
             try:
                 await asyncio.wait_for(proc.wait(), 4)
@@ -121,7 +107,7 @@ class _RunnerPipe:
 
 
 async def _process(argv, config, dispatch, *, stop_on_eof=False):
-    return await _RunnerPipe(argv, stop_on_eof=stop_on_eof).run(config, dispatch)
+    return await _ExecutionPipe(argv, stop_on_eof=stop_on_eof).run(config, dispatch)
 
 
 class SandboxBackend:
@@ -196,10 +182,10 @@ class _Local(SandboxBackend):
 
 
 def _local_pipe(cfg):
-    args = [str(_runner())]
+    args = list(_WORKER)
     if any(m["mode"] == "bind" for m in cfg["mounts"].values()):
         args.append("--local-bind")
-    return _RunnerPipe(args)
+    return _ExecutionPipe(args)
 
 
 class MacOSSandboxBackend(_Local):
@@ -235,7 +221,7 @@ class LinuxSandboxBackend(_Local):
 
 
 class WSLBackend(SandboxBackend):
-    """Run the Linux worker in a WSL2 distribution via wsl.exe, without a shell."""
+    """Run the SDK execution module inside WSL2 via wsl.exe and wslpath."""
 
     name = "wsl"
 
@@ -258,7 +244,16 @@ class WSLBackend(SandboxBackend):
         if self.distribution:
             argv.extend(["--distribution", self.distribution])
         argv.extend(
-            ["--cd", "/", "--exec", "/usr/local/bin/best-sandbox-runner", "--wsl2"]
+            [
+                "--cd",
+                "/",
+                "--exec",
+                "/bin/sh",
+                "-c",
+                'grep -qi microsoft-standard /proc/sys/kernel/osrelease || exit 1; exec python3 -IB "$(wslpath -u "$1")"',
+                "sdk",
+                _WORKER[-1],
+            ]
         )
 
         async def run(cfg, dispatch):
@@ -284,7 +279,7 @@ def _windows_execution(backend, scope):
 
     async def run(cfg, dispatch):
         return await _process(
-            [str(_runner())],
+            list(_WORKER),
             {**cfg, "backend": backend.name, "python": backend.python},
             dispatch,
             stop_on_eof=True,
@@ -341,7 +336,7 @@ class DockerSandboxBackend(SandboxBackend):
 
     async def open(self, scope):
         pipe = (
-            _RunnerPipe([str(_runner()), "--docker-session"], persistent=True)
+            _ExecutionPipe([*_WORKER, "--docker-session"], persistent=True)
             if self.lifecycle == "session"
             else None
         )
@@ -417,14 +412,14 @@ class MicroVMBackend(SandboxBackend):
                     proc.kill()
                     await proc.wait()
             if proc.returncode or len(out) > 1024:
-                raise RuntimeError("SSH guest Runner preparation failed")
+                raise RuntimeError("SSH guest module preparation failed")
             return out.decode("ascii")
 
-        runner = await _prepare_guest(exchange)
+        worker = await _prepare_guest(exchange)
 
         async def run(cfg, dispatch):
             return await _process(
-                [*self._args, self.host, runner],
+                [*self._args, self.host, worker],
                 {**cfg, "backend": "linux"},
                 dispatch,
             )
@@ -481,7 +476,7 @@ class AgentEnvBackend(SandboxBackend):
                 return await self._exec(*args, command)
             dest = temp + "/best-" + uuid.uuid4().hex
             with tempfile.TemporaryDirectory() as d:
-                source = Path(d) / "runner"
+                source = Path(d) / "worker"
                 source.write_bytes(payload.encode("ascii"))
                 await self._exec("upload", ident, str(source), dest)
             return await self._exec(
@@ -513,7 +508,7 @@ class AgentEnvBackend(SandboxBackend):
                 ".",
             }.intersection(temp.split("/")):
                 raise RuntimeError("Invalid AgentENV temporary directory")
-            runner = await _prepare_guest(exchange)
+            worker = await _prepare_guest(exchange)
         except BaseException:
             await self._exec("delete", ident)
             raise
@@ -530,7 +525,7 @@ class AgentEnvBackend(SandboxBackend):
                     "--",
                     "/bin/sh",
                     "-c",
-                    'trap "rm -f ' + dest + '" EXIT; ' + runner + " < " + dest,
+                    'trap "rm -f ' + dest + '" EXIT; ' + worker + " < " + dest,
                 )
                 return json.loads(result)["result"]
 
@@ -568,7 +563,7 @@ async def _cloud_prepare(vm):
         async def receive(chunk):
             nonlocal output
             if len(output) + len(chunk) > 1024:
-                raise RuntimeError("Invalid guest Runner preparation response")
+                raise RuntimeError("Invalid guest module preparation response")
             output += chunk
 
         proc = await vm.commands.run(
@@ -581,8 +576,8 @@ async def _cloud_prepare(vm):
             on_stdout=receive,
         )
         try:
-            for start in range(0, len(payload), 65536):
-                await proc.send_stdin(payload[start : start + 65536])
+            for start in range(0, len(payload), 32768):
+                await proc.send_stdin(payload[start : start + 32768])
             await proc.wait()
             return output
         except BaseException:
@@ -732,7 +727,7 @@ class E2BSandboxBackend(SandboxBackend):
             if pair:
                 # A reused VM may have only a few seconds left on its idle lease.
                 await vm.set_timeout(180)
-            runner = await _cloud_prepare(vm)
+            worker = await _cloud_prepare(vm)
         except BaseException:
             try:
                 await vm.kill()
@@ -777,7 +772,7 @@ class E2BSandboxBackend(SandboxBackend):
                 if owner is None:
                     await vm.set_timeout(int(budget) + 60)
                 proc = await vm.commands.run(
-                    runner,
+                    worker,
                     background=True,
                     stdin=True,
                     on_stdout=receive,

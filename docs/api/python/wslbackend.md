@@ -7,11 +7,11 @@ pageClass: api-reference api-detail
 
 [Python API](../python) · [执行后端](../python#执行后端) · [TypeScript 的 `WSLBackend`](../typescript/wslbackend)
 
-在 Windows 宿主上通过 [WSL2](../../backend/wsl) 执行脚本。需要在发行版中安装 Linux Runner 和 Bubblewrap。支持宿主命令，默认使用 FUSE。
+在 Windows 宿主上通过 [WSL2](../../backend/wsl) 执行脚本。需要在发行版中安装 Linux 执行模块 和 Bubblewrap。支持宿主命令，默认使用 FUSE。
 
 <!-- api:WSLBackend -->
 
-类 · `from best_sandbox import WSLBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L237)
+类 · `from best_sandbox import WSLBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L223)
 
 ## 成员与类型
 
@@ -29,7 +29,7 @@ pageClass: api-reference api-detail
 
 | [`WSLBackend`](#wslbackend) · `__init__` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="wslbackend-init" data-path="__init__" href="#wslbackend-init"><code>&#95;&#95;init&#95;&#95;()</code></a><br><code class="api-type"><a href="./wslbackend">WSLBackend</a></code><br><small>构造</small> | 通过 wsl.exe 在 WSL2 内启动 Linux Runner，支持宿主命令和实时卷。 |
+| <a class="api-member" id="wslbackend-init" data-path="__init__" href="#wslbackend-init"><code>&#95;&#95;init&#95;&#95;()</code></a><br><code class="api-type"><a href="./wslbackend">WSLBackend</a></code><br><small>构造</small> | 通过 wsl.exe 在 WSL2 内启动 Linux 执行模块，支持宿主命令和实时卷。 |
 | <a class="api-member" id="wslbackend-init-distribution" data-path="__init__.distribution" href="#wslbackend-init-distribution"><code>distribution</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | WSL2 发行版的注册名，省略时使用系统默认发行版。名称作为单独的参数传给 wsl.exe。 |
 | <a class="api-member" id="wslbackend-init-volume-mode" data-path="__init__.volume_mode" href="#wslbackend-init-volume-mode"><code>volume_mode</code></a><br><code class="api-type">Literal&#91;"sync", "fuse"&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `'fuse'` · 调用约定</small> | sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，私有工作区仍会暂存。 |
 
@@ -50,7 +50,7 @@ pageClass: api-reference api-detail
 
 ```python
 class WSLBackend(SandboxBackend):
-    """Run the Linux worker in a WSL2 distribution via wsl.exe, without a shell."""
+    """Run the SDK execution module inside WSL2 via wsl.exe and wslpath."""
     name = 'wsl'
 
     def __init__(self, *, distribution: str | None = None, volume_mode="fuse"): ...

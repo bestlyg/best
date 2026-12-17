@@ -138,7 +138,7 @@ const timeout = [
 ];
 const maxOutputBytes = [
   "int",
-  "标准输出与标准错误共用的字节上限。默认 1 MiB，最大 32 MiB，内置运行器超限时停止进程并返回退出码 1。",
+  "标准输出与标准错误共用的字节上限。默认 1 MiB，最大 32 MiB，内置执行模块超限时停止进程并返回退出码 1。",
 ];
 const callId = [
   "str | None",
@@ -718,7 +718,7 @@ const digest = {
 Object.assign(common, {
   VolumeMounts: {
     value:
-      "键是 /input 这样的单层逻辑绝对路径，值是 Volume 实例。SDK 复制路径绑定，继续使用原卷对象。只能在 spawn 时绑定 /workspace 工作区卷。/tmp 由 Runner 管理，不可挂载。",
+      "键是 /input 这样的单层逻辑绝对路径，值是 Volume 实例。SDK 复制路径绑定，继续使用原卷对象。只能在 spawn 时绑定 /workspace 工作区卷。/tmp 由执行模块管理，不可挂载。",
   },
   VirtualFileSystem: {
     ...session,
@@ -1092,7 +1092,7 @@ const localFactory = {
     "各平台可传 volume_mode，macOS 还可传 python，Windows 可传 distribution。",
   ],
   options:
-    "本机运行器设置。Windows 使用 WSL2，macOS 默认 webdav，Linux 默认 fuse。",
+    "本机执行模块设置。Windows 使用 WSL2，macOS 默认 webdav，Linux 默认 fuse。",
   ...group("options", { distribution, ...localOpt }),
   return: [
     "SandboxBackend",
@@ -1161,7 +1161,7 @@ const cube = {
 const open =
   "异步工厂。收到上下文和取消信号后返回实现 BackendExecution 的句柄。";
 Object.assign(common, {
-  RunnerFileTree: {
+  BackendFileTree: {
     value:
       "键是卷内相对 POSIX 路径。值为 Base64 字符串时表示文件，null 表示目录，空字符串表示零字节文件。",
   },
@@ -1212,7 +1212,7 @@ Object.assign(common, {
     ...limitFields,
     ...ctor("ResourceLimits", limitFields, "创建并检查不可变的资源限制。"),
   },
-  RunnerFrame: {
+  BackendFrame: {
     mounts: "每个挂载名对应一条记录，名称不带开头斜线。每次请求独立校验。",
     "mounts.[key]": "按 mode 选择同步文件、直挂目录或实时卷。",
     "mounts.[key].mode":
@@ -1233,45 +1233,48 @@ Object.assign(common, {
     purgeCache: "仅清理该会话的增量缓存，不启动脚本。",
     collectOnFailure:
       "收到完整非零退出结果时仍收集文件。输出超限与传输异常除外。",
-    protocol: "SDK 和 Runner 使用的协议版本，固定为 9。",
+    protocol: "SDK 与内置后端使用的协议版本，固定为 9。",
     kind: "选择 bash、python、js 或 ts。按文件执行时必须与文件后缀匹配。",
     env: "合并后的显式环境映射。省略时不额外注入变量。",
     code: "内联脚本的源码。按文件执行时传空字符串。",
     entry:
       "按文件执行时指定脚本的逻辑绝对路径，必须在授权的挂载中可读。内联执行时省略。",
-    timeout: "本次执行的超时秒数。运行器应在超时后结束本次任务。",
+    timeout: "本次执行的超时秒数。执行模块应在超时后结束本次任务。",
     maxOutput: "标准输出和标准错误合计允许返回的字节上限。",
     commands: "脚本可使用的宿主命令名列表。具体处理函数留在宿主。",
     denyWrite: "禁止修改的逻辑路径及其子树。包括读拒绝和显式写拒绝两部分。",
   },
-  RunnerReply: {
+  BackendReply: {
     outputLimited: "执行因输出超限而终止，禁止提交暂存结果。",
     ...result,
     trees:
       "成功执行后按挂载名返回发生变化的完整文件树。缺项表示不更新该卷，空树可能删除其中的原有文件。",
   },
-  RunnerDispatch: {
+  BackendDispatch: {
     ...group("frame", {
-      op: "选择宿主命令回调或在线卷操作，其他值会被拒绝。",
+      op: "选择命令、命令结果分块、实时卷、增量工作区或阶段通知。",
       name: "command 请求必须指定已注册的命令名称。",
-      args: "Runner 传来的命令行参数，最多 256 项，每项最多 8192 个字符。SDK 解析并校验后才调用处理器。",
-      path: "volume 请求要访问的逻辑绝对路径，挂载必须支持实时访问。",
+      args: "执行模块传来的命令行参数，最多 256 项，每项最多 8192 个字符。SDK 解析并校验后才调用处理器。",
+      path: "volume 请求使用卷内文件的逻辑绝对路径，workspace 请求使用工作区相对路径。",
       method:
-        "volume 请求的具体操作，例如 list、stat 或 read。每个操作单独校验权限。",
-      offset: "分段读取或写入的起始字节偏移，从 0 开始。",
+        "volume 操作包括 list、stat、read 等。workspace 使用 get 或 put 传输增量块。",
+      offset: "目录请求中的条目偏移，或数据传输中的字节偏移。从 0 开始。",
       length: "分段读取希望获得的最大字节数。",
       size: "truncate 操作指定的目标文件字节数。",
       to: "rename 操作的目标逻辑路径。必须在同一挂载内。",
-      data: "write 操作要写入的 Base64 字节内容。",
+      data: "write 或 put 操作要写入的 Base64 字节内容。",
+      file: "命令输入文件的 Base64 内容，解码后最多 2 MiB，必须是 UTF-8 文本。",
+      details: "列目录时是否尝试补齐文件元数据。",
+      stage: "增量工作区的阶段通知。execute 开始计算脚本时间，collect 开始计算回收时间。",
     }),
     frame:
-      "来自运行器的回调请求。op 为 command 时传 name、args，为 volume 时传 method、path 及读写参数。",
+      "来自执行模块的回调请求。按 op 选择字段，增量工作区启用后才支持 workspace 和 phase。",
     return:
-      "异步返回命令结果或卷操作结果。未知操作、未授权命令或不可用的卷会使调用失败。",
+      "异步返回命令结果、文件数据、卷操作结果或阶段确认。未知操作、未授权命令或不可用的卷会使调用失败。",
   },
   BackendExecution: {
     instanceId: snapshot.instanceId,
-    run: "执行一次脚本。必须在相关进程和回调完成清理后才结束，成功时返回 RunnerReply。",
+    run: "执行一次脚本。必须在相关进程和回调完成清理后才结束，成功时返回 BackendReply。",
     "run.frame": "本次语言、代码、资源预算和文件快照。",
     "run.dispatch": "把需要宿主处理的命令和在线卷请求送回当前会话。",
     "run.signal": "超时或用户取消时触发。实现方应停止本次工作并回收子进程。",
@@ -1337,7 +1340,7 @@ Object.assign(common, {
         opts: "WSL2 发行版和卷模式。默认选择系统默认发行版，服务卷使用 fuse。",
         ...group("opts", { distribution, volumeMode }),
       },
-      "通过 wsl.exe 在 WSL2 内启动 Linux Runner，支持宿主命令和实时卷。",
+      "通过 wsl.exe 在 WSL2 内启动 Linux 执行模块，支持宿主命令和实时卷。",
     ),
   },
   ProjFSBackend: {
@@ -1429,7 +1432,7 @@ Object.assign(common, {
         "execute.signal": "收到取消信号后终止任务并回收资源。",
         "execute.return": "返回输出、退出状态及变更的路径。",
       },
-      "适配已有的隔离执行服务。无需启动 Rust Runner，仅支持同步挂载。",
+      "适配已有的隔离执行服务。仅支持同步挂载。",
     ),
   },
   SyncRequest: {
@@ -1500,9 +1503,9 @@ Object.assign(common, {
     "setTimeout.ms": "新的存活时间，单位为毫秒。与脚本超时的秒数区分。",
     kill: "销毁整台云实例，完成表示已向云平台执行回收。",
     commands:
-      "云平台的远程命令接口。用于检查环境、按需安装 Runner 和执行脚本。",
+      "云平台的远程命令接口。用于检查环境、按需安装执行模块和执行脚本。",
     "commands.run":
-      "异步在来宾中启动准备命令或 Runner，返回可写入、等待与终止的进程句柄。",
+      "异步在来宾中启动准备命令或执行模块，返回可写入、等待与终止的进程句柄。",
     "commands.run.cmd":
       "SDK 生成的准备或启动命令。脚本代码随后通过标准输入传递。",
     "commands.run.opts":
@@ -1605,8 +1608,8 @@ Object.assign(common, {
   InstanceOpenEvent: events,
   WorkspaceTransferEvent: {
     ...events,
-    sentBytes: "从 SDK 向 Runner 发送的文件正文总字节数。",
-    receivedBytes: "从 Runner 收回的变化文件正文总字节数。",
+    sentBytes: "从 SDK 向执行模块发送的文件正文总字节数。",
+    receivedBytes: "从执行模块收回的变化文件正文总字节数。",
   },
   InstancePoolEvent: {
     ...events,
@@ -1669,9 +1672,9 @@ const tsNotes = {
     exitCode:
       "执行退出状态。0 表示成功，非零值应结合 stderr 和 timedOut 处理。",
   },
-  RunnerReply: {
+  BackendReply: {
     stderr: "返回的标准错误文本，没有内容时也应传入空字符串。",
-    exitCode: "运行器报告的退出状态，0 代表成功。不能省略该字段。",
+    exitCode: "执行模块报告的退出状态，0 代表成功。不能省略该字段。",
   },
 
   SandboxConfig: {

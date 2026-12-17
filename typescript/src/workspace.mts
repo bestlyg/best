@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 import { VOLUME_MAX_BYTES, Volume, validateVolumePath } from "./volumes.mjs";
 import type { VirtualFileSystem } from "./vfs.mjs";
-import type { RunnerFileTree } from "./contracts.mjs";
+import type { BackendFileTree } from "./contracts.mjs";
 
-// SDK paths include a leading slash. Runner trees use the mount name.
+// SDK paths include a leading slash. worker trees use the mount name.
 export const WORKSPACE_NAME = "workspace";
 export const WORKSPACE = "/" + WORKSPACE_NAME;
 const BLOCK = 1 << 20;
@@ -92,7 +92,7 @@ export class Transfer {
     if (this.blocks.size > this.fileLimit) throw Error("Too many files");
     return true;
   }
-  verify(before: RunnerFileTree, after: RunnerFileTree) {
+  verify(before: BackendFileTree, after: BackendFileTree) {
     if (
       !after ||
       Array.isArray(after) ||

@@ -30,23 +30,23 @@ const targets = [
     name: "Cube",
     icon: "cube",
     mode: "FUSE",
-    runner: true,
+    execution: "远程执行",
     link: "/backend/cube",
-    text: "在 Linux 虚拟机内按需打开文件，Runner 把读取请求转回宿主。",
+    text: "在 Linux 虚拟机内按需打开文件，执行模块将读取请求转发给宿主。",
   },
   {
     name: "Docker",
     icon: "box",
     mode: "Sync",
-    runner: true,
+    execution: "容器执行",
     link: "/backend/docker",
-    text: "先同步授权文件，再由 Runner 启动容器。脚本完成后按提交策略回写。",
+    text: "先同步授权文件，再由宿主启动容器。脚本完成后按提交策略回写。",
   },
   {
     name: "自有服务",
     icon: "server",
     mode: "SyncBackend",
-    runner: false,
+    execution: "自有服务",
     link: "/backend/sync",
     text: "向已有隔离服务交付文件字节，取回它返回的变更。服务自行隔离和回收任务。",
   },
@@ -370,7 +370,7 @@ export default function BridgeHome() {
         <div>
           <a href={withBase(backend.link)}>
             {backend.mode}{" "}
-            <b>{backend.runner ? "Rust Runner" : "无需 Runner"}</b>
+            <b>{backend.execution}</b>
             <Icon name="arrow" />
           </a>
           <p>{backend.text}</p>

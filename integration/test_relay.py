@@ -69,7 +69,7 @@ async def exercise_relay(backend):
         stack.push_async_callback(manager.close)
 
         # This fixture authenticates both ends on loopback. Only trusted workers
-        # are allowed to build Runner requests or choose an identity.
+        # are allowed to build worker requests or choose an identity.
         async def server(ws):
             if not secrets.compare_digest(
                 ws.request.headers.get("Authorization", ""), ticket

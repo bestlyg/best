@@ -57,11 +57,9 @@ class LocalEnvd(rpc.Process):
             yield event("start", pb.ProcessEvent.StartEvent(pid=18))
             if "best-sandbox-prepare probe " in command:
                 reply = {
-                    "deploy": "linux-x64",
+                    "deploy": "upload",
                     "unprepared": "error:bubblewrap",
-                }.get(self.mode, "preinstalled")
-            elif "best-sandbox-prepare check " in command:
-                reply = "upload"
+                }.get(self.mode, "cached")
             else:
                 assert "best-sandbox-prepare install " in command
                 match = re.search(r"([0-9a-f]{64}) (\d+)", command)
@@ -73,7 +71,7 @@ class LocalEnvd(rpc.Process):
                     encoded.extend(chunk)
                     self.chunks += 1
                 data = base64.b64decode(encoded, validate=True)
-                assert data.startswith(b"\x7fELF") and data[18:20] == b"\x3e\x00"
+                assert b"def execute(" in data or b"function execute(" in data
                 assert hashlib.sha256(data).hexdigest() == self.digest
                 reply = "installed"
             yield stdout((reply + "\n").encode())
@@ -83,9 +81,9 @@ class LocalEnvd(rpc.Process):
             )
             return
         if self.mode == "deploy":
-            assert self.digest and (".best-sandbox-runners/" + self.digest) in command
+            assert self.digest and (".best-sandbox-exec/" + self.digest) in command
         else:
-            assert "best-sandbox-runner" in command
+            assert ".best-sandbox-exec/" in command
         yield event("start", pb.ProcessEvent.StartEvent(pid=17))
         frame = await asyncio.wait_for(self.inputs.get(), 5)
         assert frame["code"] == "input_num" and frame["backend"] == "linux"
@@ -234,12 +232,6 @@ async def run_python(kind, endpoint, missing):
 )
 async def test_cloud_wire(monkeypatch, language, kind, mode):
     missing = mode == "missing"
-    if (
-        mode == "deploy"
-        and sys.platform != "linux"
-        and not (ROOT / "python/guest-runners/linux-x64.gz").exists()
-    ):
-        pytest.skip("Cross-compiled guest binaries not staged on this host")
     app = ControlPlane(kind, missing, mode)
     if mode not in ("ok", "deploy", "missing", "unprepared"):
         app.health = iter([403] if mode == "denied" else [])
@@ -299,7 +291,7 @@ async def test_cloud_wire(monkeypatch, language, kind, mode):
     preparation = [start]
     if mode == "deploy":
         assert app.envd.chunks > 1
-        preparation.extend([start, start] + [send] * app.envd.chunks)
+        preparation.extend([start] + [send] * app.envd.chunks)
     if mode == "unprepared":
         assert guest_calls == [
             start

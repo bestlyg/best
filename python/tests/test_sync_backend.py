@@ -7,7 +7,9 @@ pytestmark = pytest.mark.asyncio
 
 
 async def test_sync_file_entry_permissions_and_manual_delta(monkeypatch):
-    monkeypatch.setattr(b.backends, "_runner", lambda: pytest.fail("unexpected Runner"))
+    monkeypatch.setattr(
+        b.backends, "_local_pipe", lambda *_: pytest.fail("unexpected local execution")
+    )
 
     async def execute(job):
         assert job.scope.env == {"LABEL": "new"}

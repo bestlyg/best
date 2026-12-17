@@ -15,7 +15,7 @@ pageClass: api-reference toml-detail
 
 | 字段与类型 | 用途与约束 |
 | --- | --- |
-| <a class="api-member" id="backend-e2b-template" data-path="backend.e2b.template" href="#backend-e2b-template"><code>backend.e2b.template</code></a><br><code class="api-type">字符串</code><br><small>选用此后端时必填 · 无默认值</small> | 非空。创建实例时使用的模板标识。模板需提供 Bash、Bubblewrap 以及启用的解释器。SDK 可自动上传 Linux Runner。 |
+| <a class="api-member" id="backend-e2b-template" data-path="backend.e2b.template" href="#backend-e2b-template"><code>backend.e2b.template</code></a><br><code class="api-type">字符串</code><br><small>选用此后端时必填 · 无默认值</small> | 非空。创建实例时使用的模板标识。模板需提供 Bash、Bubblewrap 以及启用的解释器。SDK 可自动上传 Linux 执行模块。 |
 | <a class="api-member" id="backend-e2b-api-key-file" data-path="backend.e2b.api_key_file" href="#backend-e2b-api-key-file"><code>backend.e2b.api_key_file</code></a><br><code class="api-type">字符串</code><br><small>选用此后端时必填 · 无默认值</small> | 非空。宿主上的密钥文件绝对路径。构建后端时读取文件并去掉首尾空白，剩余内容不能为空。此字段不向脚本注入密钥。 |
 | <a class="api-member" id="backend-e2b-volume-mode" data-path="backend.e2b.volume_mode" href="#backend-e2b-volume-mode"><code>backend.e2b.volume_mode</code></a><br><code class="api-type">字符串</code><br><small>可选 · 默认 `"sync"`</small> | 取值 `"sync"`、`"fuse"`。选择 `sync` 在来宾中暂存文件，或选择 `fuse` 通过回调按需访问服务卷。后者需要模板提供 FUSE 环境。 |
 | <a class="api-member" id="backend-e2b-idle-seconds" data-path="backend.e2b.idle_seconds" href="#backend-e2b-idle-seconds"><code>backend.e2b.idle_seconds</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 `0`</small> | 0–600。会话结束后保留健康实例的秒数。`0` 立即回收。正数允许相同隔离键和版本的会话复用空闲实例，不保证工作区持久化。 |

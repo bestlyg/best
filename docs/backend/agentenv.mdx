@@ -2,7 +2,9 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 # AgentENV 环境服务
 
-此处针对 [kvcache-ai/AgentENV](https://github.com/kvcache-ai/AgentENV) 的 `aenv` CLI。适配器按 [v0.2.3 的命令定义](https://github.com/kvcache-ai/AgentENV/tree/v0.2.3/crates/aenv/src/commands) 实现。按照官方说明安装 CLI 并执行 `aenv auth`，PyPI 上的同名 `aenv` 属于另一个项目。模板应提供 `/bin/sh`、所选解释器、Bash 和 Bubblewrap。就绪检查通过后，SDK 通过 CLI [检查并按需上传 Runner](../concepts/protocol#guest-setup)。准备程序的上传和每次执行的输入文件分别传输。
+来宾需要与宿主 SDK 对应的解释器，即 Python 3.11+ 或 Node.js 22.19+。跨语言脚本另需对应的解释器。
+
+此处针对 [kvcache-ai/AgentENV](https://github.com/kvcache-ai/AgentENV) 的 `aenv` CLI。适配器按 [v0.2.3 的命令定义](https://github.com/kvcache-ai/AgentENV/tree/v0.2.3/crates/aenv/src/commands) 实现。按照官方说明安装 CLI 并执行 `aenv auth`，PyPI 上的同名 `aenv` 属于另一个项目。模板应提供 `/bin/sh`、所选解释器、Bash 和 Bubblewrap。就绪检查通过后，SDK 通过 CLI [检查并按需上传执行模块](../concepts/protocol#guest-setup)。准备程序的上传和每次执行的输入文件分别传输。
 
 ## 优势与限制
 

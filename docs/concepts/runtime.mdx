@@ -13,9 +13,9 @@ import { Tabs, Tab } from "@rspress/core/theme"
 | 宿主 SDK | Python 创建会话，提交代码，接收退出码和输出 | 应用通过 uv 安装 `best-sandbox` |
 | Runtime | `ts` 指定按 TypeScript 语义运行代码 | 在 `Sandbox.create` 或 [TOML](../configuration#脚本运行时) 中选择 |
 | Backend | 将请求送到本机、容器或远程实例 | 在[后端配置](../backends)中选择 |
-| Runner 和解释器 | 内置后端使用 Rust Runner 准备文件视图，执行端的 Node.js 运行代码 | 在实际执行机器或镜像中准备 |
+| 执行模块和解释器 | 内置后端使用执行模块准备文件视图，执行端的 Node.js 运行代码 | 在实际执行机器或镜像中准备 |
 
-宿主与执行端可以是两台机器。远程运行时，在笔记本安装 Node.js 只会改变笔记本上的环境。云端模板需提供目标解释器和系统依赖。SDK 可[按需上传 Runner](./protocol#guest-setup)。自定义后端由实现方决定如何执行请求。
+宿主与执行端可以是两台机器。远程运行时，在笔记本安装 Node.js 只会改变笔记本上的环境。云端模板需提供目标解释器和系统依赖。SDK 可[按需上传执行模块](./protocol#guest-setup)。自定义后端由实现方决定如何执行请求。
 
 ## 选择运行时 {#comparison}
 

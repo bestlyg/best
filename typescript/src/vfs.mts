@@ -10,7 +10,7 @@ import {
   type VolumeCapability,
 } from "./volumes.mjs";
 import { type SandboxPolicy, SandboxPermissions } from "./policy.mjs";
-import type { RunnerFileTree } from "./contracts.mjs";
+import type { BackendFileTree } from "./contracts.mjs";
 import { type Transfer, WORKSPACE, WORKSPACE_NAME } from "./workspace.mjs";
 import { INLINE_LIMIT, unpack } from "./snapshot.mjs";
 
@@ -57,7 +57,7 @@ export function mergeMounts(...layers: (VolumeMounts | undefined)[]) {
 }
 
 export type Snapshot = {
-  tree: RunnerFileTree;
+  tree: BackendFileTree;
   versions: Map<string, string | undefined>;
 };
 export function parts(path: string) {
@@ -285,7 +285,7 @@ export class VirtualFileSystem {
   /** Stage the permitted view and remember the versions needed for write-back. */
   /** @internal */
   async stage(root: string, transfer?: Transfer): Promise<Snapshot> {
-    const tree: RunnerFileTree = Object.create(null),
+    const tree: BackendFileTree = Object.create(null),
       versions = new Map<string, string | undefined>();
     this.ensure();
     const v = this.volumes[root];
@@ -329,7 +329,7 @@ export class VirtualFileSystem {
   /** Validate the staged diff before writing. Each commit is independent and failures can leave partial changes. */
   /** @internal */
   async publish(
-    changes: Record<string, RunnerFileTree>,
+    changes: Record<string, BackendFileTree>,
     snapshots: Map<string, Snapshot>,
     signal: AbortSignal,
     transfer?: Transfer,

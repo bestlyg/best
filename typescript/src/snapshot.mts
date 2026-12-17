@@ -2,7 +2,7 @@ import { crc32 } from "node:zlib";
 import type { Readable } from "node:stream";
 import yauzl, { type Entry, type ZipFile } from "yauzl";
 import { validateVolumePath } from "./volumes.mjs";
-import type { RunnerFileTree } from "./contracts.mjs";
+import type { BackendFileTree } from "./contracts.mjs";
 
 export const INLINE_LIMIT = 32 << 20;
 // @types/yauzl still describes v2. The promise API in v3 always reads entries lazily.
@@ -18,9 +18,9 @@ const { fromBufferPromise } = yauzl as typeof yauzl & {
 };
 
 /** Validate all entries in memory before asking any volume to commit a change. */
-export async function unpack(data: Uint8Array): Promise<RunnerFileTree> {
+export async function unpack(data: Uint8Array): Promise<BackendFileTree> {
   if (data.byteLength > 2 * INLINE_LIMIT) throw Error("Archive exceeds limit");
-  const tree: RunnerFileTree = Object.create(null);
+  const tree: BackendFileTree = Object.create(null);
   let remaining = INLINE_LIMIT;
   const zip = await fromBufferPromise(Buffer.from(data), {
     strictFileNames: true,

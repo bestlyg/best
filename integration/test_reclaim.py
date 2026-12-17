@@ -43,7 +43,7 @@ asyncio.run(main())
     token = run("crash")
     root = Path(tmp_path) / f"best-sandbox-{os.geteuid()}"
     cache = root / f"best-work-{token}"
-    marker = cache / ".runner-lease-v1"
+    marker = cache / ".execution-lease"
     assert marker.is_file()
     foreign = root / "bs-123456"
     foreign.mkdir(mode=0o700)

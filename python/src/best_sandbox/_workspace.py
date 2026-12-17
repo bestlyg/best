@@ -4,7 +4,7 @@ import base64
 
 from .volumes import VOLUME_MAX_BYTES, Volume, sha256_digest, validate_volume_path
 
-# SDK paths include a leading slash. Runner trees use the mount name.
+# SDK paths include a leading slash. worker trees use the mount name.
 WORKSPACE_NAME = "workspace"
 WORKSPACE = "/" + WORKSPACE_NAME
 BLOCK = 1 << 20

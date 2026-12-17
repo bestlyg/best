@@ -1,7 +1,7 @@
 import type {
   BackendExecution,
-  RunnerFileTree,
-  RunnerFrame,
+  BackendFileTree,
+  BackendFrame,
   SandboxBackend,
   SessionScope,
 } from "./contracts.mjs";
@@ -34,7 +34,7 @@ export type SyncResult = {
   removed?: readonly string[];
 };
 
-/** Bridge a trusted isolated job API using absolute paths and bytes, without a Runner. */
+/** Bridge a trusted isolated job API using absolute paths and bytes, without a local execution process. */
 export class SyncBackend implements SandboxBackend {
   readonly name = "sync";
   readonly volumeMode = "sync";
@@ -160,15 +160,15 @@ function budget(scope: SessionScope) {
 }
 
 function updates(
-  mounts: RunnerFrame["mounts"],
+  mounts: BackendFrame["mounts"],
   request: SyncRequest,
   changes: NonNullable<SyncResult["files"]>,
   removed: readonly string[],
 ) {
   // Keep the original snapshot private. The VFS rechecks each operation and version.
-  const trees: Record<string, RunnerFileTree> = Object.create(null);
+  const trees: Record<string, BackendFileTree> = Object.create(null);
   const check = budget(request.scope);
-  function target(path: string): [RunnerFileTree, string] {
+  function target(path: string): [BackendFileTree, string] {
     const [root, rel] = parts(path);
     const name = root.slice(1);
     const mount = mounts[name];

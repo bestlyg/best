@@ -215,8 +215,16 @@ test(
     assert.equal((await s.bash("cat /workspace/a")).stdout, "ok\n");
     await s.vfs.writeFile("/workspace/a", "modified");
     assert.equal((await s.bash("cat /workspace/a")).stdout, "modified");
+    const cancelled = (await s.bash("echo $HOSTNAME")).stdout.trim();
+    assert.match(cancelled, /^[a-f0-9]{12}$/);
     await assert.rejects(
       s.bash("sleep 30", { signal: AbortSignal.timeout(300) }),
+    );
+    assert.equal(
+      execFileSync("docker", ["ps", "-aq", "--filter", "id=" + cancelled], {
+        encoding: "utf8",
+      }).trim(),
+      "",
     );
     const last = (await s.bash("echo $HOSTNAME")).stdout.trim();
     assert.match(last, /^[a-f0-9]{12}$/);

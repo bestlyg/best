@@ -98,7 +98,7 @@ console.log(await s.vfs.readFile("/workspace/report"))
 
 ## 谁在执行代码
 
-[运行时](./concepts/runtime)选择脚本语言，[后端](./backends)决定运行地点。比如 Python 应用可以让 Linux 后端执行 JavaScript，前提是应用启用了 `js`，执行端也装有 Node.js。标准执行后端使用共享的 Rust Runner 启动进程。自有服务可以直接接收 [SyncRequest](./backend/sync)。部署前要检查[隔离边界](./concepts/isolation)。
+[运行时](./concepts/runtime)选择脚本语言，[后端](./backends)决定运行地点。比如 Python 应用可以让 Linux 后端执行 JavaScript，前提是应用启用了 `js`，执行端也装有 Node.js。标准执行后端使用对应 SDK 的执行模块启动进程。自有服务可以直接接收 [SyncRequest](./backend/sync)。部署前要检查[隔离边界](./concepts/isolation)。
 
 | 发起方 | 需求 | 应用接入点 |
 |---|---|---|

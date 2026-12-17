@@ -2,10 +2,12 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 # Windows AppContainer 与 WinFsp
 
-`WinFspBackend` 让 Windows 应用在本机使用 Windows 版解释器。每次调用启动独立的 Rust Runner。Runner 创建临时文件视图，用 AppContainer 限制脚本进程的权限，用 Job Object 管理进程树，并通过 [WinFsp](https://winfsp.dev/) 按需访问宿主提供的服务卷。无需 WSL、Docker 或 Linux Runner。
+Python 通过标准库 `ctypes` 调用 Windows API。Node.js 需要随包声明的可选依赖 `koffi`，安装时请保留对应平台的二进制依赖。
+
+`WinFspBackend` 让 Windows 应用在本机使用 Windows 版解释器。每次调用启动独立的执行模块。执行模块创建临时文件视图，用 AppContainer 限制脚本进程的权限，用 Job Object 管理进程树，并通过 [WinFsp](https://winfsp.dev/) 按需访问宿主提供的服务卷。无需 WSL、Docker 或 Linux 执行模块。
 
 ::: warning 验证范围
-该后端为实验性支持。Windows x64 目标已完成交叉编译和链接。实际驱动、应用容器权限及解释器兼容性需要在目标机器上做[实机验证](../testing#windows-validation)。在验证前请勿用于运行不可信代码。
+该后端为实验性支持。两端分别通过 ctypes 和 koffi 调用 Windows x64 接口。实际驱动、应用容器权限及解释器兼容性需要在目标机器上做[实机验证](../testing#windows-validation)。在验证前请勿用于运行不可信代码。
 :::
 
 ## 优势与限制
@@ -17,7 +19,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 ## 准备环境
 
 - 使用支持 AppContainer 和进程创建时分配作业对象的 64 位 Windows 10 或 11。本机临时目录应位于支持目录挂载和访问控制的本地 NTFS 卷。
-- 使用 `fuse` 实时卷时，从 [WinFsp 官网](https://winfsp.dev/)安装 WinFsp 2.x。Runner 从系统注册表定位已安装的 DLL。SDK 不安装驱动。只用同步卷时可以显式选择 `sync`。
+- 使用 `fuse` 实时卷时，从 [WinFsp 官网](https://winfsp.dev/)安装 WinFsp 2.x。执行模块从系统注册表定位已安装的 DLL。SDK 不安装驱动。只用同步卷时可以显式选择 `sync`。
 - 按所需语言安装系统级解释器，确保 AppContainer 能读取程序和依赖文件。Bash 使用 `%ProgramFiles%\Git\usr\bin\bash.exe`，需安装 Git for Windows。Python 默认从 PATH 查找 `python.exe`，可指定完整路径。Node.js 从 PATH 查找 `node.exe`，建议 22.19 以上。
 
 使用用户私有目录下的 Python 虚拟环境、应用执行别名或 Node 版本管理器时，解释器可能无法在 AppContainer 中启动。请使用受信的系统级安装。切勿向应用容器开放整个用户目录。
@@ -67,7 +69,7 @@ volume_mode = "fuse"
 
 ## 挂载与回写
 
-宿主 SDK 继续用 `/input`、`/workspace` 标识卷。Runner 将输入卷挂到本次执行目录的子目录。脚本使用相对路径 `input/value`、`workspace/result.txt`；需要绝对工作区路径时读取 `BEST_SANDBOX_WORKSPACE`。脚本不需要分配固定盘符。
+宿主 SDK 继续用 `/input`、`/workspace` 标识卷。执行模块将输入卷挂到本次执行目录的子目录。脚本使用相对路径 `input/value`、`workspace/result.txt`；需要绝对工作区路径时读取 `BEST_SANDBOX_WORKSPACE`。脚本不需要分配固定盘符。
 
 | 视图 | 生效时间 |
 | --- | --- |

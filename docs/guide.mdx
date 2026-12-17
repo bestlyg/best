@@ -24,7 +24,7 @@ BestSandbox 把同一份文件视图交给不同的执行环境。先看[桥接�
 | Windows | 默认使用 [WSL2](./backend/wsl)。快速示例依赖 Command。原生程序可选 [ProjFS](./backend/projfs) 按需读取或 [WinFsp](./backend/winfsp) 实时读写。Windows 支持处于实验阶段 |
 | 远程 | 需要提供已配置的来宾环境，参考[后端指南](./backends) |
 
-先从源码[构建本地发行包](./release#构建文档与发行包)，再在应用目录执行以下命令。将示例路径替换为构建产物的实际路径。Python 示例使用源码包，需要 Rust 工具链。也可以直接安装[对应平台的 wheel](./release#使用本地发行包)。
+先从源码[构建本地发行包](./release#构建文档与发行包)，再在应用目录执行以下命令。将示例路径替换为构建产物的实际路径。Python 示例使用源码包。也可以直接安装[通用 wheel](./release#使用本地发行包)。
 
 <Tabs>
 
@@ -50,7 +50,7 @@ pnpm add /path/to/best-sandbox/dist/best-sandbox-0.8.0.tgz zod@^4
 
 uv 自动管理项目虚拟环境和 `uv.lock`，可直接使用 `uv run` 执行。pnpm 将依赖写入 `package.json` 和 `pnpm-lock.yaml`。准备修改 SDK 源码时，从[参与开发](./development)了解仓库结构、安装步骤和验证方式。
 
-Node 的 SDK 是原生 ESM，随包提供 `.mjs` 和 `.d.mts`。0.8.0 使用独立 Rust Runner。两个 SDK 从源码构建时都需要 Rust 1.83 以上和 Cargo，安装预编译包时无需 Rust。参见[双端架构](./architecture)。
+Node 包提供 ESM 与 `.d.mts` 类型声明。Python 包可以单独安装。两个 SDK 在各自的执行模块中实现文件投影、脚本启动与清理。参见[双端架构](./architecture)。
 
 通过文件配置后端、脚本运行时和权限时，参见 [TOML 字段参考](./toml) 与[分层加载示例](./configuration#分层加载)。
 

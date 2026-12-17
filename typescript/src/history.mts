@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { SandboxSession } from "./core.mjs";
-import type { RunnerFileTree } from "./contracts.mjs";
+import type { BackendFileTree } from "./contracts.mjs";
 import { IndexedVolume } from "./archives.mjs";
 import { FileIndex } from "./views.mjs";
 import { Transfer, WORKSPACE, WORKSPACE_NAME } from "./workspace.mjs";
@@ -229,7 +229,7 @@ export class WorkspaceHistory {
         transfer = new Transfer(session.vfs);
       const original = await session.vfs.stage(WORKSPACE, transfer),
         before = original.tree;
-      const after: RunnerFileTree = Object.create(null);
+      const after: BackendFileTree = Object.create(null);
       if (path === undefined) {
         if (Object.keys(before).length && replace !== true)
           throw Error("Workspace is not empty");

@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:SandboxBackend -->
 
-类 · `from best_sandbox import SandboxBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L127)
+类 · `from best_sandbox import SandboxBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L113)
 
 ## 成员与类型
 

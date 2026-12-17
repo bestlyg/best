@@ -2,6 +2,8 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 # Docker 容器
 
+SDK 在宿主侧运行，容器需提供 `/bin/sleep`、目标脚本解释器和所需工具。macOS 将 Docker 的临时视图放在 `~/Library/Caches/best-sandbox-docker`。请确保 Docker 能访问该目录和所有明确授权的绑定目录。
+
 默认每次脚本调用启动一个临时容器，SDK 在调用间传递已提交的文件。多轮 Agent 可[按会话复用](#session)容器。大型本地项目可[直接挂载目录](../volumes/bind)，两个选项独立生效。
 
 ## 优势与限制
@@ -52,7 +54,7 @@ type = "docker"
 image = "python:3.12-slim"
 ```
 
-进入 `examples/probe-py` 或 `examples/probe-ts`，按[单独启动示例](../testing#单独启动示例)准备依赖。把配置保存到当前目录的 `docker.toml`，执行 `uv run --locked python main.py docker.toml` 或 `pnpm start docker.toml`，预期得到 `docker ok`。SDK 通过宿主上的 Docker CLI 启动容器，宿主运行 Rust Runner。上面的镜像适用于 Python 探针，Node 探针请把 image 换成已准备好的 `node:24-bookworm-slim`。
+进入 `examples/probe-py` 或 `examples/probe-ts`，按[单独启动示例](../testing#单独启动示例)准备依赖。把配置保存到当前目录的 `docker.toml`，执行 `uv run --locked python main.py docker.toml` 或 `pnpm start docker.toml`，预期得到 `docker ok`。SDK 通过宿主上的 Docker CLI 启动容器，宿主运行执行模块。上面的镜像适用于 Python 探针，Node 探针请把 image 换成已准备好的 `node:24-bookworm-slim`。
 
 ## 只执行 JavaScript
 
@@ -76,7 +78,7 @@ image = "node:24-bookworm-slim"
 
 ## 按会话复用容器 {#session}
 
-默认 `lifecycle="execution"` 为每条脚本创建独立容器。需要连续执行多条短命令时，可以显式选择 `session`。首次脚本到达后 Runner 启动一个容器，后续命令通过 `docker exec` 启动独立解释器，宿主关闭会话时移除容器。
+默认 `lifecycle="execution"` 为每条脚本创建独立容器。需要连续执行多条短命令时，可以显式选择 `session`。首次脚本到达后执行模块启动一个容器，后续命令通过 `docker exec` 启动独立解释器，宿主关闭会话时移除容器。
 
 <Tabs>
 
@@ -111,9 +113,9 @@ lifecycle = "session"
 </Tabs>
 
 - **复用范围**　仅当前会话。两个会话即使使用相同的 sessionId，也不共享容器。脚本变量和逐次传入的环境变量不保留，临时文件可能保留。不要用复用容器跨越授权边界。
-- **工作区一致性**　Runner 对照上轮收集的文件树摘要和这次 SDK 提供的输入。宿主改动工作区、手动放弃暂存结果、挂载或资源限制变化时，若视图不再匹配，会重建容器。同步卷仍需准备输入。
+- **工作区一致性**　执行模块对照上轮收集的文件树摘要和这次 SDK 提供的输入。宿主改动工作区、手动放弃暂存结果、挂载或资源限制变化时，若视图不再匹配，会重建容器。同步卷仍需准备输入。
 - **异常处理**　非零退出、超时、输出超限、取消或发现后台进程时回收容器。下一条命令重新创建，原命令不会重放。脚本已经写入[直挂目录](../volumes/bind)的数据仍在。
 - **镜像条件**　需要 `/bin/sleep`，容器进程上限要给常驻进程和脚本留出空间。空闲进程从启动起最多运行 24 小时。宿主需能运行 `docker top` 核对剩余进程，无法确认时放弃复用。
-- **运行身份**　默认使用 65534:65534。本机 Unix 直接挂载目录时，如调用方的有效 UID 和 GID 都非零，则沿用这组 UID 和 GID。Runner 不更改直挂目录的权限。遇到写入失败请核对目录权限和 Docker 路径共享。
+- **运行身份**　默认使用 65534:65534。本机 Unix 直接挂载目录时，如调用方的有效 UID 和 GID 都非零，则沿用这组 UID 和 GID。执行模块不更改直挂目录的权限。遇到写入失败请核对目录权限和 Docker 路径共享。
 
 容器的[临时文件系统](../concepts/workspace#paths)挂在 `/tmp`，脚本通过 `$TMPDIR` 访问。可在同一会话中先执行 `echo "$HOSTNAME"; touch "$TMPDIR/check"`，再执行 `echo "$HOSTNAME"; test -f "$TMPDIR/check"`。两次容器名相同且测试成功表示本次复用了容器。长期缓存应使用[应用管理的独立目录](../volumes/bind)，不要依赖临时文件。

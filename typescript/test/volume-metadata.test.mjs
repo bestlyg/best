@@ -36,7 +36,7 @@ test("TOML and programmatic limits share validation and frame keys", async (t) =
   const path = join(dir, "sandbox.toml");
   await writeFile(
     path,
-    "[limits]\ndirectory_page_entries=3\nio_chunk_bytes=1024\nrunner_cache_bytes=777\n",
+    "[limits]\ndirectory_page_entries=3\nio_chunk_bytes=1024\nmount_cache_bytes=777\n",
   );
   const cfg = await b.SandboxConfig.fromFile(path);
   await assert.rejects(cfg.create({ limits: {} }), /already configured/);
@@ -46,7 +46,7 @@ test("TOML and programmatic limits share validation and frame keys", async (t) =
     assert.deepEqual(s.scope.limits, {
       directoryPageEntries: 3,
       ioChunkBytes: 1024,
-      runnerCacheBytes: 777,
+      mountCacheBytes: 777,
     });
   } finally {
     await s.close();
@@ -303,6 +303,23 @@ console.log(createHash("sha256").update(fs.readFileSync("assets/blob")).digest("
       await session.close();
       await box.close();
     }
+  },
+);
+
+test(
+  "live reads respect an in-flight budget smaller than the configured chunk",
+  { skip: !process.env.BEST_TEST_FUSE },
+  async (t) => {
+    const box = b.Sandbox.create({
+      backend: b.localBackend({ volumeMode: "fuse" }),
+      mounts: { "/assets": new b.MemoryVolume({ x: "z".repeat(65537) }) },
+      limits: { ioChunkBytes: 65536, ioInflightBytes: 4096 },
+    });
+    t.after(() => box.close());
+    await using session = await box.spawn();
+    const result = await session.bash("wc -c < assets/x");
+    assert.equal(result.exitCode, 0, result.stderr);
+    assert.equal(result.stdout.trim(), "65537");
   },
 );
 

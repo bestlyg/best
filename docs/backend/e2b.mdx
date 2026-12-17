@@ -2,6 +2,8 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 # E2B 云端模板
 
+来宾需要与宿主 SDK 对应的解释器，即 Python 3.11+ 或 Node.js 22.19+。跨语言脚本另需对应的解释器。TypeScript SDK 的实时 FUSE 还需要来宾能加载 `koffi`。
+
 `E2BSandboxBackend` 通过官方客户端按需申请云端沙箱。会话中的脚本在远端运行，宿主保留挂载表和已注册的回调。
 
 ## 优势与限制
@@ -12,7 +14,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 ## 模板要求
 
-安装 `uv add 'best-sandbox[cloud]'` 或 `pnpm add best-sandbox e2b@2.67.1`。模板要包含 Bash、Bubblewrap 和所需解释器，并允许启动所需的命名空间。SDK 在拿到 VM 后[检查并按需上传 Runner](../concepts/protocol#guest-setup)。预装版本匹配时可跳过上传。默认使用 [Sync](../volumes/sync)，选择 FUSE 前先检查来宾的挂载能力。
+安装 `uv add 'best-sandbox[cloud]'` 或 `pnpm add best-sandbox e2b@2.67.1`。模板要包含 Bash、Bubblewrap 和所需解释器，并允许启动所需的命名空间。SDK 在拿到 VM 后[检查并按需上传执行模块](../concepts/protocol#guest-setup)。模块摘要匹配时可跳过上传。默认使用 [Sync](../volumes/sync)，选择 FUSE 前先检查来宾的挂载能力。
 
 ## 初始化
 

@@ -33,6 +33,6 @@ volume_mode = "sync"
 
 ## 使用条件
 
-将示例名称换成本机发行版注册名。发行版内需要安装 `/usr/local/bin/best-sandbox-runner` 和 Bubblewrap。选择 `sync` 仍需要 WSL2。
+将示例名称换成本机发行版注册名。发行版内需要安装 对应 SDK 的解释器 和 Bubblewrap。选择 `sync` 仍需要 WSL2。
 
 [后端准备与运行示例](../backend/wsl) · [选择其他后端](./backend)

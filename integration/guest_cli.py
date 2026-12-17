@@ -2,7 +2,7 @@
 """Linux-only test double for SSH and aenv, installed inside a test temp dir.
 
 Only the transport is replaced. Each trusted SDK command launches the actual
-native guest worker via the same shell it would find on a Linux VM.
+guest module via the same shell it would find on a Linux VM.
 """
 
 import os
@@ -20,10 +20,9 @@ with (base / "events").open("a") as log:
 if args[0] == "-T":
     assert args[-2] == "vm.example" and "StrictHostKeyChecking=yes" in args
     assert "ForwardAgent=no" in args and "BatchMode=yes" in args
-    assert (
-        "best-sandbox-prepare " in args[-1]
-        or args[-1] == "best-sandbox-runner"
-        or re.fullmatch(r'"\$HOME/\.best-sandbox-runners/[0-9a-f]{64}"', args[-1])
+    assert "best-sandbox-prepare " in args[-1] or re.fullmatch(
+        r'(?:python3 -IB|node) "\$HOME/\.best-sandbox-exec/[0-9a-f]{64}\.(?:py|mjs)"',
+        args[-1],
     )
     os.execl("/bin/sh", "sh", "-c", args[-1])
 elif args[0] == "start":

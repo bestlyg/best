@@ -6,11 +6,11 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 接手已有任务时，在仓库根目录打开新会话。可以将下面这段话和任务目标一起发给编程助手。
 
-> 先读 AGENTS.md，核对分支、最近提交和未提交的改动。沿任务涉及的调用路径定位源码和测试，列出需要同步的 SDK、Runner 与文档，再按本次任务要求继续。
+> 先读 AGENTS.md，核对分支、最近提交和未提交的改动。沿任务涉及的调用路径定位源码和测试，列出需要同步的 SDK、执行模块与文档，再按本次任务要求继续。
 
 ## 跑通一次调用
 
-按[从仓库构建](./testing#从仓库构建)准备 uv、pnpm 和 Rust，在仓库根目录安装依赖并构建。下面两段命令分别从根目录开始。
+按[从仓库构建](./testing#从仓库构建)准备 uv 和 pnpm，在仓库根目录安装依赖并构建。下面两段命令分别从根目录开始。
 
 <Tabs>
 
@@ -38,7 +38,7 @@ pnpm start
 
 | 看到的现象 | 先检查哪里 |
 |---|---|
-| 解释器没有启动 | [运行时](./concepts/runtime)是否启用、[后端](./backends)是否支持回调、执行端能否找到匹配的 Runner |
+| 解释器没有启动 | [运行时](./concepts/runtime)是否启用、[后端](./backends)是否支持回调、执行端能否找到匹配的执行模块 |
 | 命令没有返回任务编号 | [命令注册范围](./plugins/command#授权与注册范围)、脚本退出码、标准错误和宿主参数校验 |
 | 第二条脚本找不到之前写入的文件 | 是否复用同一会话、首条命令的终态与[提交策略](./concepts/workspace#传输与提交) |
 | 宿主能读文件，脚本无法按需读取 | 两个快速示例使用同步模式。用目标后端的[实际挂载测试](./testing#执行矩阵)核对源站请求 |
@@ -47,7 +47,7 @@ pnpm start
 
 - **应用**决定业务身份、权限和资源范围。把授权结果转换成[隔离键](./concepts/identity)、挂载表和受信回调。业务检索、执行位置路由、历史文件筛选和快照保留规则由应用维护。
 - **两个 SDK** 各自管理会话、授权后的文件视图和后端调度。通用行为应在两端有相同的默认值、错误语义和回写规则。语言特有的类型、异步接口和平台限制需在对应 API 页面说明。
-- **Rust Runner** 负责进程隔离、文件投影和脚本执行。调整[运行协议](./concepts/protocol)时检查请求、回调、终态和来宾部署。改变协议含义时同步更新版本和拒绝不匹配版本的测试。
+- **执行模块** 负责进程隔离、文件投影和脚本执行。调整[运行协议](./concepts/protocol)时检查请求、回调、终态和来宾部署。改变协议含义时同步更新版本和拒绝不匹配版本的测试。
 - **扩展**沿用[已有工具的接口](./harness)。让脚本调用宿主逻辑用 Command，仅供宿主访问用 Service，日志与指标用[生命周期插件](./plugins/plugin)。第三方框架依赖由独立示例项目声明。
 
 公开类型用名称表达归属，例如 `VolumeOptions`。Python 和 TOML 用下划线分词，TypeScript 字段用小驼峰。当前项目允许破坏性变更。移除或改名时一并更新导出、配置解析、测试、示例和参考页，删除旧入口和别名。拒绝旧字段的测试可以保留。
@@ -56,16 +56,16 @@ pnpm start
 
 假设脚本时限只有 1 秒，首次上传工作区却花了 3 秒。增量模式下，文件准备和回收各有独立的传输时限。只要上传未超过传输时限，脚本仍应获得完整的 1 秒。可沿现有的传输时限字段检查各层实现。
 
-修改资源限制时先编辑 `docs/public/sandbox.schema.json` 的 `properties.limits`，再依次运行 `pnpm run docs:toml` 和 `pnpm run docs:api`。第一步同步生成两个 SDK 的字段、上限、固定默认值和 TOML 表格，第二步更新公开 API。构建站点会校验这些产物。Rust Runner 独立校验请求，限制变化时需要同步核对 `runtime/src/limits.rs`。
+修改资源限制时先编辑 `docs/public/sandbox.schema.json` 的 `properties.limits`，再依次运行 `pnpm run docs:toml` 和 `pnpm run docs:api`。第一步同步生成两个 SDK 的字段、上限、固定默认值和 TOML 表格，第二步更新公开 API。构建站点会校验这些产物。还要核对 `_execution.py` 和 `execution.mts` 中的平台限制。
 
 | 顺序 | 查看位置 | 核对内容 |
 |---|---|---|
 | 1. 配置 | [TOML](./toml/sandbox#limits-transfer-seconds)、[Python](./api/python/resourcelimits#resourcelimits-transfer-seconds)、[TypeScript](./api/typescript/resourcelimits#resourcelimits-transferseconds) | `limits.transfer_seconds` 和 `limits.transferSeconds` 都接受 1 至 3600 的整数，省略时有效值为 120 秒 |
 | 2. 解析 | Python 的 `config.py`，TypeScript 的 `config.mts` 和 `limits.mts` | 对照配置文件和直接构造两条路径，检查字段名转换及非法值 |
-| 3. 执行 | 两端的 `core` 和 `backends` 模块，Rust 的 `runtime/src/main.rs` | Runner 通过[阶段通知](./concepts/protocol#增量模式的阶段通知)标记进入执行和回收，宿主按阶段切换计时器 |
+| 3. 执行 | 两端的 `core` 和 `backends` 模块，`_execution.py` 和 `execution.mts` | 执行模块通过[阶段通知](./concepts/protocol#增量模式的阶段通知)标记进入执行和回收，宿主按阶段切换计时器 |
 | 4. 失败处理 | [工作区提交策略](./concepts/workspace#传输与提交) | 脚本超时且收到完整终态时按策略处理。传输中断时保留原工作区，避免重放有副作用的命令 |
 
-在仓库根目录复测。构建会更新原生 Runner 和 TypeScript 产物。
+在仓库根目录复测。构建会更新 TypeScript 产物。
 
 ```sh
 pnpm run build

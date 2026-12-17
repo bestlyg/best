@@ -42,7 +42,7 @@ class SyncResult:
 
 
 class SyncBackend(SandboxBackend):
-    """Bridge a trusted isolated job API using absolute paths and bytes, without a Runner."""
+    """Bridge a trusted isolated job API using absolute paths and bytes, without a local execution process."""
 
     name = "sync"
     supports_commands = False

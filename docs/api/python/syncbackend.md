@@ -7,7 +7,7 @@ pageClass: api-reference api-detail
 
 [Python API](../python) · [执行后端](../python#执行后端) · [TypeScript 的 `SyncBackend`](../typescript/syncbackend)
 
-用一个异步回调连接已有的隔离执行服务。SDK 负责整理授权文件、核对返回路径和提交差异。详见[无需 Runner 的同步接入](../../backend/sync)。
+用一个异步回调连接已有的隔离执行服务。SDK 负责整理授权文件、核对返回路径和提交差异。详见[无需 执行模块 的同步接入](../../backend/sync)。
 
 <!-- api:SyncBackend -->
 
@@ -28,7 +28,7 @@ pageClass: api-reference api-detail
 
 | [`SyncBackend`](#syncbackend) · `__init__` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="syncbackend-init" data-path="__init__" href="#syncbackend-init"><code>&#95;&#95;init&#95;&#95;()</code></a><br><code class="api-type"><a href="./syncbackend">SyncBackend</a></code><br><small>构造</small> | 适配已有的隔离执行服务。无需启动 Rust Runner，仅支持同步挂载。 |
+| <a class="api-member" id="syncbackend-init" data-path="__init__" href="#syncbackend-init"><code>&#95;&#95;init&#95;&#95;()</code></a><br><code class="api-type"><a href="./syncbackend">SyncBackend</a></code><br><small>构造</small> | 适配已有的隔离执行服务。仅支持同步挂载。 |
 | <a class="api-member" id="syncbackend-init-execute" data-path="__init__.execute" href="#syncbackend-init-execute"><code>execute</code></a><br><code class="api-type">Callable&#91;&#91;<a href="./syncrequest">SyncRequest</a>&#93;, Awaitable&#91;<a href="./syncresult">SyncResult</a>&#93;&#93;</code><br><small>参数 · 必填</small> | 受信的异步回调。每次调用负责把文件送入隔离环境、运行任务并清理，禁止在宿主直接执行脚本。 |
 
 ## `close`
@@ -48,7 +48,7 @@ pageClass: api-reference api-detail
 
 ```python
 class SyncBackend(SandboxBackend):
-    """Bridge a trusted isolated job API using absolute paths and bytes, without a Runner."""
+    """Bridge a trusted isolated job API using absolute paths and bytes, without a local execution process."""
     name = 'sync'
     supports_commands = False
     supports_incremental = False

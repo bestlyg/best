@@ -136,7 +136,7 @@ class ResourceLimits:
     transfer_seconds: int | None = None
     process_cache_bytes: int | None = None
     execution_cache_bytes: int | None = None
-    runner_cache_bytes: int | None = None
+    mount_cache_bytes: int | None = None
     cache_ttl_ms: int | None = None
     io_concurrency: int | None = None
     io_inflight_bytes: int | None = None

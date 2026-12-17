@@ -162,6 +162,20 @@ async def test_direct_mount_bypasses_staging(platform):
             await box.close()
 
 
+async def assert_removed(identifier):
+    assert identifier.strip()
+    listing = await asyncio.create_subprocess_exec(
+        "docker",
+        "ps",
+        "-aq",
+        "--filter",
+        f"id={identifier.strip()}",
+        stdout=asyncio.subprocess.PIPE,
+    )
+    stdout, _ = await listing.communicate()
+    assert listing.returncode == 0 and not stdout.strip()
+
+
 @docker
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mode", ["sync", "incremental"])
@@ -192,16 +206,7 @@ async def test_docker_session(mode):
             assert (await a.bash("test ! -e /tmp/marker")).exit_code == 0
             last = (await a.bash("echo $HOSTNAME")).stdout.strip()
             assert last
-        listing = await asyncio.create_subprocess_exec(
-            "docker",
-            "ps",
-            "-aq",
-            "--filter",
-            f"id={last}",
-            stdout=asyncio.subprocess.PIPE,
-        )
-        stdout, _ = await listing.communicate()
-        assert listing.returncode == 0 and not stdout.strip()
+        await assert_removed(last)
     finally:
         await box.close()
 
@@ -220,10 +225,12 @@ async def test_session_cancellation_and_orphans():
                 first.exit_code == next_call.exit_code == 0
                 and first.stdout != next_call.stdout
             )
+            await assert_removed(first.stdout)
             task = asyncio.create_task(s.bash("sleep 30", call_id="wait"))
             await asyncio.sleep(0.3)
             assert await s.cancel("wait")
             await asyncio.gather(task, return_exceptions=True)
+            await assert_removed(next_call.stdout)
             final = await s.bash("echo $HOSTNAME")
             assert final.exit_code == 0 and final.stdout != next_call.stdout
     finally:

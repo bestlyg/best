@@ -25,7 +25,7 @@ import {
   type Snapshot,
 } from "./vfs.mjs";
 import {
-  type RunnerFrame,
+  type BackendFrame,
   type SandboxIdentity,
   type BackendExecution,
   type SessionScope,
@@ -349,10 +349,10 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
     if (handlers.size && backend.supportsCommands === false)
       throw Error("Host commands unavailable");
   }
-  private planMounts(volumes: VolumeMounts): RunnerFrame["mounts"] {
+  private planMounts(volumes: VolumeMounts): BackendFrame["mounts"] {
     const permissions = this.scope.permissions;
     const mode = this.backend.volumeMode ?? "sync";
-    const mounts: RunnerFrame["mounts"] = Object.create(null);
+    const mounts: BackendFrame["mounts"] = Object.create(null);
     for (const [target, v] of Object.entries(volumes)) {
       const name = target.slice(1);
       const c = v.capabilities;
@@ -553,7 +553,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
       }
       directories.clear();
       const r = await command.dispatch(scope, f.args, file);
-      // The Runner splits the reassembled bytes at field boundaries before decoding UTF-8.
+      // The worker splits the reassembled bytes at field boundaries before decoding UTF-8.
       const parts = [Buffer.from(r.stdout), Buffer.from(r.stderr)];
       if (r.file !== undefined) parts.push(Buffer.from(r.file));
       if (command.resultMode === "value" && parts[0].length > 8 << 20)

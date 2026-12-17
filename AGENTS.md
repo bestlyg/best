@@ -8,11 +8,11 @@
 
 ## 桥接层的边界
 
-[设计理念](docs/concepts/bridge.mdx)以 Volume、VFS 和 Backend 为核心。数据源与平台独立扩展。先确定是否需要计算、实时访问和回调。文件操作可独立使用 VFS。已有隔离作业服务用 [SyncBackend](docs/backend/sync.mdx)，实现见 [Python](python/src/best_sandbox/sync.py) 和 [TypeScript](typescript/src/sync.mts)。两端测试分别为 `test_sync_backend.py` 和 `sync-backend.test.mjs`。标准内置执行路径保留 Rust Runner。平台无法满足隔离与权限时拒绝执行。
+[设计理念](docs/concepts/bridge.mdx)以 Volume、VFS 和 Backend 为核心。数据源与平台独立扩展。先确定是否需要计算、实时访问和回调。文件操作可独立使用 VFS。已有隔离作业服务用 [SyncBackend](docs/backend/sync.mdx)，实现见 [Python](python/src/best_sandbox/sync.py) 和 [TypeScript](typescript/src/sync.mts)。两端测试分别为 `test_sync_backend.py` 和 `sync-backend.test.mjs`。标准后端由各自 SDK 实现。平台无法满足隔离与权限时拒绝执行。
 
 ## 沿一次调用定位代码
 
-从 [Python 示例](examples/quickstart-py/main.py) 或 [TypeScript 示例](examples/quickstart-ts/main.ts) 跟踪 `Sandbox.create → spawn → session.bash → session.close → box.close`。两端各自实现宿主逻辑，标准执行后端共用 Rust 可执行程序 `best-sandbox-runner`。默认延迟分配实例，选择预分配时会在 `spawn` 阶段打开后端。
+从 [Python 示例](examples/quickstart-py/main.py) 或 [TypeScript 示例](examples/quickstart-ts/main.ts) 跟踪 `Sandbox.create → spawn → session.bash → session.close → box.close`。两端各自实现宿主逻辑，标准执行后端按本 SDK 语言独立实现。默认延迟分配实例，选择预分配时会在 `spawn` 阶段打开后端。
 
 下表中的 Python 文件位于 [python/src/best_sandbox](python/src/best_sandbox/)，TypeScript 文件位于 [typescript/src](typescript/src/)。
 
@@ -22,33 +22,33 @@
 | 环境、命令解析与校验、事件 | `_environment.py`、`_command.py`、`core.py`、`plugins.py` | `environment.mts`、`command.mts`、`contracts.mts`、`plugins.mts` | [共享用例](contracts/)，尤其是 `command.json` |
 | 挂载、权限、工作区增量、历史 | `vfs.py`、`volumes.py`、`_workspace.py`、`history.py` | `vfs.mts`、`volumes.mts`、`workspace.mts`、`history.mts` | [工作区](docs/concepts/workspace.mdx)、[跨语言快照](integration/test_portable_vfs.py) |
 | 文件视图、Git、ZIP 和 SQLite | `views.py`、`archives.py`、`database.py` | `views.mts`、`archives.mts`、`database.mts` | [选型表](docs/volumes/volume.md)、两端 views 测试、跨语言 SQLite 版本与绑定目录重叠 |
-| 实时卷目录项、分页、缓存、I/O | `_metadata.py`、`_budget.py` | `metadata.mts`、`budget.mts` | [实时卷预算](docs/volumes/budgets.mdx)、`runtime/src/fuse_ops.rs`、`runtime/src/ipc.rs` 和两端 volume metadata 测试 |
+| 实时卷目录项、分页、缓存、I/O | `_metadata.py`、`_budget.py` | `metadata.mts`、`budget.mts` | [实时卷预算](docs/volumes/budgets.mdx)、两端执行模块和两端 volume metadata 测试 |
 | 本地和远端执行、回调、实例回收 | `backends.py` | `backends.mts` | [后端矩阵](docs/backends.mdx)、[集成测试](integration/) |
 | 跨进程租约 | `manager.py` | `managed.mts` | Python 提供 `InstanceManager`，两端均有 `ManagedBackend`。[租约测试](integration/test_managed.py) |
 | TOML、资源限制与运行时选择 | `config.py`、`runtimes.py` | `config.mts`、`limits.mts`、`runtimes.mts` | [配置说明](docs/configuration.mdx)、[运行时](docs/concepts/runtime.mdx) |
 
-Rust 从 [runtime/src/main.rs](runtime/src/main.rs) 解析[逐行 JSON 协议](docs/concepts/protocol.mdx)。进程启动、回收和限制看 `launch.rs`、`process.rs`、`limits.rs`，回调和增量传输看 `bridge.rs`、`workspace.rs`。协议变动要一起核对两端请求、返回类型、回调和来宾 Runner 版本。独立管理器使用另一套长度前缀协议。
+Python 的 `_execution.py` 和 TypeScript 的 `execution.mts` 各自实现[逐行 JSON 协议](docs/concepts/protocol.mdx)、挂载、隔离、回调和回收。Windows 绑定分别在 `_windows.py` 与 `windows.mts`。修改后验证两端行为，特别是超时、取消、挂载回收与环境隔离。
 
-远端初始化见 [自动部署](docs/concepts/protocol.mdx#guest-setup)。两端共用 `python/src/best_sandbox/_guest.sh`，Python 的 `_guest.py` 和 TypeScript 的 `guest.mts` 负责选择二进制与核对响应。改动后测试 `integration/test_cloud.py` 与 `integration/test_guests.py`。更新来宾程序时见[发行包构建](docs/release.mdx#guest-binaries)。
+远端初始化见 [自动部署](docs/concepts/protocol.mdx#guest-setup)。两端共用 `python/src/best_sandbox/_guest.sh`，Python 的 `_guest.py` 和 TypeScript 的 `guest.mts` 负责计算模块摘要与核对响应。改动后测试 `integration/test_cloud.py` 与 `integration/test_guests.py`。更新来宾程序时见[发行包构建](docs/release.mdx#guest-binaries)。
 
-排查挂载时先确认实际后端和卷模式。macOS 默认用 WebDAV 读取只读服务卷，Linux 默认用 FUSE，Windows 默认走 WSL2，原生后端可选 ProjFS 或 WinFsp。远程执行时，在来宾环境核对 Runner、解释器和系统依赖。本地示例使用 `sync`，不能验证按需读取。
+排查挂载时先确认实际后端和卷模式。macOS 默认用 WebDAV 读取只读服务卷，Linux 默认用 FUSE，Windows 默认走 WSL2，原生后端可选 ProjFS 或 WinFsp。远程执行时，在来宾环境核对执行模块、解释器和系统依赖。本地示例使用 `sync`，不能验证按需读取。
 
 ## 保持的设计约定
 
 - `SandboxIdentity` 只表达隔离键和版本。宿主负责业务身份、资源授权、历史文件筛选和执行位置路由。凭据留在宿主，显式传入 `env` 的值对脚本可见。
 - 通用能力同步核对 Python、TypeScript 和共享用例。Python 与 TOML 用 `snake_case`，TypeScript 用 `camelCase`，协议字段按协议定义。公开类型名带上所属概念，如 `VolumeOptions`、`VolumeCapability`。改名直接移除旧导出、旧配置解析和旧用法。
 - Python 默认启用 `bash`、`python`，TypeScript 默认启用 `bash`、`ts`。运行时只用 `RuntimeKind` 字符串，按需显式开启 `js`。宿主读写统一走 `session.vfs`。会话的 `snapshot` 与脚本串行，`vfs.snapshot` 立即读取当前文件。Agent 保留原工具名和审批流程，在处理函数内调用会话。SDK 不自动注册工具。
-- [工作区与临时目录](docs/concepts/workspace.mdx#paths)由 SDK 和 Runner 统一约定。宿主用 `/workspace`，脚本用 `BEST_SANDBOX_WORKSPACE` 和 `TMPDIR`。其他目录通过 `mounts` 提供。调整时同步核对权限、快照、增量传输、历史和 Docker 复用，并运行两端 paths 测试。
-- 挂载用路径到 Volume 的映射。创建会话和更换动态资源时校验整张表，失败保留原卷。Runner 请求按卷发送 `mounts` 记录，响应的 `trees` 只包含同步卷更新。目录卷默认同步，本机 Linux 和 Docker 可选 [bind](docs/volumes/bind.mdx)，仅允许整卷授权。直挂路径不能发给云端或实例管理器。同步卷默认在成功退出后按文件回写，实时可写卷可能在执行中生效。超时或取消不能保证回滚。
+- [工作区与临时目录](docs/concepts/workspace.mdx#paths)由 SDK 和执行模块统一约定。宿主用 `/workspace`，脚本用 `BEST_SANDBOX_WORKSPACE` 和 `TMPDIR`。其他目录通过 `mounts` 提供。调整时同步核对权限、快照、增量传输、历史和 Docker 复用，并运行两端 paths 测试。
+- 挂载用路径到 Volume 的映射。创建会话和更换动态资源时校验整张表，失败保留原卷。执行模块请求按卷发送 `mounts` 记录，响应的 `trees` 只包含同步卷更新。目录卷默认同步，本机 Linux 和 Docker 可选 [bind](docs/volumes/bind.mdx)，仅允许整卷授权。直挂路径不能发给云端或实例管理器。同步卷默认在成功退出后按文件回写，实时可写卷可能在执行中生效。超时或取消不能保证回滚。
 - Command 先用 argparse 或 `node:util.parseArgs` 解析参数，再用 Pydantic 或 Zod 校验输入、输出。处理器接收结构化对象。日志和观测走插件。
-- [会话生命周期](docs/concepts/session.mdx#expiry)由两个 SDK 的 Sandbox 计时。检查自动关闭、并发关闭、预分配和一次性插件事件时运行两端 lifecycle 测试。Runner 的 [遗留目录回收](runtime/src/reclaim.rs) 仅针对有租约标记的私有目录，跳过外部挂载和 Docker 执行目录。
+- [会话生命周期](docs/concepts/session.mdx#expiry)由两个 SDK 的 Sandbox 计时。检查自动关闭、并发关闭、预分配和一次性插件事件时运行两端 lifecycle 测试。执行模块的遗留目录回收仅针对有租约标记的私有目录，跳过外部挂载和 Docker 执行目录。
 - 增量工作区分开计算准备、执行、回收时限。传输中断或缺失完整终态时不发布暂存差异，不自动重放命令。改变实例复用时检查隔离键、版本、取消、撤销和回收。
 
-Docker 默认按调用创建容器。改会话复用时核对 [docker_session.rs](runtime/src/docker_session.rs)、两端后端管道和 [Python](python/tests/test_bind.py)、[TypeScript](typescript/test/bind.test.mjs) 实机用例。使用预装镜像设置 `BEST_TEST_DOCKER=1`。回收容器后不得遗留进程，禁止对直挂源目录递归改权。
+Docker 默认按调用创建容器。改会话复用时核对两端执行模块的 `Container` 与 [Python](python/tests/test_bind.py)、[TypeScript](typescript/test/bind.test.mjs) 实机用例。使用预装镜像设置 `BEST_TEST_DOCKER=1`，禁止对直挂源目录递归改权。
 
 ## 首次运行
 
-在仓库根目录使用 Python 3.12、Node.js 24、Rust 1.83+ 和 Cargo。用 uv 和 pnpm 管理两个工作区，pnpm 版本见 [package.json](package.json)。本地隔离依赖见[验证指南](docs/testing.mdx)。
+在仓库根目录使用 Python 3.12、Node.js 24。用 uv 和 pnpm 管理两个工作区，pnpm 版本见 [package.json](package.json)。本地隔离依赖见[验证指南](docs/testing.mdx)。
 
 ```sh
 uv sync --locked
@@ -58,14 +58,14 @@ pnpm run build
 (cd examples/quickstart-ts && pnpm start)
 ```
 
-两个示例都应依次打印 `report-1` 和 `10`。改 Rust 后先重新执行 `pnpm run build`，它会编译 release Runner、复制 Node 端二进制并编译 TypeScript。直接运行 Node 测试或跨语言测试前也要有最新构建。
+两个示例都应依次打印 `report-1` 和 `10`。直接运行 Node 或跨语言测试前先执行 `pnpm run build`。
 
 ## 按改动选择验证
 
 - 改命令可先跑 `uv run --locked pytest -q python/tests/test_command.py` 和 `node --test typescript/test/command.test.mjs`。其他功能按 [Python 测试](python/tests/) 和 [Node 测试](typescript/test/) 中的对应文件定位。
 - 两端回归用 `uv run --locked pytest -q python/tests`、`pnpm run test`，跨语言用 `uv run --locked pytest -q integration`。每个示例都是独立项目，`pnpm run examples` 验证启动和类型检查。
-- Rust 用 `cargo test --locked --manifest-path runtime/Cargo.toml`。格式、Clippy、平台依赖和 Windows 专项测试见 [SDK CI](.github/workflows/test.yml)。区分跳过、模拟服务和实机验证，云端实例需单独核对回收。
-- 改公开 API 时同步两端索引、每个导出的独立页面和 `scripts/api_notes.mjs`，需要展开成员时更新 `scripts/api_members.mjs`，再跑 `pnpm run docs:api`。改 TOML 时核对 [两份 Schema](docs/public/) 和 `scripts/toml_reference.py`，再跑 `pnpm run docs:toml`。资源限制以 `sandbox.schema.json` 为准，这条命令同时生成两端 SDK 的字段、上限和默认值。随后更新 API 并核对 Rust 的独立校验。生成区外维护说明和示例。
+- 平台依赖和 Windows 专项测试见 [SDK CI](.github/workflows/test.yml)。区分模拟服务、实机验证和跳过项。
+- 改公开 API 时同步两端索引、每个导出的独立页面和 `scripts/api_notes.mjs`，需要展开成员时更新 `scripts/api_members.mjs`，再跑 `pnpm run docs:api`。改 TOML 时核对 [两份 Schema](docs/public/) 和 `scripts/toml_reference.py`，再跑 `pnpm run docs:toml`。资源限制以 `sandbox.schema.json` 为准，这条命令同时生成两端 SDK 的字段、上限和默认值。随后更新 API 并核对两端执行模块的行为。生成区外维护说明和示例。
 
 ## 同步文档
 

@@ -8,7 +8,7 @@ from pathlib import Path
 base = Path(__file__).parent
 args = sys.argv[1:]
 if "best-sandbox-prepare probe " in args[-1]:
-    print("preinstalled")
+    print("cached")
 elif args[0] == "start":
     assert args == ["start", "example", "--detach"]
     print("fixture-id")

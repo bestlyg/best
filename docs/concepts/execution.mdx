@@ -49,7 +49,7 @@ const box = Sandbox.create({ runtimes: ["bash", "ts", "js"] })
 
 适合把 `cat`、`sort` 等已有程序串成管道。传入文件名等外部数据时，用 `argv` 和带引号的 `"$1"`，避免将内容直接拼进命令。
 
-在 Unix 上，Runner 默认用 `/bin/bash --noprofile --norc -s` 执行内联脚本，支持 Bash 数组和 `[[ ... ]]`。原生 Windows 后端需要 [Git for Windows](../backend/winfsp) 提供 Bash。
+在 Unix 上，执行模块默认用 `/bin/bash --noprofile --norc -s` 执行内联脚本，支持 Bash 数组和 `[[ ... ]]`。原生 Windows 后端需要 [Git for Windows](../backend/winfsp) 提供 Bash。
 
 <Tabs>
 
@@ -79,7 +79,7 @@ const result = await s.bash("nums=(20 22); echo $((nums[0] + nums[1]))")
 
 处理结构化文件或做数值计算时，可以用 Python 标准库把解析、校验和计算放进同一进程。需要导入相邻模块时用[文件入口](#按文件执行)。
 
-对内联源码，Runner 默认用 `-I -B -` 启动 Python 3。隔离模式下，当前目录和用户级包目录不会自动加入模块搜索路径。需要读取输入时，直接用相对路径打开挂载的文件，例如 `open("input/data.csv")`。
+对内联源码，执行模块默认用 `-I -B -` 启动 Python 3。隔离模式下，当前目录和用户级包目录不会自动加入模块搜索路径。需要读取输入时，直接用相对路径打开挂载的文件，例如 `open("input/data.csv")`。
 
 <Tabs>
 
@@ -157,7 +157,7 @@ const result = await s.js("console.log(await Promise.resolve(6 * 7))")
 
 ## 按文件执行
 
-`run_file(path)` / `runFile(path)` 接受包含挂载名的逻辑绝对路径。SDK 用后缀选择运行时，Runner 把文件路径作为单独的参数传给解释器。这样脚本可以使用真实文件名和同目录模块。直接传入的内联代码不会自动保存在工作区。
+`run_file(path)` / `runFile(path)` 接受包含挂载名的逻辑绝对路径。SDK 用后缀选择运行时，执行模块把文件路径作为单独的参数传给解释器。这样脚本可以使用真实文件名和同目录模块。直接传入的内联代码不会自动保存在工作区。
 
 在[已打开的会话 s](../advanced#用一个最小会话运行各页示例) 中创建一个有两个文件的项目。两段代码都输出 `42`，随后可以修改任意文件并再次执行入口。
 
@@ -269,7 +269,7 @@ console.log(result.stdout.trim())
 
 </Tabs>
 
-用 `s.inspect()["executions"]`（Python）或 `s.inspect().executions`（Node）按调用 ID 查看状态。脚本超时从 Runner 完成文件准备、即将启动解释器时起算。观测事件的耗时还包括排队、实例分配、挂载和传输。
+用 `s.inspect()["executions"]`（Python）或 `s.inspect().executions`（Node）按调用 ID 查看状态。脚本超时从执行模块完成文件准备、即将启动解释器时起算。观测事件的耗时还包括排队、实例分配、挂载和传输。
 
 | 状态 | 含义和处理方式 |
 |---|---|
@@ -346,10 +346,10 @@ const result = await s.run("js", 'import "./workspace/show.mjs"', {
 
 | 后端 | 解释器与依赖 |
 |---|---|
-| [macOS](../backend/macos) | 从 Runner 的受信 `PATH` 解析 Node.js。可用 `python` 选项指定 Python 安装路径。Seatbelt 需要允许读取相应动态库 |
+| [macOS](../backend/macos) | 从执行模块的受信 `PATH` 解析 Node.js。可用 `python` 选项指定 Python 安装路径。Seatbelt 需要允许读取相应动态库 |
 | [Linux](../backend/linux) | Bubblewrap 从隔离环境内解析 `python3`，Node 二进制只读挂载到 `/run/best/node`。共享库需能在系统目录中解析 |
 | [Docker](../backend/docker) | 镜像需预装所选解释器。只运行 Node.js 可选 `node:24-bookworm-slim`。Docker 不提供宿主命令回调 |
-| 云端、MicroVM、AgentENV | 来宾需安装同版本的 [Rust Runner](./protocol#构建和自检)、Bubblewrap 和相应解释器 |
+| 云端、MicroVM、AgentENV | 来宾需安装[SDK 对应解释器](./protocol#guest-setup)、Bubblewrap 和相应解释器 |
 | [自定义后端](../backend/custom) | 按[协议版本和语言](./protocol#版本与语言)校验请求，拒绝未知组合 |
 
 ## 常见问题

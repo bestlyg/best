@@ -26,13 +26,5 @@ packages = ["src/best_sandbox"]
 [tool.pytest.ini_options]
 asyncio_default_fixture_loop_scope = "function"
 
-[tool.hatch.build.targets.wheel.hooks.custom]
-
 [tool.hatch.build.targets.sdist]
-artifacts = ["guest-runners/*.gz"]
-include = ["src", "hatch_build.py", "README.md", "LICENSE", "pyproject.toml"]
-
-[tool.hatch.build.targets.sdist.force-include]
-"../runtime/Cargo.toml" = "_runner/Cargo.toml"
-"../runtime/Cargo.lock" = "_runner/Cargo.lock"
-"../runtime/src" = "_runner/src"
+include = ["src", "README.md", "LICENSE", "pyproject.toml"]

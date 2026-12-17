@@ -64,7 +64,7 @@ subprocess.run(["head", "-n", "1", str(orders)], check=True)
 
 <SequenceDiagram
   title="head 第一次读取 orders.csv"
-  actors={['来宾中的 head', 'FUSE 与 Runner', '宿主 SDK']}
+  actors={['来宾中的 head', 'FUSE 与执行模块', '宿主 SDK']}
   steps={[
     [1, 2, '查询路径和属性'],
     [2, 3, '查询 orders.csv'],
@@ -80,7 +80,7 @@ subprocess.run(["head", "-n", "1", str(orders)], check=True)
 有三个地方很容易混在一起。
 
 - **FUSE 在脚本运行的机器上。** 文件操作发生在来宾内核里。即使宿主是 Mac，远端 Linux 虚拟机也用自己的 FUSE。给应用所在的 Mac 装 macFUSE 对这次读取没有帮助。
-- **Runner 在执行端提供文件操作。** 它处理目录列举、属性查询和按偏移读取，把需要宿主回答的问题沿[执行通道](../concepts/protocol)送回去。只把 FUSE 装进虚拟机，系统还不知道 `orders.csv` 在哪里。
+- **执行模块在执行端提供文件操作。** 它处理目录列举、属性查询和按偏移读取，把需要宿主回答的问题沿[执行通道](../concepts/protocol)送回去。只把 FUSE 装进虚拟机，系统还不知道 `orders.csv` 在哪里。
 - **宿主决定能看见什么。** 应用把获准的文件交给[文件卷](../volumes/http)，SDK 根据会话的挂载表和路径权限处理请求。下载地址和请求头可以留在宿主。换成内存卷时，同一条读路径完全可以没有 HTTP 请求。
 
 这里也有一条边界。把两个地址交给 `HttpVolume`，目录里就只有映射出来的文件。明天源站多了一张表，应用需要更新映射，或者用[自定义卷](../volumes/custom)按需列出可见目录。FUSE 并不知道业务上什么叫“最新”。

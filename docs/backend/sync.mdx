@@ -2,7 +2,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 # SyncBackend 同步接入自有服务
 
-当计算平台已经能隔离运行脚本并交换文件时，给 `SyncBackend` 一个受信的异步函数即可。SDK 传入可见文件和脚本参数，函数返回执行状态和文件变更。接入方无需部署 Rust Runner、解析逐行协议或编码 Base64。
+当计算平台已经能隔离运行脚本并交换文件时，给 `SyncBackend` 一个受信的异步函数即可。SDK 传入可见文件和脚本参数，函数返回执行状态和文件变更。接入方无需部署执行模块、解析逐行协议或编码 Base64。
 
 **适合**输入可一次传完、计算平台只返回少量产物的任务。**代价**是每次调用都要准备完整的授权视图。若要按需读取大量远程文件、执行宿主命令或跨调用传递增量块，请比较[其他后端](../backends#capabilities)。
 
@@ -106,12 +106,12 @@ try {
 
 ## 只构建 SDK
 
-正式发布流程仍包含平台 Runner。只开发 VFS 或接入自有服务时，可以在仓库根目录运行以下命令。Python 示例使用独立环境，TypeScript 示例的启动脚本只编译 SDK。
+正式发布流程仍包含平台执行模块。只开发 VFS 或接入自有服务时，可以在仓库根目录运行以下命令。Python 示例使用独立环境，TypeScript 示例的启动脚本只编译 SDK。
 
 ```sh
-(cd examples/bridge-py && BEST_SANDBOX_SKIP_RUNNER=1 uv run --isolated --locked python main.py)
+(cd examples/bridge-py && uv run --isolated --locked python main.py)
 pnpm install --frozen-lockfile --ignore-scripts
 (cd examples/bridge-ts && pnpm start)
 ```
 
-单独构建时使用 `BEST_SANDBOX_SKIP_RUNNER=1 uv build --wheel python` 或 `pnpm run build:sdk`。后者不会移除以前构建的二进制。需要标准本地执行后端时，使用完整构建并检查[系统依赖](../testing)。
+Python 和 Node 包使用统一的[构建入口](../release)。同步接入已有作业服务时，SDK 只调用注册的函数。

@@ -24,21 +24,19 @@
     "dist/*.mjs",
     "dist/_guest.txt",
     "dist/*.d.mts",
-    "runtime/*/best-sandbox-runner*",
     "README.md",
     "LICENSE"
   ],
   "scripts": {
-    "build:sdk": "node ../scripts.mjs --sdk-only && tsc -p tsconfig.json",
     "build": "node ../scripts.mjs && tsc -p tsconfig.json",
     "prepack": "pnpm run build",
     "test": "tsc --noEmit --strict --module NodeNext --target ES2023 --skipLibCheck test/consumer.mts && node --test test/*.test.mjs"
   },
   "dependencies": {
-    "zod": "^4.0.0",
     "fflate": "^0.8.4",
     "smol-toml": "^1.4.2",
-    "yauzl": "^3.4.0"
+    "yauzl": "^3.4.0",
+    "zod": "^4.0.0"
   },
   "peerDependencies": {
     "e2b": "2.67.1",
@@ -54,12 +52,15 @@
   },
   "devDependencies": {
     "@types/node": "^22.19.0",
+    "@types/yauzl": "^2.10.3",
     "e2b": "2.67.1",
-    "typescript": "^5.9.3",
     "opendal": "^0.50.0",
-    "@types/yauzl": "^2.10.3"
+    "typescript": "^5.9.3"
   },
   "publishConfig": {
     "access": "public"
+  },
+  "optionalDependencies": {
+    "koffi": "^3.5.0"
   }
 }

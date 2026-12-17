@@ -13,7 +13,7 @@ import { PostDate } from "../../theme/Blog"
 
 [← 返回博客](../blog) · <PostDate />
 
-把 [FUSE 按需读文件的方案](./fuse-and-open)搬到桌面端时，我很希望 Mac 和 Linux 能共用一套实现。Runner 已经会处理目录、属性和读取请求，Mac 上接入 macFUSE，连上层脚本都不用改。
+把 [FUSE 按需读文件的方案](./fuse-and-open)搬到桌面端时，我很希望 Mac 和 Linux 能共用一套实现。执行模块已经会处理目录、属性和读取请求，Mac 上接入 macFUSE，连上层脚本都不用改。
 
 站在第一次打开桌面应用的用户那边，这件事就有点奇怪了。
 
@@ -23,7 +23,7 @@ import { PostDate } from "../../theme/Blog"
 
 ## 安装包、系统开关、实际挂载是三件事
 
-排查时，第一件事很容易确认。BestSandbox 的 Rust Runner 在需要挂载时才加载 `/usr/local/lib/libfuse.2.dylib`。能找到这个文件，说明库在机器上。接下来还要看 Runner 选择了哪条路径。
+排查时，第一件事很容易确认。BestSandbox 的执行模块在需要挂载时才加载 `/usr/local/lib/libfuse.2.dylib`。能找到这个文件，说明库在机器上。接下来还要看执行模块选择了哪条路径。
 
 ```text
 backend=fskit,local,nobrowse
@@ -41,7 +41,7 @@ backend=fskit,local,nobrowse
 
 **第一回，宿主读到了文件。** 调用 `session.vfs.read_file("/assets/check.txt")` 能拿到内容，证明宿主的挂载表和数据源能工作。这条路径压根没经过系统挂载。
 
-**第二回，沙箱也跑通了。** 在空工作区里执行 `echo 42`，Runner 能启动脚本。可默认工作区使用同步副本，这次调用还用不上 macFUSE。
+**第二回，沙箱也跑通了。** 在空工作区里执行 `echo 42`，执行模块能启动脚本。可默认工作区使用同步副本，这次调用还用不上 macFUSE。
 
 后来我把测试缩到只剩一个文件。显式选 `fuse`，挂一个只读内存卷，让单独的 `cat` 进程把内容读出来。这样暂时不用排查 HTTP 地址、认证和网络。
 
@@ -68,7 +68,7 @@ async def main():
 asyncio.run(main())
 ```
 
-我在启用了 macFUSE 的 Mac 上跑这段程序，得到了 `42`。如果在启动脚本前就出现 `FUSE unavailable` 或 `FUSE mount timeout`，可以先核对当前账户的扩展状态和程序实际加载的库。Runner 启动挂载进程后，还会等挂载点的设备号改变才继续。单看进程已经启动，仍然早了一步。
+我在启用了 macFUSE 的 Mac 上跑这段程序，得到了 `42`。如果在启动脚本前就出现 `FUSE unavailable` 或 `FUSE mount timeout`，可以先核对当前账户的扩展状态和程序实际加载的库。执行模块启动挂载进程后，还会等挂载点的设备号改变才继续。单看进程已经启动，仍然早了一步。
 
 ## 差一个斜线，查错了整台机器
 

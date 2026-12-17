@@ -24,10 +24,10 @@ import {
   type LocalBackendOptions,
   type CloudBackendOptions,
   type BackendExecution,
-  type RunnerFrame,
-  type RunnerReply,
-  type RunnerFileTree,
-  type RunnerDispatch,
+  type BackendFrame,
+  type BackendReply,
+  type BackendFileTree,
+  type BackendDispatch,
   type RuntimeKind,
   type RuntimeExecutor,
   type SandboxResult,
@@ -47,12 +47,12 @@ Sandbox.create({ backend: new MacOSSandboxBackend(local) });
 const cloud: CloudBackendOptions = { template: "test", apiKey: "key" };
 function runBackend(
   handle: BackendExecution,
-  frame: RunnerFrame,
-  dispatch: RunnerDispatch,
-): Promise<RunnerReply> {
+  frame: BackendFrame,
+  dispatch: BackendDispatch,
+): Promise<BackendReply> {
   for (const mount of Object.values(frame.mounts)) {
     if (mount.mode === "sync") {
-      const files: RunnerFileTree = mount.files;
+      const files: BackendFileTree = mount.files;
       void files;
     }
   }

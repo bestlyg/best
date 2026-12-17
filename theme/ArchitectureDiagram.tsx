@@ -34,7 +34,7 @@ export default function ArchitectureDiagram() {
         </div>
         <div className="zone blue">执行环境</div>
         <a className="node blue" href={withBase("/concepts/protocol")}>
-          Rust Runner<small>准备文件视图，启动隔离进程</small>
+          SDK 执行模块<small>准备文件视图，启动隔离进程</small>
         </a>
         <div className="stem blue" aria-hidden="true"></div>
         <a className="node blue" href={withBase("/concepts/runtime")}>

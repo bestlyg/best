@@ -3,17 +3,17 @@ import SequenceDiagram from "../theme/SequenceDiagram"
 
 # 架构与执行流程
 
-BestSandbox 通过 [Volume、VFS 和 Backend](./concepts/bridge) 连接数据和执行环境。应用可以单独使用 VFS，可以用 [SyncBackend](./backend/sync) 把文件交给自有服务，也可以采用下图中的 Rust Runner 执行路径。
+BestSandbox 通过 [Volume、VFS 和 Backend](./concepts/bridge) 连接数据和执行环境。应用可以单独使用 VFS，可以用 [SyncBackend](./backend/sync) 把文件交给自有服务，也可以采用下图中的 内置后端执行路径。
 
-在这条路径中，应用通过 Python 或 TypeScript SDK 管理会话。宿主保留挂载表、回调函数和源站凭据，向 Runner 发送本次执行需要的文件视图、脚本、参数和可用命令名。
+在这条路径中，应用通过 Python 或 TypeScript SDK 管理会话。宿主保留挂载表、回调函数和源站凭据，向执行模块发送本次执行需要的文件视图、脚本、参数和可用命令名。
 
 ## 宿主与执行环境 {#layers}
 
 <ArchitectureDiagram />
 
-点击图中任一节点可查看对应指南。本地执行时，宿主与脚本可以在同一台机器上。选择 [Cube](./backend/cube) 时，SDK 仍在应用一侧，Runner 和解释器运行在远端 VM 内。
+点击图中任一节点可查看对应指南。本地执行时，宿主与脚本可以在同一台机器上。选择 [Cube](./backend/cube) 时，SDK 仍在应用一侧，执行模块和解释器运行在远端 VM 内。
 
-宿主可以直接注册本语言的函数和对象。两端共用 Rust 的运行协议和平台隔离实现，入口在 `runtime/src/main.rs`。在[支持双向通信的后端](./backends#capabilities)上，脚本还可以通过 Runner 向宿主请求文件或调用已注册的命令。
+Python 执行模块位于 `python/src/best_sandbox/_execution.py`，TypeScript 对应 `typescript/src/execution.mts`。两端使用相同的请求字段和回调语义，分别调用系统隔离工具。[支持双向通信的后端](./backends#capabilities)可以向宿主请求文件或调用已注册的命令。
 
 | 层 | 由谁实现 | 主要职责 |
 |---|---|---|
@@ -23,7 +23,7 @@ BestSandbox 通过 [Volume、VFS 和 Backend](./concepts/bridge) 连接数据和
 | [VFS](./volumes/vfs) | 宿主 SDK | 挂载表、路径权限、同步差异、工作区快照与恢复 |
 | [Volume](./volumes/volume) | 内置卷、[OpenDAL](./volumes/opendal) 或自定义实现 | 实际存储、条件提交、范围读取 |
 | Backend | 平台适配器 | 分配实例、传输请求、处理取消、回收资源 |
-| Runner | Rust 独立可执行程序 | 投影文件、选择系统隔离策略、执行脚本并收集结果 |
+| 内置后端 | 本 SDK 的 Python 或 Node.js 子进程 | 选择平台隔离策略、投影文件、执行脚本并收集结果 |
 
 ## 一次执行经过哪些步骤
 
@@ -59,7 +59,7 @@ BestSandbox 通过 [Volume、VFS 和 Backend](./concepts/bridge) 连接数据和
 | 想弄清的问题 | 对应流程 |
 |---|---|
 | Agent 里的 `bash` 在哪里切换到沙箱执行？ | [工具调用时序](./harness#从一个-bash-工具开始) |
-| Cube 怎样申请 VM、连接来宾并运行脚本？ | [Cube 两条链路](./backend/cube#两条链路的认证) · [Runner 自动部署](./concepts/protocol#guest-setup) |
+| Cube 怎样申请 VM、连接来宾并运行脚本？ | [Cube 两条链路](./backend/cube#两条链路的认证) · [执行模块自动部署](./concepts/protocol#guest-setup) |
 | 脚本读取远端文件，什么时候会下载正文？ | [挂载模式判断](./volumes/modes#先判断这个挂载是否受模式影响) · [HTTP 范围读取](./volumes/http#按需读取与一致性) |
 | 脚本调用宿主命令时，谁校验参数和返回值？ | [Command 回调](./plugins/command#定义输入、输出和处理器) |
 | 退出码非零时，工作区会留下什么？ | [暂存文件提交策略](./concepts/workspace#commit) |
@@ -84,8 +84,8 @@ BestSandbox 通过 [Volume、VFS 和 Backend](./concepts/bridge) 连接数据和
 
 ## 运行协议
 
-SDK 将授权后的文件视图和执行参数交给后端。共享 Runner 使用逐行 JSON 传输请求、回调与最终结果。对接其他计算平台时，可先判断能否直接使用 [SyncBackend](./backend/sync)。需要双向通信时，再核对[协议帧](./concepts/protocol)。
+SDK 将授权后的文件视图和执行参数交给后端。各 SDK 的执行模块使用逐行 JSON 传输请求、回调与最终结果。对接其他计算平台时，可先判断能否直接使用 [SyncBackend](./backend/sync)。需要双向通信时，再核对[协议帧](./concepts/protocol)。
 
 ## 部署边界
 
-本地后端依赖系统提供的隔离机制。本地安装包提供对应平台的 Rust 二进制，Node 默认执行 Bash 与 TypeScript 时无需安装 Python。远程后端在分配实例后[检查并按需上传 Runner](./concepts/protocol#guest-setup)。执行端仍需提供所选解释器和系统依赖。自定义 Backend 负责落实自身的隔离约定。处理对抗性代码时，需要在宿主以外配置进程数、CPU、磁盘与网络限制。请先核对[后端支持范围](./backends)与[验证矩阵](./testing)。 [隔离边界](./concepts/isolation)列出了宿主与执行环境各自需要承担的责任。
+本地后端依赖系统提供的隔离机制。Node 默认执行 Bash 与 TypeScript 时无需安装 Python。远程后端在分配实例后[检查并按需上传执行模块](./concepts/protocol#guest-setup)。执行端仍需提供所选解释器和系统依赖。自定义 Backend 负责落实自身的隔离约定。处理对抗性代码时，需要在宿主以外配置进程数、CPU、磁盘与网络限制。请先核对[后端支持范围](./backends)与[验证矩阵](./testing)。 [隔离边界](./concepts/isolation)列出了宿主与执行环境各自需要承担的责任。

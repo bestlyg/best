@@ -23,9 +23,9 @@ pageClass: api-reference api-detail
 
 | [`BackendExecution`](#backendexecution) · `run` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="backendexecution-run" data-path="run" href="#backendexecution-run"><code>run()</code></a><br><code class="api-type">Promise&lt;<a href="./runnerreply">RunnerReply</a>&gt;</code><br><small>方法返回</small> | 执行一次脚本。必须在相关进程和回调完成清理后才结束，成功时返回 RunnerReply。 |
-| <a class="api-member" id="backendexecution-run-frame" data-path="run.frame" href="#backendexecution-run-frame"><code>frame</code></a><br><code class="api-type"><a href="./runnerframe">RunnerFrame</a></code><br><small>参数 · 必填</small> | 本次语言、代码、资源预算和文件快照。 |
-| <a class="api-member" id="backendexecution-run-dispatch" data-path="run.dispatch" href="#backendexecution-run-dispatch"><code>dispatch</code></a><br><code class="api-type"><a href="./runnerdispatch">RunnerDispatch</a></code><br><small>参数 · 必填</small> | 把需要宿主处理的命令和在线卷请求送回当前会话。 |
+| <a class="api-member" id="backendexecution-run" data-path="run" href="#backendexecution-run"><code>run()</code></a><br><code class="api-type">Promise&lt;<a href="./backendreply">BackendReply</a>&gt;</code><br><small>方法返回</small> | 执行一次脚本。必须在相关进程和回调完成清理后才结束，成功时返回 BackendReply。 |
+| <a class="api-member" id="backendexecution-run-frame" data-path="run.frame" href="#backendexecution-run-frame"><code>frame</code></a><br><code class="api-type"><a href="./backendframe">BackendFrame</a></code><br><small>参数 · 必填</small> | 本次语言、代码、资源预算和文件快照。 |
+| <a class="api-member" id="backendexecution-run-dispatch" data-path="run.dispatch" href="#backendexecution-run-dispatch"><code>dispatch</code></a><br><code class="api-type"><a href="./backenddispatch">BackendDispatch</a></code><br><small>参数 · 必填</small> | 把需要宿主处理的命令和在线卷请求送回当前会话。 |
 | <a class="api-member" id="backendexecution-run-signal" data-path="run.signal" href="#backendexecution-run-signal"><code>signal</code></a><br><code class="api-type">AbortSignal</code><br><small>参数 · 必填</small> | 超时或用户取消时触发。实现方应停止本次工作并回收子进程。 |
 
 ## `close`
@@ -41,10 +41,10 @@ pageClass: api-reference api-detail
 export interface BackendExecution {
   readonly instanceId?: string;
   run(
-    frame: RunnerFrame,
-    dispatch: RunnerDispatch,
+    frame: BackendFrame,
+    dispatch: BackendDispatch,
     signal: AbortSignal,
-  ): Promise<RunnerReply>;
+  ): Promise<BackendReply>;
   close(): Promise<void>;
 }
 ```

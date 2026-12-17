@@ -110,7 +110,6 @@ async def test_windows_transport_and_live_callback(monkeypatch, tmp_path, name):
     wsl = name == "wsl"
     monkeypatch.setattr(b.backends, "sys", SimpleNamespace(platform="win32"))
     monkeypatch.setenv("SystemRoot", str(tmp_path))
-    monkeypatch.setattr(b.backends, "_runner", lambda: tmp_path / "runner.exe")
 
     async def transport(argv, cfg, dispatch, *, stop_on_eof):
         assert stop_on_eof
@@ -128,8 +127,11 @@ async def test_windows_transport_and_live_callback(monkeypatch, tmp_path, name):
                 "--cd",
                 "/",
                 "--exec",
-                "/usr/local/bin/best-sandbox-runner",
-                "--wsl2",
+                "/bin/sh",
+                "-c",
+                'grep -qi microsoft-standard /proc/sys/kernel/osrelease || exit 1; exec python3 -IB "$(wslpath -u "$1")"',
+                "sdk",
+                b.backends._WORKER[-1],
             ]
             assert cfg["backend"] == "linux"
             command = await dispatch(
@@ -137,7 +139,7 @@ async def test_windows_transport_and_live_callback(monkeypatch, tmp_path, name):
             )
             assert command["stdout"] == "42"
         else:
-            assert argv == [str(tmp_path / "runner.exe")]
+            assert argv == b.backends._WORKER
             assert cfg["backend"] == name and cfg["python"] == "python.exe"
         if name == "projfs":
             assert cfg["mounts"]["output"]["writable"]

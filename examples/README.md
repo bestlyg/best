@@ -25,7 +25,7 @@
 
 ## 在示例目录运行
 
-从源码启动示例需要 Rust 1.83 以上工具链，用于编译公共 Runner。Python 示例使用 Python 3.11 以上版本，Node 示例使用 Node.js 22.19 以上版本。使用支持 Seatbelt 的 macOS、装有 Bubblewrap 的 Linux，或已配置 [WSL2](../docs/backend/wsl.mdx) 的 Windows，详见[后端要求](../docs/backends.mdx)。以下两组命令分别从仓库根目录开始，可将目录名替换为表中同一列的任意项目。
+Python 示例使用 Python 3.11 以上版本，Node 示例使用 Node.js 22.19 以上版本。使用支持 Seatbelt 的 macOS、装有 Bubblewrap 的 Linux，或已配置 [WSL2](../docs/backend/wsl.mdx) 的 Windows，详见[后端要求](../docs/backends.mdx)。以下两组命令分别从仓库根目录开始，可将目录名替换为表中同一列的任意项目。
 
 ```sh
 cd examples/quickstart-py

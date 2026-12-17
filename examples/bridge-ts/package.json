@@ -7,7 +7,7 @@
     "node": ">=22.19.0"
   },
   "scripts": {
-    "prestart": "pnpm --filter best-sandbox run build:sdk",
+    "prestart": "pnpm --filter best-sandbox run build",
     "start": "node main.ts",
     "typecheck": "tsc --noEmit"
   },

@@ -7,19 +7,19 @@ pageClass: api-reference api-detail
 
 [TypeScript API](../typescript) · [执行后端](../typescript#执行后端)
 
-云端适配器依赖的最小实例接口。`setTimeout` 接收毫秒，`commands.run` 启动支持输入流和输出回调的后台任务，并返回等待与终止方法。自定义提供方还需支持[准备 Runner](../../concepts/protocol#guest-setup) 的固定 Shell 命令、Base64 分块输入和短文本状态输出。
+云端适配器依赖的最小实例接口。`setTimeout` 接收毫秒，`commands.run` 启动支持输入流和输出回调的后台任务，并返回等待与终止方法。自定义提供方还需支持[准备 执行模块](../../concepts/protocol#guest-setup) 的固定 Shell 命令、Base64 分块输入和短文本状态输出。
 
 <!-- api:CloudVM -->
 
-类型 · `import type { CloudVM } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L590)
+类型 · `import type { CloudVM } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L583)
 
 ## 成员与类型
 
 | [`CloudVM`](#cloudvm) · 成员与类型 | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="cloudvm-sandboxid" data-path="sandboxId" href="#cloudvm-sandboxid"><code>sandboxId</code></a><br><code class="api-type">string</code><br><small>字段 · 必填</small> | 云平台返回的实例编号，通常用作 BackendExecution 的 instanceId。 |
-| <a class="api-member" id="cloudvm-commands" data-path="commands" href="#cloudvm-commands"><code>commands</code></a><br><code class="api-type">object</code><br><small>字段 · 必填</small> | 云平台的远程命令接口。用于检查环境、按需安装 Runner 和执行脚本。 |
-| <a class="api-member" id="cloudvm-commands-run" data-path="commands.run" href="#cloudvm-commands-run"><code>commands.<wbr>run</code></a><br><code class="api-type">(cmd, opts) =&gt; Promise&lt;object&gt;</code><br><small>字段 · 必填</small> | 异步在来宾中启动准备命令或 Runner，返回可写入、等待与终止的进程句柄。 |
+| <a class="api-member" id="cloudvm-commands" data-path="commands" href="#cloudvm-commands"><code>commands</code></a><br><code class="api-type">object</code><br><small>字段 · 必填</small> | 云平台的远程命令接口。用于检查环境、按需安装执行模块和执行脚本。 |
+| <a class="api-member" id="cloudvm-commands-run" data-path="commands.run" href="#cloudvm-commands-run"><code>commands.<wbr>run</code></a><br><code class="api-type">(cmd, opts) =&gt; Promise&lt;object&gt;</code><br><small>字段 · 必填</small> | 异步在来宾中启动准备命令或执行模块，返回可写入、等待与终止的进程句柄。 |
 | <a class="api-member" id="cloudvm-commands-run-cmd" data-path="commands.run.cmd" href="#cloudvm-commands-run-cmd"><code>commands.<wbr>run.<wbr>cmd</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | SDK 生成的准备或启动命令。脚本代码随后通过标准输入传递。 |
 | <a class="api-member" id="cloudvm-commands-run-opts" data-path="commands.run.opts" href="#cloudvm-commands-run-opts"><code>commands.<wbr>run.<wbr>opts</code></a><br><code class="api-type">object</code><br><small>参数 · 必填</small> | 交互式运行命令需要的后台执行、流处理、用户和超时选项。 |
 | <a class="api-member" id="cloudvm-commands-run-opts-background" data-path="commands.run.opts.background" href="#cloudvm-commands-run-opts-background"><code>commands.<wbr>run.<wbr>opts.<wbr>background</code></a><br><code class="api-type">true</code><br><small>字段 · 必填</small> | 固定为 true，启动后立即获得进程句柄。 |

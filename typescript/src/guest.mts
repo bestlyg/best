@@ -7,67 +7,42 @@ type Exchange = (
   payload: string,
   signal: AbortSignal,
 ) => Promise<string>;
-const guest = "best-sandbox-runner";
-
-async function binary(target: "linux-x64" | "linux-arm64") {
-  const url = new URL(`../runtime/${target}/${guest}`, import.meta.url);
-  const data = await readFile(url).catch(() => {
-    throw Error(
-      `Missing ${target} Runner. Stage the guest binaries or preinstall ${guest} on the guest`,
-    );
-  });
-  if (
-    data.subarray(0, 6).toString("hex") !== "7f454c460201" ||
-    data.length < 20 ||
-    data.readUInt16LE(18) !== (target === "linux-x64" ? 62 : 183)
-  )
-    throw Error(`Invalid ${target} Runner`);
-  return data;
-}
-
 // Arguments are generated locally. Never turn guest output into a command or path.
 export async function prepareGuest(exchange: Exchange, signal: AbortSignal) {
   const deadline = AbortSignal.any([signal, AbortSignal.timeout(120000)]);
   deadline.throwIfAborted();
-  const [source, manifest] = await Promise.all([
+  const [source, data] = await Promise.all([
     readFile(new URL("./_guest.txt", import.meta.url), "utf8"),
-    readFile(new URL("../package.json", import.meta.url), "utf8"),
+    readFile(new URL("./execution.mjs", import.meta.url)),
   ]);
-  const version = JSON.parse(manifest).version;
-  if (!/^[0-9][a-zA-Z0-9.+-]*$/.test(version))
-    throw Error("Invalid Runner version");
+  const digest = createHash("sha256").update(data).digest("hex");
   const script = source.replaceAll("\r\n", "\n").replaceAll("'", "'\"'\"'");
   async function request(action: string, args: string[] = [], payload = "") {
     deadline.throwIfAborted();
     const command = [
       `/bin/sh -c '${script}' best-sandbox-prepare`,
       action,
-      version,
+      "mjs",
+      digest,
       ...args,
     ].join(" ");
     const reply = (await exchange(command, payload, deadline)).trim();
     deadline.throwIfAborted();
     if (/^error:[a-z0-9]{1,25}$/.test(reply))
-      throw Error("Guest Runner preparation failed: " + reply.slice(6));
+      throw Error("Guest Node module preparation failed: " + reply.slice(6));
     return reply;
   }
-  const target = await request("probe");
-  if (target === "preinstalled") return guest;
-  if (target !== "linux-x64" && target !== "linux-arm64")
-    throw Error("Invalid guest Runner probe");
-  const data = await binary(target);
-  const digest = createHash("sha256").update(data).digest("hex");
-  const status = await request("check", [digest]);
+  const status = await request("probe");
   if (status === "upload") {
     const payload = data.toString("base64");
     if (
-      (await request("install", [digest, String(payload.length)], payload)) !==
+      (await request("install", [String(payload.length)], payload)) !==
       "installed"
     )
-      throw Error("Guest Runner installation failed");
+      throw Error("Guest Node module installation failed");
   } else if (status !== "cached")
-    throw Error("Invalid guest Runner cache response");
-  return `"$HOME/.best-sandbox-runners/${digest}"`;
+    throw Error("Invalid guest Node module cache response");
+  return `node "$HOME/.best-sandbox-exec/${digest}.mjs"`;
 }
 
 export function prepareCloud(vm: CloudVM, signal: AbortSignal) {
@@ -81,7 +56,7 @@ export function prepareCloud(vm: CloudVM, signal: AbortSignal) {
       timeoutMs: 120000,
       onStdout: async (chunk) => {
         if (output.length + chunk.length > 1024)
-          throw Error("Invalid guest Runner preparation response");
+          throw Error("Invalid guest Node module preparation response");
         output += chunk;
       },
     });
@@ -92,9 +67,9 @@ export function prepareCloud(vm: CloudVM, signal: AbortSignal) {
     deadline.addEventListener("abort", abort, { once: true });
     try {
       deadline.throwIfAborted();
-      for (let i = 0; i < payload.length; i += 65536) {
+      for (let i = 0; i < payload.length; i += 32768) {
         deadline.throwIfAborted();
-        await process.sendStdin(payload.slice(i, i + 65536));
+        await process.sendStdin(payload.slice(i, i + 32768));
       }
       await process.wait();
       return output;
