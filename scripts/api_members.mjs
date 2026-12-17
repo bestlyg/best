@@ -1,4 +1,4 @@
-import { explain, pathDefaults } from "./api_notes.mjs";
+import { explain } from "./api_notes.mjs";
 
 // These shapes cross a dict, Record or Callable boundary in the public API.
 // Keep them distinct from declarations so the guides identify usage contracts.
@@ -20,8 +20,6 @@ function contracts(entries, py) {
   }
   const table = py ? "dict" : "TomlTable";
   fields("SandboxConfig", (py ? "__init__" : "constructor") + ".data.", {
-    "workspace_path?": str,
-    "temp_path?": str,
     "workspace_mode?": str,
     "workspace_commit?": str,
     "limits?": table,
@@ -271,11 +269,7 @@ function metadata(m, slugs, py) {
   if (m.default !== undefined)
     hints.push(
       (m.role === "固定" || m.role === "常量" ? "值 " : "默认 ") +
-        code(
-          pathDefaults.has(m.default)
-            ? JSON.stringify(pathDefaults.get(m.default))
-            : m.default,
-        ),
+        code(m.default),
     );
   else if (m.condition) hints.push(m.condition);
   else if (m.optional) hints.push("可选");

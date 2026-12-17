@@ -11,7 +11,7 @@ import {
 } from "./volumes.mjs";
 import { type SandboxPolicy, SandboxPermissions } from "./policy.mjs";
 import type { RunnerFileTree } from "./contracts.mjs";
-import type { Transfer } from "./workspace.mjs";
+import { type Transfer, WORKSPACE, WORKSPACE_NAME } from "./workspace.mjs";
 import { INLINE_LIMIT, unpack } from "./snapshot.mjs";
 
 const reservedRoots = new Set(
@@ -20,35 +20,18 @@ const reservedRoots = new Set(
   ),
 );
 
-export const defaultWorkspacePath = "/workspace";
-export const defaultTempPath = "/tmp";
-
-function validateRoot(path: string, temp = false) {
-  if (
-    typeof path !== "string" ||
-    !/^\/[a-z][a-z0-9_-]{0,254}$/.test(path) ||
-    (reservedRoots.has(path.slice(1)) && !(temp && path === defaultTempPath)) ||
-    /^\/(?:con|prn|aux|nul|com[0-9]|lpt[0-9])$/.test(path)
-  )
-    throw Error("Invalid mount or sandbox path");
-}
-
-export function validatePaths(
-  workspacePath = defaultWorkspacePath,
-  tempPath = defaultTempPath,
-) {
-  validateRoot(workspacePath);
-  validateRoot(tempPath, true);
-  if (workspacePath === tempPath)
-    throw Error("Workspace and temporary paths must differ");
-}
-
 function addMount(
   table: Record<string, Volume>,
   target: string,
   source: Volume,
 ) {
-  validateRoot(target);
+  if (
+    typeof target !== "string" ||
+    !/^\/[a-z][a-z0-9_-]{0,254}$/.test(target) ||
+    /^\/(?:con|prn|aux|nul|com[0-9]|lpt[0-9])$/.test(target) ||
+    reservedRoots.has(target.slice(1))
+  )
+    throw Error("Invalid mount");
   if (!(source instanceof Volume)) throw TypeError("Expected Volume");
   if (Object.hasOwn(table, target)) throw Error("Duplicate mount: " + target);
   table[target] = source;
@@ -108,9 +91,7 @@ export class VirtualFileSystem {
   constructor(
     mounts: VolumeMounts = {},
     permissions: Pick<SandboxPolicy, "denyRead" | "denyWrite"> = {},
-    readonly workspacePath: string = defaultWorkspacePath,
   ) {
-    validateRoot(workspacePath);
     this.permissions = new SandboxPermissions(permissions);
     this.volumes = mergeMounts(mounts);
   }
@@ -339,7 +320,7 @@ export class VirtualFileSystem {
   /** Build an in-memory ZIP of the visible workspace. */
   @tracked
   async snapshot() {
-    const { tree } = await this.stage(this.workspacePath);
+    const { tree } = await this.stage(WORKSPACE);
     const files: Record<string, Uint8Array> = Object.create(null);
     for (const [k, data] of Object.entries(tree))
       files[data === null ? k + "/" : k] = Buffer.from(data ?? "", "base64");
@@ -403,7 +384,7 @@ export class VirtualFileSystem {
         )
           throw Error("Version conflict");
         const data =
-          transfer && name === this.workspacePath.slice(1)
+          transfer && name === WORKSPACE_NAME
             ? (transfer.received.get(rel) ?? Buffer.alloc(0))
             : Buffer.from(now ?? "", "base64");
         if (data.length > VOLUME_MAX_BYTES) throw Error("File exceeds limit");
@@ -441,16 +422,15 @@ export class VirtualFileSystem {
   @tracked
   async restore(data: Uint8Array, { replace = false } = {}) {
     this.ensure();
-    if (this.permissions.denies(this.workspacePath, true))
+    if (this.permissions.denies(WORKSPACE, true))
       throw Error("Permission denied");
     const tree = await unpack(data);
-    const original = await this.stage(this.workspacePath);
+    const original = await this.stage(WORKSPACE);
     if (Object.keys(original.tree).length && replace !== true)
       throw Error("Workspace is not empty");
-    const name = this.workspacePath.slice(1);
     await this.publish(
-      { [name]: tree },
-      new Map([[name, original]]),
+      { [WORKSPACE_NAME]: tree },
+      new Map([[WORKSPACE_NAME, original]]),
       new AbortController().signal,
     );
   }

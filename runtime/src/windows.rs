@@ -366,7 +366,7 @@ fn command(frame: &Frame) -> Result<(PathBuf, Vec<u16>)> {
 }
 fn environment(frame: &Frame, root: &Path, exe: &Path) -> Result<Vec<u16>> {
     let system = PathBuf::from(env::var_os("SystemRoot").context("Missing SystemRoot")?);
-    let tmp = plain(&frame.private_tmp(root))?.to_owned();
+    let tmp = plain(&root.join("tmp"))?.to_owned();
     let path = env::join_paths([
         PathBuf::from(plain(exe.parent().unwrap())?),
         system.join("System32"),
@@ -392,7 +392,7 @@ fn environment(frame: &Frame, root: &Path, exe: &Path) -> Result<Vec<u16>> {
         ("PATH", path.to_str().context("Invalid Windows PATH")?),
         (
             "BEST_SANDBOX_WORKSPACE",
-            plain(&root.join("view").join(frame.workspace_name()))?,
+            plain(&root.join("view").join(crate::WORKSPACE))?,
         ),
     ] {
         vars.insert(key.to_ascii_uppercase(), format!("{key}={value}"));
@@ -534,12 +534,11 @@ pub fn execute(
     }
     let profile = Profile::new(root)?;
     let view = root.join("view");
-    let tmp = frame.private_tmp(root);
+    let tmp = root.join("tmp");
     fs::create_dir(&view)?;
-    fs::create_dir_all(&tmp)?;
+    fs::create_dir(&tmp)?;
     profile.grant(root, false, false)?;
     profile.grant(&view, false, false)?;
-    profile.grant(&root.join("scratch"), false, false)?;
     profile.grant(&tmp, true, true)?;
     for (name, mount) in &frame.mounts {
         if let Some(files) = mount.files() {
@@ -636,13 +635,11 @@ mod tests {
         let view = root.join("view");
         let workspace = view.join("workspace");
         fs::create_dir_all(&workspace)?;
-        let tmp = frame().private_tmp(&root);
-        fs::create_dir_all(&tmp)?;
+        fs::create_dir(root.join("tmp"))?;
         profile.grant(&root, false, false)?;
         profile.grant(&view, false, false)?;
         profile.grant(&workspace, true, true)?;
-        profile.grant(&root.join("scratch"), false, false)?;
-        profile.grant(&tmp, true, true)?;
+        profile.grant(&root.join("tmp"), true, true)?;
         let exe = PathBuf::from(env::var_os("SystemRoot").unwrap()).join(r"System32\cmd.exe");
         let args = wide(
             r#"cmd.exe /D /Q /C "echo %LABEL%>workspace\result.txt && (echo denied>blocked.txt & exit /b 0)""#,

@@ -64,7 +64,7 @@ volume_mode = "sync"
 
 ## 进程身份与工具依赖
 
-Linux Runner 以 root 启动时，Bubblewrap 在新的用户命名空间内将脚本映射到 UID 和 GID 65534，移除能力。进程看到独立 PID 命名空间的只读 `/proc`、私有[临时目录](../concepts/workspace#paths)（默认 `/tmp`） 和选定的只读系统目录。模板中存在的字体及 LibreOffice 配置允许只读访问。仅挂载已授权的输入和工作区，默认不继承宿主环境变量。
+Linux Runner 以 root 启动时，Bubblewrap 在新的用户命名空间内将脚本映射到 UID 和 GID 65534，移除能力。进程看到独立 PID 命名空间的只读 `/proc`、私有[临时目录](../concepts/workspace#paths) `/tmp` 和选定的只读系统目录。模板中存在的字体及 LibreOffice 配置允许只读访问。仅挂载已授权的输入和工作区，默认不继承宿主环境变量。
 
 CPU、虚拟地址空间、进程数与单文件大小可通过 [ResourceLimits](../api/python/resourcelimits) 限制。进程上限按实际用户计数，特权进程可能豁免。临时目录限额需要 Bubblewrap 支持 `--size`。部署前检查目标版本，宿主或 VM 仍需限制总资源。测试后台进程回收可执行 `uv run --locked pytest -q python/tests/test_history_limits.py`。
 

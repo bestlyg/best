@@ -3,6 +3,9 @@ import { VOLUME_MAX_BYTES, Volume, validateVolumePath } from "./volumes.mjs";
 import type { VirtualFileSystem } from "./vfs.mjs";
 import type { RunnerFileTree } from "./contracts.mjs";
 
+// SDK paths include a leading slash. Runner trees use the mount name.
+export const WORKSPACE_NAME = "workspace";
+export const WORKSPACE = "/" + WORKSPACE_NAME;
 const BLOCK = 1 << 20;
 const digest = (data: Uint8Array) =>
   createHash("sha256").update(data).digest("hex");
@@ -22,7 +25,7 @@ export class Transfer {
     readonly fileLimit = 4096,
   ) {}
   async describe(rel: string) {
-    const path = this.vfs.workspacePath + "/" + rel,
+    const path = WORKSPACE + "/" + rel,
       [v, p] = this.vfs.resolve(path, "read"),
       { size, version } = await v.stat(p);
     if (
@@ -56,10 +59,7 @@ export class Transfer {
         length > Math.min(BLOCK, size - offset, this.maxTotal - this.sentBytes)
       )
         throw Error("Invalid range");
-      const [v, p] = this.vfs.resolve(
-        this.vfs.workspacePath + "/" + path,
-        "read",
-      );
+      const [v, p] = this.vfs.resolve(WORKSPACE + "/" + path, "read");
       let data: Uint8Array;
       if (v.readRange === Volume.prototype.readRange) {
         if (this.last?.path !== path)

@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:SandboxOptions -->
 
-类型 · `import type { SandboxOptions } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L82)
+类型 · `import type { SandboxOptions } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L79)
 
 ## 成员与类型
 
@@ -27,8 +27,6 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandboxoptions-runtimes" data-path="runtimes" href="#sandboxoptions-runtimes"><code>runtimes</code></a><br><code class="api-type">readonly <a href="./runtimekind">RuntimeKind</a>&#91;&#93;</code><br><small>字段 · 可选</small> | 按注册顺序列出脚本入口。Python 包默认 bash、python，Node 包默认 bash、ts。显式列表替换默认值，不能为空或重复。 |
 | <a class="api-member" id="sandboxoptions-limits" data-path="limits" href="#sandboxoptions-limits"><code>limits</code></a><br><code class="api-type"><a href="./resourcelimits">ResourceLimits</a></code><br><small>字段 · 可选</small> | 宿主指定的资源上限，调用参数只能收紧。 |
 | <a class="api-member" id="sandboxoptions-lifecycle" data-path="lifecycle" href="#sandboxoptions-lifecycle"><code>lifecycle</code></a><br><code class="api-type"><a href="./sandboxlifecycle">SandboxLifecycle</a></code><br><small>字段 · 可选</small> | 会话空闲期限、最长寿命和清理间隔。默认分别为 900、3600 和 60 秒。与已加载的 lifecycle 配置互斥。 |
-| <a class="api-member" id="sandboxoptions-workspacepath" data-path="workspacePath" href="#sandboxoptions-workspacepath"><code>workspacePath</code></a><br><code class="api-type">string</code><br><small>字段 · 可选</small> | 工作区单层逻辑路径，默认 /workspace。宿主文件 API、快照和增量传输使用该路径。脚本从 BEST_SANDBOX_WORKSPACE 获取实际路径。 |
-| <a class="api-member" id="sandboxoptions-temppath" data-path="tempPath" href="#sandboxoptions-temppath"><code>tempPath</code></a><br><code class="api-type">string</code><br><small>字段 · 可选</small> | 临时目录的单层逻辑路径，默认 /tmp。与工作区及卷路径互斥。脚本读取 TMPDIR 获取实际目录，临时文件不进入工作区快照。 |
 | <a class="api-member" id="sandboxoptions-workspacemode" data-path="workspaceMode" href="#sandboxoptions-workspacemode"><code>workspaceMode</code></a><br><code class="api-type">"sync" &#124; "incremental"</code><br><small>字段 · 可选</small> | 私有工作区的传输方式。默认 sync 内联，incremental 用摘要和分块传输。 |
 | <a class="api-member" id="sandboxoptions-workspacecommit" data-path="workspaceCommit" href="#sandboxoptions-workspacecommit"><code>workspaceCommit</code></a><br><code class="api-type">"success" &#124; "completed" &#124; "manual"</code><br><small>字段 · 可选</small> | 暂存卷提交策略。默认 success，completed 接受完整的非零退出结果，manual 由宿主决定。 |
 | <a class="api-member" id="sandboxoptions-backend" data-path="backend" href="#sandboxoptions-backend"><code>backend</code></a><br><code class="api-type"><a href="./sandboxbackend">SandboxBackend</a></code><br><small>字段 · 可选</small> | 计算提供方。默认按平台选择，首次需要执行脚本时才打开句柄。 |
@@ -45,8 +43,6 @@ export type SandboxOptions<T extends SandboxServices = SandboxServices> =
     runtimes?: readonly RuntimeKind[];
     limits?: ResourceLimits;
     lifecycle?: SandboxLifecycle;
-    workspacePath?: string;
-    tempPath?: string;
     workspaceMode?: "sync" | "incremental";
     workspaceCommit?: "success" | "completed" | "manual";
     backend?: SandboxBackend;

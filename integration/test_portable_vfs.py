@@ -38,11 +38,11 @@ async def test_cross_language_snapshot_roundtrip():
         """
         import { readFileSync } from 'node:fs';
         import { Sandbox } from 'best-sandbox';
-        const box = Sandbox.create({ workspacePath: "/code", tempPath: "/scratch" });
+        const box = Sandbox.create();
         const s = await box.spawn();
         try {
             await s.restore(readFileSync(0));
-            const r = await s.runFile("/code/src/运行.sh");
+            const r = await s.runFile("/workspace/src/运行.sh");
             if(r.exitCode) throw Error(r.stderr);
             process.stdout.write(await s.snapshot());
         } finally { await s.close(); await box.close(); }

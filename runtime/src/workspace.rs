@@ -1,5 +1,5 @@
 //! Content-addressed, private runner cache. Never link a cached inode into the guest.
-use crate::{ipc, tree, Frame, Tree};
+use crate::{ipc, tree, Frame, Tree, WORKSPACE};
 use anyhow::{ensure, Context, Result};
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine};
 use serde_json::{json, Value};
@@ -121,7 +121,7 @@ fn stage(cache: &Path, root: &Path, manifest: &Tree, frame: &Frame) -> Result<()
 
 impl Frame {
     pub fn stage(&self, name: &str, root: &Path, files: &Tree) -> Result<()> {
-        if name == self.workspace_name() {
+        if name == WORKSPACE {
             if let Some(token) = &self.workspace_cache {
                 return stage(&directory(token)?, root, files, self);
             }
@@ -162,11 +162,7 @@ impl Frame {
                     continue;
                 };
                 let root = view.join(name);
-                if let Some(token) = self
-                    .workspace_cache
-                    .as_ref()
-                    .filter(|_| name == self.workspace_name())
-                {
+                if let (Some(token), WORKSPACE) = (&self.workspace_cache, name.as_str()) {
                     let cache = directory(token)?;
                     let files = tree::walk(
                         &root,
@@ -199,7 +195,7 @@ impl Frame {
                     updates.insert(name, files);
                 } else {
                     let files = tree::collect(&root)?;
-                    if name == self.workspace_name() {
+                    if name == WORKSPACE {
                         self.validate_inline(&files)?;
                     }
                     updates.insert(name, files);

@@ -13,7 +13,7 @@ pageClass: api-reference api-detail
 
 <!-- api:SessionScope -->
 
-类 · `from best_sandbox import SessionScope` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L90)
+类 · `from best_sandbox import SessionScope` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L82)
 
 ## 成员与类型
 
@@ -26,8 +26,6 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sessionscope-sandbox-id" data-path="sandbox_id" href="#sessionscope-sandbox-id"><code>sandbox_id</code></a><br><code class="api-type">str</code><br><small>只读 · 字段 · 默认 `_id()`</small> | 当前活动句柄的唯一编号，用于关联观测事件和查询状态。 |
 | <a class="api-member" id="sessionscope-env" data-path="env" href="#sessionscope-env"><code>env</code></a><br><code class="api-type">Mapping&#91;str, str&#93;</code><br><small>只读 · 字段 · 默认 `dict()`</small> | 只读变量表。宿主服务读取会话默认值，命令回调会看到本次脚本的覆盖值。 |
 | <a class="api-member" id="sessionscope-limits" data-path="limits" href="#sessionscope-limits"><code>limits</code></a><br><code class="api-type"><a href="./resourcelimits">ResourceLimits</a></code><br><small>只读 · 字段 · 默认 `ResourceLimits()`</small> | 宿主设置的资源上限。streams 回调按输出预算检查两路文本，文件正文另计。 |
-| <a class="api-member" id="sessionscope-workspace-path" data-path="workspace_path" href="#sessionscope-workspace-path"><code>workspace_path</code></a><br><code class="api-type">str</code><br><small>只读 · 字段 · 默认 `"/workspace"`</small> | 工作区单层逻辑路径，默认 /workspace。宿主文件 API、快照和增量传输使用该路径。脚本从 BEST_SANDBOX_WORKSPACE 获取实际路径。 |
-| <a class="api-member" id="sessionscope-temp-path" data-path="temp_path" href="#sessionscope-temp-path"><code>temp_path</code></a><br><code class="api-type">str</code><br><small>只读 · 字段 · 默认 `"/tmp"`</small> | 临时目录的单层逻辑路径，默认 /tmp。与工作区及卷路径互斥。脚本读取 TMPDIR 获取实际目录，临时文件不进入工作区快照。 |
 
 ## 定义与源码注释
 
@@ -42,8 +40,6 @@ class SessionScope:
     sandbox_id: str = field(default_factory=_id)
     env: Mapping[str, str] = field(default_factory=dict, repr=False, hash=False)
     limits: ResourceLimits = field(default_factory=ResourceLimits)
-    workspace_path: str = _DEFAULT_WORKSPACE_PATH
-    temp_path: str = _DEFAULT_TEMP_PATH
 ```
 
 <!-- /api -->

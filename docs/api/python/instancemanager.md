@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:InstanceManager -->
 
-类 · `from best_sandbox import InstanceManager` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/manager.py#L157)
+类 · `from best_sandbox import InstanceManager` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/manager.py#L155)
 
 **方法索引**　[`__init__`](#instancemanager-init) · [`status`](#instancemanager-status) · [`start`](#instancemanager-start) · [`revoke`](#instancemanager-revoke) · [`close`](#instancemanager-close)
 

@@ -26,8 +26,6 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sessionscope-permissions" data-path="permissions" href="#sessionscope-permissions"><code>permissions</code></a><br><code class="api-type"><a href="./sandboxpermissions">SandboxPermissions</a></code><br><small>只读 · 字段 · 必填</small> | 管理员、Sandbox 和会话限制合并后的实际策略。授权还受卷能力限制。 |
 | <a class="api-member" id="sessionscope-limits" data-path="limits" href="#sessionscope-limits"><code>limits</code></a><br><code class="api-type"><a href="./resourcelimits">ResourceLimits</a></code><br><small>只读 · 字段 · 必填</small> | 宿主设置的资源上限。streams 回调按输出预算检查两路文本，文件正文另计。 |
 | <a class="api-member" id="sessionscope-sandboxid" data-path="sandboxId" href="#sessionscope-sandboxid"><code>sandboxId</code></a><br><code class="api-type">string</code><br><small>只读 · 字段 · 必填</small> | 当前活动句柄的唯一编号，用于关联观测事件和查询状态。 |
-| <a class="api-member" id="sessionscope-workspacepath" data-path="workspacePath" href="#sessionscope-workspacepath"><code>workspacePath</code></a><br><code class="api-type">string</code><br><small>只读 · 字段 · 必填</small> | 工作区单层逻辑路径，默认 /workspace。宿主文件 API、快照和增量传输使用该路径。脚本从 BEST_SANDBOX_WORKSPACE 获取实际路径。 |
-| <a class="api-member" id="sessionscope-temppath" data-path="tempPath" href="#sessionscope-temppath"><code>tempPath</code></a><br><code class="api-type">string</code><br><small>只读 · 字段 · 必填</small> | 临时目录的单层逻辑路径，默认 /tmp。与工作区及卷路径互斥。脚本读取 TMPDIR 获取实际目录，临时文件不进入工作区快照。 |
 
 ## 定义与源码注释
 
@@ -42,8 +40,6 @@ export type SessionScope = Readonly<{
   permissions: SandboxPermissions;
   limits: ResourceLimits;
   sandboxId: string;
-  workspacePath: string;
-  tempPath: string;
 }>;
 ```
 

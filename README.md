@@ -55,7 +55,7 @@ try {
 }
 ```
 
-The examples use the default workspace `/workspace` and scratch directory `/tmp`. Set `workspace_path="/project"` and `temp_path="/scratch"` in Python or top-level TOML, or pass `{ workspacePath: "/project", tempPath: "/scratch" }` to `Sandbox.create` in TypeScript. Use the configured logical path in SDK methods, `cwd` and permission rules. Scripts can read `BEST_SANDBOX_WORKSPACE` and `TMPDIR` for the actual paths, including native macOS and Windows paths. See [directory configuration](https://bestlyg.github.io/best-sandbox/concepts/workspace#paths).
+The SDK uses `/workspace` for session files, snapshots and incremental transfers. Scripts can use `$BEST_SANDBOX_WORKSPACE` for the actual workspace directory and `$TMPDIR` for temporary files. The Runner sets both variables, including native paths on macOS and Windows. Mount inputs such as `/project` or `/assets` through `mounts`. Set `cwd` to run a script from a mounted directory. See [workspace and temporary files](https://bestlyg.github.io/best-sandbox/concepts/workspace#paths).
 
 Temporary files are outside the workspace and its snapshots. A reused Docker container can retain them until the container is removed. The default memory workspace is discarded on session close. Supply a private writable volume for persistence. Close each session after retrieving its output. Calling `await box.close()` closes all remaining sessions, releases the backend and prevents new sessions.
 
@@ -86,7 +86,7 @@ const source = new MemoryVolume({ "plan.txt": "42" })
 const box = Sandbox.create({ mounts: { "/input": source } })
 ```
 
-A session can read `/input/plan.txt` through the SDK or `input/plan.txt` from a script. Only `spawn` accepts a custom volume at the workspace path. Paths must be unique across shared and session settings. The SDK copies the bindings and keeps the same volume instances.
+A session can read `/input/plan.txt` through the SDK or `input/plan.txt` from a script. Only `spawn` accepts a custom volume at `/workspace`. Paths must be unique across shared and session settings. The SDK copies the bindings and keeps the same volume instances.
 
 Use `set_resource` or `setResource` to replace a session's dynamic read-only mount between scripts. For a large remote input, [HttpVolume](https://bestlyg.github.io/best-sandbox/volumes/http) can fetch validated ranges on demand. Pass literal `argv`, a mounted `cwd` and text `stdin` to a script. Declare `positionals` and optional file input and output fields on a typed command when it needs data produced by the running script.
 
@@ -125,7 +125,7 @@ For optional [OpenDAL storage](https://bestlyg.github.io/best-sandbox/volumes/op
 
 The host chooses an optional [isolation key](https://bestlyg.github.io/best-sandbox/concepts/identity). Each Sandbox gets a random key by default. Use `Sandbox.create(identity="build")` in Python or `Sandbox.create({ identity: "build" })` in TypeScript for a stable key. When idle retention is enabled, E2B and Cube reuse a VM only within the same backend and matching identity key and version.
 
-Pass `session_id` or `sessionId` to `spawn` to group related runs. The execution ID distinguishes runs within that group. Each handle has its own default workspace. To keep files across sessions, mount the same authorized volume at the configured workspace path or [restore a snapshot](https://bestlyg.github.io/best-sandbox/concepts/archive). To try the current source before publication, use the [workspace instructions](#development).
+Pass `session_id` or `sessionId` to `spawn` to group related runs. The execution ID distinguishes runs within that group. Each handle has its own default workspace. To keep files across sessions, mount the same authorized volume at `/workspace` or [restore a snapshot](https://bestlyg.github.io/best-sandbox/concepts/archive). To try the current source before publication, use the [workspace instructions](#development).
 
 ## TypeScript and JavaScript execution
 

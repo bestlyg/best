@@ -13,7 +13,7 @@ pageClass: api-reference api-detail
 
 <!-- api:Sandbox -->
 
-类 · `import { Sandbox } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L132)
+类 · `import { Sandbox } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L127)
 
 **方法索引**　[`create`](#sandbox-create) · [`spawn`](#sandbox-spawn) · [`list`](#sandbox-list) · [`get`](#sandbox-get) · [`close`](#sandbox-close)
 
@@ -26,8 +26,6 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandbox-env" data-path="env" href="#sandbox-env"><code>env</code></a><br><code class="api-type">Readonly&lt;Record&lt;string, string&gt;&gt;</code><br><small>只读 · 属性</small> | 只读的默认环境。子会话可按键覆盖，宿主进程环境不会自动复制。 |
 | <a class="api-member" id="sandbox-backend" data-path="backend" href="#sandbox-backend"><code>backend</code></a><br><code class="api-type"><a href="./sandboxbackend">SandboxBackend</a></code><br><small>只读 · 属性</small> | 当前选择的计算后端。关闭 Sandbox 时会释放它保留的资源。 |
 | <a class="api-member" id="sandbox-runtimes" data-path="runtimes" href="#sandbox-runtimes"><code>runtimes</code></a><br><code class="api-type">readonly <a href="./runtimekind">RuntimeKind</a>&#91;&#93;</code><br><small>只读 · 属性</small> | 已启用入口的只读名称列表。只限制会话可运行的语言，不会向 Agent 添加工具。 |
-| <a class="api-member" id="sandbox-workspacepath" data-path="workspacePath" href="#sandbox-workspacepath"><code>workspacePath</code></a><br><code class="api-type">string</code><br><small>只读 · 属性</small> | 工作区单层逻辑路径，默认 /workspace。宿主文件 API、快照和增量传输使用该路径。脚本从 BEST_SANDBOX_WORKSPACE 获取实际路径。 |
-| <a class="api-member" id="sandbox-temppath" data-path="tempPath" href="#sandbox-temppath"><code>tempPath</code></a><br><code class="api-type">string</code><br><small>只读 · 属性</small> | 临时目录的单层逻辑路径，默认 /tmp。与工作区及卷路径互斥。脚本读取 TMPDIR 获取实际目录，临时文件不进入工作区快照。 |
 | <a class="api-member" id="sandbox-symbol-asyncdispose" data-path="&#91;Symbol.asyncDispose&#93;" href="#sandbox-symbol-asyncdispose"><code>&#91;Symbol.<wbr>asyncDispose&#93;()</code></a><br><code class="api-type">Promise&lt;void&gt;</code><br><small>方法返回</small> | 在 await using 作用域结束时自动调用 close，先释放子会话。 |
 
 ## `create`
@@ -84,8 +82,6 @@ export declare class Sandbox<T extends SandboxServices = SandboxServices> {
   readonly env: Readonly<Record<string, string>>;
   readonly backend: SandboxBackend;
   readonly runtimes: readonly RuntimeKind[];
-  readonly workspacePath: string;
-  readonly tempPath: string;
   private constructor();
   /** Configure shared defaults without starting a worker or allocating a virtual machine. */
   static create<T extends SandboxServices = {}>(

@@ -4,6 +4,9 @@ import base64
 
 from .volumes import VOLUME_MAX_BYTES, Volume, sha256_digest, validate_volume_path
 
+# SDK paths include a leading slash. Runner trees use the mount name.
+WORKSPACE_NAME = "workspace"
+WORKSPACE = "/" + WORKSPACE_NAME
 BLOCK = 1 << 20
 
 
@@ -21,7 +24,7 @@ class Transfer:
         self._last = None
 
     async def describe(self, rel):
-        path = self.vfs.workspace_path + "/" + rel
+        path = WORKSPACE + "/" + rel
         v, p = self.vfs._resolve(path, "read")
         stat = await v.stat(p)
         size = stat.size
@@ -54,7 +57,7 @@ class Transfer:
                 BLOCK, size - offset, self.max_total - self.sent_bytes
             ):
                 raise ValueError("Invalid range")
-            v, p = self.vfs._resolve(self.vfs.workspace_path + "/" + path, "read")
+            v, p = self.vfs._resolve(WORKSPACE + "/" + path, "read")
             if type(v).read_range is Volume.read_range:
                 if not self._last or self._last[0] != path:
                     self._last = path, await v.read(p, max_bytes=size)

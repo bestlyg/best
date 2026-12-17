@@ -9,7 +9,7 @@ import { localPlatform } from "./options.mjs";
 import { Sandbox, type SandboxOptions } from "./core.mjs";
 import { DirectoryVolume } from "./directory.mjs";
 import { VolumeCapabilities } from "./volumes.mjs";
-import { mergeMounts, validatePaths } from "./vfs.mjs";
+import { mergeMounts } from "./vfs.mjs";
 import { SandboxPermissions } from "./policy.mjs";
 import type { SandboxBackend, SandboxServices } from "./contracts.mjs";
 import {
@@ -88,10 +88,7 @@ export class SandboxConfig {
   private name?: string;
   private lifecycle?: SandboxLifecycle;
   private limits?: ResourceLimits;
-  private workspace: Pick<
-    SandboxOptions,
-    "workspaceCommit" | "workspaceMode" | "workspacePath" | "tempPath"
-  >;
+  private workspace: Pick<SandboxOptions, "workspaceCommit" | "workspaceMode">;
   constructor(data: TomlTable, requirements?: TomlTable) {
     keys(data, [
       "mounts",
@@ -102,8 +99,6 @@ export class SandboxConfig {
       "runtimes",
       "limits",
       "lifecycle",
-      "workspace_path",
-      "temp_path",
       "workspace_mode",
       "workspace_commit",
     ]);
@@ -112,10 +107,7 @@ export class SandboxConfig {
     if (data.limits !== undefined) this.limits = tomlLimits(data.limits);
     if (data.lifecycle !== undefined)
       this.lifecycle = lifecycleOptions(data.lifecycle, true);
-    validatePaths(data.workspace_path, data.temp_path);
     this.workspace = {
-      workspacePath: data.workspace_path,
-      tempPath: data.temp_path,
       workspaceMode: data.workspace_mode,
       workspaceCommit: data.workspace_commit,
     };
@@ -153,14 +145,9 @@ export class SandboxConfig {
         environment(layer.env as Record<string, string>);
       if (
         i &&
-        [
-          "limits",
-          "lifecycle",
-          "workspace_path",
-          "temp_path",
-          "workspace_mode",
-          "workspace_commit",
-        ].some((k) => Object.hasOwn(layer, k))
+        ["limits", "lifecycle", "workspace_mode", "workspace_commit"].some(
+          (k) => Object.hasOwn(layer, k),
+        )
       )
         throw Error(
           "Only the first layer sets workspace options, lifecycle and limits",
@@ -283,12 +270,6 @@ export class SandboxConfig {
     return Sandbox.create<T>({
       ...this.workspace,
       ...opts,
-      workspacePath:
-        opts.workspacePath === undefined
-          ? this.workspace.workspacePath
-          : opts.workspacePath,
-      tempPath:
-        opts.tempPath === undefined ? this.workspace.tempPath : opts.tempPath,
       mounts: mergeMounts(this.mounts, opts.mounts),
       lifecycle: this.lifecycle ?? opts.lifecycle,
       limits: this.limits ?? opts.limits,

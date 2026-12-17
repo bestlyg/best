@@ -90,8 +90,6 @@ command -v bwrap
 ```json
 {
   "protocol": 9,
-  "workspacePath": "/workspace",
-  "tempPath": "/tmp",
   "kind": "bash",
   "code": "cat \"$INPUT_FILE\" > workspace/result",
   "env": { "INPUT_FILE": "input/value" },
@@ -106,7 +104,7 @@ command -v bwrap
 }
 ```
 
-`workspacePath` 和 `tempPath` 指定[工作区与临时目录](./workspace#paths)，清理缓存的帧可以省略它们。设置 `workspacePath: "/project"` 后，输入树对应 `mounts.project.files`，输出树对应 `trees.project`。工作区仍使用同步挂载，临时目录由 Runner 单独创建，不进入 `mounts`。以下例子沿用默认路径。
+SDK 用 `mounts.workspace.files` 发送工作区文件，Runner 用 `trees.workspace` 返回结果。执行端根据隔离方式设置 `BEST_SANDBOX_WORKSPACE` 和 `TMPDIR`。临时目录由执行端管理，不进入 `mounts` 或 `trees`。详见[工作区与临时目录](./workspace#paths)。
 
 运行同一段已保存的 Bash 脚本时，保留 `kind: "bash"`，设置 `code: ""` 和 `entry: "/workspace/main.sh"`。`mounts.workspace.files` 中需要有 `main.sh` 的 Base64 文件正文。实时卷入口由已授权的卷回调提供。Runner 拒绝越界路径、未知挂载、同步视图中不存在的文件和不匹配的后缀。路径作为单个参数传入，不能拼接成 shell 命令。
 

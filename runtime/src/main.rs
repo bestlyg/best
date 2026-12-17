@@ -42,6 +42,8 @@ mod workspace;
 
 type Tree = BTreeMap<String, Option<String>>;
 const PROTOCOL: u8 = 9;
+// The mount key is shared by staging, writeback and the script environment.
+const WORKSPACE: &str = "workspace";
 const LIMIT: usize = 32 * 1024 * 1024;
 #[derive(Deserialize)]
 #[serde(tag = "mode", rename_all = "lowercase", deny_unknown_fields)]
@@ -99,10 +101,6 @@ struct Frame {
     command_files: BTreeMap<String, [String; 2]>,
     timeout: f64,
     max_output: usize,
-    #[serde(default = "default_workspace_path")]
-    workspace_path: String,
-    #[serde(default = "default_temp_path")]
-    temp_path: String,
     workspace_cache: Option<String>,
     #[serde(default)]
     purge_cache: bool,
@@ -119,13 +117,6 @@ struct Frame {
     runtime_paths: Vec<PathBuf>,
     image: Option<String>,
     python: Option<String>,
-}
-
-fn default_workspace_path() -> String {
-    "/workspace".into()
-}
-fn default_temp_path() -> String {
-    "/tmp".into()
 }
 
 fn valid_root(name: &str) -> bool {
@@ -160,20 +151,6 @@ fn validate_env(vars: &BTreeMap<String, String>) -> Result<()> {
 }
 
 impl Frame {
-    fn workspace_name(&self) -> &str {
-        self.workspace_path.trim_start_matches('/')
-    }
-
-    fn temp_name(&self) -> &str {
-        self.temp_path.trim_start_matches('/')
-    }
-
-    // Native sandboxes do not virtualize the filesystem root. Only use the
-    // validated single component under a Runner-owned, per-invocation parent.
-    fn private_tmp(&self, root: &std::path::Path) -> PathBuf {
-        root.join("scratch").join(self.temp_name())
-    }
-
     fn binds(&self) -> impl Iterator<Item = (&String, &PathBuf)> {
         self.mounts
             .iter()
@@ -190,15 +167,6 @@ impl Frame {
 
     fn validate(&self) -> Result<()> {
         ensure!(self.protocol == PROTOCOL, "Unsupported Runner protocol");
-        ensure!(
-            self.workspace_path
-                .strip_prefix('/')
-                .is_some_and(valid_root)
-                && (self.temp_path == "/tmp"
-                    || self.temp_path.strip_prefix('/').is_some_and(valid_root))
-                && self.workspace_path != self.temp_path,
-            "Invalid workspace or temporary path"
-        );
         ensure!(
             matches!(self.kind.as_str(), "bash" | "python" | "js" | "ts"),
             "Unknown runtime"
@@ -282,12 +250,9 @@ impl Frame {
             );
         }
         for (name, mount) in &self.mounts {
+            ensure!(valid_root(name), "Invalid mount");
             ensure!(
-                valid_root(name) && name != self.temp_name(),
-                "Invalid mount"
-            );
-            ensure!(
-                name != self.workspace_name() || mount.files().is_some(),
+                name != WORKSPACE || mount.files().is_some(),
                 "Workspace must use sync"
             );
             let source = match mount {
@@ -508,7 +473,7 @@ fn execute(
     let view = root.join("view");
     fs::create_dir_all(&view)?;
     if frame.backend == "macos" {
-        fs::create_dir_all(frame.private_tmp(&root))?;
+        fs::create_dir(root.join("tmp"))?;
     }
     for (name, mount) in &frame.mounts {
         if reused || mount.source().is_some() {
@@ -754,35 +719,40 @@ mod tests {
     }
 
     #[test]
-    fn configured_roots_are_disjoint_and_never_host_paths() {
+    fn runner_owns_workspace_and_scratch_paths() {
         let mut f = frame("bash");
-        f.workspace_path = "/project".into();
-        f.temp_path = "/scratch".into();
-        let data = f.mounts.remove("workspace").unwrap();
-        f.mounts.insert("project".into(), data);
-        f.validate().unwrap();
         let dir = tempfile::tempdir().unwrap();
-        assert!(f.private_tmp(dir.path()).starts_with(dir.path()));
-        fs::create_dir_all(dir.path().join("view/project")).unwrap();
+        fs::create_dir_all(dir.path().join("view/workspace")).unwrap();
         let command = launch::docker(&f, dir.path(), "test", true).unwrap();
         let args: Vec<_> = command.get_args().map(|s| s.to_str().unwrap()).collect();
-        assert!(args.contains(&"TMPDIR=/scratch"));
-        assert!(args.contains(&"BEST_SANDBOX_WORKSPACE=/project"));
+        for var in [
+            "TMPDIR=/tmp",
+            "TEMP=/tmp",
+            "TMP=/tmp",
+            "BEST_SANDBOX_WORKSPACE=/workspace",
+        ] {
+            assert!(args.contains(&var));
+        }
         assert!(args
             .iter()
-            .any(|s| s.starts_with("/scratch:rw,nosuid,nodev,size=")));
-        for path in [
-            "", "/", "local", "/a/b", "//etc", "/var", "/nul", "/../x", "/A", "/project",
-        ] {
-            f.temp_path = path.into();
-            assert!(f.validate().is_err(), "{path}");
+            .any(|s| s.starts_with("/tmp:rw,nosuid,nodev,size=")));
+        let files = f.mounts.remove("workspace").unwrap();
+        f.mounts.insert("tmp".into(), files);
+        assert!(f.validate().is_err());
+    }
+
+    #[test]
+    fn reject_path_overrides_in_frames() {
+        let mut request = json!({
+            "protocol":PROTOCOL,"kind":"bash","backend":"docker","image":"local",
+            "code":"","timeout":1,"maxOutput":32,"commands":[],"mounts":{},"denyWrite":[]
+        });
+        assert!(serde_json::from_value::<Frame>(request.clone()).is_ok());
+        for key in ["workspacePath", "tempPath"] {
+            request[key] = json!("/project");
+            assert!(serde_json::from_value::<Frame>(request.clone()).is_err());
+            request.as_object_mut().unwrap().remove(key);
         }
-        f.temp_path = "/scratch".into();
-        f.workspace_path = "/tmp".into();
-        assert!(f.validate().is_err());
-        f.workspace_path = "/data".into();
-        f.temp_path = "/project".into();
-        assert!(f.validate().is_err());
     }
 
     #[test]

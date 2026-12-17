@@ -20,13 +20,11 @@ async def main():
     box = Sandbox.create(
         backend=local_backend(volume_mode="sync"),
         workspace_mode="incremental",
-        workspace_path="/work",
-        temp_path="/scratch",
     )
     async with box.spawn() as session:
-        await session.vfs.write_file("/work/message", "retained")
+        await session.vfs.write_file("/workspace/message", "retained")
         result = await session.bash(
-            'test "$(basename "$TMPDIR")" = scratch && cat "$BEST_SANDBOX_WORKSPACE/message"'
+            'test -d "$TMPDIR" && cat "$BEST_SANDBOX_WORKSPACE/message"'
         )
         assert result.stdout == "retained", result
         if sys.argv[1] == 'crash':

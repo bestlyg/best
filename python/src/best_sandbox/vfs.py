@@ -2,13 +2,15 @@ from __future__ import annotations
 
 import base64
 import io
+import re
 import zipfile
 from collections.abc import Mapping
 from functools import wraps
 from types import MappingProxyType
 
 from ._snapshot import INLINE_LIMIT, unpack
-from .config import _DEFAULT_WORKSPACE_PATH, SandboxPermissions, _validate_root
+from ._workspace import WORKSPACE, WORKSPACE_NAME
+from .config import SandboxPermissions
 from .volumes import (
     VOLUME_MAX_BYTES,
     MemoryVolume,
@@ -18,9 +20,35 @@ from .volumes import (
     validate_volume_path,
 )
 
+_RESERVED_ROOTS = frozenset(
+    [
+        "etc",
+        "bin",
+        "sbin",
+        "usr",
+        "lib",
+        "lib64",
+        "var",
+        "dev",
+        "tmp",
+        "proc",
+        "home",
+        "root",
+        "opt",
+        "sys",
+        "run",
+    ]
+)
+
 
 def _add_mount(table: dict[str, Volume], target: str, source: Volume) -> None:
-    _validate_root(target)
+    if (
+        not isinstance(target, str)
+        or not re.fullmatch(r"/[a-z][a-z0-9_-]{0,254}", target)
+        or re.fullmatch(r"/(?:con|prn|aux|nul|com[0-9]|lpt[0-9])", target)
+        or target[1:] in _RESERVED_ROOTS
+    ):
+        raise ValueError("Invalid mount")
     if not isinstance(source, Volume):
         raise TypeError("Expected Volume")
     if target in table:
@@ -66,20 +94,12 @@ class VirtualFileSystem:
         mounts: VolumeMounts | None = None,
         *,
         permissions: SandboxPermissions | None = None,
-        workspace_path: str = _DEFAULT_WORKSPACE_PATH,
     ):
-        _validate_root(workspace_path)
-        self._workspace_path = workspace_path
         self._permissions = permissions or SandboxPermissions()
         self._volumes = _merge_mounts(mounts)
         self._guard = None
         self._activity = None
         self._generation = 0
-
-    @property
-    def workspace_path(self) -> str:
-        """Logical root used by workspace snapshots and restores."""
-        return self._workspace_path
 
     def _ensure(self):
         if self._guard:
@@ -279,7 +299,7 @@ class VirtualFileSystem:
     @_tracked
     async def snapshot(self) -> bytes:
         """Build an in-memory ZIP of the visible workspace."""
-        tree, _ = await self._tree(self.workspace_path)
+        tree, _ = await self._tree(WORKSPACE)
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
             for k, data in tree.items():
@@ -331,7 +351,7 @@ class VirtualFileSystem:
                 data = (
                     (
                         bytes(transfer.received.get(rel, b""))
-                        if transfer and name == self.workspace_path[1:]
+                        if transfer and name == WORKSPACE_NAME
                         else base64.b64decode(after[rel], validate=True)
                     )
                     if op in ("write", "create")
@@ -363,11 +383,10 @@ class VirtualFileSystem:
     async def restore(self, data: bytes, *, replace: bool = False) -> None:
         """Restore a validated ZIP to an empty workspace, or explicitly replace its visible contents."""
         self._ensure()
-        if self._permissions.denies(self.workspace_path, True):
-            raise PermissionError(self.workspace_path)
+        if self._permissions.denies(WORKSPACE, True):
+            raise PermissionError(WORKSPACE)
         tree = unpack(data)
-        previous = await self._tree(self.workspace_path)
+        previous = await self._tree(WORKSPACE)
         if previous[0] and replace is not True:
             raise FileExistsError("Workspace is not empty")
-        name = self.workspace_path[1:]
-        await self._publish({name: tree}, {name: previous})
+        await self._publish({WORKSPACE_NAME: tree}, {WORKSPACE_NAME: previous})

@@ -11,14 +11,14 @@ pageClass: api-reference api-detail
 
 <!-- api:SandboxSpawnOptions -->
 
-类型 · `import type { SandboxSpawnOptions } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L97)
+类型 · `import type { SandboxSpawnOptions } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L92)
 
 ## 成员与类型
 
 | [`SandboxSpawnOptions`](#sandboxspawnoptions) · 成员与类型 | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="sandboxspawnoptions-env" data-path="env" href="#sandboxspawnoptions-env"><code>env</code></a><br><code class="api-type">Readonly&lt;Record&lt;string, string&gt;&gt;</code><br><small>字段 · 可选 · 来自 [SharedSandboxOptions](./sharedsandboxoptions)</small> | 显式传给脚本的字符串映射。按键覆盖上一层，合并后上限 64 KiB。不要放入密钥。 |
-| <a class="api-member" id="sandboxspawnoptions-mounts" data-path="mounts" href="#sandboxspawnoptions-mounts"><code>mounts</code></a><br><code class="api-type"><a href="./volumemounts">VolumeMounts</a></code><br><small>字段 · 可选 · 来自 [SharedSandboxOptions](./sharedsandboxoptions)</small> | 本轮追加的路径到卷的映射。可在此绑定工作区卷（默认 /workspace），省略时自动创建独立可写内存卷。 |
+| <a class="api-member" id="sandboxspawnoptions-mounts" data-path="mounts" href="#sandboxspawnoptions-mounts"><code>mounts</code></a><br><code class="api-type"><a href="./volumemounts">VolumeMounts</a></code><br><small>字段 · 可选 · 来自 [SharedSandboxOptions](./sharedsandboxoptions)</small> | 本轮追加的路径到卷的映射。可在此绑定 /workspace 工作区卷，省略时自动创建独立可写内存卷。 |
 | <a class="api-member" id="sandboxspawnoptions-vfs" data-path="vfs" href="#sandboxspawnoptions-vfs"><code>vfs</code></a><br><code class="api-type"><a href="./virtualfilesystem">VirtualFileSystem</a></code><br><small>字段 · 可选 · 来自 [SharedSandboxOptions](./sharedsandboxoptions)</small> | 复制宿主虚拟文件系统的挂载表和路径限制，卷对象继续共享。含工作区卷的视图只能传给 spawn。 |
 | <a class="api-member" id="sandboxspawnoptions-commands" data-path="commands" href="#sandboxspawnoptions-commands"><code>commands</code></a><br><code class="api-type"><a href="./command">Command</a>&#91;&#93;</code><br><small>字段 · 可选 · 来自 [SharedSandboxOptions](./sharedsandboxoptions)</small> | 追加本轮命令，不能与已有命令重名。关闭会话时失效。 |
 | <a class="api-member" id="sandboxspawnoptions-services" data-path="services" href="#sandboxspawnoptions-services"><code>services</code></a><br><code class="api-type">T &amp; <a href="./sandboxservices">SandboxServices</a></code><br><small>字段 · 可选 · 来自 [SharedSandboxOptions](./sharedsandboxoptions)</small> | 本轮可调用的宿主服务。同名项覆盖 Sandbox 上的默认服务。 |

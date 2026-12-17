@@ -61,7 +61,7 @@ Windows 后端仍处于实验阶段。需要原生程序时，先看只读投影
 
 ## 服务卷与命令回调 {#capabilities}
 
-下面的[挂载模式](./volumes/modes)适用于服务卷。`DirectoryVolume` 默认同步，本地 Linux 与 Docker 可选 [bind](./volumes/bind)，工作区（默认 `/workspace`）单独选择[同步或增量传输](./concepts/workspace#传输与提交)。脚本侧 [Command](./plugins/command) 需要双向通道，宿主侧 [Service](./plugins/service) 可独立使用。
+下面的[挂载模式](./volumes/modes)适用于服务卷。`DirectoryVolume` 默认同步，本地 Linux 与 Docker 可选 [bind](./volumes/bind)，工作区 `/workspace` 单独选择[同步或增量传输](./concepts/workspace#传输与提交)。脚本侧 [Command](./plugins/command) 需要双向通道，宿主侧 [Service](./plugins/service) 可独立使用。
 
 要判断脚本写入后宿主何时能看到结果，可以直接查[各后端的实时写入与同步回写](./volumes/writes#backends)。
 

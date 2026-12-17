@@ -11,15 +11,13 @@ pageClass: api-reference api-detail
 
 <!-- api:RunnerFrame -->
 
-类型 · `import type { RunnerFrame } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L225)
+类型 · `import type { RunnerFrame } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L223)
 
 ## 成员与类型
 
 | [`RunnerFrame`](#runnerframe) · 成员与类型 | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="runnerframe-protocol" data-path="protocol" href="#runnerframe-protocol"><code>protocol</code></a><br><code class="api-type">9</code><br><small>字段 · 必填</small> | SDK 和 Runner 使用的协议版本，固定为 9。 |
-| <a class="api-member" id="runnerframe-workspacepath" data-path="workspacePath" href="#runnerframe-workspacepath"><code>workspacePath</code></a><br><code class="api-type">string</code><br><small>字段 · 可选</small> | 工作区单层逻辑路径，默认 /workspace。宿主文件 API、快照和增量传输使用该路径。脚本从 BEST_SANDBOX_WORKSPACE 获取实际路径。 |
-| <a class="api-member" id="runnerframe-temppath" data-path="tempPath" href="#runnerframe-temppath"><code>tempPath</code></a><br><code class="api-type">string</code><br><small>字段 · 可选</small> | 临时目录的单层逻辑路径，默认 /tmp。与工作区及卷路径互斥。脚本读取 TMPDIR 获取实际目录，临时文件不进入工作区快照。 |
 | <a class="api-member" id="runnerframe-limits" data-path="limits" href="#runnerframe-limits"><code>limits</code></a><br><code class="api-type"><a href="./resourcelimits">ResourceLimits</a></code><br><small>字段 · 可选</small> | 当前沙箱的资源上限，由执行端实施。 |
 | <a class="api-member" id="runnerframe-workspacecache" data-path="workspaceCache" href="#runnerframe-workspacecache"><code>workspaceCache</code></a><br><code class="api-type">string</code><br><small>字段 · 可选</small> | 每次打开会话生成的独立缓存标识。指定时工作区树使用字节数和 SHA-256 摘要。 |
 | <a class="api-member" id="runnerframe-collectonfailure" data-path="collectOnFailure" href="#runnerframe-collectonfailure"><code>collectOnFailure</code></a><br><code class="api-type">boolean</code><br><small>字段 · 可选</small> | 收到完整非零退出结果时仍收集文件。输出超限与传输异常除外。 |
@@ -48,8 +46,6 @@ pageClass: api-reference api-detail
 /** A single Runner protocol for inline source and mounted scripts. */
 export type RunnerFrame = {
   protocol: 9;
-  workspacePath?: string;
-  tempPath?: string;
   limits?: ResourceLimits;
   workspaceCache?: string;
   collectOnFailure?: boolean;

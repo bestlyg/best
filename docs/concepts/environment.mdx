@@ -81,7 +81,7 @@ session
 
 ## 工作区与临时目录
 
-Runner 为脚本设置 `BEST_SANDBOX_WORKSPACE` 和 `TMPDIR`。在 [Sandbox 配置](./workspace#paths)中选择逻辑路径。脚本读取环境变量，能在原生桌面后端获得本次执行的实际绝对路径。`scope.env` 仅包含宿主显式提供的变量，回调通过 `scope.workspace_path` 或 `scope.workspacePath` 获取逻辑工作区。
+宿主通过 `session.vfs` 访问 `/workspace`。脚本通过 `BEST_SANDBOX_WORKSPACE` 和 `TMPDIR` 获取[工作区与临时目录](./workspace#paths)的实际位置。Runner 同时将 `TMP`、`TEMP` 指向临时目录。`scope.env` 只包含宿主显式提供的变量。
 
 ## 校验规则
 

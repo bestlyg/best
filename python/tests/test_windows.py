@@ -215,8 +215,6 @@ async def test_real_windows(name, tmp_path):
     secret = tmp_path / "private.txt"
     secret.write_text("not for the guest")
     box = b.SandboxConfig.from_file(ROOT / "contracts" / f"{name}.toml").create(
-        workspace_path="/project",
-        temp_path="/scratch",
         mounts={
             "/input": b.MemoryVolume({"x": "42"}),
             "/output": b.MemoryVolume(capabilities=b.VolumeCapabilities.read_write()),
@@ -237,10 +235,10 @@ async def test_real_windows(name, tmp_path):
                 "else: raise AssertionError('read-only mount')\n"
                 "Path('output/a').write_text('42')\n"
                 "scratch = Path(os.environ['TMPDIR'])\n"
-                "assert scratch.name == 'scratch'\n"
+                "assert scratch.is_dir() and scratch != Path(os.environ['BEST_SANDBOX_WORKSPACE'])\n"
                 "(scratch / 'temp').write_text('42')\n"
                 "work = Path(os.environ['BEST_SANDBOX_WORKSPACE'])\n"
-                "assert work.name == 'project'\n"
+                "assert work.name == 'workspace'\n"
                 "(work / 'ok').write_text((scratch / 'temp').read_text())\n"
                 "print(os.getcwd())",
                 env={"EXPECTED": "42"},
@@ -249,17 +247,17 @@ async def test_real_windows(name, tmp_path):
             if name == "projfs":
                 assert not Path(result.stdout.strip()).exists()
             assert await s.vfs.read_file("/output/a") == "42"
-            assert await s.vfs.read_file("/project/ok") == "42"
+            assert await s.vfs.read_file("/workspace/ok") == "42"
             if name != "wsl":
                 result = await s.python(f"open({str(secret)!r}).read()")
                 assert result.exit_code and "PermissionError" in result.stderr, result
             else:
                 assert (await s.bash("demo")).stdout == "42"
             result = await s.python(
-                "open('project/ok','w').write('0')\nraise SystemExit(7)"
+                "open('workspace/ok','w').write('0')\nraise SystemExit(7)"
             )
             assert (
-                result.exit_code == 7 and await s.vfs.read_file("/project/ok") == "42"
+                result.exit_code == 7 and await s.vfs.read_file("/workspace/ok") == "42"
             )
     finally:
         await box.close()

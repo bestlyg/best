@@ -11,7 +11,7 @@ SandboxOptions 和 SandboxSpawnOptions 的公共字段。`env` 按名称合并�
 
 <!-- api:SharedSandboxOptions -->
 
-签名依赖，非公开导出 · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L70)
+签名依赖，非公开导出 · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L67)
 
 ## 成员与类型
 
@@ -31,7 +31,7 @@ SandboxOptions 和 SandboxSpawnOptions 的公共字段。`env` 按名称合并�
 type SharedSandboxOptions<T extends SandboxServices> = {
   /** Explicit, script-readable variables. Never pass host credentials. */
   env?: Readonly<Record<string, string>>;
-  /** Bind shared inputs at creation and a private workspace at spawn. */
+  /** Bind shared inputs at creation and a private /workspace at spawn. */
   mounts?: VolumeMounts;
   vfs?: VirtualFileSystem;
   commands?: Command[];

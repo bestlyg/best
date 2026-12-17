@@ -3,7 +3,7 @@ import type { SandboxSession } from "./core.mjs";
 import type { RunnerFileTree } from "./contracts.mjs";
 import { IndexedVolume } from "./archives.mjs";
 import { FileIndex } from "./views.mjs";
-import { Transfer } from "./workspace.mjs";
+import { Transfer, WORKSPACE, WORKSPACE_NAME } from "./workspace.mjs";
 import {
   VOLUME_MAX_BYTES,
   Volume,
@@ -59,16 +59,13 @@ export class WorkspaceHistory {
   capture(session: SandboxSession): Promise<string> {
     return session.workspaceJob(async () => {
       const transfer = new Transfer(session.vfs),
-        { tree } = await session.vfs.stage(session.vfs.workspacePath, transfer),
+        { tree } = await session.vfs.stage(WORKSPACE, transfer),
         rows = [];
       for (const path of Object.keys(tree).sort(order)) {
         const key = tree[path],
           parts: string[] = [];
         if (key) {
-          const [v, p] = session.vfs.resolve(
-              session.vfs.workspacePath + "/" + path,
-              "read",
-            ),
+          const [v, p] = session.vfs.resolve(WORKSPACE + "/" + path, "read"),
             n = Number(key.split("-")[0]);
           const whole =
             v.readRange === Volume.prototype.readRange
@@ -230,10 +227,7 @@ export class WorkspaceHistory {
     return session.workspaceJob(async () => {
       const manifest = await this.manifest(version),
         transfer = new Transfer(session.vfs);
-      const original = await session.vfs.stage(
-          session.vfs.workspacePath,
-          transfer,
-        ),
+      const original = await session.vfs.stage(WORKSPACE, transfer),
         before = original.tree;
       const after: RunnerFileTree = Object.create(null);
       if (path === undefined) {
@@ -266,8 +260,8 @@ export class WorkspaceHistory {
       }
       transfer.verify(before, after);
       await session.vfs.publish(
-        { [session.vfs.workspacePath.slice(1)]: after },
-        new Map([[session.vfs.workspacePath.slice(1), original]]),
+        { [WORKSPACE_NAME]: after },
+        new Map([[WORKSPACE_NAME, original]]),
         new AbortController().signal,
         transfer,
       );

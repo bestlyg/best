@@ -71,7 +71,7 @@ const box = Sandbox.create({ limits })
 | `memory_bytes` | Linux 限制单进程虚拟地址空间。Node.js 等运行时可能为堆预留较大空间。Docker 限制容器内存，Windows 限制作业提交内存。macOS 不支持 |
 | `processes` | Linux 的 RLIMIT_NPROC 按真实用户共享，可能受该用户其他进程影响，特权用户可能豁免。Docker 使用 PID 限制，Windows 使用作业活动进程上限。macOS 不支持 |
 | `file_bytes` | Unix 和 Docker 对脚本写入的单个普通文件设置 RLIMIT_FSIZE。Windows 原生后端不支持 |
-| `scratch_bytes` | 控制 Docker 或支持 `--size` 的 Bubblewrap 的临时文件系统容量，挂载点由 [temp_path](./workspace#paths) 指定。其他平台拒绝此项 |
+| `scratch_bytes` | 控制 Docker 或支持 `--size` 的 Bubblewrap 的[临时文件系统](./workspace#paths) `/tmp` 容量。其他平台拒绝此项 |
 | `files` 与 `workspace_bytes` | 在准备和收集 /workspace 时检查条目数与正文总量，超限不提交。这两项不限制脚本运行期间的瞬时磁盘占用 |
 
 若需要整个任务的硬配额，部署方还应隔离执行用户、设置容器或虚拟机资源上限，并给运行目录配置文件系统配额。不能只凭一次返回值判断限制生效，建议在目标环境中分别执行内存分配、长计算、超限写文件与取消测试。

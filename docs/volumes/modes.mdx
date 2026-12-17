@@ -11,7 +11,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 | 挂载目标或类型 | 脚本如何访问 |
 |---|---|
-| [工作区](../concepts/workspace#paths)（默认 `/workspace`） | 默认同步，可选[增量传输](../concepts/workspace#传输与提交) |
+| [工作区](../concepts/workspace#paths) `/workspace` | 默认同步，可选[增量传输](../concepts/workspace#传输与提交) |
 | [DirectoryVolume](./directory) | 默认同步。本地 Linux 和 Docker 可在卷上指定 [bind](./bind) 直接访问源目录 |
 | 其余卷，例如挂到 `/assets` 的 [HttpVolume](./http) | 按后端、挂载模式和卷能力选择同步或按需访问 |
 
