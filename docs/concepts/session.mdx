@@ -58,3 +58,103 @@ try {
 同一会话的[脚本调用](./execution)按提交顺序运行。文件 API 和宿主服务可以与脚本并行，修改同一文件可能产生[版本冲突](../volumes/sync)。多个会话可以并发，仍受[实例池](../backend/pool)容量限制。
 
 退出 Python 的 `async with` 或调用 Node 的 `await s.close()` 会[取消未完成的脚本](./cancellation)并释放句柄。关闭前保存需要的[归档](./archive)。关闭后继续调用受保护的操作会报 `Session closed`。
+
+## 自动过期与主动关闭 {#expiry}
+
+报表服务可以在进程启动时创建一个 Sandbox，每个请求打开一个 Session。请求结束后主动关闭会话，服务下线时再关闭 Sandbox。默认情况下，即使业务代码漏掉了关闭步骤，SDK 也会回收空闲或超龄会话。
+
+| 根配置 `[lifecycle]` / Python | TypeScript | 默认值 | 如何生效 |
+|---|---|---|---|
+| `session_idle_seconds` | `sessionIdleSeconds` | 900 秒 | 连续空闲 15 分钟后关闭。设为 0 关闭空闲检查 |
+| `session_max_seconds` | `sessionMaxSeconds` | 3600 秒 | 从创建会话时计时，到期请求取消排队和运行中的脚本。设为 0 取消最长寿命限制 |
+| `cleanup_interval_seconds` | `cleanupIntervalSeconds` | 60 秒 | 活跃会话的最长检查间隔。已知某个会话更早到期时，提前检查 |
+
+例如，10:00 打开会话，10:12 开始一个脚本，10:32 完成。按默认配置，这次调用期间会话保持活跃。如果此后没有新操作，预计 10:47 关闭。即使持续使用，到 11:00 也会触发最长寿命限制。
+
+- 宿主 SDK 用单调时钟计时。脚本排队、运行、预分配、工作区操作、文件读写和服务调用期间暂停空闲回收，完成后重新计时。`box.list()`、`box.get()` 和 `s.inspect()` 查询不会延长寿命。
+- 空闲期限和最长寿命分别接受 0–86400 的整数，检查间隔接受 1–3600 的整数。两个期限都为 0 时不启动检查。此时由宿主保证所有会话都能关闭。
+- 到期会启动异步关闭。事件循环阻塞、后端取消和资源释放可能推迟完成时间。仍应为[单次脚本](./execution#文件传输与执行时限)设置执行时限。已经交给外部系统的请求、写入和宿主服务需要业务方另行处理取消或补偿。
+
+### 配置示例
+
+下面把空闲期限设为 5 分钟，最长寿命设为 30 分钟。只选一种来源。首层 TOML 或 `SandboxConfig` 的配置对象使用下划线字段，已配置时再次向 `create` 传递 `lifecycle` 会报错。
+
+<Tabs>
+
+<Tab label="TOML">
+
+```toml
+[lifecycle]
+session_idle_seconds = 300
+session_max_seconds = 1800
+cleanup_interval_seconds = 30
+```
+
+</Tab>
+
+<Tab label="Python">
+
+```python
+from best_sandbox import Sandbox, SandboxLifecycle
+
+box = Sandbox.create(lifecycle=SandboxLifecycle(
+    session_idle_seconds=300,
+    session_max_seconds=1800,
+    cleanup_interval_seconds=30,
+))
+try:
+    async with box.spawn() as s:
+        print(await s.vfs.listdir("/workspace"))
+finally:
+    await box.close()
+```
+
+</Tab>
+
+<Tab label="TypeScript">
+
+```ts
+import { Sandbox, type SandboxLifecycle } from "best-sandbox"
+
+const lifecycle: SandboxLifecycle = {
+  sessionIdleSeconds: 300,
+  sessionMaxSeconds: 1800,
+  cleanupIntervalSeconds: 30,
+}
+const box = Sandbox.create({ lifecycle })
+try {
+  const s = await box.spawn()
+  try {
+    console.log(await s.vfs.listDir("/workspace"))
+  } finally {
+    await s.close()
+  }
+} finally {
+  await box.close()
+}
+```
+
+</Tab>
+
+</Tabs>
+
+`s.close()`、自动过期和 `box.close()` 会共用一次会话清理。关闭 Sandbox 会拒绝新会话，等待各会话清理，再释放后端保留的资源。某个会话清理失败时，仍会尝试关闭其他会话和后端。请处理主动关闭抛出的异常，自动关闭失败时 SDK 会发出运行时警告。
+
+参见 [TOML 字段表](../toml/sandbox#lifecycle)、[Python SandboxLifecycle](../api/python/sandboxlifecycle) 与 [TypeScript SandboxLifecycle](../api/typescript/sandboxlifecycle)。
+
+## 文件和实例何时释放 {#cleanup}
+
+| 资源 | 正常清理时机 | 需要跨调用或跨会话保留时 |
+|---|---|---|
+| 本地脚本的临时目录和同步副本 | 每次执行结束清理，包含常规超时和取消 | 中间文件写入工作区。macOS 可通过 `$TMPDIR` 定位本次临时目录 |
+| 默认内存工作区 | 会话关闭时解除卷引用，丢弃未提交的暂存改动 | 提前[保存快照](./archive)或在 `spawn` 时指定[持久卷](./workspace) |
+| 增量块缓存 | 会话关闭时通知 Runner 删除 | SDK 挂载的卷保存已提交的数据。缺少的缓存块可重新传输 |
+| 宿主挂载的目录、SQLite、对象存储及自带的内存卷 | 关闭会话只解除引用，保留已写入的数据 | 宿主负责版本、权限、过期和删除 |
+| Docker 容器与容器内的 `/tmp` | 默认逐次清理。[按会话复用](../backend/docker#session)时可以保留到会话结束，执行失败或视图变化会提前重建 | 持久缓存使用单独授权的目录卷 |
+| E2B 和 Cube 实例 | 直接使用时默认在会话关闭后请求销毁。启用[实例池](../backend/pool)后另按空闲保留时间处理 | 虚拟机复用不保证文件延续。管理器租约和外部 SSH 主机另有生命周期 |
+
+### 进程异常退出
+
+如果宿主突然退出，事件循环无法保证执行 `close()`。Runner 会在后续使用私有临时目录时检查遗留的普通执行目录和增量块缓存。同一根目录通常每分钟最多检查一次。只处理带有 Runner 标记、标记至少 24 小时未更新且能取得独占文件锁的目录。活跃执行持有锁。仅在调用之间闲置的旧缓存可重新生成。没有后续执行时，不会有后台进程定期清扫磁盘。
+
+Docker 和实时挂载可能由独立进程继续使用。自动扫描跳过这些执行目录，也不会扫描旧版临时目录或宿主挂载的卷。异常停机后请先核对容器、挂载和云平台实例，再处理遗留资源。删除文件不保证磁盘数据已安全擦除。

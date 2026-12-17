@@ -5,6 +5,7 @@ import io
 import re
 import zipfile
 from collections.abc import Mapping
+from functools import wraps
 from types import MappingProxyType
 
 from ._snapshot import INLINE_LIMIT, unpack
@@ -72,6 +73,17 @@ def _file(path):
     return validate_volume_path(path[1:]).split("/", 1)
 
 
+def _tracked(fn):
+    @wraps(fn)
+    async def run(self, *args, **kwargs):
+        if self._activity is None:
+            return await fn(self, *args, **kwargs)
+        with self._activity():
+            return await fn(self, *args, **kwargs)
+
+    return run
+
+
 class VirtualFileSystem:
     """Route absolute paths to host volumes without allocating compute. Session views have fixed mounts."""
 
@@ -84,6 +96,7 @@ class VirtualFileSystem:
         self._permissions = permissions or SandboxPermissions()
         self._volumes = _merge_mounts(mounts)
         self._guard = None
+        self._activity = None
         self._generation = 0
 
     def _ensure(self):
@@ -122,11 +135,16 @@ class VirtualFileSystem:
             )
         )
 
-    def _bind(self, guard):
+    def _detach(self):
+        # Drop session references without modifying the caller's volumes.
+        self._volumes.clear()
+
+    def _bind(self, guard, activity):
         for path in self._permissions.deny_read + self._permissions.deny_write:
             if "/" + _file(path)[0] not in self._volumes:
                 raise ValueError("Permission refers to unmounted volume")
         self._guard = guard
+        self._activity = activity
         return MappingProxyType(self._volumes)
 
     def _resolve(self, path, op):
@@ -145,6 +163,7 @@ class VirtualFileSystem:
             raise ValueError("File path required")
         return volume, parts[1] if len(parts) == 2 else ""
 
+    @_tracked
     async def listdir(self, path: str) -> list[VolumeEntry]:
         """List authorized direct children without exposing hidden paths."""
         self._ensure()
@@ -173,6 +192,7 @@ class VirtualFileSystem:
                     else VolumeEntry(entry.name, entry.type)
                 )
 
+    @_tracked
     async def download(self, path, *, max_bytes=VOLUME_MAX_BYTES):
         """Read a logical file as bytes, rejecting content above the supplied byte limit."""
         v, p = self._resolve(path, "read")
@@ -185,6 +205,7 @@ class VirtualFileSystem:
         """Decode a logical file as UTF-8."""
         return (await self.download(path)).decode()
 
+    @_tracked
     async def upload(self, path, data, *, exclusive=False):
         """Conditionally replace a file or create it. Exclusive mode always requests a new file."""
         self._ensure()
@@ -213,11 +234,13 @@ class VirtualFileSystem:
         """Encode text as UTF-8 and apply the same version checks as a binary upload."""
         return await self.upload(path, text.encode(), **kwargs)
 
+    @_tracked
     async def mkdir(self, path):
         v, p = self._resolve(path, "mkdir")
         await v.mkdir(p)
         self._generation += 1
 
+    @_tracked
     async def remove(self, path, *, directory=False):
         v, p = self._resolve(path, "rmdir" if directory else "delete")
         if directory:
@@ -226,6 +249,7 @@ class VirtualFileSystem:
             await v.unlink(p)
         self._generation += 1
 
+    @_tracked
     async def rename(self, path, target):
         """Move an entry within a single volume after checking both paths."""
         v, p = self._resolve(path, "rename")
@@ -270,6 +294,7 @@ class VirtualFileSystem:
             await visit(root)
         return tree, versions
 
+    @_tracked
     async def snapshot(self) -> bytes:
         """Build an in-memory ZIP of the visible workspace."""
         tree, _ = await self._tree("/workspace")
@@ -352,6 +377,7 @@ class VirtualFileSystem:
             else:
                 await v.commit(p, data, version=version)
 
+    @_tracked
     async def restore(self, data: bytes, *, replace: bool = False) -> None:
         """Restore a validated ZIP to an empty workspace, or explicitly replace its visible contents."""
         self._ensure()

@@ -1,3 +1,4 @@
+import { lifecycleOptions, type SandboxLifecycle } from "./lifecycle.mjs";
 import { runtimeNames, type RuntimeKind } from "./runtimes.mjs";
 import {
   type SandboxPlugin,
@@ -80,6 +81,7 @@ export type SandboxOptions<T extends SandboxServices = SandboxServices> =
     /** Ordered SDK entry points. Defaults to Bash and TypeScript. */
     runtimes?: readonly RuntimeKind[];
     limits?: ResourceLimits;
+    lifecycle?: SandboxLifecycle;
     workspaceMode?: "sync" | "incremental";
     workspaceCommit?: "success" | "completed" | "manual";
     backend?: SandboxBackend;
@@ -121,12 +123,15 @@ function commands(items: Command[]) {
   }
   return map;
 }
-/** Own the backend and shared capabilities for one identity. Close after all sessions have ended. */
+/** Own the backend and shared capabilities for one identity. Closing also closes all active sessions. */
 export class Sandbox<T extends SandboxServices = SandboxServices> {
   readonly identity: Required<SandboxIdentity>;
   readonly env: Readonly<Record<string, string>>;
   readonly backend: SandboxBackend;
   readonly runtimes: readonly RuntimeKind[];
+  private readonly lifecycle: Required<SandboxLifecycle>;
+  private timer?: NodeJS.Timeout;
+  private closing?: Promise<void>;
   private active = new Map<string, SandboxSession<any>>();
   private readonly plugins: readonly SandboxPlugin[];
   private constructor(private options: SandboxOptions<T>) {
@@ -137,9 +142,11 @@ export class Sandbox<T extends SandboxServices = SandboxServices> {
       "identity",
       "plugins",
       "limits",
+      "lifecycle",
       "workspaceMode",
       "workspaceCommit",
     ]);
+    this.lifecycle = lifecycleOptions(options.lifecycle);
     this.plugins = preparePlugins(options.plugins);
     this.identity = resolveIdentity(
       options.identity === undefined ? createSandboxId() : options.identity,
@@ -182,6 +189,7 @@ export class Sandbox<T extends SandboxServices = SandboxServices> {
   async spawn<U extends SandboxServices = {}>(
     opts: SandboxSpawnOptions<U> = {},
   ) {
+    if (this.closing) throw Error("Sandbox closed");
     checkOptions(opts, [
       ...sharedOptions,
       "sessionId",
@@ -204,7 +212,13 @@ export class Sandbox<T extends SandboxServices = SandboxServices> {
       permissions: opts.vfs?.restrict(permissions) ?? permissions,
     });
     const emit = (event: SandboxEvent) => {
-      if (event.op === "session.close") this.active.delete(sandboxId);
+      if (event.op === "session.close") {
+        this.active.delete(sandboxId);
+        if (!this.active.size) {
+          clearTimeout(this.timer);
+          this.timer = undefined;
+        }
+      }
       dispatch(this.plugins, event);
     };
     const session = new SandboxSession<T & U>(
@@ -218,7 +232,9 @@ export class Sandbox<T extends SandboxServices = SandboxServices> {
       this.options.workspaceMode,
       this.options.workspaceCommit,
     );
+    session.lifecycle = this.lifecycle;
     this.active.set(sandboxId, session);
+    this.schedule();
     emit({ op: "session.open", sandboxId, backend: this.backend.name });
     try {
       if (opts.deferCompute === false) await session.start();
@@ -236,25 +252,68 @@ export class Sandbox<T extends SandboxServices = SandboxServices> {
   get(sandboxId: string) {
     return this.active.get(sandboxId)?.inspect();
   }
-  /** Release retained backend resources after all session handles have been closed. */
-  async close() {
-    if (this.active.size) throw Error("Close active sessions first");
+  private schedule(delay = this.lifecycle.cleanupIntervalSeconds) {
+    if (this.timer || this.closing || !this.active.size) return;
+    const { sessionIdleSeconds: idle, sessionMaxSeconds: max } = this.lifecycle;
+    if (!idle && !max) return;
+    const tick = Math.min(delay, idle || Infinity, max || Infinity);
+    this.timer = setTimeout(
+      () => {
+        this.timer = undefined;
+        let next = this.lifecycle.cleanupIntervalSeconds;
+        const now = performance.now();
+        for (const session of this.active.values()) {
+          const remaining = session.remaining(now);
+          if (remaining <= 0) void session.close().catch(cleanupWarning);
+          else next = Math.min(next, remaining);
+        }
+        this.schedule(next);
+      },
+      Math.ceil(tick * 1000),
+    ).unref();
+  }
+  /** Stop accepting sessions, close every session, then release backend resources. */
+  close() {
+    if (!this.closing) {
+      clearTimeout(this.timer);
+      this.closing = this.shutdown();
+    }
+    return this.closing;
+  }
+  private async shutdown() {
+    const results = await Promise.allSettled(
+      [...this.active.values()].map((s) => s.close()),
+    );
     await this.backend.close?.();
+    for (const result of results)
+      if (result.status === "rejected") throw result.reason;
   }
   [Symbol.asyncDispose]() {
     return this.close();
   }
 }
 
+function cleanupWarning() {
+  process.emitWarning("Expired sandbox session cleanup failed");
+}
+
 /** A private workspace and a serial queue of executions. Host file and service calls can run independently. */
 export class SandboxSession<T extends SandboxServices = SandboxServices> {
   readonly runtimes: readonly RuntimeKind[];
   private handle?: BackendExecution;
+  private allocatedId?: string;
   private chunk?: { offset: number; data: Buffer };
   private resources = new Set<string>();
   private token?: string;
   private pending?: () => Promise<void>;
-  private closed = false;
+  private closing?: Promise<void>;
+  private opening?: Promise<BackendExecution>;
+  private readonly stop = new AbortController();
+  private readonly created = performance.now();
+  private last = this.created;
+  private busy = 0;
+  /** @internal */
+  lifecycle?: Required<SandboxLifecycle>;
   readonly vfs: VirtualFileSystem;
   private readonly volumes: VolumeMounts;
   private live = new Set<string>();
@@ -280,7 +339,10 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
         "/workspace",
         new MemoryVolume({}, { capabilities: VolumeCapabilities.readWrite() }),
       );
-    this.volumes = this.vfs.bind(() => this.ensure());
+    this.volumes = this.vfs.bind(
+      () => this.ensure(),
+      () => this.begin(),
+    );
     this.planMounts(this.volumes);
     if (scope.permissions.network !== "deny" && !backend.supportsNetwork)
       throw Error("Backend only supports offline execution");
@@ -359,7 +421,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
     return this.scope.sandboxId;
   }
   get instanceId() {
-    return this.handle?.instanceId;
+    return this.allocatedId;
   }
   /** Return execution states and mount names without exposing script text or file data. */
   inspect() {
@@ -370,20 +432,56 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
       executions: Object.fromEntries(this.states),
     };
   }
-  private ensure() {
-    if (this.closed) throw Error("Session closed");
+  /** @internal */
+  remaining(now: number) {
+    if (this.closing || !this.lifecycle) return Infinity;
+    const { sessionIdleSeconds: idle, sessionMaxSeconds: max } = this.lifecycle;
+    const deadline = Math.min(
+      max ? this.created + max * 1000 : Infinity,
+      idle && !this.busy ? this.last + idle * 1000 : Infinity,
+    );
+    return (deadline - now) / 1000;
   }
-  async start(signal: AbortSignal = new AbortController().signal) {
-    this.ensure();
-    if (!this.handle) {
-      this.handle = await this.backend.open(this.scope, signal);
-      this.emit({
-        ...this.eventBase,
-        op: "instance.open",
-        instanceId: this.instanceId,
-      });
+  private ensure() {
+    if (this.closing) throw Error("Session closed");
+    if (this.remaining(performance.now()) <= 0) {
+      void this.close().catch(cleanupWarning);
+      throw Error("Session closed");
     }
-    return this.handle;
+  }
+  private begin() {
+    this.ensure();
+    this.busy++;
+    return () => {
+      this.last = performance.now();
+      this.busy--;
+    };
+  }
+  async start(signal: AbortSignal = this.stop.signal) {
+    this.ensure();
+    if (this.handle) return this.handle;
+    const done = this.begin();
+    try {
+      this.opening ??= this.backend.open(
+        this.scope,
+        AbortSignal.any([signal, this.stop.signal]),
+      );
+      const handle = await this.opening;
+      if (!this.handle) {
+        this.handle = handle;
+        this.allocatedId = handle.instanceId;
+        this.emit({
+          ...this.eventBase,
+          op: "instance.open",
+          instanceId: this.instanceId,
+        });
+      }
+      this.ensure();
+      return handle;
+    } finally {
+      this.opening = undefined;
+      done();
+    }
   }
   /** @internal */
   workspaceJob<R>(job: () => Promise<R>) {
@@ -393,8 +491,9 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
       return job();
     });
   }
-  private serialize<R>(fn: () => Promise<R>) {
-    const job = this.tail.then(fn);
+  private async serialize<R>(fn: () => Promise<R>) {
+    const done = this.begin();
+    const job = this.tail.then(fn).finally(done);
     this.tail = job.then(
       () => {},
       () => {},
@@ -416,7 +515,12 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
   ): Promise<Awaited<ReturnType<T[K]>>> {
     this.ensure();
     if (!Object.hasOwn(this.services, name)) throw Error("Unknown service");
-    return this.services[name](this.scope, input);
+    const done = this.begin();
+    try {
+      return await this.services[name](this.scope, input);
+    } finally {
+      done();
+    }
   }
   /** Resolve runtime callbacks against the current session only. */
   private async dispatch(
@@ -949,13 +1053,17 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
     ctl?.abort();
     return !!ctl;
   }
-  /** Cancel queued and running work, then release the execution handle. */
-  async close() {
-    if (this.closed) return;
-    this.closed = true;
+  /** Cancel queued and running scripts, discard pending changes and release this session once. */
+  close() {
+    this.closing ??= Promise.resolve().then(() => this.release());
+    return this.closing;
+  }
+  private async release() {
+    this.stop.abort();
     for (const c of this.jobs.values()) c.abort();
     try {
       await this.tail;
+      if (this.opening) await this.opening.catch(() => {});
       this.pending = undefined;
       try {
         if (this.token && this.handle)
@@ -981,6 +1089,8 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
         await this.handle?.close();
       }
     } finally {
+      this.handle = this.chunk = undefined;
+      this.vfs.detach();
       this.emit({ ...this.eventBase, op: "session.close" });
     }
   }

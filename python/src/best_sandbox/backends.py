@@ -102,11 +102,12 @@ class _RunnerPipe:
         if proc is None:
             return
         if proc.returncode is None:
-            if self.stop_on_eof:
-                proc.stdin.close()
-            else:
+            if not self.stop_on_eof:
                 with contextlib.suppress(ProcessLookupError):
                     proc.terminate()
+            # SIGTERM sets the stop flag but cannot wake a blocking callback
+            # read. Send EOF before waiting so the Runner can drop its view.
+            proc.stdin.close()
             try:
                 await asyncio.wait_for(proc.wait(), 4)
             except TimeoutError:

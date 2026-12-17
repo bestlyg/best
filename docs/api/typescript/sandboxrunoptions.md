@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:SandboxRunOptions -->
 
-签名依赖，非公开导出 · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L103)
+签名依赖，非公开导出 · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L105)
 
 ## 成员与类型
 

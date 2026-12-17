@@ -20,6 +20,10 @@ function contracts(entries, py) {
   }
   const table = py ? "dict" : "TomlTable";
   fields("SandboxConfig", (py ? "__init__" : "constructor") + ".data.", {
+    "lifecycle?": table,
+    "lifecycle.session_idle_seconds?": num,
+    "lifecycle.session_max_seconds?": num,
+    "lifecycle.cleanup_interval_seconds?": num,
     "backend?": table,
     "mounts?": table,
     "env?": py ? "Mapping[str, str]" : "Record<string, string>",

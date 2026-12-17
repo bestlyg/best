@@ -9,11 +9,11 @@ pageClass: api-reference api-detail
 
 `create` 和 `spawn` 都接受 [`env`](../../concepts/environment) 字符串映射。配置文件中的默认值可被 Sandbox、会话和单次执行按名称依次覆盖。`box.env` 保存当前 Sandbox 的只读默认值。
 
-一组共享配置和一个隔离键对应一个 [Sandbox](../../concepts/sandbox)。先调用 `Sandbox.create` 注册能力，再用 `spawn` 打开会话。`list` 和 `get` 返回元数据快照，使用会话对象操作文件。先关闭所有会话，最后关闭 Sandbox，释放后端保留的实例。 `get` 找不到会话时返回 `undefined`。构造器为私有，支持 `await using` 自动释放。
+一组共享配置和一个隔离键对应一个 [Sandbox](../../concepts/sandbox)。先调用 `Sandbox.create` 注册能力，再用 `spawn` 打开会话。`list` 和 `get` 返回元数据快照，使用会话对象操作文件。调用 `box.close()` 会关闭所有会话并释放后端保留的实例。可配置[会话自动回收](./sandboxlifecycle)。 `get` 找不到会话时返回 `undefined`。构造器为私有，支持 `await using` 自动释放。
 
 <!-- api:Sandbox -->
 
-类 · `import { Sandbox } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L125)
+类 · `import { Sandbox } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L127)
 
 **方法索引**　[`create`](#sandbox-create) · [`spawn`](#sandbox-spawn) · [`list`](#sandbox-list) · [`get`](#sandbox-get) · [`close`](#sandbox-close)
 
@@ -71,12 +71,12 @@ pageClass: api-reference api-detail
 
 | [`Sandbox`](#sandbox) · `close` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="sandbox-close" data-path="close" href="#sandbox-close"><code>close()</code></a><br><code class="api-type">Promise&lt;void&gt;</code><br><small>方法返回</small> | 释放后端保留的空闲资源。若仍有活动会话，先关闭这些会话再重试。 |
+| <a class="api-member" id="sandbox-close" data-path="close" href="#sandbox-close"><code>close()</code></a><br><code class="api-type">Promise&lt;void&gt;</code><br><small>方法返回</small> | 停止接受新会话，关闭所有活动会话，再释放后端保留的资源。重复调用等待同一次关闭。 |
 
 ## 定义与源码注释
 
 ```ts
-/** Own the backend and shared capabilities for one identity. Close after all sessions have ended. */
+/** Own the backend and shared capabilities for one identity. Closing also closes all active sessions. */
 export declare class Sandbox<T extends SandboxServices = SandboxServices> {
   readonly identity: Required<SandboxIdentity>;
   readonly env: Readonly<Record<string, string>>;
@@ -111,7 +111,7 @@ export declare class Sandbox<T extends SandboxServices = SandboxServices> {
         };
       }
     | undefined;
-  /** Release retained backend resources after all session handles have been closed. */
+  /** Stop accepting sessions, close every session, then release backend resources. */
   close(): Promise<void>;
   [Symbol.asyncDispose](): Promise<void>;
 }

@@ -15,7 +15,7 @@ from .backends import (
     WSLBackend,
     local_backend,
 )
-from .config import ResourceLimits, SandboxConfig, SandboxPermissions
+from .config import ResourceLimits, SandboxConfig, SandboxLifecycle, SandboxPermissions
 from .core import (
     Command,
     CommandResult,
@@ -99,6 +99,7 @@ __all__ = [
     "SandboxConfig",
     "SandboxEvent",
     "SandboxIdentity",
+    "SandboxLifecycle",
     "SandboxPermissions",
     "SandboxPlugin",
     "SandboxResult",

@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:VirtualFileSystem -->
 
-类 · `from best_sandbox import VirtualFileSystem` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/vfs.py#L75)
+类 · `from best_sandbox import VirtualFileSystem` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/vfs.py#L87)
 
 **方法索引**　[`__init__`](#virtualfilesystem-init) · [`mount`](#virtualfilesystem-mount) · [`listdir`](#virtualfilesystem-listdir) · [`download`](#virtualfilesystem-download) · [`read_file`](#virtualfilesystem-read-file) · [`upload`](#virtualfilesystem-upload) · [`write_file`](#virtualfilesystem-write-file) · [`mkdir`](#virtualfilesystem-mkdir) · [`remove`](#virtualfilesystem-remove) · [`rename`](#virtualfilesystem-rename) · [`snapshot`](#virtualfilesystem-snapshot) · [`restore`](#virtualfilesystem-restore)
 
@@ -125,10 +125,12 @@ class VirtualFileSystem:
         """Add a top-level mount to a standalone view. Existing session views stay unchanged."""
         ...
 
+    @_tracked
     async def listdir(self, path: str) -> list[VolumeEntry]:
         """List authorized direct children without exposing hidden paths."""
         ...
 
+    @_tracked
     async def download(self, path, *, max_bytes=VOLUME_MAX_BYTES):
         """Read a logical file as bytes, rejecting content above the supplied byte limit."""
         ...
@@ -137,6 +139,7 @@ class VirtualFileSystem:
         """Decode a logical file as UTF-8."""
         ...
 
+    @_tracked
     async def upload(self, path, data, *, exclusive=False):
         """Conditionally replace a file or create it. Exclusive mode always requests a new file."""
         ...
@@ -145,18 +148,23 @@ class VirtualFileSystem:
         """Encode text as UTF-8 and apply the same version checks as a binary upload."""
         ...
 
+    @_tracked
     async def mkdir(self, path): ...
 
+    @_tracked
     async def remove(self, path, *, directory=False): ...
 
+    @_tracked
     async def rename(self, path, target):
         """Move an entry within a single volume after checking both paths."""
         ...
 
+    @_tracked
     async def snapshot(self) -> bytes:
         """Build an in-memory ZIP of the visible workspace."""
         ...
 
+    @_tracked
     async def restore(self, data: bytes, *, replace: bool = False) -> None:
         """Restore a validated ZIP to an empty workspace, or explicitly replace its visible contents."""
         ...

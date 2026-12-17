@@ -19,6 +19,10 @@ pageClass: api-reference toml-detail
 | --- | --- |
 | <a class="api-member" id="workspace-mode" data-path="workspace_mode" href="#workspace-mode"><code>workspace_mode</code></a><br><code class="api-type">字符串</code><br><small>可选 · 默认 sync</small> | 取值 `"sync"`、`"incremental"`。私有工作区的传输方式，增量传输要求双向通道。仅第一份配置可指定。 |
 | <a class="api-member" id="workspace-commit" data-path="workspace_commit" href="#workspace-commit"><code>workspace_commit</code></a><br><code class="api-type">字符串</code><br><small>可选 · 默认 success</small> | 取值 `"success"`、`"completed"`、`"manual"`。执行成功、完整退出或由宿主手动提交。仅第一份配置可指定。 |
+| <a class="api-member" id="lifecycle" data-path="lifecycle" href="#lifecycle"><code>lifecycle</code></a><br><code class="api-type">表</code><br><small>可选 · 默认 按字段默认</small> | SDK 的[会话生命周期](../concepts/session#expiry)。只有首层可配置。已配置时不能在 create 中重复指定。 |
+| <a class="api-member" id="lifecycle-session-idle-seconds" data-path="lifecycle.session_idle_seconds" href="#lifecycle-session-idle-seconds"><code>lifecycle.session_idle_seconds</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 `900`</small> | 0–86400。会话连续空闲达到此秒数时关闭。脚本、工作区操作、文件读写及服务调用结束后重新计时。0 关闭空闲回收。 |
+| <a class="api-member" id="lifecycle-session-max-seconds" data-path="lifecycle.session_max_seconds" href="#lifecycle-session-max-seconds"><code>lifecycle.session_max_seconds</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 `3600`</small> | 0–86400。从会话创建起计算的最长寿命，单位为秒。到期请求取消排队和执行中的脚本。0 关闭最长寿命限制。 |
+| <a class="api-member" id="lifecycle-cleanup-interval-seconds" data-path="lifecycle.cleanup_interval_seconds" href="#lifecycle-cleanup-interval-seconds"><code>lifecycle.cleanup_interval_seconds</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 `60`</small> | 1–3600。宿主检查活动会话的最大间隔秒数。已知截止时间更近时提前检查。此值不控制云实例池或 Runner 磁盘扫描。 |
 | <a class="api-member" id="limits" data-path="limits" href="#limits"><code>limits</code></a><br><code class="api-type">表</code><br><small>可选 · 默认 按平台默认</small> | 宿主资源上限。仅第一份配置可指定。详见[资源限制](../concepts/isolation#资源限制)。 |
 | <a class="api-member" id="limits-cpu-seconds" data-path="limits.cpu_seconds" href="#limits-cpu-seconds"><code>limits.cpu_seconds</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 使用后端默认</small> | 1–3600。每个进程的 CPU 秒数。与等待 I/O 期间也计时的 timeout 分开计算。 |
 | <a class="api-member" id="limits-memory-bytes" data-path="limits.memory_bytes" href="#limits-memory-bytes"><code>limits.memory_bytes</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 使用后端默认</small> | 1–1099511627776。Linux 使用每进程虚拟地址空间上限，Docker 和 Windows 限制容器或作业内存。macOS 不支持。 |
@@ -58,6 +62,11 @@ default_permissions = "reports"
 workspace_mode = "incremental"
 workspace_commit = "success"
 
+[lifecycle]
+session_idle_seconds = 900
+session_max_seconds = 3600
+cleanup_interval_seconds = 60
+
 [limits]
 cpu_seconds = 10
 memory_bytes = 1073741824
@@ -96,6 +105,6 @@ deny_write = ["/workspace/final"]
 
 这份配置启用 Bash、Python 和 TypeScript。运行 Python 需要执行端提供 Python 3，运行 TypeScript 需要支持类型擦除的 Node.js。可选的 `js` 入口使用独立的 JavaScript 解析方式。参见[执行脚本](../concepts/execution)。
 
-多份配置按传入顺序合并。`runtimes`、`backend`、[mounts](./mounts)、资源上限和工作区策略只能由第一份文件指定。后续文件可修改默认模板、模板内容和环境变量。表递归合并，数组整体替换。管理员通过独立的 [requirements.toml](./requirements) 设置不可放宽的上限。
+多份配置按传入顺序合并。`runtimes`、`backend`、[mounts](./mounts)、会话生命周期、资源上限和工作区策略只能由第一份文件指定。后续文件可修改默认模板、模板内容和环境变量。表递归合并，数组整体替换。管理员通过独立的 [requirements.toml](./requirements) 设置不可放宽的上限。
 
 创建实例时，宿主可显式指定 `runtimes` 或选择其他 `profile`。文件里的键统一使用下划线，例如 `default_permissions`。

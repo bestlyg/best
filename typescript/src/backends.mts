@@ -63,9 +63,13 @@ function runnerPipe(argv: string[], persistent = false, stopOnEof = false) {
     child.stdin.on("error", () => {});
     const lines = createInterface({ input: child.stdout, crlfDelay: Infinity });
     const iterator = lines[Symbol.asyncIterator]();
+    let stopped = false;
     const stop = () => {
-      if (stopOnEof || persistent) child.stdin.end();
-      else child.kill("SIGTERM");
+      if (stopped) return;
+      stopped = true;
+      if (!stopOnEof && !persistent) child.kill("SIGTERM");
+      // A Runner blocked on a callback needs EOF to unwind and drop its view.
+      child.stdin.end();
       setTimeout(() => child.kill("SIGKILL"), 4000).unref();
     };
     return {
@@ -114,7 +118,21 @@ function runnerPipe(argv: string[], persistent = false, stopOnEof = false) {
           keep = persistent;
           return msg.result;
         }
-        child.stdin.write(await reply(dispatch, msg));
+        // A host callback can outlive its execution. Never deliver a late
+        // response to a cancelled or subsequently reopened pipe.
+        signal.throwIfAborted();
+        let cancel!: () => void;
+        const aborted = new Promise<never>((_, reject) => {
+          cancel = () => reject(signal.reason);
+          signal.addEventListener("abort", cancel, { once: true });
+        });
+        try {
+          const response = await Promise.race([reply(dispatch, msg), aborted]);
+          signal.throwIfAborted();
+          child.stdin.write(response);
+        } finally {
+          signal.removeEventListener("abort", cancel);
+        }
       }
       await closed;
       signal.throwIfAborted();

@@ -44,35 +44,13 @@ fn entry_size(id: &str) -> Result<u64> {
 
 fn directory(token: &str) -> Result<PathBuf> {
     check_id(token, 32)?;
-    let path = std::env::temp_dir().join(format!("best-work-{token}"));
-    #[cfg(not(unix))]
-    let builder = fs::DirBuilder::new();
-    #[cfg(unix)]
-    let mut builder = fs::DirBuilder::new();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::DirBuilderExt;
-        builder.mode(0o700);
-    }
-    if let Err(e) = builder.create(&path) {
-        ensure!(
-            e.kind() == std::io::ErrorKind::AlreadyExists,
-            "Cache unavailable"
-        );
-    }
-    #[cfg(windows)]
-    crate::windows::no_reparse(&path)?;
-    let m = path.symlink_metadata()?;
-    ensure!(m.is_dir(), "Invalid cache");
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::MetadataExt;
-        ensure!(
-            m.uid() == unsafe { libc::geteuid() } && m.mode() & 0o077 == 0,
-            "Unsafe cache"
-        );
-    }
+    let path = crate::reclaim::root(&std::env::temp_dir())?.join(format!("best-work-{token}"));
+    crate::reclaim::private(&path)?;
     Ok(path)
+}
+
+pub fn lease(token: &str) -> Result<File> {
+    crate::reclaim::hold(&directory(token)?)
 }
 
 pub fn purge(token: &str) -> Result<Value> {
@@ -84,7 +62,9 @@ fn prune(cache: &Path, manifest: &Tree) -> Result<()> {
     let keep: BTreeSet<_> = manifest.values().flatten().map(String::as_str).collect();
     for file in fs::read_dir(cache)? {
         let file = file?;
-        if !keep.contains(file.file_name().to_str().unwrap_or("")) {
+        if file.file_name() != crate::reclaim::MARKER
+            && !keep.contains(file.file_name().to_str().unwrap_or(""))
+        {
             fs::remove_file(file.path())?;
         }
     }

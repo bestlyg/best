@@ -30,6 +30,7 @@ mod process;
 mod projection;
 #[cfg(windows)]
 mod projfs;
+mod reclaim;
 mod tree;
 #[cfg(target_os = "macos")]
 mod webdav;
@@ -415,12 +416,19 @@ fn execute(
             "Duplicate volume policy"
         );
     }
+    // Serialize cache use and deletion, including against other Runner processes.
+    let _cache_lease = frame
+        .workspace_cache
+        .as_deref()
+        .map(workspace::lease)
+        .transpose()?;
     if frame.purge_cache {
         return workspace::purge(frame.workspace_cache.as_deref().context("No cache id")?);
     }
     let deadline = Instant::now()
         + Duration::from_secs_f64(frame.timeout)
         + Duration::from_secs(frame.limits.transfer_seconds.unwrap_or(120));
+    let _view_lease;
     let mut temporary_dir = None;
     let (root, reused) = if let Some(state) = session.as_deref_mut() {
         state.prepare(&frame)?
@@ -432,6 +440,13 @@ fn execute(
                 .canonicalize()?,
             false,
         )
+    };
+    // An external mount or Docker daemon can outlive a killed Runner. Never
+    // recursively sweep such a directory on the strength of our lock alone.
+    _view_lease = if frame.backend != "docker" && frame.live().next().is_none() {
+        Some(reclaim::hold(&root)?)
+    } else {
+        None
     };
     ensure!(
         !frame.binds().any(|(_, p)| root.starts_with(p)),
@@ -536,13 +551,24 @@ fn execute(
 fn temporary(frame: &Frame) -> Result<tempfile::TempDir> {
     let mut temp = tempfile::Builder::new();
     temp.prefix("bs-");
-    Ok(if cfg!(target_os = "macos") && frame.backend == "docker" {
-        temp.tempdir_in(env::var_os("HOME").context("Missing HOME")?)?
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        temp.permissions(fs::Permissions::from_mode(0o700));
+    }
+    let parent = if cfg!(target_os = "macos") && frame.backend == "docker" {
+        PathBuf::from(env::var_os("HOME").context("Missing HOME")?)
     } else if cfg!(unix) {
-        temp.tempdir_in("/tmp")?
+        PathBuf::from("/tmp")
     } else {
-        temp.tempdir()?
-    })
+        env::temp_dir()
+    };
+    let root = if frame.backend == "docker" || frame.live().next().is_some() {
+        parent
+    } else {
+        reclaim::root(&parent)?
+    };
+    Ok(temp.tempdir_in(root)?)
 }
 
 fn check_wsl2(release: &str, backend: &str) -> Result<()> {

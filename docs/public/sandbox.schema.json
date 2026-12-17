@@ -23,6 +23,33 @@
     },
     "workspace_mode": {"type": "string", "enum": ["sync", "incremental"]},
     "workspace_commit": {"type": "string", "enum": ["success", "completed", "manual"]},
+    "lifecycle": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "session_idle_seconds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 86400,
+          "default": 900,
+          "description": "会话连续空闲达到此秒数时关闭。脚本、工作区操作、文件读写及服务调用结束后重新计时。0 关闭空闲回收。"
+        },
+        "session_max_seconds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 86400,
+          "default": 3600,
+          "description": "从会话创建起计算的最长寿命，单位为秒。到期请求取消排队和执行中的脚本。0 关闭最长寿命限制。"
+        },
+        "cleanup_interval_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3600,
+          "default": 60,
+          "description": "宿主检查活动会话的最大间隔秒数。已知截止时间更近时提前检查。此值不控制云实例池或 Runner 磁盘扫描。"
+        }
+      }
+    },
     "limits": {
       "type": "object",
       "additionalProperties": false,

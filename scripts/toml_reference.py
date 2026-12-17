@@ -27,6 +27,10 @@ NOTES = {
         "success",
         "执行成功、完整退出或由宿主手动提交。仅第一份配置可指定。",
     ),
+    "lifecycle": (
+        "按字段默认",
+        "SDK 的[会话生命周期](../concepts/session#expiry)。只有首层可配置。已配置时不能在 create 中重复指定。",
+    ),
     "limits": (
         "按平台默认",
         "宿主资源上限。仅第一份配置可指定。详见[资源限制](../concepts/isolation#资源限制)。",
@@ -245,7 +249,7 @@ def page_for(path):
     parts = path.split(".")
     if path == "mounts":
         return "mounts"
-    if len(parts) == 1 or parts[0] == "limits":
+    if len(parts) == 1 or parts[0] in ("limits", "lifecycle"):
         return "sandbox"
     if parts[0] == "backend" and len(parts) == 3:
         return parts[1]
@@ -413,6 +417,8 @@ def main():
         schema = json.loads((DOCS / "public" / f"{name}.schema.json").read_text())
         if name == "sandbox":
             generate_limits(schema["properties"]["limits"]["properties"], check)
+            for name_, spec in schema["properties"]["lifecycle"]["properties"].items():
+                NOTES[f"lifecycle.{name_}"] = f"`{spec['default']}`", spec["description"]
         fields = schema_fields(schema)
         if diff := {key for key, _, _ in fields} ^ notes.keys():
             raise ValueError(f"{name} fields and notes differ: {sorted(diff)}")

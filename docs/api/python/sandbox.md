@@ -9,13 +9,13 @@ pageClass: api-reference api-detail
 
 `create` 和 `spawn` 都接受 [`env`](../../concepts/environment) 字符串映射。配置文件中的默认值可被 Sandbox、会话和单次执行按名称依次覆盖。`box.env` 保存当前 Sandbox 的只读默认值。
 
-一组共享配置和一个隔离键对应一个 [Sandbox](../../concepts/sandbox)。先调用 `Sandbox.create` 注册能力，再用 `spawn` 打开会话。`list` 和 `get` 返回元数据快照，使用会话对象操作文件。先关闭所有会话，最后关闭 Sandbox，释放后端保留的实例。
+一组共享配置和一个隔离键对应一个 [Sandbox](../../concepts/sandbox)。先调用 `Sandbox.create` 注册能力，再用 `spawn` 打开会话。`list` 和 `get` 返回元数据快照，使用会话对象操作文件。调用 `box.close()` 会关闭所有会话并释放后端保留的实例。可配置[会话自动回收](./sandboxlifecycle)。
 
 `create` 的参数表同时列出由 `**kwargs` 传给构造器的关键字。`spawn` 返回异步上下文管理器，使用 `async with`。`defer_compute=False` 会在进入上下文时打开后端。`get` 找不到活动会话时返回 `None`。
 
 <!-- api:Sandbox -->
 
-类 · `from best_sandbox import Sandbox` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L302)
+类 · `from best_sandbox import Sandbox` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L303)
 
 **方法索引**　[`__init__`](#sandbox-init) · [`create`](#sandbox-create) · [`list`](#sandbox-list) · [`get`](#sandbox-get) · [`spawn`](#sandbox-spawn) · [`close`](#sandbox-close)
 
@@ -42,6 +42,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandbox-init-env" data-path="__init__.env" href="#sandbox-init-env"><code>env</code></a><br><code class="api-type">Mapping&#91;str, str&#93; &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 显式传给脚本的字符串映射。按键覆盖上一层，合并后上限 64 KiB。不要放入密钥。 |
 | <a class="api-member" id="sandbox-init-backend" data-path="__init__.backend" href="#sandbox-init-backend"><code>backend</code></a><br><code class="api-type"><a href="./sandboxbackend">SandboxBackend</a> &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None` · 调用约定</small> | 计算提供方。默认按平台选择，首次需要执行脚本时才打开句柄。 |
 | <a class="api-member" id="sandbox-init-limits" data-path="__init__.limits" href="#sandbox-init-limits"><code>limits</code></a><br><code class="api-type"><a href="./resourcelimits">ResourceLimits</a> &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 宿主指定的资源上限，调用参数只能收紧。 |
+| <a class="api-member" id="sandbox-init-lifecycle" data-path="__init__.lifecycle" href="#sandbox-init-lifecycle"><code>lifecycle</code></a><br><code class="api-type"><a href="./sandboxlifecycle">SandboxLifecycle</a> &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 会话空闲期限、最长寿命和清理间隔。默认分别为 900、3600 和 60 秒。与已加载的 lifecycle 配置互斥。 |
 | <a class="api-member" id="sandbox-init-workspace-mode" data-path="__init__.workspace_mode" href="#sandbox-init-workspace-mode"><code>workspace_mode</code></a><br><code class="api-type">Literal&#91;'sync', 'incremental'&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `'sync'`</small> | 私有工作区的传输方式。默认 sync 内联，incremental 用摘要和分块传输。 |
 | <a class="api-member" id="sandbox-init-workspace-commit" data-path="__init__.workspace_commit" href="#sandbox-init-workspace-commit"><code>workspace_commit</code></a><br><code class="api-type">Literal&#91;'success', 'completed', 'manual'&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `'success'`</small> | 暂存卷提交策略。默认 success，completed 接受完整的非零退出结果，manual 由宿主决定。 |
 | <a class="api-member" id="sandbox-init-mounts" data-path="__init__.mounts" href="#sandbox-init-mounts"><code>mounts</code></a><br><code class="api-type"><a href="./volumemounts">VolumeMounts</a> &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 从逻辑顶层路径到卷实例的映射。目标路径必须唯一，默认没有额外挂载。 |
@@ -65,6 +66,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandbox-create-kwargs" data-path="create.&#42;&#42;kwargs" href="#sandbox-create-kwargs"><code>&#42;&#42;kwargs</code></a><br><code class="api-type">Any</code><br><small>透传 · 调用约定</small> | 转交给构造器的选项包括 backend、commands、services 和 permissions。 |
 | <a class="api-member" id="sandbox-create-backend" data-path="create.backend" href="#sandbox-create-backend"><code>backend</code></a><br><code class="api-type"><a href="./sandboxbackend">SandboxBackend</a> &#124; None</code><br><small>参数 · 关键字 · 可选 · 默认 `None` · 调用约定 · 转交 [`__init__`](./sandbox#sandbox-init)</small> | 计算提供方。默认按平台选择，首次需要执行脚本时才打开句柄。 |
 | <a class="api-member" id="sandbox-create-limits" data-path="create.limits" href="#sandbox-create-limits"><code>limits</code></a><br><code class="api-type"><a href="./resourcelimits">ResourceLimits</a> &#124; None</code><br><small>参数 · 关键字 · 可选 · 默认 `None` · 转交 [`__init__`](./sandbox#sandbox-init)</small> | 宿主指定的资源上限，调用参数只能收紧。 |
+| <a class="api-member" id="sandbox-create-lifecycle" data-path="create.lifecycle" href="#sandbox-create-lifecycle"><code>lifecycle</code></a><br><code class="api-type"><a href="./sandboxlifecycle">SandboxLifecycle</a> &#124; None</code><br><small>参数 · 关键字 · 可选 · 默认 `None` · 转交 [`__init__`](./sandbox#sandbox-init)</small> | 会话空闲期限、最长寿命和清理间隔。默认分别为 900、3600 和 60 秒。与已加载的 lifecycle 配置互斥。 |
 | <a class="api-member" id="sandbox-create-workspace-mode" data-path="create.workspace_mode" href="#sandbox-create-workspace-mode"><code>workspace_mode</code></a><br><code class="api-type">Literal&#91;'sync', 'incremental'&#93;</code><br><small>参数 · 关键字 · 可选 · 默认 `'sync'` · 转交 [`__init__`](./sandbox#sandbox-init)</small> | 私有工作区的传输方式。默认 sync 内联，incremental 用摘要和分块传输。 |
 | <a class="api-member" id="sandbox-create-workspace-commit" data-path="create.workspace_commit" href="#sandbox-create-workspace-commit"><code>workspace_commit</code></a><br><code class="api-type">Literal&#91;'success', 'completed', 'manual'&#93;</code><br><small>参数 · 关键字 · 可选 · 默认 `'success'` · 转交 [`__init__`](./sandbox#sandbox-init)</small> | 暂存卷提交策略。默认 success，completed 接受完整的非零退出结果，manual 由宿主决定。 |
 | <a class="api-member" id="sandbox-create-commands" data-path="create.commands" href="#sandbox-create-commands"><code>commands</code></a><br><code class="api-type">Sequence&#91;<a href="./command">Command</a>&#93;</code><br><small>参数 · 关键字 · 可选 · 默认 `()` · 调用约定 · 转交 [`__init__`](./sandbox#sandbox-init)</small> | 允许脚本调用的宿主命令。默认空，重复名称会在注册时被拒绝。 |
@@ -111,13 +113,13 @@ pageClass: api-reference api-detail
 
 | [`Sandbox`](#sandbox) · `close` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="sandbox-close" data-path="close" href="#sandbox-close"><code>close()</code></a><br><code class="api-type">None</code><br><small>async · 方法返回 · 调用约定</small> | 释放后端保留的空闲资源。若仍有活动会话，先关闭这些会话再重试。 |
+| <a class="api-member" id="sandbox-close" data-path="close" href="#sandbox-close"><code>close()</code></a><br><code class="api-type">None</code><br><small>async · 方法返回 · 调用约定</small> | 停止接受新会话，关闭所有活动会话，再释放后端保留的资源。重复调用等待同一次关闭。 |
 
 ## 定义与源码注释
 
 ```python
 class Sandbox:
-    """Own the backend and shared capabilities for one identity. Close after all sessions have ended."""
+    """Own the backend and shared capabilities for one identity. Closing also closes all active sessions."""
     @classmethod
     def create(
         cls,
@@ -147,6 +149,7 @@ class Sandbox:
         env: Mapping[str, str] | None = None,
         backend=None,
         limits: ResourceLimits | None = None,
+        lifecycle: SandboxLifecycle | None = None,
         workspace_mode: Literal["sync", "incremental"] = "sync",
         workspace_commit: Literal["success", "completed", "manual"] = "success",
         mounts: VolumeMounts | None = None,
@@ -191,7 +194,7 @@ class Sandbox:
         ...
 
     async def close(self):
-        """Release retained backend resources after all session handles have been closed."""
+        """Stop accepting sessions, close every session, then release backend resources."""
         ...
 ```
 

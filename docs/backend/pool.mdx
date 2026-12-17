@@ -13,6 +13,8 @@ Cube 和 E2B 可以在连续任务之间保留同一台空闲 VM，以降低下�
 
 例如，四个 Worker 各自设置 `max_instances = 2`，合计最多可申请八台 VM。若整个服务只能使用两台，四个 Worker 都接入同一个上限为 2 的管理器。管理器负责租约与回收，脚本隔离和文件挂载能力仍由底层后端提供。
 
+[会话过期](../concepts/session#expiry)会触发与主动关闭相同的释放流程。下表的 `idle_seconds` 从释放后开始计算，和会话活动期间的 `session_idle_seconds` 分别计时。
+
 ## 单进程后端参数
 
 | Python / TypeScript | 默认值 | 可选范围 | 影响 |

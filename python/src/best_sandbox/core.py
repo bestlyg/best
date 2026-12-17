@@ -8,8 +8,9 @@ import inspect
 import json
 import re
 import time
+import warnings
 from collections.abc import Awaitable, Callable, Mapping, Sequence
-from contextlib import asynccontextmanager, suppress
+from contextlib import asynccontextmanager, contextmanager, suppress
 from dataclasses import dataclass, field, replace
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Generic, Literal, Protocol, TypeVar
@@ -20,7 +21,7 @@ from ._command import command_parser as _command_parser
 from ._limit_values import _DEFAULT_LIMITS
 from ._metadata import DirectoryCache
 from ._workspace import Transfer
-from .config import ResourceLimits, SandboxPermissions, _environment
+from .config import ResourceLimits, SandboxLifecycle, SandboxPermissions, _environment
 from .plugins import (
     ExecutionEndEvent,
     ExecutionStartEvent,
@@ -300,7 +301,7 @@ def _register(entries):
 
 
 class Sandbox:
-    """Own the backend and shared capabilities for one identity. Close after all sessions have ended."""
+    """Own the backend and shared capabilities for one identity. Closing also closes all active sessions."""
 
     @classmethod
     def create(
@@ -339,6 +340,7 @@ class Sandbox:
         env: Mapping[str, str] | None = None,
         backend=None,
         limits: ResourceLimits | None = None,
+        lifecycle: SandboxLifecycle | None = None,
         workspace_mode: Literal["sync", "incremental"] = "sync",
         workspace_commit: Literal["success", "completed", "manual"] = "success",
         mounts: VolumeMounts | None = None,
@@ -364,6 +366,11 @@ class Sandbox:
             raise NotImplementedError("AgentEnv cannot stream workspace blocks")
         if limits is not None and not isinstance(limits, ResourceLimits):
             raise TypeError("Expected ResourceLimits")
+        if lifecycle is not None and not isinstance(lifecycle, SandboxLifecycle):
+            raise TypeError("Expected SandboxLifecycle")
+        self._lifecycle = lifecycle or SandboxLifecycle()
+        self._timer = None
+        self._closing = None
         self._limits = limits or ResourceLimits()
         self._mode = workspace_mode
         self._commit = workspace_commit
@@ -413,6 +420,8 @@ class Sandbox:
 
         Compute starts on the first command by default.
         """
+        if self._closing is not None:
+            raise RuntimeError("Sandbox closed")
         scope = SessionScope(
             self.identity,
             _id() if session_id is None else _valid(session_id),
@@ -433,26 +442,69 @@ class Sandbox:
             {**self.services, **(services or {})},
         )
         self._active[scope.sandbox_id] = session
+        self._schedule()
         _dispatch(self._plugins, SessionOpenEvent(scope.sandbox_id, self.backend.name))
         try:
             if not defer_compute:
-                await session._start()
+                await session._preallocate()
             yield session
         finally:
-            try:
-                await session.close()
-            finally:
-                self._active.pop(scope.sandbox_id, None)
-                _dispatch(
-                    self._plugins,
-                    SessionCloseEvent(scope.sandbox_id, self.backend.name),
-                )
+            await session.close()
+
+    def _schedule(self, delay=None):
+        policy = self._lifecycle
+        if self._timer or self._closing or not self._active:
+            return
+        if not (policy.session_idle_seconds or policy.session_max_seconds):
+            return
+        # One timer per Sandbox, never one task per waiting session.
+        tick = min(v for v in vars(policy).values() if v)
+        self._timer = asyncio.get_running_loop().call_later(
+            min(tick, delay) if delay is not None else tick, self._sweep
+        )
+
+    def _sweep(self):
+        self._timer = None
+        now = time.monotonic()
+        delay = self._lifecycle.cleanup_interval_seconds
+        for session in tuple(self._active.values()):
+            remaining = session._remaining(now)
+            if remaining <= 0:
+                session._begin_close().add_done_callback(_check_cleanup)
+            else:
+                delay = min(delay, remaining)
+        self._schedule(delay)
+
+    def _forget(self, session):
+        if self._active.pop(session.sandbox_id, None) is not None:
+            if not self._active and self._timer:
+                self._timer.cancel()
+                self._timer = None
+            _dispatch(
+                self._plugins, SessionCloseEvent(session.sandbox_id, self.backend.name)
+            )
 
     async def close(self):
-        """Release retained backend resources after all session handles have been closed."""
-        if self._active:
-            raise RuntimeError("Close active sessions first")
+        """Stop accepting sessions, close every session, then release backend resources."""
+        if self._closing is None:
+            if self._timer:
+                self._timer.cancel()
+                self._timer = None
+            tasks = [s._begin_close() for s in self._active.values()]
+            self._closing = asyncio.create_task(self._shutdown(tasks))
+        await asyncio.shield(self._closing)
+
+    async def _shutdown(self, tasks):
+        results = await asyncio.gather(*tasks, return_exceptions=True)
         await self.backend.close()
+        for result in results:
+            if isinstance(result, BaseException):
+                raise result
+
+
+def _check_cleanup(task):
+    if not task.cancelled() and task.exception() is not None:
+        warnings.warn("Expired sandbox session cleanup failed", RuntimeWarning)
 
 
 class SandboxSession:
@@ -464,18 +516,22 @@ class SandboxSession:
         self._lock = asyncio.Lock()
         self._jobs = {}
         self._states = {}
+        self._opening = None
         self._handle = None
+        self._instance_id = None
         self._chunk = None
         self._resources = set()
         self._pending = None
         self._token = _id() if owner._mode == "incremental" else None
-        self._closed = False
+        self._closing = None
+        self._created = self._last = time.monotonic()
+        self._busy = 0
         self.vfs = VirtualFileSystem(mounts, permissions=scope.permissions)
         if "/workspace" not in mounts:
             self.vfs.mount(
                 "/workspace", MemoryVolume(capabilities=VolumeCapabilities.read_write())
             )
-        self.mounts = self.vfs._bind(self._ensure)
+        self.mounts = self.vfs._bind(self._ensure, self._activity)
         self._plan_mounts(self.mounts)
         if scope.permissions.network != "deny" and not owner.backend.supports_network:
             raise NotImplementedError("Backend only supports offline execution")
@@ -558,7 +614,7 @@ class SandboxSession:
 
     @property
     def instance_id(self):
-        return getattr(self._handle, "instance_id", None)
+        return self._instance_id
 
     def inspect(self):
         """Return execution states and mount names without exposing script text or file data."""
@@ -569,14 +625,50 @@ class SandboxSession:
             "executions": dict(self._states),
         }
 
+    def _remaining(self, now):
+        if self._closing is not None:
+            return float("inf")
+        policy = self.owner._lifecycle
+        deadline = (
+            self._created + policy.session_max_seconds
+            if policy.session_max_seconds
+            else float("inf")
+        )
+        if policy.session_idle_seconds and not self._busy and not self._jobs:
+            deadline = min(deadline, self._last + policy.session_idle_seconds)
+        return deadline - now
+
     def _ensure(self):
-        if self._closed:
+        if self._closing is not None:
             raise RuntimeError("Session closed")
+        if self._remaining(time.monotonic()) <= 0:
+            self._begin_close().add_done_callback(_check_cleanup)
+            raise RuntimeError("Session closed")
+
+    @contextmanager
+    def _activity(self):
+        self._ensure()
+        self._busy += 1
+        try:
+            yield
+        finally:
+            self._last = time.monotonic()
+            self._busy -= 1
+
+    async def _preallocate(self):
+        with self._activity():
+            self._opening = asyncio.create_task(self._start())
+            try:
+                await self._opening
+                self._ensure()
+            finally:
+                self._opening = None
 
     async def _start(self):
         self._ensure()
         if not self._handle:
             self._handle = await self.owner.backend.open(self.scope)
+            self._instance_id = getattr(self._handle, "instance_id", None)
             _dispatch(
                 self.owner._plugins,
                 InstanceOpenEvent(
@@ -601,14 +693,15 @@ class SandboxSession:
                 self._ensure()
                 return await operation()
 
-        return await asyncio.create_task(run())
+        with self._activity():
+            return await asyncio.create_task(run())
 
     async def call(self, name, input):
         """Invoke a trusted host service without booting compute or registering a shell command."""
-        self._ensure()
-        if name not in self.services:
-            raise PermissionError("Unknown service")
-        return await _value(self.services[name](self.scope, input))
+        with self._activity():
+            if name not in self.services:
+                raise PermissionError("Unknown service")
+            return await _value(self.services[name](self.scope, input))
 
     async def _dispatch(self, frame, scope, directories):
         """Resolve runtime callbacks against the current session only."""
@@ -1132,6 +1225,7 @@ class SandboxSession:
             self._states[key] = "failed"
             raise
         finally:
+            self._last = time.monotonic()
             self._jobs.pop(key, None)
             _dispatch(
                 self.owner._plugins,
@@ -1171,23 +1265,35 @@ class SandboxSession:
         await asyncio.gather(task, return_exceptions=True)
         return True
 
+    def _begin_close(self):
+        if self._closing is None:
+            self._closing = asyncio.create_task(self._release())
+        return self._closing
+
     async def close(self):
-        """Cancel queued and running work, then release the execution handle."""
-        if self._closed:
-            return
-        self._closed = True
-        active = list(self._jobs.values())
-        for job in active:
-            job.cancel()
-        await asyncio.gather(*active, return_exceptions=True)
-        async with self._lock:
-            self._pending = None
-            if self._handle:
-                try:
-                    if self._token:
-                        await _purge_cache(self._handle, self._token)
-                finally:
-                    await self._handle.close()
+        """Cancel queued and running scripts, discard pending changes and release this session once."""
+        await asyncio.shield(self._begin_close())
+
+    async def _release(self):
+        try:
+            active = list(self._jobs.values())
+            if self._opening:
+                active.append(self._opening)
+            for job in active:
+                job.cancel()
+            await asyncio.gather(*active, return_exceptions=True)
+            async with self._lock:
+                self._pending = None
+                if self._handle:
+                    try:
+                        if self._token:
+                            await _purge_cache(self._handle, self._token)
+                    finally:
+                        await self._handle.close()
+        finally:
+            self._handle = self._chunk = None
+            self.vfs._detach()
+            self.owner._forget(self)
 
 
 async def _purge_cache(handle, token):

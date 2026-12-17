@@ -1,6 +1,6 @@
 ﻿# BestSandbox
 
-> Python 和 TypeScript 的沙箱 SDK。宿主应用提供受控的会话、文件和命令，内置后端通过独立的 Rust Runner 执行脚本。本文面向使用 SDK 编写应用的开发者和编程助手，适用源码版本 0.6.0。
+> Python 和 TypeScript 的沙箱 SDK。宿主应用提供受控的会话、文件和命令，内置后端通过独立的 Rust Runner 执行脚本。本文面向使用 SDK 编写应用的开发者和编程助手，适用源码版本 0.7.0。
 
 项目 https://github.com/bestlyg/best-sandbox
 文档 https://bestlyg.github.io/best-sandbox/
@@ -14,7 +14,7 @@
 - Python >= 3.11。空项目先用 uv init --bare --python 3.12，已有项目直接用 uv add best-sandbox。包名是 best-sandbox，导入名是 best_sandbox。
 - TypeScript 使用 Node.js >= 22.19 和 ESM。空项目先用 pnpm init --bare，已有项目直接用 pnpm add best-sandbox。按名称从 "best-sandbox" 导入。
 - 如需本次源码接口，在源码仓库根目录运行 uv build --package best-sandbox --out-dir dist，或运行 pnpm install --frozen-lockfile --ignore-scripts 和 pnpm run pack:ts。从源码构建需要 Rust >= 1.83 和 Cargo。
-- 在应用目录用 uv add /path/to/dist/best_sandbox-0.6.0.tar.gz 或 pnpm add /path/to/dist/best-sandbox-0.6.0.tgz 安装本地产物。Python 也可用 uv add 加上对应平台的 wheel 文件路径。
+- 在应用目录用 uv add /path/to/dist/best_sandbox-0.7.0.tar.gz 或 pnpm add /path/to/dist/best-sandbox-0.7.0.tgz 安装本地产物。Python 也可用 uv add 加上对应平台的 wheel 文件路径。
 - 本地执行需要实际的解释器和隔离环境。macOS 使用 Seatbelt 和 sandbox-exec，Linux 需要 Bubblewrap 和可用的命名空间。Windows 默认用 WSL2，发行版内需安装同版本 Linux Runner 和 Bubblewrap。下例选用 sync，无需挂载驱动。
 
 ## Python 最小程序
@@ -85,7 +85,8 @@ try {
 
 ## 会话和执行
 
-- Sandbox.create 设置可复用配置。每次 spawn 创建独立会话，默认延迟分配计算实例。一个任务中需要共享文件的调用使用同一个会话。先关闭会话，再关闭 Sandbox。
+- Sandbox.create 设置可复用配置。每次 spawn 创建独立会话，默认延迟分配计算实例。一个任务中需要共享文件的调用使用同一个会话。请求结束后关闭会话，服务退出时 await box.close()，它会关闭仍活跃的会话并阻止再次 spawn。关闭前保存文件，外部挂载卷由宿主管理。
+- 在首层 TOML 的 [lifecycle] 表设 session_idle_seconds=900、session_max_seconds=3600、cleanup_interval_seconds=60（默认值，整数秒）。或在 Sandbox.create 传 Python 的 lifecycle=SandboxLifecycle(session_idle_seconds=900, session_max_seconds=3600, cleanup_interval_seconds=60)，TS 的 lifecycle: { sessionIdleSeconds: 900, sessionMaxSeconds: 3600, cleanupIntervalSeconds: 60 }。两项期限可分别设为 0 关闭。空闲检查跳过正在进行的操作，最长寿命到期会取消脚本。详见 https://bestlyg.github.io/best-sandbox/concepts/session.md 。
 - identity 是可选的隔离键，可传字符串或带 key、version 的身份对象。E2B 和 Cube 在同一后端启用空闲实例复用后按 key 和 version 匹配。工作区持久化由宿主在 spawn 时显式挂载 /workspace 卷或恢复快照。session_id / sessionId 用于关联逻辑任务，相同编号不会自动恢复文件。每次 spawn 都有自己的 sandbox_id / sandboxId。
 - Python SDK 默认启用 bash 和 python，Node SDK 默认启用 bash 和 ts。s.bash、s.python、s.ts、s.js 均为异步方法，也可用 s.run(kind, code)。启用 JavaScript 时显式设置 runtimes，例如 Python 的 Sandbox.create(runtimes=["bash", "python", "js"])，Node 的 Sandbox.create({ runtimes: ["bash", "ts", "js"] })。列表替换默认值。禁用入口不限制脚本启动其他进程。
 - 同一会话内的脚本排队执行，每次启动新进程。进程变量和当前目录不会传给下一次调用。默认超时 30 秒，输出上限 1 MiB。检查退出码、stderr 和 timed_out / timedOut，区分脚本失败、取消和后端异常。

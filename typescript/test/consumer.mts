@@ -18,6 +18,7 @@ import {
   type VolumeFileStat,
   type VolumeMounts,
   type SandboxPolicy,
+  type SandboxLifecycle,
   type SandboxServices,
   type SandboxSpawnOptions,
   type LocalBackendOptions,
@@ -35,6 +36,12 @@ import {
   type ExecutionEndEvent,
   loggerPlugin,
 } from "best-sandbox";
+const lifecycle: SandboxLifecycle = {
+  sessionIdleSeconds: 900,
+  sessionMaxSeconds: 3600,
+  cleanupIntervalSeconds: 60,
+};
+Sandbox.create({ lifecycle });
 const local: LocalBackendOptions = { volumeMode: "webdav" };
 Sandbox.create({ backend: new MacOSSandboxBackend(local) });
 const cloud: CloudBackendOptions = { template: "test", apiKey: "key" };

@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:SandboxSession -->
 
-类 · `import { SandboxSession } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L250)
+类 · `import { SandboxSession } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L301)
 
 **方法索引**　[`constructor`](#sandboxsession-constructor) · [`inspect`](#sandboxsession-inspect) · [`start`](#sandboxsession-start) · [`snapshot`](#sandboxsession-snapshot) · [`restore`](#sandboxsession-restore) · [`call`](#sandboxsession-call) · [`setResource`](#sandboxsession-setresource) · [`commit`](#sandboxsession-commit) · [`discard`](#sandboxsession-discard) · [`bindRuntime`](#sandboxsession-bindruntime) · [`run`](#sandboxsession-run) · [`runFile`](#sandboxsession-runfile) · [`bash`](#sandboxsession-bash) · [`python`](#sandboxsession-python) · [`ts`](#sandboxsession-ts) · [`js`](#sandboxsession-js) · [`cancel`](#sandboxsession-cancel) · [`close`](#sandboxsession-close)
 
@@ -60,7 +60,7 @@ pageClass: api-reference api-detail
 | [`SandboxSession`](#sandboxsession) · `start` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="sandboxsession-start" data-path="start" href="#sandboxsession-start"><code>start()</code></a><br><code class="api-type">Promise&lt;<a href="./backendexecution">BackendExecution</a>&gt;</code><br><small>方法返回</small> | 显式打开或复用当前执行句柄。通常由首次脚本调用自动完成。 |
-| <a class="api-member" id="sandboxsession-start-signal" data-path="start.signal" href="#sandboxsession-start-signal"><code>signal</code></a><br><code class="api-type">AbortSignal</code><br><small>参数 · 可选 · 默认 `new AbortController().signal`</small> | 可选取消信号。请求取消后仍应等待原调用结束，再使用同一份文件。 |
+| <a class="api-member" id="sandboxsession-start-signal" data-path="start.signal" href="#sandboxsession-start-signal"><code>signal</code></a><br><code class="api-type">AbortSignal</code><br><small>参数 · 可选 · 默认 `this.stop.signal`</small> | 可选取消信号。请求取消后仍应等待原调用结束，再使用同一份文件。 |
 
 ## `snapshot`
 
@@ -175,7 +175,7 @@ pageClass: api-reference api-detail
 
 | [`SandboxSession`](#sandboxsession) · `close` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="sandboxsession-close" data-path="close" href="#sandboxsession-close"><code>close()</code></a><br><code class="api-type">Promise&lt;void&gt;</code><br><small>方法返回</small> | 取消未完成任务并释放后端句柄。关闭后不能再提交脚本或访问工作区。 |
+| <a class="api-member" id="sandboxsession-close" data-path="close" href="#sandboxsession-close"><code>close()</code></a><br><code class="api-type">Promise&lt;void&gt;</code><br><small>方法返回</small> | 取消排队及运行中的脚本，丢弃待提交结果，清理增量缓存、执行句柄和会话挂载引用。宿主提供的卷保留原有数据。 |
 
 ## 定义与源码注释
 
@@ -259,7 +259,7 @@ export declare class SandboxSession<
   js(code: string, opts?: SandboxRunOptions): Promise<SandboxResult>;
   /** Request cancellation by call ID. Return false when that call is no longer pending. */
   cancel(id: string): boolean;
-  /** Cancel queued and running work, then release the execution handle. */
+  /** Cancel queued and running scripts, discard pending changes and release this session once. */
   close(): Promise<void>;
   [Symbol.asyncDispose](): Promise<void>;
 }

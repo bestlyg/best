@@ -65,10 +65,25 @@ export function parts(path: string) {
   return ["/" + name, rest.join("/")];
 }
 
+function tracked<A extends unknown[], R>(
+  fn: (this: VirtualFileSystem, ...args: A) => Promise<R>,
+) {
+  return async function (this: VirtualFileSystem, ...args: A) {
+    const done = this.activity?.();
+    try {
+      return await fn.apply(this, args);
+    } finally {
+      done?.();
+    }
+  };
+}
+
 /** Route logical paths to host volumes without allocating compute. Session views have fixed mounts. */
 export class VirtualFileSystem {
   /** @internal */
   generation = 0;
+  /** @internal */
+  activity?: () => () => void;
   private guard?: () => void;
   private permissions: SandboxPermissions;
   private readonly volumes: Record<string, Volume>;
@@ -99,7 +114,12 @@ export class VirtualFileSystem {
     return policy.intersect({ denyRead, denyWrite, network: "allow" });
   }
   /** @internal */
-  bind(guard: () => void): VolumeMounts {
+  detach() {
+    // Only remove references from the session's own mount table.
+    for (const path of Object.keys(this.volumes)) delete this.volumes[path];
+  }
+  /** @internal */
+  bind(guard: () => void, activity: () => () => void): VolumeMounts {
     for (const p of [
       ...this.permissions.denyRead,
       ...this.permissions.denyWrite,
@@ -107,6 +127,7 @@ export class VirtualFileSystem {
       if (!Object.hasOwn(this.volumes, parts(p)[0]))
         throw Error("Permission refers to unmounted volume");
     this.guard = guard;
+    this.activity = activity;
     return this.volumes;
   }
   /** @internal */
@@ -142,6 +163,7 @@ export class VirtualFileSystem {
     return [v, rel];
   }
   /** List the visible children of a logical directory, excluding denied paths. */
+  @tracked
   async listDir(path: string): Promise<VolumeEntry[]> {
     this.ensure();
     if (path === "/")
@@ -187,6 +209,7 @@ export class VirtualFileSystem {
     }
   }
   /** Read a logical file as bytes, rejecting content above the supplied byte limit. */
+  @tracked
   async download(path: string, maxBytes = VOLUME_MAX_BYTES) {
     const [v, p] = this.resolve(path, "read"),
       data = await v.read(p, { maxBytes });
@@ -200,6 +223,7 @@ export class VirtualFileSystem {
     );
   }
   /** Conditionally replace a file or create it. Exclusive mode always requests a new file. */
+  @tracked
   async upload(path: string, data: Uint8Array, { exclusive = false } = {}) {
     this.ensure();
     const [root, rel] = parts(path),
@@ -234,11 +258,13 @@ export class VirtualFileSystem {
   ) {
     return this.upload(path, new TextEncoder().encode(text), opts);
   }
+  @tracked
   async mkdir(path: string) {
     const [v, p] = this.resolve(path, "mkdir");
     await v.mkdir(p);
     this.generation++;
   }
+  @tracked
   async remove(path: string, directory = false) {
     const [v, p] = this.resolve(path, directory ? "rmdir" : "delete");
     if (directory) await v.rmdir(p);
@@ -246,6 +272,7 @@ export class VirtualFileSystem {
     this.generation++;
   }
   /** Move an entry within a single volume after checking both paths. */
+  @tracked
   async rename(path: string, to: string) {
     const [v, p] = this.resolve(path, "rename"),
       [w, q] = this.resolve(to, "rename");
@@ -290,6 +317,7 @@ export class VirtualFileSystem {
     return { tree, versions };
   }
   /** Build an in-memory ZIP of the visible workspace. */
+  @tracked
   async snapshot() {
     const { tree } = await this.stage("/workspace");
     const files: Record<string, Uint8Array> = Object.create(null);
@@ -390,6 +418,7 @@ export class VirtualFileSystem {
   }
 
   /** Restore a validated workspace ZIP. Existing contents require explicit replacement. */
+  @tracked
   async restore(data: Uint8Array, { replace = false } = {}) {
     this.ensure();
     if (this.permissions.denies("/workspace", true))

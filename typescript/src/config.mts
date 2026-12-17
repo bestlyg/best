@@ -1,3 +1,4 @@
+import { lifecycleOptions, type SandboxLifecycle } from "./lifecycle.mjs";
 import { tomlLimits, type ResourceLimits } from "./limits.mjs";
 import { readFile } from "node:fs/promises";
 import { isAbsolute } from "node:path";
@@ -85,6 +86,7 @@ export class SandboxConfig {
   private readonly runtimes: readonly RuntimeKind[];
   private readonly env: Readonly<Record<string, string>>;
   private name?: string;
+  private lifecycle?: SandboxLifecycle;
   private limits?: ResourceLimits;
   private workspace: Pick<SandboxOptions, "workspaceCommit" | "workspaceMode">;
   constructor(data: TomlTable, requirements?: TomlTable) {
@@ -96,12 +98,15 @@ export class SandboxConfig {
       "env",
       "runtimes",
       "limits",
+      "lifecycle",
       "workspace_mode",
       "workspace_commit",
     ]);
     this.runtimes = runtimeNames(data.runtimes);
     this.env = environment(data.env);
     if (data.limits !== undefined) this.limits = tomlLimits(data.limits);
+    if (data.lifecycle !== undefined)
+      this.lifecycle = lifecycleOptions(data.lifecycle, true);
     this.workspace = {
       workspaceMode: data.workspace_mode,
       workspaceCommit: data.workspace_commit,
@@ -140,11 +145,13 @@ export class SandboxConfig {
         environment(layer.env as Record<string, string>);
       if (
         i &&
-        ["limits", "workspace_mode", "workspace_commit"].some((k) =>
-          Object.hasOwn(layer, k),
+        ["limits", "lifecycle", "workspace_mode", "workspace_commit"].some(
+          (k) => Object.hasOwn(layer, k),
         )
       )
-        throw Error("Only the first layer sets workspace options and limits");
+        throw Error(
+          "Only the first layer sets workspace options, lifecycle and limits",
+        );
       if (i && Object.hasOwn(layer, "runtimes"))
         throw Error("Only first layer may specify runtimes");
       if (i && Object.hasOwn(layer, "mounts"))
@@ -257,11 +264,14 @@ export class SandboxConfig {
     } = {},
   ) {
     const { profile, ...opts } = options;
+    if (this.lifecycle && opts.lifecycle !== undefined)
+      throw Error("Lifecycle already configured");
     if (this.limits && opts.limits) throw Error("Limits already configured");
     return Sandbox.create<T>({
       ...this.workspace,
       ...opts,
       mounts: mergeMounts(this.mounts, opts.mounts),
+      lifecycle: this.lifecycle ?? opts.lifecycle,
       limits: this.limits ?? opts.limits,
       runtimes: opts.runtimes === undefined ? this.runtimes : opts.runtimes,
       env: environment(this.env, opts.env),

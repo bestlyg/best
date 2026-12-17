@@ -182,7 +182,11 @@ async def test_interrupt_live_lease_without_replay(socket_path, stop):
                 assert await s.vfs.read_file("/workspace/log") == "old"
                 while owner.status():
                     await asyncio.sleep(0.05)
-            assert not (Path(tempfile.gettempdir()) / f"best-work-{s._token}").exists()
+            assert not (
+                Path(tempfile.gettempdir())
+                / f"best-sandbox-{os.geteuid()}"
+                / f"best-work-{s._token}"
+            ).exists()
     finally:
         await owner.close()
         await box.close()

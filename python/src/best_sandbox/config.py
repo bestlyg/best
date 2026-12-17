@@ -104,6 +104,21 @@ class SandboxPermissions:
 
 
 @dataclass(frozen=True)
+class SandboxLifecycle:
+    """Monotonic session deadlines in seconds. Zero disables the corresponding deadline."""
+
+    session_idle_seconds: int = 900
+    session_max_seconds: int = 3600
+    cleanup_interval_seconds: int = 60
+
+    def __post_init__(self):
+        for name, value in vars(self).items():
+            low, high = (1, 3600) if name == "cleanup_interval_seconds" else (0, 86400)
+            if type(value) is not int or not low <= value <= high:
+                raise ValueError(f"Invalid lifecycle option: {name}")
+
+
+@dataclass(frozen=True)
 class ResourceLimits:
     """Host-enforced ceilings. Unsupported operating system limits fail closed."""
 
@@ -188,6 +203,7 @@ class SandboxConfig:
                 "env",
                 "runtimes",
                 "limits",
+                "lifecycle",
                 "workspace_mode",
                 "workspace_commit",
             ],
@@ -196,6 +212,10 @@ class SandboxConfig:
         self._env = _environment(data.get("env"))
         _keys(data.get("limits", {}), _MAX_LIMITS)
         self._limits = ResourceLimits(**data["limits"]) if "limits" in data else None
+        self._lifecycle = None
+        if "lifecycle" in data:
+            _keys(data["lifecycle"], SandboxLifecycle.__dataclass_fields__)
+            self._lifecycle = SandboxLifecycle(**data["lifecycle"])
         self._workspace = {
             k: data[k] for k in ("workspace_mode", "workspace_commit") if k in data
         }
@@ -233,9 +253,14 @@ class SandboxConfig:
                 layer = tomllib.load(stream)
             if "env" in layer:
                 guest_env(layer["env"])
-            if i and layer.keys() & {"limits", "workspace_mode", "workspace_commit"}:
+            if i and layer.keys() & {
+                "limits",
+                "lifecycle",
+                "workspace_mode",
+                "workspace_commit",
+            }:
                 raise PermissionError(
-                    "Only the first layer sets workspace options and limits"
+                    "Only the first layer sets workspace options, lifecycle and limits"
                 )
             if i and "runtimes" in layer:
                 raise PermissionError("Only the first file selects runtimes")
@@ -266,6 +291,10 @@ class SandboxConfig:
 
         kwargs["mounts"] = _merge_mounts(self._mounts, kwargs.get("mounts"))
 
+        if self._lifecycle is not None:
+            if "lifecycle" in kwargs:
+                raise ValueError("Lifecycle already configured")
+            kwargs["lifecycle"] = self._lifecycle
         if self._limits is not None:
             if "limits" in kwargs:
                 raise ValueError("Limits already configured")

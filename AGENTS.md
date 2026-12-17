@@ -36,6 +36,7 @@ Rust 从 [runtime/src/main.rs](runtime/src/main.rs) 解析[逐行 JSON 协议](d
 - Python 默认启用 `bash`、`python`，TypeScript 默认启用 `bash`、`ts`。运行时只用 `RuntimeKind` 字符串，按需显式开启 `js`。宿主读写统一走 `session.vfs`。会话的 `snapshot` 与脚本串行，`vfs.snapshot` 立即读取当前文件。Agent 保留原工具名和审批流程，在处理函数内调用会话。SDK 不自动注册工具。
 - 挂载用路径到 Volume 的映射。创建会话和更换动态资源时校验整张表，失败保留原卷。Runner 请求按卷发送 `mounts` 记录，响应的 `trees` 只包含同步卷更新。目录卷默认同步，本机 Linux 和 Docker 可选 [bind](docs/volumes/bind.mdx)，仅允许整卷授权。直挂路径不能发给云端或实例管理器。同步卷默认在成功退出后按文件回写，实时可写卷可能在执行中生效。超时或取消不能保证回滚。
 - Command 先用 argparse 或 `node:util.parseArgs` 解析参数，再用 Pydantic 或 Zod 校验输入、输出。处理器接收结构化对象。日志和观测走插件。
+- [会话生命周期](docs/concepts/session.mdx#expiry)由两个 SDK 的 Sandbox 计时。检查自动关闭、并发关闭、预分配和一次性插件事件时运行两端 lifecycle 测试。Runner 的 [遗留目录回收](runtime/src/reclaim.rs) 仅针对有租约标记的私有目录，跳过外部挂载和 Docker 执行目录。
 - 增量工作区分开计算准备、执行、回收时限。传输中断或缺失完整终态时不发布暂存差异，不自动重放命令。改变实例复用时检查隔离键、版本、取消、撤销和回收。
 
 Docker 默认按调用创建容器。改会话复用时核对 [docker_session.rs](runtime/src/docker_session.rs)、两端后端管道和 [Python](python/tests/test_bind.py)、[TypeScript](typescript/test/bind.test.mjs) 实机用例。使用预装镜像设置 `BEST_TEST_DOCKER=1`。回收容器后不得遗留进程，禁止对直挂源目录递归改权。

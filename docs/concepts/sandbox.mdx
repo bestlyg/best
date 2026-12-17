@@ -56,6 +56,7 @@ try {
 | 参数 | `create` 的作用 | `spawn` 的作用 |
 |---|---|---|
 | `identity`、`backend` | 选择[隔离键](./identity)和实例提供方 | 沿用现有对象 |
+| [`lifecycle`](./session#expiry) | 设置空闲期限、最长寿命和检查间隔 | 每个会话单独计时 |
 | [`runtimes`](./execution#按语言选择入口) | 选择可用的脚本入口，Python 默认启用 `bash` 和 `python`，Node 默认启用 `bash` 和 `ts` | 沿用宿主选择 |
 | [`env`](./environment) | 设置脚本可读的默认变量 | 按名称覆盖，各脚本入口还可为单次执行指定值 |
 | [`mounts`](../volumes/vfs#bindings) | 用 `{"/input": volume}` 注册共享输入，禁止 `/workspace` | 追加挂载或指定本次工作区，路径不能与共享层重复 |
@@ -69,4 +70,4 @@ try {
 
 `box.list()` 返回活动会话的元数据。用 `box.get(sandboxId)` 查询指定会话，找不到时 Python 返回 `None`，Node 返回 `undefined`。这些接口提供快照，调用方仍需保存原会话对象来操作文件或取消任务。
 
-如果关闭时报 `Close active sessions first`，检查是否有异步任务仍持有会话。先停止接收新任务，等待正在执行的任务完成或取消，再释放所有[会话](./session)和[空闲实例](../backend/pool)。
+`await box.close()` 会停止接受新会话，取消活跃会话中的脚本，等待各会话关闭，再释放后端保留的[空闲实例](../backend/pool)。需要取回结果时，请先等脚本完成并保存文件。关闭后再次调用 `spawn` 会报 `Sandbox closed`。详见[自动过期与文件回收](./session#expiry)。

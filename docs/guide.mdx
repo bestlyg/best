@@ -11,12 +11,12 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 ## 安装
 
-本文介绍 `0.6.0` 的接口。Python 使用 [uv](https://docs.astral.sh/uv/getting-started/installation/)，TypeScript 使用 [pnpm](https://pnpm.io/installation)。在自己的项目里选择对应语言安装。已有 `pyproject.toml` 或 `package.json` 时，跳过对应的初始化命令。
+本文介绍 `0.7.0` 的接口。Python 使用 [uv](https://docs.astral.sh/uv/getting-started/installation/)，TypeScript 使用 [pnpm](https://pnpm.io/installation)。在自己的项目里选择对应语言安装。已有 `pyproject.toml` 或 `package.json` 时，跳过对应的初始化命令。
 
 | 环境 | 要求 |
 |---|---|
 | Python | Python 3.11 以上，uv 自动安装 Pydantic v2 |
-| TypeScript | Node.js 22.19 以上，ESM。示例使用 Zod 4。本地 0.6.0 包的默认入口无需 Python |
+| TypeScript | Node.js 22.19 以上，ESM。示例使用 Zod 4。本地 0.7.0 包的默认入口无需 Python |
 | macOS | 系统提供的 Seatbelt 和 `sandbox-exec`。默认通过系统自带的 [WebDAV](./volumes/webdav) 读取只读服务卷，无需 macFUSE |
 | Linux | 安装 Bubblewrap 并允许创建所需的命名空间。快速示例使用同步模式 |
 | Windows | 默认使用 [WSL2](./backend/wsl)。快速示例依赖 Command。原生程序可选 [ProjFS](./backend/projfs) 按需读取或 [WinFsp](./backend/winfsp) 实时读写。Windows 支持处于实验阶段 |
@@ -30,7 +30,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 ```bash
 uv init --bare --python 3.12
-uv add /path/to/best-sandbox/dist/best_sandbox-0.6.0.tar.gz 'pydantic>=2.11,<3'
+uv add /path/to/best-sandbox/dist/best_sandbox-0.7.0.tar.gz 'pydantic>=2.11,<3'
 ```
 
 </Tab>
@@ -39,7 +39,7 @@ uv add /path/to/best-sandbox/dist/best_sandbox-0.6.0.tar.gz 'pydantic>=2.11,<3'
 
 ```bash
 pnpm init --bare
-pnpm add /path/to/best-sandbox/dist/best-sandbox-0.6.0.tgz zod@^4
+pnpm add /path/to/best-sandbox/dist/best-sandbox-0.7.0.tgz zod@^4
 ```
 
 </Tab>
@@ -48,7 +48,7 @@ pnpm add /path/to/best-sandbox/dist/best-sandbox-0.6.0.tgz zod@^4
 
 uv 自动管理项目虚拟环境和 `uv.lock`，可直接使用 `uv run` 执行。pnpm 将依赖写入 `package.json` 和 `pnpm-lock.yaml`。准备修改 SDK 源码时，从[参与开发](./development)了解仓库结构、安装步骤和验证方式。
 
-Node 的 SDK 是原生 ESM，随包提供 `.mjs` 和 `.d.mts`。0.6.0 使用独立 Rust Runner。两个 SDK 从源码构建时都需要 Rust 1.83 以上和 Cargo，安装预编译包时无需 Rust。参见[双端架构](./architecture)。
+Node 的 SDK 是原生 ESM，随包提供 `.mjs` 和 `.d.mts`。0.7.0 使用独立 Rust Runner。两个 SDK 从源码构建时都需要 Rust 1.83 以上和 Cargo，安装预编译包时无需 Rust。参见[双端架构](./architecture)。
 
 通过文件配置后端、脚本运行时和权限时，参见 [TOML 字段参考](./toml) 与[分层加载示例](./configuration#分层加载)。
 

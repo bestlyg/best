@@ -59,13 +59,17 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 </Tabs>
 
+## 会话生命周期
+
+基础配置可通过 [`[lifecycle]`](./toml/sandbox#lifecycle) 控制会话的空闲期限、最长寿命和检查间隔。默认空闲 900 秒或创建满 3600 秒后关闭。参见[三种配置方式与文件回收](./concepts/session#expiry)。Docker 的 `[backend.docker].lifecycle` 单独控制容器能否跨脚本复用。
+
 ## 脚本与文件访问上限
 
 使用 `[limits]` 或代码中的 `ResourceLimits` 设置额度。脚本运行时间、进程内存、CPU 和工作区容量见[资源隔离](./concepts/isolation)。若需要限制目录遍历、文件分块、缓存和并发，请看[实时卷的缓存与 I/O 限制](./volumes/budgets)，其中列出了 TOML、Python 和 TypeScript 的等价配置。
 
 ## 脚本运行时
 
-0.6.0 支持在基础文件开头的顶层指定 `runtimes`。它决定可用的脚本入口，不会修改 Agent 工具列表。Python 端默认为 `["bash", "python"]`，Node 端默认为 `["bash", "ts"]`。显式配置会替换默认列表。只执行 [TypeScript](./concepts/execution#typescript) 时使用 `runtimes = ["ts"]`，只执行 [JavaScript](./concepts/execution#javascript) 时使用 `runtimes = ["js"]`。列表不能为空，重复或未知名称会报错。
+0.7.0 支持在基础文件开头的顶层指定 `runtimes`。它决定可用的脚本入口，不会修改 Agent 工具列表。Python 端默认为 `["bash", "python"]`，Node 端默认为 `["bash", "ts"]`。显式配置会替换默认列表。只执行 [TypeScript](./concepts/execution#typescript) 时使用 `runtimes = ["ts"]`，只执行 [JavaScript](./concepts/execution#javascript) 时使用 `runtimes = ["js"]`。列表不能为空，重复或未知名称会报错。
 
 ```toml
 runtimes = ["bash", "python", "js"]
@@ -133,7 +137,7 @@ const box = await config.create()
 
 默认模板来自最后一次设置的 `default_permissions`。需要按任务明确选择时，可调用 `config.create(profile="reports")` 或 `await config.create({ profile: "reports" })`。用完后关闭 `box`，参见 [Sandbox](./concepts/sandbox)。
 
-1. 只有第一个文件可以设置后端、`runtimes`、`limits`、工作区策略和 [mounts](./toml/mounts)。后续文件递归覆盖表，数组整体替换。
+1. 只有第一个文件可以设置后端、`runtimes`、`limits`、`lifecycle`、工作区策略和 [mounts](./toml/mounts)。后续文件递归覆盖表，数组整体替换。
 2. `extends` 按父模板再子模板的顺序合并配置。循环继承和不存在的模板都会报错。模板继承用于复用配置，管理员强制策略始终放在独立文件。
 3. 选中的模板与管理员上限求交集。读取拒绝也阻止写入。路径必须是已挂载的顶层目录或其子路径，按路径分段匹配。
 4. `spawn` 可以增加拒绝规则，无法取消原有限制。卷本身的能力同样构成上限。

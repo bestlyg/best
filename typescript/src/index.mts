@@ -3,6 +3,7 @@ export * from "./contracts.mjs";
 export * from "./core.mjs";
 export { WorkspaceHistory } from "./history.mjs";
 export * from "./policy.mjs";
+export type { SandboxLifecycle } from "./lifecycle.mjs";
 export type { ResourceLimits } from "./limits.mjs";
 export * from "./backends.mjs";
 export { ManagedBackend } from "./managed.mjs";

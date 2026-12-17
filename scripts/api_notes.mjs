@@ -55,19 +55,26 @@ const schema = JSON.parse(
     "utf8",
   ),
 );
-const limitFields = Object.fromEntries(
-  Object.entries(schema.properties.limits.properties).map(([key, field]) => [
-    key.replace(/_([a-z])/g, (_, c) => c.toUpperCase()),
-    field.description +
-      (field.default === undefined ? "" : "默认 " + field.default + "。") +
-      "取值 " +
-      field.minimum +
-      "–" +
-      field.maximum +
-      "。",
-  ]),
-);
+const fieldNotes = (group) =>
+  Object.fromEntries(
+    Object.entries(group.properties).map(([key, field]) => [
+      key.replace(/_([a-z])/g, (_, c) => c.toUpperCase()),
+      field.description +
+        (field.default === undefined ? "" : "默认 " + field.default + "。") +
+        "取值 " +
+        field.minimum +
+        "–" +
+        field.maximum +
+        "。",
+    ]),
+  );
+const limitFields = fieldNotes(schema.properties.limits);
+const lifecycleFields = fieldNotes(schema.properties.lifecycle);
 const createOptions = {
+  lifecycle: [
+    "SandboxLifecycle | None",
+    "会话空闲期限、最长寿命和清理间隔。默认分别为 900、3600 和 60 秒。与已加载的 lifecycle 配置互斥。",
+  ],
   limits: ["ResourceLimits | None", "宿主指定的资源上限，调用参数只能收紧。"],
   ...shared,
   workspaceMode: [
@@ -118,11 +125,11 @@ const snapshot = {
 };
 const closeBox = [
   "None",
-  "释放后端保留的空闲资源。若仍有活动会话，先关闭这些会话再重试。",
+  "停止接受新会话，关闭所有活动会话，再释放后端保留的资源。重复调用等待同一次关闭。",
 ];
 const closeSession = [
   "None",
-  "取消未完成任务并释放后端句柄。关闭后不能再提交脚本或访问工作区。",
+  "取消排队及运行中的脚本，丢弃待提交结果，清理增量缓存、执行句柄和会话挂载引用。宿主提供的卷保留原有数据。",
 ];
 const signal = "可选取消信号。请求取消后仍应等待原调用结束，再使用同一份文件。";
 const timeout = [
@@ -483,7 +490,7 @@ const common = {
       {
         data: [
           "dict",
-          "解析后的根配置，接受 backend、mounts、runtimes、env、limits、workspace_mode、workspace_commit、permissions 和 default_permissions。",
+          "解析后的根配置，接受 backend、mounts、runtimes、env、limits、lifecycle、workspace_mode、workspace_commit、permissions 和 default_permissions。",
         ],
         requirements: [
           "dict | None",
@@ -494,6 +501,9 @@ const common = {
     ),
     backend: ["dict", "保存后端原始配置表。创建 Sandbox 时据此选择后端。"],
     ...group("constructor.data", {
+      lifecycle:
+        "使用下划线字段设置会话的空闲期限、最长寿命和检查间隔。仅第一层可以指定。",
+      ...group("lifecycle", lifecycleFields),
       mounts:
         "按名称声明宿主目录。type 为 directory，path 为已存在的绝对路径，mode 默认 sync，writable 默认 false。仅允许第一层配置，目标名不得与程序传入的卷重复。",
       backend:
@@ -512,7 +522,7 @@ const common = {
     "permissions.profile": profile,
     fromFiles: [
       "SandboxConfig",
-      "按顺序合并受信 TOML 文件。只有首层可指定 backend 和 runtimes。",
+      "按顺序合并受信 TOML 文件。只有首层可指定后端、运行时、挂载、会话生命周期、资源上限和工作区策略。",
     ],
     ...group("fromFiles", {
       ...configFile,
@@ -1176,6 +1186,14 @@ Object.assign(common, {
     "restore.replace": "明确允许覆盖现有内容。默认假。",
     "restore.options.replace": "明确允许覆盖现有内容。默认假。",
   },
+  SandboxLifecycle: {
+    ...lifecycleFields,
+    ...ctor(
+      "SandboxLifecycle",
+      lifecycleFields,
+      "校验会话生命周期，使用单调时钟计时。",
+    ),
+  },
   ResourceLimits: {
     ...limitFields,
     ...ctor("ResourceLimits", limitFields, "创建并检查不可变的资源限制。"),
@@ -1664,7 +1682,10 @@ function canonical(path) {
 }
 export function explain(language, symbol, path, member) {
   const py = language === "python";
-  const key = py ? canonical(path) : path;
+  const key =
+    py || path.startsWith("constructor.data.lifecycle.")
+      ? canonical(path)
+      : path;
   const lookup = (table) =>
     table?.[symbol] && Object.hasOwn(table[symbol], key)
       ? table[symbol][key]
