@@ -1,0 +1,208 @@
+"""Exercise third-party backends using only public imports."""
+
+import asyncio
+import inspect
+import sys
+from types import SimpleNamespace
+
+import best_sandbox as b
+import pytest
+
+
+def test_backend_abstract_contracts():
+    for cls in (b.SandboxBackend, b.LocalBackend, b.BackendExecution):
+        assert inspect.isabstract(cls)
+        with pytest.raises(TypeError):
+            cls()
+    for name in b.__all__:
+        if name.endswith("Backend") and name not in ("SandboxBackend", "LocalBackend"):
+            cls = getattr(b, name)
+            assert issubclass(cls, b.SandboxBackend) and not inspect.isabstract(cls)
+    assert issubclass(b.ExecutionPipe, b.BackendExecution)
+
+
+@pytest.mark.asyncio
+async def test_local_backend_binds_scope_and_checks_platform():
+    class Echo(b.LocalBackend):
+        name = "echo-service"
+        supports_commands = False
+        supports_incremental = False
+
+        async def run(self, scope, frame, dispatch):
+            return {"stdout": scope.sandbox_id, "stderr": "", "exitCode": 0}
+
+    backend = Echo()
+    with pytest.raises(NotImplementedError, match="workspace"):
+        b.Sandbox.create(backend=backend, workspace_mode="incremental")
+    box = b.Sandbox.create(backend=backend)
+    try:
+        async with box.spawn() as a, box.spawn() as other:
+            assert a.sandbox_id != other.sandbox_id
+            for s in (a, other, a):
+                result = await s.bash("probe")
+                assert result.stdout == s.sandbox_id == s.instance_id
+    finally:
+        await box.close()
+    backend.platform = "foreign"
+    with pytest.raises(RuntimeError, match="Wrong host"):
+        await backend.open(SimpleNamespace(sandbox_id="s"))
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(sys.platform not in {"darwin", "linux"}, reason="native backend")
+async def test_local_subclass_name_does_not_select_isolation():
+    class Named(
+        b.MacOSSandboxBackend if sys.platform == "darwin" else b.LinuxSandboxBackend
+    ):
+        name = "my-service"
+
+    box = b.Sandbox.create(backend=Named(volume_mode="sync"))
+    try:
+        async with box.spawn() as s:
+            assert (await s.bash("printf hello")).stdout == "hello"
+    finally:
+        await box.close()
+
+
+@pytest.mark.asyncio
+async def test_session_release_precedes_backend_shutdown_on_cancellation():
+    log = []
+    started = asyncio.Event()
+
+    class Handle(b.BackendExecution):
+        async def run(self, frame, dispatch):
+            started.set()
+            try:
+                await asyncio.Event().wait()
+            finally:
+                log.append("cancel")
+
+        async def close(self):
+            log.append("release")
+
+    class Backend(b.SandboxBackend):
+        name = "lease"
+
+        async def open(self, scope):
+            log.append("open")
+            return Handle(scope.sandbox_id)
+
+        async def close(self):
+            log.append("close")
+
+    box = b.Sandbox.create(backend=Backend())
+    try:
+        async with box.spawn() as session:
+            task = asyncio.create_task(session.bash("wait", call_id="wait"))
+            await asyncio.wait_for(started.wait(), 3)
+            assert await session.cancel("wait")
+            await asyncio.gather(task, return_exceptions=True)
+    finally:
+        await box.close()
+    await box.close()
+    assert log == ["open", "cancel", "release", "close"]
+
+
+@pytest.mark.asyncio
+async def test_callback_handle_cleanup_is_idempotent():
+    released = []
+
+    async def run(frame, dispatch):
+        return frame
+
+    async def release():
+        released.append(True)
+
+    handle = b.BackendExecution.create(run, close=release, instance_id="id")
+    assert handle.instance_id == "id"
+    assert await handle.run({"answer": 42}, None) == {"answer": 42}
+    await handle.close()
+    await handle.close()
+    with pytest.raises(RuntimeError, match="closed"):
+        await handle.run({}, None)
+    assert released == [True]
+
+
+@pytest.mark.asyncio
+async def test_public_synchronized_file_helpers(tmp_path):
+    tree = {"nested": None, "nested/x": "AP8=", "empty": "", "empty-dir": None}
+    limits = b.ResourceLimits(files=4, file_bytes=2, workspace_bytes=2)
+    await b.stage_files(tmp_path, tree, limits)
+    assert await b.collect_files(tmp_path, limits) == tree
+    with pytest.raises(ValueError, match="empty staging"):
+        await b.stage_files(tmp_path, {"empty": "eA=="})
+    assert (tmp_path / "empty").read_bytes() == b""
+    with pytest.raises(ValueError, match="limit"):
+        await b.collect_files(tmp_path, b.ResourceLimits(workspace_bytes=1))
+    if sys.platform != "win32":
+        (tmp_path / "link").symlink_to(tmp_path / "nested/x")
+        with pytest.raises(ValueError, match="Unsafe"):
+            await b.collect_files(tmp_path)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "tree",
+    [
+        {"../escaped": "YQ=="},
+        {"/abs": ""},
+        {"bad\\path": ""},
+        {"bad": "!@!"},
+        {"a/b/c": None},
+        {"a": "YWJj"},
+    ],
+)
+async def test_staging_rejects_invalid_paths_data_and_limits(tmp_path, tree):
+    with pytest.raises(ValueError):
+        await b.stage_files(tmp_path, tree, b.ResourceLimits(file_bytes=2, files=2))
+    assert not (tmp_path.parent / "escaped").exists()
+
+
+@pytest.mark.asyncio
+async def test_public_process_transport():
+    program = """
+import json, os, sys
+for request in sys.stdin:
+    print(json.dumps({'op': 'probe', 'pid': os.getpid()}), flush=True)
+    reply = json.loads(sys.stdin.readline())
+    print(json.dumps({'result': {'exitCode':0,'stdout':reply['value'],'stderr':''}}), flush=True)
+    if not json.loads(request)['keep']: break
+"""
+    argv = [sys.executable, "-IB", "-c", program]
+    pids = []
+    waiting = asyncio.Event()
+    release = asyncio.Event()
+
+    async def dispatch(msg):
+        assert msg["op"] == "probe"
+        pids.append(msg["pid"])
+        waiting.set()
+        await release.wait()
+        return "ok"
+
+    pipe = b.ExecutionPipe(argv, persistent=True)
+    try:
+        pending = asyncio.create_task(pipe.run({"keep": True}, dispatch))
+        await asyncio.wait_for(waiting.wait(), 5)
+        with pytest.raises(RuntimeError, match="busy"):
+            await pipe.run({"keep": True}, dispatch)
+        release.set()
+        assert (await pending)["stdout"] == "ok"
+        assert (await pipe.run({"keep": True}, dispatch))["stdout"] == "ok"
+        assert len(pids) == 2 and pids[0] == pids[1]
+    finally:
+        release.set()
+        await pipe.close()
+    assert (await b.execute_process(argv, {"keep": False}, dispatch))["stdout"] == "ok"
+    assert len(pids) == 3
+
+
+@pytest.mark.asyncio
+async def test_guest_bootstrap_cache_hit_uses_public_api():
+    async def exchange(command, payload):
+        assert "best-sandbox-prepare probe py " in command and not payload
+        return "cached"
+
+    assert (await b.prepare_guest(exchange)).startswith(
+        'python3 -IB "$HOME/.best-sandbox-exec/'
+    )

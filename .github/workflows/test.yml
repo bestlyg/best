@@ -35,6 +35,7 @@ jobs:
       - name: Exercise file bridges
         run: |
           uv run --no-project --isolated --with "$PWD"/dist/*.whl python examples/bridge-py/main.py
+          uv run --no-project --isolated --with "$PWD"/dist/*.whl python examples/backend-py/main.py
           pnpm run build
           node examples/bridge-ts/main.ts
       - name: Pack ESM, check all archives and test outside the workspace
@@ -43,6 +44,7 @@ jobs:
           uv run --no-project python scripts/check_packages.py dist/*.whl dist/*.tar.gz dist/*.tgz
           stage=$(mktemp -d)
           cp examples/quickstart-ts/main.ts "$stage/quickstart.mts"
+          cp examples/backend-ts/main.ts "$stage/backend.mts"
           pnpm --dir "$stage" init --bare --no-init-package-manager
           pnpm --dir "$stage" add --ignore-scripts "$PWD"/dist/*.tgz zod@^4
           # Exercise both Node defaults without a host Python on PATH.
@@ -50,6 +52,7 @@ jobs:
           ln -s "$(command -v node)" "$stage/bin/node"
           if [ "$RUNNER_OS" = Linux ]; then ln -s "$(command -v bwrap)" "$stage/bin/bwrap"; fi
           PATH="$stage/bin" node "$stage/quickstart.mts"
+          PATH="$stage/bin" node "$stage/backend.mts"
       - run: uv sync --locked
       - run: uv run --locked pytest -q python/tests
       - run: uv run --locked pytest -q integration
@@ -94,7 +97,7 @@ jobs:
           Copy-Item "$base\*" $guest -Recurse
           Copy-Item (Get-Command node.exe).Source $guest
           $guest >> $env:GITHUB_PATH
-      - run: .\.venv\Scripts\python.exe -m pytest -q -rs python/tests/test_windows.py python/tests/test_webdav.py
+      - run: .\.venv\Scripts\python.exe -m pytest -q -rs python/tests/test_windows.py python/tests/test_webdav.py python/tests/test_backend_extensions.py
       - name: Test Node Windows backends
         if: ${{ !cancelled() }}
-        run: node --test typescript/test/windows.test.mjs typescript/test/webdav.test.mjs
+        run: node --test typescript/test/windows.test.mjs typescript/test/webdav.test.mjs typescript/test/backend-extensions.test.mjs

@@ -1,35 +1,53 @@
 import { Tabs, Tab } from "@rspress/core/theme"
 
-# CustomBackend 自定义后端
+# 自定义后端
 
-如果平台按任务接收文件并返回产物，优先使用 [SyncBackend](./sync)。需要跨调用持有实例、处理协议帧或宿主回调时，应用可以把创建会话的工厂交给 `CustomBackend`。宿主 SDK 负责队列、挂载和可见路径，执行平台负责运行边界和资源释放。先用回显实现验证接线，再替换成真实的计算平台。
+先判断执行平台需要保留多久的状态。一个只接收文件和脚本的作业接口，和一台要在多次调用之间保留连接的虚拟机，需要实现的代码量不同。
+
+| 平台提供什么 | 适合的入口 | 接入方负责什么 |
+| --- | --- | --- |
+| 接收文件，返回产物 | [SyncBackend](./sync) | 实现作业回调，按逻辑绝对路径读写字节，无须处理协议帧 |
+| 每次请求独立完成 | [LocalBackend](#stateless) | 声明名称、能力和 `run`，父类绑定会话作用域 |
+| 按会话分配实例或连接 | [SandboxBackend 和 BackendExecution](#session) | 按会话获取、使用和释放资源，后端保留共享连接池 |
+| 已有创建句柄的异步函数 | [CustomBackend](#factory) | 把工厂直接交给 SDK，需要时用 `BackendExecution.create` 包装回调 |
+
+如果只想把新数据源映射到目录，优先实现[自定义卷](../volumes/custom)。需要跨进程分享实例配额时可用[独立管理器](./pool#manager)。
 
 ## 优势与限制
 
-- **优势**　适合已有作业队列、内部计算平台或专用传输协议的应用。通过执行句柄接入后，应用可保留会话、文件 API 和工具调用方式。
-- **限制**　实现方必须落实脚本隔离、权限与资源限制，处理协议错误、取消和实例回收。声明支持命令回调或网络策略时，还要验证实际执行环境能兑现这些能力。
-- **如何选择**　若只是把远端数据映射到目录，实现[自定义卷](../volumes/custom)即可。若只想跨进程共用现有实例配额，优先使用[独立管理器](./pool#manager)。
+应用可以保留现有调度器和执行服务。SDK 继续负责会话队列、授权文件视图和宿主回调。所有内置后端都继承 `SandboxBackend`，其中 macOS 和 Linux 也展示了如何复用 `LocalBackend`。
 
-## 实现最小句柄
+执行平台负责隔离脚本、兑现权限与资源限制、终止任务和回收资源。继承抽象类不会自动提供操作系统隔离。请勿把模型生成的脚本直接交给宿主 Shell。
+
+## 无状态执行 {#stateless}
+
+例如，一个探测服务只需返回本次请求的语言。下面的 `Probe` 不运行脚本，只用于检查接线。它无需自行实现 `open` 或创建句柄。
 
 <Tabs>
 
 <Tab label="Python">
 
 ```python
-from best_sandbox import CustomBackend, Sandbox
+import asyncio
+from best_sandbox import LocalBackend, Sandbox
 
-class Handle:
-    async def run(self, frame, dispatch):
+class Probe(LocalBackend):
+    name = "probe"
+    supports_commands = False
+    supports_incremental = False
+
+    async def run(self, scope, frame, dispatch):
         return {"stdout": frame["kind"], "stderr": "", "exitCode": 0}
 
-    async def close(self):
-        pass
+async def main():
+    box = Sandbox.create(backend=Probe())
+    try:
+        async with box.spawn() as session:
+            print((await session.bash("echo hi")).stdout)  # bash
+    finally:
+        await box.close()
 
-async def open_session(scope):
-    return Handle()
-
-box = Sandbox.create(backend=CustomBackend(open_session, supports_commands=False))
+asyncio.run(main())
 ```
 
 </Tab>
@@ -37,37 +55,140 @@ box = Sandbox.create(backend=CustomBackend(open_session, supports_commands=False
 <Tab label="TypeScript">
 
 ```ts
-import { CustomBackend, Sandbox } from "best-sandbox"
+import {
+  LocalBackend, Sandbox,
+  type SessionScope, type BackendFrame, type BackendDispatch,
+} from "best-sandbox"
 
-const backend = new CustomBackend(async (scope, signal) => ({
-  instanceId: scope.sandboxId,
-  async run(frame, dispatch, signal) {
+class Probe extends LocalBackend {
+  readonly name = "probe"
+  override readonly supportsCommands = false
+  override readonly supportsIncremental = false
+
+  async run(scope: SessionScope, frame: BackendFrame,
+            dispatch: BackendDispatch, signal: AbortSignal) {
     signal.throwIfAborted()
     return { stdout: frame.kind, stderr: "", exitCode: 0 }
-  },
-  async close() {}
-}), false)
-const box = Sandbox.create({ backend })
+  }
+}
+
+const box = Sandbox.create({ backend: new Probe() })
+try {
+  const session = await box.spawn()
+  console.log((await session.bash("echo hi")).stdout)  // bash
+} finally {
+  await box.close()
+}
 ```
 
 </Tab>
 
 </Tabs>
 
-所有请求使用 `frame.protocol = 9`。执行端负责创建私有临时目录，按[工作区约定](../concepts/workspace#paths)设置 `BEST_SANDBOX_WORKSPACE` 和 `TMPDIR`。无法满足时请拒绝执行。`kind` 指定 `bash`、`python`、`js` 或 `ts`。内联脚本在 `code` 中传入源码。按文件执行时，`entry` 指向授权卷中的脚本，`code` 为空字符串。请校验协议，并拒绝尚未实现的请求。
+`LocalBackend.open` 会把 `SessionScope` 绑定到本次会话。多个会话可以共用同一个后端对象，当前会话的身份、权限和环境应从 `scope` 读取。设置 `platform` 后，父类在打开句柄时对照 `sys.platform` 或 `process.platform` 检查。`name` 用于标识后端，改名或继承内置类都不能获得宿主目录的 [bind 授权](../volumes/bind)。
 
-[请求帧](../concepts/protocol#请求帧)的 `mounts` 按挂载名保存记录。同步卷的 `mode` 是 `"sync"`，`files` 中的文件内容采用 Base64，目录为 null。每条记录的 `writable` 标识能否写入。成功结果中的 `trees` 应包含相应卷的完整更新视图，未返回的卷保持原样。内置的 `CustomBackend` 包装器默认使用同步卷。支持命令回调时，通过 `dispatch` 请求宿主执行已注册命令。每次调用完成后释放子进程与临时文件，关闭句柄时回收后端资源。
+## 按会话持有资源 {#session}
 
-## 从回显切换到计算平台
+假设每个会话要租用一台虚拟机。让 `SandboxBackend` 保存平台客户端，让 `BackendExecution` 保存该会话的租约。SDK 默认延迟到第一次执行时才调用 `open`，只使用 VFS 的会话可以完全不占用虚拟机。
 
-| 阶段 | 实现责任 | 建议验证 |
-|---|---|---|
-| `open` | 用 Scope 选择受信资源，创建句柄，提供可选的实例 ID | 分配中断后是否释放已创建的资源 |
-| `run` | 执行请求并返回结果，需要时通过 `dispatch` 回调 | 非零退出、超时和通信失败的处理 |
-| `close` | 停止后台工作，释放临时文件、连接和实例 | 关闭后是否还有活动资源 |
+| 阶段 | 实现位置 | 需要处理的情况 |
+| --- | --- | --- |
+| 分配 | `SandboxBackend.open` | 读取作用域，获取租约，返回句柄。中途失败或取消时自行释放尚未交付的资源 |
+| 调用 | `BackendExecution.run` | 发送[请求帧](../concepts/protocol#请求帧)，通过 `dispatch` 处理回调，返回完整结果。传输中断后不要自动重放脚本 |
+| 会话结束 | `BackendExecution.close` | 等待调用停止，释放会话独占的目录、连接或租约 |
+| 整体关闭 | `SandboxBackend.close` | `box.close()` 等待会话关闭后调用，适合关闭共享客户端和空闲池 |
 
-TypeScript 将 `AbortSignal` 传给 `open` 和 `run`，Python 通过异步任务取消。若不支持命令，显式关闭 `supports_commands` 或把 Node 构造器第二个参数设为 `false`。只在底层能落实策略时声明网络能力。
+两个 `close` 默认都不做任何操作。有资源的类须覆盖相应方法。Python 使用任务取消，TypeScript 把 `AbortSignal` 传给 `open` 和 `run`。取消后应等底层作业真正停止，再收集文件或销毁目录。
 
-## 验证协议
+### 可运行示例
 
-将上面的 `box` 传给应用，用 `s.bash("echo hi")` 验证回显结果为 `bash`。实现真实执行时逐项检查[运行协议](../concepts/protocol)，再加入失败回写、越权和并发关闭测试。不能把模型生成的脚本直接交给未隔离的宿主进程。
+`CopyBackend` 继承 `SandboxBackend`，为每个会话分配一个目录。`CopyExecution` 继承 `BackendExecution`，负责该目录内的文件操作和清理。每次调用只接受固定的复制请求，暂存输入后生成 `report.txt`，再交给会话回写。示例不依赖云端凭据。
+
+- 在 `examples/backend-py` 运行 `uv run --locked python main.py`。
+- 首次使用 TypeScript 时在仓库根目录运行 `pnpm install --frozen-lockfile --ignore-scripts`，然后在 `examples/backend-ts` 运行 `pnpm start`。
+
+两端都会从 `/workspace/report.txt` 读出 `report,42`。可以先修改输入内容，再观察回写后的结果。
+
+<Tabs>
+
+<Tab label="Python">
+
+```python file="../../examples/backend-py/main.py"
+```
+
+</Tab>
+
+<Tab label="TypeScript">
+
+```ts file="../../examples/backend-ts/main.ts"
+```
+
+</Tab>
+
+</Tabs>
+
+## 已有异步工厂 {#factory}
+
+如果已有分配函数，可以将其传入 `CustomBackend`。以下示例把回显函数绑定到一个会话。实际使用时，可在 `create` 中传入异步 `close` 回调来释放工厂分配的资源。生成的句柄只会调用一次释放函数，关闭后再调用 `run` 会报错。
+
+<Tabs>
+
+<Tab label="Python">
+
+```python
+from best_sandbox import BackendExecution, CustomBackend
+
+async def open_session(scope):
+    async def run(frame, dispatch):
+        return {"stdout": frame["kind"], "stderr": "", "exitCode": 0}
+    return BackendExecution.create(run, instance_id=scope.sandbox_id)
+
+backend = CustomBackend(open_session, supports_commands=False)
+```
+
+</Tab>
+
+<Tab label="TypeScript">
+
+```ts
+import { BackendExecution, CustomBackend } from "best-sandbox"
+
+const backend = new CustomBackend(async (scope, signal) => {
+  signal.throwIfAborted()
+  return BackendExecution.create({
+    instanceId: scope.sandboxId,
+    async run(frame, dispatch, signal) {
+      signal.throwIfAborted()
+      return { stdout: frame.kind, stderr: "", exitCode: 0 }
+    },
+  })
+}, false)
+```
+
+</Tab>
+
+</Tabs>
+
+## 按需组合公共函数 {#helpers}
+
+下列类和函数都可以从 `best_sandbox` 或 `best-sandbox` 包根导入。平台已有自己的传输或文件 API 时，只选用缺少的部分即可。
+
+| 需求 | Python | TypeScript | 使用边界 |
+| --- | --- | --- | --- |
+| 创建会话句柄 | [BackendExecution](../api/python/backendexecution) | [BackendExecution](../api/typescript/backendexecution) | 继承并实现 `run`，或用 `create` 绑定回调 |
+| 复用一个协议进程 | [ExecutionPipe](../api/python/executionpipe) | [ExecutionPipe](../api/typescript/executionpipe) | 可直接作为句柄返回。启用 `persistent` 后同一会话串行复用，重叠调用会失败 |
+| 启动一次协议进程 | [execute_process](../api/python/execute-process) | [executeProcess](../api/typescript/executeprocess) | 传入程序和参数数组，等待结果和进程退出 |
+| 准备 Linux 来宾 | [prepare_guest](../api/python/prepare-guest) | [prepareGuest](../api/typescript/prepareguest) | 传入受信的命令和标准输入传输函数，按摘要探测缓存，缺失时上传本 SDK 的执行模块，返回启动命令 |
+| 写入完整同步卷 | [stage_files](../api/python/stage-files) | [stageFiles](../api/typescript/stagefiles) | 写入应用创建的私有空目录，失败时也要清理 |
+| 收集完整同步卷 | [collect_files](../api/python/collect-files) | [collectFiles](../api/typescript/collectfiles) | 停止全部写入后读取目录，只将获准更新的卷放进 `trees` |
+
+进程工具只负责[逐行 JSON 通信](../concepts/protocol)。可执行文件和参数由受信应用决定，脚本内容随请求帧传递。远程环境的解释器、系统依赖与账户权限见[来宾准备](../concepts/protocol#guest-setup)。
+
+文件函数一次处理一个完整的 `sync` 卷。键是卷内相对路径，文件值为标准 Base64，目录为 `None` 或 `null`。传入 `scope.limits` 可约束条目数、单文件大小和总字节数，隐含的父目录也计数。单次完整同步最多 32 MiB。路径越界、非法编码、不安全的链接或超额会导致失败。目录应由调用方独占，最终在 `finally` 或上下文管理器中删除。[增量工作区](../concepts/protocol#增量传输)使用摘要和分块回调，需走对应协议。
+
+## 接入前核对 {#checklist}
+
+- **能力**　基类默认使用 `sync`，命令回调和增量工作区标志默认开启。没有实现这些操作时，像 `Probe` 一样关闭 `supports_commands`、`supports_incremental`，TypeScript 对应 `supportsCommands`、`supportsIncremental`。上面的工厂回显示例只用于默认同步工作区。只有能实施网络策略时才启用 `supports_network` 或 `supportsNetwork`。
+- **脚本**　核对 `protocol = 9` 与 `kind`。内联源码在 `code`，按文件执行时从 `entry` 读取。按[工作区约定](../concepts/workspace#paths)准备 `BEST_SANDBOX_WORKSPACE` 和 `TMPDIR`，拒绝未实现的请求。
+- **文件**　按 `mounts` 中每项的 `mode` 和 `writable` 处理。结果的 `trees` 只包含有更新的可写同步卷，每个卷需返回完整视图。省略整个卷表示保持原样。
+- **失败路径**　验证分配中断、非零退出、超时、取消、越权读写、并发关闭和资源回收。平台无法提供声明的能力时应拒绝请求。

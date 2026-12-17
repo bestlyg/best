@@ -213,12 +213,20 @@ try {
           "Missing Markdown example " + file,
         );
       }
-      const bridge = await (await client.get("backend/sync.md")).text();
-      for (const file of ["bridge-py/main.py", "bridge-ts/main.ts"]) {
-        assert.ok(
-          bridge.includes((await readFile("examples/" + file, "utf8")).trim()),
-          "Stale bridge example " + file,
-        );
+      for (const [guide, example] of [
+        ["sync", "bridge"],
+        ["custom", "backend"],
+      ]) {
+        const article = await (
+          await client.get("backend/" + guide + ".md")
+        ).text();
+        for (const suffix of ["-py/main.py", "-ts/main.ts"]) {
+          const file = "examples/" + example + suffix;
+          assert.ok(
+            article.includes((await readFile(file, "utf8")).trim()),
+            "Stale backend example " + file,
+          );
+        }
       }
       const full = await (await client.get("llms-full.txt")).text();
       const sources = [

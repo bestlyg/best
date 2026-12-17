@@ -1,9 +1,9 @@
 import { createConnection } from "node:net";
 import { once } from "node:events";
-import type {
+import {
   SandboxBackend,
   BackendExecution,
-  SessionScope,
+  type SessionScope,
 } from "./contracts.mjs";
 
 const MAX = 64 << 20,
@@ -71,12 +71,13 @@ async function connect(path: string, signal?: AbortSignal) {
 }
 
 /** Use a private Unix socket to obtain one non-replayable lease per session. */
-export class ManagedBackend implements SandboxBackend {
-  readonly name = "managed";
+export class ManagedBackend extends SandboxBackend {
+  readonly name: string = "managed";
   constructor(
     private socketPath: string,
-    readonly volumeMode: "sync" | "fuse" | "webdav" = "sync",
+    override readonly volumeMode: "sync" | "fuse" | "webdav" = "sync",
   ) {
+    super();
     if (!["sync", "fuse", "webdav"].includes(volumeMode))
       throw Error("Invalid volume mode");
   }
@@ -117,7 +118,7 @@ export class ManagedBackend implements SandboxBackend {
       const hello = await receive();
       const timer = setInterval(ping, (hello.leaseSeconds * 1000) / 3).unref();
       socket.once("close", () => clearInterval(timer));
-      return {
+      return BackendExecution.create({
         instanceId: hello.instanceId ?? undefined,
         async run(frame, dispatch, signal) {
           if (socket.destroyed && frame.purgeCache)
@@ -155,7 +156,7 @@ export class ManagedBackend implements SandboxBackend {
             socket.destroy();
           }
         },
-      };
+      });
     } catch (e) {
       socket.destroy();
       signal.throwIfAborted();

@@ -176,7 +176,7 @@ async def test_windows_transport_and_live_callback(monkeypatch, tmp_path, name):
         assert base64.b64decode(data) == b"42"
         return {"exitCode": 0, "stdout": "ok", "trees": {}}
 
-    monkeypatch.setattr(b.backends, "_process", transport)
+    monkeypatch.setattr(b.backends, "execute_process", transport)
     backend = (
         b.WSLBackend(distribution="My Distro")
         if wsl
@@ -184,6 +184,7 @@ async def test_windows_transport_and_live_callback(monkeypatch, tmp_path, name):
             python="python.exe"
         )
     )
+    backend.name = "renamed"
     mounts = {"/input": b.MemoryVolume({"file": "-42-", "secret": "hidden"})}
     if name == "projfs":
         mounts["/output"] = b.MemoryVolume(

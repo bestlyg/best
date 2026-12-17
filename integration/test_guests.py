@@ -78,7 +78,7 @@ def test_guest_probe(tmp_path, kind, language, monkeypatch, preinstalled):
 async def test_integrity_cache_and_concurrent_install(tmp_path, monkeypatch):
     import asyncio
 
-    from best_sandbox._guest import prepare
+    from best_sandbox import prepare_guest as prepare
 
     monkeypatch.setenv("HOME", str(tmp_path))
     cache = tmp_path / ".best-sandbox-exec"

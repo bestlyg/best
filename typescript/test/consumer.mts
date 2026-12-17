@@ -23,7 +23,9 @@ import {
   type SandboxSpawnOptions,
   type LocalBackendOptions,
   type CloudBackendOptions,
-  type BackendExecution,
+  BackendExecution,
+  SandboxBackend,
+  LocalBackend,
   type BackendFrame,
   type BackendReply,
   type BackendFileTree,
@@ -36,6 +38,20 @@ import {
   type ExecutionEndEvent,
   loggerPlugin,
 } from "best-sandbox";
+// @ts-expect-error A backend must provide a name and open.
+new SandboxBackend();
+// @ts-expect-error A local backend must provide run.
+new LocalBackend();
+// @ts-expect-error Execution handles must provide run.
+new BackendExecution();
+// @ts-expect-error Declaring a name alone cannot create a concrete backend.
+class MissingOpen extends SandboxBackend {
+  readonly name = "missing";
+}
+// @ts-expect-error LocalBackend implements open but still requires run.
+class MissingRun extends LocalBackend {
+  readonly name = "missing";
+}
 const lifecycle: SandboxLifecycle = {
   sessionIdleSeconds: 900,
   sessionMaxSeconds: 3600,

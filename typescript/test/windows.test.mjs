@@ -19,6 +19,26 @@ function platform(t, value) {
   t.after(() => Object.defineProperty(process, "platform", original));
 }
 
+test("a custom backend name cannot select a different Windows driver", async (t) => {
+  platform(t, "win32");
+  t.mock.method(b.ExecutionPipe.prototype, "run", async (frame) => frame);
+  for (const [Driver, expected] of [
+    [b.ProjFSBackend, "projfs"],
+    [b.WinFspBackend, "winfsp"],
+  ]) {
+    class Named extends Driver {
+      name = "team-windows";
+    }
+    const handle = await new Named().open({ sandboxId: "id" });
+    try {
+      const frame = await handle.run({}, null, AbortSignal.timeout(1000));
+      assert.equal(frame.backend, expected);
+    } finally {
+      await handle.close();
+    }
+  }
+});
+
 test("Windows config, distribution validation and local selection", async (t) => {
   for (const cls of [b.WSLBackend, b.WinFspBackend, b.ProjFSBackend]) {
     const { name, volumeMode } = new cls();

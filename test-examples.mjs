@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("./examples/", import.meta.url));
 const expected = {
+  backend: "report,42",
   bridge: "orders,42",
   "dsh-py": "DSH Python 42",
   "dsh-ts": "DSH 42",

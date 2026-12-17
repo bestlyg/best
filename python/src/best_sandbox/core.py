@@ -97,6 +97,8 @@ class SessionScope:
 if TYPE_CHECKING:
     from pydantic import BaseModel
 
+    from .backends import BackendExecution, SandboxBackend
+
 _Input = TypeVar("_Input", bound="BaseModel")
 _Output = TypeVar("_Output", bound="BaseModel")
 
@@ -338,7 +340,7 @@ class Sandbox:
             "python",
         ),
         env: Mapping[str, str] | None = None,
-        backend=None,
+        backend: SandboxBackend | None = None,
         limits: ResourceLimits | None = None,
         lifecycle: SandboxLifecycle | None = None,
         workspace_mode: Literal["sync", "incremental"] = "sync",
@@ -517,7 +519,7 @@ class SandboxSession:
         self._jobs = {}
         self._states = {}
         self._opening = None
-        self._handle = None
+        self._handle: BackendExecution | None = None
         self._instance_id = None
         self._chunk = None
         self._resources = set()

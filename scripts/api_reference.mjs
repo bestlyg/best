@@ -289,7 +289,7 @@ async function typescriptSymbols() {
   for (const [module, names] of Object.entries({
     core: ["SharedSandboxOptions", "SandboxRunOptions"],
     config: ["TomlTable"],
-    backends: ["BaseLocalBackend", "CubeBackendOptions"],
+    backends: ["CubeBackendOptions"],
   })) {
     const file = program.getSourceFile(
       resolve("typescript/dist", module + ".d.mts"),

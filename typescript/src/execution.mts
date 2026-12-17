@@ -27,14 +27,18 @@ type Config = BackendFrame & {
 const MiB = 1 << 20,
   mac = process.platform === "darwin",
   dockerSession = process.argv.includes("--docker-session");
-if (process.argv[2] === "--fuse") {
+if (import.meta.main && process.argv[2] === "--fuse") {
   fuseService(process.argv[3], process.argv[4], JSON.parse(process.argv[5]));
   process.exit(0);
 }
 const windows = process.platform === "win32";
+// WinFsp imports fuseService from this module inside its own worker. Avoid a
+// circular initialization there, but still validate files in application workers.
 const win = windows && isMainThread ? await import("./windows.mjs") : undefined;
-const input = createInterface({ input: process.stdin, crlfDelay: Infinity });
-const lines = input[Symbol.asyncIterator]();
+async function fileChecks() {
+  return windows ? (win ?? (await import("./windows.mjs"))) : undefined;
+}
+let lines: AsyncIterator<string>;
 const controller = new AbortController();
 const signal = controller.signal;
 const asyncExec = promisify(execFile);
@@ -68,7 +72,14 @@ function relative(p: string) {
   check(
     p
       .split("/")
-      .every((s) => s && s !== "." && s !== ".." && !s.includes("\\")),
+      .every(
+        (s) =>
+          s &&
+          !s.includes("\0") &&
+          s !== "." &&
+          s !== ".." &&
+          !s.includes("\\"),
+      ),
   );
   return p;
 }
@@ -138,13 +149,41 @@ function prune(cache: string, files: BackendFileTree) {
   for (const key of fs.readdirSync(cache))
     if (!key.startsWith(".") && !keys.has(key)) fs.unlinkSync(join(cache, key));
 }
-async function stage(
+export async function stage(
   root: string,
   files: BackendFileTree,
   limits: ResourceLimits,
   cache?: string,
+  enforceInputLimits = false,
 ) {
+  const checks = await fileChecks();
+  checks?.safe(root);
+  check(
+    fs.lstatSync(root).isDirectory(),
+    "Expected an empty staging directory",
+  );
+  const folder = await fs.promises.opendir(root);
+  try {
+    check(
+      (await folder.read()) === null,
+      "Expected an empty staging directory",
+    );
+  } finally {
+    await folder.close();
+  }
   let remaining = cache ? (limits.workspaceBytes ?? 256 * MiB) : 32 * MiB;
+  if (enforceInputLimits) {
+    remaining = Math.min(remaining, limits.workspaceBytes ?? remaining);
+    const seen = new Set<string>();
+    for (const rel of Object.keys(files)) {
+      let prefix = "";
+      for (const part of relative(rel).split("/")) {
+        prefix += "/" + part;
+        seen.add(prefix);
+        check(seen.size <= (limits.files ?? 4096), "File count limit exceeded");
+      }
+    }
+  }
   check(
     Object.keys(files).length <= (limits.files ?? 4096),
     "File count limit exceeded",
@@ -152,16 +191,26 @@ async function stage(
   if (cache) prune(cache, files);
   for (const [path, value] of Object.entries(files)) {
     const dest = join(root, relative(path));
+    if (checks) for (const name of path.split("/")) checks.component(name);
     fs.mkdirSync(dirname(dest), { recursive: true });
     if (value === null) {
       fs.mkdirSync(dest, { recursive: true });
       continue;
     }
     if (!cache) {
+      const maxFile = enforceInputLimits
+        ? Math.min(remaining, limits.fileBytes ?? remaining)
+        : remaining;
+      check(
+        typeof value === "string" && value.length <= 4 * Math.ceil(maxFile / 3),
+        "Staged file limit exceeded",
+      );
       const data = Buffer.from(value, "base64");
+      check(data.length <= maxFile, "Staged file limit exceeded");
+      if (enforceInputLimits)
+        check(data.toString("base64") === value, "Invalid Base64 file");
       remaining -= data.length;
-      check(remaining >= 0, "Staged file limit exceeded");
-      fs.writeFileSync(dest, data);
+      fs.writeFileSync(dest, data, { flag: "wx" });
       continue;
     }
     check(/^\d{1,9}-[a-f0-9]{64}$/.test(value));
@@ -205,12 +254,13 @@ async function stage(
     }
   }
 }
-async function collect(
+export async function collect(
   root: string,
   before: BackendFileTree,
   limits: ResourceLimits,
   cache?: string,
 ) {
+  const checks = await fileChecks();
   const files: BackendFileTree = Object.create(null);
   let remaining = Math.min(
     limits.workspaceBytes ?? 256 * MiB,
@@ -218,7 +268,7 @@ async function collect(
   );
   let count = 0;
   async function visit(dir: string, prefix = "") {
-    win?.safe(dir);
+    checks?.safe(dir);
     check(fs.lstatSync(dir).isDirectory(), "Unsafe sandbox directory");
     const folder = await fs.promises.opendir(dir);
     for await (const item of folder) {
@@ -226,7 +276,7 @@ async function collect(
       const path = relative(prefix + item.name),
         p = join(dir, item.name),
         st = fs.lstatSync(p);
-      win?.safe(p);
+      checks?.safe(p);
       if (st.isDirectory()) {
         files[path] = null;
         await visit(p, path + "/");
@@ -1634,6 +1684,8 @@ async function execute(cfg: Config): Promise<BackendReply> {
   }
 }
 async function main() {
+  const input = createInterface({ input: process.stdin, crlfDelay: Infinity });
+  lines = input[Symbol.asyncIterator]();
   process.umask(0o077);
   process.on("SIGTERM", () => controller.abort());
   input.on("close", () => {
@@ -1652,7 +1704,7 @@ async function main() {
     process.stdin.destroy();
   }
 }
-if (isMainThread)
+if (isMainThread && import.meta.main)
   main().catch((e) => {
     console.error(e.message);
     process.exitCode = 1;

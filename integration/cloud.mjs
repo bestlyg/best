@@ -17,9 +17,12 @@ const options = {
   apiKey: "fixture-control",
   volumeMode: "sync",
 };
+class NamedCube extends CubeSandboxBackend {
+  name = "team-cloud";
+}
 const backend =
   kind === "cube"
-    ? new CubeSandboxBackend({ ...options, endpoint, sandboxUrl: endpoint })
+    ? new NamedCube({ ...options, endpoint, sandboxUrl: endpoint })
     : new E2BSandboxBackend(options);
 const box = Sandbox.create({
   backend,

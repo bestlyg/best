@@ -6,7 +6,7 @@ from dataclasses import dataclass, field, replace
 from types import MappingProxyType
 
 from ._snapshot import INLINE_LIMIT
-from .backends import SandboxBackend, _Execution
+from .backends import BackendExecution, SandboxBackend
 from .core import SessionScope
 from .runtimes import RuntimeKind
 from .vfs import _file
@@ -53,7 +53,7 @@ class SyncBackend(SandboxBackend):
             raise TypeError("Expected an async execution callback")
         self._execute = execute
 
-    async def open(self, scope: SessionScope):
+    async def open(self, scope: SessionScope) -> BackendExecution:
         limits = scope.limits
         if (
             limits.cpu_seconds
@@ -125,7 +125,7 @@ class SyncBackend(SandboxBackend):
                 "trees": _updates(frame["mounts"], request, result),
             }
 
-        return _Execution(None, run)
+        return BackendExecution.create(run)
 
 
 def _budget(scope):

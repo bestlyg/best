@@ -2,18 +2,25 @@ from . import backends, config, core, runtimes, volumes
 from .archives import ArchiveVolume, GitVolume
 from .backends import (
     AgentEnvBackend,
+    BackendExecution,
     CubeSandboxBackend,
     CustomBackend,
     DockerSandboxBackend,
     E2BSandboxBackend,
+    ExecutionPipe,
     LinuxSandboxBackend,
+    LocalBackend,
     MacOSSandboxBackend,
     MicroVMBackend,
     ProjFSBackend,
     SandboxBackend,
     WinFspBackend,
     WSLBackend,
+    collect_files,
+    execute_process,
     local_backend,
+    prepare_guest,
+    stage_files,
 )
 from .config import ResourceLimits, SandboxConfig, SandboxLifecycle, SandboxPermissions
 from .core import (
@@ -65,6 +72,13 @@ from .volumes import (
 
 __all__ = [
     "AgentEnvBackend",
+    "BackendExecution",
+    "ExecutionPipe",
+    "LocalBackend",
+    "collect_files",
+    "execute_process",
+    "prepare_guest",
+    "stage_files",
     "ArchiveVolume",
     "Command",
     "CommandResult",

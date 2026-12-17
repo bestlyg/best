@@ -11,13 +11,16 @@ pageClass: api-reference api-detail
 
 <!-- api:ProjFSBackend -->
 
-类 · `import { ProjFSBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L301)
+类 · `import { ProjFSBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L395)
 
 ## 成员与类型
 
 | [`ProjFSBackend`](#projfsbackend) · 成员与类型 | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="projfsbackend-name" data-path="name" href="#projfsbackend-name"><code>name</code></a><br><code class="api-type">"projfs"</code><br><small>只读 · 属性</small> | 区分后端的名称，记录到每个生命周期事件的 backend 字段。 |
+| <a class="api-member" id="projfsbackend-supportsnetwork" data-path="supportsNetwork" href="#projfsbackend-supportsnetwork"><code>supportsNetwork</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性 · 来自 [SandboxBackend](./sandboxbackend)</small> | 是否能强制执行网络策略。默认关闭，声明支持后实现方负责落实域名等限制。 |
+| <a class="api-member" id="projfsbackend-supportsincremental" data-path="supportsIncremental" href="#projfsbackend-supportsincremental"><code>supportsIncremental</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性 · 来自 [SandboxBackend](./sandboxbackend)</small> | 是否可按块交换工作区差异。声明不支持时，SDK 在创建阶段拒绝 incremental。 |
+| <a class="api-member" id="projfsbackend-readonlyfuse" data-path="readOnlyFuse" href="#projfsbackend-readonlyfuse"><code>readOnlyFuse</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性 · 来自 [SandboxBackend](./sandboxbackend)</small> | 仅限制 FUSE 挂载。为真时拒绝可写的实时卷，其他模式仍由各自的规则决定。 |
+| <a class="api-member" id="projfsbackend-name" data-path="name" href="#projfsbackend-name"><code>name</code></a><br><code class="api-type">string</code><br><small>只读 · 属性</small> | 区分后端的名称，记录到每个生命周期事件的 backend 字段。 |
 | <a class="api-member" id="projfsbackend-supportscommands" data-path="supportsCommands" href="#projfsbackend-supportscommands"><code>supportsCommands</code></a><br><code class="api-type">false</code><br><small>只读 · 属性</small> | 是否可以把脚本中的命令转交宿主回调。为假时注册命令会导致会话创建失败。 |
 | <a class="api-member" id="projfsbackend-volumemode" data-path="volumeMode" href="#projfsbackend-volumemode"><code>volumeMode</code></a><br><code class="api-type">"sync" &#124; "projfs"</code><br><small>只读 · 属性</small> | 默认通过 Windows ProjFS 按需读取只读服务卷。可写卷、工作区与目录卷使用 sync。显式选择 sync 可跳过系统组件。 |
 | <a class="api-member" id="projfsbackend-python" data-path="python" href="#projfsbackend-python"><code>python</code></a><br><code class="api-type">string</code><br><small>只读 · 属性 · 可选</small> | 系统级 Python 可执行文件路径。省略时在宿主 PATH 上查找 python.exe，AppContainer 必须能读取该安装目录。 |
@@ -31,6 +34,12 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="projfsbackend-constructor-opts-volumemode" data-path="constructor.opts.volumeMode" href="#projfsbackend-constructor-opts-volumemode"><code>opts.<wbr>volumeMode</code></a><br><code class="api-type">"sync" &#124; "projfs"</code><br><small>字段 · 可选</small> | 默认通过 Windows ProjFS 按需读取只读服务卷。可写卷、工作区与目录卷使用 sync。显式选择 sync 可跳过系统组件。 |
 | <a class="api-member" id="projfsbackend-constructor-opts-python" data-path="constructor.opts.python" href="#projfsbackend-constructor-opts-python"><code>opts.<wbr>python</code></a><br><code class="api-type">string</code><br><small>字段 · 可选</small> | 系统级 Python 可执行文件路径。省略时在宿主 PATH 上查找 python.exe，AppContainer 必须能读取该安装目录。 |
 
+## `close`
+
+| [`ProjFSBackend`](#projfsbackend) · `close` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="projfsbackend-close" data-path="close" href="#projfsbackend-close"><code>close()</code></a><br><code class="api-type">Promise&lt;void&gt;</code><br><small>方法返回 · 来自 [SandboxBackend](./sandboxbackend)</small> | 释放后端保留的资源，包括云后端的空闲实例。单个会话的句柄由会话单独关闭。 |
+
 ## `open`
 
 | [`ProjFSBackend`](#projfsbackend) · `open` | 作用与约束 |
@@ -42,8 +51,8 @@ pageClass: api-reference api-detail
 
 ```ts
 /** Run in Windows AppContainer with read-only ProjFS service volumes and staged writes. */
-export declare class ProjFSBackend implements SandboxBackend {
-  readonly name = "projfs";
+export declare class ProjFSBackend extends SandboxBackend {
+  readonly name: string;
   readonly supportsCommands = false;
   readonly volumeMode: "sync" | "projfs";
   readonly python?: string;

@@ -3,7 +3,7 @@ import SequenceDiagram from "../theme/SequenceDiagram"
 
 # 架构与执行流程
 
-BestSandbox 通过 [Volume、VFS 和 Backend](./concepts/bridge) 连接数据和执行环境。应用可以单独使用 VFS，可以用 [SyncBackend](./backend/sync) 把文件交给自有服务，也可以采用下图中的 内置后端执行路径。
+BestSandbox 通过 [Volume、VFS 和 Backend](./concepts/bridge) 连接数据和执行环境。应用可以单独使用 VFS，可以用 [SyncBackend](./backend/sync) 把文件交给自有服务，也可以[继承后端](./backend/custom)接入现有调度器。下图展示内置后端的执行路径。
 
 在这条路径中，应用通过 Python 或 TypeScript SDK 管理会话。宿主保留挂载表、回调函数和源站凭据，向执行模块发送本次执行需要的文件视图、脚本、参数和可用命令名。
 
@@ -79,7 +79,7 @@ Python 执行模块位于 `python/src/best_sandbox/_execution.py`，TypeScript �
 | 仅供宿主调用的数据接口 | [Service](./plugins/service) | 按当前作用域鉴权 |
 | 接入日志和指标 | [生命周期插件](./plugins/plugin)与[日志插件](./plugins/logger) | 快速返回，避免记录机密，按 ID 关联 |
 | 已有隔离作业 API | [同步接入](./backend/sync) | 授权文件字节、显式变更、终止与回收 |
-| 使用已有计算平台 | [自定义后端](./backend/custom) | 执行隔离、传输、释放、取消与容量 |
+| 使用已有计算平台 | [自定义后端](./backend/custom) | `SandboxBackend` 管理共享连接，`BackendExecution` 管理会话实例。无状态调用可继承 `LocalBackend` |
 | 接入已有 Agent 工具 | [运行时绑定](./harness) | 在工具内部调用会话执行函数，保留原名称、参数和审批 |
 
 ## 运行协议

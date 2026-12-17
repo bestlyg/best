@@ -255,33 +255,76 @@ export type BackendReply = Omit<CommandResult, "file"> & {
 };
 /** Handle an execution worker callback for a host command or live volume operation. */
 export type BackendDispatch = (frame: Record<string, any>) => Promise<unknown>;
-/** One open handle. Observe cancellation and finish all owned work before resolving a run. */
-export interface BackendExecution {
-  readonly instanceId?: string;
-  run(
+/** Execution handle for one session. Override run and release owned resources in close. */
+export abstract class BackendExecution {
+  constructor(readonly instanceId?: string) {}
+  abstract run(
     frame: BackendFrame,
     dispatch: BackendDispatch,
     signal: AbortSignal,
   ): Promise<BackendReply>;
-  close(): Promise<void>;
+
+  /** Stateless handles need no cleanup. */
+  async close(): Promise<void> {}
+
+  /** Bind an execution callback and optional release function to one session. */
+  static create(options: {
+    instanceId?: string;
+    run: BackendExecution["run"];
+    close?: BackendExecution["close"];
+  }): BackendExecution {
+    return new CallbackExecution(options);
+  }
 }
-/** Open a session-scoped execution handle and release any retained resources on close. */
-export interface SandboxBackend {
-  readonly name: string;
-  readonly volumeMode?: "sync" | "fuse" | "webdav" | "projfs";
-  readonly supportsCommands?: boolean;
-  readonly supportsNetwork?: boolean;
-  readonly supportsIncremental?: boolean;
-  readonly readOnlyFuse?: boolean;
-  open(scope: SessionScope, signal: AbortSignal): Promise<BackendExecution>;
-  close?(): Promise<void>;
+
+class CallbackExecution extends BackendExecution {
+  private closed = false;
+  constructor(
+    private readonly options: Parameters<typeof BackendExecution.create>[0],
+  ) {
+    super(options.instanceId);
+  }
+  async run(
+    frame: BackendFrame,
+    dispatch: BackendDispatch,
+    signal: AbortSignal,
+  ) {
+    signal.throwIfAborted();
+    if (this.closed) throw Error("Execution handle closed");
+    return this.options.run(frame, dispatch, signal);
+  }
+  override async close() {
+    if (!this.closed) {
+      this.closed = true;
+      await this.options.close?.();
+    }
+  }
 }
+
+/** Own shared resources and open an execution handle per session. */
+export abstract class SandboxBackend {
+  abstract readonly name: string;
+  readonly volumeMode: "sync" | "fuse" | "webdav" | "projfs" = "sync";
+  readonly supportsCommands: boolean = true;
+  readonly supportsNetwork: boolean = false;
+  readonly supportsIncremental: boolean = true;
+  readonly readOnlyFuse: boolean = false;
+  abstract open(
+    scope: SessionScope,
+    signal: AbortSignal,
+  ): Promise<BackendExecution>;
+  /** Called after the sandbox has closed all its sessions. */
+  async close(): Promise<void> {}
+}
+
 /** Wrap a trusted execution factory. The provider must enforce the capabilities it advertises. */
-export class CustomBackend implements SandboxBackend {
-  readonly name = "custom";
+export class CustomBackend extends SandboxBackend {
+  readonly name: string = "custom";
   constructor(
     readonly open: SandboxBackend["open"],
-    readonly supportsCommands = true,
-    readonly supportsNetwork = false,
-  ) {}
+    override readonly supportsCommands = true,
+    override readonly supportsNetwork = false,
+  ) {
+    super();
+  }
 }

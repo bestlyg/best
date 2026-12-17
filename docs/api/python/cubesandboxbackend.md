@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:CubeSandboxBackend -->
 
-类 · `from best_sandbox import CubeSandboxBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L867)
+类 · `from best_sandbox import CubeSandboxBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L1035)
 
 ## 成员与类型
 
@@ -43,8 +43,8 @@ pageClass: api-reference api-detail
 
 | [`CubeSandboxBackend`](#cubesandboxbackend) · `open` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="cubesandboxbackend-open" data-path="open" href="#cubesandboxbackend-open"><code>open()</code></a><br><code class="api-type">执行句柄</code><br><small>async · 方法返回 · 调用约定 · 来自 [E2BSandboxBackend](./e2bsandboxbackend)</small> | 为指定会话创建一个执行句柄。Python 句柄提供 instance_id、异步 run(frame, dispatch) 和 close()。 |
-| <a class="api-member" id="cubesandboxbackend-open-scope" data-path="open.scope" href="#cubesandboxbackend-open-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope">SessionScope</a></code><br><small>参数 · 必填 · 调用约定 · 来自 [E2BSandboxBackend](./e2bsandboxbackend)</small> | 该句柄绑定的身份、会话与执行编号、权限和默认环境。 |
+| <a class="api-member" id="cubesandboxbackend-open" data-path="open" href="#cubesandboxbackend-open"><code>open()</code></a><br><code class="api-type"><a href="./backendexecution">BackendExecution</a></code><br><small>async · 方法返回 · 来自 [E2BSandboxBackend](./e2bsandboxbackend)</small> | 为指定会话创建一个执行句柄。Python 句柄提供 instance_id、异步 run(frame, dispatch) 和 close()。 |
+| <a class="api-member" id="cubesandboxbackend-open-scope" data-path="open.scope" href="#cubesandboxbackend-open-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope">SessionScope</a></code><br><small>参数 · 必填 · 来自 [E2BSandboxBackend](./e2bsandboxbackend)</small> | 该句柄绑定的身份、会话与执行编号、权限和默认环境。 |
 
 ## `close`
 

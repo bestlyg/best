@@ -54,7 +54,7 @@ Windows 后端仍处于实验阶段。需要原生程序时，先看只读投影
 |---|---|---|
 | [独立管理器](./backend/pool) | 多个 Python 和 Node 进程共用实例配额，集中管理凭据、续期和回收 | 要运行独立管理器并保护 Unix 套接字。隔离能力取决于底层后端 |
 | [同步接入自有服务](./backend/sync) | 单次回调接收授权文件字节并返回变更，无需执行模块 | 服务负责隔离与回收，需完整传入可见文件，不支持实时回调或增量工作区 |
-| [自定义后端](./backend/custom) | 接入现有调度器，保留 SDK 的会话、卷和调用方式 | 平台接入方需要自行实现并验证隔离、通信、取消、超时与清理 |
+| [自定义后端](./backend/custom) | 继承 `SandboxBackend` 管理实例，或继承 `LocalBackend` 只实现单次调用。已有工厂可直接包装 | 平台接入方需要自行实现并验证隔离、通信、取消、超时与清理 |
 
 </div>
 
@@ -82,7 +82,7 @@ Windows 后端仍处于实验阶段。需要原生程序时，先看只读投影
 | [`AgentEnvBackend`](./backend/agentenv) | 仅 `sync` | 不支持 |
 | [`ManagedBackend`](./backend/pool#manager) | 默认 `sync`，可选 `fuse` 或 `webdav`，须与管理器一致 | 支持 |
 | [`SyncBackend`](./backend/sync) | 仅 `sync`，无需执行模块 | 不支持 |
-| [`CustomBackend`](./backend/custom) | 默认 `sync` | 由实现决定 |
+| [自定义后端](./backend/custom) | 默认 `sync` | 由实现决定 |
 
 </div>
 

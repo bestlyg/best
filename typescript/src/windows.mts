@@ -36,7 +36,7 @@ function check(v: unknown, message = "Windows isolation failed"): asserts v {
 }
 const addr = (p: any) => (typeof p === "bigint" ? p : ffi.address(p));
 const view = (p: any, size: number) => Buffer.from(ffi.view(p, size));
-function component(name: string) {
+export function component(name: string) {
   check(
     name.length &&
       name.length <= 255 &&
@@ -439,7 +439,14 @@ export async function mount(
 ) {
   const { port1, port2 } = new MessageChannel();
   const worker = new Worker(new URL("./windows.mjs", import.meta.url), {
-    workerData: { path, mode, acl, limits, port: port2 },
+    workerData: {
+      bestSandboxMount: true,
+      path,
+      mode,
+      acl,
+      limits,
+      port: port2,
+    },
     transferList: [port2],
   });
   port1.on("message", async (msg) => {
@@ -724,7 +731,7 @@ async function winfsp(
     f("unmount", ["str", P])(env, path, ch);
   };
 }
-if (workerData?.port) {
+if (workerData?.bestSandboxMount && workerData.port) {
   const { port, path, mode, acl, limits } = workerData;
   const wait = new Int32Array(new SharedArrayBuffer(4));
   const rpc: Rpc = (frame) => {

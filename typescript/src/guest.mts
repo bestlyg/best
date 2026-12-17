@@ -2,13 +2,17 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import type { CloudVM } from "./backends.mjs";
 
-type Exchange = (
+/** Run a trusted setup command in the guest, writing payload to stdin. */
+export type GuestExchange = (
   command: string,
   payload: string,
   signal: AbortSignal,
 ) => Promise<string>;
-// Arguments are generated locally. Never turn guest output into a command or path.
-export async function prepareGuest(exchange: Exchange, signal: AbortSignal) {
+/** Provision this SDK’s Node module. Only trusted local inputs determine the returned command. */
+export async function prepareGuest(
+  exchange: GuestExchange,
+  signal: AbortSignal,
+) {
   const deadline = AbortSignal.any([signal, AbortSignal.timeout(120000)]);
   deadline.throwIfAborted();
   const [source, data] = await Promise.all([

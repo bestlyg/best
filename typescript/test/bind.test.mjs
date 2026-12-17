@@ -93,10 +93,17 @@ writable = true`,
     () => new b.DockerSandboxBackend(image, { lifecycle: "shared" }),
   );
   const mounts = { "/project": new b.DirectoryVolume(dir, rw) };
-  await assert.rejects(
-    b.Sandbox.create({ backend: new b.MacOSSandboxBackend(), mounts }).spawn(),
-    /bind/,
-  );
+  class DerivedDocker extends b.DockerSandboxBackend {}
+  class DerivedLinux extends b.LinuxSandboxBackend {}
+  for (const backend of [
+    new b.MacOSSandboxBackend(),
+    new DerivedDocker(image),
+    new DerivedLinux(),
+  ]) {
+    const rejected = b.Sandbox.create({ backend, mounts });
+    t.after(() => rejected.close());
+    await assert.rejects(rejected.spawn(), /bind/);
+  }
   const partial = new b.DirectoryVolume(dir, {
     mode: "bind",
     capabilities: new b.VolumeCapabilities({ create: true }),
@@ -193,8 +200,11 @@ test(
   "Docker reuses only clean session containers and discards failed writes",
   { skip: !docker },
   async (t) => {
+    class NamedDocker extends b.DockerSandboxBackend {
+      name = "team-container";
+    }
     const box = b.Sandbox.create({
-      backend: new b.DockerSandboxBackend(image, { lifecycle: "session" }),
+      backend: new NamedDocker(image, { lifecycle: "session" }),
       workspaceMode: "incremental",
     });
     t.after(() => box.close());

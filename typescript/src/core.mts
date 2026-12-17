@@ -284,7 +284,7 @@ export class Sandbox<T extends SandboxServices = SandboxServices> {
     const results = await Promise.allSettled(
       [...this.active.values()].map((s) => s.close()),
     );
-    await this.backend.close?.();
+    await this.backend.close();
     for (const result of results)
       if (result.status === "rejected") throw result.reason;
   }

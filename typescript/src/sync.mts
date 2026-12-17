@@ -1,9 +1,9 @@
-import type {
+import {
   BackendExecution,
-  BackendFileTree,
-  BackendFrame,
+  type BackendFileTree,
+  type BackendFrame,
   SandboxBackend,
-  SessionScope,
+  type SessionScope,
 } from "./contracts.mjs";
 import type { RuntimeKind } from "./runtimes.mjs";
 import { INLINE_LIMIT } from "./snapshot.mjs";
@@ -35,12 +35,12 @@ export type SyncResult = {
 };
 
 /** Bridge a trusted isolated job API using absolute paths and bytes, without a local execution process. */
-export class SyncBackend implements SandboxBackend {
-  readonly name = "sync";
-  readonly volumeMode = "sync";
-  readonly supportsCommands = false;
-  readonly supportsNetwork = false;
-  readonly supportsIncremental = false;
+export class SyncBackend extends SandboxBackend {
+  readonly name: string = "sync";
+  override readonly volumeMode = "sync";
+  override readonly supportsCommands = false;
+  override readonly supportsNetwork = false;
+  override readonly supportsIncremental = false;
 
   constructor(
     private readonly execute: (
@@ -48,6 +48,7 @@ export class SyncBackend implements SandboxBackend {
       signal: AbortSignal,
     ) => Promise<SyncResult>,
   ) {
+    super();
     if (typeof execute !== "function")
       throw TypeError("Expected an async execution callback");
   }
@@ -65,7 +66,7 @@ export class SyncBackend implements SandboxBackend {
       limits.scratchBytes
     )
       throw Error("SyncBackend cannot enforce OS limits");
-    return {
+    return BackendExecution.create({
       run: async (frame, _dispatch, signal) => {
         signal.throwIfAborted();
         const files: Record<string, Uint8Array | null> = Object.create(null);
@@ -136,8 +137,7 @@ export class SyncBackend implements SandboxBackend {
           trees: updates(frame.mounts, request, changes, removed),
         };
       },
-      async close() {},
-    };
+    });
   }
 }
 

@@ -10,7 +10,6 @@ import hashlib
 import json
 import re
 import socket
-import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -181,9 +180,12 @@ async def loopback(app):
 
 
 async def run_python(kind, endpoint, missing):
+    class NamedCube(CubeSandboxBackend):
+        name = "team-cloud"
+
     opts = {"template": "fixture", "api_key": "fixture-control", "volume_mode": "sync"}
     backend = (
-        CubeSandboxBackend(**opts, endpoint=endpoint, sandbox_url=endpoint)
+        NamedCube(**opts, endpoint=endpoint, sandbox_url=endpoint)
         if kind == "cube"
         else E2BSandboxBackend(**opts)
     )

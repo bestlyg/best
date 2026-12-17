@@ -52,6 +52,12 @@ writable = true
 
 @pytest.mark.asyncio
 async def test_bind_rejects_filtered_or_forwarded_views(tmp_path):
+    class DerivedDocker(b.DockerSandboxBackend):
+        pass
+
+    class DerivedLinux(b.LinuxSandboxBackend):
+        pass
+
     volume = b.DirectoryVolume(tmp_path, mode="bind", capabilities=write)
     for options, mounts in [
         ({"permissions": b.SandboxPermissions(deny_read=["/project/secret"])}, {}),
@@ -59,6 +65,8 @@ async def test_bind_rejects_filtered_or_forwarded_views(tmp_path):
         ({"workspace_commit": "manual"}, {}),
         ({"backend": b.MacOSSandboxBackend()}, {}),
         ({"backend": b.CustomBackend(None, name="docker")}, {}),
+        ({"backend": DerivedDocker(IMAGE)}, {}),
+        ({"backend": DerivedLinux()}, {}),
         ({}, {"/other": b.DirectoryVolume(tmp_path)}),
         (
             {},
@@ -180,8 +188,11 @@ async def assert_removed(identifier):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mode", ["sync", "incremental"])
 async def test_docker_session(mode):
+    class NamedDocker(b.DockerSandboxBackend):
+        name = "team-container"
+
     box = b.Sandbox.create(
-        backend=b.DockerSandboxBackend(IMAGE, lifecycle="session"), workspace_mode=mode
+        backend=NamedDocker(IMAGE, lifecycle="session"), workspace_mode=mode
     )
     try:
         async with box.spawn() as a, box.spawn() as other:

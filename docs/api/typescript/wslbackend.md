@@ -11,13 +11,17 @@ pageClass: api-reference api-detail
 
 <!-- api:WSLBackend -->
 
-类 · `import { WSLBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L226)
+类 · `import { WSLBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L318)
 
 ## 成员与类型
 
 | [`WSLBackend`](#wslbackend) · 成员与类型 | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="wslbackend-name" data-path="name" href="#wslbackend-name"><code>name</code></a><br><code class="api-type">"wsl"</code><br><small>只读 · 属性</small> | 区分后端的名称，记录到每个生命周期事件的 backend 字段。 |
+| <a class="api-member" id="wslbackend-supportscommands" data-path="supportsCommands" href="#wslbackend-supportscommands"><code>supportsCommands</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性 · 来自 [SandboxBackend](./sandboxbackend)</small> | 是否可以把脚本中的命令转交宿主回调。为假时注册命令会导致会话创建失败。 |
+| <a class="api-member" id="wslbackend-supportsnetwork" data-path="supportsNetwork" href="#wslbackend-supportsnetwork"><code>supportsNetwork</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性 · 来自 [SandboxBackend](./sandboxbackend)</small> | 是否能强制执行网络策略。默认关闭，声明支持后实现方负责落实域名等限制。 |
+| <a class="api-member" id="wslbackend-supportsincremental" data-path="supportsIncremental" href="#wslbackend-supportsincremental"><code>supportsIncremental</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性 · 来自 [SandboxBackend](./sandboxbackend)</small> | 是否可按块交换工作区差异。声明不支持时，SDK 在创建阶段拒绝 incremental。 |
+| <a class="api-member" id="wslbackend-readonlyfuse" data-path="readOnlyFuse" href="#wslbackend-readonlyfuse"><code>readOnlyFuse</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性 · 来自 [SandboxBackend](./sandboxbackend)</small> | 仅限制 FUSE 挂载。为真时拒绝可写的实时卷，其他模式仍由各自的规则决定。 |
+| <a class="api-member" id="wslbackend-name" data-path="name" href="#wslbackend-name"><code>name</code></a><br><code class="api-type">string</code><br><small>只读 · 属性</small> | 区分后端的名称，记录到每个生命周期事件的 backend 字段。 |
 | <a class="api-member" id="wslbackend-volumemode" data-path="volumeMode" href="#wslbackend-volumemode"><code>volumeMode</code></a><br><code class="api-type">"sync" &#124; "fuse"</code><br><small>只读 · 属性</small> | sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，私有工作区仍会暂存。 |
 | <a class="api-member" id="wslbackend-distribution" data-path="distribution" href="#wslbackend-distribution"><code>distribution</code></a><br><code class="api-type">string</code><br><small>只读 · 属性 · 可选</small> | WSL2 发行版的注册名，省略时使用系统默认发行版。名称作为单独的参数传给 wsl.exe。 |
 
@@ -30,6 +34,12 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="wslbackend-constructor-opts-distribution" data-path="constructor.opts.distribution" href="#wslbackend-constructor-opts-distribution"><code>opts.<wbr>distribution</code></a><br><code class="api-type">string</code><br><small>字段 · 可选</small> | WSL2 发行版的注册名，省略时使用系统默认发行版。名称作为单独的参数传给 wsl.exe。 |
 | <a class="api-member" id="wslbackend-constructor-opts-volumemode" data-path="constructor.opts.volumeMode" href="#wslbackend-constructor-opts-volumemode"><code>opts.<wbr>volumeMode</code></a><br><code class="api-type">"sync" &#124; "fuse"</code><br><small>字段 · 可选</small> | sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，私有工作区仍会暂存。 |
 
+## `close`
+
+| [`WSLBackend`](#wslbackend) · `close` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="wslbackend-close" data-path="close" href="#wslbackend-close"><code>close()</code></a><br><code class="api-type">Promise&lt;void&gt;</code><br><small>方法返回 · 来自 [SandboxBackend](./sandboxbackend)</small> | 释放后端保留的资源，包括云后端的空闲实例。单个会话的句柄由会话单独关闭。 |
+
 ## `open`
 
 | [`WSLBackend`](#wslbackend) · `open` | 作用与约束 |
@@ -41,8 +51,8 @@ pageClass: api-reference api-detail
 
 ```ts
 /** Run the SDK execution module inside WSL2 via wsl.exe and wslpath. */
-export declare class WSLBackend implements SandboxBackend {
-  readonly name = "wsl";
+export declare class WSLBackend extends SandboxBackend {
+  readonly name: string;
   readonly volumeMode: "sync" | "fuse";
   readonly distribution?: string;
   constructor(opts?: {

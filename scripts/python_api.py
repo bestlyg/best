@@ -75,7 +75,10 @@ def members(node):
                 rows[name]["async"] = not any(
                     ast.unparse(d) == "asynccontextmanager" for d in fn.decorator_list
                 )
-            if any(ast.unparse(d) == "classmethod" for d in fn.decorator_list):
+            if any(
+                ast.unparse(d) in ("classmethod", "staticmethod")
+                for d in fn.decorator_list
+            ):
                 rows[name]["static"] = True
         args = fn.args
         positional = args.posonlyargs + args.args
@@ -201,7 +204,7 @@ def main():
                 if isinstance(node, (ast.ClassDef, *FUNCTION))
                 else assigned_name(node)
             )
-            if not name or (name.startswith("_") and name != "_Local"):
+            if not name or name.startswith("_"):
                 continue
             # Generic aliases report their origin's __module__, not the declaring module.
             exported = name in roots and getattr(owner, name, None) is roots[name]
@@ -215,8 +218,6 @@ def main():
                             f"({parent})", "(Volume)", 1
                         )
                         parent = "Volume"
-                    if parent == "_Local":
-                        parent = "backends._Local"
                     if parent in symbols or parent in roots:
                         symbols[key]["parent"] = parent
     missing = set(best_sandbox.__all__) - symbols.keys()

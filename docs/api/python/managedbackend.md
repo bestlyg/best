@@ -38,7 +38,7 @@ pageClass: api-reference api-detail
 
 | [`ManagedBackend`](#managedbackend) · `close` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="managedbackend-close" data-path="close" href="#managedbackend-close"><code>close()</code></a><br><code class="api-type">None</code><br><small>async · 方法返回 · 调用约定 · 来自 [SandboxBackend](./sandboxbackend)</small> | 释放后端保留的资源，包括云后端的空闲实例。单个会话的句柄由会话单独关闭。 |
+| <a class="api-member" id="managedbackend-close" data-path="close" href="#managedbackend-close"><code>close()</code></a><br><code class="api-type">None</code><br><small>async · 方法返回 · 来自 [SandboxBackend](./sandboxbackend)</small> | 释放后端保留的资源，包括云后端的空闲实例。单个会话的句柄由会话单独关闭。 |
 
 ## `status`
 
@@ -50,8 +50,8 @@ pageClass: api-reference api-detail
 
 | [`ManagedBackend`](#managedbackend) · `open` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="managedbackend-open" data-path="open" href="#managedbackend-open"><code>open()</code></a><br><code class="api-type">执行句柄</code><br><small>async · 方法返回 · 调用约定</small> | 为会话申请租约。收到中断后，该句柄不能再次提交脚本。 |
-| <a class="api-member" id="managedbackend-open-scope" data-path="open.scope" href="#managedbackend-open-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope">SessionScope</a></code><br><small>参数 · 必填 · 调用约定</small> | 该句柄绑定的身份、会话与执行编号、权限和默认环境。 |
+| <a class="api-member" id="managedbackend-open" data-path="open" href="#managedbackend-open"><code>open()</code></a><br><code class="api-type"><a href="./backendexecution">BackendExecution</a></code><br><small>async · 方法返回</small> | 为会话申请租约。收到中断后，该句柄不能再次提交脚本。 |
+| <a class="api-member" id="managedbackend-open-scope" data-path="open.scope" href="#managedbackend-open-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope">SessionScope</a></code><br><small>参数 · 必填</small> | 该句柄绑定的身份、会话与执行编号、权限和默认环境。 |
 
 ## 定义与源码注释
 
@@ -66,7 +66,7 @@ class ManagedBackend(SandboxBackend):
         """Read provider IDs, active lease counts and retirement state without opening a lease."""
         ...
 
-    async def open(self, scope): ...
+    async def open(self, scope: SessionScope) -> BackendExecution: ...
 ```
 
 <!-- /api -->

@@ -190,8 +190,6 @@ function resolveMembers(entries, py) {
             forward(lang, "run", symbol, ["kind"]);
         forward("write_file", "upload", symbol, ["data"]);
       }
-      if (symbol === "LinuxSandboxBackend")
-        forward("__init__", "__init__", "backends._Local");
       if (symbol === "CubeSandboxBackend")
         forward("__init__", "__init__", "E2BSandboxBackend");
       if (symbol === "SandboxConfig") {

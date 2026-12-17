@@ -440,12 +440,12 @@ async def test_explicit_runtime_dependency(tmp_path):
 
 
 async def test_worker_error_collects_split_diagnostics():
-    from best_sandbox.backends import _process
+    from best_sandbox import execute_process
 
     script = (
         "import os, time; os.write(2, b'Error: '); time.sleep(0.05); "
         "os.write(2, b'worker unavailable' + b'!' * 20000); raise SystemExit(1)"
     )
     with pytest.raises(RuntimeError, match="Error: worker unavailable") as exc:
-        await _process([sys.executable, "-c", script], {}, None)
+        await execute_process([sys.executable, "-c", script], {}, None)
     assert len(str(exc.value)) <= len("Runtime failed: ") + 300

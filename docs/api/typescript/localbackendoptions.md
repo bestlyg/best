@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:LocalBackendOptions -->
 
-类型 · `import type { LocalBackendOptions } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L150)
+类型 · `import type { LocalBackendOptions } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L212)
 
 ## 成员与类型
 

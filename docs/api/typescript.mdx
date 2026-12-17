@@ -107,6 +107,13 @@ import ApiLookup from "../../theme/ApiLookup"
 将构造出的对象传给 `Sandbox.create({ backend })`。涉及云端实例时请核对服务配额和计费。
 
 - [SandboxBackend](./typescript/sandboxbackend) 实现会话后端
+- [LocalBackend](./typescript/local-backend-class) 复用无状态后端的会话管理
+- [ExecutionPipe](./typescript/executionpipe) 通过子进程交换请求和回调
+- [executeProcess](./typescript/executeprocess) 向受信任进程发送一次请求
+- [prepareGuest](./typescript/prepareguest) 检查并部署远端执行模块
+- [stageFiles](./typescript/stagefiles) 把同步卷写入空目录
+- [collectFiles](./typescript/collectfiles) 收集同步卷的完整文件树
+- [GuestExchange](./typescript/guestexchange) 定义来宾安装通道
 - [localBackend](./typescript/localbackend) 按当前平台选择本机后端
 - [LocalBackendOptions](./typescript/localbackendoptions) 设置本机卷模式与解释器
 - [MacOSSandboxBackend](./typescript/macossandboxbackend) 用 Seatbelt 隔离进程
@@ -134,7 +141,6 @@ import ApiLookup from "../../theme/ApiLookup"
 - [SharedSandboxOptions](./typescript/sharedsandboxoptions) 沙箱与会话共用的选项
 - [SandboxRunOptions](./typescript/sandboxrunoptions) 单次脚本执行参数
 - [TomlTable](./typescript/tomltable) TOML 配置表
-- [BaseLocalBackend](./typescript/baselocalbackend) 本机后端的共享实现
 - [CubeBackendOptions](./typescript/cubebackendoptions) Cube 的连接选项
 
 ## 安装与用法

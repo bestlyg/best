@@ -1032,6 +1032,10 @@ const image = [
   "str",
   "预先加载到本机的容器镜像引用。请确保镜像包含所需的执行环境。",
 ];
+const backendVolumeMode = [
+  'Literal["sync", "fuse", "webdav", "projfs"]',
+  "卷进入脚本的方式。sync 暂存文件，fuse 实时转发操作。webdav 和 projfs 分别在 macOS 和 Windows 按需读取只读服务卷。",
+];
 const backendSpec = {
   supportsIncremental: [
     "bool",
@@ -1052,7 +1056,7 @@ const backendSpec = {
     "是否能强制执行网络策略。默认关闭，声明支持后实现方负责落实域名等限制。",
   ],
   open: [
-    "执行句柄",
+    "BackendExecution",
     "为指定会话创建一个执行句柄。Python 句柄提供 instance_id、异步 run(frame, dispatch) 和 close()。",
   ],
   "open.scope": [
@@ -1065,13 +1069,66 @@ const backendSpec = {
     "释放后端保留的资源，包括云后端的空闲实例。单个会话的句柄由会话单独关闭。",
   ],
 };
+const runFrame = {
+  frame: "本次调用的协议帧，含脚本、挂载、限制及本次显式环境变量。",
+  dispatch: "把命令、工作区或实时卷回调交还给当前会话，等待授权后的结果。",
+  signal: "收到取消信号后应终止当前调用并等待清理完成。",
+};
+const execution = {
+  instanceId: ["str | None", snapshot.instanceId],
+  run: ["dict", "运行一次脚本，返回完整的执行结果。取消时等待底层工作停止。"],
+  ...group("run", runFrame),
+  close: "释放此会话独占的资源。没有保留资源的实现可以沿用默认空操作。",
+  create: "用异步函数创建会话句柄。重复关闭只触发一次释放，关闭后不可再运行。",
+  "create.run": "每次运行接收执行帧和宿主回调，返回完整结果。",
+  "create.instanceId": snapshot.instanceId,
+  "create.close": "异步释放此会话的资源。无须回收时可省略。",
+  "create.options": "会话实例标识、运行函数和可选的清理函数。",
+  "create.options.instanceId": snapshot.instanceId,
+  "create.options.run": "接收执行帧、回调和取消信号的异步执行函数。",
+  "create.options.close": "异步释放此会话资源的函数。",
+};
 const local = {
   ...backendSpec,
-  ...ctor(
-    "BaseLocalBackend",
-    { volumeMode: macVolumeMode },
-    "初始化本地执行后端的卷模式。",
-  ),
+  platform:
+    "可选的宿主系统名，通过 sys.platform 或 process.platform 对照。省略时不限制宿主。与事件中的后端名称独立。",
+  run: "无状态后端的单次执行入口。会话句柄已由父类创建，子类只需完成本次调用。",
+  "run.scope": backendSpec["open.scope"],
+  ...group("run", runFrame),
+};
+const pipeArgs = {
+  argv: "由宿主选定的受信程序及独立参数。程序必须实现逐行 JSON 协议，脚本通过标准输入传递。",
+  persistent: "是否允许在本会话内连续复用同一进程。默认每次调用新建进程。",
+  stopOnEof:
+    "关闭时先结束标准输入，让支持 EOF 的传输自行退出。超时仍会强制结束。",
+};
+const executeProcessNotes = {
+  ...runFrame,
+  ...pipeArgs,
+  T: "在通用请求字段上可加入受信任的后端专用参数。",
+  options: "单次进程的停止方式。",
+  "options.stopOnEof": pipeArgs.stopOnEof,
+  return: "协议终态中的执行结果。协议错误和异常退出会抛出错误，不会重放。",
+};
+const prepareGuestNotes = {
+  exchange:
+    "在同一受信 Linux 账户下执行准备命令，将载荷写入标准输入并返回标准输出。不记录载荷。",
+  signal: "由调用方提供的取消信号，SDK 另设准备时限。",
+  return: "本地根据模块摘要构造的来宾启动命令，在同一账户下执行。",
+};
+const syncTree = {
+  root: "应用控制的独立目录。暂存时必须为空，收集前停止所有写入。应用负责最终清理。",
+  files: "单个同步卷的完整相对路径表，文件内容为 Base64，目录为 None 或 null。",
+  limits:
+    "文件数、单文件与总字节预算。每次同步最多 32 MiB，默认最多 4096 个条目。",
+};
+const stageNotes = {
+  ...syncTree,
+  return: "全部写入完成。校验失败时抛出异常，调用方应清理目录。",
+};
+const collectNotes = {
+  ...syncTree,
+  return: "返回同步卷的完整相对路径表，可用于结果的 trees 字段。",
 };
 const runtimePaths = [
   "Sequence[str]",
@@ -1265,7 +1322,8 @@ Object.assign(common, {
       data: "write 或 put 操作要写入的 Base64 字节内容。",
       file: "命令输入文件的 Base64 内容，解码后最多 2 MiB，必须是 UTF-8 文本。",
       details: "列目录时是否尝试补齐文件元数据。",
-      stage: "增量工作区的阶段通知。execute 开始计算脚本时间，collect 开始计算回收时间。",
+      stage:
+        "增量工作区的阶段通知。execute 开始计算脚本时间，collect 开始计算回收时间。",
     }),
     frame:
       "来自执行模块的回调请求。按 op 选择字段，增量工作区启用后才支持 workspace 和 phase。",
@@ -1273,23 +1331,49 @@ Object.assign(common, {
       "异步返回命令结果、文件数据、卷操作结果或阶段确认。未知操作、未授权命令或不可用的卷会使调用失败。",
   },
   BackendExecution: {
-    instanceId: snapshot.instanceId,
-    run: "执行一次脚本。必须在相关进程和回调完成清理后才结束，成功时返回 BackendReply。",
-    "run.frame": "本次语言、代码、资源预算和文件快照。",
-    "run.dispatch": "把需要宿主处理的命令和在线卷请求送回当前会话。",
-    "run.signal": "超时或用户取消时触发。实现方应停止本次工作并回收子进程。",
-    close: "释放此会话独占的句柄。云后端可能按配置把健康实例转为空闲状态。",
+    ...execution,
+    ...ctor(
+      "BackendExecution",
+      { instanceId: snapshot.instanceId },
+      "在句柄子类中设置可选的实例标识。",
+    ),
   },
+  ExecutionPipe: {
+    ...execution,
+    ...ctor(
+      "ExecutionPipe",
+      {
+        ...pipeArgs,
+        options: "是否保留进程以及如何通知进程退出。",
+        "options.persistent": pipeArgs.persistent,
+        "options.stopOnEof": pipeArgs.stopOnEof,
+      },
+      "指定可信的协议程序。首次运行时启动，关闭后释放子进程。",
+    ),
+    "run.T": executeProcessNotes.T,
+    run: "发送一个请求并处理回调，等待完整结果。同一管道拒绝并发调用。",
+    close: "停止进程并等待退出。持久进程异常退出时报告回收失败。",
+  },
+  executeProcess: executeProcessNotes,
+  execute_process: executeProcessNotes,
+  prepareGuest: prepareGuestNotes,
+  prepare_guest: prepareGuestNotes,
+  GuestExchange: {
+    command: "SDK 构造的来宾准备命令，经受信传输交给 Linux shell。",
+    payload: "写入命令标准输入的 ASCII 内容，探测命令传空字符串。",
+    signal: "取消或准备超时时通知传输层停止来宾命令。",
+    return: "命令返回的短状态文本。启动与传输错误应抛出异常。",
+  },
+  stageFiles: stageNotes,
+  stage_files: stageNotes,
+  collectFiles: collectNotes,
+  collect_files: collectNotes,
   SandboxBackend: {
     ...backendSpec,
-    volumeMode: [
-      'Literal["sync", "fuse", "webdav", "projfs"]',
-      "卷进入脚本的方式。sync 暂存文件，fuse 实时转发操作。webdav 和 projfs 分别在 macOS 和 Windows 按需读取只读服务卷。",
-    ],
+    volumeMode: backendVolumeMode,
   },
   LocalBackendOptions: localOpt,
-  BaseLocalBackend: { ...local, volumeMode: macVolumeMode },
-  "backends._Local": { ...local, volumeMode: macVolumeMode },
+  LocalBackend: { ...local, volumeMode: backendVolumeMode },
   localBackend: localFactory,
   local_backend: localFactory,
   "backends.backend_from_config": {
@@ -1682,7 +1766,7 @@ const tsNotes = {
       "按受信配置异步创建对应后端。云后端从 api_key_file 指定的文件读取凭证。",
   },
   SandboxBackend: {
-    open: "打开当前会话的执行句柄。实际运行、取消和回收遵循 BackendExecution 接口。",
+    open: "打开当前会话的执行句柄。返回 BackendExecution 句柄，按会话处理执行、取消和回收。",
   },
   Sandbox: {
     spawn:
@@ -1698,7 +1782,7 @@ const tsNotes = {
   },
   ...Object.fromEntries(
     [
-      "BaseLocalBackend",
+      "LocalBackend",
       "WSLBackend",
       "ProjFSBackend",
       "WinFspBackend",

@@ -9,6 +9,8 @@
 | 主题 | Python | TypeScript | 预期结果 |
 |---|---|---|---|
 | 第一份报告 | [quickstart-py](./quickstart-py/) | [quickstart-ts](./quickstart-ts/) | `report-1`、`10` |
+| 继承后端与会话句柄 | [backend-py](./backend-py/) | [backend-ts](./backend-ts/) | `report,42` |
+| 同步作业接口 | [bridge-py](./bridge-py/) | [bridge-ts](./bridge-ts/) | `orders,42` |
 | 组合卷与私有改写 | [volumes-py](./volumes-py/) | [volumes-ts](./volumes-ts/) | `21`、`42` |
 | 命令参数与结果校验 | [typed-command-py](./typed-command-py/) | [typed-command-ts](./typed-command-ts/) | `42`、`2` |
 | 环境变量和命令回调 | [environment-py](./environment-py/) | [environment-ts](./environment-ts/) | `once`、`42`、`once`、`session` |

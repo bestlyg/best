@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:MicroVMBackend -->
 
-类 · `from best_sandbox import MicroVMBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L367)
+类 · `from best_sandbox import MicroVMBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L535)
 
 ## 成员与类型
 
@@ -40,14 +40,14 @@ pageClass: api-reference api-detail
 
 | [`MicroVMBackend`](#microvmbackend) · `close` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="microvmbackend-close" data-path="close" href="#microvmbackend-close"><code>close()</code></a><br><code class="api-type">None</code><br><small>async · 方法返回 · 调用约定 · 来自 [SandboxBackend](./sandboxbackend)</small> | 释放后端保留的资源，包括云后端的空闲实例。单个会话的句柄由会话单独关闭。 |
+| <a class="api-member" id="microvmbackend-close" data-path="close" href="#microvmbackend-close"><code>close()</code></a><br><code class="api-type">None</code><br><small>async · 方法返回 · 来自 [SandboxBackend](./sandboxbackend)</small> | 释放后端保留的资源，包括云后端的空闲实例。单个会话的句柄由会话单独关闭。 |
 
 ## `open`
 
 | [`MicroVMBackend`](#microvmbackend) · `open` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="microvmbackend-open" data-path="open" href="#microvmbackend-open"><code>open()</code></a><br><code class="api-type">执行句柄</code><br><small>async · 方法返回 · 调用约定</small> | 为指定会话创建一个执行句柄。Python 句柄提供 instance_id、异步 run(frame, dispatch) 和 close()。 |
-| <a class="api-member" id="microvmbackend-open-scope" data-path="open.scope" href="#microvmbackend-open-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope">SessionScope</a></code><br><small>参数 · 必填 · 调用约定</small> | 该句柄绑定的身份、会话与执行编号、权限和默认环境。 |
+| <a class="api-member" id="microvmbackend-open" data-path="open" href="#microvmbackend-open"><code>open()</code></a><br><code class="api-type"><a href="./backendexecution">BackendExecution</a></code><br><small>async · 方法返回</small> | 为指定会话创建一个执行句柄。Python 句柄提供 instance_id、异步 run(frame, dispatch) 和 close()。 |
+| <a class="api-member" id="microvmbackend-open-scope" data-path="open.scope" href="#microvmbackend-open-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope">SessionScope</a></code><br><small>参数 · 必填</small> | 该句柄绑定的身份、会话与执行编号、权限和默认环境。 |
 
 ## 定义与源码注释
 
@@ -60,7 +60,7 @@ class MicroVMBackend(SandboxBackend):
         self, host, *, identity_file=None, port=None, ssh="ssh", volume_mode="sync"
     ): ...
 
-    async def open(self, scope): ...
+    async def open(self, scope: SessionScope) -> BackendExecution: ...
 ```
 
 <!-- /api -->

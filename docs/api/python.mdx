@@ -84,9 +84,16 @@ import ApiLookup from "../../theme/ApiLookup"
 
 ### 执行后端
 
-[选择后端](../backends)后，将实例传给 `Sandbox.create(backend=backend)`。macOS、Linux 和 Docker 共享的初始化与打开方法见 [_Local](./python/backends-local)。
+[选择后端](../backends)后，将实例传给 `Sandbox.create(backend=backend)`。自定义实现可继承 [SandboxBackend](./python/sandboxbackend) 或 [LocalBackend](./python/localbackend)。
 
 - [SandboxBackend](./python/sandboxbackend) 实现会话后端
+- [BackendExecution](./python/backendexecution) 为每次会话提供执行句柄
+- [LocalBackend](./python/localbackend) 复用无状态后端的会话管理
+- [ExecutionPipe](./python/executionpipe) 通过子进程交换请求和回调
+- [execute_process](./python/execute-process) 向受信任进程发送一次请求
+- [prepare_guest](./python/prepare-guest) 检查并部署远端执行模块
+- [stage_files](./python/stage-files) 把同步卷写入空目录
+- [collect_files](./python/collect-files) 收集同步卷的完整文件树
 - [local_backend](./python/local-backend) 按当前平台选择本机后端
 - [MacOSSandboxBackend](./python/macossandboxbackend) 用 Seatbelt 隔离进程
 - [LinuxSandboxBackend](./python/linuxsandboxbackend) 用 Bubblewrap 隔离进程
@@ -115,10 +122,6 @@ import ApiLookup from "../../theme/ApiLookup"
 - [config](./python/config) 配置加载与权限策略
 - [volumes](./python/volumes) 文件卷、路径与摘要
 - [backends](./python/backends) 后端实现与选择
-
-### 签名依赖
-
-- [backends._Local](./python/backends-local) 本机后端的共享实现
 
 ## 安装与用法
 

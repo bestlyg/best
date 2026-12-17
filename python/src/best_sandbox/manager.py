@@ -12,7 +12,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .backends import E2BSandboxBackend, SandboxBackend, _Execution
+from .backends import BackendExecution, E2BSandboxBackend, SandboxBackend
 from .config import SandboxPermissions
 from .core import SandboxIdentity, SessionScope, _purge_cache
 from .plugins import InstancePoolEvent, SandboxPlugin, _dispatch, _prepare_plugins
@@ -71,7 +71,7 @@ class ManagedBackend(SandboxBackend):
             writer.close()
             await writer.wait_closed()
 
-    async def open(self, scope):
+    async def open(self, scope: SessionScope) -> BackendExecution:
         reader, writer = await asyncio.open_unix_connection(self._socket)
         lock = asyncio.Lock()
 
@@ -139,13 +139,15 @@ class ManagedBackend(SandboxBackend):
                 with contextlib.suppress(OSError):
                     await writer.wait_closed()
 
-        return _Execution(hello["instanceId"], run, close)
+        return BackendExecution.create(
+            run, instance_id=hello["instanceId"], close=close
+        )
 
 
 @dataclass(eq=False)
 class _Instance:
     identity: SandboxIdentity
-    handle: _Execution
+    handle: BackendExecution
     clients: set = field(default_factory=set)
     idle: float = 0
     retired: bool = False

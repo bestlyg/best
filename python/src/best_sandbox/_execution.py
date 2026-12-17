@@ -6,7 +6,6 @@ import hashlib
 import http.server
 import json
 import os
-from pathlib import Path
 import platform
 import re
 import secrets
@@ -22,13 +21,17 @@ import tempfile
 import threading
 import time
 import urllib.parse
-from xml.sax.saxutils import escape
 from email.utils import formatdate
+from pathlib import Path
+from xml.sax.saxutils import escape
 
 WINDOWS = sys.platform == "win32"
 if WINDOWS:
-    sys.path.append(str(Path(__file__).resolve().parent))
-    import _windows as win
+    if __package__:
+        from . import _windows as win
+    else:
+        sys.path.append(str(Path(__file__).resolve().parent))
+        import _windows as win
 BLOCK = 1 << 20
 exchange = threading.RLock()
 stopped = threading.Event()
@@ -58,6 +61,7 @@ def callback(op, **args):
 def relative(path):
     check(
         isinstance(path, str)
+        and "\0" not in path
         and not any(s in ("", ".", "..") or "\\" in s for s in path.split("/"))
     )
     return path
@@ -119,13 +123,34 @@ def prune(cache, files):
             p.unlink()
 
 
-def stage(path, files, cache, limits):
+def stage(path, files, cache, limits, *, enforce_input_limits=False):
+    if WINDOWS:
+        win.safe(path)
+    check(
+        stat.S_ISDIR(path.lstat().st_mode) and not any(path.iterdir()),
+        "Expected an empty staging directory",
+    )
     remaining = limits.get("workspaceBytes", 256 * BLOCK) if cache else 32 * BLOCK
+    if enforce_input_limits:
+        remaining = min(remaining, limits.get("workspaceBytes", remaining))
+        # Count implicit parents too. A single entry can create many directories.
+        seen = set()
+        for rel in files:
+            prefix = ""
+            for part in relative(rel).split("/"):
+                prefix += "/" + part
+                seen.add(prefix)
+                check(
+                    len(seen) <= limits.get("files", 4096), "File count limit exceeded"
+                )
     check(len(files) <= limits.get("files", 4096), "File count limit exceeded")
     if cache:
         prune(cache, files)
     for rel, value in files.items():
         target = path / relative(rel)
+        if WINDOWS:
+            for name in rel.split("/"):
+                win.component(name)
         target.parent.mkdir(parents=True, exist_ok=True)
         if value is None:
             target.mkdir(exist_ok=True)
@@ -165,10 +190,22 @@ def stage(path, files, cache, limits):
                     blob.unlink()
                     raise ValueError("Invalid workspace digest")
         else:
+            max_file = (
+                min(remaining, limits.get("fileBytes", remaining))
+                if enforce_input_limits
+                else remaining
+            )
+            check(
+                isinstance(value, str) and len(value) <= 4 * ((max_file + 2) // 3),
+                "Staged file limit exceeded",
+            )
             data = base64.b64decode(value, validate=True)
+            if enforce_input_limits:
+                check(base64.b64encode(data).decode() == value, "Invalid Base64 file")
             size = len(data)
-            check(size <= remaining, "Staged file limit exceeded")
-            target.write_bytes(data)
+            check(size <= max_file, "Staged file limit exceeded")
+            with target.open("xb") as out:
+                out.write(data)
         remaining -= size
 
 
