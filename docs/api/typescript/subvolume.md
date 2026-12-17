@@ -1,0 +1,118 @@
+---
+title: SubVolume · TypeScript API
+pageClass: api-reference api-detail
+---
+
+# SubVolume {#subvolume}
+
+[TypeScript API](../typescript) · [卷与文件](../typescript#卷与文件) · [Python 的 `SubVolume`](../python/subvolume)
+
+[子目录卷](../../volumes/sub)将来源卷中的一个目录作为只读根。该目录下后续新增的文件也可见，需授权整棵子树。
+
+<!-- api:SubVolume -->
+
+类 · `import { SubVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/views.mts#L164)
+
+**方法索引**　[`constructor`](#subvolume-constructor) · [`listDir`](#subvolume-listdir) · [`read`](#subvolume-read) · [`stat`](#subvolume-stat) · [`readRange`](#subvolume-readrange) · [`commit`](#subvolume-commit) · [`unlink`](#subvolume-unlink) · [`rename`](#subvolume-rename) · [`mkdir`](#subvolume-mkdir) · [`rmdir`](#subvolume-rmdir) · [`iterDir`](#subvolume-iterdir)
+
+## 成员与类型
+
+| [`SubVolume`](#subvolume) · 成员与类型 | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="subvolume-capabilities" data-path="capabilities" href="#subvolume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>属性 · 来自 [Volume](./volume)</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
+
+## `constructor`
+
+| [`SubVolume`](#subvolume) · `constructor` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="subvolume-constructor" data-path="constructor" href="#subvolume-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./subvolume">SubVolume</a></code><br><small>构造</small> | 将来源卷中的一个目录作为只读根。该目录下后续新增的文件也可见，需授权整棵子树。 |
+| <a class="api-member" id="subvolume-constructor-volume" data-path="constructor.volume" href="#subvolume-constructor-volume"><code>volume</code></a><br><code class="api-type"><a href="./volume">Volume</a></code><br><small>参数 · 必填</small> | 可读且可列举的来源卷，不能嵌套 bind。 |
+| <a class="api-member" id="subvolume-constructor-prefix" data-path="constructor.prefix" href="#subvolume-constructor-prefix"><code>prefix</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 来源卷下非空目录的相对路径，例如 reports/2026。 |
+
+## `listDir`
+
+| [`SubVolume`](#subvolume) · `listDir` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="subvolume-listdir" data-path="listDir" href="#subvolume-listdir"><code>listDir()</code></a><br><code class="api-type">Promise&lt;<a href="./volumeentry">VolumeEntry</a>&#91;&#93;&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 返回直接子项，目录用 type 标识，名称不含父路径和斜线。 |
+| <a class="api-member" id="subvolume-listdir-path" data-path="listDir.path" href="#subvolume-listdir-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内目录，空字符串表示卷根目录。 |
+
+## `read`
+
+| [`SubVolume`](#subvolume) · `read` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="subvolume-read" data-path="read" href="#subvolume-read"><code>read()</code></a><br><code class="api-type">Promise&lt;Uint8Array&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 读取文件的完整字节内容。实现应在读取时限制大小。 |
+| <a class="api-member" id="subvolume-read-path" data-path="read.path" href="#subvolume-read-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+| <a class="api-member" id="subvolume-read-options" data-path="read.options" href="#subvolume-read-options"><code>options</code></a><br><code class="api-type"><a href="./volumereadoptions">VolumeReadOptions</a></code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 传入 maxBytes 控制可读的字节上限。 |
+
+## `stat`
+
+| [`SubVolume`](#subvolume) · `stat` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="subvolume-stat" data-path="stat" href="#subvolume-stat"><code>stat()</code></a><br><code class="api-type">Promise&lt;<a href="./volumefilestat">VolumeFileStat</a>&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 查询文件大小和内容版本。默认实现读取文件并对字节计算 SHA-256。 |
+| <a class="api-member" id="subvolume-stat-path" data-path="stat.path" href="#subvolume-stat-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+
+## `readRange`
+
+| [`SubVolume`](#subvolume) · `readRange` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="subvolume-readrange" data-path="readRange" href="#subvolume-readrange"><code>readRange()</code></a><br><code class="api-type">Promise&lt;Uint8Array&lt;ArrayBuffer&gt;&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 读取指定字节区间。默认实现先读取完整文件再切片，大文件服务可覆写。 |
+| <a class="api-member" id="subvolume-readrange-path" data-path="readRange.path" href="#subvolume-readrange-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+| <a class="api-member" id="subvolume-readrange-offset" data-path="readRange.offset" href="#subvolume-readrange-offset"><code>offset</code></a><br><code class="api-type">number</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 从 0 开始的字节偏移，按字节定位。 |
+| <a class="api-member" id="subvolume-readrange-length" data-path="readRange.length" href="#subvolume-readrange-length"><code>length</code></a><br><code class="api-type">number</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 最多返回的字节数，接近文件末尾时结果可能更短。 |
+
+## `commit`
+
+| [`SubVolume`](#subvolume) · `commit` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="subvolume-commit" data-path="commit" href="#subvolume-commit"><code>commit()</code></a><br><code class="api-type">Promise&lt;string&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 校验版本后写入文件并返回新版本。基类和只读卷拒绝写入。 |
+| <a class="api-member" id="subvolume-commit-path" data-path="commit.path" href="#subvolume-commit-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+| <a class="api-member" id="subvolume-commit-content" data-path="commit.content" href="#subvolume-commit-content"><code>content</code></a><br><code class="api-type">Uint8Array</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 文件的完整新内容。这次写入会替换旧内容。 |
+| <a class="api-member" id="subvolume-commit-opts" data-path="commit.opts" href="#subvolume-commit-opts"><code>opts</code></a><br><code class="api-type"><a href="./volumecommitoptions">VolumeCommitOptions</a></code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 必须显式给出 version，区分创建和覆盖。 |
+
+## `unlink`
+
+| [`SubVolume`](#subvolume) · `unlink` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="subvolume-unlink" data-path="unlink" href="#subvolume-unlink"><code>unlink()</code></a><br><code class="api-type">Promise&lt;void&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 删除单个文件。只读卷拒绝该操作。 |
+| <a class="api-member" id="subvolume-unlink-path" data-path="unlink.path" href="#subvolume-unlink-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+
+## `rename`
+
+| [`SubVolume`](#subvolume) · `rename` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="subvolume-rename" data-path="rename" href="#subvolume-rename"><code>rename()</code></a><br><code class="api-type">Promise&lt;void&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 在卷内把源条目移动到未占用的目标路径。内存卷的实现只处理文件。 |
+| <a class="api-member" id="subvolume-rename-source" data-path="rename.source" href="#subvolume-rename-source"><code>source</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 已有条目的卷内相对路径。 |
+| <a class="api-member" id="subvolume-rename-target" data-path="rename.target" href="#subvolume-rename-target"><code>target</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 目标的卷内相对路径，不能与已有条目冲突。 |
+
+## `mkdir`
+
+| [`SubVolume`](#subvolume) · `mkdir` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="subvolume-mkdir" data-path="mkdir" href="#subvolume-mkdir"><code>mkdir()</code></a><br><code class="api-type">Promise&lt;void&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 新建子目录，内置可写卷要求父目录已经存在。 |
+| <a class="api-member" id="subvolume-mkdir-path" data-path="mkdir.path" href="#subvolume-mkdir-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+
+## `rmdir`
+
+| [`SubVolume`](#subvolume) · `rmdir` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="subvolume-rmdir" data-path="rmdir" href="#subvolume-rmdir"><code>rmdir()</code></a><br><code class="api-type">Promise&lt;void&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 移除空目录，有剩余条目时失败。 |
+| <a class="api-member" id="subvolume-rmdir-path" data-path="rmdir.path" href="#subvolume-rmdir-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+
+## `iterDir`
+
+| [`SubVolume`](#subvolume) · `iterDir` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="subvolume-iterdir" data-path="iterDir" href="#subvolume-iterdir"><code>iterDir()</code></a><br><code class="api-type">AsyncIterable&lt;<a href="./volumeentry">VolumeEntry</a>&gt;</code><br><small>方法返回</small> | 按顺序产出直接子项。默认遍历完整列表，支持分页的数据源可覆盖此方法逐页获取。 |
+| <a class="api-member" id="subvolume-iterdir-path" data-path="iterDir.path" href="#subvolume-iterdir-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内目录，空字符串表示卷根目录。 |
+
+## 定义与源码注释
+
+```ts
+/** Expose a single relative directory of a source as a read-only root. */
+export declare class SubVolume extends Volume {
+  constructor(volume: Volume, prefix: string);
+  iterDir(path: string): AsyncIterable<VolumeEntry>;
+}
+```
+
+<!-- /api -->

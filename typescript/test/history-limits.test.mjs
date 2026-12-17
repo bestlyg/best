@@ -27,6 +27,17 @@ test("history deduplicates blocks, compares versions and restores a file", async
     changed: ["b"],
     removed: ["sub/a"],
   });
+  const view = await history.open(first);
+  assert.equal(Buffer.from(await view.read("b")).toString(), "before");
+  assert.deepEqual(
+    (await view.listDir("sub")).map((x) => x.name),
+    ["a"],
+  );
+  assert.equal(
+    Buffer.from(await view.readRange("sub/a", (1 << 20) - 2, 4)).toString(),
+    "xxxx",
+  );
+  await assert.rejects(view.unlink("b"));
   await history.restore(s, first, { path: "sub/a" });
   assert.equal(await s.vfs.readFile("/workspace/b"), "after");
   const lengths = [];
@@ -61,4 +72,30 @@ test("configured resource ceilings cannot be raised by scripts", async (t) => {
   assert.deepEqual(await s.vfs.listDir("/workspace"), []);
   assert.throws(() => b.Sandbox.create({ limits: { files: -2 } }));
   assert.throws(() => new b.SandboxConfig({ limits: { cpuSeconds: 1 } }));
+});
+
+test("history ranges check only the requested blocks", async (t) => {
+  const store = new b.MemoryVolume(
+    {},
+    { capabilities: b.VolumeCapabilities.readWrite() },
+  );
+  const history = new b.WorkspaceHistory(store);
+  const box = b.Sandbox.create(),
+    s = await box.spawn();
+  t.after(async () => {
+    await s.close();
+    await box.close();
+  });
+  await s.vfs.upload(
+    "/workspace/x",
+    Buffer.concat([Buffer.alloc(1 << 20, 97), Buffer.from("last")]),
+  );
+  const view = await history.open(await history.capture(s));
+  await store.unlink(await b.sha256Digest(Buffer.from("last")));
+  assert.equal(Buffer.from(await view.readRange("x", 0, 2)).toString(), "aa");
+  await assert.rejects(
+    view.readRange("x", 1 << 20, 1),
+    b.VolumeFileNotFoundError,
+  );
+  await assert.rejects(view.read("x"), b.VolumeFileNotFoundError);
 });

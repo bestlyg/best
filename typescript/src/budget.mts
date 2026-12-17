@@ -7,6 +7,7 @@ type RecordEntry = {
   cost: number;
   value: unknown;
   expires?: number;
+  dispose?: () => void;
 };
 
 // One host LRU. The owner is part of the key, never a way to share user data.
@@ -105,18 +106,26 @@ export class Budget {
     }
     return item.value as T;
   }
-  drop(key: string) {
+  drop(key: string, replacement?: unknown) {
     const item = this.items.get(key);
     if (!item) return;
+    if (item.value !== replacement) item.dispose?.();
     this.items.delete(key);
     this.recent.delete(item);
     lru.delete(item);
     bytes -= item.cost;
     this.bytes -= item.cost;
   }
-  put(key: string, value: unknown, cost: number, ttl = this.ttl, pin = false) {
+  put(
+    key: string,
+    value: unknown,
+    cost: number,
+    ttl = this.ttl,
+    pin = false,
+    dispose?: () => void,
+  ) {
     if (this.closed) return false;
-    this.drop(key);
+    this.drop(key, value);
     if (cost <= Math.min(capacity, this.capacity)) {
       while (this.bytes + cost > this.capacity && this.recent.size)
         this.drop(this.recent.values().next().value!.key);
@@ -126,6 +135,7 @@ export class Budget {
           key,
           cost,
           value,
+          dispose,
           expires: pin
             ? undefined
             : performance.now() + Math.min(ttl, this.ttl),

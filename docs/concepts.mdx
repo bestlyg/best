@@ -15,6 +15,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 - **执行代码**　选[后端](./backends#comparison)决定运行地点，选[运行时](./concepts/runtime#comparison)决定脚本语言，再根据请求决定[何时分配实例](./concepts/session#何时分配计算资源)、[是否复用](./backend/pool)、[Docker 会话复用](./backend/docker#session)和[怎样停止](./concepts/cancellation#选择停止方式)。
 - **提供文件**　先选[文件卷](./volumes/volume#如何选择)，再选[挂载范围](./volumes/vfs#在哪一层挂载)、[卷能力](./volumes/capabilities#怎样选择能力集合)与[挂载模式](./volumes/modes#按任务选择)。本地大目录和持久缓存可用 [bind](./volumes/bind)。需要修改文件时，查看[哪些挂载支持写入](./volumes/writes)。宿主可直接读写[文本或字节](./concepts/files#选择文本或字节接口)。
 - **保留工作成果**　按[保留期限](./concepts/workspace#选择保留期限)选工作区，分别决定[传输方式](./concepts/workspace#传输与提交)与[提交策略](./concepts/workspace#commit)。要下载、迁移或回到某个版本，比较[归档、快照和版本历史](./concepts/archive#comparison)。
+- **组织 AI 能看到的文件**　给出[选定文件](./volumes/manifest)、[一棵子目录](./volumes/sub)或[多个来源](./volumes/composite)。按需计算用[生成卷](./volumes/generated)，本机持久化用 [SQLite](./volumes/database)。对比 [Git](./volumes/git)、[ZIP](./volumes/archive) 或[历史版本](./volumes/history)时，可以用[写时复制](./volumes/overlay)保留私有修改。
 - **调用宿主能力**　比较[文件卷、命令、服务与插件](./extensions#comparison)。脚本需要命令时，再选[参数与返回方式](./plugins/command#comparison)。已有 Agent 则看[各框架接法](./harness#按框架接入)。
 - **观察执行**　按[日志、钩子和响应式订阅](./extensions#生命周期插件)选择观测方式，再按[事件类型](./plugins/events#选择统计事件)选择统计字段。
 - **限定访问范围**　选择[配置来源](./configuration#comparison)、[隔离键](./concepts/identity#选择稳定字段)和[网络策略](./concepts/permissions#选择网络策略)，用[环境变量](./concepts/environment#选择变量的作用范围)传入脚本可以读取的非敏感值。

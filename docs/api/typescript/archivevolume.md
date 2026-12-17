@@ -1,0 +1,125 @@
+---
+title: ArchiveVolume · TypeScript API
+pageClass: api-reference api-detail
+---
+
+# ArchiveVolume {#archivevolume}
+
+[TypeScript API](../typescript) · [卷与文件](../typescript#卷与文件) · [Python 的 `ArchiveVolume`](../python/archivevolume)
+
+[ZIP 归档卷](../../volumes/archive)直接查看内存中的 ZIP，保留空目录。首次访问会解压完整归档。只读，解压后累计最多 32 MiB。
+
+<!-- api:ArchiveVolume -->
+
+类 · `import { ArchiveVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/archives.mts#L26)
+
+**方法索引**　[`constructor`](#archivevolume-constructor) · [`listDir`](#archivevolume-listdir) · [`iterDir`](#archivevolume-iterdir) · [`stat`](#archivevolume-stat) · [`commit`](#archivevolume-commit) · [`unlink`](#archivevolume-unlink) · [`rename`](#archivevolume-rename) · [`mkdir`](#archivevolume-mkdir) · [`rmdir`](#archivevolume-rmdir) · [`read`](#archivevolume-read) · [`readRange`](#archivevolume-readrange)
+
+## 成员与类型
+
+| [`ArchiveVolume`](#archivevolume) · 成员与类型 | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="archivevolume-capabilities" data-path="capabilities" href="#archivevolume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>属性 · 来自 [Volume](./volume)</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
+
+## `constructor`
+
+| [`ArchiveVolume`](#archivevolume) · `constructor` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="archivevolume-constructor" data-path="constructor" href="#archivevolume-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./archivevolume">ArchiveVolume</a></code><br><small>构造</small> | 直接查看内存中的 ZIP，保留空目录。首次访问会解压完整归档。只读，解压后累计最多 32 MiB。 |
+| <a class="api-member" id="archivevolume-constructor-data" data-path="constructor.data" href="#archivevolume-constructor-data"><code>data</code></a><br><code class="api-type">Uint8Array</code><br><small>参数 · 必填</small> | 完整 ZIP 字节，输入最多 64 MiB。首次访问时统一检查路径、条目类型、数量和解压大小。 |
+
+## `listDir`
+
+| [`ArchiveVolume`](#archivevolume) · `listDir` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="archivevolume-listdir" data-path="listDir" href="#archivevolume-listdir"><code>listDir()</code></a><br><code class="api-type">Promise&lt;<a href="./volumeentry">VolumeEntry</a>&#91;&#93;&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 返回直接子项，目录用 type 标识，名称不含父路径和斜线。 |
+| <a class="api-member" id="archivevolume-listdir-path" data-path="listDir.path" href="#archivevolume-listdir-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内目录，空字符串表示卷根目录。 |
+
+## `iterDir`
+
+| [`ArchiveVolume`](#archivevolume) · `iterDir` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="archivevolume-iterdir" data-path="iterDir" href="#archivevolume-iterdir"><code>iterDir()</code></a><br><code class="api-type">AsyncIterable&lt;<a href="./volumeentry">VolumeEntry</a>&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 按顺序产出直接子项。默认遍历完整列表，支持分页的数据源可覆盖此方法逐页获取。 |
+| <a class="api-member" id="archivevolume-iterdir-path" data-path="iterDir.path" href="#archivevolume-iterdir-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内目录，空字符串表示卷根目录。 |
+
+## `stat`
+
+| [`ArchiveVolume`](#archivevolume) · `stat` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="archivevolume-stat" data-path="stat" href="#archivevolume-stat"><code>stat()</code></a><br><code class="api-type">Promise&lt;<a href="./volumefilestat">VolumeFileStat</a>&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 查询文件大小和内容版本。默认实现读取文件并对字节计算 SHA-256。 |
+| <a class="api-member" id="archivevolume-stat-path" data-path="stat.path" href="#archivevolume-stat-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+
+## `commit`
+
+| [`ArchiveVolume`](#archivevolume) · `commit` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="archivevolume-commit" data-path="commit" href="#archivevolume-commit"><code>commit()</code></a><br><code class="api-type">Promise&lt;string&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 校验版本后写入文件并返回新版本。基类和只读卷拒绝写入。 |
+| <a class="api-member" id="archivevolume-commit-path" data-path="commit.path" href="#archivevolume-commit-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+| <a class="api-member" id="archivevolume-commit-content" data-path="commit.content" href="#archivevolume-commit-content"><code>content</code></a><br><code class="api-type">Uint8Array</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 文件的完整新内容。这次写入会替换旧内容。 |
+| <a class="api-member" id="archivevolume-commit-opts" data-path="commit.opts" href="#archivevolume-commit-opts"><code>opts</code></a><br><code class="api-type"><a href="./volumecommitoptions">VolumeCommitOptions</a></code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 必须显式给出 version，区分创建和覆盖。 |
+
+## `unlink`
+
+| [`ArchiveVolume`](#archivevolume) · `unlink` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="archivevolume-unlink" data-path="unlink" href="#archivevolume-unlink"><code>unlink()</code></a><br><code class="api-type">Promise&lt;void&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 删除单个文件。只读卷拒绝该操作。 |
+| <a class="api-member" id="archivevolume-unlink-path" data-path="unlink.path" href="#archivevolume-unlink-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+
+## `rename`
+
+| [`ArchiveVolume`](#archivevolume) · `rename` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="archivevolume-rename" data-path="rename" href="#archivevolume-rename"><code>rename()</code></a><br><code class="api-type">Promise&lt;void&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 在卷内把源条目移动到未占用的目标路径。内存卷的实现只处理文件。 |
+| <a class="api-member" id="archivevolume-rename-source" data-path="rename.source" href="#archivevolume-rename-source"><code>source</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 已有条目的卷内相对路径。 |
+| <a class="api-member" id="archivevolume-rename-target" data-path="rename.target" href="#archivevolume-rename-target"><code>target</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 目标的卷内相对路径，不能与已有条目冲突。 |
+
+## `mkdir`
+
+| [`ArchiveVolume`](#archivevolume) · `mkdir` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="archivevolume-mkdir" data-path="mkdir" href="#archivevolume-mkdir"><code>mkdir()</code></a><br><code class="api-type">Promise&lt;void&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 新建子目录，内置可写卷要求父目录已经存在。 |
+| <a class="api-member" id="archivevolume-mkdir-path" data-path="mkdir.path" href="#archivevolume-mkdir-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+
+## `rmdir`
+
+| [`ArchiveVolume`](#archivevolume) · `rmdir` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="archivevolume-rmdir" data-path="rmdir" href="#archivevolume-rmdir"><code>rmdir()</code></a><br><code class="api-type">Promise&lt;void&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 移除空目录，有剩余条目时失败。 |
+| <a class="api-member" id="archivevolume-rmdir-path" data-path="rmdir.path" href="#archivevolume-rmdir-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+
+## `read`
+
+| [`ArchiveVolume`](#archivevolume) · `read` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="archivevolume-read" data-path="read" href="#archivevolume-read"><code>read()</code></a><br><code class="api-type">Promise&lt;Uint8Array&lt;ArrayBuffer&gt;&gt;</code><br><small>方法返回</small> | 读取文件的完整字节内容。实现应在读取时限制大小。 |
+| <a class="api-member" id="archivevolume-read-path" data-path="read.path" href="#archivevolume-read-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+| <a class="api-member" id="archivevolume-read-maxbytes" data-path="read.maxBytes" href="#archivevolume-read-maxbytes"><code>maxBytes</code></a><br><code class="api-type">number</code><br><small>参数 · `VolumeReadOptions` 内 · 可选 · 默认 `VOLUME_MAX_BYTES`</small> | 允许读取的最大字节数，默认 64 MiB。内容过大时读取失败，不返回截断数据。 |
+
+## `readRange`
+
+| [`ArchiveVolume`](#archivevolume) · `readRange` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="archivevolume-readrange" data-path="readRange" href="#archivevolume-readrange"><code>readRange()</code></a><br><code class="api-type">Promise&lt;Uint8Array&lt;ArrayBuffer&gt;&gt;</code><br><small>方法返回</small> | 读取指定字节区间。默认实现先读取完整文件再切片，大文件服务可覆写。 |
+| <a class="api-member" id="archivevolume-readrange-path" data-path="readRange.path" href="#archivevolume-readrange-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+| <a class="api-member" id="archivevolume-readrange-offset" data-path="readRange.offset" href="#archivevolume-readrange-offset"><code>offset</code></a><br><code class="api-type">number</code><br><small>参数 · 必填</small> | 从 0 开始的字节偏移，按字节定位。 |
+| <a class="api-member" id="archivevolume-readrange-length" data-path="readRange.length" href="#archivevolume-readrange-length"><code>length</code></a><br><code class="api-type">number</code><br><small>参数 · 必填</small> | 最多返回的字节数，接近文件末尾时结果可能更短。 |
+
+## 定义与源码注释
+
+```ts
+/** Read a validated ZIP in memory without extracting paths on the host. */
+export declare class ArchiveVolume extends Volume {
+  constructor(data: Uint8Array);
+  read(
+    path: string,
+    { maxBytes }?: VolumeReadOptions,
+  ): Promise<Uint8Array<ArrayBuffer>>;
+  readRange(
+    path: string,
+    offset: number,
+    length: number,
+  ): Promise<Uint8Array<ArrayBuffer>>;
+}
+```
+
+<!-- /api -->

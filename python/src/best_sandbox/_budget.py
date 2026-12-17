@@ -71,9 +71,11 @@ class Budget:
                     self.close()
                     raise VolumeLimitError("Process cache occupied by pinned versions")
 
-    def _drop(self, key):
+    def _drop(self, key, replacement=None):
         if key in self._items:
-            cost = self._items.pop(key)[1]
+            value, cost, _, dispose = self._items.pop(key)
+            if dispose and value is not replacement:
+                dispose()
             self.bytes -= cost
             _pool.bytes -= cost
             self._lru.pop(key, None)
@@ -92,7 +94,13 @@ class Budget:
                 _pool.lru.move_to_end((self, key))
             return item[0]
 
-    def put(self, key, value, cost, *, ttl=None, pin=False):
+    def take(self, key):
+        with _pool.lock:
+            item = self.get(key)
+            self._drop(key, item)
+            return item
+
+    def put(self, key, value, cost, *, ttl=None, pin=False, dispose=None):
         with _pool.lock:
             if self.closed:
                 return False
@@ -105,7 +113,7 @@ class Budget:
                     if not pin:
                         expiry = time.monotonic() + min(self.ttl, ttl or self.ttl)
                         self._lru[key] = _pool.lru[(self, key)] = None
-                    self._items[key] = (value, cost, expiry)
+                    self._items[key] = (value, cost, expiry, dispose)
                     self.bytes += cost
                     _pool.bytes += cost
                     return True

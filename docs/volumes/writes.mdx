@@ -46,6 +46,10 @@ import { Tabs, Tab } from "@rspress/core/theme"
 | [MemoryVolume](./memory) | 手动创建时只读 | 可按需开启创建、覆盖、删除、改名和目录操作。内容保存在宿主内存中 |
 | [DirectoryVolume](./directory) | 只读 | 默认同步回写，可按操作授权。本地 Linux 和 Docker 的 `bind` 只能整卷只读或实时读写 |
 | [OpenDALVolume](./opendal#为不同数据选择写入能力) | 只读 | 可按存储服务能力开启新建、条件覆盖和建目录。当前适配器不支持删除、改名和移除目录 |
+| [清单](./manifest)、[子目录](./sub)、[组合](./composite)、[生成](./generated) | 固定只读 | 即使来源可写，仍只公开读和列举 |
+| [ZIP](./archive)、[Git](./git)、[历史版本](./history) | 固定只读 | 可以叠加写时复制卷保存独立修改 |
+| [OverlayVolume](./overlay) | 已有目录可改文件 | 私有创建、覆盖和删除，不改动底层。无法改名或建删目录 |
+| [DatabaseVolume](./database) | 只读 | 可开启创建、覆盖、删除、文件改名和建删目录。SQLite 逐项提交 |
 | [自定义 Volume](./custom) | 基类默认只读 | 需要声明能力，并实现对应操作与版本校验 |
 
 </div>

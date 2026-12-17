@@ -1,0 +1,45 @@
+import { Tabs, Tab } from "@rspress/core/theme"
+
+# 子目录卷
+
+已经授权整个项目目录时，可以把深层路径提升到卷根。子目录卷把读取和列举转给原卷，保留原卷的范围读取能力。脚本看不到父目录和其他项目。
+
+## 在两个 SDK 中使用
+
+<Tabs>
+
+<Tab label="Python">
+
+```python
+from best_sandbox import MemoryVolume, SubVolume
+
+store = MemoryVolume({"teams/a/readme": "A", "teams/b/readme": "B"})
+mounts = {"/project": SubVolume(store, "teams/a")}
+```
+
+</Tab>
+
+<Tab label="TypeScript">
+
+```ts
+import { MemoryVolume, SubVolume } from "best-sandbox"
+
+const store = new MemoryVolume({ "teams/a/readme": "A", "teams/b/readme": "B" })
+const mounts = { "/project": new SubVolume(store, "teams/a") }
+```
+
+</Tab>
+
+</Tabs>
+
+## 使用边界
+
+脚本运行 `cat project/readme` 得到 `A`。前缀必须是相对目录路径，禁止空串、绝对路径和 `..`。构造时不会预先扫描，目录存在性由来源卷在访问时判断。
+
+来源必须允许读取和列举。子目录下新增的文件也会出现在后续视图里。如果只授权当次选中的文件，请改用[清单卷](./manifest)。嵌套目录卷必须使用普通模式，`bind` 只适用于顶层挂载。
+
+## 相关接口
+
+- [Python 的 SubVolume](../api/python/subvolume)
+- [TypeScript 的 SubVolume](../api/typescript/subvolume)
+- [选择文件卷](./volume)与[挂载模式](./modes)

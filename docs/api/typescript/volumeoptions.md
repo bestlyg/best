@@ -22,7 +22,7 @@ pageClass: api-reference api-detail
 ## 定义与源码注释
 
 ```ts
-/** Shared construction options for memory, directory and OpenDAL volumes. */
+/** Shared capability options for memory, directory, database and OpenDAL volumes. */
 export type VolumeOptions = {
   capabilities?: VolumeCapabilities;
 };

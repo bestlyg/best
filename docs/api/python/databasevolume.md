@@ -1,0 +1,141 @@
+---
+title: DatabaseVolume · Python API
+pageClass: api-reference api-detail
+---
+
+# DatabaseVolume {#databasevolume}
+
+[Python API](../python) · [卷与文件](../python#卷与文件) · [TypeScript 的 `DatabaseVolume`](../typescript/databasevolume)
+
+[SQLite 文件卷](../../volumes/database)在 SQLite 中按命名空间持久保存文件和版本。默认只读。使用专用库，单文件原子更新，写入受 SQLite 锁约束。
+
+<!-- api:DatabaseVolume -->
+
+类 · `from best_sandbox import DatabaseVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/database.py#L29)
+
+**方法索引**　[`__init__`](#databasevolume-init) · [`listdir`](#databasevolume-listdir) · [`iterdir`](#databasevolume-iterdir) · [`stat`](#databasevolume-stat) · [`read`](#databasevolume-read) · [`read_range`](#databasevolume-read-range) · [`commit`](#databasevolume-commit) · [`mkdir`](#databasevolume-mkdir) · [`unlink`](#databasevolume-unlink) · [`rmdir`](#databasevolume-rmdir) · [`rename`](#databasevolume-rename)
+
+## 成员与类型
+
+| [`DatabaseVolume`](#databasevolume) · 成员与类型 | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="databasevolume-capabilities" data-path="capabilities" href="#databasevolume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>属性 · 调用约定</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
+
+## `__init__`
+
+| [`DatabaseVolume`](#databasevolume) · `__init__` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="databasevolume-init" data-path="__init__" href="#databasevolume-init"><code>&#95;&#95;init&#95;&#95;()</code></a><br><code class="api-type"><a href="./databasevolume">DatabaseVolume</a></code><br><small>构造</small> | 在 SQLite 中按命名空间持久保存文件和版本。默认只读。使用专用库，单文件原子更新，写入受 SQLite 锁约束。 |
+| <a class="api-member" id="databasevolume-init-database" data-path="__init__.database" href="#databasevolume-init-database"><code>database</code></a><br><code class="api-type">str &#124; Path</code><br><small>参数 · 必填</small> | 宿主专用 SQLite 文件的绝对路径。只读实例要求库和表已存在。 |
+| <a class="api-member" id="databasevolume-init-namespace" data-path="__init__.namespace" href="#databasevolume-init-namespace"><code>namespace</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 非空命名空间。同一数据库内按它隔离路径，由宿主负责授权。 |
+| <a class="api-member" id="databasevolume-init-capabilities" data-path="__init__.capabilities" href="#databasevolume-init-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a> &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
+
+## `listdir`
+
+| [`DatabaseVolume`](#databasevolume) · `listdir` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="databasevolume-listdir" data-path="listdir" href="#databasevolume-listdir"><code>listdir()</code></a><br><code class="api-type">list&#91;<a href="./volumeentry">VolumeEntry</a>&#93;</code><br><small>async · 方法返回 · 来自 [Volume](./volume)</small> | 返回直接子项，目录用 type 标识，名称不含父路径和斜线。 |
+| <a class="api-member" id="databasevolume-listdir-path" data-path="listdir.path" href="#databasevolume-listdir-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内目录，空字符串表示卷根目录。 |
+
+## `iterdir`
+
+| [`DatabaseVolume`](#databasevolume) · `iterdir` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="databasevolume-iterdir" data-path="iterdir" href="#databasevolume-iterdir"><code>iterdir()</code></a><br><code class="api-type">AsyncIterator&#91;<a href="./volumeentry">VolumeEntry</a>&#93;</code><br><small>async · 方法返回</small> | 按顺序产出直接子项。默认遍历完整列表，支持分页的数据源可覆盖此方法逐页获取。 |
+| <a class="api-member" id="databasevolume-iterdir-path" data-path="iterdir.path" href="#databasevolume-iterdir-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 卷内目录，空字符串表示卷根目录。 |
+
+## `stat`
+
+| [`DatabaseVolume`](#databasevolume) · `stat` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="databasevolume-stat" data-path="stat" href="#databasevolume-stat"><code>stat()</code></a><br><code class="api-type"><a href="./volumefilestat">VolumeFileStat</a></code><br><small>async · 方法返回</small> | 查询文件大小和内容版本。默认实现读取文件并对字节计算 SHA-256。 |
+| <a class="api-member" id="databasevolume-stat-path" data-path="stat.path" href="#databasevolume-stat-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+
+## `read`
+
+| [`DatabaseVolume`](#databasevolume) · `read` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="databasevolume-read" data-path="read" href="#databasevolume-read"><code>read()</code></a><br><code class="api-type">bytes</code><br><small>async · 方法返回</small> | 读取文件的完整字节内容。实现应在读取时限制大小。 |
+| <a class="api-member" id="databasevolume-read-path" data-path="read.path" href="#databasevolume-read-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+| <a class="api-member" id="databasevolume-read-max-bytes" data-path="read.max_bytes" href="#databasevolume-read-max-bytes"><code>max_bytes</code></a><br><code class="api-type">int</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `VOLUME_MAX_BYTES`</small> | 允许读取的最大字节数，默认 64 MiB。内容过大时读取失败，不返回截断数据。 |
+
+## `read_range`
+
+| [`DatabaseVolume`](#databasevolume) · `read_range` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="databasevolume-read-range" data-path="read_range" href="#databasevolume-read-range"><code>read_range()</code></a><br><code class="api-type">bytes</code><br><small>async · 方法返回</small> | 读取指定字节区间。默认实现先读取完整文件再切片，大文件服务可覆写。 |
+| <a class="api-member" id="databasevolume-read-range-path" data-path="read_range.path" href="#databasevolume-read-range-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+| <a class="api-member" id="databasevolume-read-range-offset" data-path="read_range.offset" href="#databasevolume-read-range-offset"><code>offset</code></a><br><code class="api-type">int</code><br><small>参数 · 必填</small> | 从 0 开始的字节偏移，按字节定位。 |
+| <a class="api-member" id="databasevolume-read-range-length" data-path="read_range.length" href="#databasevolume-read-range-length"><code>length</code></a><br><code class="api-type">int</code><br><small>参数 · 必填</small> | 最多返回的字节数，接近文件末尾时结果可能更短。 |
+
+## `commit`
+
+| [`DatabaseVolume`](#databasevolume) · `commit` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="databasevolume-commit" data-path="commit" href="#databasevolume-commit"><code>commit()</code></a><br><code class="api-type">str</code><br><small>async · 方法返回</small> | 校验版本后写入文件并返回新版本。基类和只读卷拒绝写入。 |
+| <a class="api-member" id="databasevolume-commit-path" data-path="commit.path" href="#databasevolume-commit-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+| <a class="api-member" id="databasevolume-commit-content" data-path="commit.content" href="#databasevolume-commit-content"><code>content</code></a><br><code class="api-type">bytes</code><br><small>参数 · 必填</small> | 文件的完整新内容。这次写入会替换旧内容。 |
+| <a class="api-member" id="databasevolume-commit-version" data-path="commit.version" href="#databasevolume-commit-version"><code>version</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 仅限关键字 · 必填</small> | 已有文件的预期版本。传空值（Python 的 None 或 TS 的 null）仅允许新建，版本不一致时拒绝覆盖。 |
+
+## `mkdir`
+
+| [`DatabaseVolume`](#databasevolume) · `mkdir` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="databasevolume-mkdir" data-path="mkdir" href="#databasevolume-mkdir"><code>mkdir()</code></a><br><code class="api-type">None</code><br><small>async · 方法返回 · 调用约定</small> | 新建子目录，内置可写卷要求父目录已经存在。 |
+| <a class="api-member" id="databasevolume-mkdir-path" data-path="mkdir.path" href="#databasevolume-mkdir-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+
+## `unlink`
+
+| [`DatabaseVolume`](#databasevolume) · `unlink` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="databasevolume-unlink" data-path="unlink" href="#databasevolume-unlink"><code>unlink()</code></a><br><code class="api-type">None</code><br><small>async · 方法返回 · 调用约定</small> | 删除单个文件。只读卷拒绝该操作。 |
+| <a class="api-member" id="databasevolume-unlink-path" data-path="unlink.path" href="#databasevolume-unlink-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+
+## `rmdir`
+
+| [`DatabaseVolume`](#databasevolume) · `rmdir` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="databasevolume-rmdir" data-path="rmdir" href="#databasevolume-rmdir"><code>rmdir()</code></a><br><code class="api-type">None</code><br><small>async · 方法返回 · 调用约定</small> | 移除空目录，有剩余条目时失败。 |
+| <a class="api-member" id="databasevolume-rmdir-path" data-path="rmdir.path" href="#databasevolume-rmdir-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+
+## `rename`
+
+| [`DatabaseVolume`](#databasevolume) · `rename` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="databasevolume-rename" data-path="rename" href="#databasevolume-rename"><code>rename()</code></a><br><code class="api-type">None</code><br><small>async · 方法返回 · 调用约定</small> | 在卷内把源条目移动到未占用的目标路径。内存卷的实现只处理文件。 |
+| <a class="api-member" id="databasevolume-rename-source" data-path="rename.source" href="#databasevolume-rename-source"><code>source</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 已有条目的卷内相对路径。 |
+| <a class="api-member" id="databasevolume-rename-target" data-path="rename.target" href="#databasevolume-rename-target"><code>target</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 目标的卷内相对路径，不能与已有条目冲突。 |
+
+## 定义与源码注释
+
+```python
+class DatabaseVolume(Volume):
+    """Store files as SQLite blobs in a dedicated database and namespace."""
+    def __init__(
+        self,
+        database: str | Path,
+        namespace: str,
+        *,
+        capabilities: VolumeCapabilities | None = None,
+    ): ...
+
+    async def iterdir(self, path: str) -> AsyncIterator[VolumeEntry]: ...
+
+    async def stat(self, path: str) -> VolumeFileStat: ...
+
+    async def read(self, path: str, *, max_bytes: int = VOLUME_MAX_BYTES) -> bytes: ...
+
+    async def read_range(self, path: str, offset: int, length: int) -> bytes: ...
+
+    async def commit(self, path: str, content: bytes, *, version: str | None) -> str: ...
+
+    async def mkdir(self, path: str): ...
+
+    async def unlink(self, path: str): ...
+
+    async def rmdir(self, path: str): ...
+
+    async def rename(self, source: str, target: str): ...
+```
+
+<!-- /api -->

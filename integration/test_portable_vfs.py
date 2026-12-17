@@ -174,3 +174,29 @@ async def test_cross_language_incremental_history(tmp_path):
         await history.restore(s, child, path="new")
         assert await s.vfs.read_file("/workspace/new") == "v2"
     await box.close()
+
+
+async def test_sqlite_file_versions_cross_language(tmp_path):
+    path = tmp_path / "shared.sqlite"
+    vol = b.DatabaseVolume(
+        path, "shared", capabilities=b.VolumeCapabilities.read_write()
+    )
+    await vol.mkdir("文档")
+    version = await vol.commit("文档/report", b"python", version=None)
+    result = node(
+        """
+        import {readFileSync} from "node:fs";
+        import {DatabaseVolume,VolumeCapabilities} from "best-sandbox";
+        import assert from "node:assert/strict";
+        const [path,token]=JSON.parse(readFileSync(0,"utf8"));
+        const db=new DatabaseVolume(path,"shared",{capabilities:VolumeCapabilities.readWrite()});
+        assert.equal(Buffer.from(await db.read("文档/report")).toString(),"python");
+        const updated=await db.commit("文档/report",Buffer.from("node"),{version:token});
+        process.stdout.write(updated);
+    """,
+        json.dumps([str(path), version]).encode(),
+    ).decode()
+    assert await vol.read("文档/report") == b"node"
+    assert (await vol.stat("文档/report")).version == result
+    with pytest.raises(FileExistsError):
+        await vol.commit("文档/report", b"old", version=version)

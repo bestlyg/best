@@ -1,0 +1,55 @@
+import { Tabs, Tab } from "@rspress/core/theme"
+
+# SQLite 文件卷
+
+需要重启后继续访问文件，又希望 Python 和 Node 共用一个本地存储时，可以把文件保存到宿主专用的 SQLite 库。每个文件有独立的版本号，命名空间由宿主选择。
+
+## 在两个 SDK 中使用
+
+<Tabs>
+
+<Tab label="Python">
+
+```python
+from pathlib import Path
+from best_sandbox import DatabaseVolume, VolumeCapabilities
+
+db = Path("reports.sqlite").resolve()
+writer = DatabaseVolume(db, "demo", capabilities=VolumeCapabilities.read_write())
+await writer.commit("report.txt", b"42", version=None)
+mounts = {"/input": DatabaseVolume(db, "demo")}
+```
+
+</Tab>
+
+<Tab label="TypeScript">
+
+```ts
+import { resolve } from "node:path"
+import { DatabaseVolume, VolumeCapabilities } from "best-sandbox"
+
+const db = resolve("reports.sqlite")
+const writer = new DatabaseVolume(db, "demo", {
+  capabilities: VolumeCapabilities.readWrite(),
+})
+await writer.commit("report.txt", Buffer.from("42"), { version: null })
+const mounts = { "/input": new DatabaseVolume(db, "demo") }
+```
+
+</Tab>
+
+</Tabs>
+
+## 版本与写入
+
+在空库运行一次。可写实例在首次操作时建表，默认只读实例要求库和表已经存在。两个 SDK 共用 `sandbox_files` 和 `sandbox_revisions`。宿主负责把绝对路径和非空命名空间绑定到授权范围。不要把库文件或其父目录挂进沙箱。现有业务表的查询结果可以通过[生成卷](./generated)提供。
+
+创建时版本传空值，覆盖时传上次 `stat` 得到的版本。并发覆盖只有一个旧版本能成功。支持建目录、删除空目录、创建、覆盖、删除和改名文件，改名目标必须未占用。每次修改单独提交，无法保证一批文件共同提交。单文件最多 64 MiB。范围读取通过 SQL 截取字节。列目录按名称每批取 128 项，跨批次检测到同一命名空间有写入时终止，重新列举即可。
+
+Python 使用标准库 `sqlite3` 并在线程执行数据库操作。Node 使用内置 `node:sqlite`，首次操作时加载，同步查询或等待写锁会占用事件循环。适合本机、低并发场景。频繁并发写入时应评估独立存储服务。
+
+## 相关接口
+
+- [Python 的 DatabaseVolume](../api/python/databasevolume)
+- [TypeScript 的 DatabaseVolume](../api/typescript/databasevolume)
+- [选择文件卷](./volume)与[挂载模式](./modes)

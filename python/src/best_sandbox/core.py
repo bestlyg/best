@@ -34,6 +34,7 @@ from .plugins import (
 )
 from .runtimes import RuntimeKind, _runtime_names
 from .vfs import VirtualFileSystem, _file, _merge_mounts
+from .views import _reader, _storage_paths
 from .volumes import (
     VOLUME_MAX_BYTES,
     DirectoryVolume,
@@ -510,7 +511,6 @@ class SandboxSession:
         self._jobs = {}
         self._states = {}
         self._handle = None
-        self._http = {}
         self._chunk = None
         self._resources = set()
         self._pending = None
@@ -580,14 +580,10 @@ class SandboxSession:
                 raise PermissionError("bind cannot filter paths inside a directory")
             if writable and self.owner._commit == "manual":
                 raise ValueError("Writable bind cannot use manual commit")
-            for other, source in volumes.items():
-                if (
-                    other != target
-                    and isinstance(source, DirectoryVolume)
-                    and (
-                        volume.root.is_relative_to(source.root)
-                        or source.root.is_relative_to(volume.root)
-                    )
+            for other, mounted in volumes.items():
+                if other != target and any(
+                    volume.root.is_relative_to(root) or root.is_relative_to(volume.root)
+                    for root in _storage_paths(mounted)
                 ):
                     raise ValueError("Overlapping bind directories")
             result[name] = {
@@ -717,19 +713,18 @@ class SandboxSession:
                 path,
                 frame.get("offset", 0),
                 frame.get("details", False),
-                self._http.get("/" + path.split("/")[1]),
             )
         if op in ("stat", "read"):
             if op == "stat":
                 parent, _, name = path.rpartition("/")
-                _, index = await directories.get(parent)
+                _, index = await directories.get(parent, name)
                 child = index.get(name)
                 if child is None:
                     raise FileNotFoundError(path)
                 if child.type == "directory":
                     return {"dir": True}
             v, p = self.vfs._resolve(path, "read")
-            v = self._http.get("/" + path.split("/")[1], v)
+            v, p = directories.reader(v, p)
             if op == "stat":
                 size = child.size
                 if size is None:
@@ -858,15 +853,12 @@ class SandboxSession:
                 mount["files"] = dict(original[name][0])
             elif mount["mode"] != "bind":
                 self._live.add(target)
-                volume = self.mounts[target]
-                if type(volume) is HttpVolume:
-                    self._http[target] = volume._view(budget)
         if cwd is not None:
             self.vfs._resolve(cwd, "listdir")
             mount = _file(cwd)[0]
             if "/" + mount in self._live:
                 async with budget.io(budget.directory_bytes):
-                    await directories.get(cwd)
+                    await directories.get(cwd, limit=1)
             elif mounts[mount]["mode"] != "bind":
                 await self.vfs.listdir(cwd)
         if entry is not None:
@@ -875,7 +867,7 @@ class SandboxSession:
                 self.vfs._resolve(entry, "read")
             elif "/" + root in self._live:
                 volume, name = self.vfs._resolve(entry, "read")
-                volume = self._http.get("/" + root, volume)
+                volume, name = directories.reader(volume, name)
                 async with budget.io(budget.fallback):
                     if type(volume).stat is Volume.stat:
                         if await volume._metadata_size(name) is None:
@@ -904,7 +896,7 @@ class SandboxSession:
             if method in ("list", "stat"):
                 amount = budget.directory_bytes
             elif method == "read":
-                source, _ = self.vfs._resolve(frame["path"], "read")
+                source, _ = _reader(*self.vfs._resolve(frame["path"], "read"))
                 amount = budget.chunk
                 if type(source) is HttpVolume or (
                     type(source) is not MemoryVolume
@@ -1158,7 +1150,6 @@ class SandboxSession:
                         )
                     finally:
                         volume_budget.close()
-                        self._http.clear()
                         self._chunk = None
 
         started = time.monotonic()

@@ -20,7 +20,10 @@ function declaration(node) {
     (m) =>
       ts.isConstructorDeclaration(m) ||
       (!(m.name && ts.isPrivateIdentifier(m.name)) &&
-        !(ts.getCombinedModifierFlags(m) & ts.ModifierFlags.Private)),
+        !(
+          ts.getCombinedModifierFlags(m) &
+          (ts.ModifierFlags.Private | ts.ModifierFlags.Protected)
+        )),
   );
   return ts.factory.updateClassDeclaration(
     node,
@@ -104,7 +107,8 @@ function memberInfo(node, checker) {
   function object(members, prefix) {
     for (const m of members) {
       if (
-        ts.getCombinedModifierFlags(m) & ts.ModifierFlags.Private ||
+        ts.getCombinedModifierFlags(m) &
+          (ts.ModifierFlags.Private | ts.ModifierFlags.Protected) ||
         (m.name && ts.isPrivateIdentifier(m.name))
       )
         continue;
@@ -250,10 +254,15 @@ async function typescriptSymbols() {
       declaration(node),
       file,
     );
-    const code = (
+    let code = (
       await format(text, { parser: "typescript", printWidth: 76 })
     ).trim();
     const info = memberInfo(node, checker);
+    // Expose the public base class instead of SDK-private projection helpers.
+    if (["StreamVolume", "Projection", "IndexedVolume"].includes(info.parent)) {
+      code = code.replace("extends " + info.parent, "extends Volume");
+      info.parent = "Volume";
+    }
     defaults(info.members, original, source);
     result[key] = {
       ...info,

@@ -1,0 +1,43 @@
+import { Tabs, Tab } from "@rspress/core/theme"
+
+# 历史版本卷
+
+要同时对比当前工作区与之前的一次交付，可以把已保存的版本挂为只读目录。下面的 `history` 是宿主管理的 WorkspaceHistory，`s` 是正在使用的会话。
+
+## 在两个 SDK 中使用
+
+<Tabs>
+
+<Tab label="Python">
+
+```python
+version = await history.capture(s)
+baseline = await history.open(version)
+mounts = {"/before": baseline}
+```
+
+</Tab>
+
+<Tab label="TypeScript">
+
+```ts
+const version = await history.capture(s)
+const baseline = await history.open(version)
+const mounts = { "/before": baseline }
+```
+
+</Tab>
+
+</Tabs>
+
+## 版本与写入
+
+把 `mounts` 传给下一次会话。打开时读取并验证清单，列目录不读取内容块。每个块最多 1 MiB，范围读取校验碰到的块及其长度，读取整个文件还校验文件摘要。同步挂载会读取所有可见文件。缺块、数据损坏或版本摘要不匹配时读取失败。
+
+只把返回的卷交给脚本。存放清单和分块的宿主卷应独立保管，宿主负责先核对版本归属，并在使用期间保留对象。需要在原工作区继续编辑时使用 [restore](../concepts/archive#按内容保存多个版本)。试改少量文件可叠加[写时复制卷](./overlay)。
+
+## 相关接口
+
+- [Python 的 WorkspaceHistory](../api/python/workspacehistory)
+- [TypeScript 的 WorkspaceHistory](../api/typescript/workspacehistory)
+- [选择文件卷](./volume)与[挂载模式](./modes)

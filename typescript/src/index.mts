@@ -22,3 +22,12 @@ export {
   type ExecutionEndEvent,
   loggerPlugin,
 } from "./plugins.mjs";
+export {
+  ManifestVolume,
+  SubVolume,
+  CompositeVolume,
+  GeneratedVolume,
+  OverlayVolume,
+} from "./views.mjs";
+export { ArchiveVolume, GitVolume } from "./archives.mjs";
+export { DatabaseVolume } from "./database.mjs";

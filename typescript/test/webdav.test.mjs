@@ -120,3 +120,31 @@ test(
     }
   },
 );
+
+test(
+  "WebDAV projects only the selected generated file",
+  { skip: process.platform !== "darwin" },
+  async (t) => {
+    const calls = [];
+    const generate = (key) => {
+      calls.push(key);
+      return key;
+    };
+    const gen = new b.GeneratedVolume({
+      foo: () => generate("foo"),
+      bar: () => generate("bar"),
+    });
+    const selected = new b.ManifestVolume({ a: [gen, "foo"], b: [gen, "bar"] });
+    const box = b.Sandbox.create({
+      mounts: { "/input": new b.CompositeVolume({ nested: selected }) },
+    });
+    const session = await box.spawn();
+    t.after(async () => {
+      await session.close();
+      await box.close();
+    });
+    const result = await session.bash("cat input/nested/a");
+    assert.equal(result.stdout, "foo", result.stderr);
+    assert.deepEqual(calls, ["foo"]);
+  },
+);

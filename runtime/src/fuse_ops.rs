@@ -253,7 +253,6 @@ extern "C" fn readdir(p: PathPtr, buf: Handle, fill: Fill, offset: off_t, _fi: H
             }
             let mut cost = 256 + key.len();
             let mut children = Children::default();
-            let mut full_buffer = false;
             let mut keep = first == 0 && !volume().1 && cache.reserve(cost, policy.cache);
             let complete = ipc::pages(
                 first,
@@ -265,10 +264,10 @@ extern "C" fn readdir(p: PathPtr, buf: Handle, fill: Fill, offset: off_t, _fi: H
                     } else {
                         Child::File(size)
                     };
-                    // The kernel buffer can fill in the middle of a page. Finish
-                    // indexing only while the read-only snapshot fits the budget.
-                    if !full_buffer {
-                        full_buffer = !emit(buf, fill, name, Some(child), i + 3)?;
+                    // Stop requesting pages when the kernel has no room. The
+                    // next readdir resumes at the last successfully emitted entry.
+                    if !emit(buf, fill, name, Some(child), i + 3)? {
+                        return Ok(false);
                     }
                     if keep {
                         cost += 192 + name.len();
@@ -279,7 +278,7 @@ extern "C" fn readdir(p: PathPtr, buf: Handle, fill: Fill, offset: off_t, _fi: H
                             children = Children::default();
                         }
                     }
-                    Ok(!full_buffer || keep)
+                    Ok(true)
                 },
             )?;
             if keep && complete {

@@ -1,0 +1,45 @@
+import { Tabs, Tab } from "@rspress/core/theme"
+
+# Git 版本卷
+
+代码审阅、版本对比和复现问题通常需要一个确定的源码版本。由宿主选择可信本地仓库和已经审核的完整提交 ID。示例假设 `repository` 和提交 ID 已由宿主提供。
+
+## 在两个 SDK 中使用
+
+<Tabs>
+
+<Tab label="Python">
+
+```python
+from best_sandbox import GitVolume, SubVolume
+
+repo = GitVolume(repository, commit_id)
+mounts = {"/code": SubVolume(repo, "src")}
+```
+
+</Tab>
+
+<Tab label="TypeScript">
+
+```ts
+import { GitVolume, SubVolume } from "best-sandbox"
+
+const repo = new GitVolume(repository, commitId)
+const mounts = { "/code": new SubVolume(repo, "src") }
+```
+
+</Tab>
+
+</Tabs>
+
+## 使用边界
+
+需要宿主安装 Git，并在本地拥有提交和文件对象。接受 40 或 64 位小写十六进制提交 ID，不解析分支、标签或缩写。首次访问校验对象类型并读取整棵树的文件清单，输出最多 4 MiB。读取文件时调用 `git cat-file`，单次 Git 命令限时 30 秒。只呈现跟踪的普通文件，跳过符号链接和子模块。工作区修改、未跟踪文件和 Git 管理目录不会挂载。
+
+读取 Git 对象会加载完整文件，实时分块访问受[整文件回退预算](./budgets)约束。SDK 不拉取缺失对象，不展开 LFS 指针。宿主需要保证提交在使用期间可用。提交内可能存在历史密钥，必要时用[清单卷](./manifest)进一步缩小范围。
+
+## 相关接口
+
+- [Python 的 GitVolume](../api/python/gitvolume)
+- [TypeScript 的 GitVolume](../api/typescript/gitvolume)
+- [选择文件卷](./volume)与[挂载模式](./modes)

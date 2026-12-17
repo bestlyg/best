@@ -137,7 +137,7 @@ export abstract class Volume {
 }
 /** A top-level absolute path per volume. The SDK copies the mapping and shares the volume instances. */
 export type VolumeMounts = Readonly<Record<`/${string}`, Volume>>;
-/** Shared construction options for memory, directory and OpenDAL volumes. */
+/** Shared capability options for memory, directory, database and OpenDAL volumes. */
 export type VolumeOptions = { capabilities?: VolumeCapabilities };
 /** An in-memory file tree with content-based versions. Share an instance only within one trust domain. */
 export class MemoryVolume extends Volume {

@@ -54,6 +54,23 @@ fn read_pages(
 }
 
 #[test]
+fn full_directory_buffer_stops_before_the_next_page() {
+    let mut policy = crate::limits::Limits::default().volume_policy(1);
+    policy.page = 2;
+    let complete = read_pages(
+        policy,
+        0,
+        |offset| {
+            assert_eq!(offset, 0);
+            Ok(serde_json::json!({"entries":[1,2],"next":2}))
+        },
+        |i, _| Ok(i == 0),
+    )
+    .unwrap();
+    assert!(!complete);
+}
+
+#[test]
 fn page_cursor_accepts_only_exact_forward_progress() {
     use serde_json::json;
     let mut policy = crate::limits::Limits::default().volume_policy(1);

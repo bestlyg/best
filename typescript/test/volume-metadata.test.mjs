@@ -332,3 +332,91 @@ test("unknown size is enriched once without reading contents", async () => {
     }),
   );
 });
+
+test("first page, rewind and nested whole-file fallback", async () => {
+  class Counter extends b.Volume {
+    calls = 0;
+    async listDir() {
+      assert.fail("must stream");
+    }
+    async *iterDir() {
+      for (let i = 0; i < 10000; i++) {
+        this.calls++;
+        yield { name: String(i), type: "file", size: 4 };
+      }
+    }
+    async read(path, { maxBytes }) {
+      assert.equal(maxBytes, 4);
+      return Buffer.from("data");
+    }
+  }
+  const source = new Counter();
+  const mount = new b.CompositeVolume({
+    docs: new b.SubVolume(source, "root"),
+  });
+  await execute(
+    live(
+      { "/assets": mount },
+      { directoryPageEntries: 32, volumeFallbackBytes: 4 },
+      async (cfg, call) => {
+        const path = "/assets/docs",
+          first = await call("list", path);
+        assert.equal(first.next, 32);
+        assert.equal(source.calls, 32);
+        assert.deepEqual(await call("stat", path + "/2"), { size: 4 });
+        assert.deepEqual(await call("list", path), first);
+        assert.equal(source.calls, 32);
+        assert.equal((await call("list", path, { offset: 10 })).next, 42);
+        assert.equal(source.calls, 42);
+        assert.equal(
+          Buffer.from(
+            await call("read", path + "/1", { offset: 1, length: 2 }),
+            "base64",
+          ).toString(),
+          "at",
+        );
+      },
+    ),
+  );
+});
+
+test("concurrent details and next page reuse the cursor", async () => {
+  class Slow extends b.Volume {
+    async *iterDir() {
+      for (let i = 0; i < 8; i++) {
+        await delay(1);
+        yield { name: String(i), type: "file" };
+      }
+    }
+    async listDir() {
+      assert.fail("unexpected eager list");
+    }
+    async read() {
+      assert.fail("unexpected eager read");
+    }
+    async stat() {
+      await delay(1);
+      return { size: 0 };
+    }
+  }
+  const budget = new Budget({ directoryPageEntries: 4 }),
+    fs = new b.VirtualFileSystem({ "/data": new Slow() }),
+    cache = new DirectoryCache(fs, budget);
+  try {
+    await cache.page("/data", 0, false);
+    const [detail, second] = await Promise.all([
+      cache.page("/data", 0, true),
+      cache.page("/data", 4, false),
+    ]);
+    assert.equal(detail.entries[0].size, 0);
+    assert.equal(second.entries[0].name, "4");
+    assert.deepEqual(await cache.page("/data", 8, false), {
+      entries: [],
+      next: null,
+    });
+    cache.clear();
+    await assert.rejects(cache.page("/data", 4, false), /expired/);
+  } finally {
+    budget.close();
+  }
+});

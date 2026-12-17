@@ -179,3 +179,26 @@ async def test_mount_cookie_and_cleanup_after_cancel():
             assert result.stdout == "42", result
     finally:
         await box.close()
+
+
+@mac
+@pytest.mark.asyncio
+async def test_composed_webdav_only_generates_requested_file():
+    calls = []
+
+    def generate(key):
+        calls.append(key)
+        return key
+
+    gen = b.GeneratedVolume(
+        {"foo": lambda: generate("foo"), "bar": lambda: generate("bar")}
+    )
+    selected = b.ManifestVolume({"a": (gen, "foo"), "b": (gen, "bar")})
+    box = b.Sandbox.create(mounts={"/input": b.CompositeVolume({"nested": selected})})
+    try:
+        async with box.spawn() as session:
+            result = await session.bash("cat input/nested/a")
+            assert result.exit_code == 0 and result.stdout == "foo", result
+            assert calls == ["foo"]
+    finally:
+        await box.close()

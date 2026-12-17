@@ -11,9 +11,9 @@ pageClass: api-reference api-detail
 
 <!-- api:WorkspaceHistory -->
 
-类 · `from best_sandbox import WorkspaceHistory` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/history.py#L24)
+类 · `from best_sandbox import WorkspaceHistory` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/history.py#L26)
 
-**方法索引**　[`__init__`](#workspacehistory-init) · [`capture`](#workspacehistory-capture) · [`diff`](#workspacehistory-diff) · [`read`](#workspacehistory-read) · [`restore`](#workspacehistory-restore)
+**方法索引**　[`__init__`](#workspacehistory-init) · [`capture`](#workspacehistory-capture) · [`open`](#workspacehistory-open) · [`diff`](#workspacehistory-diff) · [`read`](#workspacehistory-read) · [`restore`](#workspacehistory-restore)
 
 ## `__init__`
 
@@ -28,6 +28,13 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="workspacehistory-capture" data-path="capture" href="#workspacehistory-capture"><code>capture()</code></a><br><code class="api-type">str</code><br><small>async · 方法返回</small> | 排队保存当前工作区。相同内容复用已有分块，返回清单的 SHA-256。 |
 | <a class="api-member" id="workspacehistory-capture-session" data-path="capture.session" href="#workspacehistory-capture-session"><code>session</code></a><br><code class="api-type"><a href="./sandboxsession">SandboxSession</a></code><br><small>参数 · 必填</small> | 要保存的已打开会话。 |
+
+## `open`
+
+| [`WorkspaceHistory`](#workspacehistory) · `open` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="workspacehistory-open" data-path="open" href="#workspacehistory-open"><code>open()</code></a><br><code class="api-type"><a href="./volume">Volume</a></code><br><small>async · 方法返回</small> | 验证版本清单，返回只读文件卷。读取时只加载涉及的内容块，当前工作区保持原样。 |
+| <a class="api-member" id="workspacehistory-open-version" data-path="open.version" href="#workspacehistory-open-version"><code>version</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 由 capture 返回的完整清单摘要。 |
 
 ## `diff`
 
@@ -64,6 +71,10 @@ class WorkspaceHistory:
 
     async def capture(self, session: SandboxSession) -> str:
         """Queue a capture. Return the SHA-256 of the canonical UTF-8 manifest."""
+        ...
+
+    async def open(self, version: str) -> Volume:
+        """Mount an immutable manifest without restoring or reading all its blocks."""
         ...
 
     async def diff(self, before: str, after: str) -> dict[str, list[str]]:

@@ -855,6 +855,108 @@ Object.assign(common, {
     maxBytes: "本次读取允许返回的最大字节数。超过该值时应使调用失败。",
   },
   VolumeCommitOptions: { version },
+  ManifestVolume: {
+    ...volume,
+    "read.opts": "用 maxBytes 限制单次读取字节数。",
+    ...ctor(
+      "ManifestVolume",
+      {
+        files:
+          "键是公开的相对路径，值是来源卷和源文件相对路径的二元组。只列出明确选中的文件及其父目录。",
+      },
+      "只公开宿主选中的文件，可以跨卷重命名。映射固定，源内容仍可变化。每个别名都要单独授权。",
+    ),
+  },
+  GeneratedVolume: {
+    ...volume,
+    "read.opts": "用 maxBytes 限制单次读取字节数。",
+    ...ctor(
+      "GeneratedVolume",
+      {
+        files:
+          "每个相对路径对应一个无参数宿主函数，可同步或异步返回 UTF-8 文本或字节。",
+        maxBytes:
+          "同一实例所有生成文件的内容总上限，默认 8 MiB，最大 64 MiB。回调本身要限制计算和临时分配。",
+      },
+      "首次读取时调用宿主函数生成文件。结果占宿主内存。同步挂载会在脚本启动前读取全部可见文件。",
+    ),
+  },
+  SubVolume: {
+    ...volume,
+    "read.opts": "用 maxBytes 限制单次读取字节数。",
+    ...ctor(
+      "SubVolume",
+      {
+        source: "可读且可列举的来源卷，不能嵌套 bind。",
+        volume: "可读且可列举的来源卷，不能嵌套 bind。",
+        prefix: "来源卷下非空目录的相对路径，例如 reports/2026。",
+      },
+      "将来源卷中的一个目录作为只读根。该目录下后续新增的文件也可见，需授权整棵子树。",
+    ),
+  },
+  CompositeVolume: {
+    ...volume,
+    "read.opts": "用 maxBytes 限制单次读取字节数。",
+    ...ctor(
+      "CompositeVolume",
+      {
+        children:
+          "单段目录名到来源卷的映射。各卷需要允许读取和列举，不接受 bind 目录。",
+      },
+      "把多个来源放到互不重叠的一级子目录。只读。每个目录绑定一个卷，不合并同名路径。",
+    ),
+  },
+  OverlayVolume: {
+    ...volume,
+    "read.opts": "用 maxBytes 限制单次读取字节数。",
+    ...ctor(
+      "OverlayVolume",
+      {
+        lower: "内容稳定且可读可列举的底层卷。创建新副本时可再次引用它。",
+        maxBytes:
+          "覆盖内容和修改记录的合计预算。每个修改路径另计 192 字节和 UTF-8 路径长度。默认 8 MiB，最大 64 MiB。",
+      },
+      "保留私有文件修改和删除记录，原卷不变。限定已有目录。无改名、建删目录或自动合并，修改随实例释放。",
+    ),
+  },
+  ArchiveVolume: {
+    ...volume,
+    "read.opts": "用 maxBytes 限制单次读取字节数。",
+    ...ctor(
+      "ArchiveVolume",
+      {
+        data: "完整 ZIP 字节，输入最多 64 MiB。首次访问时统一检查路径、条目类型、数量和解压大小。",
+      },
+      "直接查看内存中的 ZIP，保留空目录。首次访问会解压完整归档。只读，解压后累计最多 32 MiB。",
+    ),
+  },
+  GitVolume: {
+    ...volume,
+    "read.opts": "用 maxBytes 限制单次读取字节数。",
+    ...ctor(
+      "GitVolume",
+      {
+        repository: "宿主可信的本地 Git 仓库路径。需要本机能运行 git。",
+        commitId:
+          "40 位或 64 位小写十六进制提交 ID。拒绝分支名、标签和短摘要。",
+      },
+      "读取本地仓库中固定提交的普通文件。依赖宿主 Git。只读，跳过链接和子模块，清单最多 4 MiB。",
+    ),
+  },
+  DatabaseVolume: {
+    ...volume,
+    "read.opts": "用 maxBytes 限制单次读取字节数。",
+    ...ctor(
+      "DatabaseVolume",
+      {
+        database: "宿主专用 SQLite 文件的绝对路径。只读实例要求库和表已存在。",
+        namespace: "非空命名空间。同一数据库内按它隔离路径，由宿主负责授权。",
+        capabilities,
+        options: opts,
+      },
+      "在 SQLite 中按命名空间持久保存文件和版本。默认只读。使用专用库，单文件原子更新，写入受 SQLite 锁约束。",
+    ),
+  },
   MemoryVolume: {
     ...volume,
     ...ctor(
@@ -1085,6 +1187,8 @@ Object.assign(common, {
       "str",
       "排队保存当前工作区。相同内容复用已有分块，返回清单的 SHA-256。",
     ],
+    open: "验证版本清单，返回只读文件卷。读取时只加载涉及的内容块，当前工作区保持原样。",
+    "open.version": "由 capture 返回的完整清单摘要。",
     "capture.session": "要保存的已打开会话。",
     diff: "只读取两份清单，返回新增、删除与变化的相对路径列表。",
     "diff.before": "旧版本的清单摘要。",

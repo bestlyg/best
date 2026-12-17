@@ -1,4 +1,5 @@
 from . import backends, config, core, runtimes, volumes
+from .archives import ArchiveVolume, GitVolume
 from .backends import (
     AgentEnvBackend,
     CubeSandboxBackend,
@@ -26,6 +27,7 @@ from .core import (
     SandboxStorage,
     SessionScope,
 )
+from .database import DatabaseVolume
 from .history import WorkspaceHistory
 from .manager import InstanceManager, ManagedBackend
 from .opendal import OpenDALVolume
@@ -43,6 +45,13 @@ from .plugins import (
 )
 from .runtimes import RuntimeKind
 from .vfs import VirtualFileSystem
+from .views import (
+    CompositeVolume,
+    GeneratedVolume,
+    ManifestVolume,
+    OverlayVolume,
+    SubVolume,
+)
 from .volumes import (
     DirectoryVolume,
     HttpVolume,
@@ -56,15 +65,20 @@ from .volumes import (
 
 __all__ = [
     "AgentEnvBackend",
+    "ArchiveVolume",
     "Command",
     "CommandResult",
+    "CompositeVolume",
     "CubeSandboxBackend",
     "CustomBackend",
+    "DatabaseVolume",
     "DirectoryVolume",
     "DockerSandboxBackend",
     "E2BSandboxBackend",
     "ExecutionEndEvent",
     "ExecutionStartEvent",
+    "GeneratedVolume",
+    "GitVolume",
     "HttpVolume",
     "InstanceManager",
     "InstanceOpenEvent",
@@ -72,9 +86,11 @@ __all__ = [
     "LinuxSandboxBackend",
     "MacOSSandboxBackend",
     "ManagedBackend",
+    "ManifestVolume",
     "MemoryVolume",
     "MicroVMBackend",
     "OpenDALVolume",
+    "OverlayVolume",
     "ProjFSBackend",
     "ResourceLimits",
     "RuntimeExecutor",
@@ -92,6 +108,7 @@ __all__ = [
     "SessionCloseEvent",
     "SessionOpenEvent",
     "SessionScope",
+    "SubVolume",
     "VirtualFileSystem",
     "Volume",
     "VolumeCapabilities",

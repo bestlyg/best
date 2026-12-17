@@ -24,6 +24,12 @@ async def test_history_reuses_blocks_and_restores_one_file():
             "changed": ["b"],
             "removed": ["sub/a"],
         }
+        view = await history.open(first)
+        assert await view.read("b") == b"before"
+        assert [item.name for item in await view.listdir("sub")] == ["a"]
+        assert await view.read_range("sub/a", (1 << 20) - 2, 4) == b"xxxx"
+        with pytest.raises(PermissionError):
+            await view.unlink("b")
         await history.restore(s, first, path="sub/a")
         assert await s.vfs.read_file("/workspace/b") == "after"
         assert [len(chunk) async for chunk in history.read(first, "sub/a")] == [
@@ -124,5 +130,23 @@ async def test_cancel_reaps_background_descendants():
             async with asyncio.timeout(4):
                 while alive():
                     await asyncio.sleep(0.05)
+    finally:
+        await box.close()
+
+
+async def test_history_range_checks_only_requested_blocks():
+    store = b.MemoryVolume(capabilities=b.VolumeCapabilities.read_write())
+    history = b.WorkspaceHistory(store)
+    box = b.Sandbox.create()
+    try:
+        async with box.spawn() as s:
+            await s.vfs.upload("/workspace/x", b"a" * (1 << 20) + b"last")
+            view = await history.open(await history.capture(s))
+            await store.unlink(b.volumes.sha256_digest(b"last"))
+            assert await view.read_range("x", 0, 2) == b"aa"
+            with pytest.raises(FileNotFoundError):
+                await view.read_range("x", 1 << 20, 1)
+            with pytest.raises(FileNotFoundError):
+                await view.read("x")
     finally:
         await box.close()

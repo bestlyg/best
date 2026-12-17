@@ -362,3 +362,81 @@ async def test_unknown_size_enrichment_does_not_read_contents():
         assert catalog.stats == 1
 
     await execute(live({"/data": catalog}, {}, check))
+
+
+async def test_first_page_rewind_and_nested_fallback():
+    class Counter(b.Volume):
+        calls = 0
+
+        async def listdir(self, path):
+            raise AssertionError("must stream")
+
+        async def iterdir(self, path):
+            for i in range(10000):
+                self.calls += 1
+                yield b.VolumeEntry(str(i), "file", 4)
+
+        async def read(self, path, *, max_bytes):
+            assert max_bytes == 4
+            return b"data"
+
+    source = Counter()
+    mount = b.CompositeVolume({"docs": b.SubVolume(source, "root")})
+
+    async def check(cfg, call):
+        path = "/assets/docs"
+        first = await call("list", path)
+        assert first["next"] == 32 and source.calls == 32
+        assert await call("stat", path + "/2") == {"size": 4}
+        assert await call("list", path) == first and source.calls == 32
+        assert (await call("list", path, offset=10))[
+            "next"
+        ] == 42 and source.calls == 42
+        assert (
+            base64.b64decode(await call("read", path + "/1", offset=1, length=2))
+            == b"at"
+        )
+
+    await execute(
+        live(
+            {"/assets": mount},
+            {"directory_page_entries": 32, "volume_fallback_bytes": 4},
+            check,
+        )
+    )
+
+
+async def test_concurrent_details_and_next_page_reuse_cursor():
+    class Slow(b.Volume):
+        async def iterdir(self, path):
+            for i in range(8):
+                await asyncio.sleep(0)
+                yield b.VolumeEntry(str(i), "file")
+
+        async def listdir(self, path):
+            raise AssertionError("unexpected eager list")
+
+        async def read(self, path, *, max_bytes):
+            raise AssertionError("unexpected eager read")
+
+        async def stat(self, path):
+            await asyncio.sleep(0)
+            return b.VolumeFileStat(size=0)
+
+    budget = Budget(b.ResourceLimits(directory_page_entries=4))
+    fs = b.VirtualFileSystem()
+    fs.mount("/data", Slow())
+    cache = DirectoryCache(fs, budget)
+    try:
+        await cache.page("/data", 0, False)
+        detail, second = await asyncio.gather(
+            cache.page("/data", 0, True), cache.page("/data", 4, False)
+        )
+        assert detail["entries"][0]["size"] == 0
+        assert second["entries"][0]["name"] == "4"
+        assert await cache.page("/data", 8, False) == {"entries": [], "next": None}
+        cache.clear()
+        with pytest.raises(VolumeLimitError, match="expired"):
+            await cache.page("/data", 4, False)
+    finally:
+        budget.close()

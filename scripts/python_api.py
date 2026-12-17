@@ -139,7 +139,10 @@ def members(node):
         function(node, "")
     elif type_alias(node):
         add("value", "类型", node.value)
-        if isinstance(node.value, ast.Subscript) and ast.unparse(node.value.value) == "Literal":
+        if (
+            isinstance(node.value, ast.Subscript)
+            and ast.unparse(node.value.value) == "Literal"
+        ):
             for item in node.value.slice.elts:
                 add(item.value, "取值", item)
     else:
@@ -207,6 +210,11 @@ def main():
             if isinstance(node, ast.ClassDef):
                 for base in node.bases:
                     parent = ast.unparse(base)
+                    if parent in ("_Projection", "_Stream", "_Indexed"):
+                        symbols[key]["code"] = symbols[key]["code"].replace(
+                            f"({parent})", "(Volume)", 1
+                        )
+                        parent = "Volume"
                     if parent == "_Local":
                         parent = "backends._Local"
                     if parent in symbols or parent in roots:

@@ -46,6 +46,7 @@ import {
   Volume,
   VolumeCapabilities,
 } from "./volumes.mjs";
+import { reader, storagePaths } from "./views.mjs";
 import { DirectoryVolume } from "./directory.mjs";
 import { sep } from "node:path";
 import {
@@ -253,7 +254,6 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
   private handle?: BackendExecution;
   private chunk?: { offset: number; data: Buffer };
   private resources = new Set<string>();
-  private http = new Map<string, HttpVolume>();
   private token?: string;
   private pending?: () => Promise<void>;
   private closed = false;
@@ -340,15 +340,15 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
         throw Error("bind cannot filter paths inside a directory");
       if (writable && this.workspaceCommit === "manual")
         throw Error("Writable bind cannot use manual commit");
-      for (const [other, source] of Object.entries(volumes)) {
-        if (
-          other !== target &&
-          source instanceof DirectoryVolume &&
-          (v.root === source.root ||
-            v.root.startsWith(source.root + sep) ||
-            source.root.startsWith(v.root + sep))
-        )
-          throw Error("Overlapping bind directories");
+      for (const [other, mounted] of Object.entries(volumes)) {
+        if (other === target) continue;
+        for (const root of storagePaths(mounted))
+          if (
+            v.root === root ||
+            v.root.startsWith(root + sep) ||
+            root.startsWith(v.root + sep)
+          )
+            throw Error("Overlapping bind directories");
       }
       mounts[name] = { mode: "bind", source: v.root, writable };
     }
@@ -474,24 +474,21 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
     const { budget } = directories;
     switch (op) {
       case "list":
-        return directories.page(
-          path,
-          f.offset ?? 0,
-          !!f.details,
-          this.http.get(parts(path)[0]),
-        );
+        return directories.page(path, f.offset ?? 0, !!f.details);
       case "stat":
       case "read": {
         let child: VolumeEntry | undefined;
         if (op === "stat") {
           const i = path.lastIndexOf("/");
-          const { index } = await directories.get(path.slice(0, i));
+          const { index } = await directories.get(
+            path.slice(0, i),
+            path.slice(i + 1),
+          );
           child = index.get(path.slice(i + 1));
           if (!child) throw new VolumeFileNotFoundError(path);
           if (child.type === "directory") return { dir: true };
         }
-        const [volume, p] = this.vfs.resolve(path, "read");
-        const v = this.http.get(parts(path)[0]) ?? volume;
+        const [v, p] = directories.reader(...this.vfs.resolve(path, "read"));
         if (op === "stat") {
           const size = child?.size ?? (await directories.size(path, v, p));
           return { size };
@@ -611,7 +608,6 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
         )
       : undefined;
     const snapshots = new Map<string, Snapshot>();
-    this.http.clear();
     this.live.clear();
     const mounts = this.planMounts(this.volumes);
     const directories = new DirectoryCache(this.vfs, budget);
@@ -626,9 +622,6 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
         mount.files = { ...snap.tree };
       } else if (mount.mode !== "bind") {
         this.live.add(root);
-        const v = this.volumes[root];
-        if (v.constructor === HttpVolume)
-          this.http.set(root, (v as HttpVolume).view(budget, root));
       }
     }
     signal.throwIfAborted();
@@ -636,7 +629,9 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
       this.vfs.resolve(args.cwd, "listDir");
       const cwd = args.cwd;
       if (this.live.has(parts(cwd)[0]))
-        await budget.io(budget.directoryBytes, () => directories.get(cwd));
+        await budget.io(budget.directoryBytes, () =>
+          directories.get(cwd, undefined, 1),
+        );
       else if (mounts[parts(cwd)[0].slice(1)].mode !== "bind")
         await this.vfs.listDir(cwd);
     }
@@ -645,8 +640,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
       if (mounts[root.slice(1)]?.mode === "bind")
         this.vfs.resolve(entry, "read");
       else if (this.live.has(root)) {
-        const [volume, p] = this.vfs.resolve(entry, "read"),
-          v = this.http.get(root) ?? volume;
+        const [v, p] = directories.reader(...this.vfs.resolve(entry, "read"));
         await budget.io(budget.fallback, async () => {
           if (v.stat === Volume.prototype.stat) {
             if ((await v.metadataSize(p)) === undefined)
@@ -709,7 +703,9 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
         if (f.method === "list" || f.method === "stat")
           amount = budget.directoryBytes;
         else if (f.method === "read") {
-          const [source] = this.vfs.resolve(f.path as string, "read");
+          const [source] = reader(
+            ...this.vfs.resolve(f.path as string, "read"),
+          );
           amount = budget.chunk;
           if (
             source instanceof HttpVolume ||
@@ -920,7 +916,6 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
       } finally {
         clearTimeout(timer!);
         volumeBudget?.close();
-        this.http.clear();
         this.chunk = undefined;
         this.states.set(callId, status);
         this.jobs.delete(callId);

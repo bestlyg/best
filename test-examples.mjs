@@ -20,6 +20,7 @@ const expected = {
   probe: { darwin: "macos ok", win32: "wsl ok", linux: "linux ok" }[
     process.platform
   ],
+  volumes: "21\n42",
   quickstart: "report-1\n10",
   "typed-command": "42\n2",
 };

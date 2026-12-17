@@ -1,0 +1,45 @@
+import { Tabs, Tab } from "@rspress/core/theme"
+
+# ZIP 归档卷
+
+要查看历史交付物或用户上传的 ZIP，可以将归档字节挂成只读目录。示例在已打开的会话 `s` 中取得 ZIP，随后把 `mounts` 交给另一个会话。
+
+## 在两个 SDK 中使用
+
+<Tabs>
+
+<Tab label="Python">
+
+```python
+from best_sandbox import ArchiveVolume
+
+data = await s.snapshot()
+mounts = {"/baseline": ArchiveVolume(data)}
+```
+
+</Tab>
+
+<Tab label="TypeScript">
+
+```ts
+import { ArchiveVolume } from "best-sandbox"
+
+const data = await s.snapshot()
+const mounts = { "/baseline": new ArchiveVolume(data) }
+```
+
+</Tab>
+
+</Tabs>
+
+## 使用边界
+
+首次访问在宿主内存中校验并解压完整 ZIP，不向宿主文件系统释放文件。后续范围读取只切取已解压的数据。支持存储和 Deflate，保留空目录，拒绝重名、路径穿越、加密项、符号链接和文件与目录冲突。
+
+输入最多 64 MiB，解压后总内容最多 32 MiB，显式条目和补出的父目录合计最多 4,096 项。处理过程中还会占用临时内存。要限制上传开销，请在宿主接收字节时先限流。大项目增量比对优先使用[历史版本卷](./history)。需要把文件放回可写工作区时参考[恢复快照](../concepts/archive)。
+
+## 相关接口
+
+- [Python 的 ArchiveVolume](../api/python/archivevolume)
+- [TypeScript 的 ArchiveVolume](../api/typescript/archivevolume)
+- [选择文件卷](./volume)与[挂载模式](./modes)

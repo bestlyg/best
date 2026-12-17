@@ -11,9 +11,9 @@ pageClass: api-reference api-detail
 
 <!-- api:WorkspaceHistory -->
 
-类 · `import { WorkspaceHistory } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/history.mts#L25)
+类 · `import { WorkspaceHistory } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/history.mts#L27)
 
-**方法索引**　[`constructor`](#workspacehistory-constructor) · [`capture`](#workspacehistory-capture) · [`diff`](#workspacehistory-diff) · [`read`](#workspacehistory-read) · [`restore`](#workspacehistory-restore)
+**方法索引**　[`constructor`](#workspacehistory-constructor) · [`capture`](#workspacehistory-capture) · [`open`](#workspacehistory-open) · [`diff`](#workspacehistory-diff) · [`read`](#workspacehistory-read) · [`restore`](#workspacehistory-restore)
 
 ## `constructor`
 
@@ -28,6 +28,13 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="workspacehistory-capture" data-path="capture" href="#workspacehistory-capture"><code>capture()</code></a><br><code class="api-type">Promise&lt;string&gt;</code><br><small>方法返回</small> | 排队保存当前工作区。相同内容复用已有分块，返回清单的 SHA-256。 |
 | <a class="api-member" id="workspacehistory-capture-session" data-path="capture.session" href="#workspacehistory-capture-session"><code>session</code></a><br><code class="api-type"><a href="./sandboxsession">SandboxSession</a></code><br><small>参数 · 必填</small> | 要保存的已打开会话。 |
+
+## `open`
+
+| [`WorkspaceHistory`](#workspacehistory) · `open` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="workspacehistory-open" data-path="open" href="#workspacehistory-open"><code>open()</code></a><br><code class="api-type">Promise&lt;<a href="./volume">Volume</a>&gt;</code><br><small>方法返回</small> | 验证版本清单，返回只读文件卷。读取时只加载涉及的内容块，当前工作区保持原样。 |
+| <a class="api-member" id="workspacehistory-open-version" data-path="open.version" href="#workspacehistory-open-version"><code>version</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 由 capture 返回的完整清单摘要。 |
 
 ## `diff`
 
@@ -67,6 +74,8 @@ export declare class WorkspaceHistory {
   constructor(store: Volume);
   /** Queue a capture. Return the SHA-256 of the canonical UTF-8 manifest. */
   capture(session: SandboxSession): Promise<string>;
+  /** Mount an immutable manifest without restoring or reading all its blocks. */
+  open(version: string): Promise<Volume>;
   /** List added, changed and removed relative paths without loading file bodies. */
   diff(
     before: string,

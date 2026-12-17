@@ -1,0 +1,51 @@
+import { Tabs, Tab } from "@rspress/core/theme"
+
+# 组合卷
+
+如果 Agent 只需要记住一个入口，可以把多个来源分别放到同一根目录下。根目录由宿主定义。从子目录开始，列举和读取只调用选中的来源。
+
+## 在两个 SDK 中使用
+
+<Tabs>
+
+<Tab label="Python">
+
+```python
+from best_sandbox import CompositeVolume, GeneratedVolume, MemoryVolume
+
+view = CompositeVolume({
+    "docs": MemoryVolume({"intro.txt": "hello"}),
+    "data": GeneratedVolume({"today.csv": lambda: "42"}),
+})
+mounts = {"/assets": view}
+```
+
+</Tab>
+
+<Tab label="TypeScript">
+
+```ts
+import { CompositeVolume, GeneratedVolume, MemoryVolume } from "best-sandbox"
+
+const view = new CompositeVolume({
+  docs: new MemoryVolume({ "intro.txt": "hello" }),
+  data: new GeneratedVolume({ "today.csv": () => "42" }),
+})
+const mounts = { "/assets": view }
+```
+
+</Tab>
+
+</Tabs>
+
+## 使用边界
+
+脚本可以分别打开 `assets/docs/intro.txt` 和 `assets/data/today.csv`。映射的键必须是单段目录名。要进一步嵌套目录可再组合卷。来源卷必须可读、可列举，禁止嵌套 `bind`。
+
+所有子树都只读，底层卷允许写入也一样。需要不同权限或挂载方式时，给它们分配不同的顶层挂载点。要把多份文件放在同一个目录下，用[清单卷](./manifest)逐个指定公开名称。
+
+## 相关接口
+
+- [Python 的 CompositeVolume](../api/python/compositevolume)
+- [TypeScript 的 CompositeVolume](../api/typescript/compositevolume)
+- [选择文件卷](./volume)与[挂载模式](./modes)

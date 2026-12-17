@@ -5,12 +5,30 @@ import {
   type VolumeEntry,
   HttpVolume,
 } from "./volumes.mjs";
+import { reader } from "./views.mjs";
 import type { Budget } from "./budget.mjs";
-type Directory = { entries: VolumeEntry[]; index: Map<string, VolumeEntry> };
+type Directory = {
+  entries: VolumeEntry[];
+  index: Map<string, VolumeEntry>;
+  cost: number;
+  cursor: AsyncIterator<VolumeEntry>;
+  done: boolean;
+};
 
 /** Per-execution authorized metadata, paging and whole-file fallback. */
 export class DirectoryCache {
   private generation = 0;
+  private http = new Map<Volume, Volume>();
+  reader(volume: Volume, path: string): readonly [Volume, string] {
+    const [v, p] = reader(volume, path);
+    if (v.constructor !== HttpVolume) return [v, p];
+    if (!this.http.has(v))
+      this.http.set(
+        v,
+        (v as HttpVolume).view(this.budget, String(this.http.size)),
+      );
+    return [this.http.get(v)!, p];
+  }
   constructor(
     private vfs: VirtualFileSystem,
     readonly budget: Budget,
@@ -23,36 +41,101 @@ export class DirectoryCache {
       kind + ":" + this.generation + ":" + this.vfs.generation + ":" + path
     );
   }
-  async get(path: string): Promise<Directory> {
-    const [volume] = this.vfs.resolve(path, "listDir");
-    const key = this.key("directory", path);
-    const existing = this.budget.get<Directory>(key);
-    if (existing) return existing;
-    const entries: VolumeEntry[] = [],
-      index = new Map<string, VolumeEntry>();
-    let cost = 256 + Buffer.byteLength(path);
+  private pending = new Map<string, Promise<void>>();
+  get(path: string, name?: string, limit = Infinity) {
+    return this.serial(path, () => this.advance(path, name, 0, limit));
+  }
+  private serial<T>(path: string, task: () => Promise<T>) {
+    const request = (this.pending.get(path) ?? Promise.resolve()).then(task);
+    const release = () => {
+      if (this.pending.get(path) === pending) this.pending.delete(path);
+    };
+    const pending = request.then(release, release);
+    this.pending.set(path, pending);
+    return request;
+  }
+  private start(path: string): Directory {
     const charge = (child: VolumeEntry) => {
       if (--this.budget.entries < 0)
         this.budget.fail("Volume entry limit exceeded");
-      cost +=
+      state.cost +=
         192 +
         Buffer.byteLength(child.name) +
         Buffer.byteLength(child.version ?? "");
-      if (cost > this.budget.directoryBytes)
+      if (state.cost > this.budget.directoryBytes)
         this.budget.fail("Volume directory exceeds in-flight byte limit");
     };
-    for await (const child of this.vfs.entries(path, charge)) {
-      entries.push(child);
-      index.set(child.name, child);
+    const state: Directory = {
+      entries: [],
+      index: new Map(),
+      cost: 256 + Buffer.byteLength(path),
+      cursor: this.vfs.entries(path, charge)[Symbol.asyncIterator](),
+      done: false,
+    };
+    return state;
+  }
+  private async advance(
+    path: string,
+    name: string | undefined,
+    offset: number,
+    limit: number,
+  ) {
+    const [volume] = this.vfs.resolve(path, "listDir");
+    const key = this.key("directory", path);
+    let state = this.budget.get<Directory>(key);
+    if (state) {
+      if (offset > state.entries.length)
+        throw Error("Invalid directory offset");
+      if (
+        state.done ||
+        (name !== undefined && state.index.has(name)) ||
+        state.entries.length >= limit
+      )
+        return state;
+      this.budget.drop(key, state);
     }
-    const result = { entries, index };
-    this.budget.put(
-      key,
-      result,
-      cost,
-      volume.capabilities.writable ? 250 : undefined,
-    );
-    return result;
+    if (!state) {
+      if (offset) this.budget.fail("Directory pagination expired");
+      state = this.start(path);
+    }
+    if (offset > state.entries.length) throw Error("Invalid directory offset");
+    try {
+      while (!state.done && state.entries.length < limit) {
+        if (name !== undefined && state.index.has(name)) break;
+        const item = await state.cursor.next();
+        if (item.done) {
+          state.done = true;
+          break;
+        }
+        state.entries.push(item.value);
+        state.index.set(item.value.name, item.value);
+      }
+      if (key !== this.key("directory", path))
+        this.budget.fail("Directory changed during pagination");
+      const cursor = state.cursor;
+      if (
+        !this.budget.put(
+          key,
+          state,
+          state.cost,
+          volume.capabilities.writable ? 250 : undefined,
+          false,
+          state.done
+            ? undefined
+            : () => {
+                void cursor.return?.().catch(() => {});
+              },
+        ) &&
+        !state.done
+      ) {
+        await cursor.return?.();
+      }
+      return state;
+    } catch (error) {
+      this.clear();
+      await state.cursor.return?.();
+      throw error;
+    }
   }
   async size(path: string, v: Volume, p: string, listing = false) {
     const key = this.key("size", path);
@@ -76,15 +159,19 @@ export class DirectoryCache {
       );
     return size;
   }
-  async page(
-    path: string,
-    offset: number,
-    details: boolean,
-    http?: HttpVolume,
-  ) {
-    const { entries } = await this.get(path);
-    if (!Number.isSafeInteger(offset) || offset < 0 || offset > entries.length)
+  page(path: string, offset: number, details: boolean) {
+    // Keep the cursor available until the page finishes enriching metadata.
+    return this.serial(path, () => this.buildPage(path, offset, details));
+  }
+  private async buildPage(path: string, offset: number, details: boolean) {
+    if (!Number.isSafeInteger(offset) || offset < 0)
       throw Error("Invalid directory offset");
+    const { entries, done } = await this.advance(
+      path,
+      undefined,
+      offset,
+      offset + this.budget.page,
+    );
     const page: VolumeEntry[] = [];
     let remaining = Math.min(1 << 20, this.budget.inflight);
     for (const child of entries.slice(offset, offset + this.budget.page)) {
@@ -94,7 +181,9 @@ export class DirectoryCache {
         const [volume, p] = this.vfs.resolve(path + "/" + name, "read");
         size = await this.size(
           path + "/" + name,
-          http ?? volume,
+          volume.constructor === HttpVolume
+            ? this.reader(volume, p)[0]
+            : volume,
           p,
           true,
         ).catch(() => undefined);
@@ -109,9 +198,10 @@ export class DirectoryCache {
       page.push(item);
     }
     const end = offset + page.length;
-    if (end < entries.length && !this.budget.get(this.key("directory", path)))
+    const more = !done || end < entries.length;
+    if (more && !this.budget.get(this.key("directory", path)))
       this.budget.fail("Insufficient cache or TTL for directory pagination");
-    return { entries: page, next: end < entries.length ? end : null };
+    return { entries: page, next: more ? end : null };
   }
   async whole(path: string, v: Volume, p: string) {
     const key = this.key("whole", path);

@@ -1,0 +1,117 @@
+---
+title: ManifestVolume · TypeScript API
+pageClass: api-reference api-detail
+---
+
+# ManifestVolume {#manifestvolume}
+
+[TypeScript API](../typescript) · [卷与文件](../typescript#卷与文件) · [Python 的 `ManifestVolume`](../python/manifestvolume)
+
+[清单卷](../../volumes/manifest)只公开宿主选中的文件，可以跨卷重命名。映射固定，源内容仍可变化。每个别名都要单独授权。
+
+<!-- api:ManifestVolume -->
+
+类 · `import { ManifestVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/views.mts#L142)
+
+**方法索引**　[`constructor`](#manifestvolume-constructor) · [`listDir`](#manifestvolume-listdir) · [`read`](#manifestvolume-read) · [`stat`](#manifestvolume-stat) · [`readRange`](#manifestvolume-readrange) · [`commit`](#manifestvolume-commit) · [`unlink`](#manifestvolume-unlink) · [`rename`](#manifestvolume-rename) · [`mkdir`](#manifestvolume-mkdir) · [`rmdir`](#manifestvolume-rmdir) · [`iterDir`](#manifestvolume-iterdir)
+
+## 成员与类型
+
+| [`ManifestVolume`](#manifestvolume) · 成员与类型 | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="manifestvolume-capabilities" data-path="capabilities" href="#manifestvolume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>属性 · 来自 [Volume](./volume)</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
+
+## `constructor`
+
+| [`ManifestVolume`](#manifestvolume) · `constructor` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="manifestvolume-constructor" data-path="constructor" href="#manifestvolume-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./manifestvolume">ManifestVolume</a></code><br><small>构造</small> | 只公开宿主选中的文件，可以跨卷重命名。映射固定，源内容仍可变化。每个别名都要单独授权。 |
+| <a class="api-member" id="manifestvolume-constructor-files" data-path="constructor.files" href="#manifestvolume-constructor-files"><code>files</code></a><br><code class="api-type">Readonly&lt;Record&lt;string, readonly &#91;<a href="./volume">Volume</a>, string&#93;&gt;&gt;</code><br><small>参数 · 必填</small> | 键是公开的相对路径，值是来源卷和源文件相对路径的二元组。只列出明确选中的文件及其父目录。 |
+
+## `listDir`
+
+| [`ManifestVolume`](#manifestvolume) · `listDir` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="manifestvolume-listdir" data-path="listDir" href="#manifestvolume-listdir"><code>listDir()</code></a><br><code class="api-type">Promise&lt;<a href="./volumeentry">VolumeEntry</a>&#91;&#93;&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 返回直接子项，目录用 type 标识，名称不含父路径和斜线。 |
+| <a class="api-member" id="manifestvolume-listdir-path" data-path="listDir.path" href="#manifestvolume-listdir-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内目录，空字符串表示卷根目录。 |
+
+## `read`
+
+| [`ManifestVolume`](#manifestvolume) · `read` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="manifestvolume-read" data-path="read" href="#manifestvolume-read"><code>read()</code></a><br><code class="api-type">Promise&lt;Uint8Array&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 读取文件的完整字节内容。实现应在读取时限制大小。 |
+| <a class="api-member" id="manifestvolume-read-path" data-path="read.path" href="#manifestvolume-read-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+| <a class="api-member" id="manifestvolume-read-options" data-path="read.options" href="#manifestvolume-read-options"><code>options</code></a><br><code class="api-type"><a href="./volumereadoptions">VolumeReadOptions</a></code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 传入 maxBytes 控制可读的字节上限。 |
+
+## `stat`
+
+| [`ManifestVolume`](#manifestvolume) · `stat` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="manifestvolume-stat" data-path="stat" href="#manifestvolume-stat"><code>stat()</code></a><br><code class="api-type">Promise&lt;<a href="./volumefilestat">VolumeFileStat</a>&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 查询文件大小和内容版本。默认实现读取文件并对字节计算 SHA-256。 |
+| <a class="api-member" id="manifestvolume-stat-path" data-path="stat.path" href="#manifestvolume-stat-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+
+## `readRange`
+
+| [`ManifestVolume`](#manifestvolume) · `readRange` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="manifestvolume-readrange" data-path="readRange" href="#manifestvolume-readrange"><code>readRange()</code></a><br><code class="api-type">Promise&lt;Uint8Array&lt;ArrayBuffer&gt;&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 读取指定字节区间。默认实现先读取完整文件再切片，大文件服务可覆写。 |
+| <a class="api-member" id="manifestvolume-readrange-path" data-path="readRange.path" href="#manifestvolume-readrange-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+| <a class="api-member" id="manifestvolume-readrange-offset" data-path="readRange.offset" href="#manifestvolume-readrange-offset"><code>offset</code></a><br><code class="api-type">number</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 从 0 开始的字节偏移，按字节定位。 |
+| <a class="api-member" id="manifestvolume-readrange-length" data-path="readRange.length" href="#manifestvolume-readrange-length"><code>length</code></a><br><code class="api-type">number</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 最多返回的字节数，接近文件末尾时结果可能更短。 |
+
+## `commit`
+
+| [`ManifestVolume`](#manifestvolume) · `commit` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="manifestvolume-commit" data-path="commit" href="#manifestvolume-commit"><code>commit()</code></a><br><code class="api-type">Promise&lt;string&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 校验版本后写入文件并返回新版本。基类和只读卷拒绝写入。 |
+| <a class="api-member" id="manifestvolume-commit-path" data-path="commit.path" href="#manifestvolume-commit-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+| <a class="api-member" id="manifestvolume-commit-content" data-path="commit.content" href="#manifestvolume-commit-content"><code>content</code></a><br><code class="api-type">Uint8Array</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 文件的完整新内容。这次写入会替换旧内容。 |
+| <a class="api-member" id="manifestvolume-commit-opts" data-path="commit.opts" href="#manifestvolume-commit-opts"><code>opts</code></a><br><code class="api-type"><a href="./volumecommitoptions">VolumeCommitOptions</a></code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 必须显式给出 version，区分创建和覆盖。 |
+
+## `unlink`
+
+| [`ManifestVolume`](#manifestvolume) · `unlink` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="manifestvolume-unlink" data-path="unlink" href="#manifestvolume-unlink"><code>unlink()</code></a><br><code class="api-type">Promise&lt;void&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 删除单个文件。只读卷拒绝该操作。 |
+| <a class="api-member" id="manifestvolume-unlink-path" data-path="unlink.path" href="#manifestvolume-unlink-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+
+## `rename`
+
+| [`ManifestVolume`](#manifestvolume) · `rename` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="manifestvolume-rename" data-path="rename" href="#manifestvolume-rename"><code>rename()</code></a><br><code class="api-type">Promise&lt;void&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 在卷内把源条目移动到未占用的目标路径。内存卷的实现只处理文件。 |
+| <a class="api-member" id="manifestvolume-rename-source" data-path="rename.source" href="#manifestvolume-rename-source"><code>source</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 已有条目的卷内相对路径。 |
+| <a class="api-member" id="manifestvolume-rename-target" data-path="rename.target" href="#manifestvolume-rename-target"><code>target</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 目标的卷内相对路径，不能与已有条目冲突。 |
+
+## `mkdir`
+
+| [`ManifestVolume`](#manifestvolume) · `mkdir` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="manifestvolume-mkdir" data-path="mkdir" href="#manifestvolume-mkdir"><code>mkdir()</code></a><br><code class="api-type">Promise&lt;void&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 新建子目录，内置可写卷要求父目录已经存在。 |
+| <a class="api-member" id="manifestvolume-mkdir-path" data-path="mkdir.path" href="#manifestvolume-mkdir-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+
+## `rmdir`
+
+| [`ManifestVolume`](#manifestvolume) · `rmdir` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="manifestvolume-rmdir" data-path="rmdir" href="#manifestvolume-rmdir"><code>rmdir()</code></a><br><code class="api-type">Promise&lt;void&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 移除空目录，有剩余条目时失败。 |
+| <a class="api-member" id="manifestvolume-rmdir-path" data-path="rmdir.path" href="#manifestvolume-rmdir-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+
+## `iterDir`
+
+| [`ManifestVolume`](#manifestvolume) · `iterDir` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="manifestvolume-iterdir" data-path="iterDir" href="#manifestvolume-iterdir"><code>iterDir()</code></a><br><code class="api-type">AsyncIterable&lt;<a href="./volumeentry">VolumeEntry</a>&gt;</code><br><small>方法返回</small> | 按顺序产出直接子项。默认遍历完整列表，支持分页的数据源可覆盖此方法逐页获取。 |
+| <a class="api-member" id="manifestvolume-iterdir-path" data-path="iterDir.path" href="#manifestvolume-iterdir-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内目录，空字符串表示卷根目录。 |
+
+## 定义与源码注释
+
+```ts
+/** Expose only explicitly mapped files, under host-selected names. */
+export declare class ManifestVolume extends Volume {
+  constructor(files: Readonly<Record<string, readonly [Volume, string]>>);
+  iterDir(path: string): AsyncIterable<VolumeEntry>;
+}
+```
+
+<!-- /api -->

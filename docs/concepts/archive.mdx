@@ -145,6 +145,8 @@ await s.restore(data, { replace: true })
 
 ## 按内容保存多个版本
 
+只想把之前的工作区挂到另一个目录时，使用 [await history.open(version)](../volumes/history)。已有 ZIP 可以直接用 [ArchiveVolume](../volumes/archive) 查看。两种视图都只读。
+
 频繁保存的工作区可使用 [WorkspaceHistory](../api/python/workspacehistory)。先准备一个独立的宿主存储卷，按授权范围隔离，禁止将它挂给脚本。下面用内存卷演示，长期保存时改用专用目录卷。示例中的 `s` 是已经打开的会话。
 
 <Tabs>

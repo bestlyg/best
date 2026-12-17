@@ -1,9 +1,12 @@
 """Per-execution authorized metadata, paging and whole-file fallback."""
 
+import asyncio
 import json
+from weakref import WeakValueDictionary
 
 from ._budget import Budget
 from .vfs import VirtualFileSystem
+from .views import _reader
 from .volumes import HttpVolume, Volume
 
 
@@ -12,6 +15,16 @@ class DirectoryCache:
         self.vfs = vfs
         self.budget = budget
         self.generation = 0
+        self._locks = WeakValueDictionary()
+        self._http = {}
+
+    def reader(self, volume, key):
+        v, p = _reader(volume, key)
+        if type(v) is HttpVolume:
+            if v not in self._http:
+                self._http[v] = v._view(self.budget)
+            v = self._http[v]
+        return v, p
 
     def clear(self):
         self.generation += 1
@@ -19,32 +32,60 @@ class DirectoryCache:
     def key(self, kind, path):
         return kind, self.generation, self.vfs._generation, path
 
-    async def get(self, path):
+    async def get(self, path, name=None, *, limit=None):
+        async with self._locks.setdefault(path, asyncio.Lock()):
+            entries, index, _ = await self._advance(path, name=name, limit=limit)
+            return entries, index
+
+    async def _advance(self, path, *, offset=0, limit=None, name=None):
+        # One authorized iterator serves forward pages, rewinds and point lookups.
         volume, _ = self.vfs._resolve(path, "listdir")
         key = self.key("directory", path)
-        cached = self.budget.get(key)
-        if cached is not None:
-            return cached
-        entries = []
-        index = {}
-        cost = 256 + len(path.encode())
-
-        def charge(child):
-            nonlocal cost
-            self.budget.entries -= 1
-            if self.budget.entries < 0:
-                self.budget.fail("Volume entry limit exceeded")
-            cost += 192 + len(child.name.encode()) + len((child.version or "").encode())
-            if cost > self.budget.directory_bytes:
-                self.budget.fail("Volume directory exceeds in-flight byte limit")
-
-        async for child in self.vfs._entries(path, charge):
-            entries.append(child)
-            index[child.name] = child
-        result = entries, index
-        ttl = 0.25 if volume.capabilities.writable else None
-        self.budget.put(key, result, cost, ttl=ttl)
-        return result
+        state = self.budget.get(key)
+        if state is not None:
+            if offset > len(state.entries):
+                raise ValueError("Invalid directory offset")
+            if (
+                state.done
+                or (name is not None and name in state.index)
+                or (limit is not None and len(state.entries) >= limit)
+            ):
+                return state.entries, state.index, state.done
+            state = self.budget.take(key)
+        if state is None:
+            if offset:
+                self.budget.fail("Directory pagination expired")
+            state = _Listing(self.vfs, path, self.budget)
+        if offset > len(state.entries):
+            raise ValueError("Invalid directory offset")
+        try:
+            while not state.done and (limit is None or len(state.entries) < limit):
+                if name is not None and name in state.index:
+                    break
+                child = await anext(state.cursor, None)
+                if child is None:
+                    state.done = True
+                    break
+                state.entries.append(child)
+                state.index[child.name] = child
+            if key != self.key("directory", path):
+                self.budget.fail("Directory changed during pagination")
+            if (
+                not self.budget.put(
+                    key,
+                    state,
+                    state.cost,
+                    ttl=0.25 if volume.capabilities.writable else None,
+                    dispose=None if state.done else state.dispose,
+                )
+                and not state.done
+            ):
+                await state.cursor.aclose()
+            return state.entries, state.index, state.done
+        except BaseException:
+            self.clear()
+            await state.cursor.aclose()
+            raise
 
     async def size(self, path, v, p, *, listing=False):
         """Enrich unknown lengths without triggering a whole read while listing."""
@@ -72,10 +113,18 @@ class DirectoryCache:
             )
         return size
 
-    async def page(self, path, offset, details, http):
-        entries, _ = await self.get(path)
-        if type(offset) is not int or not 0 <= offset <= len(entries):
+    async def page(self, path, offset, details):
+        # Hold through metadata enrichment: another cursor advance temporarily
+        # removes this listing from the LRU while it is in flight.
+        async with self._locks.setdefault(path, asyncio.Lock()):
+            return await self._page(path, offset, details)
+
+    async def _page(self, path, offset, details):
+        if type(offset) is not int or offset < 0:
             raise ValueError("Invalid directory offset")
+        entries, _, done = await self._advance(
+            path, offset=offset, limit=offset + self.budget.page
+        )
         page = []
         remaining = min(1 << 20, self.budget.inflight)
         for child in entries[offset : offset + self.budget.page]:
@@ -83,9 +132,11 @@ class DirectoryCache:
             size = child.size
             if details and child.type == "file" and size is None:
                 volume, p = self.vfs._resolve(f"{path}/{child.name}", "read")
+                if type(volume) is HttpVolume:
+                    volume, p = self.reader(volume, p)
                 try:
                     size = await self.size(
-                        f"{path}/{child.name}", http or volume, p, listing=True
+                        f"{path}/{child.name}", volume, p, listing=True
                     )
                 except (OSError, KeyError, ValueError):
                     pass  # Unknown size is distinct from an empty file.
@@ -103,9 +154,10 @@ class DirectoryCache:
                 break
             page.append(item)
         end = offset + len(page)
-        if end < len(entries) and self.budget.get(self.key("directory", path)) is None:
+        more = not done or end < len(entries)
+        if more and self.budget.get(self.key("directory", path)) is None:
             self.budget.fail("Insufficient cache or TTL for directory pagination")
-        return {"entries": page, "next": end if end < len(entries) else None}
+        return {"entries": page, "next": end if more else None}
 
     async def whole(self, path, v: Volume, p):
         key = self.key("whole", path)
@@ -115,7 +167,7 @@ class DirectoryCache:
         ceiling = self.budget.fallback
         parent, _, name = path.rpartition("/")
         listing = self.budget.get(self.key("directory", parent))
-        if listing and (getattr(listing[1].get(name), "size", None) or 0) > ceiling:
+        if listing and (getattr(listing.index.get(name), "size", None) or 0) > ceiling:
             self.budget.fail("Volume whole-file fallback exceeds byte limit")
         try:
             data = await v.read(p, max_bytes=ceiling)
@@ -126,3 +178,32 @@ class DirectoryCache:
         if not v.capabilities.writable:
             self.budget.put(key, data, len(data) + len(path.encode()) + 128)
         return data
+
+
+class _Listing:
+    def __init__(self, vfs, path, budget):
+        self.cost = 256 + len(path.encode())
+        self.entries = []
+        self.index = {}
+        self.done = False
+
+        def charge(child):
+            budget.entries -= 1
+            if budget.entries < 0:
+                budget.fail("Volume entry limit exceeded")
+            self.cost += (
+                192 + len(child.name.encode()) + len((child.version or "").encode())
+            )
+            if self.cost > budget.directory_bytes:
+                budget.fail("Volume directory exceeds in-flight byte limit")
+
+        self.cursor = vfs._entries(path, charge)
+        self.loop = asyncio.get_running_loop()
+
+    def dispose(self):
+        # Another execution can evict us from a different worker thread.
+        if not self.loop.is_closed():
+            self.loop.call_soon_threadsafe(self._close)
+
+    def _close(self):
+        self.loop.create_task(self.cursor.aclose())

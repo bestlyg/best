@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import type { SandboxSession } from "./core.mjs";
 import type { RunnerFileTree } from "./contracts.mjs";
+import { IndexedVolume } from "./archives.mjs";
+import { FileIndex } from "./views.mjs";
 import { Transfer } from "./workspace.mjs";
 import {
   VOLUME_MAX_BYTES,
@@ -126,6 +128,61 @@ export class WorkspaceHistory {
       out.set(path, [key, parts]);
     }
     return out;
+  }
+  /** Mount an immutable manifest without restoring or reading all its blocks. */
+  async open(version: string): Promise<Volume> {
+    const history = this,
+      manifest = await this.manifest(version),
+      tree = new FileIndex();
+    for (const [path, [key]] of manifest) {
+      if (key === null) tree.add(path, true);
+      else tree.add(path, false, Number(key.split("-")[0]), key);
+    }
+    return new (class extends IndexedVolume {
+      override sources = [history.store];
+      protected override async index() {
+        return tree;
+      }
+      async read(path: string, { maxBytes } = { maxBytes: VOLUME_MAX_BYTES }) {
+        const size = tree.file(path).size!;
+        if (size > maxBytes) throw Error("File exceeds limit");
+        const data = new Uint8Array(size);
+        let offset = 0;
+        for await (const block of history.blocks(manifest.get(path)!)) {
+          data.set(block, offset);
+          offset += block.byteLength;
+        }
+        return data;
+      }
+      override async readRange(path: string, offset: number, length: number) {
+        const size = tree.file(path).size!;
+        if (
+          !Number.isSafeInteger(offset) ||
+          !Number.isSafeInteger(length) ||
+          offset < 0 ||
+          length < 0
+        )
+          throw Error("Invalid range");
+        const end = Math.min(size, offset + length);
+        const data = new Uint8Array(Math.max(0, end - offset));
+        const parts = manifest.get(path)![1];
+        for (
+          let i = Math.floor(offset / BLOCK);
+          i * BLOCK < end && offset < end;
+          i++
+        ) {
+          const block = await history.get(parts[i], BLOCK);
+          const start = i * BLOCK;
+          if (block.length !== Math.min(BLOCK, size - start))
+            throw Error("Incomplete history block");
+          data.set(
+            block.subarray(Math.max(0, offset - start), end - start),
+            Math.max(0, start - offset),
+          );
+        }
+        return data;
+      }
+    })();
   }
   /** List added, changed and removed relative paths without loading file bodies. */
   async diff(before: string, after: string) {

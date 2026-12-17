@@ -6,7 +6,7 @@ import ApiLookup from "../../theme/ApiLookup"
 
 # TypeScript API 参考
 
-`best-sandbox 0.5.0` · Node.js 22.19 及以上 · ESM · [Python API](./python) · [安装与用法](#安装与用法) · [运行完整示例](../guide#生成一份报告)
+`best-sandbox 0.6.0` · Node.js 22.19 及以上 · ESM · [Python API](./python) · [安装与用法](#安装与用法) · [运行完整示例](../guide#生成一份报告)
 
 <ApiLookup language="typescript" />
 
@@ -65,7 +65,7 @@ import ApiLookup from "../../theme/ApiLookup"
 `Volume` 的路径相对于挂载根目录。`SandboxSession` 的路径是含挂载名的逻辑绝对路径。
 
 - [VirtualFileSystem](./typescript/virtualfilesystem) 管理独立或会话内的挂载与文件操作
-- [WorkspaceHistory](./typescript/workspacehistory) 按内容保存工作区版本、比较差异并恢复单个文件
+- [WorkspaceHistory](./typescript/workspacehistory) 保存、比较、只读打开和恢复工作区版本
 - [OpenDALVolume](./typescript/opendalvolume) 通过 Apache OpenDAL 接入存储
 - [VolumeMounts](./typescript/volumemounts) 从挂载路径到文件卷的映射
 - [Volume](./typescript/volume) 实现自定义卷
@@ -76,6 +76,14 @@ import ApiLookup from "../../theme/ApiLookup"
 - [VolumeFileStat](./typescript/volumefilestat) 查看文件大小、类型与版本
 - [VolumeReadOptions](./typescript/volumereadoptions) 指定读取上限
 - [VolumeCommitOptions](./typescript/volumecommitoptions) 指定写入的版本条件
+- [ManifestVolume](./typescript/manifestvolume) 只公开宿主选中的文件，可以跨卷重命名
+- [GeneratedVolume](./typescript/generatedvolume) 首次读取时调用宿主函数生成文件
+- [SubVolume](./typescript/subvolume) 将来源卷中的一个目录作为只读根
+- [CompositeVolume](./typescript/compositevolume) 把多个来源放到互不重叠的一级子目录
+- [OverlayVolume](./typescript/overlayvolume) 保留私有文件修改和删除记录，原卷不变
+- [ArchiveVolume](./typescript/archivevolume) 直接查看内存中的 ZIP，保留空目录
+- [GitVolume](./typescript/gitvolume) 读取本地仓库中固定提交的普通文件
+- [DatabaseVolume](./typescript/databasevolume) 在 SQLite 中按命名空间持久保存文件和版本
 - [MemoryVolume](./typescript/memoryvolume) 在内存中保存文件
 - [DirectoryVolume](./typescript/directoryvolume) 映射私有宿主目录
 - [HttpVolume](./typescript/httpvolume) 挂载只读 HTTP 文件
@@ -128,7 +136,7 @@ import ApiLookup from "../../theme/ApiLookup"
 
 ## 安装与用法
 
-用 `pnpm add /path/to/dist/best-sandbox-0.5.0.tgz` [安装本地压缩包](../release#使用本地发行包)。类、常量和函数使用普通导入，接口与类型别名使用 `import type`。下例只调用宿主文件 API，无需启动计算实例。
+用 `pnpm add /path/to/dist/best-sandbox-0.6.0.tgz` [安装本地压缩包](../release#使用本地发行包)。类、常量和函数使用普通导入，接口与类型别名使用 `import type`。下例只调用宿主文件 API，无需启动计算实例。
 
 ```ts
 import { Sandbox, type SandboxOptions } from "best-sandbox"

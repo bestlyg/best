@@ -1,0 +1,47 @@
+import { Tabs, Tab } from "@rspress/core/theme"
+
+# 清单卷
+
+把检索命中的两个文件交给 AI 时，先由宿主完成授权，再为每个文件选择易读的名字。清单卷在内存中建立目录树，列目录时不会枚举来源卷或触发生成函数。脚本无法通过清单读到来源卷的同级文件。
+
+## 在两个 SDK 中使用
+
+<Tabs>
+
+<Tab label="Python">
+
+```python
+from best_sandbox import ManifestVolume, MemoryVolume
+
+store = MemoryVolume({"raw/42": "42", "raw/43": "hidden"})
+view = ManifestVolume({"sales/today.csv": (store, "raw/42")})
+mounts = {"/input": view}
+```
+
+</Tab>
+
+<Tab label="TypeScript">
+
+```ts
+import { ManifestVolume, MemoryVolume } from "best-sandbox"
+
+const store = new MemoryVolume({ "raw/42": "42", "raw/43": "hidden" })
+const view = new ManifestVolume({ "sales/today.csv": [store, "raw/42"] })
+const mounts = { "/input": view }
+```
+
+</Tab>
+
+</Tabs>
+
+## 使用边界
+
+挂载后脚本用 `cat input/sales/today.csv` 读取。公开路径和源路径都必须是非空的卷内相对路径。来源只需允许读取，宿主应在创建清单时确认目标是文件。名称冲突在构造时失败，源文件丢失在读取时失败。
+
+清单保留来源卷引用。源文件变化会影响后续读取。需要固定内容时，选用[历史版本](./history)或 [Git 提交](./git)。路径策略作用在公开路径上。若同一源文件有两个别名，限制其中一个不会限制另一个。权限改变时重新生成清单，避免把来源卷另挂到可见路径。
+
+## 相关接口
+
+- [Python 的 ManifestVolume](../api/python/manifestvolume)
+- [TypeScript 的 ManifestVolume](../api/typescript/manifestvolume)
+- [选择文件卷](./volume)与[挂载模式](./modes)

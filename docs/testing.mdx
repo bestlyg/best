@@ -2,6 +2,16 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 # 验证与发布
 
+## 验证文件视图
+
+两端的 `test_views.py` 和 `views.test.mjs` 验证文件别名、子树、生成次数、只读约束、私有修改、Git 提交、ZIP 和 SQLite。跨语言测试在同一个 SQLite 文件中核对版本冲突。分页用一万个模拟条目核对首屏、回退和续读，真实 FUSE 挂载需要额外启用下文对应环境。
+
+```sh
+pnpm run build
+uv run --locked pytest -q python/tests/test_views.py python/tests/test_volume_metadata.py integration/test_portable_vfs.py
+node --test typescript/test/views.test.mjs typescript/test/volume-metadata.test.mjs
+```
+
 ## 从仓库构建
 
 仓库根目录同时管理两个工作区。使用 [uv](https://docs.astral.sh/uv/getting-started/installation/) 和 [pnpm](https://pnpm.io/installation)。从源码构建还需要 Rust 1.83 以上和 Cargo。开发环境默认 Python 3.12，CI 使用 Node.js 24，pnpm 版本见根目录 `package.json` 的 `packageManager` 字段。

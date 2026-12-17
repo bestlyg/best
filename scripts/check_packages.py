@@ -92,6 +92,13 @@ def check_node(content):
         )
 
 
+def check_runner_version(data, key):
+    # Cross-compiled binaries cannot be executed by the packaging host.
+    # Check the release string embedded by the Runner's --version implementation.
+    if VERSION.encode() not in data:
+        raise ValueError(f"Stale Runner in {key}, expected {VERSION}")
+
+
 def check_guests(content, prefix, node=False):
     for name, machine in (("linux-x64", 62), ("linux-arm64", 183)):
         if node:
@@ -100,6 +107,7 @@ def check_guests(content, prefix, node=False):
             data = gzip.decompress(content[f"{prefix}/{name}.gz"])
         if data[:6] != b"\x7fELF\x02\x01" or data[18:20] != bytes([machine, 0]):
             raise ValueError(f"Invalid {name} guest binary")
+        check_runner_version(data, name)
 
 
 def main():
@@ -132,6 +140,7 @@ def main():
                     raise ValueError("Expected a Windows executable in the wheel")
             if path.name.endswith("-any.whl") or not data.get(worker):
                 raise ValueError("Expected a platform wheel with a native runner")
+            check_runner_version(data[worker], worker)
             with zipfile.ZipFile(path) as archive:
                 if (
                     not windows
@@ -154,6 +163,11 @@ def main():
         elif path.name == f"best-sandbox-{VERSION}.tgz":
             data = files(path)
             check_node(data)
+            for key, binary in data.items():
+                if key.startswith("package/runtime/") and key.endswith(
+                    ("/best-sandbox-runner", "/best-sandbox-runner.exe")
+                ):
+                    check_runner_version(binary, key)
             if args.guests:
                 check_guests(data, "", node=True)
             with tarfile.open(path, "r:gz") as archive:

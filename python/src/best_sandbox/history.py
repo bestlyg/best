@@ -7,6 +7,8 @@ from hashlib import sha256
 from typing import TYPE_CHECKING
 
 from ._workspace import BLOCK, Transfer
+from .archives import _Indexed
+from .views import _Index
 from .volumes import VOLUME_MAX_BYTES, Volume, sha256_digest, validate_volume_path
 
 if TYPE_CHECKING:
@@ -125,6 +127,10 @@ class WorkspaceHistory:
             out[path] = (key, parts)
         return out
 
+    async def open(self, version: str) -> Volume:
+        """Mount an immutable manifest without restoring or reading all its blocks."""
+        return _HistoryVolume(self, await self._manifest(version))
+
     async def diff(self, before: str, after: str) -> dict[str, list[str]]:
         """List added, changed and removed relative paths without loading file bodies."""
         a, b = await self._manifest(before), await self._manifest(after)
@@ -207,3 +213,43 @@ class WorkspaceHistory:
             )
 
         await session._workspace_job(apply)
+
+
+class _HistoryVolume(_Indexed):
+    def __init__(self, history, manifest):
+        self._sources = (history._store,)
+        self._history = history
+        self._manifest = manifest
+        self._tree = _Index()
+        for path, (key, _) in manifest.items():
+            if key is None:
+                self._tree.add(path, True)
+            else:
+                self._tree.add(path, False, int(key.split("-")[0]), key)
+
+    async def _index(self):
+        return self._tree
+
+    async def read(self, path, *, max_bytes=VOLUME_MAX_BYTES):
+        if self._tree.file(path).size > max_bytes:
+            raise ValueError("File exceeds limit")
+        return b"".join(
+            [block async for block in self._history._blocks(self._manifest[path])]
+        )
+
+    async def read_range(self, path, offset, length):
+        size = self._tree.file(path).size
+        if offset < 0 or length < 0:
+            raise ValueError("Invalid range")
+        end = min(size, offset + length)
+        if end <= offset:
+            return b""
+        parts = self._manifest[path][1]
+        data = bytearray()
+        for i in range(offset // BLOCK, (end - 1) // BLOCK + 1):
+            block = await self._history._get(parts[i], BLOCK)
+            start = i * BLOCK
+            if len(block) != min(BLOCK, size - start):
+                raise ValueError("Incomplete history block")
+            data.extend(block[max(0, offset - start) : end - start])
+        return bytes(data)

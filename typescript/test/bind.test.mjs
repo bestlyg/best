@@ -61,6 +61,17 @@ writable = true`,
     box.spawn({ mounts: { "/alias": new b.DirectoryVolume(dir) } }),
     /Overlapping/,
   );
+  for (const nested of [
+    new b.CompositeVolume({
+      nested: new b.ManifestVolume({ x: [new b.DirectoryVolume(dir), "a"] }),
+    }),
+    new b.DatabaseVolume(join(dir, "data.db"), "test"),
+    new b.GitVolume(dir, "a".repeat(40)),
+  ])
+    await assert.rejects(
+      box.spawn({ mounts: { "/alias": nested } }),
+      /Overlapping/,
+    );
   await box.close();
   await assert.rejects(
     (await c.create({ workspaceCommit: "manual" })).spawn(),

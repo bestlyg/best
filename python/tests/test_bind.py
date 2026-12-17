@@ -63,6 +63,20 @@ async def test_bind_rejects_filtered_or_forwarded_views(tmp_path):
         (
             {},
             {
+                "/other": b.CompositeVolume(
+                    {
+                        "nested": b.ManifestVolume(
+                            {"x": (b.DirectoryVolume(tmp_path), "a")}
+                        )
+                    }
+                )
+            },
+        ),
+        ({}, {"/other": b.DatabaseVolume(tmp_path / "data.db", "test")}),
+        ({}, {"/other": b.GitVolume(tmp_path, "a" * 40)}),
+        (
+            {},
+            {
                 "/partial": b.DirectoryVolume(
                     tmp_path, mode="bind", capabilities=b.VolumeCapabilities(write=True)
                 ),

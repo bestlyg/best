@@ -1,0 +1,49 @@
+import { Tabs, Tab } from "@rspress/core/theme"
+
+# 写时复制卷
+
+让脚本试改一份已批准的输入时，可以用一个私有实例保存新文件、替换内容和删除记录。读取未改动的路径仍会访问底层卷。
+
+## 在两个 SDK 中使用
+
+<Tabs>
+
+<Tab label="Python">
+
+```python
+from best_sandbox import MemoryVolume, OverlayVolume
+
+base = MemoryVolume({"report.txt": "21"})
+draft = OverlayVolume(base, max_bytes=4096)
+mounts = {"/draft": draft}
+```
+
+</Tab>
+
+<Tab label="TypeScript">
+
+```ts
+import { MemoryVolume, OverlayVolume } from "best-sandbox"
+
+const base = new MemoryVolume({ "report.txt": "21" })
+const draft = new OverlayVolume(base, 4096)
+const mounts = { "/draft": draft }
+```
+
+</Tab>
+
+</Tabs>
+
+## 版本与写入
+
+脚本执行 `echo 42 > draft/report.txt` 后，私有视图中可以读到修改，原文件仍为 `21`。删除只隐藏该路径，重新创建同名文件会替换删除记录。条件覆盖要求版本匹配。建议底层使用固定的 Git 提交或工作区历史，避免试改时源文件变化。
+
+只支持在已有目录里创建、覆盖和删除文件。需要建目录、改名、临时文件原子替换时，选择[内存卷](./memory)或 [SQLite](./database)。覆盖写入按整文件保存，默认预算 8 MiB，最大 64 MiB。每个变更路径另计 192 字节和路径 UTF-8 长度，删除记录也占用预算。
+
+每个任务创建一个实例。共享实例会共享修改。宿主确认结果后可用 VFS 下载选中的文件并显式写入目标，SDK 不自动合并。同步模式遵循[提交策略](./sync)，实时写入可能在脚本失败前已经生效。
+
+## 相关接口
+
+- [Python 的 OverlayVolume](../api/python/overlayvolume)
+- [TypeScript 的 OverlayVolume](../api/typescript/overlayvolume)
+- [选择文件卷](./volume)与[挂载模式](./modes)

@@ -6,7 +6,7 @@ import ApiLookup from "../../theme/ApiLookup"
 
 # Python API 参考
 
-`best-sandbox 0.5.0` · Python 3.11 及以上 · [TypeScript API](./typescript) · [安装与用法](#安装与用法) · [运行完整示例](../guide#生成一份报告)
+`best-sandbox 0.6.0` · Python 3.11 及以上 · [TypeScript API](./typescript) · [安装与用法](#安装与用法) · [运行完整示例](../guide#生成一份报告)
 
 <ApiLookup language="python" />
 
@@ -60,13 +60,21 @@ import ApiLookup from "../../theme/ApiLookup"
 各卷的成员表已包含继承自 [Volume](./python/volume) 的方法。签名中的 `VOLUME_MAX_BYTES` 来自 [best_sandbox.volumes](./python/volumes-volume-max-bytes)。
 
 - [VirtualFileSystem](./python/virtualfilesystem) 管理独立或会话内的挂载与文件操作
-- [WorkspaceHistory](./python/workspacehistory) 按内容保存工作区版本、比较差异并恢复单个文件
+- [WorkspaceHistory](./python/workspacehistory) 保存、比较、只读打开和恢复工作区版本
 - [OpenDALVolume](./python/opendalvolume) 通过 Apache OpenDAL 接入存储
 - [VolumeMounts](./python/volumemounts) 从挂载路径到文件卷的映射
 - [Volume](./python/volume) 实现自定义卷
 - [VolumeCapabilities](./python/volumecapabilities) 声明支持的读写操作
 - [VolumeEntry](./python/volumeentry) 读取目录项名称、类型、大小和版本
 - [VolumeFileStat](./python/volumefilestat) 查看文件大小、类型与版本
+- [ManifestVolume](./python/manifestvolume) 只公开宿主选中的文件，可以跨卷重命名
+- [GeneratedVolume](./python/generatedvolume) 首次读取时调用宿主函数生成文件
+- [SubVolume](./python/subvolume) 将来源卷中的一个目录作为只读根
+- [CompositeVolume](./python/compositevolume) 把多个来源放到互不重叠的一级子目录
+- [OverlayVolume](./python/overlayvolume) 保留私有文件修改和删除记录，原卷不变
+- [ArchiveVolume](./python/archivevolume) 直接查看内存中的 ZIP，保留空目录
+- [GitVolume](./python/gitvolume) 读取本地仓库中固定提交的普通文件
+- [DatabaseVolume](./python/databasevolume) 在 SQLite 中按命名空间持久保存文件和版本
 - [MemoryVolume](./python/memoryvolume) 在内存中保存文件
 - [DirectoryVolume](./python/directoryvolume) 映射私有宿主目录
 - [HttpVolume](./python/httpvolume) 挂载只读 HTTP 文件
@@ -111,7 +119,7 @@ import ApiLookup from "../../theme/ApiLookup"
 
 ## 安装与用法
 
-用 `uv add /path/to/dist/best_sandbox-0.5.0-py3-none-*.whl` [安装本地 wheel](../release#使用本地发行包)，导入名为 `best_sandbox`。下面的程序在独立工作区读回一段文字，无需启动计算实例。
+用 `uv add /path/to/dist/best_sandbox-0.6.0-py3-none-*.whl` [安装本地 wheel](../release#使用本地发行包)，导入名为 `best_sandbox`。下面的程序在独立工作区读回一段文字，无需启动计算实例。
 
 ```python
 import asyncio
