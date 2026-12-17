@@ -1,0 +1,31 @@
+{
+  "invalid": {
+    "boolean exit": {"exitCode": false},
+    "fractional exit": {"exitCode": 0.5},
+    "invalid stream": {"exitCode": 0, "stdout": null},
+    "invalid timeout": {"exitCode": 0, "timedOut": true},
+    "invalid overflow": {"exitCode": 0, "outputLimited": true},
+    "nonboolean flag": {"exitCode": 1, "outputLimited": 1},
+    "shared UTF-8 budget": {"exitCode": 0, "stdout": "好", "stderr": "!"},
+    "invalid mount table": {"exitCode": 0, "trees": []},
+    "unmounted root": {"exitCode": 0, "trees": {"missing": {}}},
+    "read-only root": {"exitCode": 0, "trees": {"input": {}}},
+    "invalid tree": {"exitCode": 0, "trees": {"workspace": []}},
+    "invalid path": {"exitCode": 0, "trees": {"workspace": {"../x": ""}}},
+    "missing parent": {"exitCode": 0, "trees": {"workspace": {"a/x": "YQ=="}}},
+    "file as parent": {"exitCode": 0, "trees": {"workspace": {"a": "", "a/x": ""}}},
+    "invalid base64": {"exitCode": 0, "trees": {"workspace": {"x": "!"}}},
+    "invalid prefix": {"exitCode": 0, "trees": {"workspace": {"x": "!AAAQUJD"}}},
+    "noncanonical padding": {"exitCode": 0, "trees": {"workspace": {"x": "YR=="}}},
+    "file limit": {"exitCode": 0, "trees": {"workspace": {"x": "QUJD"}}},
+    "byte limit": {"exitCode": 0, "trees": {"workspace": {"x": "QUI=", "y": "QUI="}}},
+    "entry limit": {"exitCode": 0, "trees": {"workspace": {"x": null, "y": null, "z": ""}}}
+  },
+  "valid": [
+    {"exitCode": 0, "stdout": "好"},
+    {"exitCode": -1},
+    {"exitCode": 124, "timedOut": true, "stderr": "Timeout"},
+    {"exitCode": 1, "outputLimited": true, "stderr": "Output limit exceeded"},
+    {"exitCode": 0, "trees": {"workspace": {"x": "QUI=", "y": "Qw=="}}}
+  ]
+}

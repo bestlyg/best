@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:SyncRequest -->
 
-类型 · `import type { SyncRequest } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/sync.mts#L13)
+类型 · `import type { SyncRequest } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/sync.mts#L19)
 
 ## 成员与类型
 

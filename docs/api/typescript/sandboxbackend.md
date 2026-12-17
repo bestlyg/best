@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:SandboxBackend -->
 
-类 · `import { SandboxBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L306)
+类 · `import { SandboxBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L310)
 
 **方法索引**　[`run`](#sandboxbackend-run) · [`open`](#sandboxbackend-open) · [`close`](#sandboxbackend-close) · [`create`](#sandboxbackend-create)
 

@@ -77,6 +77,28 @@ export function resourceLimits(values: ResourceLimits = {}): ResourceLimits {
   }
   return Object.freeze({ ...values });
 }
+export function executionLimits(
+  limits: ResourceLimits,
+  timeout = 30,
+  maxOutputBytes = 1048576,
+) {
+  if (
+    typeof timeout !== "number" ||
+    !(timeout > 0 && timeout <= maximum.timeout) ||
+    !Number.isSafeInteger(maxOutputBytes) ||
+    maxOutputBytes < 1 ||
+    maxOutputBytes > maximum.outputBytes
+  )
+    throw Error("Invalid execution limits");
+  return {
+    timeout: Math.min(timeout, limits.timeout ?? timeout),
+    maxOutputBytes: Math.min(
+      maxOutputBytes,
+      limits.outputBytes ?? maxOutputBytes,
+    ),
+  };
+}
+
 export function tomlLimits(table: Record<string, number>) {
   const keys = Object.keys(maximum).map((k) =>
     k.replace(/[A-Z]/g, (c) => "_" + c.toLowerCase()),

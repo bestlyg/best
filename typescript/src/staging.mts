@@ -1,0 +1,160 @@
+import type {
+  BackendFileTree,
+  BackendFrame,
+  BackendReply,
+} from "./contracts.mjs";
+import type { ResourceLimits } from "./limits.mjs";
+import { INLINE_LIMIT } from "./snapshot.mjs";
+import { Transfer, WORKSPACE_NAME, encodedSize } from "./workspace.mjs";
+import type { VirtualFileSystem, Snapshot } from "./vfs.mjs";
+import { VOLUME_MAX_BYTES, validateVolumePath } from "./volumes.mjs";
+
+/** Count directories and unencoded bytes. Bound each read before allocating. */
+export class InlineBudget {
+  private remaining: number;
+  private files: number;
+  private maxFile: number;
+  constructor(limits: ResourceLimits = {}, inputOnly = false) {
+    this.remaining = Math.min(
+      limits.workspaceBytes ?? INLINE_LIMIT,
+      INLINE_LIMIT,
+    );
+    this.files = limits.files ?? 4096;
+    this.maxFile = inputOnly
+      ? INLINE_LIMIT
+      : (limits.fileBytes ?? INLINE_LIMIT);
+  }
+  allowance(size = 0) {
+    const limit = Math.min(this.remaining, this.maxFile);
+    if (this.files <= 0 || size > limit)
+      throw Error("Sync transfer exceeds limit");
+    return limit;
+  }
+  charge(size: number) {
+    this.allowance(size);
+    this.files--;
+    this.remaining -= size;
+  }
+}
+
+export function executionResult(
+  reply: BackendReply,
+  maxOutput: number,
+  stderrBytes?: number,
+) {
+  if (!isRecord(reply)) throw Error("Invalid backend reply");
+  const {
+    exitCode,
+    stdout = "",
+    stderr = "",
+    timedOut = false,
+    outputLimited = false,
+  } = reply;
+  if (
+    !Number.isSafeInteger(exitCode) ||
+    typeof stdout !== "string" ||
+    typeof stderr !== "string" ||
+    typeof timedOut !== "boolean" ||
+    typeof outputLimited !== "boolean" ||
+    (timedOut && exitCode !== 124) ||
+    (outputLimited && !exitCode)
+  )
+    throw Error("Invalid backend reply");
+  // Fixed worker diagnostics replace stderr and are not script output.
+  const diagnostic =
+    (timedOut && stderr === "Timeout") ||
+    (outputLimited && stderr === "Output limit exceeded");
+  const out = Buffer.byteLength(stdout);
+  if (
+    out > maxOutput ||
+    (!diagnostic &&
+      Buffer.byteLength(stderr) > (stderrBytes ?? maxOutput - out))
+  )
+    throw Error("Output exceeds limit");
+  return { exitCode, stdout, stderr, timedOut, outputLimited };
+}
+
+export function isRecord(value: unknown) {
+  return (
+    value !== null &&
+    typeof value === "object" &&
+    [Object.prototype, null].includes(Object.getPrototypeOf(value))
+  );
+}
+
+export function validateParents(tree: BackendFileTree) {
+  for (const path of Object.keys(tree)) {
+    const i = path.lastIndexOf("/");
+    if (i !== -1 && tree[path.slice(0, i)] !== null)
+      throw Error("Missing parent directory");
+  }
+}
+
+/** One execution owns the writable baseline and the accepted result until commit. */
+export class StagedFiles {
+  readonly transfer?: Transfer;
+  private original = new Map<string, Snapshot>();
+  private updates: Record<string, BackendFileTree> = Object.create(null);
+  constructor(
+    private vfs: VirtualFileSystem,
+    private limits: ResourceLimits,
+    incremental: boolean,
+    private shared: boolean,
+  ) {
+    if (incremental)
+      this.transfer = new Transfer(
+        vfs,
+        Math.min(limits.fileBytes ?? VOLUME_MAX_BYTES, VOLUME_MAX_BYTES),
+        limits.workspaceBytes,
+        limits.files,
+      );
+  }
+  async prepare(mounts: BackendFrame["mounts"]) {
+    const shared = this.shared ? new InlineBudget(this.limits) : undefined;
+    const live = new Set<string>();
+    for (const [name, mount] of Object.entries(mounts)) {
+      const root = "/" + name;
+      if (mount.mode === "sync") {
+        const snapshot = await this.vfs.stage(
+          root,
+          name === WORKSPACE_NAME ? this.transfer : undefined,
+          shared ?? new InlineBudget(this.limits, true),
+        );
+        if (mount.writable) {
+          this.original.set(name, snapshot);
+          mount.files = { ...snapshot.tree };
+        } else mount.files = snapshot.tree;
+      } else if (mount.mode !== "bind") live.add(root);
+    }
+    return live;
+  }
+  accept(trees: Record<string, BackendFileTree> = {}) {
+    if (!isRecord(trees)) throw Error("Invalid backend trees");
+    for (const [name, tree] of Object.entries(trees)) {
+      if (!this.original.has(name) || !isRecord(tree))
+        throw Error("Expected a writable synchronized mount");
+      // SyncBackend already budgets its explicit delta independently of input.
+      const incremental = name === WORKSPACE_NAME && this.transfer;
+      if (incremental && Object.keys(tree).length > incremental.fileLimit)
+        throw Error("Invalid workspace manifest");
+      const budget = new InlineBudget(this.shared ? {} : this.limits);
+      const after: BackendFileTree = Object.create(null);
+      for (const [path, value] of Object.entries(tree)) {
+        validateVolumePath(path);
+        if (value !== null && typeof value !== "string")
+          throw Error("Invalid file value");
+        if (!incremental)
+          budget.charge(value === null ? 0 : encodedSize(value));
+        after[path] = value;
+      }
+      validateParents(after);
+      this.updates[name] = after;
+    }
+    const workspace = this.original.get(WORKSPACE_NAME);
+    if (this.transfer && workspace)
+      this.transfer.verify(workspace.tree, this.updates[WORKSPACE_NAME]);
+  }
+  commit(signal: AbortSignal) {
+    return this.vfs.publish(this.updates, this.original, signal, this.transfer);
+  }
+}

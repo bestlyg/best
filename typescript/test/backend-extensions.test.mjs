@@ -330,8 +330,11 @@ test("host commands require explicit opt-in", async () => {
     output: z.string(),
     handler: () => "ok",
   });
+  let callback;
+  const probe = { op: "command", name: "probe", args: [] };
   async function run(scope, frame, dispatch) {
-    const reply = await dispatch({ op: "command", name: "probe", args: [] });
+    callback = dispatch;
+    const reply = await dispatch(probe);
     return { exitCode: 0, stdout: reply.stdout, stderr: "" };
   }
   for (const options of [{}, { supportsCommands: true }]) {
@@ -341,6 +344,7 @@ test("host commands require explicit opt-in", async () => {
       if (options.supportsCommands) {
         const session = await box.spawn();
         assert.equal((await session.bash("probe")).stdout, "ok");
+        await assert.rejects(callback(probe), /expired/);
       } else await assert.rejects(box.spawn(), /Host commands/);
     } finally {
       await box.close();

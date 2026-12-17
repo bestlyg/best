@@ -289,8 +289,12 @@ async def test_host_commands_require_explicit_opt_in():
     text = RootModel[str]
     cmd = b.Command("probe", input=Empty, output=text, handler=lambda *_: text("ok"))
 
+    callbacks = []
+    probe = {"op": "command", "name": "probe", "args": []}
+
     async def run(scope, frame, dispatch):
-        reply = await dispatch({"op": "command", "name": "probe", "args": []})
+        callbacks.append(dispatch)
+        reply = await dispatch(probe)
         return {"exitCode": 0, "stdout": reply["stdout"], "stderr": ""}
 
     for options in ({}, {"supports_commands": True}):
@@ -300,6 +304,8 @@ async def test_host_commands_require_explicit_opt_in():
             if options:
                 async with box.spawn() as session:
                     assert (await session.bash("probe")).stdout == "ok"
+                    with pytest.raises(RuntimeError, match="expired"):
+                        await callbacks[0](probe)
             else:
                 with pytest.raises(NotImplementedError, match="Host commands"):
                     async with box.spawn():

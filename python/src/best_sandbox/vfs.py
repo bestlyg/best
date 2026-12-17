@@ -8,7 +8,8 @@ from collections.abc import Mapping
 from functools import wraps
 from types import MappingProxyType
 
-from ._snapshot import INLINE_LIMIT, unpack
+from ._snapshot import unpack
+from ._staging import InlineBudget
 from ._workspace import WORKSPACE, WORKSPACE_NAME
 from .config import SandboxPermissions
 from .volumes import (
@@ -17,6 +18,7 @@ from .volumes import (
     Volume,
     VolumeEntry,
     VolumeMounts,
+    sha256_digest,
     validate_volume_path,
 )
 
@@ -261,7 +263,7 @@ class VirtualFileSystem:
         await v.rename(p, q)
         self._generation += 1
 
-    async def _tree(self, root, transfer=None):
+    async def _tree(self, root, transfer=None, budget=None):
         """Stage the permitted view and remember the versions needed for write-back."""
         self._ensure()
         if root not in self._volumes:
@@ -269,16 +271,17 @@ class VirtualFileSystem:
         v = self._volumes[root]
         tree = {}
         versions = {}
-        size = 0
+        budget = budget or InlineBudget()
 
         async def visit(path):
-            nonlocal size
             async for entry in self._entries(path):
-                if len(tree) >= (transfer.max_files if transfer else 4096):
+                if transfer and len(tree) >= transfer.max_files:
                     raise ValueError("Too many entries")
                 full = path + "/" + entry.name
                 rel = full[len(root) + 1 :]
                 if entry.type == "directory":
+                    if not transfer:
+                        budget.charge(0)
                     tree[rel] = None
                     await visit(full)
                 elif transfer:
@@ -286,10 +289,24 @@ class VirtualFileSystem:
                     if v.capabilities.write:
                         versions[rel] = version
                 else:
+                    limit = budget.allowance(entry.size or 0)
+                    version = entry.version
+                    if (
+                        v.capabilities.write
+                        and not version
+                        and type(v).stat is not Volume.stat
+                    ):
+                        info = await v.stat(rel)
+                        budget.allowance(info.size or 0)
+                        version = info.version
+                    data = await self.download(full, max_bytes=limit)
+                    budget.charge(len(data))
                     if v.capabilities.write:
-                        versions[rel] = entry.version or (await v.stat(rel)).version
-                    data = await self.download(full, max_bytes=INLINE_LIMIT - size)
-                    size += len(data)
+                        versions[rel] = (
+                            sha256_digest(data)
+                            if not version and type(v).stat is Volume.stat
+                            else version
+                        )
                     tree[rel] = base64.b64encode(data).decode()
 
         if not self._permissions.denies(root):

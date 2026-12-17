@@ -127,7 +127,12 @@ async def test_js_limits_cancellation_and_failed_writes():
         )
         assert failed.exit_code == 7 and not await s.vfs.listdir("/workspace")
         too_long = await s.js('console.log("abcdef")', max_output_bytes=3)
-        assert too_long.exit_code and "limit" in too_long.stderr
+        assert (
+            too_long.output_limited
+            and too_long.exit_code
+            and "limit" in too_long.stderr
+        )
+        assert not failed.output_limited
         wait = "await new Promise(r => setTimeout(r, 5000))"
         timed = await s.js(wait, timeout=0.3)
         assert timed.timed_out and timed.exit_code == 124

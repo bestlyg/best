@@ -116,6 +116,8 @@ test("Node failures skip write-back and respect limits and cancellation", async 
     const output = await s.js('console.log("abcdef")', { maxOutputBytes: 3 });
     assert.notEqual(output.exitCode, 0);
     assert.match(output.stderr, /limit/);
+    assert.equal(output.outputLimited, true);
+    assert.equal(failed.outputLimited, false);
     const wait = "await new Promise(r => setTimeout(r, 5000))";
     const timed = await s.js(wait, { timeout: 0.3 });
     assert.equal(timed.exitCode, 124);

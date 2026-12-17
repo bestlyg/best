@@ -240,3 +240,21 @@ async def test_mount_validation_is_shared_by_all_entry_points():
                 pytest.fail("invalid mounts accepted")
     assert not box.list()
     await box.close()
+
+
+async def test_defaults_are_snapshots():
+    paths = ["/workspace/private"]
+    commands = []
+    box = b.Sandbox.create(
+        permissions=b.SandboxPermissions(deny_write=paths), commands=commands
+    )
+    paths.clear()
+    commands.append(None)
+    try:
+        async with box.spawn() as session:
+            with pytest.raises(PermissionError):
+                await session.vfs.write_file("/workspace/private", "no")
+    finally:
+        await box.close()
+    with pytest.raises(TypeError):
+        b.Sandbox.create(permissions={"denyWrite": []})

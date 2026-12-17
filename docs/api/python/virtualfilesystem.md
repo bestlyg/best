@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:VirtualFileSystem -->
 
-类 · `from best_sandbox import VirtualFileSystem` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/vfs.py#L89)
+类 · `from best_sandbox import VirtualFileSystem` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/vfs.py#L91)
 
 **方法索引**　[`__init__`](#virtualfilesystem-init) · [`mount`](#virtualfilesystem-mount) · [`listdir`](#virtualfilesystem-listdir) · [`download`](#virtualfilesystem-download) · [`read_file`](#virtualfilesystem-read-file) · [`upload`](#virtualfilesystem-upload) · [`write_file`](#virtualfilesystem-write-file) · [`mkdir`](#virtualfilesystem-mkdir) · [`remove`](#virtualfilesystem-remove) · [`rename`](#virtualfilesystem-rename) · [`snapshot`](#virtualfilesystem-snapshot) · [`restore`](#virtualfilesystem-restore)
 

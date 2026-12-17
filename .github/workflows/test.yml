@@ -97,7 +97,7 @@ jobs:
           Copy-Item "$base\*" $guest -Recurse
           Copy-Item (Get-Command node.exe).Source $guest
           $guest >> $env:GITHUB_PATH
-      - run: .\.venv\Scripts\python.exe -m pytest -q -rs python/tests/test_windows.py python/tests/test_webdav.py python/tests/test_backend_extensions.py
+      - run: .\.venv\Scripts\python.exe -m pytest -q -rs python/tests/test_windows.py python/tests/test_webdav.py python/tests/test_backend_extensions.py python/tests/test_backend_replies.py python/tests/test_sync_backend.py
       - name: Test Node Windows backends
         if: ${{ !cancelled() }}
-        run: node --test typescript/test/windows.test.mjs typescript/test/webdav.test.mjs typescript/test/backend-extensions.test.mjs
+        run: node --test typescript/test/windows.test.mjs typescript/test/webdav.test.mjs typescript/test/backend-extensions.test.mjs typescript/test/backend-replies.test.mjs typescript/test/sync-backend.test.mjs

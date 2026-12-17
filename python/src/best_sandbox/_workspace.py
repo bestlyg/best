@@ -1,6 +1,7 @@
 """Incremental workspace transport. File bodies travel only on cache misses and changes."""
 
 import base64
+import re
 
 from .volumes import VOLUME_MAX_BYTES, Volume, sha256_digest, validate_volume_path
 
@@ -8,6 +9,27 @@ from .volumes import VOLUME_MAX_BYTES, Volume, sha256_digest, validate_volume_pa
 WORKSPACE_NAME = "workspace"
 WORKSPACE = "/" + WORKSPACE_NAME
 BLOCK = 1 << 20
+
+
+def encoded_size(value):
+    # Check the alphabet and round-trip only the tail to verify canonical padding.
+    if (
+        not isinstance(value, str)
+        or len(value) % 4
+        or not re.fullmatch(r"[A-Za-z0-9+/]*={0,2}", value)
+    ):
+        raise ValueError("Invalid Base64 file")
+    tail = value[-4:]
+    data = base64.b64decode(tail, validate=True)
+    if base64.b64encode(data).decode() != tail:
+        raise ValueError("Invalid Base64 file")
+    return (len(value) - len(tail)) // 4 * 3 + len(data)
+
+
+def decode_block(value, limit):
+    if encoded_size(value) > limit:
+        raise ValueError("Block exceeds limit")
+    return base64.b64decode(value, validate=True)
 
 
 class Transfer:
@@ -72,15 +94,12 @@ class Transfer:
             return base64.b64encode(block).decode()
         if frame["method"] != "put":
             raise ValueError("Unknown workspace operation")
-        block = base64.b64decode(frame["data"], validate=True)
+        block = decode_block(
+            frame["data"],
+            min(BLOCK, self.max_file - offset, self.max_total - self.received_bytes),
+        )
         data = self.received.setdefault(path, bytearray())
-        if (
-            len(self.received) > self.max_files
-            or offset != len(data)
-            or not 0
-            < len(block)
-            <= min(BLOCK, self.max_file - offset, self.max_total - self.received_bytes)
-        ):
+        if len(self.received) > self.max_files or offset != len(data) or not block:
             raise ValueError("Invalid workspace block")
         data.extend(block)
         self.received_bytes += len(block)

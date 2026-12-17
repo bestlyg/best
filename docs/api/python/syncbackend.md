@@ -7,11 +7,11 @@ pageClass: api-reference api-detail
 
 [Python API](../python) · [执行后端](../python#执行后端) · [TypeScript 的 `SyncBackend`](../typescript/syncbackend)
 
-用一个异步回调连接已有的隔离执行服务。SDK 负责整理授权文件、核对返回路径和提交差异。详见[无需 执行模块 的同步接入](../../backend/sync)。
+用一个异步回调连接已有的隔离执行服务。SDK 负责整理授权文件、核对返回路径和提交差异。详见[同步接入自有服务](../../backend/sync)。
 
 <!-- api:SyncBackend -->
 
-类 · `from best_sandbox import SyncBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/sync.py#L44)
+类 · `from best_sandbox import SyncBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/sync.py#L46)
 
 ## 成员与类型
 

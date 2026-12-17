@@ -147,7 +147,7 @@ function resolveMembers(entries, py) {
     if (!py) {
       if (["SandboxOptions", "SandboxSpawnOptions"].includes(symbol))
         include("SharedSandboxOptions");
-      if (["SandboxResult", "BackendReply"].includes(symbol))
+      if (symbol === "SandboxResult")
         include("CommandResult", (name) => name !== "file");
       if (symbol === "CubeBackendOptions") include("CloudBackendOptions");
       if (symbol === "SandboxConfig") {

@@ -6,7 +6,13 @@ import {
   type SessionScope,
 } from "./contracts.mjs";
 import type { RuntimeKind } from "./runtimes.mjs";
-import { INLINE_LIMIT } from "./snapshot.mjs";
+import {
+  InlineBudget,
+  isRecord,
+  executionResult,
+  validateParents,
+} from "./staging.mjs";
+import { encodedSize } from "./workspace.mjs";
 import { parts } from "./vfs.mjs";
 
 /** One authorized file snapshot and invocation for a trusted execution service. */
@@ -30,6 +36,7 @@ export type SyncResult = {
   stdout?: string;
   stderr?: string;
   timedOut?: boolean;
+  outputLimited?: boolean;
   files?: Readonly<Record<string, Uint8Array | null>>;
   removed?: readonly string[];
 };
@@ -68,7 +75,8 @@ export class SyncBackend extends SandboxBackend {
         signal.throwIfAborted();
         const files: Record<string, Uint8Array | null> = Object.create(null);
         const writable: string[] = [];
-        const check = budget(scope);
+        // A handle may be used directly without session staging.
+        const budget = new InlineBudget(limits);
         for (const [name, mount] of Object.entries(frame.mounts)) {
           const root = "/" + name;
           if (mount.mode !== "sync")
@@ -77,8 +85,8 @@ export class SyncBackend extends SandboxBackend {
           files[root] = null;
           if (mount.writable) writable.push(root);
           for (const [rel, value] of Object.entries(mount.files)) {
+            budget.charge(value === null ? 0 : encodedSize(value));
             const data = value === null ? null : Buffer.from(value, "base64");
-            check(data);
             files[root + "/" + rel] = data;
           }
         }
@@ -97,63 +105,26 @@ export class SyncBackend extends SandboxBackend {
         });
         const result = await this.execute(request, signal);
         signal.throwIfAborted();
-        const {
-          exitCode,
-          timedOut = false,
-          stdout = "",
-          stderr = "",
-          files: changes = {},
-          removed = [],
-        } = result;
+        const { files: changes = {}, removed = [] } = result;
+        const reply = executionResult(
+          result,
+          frame.maxOutput,
+          limits.stderrBytes,
+        );
         if (
-          !Number.isInteger(exitCode) ||
-          exitCode < 0 ||
-          exitCode > 255 ||
-          typeof timedOut !== "boolean" ||
-          (timedOut && exitCode !== 124) ||
-          typeof stdout !== "string" ||
-          typeof stderr !== "string" ||
-          !changes ||
-          typeof changes !== "object" ||
-          Array.isArray(changes) ||
+          reply.exitCode < 0 ||
+          reply.exitCode > 255 ||
+          !isRecord(changes) ||
           !Array.isArray(removed)
         )
           throw Error("Invalid SyncResult");
-        const out = Buffer.byteLength(stdout);
-        if (
-          out > frame.maxOutput ||
-          Buffer.byteLength(stderr) >
-            (scope.limits.stderrBytes ?? frame.maxOutput - out)
-        )
-          throw Error("Output exceeds limit");
         return {
-          exitCode,
-          stdout,
-          stderr,
-          timedOut,
+          ...reply,
           trees: updates(frame.mounts, request, changes, removed),
         };
       },
     });
   }
-}
-
-function budget(scope: SessionScope) {
-  const { limits } = scope;
-  let remaining = Math.min(limits.workspaceBytes ?? INLINE_LIMIT, INLINE_LIMIT);
-  let count = limits.files ?? 4096;
-  return (data: Uint8Array | null) => {
-    if (data !== null && !(data instanceof Uint8Array))
-      throw TypeError("Expected bytes or a directory");
-    const size = data?.byteLength ?? 0;
-    remaining -= size;
-    if (
-      --count < 0 ||
-      remaining < 0 ||
-      size > (limits.fileBytes ?? INLINE_LIMIT)
-    )
-      throw Error("Sync transfer exceeds limit");
-  };
 }
 
 function updates(
@@ -164,7 +135,7 @@ function updates(
 ) {
   // Keep the original snapshot private. The VFS rechecks each operation and version.
   const trees: Record<string, BackendFileTree> = Object.create(null);
-  const check = budget(request.scope);
+  const budget = new InlineBudget(request.scope.limits);
   function target(path: string): [BackendFileTree, string] {
     const [root, rel] = parts(path);
     const name = root.slice(1);
@@ -180,23 +151,19 @@ function updates(
     return [trees[name], rel];
   }
   for (const path of removed) {
-    check(null);
+    budget.charge(0);
     const [tree, rel] = target(path);
     if (Object.hasOwn(changes, path) || !Object.hasOwn(tree, rel))
       throw Error("Invalid removal");
     delete tree[rel];
   }
   for (const [path, data] of Object.entries(changes)) {
-    check(data);
+    if (data !== null && !(data instanceof Uint8Array))
+      throw TypeError("Expected bytes or a directory");
+    budget.charge(data?.byteLength ?? 0);
     const [tree, rel] = target(path);
     tree[rel] = data === null ? null : Buffer.from(data).toString("base64");
   }
-  for (const tree of Object.values(trees)) {
-    for (const rel of Object.keys(tree)) {
-      const i = rel.lastIndexOf("/");
-      if (i !== -1 && tree[rel.slice(0, i)] !== null)
-        throw Error("Missing parent directory");
-    }
-  }
+  for (const tree of Object.values(trees)) validateParents(tree);
   return trees;
 }

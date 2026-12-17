@@ -63,6 +63,8 @@ class SandboxPermissions:
     def intersect(self, other):
         if other is None:
             return self
+        if not isinstance(other, SandboxPermissions):
+            raise TypeError("Expected SandboxPermissions")
         modes = {self.network, other.network}
         domains = ()
         if "deny" in modes:
@@ -159,6 +161,20 @@ class ResourceLimits:
             for k, v in vars(self).items()
             if v is not None
         }
+
+
+def _execution_limits(limits, timeout, max_output_bytes):
+    if (
+        type(timeout) not in (int, float)
+        or not 0 < timeout <= _MAX_LIMITS["timeout"]
+        or type(max_output_bytes) is not int
+        or not 0 < max_output_bytes <= _MAX_LIMITS["output_bytes"]
+    ):
+        raise ValueError("Invalid execution limits")
+    return (
+        min(timeout, limits.timeout or timeout),
+        min(max_output_bytes, limits.output_bytes or max_output_bytes),
+    )
 
 
 def _directories(items):

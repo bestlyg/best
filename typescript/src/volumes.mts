@@ -13,7 +13,11 @@ export function validateVolumePath(path: string) {
 }
 /** Return a lowercase SHA-256 hex digest of the supplied bytes. */
 export async function sha256Digest(data: Uint8Array) {
-  const bytes = await crypto.subtle.digest("SHA-256", new Uint8Array(data));
+  const bytes = await crypto.subtle.digest(
+    "SHA-256",
+    data.buffer instanceof ArrayBuffer ? data : new Uint8Array(data),
+  );
+  // The documentation playground also uses MemoryVolume directly in a browser.
   return Array.from(new Uint8Array(bytes), (b) =>
     b.toString(16).padStart(2, "0"),
   ).join("");

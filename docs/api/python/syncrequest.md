@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:SyncRequest -->
 
-类 · `from best_sandbox import SyncRequest` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/sync.py#L16)
+类 · `from best_sandbox import SyncRequest` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/sync.py#L17)
 
 ## 成员与类型
 

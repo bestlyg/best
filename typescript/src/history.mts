@@ -8,13 +8,12 @@ import {
   VOLUME_MAX_BYTES,
   Volume,
   VolumeFileNotFoundError,
+  sha256Digest,
   validateVolumePath,
 } from "./volumes.mjs";
 
 const BLOCK = 1 << 20,
   MANIFEST = 4 << 20;
-const hash = (data: Uint8Array) =>
-  createHash("sha256").update(data).digest("hex");
 type Item = [string | null, string[]];
 const order = (a: string, b: string) =>
   Buffer.compare(Buffer.from(a), Buffer.from(b));
@@ -31,13 +30,13 @@ export class WorkspaceHistory {
   }
   private async get(key: string, maxBytes: number) {
     const data = await this.store.read(id(key), { maxBytes });
-    if (data.length > maxBytes || hash(data) !== key)
+    if (data.length > maxBytes || (await sha256Digest(data)) !== key)
       throw Error("History digest mismatch");
     return data;
   }
   private async put(data: Uint8Array, limit: number) {
     if (data.length > limit) throw Error("History object too large");
-    const key = hash(data);
+    const key = await sha256Digest(data);
     try {
       await this.get(key, limit);
     } catch (e) {

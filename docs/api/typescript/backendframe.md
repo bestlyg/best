@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:BackendFrame -->
 
-类型 · `import type { BackendFrame } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L224)
+类型 · `import type { BackendFrame } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L225)
 
 ## 成员与类型
 
@@ -31,7 +31,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="backendframe-env" data-path="env" href="#backendframe-env"><code>env</code></a><br><code class="api-type">Readonly&lt;Record&lt;string, string&gt;&gt;</code><br><small>字段 · 可选</small> | 合并后的显式环境映射。省略时不额外注入变量。 |
 | <a class="api-member" id="backendframe-code" data-path="code" href="#backendframe-code"><code>code</code></a><br><code class="api-type">string</code><br><small>字段 · 必填</small> | 内联脚本的源码。按文件执行时传空字符串。 |
 | <a class="api-member" id="backendframe-timeout" data-path="timeout" href="#backendframe-timeout"><code>timeout</code></a><br><code class="api-type">number</code><br><small>字段 · 必填</small> | 本次执行的超时秒数。执行模块应在超时后结束本次任务。 |
-| <a class="api-member" id="backendframe-maxoutput" data-path="maxOutput" href="#backendframe-maxoutput"><code>maxOutput</code></a><br><code class="api-type">number</code><br><small>字段 · 必填</small> | 标准输出和标准错误合计允许返回的字节上限。 |
+| <a class="api-member" id="backendframe-maxoutput" data-path="maxOutput" href="#backendframe-maxoutput"><code>maxOutput</code></a><br><code class="api-type">number</code><br><small>字段 · 必填</small> | 标准输出字节上限。未设置 stderrBytes 时，标准错误也计入该上限。 |
 | <a class="api-member" id="backendframe-commands" data-path="commands" href="#backendframe-commands"><code>commands</code></a><br><code class="api-type">string&#91;&#93;</code><br><small>字段 · 必填</small> | 脚本可使用的宿主命令名列表。具体处理函数留在宿主。 |
 | <a class="api-member" id="backendframe-mounts" data-path="mounts" href="#backendframe-mounts"><code>mounts</code></a><br><code class="api-type">Record&lt;string, { mode: "sync"; files: <a href="./backendfiletree">BackendFileTree</a>; writable: boolean; } &#124; { mode: "bind"; source: string; writable: boolean; } &#124; { mode: "fuse" &#124; "webdav" &#124; "projfs"; writable: boolean; }&gt;</code><br><small>字段 · 必填</small> | 每个挂载名对应一条记录，名称不带开头斜线。每次请求独立校验。 |
 | <a class="api-member" id="backendframe-denywrite" data-path="denyWrite" href="#backendframe-denywrite"><code>denyWrite</code></a><br><code class="api-type">string&#91;&#93;</code><br><small>字段 · 必填</small> | 禁止修改的逻辑路径及其子树。包括读拒绝和显式写拒绝两部分。 |

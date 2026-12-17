@@ -27,6 +27,9 @@ test("volume paths, content versions and sandbox identifiers", async () => {
   const data = await volume.read(path, { maxBytes: VOLUME_MAX_BYTES });
   const stat = await volume.stat(path);
   assert.equal(stat.version, await sha256Digest(data));
+  const shared = new Uint8Array(new SharedArrayBuffer(data.byteLength));
+  shared.set(data);
+  assert.equal(stat.version, await sha256Digest(shared));
   assert.equal(
     stat.version,
     "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
@@ -297,4 +300,22 @@ test("all entry points require a valid path-to-volume mapping", async () => {
   }
   assert.deepEqual(box.list(), []);
   await box.close();
+});
+
+test("defaults are snapshots without freezing caller-owned arrays", async (t) => {
+  const paths = ["/workspace/private"];
+  const commands = [];
+  const box = Sandbox.create({ permissions: { denyWrite: paths }, commands });
+  t.after(() => box.close());
+  paths.length = 0;
+  commands.push(null);
+  const s = await box.spawn();
+  await assert.rejects(
+    s.vfs.writeFile("/workspace/private", "no"),
+    /Write denied/,
+  );
+  assert.throws(
+    () => Sandbox.create({ permissions: { deny_write: [] } }),
+    /Unknown option/,
+  );
 });

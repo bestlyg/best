@@ -10,6 +10,25 @@ const BLOCK = 1 << 20;
 const digest = (data: Uint8Array) =>
   createHash("sha256").update(data).digest("hex");
 
+export function encodedSize(value: string) {
+  // Check the alphabet and round-trip only the tail to verify canonical padding.
+  if (
+    typeof value !== "string" ||
+    value.length % 4 ||
+    !/^[A-Za-z0-9+/]*={0,2}$/.test(value)
+  )
+    throw Error("Invalid Base64 file");
+  const tail = value.slice(-4),
+    data = Buffer.from(tail, "base64");
+  if (data.toString("base64") !== tail) throw Error("Invalid Base64 file");
+  return ((value.length - tail.length) / 4) * 3 + data.length;
+}
+
+export function decodeBlock(value: string, limit: number) {
+  if (encodedSize(value) > limit) throw Error("Block exceeds limit");
+  return Buffer.from(value, "base64");
+}
+
 export class Transfer {
   private source = new Map<string, number>();
   private blocks = new Map<string, { size: number; parts: Buffer[] }>();
@@ -72,18 +91,16 @@ export class Transfer {
       return Buffer.from(data).toString("base64");
     }
     if (f.method !== "put") throw Error("Unknown workspace operation");
-    const block = Buffer.from(f.data, "base64"),
-      file = this.blocks.get(path) ?? { size: 0, parts: [] as Buffer[] };
-    if (
-      offset !== file.size ||
-      !block.length ||
-      block.length >
+    const block = decodeBlock(
+        f.data,
         Math.min(
           BLOCK,
           this.maxFile - offset,
           this.maxTotal - this.receivedBytes,
-        )
-    )
+        ),
+      ),
+      file = this.blocks.get(path) ?? { size: 0, parts: [] as Buffer[] };
+    if (offset !== file.size || !block.length)
       throw Error("Invalid workspace block");
     file.parts.push(block);
     file.size += block.length;

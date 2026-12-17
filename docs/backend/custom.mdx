@@ -183,4 +183,5 @@ const backend = SandboxBackend.create({
 - **能力**　默认使用 `sync`，命令回调、增量工作区与网络策略均默认关闭。只有服务已实现相应能力时才开启。可以在子类中声明，也可以传给 `SandboxBackend.create`。Python 字段为 `supports_commands`、`supports_incremental`、`supports_network`，TypeScript 对应 `supportsCommands`、`supportsIncremental`、`supportsNetwork`。例如，支持命令回调的应用可传 `supports_commands=True` 或 `supportsCommands: true`。开启网络策略能力后仍需按会话权限决定是否放行网络。
 - **脚本**　核对 `protocol = 9` 与 `kind`。内联源码在 `code`，按文件执行时从 `entry` 读取。按[工作区约定](../concepts/workspace#paths)准备 `BEST_SANDBOX_WORKSPACE` 和 `TMPDIR`，拒绝未实现的请求。
 - **文件**　按 `mounts` 中每项的 `mode` 和 `writable` 处理。结果的 `trees` 只包含有更新的可写同步卷，每个卷需返回完整视图。省略整个卷表示保持原样。
+- **返回结果**　按[执行协议](../concepts/protocol)返回退出码、输出和状态。SDK 校验字节预算和可提交的文件树。在 `run` 返回前等待所有 `dispatch` 调用结束。可以用[共享测试数据](../testing#backend-contract)核对两端行为。
 - **失败路径**　验证分配中断、非零退出、超时、取消、越权读写、并发关闭和资源回收。平台无法提供声明的能力时应拒绝请求。

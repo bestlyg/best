@@ -1,5 +1,4 @@
 import { execFile } from "node:child_process";
-import { createHash } from "node:crypto";
 import { realpathSync, statSync } from "node:fs";
 import { dirname } from "node:path";
 import { promisify } from "node:util";
@@ -7,6 +6,7 @@ import { INLINE_LIMIT, unpack } from "./snapshot.mjs";
 import { FileIndex, StreamVolume } from "./views.mjs";
 import {
   VOLUME_MAX_BYTES,
+  sha256Digest,
   type VolumeEntry,
   type VolumeReadOptions,
   type VolumeFileStat,
@@ -43,12 +43,7 @@ export class ArchiveVolume extends IndexedVolume {
       if (encoded === null) index.add(path, true);
       else {
         const data = Buffer.from(encoded, "base64");
-        index.add(
-          path,
-          false,
-          data.length,
-          createHash("sha256").update(data).digest("hex"),
-        );
+        index.add(path, false, data.length, await sha256Digest(data));
         this.files.set(path, data);
       }
     }

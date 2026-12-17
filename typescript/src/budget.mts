@@ -13,12 +13,12 @@ type RecordEntry = {
 // One host LRU. The owner is part of the key, never a way to share user data.
 const active = new Set<Budget>();
 const lru = new Set<RecordEntry>();
-let capacity = 128 << 20,
+let capacity = limitDefaults.processCacheBytes,
   bytes = 0,
   requests = 0,
   busy = 0;
-let concurrency = 8,
-  inflight = 32 << 20;
+let concurrency = limitDefaults.ioConcurrency,
+  inflight = limitDefaults.ioInflightBytes;
 function configure() {
   capacity = concurrency = inflight = Infinity;
   for (const b of active) {
@@ -27,9 +27,9 @@ function configure() {
     inflight = Math.min(inflight, b.inflight);
   }
   if (!active.size) {
-    capacity = 128 << 20;
-    concurrency = 8;
-    inflight = 32 << 20;
+    capacity = limitDefaults.processCacheBytes;
+    concurrency = limitDefaults.ioConcurrency;
+    inflight = limitDefaults.ioInflightBytes;
   }
 }
 

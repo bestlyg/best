@@ -24,9 +24,18 @@ class _Pool:
         self.configure()
 
     def configure(self):
-        self.capacity = min((b.process for b in self.active), default=128 << 20)
-        self.inflight = min((b.inflight for b in self.active), default=32 << 20)
-        self.concurrency = min((b.concurrency for b in self.active), default=8)
+        self.capacity = min(
+            (b.process for b in self.active),
+            default=_DEFAULT_LIMITS["process_cache_bytes"],
+        )
+        self.inflight = min(
+            (b.inflight for b in self.active),
+            default=_DEFAULT_LIMITS["io_inflight_bytes"],
+        )
+        self.concurrency = min(
+            (b.concurrency for b in self.active),
+            default=_DEFAULT_LIMITS["io_concurrency"],
+        )
 
     def evict(self, amount):
         while self.bytes + amount > self.capacity and self.lru:

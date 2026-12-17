@@ -1,26 +1,34 @@
+import { checkOptions } from "./options.mjs";
 import { validateVolumePath } from "./volumes.mjs";
 export type SandboxPolicy = {
-  denyRead?: string[];
-  denyWrite?: string[];
+  denyRead?: readonly string[];
+  denyWrite?: readonly string[];
   network?: "deny" | "allow" | "allowlist";
-  allowedDomains?: string[];
+  allowedDomains?: readonly string[];
 };
+function permissionList(values: readonly string[] = []) {
+  if (!Array.isArray(values) || values.some((v) => typeof v !== "string"))
+    throw TypeError("Invalid permission list");
+  return Object.freeze([...values]);
+}
+
 /** Deny paths by path segment. A denied read also prevents changes at that path. */
 export class SandboxPermissions {
-  readonly denyRead: string[];
-  readonly denyWrite: string[];
+  readonly denyRead: readonly string[];
+  readonly denyWrite: readonly string[];
   readonly network: NonNullable<SandboxPolicy["network"]>;
-  readonly allowedDomains: string[];
+  readonly allowedDomains: readonly string[];
   constructor(options: SandboxPolicy = {}) {
-    this.denyRead = options.denyRead ?? [];
-    this.denyWrite = options.denyWrite ?? [];
-    this.network = options.network ?? "deny";
-    this.allowedDomains = options.allowedDomains ?? [];
-    for (const arr of [this.denyRead, this.denyWrite, this.allowedDomains]) {
-      if (!Array.isArray(arr) || arr.some((v) => typeof v !== "string"))
-        throw TypeError("Invalid permission list");
-      Object.freeze(arr);
-    }
+    checkOptions(options, [
+      "denyRead",
+      "denyWrite",
+      "network",
+      "allowedDomains",
+    ]);
+    this.denyRead = permissionList(options.denyRead);
+    this.denyWrite = permissionList(options.denyWrite);
+    this.allowedDomains = permissionList(options.allowedDomains);
+    this.network = options.network === undefined ? "deny" : options.network;
     for (const path of [...this.denyRead, ...this.denyWrite]) {
       if (!path.startsWith("/")) throw Error("Expected absolute path");
       validateVolumePath(path.slice(1));
@@ -33,10 +41,10 @@ export class SandboxPermissions {
     Object.freeze(this);
   }
   intersect(policy?: SandboxPolicy) {
-    if (!policy) return this;
+    if (policy === undefined) return this;
     const other = new SandboxPermissions(policy);
     const modes = [this.network, other.network];
-    let allowedDomains: string[] = [];
+    let allowedDomains: readonly string[] = [];
     let network: SandboxPolicy["network"] = "deny";
     if (!modes.includes("deny")) {
       if (!modes.includes("allowlist")) network = "allow";
@@ -46,9 +54,13 @@ export class SandboxPermissions {
             ? other.allowedDomains
             : other.network === "allow"
               ? this.allowedDomains
-              : this.allowedDomains.filter((v) =>
-                  other.allowedDomains.includes(v),
-                );
+              : [
+                  ...new Set(
+                    this.allowedDomains.filter((v) =>
+                      other.allowedDomains.includes(v),
+                    ),
+                  ),
+                ].sort();
         if (allowedDomains.length) network = "allowlist";
       }
     }

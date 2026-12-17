@@ -11,16 +11,16 @@ pageClass: api-reference api-detail
 
 <!-- api:SandboxPermissions -->
 
-类 · `import { SandboxPermissions } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/policy.mts#L9)
+类 · `import { SandboxPermissions } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/policy.mts#L16)
 
 ## 成员与类型
 
 | [`SandboxPermissions`](#sandboxpermissions) · 成员与类型 | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="sandboxpermissions-denyread" data-path="denyRead" href="#sandboxpermissions-denyread"><code>denyRead</code></a><br><code class="api-type">string&#91;&#93;</code><br><small>只读 · 属性</small> | 禁止读取的逻辑路径及其子树，同时禁止写入。按路径段匹配，默认空列表。 |
-| <a class="api-member" id="sandboxpermissions-denywrite" data-path="denyWrite" href="#sandboxpermissions-denywrite"><code>denyWrite</code></a><br><code class="api-type">string&#91;&#93;</code><br><small>只读 · 属性</small> | 额外禁止修改的逻辑路径及其子树，仍可读取未被读规则拒绝的内容。默认空列表。 |
+| <a class="api-member" id="sandboxpermissions-denyread" data-path="denyRead" href="#sandboxpermissions-denyread"><code>denyRead</code></a><br><code class="api-type">readonly string&#91;&#93;</code><br><small>只读 · 属性</small> | 禁止读取的逻辑路径及其子树，同时禁止写入。按路径段匹配，默认空列表。 |
+| <a class="api-member" id="sandboxpermissions-denywrite" data-path="denyWrite" href="#sandboxpermissions-denywrite"><code>denyWrite</code></a><br><code class="api-type">readonly string&#91;&#93;</code><br><small>只读 · 属性</small> | 额外禁止修改的逻辑路径及其子树，仍可读取未被读规则拒绝的内容。默认空列表。 |
 | <a class="api-member" id="sandboxpermissions-network" data-path="network" href="#sandboxpermissions-network"><code>network</code></a><br><code class="api-type">NonNullable&lt;<a href="./sandboxpolicy">SandboxPolicy</a>&#91;"network"&#93;&gt;</code><br><small>只读 · 属性</small> | 默认 deny 禁止网络。allow 表示允许，allowlist 仅允许列出的域名。内置后端只接受 deny。 |
-| <a class="api-member" id="sandboxpermissions-alloweddomains" data-path="allowedDomains" href="#sandboxpermissions-alloweddomains"><code>allowedDomains</code></a><br><code class="api-type">string&#91;&#93;</code><br><small>只读 · 属性</small> | 仅 allowlist 模式可填，且必须非空。权限合并时按完整域名求交，空交集回退为 deny。 |
+| <a class="api-member" id="sandboxpermissions-alloweddomains" data-path="allowedDomains" href="#sandboxpermissions-alloweddomains"><code>allowedDomains</code></a><br><code class="api-type">readonly string&#91;&#93;</code><br><small>只读 · 属性</small> | 仅 allowlist 模式可填，且必须非空。权限合并时按完整域名求交，空交集回退为 deny。 |
 
 ## `constructor`
 
@@ -49,10 +49,10 @@ pageClass: api-reference api-detail
 ```ts
 /** Deny paths by path segment. A denied read also prevents changes at that path. */
 export declare class SandboxPermissions {
-  readonly denyRead: string[];
-  readonly denyWrite: string[];
+  readonly denyRead: readonly string[];
+  readonly denyWrite: readonly string[];
   readonly network: NonNullable<SandboxPolicy["network"]>;
-  readonly allowedDomains: string[];
+  readonly allowedDomains: readonly string[];
   constructor(options?: SandboxPolicy);
   intersect(policy?: SandboxPolicy): SandboxPermissions;
   denies(path: string, write?: boolean): boolean;

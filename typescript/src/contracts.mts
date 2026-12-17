@@ -27,9 +27,10 @@ export type CommandResult = {
   exitCode: number;
   file?: string;
 };
-/** Execution output with the session-local call ID and a separate timeout flag. */
+/** Execution output with the call ID, timeout and output limit flags. */
 export type SandboxResult = Omit<CommandResult, "file"> & {
   timedOut: boolean;
+  outputLimited: boolean;
   callId: string;
 };
 // Avoid silently replacing non-finite numbers with null or dropping invalid values.
@@ -249,7 +250,10 @@ export type BackendFrame = {
   denyWrite: string[];
 };
 /** A successful staged update returns a complete tree for each changed mount. */
-export type BackendReply = Omit<CommandResult, "file"> & {
+export type BackendReply = {
+  exitCode: number;
+  stdout?: string;
+  stderr?: string;
   timedOut?: boolean;
   outputLimited?: boolean;
   trees?: Record<string, BackendFileTree>;

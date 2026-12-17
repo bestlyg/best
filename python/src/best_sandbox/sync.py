@@ -5,7 +5,8 @@ from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from types import MappingProxyType
 
-from ._snapshot import INLINE_LIMIT
+from ._staging import InlineBudget, execution_result, validate_parents
+from ._workspace import encoded_size
 from .backends import BackendExecution, SandboxBackend
 from .core import SessionScope
 from .runtimes import RuntimeKind
@@ -37,6 +38,7 @@ class SyncResult:
     stdout: str = ""
     stderr: str = ""
     timed_out: bool = False
+    output_limited: bool = False
     files: Mapping[str, bytes | None] = field(default_factory=dict, repr=False)
     removed: Sequence[str] = ()
 
@@ -64,7 +66,8 @@ class SyncBackend(SandboxBackend):
         async def run(frame, dispatch):
             files = {}
             writable = []
-            check = _budget(scope)
+            # A handle may be used directly without session staging.
+            budget = InlineBudget(limits)
             for name, mount in frame["mounts"].items():
                 root = "/" + name
                 if mount["mode"] != "sync":
@@ -75,19 +78,19 @@ class SyncBackend(SandboxBackend):
                 if mount["writable"]:
                     writable.append(root)
                 for rel, value in mount["files"].items():
+                    budget.charge(0 if value is None else encoded_size(value))
                     data = (
                         None
                         if value is None
                         else base64.b64decode(value, validate=True)
                     )
-                    check(data)
                     files[root + "/" + rel] = data
             request = SyncRequest(
-                scope=replace(scope, env=frame["env"]),
+                scope=replace(scope, env=frame.get("env", scope.env)),
                 kind=frame["kind"],
                 code=frame["code"],
                 entry=frame.get("entry"),
-                argv=tuple(frame["argv"]),
+                argv=tuple(frame.get("argv", ())),
                 cwd=frame.get("cwd"),
                 stdin=frame.get("stdin"),
                 timeout=frame["timeout"],
@@ -100,54 +103,29 @@ class SyncBackend(SandboxBackend):
                 not isinstance(result, SyncResult)
                 or type(result.exit_code) is not int
                 or not 0 <= result.exit_code <= 255
-                or type(result.timed_out) is not bool
-                or (result.timed_out and result.exit_code != 124)
-                or not isinstance(result.stdout, str)
-                or not isinstance(result.stderr, str)
                 or not isinstance(result.files, Mapping)
                 or isinstance(result.removed, (str, bytes))
                 or not isinstance(result.removed, Sequence)
             ):
                 raise ValueError("Invalid SyncResult")
-            out = len(result.stdout.encode())
-            err = len(result.stderr.encode())
-            if out > request.max_output_bytes or err > (
-                scope.limits.stderr_bytes or request.max_output_bytes - out
-            ):
-                raise ValueError("Output exceeds limit")
-            return {
+            reply = {
                 "exitCode": result.exit_code,
                 "stdout": result.stdout,
                 "stderr": result.stderr,
                 "timedOut": result.timed_out,
-                "trees": _updates(frame["mounts"], request, result),
+                "outputLimited": result.output_limited,
             }
+            execution_result(reply, request.max_output_bytes, limits.stderr_bytes)
+            reply["trees"] = _updates(frame["mounts"], request, result)
+            return reply
 
         return BackendExecution.create(run)
-
-
-def _budget(scope):
-    limits = scope.limits
-    remaining = min(limits.workspace_bytes or INLINE_LIMIT, INLINE_LIMIT)
-    count = limits.files or 4096
-
-    def check(data):
-        nonlocal remaining, count
-        count -= 1
-        if data is not None and not isinstance(data, bytes):
-            raise TypeError("Expected bytes or a directory")
-        size = len(data) if data is not None else 0
-        remaining -= size
-        if count < 0 or remaining < 0 or size > (limits.file_bytes or INLINE_LIMIT):
-            raise ValueError("Sync transfer exceeds limit")
-
-    return check
 
 
 def _updates(mounts, request, result):
     # Keep the original snapshot private. The VFS rechecks each operation and version.
     trees = {}
-    check = _budget(request.scope)
+    budget = InlineBudget(request.scope.limits)
 
     def target(path):
         name, rel = _file(path)
@@ -161,18 +139,17 @@ def _updates(mounts, request, result):
         return trees[name], rel
 
     for path in result.removed:
-        check(None)
+        budget.charge(0)
         tree, rel = target(path)
         if path in result.files or rel not in tree:
             raise ValueError("Invalid removal")
         del tree[rel]
     for path, data in result.files.items():
-        check(data)
+        if data is not None and not isinstance(data, bytes):
+            raise TypeError("Expected bytes or a directory")
+        budget.charge(len(data) if data is not None else 0)
         tree, rel = target(path)
         tree[rel] = None if data is None else base64.b64encode(data).decode()
     for tree in trees.values():
-        for rel in tree:
-            parent = rel.rpartition("/")[0]
-            if parent and (parent not in tree or tree[parent] is not None):
-                raise ValueError("Missing parent directory")
+        validate_parents(tree)
     return trees

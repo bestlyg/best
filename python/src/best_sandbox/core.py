@@ -20,8 +20,15 @@ from ._budget import Budget
 from ._command import command_parser as _command_parser
 from ._limit_values import _DEFAULT_LIMITS
 from ._metadata import DirectoryCache
-from ._workspace import WORKSPACE, WORKSPACE_NAME, Transfer
-from .config import ResourceLimits, SandboxLifecycle, SandboxPermissions, _environment
+from ._staging import StagedFiles, execution_result
+from ._workspace import WORKSPACE, decode_block, encoded_size
+from .config import (
+    ResourceLimits,
+    SandboxLifecycle,
+    SandboxPermissions,
+    _environment,
+    _execution_limits,
+)
 from .plugins import (
     ExecutionEndEvent,
     ExecutionStartEvent,
@@ -266,12 +273,13 @@ class CommandResult:
 
 @dataclass(frozen=True)
 class SandboxResult:
-    """Execution output with the session-local call ID and a separate timeout flag."""
+    """Execution output with the call ID, timeout and output limit flags."""
 
     stdout: str = ""
     stderr: str = ""
     exit_code: int = 0
     timed_out: bool = False
+    output_limited: bool = False
     call_id: str = ""
 
 
@@ -379,6 +387,8 @@ class Sandbox:
         self._limits = limits or ResourceLimits()
         self._mode = workspace_mode
         self._commit = workspace_commit
+        if permissions is not None and not isinstance(permissions, SandboxPermissions):
+            raise TypeError("Expected SandboxPermissions")
         self.permissions = permissions or SandboxPermissions()
         if vfs is not None:
             self.permissions = vfs._restrict(self.permissions)
@@ -733,10 +743,7 @@ class SandboxSession:
                 raise PermissionError("Invalid command")
             file = None
             if "file" in frame:
-                data = base64.b64decode(frame["file"], validate=True)
-                if len(data) > 2 << 20:
-                    raise ValueError("File exceeds limit")
-                file = data.decode()
+                file = decode_block(frame["file"], 2 << 20).decode()
             directories.clear()
             r = await self.commands[name]._dispatch(scope, args, file)
             result = {"stdout": r.stdout, "stderr": r.stderr, "exitCode": r.exit_code}
@@ -810,11 +817,12 @@ class SandboxSession:
             v, p = self.vfs._resolve(path, "read")
             old = await directories.whole(path, v, p)
             offset = frame.get("offset", frame.get("size"))
-            if not 0 <= offset <= VOLUME_MAX_BYTES:
+            if type(offset) is not int or not 0 <= offset <= VOLUME_MAX_BYTES:
                 raise ValueError("Invalid offset")
-            extra = base64.b64decode(frame.get("data", ""))
-            if len(extra) > budget.chunk or offset + len(extra) > budget.fallback:
+            encoded = frame.get("data", "")
+            if encoded_size(encoded) > min(budget.chunk, budget.fallback - offset):
                 budget.fail("Volume write exceeds whole-file fallback limit")
+            extra = base64.b64decode(encoded, validate=True)
             return await self.vfs.upload(
                 path,
                 old[:offset].ljust(offset, b"\0")
@@ -853,7 +861,7 @@ class SandboxSession:
         async def apply():
             if self._pending is None:
                 raise RuntimeError("No pending changes")
-            await self.vfs._publish(*self._pending)
+            await self._pending.commit()
             self._pending = None
 
         await self._workspace_job(apply)
@@ -884,30 +892,16 @@ class SandboxSession:
         if self._pending is not None:
             raise RuntimeError("Commit or discard pending changes first")
         limits = self.scope.limits
-        transfer = (
-            Transfer(
-                self.vfs,
-                min(limits.file_bytes or VOLUME_MAX_BYTES, VOLUME_MAX_BYTES),
-                limits.workspace_bytes or 256 << 20,
-                limits.files or 4096,
-            )
-            if self._token
-            else None
-        )
+        from .sync import SyncBackend
+
         backend = self.owner.backend
         mounts = self._plan_mounts(self.mounts)
-        self._live = set()
+        staged = StagedFiles(
+            self.vfs, limits, bool(self._token), isinstance(backend, SyncBackend)
+        )
+        self._live = await staged.prepare(mounts)
+        transfer = staged.transfer
         directories = DirectoryCache(self.vfs, budget)
-        original = {}
-        for name, mount in mounts.items():
-            target = "/" + name
-            if mount["mode"] == "sync":
-                original[name] = await self.vfs._tree(
-                    target, transfer if name == WORKSPACE_NAME else None
-                )
-                mount["files"] = dict(original[name][0])
-            elif mount["mode"] != "bind":
-                self._live.add(target)
         if cwd is not None:
             self.vfs._resolve(cwd, "listdir")
             mount = _file(cwd)[0]
@@ -934,6 +928,8 @@ class SandboxSession:
         handle = await self._start()
 
         async def dispatch(frame):
+            if not active:
+                raise RuntimeError("Execution callback expired")
             if transfer and frame.get("op") == "phase":
                 seconds = {
                     "execute": timeout + 10,
@@ -963,34 +959,36 @@ class SandboxSession:
             async with budget.io(amount):
                 return await self._dispatch(frame, scope, directories)
 
-        r = await handle.run(
-            {
-                "protocol": 9,
-                **({"workspaceCache": self._token} if transfer else {}),
-                "collectOnFailure": self.owner._commit != "success",
-                **({"entry": entry} if entry is not None else {}),
-                "env": dict(scope.env),
-                "kind": kind,
-                "argv": list(argv),
-                **({"cwd": cwd} if cwd is not None else {}),
-                **({"stdin": stdin} if stdin is not None else {}),
-                "code": code,
-                "timeout": timeout,
-                "maxOutput": max_output_bytes,
-                "limits": limits._frame(),
-                "commands": list(self.commands),
-                "commandFiles": {
-                    k: [c.file_input or "", c.file_output or ""]
-                    for k, c in self.commands.items()
-                    if c.file_input or c.file_output
-                },
-                "mounts": mounts,
-                "denyWrite": list(
-                    self.scope.permissions.deny_write + self.scope.permissions.deny_read
-                ),
+        request = {
+            "protocol": 9,
+            **({"workspaceCache": self._token} if transfer else {}),
+            "collectOnFailure": self.owner._commit != "success",
+            **({"entry": entry} if entry is not None else {}),
+            "env": dict(scope.env),
+            "kind": kind,
+            "argv": list(argv),
+            **({"cwd": cwd} if cwd is not None else {}),
+            **({"stdin": stdin} if stdin is not None else {}),
+            "code": code,
+            "timeout": timeout,
+            "maxOutput": max_output_bytes,
+            "limits": limits._frame(),
+            "commands": list(self.commands),
+            "commandFiles": {
+                k: [c.file_input or "", c.file_output or ""]
+                for k, c in self.commands.items()
+                if c.file_input or c.file_output
             },
-            dispatch,
-        )
+            "mounts": mounts,
+            "denyWrite": list(
+                self.scope.permissions.deny_write + self.scope.permissions.deny_read
+            ),
+        }
+        active = True
+        try:
+            r = await handle.run(request, dispatch)
+        finally:
+            active = False
         # A provider can swallow cancellation while finishing remote cleanup.
         # A late reply must not make the cancelled job publish staged writes.
         if asyncio.current_task().cancelling():
@@ -1007,36 +1005,21 @@ class SandboxSession:
                     transfer.received_bytes,
                 ),
             )
-        if (
-            (
-                r["exitCode"] == 0
-                or (r["exitCode"] > 0 and self.owner._commit != "success")
-            )
-            and (
-                not r.get("timedOut")
-                or (
-                    self.owner._commit != "success"
-                    and r["exitCode"] == 124
-                    and "trees" in r
-                )
-            )
-            and not r.get("outputLimited")
-        ):
-            updates = r.get("trees", {})
-            if transfer and mounts[WORKSPACE_NAME]["writable"]:
-                transfer.verify(
-                    original[WORKSPACE_NAME][0], updates.get(WORKSPACE_NAME)
-                )
-            if self.owner._commit == "manual":
-                self._pending = (updates, original, transfer)
-            else:
-                await self.vfs._publish(updates, original, transfer)
-        return SandboxResult(
-            r.get("stdout", ""),
-            r.get("stderr", ""),
-            r["exitCode"],
-            r.get("timedOut", False),
+        result = SandboxResult(
+            **execution_result(r, max_output_bytes, limits.stderr_bytes)
         )
+        collect_failure = self.owner._commit != "success" and result.exit_code > 0
+        if (
+            (result.exit_code == 0 or collect_failure)
+            and (not result.timed_out or "trees" in r)
+            and not result.output_limited
+        ):
+            staged.accept(r.get("trees", {}))
+            if self.owner._commit == "manual":
+                self._pending = staged
+            else:
+                await staged.commit()
+        return result
 
     def bind_runtime(
         self,
@@ -1049,8 +1032,7 @@ class SandboxSession:
         self._ensure()
         if kind not in self.runtimes:
             raise ValueError("Unknown or disabled runtime")
-        if not 0 < timeout <= 3600 or not 0 < max_output_bytes <= 32 << 20:
-            raise ValueError("Invalid execution limits")
+        _execution_limits(self.scope.limits, timeout, max_output_bytes)
 
         async def execute(
             code: str,
@@ -1174,15 +1156,10 @@ class SandboxSession:
         ):
             raise ValueError("Invalid stdin")
         key = _id() if call_id is None else _valid(call_id)
-        if (
-            key in self._states
-            or not 0 < timeout <= 3600
-            or not 0 < max_output_bytes <= 32 << 20
-        ):
-            raise ValueError("Invalid call or limits")
+        if key in self._states:
+            raise ValueError("Duplicate call ID")
         limits = self.scope.limits
-        timeout = min(timeout, limits.timeout or 3600)
-        max_output_bytes = min(max_output_bytes, limits.output_bytes or 32 << 20)
+        timeout, max_output_bytes = _execution_limits(limits, timeout, max_output_bytes)
         self._states[key] = "queued"
 
         async def run():

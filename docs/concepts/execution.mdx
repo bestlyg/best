@@ -239,7 +239,7 @@ const result = await s.bash("echo 42", {
 | `stdin` | 最多 8 MiB 的 UTF-8 文本 | 在宿主闭包中绑定 |
 | [`env`](./environment) | 仅覆盖本次调用，值为字符串 | 由宿主在 Sandbox 或会话中注入，模型不提供此参数 |
 | `timeout` | 默认 30 秒，大于 0 且不超过 3600 秒 | 默认 30 秒，由宿主设置 |
-| `max_output_bytes` / `maxOutputBytes` | 默认 1 MiB，大于 0 且不超过 32 MiB | 默认 65,536 字节 |
+| `max_output_bytes` / `maxOutputBytes` | 默认 1 MiB，接受 1 至 33,554,432 的整数字节数 | 默认 65,536 字节 |
 | `call_id` / `callId` | 缺省自动生成，同一会话内不能复用 | 宿主可显式传入框架调用 ID |
 
 ## 判断执行结果
@@ -274,7 +274,7 @@ console.log(result.stdout.trim())
 | 状态 | 含义和处理方式 |
 |---|---|
 | `succeeded` | 正常退出且同步回写成功，可以读取结果文件 |
-| `failed` | 检查非零退出码、传输、权限或回写异常。遇到 `Output limit exceeded` 时把大结果写入文件 |
+| `failed` | 检查非零退出码、传输、权限或回写异常。若 `output_limited` / `outputLimited` 为真，可让下一次脚本把大结果写入文件 |
 | `timed_out` | 检查 `timed_out` / `timedOut`。超时通常对应退出码 124，脚本应避免用它表示业务错误 |
 | `cancelled` | 处理取消异常，确认已经发生的外部操作 |
 
@@ -397,5 +397,7 @@ const result = await s.runFile("/workspace/jobs/main.mts", {
 `timeout` 限制解释器运行时间。增量工作区在准备和收回文件时各有 `transfer_seconds` / `transferSeconds` 秒，默认各 120 秒。使用 [ResourceLimits](../api/python/resourcelimits) 或 TOML 的 [limits](../toml/sandbox#limits-transfer-seconds) 调整。同步视图的宿主总时限为执行时限加一份传输预算。
 
 例如脚本本身只统计 64 MiB 文件的大小。即使首次传输需要 47 秒，只要准备未超过传输预算，脚本仍可使用分配给它的完整 1 秒。脚本超时且收到完整终态时返回 124，并设置超时标记。传输超时时抛出 `TimeoutError`，不能根据缺失的终态判断外部操作是否成功。不要自动重放。
+
+输出达到上限仍可正常返回。超过上限时，内置后端停止脚本，将 `output_limited`（Python）或 `outputLimited`（TypeScript）设为真，并丢弃本次暂存修改。脚本主动输出 `Output limit exceeded` 并以 1 退出时，这个标志仍为假。自定义后端若直接返回超过预算的文本，SDK 会拒绝该结果并抛出异常。
 
 默认两路输出共用总字节数。显式设置 `stderr_bytes` / `stderrBytes` 后，标准错误使用独立预算，单次的输出上限和 `output_bytes` / `outputBytes` 限制标准输出。

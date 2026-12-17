@@ -51,7 +51,7 @@ Python 执行模块位于 `python/src/best_sandbox/_execution.py`，TypeScript �
 2. `spawn` 生成新的 `sandboxId`，合并会话挂载与命令，校验权限和能力。文件 API 与 Service 直接在宿主侧调用。
 3. `run_file` / `runFile`、`run` 及快捷方式 `bash`、`python`、`ts`、`js` 创建 `callId`，记录 `execution.start` 并排队。排队时间不计入脚本时限。增量模式下[文件准备、脚本执行和结果回收分别计时](./concepts/execution#文件传输与执行时限)。SDK 按策略过滤目录，给同步卷记录文件版本，给实时卷登记回调。
 4. SDK 默认在首次执行时打开执行句柄，也可在[创建会话时预分配](./concepts/session#何时分配计算资源)。后端可返回 `instanceId`，并将请求交给运行时。脚本可以读取已授权文件并调用显式注册的命令，无法直接获得宿主服务对象。
-5. SDK 按[提交策略](./concepts/workspace#传输与提交)处理暂存文件，默认要求退出码为零。写回时检查差异、权限和文件版本，再逐项应用修改。实时卷的写入可以在执行期间生效。SDK 记录 `execution.end`，返回结果或抛出异常。
+5. SDK 在执行结束时关闭本次回调入口、校验退出状态和输出预算，再按[提交策略](./concepts/workspace#传输与提交)处理暂存文件，默认要求退出码为零。`_staging.py` 和 `staging.mts` 负责准备快照、校验文件树并保存待提交副本。写回时 VFS 检查差异、权限和文件版本，再逐项应用修改。实时卷的写入可以在执行期间生效。SDK 记录 `execution.end`，返回结果或抛出异常。
 6. 会话[主动关闭或过期](./concepts/session#expiry)时，SDK 取消未完成的脚本、清理增量缓存并释放句柄。关闭 Sandbox 会先关闭所有会话，再释放后端保留的空闲资源。持久数据由应用选择的卷管理。
 
 ## 按问题查看流程图 {#diagrams}

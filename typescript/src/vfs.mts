@@ -2,6 +2,7 @@ import { zipSync } from "fflate";
 import {
   MemoryVolume,
   validateVolumePath,
+  sha256Digest,
   VOLUME_MAX_BYTES,
   VolumeFileNotFoundError,
   type VolumeMounts,
@@ -12,7 +13,8 @@ import {
 import { type SandboxPolicy, SandboxPermissions } from "./policy.mjs";
 import type { BackendFileTree } from "./contracts.mjs";
 import { type Transfer, WORKSPACE, WORKSPACE_NAME } from "./workspace.mjs";
-import { INLINE_LIMIT, unpack } from "./snapshot.mjs";
+import { InlineBudget } from "./staging.mjs";
+import { unpack } from "./snapshot.mjs";
 
 const reservedRoots = new Set(
   "etc bin sbin usr lib lib64 var dev tmp proc home root opt sys run".split(
@@ -284,21 +286,25 @@ export class VirtualFileSystem {
   }
   /** Stage the permitted view and remember the versions needed for write-back. */
   /** @internal */
-  async stage(root: string, transfer?: Transfer): Promise<Snapshot> {
+  async stage(
+    root: string,
+    transfer?: Transfer,
+    budget = new InlineBudget(),
+  ): Promise<Snapshot> {
     const tree: BackendFileTree = Object.create(null),
       versions = new Map<string, string | undefined>();
     this.ensure();
     const v = this.volumes[root];
     if (!v) throw Error("Missing workspace mount");
-    let size = 0,
-      count = 0;
+    let count = 0;
     const visit = async (path: string) => {
       for await (const item of this.entries(path)) {
-        if (++count > (transfer ? transfer.fileLimit : 4096))
+        if (transfer && ++count > transfer.fileLimit)
           throw Error("Too many files");
         const full = path + "/" + item.name,
           rel = full.slice(root.length + 1);
         if (item.type === "directory") {
+          if (!transfer) budget.charge(0);
           tree[rel] = null;
           await visit(full);
         } else if (transfer) {
@@ -306,11 +312,31 @@ export class VirtualFileSystem {
           tree[rel] = key;
           if (v.capabilities.write) versions.set(rel, version);
         } else {
+          const limit = budget.allowance(item.size);
+          let version = item.version;
+          if (
+            v.capabilities.write &&
+            !version &&
+            v.stat !== Volume.prototype.stat
+          ) {
+            const info = await v.stat(rel);
+            budget.allowance(info.size);
+            version = info.version;
+          }
+          const bytes = await this.download(full, limit);
+          budget.charge(bytes.length);
           if (v.capabilities.write)
-            versions.set(rel, item.version ?? (await v.stat(rel)).version);
-          const bytes = await this.download(full, INLINE_LIMIT - size);
-          size += bytes.length;
-          tree[rel] = Buffer.from(bytes).toString("base64");
+            versions.set(
+              rel,
+              !version && v.stat === Volume.prototype.stat
+                ? await sha256Digest(bytes)
+                : version,
+            );
+          tree[rel] = Buffer.from(
+            bytes.buffer,
+            bytes.byteOffset,
+            bytes.byteLength,
+          ).toString("base64");
         }
       }
     };

@@ -8,24 +8,23 @@ import {
   preparePlugins,
 } from "./plugins.mjs";
 import {
+  executionLimits,
   limitDefaults,
   type ResourceLimits,
   resourceLimits,
 } from "./limits.mjs";
 import { Budget } from "./budget.mjs";
 import { DirectoryCache } from "./metadata.mjs";
-import { Transfer, WORKSPACE, WORKSPACE_NAME } from "./workspace.mjs";
+import { StagedFiles, executionResult } from "./staging.mjs";
+import { SyncBackend } from "./sync.mjs";
+import { WORKSPACE, decodeBlock, encodedSize } from "./workspace.mjs";
 import { checkOptions } from "./options.mjs";
 import { environment } from "./environment.mjs";
 import { resolveIdentity } from "./identity.mjs";
-import {
-  VirtualFileSystem,
-  mergeMounts,
-  parts,
-  type Snapshot,
-} from "./vfs.mjs";
+import { VirtualFileSystem, mergeMounts, parts } from "./vfs.mjs";
 import {
   type BackendFrame,
+  type BackendDispatch,
   type SandboxIdentity,
   type BackendExecution,
   type SessionScope,
@@ -134,7 +133,14 @@ export class Sandbox<T extends SandboxServices = SandboxServices> {
   private closing?: Promise<void>;
   private active = new Map<string, SandboxSession<any>>();
   private readonly plugins: readonly SandboxPlugin[];
-  private constructor(private options: SandboxOptions<T>) {
+  private readonly permissions: SandboxPermissions;
+  private readonly limits: ResourceLimits;
+  private readonly mounts: VolumeMounts;
+  private readonly sharedCommands: readonly Command[];
+  private readonly services: SandboxServices;
+  private readonly workspaceMode?: SandboxOptions["workspaceMode"];
+  private readonly workspaceCommit?: SandboxOptions["workspaceCommit"];
+  private constructor(options: SandboxOptions<T>) {
     checkOptions(options, [
       ...sharedOptions,
       "runtimes",
@@ -175,15 +181,14 @@ export class Sandbox<T extends SandboxServices = SandboxServices> {
     const mounts = mergeMounts(options.vfs?.bindings(), options.mounts);
     if (Object.hasOwn(mounts, WORKSPACE))
       throw Error("Workspace must belong to a session");
-    this.options = {
-      ...options,
-      limits: resourceLimits(options.limits),
-      mounts: Object.freeze(mounts),
-      permissions:
-        options.vfs?.restrict(new SandboxPermissions(options.permissions)) ??
-        options.permissions,
-    };
-    commands(options.commands ?? []);
+    const permissions = new SandboxPermissions(options.permissions);
+    this.permissions = options.vfs?.restrict(permissions) ?? permissions;
+    this.limits = resourceLimits(options.limits);
+    this.mounts = Object.freeze(mounts);
+    this.sharedCommands = [...commands(options.commands ?? []).values()];
+    this.services = { ...options.services };
+    this.workspaceMode = options.workspaceMode;
+    this.workspaceCommit = options.workspaceCommit;
   }
   /** Configure shared defaults without starting a worker or allocating a virtual machine. */
   static create<T extends SandboxServices = {}>(
@@ -205,13 +210,11 @@ export class Sandbox<T extends SandboxServices = SandboxServices> {
     const { sessionId = createSandboxId(), executionId = createSandboxId() } =
       opts;
     const sandboxId = createSandboxId();
-    const permissions = new SandboxPermissions(
-      this.options.permissions,
-    ).intersect(opts.permissions);
+    const permissions = this.permissions.intersect(opts.permissions);
     const scope = Object.freeze({
       identity: this.identity,
       env: environment(this.env, opts.env),
-      limits: this.options.limits!,
+      limits: this.limits,
       sessionId: validateSandboxId(sessionId),
       executionId: validateSandboxId(executionId),
       sandboxId,
@@ -230,13 +233,13 @@ export class Sandbox<T extends SandboxServices = SandboxServices> {
     const session = new SandboxSession<T & U>(
       scope,
       this.backend,
-      mergeMounts(this.options.mounts, opts.vfs?.bindings(), opts.mounts),
-      commands([...(this.options.commands ?? []), ...(opts.commands ?? [])]),
-      { ...this.options.services, ...opts.services } as T & U,
+      mergeMounts(this.mounts, opts.vfs?.bindings(), opts.mounts),
+      commands([...this.sharedCommands, ...(opts.commands ?? [])]),
+      { ...this.services, ...opts.services } as T & U,
       emit,
       this.runtimes,
-      this.options.workspaceMode,
-      this.options.workspaceCommit,
+      this.workspaceMode,
+      this.workspaceCommit,
     );
     session.lifecycle = this.lifecycle;
     this.active.set(sandboxId, session);
@@ -311,7 +314,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
   private chunk?: { offset: number; data: Buffer };
   private resources = new Set<string>();
   private token?: string;
-  private pending?: () => Promise<void>;
+  private pending?: StagedFiles;
   private closing?: Promise<void>;
   private opening?: Promise<BackendExecution>;
   private readonly stop = new AbortController();
@@ -556,8 +559,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
         throw Error("Invalid command");
       let file: string | undefined;
       if (f.file !== undefined) {
-        const buf = Buffer.from(f.file, "base64");
-        if (buf.length > 2 << 20) throw Error("File exceeds limit");
+        const buf = decodeBlock(f.file, 2 << 20);
         file = new TextDecoder("utf-8", { fatal: true }).decode(buf);
       }
       directories.clear();
@@ -638,12 +640,13 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
           offset > VOLUME_MAX_BYTES
         )
           throw Error("Invalid offset");
-        const extra = Buffer.from(f.data ?? "", "base64");
+        const encoded = f.data === undefined ? "" : f.data;
         if (
-          extra.length > budget.chunk ||
-          offset + extra.length > budget.fallback
+          encodedSize(encoded) >
+          Math.min(budget.chunk, budget.fallback - offset)
         )
           budget.fail("Volume write exceeds whole-file fallback limit");
+        const extra = Buffer.from(encoded, "base64");
         const buf = Buffer.alloc(
           op === "write" ? Math.max(old.length, offset + extra.length) : offset,
         );
@@ -682,7 +685,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
     return this.serialize(async () => {
       this.ensure();
       if (!this.pending) throw Error("No pending changes");
-      await this.pending();
+      await this.pending.commit(new AbortController().signal);
       this.pending = undefined;
     });
   }
@@ -707,34 +710,16 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
     entry?: string,
   ) {
     if (this.pending) throw Error("Commit or discard pending changes first");
-    const transfer = this.token
-      ? new Transfer(
-          this.vfs,
-          Math.min(
-            this.scope.limits.fileBytes ?? VOLUME_MAX_BYTES,
-            VOLUME_MAX_BYTES,
-          ),
-          this.scope.limits.workspaceBytes,
-          this.scope.limits.files,
-        )
-      : undefined;
-    const snapshots = new Map<string, Snapshot>();
-    this.live.clear();
     const mounts = this.planMounts(this.volumes);
+    const staged = new StagedFiles(
+      this.vfs,
+      this.scope.limits,
+      !!this.token,
+      this.backend instanceof SyncBackend,
+    );
+    this.live = await staged.prepare(mounts);
+    const { transfer } = staged;
     const directories = new DirectoryCache(this.vfs, budget);
-    for (const [name, mount] of Object.entries(mounts)) {
-      const root = `/${name}` as const;
-      if (mount.mode === "sync") {
-        const snap = await this.vfs.stage(
-          root,
-          name === WORKSPACE_NAME ? transfer : undefined,
-        );
-        snapshots.set(name, snap);
-        mount.files = { ...snap.tree };
-      } else if (mount.mode !== "bind") {
-        this.live.add(root);
-      }
-    }
     signal.throwIfAborted();
     if (args.cwd !== undefined) {
       this.vfs.resolve(args.cwd, "listDir");
@@ -748,8 +733,8 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
     }
     if (entry !== undefined) {
       const [root, rel] = parts(entry);
-      if (mounts[root.slice(1)]?.mode === "bind")
-        this.vfs.resolve(entry, "read");
+      const mount = mounts[root.slice(1)];
+      if (mount?.mode === "bind") this.vfs.resolve(entry, "read");
       else if (this.live.has(root)) {
         const [v, p] = directories.reader(...this.vfs.resolve(entry, "read"));
         await budget.io(budget.fallback, async () => {
@@ -759,77 +744,80 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
           } else if ((await v.stat(p)).isDir)
             throw Error("Expected a script file");
         });
-      } else if (snapshots.get(root.slice(1))?.tree[rel] == null)
+      } else if (
+        mount?.mode !== "sync" ||
+        !Object.hasOwn(mount.files, rel) ||
+        mount.files[rel] == null
+      )
         throw new VolumeFileNotFoundError(entry);
     }
     const h = await this.start(signal);
     signal.throwIfAborted();
-    const {
-      trees: updates,
-      outputLimited,
-      ...result
-    } = await h.run(
-      {
-        protocol: 9,
-        ...args,
-        ...(this.token ? { workspaceCache: this.token } : {}),
-        collectOnFailure: this.workspaceCommit !== "success",
-        kind,
-        ...(entry === undefined ? {} : { entry }),
-        env: scope.env,
-        code,
-        timeout,
-        maxOutput,
-        limits: this.scope.limits,
-        commands: [...this.handlers.keys()],
-        commandFiles: Object.fromEntries(
-          [...this.handlers]
-            .filter(([, c]) => c.fileInput || c.fileOutput)
-            .map(([k, c]) => [
-              k,
-              [c.fileInput ?? "", c.fileOutput ?? ""] as [string, string],
-            ]),
-        ),
-        mounts,
-        denyWrite: [
-          ...this.scope.permissions.denyRead,
-          ...this.scope.permissions.denyWrite,
-        ],
-      },
-      async (f) => {
-        if (transfer && f.op === "phase") {
-          if (f.stage !== "execute" && f.stage !== "collect")
-            throw Error("Invalid phase");
-          reset(
-            f.stage === "execute"
-              ? timeout + 10
-              : (this.scope.limits.transferSeconds ??
-                  limitDefaults.transferSeconds),
-          );
-          return true;
-        }
-        if (transfer && f.op === "workspace") return transfer.dispatch(f);
-        if (f.op !== "volume") return this.dispatch(f, scope, directories);
-        let amount = 0;
-        if (f.method === "list" || f.method === "stat")
-          amount = budget.directoryBytes;
-        else if (f.method === "read") {
-          const [source] = reader(
-            ...this.vfs.resolve(f.path as string, "read"),
-          );
-          amount = budget.chunk;
-          if (
-            source instanceof HttpVolume ||
-            (Object.getPrototypeOf(source) !== MemoryVolume.prototype &&
-              source.readRange === Volume.prototype.readRange)
-          )
-            amount = Math.max(amount, budget.fallback);
-        } else if (f.method === "write" || f.method === "truncate")
-          amount = budget.fallback;
-        return budget.io(amount, () => this.dispatch(f, scope, directories));
-      },
-      signal,
-    );
+    const request: BackendFrame = {
+      protocol: 9,
+      ...args,
+      ...(this.token ? { workspaceCache: this.token } : {}),
+      collectOnFailure: this.workspaceCommit !== "success",
+      kind,
+      ...(entry === undefined ? {} : { entry }),
+      env: scope.env,
+      code,
+      timeout,
+      maxOutput,
+      limits: this.scope.limits,
+      commands: [...this.handlers.keys()],
+      commandFiles: Object.fromEntries(
+        [...this.handlers]
+          .filter(([, c]) => c.fileInput || c.fileOutput)
+          .map(([k, c]) => [
+            k,
+            [c.fileInput ?? "", c.fileOutput ?? ""] as [string, string],
+          ]),
+      ),
+      mounts,
+      denyWrite: [
+        ...this.scope.permissions.denyRead,
+        ...this.scope.permissions.denyWrite,
+      ],
+    };
+    let active = true;
+    const dispatch: BackendDispatch = async (f) => {
+      if (!active) throw Error("Execution callback expired");
+      if (transfer && f.op === "phase") {
+        if (f.stage !== "execute" && f.stage !== "collect")
+          throw Error("Invalid phase");
+        reset(
+          f.stage === "execute"
+            ? timeout + 10
+            : (this.scope.limits.transferSeconds ??
+                limitDefaults.transferSeconds),
+        );
+        return true;
+      }
+      if (transfer && f.op === "workspace") return transfer.dispatch(f);
+      if (f.op !== "volume") return this.dispatch(f, scope, directories);
+      let amount = 0;
+      if (f.method === "list" || f.method === "stat")
+        amount = budget.directoryBytes;
+      else if (f.method === "read") {
+        const [source] = reader(...this.vfs.resolve(f.path as string, "read"));
+        amount = budget.chunk;
+        if (
+          source instanceof HttpVolume ||
+          (Object.getPrototypeOf(source) !== MemoryVolume.prototype &&
+            source.readRange === Volume.prototype.readRange)
+        )
+          amount = Math.max(amount, budget.fallback);
+      } else if (f.method === "write" || f.method === "truncate")
+        amount = budget.fallback;
+      return budget.io(amount, () => this.dispatch(f, scope, directories));
+    };
+    let reply;
+    try {
+      reply = await h.run(request, dispatch, signal);
+    } finally {
+      active = false;
+    }
     signal.throwIfAborted();
     if (budget.error) throw budget.error;
     if (transfer)
@@ -839,29 +827,21 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
         sentBytes: transfer.sentBytes,
         receivedBytes: transfer.receivedBytes,
       });
+    const result = executionResult(
+      reply,
+      maxOutput,
+      this.scope.limits.stderrBytes,
+    );
+    const collectFailure =
+      this.workspaceCommit !== "success" && result.exitCode > 0;
     if (
-      (result.exitCode === 0 ||
-        (result.exitCode > 0 && this.workspaceCommit !== "success")) &&
-      (!result.timedOut ||
-        (this.workspaceCommit !== "success" &&
-          result.exitCode === 124 &&
-          updates)) &&
-      !outputLimited
+      (result.exitCode === 0 || collectFailure) &&
+      (!result.timedOut || reply.trees !== undefined) &&
+      !result.outputLimited
     ) {
-      if (transfer && mounts[WORKSPACE_NAME].writable)
-        transfer.verify(
-          snapshots.get(WORKSPACE_NAME)!.tree,
-          updates?.[WORKSPACE_NAME]!,
-        );
-      if (this.workspaceCommit === "manual")
-        this.pending = () =>
-          this.vfs.publish(
-            updates ?? {},
-            snapshots,
-            new AbortController().signal,
-            transfer,
-          );
-      else await this.vfs.publish(updates ?? {}, snapshots, signal, transfer);
+      staged.accept(reply.trees);
+      if (this.workspaceCommit === "manual") this.pending = staged;
+      else await staged.commit(signal);
     }
     return result;
   }
@@ -876,11 +856,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
     this.ensure();
     if (!this.runtimes.includes(kind))
       throw Error("Unknown or disabled runtime");
-    if (
-      !(timeout > 0 && timeout <= 3600) ||
-      !(maxOutputBytes > 0 && maxOutputBytes <= 32 << 20)
-    )
-      throw Error("Invalid execution limits");
+    executionLimits(this.scope.limits, timeout, maxOutputBytes);
     return async (code, { callId, signal } = {}) => {
       if (typeof code !== "string" || !code.trim())
         throw Error("Expected nonempty code");
@@ -928,19 +904,11 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
     if (!this.runtimes.includes(kind))
       throw Error("Unknown or disabled runtime");
     const { callId = createSandboxId() } = opts;
-    const timeout = Math.min(
-        opts.timeout ?? 30,
-        this.scope.limits.timeout ?? 3600,
-      ),
-      maxOutputBytes = Math.min(
-        opts.maxOutputBytes ?? 1048576,
-        this.scope.limits.outputBytes ?? 32 << 20,
-      );
-    if (
-      (opts.timeout ?? 30) > 3600 ||
-      (opts.maxOutputBytes ?? 1048576) > 32 << 20
-    )
-      throw Error("Invalid call or limits");
+    const { timeout, maxOutputBytes } = executionLimits(
+      this.scope.limits,
+      opts.timeout,
+      opts.maxOutputBytes,
+    );
     validateSandboxId(callId);
     const { argv = [], cwd, stdin } = opts;
     if (
@@ -972,12 +940,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
             ...this.scope,
             env: environment(this.scope.env, opts.env),
           });
-    if (
-      this.states.has(callId) ||
-      !(timeout > 0 && timeout <= 3600) ||
-      !(maxOutputBytes > 0 && maxOutputBytes <= 32 << 20)
-    )
-      throw Error("Invalid call or limits");
+    if (this.states.has(callId)) throw Error("Duplicate call ID");
     const ac = new AbortController();
     this.jobs.set(callId, ac);
     this.states.set(callId, "queued");
@@ -1021,7 +984,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
           entry,
         );
         status = r.timedOut ? "timed_out" : r.exitCode ? "failed" : "succeeded";
-        return { ...r, timedOut: r.timedOut ?? false, callId };
+        return { ...r, callId };
       } catch (e) {
         if (deadline.aborted)
           throw new DOMException("Sandbox transfer timed out", "TimeoutError");

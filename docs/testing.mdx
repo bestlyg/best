@@ -12,6 +12,18 @@ uv run --locked pytest -q python/tests/test_views.py python/tests/test_volume_me
 node --test typescript/test/views.test.mjs typescript/test/volume-metadata.test.mjs
 ```
 
+## 验证后端返回结果 {#backend-contract}
+
+Python 和 TypeScript 共用 [backend-replies.json](https://github.com/bestlyg/best-sandbox/blob/main/contracts/backend-replies.json)。用例把总输出限制设为 3 字节，单个文件 2 字节，整个工作区 3 字节、2 项。检查错误返回、非法 Base64、只读卷、缺失目录和边界值时，也要断言原文件内容。新增协议行为时把输入放入同一份数据，两端分别通过公开 API 调用模拟后端。
+
+```sh
+pnpm run build
+uv run --locked pytest -q python/tests/test_backend_replies.py python/tests/test_sync_backend.py
+node --test typescript/test/backend-replies.test.mjs typescript/test/sync-backend.test.mjs
+```
+
+这些测试不需要平台执行模块。真实挂载、进程回收和网络策略需在对应平台另行验证。
+
 ## 从仓库构建
 
 仓库根目录同时管理两个工作区。使用 [uv](https://docs.astral.sh/uv/getting-started/installation/) 和 [pnpm](https://pnpm.io/installation)。开发环境默认 Python 3.12，CI 使用 Node.js 24，pnpm 版本见根目录 `package.json` 的 `packageManager` 字段。
