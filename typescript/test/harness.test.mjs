@@ -18,7 +18,7 @@ test("the application keeps its own names, arguments and return shape", async ()
       await tools.bash({ command: "echo $((2 * $(cat workspace/n)))" }),
       "42",
     );
-    assert.equal(await session.readFile("/workspace/n"), "21\n");
+    assert.equal(await session.vfs.readFile("/workspace/n"), "21\n");
     assert.deepEqual(Object.keys(tools), ["bash", "lookup"]);
     assert.equal(tools.lookup, String);
   } finally {
@@ -96,7 +96,7 @@ test("bindings never cross session boundaries", async () => {
       (await right("test ! -e workspace/value", { callId: "same" })).exitCode,
       0,
     );
-    assert.equal(await a.readFile("/workspace/value"), "private\n");
+    assert.equal(await a.vfs.readFile("/workspace/value"), "private\n");
   } finally {
     await a.close();
     await b.close();

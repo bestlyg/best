@@ -3,7 +3,7 @@ use anyhow::{ensure, Context, Result};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::BTreeMap,
     env, fs,
     io::{self, BufRead, Seek, Write},
     path::PathBuf,
@@ -40,10 +40,50 @@ mod winfsp;
 mod workspace;
 
 type Tree = BTreeMap<String, Option<String>>;
-const PROTOCOL: u8 = 7;
+const PROTOCOL: u8 = 8;
 const LIMIT: usize = 32 * 1024 * 1024;
 #[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(tag = "mode", rename_all = "lowercase", deny_unknown_fields)]
+enum Mount {
+    Sync { files: Tree, writable: bool },
+    Bind { source: PathBuf, writable: bool },
+    Fuse { writable: bool },
+    Webdav { writable: bool },
+    Projfs { writable: bool },
+}
+
+impl Mount {
+    fn writable(&self) -> bool {
+        match self {
+            Self::Sync { writable, .. }
+            | Self::Bind { writable, .. }
+            | Self::Fuse { writable }
+            | Self::Webdav { writable }
+            | Self::Projfs { writable } => *writable,
+        }
+    }
+    fn source(&self) -> Option<&PathBuf> {
+        match self {
+            Self::Bind { source, .. } => Some(source),
+            _ => None,
+        }
+    }
+    fn files(&self) -> Option<&Tree> {
+        match self {
+            Self::Sync { files, .. } => Some(files),
+            _ => None,
+        }
+    }
+    fn live(&self) -> bool {
+        matches!(
+            self,
+            Self::Fuse { .. } | Self::Webdav { .. } | Self::Projfs { .. }
+        )
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct Frame {
     protocol: u8,
     kind: String,
@@ -67,13 +107,7 @@ struct Frame {
     limits: limits::Limits,
     #[serde(default)]
     env: BTreeMap<String, String>,
-    trees: BTreeMap<String, Tree>,
-    #[serde(default)]
-    binds: BTreeMap<String, PathBuf>,
-    writable: BTreeSet<String>,
-    live: BTreeSet<String>,
-    #[serde(default)]
-    webdav: bool,
+    mounts: BTreeMap<String, Mount>,
     commands: Vec<String>,
     deny_write: Vec<String>,
     #[serde(default)]
@@ -105,6 +139,16 @@ fn validate_env(vars: &BTreeMap<String, String>) -> Result<()> {
 }
 
 impl Frame {
+    fn binds(&self) -> impl Iterator<Item = (&String, &PathBuf)> {
+        self.mounts
+            .iter()
+            .filter_map(|(k, v)| v.source().map(|source| (k, source)))
+    }
+
+    fn live(&self) -> impl Iterator<Item = (&String, &Mount)> {
+        self.mounts.iter().filter(|(_, mount)| mount.live())
+    }
+
     fn native_windows(&self) -> bool {
         matches!(self.backend.as_str(), "winfsp" | "projfs")
     }
@@ -127,10 +171,6 @@ impl Frame {
         );
         validate_env(&self.env)?;
         ensure!(
-            !self.webdav || (cfg!(target_os = "macos") && self.backend == "macos"),
-            "WebDAV mounts require the macOS backend"
-        );
-        ensure!(
             self.argv.len() <= 256
                 && self
                     .argv
@@ -152,12 +192,15 @@ impl Frame {
             let path = path.strip_prefix('/').context("Expected absolute cwd")?;
             tree::relative(path)?;
             let (mount, rel) = path.split_once('/').unwrap_or((path, ""));
-            let files = self.trees.get(mount).context("Unknown working directory")?;
+            let directory = self
+                .mounts
+                .get(mount)
+                .context("Unknown working directory")?;
             ensure!(
                 rel.is_empty()
-                    || self.live.contains(mount)
-                    || self.binds.contains_key(mount)
-                    || matches!(files.get(rel), Some(None)),
+                    || directory
+                        .files()
+                        .is_none_or(|files| matches!(files.get(rel), Some(None))),
                 "Expected directory"
             );
         }
@@ -175,11 +218,11 @@ impl Frame {
             let path = entry.strip_prefix('/').context("Expected absolute entry")?;
             tree::relative(path)?;
             let (mount, rel) = path.split_once('/').context("Missing filename")?;
-            let files = self.trees.get(mount).context("Unknown entry mount")?;
+            let entry_mount = self.mounts.get(mount).context("Unknown entry mount")?;
             ensure!(
-                self.live.contains(mount)
-                    || self.binds.contains_key(mount)
-                    || matches!(files.get(rel), Some(Some(_))),
+                entry_mount
+                    .files()
+                    .is_none_or(|files| matches!(files.get(rel), Some(Some(_)))),
                 "Missing entry file"
             );
             let ext = rel.rsplit_once('.').context("Missing extension")?.1;
@@ -194,7 +237,7 @@ impl Frame {
                 "Incompatible entry extension"
             );
         }
-        for name in self.trees.keys() {
+        for (name, mount) in &self.mounts {
             ensure!(
                 tree::simple(name)
                     && !"etc bin sbin usr lib lib64 var dev tmp proc home root opt sys run"
@@ -202,19 +245,41 @@ impl Frame {
                         .any(|x| x == name),
                 "Invalid mount"
             );
-        }
-        ensure!(
-            self.live
-                .union(&self.writable)
-                .all(|name| self.trees.contains_key(name)),
-            "Unknown mount"
-        );
-        for (name, source) in &self.binds {
+            ensure!(
+                name != "workspace" || mount.files().is_some(),
+                "Workspace must use sync"
+            );
+            let source = match mount {
+                Mount::Sync { .. } => continue,
+                Mount::Webdav { writable } => {
+                    ensure!(
+                        self.backend == "macos" && !writable,
+                        "WebDAV requires a read-only macOS volume"
+                    );
+                    continue;
+                }
+                Mount::Projfs { writable } => {
+                    ensure!(
+                        self.backend == "projfs" && !writable,
+                        "ProjFS requires a read-only volume"
+                    );
+                    continue;
+                }
+                Mount::Fuse { writable } => {
+                    ensure!(
+                        matches!(self.backend.as_str(), "macos" | "linux" | "winfsp"),
+                        "FUSE unavailable"
+                    );
+                    ensure!(
+                        self.backend != "macos" || !writable,
+                        "Writable service volumes require sync"
+                    );
+                    continue;
+                }
+                Mount::Bind { source, .. } => source,
+            };
             ensure!(
                 matches!(self.backend.as_str(), "linux" | "docker")
-                    && name != "workspace"
-                    && !self.live.contains(name)
-                    && self.trees.get(name).is_some_and(Tree::is_empty)
                     && source.is_absolute()
                     && source.parent().is_some()
                     && source.is_dir()
@@ -226,10 +291,10 @@ impl Frame {
                     .deny_write
                     .iter()
                     .any(|p| p.starts_with(&format!("/{name}/"))
-                        || (p == &format!("/{name}") && self.writable.contains(name))),
+                        || (p == &format!("/{name}") && mount.writable())),
                 "bind cannot filter paths"
             );
-            for (other, path) in &self.binds {
+            for (other, path) in self.binds() {
                 ensure!(
                     other == name || !path.starts_with(source),
                     "Overlapping bind directories"
@@ -268,7 +333,7 @@ impl Frame {
         }
         if self.backend == "docker" {
             ensure!(
-                self.live.is_empty() && self.commands.is_empty(),
+                self.commands.is_empty(),
                 "Docker does not support live callbacks"
             );
             let image = self.image.as_deref().context("Missing image")?;
@@ -284,14 +349,6 @@ impl Frame {
                 self.commands.is_empty(),
                 "Native Windows does not support host commands"
             );
-            if self.backend == "projfs" {
-                ensure!(
-                    self.live.is_disjoint(&self.writable)
-                        && !self.live.contains("workspace")
-                        && self.live.iter().all(|name| self.trees[name].is_empty()),
-                    "ProjFS only accepts read-only service volumes without staged data"
-                );
-            }
             ensure!(
                 cfg!(windows),
                 "Native Windows backend requires a Windows host"
@@ -303,10 +360,6 @@ impl Frame {
                 self.backend == env::consts::OS
                     && matches!(self.backend.as_str(), "macos" | "linux"),
                 "Wrong host platform"
-            );
-            ensure!(
-                self.backend != "macos" || self.writable.is_disjoint(&self.live),
-                "Writable service volumes require sync"
             );
         }
         Ok(())
@@ -357,7 +410,7 @@ fn execute(
     if session.is_none() {
         ensure!(
             limits::VOLUME_POLICY
-                .set(frame.limits.volume_policy(frame.live.len()))
+                .set(frame.limits.volume_policy(frame.live().count()))
                 .is_ok(),
             "Duplicate volume policy"
         );
@@ -381,7 +434,7 @@ fn execute(
         )
     };
     ensure!(
-        !frame.binds.values().any(|p| root.starts_with(p)),
+        !frame.binds().any(|(_, p)| root.starts_with(p)),
         "bind would expose Runner files"
     );
     #[cfg(windows)]
@@ -400,14 +453,14 @@ fn execute(
     let view = root.join("view");
     fs::create_dir_all(&view)?;
     fs::create_dir_all(root.join("tmp"))?;
-    for name in frame.trees.keys() {
-        if reused || frame.binds.contains_key(name) {
+    for (name, mount) in &frame.mounts {
+        if reused || mount.source().is_some() {
             continue;
         }
         let dest = view.join(name);
         fs::create_dir_all(&dest)?;
-        if !frame.live.contains(name) {
-            frame.stage(name, &dest)?;
+        if let Some(files) = mount.files() {
+            frame.stage(name, &dest, files)?;
         }
     }
     #[cfg(unix)]
@@ -419,9 +472,9 @@ fn execute(
         if !frame.commands.is_empty() {
             bridge::commands(&root, &frame.commands, &frame.command_files)?;
         }
-        for name in &frame.live {
+        for (name, mount) in frame.live() {
             #[cfg(target_os = "macos")]
-            if frame.webdav {
+            if matches!(mount, Mount::Webdav { .. }) {
                 dav_mounts.push(webdav::Mount::start(
                     &view.join(name),
                     name,
@@ -432,7 +485,7 @@ fn execute(
             }
             mounts.push(fuse::Mount::start(
                 &view.join(name),
-                frame.writable.contains(name),
+                mount.writable(),
                 deadline,
                 &stop,
             )?);
@@ -523,7 +576,7 @@ fn main() -> Result<()> {
     let wsl = env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--wsl2"));
     let frame: Frame = serde_json::from_value(line(io::stdin().lock(), 64 * 1024 * 1024)?)?;
     ensure!(
-        frame.binds.is_empty() || env::args().nth(1).as_deref() == Some("--local-bind"),
+        frame.binds().next().is_none() || env::args().nth(1).as_deref() == Some("--local-bind"),
         "Local bind transport required"
     );
     if wsl {
@@ -532,7 +585,8 @@ fn main() -> Result<()> {
             &frame.backend,
         )?;
     }
-    if wsl || frame.native_windows() || frame.webdav {
+    if wsl || frame.native_windows() || frame.live().any(|(_, m)| matches!(m, Mount::Webdav { .. }))
+    {
         ipc::watch(stop.clone());
     }
     let output = execute(frame, stop, None)?;
@@ -547,7 +601,7 @@ mod tests {
         serde_json::from_value(json!({
             "protocol":PROTOCOL,"kind":kind,"backend":"docker","image":"local",
             "code":"","timeout":1,"maxOutput":32,"commands":[],
-            "trees":{"workspace":{}},"live":[],"writable":["workspace"],"denyWrite":[]
+            "mounts":{"workspace":{"mode":"sync","files":{},"writable":true}},"denyWrite":[]
         }))
         .unwrap()
     }
@@ -558,25 +612,27 @@ mod tests {
         let source = temp.path().canonicalize().unwrap();
         fs::write(source.join("main.sh"), "true").unwrap();
         let mut f = frame("bash");
-        f.trees.insert("project".into(), Tree::new());
-        f.binds.insert("project".into(), source.clone());
+        f.mounts.insert(
+            "project".into(),
+            Mount::Bind {
+                source: source.clone(),
+                writable: false,
+            },
+        );
         f.entry = Some("/project/main.sh".into());
         f.validate().unwrap();
         f.deny_write.push("/project/private".into());
         assert!(f.validate().is_err());
         f.deny_write.clear();
-        f.live.insert("project".into());
+        f.mounts.insert(
+            "workspace".into(),
+            Mount::Bind {
+                source: source.clone(),
+                writable: false,
+            },
+        );
         assert!(f.validate().is_err());
-        f.live.clear();
-        f.binds.insert("workspace".into(), source.clone());
-        assert!(f.validate().is_err());
-        f.binds.remove("workspace");
-        f.trees
-            .get_mut("project")
-            .unwrap()
-            .insert("shadow".into(), None);
-        assert!(f.validate().is_err());
-        f.trees.get_mut("project").unwrap().clear();
+        f.mounts.remove("workspace");
         f.cwd = Some("/project/main.sh".into());
         assert!(f.validate().is_err());
         #[cfg(unix)]
@@ -598,41 +654,37 @@ mod tests {
     }
 
     #[test]
-    fn projfs_rejects_mixed_or_writable_live_roots_before_launch() {
-        let mut f = frame("python");
+    fn reject_inconsistent_mounts_before_launch() {
+        for bad in [
+            json!({"mode":"sync","writable":true}),
+            json!({"mode":"sync","writable":false,"files":{},"source":"/tmp"}),
+            json!({"mode":"bind","files":{},"source":"/tmp","writable":true}),
+            json!({"mode":"projfs","writable":false,"files":{}}),
+            json!({"mode":"unknown","writable":true}),
+        ] {
+            assert!(serde_json::from_value::<Mount>(bad).is_err());
+        }
+        let mut f = frame("bash");
+        for mode in ["webdav", "projfs", "fuse"] {
+            f.mounts.insert(
+                "input".into(),
+                serde_json::from_value(json!({"mode":mode,"writable":false})).unwrap(),
+            );
+            assert!(f.validate().is_err());
+        }
         f.backend = "projfs".into();
-        f.live.insert("workspace".into());
-        f.writable.clear();
-        let rejected = |f: &Frame| {
-            assert!(f
-                .validate()
-                .unwrap_err()
-                .to_string()
-                .contains("ProjFS only"))
-        };
-        rejected(&f);
-        f.live.clear();
-        f.live.insert("assets".into());
-        f.trees.insert("assets".into(), Tree::new());
+        f.mounts
+            .insert("input".into(), Mount::Projfs { writable: true });
+        assert!(f.validate().unwrap_err().to_string().contains("read-only"));
+        f.mounts
+            .insert("input".into(), Mount::Projfs { writable: false });
         assert_eq!(f.validate().is_ok(), cfg!(windows));
-        f.writable.insert("assets".into());
-        rejected(&f);
-        f.writable.clear();
-        f.trees
-            .get_mut("assets")
-            .unwrap()
-            .insert("staged".into(), None);
-        rejected(&f);
-        f.trees.get_mut("assets").unwrap().clear();
         f.commands.push("demo".into());
         assert!(f
             .validate()
             .unwrap_err()
             .to_string()
             .contains("host commands"));
-        f.commands.clear();
-        f.webdav = true;
-        assert!(f.validate().unwrap_err().to_string().contains("macOS"));
     }
 
     #[test]
@@ -651,10 +703,13 @@ mod tests {
     #[test]
     fn file_protocol_requires_a_matching_visible_file() {
         let mut f = frame("ts");
-        f.trees
-            .get_mut("workspace")
-            .unwrap()
-            .insert("my main.ts".into(), Some(String::new()));
+        f.mounts.insert(
+            "workspace".into(),
+            Mount::Sync {
+                files: Tree::from([("my main.ts".into(), Some(String::new()))]),
+                writable: true,
+            },
+        );
         for path in [
             "workspace/main.ts",
             "/workspace/../main.ts",
@@ -676,7 +731,8 @@ mod tests {
     #[test]
     fn validate_frame_before_staging() {
         let mut cfg = frame("bash");
-        cfg.trees.insert("../bad".into(), Tree::new());
+        cfg.mounts
+            .insert("../bad".into(), Mount::Fuse { writable: false });
         assert!(cfg.validate().is_err());
         for name in [
             "PATH",

@@ -8,7 +8,7 @@ Python 和 TypeScript 的内置后端复用同一份 Rust 程序 `best-sandbox-r
 
 [WSL2](../backend/wsl) 使用 Linux 请求帧，SDK 通过 `wsl.exe` 调用发行版中的 `/usr/local/bin/best-sandbox-runner --wsl2`。宿主事件仍标记为 `wsl`。原生 [ProjFS](../backend/projfs) 和 [WinFsp](../backend/winfsp) 分别使用 `backend = "projfs"` 和 `backend = "winfsp"`，只接受卷回调。Windows 后端在取消时都会先关闭标准输入，让 Runner 中断任务并释放资源。
 
-本地 Linux 或 Docker 使用 [bind](../volumes/bind) 时，`binds` 按卷名给出受信绝对路径，`trees` 中保留空表占位，`writable` 指定可写挂载。这些卷不参与结果收集。只有 `--local-bind` 或 `--docker-session` 入口接受本机路径，禁止转发给来宾和管理器。
+本地 Linux 或 Docker 使用 [bind](../volumes/bind) 时，每条挂载记录的 `source` 给出受信绝对路径，`writable` 指定写权限。这些卷不参与结果收集。只有 `--local-bind` 或 `--docker-session` 入口接受本机路径，禁止转发给来宾和管理器。
 
 ## 构建和自检
 
@@ -72,7 +72,7 @@ command -v bwrap
 
 ## 版本与语言
 
-所有请求都使用 `protocol: 7`。`kind` 选择解释器，`entry` 决定从文件还是标准输入读取脚本。Runner 会在创建执行目录之前检查版本与运行时。
+所有请求都使用 `protocol: 8`。`kind` 选择解释器，`entry` 决定从文件还是标准输入读取脚本。Runner 会在创建执行目录之前检查版本与运行时。
 
 | `kind` | 内联脚本的执行方式 |
 |---|---|
@@ -89,25 +89,35 @@ command -v bwrap
 
 ```json
 {
-  "protocol": 7,
+  "protocol": 8,
   "kind": "bash",
   "code": "cat \"$INPUT_FILE\" > workspace/result",
   "env": { "INPUT_FILE": "input/value" },
-  "trees": { "input": { "value": "NDI=" }, "workspace": {} },
-  "writable": ["workspace"],
+  "mounts": {
+    "input": { "mode": "sync", "files": { "value": "NDI=" }, "writable": false },
+    "workspace": { "mode": "sync", "files": {}, "writable": true }
+  },
   "denyWrite": [],
   "commands": [],
-  "live": [],
   "timeout": 30,
   "maxOutput": 65536
 }
 ```
 
-运行同一段已保存的 Bash 脚本时，保留 `kind: "bash"`，设置 `code: ""` 和 `entry: "/workspace/main.sh"`。`trees.workspace` 中需要有 `main.sh` 的 Base64 文件正文。实时卷入口由已授权的 `live` 回调提供。Runner 拒绝越界路径、未知挂载、同步视图中不存在的文件和不匹配的后缀。路径作为单个参数传入，不能拼接成 shell 命令。
+运行同一段已保存的 Bash 脚本时，保留 `kind: "bash"`，设置 `code: ""` 和 `entry: "/workspace/main.sh"`。`mounts.workspace.files` 中需要有 `main.sh` 的 Base64 文件正文。实时卷入口由已授权的卷回调提供。Runner 拒绝越界路径、未知挂载、同步视图中不存在的文件和不匹配的后缀。路径作为单个参数传入，不能拼接成 shell 命令。
 
 `env` 是可选的字符串映射，携带本次调用合并后的[环境变量](./environment)。缺省时没有额外变量。自定义后端应把它交给当前执行的子进程，不能写入宿主全局环境或复用实例的持久配置。命令回调只传名称和参数，宿主从本次调用的上下文读取变量。
 
-`trees` 的第一层键为不带斜线的挂载名。卷内文件名使用相对路径，内容使用 Base64，目录使用 `null`。`live` 指出通过回调访问的卷。`timeout` 单位为秒，`maxOutput` 单位为字节。SDK 保留调用身份和源文件版本，运行时只接收本次任务所需的数据。
+`mounts` 的键为不带斜线的挂载名，每项必须指定 `mode` 和布尔值 `writable`。Runner 在启动脚本前检查字段组合，拒绝多余字段、后端不支持的模式和非法写权限。
+
+| 模式 | 额外字段 | 处理方式 |
+|---|---|---|
+| `sync` | 必填 `files` | 相对路径映射到 Base64 文件正文，目录用 `null`。`workspace` 固定使用此模式，增量传输时用摘要表示文件 |
+| `bind` | 必填 `source` | 直接使用本机 Linux 或 Docker 上的完整目录，修改直接生效 |
+| `fuse` | 无 | 通过宿主回调按需访问，写入能力取决于平台、卷和授权 |
+| `webdav` / `projfs` | 无 | 分别用于 macOS 和原生 Windows 的只读服务卷 |
+
+`timeout` 单位为秒，`maxOutput` 单位为字节。SDK 保留调用身份和源文件版本，运行时只接收本次任务所需的数据。
 
 ## 执行结果
 
@@ -126,7 +136,7 @@ command -v bwrap
 
 ## 目录分页和文件分块
 
-协议 7 的实时卷列举请求使用条目偏移 `offset`，从 0 开始。下例中第一页返回一个子目录和一个空文件，下一次从第 2 项继续。
+协议 8 的实时卷列举请求使用条目偏移 `offset`，从 0 开始。下例中第一页返回一个子目录和一个空文件，下一次从第 2 项继续。
 
 ```json
 {"op":"volume","method":"list","path":"/assets/","offset":0}
@@ -141,15 +151,15 @@ command -v bwrap
 
 ## macOS 只读卷
 
-macOS 传输在使用 [WebDAV](../volumes/webdav) 且存在实时卷时附加 `webdav: true`。此时 `live` 只包含只读服务卷，和 `writable` 不相交。Runner 用 `list`（附带 `details: true`）获取可见的文件名和可选的大小，再通过 `stat` 和分块 `read` 获取选中文件。临时 WebDAV URL 和 Cookie 由 Runner 管理。macOS 未设置此标志的实时卷沿用 FUSE 协议。
+macOS 的 [WebDAV](../volumes/webdav) 卷使用 `mode: "webdav"` 和 `writable: false`。Runner 用 `list`（附带 `details: true`）获取可见的文件名和可选的大小，再通过 `stat` 和分块 `read` 获取选中文件。临时 WebDAV URL 和 Cookie 由 Runner 管理。选择 macFUSE 时使用 `mode: "fuse"`。
 
 ## Windows 只读卷
 
-Windows 的 `projfs` 请求不带 WebDAV 标志。每个 `live` 根必须是只读服务卷，`trees` 对应项为空。Runner 通过 `list` 逐级核对 Windows 文件名，目录枚举时请求 `details: true`，打开文件后通过 `stat` 和分块 `read` 按需提供内容。若 `live` 为空则不加载 ProjFS。
+Windows 的 ProjFS 卷使用 `mode: "projfs"` 和 `writable: false`。Runner 通过 `list` 逐级核对 Windows 文件名，目录枚举时请求 `details: true`，打开文件后通过 `stat` 和分块 `read` 按需提供内容。若没有这种挂载则不加载 ProjFS。
 
 ## 增量传输
 
-设置 `workspaceCache` 后，`trees.workspace` 以十进制字节数、连字符和小写 SHA-256 十六进制摘要标识普通文件。目录仍用 null。Runner 在受限进程外校验缓存，向 SDK 发送 `op: "workspace"`、`method: "get"`、相对路径 `path`、`offset` 和 `length` 获取缺失内容。回复的 value 为 Base64。写回时使用 `method: "put"` 和 `data`，逐块等待 true。空文件不需要分块。单块最多 1 MiB。
+设置 `workspaceCache` 后，`mounts.workspace.files` 以十进制字节数、连字符和小写 SHA-256 十六进制摘要标识普通文件。目录仍用 null。Runner 在受限进程外校验缓存，向 SDK 发送 `op: "workspace"`、`method: "get"`、相对路径 `path`、`offset` 和 `length` 获取缺失内容。回复的 value 为 Base64。写回时使用 `method: "put"` 和 `data`，逐块等待 true。空文件不需要分块。单块最多 1 MiB。
 
 执行结束后的树必须完整。宿主在收到终态后核对每个变化文件的大小与摘要，再决定是否发布。会话关闭时用 `purgeCache` 请求删除专属缓存。缓存键只在受信的 Runner 通道中传递，禁止复用其他会话的标识。
 

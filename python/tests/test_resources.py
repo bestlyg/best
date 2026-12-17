@@ -113,7 +113,7 @@ async def test_update_resource_after_script():
         await s.set_resource("/skills", None)
         assert (await s.bash("test ! -e skills/x")).exit_code == 0
         with pytest.raises(PermissionError):
-            await s.download("/skills/x")
+            await s.vfs.download("/skills/x")
     await box.close()
 
 

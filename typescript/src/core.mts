@@ -1,10 +1,4 @@
-import {
-  runtimeNames,
-  type RuntimeKind,
-  type BashRuntime,
-  type PythonRuntime,
-  type NodeRuntime,
-} from "./runtimes.mjs";
+import { runtimeNames, type RuntimeKind } from "./runtimes.mjs";
 import {
   type SandboxPlugin,
   type SandboxEvent,
@@ -12,7 +6,11 @@ import {
   dispatch,
   preparePlugins,
 } from "./plugins.mjs";
-import { type ResourceLimits, resourceLimits } from "./limits.mjs";
+import {
+  limitDefaults,
+  type ResourceLimits,
+  resourceLimits,
+} from "./limits.mjs";
 import { Budget } from "./budget.mjs";
 import { DirectoryCache } from "./metadata.mjs";
 import { Transfer } from "./workspace.mjs";
@@ -26,7 +24,7 @@ import {
   type Snapshot,
 } from "./vfs.mjs";
 import {
-  type RunnerFileTree,
+  type RunnerFrame,
   type SandboxIdentity,
   type BackendExecution,
   type SessionScope,
@@ -80,9 +78,7 @@ type SharedSandboxOptions<T extends SandboxServices> = {
 export type SandboxOptions<T extends SandboxServices = SandboxServices> =
   SharedSandboxOptions<T> & {
     /** Ordered SDK entry points. Defaults to Bash and TypeScript. */
-    runtimes?: readonly (
-      RuntimeKind | BashRuntime | PythonRuntime | NodeRuntime
-    )[];
+    runtimes?: readonly RuntimeKind[];
     limits?: ResourceLimits;
     workspaceMode?: "sync" | "incremental";
     workspaceCommit?: "success" | "completed" | "manual";
@@ -287,17 +283,37 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
         new MemoryVolume({}, { capabilities: VolumeCapabilities.readWrite() }),
       );
     this.volumes = this.vfs.bind(() => this.ensure());
-    this.directoryBinds();
+    this.planMounts(this.volumes);
     if (scope.permissions.network !== "deny" && !backend.supportsNetwork)
       throw Error("Backend only supports offline execution");
     if (handlers.size && backend.supportsCommands === false)
       throw Error("Host commands unavailable");
   }
-  private directoryBinds() {
+  private planMounts(volumes: VolumeMounts): RunnerFrame["mounts"] {
     const permissions = this.scope.permissions;
-    const binds: Record<string, string> = Object.create(null);
-    for (const [target, v] of Object.entries(this.volumes)) {
-      if (!(v instanceof DirectoryVolume) || v.mode !== "bind") continue;
+    const mode = this.backend.volumeMode ?? "sync";
+    const mounts: RunnerFrame["mounts"] = Object.create(null);
+    for (const [target, v] of Object.entries(volumes)) {
+      const name = target.slice(1);
+      const c = v.capabilities;
+      const writable = c.writable && !permissions.denies(target, true);
+      if (!(v instanceof DirectoryVolume) || v.mode !== "bind") {
+        const live =
+          target !== "/workspace" &&
+          !(v instanceof DirectoryVolume) &&
+          !permissions.denies(target) &&
+          (mode === "fuse" ||
+            ((mode === "webdav" || mode === "projfs") &&
+              !writable &&
+              c.read &&
+              c.listDir));
+        if (live && this.backend.name === "macos" && writable)
+          throw Error("Writable service volumes require sync");
+        mounts[name] = live
+          ? { mode, writable }
+          : { mode: "sync", writable, files: {} };
+        continue;
+      }
       if (
         this.backend.constructor !== LinuxSandboxBackend &&
         this.backend.constructor !== DockerSandboxBackend
@@ -305,7 +321,6 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
         throw Error("bind requires a local Linux or Docker backend");
       if (target === "/workspace")
         throw Error("bind is unavailable for /workspace");
-      const c = v.capabilities;
       if (
         v.constructor !== DirectoryVolume ||
         !c.read ||
@@ -323,13 +338,9 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
         )
       )
         throw Error("bind cannot filter paths inside a directory");
-      if (
-        c.writable &&
-        !permissions.denies(target, true) &&
-        this.workspaceCommit === "manual"
-      )
+      if (writable && this.workspaceCommit === "manual")
         throw Error("Writable bind cannot use manual commit");
-      for (const [other, source] of Object.entries(this.volumes)) {
+      for (const [other, source] of Object.entries(volumes)) {
         if (
           other !== target &&
           source instanceof DirectoryVolume &&
@@ -339,9 +350,9 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
         )
           throw Error("Overlapping bind directories");
       }
-      binds[target.slice(1)] = v.root;
+      mounts[name] = { mode: "bind", source: v.root, writable };
     }
-    return binds;
+    return mounts;
   }
   private get eventBase() {
     return { sandboxId: this.sandboxId, backend: this.backend.name };
@@ -375,44 +386,6 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
       });
     }
     return this.handle;
-  }
-  /** List the visible children of a logical directory, excluding denied paths. */
-  async listDir(path: string) {
-    return this.vfs.listDir(path);
-  }
-  /** Read a logical file as bytes, rejecting content above the supplied byte limit. */
-  async download(path: string, maxBytes = VOLUME_MAX_BYTES) {
-    return this.vfs.download(path, maxBytes);
-  }
-  /** Decode a logical file as UTF-8. */
-  async readFile(path: string) {
-    return this.vfs.readFile(path);
-  }
-  /** Conditionally replace a file or create it. Exclusive mode always requests a new file. */
-  async upload(path: string, data: Uint8Array, { exclusive = false } = {}) {
-    return this.vfs.upload(path, data, { exclusive });
-  }
-  /** Encode text as UTF-8 and apply the same version checks as a binary upload. */
-  async writeFile(
-    path: string,
-    text: string,
-    opts: { exclusive?: boolean } = {},
-  ) {
-    return this.vfs.writeFile(path, text, opts);
-  }
-  async mkdir(path: string) {
-    return this.vfs.mkdir(path);
-  }
-  async remove(path: string, directory = false) {
-    return this.vfs.remove(path, directory);
-  }
-  /** Move an entry within a single volume after checking both paths. */
-  async rename(path: string, to: string) {
-    return this.vfs.rename(path, to);
-  }
-  /** Immediately export the visible workspace without waiting for queued scripts. */
-  archive() {
-    return this.vfs.snapshot();
   }
   /** @internal */
   workspaceJob<R>(job: () => Promise<R>) {
@@ -545,7 +518,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
         return Buffer.from(data).toString("base64");
       }
       case "create":
-        return this.upload(path, new Uint8Array(), { exclusive: true });
+        return this.vfs.upload(path, new Uint8Array(), { exclusive: true });
       case "write":
       case "truncate": {
         const [volume, p] = this.vfs.resolve(path, "read");
@@ -568,15 +541,15 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
         );
         buf.set(old.subarray(0, buf.length));
         buf.set(extra, offset);
-        return this.upload(path, buf);
+        return this.vfs.upload(path, buf);
       }
       case "mkdir":
-        return this.mkdir(path);
+        return this.vfs.mkdir(path);
       case "rmdir":
       case "unlink":
-        return this.remove(path, op === "rmdir");
+        return this.vfs.remove(path, op === "rmdir");
       case "rename":
-        return this.rename(path, f.to);
+        return this.vfs.rename(path, f.to);
       default:
         throw Error("Unknown volume operation");
     }
@@ -591,7 +564,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
         (Object.hasOwn(this.volumes, target) || source === null)
       )
         throw Error("Cannot modify a static or unknown mount");
-      this.vfs.resource(target, source);
+      this.vfs.resource(target, source, (volumes) => this.planMounts(volumes));
       if (source === null) this.resources.delete(target);
       else this.resources.add(target);
     });
@@ -637,47 +610,25 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
           this.scope.limits.files,
         )
       : undefined;
-    const snapshots = new Map<string, Snapshot>(),
-      trees: Record<string, RunnerFileTree> = Object.create(null),
-      writable: string[] = [];
+    const snapshots = new Map<string, Snapshot>();
     this.http.clear();
     this.live.clear();
-    const binds = this.directoryBinds();
-    const readOnlyLive =
-      this.backend.volumeMode === "webdav" ||
-      this.backend.volumeMode === "projfs";
+    const mounts = this.planMounts(this.volumes);
     const directories = new DirectoryCache(this.vfs, budget);
-    for (const [root, v] of Object.entries(this.volumes)) {
-      const name = root.slice(1);
-      if (v.capabilities.writable && !this.scope.permissions.denies(root, true))
-        writable.push(name);
-      if (Object.hasOwn(binds, name)) {
-        trees[name] = {};
-        continue;
-      }
-      if (
-        (this.backend.volumeMode === "fuse" ||
-          (readOnlyLive &&
-            !writable.includes(name) &&
-            v.capabilities.read &&
-            v.capabilities.listDir)) &&
-        root !== "/workspace" &&
-        !(v instanceof DirectoryVolume) &&
-        !this.scope.permissions.denies(root)
-      ) {
-        if (this.backend.name === "macos" && writable.includes(name))
-          throw Error("Writable service volumes require sync");
-        if (v.constructor === HttpVolume)
-          this.http.set(root, (v as HttpVolume).view(budget, root));
-        this.live.add(root);
-        trees[name] = {};
-      } else {
+    for (const [name, mount] of Object.entries(mounts)) {
+      const root = `/${name}` as const;
+      if (mount.mode === "sync") {
         const snap = await this.vfs.stage(
           root,
           name === "workspace" ? transfer : undefined,
         );
         snapshots.set(name, snap);
-        trees[name] = { ...snap.tree };
+        mount.files = { ...snap.tree };
+      } else if (mount.mode !== "bind") {
+        this.live.add(root);
+        const v = this.volumes[root];
+        if (v.constructor === HttpVolume)
+          this.http.set(root, (v as HttpVolume).view(budget, root));
       }
     }
     signal.throwIfAborted();
@@ -686,12 +637,13 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
       const cwd = args.cwd;
       if (this.live.has(parts(cwd)[0]))
         await budget.io(budget.directoryBytes, () => directories.get(cwd));
-      else if (!Object.hasOwn(binds, parts(cwd)[0].slice(1)))
-        await this.listDir(cwd);
+      else if (mounts[parts(cwd)[0].slice(1)].mode !== "bind")
+        await this.vfs.listDir(cwd);
     }
     if (entry !== undefined) {
       const [root, rel] = parts(entry);
-      if (Object.hasOwn(binds, root.slice(1))) this.vfs.resolve(entry, "read");
+      if (mounts[root.slice(1)]?.mode === "bind")
+        this.vfs.resolve(entry, "read");
       else if (this.live.has(root)) {
         const [volume, p] = this.vfs.resolve(entry, "read"),
           v = this.http.get(root) ?? volume;
@@ -713,7 +665,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
       ...result
     } = await h.run(
       {
-        protocol: 7,
+        protocol: 8,
         ...args,
         ...(this.token ? { workspaceCache: this.token } : {}),
         collectOnFailure: this.workspaceCommit !== "success",
@@ -733,10 +685,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
               [c.fileInput ?? "", c.fileOutput ?? ""] as [string, string],
             ]),
         ),
-        trees,
-        ...(Object.keys(binds).length ? { binds } : {}),
-        live: [...this.live].map((k) => k.slice(1)),
-        writable,
+        mounts,
         denyWrite: [
           ...this.scope.permissions.denyRead,
           ...this.scope.permissions.denyWrite,
@@ -749,7 +698,8 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
           reset(
             f.stage === "execute"
               ? timeout + 10
-              : (this.scope.limits.transferSeconds ?? 120),
+              : (this.scope.limits.transferSeconds ??
+                  limitDefaults.transferSeconds),
           );
           return true;
         }
@@ -791,7 +741,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
           updates)) &&
       !outputLimited
     ) {
-      if (transfer && writable.includes("workspace"))
+      if (transfer && mounts.workspace.writable)
         transfer.verify(snapshots.get("workspace")!.tree, updates?.workspace!);
       if (this.workspaceCommit === "manual")
         this.pending = () =>
@@ -925,7 +875,8 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
     this.emit({ ...this.eventBase, op: "execution.start", callId, kind });
     return this.serialize(async () => {
       let status: ExecutionEndEvent["status"] = "failed";
-      const transfer = this.scope.limits.transferSeconds ?? 120;
+      const transfer =
+        this.scope.limits.transferSeconds ?? limitDefaults.transferSeconds;
       const clock = new AbortController();
       let timer: NodeJS.Timeout;
       function reset(seconds: number) {
@@ -1017,15 +968,13 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
         if (this.token && this.handle)
           await this.handle.run(
             {
-              protocol: 7,
+              protocol: 8,
               kind: "bash",
               code: "",
               timeout: 5,
               maxOutput: 1,
               commands: [],
-              trees: {},
-              writable: [],
-              live: [],
+              mounts: {},
               denyWrite: [],
               workspaceCache: this.token,
               purgeCache: true,

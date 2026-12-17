@@ -81,7 +81,7 @@ show_value --value "$APP_ENV"
         )
         assert result.exit_code == 0, result.stderr
         assert result.stdout == "call-marker:call-marker42\ncall-marker"
-        assert await s.read_file("/input/literal") == "$APP_ENV"
+        assert await s.vfs.read_file("/input/literal") == "$APP_ENV"
         value = "数据 ' \" = $(echo text)\n$HOME"
         result = await s.python(
             "import os; print(os.environ['APP_ENV'])", env={"APP_ENV": value}

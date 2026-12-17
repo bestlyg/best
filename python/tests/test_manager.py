@@ -2,6 +2,7 @@ import asyncio
 import os
 import tempfile
 from pathlib import Path
+from unittest.mock import AsyncMock
 
 import best_sandbox as b
 import pytest
@@ -16,6 +17,29 @@ pytestmark = [
 def socket_path():
     with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
         yield Path(tmp) / "leases.sock"
+
+
+@pytest.mark.parametrize("mode", ["bind", "sync"])
+async def test_manager_never_forwards_local_sources(socket_path, mode):
+    provider = AsyncMock(instance_id="fake")
+    backend = b.CustomBackend(AsyncMock(return_value=provider))
+    owner = b.InstanceManager(backend, socket_path)
+    await owner.start()
+    try:
+        client = b.ManagedBackend(socket_path)
+        scope = b.SessionScope(
+            b.SandboxIdentity("worker"), "job", "run", b.SandboxPermissions()
+        )
+        handle = await client.open(scope)
+        try:
+            mount = {"mode": mode, "source": str(socket_path.parent), "writable": False}
+            with pytest.raises(RuntimeError, match="Manager request failed"):
+                await handle.run({"protocol": 8, "mounts": {"data": mount}}, None)
+            provider.run.assert_not_called()
+        finally:
+            await handle.close()
+    finally:
+        await owner.close()
 
 
 async def test_capacity_reuse_revocation_and_heartbeat(socket_path):
@@ -52,8 +76,8 @@ async def test_capacity_reuse_revocation_and_heartbeat(socket_path):
                 second.bash("echo b > workspace/log"),
             )
             assert a.exit_code == c.exit_code == 0
-            assert await first.read_file("/workspace/log") == "a\n"
-            assert await second.read_file("/workspace/log") == "b\n"
+            assert await first.vfs.read_file("/workspace/log") == "a\n"
+            assert await second.vfs.read_file("/workspace/log") == "b\n"
         async with app.spawn(defer_compute=False) as third:
             assert third.instance_id == first.instance_id
         await owner.revoke(b.SandboxIdentity("worker"))
@@ -142,7 +166,7 @@ async def test_interrupt_live_lease_without_replay(socket_path, stop):
     )
     try:
         async with box.spawn() as s:
-            await s.write_file("/workspace/log", "old")
+            await s.vfs.write_file("/workspace/log", "old")
             task = asyncio.create_task(s.bash("echo changed > workspace/log; sleep 20"))
             await asyncio.sleep(0.4)
             assert owner.status()[0]["leases"] == 1
@@ -155,7 +179,7 @@ async def test_interrupt_live_lease_without_replay(socket_path, stop):
                     await task
                 with pytest.raises(RuntimeError):
                     await s.bash("true")
-                assert await s.read_file("/workspace/log") == "old"
+                assert await s.vfs.read_file("/workspace/log") == "old"
                 while owner.status():
                     await asyncio.sleep(0.05)
             assert not (Path(tempfile.gettempdir()) / f"best-work-{s._token}").exists()

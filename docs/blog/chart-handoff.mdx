@@ -56,9 +56,9 @@ async def main():
     try:
         async with box.spawn() as first:
             csv = "地区,销量\n海湾,42\n西岭,68\n江城,0\n松林,\n"
-            await first.write_file("/workspace/sales.csv", csv)
+            await first.vfs.write_file("/workspace/sales.csv", csv)
             saved = await first.snapshot()
-            await first.write_file("/workspace/sales.csv", csv.replace("42", "85"))
+            await first.vfs.write_file("/workspace/sales.csv", csv.replace("42", "85"))
 
         async with box.spawn() as second:
             await second.restore(saved)

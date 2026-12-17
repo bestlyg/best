@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 // Explanations shared by the two API guides. Declaration types take precedence.
 // A [type, explanation] pair supplies the usage type for unannotated Python members.
 const group = (prefix, fields) =>
@@ -48,49 +49,24 @@ const shared = {
     "文件与网络限制，默认禁止联网。会话层的限制只能进一步收紧权限。",
   ],
 };
-const limitFields = {
-  cpuSeconds: "每个进程的 CPU 秒数。与等待 I/O 期间也计时的 timeout 分开计算。",
-  memoryBytes:
-    "Linux 使用每进程虚拟地址空间上限，Docker 和 Windows 限制容器或作业内存。macOS 不支持。",
-  processes:
-    "Linux 使用真实用户的进程和线程数量上限。Docker 和 Windows 分别按容器和作业计数。macOS 不支持。",
-  fileBytes:
-    "脚本可写的单个普通文件上限。增量工作区每个文件至多 64 MiB。原生 Windows 不支持此项。",
-  scratchBytes:
-    "仅限制 /tmp 的临时磁盘用量，要求支持 --size 的 Bubblewrap 或 Docker。",
-  workspaceBytes:
-    "每次准备和提交工作区时的文件总字节上限。内联模式最多 32 MiB，增量模式最多 256 MiB。",
-  files: "工作区条目数，包括文件和目录。默认最多 4096 项。",
-  timeout: "单次执行的最长等待秒数。调用方只能缩短，排队时间不计入。",
-  processCacheBytes:
-    "SDK 共享缓存预算，单位为字节。并发执行采用活动配置中最小的上限。默认 134217728，取值 1–1073741824。",
-  executionCacheBytes:
-    "单次执行所有实时卷共享的目录、版本和文件块缓存预算，单位为字节。默认 16777216，取值 1–1073741824。",
-  runnerCacheBytes:
-    "单次 Runner 的 FUSE 目录缓存总预算，单位为字节。各挂载平分，只读挂载生效。默认 8388608，取值 1–268435456。",
-  cacheTtlMs:
-    "目录项和文件块缓存的最长保留毫秒数。可写卷目录最多保留 250 毫秒。默认 2000，取值 1–60000。",
-  ioConcurrency:
-    "SDK 同时处理的实时卷 I/O 请求数。并发执行共享上限。默认 8，取值 1–128。",
-  ioInflightBytes:
-    "SDK 实时卷请求合计可预留的在途数据字节数。按活动配置中的最小上限调度。默认 33554432，取值 1–1073741824。",
-  ioChunkBytes:
-    "文件范围读取和 Runner 实时卷分块的最大字节数。实际按在途预算缩小。默认 262144，取值 1–1048576。",
-  volumeFallbackBytes:
-    "实时卷缺少范围读取或源站忽略 Range 时允许整读的最大字节数，同时受在途预算约束。默认 8388608，取值 1–67108864。",
-  directoryPageEntries:
-    "Runner 单次请求返回的最大目录条目数。末页之后结束枚举。默认 256，取值 1–4096。",
-  volumeOperations:
-    "单次执行全部实时卷的宿主回调总次数，包括目录分页和分块读取。默认 100000，取值 1–10000000。",
-  volumeEntries:
-    "单次执行从实时卷提供方获取的目录条目总数。缓存命中不重复计数。默认 100000，取值 1–1000000。",
-  transferSeconds:
-    "工作区传输时限，默认 120 秒。增量模式对准备和回收分别计时，脚本独立计时。",
-  stderrBytes:
-    "标准错误独立字节上限。配置后 outputBytes 单独限制标准输出，省略时两者共用预算。",
-  outputBytes:
-    "限制脚本输出，也用于每次 streams 回调的文本校验。默认两路合计 1 MiB，指定 stderrBytes 时只限制标准输出。",
-};
+const schema = JSON.parse(
+  readFileSync(
+    new URL("../docs/public/sandbox.schema.json", import.meta.url),
+    "utf8",
+  ),
+);
+const limitFields = Object.fromEntries(
+  Object.entries(schema.properties.limits.properties).map(([key, field]) => [
+    key.replace(/_([a-z])/g, (_, c) => c.toUpperCase()),
+    field.description +
+      (field.default === undefined ? "" : "默认 " + field.default + "。") +
+      "取值 " +
+      field.minimum +
+      "–" +
+      field.maximum +
+      "。",
+  ]),
+);
 const createOptions = {
   limits: ["ResourceLimits | None", "宿主指定的资源上限，调用参数只能收紧。"],
   ...shared,
@@ -346,45 +322,6 @@ const session = {
   "bindRuntime.maxOutputBytes": "单次执行的合计输出上限，默认 65,536 字节。",
   start: "显式打开或复用当前执行句柄。通常由首次脚本调用自动完成。",
   "start.signal": signal,
-  listDir: [
-    "list[VolumeEntry]",
-    "列举可见的直接子项，返回名称、类型和可用的元数据。拒绝读取的路径不会列出。",
-  ],
-  "listDir.path": [
-    "str",
-    "逻辑目录路径。传 / 列出顶层挂载，传 /workspace 列出工作区内容。",
-  ],
-  download: ["bytes", "读取文件的原始字节。二进制文件使用此方法。"],
-  "download.path": filePath,
-  "download.maxBytes": fileLimit,
-  readFile: ["str", "读取文件并按 UTF-8 解码。需要原始数据时使用 download。"],
-  "readFile.path": filePath,
-  upload: ["str", "写入字节，返回卷产生的新版本标识。覆盖前先检查文件版本。"],
-  "upload.path": filePath,
-  "upload.data": ["bytes", "要保存的二进制内容，最大 64 MiB。"],
-  "upload.exclusive": exclusive,
-  writeFile: ["str", "把文本编码为 UTF-8 并写入，返回文件的新版本标识。"],
-  "writeFile.path": filePath,
-  "writeFile.text": ["str", "要保存的完整文本。已有内容会被替换。"],
-  "writeFile.opts":
-    "透传给 upload 的写入选项。可传 { exclusive: true } 仅允许新建。",
-  "writeFile.opts.exclusive": exclusive,
-  "writeFile.**kwargs": [
-    "bool",
-    "传给 upload 的关键字选项。exclusive 默认为 False，设为 True 可防止意外覆盖。",
-  ],
-  mkdir: [
-    "None",
-    "在已挂载的卷内创建目录。父目录须已存在，且卷必须允许 mkdir。",
-  ],
-  "mkdir.path": filePath,
-  remove: ["None", "删除单个文件或空目录，不做递归删除。"],
-  "remove.path": filePath,
-  "remove.directory": ["bool", "默认按文件删除。删除空目录时必须设为真。"],
-  rename: ["None", "在同一个卷内移动或重命名，跨卷操作会被拒绝。"],
-  "rename.path": filePath,
-  "rename.target": ["str", "目标的逻辑绝对路径，必须与源路径属于同一挂载。"],
-  "rename.to": "目标的逻辑绝对路径，必须与源路径属于同一挂载。",
   call: [
     "Any",
     "直接调用宿主注册的服务，可等待异步结果。不会为此启动计算实例。",
@@ -416,7 +353,6 @@ const session = {
     path: filePath,
     opts: scriptParams.opts,
   }),
-  archive: ["bytes", "将可见的工作区内容打包为内存 ZIP，不包括其他挂载。"],
   run: "按已启用的语言名称执行代码，返回输出、退出码和调用编号。超时通常返回 124，取消会中断等待。",
   ...group("run", {
     ...scriptParams,
@@ -559,26 +495,12 @@ const common = {
       "按当前身份和编号派生的根键、共享键、会话、工作区和快照路径。",
     ],
   },
-  BashRuntime: {
-    kind: "固定为 bash，选择不加载 profile 和 rc 文件的 Bash 进程。",
-  },
-  PythonRuntime: { kind: "固定为 python，使用隔离模式启动 Python 3 解释器。" },
-  NodeRuntime: {
-    ...ctor(
-      "NodeRuntime",
-      {
-        kind: "可选 ts 或 js。ts 支持可擦除的 TypeScript 类型，js 使用纯 JavaScript 解析。",
-      },
-      "选择 Node.js 的 ES 模块解析模式。",
-    ),
-    kind: "默认使用 ts 启用原生类型擦除。指定 js 执行普通 JavaScript。",
-  },
   RuntimeKind: {
     bash: "非交互式 Bash 脚本。两个 SDK 默认启用。",
     python: "隔离模式下的 Python 3 脚本。Python SDK 默认启用。",
     ts: "Node.js 原生 TypeScript 模块。Node SDK 默认启用。",
     js: "Node.js JavaScript ES 模块，需显式启用。",
-    value: "可用于 run 的入口标识。它们来自内置运行时对象的 kind 字段。",
+    value: "用于 runtimes 列表、run 和工具绑定的脚本语言标识。",
   },
   createSandboxId: {
     value: "无需参数的 ID 生成函数。每次调用独立生成随机值。",
@@ -811,8 +733,6 @@ const digest = {
   data: "参与散列的原始字节。处理文本时先选择一致的字符编码。",
   return: "SHA-256 小写十六进制摘要，共 64 个字符。相同内容得到相同版本。",
 };
-const workspacePath =
-  "工作目录下的相对路径。拒绝绝对路径和解析后越过工作目录的路径。";
 Object.assign(common, {
   VolumeMounts: {
     value:
@@ -820,6 +740,46 @@ Object.assign(common, {
   },
   VirtualFileSystem: {
     ...session,
+    listDir: [
+      "list[VolumeEntry]",
+      "列举可见的直接子项，返回名称、类型和可用的元数据。拒绝读取的路径不会列出。",
+    ],
+    "listDir.path": [
+      "str",
+      "逻辑目录路径。传 / 列出顶层挂载，传 /workspace 列出工作区内容。",
+    ],
+    download: ["bytes", "读取文件的原始字节。二进制文件使用此方法。"],
+    "download.path": filePath,
+    "download.maxBytes": fileLimit,
+    readFile: ["str", "读取文件并按 UTF-8 解码。需要原始数据时使用 download。"],
+    "readFile.path": filePath,
+    upload: ["str", "写入字节，返回卷产生的新版本标识。覆盖前先检查文件版本。"],
+    "upload.path": filePath,
+    "upload.data": ["bytes", "要保存的二进制内容，最大 64 MiB。"],
+    "upload.exclusive": exclusive,
+    writeFile: ["str", "把文本编码为 UTF-8 并写入，返回文件的新版本标识。"],
+    "writeFile.path": filePath,
+    "writeFile.text": ["str", "要保存的完整文本。已有内容会被替换。"],
+    "writeFile.opts":
+      "透传给 upload 的写入选项。可传 { exclusive: true } 仅允许新建。",
+    "writeFile.opts.exclusive": exclusive,
+    "writeFile.**kwargs": [
+      "bool",
+      "传给 upload 的关键字选项。exclusive 默认为 False，设为 True 可防止意外覆盖。",
+    ],
+    mkdir: [
+      "None",
+      "在已挂载的卷内创建目录。父目录须已存在，且卷必须允许 mkdir。",
+    ],
+    "mkdir.path": filePath,
+    remove: ["None", "删除单个文件或空目录，不做递归删除。"],
+    "remove.path": filePath,
+    "remove.directory": ["bool", "默认按文件删除。删除空目录时必须设为真。"],
+    rename: ["None", "在同一个卷内移动或重命名，跨卷操作会被拒绝。"],
+    "rename.path": filePath,
+    "rename.target": ["str", "目标的逻辑绝对路径，必须与源路径属于同一挂载。"],
+    "rename.to": "目标的逻辑绝对路径，必须与源路径属于同一挂载。",
+
     ...ctor(
       "VirtualFileSystem",
       {
@@ -961,18 +921,6 @@ Object.assign(common, {
   "volumes.validate_volume_path": validate,
   sha256Digest: digest,
   "volumes.sha256_digest": digest,
-  Workspace: {
-    root: "受信宿主的工作目录。调用读写方法时会将相对路径解析到该目录内。",
-    readText: "同步读取 UTF-8 文件并返回文本。",
-    "readText.relativePath": workspacePath,
-    writeText:
-      "自动创建缺失的父目录，按 UTF-8 写入文本，返回解析后的文件路径。",
-    "writeText.relativePath": workspacePath,
-    "writeText.text": "写入文件的完整文本。已有文件内容会被替换。",
-  },
-  temporary_workspace: {
-    return: "使用 with 获取临时工作区。退出上下文时连同其中的文件一起清理。",
-  },
 });
 
 const volumeMode = [
@@ -1162,9 +1110,16 @@ Object.assign(common, {
     ...ctor("ResourceLimits", limitFields, "创建并检查不可变的资源限制。"),
   },
   RunnerFrame: {
-    binds:
-      "仅本地 Linux 和 Docker 可用。键为不含斜杠的挂载名，值为受信目录的绝对路径。对应 trees 项为空，不参与回写。",
-    "binds.[key]": "已授权的宿主目录绝对路径。禁止转发给远端 Runner。",
+    mounts: "每个挂载名对应一条记录，名称不带开头斜线。每次请求独立校验。",
+    "mounts.[key]": "按 mode 选择同步文件、直挂目录或实时卷。",
+    "mounts.[key].mode":
+      "sync 使用暂存文件，bind 直挂受信本地目录，fuse、webdav 和 projfs 按需回调宿主。",
+    "mounts.[key].writable":
+      "是否允许写入。同步卷回写还需通过路径和版本校验，webdav 与 projfs 必须为 false。",
+    "mounts.[key].files":
+      "仅 sync 必填。相对路径映射到 Base64 文件内容或代表目录的 null。增量工作区使用大小和摘要。",
+    "mounts.[key].source":
+      "仅 bind 必填。受信宿主目录绝对路径，只允许本机 Linux 和 Docker，禁止远程转发。",
     limits: "当前沙箱的资源上限，由执行端实施。",
     argv: runOptions.argv,
     cwd: runOptions.cwd,
@@ -1175,7 +1130,7 @@ Object.assign(common, {
     purgeCache: "仅清理该会话的增量缓存，不启动脚本。",
     collectOnFailure:
       "收到完整非零退出结果时仍收集文件。输出超限与传输异常除外。",
-    protocol: "SDK 和 Runner 使用的协议版本，固定为 7。",
+    protocol: "SDK 和 Runner 使用的协议版本，固定为 8。",
     kind: "选择 bash、python、js 或 ts。按文件执行时必须与文件后缀匹配。",
     env: "合并后的显式环境映射。省略时不额外注入变量。",
     code: "内联脚本的源码。按文件执行时传空字符串。",
@@ -1184,9 +1139,6 @@ Object.assign(common, {
     timeout: "本次执行的超时秒数。运行器应在超时后结束本次任务。",
     maxOutput: "标准输出和标准错误合计允许返回的字节上限。",
     commands: "脚本可使用的宿主命令名列表。具体处理函数留在宿主。",
-    trees: "以不带开头斜线的挂载名为键，值为该卷过滤后的完整暂存树。",
-    live: "按需访问的服务卷名列表，不带开头斜线。通过 RunnerDispatch 请求宿主读取。",
-    writable: "本次允许回写的暂存卷名列表。每项修改仍须通过权限与版本校验。",
     denyWrite: "禁止修改的逻辑路径及其子树。包括读拒绝和显式写拒绝两部分。",
   },
   RunnerReply: {

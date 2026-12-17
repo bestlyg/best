@@ -63,7 +63,7 @@ async def test_standalone_and_session_views():
             await s.run_file("/workspace/missing.py")
         assert s.instance_id is None
         await s.vfs.write_file("/workspace/state", "before")
-        assert await s.read_file("/workspace/state") == "before"
+        assert await s.vfs.read_file("/workspace/state") == "before"
     with pytest.raises(RuntimeError):
         await s.vfs.listdir("/")
     assert await fs.read_file("/src/main.py") == "print(1)"
@@ -96,43 +96,45 @@ open("workspace/result", "w").write(str(number))
         r = await s.run_file(path, env={"LABEL": "ok"}, call_id="file-1")
         assert not r.exit_code, r.stderr
         assert r.stdout == "42 ok\n" and r.call_id == "file-1"
-        await s.write_file("/workspace/fail.sh", "echo bad > workspace/result; exit 9")
+        await s.vfs.write_file(
+            "/workspace/fail.sh", "echo bad > workspace/result; exit 9"
+        )
         assert (await s.run_file("/workspace/fail.sh")).exit_code == 9
     assert (tmp_path / "result").read_text() == "42"
     async with box.spawn(vfs=fs) as s:
-        assert await s.read_file("/workspace/result") == "42"
+        assert await s.vfs.read_file("/workspace/result") == "42"
     await box.close()
 
 
 async def test_snapshot_restore_limits_and_queue():
     box = b.Sandbox.create()
     async with box.spawn() as s:
-        await s.mkdir("/workspace/empty")
-        await s.upload("/workspace/文件", b"\x00\xff")
+        await s.vfs.mkdir("/workspace/empty")
+        await s.vfs.upload("/workspace/文件", b"\x00\xff")
         job = asyncio.create_task(s.bash("echo saved > workspace/log"))
         await asyncio.sleep(0)
         snap = await s.snapshot()
         assert not (await job).exit_code
-        await s.write_file("/workspace/extra", "keep")
+        await s.vfs.write_file("/workspace/extra", "keep")
         with pytest.raises(FileExistsError):
             await s.restore(snap)
         await s.restore(snap, replace=True)
-        assert await s.listdir("/workspace") == [
+        assert await s.vfs.listdir("/workspace") == [
             b.VolumeEntry("empty", "directory"),
             b.VolumeEntry("log", "file", 6),
             b.VolumeEntry("文件", "file", 2),
         ]
     async with box.spawn() as s:
         await s.restore(snap)
-        assert await s.read_file("/workspace/log") == "saved\n"
-        assert await s.download("/workspace/文件") == b"\x00\xff"
+        assert await s.vfs.read_file("/workspace/log") == "saved\n"
+        assert await s.vfs.download("/workspace/文件") == b"\x00\xff"
         assert s.instance_id is None
     async with box.spawn(
         permissions=b.SandboxPermissions(deny_write=("/workspace/log",))
     ) as s:
         with pytest.raises(PermissionError):
             await s.restore(snap)
-        assert await s.listdir("/workspace") == []
+        assert await s.vfs.listdir("/workspace") == []
     await box.close()
 
 
@@ -148,7 +150,7 @@ async def test_bad_snapshot_does_not_modify_workspace():
                 z.writestr(bad, b"x")
             with pytest.raises(ValueError):
                 await s.restore(buf.getvalue())
-            assert await s.listdir("/workspace") == []
+            assert await s.vfs.listdir("/workspace") == []
     await box.close()
 
 
@@ -203,17 +205,17 @@ async def test_mount_mappings_are_copied_and_layers_never_shadow():
     async with box.spawn(vfs=order, mounts=extra) as s:
         extra.clear()
         assert s.inspect()["mounts"] == ["/catalog", "/order", "/workspace"]
-        assert await s.read_file("/catalog/rate") == "6"
-        assert await s.read_file("/order/count") == "7"
-        await s.write_file("/workspace/out", "42")
+        assert await s.vfs.read_file("/catalog/rate") == "6"
+        assert await s.vfs.read_file("/order/count") == "7"
+        await s.vfs.write_file("/workspace/out", "42")
         assert await workspace.read("out") == b"42"
         assert s.instance_id is None
     async with box.spawn() as next_session:
-        assert await next_session.listdir("/") == [
+        assert await next_session.vfs.listdir("/") == [
             b.VolumeEntry("catalog", "directory"),
             b.VolumeEntry("workspace", "directory"),
         ]
-        assert await next_session.listdir("/workspace") == []
+        assert await next_session.vfs.listdir("/workspace") == []
     await box.close()
 
 

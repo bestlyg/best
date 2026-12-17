@@ -11,9 +11,9 @@ pageClass: api-reference api-detail
 
 <!-- api:SandboxSession -->
 
-类 · `import { SandboxSession } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L255)
+类 · `import { SandboxSession } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L251)
 
-**方法索引**　[`constructor`](#sandboxsession-constructor) · [`inspect`](#sandboxsession-inspect) · [`start`](#sandboxsession-start) · [`listDir`](#sandboxsession-listdir) · [`download`](#sandboxsession-download) · [`readFile`](#sandboxsession-readfile) · [`upload`](#sandboxsession-upload) · [`writeFile`](#sandboxsession-writefile) · [`mkdir`](#sandboxsession-mkdir) · [`remove`](#sandboxsession-remove) · [`rename`](#sandboxsession-rename) · [`archive`](#sandboxsession-archive) · [`snapshot`](#sandboxsession-snapshot) · [`restore`](#sandboxsession-restore) · [`call`](#sandboxsession-call) · [`setResource`](#sandboxsession-setresource) · [`commit`](#sandboxsession-commit) · [`discard`](#sandboxsession-discard) · [`bindRuntime`](#sandboxsession-bindruntime) · [`run`](#sandboxsession-run) · [`runFile`](#sandboxsession-runfile) · [`bash`](#sandboxsession-bash) · [`python`](#sandboxsession-python) · [`ts`](#sandboxsession-ts) · [`js`](#sandboxsession-js) · [`cancel`](#sandboxsession-cancel) · [`close`](#sandboxsession-close)
+**方法索引**　[`constructor`](#sandboxsession-constructor) · [`inspect`](#sandboxsession-inspect) · [`start`](#sandboxsession-start) · [`snapshot`](#sandboxsession-snapshot) · [`restore`](#sandboxsession-restore) · [`call`](#sandboxsession-call) · [`setResource`](#sandboxsession-setresource) · [`commit`](#sandboxsession-commit) · [`discard`](#sandboxsession-discard) · [`bindRuntime`](#sandboxsession-bindruntime) · [`run`](#sandboxsession-run) · [`runFile`](#sandboxsession-runfile) · [`bash`](#sandboxsession-bash) · [`python`](#sandboxsession-python) · [`ts`](#sandboxsession-ts) · [`js`](#sandboxsession-js) · [`cancel`](#sandboxsession-cancel) · [`close`](#sandboxsession-close)
 
 ## 成员与类型
 
@@ -61,76 +61,6 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="sandboxsession-start" data-path="start" href="#sandboxsession-start"><code>start()</code></a><br><code class="api-type">Promise&lt;<a href="./backendexecution">BackendExecution</a>&gt;</code><br><small>方法返回</small> | 显式打开或复用当前执行句柄。通常由首次脚本调用自动完成。 |
 | <a class="api-member" id="sandboxsession-start-signal" data-path="start.signal" href="#sandboxsession-start-signal"><code>signal</code></a><br><code class="api-type">AbortSignal</code><br><small>参数 · 可选 · 默认 `new AbortController().signal`</small> | 可选取消信号。请求取消后仍应等待原调用结束，再使用同一份文件。 |
-
-## `listDir`
-
-| [`SandboxSession`](#sandboxsession) · `listDir` | 作用与约束 |
-| --- | --- |
-| <a class="api-member" id="sandboxsession-listdir" data-path="listDir" href="#sandboxsession-listdir"><code>listDir()</code></a><br><code class="api-type">Promise&lt;<a href="./volumeentry">VolumeEntry</a>&#91;&#93;&gt;</code><br><small>方法返回</small> | 列举可见的直接子项，返回名称、类型和可用的元数据。拒绝读取的路径不会列出。 |
-| <a class="api-member" id="sandboxsession-listdir-path" data-path="listDir.path" href="#sandboxsession-listdir-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 逻辑目录路径。传 / 列出顶层挂载，传 /workspace 列出工作区内容。 |
-
-## `download`
-
-| [`SandboxSession`](#sandboxsession) · `download` | 作用与约束 |
-| --- | --- |
-| <a class="api-member" id="sandboxsession-download" data-path="download" href="#sandboxsession-download"><code>download()</code></a><br><code class="api-type">Promise&lt;Uint8Array&lt;ArrayBufferLike&gt;&gt;</code><br><small>方法返回</small> | 读取文件的原始字节。二进制文件使用此方法。 |
-| <a class="api-member" id="sandboxsession-download-path" data-path="download.path" href="#sandboxsession-download-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 含挂载名的逻辑绝对路径，例如 /workspace/report.txt。不能包含空段、点段或反斜线。 |
-| <a class="api-member" id="sandboxsession-download-maxbytes" data-path="download.maxBytes" href="#sandboxsession-download-maxbytes"><code>maxBytes</code></a><br><code class="api-type">number</code><br><small>参数 · 可选 · 默认 `VOLUME_MAX_BYTES`</small> | 允许读取的最大字节数，默认 64 MiB。内容过大时读取失败，不返回截断数据。 |
-
-## `readFile`
-
-| [`SandboxSession`](#sandboxsession) · `readFile` | 作用与约束 |
-| --- | --- |
-| <a class="api-member" id="sandboxsession-readfile" data-path="readFile" href="#sandboxsession-readfile"><code>readFile()</code></a><br><code class="api-type">Promise&lt;string&gt;</code><br><small>方法返回</small> | 读取文件并按 UTF-8 解码。需要原始数据时使用 download。 |
-| <a class="api-member" id="sandboxsession-readfile-path" data-path="readFile.path" href="#sandboxsession-readfile-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 含挂载名的逻辑绝对路径，例如 /workspace/report.txt。不能包含空段、点段或反斜线。 |
-
-## `upload`
-
-| [`SandboxSession`](#sandboxsession) · `upload` | 作用与约束 |
-| --- | --- |
-| <a class="api-member" id="sandboxsession-upload" data-path="upload" href="#sandboxsession-upload"><code>upload()</code></a><br><code class="api-type">Promise&lt;string&gt;</code><br><small>方法返回</small> | 写入字节，返回卷产生的新版本标识。覆盖前先检查文件版本。 |
-| <a class="api-member" id="sandboxsession-upload-path" data-path="upload.path" href="#sandboxsession-upload-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 含挂载名的逻辑绝对路径，例如 /workspace/report.txt。不能包含空段、点段或反斜线。 |
-| <a class="api-member" id="sandboxsession-upload-data" data-path="upload.data" href="#sandboxsession-upload-data"><code>data</code></a><br><code class="api-type">Uint8Array</code><br><small>参数 · 必填</small> | 要保存的二进制内容，最大 64 MiB。 |
-| <a class="api-member" id="sandboxsession-upload-exclusive" data-path="upload.exclusive" href="#sandboxsession-upload-exclusive"><code>exclusive</code></a><br><code class="api-type">boolean &#124; undefined</code><br><small>参数 · 选项对象内 · 可选 · 默认 `false`</small> | 默认允许覆盖已有文件并校验版本。设为真时只允许新建，目标已存在会失败。 |
-
-## `writeFile`
-
-| [`SandboxSession`](#sandboxsession) · `writeFile` | 作用与约束 |
-| --- | --- |
-| <a class="api-member" id="sandboxsession-writefile" data-path="writeFile" href="#sandboxsession-writefile"><code>writeFile()</code></a><br><code class="api-type">Promise&lt;string&gt;</code><br><small>方法返回</small> | 把文本编码为 UTF-8 并写入，返回文件的新版本标识。 |
-| <a class="api-member" id="sandboxsession-writefile-path" data-path="writeFile.path" href="#sandboxsession-writefile-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 含挂载名的逻辑绝对路径，例如 /workspace/report.txt。不能包含空段、点段或反斜线。 |
-| <a class="api-member" id="sandboxsession-writefile-text" data-path="writeFile.text" href="#sandboxsession-writefile-text"><code>text</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 要保存的完整文本。已有内容会被替换。 |
-| <a class="api-member" id="sandboxsession-writefile-opts" data-path="writeFile.opts" href="#sandboxsession-writefile-opts"><code>opts</code></a><br><code class="api-type">{ exclusive?: boolean; }</code><br><small>参数 · 可选 · 默认 `{}`</small> | 透传给 upload 的写入选项。可传 { exclusive: true } 仅允许新建。 |
-| <a class="api-member" id="sandboxsession-writefile-opts-exclusive" data-path="writeFile.opts.exclusive" href="#sandboxsession-writefile-opts-exclusive"><code>opts.<wbr>exclusive</code></a><br><code class="api-type">boolean</code><br><small>字段 · 可选</small> | 默认允许覆盖已有文件并校验版本。设为真时只允许新建，目标已存在会失败。 |
-
-## `mkdir`
-
-| [`SandboxSession`](#sandboxsession) · `mkdir` | 作用与约束 |
-| --- | --- |
-| <a class="api-member" id="sandboxsession-mkdir" data-path="mkdir" href="#sandboxsession-mkdir"><code>mkdir()</code></a><br><code class="api-type">Promise&lt;void&gt;</code><br><small>方法返回</small> | 在已挂载的卷内创建目录。父目录须已存在，且卷必须允许 mkdir。 |
-| <a class="api-member" id="sandboxsession-mkdir-path" data-path="mkdir.path" href="#sandboxsession-mkdir-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 含挂载名的逻辑绝对路径，例如 /workspace/report.txt。不能包含空段、点段或反斜线。 |
-
-## `remove`
-
-| [`SandboxSession`](#sandboxsession) · `remove` | 作用与约束 |
-| --- | --- |
-| <a class="api-member" id="sandboxsession-remove" data-path="remove" href="#sandboxsession-remove"><code>remove()</code></a><br><code class="api-type">Promise&lt;void&gt;</code><br><small>方法返回</small> | 删除单个文件或空目录，不做递归删除。 |
-| <a class="api-member" id="sandboxsession-remove-path" data-path="remove.path" href="#sandboxsession-remove-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 含挂载名的逻辑绝对路径，例如 /workspace/report.txt。不能包含空段、点段或反斜线。 |
-| <a class="api-member" id="sandboxsession-remove-directory" data-path="remove.directory" href="#sandboxsession-remove-directory"><code>directory</code></a><br><code class="api-type">boolean</code><br><small>参数 · 可选 · 默认 `false`</small> | 默认按文件删除。删除空目录时必须设为真。 |
-
-## `rename`
-
-| [`SandboxSession`](#sandboxsession) · `rename` | 作用与约束 |
-| --- | --- |
-| <a class="api-member" id="sandboxsession-rename" data-path="rename" href="#sandboxsession-rename"><code>rename()</code></a><br><code class="api-type">Promise&lt;void&gt;</code><br><small>方法返回</small> | 在同一个卷内移动或重命名，跨卷操作会被拒绝。 |
-| <a class="api-member" id="sandboxsession-rename-path" data-path="rename.path" href="#sandboxsession-rename-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 含挂载名的逻辑绝对路径，例如 /workspace/report.txt。不能包含空段、点段或反斜线。 |
-| <a class="api-member" id="sandboxsession-rename-to" data-path="rename.to" href="#sandboxsession-rename-to"><code>to</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 目标的逻辑绝对路径，必须与源路径属于同一挂载。 |
-
-## `archive`
-
-| [`SandboxSession`](#sandboxsession) · `archive` | 作用与约束 |
-| --- | --- |
-| <a class="api-member" id="sandboxsession-archive" data-path="archive" href="#sandboxsession-archive"><code>archive()</code></a><br><code class="api-type">Promise&lt;Uint8Array&lt;ArrayBuffer&gt;&gt;</code><br><small>方法返回</small> | 将可见的工作区内容打包为内存 ZIP，不包括其他挂载。 |
 
 ## `snapshot`
 
@@ -280,39 +210,6 @@ export declare class SandboxSession<
     };
   };
   start(signal?: AbortSignal): Promise<BackendExecution>;
-  /** List the visible children of a logical directory, excluding denied paths. */
-  listDir(path: string): Promise<VolumeEntry[]>;
-  /** Read a logical file as bytes, rejecting content above the supplied byte limit. */
-  download(
-    path: string,
-    maxBytes?: number,
-  ): Promise<Uint8Array<ArrayBufferLike>>;
-  /** Decode a logical file as UTF-8. */
-  readFile(path: string): Promise<string>;
-  /** Conditionally replace a file or create it. Exclusive mode always requests a new file. */
-  upload(
-    path: string,
-    data: Uint8Array,
-    {
-      exclusive,
-    }?: {
-      exclusive?: boolean | undefined;
-    },
-  ): Promise<string>;
-  /** Encode text as UTF-8 and apply the same version checks as a binary upload. */
-  writeFile(
-    path: string,
-    text: string,
-    opts?: {
-      exclusive?: boolean;
-    },
-  ): Promise<string>;
-  mkdir(path: string): Promise<void>;
-  remove(path: string, directory?: boolean): Promise<void>;
-  /** Move an entry within a single volume after checking both paths. */
-  rename(path: string, to: string): Promise<void>;
-  /** Immediately export the visible workspace without waiting for queued scripts. */
-  archive(): Promise<Uint8Array<ArrayBuffer>>;
   /** Capture a workspace ZIP after previously queued scripts finish. */
   snapshot(): Promise<Uint8Array<ArrayBuffer>>;
   /** Serialize a workspace restore with scripts. Replacing visible files requires explicit opt-in. */

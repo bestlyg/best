@@ -11,7 +11,7 @@ SandboxOptions 和 SandboxSpawnOptions 的公共字段。`env` 按名称合并�
 
 <!-- api:SharedSandboxOptions -->
 
-签名依赖，非公开导出 · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L68)
+签名依赖，非公开导出 · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L66)
 
 ## 成员与类型
 

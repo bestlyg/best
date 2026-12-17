@@ -50,7 +50,7 @@ try {
   assert.equal(result.isError, false);
   assert.equal(result.details.callId, "two");
   assert.equal(result.details.stdout.trim(), "42");
-  assert.equal(await session.readFile("/workspace/value"), "21\n");
+  assert.equal(await session.vfs.readFile("/workspace/value"), "21\n");
   console.log("Pi Agent", result.details.stdout.trim());
 } finally {
   await session.close();

@@ -61,7 +61,8 @@ test("Node ESM shares staged files, command callbacks and call environment", asy
 test("runtime selection rejects invalid entries and disabled calls before compute", async () => {
   for (const runtimes of [
     [],
-    ["ts", new b.NodeRuntime()],
+    ["ts", "ts"],
+    [{ kind: "ts" }],
     ["node"],
     "js",
     [null],
@@ -101,11 +102,7 @@ test("runtime selection rejects invalid entries and disabled calls before comput
 });
 
 test("Node failures skip write-back and respect limits and cancellation", async () => {
-  const runtimes = [
-    new b.BashRuntime(),
-    new b.PythonRuntime(),
-    new b.NodeRuntime("js"),
-  ];
+  const runtimes = ["bash", "python", "js"];
   const box = b.Sandbox.create({ runtimes });
   runtimes.length = 0;
   const s = await box.spawn();
@@ -115,7 +112,7 @@ test("Node failures skip write-back and respect limits and cancellation", async 
       'import {writeFile} from "node:fs/promises"; await writeFile("workspace/drop", "x"); process.exitCode = 7',
     );
     assert.equal(failed.exitCode, 7);
-    assert.deepEqual(await s.listDir("/workspace"), []);
+    assert.deepEqual(await s.vfs.listDir("/workspace"), []);
     const output = await s.js('console.log("abcdef")', { maxOutputBytes: 3 });
     assert.notEqual(output.exitCode, 0);
     assert.match(output.stderr, /limit/);
@@ -163,7 +160,7 @@ test(
         { env: { LABEL: "ok" } },
       );
       assert.equal(result.exitCode, 0, result.stderr);
-      assert.equal(await s.readFile("/workspace/data"), "ok");
+      assert.equal(await s.vfs.readFile("/workspace/data"), "ok");
     } finally {
       await s.close();
       await box.close();

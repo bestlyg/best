@@ -99,6 +99,32 @@ writable = true`,
   );
 });
 
+test("a rejected dynamic mount keeps the previous view", async (t) => {
+  const dir = await root(t);
+  for (const [backend, options, reason] of [
+    [new b.MacOSSandboxBackend(), {}, /local Linux/],
+    [
+      new b.DockerSandboxBackend(image),
+      { mounts: { "/other": new b.DirectoryVolume(dir) } },
+      /Overlapping/,
+    ],
+  ]) {
+    const box = b.Sandbox.create({ backend, ...options });
+    t.after(() => box.close());
+    await using s = await box.spawn();
+    await s.setResource("/data", new b.MemoryVolume({ x: "old" }));
+    await assert.rejects(
+      s.setResource("/data", new b.DirectoryVolume(dir, { mode: "bind" })),
+      reason,
+    );
+    assert.equal(await s.vfs.readFile("/data/x"), "old");
+    assert.equal(s.instanceId, undefined);
+    if (process.platform === "darwin" && backend.name === "macos")
+      assert.equal((await s.bash("cat data/x")).stdout, "old");
+    await s.setResource("/data", null);
+  }
+});
+
 for (const platform of ["linux", "docker"])
   test(
     platform +
@@ -124,12 +150,19 @@ for (const platform of ["linux", "docker"])
             ? new b.DockerSandboxBackend(image)
             : new b.LinuxSandboxBackend(),
         mounts: {
-          "/project": new b.DirectoryVolume(project, { mode: "bind" }),
           "/cache": new b.DirectoryVolume(cache, rw),
         },
       });
       t.after(() => box.close());
       await using a = await box.spawn();
+      await a.setResource(
+        "/project",
+        new b.DirectoryVolume(project, { mode: "bind" }),
+      );
+      await assert.rejects(
+        a.setResource("/alias", new b.DirectoryVolume(project)),
+        /Overlapping/,
+      );
       const out = await a.runFile("/project/main.sh", { cwd: "/project" });
       assert.equal(out.exitCode, 7, out.stderr);
       assert.equal(+out.stdout, 65 << 20);
@@ -169,7 +202,7 @@ test(
       7,
     );
     assert.equal((await s.bash("cat /workspace/a")).stdout, "ok\n");
-    await s.writeFile("/workspace/a", "modified");
+    await s.vfs.writeFile("/workspace/a", "modified");
     assert.equal((await s.bash("cat /workspace/a")).stdout, "modified");
     await assert.rejects(
       s.bash("sleep 30", { signal: AbortSignal.timeout(300) }),

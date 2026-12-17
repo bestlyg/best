@@ -17,6 +17,7 @@ from uuid import uuid4
 
 from ._budget import Budget
 from ._command import command_parser as _command_parser
+from ._limit_values import _DEFAULT_LIMITS
 from ._metadata import DirectoryCache
 from ._workspace import Transfer
 from .config import ResourceLimits, SandboxPermissions, _environment
@@ -31,7 +32,7 @@ from .plugins import (
     _dispatch,
     _prepare_plugins,
 )
-from .runtimes import BashRuntime, NodeRuntime, PythonRuntime, _runtime_names
+from .runtimes import RuntimeKind, _runtime_names
 from .vfs import VirtualFileSystem, _file, _merge_mounts
 from .volumes import (
     VOLUME_MAX_BYTES,
@@ -40,7 +41,6 @@ from .volumes import (
     MemoryVolume,
     Volume,
     VolumeCapabilities,
-    VolumeEntry,
     VolumeMounts,
     sha256_digest,
 )
@@ -352,7 +352,7 @@ class Sandbox:
         cls,
         *,
         identity: SandboxIdentity | str | None = None,
-        runtimes: Sequence[str | BashRuntime | PythonRuntime | NodeRuntime] = (
+        runtimes: Sequence[RuntimeKind] = (
             "bash",
             "python",
         ),
@@ -377,7 +377,7 @@ class Sandbox:
         self,
         *,
         identity: SandboxIdentity | str | None = None,
-        runtimes: Sequence[str | BashRuntime | PythonRuntime | NodeRuntime] = (
+        runtimes: Sequence[RuntimeKind] = (
             "bash",
             "python",
         ),
@@ -427,7 +427,7 @@ class Sandbox:
         self._active = {}
 
     @property
-    def runtimes(self) -> tuple[Literal["bash", "python", "js", "ts"], ...]:
+    def runtimes(self) -> tuple[RuntimeKind, ...]:
         """Enabled SDK entry points in host configuration order."""
         return self._runtimes
 
@@ -522,19 +522,42 @@ class SandboxSession:
                 "/workspace", MemoryVolume(capabilities=VolumeCapabilities.read_write())
             )
         self.mounts = self.vfs._bind(self._ensure)
-        self._directory_binds()
+        self._plan_mounts(self.mounts)
         if scope.permissions.network != "deny" and not owner.backend.supports_network:
             raise NotImplementedError("Backend only supports offline execution")
         if commands and not owner.backend.supports_commands:
             raise NotImplementedError("Host commands unavailable")
 
-    def _directory_binds(self):
+    def _plan_mounts(self, volumes):
+        """Validate the entire candidate before exposing any new host directory."""
         from .backends import DockerSandboxBackend, LinuxSandboxBackend
 
         permissions = self.scope.permissions
+        backend = self.owner.backend
+        mode = backend.volume_mode
         result = {}
-        for target, volume in self.mounts.items():
+        for target, volume in volumes.items():
+            caps = volume.capabilities
+            writable = caps.writable and not permissions.denies(target, True)
+            name = target[1:]
             if not isinstance(volume, DirectoryVolume) or volume.mode != "bind":
+                live = (
+                    target != "/workspace"
+                    and not isinstance(volume, DirectoryVolume)
+                    and not permissions.denies(target)
+                    and (
+                        mode == "fuse"
+                        or (
+                            mode in ("webdav", "projfs")
+                            and not writable
+                            and caps.read
+                            and caps.listdir
+                        )
+                    )
+                )
+                if live and backend.name == "macos" and writable:
+                    raise NotImplementedError("Writable service volumes require sync")
+                result[name] = {"mode": mode if live else "sync", "writable": writable}
                 continue
             if type(self.owner.backend) not in (
                 LinuxSandboxBackend,
@@ -555,13 +578,9 @@ class SandboxSession:
                 for path in permissions.deny_read + permissions.deny_write
             ):
                 raise PermissionError("bind cannot filter paths inside a directory")
-            if (
-                volume.capabilities.writable
-                and not permissions.denies(target, True)
-                and self.owner._commit == "manual"
-            ):
+            if writable and self.owner._commit == "manual":
                 raise ValueError("Writable bind cannot use manual commit")
-            for other, source in self.mounts.items():
+            for other, source in volumes.items():
                 if (
                     other != target
                     and isinstance(source, DirectoryVolume)
@@ -571,11 +590,15 @@ class SandboxSession:
                     )
                 ):
                     raise ValueError("Overlapping bind directories")
-            result[target[1:]] = str(volume.root)
+            result[name] = {
+                "mode": "bind",
+                "source": str(volume.root),
+                "writable": writable,
+            }
         return result
 
     @property
-    def runtimes(self) -> tuple[Literal["bash", "python", "js", "ts"], ...]:
+    def runtimes(self) -> tuple[RuntimeKind, ...]:
         """The immutable runtime list selected by the sandbox owner."""
         return self.owner.runtimes
 
@@ -611,40 +634,6 @@ class SandboxSession:
                 ),
             )
         return self._handle
-
-    async def listdir(self, path: str) -> list[VolumeEntry]:
-        """List the visible children of a logical directory, excluding denied paths."""
-        return await self.vfs.listdir(path)
-
-    async def download(self, path, *, max_bytes=VOLUME_MAX_BYTES):
-        """Read a logical file as bytes, rejecting content above the supplied byte limit."""
-        return await self.vfs.download(path, max_bytes=max_bytes)
-
-    async def read_file(self, path):
-        """Decode a logical file as UTF-8."""
-        return await self.vfs.read_file(path)
-
-    async def upload(self, path, data, *, exclusive=False):
-        """Conditionally replace a file or create it. Exclusive mode always requests a new file."""
-        return await self.vfs.upload(path, data, exclusive=exclusive)
-
-    async def write_file(self, path, text, **kwargs):
-        """Encode text as UTF-8 and apply the same version checks as a binary upload."""
-        return await self.vfs.write_file(path, text, **kwargs)
-
-    async def mkdir(self, path):
-        return await self.vfs.mkdir(path)
-
-    async def remove(self, path, *, directory=False):
-        return await self.vfs.remove(path, directory=directory)
-
-    async def rename(self, path, target):
-        """Move an entry within a single volume after checking both paths."""
-        return await self.vfs.rename(path, target)
-
-    async def archive(self) -> bytes:
-        """Immediately export the visible workspace as a ZIP, without waiting for queued scripts."""
-        return await self.vfs.snapshot()
 
     async def snapshot(self) -> bytes:
         """Capture a workspace ZIP after previously queued scripts have finished."""
@@ -766,7 +755,7 @@ class SandboxSession:
                 budget.fail("Oversized volume read")
             return base64.b64encode(data).decode()
         if op == "create":
-            return await self.upload(path, b"", exclusive=True)
+            return await self.vfs.upload(path, b"", exclusive=True)
         if op in ("truncate", "write"):
             v, p = self.vfs._resolve(path, "read")
             old = await directories.whole(path, v, p)
@@ -776,18 +765,18 @@ class SandboxSession:
             extra = base64.b64decode(frame.get("data", ""))
             if len(extra) > budget.chunk or offset + len(extra) > budget.fallback:
                 budget.fail("Volume write exceeds whole-file fallback limit")
-            return await self.upload(
+            return await self.vfs.upload(
                 path,
                 old[:offset].ljust(offset, b"\0")
                 + extra
                 + (old[offset + len(extra) :] if op == "write" else b""),
             )
         if op == "mkdir":
-            return await self.mkdir(path)
+            return await self.vfs.mkdir(path)
         if op in ("unlink", "rmdir"):
-            return await self.remove(path, directory=op == "rmdir")
+            return await self.vfs.remove(path, directory=op == "rmdir")
         if op == "rename":
-            return await self.rename(path, frame["to"])
+            return await self.vfs.rename(path, frame["to"])
         raise ValueError("Unknown operation")
 
     async def set_resource(self, target: str, source: Volume | None) -> None:
@@ -800,7 +789,7 @@ class SandboxSession:
                 target in self.mounts or source is None
             ):
                 raise ValueError("Cannot modify a static or unknown mount")
-            self.vfs._resource(target, source)
+            self.vfs._resource(target, source, self._plan_mounts)
             if source is None:
                 self._resources.remove(target)
             else:
@@ -856,56 +845,33 @@ class SandboxSession:
             else None
         )
         backend = self.owner.backend
-        binds = self._directory_binds()
+        mounts = self._plan_mounts(self.mounts)
         self._live = set()
-        read_only_live = backend.volume_mode in ("webdav", "projfs")
         directories = DirectoryCache(self.vfs, budget)
-        trees = {}
         original = {}
-        writable = []
-        for k, v in self.mounts.items():
-            name = k[1:]
-            if v.capabilities.writable and not self.scope.permissions.denies(k, True):
-                writable.append(name)
-            if name in binds:
-                trees[name] = {}
-                continue
-            if (
-                (
-                    backend.volume_mode == "fuse"
-                    or (
-                        read_only_live
-                        and name not in writable
-                        and v.capabilities.read
-                        and v.capabilities.listdir
-                    )
-                )
-                and k != "/workspace"
-                and not isinstance(v, DirectoryVolume)
-                and not self.scope.permissions.denies(k)
-            ):
-                if backend.name == "macos" and name in writable:
-                    raise NotImplementedError("Writable service volumes require sync")
-                if type(v) is HttpVolume:
-                    self._http[k] = v._view(budget)
-                self._live.add(k)
-                trees[name] = {}
-            else:
+        for name, mount in mounts.items():
+            target = "/" + name
+            if mount["mode"] == "sync":
                 original[name] = await self.vfs._tree(
-                    k, transfer if name == "workspace" else None
+                    target, transfer if name == "workspace" else None
                 )
-                trees[name] = dict(original[name][0])
+                mount["files"] = dict(original[name][0])
+            elif mount["mode"] != "bind":
+                self._live.add(target)
+                volume = self.mounts[target]
+                if type(volume) is HttpVolume:
+                    self._http[target] = volume._view(budget)
         if cwd is not None:
             self.vfs._resolve(cwd, "listdir")
             mount = _file(cwd)[0]
             if "/" + mount in self._live:
                 async with budget.io(budget.directory_bytes):
                     await directories.get(cwd)
-            elif mount not in binds:
-                await self.listdir(cwd)
+            elif mounts[mount]["mode"] != "bind":
+                await self.vfs.listdir(cwd)
         if entry is not None:
             root, rel = _file(entry)
-            if root in binds:
+            if mounts.get(root, {}).get("mode") == "bind":
                 self.vfs._resolve(entry, "read")
             elif "/" + root in self._live:
                 volume, name = self.vfs._resolve(entry, "read")
@@ -916,7 +882,7 @@ class SandboxSession:
                             await directories.whole(entry, volume, name)
                     elif (await volume.stat(name)).is_dir:
                         raise IsADirectoryError(entry)
-            elif trees[root].get(rel) is None:
+            elif mounts.get(root, {}).get("files", {}).get(rel) is None:
                 raise FileNotFoundError(entry)
         handle = await self._start()
 
@@ -924,7 +890,8 @@ class SandboxSession:
             if transfer and frame.get("op") == "phase":
                 seconds = {
                     "execute": timeout + 10,
-                    "collect": limits.transfer_seconds or 120,
+                    "collect": limits.transfer_seconds
+                    or _DEFAULT_LIMITS["transfer_seconds"],
                 }[frame["stage"]]
                 deadline.reschedule(asyncio.get_running_loop().time() + seconds)
                 return True
@@ -951,7 +918,7 @@ class SandboxSession:
 
         r = await handle.run(
             {
-                "protocol": 7,
+                "protocol": 8,
                 **({"workspaceCache": self._token} if transfer else {}),
                 "collectOnFailure": self.owner._commit != "success",
                 **({"entry": entry} if entry is not None else {}),
@@ -970,10 +937,7 @@ class SandboxSession:
                     for k, c in self.commands.items()
                     if c.file_input or c.file_output
                 },
-                "trees": trees,
-                **({"binds": binds} if binds else {}),
-                "live": [k[1:] for k in self._live],
-                "writable": writable,
+                "mounts": mounts,
                 "denyWrite": list(
                     self.scope.permissions.deny_write + self.scope.permissions.deny_read
                 ),
@@ -1008,7 +972,7 @@ class SandboxSession:
             and not r.get("outputLimited")
         ):
             updates = r.get("trees", {})
-            if transfer and "workspace" in writable:
+            if transfer and mounts["workspace"]["writable"]:
                 transfer.verify(original["workspace"][0], updates.get("workspace"))
             if self.owner._commit == "manual":
                 self._pending = (updates, original, transfer)
@@ -1023,7 +987,7 @@ class SandboxSession:
 
     def bind_runtime(
         self,
-        kind: Literal["bash", "python", "js", "ts"],
+        kind: RuntimeKind,
         *,
         timeout: float = 30,
         max_output_bytes: int = 65536,
@@ -1072,7 +1036,7 @@ class SandboxSession:
 
     async def run(
         self,
-        kind: Literal["bash", "python", "js", "ts"],
+        kind: RuntimeKind,
         code: str,
         *,
         timeout=30,
@@ -1172,7 +1136,9 @@ class SandboxSession:
             async with self._lock:
                 self._ensure()
                 self._states[key] = "running"
-                transfer = limits.transfer_seconds or 120
+                transfer = (
+                    limits.transfer_seconds or _DEFAULT_LIMITS["transfer_seconds"]
+                )
                 budget = transfer if self._token else timeout + transfer
                 async with asyncio.timeout(budget) as deadline:
                     volume_budget = Budget(limits)
@@ -1286,15 +1252,13 @@ async def _purge_cache(handle, token):
     async with asyncio.timeout(10):
         await handle.run(
             {
-                "protocol": 7,
+                "protocol": 8,
                 "kind": "bash",
                 "code": "",
                 "timeout": 5,
                 "maxOutput": 1,
-                "trees": {},
+                "mounts": {},
                 "commands": [],
-                "writable": [],
-                "live": [],
                 "denyWrite": [],
                 "workspaceCache": token,
                 "purgeCache": True,

@@ -67,8 +67,8 @@ async def test_identity_and_session_scope():
         assert scope.sandbox_id != other.sandbox_id
         assert scope.storage.workspace == other.scope.storage.workspace
         assert scope.storage.snapshots != other.scope.storage.snapshots
-        await a.write_file("/workspace/n", "42")
-        assert not await other.listdir("/workspace")
+        await a.vfs.write_file("/workspace/n", "42")
+        assert not await other.vfs.listdir("/workspace")
     async with box.spawn() as fresh:
         assert fresh.scope.session_id != "job"
         assert fresh.scope.storage.root == scope.storage.root
@@ -120,7 +120,7 @@ async def test_contract():
     async with config.create(profile="reports", identity="reports").spawn() as s:
         assert s.scope.identity.key == "reports"
         with pytest.raises(PermissionError):
-            await s.write_file("/workspace/managed", "x")
+            await s.vfs.write_file("/workspace/managed", "x")
 
 
 async def test_memory_and_storage(tmp_path):
@@ -131,23 +131,23 @@ async def test_memory_and_storage(tmp_path):
         box.spawn("c") as other,
     ):
         assert a.sandbox_id != other.sandbox_id
-        await a.mkdir("/workspace/output")
-        await a.write_file("/workspace/output/试.txt", "test")
-        assert not await other.listdir("/workspace")
+        await a.vfs.mkdir("/workspace/output")
+        await a.vfs.write_file("/workspace/output/试.txt", "test")
+        assert not await other.vfs.listdir("/workspace")
         assert await a.call("sum", [1, 2]) == 3
         assert (
-            zipfile.ZipFile(io.BytesIO(await a.archive())).read("output/试.txt")
+            zipfile.ZipFile(io.BytesIO(await a.vfs.snapshot())).read("output/试.txt")
             == b"test"
         )
         with pytest.raises(FileExistsError):
-            await a.write_file("/workspace/output/试.txt", "x", exclusive=True)
+            await a.vfs.write_file("/workspace/output/试.txt", "x", exclusive=True)
         with pytest.raises(ValueError):
-            await other.read_file("/workspace/../data")
+            await other.vfs.read_file("/workspace/../data")
     assert not box.list()
     with pytest.raises(RuntimeError):
-        await a.read_file("/workspace/output/试.txt")
+        await a.vfs.read_file("/workspace/output/试.txt")
     async with box.spawn("c", mounts={"/workspace": volume}) as c:
-        assert await c.read_file("/workspace/output/试.txt") == "test"
+        assert await c.vfs.read_file("/workspace/output/试.txt") == "test"
 
 
 async def test_custom_backend_events_and_cancel():
@@ -215,7 +215,7 @@ async def test_native():
             await s.python("print(open('workspace/msg').read())")
         ).stdout.strip() == "turn Ada"
         assert (await s.bash("echo lost > workspace/msg; exit 9")).exit_code == 9
-        assert await s.read_file("/workspace/msg") == "turn Ada"
+        assert await s.vfs.read_file("/workspace/msg") == "turn Ada"
         assert (await s.bash("sleep 3", timeout=0.4)).timed_out
         assert (await s.bash("echo after")).stdout == "after\n"
 
@@ -240,9 +240,9 @@ async def test_native_permissions_and_conflict(tmp_path):
         assert (await s.bash("cat " + str(secret))).exit_code != 0
         with pytest.raises(FileExistsError):
             await s.bash("change_version && echo fail > source/test")
-        assert await s.read_file("/source/test") == "v2"
+        assert await s.vfs.read_file("/source/test") == "v2"
         with pytest.raises(PermissionError):
-            await s.write_file("/source/new", "x")
+            await s.vfs.write_file("/source/new", "x")
         with pytest.raises(PermissionError):
             await s.bash("echo fail > source/new")
 
@@ -266,7 +266,7 @@ async def test_optional(mode):
     ).spawn() as s:
         r = await s.run_file("/source/read.sh", env={"SOURCE": "source/file"})
         assert r.exit_code == 0, r
-        assert await s.read_file("/workspace/x") == "123"
+        assert await s.vfs.read_file("/workspace/x") == "123"
 
 
 @pytest.mark.parametrize("cube", [True, False])
@@ -297,7 +297,7 @@ async def test_cloud_protocol(cube):
         async def send_stdin(self, data):
             frame = json.loads(data)
             assert frame["backend"] == "linux"
-            assert frame["protocol"] == 7
+            assert frame["protocol"] == 8
             assert frame["kind"] == ("js" if received else "bash")
             received.append(frame["env"])
 

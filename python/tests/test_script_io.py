@@ -10,9 +10,9 @@ pytestmark = pytest.mark.asyncio
 async def test_script_input_and_sibling_import():
     box = b.Sandbox.create()
     async with box.spawn() as s:
-        await s.mkdir("/workspace/out")
-        await s.write_file("/workspace/module.py", "value=17")
-        await s.write_file(
+        await s.vfs.mkdir("/workspace/out")
+        await s.vfs.write_file("/workspace/module.py", "value=17")
+        await s.vfs.write_file(
             "/workspace/test.py",
             "import json,sys,os,module;print(json.dumps([module.value,sys.argv[1:],json.load(sys.stdin),os.path.basename(os.getcwd())]))",
         )
@@ -108,7 +108,7 @@ async def test_command_file_bridge():
             "partial",
             "no data",
         )
-        assert len(await s.download("/workspace/tmp/list.tsv")) == 8 << 20
+        assert len(await s.vfs.download("/workspace/tmp/list.tsv")) == 8 << 20
     await box.close()
 
 
@@ -145,7 +145,7 @@ async def test_stream_budgets_and_chunked_file():
     async with box.spawn() as s:
         result = await s.bash("search small --output workspace/list")
         assert result.exit_code == 0 and len(result.stdout.encode()) == 84_292
-        assert len(await s.download("/workspace/list")) == 83_215
+        assert len(await s.vfs.download("/workspace/list")) == 83_215
         result = await s.bash(
             'search large --output workspace/list && test "$(wc -c < workspace/list)" -eq 8388608',
             timeout=90,
@@ -159,5 +159,5 @@ async def test_stream_budgets_and_chunked_file():
             failed = await s.bash(f"search {key} --output workspace/list")
             assert failed.exit_code == 1 and not failed.stdout
             assert failed.stderr == "Invalid command output\n"
-            assert await s.download("/workspace/list") == body.encode()
+            assert await s.vfs.download("/workspace/list") == body.encode()
     await box.close()

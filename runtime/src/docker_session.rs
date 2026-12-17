@@ -5,7 +5,7 @@ use anyhow::{ensure, Context, Result};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::BTreeMap,
     path::{Path, PathBuf},
     process::Stdio,
     sync::{
@@ -18,12 +18,8 @@ use std::{
 struct Settings {
     image: String,
     limits: Limits,
-    writable: BTreeSet<String>,
-    staged: BTreeMap<String, [u8; 32]>,
+    mounts: BTreeMap<String, (bool, [u8; 32])>,
     cache: Option<String>,
-    binds: BTreeMap<String, PathBuf>,
-    #[cfg(unix)]
-    identities: Vec<(u64, u64)>,
 }
 
 // Hash the protocol tree, not host files. On macOS VM shares a host-side
@@ -36,26 +32,30 @@ fn digest(tree: &impl serde::Serialize) -> Result<[u8; 32]> {
 
 impl Settings {
     fn new(frame: &Frame) -> Result<Self> {
+        let mut mounts = BTreeMap::new();
+        for (name, mount) in &frame.mounts {
+            let fingerprint = match mount {
+                crate::Mount::Sync { files, .. } => digest(files)?,
+                crate::Mount::Bind { source, .. } => {
+                    #[cfg(unix)]
+                    let identity = {
+                        use std::os::unix::fs::MetadataExt;
+                        let stat = source.metadata()?;
+                        (stat.dev(), stat.ino())
+                    };
+                    #[cfg(not(unix))]
+                    let identity = ();
+                    digest(&(source, identity))?
+                }
+                _ => anyhow::bail!("Unsupported Docker mount"),
+            };
+            mounts.insert(name.clone(), (mount.writable(), fingerprint));
+        }
         Ok(Self {
             image: frame.image.clone().context("Missing image")?,
             limits: frame.limits.clone(),
-            writable: frame.writable.clone(),
-            staged: frame
-                .trees
-                .iter()
-                .map(|(name, tree)| Ok((name.clone(), digest(tree)?)))
-                .collect::<Result<_>>()?,
+            mounts,
             cache: frame.workspace_cache.clone(),
-            binds: frame.binds.clone(),
-            #[cfg(unix)]
-            identities: frame
-                .binds
-                .values()
-                .map(|path| {
-                    use std::os::unix::fs::MetadataExt;
-                    path.metadata().map(|m| (m.dev(), m.ino()))
-                })
-                .collect::<std::io::Result<_>>()?,
         })
     }
 }
@@ -99,12 +99,20 @@ impl Session {
     }
 
     pub fn record(&mut self, result: &Value) -> Result<()> {
+        if self.id.is_none() {
+            self.view = None;
+            return Ok(());
+        }
         if let Some((settings, _)) = &mut self.view {
             for (name, tree) in result["trees"]
                 .as_object()
                 .context("Missing output trees")?
             {
-                settings.staged.insert(name.clone(), digest(tree)?);
+                settings
+                    .mounts
+                    .get_mut(name)
+                    .context("Unknown output mount")?
+                    .1 = digest(tree)?;
             }
         }
         Ok(())

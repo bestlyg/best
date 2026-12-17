@@ -37,7 +37,7 @@ class PlanVolume(Volume):
 
 mounts = {"/planning": PlanVolume()}
 async with box.spawn(mounts=mounts) as s:
-    print(await s.read_file("/planning/plan.txt"))
+    print(await s.vfs.read_file("/planning/plan.txt"))
 ```
 
 </Tab>
@@ -62,7 +62,7 @@ class PlanVolume extends Volume {
 const mounts = { "/planning": new PlanVolume() }
 const s = await box.spawn({ mounts })
 try {
-  console.log(await s.readFile("/planning/plan.txt"))
+  console.log(await s.vfs.readFile("/planning/plan.txt"))
 } finally { await s.close() }
 ```
 

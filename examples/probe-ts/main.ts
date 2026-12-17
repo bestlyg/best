@@ -32,7 +32,7 @@ try {
       env: { PROBE_INPUT: "input/value" },
     });
     assert.equal(first.exitCode, 0, first.stderr);
-    await s.writeFile(
+    await s.vfs.writeFile(
       "/workspace/probe.mts",
       "import {readFileSync} from 'node:fs'; const n: number = Number(readFileSync('workspace/x','utf8')); console.log(n*2)",
     );
@@ -53,7 +53,9 @@ try {
   });
   try {
     assert.equal(next.instanceId, undefined);
-    assert.ok(!(await next.listDir("/workspace")).some((e) => e.name === "x"));
+    assert.ok(
+      !(await next.vfs.listDir("/workspace")).some((e) => e.name === "x"),
+    );
     if (values.reuse) {
       // Check the guest view and the new callback scope on the same VM.
       const result = await next.bash("test ! -e workspace/x && job_label");

@@ -78,6 +78,29 @@ async def test_bind_rejects_filtered_or_forwarded_views(tmp_path):
 
 
 @pytest.mark.asyncio
+async def test_dynamic_mount_validation_preserves_previous_view(tmp_path):
+    for backend, options, reason in [
+        (b.MacOSSandboxBackend(), {}, "local Linux"),
+        (
+            b.DockerSandboxBackend(IMAGE),
+            {"mounts": {"/other": b.DirectoryVolume(tmp_path)}},
+            "Overlapping",
+        ),
+    ]:
+        box = b.Sandbox.create(backend=backend, **options)
+        async with box.spawn() as s:
+            await s.set_resource("/data", b.MemoryVolume({"x": "old"}))
+            with pytest.raises((PermissionError, ValueError), match=reason):
+                await s.set_resource("/data", b.DirectoryVolume(tmp_path, mode="bind"))
+            assert await s.vfs.read_file("/data/x") == "old"
+            assert s.instance_id is None
+            if sys.platform == "darwin" and backend.name == "macos":
+                assert (await s.bash("cat data/x")).stdout == "old"
+            await s.set_resource("/data", None)
+        await box.close()
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("platform", ["linux", "docker"])
 async def test_direct_mount_bypasses_staging(platform):
     if platform == "docker" and not os.getenv("BEST_TEST_DOCKER"):
@@ -102,12 +125,14 @@ async def test_direct_mount_bypasses_staging(platform):
         box = b.Sandbox.create(
             backend=backend,
             mounts={
-                "/project": b.DirectoryVolume(source, mode="bind"),
                 "/cache": b.DirectoryVolume(cache, mode="bind", capabilities=write),
             },
         )
         try:
             async with box.spawn() as s:
+                await s.set_resource("/project", b.DirectoryVolume(source, mode="bind"))
+                with pytest.raises(ValueError, match="Overlapping"):
+                    await s.set_resource("/alias", b.DirectoryVolume(source))
                 out = await s.run_file("/project/main.sh", cwd="/project")
                 assert out.exit_code == 7 and int(out.stdout) == 65 << 20, out
                 assert (cache / "file").read_text() == "cached\n"
@@ -145,7 +170,7 @@ async def test_docker_session(mode):
             )
             separate = await other.bash("test ! -e /tmp/marker && echo $HOSTNAME")
             assert separate.exit_code == 0 and separate.stdout != one.stdout
-            await a.write_file("/workspace/a", "new")
+            await a.vfs.write_file("/workspace/a", "new")
             assert (await a.bash("cat /workspace/a")).stdout == "new"
             assert (await a.bash("echo bad >/workspace/a; exit 7")).exit_code == 7
             assert (await a.bash("cat /workspace/a")).stdout == "new"

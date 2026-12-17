@@ -83,8 +83,9 @@ pub fn validate(frame: &Frame) -> Result<()> {
         );
     }
     crate::validate_env(&env)?;
-    for (name, tree) in &frame.trees {
+    for (name, mount) in &frame.mounts {
         tree::windows_component(name)?;
+        let Some(tree) = mount.files() else { continue };
         let mut seen = BTreeMap::new();
         for rel in tree.keys() {
             tree::relative(rel)?;
@@ -526,9 +527,8 @@ pub fn execute(
     if frame.backend == "winfsp" {
         winfsp::initialize(
             frame
-                .live
-                .iter()
-                .map(|k| (format!("/{k}"), frame.writable.contains(k)))
+                .live()
+                .map(|(k, m)| (format!("/{k}"), m.writable()))
                 .collect(),
         )?;
     }
@@ -540,17 +540,17 @@ pub fn execute(
     profile.grant(root, false, false)?;
     profile.grant(&view, false, false)?;
     profile.grant(&tmp, true, true)?;
-    for name in frame.trees.keys() {
-        if !frame.live.contains(name) {
+    for (name, mount) in &frame.mounts {
+        if let Some(files) = mount.files() {
             let path = view.join(name);
             fs::create_dir(&path)?;
-            profile.grant(&path, frame.writable.contains(name), true)?;
-            frame.stage(name, &path)?;
+            profile.grant(&path, mount.writable(), true)?;
+            frame.stage(name, &path, files)?;
         }
     }
     let mut mounts = Vec::new();
     let mut projections = Vec::new();
-    for (index, name) in frame.live.iter().enumerate() {
+    for (index, (name, mount)) in frame.live().enumerate() {
         if frame.backend == "projfs" {
             let path = view.join(name);
             fs::create_dir(&path)?;
@@ -559,7 +559,7 @@ pub fn execute(
             projections.push(projfs::Mount::start(&path, name, deadline, stop.clone())?);
             continue;
         }
-        let acl = profile.security(frame.writable.contains(name), false);
+        let acl = profile.security(mount.writable(), false);
         mounts.push(winfsp::Mount::start(
             &view.join(name),
             index,
@@ -592,7 +592,7 @@ mod tests {
     fn frame() -> Frame {
         serde_json::from_value(json!({
             "backend":"winfsp","protocol":crate::PROTOCOL,"kind":"bash","code":"","timeout":10,
-            "maxOutput":4096,"trees":{"workspace":{}},"live":[],"writable":["workspace"],
+            "maxOutput":4096,"mounts":{"workspace":{"mode":"sync","files":{},"writable":true}},
             "commands":[],"denyWrite":[],"env":{"LABEL":"isolated"}
         }))
         .unwrap()
@@ -615,10 +615,13 @@ mod tests {
             assert!(f.validate().is_err());
             f.env.remove(key);
         }
-        f.trees
-            .get_mut("workspace")
-            .unwrap()
-            .extend([("X/a".to_string(), None), ("x/b".to_string(), None)]);
+        f.mounts.insert(
+            "workspace".into(),
+            crate::Mount::Sync {
+                files: crate::Tree::from([("X/a".to_string(), None), ("x/b".to_string(), None)]),
+                writable: true,
+            },
+        );
         assert!(f.validate().is_err());
     }
 

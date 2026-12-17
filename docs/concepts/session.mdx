@@ -14,9 +14,9 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 ```python
 async with box.spawn(session_id="sales") as a, box.spawn(session_id="sales") as b:
-    await a.write_file("/workspace/n", "21")
+    await a.vfs.write_file("/workspace/n", "21")
     assert a.sandbox_id != b.sandbox_id
-    assert await b.listdir("/workspace") == []
+    assert await b.vfs.listdir("/workspace") == []
     print(a.inspect())
 ```
 
@@ -29,8 +29,8 @@ const a = await box.spawn({ sessionId: "sales" })
 try {
   const b = await box.spawn({ sessionId: "sales" })
   try {
-    await a.writeFile("/workspace/n", "21")
-    console.log(a.sandboxId !== b.sandboxId, await b.listDir("/workspace"))
+    await a.vfs.writeFile("/workspace/n", "21")
+    console.log(a.sandboxId !== b.sandboxId, await b.vfs.listDir("/workspace"))
     console.log(a.inspect())
   } finally { await b.close() }
 } finally { await a.close() }

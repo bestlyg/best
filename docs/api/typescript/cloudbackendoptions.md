@@ -11,7 +11,7 @@ E2B 与 Cube 共享的模板、凭据、卷模式和池配置。`maxInstances` �
 
 <!-- api:CloudBackendOptions -->
 
-类型 · `import type { CloudBackendOptions } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L570)
+类型 · `import type { CloudBackendOptions } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L575)
 
 ## 成员与类型
 

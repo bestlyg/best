@@ -27,10 +27,12 @@ def node(script, data):
 async def test_cross_language_snapshot_roundtrip():
     box = b.Sandbox.create()
     async with box.spawn() as first:
-        await first.mkdir("/workspace/src")
-        await first.mkdir("/workspace/empty")
-        await first.write_file("/workspace/src/运行.sh", "echo saved > workspace/value")
-        await first.upload("/workspace/data", b"\x00\xff")
+        await first.vfs.mkdir("/workspace/src")
+        await first.vfs.mkdir("/workspace/empty")
+        await first.vfs.write_file(
+            "/workspace/src/运行.sh", "echo saved > workspace/value"
+        )
+        await first.vfs.upload("/workspace/data", b"\x00\xff")
         data = await first.snapshot()
     saved = node(
         """
@@ -49,9 +51,9 @@ async def test_cross_language_snapshot_roundtrip():
     )
     async with box.spawn() as last:
         await last.restore(saved)
-        assert await last.read_file("/workspace/value") == "saved\n"
-        assert await last.download("/workspace/data") == b"\x00\xff"
-        assert await last.listdir("/workspace/empty") == []
+        assert await last.vfs.read_file("/workspace/value") == "saved\n"
+        assert await last.vfs.download("/workspace/data") == b"\x00\xff"
+        assert await last.vfs.listdir("/workspace/empty") == []
         assert last.instance_id is None
     await box.close()
 
@@ -151,7 +153,7 @@ async def test_cross_language_incremental_history(tmp_path):
     history = b.WorkspaceHistory(store)
     box = b.Sandbox.create()
     async with box.spawn() as s:
-        await s.upload("/workspace/中文", bytes(2 << 20))
+        await s.vfs.upload("/workspace/中文", bytes(2 << 20))
         version = await history.capture(s)
         child = node(
             """
@@ -163,12 +165,12 @@ async def test_cross_language_incremental_history(tmp_path):
             try {
                 await h.restore(s,version);
                 if (await h.capture(s) !== version) throw Error("Incompatible manifests");
-                await s.writeFile("/workspace/new","v2");
+                await s.vfs.writeFile("/workspace/new","v2");
                 process.stdout.write(await h.capture(s));
             } finally { await s.close(); await b.close(); }
             """,
             json.dumps([str(tmp_path), version]).encode(),
         ).decode()
         await history.restore(s, child, path="new")
-        assert await s.read_file("/workspace/new") == "v2"
+        assert await s.vfs.read_file("/workspace/new") == "v2"
     await box.close()

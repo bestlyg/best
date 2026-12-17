@@ -38,7 +38,7 @@ from best_sandbox import Sandbox, SandboxPermissions
 async def main():
     p = SandboxPermissions(deny_write=${locked ? '("/workspace",)' : "()"})
     async with Sandbox.create().spawn(permissions=p) as s:
-        await s.write_file("/workspace/stock.csv", ${JSON.stringify(seed)})
+        await s.vfs.write_file("/workspace/stock.csv", ${JSON.stringify(seed)})
         r = await s.python("""
 import csv
 rows = csv.DictReader(open('workspace/stock.csv'))
@@ -52,7 +52,7 @@ const s = await Sandbox.create().spawn({
   permissions: { denyWrite: ${locked ? '["/workspace"]' : "[]"} }
 })
 try {
-  await s.writeFile("/workspace/stock.csv", ${JSON.stringify(seed)})
+  await s.vfs.writeFile("/workspace/stock.csv", ${JSON.stringify(seed)})
   const result = await s.bash(
     "awk -F, 'NR>1 {n+=$2} END {print n}' workspace/stock.csv"
   )

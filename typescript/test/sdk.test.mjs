@@ -65,8 +65,8 @@ test("isolation keys and session scope are stable across fresh handles", async (
     assert.notEqual(scope.storage.snapshots, other.scope.storage.snapshots);
     assert.notEqual(fresh.scope.sessionId, "job");
     assert.equal(fresh.scope.storage.root, scope.storage.root);
-    await a.writeFile("/workspace/n", "42");
-    assert.deepEqual(await other.listDir("/workspace"), []);
+    await a.vfs.writeFile("/workspace/n", "42");
+    assert.deepEqual(await other.vfs.listDir("/workspace"), []);
   } finally {
     await Promise.all([a.close(), other.close(), fresh.close()]);
     await box.close();
@@ -156,7 +156,7 @@ test("TOML inheritance and administrator caps", async () => {
     await cfg.create({ profile: "reports", identity: "reports" })
   ).spawn();
   assert.equal(s.scope.identity.key, "reports");
-  await assert.rejects(s.writeFile("/workspace/locked", "x"));
+  await assert.rejects(s.vfs.writeFile("/workspace/locked", "x"));
   await s.close();
 });
 test("directory ownership, version conflicts and snapshots", async (t) => {
@@ -168,22 +168,22 @@ test("directory ownership, version conflicts and snapshots", async (t) => {
   const opts = { mounts: { "/workspace": vol } };
   const a = await box.spawn(opts),
     other = await box.spawn();
-  await a.mkdir("/workspace/out");
-  await a.writeFile("/workspace/out/试", "hello");
+  await a.vfs.mkdir("/workspace/out");
+  await a.vfs.writeFile("/workspace/out/试", "hello");
   assert.equal(await a.call("add", 2), 3);
-  assert.deepEqual(await other.listDir("/workspace"), []);
+  assert.deepEqual(await other.vfs.listDir("/workspace"), []);
   assert.equal(
-    Buffer.from(unzipSync(await a.archive())["out/试"]).toString(),
+    Buffer.from(unzipSync(await a.vfs.snapshot())["out/试"]).toString(),
     "hello",
   );
   await assert.rejects(
-    a.writeFile("/workspace/out/试", "changed", { exclusive: true }),
+    a.vfs.writeFile("/workspace/out/试", "changed", { exclusive: true }),
   );
-  await assert.rejects(other.readFile("/workspace/../test"));
+  await assert.rejects(other.vfs.readFile("/workspace/../test"));
   await Promise.all([a.close(), other.close()]);
   assert.equal(box.list().length, 0);
   const s = await box.spawn(opts);
-  assert.equal(await s.readFile("/workspace/out/试"), "hello");
+  assert.equal(await s.vfs.readFile("/workspace/out/试"), "hello");
   await s.close();
 });
 test("custom backend, instrumentation and cancellation", async () => {
@@ -257,7 +257,7 @@ test("native workspace, commands, cancellation and denied host files", async (t)
   );
   assert.ok((await s.bash("cat " + join(dir, "private"))).exitCode);
   assert.equal((await s.bash("echo lost > workspace/msg; exit 9")).exitCode, 9);
-  assert.equal(await s.readFile("/workspace/msg"), "turn Ada");
+  assert.equal(await s.vfs.readFile("/workspace/msg"), "turn Ada");
   assert.equal((await s.bash("sleep 3", { timeout: 0.4 })).timedOut, true);
   assert.equal((await s.bash("echo after")).stdout, "after\n");
 });
@@ -286,8 +286,8 @@ test("conditional write conflict and unsupported operations", async (t) => {
     s.bash("change_version && echo fail > source/test"),
     /Version conflict/,
   );
-  assert.equal(await s.readFile("/source/test"), "v2");
-  await assert.rejects(s.writeFile("/source/new", "x"));
+  assert.equal(await s.vfs.readFile("/source/test"), "v2");
+  await assert.rejects(s.vfs.writeFile("/source/new", "x"));
   await assert.rejects(s.bash("echo fail > source/new"));
 });
 for (const mode of ["docker", "fuse"])
@@ -318,7 +318,7 @@ for (const mode of ["docker", "fuse"])
         env: { SOURCE: "source/file" },
       });
       assert.equal(r.exitCode, 0, r.stderr);
-      assert.equal(await s.readFile("/workspace/x"), "123");
+      assert.equal(await s.vfs.readFile("/workspace/x"), "123");
     },
   );
 for (const cube of [true, false])
@@ -354,7 +354,7 @@ for (const cube of [true, false])
                     assert.equal(frame.backend, "linux");
                     assert.deepEqual(
                       [frame.protocol, frame.kind],
-                      [7, received.length ? "js" : "bash"],
+                      [8, received.length ? "js" : "bash"],
                     );
                     received.push(frame.env);
                   },

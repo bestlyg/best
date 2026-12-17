@@ -7,7 +7,7 @@ pageClass: api-reference api-detail
 
 [Python API](../python) · [根包模块](../python#根包模块)
 
-定义 `BashRuntime`、`PythonRuntime` 和 `NodeRuntime` 三种内置入口。
+定义两个 SDK 共用的四个脚本语言标识，详见 [RuntimeKind](./runtimekind)。
 
 <!-- api:runtimes -->
 
@@ -17,8 +17,6 @@ pageClass: api-reference api-detail
 
 ## 模块成员
 
-- [BashRuntime](./bashruntime)
-- [PythonRuntime](./pythonruntime)
-- [NodeRuntime](./noderuntime)
+- [RuntimeKind](./runtimekind)
 
 <!-- /api -->

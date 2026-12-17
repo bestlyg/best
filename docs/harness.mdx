@@ -68,7 +68,7 @@ async function bash({ command }: { command: string }) {
 |---|---|---|
 | `bash(command)` | 绑定 `bash`，把 `command` 交给执行函数 | 按原工具约定返回文本、错误或结构化结果 |
 | `python(code)` | 绑定已启用的 `python`，把 `code` 交给执行函数 | 检查退出码、超时和输出 |
-| `read_file(path)` | 调用 `session.read_file(path)` 或 `session.readFile(path)` | 从同一个[文件视图](./volumes/vfs)读取内容 |
+| `read_file(path)` | 调用 `session.vfs.read_file(path)` 或 `session.vfs.readFile(path)` | 从同一个[文件视图](./volumes/vfs)读取内容 |
 | `lookup(id)` | 沿用原业务处理函数 | 由应用保持原有的授权和输出规则 |
 
 表中是可选的接线方式。应用只有 `bash` 时，启用 Python 或 TypeScript 也不会多出工具。反过来，禁用某个运行时不会删除应用里的工具。绑定未启用的语言会立即失败，宿主应在创建 Agent 前处理配置错误。

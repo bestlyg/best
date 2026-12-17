@@ -116,7 +116,7 @@ async def test_plugin_terminal_states_and_start_hook_time():
         with pytest.raises(asyncio.CancelledError):
             await pending
     async with box.spawn() as other:
-        await other.listdir("/")
+        await other.vfs.listdir("/")
     await box.close()
     ends = [e for e in events if e.op == "execution.end"]
     assert [(e.call_id, e.status) for e in ends] == [

@@ -7,6 +7,7 @@ from pathlib import Path
 from types import MappingProxyType
 
 from ._environment import guest_env
+from ._limit_values import _MAX_LIMITS
 from .runtimes import _runtime_names
 from .volumes import DirectoryVolume, VolumeCapabilities, validate_volume_path
 
@@ -102,36 +103,11 @@ class SandboxPermissions:
         )
 
 
-_MAX_LIMITS = {
-    "cpu_seconds": 3600,
-    "memory_bytes": 1099511627776,
-    "processes": 65535,
-    "file_bytes": 1099511627776,
-    "scratch_bytes": 1099511627776,
-    "workspace_bytes": 268435456,
-    "files": 4096,
-    "timeout": 3600,
-    "output_bytes": 33554432,
-    "stderr_bytes": 33554432,
-    "process_cache_bytes": 1073741824,
-    "execution_cache_bytes": 1073741824,
-    "runner_cache_bytes": 268435456,
-    "cache_ttl_ms": 60000,
-    "io_concurrency": 128,
-    "io_inflight_bytes": 1073741824,
-    "io_chunk_bytes": 1048576,
-    "volume_fallback_bytes": 67108864,
-    "directory_page_entries": 4096,
-    "volume_operations": 10000000,
-    "volume_entries": 1000000,
-    "transfer_seconds": 3600,
-}
-
-
 @dataclass(frozen=True)
 class ResourceLimits:
     """Host-enforced ceilings. Unsupported operating system limits fail closed."""
 
+    # Generated from sandbox.schema.json by pnpm run docs:toml.
     cpu_seconds: int | None = None
     memory_bytes: int | None = None
     processes: int | None = None
@@ -216,9 +192,7 @@ class SandboxConfig:
                 "workspace_commit",
             ],
         )
-        self._runtimes = _runtime_names(
-            data.get("runtimes", ("bash", "python")), names_only=True
-        )
+        self._runtimes = _runtime_names(data.get("runtimes", ("bash", "python")))
         self._env = _environment(data.get("env"))
         _keys(data.get("limits", {}), _MAX_LIMITS)
         self._limits = ResourceLimits(**data["limits"]) if "limits" in data else None

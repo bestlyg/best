@@ -131,7 +131,7 @@ fn macos(
         );
     }
     profile += &format!("(allow file-write* (subpath {}))\n", q(&tmp));
-    for name in &frame.writable {
+    for (name, _) in frame.mounts.iter().filter(|(_, m)| m.writable()) {
         profile += &format!("(allow file-write* (subpath {}))\n", q(&view.join(name)));
     }
     for path in &frame.deny_write {
@@ -205,16 +205,15 @@ fn linux(frame: &Frame, root: &Path, node: Option<&Path>) -> Result<Command> {
             cmd.args(["--ro-bind", p, p]);
         }
     }
-    for name in frame.trees.keys() {
-        cmd.arg(if frame.writable.contains(name) {
+    for (name, mount) in &frame.mounts {
+        cmd.arg(if mount.writable() {
             "--bind"
         } else {
             "--ro-bind"
         })
         .arg(
-            frame
-                .binds
-                .get(name)
+            mount
+                .source()
                 .cloned()
                 .unwrap_or_else(|| root.join("view").join(name)),
         )
@@ -281,7 +280,7 @@ pub(crate) fn docker(frame: &Frame, root: &Path, name: &str, session: bool) -> R
     #[cfg(unix)]
     let user = {
         let (uid, gid) = unsafe { (libc::geteuid(), libc::getegid()) };
-        if !frame.binds.is_empty() && uid != 0 && gid != 0 {
+        if frame.binds().next().is_some() && uid != 0 && gid != 0 {
             format!("{uid}:{gid}")
         } else {
             user
@@ -318,12 +317,12 @@ pub(crate) fn docker(frame: &Frame, root: &Path, name: &str, session: bool) -> R
             cmd.arg("--ulimit").arg(format!("{name}={n}:{n}"));
         }
     }
-    for key in frame.trees.keys() {
-        let direct = frame.binds.get(key);
+    for (key, mount) in &frame.mounts {
+        let direct = mount.source();
         let p = direct
             .cloned()
             .unwrap_or_else(|| root.join("view").join(key));
-        let write = frame.writable.contains(key);
+        let write = mount.writable();
         #[cfg(unix)]
         if write && direct.is_none() {
             writable(&p)?;

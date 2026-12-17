@@ -2,11 +2,11 @@
 
 import asyncio
 
-from best_sandbox import BashRuntime, NodeRuntime, PythonRuntime, Sandbox
+from best_sandbox import Sandbox
 
 
 async def main():
-    box = Sandbox.create(runtimes=[BashRuntime(), PythonRuntime(), NodeRuntime("js")])
+    box = Sandbox.create(runtimes=["bash", "python", "js"])
     try:
         async with box.spawn() as s:
             first = await s.bash("echo 15 > workspace/value")

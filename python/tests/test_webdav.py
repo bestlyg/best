@@ -113,13 +113,13 @@ print(os.getcwd())
             assert not Path(result.stdout.strip()).exists()
             assert [p for method, p, _ in requests if method == "GET"] == ["/a"]
             assert all(p != "/c" and auth == "Bearer demo" for _, p, auth in requests)
-            assert await s.read_file("/output/ok") == "yes"
-            assert await s.read_file("/workspace/x") == "42"
+            assert await s.vfs.read_file("/output/ok") == "yes"
+            assert await s.vfs.read_file("/workspace/x") == "42"
             failed = await s.python(
                 "open('output/ok','w').write('no')\nraise SystemExit(7)"
             )
             assert failed.exit_code == 7
-            assert await s.read_file("/output/ok") == "yes"
+            assert await s.vfs.read_file("/output/ok") == "yes"
     finally:
         await box.close()
         server.shutdown()

@@ -50,7 +50,7 @@ async def main():
             )
             assert result.details["call_id"] == "two"
             assert result.content[0].text.strip() == "42"
-            assert await session.read_file("/workspace/value") == "21\n"
+            assert await session.vfs.read_file("/workspace/value") == "21\n"
             print("Pi Agent", result.content[0].text.strip())
     finally:
         await box.close()

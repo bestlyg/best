@@ -34,7 +34,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 **本地目录和工作区单独选择。** [目录卷](./directory)默认使用同步副本。Docker 和本地 Linux 还可以用 [bind](./bind) 直接挂宿主目录，开放写权限后立即生效。`/workspace` 走独立的[工作区传输策略](../concepts/workspace#传输与提交)，默认同步，也可以在支持的后端启用增量传输。这两者都不会因为后端选了 `fuse` 就变成实时挂载。
 
-以上针对脚本进程。宿主直接调用 `session.write_file()` 或 `session.writeFile()` 时，SDK 通过[虚拟文件系统](./vfs)访问卷，不用等下一次脚本执行。卷能力和会话权限仍然生效。
+以上针对脚本进程。宿主直接调用 `session.vfs.write_file()` 或 `session.vfs.writeFile()` 时，SDK 通过[虚拟文件系统](./vfs)访问卷，不用等下一次脚本执行。卷能力和会话权限仍然生效。
 
 ## 文件卷允许哪些修改 {#volumes}
 
@@ -83,11 +83,11 @@ async def main():
         async with box.spawn() as s:
             saved = await s.bash("cat assets/amount.txt > reports/total.txt")
             assert saved.exit_code == 0, saved.stderr
-            assert await s.read_file("/reports/total.txt") == "42"
+            assert await s.vfs.read_file("/reports/total.txt") == "42"
 
             failed = await s.bash("echo 99 > reports/total.txt && exit 7")
             assert failed.exit_code == 7
-            print(await s.read_file("/reports/total.txt"))
+            print(await s.vfs.read_file("/reports/total.txt"))
     finally:
         await box.close()
 
@@ -119,11 +119,11 @@ try {
   try {
     const saved = await s.bash("cat assets/amount.txt > reports/total.txt")
     assert.equal(saved.exitCode, 0, saved.stderr)
-    assert.equal(await s.readFile("/reports/total.txt"), "42")
+    assert.equal(await s.vfs.readFile("/reports/total.txt"), "42")
 
     const failed = await s.bash("echo 99 > reports/total.txt && exit 7")
     assert.equal(failed.exitCode, 7)
-    console.log(await s.readFile("/reports/total.txt"))
+    console.log(await s.vfs.readFile("/reports/total.txt"))
   } finally {
     await s.close()
   }

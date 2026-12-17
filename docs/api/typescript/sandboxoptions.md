@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:SandboxOptions -->
 
-类型 · `import type { SandboxOptions } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L80)
+类型 · `import type { SandboxOptions } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L78)
 
 ## 成员与类型
 
@@ -24,7 +24,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandboxoptions-services" data-path="services" href="#sandboxoptions-services"><code>services</code></a><br><code class="api-type">T &amp; <a href="./sandboxservices">SandboxServices</a></code><br><small>字段 · 可选 · 来自 [SharedSandboxOptions](./sharedsandboxoptions)</small> | 按名注册宿主函数，仅能由会话的 call 调用。默认空。 |
 | <a class="api-member" id="sandboxoptions-permissions" data-path="permissions" href="#sandboxoptions-permissions"><code>permissions</code></a><br><code class="api-type"><a href="./sandboxpolicy">SandboxPolicy</a></code><br><small>字段 · 可选 · 来自 [SharedSandboxOptions](./sharedsandboxoptions)</small> | 文件与网络限制，默认禁止联网。会话层的限制只能进一步收紧权限。 |
 | <a class="api-member" id="sandboxoptions-t" data-path="T" href="#sandboxoptions-t"><code>T</code></a><br><code class="api-type"><a href="./sandboxservices">SandboxServices</a></code><br><small>泛型约束 · 默认 `SandboxServices`</small> | 服务注册表的类型。键是可调用名称，值决定输入与返回类型。 |
-| <a class="api-member" id="sandboxoptions-runtimes" data-path="runtimes" href="#sandboxoptions-runtimes"><code>runtimes</code></a><br><code class="api-type">readonly (<a href="./runtimekind">RuntimeKind</a> &#124; <a href="./bashruntime">BashRuntime</a> &#124; <a href="./pythonruntime">PythonRuntime</a> &#124; <a href="./noderuntime">NodeRuntime</a>)&#91;&#93;</code><br><small>字段 · 可选</small> | 按注册顺序列出脚本入口。Python 包默认 bash、python，Node 包默认 bash、ts。显式列表替换默认值，不能为空或重复。 |
+| <a class="api-member" id="sandboxoptions-runtimes" data-path="runtimes" href="#sandboxoptions-runtimes"><code>runtimes</code></a><br><code class="api-type">readonly <a href="./runtimekind">RuntimeKind</a>&#91;&#93;</code><br><small>字段 · 可选</small> | 按注册顺序列出脚本入口。Python 包默认 bash、python，Node 包默认 bash、ts。显式列表替换默认值，不能为空或重复。 |
 | <a class="api-member" id="sandboxoptions-limits" data-path="limits" href="#sandboxoptions-limits"><code>limits</code></a><br><code class="api-type"><a href="./resourcelimits">ResourceLimits</a></code><br><small>字段 · 可选</small> | 宿主指定的资源上限，调用参数只能收紧。 |
 | <a class="api-member" id="sandboxoptions-workspacemode" data-path="workspaceMode" href="#sandboxoptions-workspacemode"><code>workspaceMode</code></a><br><code class="api-type">"sync" &#124; "incremental"</code><br><small>字段 · 可选</small> | 私有工作区的传输方式。默认 sync 内联，incremental 用摘要和分块传输。 |
 | <a class="api-member" id="sandboxoptions-workspacecommit" data-path="workspaceCommit" href="#sandboxoptions-workspacecommit"><code>workspaceCommit</code></a><br><code class="api-type">"success" &#124; "completed" &#124; "manual"</code><br><small>字段 · 可选</small> | 暂存卷提交策略。默认 success，completed 接受完整的非零退出结果，manual 由宿主决定。 |
@@ -39,9 +39,7 @@ pageClass: api-reference api-detail
 export type SandboxOptions<T extends SandboxServices = SandboxServices> =
   SharedSandboxOptions<T> & {
     /** Ordered SDK entry points. Defaults to Bash and TypeScript. */
-    runtimes?: readonly (
-      RuntimeKind | BashRuntime | PythonRuntime | NodeRuntime
-    )[];
+    runtimes?: readonly RuntimeKind[];
     limits?: ResourceLimits;
     workspaceMode?: "sync" | "incremental";
     workspaceCommit?: "success" | "completed" | "manual";

@@ -131,7 +131,7 @@ test("final statuses and elapsedMs include time in start hooks", async () => {
     await s.close();
   }
   const other = await box.spawn();
-  await other.listDir("/");
+  await other.vfs.listDir("/");
   await other.close();
   await box.close();
   const ends = events.filter((e) => e.op === "execution.end");

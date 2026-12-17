@@ -11,7 +11,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 | 保存方式 | 优势与适用场景 | 代价与限制 |
 |---|---|---|
 | [会话快照](#在新会话中恢复项目) | `s.snapshot()` 排在已提交的脚本之后，`s.restore(data)` 也与脚本串行。适合在一轮执行结束时导出便携 ZIP | 要等队列，且每个 ZIP 都包含完整可见工作区。队列无法阻止其他会话直接写卷 |
-| [即时归档](#保存一个小型归档) | `s.archive()` 立即读取已写回的文件，适合宿主已经确认写入完成的下载请求 | 不等运行中或排队的脚本，可能读到上一次结果。与会话快照共用 ZIP 的容量限制 |
+| [即时归档](#保存一个小型归档) | `s.vfs.snapshot()` 立即读取已写回的文件，适合宿主已经确认写入完成的下载请求 | 不等运行中或排队的脚本，可能读到上一次结果。与会话快照共用 ZIP 的容量限制 |
 | [独立 VFS](../volumes/vfs) | `fs.snapshot()` 和 `fs.restore(data)` 无需打开会话即可处理同格式的 ZIP，适合预先准备项目 | 必须挂载 `/workspace`，并由宿主协调写入顺序。恢复默认需要空工作区 |
 | [版本历史](#按内容保存多个版本) | `WorkspaceHistory` 按内容复用相同的数据块，能比较版本、单独读取或恢复一个文件 | 每次保存仍需遍历可见文件。宿主需要独立存储卷并维护清单、授权和清理策略 |
 
@@ -29,7 +29,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 ```python
 async with box.spawn() as first:
-    await first.write_file("/workspace/main.py", "print(6 * 7)")
+    await first.vfs.write_file("/workspace/main.py", "print(6 * 7)")
     data = await first.snapshot()
 
 async with box.spawn() as second:
@@ -48,7 +48,7 @@ async with box.spawn() as second:
 const first = await box.spawn()
 let data: Uint8Array
 try {
-  await first.writeFile("/workspace/main.mts", "const x: number = 6; console.log(x * 7)")
+  await first.vfs.writeFile("/workspace/main.mts", "const x: number = 6; console.log(x * 7)")
   data = await first.snapshot()
 } finally { await first.close() }
 
@@ -80,8 +80,8 @@ from io import BytesIO
 from pathlib import Path
 from zipfile import ZipFile
 
-await s.write_file("/workspace/answer.txt", "42")
-data = await s.archive()
+await s.vfs.write_file("/workspace/answer.txt", "42")
+data = await s.vfs.snapshot()
 with ZipFile(BytesIO(data)) as archive:
     assert archive.read("answer.txt") == b"42"
 Path("report.zip").write_bytes(data)
@@ -93,8 +93,8 @@ Path("report.zip").write_bytes(data)
 
 ```ts
 import { writeFile } from "node:fs/promises"
-await s.writeFile("/workspace/answer.txt", "42")
-const data = await s.archive()
+await s.vfs.writeFile("/workspace/answer.txt", "42")
+const data = await s.vfs.snapshot()
 await writeFile("report.zip", data)
 ```
 
@@ -156,9 +156,9 @@ from best_sandbox import MemoryVolume, VolumeCapabilities, WorkspaceHistory
 
 store = MemoryVolume(capabilities=VolumeCapabilities.read_write())
 history = WorkspaceHistory(store)
-await s.write_file("/workspace/notes", "v1")
+await s.vfs.write_file("/workspace/notes", "v1")
 first = await history.capture(s)
-await s.write_file("/workspace/notes", "v2")
+await s.vfs.write_file("/workspace/notes", "v2")
 second = await history.capture(s)
 print(await history.diff(first, second))
 async for block in history.read(first, "notes"):
@@ -175,9 +175,9 @@ import { MemoryVolume, VolumeCapabilities, WorkspaceHistory } from "best-sandbox
 
 const store = new MemoryVolume({}, { capabilities: VolumeCapabilities.readWrite() })
 const history = new WorkspaceHistory(store)
-await s.writeFile("/workspace/notes", "v1")
+await s.vfs.writeFile("/workspace/notes", "v1")
 const first = await history.capture(s)
-await s.writeFile("/workspace/notes", "v2")
+await s.vfs.writeFile("/workspace/notes", "v2")
 const second = await history.capture(s)
 console.log(await history.diff(first, second))
 for await (const block of history.read(first, "notes")) console.log(block.length)

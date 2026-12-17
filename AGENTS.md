@@ -32,8 +32,8 @@ Rust 从 [runtime/src/main.rs](runtime/src/main.rs) 解析[逐行 JSON 协议](d
 
 - `SandboxIdentity` 只表达隔离键和版本。宿主负责业务身份、资源授权、历史文件筛选和执行位置路由。凭据留在宿主，显式传入 `env` 的值对脚本可见。
 - 通用能力同步核对 Python、TypeScript 和共享用例。Python 与 TOML 用 `snake_case`，TypeScript 用 `camelCase`，协议字段按协议定义。公开类型名带上所属概念，如 `VolumeOptions`、`VolumeCapability`。改名直接移除旧导出、旧配置解析和旧用法。
-- Python 默认启用 `bash`、`python`，TypeScript 默认启用 `bash`、`ts`。按需显式开启 `js`。Agent 保留原工具名和审批流程，在处理函数内调用会话。SDK 不自动注册工具。
-- 挂载用路径到 Volume 的映射。目录卷默认同步，本机 Linux 和 Docker 可选 [bind](docs/volumes/bind.mdx)，仅允许整卷授权。直挂路径不能发给云端或实例管理器。同步卷默认在成功退出后按文件回写，实时可写卷可能在执行中生效。超时或取消不能保证回滚。
+- Python 默认启用 `bash`、`python`，TypeScript 默认启用 `bash`、`ts`。运行时只用 `RuntimeKind` 字符串，按需显式开启 `js`。宿主读写统一走 `session.vfs`。会话的 `snapshot` 与脚本串行，`vfs.snapshot` 立即读取当前文件。Agent 保留原工具名和审批流程，在处理函数内调用会话。SDK 不自动注册工具。
+- 挂载用路径到 Volume 的映射。创建会话和更换动态资源时校验整张表，失败保留原卷。Runner 请求按卷发送 `mounts` 记录，响应的 `trees` 只包含同步卷更新。目录卷默认同步，本机 Linux 和 Docker 可选 [bind](docs/volumes/bind.mdx)，仅允许整卷授权。直挂路径不能发给云端或实例管理器。同步卷默认在成功退出后按文件回写，实时可写卷可能在执行中生效。超时或取消不能保证回滚。
 - Command 先用 argparse 或 `node:util.parseArgs` 解析参数，再用 Pydantic 或 Zod 校验输入、输出。处理器接收结构化对象。日志和观测走插件。
 - 增量工作区分开计算准备、执行、回收时限。传输中断或缺失完整终态时不发布暂存差异，不自动重放命令。改变实例复用时检查隔离键、版本、取消、撤销和回收。
 
@@ -58,7 +58,7 @@ pnpm run build
 - 改命令可先跑 `uv run --locked pytest -q python/tests/test_command.py` 和 `node --test typescript/test/command.test.mjs`。其他功能按 [Python 测试](python/tests/) 和 [Node 测试](typescript/test/) 中的对应文件定位。
 - 两端回归用 `uv run --locked pytest -q python/tests`、`pnpm run test`，跨语言用 `uv run --locked pytest -q integration`。每个示例都是独立项目，`pnpm run examples` 验证启动和类型检查。
 - Rust 用 `cargo test --locked --manifest-path runtime/Cargo.toml`。格式、Clippy、平台依赖和 Windows 专项测试见 [SDK CI](.github/workflows/test.yml)。区分跳过、模拟服务和实机验证，云端实例需单独核对回收。
-- 改公开 API 时同步两端索引、每个导出的独立页面和 `scripts/api_notes.mjs`，需要展开成员时更新 `scripts/api_members.mjs`，再跑 `pnpm run docs:api`。改 TOML 时核对 [两份 Schema](docs/public/) 和 `scripts/toml_reference.py`，再跑 `pnpm run docs:toml`。生成区外维护说明和示例。
+- 改公开 API 时同步两端索引、每个导出的独立页面和 `scripts/api_notes.mjs`，需要展开成员时更新 `scripts/api_members.mjs`，再跑 `pnpm run docs:api`。改 TOML 时核对 [两份 Schema](docs/public/) 和 `scripts/toml_reference.py`，再跑 `pnpm run docs:toml`。资源限制以 `sandbox.schema.json` 为准，这条命令同时生成两端 SDK 的字段、上限和默认值。随后更新 API 并核对 Rust 的独立校验。生成区外维护说明和示例。
 
 ## 同步文档
 

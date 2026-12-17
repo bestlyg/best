@@ -1,3 +1,4 @@
+import { limitDefaults } from "./limits.mjs";
 import { prepareCloud, prepareGuest } from "./guest.mjs";
 import { checkOptions, localPlatform } from "./options.mjs";
 import { spawn, execFile } from "node:child_process";
@@ -91,7 +92,6 @@ function runnerPipe(argv: string[], persistent = false, stopOnEof = false) {
       backend: string;
       image?: string;
       python?: string;
-      webdav?: boolean;
     },
     dispatch: RunnerDispatch,
     signal: AbortSignal,
@@ -132,7 +132,6 @@ async function invoke(
     backend: string;
     image?: string;
     python?: string;
-    webdav?: boolean;
   },
   dispatch: RunnerDispatch,
   signal: AbortSignal,
@@ -145,6 +144,11 @@ export type LocalBackendOptions = {
   python?: string;
   runtimePaths?: readonly string[];
 };
+function localPipe(cfg: RunnerFrame) {
+  const bind = Object.values(cfg.mounts).some((m) => m.mode === "bind");
+  return runnerPipe([runner(), ...(bind ? ["--local-bind"] : [])]);
+}
+
 abstract class BaseLocalBackend implements SandboxBackend {
   abstract readonly name: string;
   readonly volumeMode: "sync" | "fuse" | "webdav";
@@ -158,30 +162,16 @@ abstract class BaseLocalBackend implements SandboxBackend {
   }
   async open(scope: SessionScope): Promise<BackendExecution> {
     if (
-      this.name !== "docker" &&
       this.name !== (process.platform === "darwin" ? "macos" : process.platform)
     )
       throw Error("Wrong host platform");
-    const session =
-      this instanceof DockerSandboxBackend && this.lifecycle === "session"
-        ? runnerPipe([runner(), "--docker-session"], true)
-        : undefined;
     return {
       instanceId: scope.sandboxId,
       run: (cfg, dispatch, signal) =>
-        (
-          session ??
-          runnerPipe([runner(), ...(cfg.binds ? ["--local-bind"] : [])])
-        ).run(
+        localPipe(cfg).run(
           {
             ...cfg,
             backend: this.name,
-            ...(this.volumeMode === "webdav" && cfg.live.length
-              ? { webdav: true }
-              : {}),
-            ...(this instanceof DockerSandboxBackend
-              ? { image: this.image }
-              : {}),
             ...(this instanceof MacOSSandboxBackend
               ? { python: this.python, runtimePaths: this.runtimePaths }
               : {}),
@@ -189,9 +179,7 @@ abstract class BaseLocalBackend implements SandboxBackend {
           dispatch,
           signal,
         ),
-      async close() {
-        await session?.close();
-      },
+      async close() {},
     };
   }
 }
@@ -334,16 +322,15 @@ export class WinFspBackend implements SandboxBackend {
 }
 
 /** Use a preloaded local container image with no network or host command callbacks. */
-export class DockerSandboxBackend extends BaseLocalBackend {
+export class DockerSandboxBackend implements SandboxBackend {
   readonly name = "docker";
-  declare readonly volumeMode: "sync";
+  readonly volumeMode = "sync";
   readonly supportsCommands = false;
   readonly lifecycle: "execution" | "session";
   constructor(
     readonly image: string,
     options: { lifecycle?: "execution" | "session" } = {},
   ) {
-    super();
     checkOptions(options, ["lifecycle"]);
     this.lifecycle =
       options.lifecycle === undefined ? "execution" : options.lifecycle;
@@ -354,6 +341,24 @@ export class DockerSandboxBackend extends BaseLocalBackend {
       !/^[a-zA-Z0-9][a-zA-Z0-9./_:@-]+$/.test(image)
     )
       throw Error("Invalid image");
+  }
+  async open(scope: SessionScope): Promise<BackendExecution> {
+    const session =
+      this.lifecycle === "session"
+        ? runnerPipe([runner(), "--docker-session"], true)
+        : undefined;
+    return {
+      instanceId: scope.sandboxId,
+      run: (cfg, dispatch, signal) =>
+        (session ?? localPipe(cfg)).run(
+          { ...cfg, backend: this.name, image: this.image },
+          dispatch,
+          signal,
+        ),
+      async close() {
+        await session?.close();
+      },
+    };
   }
 }
 /** Select Seatbelt on macOS, Bubblewrap on Linux or WSL2 on Windows. */
@@ -779,7 +784,9 @@ export class E2BSandboxBackend implements SandboxBackend {
           result: RunnerReply | undefined;
         try {
           const budget =
-            cfg.timeout + 2 * (cfg.limits?.transferSeconds ?? 120) + 10;
+            cfg.timeout +
+            2 * (cfg.limits?.transferSeconds ?? limitDefaults.transferSeconds) +
+            10;
           await vm.setTimeout((budget + 60) * 1000);
           const command = await vm.commands.run(program, {
             background: true,

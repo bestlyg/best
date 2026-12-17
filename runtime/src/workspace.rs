@@ -140,8 +140,7 @@ fn stage(cache: &Path, root: &Path, manifest: &Tree, frame: &Frame) -> Result<()
 }
 
 impl Frame {
-    pub fn stage(&self, name: &str, root: &Path) -> Result<()> {
-        let files = &self.trees[name];
+    pub fn stage(&self, name: &str, root: &Path, files: &Tree) -> Result<()> {
         if name == "workspace" {
             if let Some(token) = &self.workspace_cache {
                 return stage(&directory(token)?, root, files, self);
@@ -176,10 +175,14 @@ impl Frame {
                 && output["exitCode"].as_i64().is_some_and(|c| c > 0)
                 && output["outputLimited"] != true)
         {
-            for name in self.writable.difference(&self.live) {
-                if self.binds.contains_key(name) {
+            for (name, mount) in &self.mounts {
+                let crate::Mount::Sync {
+                    files: before,
+                    writable: true,
+                } = mount
+                else {
                     continue;
-                }
+                };
                 let root = view.join(name);
                 if let (Some(token), "workspace") = (&self.workspace_cache, name.as_str()) {
                     let cache = directory(token)?;
@@ -190,7 +193,7 @@ impl Frame {
                         self.max_file_bytes(),
                         |rel, mut file, size| {
                             let id = key(&mut file, size)?;
-                            if self.trees[name].get(rel).and_then(Option::as_ref) != Some(&id) {
+                            if before.get(rel).and_then(Option::as_ref) != Some(&id) {
                                 let mut tmp = tempfile::NamedTempFile::new_in(&cache)?;
                                 let mut buffer = vec![0u8; BLOCK.min(size as usize)];
                                 let mut offset = 0;

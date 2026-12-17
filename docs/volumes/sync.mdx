@@ -25,10 +25,10 @@ import { Tabs, Tab } from "@rspress/core/theme"
 <Tab label="Python">
 
 ```python
-await s.write_file("/workspace/state", "before")
+await s.vfs.write_file("/workspace/state", "before")
 r = await s.bash("echo after > workspace/state; exit 7")
 assert r.exit_code == 7
-assert await s.read_file("/workspace/state") == "before"
+assert await s.vfs.read_file("/workspace/state") == "before"
 ```
 
 </Tab>
@@ -36,9 +36,9 @@ assert await s.read_file("/workspace/state") == "before"
 <Tab label="TypeScript">
 
 ```ts
-await s.writeFile("/workspace/state", "before")
+await s.vfs.writeFile("/workspace/state", "before")
 const r = await s.bash("echo after > workspace/state; exit 7")
-console.log(r.exitCode, await s.readFile("/workspace/state"))
+console.log(r.exitCode, await s.vfs.readFile("/workspace/state"))
 ```
 
 </Tab>

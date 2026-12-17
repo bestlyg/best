@@ -18,7 +18,7 @@ async def test_bind_only_changes_the_execution_dependency():
         assert session.instance_id is None and not session.inspect()["executions"]
         assert await tools["bash"](command="echo 21 > workspace/n") == ""
         assert await tools["bash"](command="echo $((2 * $(cat workspace/n)))") == "42"
-        assert await session.read_file("/workspace/n") == "21\n"
+        assert await session.vfs.read_file("/workspace/n") == "21\n"
         assert tools == {"bash": bash, "lookup": str}
         assert (await session.bind_runtime("python")("print(42)")).stdout == "42\n"
     with pytest.raises(RuntimeError, match="closed"):
@@ -77,5 +77,5 @@ async def test_executors_are_scoped_to_the_original_session():
         await left("echo private > workspace/value", call_id="same")
         result = await right("test ! -e workspace/value", call_id="same")
         assert result.exit_code == 0
-        assert await first.read_file("/workspace/value") == "private\n"
+        assert await first.vfs.read_file("/workspace/value") == "private\n"
     await box.close()

@@ -82,7 +82,7 @@ console.log(await fs.readFile("/store/answer.txt")) // 42
 
 ```python
 async with box.spawn() as first:
-    await first.write_file("/workspace/main.sh", "echo 42")
+    await first.vfs.write_file("/workspace/main.sh", "echo 42")
     await fs.upload("/store/run-1.zip", await first.snapshot(), exclusive=True)
 
 async with box.spawn() as second:
@@ -100,7 +100,7 @@ async with box.spawn() as second:
 ```ts
 const first = await box.spawn()
 try {
-  await first.writeFile("/workspace/main.sh", "echo 42")
+  await first.vfs.writeFile("/workspace/main.sh", "echo 42")
   await fs.upload("/store/run-1.zip", await first.snapshot(), { exclusive: true })
 } finally { await first.close() }
 

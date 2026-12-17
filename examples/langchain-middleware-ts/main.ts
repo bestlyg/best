@@ -93,7 +93,7 @@ try {
     .map((m) => m.text);
   assert.deepEqual(seen, ["bash", "bash"]);
   assert.deepEqual(outputs, ["", "42\n"]);
-  assert.equal(await session.readFile("/workspace/value"), "21\n");
+  assert.equal(await session.vfs.readFile("/workspace/value"), "21\n");
   console.log("LangChain middleware", outputs[1].trim());
 } finally {
   await session.close();

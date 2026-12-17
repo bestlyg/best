@@ -1,4 +1,4 @@
-import type { ResourceLimits } from "./limits.mjs";
+import { limitDefaults, type ResourceLimits } from "./limits.mjs";
 
 export class VolumeLimitError extends Error {}
 type RecordEntry = {
@@ -58,23 +58,29 @@ export class Budget {
   private recent = new Set<RecordEntry>();
   bytes = 0;
   constructor(limits?: ResourceLimits) {
-    this.process = limits?.processCacheBytes ?? 128 << 20;
-    this.capacity = limits?.executionCacheBytes ?? 16 << 20;
-    this.inflight = limits?.ioInflightBytes ?? 32 << 20;
-    this.concurrency = limits?.ioConcurrency ?? 8;
-    this.chunk = Math.min(this.inflight, limits?.ioChunkBytes ?? 256 << 10);
+    this.process = limits?.processCacheBytes ?? limitDefaults.processCacheBytes;
+    this.capacity =
+      limits?.executionCacheBytes ?? limitDefaults.executionCacheBytes;
+    this.inflight = limits?.ioInflightBytes ?? limitDefaults.ioInflightBytes;
+    this.concurrency = limits?.ioConcurrency ?? limitDefaults.ioConcurrency;
+    this.chunk = Math.min(
+      this.inflight,
+      limits?.ioChunkBytes ?? limitDefaults.ioChunkBytes,
+    );
     this.fallback = Math.min(
       this.inflight,
-      limits?.volumeFallbackBytes ?? 8 << 20,
+      limits?.volumeFallbackBytes ?? limitDefaults.volumeFallbackBytes,
     );
     this.directoryBytes = Math.min(
       this.inflight,
       Math.max(4 << 20, this.fallback, this.chunk),
     );
-    this.ttl = limits?.cacheTtlMs ?? 2000;
-    this.page = limits?.directoryPageEntries ?? 256;
-    this.operations = limits?.volumeOperations ?? 100000;
-    this.entries = limits?.volumeEntries ?? 100000;
+    this.ttl = limits?.cacheTtlMs ?? limitDefaults.cacheTtlMs;
+    this.page =
+      limits?.directoryPageEntries ?? limitDefaults.directoryPageEntries;
+    this.operations =
+      limits?.volumeOperations ?? limitDefaults.volumeOperations;
+    this.entries = limits?.volumeEntries ?? limitDefaults.volumeEntries;
     if (limits) {
       active.add(this);
       configure();

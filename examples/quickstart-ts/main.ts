@@ -24,7 +24,7 @@ const total = data.trim().split("\\n").reduce((sum, line) => sum + Number(line),
 await appendFile("workspace/report.txt", String(total) + "\\n")
 `);
   if (second.exitCode) throw Error(second.stderr);
-  console.log((await session.readFile("/workspace/report.txt")).trim());
+  console.log((await session.vfs.readFile("/workspace/report.txt")).trim());
 } finally {
   await session.close();
   await box.close();

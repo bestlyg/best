@@ -23,10 +23,18 @@ function contracts(entries, py) {
     "backend?": table,
     "mounts?": table,
     "env?": py ? "Mapping[str, str]" : "Record<string, string>",
-    "runtimes?": py ? "list[str]" : "RuntimeKind[]",
+    "runtimes?": py ? "list[RuntimeKind]" : "RuntimeKind[]",
     "permissions?": py ? "dict[str, dict]" : "Record<string, TomlTable>",
     "default_permissions?": str,
   });
+  if (!py) {
+    fields("RunnerFrame", "mounts.[key].", {
+      mode: '"sync" | "bind" | "fuse" | "webdav" | "projfs"',
+      writable: "boolean",
+      "files?": "RunnerFileTree",
+      "source?": "string",
+    });
+  }
   if (py) {
     fields("SandboxPermissions", "parse.data.", {
       "filesystem?": "dict",
@@ -139,16 +147,6 @@ function resolveMembers(entries, py) {
           resolve("LocalBackendOptions"),
         ))
           own["options." + key] = { ...value, origin: "LocalBackendOptions" };
-      if (symbol === "RuntimeKind")
-        for (const lang of ["BashRuntime", "PythonRuntime", "NodeRuntime"]) {
-          const { type } = entries[lang].members.kind;
-          for (const literal of type.split(" | "))
-            own[JSON.parse(literal)] = {
-              role: "取值",
-              type: literal,
-              origin: lang,
-            };
-        }
     }
     Object.assign(rows, own);
     for (const [path, row] of Object.entries(rows)) {

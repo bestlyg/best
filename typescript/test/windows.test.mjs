@@ -128,7 +128,7 @@ test(
         'let i=0;require("node:readline").createInterface({input:process.stdin}).on("line",line=>{',
         " const data=JSON.parse(line);",
         " if(i++===0) {",
-        ' assert.equal(data.backend,"linux");assert.deepEqual(data.live,["input"]);assert.deepEqual(data.trees.input,{});',
+        ' assert.equal(data.backend,"linux");assert.deepEqual(data.mounts.input,{mode:"fuse",writable:false});',
         ' assert.equal(data.env.TEST,"42");assert.equal(data.code,"echo 42");',
         ' console.log(JSON.stringify({op:"volume",method:"read",path:"/input/file",offset:1,length:2}));',
         ' } else if(i===2){assert.equal(Buffer.from(data.value,"base64").toString(),"42");',
@@ -175,10 +175,9 @@ test("ProjFS projects only authorized read-only volumes and shares whole-file do
   }
   backend.open = async () => ({
     async run(cfg, dispatch) {
-      assert.deepEqual(cfg.live, ["assets"]);
-      assert.deepEqual(cfg.trees.assets, {});
-      assert(cfg.writable.includes("output"));
-      assert.equal(cfg.trees.output.x, "eA==");
+      assert.deepEqual(cfg.mounts.assets, { mode: "projfs", writable: false });
+      assert(cfg.mounts.output.writable);
+      assert.equal(cfg.mounts.output.files.x, "eA==");
       const call = (method, path, extra = {}) =>
         dispatch({ op: "volume", method, path, ...extra });
       assert.deepEqual(await call("list", "/assets/", { details: true }), {
@@ -241,7 +240,7 @@ for (const name of ["winfsp", "wsl", "projfs"]) {
       });
       const s = await box.spawn();
       try {
-        await s.writeFile(
+        await s.vfs.writeFile(
           "/workspace/main.mts",
           [
             'import {readFileSync,writeFileSync} from "node:fs"',
@@ -255,13 +254,13 @@ for (const name of ["winfsp", "wsl", "projfs"]) {
           env: { EXPECTED: "42" },
         });
         assert.equal(result.exitCode, 0, result.stderr);
-        assert.equal(await s.readFile("/output/a"), "42");
-        assert.equal(await s.readFile("/workspace/ok"), "42");
+        assert.equal(await s.vfs.readFile("/output/a"), "42");
+        assert.equal(await s.vfs.readFile("/workspace/ok"), "42");
         const failure = await s.ts(
           'import {writeFileSync} from "node:fs";writeFileSync("workspace/ok","0");process.exit(7)',
         );
         assert.equal(failure.exitCode, 7, failure.stderr);
-        assert.equal(await s.readFile("/workspace/ok"), "42");
+        assert.equal(await s.vfs.readFile("/workspace/ok"), "42");
       } finally {
         await s.close();
         await box.close();

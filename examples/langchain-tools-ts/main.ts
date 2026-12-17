@@ -29,7 +29,7 @@ try {
     command: "echo $((2 * $(cat workspace/value)))",
   });
   assert.equal(output.trim(), "42");
-  assert.equal(await session.readFile("/workspace/value"), "21\n");
+  assert.equal(await session.vfs.readFile("/workspace/value"), "21\n");
   console.log("LangChain", output.trim());
 } finally {
   await session.close();

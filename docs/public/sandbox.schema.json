@@ -23,7 +23,156 @@
     },
     "workspace_mode": {"type": "string", "enum": ["sync", "incremental"]},
     "workspace_commit": {"type": "string", "enum": ["success", "completed", "manual"]},
-    "limits": {"type": "object", "additionalProperties": false, "properties": {"cpu_seconds": {"type": "integer", "minimum": 1, "maximum": 3600}, "memory_bytes": {"type": "integer", "minimum": 1, "maximum": 1099511627776}, "processes": {"type": "integer", "minimum": 1, "maximum": 65535}, "file_bytes": {"type": "integer", "minimum": 1, "maximum": 1099511627776}, "scratch_bytes": {"type": "integer", "minimum": 1, "maximum": 1099511627776}, "workspace_bytes": {"type": "integer", "minimum": 1, "maximum": 268435456}, "files": {"type": "integer", "minimum": 1, "maximum": 4096}, "timeout": {"type": "integer", "minimum": 1, "maximum": 3600}, "process_cache_bytes": {"type": "integer", "minimum": 1, "maximum": 1073741824, "default": 134217728}, "execution_cache_bytes": {"type": "integer", "minimum": 1, "maximum": 1073741824, "default": 16777216}, "runner_cache_bytes": {"type": "integer", "minimum": 1, "maximum": 268435456, "default": 8388608}, "cache_ttl_ms": {"type": "integer", "minimum": 1, "maximum": 60000, "default": 2000}, "io_concurrency": {"type": "integer", "minimum": 1, "maximum": 128, "default": 8}, "io_inflight_bytes": {"type": "integer", "minimum": 1, "maximum": 1073741824, "default": 33554432}, "io_chunk_bytes": {"type": "integer", "minimum": 1, "maximum": 1048576, "default": 262144}, "volume_fallback_bytes": {"type": "integer", "minimum": 1, "maximum": 67108864, "default": 8388608}, "directory_page_entries": {"type": "integer", "minimum": 1, "maximum": 4096, "default": 256}, "volume_operations": {"type": "integer", "minimum": 1, "maximum": 10000000, "default": 100000}, "volume_entries": {"type": "integer", "minimum": 1, "maximum": 1000000, "default": 100000}, "transfer_seconds": {"type": "integer", "minimum": 1, "maximum": 3600}, "stderr_bytes": {"type": "integer", "minimum": 1, "maximum": 33554432}, "output_bytes": {"type": "integer", "minimum": 1, "maximum": 33554432}}},
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "cpu_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3600,
+          "description": "每个进程的 CPU 秒数。与等待 I/O 期间也计时的 timeout 分开计算。"
+        },
+        "memory_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1099511627776,
+          "description": "Linux 使用每进程虚拟地址空间上限，Docker 和 Windows 限制容器或作业内存。macOS 不支持。"
+        },
+        "processes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535,
+          "description": "Linux 使用真实用户的进程和线程数量上限。Docker 和 Windows 分别按容器和作业计数。macOS 不支持。"
+        },
+        "file_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1099511627776,
+          "description": "脚本可写的单个普通文件上限。增量工作区每个文件至多 64 MiB。原生 Windows 不支持此项。"
+        },
+        "scratch_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1099511627776,
+          "description": "仅限制 /tmp 的临时磁盘用量，要求支持 --size 的 Bubblewrap 或 Docker。"
+        },
+        "workspace_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 268435456,
+          "description": "每次准备和提交工作区时的文件总字节上限。内联模式最多 32 MiB，增量模式最多 256 MiB。"
+        },
+        "files": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096,
+          "description": "工作区条目数，包括文件和目录。默认最多 4096 项。"
+        },
+        "timeout": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3600,
+          "description": "单次执行的最长等待秒数。调用方只能缩短，排队时间不计入。"
+        },
+        "output_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 33554432,
+          "description": "限制脚本输出与每次 streams 命令回调。默认两路文本合计 1 MiB，文件正文另计。"
+        },
+        "stderr_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 33554432,
+          "description": "单独限制标准错误字节数。设置后输出预算只限制标准输出。"
+        },
+        "transfer_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3600,
+          "description": "工作区传输时限。增量模式下，准备和回收各有一份独立的秒数预算。",
+          "default": 120
+        },
+        "process_cache_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1073741824,
+          "default": 134217728,
+          "description": "SDK 共享缓存预算，单位为字节。并发执行采用活动配置中最小的上限。"
+        },
+        "execution_cache_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1073741824,
+          "default": 16777216,
+          "description": "单次执行所有实时卷共享的目录、版本和文件块缓存预算，单位为字节。"
+        },
+        "runner_cache_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 268435456,
+          "default": 8388608,
+          "description": "单次 Runner 的 FUSE 目录缓存总预算，单位为字节。各挂载平分，只读挂载生效。"
+        },
+        "cache_ttl_ms": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60000,
+          "default": 2000,
+          "description": "目录项和文件块缓存的最长保留毫秒数。可写卷目录最多保留 250 毫秒。"
+        },
+        "io_concurrency": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 128,
+          "default": 8,
+          "description": "SDK 同时处理的实时卷 I/O 请求数。并发执行共享上限。"
+        },
+        "io_inflight_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1073741824,
+          "default": 33554432,
+          "description": "SDK 实时卷请求合计可预留的在途数据字节数。按活动配置中的最小上限调度。"
+        },
+        "io_chunk_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1048576,
+          "default": 262144,
+          "description": "文件范围读取和 Runner 实时卷分块的最大字节数。实际按在途预算缩小。"
+        },
+        "volume_fallback_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 67108864,
+          "default": 8388608,
+          "description": "实时卷缺少范围读取或源站忽略 Range 时允许整读的最大字节数，同时受在途预算约束。"
+        },
+        "directory_page_entries": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096,
+          "default": 256,
+          "description": "Runner 单次请求返回的最大目录条目数。末页之后结束枚举。"
+        },
+        "volume_operations": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000000,
+          "default": 100000,
+          "description": "单次执行全部实时卷的宿主回调总次数，包括目录分页和分块读取。"
+        },
+        "volume_entries": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000,
+          "default": 100000,
+          "description": "单次执行从实时卷提供方获取的目录条目总数。缓存命中不重复计数。"
+        }
+      }
+    },
     "runtimes": {
       "type": "array",
       "description": "Enabled SDK entry points in registration order. Only the base layer may set these. Python defaults to bash and python. Node defaults to bash and ts.",

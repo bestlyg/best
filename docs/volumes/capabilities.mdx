@@ -42,8 +42,8 @@ from best_sandbox import MemoryVolume, VolumeCapabilities
 caps = VolumeCapabilities(write=True)
 volume = MemoryVolume({"plan.txt": "v1"}, capabilities=caps)
 async with box.spawn(mounts={"/plans": volume}) as s:
-    await s.write_file("/plans/plan.txt", "v2")
-    print(await s.read_file("/plans/plan.txt"))
+    await s.vfs.write_file("/plans/plan.txt", "v2")
+    print(await s.vfs.read_file("/plans/plan.txt"))
 ```
 
 </Tab>
@@ -61,8 +61,8 @@ const options: VolumeOptions = {
 const volume = new MemoryVolume({ "plan.txt": "v1" }, options)
 const s = await box.spawn({ mounts: { "/plans": volume } })
 try {
-  await s.writeFile("/plans/plan.txt", "v2")
-  console.log(await s.readFile("/plans/plan.txt"))
+  await s.vfs.writeFile("/plans/plan.txt", "v2")
+  console.log(await s.vfs.readFile("/plans/plan.txt"))
 } finally { await s.close() }
 ```
 

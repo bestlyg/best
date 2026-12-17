@@ -69,7 +69,7 @@ async def main():
             ]
             assert seen == ["bash", "bash"]
             assert outputs == ["", "42\n"], outputs
-            assert await session.read_file("/workspace/value") == "21\n"
+            assert await session.vfs.read_file("/workspace/value") == "21\n"
             print("LangChain middleware", outputs[-1].strip())
     finally:
         await box.close()

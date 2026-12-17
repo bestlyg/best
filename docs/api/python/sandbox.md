@@ -30,7 +30,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandbox-mounts" data-path="mounts" href="#sandbox-mounts"><code>mounts</code></a><br><code class="api-type"><a href="./volumemounts">VolumeMounts</a></code><br><small>属性 · 调用约定</small> | 每次打开会话时加入的共享卷。私有工作区需要在 spawn 时配置。 |
 | <a class="api-member" id="sandbox-commands" data-path="commands" href="#sandbox-commands"><code>commands</code></a><br><code class="api-type">tuple&#91;<a href="./command">Command</a>, ...&#93;</code><br><small>属性 · 调用约定</small> | 所有会话共用的命令定义。脚本只能调用已注册的回调。 |
 | <a class="api-member" id="sandbox-services" data-path="services" href="#sandbox-services"><code>services</code></a><br><code class="api-type">dict&#91;str, Callable&#93;</code><br><small>属性 · 调用约定</small> | 共享的宿主服务表，在会话创建时与本次指定的服务合并。 |
-| <a class="api-member" id="sandbox-runtimes" data-path="runtimes" href="#sandbox-runtimes"><code>runtimes</code></a><br><code class="api-type">tuple&#91;Literal&#91;'bash', 'python', 'js', 'ts'&#93;, ...&#93;</code><br><small>只读 · 属性</small> | 已启用入口的只读名称列表。只限制会话可运行的语言，不会向 Agent 添加工具。 |
+| <a class="api-member" id="sandbox-runtimes" data-path="runtimes" href="#sandbox-runtimes"><code>runtimes</code></a><br><code class="api-type">tuple&#91;<a href="./runtimekind">RuntimeKind</a>, ...&#93;</code><br><small>只读 · 属性</small> | 已启用入口的只读名称列表。只限制会话可运行的语言，不会向 Agent 添加工具。 |
 
 ## `__init__`
 
@@ -38,7 +38,7 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="sandbox-init" data-path="__init__" href="#sandbox-init"><code>&#95;&#95;init&#95;&#95;()</code></a><br><code class="api-type"><a href="./sandbox">Sandbox</a></code><br><small>构造</small> | 创建共享配置对象，不启动计算。通常使用 create。 |
 | <a class="api-member" id="sandbox-init-identity" data-path="__init__.identity" href="#sandbox-init-identity"><code>identity</code></a><br><code class="api-type"><a href="./sandboxidentity">SandboxIdentity</a> &#124; str &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 宿主指定的隔离键或身份对象。省略时创建随机身份，版本默认为 1。 |
-| <a class="api-member" id="sandbox-init-runtimes" data-path="__init__.runtimes" href="#sandbox-init-runtimes"><code>runtimes</code></a><br><code class="api-type">Sequence&#91;str &#124; <a href="./bashruntime">BashRuntime</a> &#124; <a href="./pythonruntime">PythonRuntime</a> &#124; <a href="./noderuntime">NodeRuntime</a>&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `('bash', 'python')`</small> | 按注册顺序列出脚本入口。Python 包默认 bash、python，Node 包默认 bash、ts。显式列表替换默认值，不能为空或重复。 |
+| <a class="api-member" id="sandbox-init-runtimes" data-path="__init__.runtimes" href="#sandbox-init-runtimes"><code>runtimes</code></a><br><code class="api-type">Sequence&#91;<a href="./runtimekind">RuntimeKind</a>&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `('bash', 'python')`</small> | 按注册顺序列出脚本入口。Python 包默认 bash、python，Node 包默认 bash、ts。显式列表替换默认值，不能为空或重复。 |
 | <a class="api-member" id="sandbox-init-env" data-path="__init__.env" href="#sandbox-init-env"><code>env</code></a><br><code class="api-type">Mapping&#91;str, str&#93; &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 显式传给脚本的字符串映射。按键覆盖上一层，合并后上限 64 KiB。不要放入密钥。 |
 | <a class="api-member" id="sandbox-init-backend" data-path="__init__.backend" href="#sandbox-init-backend"><code>backend</code></a><br><code class="api-type"><a href="./sandboxbackend">SandboxBackend</a> &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None` · 调用约定</small> | 计算提供方。默认按平台选择，首次需要执行脚本时才打开句柄。 |
 | <a class="api-member" id="sandbox-init-limits" data-path="__init__.limits" href="#sandbox-init-limits"><code>limits</code></a><br><code class="api-type"><a href="./resourcelimits">ResourceLimits</a> &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 宿主指定的资源上限，调用参数只能收紧。 |
@@ -57,7 +57,7 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="sandbox-create" data-path="create" href="#sandbox-create"><code>create()</code></a><br><code class="api-type"><a href="./sandbox">Sandbox</a></code><br><small>类方法 · 方法返回 · 调用约定</small> | 从宿主配置创建 Sandbox。配置错误会在建立会话或申请实例之前被拒绝。 |
 | <a class="api-member" id="sandbox-create-identity" data-path="create.identity" href="#sandbox-create-identity"><code>identity</code></a><br><code class="api-type"><a href="./sandboxidentity">SandboxIdentity</a> &#124; str &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 宿主指定的隔离键或身份对象。省略时创建随机身份，版本默认为 1。 |
-| <a class="api-member" id="sandbox-create-runtimes" data-path="create.runtimes" href="#sandbox-create-runtimes"><code>runtimes</code></a><br><code class="api-type">Sequence&#91;str &#124; <a href="./bashruntime">BashRuntime</a> &#124; <a href="./pythonruntime">PythonRuntime</a> &#124; <a href="./noderuntime">NodeRuntime</a>&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `('bash', 'python')`</small> | 按注册顺序列出脚本入口。Python 包默认 bash、python，Node 包默认 bash、ts。显式列表替换默认值，不能为空或重复。 |
+| <a class="api-member" id="sandbox-create-runtimes" data-path="create.runtimes" href="#sandbox-create-runtimes"><code>runtimes</code></a><br><code class="api-type">Sequence&#91;<a href="./runtimekind">RuntimeKind</a>&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `('bash', 'python')`</small> | 按注册顺序列出脚本入口。Python 包默认 bash、python，Node 包默认 bash、ts。显式列表替换默认值，不能为空或重复。 |
 | <a class="api-member" id="sandbox-create-env" data-path="create.env" href="#sandbox-create-env"><code>env</code></a><br><code class="api-type">Mapping&#91;str, str&#93; &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 显式传给脚本的字符串映射。按键覆盖上一层，合并后上限 64 KiB。不要放入密钥。 |
 | <a class="api-member" id="sandbox-create-mounts" data-path="create.mounts" href="#sandbox-create-mounts"><code>mounts</code></a><br><code class="api-type"><a href="./volumemounts">VolumeMounts</a> &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 从逻辑顶层路径到卷实例的映射。目标路径必须唯一，默认没有额外挂载。 |
 | <a class="api-member" id="sandbox-create-vfs" data-path="create.vfs" href="#sandbox-create-vfs"><code>vfs</code></a><br><code class="api-type"><a href="./virtualfilesystem">VirtualFileSystem</a> &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 复制宿主虚拟文件系统的挂载表和路径限制，卷对象继续共享。含 /workspace 的视图只能传给 spawn。 |
@@ -123,7 +123,7 @@ class Sandbox:
         cls,
         *,
         identity: SandboxIdentity | str | None = None,
-        runtimes: Sequence[str | BashRuntime | PythonRuntime | NodeRuntime] = (
+        runtimes: Sequence[RuntimeKind] = (
             "bash",
             "python",
         ),
@@ -140,7 +140,7 @@ class Sandbox:
         self,
         *,
         identity: SandboxIdentity | str | None = None,
-        runtimes: Sequence[str | BashRuntime | PythonRuntime | NodeRuntime] = (
+        runtimes: Sequence[RuntimeKind] = (
             "bash",
             "python",
         ),
@@ -158,7 +158,7 @@ class Sandbox:
     ): ...
 
     @property
-    def runtimes(self) -> tuple[Literal["bash", "python", "js", "ts"], ...]:
+    def runtimes(self) -> tuple[RuntimeKind, ...]:
         """Enabled SDK entry points in host configuration order."""
         ...
 

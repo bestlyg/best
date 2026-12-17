@@ -115,8 +115,11 @@ async def test_windows_transport_and_live_callback(monkeypatch, tmp_path, name):
     async def transport(argv, cfg, dispatch, *, stop_on_eof):
         assert stop_on_eof
         assert cfg["code"] == "echo 42" and cfg["env"] == {"TEST": "42"}
-        assert cfg["live"] == ["input"] and cfg["trees"]["input"] == {}
-        assert "workspace" in cfg["trees"]
+        assert cfg["mounts"]["input"] == {
+            "mode": "projfs" if name == "projfs" else "fuse",
+            "writable": False,
+        }
+        assert cfg["mounts"]["workspace"]["mode"] == "sync"
         if wsl:
             assert argv == [
                 str(tmp_path / "System32" / "wsl.exe"),
@@ -137,8 +140,8 @@ async def test_windows_transport_and_live_callback(monkeypatch, tmp_path, name):
             assert argv == [str(tmp_path / "runner.exe")]
             assert cfg["backend"] == name and cfg["python"] == "python.exe"
         if name == "projfs":
-            assert cfg["writable"] and "output" in cfg["writable"]
-            assert cfg["trees"]["output"] == {"x": "eA=="}
+            assert cfg["mounts"]["output"]["writable"]
+            assert cfg["mounts"]["output"]["files"] == {"x": "eA=="}
             assert await dispatch(
                 {"op": "volume", "method": "list", "path": "/input/", "details": True}
             ) == {
@@ -238,8 +241,8 @@ async def test_real_windows(name, tmp_path):
             assert result.exit_code == 0, result
             if name == "projfs":
                 assert not Path(result.stdout.strip()).exists()
-            assert await s.read_file("/output/a") == "42"
-            assert await s.read_file("/workspace/ok") == "42"
+            assert await s.vfs.read_file("/output/a") == "42"
+            assert await s.vfs.read_file("/workspace/ok") == "42"
             if name != "wsl":
                 result = await s.python(f"open({str(secret)!r}).read()")
                 assert result.exit_code and "PermissionError" in result.stderr, result
@@ -248,7 +251,9 @@ async def test_real_windows(name, tmp_path):
             result = await s.python(
                 "open('workspace/ok','w').write('0')\nraise SystemExit(7)"
             )
-            assert result.exit_code == 7 and await s.read_file("/workspace/ok") == "42"
+            assert (
+                result.exit_code == 7 and await s.vfs.read_file("/workspace/ok") == "42"
+            )
     finally:
         await box.close()
 

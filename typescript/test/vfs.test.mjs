@@ -99,12 +99,12 @@ test("real entry names, relative imports and staged rollback", async () => {
     assert.equal(r.exitCode, 0, r.stderr);
     assert.equal(r.stdout, "42 ok true\n");
     assert.equal(r.callId, "file-1");
-    await s.writeFile(
+    await s.vfs.writeFile(
       "/workspace/run.mjs",
       'import {writeFile} from "node:fs/promises"; await writeFile("workspace/result","42")',
     );
     assert.equal((await s.runFile("/workspace/run.mjs")).exitCode, 0);
-    await s.writeFile(
+    await s.vfs.writeFile(
       "/workspace/fail.sh",
       "echo bad > workspace/result; exit 9",
     );
@@ -121,15 +121,15 @@ test("queued ZIP snapshot, explicit replacement and permission preflight", async
   const s = await box.spawn();
   let zip;
   try {
-    await s.mkdir("/workspace/empty");
-    await s.upload("/workspace/文件", Uint8Array.of(0, 255));
+    await s.vfs.mkdir("/workspace/empty");
+    await s.vfs.upload("/workspace/文件", Uint8Array.of(0, 255));
     const job = s.bash("echo saved > workspace/log");
     zip = await s.snapshot();
     assert.equal((await job).exitCode, 0);
-    await s.writeFile("/workspace/extra", "keep");
+    await s.vfs.writeFile("/workspace/extra", "keep");
     await assert.rejects(s.restore(zip), /not empty/);
     await s.restore(zip, { replace: true });
-    assert.deepEqual(await s.listDir("/workspace"), [
+    assert.deepEqual(await s.vfs.listDir("/workspace"), [
       { name: "empty", type: "directory" },
       { name: "log", type: "file", size: 6 },
       { name: "文件", type: "file", size: 2 },
@@ -140,8 +140,11 @@ test("queued ZIP snapshot, explicit replacement and permission preflight", async
   const next = await box.spawn();
   try {
     await next.restore(zip);
-    assert.equal(await next.readFile("/workspace/log"), "saved\n");
-    assert.deepEqual([...(await next.download("/workspace/文件"))], [0, 255]);
+    assert.equal(await next.vfs.readFile("/workspace/log"), "saved\n");
+    assert.deepEqual(
+      [...(await next.vfs.download("/workspace/文件"))],
+      [0, 255],
+    );
     assert.equal(next.instanceId, undefined);
   } finally {
     await next.close();
@@ -151,7 +154,7 @@ test("queued ZIP snapshot, explicit replacement and permission preflight", async
   });
   try {
     await assert.rejects(locked.restore(zip), /denied/);
-    assert.deepEqual(await locked.listDir("/workspace"), []);
+    assert.deepEqual(await locked.vfs.listDir("/workspace"), []);
   } finally {
     await locked.close();
     await box.close();
@@ -165,7 +168,7 @@ test("invalid ZIP entries are rejected before any write", async () => {
     for (const name of ["../escape", "/input/a", "a\\b", "C:/tmp", "x/file"]) {
       const zip = zipSync({ x: Uint8Array.of(1), [name]: Uint8Array.of(2) });
       await assert.rejects(s.restore(zip));
-      assert.deepEqual(await s.listDir("/workspace"), []);
+      assert.deepEqual(await s.vfs.listDir("/workspace"), []);
     }
     await assert.rejects(
       s.restore(
@@ -252,9 +255,9 @@ test("mount mappings are copied and layers never shadow", async () => {
   try {
     delete extra["/workspace"];
     assert.deepEqual(s.inspect().mounts, ["/catalog", "/order", "/workspace"]);
-    assert.equal(await s.readFile("/catalog/rate"), "6");
-    assert.equal(await s.readFile("/order/count"), "7");
-    await s.writeFile("/workspace/out", "42");
+    assert.equal(await s.vfs.readFile("/catalog/rate"), "6");
+    assert.equal(await s.vfs.readFile("/order/count"), "7");
+    await s.vfs.writeFile("/workspace/out", "42");
     assert.equal(
       new TextDecoder().decode(await workspace.read("out", { maxBytes: 2 })),
       "42",
@@ -265,11 +268,11 @@ test("mount mappings are copied and layers never shadow", async () => {
   }
   const next = await box.spawn();
   try {
-    assert.deepEqual(await next.listDir("/"), [
+    assert.deepEqual(await next.vfs.listDir("/"), [
       { name: "catalog", type: "directory" },
       { name: "workspace", type: "directory" },
     ]);
-    assert.deepEqual(await next.listDir("/workspace"), []);
+    assert.deepEqual(await next.vfs.listDir("/workspace"), []);
   } finally {
     await next.close();
     await box.close();

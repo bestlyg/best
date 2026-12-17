@@ -112,13 +112,13 @@ async def exercise_relay(backend):
         c = await stack.enter_async_context(box.spawn(defer_compute=False))
         assert a.instance_id == c.instance_id
         payload = secrets.token_bytes(9 << 20)
-        await a.upload("/workspace/input", payload)
+        await a.vfs.upload("/workspace/input", payload)
         r, other = await asyncio.gather(
             a.bash("cp input output && reply --text ok", cwd="/workspace", timeout=120),
             c.bash("test ! -e workspace/input && echo isolated", timeout=90),
         )
         assert r.stdout == "ok" and other.stdout == "isolated\n"
-        assert await a.download("/workspace/output") == payload
+        assert await a.vfs.download("/workspace/output") == payload
         ready.clear()
         task = asyncio.create_task(
             a.bash("reply --text cancel; sleep 60", call_id="job", timeout=90)

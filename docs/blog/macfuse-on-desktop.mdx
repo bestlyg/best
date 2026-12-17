@@ -39,7 +39,7 @@ backend=fskit,local,nobrowse
 
 我想确认一台 Mac 能不能挂载，最顺手的两个测试都不够。
 
-**第一回，宿主读到了文件。** 调用 `session.read_file("/assets/check.txt")` 能拿到内容，证明宿主的挂载表和数据源能工作。这条路径压根没经过系统挂载。
+**第一回，宿主读到了文件。** 调用 `session.vfs.read_file("/assets/check.txt")` 能拿到内容，证明宿主的挂载表和数据源能工作。这条路径压根没经过系统挂载。
 
 **第二回，沙箱也跑通了。** 在空工作区里执行 `echo 42`，Runner 能启动脚本。可默认工作区使用同步副本，这次调用还用不上 macFUSE。
 

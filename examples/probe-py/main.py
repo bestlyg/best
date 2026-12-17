@@ -42,7 +42,7 @@ async def main():
             )
             if r.exit_code:
                 raise RuntimeError(r.stderr)
-            await s.write_file(
+            await s.vfs.write_file(
                 "/workspace/probe.py", "print(2*int(open('workspace/x').read()))"
             )
             result = await s.run_file("/workspace/probe.py")
@@ -52,7 +52,7 @@ async def main():
                 assert instance and (await s.bash("job_label")).stdout == "one"
         async with box.spawn(session_id="second", execution_id="two") as s:
             assert s.instance_id is None
-            assert all(e.name != "x" for e in await s.listdir("/workspace"))
+            assert all(e.name != "x" for e in await s.vfs.listdir("/workspace"))
             if args.reuse:
                 # Check the guest view and the new callback scope on the same VM.
                 result = await s.bash("test ! -e workspace/x && job_label")

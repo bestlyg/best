@@ -96,7 +96,7 @@ class VirtualFileSystem:
             raise RuntimeError("Session mounts are fixed")
         _add_mount(self._volumes, target, source)
 
-    def _resource(self, target, source):
+    def _resource(self, target, source, validate):
         self._ensure()
         if source is None:
             del self._volumes[target]
@@ -105,6 +105,7 @@ class VirtualFileSystem:
             _add_mount(table, target, source)
             if source.capabilities.writable or self._permissions.denies(target):
                 raise PermissionError("Expected an authorized read-only resource")
+            validate({**self._volumes, **table})
             self._volumes.update(table)
 
     def _bindings(self) -> VolumeMounts:

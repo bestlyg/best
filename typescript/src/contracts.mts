@@ -250,7 +250,7 @@ export type SandboxServices = Record<
 export type RunnerFileTree = Record<string, string | null>;
 /** A single Runner protocol for inline source and mounted scripts. */
 export type RunnerFrame = {
-  protocol: 7;
+  protocol: 8;
   limits?: ResourceLimits;
   workspaceCache?: string;
   collectOnFailure?: boolean;
@@ -267,11 +267,13 @@ export type RunnerFrame = {
   timeout: number;
   maxOutput: number;
   commands: string[];
-  trees: Record<string, RunnerFileTree>;
-  /** Trusted local DirectoryVolume roots, keyed by mount name without the slash. */
-  binds?: Record<string, string>;
-  live: string[];
-  writable: string[];
+  /** One descriptor per mount name without the leading slash. Bind sources are local only. */
+  mounts: Record<
+    string,
+    | { mode: "sync"; files: RunnerFileTree; writable: boolean }
+    | { mode: "bind"; source: string; writable: boolean }
+    | { mode: "fuse" | "webdav" | "projfs"; writable: boolean }
+  >;
   denyWrite: string[];
 };
 /** A successful staged update returns a complete tree for each changed mount. */

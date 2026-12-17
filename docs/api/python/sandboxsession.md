@@ -13,7 +13,7 @@ pageClass: api-reference api-detail
 
 类 · `from best_sandbox import SandboxSession` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py#L503)
 
-**方法索引**　[`__init__`](#sandboxsession-init) · [`inspect`](#sandboxsession-inspect) · [`listdir`](#sandboxsession-listdir) · [`download`](#sandboxsession-download) · [`read_file`](#sandboxsession-read-file) · [`upload`](#sandboxsession-upload) · [`write_file`](#sandboxsession-write-file) · [`mkdir`](#sandboxsession-mkdir) · [`remove`](#sandboxsession-remove) · [`rename`](#sandboxsession-rename) · [`archive`](#sandboxsession-archive) · [`snapshot`](#sandboxsession-snapshot) · [`restore`](#sandboxsession-restore) · [`call`](#sandboxsession-call) · [`set_resource`](#sandboxsession-set-resource) · [`commit`](#sandboxsession-commit) · [`discard`](#sandboxsession-discard) · [`bind_runtime`](#sandboxsession-bind-runtime) · [`run`](#sandboxsession-run) · [`run_file`](#sandboxsession-run-file) · [`bash`](#sandboxsession-bash) · [`python`](#sandboxsession-python) · [`ts`](#sandboxsession-ts) · [`js`](#sandboxsession-js) · [`cancel`](#sandboxsession-cancel) · [`close`](#sandboxsession-close)
+**方法索引**　[`__init__`](#sandboxsession-init) · [`inspect`](#sandboxsession-inspect) · [`snapshot`](#sandboxsession-snapshot) · [`restore`](#sandboxsession-restore) · [`call`](#sandboxsession-call) · [`set_resource`](#sandboxsession-set-resource) · [`commit`](#sandboxsession-commit) · [`discard`](#sandboxsession-discard) · [`bind_runtime`](#sandboxsession-bind-runtime) · [`run`](#sandboxsession-run) · [`run_file`](#sandboxsession-run-file) · [`bash`](#sandboxsession-bash) · [`python`](#sandboxsession-python) · [`ts`](#sandboxsession-ts) · [`js`](#sandboxsession-js) · [`cancel`](#sandboxsession-cancel) · [`close`](#sandboxsession-close)
 
 ## 成员与类型
 
@@ -25,7 +25,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandboxsession-scope" data-path="scope" href="#sandboxsession-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope">SessionScope</a></code><br><small>属性 · 调用约定</small> | 当前身份与权限快照。会话默认环境可从 scope.env 读取。 |
 | <a class="api-member" id="sandboxsession-commands" data-path="commands" href="#sandboxsession-commands"><code>commands</code></a><br><code class="api-type">dict&#91;str, <a href="./command">Command</a>&#93;</code><br><small>属性 · 调用约定</small> | 当前可由脚本调用的命令定义，按命令名称索引。 |
 | <a class="api-member" id="sandboxsession-services" data-path="services" href="#sandboxsession-services"><code>services</code></a><br><code class="api-type">Mapping&#91;str, Callable&#93;</code><br><small>属性 · 调用约定</small> | 当前宿主服务及其处理函数。模型看不到此对象。 |
-| <a class="api-member" id="sandboxsession-runtimes" data-path="runtimes" href="#sandboxsession-runtimes"><code>runtimes</code></a><br><code class="api-type">tuple&#91;Literal&#91;'bash', 'python', 'js', 'ts'&#93;, ...&#93;</code><br><small>只读 · 属性</small> | 可执行的语言标识，顺序由宿主配置决定。 |
+| <a class="api-member" id="sandboxsession-runtimes" data-path="runtimes" href="#sandboxsession-runtimes"><code>runtimes</code></a><br><code class="api-type">tuple&#91;<a href="./runtimekind">RuntimeKind</a>, ...&#93;</code><br><small>只读 · 属性</small> | 可执行的语言标识，顺序由宿主配置决定。 |
 | <a class="api-member" id="sandboxsession-sandbox-id" data-path="sandbox_id" href="#sandboxsession-sandbox-id"><code>sandbox_id</code></a><br><code class="api-type">str</code><br><small>只读 · 属性 · 调用约定</small> | 本次打开的句柄 ID。可传给 Sandbox.get 查询活动会话。 |
 | <a class="api-member" id="sandboxsession-instance-id" data-path="instance_id" href="#sandboxsession-instance-id"><code>instance_id</code></a><br><code class="api-type">str &#124; None</code><br><small>只读 · 属性 · 调用约定</small> | 后端分配的实例 ID。延迟启动期间可能为空，复用云实例时不同句柄也可能相同。 |
 
@@ -49,76 +49,6 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandboxsession-inspect-return-instanceid" data-path="inspect.return.instanceId" href="#sandboxsession-inspect-return-instanceid"><code>返回值.<wbr>instanceId</code></a><br><code class="api-type">str &#124; None</code><br><small>字段 · 必填 · 调用约定</small> | 后端分配的实例 ID。延迟启动期间可能为空，复用云实例时不同句柄也可能相同。 |
 | <a class="api-member" id="sandboxsession-inspect-return-mounts" data-path="inspect.return.mounts" href="#sandboxsession-inspect-return-mounts"><code>返回值.<wbr>mounts</code></a><br><code class="api-type">list&#91;str&#93;</code><br><small>字段 · 必填 · 调用约定</small> | 可用挂载的逻辑根路径列表，例如 /workspace。快照中没有文件内容。 |
 | <a class="api-member" id="sandboxsession-inspect-return-executions" data-path="inspect.return.executions" href="#sandboxsession-inspect-return-executions"><code>返回值.<wbr>executions</code></a><br><code class="api-type">dict&#91;str, str&#93;</code><br><small>字段 · 必填 · 调用约定</small> | 以调用 ID 为键的状态映射。值为 queued、running、succeeded、failed、timed_out 或 cancelled。 |
-
-## `listdir`
-
-| [`SandboxSession`](#sandboxsession) · `listdir` | 作用与约束 |
-| --- | --- |
-| <a class="api-member" id="sandboxsession-listdir" data-path="listdir" href="#sandboxsession-listdir"><code>listdir()</code></a><br><code class="api-type">list&#91;<a href="./volumeentry">VolumeEntry</a>&#93;</code><br><small>async · 方法返回</small> | 列举可见的直接子项，返回名称、类型和可用的元数据。拒绝读取的路径不会列出。 |
-| <a class="api-member" id="sandboxsession-listdir-path" data-path="listdir.path" href="#sandboxsession-listdir-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 逻辑目录路径。传 / 列出顶层挂载，传 /workspace 列出工作区内容。 |
-
-## `download`
-
-| [`SandboxSession`](#sandboxsession) · `download` | 作用与约束 |
-| --- | --- |
-| <a class="api-member" id="sandboxsession-download" data-path="download" href="#sandboxsession-download"><code>download()</code></a><br><code class="api-type">bytes</code><br><small>async · 方法返回 · 调用约定</small> | 读取文件的原始字节。二进制文件使用此方法。 |
-| <a class="api-member" id="sandboxsession-download-path" data-path="download.path" href="#sandboxsession-download-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 调用约定</small> | 含挂载名的逻辑绝对路径，例如 /workspace/report.txt。不能包含空段、点段或反斜线。 |
-| <a class="api-member" id="sandboxsession-download-max-bytes" data-path="download.max_bytes" href="#sandboxsession-download-max-bytes"><code>max_bytes</code></a><br><code class="api-type">int</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `VOLUME_MAX_BYTES` · 调用约定</small> | 允许读取的最大字节数，默认 64 MiB。内容过大时读取失败，不返回截断数据。 |
-
-## `read_file`
-
-| [`SandboxSession`](#sandboxsession) · `read_file` | 作用与约束 |
-| --- | --- |
-| <a class="api-member" id="sandboxsession-read-file" data-path="read_file" href="#sandboxsession-read-file"><code>read_file()</code></a><br><code class="api-type">str</code><br><small>async · 方法返回 · 调用约定</small> | 读取文件并按 UTF-8 解码。需要原始数据时使用 download。 |
-| <a class="api-member" id="sandboxsession-read-file-path" data-path="read_file.path" href="#sandboxsession-read-file-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 调用约定</small> | 含挂载名的逻辑绝对路径，例如 /workspace/report.txt。不能包含空段、点段或反斜线。 |
-
-## `upload`
-
-| [`SandboxSession`](#sandboxsession) · `upload` | 作用与约束 |
-| --- | --- |
-| <a class="api-member" id="sandboxsession-upload" data-path="upload" href="#sandboxsession-upload"><code>upload()</code></a><br><code class="api-type">str</code><br><small>async · 方法返回 · 调用约定</small> | 写入字节，返回卷产生的新版本标识。覆盖前先检查文件版本。 |
-| <a class="api-member" id="sandboxsession-upload-path" data-path="upload.path" href="#sandboxsession-upload-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 调用约定</small> | 含挂载名的逻辑绝对路径，例如 /workspace/report.txt。不能包含空段、点段或反斜线。 |
-| <a class="api-member" id="sandboxsession-upload-data" data-path="upload.data" href="#sandboxsession-upload-data"><code>data</code></a><br><code class="api-type">bytes</code><br><small>参数 · 必填 · 调用约定</small> | 要保存的二进制内容，最大 64 MiB。 |
-| <a class="api-member" id="sandboxsession-upload-exclusive" data-path="upload.exclusive" href="#sandboxsession-upload-exclusive"><code>exclusive</code></a><br><code class="api-type">bool</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `False` · 调用约定</small> | 默认允许覆盖已有文件并校验版本。设为真时只允许新建，目标已存在会失败。 |
-
-## `write_file`
-
-| [`SandboxSession`](#sandboxsession) · `write_file` | 作用与约束 |
-| --- | --- |
-| <a class="api-member" id="sandboxsession-write-file" data-path="write_file" href="#sandboxsession-write-file"><code>write_file()</code></a><br><code class="api-type">str</code><br><small>async · 方法返回 · 调用约定</small> | 把文本编码为 UTF-8 并写入，返回文件的新版本标识。 |
-| <a class="api-member" id="sandboxsession-write-file-path" data-path="write_file.path" href="#sandboxsession-write-file-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 调用约定</small> | 含挂载名的逻辑绝对路径，例如 /workspace/report.txt。不能包含空段、点段或反斜线。 |
-| <a class="api-member" id="sandboxsession-write-file-text" data-path="write_file.text" href="#sandboxsession-write-file-text"><code>text</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 调用约定</small> | 要保存的完整文本。已有内容会被替换。 |
-| <a class="api-member" id="sandboxsession-write-file-kwargs" data-path="write_file.&#42;&#42;kwargs" href="#sandboxsession-write-file-kwargs"><code>&#42;&#42;kwargs</code></a><br><code class="api-type">bool</code><br><small>透传 · 调用约定</small> | 传给 upload 的关键字选项。exclusive 默认为 False，设为 True 可防止意外覆盖。 |
-| <a class="api-member" id="sandboxsession-write-file-exclusive" data-path="write_file.exclusive" href="#sandboxsession-write-file-exclusive"><code>exclusive</code></a><br><code class="api-type">bool</code><br><small>参数 · 关键字 · 可选 · 默认 `False` · 调用约定 · 转交 [`upload`](./sandboxsession#sandboxsession-upload)</small> | 默认允许覆盖已有文件并校验版本。设为真时只允许新建，目标已存在会失败。 |
-
-## `mkdir`
-
-| [`SandboxSession`](#sandboxsession) · `mkdir` | 作用与约束 |
-| --- | --- |
-| <a class="api-member" id="sandboxsession-mkdir" data-path="mkdir" href="#sandboxsession-mkdir"><code>mkdir()</code></a><br><code class="api-type">None</code><br><small>async · 方法返回 · 调用约定</small> | 在已挂载的卷内创建目录。父目录须已存在，且卷必须允许 mkdir。 |
-| <a class="api-member" id="sandboxsession-mkdir-path" data-path="mkdir.path" href="#sandboxsession-mkdir-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 调用约定</small> | 含挂载名的逻辑绝对路径，例如 /workspace/report.txt。不能包含空段、点段或反斜线。 |
-
-## `remove`
-
-| [`SandboxSession`](#sandboxsession) · `remove` | 作用与约束 |
-| --- | --- |
-| <a class="api-member" id="sandboxsession-remove" data-path="remove" href="#sandboxsession-remove"><code>remove()</code></a><br><code class="api-type">None</code><br><small>async · 方法返回 · 调用约定</small> | 删除单个文件或空目录，不做递归删除。 |
-| <a class="api-member" id="sandboxsession-remove-path" data-path="remove.path" href="#sandboxsession-remove-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 调用约定</small> | 含挂载名的逻辑绝对路径，例如 /workspace/report.txt。不能包含空段、点段或反斜线。 |
-| <a class="api-member" id="sandboxsession-remove-directory" data-path="remove.directory" href="#sandboxsession-remove-directory"><code>directory</code></a><br><code class="api-type">bool</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `False` · 调用约定</small> | 默认按文件删除。删除空目录时必须设为真。 |
-
-## `rename`
-
-| [`SandboxSession`](#sandboxsession) · `rename` | 作用与约束 |
-| --- | --- |
-| <a class="api-member" id="sandboxsession-rename" data-path="rename" href="#sandboxsession-rename"><code>rename()</code></a><br><code class="api-type">None</code><br><small>async · 方法返回 · 调用约定</small> | 在同一个卷内移动或重命名，跨卷操作会被拒绝。 |
-| <a class="api-member" id="sandboxsession-rename-path" data-path="rename.path" href="#sandboxsession-rename-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 调用约定</small> | 含挂载名的逻辑绝对路径，例如 /workspace/report.txt。不能包含空段、点段或反斜线。 |
-| <a class="api-member" id="sandboxsession-rename-target" data-path="rename.target" href="#sandboxsession-rename-target"><code>target</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 调用约定</small> | 目标的逻辑绝对路径，必须与源路径属于同一挂载。 |
-
-## `archive`
-
-| [`SandboxSession`](#sandboxsession) · `archive` | 作用与约束 |
-| --- | --- |
-| <a class="api-member" id="sandboxsession-archive" data-path="archive" href="#sandboxsession-archive"><code>archive()</code></a><br><code class="api-type">bytes</code><br><small>async · 方法返回</small> | 将可见的工作区内容打包为内存 ZIP，不包括其他挂载。 |
 
 ## `snapshot`
 
@@ -167,7 +97,7 @@ pageClass: api-reference api-detail
 | [`SandboxSession`](#sandboxsession) · `bind_runtime` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="sandboxsession-bind-runtime" data-path="bind_runtime" href="#sandboxsession-bind-runtime"><code>bind_runtime()</code></a><br><code class="api-type"><a href="./runtimeexecutor">RuntimeExecutor</a></code><br><small>方法返回</small> | 为现有工具绑定执行函数，固定会话、语言和资源上限。绑定时不启动计算或注册工具。 |
-| <a class="api-member" id="sandboxsession-bind-runtime-kind" data-path="bind_runtime.kind" href="#sandboxsession-bind-runtime-kind"><code>kind</code></a><br><code class="api-type">Literal&#91;'bash', 'python', 'js', 'ts'&#93;</code><br><small>参数 · 必填</small> | 宿主从 runtimes 选择一个已启用的入口。禁用的入口在绑定时就会报错。 |
+| <a class="api-member" id="sandboxsession-bind-runtime-kind" data-path="bind_runtime.kind" href="#sandboxsession-bind-runtime-kind"><code>kind</code></a><br><code class="api-type"><a href="./runtimekind">RuntimeKind</a></code><br><small>参数 · 必填</small> | 宿主从 runtimes 选择一个已启用的入口。禁用的入口在绑定时就会报错。 |
 | <a class="api-member" id="sandboxsession-bind-runtime-timeout" data-path="bind_runtime.timeout" href="#sandboxsession-bind-runtime-timeout"><code>timeout</code></a><br><code class="api-type">float</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `30`</small> | 每次执行的超时秒数，默认 30 秒，不计排队时间。 |
 | <a class="api-member" id="sandboxsession-bind-runtime-max-output-bytes" data-path="bind_runtime.max_output_bytes" href="#sandboxsession-bind-runtime-max-output-bytes"><code>max_output_bytes</code></a><br><code class="api-type">int</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `65536`</small> | 单次执行的合计输出上限，默认 65,536 字节。 |
 
@@ -176,7 +106,7 @@ pageClass: api-reference api-detail
 | [`SandboxSession`](#sandboxsession) · `run` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="sandboxsession-run" data-path="run" href="#sandboxsession-run"><code>run()</code></a><br><code class="api-type"><a href="./sandboxresult">SandboxResult</a></code><br><small>async · 方法返回</small> | 按已启用的语言名称执行代码，返回输出、退出码和调用编号。超时通常返回 124，取消会中断等待。 |
-| <a class="api-member" id="sandboxsession-run-kind" data-path="run.kind" href="#sandboxsession-run-kind"><code>kind</code></a><br><code class="api-type">Literal&#91;'bash', 'python', 'js', 'ts'&#93;</code><br><small>参数 · 必填</small> | 内置入口 bash、python、ts 或 js。未启用的名称在入队前报错。 |
+| <a class="api-member" id="sandboxsession-run-kind" data-path="run.kind" href="#sandboxsession-run-kind"><code>kind</code></a><br><code class="api-type"><a href="./runtimekind">RuntimeKind</a></code><br><small>参数 · 必填</small> | 内置入口 bash、python、ts 或 js。未启用的名称在入队前报错。 |
 | <a class="api-member" id="sandboxsession-run-code" data-path="run.code" href="#sandboxsession-run-code"><code>code</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 传给解释器的源码文本。需要返回值时写到标准输出或工作区文件。 |
 | <a class="api-member" id="sandboxsession-run-timeout" data-path="run.timeout" href="#sandboxsession-run-timeout"><code>timeout</code></a><br><code class="api-type">float</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `30` · 调用约定</small> | 脚本开始运行后的时间预算，默认 30 秒，范围大于 0 且不超过 3600。排队时间不计入。 |
 | <a class="api-member" id="sandboxsession-run-max-output-bytes" data-path="run.max_output_bytes" href="#sandboxsession-run-max-output-bytes"><code>max_output_bytes</code></a><br><code class="api-type">int</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `1048576` · 调用约定</small> | 标准输出与标准错误共用的字节上限。默认 1 MiB，最大 32 MiB，内置运行器超限时停止进程并返回退出码 1。 |
@@ -281,7 +211,7 @@ class SandboxSession:
     def __init__(self, owner, scope, mounts: VolumeMounts, commands, services): ...
 
     @property
-    def runtimes(self) -> tuple[Literal["bash", "python", "js", "ts"], ...]:
+    def runtimes(self) -> tuple[RuntimeKind, ...]:
         """The immutable runtime list selected by the sandbox owner."""
         ...
 
@@ -293,38 +223,6 @@ class SandboxSession:
 
     def inspect(self):
         """Return execution states and mount names without exposing script text or file data."""
-        ...
-
-    async def listdir(self, path: str) -> list[VolumeEntry]:
-        """List the visible children of a logical directory, excluding denied paths."""
-        ...
-
-    async def download(self, path, *, max_bytes=VOLUME_MAX_BYTES):
-        """Read a logical file as bytes, rejecting content above the supplied byte limit."""
-        ...
-
-    async def read_file(self, path):
-        """Decode a logical file as UTF-8."""
-        ...
-
-    async def upload(self, path, data, *, exclusive=False):
-        """Conditionally replace a file or create it. Exclusive mode always requests a new file."""
-        ...
-
-    async def write_file(self, path, text, **kwargs):
-        """Encode text as UTF-8 and apply the same version checks as a binary upload."""
-        ...
-
-    async def mkdir(self, path): ...
-
-    async def remove(self, path, *, directory=False): ...
-
-    async def rename(self, path, target):
-        """Move an entry within a single volume after checking both paths."""
-        ...
-
-    async def archive(self) -> bytes:
-        """Immediately export the visible workspace as a ZIP, without waiting for queued scripts."""
         ...
 
     async def snapshot(self) -> bytes:
@@ -353,7 +251,7 @@ class SandboxSession:
 
     def bind_runtime(
         self,
-        kind: Literal["bash", "python", "js", "ts"],
+        kind: RuntimeKind,
         *,
         timeout: float = 30,
         max_output_bytes: int = 65536,
@@ -363,7 +261,7 @@ class SandboxSession:
 
     async def run(
         self,
-        kind: Literal["bash", "python", "js", "ts"],
+        kind: RuntimeKind,
         code: str,
         *,
         timeout=30,

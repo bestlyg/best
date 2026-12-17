@@ -11,13 +11,13 @@ async def test_history_reuses_blocks_and_restores_one_file():
     history = b.WorkspaceHistory(store)
     box = b.Sandbox.create()
     async with box.spawn() as s:
-        await s.mkdir("/workspace/sub")
-        await s.upload("/workspace/sub/a", b"x" * (2 << 20))
-        await s.write_file("/workspace/b", "before")
+        await s.vfs.mkdir("/workspace/sub")
+        await s.vfs.upload("/workspace/sub/a", b"x" * (2 << 20))
+        await s.vfs.write_file("/workspace/b", "before")
         first = await history.capture(s)
         assert await history.capture(s) == first and len(await store.listdir("")) == 3
-        await s.write_file("/workspace/b", "after")
-        await s.remove("/workspace/sub/a")
+        await s.vfs.write_file("/workspace/b", "after")
+        await s.vfs.remove("/workspace/sub/a")
         second = await history.capture(s)
         assert await history.diff(first, second) == {
             "added": [],
@@ -25,7 +25,7 @@ async def test_history_reuses_blocks_and_restores_one_file():
             "removed": ["sub/a"],
         }
         await history.restore(s, first, path="sub/a")
-        assert await s.read_file("/workspace/b") == "after"
+        assert await s.vfs.read_file("/workspace/b") == "after"
         assert [len(chunk) async for chunk in history.read(first, "sub/a")] == [
             1 << 20,
             1 << 20,
@@ -52,10 +52,10 @@ async def test_limits_from_base_toml(tmp_path):
         assert (await s.bash("sleep 5", timeout=5)).timed_out
         with pytest.raises(RuntimeError):
             await s.bash("touch a b c", cwd="/workspace")
-        assert not await s.listdir("/workspace")
+        assert not await s.vfs.listdir("/workspace")
         with pytest.raises(RuntimeError):
             await s.bash("echo 123456789123456789 > x", cwd="/workspace")
-        assert not await s.listdir("/workspace")
+        assert not await s.vfs.listdir("/workspace")
     with pytest.raises(PermissionError):
         b.SandboxConfig.from_files([cfg, cfg])
     await box.close()
@@ -73,7 +73,7 @@ async def test_cpu_and_file_limits():
         result = await s.python(
             "with open('workspace/out', 'wb') as f: f.write(b'x' * 65536)"
         )
-        assert result.exit_code != 0 and not await s.listdir("/workspace")
+        assert result.exit_code != 0 and not await s.vfs.listdir("/workspace")
     await box.close()
 
 

@@ -72,7 +72,7 @@ writeFileSync('workspace/out',readFileSync('assets/a & 字.txt'));
       try {
         const r = await s.runFile("/scripts/run.mts");
         assert.equal(r.exitCode, 0, r.stderr);
-        assert.equal(await s.readFile("/workspace/out"), "42");
+        assert.equal(await s.vfs.readFile("/workspace/out"), "42");
         assert.deepEqual(
           requests.filter(([method]) => method === "GET"),
           [["GET", "/a", "Bearer demo"]],
@@ -107,12 +107,12 @@ test(
         "test -f input/empty && test ! -s input/empty && cat input/nested/file > output/report",
       );
       assert.equal(result.exitCode, 0, result.stderr);
-      assert.equal(await s.readFile("/output/report"), "42");
+      assert.equal(await s.vfs.readFile("/output/report"), "42");
       const failure = await s.bash("echo failed > output/report; sleep 20", {
         timeout: 2,
       });
       assert.equal(failure.timedOut, true);
-      assert.equal(await s.readFile("/output/report"), "42");
+      assert.equal(await s.vfs.readFile("/output/report"), "42");
       assert.equal((await s.bash("cat input/nested/file")).stdout, "42");
     } finally {
       await s.close();

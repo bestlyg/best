@@ -34,7 +34,7 @@ with open('workspace/report.txt', 'a') as f:
 """)
         if result.exit_code:
             raise RuntimeError(result.stderr)
-        print(await session.read_file("/workspace/report.txt"), end="")
+        print(await session.vfs.read_file("/workspace/report.txt"), end="")
     await box.close()
 
 

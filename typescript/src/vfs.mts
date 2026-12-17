@@ -110,7 +110,11 @@ export class VirtualFileSystem {
     return this.volumes;
   }
   /** @internal */
-  resource(target: string, source: Volume | null) {
+  resource(
+    target: string,
+    source: Volume | null,
+    validate: (volumes: VolumeMounts) => void,
+  ) {
     this.ensure();
     if (source === null) {
       delete this.volumes[target];
@@ -119,6 +123,7 @@ export class VirtualFileSystem {
     const table = mergeMounts({ [target]: source });
     if (source.capabilities.writable || this.permissions.denies(target))
       throw Error("Expected an authorized read-only resource");
+    validate({ ...this.volumes, ...table });
     Object.assign(this.volumes, table);
   }
   /** Check both permissions and provider capabilities before returning a volume-relative path. */

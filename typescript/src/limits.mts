@@ -1,5 +1,6 @@
 import { checkOptions } from "./options.mjs";
 /** Host-enforced ceilings. Unsupported operating system limits fail closed. */
+// Generated from sandbox.schema.json by pnpm run docs:toml.
 export type ResourceLimits = Readonly<{
   cpuSeconds?: number;
   memoryBytes?: number;
@@ -47,6 +48,20 @@ const maximum = {
   directoryPageEntries: 4096,
   volumeOperations: 10000000,
   volumeEntries: 1000000,
+};
+export const limitDefaults = {
+  transferSeconds: 120,
+  processCacheBytes: 134217728,
+  executionCacheBytes: 16777216,
+  runnerCacheBytes: 8388608,
+  cacheTtlMs: 2000,
+  ioConcurrency: 8,
+  ioInflightBytes: 33554432,
+  ioChunkBytes: 262144,
+  volumeFallbackBytes: 8388608,
+  directoryPageEntries: 256,
+  volumeOperations: 100000,
+  volumeEntries: 100000,
 };
 export function resourceLimits(values: ResourceLimits = {}): ResourceLimits {
   if (!values || typeof values !== "object" || Array.isArray(values))

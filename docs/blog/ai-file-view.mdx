@@ -30,7 +30,7 @@ import SequenceDiagram from "../../theme/SequenceDiagram"
 
 ```python
 # 在宿主应用里，SDK 可以直接调用数据源
-text = await session.read_file("/assets/2026-12/orders.csv")
+text = await session.vfs.read_file("/assets/2026-12/orders.csv")
 ```
 
 ```python

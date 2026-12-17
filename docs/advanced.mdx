@@ -38,7 +38,7 @@ async def main():
         # 使用已有 box 的片段可替换下面的 async with 及其内容
         async with box.spawn() as s:
             # 在会话 s 中运行的片段放在这里
-            print(await s.listdir("/workspace"))
+            print(await s.vfs.listdir("/workspace"))
     finally:
         await box.close()
 
@@ -58,7 +58,7 @@ try {
   const s = await box.spawn()
   try {
     // 在会话 s 中运行的片段放在这里
-    console.log(await s.listDir("/workspace"))
+    console.log(await s.vfs.listDir("/workspace"))
   } finally { await s.close() }
 } finally { await box.close() }
 ```

@@ -100,5 +100,5 @@ test("dynamic resources are read-only, serialized and revocable", async (t) => {
   assert.equal((await s.bash("cat skills/x")).stdout, "new");
   await s.setResource("/skills", null);
   assert.equal((await s.bash("test ! -e skills/x")).exitCode, 0);
-  await assert.rejects(s.download("/skills/x"));
+  await assert.rejects(s.vfs.download("/skills/x"));
 });

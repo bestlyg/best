@@ -562,13 +562,15 @@ try {
         }
       }
       if (path === "concepts/runtime" || path === "volumes/volume") {
-        const suffix = path === "concepts/runtime" ? "Runtime" : "Volume";
-        const names = await tables.locator("td code").allTextContents();
-        const documented = new Set(names.map((name) => name.split("(")[0]));
-        for (const key of implementations) {
-          if (key.endsWith(suffix))
-            assert.ok(documented.has(key), path + " missing export " + key);
-        }
+        const documented = new Set(
+          await tables.locator("td code").allTextContents(),
+        );
+        const expected =
+          path === "concepts/runtime"
+            ? ["bash", "python", "js", "ts"]
+            : [...implementations].filter((key) => key.endsWith("Volume"));
+        for (const key of expected)
+          assert.ok(documented.has(key), path + " missing " + key);
       }
 
       if (path === "concepts/execution") {
@@ -848,7 +850,7 @@ try {
       ["WinFsp", "backend/winfsp"],
       ["WSL2", "backend/wsl"],
       ["RxPY", "plugins/reactive"],
-      ["temporary_workspace", "api/python/temporary-workspace"],
+      ["RuntimeKind", "api/python/runtimekind"],
       ["执行脚本", "concepts/execution"],
       ["取消调用", "concepts/cancellation"],
       ["自定义卷", "volumes/custom"],

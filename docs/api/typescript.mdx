@@ -6,7 +6,7 @@ import ApiLookup from "../../theme/ApiLookup"
 
 # TypeScript API 参考
 
-`best-sandbox 0.4.0` · Node.js 22.19 及以上 · ESM · [Python API](./python) · [安装与用法](#安装与用法) · [运行完整示例](../guide#生成一份报告)
+`best-sandbox 0.5.0` · Node.js 22.19 及以上 · ESM · [Python API](./python) · [安装与用法](#安装与用法) · [运行完整示例](../guide#生成一份报告)
 
 <ApiLookup language="typescript" />
 
@@ -23,12 +23,9 @@ import ApiLookup from "../../theme/ApiLookup"
 
 ### 脚本运行时
 
-`Sandbox.create` 的 `runtimes` 选项接受内置对象或字符串标识。列表至少包含一项，每种语言只能出现一次。`box.runtimes` 和 `session.runtimes` 以只读形式给出选定的名称。`run` 会在入队前拒绝未启用的运行时。应用自行决定哪些工具使用[沙箱执行函数](../harness)。实际的解释器由执行端提供。
+`Sandbox.create` 的 `runtimes` 选项只接受字符串标识。列表至少包含一项，每种语言只能出现一次。`box.runtimes` 和 `session.runtimes` 以只读形式给出选定的名称。`run` 会在入队前拒绝未启用的运行时。应用自行决定哪些工具使用[沙箱执行函数](../harness)。实际的解释器由执行端提供。
 
-- [BashRuntime](./typescript/bashruntime) 选择非交互式 Bash
-- [PythonRuntime](./typescript/pythonruntime) 选择隔离模式的 Python
-- [NodeRuntime](./typescript/noderuntime) 选择 TypeScript 或 JavaScript
-- [RuntimeKind](./typescript/runtimekind) 指定脚本语言
+- [RuntimeKind](./typescript/runtimekind) 指定脚本语言，可选 bash、python、js、ts
 
 ### 身份与上下文
 
@@ -131,7 +128,7 @@ import ApiLookup from "../../theme/ApiLookup"
 
 ## 安装与用法
 
-用 `pnpm add /path/to/dist/best-sandbox-0.4.0.tgz` [安装本地压缩包](../release#使用本地发行包)。类、常量和函数使用普通导入，接口与类型别名使用 `import type`。下例只调用宿主文件 API，无需启动计算实例。
+用 `pnpm add /path/to/dist/best-sandbox-0.5.0.tgz` [安装本地压缩包](../release#使用本地发行包)。类、常量和函数使用普通导入，接口与类型别名使用 `import type`。下例只调用宿主文件 API，无需启动计算实例。
 
 ```ts
 import { Sandbox, type SandboxOptions } from "best-sandbox"
@@ -141,8 +138,8 @@ const box = Sandbox.create(options)
 try {
   const session = await box.spawn()
   try {
-    await session.writeFile("/workspace/message", "hello")
-    console.log(await session.readFile("/workspace/message"))
+    await session.vfs.writeFile("/workspace/message", "hello")
+    console.log(await session.vfs.readFile("/workspace/message"))
   } finally { await session.close() }
 } finally { await box.close() }
 ```

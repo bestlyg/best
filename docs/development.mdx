@@ -56,6 +56,8 @@ pnpm start
 
 假设脚本时限只有 1 秒，首次上传工作区却花了 3 秒。增量模式下，文件准备和回收各有独立的传输时限。只要上传未超过传输时限，脚本仍应获得完整的 1 秒。可沿现有的传输时限字段检查各层实现。
 
+修改资源限制时先编辑 `docs/public/sandbox.schema.json` 的 `properties.limits`，再依次运行 `pnpm run docs:toml` 和 `pnpm run docs:api`。第一步同步生成两个 SDK 的字段、上限、固定默认值和 TOML 表格，第二步更新公开 API。构建站点会校验这些产物。Rust Runner 独立校验请求，限制变化时需要同步核对 `runtime/src/limits.rs`。
+
 | 顺序 | 查看位置 | 核对内容 |
 |---|---|---|
 | 1. 配置 | [TOML](./toml/sandbox#limits-transfer-seconds)、[Python](./api/python/resourcelimits#resourcelimits-transfer-seconds)、[TypeScript](./api/typescript/resourcelimits#resourcelimits-transferseconds) | `limits.transfer_seconds` 和 `limits.transferSeconds` 都接受 1 至 3600 的整数，省略时有效值为 120 秒 |

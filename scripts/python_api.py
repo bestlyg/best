@@ -139,6 +139,9 @@ def members(node):
         function(node, "")
     elif type_alias(node):
         add("value", "类型", node.value)
+        if isinstance(node.value, ast.Subscript) and ast.unparse(node.value.value) == "Literal":
+            for item in node.value.slice.elts:
+                add(item.value, "取值", item)
     else:
         add("value", "常量", getattr(node, "annotation", None), node.value)
     return rows

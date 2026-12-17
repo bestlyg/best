@@ -9,9 +9,9 @@ test("file arguments, stdin and logical working directory", async (t) => {
     await s.close();
     await box.close();
   });
-  await s.mkdir("/workspace/out");
-  await s.writeFile("/workspace/mod.mts", "export const value:number=17");
-  await s.writeFile(
+  await s.vfs.mkdir("/workspace/out");
+  await s.vfs.writeFile("/workspace/mod.mts", "export const value:number=17");
+  await s.vfs.writeFile(
     "/workspace/test.mts",
     'import {value} from "./mod.mts";import {readFileSync} from "node:fs";import {basename} from "node:path";console.log(JSON.stringify([value,process.argv.slice(2),JSON.parse(readFileSync(0,"utf8")),basename(process.cwd())]))',
   );
@@ -117,7 +117,10 @@ test("typed positionals and command file bridge", async (t) => {
     [fail.exitCode, fail.stdout, fail.stderr],
     [7, "partial", "no data"],
   );
-  assert.equal((await s.download("/workspace/tmp/list.tsv")).length, 8 << 20);
+  assert.equal(
+    (await s.vfs.download("/workspace/tmp/list.tsv")).length,
+    8 << 20,
+  );
 });
 
 test("stream budgets and chunked file", async (t) => {
@@ -161,7 +164,7 @@ test("stream budgets and chunked file", async (t) => {
   const small = await s.bash("search small --output workspace/list");
   assert.equal(small.exitCode, 0);
   assert.equal(Buffer.byteLength(small.stdout), 84_292);
-  assert.equal((await s.download("/workspace/list")).length, 83_215);
+  assert.equal((await s.vfs.download("/workspace/list")).length, 83_215);
   const result = await s.bash(
     'search large --output workspace/list && test "$(wc -c < workspace/list)" -eq 8388608',
     { timeout: 90 },
@@ -174,7 +177,7 @@ test("stream budgets and chunked file", async (t) => {
     assert.equal(failed.stdout, "");
     assert.equal(failed.stderr, "Invalid command output\n");
     assert.ok(
-      Buffer.from(await s.download("/workspace/list")).equals(
+      Buffer.from(await s.vfs.download("/workspace/list")).equals(
         Buffer.from(body),
       ),
     );

@@ -8,6 +8,8 @@ import time
 from collections import OrderedDict
 from contextlib import asynccontextmanager
 
+from ._limit_values import _DEFAULT_LIMITS
+
 
 class VolumeLimitError(RuntimeError):
     pass
@@ -40,23 +42,22 @@ class Budget:
     """Single execution, shared across mounts. Call close even after cancellation."""
 
     def __init__(self, limits=None):
-        self.process = getattr(limits, "process_cache_bytes", None) or 128 << 20
-        self.capacity = getattr(limits, "execution_cache_bytes", None) or 16 << 20
-        self.inflight = getattr(limits, "io_inflight_bytes", None) or 32 << 20
-        self.concurrency = getattr(limits, "io_concurrency", None) or 8
-        self.chunk = min(
-            self.inflight, getattr(limits, "io_chunk_bytes", None) or 256 << 10
-        )
-        self.fallback = min(
-            self.inflight, getattr(limits, "volume_fallback_bytes", None) or 8 << 20
-        )
+        def value(key: str) -> int:
+            return getattr(limits, key, None) or _DEFAULT_LIMITS[key]
+
+        self.process = value("process_cache_bytes")
+        self.capacity = value("execution_cache_bytes")
+        self.inflight = value("io_inflight_bytes")
+        self.concurrency = value("io_concurrency")
+        self.chunk = min(self.inflight, value("io_chunk_bytes"))
+        self.fallback = min(self.inflight, value("volume_fallback_bytes"))
         self.directory_bytes = min(
             self.inflight, max(4 << 20, self.fallback, self.chunk)
         )
-        self.ttl = (getattr(limits, "cache_ttl_ms", None) or 2000) / 1000
-        self.page = getattr(limits, "directory_page_entries", None) or 256
-        self.entries = getattr(limits, "volume_entries", None) or 100000
-        self.operations = getattr(limits, "volume_operations", None) or 100000
+        self.ttl = value("cache_ttl_ms") / 1000
+        self.page = value("directory_page_entries")
+        self.entries = value("volume_entries")
+        self.operations = value("volume_operations")
         self.error = None
         self.closed = False
         self.bytes = 0

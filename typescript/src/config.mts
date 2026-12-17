@@ -99,7 +99,7 @@ export class SandboxConfig {
       "workspace_mode",
       "workspace_commit",
     ]);
-    this.runtimes = runtimeNames(data.runtimes, true);
+    this.runtimes = runtimeNames(data.runtimes);
     this.env = environment(data.env);
     if (data.limits !== undefined) this.limits = tomlLimits(data.limits);
     this.workspace = {

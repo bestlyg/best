@@ -55,7 +55,7 @@ async def test_js_module_and_cross_language_files(monkeypatch):
 
 
 async def test_runtime_selection_and_protocol(tmp_path, monkeypatch):
-    for bad in [[], ["ts", b.NodeRuntime()], ["node"], "js", [None]]:
+    for bad in [[], ["ts", "ts"], [{"kind": "ts"}], ["node"], "js", [None]]:
         with pytest.raises(ValueError):
             b.Sandbox.create(runtimes=bad)
     with pytest.raises(ValueError):
@@ -79,9 +79,7 @@ async def test_runtime_selection_and_protocol(tmp_path, monkeypatch):
         "timeout": 5,
         "maxOutput": 1024,
         "commands": [],
-        "trees": {},
-        "live": [],
-        "writable": [],
+        "mounts": {},
         "denyWrite": [],
     }
 
@@ -98,17 +96,17 @@ async def test_runtime_selection_and_protocol(tmp_path, monkeypatch):
         assert r.returncode and not r.stdout
         return r.stderr
 
-    for protocol in (0, 6, 8):
+    for protocol in (0, 7, 9):
         assert "protocol" in failure(protocol, "bash")
-    assert "runtime" in failure(7, "unknown")
+    assert "runtime" in failure(8, "unknown")
     for name in json.loads((HERE / "env-invalid.json").read_text()):
-        assert "environment" in failure(7, "bash", env={name: "x"})
+        assert "environment" in failure(8, "bash", env={name: "x"})
     monkeypatch.setenv("PATH", str(tmp_path))
-    assert "require node" in failure(7, "js")
+    assert "require node" in failure(8, "js")
 
 
 async def test_explicit_typescript():
-    box = b.Sandbox.create(runtimes=[b.NodeRuntime()])
+    box = b.Sandbox.create(runtimes=["ts"])
     async with box.spawn() as s:
         assert s.runtimes == ("ts",)
         result = await s.ts(
@@ -119,7 +117,7 @@ async def test_explicit_typescript():
 
 
 async def test_js_limits_cancellation_and_failed_writes():
-    enabled = [b.BashRuntime(), b.PythonRuntime(), b.NodeRuntime("js")]
+    enabled = ["bash", "python", "js"]
     box = b.Sandbox.create(runtimes=enabled)
     enabled.clear()
     async with box.spawn() as s:
@@ -127,7 +125,7 @@ async def test_js_limits_cancellation_and_failed_writes():
         failed = await s.js(
             'import {writeFile} from "node:fs/promises"; await writeFile("workspace/drop", "x"); process.exitCode = 7'
         )
-        assert failed.exit_code == 7 and not await s.listdir("/workspace")
+        assert failed.exit_code == 7 and not await s.vfs.listdir("/workspace")
         too_long = await s.js('console.log("abcdef")', max_output_bytes=3)
         assert too_long.exit_code and "limit" in too_long.stderr
         wait = "await new Promise(r => setTimeout(r, 5000))"
@@ -148,8 +146,8 @@ async def test_js_limits_cancellation_and_failed_writes():
 @pytest.mark.parametrize(
     ("runtime", "code"),
     [
-        (b.NodeRuntime("js"), "console.log(42)"),
-        (b.NodeRuntime("ts"), "const n: number = 42; console.log(n)"),
+        ("js", "console.log(42)"),
+        ("ts", "const n: number = 42; console.log(n)"),
     ],
 )
 async def test_node_only_executor(runtime, code):
@@ -157,7 +155,7 @@ async def test_node_only_executor(runtime, code):
     async with box.spawn() as s:
         with pytest.raises(ValueError, match="disabled"):
             s.bind_runtime("bash")
-        run = s.bind_runtime(runtime.kind)
+        run = s.bind_runtime(runtime)
         assert (await run(code)).stdout == "42\n"
     await box.close()
 
@@ -176,5 +174,5 @@ async def test_js_docker():
             env={"LABEL": "ok"},
         )
         assert not result.exit_code, result.stderr
-        assert await s.read_file("/workspace/data") == "ok"
+        assert await s.vfs.read_file("/workspace/data") == "ok"
     await box.close()

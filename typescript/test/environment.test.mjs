@@ -79,7 +79,7 @@ show_value --value "$APP_ENV"`,
     );
     assert.equal(result.exitCode, 0, result.stderr);
     assert.equal(result.stdout, "call-marker:call-marker42\ncall-marker");
-    assert.equal(await s.readFile("/input/literal"), "$APP_ENV");
+    assert.equal(await s.vfs.readFile("/input/literal"), "$APP_ENV");
     const value = "数据 ' \" = $(echo text)\n$HOME";
     const py = await s.python("import os; print(os.environ['APP_ENV'])", {
       env: { APP_ENV: value },

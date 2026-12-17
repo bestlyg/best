@@ -92,8 +92,8 @@ async def main():
     box = Sandbox.create(mounts={"/catalog": catalog})
     try:
         async with box.spawn(mounts={"/order": order}) as s:
-            rate = int(await s.read_file("/catalog/rate"))
-            count = int(await s.read_file("/order/count"))
+            rate = int(await s.vfs.read_file("/catalog/rate"))
+            count = int(await s.vfs.read_file("/order/count"))
             print(rate * count)  # 42
     finally:
         await box.close()
@@ -114,8 +114,8 @@ const box = Sandbox.create({ mounts: { "/catalog": catalog } })
 try {
   const s = await box.spawn({ mounts: { "/order": order } })
   try {
-    const rate = Number(await s.readFile("/catalog/rate"))
-    const count = Number(await s.readFile("/order/count"))
+    const rate = Number(await s.vfs.readFile("/catalog/rate"))
+    const count = Number(await s.vfs.readFile("/order/count"))
     console.log(rate * count) // 42
   } finally { await s.close() }
 } finally { await box.close() }
@@ -153,7 +153,7 @@ try {
 
 独立 VFS 可以限制 `deny_read`、`deny_write` 或 `denyRead`、`denyWrite`。会话将这些路径与 Sandbox、`spawn` 的[拒绝规则](../concepts/permissions)合并，读写还要满足[卷能力](./capabilities)。网络权限由 Sandbox 和会话配置控制。
 
-`s.read_file(path)` 与 `s.vfs.read_file(path)` 经过同一套检查，Node 端同理。原始卷由受信宿主持有，直接调用卷对象不会经过会话策略。只把授权的数据挂入会话，不要将凭证写进工作区。
+`s.vfs.read_file(path)` 与 `s.vfs.read_file(path)` 经过同一套检查，Node 端同理。原始卷由受信宿主持有，直接调用卷对象不会经过会话策略。只把授权的数据挂入会话，不要将凭证写进工作区。
 
 ## 文件何时可见
 
@@ -169,6 +169,8 @@ try {
 
 在宿主完成鉴权后，使用会话的 `set_resource` 或 `setResource` 发布一个新的顶层只读目录。它与脚本共用队列，前一个脚本完成后才会变更。相同路径可替换，传入空值即撤销。不要在等待当前脚本返回的命令回调中等待同一队列。
 
+每次替换前，SDK 会按创建会话时的规则检查整张候选挂载表。例如，macOS 不能添加 `bind` 卷，在 Linux 或 Docker 中也不能让新卷与已有直挂目录重叠。如果检查失败，调用会立即报错，原来的目录仍然可读，后续脚本继续使用原卷。检查通过只表示挂载策略有效，实际文件可用性仍取决于运行时的目录和服务状态。
+
 <Tabs>
 
 <Tab label="Python">
@@ -177,7 +179,7 @@ try {
 from best_sandbox import MemoryVolume
 
 await s.set_resource("/skills", MemoryVolume({"guide.txt": "v1"}))
-print(await s.read_file("/skills/guide.txt"))
+print(await s.vfs.read_file("/skills/guide.txt"))
 await s.set_resource("/skills", None)
 ```
 
@@ -189,7 +191,7 @@ await s.set_resource("/skills", None)
 import { MemoryVolume } from "best-sandbox"
 
 await s.setResource("/skills", new MemoryVolume({ "guide.txt": "v1" }))
-console.log(await s.readFile("/skills/guide.txt"))
+console.log(await s.vfs.readFile("/skills/guide.txt"))
 await s.setResource("/skills", null)
 ```
 

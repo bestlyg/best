@@ -22,7 +22,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 from best_sandbox import DirectoryVolume
 source = DirectoryVolume("data")
 async with box.spawn(mounts={"/input": source}) as s:
-    print(await s.listdir("/input"))
+    print(await s.vfs.listdir("/input"))
 ```
 
 </Tab>
@@ -33,7 +33,7 @@ async with box.spawn(mounts={"/input": source}) as s:
 import { DirectoryVolume } from "best-sandbox"
 const source = new DirectoryVolume("data")
 const s = await box.spawn({ mounts: { "/input": source } })
-try { console.log(await s.listDir("/input")) }
+try { console.log(await s.vfs.listDir("/input")) }
 finally { await s.close() }
 ```
 

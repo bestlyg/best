@@ -7,7 +7,7 @@ pageClass: api-reference api-detail
 
 [TypeScript API](../typescript) · [运行协议](../typescript#运行协议)
 
-单次执行请求。`timeout` 以秒计，`maxOutput` 以字节计。`trees` 使用不带斜线的挂载名，`live` 指定实时访问的卷。
+单次执行请求。`timeout` 以秒计，`maxOutput` 以字节计。`mounts` 使用不带斜线的挂载名，每条记录通过 `mode` 区分同步、直挂和实时访问。详见[请求帧](../../concepts/protocol#请求帧)。
 
 <!-- api:RunnerFrame -->
 
@@ -17,7 +17,7 @@ pageClass: api-reference api-detail
 
 | [`RunnerFrame`](#runnerframe) · 成员与类型 | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="runnerframe-protocol" data-path="protocol" href="#runnerframe-protocol"><code>protocol</code></a><br><code class="api-type">7</code><br><small>字段 · 必填</small> | SDK 和 Runner 使用的协议版本，固定为 7。 |
+| <a class="api-member" id="runnerframe-protocol" data-path="protocol" href="#runnerframe-protocol"><code>protocol</code></a><br><code class="api-type">8</code><br><small>字段 · 必填</small> | SDK 和 Runner 使用的协议版本，固定为 8。 |
 | <a class="api-member" id="runnerframe-limits" data-path="limits" href="#runnerframe-limits"><code>limits</code></a><br><code class="api-type"><a href="./resourcelimits">ResourceLimits</a></code><br><small>字段 · 可选</small> | 当前沙箱的资源上限，由执行端实施。 |
 | <a class="api-member" id="runnerframe-workspacecache" data-path="workspaceCache" href="#runnerframe-workspacecache"><code>workspaceCache</code></a><br><code class="api-type">string</code><br><small>字段 · 可选</small> | 每次打开会话生成的独立缓存标识。指定时工作区树使用字节数和 SHA-256 摘要。 |
 | <a class="api-member" id="runnerframe-collectonfailure" data-path="collectOnFailure" href="#runnerframe-collectonfailure"><code>collectOnFailure</code></a><br><code class="api-type">boolean</code><br><small>字段 · 可选</small> | 收到完整非零退出结果时仍收集文件。输出超限与传输异常除外。 |
@@ -33,18 +33,19 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="runnerframe-timeout" data-path="timeout" href="#runnerframe-timeout"><code>timeout</code></a><br><code class="api-type">number</code><br><small>字段 · 必填</small> | 本次执行的超时秒数。运行器应在超时后结束本次任务。 |
 | <a class="api-member" id="runnerframe-maxoutput" data-path="maxOutput" href="#runnerframe-maxoutput"><code>maxOutput</code></a><br><code class="api-type">number</code><br><small>字段 · 必填</small> | 标准输出和标准错误合计允许返回的字节上限。 |
 | <a class="api-member" id="runnerframe-commands" data-path="commands" href="#runnerframe-commands"><code>commands</code></a><br><code class="api-type">string&#91;&#93;</code><br><small>字段 · 必填</small> | 脚本可使用的宿主命令名列表。具体处理函数留在宿主。 |
-| <a class="api-member" id="runnerframe-trees" data-path="trees" href="#runnerframe-trees"><code>trees</code></a><br><code class="api-type">Record&lt;string, <a href="./runnerfiletree">RunnerFileTree</a>&gt;</code><br><small>字段 · 必填</small> | 以不带开头斜线的挂载名为键，值为该卷过滤后的完整暂存树。 |
-| <a class="api-member" id="runnerframe-binds" data-path="binds" href="#runnerframe-binds"><code>binds</code></a><br><code class="api-type">Record&lt;string, string&gt;</code><br><small>字段 · 可选</small> | 仅本地 Linux 和 Docker 可用。键为不含斜杠的挂载名，值为受信目录的绝对路径。对应 trees 项为空，不参与回写。 |
-| <a class="api-member" id="runnerframe-live" data-path="live" href="#runnerframe-live"><code>live</code></a><br><code class="api-type">string&#91;&#93;</code><br><small>字段 · 必填</small> | 按需访问的服务卷名列表，不带开头斜线。通过 RunnerDispatch 请求宿主读取。 |
-| <a class="api-member" id="runnerframe-writable" data-path="writable" href="#runnerframe-writable"><code>writable</code></a><br><code class="api-type">string&#91;&#93;</code><br><small>字段 · 必填</small> | 本次允许回写的暂存卷名列表。每项修改仍须通过权限与版本校验。 |
+| <a class="api-member" id="runnerframe-mounts" data-path="mounts" href="#runnerframe-mounts"><code>mounts</code></a><br><code class="api-type">Record&lt;string, { mode: "sync"; files: <a href="./runnerfiletree">RunnerFileTree</a>; writable: boolean; } &#124; { mode: "bind"; source: string; writable: boolean; } &#124; { mode: "fuse" &#124; "webdav" &#124; "projfs"; writable: boolean; }&gt;</code><br><small>字段 · 必填</small> | 每个挂载名对应一条记录，名称不带开头斜线。每次请求独立校验。 |
 | <a class="api-member" id="runnerframe-denywrite" data-path="denyWrite" href="#runnerframe-denywrite"><code>denyWrite</code></a><br><code class="api-type">string&#91;&#93;</code><br><small>字段 · 必填</small> | 禁止修改的逻辑路径及其子树。包括读拒绝和显式写拒绝两部分。 |
+| <a class="api-member" id="runnerframe-mounts-key-mode" data-path="mounts.&#91;key&#93;.mode" href="#runnerframe-mounts-key-mode"><code>mounts.<wbr>&#91;key&#93;.<wbr>mode</code></a><br><code class="api-type">"sync" &#124; "bind" &#124; "fuse" &#124; "webdav" &#124; "projfs"</code><br><small>字段 · 必填 · 调用约定</small> | sync 使用暂存文件，bind 直挂受信本地目录，fuse、webdav 和 projfs 按需回调宿主。 |
+| <a class="api-member" id="runnerframe-mounts-key-writable" data-path="mounts.&#91;key&#93;.writable" href="#runnerframe-mounts-key-writable"><code>mounts.<wbr>&#91;key&#93;.<wbr>writable</code></a><br><code class="api-type">boolean</code><br><small>字段 · 必填 · 调用约定</small> | 是否允许写入。同步卷回写还需通过路径和版本校验，webdav 与 projfs 必须为 false。 |
+| <a class="api-member" id="runnerframe-mounts-key-files" data-path="mounts.&#91;key&#93;.files" href="#runnerframe-mounts-key-files"><code>mounts.<wbr>&#91;key&#93;.<wbr>files</code></a><br><code class="api-type"><a href="./runnerfiletree">RunnerFileTree</a></code><br><small>字段 · 可选 · 调用约定</small> | 仅 sync 必填。相对路径映射到 Base64 文件内容或代表目录的 null。增量工作区使用大小和摘要。 |
+| <a class="api-member" id="runnerframe-mounts-key-source" data-path="mounts.&#91;key&#93;.source" href="#runnerframe-mounts-key-source"><code>mounts.<wbr>&#91;key&#93;.<wbr>source</code></a><br><code class="api-type">string</code><br><small>字段 · 可选 · 调用约定</small> | 仅 bind 必填。受信宿主目录绝对路径，只允许本机 Linux 和 Docker，禁止远程转发。 |
 
 ## 定义与源码注释
 
 ```ts
 /** A single Runner protocol for inline source and mounted scripts. */
 export type RunnerFrame = {
-  protocol: 7;
+  protocol: 8;
   limits?: ResourceLimits;
   workspaceCache?: string;
   collectOnFailure?: boolean;
@@ -61,11 +62,24 @@ export type RunnerFrame = {
   timeout: number;
   maxOutput: number;
   commands: string[];
-  trees: Record<string, RunnerFileTree>;
-  /** Trusted local DirectoryVolume roots, keyed by mount name without the slash. */
-  binds?: Record<string, string>;
-  live: string[];
-  writable: string[];
+  /** One descriptor per mount name without the leading slash. Bind sources are local only. */
+  mounts: Record<
+    string,
+    | {
+        mode: "sync";
+        files: RunnerFileTree;
+        writable: boolean;
+      }
+    | {
+        mode: "bind";
+        source: string;
+        writable: boolean;
+      }
+    | {
+        mode: "fuse" | "webdav" | "projfs";
+        writable: boolean;
+      }
+  >;
   denyWrite: string[];
 };
 ```

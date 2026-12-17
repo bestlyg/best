@@ -29,7 +29,7 @@ async def main():
                 {"command": "echo $((2 * $(cat workspace/value)))"}
             )
             assert output.strip() == "42"
-            assert await session.read_file("/workspace/value") == "21\n"
+            assert await session.vfs.read_file("/workspace/value") == "21\n"
             print("LangChain", output.strip())
     finally:
         await box.close()

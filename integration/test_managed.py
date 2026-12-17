@@ -36,10 +36,10 @@ async def test_managed_node_with_python_lease():
                  commands:[new Command("reply",{input:z.object({text:z.string()}),output:z.string(),handler:(_,req)=>req.text})]});
                 const s=await box.spawn();
                 try{
-                  await s.upload("/workspace/input",Buffer.alloc(9<<20,42));
+                  await s.vfs.upload("/workspace/input",Buffer.alloc(9<<20,42));
                   const r=await s.bash("cp input output;reply --text complete",{cwd:"/workspace"});
                   assert.equal(r.stdout,"complete");
-                  assert.equal((await s.download("/workspace/output")).length,9<<20);
+                  assert.equal((await s.vfs.download("/workspace/output")).length,9<<20);
                   assert.equal(events[0].sentBytes,9<<20);assert.equal(events[0].receivedBytes,9<<20);
                   assert.equal((await backend.status())[0].leases,2);
                   process.stdout.write(s.instanceId);
@@ -54,7 +54,7 @@ async def test_managed_node_with_python_lease():
                     out, err = await asyncio.wait_for(proc.communicate(), 40)
                     assert proc.returncode == 0, err.decode()
                     assert out.decode() == session.instance_id
-                    assert await session.listdir("/workspace") == []
+                    assert await session.vfs.listdir("/workspace") == []
                 finally:
                     if proc.returncode is None:
                         proc.kill()

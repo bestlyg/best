@@ -31,94 +31,6 @@ NOTES = {
         "按平台默认",
         "宿主资源上限。仅第一份配置可指定。详见[资源限制](../concepts/isolation#资源限制)。",
     ),
-    "limits.cpu_seconds": (
-        "使用后端默认",
-        "每个进程的 CPU 秒数。与等待 I/O 期间也计时的 timeout 分开计算。",
-    ),
-    "limits.memory_bytes": (
-        "使用后端默认",
-        "Linux 使用每进程虚拟地址空间上限，Docker 和 Windows 限制容器或作业内存。macOS 不支持。",
-    ),
-    "limits.processes": (
-        "使用后端默认",
-        "Linux 使用真实用户的进程和线程数量上限。Docker 和 Windows 分别按容器和作业计数。macOS 不支持。",
-    ),
-    "limits.file_bytes": (
-        "使用后端默认",
-        "脚本可写的单个普通文件上限。增量工作区每个文件至多 64 MiB。原生 Windows 不支持此项。",
-    ),
-    "limits.scratch_bytes": (
-        "使用后端默认",
-        "仅限制 /tmp 的临时磁盘用量，要求支持 --size 的 Bubblewrap 或 Docker。",
-    ),
-    "limits.workspace_bytes": (
-        "使用后端默认",
-        "每次准备和提交工作区时的文件总字节上限。内联模式最多 32 MiB，增量模式最多 256 MiB。",
-    ),
-    "limits.files": (
-        "使用后端默认",
-        "工作区条目数，包括文件和目录。默认最多 4096 项。",
-    ),
-    "limits.timeout": (
-        "使用后端默认",
-        "单次执行的最长等待秒数。调用方只能缩短，排队时间不计入。",
-    ),
-    "limits.process_cache_bytes": (
-        "`134217728`",
-        "SDK 共享缓存预算，单位为字节。并发执行采用活动配置中最小的上限。",
-    ),
-    "limits.execution_cache_bytes": (
-        "`16777216`",
-        "单次执行所有实时卷共享的目录、版本和文件块缓存预算，单位为字节。",
-    ),
-    "limits.runner_cache_bytes": (
-        "`8388608`",
-        "单次 Runner 的 FUSE 目录缓存总预算，单位为字节。各挂载平分，只读挂载生效。",
-    ),
-    "limits.cache_ttl_ms": (
-        "`2000`",
-        "目录项和文件块缓存的最长保留毫秒数。可写卷目录最多保留 250 毫秒。",
-    ),
-    "limits.io_concurrency": (
-        "`8`",
-        "SDK 同时处理的实时卷 I/O 请求数。并发执行共享上限。",
-    ),
-    "limits.io_inflight_bytes": (
-        "`33554432`",
-        "SDK 实时卷请求合计可预留的在途数据字节数。按活动配置中的最小上限调度。",
-    ),
-    "limits.io_chunk_bytes": (
-        "`262144`",
-        "文件范围读取和 Runner 实时卷分块的最大字节数。实际按在途预算缩小。",
-    ),
-    "limits.volume_fallback_bytes": (
-        "`8388608`",
-        "实时卷缺少范围读取或源站忽略 Range 时允许整读的最大字节数，同时受在途预算约束。",
-    ),
-    "limits.directory_page_entries": (
-        "`256`",
-        "Runner 单次请求返回的最大目录条目数。末页之后结束枚举。",
-    ),
-    "limits.volume_operations": (
-        "`100000`",
-        "单次执行全部实时卷的宿主回调总次数，包括目录分页和分块读取。",
-    ),
-    "limits.volume_entries": (
-        "`100000`",
-        "单次执行从实时卷提供方获取的目录条目总数。缓存命中不重复计数。",
-    ),
-    "limits.transfer_seconds": (
-        "120",
-        "工作区传输时限。增量模式下，准备和回收各有一份独立的秒数预算。",
-    ),
-    "limits.stderr_bytes": (
-        "共用输出预算",
-        "单独限制标准错误字节数。设置后 output_bytes 只限制标准输出。",
-    ),
-    "limits.output_bytes": (
-        "使用后端默认",
-        "限制脚本输出与每次 streams 命令回调。默认两路文本合计 1 MiB，文件正文另计。",
-    ),
     "runtimes": (
         'Python `["bash", "python"]`，Node `["bash", "ts"]`',
         "按顺序启用脚本入口。显式列表整体替换默认值，执行端要安装对应解释器。只有第一份文件能设置。",
@@ -414,6 +326,65 @@ def check_example(source, paths, page):
             raise ValueError(f"{page} example is missing {path}")
 
 
+def generate_limits(fields, check):
+    """Generate SDK literals without a runtime dependency on the documentation site."""
+
+    def write(file, body, markers=None):
+        source = file.read_text() if file.exists() else ""
+        if markers:
+            start, end = markers
+            offset = source.index(start)
+            body = source[:offset] + body + source[source.index(end, offset) :]
+        if body != source:
+            if check:
+                raise ValueError(f"{file} is out of date. Run pnpm run docs:toml")
+            file.write_text(body)
+
+    def camel(key):
+        return re.sub(r"_([a-z])", lambda m: m[1].upper(), key)
+
+    for key, spec in fields.items():
+        if spec["type"] != "integer" or spec["minimum"] != 1:
+            raise ValueError(f"Unexpected resource limit type or lower bound: {key}")
+        default = "共用输出预算" if key == "stderr_bytes" else "使用后端默认"
+        if "default" in spec:
+            default = f"`{spec['default']}`"
+        NOTES[f"limits.{key}"] = default, spec["description"]
+
+    py = DOCS.parent / "python/src/best_sandbox"
+    ts = DOCS.parent / "typescript/src/limits.mts"
+    header = "Generated from sandbox.schema.json by pnpm run docs:toml."
+    tables = {"maximum": "_MAX_LIMITS", "default": "_DEFAULT_LIMITS"}
+    constants = f"# {header}\n"
+    declarations = f"// {header}\nexport type ResourceLimits = Readonly<{{\n"
+    declarations += "".join(f"  {camel(k)}?: number;\n" for k in fields) + "}>;\n"
+    for name, variable in tables.items():
+        values = {k: v[name] for k, v in fields.items() if name in v}
+        constants += variable + " = {\n"
+        constants += "".join(f'    "{k}": {v},\n' for k, v in values.items()) + "}\n"
+        declarations += (
+            "const maximum = {\n"
+            if name == "maximum"
+            else "export const limitDefaults = {\n"
+        )
+        declarations += (
+            "".join(f"  {camel(k)}: {v},\n" for k, v in values.items()) + "};\n"
+        )
+    write(py / "_limit_values.py", constants)
+    write(
+        py / "config.py",
+        f"    # {header}\n"
+        + "".join(f"    {k}: int | None = None\n" for k in fields)
+        + "\n",
+        ("    # Generated from sandbox.schema.json", "    def __post_init__("),
+    )
+    write(
+        ts,
+        declarations,
+        ("// Generated from sandbox.schema.json", "export function resourceLimits"),
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
@@ -440,6 +411,8 @@ def main():
     pages = defaultdict(dict)
     for name, notes in [("sandbox", NOTES), ("requirements", LIMITS)]:
         schema = json.loads((DOCS / "public" / f"{name}.schema.json").read_text())
+        if name == "sandbox":
+            generate_limits(schema["properties"]["limits"]["properties"], check)
         fields = schema_fields(schema)
         if diff := {key for key, _, _ in fields} ^ notes.keys():
             raise ValueError(f"{name} fields and notes differ: {sorted(diff)}")

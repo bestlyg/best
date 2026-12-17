@@ -20,7 +20,7 @@ async def main():
     box = Sandbox.create()
     try:
         async with box.spawn() as s:
-            print(await s.listdir("/"))
+            print(await s.vfs.listdir("/"))
             assert s.instance_id is None
     finally:
         await box.close()
@@ -38,7 +38,7 @@ const box = Sandbox.create()
 try {
   const s = await box.spawn()
   try {
-    console.log(await s.listDir("/"), s.instanceId)
+    console.log(await s.vfs.listDir("/"), s.instanceId)
   } finally {
     await s.close()
   }

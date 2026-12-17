@@ -100,7 +100,7 @@ b = total(Path("assets/upload/orders.csv"))
 Path("workspace/diff.txt").write_text(str(b - a))
 """)
             assert result.exit_code == 0, result.stderr
-            print(await session.read_file("/workspace/diff.txt"))
+            print(await session.vfs.read_file("/workspace/diff.txt"))
     finally:
         await box.close()
 

@@ -17,6 +17,7 @@ from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, build_opener
 
 from ._guest import prepare as _prepare_guest
+from ._limit_values import _DEFAULT_LIMITS
 from .volumes import _NoRedirect
 
 _GUEST = "best-sandbox-runner"
@@ -171,47 +172,31 @@ class _Local(SandboxBackend):
         self.volume_mode = volume_mode
 
     async def open(self, scope):
-        if self.name not in (
-            "docker",
-            {"linux": "linux", "darwin": "macos"}.get(sys.platform),
-        ):
+        if self.name != {"linux": "linux", "darwin": "macos"}.get(sys.platform):
             raise RuntimeError("Wrong host platform")
 
-        session = isinstance(self, DockerSandboxBackend) and self.lifecycle == "session"
-        pipe = (
-            _RunnerPipe([str(_runner()), "--docker-session"], persistent=True)
-            if session
-            else None
-        )
-
         async def run(cfg, dispatch):
-            local = pipe or _RunnerPipe(
-                [str(_runner()), *(["--local-bind"] if cfg.get("binds") else [])]
-            )
-            return await local.run(
+            return await _local_pipe(cfg).run(
                 {
                     **cfg,
                     "backend": self.name,
                     **(
-                        {"webdav": True}
-                        if self.volume_mode == "webdav" and cfg["live"]
-                        else {}
-                    ),
-                    **(
                         {"python": str(self.python), "runtimePaths": self.runtime_paths}
                         if isinstance(self, MacOSSandboxBackend)
-                        else {}
-                    ),
-                    **(
-                        {"image": self.image}
-                        if isinstance(self, DockerSandboxBackend)
                         else {}
                     ),
                 },
                 dispatch,
             )
 
-        return _Execution(scope.sandbox_id, run, pipe.close if pipe else None)
+        return _Execution(scope.sandbox_id, run)
+
+
+def _local_pipe(cfg):
+    args = [str(_runner())]
+    if any(m["mode"] == "bind" for m in cfg["mounts"].values()):
+        args.append("--local-bind")
+    return _RunnerPipe(args)
 
 
 class MacOSSandboxBackend(_Local):
@@ -334,7 +319,7 @@ class WinFspBackend(SandboxBackend):
         return _windows_execution(self, scope)
 
 
-class DockerSandboxBackend(_Local):
+class DockerSandboxBackend(SandboxBackend):
     """Use a preloaded local container image with no network or host command callbacks."""
 
     name = "docker"
@@ -349,7 +334,20 @@ class DockerSandboxBackend(_Local):
         if not re.fullmatch("[a-zA-Z0-9][a-zA-Z0-9./_:@-]+", image):
             raise ValueError("Invalid image")
         self.image = image
-        super().__init__()
+
+    async def open(self, scope):
+        pipe = (
+            _RunnerPipe([str(_runner()), "--docker-session"], persistent=True)
+            if self.lifecycle == "session"
+            else None
+        )
+
+        async def run(cfg, dispatch):
+            return await (pipe or _local_pipe(cfg)).run(
+                {**cfg, "backend": self.name, "image": self.image}, dispatch
+            )
+
+        return _Execution(scope.sandbox_id, run, pipe.close if pipe else None)
 
 
 def _platform_backend():
@@ -750,7 +748,10 @@ class E2BSandboxBackend(SandboxBackend):
             try:
                 budget = (
                     cfg["timeout"]
-                    + 2 * cfg.get("limits", {}).get("transferSeconds", 120)
+                    + 2
+                    * cfg.get("limits", {}).get(
+                        "transferSeconds", _DEFAULT_LIMITS["transfer_seconds"]
+                    )
                     + 10
                 )
                 if owner is None:

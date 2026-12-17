@@ -1,7 +1,7 @@
-import { BashRuntime, NodeRuntime, PythonRuntime, Sandbox } from "best-sandbox";
+import { Sandbox } from "best-sandbox";
 
 const box = Sandbox.create({
-  runtimes: [new BashRuntime(), new PythonRuntime(), new NodeRuntime("js")],
+  runtimes: ["bash", "python", "js"],
 });
 try {
   const s = await box.spawn();

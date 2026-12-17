@@ -412,8 +412,14 @@ class InstanceManager:
                     frame = msg["run"]
                     if not isinstance(frame, dict):
                         raise TypeError("Invalid execution request")
-                    if "binds" in frame:
-                        raise ValueError("Local bind mounts cannot be forwarded")
+                    mounts = frame.get("mounts")
+                    if not isinstance(mounts, dict) or any(
+                        not isinstance(m, dict)
+                        or m.get("mode") not in ("sync", self._backend.volume_mode)
+                        or "source" in m
+                        for m in mounts.values()
+                    ):
+                        raise ValueError("Invalid mount for managed execution")
                     if "workspaceCache" in frame:
                         if token and token != frame["workspaceCache"]:
                             raise ValueError("Workspace changed within lease")

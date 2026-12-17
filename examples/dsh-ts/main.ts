@@ -67,7 +67,7 @@ try {
     const output = await call("echo $((2 * $(cat workspace/value)))", "two");
     assert.equal(output.trim(), "42");
     assert.equal(session.inspect().executions.two, "succeeded");
-    assert.equal(await session.readFile("/workspace/value"), "21\n");
+    assert.equal(await session.vfs.readFile("/workspace/value"), "21\n");
     console.log("DSH", output.trim());
   });
   assert.deepEqual(ctx.tools.definitions(), original);

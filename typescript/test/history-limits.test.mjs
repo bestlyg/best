@@ -13,14 +13,14 @@ test("history deduplicates blocks, compares versions and restores a file", async
     await s.close();
     await box.close();
   });
-  await s.mkdir("/workspace/sub");
-  await s.upload("/workspace/sub/a", Buffer.alloc(2 << 20, 120));
-  await s.writeFile("/workspace/b", "before");
+  await s.vfs.mkdir("/workspace/sub");
+  await s.vfs.upload("/workspace/sub/a", Buffer.alloc(2 << 20, 120));
+  await s.vfs.writeFile("/workspace/b", "before");
   const first = await history.capture(s);
   assert.equal(await history.capture(s), first);
   assert.equal((await store.listDir("")).length, 3);
-  await s.writeFile("/workspace/b", "after");
-  await s.remove("/workspace/sub/a");
+  await s.vfs.writeFile("/workspace/b", "after");
+  await s.vfs.remove("/workspace/sub/a");
   const second = await history.capture(s);
   assert.deepEqual(await history.diff(first, second), {
     added: [],
@@ -28,7 +28,7 @@ test("history deduplicates blocks, compares versions and restores a file", async
     removed: ["sub/a"],
   });
   await history.restore(s, first, { path: "sub/a" });
-  assert.equal(await s.readFile("/workspace/b"), "after");
+  assert.equal(await s.vfs.readFile("/workspace/b"), "after");
   const lengths = [];
   for await (const block of history.read(first, "sub/a"))
     lengths.push(block.length);
@@ -58,7 +58,7 @@ test("configured resource ceilings cannot be raised by scripts", async (t) => {
   await assert.rejects(
     s.bash("echo 123456789123456789 > x", { cwd: "/workspace" }),
   );
-  assert.deepEqual(await s.listDir("/workspace"), []);
+  assert.deepEqual(await s.vfs.listDir("/workspace"), []);
   assert.throws(() => b.Sandbox.create({ limits: { files: -2 } }));
   assert.throws(() => new b.SandboxConfig({ limits: { cpuSeconds: 1 } }));
 });

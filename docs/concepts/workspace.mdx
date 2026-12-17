@@ -17,8 +17,6 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 </div>
 
-Python 还有宿主侧的 [Workspace](../api/python/workspace) 和 [temporary_workspace](../api/python/temporary-workspace)。前者操作指定目录，后者在退出上下文时自动清理。它们适合受信代码准备文件，不提供脚本隔离。
-
 ## 让下一轮读到本轮成果
 
 下面使用已有的 [box](./sandbox) 和一个专用目录。首次运行后宿主目录中出现 `summary.txt`。下一次打开时在相同授权范围内挂载同一目录，即可读回 `10`。应用应按[存储键](./storage)选择目录并管理并发写入。
@@ -35,8 +33,8 @@ folder = Path("reports").resolve()
 folder.mkdir(exist_ok=True)
 volume = DirectoryVolume(folder, capabilities=VolumeCapabilities.read_write())
 async with box.spawn(session_id="sales", mounts={"/workspace": volume}) as session:
-    await session.write_file("/workspace/summary.txt", "10")
-    Path("report.zip").write_bytes(await session.archive())
+    await session.vfs.write_file("/workspace/summary.txt", "10")
+    Path("report.zip").write_bytes(await session.vfs.snapshot())
 ```
 
 </Tab>
@@ -55,8 +53,8 @@ const s = await box.spawn({
   sessionId: "sales", mounts: { "/workspace": volume }
 })
 try {
-  await s.writeFile("/workspace/summary.txt", "10")
-  await writeFile("report.zip", await s.archive())
+  await s.vfs.writeFile("/workspace/summary.txt", "10")
+  await writeFile("report.zip", await s.vfs.snapshot())
 } finally {
   await s.close()
 }

@@ -27,9 +27,6 @@ import {
   type RunnerReply,
   type RunnerFileTree,
   type RunnerDispatch,
-  NodeRuntime,
-  BashRuntime,
-  PythonRuntime,
   type RuntimeKind,
   type RuntimeExecutor,
   type SandboxResult,
@@ -46,8 +43,13 @@ function runBackend(
   frame: RunnerFrame,
   dispatch: RunnerDispatch,
 ): Promise<RunnerReply> {
-  const trees: Record<string, RunnerFileTree> = frame.trees;
-  return handle.run({ ...frame, trees }, dispatch, AbortSignal.timeout(1000));
+  for (const mount of Object.values(frame.mounts)) {
+    if (mount.mode === "sync") {
+      const files: RunnerFileTree = mount.files;
+      void files;
+    }
+  }
+  return handle.run(frame, dispatch, AbortSignal.timeout(1000));
 }
 if (process.platform === "darwin") localBackend({ volumeMode: "webdav" });
 // @ts-expect-error WebDAV is only supported on the macOS backend.
@@ -109,7 +111,7 @@ await box.spawn({ mounts: { input } });
 // @ts-expect-error Mount values must implement Volume.
 new VirtualFileSystem({ "/input": "data" });
 const jsBox = Sandbox.create({
-  runtimes: [new BashRuntime(), new PythonRuntime(), new NodeRuntime("js")],
+  runtimes: ["bash", "python", "js"],
 });
 const js = await jsBox.spawn();
 const kind: RuntimeKind = js.runtimes[2];
