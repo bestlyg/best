@@ -6,7 +6,6 @@ import ctypes as c
 import functools
 import msvcrt
 import os
-from pathlib import Path
 import re
 import shutil
 import struct
@@ -15,6 +14,7 @@ import tempfile
 import threading
 import time
 import uuid
+from pathlib import Path
 
 P = c.c_void_p
 W = c.c_wchar_p
@@ -66,7 +66,21 @@ def validate(cfg, native):
         require(
             key not in env
             and key
-            not in "SYSTEMROOT WINDIR COMSPEC TEMP TMP USERPROFILE APPDATA LOCALAPPDATA PATHEXT HOME PATH LANG TMPDIR".split()
+            not in [
+                "SYSTEMROOT",
+                "WINDIR",
+                "COMSPEC",
+                "TEMP",
+                "TMP",
+                "USERPROFILE",
+                "APPDATA",
+                "LOCALAPPDATA",
+                "PATHEXT",
+                "HOME",
+                "PATH",
+                "LANG",
+                "TMPDIR",
+            ]
             and not key.startswith(
                 ("BEST_SANDBOX_", "NODE_", "PYTHON", "DYLD_", "LD_")
             ),
@@ -191,7 +205,7 @@ def launch(root, cfg, sid, script, stopped):
     )
     env.update(
         dict.fromkeys(
-            "HOME TEMP TMP TMPDIR USERPROFILE APPDATA LOCALAPPDATA".split(),
+            ["HOME", "TEMP", "TMP", "TMPDIR", "USERPROFILE", "APPDATA", "LOCALAPPDATA"],
             str(root / "tmp"),
         )
     )
@@ -273,7 +287,7 @@ def launch(root, cfg, sid, script, stopped):
         process = P.from_buffer(pi)
         kernel.CloseHandle(P.from_buffer(pi, 8))
         stack.callback(kernel.CloseHandle, process)
-        result = dict(exitCode=1, timedOut=False, outputLimited=False)
+        result = {"exitCode": 1, "timedOut": False, "outputLimited": False}
         output = [bytearray(), bytearray()]
         budget = [cfg["maxOutput"], limits.get("stderrBytes")]
         until = time.monotonic() + cfg["timeout"]
@@ -385,7 +399,7 @@ def projection(root, callback, chunk):
                 try:
                     with lock:
                         return fn(data, *args)
-                except Exception:
+                except Exception:  # noqa: BLE001 - a ProjFS callback must return an HRESULT.
                     return -2147024894
 
             hooks.append(dispatch)

@@ -2,10 +2,10 @@
 
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -31,20 +31,20 @@ def invoke(tmp_path, request):
         (tools / "bwrap").symlink_to(bwrap)
 
     def call(**updates):
-        frame = dict(
-            protocol=9,
-            kind="bash",
-            code='printf "%s" "$VALUE"; printf ok > workspace/file',
-            backend="macos" if sys.platform == "darwin" else "linux",
-            env={"VALUE": "hello"},
-            timeout=5,
-            maxOutput=128,
-            mounts={"workspace": {"mode": "sync", "files": {}, "writable": True}},
-            denyWrite=[],
-            commands=[],
-            argv=[],
-            limits={},
-        )
+        frame = {
+            "protocol": 9,
+            "kind": "bash",
+            "code": 'printf "%s" "$VALUE"; printf ok > workspace/file',
+            "backend": "macos" if sys.platform == "darwin" else "linux",
+            "env": {"VALUE": "hello"},
+            "timeout": 5,
+            "maxOutput": 128,
+            "mounts": {"workspace": {"mode": "sync", "files": {}, "writable": True}},
+            "denyWrite": [],
+            "commands": [],
+            "argv": [],
+            "limits": {},
+        }
         frame.update(updates)
         # AgentENV sends the request in a regular file and has no callback stream.
         path = tmp_path / "request"
@@ -56,6 +56,7 @@ def invoke(tmp_path, request):
                 stdin=stream,
                 env={**os.environ, "PATH": str(tools)},
                 capture_output=True,
+                check=False,
                 timeout=12,
                 text=True,
             )

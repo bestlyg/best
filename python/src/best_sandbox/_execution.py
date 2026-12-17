@@ -33,6 +33,40 @@ if WINDOWS:
         sys.path.append(str(Path(__file__).resolve().parent))
         import _windows as win
 BLOCK = 1 << 20
+# Failed I/O, malformed JSON and missing fields become protocol failures.
+REQUEST_ERRORS = (
+    OSError,
+    ValueError,
+    TypeError,
+    LookupError,
+    OverflowError,
+    RecursionError,
+)
+RESERVED_ENV = {
+    "PATH",
+    "HOME",
+    "TMPDIR",
+    "TMP",
+    "TEMP",
+    "LANG",
+    "ENV",
+    "BASH_ENV",
+    "NODE_OPTIONS",
+    "NODE_PATH",
+    "NODE_EXTRA_CA_CERTS",
+    "NODE_V8_COVERAGE",
+    "NODE_COMPILE_CACHE",
+    "NODE_REDIRECT_WARNINGS",
+    "BASHOPTS",
+    "SHELLOPTS",
+    "IFS",
+    "CDPATH",
+    "GLOBIGNORE",
+    "PWD",
+    "OLDPWD",
+    "SHLVL",
+    "_",
+}
 exchange = threading.RLock()
 stopped = threading.Event()
 if WINDOWS:
@@ -346,7 +380,7 @@ def handle_command(stream):
                     result[key] = data[start : start + size].decode()
                     start += size
         return json.dumps(result, ensure_ascii=False).encode() + b"\n"
-    except Exception:
+    except REQUEST_ERRORS:
         return b"{}\n"
 
 
@@ -464,6 +498,7 @@ def webdav(path, chunk):
                 )
 
             info = call("stat") if rel else {"dir": True}
+            check(isinstance(info, dict))
             size = info.get("size")
             if self.command == "PROPFIND":
                 if depth not in ("0", "1"):
@@ -543,7 +578,7 @@ def webdav(path, chunk):
         def do_GET(self):
             try:
                 self.handle_request()
-            except Exception:
+            except REQUEST_ERRORS:
                 with contextlib.suppress(OSError):
                     self.headers_for(404)
 
@@ -792,7 +827,10 @@ class Container:
     def close(self):
         if self.id:
             p = subprocess.run(
-                ["docker", "rm", "-f", self.id], capture_output=True, timeout=15
+                ["docker", "rm", "-f", self.id],
+                capture_output=True,
+                timeout=15,
+                check=False,
             )
             check(
                 not p.returncode or b"No such container" in p.stderr,
@@ -1007,17 +1045,17 @@ def capture(args, env, cwd, source, cfg, **opts):
         proc.wait()
         for stream in (proc.stdin, proc.stdout, proc.stderr):
             stream.close()
-    return dict(
-        stdout=buffers[0].decode(errors="replace"),
-        stderr="Timeout"
+    return {
+        "stdout": buffers[0].decode(errors="replace"),
+        "stderr": "Timeout"
         if timeout
         else "Output limit exceeded"
         if overflow
         else buffers[1].decode(errors="replace"),
-        exitCode=124 if timeout else 1 if overflow else proc.returncode,
-        timedOut=timeout,
-        outputLimited=overflow,
-    )
+        "exitCode": 124 if timeout else 1 if overflow else proc.returncode,
+        "timedOut": timeout,
+        "outputLimited": overflow,
+    }
 
 
 def run(root, cfg, container):
@@ -1046,15 +1084,15 @@ def run(root, cfg, container):
         if mac
         else "/run/best/bin:/usr/local/bin:/usr/bin:/bin"
     )
-    env = dict(
-        PATH=path,
-        LANG="C.UTF-8",
-        TMPDIR=tmp,
-        TMP=tmp,
-        TEMP=tmp,
-        HOME=tmp,
-        BEST_SANDBOX_WORKSPACE=str(view / "workspace") if mac else "/workspace",
-    )
+    env = {
+        "PATH": path,
+        "LANG": "C.UTF-8",
+        "TMPDIR": tmp,
+        "TMP": tmp,
+        "TEMP": tmp,
+        "HOME": tmp,
+        "BEST_SANDBOX_WORKSPACE": str(view / "workspace") if mac else "/workspace",
+    }
     if cfg["commands"]:
         commands(root / "bin", cfg, python)
     # Apply hard resource limits to the child only.
@@ -1108,11 +1146,10 @@ def execute(cfg, container):
     cfg.setdefault("limits", {})
     cfg.setdefault("argv", [])
     cfg.setdefault("commandFiles", {})
-    reserved = "PATH HOME TMPDIR TMP TEMP LANG ENV BASH_ENV NODE_OPTIONS NODE_PATH NODE_EXTRA_CA_CERTS NODE_V8_COVERAGE NODE_COMPILE_CACHE NODE_REDIRECT_WARNINGS BASHOPTS SHELLOPTS IFS CDPATH GLOBIGNORE PWD OLDPWD SHLVL _".split()
     for key, value in cfg.setdefault("env", {}).items():
         check(
             re.fullmatch(r"[a-zA-Z_][a-zA-Z0-9_]*", key)
-            and key not in reserved
+            and key not in RESERVED_ENV
             and not key.startswith(("BEST_SANDBOX_", "LD_", "DYLD_", "PYTHON"))
             and isinstance(value, str)
             and "\0" not in value,
@@ -1143,7 +1180,7 @@ def execute(cfg, container):
         if cfg.get("purgeCache"):
             container.close()
             shutil.rmtree(cache)
-            return dict(stdout="", stderr="", exitCode=0, timedOut=False)
+            return {"stdout": "", "stderr": "", "exitCode": 0, "timedOut": False}
     mounts = cfg["mounts"]
     limits = cfg["limits"]
     limits["ioChunkBytes"] = min(
@@ -1318,7 +1355,7 @@ def fuse_service(path, mode, limits):
                     if p != "/":
                         relative(p[1:])
                     return fn(p, *args)
-                except Exception:
+                except Exception:  # noqa: BLE001 - ctypes callbacks must always return an errno.
                     return -2
 
             hooks.append(call)
@@ -1398,7 +1435,7 @@ def fuse_service(path, mode, limits):
                     return 0
                 remember(
                     p.rstrip("/") + "/" + name,
-                    dict(dir=item["type"] == "directory", size=item.get("size")),
+                    {"dir": item["type"] == "directory", "size": item.get("size")},
                 )
                 start += 1
             if page["next"] is None:
@@ -1488,9 +1525,9 @@ def fuse(path, writable, limits):
         for line in worker.stdout:
             try:
                 frame = json.loads(line)
-                check(frame.pop("op") == "volume")
+                check(isinstance(frame, dict) and frame.pop("op") == "volume")
                 response = {"value": callback("volume", **frame)}
-            except Exception:
+            except REQUEST_ERRORS:
                 response = {"error": True}
             try:
                 worker.stdin.write(json.dumps(response).encode() + b"\n")
@@ -1569,4 +1606,4 @@ if __name__ == "__main__":
     try:
         main()
     except Exception as error:
-        sys.exit(str(error))
+        raise SystemExit(str(error)) from error
