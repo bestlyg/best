@@ -2,12 +2,12 @@ import { copyFileSync, mkdirSync, readdirSync, unlinkSync } from "node:fs";
 
 // tsc leaves removed entry points in dist. Keep them out of local tarballs.
 const sources = new Set(
-  readdirSync(new URL("./typescript/src/", import.meta.url)),
+  readdirSync(new URL("../typescript/src/", import.meta.url)),
 );
-const dist = new URL("./typescript/dist/", import.meta.url);
+const dist = new URL("../typescript/dist/", import.meta.url);
 mkdirSync(dist, { recursive: true });
 copyFileSync(
-  new URL("./python/src/best_sandbox/_guest.sh", import.meta.url),
+  new URL("../python/src/best_sandbox/_guest.sh", import.meta.url),
   new URL("_guest.txt", dist),
 );
 for (const file of readdirSync(dist)) {

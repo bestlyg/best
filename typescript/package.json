@@ -32,7 +32,7 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "node ../scripts.mjs && tsc -p tsconfig.json",
+    "build": "node ../scripts/prepare_typescript.mjs && tsc -p tsconfig.json",
     "prepack": "pnpm run build",
     "test": "tsc --noEmit --strict --module NodeNext --target ES2023 --skipLibCheck test/consumer.mts && node --test test/*.test.mjs"
   },

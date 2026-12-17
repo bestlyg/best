@@ -12,7 +12,7 @@
     "docs:build": "uv run --no-project python scripts/toml_reference.py --check && pnpm run build && uv run --no-project node scripts/api_reference.mjs --check && rspress build && uv run --no-project python scripts/pack_docs.py",
     "docs:test": "uv run --no-project node docs/test-site.mjs --offline",
     "docs:preview": "rspress preview",
-    "examples": "node test-examples.mjs && pnpm --filter './examples/*-ts' run typecheck",
+    "examples": "node scripts/test_examples.mjs && pnpm --filter './examples/*-ts' run typecheck",
     "pack:ts": "pnpm --dir typescript pack --pack-destination ../dist"
   },
   "devDependencies": {

@@ -4,7 +4,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const root = fileURLToPath(new URL("./examples/", import.meta.url));
+const root = fileURLToPath(new URL("../examples/", import.meta.url));
 const expected = {
   backend: "report,42",
   bridge: "orders,42",

@@ -20,6 +20,7 @@
 |---|---|---|---|
 | 导出、会话、执行参数、取消 | `__init__.py`、`core.py` | `index.mts`、`core.mts`、`contracts.mts` | 两端 SDK 测试和公开类型 |
 | 环境、命令解析与校验、事件 | `_environment.py`、`_command.py`、`core.py`、`plugins.py` | `environment.mts`、`command.mts`、`contracts.mts`、`plugins.mts` | [共享用例](contracts/)，尤其是 `command.json` |
+| 同步预算、执行结果校验、手动提交 | `_staging.py`、`sync.py` | `staging.mts`、`sync.mts` | [共享样本](contracts/backend-replies.json)、[两端测试](docs/testing.mdx#backend-contract) |
 | 挂载、权限、工作区增量、历史 | `vfs.py`、`volumes.py`、`_workspace.py`、`history.py` | `vfs.mts`、`volumes.mts`、`workspace.mts`、`history.mts` | [工作区](docs/concepts/workspace.mdx)、[跨语言快照](integration/test_portable_vfs.py) |
 | 文件视图、Git、ZIP 和 SQLite | `views.py`、`archives.py`、`database.py` | `views.mts`、`archives.mts`、`database.mts` | [选型表](docs/volumes/volume.md)、两端 views 测试、跨语言 SQLite 版本与绑定目录重叠 |
 | 实时卷目录项、分页、缓存、I/O | `_metadata.py`、`_budget.py` | `metadata.mts`、`budget.mts` | [实时卷预算](docs/volumes/budgets.mdx)、两端执行模块和两端 volume metadata 测试 |
@@ -60,7 +61,7 @@ pnpm run build
 (cd examples/quickstart-ts && pnpm start)
 ```
 
-两个示例都应依次打印 `report-1` 和 `10`。直接运行 Node 或跨语言测试前先执行 `pnpm run build`。
+两个示例都应依次打印 `report-1` 和 `10`。直接运行 Node 或跨语言测试前先执行 `pnpm run build`。[构建准备脚本](scripts/prepare_typescript.mjs)复制来宾引导脚本并清理已删除模块的旧构建产物。
 
 ## 按改动选择验证
 
@@ -75,7 +76,7 @@ pnpm run build
 |---|---|---|
 | 接手源码开发的助手 | 本文件 | 模块、工具链、测试入口或长期设计约定改变 |
 | 使用 SDK 的编程助手 | [llms.txt](docs/public/llms.txt) | 安装、导入、默认行为、接入示例或安全边界改变。用 `uv run --locked pytest -q integration/test_llms.py` 直接验证文中程序 |
-| 开发者和使用者 | [文档站](docs/) 与 [示例](examples/) | 概念和框架各自成页，脚本语言放在执行脚本页。新增指南登记到[侧栏](rspress.config.ts)，示例登记到[启动测试](test-examples.mjs) |
+| 开发者和使用者 | [文档站](docs/) 与 [示例](examples/) | 概念和框架各自成页，脚本语言放在执行脚本页。新增指南登记到[侧栏](rspress.config.ts)，示例登记到[启动测试](scripts/test_examples.mjs) |
 
 开发手记放在 [docs/blog](docs/blog/) 下，每篇一个 `.md` 或 `.mdx` 文件，填写 `title`、`description` 和带引号的 `date`（YYYY-MM-DD），设置 `sidebar: false` 和 `footer: false`，正文保留返回博客的链接。[博客首页](docs/blog.mdx)按日期倒序自动收录，文章不进文档侧栏。
 
