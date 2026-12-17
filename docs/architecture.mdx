@@ -1,13 +1,31 @@
 import ArchitectureDiagram from "../theme/ArchitectureDiagram"
+import DecisionDiagram from "../theme/DecisionDiagram"
 import SequenceDiagram from "../theme/SequenceDiagram"
 
 # 架构与执行流程
 
-BestSandbox 通过 [Volume、VFS 和 Backend](./concepts/bridge) 连接数据和执行环境。应用可以单独使用 VFS，可以用 [SyncBackend](./backend/sync) 把文件交给自有服务，也可以[继承后端](./backend/custom)接入现有调度器。下图展示内置后端的执行路径。
+BestSandbox 通过 [Volume、VFS 和 Backend](./concepts/bridge#overview) 连接数据和执行环境。以同一份订单表为例，预览文件、交给已有作业平台和在新容器里运行脚本，分别需要哪些组件？
 
-在这条路径中，应用通过 Python 或 TypeScript SDK 管理会话。宿主保留挂载表、回调函数和源站凭据，向执行模块发送本次执行需要的文件视图、脚本、参数和可用命令名。
+## 三种使用路径 {#paths}
+
+<DecisionDiagram
+  title="谁来处理订单表？"
+  steps={[
+    ['需要执行脚本吗？', '否', { label: '独立 VFS', href: '/volumes/vfs', detail: '宿主直接读写卷' }, '是'],
+    ['已有隔离服务能收发文件并执行任务吗？', '是', { label: 'SyncBackend', href: '/backend/sync', detail: '自有服务执行并返回变更' }, '否'],
+  ]}
+  end={{ label: '内置后端', href: '#layers', detail: 'SDK 执行模块启动脚本' }}
+/>
+
+1. **预览订单表**　应用直接调用 [VFS](./volumes/vfs) 读取授权路径。无需创建 Sandbox、打开会话或启动执行模块。
+2. **提交给自有服务**　会话通过 [SyncBackend](./backend/sync) 交付可见文件的字节和脚本参数。平台负责隔离和回收，返回执行结果与显式文件变更。平台端无需部署 SDK 执行模块。
+3. **运行在内置后端**　会话通过 [Docker、Cube 等后端](./backends#comparison) 启动任务。SDK 执行模块按所选模式准备文件、启动脚本并收集结果。
+
+如果自有平台需要按会话保留实例或处理双向回调，可以[实现自定义后端](./backend/custom#session)。只有平台能够落实任务所需的权限和隔离时，才应把脚本交给它。
 
 ## 宿主与执行环境 {#layers}
+
+下图展开第三条路径。应用通过 Python 或 TypeScript SDK 管理会话。宿主保留挂载表、回调函数和源站凭据，向执行模块发送本次执行需要的文件视图、脚本、参数和可用命令名。
 
 <ArchitectureDiagram />
 

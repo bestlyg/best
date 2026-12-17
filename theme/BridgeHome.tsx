@@ -1,56 +1,8 @@
 import { useState } from "react";
 import { withBase } from "@rspress/core/runtime";
+import { sources, targets } from "./bridgeExamples";
 import "./home.css";
 
-const sources = [
-  {
-    name: "HTTP",
-    icon: "globe",
-    volume: "HttpVolume",
-    link: "/volumes/http",
-    text: "把应用授权的 URL 映射成订单表，访问令牌留在宿主。",
-  },
-  {
-    name: "S3",
-    icon: "db",
-    volume: "OpenDALVolume",
-    link: "/volumes/opendal",
-    text: "用 OpenDAL 将 S3 对象挂到同一路径，脚本无需配置存储客户端。",
-  },
-  {
-    name: "Git",
-    icon: "git",
-    volume: "GitVolume",
-    link: "/volumes/git",
-    text: "从指定提交读取订单表，固定输入版本，便于复现实验。",
-  },
-] as const;
-const targets = [
-  {
-    name: "Cube",
-    icon: "cube",
-    mode: "FUSE",
-    execution: "远程执行",
-    link: "/backend/cube",
-    text: "在 Linux 虚拟机内按需打开文件，执行模块将读取请求转发给宿主。",
-  },
-  {
-    name: "Docker",
-    icon: "box",
-    mode: "Sync",
-    execution: "容器执行",
-    link: "/backend/docker",
-    text: "先同步授权文件，再由宿主启动容器。脚本完成后按提交策略回写。",
-  },
-  {
-    name: "自有服务",
-    icon: "server",
-    mode: "SyncBackend",
-    execution: "自有服务",
-    link: "/backend/sync",
-    text: "向已有隔离服务交付文件字节，取回它返回的变更。服务自行隔离和回收任务。",
-  },
-] as const;
 const paths = {
   globe:
     "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M3 12h18M12 3c-5 4-5 14 0 18 5-4 5-14 0-18Z",
@@ -320,7 +272,11 @@ export default function BridgeHome() {
           </div>
           <Install />
         </div>
-        <div className="bh-demo">
+        <div
+          className="bh-demo"
+          role="group"
+          aria-label="交互架构图，选择文件来源和执行后端"
+        >
           <div className="bh-mesh">
             <Stack source={source} target={target} />
             {([sources, targets] as const).map((group, i) => (
@@ -356,9 +312,10 @@ export default function BridgeHome() {
         aria-live="polite"
       >
         <div className="bh-route">
-          <span>交互示意 · 选择上方两侧节点</span>
+          <span>交互架构图 · 切换上方两侧节点</span>
           <h2>
-            {volume.name} <Icon name="arrow" /> {backend.name}
+            {volume.name} <Icon name="arrow" /> VFS <Icon name="arrow" />{" "}
+            {backend.name}
           </h2>
         </div>
         <div>
@@ -369,8 +326,7 @@ export default function BridgeHome() {
         </div>
         <div>
           <a href={withBase(backend.link)}>
-            {backend.mode}{" "}
-            <b>{backend.execution}</b>
+            {backend.mode} <b>{backend.execution}</b>
             <Icon name="arrow" />
           </a>
           <p>{backend.text}</p>

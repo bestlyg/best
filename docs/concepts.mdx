@@ -1,4 +1,5 @@
 import { Tabs, Tab } from "@rspress/core/theme"
+import ObjectDiagram from "../theme/ObjectDiagram"
 
 # 核心概念
 
@@ -6,7 +7,15 @@ BestSandbox 把应用授权的文件视图交给不同的执行后端。先看[�
 
 假设一个 Agent 要计算两笔订单的合计。它先用 Bash 写入订单金额，再运行一段 Python 或 TypeScript 代码，把总额写入报告。**要让两次调用共享这份报告，应用需要保留同一个会话。**
 
-沿着这次任务，可以把 BestSandbox 的对象分成三组。沙箱和会话管理任务，文件卷保存数据，后端在选定的环境里执行代码。可以先看[架构图](./architecture#layers)，再按问题查找[执行、挂载和回收流程图](./architecture#diagrams)。
+## 一次任务用到哪些对象 {#objects}
+
+<ObjectDiagram />
+
+- **共享配置**　一个 `Sandbox` 可以多次调用 `spawn()`。会话共用后端和插件，每次创建的 `SandboxSession` 都有自己的执行队列和默认工作区。指定同一个可写卷时，多个会话也能共享已提交的文件。
+- **文件与执行**　会话通过 `session.vfs` 把路径解析到对应的 `Volume`。默认情况下，宿主读写文件无需分配计算实例。第一次执行脚本时，会话才调用后端的 `open()` 获取专用的 `BackendExecution` 句柄。
+- **可选扩展**　图中虚线表示可选的宿主调用。插件接收生命周期事件。脚本调用 `Command` 需要应用显式注册，并且后端支持命令回调。[Service](./plugins/service) 仅供宿主调用。
+
+要追踪这份订单表如何进入脚本，可以看[宿主与执行环境](./architecture#layers)，或按问题查找[执行、挂载和回收流程图](./architecture#diagrams)。
 
 想知道为什么搜索能找到文件，Python 却打不开它？[给 AI 一个统一的文件视图](./blog/ai-file-view)从一份订单表讲起，记录了跨工具传递路径、按需挂载和目录遍历中的几个坑。
 

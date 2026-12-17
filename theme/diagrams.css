@@ -91,6 +91,17 @@
   }
 }
 
+.bs-figure {
+  a.node {
+    text-decoration: none;
+  }
+  a.node:is(:hover, :focus-visible) {
+    border-color: var(--ink);
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+}
+
 .bs-figure.architecture {
   .canvas {
     --branch-gap: 12px;
@@ -101,14 +112,6 @@
     font-size: 13px;
     font-weight: 600;
     margin-bottom: 6px;
-  }
-  a.node {
-    text-decoration: none;
-  }
-  a.node:is(:hover, :focus-visible) {
-    border-color: var(--ink);
-    outline: 2px solid var(--ink);
-    outline-offset: 2px;
   }
   .canvas > .node {
     width: min(80%, 325px);
@@ -327,5 +330,180 @@
     left: -4px;
     bottom: 0;
     transform: rotate(90deg);
+  }
+}
+
+.bs-figure.overview {
+  .layer {
+    display: inline-block;
+    color: var(--ink);
+    font-weight: 600;
+    margin-bottom: 10px;
+  }
+  .layer:last-child {
+    margin: 10px 0 0;
+  }
+  .choices {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    color: var(--ink);
+  }
+  .choices a {
+    margin-inline: 3%;
+  }
+  .view {
+    width: min(90%, 300px);
+    margin: auto;
+    color: white;
+    background: linear-gradient(110deg, #1456be, #4138a3);
+    padding-block: 13px;
+    gap: 6px;
+  }
+  .view span {
+    font: 600 15px/1.5 var(--rp-font-family-mono);
+  }
+  /* Outer branch endpoints line up with the centres of the outside thirds. */
+  .fork {
+    width: calc(200% / 3);
+    height: 34px;
+    margin: auto;
+    color: var(--ink);
+    position: relative;
+  }
+  .fork::before,
+  .fork::after {
+    content: "";
+    position: absolute;
+    top: 0;
+  }
+  .fork::before {
+    inset-inline: 0;
+    height: 50%;
+    border: 1.5px solid currentColor;
+    border-top: 0;
+    border-radius: 0 0 8px 8px;
+  }
+  .fork::after {
+    left: 50%;
+    height: 100%;
+    border-left: 1.5px solid currentColor;
+  }
+  .fork.blue {
+    transform: scaleY(-1);
+  }
+  .view,
+  .choices.blue a {
+    position: relative;
+  }
+  .view::before,
+  .choices.blue a::before {
+    content: "";
+    position: absolute;
+    bottom: 100%;
+    left: calc(50% - 4px);
+    border-inline: 4px solid transparent;
+    border-top: 7px solid var(--ink);
+  }
+  @container (max-width: 385px) {
+    .choices a {
+      padding-inline: 1px;
+    }
+    .choices small {
+      font-size: 11px;
+    }
+  }
+}
+
+.bs-figure.objects {
+  .canvas {
+    --indent: clamp(16px, 5cqi, 34px);
+    --gutter: clamp(58px, 18cqi, 110px);
+    --row-space: 14px;
+  }
+  .pair {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--gutter) minmax(0, 1fr);
+    position: relative;
+    color: var(--ink);
+  }
+  .relation,
+  .create {
+    position: relative;
+    color: var(--ink);
+    font-size: 12px;
+  }
+  .relation {
+    align-self: center;
+    border-bottom: 1.5px solid;
+    padding-bottom: 2px;
+    transform: translateY(-50%);
+  }
+  .optional .relation {
+    color: var(--diagram-secondary);
+    border-bottom-style: dashed;
+  }
+  .relation::after,
+  .child a:first-child::before {
+    content: "";
+    position: absolute;
+    right: 0;
+    bottom: -5px;
+    border-block: 4px solid transparent;
+    border-left: 7px solid currentColor;
+  }
+  .create {
+    height: 36px;
+    margin-left: calc((100% - var(--gutter)) / 4);
+    border-left: 1.5px solid;
+    text-align: left;
+    padding-left: 8px;
+    line-height: 36px;
+    font-family: var(--rp-font-family-mono);
+  }
+  .create::after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    left: -5px;
+    border-inline: 4px solid transparent;
+    border-top: 7px solid currentColor;
+  }
+  .child {
+    margin-top: var(--row-space);
+  }
+  .child a:first-child {
+    margin-left: var(--indent);
+    position: relative;
+  }
+  .child a:first-child::before {
+    right: 100%;
+    bottom: calc(50% - 4px);
+  }
+  .child::before,
+  .child::after {
+    content: "";
+    position: absolute;
+    left: calc(var(--indent) / 2);
+    top: calc(-1 * var(--row-space));
+    bottom: 50%;
+    width: calc(var(--indent) / 2);
+    border-left: 1.5px solid;
+    border-bottom: 1.5px solid;
+    border-bottom-left-radius: 6px;
+  }
+  .child::after {
+    top: 50%;
+    bottom: 0;
+    border-bottom: none;
+    border-radius: 0;
+  }
+  .child:last-child::after {
+    display: none;
+  }
+  @container (max-width: 385px) {
+    .node {
+      font-size: 12px;
+      padding-inline: 2px;
+    }
   }
 }

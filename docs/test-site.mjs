@@ -35,13 +35,15 @@ const files = new Map(sources);
 const pages = [...files.keys()].sort();
 const isBlog = (path) => path === "blog" || path.startsWith("blog/");
 const diagramPages = {
-  architecture: ["architecture", "sequence"],
+  architecture: ["decision", "architecture", "sequence"],
   "backend/cube": ["sequence"],
   "backend/pool": ["decision"],
   "blog/ai-file-view": ["sequence"],
   "blog/fuse-and-open": ["sequence"],
   "blog/fuse-in-vm": ["sequence"],
   "blog/webdav-on-macos": ["sequence"],
+  concepts: ["objects"],
+  "concepts/bridge": ["overview"],
   "concepts/protocol": ["decision"],
   "concepts/workspace": ["decision"],
   harness: ["sequence"],
@@ -57,7 +59,7 @@ function inspectDiagrams(figures) {
     const caption = figure.querySelector("figcaption")?.innerText;
     if (!caption || !bounds.width) throw Error("Missing diagram or caption");
     for (const element of figure.querySelectorAll(
-      ".node, .label, .edge span",
+      ".node, .label, .edge span, .relation span, .create",
     )) {
       // Connector pseudo-elements intentionally reach beyond the text box.
       const range = document.createRange();
@@ -73,6 +75,48 @@ function inspectDiagrams(figures) {
         rect.right > box.right + 1
       )
         throw Error("Clipped label in " + caption + " " + element.innerText);
+    }
+    if (figure.matches(".overview")) {
+      const view = figure.querySelector("a.view[href]");
+      if (!view?.innerText.includes("/assets/orders.csv"))
+        throw Error("Missing shared path in " + caption);
+      const forks = figure.querySelectorAll(".fork");
+      if (forks.length !== 2) throw Error(caption);
+      for (const [i, fork] of forks.entries()) {
+        const box = fork.getBoundingClientRect();
+        const choices = i
+          ? fork.nextElementSibling
+          : fork.previousElementSibling;
+        const nodes = choices.querySelectorAll("a.node[href]");
+        if (nodes.length !== 3) throw Error(caption);
+        const shared = view.getBoundingClientRect();
+        if (Math.abs(i ? shared.bottom - box.top : shared.top - box.bottom) > 1)
+          throw Error("Detached VFS in " + caption);
+        for (const [j, node] of nodes.entries()) {
+          const r = node.getBoundingClientRect();
+          const x = box.left + (j * box.width) / 2;
+          if (
+            Math.abs(r.left + r.width / 2 - x) > 1 ||
+            Math.abs(i ? r.top - box.bottom : r.bottom - box.top) > 1
+          )
+            throw Error("Detached branch in " + caption);
+        }
+      }
+      return "overview";
+    }
+    if (figure.matches(".objects")) {
+      const pairs = figure.querySelectorAll(".pair");
+      if (pairs.length !== 4) throw Error(caption);
+      for (const pair of pairs) {
+        const [from, to] = pair.querySelectorAll("a.node[href]");
+        const edge = pair.querySelector(".relation").getBoundingClientRect();
+        if (
+          Math.abs(from.getBoundingClientRect().right - edge.left) > 1 ||
+          Math.abs(to.getBoundingClientRect().left - edge.right) > 1
+        )
+          throw Error("Detached relationship in " + caption);
+      }
+      return "objects";
     }
     if (figure.matches(".architecture")) {
       if (figure.querySelectorAll("a.node[href]").length !== 7)
@@ -436,6 +480,19 @@ try {
           path + " diagrams at " + width,
         );
       }
+      if (path === "architecture") {
+        const routes = page.locator("main figure.decision a.node");
+        assert.deepEqual(
+          await routes.evaluateAll((nodes) =>
+            nodes.map((n) => n.pathname + n.hash),
+          ),
+          [
+            prefix + "volumes/vfs",
+            prefix + "backend/sync",
+            prefix + "architecture#layers",
+          ],
+        );
+      }
       if (!path) {
         const home = page.locator("main.bridge-home");
         const columns = home.locator(".bh-columns > div");
@@ -458,6 +515,10 @@ try {
         assert.match(
           await home.locator(".bh-detail").innerText(),
           /GitVolume[\s\S]*自有服务/,
+        );
+        assert.match(
+          await home.locator(".bh-route h2").innerText(),
+          /Git\s*VFS\s*自有服务/,
         );
         await button("S3").click();
         await button("Docker").click();
