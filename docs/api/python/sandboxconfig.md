@@ -13,7 +13,7 @@ pageClass: api-reference api-detail
 
 <!-- api:SandboxConfig -->
 
-类 · `from best_sandbox import SandboxConfig` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/config.py#L208)
+类 · `from best_sandbox import SandboxConfig` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/config.py#L209)
 
 **方法索引**　[`__init__`](#sandboxconfig-init) · [`from_files`](#sandboxconfig-from-files) · [`from_file`](#sandboxconfig-from-file) · [`permissions`](#sandboxconfig-permissions) · [`create`](#sandboxconfig-create)
 

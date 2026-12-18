@@ -119,6 +119,25 @@ class DirectoryCache:
         async with self._locks.setdefault(path, asyncio.Lock()):
             return await self._page(path, offset, details)
 
+    async def _details(self, path, children):
+        sizes = {}
+
+        async def load(child):
+            full = f"{path}/{child.name}"
+            volume, p = self.vfs._resolve(full, "read")
+            if type(volume) is HttpVolume:
+                volume, p = self.reader(volume, p)
+            try:
+                sizes[child.name] = await self.size(full, volume, p, listing=True)
+            except (OSError, KeyError, ValueError):
+                pass  # Unknown size is distinct from an empty file.
+
+        missing = [
+            child for child in children if child.type == "file" and child.size is None
+        ]
+        await self.budget.metadata(missing, load)
+        return sizes
+
     async def _page(self, path, offset, details):
         if type(offset) is not int or offset < 0:
             raise ValueError("Invalid directory offset")
@@ -127,19 +146,18 @@ class DirectoryCache:
         )
         page = []
         remaining = min(1 << 20, self.budget.inflight)
-        for child in entries[offset : offset + self.budget.page]:
+        children = entries[offset : offset + self.budget.page]
+        sizes = {}
+        if details:
+            volume, _ = self.vfs._resolve(path, "listdir")
+            key = self.key("directory", path)
+            with self.budget.hold(key, 0.25 if volume.capabilities.writable else None):
+                sizes = await self._details(path, children)
+            if key != self.key("directory", path):
+                self.budget.fail("Directory changed during pagination")
+        for child in children:
             item = {"name": child.name, "type": child.type}
-            size = child.size
-            if details and child.type == "file" and size is None:
-                volume, p = self.vfs._resolve(f"{path}/{child.name}", "read")
-                if type(volume) is HttpVolume:
-                    volume, p = self.reader(volume, p)
-                try:
-                    size = await self.size(
-                        f"{path}/{child.name}", volume, p, listing=True
-                    )
-                except (OSError, KeyError, ValueError):
-                    pass  # Unknown size is distinct from an empty file.
+            size = sizes.get(child.name, child.size)
             if size is not None:
                 item["size"] = size
             remaining -= (

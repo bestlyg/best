@@ -5,6 +5,7 @@ _MAX_LIMITS = {
     "processes": 65535,
     "file_bytes": 1099511627776,
     "scratch_bytes": 1099511627776,
+    "sync_input_bytes": 33554432,
     "workspace_bytes": 268435456,
     "files": 4096,
     "timeout": 3600,
@@ -24,6 +25,7 @@ _MAX_LIMITS = {
     "volume_entries": 1000000,
 }
 _DEFAULT_LIMITS = {
+    "sync_input_bytes": 33554432,
     "transfer_seconds": 120,
     "process_cache_bytes": 134217728,
     "execution_cache_bytes": 16777216,

@@ -11,7 +11,7 @@ import { VOLUME_MAX_BYTES, validateVolumePath } from "./volumes.mjs";
 
 /** Count directories and unencoded bytes. Bound each read before allocating. */
 export class InlineBudget {
-  private remaining: number;
+  remaining: number;
   private files: number;
   private maxFile: number;
   constructor(limits: ResourceLimits = {}, inputOnly = false) {
@@ -111,15 +111,20 @@ export class StagedFiles {
   }
   async prepare(mounts: BackendFrame["mounts"]) {
     const shared = this.shared ? new InlineBudget(this.limits) : undefined;
+    let remaining = this.limits.syncInputBytes ?? INLINE_LIMIT;
     const live = new Set<string>();
     for (const [name, mount] of Object.entries(mounts)) {
       const root = "/" + name;
       if (mount.mode === "sync") {
+        const budget = shared ?? new InlineBudget(this.limits, true);
+        budget.remaining = Math.min(budget.remaining, remaining);
+        const before = budget.remaining;
         const snapshot = await this.vfs.stage(
           root,
           name === WORKSPACE_NAME ? this.transfer : undefined,
-          shared ?? new InlineBudget(this.limits, true),
+          budget,
         );
+        remaining -= before - budget.remaining;
         if (mount.writable) {
           this.original.set(name, snapshot);
           mount.files = { ...snapshot.tree };

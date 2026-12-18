@@ -112,6 +112,47 @@ export class Budget {
     }
     return item.value as T;
   }
+  /** Pause eviction and TTL for a charged cursor while its page is built. */
+  async hold<T>(key: string, ttl: number, work: () => Promise<T>) {
+    const item = this.items.get(key);
+    if (!item) return work();
+    this.recent.delete(item);
+    lru.delete(item);
+    item.expires = undefined;
+    try {
+      return await work();
+    } finally {
+      if (this.items.get(key) === item) {
+        item.expires = performance.now() + Math.min(ttl, this.ttl);
+        this.recent.add(item);
+        lru.add(item);
+      }
+    }
+  }
+  /** The page owns one slot. Never wait for nested slots while holding it. */
+  async metadata<T>(items: T[], load: (item: T) => Promise<void>) {
+    if (!items.length) return;
+    const extra = Math.min(
+      items.length - 1,
+      this.concurrency - 1,
+      Math.max(0, concurrency - requests),
+    );
+    requests += extra;
+    const queue = items.values();
+    async function worker() {
+      for (const item of queue) await load(item);
+    }
+    try {
+      const results = await Promise.allSettled(
+        Array.from({ length: extra + 1 }, worker),
+      );
+      for (const result of results)
+        if (result.status === "rejected") throw result.reason;
+    } finally {
+      requests -= extra;
+      notify();
+    }
+  }
   drop(key: string, replacement?: unknown) {
     const item = this.items.get(key);
     if (!item) return;

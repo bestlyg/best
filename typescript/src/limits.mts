@@ -7,6 +7,7 @@ export type ResourceLimits = Readonly<{
   processes?: number;
   fileBytes?: number;
   scratchBytes?: number;
+  syncInputBytes?: number;
   workspaceBytes?: number;
   files?: number;
   timeout?: number;
@@ -31,6 +32,7 @@ const maximum = {
   processes: 65535,
   fileBytes: 1099511627776,
   scratchBytes: 1099511627776,
+  syncInputBytes: 33554432,
   workspaceBytes: 268435456,
   files: 4096,
   timeout: 3600,
@@ -50,6 +52,7 @@ const maximum = {
   volumeEntries: 1000000,
 };
 export const limitDefaults = {
+  syncInputBytes: 33554432,
   transferSeconds: 120,
   processCacheBytes: 134217728,
   executionCacheBytes: 16777216,

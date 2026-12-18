@@ -22,6 +22,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="resourcelimits-processes" data-path="processes" href="#resourcelimits-processes"><code>processes</code></a><br><code class="api-type">int &#124; None</code><br><small>只读 · 字段 · 默认 `None`</small> | Linux 使用真实用户的进程和线程数量上限。Docker 和 Windows 分别按容器和作业计数。macOS 不支持。取值 1–65535。 |
 | <a class="api-member" id="resourcelimits-file-bytes" data-path="file_bytes" href="#resourcelimits-file-bytes"><code>file_bytes</code></a><br><code class="api-type">int &#124; None</code><br><small>只读 · 字段 · 默认 `None`</small> | 脚本可写的单个普通文件上限。增量工作区每个文件至多 64 MiB。原生 Windows 不支持此项。取值 1–1099511627776。 |
 | <a class="api-member" id="resourcelimits-scratch-bytes" data-path="scratch_bytes" href="#resourcelimits-scratch-bytes"><code>scratch_bytes</code></a><br><code class="api-type">int &#124; None</code><br><small>只读 · 字段 · 默认 `None`</small> | 限制脚本私有临时文件系统 /tmp 的容量，要求支持 --size 的 Bubblewrap 或 Docker。取值 1–1099511627776。 |
+| <a class="api-member" id="resourcelimits-sync-input-bytes" data-path="sync_input_bytes" href="#resourcelimits-sync-input-bytes"><code>sync_input_bytes</code></a><br><code class="api-type">int &#124; None</code><br><small>只读 · 字段 · 默认 `None`</small> | 单次请求中所有同步卷的内联输入正文合计上限。按编码前字节计量，不含增量工作区分块、直挂和实时卷。默认 33554432。取值 1–33554432。 |
 | <a class="api-member" id="resourcelimits-workspace-bytes" data-path="workspace_bytes" href="#resourcelimits-workspace-bytes"><code>workspace_bytes</code></a><br><code class="api-type">int &#124; None</code><br><small>只读 · 字段 · 默认 `None`</small> | 每次准备和提交工作区时的文件总字节上限。内联模式最多 32 MiB，增量模式最多 256 MiB。取值 1–268435456。 |
 | <a class="api-member" id="resourcelimits-files" data-path="files" href="#resourcelimits-files"><code>files</code></a><br><code class="api-type">int &#124; None</code><br><small>只读 · 字段 · 默认 `None`</small> | 工作区条目数，包括文件和目录。默认最多 4096 项。取值 1–4096。 |
 | <a class="api-member" id="resourcelimits-timeout" data-path="timeout" href="#resourcelimits-timeout"><code>timeout</code></a><br><code class="api-type">int &#124; None</code><br><small>只读 · 字段 · 默认 `None`</small> | 单次执行的最长等待秒数。调用方只能缩短，排队时间不计入。取值 1–3600。 |
@@ -51,6 +52,7 @@ class ResourceLimits:
     processes: int | None = None
     file_bytes: int | None = None
     scratch_bytes: int | None = None
+    sync_input_bytes: int | None = None
     workspace_bytes: int | None = None
     files: int | None = None
     timeout: int | None = None

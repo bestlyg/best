@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:MacOSSandboxBackend -->
 
-类 · `from best_sandbox import MacOSSandboxBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L355)
+类 · `from best_sandbox import MacOSSandboxBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L358)
 
 **方法索引**　[`__init__`](#macossandboxbackend-init) · [`open`](#macossandboxbackend-open) · [`close`](#macossandboxbackend-close) · [`run`](#macossandboxbackend-run)
 

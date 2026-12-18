@@ -163,6 +163,23 @@ export class DirectoryCache {
     // Keep the cursor available until the page finishes enriching metadata.
     return this.serial(path, () => this.buildPage(path, offset, details));
   }
+  private async details(path: string, children: VolumeEntry[]) {
+    const sizes = new Map<string, number | undefined>();
+    const missing = children.filter(
+      (child) => child.type === "file" && child.size === undefined,
+    );
+    await this.budget.metadata(missing, async ({ name }) => {
+      const full = path + "/" + name;
+      const [volume, p] = this.vfs.resolve(full, "read");
+      const source =
+        volume.constructor === HttpVolume ? this.reader(volume, p)[0] : volume;
+      sizes.set(
+        name,
+        await this.size(full, source, p, true).catch(() => undefined),
+      );
+    });
+    return sizes;
+  }
   private async buildPage(path: string, offset: number, details: boolean) {
     if (!Number.isSafeInteger(offset) || offset < 0)
       throw Error("Invalid directory offset");
@@ -174,20 +191,22 @@ export class DirectoryCache {
     );
     const page: VolumeEntry[] = [];
     let remaining = Math.min(1 << 20, this.budget.inflight);
-    for (const child of entries.slice(offset, offset + this.budget.page)) {
+    const children = entries.slice(offset, offset + this.budget.page);
+    const key = this.key("directory", path);
+    const sizes = details
+      ? await this.budget.hold(
+          key,
+          this.vfs.resolve(path, "listDir")[0].capabilities.writable
+            ? 250
+            : this.budget.ttl,
+          () => this.details(path, children),
+        )
+      : undefined;
+    if (key !== this.key("directory", path))
+      this.budget.fail("Directory changed during pagination");
+    for (const child of children) {
       const { name, type } = child;
-      let size = child.size;
-      if (details && type === "file" && size === undefined) {
-        const [volume, p] = this.vfs.resolve(path + "/" + name, "read");
-        size = await this.size(
-          path + "/" + name,
-          volume.constructor === HttpVolume
-            ? this.reader(volume, p)[0]
-            : volume,
-          p,
-          true,
-        ).catch(() => undefined);
-      }
+      const size = child.size ?? sizes?.get(name);
       const item = size === undefined ? { name, type } : { name, type, size };
       remaining -= Buffer.byteLength(JSON.stringify(item)) + 1;
       if (remaining < 0) {

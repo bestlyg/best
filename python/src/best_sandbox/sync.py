@@ -68,6 +68,9 @@ class SyncBackend(SandboxBackend):
             writable = []
             # A handle may be used directly without session staging.
             budget = InlineBudget(limits)
+            budget.remaining = min(
+                budget.remaining, limits.sync_input_bytes or budget.remaining
+            )
             for name, mount in frame["mounts"].items():
                 root = "/" + name
                 if mount["mode"] != "sync":

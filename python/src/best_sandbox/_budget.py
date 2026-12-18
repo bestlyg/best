@@ -6,7 +6,7 @@ import asyncio
 import threading
 import time
 from collections import OrderedDict
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
 
 from ._limit_values import _DEFAULT_LIMITS
 
@@ -114,6 +114,54 @@ class Budget:
                 self._lru.move_to_end(key)
                 _pool.lru.move_to_end((self, key))
             return item[0]
+
+    @contextmanager
+    def hold(self, key, ttl=None):
+        """Keep a resident cursor charged and pause expiry during one page."""
+        with _pool.lock:
+            item = self._items.get(key)
+            if item is not None:
+                self._lru.pop(key, None)
+                _pool.lru.pop((self, key), None)
+                self._items[key] = held = (*item[:2], None, item[3])
+        try:
+            yield
+        finally:
+            with _pool.lock:
+                if item is not None and self._items.get(key) is held:
+                    expiry = time.monotonic() + min(self.ttl, ttl or self.ttl)
+                    self._items[key] = (*item[:2], expiry, item[3])
+                    self._lru[key] = _pool.lru[(self, key)] = None
+
+    async def metadata(self, items, load):
+        """Borrow only free slots. The enclosing page already owns one slot."""
+        if not items:
+            return
+        with _pool.lock:
+            extra = min(
+                len(items) - 1,
+                self.concurrency - 1,
+                max(0, _pool.concurrency - _pool.requests),
+            )
+            _pool.requests += extra
+        queue = iter(items)
+
+        async def worker():
+            for item in queue:
+                await load(item)
+
+        try:
+            tasks = [asyncio.create_task(worker()) for _ in range(1 + extra)]
+            try:
+                await asyncio.gather(*tasks)
+            finally:
+                for task in tasks:
+                    task.cancel()
+                await asyncio.gather(*tasks, return_exceptions=True)
+        finally:
+            with _pool.lock:
+                _pool.requests -= extra
+                _pool.notify()
 
     def take(self, key):
         with _pool.lock:

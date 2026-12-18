@@ -130,6 +130,7 @@ class ResourceLimits:
     processes: int | None = None
     file_bytes: int | None = None
     scratch_bytes: int | None = None
+    sync_input_bytes: int | None = None
     workspace_bytes: int | None = None
     files: int | None = None
     timeout: int | None = None

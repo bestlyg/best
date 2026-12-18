@@ -31,6 +31,7 @@ TypeScript 读取 TOML 文件需要 `pnpm add smol-toml@^1.4.2`。Python 使用�
 | <a class="api-member" id="limits-processes" data-path="limits.processes" href="#limits-processes"><code>limits.processes</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 使用后端默认</small> | 1–65535。Linux 使用真实用户的进程和线程数量上限。Docker 和 Windows 分别按容器和作业计数。macOS 不支持。 |
 | <a class="api-member" id="limits-file-bytes" data-path="limits.file_bytes" href="#limits-file-bytes"><code>limits.file_bytes</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 使用后端默认</small> | 1–1099511627776。脚本可写的单个普通文件上限。增量工作区每个文件至多 64 MiB。原生 Windows 不支持此项。 |
 | <a class="api-member" id="limits-scratch-bytes" data-path="limits.scratch_bytes" href="#limits-scratch-bytes"><code>limits.scratch_bytes</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 使用后端默认</small> | 1–1099511627776。限制脚本私有临时文件系统 /tmp 的容量，要求支持 --size 的 Bubblewrap 或 Docker。 |
+| <a class="api-member" id="limits-sync-input-bytes" data-path="limits.sync_input_bytes" href="#limits-sync-input-bytes"><code>limits.sync_input_bytes</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 `33554432`</small> | 1–33554432。单次请求中所有同步卷的内联输入正文合计上限。按编码前字节计量，不含增量工作区分块、直挂和实时卷。 |
 | <a class="api-member" id="limits-workspace-bytes" data-path="limits.workspace_bytes" href="#limits-workspace-bytes"><code>limits.workspace_bytes</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 使用后端默认</small> | 1–268435456。每次准备和提交工作区时的文件总字节上限。内联模式最多 32 MiB，增量模式最多 256 MiB。 |
 | <a class="api-member" id="limits-files" data-path="limits.files" href="#limits-files"><code>limits.files</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 使用后端默认</small> | 1–4096。工作区条目数，包括文件和目录。默认最多 4096 项。 |
 | <a class="api-member" id="limits-timeout" data-path="limits.timeout" href="#limits-timeout"><code>limits.timeout</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 使用后端默认</small> | 1–3600。单次执行的最长等待秒数。调用方只能缩短，排队时间不计入。 |
@@ -75,6 +76,7 @@ memory_bytes = 1073741824
 processes = 64
 file_bytes = 67108864
 scratch_bytes = 67108864
+sync_input_bytes = 33554432
 workspace_bytes = 33554432
 files = 1024
 timeout = 30

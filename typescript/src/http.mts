@@ -218,6 +218,12 @@ export class HttpVolume extends Volume {
   override async stat(path: string): Promise<VolumeFileStat> {
     const info = await this.head(path);
     if (info) return info;
+    return { size: (await this.fallback(path)).length };
+  }
+  private fallback(path: string) {
+    return this.once("full:" + path, () => this.downloadFull(path));
+  }
+  private async downloadFull(path: string) {
     const data = await this.read(path, {
       maxBytes: this.budget.fallback,
     }).catch((e) => {
@@ -228,9 +234,8 @@ export class HttpVolume extends Volume {
       throw e;
     });
     this.remember(JSON.stringify([path, null, -1]), data);
-    const result = { size: data.length };
-    if (this.pinned) this.pin(path, result);
-    return result;
+    if (this.pinned) this.pin(path, { size: data.length });
+    return data;
   }
   private async body(res: http.IncomingMessage, maxBytes: number) {
     const chunks: Buffer[] = [];
@@ -268,7 +273,7 @@ export class HttpVolume extends Volume {
     for (const k of [full, key]) {
       const data = this.budget.get<Uint8Array>("block:" + this.scope + ":" + k);
       if (data) {
-        return k === full ? data.subarray(start, end) : data;
+        return { whole: k === full, data };
       }
     }
     return this.once(key, async () => {
@@ -300,7 +305,7 @@ export class HttpVolume extends Volume {
         data = await this.body(r, expected);
       if (data.length !== expected) throw Error("Incomplete HTTP body");
       this.remember(whole ? full : key, data, info.version);
-      return whole ? data.subarray(start, end) : data;
+      return { whole, data };
     });
   }
   override async readRange(path: string, offset: number, length: number) {
@@ -313,13 +318,21 @@ export class HttpVolume extends Volume {
     )
       throw Error("Invalid range");
     if (!length) return new Uint8Array();
-    const info = await this.stat(path),
-      end = Math.min(info.size!, offset + length),
+    const info = await this.head(path);
+    if (!info)
+      return new Uint8Array(
+        (await this.fallback(path)).subarray(offset, offset + length),
+      );
+    const end = Math.min(info.size!, offset + length),
       result = new Uint8Array(Math.max(0, end - offset)),
       base = offset;
     while (offset < end) {
       const start = Math.floor(offset / this.budget.chunk) * this.budget.chunk,
-        part = await this.part(path, info, start);
+        { data: part, whole } = await this.part(path, info, start);
+      if (whole) {
+        result.set(part.subarray(offset, end), offset - base);
+        break;
+      }
       result.set(part.subarray(offset - start, end - start), offset - base);
       offset = start + part.length;
     }

@@ -77,6 +77,10 @@ export class SyncBackend extends SandboxBackend {
         const writable: string[] = [];
         // A handle may be used directly without session staging.
         const budget = new InlineBudget(limits);
+        budget.remaining = Math.min(
+          budget.remaining,
+          limits.syncInputBytes ?? budget.remaining,
+        );
         for (const [name, mount] of Object.entries(frame.mounts)) {
           const root = "/" + name;
           if (mount.mode !== "sync")

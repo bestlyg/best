@@ -99,15 +99,18 @@ class StagedFiles:
 
     async def prepare(self, mounts):
         shared = InlineBudget(self.limits) if self.shared else None
+        remaining = self.limits.sync_input_bytes or INLINE_LIMIT
         live = set()
         for name, mount in mounts.items():
             root = "/" + name
             if mount["mode"] == "sync":
+                budget = shared or InlineBudget(self.limits, input_only=True)
+                budget.remaining = min(budget.remaining, remaining)
+                before = budget.remaining
                 snapshot = await self.vfs._tree(
-                    root,
-                    self.transfer if name == WORKSPACE_NAME else None,
-                    shared or InlineBudget(self.limits, input_only=True),
+                    root, self.transfer if name == WORKSPACE_NAME else None, budget
                 )
+                remaining -= before - budget.remaining
                 if mount["writable"]:
                     self.original[name] = snapshot
                     mount["files"] = dict(snapshot[0])

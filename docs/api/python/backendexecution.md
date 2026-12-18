@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:BackendExecution -->
 
-类 · `from best_sandbox import BackendExecution` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L46)
+类 · `from best_sandbox import BackendExecution` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L49)
 
 **方法索引**　[`__init__`](#backendexecution-init) · [`run`](#backendexecution-run) · [`close`](#backendexecution-close) · [`create`](#backendexecution-create)
 

@@ -84,6 +84,13 @@
           "maximum": 1099511627776,
           "description": "限制脚本私有临时文件系统 /tmp 的容量，要求支持 --size 的 Bubblewrap 或 Docker。"
         },
+        "sync_input_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 33554432,
+          "default": 33554432,
+          "description": "单次请求中所有同步卷的内联输入正文合计上限。按编码前字节计量，不含增量工作区分块、直挂和实时卷。"
+        },
         "workspace_bytes": {
           "type": "integer",
           "minimum": 1,

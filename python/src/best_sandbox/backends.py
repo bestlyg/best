@@ -31,7 +31,10 @@ _WORKER = [sys.executable, "-I", "-B", str(Path(__file__).with_name("_execution.
 
 
 def _wire(obj):
-    return json.dumps(obj, separators=(",", ":")).encode() + b"\n"
+    data = json.dumps(obj, separators=(",", ":")).encode() + b"\n"
+    if len(data) > 64 << 20:
+        raise ValueError("Encoded frame exceeds 64 MiB limit")
+    return data
 
 
 async def _reply(dispatch, frame):

@@ -239,10 +239,13 @@ class MemoryVolume(Volume):
         del parent[name]
 
     async def rename(self, source, target):
-        if target in self._dirs:
+        src, old = self._parent(source)
+        dst, new = self._parent(target)
+        data = self._data(source)
+        if new in dst:
             raise FileExistsError(target)
-        await self.commit(target, self._data(source), version=None)
-        await self.unlink(source)
+        dst[new] = data
+        del src[old]
 
     async def mkdir(self, path):
         parent, name = self._parent(path)
@@ -644,6 +647,12 @@ class HttpVolume(Volume):
         info = await self._head(path)
         if info:
             return info
+        return VolumeFileStat(size=len(await self._fallback(path)))
+
+    async def _fallback(self, path):
+        return await self._once(("full", path), lambda: self._download_full(path))
+
+    async def _download_full(self, path):
         try:
             data = await self.read(path, max_bytes=self._budget.fallback)
         except ValueError:
@@ -653,10 +662,9 @@ class HttpVolume(Volume):
                 )
             raise
         self._remember((path, None, -1), data)
-        info = VolumeFileStat(size=len(data))
         if self._pinned:
-            self._pin(path, info)
-        return info
+            self._pin(path, VolumeFileStat(size=len(data)))
+        return data
 
     async def read(self, path, *, max_bytes=VOLUME_MAX_BYTES):
         async with self._request(path) as r:
@@ -671,7 +679,7 @@ class HttpVolume(Volume):
         for k in (full, key):
             data = self._budget.get((self._scope, "block", k))
             if data is not None:
-                return data[start:end] if k == full else data
+                return k == full, data
 
         async def fetch():
             headers = {"Range": f"bytes={start}-{end - 1}"}
@@ -701,7 +709,7 @@ class HttpVolume(Volume):
         async def load():
             whole, data = await fetch()
             self._remember(full if whole else key, data)
-            return data[start:end] if whole else data
+            return whole, data
 
         return await self._once(key, load)
 
@@ -715,12 +723,17 @@ class HttpVolume(Volume):
             raise ValueError("Invalid range")
         if not length:
             return b""
-        info = await self.stat(path)
+        info = await self._head(path)
+        if info is None:
+            return (await self._fallback(path))[offset : offset + length]
         end = min(info.size, offset + length)
         result = bytearray()
         while offset < end:
             start = offset // self._budget.chunk * self._budget.chunk
-            part = await self._part(path, info, start)
+            whole, part = await self._part(path, info, start)
+            if whole:
+                result.extend(part[offset:end])
+                break
             result.extend(part[offset - start : end - start])
             offset = start + len(part)
         return bytes(result)

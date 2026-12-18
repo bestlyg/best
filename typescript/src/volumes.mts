@@ -260,7 +260,13 @@ export class MemoryVolume extends Volume {
     dir.delete(name);
   }
   override async rename(source: string, target: string) {
-    await this.commit(target, await this.read(source), { version: null });
-    await this.unlink(source);
+    const [src, from] = this.parent(source);
+    const [dst, to] = this.parent(target);
+    const data = src.get(from);
+    if (!data) throw new VolumeFileNotFoundError(source);
+    if (dst.has(to)) throw Error("Version conflict");
+    // Commit the move in one turn, without copying or yielding.
+    dst.set(to, data);
+    src.delete(from);
   }
 }

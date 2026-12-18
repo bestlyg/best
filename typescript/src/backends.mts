@@ -31,7 +31,12 @@ const worker = [
   process.execPath,
   fileURLToPath(new URL("./execution.mjs", import.meta.url)),
 ];
-const wire = (v: unknown) => JSON.stringify(v) + "\n";
+function wire(v: unknown) {
+  const line = JSON.stringify(v) + "\n";
+  if (Buffer.byteLength(line) > 64 * 1024 * 1024)
+    throw Error("Encoded frame exceeds 64 MiB limit");
+  return line;
+}
 async function reply(dispatch: BackendDispatch, msg: Record<string, unknown>) {
   try {
     const data = wire({ value: (await dispatch(msg)) ?? null });
