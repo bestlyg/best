@@ -48,3 +48,5 @@ export {
 } from "./views.mjs";
 export { ArchiveVolume, GitVolume } from "./archives.mjs";
 export { DatabaseVolume } from "./database.mjs";
+export { HttpVolume } from "./http.mjs";
+export { openTelemetryPlugin } from "./telemetry.mjs";

@@ -11,9 +11,9 @@ pageClass: api-reference api-detail
 
 <!-- api:DirectoryVolume -->
 
-类 · `from best_sandbox import DirectoryVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/volumes.py#L272)
+类 · `from best_sandbox import DirectoryVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/volumes.py#L274)
 
-**方法索引**　[`__init__`](#directoryvolume-init) · [`iterdir`](#directoryvolume-iterdir) · [`stat`](#directoryvolume-stat) · [`read_range`](#directoryvolume-read-range) · [`listdir`](#directoryvolume-listdir) · [`read`](#directoryvolume-read) · [`commit`](#directoryvolume-commit) · [`unlink`](#directoryvolume-unlink) · [`mkdir`](#directoryvolume-mkdir) · [`rmdir`](#directoryvolume-rmdir) · [`rename`](#directoryvolume-rename)
+**方法索引**　[`__init__`](#directoryvolume-init) · [`stat`](#directoryvolume-stat) · [`read_range`](#directoryvolume-read-range) · [`listdir`](#directoryvolume-listdir) · [`iterdir`](#directoryvolume-iterdir) · [`read`](#directoryvolume-read) · [`commit`](#directoryvolume-commit) · [`unlink`](#directoryvolume-unlink) · [`mkdir`](#directoryvolume-mkdir) · [`rmdir`](#directoryvolume-rmdir) · [`rename`](#directoryvolume-rename)
 
 ## 成员与类型
 
@@ -31,13 +31,6 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="directoryvolume-init-root" data-path="__init__.root" href="#directoryvolume-init-root"><code>root</code></a><br><code class="api-type">str &#124; Path</code><br><small>参数 · 必填</small> | 已存在的私有宿主目录。不能使用文件系统根目录，卷内路径不能经过符号链接。 |
 | <a class="api-member" id="directoryvolume-init-capabilities" data-path="__init__.capabilities" href="#directoryvolume-init-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>参数 · 仅限关键字 · 可选 · 默认 `VolumeCapabilities()`</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
 | <a class="api-member" id="directoryvolume-init-mode" data-path="__init__.mode" href="#directoryvolume-init-mode"><code>mode</code></a><br><code class="api-type">Literal&#91;'sync', 'bind'&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `'sync'`</small> | sync 为默认值。bind 直接挂载整个目录，写入立即改变源文件，不能逐文件过滤。 |
-
-## `iterdir`
-
-| [`DirectoryVolume`](#directoryvolume) · `iterdir` | 作用与约束 |
-| --- | --- |
-| <a class="api-member" id="directoryvolume-iterdir" data-path="iterdir" href="#directoryvolume-iterdir"><code>iterdir()</code></a><br><code class="api-type">AsyncIterator&#91;<a href="./volumeentry">VolumeEntry</a>&#93;</code><br><small>async · 方法返回 · 来自 [Volume](./volume)</small> | 按顺序产出直接子项。默认遍历完整列表，支持分页的数据源可覆盖此方法逐页获取。 |
-| <a class="api-member" id="directoryvolume-iterdir-path" data-path="iterdir.path" href="#directoryvolume-iterdir-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内目录，空字符串表示卷根目录。 |
 
 ## `stat`
 
@@ -61,6 +54,13 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="directoryvolume-listdir" data-path="listdir" href="#directoryvolume-listdir"><code>listdir()</code></a><br><code class="api-type">list&#91;<a href="./volumeentry">VolumeEntry</a>&#93;</code><br><small>async · 方法返回</small> | 返回直接子项，目录用 type 标识，名称不含父路径和斜线。 |
 | <a class="api-member" id="directoryvolume-listdir-path" data-path="listdir.path" href="#directoryvolume-listdir-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 卷内目录，空字符串表示卷根目录。 |
+
+## `iterdir`
+
+| [`DirectoryVolume`](#directoryvolume) · `iterdir` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="directoryvolume-iterdir" data-path="iterdir" href="#directoryvolume-iterdir"><code>iterdir()</code></a><br><code class="api-type">AsyncIterator&#91;<a href="./volumeentry">VolumeEntry</a>&#93;</code><br><small>async · 方法返回</small> | 按顺序产出直接子项。默认遍历完整列表，支持分页的数据源可覆盖此方法逐页获取。 |
+| <a class="api-member" id="directoryvolume-iterdir-path" data-path="iterdir.path" href="#directoryvolume-iterdir-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 卷内目录，空字符串表示卷根目录。 |
 
 ## `read`
 
@@ -122,6 +122,8 @@ class DirectoryVolume(Volume):
     ): ...
 
     async def listdir(self, path: str) -> list[VolumeEntry]: ...
+
+    async def iterdir(self, path: str) -> AsyncIterator[VolumeEntry]: ...
 
     async def read(self, path, *, max_bytes=VOLUME_MAX_BYTES): ...
 

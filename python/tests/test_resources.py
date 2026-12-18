@@ -156,3 +156,32 @@ async def test_revoked_http_range_cannot_be_served_from_cache():
             revoked.value.close()
         finally:
             server.shutdown()
+
+
+async def test_io_waiters_cancel_close_and_release():
+    from types import SimpleNamespace
+
+    shared = Budget(SimpleNamespace(io_concurrency=1))
+    other = Budget(SimpleNamespace(io_concurrency=1))
+
+    async def reserve(budget):
+        async with budget.io(1):
+            return 1
+
+    try:
+        async with shared.io(1):
+            pending = asyncio.create_task(reserve(other))
+            cancelled = asyncio.create_task(reserve(shared))
+            ready = asyncio.create_task(reserve(shared))
+            await asyncio.sleep(0)
+            assert not pending.done() and not ready.done()
+            cancelled.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await cancelled
+            other.close()
+            with pytest.raises(VolumeLimitError):
+                await asyncio.wait_for(pending, 1)
+        assert await asyncio.wait_for(ready, 1) == 1
+    finally:
+        other.close()
+        shared.close()

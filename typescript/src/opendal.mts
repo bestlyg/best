@@ -74,10 +74,18 @@ export class OpenDALVolume extends Volume {
       throw Error("Unsupported OpenDAL capabilities");
   }
   override async listDir(path: string): Promise<VolumeEntry[]> {
+    const entries: VolumeEntry[] = [];
+    for await (const entry of this.iterDir(path)) entries.push(entry);
+    return entries.sort((a, b) =>
+      a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
+    );
+  }
+  override async *iterDir(path: string): AsyncIterable<VolumeEntry> {
     const prefix = path ? key(path) + "/" : "";
-    const entries = await request(path, () => this.operator.list(prefix));
-    const names = new Set<string>();
-    for (const entry of entries) {
+    const cursor = await request(path, () => this.operator.lister(prefix));
+    for (;;) {
+      const entry = await request(path, () => cursor.next());
+      if (!entry) break;
       const full = entry.path();
       if (full === prefix || (!prefix && full === "/")) continue;
       const name = full.slice(prefix.length);
@@ -86,12 +94,21 @@ export class OpenDALVolume extends Volume {
         key(name.replace(/\/$/, "")).includes("/")
       )
         throw Error("Invalid directory entry");
-      names.add(name);
+      if (name.endsWith("/"))
+        yield { name: name.slice(0, -1), type: "directory" };
+      else {
+        const meta = entry.metadata();
+        const size = meta.contentLength;
+        if (size != null && size > BigInt(Number.MAX_SAFE_INTEGER))
+          throw Error("Invalid OpenDAL size");
+        yield {
+          name,
+          type: "file",
+          ...(size != null && { size: Number(size) }),
+          ...(meta.etag && { version: meta.etag }),
+        };
+      }
     }
-    return [...names].sort().map((name) => ({
-      name: name.replace(/\/$/, ""),
-      type: name.endsWith("/") ? "directory" : "file",
-    }));
   }
   override async stat(path: string): Promise<VolumeFileStat> {
     key(path);

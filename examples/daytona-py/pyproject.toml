@@ -1,0 +1,8 @@
+[project]
+name = "best-sandbox-example-daytona"
+version = "0.0.0"
+requires-python = ">=3.11"
+dependencies = ["best-sandbox", "daytona==2.15.0", "httpx[socks]>=0.28,<1"]
+
+[tool.uv.sources]
+best-sandbox = { workspace = true }

@@ -10,6 +10,8 @@
 |---|---|---|---|
 | 第一份报告 | [quickstart-py](./quickstart-py/) | [quickstart-ts](./quickstart-ts/) | `report-1`、`10` |
 | 继承后端与会话句柄 | [backend-py](./backend-py/) | [backend-ts](./backend-ts/) | `report,42` |
+| Daytona 固定复制任务 | [daytona-py](./daytona-py/) | [daytona-ts](./daytona-ts/) | `orders,42`，默认离线。[`--live`](../docs/backend/sync.mdx#daytona) 会创建计费实例 |
+| rclone 目录或只读网关 | [rclone-py](./rclone-py/) | [rclone-ts](./rclone-ts/) | `orders,42`，默认使用内存服务，见[本机接入](../docs/volumes/rclone.mdx) |
 | 同步作业接口 | [bridge-py](./bridge-py/) | [bridge-ts](./bridge-ts/) | `orders,42` |
 | 组合卷与私有改写 | [volumes-py](./volumes-py/) | [volumes-ts](./volumes-ts/) | `21`、`42` |
 | 命令参数与结果校验 | [typed-command-py](./typed-command-py/) | [typed-command-ts](./typed-command-ts/) | `42`、`2` |

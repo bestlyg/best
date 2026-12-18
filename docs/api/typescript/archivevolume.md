@@ -7,11 +7,11 @@ pageClass: api-reference api-detail
 
 [TypeScript API](../typescript) · [卷与文件](../typescript#卷与文件) · [Python 的 `ArchiveVolume`](../python/archivevolume)
 
-[ZIP 归档卷](../../volumes/archive)直接查看内存中的 ZIP，保留空目录。首次访问会解压完整归档。只读，解压后累计最多 32 MiB。
+[ZIP 归档卷](../../volumes/archive)直接查看内存中的 ZIP，保留空目录。首次访问建立目录索引，读取时才解压并校验选中的文件。只读，解压后累计最多 32 MiB。
 
 <!-- api:ArchiveVolume -->
 
-类 · `import { ArchiveVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/archives.mts#L26)
+类 · `import { ArchiveVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/archives.mts#L25)
 
 **方法索引**　[`constructor`](#archivevolume-constructor) · [`listDir`](#archivevolume-listdir) · [`iterDir`](#archivevolume-iterdir) · [`stat`](#archivevolume-stat) · [`commit`](#archivevolume-commit) · [`unlink`](#archivevolume-unlink) · [`rename`](#archivevolume-rename) · [`mkdir`](#archivevolume-mkdir) · [`rmdir`](#archivevolume-rmdir) · [`read`](#archivevolume-read) · [`readRange`](#archivevolume-readrange)
 
@@ -25,7 +25,7 @@ pageClass: api-reference api-detail
 
 | [`ArchiveVolume`](#archivevolume) · `constructor` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="archivevolume-constructor" data-path="constructor" href="#archivevolume-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./archivevolume">ArchiveVolume</a></code><br><small>构造</small> | 直接查看内存中的 ZIP，保留空目录。首次访问会解压完整归档。只读，解压后累计最多 32 MiB。 |
+| <a class="api-member" id="archivevolume-constructor" data-path="constructor" href="#archivevolume-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./archivevolume">ArchiveVolume</a></code><br><small>构造</small> | 直接查看内存中的 ZIP，保留空目录。首次访问只建立目录索引，读取文件时解压并校验该条目。只读，解压后累计最多 32 MiB。 |
 | <a class="api-member" id="archivevolume-constructor-data" data-path="constructor.data" href="#archivevolume-constructor-data"><code>data</code></a><br><code class="api-type">Uint8Array</code><br><small>参数 · 必填</small> | 完整 ZIP 字节，输入最多 64 MiB。首次访问时统一检查路径、条目类型、数量和解压大小。 |
 
 ## `listDir`

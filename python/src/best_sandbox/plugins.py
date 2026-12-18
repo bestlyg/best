@@ -177,3 +177,55 @@ def logger_plugin(logger: logging.Logger) -> SandboxPlugin:
         logger.info(json.dumps(payload))
 
     return SandboxPlugin(name="logger", on_event=write)
+
+
+def opentelemetry_plugin() -> SandboxPlugin:
+    """Record execution spans, duration and workspace bytes with the host's OpenTelemetry providers."""
+    try:
+        from opentelemetry import metrics, trace
+    except ImportError:
+        raise ImportError("Install with uv add 'best-sandbox[telemetry]'") from None
+    tracer = trace.get_tracer("best-sandbox")
+    meter = metrics.get_meter("best-sandbox")
+    duration = meter.create_histogram("best_sandbox.execution.duration", unit="ms")
+    transfer = meter.create_counter("best_sandbox.workspace.transfer", unit="By")
+    spans = {}
+
+    def start(event):
+        spans[event.sandbox_id, event.call_id] = tracer.start_span(
+            "best_sandbox.execute",
+            attributes={
+                "sandbox.backend": event.backend,
+                "sandbox.runtime": event.kind,
+            },
+        )
+
+    def end(event):
+        span = spans.pop((event.sandbox_id, event.call_id), None)
+        if span is not None:
+            try:
+                span.set_attribute("sandbox.status", event.status)
+                if event.status in ("failed", "timed_out"):
+                    span.set_status(trace.StatusCode.ERROR)
+            finally:
+                span.end()
+        duration.record(
+            event.elapsed_ms,
+            {"sandbox.backend": event.backend, "sandbox.status": event.status},
+        )
+
+    def exchange(event):
+        for direction, size in (
+            ("sent", event.sent_bytes),
+            ("received", event.received_bytes),
+        ):
+            transfer.add(
+                size, {"sandbox.backend": event.backend, "sandbox.direction": direction}
+            )
+
+    return SandboxPlugin(
+        name="opentelemetry",
+        on_execution_start=start,
+        on_execution_end=end,
+        on_workspace_transfer=exchange,
+    )

@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:HttpVolume -->
 
-类 · `import { HttpVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/volumes.mts#L269)
+类 · `import { HttpVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/http.mts#L15)
 
 **方法索引**　[`constructor`](#httpvolume-constructor) · [`commit`](#httpvolume-commit) · [`unlink`](#httpvolume-unlink) · [`rename`](#httpvolume-rename) · [`mkdir`](#httpvolume-mkdir) · [`rmdir`](#httpvolume-rmdir) · [`listDir`](#httpvolume-listdir) · [`iterDir`](#httpvolume-iterdir) · [`stat`](#httpvolume-stat) · [`read`](#httpvolume-read) · [`readRange`](#httpvolume-readrange)
 
@@ -95,7 +95,7 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="httpvolume-read" data-path="read" href="#httpvolume-read"><code>read()</code></a><br><code class="api-type">Promise&lt;Uint8Array&lt;ArrayBuffer&gt;&gt;</code><br><small>方法返回</small> | 读取文件的完整字节内容。实现应在读取时限制大小。 |
 | <a class="api-member" id="httpvolume-read-path" data-path="read.path" href="#httpvolume-read-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
-| <a class="api-member" id="httpvolume-read-maxbytes" data-path="read.maxBytes" href="#httpvolume-read-maxbytes"><code>maxBytes</code></a><br><code class="api-type">number</code><br><small>参数 · `VolumeReadOptions` 内 · 必填</small> | 读取此 URL 时允许返回的最大字节数。必须传入，超限时读取失败。 |
+| <a class="api-member" id="httpvolume-read-maxbytes" data-path="read.maxBytes" href="#httpvolume-read-maxbytes"><code>maxBytes</code></a><br><code class="api-type">number</code><br><small>参数 · `VolumeReadOptions` 内 · 可选 · 默认 `VOLUME_MAX_BYTES`</small> | 读取此 URL 时允许返回的最大字节数。必须传入，超限时读取失败。 |
 
 ## `readRange`
 
@@ -122,7 +122,7 @@ export declare class HttpVolume extends Volume {
   stat(path: string): Promise<VolumeFileStat>;
   read(
     path: string,
-    { maxBytes }: VolumeReadOptions,
+    { maxBytes }?: VolumeReadOptions,
   ): Promise<Uint8Array<ArrayBuffer>>;
   readRange(
     path: string,

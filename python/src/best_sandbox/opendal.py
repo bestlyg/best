@@ -108,10 +108,11 @@ class OpenDALVolume(Volume):
                 name = full.removeprefix(prefix)
                 if not full.startswith(prefix) or "/" in _key(name.removesuffix("/")):
                     raise ValueError("Invalid directory entry")
-                yield VolumeEntry(
-                    name.removesuffix("/"),
-                    "directory" if name.endswith("/") else "file",
-                )
+                if name.endswith("/"):
+                    yield VolumeEntry(name[:-1], "directory")
+                else:
+                    meta = entry.metadata
+                    yield VolumeEntry(name, "file", meta.content_length, meta.etag)
 
     async def stat(self, path: str) -> VolumeFileStat:
         _key(path)

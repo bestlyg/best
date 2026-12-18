@@ -1,0 +1,58 @@
+import { Tabs, Tab } from "@rspress/core/theme"
+
+# 复用 rclone 数据源
+
+已有 [rclone](https://rclone.org/) 配置时，宿主可以通过两种方式把同一个 `orders.csv` 暴露为 `/assets/orders.csv`。BestSandbox 沿用[目录卷](./directory)或 [OpenDAL 卷](./opendal)，无需增加新的挂载模式。
+
+## 优势与限制
+
+- **已有只读挂载**　将挂载点的专用子目录作为 `DirectoryVolume`。无需额外监听端口。宿主负责安装驱动、挂载、就绪检查、缓存与卸载。挂载意外断开时要避免读取挂载点底下的本地文件。
+- **没有文件系统驱动**　用 [rclone serve s3](https://rclone.org/commands/rclone_serve_s3/) 在宿主回环地址提供只读接口，由 `OpenDALVolume` 访问。省去宿主侧的系统挂载，额外运行一个进程并管理访问密钥。
+- **已有原生 S3 接口**　直接接入 OpenDAL 更简单。脚本是否按需读取仍取决于执行后端的[挂载模式](./modes)，同步模式会复制可见文件。
+
+## 在本地试用只读网关
+
+以下命令适用于已安装 rclone 的 macOS 或 Linux。先准备专用目录，让 `reports` 作为桶名。只在宿主设置 `BEST_RCLONE_KEY` 和 `BEST_RCLONE_SECRET`，使用独立的随机测试值。示例要求通过认证，未指定认证的 rclone 服务可能允许匿名访问。
+
+```sh
+export BEST_RCLONE_PORT=19081
+export BEST_RCLONE_KEY="$(openssl rand -hex 12)"
+export BEST_RCLONE_SECRET="$(openssl rand -hex 24)"
+root="$(mktemp -d)"
+mkdir "$root/reports"
+printf 'orders,42' > "$root/reports/orders.csv"
+RCLONE_AUTH_KEY="\"$BEST_RCLONE_KEY,$BEST_RCLONE_SECRET\"" \
+  rclone serve s3 "$root" --read-only --addr "127.0.0.1:$BEST_RCLONE_PORT" &
+gateway_pid=$!
+```
+
+在同一终端、仓库根目录运行一个示例。先完成[开发环境安装](../testing#从仓库构建)。默认模式只访问 OpenDAL 内存服务，显式传入 `--live` 才访问本机网关，成功会打印 `orders,42`。
+
+<Tabs>
+<Tab label="Python · uv">
+
+```sh
+(cd examples/rclone-py && uv run --locked python main.py --live)
+```
+
+</Tab>
+<Tab label="TypeScript · pnpm">
+
+```sh
+(cd examples/rclone-ts && pnpm start --live)
+```
+
+</Tab>
+</Tabs>
+
+如果已经挂好了目录，将 `--live` 替换为 `--mount /path/to/reports` 即可。这个路径指向直接含有 `orders.csv` 的目录。示例不会自行挂载或卸载系统目录。
+
+## 结束测试
+
+```sh
+kill "$gateway_pid"
+wait "$gateway_pid" || true
+unset BEST_RCLONE_KEY BEST_RCLONE_SECRET BEST_RCLONE_PORT
+```
+
+临时目录留给宿主检查并清理。接入真实来源时，改用已限制权限的 rclone 远端。服务所在的用户、缓存目录、凭据轮换和进程回收都由部署方控制。回环 HTTP 仅供本机测试，不要将监听地址改为公网。

@@ -10,6 +10,12 @@ import { Tabs, Tab } from "@rspress/core/theme"
 - **限制**　宿主负责控制目录归属和其他进程的写入。同步模式会预先复制可见文件。`bind` 跳过复制，同时放弃逐文件过滤和延迟回写。
 - **如何选择**　只挂载任务需要的子目录。项目大且每轮只改少数文件时，在 `spawn` 把目录卷绑定到 `/workspace` 并启用[增量传输](../concepts/workspace#传输与提交)。
 
+## 大目录的读取方式
+
+Python 用 `os.scandir` 在线程中每批取最多 64 项，Node 用 `fs.opendir` 按目录流读取。实时挂载可以在拿到一页后暂停。调用卷的 `listdir` 或 `listDir` 会收集完整目录并按名称排序。迭代顺序取决于文件系统，并发修改期间没有快照保证。
+
+只需要前几项时，使用 `iterdir` 或 `iterDir`。提前停止时及时关闭迭代器。同步模式仍需遍历所有可见输入，相关限制见[目录分页与缓存](./budgets)。
+
 ## 挂载只读目录
 
 在受信目录下预先建立 `data` 并放入 `sales.csv`。使用现有 [box](../concepts/sandbox) 做一次读取验证。

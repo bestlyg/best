@@ -1,0 +1,56 @@
+import { Tabs, Tab } from "@rspress/core/theme"
+
+# OpenTelemetry 插件
+
+用宿主已经配置的 [OpenTelemetry](https://opentelemetry.io/) 跟踪一次执行，并分别统计执行耗时、工作区发送量和接收量。先配置应用的追踪与指标提供程序，再创建插件。SDK 不会自行配置采样、启动采集器或选择外发地址。
+
+## 优势与限制
+
+- **优势**　Python 和 TypeScript 使用相同的名称、单位和属性，可按后端和结果聚合。无需在脚本环境中安装依赖。
+- **限制**　只安装 API 包时，缺少提供程序可能看不到数据。插件只记录宿主收到的事件，无法补齐远端的 CPU、内存采样或没有上报的传输量。
+- **如何选择**　排查单次调用的完整顺序时用[日志插件](./logger)。需要单独的事件字段或不同的聚合策略时用[自定义插件](./plugin)。
+
+## 接入已有的提供程序
+
+<Tabs>
+<Tab label="Python · uv">
+
+```sh
+uv add 'best-sandbox[telemetry]'
+```
+
+```python
+from best_sandbox import Sandbox, opentelemetry_plugin
+
+box = Sandbox.create(plugins=[opentelemetry_plugin()])
+```
+
+</Tab>
+<Tab label="TypeScript · pnpm">
+
+```sh
+pnpm add best-sandbox @opentelemetry/api
+```
+
+```ts
+import { Sandbox, openTelemetryPlugin } from "best-sandbox"
+
+const box = Sandbox.create({ plugins: [openTelemetryPlugin()] })
+```
+
+</Tab>
+</Tabs>
+
+## 如何读数
+
+| 名称 | 类型和单位 | 何时产生 |
+|---|---|---|
+| `best_sandbox.execute` | Span | 执行开始到结束。属性包含 `sandbox.backend`、`sandbox.runtime` 和 `sandbox.status`。失败或超时标记为 ERROR |
+| `best_sandbox.execution.duration` | 直方图，毫秒 | 每个执行结束事件记录一次，按后端和状态区分 |
+| `best_sandbox.workspace.transfer` | 计数器，字节 | 工作区传输事件分别累加 `sent` 与 `received`，按后端和 `sandbox.direction` 区分 |
+
+例如，耗时上升时先按后端检查分布，再看同一时间窗口的传输量。计数器没有覆盖所有文件请求，不能据此计算整个宿主的网络流量。
+
+插件用沙箱与调用编号在内存中匹配起止事件。内置属性不含这些编号、脚本内容、文件路径、环境变量、标准输出和错误文本。自定义后端名也应使用固定、无敏感信息的值。应用负责导出前的过滤，以及退出前的刷新与关闭。
+
+参见 [Python API](../api/python/opentelemetry-plugin)、[TypeScript API](../api/typescript/opentelemetryplugin) 和[事件字段](./events)。

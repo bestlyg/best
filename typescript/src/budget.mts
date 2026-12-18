@@ -19,7 +19,13 @@ let capacity = limitDefaults.processCacheBytes,
   busy = 0;
 let concurrency = limitDefaults.ioConcurrency,
   inflight = limitDefaults.ioInflightBytes;
+const waiters = new Set<() => void>();
+function notify() {
+  for (const wake of waiters) wake();
+  waiters.clear();
+}
 function configure() {
+  notify();
   capacity = concurrency = inflight = Infinity;
   for (const b of active) {
     capacity = Math.min(capacity, b.process);
@@ -162,6 +168,7 @@ export class Budget {
   }
   fail(message: string): never {
     this.error ??= new VolumeLimitError(message);
+    notify();
     throw this.error;
   }
   async io<T>(
@@ -182,7 +189,7 @@ export class Budget {
       )
         this.fail("Volume in-flight byte limit exceeded");
       if (requests < concurrency && busy + amount <= inflight) break;
-      await new Promise((resolve) => setTimeout(resolve, 5));
+      await new Promise<void>((resolve) => waiters.add(resolve));
     }
     requests++;
     busy += amount;
@@ -191,6 +198,7 @@ export class Budget {
     } finally {
       requests--;
       busy -= amount;
+      notify();
     }
   }
 }

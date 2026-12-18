@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:Volume -->
 
-类 · `import { Volume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/volumes.mts#L97)
+类 · `import { Volume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/volumes.mts#L96)
 
 **方法索引**　[`listDir`](#volume-listdir) · [`iterDir`](#volume-iterdir) · [`read`](#volume-read) · [`stat`](#volume-stat) · [`readRange`](#volume-readrange) · [`commit`](#volume-commit) · [`unlink`](#volume-unlink) · [`rename`](#volume-rename) · [`mkdir`](#volume-mkdir) · [`rmdir`](#volume-rmdir)
 

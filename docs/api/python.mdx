@@ -54,6 +54,7 @@ import ApiLookup from "../../theme/ApiLookup"
 - [ExecutionStartEvent](./python/executionstartevent) 观察脚本入队
 - [ExecutionEndEvent](./python/executionendevent) 统计状态与耗时
 - [logger_plugin](./python/logger-plugin) 将事件写为 JSON 日志
+- [opentelemetry_plugin](./python/opentelemetry-plugin) 采集执行链路和指标
 
 ### 卷与文件
 
@@ -61,6 +62,7 @@ import ApiLookup from "../../theme/ApiLookup"
 
 - [VirtualFileSystem](./python/virtualfilesystem) 管理独立或会话内的挂载与文件操作
 - [WorkspaceHistory](./python/workspacehistory) 保存、比较、只读打开和恢复工作区版本
+- [FsspecVolume](./python/fsspecvolume) 读取已有的 fsspec 文件系统
 - [OpenDALVolume](./python/opendalvolume) 通过 Apache OpenDAL 接入存储
 - [VolumeMounts](./python/volumemounts) 从挂载路径到文件卷的映射
 - [Volume](./python/volume) 实现自定义卷

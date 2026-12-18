@@ -8,6 +8,8 @@ const root = fileURLToPath(new URL("../examples/", import.meta.url));
 const expected = {
   backend: "report,42",
   bridge: "orders,42",
+  daytona: "orders,42",
+  rclone: "orders,42",
   "dsh-py": "DSH Python 42",
   "dsh-ts": "DSH 42",
   "dsh-python-ts": "DSH → Python 42",

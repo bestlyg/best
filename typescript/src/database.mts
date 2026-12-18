@@ -1,7 +1,7 @@
 import { realpathSync, existsSync } from "node:fs";
 import { isAbsolute, dirname, join, basename } from "node:path";
-import { randomUUID } from "node:crypto";
-import type { DatabaseSync } from "node:sqlite";
+import { Worker } from "node:worker_threads";
+import type { Operation, Query } from "./database-worker.mjs";
 import { StreamVolume } from "./views.mjs";
 import { checkOptions } from "./options.mjs";
 import {
@@ -17,18 +17,83 @@ import {
   type VolumeCommitOptions,
 } from "./volumes.mjs";
 
-const schema = [
-  "CREATE TABLE IF NOT EXISTS sandbox_files (namespace TEXT NOT NULL,path TEXT NOT NULL,parent TEXT NOT NULL,name TEXT NOT NULL,version TEXT NOT NULL,content BLOB,PRIMARY KEY(namespace,path))",
-  "CREATE INDEX IF NOT EXISTS sandbox_children ON sandbox_files(namespace,parent,name)",
-  "CREATE TABLE IF NOT EXISTS sandbox_revisions(namespace TEXT PRIMARY KEY,revision TEXT NOT NULL)",
-].join(";");
-function split(path: string) {
-  const i = validateVolumePath(path).lastIndexOf("/");
-  return [i < 0 ? "" : path.slice(0, i), path.slice(i + 1)];
+// Keep one transaction per file in flight. A locked file must not stall the
+// event loop or occupy all workers. Busy workers keep the Node process alive.
+type Job = {
+  query: Query;
+  size: number;
+  timer: NodeJS.Timeout;
+  resolve: (value: unknown) => void;
+  reject: (error: unknown) => void;
+};
+const pending: Job[] = [],
+  busy = new Set<string>(),
+  idle = new Map<Worker, NodeJS.Timeout>();
+let bytes = 0;
+function schedule() {
+  while (busy.size < 2) {
+    const i = pending.findIndex((j) => !busy.has(j.query.file));
+    if (i < 0) return;
+    const [job] = pending.splice(i, 1);
+    clearTimeout(job.timer);
+    const { query } = job;
+    busy.add(query.file);
+    let worker: Worker | undefined = idle.keys().next().value;
+    function finish() {
+      busy.delete(query.file);
+      bytes -= job.size;
+    }
+    function failed(error: unknown) {
+      if (worker) {
+        worker.removeAllListeners();
+        void worker.terminate();
+      }
+      finish();
+      job.reject(error);
+      schedule();
+    }
+    try {
+      if (worker) {
+        clearTimeout(idle.get(worker));
+        idle.delete(worker);
+        worker.ref();
+      } else
+        worker = new Worker(new URL("./database-worker.mjs", import.meta.url), {
+          execArgv: [],
+        });
+      const current = worker;
+      const exited = () => failed(Error("Database worker stopped"));
+      current.once("error", failed);
+      current.once("exit", exited);
+      current.once("message", ({ error, missing, result }) => {
+        current.off("error", failed);
+        current.off("exit", exited);
+        finish();
+        if (error !== undefined)
+          job.reject(
+            missing ? new VolumeFileNotFoundError(error) : Error(error),
+          );
+        else job.resolve(result);
+        current.unref();
+        idle.set(
+          current,
+          setTimeout(() => {
+            idle.delete(current);
+            void current.terminate();
+          }, 10000).unref(),
+        );
+        schedule();
+      });
+      const data = query.operation.op === "save" && query.operation.data;
+      current.postMessage(query, data ? [data.buffer as ArrayBuffer] : []);
+    } catch (e) {
+      failed(e);
+    }
+  }
 }
+
 /** Store files as SQLite blobs in a dedicated database and namespace. */
 export class DatabaseVolume extends StreamVolume {
-  private ready = false;
   private database: string;
   private ns: string;
   constructor(
@@ -53,70 +118,53 @@ export class DatabaseVolume extends StreamVolume {
     this.capabilities = options.capabilities ?? new VolumeCapabilities();
   }
   private async run<T>(
-    operation: (db: DatabaseSync) => T,
+    operation: Operation,
     permission?: VolumeCapability,
-  ) {
+  ): Promise<T> {
     if (permission && !this.capabilities[permission])
       throw Error("Operation denied");
-    const { DatabaseSync } = await import("node:sqlite");
-    const db = new DatabaseSync(this.database, {
-      readOnly: !this.capabilities.writable,
+    const size =
+      operation.op === "save" ? (operation.data?.byteLength ?? 0) : 0;
+    if (pending.length >= 256 || bytes + size > 128 << 20)
+      throw Error("Database queue limit exceeded");
+    if (operation.op === "save" && operation.data)
+      operation.data = new Uint8Array(operation.data);
+    bytes += size;
+    return new Promise<T>((resolve, reject) => {
+      const job: Job = {
+        query: {
+          file: this.database,
+          ns: this.ns,
+          writable: this.capabilities.writable,
+          operation,
+        },
+        size,
+        resolve: (value) => resolve(value as T),
+        reject,
+        // Only reject waiting jobs. A running transaction may have committed.
+        timer: setTimeout(() => {
+          const index = pending.indexOf(job);
+          if (index < 0) return;
+          pending.splice(index, 1);
+          bytes -= size;
+          reject(Error("Database queue timeout"));
+        }, 5000),
+      };
+      pending.push(job);
+      schedule();
     });
-    try {
-      db.exec("PRAGMA busy_timeout=5000");
-      if (!this.ready && this.capabilities.writable) {
-        db.exec(schema);
-        this.ready = true;
-      }
-      db.exec(permission ? "BEGIN IMMEDIATE" : "BEGIN");
-      const result = operation(db);
-      if (permission) {
-        db.prepare("INSERT OR REPLACE INTO sandbox_revisions VALUES(?,?)").run(
-          this.ns,
-          randomUUID(),
-        );
-        db.exec("COMMIT");
-      }
-      return result;
-    } finally {
-      db.close();
-    }
-  }
-  private info(db: DatabaseSync, path: string): VolumeFileStat {
-    const row = db
-      .prepare(
-        "SELECT length(content) AS size,version FROM sandbox_files WHERE namespace=? AND path=?",
-      )
-      .get(this.ns, validateVolumePath(path));
-    if (!row) throw new VolumeFileNotFoundError(path);
-    return {
-      isDir: row.size === null,
-      size: row.size === null ? undefined : Number(row.size),
-      version: String(row.version),
-    };
-  }
-  private directory(db: DatabaseSync, path: string) {
-    if (path && !this.info(db, path).isDir) throw Error("Not a directory");
   }
   override async *iterDir(path: string): AsyncIterable<VolumeEntry> {
     if (!this.capabilities.listDir) throw Error("Listing denied");
     let after = "",
       revision: string | undefined;
     for (;;) {
-      const rows = await this.run((db) => {
-        this.directory(db, path);
-        const current = db
-          .prepare("SELECT revision FROM sandbox_revisions WHERE namespace=?")
-          .get(this.ns)?.revision as string | undefined;
-        if (after && current !== revision)
-          throw Error("Directory changed during pagination");
-        revision = current;
-        return db
-          .prepare(
-            "SELECT name,length(content) AS size,version FROM sandbox_files WHERE namespace=? AND parent=? AND name>? ORDER BY name LIMIT 128",
-          )
-          .all(this.ns, path, after);
-      });
+      const page = await this.run<{
+        rows: { name: string; size: number | null; version: string }[];
+        revision?: string;
+      }>({ op: "page", path, after, revision });
+      revision = page.revision;
+      const rows = page.rows;
       for (const row of rows) {
         after = String(row.name);
         yield {
@@ -130,7 +178,10 @@ export class DatabaseVolume extends StreamVolume {
     }
   }
   override async stat(path: string) {
-    return this.run((db) => this.info(db, path));
+    return this.run<VolumeFileStat>({
+      op: "stat",
+      path: validateVolumePath(path),
+    });
   }
   private async fetch(
     path: string,
@@ -146,18 +197,12 @@ export class DatabaseVolume extends StreamVolume {
       length < 0
     )
       throw Error("Invalid range");
-    return this.run((db) => {
-      const info = this.info(db, path);
-      if (info.isDir) throw Error("Expected a file");
-      if (whole && info.size! > length) throw Error("File exceeds limit");
-      const row = db
-        .prepare(
-          "SELECT substr(content,?,?) AS data FROM sandbox_files WHERE namespace=? AND path=?",
-        )
-        .get(offset + 1, Math.min(length, VOLUME_MAX_BYTES), this.ns, path)!;
-      return row.data === null
-        ? new Uint8Array()
-        : (row.data as Uint8Array<ArrayBuffer>);
+    return this.run<Uint8Array<ArrayBuffer>>({
+      op: "read",
+      path: validateVolumePath(path),
+      offset,
+      length: Math.min(length, VOLUME_MAX_BYTES),
+      whole,
     });
   }
   async read(
@@ -175,29 +220,10 @@ export class DatabaseVolume extends StreamVolume {
     version: string | null,
     permission: VolumeCapability,
   ) {
-    const [parent, name] = split(path);
-    const token = randomUUID();
-    return this.run((db) => {
-      if (version === null) {
-        this.directory(db, parent);
-        db.prepare("INSERT INTO sandbox_files VALUES(?,?,?,?,?,?)").run(
-          this.ns,
-          path,
-          parent,
-          name,
-          token,
-          data,
-        );
-      } else if (
-        !db
-          .prepare(
-            "UPDATE sandbox_files SET content=?,version=? WHERE namespace=? AND path=? AND content IS NOT NULL AND version=?",
-          )
-          .run(data, token, this.ns, path, version).changes
-      )
-        throw Error("Version conflict");
-      return token;
-    }, permission);
+    return this.run<string>(
+      { op: "save", path: validateVolumePath(path), data, version },
+      permission,
+    );
   }
   override async commit(
     path: string,
@@ -219,22 +245,7 @@ export class DatabaseVolume extends StreamVolume {
   }
   private async remove(path: string, directory: boolean) {
     await this.run(
-      (db) => {
-        if (this.info(db, path).isDir !== directory)
-          throw Error("Wrong entry type");
-        if (
-          directory &&
-          db
-            .prepare(
-              "SELECT 1 FROM sandbox_files WHERE namespace=? AND parent=? LIMIT 1",
-            )
-            .get(this.ns, path)
-        )
-          throw Error("Directory not empty");
-        db.prepare(
-          "DELETE FROM sandbox_files WHERE namespace=? AND path=?",
-        ).run(this.ns, path);
-      },
+      { op: "remove", path: validateVolumePath(path), directory },
       directory ? "rmdir" : "delete",
     );
   }
@@ -245,13 +256,13 @@ export class DatabaseVolume extends StreamVolume {
     await this.remove(path, true);
   }
   override async rename(source: string, target: string) {
-    const [parent, name] = split(target);
-    await this.run((db) => {
-      this.directory(db, parent);
-      if (this.info(db, source).isDir) throw Error("Expected a file");
-      db.prepare(
-        "UPDATE sandbox_files SET path=?,parent=?,name=?,version=? WHERE namespace=? AND path=?",
-      ).run(target, parent, name, randomUUID(), this.ns, source);
-    }, "rename");
+    await this.run(
+      {
+        op: "rename",
+        path: validateVolumePath(source),
+        target: validateVolumePath(target),
+      },
+      "rename",
+    );
   }
 }

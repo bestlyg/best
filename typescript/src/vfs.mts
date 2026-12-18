@@ -175,7 +175,9 @@ export class VirtualFileSystem {
         .map((k) => ({ name: k.slice(1), type: "directory" }));
     const visible: VolumeEntry[] = [];
     for await (const entry of this.entries(path)) visible.push(entry);
-    return visible;
+    return visible.sort((a, b) =>
+      a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
+    );
   }
   /** @internal */
   async *entries(

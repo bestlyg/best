@@ -2,11 +2,10 @@ import { execFile } from "node:child_process";
 import { realpathSync, statSync } from "node:fs";
 import { dirname } from "node:path";
 import { promisify } from "node:util";
-import { INLINE_LIMIT, unpack } from "./snapshot.mjs";
+import { INLINE_LIMIT, zipIndex, readEntry } from "./snapshot.mjs";
 import { FileIndex, StreamVolume } from "./views.mjs";
 import {
   VOLUME_MAX_BYTES,
-  sha256Digest,
   type VolumeEntry,
   type VolumeReadOptions,
   type VolumeFileStat,
@@ -25,7 +24,7 @@ export abstract class IndexedVolume extends StreamVolume {
 /** Read a validated ZIP in memory without extracting paths on the host. */
 export class ArchiveVolume extends IndexedVolume {
   private data: Uint8Array;
-  private files = new Map<string, Buffer>();
+  private archive!: Awaited<ReturnType<typeof zipIndex>>;
   private ready?: Promise<FileIndex>;
   constructor(data: Uint8Array) {
     super();
@@ -37,32 +36,38 @@ export class ArchiveVolume extends IndexedVolume {
     return (this.ready ??= this.load());
   }
   private async load() {
-    const tree = await unpack(this.data);
+    const archive = await zipIndex(this.data);
     const index = new FileIndex();
-    for (const [path, encoded] of Object.entries(tree)) {
-      if (encoded === null) index.add(path, true);
-      else {
-        const data = Buffer.from(encoded, "base64");
-        index.add(path, false, data.length, await sha256Digest(data));
-        this.files.set(path, data);
-      }
-    }
-    this.data = new Uint8Array();
+    for (const [path, entry] of Object.entries(archive.tree))
+      index.add(path, entry === null, entry?.uncompressedSize);
+    this.archive = archive;
     return index;
   }
   async read(
     path: string,
     { maxBytes }: VolumeReadOptions = { maxBytes: VOLUME_MAX_BYTES },
   ) {
-    if ((await this.stat(path)).size! > maxBytes)
-      throw Error("File exceeds limit");
-    return new Uint8Array(this.files.get(path)!);
+    const { size } = (await this.index()).file(path);
+    if (size! > maxBytes) throw Error("File exceeds limit");
+    return this.readRange(path, 0, size!);
   }
   override async readRange(path: string, offset: number, length: number) {
+    if (
+      !Number.isSafeInteger(offset) ||
+      !Number.isSafeInteger(length) ||
+      offset < 0 ||
+      length < 0 ||
+      length > VOLUME_MAX_BYTES
+    )
+      throw Error("Invalid range");
     (await this.index()).file(path);
-    return new Uint8Array(
-      this.files.get(path)!.subarray(offset, offset + length),
+    const data = await readEntry(
+      this.archive.zip,
+      this.archive.tree[path]!,
+      offset,
+      length,
     );
+    return new Uint8Array(data.buffer, data.byteOffset, data.length);
   }
 }
 /** Read tracked regular files from a trusted local Git commit, never the working tree. */

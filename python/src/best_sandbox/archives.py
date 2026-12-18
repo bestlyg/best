@@ -1,15 +1,14 @@
 from __future__ import annotations
 
 import asyncio
-import base64
 import os
 import re
 from collections.abc import AsyncIterator
 from pathlib import Path
 
-from ._snapshot import INLINE_LIMIT, unpack
+from ._snapshot import INLINE_LIMIT, read_entry, zip_index
 from .views import _Index, _Stream
-from .volumes import VOLUME_MAX_BYTES, VolumeEntry, VolumeFileStat, sha256_digest
+from .volumes import VOLUME_MAX_BYTES, VolumeEntry, VolumeFileStat
 
 
 class _Indexed(_Stream):
@@ -38,29 +37,37 @@ class ArchiveVolume(_Indexed):
     async def _index(self):
         async with self._lock:
             if self._ready is None:
-                tree = await asyncio.to_thread(unpack, self._data)
+                z, files = await asyncio.to_thread(zip_index, self._data)
                 index = _Index()
-                files = {}
-                for path, encoded in tree.items():
-                    if encoded is None:
+                for path, info in files.items():
+                    if info is None:
                         index.add(path, True)
                     else:
-                        content = base64.b64decode(encoded)
-                        index.add(path, False, len(content), sha256_digest(content))
-                        files[path] = content
+                        index.add(path, False, info.file_size)
                 self._files = files
+                self._zip = z
                 self._ready = index
                 self._data = b""
             return self._ready
 
     async def read(self, path: str, *, max_bytes: int = VOLUME_MAX_BYTES) -> bytes:
-        if (await self.stat(path)).size > max_bytes:
+        size = (await self._index()).file(path).size
+        if size > max_bytes:
             raise ValueError("File exceeds limit")
-        return self._files[path]
+        return await self.read_range(path, 0, size)
 
     async def read_range(self, path: str, offset: int, length: int) -> bytes:
+        if (
+            type(offset) is not int
+            or type(length) is not int
+            or offset < 0
+            or not 0 <= length <= VOLUME_MAX_BYTES
+        ):
+            raise ValueError("Invalid range")
         (await self._index()).file(path)
-        return self._files[path][offset : offset + length]
+        return await asyncio.to_thread(
+            read_entry, self._zip, self._files[path], offset, length
+        )
 
 
 class GitVolume(_Indexed):

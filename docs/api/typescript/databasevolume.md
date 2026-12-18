@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:DatabaseVolume -->
 
-类 · `import { DatabaseVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/database.mts#L30)
+类 · `import { DatabaseVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/database.mts#L96)
 
 **方法索引**　[`constructor`](#databasevolume-constructor) · [`listDir`](#databasevolume-listdir) · [`iterDir`](#databasevolume-iterdir) · [`stat`](#databasevolume-stat) · [`read`](#databasevolume-read) · [`readRange`](#databasevolume-readrange) · [`commit`](#databasevolume-commit) · [`mkdir`](#databasevolume-mkdir) · [`unlink`](#databasevolume-unlink) · [`rmdir`](#databasevolume-rmdir) · [`rename`](#databasevolume-rename)
 
@@ -72,7 +72,7 @@ pageClass: api-reference api-detail
 
 | [`DatabaseVolume`](#databasevolume) · `commit` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="databasevolume-commit" data-path="commit" href="#databasevolume-commit"><code>commit()</code></a><br><code class="api-type">Promise&lt;&#96;${string}-${string}-${string}-${string}-${string}&#96;&gt;</code><br><small>方法返回</small> | 校验版本后写入文件并返回新版本。基类和只读卷拒绝写入。 |
+| <a class="api-member" id="databasevolume-commit" data-path="commit" href="#databasevolume-commit"><code>commit()</code></a><br><code class="api-type">Promise&lt;string&gt;</code><br><small>方法返回</small> | 校验版本后写入文件并返回新版本。基类和只读卷拒绝写入。 |
 | <a class="api-member" id="databasevolume-commit-path" data-path="commit.path" href="#databasevolume-commit-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
 | <a class="api-member" id="databasevolume-commit-content" data-path="commit.content" href="#databasevolume-commit-content"><code>content</code></a><br><code class="api-type">Uint8Array</code><br><small>参数 · 必填</small> | 文件的完整新内容。这次写入会替换旧内容。 |
 | <a class="api-member" id="databasevolume-commit-opts" data-path="commit.opts" href="#databasevolume-commit-opts"><code>opts</code></a><br><code class="api-type"><a href="./volumecommitoptions">VolumeCommitOptions</a></code><br><small>参数 · 必填</small> | 必须显式给出 version，区分创建和覆盖。 |
@@ -127,7 +127,7 @@ export declare class DatabaseVolume extends Volume {
     path: string,
     content: Uint8Array,
     opts: VolumeCommitOptions,
-  ): Promise<`${string}-${string}-${string}-${string}-${string}`>;
+  ): Promise<string>;
   mkdir(path: string): Promise<void>;
   unlink(path: string): Promise<void>;
   rmdir(path: string): Promise<void>;

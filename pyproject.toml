@@ -14,7 +14,10 @@ best-sandbox = { workspace = true }
 
 [dependency-groups]
 dev = [
-    "best-sandbox[cloud,opendal]",
+    "best-sandbox[cloud,opendal,fsspec,telemetry]",
+    "hypothesis>=6.100",
+    "jsonschema>=4.22",
+    "opentelemetry-sdk>=1.30,<2",
     "pytest>=8",
     "pytest-asyncio>=1",
     "ruff>=0.11",

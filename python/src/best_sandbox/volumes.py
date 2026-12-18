@@ -13,9 +13,11 @@ import urllib.request
 from abc import ABC, abstractmethod
 from bisect import bisect_left
 from collections.abc import AsyncIterator, Mapping
+from contextlib import asynccontextmanager
 from copy import copy
 from dataclasses import dataclass
 from hashlib import sha256
+from itertools import islice
 from pathlib import Path, PurePosixPath
 from typing import Literal, TypeAlias
 
@@ -309,19 +311,42 @@ class DirectoryVolume(Volume):
         return p
 
     async def listdir(self, path: str) -> list[VolumeEntry]:
-        def ls():
-            result = []
-            for p in (self._path(path) if path else self.root).iterdir():
-                info = p.lstat()
-                if stat.S_ISDIR(info.st_mode):
-                    result.append(VolumeEntry(p.name, "directory"))
-                elif stat.S_ISREG(info.st_mode):
-                    result.append(VolumeEntry(p.name, "file", info.st_size))
-                else:
-                    raise PermissionError("Unsupported filesystem entry")
-            return sorted(result, key=lambda e: e.name)
+        return sorted([e async for e in self.iterdir(path)], key=lambda e: e.name)
 
-        return await asyncio.to_thread(ls)
+    async def iterdir(self, path: str) -> AsyncIterator[VolumeEntry]:
+        def children():
+            with os.scandir(self._path(path) if path else self.root) as directory:
+                for item in directory:
+                    info = item.stat(follow_symlinks=False)
+                    if stat.S_ISDIR(info.st_mode):
+                        yield VolumeEntry(item.name, "directory")
+                    elif stat.S_ISREG(info.st_mode):
+                        yield VolumeEntry(item.name, "file", info.st_size)
+                    else:
+                        raise PermissionError("Unsupported filesystem entry")
+
+        cursor = children()
+
+        def finish(job):
+            if not job.cancelled():
+                job.exception()
+            cursor.close()
+
+        job = None
+        try:
+            while True:
+                job = asyncio.create_task(asyncio.to_thread(list, islice(cursor, 64)))
+                batch = await asyncio.shield(job)
+                for item in batch:
+                    yield item
+                if len(batch) < 64:
+                    break
+        finally:
+            if job is not None and not job.done():
+                # A cancelled caller must not close scandir during a threaded next().
+                job.add_done_callback(finish)
+            else:
+                cursor.close()
 
     def _read(self, path, limit):
         p = self._path(path)
@@ -381,6 +406,91 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+class _Connections:
+    """One cookie-free connection pool per volume, shared by execution views."""
+
+    def __init__(self):
+        self.transport = None
+        self.active = 0
+        self.timer = None
+
+    def _expire(self):
+        transport, self.transport = self.transport, None
+        self.timer = None
+        asyncio.create_task(transport.aclose())
+
+    async def close(self):
+        if self.active:
+            raise RuntimeError("HTTP reads still active")
+        if self.timer:
+            self.timer.cancel()
+            self.timer = None
+        if self.transport:
+            if self.loop.is_closed():
+                self.transport = None
+                return
+            if self.loop is not asyncio.get_running_loop():
+                raise RuntimeError("Close the HTTP volume on its owning event loop")
+            transport, self.transport = self.transport, None
+            await transport.aclose()
+
+    @asynccontextmanager
+    async def request(self, req):
+        import httpx
+
+        loop = asyncio.get_running_loop()
+        if self.transport is not None and self.loop is not loop:
+            if self.active or not self.loop.is_closed():
+                raise RuntimeError("Close the HTTP volume before switching event loops")
+            self.transport = None
+        self.loop = loop
+        if self.timer:
+            self.timer.cancel()
+            self.timer = None
+        if self.transport is None:
+            self.transport = httpx.AsyncHTTPTransport(
+                limits=httpx.Limits(max_keepalive_connections=8, keepalive_expiry=5)
+            )
+        self.active += 1
+        try:
+            async with asyncio.timeout(5 if req.method == "HEAD" else 20):
+                response = await self.transport.handle_async_request(req)
+                try:
+                    # HTTPX returns a connection to the pool after EndOfMessage.
+                    if req.method == "HEAD":
+                        async for _ in response.aiter_raw():
+                            raise ValueError("Unexpected response body")
+                    if (
+                        response.headers.get("Content-Encoding", "identity").lower()
+                        != "identity"
+                    ):
+                        raise ValueError("Encoded response")
+                    if response.status_code >= 300:
+                        raise urllib.error.HTTPError(
+                            "", response.status_code, "HTTP request failed", {}, None
+                        )
+                    yield response
+                finally:
+                    await response.aclose()
+        except httpx.HTTPError:
+            raise OSError("HTTP request failed") from None
+        finally:
+            self.active -= 1
+            if self.active == 0:
+                self.timer = asyncio.get_running_loop().call_later(5, self._expire)
+
+
+async def _body(response, limit):
+    data = bytearray()
+    async for chunk in response.aiter_raw():
+        if len(data) + len(chunk) > limit:
+            raise ValueError("File exceeds limit")
+        data.extend(chunk)
+    if int(response.headers.get("Content-Length", len(data))) != len(data):
+        raise ValueError("Invalid file size")
+    return bytes(data)
+
+
 class HttpVolume(Volume):
     """Read authorized HTTP resources via HEAD and bounded, versioned Range requests."""
 
@@ -392,10 +502,14 @@ class HttpVolume(Volume):
             if any(str(p) in files for p in PurePosixPath(path).parents):
                 raise ValueError("File conflicts with directory")
         if any(
-            urllib.parse.urlsplit(v).scheme not in ("http", "https")
-            for v in files.values()
+            url.scheme not in ("http", "https")
+            or not url.hostname
+            or url.username
+            or url.password
+            for url in map(urllib.parse.urlsplit, files.values())
         ):
             raise ValueError("Expected HTTP(S) URL")
+        self._connections = _Connections()
         self._urls = dict(files)
         self._headers = {
             k: v
@@ -434,26 +548,26 @@ class HttpVolume(Volume):
     def _request(self, path, method="GET", headers=None):
         if path not in self._urls:
             raise FileNotFoundError(path)
-        req = urllib.request.Request(
-            self._urls[path],
-            headers={**self._headers, **(headers or {})},
-            method=method,
+        import httpx
+
+        req = httpx.Request(
+            method, self._urls[path], headers={**self._headers, **(headers or {})}
         )
-        r = urllib.request.build_opener(_NoRedirect()).open(
-            req, timeout=5 if method == "HEAD" else 20
-        )
-        if r.headers.get("Content-Encoding", "identity").lower() != "identity":
-            r.close()
-            raise ValueError("Encoded response")
-        return r
+        return self._connections.request(req)
+
+    async def aclose(self) -> None:
+        """Release idle HTTP connections after the last read."""
+        await self._connections.close()
 
     async def _once(self, key, fn):
+        while (
+            key not in self._inflight
+            and len(self._inflight) >= self._budget.concurrency
+        ):
+            await asyncio.wait(
+                tuple(self._inflight.values()), return_when=asyncio.FIRST_COMPLETED
+            )
         if key not in self._inflight:
-            if len(self._inflight) >= self._budget.concurrency:
-                while len(self._inflight) >= self._budget.concurrency:
-                    await asyncio.sleep(0.005)
-                if key in self._inflight:
-                    return await asyncio.shield(self._inflight[key])
 
             async def run():
                 if self._pinned:
@@ -483,12 +597,12 @@ class HttpVolume(Volume):
         if cached is not None:
             return cached
 
-        def head():
+        async def head():
             try:
-                with self._request(path, "HEAD") as r:
+                async with self._request(path, "HEAD") as r:
                     n = r.headers.get("Content-Length", "")
                     tag = r.headers.get("ETag", "")
-                    if r.status == 200 and n.isdecimal():
+                    if r.status_code == 200 and n.isdecimal():
                         return VolumeFileStat(
                             size=int(n),
                             version=tag
@@ -501,7 +615,7 @@ class HttpVolume(Volume):
             return None
 
         async def load():
-            info = await asyncio.to_thread(head)
+            info = await head()
             if self._pinned and info is not None:
                 self._pin(path, info)
             return info
@@ -540,18 +654,10 @@ class HttpVolume(Volume):
         return info
 
     async def read(self, path, *, max_bytes=VOLUME_MAX_BYTES):
-        def fetch():
-            with self._request(path) as r:
-                if r.status != 200:
-                    raise ValueError("Expected complete response")
-                data = r.read(max_bytes + 1)
-                if len(data) > max_bytes or int(
-                    r.headers.get("Content-Length", len(data))
-                ) != len(data):
-                    raise ValueError("Invalid file size")
-                return data
-
-        return await asyncio.to_thread(fetch)
+        async with self._request(path) as r:
+            if r.status_code != 200:
+                raise ValueError("Expected complete response")
+            return await _body(r, max_bytes)
 
     async def _part(self, path, info, start):
         end = min(start + self._budget.chunk, info.size)
@@ -562,33 +668,33 @@ class HttpVolume(Volume):
             if data is not None:
                 return data[start:end] if k == full else data
 
-        def fetch():
+        async def fetch():
             headers = {"Range": f"bytes={start}-{end - 1}"}
             if info.version:
                 headers["If-Match"] = info.version
-            with self._request(path, headers=headers) as r:
+            async with self._request(path, headers=headers) as r:
                 if info.version and r.headers.get("ETag") != info.version:
                     raise ValueError("HTTP version changed")
-                whole = r.status == 200
+                whole = r.status_code == 200
                 if whole:
                     if info.size > self._budget.fallback:
                         if not self._pinned:
                             raise ValueError("Large HTTP files require Range support")
                         self._budget.fail("Large HTTP files require Range support")
                 elif (
-                    r.status != 206
+                    r.status_code != 206
                     or r.headers.get("Content-Range")
                     != f"bytes {start}-{end - 1}/{info.size}"
                 ):
                     raise ValueError("Invalid Content-Range")
                 expected = info.size if whole else end - start
-                data = r.read(expected + 1)
+                data = await _body(r, expected)
                 if len(data) != expected:
                     raise ValueError("Incomplete HTTP body")
                 return whole, data
 
         async def load():
-            whole, data = await asyncio.to_thread(fetch)
+            whole, data = await fetch()
             self._remember(full if whole else key, data)
             return data[start:end] if whole else data
 

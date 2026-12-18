@@ -24,6 +24,7 @@
 | 挂载、权限、工作区增量、历史 | `vfs.py`、`volumes.py`、`_workspace.py`、`history.py` | `vfs.mts`、`volumes.mts`、`workspace.mts`、`history.mts` | [工作区](docs/concepts/workspace.mdx)、[跨语言快照](integration/test_portable_vfs.py) |
 | 文件视图、Git、ZIP 和 SQLite | `views.py`、`archives.py`、`database.py` | `views.mts`、`archives.mts`、`database.mts` | [选型表](docs/volumes/volume.md)、两端 views 测试、跨语言 SQLite 版本与绑定目录重叠 |
 | 实时卷目录项、分页、缓存、I/O | `_metadata.py`、`_budget.py` | `metadata.mts`、`budget.mts` | [实时卷预算](docs/volumes/budgets.mdx)、两端执行模块和两端 volume metadata 测试 |
+| 外部文件源与宿主观测 | `opendal.py`、`fsspec.py`、`volumes.py`、`plugins.py` | `opendal.mts`、`http.mts`、`database-worker.mts`、`telemetry.mts` | [请求计数、属性测试与插件验证](docs/testing.mdx#volume-io) |
 | 后端抽象类、会话句柄、公共函数 | `backends.py` | `contracts.mts`、`backends.mts` | [扩展指南](docs/backend/custom.mdx)、[Python 示例](examples/backend-py/)、[TypeScript 示例](examples/backend-ts/)、两端 backend extensions 测试 |
 | 本地和远端执行、回调、实例回收 | `backends.py` | `backends.mts` | [后端矩阵](docs/backends.mdx)、[集成测试](integration/) |
 | 跨进程租约 | `manager.py` | `managed.mts` | Python 提供 `InstanceManager`，两端均有 `ManagedBackend`。[租约测试](integration/test_managed.py) |

@@ -1,3 +1,4 @@
+import { HttpVolume } from "./http.mjs";
 import { lifecycleOptions, type SandboxLifecycle } from "./lifecycle.mjs";
 import { runtimeNames, type RuntimeKind } from "./runtimes.mjs";
 import {
@@ -37,7 +38,6 @@ import {
 } from "./contracts.mjs";
 import {
   VOLUME_MAX_BYTES,
-  HttpVolume,
   MemoryVolume,
   VolumeFileNotFoundError,
   type VolumeMounts,

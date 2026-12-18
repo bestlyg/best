@@ -162,7 +162,7 @@ async def test_opendal_conditionally_create_and_read():
     await fs.mkdir("/store/src")
     await fs.write_file("/store/src/run.py", "print(42)")
     assert await fs.listdir("/store") == [b.VolumeEntry("src", "directory")]
-    assert await fs.listdir("/store/src") == [b.VolumeEntry("run.py", "file")]
+    assert await fs.listdir("/store/src") == [b.VolumeEntry("run.py", "file", 9)]
     assert await volume.read_range("src/run.py", 6, 15) == b"42)"
     assert await volume.read_range("src/run.py", 30, 3) == b""
     with pytest.raises(ValueError, match="limit"):

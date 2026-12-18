@@ -169,3 +169,60 @@ test("SQLite separates namespaces, verifies writes and detects changes between p
   await db.unlink("0");
   await assert.rejects(cursor.next(), /changed/);
 });
+
+test("ZIP listing does not inflate unrelated files, partial reads check full CRC", async () => {
+  const bytes = Buffer.from(
+    zipSync(
+      { good: Buffer.from("hello"), bad: Buffer.from("damaged") },
+      { level: 0 },
+    ),
+  );
+  bytes[bytes.indexOf("damaged") + 6] ^= 1;
+  const vol = new b.ArchiveVolume(bytes);
+  assert.equal((await vol.stat("bad")).size, 7);
+  assert.equal(await text(vol.readRange("good", 1, 2)), "el");
+  await assert.rejects(vol.readRange("bad", 0, 1));
+});
+
+test("SQLite lock waits leave the event loop and a second database available", async (t) => {
+  const { DatabaseSync } = await import("node:sqlite");
+  const path = await temp(t);
+  const a = join(path, "a.sqlite"),
+    db = new b.DatabaseVolume(a, "a", rw);
+  await db.mkdir("first");
+  const lock = new DatabaseSync(a);
+  lock.exec("BEGIN IMMEDIATE");
+  try {
+    const pending = db.mkdir("second");
+    const independent = new b.DatabaseVolume(join(path, "b.sqlite"), "b", rw);
+    await Promise.all([
+      pending,
+      (async () => {
+        await independent.mkdir("other");
+        await new Promise((resolve) => setTimeout(resolve, 30));
+        lock.exec("ROLLBACK");
+      })(),
+    ]);
+    assert.deepEqual(
+      (await db.listDir("")).map((e) => e.name),
+      ["first", "second"],
+    );
+  } finally {
+    lock.close();
+  }
+});
+
+test("the SQLite queue is shared across namespaces and recovers after saturation", async (t) => {
+  const file = join(await temp(t), "queue.sqlite");
+  const first = new b.DatabaseVolume(file, "first", rw);
+  const second = new b.DatabaseVolume(file, "second", rw);
+  await first.mkdir("data");
+  const pending = Array.from({ length: 257 }, () => first.stat("data"));
+  await assert.rejects(second.mkdir("overflow"), /queue limit/);
+  assert.ok((await Promise.all(pending)).every((item) => item.isDir));
+  await second.mkdir("accepted");
+  assert.deepEqual(
+    (await second.listDir("")).map((item) => item.name),
+    ["accepted"],
+  );
+});

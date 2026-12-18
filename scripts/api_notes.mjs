@@ -787,6 +787,20 @@ Object.assign(common, {
     restore:
       "立即验证并恢复 ZIP 到已挂载的 /workspace。需要排队时使用会话的 restore。",
   },
+  FsspecVolume: {
+    ...volume,
+    ...ctor(
+      "FsspecVolume",
+      {
+        filesystem:
+          "宿主提供的受信 fsspec 文件系统对象，需要支持同步接口。凭据只留在宿主。",
+        root: "已授权的非空 POSIX 目录前缀，不含协议。具体前缀格式由文件系统决定。",
+      },
+      "将已有文件系统映射为只读卷。仅用于可信来源，本机目录使用 DirectoryVolume。",
+    ),
+    readRange:
+      "检查文件大小，再按起止偏移读取所需字节。服务端需要真正支持范围读取。",
+  },
   OpenDALVolume: {
     ...volume,
     ...ctor(
@@ -917,7 +931,7 @@ Object.assign(common, {
       {
         data: "完整 ZIP 字节，输入最多 64 MiB。首次访问时统一检查路径、条目类型、数量和解压大小。",
       },
-      "直接查看内存中的 ZIP，保留空目录。首次访问会解压完整归档。只读，解压后累计最多 32 MiB。",
+      "直接查看内存中的 ZIP，保留空目录。首次访问只建立目录索引，读取文件时解压并校验该条目。只读，解压后累计最多 32 MiB。",
     ),
   },
   GitVolume: {
@@ -986,6 +1000,7 @@ Object.assign(common, {
   },
   HttpVolume: {
     ...volume,
+    aclose: "在最后一次读取后立即释放连接池。再次访问会按需重新创建。",
     stat: [
       "VolumeFileStat",
       "优先读取 HEAD 的大小与强 ETag。HEAD 不可用时限量读取文件。",
@@ -1752,6 +1767,14 @@ Object.assign(common, {
   },
   ExecutionStartEvent: events,
   ExecutionEndEvent: events,
+  opentelemetry_plugin: {
+    return:
+      "复用宿主 OpenTelemetry 提供方，记录执行跨度、时长和工作区传输字节。",
+  },
+  openTelemetryPlugin: {
+    return:
+      "复用宿主 OpenTelemetry 提供方，记录执行跨度、时长和工作区传输字节。",
+  },
   logger_plugin: loggerPlugin,
   loggerPlugin,
 });

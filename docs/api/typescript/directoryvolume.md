@@ -13,7 +13,7 @@ pageClass: api-reference api-detail
 
 类 · `import { DirectoryVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/directory.mts#L18)
 
-**方法索引**　[`constructor`](#directoryvolume-constructor) · [`iterDir`](#directoryvolume-iterdir) · [`stat`](#directoryvolume-stat) · [`readRange`](#directoryvolume-readrange) · [`listDir`](#directoryvolume-listdir) · [`read`](#directoryvolume-read) · [`commit`](#directoryvolume-commit) · [`mkdir`](#directoryvolume-mkdir) · [`rmdir`](#directoryvolume-rmdir) · [`unlink`](#directoryvolume-unlink) · [`rename`](#directoryvolume-rename)
+**方法索引**　[`constructor`](#directoryvolume-constructor) · [`stat`](#directoryvolume-stat) · [`readRange`](#directoryvolume-readrange) · [`listDir`](#directoryvolume-listdir) · [`iterDir`](#directoryvolume-iterdir) · [`read`](#directoryvolume-read) · [`commit`](#directoryvolume-commit) · [`mkdir`](#directoryvolume-mkdir) · [`rmdir`](#directoryvolume-rmdir) · [`unlink`](#directoryvolume-unlink) · [`rename`](#directoryvolume-rename)
 
 ## 成员与类型
 
@@ -31,13 +31,6 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="directoryvolume-constructor-root" data-path="constructor.root" href="#directoryvolume-constructor-root"><code>root</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 已存在的私有宿主目录。不能使用文件系统根目录，卷内路径不能经过符号链接。 |
 | <a class="api-member" id="directoryvolume-constructor-opts" data-path="constructor.opts" href="#directoryvolume-constructor-opts"><code>opts</code></a><br><code class="api-type"><a href="./volumeoptions">VolumeOptions</a> &amp; { mode?: "sync" &#124; "bind"; }</code><br><small>参数 · 可选 · 默认 `{}`</small> | capabilities 默认只读，mode 默认 sync。本地 Linux 和 Docker 可显式选择 bind。 |
 | <a class="api-member" id="directoryvolume-constructor-opts-mode" data-path="constructor.opts.mode" href="#directoryvolume-constructor-opts-mode"><code>opts.<wbr>mode</code></a><br><code class="api-type">"sync" &#124; "bind"</code><br><small>字段 · 可选</small> | sync 为默认值。bind 直接挂载整个目录，写入立即改变源文件，不能逐文件过滤。 |
-
-## `iterDir`
-
-| [`DirectoryVolume`](#directoryvolume) · `iterDir` | 作用与约束 |
-| --- | --- |
-| <a class="api-member" id="directoryvolume-iterdir" data-path="iterDir" href="#directoryvolume-iterdir"><code>iterDir()</code></a><br><code class="api-type">AsyncIterable&lt;<a href="./volumeentry">VolumeEntry</a>&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 按顺序产出直接子项。默认遍历完整列表，支持分页的数据源可覆盖此方法逐页获取。 |
-| <a class="api-member" id="directoryvolume-iterdir-path" data-path="iterDir.path" href="#directoryvolume-iterdir-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内目录，空字符串表示卷根目录。 |
 
 ## `stat`
 
@@ -61,6 +54,13 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="directoryvolume-listdir" data-path="listDir" href="#directoryvolume-listdir"><code>listDir()</code></a><br><code class="api-type">Promise&lt;<a href="./volumeentry">VolumeEntry</a>&#91;&#93;&gt;</code><br><small>方法返回</small> | 返回直接子项，目录用 type 标识，名称不含父路径和斜线。 |
 | <a class="api-member" id="directoryvolume-listdir-path" data-path="listDir.path" href="#directoryvolume-listdir-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内目录，空字符串表示卷根目录。 |
+
+## `iterDir`
+
+| [`DirectoryVolume`](#directoryvolume) · `iterDir` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="directoryvolume-iterdir" data-path="iterDir" href="#directoryvolume-iterdir"><code>iterDir()</code></a><br><code class="api-type">AsyncIterable&lt;<a href="./volumeentry">VolumeEntry</a>&gt;</code><br><small>方法返回</small> | 按顺序产出直接子项。默认遍历完整列表，支持分页的数据源可覆盖此方法逐页获取。 |
+| <a class="api-member" id="directoryvolume-iterdir-path" data-path="iterDir.path" href="#directoryvolume-iterdir-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内目录，空字符串表示卷根目录。 |
 
 ## `read`
 
@@ -122,6 +122,7 @@ export declare class DirectoryVolume extends Volume {
     },
   );
   listDir(path: string): Promise<VolumeEntry[]>;
+  iterDir(path: string): AsyncIterable<VolumeEntry>;
   read(
     path: string,
     { maxBytes }?: VolumeReadOptions,

@@ -11,9 +11,9 @@ pageClass: api-reference api-detail
 
 <!-- api:HttpVolume -->
 
-类 · `from best_sandbox import HttpVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/volumes.py#L384)
+类 · `from best_sandbox import HttpVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/volumes.py#L494)
 
-**方法索引**　[`__init__`](#httpvolume-init) · [`commit`](#httpvolume-commit) · [`unlink`](#httpvolume-unlink) · [`rename`](#httpvolume-rename) · [`mkdir`](#httpvolume-mkdir) · [`rmdir`](#httpvolume-rmdir) · [`listdir`](#httpvolume-listdir) · [`iterdir`](#httpvolume-iterdir) · [`stat`](#httpvolume-stat) · [`read`](#httpvolume-read) · [`read_range`](#httpvolume-read-range)
+**方法索引**　[`__init__`](#httpvolume-init) · [`commit`](#httpvolume-commit) · [`unlink`](#httpvolume-unlink) · [`rename`](#httpvolume-rename) · [`mkdir`](#httpvolume-mkdir) · [`rmdir`](#httpvolume-rmdir) · [`listdir`](#httpvolume-listdir) · [`iterdir`](#httpvolume-iterdir) · [`aclose`](#httpvolume-aclose) · [`stat`](#httpvolume-stat) · [`read`](#httpvolume-read) · [`read_range`](#httpvolume-read-range)
 
 ## 成员与类型
 
@@ -81,6 +81,12 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="httpvolume-iterdir" data-path="iterdir" href="#httpvolume-iterdir"><code>iterdir()</code></a><br><code class="api-type">AsyncIterator&#91;<a href="./volumeentry">VolumeEntry</a>&#93;</code><br><small>async · 方法返回</small> | 按顺序产出直接子项。默认遍历完整列表，支持分页的数据源可覆盖此方法逐页获取。 |
 | <a class="api-member" id="httpvolume-iterdir-path" data-path="iterdir.path" href="#httpvolume-iterdir-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 卷内目录，空字符串表示卷根目录。 |
 
+## `aclose`
+
+| [`HttpVolume`](#httpvolume) · `aclose` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="httpvolume-aclose" data-path="aclose" href="#httpvolume-aclose"><code>aclose()</code></a><br><code class="api-type">None</code><br><small>async · 方法返回</small> | 在最后一次读取后立即释放连接池。再次访问会按需重新创建。 |
+
 ## `stat`
 
 | [`HttpVolume`](#httpvolume) · `stat` | 作用与约束 |
@@ -117,6 +123,10 @@ class HttpVolume(Volume):
     async def listdir(self, path: str) -> list[VolumeEntry]: ...
 
     async def iterdir(self, path: str) -> AsyncIterator[VolumeEntry]: ...
+
+    async def aclose(self) -> None:
+        """Release idle HTTP connections after the last read."""
+        ...
 
     async def stat(self, path: str) -> VolumeFileStat: ...
 

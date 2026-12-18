@@ -11,12 +11,13 @@ from .volumes import validate_volume_path
 INLINE_LIMIT = 32 << 20
 
 
-def unpack(data: bytes) -> dict[str, str | None]:
+def zip_index(data: bytes) -> tuple[zipfile.ZipFile, dict[str, zipfile.ZipInfo | None]]:
     if len(data) > 2 * INLINE_LIMIT:
         raise ValueError("Archive exceeds limit")
-    tree: dict[str, str | None] = {}
+    tree: dict[str, zipfile.ZipInfo | None] = {}
     remaining = INLINE_LIMIT
-    with zipfile.ZipFile(io.BytesIO(data)) as z:
+    z = zipfile.ZipFile(io.BytesIO(data))
+    try:
         if len(z.infolist()) > 4096:
             raise ValueError("Too many entries")
         for info in z.infolist():
@@ -35,11 +36,13 @@ def unpack(data: bytes) -> dict[str, str | None]:
                 raise ValueError("Invalid workspace entry")
             if info.file_size > remaining:
                 raise ValueError("Workspace exceeds limit")
-            content = z.read(info)
-            if len(content) != info.file_size:
-                raise ValueError("Invalid file size")
-            remaining -= len(content)
-            tree[path] = None if directory else base64.b64encode(content).decode()
+            if directory:
+                z.read(info)
+            remaining -= info.file_size
+            tree[path] = None if directory else info
+    except BaseException:
+        z.close()
+        raise
     # Some ZIP writers omit explicit entries for non-empty directories.
     for path in tuple(tree):
         while "/" in path:
@@ -51,4 +54,31 @@ def unpack(data: bytes) -> dict[str, str | None]:
             if len(tree) >= 4096:
                 raise ValueError("Too many entries")
             tree[path] = None
-    return tree
+    return z, tree
+
+
+def read_entry(z, info, offset, length):
+    # Validate the full entry CRC, retaining only the requested slice.
+    out = bytearray()
+    position = 0
+    with z.open(info) as stream:
+        while chunk := stream.read(64 << 10):
+            first = max(0, offset - position)
+            last = min(len(chunk), offset + length - position)
+            if first < last:
+                out.extend(chunk[first:last])
+            position += len(chunk)
+    if position != info.file_size:
+        raise ValueError("Invalid file size")
+    return bytes(out)
+
+
+def unpack(data: bytes) -> dict[str, str | None]:
+    z, entries = zip_index(data)
+    with z:
+        return {
+            path: None
+            if info is None
+            else base64.b64encode(read_entry(z, info, 0, info.file_size)).decode()
+            for path, info in entries.items()
+        }

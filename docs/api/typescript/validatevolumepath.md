@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:validateVolumePath -->
 
-函数 · `import { validateVolumePath } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/volumes.mts#L5)
+函数 · `import { validateVolumePath } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/volumes.mts#L4)
 
 ## 参数与返回值
 

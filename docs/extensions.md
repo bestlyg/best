@@ -38,6 +38,7 @@
 |---|---|---|
 | [日志插件](./plugins/logger) | 内置 `logger_plugin` / `loggerPlugin` 负责把每个事件转为一条 JSON 日志，适合排查执行顺序 | 会记录全部事件，日志级别、敏感标识处理和保留期限需由应用控制 |
 | [专用钩子](./plugins/plugin) | 在自定义 `SandboxPlugin` 中只处理所需阶段，例如只统计执行结束的状态 | 想还原完整调用顺序时需要组合多个钩子。通用钩子同时计数会造成重复 |
+| [OpenTelemetry](./plugins/opentelemetry) | 按后端和状态跟踪执行耗时、工作区传输量，复用应用的采样和导出配置 | 需要安装可选 API 包并初始化提供程序，仅覆盖 SDK 收到的事件 |
 | [通用钩子](./plugins/events) | 用 `on_event` / `onEvent` 统一转发当前 SDK 的所有事件，适合跟踪一次会话 | 要按 `op` 区分事件字段。管理器的实例池事件需在 Python 管理器端订阅 |
 | [响应式订阅](./plugins/reactive) | 应用可以把钩子接入 RxPY 或 RxJS，让多个订阅者分别过滤、聚合或按时间分组 | 需要额外依赖，并自行处理积压和取消订阅。默认 `Subject` 仍会同步通知订阅者 |
 

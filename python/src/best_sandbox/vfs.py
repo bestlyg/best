@@ -177,24 +177,31 @@ class VirtualFileSystem:
                 for k in self._volumes
                 if not self._permissions.denies(k)
             ]
-        return [entry async for entry in self._entries(path)]
+        return sorted(
+            [entry async for entry in self._entries(path)], key=lambda e: e.name
+        )
 
     async def _entries(self, path, charge=None):
         v, p = self._resolve(path, "listdir")
         seen = set()
         entries = v._children(p) if charge and type(v) is MemoryVolume else v.iterdir(p)
-        async for entry in entries:
-            if not isinstance(entry, VolumeEntry) or entry.name in seen:
-                raise ValueError("Invalid directory entry")
-            if charge:
-                charge(entry)
-            seen.add(entry.name)
-            if not self._permissions.denies(path + "/" + entry.name):
-                yield (
-                    entry
-                    if v.capabilities.read
-                    else VolumeEntry(entry.name, entry.type)
-                )
+        try:
+            async for entry in entries:
+                if not isinstance(entry, VolumeEntry) or entry.name in seen:
+                    raise ValueError("Invalid directory entry")
+                if charge:
+                    charge(entry)
+                seen.add(entry.name)
+                if not self._permissions.denies(path + "/" + entry.name):
+                    yield (
+                        entry
+                        if v.capabilities.read
+                        else VolumeEntry(entry.name, entry.type)
+                    )
+        finally:
+            close = getattr(entries, "aclose", None)
+            if close is not None:
+                await close()
 
     @_tracked
     async def download(self, path, *, max_bytes=VOLUME_MAX_BYTES):

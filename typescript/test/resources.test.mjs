@@ -102,3 +102,28 @@ test("dynamic resources are read-only, serialized and revocable", async (t) => {
   assert.equal((await s.bash("test ! -e skills/x")).exitCode, 0);
   await assert.rejects(s.vfs.download("/skills/x"));
 });
+
+test("shared I/O waiters wake on close and release", async () => {
+  const first = new Budget({ ioConcurrency: 1 }),
+    second = new Budget({ ioConcurrency: 1 });
+  try {
+    let ready,
+      entered = false;
+    await first.io(1, async () => {
+      const closed = second.io(1, async () => {
+        throw Error("unexpected entry");
+      });
+      ready = first.io(1, async () => {
+        entered = true;
+      });
+      second.close();
+      await assert.rejects(closed, /in-flight/);
+      assert.equal(entered, false);
+    });
+    await ready;
+    assert.equal(entered, true);
+  } finally {
+    second.close();
+    first.close();
+  }
+});

@@ -1,0 +1,41 @@
+# fsspec 文件卷
+
+Python 应用已经用 [fsspec](https://filesystem-spec.readthedocs.io/) 连接数据源时，可以把授权后的文件系统对象和一个目录前缀交给 `FsspecVolume`。脚本只接触挂载后的路径。选择文件系统、初始化客户端和保管凭据都由宿主负责。
+
+## 优势与限制
+
+- **优势**　复用应用已有的客户端。读取区间时通过 `cat_file(start, end)` 传递字节范围，保留空文件与子目录。
+- **限制**　只支持 Python 和只读访问。需要提供启用同步接口的 `AbstractFileSystem`。SDK 将阻塞调用交给线程，底层实现仍可能整页列目录或下载整个对象。
+- **如何选择**　两个 SDK 要共用一套接入方式时，优先看 [OpenDAL](./opendal)。本地目录使用[目录卷](./directory)。需要按用户动态授权到单个文件时，可以组合[清单卷](./manifest)。
+
+## 用内存文件系统验证
+
+```sh
+uv add 'best-sandbox[fsspec]'
+```
+
+```python
+import asyncio
+import fsspec
+from best_sandbox import FsspecVolume, VirtualFileSystem
+
+async def main():
+    source = fsspec.filesystem("memory")
+    source.pipe("/reports/orders.csv", b"orders,42")
+    volume = FsspecVolume(source, "/reports")
+    fs = VirtualFileSystem({"/assets": volume})
+    print(await fs.read_file("/assets/orders.csv"))     # orders,42
+    print(await volume.read_range("orders.csv", 7, 2))  # b'42'
+
+asyncio.run(main())
+```
+
+将相同的 `mounts={"/assets": volume}` 传给 `Sandbox.create` 即可让脚本使用该卷。TOML 不能构造宿主客户端。对象存储等额外协议的依赖由宿主按需安装。
+
+## 接入前检查
+
+1. 只接受来自可信配置的对象和非空 POSIX 前缀。不要交给脚本自由选择协议、路径或账号。对存储账号也要限制可见前缀。SDK 拒绝本机文件系统和显式链接条目，无法识别第三方驱动在内部解析的全部别名。
+2. `ls(detail=True)` 应返回完整前缀下的直接子项，`info` 应提供可靠的文件大小。缺少大小、越界的名称和响应长度异常都会失败。底层驱动的目录缓存、连接池和预读内存由应用单独限制。
+3. 文件在查询大小和读取之间可能被替换。需要稳定输入时，绑定不可变路径或在上游固定版本。对同一客户端的并发访问也要遵守驱动约定。
+
+详见 [FsspecVolume API](../api/python/fsspecvolume) 和[实时卷预算](./budgets)。

@@ -197,7 +197,7 @@ test("OpenDAL uses native guarded creation, stat and range reads", async () => {
     { name: "src", type: "directory" },
   ]);
   assert.deepEqual(await fs.listDir("/store/src"), [
-    { name: "run.ts", type: "file" },
+    { name: "run.ts", type: "file", size: 15 },
   ]);
   assert.equal(
     Buffer.from(await volume.readRange("src/run.ts", 12, 8)).toString(),

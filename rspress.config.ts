@@ -58,6 +58,8 @@ const sidebar: SidebarGroup[] = [
     ["目录卷", "/volumes/directory"],
     ["HTTP 文件卷", "/volumes/http"],
     ["OpenDAL 对象存储", "/volumes/opendal"],
+    ["fsspec 文件卷", "/volumes/fsspec"],
+    ["rclone 数据源", "/volumes/rclone"],
     ["清单卷", "/volumes/manifest"],
     ["生成卷", "/volumes/generated"],
     ["子目录卷", "/volumes/sub"],
@@ -97,6 +99,7 @@ const sidebar: SidebarGroup[] = [
     ["生命周期插件", "/plugins/plugin"],
     ["事件与状态", "/plugins/events"],
     ["日志插件", "/plugins/logger"],
+    ["OpenTelemetry", "/plugins/opentelemetry"],
     ["RxPY 与 RxJS", "/plugins/reactive"],
   ]),
   chapter("执行后端", [

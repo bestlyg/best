@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:GitVolume -->
 
-类 · `from best_sandbox import GitVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/archives.py#L66)
+类 · `from best_sandbox import GitVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/archives.py#L73)
 
 **方法索引**　[`__init__`](#gitvolume-init) · [`listdir`](#gitvolume-listdir) · [`iterdir`](#gitvolume-iterdir) · [`stat`](#gitvolume-stat) · [`read_range`](#gitvolume-read-range) · [`commit`](#gitvolume-commit) · [`unlink`](#gitvolume-unlink) · [`rename`](#gitvolume-rename) · [`mkdir`](#gitvolume-mkdir) · [`rmdir`](#gitvolume-rmdir) · [`read`](#gitvolume-read)
 

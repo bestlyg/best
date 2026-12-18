@@ -27,6 +27,7 @@ from .core import (
     SessionScope,
 )
 from .database import DatabaseVolume
+from .fsspec import FsspecVolume
 from .history import WorkspaceHistory
 from .manager import InstanceManager, ManagedBackend
 from .opendal import OpenDALVolume
@@ -41,6 +42,7 @@ from .plugins import (
     SessionOpenEvent,
     WorkspaceTransferEvent,
     logger_plugin,
+    opentelemetry_plugin,
 )
 from .runtimes import RuntimeKind
 from .sync import SyncBackend, SyncRequest, SyncResult
@@ -77,6 +79,7 @@ __all__ = [
     "E2BSandboxBackend",
     "ExecutionEndEvent",
     "ExecutionStartEvent",
+    "FsspecVolume",
     "GeneratedVolume",
     "GitVolume",
     "HttpVolume",
@@ -127,6 +130,7 @@ __all__ = [
     "core",
     "local_backend",
     "logger_plugin",
+    "opentelemetry_plugin",
     "runtimes",
     "volumes",
 ]

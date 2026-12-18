@@ -57,17 +57,20 @@ export class DirectoryVolume extends Volume {
     return p;
   }
   async listDir(path: string): Promise<VolumeEntry[]> {
-    const dir = await this.path(path);
-    const names = (await fs.readdir(dir)).sort();
     const entries: VolumeEntry[] = [];
-    for (const name of names) {
+    for await (const entry of this.iterDir(path)) entries.push(entry);
+    return entries.sort((a, b) =>
+      a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
+    );
+  }
+  override async *iterDir(path: string): AsyncIterable<VolumeEntry> {
+    const dir = await this.path(path);
+    for await (const { name } of await fs.opendir(dir)) {
       const info = await fs.lstat(join(dir, name));
-      if (info.isDirectory()) entries.push({ name, type: "directory" });
-      else if (info.isFile())
-        entries.push({ name, type: "file", size: info.size });
+      if (info.isDirectory()) yield { name, type: "directory" };
+      else if (info.isFile()) yield { name, type: "file", size: info.size };
       else throw Error("Unsupported file type");
     }
-    return entries;
   }
   async read(
     path: string,

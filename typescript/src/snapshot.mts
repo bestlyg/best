@@ -17,14 +17,16 @@ const { fromBufferPromise } = yauzl as typeof yauzl & {
   ): Promise<Reader>;
 };
 
-/** Validate all entries in memory before asking any volume to commit a change. */
-export async function unpack(data: Uint8Array): Promise<BackendFileTree> {
+export async function zipIndex(data: Uint8Array) {
   if (data.byteLength > 2 * INLINE_LIMIT) throw Error("Archive exceeds limit");
-  const tree: BackendFileTree = Object.create(null);
+  const tree: Record<string, Entry | null> = Object.create(null);
   let remaining = INLINE_LIMIT;
-  const zip = await fromBufferPromise(Buffer.from(data), {
-    strictFileNames: true,
-  });
+  const zip = await fromBufferPromise(
+    Buffer.from(data.buffer, data.byteOffset, data.byteLength),
+    {
+      strictFileNames: true,
+    },
+  );
   let count = zip.entryCount;
   try {
     if (count > 4096) throw Error("Too many entries");
@@ -42,33 +44,69 @@ export async function unpack(data: Uint8Array): Promise<BackendFileTree> {
         throw Error("Invalid workspace entry");
       if (entry.uncompressedSize > remaining)
         throw Error("Workspace exceeds limit");
-      const chunks: Buffer[] = [];
-      let length = 0;
-      for await (const chunk of await zip.openReadStreamPromise(entry)) {
-        length += chunk.length;
-        if (length > entry.uncompressedSize) throw Error("Invalid file size");
-        chunks.push(chunk);
-      }
-      const content = Buffer.concat(chunks);
-      if (length !== entry.uncompressedSize || crc32(content) !== entry.crc32)
-        throw Error("Invalid workspace content");
-      remaining -= length;
-      tree[path] = directory ? null : content.toString("base64");
+      if (directory) await readEntry(zip, entry, 0, 0);
+      remaining -= entry.uncompressedSize;
+      tree[path] = directory ? null : entry;
     }
+    // Non-empty directories can be implicit in a ZIP.
+    for (let path of Object.keys(tree)) {
+      while (path.includes("/")) {
+        path = path.slice(0, path.lastIndexOf("/"));
+        if (Object.hasOwn(tree, path)) {
+          if (tree[path] !== null) throw Error("File conflicts with directory");
+          break;
+        }
+        if (++count > 4096) throw Error("Too many entries");
+        tree[path] = null;
+      }
+    }
+    return { zip, tree };
+  } catch (error) {
+    zip.close();
+    throw error;
+  }
+}
+
+export async function readEntry(
+  zip: Reader,
+  entry: Entry,
+  offset: number,
+  length: number,
+) {
+  const data = Buffer.alloc(
+    Math.max(0, Math.min(entry.uncompressedSize - offset, length)),
+  );
+  let position = 0,
+    crc = 0;
+  for await (const chunk of await zip.openReadStreamPromise(entry)) {
+    const end = position + chunk.length;
+    if (end > entry.uncompressedSize) throw Error("Invalid file size");
+    crc = crc32(chunk, crc);
+    const start = Math.max(offset, position),
+      stop = Math.min(end, offset + data.length);
+    if (start < stop)
+      chunk.copy(data, start - offset, start - position, stop - position);
+    position = end;
+  }
+  if (position !== entry.uncompressedSize || crc !== entry.crc32)
+    throw Error("Invalid workspace content");
+  return data;
+}
+
+/** Validate all entries before asking any volume to commit a change. */
+export async function unpack(data: Uint8Array): Promise<BackendFileTree> {
+  const { zip, tree } = await zipIndex(new Uint8Array(data));
+  const result: BackendFileTree = Object.create(null);
+  try {
+    for (const [path, entry] of Object.entries(tree)) {
+      result[path] = entry
+        ? (await readEntry(zip, entry, 0, entry.uncompressedSize)).toString(
+            "base64",
+          )
+        : null;
+    }
+    return result;
   } finally {
     zip.close();
   }
-  // Non-empty directories can be implicit in a ZIP.
-  for (let path of Object.keys(tree)) {
-    while (path.includes("/")) {
-      path = path.slice(0, path.lastIndexOf("/"));
-      if (Object.hasOwn(tree, path)) {
-        if (tree[path] !== null) throw Error("File conflicts with directory");
-        break;
-      }
-      if (++count > 4096) throw Error("Too many entries");
-      tree[path] = null;
-    }
-  }
-  return tree;
 }

@@ -49,6 +49,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 | [清单](./manifest)、[子目录](./sub)、[组合](./composite)、[生成](./generated) | 固定只读 | 即使来源可写，仍只公开读和列举 |
 | [ZIP](./archive)、[Git](./git)、[历史版本](./history) | 固定只读 | 可以叠加写时复制卷保存独立修改 |
 | [OverlayVolume](./overlay) | 已有目录可改文件 | 私有创建、覆盖和删除，不改动底层。无法改名或建删目录 |
+| [FsspecVolume](./fsspec) | 固定只读 | 仅 Python。即使底层客户端有写权限，脚本也不能通过此卷回写 |
 | [DatabaseVolume](./database) | 只读 | 可开启创建、覆盖、删除、文件改名和建删目录。SQLite 逐项提交 |
 | [自定义 Volume](./custom) | 基类默认只读 | 需要声明能力，并实现对应操作与版本校验 |
 

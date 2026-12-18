@@ -20,10 +20,22 @@ class _Pool:
         self.lock = threading.RLock()
         self.active = set()
         self.lru = OrderedDict()
+        self.waiters = set()
         self.bytes = self.busy = self.requests = 0
         self.configure()
 
+    def notify(self):
+        # The shared pool may have waiters on other threads' event loops.
+        for event, loop in self.waiters:
+            try:
+                loop.call_soon_threadsafe(event.set)
+            except RuntimeError:
+                if not loop.is_closed():
+                    raise
+        self.waiters.clear()
+
     def configure(self):
+        self.notify()
         self.capacity = min(
             (b.process for b in self.active),
             default=_DEFAULT_LIMITS["process_cache_bytes"],
@@ -140,7 +152,9 @@ class Budget:
             _pool.evict(0)
 
     def fail(self, message):
-        self.error = self.error or VolumeLimitError(message)
+        with _pool.lock:
+            self.error = self.error or VolumeLimitError(message)
+            _pool.notify()
         raise VolumeLimitError(str(self.error))
 
     @asynccontextmanager
@@ -164,10 +178,18 @@ class Budget:
                     _pool.requests += 1
                     _pool.busy += amount
                     break
-            await asyncio.sleep(0.005)
+                event = asyncio.Event()
+                waiter = (event, asyncio.get_running_loop())
+                _pool.waiters.add(waiter)
+            try:
+                await event.wait()
+            finally:
+                with _pool.lock:
+                    _pool.waiters.discard(waiter)
         try:
             yield
         finally:
             with _pool.lock:
                 _pool.requests -= 1
                 _pool.busy -= amount
+                _pool.notify()

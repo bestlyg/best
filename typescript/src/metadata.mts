@@ -1,9 +1,9 @@
+import { HttpVolume } from "./http.mjs";
 import type { VirtualFileSystem } from "./vfs.mjs";
 import {
   VolumeFileNotFoundError,
   Volume,
   type VolumeEntry,
-  HttpVolume,
 } from "./volumes.mjs";
 import { reader } from "./views.mjs";
 import type { Budget } from "./budget.mjs";

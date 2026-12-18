@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:GitVolume -->
 
-类 · `import { GitVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/archives.mts#L69)
+类 · `import { GitVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/archives.mts#L74)
 
 **方法索引**　[`constructor`](#gitvolume-constructor) · [`listDir`](#gitvolume-listdir) · [`iterDir`](#gitvolume-iterdir) · [`stat`](#gitvolume-stat) · [`readRange`](#gitvolume-readrange) · [`commit`](#gitvolume-commit) · [`unlink`](#gitvolume-unlink) · [`rename`](#gitvolume-rename) · [`mkdir`](#gitvolume-mkdir) · [`rmdir`](#gitvolume-rmdir) · [`read`](#gitvolume-read)
 

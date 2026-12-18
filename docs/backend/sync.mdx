@@ -97,6 +97,19 @@ try {
 4. 只返回有变化的 `files`。删除用 `removed` 明确列出。新建嵌套目录时也要返回各级新目录。未返回的文件保持原样。SDK 校验路径、写权限和版本，沿用[提交策略](../concepts/workspace#commit)。写回按文件进行，存储故障可能造成部分提交。
 5. Python 回调处理任务取消，TypeScript 回调把 `AbortSignal` 传给服务客户端。用 `finally` 清理每次调用的作业和临时文件。SDK 关闭会话无法代替远端清理。需要持有跨调用的实例时，使用 [SandboxBackend.open](./custom#session)。
 
+## 通过官方 SDK 接入 Daytona {#daytona}
+
+[Python 示例](https://github.com/bestlyg/best-sandbox/tree/main/examples/daytona-py)和 [TypeScript 示例](https://github.com/bestlyg/best-sandbox/tree/main/examples/daytona-ts)各自依赖 Daytona SDK 2.15.0。它们只接受一条预先定义的复制任务，从 `/assets/orders.csv` 读取最多 1 KiB，向 `/workspace/report.csv` 交付结果。默认走离线分支，不需要账号。
+
+```sh
+(cd examples/daytona-py && uv run --isolated --locked python main.py)
+(cd examples/daytona-ts && pnpm start)
+```
+
+在已授权的计费环境中，宿主提供 `DAYTONA_API_KEY` 和 `BEST_DAYTONA_IMAGE`，后者指定具备 `cp` 的可信 Linux 镜像。在上述启动命令末尾追加 `--live` 才会创建实例。示例要求阻断来宾网络，等待实例启动后上传一个输入文件，执行固定命令并下载结果，在 `finally` 中请求删除实例。凭据留在宿主。不要把任意脚本拼进该命令。
+
+这条路径适合已有平台账号的小型批作业。启动和传输有额外耗时，每次调用都会创建独立实例。示例没有实现通用路径映射、实时文件服务或多轮复用。发生进程崩溃、网络中断或删除失败时，需要通过平台侧的过期策略和资源清单回收实例。离线示例仅验证桥接和结果交付，远端权限、隔离和回收需用实际账号单独验收。
+
 ## 能力与限制
 
 - 只支持同步卷和同步工作区。拒绝 bind、增量工作区、宿主命令、联网许可和白名单。SDK 的拒绝检查不会替服务配置防火墙。

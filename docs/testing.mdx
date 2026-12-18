@@ -12,6 +12,27 @@ uv run --locked pytest -q python/tests/test_views.py python/tests/test_volume_me
 node --test typescript/test/views.test.mjs typescript/test/volume-metadata.test.mjs
 ```
 
+## 文件请求与跨语言一致性 {#volume-io}
+
+在完成工作区安装和 `pnpm run build` 后运行以下命令。使用本地回环服务和临时数据库，无需云账户。
+
+```sh
+uv run --locked pytest -q integration/test_volume_optimizations.py integration/test_volume_properties.py
+uv run --locked pytest -q python/tests/test_adapters.py python/tests/test_resources.py
+node --test typescript/test/views.test.mjs typescript/test/telemetry.test.mjs typescript/test/resources.test.mjs
+```
+
+| 场景 | 验收条件 |
+|---|---|
+| 模拟 S3 有 4,096 个对象，每页最多 512 项，自带大小和 ETag | 两端通过 OpenDAL 和目录缓存读取首批 256 项详情，校验名称、大小和续页偏移。每端 1 次 LIST、0 次 HEAD。继续读完整个目录共 8 次 LIST、0 次 HEAD |
+| HTTP/1.1 同源串行查询 | 32 次 HEAD 和随后一次拒绝重定向的 HEAD 共用 1 条连接。每个响应下发 Cookie，后续请求不得携带它 |
+| Node SQLite 文件被外部连接锁住 | 定时器和第二个数据库仍能继续，外部连接释放写锁后原操作完成 |
+| ZIP 两个文件中有一个损坏 | 仍可查看目录和读取完好的文件，读取损坏文件的局部范围也会触发完整性校验 |
+| Hypothesis、fast-check | 两端重放同一批随机操作，与字典模型比较内容、缺失文件、权限拒绝和最终目录 |
+| JSON Schema 2020-12 | jsonschema 与 Ajv 检查两份配置的有效值、边界和拒绝样本。SDK 运行时还会检查字段间约束 |
+
+这些结果衡量给定环境中的请求数和行为。真实对象存储、系统挂载或跨地域链路的延迟、吞吐与峰值内存需要单独测量。[rclone](./volumes/rclone)可用本机临时目录验证，日常示例不会自动启动服务或创建 [Daytona](./backend/sync#daytona) 实例。
+
 ## 验证后端返回结果 {#backend-contract}
 
 Python 和 TypeScript 共用 [backend-replies.json](https://github.com/bestlyg/best-sandbox/blob/main/contracts/backend-replies.json)。用例把总输出限制设为 3 字节，单个文件 2 字节，整个工作区 3 字节、2 项。检查错误返回、非法 Base64、只读卷、缺失目录和边界值时，也要断言原文件内容。新增协议行为时把输入放入同一份数据，两端分别通过公开 API 调用模拟后端。
