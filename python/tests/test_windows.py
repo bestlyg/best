@@ -233,11 +233,14 @@ async def test_real_windows(name, tmp_path):
         async with box.spawn() as s:
             result = await s.python(
                 "from pathlib import Path\nimport os\n"
+                "assert os.listdir('input') == ['x']\n"
+                "assert os.listdir('output') == []\n"
                 "assert Path('input/x').read_text()==os.environ['EXPECTED']\n"
                 "try: Path('input/x').write_text('0')\n"
                 "except OSError: pass\n"
                 "else: raise AssertionError('read-only mount')\n"
                 "Path('output/a').write_text('42')\n"
+                "assert Path('output/a').read_text() == '42'\n"
                 "scratch = Path(os.environ['TMPDIR'])\n"
                 "assert scratch.is_dir() and scratch != Path(os.environ['BEST_SANDBOX_WORKSPACE'])\n"
                 "(scratch / 'temp').write_text('42')\n"
@@ -248,7 +251,7 @@ async def test_real_windows(name, tmp_path):
                 env={"EXPECTED": "42"},
             )
             assert result.exit_code == 0, result
-            if name == "projfs":
+            if name != "wsl":
                 assert not Path(result.stdout.strip()).exists()
             assert await s.vfs.read_file("/output/a") == "42"
             assert await s.vfs.read_file("/workspace/ok") == "42"

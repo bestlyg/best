@@ -584,9 +584,16 @@ export function fuseService(
     cache.set(p, { cost, expires: Date.now() + ttl, info });
     used += cost;
   }
+  function volumePath(p: string) {
+    if (custom) {
+      check(p.startsWith("/files/"));
+      p = p.slice("/files".length);
+    }
+    return prefix + p;
+  }
   function rpc(method: string, p: string, extra: object = {}) {
     check(mode === "rw" || ["stat", "list", "read"].includes(method));
-    if (custom) return custom({ method, path: prefix + p, ...extra });
+    if (custom) return custom({ method, path: volumePath(p), ...extra });
     const data = Buffer.from(
       JSON.stringify({ method, path: prefix + p, ...extra }) + "\n",
     );
@@ -631,7 +638,11 @@ export function fuseService(
       info = entry.info;
       cache.delete(p);
       cache.set(p, entry);
-    } else info = p === "/" ? { dir: true } : rpc("stat", p);
+    } else
+      info =
+        p === "/" || (custom && p === "/files")
+          ? { dir: true }
+          : rpc("stat", p);
     const bits = (info.dir ? 0o40555 : 0o100444) | (mode === "rw" ? 0o222 : 0);
     // Darwin and the two Linux architectures use distinct stat layouts.
     if (custom) {
@@ -664,9 +675,18 @@ export function fuseService(
   hook(26, [ptr, ptr, off, ptr], (p, buf, emit, offset) => {
     for (let i = Number(offset); i < 2; i++)
       if (ffi.call(emit, fill, buf, i ? ".." : ".", null, i + 1)) return 0;
+    // WinFsp omits dot entries at the volume root. Node treats an empty
+    // root as missing, so expose the volume one directory below it.
+    if (custom && p === "/") {
+      if (Number(offset) <= 2) ffi.call(emit, fill, buf, "files", null, 3);
+      return 0;
+    }
     let start = Math.max(0, Number(offset) - 2);
     for (;;) {
-      const page = rpc("list", p, { offset: start, details: false });
+      const page = rpc("list", custom && p === "/files" ? "/files/" : p, {
+        offset: start,
+        details: false,
+      });
       check(
         page.entries.length <= (limits.directoryPageEntries ?? 256) &&
           start + page.entries.length <= (limits.volumeEntries ?? 100000),
@@ -723,7 +743,7 @@ export function fuseService(
     return 0;
   });
   hook(8, ["str"], (p, to) => {
-    rpc("rename", p, { to: prefix + to });
+    rpc("rename", p, { to: volumePath(to) });
     return 0;
   });
   hook(12, [off], (p, n) => {

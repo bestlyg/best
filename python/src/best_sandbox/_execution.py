@@ -1148,9 +1148,15 @@ def fuse_service(path, mode, limits):
     cache = OrderedDict()
     used = 0
 
+    def volume_path(p):
+        if WINDOWS:
+            check(p.startswith("/files/"))
+            p = p[len("/files") :]
+        return prefix + p
+
     def rpc(method, p, **params):
         check(mode == "rw" or method in ("list", "stat", "read"))
-        return callback("volume", method=method, path=prefix + p, **params)
+        return callback("volume", method=method, path=volume_path(p), **params)
 
     def hook(slot, *types):
         def wrap(fn):
@@ -1194,7 +1200,11 @@ def fuse_service(path, mode, limits):
             info = entry[2]
             cache.move_to_end(p)
         else:
-            info = {"dir": True} if p == "/" else rpc("stat", p)
+            info = (
+                {"dir": True}
+                if p == "/" or (WINDOWS and p == "/files")
+                else rpc("stat", p)
+            )
         directory = info.get("dir")
         perms = (0o40555 if directory else 0o100444) | (0o222 if mode == "rw" else 0)
         if WINDOWS:
@@ -1225,6 +1235,15 @@ def fuse_service(path, mode, limits):
         for i in range(offset, 2):
             if fill(buf, (b".", b"..")[i], None, i + 1):
                 return 0
+        # An empty Windows volume root has no dot entries. Node reports
+        # ENOENT there, so expose each mount as a directory below it.
+        if WINDOWS:
+            if p == "/":
+                if offset <= 2:
+                    fill(buf, b"files", None, 3)
+                return 0
+            if p == "/files":
+                p = "/files/"
         start = max(0, offset - 2)
         while True:
             page = rpc("list", p, offset=start, details=False)
@@ -1285,7 +1304,7 @@ def fuse_service(path, mode, limits):
 
     @hook(8, string)
     def rename(p, to):
-        rpc("rename", p, to=prefix + to.decode())
+        rpc("rename", p, to=volume_path(to.decode()))
         return 0
 
     @hook(12, off)

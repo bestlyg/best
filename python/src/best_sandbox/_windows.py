@@ -169,7 +169,8 @@ def profile(root):
                 kernel.LocalFree(descriptor)
 
         grant(root)
-        grant(root / "view")
+        # WinFsp's private links inherit traversal rights, never writes.
+        grant(root / "view", inherit=True)
         grant(root / "tmp", True, True)
         yield sid, grant
     finally:
@@ -523,6 +524,27 @@ def projection(root, callback, chunk):
         api("StopVirtualizing", P, result=None)(ctx)
 
 
+def _winfsp_drive(prefix, thread):
+    # Match this mount's nonce, not the first drive added by any session.
+    query = call(kernel, "QueryDosDeviceW", U, W, W, U)
+    buf = c.create_unicode_buffer(1024)
+    suffix = prefix.replace("/", "\\")
+    deadline = time.monotonic() + 8
+    while thread.is_alive() and time.monotonic() < deadline:
+        for letter in "ZYXWVUTSRQPONMLKJIHGFEDCBA":
+            drive = letter + ":"
+            if (
+                query(drive, buf, len(buf))
+                and buf.value.startswith("\\Device\\Volume{")
+                and buf.value.endswith(suffix)
+            ):
+                return drive
+        time.sleep(0.025)
+    raise RuntimeError(
+        "WinFsp drive unavailable. Check the driver and free drive letters."
+    )
+
+
 @contextlib.contextmanager
 def winfsp(root, security, operations):
     import winreg
@@ -545,11 +567,16 @@ def winfsp(root, security, operations):
         c.cast(noop, P),
         c.cast(noop, P),
     )
-    target = str(root).encode()
+    # WinFsp disk devices reject AppContainer traversal (winfsp#705).
+    # Its local redirector uses the same callbacks and per-volume DACL.
+    prefix = "/best-sandbox/" + uuid.uuid4().hex
+    target = b"*"  # Let the driver allocate a free drive atomically.
     argv = (c.c_char_p * 4)(
         b"best-sandbox",
         b"-o",
-        ("uid=-1,gid=-1,FileInfoTimeout=0,FileSecurity=" + security).encode(),
+        (
+            f"VolumePrefix={prefix},uid=-1,gid=-1,FileInfoTimeout=0,FileSecurity={security}"
+        ).encode(),
         None,
     )
     args = (Q * 3)(3, c.addressof(argv), 0)
@@ -568,14 +595,19 @@ def winfsp(root, security, operations):
         thread = threading.Thread(target=invoke, args=("loop", I, handle), daemon=True)
         thread.start()
         try:
-            deadline = time.monotonic() + 8
-            while not root.exists() or not root.lstat().st_file_attributes & 0x400:
-                require(
-                    thread.is_alive() and time.monotonic() < deadline,
-                    "WinFsp startup timeout",
-                )
-                time.sleep(0.025)
-            yield
+            drive = _winfsp_drive(prefix, thread)
+            try:
+                os.symlink(drive + "\\files", root, target_is_directory=True)
+            except OSError as exc:
+                if exc.winerror == 1314:
+                    raise RuntimeError(
+                        "WinFsp requires permission to create directory symlinks"
+                    ) from exc
+                raise
+            try:
+                yield
+            finally:
+                root.unlink()
         finally:
             invoke("exit", None, handle)
             thread.join(4)

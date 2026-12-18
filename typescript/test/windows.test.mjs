@@ -2,6 +2,7 @@ import { z } from "zod";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
@@ -264,10 +265,15 @@ for (const name of ["winfsp", "wsl", "projfs"]) {
         await s.vfs.writeFile(
           "/workspace/main.mts",
           [
-            'import {readFileSync,writeFileSync} from "node:fs"',
+            'import {readFileSync,writeFileSync,readdirSync} from "node:fs"',
+            'import assert from "node:assert/strict"',
+            'assert.deepEqual(readdirSync("input"),["x"])',
+            'assert.deepEqual(readdirSync("output"),[])',
             'const n: string = readFileSync("input/x","utf8")',
             'if(n!==process.env.EXPECTED) throw Error("unexpected input")',
+            'assert.throws(()=>writeFileSync("input/x","0"))',
             'writeFileSync("output/a",n)',
+            'assert.equal(readFileSync("output/a","utf8"),n)',
             'import {tmpdir} from "node:os"',
             'import {basename,join} from "node:path"',
             "const root=process.env.BEST_SANDBOX_WORKSPACE!",
@@ -275,12 +281,15 @@ for (const name of ["winfsp", "wsl", "projfs"]) {
             'if (tmpdir()!==process.env.TMPDIR || process.env.TMP!==tmpdir() || process.env.TEMP!==tmpdir()) throw Error("inconsistent temporary directory")',
             'writeFileSync(join(tmpdir(),"temp"),n)',
             'writeFileSync(join(root,"ok"),readFileSync(join(process.env.TMPDIR!,"temp")))',
+            "console.log(process.cwd())",
           ].join("\n"),
         );
         const result = await s.runFile("/workspace/main.mts", {
           env: { EXPECTED: "42" },
         });
         assert.equal(result.exitCode, 0, result.stderr);
+        if (name !== "wsl")
+          assert.equal(existsSync(result.stdout.trim()), false);
         assert.equal(await s.vfs.readFile("/output/a"), "42");
         assert.equal(await s.vfs.readFile("/workspace/ok"), "42");
         const failure = await s.ts(

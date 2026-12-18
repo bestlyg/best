@@ -191,7 +191,8 @@ export function profile(root: string, cfg: Config) {
       }
     }
     grant(root);
-    grant(join(root, "view"));
+    // Private links inherit traversal rights, never writes.
+    grant(join(root, "view"), false, true);
     grant(join(root, "tmp"), true, true);
     return {
       sid,
@@ -671,6 +672,37 @@ function projfs(path: string, rpc: Rpc, chunk: number) {
     );
 }
 
+// A synchronous stat on the mount would block this worker's own FUSE callbacks.
+// Only accept the DOS device with this mount's randomly generated prefix.
+async function winfspDrive(prefix: string, loop: Promise<void>) {
+  const query = k("QueryDosDeviceW", [W, P, U], U);
+  const suffix = prefix.replaceAll("/", "\\");
+  const buf = B(2048);
+  const end = Date.now() + 8000;
+  let stopped = false;
+  loop.then(
+    () => {
+      stopped = true;
+    },
+    () => {
+      stopped = true;
+    },
+  );
+  while (!stopped && Date.now() < end) {
+    for (const letter of "ZYXWVUTSRQPONMLKJIHGFEDCBA") {
+      const drive = letter + ":";
+      if (!query(drive, buf, buf.length / 2)) continue;
+      const device = buf.toString("utf16le").split("\0")[0];
+      if (device.startsWith("\\Device\\Volume{") && device.endsWith(suffix))
+        return drive;
+    }
+    await delay(25);
+  }
+  throw Error(
+    "WinFsp drive unavailable. Check the driver and free drive letters.",
+  );
+}
+
 async function winfsp(
   path: string,
   mode: string,
@@ -704,10 +736,13 @@ async function winfsp(
     );
   const { fuseService } = await import("./execution.mjs");
   const ops = fuseService(path, mode, limits, rpc)!;
+  // WinFsp disk devices reject AppContainer traversal (winfsp#705).
+  // Use the local redirector with a unique prefix and the same volume ACL.
+  const prefix = "/best-sandbox/" + randomUUID().replaceAll("-", "");
   const argv = [
     "best-sandbox",
     "-o",
-    "uid=-1,gid=-1,FileInfoTimeout=0,FileSecurity=" + acl,
+    `VolumePrefix=${prefix},uid=-1,gid=-1,FileInfoTimeout=0,FileSecurity=${acl}`,
   ].map((v) => Buffer.from(v + "\0"));
   const entries = B(32);
   argv.forEach((b, i) => entries.writeBigUInt64LE(addr(b), i * 8));
@@ -716,27 +751,43 @@ async function winfsp(
   args.writeBigUInt64LE(addr(entries), 8);
   const f = (name: string, types: string[], ret = "void") =>
     api(dll, "fsp_fuse_" + name, [P, ...types], ret);
-  const ch = f("mount", ["str", P], P)(env, path, args);
+  const ch = f("mount", ["str", P], P)(env, "*", args);
   check(ch);
   const h = f("new", [P, P, P, Q, P], P)(env, ch, args, ops, ops.length, null);
   f("opt_free_args", [P])(env, args);
-  check(h);
+  if (!h) {
+    f("unmount", ["str", P])(env, "*", ch);
+    throw Error("WinFsp creation failed");
+  }
   const loop = new Promise<void>((resolve, reject) =>
     f("loop", [P], I).async(env, h, (e: any) => (e ? reject(e) : resolve())),
   );
-  const end = Date.now() + 8000;
-  while (
-    !fs.existsSync(path) ||
-    !(k("GetFileAttributesW", [W], U)(path) & 0x400)
-  ) {
-    check(Date.now() < end, "WinFsp not ready");
-    await delay(25);
+  async function stop() {
+    f("exit", [P])(env, h);
+    try {
+      await loop;
+    } finally {
+      f("destroy", [P])(env, h);
+      f("unmount", ["str", P])(env, "*", ch);
+    }
+  }
+  try {
+    const drive = await winfspDrive(prefix, loop);
+    fs.symlinkSync(drive + "\\files", path, "dir");
+  } catch (e) {
+    await stop();
+    if ((e as NodeJS.ErrnoException).code === "EPERM")
+      throw Error("WinFsp requires permission to create directory symlinks", {
+        cause: e,
+      });
+    throw e;
   }
   return async () => {
-    f("exit", [P])(env, h);
-    await loop;
-    f("destroy", [P])(env, h);
-    f("unmount", ["str", P])(env, path, ch);
+    try {
+      fs.unlinkSync(path);
+    } finally {
+      await stop();
+    }
   };
 }
 if (workerData?.bestSandboxMount && workerData.port) {

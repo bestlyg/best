@@ -22,7 +22,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 | [Linux](./backend/linux) | 无需为每次任务创建容器。支持 FUSE 实时读写和命令回调 | 与宿主共享内核。依赖命名空间，实时卷还需 FUSE 设备和库 |
 | [WSL2](./backend/wsl) | Windows 应用可使用 Linux 工具、路径和命令回调 | 要维护发行版及 Linux 执行模块，首次启动有额外等待 |
 | [ProjFS](./backend/projfs) | Windows 原生解释器可按需读取只读输入，无需第三方驱动 | 需要系统可选组件和 NTFS。不能实时写入服务卷或调用宿主命令 |
-| [WinFsp](./backend/winfsp) | Windows 原生进程可实时读写已授权的服务卷 | 实时模式需安装驱动。已提交的写入可能在脚本失败后保留，不支持命令回调 |
+| [WinFsp](./backend/winfsp) | Windows 原生进程可实时读写已授权的服务卷 | 实时模式需驱动、目录符号链接权限及空闲盘符。已提交的写入可能在脚本失败后保留，不支持命令回调 |
 | [Docker](./backend/docker) | 固定解释器和依赖，可在会话中复用容器并直接挂载宿主目录 | 服务卷须同步，不支持命令回调。复用时临时文件可被后续脚本读取 |
 
 </div>
