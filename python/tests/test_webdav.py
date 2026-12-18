@@ -129,12 +129,10 @@ print(os.getcwd())
 @mac
 @pytest.mark.asyncio
 async def test_mount_cookie_and_cleanup_after_cancel():
-    ready = asyncio.Event()
-    directories = []
+    ready = asyncio.get_running_loop().create_future()
 
     def mounted(scope, request):
-        directories.append(Path(request.path))
-        ready.set()
+        ready.set_result(Path(request.path))
         return Text("")
 
     box = b.Sandbox.create(
@@ -143,10 +141,20 @@ async def test_mount_cookie_and_cleanup_after_cancel():
     )
     try:
         async with box.spawn() as s:
-            task = asyncio.create_task(s.bash('mounted --path "$PWD"; sleep 20'))
+            task = asyncio.create_task(s.bash('mounted --path "$PWD" && exec sleep 20'))
             try:
-                await asyncio.wait_for(ready.wait(), 10)
-                marker = f" on {directories[0]}/assets (webdav,"
+                # The first call also starts the backend, mounts WebDAV and
+                # launches the command client. Only probe a confirmed live mount.
+                done, _ = await asyncio.wait(
+                    {task, ready}, timeout=45, return_when=asyncio.FIRST_COMPLETED
+                )
+                if task in done:
+                    pytest.fail(
+                        f"Script exited before the mount probe: {task.result()!r}"
+                    )
+                assert ready in done, "Timed out starting the WebDAV mount and command"
+                directory = ready.result()
+                marker = f" on {directory}/assets (webdav,"
                 mounts = await asyncio.to_thread(
                     subprocess.check_output, ["/sbin/mount"], text=True
                 )
@@ -171,10 +179,12 @@ async def test_mount_cookie_and_cleanup_after_cancel():
 
                 assert await asyncio.to_thread(probe) == 403
             finally:
-                task.cancel()
-                with pytest.raises(asyncio.CancelledError):
-                    await task
-            assert not directories[0].exists()
+                if not task.done():
+                    task.cancel()
+                    with pytest.raises(asyncio.CancelledError):
+                        await task
+            assert task.cancelled()
+            assert not directory.exists()
             result = await s.bash("cat assets/a")
             assert result.stdout == "42", result
     finally:
