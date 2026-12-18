@@ -99,7 +99,7 @@ try {
 
 ## 通过官方 SDK 接入 Daytona {#daytona}
 
-[Python 示例](https://github.com/bestlyg/best-sandbox/tree/main/examples/daytona-py)和 [TypeScript 示例](https://github.com/bestlyg/best-sandbox/tree/main/examples/daytona-ts)各自依赖 Daytona SDK 2.15.0。它们只接受一条预先定义的复制任务，从 `/assets/orders.csv` 读取最多 1 KiB，向 `/workspace/report.csv` 交付结果。默认走离线分支，不需要账号。
+[Python 示例](https://github.com/bestlyg/best-sandbox/tree/main/examples/daytona-py)和 [TypeScript 示例](https://github.com/bestlyg/best-sandbox/tree/main/examples/daytona-ts)各自固定使用 [Daytona 官方客户端](https://github.com/daytona/clients) 2.15.0。安装 BestSandbox 不会安装这两个示例的云客户端。它们只接受一条预先定义的复制任务，从 `/assets/orders.csv` 读取最多 1 KiB，向 `/workspace/report.csv` 交付结果。默认走离线分支，不需要账号。
 
 ```sh
 (cd examples/daytona-py && uv run --isolated --locked python main.py)

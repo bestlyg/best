@@ -2,7 +2,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 # FUSE 按需访问
 
-本地 Python 使用 `ctypes`，本地 Node.js 使用可选依赖 `koffi`。远程 Linux 还需要在执行账户中安装 Linux 版 `koffi`，例如从该账户主目录运行 `pnpm add koffi@^3.5.0`。仅在 TypeScript SDK 使用实时 FUSE 时需要它。
+本地 Python 使用 `ctypes`，本地 Node.js 先执行 `pnpm add koffi@^3.5.0`。远程 Linux 还需要在执行账户中安装 Linux 版 `koffi`，例如从该账户主目录运行 `pnpm add koffi@^3.5.0`。仅在 TypeScript SDK 使用实时 FUSE 时需要它。
 
 当输入目录很大而脚本只读取少量文件时，可以让运行时通过 FUSE 把文件操作转发给宿主。一次脚本调用可能触发多次目录查询、元数据读取和数据读取。
 

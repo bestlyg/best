@@ -32,6 +32,20 @@ if (import.meta.main && process.argv[2] === "--fuse") {
   process.exit(0);
 }
 const windows = process.platform === "win32";
+// The execution module is also deployed as a single file in Linux guests.
+function checkNativeBinding() {
+  try {
+    createRequire(import.meta.url).resolve("koffi");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "MODULE_NOT_FOUND")
+      throw error;
+    throw Error(
+      "Install the native binding in the execution environment with pnpm add koffi@^3.5.0",
+      { cause: error },
+    );
+  }
+}
+if (windows) checkNativeBinding();
 // WinFsp imports fuseService from this module inside its own worker. Avoid a
 // circular initialization there, but still validate files in application workers.
 const win = windows && isMainThread ? await import("./windows.mjs") : undefined;
@@ -741,6 +755,7 @@ export function fuseService(
 }
 
 async function fuse(path: string, writable: boolean, limits: ResourceLimits) {
+  checkNativeBinding();
   const device = fs.statSync(path).dev;
   const worker = spawn(
     process.execPath,

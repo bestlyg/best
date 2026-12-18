@@ -20,6 +20,7 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
+      - run: uv run --no-project python scripts/check_dependencies.py
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update -q
@@ -30,6 +31,7 @@ jobs:
       - name: Build Python and run the wheel in isolation
         run: |
           uv build --package best-sandbox --out-dir dist
+          uv run --no-project --isolated --with "$PWD"/dist/*.whl python scripts/check_minimal.py
           uv run --no-project --isolated --with "$PWD"/dist/*.whl python examples/quickstart-py/main.py
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Exercise file bridges
@@ -43,10 +45,15 @@ jobs:
           pnpm run pack:ts
           uv run --no-project python scripts/check_packages.py dist/*.whl dist/*.tar.gz dist/*.tgz
           stage=$(mktemp -d)
+          cp scripts/check_minimal.mjs "$stage/"
           cp examples/quickstart-ts/main.ts "$stage/quickstart.mts"
           cp examples/backend-ts/main.ts "$stage/backend.mts"
           pnpm --dir "$stage" init --bare --no-init-package-manager
-          pnpm --dir "$stage" add --ignore-scripts "$PWD"/dist/*.tgz zod@^4
+          pnpm --dir "$stage" add --ignore-scripts "$PWD"/dist/*.tgz
+          node "$stage/check_minimal.mjs"
+          cp typescript/test/consumer.mts "$stage/"
+          pnpm --dir "$stage" add --ignore-scripts zod@^4 @types/node@^22.19.0 typescript@^5.9.3
+          pnpm --dir "$stage" exec tsc --strict --noEmit --module NodeNext --target ES2023 consumer.mts
           # Exercise both Node defaults without a host Python on PATH.
           mkdir "$stage/bin"
           ln -s "$(command -v node)" "$stage/bin/node"

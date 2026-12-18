@@ -1,0 +1,44 @@
+# Reviewed direct dependencies. Counts are a dated snapshot, not live CI inputs.
+reviewed = 2026-12-18
+
+# Runtime scopes are core, peer (opt-in on Node) and extra:<name> (Python).
+# dev includes the workspace, tests and example toolchains. example is application code only.
+[review]
+"py:pydantic" = { scopes = ["core", "example"], tier = "P1", repo = "pydantic/pydantic", stars = 30000, maintained = true, reason = "Public Command validation and model types" }
+"npm:zod" = { scopes = ["core", "dev", "example"], tier = "P1", repo = "colinhacks/zod", stars = 44600, maintained = true, reason = "Public Command validation and inferred types" }
+"py:httpx" = { scopes = ["extra:http", "extra:cloud", "example"], tier = "P1", repo = "encode/httpx", stars = 16034, maintained = true, reason = "Async HTTP transport and cloud health checks" }
+
+"py:opendal" = { scopes = ["extra:opendal"], tier = "P2", repo = "apache/opendal", reason = "Apache OpenDAL Python binding" }
+"npm:opendal" = { scopes = ["peer", "dev", "example"], tier = "P2", repo = "apache/opendal", reason = "Apache OpenDAL Node binding" }
+"py:opentelemetry-api" = { scopes = ["extra:telemetry"], tier = "P2", repo = "open-telemetry/opentelemetry-python", reason = "CNCF OpenTelemetry API" }
+"npm:@opentelemetry/api" = { scopes = ["peer", "dev"], tier = "P2", repo = "open-telemetry/opentelemetry-js", reason = "CNCF OpenTelemetry API" }
+"py:e2b" = { scopes = ["extra:cloud"], tier = "P2", repo = "e2b-dev/e2b", reason = "Official E2B cloud client" }
+"npm:e2b" = { scopes = ["peer", "dev", "example"], tier = "P2", repo = "e2b-dev/e2b", reason = "Official E2B cloud client" }
+"py:daytona" = { scopes = ["example"], tier = "P2", repo = "daytona/clients", reason = "Official Daytona adapter example only" }
+"npm:@daytona/sdk" = { scopes = ["example"], tier = "P2", repo = "daytona/clients", reason = "Official Daytona adapter example only" }
+
+"py:jsonschema" = { scopes = ["dev"], tier = "P3", repo = "python-jsonschema/jsonschema", stars = 5013, weekly = 186648429, reason = "Validate TOML schemas in tests" }
+"py:hypothesis" = { scopes = ["dev"], tier = "P3", repo = "HypothesisWorks/hypothesis", stars = 9419, weekly = 21948078, reason = "Property tests for Python" }
+"npm:fast-check" = { scopes = ["dev"], tier = "P3", repo = "dubzzz/fast-check", stars = 5445, weekly = 68342388, reason = "Property tests for Node" }
+
+"py:fsspec" = { scopes = ["extra:fsspec"], tier = "exception", repo = "fsspec/filesystem_spec", stars = 1395, weekly = 143741970, reason = "Expose existing fsspec clients through a read-only volume" }
+"npm:fflate" = { scopes = ["peer", "dev"], tier = "exception", repo = "101arrowz/fflate", stars = 3138, weekly = 189173350, reason = "Write bounded ZIP snapshots without a custom archive writer" }
+"npm:yauzl" = { scopes = ["peer", "dev"], tier = "exception", repo = "thejoshwolfe/yauzl", stars = 834, weekly = 77911637, reason = "Lazy ZIP directory traversal and streaming entry reads before commit" }
+"npm:smol-toml" = { scopes = ["peer", "dev", "example"], tier = "exception", repo = "squirrelchat/smol-toml", stars = 331, weekly = 81331441, reason = "Parse user TOML files on supported Node releases" }
+"npm:koffi" = { scopes = ["peer", "dev"], tier = "exception", repo = "Koromix/koffi", stars = 450, weekly = 6680854, reason = "FUSE callbacks and native Windows API bindings" }
+
+# Separate allowlists cannot grant SDK runtime access.
+[tools]
+build = ["py:hatchling"]
+dev = [
+  "py:opentelemetry-sdk", "py:pytest", "py:pytest-asyncio", "py:ruff", "py:starlette", "py:uvicorn",
+  "npm:@rspress/core", "npm:@types/node", "npm:@types/react", "npm:@types/react-dom",
+  "npm:@types/yauzl", "npm:ajv", "npm:gray-matter", "npm:playwright", "npm:prettier",
+  "npm:react", "npm:react-dom", "npm:typescript",
+]
+example = [
+  "py:freehand-ai", "py:langchain", "py:langchain-core", "py:pi-agent-core", "py:reactivex",
+  "npm:@deepseek-ai/cordis", "npm:@deepseek-ai/dsh-llm", "npm:@deepseek-ai/dsh-system-prompt",
+  "npm:@deepseek-ai/dsh-tools", "npm:@earendil-works/pi-agent-core", "npm:@earendil-works/pi-schema",
+  "npm:@langchain/core", "npm:langchain", "npm:rxjs",
+]

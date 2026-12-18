@@ -5,7 +5,10 @@ import json
 import tarfile
 import tomllib
 import zipfile
+from email.parser import BytesParser
 from pathlib import Path
+
+import check_dependencies
 
 ROOT = Path(__file__).resolve().parents[1]
 PYTHON = ROOT / "python/src/best_sandbox"
@@ -42,6 +45,31 @@ def check_python(content, prefix):
             raise ValueError(f"Missing or stale Python package file {key}")
 
 
+def check_python_requirements(content, base):
+    metadata = BytesParser().parsebytes(
+        content[f"{base}.dist-info/METADATA"], headersonly=True
+    )
+    actual = set()
+    for entry in metadata.get_all("Requires-Dist", []):
+        dep, _, marker = entry.partition(";")
+        scope = "core"
+        if marker:
+            # Hatch emits one simple extra marker for each optional requirement.
+            key, _, value = marker.partition("==")
+            if key.strip() != "extra":
+                raise ValueError(f"Unexpected requirement marker: {marker}")
+            scope = "extra:" + value.strip().strip("'\"")
+        actual.add((check_dependencies.python_name(dep), scope))
+    data = tomllib.loads((ROOT / "python/pyproject.toml").read_text())
+    expected = {
+        (name, scope)
+        for name, scope in check_dependencies.python_dependencies(data, "core")
+        if scope not in {"build", "dev"}
+    }
+    if actual != expected:
+        raise ValueError(f"Wheel dependency scopes differ: {sorted(actual ^ expected)}")
+
+
 def check_node(content):
     manifest = json.loads(content["package/package.json"])
     if manifest["name"] != "best-sandbox" or manifest["version"] != VERSION:
@@ -50,11 +78,16 @@ def check_node(content):
         entry.endswith((".js", ".cjs", ".cts", ".d.ts")) for entry in content
     ):
         raise ValueError("Expected an ESM-only Node package")
-    if (
-        manifest["exports"]
-        != json.loads((NODE / "package.json").read_text())["exports"]
+    source = json.loads((NODE / "package.json").read_text())
+    for field in (
+        "exports",
+        "dependencies",
+        "optionalDependencies",
+        "peerDependencies",
+        "peerDependenciesMeta",
     ):
-        raise ValueError("Node exports differ from the SDK manifest")
+        if manifest.get(field) != source.get(field):
+            raise ValueError(f"Node {field} differs from the SDK manifest")
     for subpath, export in manifest["exports"].items():
         for field, suffix in (("import", ".mjs"), ("types", ".d.mts")):
             entry = export[field]
@@ -79,6 +112,7 @@ def check_node(content):
 
 
 def main():
+    check_dependencies.check()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archives", type=Path, nargs="+")
     base = f"best_sandbox-{VERSION}"
@@ -92,8 +126,14 @@ def main():
         ):
             raise ValueError("Unexpected platform-specific artifact")
         if path.name == base + "-py3-none-any.whl":
+            check_python_requirements(data, base)
             check_python(data, "best_sandbox/")
         elif path.name == base + ".tar.gz":
+            if (
+                data[base + "/pyproject.toml"]
+                != (ROOT / "python/pyproject.toml").read_bytes()
+            ):
+                raise ValueError("Stale sdist pyproject.toml")
             check_python(data, base + "/src/best_sandbox/")
         elif path.name == f"best-sandbox-{VERSION}.tgz":
             check_node(data)

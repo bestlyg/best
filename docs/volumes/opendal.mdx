@@ -82,6 +82,8 @@ console.log(await fs.readFile("/store/answer.txt")) // 42
 
 ## 把项目保存为单个对象
 
+下面的 TypeScript 示例要导出并恢复 ZIP，先运行 `pnpm add fflate@^0.8.4 yauzl@^3.4.0`。单独读写对象无需这两项依赖。
+
 沿用上面的 `fs`，在[已有的 box](../advanced#用一个最小会话运行各页示例) 中先保存一个可执行项目，再开新会话验证恢复效果。`/store` 只在宿主可见，运行脚本时不必挂载保存快照的卷。
 
 <Tabs>

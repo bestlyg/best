@@ -5,6 +5,8 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 把经过审核的下载链接映射成只读文件。脚本可以读取 `input/catalog.csv`，实际网络请求由宿主发送。脚本不能通过文件路径指定任意 URL。
 
+Python 宿主执行 `uv add 'best-sandbox[http]'`。建立映射和列目录只读取本地索引，首次发起请求时才加载 HTTPX。TypeScript 使用 Node 内置 HTTP 模块。
+
 ## 优势与限制
 
 - **优势**　用一份路径映射就能把多个来源组织成只读目录。宿主负责发送 HTTP 请求，脚本可以沿用普通文件读取代码。

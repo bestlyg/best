@@ -9,6 +9,8 @@ pageClass: api-reference api-detail
 
 通过 `await box.spawn()` 获得[会话](../../concepts/session)。同一会话中的脚本排队运行，文件和服务直接由宿主处理。
 
+`snapshot` 需要 `pnpm add fflate@^0.8.4`，`restore` 需要 `pnpm add yauzl@^3.4.0`。
+
 <!-- api:SandboxSession -->
 
 类 · `import { SandboxSession } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L310)

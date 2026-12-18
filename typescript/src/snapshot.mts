@@ -1,6 +1,7 @@
 import { crc32 } from "node:zlib";
 import type { Readable } from "node:stream";
-import yauzl, { type Entry, type ZipFile } from "yauzl";
+import type { Entry, ZipFile } from "yauzl";
+import { importPeer } from "./optional.mjs";
 import { validateVolumePath } from "./volumes.mjs";
 import type { BackendFileTree } from "./contracts.mjs";
 
@@ -10,7 +11,7 @@ type Reader = ZipFile & {
   eachEntry(): AsyncIterable<Entry>;
   openReadStreamPromise(entry: Entry): Promise<Readable>;
 };
-const { fromBufferPromise } = yauzl as typeof yauzl & {
+type ZipModule = {
   fromBufferPromise(
     data: Buffer,
     options: { strictFileNames: boolean },
@@ -19,6 +20,11 @@ const { fromBufferPromise } = yauzl as typeof yauzl & {
 
 export async function zipIndex(data: Uint8Array) {
   if (data.byteLength > 2 * INLINE_LIMIT) throw Error("Archive exceeds limit");
+  const { default: yauzl } = await importPeer(
+    "yauzl@^3.4.0",
+    () => import("yauzl"),
+  );
+  const { fromBufferPromise } = yauzl as typeof yauzl & ZipModule;
   const tree: Record<string, Entry | null> = Object.create(null);
   let remaining = INLINE_LIMIT;
   const zip = await fromBufferPromise(

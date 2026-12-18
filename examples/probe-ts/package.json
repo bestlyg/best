@@ -14,6 +14,7 @@
   "dependencies": {
     "best-sandbox": "workspace:*",
     "e2b": "2.67.1",
+    "smol-toml": "^1.4.2",
     "zod": "^4.0.0"
   },
   "devDependencies": {

@@ -1,4 +1,4 @@
-import { zipSync } from "fflate";
+import { importPeer } from "./optional.mjs";
 import {
   MemoryVolume,
   validateVolumePath,
@@ -348,6 +348,10 @@ export class VirtualFileSystem {
   /** Build an in-memory ZIP of the visible workspace. */
   @tracked
   async snapshot() {
+    const { zipSync } = await importPeer(
+      "fflate@^0.8.4",
+      () => import("fflate"),
+    );
     const { tree } = await this.stage(WORKSPACE);
     const files: Record<string, Uint8Array> = Object.create(null);
     for (const [k, data] of Object.entries(tree))

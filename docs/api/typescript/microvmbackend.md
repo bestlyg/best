@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:MicroVMBackend -->
 
-类 · `import { MicroVMBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L468)
+类 · `import { MicroVMBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L469)
 
 ## 成员与类型
 

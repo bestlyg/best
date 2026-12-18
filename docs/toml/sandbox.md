@@ -7,6 +7,8 @@ pageClass: api-reference toml-detail
 
 [TOML 字段索引](../toml) · [加载配置](../configuration#分层加载) · [校验规则](/sandbox.schema.json)
 
+TypeScript 读取 TOML 文件需要 `pnpm add smol-toml@^1.4.2`。Python 使用标准库。
+
 应用通过 [Python 的 from_file](../api/python/sandboxconfig) 或 [TypeScript 的 fromFile](../api/typescript/sandboxconfig) 指定配置文件。文件名可自定。顶层的 `runtimes`、`default_permissions` 要写在第一个表声明之前。
 
 实时卷相关参数可对照[缓存与 I/O 限制](../volumes/budgets)中的三种等价配置。

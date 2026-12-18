@@ -9,6 +9,8 @@ pageClass: api-reference api-detail
 
 将固定 URL 映射为[只读远程文件](../../volumes/http)。列目录从映射读取，下载由宿主发起，拒绝自动跳转。请求头会应用到该卷的所有地址，请只配置受信来源。
 
+宿主执行 `uv add 'best-sandbox[http]'`。首次网络请求时加载 HTTPX，列目录无需网络。
+
 <!-- api:HttpVolume -->
 
 类 · `from best_sandbox import HttpVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/volumes.py#L494)

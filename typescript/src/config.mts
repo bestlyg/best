@@ -2,7 +2,7 @@ import { lifecycleOptions, type SandboxLifecycle } from "./lifecycle.mjs";
 import { tomlLimits, type ResourceLimits } from "./limits.mjs";
 import { readFile } from "node:fs/promises";
 import { isAbsolute } from "node:path";
-import { parse } from "smol-toml";
+import { importPeer } from "./optional.mjs";
 import { runtimeNames, type RuntimeKind } from "./runtimes.mjs";
 import { environment } from "./environment.mjs";
 import { localPlatform } from "./options.mjs";
@@ -139,6 +139,10 @@ export class SandboxConfig {
   ) {
     let data = {};
     if (!paths.length) throw Error("Expected configuration files");
+    const { parse } = await importPeer(
+      "smol-toml@^1.4.2",
+      () => import("smol-toml"),
+    );
     for (const [i, path] of paths.entries()) {
       const layer = parse(await readFile(path, "utf8"));
       if (Object.hasOwn(layer, "env"))

@@ -15,6 +15,8 @@ BestSandbox 把同一份文件视图交给不同的执行环境。先看[桥接�
 
 本文介绍 `0.8.0` 的接口。Python 使用 [uv](https://docs.astral.sh/uv/getting-started/installation/)，TypeScript 使用 [pnpm](https://pnpm.io/installation)。在自己的项目里选择对应语言安装。已有 `pyproject.toml` 或 `package.json` 时，跳过对应的初始化命令。
 
+基础安装包含类型化命令校验。使用 Python 远程 HTTP 文件、Node TOML 文件、ZIP 或原生挂载前，按[功能安装依赖](./dependencies#install)。下面的快速示例只用同步卷。
+
 | 环境 | 要求 |
 |---|---|
 | Python | Python 3.11 以上，uv 自动安装 Pydantic v2 |

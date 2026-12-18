@@ -59,6 +59,8 @@ try {
 }
 ```
 
+The default direct SDK dependencies are Pydantic for Python and Zod for TypeScript. See [optional features](https://bestlyg.github.io/best-sandbox/dependencies#install) for installation by feature. Python HTTP volumes need `uv add 'best-sandbox[http]'`. Node uses `pnpm add smol-toml@^1.4.2` to read TOML files. Passing an options object needs no parser. For Node FUSE or native Windows execution, run `pnpm add koffi@^3.5.0` in the execution environment.
+
 The SDK uses `/workspace` for session files, snapshots and incremental transfers. Scripts can use `$BEST_SANDBOX_WORKSPACE` for the actual workspace directory and `$TMPDIR` for temporary files. The backend sets both variables, including native paths on macOS and Windows. Mount inputs such as `/project` or `/assets` through `mounts`. Set `cwd` to run a script from a mounted directory. See [workspace and temporary files](https://bestlyg.github.io/best-sandbox/concepts/workspace#paths).
 
 Temporary files are outside the workspace and its snapshots. A reused Docker container can retain them until the container is removed. The default memory workspace is discarded on session close. Supply a private writable volume for persistence. Close each session after retrieving its output. Calling `await box.close()` closes all remaining sessions, releases the backend and prevents new sessions.
@@ -104,7 +106,7 @@ For repeated runs, set `workspace_mode="incremental"` in Python or `workspaceMod
 
 Configure `ResourceLimits` on the host. To share instance capacity across trusted workers, start the Python [InstanceManager](https://bestlyg.github.io/best-sandbox/backend/pool#manager) and connect either SDK with `ManagedBackend`. Keep the Unix socket private and check identity and authorization before creating a lease.
 
-Use [VirtualFileSystem](https://bestlyg.github.io/best-sandbox/volumes/vfs) to prepare mounts before starting compute. Pass shared inputs to `Sandbox.create` and private workspaces to `spawn`. The session exposes the effective view as `session.vfs`. The following snippets use an open session.
+Use [VirtualFileSystem](https://bestlyg.github.io/best-sandbox/volumes/vfs) to prepare mounts before starting compute. Pass shared inputs to `Sandbox.create` and private workspaces to `spawn`. The session exposes the effective view as `session.vfs`. The following snippets use an open session. Python includes ZIP support. For Node, install `pnpm add fflate@^0.8.4` to export a snapshot and `pnpm add yauzl@^3.4.0` to restore or read a ZIP.
 
 ```python
 await session.vfs.write_file("/workspace/main.py", "print(6 * 7)")
@@ -240,7 +242,7 @@ See the [plugin guide](https://bestlyg.github.io/best-sandbox/plugins/plugin) an
 
 Start with the [contributor guide](https://bestlyg.github.io/best-sandbox/development) for a worked example of changing both SDKs. [AGENTS.md](https://github.com/bestlyg/best-sandbox/blob/main/AGENTS.md) maps source files to tests and explains how to resume work in this repository. For applications using the SDK, see [llms.txt](https://bestlyg.github.io/best-sandbox/llms.txt).
 
-The [Python](https://github.com/bestlyg/best-sandbox/tree/main/examples/bridge-py) and [TypeScript](https://github.com/bestlyg/best-sandbox/tree/main/examples/bridge-ts) bridge examples simulate a job service without running a shell. Run commands from the repository root. The uv workspace uses Python 3.12 by default. Its development group installs the local SDK with the cloud and OpenDAL integrations. The pnpm workspace uses Node 24 in CI and pins pnpm in `package.json`. The [example projects](https://github.com/bestlyg/best-sandbox/tree/main/examples) declare their own dependencies and use the local SDKs.
+The [Python](https://github.com/bestlyg/best-sandbox/tree/main/examples/bridge-py) and [TypeScript](https://github.com/bestlyg/best-sandbox/tree/main/examples/bridge-ts) bridge examples simulate a job service without running a shell. Run commands from the repository root. The uv workspace uses Python 3.12 by default. Its development group installs the local SDK with the cloud, HTTP, OpenDAL, fsspec and telemetry integrations. The pnpm workspace uses Node 24 in CI and pins pnpm in `package.json`. The [example projects](https://github.com/bestlyg/best-sandbox/tree/main/examples) declare their own dependencies and use the local SDKs.
 
 ```sh
 uv sync --locked
@@ -271,6 +273,8 @@ uv build --package best-sandbox --out-dir dist
 pnpm run pack:ts
 uv run --no-project python scripts/check_packages.py dist/*.whl dist/*.tar.gz dist/*.tgz
 ```
+
+Run `pnpm run deps:check` to validate the direct dependencies of the SDKs, development tools and examples against the [reviewed inventory](https://github.com/bestlyg/best-sandbox/blob/main/scripts/dependencies.toml).
 
 Use `pnpm run docs:dev` for live preview, `pnpm run docs:api` to refresh API definitions after SDK changes, and `pnpm run docs:build` to verify declarations and generate the site. Open the offline ZIP with `python3 dist/best-sandbox-docs-0.8.0.zip`. Run `pnpm run docs:test` with Chrome installed. The [testing guide](https://bestlyg.github.io/best-sandbox/testing) covers host requirements, protocol fixtures and optional real backend tests.
 

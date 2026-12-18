@@ -9,6 +9,8 @@ pageClass: api-reference api-detail
 
 [虚拟文件系统](../../volumes/vfs)统一解析挂载和路径权限。可以在计算实例启动前准备文件，再把挂载传给沙箱或会话。
 
+`snapshot` 需要 `pnpm add fflate@^0.8.4`，`restore` 需要 `pnpm add yauzl@^3.4.0`。
+
 <!-- api:VirtualFileSystem -->
 
 类 · `import { VirtualFileSystem } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/vfs.mts#L85)

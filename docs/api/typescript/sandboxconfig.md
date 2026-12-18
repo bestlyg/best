@@ -11,6 +11,8 @@ pageClass: api-reference api-detail
 
 [TOML 全部字段](../../toml) · [主配置](../../toml/sandbox) · [管理员限制](../../toml/requirements)
 
+`fromFile` 和 `fromFiles` 需要 `pnpm add smol-toml@^1.4.2`。直接传配置对象无需安装解析器。
+
 <!-- api:SandboxConfig -->
 
 类 · `import { SandboxConfig } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/config.mts#L82)

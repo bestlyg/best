@@ -4,6 +4,8 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 要让另一个会话继续执行项目，可以用 `snapshot()` 保存工作区，把 ZIP 字节交给宿主存储，再用 `restore(data)` 恢复。Python 和 TypeScript 可以互相读取对方的快照。生成和恢复 ZIP 都不需要启动计算实例。
 
+Python 使用标准库 `zipfile`。TypeScript 按操作安装，导出用 `pnpm add fflate@^0.8.4`，恢复用 `pnpm add yauzl@^3.4.0`。下方往返示例需要两者。只使用 `WorkspaceHistory` 无需 ZIP 依赖。
+
 ## 如何选择保存方式 {#comparison}
 
 <div className="choice-table">

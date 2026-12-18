@@ -1,3 +1,4 @@
+import { importPeer } from "./optional.mjs";
 import {
   limitDefaults,
   resourceLimits,
@@ -812,7 +813,7 @@ export class E2BSandboxBackend extends SandboxBackend {
         : {}),
     };
     if (provider) return provider({ ...opts, template });
-    const { Sandbox } = await import("e2b");
+    const { Sandbox } = await importPeer("e2b@2.67.1", () => import("e2b"));
     const relay = cube ? await cubeGuest(cube.sandboxUrl) : null;
     try {
       const vm = await Sandbox.create(template, {

@@ -4,6 +4,8 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 要查看历史交付物或用户上传的 ZIP，可以将归档字节挂成只读目录。示例在已打开的会话 `s` 中取得 ZIP，随后把 `mounts` 交给另一个会话。
 
+Python 使用标准库。TypeScript 打开已有 ZIP 只需 `pnpm add yauzl@^3.4.0`。下面的示例还会生成快照，需要同时安装 `pnpm add fflate@^0.8.4`。
+
 ## 在两个 SDK 中使用
 
 <Tabs>

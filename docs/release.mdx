@@ -98,6 +98,8 @@ pnpm add /path/to/dist/best-sandbox-0.8.0.tgz zod@^4
 
 ## 手动发布
 
+先运行 `pnpm run deps:check` 核对[直接依赖范围](./dependencies)。打包检查还会比对 wheel 的依赖和 extra、sdist 的项目清单及 Node 包的依赖和可选 peer 声明。
+
 Python 发布 `py3-none-any` wheel 和 sdist，Node 发布一个 ESM 包。系统驱动由目标环境提供。Node 的 FUSE 和 Windows 原生后端还需安装可选依赖 `koffi`。
 
 两个包各有独立的手动发布流程。Python 通过 `uv publish` 发布到 PyPI，TypeScript 通过 `pnpm publish` 发布到 npm。配置 Trusted Publishing 时使用仓库 `bestlyg/best-sandbox`，PyPI 绑定 `publish-pypi.yml` 与 `pypi` 环境，npm 绑定 `publish-npm.yml` 与 `npm` 环境。先确认待发布版本号未被占用，发布后重新从对应注册表安装并验证。

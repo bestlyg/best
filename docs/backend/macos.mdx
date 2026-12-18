@@ -62,7 +62,7 @@ volume_mode = "webdav"
 
 ## 可选的 macFUSE
 
-对随机读取有特殊要求时，可安装 macFUSE 5，在系统设置中启用 macFUSE (local)，并显式选择 `fuse`。执行模块按需加载 `/usr/local/lib/libfuse.2.dylib`，使用 macFUSE 的 FSKit 后端。Node.js 使用此模式时需保留可选依赖 `koffi`，默认的 WebDAV 模式无需该依赖。
+对随机读取有特殊要求时，可安装 macFUSE 5，在系统设置中启用 macFUSE (local)，并显式选择 `fuse`。执行模块按需加载 `/usr/local/lib/libfuse.2.dylib`，使用 macFUSE 的 FSKit 后端。Node.js 使用此模式时先执行 `pnpm add koffi@^3.5.0`，默认的 WebDAV 模式无需该依赖。
 
 先用[只读内存卷的最小示例](../blog/macfuse-on-desktop)确认 [FUSE](../volumes/fuse) 能正常挂载，再在目标账户下做[实机验证](../testing#在指定后端运行)。
 

@@ -163,7 +163,7 @@ try {
 - [按文件执行](../concepts/execution#按文件执行)时，执行模块将同步视图放进隔离环境。工作区修改默认在脚本成功后按差异回写。
 - 只读服务卷可以由 macOS [WebDAV](./webdav) 或原生 Windows [ProjFS](../backend/projfs) 按需提供。
 - 服务卷也可以通过 [FUSE](./fuse) 按需访问。实时写入可能在脚本退出前生效。
-- 要等待排队中的脚本完成再导出或恢复，用 `session.snapshot()` 和 `session.restore(...)`。独立 VFS 的同名方法直接访问已挂载的工作区。
+- 要等待排队中的脚本完成再导出或恢复，用 `session.snapshot()` 和 `session.restore(...)`。独立 VFS 的同名方法直接访问已挂载的工作区。TypeScript 按[快照指南](../concepts/archive)分别安装 ZIP 写入和读取依赖。
 
 完整成员见 [Python API](../api/python/virtualfilesystem) 和 [TypeScript API](../api/typescript/virtualfilesystem)。
 

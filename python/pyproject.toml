@@ -10,13 +10,14 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
-dependencies = ["pydantic>=2.11,<3", "httpx>=0.28,<1"]
+dependencies = ["pydantic>=2.11,<3"]
 
 [project.optional-dependencies]
 fsspec = ["fsspec>=2024.6"]
 telemetry = ["opentelemetry-api>=1.30,<2"]
 opendal = ["opendal>=0.48,<0.49"]
-cloud = ["e2b==2.67.1"]
+http = ["httpx>=0.28,<1"]
+cloud = ["e2b==2.67.1", "httpx>=0.28,<1"]
 
 [project.urls]
 Repository = "https://github.com/bestlyg/best-sandbox"

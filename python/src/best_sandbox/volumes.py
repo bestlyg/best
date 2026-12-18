@@ -548,7 +548,12 @@ class HttpVolume(Volume):
     def _request(self, path, method="GET", headers=None):
         if path not in self._urls:
             raise FileNotFoundError(path)
-        import httpx
+        try:
+            import httpx
+        except ModuleNotFoundError as exc:
+            if exc.name != "httpx":
+                raise
+            raise ImportError("Install with uv add 'best-sandbox[http]'") from exc
 
         req = httpx.Request(
             method, self._urls[path], headers={**self._headers, **(headers or {})}

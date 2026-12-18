@@ -2,7 +2,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 # Windows ProjFS 按需读取
 
-Python 通过标准库 `ctypes` 调用 Windows API。Node.js 需要随包声明的可选依赖 `koffi`，安装时请保留对应平台的二进制依赖。
+Python 通过标准库 `ctypes` 调用 Windows API。Node.js 在 Windows 宿主执行 `pnpm add koffi@^3.5.0` 安装原生绑定。即使选择同步挂载，AppContainer 也需要它。
 
 `ProjFSBackend` 适合想用 Windows 版 Python、Node.js 或 Git Bash 处理远端只读文件的应用。把 [HttpVolume](../volumes/http) 挂到 `/assets`，脚本就可以打开 `assets/report.csv`。Windows 把文件请求交给执行模块，宿主 SDK 用自己的凭据访问 HTTP 源站。全程无需安装 WinFsp、启动本地 HTTP 服务或给脚本开放网络。
 
@@ -102,7 +102,7 @@ try {
 
 ## 把文件读取接到 HTTP
 
-用以下配置替换示例的 `mounts`，从 SDK 导入 `HttpVolume`，将占位 URL 换成已审核的下载地址。脚本读取文件的代码无需更改。使用 Git Bash 时可以执行 `cat assets/rates/today.txt`。
+Python 先运行 `uv add 'best-sandbox[http]'`。用以下配置替换示例的 `mounts`，从 SDK 导入 `HttpVolume`，将占位 URL 换成已审核的下载地址。脚本读取文件的代码无需更改。使用 Git Bash 时可以执行 `cat assets/rates/today.txt`。
 
 <Tabs>
 

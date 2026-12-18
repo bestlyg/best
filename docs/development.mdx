@@ -8,6 +8,8 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 > 先读 AGENTS.md，核对分支、最近提交和未提交的改动。沿任务涉及的调用路径定位源码和测试，列出需要同步的 SDK、执行模块与文档，再按本次任务要求继续。
 
+调整包依赖时先看[依赖选型与安装](./dependencies)，在仓库根目录运行 `pnpm run deps:check`。检查覆盖 SDK、工具链和独立示例。
+
 ## 跑通一次调用
 
 按[从仓库构建](./testing#从仓库构建)准备 uv 和 pnpm，在仓库根目录安装依赖并构建。下面两段命令分别从根目录开始。

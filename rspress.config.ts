@@ -122,6 +122,7 @@ const sidebar: SidebarGroup[] = [
   chapter("架构与开发", [
     ["架构与执行流程", "/architecture"],
     ["参与开发", "/development"],
+    ["依赖选型与安装", "/dependencies"],
     ["后端执行协议", "/concepts/protocol"],
     ["自定义后端", "/backend/custom"],
     ["测试与实机验证", "/testing"],
@@ -222,7 +223,7 @@ export default defineConfig({
         text: "指南",
         link: "/guide",
         activeMatch:
-          "^/(guide|advanced|architecture|development|configuration|extensions|volumes/|plugins/|testing|release)",
+          "^/(guide|advanced|architecture|development|dependencies|configuration|extensions|volumes/|plugins/|testing|release)",
       },
       { text: "核心概念", link: "/concepts", activeMatch: "^/concepts" },
       {

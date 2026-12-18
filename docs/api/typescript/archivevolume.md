@@ -9,6 +9,8 @@ pageClass: api-reference api-detail
 
 [ZIP 归档卷](../../volumes/archive)直接查看内存中的 ZIP，保留空目录。首次访问建立目录索引，读取时才解压并校验选中的文件。只读，解压后累计最多 32 MiB。
 
+读取 ZIP 前运行 `pnpm add yauzl@^3.4.0`。首次访问归档时加载。
+
 <!-- api:ArchiveVolume -->
 
 类 · `import { ArchiveVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/archives.mts#L25)

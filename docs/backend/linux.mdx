@@ -56,7 +56,7 @@ volume_mode = "sync"
 
 </Tabs>
 
-在宿主测试 `command -v bwrap`、`command -v bash`，再按所选语言检查 `node --version` 或 `python3 --version` 后，运行[实机探针](../testing#在指定后端运行)。若使用容器或云端模板，检查的是实际运行执行模块的 Linux 环境。使用实时 FUSE 时，Python 通过标准库 ctypes 加载系统库，Node.js 还需安装可选依赖 `koffi`。
+在宿主测试 `command -v bwrap`、`command -v bash`，再按所选语言检查 `node --version` 或 `python3 --version` 后，运行[实机探针](../testing#在指定后端运行)。若使用容器或云端模板，检查的是实际运行执行模块的 Linux 环境。使用实时 FUSE 时，Python 通过标准库 ctypes 加载系统库，Node.js 在执行环境中运行 `pnpm add koffi@^3.5.0` 安装绑定。
 
 ## 如何判断失败层级
 
