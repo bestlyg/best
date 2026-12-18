@@ -14,6 +14,8 @@ Python SDK 使用标准库 `ctypes`。TypeScript SDK 使用 FUSE 时，在运行
 
 如果脚本读完第一份文件，才知道下一份叫什么，宿主该提前准备哪些数据？[让 AI 读远端文件，为什么选 FUSE](../blog/fuse-and-open) 用一个 Python 调用 `head` 的例子解释这项选择。
 
+Linux 先尝试 `libfuse.so.2`，再尝试 `libfuse3.so.4`、`libfuse3.so.3`。用 `ldconfig -p | grep libfuse` 查看实际库名。检查命令和挂载测试都应在执行模块所在的系统中运行。仅安装卸载工具无法代替共享库。
+
 ## 哪些挂载实际使用 FUSE
 
 | 挂载或环境 | 行为 |

@@ -563,9 +563,12 @@ export function fuseService(
     try {
       return ffi.load("libfuse.so.2");
     } catch {
-      const library = ffi.load("libfuse3.so.3");
       v3 = true;
-      return library;
+      try {
+        return ffi.load("libfuse3.so.4");
+      } catch {
+        return ffi.load("libfuse3.so.3");
+      }
     }
   })();
   const prefix = "/" + basename(path),

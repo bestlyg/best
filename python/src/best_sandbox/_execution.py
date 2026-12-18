@@ -1149,7 +1149,7 @@ def execute(cfg, container):
 
 
 def fuse_service(path, mode, limits):
-    """The FUSE 2 ABI through create, in a dedicated single-threaded process."""
+    """The FUSE 2 and 3 ABIs through create, in a dedicated single-threaded process."""
     import ctypes as c
     from collections import OrderedDict
 
@@ -1166,7 +1166,10 @@ def fuse_service(path, mode, limits):
         except OSError:
             if mac:
                 raise
-            lib = c.CDLL("libfuse3.so.3")
+            try:
+                lib = c.CDLL("libfuse3.so.4")
+            except OSError:
+                lib = c.CDLL("libfuse3.so.3")
             v3 = True
     ptr, string, number, off = c.c_void_p, c.c_char_p, c.c_int, c.c_int64
     slots = (ptr * (31 if v3 else 33))()

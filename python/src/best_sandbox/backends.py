@@ -535,7 +535,7 @@ def diagnose_backend(backend: SandboxBackend) -> dict[str, list[str]]:
         if backend.volume_mode == "fuse":
             check("/dev/fuse", os.access("/dev/fuse", os.R_OK | os.W_OK))
             command("fusermount", "fusermount", "fusermount3")
-            manual("libfuse.so.2 or libfuse3.so.3 and mount permissions")
+            manual("libfuse.so.2, libfuse3.so.4 or libfuse3.so.3 and mount permissions")
     elif isinstance(backend, (WSLBackend, ProjFSBackend, WinFspBackend)):
         root = os.environ.get("SystemRoot")
         check("Windows", sys.platform == "win32")

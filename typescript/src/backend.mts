@@ -97,7 +97,9 @@ export function diagnoseBackend(backend: SandboxBackend): {
       );
       command("fusermount", "fusermount", "fusermount3");
       dependency("koffi");
-      manual.push("libfuse.so.2 or libfuse3.so.3 and mount permissions");
+      manual.push(
+        "libfuse.so.2, libfuse3.so.4 or libfuse3.so.3 and mount permissions",
+      );
     }
   } else if (
     backend instanceof WSLBackend ||
