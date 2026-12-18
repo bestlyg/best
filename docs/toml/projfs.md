@@ -33,6 +33,6 @@ python = 'C:\Program Files\Python312\python.exe'
 
 ## 使用条件
 
-适合通过只读服务卷访问远端资源。执行前确认系统已启用投影文件系统组件，并将示例路径替换为实际 Python 安装位置。原生 Windows 后端不提供宿主命令回调。
+适合通过只读服务卷访问远端资源。投影模式需要启用 Client-ProjFS 并使用本地 NTFS。将示例路径替换为实际 Python 安装位置。两种模式都需要 AppContainer 和 Job Object，TypeScript SDK 还需要 Windows 版 `koffi`。脚本不能调用宿主 Command。
 
 [后端准备与运行示例](../backend/projfs) · [选择其他后端](./backend)

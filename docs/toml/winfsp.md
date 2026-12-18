@@ -15,7 +15,7 @@ pageClass: api-reference toml-detail
 
 | 字段与类型 | 用途与约束 |
 | --- | --- |
-| <a class="api-member" id="backend-winfsp-volume-mode" data-path="backend.winfsp.volume_mode" href="#backend-winfsp-volume-mode"><code>backend.winfsp.volume_mode</code></a><br><code class="api-type">字符串</code><br><small>可选 · 默认 `"fuse"`</small> | 取值 `"sync"`、`"fuse"`。通过 WinFsp 2.x 实时访问服务卷，允许在卷权限内写入。选 `sync` 时不需要安装驱动。 |
+| <a class="api-member" id="backend-winfsp-volume-mode" data-path="backend.winfsp.volume_mode" href="#backend-winfsp-volume-mode"><code>backend.winfsp.volume_mode</code></a><br><code class="api-type">字符串</code><br><small>可选 · 默认 `"fuse"`</small> | 取值 `"sync"`、`"fuse"`。使用 WinFsp 2.x 实时读写授权卷。宿主需能创建目录符号链接，每个并发实时卷占用一个空闲盘符。选 `sync` 无需驱动或盘符。 |
 | <a class="api-member" id="backend-winfsp-python" data-path="backend.winfsp.python" href="#backend-winfsp-python"><code>backend.winfsp.python</code></a><br><code class="api-type">字符串</code><br><small>可选 · 默认 在宿主 PATH 查找 `python.exe`</small> | 非空。Windows Python 可执行文件。使用 AppContainer 可读取的系统级安装，建议用 TOML 单引号保留路径中的反斜杠。 |
 
 <!-- /fields -->
@@ -33,6 +33,6 @@ python = 'C:\Program Files\Python312\python.exe'
 
 ## 使用条件
 
-实时写入可能在脚本退出前生效。请按实际安装位置修改 Python 路径，检查 WinFsp 驱动和 NTFS 临时目录。两个原生 Windows 后端均为实验性支持。
+实时写入可能在脚本失败后保留。检查本地 NTFS 临时目录，按实际安装位置修改 Python 路径。两种模式都需要 AppContainer 和 Job Object，TypeScript SDK 还需要 Windows 版 `koffi`。脚本不能调用宿主 Command。
 
 [后端准备与运行示例](../backend/winfsp) · [选择其他后端](./backend)

@@ -1060,7 +1060,7 @@ const projVolumeMode = [
 ];
 const macVolumeMode = [
   'Literal["webdav", "sync", "fuse"]',
-  "macOS 默认用 webdav 按需读取只读服务卷，可写卷、工作区与目录卷使用 sync。显式 fuse 需要 macFUSE，其他平台不接受 webdav。",
+  "macOS 默认用 webdav 按需读取只读服务卷，可写卷、工作区与目录卷使用 sync。显式 fuse 需要 macFUSE 5，遇到可写服务卷会拒绝执行。其他平台不接受 webdav。",
 ];
 const python = [
   "str",
@@ -1540,7 +1540,7 @@ Object.assign(common, {
         opts: "Windows 解释器和服务卷模式。默认 fuse，sync 不加载 WinFsp。",
         ...group("opts", { python: winPython, volumeMode }),
       },
-      "使用 AppContainer 和 Job Object 启动 Windows 进程。实时服务卷使用 WinFsp，宿主命令不可用。",
+      "使用 AppContainer 和 Job Object 启动 Windows 进程。默认使用 WinFsp 2.x，每个实时卷需要一个空闲盘符和目录符号链接权限。sync 不加载驱动。两种模式均不支持宿主命令。",
     ),
   },
   DockerSandboxBackend: {

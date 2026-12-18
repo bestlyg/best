@@ -64,13 +64,13 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 1099511627776,
-          "description": "Linux 使用每进程虚拟地址空间上限，Docker 和 Windows 限制容器或作业内存。macOS 不支持。"
+          "description": "Linux 和 WSL2 限制每个进程的虚拟地址空间。Docker 限制容器内存，原生 Windows 限制作业提交内存。macOS 不支持。"
         },
         "processes": {
           "type": "integer",
           "minimum": 1,
           "maximum": 65535,
-          "description": "Linux 使用真实用户的进程和线程数量上限。Docker 和 Windows 分别按容器和作业计数。macOS 不支持。"
+          "description": "Linux 和 WSL2 按真实用户限制进程和线程数量。Docker 和原生 Windows 分别按容器和作业计数。macOS 不支持。"
         },
         "file_bytes": {
           "type": "integer",

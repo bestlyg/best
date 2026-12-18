@@ -16,6 +16,16 @@ uv run --locked python main.py
 macos ok
 ```
 
-Linux 上预期为 `linux ok`。Windows 默认使用 WSL2，预期为 `wsl ok`。启用 Windows 投影文件系统后，传入 `../../contracts/projfs.toml` 检查原生只读挂载，预期为 `projfs ok`。安装 WinFsp 后可用 `../../contracts/winfsp.toml`，预期为 `winfsp ok`。详见[Windows 实机验证](../../docs/testing.mdx#windows-validation)。可运行 `uv run --locked python main.py /path/to/backend.toml` 切换后端。仅在已配置空闲保留的云端模板上追加 `--reuse` 检查实例复用。访问远端可能产生费用。
+Linux 上预期为 `linux ok`。Windows 默认使用 WSL2，预期为 `wsl ok`。要检查按需读取，请从本目录运行下表中的命令。
+
+| 命令 | 运行条件 | 预期输出 |
+|---|---|---|
+| `uv run --locked python main.py ../../contracts/wsl.toml` | 默认 WSL2 发行版已配置 Bubblewrap 和 Linux FUSE | `wsl ok` |
+| `uv run --locked python main.py ../../contracts/projfs.toml` | 启用 Client-ProjFS，临时目录位于本地 NTFS | `projfs ok` |
+| `uv run --locked python main.py ../../contracts/winfsp.toml` | WinFsp 2.x、本地 NTFS、目录符号链接权限和一个空闲盘符 | `winfsp ok` |
+
+两个原生后端都需要 AppContainer 能读取 Git for Windows 的 Bash 和 Python 解释器。探针将结果写入工作区。要验证实时卷写入和脚本失败后的行为，参见[Windows 实机验证](../../docs/testing.mdx#windows-validation)。
+
+可运行 `uv run --locked python main.py /path/to/backend.toml` 切换后端。仅在已配置空闲保留的云端模板上追加 `--reuse` 检查实例复用。访问远端可能产生费用。
 
 [使用说明](../../docs/testing.mdx) · [所有示例](../README.md)

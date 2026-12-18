@@ -25,7 +25,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 | [Windows ProjFS](../backend/projfs) | 不支持 | 只投影只读输入，可写卷自动走 `sync` |
 | [Docker](../backend/docker)、[AgentENV](../backend/agentenv)、[SyncBackend](../backend/sync) | 不支持 | 只提供 `sync`，执行结束后按提交策略回写 |
 | [Linux](../backend/linux)、[Windows WSL2](../backend/wsl)、[Cube](../backend/cube) | 支持，默认 `fuse` | 通过 Linux FUSE 实时写入。需要延后提交时显式选 `sync` |
-| [Windows WinFsp](../backend/winfsp) | 支持，默认 `fuse` | 在原生 Windows 上需要 WinFsp 驱动。也可以显式选 `sync` |
+| [Windows WinFsp](../backend/winfsp) | 支持，默认 `fuse` | 实时卷需要驱动、目录符号链接权限和每卷一个空闲盘符。可选 `sync` 延后回写 |
 | [E2B](../backend/e2b)、[MicroVM](../backend/microvm) | 可选 `fuse` | 默认 `sync`。来宾具备 [FUSE 运行条件](./fuse#启用前的检查)后，可显式开启实时写入 |
 | [ManagedBackend](../backend/pool#manager) | 取决于底层后端 | 客户端与管理器的模式必须一致。使用可写 FUSE 前要确认实际执行平台支持 |
 | [自定义后端](../backend/custom) | 由实现决定 | 默认 `sync`。实时访问需要后端实现文件回调，并落实声明的权限 |

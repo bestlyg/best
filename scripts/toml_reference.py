@@ -96,7 +96,7 @@ NOTES = {
     ),
     "backend.macos.volume_mode": (
         '`"webdav"`',
-        "WebDAV 用系统客户端按需读取只读服务卷。可写卷使用同步回写。显式选择 `fuse` 需要 macFUSE，实时服务卷只支持读取。",
+        "WebDAV 用系统客户端按需读取只读服务卷。可写卷使用同步回写。显式选择 `fuse` 需要 macFUSE 5，实时服务卷只支持读取。TypeScript SDK 在此模式需要 `koffi`。",
     ),
     "backend.macos.runtime_paths": (
         "空数组",
@@ -108,7 +108,7 @@ NOTES = {
     ),
     "backend.linux.volume_mode": (
         '`"fuse"`',
-        "通过 FUSE 按需访问服务卷，要求可访问 `/dev/fuse` 且安装 libfuse 2。选 `sync` 时在执行前准备文件视图。",
+        "通过 FUSE 按需访问服务卷，要求可访问 `/dev/fuse` 且安装 libfuse 2 和卸载工具。TypeScript SDK 的实时挂载还需要 `koffi`。选 `sync` 时在执行前准备文件视图。",
     ),
     "backend.wsl.distribution": (
         "系统默认发行版",
@@ -116,7 +116,7 @@ NOTES = {
     ),
     "backend.wsl.volume_mode": (
         '`"fuse"`',
-        "在 WSL2 发行版内挂载服务卷。使用 `fuse` 需要来宾中的 FUSE 设备和库。选 `sync` 可仅使用文件快照。",
+        "在 WSL2 发行版内挂载服务卷。使用 `fuse` 需要发行版内的 FUSE 设备、libfuse 2 和卸载工具。TypeScript SDK 还需要 Linux 版 `koffi`。选 `sync` 可跳过这些挂载依赖。",
     ),
     "backend.projfs.volume_mode": (
         '`"projfs"`',
@@ -124,7 +124,7 @@ NOTES = {
     ),
     "backend.winfsp.volume_mode": (
         '`"fuse"`',
-        "通过 WinFsp 2.x 实时访问服务卷，允许在卷权限内写入。选 `sync` 时不需要安装驱动。",
+        "使用 WinFsp 2.x 实时读写授权卷。宿主需能创建目录符号链接，每个并发实时卷占用一个空闲盘符。选 `sync` 无需驱动或盘符。",
     ),
     "backend.docker.image": (
         None,
@@ -148,11 +148,11 @@ NOTES = {
     ),
     "backend.microvm.volume_mode": (
         '`"sync"`',
-        "在 SSH 通道上传输文件快照。选择 `fuse` 会通过同一通道处理实时卷回调，需要在虚拟机内配置 FUSE。",
+        "在 SSH 通道上传输文件快照。选择 `fuse` 会通过同一通道处理实时卷回调，需要在虚拟机内配置 FUSE。TypeScript SDK 的实时挂载还需要来宾能加载 Linux 版 `koffi`。",
     ),
     "backend.agentenv.template": (
         None,
-        "交给 `aenv start` 的模板标识。以英文字母或数字开头，后续还允许 `_./:@-`。模板需包含 Bash、Bubblewrap 和脚本解释器。SDK 可自动上传 执行模块。",
+        "交给 `aenv start` 的模板标识。以英文字母或数字开头，后续还允许 `_./:@-`。模板需包含 Bash、Bubblewrap、对应 SDK 的解释器和所用脚本的解释器。SDK 可自动上传执行模块。",
     ),
     "backend.agentenv.cli": (
         '`"aenv"`',
@@ -178,7 +178,7 @@ for backend, mode in (("cube", "fuse"), ("e2b", "sync")):
     for name, note in {
         "template": (
             None,
-            "创建实例时使用的模板标识。模板需提供 Bash、Bubblewrap 以及启用的解释器。SDK 可自动上传 Linux 执行模块。",
+            "创建实例时使用的模板标识。模板需提供 Bash、Bubblewrap、对应 SDK 的解释器和所用脚本的解释器。SDK 可自动上传 Linux 执行模块。",
         ),
         "api_key_file": (
             None,
@@ -194,7 +194,7 @@ for backend, mode in (("cube", "fuse"), ("e2b", "sync")):
         ),
         "volume_mode": (
             f'`"{mode}"`',
-            "选择 `sync` 在来宾中暂存文件，或选择 `fuse` 通过回调按需访问服务卷。后者需要模板提供 FUSE 环境。",
+            "选择 `sync` 在来宾中暂存文件，或选择 `fuse` 通过回调按需访问服务卷。后者需要模板提供 FUSE 环境。TypeScript SDK 的实时挂载还需要来宾能加载 Linux 版 `koffi`。",
         ),
     }.items():
         NOTES[f"backend.{backend}.{name}"] = note

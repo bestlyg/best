@@ -2,7 +2,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 # FUSE 按需访问
 
-本地 Python 使用 `ctypes`，本地 Node.js 先执行 `pnpm add koffi@^3.5.0`。远程 Linux 还需要在执行账户中安装 Linux 版 `koffi`，例如从该账户主目录运行 `pnpm add koffi@^3.5.0`。仅在 TypeScript SDK 使用实时 FUSE 时需要它。
+Python SDK 使用标准库 `ctypes`。TypeScript SDK 使用 FUSE 时，在运行执行模块的环境中执行 `pnpm add koffi@^3.5.0`。WSL2 和远程 Linux 需要让来宾中的 Node.js 能加载 Linux 版 `koffi`。原生 Windows 的 AppContainer 也依赖该绑定，即使使用 `sync` 也要安装 Windows 版。
 
 当输入目录很大而脚本只读取少量文件时，可以让运行时通过 FUSE 把文件操作转发给宿主。一次脚本调用可能触发多次目录查询、元数据读取和数据读取。
 
@@ -19,16 +19,16 @@ import { Tabs, Tab } from "@rspress/core/theme"
 | 挂载或环境 | 行为 |
 |---|---|
 | `/workspace` | 默认[同步](./sync)，可选[增量传输](../concepts/workspace#传输与提交) |
-| 其他 `DirectoryVolume` | 使用[同步视图](./sync) |
+| 其他 `DirectoryVolume` | 默认使用[同步视图](./sync)，本机 Linux 和 Docker 可显式选择 [bind](./bind) |
 | 允许读取的其他服务卷 | 后端选择 `fuse` 后，通过宿主回调访问 |
 | macOS 上开放写操作的实时服务卷 | 不支持，请选择 `sync` 或默认的 [WebDAV](./webdav) 模式以同步回写 |
 | [WSL2](../backend/wsl) | 在发行版中通过 Linux FUSE 挂载服务卷 |
-| [WinFsp](../backend/winfsp) | 在原生 Windows 进程的执行目录中创建临时挂载点 |
+| [WinFsp](../backend/winfsp) | 每个实时卷占用一个临时盘符，脚本通过执行目录中的符号链接访问 |
 | Docker、AgentENV | 使用同步模式 |
 
 ## 启用前的检查
 
-在实际运行脚本的机器上准备挂载条件。[Linux](../backend/linux) 检查 `/dev/fuse`、libfuse 2 和卸载命令。[macOS](../backend/macos) 需要可用的 macFUSE 5。在 Windows 上，WSL2 需要在发行版内满足 Linux 条件，原生 FUSE 挂载需要安装 WinFsp 2.x 和使用本地 NTFS 临时目录。只读按需访问还可使用 [ProjFS](../backend/projfs)。
+在实际运行脚本的机器上准备挂载条件。[Linux](../backend/linux) 检查 `/dev/fuse`、libfuse 2 和卸载命令。[macOS](../backend/macos) 需要可用的 macFUSE 5。在 Windows 上，WSL2 需要在发行版内满足 Linux 条件，原生挂载需要 WinFsp 2.x、本地 NTFS 临时目录、创建目录符号链接的权限和足够的空闲盘符。只读按需访问还可使用 [ProjFS](../backend/projfs)。
 
 <Tabs>
 

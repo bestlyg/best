@@ -7,7 +7,7 @@ pageClass: api-reference api-detail
 
 [Python API](../python) · [执行后端](../python#执行后端) · [TypeScript 的 `WinFspBackend`](../typescript/winfspbackend)
 
-通过 [Windows AppContainer](../../backend/winfsp) 隔离原生程序。实时服务卷需要安装 WinFsp 2.x。宿主命令不可用。
+通过 [Windows AppContainer](../../backend/winfsp) 隔离原生程序。实时挂载需要 WinFsp 2.x、本地 NTFS、目录符号链接权限和每卷一个空闲盘符。`sync` 无需驱动。宿主命令不可用。
 
 <!-- api:WinFspBackend -->
 
@@ -30,7 +30,7 @@ pageClass: api-reference api-detail
 
 | [`WinFspBackend`](#winfspbackend) · `__init__` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="winfspbackend-init" data-path="__init__" href="#winfspbackend-init"><code>&#95;&#95;init&#95;&#95;()</code></a><br><code class="api-type"><a href="./winfspbackend">WinFspBackend</a></code><br><small>构造</small> | 使用 AppContainer 和 Job Object 启动 Windows 进程。实时服务卷使用 WinFsp，宿主命令不可用。 |
+| <a class="api-member" id="winfspbackend-init" data-path="__init__" href="#winfspbackend-init"><code>&#95;&#95;init&#95;&#95;()</code></a><br><code class="api-type"><a href="./winfspbackend">WinFspBackend</a></code><br><small>构造</small> | 使用 AppContainer 和 Job Object 启动 Windows 进程。默认使用 WinFsp 2.x，每个实时卷需要一个空闲盘符和目录符号链接权限。sync 不加载驱动。两种模式均不支持宿主命令。 |
 | <a class="api-member" id="winfspbackend-init-volume-mode" data-path="__init__.volume_mode" href="#winfspbackend-init-volume-mode"><code>volume_mode</code></a><br><code class="api-type">Literal&#91;"sync", "fuse"&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `'fuse'` · 调用约定</small> | sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，私有工作区仍会暂存。 |
 | <a class="api-member" id="winfspbackend-init-python" data-path="__init__.python" href="#winfspbackend-init-python"><code>python</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 系统级 Python 可执行文件路径。省略时在宿主 PATH 上查找 python.exe，AppContainer 必须能读取该安装目录。 |
 

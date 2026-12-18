@@ -7,7 +7,9 @@ Python 通过标准库 `ctypes` 调用 Windows API。Node.js 在 Windows 宿主�
 `WinFspBackend` 让 Windows 应用在本机使用 Windows 版解释器。每次调用启动独立的执行模块。执行模块创建临时文件视图，用 AppContainer 限制脚本进程的权限，用 Job Object 管理进程树，并通过 [WinFsp](https://winfsp.dev/) 按需访问宿主提供的服务卷。无需 WSL、Docker 或 Linux 执行模块。
 
 ::: warning 验证范围
-该后端为实验性支持。两端分别通过 ctypes 和 koffi 调用 Windows x64 接口。实际驱动、应用容器权限及解释器兼容性需要在目标机器上做[实机验证](../testing#windows-validation)。在验证前请勿用于运行不可信代码。
+WinFsp 仍为实验性支持。两个 SDK 已在 Windows 11 x64 虚拟机和 WinFsp 2.2.26323 上验证只读输入、实时读写、空目录枚举、并发会话和盘符回收。
+
+本次由管理员账户启动 SDK，脚本在 AppContainer 内执行。请用目标账户[复测符号链接权限、挂载和清理](../testing#windows-validation)。在验证前请勿用于运行不可信代码。
 :::
 
 ## 优势与限制
@@ -95,7 +97,7 @@ volume_mode = "fuse"
 
 ## 进程边界
 
-每次调用创建独立的应用容器配置，不申请网络能力。宿主只通过显式环境变量和指定的标准输入输出句柄传入数据。Job Object 限制进程总数为 96，作业内存为 1 GiB。创建隔离环境失败会终止该次调用。Windows 自带的系统资源和授予所有应用容器访问权的目录仍可能可见。
+每次调用创建独立的应用容器配置，不申请网络能力。宿主只通过显式环境变量和指定的标准输入输出句柄传入数据。Job Object 默认最多允许 96 个活动进程，作业提交内存上限默认为 1 GiB。可通过[资源限制](../concepts/isolation#资源限制)调整。创建隔离环境失败会终止该次调用。Windows 自带的系统资源和授予所有应用容器访问权的目录仍可能可见。
 
 原生后端拒绝注册脚本侧的 `Command`。应用仍可使用宿主侧 `Service`。需要命令回调、Linux Bash 或 POSIX 路径语义时，使用 [WSL2 后端](./wsl)。
 

@@ -7,7 +7,7 @@ pageClass: api-reference api-detail
 
 [TypeScript API](../typescript) · [执行后端](../typescript#执行后端) · [Python 的 `WSLBackend`](../python/wslbackend)
 
-在 Windows 宿主上通过 [WSL2](../../backend/wsl) 执行脚本。执行模块随宿主 SDK 提供。发行版需要能读取宿主安装目录，并提供 Bash、Bubblewrap、Node.js 22.19+ 和 util-linux。支持宿主命令，默认使用 FUSE。
+在 Windows 宿主上通过 [WSL2](../../backend/wsl) 执行脚本。执行模块随宿主 SDK 提供。发行版需要能读取宿主安装目录，并提供 Bash、Bubblewrap、Node.js 22.19+ 和 util-linux。支持宿主命令。默认使用 FUSE，发行版内需要 `/dev/fuse`、libfuse 2 和卸载工具。执行模块还需能加载 Linux 版 `koffi`。选择 `sync` 可跳过这些挂载依赖。
 
 <!-- api:WSLBackend -->
 

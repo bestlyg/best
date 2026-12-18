@@ -7,7 +7,7 @@ pageClass: api-reference api-detail
 
 [TypeScript API](../typescript) · [执行后端](../typescript#执行后端) · [Python 的 `ProjFSBackend`](../python/projfsbackend)
 
-在 [Windows AppContainer](../../backend/projfs) 内运行原生解释器。默认用系统 ProjFS 按需读取只读服务卷。可写卷和工作区使用同步视图。选择 `sync` 可在未启用 ProjFS 时运行。宿主命令不可用。
+在 [Windows AppContainer](../../backend/projfs) 内运行原生解释器。默认用系统 ProjFS 按需读取只读服务卷。可写卷和工作区使用同步视图。选择 `sync` 可在未启用 ProjFS 时运行。两种模式都需要 Windows 版 `koffi`。宿主命令不可用。
 
 <!-- api:ProjFSBackend -->
 

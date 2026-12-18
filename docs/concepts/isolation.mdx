@@ -64,12 +64,14 @@ const box = Sandbox.create({ limits })
 
 </Tabs>
 
+限制按执行脚本的环境生效。[WSL2](../backend/wsl) 使用 Linux 的限制。[ProjFS](../backend/projfs) 和 [WinFsp](../backend/winfsp) 使用原生 Windows 的 Job Object，即使选择 `sync` 也一样。原生 Windows 默认限制为 96 个活动进程和 1 GiB 作业提交内存，可通过 `processes` 和 `memory_bytes` 调整。
+
 | 范围 | 约束与平台差异 |
 |---|---|
 | `timeout` 和 `output_bytes` | 两端取每次请求与宿主上限的较小值。前者以秒为单位，后者合计 stdout 和 stderr 的 UTF-8 字节数 |
-| `cpu_seconds` | Unix 和 Docker 使用 RLIMIT_CPU。Windows 使用 Job Object 的单进程用户态 CPU 时间。创建多个进程时各自计时 |
-| `memory_bytes` | Linux 限制单进程虚拟地址空间。Node.js 等运行时可能为堆预留较大空间。Docker 限制容器内存，Windows 限制作业提交内存。macOS 不支持 |
-| `processes` | Linux 的 RLIMIT_NPROC 按真实用户共享，可能受该用户其他进程影响，特权用户可能豁免。Docker 使用 PID 限制，Windows 使用作业活动进程上限。macOS 不支持 |
+| `cpu_seconds` | Unix 和 Docker 使用 RLIMIT_CPU。原生 Windows 使用 Job Object 的单进程用户态 CPU 时间。创建多个进程时各自计时 |
+| `memory_bytes` | Linux 限制单进程虚拟地址空间。Node.js 等运行时可能为堆预留较大空间。Docker 限制容器内存，原生 Windows 限制作业提交内存。macOS 不支持 |
+| `processes` | Linux 的 RLIMIT_NPROC 按真实用户共享，可能受该用户其他进程影响，特权用户可能豁免。Docker 使用 PID 限制，原生 Windows 使用作业活动进程上限。macOS 不支持 |
 | `file_bytes` | Unix 和 Docker 对脚本写入的单个普通文件设置 RLIMIT_FSIZE。macOS 上 TypeScript 通过 Bash 设置上限，向下取整到 1024 字节的倍数，小于 1024 字节时拒绝执行。Windows 原生后端不支持 |
 | `scratch_bytes` | 控制 Docker 或支持 `--size` 的 Bubblewrap 的[临时文件系统](./workspace#paths) `/tmp` 容量。其他平台拒绝此项 |
 | `files` 与 `workspace_bytes` | 在准备和收集 /workspace 时检查条目数与正文总量，超限不提交。这两项不限制脚本运行期间的瞬时磁盘占用 |

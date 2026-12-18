@@ -7,7 +7,7 @@ pageClass: api-reference api-detail
 
 [Python API](../python) · [执行后端](../python#执行后端) · [TypeScript 的 `LinuxSandboxBackend`](../typescript/linuxsandboxbackend)
 
-使用 [Bubblewrap](../../backend/linux)。服务卷默认 `fuse`，没有挂载能力时可显式选择 `sync`。工作区和物理目录始终同步。
+使用 [Bubblewrap](../../backend/linux)。服务卷默认 `fuse`，没有挂载能力时可显式选择 `sync`。工作区可选[增量传输](../../concepts/workspace#传输与提交)，本地目录默认同步，也可显式选择 [bind](../../volumes/bind)。
 
 <!-- api:LinuxSandboxBackend -->
 

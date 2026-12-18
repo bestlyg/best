@@ -89,7 +89,9 @@ console.log(missing, manual)
 | --- | --- | --- |
 | Linux | 系统、Bash、Bubblewrap。FUSE 模式另查设备权限、卸载工具与 Node 的 koffi | 用户命名空间、libfuse 2、实际挂载权限 |
 | macOS | 系统、Bash、Seatbelt 命令。根据卷模式查 WebDAV 工具或 macFUSE 库及 Node 的 koffi | 回环挂载、系统扩展批准 |
-| WSL2、ProjFS、WinFsp | Windows、WSL 启动器或启用 ProjFS 卷时的系统库，Node 原生后端另查 koffi | 发行版、AppContainer、投影功能或 WinFsp 驱动按所选后端验证 |
+| WSL2 | Windows 和 `wsl.exe` | 发行版内的解释器、Bubblewrap 和挂载条件。Node FUSE 需要 Linux 版 koffi |
+| ProjFS | Windows、Node 的 koffi，投影模式另查 `ProjectedFSLib.dll` | AppContainer、解释器权限，投影还需启用 Client-ProjFS 并使用本地 NTFS |
+| WinFsp | Windows、Node 的 koffi | AppContainer、解释器权限，实时挂载另查驱动、NTFS、符号链接权限和空闲盘符 |
 | Docker、MicroVM、AgentENV | Docker、指定 SSH 客户端或 AgentENV CLI | 守护进程、镜像、连接、模板和来宾依赖 |
 | E2B、Cube | 使用默认提供方时检查 E2B 包能否解析 | 凭据、服务可用性和来宾依赖 |
 | Managed、Sync、自定义后端 | 不按名称猜测环境 | 宿主确认管理器策略、作业服务或自定义依赖 |
@@ -133,7 +135,7 @@ console.log(missing, manual)
 | macOS、Linux | SDK 把请求写入本机执行模块，通过进程隔离提供文件视图 |
 | WSL2 | Windows SDK 通过 `wsl.exe` 调用发行版内的 Linux 执行模块，文件操作经标准输入输出回传 |
 | ProjFS | Windows 执行模块在临时 NTFS 目录按需提供只读文件，退出后停止投影 |
-| WinFsp | Windows 执行模块用 AppContainer 执行程序，按需将实时卷挂到临时目录 |
+| WinFsp | Windows 执行模块为每个实时卷分配临时盘符，在私有目录创建符号链接供 AppContainer 内的程序访问 |
 | Docker | 默认逐次创建容器。可显式选择[会话复用](./backend/docker#session)，仅在同一执行句柄内生效 |
 | MicroVM | 通过 SSH 把请求传给来宾执行模块 |
 | E2B、Cube | 通过云端执行通道把请求传给来宾执行模块 |

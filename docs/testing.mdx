@@ -193,6 +193,22 @@ node --test typescript/test/webdav.test.mjs
 
 ## Windows 实机验证 {#windows-validation}
 
+### Windows 11 实测结果
+
+在 Windows 11 x64 虚拟机上，提交 [`b3de7b7`](https://github.com/bestlyg/best-sandbox/commit/b3de7b76ad2815deb50d3dd0cde8bf34d3bf855a) 的 8 项挂载专项用例全部通过，无跳过。环境为 Python 3.12.9、Node.js 24.22.1 和 koffi 3.5.0。两端都检查了只读输入、空目录、输出卷写后回读、临时目录与工作区分离，以及脚本失败后工作区保留上一次成功结果。
+
+| 后端 | Python | TypeScript | 额外覆盖 |
+|---|---|---|---|
+| [WSL2](./backend/wsl) + FUSE | 1 项 | 1 项 | WSL 3.0.5、Ubuntu Base 24.04.3。Python 还通过 Bash 调用了宿主命令 |
+| [ProjFS](./backend/projfs) | 2 项 | 2 项 | 系统投影、可写卷同步回写、本地 HTTP 按需读取。未选文件没有正文请求 |
+| [WinFsp](./backend/winfsp) 2.2.26323 | 1 项 | 1 项 | AppContainer 通过临时盘符访问实时卷，结束后清理执行目录 |
+
+这次运行 SDK 使用 Windows 管理员账户。两个原生后端的脚本在 AppContainer 中执行，WSL2 执行模块使用导入发行版的默认 `root` 账户。普通账户、不同驱动版本以及在 Windows 宿主上运行 [DockerSandboxBackend](./backend/docker) 仍需单独验证。
+
+[SDK 工作流](https://github.com/bestlyg/best-sandbox/blob/main/.github/workflows/test.yml) 在 Windows 上检测到 Client-ProjFS 已启用时才打开真实投影测试。WSL2 和 WinFsp 实时挂载需要另行运行。CI 通过时请同时查看各用例的跳过原因。
+
+### 在目标机器复测
+
 在 Windows 主机上先按 [WSL2](./backend/wsl)、[ProjFS](./backend/projfs) 或 [WinFsp](./backend/winfsp) 准备环境。以下命令从仓库根目录启动，使用 PowerShell。按环境选择一个开关。不要用 Windows 宿主的 `BEST_TEST_FUSE` 代替这些专用开关。
 
 ```powershell
@@ -206,9 +222,11 @@ node --test typescript/test/windows.test.mjs typescript/test/webdav.test.mjs
 
 ProjFS 与 macOS WebDAV 共用本地 HTTP 源站测试。检查嵌套目录、中文文件名、只读保护、凭据、未访问文件的 GET 次数和按文件执行。WSL2 测试使用系统默认发行版。Python 检查实时卷读写、只读保护、同步回写、失败时保留原工作区，以及 WSL2 的命令回调或原生 AppContainer 的私有文件隔离。Node 从工作区启动 TypeScript 文件并校验读写和失败后保留的文件。确认目标后端的测试实际运行，不能将跳过记为通过。切换后端前可用 `Remove-Item Env:BEST_TEST_PROJFS` 清除前一个开关。
 
-WinFsp 实时用例需要至少两个空闲盘符。两端分别验证列出只读输入、列出空输出目录、拒绝改写输入、写后回读和正常结束后的临时目录清理。Windows 11 x64 与 WinFsp 2.2.26323 的离线虚拟机测试还覆盖了两个会话并发挂载、302 项目录遍历和盘符释放。并发测试可用两组同名卷和不同文件内容，执行前后对比 `[Environment]::GetLogicalDrives()`，在宿主核对各会话输出。
+WinFsp 实时用例需要至少两个空闲盘符。两端分别验证列出只读输入、列出空输出目录、拒绝改写输入、写后回读和正常结束后的临时目录清理。另做的并发测试未计入上表。两端各运行 3 轮，每轮两个会话同时挂载 4 个实时卷，覆盖 302 项目录遍历和盘符释放。并发测试可用两组同名卷和不同文件内容，执行前后对比 `[Environment]::GetLogicalDrives()`，在宿主核对各会话输出。
 
-探针还会跨两条命令检查工作区，原生模式需要额外安装 Git for Windows。把文件名换成 `winfsp.toml` 或 `wsl.toml` 可测试其他 Windows 后端。
+### 运行示例探针
+
+示例探针用 Bash 和第二个脚本检查工作区，原生模式需要额外安装 Git for Windows。探针只有一个只读输入卷，无法验证实时写入。把文件名换成 `winfsp.toml` 或 `wsl.toml` 可测试其他 Windows 后端。
 
 ```powershell
 uv run --locked --project examples/probe-py python examples/probe-py/main.py contracts/projfs.toml
@@ -301,13 +319,13 @@ uv run --locked --with 'websockets>=15' python -m pytest -q integration/test_rel
 
 ### 本版验证范围
 
-Python 和 TypeScript 现在分别提供执行模块。下表区分本次迁移的实测范围与还需要在目标环境完成的验证。
+下表区分[自动测试](https://github.com/bestlyg/best-sandbox/actions/runs/50252869499)、单独运行的实机用例和部署前还需验证的条件。
 
 | 环境 | 已核对内容和待验证项 |
 |---|---|
 | macOS | 两端 SDK、Seatbelt、WebDAV、macFUSE、增量工作区、命令回调、跨语言集成和安装包独立运行 |
-| Docker | macOS 宿主使用本地已有镜像验证绑定目录、容器复用、超时、取消与回收。其他宿主需复测 |
-| Linux | 需要在允许用户命名空间的宿主复测 Bubblewrap、FUSE、进程树清理和资源限制 |
+| Docker | macOS 使用本地已有镜像验证绑定目录、容器复用、超时、取消与回收。Ubuntu CI 启用 `BEST_TEST_DOCKER`，使用 Python 镜像。Windows 宿主需复测 |
+| Linux | Ubuntu CI 覆盖 Bubblewrap 同步执行和目录直挂。`BEST_TEST_FUSE` 专项用例需单独开启。部署时复测目标账户的挂载、进程清理和资源限制 |
 | Cube、E2B | 使用本地协议服务核对远端交互。真实实例的自动部署、执行、缓存与回收需重新验收 |
 | Windows | Windows 11 x64 虚拟机已覆盖两端的 AppContainer、ProjFS、WinFsp 和 WSL2。更换系统、驱动或解释器后在目标环境[实测](#windows-validation) |
 | MicroVM、SSH、AgentENV | 需要在目标环境复测依赖、文件传输与实例生命周期 |

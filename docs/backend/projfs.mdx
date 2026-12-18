@@ -6,8 +6,10 @@ Python 通过标准库 `ctypes` 调用 Windows API。Node.js 在 Windows 宿主�
 
 `ProjFSBackend` 适合想用 Windows 版 Python、Node.js 或 Git Bash 处理远端只读文件的应用。把 [HttpVolume](../volumes/http) 挂到 `/assets`，脚本就可以打开 `assets/report.csv`。Windows 把文件请求交给执行模块，宿主 SDK 用自己的凭据访问 HTTP 源站。全程无需安装 WinFsp、启动本地 HTTP 服务或给脚本开放网络。
 
-::: warning 实验性支持
-当前两端使用各自的 Windows 绑定。请在启用 Client-ProjFS 的 Windows 上[核对解释器权限、挂载和清理](../testing#windows-validation)。原生执行路径需单独验收。Windows 默认选择 [WSL2](./wsl)。
+::: warning 验证范围
+ProjFS 仍为实验性支持。两个 SDK 已在 Windows 11 x64 虚拟机上验证只读投影、可写卷同步回写、HTTP 按需读取和执行目录清理。未选中的 HTTP 文件没有收到 GET 请求。
+
+本次由管理员账户启动 SDK，脚本在 AppContainer 内执行。请用目标账户[复测解释器权限、投影和清理](../testing#windows-validation)。Windows 默认选择 [WSL2](./wsl)。
 :::
 
 ## 优势与限制
@@ -34,7 +36,7 @@ Enable-WindowsOptionalFeature -Online -FeatureName Client-ProjFS -NoRestart
 
 ## 先读取本地数据
 
-下例只需要对应语言的解释器。宿主逻辑路径以 `/` 开头，Windows 脚本的当前目录是本次执行的文件视图，因此使用相对路径。两段程序都应输出 `42`。
+完成上述准备后，下例使用内存卷，无需配置 HTTP 服务或安装 Git Bash。宿主逻辑路径以 `/` 开头，Windows 脚本的当前目录是本次执行的文件视图，因此使用相对路径。两段程序都应输出 `42`。
 
 <Tabs>
 

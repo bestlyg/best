@@ -42,7 +42,7 @@ const backend = new DockerSandboxBackend("node:24-bookworm-slim")
 
 </Tabs>
 
-推荐在 macOS 或 Linux 上运行。Windows 尚未实机验证。Docker 不提供宿主回调管道，注册 Command 时会提前报错。宿主 Service 仍可使用。
+推荐在 macOS 或 Linux 上运行。在 Windows 宿主上用 `DockerSandboxBackend` 启动 Linux 容器仍待验证。[Windows 挂载测试](../testing#windows-validation)覆盖的是虚拟机内的 WSL2、ProjFS 和 WinFsp。Docker 不提供宿主回调管道，注册 Command 时会提前报错。宿主 Service 仍可使用。
 
 ## 用配置切换到容器
 
