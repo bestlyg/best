@@ -23,6 +23,8 @@
 - TypeScript 使用 Node.js >= 22.19 和 ESM。空项目先用 pnpm init --bare，已有项目直接用 pnpm add best-sandbox。按名称从 "best-sandbox" 导入。
 - 按需安装 https://bestlyg.github.io/best-sandbox/dependencies 。Python 的 HttpVolume 使用 uv add 'best-sandbox[http]'。Python 的 TOML 和 ZIP 使用标准库。
 - Node 用 pnpm add smol-toml@^1.4.2 读取 TOML，直接传对象无需解析器。snapshot 用 pnpm add fflate@^0.8.4，restore 和 ArchiveVolume 用 pnpm add yauzl@^3.4.0。Node 原生 Windows 和实时 FUSE 在实际执行环境安装 pnpm add koffi@^3.5.0。
+- 所有同步卷合计的内联输入正文默认最多 32 MiB。通过 sync_input_bytes / syncInputBytes 收紧。后端可声明 shared_sync_input / sharedSyncInput 以共享工作区输入的文件数和字节额度。
+- 自定义卷可实现 execution_view / executionView 和 metadata_sizes / metadataSizes。范围读取用 range_mode / rangeMode 声明 whole、range 或 adaptive。使用 best_sandbox.testing 或 best-sandbox/testing 的契约检查函数只验证专用测试实例。详见 https://bestlyg.github.io/best-sandbox/testing#extension-contracts
 - 如需本次源码接口，在源码仓库根目录运行 uv build --package best-sandbox --out-dir dist，或运行 pnpm install --frozen-lockfile --ignore-scripts 和 pnpm run pack:ts。
 - 在应用目录用 uv add /path/to/dist/best_sandbox-0.8.0.tar.gz 或 pnpm add /path/to/dist/best-sandbox-0.8.0.tgz 安装本地产物。Python 也可用 uv add 加上通用 wheel 文件路径。
 - 本地执行需要实际的解释器和隔离环境。macOS 使用 Seatbelt 和 sandbox-exec，Linux 需要 Bubblewrap 和可用的命名空间。Windows 默认用 WSL2，发行版内需安装对应 SDK 的解释器 和 Bubblewrap。下例选用 sync，无需挂载驱动。

@@ -274,6 +274,8 @@ pnpm run pack:ts
 uv run --no-project python scripts/check_packages.py dist/*.whl dist/*.tar.gz dist/*.tgz
 ```
 
+All inline synchronized inputs together are capped at 32 MiB per execution. Lower the limit with `sync_input_bytes` or `syncInputBytes`. Providers can expose execution-scoped readers and batch metadata queries. Run the [extension contract checks](https://bestlyg.github.io/best-sandbox/testing#extension-contracts) from `best_sandbox.testing` or `best-sandbox/testing` on disposable instances.
+
 Run `pnpm run deps:check` to validate the direct dependencies of the SDKs, development tools and examples against the [reviewed inventory](https://github.com/bestlyg/best-sandbox/blob/main/scripts/dependencies.toml).
 
 Use `pnpm run docs:dev` for live preview, `pnpm run docs:api` to refresh API definitions after SDK changes, and `pnpm run docs:build` to verify declarations and generate the site. Open the offline ZIP with `python3 dist/best-sandbox-docs-0.8.0.zip`. Run `pnpm run docs:test` with Chrome installed. The [testing guide](https://bestlyg.github.io/best-sandbox/testing) covers host requirements, protocol fixtures and optional real backend tests.

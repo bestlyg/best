@@ -114,6 +114,24 @@ class Volume(ABC):
 
     capabilities = VolumeCapabilities()
 
+    @property
+    def range_mode(self) -> Literal["whole", "range", "adaptive"]:
+        """Use bounded fallback, native ranges, or ranges with possible full responses."""
+        return "whole" if type(self).read_range is Volume.read_range else "range"
+
+    def execution_view(self) -> Volume:
+        """Return the read provider shared by this source's live callbacks in one execution."""
+        return self
+
+    async def metadata_sizes(self, paths: list[str]) -> list[int | None] | None:
+        """Return aligned byte sizes for authorized relative files, or None for individual lookup."""
+        return None
+
+    _pinned = False
+
+    def _view(self, budget):
+        return self
+
     @abstractmethod
     async def listdir(self, path: str) -> list[VolumeEntry]: ...
 
@@ -222,6 +240,20 @@ class MemoryVolume(Volume):
         if len(data) > max_bytes:
             raise ValueError("File exceeds limit")
         return data
+
+    async def read_range(self, path: str, offset: int, length: int) -> bytes:
+        if type(self).read is not MemoryVolume.read:
+            return await super().read_range(path, offset, length)
+        return self._data(path)[offset : offset + length]
+
+    @property
+    def range_mode(self) -> Literal["whole", "range", "adaptive"]:
+        if (
+            type(self).read is not MemoryVolume.read
+            and type(self).read_range is MemoryVolume.read_range
+        ):
+            return "whole"
+        return "range"
 
     async def commit(self, path, content, *, version):
         parent, name = self._parent(path)
@@ -524,6 +556,10 @@ class HttpVolume(Volume):
         self._scope = object()
         self._pinned = False
         self._inflight = {}
+
+    @property
+    def range_mode(self) -> Literal["whole", "range", "adaptive"]:
+        return "adaptive"
 
     def _view(self, budget):
         # Share the immutable URL and directory index, never the user data cache.

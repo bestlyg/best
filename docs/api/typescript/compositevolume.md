@@ -13,13 +13,14 @@ pageClass: api-reference api-detail
 
 类 · `import { CompositeVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/views.mts#L180)
 
-**方法索引**　[`constructor`](#compositevolume-constructor) · [`listDir`](#compositevolume-listdir) · [`read`](#compositevolume-read) · [`stat`](#compositevolume-stat) · [`readRange`](#compositevolume-readrange) · [`commit`](#compositevolume-commit) · [`unlink`](#compositevolume-unlink) · [`rename`](#compositevolume-rename) · [`mkdir`](#compositevolume-mkdir) · [`rmdir`](#compositevolume-rmdir) · [`iterDir`](#compositevolume-iterdir)
+**方法索引**　[`constructor`](#compositevolume-constructor) · [`executionView`](#compositevolume-executionview) · [`metadataSizes`](#compositevolume-metadatasizes) · [`listDir`](#compositevolume-listdir) · [`read`](#compositevolume-read) · [`stat`](#compositevolume-stat) · [`readRange`](#compositevolume-readrange) · [`commit`](#compositevolume-commit) · [`unlink`](#compositevolume-unlink) · [`rename`](#compositevolume-rename) · [`mkdir`](#compositevolume-mkdir) · [`rmdir`](#compositevolume-rmdir) · [`iterDir`](#compositevolume-iterdir)
 
 ## 成员与类型
 
 | [`CompositeVolume`](#compositevolume) · 成员与类型 | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="compositevolume-capabilities" data-path="capabilities" href="#compositevolume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>属性 · 来自 [Volume](./volume)</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
+| <a class="api-member" id="compositevolume-rangemode" data-path="rangeMode" href="#compositevolume-rangemode"><code>rangeMode</code></a><br><code class="api-type">"whole" &#124; "range" &#124; "adaptive"</code><br><small>只读 · 属性 · 来自 [Volume](./volume)</small> | 实时读取策略。whole 走有界整读，range 原生分块，adaptive 为可能整读的分块请求预留回退额度。 |
 
 ## `constructor`
 
@@ -27,6 +28,19 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="compositevolume-constructor" data-path="constructor" href="#compositevolume-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./compositevolume">CompositeVolume</a></code><br><small>构造</small> | 把多个来源放到互不重叠的一级子目录。只读。每个目录绑定一个卷，不合并同名路径。 |
 | <a class="api-member" id="compositevolume-constructor-children" data-path="constructor.children" href="#compositevolume-constructor-children"><code>children</code></a><br><code class="api-type">Readonly&lt;Record&lt;string, <a href="./volume">Volume</a>&gt;&gt;</code><br><small>参数 · 必填</small> | 单段目录名到来源卷的映射。各卷需要允许读取和列举，不接受 bind 目录。 |
+
+## `executionView`
+
+| [`CompositeVolume`](#compositevolume) · `executionView` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="compositevolume-executionview" data-path="executionView" href="#compositevolume-executionview"><code>executionView()</code></a><br><code class="api-type"><a href="./volume">Volume</a></code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 为单次执行创建只读查询视图。默认返回自身，同一来源的实时读取与元数据请求共用此视图。 |
+
+## `metadataSizes`
+
+| [`CompositeVolume`](#compositevolume) · `metadataSizes` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="compositevolume-metadatasizes" data-path="metadataSizes" href="#compositevolume-metadatasizes"><code>metadataSizes()</code></a><br><code class="api-type">Promise&lt;readonly (number &#124; undefined)&#91;&#93; &#124; undefined&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 按输入顺序批量返回文件大小，单项可未知。整体省略时 SDK 以受限并发逐个查询。 |
+| <a class="api-member" id="compositevolume-metadatasizes-paths" data-path="metadataSizes.paths" href="#compositevolume-metadatasizes-paths"><code>paths</code></a><br><code class="api-type">readonly string&#91;&#93;</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 同一来源当前页的已授权相对文件路径，顺序与返回值一致。 |
 
 ## `listDir`
 

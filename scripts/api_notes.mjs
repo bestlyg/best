@@ -672,6 +672,22 @@ const version = [
 ];
 const volume = {
   capabilities,
+  rangeMode: [
+    'Literal["whole", "range", "adaptive"]',
+    "实时读取策略。whole 走有界整读，range 原生分块，adaptive 为可能整读的分块请求预留回退额度。",
+  ],
+  executionView: [
+    "Volume",
+    "为单次执行创建只读查询视图。默认返回自身，同一来源的实时读取与元数据请求共用此视图。",
+  ],
+  metadataSizes: [
+    "list[int | None] | None",
+    "按输入顺序批量返回文件大小，单项可未知。整体省略时 SDK 以受限并发逐个查询。",
+  ],
+  "metadataSizes.paths": [
+    "list[str]",
+    "同一来源当前页的已授权相对文件路径，顺序与返回值一致。",
+  ],
   listDir: [
     "list[VolumeEntry]",
     "返回直接子项，目录用 type 标识，名称不含父路径和斜线。",
@@ -1058,7 +1074,26 @@ const backendVolumeMode = [
   'Literal["sync", "fuse", "webdav", "projfs"]',
   "卷进入脚本的方式。sync 暂存文件，fuse 实时转发操作。webdav 和 projfs 分别在 macOS 和 Windows 按需读取只读服务卷。",
 ];
+const volumeCheck = {
+  volume: "供测试的独立卷。根目录仅有 sample.txt，内容是 sample 六个字节。",
+  opts: "启用可选写测试。默认只读。",
+  options: "启用可选写测试。默认只读。",
+  writable:
+    "创建 probe 并发修改后删除，要求支持新建、条件覆盖与删除。默认关闭。",
+  "opts.writable": "开启并发版本写入和删除验证，默认关闭。",
+  "options.writable": "开启并发版本写入和删除验证，默认关闭。",
+  return: "读取、大小、区间及上限校验通过后完成。失败时抛出异常。",
+};
+const backendCheck = {
+  backend:
+    "专用测试后端，需要支持 Bash 和同步工作区。会实际执行两次脚本，随后关闭后端。",
+  return: "验证成功写入、失败时保持原工作区及释放会话，失败时抛出异常。",
+};
 const backendSpec = {
+  sharedSyncInput: [
+    "bool",
+    "所有同步卷是否共享工作区的输入条目和字节额度。无论是否共享，sync_input_bytes 总上限始终生效。",
+  ],
   supportsIncremental: [
     "bool",
     "是否可按块交换工作区差异。声明不支持时，SDK 在创建阶段拒绝 incremental。",
@@ -1124,6 +1159,8 @@ const factoryNotes = {
   open: "按会话返回独立的 BackendExecution 句柄。与 run 互斥。",
   close: "所有会话结束后释放共享资源。省略时无需额外清理。",
   supportsCommands: "是否处理命令回调。默认关闭。",
+  sharedSyncInput:
+    "将工作区的文件数量和字节限制应用到所有同步输入的合计。默认关闭。",
   supportsIncremental: "是否处理增量工作区的分块与清理。默认关闭。",
   supportsNetwork: "是否能实施网络策略。默认关闭。",
 };
@@ -1399,6 +1436,10 @@ Object.assign(common, {
   "backends.stage_files": stageNotes,
   "backend.collectFiles": collectNotes,
   "backends.collect_files": collectNotes,
+  "testing.checkVolumeContract": volumeCheck,
+  "testing.check_volume_contract": volumeCheck,
+  "testing.checkBackendContract": backendCheck,
+  "testing.check_backend_contract": backendCheck,
   SandboxBackend: {
     ...backendMethods,
     volumeMode: backendVolumeMode,

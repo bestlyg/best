@@ -13,15 +13,16 @@ pageClass: api-reference api-detail
 
 <!-- api:HttpVolume -->
 
-类 · `from best_sandbox import HttpVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/volumes.py#L497)
+类 · `from best_sandbox import HttpVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/volumes.py#L529)
 
-**方法索引**　[`__init__`](#httpvolume-init) · [`commit`](#httpvolume-commit) · [`unlink`](#httpvolume-unlink) · [`rename`](#httpvolume-rename) · [`mkdir`](#httpvolume-mkdir) · [`rmdir`](#httpvolume-rmdir) · [`listdir`](#httpvolume-listdir) · [`iterdir`](#httpvolume-iterdir) · [`aclose`](#httpvolume-aclose) · [`stat`](#httpvolume-stat) · [`read`](#httpvolume-read) · [`read_range`](#httpvolume-read-range)
+**方法索引**　[`__init__`](#httpvolume-init) · [`execution_view`](#httpvolume-execution-view) · [`metadata_sizes`](#httpvolume-metadata-sizes) · [`commit`](#httpvolume-commit) · [`unlink`](#httpvolume-unlink) · [`rename`](#httpvolume-rename) · [`mkdir`](#httpvolume-mkdir) · [`rmdir`](#httpvolume-rmdir) · [`listdir`](#httpvolume-listdir) · [`iterdir`](#httpvolume-iterdir) · [`aclose`](#httpvolume-aclose) · [`stat`](#httpvolume-stat) · [`read`](#httpvolume-read) · [`read_range`](#httpvolume-read-range)
 
 ## 成员与类型
 
 | [`HttpVolume`](#httpvolume) · 成员与类型 | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="httpvolume-capabilities" data-path="capabilities" href="#httpvolume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>属性 · 默认 `VolumeCapabilities()` · 调用约定 · 来自 [Volume](./volume)</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
+| <a class="api-member" id="httpvolume-range-mode" data-path="range_mode" href="#httpvolume-range-mode"><code>range_mode</code></a><br><code class="api-type">Literal&#91;'whole', 'range', 'adaptive'&#93;</code><br><small>只读 · 属性</small> | 实时读取策略。whole 走有界整读，range 原生分块，adaptive 为可能整读的分块请求预留回退额度。 |
 
 ## `__init__`
 
@@ -30,6 +31,19 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="httpvolume-init" data-path="__init__" href="#httpvolume-init"><code>&#95;&#95;init&#95;&#95;()</code></a><br><code class="api-type"><a href="./httpvolume">HttpVolume</a></code><br><small>构造</small> | 建立只读 URL 映射。内置下载器不跟随重定向。 |
 | <a class="api-member" id="httpvolume-init-files" data-path="__init__.files" href="#httpvolume-init-files"><code>files</code></a><br><code class="api-type">Mapping&#91;str, str&#93;</code><br><small>参数 · 必填</small> | 卷内文件名到受信 HTTP(S) URL 的固定映射。目录从文件名推导，读取时由宿主下载。 |
 | <a class="api-member" id="httpvolume-init-headers" data-path="__init__.headers" href="#httpvolume-init-headers"><code>headers</code></a><br><code class="api-type">Mapping&#91;str, str&#93; &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 宿主下载请求附带的头字段。只应发送给受信端点。 |
+
+## `execution_view`
+
+| [`HttpVolume`](#httpvolume) · `execution_view` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="httpvolume-execution-view" data-path="execution_view" href="#httpvolume-execution-view"><code>execution_view()</code></a><br><code class="api-type"><a href="./volume">Volume</a></code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 为单次执行创建只读查询视图。默认返回自身，同一来源的实时读取与元数据请求共用此视图。 |
+
+## `metadata_sizes`
+
+| [`HttpVolume`](#httpvolume) · `metadata_sizes` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="httpvolume-metadata-sizes" data-path="metadata_sizes" href="#httpvolume-metadata-sizes"><code>metadata_sizes()</code></a><br><code class="api-type">list&#91;int &#124; None&#93; &#124; None</code><br><small>async · 方法返回 · 来自 [Volume](./volume)</small> | 按输入顺序批量返回文件大小，单项可未知。整体省略时 SDK 以受限并发逐个查询。 |
+| <a class="api-member" id="httpvolume-metadata-sizes-paths" data-path="metadata_sizes.paths" href="#httpvolume-metadata-sizes-paths"><code>paths</code></a><br><code class="api-type">list&#91;str&#93;</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 同一来源当前页的已授权相对文件路径，顺序与返回值一致。 |
 
 ## `commit`
 
@@ -121,6 +135,9 @@ class HttpVolume(Volume):
     def __init__(
         self, files: Mapping[str, str], *, headers: Mapping[str, str] | None = None
     ): ...
+
+    @property
+    def range_mode(self) -> Literal["whole", "range", "adaptive"]: ...
 
     async def listdir(self, path: str) -> list[VolumeEntry]: ...
 

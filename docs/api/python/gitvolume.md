@@ -13,13 +13,14 @@ pageClass: api-reference api-detail
 
 类 · `from best_sandbox import GitVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/archives.py#L73)
 
-**方法索引**　[`__init__`](#gitvolume-init) · [`listdir`](#gitvolume-listdir) · [`iterdir`](#gitvolume-iterdir) · [`stat`](#gitvolume-stat) · [`read_range`](#gitvolume-read-range) · [`commit`](#gitvolume-commit) · [`unlink`](#gitvolume-unlink) · [`rename`](#gitvolume-rename) · [`mkdir`](#gitvolume-mkdir) · [`rmdir`](#gitvolume-rmdir) · [`read`](#gitvolume-read)
+**方法索引**　[`__init__`](#gitvolume-init) · [`execution_view`](#gitvolume-execution-view) · [`metadata_sizes`](#gitvolume-metadata-sizes) · [`listdir`](#gitvolume-listdir) · [`iterdir`](#gitvolume-iterdir) · [`stat`](#gitvolume-stat) · [`read_range`](#gitvolume-read-range) · [`commit`](#gitvolume-commit) · [`unlink`](#gitvolume-unlink) · [`rename`](#gitvolume-rename) · [`mkdir`](#gitvolume-mkdir) · [`rmdir`](#gitvolume-rmdir) · [`read`](#gitvolume-read)
 
 ## 成员与类型
 
 | [`GitVolume`](#gitvolume) · 成员与类型 | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="gitvolume-capabilities" data-path="capabilities" href="#gitvolume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>属性 · 默认 `VolumeCapabilities()` · 调用约定 · 来自 [Volume](./volume)</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
+| <a class="api-member" id="gitvolume-range-mode" data-path="range_mode" href="#gitvolume-range-mode"><code>range_mode</code></a><br><code class="api-type">Literal&#91;'whole', 'range', 'adaptive'&#93;</code><br><small>只读 · 属性 · 来自 [Volume](./volume)</small> | 实时读取策略。whole 走有界整读，range 原生分块，adaptive 为可能整读的分块请求预留回退额度。 |
 
 ## `__init__`
 
@@ -28,6 +29,19 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="gitvolume-init" data-path="__init__" href="#gitvolume-init"><code>&#95;&#95;init&#95;&#95;()</code></a><br><code class="api-type"><a href="./gitvolume">GitVolume</a></code><br><small>构造</small> | 读取本地仓库中固定提交的普通文件。依赖宿主 Git。只读，跳过链接和子模块，清单最多 4 MiB。 |
 | <a class="api-member" id="gitvolume-init-repository" data-path="__init__.repository" href="#gitvolume-init-repository"><code>repository</code></a><br><code class="api-type">str &#124; Path</code><br><small>参数 · 必填</small> | 宿主可信的本地 Git 仓库路径。需要本机能运行 git。 |
 | <a class="api-member" id="gitvolume-init-commit-id" data-path="__init__.commit_id" href="#gitvolume-init-commit-id"><code>commit_id</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 40 位或 64 位小写十六进制提交 ID。拒绝分支名、标签和短摘要。 |
+
+## `execution_view`
+
+| [`GitVolume`](#gitvolume) · `execution_view` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="gitvolume-execution-view" data-path="execution_view" href="#gitvolume-execution-view"><code>execution_view()</code></a><br><code class="api-type"><a href="./volume">Volume</a></code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 为单次执行创建只读查询视图。默认返回自身，同一来源的实时读取与元数据请求共用此视图。 |
+
+## `metadata_sizes`
+
+| [`GitVolume`](#gitvolume) · `metadata_sizes` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="gitvolume-metadata-sizes" data-path="metadata_sizes" href="#gitvolume-metadata-sizes"><code>metadata_sizes()</code></a><br><code class="api-type">list&#91;int &#124; None&#93; &#124; None</code><br><small>async · 方法返回 · 来自 [Volume](./volume)</small> | 按输入顺序批量返回文件大小，单项可未知。整体省略时 SDK 以受限并发逐个查询。 |
+| <a class="api-member" id="gitvolume-metadata-sizes-paths" data-path="metadata_sizes.paths" href="#gitvolume-metadata-sizes-paths"><code>paths</code></a><br><code class="api-type">list&#91;str&#93;</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 同一来源当前页的已授权相对文件路径，顺序与返回值一致。 |
 
 ## `listdir`
 

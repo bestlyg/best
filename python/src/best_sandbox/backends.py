@@ -104,6 +104,7 @@ class SandboxBackend(ABC):
     platform: str | None = None
     supports_network = False
     supports_commands = False
+    shared_sync_input = False
     supports_incremental = False
     read_only_fuse = False
 
@@ -144,6 +145,7 @@ class SandboxBackend(ABC):
         open: Callable[[SessionScope], Awaitable[BackendExecution]] | None = None,
         close: Callable[[], Awaitable[None]] | None = None,
         supports_commands: bool = False,
+        shared_sync_input: bool = False,
         supports_incremental: bool = False,
         supports_network: bool = False,
     ) -> SandboxBackend:
@@ -158,11 +160,17 @@ class SandboxBackend(ABC):
             raise TypeError("Expected a close callback")
         if not all(
             isinstance(flag, bool)
-            for flag in (supports_commands, supports_incremental, supports_network)
+            for flag in (
+                supports_commands,
+                supports_incremental,
+                supports_network,
+                shared_sync_input,
+            )
         ):
             raise TypeError("Expected boolean backend capabilities")
         backend = _CallbackBackend(name, run, open, close)
         backend.supports_commands = supports_commands
+        backend.shared_sync_input = shared_sync_input
         backend.supports_incremental = supports_incremental
         backend.supports_network = supports_network
         return backend

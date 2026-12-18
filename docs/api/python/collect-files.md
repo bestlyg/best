@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:backends.collect_files -->
 
-函数 · `from best_sandbox.backends import collect_files` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L340)
+函数 · `from best_sandbox.backends import collect_files` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L348)
 
 ## 参数与返回值
 

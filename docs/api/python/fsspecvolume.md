@@ -13,13 +13,14 @@ pageClass: api-reference api-detail
 
 类 · `from best_sandbox import FsspecVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/fsspec.py#L14)
 
-**方法索引**　[`__init__`](#fsspecvolume-init) · [`listdir`](#fsspecvolume-listdir) · [`commit`](#fsspecvolume-commit) · [`unlink`](#fsspecvolume-unlink) · [`rename`](#fsspecvolume-rename) · [`mkdir`](#fsspecvolume-mkdir) · [`rmdir`](#fsspecvolume-rmdir) · [`iterdir`](#fsspecvolume-iterdir) · [`stat`](#fsspecvolume-stat) · [`read`](#fsspecvolume-read) · [`read_range`](#fsspecvolume-read-range)
+**方法索引**　[`__init__`](#fsspecvolume-init) · [`execution_view`](#fsspecvolume-execution-view) · [`metadata_sizes`](#fsspecvolume-metadata-sizes) · [`listdir`](#fsspecvolume-listdir) · [`commit`](#fsspecvolume-commit) · [`unlink`](#fsspecvolume-unlink) · [`rename`](#fsspecvolume-rename) · [`mkdir`](#fsspecvolume-mkdir) · [`rmdir`](#fsspecvolume-rmdir) · [`iterdir`](#fsspecvolume-iterdir) · [`stat`](#fsspecvolume-stat) · [`read`](#fsspecvolume-read) · [`read_range`](#fsspecvolume-read-range)
 
 ## 成员与类型
 
 | [`FsspecVolume`](#fsspecvolume) · 成员与类型 | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="fsspecvolume-capabilities" data-path="capabilities" href="#fsspecvolume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>属性 · 默认 `VolumeCapabilities()` · 调用约定 · 来自 [Volume](./volume)</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
+| <a class="api-member" id="fsspecvolume-range-mode" data-path="range_mode" href="#fsspecvolume-range-mode"><code>range_mode</code></a><br><code class="api-type">Literal&#91;'whole', 'range', 'adaptive'&#93;</code><br><small>只读 · 属性 · 来自 [Volume](./volume)</small> | 实时读取策略。whole 走有界整读，range 原生分块，adaptive 为可能整读的分块请求预留回退额度。 |
 
 ## `__init__`
 
@@ -28,6 +29,19 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="fsspecvolume-init" data-path="__init__" href="#fsspecvolume-init"><code>&#95;&#95;init&#95;&#95;()</code></a><br><code class="api-type"><a href="./fsspecvolume">FsspecVolume</a></code><br><small>构造</small> | 将已有文件系统映射为只读卷。仅用于可信来源，本机目录使用 DirectoryVolume。 |
 | <a class="api-member" id="fsspecvolume-init-filesystem" data-path="__init__.filesystem" href="#fsspecvolume-init-filesystem"><code>filesystem</code></a><br><code class="api-type">AbstractFileSystem</code><br><small>参数 · 必填</small> | 宿主提供的受信 fsspec 文件系统对象，需要支持同步接口。凭据只留在宿主。 |
 | <a class="api-member" id="fsspecvolume-init-root" data-path="__init__.root" href="#fsspecvolume-init-root"><code>root</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 已授权的非空 POSIX 目录前缀，不含协议。具体前缀格式由文件系统决定。 |
+
+## `execution_view`
+
+| [`FsspecVolume`](#fsspecvolume) · `execution_view` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="fsspecvolume-execution-view" data-path="execution_view" href="#fsspecvolume-execution-view"><code>execution_view()</code></a><br><code class="api-type"><a href="./volume">Volume</a></code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 为单次执行创建只读查询视图。默认返回自身，同一来源的实时读取与元数据请求共用此视图。 |
+
+## `metadata_sizes`
+
+| [`FsspecVolume`](#fsspecvolume) · `metadata_sizes` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="fsspecvolume-metadata-sizes" data-path="metadata_sizes" href="#fsspecvolume-metadata-sizes"><code>metadata_sizes()</code></a><br><code class="api-type">list&#91;int &#124; None&#93; &#124; None</code><br><small>async · 方法返回 · 来自 [Volume](./volume)</small> | 按输入顺序批量返回文件大小，单项可未知。整体省略时 SDK 以受限并发逐个查询。 |
+| <a class="api-member" id="fsspecvolume-metadata-sizes-paths" data-path="metadata_sizes.paths" href="#fsspecvolume-metadata-sizes-paths"><code>paths</code></a><br><code class="api-type">list&#91;str&#93;</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 同一来源当前页的已授权相对文件路径，顺序与返回值一致。 |
 
 ## `listdir`
 

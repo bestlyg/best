@@ -11,13 +11,14 @@ pageClass: api-reference api-detail
 
 <!-- api:E2BSandboxBackend -->
 
-类 · `from best_sandbox import E2BSandboxBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L800)
+类 · `from best_sandbox import E2BSandboxBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L808)
 
 ## 成员与类型
 
 | [`E2BSandboxBackend`](#e2bsandboxbackend) · 成员与类型 | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="e2bsandboxbackend-supports-network" data-path="supports_network" href="#e2bsandboxbackend-supports-network"><code>supports_network</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `False` · 调用约定 · 来自 [SandboxBackend](./sandboxbackend)</small> | 是否能强制执行网络策略。默认关闭，声明支持后实现方负责落实域名等限制。 |
+| <a class="api-member" id="e2bsandboxbackend-shared-sync-input" data-path="shared_sync_input" href="#e2bsandboxbackend-shared-sync-input"><code>shared_sync_input</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `False` · 调用约定 · 来自 [SandboxBackend](./sandboxbackend)</small> | 所有同步卷是否共享工作区的输入条目和字节额度。无论是否共享，sync_input_bytes 总上限始终生效。 |
 | <a class="api-member" id="e2bsandboxbackend-read-only-fuse" data-path="read_only_fuse" href="#e2bsandboxbackend-read-only-fuse"><code>read_only_fuse</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `False` · 调用约定 · 来自 [SandboxBackend](./sandboxbackend)</small> | 仅限制 FUSE 挂载。为真时拒绝可写的实时卷，其他模式仍由各自的规则决定。 |
 | <a class="api-member" id="e2bsandboxbackend-name" data-path="name" href="#e2bsandboxbackend-name"><code>name</code></a><br><code class="api-type">str</code><br><small>属性 · 默认 `'e2b'` · 调用约定</small> | 区分后端的名称，记录到每个生命周期事件的 backend 字段。 |
 | <a class="api-member" id="e2bsandboxbackend-supports-commands" data-path="supports_commands" href="#e2bsandboxbackend-supports-commands"><code>supports_commands</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `True` · 调用约定</small> | 是否可以把脚本中的命令转交宿主回调。为假时注册命令会导致会话创建失败。 |

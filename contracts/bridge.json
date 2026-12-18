@@ -1,0 +1,7 @@
+{
+  "visible": ["a", "c"],
+  "sizes": [11, 13],
+  "hidden": "b",
+  "input": { "sample.txt": "sample" },
+  "syncBytes": 7
+}

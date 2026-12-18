@@ -11,14 +11,15 @@ pageClass: api-reference api-detail
 
 <!-- api:DirectoryVolume -->
 
-类 · `from best_sandbox import DirectoryVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/volumes.py#L277)
+类 · `from best_sandbox import DirectoryVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/volumes.py#L309)
 
-**方法索引**　[`__init__`](#directoryvolume-init) · [`stat`](#directoryvolume-stat) · [`read_range`](#directoryvolume-read-range) · [`listdir`](#directoryvolume-listdir) · [`iterdir`](#directoryvolume-iterdir) · [`read`](#directoryvolume-read) · [`commit`](#directoryvolume-commit) · [`unlink`](#directoryvolume-unlink) · [`mkdir`](#directoryvolume-mkdir) · [`rmdir`](#directoryvolume-rmdir) · [`rename`](#directoryvolume-rename)
+**方法索引**　[`__init__`](#directoryvolume-init) · [`execution_view`](#directoryvolume-execution-view) · [`metadata_sizes`](#directoryvolume-metadata-sizes) · [`stat`](#directoryvolume-stat) · [`read_range`](#directoryvolume-read-range) · [`listdir`](#directoryvolume-listdir) · [`iterdir`](#directoryvolume-iterdir) · [`read`](#directoryvolume-read) · [`commit`](#directoryvolume-commit) · [`unlink`](#directoryvolume-unlink) · [`mkdir`](#directoryvolume-mkdir) · [`rmdir`](#directoryvolume-rmdir) · [`rename`](#directoryvolume-rename)
 
 ## 成员与类型
 
 | [`DirectoryVolume`](#directoryvolume) · 成员与类型 | 作用与约束 |
 | --- | --- |
+| <a class="api-member" id="directoryvolume-range-mode" data-path="range_mode" href="#directoryvolume-range-mode"><code>range_mode</code></a><br><code class="api-type">Literal&#91;'whole', 'range', 'adaptive'&#93;</code><br><small>只读 · 属性 · 来自 [Volume](./volume)</small> | 实时读取策略。whole 走有界整读，range 原生分块，adaptive 为可能整读的分块请求预留回退额度。 |
 | <a class="api-member" id="directoryvolume-mode" data-path="mode" href="#directoryvolume-mode"><code>mode</code></a><br><code class="api-type">Literal&#91;"sync", "bind"&#93;</code><br><small>属性 · 调用约定</small> | 目录投影模式。sync 准备同步副本，bind 将整个宿主目录交给本地 Linux 或 Docker。 |
 | <a class="api-member" id="directoryvolume-root" data-path="root" href="#directoryvolume-root"><code>root</code></a><br><code class="api-type">Path</code><br><small>属性 · 调用约定</small> | 解析后的宿主根目录。调用方需保证执行期间该目录内的条目不会被外部进程替换。 |
 | <a class="api-member" id="directoryvolume-capabilities" data-path="capabilities" href="#directoryvolume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>属性 · 调用约定</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
@@ -31,6 +32,19 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="directoryvolume-init-root" data-path="__init__.root" href="#directoryvolume-init-root"><code>root</code></a><br><code class="api-type">str &#124; Path</code><br><small>参数 · 必填</small> | 已存在的私有宿主目录。不能使用文件系统根目录，卷内路径不能经过符号链接。 |
 | <a class="api-member" id="directoryvolume-init-capabilities" data-path="__init__.capabilities" href="#directoryvolume-init-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>参数 · 仅限关键字 · 可选 · 默认 `VolumeCapabilities()`</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
 | <a class="api-member" id="directoryvolume-init-mode" data-path="__init__.mode" href="#directoryvolume-init-mode"><code>mode</code></a><br><code class="api-type">Literal&#91;'sync', 'bind'&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `'sync'`</small> | sync 为默认值。bind 直接挂载整个目录，写入立即改变源文件，不能逐文件过滤。 |
+
+## `execution_view`
+
+| [`DirectoryVolume`](#directoryvolume) · `execution_view` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="directoryvolume-execution-view" data-path="execution_view" href="#directoryvolume-execution-view"><code>execution_view()</code></a><br><code class="api-type"><a href="./volume">Volume</a></code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 为单次执行创建只读查询视图。默认返回自身，同一来源的实时读取与元数据请求共用此视图。 |
+
+## `metadata_sizes`
+
+| [`DirectoryVolume`](#directoryvolume) · `metadata_sizes` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="directoryvolume-metadata-sizes" data-path="metadata_sizes" href="#directoryvolume-metadata-sizes"><code>metadata_sizes()</code></a><br><code class="api-type">list&#91;int &#124; None&#93; &#124; None</code><br><small>async · 方法返回 · 来自 [Volume](./volume)</small> | 按输入顺序批量返回文件大小，单项可未知。整体省略时 SDK 以受限并发逐个查询。 |
+| <a class="api-member" id="directoryvolume-metadata-sizes-paths" data-path="metadata_sizes.paths" href="#directoryvolume-metadata-sizes-paths"><code>paths</code></a><br><code class="api-type">list&#91;str&#93;</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 同一来源当前页的已授权相对文件路径，顺序与返回值一致。 |
 
 ## `stat`
 

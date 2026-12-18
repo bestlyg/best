@@ -43,6 +43,7 @@ export type SyncResult = {
 
 /** Bridge a trusted isolated job API using absolute paths and bytes, without a local execution process. */
 export class SyncBackend extends SandboxBackend {
+  override readonly sharedSyncInput = true;
   readonly name: string = "sync";
   override readonly volumeMode = "sync";
 

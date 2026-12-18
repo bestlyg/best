@@ -11,15 +11,29 @@ pageClass: api-reference api-detail
 
 <!-- api:Volume -->
 
-类 · `import { Volume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/volumes.mts#L96)
+类 · `import { Volume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/volumes.mts#L97)
 
-**方法索引**　[`listDir`](#volume-listdir) · [`iterDir`](#volume-iterdir) · [`read`](#volume-read) · [`stat`](#volume-stat) · [`readRange`](#volume-readrange) · [`commit`](#volume-commit) · [`unlink`](#volume-unlink) · [`rename`](#volume-rename) · [`mkdir`](#volume-mkdir) · [`rmdir`](#volume-rmdir)
+**方法索引**　[`executionView`](#volume-executionview) · [`metadataSizes`](#volume-metadatasizes) · [`listDir`](#volume-listdir) · [`iterDir`](#volume-iterdir) · [`read`](#volume-read) · [`stat`](#volume-stat) · [`readRange`](#volume-readrange) · [`commit`](#volume-commit) · [`unlink`](#volume-unlink) · [`rename`](#volume-rename) · [`mkdir`](#volume-mkdir) · [`rmdir`](#volume-rmdir)
 
 ## 成员与类型
 
 | [`Volume`](#volume) · 成员与类型 | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="volume-capabilities" data-path="capabilities" href="#volume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>属性</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
+| <a class="api-member" id="volume-rangemode" data-path="rangeMode" href="#volume-rangemode"><code>rangeMode</code></a><br><code class="api-type">"whole" &#124; "range" &#124; "adaptive"</code><br><small>只读 · 属性</small> | 实时读取策略。whole 走有界整读，range 原生分块，adaptive 为可能整读的分块请求预留回退额度。 |
+
+## `executionView`
+
+| [`Volume`](#volume) · `executionView` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="volume-executionview" data-path="executionView" href="#volume-executionview"><code>executionView()</code></a><br><code class="api-type"><a href="./volume">Volume</a></code><br><small>方法返回</small> | 为单次执行创建只读查询视图。默认返回自身，同一来源的实时读取与元数据请求共用此视图。 |
+
+## `metadataSizes`
+
+| [`Volume`](#volume) · `metadataSizes` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="volume-metadatasizes" data-path="metadataSizes" href="#volume-metadatasizes"><code>metadataSizes()</code></a><br><code class="api-type">Promise&lt;readonly (number &#124; undefined)&#91;&#93; &#124; undefined&gt;</code><br><small>方法返回</small> | 按输入顺序批量返回文件大小，单项可未知。整体省略时 SDK 以受限并发逐个查询。 |
+| <a class="api-member" id="volume-metadatasizes-paths" data-path="metadataSizes.paths" href="#volume-metadatasizes-paths"><code>paths</code></a><br><code class="api-type">readonly string&#91;&#93;</code><br><small>参数 · 必填</small> | 同一来源当前页的已授权相对文件路径，顺序与返回值一致。 |
 
 ## `listDir`
 
@@ -103,6 +117,14 @@ pageClass: api-reference api-detail
 /** Host-side file provider. Paths are relative. List the root with an empty string. */
 export declare abstract class Volume {
   capabilities: VolumeCapabilities;
+  /** Read strategy for live callbacks. Adaptive readers can require a whole-file reservation. */
+  get rangeMode(): "whole" | "range" | "adaptive";
+  /** Return a reader shared by this source's live callbacks in one execution. */
+  executionView(): Volume;
+  /** Return byte sizes in input order, or undefined to let the SDK query individual files. */
+  metadataSizes(
+    paths: readonly string[],
+  ): Promise<readonly (number | undefined)[] | undefined>;
   abstract listDir(path: string): Promise<VolumeEntry[]>;
   /** Stream children to the VFS. Paged providers can override this method. */
   iterDir(path: string): AsyncIterable<VolumeEntry>;

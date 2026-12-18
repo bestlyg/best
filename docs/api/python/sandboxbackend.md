@@ -24,6 +24,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandboxbackend-platform" data-path="platform" href="#sandboxbackend-platform"><code>platform</code></a><br><code class="api-type">str &#124; None</code><br><small>属性 · 默认 `None`</small> | 可选的宿主系统名，通过 sys.platform 或 process.platform 对照。省略时不限制宿主。与事件中的后端名称独立。 |
 | <a class="api-member" id="sandboxbackend-supports-network" data-path="supports_network" href="#sandboxbackend-supports-network"><code>supports_network</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `False` · 调用约定</small> | 是否能强制执行网络策略。默认关闭，声明支持后实现方负责落实域名等限制。 |
 | <a class="api-member" id="sandboxbackend-supports-commands" data-path="supports_commands" href="#sandboxbackend-supports-commands"><code>supports_commands</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `False` · 调用约定</small> | 是否可以把脚本中的命令转交宿主回调。为假时注册命令会导致会话创建失败。 |
+| <a class="api-member" id="sandboxbackend-shared-sync-input" data-path="shared_sync_input" href="#sandboxbackend-shared-sync-input"><code>shared_sync_input</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `False` · 调用约定</small> | 所有同步卷是否共享工作区的输入条目和字节额度。无论是否共享，sync_input_bytes 总上限始终生效。 |
 | <a class="api-member" id="sandboxbackend-supports-incremental" data-path="supports_incremental" href="#sandboxbackend-supports-incremental"><code>supports_incremental</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `False` · 调用约定</small> | 是否可按块交换工作区差异。声明不支持时，SDK 在创建阶段拒绝 incremental。 |
 | <a class="api-member" id="sandboxbackend-read-only-fuse" data-path="read_only_fuse" href="#sandboxbackend-read-only-fuse"><code>read_only_fuse</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `False` · 调用约定</small> | 仅限制 FUSE 挂载。为真时拒绝可写的实时卷，其他模式仍由各自的规则决定。 |
 
@@ -59,6 +60,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandboxbackend-create-open" data-path="create.open" href="#sandboxbackend-create-open"><code>open</code></a><br><code class="api-type">Callable&#91;&#91;<a href="./sessionscope">SessionScope</a>&#93;, Awaitable&#91;<a href="./backendexecution">BackendExecution</a>&#93;&#93; &#124; None</code><br><small>参数 · 仅限关键字 · 二选一 · 默认 `None`</small> | 按会话返回独立的 BackendExecution 句柄。与 run 互斥。 |
 | <a class="api-member" id="sandboxbackend-create-close" data-path="create.close" href="#sandboxbackend-create-close"><code>close</code></a><br><code class="api-type">Callable&#91;&#91;&#93;, Awaitable&#91;None&#93;&#93; &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 所有会话结束后释放共享资源。省略时无需额外清理。 |
 | <a class="api-member" id="sandboxbackend-create-supports-commands" data-path="create.supports_commands" href="#sandboxbackend-create-supports-commands"><code>supports_commands</code></a><br><code class="api-type">bool</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `False`</small> | 是否处理命令回调。默认关闭。 |
+| <a class="api-member" id="sandboxbackend-create-shared-sync-input" data-path="create.shared_sync_input" href="#sandboxbackend-create-shared-sync-input"><code>shared_sync_input</code></a><br><code class="api-type">bool</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `False`</small> | 将工作区的文件数量和字节限制应用到所有同步输入的合计。默认关闭。 |
 | <a class="api-member" id="sandboxbackend-create-supports-incremental" data-path="create.supports_incremental" href="#sandboxbackend-create-supports-incremental"><code>supports_incremental</code></a><br><code class="api-type">bool</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `False`</small> | 是否处理增量工作区的分块与清理。默认关闭。 |
 | <a class="api-member" id="sandboxbackend-create-supports-network" data-path="create.supports_network" href="#sandboxbackend-create-supports-network"><code>supports_network</code></a><br><code class="api-type">bool</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `False`</small> | 是否能实施网络策略。默认关闭。 |
 
@@ -71,6 +73,7 @@ class SandboxBackend(ABC):
     platform: str | None = None
     supports_network = False
     supports_commands = False
+    shared_sync_input = False
     supports_incremental = False
     read_only_fuse = False
 
@@ -109,6 +112,7 @@ class SandboxBackend(ABC):
         open: Callable[[SessionScope], Awaitable[BackendExecution]] | None = None,
         close: Callable[[], Awaitable[None]] | None = None,
         supports_commands: bool = False,
+        shared_sync_input: bool = False,
         supports_incremental: bool = False,
         supports_network: bool = False,
     ) -> SandboxBackend:

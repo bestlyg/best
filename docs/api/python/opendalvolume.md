@@ -13,12 +13,13 @@ pageClass: api-reference api-detail
 
 类 · `from best_sandbox import OpenDALVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/opendal.py#L52)
 
-**方法索引**　[`__init__`](#opendalvolume-init) · [`unlink`](#opendalvolume-unlink) · [`rename`](#opendalvolume-rename) · [`rmdir`](#opendalvolume-rmdir) · [`listdir`](#opendalvolume-listdir) · [`iterdir`](#opendalvolume-iterdir) · [`stat`](#opendalvolume-stat) · [`read`](#opendalvolume-read) · [`read_range`](#opendalvolume-read-range) · [`commit`](#opendalvolume-commit) · [`mkdir`](#opendalvolume-mkdir)
+**方法索引**　[`__init__`](#opendalvolume-init) · [`execution_view`](#opendalvolume-execution-view) · [`metadata_sizes`](#opendalvolume-metadata-sizes) · [`unlink`](#opendalvolume-unlink) · [`rename`](#opendalvolume-rename) · [`rmdir`](#opendalvolume-rmdir) · [`listdir`](#opendalvolume-listdir) · [`iterdir`](#opendalvolume-iterdir) · [`stat`](#opendalvolume-stat) · [`read`](#opendalvolume-read) · [`read_range`](#opendalvolume-read-range) · [`commit`](#opendalvolume-commit) · [`mkdir`](#opendalvolume-mkdir)
 
 ## 成员与类型
 
 | [`OpenDALVolume`](#opendalvolume) · 成员与类型 | 作用与约束 |
 | --- | --- |
+| <a class="api-member" id="opendalvolume-range-mode" data-path="range_mode" href="#opendalvolume-range-mode"><code>range_mode</code></a><br><code class="api-type">Literal&#91;'whole', 'range', 'adaptive'&#93;</code><br><small>只读 · 属性 · 来自 [Volume](./volume)</small> | 实时读取策略。whole 走有界整读，range 原生分块，adaptive 为可能整读的分块请求预留回退额度。 |
 | <a class="api-member" id="opendalvolume-capabilities" data-path="capabilities" href="#opendalvolume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>属性 · 调用约定</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
 
 ## `__init__`
@@ -29,6 +30,19 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="opendalvolume-init-scheme" data-path="__init__.scheme" href="#opendalvolume-init-scheme"><code>scheme</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | OpenDAL 服务名，例如 memory 或 s3。必须来自受信配置。 |
 | <a class="api-member" id="opendalvolume-init-options" data-path="__init__.options" href="#opendalvolume-init-options"><code>options</code></a><br><code class="api-type">Mapping&#91;str, str&#93; &#124; None</code><br><small>参数 · 可选 · 默认 `None`</small> | 传给宿主 Operator 的服务配置。键使用 snake_case，存储凭证不会随卷传给脚本。 |
 | <a class="api-member" id="opendalvolume-init-capabilities" data-path="__init__.capabilities" href="#opendalvolume-init-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>参数 · 仅限关键字 · 可选 · 默认 `Volume.capabilities`</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
+
+## `execution_view`
+
+| [`OpenDALVolume`](#opendalvolume) · `execution_view` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="opendalvolume-execution-view" data-path="execution_view" href="#opendalvolume-execution-view"><code>execution_view()</code></a><br><code class="api-type"><a href="./volume">Volume</a></code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 为单次执行创建只读查询视图。默认返回自身，同一来源的实时读取与元数据请求共用此视图。 |
+
+## `metadata_sizes`
+
+| [`OpenDALVolume`](#opendalvolume) · `metadata_sizes` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="opendalvolume-metadata-sizes" data-path="metadata_sizes" href="#opendalvolume-metadata-sizes"><code>metadata_sizes()</code></a><br><code class="api-type">list&#91;int &#124; None&#93; &#124; None</code><br><small>async · 方法返回 · 来自 [Volume](./volume)</small> | 按输入顺序批量返回文件大小，单项可未知。整体省略时 SDK 以受限并发逐个查询。 |
+| <a class="api-member" id="opendalvolume-metadata-sizes-paths" data-path="metadata_sizes.paths" href="#opendalvolume-metadata-sizes-paths"><code>paths</code></a><br><code class="api-type">list&#91;str&#93;</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 同一来源当前页的已授权相对文件路径，顺序与返回值一致。 |
 
 ## `unlink`
 

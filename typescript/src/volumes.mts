@@ -1,3 +1,4 @@
+import type { Budget } from "./budget.mjs";
 /** Default byte limit for file transfers and staged volume snapshots. */
 export const VOLUME_MAX_BYTES = 64 * 1024 * 1024;
 /** Validate a nonempty, relative POSIX path within a volume. */
@@ -95,6 +96,28 @@ export class VolumeFileNotFoundError extends Error {}
 /** Host-side file provider. Paths are relative. List the root with an empty string. */
 export abstract class Volume {
   capabilities = new VolumeCapabilities();
+  /** Read strategy for live callbacks. Adaptive readers can require a whole-file reservation. */
+  get rangeMode(): "whole" | "range" | "adaptive" {
+    return this.readRange === Volume.prototype.readRange ? "whole" : "range";
+  }
+  /** Return a reader shared by this source's live callbacks in one execution. */
+  executionView(): Volume {
+    return this;
+  }
+  /** Return byte sizes in input order, or undefined to let the SDK query individual files. */
+  async metadataSizes(
+    paths: readonly string[],
+  ): Promise<readonly (number | undefined)[] | undefined> {
+    return undefined;
+  }
+  /** @internal */
+  view(budget: Budget, root: string): Volume {
+    return this;
+  }
+  /** @internal */
+  get pinsMetadata() {
+    return false;
+  }
   abstract listDir(path: string): Promise<VolumeEntry[]>;
   /** Stream children to the VFS. Paged providers can override this method. */
   async *iterDir(path: string): AsyncIterable<VolumeEntry> {
@@ -192,8 +215,15 @@ export class MemoryVolume extends Volume {
     if (!data) throw new VolumeFileNotFoundError(path);
     return data;
   }
-  /** @internal */
-  slice(path: string, offset: number, length: number) {
+  override get rangeMode(): "whole" | "range" | "adaptive" {
+    return this.read !== MemoryVolume.prototype.read &&
+      this.readRange === MemoryVolume.prototype.readRange
+      ? "whole"
+      : "range";
+  }
+  override async readRange(path: string, offset: number, length: number) {
+    if (this.read !== MemoryVolume.prototype.read)
+      return super.readRange(path, offset, length);
     return this.data(path).slice(offset, offset + length);
   }
   /** @internal */

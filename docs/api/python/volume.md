@@ -13,13 +13,27 @@ pageClass: api-reference api-detail
 
 类 · `from best_sandbox import Volume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/volumes.py#L112)
 
-**方法索引**　[`listdir`](#volume-listdir) · [`iterdir`](#volume-iterdir) · [`read`](#volume-read) · [`stat`](#volume-stat) · [`read_range`](#volume-read-range) · [`commit`](#volume-commit) · [`unlink`](#volume-unlink) · [`rename`](#volume-rename) · [`mkdir`](#volume-mkdir) · [`rmdir`](#volume-rmdir)
+**方法索引**　[`execution_view`](#volume-execution-view) · [`metadata_sizes`](#volume-metadata-sizes) · [`listdir`](#volume-listdir) · [`iterdir`](#volume-iterdir) · [`read`](#volume-read) · [`stat`](#volume-stat) · [`read_range`](#volume-read-range) · [`commit`](#volume-commit) · [`unlink`](#volume-unlink) · [`rename`](#volume-rename) · [`mkdir`](#volume-mkdir) · [`rmdir`](#volume-rmdir)
 
 ## 成员与类型
 
 | [`Volume`](#volume) · 成员与类型 | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="volume-capabilities" data-path="capabilities" href="#volume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>属性 · 默认 `VolumeCapabilities()` · 调用约定</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
+| <a class="api-member" id="volume-range-mode" data-path="range_mode" href="#volume-range-mode"><code>range_mode</code></a><br><code class="api-type">Literal&#91;'whole', 'range', 'adaptive'&#93;</code><br><small>只读 · 属性</small> | 实时读取策略。whole 走有界整读，range 原生分块，adaptive 为可能整读的分块请求预留回退额度。 |
+
+## `execution_view`
+
+| [`Volume`](#volume) · `execution_view` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="volume-execution-view" data-path="execution_view" href="#volume-execution-view"><code>execution_view()</code></a><br><code class="api-type"><a href="./volume">Volume</a></code><br><small>方法返回</small> | 为单次执行创建只读查询视图。默认返回自身，同一来源的实时读取与元数据请求共用此视图。 |
+
+## `metadata_sizes`
+
+| [`Volume`](#volume) · `metadata_sizes` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="volume-metadata-sizes" data-path="metadata_sizes" href="#volume-metadata-sizes"><code>metadata_sizes()</code></a><br><code class="api-type">list&#91;int &#124; None&#93; &#124; None</code><br><small>async · 方法返回</small> | 按输入顺序批量返回文件大小，单项可未知。整体省略时 SDK 以受限并发逐个查询。 |
+| <a class="api-member" id="volume-metadata-sizes-paths" data-path="metadata_sizes.paths" href="#volume-metadata-sizes-paths"><code>paths</code></a><br><code class="api-type">list&#91;str&#93;</code><br><small>参数 · 必填</small> | 同一来源当前页的已授权相对文件路径，顺序与返回值一致。 |
 
 ## `listdir`
 
@@ -103,6 +117,19 @@ pageClass: api-reference api-detail
 class Volume(ABC):
     """Host-side file provider. Paths are relative. List the root with an empty string."""
     capabilities = VolumeCapabilities()
+
+    @property
+    def range_mode(self) -> Literal["whole", "range", "adaptive"]:
+        """Use bounded fallback, native ranges, or ranges with possible full responses."""
+        ...
+
+    def execution_view(self) -> Volume:
+        """Return the read provider shared by this source's live callbacks in one execution."""
+        ...
+
+    async def metadata_sizes(self, paths: list[str]) -> list[int | None] | None:
+        """Return aligned byte sizes for authorized relative files, or None for individual lookup."""
+        ...
 
     @abstractmethod
     async def listdir(self, path: str) -> list[VolumeEntry]: ...

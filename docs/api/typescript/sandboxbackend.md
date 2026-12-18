@@ -24,6 +24,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandboxbackend-platform" data-path="platform" href="#sandboxbackend-platform"><code>platform</code></a><br><code class="api-type">NodeJS.Platform</code><br><small>只读 · 属性 · 可选</small> | 可选的宿主系统名，通过 sys.platform 或 process.platform 对照。省略时不限制宿主。与事件中的后端名称独立。 |
 | <a class="api-member" id="sandboxbackend-supportscommands" data-path="supportsCommands" href="#sandboxbackend-supportscommands"><code>supportsCommands</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性</small> | 是否可以把脚本中的命令转交宿主回调。为假时注册命令会导致会话创建失败。 |
 | <a class="api-member" id="sandboxbackend-supportsnetwork" data-path="supportsNetwork" href="#sandboxbackend-supportsnetwork"><code>supportsNetwork</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性</small> | 是否能强制执行网络策略。默认关闭，声明支持后实现方负责落实域名等限制。 |
+| <a class="api-member" id="sandboxbackend-sharedsyncinput" data-path="sharedSyncInput" href="#sandboxbackend-sharedsyncinput"><code>sharedSyncInput</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性</small> | 所有同步卷是否共享工作区的输入条目和字节额度。无论是否共享，sync_input_bytes 总上限始终生效。 |
 | <a class="api-member" id="sandboxbackend-supportsincremental" data-path="supportsIncremental" href="#sandboxbackend-supportsincremental"><code>supportsIncremental</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性</small> | 是否可按块交换工作区差异。声明不支持时，SDK 在创建阶段拒绝 incremental。 |
 | <a class="api-member" id="sandboxbackend-readonlyfuse" data-path="readOnlyFuse" href="#sandboxbackend-readonlyfuse"><code>readOnlyFuse</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性</small> | 仅限制 FUSE 挂载。为真时拒绝可写的实时卷，其他模式仍由各自的规则决定。 |
 
@@ -60,6 +61,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandboxbackend-create-options-name" data-path="create.options.name" href="#sandboxbackend-create-options-name"><code>options.<wbr>name</code></a><br><code class="api-type">string</code><br><small>字段 · 必填</small> | 事件中的后端名称。必须是非空字符串，不用于选择驱动。 |
 | <a class="api-member" id="sandboxbackend-create-options-close" data-path="create.options.close" href="#sandboxbackend-create-options-close"><code>options.<wbr>close</code></a><br><code class="api-type"><a href="./sandboxbackend">SandboxBackend</a>&#91;"close"&#93;</code><br><small>字段 · 可选</small> | 所有会话结束后释放共享资源。省略时无需额外清理。 |
 | <a class="api-member" id="sandboxbackend-create-options-supportscommands" data-path="create.options.supportsCommands" href="#sandboxbackend-create-options-supportscommands"><code>options.<wbr>supportsCommands</code></a><br><code class="api-type">boolean</code><br><small>字段 · 可选</small> | 是否处理命令回调。默认关闭。 |
+| <a class="api-member" id="sandboxbackend-create-options-sharedsyncinput" data-path="create.options.sharedSyncInput" href="#sandboxbackend-create-options-sharedsyncinput"><code>options.<wbr>sharedSyncInput</code></a><br><code class="api-type">boolean</code><br><small>字段 · 可选</small> | 将工作区的文件数量和字节限制应用到所有同步输入的合计。默认关闭。 |
 | <a class="api-member" id="sandboxbackend-create-options-supportsincremental" data-path="create.options.supportsIncremental" href="#sandboxbackend-create-options-supportsincremental"><code>options.<wbr>supportsIncremental</code></a><br><code class="api-type">boolean</code><br><small>字段 · 可选</small> | 是否处理增量工作区的分块与清理。默认关闭。 |
 | <a class="api-member" id="sandboxbackend-create-options-supportsnetwork" data-path="create.options.supportsNetwork" href="#sandboxbackend-create-options-supportsnetwork"><code>options.<wbr>supportsNetwork</code></a><br><code class="api-type">boolean</code><br><small>字段 · 可选</small> | 是否能实施网络策略。默认关闭。 |
 | <a class="api-member" id="sandboxbackend-create-options-run" data-path="create.options.run" href="#sandboxbackend-create-options-run"><code>options.<wbr>run</code></a><br><code class="api-type">NonNullable&lt;<a href="./sandboxbackend">SandboxBackend</a>&#91;"run"&#93;&gt;</code><br><small>字段 · 二选一</small> | 按调用接收作用域、协议帧和回调。默认 open 将作用域绑定到本次会话。 |
@@ -75,6 +77,7 @@ export declare abstract class SandboxBackend {
   readonly platform?: NodeJS.Platform;
   readonly supportsCommands: boolean;
   readonly supportsNetwork: boolean;
+  readonly sharedSyncInput: boolean;
   readonly supportsIncremental: boolean;
   readonly readOnlyFuse: boolean;
   /** Stateless entry point, bound to each session by the default open. */
@@ -94,6 +97,7 @@ export declare abstract class SandboxBackend {
       name: string;
       close?: SandboxBackend["close"];
       supportsCommands?: boolean;
+      sharedSyncInput?: boolean;
       supportsIncremental?: boolean;
       supportsNetwork?: boolean;
     } & (

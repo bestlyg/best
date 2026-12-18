@@ -123,10 +123,11 @@ class StagedFiles:
     def accept(self, trees):
         if not isinstance(trees, Mapping):
             raise TypeError("Invalid backend trees")
+        delta = InlineBudget(self.limits) if self.shared else None
         for name, tree in trees.items():
             if name not in self.original or not isinstance(tree, Mapping):
                 raise ValueError("Expected a writable synchronized mount")
-            # SyncBackend already budgets its explicit delta independently of input.
+            # Shared inputs have an independent output delta, including deletions.
             incremental = self.transfer is not None and name == WORKSPACE_NAME
             if incremental and len(tree) > self.transfer.max_files:
                 raise ValueError("Invalid workspace manifest")
@@ -139,6 +140,15 @@ class StagedFiles:
                 if not incremental:
                     budget.charge(0 if value is None else encoded_size(value))
                 after[path] = value
+            if delta is not None and not incremental:
+                before = self.original[name][0]
+                for path in before.keys() | after.keys():
+                    if path not in after:
+                        delta.charge(0)
+                    elif path not in before or before[path] != after[path]:
+                        delta.charge(
+                            0 if after[path] is None else encoded_size(after[path])
+                        )
             validate_parents(after)
             self.updates[name] = after
         if self.transfer and WORKSPACE_NAME in self.original:

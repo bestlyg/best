@@ -15,13 +15,14 @@ pageClass: api-reference api-detail
 
 类 · `import { ArchiveVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/archives.mts#L25)
 
-**方法索引**　[`constructor`](#archivevolume-constructor) · [`listDir`](#archivevolume-listdir) · [`iterDir`](#archivevolume-iterdir) · [`stat`](#archivevolume-stat) · [`commit`](#archivevolume-commit) · [`unlink`](#archivevolume-unlink) · [`rename`](#archivevolume-rename) · [`mkdir`](#archivevolume-mkdir) · [`rmdir`](#archivevolume-rmdir) · [`read`](#archivevolume-read) · [`readRange`](#archivevolume-readrange)
+**方法索引**　[`constructor`](#archivevolume-constructor) · [`executionView`](#archivevolume-executionview) · [`metadataSizes`](#archivevolume-metadatasizes) · [`listDir`](#archivevolume-listdir) · [`iterDir`](#archivevolume-iterdir) · [`stat`](#archivevolume-stat) · [`commit`](#archivevolume-commit) · [`unlink`](#archivevolume-unlink) · [`rename`](#archivevolume-rename) · [`mkdir`](#archivevolume-mkdir) · [`rmdir`](#archivevolume-rmdir) · [`read`](#archivevolume-read) · [`readRange`](#archivevolume-readrange)
 
 ## 成员与类型
 
 | [`ArchiveVolume`](#archivevolume) · 成员与类型 | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="archivevolume-capabilities" data-path="capabilities" href="#archivevolume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>属性 · 来自 [Volume](./volume)</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
+| <a class="api-member" id="archivevolume-rangemode" data-path="rangeMode" href="#archivevolume-rangemode"><code>rangeMode</code></a><br><code class="api-type">"whole" &#124; "range" &#124; "adaptive"</code><br><small>只读 · 属性 · 来自 [Volume](./volume)</small> | 实时读取策略。whole 走有界整读，range 原生分块，adaptive 为可能整读的分块请求预留回退额度。 |
 
 ## `constructor`
 
@@ -29,6 +30,19 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="archivevolume-constructor" data-path="constructor" href="#archivevolume-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./archivevolume">ArchiveVolume</a></code><br><small>构造</small> | 直接查看内存中的 ZIP，保留空目录。首次访问只建立目录索引，读取文件时解压并校验该条目。只读，解压后累计最多 32 MiB。 |
 | <a class="api-member" id="archivevolume-constructor-data" data-path="constructor.data" href="#archivevolume-constructor-data"><code>data</code></a><br><code class="api-type">Uint8Array</code><br><small>参数 · 必填</small> | 完整 ZIP 字节，输入最多 64 MiB。首次访问时统一检查路径、条目类型、数量和解压大小。 |
+
+## `executionView`
+
+| [`ArchiveVolume`](#archivevolume) · `executionView` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="archivevolume-executionview" data-path="executionView" href="#archivevolume-executionview"><code>executionView()</code></a><br><code class="api-type"><a href="./volume">Volume</a></code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 为单次执行创建只读查询视图。默认返回自身，同一来源的实时读取与元数据请求共用此视图。 |
+
+## `metadataSizes`
+
+| [`ArchiveVolume`](#archivevolume) · `metadataSizes` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="archivevolume-metadatasizes" data-path="metadataSizes" href="#archivevolume-metadatasizes"><code>metadataSizes()</code></a><br><code class="api-type">Promise&lt;readonly (number &#124; undefined)&#91;&#93; &#124; undefined&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 按输入顺序批量返回文件大小，单项可未知。整体省略时 SDK 以受限并发逐个查询。 |
+| <a class="api-member" id="archivevolume-metadatasizes-paths" data-path="metadataSizes.paths" href="#archivevolume-metadatasizes-paths"><code>paths</code></a><br><code class="api-type">readonly string&#91;&#93;</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 同一来源当前页的已授权相对文件路径，顺序与返回值一致。 |
 
 ## `listDir`
 

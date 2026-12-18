@@ -13,13 +13,14 @@ pageClass: api-reference api-detail
 
 类 · `import { HttpVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/http.mts#L15)
 
-**方法索引**　[`constructor`](#httpvolume-constructor) · [`commit`](#httpvolume-commit) · [`unlink`](#httpvolume-unlink) · [`rename`](#httpvolume-rename) · [`mkdir`](#httpvolume-mkdir) · [`rmdir`](#httpvolume-rmdir) · [`listDir`](#httpvolume-listdir) · [`iterDir`](#httpvolume-iterdir) · [`stat`](#httpvolume-stat) · [`read`](#httpvolume-read) · [`readRange`](#httpvolume-readrange)
+**方法索引**　[`constructor`](#httpvolume-constructor) · [`executionView`](#httpvolume-executionview) · [`metadataSizes`](#httpvolume-metadatasizes) · [`commit`](#httpvolume-commit) · [`unlink`](#httpvolume-unlink) · [`rename`](#httpvolume-rename) · [`mkdir`](#httpvolume-mkdir) · [`rmdir`](#httpvolume-rmdir) · [`listDir`](#httpvolume-listdir) · [`iterDir`](#httpvolume-iterdir) · [`stat`](#httpvolume-stat) · [`read`](#httpvolume-read) · [`readRange`](#httpvolume-readrange)
 
 ## 成员与类型
 
 | [`HttpVolume`](#httpvolume) · 成员与类型 | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="httpvolume-capabilities" data-path="capabilities" href="#httpvolume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>属性 · 来自 [Volume](./volume)</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
+| <a class="api-member" id="httpvolume-rangemode" data-path="rangeMode" href="#httpvolume-rangemode"><code>rangeMode</code></a><br><code class="api-type">"adaptive"</code><br><small>只读 · 属性</small> | 实时读取策略。whole 走有界整读，range 原生分块，adaptive 为可能整读的分块请求预留回退额度。 |
 
 ## `constructor`
 
@@ -29,6 +30,19 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="httpvolume-constructor-files" data-path="constructor.files" href="#httpvolume-constructor-files"><code>files</code></a><br><code class="api-type">Record&lt;string, string&gt;</code><br><small>参数 · 必填</small> | 卷内文件名到受信 HTTP(S) URL 的固定映射。目录从文件名推导，读取时由宿主下载。 |
 | <a class="api-member" id="httpvolume-constructor-options" data-path="constructor.options" href="#httpvolume-constructor-options"><code>options</code></a><br><code class="api-type">{ headers?: Record&lt;string, string&gt;; }</code><br><small>参数 · 可选 · 默认 `{}`</small> | 外部下载选项，默认不额外添加请求头。 |
 | <a class="api-member" id="httpvolume-constructor-options-headers" data-path="constructor.options.headers" href="#httpvolume-constructor-options-headers"><code>options.<wbr>headers</code></a><br><code class="api-type">Record&lt;string, string&gt;</code><br><small>字段 · 可选</small> | 由宿主发送的 HTTP 头。不要对多个不同信任域共用敏感头。 |
+
+## `executionView`
+
+| [`HttpVolume`](#httpvolume) · `executionView` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="httpvolume-executionview" data-path="executionView" href="#httpvolume-executionview"><code>executionView()</code></a><br><code class="api-type"><a href="./volume">Volume</a></code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 为单次执行创建只读查询视图。默认返回自身，同一来源的实时读取与元数据请求共用此视图。 |
+
+## `metadataSizes`
+
+| [`HttpVolume`](#httpvolume) · `metadataSizes` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="httpvolume-metadatasizes" data-path="metadataSizes" href="#httpvolume-metadatasizes"><code>metadataSizes()</code></a><br><code class="api-type">Promise&lt;readonly (number &#124; undefined)&#91;&#93; &#124; undefined&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 按输入顺序批量返回文件大小，单项可未知。整体省略时 SDK 以受限并发逐个查询。 |
+| <a class="api-member" id="httpvolume-metadatasizes-paths" data-path="metadataSizes.paths" href="#httpvolume-metadatasizes-paths"><code>paths</code></a><br><code class="api-type">readonly string&#91;&#93;</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 同一来源当前页的已授权相对文件路径，顺序与返回值一致。 |
 
 ## `commit`
 
@@ -117,6 +131,7 @@ export declare class HttpVolume extends Volume {
       headers?: Record<string, string>;
     },
   );
+  get rangeMode(): "adaptive";
   listDir(path: string): Promise<VolumeEntry[]>;
   iterDir(path: string): AsyncIterable<VolumeEntry>;
   stat(path: string): Promise<VolumeFileStat>;

@@ -135,10 +135,11 @@ export class StagedFiles {
   }
   accept(trees: Record<string, BackendFileTree> = {}) {
     if (!isRecord(trees)) throw Error("Invalid backend trees");
+    const delta = this.shared ? new InlineBudget(this.limits) : undefined;
     for (const [name, tree] of Object.entries(trees)) {
       if (!this.original.has(name) || !isRecord(tree))
         throw Error("Expected a writable synchronized mount");
-      // SyncBackend already budgets its explicit delta independently of input.
+      // Shared inputs have an independent output delta, including deletions.
       const incremental = name === WORKSPACE_NAME && this.transfer;
       if (incremental && Object.keys(tree).length > incremental.fileLimit)
         throw Error("Invalid workspace manifest");
@@ -151,6 +152,14 @@ export class StagedFiles {
         if (!incremental)
           budget.charge(value === null ? 0 : encodedSize(value));
         after[path] = value;
+      }
+      if (delta && !incremental) {
+        const before = this.original.get(name)!.tree;
+        for (const path of Object.keys(before))
+          if (!Object.hasOwn(after, path)) delta.charge(0);
+        for (const [path, value] of Object.entries(after))
+          if (!Object.hasOwn(before, path) || before[path] !== value)
+            delta.charge(value === null ? 0 : encodedSize(value));
       }
       validateParents(after);
       this.updates[name] = after;

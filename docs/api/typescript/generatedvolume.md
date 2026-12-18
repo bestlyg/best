@@ -13,13 +13,14 @@ pageClass: api-reference api-detail
 
 类 · `import { GeneratedVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/views.mts#L221)
 
-**方法索引**　[`constructor`](#generatedvolume-constructor) · [`listDir`](#generatedvolume-listdir) · [`stat`](#generatedvolume-stat) · [`commit`](#generatedvolume-commit) · [`unlink`](#generatedvolume-unlink) · [`rename`](#generatedvolume-rename) · [`mkdir`](#generatedvolume-mkdir) · [`rmdir`](#generatedvolume-rmdir) · [`iterDir`](#generatedvolume-iterdir) · [`read`](#generatedvolume-read) · [`readRange`](#generatedvolume-readrange)
+**方法索引**　[`constructor`](#generatedvolume-constructor) · [`executionView`](#generatedvolume-executionview) · [`metadataSizes`](#generatedvolume-metadatasizes) · [`listDir`](#generatedvolume-listdir) · [`stat`](#generatedvolume-stat) · [`commit`](#generatedvolume-commit) · [`unlink`](#generatedvolume-unlink) · [`rename`](#generatedvolume-rename) · [`mkdir`](#generatedvolume-mkdir) · [`rmdir`](#generatedvolume-rmdir) · [`iterDir`](#generatedvolume-iterdir) · [`read`](#generatedvolume-read) · [`readRange`](#generatedvolume-readrange)
 
 ## 成员与类型
 
 | [`GeneratedVolume`](#generatedvolume) · 成员与类型 | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="generatedvolume-capabilities" data-path="capabilities" href="#generatedvolume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>属性 · 来自 [Volume](./volume)</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
+| <a class="api-member" id="generatedvolume-rangemode" data-path="rangeMode" href="#generatedvolume-rangemode"><code>rangeMode</code></a><br><code class="api-type">"whole" &#124; "range" &#124; "adaptive"</code><br><small>只读 · 属性 · 来自 [Volume](./volume)</small> | 实时读取策略。whole 走有界整读，range 原生分块，adaptive 为可能整读的分块请求预留回退额度。 |
 
 ## `constructor`
 
@@ -28,6 +29,19 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="generatedvolume-constructor" data-path="constructor" href="#generatedvolume-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./generatedvolume">GeneratedVolume</a></code><br><small>构造</small> | 首次读取时调用宿主函数生成文件。结果占宿主内存。同步挂载会在脚本启动前读取全部可见文件。 |
 | <a class="api-member" id="generatedvolume-constructor-files" data-path="constructor.files" href="#generatedvolume-constructor-files"><code>files</code></a><br><code class="api-type">Readonly&lt;Record&lt;string, () =&gt; string &#124; Uint8Array &#124; Promise&lt;string &#124; Uint8Array&gt;&gt;&gt;</code><br><small>参数 · 必填</small> | 每个相对路径对应一个无参数宿主函数，可同步或异步返回 UTF-8 文本或字节。 |
 | <a class="api-member" id="generatedvolume-constructor-maxbytes" data-path="constructor.maxBytes" href="#generatedvolume-constructor-maxbytes"><code>maxBytes</code></a><br><code class="api-type">number</code><br><small>参数 · 可选 · 默认 `8 << 20`</small> | 同一实例所有生成文件的内容总上限，默认 8 MiB，最大 64 MiB。回调本身要限制计算和临时分配。 |
+
+## `executionView`
+
+| [`GeneratedVolume`](#generatedvolume) · `executionView` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="generatedvolume-executionview" data-path="executionView" href="#generatedvolume-executionview"><code>executionView()</code></a><br><code class="api-type"><a href="./volume">Volume</a></code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 为单次执行创建只读查询视图。默认返回自身，同一来源的实时读取与元数据请求共用此视图。 |
+
+## `metadataSizes`
+
+| [`GeneratedVolume`](#generatedvolume) · `metadataSizes` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="generatedvolume-metadatasizes" data-path="metadataSizes" href="#generatedvolume-metadatasizes"><code>metadataSizes()</code></a><br><code class="api-type">Promise&lt;readonly (number &#124; undefined)&#91;&#93; &#124; undefined&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 按输入顺序批量返回文件大小，单项可未知。整体省略时 SDK 以受限并发逐个查询。 |
+| <a class="api-member" id="generatedvolume-metadatasizes-paths" data-path="metadataSizes.paths" href="#generatedvolume-metadatasizes-paths"><code>paths</code></a><br><code class="api-type">readonly string&#91;&#93;</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 同一来源当前页的已授权相对文件路径，顺序与返回值一致。 |
 
 ## `listDir`
 

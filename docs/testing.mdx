@@ -2,6 +2,35 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 # 验证与发布
 
+## 扩展契约测试 {#extension-contracts}
+
+用 SDK 自带的检查函数验证第三方实现。卷测试需要独立的根目录，初始只有 `sample.txt`，内容为六个字节 `sample`。默认检查列举、读取、大小、范围读取和超限拒绝。开启写测试会新建 `probe`，以同一版本并发写入两次，验证只有一次成功，最后删除该文件。请使用专用测试数据。
+
+```python
+from best_sandbox import MemoryVolume, VolumeCapabilities
+from best_sandbox.testing import check_backend_contract, check_volume_contract
+
+volume = MemoryVolume({"sample.txt": "sample"}, capabilities=VolumeCapabilities.read_write())
+await check_volume_contract(volume, writable=True)
+# backend 为测试专用实例
+await check_backend_contract(backend)
+```
+
+```ts
+import { MemoryVolume, VolumeCapabilities } from "best-sandbox"
+import { checkBackendContract, checkVolumeContract } from "best-sandbox/testing"
+
+const volume = new MemoryVolume({ "sample.txt": "sample" }, {
+  capabilities: VolumeCapabilities.readWrite()
+})
+await checkVolumeContract(volume, { writable: true })
+await checkBackendContract(backend)
+```
+
+后端检查需要 Bash 与同步工作区。它执行两个短脚本，检查第一次成功写入、第二次退出码为 7 时未覆盖结果，以及关闭后会话列表已清空。最终会关闭传入的后端。实际连接服务可能产生费用。取消、操作系统隔离、远端资源回收和真实挂载仍需在目标环境额外验证。
+
+两端的 `test_extension_contracts.py` 和 `extension-contracts.test.mjs` 读取同一份 `contracts/bridge.json`。修改卷行为时同步验证权限过滤、批量结果、视图生命周期和输入输出限制。
+
 ## 验证文件视图
 
 两端的 `test_views.py` 和 `views.test.mjs` 验证文件别名、子树、生成次数、只读约束、私有修改、Git 提交、ZIP 和 SQLite。跨语言测试在同一个 SQLite 文件中核对版本冲突。分页用一万个模拟条目核对首屏、回退和续读，真实 FUSE 挂载需要额外启用下文对应环境。

@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:VolumeFileNotFoundError -->
 
-类 · `import { VolumeFileNotFoundError } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/volumes.mts#L94)
+类 · `import { VolumeFileNotFoundError } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/volumes.mts#L95)
 
 ## 成员与类型
 

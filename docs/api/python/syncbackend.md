@@ -22,6 +22,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="syncbackend-supports-commands" data-path="supports_commands" href="#syncbackend-supports-commands"><code>supports_commands</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `False` · 调用约定 · 来自 [SandboxBackend](./sandboxbackend)</small> | 是否可以把脚本中的命令转交宿主回调。为假时注册命令会导致会话创建失败。 |
 | <a class="api-member" id="syncbackend-supports-incremental" data-path="supports_incremental" href="#syncbackend-supports-incremental"><code>supports_incremental</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `False` · 调用约定 · 来自 [SandboxBackend](./sandboxbackend)</small> | 是否可按块交换工作区差异。声明不支持时，SDK 在创建阶段拒绝 incremental。 |
 | <a class="api-member" id="syncbackend-read-only-fuse" data-path="read_only_fuse" href="#syncbackend-read-only-fuse"><code>read_only_fuse</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `False` · 调用约定 · 来自 [SandboxBackend](./sandboxbackend)</small> | 仅限制 FUSE 挂载。为真时拒绝可写的实时卷，其他模式仍由各自的规则决定。 |
+| <a class="api-member" id="syncbackend-shared-sync-input" data-path="shared_sync_input" href="#syncbackend-shared-sync-input"><code>shared_sync_input</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `True` · 调用约定</small> | 所有同步卷是否共享工作区的输入条目和字节额度。无论是否共享，sync_input_bytes 总上限始终生效。 |
 | <a class="api-member" id="syncbackend-name" data-path="name" href="#syncbackend-name"><code>name</code></a><br><code class="api-type">str</code><br><small>属性 · 默认 `'sync'` · 调用约定</small> | 区分后端的名称，记录到每个生命周期事件的 backend 字段。 |
 
 ## `__init__`
@@ -49,6 +50,7 @@ pageClass: api-reference api-detail
 ```python
 class SyncBackend(SandboxBackend):
     """Bridge a trusted isolated job API using absolute paths and bytes, without a local execution process."""
+    shared_sync_input = True
     name = 'sync'
 
     def __init__(self, execute: Callable[[SyncRequest], Awaitable[SyncResult]]): ...

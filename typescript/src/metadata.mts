@@ -1,4 +1,3 @@
-import { HttpVolume } from "./http.mjs";
 import type { VirtualFileSystem } from "./vfs.mjs";
 import {
   VolumeFileNotFoundError,
@@ -18,16 +17,24 @@ type Directory = {
 /** Per-execution authorized metadata, paging and whole-file fallback. */
 export class DirectoryCache {
   private generation = 0;
-  private http = new Map<Volume, Volume>();
+  private readers = new Map<Volume, Volume>();
   reader(volume: Volume, path: string): readonly [Volume, string] {
-    const [v, p] = reader(volume, path);
-    if (v.constructor !== HttpVolume) return [v, p];
-    if (!this.http.has(v))
-      this.http.set(
-        v,
-        (v as HttpVolume).view(this.budget, String(this.http.size)),
-      );
-    return [this.http.get(v)!, p];
+    const [source, p] = reader(volume, path);
+    let view = this.readers.get(source);
+    if (!view) {
+      const custom = source.executionView();
+      if (!(custom instanceof Volume) || !custom.capabilities.read)
+        throw TypeError("Expected a readable execution view");
+      view = custom.view(this.budget, String(this.readers.size));
+      if (
+        !["range", "whole", "adaptive"].includes(view.rangeMode) ||
+        (view.rangeMode !== "whole" &&
+          view.readRange === Volume.prototype.readRange)
+      )
+        throw Error("Invalid volume range mode");
+      this.readers.set(source, view);
+    }
+    return [view, p];
   }
   constructor(
     private vfs: VirtualFileSystem,
@@ -150,7 +157,7 @@ export class DirectoryCache {
     if (size === undefined && listing) return;
     if (size === undefined || !Number.isSafeInteger(size) || size < 0)
       throw Error("Missing or invalid file size");
-    if (v.constructor !== HttpVolume)
+    if (!v.pinsMetadata)
       this.budget.put(
         key,
         size,
@@ -165,19 +172,49 @@ export class DirectoryCache {
   }
   private async details(path: string, children: VolumeEntry[]) {
     const sizes = new Map<string, number | undefined>();
-    const missing = children.filter(
-      (child) => child.type === "file" && child.size === undefined,
-    );
-    await this.budget.metadata(missing, async ({ name }) => {
+    const groups = new Map<
+      Volume,
+      { name: string; full: string; p: string }[]
+    >();
+    for (const { name, type, size } of children) {
+      if (type !== "file" || size !== undefined) continue;
       const full = path + "/" + name;
-      const [volume, p] = this.vfs.resolve(full, "read");
-      const source =
-        volume.constructor === HttpVolume ? this.reader(volume, p)[0] : volume;
-      sizes.set(
-        name,
-        await this.size(full, source, p, true).catch(() => undefined),
-      );
-    });
+      const [source, p] = this.reader(...this.vfs.resolve(full, "read"));
+      const cached = this.budget.get<number>(this.key("size", full));
+      if (cached !== undefined) {
+        sizes.set(name, cached);
+        continue;
+      }
+      if (!groups.has(source)) groups.set(source, []);
+      groups.get(source)!.push({ name, full, p });
+    }
+    for (const [source, group] of groups) {
+      const values = await source.metadataSizes(group.map((item) => item.p));
+      if (values === undefined) {
+        await this.budget.metadata(group, async ({ name, full, p }) => {
+          sizes.set(
+            name,
+            await this.size(full, source, p, true).catch(() => undefined),
+          );
+        });
+        continue;
+      }
+      if (!Array.isArray(values) || values.length !== group.length)
+        throw Error("Invalid batch metadata");
+      for (const [i, { name, full }] of group.entries()) {
+        const value = values[i];
+        if (value === undefined) continue;
+        if (!Number.isSafeInteger(value) || value < 0)
+          throw Error("Invalid batch metadata");
+        sizes.set(name, value);
+        this.budget.put(
+          this.key("size", full),
+          value,
+          128 + Buffer.byteLength(full),
+          source.capabilities.writable ? 250 : undefined,
+        );
+      }
+    }
     return sizes;
   }
   private async buildPage(path: string, offset: number, details: boolean) {

@@ -42,11 +42,10 @@ from .plugins import (
 )
 from .runtimes import RuntimeKind, _runtime_names
 from .vfs import VirtualFileSystem, _file, _merge_mounts
-from .views import _reader, _storage_paths
+from .views import _storage_paths
 from .volumes import (
     VOLUME_MAX_BYTES,
     DirectoryVolume,
-    HttpVolume,
     MemoryVolume,
     Volume,
     VolumeCapabilities,
@@ -800,10 +799,7 @@ class SandboxSession:
                 or not 0 <= length <= budget.chunk
             ):
                 budget.fail("Volume chunk limit exceeded")
-            if type(v) is MemoryVolume:
-                # Slice immutable source bytes without materializing a fallback copy.
-                data = v._data(p)[offset : offset + length]
-            elif type(v).read_range is Volume.read_range:
+            if v.range_mode == "whole":
                 whole = await directories.whole(path, v, p)
                 data = whole[offset : offset + length]
             else:
@@ -892,12 +888,10 @@ class SandboxSession:
         if self._pending is not None:
             raise RuntimeError("Commit or discard pending changes first")
         limits = self.scope.limits
-        from .sync import SyncBackend
-
         backend = self.owner.backend
         mounts = self._plan_mounts(self.mounts)
         staged = StagedFiles(
-            self.vfs, limits, bool(self._token), isinstance(backend, SyncBackend)
+            self.vfs, limits, bool(self._token), backend.shared_sync_input
         )
         self._live = await staged.prepare(mounts)
         transfer = staged.transfer
@@ -947,12 +941,11 @@ class SandboxSession:
             if method in ("list", "stat"):
                 amount = budget.directory_bytes
             elif method == "read":
-                source, _ = _reader(*self.vfs._resolve(frame["path"], "read"))
+                source, _ = directories.reader(
+                    *self.vfs._resolve(frame["path"], "read")
+                )
                 amount = budget.chunk
-                if type(source) is HttpVolume or (
-                    type(source) is not MemoryVolume
-                    and type(source).read_range is Volume.read_range
-                ):
+                if source.range_mode != "range":
                     amount = max(amount, budget.fallback)
             elif method in ("write", "truncate"):
                 amount = budget.fallback

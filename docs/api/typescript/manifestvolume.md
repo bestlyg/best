@@ -13,13 +13,14 @@ pageClass: api-reference api-detail
 
 类 · `import { ManifestVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/views.mts#L142)
 
-**方法索引**　[`constructor`](#manifestvolume-constructor) · [`listDir`](#manifestvolume-listdir) · [`read`](#manifestvolume-read) · [`stat`](#manifestvolume-stat) · [`readRange`](#manifestvolume-readrange) · [`commit`](#manifestvolume-commit) · [`unlink`](#manifestvolume-unlink) · [`rename`](#manifestvolume-rename) · [`mkdir`](#manifestvolume-mkdir) · [`rmdir`](#manifestvolume-rmdir) · [`iterDir`](#manifestvolume-iterdir)
+**方法索引**　[`constructor`](#manifestvolume-constructor) · [`executionView`](#manifestvolume-executionview) · [`metadataSizes`](#manifestvolume-metadatasizes) · [`listDir`](#manifestvolume-listdir) · [`read`](#manifestvolume-read) · [`stat`](#manifestvolume-stat) · [`readRange`](#manifestvolume-readrange) · [`commit`](#manifestvolume-commit) · [`unlink`](#manifestvolume-unlink) · [`rename`](#manifestvolume-rename) · [`mkdir`](#manifestvolume-mkdir) · [`rmdir`](#manifestvolume-rmdir) · [`iterDir`](#manifestvolume-iterdir)
 
 ## 成员与类型
 
 | [`ManifestVolume`](#manifestvolume) · 成员与类型 | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="manifestvolume-capabilities" data-path="capabilities" href="#manifestvolume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>属性 · 来自 [Volume](./volume)</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
+| <a class="api-member" id="manifestvolume-rangemode" data-path="rangeMode" href="#manifestvolume-rangemode"><code>rangeMode</code></a><br><code class="api-type">"whole" &#124; "range" &#124; "adaptive"</code><br><small>只读 · 属性 · 来自 [Volume](./volume)</small> | 实时读取策略。whole 走有界整读，range 原生分块，adaptive 为可能整读的分块请求预留回退额度。 |
 
 ## `constructor`
 
@@ -27,6 +28,19 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="manifestvolume-constructor" data-path="constructor" href="#manifestvolume-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./manifestvolume">ManifestVolume</a></code><br><small>构造</small> | 只公开宿主选中的文件，可以跨卷重命名。映射固定，源内容仍可变化。每个别名都要单独授权。 |
 | <a class="api-member" id="manifestvolume-constructor-files" data-path="constructor.files" href="#manifestvolume-constructor-files"><code>files</code></a><br><code class="api-type">Readonly&lt;Record&lt;string, readonly &#91;<a href="./volume">Volume</a>, string&#93;&gt;&gt;</code><br><small>参数 · 必填</small> | 键是公开的相对路径，值是来源卷和源文件相对路径的二元组。只列出明确选中的文件及其父目录。 |
+
+## `executionView`
+
+| [`ManifestVolume`](#manifestvolume) · `executionView` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="manifestvolume-executionview" data-path="executionView" href="#manifestvolume-executionview"><code>executionView()</code></a><br><code class="api-type"><a href="./volume">Volume</a></code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 为单次执行创建只读查询视图。默认返回自身，同一来源的实时读取与元数据请求共用此视图。 |
+
+## `metadataSizes`
+
+| [`ManifestVolume`](#manifestvolume) · `metadataSizes` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="manifestvolume-metadatasizes" data-path="metadataSizes" href="#manifestvolume-metadatasizes"><code>metadataSizes()</code></a><br><code class="api-type">Promise&lt;readonly (number &#124; undefined)&#91;&#93; &#124; undefined&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 按输入顺序批量返回文件大小，单项可未知。整体省略时 SDK 以受限并发逐个查询。 |
+| <a class="api-member" id="manifestvolume-metadatasizes-paths" data-path="metadataSizes.paths" href="#manifestvolume-metadatasizes-paths"><code>paths</code></a><br><code class="api-type">readonly string&#91;&#93;</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 同一来源当前页的已授权相对文件路径，顺序与返回值一致。 |
 
 ## `listDir`
 

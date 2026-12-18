@@ -11,15 +11,16 @@ pageClass: api-reference api-detail
 
 <!-- api:MemoryVolume -->
 
-类 · `from best_sandbox import MemoryVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/volumes.py#L160)
+类 · `from best_sandbox import MemoryVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/volumes.py#L178)
 
-**方法索引**　[`__init__`](#memoryvolume-init) · [`iterdir`](#memoryvolume-iterdir) · [`stat`](#memoryvolume-stat) · [`read_range`](#memoryvolume-read-range) · [`listdir`](#memoryvolume-listdir) · [`read`](#memoryvolume-read) · [`commit`](#memoryvolume-commit) · [`unlink`](#memoryvolume-unlink) · [`rename`](#memoryvolume-rename) · [`mkdir`](#memoryvolume-mkdir) · [`rmdir`](#memoryvolume-rmdir)
+**方法索引**　[`__init__`](#memoryvolume-init) · [`execution_view`](#memoryvolume-execution-view) · [`metadata_sizes`](#memoryvolume-metadata-sizes) · [`iterdir`](#memoryvolume-iterdir) · [`stat`](#memoryvolume-stat) · [`listdir`](#memoryvolume-listdir) · [`read`](#memoryvolume-read) · [`read_range`](#memoryvolume-read-range) · [`commit`](#memoryvolume-commit) · [`unlink`](#memoryvolume-unlink) · [`rename`](#memoryvolume-rename) · [`mkdir`](#memoryvolume-mkdir) · [`rmdir`](#memoryvolume-rmdir)
 
 ## 成员与类型
 
 | [`MemoryVolume`](#memoryvolume) · 成员与类型 | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="memoryvolume-capabilities" data-path="capabilities" href="#memoryvolume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>属性 · 调用约定</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
+| <a class="api-member" id="memoryvolume-range-mode" data-path="range_mode" href="#memoryvolume-range-mode"><code>range_mode</code></a><br><code class="api-type">Literal&#91;'whole', 'range', 'adaptive'&#93;</code><br><small>只读 · 属性</small> | 实时读取策略。whole 走有界整读，range 原生分块，adaptive 为可能整读的分块请求预留回退额度。 |
 
 ## `__init__`
 
@@ -28,6 +29,19 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="memoryvolume-init" data-path="__init__" href="#memoryvolume-init"><code>&#95;&#95;init&#95;&#95;()</code></a><br><code class="api-type"><a href="./memoryvolume">MemoryVolume</a></code><br><small>构造</small> | 建立内存文件树。释放最后一个引用后数据不会持久保存。 |
 | <a class="api-member" id="memoryvolume-init-files" data-path="__init__.files" href="#memoryvolume-init-files"><code>files</code></a><br><code class="api-type">Mapping&#91;str, str &#124; bytes&#93; &#124; None</code><br><small>参数 · 可选 · 默认 `None`</small> | 卷内相对路径到文本或字节内容的映射。默认空，文本按 UTF-8 编码并自动建立父目录。 |
 | <a class="api-member" id="memoryvolume-init-capabilities" data-path="__init__.capabilities" href="#memoryvolume-init-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>参数 · 仅限关键字 · 可选 · 默认 `VolumeCapabilities()`</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
+
+## `execution_view`
+
+| [`MemoryVolume`](#memoryvolume) · `execution_view` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="memoryvolume-execution-view" data-path="execution_view" href="#memoryvolume-execution-view"><code>execution_view()</code></a><br><code class="api-type"><a href="./volume">Volume</a></code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 为单次执行创建只读查询视图。默认返回自身，同一来源的实时读取与元数据请求共用此视图。 |
+
+## `metadata_sizes`
+
+| [`MemoryVolume`](#memoryvolume) · `metadata_sizes` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="memoryvolume-metadata-sizes" data-path="metadata_sizes" href="#memoryvolume-metadata-sizes"><code>metadata_sizes()</code></a><br><code class="api-type">list&#91;int &#124; None&#93; &#124; None</code><br><small>async · 方法返回 · 来自 [Volume](./volume)</small> | 按输入顺序批量返回文件大小，单项可未知。整体省略时 SDK 以受限并发逐个查询。 |
+| <a class="api-member" id="memoryvolume-metadata-sizes-paths" data-path="metadata_sizes.paths" href="#memoryvolume-metadata-sizes-paths"><code>paths</code></a><br><code class="api-type">list&#91;str&#93;</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 同一来源当前页的已授权相对文件路径，顺序与返回值一致。 |
 
 ## `iterdir`
 
@@ -43,15 +57,6 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="memoryvolume-stat" data-path="stat" href="#memoryvolume-stat"><code>stat()</code></a><br><code class="api-type"><a href="./volumefilestat">VolumeFileStat</a></code><br><small>async · 方法返回 · 来自 [Volume](./volume)</small> | 查询文件大小和内容版本。默认实现读取文件并对字节计算 SHA-256。 |
 | <a class="api-member" id="memoryvolume-stat-path" data-path="stat.path" href="#memoryvolume-stat-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
 
-## `read_range`
-
-| [`MemoryVolume`](#memoryvolume) · `read_range` | 作用与约束 |
-| --- | --- |
-| <a class="api-member" id="memoryvolume-read-range" data-path="read_range" href="#memoryvolume-read-range"><code>read_range()</code></a><br><code class="api-type">bytes</code><br><small>async · 方法返回 · 来自 [Volume](./volume)</small> | 读取指定字节区间。默认实现先读取完整文件再切片，大文件服务可覆写。 |
-| <a class="api-member" id="memoryvolume-read-range-path" data-path="read_range.path" href="#memoryvolume-read-range-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
-| <a class="api-member" id="memoryvolume-read-range-offset" data-path="read_range.offset" href="#memoryvolume-read-range-offset"><code>offset</code></a><br><code class="api-type">int</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 从 0 开始的字节偏移，按字节定位。 |
-| <a class="api-member" id="memoryvolume-read-range-length" data-path="read_range.length" href="#memoryvolume-read-range-length"><code>length</code></a><br><code class="api-type">int</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 最多返回的字节数，接近文件末尾时结果可能更短。 |
-
 ## `listdir`
 
 | [`MemoryVolume`](#memoryvolume) · `listdir` | 作用与约束 |
@@ -66,6 +71,15 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="memoryvolume-read" data-path="read" href="#memoryvolume-read"><code>read()</code></a><br><code class="api-type">bytes</code><br><small>async · 方法返回 · 调用约定</small> | 读取文件的完整字节内容。实现应在读取时限制大小。 |
 | <a class="api-member" id="memoryvolume-read-path" data-path="read.path" href="#memoryvolume-read-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 调用约定</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
 | <a class="api-member" id="memoryvolume-read-max-bytes" data-path="read.max_bytes" href="#memoryvolume-read-max-bytes"><code>max_bytes</code></a><br><code class="api-type">int</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `VOLUME_MAX_BYTES` · 调用约定</small> | 允许读取的最大字节数，默认 64 MiB。内容过大时读取失败，不返回截断数据。 |
+
+## `read_range`
+
+| [`MemoryVolume`](#memoryvolume) · `read_range` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="memoryvolume-read-range" data-path="read_range" href="#memoryvolume-read-range"><code>read_range()</code></a><br><code class="api-type">bytes</code><br><small>async · 方法返回</small> | 读取指定字节区间。默认实现先读取完整文件再切片，大文件服务可覆写。 |
+| <a class="api-member" id="memoryvolume-read-range-path" data-path="read_range.path" href="#memoryvolume-read-range-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+| <a class="api-member" id="memoryvolume-read-range-offset" data-path="read_range.offset" href="#memoryvolume-read-range-offset"><code>offset</code></a><br><code class="api-type">int</code><br><small>参数 · 必填</small> | 从 0 开始的字节偏移，按字节定位。 |
+| <a class="api-member" id="memoryvolume-read-range-length" data-path="read_range.length" href="#memoryvolume-read-range-length"><code>length</code></a><br><code class="api-type">int</code><br><small>参数 · 必填</small> | 最多返回的字节数，接近文件末尾时结果可能更短。 |
 
 ## `commit`
 
@@ -120,6 +134,11 @@ class MemoryVolume(Volume):
     async def listdir(self, path: str) -> list[VolumeEntry]: ...
 
     async def read(self, path, *, max_bytes=VOLUME_MAX_BYTES): ...
+
+    async def read_range(self, path: str, offset: int, length: int) -> bytes: ...
+
+    @property
+    def range_mode(self) -> Literal["whole", "range", "adaptive"]: ...
 
     async def commit(self, path, content, *, version): ...
 

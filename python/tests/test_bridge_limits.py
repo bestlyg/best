@@ -2,8 +2,8 @@ import asyncio
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 
-import pytest
 import best_sandbox as b
+import pytest
 from best_sandbox._budget import Budget
 from best_sandbox._metadata import DirectoryCache
 from best_sandbox._staging import StagedFiles

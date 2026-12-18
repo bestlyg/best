@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:MacOSSandboxBackend -->
 
-类 · `from best_sandbox import MacOSSandboxBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L358)
+类 · `from best_sandbox import MacOSSandboxBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L366)
 
 **方法索引**　[`__init__`](#macossandboxbackend-init) · [`open`](#macossandboxbackend-open) · [`close`](#macossandboxbackend-close) · [`run`](#macossandboxbackend-run)
 
@@ -20,6 +20,7 @@ pageClass: api-reference api-detail
 | [`MacOSSandboxBackend`](#macossandboxbackend) · 成员与类型 | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="macossandboxbackend-supports-network" data-path="supports_network" href="#macossandboxbackend-supports-network"><code>supports_network</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `False` · 调用约定 · 来自 [SandboxBackend](./sandboxbackend)</small> | 是否能强制执行网络策略。默认关闭，声明支持后实现方负责落实域名等限制。 |
+| <a class="api-member" id="macossandboxbackend-shared-sync-input" data-path="shared_sync_input" href="#macossandboxbackend-shared-sync-input"><code>shared_sync_input</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `False` · 调用约定 · 来自 [SandboxBackend](./sandboxbackend)</small> | 所有同步卷是否共享工作区的输入条目和字节额度。无论是否共享，sync_input_bytes 总上限始终生效。 |
 | <a class="api-member" id="macossandboxbackend-name" data-path="name" href="#macossandboxbackend-name"><code>name</code></a><br><code class="api-type">str</code><br><small>属性 · 默认 `'macos'` · 调用约定</small> | 区分后端的名称，记录到每个生命周期事件的 backend 字段。 |
 | <a class="api-member" id="macossandboxbackend-supports-commands" data-path="supports_commands" href="#macossandboxbackend-supports-commands"><code>supports_commands</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `True` · 调用约定</small> | 是否可以把脚本中的命令转交宿主回调。为假时注册命令会导致会话创建失败。 |
 | <a class="api-member" id="macossandboxbackend-supports-incremental" data-path="supports_incremental" href="#macossandboxbackend-supports-incremental"><code>supports_incremental</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `True` · 调用约定</small> | 是否可按块交换工作区差异。声明不支持时，SDK 在创建阶段拒绝 incremental。 |

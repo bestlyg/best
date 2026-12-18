@@ -11,15 +11,16 @@ pageClass: api-reference api-detail
 
 <!-- api:MemoryVolume -->
 
-类 · `import { MemoryVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/volumes.mts#L146)
+类 · `import { MemoryVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/volumes.mts#L169)
 
-**方法索引**　[`constructor`](#memoryvolume-constructor) · [`iterDir`](#memoryvolume-iterdir) · [`stat`](#memoryvolume-stat) · [`readRange`](#memoryvolume-readrange) · [`listDir`](#memoryvolume-listdir) · [`read`](#memoryvolume-read) · [`commit`](#memoryvolume-commit) · [`unlink`](#memoryvolume-unlink) · [`mkdir`](#memoryvolume-mkdir) · [`rmdir`](#memoryvolume-rmdir) · [`rename`](#memoryvolume-rename)
+**方法索引**　[`constructor`](#memoryvolume-constructor) · [`executionView`](#memoryvolume-executionview) · [`metadataSizes`](#memoryvolume-metadatasizes) · [`iterDir`](#memoryvolume-iterdir) · [`stat`](#memoryvolume-stat) · [`readRange`](#memoryvolume-readrange) · [`listDir`](#memoryvolume-listdir) · [`read`](#memoryvolume-read) · [`commit`](#memoryvolume-commit) · [`unlink`](#memoryvolume-unlink) · [`mkdir`](#memoryvolume-mkdir) · [`rmdir`](#memoryvolume-rmdir) · [`rename`](#memoryvolume-rename)
 
 ## 成员与类型
 
 | [`MemoryVolume`](#memoryvolume) · 成员与类型 | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="memoryvolume-capabilities" data-path="capabilities" href="#memoryvolume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>属性 · 来自 [Volume](./volume)</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
+| <a class="api-member" id="memoryvolume-rangemode" data-path="rangeMode" href="#memoryvolume-rangemode"><code>rangeMode</code></a><br><code class="api-type">"whole" &#124; "range" &#124; "adaptive"</code><br><small>只读 · 属性</small> | 实时读取策略。whole 走有界整读，range 原生分块，adaptive 为可能整读的分块请求预留回退额度。 |
 
 ## `constructor`
 
@@ -28,6 +29,19 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="memoryvolume-constructor" data-path="constructor" href="#memoryvolume-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./memoryvolume">MemoryVolume</a></code><br><small>构造</small> | 建立内存文件树。释放最后一个引用后数据不会持久保存。 |
 | <a class="api-member" id="memoryvolume-constructor-files" data-path="constructor.files" href="#memoryvolume-constructor-files"><code>files</code></a><br><code class="api-type">Record&lt;string, string &#124; Uint8Array&gt;</code><br><small>参数 · 可选 · 默认 `{}`</small> | 卷内相对路径到文本或字节内容的映射。默认空，文本按 UTF-8 编码并自动建立父目录。 |
 | <a class="api-member" id="memoryvolume-constructor-opts" data-path="constructor.opts" href="#memoryvolume-constructor-opts"><code>opts</code></a><br><code class="api-type"><a href="./volumeoptions">VolumeOptions</a></code><br><small>参数 · 可选 · 默认 `{}`</small> | 可通过 capabilities 指定允许的卷操作。省略时只允许读与列目录。 |
+
+## `executionView`
+
+| [`MemoryVolume`](#memoryvolume) · `executionView` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="memoryvolume-executionview" data-path="executionView" href="#memoryvolume-executionview"><code>executionView()</code></a><br><code class="api-type"><a href="./volume">Volume</a></code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 为单次执行创建只读查询视图。默认返回自身，同一来源的实时读取与元数据请求共用此视图。 |
+
+## `metadataSizes`
+
+| [`MemoryVolume`](#memoryvolume) · `metadataSizes` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="memoryvolume-metadatasizes" data-path="metadataSizes" href="#memoryvolume-metadatasizes"><code>metadataSizes()</code></a><br><code class="api-type">Promise&lt;readonly (number &#124; undefined)&#91;&#93; &#124; undefined&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 按输入顺序批量返回文件大小，单项可未知。整体省略时 SDK 以受限并发逐个查询。 |
+| <a class="api-member" id="memoryvolume-metadatasizes-paths" data-path="metadataSizes.paths" href="#memoryvolume-metadatasizes-paths"><code>paths</code></a><br><code class="api-type">readonly string&#91;&#93;</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 同一来源当前页的已授权相对文件路径，顺序与返回值一致。 |
 
 ## `iterDir`
 
@@ -47,10 +61,10 @@ pageClass: api-reference api-detail
 
 | [`MemoryVolume`](#memoryvolume) · `readRange` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="memoryvolume-readrange" data-path="readRange" href="#memoryvolume-readrange"><code>readRange()</code></a><br><code class="api-type">Promise&lt;Uint8Array&lt;ArrayBuffer&gt;&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 读取指定字节区间。默认实现先读取完整文件再切片，大文件服务可覆写。 |
-| <a class="api-member" id="memoryvolume-readrange-path" data-path="readRange.path" href="#memoryvolume-readrange-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
-| <a class="api-member" id="memoryvolume-readrange-offset" data-path="readRange.offset" href="#memoryvolume-readrange-offset"><code>offset</code></a><br><code class="api-type">number</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 从 0 开始的字节偏移，按字节定位。 |
-| <a class="api-member" id="memoryvolume-readrange-length" data-path="readRange.length" href="#memoryvolume-readrange-length"><code>length</code></a><br><code class="api-type">number</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 最多返回的字节数，接近文件末尾时结果可能更短。 |
+| <a class="api-member" id="memoryvolume-readrange" data-path="readRange" href="#memoryvolume-readrange"><code>readRange()</code></a><br><code class="api-type">Promise&lt;Uint8Array&lt;ArrayBuffer&gt;&gt;</code><br><small>方法返回</small> | 读取指定字节区间。默认实现先读取完整文件再切片，大文件服务可覆写。 |
+| <a class="api-member" id="memoryvolume-readrange-path" data-path="readRange.path" href="#memoryvolume-readrange-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+| <a class="api-member" id="memoryvolume-readrange-offset" data-path="readRange.offset" href="#memoryvolume-readrange-offset"><code>offset</code></a><br><code class="api-type">number</code><br><small>参数 · 必填</small> | 从 0 开始的字节偏移，按字节定位。 |
+| <a class="api-member" id="memoryvolume-readrange-length" data-path="readRange.length" href="#memoryvolume-readrange-length"><code>length</code></a><br><code class="api-type">number</code><br><small>参数 · 必填</small> | 最多返回的字节数，接近文件末尾时结果可能更短。 |
 
 ## `listDir`
 
@@ -114,6 +128,12 @@ export declare class MemoryVolume extends Volume {
     files?: Record<string, string | Uint8Array>,
     opts?: VolumeOptions,
   );
+  get rangeMode(): "whole" | "range" | "adaptive";
+  readRange(
+    path: string,
+    offset: number,
+    length: number,
+  ): Promise<Uint8Array<ArrayBuffer>>;
   listDir(path: string): Promise<VolumeEntry[]>;
   read(
     path: string,

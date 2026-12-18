@@ -1,4 +1,3 @@
-import { HttpVolume } from "./http.mjs";
 import { lifecycleOptions, type SandboxLifecycle } from "./lifecycle.mjs";
 import { runtimeNames, type RuntimeKind } from "./runtimes.mjs";
 import {
@@ -17,7 +16,6 @@ import {
 import { Budget } from "./budget.mjs";
 import { DirectoryCache } from "./metadata.mjs";
 import { StagedFiles, executionResult } from "./staging.mjs";
-import { SyncBackend } from "./sync.mjs";
 import { WORKSPACE, decodeBlock, encodedSize } from "./workspace.mjs";
 import { checkOptions } from "./options.mjs";
 import { environment } from "./environment.mjs";
@@ -45,7 +43,7 @@ import {
   Volume,
   VolumeCapabilities,
 } from "./volumes.mjs";
-import { reader, storagePaths } from "./views.mjs";
+import { storagePaths } from "./views.mjs";
 import { DirectoryVolume } from "./directory.mjs";
 import { sep } from "node:path";
 import {
@@ -616,14 +614,12 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
         )
           budget.fail("Volume chunk limit exceeded");
         const data =
-          Object.getPrototypeOf(v) === MemoryVolume.prototype
-            ? (v as MemoryVolume).slice(p, offset, length)
-            : v.readRange === Volume.prototype.readRange
-              ? (await directories.whole(path, v, p)).subarray(
-                  offset,
-                  offset + length,
-                )
-              : await v.readRange(p, offset, length);
+          v.rangeMode === "whole"
+            ? (await directories.whole(path, v, p)).subarray(
+                offset,
+                offset + length,
+              )
+            : await v.readRange(p, offset, length);
         if (data.byteLength > length) budget.fail("Oversized volume read");
         return Buffer.from(data).toString("base64");
       }
@@ -715,7 +711,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
       this.vfs,
       this.scope.limits,
       !!this.token,
-      this.backend instanceof SyncBackend,
+      this.backend.sharedSyncInput,
     );
     this.live = await staged.prepare(mounts);
     const { transfer } = staged;
@@ -800,13 +796,11 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
       if (f.method === "list" || f.method === "stat")
         amount = budget.directoryBytes;
       else if (f.method === "read") {
-        const [source] = reader(...this.vfs.resolve(f.path as string, "read"));
+        const [source] = directories.reader(
+          ...this.vfs.resolve(f.path as string, "read"),
+        );
         amount = budget.chunk;
-        if (
-          source instanceof HttpVolume ||
-          (Object.getPrototypeOf(source) !== MemoryVolume.prototype &&
-            source.readRange === Volume.prototype.readRange)
-        )
+        if (source.rangeMode !== "range")
           amount = Math.max(amount, budget.fallback);
       } else if (f.method === "write" || f.method === "truncate")
         amount = budget.fallback;

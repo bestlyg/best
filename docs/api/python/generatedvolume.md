@@ -13,13 +13,14 @@ pageClass: api-reference api-detail
 
 类 · `from best_sandbox import GeneratedVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/views.py#L212)
 
-**方法索引**　[`__init__`](#generatedvolume-init) · [`listdir`](#generatedvolume-listdir) · [`stat`](#generatedvolume-stat) · [`commit`](#generatedvolume-commit) · [`unlink`](#generatedvolume-unlink) · [`rename`](#generatedvolume-rename) · [`mkdir`](#generatedvolume-mkdir) · [`rmdir`](#generatedvolume-rmdir) · [`iterdir`](#generatedvolume-iterdir) · [`read`](#generatedvolume-read) · [`read_range`](#generatedvolume-read-range)
+**方法索引**　[`__init__`](#generatedvolume-init) · [`execution_view`](#generatedvolume-execution-view) · [`metadata_sizes`](#generatedvolume-metadata-sizes) · [`listdir`](#generatedvolume-listdir) · [`stat`](#generatedvolume-stat) · [`commit`](#generatedvolume-commit) · [`unlink`](#generatedvolume-unlink) · [`rename`](#generatedvolume-rename) · [`mkdir`](#generatedvolume-mkdir) · [`rmdir`](#generatedvolume-rmdir) · [`iterdir`](#generatedvolume-iterdir) · [`read`](#generatedvolume-read) · [`read_range`](#generatedvolume-read-range)
 
 ## 成员与类型
 
 | [`GeneratedVolume`](#generatedvolume) · 成员与类型 | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="generatedvolume-capabilities" data-path="capabilities" href="#generatedvolume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>属性 · 默认 `VolumeCapabilities()` · 调用约定 · 来自 [Volume](./volume)</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
+| <a class="api-member" id="generatedvolume-range-mode" data-path="range_mode" href="#generatedvolume-range-mode"><code>range_mode</code></a><br><code class="api-type">Literal&#91;'whole', 'range', 'adaptive'&#93;</code><br><small>只读 · 属性 · 来自 [Volume](./volume)</small> | 实时读取策略。whole 走有界整读，range 原生分块，adaptive 为可能整读的分块请求预留回退额度。 |
 
 ## `__init__`
 
@@ -28,6 +29,19 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="generatedvolume-init" data-path="__init__" href="#generatedvolume-init"><code>&#95;&#95;init&#95;&#95;()</code></a><br><code class="api-type"><a href="./generatedvolume">GeneratedVolume</a></code><br><small>构造</small> | 首次读取时调用宿主函数生成文件。结果占宿主内存。同步挂载会在脚本启动前读取全部可见文件。 |
 | <a class="api-member" id="generatedvolume-init-files" data-path="__init__.files" href="#generatedvolume-init-files"><code>files</code></a><br><code class="api-type">Mapping&#91;str, Callable&#91;&#91;&#93;, str &#124; bytes &#124; Awaitable&#91;str &#124; bytes&#93;&#93;&#93;</code><br><small>参数 · 必填</small> | 每个相对路径对应一个无参数宿主函数，可同步或异步返回 UTF-8 文本或字节。 |
 | <a class="api-member" id="generatedvolume-init-max-bytes" data-path="__init__.max_bytes" href="#generatedvolume-init-max-bytes"><code>max_bytes</code></a><br><code class="api-type">int</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `8 << 20`</small> | 同一实例所有生成文件的内容总上限，默认 8 MiB，最大 64 MiB。回调本身要限制计算和临时分配。 |
+
+## `execution_view`
+
+| [`GeneratedVolume`](#generatedvolume) · `execution_view` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="generatedvolume-execution-view" data-path="execution_view" href="#generatedvolume-execution-view"><code>execution_view()</code></a><br><code class="api-type"><a href="./volume">Volume</a></code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 为单次执行创建只读查询视图。默认返回自身，同一来源的实时读取与元数据请求共用此视图。 |
+
+## `metadata_sizes`
+
+| [`GeneratedVolume`](#generatedvolume) · `metadata_sizes` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="generatedvolume-metadata-sizes" data-path="metadata_sizes" href="#generatedvolume-metadata-sizes"><code>metadata_sizes()</code></a><br><code class="api-type">list&#91;int &#124; None&#93; &#124; None</code><br><small>async · 方法返回 · 来自 [Volume](./volume)</small> | 按输入顺序批量返回文件大小，单项可未知。整体省略时 SDK 以受限并发逐个查询。 |
+| <a class="api-member" id="generatedvolume-metadata-sizes-paths" data-path="metadata_sizes.paths" href="#generatedvolume-metadata-sizes-paths"><code>paths</code></a><br><code class="api-type">list&#91;str&#93;</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 同一来源当前页的已授权相对文件路径，顺序与返回值一致。 |
 
 ## `listdir`
 

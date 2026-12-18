@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:VOLUME_MAX_BYTES -->
 
-常量 · `import { VOLUME_MAX_BYTES } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/volumes.mts#L2)
+常量 · `import { VOLUME_MAX_BYTES } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/volumes.mts#L3)
 
 ## 成员与类型
 

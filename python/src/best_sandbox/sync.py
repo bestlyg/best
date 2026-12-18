@@ -46,6 +46,7 @@ class SyncResult:
 class SyncBackend(SandboxBackend):
     """Bridge a trusted isolated job API using absolute paths and bytes, without a local execution process."""
 
+    shared_sync_input = True
     name = "sync"
 
     def __init__(self, execute: Callable[[SyncRequest], Awaitable[SyncResult]]):

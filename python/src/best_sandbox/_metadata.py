@@ -7,7 +7,7 @@ from weakref import WeakValueDictionary
 from ._budget import Budget
 from .vfs import VirtualFileSystem
 from .views import _reader
-from .volumes import HttpVolume, Volume
+from .volumes import Volume
 
 
 class DirectoryCache:
@@ -16,15 +16,23 @@ class DirectoryCache:
         self.budget = budget
         self.generation = 0
         self._locks = WeakValueDictionary()
-        self._http = {}
+        self._readers = {}
 
     def reader(self, volume, key):
-        v, p = _reader(volume, key)
-        if type(v) is HttpVolume:
-            if v not in self._http:
-                self._http[v] = v._view(self.budget)
-            v = self._http[v]
-        return v, p
+        source, p = _reader(volume, key)
+        view = self._readers.get(id(source))
+        if view is None:
+            view = source.execution_view()
+            if not isinstance(view, Volume) or not view.capabilities.read:
+                raise TypeError("Expected a readable execution view")
+            view = view._view(self.budget)
+            if view.range_mode not in ("whole", "range", "adaptive") or (
+                view.range_mode != "whole"
+                and type(view).read_range is Volume.read_range
+            ):
+                raise ValueError("Invalid volume range mode")
+            self._readers[id(source)] = view
+        return view, p
 
     def clear(self):
         self.generation += 1
@@ -104,7 +112,7 @@ class DirectoryCache:
         if type(size) is not int or not 0 <= size <= 2**53 - 1:
             raise ValueError("Missing or invalid file size")
         # HTTP already accounts for a pinned size and version together.
-        if type(v) is not HttpVolume:
+        if not v._pinned:
             self.budget.put(
                 key,
                 size,
@@ -122,20 +130,46 @@ class DirectoryCache:
     async def _details(self, path, children):
         sizes = {}
 
-        async def load(child):
+        groups = {}
+        for child in children:
+            if child.type != "file" or child.size is not None:
+                continue
             full = f"{path}/{child.name}"
-            volume, p = self.vfs._resolve(full, "read")
-            if type(volume) is HttpVolume:
-                volume, p = self.reader(volume, p)
-            try:
-                sizes[child.name] = await self.size(full, volume, p, listing=True)
-            except (OSError, KeyError, ValueError):
-                pass  # Unknown size is distinct from an empty file.
+            volume, p = self.reader(*self.vfs._resolve(full, "read"))
+            cached = self.budget.get(self.key("size", full))
+            if cached is not None:
+                sizes[child.name] = cached
+            else:
+                groups.setdefault(id(volume), (volume, []))[1].append(
+                    (child.name, full, p)
+                )
 
-        missing = [
-            child for child in children if child.type == "file" and child.size is None
-        ]
-        await self.budget.metadata(missing, load)
+        for volume, group in groups.values():
+            values = await volume.metadata_sizes([p for _, _, p in group])
+            if values is None:
+
+                async def load(item, v=volume):
+                    name, full, p = item
+                    try:
+                        sizes[name] = await self.size(full, v, p, listing=True)
+                    except (OSError, KeyError, ValueError):
+                        pass
+
+                await self.budget.metadata(group, load)
+                continue
+            if not isinstance(values, list) or len(values) != len(group):
+                raise ValueError("Invalid batch metadata")
+            for (name, full, _), size in zip(group, values):
+                if size is not None:
+                    if type(size) is not int or not 0 <= size <= 2**53 - 1:
+                        raise ValueError("Invalid batch metadata")
+                    sizes[name] = size
+                    self.budget.put(
+                        self.key("size", full),
+                        size,
+                        128 + len(full.encode()),
+                        ttl=0.25 if volume.capabilities.writable else None,
+                    )
         return sizes
 
     async def _page(self, path, offset, details):

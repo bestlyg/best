@@ -13,6 +13,10 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 如果只想把新数据源映射到目录，优先实现[自定义卷](../volumes/custom)。需要跨进程分享实例配额时可用[独立管理器](./pool#manager)。
 
+## 声明同步预算的范围
+
+基类或 `SandboxBackend.create` 可指定 `shared_sync_input=True` / `sharedSyncInput: true`，让所有同步输入共用 `files` 和 `workspace_bytes`，返回的变更使用独立额度。默认按卷计量。所有后端均受 `sync_input_bytes` 的合计上限约束。[SyncBackend](./sync) 默认启用共享输入。可用[扩展契约测试](../testing#extension-contracts)检查接入。
+
 ## 优势与限制
 
 应用可以保留现有调度器和执行服务。SDK 继续负责会话队列、授权文件视图和宿主回调。所有内置后端都继承 `SandboxBackend`。macOS 和 Linux 实现 `run`，Docker 和 Cube 通过 `open` 持有会话资源。

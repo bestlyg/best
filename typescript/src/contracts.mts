@@ -313,6 +313,7 @@ export abstract class SandboxBackend {
   readonly platform?: NodeJS.Platform;
   readonly supportsCommands: boolean = false;
   readonly supportsNetwork: boolean = false;
+  readonly sharedSyncInput: boolean = false;
   readonly supportsIncremental: boolean = false;
   readonly readOnlyFuse: boolean = false;
 
@@ -348,6 +349,7 @@ export abstract class SandboxBackend {
       name: string;
       close?: SandboxBackend["close"];
       supportsCommands?: boolean;
+      sharedSyncInput?: boolean;
       supportsIncremental?: boolean;
       supportsNetwork?: boolean;
     } & (
@@ -361,6 +363,7 @@ export abstract class SandboxBackend {
       "open",
       "close",
       "supportsCommands",
+      "sharedSyncInput",
       "supportsIncremental",
       "supportsNetwork",
     ]);
@@ -370,6 +373,7 @@ export abstract class SandboxBackend {
       open,
       close,
       supportsCommands = false,
+      sharedSyncInput = false,
       supportsIncremental = false,
       supportsNetwork = false,
     } = options;
@@ -383,14 +387,18 @@ export abstract class SandboxBackend {
     if (close !== undefined && typeof close !== "function")
       throw TypeError("Expected a close callback");
     if (
-      ![supportsCommands, supportsIncremental, supportsNetwork].every(
-        (v) => typeof v === "boolean",
-      )
+      ![
+        supportsCommands,
+        supportsIncremental,
+        supportsNetwork,
+        sharedSyncInput,
+      ].every((v) => typeof v === "boolean")
     )
       throw TypeError("Expected boolean backend capabilities");
     return new (class extends SandboxBackend {
       readonly name = name;
       override readonly supportsCommands = supportsCommands;
+      override readonly sharedSyncInput = sharedSyncInput;
       override readonly supportsIncremental = supportsIncremental;
       override readonly supportsNetwork = supportsNetwork;
       override readonly run = run;

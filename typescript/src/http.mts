@@ -59,10 +59,17 @@ export class HttpVolume extends Volume {
     for (const k of ["range", "if-match", "if-range"]) this.headers.delete(k);
     this.headers.set("accept-encoding", "identity");
   }
+  override get rangeMode() {
+    return "adaptive" as const;
+  }
   /** @internal */
-  view(budget: Budget, root: string) {
+  override get pinsMetadata() {
+    return this.pinned;
+  }
+  /** @internal */
+  override view(budget: Budget, root: string) {
     const view: HttpVolume = Object.assign(
-      Object.create(HttpVolume.prototype),
+      Object.create(Object.getPrototypeOf(this)),
       this,
     );
     view.waiters = new Set();

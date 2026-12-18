@@ -13,13 +13,14 @@ pageClass: api-reference api-detail
 
 类 · `import { DatabaseVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/database.mts#L96)
 
-**方法索引**　[`constructor`](#databasevolume-constructor) · [`listDir`](#databasevolume-listdir) · [`iterDir`](#databasevolume-iterdir) · [`stat`](#databasevolume-stat) · [`read`](#databasevolume-read) · [`readRange`](#databasevolume-readrange) · [`commit`](#databasevolume-commit) · [`mkdir`](#databasevolume-mkdir) · [`unlink`](#databasevolume-unlink) · [`rmdir`](#databasevolume-rmdir) · [`rename`](#databasevolume-rename)
+**方法索引**　[`constructor`](#databasevolume-constructor) · [`executionView`](#databasevolume-executionview) · [`metadataSizes`](#databasevolume-metadatasizes) · [`listDir`](#databasevolume-listdir) · [`iterDir`](#databasevolume-iterdir) · [`stat`](#databasevolume-stat) · [`read`](#databasevolume-read) · [`readRange`](#databasevolume-readrange) · [`commit`](#databasevolume-commit) · [`mkdir`](#databasevolume-mkdir) · [`unlink`](#databasevolume-unlink) · [`rmdir`](#databasevolume-rmdir) · [`rename`](#databasevolume-rename)
 
 ## 成员与类型
 
 | [`DatabaseVolume`](#databasevolume) · 成员与类型 | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="databasevolume-capabilities" data-path="capabilities" href="#databasevolume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>属性 · 来自 [Volume](./volume)</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
+| <a class="api-member" id="databasevolume-rangemode" data-path="rangeMode" href="#databasevolume-rangemode"><code>rangeMode</code></a><br><code class="api-type">"whole" &#124; "range" &#124; "adaptive"</code><br><small>只读 · 属性 · 来自 [Volume](./volume)</small> | 实时读取策略。whole 走有界整读，range 原生分块，adaptive 为可能整读的分块请求预留回退额度。 |
 
 ## `constructor`
 
@@ -29,6 +30,19 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="databasevolume-constructor-database" data-path="constructor.database" href="#databasevolume-constructor-database"><code>database</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 宿主专用 SQLite 文件的绝对路径。只读实例要求库和表已存在。 |
 | <a class="api-member" id="databasevolume-constructor-namespace" data-path="constructor.namespace" href="#databasevolume-constructor-namespace"><code>namespace</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 非空命名空间。同一数据库内按它隔离路径，由宿主负责授权。 |
 | <a class="api-member" id="databasevolume-constructor-options" data-path="constructor.options" href="#databasevolume-constructor-options"><code>options</code></a><br><code class="api-type"><a href="./volumeoptions">VolumeOptions</a></code><br><small>参数 · 可选 · 默认 `{}`</small> | 可通过 capabilities 指定允许的卷操作。省略时只允许读与列目录。 |
+
+## `executionView`
+
+| [`DatabaseVolume`](#databasevolume) · `executionView` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="databasevolume-executionview" data-path="executionView" href="#databasevolume-executionview"><code>executionView()</code></a><br><code class="api-type"><a href="./volume">Volume</a></code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 为单次执行创建只读查询视图。默认返回自身，同一来源的实时读取与元数据请求共用此视图。 |
+
+## `metadataSizes`
+
+| [`DatabaseVolume`](#databasevolume) · `metadataSizes` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="databasevolume-metadatasizes" data-path="metadataSizes" href="#databasevolume-metadatasizes"><code>metadataSizes()</code></a><br><code class="api-type">Promise&lt;readonly (number &#124; undefined)&#91;&#93; &#124; undefined&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 按输入顺序批量返回文件大小，单项可未知。整体省略时 SDK 以受限并发逐个查询。 |
+| <a class="api-member" id="databasevolume-metadatasizes-paths" data-path="metadataSizes.paths" href="#databasevolume-metadatasizes-paths"><code>paths</code></a><br><code class="api-type">readonly string&#91;&#93;</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 同一来源当前页的已授权相对文件路径，顺序与返回值一致。 |
 
 ## `listDir`
 

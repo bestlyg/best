@@ -4,6 +4,27 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 当接口已经提供版本号、按需读取或条件更新，应用可以继承 `Volume`。先用只读接口验证路径和授权，再逐步开放修改能力。
 
+## 让实时卷按数据源能力读取
+
+- `execution_view()` / `executionView()` 默认返回自身。每次脚本执行首次访问源卷的读回调时创建一次查询视图，多个挂载引用同一来源时共用。可以在视图中固定数据版本。挂载授权、目录列举和写入仍由原卷负责。不要在视图里分配依赖显式关闭的独占资源。
+- `range_mode` / `rangeMode` 默认根据范围读取方法判断。`whole` 使用 SDK 的有界整读，`range` 对应原生范围读取，`adaptive` 为可能返回整文件的范围请求预留回退额度。后两者必须实现范围读取，自行遵守上限。
+- `metadata_sizes(paths)` / `metadataSizes(paths)` 为同一来源当前页中通过权限检查、缺少大小的文件批量查询。输入为卷内相对路径，结果长度及顺序必须一致。未知值用 `None` 或 `undefined`。整体返回空值则使用 SDK 的受限并发查询。已在目录项提供的大小会直接复用。
+
+例如，已有大小索引的提供方只需要在卷类中覆盖下面的方法。
+
+```python
+async def metadata_sizes(self, paths: list[str]) -> list[int | None]:
+    return [self.index.get(path) for path in paths]
+```
+
+```ts
+override async metadataSizes(paths: readonly string[]) {
+  return paths.map(path => this.index.get(path))
+}
+```
+
+可用[扩展契约测试](../testing#extension-contracts)验证实现。
+
 ## 优势与限制
 
 - **优势**　可以把数据库中的记录映射成虚拟文件，按照当前任务的授权列目录，或将一次覆盖转换成带版本条件的业务更新。

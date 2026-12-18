@@ -13,13 +13,14 @@ pageClass: api-reference api-detail
 
 类 · `import { SubVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/views.mts#L164)
 
-**方法索引**　[`constructor`](#subvolume-constructor) · [`listDir`](#subvolume-listdir) · [`read`](#subvolume-read) · [`stat`](#subvolume-stat) · [`readRange`](#subvolume-readrange) · [`commit`](#subvolume-commit) · [`unlink`](#subvolume-unlink) · [`rename`](#subvolume-rename) · [`mkdir`](#subvolume-mkdir) · [`rmdir`](#subvolume-rmdir) · [`iterDir`](#subvolume-iterdir)
+**方法索引**　[`constructor`](#subvolume-constructor) · [`executionView`](#subvolume-executionview) · [`metadataSizes`](#subvolume-metadatasizes) · [`listDir`](#subvolume-listdir) · [`read`](#subvolume-read) · [`stat`](#subvolume-stat) · [`readRange`](#subvolume-readrange) · [`commit`](#subvolume-commit) · [`unlink`](#subvolume-unlink) · [`rename`](#subvolume-rename) · [`mkdir`](#subvolume-mkdir) · [`rmdir`](#subvolume-rmdir) · [`iterDir`](#subvolume-iterdir)
 
 ## 成员与类型
 
 | [`SubVolume`](#subvolume) · 成员与类型 | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="subvolume-capabilities" data-path="capabilities" href="#subvolume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>属性 · 来自 [Volume](./volume)</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
+| <a class="api-member" id="subvolume-rangemode" data-path="rangeMode" href="#subvolume-rangemode"><code>rangeMode</code></a><br><code class="api-type">"whole" &#124; "range" &#124; "adaptive"</code><br><small>只读 · 属性 · 来自 [Volume](./volume)</small> | 实时读取策略。whole 走有界整读，range 原生分块，adaptive 为可能整读的分块请求预留回退额度。 |
 
 ## `constructor`
 
@@ -28,6 +29,19 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="subvolume-constructor" data-path="constructor" href="#subvolume-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./subvolume">SubVolume</a></code><br><small>构造</small> | 将来源卷中的一个目录作为只读根。该目录下后续新增的文件也可见，需授权整棵子树。 |
 | <a class="api-member" id="subvolume-constructor-volume" data-path="constructor.volume" href="#subvolume-constructor-volume"><code>volume</code></a><br><code class="api-type"><a href="./volume">Volume</a></code><br><small>参数 · 必填</small> | 可读且可列举的来源卷，不能嵌套 bind。 |
 | <a class="api-member" id="subvolume-constructor-prefix" data-path="constructor.prefix" href="#subvolume-constructor-prefix"><code>prefix</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 来源卷下非空目录的相对路径，例如 reports/2026。 |
+
+## `executionView`
+
+| [`SubVolume`](#subvolume) · `executionView` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="subvolume-executionview" data-path="executionView" href="#subvolume-executionview"><code>executionView()</code></a><br><code class="api-type"><a href="./volume">Volume</a></code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 为单次执行创建只读查询视图。默认返回自身，同一来源的实时读取与元数据请求共用此视图。 |
+
+## `metadataSizes`
+
+| [`SubVolume`](#subvolume) · `metadataSizes` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="subvolume-metadatasizes" data-path="metadataSizes" href="#subvolume-metadatasizes"><code>metadataSizes()</code></a><br><code class="api-type">Promise&lt;readonly (number &#124; undefined)&#91;&#93; &#124; undefined&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 按输入顺序批量返回文件大小，单项可未知。整体省略时 SDK 以受限并发逐个查询。 |
+| <a class="api-member" id="subvolume-metadatasizes-paths" data-path="metadataSizes.paths" href="#subvolume-metadatasizes-paths"><code>paths</code></a><br><code class="api-type">readonly string&#91;&#93;</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 同一来源当前页的已授权相对文件路径，顺序与返回值一致。 |
 
 ## `listDir`
 

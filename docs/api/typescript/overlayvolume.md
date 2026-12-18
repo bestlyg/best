@@ -13,12 +13,13 @@ pageClass: api-reference api-detail
 
 类 · `import { OverlayVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/views.mts#L284)
 
-**方法索引**　[`constructor`](#overlayvolume-constructor) · [`listDir`](#overlayvolume-listdir) · [`rename`](#overlayvolume-rename) · [`mkdir`](#overlayvolume-mkdir) · [`rmdir`](#overlayvolume-rmdir) · [`stat`](#overlayvolume-stat) · [`iterDir`](#overlayvolume-iterdir) · [`read`](#overlayvolume-read) · [`readRange`](#overlayvolume-readrange) · [`commit`](#overlayvolume-commit) · [`unlink`](#overlayvolume-unlink)
+**方法索引**　[`constructor`](#overlayvolume-constructor) · [`executionView`](#overlayvolume-executionview) · [`metadataSizes`](#overlayvolume-metadatasizes) · [`listDir`](#overlayvolume-listdir) · [`rename`](#overlayvolume-rename) · [`mkdir`](#overlayvolume-mkdir) · [`rmdir`](#overlayvolume-rmdir) · [`stat`](#overlayvolume-stat) · [`iterDir`](#overlayvolume-iterdir) · [`read`](#overlayvolume-read) · [`readRange`](#overlayvolume-readrange) · [`commit`](#overlayvolume-commit) · [`unlink`](#overlayvolume-unlink)
 
 ## 成员与类型
 
 | [`OverlayVolume`](#overlayvolume) · 成员与类型 | 作用与约束 |
 | --- | --- |
+| <a class="api-member" id="overlayvolume-rangemode" data-path="rangeMode" href="#overlayvolume-rangemode"><code>rangeMode</code></a><br><code class="api-type">"whole" &#124; "range" &#124; "adaptive"</code><br><small>只读 · 属性 · 来自 [Volume](./volume)</small> | 实时读取策略。whole 走有界整读，range 原生分块，adaptive 为可能整读的分块请求预留回退额度。 |
 | <a class="api-member" id="overlayvolume-capabilities" data-path="capabilities" href="#overlayvolume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>属性</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
 
 ## `constructor`
@@ -28,6 +29,19 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="overlayvolume-constructor" data-path="constructor" href="#overlayvolume-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./overlayvolume">OverlayVolume</a></code><br><small>构造</small> | 保留私有文件修改和删除记录，原卷不变。限定已有目录。无改名、建删目录或自动合并，修改随实例释放。 |
 | <a class="api-member" id="overlayvolume-constructor-lower" data-path="constructor.lower" href="#overlayvolume-constructor-lower"><code>lower</code></a><br><code class="api-type"><a href="./volume">Volume</a></code><br><small>参数 · 必填</small> | 内容稳定且可读可列举的底层卷。创建新副本时可再次引用它。 |
 | <a class="api-member" id="overlayvolume-constructor-maxbytes" data-path="constructor.maxBytes" href="#overlayvolume-constructor-maxbytes"><code>maxBytes</code></a><br><code class="api-type">number</code><br><small>参数 · 可选 · 默认 `8 << 20`</small> | 覆盖内容和修改记录的合计预算。每个修改路径另计 192 字节和 UTF-8 路径长度。默认 8 MiB，最大 64 MiB。 |
+
+## `executionView`
+
+| [`OverlayVolume`](#overlayvolume) · `executionView` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="overlayvolume-executionview" data-path="executionView" href="#overlayvolume-executionview"><code>executionView()</code></a><br><code class="api-type"><a href="./volume">Volume</a></code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 为单次执行创建只读查询视图。默认返回自身，同一来源的实时读取与元数据请求共用此视图。 |
+
+## `metadataSizes`
+
+| [`OverlayVolume`](#overlayvolume) · `metadataSizes` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="overlayvolume-metadatasizes" data-path="metadataSizes" href="#overlayvolume-metadatasizes"><code>metadataSizes()</code></a><br><code class="api-type">Promise&lt;readonly (number &#124; undefined)&#91;&#93; &#124; undefined&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 按输入顺序批量返回文件大小，单项可未知。整体省略时 SDK 以受限并发逐个查询。 |
+| <a class="api-member" id="overlayvolume-metadatasizes-paths" data-path="metadataSizes.paths" href="#overlayvolume-metadatasizes-paths"><code>paths</code></a><br><code class="api-type">readonly string&#91;&#93;</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 同一来源当前页的已授权相对文件路径，顺序与返回值一致。 |
 
 ## `listDir`
 

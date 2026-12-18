@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:backends.prepare_guest -->
 
-函数 · `from best_sandbox.backends import prepare_guest` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L303)
+函数 · `from best_sandbox.backends import prepare_guest` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L311)
 
 ## 参数与返回值
 
