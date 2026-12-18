@@ -2,9 +2,11 @@
 
 import argparse
 import asyncio
+import json
 from pathlib import Path
 
 from best_sandbox import Command, MemoryVolume, SandboxConfig
+from best_sandbox.backends import backend_from_config, diagnose_backend
 from pydantic import BaseModel, RootModel
 
 Text = RootModel[str]
@@ -20,7 +22,17 @@ async def main():
         "config", nargs="?", default=Path(__file__).with_name("sandbox.toml")
     )
     parser.add_argument("--reuse", action="store_true", help="expect the same cloud VM")
+    parser.add_argument(
+        "--diagnose", action="store_true", help="only inspect host prerequisites"
+    )
     args = parser.parse_args()
+    cfg = SandboxConfig.from_file(args.config)
+    if args.diagnose:
+        report = diagnose_backend(backend_from_config(cfg.backend))
+        print(json.dumps(report))
+        if report["missing"]:
+            raise SystemExit(1)
+        return
     # The optional check needs a backend with callbacks and positive idle_seconds.
     commands = [
         Command(
@@ -30,7 +42,7 @@ async def main():
             handler=lambda scope, _: Text(scope.execution_id),
         )
     ]
-    box = SandboxConfig.from_file(args.config).create(
+    box = cfg.create(
         mounts={"/input": MemoryVolume({"value": "21"})},
         commands=commands if args.reuse else [],
     )

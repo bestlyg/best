@@ -11,349 +11,48 @@ import re
 import sys
 import tempfile
 import uuid
-from abc import ABC, abstractmethod
-from collections.abc import Awaitable, Callable, Mapping, Sequence
-from functools import partial
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
-from urllib.parse import urlencode, urlsplit
-from urllib.request import Request, build_opener
-
-from ._guest import prepare as _prepare_guest
-from ._limit_values import _DEFAULT_LIMITS
-from .config import ResourceLimits
-from .volumes import _NoRedirect
 
 if TYPE_CHECKING:
     from .core import SessionScope
 
-_WORKER = [sys.executable, "-I", "-B", str(Path(__file__).with_name("_execution.py"))]
+from ._transport import (
+    _WORKER,
+    BackendExecution,
+    ExecutionPipe,
+    SandboxBackend,
+    _wire,
+    collect_files,
+    execute_process,
+    prepare_guest,
+    stage_files,
+)
+from .cloud import CubeSandboxBackend, E2BSandboxBackend
 
-
-def _wire(obj):
-    data = json.dumps(obj, separators=(",", ":")).encode() + b"\n"
-    if len(data) > 64 << 20:
-        raise ValueError("Encoded frame exceeds 64 MiB limit")
-    return data
-
-
-async def _reply(dispatch, frame):
-    # Never pass host error text or oversized callback data to guest code.
-    with contextlib.suppress(Exception):
-        data = _wire({"value": await dispatch(frame)})
-        if len(data) < 4 * 1024 * 1024:
-            return data
-    return b'{"error":true}\n'
-
-
-class BackendExecution(ABC):
-    """Execution handle for one session. Override run and release owned resources in close."""
-
-    def __init__(self, instance_id: str | None = None):
-        self.instance_id = instance_id
-
-    @abstractmethod
-    async def run(
-        self, frame: dict[str, Any], dispatch: Callable[[dict], Awaitable[Any]]
-    ) -> dict:
-        """Run a frame, propagating cancellation to the provider and awaiting cleanup."""
-        ...
-
-    async def close(self) -> None:
-        """Release this session's resources. Stateless handles need no cleanup."""
-
-    @staticmethod
-    def create(
-        run: Callable[[dict, Callable[[dict], Awaitable[Any]]], Awaitable[dict]],
-        *,
-        instance_id: str | None = None,
-        close: Callable[[], Awaitable[None]] | None = None,
-    ) -> BackendExecution:
-        """Bind an async operation and optional release callback to a session."""
-        return _CallbackExecution(run, instance_id, close)
-
-
-class _CallbackExecution(BackendExecution):
-    def __init__(self, run, instance_id, close):
-        super().__init__(instance_id)
-        self._run, self._release = run, close
-        self._closed = False
-
-    async def run(self, frame, dispatch):
-        if self._closed:
-            raise RuntimeError("Execution handle closed")
-        return await self._run(frame, dispatch)
-
-    async def close(self):
-        if not self._closed:
-            self._closed = True
-            if self._release is not None:
-                await self._release()
-
-
-class SandboxBackend(ABC):
-    """Implement run for independent calls, or open for a session-owned execution."""
-
-    @property
-    @abstractmethod
-    def name(self) -> str:
-        """Stable event label, independent of the execution driver."""
-        ...
-
-    volume_mode = "sync"
-    platform: str | None = None
-    supports_network = False
-    supports_commands = False
-    shared_sync_input = False
-    supports_incremental = False
-    read_only_fuse = False
-
-    def __init_subclass__(cls, **kwargs):
-        super().__init_subclass__(**kwargs)
-        if cls.open is SandboxBackend.open and cls.run is SandboxBackend.run:
-            raise TypeError("Backend must implement run or open")
-
-    async def run(
-        self,
-        scope: SessionScope,
-        frame: dict[str, Any],
-        dispatch: Callable[[dict], Awaitable[Any]],
-    ) -> dict:
-        """Stateless entry point. Backends overriding open use their own handle instead."""
-        raise NotImplementedError("Use the execution returned by open")
-
-    async def open(self, scope: SessionScope) -> BackendExecution:
-        """Bind run to this scope. Override to acquire a session-specific resource."""
-        if self.platform is not None and self.platform != sys.platform:
-            raise RuntimeError("Wrong host platform")
-        return BackendExecution.create(
-            partial(self.run, scope), instance_id=scope.sandbox_id
-        )
-
-    async def close(self) -> None:
-        """Release shared resources once the sandbox has closed all sessions."""
-
-    @staticmethod
-    def create(
-        *,
-        name: str,
-        run: Callable[
-            [SessionScope, dict[str, Any], Callable[[dict], Awaitable[Any]]],
-            Awaitable[dict],
-        ]
-        | None = None,
-        open: Callable[[SessionScope], Awaitable[BackendExecution]] | None = None,
-        close: Callable[[], Awaitable[None]] | None = None,
-        supports_commands: bool = False,
-        shared_sync_input: bool = False,
-        supports_incremental: bool = False,
-        supports_network: bool = False,
-    ) -> SandboxBackend:
-        """Build a backend with exactly one run or open callback and an optional shared cleanup."""
-        if not isinstance(name, str) or not name.strip():
-            raise ValueError("Expected a backend name")
-        if (run is None) == (open is None) or not callable(
-            run if run is not None else open
-        ):
-            raise TypeError("Expected exactly one run or open callback")
-        if close is not None and not callable(close):
-            raise TypeError("Expected a close callback")
-        if not all(
-            isinstance(flag, bool)
-            for flag in (
-                supports_commands,
-                supports_incremental,
-                supports_network,
-                shared_sync_input,
-            )
-        ):
-            raise TypeError("Expected boolean backend capabilities")
-        backend = _CallbackBackend(name, run, open, close)
-        backend.supports_commands = supports_commands
-        backend.shared_sync_input = shared_sync_input
-        backend.supports_incremental = supports_incremental
-        backend.supports_network = supports_network
-        return backend
-
-
-class _CallbackBackend(SandboxBackend):
-    name = ""
-
-    def __init__(self, name, run, opener, close):
-        self.name = name
-        self._opener = opener
-        if run is not None:
-            self.run = run
-        if close is not None:
-            self.close = close
-
-    async def open(self, scope):
-        if self._opener is not None:
-            return await self._opener(scope)
-        return await super().open(scope)
-
-
-class ExecutionPipe(BackendExecution):
-    """One serialized pipe per handle. A broken exchange is never retried."""
-
-    def __init__(
-        self,
-        argv: Sequence[str],
-        *,
-        persistent: bool = False,
-        stop_on_eof: bool = False,
-    ):
-        super().__init__()
-        if not isinstance(persistent, bool) or not isinstance(stop_on_eof, bool):
-            raise TypeError("Expected boolean pipe options")
-        if (
-            not isinstance(argv, Sequence)
-            or not argv
-            or isinstance(argv, (str, bytes))
-            or not all(isinstance(a, str) and "\0" not in a for a in argv)
-            or not argv[0]
-        ):
-            raise ValueError("Expected a trusted executable and argument list")
-        self._busy = False
-        self._argv = tuple(argv)
-        self._persistent = persistent
-        self._stop_on_eof = stop_on_eof or persistent
-        self._proc = None
-
-    @staticmethod
-    async def _diagnostics(stream):
-        prefix = bytearray()
-        while chunk := await stream.read(8192):
-            prefix.extend(chunk[: 8192 - len(prefix)])
-        return prefix
-
-    async def run(
-        self, frame: dict[str, Any], dispatch: Callable[[dict], Awaitable[Any]]
-    ) -> dict:
-        """Exchange one frame. Overlapping calls on the same pipe are rejected."""
-        if self._busy:
-            raise RuntimeError("Execution pipe busy")
-        self._busy = True
-        try:
-            return await self._exchange(frame, dispatch)
-        finally:
-            self._busy = False
-
-    async def _exchange(self, config, dispatch):
-        if self._proc is None:
-            self._proc = await asyncio.create_subprocess_exec(
-                *self._argv, stdin=-1, stdout=-1, stderr=-1, limit=64 * 1024 * 1024
-            )
-            self._errors = asyncio.create_task(self._diagnostics(self._proc.stderr))
-        proc = self._proc
-        keep = False
-        try:
-            proc.stdin.write(_wire(config))
-            await proc.stdin.drain()
-            while line := await proc.stdout.readline():
-                msg = json.loads(line)
-                if "result" in msg:
-                    if self._persistent:
-                        keep = True
-                    elif await proc.wait():
-                        break
-                    return msg["result"]
-                proc.stdin.write(await _reply(dispatch, msg))
-                await proc.stdin.drain()
-            await proc.wait()
-            raise RuntimeError(
-                "Runtime failed: " + (await self._errors).decode(errors="replace")[:300]
-            )
-        finally:
-            if not keep:
-                await self._stop(check=False)
-
-    async def close(self) -> None:
-        """Stop the child and check that persistent execution shut down cleanly."""
-        await self._stop(check=True)
-
-    async def _stop(self, *, check):
-        proc, self._proc = self._proc, None
-        if proc is None:
-            return
-        if proc.returncode is None:
-            if sys.platform != "win32" and (
-                not self._stop_on_eof or (self._persistent and not check)
-            ):
-                with contextlib.suppress(ProcessLookupError):
-                    proc.terminate()
-            # SIGTERM sets the stop flag but cannot wake a blocking callback
-            # read. Send EOF before waiting so the worker can drop its view.
-            proc.stdin.close()
-            try:
-                await asyncio.wait_for(proc.wait(), 4)
-            except TimeoutError:
-                with contextlib.suppress(ProcessLookupError):
-                    proc.kill()
-                await proc.wait()
-        proc.stdin.close()
-        self._errors.cancel()
-        if check and self._persistent and proc.returncode != 0:
-            raise RuntimeError("Execution pipe cleanup could not be confirmed")
-
-
-async def execute_process(
-    argv: Sequence[str],
-    frame: dict[str, Any],
-    dispatch: Callable[[dict], Awaitable[Any]],
-    *,
-    stop_on_eof: bool = False,
-) -> dict:
-    """Send a single execution frame to a trusted protocol process. Never evaluate script text here."""
-    return await ExecutionPipe(argv, stop_on_eof=stop_on_eof).run(frame, dispatch)
-
-
-async def prepare_guest(exchange: Callable[[str, str], Awaitable[str]]) -> str:
-    """Provision the Python module using a trusted Linux command and stdin transport."""
-    return await _prepare_guest(exchange)
-
-
-async def _file_operation(fn, *args, **kwargs):
-    # A cancelled caller can remove its temporary directory immediately on return.
-    # Finish the bounded disk operation before relinquishing the directory.
-    task = asyncio.create_task(asyncio.to_thread(fn, *args, **kwargs))
-    try:
-        return await asyncio.shield(task)
-    except asyncio.CancelledError:
-        with contextlib.suppress(Exception):
-            await task
-        raise
-
-
-async def stage_files(
-    root: str | Path,
-    files: Mapping[str, str | None],
-    limits: ResourceLimits | None = None,
-) -> None:
-    """Materialize a synchronized mount in an empty private directory owned by the caller."""
-    from ._execution import stage
-
-    if not isinstance(files, Mapping):
-        raise TypeError("Expected a synchronized file tree")
-    await _file_operation(
-        stage,
-        Path(root),
-        files,
-        None,
-        (limits or ResourceLimits())._frame(),
-        enforce_input_limits=True,
-    )
-
-
-async def collect_files(
-    root: str | Path, limits: ResourceLimits | None = None
-) -> dict[str, str | None]:
-    """Read a complete synchronized file tree after the writer has stopped."""
-    from ._execution import collect
-
-    return await _file_operation(
-        collect, Path(root), {}, None, (limits or ResourceLimits())._frame()
-    )
+__all__ = [
+    "AgentEnvBackend",
+    "BackendExecution",
+    "CubeSandboxBackend",
+    "DockerSandboxBackend",
+    "E2BSandboxBackend",
+    "ExecutionPipe",
+    "LinuxSandboxBackend",
+    "MacOSSandboxBackend",
+    "MicroVMBackend",
+    "ProjFSBackend",
+    "SandboxBackend",
+    "WSLBackend",
+    "WinFspBackend",
+    "backend_from_config",
+    "collect_files",
+    "diagnose_backend",
+    "execute_process",
+    "local_backend",
+    "prepare_guest",
+    "stage_files",
+]
 
 
 def _local_pipe(cfg):
@@ -748,366 +447,6 @@ class AgentEnvBackend(SandboxBackend):
         return BackendExecution.create(run, instance_id=ident, close=release)
 
 
-async def _wait_for_cube(vm):
-    """Probe only the authenticated guest route. Never retry a command."""
-    import httpx
-
-    try:
-        async with asyncio.timeout(10):
-            while True:
-                try:
-                    response = await vm._envd_api.get("/health", timeout=2)
-                except httpx.TransportError:
-                    pass
-                else:
-                    if 200 <= response.status_code < 300:
-                        return
-                    if response.status_code not in {502, 503, 504}:
-                        raise RuntimeError("Cube guest health check rejected")
-                await asyncio.sleep(0.25)
-    except TimeoutError as exc:
-        raise RuntimeError("Cube guest readiness timed out") from exc
-
-
-async def _cloud_prepare(vm):
-    async def exchange(command, payload):
-        output = ""
-
-        async def receive(chunk):
-            nonlocal output
-            if len(output) + len(chunk) > 1024:
-                raise RuntimeError("Invalid guest module preparation response")
-            output += chunk
-
-        proc = await vm.commands.run(
-            command,
-            background=True,
-            stdin=True,
-            user="root",
-            retain_output=False,
-            timeout=120,
-            on_stdout=receive,
-        )
-        try:
-            for start in range(0, len(payload), 32768):
-                await proc.send_stdin(payload[start : start + 32768])
-            await proc.wait()
-            return output
-        except BaseException:
-            with contextlib.suppress(Exception):
-                async with asyncio.timeout(3):
-                    await proc.kill()
-            with contextlib.suppress(Exception):
-                async with asyncio.timeout(3):
-                    await proc.disconnect()
-            raise
-
-    return await prepare_guest(exchange)
-
-
-class E2BSandboxBackend(SandboxBackend):
-    """Lease one cloud VM per session. Idle reuse is opt-in and keyed by the identity namespace."""
-
-    name = "e2b"
-    supports_commands = True
-    supports_incremental = True
-
-    def __init__(
-        self,
-        template,
-        *,
-        api_key,
-        volume_mode="sync",
-        max_instances=4,
-        idle_seconds=0,
-        provider=None,
-    ):
-        if (
-            not template
-            or not api_key
-            or type(idle_seconds) is not int
-            or not 0 <= idle_seconds <= 600
-            or type(max_instances) is not int
-            or not 1 <= max_instances <= 128
-        ):
-            raise ValueError("Invalid cloud configuration")
-        if volume_mode not in ("sync", "fuse"):
-            raise ValueError("Invalid volume mode")
-        self.volume_mode = volume_mode
-        self._options = {
-            "template": template,
-            "api_key": api_key,
-            "secure": True,
-            "allow_internet_access": False,
-            "timeout": 300,
-        }
-        self._provider = provider
-        self._capacity = max_instances
-        self._slots = asyncio.Semaphore(max_instances)
-        self._idle = {}
-        self._ttl = idle_seconds
-
-    async def _allocate(self, owner=None):
-        options = (
-            self._options
-            if owner is None
-            else {**self._options, "metadata": {"best_sandbox_owner": owner}}
-        )
-        if self._provider:
-            return await self._provider(**options)
-        from e2b import AsyncSandbox
-
-        if isinstance(self, CubeSandboxBackend):
-            from e2b.connection_config import ConnectionConfig
-
-            class Guest(AsyncSandbox):
-                def __init__(self, **kw):
-                    token = kw.get("traffic_access_token")
-                    if token:
-                        # get_api_params() omits guest headers. Preserve envd's access
-                        # token and routing information without exposing the API key.
-                        config = kw["connection_config"]
-                        kw["connection_config"] = ConnectionConfig(
-                            **config.get_api_params(),
-                            extra_sandbox_headers={
-                                **config.sandbox_headers,
-                                "e2b-traffic-access-token": token,
-                            },
-                        )
-                    super().__init__(**kw)
-
-            vm = await Guest.create(**options)
-            if not vm.traffic_access_token:
-                # Allocation already succeeded. Reject before executing guest RPCs
-                # but keep the handle long enough to release the remote resource.
-                await vm.kill()
-                raise RuntimeError("Cube traffic authentication required")
-            return vm
-        return await AsyncSandbox.create(**options)
-
-    async def _reconcile(self, owner):
-        if self._provider:
-            await self._provider.reconcile(owner)
-            return
-        from e2b import AsyncSandbox, SandboxQuery
-
-        opts = {
-            k: self._options[k] for k in ("api_key", "api_url") if k in self._options
-        }
-        if isinstance(self, CubeSandboxBackend):
-            # Only the ID and ownership tag are needed. Cube does not expose
-            # every billing and retention field in E2B's SandboxInfo model.
-            owned = await asyncio.to_thread(_cube_owned, opts, owner)
-        else:
-            paginator = AsyncSandbox.list(
-                query=SandboxQuery(metadata={"best_sandbox_owner": owner}), **opts
-            )
-            owned = []
-            while paginator.has_next:
-                for vm in await paginator.next_items():
-                    if (vm.metadata or {}).get("best_sandbox_owner") == owner:
-                        owned.append(vm.sandbox_id)
-        for sandbox_id in owned:
-            await AsyncSandbox.kill(sandbox_id, **opts)
-
-    async def open(self, scope: SessionScope) -> BackendExecution:
-        return await self._open(scope)
-
-    async def _open(self, scope, owner=None):
-        key = scope.identity
-        pair = self._idle.pop(key, None)
-        if pair:
-            vm, timer = pair
-            timer.cancel()
-        else:
-            if self._slots.locked() and self._idle:
-                await self._discard(next(iter(self._idle)))
-            if self._slots.locked():
-                raise RuntimeError("Instance capacity exhausted")
-            await self._slots.acquire()
-            allocation = asyncio.create_task(self._allocate(owner))
-            try:
-                vm = await asyncio.shield(allocation)
-                if isinstance(self, CubeSandboxBackend) and self._provider is None:
-                    await _wait_for_cube(vm)
-            except BaseException:
-                try:
-                    if not allocation.cancelled():
-                        with contextlib.suppress(Exception):
-                            await (await allocation).kill()
-                finally:
-                    self._slots.release()
-                raise
-        try:
-            if pair:
-                # A reused VM may have only a few seconds left on its idle lease.
-                await vm.set_timeout(180)
-            worker = await _cloud_prepare(vm)
-        except BaseException:
-            try:
-                await vm.kill()
-            finally:
-                self._slots.release()
-            raise
-        usable = True
-
-        async def run(cfg, dispatch):
-            nonlocal usable
-            if not usable:
-                if cfg.get("purgeCache"):
-                    # Direct cloud handles destroy the whole VM after an unknown result.
-                    return {}
-                raise RuntimeError("Instance retired")
-            result = None
-            buffer = ""
-
-            async def receive(chunk):
-                nonlocal buffer, result
-                buffer += chunk
-                if len(buffer) > 64 * 1024 * 1024:
-                    raise ValueError("Response exceeds limit")
-                while "\n" in buffer:
-                    line, buffer = buffer.split("\n", 1)
-                    frame = json.loads(line)
-                    if "result" in frame:
-                        result = frame["result"]
-                    else:
-                        await proc.send_stdin(await _reply(dispatch, frame))
-
-            proc = None
-            try:
-                budget = (
-                    cfg["timeout"]
-                    + 2
-                    * cfg.get("limits", {}).get(
-                        "transferSeconds", _DEFAULT_LIMITS["transfer_seconds"]
-                    )
-                    + 10
-                )
-                if owner is None:
-                    await vm.set_timeout(int(budget) + 60)
-                proc = await vm.commands.run(
-                    worker,
-                    background=True,
-                    stdin=True,
-                    on_stdout=receive,
-                    retain_output=False,
-                    timeout=budget,
-                    user="root",
-                )
-                await proc.send_stdin(_wire({**cfg, "backend": "linux"}))
-                await proc.wait()
-                if result is None:
-                    raise RuntimeError("No runtime result")
-                return result
-            except BaseException:
-                # The manager retires the VM once its other leases drain.
-                if owner is None:
-                    usable = False
-                if proc is not None:
-                    with contextlib.suppress(Exception):
-                        async with asyncio.timeout(3):
-                            await proc.kill()
-                    with contextlib.suppress(Exception):
-                        async with asyncio.timeout(3):
-                            await proc.disconnect()
-                raise
-
-        async def expire():
-            await asyncio.sleep(self._ttl)
-            await self._discard(key)
-
-        async def release():
-            retained = False
-            try:
-                if self._ttl and usable and key not in self._idle:
-                    # A failed renewal retires the VM. A concurrent release may
-                    # have occupied the identity's slot while we awaited the API.
-                    with contextlib.suppress(Exception):
-                        await vm.set_timeout(self._ttl)
-                        if key not in self._idle:
-                            self._idle[key] = (vm, asyncio.create_task(expire()))
-                            retained = True
-            finally:
-                if not retained:
-                    try:
-                        await vm.kill()
-                    finally:
-                        self._slots.release()
-
-        handle = BackendExecution.create(run, instance_id=vm.sandbox_id, close=release)
-        handle._renew = vm.set_timeout
-        return handle
-
-    async def _discard(self, key):
-        pair = self._idle.pop(key, None)
-        if pair:
-            vm, timer = pair
-            if timer != asyncio.current_task():
-                timer.cancel()
-            try:
-                await vm.kill()
-            finally:
-                self._slots.release()
-
-    async def close(self):
-        for k in list(self._idle):
-            await self._discard(k)
-
-
-def _cube_owned(opts, owner):
-    params = {"metadata": urlencode({"best_sandbox_owner": owner})}
-    base = opts["api_url"].rstrip("/") + "/v2/sandboxes?"
-    owned = []
-    seen = set()
-    while True:
-        req = Request(base + urlencode(params), headers={"X-API-Key": opts["api_key"]})
-        with build_opener(_NoRedirect()).open(req, timeout=10) as response:
-            rows = json.loads(response.read(4 << 20))
-            token = response.headers.get("X-Next-Token")
-        for row in rows:
-            if (row.get("metadata") or {}).get("best_sandbox_owner") == owner:
-                ident = row["sandboxID"]
-                if not re.fullmatch("[a-zA-Z0-9_-]+", ident):
-                    raise ValueError("Invalid owned instance ID")
-                owned.append(ident)
-        if not token:
-            return owned
-        if token in seen:
-            raise ValueError("Repeated pagination token")
-        seen.add(token)
-        params["nextToken"] = token
-
-
-class CubeSandboxBackend(E2BSandboxBackend):
-    """Use an E2B-compatible control plane and a separately authenticated guest endpoint."""
-
-    name = "cube"
-
-    def __init__(
-        self, template, *, endpoint, sandbox_url=None, volume_mode="fuse", **kwargs
-    ):
-        super().__init__(template, volume_mode=volume_mode, **kwargs)
-        for value in (endpoint, sandbox_url):
-            parsed = urlsplit(value or "")
-            if (
-                parsed.scheme not in {"https", "http"}
-                or not parsed.hostname
-                or parsed.username is not None
-                or parsed.password is not None
-                or parsed.query
-                or parsed.fragment
-            ):
-                raise ValueError("Expected Cube API and guest endpoints")
-        # Guest ingress is independent of outbound internet access. Private
-        # ingress is required for Cube to issue a traffic access token.
-        self._options.update(
-            api_url=endpoint,
-            sandbox_url=sandbox_url,
-            network={"allow_public_traffic": False},
-        )
-
-
 def backend_from_config(cfg):
     kind = cfg.get("type", "local")
     types = {
@@ -1150,3 +489,81 @@ def backend_from_config(cfg):
             raise ValueError("Expected absolute credential path")
         opts["api_key"] = file.read_text().strip()
     return types[kind](**opts)
+
+
+def diagnose_backend(backend: SandboxBackend) -> dict[str, list[str]]:
+    """Inspect host prerequisites without starting a process, mounting or contacting a service."""
+    import shutil
+    from importlib.util import find_spec
+
+    from .manager import ManagedBackend
+    from .sync import SyncBackend
+
+    if not isinstance(backend, SandboxBackend):
+        raise TypeError("Expected a SandboxBackend")
+    report: dict[str, list[str]] = {"passed": [], "missing": [], "manual": []}
+    manual = report["manual"].append
+
+    def check(label, ok):
+        report["passed" if ok else "missing"].append(label)
+
+    def command(name, *aliases):
+        check(name, any(shutil.which(cmd) for cmd in (aliases or (name,))))
+
+    if isinstance(backend, MacOSSandboxBackend):
+        check("macOS", sys.platform == "darwin")
+        command("sandbox-exec", "/usr/bin/sandbox-exec")
+        command("bash", "/bin/bash")
+        if backend.volume_mode != "sync":
+            command("umount", "/sbin/umount")
+        if backend.volume_mode == "webdav":
+            command("mount_webdav", "/sbin/mount_webdav")
+            manual("WebDAV loopback mount")
+        elif backend.volume_mode == "fuse":
+            check("macFUSE", Path("/usr/local/lib/libfuse.2.dylib").is_file())
+            manual("macFUSE approval")
+    elif isinstance(backend, LinuxSandboxBackend):
+        check("Linux", sys.platform == "linux")
+        command("bwrap")
+        command("bash", "/bin/bash")
+        manual("Bubblewrap user namespaces")
+        if backend.volume_mode == "fuse":
+            check("/dev/fuse", os.access("/dev/fuse", os.R_OK | os.W_OK))
+            command("fusermount", "fusermount", "fusermount3")
+            manual("libfuse.so.2 and mount permissions")
+    elif isinstance(backend, (WSLBackend, ProjFSBackend, WinFspBackend)):
+        root = os.environ.get("SystemRoot")
+        check("Windows", sys.platform == "win32")
+        if isinstance(backend, WSLBackend):
+            check("wsl.exe", root and (Path(root) / "System32/wsl.exe").is_file())
+            manual("WSL2 distribution and Linux guest dependencies")
+        else:
+            manual("AppContainer policy and runtimes")
+            if backend.volume_mode == "projfs":
+                check(
+                    "ProjectedFSLib.dll",
+                    root and (Path(root) / "System32/ProjectedFSLib.dll").is_file(),
+                )
+                manual("ProjFS feature and NTFS")
+            elif backend.volume_mode == "fuse":
+                manual("WinFsp driver and registered library")
+    elif isinstance(backend, DockerSandboxBackend):
+        command("docker")
+        manual("Docker daemon and local image")
+    elif isinstance(backend, MicroVMBackend):
+        command("SSH client", backend._args[0])
+        manual("SSH access and Linux guest dependencies")
+    elif isinstance(backend, AgentEnvBackend):
+        command("AgentEnv CLI", backend.cli)
+        manual("AgentEnv credentials and template")
+    elif isinstance(backend, E2BSandboxBackend):
+        if backend._provider is None:
+            check("e2b", find_spec("e2b") is not None)
+        manual("Cloud provider, credentials and Linux guest dependencies")
+    elif isinstance(backend, ManagedBackend):
+        manual("InstanceManager socket and policy")
+    elif isinstance(backend, SyncBackend):
+        manual("Job executor and resource limits")
+    else:
+        manual("Custom backend requirements")
+    return report

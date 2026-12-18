@@ -1,0 +1,23 @@
+name: Review upstream dependencies
+on:
+  schedule:
+    - cron: '31 2 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  upstream:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check repositories for maintenance changes
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python scripts/review_upstream.py | tee -a "$GITHUB_STEP_SUMMARY"

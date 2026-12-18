@@ -1,220 +1,37 @@
-import { importPeer } from "./optional.mjs";
-import {
-  limitDefaults,
-  resourceLimits,
-  type ResourceLimits,
-} from "./limits.mjs";
-import { prepareCloud, prepareGuest } from "./guest.mjs";
+import { prepareGuest } from "./guest.mjs";
 import { checkOptions, localPlatform } from "./options.mjs";
-import { spawn, execFile } from "node:child_process";
+import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { setTimeout as delay } from "node:timers/promises";
 import { promises as fs } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createServer, request as httpRequest } from "node:http";
-import { request as httpsRequest } from "node:https";
-import { once } from "node:events";
-import { createInterface } from "node:readline";
 import {
   createSandboxId,
   SandboxBackend,
   type SessionScope,
   type BackendFrame,
-  type BackendFileTree,
-  type BackendReply,
   type BackendDispatch,
   BackendExecution,
 } from "./contracts.mjs";
+import { ExecutionPipe, executeProcess, wire } from "./transport.mjs";
+export {
+  ExecutionPipe,
+  executeProcess,
+  stageFiles,
+  collectFiles,
+} from "./transport.mjs";
+export {
+  type CloudVM,
+  type CloudBackendOptions,
+  E2BSandboxBackend,
+  CubeSandboxBackend,
+} from "./cloud.mjs";
 const worker = [
   process.execPath,
   fileURLToPath(new URL("./execution.mjs", import.meta.url)),
 ];
-function wire(v: unknown) {
-  const line = JSON.stringify(v) + "\n";
-  if (Buffer.byteLength(line) > 64 * 1024 * 1024)
-    throw Error("Encoded frame exceeds 64 MiB limit");
-  return line;
-}
-async function reply(dispatch: BackendDispatch, msg: Record<string, unknown>) {
-  try {
-    const data = wire({ value: (await dispatch(msg)) ?? null });
-    if (Buffer.byteLength(data) < 4194304) return data;
-  } catch {}
-  return '{"error":true}\n';
-}
-function connect(argv: string[], persistent: boolean, stopOnEof: boolean) {
-  const child = spawn(argv[0], argv.slice(1), { stdio: "pipe" });
-  const closed = new Promise<number | null>((resolve, reject) => {
-    child.on("error", reject);
-    child.on("close", resolve);
-  });
-  // A missing executable can reject before the line reader ends.
-  void closed.catch(() => {});
-  let error = "";
-  child.stderr.on("data", (chunk) => {
-    if (error.length < 8192) error += chunk;
-  });
-  child.stdin.on("error", () => {});
-  const lines = createInterface({ input: child.stdout, crlfDelay: Infinity });
-  const iterator = lines[Symbol.asyncIterator]();
-  let stopped = false;
-  const stop = () => {
-    if (stopped) return;
-    stopped = true;
-    if (!stopOnEof && !persistent && process.platform !== "win32")
-      child.kill("SIGTERM");
-    // An execution worker blocked on a callback needs EOF to unwind and drop its view.
-    child.stdin.end();
-    setTimeout(() => child.kill("SIGKILL"), 4000).unref();
-  };
-  return {
-    child,
-    closed,
-    iterator,
-    stop,
-    diagnostic: () => error.slice(0, 300),
-  };
-}
-
-/** A single serialized execution channel. Broken requests are never replayed. */
-export class ExecutionPipe extends BackendExecution {
-  private pipe?: ReturnType<typeof connect>;
-  private readonly argv: string[];
-  private readonly persistent: boolean;
-  private readonly stopOnEof: boolean;
-  private busy = false;
-
-  constructor(
-    argv: readonly string[],
-    options: { persistent?: boolean; stopOnEof?: boolean } = {},
-  ) {
-    super();
-    checkOptions(options, ["persistent", "stopOnEof"]);
-    for (const value of [options.persistent, options.stopOnEof])
-      if (value !== undefined && typeof value !== "boolean")
-        throw TypeError("Expected boolean pipe options");
-    if (
-      !Array.isArray(argv) ||
-      !argv[0] ||
-      argv.some((arg) => typeof arg !== "string" || arg.includes("\0"))
-    )
-      throw TypeError("Expected a trusted executable and argument list");
-    this.argv = [...argv];
-    this.persistent = options.persistent ?? false;
-    this.stopOnEof = options.stopOnEof ?? false;
-  }
-  override async close(): Promise<void> {
-    await this.stop(true);
-  }
-  private async stop(check: boolean) {
-    const active = this.pipe;
-    this.pipe = undefined;
-    if (active) {
-      if (active.child.exitCode === null && !active.child.signalCode)
-        active.stop();
-      const status = await active.closed.catch(() => null);
-      if (check && this.persistent && status !== 0)
-        throw Error("Execution pipe cleanup could not be confirmed");
-    }
-  }
-  async run<T extends BackendFrame>(
-    frame: T,
-    dispatch: BackendDispatch,
-    signal: AbortSignal,
-  ): Promise<BackendReply> {
-    signal.throwIfAborted();
-    if (this.busy) throw Error("Execution pipe busy");
-    const current = (this.pipe ??= connect(
-      this.argv,
-      this.persistent,
-      this.stopOnEof,
-    ));
-    this.busy = true;
-    const { child, closed, iterator, stop } = current;
-    signal.addEventListener("abort", stop, { once: true });
-    let keep = false;
-    try {
-      child.stdin.write(wire(frame));
-      for (;;) {
-        const { value: line, done } = await iterator.next();
-        if (done) break;
-        if (line.length > 67108864) throw Error("Response limit");
-        const msg = JSON.parse(line);
-        if (msg.result) {
-          if (!this.persistent && (await closed)) break;
-          signal.throwIfAborted();
-          keep = this.persistent;
-          return msg.result;
-        }
-        // A host callback can outlive its execution. Never deliver a late
-        // response to a cancelled or subsequently reopened pipe.
-        signal.throwIfAborted();
-        let cancel!: () => void;
-        const aborted = new Promise<never>((_, reject) => {
-          cancel = () => reject(signal.reason);
-          signal.addEventListener("abort", cancel, { once: true });
-        });
-        try {
-          const response = await Promise.race([reply(dispatch, msg), aborted]);
-          signal.throwIfAborted();
-          child.stdin.write(response);
-        } finally {
-          signal.removeEventListener("abort", cancel);
-        }
-      }
-      await closed;
-      signal.throwIfAborted();
-      throw Error("Runtime failed: " + current.diagnostic());
-    } finally {
-      signal.removeEventListener("abort", stop);
-      try {
-        if (!keep) await this.stop(false);
-      } finally {
-        this.busy = false;
-      }
-    }
-  }
-}
-
-/** Exchange one frame with a trusted protocol process, without a shell or retry. */
-export async function executeProcess<T extends BackendFrame>(
-  argv: readonly string[],
-  frame: T,
-  dispatch: BackendDispatch,
-  signal: AbortSignal,
-  options: { stopOnEof?: boolean } = {},
-): Promise<BackendReply> {
-  checkOptions(options, ["stopOnEof"]);
-  return new ExecutionPipe(argv, { stopOnEof: options.stopOnEof }).run(
-    frame,
-    dispatch,
-    signal,
-  );
-}
-
-/** Materialize one synchronized mount in a private, empty directory owned by the caller. */
-export async function stageFiles(
-  root: string,
-  files: BackendFileTree,
-  limits: ResourceLimits = {},
-): Promise<void> {
-  if (!files || typeof files !== "object" || Array.isArray(files))
-    throw TypeError("Expected a synchronized file tree");
-  const { stage } = await import("./execution.mjs");
-  await stage(root, files, resourceLimits(limits), undefined, true);
-}
-
-/** Read a complete synchronized mount after all writers have stopped. */
-export async function collectFiles(
-  root: string,
-  limits: ResourceLimits = {},
-): Promise<BackendFileTree> {
-  const { collect } = await import("./execution.mjs");
-  return collect(root, {}, resourceLimits(limits));
-}
-
 export type LocalBackendOptions = {
   volumeMode?: "sync" | "fuse" | "webdav";
   python?: string;
@@ -476,6 +293,10 @@ export class MicroVMBackend extends SandboxBackend {
   override readonly supportsCommands = true;
   override readonly supportsIncremental = true;
   override readonly volumeMode: "sync" | "fuse";
+  /** @internal */
+  get sshCommand() {
+    return this.argv[0];
+  }
   private argv: string[];
   constructor(
     host: string,
@@ -559,6 +380,10 @@ export class AgentEnvBackend extends SandboxBackend {
       !/^[a-zA-Z0-9][a-zA-Z0-9_./:@-]*$/.test(template)
     )
       throw Error("Invalid template");
+  }
+  /** @internal */
+  get agentCommand() {
+    return this.cli;
   }
   private async cmd(args: string[], signal?: AbortSignal) {
     const { stdout } = await exec(this.cli, args, {
@@ -663,351 +488,5 @@ export class AgentEnvBackend extends SandboxBackend {
         await this.cmd(["delete", vm]);
       },
     });
-  }
-}
-
-export type CloudVM = {
-  sandboxId: string;
-  setTimeout(ms: number): Promise<unknown>;
-  kill(): Promise<unknown>;
-  commands: {
-    run: (
-      cmd: string,
-      opts: {
-        background: true;
-        stdin: true;
-        retainOutput: false;
-        user: string;
-        timeoutMs: number;
-        onStdout: (s: string) => Promise<void>;
-      },
-    ) => Promise<{
-      sendStdin(data: string): Promise<void>;
-      wait(): Promise<unknown>;
-      kill(): Promise<boolean>;
-    }>;
-  };
-};
-export type CloudBackendOptions = {
-  template: string;
-  apiKey: string;
-  volumeMode?: "sync" | "fuse";
-  idleSeconds?: number;
-  maxInstances?: number;
-  provider?: (opts: Record<string, unknown>) => Promise<CloudVM>;
-};
-type CubeBackendOptions = CloudBackendOptions & {
-  endpoint: string;
-  sandboxUrl: string;
-};
-
-// Cube authenticates guest RPC separately. Keep the extra header off the API transport.
-async function cubeGuest(target: string) {
-  const url = new URL(target);
-  if (!["https:", "http:"].includes(url.protocol))
-    throw Error("Invalid guest endpoint");
-  const prefix = "/" + createSandboxId();
-  let token = "";
-  let health = 0;
-  const server = createServer((req, res) => {
-    if (!token || !req.url?.startsWith(prefix + "/")) {
-      res.writeHead(403).end();
-      return;
-    }
-    const send = url.protocol === "https:" ? httpsRequest : httpRequest;
-    const proxy = send(
-      {
-        hostname: url.hostname,
-        port: url.port || undefined,
-        path: url.pathname.replace(/\/$/, "") + req.url.slice(prefix.length),
-        method: req.method,
-        headers: {
-          ...req.headers,
-          host: url.host,
-          "e2b-traffic-access-token": token,
-        },
-      },
-      (r) => {
-        if (req.url === prefix + "/health") health = r.statusCode ?? 502;
-        res.writeHead(r.statusCode ?? 502, r.headers);
-        r.pipe(res);
-      },
-    );
-    proxy.on("error", () => res.destroy());
-    req.pipe(proxy);
-  });
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  const address = server.address();
-  if (!address || typeof address === "string")
-    throw Error("Guest relay unavailable");
-  server.unref();
-  return {
-    url: "http://127.0.0.1:" + address.port + prefix,
-    async ready(vm: import("e2b").Sandbox, signal: AbortSignal) {
-      token = vm.trafficAccessToken!;
-      const limit = AbortSignal.any([signal, AbortSignal.timeout(10000)]);
-      while (!limit.aborted) {
-        health = 0;
-        try {
-          if (await vm.isRunning({ requestTimeoutMs: 2000, signal: limit }))
-            return;
-        } catch {
-          if (health && ![502, 503, 504].includes(health))
-            throw Error("Cube guest health check rejected");
-        }
-        await delay(250, undefined, { signal: limit }).catch(() => {});
-      }
-      signal.throwIfAborted();
-      throw Error("Cube guest readiness timed out");
-    },
-    close() {
-      server.closeAllConnections();
-      server.close();
-    },
-  };
-}
-/** Lease one cloud VM per session. Idle reuse is opt-in and keyed by the identity namespace. */
-export class E2BSandboxBackend extends SandboxBackend {
-  readonly name: string = "e2b";
-  override readonly supportsCommands = true;
-  override readonly supportsIncremental = true;
-  override readonly volumeMode: "sync" | "fuse";
-  private idle = new Map<string, { vm: CloudVM; timer: NodeJS.Timeout }>();
-  private leased = 0;
-  private max: number;
-  private ttl: number;
-  readonly #options: CloudBackendOptions;
-  constructor(options: CloudBackendOptions) {
-    super();
-    this.#options = { ...options };
-    this.max = options.maxInstances ?? 4;
-    this.ttl = options.idleSeconds ?? 0;
-    this.volumeMode = options.volumeMode ?? "sync";
-    if (
-      !options.apiKey ||
-      !options.template ||
-      !Number.isInteger(this.ttl) ||
-      this.ttl < 0 ||
-      this.ttl > 600 ||
-      !Number.isInteger(this.max) ||
-      this.max < 1 ||
-      this.max > 128 ||
-      !["fuse", "sync"].includes(this.volumeMode)
-    )
-      throw Error("Invalid cloud configuration");
-  }
-  private async allocate(signal: AbortSignal) {
-    const { apiKey, template, provider } = this.#options;
-    const cube =
-      this instanceof CubeSandboxBackend
-        ? (this.#options as CubeBackendOptions)
-        : null;
-    const opts = {
-      apiKey,
-      secure: true,
-      allowInternetAccess: false,
-      timeoutMs: 300000,
-      // Cube issues a traffic token only for private guest ingress.
-      ...(cube
-        ? {
-            apiUrl: cube.endpoint,
-            sandboxUrl: cube.sandboxUrl,
-            network: { allowPublicTraffic: false },
-          }
-        : {}),
-    };
-    if (provider) return provider({ ...opts, template });
-    const { Sandbox } = await importPeer("e2b@2.67.1", () => import("e2b"));
-    const relay = cube ? await cubeGuest(cube.sandboxUrl) : null;
-    try {
-      const vm = await Sandbox.create(template, {
-        ...opts,
-        ...(relay
-          ? { sandboxUrl: relay.url, httpVersion: "1.1" as const }
-          : {}),
-      });
-      if (relay) {
-        if (!vm.trafficAccessToken) {
-          await vm.kill();
-          throw Error("Cube traffic authentication required");
-        }
-        try {
-          await relay.ready(vm, signal);
-          signal.throwIfAborted();
-        } catch (error) {
-          await vm.kill();
-          throw error;
-        }
-      }
-      return {
-        sandboxId: vm.sandboxId,
-        commands: vm.commands,
-        setTimeout: (ms: number) => vm.setTimeout(ms),
-        kill: async () => {
-          try {
-            await vm.kill();
-          } finally {
-            relay?.close();
-          }
-        },
-      } satisfies CloudVM;
-    } catch (e) {
-      relay?.close();
-      throw e;
-    }
-  }
-  override async open(
-    scope: SessionScope,
-    signal: AbortSignal,
-  ): Promise<BackendExecution> {
-    // Compare the values across Sandbox objects without delimiter collisions.
-    const key = JSON.stringify([scope.identity.key, scope.identity.version]),
-      found = this.idle.get(key);
-    let vm: CloudVM;
-    if (found) {
-      this.idle.delete(key);
-      clearTimeout(found.timer);
-      vm = found.vm;
-    } else {
-      if (this.leased >= this.max && this.idle.size)
-        await this.discard(this.idle.keys().next().value!);
-      if (this.leased >= this.max) throw Error("Instance capacity exhausted");
-      this.leased++;
-      try {
-        vm = await this.allocate(signal);
-      } catch (e) {
-        this.leased--;
-        throw e;
-      }
-    }
-    let program: string;
-    try {
-      // Allow for setup even when the idle lease was very short.
-      if (found) await vm.setTimeout(180000);
-      program = await prepareCloud(vm, signal);
-    } catch (error) {
-      try {
-        await vm.kill();
-      } finally {
-        this.leased--;
-      }
-      throw error;
-    }
-    let usable = !signal.aborted;
-    return BackendExecution.create({
-      instanceId: vm.sandboxId,
-      run: async (cfg, dispatch, signal) => {
-        if (!usable) {
-          if (cfg.purgeCache) return { exitCode: 0, stdout: "", stderr: "" };
-          throw Error("Instance retired");
-        }
-        let buf = "",
-          result: BackendReply | undefined;
-        try {
-          const budget =
-            cfg.timeout +
-            2 * (cfg.limits?.transferSeconds ?? limitDefaults.transferSeconds) +
-            10;
-          await vm.setTimeout((budget + 60) * 1000);
-          const command = await vm.commands.run(program, {
-            background: true,
-            stdin: true,
-            user: "root",
-            retainOutput: false,
-            timeoutMs: budget * 1000,
-            onStdout: async (chunk: string) => {
-              buf += chunk;
-              if (buf.length > 67108864) throw Error("Response exceeds limit");
-              while (buf.includes("\n")) {
-                const i = buf.indexOf("\n"),
-                  frame = JSON.parse(buf.slice(0, i));
-                buf = buf.slice(i + 1);
-                if (frame.result) result = frame.result;
-                else await command.sendStdin(await reply(dispatch, frame));
-              }
-            },
-          });
-          let stopping: Promise<unknown> | undefined;
-          const abort = () => {
-            stopping ??= command.kill().catch(() => {});
-          };
-          signal.addEventListener("abort", abort, { once: true });
-          try {
-            signal.throwIfAborted();
-            await command.sendStdin(wire({ ...cfg, backend: "linux" }));
-            await command.wait();
-            signal.throwIfAborted();
-            if (!result) throw Error("Missing runtime result");
-            return result;
-          } catch (error) {
-            abort();
-            throw error;
-          } finally {
-            signal.removeEventListener("abort", abort);
-          }
-        } catch (e) {
-          usable = false;
-          throw e;
-        }
-      },
-      close: async () => {
-        if (this.ttl && usable && !this.idle.has(key)) {
-          try {
-            await vm.setTimeout(this.ttl * 1000);
-            // Another session can fill this identity's slot during renewal.
-            if (!this.idle.has(key)) {
-              const timer = setTimeout(() => {
-                void this.discard(key).catch(() => {});
-              }, this.ttl * 1000).unref();
-              this.idle.set(key, { vm, timer });
-              return;
-            }
-          } catch {
-            // Failed renewals follow the same disposal path as surplus VMs.
-          }
-        }
-        try {
-          await vm.kill();
-        } finally {
-          this.leased--;
-        }
-      },
-    });
-  }
-  private async discard(key: string) {
-    const entry = this.idle.get(key);
-    if (!entry) return;
-    this.idle.delete(key);
-    clearTimeout(entry.timer);
-    try {
-      await entry.vm.kill();
-    } finally {
-      this.leased--;
-    }
-  }
-  override async close() {
-    await Promise.all([...this.idle.keys()].map((k) => this.discard(k)));
-  }
-}
-/** Use an E2B-compatible control plane and a separately authenticated guest endpoint. */
-export class CubeSandboxBackend extends E2BSandboxBackend {
-  override readonly name: string = "cube";
-  constructor(options: CubeBackendOptions) {
-    for (const url of [options.endpoint, options.sandboxUrl]) {
-      const value = new URL(url);
-      if (
-        !["https:", "http:"].includes(value.protocol) ||
-        value.username ||
-        value.password ||
-        value.search ||
-        value.hash
-      )
-        throw Error("Invalid Cube endpoint");
-    }
-    super({
-      ...options,
-      volumeMode: options.volumeMode ?? "fuse",
-    } as CubeBackendOptions);
   }
 }

@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:MacOSSandboxBackend -->
 
-类 · `import { MacOSSandboxBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L229)
+类 · `import { MacOSSandboxBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L46)
 
 **方法索引**　[`constructor`](#macossandboxbackend-constructor) · [`open`](#macossandboxbackend-open) · [`close`](#macossandboxbackend-close) · [`run`](#macossandboxbackend-run)
 
@@ -58,7 +58,7 @@ pageClass: api-reference api-detail
 
 | [`MacOSSandboxBackend`](#macossandboxbackend) · `run` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="macossandboxbackend-run" data-path="run" href="#macossandboxbackend-run"><code>run()</code></a><br><code class="api-type">Promise&lt;<a href="./backendreply">BackendReply</a>&gt;</code><br><small>方法返回</small> | 无状态后端的单次执行入口，默认 open 将会话作用域传入。覆盖 open 的后端通过返回的句柄执行。 |
+| <a class="api-member" id="macossandboxbackend-run" data-path="run" href="#macossandboxbackend-run"><code>run()</code></a><br><code class="api-type">Promise&lt;import("./contracts.mjs").<a href="./backendreply">BackendReply</a>&gt;</code><br><small>方法返回</small> | 无状态后端的单次执行入口，默认 open 将会话作用域传入。覆盖 open 的后端通过返回的句柄执行。 |
 | <a class="api-member" id="macossandboxbackend-run-scope" data-path="run.scope" href="#macossandboxbackend-run-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope">SessionScope</a></code><br><small>参数 · 必填</small> | 该句柄绑定的身份、会话与执行编号、权限和默认环境。 |
 | <a class="api-member" id="macossandboxbackend-run-frame" data-path="run.frame" href="#macossandboxbackend-run-frame"><code>frame</code></a><br><code class="api-type"><a href="./backendframe">BackendFrame</a></code><br><small>参数 · 必填</small> | 本次调用的协议帧，含脚本、挂载、限制及本次显式环境变量。 |
 | <a class="api-member" id="macossandboxbackend-run-dispatch" data-path="run.dispatch" href="#macossandboxbackend-run-dispatch"><code>dispatch</code></a><br><code class="api-type"><a href="./backenddispatch">BackendDispatch</a></code><br><small>参数 · 必填</small> | 把命令、工作区或实时卷回调交还给当前会话，等待授权后的结果。 |
@@ -83,7 +83,7 @@ export declare class MacOSSandboxBackend extends SandboxBackend {
     frame: BackendFrame,
     dispatch: BackendDispatch,
     signal: AbortSignal,
-  ): Promise<BackendReply>;
+  ): Promise<import("./contracts.mjs").BackendReply>;
 }
 ```
 

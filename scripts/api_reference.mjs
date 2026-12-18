@@ -293,9 +293,10 @@ async function typescriptSymbols() {
   }
   // Resolve the local names used in public signatures without advertising them as exports.
   for (const [module, names] of Object.entries({
-    core: ["SharedSandboxOptions", "SandboxRunOptions"],
+    core: ["SharedSandboxOptions"],
+    session: ["SandboxRunOptions"],
     config: ["TomlTable"],
-    backends: ["CubeBackendOptions"],
+    cloud: ["CubeBackendOptions"],
   })) {
     const file = program.getSourceFile(
       resolve("typescript/dist", module + ".d.mts"),
@@ -334,7 +335,10 @@ function render(language, key, entry, members, entries, slugs) {
     const symbols = [...slugs].filter(
       ([symbol]) =>
         symbol !== key &&
-        entries[symbol].source.split("#")[0] === entry.source.split("#")[0],
+        (entry.exports
+          ? entry.exports.includes(symbol)
+          : entries[symbol].source.split("#")[0] ===
+            entry.source.split("#")[0]),
     );
     if (symbols.length)
       lines.push(

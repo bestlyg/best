@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:SandboxSpawnOptions -->
 
-类型 · `import type { SandboxSpawnOptions } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L89)
+类型 · `import type { SandboxSpawnOptions } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L62)
 
 ## 成员与类型
 

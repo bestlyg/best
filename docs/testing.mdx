@@ -98,6 +98,10 @@ pnpm run examples
 
 Python 修改直接通过 uv 运行。TypeScript 修改先执行 `pnpm run build` 更新编译产物。两端分别实现进程隔离、文件投影和回调，需要各自运行相关测试。
 
+### 最低运行版本
+
+[SDK 测试](https://github.com/bestlyg/best-sandbox/blob/main/.github/workflows/test.yml)的 `minimum` 作业在工作区外安装 wheel 和 Node 压缩包。在 Python 3.11、Node.js 22.19.0 上分别运行 `scripts/check_minimal` 对应脚本、文件桥接和自定义后端示例，验证不安装可选依赖时的公开入口和缺依赖提示。Node 的编译和打包使用开发版本 24。完整平台回归由其余作业负责。
+
 ## 单独启动示例
 
 每个 `-py` 目录都有 `pyproject.toml` 和 `main.py`，每个 `-ts` 目录都有 `package.json`、`tsconfig.json` 和 `main.ts`。两类项目分别共用 uv 与 pnpm 工作区的锁文件，引用仓库里的 SDK。请保留整个源码目录。无需提前构建 SDK。
@@ -235,7 +239,27 @@ Linux 来宾测试替换 SSH 和 AgentENV 的传输命令。两端用各自的�
 
 在已配置 FUSE 的 macOS 或 Linux 上执行 `BEST_TEST_FUSE=1 uv run --locked pytest -q python/tests/test_volume_metadata.py -k real_glob`。真实挂载测试使用每页 2 项的配置，逐项核对 `ls -d */*/` 和 `find . -maxdepth 2` 的结果。每条命令应只向提供方列举根目录和 3 个子目录。操作系统回调次数可能不同。
 
+### 一万与十万文件基准 {#volume-benchmark}
+
+macOS 或 Linux 上运行 `pnpm run bench:volumes`。每组使用独立进程，遍历根目录和 10 或 100 个子目录，每个子目录有 1,000 个已知大小的文件。每页默认 256 项，条目上限调到 110,000 以容纳目录本身。遍历调用真实的 VFS 和目录分页代码，数据来自惰性生成的测试卷。若列目录次数或页数变化、请求一次性物化目录或读取正文，测试会失败。
+
+以下为 macOS arm64 上一次运行的结果，Python 3.12.9 和 Node.js 24.22.1。页数和列目录次数在两个 SDK 中相同。
+
+| 文件数 | 返回页数 | 数据源列目录次数 | Python 耗时 / 峰值 RSS | Node 耗时 / 峰值 RSS |
+| ---: | ---: | ---: | ---: | ---: |
+| 10,000 | 41 | 11 | 37 ms / 33.4 MiB | 14 ms / 85.0 MiB |
+| 100,000 | 401 | 101 | 357 ms / 46.9 MiB | 94 ms / 115.2 MiB |
+
+耗时只计遍历，峰值 RSS 包含解释器、SDK 和堆分配。CI 在 Linux 记录结果，耗时和内存只用于比较同环境的多次运行。这组数据无法预测单个超大目录、HTTP 往返或内核挂载耗时，真实挂载按上面的测试单独验证。
+
 ## 在指定后端运行
+
+可先在仓库根目录执行以下命令。加上 `--diagnose` 只载入受信的 TOML 配置、构造后端并打印[预检报告](./backends#diagnostics)，不会分配远端实例或运行探针脚本。配置引用的本地密钥文件仍须可读。出现 `missing` 项时退出码为 1，单有 `manual` 项时为 0。
+
+```sh
+(cd examples/probe-py && uv run --locked python main.py --diagnose)
+(cd examples/probe-ts && pnpm start --diagnose)
+```
 
 编辑独立的 TOML 文件，参考[配置示例](./configuration)。探针使用调用方指定的真实计算环境。云端调用会产生资源费用，请先确认模板和配额。
 

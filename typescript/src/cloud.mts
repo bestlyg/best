@@ -1,0 +1,364 @@
+import { importPeer } from "./optional.mjs";
+import { limitDefaults } from "./limits.mjs";
+import { prepareCloud } from "./guest.mjs";
+import { setTimeout as delay } from "node:timers/promises";
+import { createServer, request as httpRequest } from "node:http";
+import { request as httpsRequest } from "node:https";
+import { once } from "node:events";
+import {
+  createSandboxId,
+  SandboxBackend,
+  type SessionScope,
+  type BackendReply,
+  BackendExecution,
+} from "./contracts.mjs";
+import { wire, reply } from "./transport.mjs";
+export type CloudVM = {
+  sandboxId: string;
+  setTimeout(ms: number): Promise<unknown>;
+  kill(): Promise<unknown>;
+  commands: {
+    run: (
+      cmd: string,
+      opts: {
+        background: true;
+        stdin: true;
+        retainOutput: false;
+        user: string;
+        timeoutMs: number;
+        onStdout: (s: string) => Promise<void>;
+      },
+    ) => Promise<{
+      sendStdin(data: string): Promise<void>;
+      wait(): Promise<unknown>;
+      kill(): Promise<boolean>;
+    }>;
+  };
+};
+export type CloudBackendOptions = {
+  template: string;
+  apiKey: string;
+  volumeMode?: "sync" | "fuse";
+  idleSeconds?: number;
+  maxInstances?: number;
+  provider?: (opts: Record<string, unknown>) => Promise<CloudVM>;
+};
+type CubeBackendOptions = CloudBackendOptions & {
+  endpoint: string;
+  sandboxUrl: string;
+};
+
+// Cube authenticates guest RPC separately. Keep the extra header off the API transport.
+async function cubeGuest(target: string) {
+  const url = new URL(target);
+  if (!["https:", "http:"].includes(url.protocol))
+    throw Error("Invalid guest endpoint");
+  const prefix = "/" + createSandboxId();
+  let token = "";
+  let health = 0;
+  const server = createServer((req, res) => {
+    if (!token || !req.url?.startsWith(prefix + "/")) {
+      res.writeHead(403).end();
+      return;
+    }
+    const send = url.protocol === "https:" ? httpsRequest : httpRequest;
+    const proxy = send(
+      {
+        hostname: url.hostname,
+        port: url.port || undefined,
+        path: url.pathname.replace(/\/$/, "") + req.url.slice(prefix.length),
+        method: req.method,
+        headers: {
+          ...req.headers,
+          host: url.host,
+          "e2b-traffic-access-token": token,
+        },
+      },
+      (r) => {
+        if (req.url === prefix + "/health") health = r.statusCode ?? 502;
+        res.writeHead(r.statusCode ?? 502, r.headers);
+        r.pipe(res);
+      },
+    );
+    proxy.on("error", () => res.destroy());
+    req.pipe(proxy);
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  if (!address || typeof address === "string")
+    throw Error("Guest relay unavailable");
+  server.unref();
+  return {
+    url: "http://127.0.0.1:" + address.port + prefix,
+    async ready(vm: import("e2b").Sandbox, signal: AbortSignal) {
+      token = vm.trafficAccessToken!;
+      const limit = AbortSignal.any([signal, AbortSignal.timeout(10000)]);
+      while (!limit.aborted) {
+        health = 0;
+        try {
+          if (await vm.isRunning({ requestTimeoutMs: 2000, signal: limit }))
+            return;
+        } catch {
+          if (health && ![502, 503, 504].includes(health))
+            throw Error("Cube guest health check rejected");
+        }
+        await delay(250, undefined, { signal: limit }).catch(() => {});
+      }
+      signal.throwIfAborted();
+      throw Error("Cube guest readiness timed out");
+    },
+    close() {
+      server.closeAllConnections();
+      server.close();
+    },
+  };
+}
+/** Lease one cloud VM per session. Idle reuse is opt-in and keyed by the identity namespace. */
+export class E2BSandboxBackend extends SandboxBackend {
+  readonly name: string = "e2b";
+  override readonly supportsCommands = true;
+  override readonly supportsIncremental = true;
+  override readonly volumeMode: "sync" | "fuse";
+  private idle = new Map<string, { vm: CloudVM; timer: NodeJS.Timeout }>();
+  private leased = 0;
+  private max: number;
+  private ttl: number;
+  /** @internal */
+  get usesDefaultProvider() {
+    return !this.#options.provider;
+  }
+  readonly #options: CloudBackendOptions;
+  constructor(options: CloudBackendOptions) {
+    super();
+    this.#options = { ...options };
+    this.max = options.maxInstances ?? 4;
+    this.ttl = options.idleSeconds ?? 0;
+    this.volumeMode = options.volumeMode ?? "sync";
+    if (
+      !options.apiKey ||
+      !options.template ||
+      !Number.isInteger(this.ttl) ||
+      this.ttl < 0 ||
+      this.ttl > 600 ||
+      !Number.isInteger(this.max) ||
+      this.max < 1 ||
+      this.max > 128 ||
+      !["fuse", "sync"].includes(this.volumeMode)
+    )
+      throw Error("Invalid cloud configuration");
+  }
+  private async allocate(signal: AbortSignal) {
+    const { apiKey, template, provider } = this.#options;
+    const cube =
+      this instanceof CubeSandboxBackend
+        ? (this.#options as CubeBackendOptions)
+        : null;
+    const opts = {
+      apiKey,
+      secure: true,
+      allowInternetAccess: false,
+      timeoutMs: 300000,
+      // Cube issues a traffic token only for private guest ingress.
+      ...(cube
+        ? {
+            apiUrl: cube.endpoint,
+            sandboxUrl: cube.sandboxUrl,
+            network: { allowPublicTraffic: false },
+          }
+        : {}),
+    };
+    if (provider) return provider({ ...opts, template });
+    const { Sandbox } = await importPeer("e2b@2.67.1", () => import("e2b"));
+    const relay = cube ? await cubeGuest(cube.sandboxUrl) : null;
+    try {
+      const vm = await Sandbox.create(template, {
+        ...opts,
+        ...(relay
+          ? { sandboxUrl: relay.url, httpVersion: "1.1" as const }
+          : {}),
+      });
+      if (relay) {
+        if (!vm.trafficAccessToken) {
+          await vm.kill();
+          throw Error("Cube traffic authentication required");
+        }
+        try {
+          await relay.ready(vm, signal);
+          signal.throwIfAborted();
+        } catch (error) {
+          await vm.kill();
+          throw error;
+        }
+      }
+      return {
+        sandboxId: vm.sandboxId,
+        commands: vm.commands,
+        setTimeout: (ms: number) => vm.setTimeout(ms),
+        kill: async () => {
+          try {
+            await vm.kill();
+          } finally {
+            relay?.close();
+          }
+        },
+      } satisfies CloudVM;
+    } catch (e) {
+      relay?.close();
+      throw e;
+    }
+  }
+  override async open(
+    scope: SessionScope,
+    signal: AbortSignal,
+  ): Promise<BackendExecution> {
+    // Compare the values across Sandbox objects without delimiter collisions.
+    const key = JSON.stringify([scope.identity.key, scope.identity.version]),
+      found = this.idle.get(key);
+    let vm: CloudVM;
+    if (found) {
+      this.idle.delete(key);
+      clearTimeout(found.timer);
+      vm = found.vm;
+    } else {
+      if (this.leased >= this.max && this.idle.size)
+        await this.discard(this.idle.keys().next().value!);
+      if (this.leased >= this.max) throw Error("Instance capacity exhausted");
+      this.leased++;
+      try {
+        vm = await this.allocate(signal);
+      } catch (e) {
+        this.leased--;
+        throw e;
+      }
+    }
+    let program: string;
+    try {
+      // Allow for setup even when the idle lease was very short.
+      if (found) await vm.setTimeout(180000);
+      program = await prepareCloud(vm, signal);
+    } catch (error) {
+      try {
+        await vm.kill();
+      } finally {
+        this.leased--;
+      }
+      throw error;
+    }
+    let usable = !signal.aborted;
+    return BackendExecution.create({
+      instanceId: vm.sandboxId,
+      run: async (cfg, dispatch, signal) => {
+        if (!usable) {
+          if (cfg.purgeCache) return { exitCode: 0, stdout: "", stderr: "" };
+          throw Error("Instance retired");
+        }
+        let buf = "",
+          result: BackendReply | undefined;
+        try {
+          const budget =
+            cfg.timeout +
+            2 * (cfg.limits?.transferSeconds ?? limitDefaults.transferSeconds) +
+            10;
+          await vm.setTimeout((budget + 60) * 1000);
+          const command = await vm.commands.run(program, {
+            background: true,
+            stdin: true,
+            user: "root",
+            retainOutput: false,
+            timeoutMs: budget * 1000,
+            onStdout: async (chunk: string) => {
+              buf += chunk;
+              if (buf.length > 67108864) throw Error("Response exceeds limit");
+              while (buf.includes("\n")) {
+                const i = buf.indexOf("\n"),
+                  frame = JSON.parse(buf.slice(0, i));
+                buf = buf.slice(i + 1);
+                if (frame.result) result = frame.result;
+                else await command.sendStdin(await reply(dispatch, frame));
+              }
+            },
+          });
+          let stopping: Promise<unknown> | undefined;
+          const abort = () => {
+            stopping ??= command.kill().catch(() => {});
+          };
+          signal.addEventListener("abort", abort, { once: true });
+          try {
+            signal.throwIfAborted();
+            await command.sendStdin(wire({ ...cfg, backend: "linux" }));
+            await command.wait();
+            signal.throwIfAborted();
+            if (!result) throw Error("Missing runtime result");
+            return result;
+          } catch (error) {
+            abort();
+            throw error;
+          } finally {
+            signal.removeEventListener("abort", abort);
+          }
+        } catch (e) {
+          usable = false;
+          throw e;
+        }
+      },
+      close: async () => {
+        if (this.ttl && usable && !this.idle.has(key)) {
+          try {
+            await vm.setTimeout(this.ttl * 1000);
+            // Another session can fill this identity's slot during renewal.
+            if (!this.idle.has(key)) {
+              const timer = setTimeout(() => {
+                void this.discard(key).catch(() => {});
+              }, this.ttl * 1000).unref();
+              this.idle.set(key, { vm, timer });
+              return;
+            }
+          } catch {
+            // Failed renewals follow the same disposal path as surplus VMs.
+          }
+        }
+        try {
+          await vm.kill();
+        } finally {
+          this.leased--;
+        }
+      },
+    });
+  }
+  private async discard(key: string) {
+    const entry = this.idle.get(key);
+    if (!entry) return;
+    this.idle.delete(key);
+    clearTimeout(entry.timer);
+    try {
+      await entry.vm.kill();
+    } finally {
+      this.leased--;
+    }
+  }
+  override async close() {
+    await Promise.all([...this.idle.keys()].map((k) => this.discard(k)));
+  }
+}
+/** Use an E2B-compatible control plane and a separately authenticated guest endpoint. */
+export class CubeSandboxBackend extends E2BSandboxBackend {
+  override readonly name: string = "cube";
+  constructor(options: CubeBackendOptions) {
+    for (const url of [options.endpoint, options.sandboxUrl]) {
+      const value = new URL(url);
+      if (
+        !["https:", "http:"].includes(value.protocol) ||
+        value.username ||
+        value.password ||
+        value.search ||
+        value.hash
+      )
+        throw Error("Invalid Cube endpoint");
+    }
+    super({
+      ...options,
+      volumeMode: options.volumeMode ?? "fuse",
+    } as CubeBackendOptions);
+  }
+}

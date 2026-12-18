@@ -19,6 +19,7 @@ pageClass: api-reference api-detail
 
 - [SandboxBackend](./sandboxbackend)
 - [BackendExecution](./backendexecution)
+- [backends.diagnose_backend](./diagnose-backend)
 - [backends.ExecutionPipe](./executionpipe)
 - [backends.execute_process](./execute-process)
 - [backends.prepare_guest](./prepare-guest)

@@ -8,7 +8,7 @@ Python SDK 和 TypeScript SDK 分别实现自己的执行模块。两端共享�
 
 ## 构建和自检
 
-Python 包含 `_execution.py`，使用当前 Python 解释器以隔离导入模式启动。Node 包含由 `execution.mts` 编译的 `execution.mjs`，由 `process.execPath` 启动。两者可独立安装与构建。Windows 原生绑定分别位于 `_windows.py` 和 `windows.mts`。[WSL2](../backend/wsl) 用 `wslpath` 转换已安装模块的位置，在 Linux 发行版内运行对应语言的模块。
+Python 包含 `_execution.py`，使用当前 Python 解释器以隔离导入模式启动。Node 包含由 `execution.mts` 编译的 `execution.mjs`，由 `process.execPath` 启动。两者可独立安装与构建。Linux 来宾只需要对应语言的单个执行文件与所选模式的系统依赖。macOS 使用 WebDAV 时按需加载同包内的 `_webdav.py` 或 `webdav.mjs`。Windows 原生绑定分别位于 `_windows.py` 和 `windows.mts`。[WSL2](../backend/wsl) 用 `wslpath` 转换已安装模块的位置，在 Linux 发行版内运行对应语言的模块。
 
 ```sh
 uv run --locked python examples/quickstart-py/main.py

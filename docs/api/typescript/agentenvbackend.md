@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:AgentEnvBackend -->
 
-类 · `import { AgentEnvBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L550)
+类 · `import { AgentEnvBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L371)
 
 ## 成员与类型
 

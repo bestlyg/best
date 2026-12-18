@@ -1089,6 +1089,15 @@ const backendCheck = {
     "专用测试后端，需要支持 Bash 和同步工作区。会实际执行两次脚本，随后关闭后端。",
   return: "验证成功写入、失败时保持原工作区及释放会话，失败时抛出异常。",
 };
+const diagnosticNotes = {
+  backend:
+    "待检查的后端实例。按内置实现及其默认卷模式检查，第三方实现交给宿主确认。",
+  return:
+    "本机预检报告。passed 是已检测项，missing 是未找到的依赖，manual 是仍需人工确认的条件。仅凭报告不能确认实机可用。",
+  "return.passed": "本机可检测且已满足的条件。",
+  "return.missing": "未找到的本机依赖或不匹配的平台。",
+  "return.manual": "仍需实测的权限、服务与来宾环境。",
+};
 const backendSpec = {
   sharedSyncInput: [
     "bool",
@@ -1436,6 +1445,8 @@ Object.assign(common, {
   "backends.stage_files": stageNotes,
   "backend.collectFiles": collectNotes,
   "backends.collect_files": collectNotes,
+  "backends.diagnose_backend": diagnosticNotes,
+  "backend.diagnoseBackend": diagnosticNotes,
   "testing.checkVolumeContract": volumeCheck,
   "testing.check_volume_contract": volumeCheck,
   "testing.checkBackendContract": backendCheck,

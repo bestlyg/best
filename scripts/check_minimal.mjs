@@ -3,11 +3,15 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import {
   ArchiveVolume,
+  LinuxSandboxBackend,
   MemoryVolume,
   SandboxConfig,
   VirtualFileSystem,
   VolumeCapabilities,
 } from "best-sandbox";
+
+import { diagnoseBackend } from "best-sandbox/backend";
+import { checkVolumeContract } from "best-sandbox/testing";
 
 const sdk = createRequire(import.meta.resolve("best-sandbox"));
 for (const name of [
@@ -23,6 +27,9 @@ for (const name of [
     code: "MODULE_NOT_FOUND",
   });
 }
+const report = diagnoseBackend(new LinuxSandboxBackend());
+assert.ok(report.missing.includes("koffi"));
+await checkVolumeContract(new MemoryVolume({ "sample.txt": "sample" }));
 const fs = new VirtualFileSystem({
   "/workspace": new MemoryVolume(
     {},

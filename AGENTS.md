@@ -18,19 +18,19 @@
 
 | 要改什么 | Python | TypeScript | 优先核对 |
 |---|---|---|---|
-| 导出、会话、执行参数、取消 | `__init__.py`、`core.py` | `index.mts`、`core.mts`、`contracts.mts` | 两端 SDK 测试和公开类型 |
-| 环境、命令解析与校验、事件 | `_environment.py`、`_command.py`、`core.py`、`plugins.py` | `environment.mts`、`command.mts`、`contracts.mts`、`plugins.mts` | [共享用例](contracts/)，尤其是 `command.json` |
+| 导出、会话、执行参数、取消 | `__init__.py`、`core.py`、`models.py`、`session.py` | `index.mts`、`core.mts`、`session.mts`、`contracts.mts` | 两端 SDK 测试和公开类型 |
+| 环境、命令解析与校验、事件 | `_environment.py`、`_command.py`、`models.py`、`plugins.py` | `environment.mts`、`command.mts`、`contracts.mts`、`plugins.mts` | [共享用例](contracts/)，尤其是 `command.json` |
 | 同步预算、执行结果校验、手动提交 | `_staging.py`、`sync.py` | `staging.mts`、`sync.mts` | [共享样本](contracts/backend-replies.json)、[两端测试](docs/testing.mdx#backend-contract) |
 | 挂载、权限、工作区增量、历史 | `vfs.py`、`volumes.py`、`_workspace.py`、`history.py` | `vfs.mts`、`volumes.mts`、`workspace.mts`、`history.mts` | [工作区](docs/concepts/workspace.mdx)、[跨语言快照](integration/test_portable_vfs.py) |
 | 文件视图、Git、ZIP 和 SQLite | `views.py`、`archives.py`、`database.py` | `views.mts`、`archives.mts`、`database.mts` | [选型表](docs/volumes/volume.md)、两端 views 测试、跨语言 SQLite 版本与绑定目录重叠 |
 | 实时卷目录项、分页、缓存、I/O | `_metadata.py`、`_budget.py` | `metadata.mts`、`budget.mts` | [实时卷预算](docs/volumes/budgets.mdx)、两端执行模块和两端 volume metadata 测试 |
 | 外部文件源与宿主观测 | `opendal.py`、`fsspec.py`、`volumes.py`、`plugins.py` | `opendal.mts`、`http.mts`、`database-worker.mts`、`telemetry.mts` | [请求计数、属性测试与插件验证](docs/testing.mdx#volume-io) |
-| 后端抽象类、会话句柄、公共函数 | `backends.py` | `contracts.mts`、`backends.mts` | [扩展指南](docs/backend/custom.mdx)、[Python 示例](examples/backend-py/)、[TypeScript 示例](examples/backend-ts/)、两端 backend extensions 测试 |
-| 本地和远端执行、回调、实例回收 | `backends.py` | `backends.mts` | [后端矩阵](docs/backends.mdx)、[集成测试](integration/) |
+| 后端抽象类、会话句柄、公共函数 | `backends.py`、`_transport.py` | `contracts.mts`、`backend.mts`、`transport.mts` | [扩展指南](docs/backend/custom.mdx)、[Python 示例](examples/backend-py/)、[TypeScript 示例](examples/backend-ts/)、两端 backend extensions 测试 |
+| 本地和远端执行、回调、实例回收 | `backends.py`、`cloud.py` | `backends.mts`、`cloud.mts` | [后端矩阵](docs/backends.mdx)、[集成测试](integration/) |
 | 跨进程租约 | `manager.py` | `managed.mts` | Python 提供 `InstanceManager`，两端均有 `ManagedBackend`。[租约测试](integration/test_managed.py) |
 | TOML、资源限制与运行时选择 | `config.py`、`runtimes.py` | `config.mts`、`limits.mts`、`runtimes.mts` | [配置说明](docs/configuration.mdx)、[运行时](docs/concepts/runtime.mdx) |
 
-Python 的 `_execution.py` 和 TypeScript 的 `execution.mts` 各自实现[逐行 JSON 协议](docs/concepts/protocol.mdx)、挂载、隔离、回调和回收。Windows 绑定分别在 `_windows.py` 与 `windows.mts`。修改后验证两端行为，特别是超时、取消、挂载回收与环境隔离。
+Python 的 `_execution.py` 和 TypeScript 的 `execution.mts` 各自实现[逐行 JSON 协议](docs/concepts/protocol.mdx)、挂载、隔离、回调和回收。Linux 来宾只上传对应的单个执行文件。macOS WebDAV 驱动按需加载 `_webdav.py` 或 `webdav.mts`。Windows 绑定分别在 `_windows.py` 与 `windows.mts`。修改后验证两端行为，特别是超时、取消、挂载回收与环境隔离。
 
 远端初始化见 [自动部署](docs/concepts/protocol.mdx#guest-setup)。两端共用 `python/src/best_sandbox/_guest.sh`，Python 的 `_guest.py` 和 TypeScript 的 `guest.mts` 负责计算模块摘要与核对响应。改动后测试 `integration/test_cloud.py` 与 `integration/test_guests.py`。更新来宾程序时见[发行包构建](docs/release.mdx#guest-binaries)。
 
@@ -69,6 +69,7 @@ pnpm run build
 
 - 改命令可先跑 `uv run --locked pytest -q python/tests/test_command.py` 和 `node --test typescript/test/command.test.mjs`。其他功能按 [Python 测试](python/tests/) 和 [Node 测试](typescript/test/) 中的对应文件定位。
 - 两端回归用 `uv run --locked pytest -q python/tests`、`pnpm run test`，跨语言用 `uv run --locked pytest -q integration`。每个示例都是独立项目，`pnpm run examples` 验证启动和类型检查。
+- 修改后端时同步[预检](docs/backends.mdx#diagnostics)与[扩展契约](docs/testing.mdx#extension-contracts)。修改实时卷时在 Linux 或 macOS 运行 `pnpm run bench:volumes`，核对分页、调用数和进程峰值。改打包时验证最低运行版本和最小依赖安装。
 - 平台依赖和 Windows 专项测试见 [SDK CI](.github/workflows/test.yml)。区分模拟服务、实机验证和跳过项。
 - 改公开 API 时同步两端索引、每个导出的独立页面和 `scripts/api_notes.mjs`，需要展开成员时更新 `scripts/api_members.mjs`，再跑 `pnpm run docs:api`。改 TOML 时核对 [两份 Schema](docs/public/) 和 `scripts/toml_reference.py`，再跑 `pnpm run docs:toml`。资源限制以 `sandbox.schema.json` 为准，这条命令同时生成两端 SDK 的字段、上限和默认值。随后更新 API 并核对两端执行模块的行为。生成区外维护说明和示例。
 

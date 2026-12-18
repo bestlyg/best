@@ -187,14 +187,34 @@ def main():
         else:
             roots[name] = value
 
+    # Public modules may re-export symbols from several implementation files.
+    # Keep their import paths separate from the source links.
+    exports = {}
+    paths = set(PACKAGE.glob("[a-z]*.py"))
+    public_names = {}
+    for module in modules:
+        owner = getattr(best_sandbox, module)
+        if not hasattr(owner, "__all__"):
+            continue
+        exports[module] = []
+        for name in owner.__all__:
+            value = getattr(owner, name)
+            key = name if name in roots and roots[name] is value else f"{module}.{name}"
+            exports[module].append(key)
+            origin = getattr(value, "__module__", "")
+            if origin.startswith("best_sandbox."):
+                paths.add(PACKAGE / (origin.split(".")[-1] + ".py"))
+                public_names[origin, name] = key
+
     symbols = {}
-    for path in sorted(PACKAGE.glob("[a-z]*.py")):
+    for path in sorted(paths):
         module = path.stem
         owner = sys.modules.get(f"best_sandbox.{module}")
         tree = ast.parse(path.read_text())
         if module in modules or ast.get_docstring(tree):
             symbols[module] = {
                 "kind": "模块",
+                "exports": exports.get(module),
                 "code": ast.get_docstring(tree) or "",
                 "source": path.relative_to(ROOT).as_posix(),
             }
@@ -208,7 +228,10 @@ def main():
                 continue
             # Generic aliases report their origin's __module__, not the declaring module.
             exported = name in roots and getattr(owner, name, None) is roots[name]
-            key = name if exported else f"{module}.{name}"
+            key = public_names.get(
+                (f"best_sandbox.{module}", name),
+                name if exported else f"{module}.{name}",
+            )
             symbols[key] = describe(path, node)
             if isinstance(node, ast.ClassDef):
                 for base in node.bases:
@@ -220,7 +243,10 @@ def main():
                         parent = "Volume"
                     if parent in symbols or parent in roots:
                         symbols[key]["parent"] = parent
-    missing = set(best_sandbox.__all__) - symbols.keys()
+    expected = set(best_sandbox.__all__)
+    for names in exports.values():
+        expected.update(names)
+    missing = expected - symbols.keys()
     if missing:
         raise ValueError(f"Missing root definitions: {missing}")
     print(json.dumps(symbols))

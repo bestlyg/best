@@ -1,3 +1,4 @@
+import { diagnoseBackend } from "best-sandbox/backend";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -100,4 +101,32 @@ test("shared backend cannot bypass reply budgets", async () => {
     () => stage.accept({ src: { "sample.txt": "MTIzNDU2Nzg=" } }),
     /limit/,
   );
+});
+
+test("preflight checks selected implementation and mode without invoking it", () => {
+  const report = diagnoseBackend(
+    new b.MicroVMBackend("test", { ssh: "/unavailable/private-name" }),
+  );
+  assert.deepEqual(report.missing, ["SSH client"]);
+  assert.ok(
+    report.manual.length && !JSON.stringify(report).includes("private-name"),
+  );
+  for (const volumeMode of ["sync", "fuse"]) {
+    const { passed, missing } = diagnoseBackend(
+      new b.LinuxSandboxBackend({ volumeMode }),
+    );
+    assert.equal(
+      [...passed, ...missing].includes("/dev/fuse"),
+      volumeMode === "fuse",
+    );
+  }
+  const fake = b.SandboxBackend.create({
+    name: "docker",
+    run: async () => assert.fail(),
+  });
+  assert.deepEqual(diagnoseBackend(fake), {
+    passed: [],
+    missing: [],
+    manual: ["Custom backend requirements"],
+  });
 });

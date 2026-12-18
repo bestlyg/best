@@ -3,6 +3,44 @@ on: [push, pull_request]
 permissions:
   contents: read
 jobs:
+  minimum:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: '0.13.15'
+          python-version: '3.11'
+      - name: Exercise the wheel with Python 3.11 and no extras
+        run: |
+          uv build --package best-sandbox --out-dir dist
+          uv run --no-project --isolated --with "$PWD"/dist/*.whl python scripts/check_minimal.py
+          uv run --no-project --isolated --with "$PWD"/dist/*.whl python examples/bridge-py/main.py
+          uv run --no-project --isolated --with "$PWD"/dist/*.whl python examples/backend-py/main.py
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Build the SDK and install only its production dependencies
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm run pack:ts
+          stage=$(mktemp -d)
+          cp scripts/check_minimal.mjs "$stage/"
+          cp examples/bridge-ts/main.ts "$stage/bridge.mts"
+          cp examples/backend-ts/main.ts "$stage/backend.mts"
+          pnpm --dir "$stage" init --bare --no-init-package-manager
+          pnpm --dir "$stage" add --ignore-scripts "$PWD"/dist/*.tgz
+          echo "STAGE=$stage" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.19.0'
+      - name: Exercise the packed SDK with Node 22.19.0
+        run: |
+          node "$STAGE/check_minimal.mjs"
+          node "$STAGE/bridge.mts"
+          node "$STAGE/backend.mts"
   sdk:
     strategy:
       fail-fast: false
@@ -65,6 +103,13 @@ jobs:
       - run: uv run --locked pytest -v -o faulthandler_timeout=90 python/tests
       - run: uv run --locked pytest -q integration
       - run: pnpm run test
+      - name: Measure directory traversal
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          echo '### Volume traversal' >> "$GITHUB_STEP_SUMMARY"
+          uv run --locked python scripts/benchmark_volumes.py | tee volume-results.jsonl
+          sed 's/^/    /' volume-results.jsonl >> "$GITHUB_STEP_SUMMARY"
       - run: pnpm run examples
   windows:
     runs-on: windows-latest

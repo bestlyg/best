@@ -9,6 +9,8 @@ pnpm install --frozen-lockfile --ignore-scripts
 pnpm start
 ```
 
+要先检查后端条件，运行 `pnpm start --diagnose`。也可追加受信的 TOML 文件路径。该模式只打印 `passed`、`missing` 和 `manual`，有缺失项时退出码为 1。它会读取配置所需的本地文件，不创建会话、不访问远端。以下输出对应正常执行模式。
+
 预期输出
 
 ```text

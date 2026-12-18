@@ -4,6 +4,7 @@
   "packageManager": "pnpm@12.15.0",
   "type": "module",
   "scripts": {
+    "bench:volumes": "pnpm run build && uv run --locked python scripts/benchmark_volumes.py",
     "deps:check": "uv run --no-project python scripts/check_dependencies.py",
     "build": "pnpm --filter best-sandbox run build",
     "test": "pnpm run build && pnpm --filter best-sandbox run test",

@@ -75,3 +75,58 @@ def test_reject_scope_changes_and_new_examples(tmp_path):
         check(tmp_path)
     for name in ("py:httpx", "npm:@daytona/sdk", "npm:unknown"):
         assert name in str(error.value)
+
+
+def test_live_review_detects_flags_and_separates_unavailable(capsys):
+    from datetime import date
+
+    review = runpy.run_path(str(ROOT / "scripts/review_upstream.py"))["review"]
+    today = date(2026, 12, 18)
+    entries = {
+        "a": {"repo": "org/src", "tier": "P2"},
+        "b": {"repo": "org/src", "tier": "P1"},
+    }
+    info = {
+        "stargazers_count": 10000,
+        "archived": False,
+        "disabled": False,
+        "pushed_at": "2026-12-17T00:00:00Z",
+    }
+    assert review(entries, today, lambda _: info) == 0
+    assert capsys.readouterr().out.count("github.com/org/src") == 1
+    assert (
+        review(
+            entries,
+            today,
+            lambda _: dict(
+                info, archived=True, pushed_at="2025-12-18", stargazers_count=9999
+            ),
+        )
+        == 1
+    )
+    out = capsys.readouterr().out
+    assert "archived" in out and "365 days" in out and "star threshold" in out
+
+    def unavailable(_):
+        raise TimeoutError("sensitive detail")
+
+    assert review(entries, today, unavailable) == 2
+    out = capsys.readouterr().out
+    assert "sensitive" not in out and "0 flagged, 1 unavailable" in out
+
+
+def test_quota_stops_further_requests(capsys):
+    from datetime import date
+    from urllib.error import HTTPError
+
+    review = runpy.run_path(str(ROOT / "scripts/review_upstream.py"))["review"]
+    items = {key: {"repo": f"org/{key}", "tier": "P2"} for key in ["a", "b"]}
+    calls = []
+
+    def limited(repo):
+        calls.append(repo)
+        raise HTTPError("url", 403, "API quota", {"X-RateLimit-Remaining": "0"}, None)
+
+    assert review(items, date(2026, 12, 18), limited) == 2
+    assert calls == ["org/a"]
+    assert "2 unavailable" in capsys.readouterr().out

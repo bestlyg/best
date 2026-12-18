@@ -84,3 +84,20 @@ async def test_shared_backend_does_not_bypass_response_limits():
     await stage.prepare({"src": {"mode": "sync", "writable": True}})
     with pytest.raises(ValueError, match="limit"):
         stage.accept({"src": {"sample.txt": "MTIzNDU2Nzg="}})
+
+
+async def test_preflight_only_checks_selected_builtin_and_mode():
+    from best_sandbox.backends import diagnose_backend
+
+    report = diagnose_backend(b.MicroVMBackend("test", ssh="/unavailable/private-name"))
+    assert report["missing"] == ["SSH client"]
+    assert report["manual"] and "private-name" not in str(report)
+    for mode in ("sync", "fuse"):
+        report = diagnose_backend(b.LinuxSandboxBackend(volume_mode=mode))
+        assert ("/dev/fuse" in report["passed"] + report["missing"]) == (mode == "fuse")
+    fake = b.SandboxBackend.create(name="docker", run=lambda *_: pytest.fail())
+    assert diagnose_backend(fake) == {
+        "passed": [],
+        "missing": [],
+        "manual": ["Custom backend requirements"],
+    }

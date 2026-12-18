@@ -11,6 +11,7 @@
 
 - 只访问文件时单独用 VirtualFileSystem，无需创建 Sandbox 或启动计算进程。设计理念见 https://bestlyg.github.io/best-sandbox/concepts/bridge
 - 已有受信隔离作业服务时用 SyncBackend(execute)，TypeScript 使用 new SyncBackend(execute)。回调接收 SyncRequest，files 以逻辑绝对路径映射到字节或空目录标记。SyncResult 仅返回变更的 files 与显式删除的 removed。Python 键为 exit_code，TypeScript 为 exitCode。平台自行落实离线、隔离与取消。禁止直接在宿主执行模型代码。无需执行模块。示例见 https://bestlyg.github.io/best-sandbox/backend/sync
+- 在启动前调用 best_sandbox.backends.diagnose_backend(backend) 或从 best-sandbox/backend 导入 diagnoseBackend(backend)。passed、missing、manual 分别列出已检测、缺失与待实测的运行条件。预检不执行脚本或连接远端。
 - 通用后端从包根导入 SandboxBackend 和 BackendExecution。Python 可写 SandboxBackend.create(name="probe", run=probe)，TypeScript 可写 SandboxBackend.create({ name: "probe", run: probe })。run(scope, frame, dispatch) 只处理一次请求，TypeScript 还接收第四个参数 AbortSignal。需要按会话租用实例时改传 open，返回 BackendExecution 的子类实例或 BackendExecution.create 创建的句柄。run 和 open 必须二选一。也可继承 SandboxBackend 并声明 name，实现 run 或覆盖 open。
 - 句柄 close 释放会话资源，后端 close 释放共享资源。命令回调、增量工作区、网络策略能力默认关闭。后端确实支持时显式开启 supports_commands、supports_incremental、supports_network（TypeScript 用 supportsCommands、supportsIncremental、supportsNetwork）。后端自行落实隔离、权限、资源限制和取消。
 - Python 的进程和文件工具从 best_sandbox.backends 导入，TypeScript 从 "best-sandbox/backend" 导入。按需组合 ExecutionPipe、execute_process / executeProcess、prepare_guest / prepareGuest。stage_files / stageFiles 只接收单个同步卷的相对路径和 Base64 文件树，写入私有空目录。停止写入后再 collect_files / collectFiles，调用方清理临时文件。选择 sync 只改变传输方式。详见 https://bestlyg.github.io/best-sandbox/backend/custom

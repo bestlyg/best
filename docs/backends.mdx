@@ -60,6 +60,40 @@ Windows 后端仍处于实验阶段。需要原生程序时，先看只读投影
 
 只有一个进程需要复用云实例时，先用 [Cube 或 E2B 的内置实例池](./backend/pool#单进程后端参数)。多个进程需要遵守同一个容量上限时，再接入[独立管理器](./backend/pool#manager)。
 
+## 后端预检 {#diagnostics}
+
+在创建会话前，把**实际准备使用的实例**传给 [Python 的 diagnose_backend](./api/python/diagnose-backend) 或 [Node 的 diagnoseBackend](./api/typescript/diagnosebackend)。以 Linux 为例，默认实时卷和纯同步模式依赖不同。
+
+```python
+from best_sandbox import LinuxSandboxBackend
+from best_sandbox.backends import diagnose_backend
+
+backend = LinuxSandboxBackend(volume_mode="sync")
+report = diagnose_backend(backend)
+print(report["missing"], report["manual"])
+```
+
+```ts
+import { LinuxSandboxBackend } from "best-sandbox"
+import { diagnoseBackend } from "best-sandbox/backend"
+
+const backend = new LinuxSandboxBackend({ volumeMode: "sync" })
+const { missing, manual } = diagnoseBackend(backend)
+console.log(missing, manual)
+```
+
+- `passed` 记录本机可检测、已满足的前提。`missing` 记录平台不匹配、找不到的命令、文件或依赖。这里的检查基于后端选定的卷模式，不分析某次请求实际挂载了哪些卷。
+- `manual` 列出需要进一步验证的条件。即使 `missing` 为空，也应在目标机器上运行[对应的实机测试](./testing#执行矩阵)。预检不检查业务凭据，不执行外部命令，不建立网络连接、挂载或实例。
+
+| 后端 | 本机检查 | 留给运行环境确认 |
+| --- | --- | --- |
+| Linux | 系统、Bash、Bubblewrap。FUSE 模式另查设备权限、卸载工具与 Node 的 koffi | 用户命名空间、libfuse 2、实际挂载权限 |
+| macOS | 系统、Bash、Seatbelt 命令。根据卷模式查 WebDAV 工具或 macFUSE 库及 Node 的 koffi | 回环挂载、系统扩展批准 |
+| WSL2、ProjFS、WinFsp | Windows、WSL 启动器或启用 ProjFS 卷时的系统库，Node 原生后端另查 koffi | 发行版、AppContainer、投影功能或 WinFsp 驱动按所选后端验证 |
+| Docker、MicroVM、AgentENV | Docker、指定 SSH 客户端或 AgentENV CLI | 守护进程、镜像、连接、模板和来宾依赖 |
+| E2B、Cube | 使用默认提供方时检查 E2B 包能否解析 | 凭据、服务可用性和来宾依赖 |
+| Managed、Sync、自定义后端 | 不按名称猜测环境 | 宿主确认管理器策略、作业服务或自定义依赖 |
+
 ## 服务卷与命令回调 {#capabilities}
 
 下面的[挂载模式](./volumes/modes)适用于服务卷。`DirectoryVolume` 默认同步，本地 Linux 与 Docker 可选 [bind](./volumes/bind)，工作区 `/workspace` 单独选择[同步或增量传输](./concepts/workspace#传输与提交)。脚本侧 [Command](./plugins/command) 需要双向通道，宿主侧 [Service](./plugins/service) 可独立使用。

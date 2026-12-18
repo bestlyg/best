@@ -14,8 +14,9 @@ from pathlib import Path
 
 from .backends import BackendExecution, E2BSandboxBackend, SandboxBackend
 from .config import SandboxPermissions
-from .core import SandboxIdentity, SessionScope, _purge_cache
+from .models import SandboxIdentity, SessionScope
 from .plugins import InstancePoolEvent, SandboxPlugin, _dispatch, _prepare_plugins
+from .session import _purge_cache
 
 _MAX = 64 << 20
 _BLOCK = 256 << 10

@@ -210,6 +210,8 @@ Install framework dependencies in the application. See the runnable [LangChain](
 
 Select a backend for local execution, Docker, E2B, Cube, an existing Linux VM over SSH, or AgentENV. Implement a custom execution handle to integrate another platform. Services stay on the host. Commands expose explicit callbacks to scripts. Volumes accept individual capabilities. See [extension examples](https://bestlyg.github.io/best-sandbox/extensions).
 
+Use `diagnose_backend(backend)` from `best_sandbox.backends` or `diagnoseBackend(backend)` from `best-sandbox/backend` to [check host prerequisites](https://bestlyg.github.io/best-sandbox/backends#diagnostics) without starting a job. The report separates detected and missing dependencies from permissions, guest requirements and services that need a live check.
+
 ### Lifecycle plugins
 
 Use `plugins` to combine JSON logging and per-execution metrics. The SDK calls each plugin in declaration order. Its general event hook runs before the matching lifecycle hook. Hooks are synchronous and receive read-only metadata without scripts, environment variables or output. An exception in one hook does not stop the others.
