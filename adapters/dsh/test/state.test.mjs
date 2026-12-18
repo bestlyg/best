@@ -1,3 +1,4 @@
+import { createServer } from "node:http";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { SandboxHost, CubeAdmin } from "../dist/index.js";
@@ -7,7 +8,7 @@ import { mkdtemp, rm, writeFile, readFile, readdir } from "node:fs/promises";
 import { tmpdir, hostname } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
-import { Sandbox, Template } from "e2b";
+import { Sandbox } from "e2b";
 
 async function setup(t, opts = {}) {
   const directory = await mkdtemp(join(tmpdir(), "bs-state-"));
@@ -120,7 +121,63 @@ test("trusted presets, pinned downloads, LRU, job deferral and owner limits", as
     version,
   );
 });
-test("Cube discovery and orphan cleanup require a dead local owner, matching creation time and confirmation", async (t) => {
+test("Cube template discovery accepts a bounded native list only on first-page 404", async (t) => {
+  const { directory } = await setup(t);
+  const base = join(directory, "base.toml"),
+    key = join(directory, "key");
+  const calls = [];
+  let status = 404;
+  let rows = [{ templateID: "test-id", aliases: ["demo"] }];
+  const server = createServer((req, res) => {
+    const path = new URL(req.url, "http://localhost").pathname;
+    calls.push(path);
+    res.setHeader("Content-Type", "application/json");
+    if (req.headers["x-api-key"] !== "test-only") res.writeHead(401).end("{}");
+    else if (path === "/v2/templates" && status === 200)
+      res.end(JSON.stringify([{ templateID: "t", names: ["alias"] }]));
+    else if (path === "/v2/templates")
+      res.writeHead(status).end('{"message":"unavailable"}');
+    else if (path === "/templates") res.end(JSON.stringify(rows));
+    else res.writeHead(400).end("{}");
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => server.close());
+  const endpoint = "http://127.0.0.1:" + server.address().port;
+  await writeFile(key, "test-only");
+  await writeFile(
+    base,
+    `[backend.cube]
+endpoint="${endpoint}"
+sandbox_url="${endpoint}"
+template="test-id"
+api_key_file=${JSON.stringify(key)}
+`,
+  );
+  const admin = new CubeAdmin(directory, base);
+  assert.deepEqual(await admin.templates(), {
+    items: [{ id: "test-id", names: ["demo"] }],
+    more: false,
+  });
+  assert.deepEqual(calls.splice(0), ["/v2/templates", "/templates"]);
+  status = 200;
+  assert.deepEqual((await admin.templates()).items, [
+    { id: "t", names: ["alias"] },
+  ]);
+  assert.deepEqual(calls.splice(0), ["/v2/templates"]);
+  status = 403;
+  await assert.rejects(admin.templates());
+  assert.deepEqual(calls.splice(0), ["/v2/templates"]);
+  status = 404;
+  rows = [{ templateID: "../invalid" }];
+  await assert.rejects(admin.templates(), /Invalid Cube template/);
+  rows = Array.from({ length: 1001 }, (_, i) => ({ templateID: "id-" + i }));
+  const page = await admin.templates();
+  assert.equal(page.items.length, 1000);
+  assert.equal(page.more, true);
+  rows = [{ templateID: "test", aliases: ["a".repeat(4 << 20)] }];
+  await assert.rejects(admin.templates(), /too large/);
+});
+test("Cube orphan cleanup requires a dead local owner, matching creation time and confirmation", async (t) => {
   const { directory } = await setup(t);
   const base = join(directory, "base.toml"),
     key = join(directory, "key"),
@@ -144,21 +201,11 @@ test("Cube discovery and orphan cleanup require a dead local owner, matching cre
       .digest("hex"),
   );
   const startedAt = new Date(Date.now() - 120000);
-  t.mock.method(Template, "list", () => ({
-    hasNext: true,
-    async nextItems() {
-      this.hasNext = false;
-      return [{ templateId: "t", names: ["alias"] }];
-    },
-  }));
   t.mock.method(Sandbox, "getInfo", async (id) => ({
     sandboxId: id,
     startedAt: id === "different" ? new Date() : startedAt,
   }));
   const kill = t.mock.method(Sandbox, "kill", async () => true);
-  assert.deepEqual((await admin.templates()).items, [
-    { id: "t", names: ["alias"] },
-  ]);
   for (const id of ["mine", "different", "active"]) {
     admin.track(endpoint, id);
     const f = join(path, id + ".json");

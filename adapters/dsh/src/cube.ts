@@ -17,6 +17,51 @@ function dead(pid: number) {
     return (error as NodeJS.ErrnoException).code === "ESRCH";
   }
 }
+// Some Cube control planes expose a single template list with aliases.
+async function cubeTemplates(opts: {
+  apiUrl: string;
+  apiKey: string;
+  requestTimeoutMs: number;
+}) {
+  const response = await fetch(opts.apiUrl.replace(/\/+$/, "") + "/templates", {
+    headers: { "X-API-Key": opts.apiKey },
+    signal: AbortSignal.timeout(opts.requestTimeoutMs),
+    redirect: "error",
+  });
+  if (!response.ok || !response.body) {
+    await response.body?.cancel();
+    throw Error(`Cube template list failed (HTTP ${response.status})`);
+  }
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > 4 * 1024 * 1024) {
+      await reader.cancel();
+      throw Error("Cube template list too large");
+    }
+    chunks.push(value);
+  }
+  const rows: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  if (!Array.isArray(rows)) throw Error("Invalid Cube template list");
+  const items = rows.slice(0, 1000).map((row) => {
+    const names: unknown = row?.aliases ?? [];
+    const id: unknown = row?.templateID;
+    if (
+      typeof id !== "string" ||
+      !valid(id) ||
+      !Array.isArray(names) ||
+      !names.every((name) => typeof name === "string")
+    )
+      throw Error("Invalid Cube template");
+    return { id, names };
+  });
+  return { items, more: rows.length > items.length };
+}
+
 // Local, private ledger only. There is no tenant-wide list-and-delete operation.
 export class CubeAdmin {
   constructor(
@@ -71,8 +116,18 @@ export class CubeAdmin {
     const pages = client.Template.list({ ...opts, limit: 100 });
     const result: { id: string; names: string[] }[] = [];
     for (let i = 0; pages.hasNext && i < 10; i++) {
-      for (const item of await pages.nextItems())
-        result.push({ id: item.templateId, names: item.names });
+      try {
+        for (const item of await pages.nextItems())
+          result.push({ id: item.templateId, names: item.names });
+      } catch (error) {
+        if (
+          i === 0 &&
+          error instanceof client.TemplateError &&
+          error.statusCode === 404
+        )
+          return cubeTemplates(opts);
+        throw error;
+      }
     }
     return { items: result, more: pages.hasNext };
   }
