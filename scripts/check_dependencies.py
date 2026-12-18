@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def reviewed(policy):
     allowed = set()
     for scope, packages in policy["tools"].items():
-        if scope not in {"build", "dev", "example"}:
+        if scope not in {"build", "dev", "example", "console"}:
             raise ValueError(f"Invalid tooling scope: {scope}")
         allowed.update((name, scope) for name in packages)
     for name, item in policy["review"].items():
@@ -67,7 +67,8 @@ def node_dependencies(data, scope):
         "devDependencies",
     ):
         for name, version in data.get(key, {}).items():
-            if name != "best-sandbox" and re.search(r"[:/]", version):
+            internal = name in {"best-sandbox", "@best-sandbox/ui"} and version == "workspace:*"
+            if not internal and re.search(r"[:/]", version):
                 raise ValueError(f"Expected a registry version for {name}: {version}")
             role = scope
             if key == "devDependencies":
@@ -86,6 +87,8 @@ def declared(root):
         (root, "dev"),
         (root / "python", "core"),
         (root / "typescript", "core"),
+        (root / "ui", "console"),
+        (root / "adapters/dsh", "console"),
         *((p, "example") for p in (root / "examples").iterdir() if p.is_dir()),
     ]:
         py = path / "pyproject.toml"
@@ -103,8 +106,8 @@ def check(root=ROOT):
         (name, scope)
         for name, scope in declared(root)
         if not (
-            name in {"py:best-sandbox", "npm:best-sandbox"}
-            and scope in {"dev", "example"}
+            name in {"py:best-sandbox", "npm:best-sandbox", "npm:@best-sandbox/ui"}
+            and scope in {"dev", "example", "console"}
         )
     }
     if actual != allowed:

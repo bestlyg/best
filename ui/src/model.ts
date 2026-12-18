@@ -1,0 +1,148 @@
+import { parse, stringify } from "smol-toml";
+import validate from "../dist/validate.cjs";
+import { fields, nativeFields } from "./generated.js";
+export type Config = Record<string, any>;
+export { fields };
+export const initial: Config = {
+  runtimes: ["bash", "ts"],
+  workspace_mode: "sync",
+  workspace_commit: "success",
+  backend: {
+    type: "local",
+    macos: { volume_mode: "sync" },
+    linux: { volume_mode: "sync" },
+    wsl: { volume_mode: "sync" },
+  },
+};
+export const backendFields = (kind: string): Config =>
+  (kind === "winfsp" ? nativeFields : fields.backend.properties[kind])
+    ?.properties ?? {};
+export type Instance = {
+  id: string;
+  scope: string;
+  backend: string;
+  instanceId?: string;
+  mounts: string[];
+  running: number;
+  age: number;
+  sent: number;
+  received: number;
+  history: { status: string; elapsedMs: number; kind: string }[];
+};
+export type Snapshot = {
+  text: string;
+  revision: string;
+  scopes: string[];
+  scope: string;
+  source: string;
+  instances: Instance[];
+  notice?: string;
+  restrictions?: string[];
+};
+export type Request = {
+  op: "load" | "save" | "check" | "probe" | "release" | "reset";
+  scope: string;
+  revision?: string;
+  text?: string;
+  id?: string;
+};
+export type ConsoleHost = (request: Request) => Promise<Snapshot>;
+export const serialize = (config: Config) => stringify(config);
+export const maxSize = 128 * 1024;
+export function decode(source: string): Config {
+  if (new TextEncoder().encode(source).length > maxSize)
+    throw Error("配置超过 128 KiB");
+  const data = parse(source, { maxDepth: 24 }) as Config;
+  const checkKeys = (v: unknown) => {
+    if (v && typeof v === "object")
+      for (const [k, value] of Object.entries(v)) {
+        if (["__proto__", "constructor", "prototype"].includes(k))
+          throw Error("请更换保留名称 " + k);
+        checkKeys(value);
+      }
+  };
+  checkKeys(data);
+  return data;
+}
+export function issues(c: Config): string[] {
+  if (!validate(c))
+    return (validate.errors ?? []).map((e) =>
+      [
+        e.instancePath,
+        (e.params as Config).additionalProperty ??
+          (e.params as Config).propertyName,
+        e.message,
+      ]
+        .filter(Boolean)
+        .join(" "),
+    );
+  const errors: string[] = [];
+  const kind = c.backend?.type ?? "local",
+    spec = c.backend?.[kind] ?? {};
+  const need = fields.backend.properties[kind]?.required ?? [];
+  for (const k of need) if (!spec[k]) errors.push("请填写 " + kind + "." + k);
+  if (spec.api_key_file && !absolute(spec.api_key_file))
+    errors.push("密钥文件需要绝对路径");
+  if (kind === "agentenv" && c.workspace_mode === "incremental")
+    errors.push("AgentENV 只支持同步工作区");
+  if (
+    kind === "macos" &&
+    (c.limits?.memory_bytes || c.limits?.processes || c.limits?.scratch_bytes)
+  )
+    errors.push("macOS 不支持进程数、内存或临时盘限制");
+  if (
+    ["projfs", "winfsp"].includes(kind) &&
+    (c.limits?.file_bytes || c.limits?.scratch_bytes)
+  )
+    errors.push("原生 Windows 不支持 file_bytes 或 scratch_bytes");
+  const mounts: Record<string, Config> = c.mounts ?? {};
+  for (const [name, m] of Object.entries(mounts)) {
+    if (!absolute(m.path) || /^([A-Za-z]:)?[\\/]+$/.test(m.path))
+      errors.push("/" + name + " 需指定宿主上的非根绝对目录");
+    if (m.mode === "bind") {
+      if (!["linux", "docker", "local"].includes(kind))
+        errors.push("bind 只可用于本机 Linux 或 Docker");
+      if (m.writable && c.workspace_commit === "manual")
+        errors.push("可写 bind 无法手动提交");
+    }
+  }
+  const profiles = c.permissions ?? {};
+  if (
+    c.default_permissions !== undefined &&
+    !Object.hasOwn(profiles, c.default_permissions)
+  )
+    errors.push("未找到默认权限模板");
+  for (const key of Object.keys(profiles)) {
+    const seen = new Set<string>();
+    let n: string | undefined = key;
+    while (n !== undefined) {
+      if (!Object.hasOwn(profiles, n) || seen.has(n)) {
+        errors.push("权限模板不存在或循环继承 · " + n);
+        break;
+      }
+      seen.add(n);
+      const profile: Config = profiles[n];
+      if (profile.network?.mode && profile.network.mode !== "deny")
+        errors.push("内置后端只接受禁止联网策略");
+      for (const paths of Object.values(profile.filesystem ?? {}) as string[][])
+        for (const p of paths) {
+          if (
+            p.split("/").some((k) => k === ".." || k === ".") ||
+            p.includes("\\")
+          )
+            errors.push("无效路径 " + p);
+        }
+      n = profile.extends;
+    }
+  }
+  return [...new Set(errors)];
+}
+function absolute(path: string) {
+  return /^(?:\/|[a-zA-Z]:[\\/])/.test(path);
+}
+export function checked(source: string) {
+  const c = decode(source),
+    errors = issues(c);
+  if (errors.length) throw Error(errors.join(" · "));
+  return c;
+}

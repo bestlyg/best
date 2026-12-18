@@ -81,6 +81,7 @@ const sidebar: SidebarGroup[] = [
     ["FUSE 按需访问", "/volumes/fuse"],
   ]),
   chapter("配置与安全", [
+    ["沙盒配置器", "/configurator"],
     ["加载与合并配置", "/configuration"],
     ["权限策略", "/concepts/permissions"],
     ["隔离边界", "/concepts/isolation"],
@@ -235,6 +236,7 @@ export default defineConfig({
       { text: "参考手册", items: references },
       { text: "博客", link: "/blog", activeMatch: "^/blog" },
       { text: "Playground", link: "/playground" },
+      { text: "配置器", link: "/configurator" },
       { text: "AI 纯文本", link: "/llms.txt" },
     ],
     socialLinks: [

@@ -73,6 +73,8 @@ pnpm run build
 - 平台依赖和 Windows 专项测试见 [SDK CI](.github/workflows/test.yml)。区分模拟服务、实机验证和跳过项。
 - 改公开 API 时同步两端索引、每个导出的独立页面和 `scripts/api_notes.mjs`，需要展开成员时更新 `scripts/api_members.mjs`，再跑 `pnpm run docs:api`。改 TOML 时核对 [两份 Schema](docs/public/) 和 `scripts/toml_reference.py`，再跑 `pnpm run docs:toml`。资源限制以 `sandbox.schema.json` 为准，这条命令同时生成两端 SDK 的字段、上限和默认值。随后更新 API 并核对两端执行模块的行为。生成区外维护说明和示例。
 
+- [配置器](ui/src/)和 [DSH 适配器](adapters/dsh/src/)独立于 SDK。用 `pnpm run test:console` 构建并验证原生文件工具、Bash 和管理接口。修改表单时核对 [Schema](docs/public/sandbox.schema.json) 与 [站点交互测试](docs/test-site.mjs)。接入约束见 [DSH 侧栏](docs/agents/dsh.mdx#panel)。
+
 ## 同步文档
 
 | 读者 | 维护位置 | 何时更新 |

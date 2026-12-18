@@ -10,3 +10,4 @@ dist/
 *.tgz
 .env*
 coverage/
+/ui/src/generated.ts

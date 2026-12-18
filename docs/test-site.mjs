@@ -397,6 +397,55 @@ try {
             path + " return to blog",
           );
         }
+      } else if (path === "configurator") {
+        const form = page.locator(".bs-console");
+        const click = (name) =>
+          form.getByRole("button", { name, exact: true }).click();
+        const preview = form.locator("pre");
+        const download = form.getByRole("button", { name: "下载 TOML" });
+        await form.getByLabel("运行环境").selectOption("docker");
+        assert.ok(await download.isDisabled());
+        await form.getByPlaceholder("image", { exact: true }).fill("demo:1");
+        assert.ok(await download.isEnabled());
+        await click("文件挂载");
+        await click("＋ 添加目录");
+        await form.getByLabel("挂载名称").fill("reports");
+        await form.getByLabel("宿主目录").fill("/srv/demo");
+        await click("权限策略");
+        await form.getByLabel("禁止写入").fill("/reports");
+        await click("资源限制");
+        await form.getByLabel("执行超时（秒）").fill("25");
+        assert.ok(await download.isEnabled());
+        const toml = await preview.innerText();
+        for (const key of [
+          "demo:1",
+          "mounts.reports",
+          "/srv/demo",
+          "deny_write",
+          "timeout = 25",
+        ])
+          assert.ok(toml.includes(key), key);
+        const saved = page.waitForEvent("download");
+        await download.click();
+        const file = await saved;
+        assert.equal(file.suggestedFilename(), "sandbox.toml");
+        assert.equal(
+          (await readFile(await file.path(), "utf8")).trim(),
+          toml.trim(),
+        );
+        await click("TOML");
+        await form.getByLabel("编辑 TOML").fill("[bad");
+        assert.ok(await download.isDisabled());
+        await form
+          .locator("input[type=file]")
+          .setInputFiles({
+            name: "sandbox.toml",
+            mimeType: "application/toml",
+            buffer: Buffer.from(toml),
+          });
+        await form.locator(".bs-ok").waitFor();
+        await click("基础配置");
+        assert.equal(await form.getByLabel("运行环境").inputValue(), "docker");
       } else if (path && path !== "playground") {
         // Wait for hydration to scroll the selected item into the sidebar viewport.
         const current = await page

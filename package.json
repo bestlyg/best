@@ -7,15 +7,17 @@
     "bench:volumes": "pnpm run build && uv run --locked python scripts/benchmark_volumes.py",
     "deps:check": "uv run --no-project python scripts/check_dependencies.py",
     "build": "pnpm --filter best-sandbox run build",
-    "test": "pnpm run build && pnpm --filter best-sandbox run test",
-    "docs:dev": "rspress dev",
+    "test": "pnpm run test:console && pnpm --filter best-sandbox run test",
+    "docs:dev": "pnpm run build:console && rspress dev",
     "docs:api": "pnpm run build && uv run --no-project node scripts/api_reference.mjs",
     "docs:toml": "uv run --no-project python scripts/toml_reference.py",
-    "docs:build": "uv run --no-project python scripts/toml_reference.py --check && pnpm run build && uv run --no-project node scripts/api_reference.mjs --check && rspress build && uv run --no-project python scripts/pack_docs.py",
+    "docs:build": "uv run --no-project python scripts/toml_reference.py --check && pnpm run build:console && uv run --no-project node scripts/api_reference.mjs --check && rspress build && uv run --no-project python scripts/pack_docs.py",
     "docs:test": "uv run --no-project node docs/test-site.mjs --offline",
     "docs:preview": "rspress preview",
     "examples": "node scripts/test_examples.mjs && pnpm --filter './examples/*-ts' run typecheck",
-    "pack:ts": "pnpm --dir typescript pack --pack-destination ../dist"
+    "pack:ts": "pnpm --dir typescript pack --pack-destination ../dist",
+    "build:console": "pnpm run build && pnpm --filter @best-sandbox/ui run build && pnpm --filter @best-sandbox/dsh run build",
+    "test:console": "pnpm run build:console && node --test adapters/dsh/test/*.test.mjs"
   },
   "devDependencies": {
     "@rspress/core": "2.2.0",
@@ -28,6 +30,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zod": "^4.0.0",
-    "ajv": "^8.17.1"
+    "ajv": "^8.17.1",
+    "@best-sandbox/ui": "workspace:*"
   }
 }

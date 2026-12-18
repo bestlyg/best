@@ -208,6 +208,8 @@ try {
 - [核心概念](https://bestlyg.github.io/best-sandbox/concepts)
 - [Python API](https://bestlyg.github.io/best-sandbox/api/python)
 - [TypeScript API](https://bestlyg.github.io/best-sandbox/api/typescript)
+- [沙盒配置器](https://bestlyg.github.io/best-sandbox/configurator) 在浏览器本地编辑和导出 sandbox.toml。目录授权、驱动和实际隔离能力需在宿主核实。
+- [DSH 侧栏与原生工具](https://bestlyg.github.io/best-sandbox/agents/dsh#panel) 源码包 @best-sandbox/dsh 提供 Host 和 ./client。替换 shell 和 fs 提供方，保留原生工具与审批。只有 owner 能管理设置。工作区默认私有，保存只影响新建实例。
 - [TOML 配置字段](https://bestlyg.github.io/best-sandbox/toml)
 - [执行脚本](https://bestlyg.github.io/best-sandbox/concepts/execution)
 - [挂载表与 VFS](https://bestlyg.github.io/best-sandbox/volumes/vfs)

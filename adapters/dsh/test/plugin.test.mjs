@@ -1,0 +1,382 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, rm, writeFile, mkdir } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Context } from "@deepseek-ai/cordis";
+import Registry from "@deepseek-ai/dsh-typert-registry";
+import * as ClientGateway from "@deepseek-ai/dsh-api-gateway/client";
+import Gateway from "@deepseek-ai/dsh-api-gateway";
+import Tools from "@deepseek-ai/dsh-tools";
+import Policy from "@deepseek-ai/dsh-sandbox-policy";
+import WorkingDirectory from "@deepseek-ai/dsh-working-directory";
+import Prompt from "@deepseek-ai/dsh-system-prompt";
+import * as FsTools from "@deepseek-ai/dsh-tool-fs";
+import * as Bash from "@deepseek-ai/dsh-tool-bash";
+import { checked, serialize, initial } from "@best-sandbox/ui/model";
+import * as plugin from "../dist/index.js";
+import * as clientPlugin from "../dist/client.js";
+const signal = new AbortController().signal;
+async function fixture(t, setup = async () => ({})) {
+  const directory = await mkdtemp(join(tmpdir(), "bs-dsh-"));
+  const ctx = new Context();
+  t.after(async () => {
+    await ctx.fiber.dispose();
+    await rm(directory, { recursive: true, force: true });
+  });
+  await ctx.plugin(Registry);
+  // Even if the wider DSH gateway permits a caller, the plugin checks ownership.
+  ctx.provide("remoteAccess", { decide: () => ({ kind: "allow" }) });
+  const gateway = new Gateway(ctx, {});
+  ctx.provide("sessionProjections", {
+    register: ({ key }) => ({
+      stateOf: (session) =>
+        key === "sandboxMode"
+          ? (session.mode ?? null)
+          : key === "workingDirectory"
+            ? directory
+            : undefined,
+    }),
+  });
+  ctx.provide("shellEnv", { collect: () => ({}) });
+  await ctx.plugin(Policy, {
+    mode: "workspace-write",
+    workspaceRoot: directory,
+  });
+  await ctx.plugin(Prompt);
+  await ctx.plugin(Tools);
+  const sources = new Set();
+  ctx.tools.setRoot({
+    include(s) {
+      sources.add(s);
+      return () => sources.delete(s);
+    },
+    get(...args) {
+      for (const s of sources) {
+        const tool = s.get(...args);
+        if (tool) return tool;
+      }
+    },
+    getAll(...args) {
+      return [...sources].flatMap((s) => [...s.getAll(...args)]);
+    },
+  });
+  await ctx.plugin(plugin, { directory, ...(await setup(directory)) });
+  await ctx.plugin(WorkingDirectory, { defaultDirectory: directory });
+  await ctx.plugin(Bash, { enableRunInBackground: false });
+  const agent = (id, mode) => ({
+    id,
+    ctx,
+    session: { id, mode, header: { cwd: directory } },
+  });
+  const run = (id, fn, mode) =>
+    ctx.waterfall("tools/execute", { agent: agent(id, mode) }, fn);
+  const rpc = async (payload, kind = "owner") =>
+    JSON.parse(
+      await gateway.invoke({
+        namespace: "bestSandbox",
+        method: "control",
+        args: { payload: JSON.stringify({ scope: "global", ...payload }) },
+        peer: { id: kind, ctx, principal: { kind }, signal },
+      }),
+    );
+  const bash = async (id, command, mode) =>
+    run(
+      id,
+      async () =>
+        (await ctx.shell.execute(ctx.shell.resolve({ command }))).result(),
+      mode,
+    );
+  return { ctx, directory, agent, run, rpc, bash, gateway };
+}
+test("DSH Gateway, sidebar and real Bash tool use the same private workspace as ctx.fs", async (t) => {
+  const { ctx, rpc, run, agent, gateway } = await fixture(t);
+  const slots = {};
+  const client = new Context();
+  t.after(() => client.fiber.dispose());
+  await client.plugin(Registry);
+  client.provide("connection", {
+    interactions: "none",
+    generation: { getSnapshot: () => 0 },
+    rpc: {
+      open() {},
+      call: async (path, endpoint, { args }, signal) => {
+        assert.equal(path, "/api");
+        assert.equal(endpoint, "bestSandbox/control");
+        const value = await gateway.invoke({
+          namespace: "bestSandbox",
+          method: "control",
+          args,
+          peer: { id: "owner", ctx, principal: { kind: "owner" }, signal },
+        });
+        return { ok: true, value };
+      },
+    },
+  });
+  client.provide("slots", {
+    inject: (_, fn) => fn(),
+    register: (opts, component) => {
+      slots[opts.name] = { ...opts, component };
+    },
+  });
+  await client.plugin(ClientGateway);
+  await client.plugin(clientPlugin);
+  assert.equal(slots["sidebar.panellist"].id, slots.main.key);
+  const host = slots.main.component().props.children.props.host;
+  const snapshot = await host({ op: "load", scope: "global" });
+  await host({
+    op: "save",
+    scope: "global",
+    text: snapshot.text,
+    revision: snapshot.revision,
+  });
+  assert.deepEqual(
+    ctx.tools.getAll().map((t) => t.name),
+    ["bash"],
+  );
+  await ctx.plugin(FsTools, { readImage: false });
+  const call = (name, args) =>
+    ctx.tools.execute({
+      agent: agent("a"),
+      signal,
+      calls: [
+        {
+          type: "tool_call",
+          id: "tool-" + name,
+          name,
+          arguments: JSON.stringify(args),
+        },
+      ],
+    });
+  const written = await call("write", { file_path: "input", content: "hello" });
+  assert.doesNotMatch(JSON.stringify(written), /"isError":true/);
+  await run("a", async () =>
+    assert.equal(
+      await ctx.fs.readText(await ctx.fs.resolve("input")),
+      "hello",
+      JSON.stringify(written),
+    ),
+  );
+  const result = await ctx.tools.execute({
+    agent: agent("a"),
+    signal,
+    calls: [
+      {
+        type: "tool_call",
+        id: "tool1",
+        name: "bash",
+        arguments: JSON.stringify({
+          description: "read and write",
+          command: "cat input | tee result",
+        }),
+      },
+    ],
+  });
+  assert.match(JSON.stringify(result), /hello/);
+  assert.match(
+    JSON.stringify(await call("read", { file_path: "result" })),
+    /hello/,
+  );
+  await run("a", async () =>
+    assert.equal(
+      await ctx.fs.readText(await ctx.fs.resolve("result")),
+      "hello",
+    ),
+  );
+  await run("b", async () =>
+    assert.equal(await ctx.fs.stat(await ctx.fs.resolve("result")), undefined),
+  );
+  const { instances } = await host({ op: "load", scope: "global" });
+  assert.equal(instances.length, 2);
+  assert.equal(instances[0].history[0].status, "succeeded");
+  await host({ op: "release", scope: "global", id: instances[0].id });
+  assert.equal((await rpc({ op: "load" })).value.instances.length, 1);
+  await client.fiber.dispose();
+});
+test("host enforces revisions, protected inputs, inheritance, probe and immutable live configuration", async (t) => {
+  const { rpc, bash, ctx, directory } = await fixture(t);
+  const { value: base } = await rpc({ op: "load" });
+  const save = (text, scope = "global", revision = base.revision) =>
+    rpc({ op: "save", scope, text, revision });
+  assert.match(
+    (await save('[mounts.data]\ntype="directory"\npath="/tmp"')).error,
+    /授权/,
+  );
+  assert.match((await save('[backend.macos]\npython="/tmp/x"')).error, /批准/);
+  assert.match((await save('[env]\nTOKEN="test"')).error, /环境变量/);
+  await assert.rejects(async () => ctx.bestSandbox.control("{}"), /所有者/);
+  await assert.rejects(rpc({ op: "load" }, "guest"), /所有者/);
+  await assert.rejects(async () => ctx.fs.resolve("a"), /上下文/);
+  assert.match(
+    (await rpc({ op: "check", text: base.text })).value.notice,
+    /检测通过/,
+  );
+  assert.match(
+    (await rpc({ op: "probe", text: base.text })).value.notice,
+    /workspace/,
+  );
+  assert.equal((await bash("a", "echo old > a")).exitCode, 0);
+  const s = (await rpc({ op: "load", scope: "session:a" })).value;
+  const ws = s.scopes.find((n) => n.startsWith("workspace:"));
+  const locked = serialize({
+    ...initial,
+    default_permissions: "locked",
+    permissions: { locked: { filesystem: { deny_write: ["/workspace"] } } },
+  });
+  assert.ok((await save(locked, ws)).value);
+  assert.equal(
+    (await rpc({ op: "load", scope: "session:a" })).value.source,
+    ws,
+  );
+  assert.match((await save("", "session:a")).error, /重新加载/);
+  assert.equal((await bash("a", "cat a")).stdout.text.trim(), "old");
+  assert.notEqual((await bash("b", "echo invalid > b")).exitCode, 0);
+  const restored = new plugin.SandboxHost({ directory });
+  await restored.run(
+    { sessionId: "new", mode: "workspace-write", workspaceRoot: directory },
+    async () =>
+      assert.equal(
+        (await restored.request({ op: "load", scope: "session:new" })).source,
+        ws,
+      ),
+  );
+  await restored.close();
+});
+test("guards cross-session file targets, stale versions, read-only calls and cancellation", async (t) => {
+  const { run, ctx, bash } = await fixture(t);
+  let target;
+  await run("a", async () => {
+    target = await ctx.fs.resolve("data");
+    const { version } = await ctx.fs.writeText(target, "1");
+    await ctx.fs.editText(
+      target,
+      { oldString: "1", newString: "2", replaceAll: false },
+      { version },
+    );
+    await assert.rejects(
+      ctx.fs.writeText(target, "3", { kind: "replaceIfVersion", version }),
+      { code: "FS_STALE_VERSION" },
+    );
+    assert.equal(await ctx.fs.readText(target), "2");
+    const handle = await ctx.shell.execute(
+      ctx.shell.resolve({ command: "sleep 5" }),
+    );
+    assert.equal(handle.kill(), true);
+    assert.ok((await handle.result()).aborted);
+  });
+  await run("a", async () => {
+    assert.equal(
+      (await ctx.fs.resolve("data", { cwd: "/workspace" })).displayPath,
+      "/workspace/data",
+    );
+    await assert.rejects(
+      ctx.waterfall("tools/execute", {}, () => ctx.fs.resolve("x")),
+      /上下文/,
+    );
+  });
+  await run("b", async () =>
+    assert.rejects(ctx.fs.readText(target), { code: "FS_PERMISSION_DENIED" }),
+  );
+  await run(
+    "c",
+    async () =>
+      assert.rejects(ctx.fs.writeText(await ctx.fs.resolve("f"), "x"), {
+        code: "FS_SANDBOX_DENIED",
+      }),
+    "read-only",
+  );
+  assert.notEqual((await bash("c", "echo x > a", "read-only")).exitCode, 0);
+});
+test("configurator rejects invalid profiles, limits, paths and unsupported combinations", () => {
+  assert.throws(() => checked("[limits]\ntimeout = 0"));
+  assert.throws(() => checked('[permissions.a]\nextends="a"'));
+  assert.throws(() =>
+    checked('[mounts.workspace]\ntype="directory"\npath="/tmp"'),
+  );
+  assert.throws(() => checked('[backend]\ntype="docker"'));
+  assert.throws(() =>
+    checked('[backend]\ntype="macos"\n[limits]\nprocesses=1'),
+  );
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(checked(serialize(initial)))),
+    initial,
+  );
+});
+test("trusted directory grants, administrative permissions and output ceiling apply to actual tools", async (t) => {
+  let draft;
+  const { rpc, run, bash, ctx } = await fixture(t, async (directory) => {
+    const base = join(directory, "operator.toml"),
+      requirements = join(directory, "requirements.toml");
+    const path = join(directory, "data");
+    await mkdir(path);
+    await writeFile(join(path, "marker"), "approved");
+    await writeFile(
+      requirements,
+      '[filesystem]\ndeny_write = ["/workspace/private"]',
+    );
+    const mounts = { data: { type: "directory", path, writable: false } };
+    await writeFile(base, serialize({ mounts, limits: { output_bytes: 128 } }));
+    draft = serialize({ ...initial, mounts, limits: { output_bytes: 2048 } });
+    return { base, requirements };
+  });
+  const { revision, restrictions } = (await rpc({ op: "load" })).value;
+  assert.match(restrictions.join(" "), /output_bytes = 128/);
+  assert.match(
+    (
+      await rpc({
+        op: "save",
+        revision,
+        text: draft.replace("writable = false", "writable = true"),
+      })
+    ).error,
+    /授权/,
+  );
+  assert.ok((await rpc({ op: "save", revision, text: draft })).value);
+  assert.match((await rpc({ op: "probe", text: draft })).value.notice, /data/);
+  await run("s", async () => {
+    assert.equal(
+      await ctx.fs.readText(await ctx.fs.resolve("marker", { cwd: "/data" })),
+      "approved",
+    );
+    await assert.rejects(
+      ctx.fs.writeText(await ctx.fs.resolve("private"), "x"),
+    );
+  });
+  assert.equal((await bash("s", "cat ../data/marker")).stdout.text, "approved");
+  const long = await bash("s", "printf '%0500d' 1");
+  assert.ok(long.stdout.truncated && long.stdout.text.length <= 128);
+  await assert.rejects(bash("s", "true", "read-only"), /权限已变化/);
+  const id = (await rpc({ op: "load" })).value.instances[0].id;
+  await rpc({ op: "release", id });
+  await bash("s", "true");
+  assert.match((await rpc({ op: "release", id })).error, /已释放/);
+});
+
+test("session overrides reset to inherited settings and expire when DSH disposes the agent", async (t) => {
+  const { ctx, rpc, agent, bash } = await fixture(t);
+  assert.equal((await bash("private", "printf ready")).stdout.text, "ready");
+  const scope = "session:private";
+  const { value: before } = await rpc({ op: "load", scope });
+  const text = serialize({ ...initial, limits: { timeout: 5 } });
+  const save = (revision) => rpc({ op: "save", scope, revision, text });
+  const { value: configured } = await save(before.revision);
+  assert.equal(configured.source, scope);
+  const { value: restored } = await rpc({
+    op: "reset",
+    scope,
+    revision: configured.revision,
+  });
+  assert.equal(restored.source, "global");
+  assert.equal(restored.text, before.text);
+  await save(restored.revision);
+  ctx.emit("agent/disposed", { agent: agent("private") });
+  for (let i = 0; i < 100; i++) {
+    if (!(await rpc({ op: "load" })).value.scopes.includes(scope)) break;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  const { value: end } = await rpc({ op: "load" });
+  assert.ok(!end.scopes.includes(scope));
+  assert.equal(end.instances.length, 0);
+  await bash("private", "true");
+  assert.equal((await rpc({ op: "load", scope })).value.source, "global");
+});

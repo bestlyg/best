@@ -22,6 +22,10 @@
 
 原生绑定需要与实际执行模块的操作系统和架构匹配。远程 FUSE 在来宾中加载绑定，只在开发机安装无法满足要求。还要按[后端指南](./backends)准备系统库、驱动和权限。macOS 默认 WebDAV 无需 `koffi`。Windows 原生 AppContainer 即使搭配同步卷也需要它。
 
+## 可选的配置器与 DSH 适配器
+
+[配置器](./configurator)单独使用 React、smol-toml 与 Ajv，构建时从 SDK 的 Schema 生成校验程序。[DSH 适配器](./agents/dsh#panel)通过 peer 依赖复用宿主提供的 Cordis 与 DSH 接口。开发测试另用 Gateway、工具服务、原生 Bash 和文件工具验证调用链。它们使用独立的依赖审核范围，不会随 Python 或 TypeScript SDK 安装。
+
 ## 如何选库
 
 先确认标准库能否覆盖目标版本、读写语义和资源上限。再评估维护状态、来源、授权、依赖树和使用量。GitHub Star 反映项目关注度，包下载量包含 CI 和重复安装。两者都无法证明安全性或替代功能测试。

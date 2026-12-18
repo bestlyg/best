@@ -51,6 +51,8 @@ def test_reject_scope_changes_and_new_examples(tmp_path):
         "pyproject.toml",
         "python/pyproject.toml",
         "typescript/package.json",
+        "ui/package.json",
+        "adapters/dsh/package.json",
         "examples/*/package.json",
         "examples/*/pyproject.toml",
     ]:

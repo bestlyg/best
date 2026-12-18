@@ -1,0 +1,282 @@
+.bs-console {
+  --accent: #167659;
+  --ink: #192c28;
+  --muted: #576963;
+  --stroke: #dbe4e0;
+  --pale: #edf7f2;
+  --surface: #fff;
+  --sub: #f6f9f8;
+  container-type: inline-size;
+  color: var(--ink);
+  font:
+    14px/1.6 system-ui,
+    sans-serif;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 32px clamp(16px, 4vw, 52px) 72px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+:is(.dark, [data-theme="dark"], [data-color-scheme="dark"]) .bs-console {
+  --accent: #65d7b7;
+  --ink: #eff8f4;
+  --muted: #aabdb4;
+  --stroke: #374941;
+  --pale: #1b3931;
+  --surface: #18231f;
+  --sub: #111a17;
+}
+.bs-console * {
+  box-sizing: border-box;
+}
+.bs-console :is(h1, h2, p, pre) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.bs-console h1 {
+  font-size: 30px;
+  font-weight: 720;
+  letter-spacing: -0.04em;
+  margin: 4px 0;
+}
+.bs-console h2 {
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.6;
+  margin: 0 0 14px;
+}
+.bs-console .bs-overline {
+  font:
+    600 11px/1.3 ui-monospace,
+    monospace;
+  letter-spacing: 0.12em;
+  color: var(--accent);
+}
+.bs-console p,
+.bs-console small {
+  color: var(--muted);
+  display: block;
+}
+.bs-console small {
+  font-size: 12px;
+  margin-top: 6px;
+}
+.bs-console :is(header, .bs-actions, .bs-checks, .bs-scope) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.bs-console header {
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 24px;
+}
+.bs-console :is(button, input, select, textarea) {
+  font: inherit;
+  color: var(--ink);
+  border: 1px solid var(--stroke);
+  background: var(--surface);
+  border-radius: 8px;
+  min-height: 38px;
+  padding: 7px 11px;
+  line-height: 1.45;
+}
+.bs-console button {
+  font-weight: 550;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.bs-console button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.bs-console button:enabled:hover {
+  background: var(--pale);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.bs-console button.bs-primary {
+  background: var(--accent);
+  color: var(--surface);
+  border-color: transparent;
+}
+.bs-console :is(button, input, select, textarea):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.bs-console nav {
+  display: flex;
+  gap: 22px;
+  border-bottom: 1px solid var(--stroke);
+  margin: 18px 0 24px;
+  overflow: auto;
+}
+.bs-console nav button {
+  border: 0;
+  border-bottom: 3px solid transparent;
+  white-space: nowrap;
+  border-radius: 0;
+  background: none;
+  color: var(--muted);
+  padding: 10px 2px;
+}
+.bs-console nav button[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.bs-console .bs-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(270px, 32%);
+  gap: 22px;
+  align-items: start;
+}
+.bs-console fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.bs-console section,
+.bs-console .bs-summary {
+  border: 1px solid var(--stroke);
+  border-radius: 15px;
+  background: var(--surface);
+  padding: 22px;
+  margin-bottom: 16px;
+}
+.bs-console .bs-summary {
+  background: var(--sub);
+  padding: 18px;
+}
+.bs-console aside {
+  position: sticky;
+  top: 84px;
+  min-width: 0;
+}
+.bs-console .bs-summary .bs-actions {
+  justify-content: space-between;
+}
+.bs-console .bs-summary .bs-actions + .bs-actions {
+  margin-top: 10px;
+}
+.bs-console section > p,
+.bs-console section > label,
+.bs-console .bs-grid {
+  margin: 12px 0;
+}
+.bs-console .bs-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.bs-console label {
+  display: block;
+  min-width: 0;
+  font-weight: 550;
+}
+.bs-console :is(input:not([type="checkbox"], [hidden]), textarea, select) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  background: var(--sub);
+  margin-top: 6px;
+  font-weight: 400;
+}
+.bs-console input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  margin: 0 7px 0 0;
+  vertical-align: middle;
+  accent-color: var(--accent);
+  min-height: auto;
+}
+.bs-console .bs-checks label {
+  background: var(--sub);
+  border-radius: 9px;
+  padding: 9px 12px;
+  cursor: pointer;
+}
+.bs-console .bs-checks label:has(:checked) {
+  color: var(--accent);
+  background: var(--pale);
+}
+.bs-console pre,
+.bs-console textarea.bs-editor {
+  background: #112924;
+  color: #d9f5e8;
+  font:
+    13px/1.72 ui-monospace,
+    monospace;
+  white-space: pre-wrap;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: 16px;
+  border-radius: 10px;
+  margin: 14px 0;
+  max-height: 50vh;
+}
+.bs-console textarea.bs-editor {
+  height: 460px;
+  max-height: none;
+  resize: vertical;
+}
+.bs-console .bs-ok {
+  color: var(--accent);
+  font-weight: 600;
+}
+.bs-console .bs-bad {
+  color: #d34b39;
+}
+.bs-console .bs-notice {
+  background: var(--pale);
+  border-left: 3px solid var(--accent);
+  padding: 12px 16px;
+  margin-bottom: 16px;
+}
+.bs-console .bs-mount {
+  padding: 12px 0;
+  border-top: 1px solid var(--stroke);
+  margin: 12px 0;
+}
+.bs-console .bs-mount .bs-actions {
+  margin: 12px 0;
+  justify-content: space-between;
+}
+.bs-console .bs-scope {
+  align-items: flex-end;
+}
+.bs-console .bs-scope label {
+  max-width: 100%;
+}
+@container (max-width:760px) {
+  .bs-console .bs-columns {
+    grid-template-columns: 1fr;
+  }
+  .bs-console aside {
+    position: static;
+  }
+  .bs-console nav {
+    gap: 16px;
+  }
+  .bs-console .bs-summary pre {
+    max-height: 300px;
+  }
+}
+@container (max-width:500px) {
+  .bs-console .bs-grid {
+    grid-template-columns: 1fr;
+  }
+  .bs-console section {
+    padding: 16px;
+  }
+  .bs-console h1 {
+    font-size: 26px;
+  }
+  .bs-console nav {
+    flex-wrap: wrap;
+    gap: 2px 14px;
+  }
+}
