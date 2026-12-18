@@ -5,7 +5,9 @@ import { Tabs, Tab } from "@rspress/core/theme"
 Windows 应用需要运行 Bash、Linux 工具或宿主 [Command](../plugins/command) 时，选择 `WSLBackend`。Python 或 Node.js SDK 在 Windows 上运行。每次执行时，SDK 通过 `wsl.exe` 直接启动指定发行版内的 Linux 执行模块。脚本、文件和回调走标准输入输出，Windows 端管理会话和卷。
 
 ::: warning 验证范围
-当前为实验性支持。已检查启动参数和模拟回调。真实挂载和隔离需要在目标 Windows 机器上运行[实机测试](../testing#windows-validation)。
+WSL2 后端仍为实验性支持。Python 和 TypeScript SDK 已在 Windows 11 x64 虚拟机上通过 WSL2 + FUSE 实测，覆盖只读输入、空目录枚举、输出卷读写、临时目录与工作区分离，以及脚本失败后保留原工作区内容。Python 用例还通过 Bash 调用了宿主注册的命令。
+
+测试环境使用 WSL 3.0.5 和 Ubuntu Base 24.04.3，执行模块以导入发行版的默认 `root` 账户启动。低权限账户尚未验证。部署前请用实际运行账户在目标发行版上[复测挂载与隔离](../testing#windows-validation)。
 :::
 
 ## 优势与限制
