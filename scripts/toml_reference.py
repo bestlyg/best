@@ -108,7 +108,7 @@ NOTES = {
     ),
     "backend.linux.volume_mode": (
         '`"fuse"`',
-        "通过 FUSE 按需访问服务卷，要求可访问 `/dev/fuse` 且安装 libfuse 2 和卸载工具。TypeScript SDK 的实时挂载还需要 `koffi`。选 `sync` 时在执行前准备文件视图。",
+        "通过 FUSE 按需访问服务卷，要求可访问 `/dev/fuse` 且安装 libfuse 2 或 libfuse 3 和卸载工具。TypeScript SDK 的实时挂载还需要 `koffi`。选 `sync` 时在执行前准备文件视图。",
     ),
     "backend.wsl.distribution": (
         "系统默认发行版",
@@ -116,7 +116,7 @@ NOTES = {
     ),
     "backend.wsl.volume_mode": (
         '`"fuse"`',
-        "在 WSL2 发行版内挂载服务卷。使用 `fuse` 需要发行版内的 FUSE 设备、libfuse 2 和卸载工具。TypeScript SDK 还需要 Linux 版 `koffi`。选 `sync` 可跳过这些挂载依赖。",
+        "在 WSL2 发行版内挂载服务卷。使用 `fuse` 需要发行版内的 FUSE 设备、libfuse 2 或 libfuse 3 和卸载工具。TypeScript SDK 还需要 Linux 版 `koffi`。选 `sync` 可跳过这些挂载依赖。",
     ),
     "backend.projfs.volume_mode": (
         '`"projfs"`',

@@ -17,6 +17,7 @@ from .volumes import (
     MemoryVolume,
     Volume,
     VolumeEntry,
+    VolumeFileStat,
     VolumeMounts,
     sha256_digest,
     validate_volume_path,
@@ -102,6 +103,7 @@ class VirtualFileSystem:
         self._guard = None
         self._activity = None
         self._generation = 0
+        self._fallback = 8 << 20
 
     def _ensure(self):
         if self._guard:
@@ -168,7 +170,7 @@ class VirtualFileSystem:
         return volume, parts[1] if len(parts) == 2 else ""
 
     @_tracked
-    async def listdir(self, path: str) -> list[VolumeEntry]:
+    async def listdir(self, path: str, limit: int = 2**53 - 1) -> list[VolumeEntry]:
         """List authorized direct children without exposing hidden paths."""
         self._ensure()
         if path == "/":
@@ -177,8 +179,17 @@ class VirtualFileSystem:
                 for k in self._volumes
                 if not self._permissions.denies(k)
             ]
+        if type(limit) is not int or limit < 1:
+            raise ValueError("Invalid directory limit")
+
+        def charge(entry):
+            nonlocal limit
+            limit -= 1
+            if limit < 0:
+                raise ValueError("Directory limit exceeded")
+
         return sorted(
-            [entry async for entry in self._entries(path)], key=lambda e: e.name
+            [entry async for entry in self._entries(path, charge)], key=lambda e: e.name
         )
 
     async def _entries(self, path, charge=None):
@@ -202,6 +213,90 @@ class VirtualFileSystem:
             close = getattr(entries, "aclose", None)
             if close is not None:
                 await close()
+
+    @_tracked
+    async def read_range(self, path: str, offset: int, length: int) -> bytes:
+        v, p = self._resolve(path, "read")
+        if (
+            type(offset) is not int
+            or type(length) is not int
+            or offset < 0
+            or not 0 <= length <= VOLUME_MAX_BYTES
+            or offset + length >= 2**53
+        ):
+            raise ValueError("Invalid byte range")
+        if length and v.range_mode == "whole":
+            data = await v.read(p, max_bytes=self._fallback)
+            if not isinstance(data, bytes) or len(data) > self._fallback:
+                raise ValueError("File exceeds range fallback budget")
+            return data[offset : offset + length]
+        data = await v.read_range(p, offset, length) if length else b""
+        if not isinstance(data, bytes) or len(data) > length:
+            raise ValueError("Invalid range response")
+        return data
+
+    @_tracked
+    async def stat(self, path: str) -> VolumeFileStat:
+        if path == "/":
+            self._ensure()
+            return VolumeFileStat(is_dir=True)
+        if len(_file(path)) == 1:
+            self._resolve(path, "listdir")
+            return VolumeFileStat(is_dir=True)
+        v, p = self._resolve(path, "read")
+        if type(v).stat is not Volume.stat:
+            return await v.stat(p)
+        if isinstance(v, MemoryVolume):
+            if p in v._dirs:
+                return VolumeFileStat(is_dir=True)
+            data = v._data(p)
+            return VolumeFileStat(size=len(data), version=sha256_digest(data))
+        parent, _, name = path.rpartition("/")
+        async for e in self._entries(parent):
+            if e.name == name:
+                return VolumeFileStat(e.type == "directory", e.size, e.version)
+        raise FileNotFoundError(path)
+
+    @_tracked
+    async def find(
+        self,
+        path: str,
+        glob: str = "**/*",
+        pattern: str | None = None,
+        limit: int = 4096,
+    ) -> list[str]:
+        """Return visible candidates. The caller verifies the pattern and actual content."""
+        if type(limit) is not int or not 1 <= limit <= 100000:
+            raise ValueError("Invalid search limit")
+        v, p = self._resolve(path, "listdir")
+        remaining, budget = limit, 4 << 20
+        files = []
+
+        def charge(name):
+            nonlocal remaining, budget
+            remaining -= 1
+            budget -= len(name.encode()) + 64
+            if remaining < 0 or budget < 0:
+                raise ValueError("Search budget exceeded")
+
+        indexed = v.search_candidates(p, glob, pattern, limit)
+        if indexed is not None:
+            async for candidate in indexed:
+                full = path + "/" + validate_volume_path(candidate)
+                charge(full)
+                if not self._permissions.denies(full):
+                    files.append(full)
+        else:
+            queue = [path]
+            while queue:
+                directory = queue.pop()
+                async for e in self._entries(
+                    directory,
+                    lambda item, parent=directory: charge(parent + "/" + item.name),
+                ):
+                    full = directory + "/" + e.name
+                    (queue if e.type == "directory" else files).append(full)
+        return files
 
     @_tracked
     async def download(self, path, *, max_bytes=VOLUME_MAX_BYTES):

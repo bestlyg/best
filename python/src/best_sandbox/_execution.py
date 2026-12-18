@@ -808,9 +808,12 @@ def capture(args, env, cwd, source, cfg, **opts):
                 for i, stream in enumerate((proc.stdout, proc.stderr)):
                     poll.register(stream, selectors.EVENT_READ, i)
                 data = memoryview(source.encode())
-                if data:
+                duplex = cfg.get("duplex")
+                paused = False
+                if data or duplex:
                     os.set_blocking(proc.stdin.fileno(), False)
-                    poll.register(proc.stdin, selectors.EVENT_WRITE, 2)
+                    if data:
+                        poll.register(proc.stdin, selectors.EVENT_WRITE, 2)
                 else:
                     proc.stdin.close()
                 while poll.get_map() or proc.poll() is None:
@@ -818,6 +821,22 @@ def capture(args, env, cwd, source, cfg, **opts):
                     if time.monotonic() >= end:
                         timeout = True
                         break
+                    if duplex:
+                        response = callback(
+                            "pipe",
+                            data=base64.b64encode(buffers[0]).decode(),
+                            blocked=bool(data),
+                        )
+                        buffers[0].clear()
+                        paused = response["paused"]
+                        if not proc.stdin.closed and not data:
+                            if response["eof"]:
+                                proc.stdin.close()
+                            elif response["data"]:
+                                data = memoryview(
+                                    base64.b64decode(response["data"], validate=True)
+                                )
+                                poll.register(proc.stdin, selectors.EVENT_WRITE, 2)
                     for key, _ in poll.select(0.02):
                         i = key.data
                         if i == 2:
@@ -828,7 +847,11 @@ def capture(args, env, cwd, source, cfg, **opts):
                                     data = b""
                             if not data:
                                 poll.unregister(key.fileobj)
-                                proc.stdin.close()
+                                if not duplex:
+                                    proc.stdin.close()
+                            continue
+                        if i == 0 and paused:
+                            time.sleep(0.01)
                             continue
                         block = os.read(key.fd, 65536)
                         if not block:
@@ -1136,10 +1159,17 @@ def fuse_service(path, mode, limits):
         platform.machine().lower() in ("arm64", "aarch64", "x86_64", "amd64")
         and c.sizeof(c.c_void_p) == 8
     )
+    v3 = False
     if not WINDOWS:
-        lib = c.CDLL("/usr/local/lib/libfuse.2.dylib" if mac else "libfuse.so.2")
+        try:
+            lib = c.CDLL("/usr/local/lib/libfuse.2.dylib" if mac else "libfuse.so.2")
+        except OSError:
+            if mac:
+                raise
+            lib = c.CDLL("libfuse3.so.3")
+            v3 = True
     ptr, string, number, off = c.c_void_p, c.c_char_p, c.c_int, c.c_int64
-    slots = (ptr * 33)()
+    slots = (ptr * (31 if v3 else 33))()
     hooks = []
     prefix = "/" + Path(path).name
     chunk = limits.get("ioChunkBytes", 262144)
@@ -1159,6 +1189,14 @@ def fuse_service(path, mode, limits):
         return callback("volume", method=method, path=volume_path(p), **params)
 
     def hook(slot, *types):
+        # Linux FUSE 3 removed getdir and utime and extended four callbacks.
+        if v3:
+            if slot in (0, 12):
+                types += (ptr,)
+            elif slot in (8, 26):
+                types += (c.c_uint,)
+            slot -= 2 if slot >= 14 else 1 if slot >= 3 else 0
+
         def wrap(fn):
             @c.CFUNCTYPE(number, string, *types)
             def call(raw, *args):
@@ -1194,7 +1232,7 @@ def fuse_service(path, mode, limits):
         used += cost
 
     @hook(0, ptr)
-    def getattr_file(p, out):
+    def getattr_file(p, out, *extra):
         entry = cache.get(p)
         if entry and entry[1] > time.monotonic():
             info = entry[2]
@@ -1228,12 +1266,12 @@ def fuse_service(path, mode, limits):
         c.memmove(out, bytes(buf), len(buf))
         return 0
 
-    fill_type = c.CFUNCTYPE(number, ptr, string, ptr, off)
+    fill_type = c.CFUNCTYPE(number, ptr, string, ptr, off, *([c.c_uint] if v3 else []))
 
     @hook(26, ptr, fill_type, off, ptr)
-    def listing(p, buf, fill, offset, fi):
+    def listing(p, buf, fill, offset, fi, *extra):
         for i in range(offset, 2):
-            if fill(buf, (b".", b"..")[i], None, i + 1):
+            if fill(buf, (b".", b"..")[i], None, i + 1, *([0] if v3 else [])):
                 return 0
         # An empty Windows volume root has no dot entries. Node reports
         # ENOENT there, so expose each mount as a directory below it.
@@ -1256,7 +1294,7 @@ def fuse_service(path, mode, limits):
             for item in page["entries"]:
                 name = relative(item["name"])
                 check("/" not in name)
-                if fill(buf, name.encode(), None, start + 3):
+                if fill(buf, name.encode(), None, start + 3, *([0] if v3 else [])):
                     return 0
                 remember(
                     p.rstrip("/") + "/" + name,
@@ -1303,12 +1341,14 @@ def fuse_service(path, mode, limits):
         hook(idx, *types)(operation)
 
     @hook(8, string)
-    def rename(p, to):
+    def rename(p, to, flags=0):
+        if flags:
+            return -22
         rpc("rename", p, to=volume_path(to.decode()))
         return 0
 
     @hook(12, off)
-    def truncate(p, size):
+    def truncate(p, size, *extra):
         rpc("truncate", p, size=size)
         return 0
 

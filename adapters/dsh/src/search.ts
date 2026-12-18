@@ -1,0 +1,115 @@
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join, posix } from "node:path";
+import { resolveRgPath } from "@deepseek-ai/dsh-util-ripgrep";
+import {
+  buildGlobCommand,
+  buildGrepCommand,
+  parseGlobArgs,
+  parseGrepArgs,
+  parseGrepMatches,
+} from "@deepseek-ai/dsh-tool-fs-search";
+import { logical, serial, type World } from "./host.js";
+
+// No user path goes into rg's argv. The private directory contains only authorized
+// candidates. Glob needs names only. Grep needs file content but never a host checkout.
+export function search(
+  w: World,
+  tool: string,
+  input: unknown,
+  signal?: AbortSignal,
+) {
+  return serial(w, async () => {
+    const glob = tool === "glob";
+    const args = glob
+      ? parseGlobArgs(input as never)
+      : parseGrepArgs(input as never);
+    const pattern = glob
+      ? args.pattern
+      : (("include" in args ? (args.include as string) : undefined) ?? "**/*");
+    const root = logical(w, args.path ?? ".");
+    if (root === "/dsh-runtime" || root.startsWith("/dsh-runtime/"))
+      throw Error("内部挂载");
+    const vfs = w.session.vfs;
+    const limits = w.session.scope.limits;
+    const single = !(await vfs.stat(root)).isDir;
+    if (single && glob) throw Error("Glob requires a directory");
+    const prefix = single ? posix.dirname(root) : root;
+    const paths = single
+      ? [root]
+      : await vfs.find(
+          root,
+          pattern,
+          glob ? undefined : args.pattern,
+          Math.min(4096, limits.volumeEntries ?? 4096),
+          signal,
+        );
+    const tmp = await mkdtemp(join(tmpdir(), "best-search-"));
+    try {
+      let left = Math.min(16 << 20, limits.syncInputBytes ?? Infinity);
+      for (const path of paths) {
+        signal?.throwIfAborted();
+        const relative = path.slice(prefix.length + 1);
+        if (
+          !relative ||
+          relative.split("/").some((x) => !x || x === "." || x === "..") ||
+          /[\\\r\n]/.test(relative)
+        )
+          throw Error("Invalid filename");
+        if (
+          process.platform === "win32" &&
+          relative
+            .split("/")
+            .some(
+              (x) =>
+                /[<>:"|?*]|[. ]$/.test(x) ||
+                /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(x),
+            )
+        )
+          throw Error("Invalid filename");
+        const dest = join(tmp, relative);
+        const data = glob ? new Uint8Array() : await vfs.download(path, left);
+        left -= data.length;
+        await mkdir(dirname(dest), { recursive: true, mode: 0o700 });
+        await writeFile(dest, data, { flag: "wx", mode: 0o600 });
+      }
+      const argv = glob
+        ? buildGlobCommand({ pattern: args.pattern })
+        : buildGrepCommand({ ...args, path: undefined });
+      const result = await promisify(execFile)(
+        await resolveRgPath(),
+        ["--no-config", "--no-ignore", "--hidden", ...argv, "--", "."],
+        {
+          cwd: tmp,
+          env: {},
+          signal,
+          timeout: Math.min(30000, (limits.timeout ?? 30) * 1000),
+          maxBuffer: Math.min(4 << 20, limits.outputBytes ?? Infinity),
+          encoding: "utf8",
+        },
+      ).catch((e) => {
+        if (e.code === 1) return { stdout: "" };
+        throw Error("沙盒搜索失败或超出预算");
+      });
+      const display = (s: string) => {
+        const path = posix.join(prefix, s.replaceAll("\\", "/"));
+        return path.startsWith("/workspace/") ? path.slice(11) : path;
+      };
+      return glob
+        ? {
+            root: args.path ?? ".",
+            paths: result.stdout.split(/\r?\n/).filter(Boolean).map(display),
+          }
+        : {
+            matches: Array.from(parseGrepMatches(result.stdout), (m) => ({
+              ...m,
+              path: display(m.path),
+            })),
+          };
+    } finally {
+      await rm(tmp, { recursive: true, force: true });
+    }
+  });
+}

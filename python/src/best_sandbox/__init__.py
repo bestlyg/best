@@ -45,6 +45,7 @@ from .plugins import (
     opentelemetry_plugin,
 )
 from .runtimes import RuntimeKind
+from .session import SandboxProcess
 from .sync import SyncBackend, SyncRequest, SyncResult
 from .vfs import VirtualFileSystem
 from .views import (
@@ -106,6 +107,7 @@ __all__ = [
     "SandboxLifecycle",
     "SandboxPermissions",
     "SandboxPlugin",
+    "SandboxProcess",
     "SandboxResult",
     "SandboxSession",
     "SessionCloseEvent",

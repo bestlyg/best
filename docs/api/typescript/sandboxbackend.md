@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:SandboxBackend -->
 
-类 · `import { SandboxBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L310)
+类 · `import { SandboxBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/contracts.mts#L311)
 
 **方法索引**　[`run`](#sandboxbackend-run) · [`open`](#sandboxbackend-open) · [`close`](#sandboxbackend-close) · [`create`](#sandboxbackend-create)
 
@@ -22,6 +22,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandboxbackend-name" data-path="name" href="#sandboxbackend-name"><code>name</code></a><br><code class="api-type">string</code><br><small>只读 · 属性</small> | 区分后端的名称，记录到每个生命周期事件的 backend 字段。 |
 | <a class="api-member" id="sandboxbackend-volumemode" data-path="volumeMode" href="#sandboxbackend-volumemode"><code>volumeMode</code></a><br><code class="api-type">"sync" &#124; "fuse" &#124; "webdav" &#124; "projfs"</code><br><small>只读 · 属性</small> | 卷进入脚本的方式。sync 暂存文件，fuse 实时转发操作。webdav 和 projfs 分别在 macOS 和 Windows 按需读取只读服务卷。 |
 | <a class="api-member" id="sandboxbackend-platform" data-path="platform" href="#sandboxbackend-platform"><code>platform</code></a><br><code class="api-type">NodeJS.Platform</code><br><small>只读 · 属性 · 可选</small> | 可选的宿主系统名，通过 sys.platform 或 process.platform 对照。省略时不限制宿主。与事件中的后端名称独立。 |
+| <a class="api-member" id="sandboxbackend-supportsprocess" data-path="supportsProcess" href="#sandboxbackend-supportsprocess"><code>supportsProcess</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性</small> | 支持双向字节流，单次调用期间保持挂载。 |
 | <a class="api-member" id="sandboxbackend-supportscommands" data-path="supportsCommands" href="#sandboxbackend-supportscommands"><code>supportsCommands</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性</small> | 是否可以把脚本中的命令转交宿主回调。为假时注册命令会导致会话创建失败。 |
 | <a class="api-member" id="sandboxbackend-supportsnetwork" data-path="supportsNetwork" href="#sandboxbackend-supportsnetwork"><code>supportsNetwork</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性</small> | 是否能强制执行网络策略。默认关闭，声明支持后实现方负责落实域名等限制。 |
 | <a class="api-member" id="sandboxbackend-sharedsyncinput" data-path="sharedSyncInput" href="#sandboxbackend-sharedsyncinput"><code>sharedSyncInput</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性</small> | 所有同步卷是否共享工作区的输入条目和字节额度。无论是否共享，sync_input_bytes 总上限始终生效。 |
@@ -75,6 +76,7 @@ export declare abstract class SandboxBackend {
   abstract readonly name: string;
   readonly volumeMode: "sync" | "fuse" | "webdav" | "projfs";
   readonly platform?: NodeJS.Platform;
+  readonly supportsProcess: boolean;
   readonly supportsCommands: boolean;
   readonly supportsNetwork: boolean;
   readonly sharedSyncInput: boolean;

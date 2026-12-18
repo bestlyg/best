@@ -143,6 +143,10 @@ class Volume(ABC):
     @abstractmethod
     async def read(self, path: str, *, max_bytes: int = VOLUME_MAX_BYTES) -> bytes: ...
 
+    def search_candidates(self, path: str, glob: str, pattern: str | None, limit: int):
+        """Optionally return an async iterable of paths relative to the search directory."""
+        return
+
     async def _metadata_size(self, path: str) -> int | None:
         # Never run the default stat (a full read) on every directory entry.
         if type(self).stat is not Volume.stat:
@@ -383,7 +387,7 @@ class DirectoryVolume(Volume):
             else:
                 cursor.close()
 
-    def _read(self, path, limit):
+    def _read(self, path, limit, offset=None):
         p = self._path(path)
         if not stat.S_ISREG(p.stat().st_mode):
             raise PermissionError("Expected file")
@@ -394,6 +398,9 @@ class DirectoryVolume(Volume):
                 path, flags | getattr(os, "O_NOFOLLOW", 0)
             ),
         ) as f:
+            if offset is not None:
+                f.seek(offset)
+                return f.read(limit)
             data = f.read(limit + 1)
         if len(data) > limit:
             raise ValueError("File exceeds limit")
@@ -401,6 +408,27 @@ class DirectoryVolume(Volume):
 
     async def read(self, path, *, max_bytes=VOLUME_MAX_BYTES):
         return await asyncio.to_thread(self._read, path, max_bytes)
+
+    @property
+    def range_mode(self) -> Literal["whole", "range", "adaptive"]:
+        if (
+            type(self).read is not DirectoryVolume.read
+            and type(self).read_range is DirectoryVolume.read_range
+        ):
+            return "whole"
+        return "range"
+
+    async def read_range(self, path: str, offset: int, length: int) -> bytes:
+        if (
+            type(offset) is not int
+            or offset < 0
+            or type(length) is not int
+            or not 0 <= length <= VOLUME_MAX_BYTES
+        ):
+            raise ValueError("Invalid byte range")
+        if type(self).read is not DirectoryVolume.read:
+            return await super().read_range(path, offset, length)
+        return await asyncio.to_thread(self._read, path, length, offset)
 
     async def commit(self, path, content, *, version):
         def store():

@@ -45,6 +45,7 @@ function localPipe(cfg: BackendFrame) {
 /** Use Seatbelt with read-only WebDAV service mounts by default and staged writes. */
 export class MacOSSandboxBackend extends SandboxBackend {
   readonly name: string = "macos";
+  override readonly supportsProcess = true;
   override readonly supportsCommands = true;
   override readonly supportsIncremental = true;
   override readonly platform = "darwin";
@@ -91,6 +92,7 @@ export class MacOSSandboxBackend extends SandboxBackend {
 /** Run through Bubblewrap. Service mounts default to FUSE, while the workspace stays staged. */
 export class LinuxSandboxBackend extends SandboxBackend {
   readonly name: string = "linux";
+  override readonly supportsProcess = true;
   override readonly supportsCommands = true;
   override readonly supportsIncremental = true;
   override readonly platform = "linux";
@@ -118,6 +120,7 @@ export class LinuxSandboxBackend extends SandboxBackend {
 /** Run the SDK execution module inside WSL2 via wsl.exe and wslpath. */
 export class WSLBackend extends SandboxBackend {
   readonly name: string = "wsl";
+  override readonly supportsProcess = true;
   override readonly supportsCommands = true;
   override readonly supportsIncremental = true;
   override readonly volumeMode: "sync" | "fuse";
@@ -235,6 +238,7 @@ export class WinFspBackend extends SandboxBackend {
 /** Use a preloaded local container image with no network or host command callbacks. */
 export class DockerSandboxBackend extends SandboxBackend {
   readonly name: string = "docker";
+  override readonly supportsProcess = true;
   override readonly supportsIncremental = true;
   override readonly volumeMode = "sync";
   readonly lifecycle: "execution" | "session";
@@ -290,6 +294,7 @@ export function localBackend(
 /** Connect to an already provisioned Linux guest over SSH. The caller owns the VM lifecycle. */
 export class MicroVMBackend extends SandboxBackend {
   readonly name: string = "microvm";
+  override readonly supportsProcess = true;
   override readonly supportsCommands = true;
   override readonly supportsIncremental = true;
   override readonly volumeMode: "sync" | "fuse";

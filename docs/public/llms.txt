@@ -209,7 +209,10 @@ try {
 - [Python API](https://bestlyg.github.io/best-sandbox/api/python)
 - [TypeScript API](https://bestlyg.github.io/best-sandbox/api/typescript)
 - [沙盒配置器](https://bestlyg.github.io/best-sandbox/configurator) 在浏览器本地编辑和导出 sandbox.toml。目录授权、驱动和实际隔离能力需在宿主核实。
-- [DSH 侧栏与原生工具](https://bestlyg.github.io/best-sandbox/agents/dsh#panel) 源码包 @best-sandbox/dsh 提供 Host 和 ./client。替换 shell 和 fs 提供方，保留原生工具与审批。只有 owner 能管理设置。工作区默认私有，保存只影响新建实例。通过 [运行实例](https://bestlyg.github.io/best-sandbox/agents/dsh#monitor) 查看生效配置和资源统计。实例 CPU 与 RSS 由宿主 usage 回调提供，区别于宿主进程自身占用。
+- [DSH 会话与执行环境](https://bestlyg.github.io/best-sandbox/agents/dsh-native) 原生 bundle 使用 mode=native，通过 ExecHost 路由 DSH 已有工具。需要来宾 Node。工具不支持该环境时拒绝运行。实例正常释放后可从私有检查点恢复。宿主预设、后台任务、终端与 Cube 清理由接入方管理。
+- [交互进程](https://bestlyg.github.io/best-sandbox/concepts/process) Python 用 await session.start_process(["cat"])，TypeScript 用 session.startProcess(["cat"])。同时处理二进制输入输出，关闭输入后等到进程退出再使用同步工作区。脚本和进程共用执行队列及限制。
+- VFS.stat 查询元数据，Python read_range 和 TypeScript readRange 读取字节。find 返回可见候选，卷用 search_candidates / searchCandidates 提供目录相对路径。调用方必须复核模式和内容。
+- [DSH 侧栏与原生工具](https://bestlyg.github.io/best-sandbox/agents/dsh#panel) 源码包 @best-sandbox/dsh 提供 Host 和 ./client。手动接入时可替换 shell 和 fs 提供方，保留原生工具与审批。只有 owner 能管理设置。工作区默认私有，保存只影响新建实例。通过 [运行实例](https://bestlyg.github.io/best-sandbox/agents/dsh#monitor) 查看生效配置和资源统计。实例 CPU 与 RSS 由宿主 usage 回调提供，区别于宿主进程自身占用。
 - [TOML 配置字段](https://bestlyg.github.io/best-sandbox/toml)
 - [执行脚本](https://bestlyg.github.io/best-sandbox/concepts/execution)
 - [挂载表与 VFS](https://bestlyg.github.io/best-sandbox/volumes/vfs)

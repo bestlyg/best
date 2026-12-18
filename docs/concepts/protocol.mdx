@@ -38,7 +38,7 @@ node examples/quickstart-ts/main.ts
 
 - Python SDK 对应 Python 3.11+，TypeScript SDK 对应 Node.js 22.19+。即使脚本只调用 Bash，来宾也需要启动本 SDK 的解释器。跨语言运行脚本还需要目标语言的解释器。Docker 在宿主驱动 CLI，容器只需镜像内的工具。
 - Linux 需要 `/bin/sh`、Bash、Bubblewrap、GNU Coreutils、可创建命名空间的环境和受信的非交互 PATH。Node 使用 util-linux 的 `setpriv`、`prlimit`，命令回调使用 `flock`。自动部署需要可写的私有主目录。
-- 实时 FUSE 需要 `/dev/fuse`、libfuse 2 和卸载工具。Python 使用标准库 `ctypes`。Node 通过 `koffi` 调用系统库，远端需在对应账户下提前安装该依赖，例如在受信的主目录中运行 `pnpm add koffi@^3.5.0`。仅使用同步挂载时可省略这项依赖。
+- 实时 FUSE 需要 `/dev/fuse`、libfuse 2 或 libfuse 3 和卸载工具。Python 使用标准库 `ctypes`。Node 通过 `koffi` 调用系统库，远端需在对应账户下提前安装该依赖，例如在受信的主目录中运行 `pnpm add koffi@^3.5.0`。仅使用同步挂载时可省略这项依赖。
 - `home` 表示缓存目录校验失败，`checksum` 表示传输内容与摘要不符。执行失败时优先检查系统依赖、非交互 PATH 与脚本解释器。没有完整终态时禁止自动重放脚本。
 
 ## 版本与语言

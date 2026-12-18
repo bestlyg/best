@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:LinuxSandboxBackend -->
 
-类 · `from best_sandbox import LinuxSandboxBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L109)
+类 · `from best_sandbox import LinuxSandboxBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L110)
 
 **方法索引**　[`__init__`](#linuxsandboxbackend-init) · [`open`](#linuxsandboxbackend-open) · [`close`](#linuxsandboxbackend-close) · [`run`](#linuxsandboxbackend-run)
 
@@ -23,6 +23,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="linuxsandboxbackend-shared-sync-input" data-path="shared_sync_input" href="#linuxsandboxbackend-shared-sync-input"><code>shared_sync_input</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `False` · 调用约定 · 来自 [SandboxBackend](./sandboxbackend)</small> | 所有同步卷是否共享工作区的输入条目和字节额度。无论是否共享，sync_input_bytes 总上限始终生效。 |
 | <a class="api-member" id="linuxsandboxbackend-read-only-fuse" data-path="read_only_fuse" href="#linuxsandboxbackend-read-only-fuse"><code>read_only_fuse</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `False` · 调用约定 · 来自 [SandboxBackend](./sandboxbackend)</small> | 仅限制 FUSE 挂载。为真时拒绝可写的实时卷，其他模式仍由各自的规则决定。 |
 | <a class="api-member" id="linuxsandboxbackend-name" data-path="name" href="#linuxsandboxbackend-name"><code>name</code></a><br><code class="api-type">str</code><br><small>属性 · 默认 `'linux'` · 调用约定</small> | 区分后端的名称，记录到每个生命周期事件的 backend 字段。 |
+| <a class="api-member" id="linuxsandboxbackend-supports-process" data-path="supports_process" href="#linuxsandboxbackend-supports-process"><code>supports_process</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `True` · 调用约定</small> | 支持双向字节流，单次调用期间保持挂载。 |
 | <a class="api-member" id="linuxsandboxbackend-supports-commands" data-path="supports_commands" href="#linuxsandboxbackend-supports-commands"><code>supports_commands</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `True` · 调用约定</small> | 是否可以把脚本中的命令转交宿主回调。为假时注册命令会导致会话创建失败。 |
 | <a class="api-member" id="linuxsandboxbackend-supports-incremental" data-path="supports_incremental" href="#linuxsandboxbackend-supports-incremental"><code>supports_incremental</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `True` · 调用约定</small> | 是否可按块交换工作区差异。声明不支持时，SDK 在创建阶段拒绝 incremental。 |
 | <a class="api-member" id="linuxsandboxbackend-platform" data-path="platform" href="#linuxsandboxbackend-platform"><code>platform</code></a><br><code class="api-type">str</code><br><small>属性 · 默认 `'linux'`</small> | 可选的宿主系统名，通过 sys.platform 或 process.platform 对照。省略时不限制宿主。与事件中的后端名称独立。 |
@@ -63,6 +64,7 @@ pageClass: api-reference api-detail
 class LinuxSandboxBackend(SandboxBackend):
     """Run through Bubblewrap. Service mounts default to FUSE, while the workspace stays staged."""
     name = 'linux'
+    supports_process = True
     supports_commands = True
     supports_incremental = True
     platform: str = 'linux'

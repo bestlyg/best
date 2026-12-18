@@ -1,3 +1,7 @@
+import { Journal } from "./workspace.js";
+import { CubeAdmin } from "./cube.js";
+import { resolveRgPath } from "@deepseek-ai/dsh-util-ripgrep";
+import { Pool } from "./pool.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
@@ -5,6 +9,7 @@ import { homedir } from "node:os";
 import { join, resolve, relative, isAbsolute, sep, posix } from "node:path";
 import {
   SandboxConfig,
+  MemoryVolume,
   type Sandbox,
   type SandboxPlugin,
   type SandboxSession,
@@ -36,6 +41,16 @@ const hash = (input: string) =>
 type Target = { session: string; workspace: string };
 export type HostOptions = {
   directory?: string;
+  mode?: "provider" | "native";
+  presets?: Record<string, string>;
+  maxInstances?: number;
+  idleSeconds?: number;
+  ripgrep?: string;
+  node?: string;
+  terminal?: boolean;
+  /** Separate private state for each trusted owner. */
+  ownerKey?: string;
+
   /** Private deployment TOML. Its connection parameters and directory grants cannot be expanded by the UI. */
   base?: string;
   requirements?: string;
@@ -54,6 +69,13 @@ export type World = {
   stats: Instance;
   effectiveText: string;
   queue: Promise<void>;
+  journal: Journal;
+  untrack: () => void;
+  touched: number;
+  busy: number;
+  stop?: () => Promise<void>;
+  terminal?: boolean;
+  failed?: boolean;
 };
 export function logical(w: World, path: string, cwd?: string) {
   if (!path || path.includes("\0")) throw Error("无效文件路径");
@@ -73,7 +95,11 @@ export function logical(w: World, path: string, cwd?: string) {
   return posix.join("/workspace", rel.split(sep).join("/"));
 }
 export function serial<T>(w: World, fn: () => Promise<T>) {
-  const result = w.queue.then(fn);
+  w.busy++;
+  const result = w.queue.then(fn).finally(() => {
+    w.touched = Date.now();
+    w.busy--;
+  });
   w.queue = result.then(
     () => {},
     () => {},
@@ -81,6 +107,15 @@ export function serial<T>(w: World, fn: () => Promise<T>) {
   return result;
 }
 export class SandboxHost {
+  private pool = new Pool();
+  private draining = new Map<string, Promise<void>>();
+  private reservations = Promise.resolve();
+  private timer?: NodeJS.Timeout;
+  private policies = new Map<string, SandboxExecutionPolicy>();
+  private retired = new Set<string>();
+  private aliases = new Map<string, string>();
+  private forks = new Map<string, { source: string; version?: string }>();
+  private selections = new Map<string, string>();
   private active = new Map<string, Promise<World>>();
   private scopes = new Map<string, string>();
   private ephemeral = new Map<string, string>();
@@ -91,6 +126,105 @@ export class SandboxHost {
   private directory: string;
   constructor(private opts: HostOptions = {}) {
     this.directory = opts.directory ?? join(homedir(), ".best-sandbox", "dsh");
+    if (
+      opts.mode !== undefined &&
+      opts.mode !== "provider" &&
+      opts.mode !== "native"
+    )
+      throw Error("未知接入模式");
+    if (opts.ownerKey)
+      this.directory = join(this.directory, hash(opts.ownerKey));
+    for (const n of [opts.maxInstances ?? 16, opts.idleSeconds ?? 300])
+      if (!Number.isSafeInteger(n) || n < 1) throw Error("实例限制无效");
+    this.timer = setInterval(
+      () => {
+        void this.reap().catch(() =>
+          console.warn("BestSandbox idle cleanup failed"),
+        );
+      },
+      Math.min(15000, (opts.idleSeconds ?? 300) * 1000),
+    ).unref();
+  }
+  private async reap() {
+    for (const pending of this.active.values()) {
+      const w = await pending.catch(() => undefined);
+      if (
+        w &&
+        !w.busy &&
+        !w.stop &&
+        !w.stats.running &&
+        Date.now() - w.touched >= (this.opts.idleSeconds ?? 300) * 1000
+      )
+        await this.release(w.scope, w.stats.id);
+    }
+  }
+  attach(
+    p: SandboxExecutionPolicy,
+    parent?: string,
+    share = false,
+    version?: string,
+  ) {
+    const child = this.target(p);
+    this.retired.delete(child.session);
+    if (parent && parent !== p.sessionId) {
+      const source =
+        this.aliases.get("session:" + parent) ?? "session:" + parent;
+      if (
+        this.scopes.get(source) &&
+        this.scopes.get(source) !== child.workspace
+      )
+        throw Error("不能跨工作区继承");
+      if (share) {
+        const original = this.policies.get(source);
+        if (!original || original.mode !== p.mode)
+          throw Error("父会话不存在或权限不同");
+        this.aliases.set(child.session, source);
+      } else this.forks.set(child.session, { source, version });
+      const preset = this.selections.get(source);
+      if (preset && !share) this.select(p.sessionId!, preset);
+    }
+  }
+  select(id: string, name: string) {
+    const key = "session:" + id;
+    if (!this.policies.has(key)) throw Error("会话尚未注册");
+    if (this.active.has(key) || this.aliases.has(key) || this.draining.has(key))
+      throw Error("当前环境已锁定");
+    if (!Object.hasOwn(this.opts.presets ?? {}, name)) throw Error("未知环境");
+    this.ephemeral.set(key, this.opts.presets![name]);
+    this.selections.set(key, name);
+  }
+  async checkpoint(id: string, turn?: string) {
+    const w = await this.active.get(this.root(id));
+    if (!w) return;
+    if (w.terminal) throw Error("请先关闭终端");
+    await w.stop?.();
+    return serial(w, () => w.journal.save(w.session, turn));
+  }
+  members(id: string) {
+    const root = this.root(id);
+    return [
+      root.slice(8),
+      ...[...this.aliases]
+        .filter(([, v]) => v === root)
+        .map(([key]) => key.slice(8)),
+    ];
+  }
+  root(id: string) {
+    return this.aliases.get("session:" + id) ?? "session:" + id;
+  }
+  async withSession<T>(id: string, fn: (w: World) => Promise<T>) {
+    const p = this.policies.get("session:" + id);
+    if (!p) throw Error("会话尚未注册");
+    return this.run(p, async () => fn(await this.world()));
+  }
+  selected(id: string) {
+    return this.selections.get(this.root(id));
+  }
+  presets() {
+    return Object.keys(this.opts.presets ?? {});
+  }
+  async live(id: string) {
+    return this.active.get(this.root(id));
   }
   private target(p: SandboxExecutionPolicy) {
     if (
@@ -104,6 +238,7 @@ export class SandboxHost {
     if (this.scopes.has(session) && this.scopes.get(session) !== workspace)
       throw Error("工作区已切换，请重新打开会话");
     this.scopes.set(session, workspace);
+    this.policies.set(session, p);
     return { session, workspace };
   }
   run<T>(policy: SandboxExecutionPolicy, next: () => Promise<T>) {
@@ -208,37 +343,82 @@ export class SandboxHost {
     const backend: Config = { type: kind };
     const key = kind === "local" ? local : kind;
     backend[key] = { ...base.backend?.[key], ...raw.backend?.[key] };
+    if (key === "macos" && this.opts.mode === "native") {
+      const paths = new Set<string>(backend[key].runtime_paths ?? []);
+      if (!this.opts.node) paths.add(process.execPath);
+      if (!this.opts.ripgrep) paths.add(await resolveRgPath());
+      backend[key].runtime_paths = [...paths];
+    }
     const limits = { ...raw.limits };
     for (const [k, n] of Object.entries(base.limits ?? {}) as [
       string,
       number,
     ][])
       limits[k] = Math.min(n, limits[k] ?? n);
-    const config = new SandboxConfig({ ...raw, backend, limits }, cap);
-    return { config, raw, key, limits };
+    // The adapter's pool serves distinct private workspaces. Never transfer
+    // an idle guest with residual state between two session identities.
+    if (["cube", "e2b"].includes(key)) backend[key].idle_seconds = 0;
+    const settings = { ...raw, backend, limits };
+    const config = new SandboxConfig(settings, cap);
+    const credential = backend[key]?.api_key_file;
+    const digest = credential ? hash(await readFile(credential, "utf8")) : "";
+    return {
+      config,
+      raw,
+      key,
+      limits,
+      endpoint: key === "cube" ? (backend[key].endpoint as string) : undefined,
+      poolKey: hash(JSON.stringify([settings, cap, digest])),
+    };
   }
   async world() {
-    const policy = this.policy();
+    const requested = this.policy();
+    const scope = this.root(requested.sessionId!);
+    const policy = this.policies.get(scope) ?? requested;
+    if (
+      policy.mode !== requested.mode ||
+      policy.workspaceRoot !== requested.workspaceRoot
+    )
+      throw Error("DSH 权限或工作区已变化");
     const target = this.target(policy);
     if (this.closed) throw Error("沙盒管理器已关闭");
-    let live = this.active.get(target.session);
+    await this.draining.get(scope);
+    let live = this.active.get(scope);
     if (!live) {
-      live = this.open(target, policy);
-      this.active.set(target.session, live);
-      live.catch(() => {
-        if (this.active.get(target.session) === live)
-          this.active.delete(target.session);
+      const reservation = this.reservations.then(async () => {
+        if (this.closed) throw Error("沙盒管理器已关闭");
+        await this.draining.get(scope);
+        if (this.active.has(scope)) return;
+        if (this.active.size >= (this.opts.maxInstances ?? 16)) {
+          const candidates = (await Promise.allSettled(this.active.values()))
+            .flatMap((r) => (r.status === "fulfilled" ? [r.value] : []))
+            .filter((w) => !w.busy && !w.stats.running && !w.stop)
+            .sort((a, b) => a.touched - b.touched);
+          if (!candidates.length) throw Error("实例容量已满");
+          await this.release(candidates[0].scope, candidates[0].stats.id);
+        }
+        const pending = this.open(target, policy);
+        this.active.set(scope, pending);
+        pending.catch(() => {
+          if (this.active.get(scope) === pending) this.active.delete(scope);
+        });
       });
+      this.reservations = reservation.catch(() => {});
+      await reservation;
+      live = this.active.get(scope);
     }
+    if (!live) throw Error("实例已释放");
     const w = await live;
+    if (this.draining.has(scope) || this.active.get(scope) !== live)
+      throw Error("实例正在释放");
+    if (w.terminal) throw Error("请先关闭独占终端");
     if (w.policy.mode !== policy.mode)
       throw Error("DSH 权限已变化，请先释放原沙盒实例");
     return w;
   }
   private async open(target: Target, policy: SandboxExecutionPolicy) {
-    const { config, raw, key, limits } = await this.configuration(
-      (await this.effective(target.session)).text,
-    );
+    const { config, raw, key, limits, poolKey, endpoint } =
+      await this.configuration((await this.effective(target.session)).text);
     const stats: Instance = {
       id: randomUUID(),
       scope: target.session,
@@ -259,7 +439,21 @@ export class SandboxHost {
       history: [],
     };
     const kinds = new Map<string, string>();
+    let untrack: (() => void) | undefined;
+    const watch = (id?: string) => {
+      if (id && endpoint && this.opts.base && !untrack) {
+        try {
+          untrack = new CubeAdmin(this.directory, this.opts.base).track(
+            endpoint,
+            id,
+          );
+        } catch {
+          console.warn("Cube lease was not recorded");
+        }
+      }
+    };
     const plugin: SandboxPlugin = {
+      onInstanceOpen: (e) => watch(e.instanceId),
       onExecutionStart: (e) => {
         kinds.set(e.callId, e.kind);
         stats.running++;
@@ -284,6 +478,9 @@ export class SandboxHost {
         stats.received += e.receivedBytes;
       },
       onSessionClose: () => {
+        void this.pool
+          .release(poolKey)
+          .catch(() => console.warn("Sandbox pool cleanup failed"));
         const current = this.active.get(target.session);
         void current
           ?.then(
@@ -293,7 +490,17 @@ export class SandboxHost {
                 this.active.get(target.session) === current
               ) {
                 this.active.delete(target.session);
-                return w.box.close();
+                if (!this.draining.has(target.session)) {
+                  const backup = journal
+                    .backup(workspace)
+                    .then(() => {})
+                    .finally(() => this.draining.delete(target.session));
+                  this.draining.set(target.session, backup);
+                  void backup.catch(() =>
+                    console.warn("Session expired before checkpoint"),
+                  );
+                }
+                return;
               }
             },
             () => {},
@@ -301,8 +508,38 @@ export class SandboxHost {
           .catch(() => {});
       },
     };
-    const mounts = this.opts.mounts?.(target);
-    const box = await config.create({ plugins: [plugin], mounts });
+    const mounts: VolumeMounts = {
+      ...this.opts.mounts?.(target),
+      ...(this.opts.mode === "native"
+        ? {
+            "/dsh-runtime": new MemoryVolume({
+              "daemon.mjs": await readFile(
+                new URL(
+                  import.meta.resolve("@deepseek-ai/dsh-exec-host/daemon.js"),
+                ),
+              ),
+            }),
+          }
+        : {}),
+    };
+    const workspace = new Workspace(stats);
+    const journal = await Journal.open(
+      this.directory,
+      target.workspace,
+      target.session,
+      workspace,
+    );
+    const fork = this.forks.get(target.session);
+    if (fork && !(await journal.list()).length) {
+      const source = await Journal.open(
+        this.directory,
+        target.workspace,
+        fork.source,
+      );
+      await source.seed(workspace, fork.version);
+    } else await journal.seed(workspace);
+    const box = await this.pool.acquire(poolKey, config);
+    let opened: SandboxSession | undefined;
     try {
       const roots = [
         ...Object.keys(mounts ?? {}),
@@ -316,11 +553,15 @@ export class SandboxHost {
             : [];
       const session = await box.spawn({
         permissions: { denyWrite },
-        mounts: { "/workspace": new Workspace(stats) },
+        mounts: { ...mounts, "/workspace": workspace },
       });
+      opened = session;
+      this.pool.observe(session.sandboxId, plugin);
+      watch(session.instanceId);
       stats.mounts = session.inspect().mounts;
       stats.volumes = volumeInfo(session, box, raw, mounts);
       stats.backend = box.backend.name;
+      this.forks.delete(target.session);
       return {
         session,
         box,
@@ -329,10 +570,21 @@ export class SandboxHost {
         policy,
         scope: target.session,
         workspace: target.workspace,
+        untrack: () => {
+          try {
+            untrack?.();
+          } catch {
+            console.warn("Failed to remove Cube lease");
+          }
+        },
         queue: Promise.resolve(),
+        journal,
+        touched: Date.now(),
+        busy: 0,
       };
     } catch (e) {
-      await box.close();
+      if (opened) await opened.close();
+      else await this.pool.release(poolKey);
       throw e;
     }
   }
@@ -341,21 +593,54 @@ export class SandboxHost {
     if (!current) return;
     const w = await current;
     if (id && id !== w.stats.id) throw Error("实例已变化，请刷新");
-    await w.box.close();
-    if (this.active.get(scope) === current) this.active.delete(scope);
+    if (this.draining.has(scope)) return this.draining.get(scope);
+    const task = (async () => {
+      await w.stop?.();
+      await serial(w, () => w.journal.save(w.session));
+      await w.session.close();
+      w.untrack();
+      if (this.active.get(scope) === current) this.active.delete(scope);
+    })();
+    this.draining.set(scope, task);
+    try {
+      await task;
+    } finally {
+      this.draining.delete(scope);
+    }
   }
   async disposeSession(id: string) {
-    const key = "session:" + id;
+    const key = "session:" + id,
+      root = this.root(id);
+    this.aliases.delete(key);
+    if (key === root) this.retired.add(root);
+    const last =
+      this.retired.has(root) && ![...this.aliases.values()].includes(root);
     try {
-      await this.release(key);
+      if (last) await this.release(root);
     } finally {
-      this.scopes.delete(key);
-      this.ephemeral.delete(key);
+      for (const scope of new Set([
+        ...(key !== root ? [key] : []),
+        ...(last ? [root] : []),
+      ])) {
+        this.retired.delete(scope);
+        this.scopes.delete(scope);
+        this.policies.delete(scope);
+        this.selections.delete(scope);
+        this.forks.delete(scope);
+        this.ephemeral.delete(scope);
+      }
     }
   }
   async close() {
     this.closed = true;
-    await Promise.all([...this.active.keys()].map((s) => this.release(s)));
+    clearInterval(this.timer);
+    await this.reservations;
+    await Promise.allSettled(this.draining.values());
+    try {
+      await Promise.all([...this.active.keys()].map((s) => this.release(s)));
+    } finally {
+      await this.pool.close();
+    }
   }
   request(req: Request): Promise<Snapshot> {
     const result = this.changes.then(() => this.dispatch(req));
@@ -401,6 +686,7 @@ export class SandboxHost {
         }
       }
       if (scope.startsWith("session:")) {
+        this.selections.delete(scope);
         if (text === undefined) this.ephemeral.delete(scope);
         else this.ephemeral.set(scope, text);
       } else {

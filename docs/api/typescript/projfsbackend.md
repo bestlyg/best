@@ -11,12 +11,13 @@ pageClass: api-reference api-detail
 
 <!-- api:ProjFSBackend -->
 
-类 · `import { ProjFSBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L198)
+类 · `import { ProjFSBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L201)
 
 ## 成员与类型
 
 | [`ProjFSBackend`](#projfsbackend) · 成员与类型 | 作用与约束 |
 | --- | --- |
+| <a class="api-member" id="projfsbackend-supportsprocess" data-path="supportsProcess" href="#projfsbackend-supportsprocess"><code>supportsProcess</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性 · 来自 [SandboxBackend](./sandboxbackend)</small> | 支持双向字节流，单次调用期间保持挂载。 |
 | <a class="api-member" id="projfsbackend-supportscommands" data-path="supportsCommands" href="#projfsbackend-supportscommands"><code>supportsCommands</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性 · 来自 [SandboxBackend](./sandboxbackend)</small> | 是否可以把脚本中的命令转交宿主回调。为假时注册命令会导致会话创建失败。 |
 | <a class="api-member" id="projfsbackend-supportsnetwork" data-path="supportsNetwork" href="#projfsbackend-supportsnetwork"><code>supportsNetwork</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性 · 来自 [SandboxBackend](./sandboxbackend)</small> | 是否能强制执行网络策略。默认关闭，声明支持后实现方负责落实域名等限制。 |
 | <a class="api-member" id="projfsbackend-sharedsyncinput" data-path="sharedSyncInput" href="#projfsbackend-sharedsyncinput"><code>sharedSyncInput</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性 · 来自 [SandboxBackend](./sandboxbackend)</small> | 所有同步卷是否共享工作区的输入条目和字节额度。无论是否共享，sync_input_bytes 总上限始终生效。 |

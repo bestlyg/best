@@ -13,7 +13,7 @@ pageClass: api-reference api-detail
 
 类 · `import { ManifestVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/views.mts#L142)
 
-**方法索引**　[`constructor`](#manifestvolume-constructor) · [`executionView`](#manifestvolume-executionview) · [`metadataSizes`](#manifestvolume-metadatasizes) · [`listDir`](#manifestvolume-listdir) · [`read`](#manifestvolume-read) · [`stat`](#manifestvolume-stat) · [`readRange`](#manifestvolume-readrange) · [`commit`](#manifestvolume-commit) · [`unlink`](#manifestvolume-unlink) · [`rename`](#manifestvolume-rename) · [`mkdir`](#manifestvolume-mkdir) · [`rmdir`](#manifestvolume-rmdir) · [`iterDir`](#manifestvolume-iterdir)
+**方法索引**　[`constructor`](#manifestvolume-constructor) · [`executionView`](#manifestvolume-executionview) · [`metadataSizes`](#manifestvolume-metadatasizes) · [`searchCandidates`](#manifestvolume-searchcandidates) · [`listDir`](#manifestvolume-listdir) · [`read`](#manifestvolume-read) · [`stat`](#manifestvolume-stat) · [`readRange`](#manifestvolume-readrange) · [`commit`](#manifestvolume-commit) · [`unlink`](#manifestvolume-unlink) · [`rename`](#manifestvolume-rename) · [`mkdir`](#manifestvolume-mkdir) · [`rmdir`](#manifestvolume-rmdir) · [`iterDir`](#manifestvolume-iterdir)
 
 ## 成员与类型
 
@@ -41,6 +41,16 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="manifestvolume-metadatasizes" data-path="metadataSizes" href="#manifestvolume-metadatasizes"><code>metadataSizes()</code></a><br><code class="api-type">Promise&lt;readonly (number &#124; undefined)&#91;&#93; &#124; undefined&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 按输入顺序批量返回文件大小，单项可未知。整体省略时 SDK 以受限并发逐个查询。 |
 | <a class="api-member" id="manifestvolume-metadatasizes-paths" data-path="metadataSizes.paths" href="#manifestvolume-metadatasizes-paths"><code>paths</code></a><br><code class="api-type">readonly string&#91;&#93;</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 同一来源当前页的已授权相对文件路径，顺序与返回值一致。 |
+
+## `searchCandidates`
+
+| [`ManifestVolume`](#manifestvolume) · `searchCandidates` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="manifestvolume-searchcandidates" data-path="searchCandidates" href="#manifestvolume-searchcandidates"><code>searchCandidates()</code></a><br><code class="api-type">AsyncIterable&lt;string&gt; &#124; undefined</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 可选搜索下推，返回相对于查询目录的候选文件路径。返回空值时使用受限遍历。 |
+| <a class="api-member" id="manifestvolume-searchcandidates-path" data-path="searchCandidates.path" href="#manifestvolume-searchcandidates-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+| <a class="api-member" id="manifestvolume-searchcandidates-glob" data-path="searchCandidates.glob" href="#manifestvolume-searchcandidates-glob"><code>glob</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 文件名筛选提示。不要漏掉可能匹配的路径。 |
+| <a class="api-member" id="manifestvolume-searchcandidates-pattern" data-path="searchCandidates.pattern" href="#manifestvolume-searchcandidates-pattern"><code>pattern</code></a><br><code class="api-type">string &#124; undefined</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 可选内容表达式，仅供可信索引预筛选。 |
+| <a class="api-member" id="manifestvolume-searchcandidates-limit" data-path="searchCandidates.limit" href="#manifestvolume-searchcandidates-limit"><code>limit</code></a><br><code class="api-type">number</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 候选路径数量上限。 |
 
 ## `listDir`
 

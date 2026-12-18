@@ -78,6 +78,7 @@ class E2BSandboxBackend(SandboxBackend):
     """Lease one cloud VM per session. Idle reuse is opt-in and keyed by the identity namespace."""
 
     name = "e2b"
+    supports_process = True
     supports_commands = True
     supports_incremental = True
 

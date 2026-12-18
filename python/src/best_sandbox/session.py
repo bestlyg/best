@@ -53,6 +53,64 @@ def _check_cleanup(task):
         warnings.warn("Expired sandbox session cleanup failed", RuntimeWarning)
 
 
+class SandboxProcess:
+    """Bounded binary stdin/stdout for a process running under the session policy."""
+
+    def __init__(self, session, args):
+        self._pending = bytearray()
+        self._reader = asyncio.StreamReader()
+        self._size = 0
+        self._eof = self._seen = False
+        self._task = asyncio.create_task(session._enqueue(*args, self._exchange))
+        self._task.add_done_callback(lambda _: self._reader.feed_eof())
+
+    def _exchange(self, frame):
+        self._seen = True
+        if frame.get("data"):
+            chunk = base64.b64decode(frame["data"], validate=True)
+            if len(chunk) > 65536 or self._size >= 262144:
+                raise ValueError("Invalid process frame")
+            self._size += len(chunk)
+            self._reader.feed_data(chunk)
+        size = 0 if frame.get("blocked") else 65536
+        data = bytes(self._pending[:size])
+        del self._pending[:size]
+        return {
+            "data": base64.b64encode(data).decode(),
+            "eof": self._eof and not data,
+            "paused": self._size >= 262144,
+        }
+
+    async def write(self, data: bytes) -> None:
+        if not isinstance(data, bytes) or len(data) > 262144:
+            raise ValueError("Expected at most 256 KiB")
+        while not self._task.done() and not self._eof:
+            if len(self._pending) + len(data) <= 262144:
+                self._pending.extend(data)
+                return
+            await asyncio.sleep(0.01)
+        raise BrokenPipeError("Process closed")
+
+    def end(self) -> None:
+        self._eof = True
+
+    async def read(self, length: int = 65536) -> bytes:
+        if type(length) is not int or not 0 < length <= 262144:
+            raise ValueError("Invalid block size")
+        data = await self._reader.read(length)
+        self._size -= len(data)
+        return data
+
+    async def wait(self) -> SandboxResult:
+        result = await self._task
+        if not self._seen and not result.exit_code:
+            raise RuntimeError("Backend did not open a process channel")
+        return result
+
+    def kill(self) -> None:
+        self._task.cancel()
+
+
 class SandboxSession:
     """A private workspace and a serial queue of executions. Host file and service calls can run independently."""
 
@@ -73,6 +131,12 @@ class SandboxSession:
         self._created = self._last = time.monotonic()
         self._busy = 0
         self.vfs = VirtualFileSystem(mounts, permissions=scope.permissions)
+        self.vfs._fallback = min(
+            scope.limits.io_inflight_bytes or _DEFAULT_LIMITS["io_inflight_bytes"],
+            scope.limits.volume_fallback_bytes
+            if scope.limits.volume_fallback_bytes is not None
+            else _DEFAULT_LIMITS["volume_fallback_bytes"],
+        )
         if WORKSPACE not in mounts:
             self.vfs.mount(
                 WORKSPACE, MemoryVolume(capabilities=VolumeCapabilities.read_write())
@@ -415,6 +479,7 @@ class SandboxSession:
         stdin,
         deadline,
         budget,
+        exchange=None,
     ):
         """Keep private workspaces staged. Serve eligible service volumes on demand."""
         if self._pending is not None:
@@ -456,6 +521,8 @@ class SandboxSession:
         async def dispatch(frame):
             if not active:
                 raise RuntimeError("Execution callback expired")
+            if exchange and frame.get("op") == "pipe":
+                return exchange(frame)
             if transfer and frame.get("op") == "phase":
                 seconds = {
                     "execute": timeout + 10,
@@ -486,6 +553,7 @@ class SandboxSession:
 
         request = {
             "protocol": 9,
+            **({"duplex": True} if exchange else {}),
             **({"workspaceCache": self._token} if transfer else {}),
             "collectOnFailure": self.owner._commit != "success",
             **({"entry": entry} if entry is not None else {}),
@@ -643,6 +711,38 @@ class SandboxSession:
             kind, "", path, timeout, max_output_bytes, call_id, env, argv, cwd, stdin
         )
 
+    async def start_process(
+        self,
+        argv: Sequence[str],
+        *,
+        cwd: str | None = None,
+        timeout: float = 30,
+        max_output_bytes: int = 1048576,
+    ) -> SandboxProcess:
+        """Start a binary channel in one isolated execution view."""
+        self._ensure()
+        if not self.owner.backend.supports_process or "bash" not in self.runtimes:
+            raise RuntimeError(
+                "Backend or runtime does not support interactive processes"
+            )
+        if isinstance(argv, (bytes, str)) or not argv or not argv[0]:
+            raise ValueError("Expected an executable")
+        return SandboxProcess(
+            self,
+            (
+                "bash",
+                'exec -- "$@"',
+                None,
+                timeout,
+                max_output_bytes,
+                None,
+                None,
+                tuple(argv),
+                cwd,
+                "",
+            ),
+        )
+
     async def _enqueue(
         self,
         kind,
@@ -655,6 +755,7 @@ class SandboxSession:
         argv,
         cwd,
         stdin,
+        exchange=None,
     ):
         self._ensure()
         if kind not in self.runtimes:
@@ -710,6 +811,7 @@ class SandboxSession:
                             stdin,
                             deadline,
                             volume_budget,
+                            exchange,
                         )
                     finally:
                         volume_budget.close()

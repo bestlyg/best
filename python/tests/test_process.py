@@ -1,0 +1,76 @@
+import asyncio
+import sys
+
+import best_sandbox as b
+import pytest
+
+pytestmark = pytest.mark.asyncio
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="requires Unix guest")
+async def test_interactive_binary_channel():
+    box = b.Sandbox.create(backend=b.local_backend(volume_mode="sync"))
+    try:
+        async with box.spawn() as s:
+            async with asyncio.timeout(20):
+                p = await s.start_process(
+                    ["bash", "-c", "cat; printf done > result"], cwd="/workspace"
+                )
+                data = b"\xff" * 175000
+                await p.write(data)
+                await p.write(data)
+                p.end()
+                out = bytearray()
+                while chunk := await p.read():
+                    out.extend(chunk)
+                assert (await p.wait()).exit_code == 0
+                assert out == data * 2
+                assert await s.vfs.read_file("/workspace/result") == "done"
+    finally:
+        await box.close()
+
+
+async def test_search_hints_budget_and_permissions():
+    class Index(b.MemoryVolume):
+        async def search_candidates(self, *args):
+            yield "ok"
+            yield "hidden"
+
+    box = b.Sandbox.create(
+        mounts={"/assets": Index({"ok": b"abc", "hidden": b"secret"})}
+    )
+    try:
+        async with box.spawn(
+            permissions=b.SandboxPermissions(deny_read=("/assets/hidden",))
+        ) as s:
+            assert await s.vfs.find("/assets") == ["/assets/ok"]
+            assert (await s.vfs.stat("/assets/ok")).size == 3
+            assert await s.vfs.read_range("/assets/ok", 1, 2) == b"bc"
+            with pytest.raises(ValueError, match="budget"):
+                await s.vfs.find("/assets", limit=1)
+    finally:
+        await box.close()
+
+
+async def test_range_native_and_fallback_budget(tmp_path):
+    (tmp_path / "file").write_bytes(b"abcdefgh")
+
+    class Whole(b.MemoryVolume):
+        async def read(self, path, *, max_bytes):
+            assert max_bytes == 3
+            return await super().read(path, max_bytes=max_bytes)
+
+    box = b.Sandbox.create(
+        mounts={
+            "/src": b.DirectoryVolume(tmp_path),
+            "/remote": Whole({"file": "abcdef"}),
+        },
+        limits=b.ResourceLimits(volume_fallback_bytes=3),
+    )
+    try:
+        async with box.spawn() as s:
+            assert await s.vfs.read_range("/src/file", 6, 5) == b"gh"
+            with pytest.raises(ValueError, match="limit"):
+                await s.vfs.read_range("/remote/file", 0, 1)
+    finally:
+        await box.close()

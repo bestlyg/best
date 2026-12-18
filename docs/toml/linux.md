@@ -15,7 +15,7 @@ pageClass: api-reference toml-detail
 
 | 字段与类型 | 用途与约束 |
 | --- | --- |
-| <a class="api-member" id="backend-linux-volume-mode" data-path="backend.linux.volume_mode" href="#backend-linux-volume-mode"><code>backend.linux.volume_mode</code></a><br><code class="api-type">字符串</code><br><small>可选 · 默认 `"fuse"`</small> | 取值 `"sync"`、`"fuse"`。通过 FUSE 按需访问服务卷，要求可访问 `/dev/fuse` 且安装 libfuse 2 和卸载工具。TypeScript SDK 的实时挂载还需要 `koffi`。选 `sync` 时在执行前准备文件视图。 |
+| <a class="api-member" id="backend-linux-volume-mode" data-path="backend.linux.volume_mode" href="#backend-linux-volume-mode"><code>backend.linux.volume_mode</code></a><br><code class="api-type">字符串</code><br><small>可选 · 默认 `"fuse"`</small> | 取值 `"sync"`、`"fuse"`。通过 FUSE 按需访问服务卷，要求可访问 `/dev/fuse` 且安装 libfuse 2 或 libfuse 3 和卸载工具。TypeScript SDK 的实时挂载还需要 `koffi`。选 `sync` 时在执行前准备文件视图。 |
 
 <!-- /fields -->
 

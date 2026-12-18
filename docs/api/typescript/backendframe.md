@@ -27,6 +27,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="backendframe-argv" data-path="argv" href="#backendframe-argv"><code>argv</code></a><br><code class="api-type">readonly string&#91;&#93;</code><br><small>字段 · 可选</small> | 逐项传给脚本的参数。最多 256 项，每项不超过 8192 字节，合计最多 64 KiB。 |
 | <a class="api-member" id="backendframe-cwd" data-path="cwd" href="#backendframe-cwd"><code>cwd</code></a><br><code class="api-type">string</code><br><small>字段 · 可选</small> | 已授权的挂载内工作目录，使用逻辑绝对路径。默认在挂载根目录执行。 |
 | <a class="api-member" id="backendframe-stdin" data-path="stdin" href="#backendframe-stdin"><code>stdin</code></a><br><code class="api-type">string</code><br><small>字段 · 可选</small> | 单独写入标准输入的 UTF-8 文本，最多 8 MiB。 |
+| <a class="api-member" id="backendframe-duplex" data-path="duplex" href="#backendframe-duplex"><code>duplex</code></a><br><code class="api-type">boolean</code><br><small>字段 · 可选</small> | 使用双向 pipe 回调交换原始标准输入与输出。 |
 | <a class="api-member" id="backendframe-commandfiles" data-path="commandFiles" href="#backendframe-commandfiles"><code>commandFiles</code></a><br><code class="api-type">Record&lt;string, &#91;string, string&#93;&gt;</code><br><small>字段 · 可选</small> | 按命令名记录输入、输出文件选项名。未启用的一侧为空字符串。 |
 | <a class="api-member" id="backendframe-env" data-path="env" href="#backendframe-env"><code>env</code></a><br><code class="api-type">Readonly&lt;Record&lt;string, string&gt;&gt;</code><br><small>字段 · 可选</small> | 合并后的显式环境映射。省略时不额外注入变量。 |
 | <a class="api-member" id="backendframe-code" data-path="code" href="#backendframe-code"><code>code</code></a><br><code class="api-type">string</code><br><small>字段 · 必填</small> | 内联脚本的源码。按文件执行时传空字符串。 |
@@ -55,6 +56,7 @@ export type BackendFrame = {
   argv?: readonly string[];
   cwd?: string;
   stdin?: string;
+  duplex?: boolean;
   commandFiles?: Record<string, [string, string]>;
   /** Explicit guest overrides. Missing means no additional variables. */
   env?: Readonly<Record<string, string>>;

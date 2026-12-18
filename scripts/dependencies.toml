@@ -13,7 +13,7 @@ reviewed = 2026-12-18
 "py:opentelemetry-api" = { scopes = ["extra:telemetry"], tier = "P2", repo = "open-telemetry/opentelemetry-python", reason = "CNCF OpenTelemetry API" }
 "npm:@opentelemetry/api" = { scopes = ["peer", "dev"], tier = "P2", repo = "open-telemetry/opentelemetry-js", reason = "CNCF OpenTelemetry API" }
 "py:e2b" = { scopes = ["extra:cloud"], tier = "P2", repo = "e2b-dev/e2b", reason = "Official E2B cloud client" }
-"npm:e2b" = { scopes = ["peer", "dev", "example"], tier = "P2", repo = "e2b-dev/e2b", reason = "Official E2B cloud client" }
+"npm:e2b" = { scopes = ["peer", "dev", "example", "console"], tier = "P2", repo = "e2b-dev/e2b", reason = "Official E2B cloud client" }
 "py:daytona" = { scopes = ["example"], tier = "P2", repo = "daytona/clients", reason = "Official Daytona adapter example only" }
 "npm:@daytona/sdk" = { scopes = ["example"], tier = "P2", repo = "daytona/clients", reason = "Official Daytona adapter example only" }
 
@@ -31,12 +31,18 @@ reviewed = 2026-12-18
 [tools]
 build = ["py:hatchling"]
 console = [
+  "npm:@deepseek-ai/dsh-tool-exec-host",
+  "npm:@deepseek-ai/dsh-tool-fs-search", "npm:@deepseek-ai/dsh-util-ripgrep",
+  "npm:@deepseek-ai/dsh-session-store",
+  "npm:@deepseek-ai/dsh-terminal",
+  "npm:@deepseek-ai/dsh-exec-host",
   "npm:ajv", "npm:smol-toml", "npm:react", "npm:@deepseek-ai/cordis",
   "npm:@deepseek-ai/dsh-shell", "npm:@deepseek-ai/dsh-fs", "npm:@deepseek-ai/dsh-fs-patch",
   "npm:@deepseek-ai/dsh-sandbox", "npm:@deepseek-ai/dsh-typert-protocol",
   "npm:@deepseek-ai/dsh-subprocess", "npm:@deepseek-ai/dsh-error",
 ]
 dev = [
+  "npm:@deepseek-ai/dsh-jobs-local",
   "npm:@deepseek-ai/dsh-sandbox-policy", "npm:@deepseek-ai/dsh-working-directory",
   "npm:esbuild", "npm:@deepseek-ai/dsh-api-gateway", "npm:@deepseek-ai/dsh-typert-registry",
   "npm:@deepseek-ai/dsh-system-prompt", "npm:@deepseek-ai/dsh-tools", "npm:@deepseek-ai/dsh-tool-bash", "npm:@deepseek-ai/dsh-tool-fs",

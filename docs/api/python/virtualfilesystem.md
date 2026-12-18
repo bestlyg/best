@@ -11,9 +11,9 @@ pageClass: api-reference api-detail
 
 <!-- api:VirtualFileSystem -->
 
-类 · `from best_sandbox import VirtualFileSystem` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/vfs.py#L91)
+类 · `from best_sandbox import VirtualFileSystem` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/vfs.py#L92)
 
-**方法索引**　[`__init__`](#virtualfilesystem-init) · [`mount`](#virtualfilesystem-mount) · [`listdir`](#virtualfilesystem-listdir) · [`download`](#virtualfilesystem-download) · [`read_file`](#virtualfilesystem-read-file) · [`upload`](#virtualfilesystem-upload) · [`write_file`](#virtualfilesystem-write-file) · [`mkdir`](#virtualfilesystem-mkdir) · [`remove`](#virtualfilesystem-remove) · [`rename`](#virtualfilesystem-rename) · [`snapshot`](#virtualfilesystem-snapshot) · [`restore`](#virtualfilesystem-restore)
+**方法索引**　[`__init__`](#virtualfilesystem-init) · [`mount`](#virtualfilesystem-mount) · [`listdir`](#virtualfilesystem-listdir) · [`read_range`](#virtualfilesystem-read-range) · [`stat`](#virtualfilesystem-stat) · [`find`](#virtualfilesystem-find) · [`download`](#virtualfilesystem-download) · [`read_file`](#virtualfilesystem-read-file) · [`upload`](#virtualfilesystem-upload) · [`write_file`](#virtualfilesystem-write-file) · [`mkdir`](#virtualfilesystem-mkdir) · [`remove`](#virtualfilesystem-remove) · [`rename`](#virtualfilesystem-rename) · [`snapshot`](#virtualfilesystem-snapshot) · [`restore`](#virtualfilesystem-restore)
 
 ## `__init__`
 
@@ -37,6 +37,33 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="virtualfilesystem-listdir" data-path="listdir" href="#virtualfilesystem-listdir"><code>listdir()</code></a><br><code class="api-type">list&#91;<a href="./volumeentry">VolumeEntry</a>&#93;</code><br><small>async · 方法返回</small> | 列举可见的直接子项，返回名称、类型和可用的元数据。拒绝读取的路径不会列出。 |
 | <a class="api-member" id="virtualfilesystem-listdir-path" data-path="listdir.path" href="#virtualfilesystem-listdir-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 逻辑目录路径。传 / 列出顶层挂载，传 /workspace 列出工作区内容。 |
+| <a class="api-member" id="virtualfilesystem-listdir-limit" data-path="listdir.limit" href="#virtualfilesystem-listdir-limit"><code>limit</code></a><br><code class="api-type">int</code><br><small>参数 · 可选 · 默认 `2 ** 53 - 1`</small> | 遍历条目硬上限。超限时报错，不返回截断列表。 |
+
+## `read_range`
+
+| [`VirtualFileSystem`](#virtualfilesystem) · `read_range` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="virtualfilesystem-read-range" data-path="read_range" href="#virtualfilesystem-read-range"><code>read_range()</code></a><br><code class="api-type">bytes</code><br><small>async · 方法返回</small> | 按偏移读取授权文件。无分块能力的卷可能需要整读。 |
+| <a class="api-member" id="virtualfilesystem-read-range-path" data-path="read_range.path" href="#virtualfilesystem-read-range-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 含挂载名的逻辑绝对路径，例如 /workspace/report.txt。不能包含空段、点段或反斜线。 |
+| <a class="api-member" id="virtualfilesystem-read-range-offset" data-path="read_range.offset" href="#virtualfilesystem-read-range-offset"><code>offset</code></a><br><code class="api-type">int</code><br><small>参数 · 必填</small> | 起始字节偏移。 |
+| <a class="api-member" id="virtualfilesystem-read-range-length" data-path="read_range.length" href="#virtualfilesystem-read-range-length"><code>length</code></a><br><code class="api-type">int</code><br><small>参数 · 必填</small> | 最多返回的字节数。 |
+
+## `stat`
+
+| [`VirtualFileSystem`](#virtualfilesystem) · `stat` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="virtualfilesystem-stat" data-path="stat" href="#virtualfilesystem-stat"><code>stat()</code></a><br><code class="api-type"><a href="./volumefilestat">VolumeFileStat</a></code><br><small>async · 方法返回</small> | 读取授权路径的元数据。优先使用卷提供的 stat，缺失字段保持未知。 |
+| <a class="api-member" id="virtualfilesystem-stat-path" data-path="stat.path" href="#virtualfilesystem-stat-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 含挂载名的逻辑绝对路径，例如 /workspace/report.txt。不能包含空段、点段或反斜线。 |
+
+## `find`
+
+| [`VirtualFileSystem`](#virtualfilesystem) · `find` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="virtualfilesystem-find" data-path="find" href="#virtualfilesystem-find"><code>find()</code></a><br><code class="api-type">list&#91;str&#93;</code><br><small>async · 方法返回</small> | 返回可见候选文件的绝对路径。索引只做预筛选，调用方须复核匹配。 |
+| <a class="api-member" id="virtualfilesystem-find-path" data-path="find.path" href="#virtualfilesystem-find-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 含挂载名的逻辑绝对路径，例如 /workspace/report.txt。不能包含空段、点段或反斜线。 |
+| <a class="api-member" id="virtualfilesystem-find-glob" data-path="find.glob" href="#virtualfilesystem-find-glob"><code>glob</code></a><br><code class="api-type">str</code><br><small>参数 · 可选 · 默认 `'**/*'`</small> | 提供给卷索引的路径模式。 |
+| <a class="api-member" id="virtualfilesystem-find-pattern" data-path="find.pattern" href="#virtualfilesystem-find-pattern"><code>pattern</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 可选 · 默认 `None`</small> | 提供给卷索引的内容模式。 |
+| <a class="api-member" id="virtualfilesystem-find-limit" data-path="find.limit" href="#virtualfilesystem-find-limit"><code>limit</code></a><br><code class="api-type">int</code><br><small>参数 · 可选 · 默认 `4096`</small> | 访问条目上限，默认 4096。 |
 
 ## `download`
 
@@ -126,8 +153,25 @@ class VirtualFileSystem:
         ...
 
     @_tracked
-    async def listdir(self, path: str) -> list[VolumeEntry]:
+    async def listdir(self, path: str, limit: int = 2**53 - 1) -> list[VolumeEntry]:
         """List authorized direct children without exposing hidden paths."""
+        ...
+
+    @_tracked
+    async def read_range(self, path: str, offset: int, length: int) -> bytes: ...
+
+    @_tracked
+    async def stat(self, path: str) -> VolumeFileStat: ...
+
+    @_tracked
+    async def find(
+        self,
+        path: str,
+        glob: str = "**/*",
+        pattern: str | None = None,
+        limit: int = 4096,
+    ) -> list[str]:
+        """Return visible candidates. The caller verifies the pattern and actual content."""
         ...
 
     @_tracked

@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:MicroVMBackend -->
 
-类 · `import { MicroVMBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L291)
+类 · `import { MicroVMBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L295)
 
 ## 成员与类型
 
@@ -21,6 +21,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="microvmbackend-sharedsyncinput" data-path="sharedSyncInput" href="#microvmbackend-sharedsyncinput"><code>sharedSyncInput</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性 · 来自 [SandboxBackend](./sandboxbackend)</small> | 所有同步卷是否共享工作区的输入条目和字节额度。无论是否共享，sync_input_bytes 总上限始终生效。 |
 | <a class="api-member" id="microvmbackend-readonlyfuse" data-path="readOnlyFuse" href="#microvmbackend-readonlyfuse"><code>readOnlyFuse</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性 · 来自 [SandboxBackend](./sandboxbackend)</small> | 仅限制 FUSE 挂载。为真时拒绝可写的实时卷，其他模式仍由各自的规则决定。 |
 | <a class="api-member" id="microvmbackend-name" data-path="name" href="#microvmbackend-name"><code>name</code></a><br><code class="api-type">string</code><br><small>只读 · 属性</small> | 区分后端的名称，记录到每个生命周期事件的 backend 字段。 |
+| <a class="api-member" id="microvmbackend-supportsprocess" data-path="supportsProcess" href="#microvmbackend-supportsprocess"><code>supportsProcess</code></a><br><code class="api-type">true</code><br><small>只读 · 属性</small> | 支持双向字节流，单次调用期间保持挂载。 |
 | <a class="api-member" id="microvmbackend-supportscommands" data-path="supportsCommands" href="#microvmbackend-supportscommands"><code>supportsCommands</code></a><br><code class="api-type">true</code><br><small>只读 · 属性</small> | 是否可以把脚本中的命令转交宿主回调。为假时注册命令会导致会话创建失败。 |
 | <a class="api-member" id="microvmbackend-supportsincremental" data-path="supportsIncremental" href="#microvmbackend-supportsincremental"><code>supportsIncremental</code></a><br><code class="api-type">true</code><br><small>只读 · 属性</small> | 是否可按块交换工作区差异。声明不支持时，SDK 在创建阶段拒绝 incremental。 |
 | <a class="api-member" id="microvmbackend-volumemode" data-path="volumeMode" href="#microvmbackend-volumemode"><code>volumeMode</code></a><br><code class="api-type">"sync" &#124; "fuse"</code><br><small>只读 · 属性</small> | sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，私有工作区仍会暂存。 |
@@ -57,6 +58,7 @@ pageClass: api-reference api-detail
 /** Connect to an already provisioned Linux guest over SSH. The caller owns the VM lifecycle. */
 export declare class MicroVMBackend extends SandboxBackend {
   readonly name: string;
+  readonly supportsProcess = true;
   readonly supportsCommands = true;
   readonly supportsIncremental = true;
   readonly volumeMode: "sync" | "fuse";

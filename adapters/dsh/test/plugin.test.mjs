@@ -17,7 +17,7 @@ import { checked, serialize, initial } from "@best-sandbox/ui/model";
 import * as plugin from "../dist/index.js";
 import * as clientPlugin from "../dist/client.js";
 const signal = new AbortController().signal;
-async function fixture(t, setup = async () => ({})) {
+async function fixture(t, setup = async () => ({}), background = false) {
   const directory = await mkdtemp(join(tmpdir(), "bs-dsh-"));
   const ctx = new Context();
   t.after(async () => {
@@ -31,11 +31,15 @@ async function fixture(t, setup = async () => ({})) {
   ctx.provide("sessionProjections", {
     register: ({ key }) => ({
       stateOf: (session) =>
-        key === "sandboxMode"
-          ? (session.mode ?? null)
-          : key === "workingDirectory"
-            ? directory
-            : undefined,
+        key === "workingDirectoryHost"
+          ? session.selected
+          : key === "toolExecHost"
+            ? { cwds: {}, worktreeUsed: false }
+            : key === "sandboxMode"
+              ? (session.mode ?? null)
+              : key === "workingDirectory"
+                ? directory
+                : undefined,
     }),
   });
   ctx.provide("shellEnv", { collect: () => ({}) });
@@ -63,7 +67,7 @@ async function fixture(t, setup = async () => ({})) {
   });
   await ctx.plugin(plugin, { directory, ...(await setup(directory)) });
   await ctx.plugin(WorkingDirectory, { defaultDirectory: directory });
-  await ctx.plugin(Bash, { enableRunInBackground: false });
+  await ctx.plugin(Bash, { enableRunInBackground: background });
   const agent = (id, mode) => ({
     id,
     ctx,
@@ -511,3 +515,165 @@ test("an active script is visible before completion, polling is passive and canc
     assert.equal(ended.executions, 1);
   });
 });
+test("glob and grep through actual DSH use VFS only", async (t) => {
+  const { ctx, directory, agent, run } = await fixture(t);
+  await writeFile(join(directory, "host.txt"), "needle");
+  await run("s", async () =>
+    ctx.fs.writeText(await ctx.fs.resolve("sandbox.txt"), "needle"),
+  );
+  ctx.provide("subprocess", {
+    spawn() {
+      throw Error("unexpected host search");
+    },
+  });
+  await ctx.plugin(await import("@deepseek-ai/dsh-tool-fs-search"), {
+    sampleOverCapGlobResults: false,
+  });
+  for (const [name, pattern] of [
+    ["glob", "*.txt"],
+    ["grep", "needle"],
+  ]) {
+    const result = JSON.stringify(
+      await ctx.tools.execute({
+        agent: agent("s"),
+        signal,
+        calls: [
+          {
+            id: name,
+            name,
+            type: "tool_call",
+            arguments: JSON.stringify({ pattern }),
+          },
+        ],
+      }),
+    );
+    assert.match(result, /sandbox\.txt/);
+    assert.doesNotMatch(result, /host\.txt/);
+  }
+});
+test(
+  "DSH switch policy binds real tools to a guest daemon without local fallback",
+  {
+    skip: process.platform !== "darwin" && process.env.BEST_TEST_NATIVE !== "1",
+    timeout: 25000,
+  },
+  async (t) => {
+    const { ctx, agent } = await fixture(t, undefined, true);
+    const { default: ExecHosts } = await import("@deepseek-ai/dsh-exec-host");
+    const { NativeHosts } = await import("../dist/exec-host.js");
+    new ExecHosts(ctx, {
+      maxFrameBytes: 1048576,
+      maxMessageBytes: 16777216,
+      maxPending: 8,
+      cancelGraceMs: 5000,
+      killGraceMs: 1000,
+      connectTimeoutMs: 8000,
+    });
+    await ctx.plugin(await import("@deepseek-ai/dsh-tool-exec-host"), {
+      style: "switch",
+      allowHostSwitch: false,
+    });
+    await ctx.plugin(FsTools, { readImage: false });
+    const options = {
+      directory: await mkdtemp(join(tmpdir(), "bs-switch-")),
+      mode: "native",
+    };
+    const host = new plugin.SandboxHost(options);
+    const route = new NativeHosts(ctx, host, options);
+    t.after(async () => {
+      try {
+        await host.close();
+      } finally {
+        route.close();
+        await rm(options.directory, { recursive: true, force: true });
+      }
+    });
+    const a = agent("rs", "workspace-write");
+    a.session.append = (type, data) => {
+      if (type === "workspace-root/change") a.session.selected = data.host;
+    };
+    host.attach(ctx.sandboxPolicy.resolve({ session: a.session }));
+    await route.place(a, signal);
+    assert.ok(a.session.selected.id.startsWith("best-"));
+    assert.throws(() => route.check("rs", "other"));
+    ctx.on(
+      "tools/execute",
+      (exec, next) => {
+        route.check(exec.agent.session.id, exec.host?.id);
+        return next();
+      },
+      { global: true },
+    );
+    for (const [name, args] of [
+      ["write", { file_path: "out", content: "host-test-425" }],
+      ["read", { file_path: "out" }],
+    ]) {
+      const result = JSON.stringify(
+        await ctx.tools.execute({
+          agent: a,
+          signal,
+          calls: [
+            {
+              id: name,
+              name,
+              type: "tool_call",
+              arguments: JSON.stringify(args),
+            },
+          ],
+        }),
+      );
+      assert.doesNotMatch(result, /"isError":true/);
+      if (name === "read") assert.match(result, /host-test-425/);
+    }
+    await host.checkpoint("rs");
+    assert.equal(
+      await host.withSession("rs", (w) =>
+        w.session.vfs.readFile("/workspace/out"),
+      ),
+      "host-test-425",
+    );
+    // Explicit test-only inner policy. The outer Seatbelt/bwrap sandbox remains in force.
+    const jobAgent = agent("bg", "danger-full-access");
+    jobAgent.session.append = (type, data) => {
+      if (type === "workspace-root/change")
+        jobAgent.session.selected = data.host;
+    };
+    ctx.provide("agents", {
+      get: (id) => (id === "bg" ? jobAgent : undefined),
+    });
+    await ctx.plugin((await import("@deepseek-ai/dsh-jobs-local")).default);
+    ctx.jobs.attachController("test");
+    host.attach(ctx.sandboxPolicy.resolve({ session: jobAgent.session }));
+    await route.place(jobAgent, signal);
+    const job = await ctx.tools.execute({
+      agent: jobAgent,
+      signal,
+      calls: [
+        {
+          id: "bg",
+          name: "bash",
+          type: "tool_call",
+          arguments: JSON.stringify({
+            command: "printf done > background",
+            run_in_background: true,
+          }),
+        },
+      ],
+    });
+    assert.doesNotMatch(JSON.stringify(job), /"isError":true/);
+    for (
+      let i = 0;
+      i < 100 && ctx.jobs.list("bg")[0]?.status === "running";
+      i++
+    )
+      await new Promise((r) => setTimeout(r, 50));
+    assert.equal(ctx.jobs.list("bg")[0]?.status, "completed");
+    await host.checkpoint("bg");
+    assert.equal(
+      await host.withSession("bg", (w) =>
+        w.session.vfs.readFile("/workspace/background"),
+      ),
+      "done",
+    );
+  },
+);

@@ -3,7 +3,20 @@ import type { SandboxExecutionPolicy } from "@deepseek-ai/dsh-sandbox";
 import { TypertRemoteService, Remote } from "@deepseek-ai/dsh-typert-protocol";
 import { SandboxHost, type HostOptions } from "./host.js";
 import { SandboxFiles, SandboxShell } from "./providers.js";
+import {
+  NativeHosts,
+  inherited,
+  saveTurn,
+  type Session,
+  type Agent,
+  type NativeServices,
+} from "./exec-host.js";
+import { workspaceAction } from "./artifacts.js";
+import { terminalBackend } from "./terminal.js";
+import type { TerminalSessionService } from "@deepseek-ai/dsh-terminal";
+import { search } from "./search.js";
 import { remote, payload } from "./wire.js";
+export { CubeAdmin } from "./cube.js";
 export { SandboxHost, SandboxFiles, SandboxShell, type HostOptions };
 export const inject = ["typert", "sandboxPolicy"];
 
@@ -19,7 +32,12 @@ class ConsoleService extends TypertRemoteService {
     if (this.ctx.invocation?.peer.principal.kind !== "owner")
       throw Error("仅宿主所有者可管理沙盒");
     try {
-      return JSON.stringify({ value: await this.host.request(payload(body)) });
+      const request = payload(body);
+      return JSON.stringify({
+        value: request.op.startsWith("workspace/")
+          ? await workspaceAction(this.host, request)
+          : await this.host.request(request),
+      });
     } catch (e) {
       return JSON.stringify({
         error: e instanceof Error ? e.message : "沙盒操作失败",
@@ -28,12 +46,33 @@ class ConsoleService extends TypertRemoteService {
   }
 }
 
-type Session = { id: string };
+type AgentEvents = {
+  on(
+    name: "agent/created" | "agent/turn-stopping",
+    fn: (input: { agent: Agent; signal?: AbortSignal }) => Promise<void>,
+    opts: { global: true },
+  ): void;
+  on(
+    name: "agent/pre-step",
+    fn: (
+      input: { agent: Agent; signal?: AbortSignal },
+      next: () => Promise<unknown>,
+    ) => Promise<unknown>,
+    opts: { global: true },
+  ): void;
+};
 type Events = {
   on(
     name: "tools/execute",
     fn: (
-      exec: { agent?: { session: Session }; host?: unknown },
+      exec: {
+        agent?: { session: Session };
+        host?: { id: string };
+        definition?: { host?: string };
+        name?: string;
+        arguments?: unknown;
+        signal?: AbortSignal;
+      },
       next: () => Promise<unknown>,
     ) => Promise<unknown>,
     opts: { global: true },
@@ -49,13 +88,136 @@ type Events = {
   };
 };
 export function apply(ctx: Context, options: HostOptions = {}) {
+  if (options.mode === "native" && !ctx.get("execHostPolicy" as never)) {
+    ctx.inject(["execHosts", "toolExecHosts"] as never, (scope: Context) =>
+      install(scope, options),
+    );
+    return;
+  }
+  install(ctx, options);
+}
+function install(ctx: Context, options: HostOptions) {
   const hooks = ctx as Context & Events;
-  if (ctx.get("shell") || ctx.get("fs"))
+  const native = options.mode === "native";
+  if (!native && (ctx.get("shell") || ctx.get("fs")))
     throw Error("请先从 DSH 组合中移除原 shell 和 fs 提供方");
   const host = new SandboxHost(options);
-  ctx.effect(() => () => host.close(), "best-sandbox: close");
-  new SandboxShell(ctx, host, hooks.sandboxPolicy.defaultMode);
-  new SandboxFiles(ctx, host, hooks.sandboxPolicy.defaultMode);
+  const service = (name: string) => ctx.get(name as never);
+  const services = {
+    get execHosts() {
+      return service("execHosts");
+    },
+    get execHostPolicy() {
+      return service("execHostPolicy");
+    },
+    get toolExecHosts() {
+      return service("toolExecHosts");
+    },
+    get jobs() {
+      return service("jobs");
+    },
+    sandboxPolicy: hooks.sandboxPolicy,
+  } as unknown as NativeServices;
+  const routing = native ? new NativeHosts(services, host, options) : undefined;
+  ctx.effect(
+    () => async () => {
+      try {
+        await host.close();
+      } finally {
+        routing?.close();
+      }
+    },
+    "best-sandbox: close",
+  );
+  if (options.terminal)
+    ctx.inject(["terminals"] as never, (sub: Context) => {
+      const registry = sub.get(
+        "terminals" as never,
+      ) as unknown as TerminalSessionService;
+      sub.effect(() => registry.registerBackend(terminalBackend(host)));
+    });
+  if (!native) {
+    new SandboxShell(ctx, host, hooks.sandboxPolicy.defaultMode);
+    new SandboxFiles(ctx, host, hooks.sandboxPolicy.defaultMode);
+  }
+  const events = ctx as unknown as AgentEvents;
+  events.on(
+    "agent/created",
+    async ({ agent }) => {
+      const { session } = agent,
+        record = await inherited(session);
+      const parent = session.header?.parentSession;
+      const share = !!parent && session.header?.origin === "subagent";
+      const source = share
+        ? parent
+        : session.header?.isSeeded
+          ? record?.id
+          : undefined;
+      host.attach(
+        hooks.sandboxPolicy.resolve({ session }),
+        source,
+        share,
+        record?.version,
+      );
+      if (!share && record?.preset && !host.selected(session.id))
+        host.select(session.id, record.preset);
+    },
+    { global: true },
+  );
+  const turns = new Set<string>();
+  const pending = new Map<string, Session>();
+  async function finish(session: Session) {
+    const id = session.id;
+    if (host.root(id) !== "session:" + id) return;
+    if (
+      host
+        .members(id)
+        .some(
+          (other) =>
+            turns.has(other) ||
+            services.jobs
+              ?.list(other)
+              .some((j) => j.status === "running" || j.status === "stopping"),
+        )
+    ) {
+      pending.set(id, session);
+      return;
+    }
+    pending.delete(id);
+    await saveTurn(host, session, services);
+  }
+  ctx.effect(() => {
+    const timer = setInterval(() => {
+      for (const session of pending.values())
+        void finish(session).catch(() =>
+          console.warn("Failed to save DSH checkpoint"),
+        );
+    }, 1000).unref();
+    return () => clearInterval(timer);
+  });
+  events.on(
+    "agent/pre-step",
+    async ({ agent, signal }, next) => {
+      const p = hooks.sandboxPolicy.resolve({ session: agent.session });
+      host.attach(p);
+      const live = await host.live(agent.session.id);
+      if (live && live.policy.mode !== p.mode)
+        throw Error("权限发生变化，请先释放实例");
+      turns.add(agent.session.id);
+      pending.delete(agent.session.id);
+      await routing?.place(agent, signal);
+      return next();
+    },
+    { global: true },
+  );
+  events.on(
+    "agent/turn-stopping",
+    async ({ agent }) => {
+      turns.delete(agent.session.id);
+      await finish(agent.session);
+    },
+    { global: true },
+  );
   new ConsoleService(ctx, host);
   const registry = ctx.typert as typeof ctx.typert & {
     register(input: object): unknown;
@@ -70,11 +232,39 @@ export function apply(ctx: Context, options: HostOptions = {}) {
   hooks.on(
     "tools/execute",
     (exec, next) => {
+      if (routing && exec.agent) {
+        if (
+          exec.definition?.host === "bound" ||
+          exec.host ||
+          [
+            "bash",
+            "read",
+            "write",
+            "edit",
+            "apply_patch",
+            "glob",
+            "grep",
+            "read_image",
+          ].includes(exec.name ?? "")
+        )
+          routing.check(exec.agent.session.id, exec.host?.id);
+        return next();
+      }
       if (!exec.agent || exec.host !== undefined)
         return host.withoutPolicy(next);
       return host.run(
         hooks.sandboxPolicy.resolve({ session: exec.agent.session }),
-        next,
+        exec.name === "grep" || exec.name === "glob"
+          ? async () => ({
+              isError: false,
+              value: await search(
+                await host.world(),
+                exec.name!,
+                exec.arguments,
+                exec.signal,
+              ),
+            })
+          : next,
       );
     },
     { global: true },
@@ -82,6 +272,9 @@ export function apply(ctx: Context, options: HostOptions = {}) {
   hooks.on(
     "agent/disposed",
     ({ agent }) => {
+      turns.delete(agent.session.id);
+      pending.delete(agent.session.id);
+      routing?.detach(agent.session.id);
       void host
         .disposeSession(agent.session.id)
         .catch(() => console.warn("BestSandbox session cleanup failed"));

@@ -87,7 +87,7 @@ console.log(missing, manual)
 
 | 后端 | 本机检查 | 留给运行环境确认 |
 | --- | --- | --- |
-| Linux | 系统、Bash、Bubblewrap。FUSE 模式另查设备权限、卸载工具与 Node 的 koffi | 用户命名空间、libfuse 2、实际挂载权限 |
+| Linux | 系统、Bash、Bubblewrap。FUSE 模式另查设备权限、卸载工具与 Node 的 koffi | 用户命名空间、libfuse 2 或 libfuse 3、实际挂载权限 |
 | macOS | 系统、Bash、Seatbelt 命令。根据卷模式查 WebDAV 工具或 macFUSE 库及 Node 的 koffi | 回环挂载、系统扩展批准 |
 | WSL2 | Windows 和 `wsl.exe` | 发行版内的解释器、Bubblewrap 和挂载条件。Node FUSE 需要 Linux 版 koffi |
 | ProjFS | Windows、Node 的 koffi，投影模式另查 `ProjectedFSLib.dll` | AppContainer、解释器权限，投影还需启用 Client-ProjFS 并使用本地 NTFS |

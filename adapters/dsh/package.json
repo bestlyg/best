@@ -3,7 +3,8 @@
   "license": "MIT",
   "type": "module",
   "files": [
-    "dist"
+    "dist",
+    "cordis.patch.yml"
   ],
   "engines": {
     "node": ">=22.19.0"
@@ -16,9 +17,14 @@
     },
     "./client": {
       "types": "./dist/client.d.ts",
-      "default": "./dist/client.js"
+      "import": "./dist/web.js",
+      "default": "./dist/web.js"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./client-module": {
+      "types": "./dist/client.d.ts",
+      "default": "./dist/client.js"
+    }
   },
   "main": "./dist/index.js",
   "dsh": {
@@ -27,12 +33,17 @@
       "inject": [
         "@deepseek-ai/dsh-api-remotes",
         "@deepseek-ai/dsh-client-ui-layout",
-        "@deepseek-ai/dsh-client-ui-sidebar"
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-session-panel"
       ]
+    },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json && esbuild src/client.tsx --bundle --format=esm --platform=browser --external:react --external:react/* --outfile=dist/client.js"
+    "build": "tsc -p tsconfig.json && node build-client.mjs"
   },
   "peerDependencies": {
     "@best-sandbox/ui": "workspace:*",
@@ -45,7 +56,14 @@
     "@deepseek-ai/dsh-shell": "0.3.0-rc.4",
     "@deepseek-ai/dsh-subprocess": "0.3.0-rc.4",
     "@deepseek-ai/dsh-typert-protocol": "0.3.0-rc.4",
-    "react": ">=18"
+    "react": ">=18",
+    "@deepseek-ai/dsh-exec-host": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-tool-exec-host": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-terminal": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-session-store": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-tool-fs-search": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-util-ripgrep": "0.3.0-rc.4",
+    "e2b": "2.67.1"
   },
   "devDependencies": {
     "@best-sandbox/ui": "workspace:*",
@@ -61,6 +79,13 @@
     "@types/node": "^22.19.0",
     "@types/react": "^19.3.4",
     "esbuild": "^0.25.0",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "@deepseek-ai/dsh-jobs-local": "0.3.0-rc.4",
+    "e2b": "2.67.1"
+  },
+  "peerDependenciesMeta": {
+    "e2b": {
+      "optional": true
+    }
   }
 }

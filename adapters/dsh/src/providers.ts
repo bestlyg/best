@@ -24,12 +24,12 @@ import { posix } from "node:path";
 import { logical, serial, SandboxHost, type World } from "./host.js";
 import { VOLUME_MAX_BYTES, VolumeFileNotFoundError } from "best-sandbox";
 
-function policyMatches(w: World, p?: Policy) {
+function policyMatches(host: SandboxHost, w: World, p?: Policy) {
   if (
     p &&
     (p.mode !== w.policy.mode ||
       p.workspaceRoot !== w.policy.workspaceRoot ||
-      (p.sessionId && p.sessionId !== w.policy.sessionId))
+      (p.sessionId && host.root(p.sessionId) !== w.scope))
   )
     throw Error("DSH 权限或工作区已变化");
 }
@@ -69,7 +69,7 @@ export class SandboxShell extends ShellExecutor {
   async execute(spec: ShellExecSpec): Promise<ShellExecution> {
     spec.signal?.throwIfAborted();
     const w = await this.host.world();
-    policyMatches(w, spec.sandboxPolicy);
+    policyMatches(this.host, w, spec.sandboxPolicy);
     const stop = new AbortController(),
       signal = spec.signal
         ? AbortSignal.any([spec.signal, stop.signal])
@@ -254,20 +254,52 @@ export class SandboxFiles extends FileSystem {
   }
   async stat(t: FsTarget, signal?: AbortSignal): Promise<FsInfo | undefined> {
     return this.run(t, signal, async (w, p) => {
-      const entry = (await w.session.vfs.listDir(posix.dirname(p))).find(
-        (e) => e.name === posix.basename(p),
-      );
-      if (!entry) return;
-      if (entry.type === "directory")
-        return { type: "directory", version: version(t.targetKey) };
-      if (!p.startsWith("/workspace/") && entry.version)
-        return {
-          type: "file",
-          size: entry.size,
-          version: version(entry.version),
-        };
-      const bytes = await w.session.vfs.download(p);
-      return { type: "file", size: bytes.length, version: version(bytes) };
+      try {
+        const meta = await w.session.vfs.stat(p);
+        if (meta.isDir)
+          return { type: "directory", version: version(t.targetKey) };
+        if (meta.size !== undefined && meta.version)
+          return {
+            type: "file",
+            size: meta.size,
+            version: p.startsWith("/workspace/")
+              ? FsVersion(meta.version)
+              : version(meta.version),
+          };
+        if (meta.size !== undefined) {
+          if (meta.size > VOLUME_MAX_BYTES)
+            throw Error("Metadata digest exceeds limit");
+          const digest = createHash("sha256");
+          for (let offset = 0; offset < meta.size;) {
+            signal?.throwIfAborted();
+            const block = await w.session.vfs.readRange(
+              p,
+              offset,
+              Math.min(meta.size - offset, 262144),
+            );
+            if (!block.length)
+              throw new FsError("文件已变化", "FS_STALE_VERSION");
+            digest.update(block);
+            offset += block.length;
+          }
+          return {
+            type: "file",
+            size: meta.size,
+            version: FsVersion(digest.digest("hex")),
+          };
+        }
+        const bytes = await w.session.vfs.download(
+          p,
+          Math.min(
+            w.session.scope.limits.volumeFallbackBytes ?? 8388608,
+            w.session.scope.limits.ioInflightBytes ?? 33554432,
+          ),
+        );
+        return { type: "file", size: bytes.length, version: version(bytes) };
+      } catch (e) {
+        if (e instanceof VolumeFileNotFoundError) return;
+        throw e;
+      }
     });
   }
   async lstat(path: string, opts?: { cwd?: string }, signal?: AbortSignal) {
@@ -285,19 +317,33 @@ export class SandboxFiles extends FileSystem {
   ) {
     if (![r.offset, r.length].every((v) => Number.isSafeInteger(v) && v >= 0))
       throw new FsError("无效读取范围", "FS_IO_ERROR");
-    return (await this.readBytes(t, signal, VOLUME_MAX_BYTES)).slice(
-      r.offset,
-      r.offset + r.length,
+    return this.run(t, signal, (w, p) =>
+      w.session.vfs.readRange(p, r.offset, r.length),
     );
   }
   async readText(t: FsTarget, signal?: AbortSignal) {
     return decode(await this.readBytes(t, signal, VOLUME_MAX_BYTES));
   }
   async streamText(t: FsTarget, signal?: AbortSignal) {
-    const text = await this.readText(t, signal);
+    const provider = this;
+    const info = await this.stat(t, signal);
+    if (!info || info.type !== "file")
+      throw new FsError("文件不存在", "FS_NOT_FOUND");
     return (async function* () {
-      signal?.throwIfAborted();
-      yield text;
+      const decoder = new TextDecoder("utf-8", { fatal: true });
+      let offset = 0;
+      while (offset < info.size!) {
+        signal?.throwIfAborted();
+        const bytes = await provider.readByteRange(
+          t,
+          { offset, length: Math.min(262144, info.size! - offset) },
+          signal,
+        );
+        if (!bytes.length) throw new FsError("文件已变化", "FS_STALE_VERSION");
+        offset += bytes.length;
+        yield decoder.decode(bytes, { stream: true });
+      }
+      yield decoder.decode();
     })();
   }
   async listDir(t: FsTarget, signal?: AbortSignal) {
@@ -316,7 +362,7 @@ export class SandboxFiles extends FileSystem {
     expected: FsWriteIntent | Expected | undefined,
     policy?: Policy,
   ) {
-    policyMatches(w, policy);
+    policyMatches(this.host, w, policy);
     if (w.policy.mode === "read-only" || !p.startsWith("/workspace/"))
       throw new FsError("仅允许修改已授权的工作区", "FS_SANDBOX_DENIED");
     let old: Uint8Array | undefined;

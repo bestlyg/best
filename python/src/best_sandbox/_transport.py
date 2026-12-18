@@ -92,6 +92,7 @@ class SandboxBackend(ABC):
     volume_mode = "sync"
     platform: str | None = None
     supports_network = False
+    supports_process = False
     supports_commands = False
     shared_sync_input = False
     supports_incremental = False

@@ -13,7 +13,7 @@ pageClass: api-reference api-detail
 
 类 · `import { SubVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/views.mts#L164)
 
-**方法索引**　[`constructor`](#subvolume-constructor) · [`executionView`](#subvolume-executionview) · [`metadataSizes`](#subvolume-metadatasizes) · [`listDir`](#subvolume-listdir) · [`read`](#subvolume-read) · [`stat`](#subvolume-stat) · [`readRange`](#subvolume-readrange) · [`commit`](#subvolume-commit) · [`unlink`](#subvolume-unlink) · [`rename`](#subvolume-rename) · [`mkdir`](#subvolume-mkdir) · [`rmdir`](#subvolume-rmdir) · [`iterDir`](#subvolume-iterdir)
+**方法索引**　[`constructor`](#subvolume-constructor) · [`executionView`](#subvolume-executionview) · [`metadataSizes`](#subvolume-metadatasizes) · [`searchCandidates`](#subvolume-searchcandidates) · [`listDir`](#subvolume-listdir) · [`read`](#subvolume-read) · [`stat`](#subvolume-stat) · [`readRange`](#subvolume-readrange) · [`commit`](#subvolume-commit) · [`unlink`](#subvolume-unlink) · [`rename`](#subvolume-rename) · [`mkdir`](#subvolume-mkdir) · [`rmdir`](#subvolume-rmdir) · [`iterDir`](#subvolume-iterdir)
 
 ## 成员与类型
 
@@ -42,6 +42,16 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="subvolume-metadatasizes" data-path="metadataSizes" href="#subvolume-metadatasizes"><code>metadataSizes()</code></a><br><code class="api-type">Promise&lt;readonly (number &#124; undefined)&#91;&#93; &#124; undefined&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 按输入顺序批量返回文件大小，单项可未知。整体省略时 SDK 以受限并发逐个查询。 |
 | <a class="api-member" id="subvolume-metadatasizes-paths" data-path="metadataSizes.paths" href="#subvolume-metadatasizes-paths"><code>paths</code></a><br><code class="api-type">readonly string&#91;&#93;</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 同一来源当前页的已授权相对文件路径，顺序与返回值一致。 |
+
+## `searchCandidates`
+
+| [`SubVolume`](#subvolume) · `searchCandidates` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="subvolume-searchcandidates" data-path="searchCandidates" href="#subvolume-searchcandidates"><code>searchCandidates()</code></a><br><code class="api-type">AsyncIterable&lt;string&gt; &#124; undefined</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 可选搜索下推，返回相对于查询目录的候选文件路径。返回空值时使用受限遍历。 |
+| <a class="api-member" id="subvolume-searchcandidates-path" data-path="searchCandidates.path" href="#subvolume-searchcandidates-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+| <a class="api-member" id="subvolume-searchcandidates-glob" data-path="searchCandidates.glob" href="#subvolume-searchcandidates-glob"><code>glob</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 文件名筛选提示。不要漏掉可能匹配的路径。 |
+| <a class="api-member" id="subvolume-searchcandidates-pattern" data-path="searchCandidates.pattern" href="#subvolume-searchcandidates-pattern"><code>pattern</code></a><br><code class="api-type">string &#124; undefined</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 可选内容表达式，仅供可信索引预筛选。 |
+| <a class="api-member" id="subvolume-searchcandidates-limit" data-path="searchCandidates.limit" href="#subvolume-searchcandidates-limit"><code>limit</code></a><br><code class="api-type">number</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 候选路径数量上限。 |
 
 ## `listDir`
 

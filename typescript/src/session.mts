@@ -5,6 +5,7 @@ import { type SandboxLifecycle } from "./lifecycle.mjs";
 import { runtimeNames, type RuntimeKind } from "./runtimes.mjs";
 import { type SandboxEvent, type ExecutionEndEvent } from "./plugins.mjs";
 import { executionLimits, limitDefaults } from "./limits.mjs";
+import { processPipe, type SandboxProcess } from "./process.mjs";
 import { Budget } from "./budget.mjs";
 import { DirectoryCache } from "./metadata.mjs";
 import { StagedFiles, executionResult } from "./staging.mjs";
@@ -103,6 +104,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
     this.volumes = this.vfs.bind(
       () => this.ensure(),
       () => this.begin(),
+      scope.limits,
     );
     this.planMounts(this.volumes);
     if (
@@ -458,6 +460,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
     reset: (seconds: number) => void,
     budget: Budget,
     entry?: string,
+    exchange?: BackendDispatch,
   ) {
     if (this.pending) throw Error("Commit or discard pending changes first");
     const mounts = this.planMounts(this.volumes);
@@ -505,6 +508,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
     signal.throwIfAborted();
     const request: BackendFrame = {
       protocol: 9,
+      ...(exchange ? { duplex: true } : {}),
       ...args,
       ...(this.token ? { workspaceCache: this.token } : {}),
       collectOnFailure: this.workspaceCommit !== "success",
@@ -533,6 +537,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
     let active = true;
     const dispatch: BackendDispatch = async (f) => {
       if (!active) throw Error("Execution callback expired");
+      if (exchange && f.op === "pipe") return exchange(f);
       if (transfer && f.op === "phase") {
         if (f.stage !== "execute" && f.stage !== "collect")
           throw Error("Invalid phase");
@@ -642,11 +647,36 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
     return this.enqueue(kind, "", opts, path);
   }
 
+  /** Keep the execution view mounted until the process exits. No host shell is used. */
+  startProcess(
+    argv: readonly string[],
+    opts: Omit<SandboxRunOptions, "argv" | "stdin"> = {},
+  ): SandboxProcess {
+    this.ensure();
+    if (!this.backend.supportsProcess || !this.runtimes.includes("bash"))
+      throw Error("Backend or runtime does not support interactive processes");
+    if (!Array.isArray(argv) || !argv[0]) throw Error("Expected an executable");
+    return processPipe((exchange, signal) =>
+      this.enqueue(
+        "bash",
+        'exec -- "$@"',
+        {
+          ...opts,
+          argv,
+          stdin: "",
+          signal: opts.signal ? AbortSignal.any([signal, opts.signal]) : signal,
+        },
+        undefined,
+        async (frame) => exchange(frame),
+      ),
+    );
+  }
   private async enqueue(
     kind: RuntimeKind,
     code: string,
     opts: SandboxRunOptions,
     entry?: string,
+    exchange?: BackendDispatch,
   ): Promise<SandboxResult> {
     this.ensure();
     if (!this.runtimes.includes(kind))
@@ -730,6 +760,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
           reset,
           volumeBudget,
           entry,
+          exchange,
         );
         status = r.timedOut ? "timed_out" : r.exitCode ? "failed" : "succeeded";
         return { ...r, callId };

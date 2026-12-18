@@ -17,6 +17,7 @@ pageClass: api-reference api-detail
 
 | [`SyncBackend`](#syncbackend) · 成员与类型 | 作用与约束 |
 | --- | --- |
+| <a class="api-member" id="syncbackend-supportsprocess" data-path="supportsProcess" href="#syncbackend-supportsprocess"><code>supportsProcess</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性 · 来自 [SandboxBackend](./sandboxbackend)</small> | 支持双向字节流，单次调用期间保持挂载。 |
 | <a class="api-member" id="syncbackend-supportscommands" data-path="supportsCommands" href="#syncbackend-supportscommands"><code>supportsCommands</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性 · 来自 [SandboxBackend](./sandboxbackend)</small> | 是否可以把脚本中的命令转交宿主回调。为假时注册命令会导致会话创建失败。 |
 | <a class="api-member" id="syncbackend-supportsnetwork" data-path="supportsNetwork" href="#syncbackend-supportsnetwork"><code>supportsNetwork</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性 · 来自 [SandboxBackend](./sandboxbackend)</small> | 是否能强制执行网络策略。默认关闭，声明支持后实现方负责落实域名等限制。 |
 | <a class="api-member" id="syncbackend-supportsincremental" data-path="supportsIncremental" href="#syncbackend-supportsincremental"><code>supportsIncremental</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性 · 来自 [SandboxBackend](./sandboxbackend)</small> | 是否可按块交换工作区差异。声明不支持时，SDK 在创建阶段拒绝 incremental。 |

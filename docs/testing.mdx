@@ -357,3 +357,10 @@ uv run --locked --with 'websockets>=15' python -m pytest -q integration/test_rel
 执行 `uv run --locked pytest -q integration/test_cloud.py`，两个 SDK 均覆盖数据面先后返回 502、503、204，拒绝认证、缺少流量令牌、取消和等待超时。失败路径检查没有启动业务命令且已删除本次实例。
 
 执行 `uv run --locked pytest -q python/tests/test_linux_isolation.py python/tests/test_incremental.py`，验证强制隔离和增量传输的独立时限。在非特权 Linux 宿主及由 root 启动执行模块的临时 Cube 实例上，验证脚本身份、只读资源、私有临时目录、资源配额、命令回调和通信限制。将脚本时限设为 1 秒并传输 64 MiB 新增文件，即使传输超过 1 秒，统计文件大小的脚本仍应获得完整的执行时限。
+
+## DSH 会话和交互进程
+
+- 在仓库根执行 `pnpm run test:console`。原生测试在 macOS 自动运行，在已安装 Bubblewrap 和 Node 的 Linux 测试环境可用 `BEST_TEST_NATIVE=1 pnpm run test:console`。真实 DSH ExecHost、文件工具和 Jobs 通过测试用会话驱动，不需要模型账号。后台 Bash 测试只对专用测试会话显式放开内层策略，外层隔离保持启用。
+- 预装 `python:3.12-slim` 后设置 `BEST_TEST_DOCKER=1`，终端用例会在容器里检查实际 PTY、输入和文件回写。两端二进制回归分别执行 `uv run --locked pytest -q python/tests/test_process.py` 和构建后的 `node --test typescript/test/process.test.mjs`。
+- [Web 接入](./agents/dsh-native)使用独立测试 profile。检查会话菜单、上传、预览、逐块下载，保存并释放后重新进入，核对原文件。在另一会话验证该文件不可见。再用真实目标权限测试原生 Bash 和搜索。
+- Cube 管理单测替换了控制面请求。上线前在专用测试项目核对模板、实例创建、正常释放和宿主异常退出后的只读对账。Linux 的 FUSE 2 和 FUSE 3 需分别在可访问设备的环境运行 `BEST_TEST_FUSE=1` 实测。只有握手或同步卷通过时，不能据此推断实时挂载可用。

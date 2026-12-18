@@ -19,6 +19,7 @@ pageClass: api-reference api-detail
 
 | [`ManagedBackend`](#managedbackend) · 成员与类型 | 作用与约束 |
 | --- | --- |
+| <a class="api-member" id="managedbackend-supportsprocess" data-path="supportsProcess" href="#managedbackend-supportsprocess"><code>supportsProcess</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性 · 来自 [SandboxBackend](./sandboxbackend)</small> | 支持双向字节流，单次调用期间保持挂载。 |
 | <a class="api-member" id="managedbackend-supportsnetwork" data-path="supportsNetwork" href="#managedbackend-supportsnetwork"><code>supportsNetwork</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性 · 来自 [SandboxBackend](./sandboxbackend)</small> | 是否能强制执行网络策略。默认关闭，声明支持后实现方负责落实域名等限制。 |
 | <a class="api-member" id="managedbackend-sharedsyncinput" data-path="sharedSyncInput" href="#managedbackend-sharedsyncinput"><code>sharedSyncInput</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性 · 来自 [SandboxBackend](./sandboxbackend)</small> | 所有同步卷是否共享工作区的输入条目和字节额度。无论是否共享，sync_input_bytes 总上限始终生效。 |
 | <a class="api-member" id="managedbackend-readonlyfuse" data-path="readOnlyFuse" href="#managedbackend-readonlyfuse"><code>readOnlyFuse</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性 · 来自 [SandboxBackend](./sandboxbackend)</small> | 仅限制 FUSE 挂载。为真时拒绝可写的实时卷，其他模式仍由各自的规则决定。 |

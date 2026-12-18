@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:MicroVMBackend -->
 
-类 · `from best_sandbox import MicroVMBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L279)
+类 · `from best_sandbox import MicroVMBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L283)
 
 ## 成员与类型
 
@@ -21,6 +21,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="microvmbackend-shared-sync-input" data-path="shared_sync_input" href="#microvmbackend-shared-sync-input"><code>shared_sync_input</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `False` · 调用约定 · 来自 [SandboxBackend](./sandboxbackend)</small> | 所有同步卷是否共享工作区的输入条目和字节额度。无论是否共享，sync_input_bytes 总上限始终生效。 |
 | <a class="api-member" id="microvmbackend-read-only-fuse" data-path="read_only_fuse" href="#microvmbackend-read-only-fuse"><code>read_only_fuse</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `False` · 调用约定 · 来自 [SandboxBackend](./sandboxbackend)</small> | 仅限制 FUSE 挂载。为真时拒绝可写的实时卷，其他模式仍由各自的规则决定。 |
 | <a class="api-member" id="microvmbackend-name" data-path="name" href="#microvmbackend-name"><code>name</code></a><br><code class="api-type">str</code><br><small>属性 · 默认 `'microvm'` · 调用约定</small> | 区分后端的名称，记录到每个生命周期事件的 backend 字段。 |
+| <a class="api-member" id="microvmbackend-supports-process" data-path="supports_process" href="#microvmbackend-supports-process"><code>supports_process</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `True` · 调用约定</small> | 支持双向字节流，单次调用期间保持挂载。 |
 | <a class="api-member" id="microvmbackend-supports-commands" data-path="supports_commands" href="#microvmbackend-supports-commands"><code>supports_commands</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `True` · 调用约定</small> | 是否可以把脚本中的命令转交宿主回调。为假时注册命令会导致会话创建失败。 |
 | <a class="api-member" id="microvmbackend-supports-incremental" data-path="supports_incremental" href="#microvmbackend-supports-incremental"><code>supports_incremental</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `True` · 调用约定</small> | 是否可按块交换工作区差异。声明不支持时，SDK 在创建阶段拒绝 incremental。 |
 | <a class="api-member" id="microvmbackend-host" data-path="host" href="#microvmbackend-host"><code>host</code></a><br><code class="api-type">str</code><br><small>属性 · 调用约定</small> | 预先配置的 SSH 目标，例如 user@host。应用负责虚拟机的创建与回收。 |
@@ -56,6 +57,7 @@ pageClass: api-reference api-detail
 class MicroVMBackend(SandboxBackend):
     """Connect to an already provisioned Linux guest over SSH. The caller owns the VM lifecycle."""
     name = 'microvm'
+    supports_process = True
     supports_commands = True
     supports_incremental = True
 

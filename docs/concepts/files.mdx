@@ -56,3 +56,38 @@ console.log(new TextDecoder().decode(bytes), await s.vfs.listDir("/workspace/out
 ## 路径被拒绝时
 
 检查路径是否包含空段、`.`、`..` 或反斜线，确认父目录存在。然后对照[挂载表](../volumes/vfs#bindings)、[卷能力](../volumes/capabilities)和[会话权限](./permissions)。列出文件不代表应用有权覆盖它。
+
+## 查找候选和按范围读取
+
+例如，让模型在资源卷里找所有可能包含某字段的 CSV 文件。先给索引传入提示，再对候选文件做精确匹配。下面只读取文件头，适合判断格式，不代表整份文件已经匹配。
+
+<Tabs>
+<Tab label="Python">
+
+```python
+for path in await s.vfs.find("/assets", "**/*.csv", "amount", limit=1000):
+    if path.endswith(".csv"):
+        info = await s.vfs.stat(path)
+        header = await s.vfs.read_range(path, 0, 4096)
+        print(path, info.size, b"amount" in header)
+```
+
+</Tab>
+<Tab label="TypeScript">
+
+```ts
+for (const path of await s.vfs.find("/assets", "**/*.csv", "amount", 1000)) {
+  if (!path.endsWith(".csv")) continue
+  const info = await s.vfs.stat(path)
+  const header = await s.vfs.readRange(path, 0, 4096)
+  console.log(path, info.size, new TextDecoder().decode(header).includes("amount"))
+}
+```
+
+</Tab>
+</Tabs>
+
+- 卷可实现 `search_candidates` 或 `searchCandidates`，返回异步迭代器。每项是相对本次查询目录的文件路径。服务端不支持某种模式时应扩大候选范围，避免漏掉结果。没有索引时 VFS 遍历可见目录，返回候选而不解释正则或 glob。调用方负责最终匹配。
+- 两条路径都验证目录边界和可见性。默认最多访问 4,096 项，候选路径的 UTF-8 字节数和每项 64 字节的估算开销合计最多 4 MiB。超限报错，缩小根目录或使用索引后重试。普通列目录也可传第二个参数限制条目数。
+- `stat` 返回可用的类型、大小、版本。服务未提供大小或版本时字段可能为空。内存卷和目录卷可直接读取字节区间。只能整文件读取的卷默认最多回退 8 MiB，会话还受 `volume_fallback_bytes` 和 `io_inflight_bytes` 较小值限制。自定义卷必须遵守读取上限。
+- [DSH Provider](../agents/dsh) 的 `glob` 仅准备文件名，`grep` 最多准备 16 MiB 授权候选内容，在私有临时目录内用配套 ripgrep 复核，结束后删除。输出最多 4 MiB，并服从更低的配置上限。原生 ExecHost 在来宾挂载上搜索。普通 Bash 里的 `find` 仍由文件系统处理，不会触发这套索引接口。

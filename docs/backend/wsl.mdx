@@ -25,11 +25,11 @@ wsl.exe --list --verbose
 wsl.exe --distribution Ubuntu-24.04 --exec uname -r
 ```
 
-使用带有 `microsoft` 和 `WSL2` 标记的 Microsoft WSL2 内核。在发行版内使用低权限账户运行执行模块。需要 Bash、Bubblewrap、所选解释器和可创建用户命名空间的环境。使用实时卷还需要 `/dev/fuse`、libfuse 2 和卸载程序。
+使用带有 `microsoft` 和 `WSL2` 标记的 Microsoft WSL2 内核。在发行版内使用低权限账户运行执行模块。需要 Bash、Bubblewrap、所选解释器和可创建用户命名空间的环境。使用实时卷还需要 `/dev/fuse`、libfuse 2 或 libfuse 3 和卸载程序。
 
 ```sh
 sudo apt-get update
-sudo apt-get install -y bubblewrap libfuse2t64 fuse3 bash python3
+sudo apt-get install -y bubblewrap fuse3 bash python3
 test -c /dev/fuse
 command -v fusermount || command -v fusermount3
 bwrap --version

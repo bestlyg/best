@@ -13,9 +13,9 @@ pageClass: api-reference api-detail
 
 <!-- api:VirtualFileSystem -->
 
-类 · `import { VirtualFileSystem } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/vfs.mts#L85)
+类 · `import { VirtualFileSystem } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/vfs.mts#L86)
 
-**方法索引**　[`constructor`](#virtualfilesystem-constructor) · [`mount`](#virtualfilesystem-mount) · [`listDir`](#virtualfilesystem-listdir) · [`download`](#virtualfilesystem-download) · [`readFile`](#virtualfilesystem-readfile) · [`upload`](#virtualfilesystem-upload) · [`writeFile`](#virtualfilesystem-writefile) · [`mkdir`](#virtualfilesystem-mkdir) · [`remove`](#virtualfilesystem-remove) · [`rename`](#virtualfilesystem-rename) · [`snapshot`](#virtualfilesystem-snapshot) · [`restore`](#virtualfilesystem-restore)
+**方法索引**　[`constructor`](#virtualfilesystem-constructor) · [`mount`](#virtualfilesystem-mount) · [`listDir`](#virtualfilesystem-listdir) · [`readRange`](#virtualfilesystem-readrange) · [`stat`](#virtualfilesystem-stat) · [`find`](#virtualfilesystem-find) · [`download`](#virtualfilesystem-download) · [`readFile`](#virtualfilesystem-readfile) · [`upload`](#virtualfilesystem-upload) · [`writeFile`](#virtualfilesystem-writefile) · [`mkdir`](#virtualfilesystem-mkdir) · [`remove`](#virtualfilesystem-remove) · [`rename`](#virtualfilesystem-rename) · [`snapshot`](#virtualfilesystem-snapshot) · [`restore`](#virtualfilesystem-restore)
 
 ## `constructor`
 
@@ -39,6 +39,34 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="virtualfilesystem-listdir" data-path="listDir" href="#virtualfilesystem-listdir"><code>listDir()</code></a><br><code class="api-type">Promise&lt;<a href="./volumeentry">VolumeEntry</a>&#91;&#93;&gt;</code><br><small>方法返回</small> | 列举可见的直接子项，返回名称、类型和可用的元数据。拒绝读取的路径不会列出。 |
 | <a class="api-member" id="virtualfilesystem-listdir-path" data-path="listDir.path" href="#virtualfilesystem-listdir-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 逻辑目录路径。传 / 列出顶层挂载，传 /workspace 列出工作区内容。 |
+| <a class="api-member" id="virtualfilesystem-listdir-limit" data-path="listDir.limit" href="#virtualfilesystem-listdir-limit"><code>limit</code></a><br><code class="api-type">number</code><br><small>参数 · 可选 · 默认 `Number.MAX_SAFE_INTEGER`</small> | 遍历条目硬上限。超限时报错，不返回截断列表。 |
+
+## `readRange`
+
+| [`VirtualFileSystem`](#virtualfilesystem) · `readRange` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="virtualfilesystem-readrange" data-path="readRange" href="#virtualfilesystem-readrange"><code>readRange()</code></a><br><code class="api-type">Promise&lt;Uint8Array&lt;ArrayBuffer&gt;&gt;</code><br><small>方法返回</small> | 按偏移读取授权文件。无分块能力的卷可能需要整读。 |
+| <a class="api-member" id="virtualfilesystem-readrange-path" data-path="readRange.path" href="#virtualfilesystem-readrange-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 含挂载名的逻辑绝对路径，例如 /workspace/report.txt。不能包含空段、点段或反斜线。 |
+| <a class="api-member" id="virtualfilesystem-readrange-offset" data-path="readRange.offset" href="#virtualfilesystem-readrange-offset"><code>offset</code></a><br><code class="api-type">number</code><br><small>参数 · 必填</small> | 起始字节偏移。 |
+| <a class="api-member" id="virtualfilesystem-readrange-length" data-path="readRange.length" href="#virtualfilesystem-readrange-length"><code>length</code></a><br><code class="api-type">number</code><br><small>参数 · 必填</small> | 最多返回的字节数。 |
+
+## `stat`
+
+| [`VirtualFileSystem`](#virtualfilesystem) · `stat` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="virtualfilesystem-stat" data-path="stat" href="#virtualfilesystem-stat"><code>stat()</code></a><br><code class="api-type">Promise&lt;import("./volumes.mjs").<a href="./volumefilestat">VolumeFileStat</a>&gt;</code><br><small>方法返回</small> | 读取授权路径的元数据。优先使用卷提供的 stat，缺失字段保持未知。 |
+| <a class="api-member" id="virtualfilesystem-stat-path" data-path="stat.path" href="#virtualfilesystem-stat-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 含挂载名的逻辑绝对路径，例如 /workspace/report.txt。不能包含空段、点段或反斜线。 |
+
+## `find`
+
+| [`VirtualFileSystem`](#virtualfilesystem) · `find` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="virtualfilesystem-find" data-path="find" href="#virtualfilesystem-find"><code>find()</code></a><br><code class="api-type">Promise&lt;string&#91;&#93;&gt;</code><br><small>方法返回</small> | 返回可见候选文件的绝对路径。索引只做预筛选，调用方须复核匹配。 |
+| <a class="api-member" id="virtualfilesystem-find-path" data-path="find.path" href="#virtualfilesystem-find-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 含挂载名的逻辑绝对路径，例如 /workspace/report.txt。不能包含空段、点段或反斜线。 |
+| <a class="api-member" id="virtualfilesystem-find-glob" data-path="find.glob" href="#virtualfilesystem-find-glob"><code>glob</code></a><br><code class="api-type">string</code><br><small>参数 · 可选 · 默认 `"**/*"`</small> | 提供给卷索引的路径模式。 |
+| <a class="api-member" id="virtualfilesystem-find-pattern" data-path="find.pattern" href="#virtualfilesystem-find-pattern"><code>pattern</code></a><br><code class="api-type">string</code><br><small>参数 · 可选</small> | 提供给卷索引的内容模式。 |
+| <a class="api-member" id="virtualfilesystem-find-limit" data-path="find.limit" href="#virtualfilesystem-find-limit"><code>limit</code></a><br><code class="api-type">number</code><br><small>参数 · 可选 · 默认 `4096`</small> | 访问条目上限，默认 4096。 |
+| <a class="api-member" id="virtualfilesystem-find-signal" data-path="find.signal" href="#virtualfilesystem-find-signal"><code>signal</code></a><br><code class="api-type">AbortSignal</code><br><small>参数 · 可选</small> | 中止候选遍历。 |
 
 ## `download`
 
@@ -123,7 +151,22 @@ export declare class VirtualFileSystem {
   /** Add a top-level mount to a standalone view. Existing sessions retain their bindings. */
   mount(target: string, source: Volume): void;
   /** List the visible children of a logical directory, excluding denied paths. */
-  listDir(path: string): Promise<VolumeEntry[]>;
+  listDir(path: string, limit?: number): Promise<VolumeEntry[]>;
+  /** Read through the provider's range interface, without bypassing read restrictions. */
+  readRange(
+    path: string,
+    offset: number,
+    length: number,
+  ): Promise<Uint8Array<ArrayBuffer>>;
+  stat(path: string): Promise<import("./volumes.mjs").VolumeFileStat>;
+  /** Candidates only. Always recheck content and glob semantics before returning matches. */
+  find(
+    path: string,
+    glob?: string,
+    pattern?: string,
+    limit?: number,
+    signal?: AbortSignal,
+  ): Promise<string[]>;
   /** Read a logical file as bytes, rejecting content above the supplied byte limit. */
   download(
     path: string,

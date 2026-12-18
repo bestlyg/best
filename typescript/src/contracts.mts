@@ -233,6 +233,7 @@ export type BackendFrame = {
   argv?: readonly string[];
   cwd?: string;
   stdin?: string;
+  duplex?: boolean;
   commandFiles?: Record<string, [string, string]>;
   /** Explicit guest overrides. Missing means no additional variables. */
   env?: Readonly<Record<string, string>>;
@@ -311,6 +312,7 @@ export abstract class SandboxBackend {
   abstract readonly name: string;
   readonly volumeMode: "sync" | "fuse" | "webdav" | "projfs" = "sync";
   readonly platform?: NodeJS.Platform;
+  readonly supportsProcess: boolean = false;
   readonly supportsCommands: boolean = false;
   readonly supportsNetwork: boolean = false;
   readonly sharedSyncInput: boolean = false;

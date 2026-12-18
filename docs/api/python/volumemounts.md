@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:VolumeMounts -->
 
-类型 · `from best_sandbox import VolumeMounts` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/volumes.py#L778)
+类型 · `from best_sandbox import VolumeMounts` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/volumes.py#L806)
 
 ## 成员与类型
 

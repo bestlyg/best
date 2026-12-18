@@ -13,16 +13,16 @@ pageClass: api-reference api-detail
 
 类 · `import { DirectoryVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/directory.mts#L18)
 
-**方法索引**　[`constructor`](#directoryvolume-constructor) · [`executionView`](#directoryvolume-executionview) · [`metadataSizes`](#directoryvolume-metadatasizes) · [`stat`](#directoryvolume-stat) · [`readRange`](#directoryvolume-readrange) · [`listDir`](#directoryvolume-listdir) · [`iterDir`](#directoryvolume-iterdir) · [`read`](#directoryvolume-read) · [`commit`](#directoryvolume-commit) · [`mkdir`](#directoryvolume-mkdir) · [`rmdir`](#directoryvolume-rmdir) · [`unlink`](#directoryvolume-unlink) · [`rename`](#directoryvolume-rename)
+**方法索引**　[`constructor`](#directoryvolume-constructor) · [`executionView`](#directoryvolume-executionview) · [`metadataSizes`](#directoryvolume-metadatasizes) · [`searchCandidates`](#directoryvolume-searchcandidates) · [`stat`](#directoryvolume-stat) · [`listDir`](#directoryvolume-listdir) · [`iterDir`](#directoryvolume-iterdir) · [`read`](#directoryvolume-read) · [`readRange`](#directoryvolume-readrange) · [`commit`](#directoryvolume-commit) · [`mkdir`](#directoryvolume-mkdir) · [`rmdir`](#directoryvolume-rmdir) · [`unlink`](#directoryvolume-unlink) · [`rename`](#directoryvolume-rename)
 
 ## 成员与类型
 
 | [`DirectoryVolume`](#directoryvolume) · 成员与类型 | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="directoryvolume-capabilities" data-path="capabilities" href="#directoryvolume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>属性 · 来自 [Volume](./volume)</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
-| <a class="api-member" id="directoryvolume-rangemode" data-path="rangeMode" href="#directoryvolume-rangemode"><code>rangeMode</code></a><br><code class="api-type">"whole" &#124; "range" &#124; "adaptive"</code><br><small>只读 · 属性 · 来自 [Volume](./volume)</small> | 实时读取策略。whole 走有界整读，range 原生分块，adaptive 为可能整读的分块请求预留回退额度。 |
 | <a class="api-member" id="directoryvolume-root" data-path="root" href="#directoryvolume-root"><code>root</code></a><br><code class="api-type">string</code><br><small>只读 · 属性</small> | 解析后的宿主根目录。调用方需保证执行期间该目录内的条目不会被外部进程替换。 |
 | <a class="api-member" id="directoryvolume-mode" data-path="mode" href="#directoryvolume-mode"><code>mode</code></a><br><code class="api-type">"sync" &#124; "bind"</code><br><small>只读 · 属性</small> | 目录投影模式。sync 准备同步副本，bind 将整个宿主目录交给本地 Linux 或 Docker。 |
+| <a class="api-member" id="directoryvolume-rangemode" data-path="rangeMode" href="#directoryvolume-rangemode"><code>rangeMode</code></a><br><code class="api-type">"whole" &#124; "range" &#124; "adaptive"</code><br><small>只读 · 属性</small> | 实时读取策略。whole 走有界整读，range 原生分块，adaptive 为可能整读的分块请求预留回退额度。 |
 
 ## `constructor`
 
@@ -46,21 +46,22 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="directoryvolume-metadatasizes" data-path="metadataSizes" href="#directoryvolume-metadatasizes"><code>metadataSizes()</code></a><br><code class="api-type">Promise&lt;readonly (number &#124; undefined)&#91;&#93; &#124; undefined&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 按输入顺序批量返回文件大小，单项可未知。整体省略时 SDK 以受限并发逐个查询。 |
 | <a class="api-member" id="directoryvolume-metadatasizes-paths" data-path="metadataSizes.paths" href="#directoryvolume-metadatasizes-paths"><code>paths</code></a><br><code class="api-type">readonly string&#91;&#93;</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 同一来源当前页的已授权相对文件路径，顺序与返回值一致。 |
 
+## `searchCandidates`
+
+| [`DirectoryVolume`](#directoryvolume) · `searchCandidates` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="directoryvolume-searchcandidates" data-path="searchCandidates" href="#directoryvolume-searchcandidates"><code>searchCandidates()</code></a><br><code class="api-type">AsyncIterable&lt;string&gt; &#124; undefined</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 可选搜索下推，返回相对于查询目录的候选文件路径。返回空值时使用受限遍历。 |
+| <a class="api-member" id="directoryvolume-searchcandidates-path" data-path="searchCandidates.path" href="#directoryvolume-searchcandidates-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+| <a class="api-member" id="directoryvolume-searchcandidates-glob" data-path="searchCandidates.glob" href="#directoryvolume-searchcandidates-glob"><code>glob</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 文件名筛选提示。不要漏掉可能匹配的路径。 |
+| <a class="api-member" id="directoryvolume-searchcandidates-pattern" data-path="searchCandidates.pattern" href="#directoryvolume-searchcandidates-pattern"><code>pattern</code></a><br><code class="api-type">string &#124; undefined</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 可选内容表达式，仅供可信索引预筛选。 |
+| <a class="api-member" id="directoryvolume-searchcandidates-limit" data-path="searchCandidates.limit" href="#directoryvolume-searchcandidates-limit"><code>limit</code></a><br><code class="api-type">number</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 候选路径数量上限。 |
+
 ## `stat`
 
 | [`DirectoryVolume`](#directoryvolume) · `stat` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="directoryvolume-stat" data-path="stat" href="#directoryvolume-stat"><code>stat()</code></a><br><code class="api-type">Promise&lt;<a href="./volumefilestat">VolumeFileStat</a>&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 查询文件大小和内容版本。默认实现读取文件并对字节计算 SHA-256。 |
 | <a class="api-member" id="directoryvolume-stat-path" data-path="stat.path" href="#directoryvolume-stat-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
-
-## `readRange`
-
-| [`DirectoryVolume`](#directoryvolume) · `readRange` | 作用与约束 |
-| --- | --- |
-| <a class="api-member" id="directoryvolume-readrange" data-path="readRange" href="#directoryvolume-readrange"><code>readRange()</code></a><br><code class="api-type">Promise&lt;Uint8Array&lt;ArrayBuffer&gt;&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 读取指定字节区间。默认实现先读取完整文件再切片，大文件服务可覆写。 |
-| <a class="api-member" id="directoryvolume-readrange-path" data-path="readRange.path" href="#directoryvolume-readrange-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
-| <a class="api-member" id="directoryvolume-readrange-offset" data-path="readRange.offset" href="#directoryvolume-readrange-offset"><code>offset</code></a><br><code class="api-type">number</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 从 0 开始的字节偏移，按字节定位。 |
-| <a class="api-member" id="directoryvolume-readrange-length" data-path="readRange.length" href="#directoryvolume-readrange-length"><code>length</code></a><br><code class="api-type">number</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 最多返回的字节数，接近文件末尾时结果可能更短。 |
 
 ## `listDir`
 
@@ -83,6 +84,15 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="directoryvolume-read" data-path="read" href="#directoryvolume-read"><code>read()</code></a><br><code class="api-type">Promise&lt;Uint8Array&lt;ArrayBuffer&gt;&gt;</code><br><small>方法返回</small> | 读取文件的完整字节内容。实现应在读取时限制大小。 |
 | <a class="api-member" id="directoryvolume-read-path" data-path="read.path" href="#directoryvolume-read-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
 | <a class="api-member" id="directoryvolume-read-maxbytes" data-path="read.maxBytes" href="#directoryvolume-read-maxbytes"><code>maxBytes</code></a><br><code class="api-type">number</code><br><small>参数 · `VolumeReadOptions` 内 · 可选 · 默认 `VOLUME_MAX_BYTES`</small> | 允许读取的最大字节数，默认 64 MiB。内容过大时读取失败，不返回截断数据。 |
+
+## `readRange`
+
+| [`DirectoryVolume`](#directoryvolume) · `readRange` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="directoryvolume-readrange" data-path="readRange" href="#directoryvolume-readrange"><code>readRange()</code></a><br><code class="api-type">Promise&lt;Uint8Array&lt;ArrayBuffer&gt;&gt;</code><br><small>方法返回</small> | 读取指定字节区间。默认实现先读取完整文件再切片，大文件服务可覆写。 |
+| <a class="api-member" id="directoryvolume-readrange-path" data-path="readRange.path" href="#directoryvolume-readrange-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+| <a class="api-member" id="directoryvolume-readrange-offset" data-path="readRange.offset" href="#directoryvolume-readrange-offset"><code>offset</code></a><br><code class="api-type">number</code><br><small>参数 · 必填</small> | 从 0 开始的字节偏移，按字节定位。 |
+| <a class="api-member" id="directoryvolume-readrange-length" data-path="readRange.length" href="#directoryvolume-readrange-length"><code>length</code></a><br><code class="api-type">number</code><br><small>参数 · 必填</small> | 最多返回的字节数，接近文件末尾时结果可能更短。 |
 
 ## `commit`
 
@@ -140,6 +150,12 @@ export declare class DirectoryVolume extends Volume {
   read(
     path: string,
     { maxBytes }?: VolumeReadOptions,
+  ): Promise<Uint8Array<ArrayBuffer>>;
+  get rangeMode(): "whole" | "range" | "adaptive";
+  readRange(
+    path: string,
+    offset: number,
+    length: number,
   ): Promise<Uint8Array<ArrayBuffer>>;
   commit(
     path: string,

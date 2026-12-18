@@ -17,6 +17,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 | 如何在多个后端间复用项目 | [VFS](./volumes/vfs) 与 [工作区快照](./concepts/archive) | 为新会话挂载同一项目卷，或恢复先前保存的 ZIP |
 | 如何接入对象存储 | [OpenDALVolume](./volumes/opendal) | 把任务专用的 S3 前缀挂到只读目录 |
 | 如何运行脚本并读取结果 | [执行脚本](./concepts/execution) | 选择 Bash、Python、TypeScript 或 JavaScript，设置超时并检查退出码 |
+| 如何在同一次执行中多次交换消息 | [交互进程](./concepts/process) | 同时消费输出和发送输入，等待正常退出后回写文件 |
 | 如何传递运行参数 | [环境变量](./concepts/environment) | 把文件路径和任务标签交给脚本与宿主命令 |
 | 如何响应用户点击停止 | [取消调用](./concepts/cancellation) | 用调用 ID 找到任务，等待取消完成后清理 |
 

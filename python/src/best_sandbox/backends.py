@@ -66,6 +66,7 @@ class MacOSSandboxBackend(SandboxBackend):
     """Use Seatbelt with read-only WebDAV service mounts by default and staged writes."""
 
     name = "macos"
+    supports_process = True
     supports_commands = True
     supports_incremental = True
     platform: str = "darwin"
@@ -110,6 +111,7 @@ class LinuxSandboxBackend(SandboxBackend):
     """Run through Bubblewrap. Service mounts default to FUSE, while the workspace stays staged."""
 
     name = "linux"
+    supports_process = True
     supports_commands = True
     supports_incremental = True
     platform: str = "linux"
@@ -132,6 +134,7 @@ class WSLBackend(SandboxBackend):
     """Run the SDK execution module inside WSL2 via wsl.exe and wslpath."""
 
     name = "wsl"
+    supports_process = True
     supports_commands = True
     supports_incremental = True
 
@@ -232,6 +235,7 @@ class DockerSandboxBackend(SandboxBackend):
     """Use a preloaded local container image with no network or host command callbacks."""
 
     name = "docker"
+    supports_process = os.name != "nt"
     supports_incremental = True
 
     def __init__(
@@ -280,6 +284,7 @@ class MicroVMBackend(SandboxBackend):
     """Connect to an already provisioned Linux guest over SSH. The caller owns the VM lifecycle."""
 
     name = "microvm"
+    supports_process = True
     supports_commands = True
     supports_incremental = True
 
@@ -530,7 +535,7 @@ def diagnose_backend(backend: SandboxBackend) -> dict[str, list[str]]:
         if backend.volume_mode == "fuse":
             check("/dev/fuse", os.access("/dev/fuse", os.R_OK | os.W_OK))
             command("fusermount", "fusermount", "fusermount3")
-            manual("libfuse.so.2 and mount permissions")
+            manual("libfuse.so.2 or libfuse3.so.3 and mount permissions")
     elif isinstance(backend, (WSLBackend, ProjFSBackend, WinFspBackend)):
         root = os.environ.get("SystemRoot")
         check("Windows", sys.platform == "win32")

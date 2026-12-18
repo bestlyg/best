@@ -1,3 +1,4 @@
+import { limitDefaults, type ResourceLimits } from "./limits.mjs";
 import { importPeer } from "./optional.mjs";
 import {
   MemoryVolume,
@@ -87,6 +88,7 @@ export class VirtualFileSystem {
   generation = 0;
   /** @internal */
   activity?: () => () => void;
+  private fallback: number = limitDefaults.volumeFallbackBytes;
   private guard?: () => void;
   private permissions: SandboxPermissions;
   private readonly volumes: Record<string, Volume>;
@@ -122,7 +124,15 @@ export class VirtualFileSystem {
     for (const path of Object.keys(this.volumes)) delete this.volumes[path];
   }
   /** @internal */
-  bind(guard: () => void, activity: () => () => void): VolumeMounts {
+  bind(
+    guard: () => void,
+    activity: () => () => void,
+    limits: ResourceLimits = {},
+  ): VolumeMounts {
+    this.fallback = Math.min(
+      limits.ioInflightBytes ?? limitDefaults.ioInflightBytes,
+      limits.volumeFallbackBytes ?? limitDefaults.volumeFallbackBytes,
+    );
     for (const p of [
       ...this.permissions.denyRead,
       ...this.permissions.denyWrite,
@@ -167,14 +177,23 @@ export class VirtualFileSystem {
   }
   /** List the visible children of a logical directory, excluding denied paths. */
   @tracked
-  async listDir(path: string): Promise<VolumeEntry[]> {
+  async listDir(
+    path: string,
+    limit = Number.MAX_SAFE_INTEGER,
+  ): Promise<VolumeEntry[]> {
     this.ensure();
+    if (!Number.isSafeInteger(limit) || limit < 1)
+      throw RangeError("Invalid directory limit");
     if (path === "/")
       return Object.keys(this.volumes)
         .filter((k) => !this.permissions.denies(k))
         .map((k) => ({ name: k.slice(1), type: "directory" }));
     const visible: VolumeEntry[] = [];
-    for await (const entry of this.entries(path)) visible.push(entry);
+    let left = limit;
+    for await (const entry of this.entries(path, () => {
+      if (--left < 0) throw Error("Directory limit exceeded");
+    }))
+      visible.push(entry);
     return visible.sort((a, b) =>
       a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
     );
@@ -212,6 +231,95 @@ export class VirtualFileSystem {
         ...(v.capabilities.read && version !== undefined && { version }),
       };
     }
+  }
+  /** Read through the provider's range interface, without bypassing read restrictions. */
+  @tracked
+  async readRange(path: string, offset: number, length: number) {
+    const [v, p] = this.resolve(path, "read");
+    if (
+      !Number.isSafeInteger(offset) ||
+      offset < 0 ||
+      !Number.isSafeInteger(length) ||
+      length < 0 ||
+      length > VOLUME_MAX_BYTES ||
+      !Number.isSafeInteger(offset + length)
+    )
+      throw RangeError("Invalid byte range");
+    if (!length) return new Uint8Array();
+    if (v.rangeMode === "whole") {
+      const all = await v.read(p, { maxBytes: this.fallback });
+      if (!(all instanceof Uint8Array) || all.length > this.fallback)
+        throw Error("File exceeds range fallback budget");
+      return new Uint8Array(all.subarray(offset, offset + length));
+    }
+    const data = await v.readRange(p, offset, length);
+    if (!(data instanceof Uint8Array) || data.length > length)
+      throw Error("Invalid range response");
+    return data;
+  }
+  @tracked
+  async stat(path: string): Promise<import("./volumes.mjs").VolumeFileStat> {
+    if (path === "/") {
+      this.ensure();
+      return { isDir: true };
+    }
+    if (!parts(path)[1]) {
+      this.resolve(path, "listDir");
+      return { isDir: true };
+    }
+    const [v, p] = this.resolve(path, "read");
+    if (v.stat !== Volume.prototype.stat) return v.stat(p);
+    if (v instanceof MemoryVolume) return v.inspectEntry(p);
+    const i = path.lastIndexOf("/");
+    for await (const e of this.entries(path.slice(0, i))) {
+      if (e.name === path.slice(i + 1))
+        return e.type === "directory"
+          ? { isDir: true }
+          : { size: e.size, version: e.version };
+    }
+    throw new VolumeFileNotFoundError(path);
+  }
+  /** Candidates only. Always recheck content and glob semantics before returning matches. */
+  @tracked
+  async find(
+    path: string,
+    glob = "**/*",
+    pattern?: string,
+    limit = 4096,
+    signal?: AbortSignal,
+  ) {
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100000)
+      throw RangeError("Invalid search limit");
+    const [v, p] = this.resolve(path, "listDir");
+    const files: string[] = [];
+    let remaining = limit,
+      bytes = 4 << 20;
+    const charge = (name: string) => {
+      signal?.throwIfAborted();
+      if (--remaining < 0 || (bytes -= Buffer.byteLength(name) + 64) < 0)
+        throw Error("Search budget exceeded");
+    };
+    const indexed = v.searchCandidates(p, glob, pattern, limit);
+    if (indexed) {
+      for await (const candidate of indexed) {
+        const full = path + "/" + validateVolumePath(candidate);
+        charge(full);
+        if (!this.permissions.denies(full)) files.push(full);
+      }
+    } else {
+      const queue = [path];
+      while (queue.length) {
+        const dir = queue.pop()!;
+        for await (const entry of this.entries(dir, (e) =>
+          charge(dir + "/" + e.name),
+        )) {
+          const full = dir + "/" + entry.name;
+          if (entry.type === "directory") queue.push(full);
+          else files.push(full);
+        }
+      }
+    }
+    return files;
   }
   /** Read a logical file as bytes, rejecting content above the supplied byte limit. */
   @tracked

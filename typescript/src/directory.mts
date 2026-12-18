@@ -101,6 +101,50 @@ export class DirectoryVolume extends Volume {
       await f.close();
     }
   }
+  override get rangeMode(): "whole" | "range" | "adaptive" {
+    return this.read !== DirectoryVolume.prototype.read &&
+      this.readRange === DirectoryVolume.prototype.readRange
+      ? "whole"
+      : "range";
+  }
+  override async readRange(path: string, offset: number, length: number) {
+    if (
+      !Number.isSafeInteger(offset) ||
+      offset < 0 ||
+      !Number.isSafeInteger(length) ||
+      length < 0 ||
+      length > VOLUME_MAX_BYTES ||
+      !Number.isSafeInteger(offset + length)
+    )
+      throw RangeError("Invalid byte range");
+    if (this.read !== DirectoryVolume.prototype.read)
+      return super.readRange(path, offset, length);
+    const p = await this.path(path);
+    const stat = await fs.lstat(p).catch((e) => {
+      if (e.code === "ENOENT") throw new VolumeFileNotFoundError(path);
+      throw e;
+    });
+    if (!stat.isFile()) throw Error("Expected a regular file");
+    const data = new Uint8Array(
+      Math.max(0, Math.min(length, stat.size - offset)),
+    );
+    const f = await fs.open(
+      p,
+      constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0),
+    );
+    try {
+      let n = 0;
+      while (n < data.length) {
+        const count = (await f.read(data, n, data.length - n, offset + n))
+          .bytesRead;
+        if (!count) break;
+        n += count;
+      }
+      return data.subarray(0, n);
+    } finally {
+      await f.close();
+    }
+  }
   override async commit(
     path: string,
     content: Uint8Array,

@@ -117,6 +117,7 @@ async function cubeGuest(target: string) {
 /** Lease one cloud VM per session. Idle reuse is opt-in and keyed by the identity namespace. */
 export class E2BSandboxBackend extends SandboxBackend {
   readonly name: string = "e2b";
+  override readonly supportsProcess = true;
   override readonly supportsCommands = true;
   override readonly supportsIncremental = true;
   override readonly volumeMode: "sync" | "fuse";

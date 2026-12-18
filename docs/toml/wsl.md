@@ -16,7 +16,7 @@ pageClass: api-reference toml-detail
 | 字段与类型 | 用途与约束 |
 | --- | --- |
 | <a class="api-member" id="backend-wsl-distribution" data-path="backend.wsl.distribution" href="#backend-wsl-distribution"><code>backend.wsl.distribution</code></a><br><code class="api-type">字符串</code><br><small>可选 · 默认 系统默认发行版</small> | 填写 `wsl.exe --list --quiet` 显示的 WSL2 注册名。限 1–128 个字符，以英文字母或数字开头，还可含点、下划线、连字符和非末尾空格。 |
-| <a class="api-member" id="backend-wsl-volume-mode" data-path="backend.wsl.volume_mode" href="#backend-wsl-volume-mode"><code>backend.wsl.volume_mode</code></a><br><code class="api-type">字符串</code><br><small>可选 · 默认 `"fuse"`</small> | 取值 `"sync"`、`"fuse"`。在 WSL2 发行版内挂载服务卷。使用 `fuse` 需要发行版内的 FUSE 设备、libfuse 2 和卸载工具。TypeScript SDK 还需要 Linux 版 `koffi`。选 `sync` 可跳过这些挂载依赖。 |
+| <a class="api-member" id="backend-wsl-volume-mode" data-path="backend.wsl.volume_mode" href="#backend-wsl-volume-mode"><code>backend.wsl.volume_mode</code></a><br><code class="api-type">字符串</code><br><small>可选 · 默认 `"fuse"`</small> | 取值 `"sync"`、`"fuse"`。在 WSL2 发行版内挂载服务卷。使用 `fuse` 需要发行版内的 FUSE 设备、libfuse 2 或 libfuse 3 和卸载工具。TypeScript SDK 还需要 Linux 版 `koffi`。选 `sync` 可跳过这些挂载依赖。 |
 
 <!-- /fields -->
 

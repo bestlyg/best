@@ -118,6 +118,15 @@ export abstract class Volume {
   get pinsMetadata() {
     return false;
   }
+  /** Return candidate files relative to the search directory. The caller rechecks permissions and matches. */
+  searchCandidates(
+    path: string,
+    glob: string,
+    pattern: string | undefined,
+    limit: number,
+  ): AsyncIterable<string> | undefined {
+    return undefined;
+  }
   abstract listDir(path: string): Promise<VolumeEntry[]>;
   /** Stream children to the VFS. Paged providers can override this method. */
   async *iterDir(path: string): AsyncIterable<VolumeEntry> {
@@ -168,6 +177,7 @@ export type VolumeOptions = { capabilities?: VolumeCapabilities };
 /** An in-memory file tree with content-based versions. Share an instance only within one trust domain. */
 export class MemoryVolume extends Volume {
   // Contents are stored once under their parent. A null entry is a directory.
+  private versions = new WeakMap<Uint8Array, Promise<string>>();
   private dirs = new Map<string, Map<string, Uint8Array | null>>([
     ["", new Map()],
   ]);
@@ -208,6 +218,17 @@ export class MemoryVolume extends Volume {
     const dir = this.dirs.get(path.slice(0, Math.max(0, i)));
     if (!dir) throw new VolumeFileNotFoundError(path);
     return [dir, path.slice(i + 1)] as const;
+  }
+  /** @internal */
+  async inspectEntry(path: string) {
+    if (this.dirs.has(path)) return { isDir: true };
+    const bytes = this.data(path);
+    let digest = this.versions.get(bytes);
+    if (!digest) {
+      digest = sha256Digest(bytes);
+      this.versions.set(bytes, digest);
+    }
+    return { size: bytes.length, version: await digest };
   }
   private data(path: string) {
     const [dir, name] = this.parent(path);

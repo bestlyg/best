@@ -7,11 +7,11 @@ pageClass: api-reference api-detail
 
 [TypeScript API](../typescript) · [执行后端](../typescript#执行后端) · [Python 的 `WSLBackend`](../python/wslbackend)
 
-在 Windows 宿主上通过 [WSL2](../../backend/wsl) 执行脚本。执行模块随宿主 SDK 提供。发行版需要能读取宿主安装目录，并提供 Bash、Bubblewrap、Node.js 22.19+ 和 util-linux。支持宿主命令。默认使用 FUSE，发行版内需要 `/dev/fuse`、libfuse 2 和卸载工具。执行模块还需能加载 Linux 版 `koffi`。选择 `sync` 可跳过这些挂载依赖。
+在 Windows 宿主上通过 [WSL2](../../backend/wsl) 执行脚本。执行模块随宿主 SDK 提供。发行版需要能读取宿主安装目录，并提供 Bash、Bubblewrap、Node.js 22.19+ 和 util-linux。支持宿主命令。默认使用 FUSE，发行版内需要 `/dev/fuse`、libfuse 2 或 libfuse 3 和卸载工具。执行模块还需能加载 Linux 版 `koffi`。选择 `sync` 可跳过这些挂载依赖。
 
 <!-- api:WSLBackend -->
 
-类 · `import { WSLBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L119)
+类 · `import { WSLBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/backends.mts#L121)
 
 ## 成员与类型
 
@@ -21,6 +21,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="wslbackend-sharedsyncinput" data-path="sharedSyncInput" href="#wslbackend-sharedsyncinput"><code>sharedSyncInput</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性 · 来自 [SandboxBackend](./sandboxbackend)</small> | 所有同步卷是否共享工作区的输入条目和字节额度。无论是否共享，sync_input_bytes 总上限始终生效。 |
 | <a class="api-member" id="wslbackend-readonlyfuse" data-path="readOnlyFuse" href="#wslbackend-readonlyfuse"><code>readOnlyFuse</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性 · 来自 [SandboxBackend](./sandboxbackend)</small> | 仅限制 FUSE 挂载。为真时拒绝可写的实时卷，其他模式仍由各自的规则决定。 |
 | <a class="api-member" id="wslbackend-name" data-path="name" href="#wslbackend-name"><code>name</code></a><br><code class="api-type">string</code><br><small>只读 · 属性</small> | 区分后端的名称，记录到每个生命周期事件的 backend 字段。 |
+| <a class="api-member" id="wslbackend-supportsprocess" data-path="supportsProcess" href="#wslbackend-supportsprocess"><code>supportsProcess</code></a><br><code class="api-type">true</code><br><small>只读 · 属性</small> | 支持双向字节流，单次调用期间保持挂载。 |
 | <a class="api-member" id="wslbackend-supportscommands" data-path="supportsCommands" href="#wslbackend-supportscommands"><code>supportsCommands</code></a><br><code class="api-type">true</code><br><small>只读 · 属性</small> | 是否可以把脚本中的命令转交宿主回调。为假时注册命令会导致会话创建失败。 |
 | <a class="api-member" id="wslbackend-supportsincremental" data-path="supportsIncremental" href="#wslbackend-supportsincremental"><code>supportsIncremental</code></a><br><code class="api-type">true</code><br><small>只读 · 属性</small> | 是否可按块交换工作区差异。声明不支持时，SDK 在创建阶段拒绝 incremental。 |
 | <a class="api-member" id="wslbackend-volumemode" data-path="volumeMode" href="#wslbackend-volumemode"><code>volumeMode</code></a><br><code class="api-type">"sync" &#124; "fuse"</code><br><small>只读 · 属性</small> | sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，私有工作区仍会暂存。 |
@@ -54,6 +55,7 @@ pageClass: api-reference api-detail
 /** Run the SDK execution module inside WSL2 via wsl.exe and wslpath. */
 export declare class WSLBackend extends SandboxBackend {
   readonly name: string;
+  readonly supportsProcess = true;
   readonly supportsCommands = true;
   readonly supportsIncremental = true;
   readonly volumeMode: "sync" | "fuse";

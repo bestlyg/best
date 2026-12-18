@@ -13,7 +13,7 @@ pageClass: api-reference api-detail
 
 类 · `from best_sandbox import ManifestVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/views.py#L140)
 
-**方法索引**　[`__init__`](#manifestvolume-init) · [`execution_view`](#manifestvolume-execution-view) · [`metadata_sizes`](#manifestvolume-metadata-sizes) · [`listdir`](#manifestvolume-listdir) · [`read`](#manifestvolume-read) · [`stat`](#manifestvolume-stat) · [`read_range`](#manifestvolume-read-range) · [`commit`](#manifestvolume-commit) · [`unlink`](#manifestvolume-unlink) · [`rename`](#manifestvolume-rename) · [`mkdir`](#manifestvolume-mkdir) · [`rmdir`](#manifestvolume-rmdir) · [`iterdir`](#manifestvolume-iterdir)
+**方法索引**　[`__init__`](#manifestvolume-init) · [`execution_view`](#manifestvolume-execution-view) · [`metadata_sizes`](#manifestvolume-metadata-sizes) · [`listdir`](#manifestvolume-listdir) · [`read`](#manifestvolume-read) · [`search_candidates`](#manifestvolume-search-candidates) · [`stat`](#manifestvolume-stat) · [`read_range`](#manifestvolume-read-range) · [`commit`](#manifestvolume-commit) · [`unlink`](#manifestvolume-unlink) · [`rename`](#manifestvolume-rename) · [`mkdir`](#manifestvolume-mkdir) · [`rmdir`](#manifestvolume-rmdir) · [`iterdir`](#manifestvolume-iterdir)
 
 ## 成员与类型
 
@@ -56,6 +56,16 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="manifestvolume-read" data-path="read" href="#manifestvolume-read"><code>read()</code></a><br><code class="api-type">bytes</code><br><small>async · 方法返回 · 来自 [Volume](./volume)</small> | 读取文件的完整字节内容。实现应在读取时限制大小。 |
 | <a class="api-member" id="manifestvolume-read-path" data-path="read.path" href="#manifestvolume-read-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
 | <a class="api-member" id="manifestvolume-read-max-bytes" data-path="read.max_bytes" href="#manifestvolume-read-max-bytes"><code>max_bytes</code></a><br><code class="api-type">int</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `VOLUME_MAX_BYTES` · 来自 [Volume](./volume)</small> | 允许读取的最大字节数，默认 64 MiB。内容过大时读取失败，不返回截断数据。 |
+
+## `search_candidates`
+
+| [`ManifestVolume`](#manifestvolume) · `search_candidates` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="manifestvolume-search-candidates" data-path="search_candidates" href="#manifestvolume-search-candidates"><code>search_candidates()</code></a><br><code class="api-type">AsyncIterator&#91;str&#93; &#124; None</code><br><small>方法返回 · 调用约定 · 来自 [Volume](./volume)</small> | 可选搜索下推，返回相对于查询目录的候选文件路径。返回空值时使用受限遍历。 |
+| <a class="api-member" id="manifestvolume-search-candidates-path" data-path="search_candidates.path" href="#manifestvolume-search-candidates-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+| <a class="api-member" id="manifestvolume-search-candidates-glob" data-path="search_candidates.glob" href="#manifestvolume-search-candidates-glob"><code>glob</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 文件名筛选提示。不要漏掉可能匹配的路径。 |
+| <a class="api-member" id="manifestvolume-search-candidates-pattern" data-path="search_candidates.pattern" href="#manifestvolume-search-candidates-pattern"><code>pattern</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 可选内容表达式，仅供可信索引预筛选。 |
+| <a class="api-member" id="manifestvolume-search-candidates-limit" data-path="search_candidates.limit" href="#manifestvolume-search-candidates-limit"><code>limit</code></a><br><code class="api-type">int</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 候选路径数量上限。 |
 
 ## `stat`
 

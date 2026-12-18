@@ -13,9 +13,9 @@ pageClass: api-reference api-detail
 
 <!-- api:HttpVolume -->
 
-类 · `from best_sandbox import HttpVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/volumes.py#L529)
+类 · `from best_sandbox import HttpVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/volumes.py#L557)
 
-**方法索引**　[`__init__`](#httpvolume-init) · [`execution_view`](#httpvolume-execution-view) · [`metadata_sizes`](#httpvolume-metadata-sizes) · [`commit`](#httpvolume-commit) · [`unlink`](#httpvolume-unlink) · [`rename`](#httpvolume-rename) · [`mkdir`](#httpvolume-mkdir) · [`rmdir`](#httpvolume-rmdir) · [`listdir`](#httpvolume-listdir) · [`iterdir`](#httpvolume-iterdir) · [`aclose`](#httpvolume-aclose) · [`stat`](#httpvolume-stat) · [`read`](#httpvolume-read) · [`read_range`](#httpvolume-read-range)
+**方法索引**　[`__init__`](#httpvolume-init) · [`execution_view`](#httpvolume-execution-view) · [`metadata_sizes`](#httpvolume-metadata-sizes) · [`search_candidates`](#httpvolume-search-candidates) · [`commit`](#httpvolume-commit) · [`unlink`](#httpvolume-unlink) · [`rename`](#httpvolume-rename) · [`mkdir`](#httpvolume-mkdir) · [`rmdir`](#httpvolume-rmdir) · [`listdir`](#httpvolume-listdir) · [`iterdir`](#httpvolume-iterdir) · [`aclose`](#httpvolume-aclose) · [`stat`](#httpvolume-stat) · [`read`](#httpvolume-read) · [`read_range`](#httpvolume-read-range)
 
 ## 成员与类型
 
@@ -44,6 +44,16 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="httpvolume-metadata-sizes" data-path="metadata_sizes" href="#httpvolume-metadata-sizes"><code>metadata_sizes()</code></a><br><code class="api-type">list&#91;int &#124; None&#93; &#124; None</code><br><small>async · 方法返回 · 来自 [Volume](./volume)</small> | 按输入顺序批量返回文件大小，单项可未知。整体省略时 SDK 以受限并发逐个查询。 |
 | <a class="api-member" id="httpvolume-metadata-sizes-paths" data-path="metadata_sizes.paths" href="#httpvolume-metadata-sizes-paths"><code>paths</code></a><br><code class="api-type">list&#91;str&#93;</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 同一来源当前页的已授权相对文件路径，顺序与返回值一致。 |
+
+## `search_candidates`
+
+| [`HttpVolume`](#httpvolume) · `search_candidates` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="httpvolume-search-candidates" data-path="search_candidates" href="#httpvolume-search-candidates"><code>search_candidates()</code></a><br><code class="api-type">AsyncIterator&#91;str&#93; &#124; None</code><br><small>方法返回 · 调用约定 · 来自 [Volume](./volume)</small> | 可选搜索下推，返回相对于查询目录的候选文件路径。返回空值时使用受限遍历。 |
+| <a class="api-member" id="httpvolume-search-candidates-path" data-path="search_candidates.path" href="#httpvolume-search-candidates-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+| <a class="api-member" id="httpvolume-search-candidates-glob" data-path="search_candidates.glob" href="#httpvolume-search-candidates-glob"><code>glob</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 文件名筛选提示。不要漏掉可能匹配的路径。 |
+| <a class="api-member" id="httpvolume-search-candidates-pattern" data-path="search_candidates.pattern" href="#httpvolume-search-candidates-pattern"><code>pattern</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 可选内容表达式，仅供可信索引预筛选。 |
+| <a class="api-member" id="httpvolume-search-candidates-limit" data-path="search_candidates.limit" href="#httpvolume-search-candidates-limit"><code>limit</code></a><br><code class="api-type">int</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 候选路径数量上限。 |
 
 ## `commit`
 

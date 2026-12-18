@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:backends.ExecutionPipe -->
 
-类 · `from best_sandbox.backends import ExecutionPipe` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/_transport.py#L185)
+类 · `from best_sandbox.backends import ExecutionPipe` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/_transport.py#L186)
 
 **方法索引**　[`__init__`](#executionpipe-init) · [`create`](#executionpipe-create) · [`run`](#executionpipe-run) · [`close`](#executionpipe-close)
 

@@ -1,3 +1,4 @@
+export type { SandboxProcess } from "./process.mjs";
 export type { RuntimeKind } from "./runtimes.mjs";
 export * from "./contracts.mjs";
 export * from "./core.mjs";

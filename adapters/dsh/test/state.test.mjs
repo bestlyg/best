@@ -1,0 +1,198 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { SandboxHost, CubeAdmin } from "../dist/index.js";
+import { inherited, saveTurn } from "../dist/exec-host.js";
+import { workspaceAction } from "../dist/artifacts.js";
+import { mkdtemp, rm, writeFile, readFile, readdir } from "node:fs/promises";
+import { tmpdir, hostname } from "node:os";
+import { join } from "node:path";
+import { createHash } from "node:crypto";
+import { Sandbox, Template } from "e2b";
+
+async function setup(t, opts = {}) {
+  const directory = await mkdtemp(join(tmpdir(), "bs-state-"));
+  const host = new SandboxHost({ directory, ...opts });
+  t.after(async () => {
+    try {
+      await host.close();
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+  const attach = (
+    sessionId,
+    mode = "workspace-write",
+    parent,
+    share,
+    version,
+  ) =>
+    host.attach(
+      { sessionId, mode, workspaceRoot: directory },
+      parent,
+      share,
+      version,
+    );
+  const call = (name, op, id, text, revision) =>
+    workspaceAction(host, {
+      scope: "session:" + name,
+      op: "workspace/" + op,
+      id,
+      text,
+      revision,
+    });
+  return { host, attach, call, directory };
+}
+test("pool shares a backend, not private workspace; fork at a specific turn, subagent references and resume", async (t) => {
+  const { host, attach, call } = await setup(t);
+  attach("a");
+  attach("b");
+  const [a, b] = await Promise.all(
+    ["a", "b"].map((id) => host.withSession(id, async (w) => w)),
+  );
+  assert.equal(a.box, b.box);
+  assert.notEqual(a.session, b.session);
+  const { version } = await call("a", "upload", "f", btoa("one"));
+  await assert.rejects(call("b", "download", "/workspace/f"));
+  await call("a", "upload", "g", btoa("two"));
+  attach("side", "workspace-write", "a", false, version);
+  assert.equal(
+    atob((await call("side", "download", "/workspace/f")).data),
+    "one",
+  );
+  await assert.rejects(call("side", "download", "/workspace/g"));
+  attach("child", "workspace-write", "a", true);
+  assert.throws(() => attach("reader", "read-only", "a", true));
+  await host.disposeSession("a");
+  assert.equal(
+    atob((await call("child", "download", "/workspace/g")).data),
+    "two",
+  );
+  await host.disposeSession("child");
+  assert.equal(await host.live("a"), undefined);
+  attach("a");
+  assert.equal(atob((await call("a", "download", "/workspace/g")).data), "two");
+  await call("a", "restore", version);
+  await assert.rejects(call("a", "download", "/workspace/g"));
+  await call("a", "empty");
+  await call("a", "erase-history");
+  await assert.rejects(call("a", "restore", version));
+  attach("ro", "read-only");
+  await assert.rejects(call("ro", "upload", "file", ""), /只读/);
+  await assert.rejects(call("ro", "restore", version), /只读/);
+});
+test("trusted presets, pinned downloads, LRU, job deferral and owner limits", async (t) => {
+  const { host, attach, call } = await setup(t, {
+    ownerKey: "tenant",
+    maxInstances: 1,
+    presets: { local: '[backend]\ntype="local"' },
+  });
+  attach("a");
+  attach("b");
+  await assert.rejects(call("a", "select", undefined, "untrusted"));
+  await call("a", "select", undefined, "local");
+  const { version } = await call("a", "upload", "a", btoa("ab"));
+  await assert.rejects(call("a", "select", undefined, "local"));
+  await assert.rejects(call("a", "download", "/workspace/a", "1", "old"));
+  await assert.rejects(call("a", "upload", "../escape", btoa("ab")));
+  const a = await host.live("a");
+  let stopped = false;
+  a.stop = async () => {
+    stopped = true;
+  };
+  await saveTurn(
+    host,
+    { id: "a" },
+    { jobs: { list: () => [{ status: "running" }] } },
+  );
+  assert.equal(stopped, false);
+  await assert.rejects(call("b", "list"), /容量/);
+  delete a.stop;
+  await call("b", "list");
+  assert.equal(await host.live("a"), undefined);
+  assert.equal(atob((await call("a", "download", "/workspace/a")).data), "ab");
+  const record = {
+    type: "plugin:best-sandbox/checkpoint",
+    ignorable: true,
+    data: { id: "a", version },
+  };
+  assert.equal(
+    (await inherited({ seq: 1, readEvents: async () => [record] })).version,
+    version,
+  );
+});
+test("Cube discovery and orphan cleanup require a dead local owner, matching creation time and confirmation", async (t) => {
+  const { directory } = await setup(t);
+  const base = join(directory, "base.toml"),
+    key = join(directory, "key"),
+    endpoint = "https://example.invalid";
+  await writeFile(key, "dummy");
+  await writeFile(
+    base,
+    '[backend.cube]\nendpoint="' +
+      endpoint +
+      '"\nsandbox_url="' +
+      endpoint +
+      '"\ntemplate="t"\napi_key_file=' +
+      JSON.stringify(key),
+  );
+  const admin = new CubeAdmin(directory, base);
+  const path = join(
+    directory,
+    "cube",
+    createHash("sha256")
+      .update(JSON.stringify([hostname(), endpoint]))
+      .digest("hex"),
+  );
+  const startedAt = new Date(Date.now() - 120000);
+  t.mock.method(Template, "list", () => ({
+    hasNext: true,
+    async nextItems() {
+      this.hasNext = false;
+      return [{ templateId: "t", names: ["alias"] }];
+    },
+  }));
+  t.mock.method(Sandbox, "getInfo", async (id) => ({
+    sandboxId: id,
+    startedAt: id === "different" ? new Date() : startedAt,
+  }));
+  const kill = t.mock.method(Sandbox, "kill", async () => true);
+  assert.deepEqual((await admin.templates()).items, [
+    { id: "t", names: ["alias"] },
+  ]);
+  for (const id of ["mine", "different", "active"]) {
+    admin.track(endpoint, id);
+    const f = join(path, id + ".json");
+    const r = JSON.parse(await readFile(f));
+    if (id !== "active") r.pid = 2147483647;
+    r.at = Number(startedAt);
+    await writeFile(f, JSON.stringify(r));
+  }
+  assert.deepEqual((await admin.reconcile()).pending, ["mine"]);
+  assert.equal(kill.mock.callCount(), 0);
+  assert.deepEqual(
+    (await admin.reconcile(["mine", "different", "active", "unknown"])).removed,
+    ["mine"],
+  );
+  assert.equal(kill.mock.callCount(), 1);
+  assert.equal((await readdir(path)).length, 2);
+});
+test("a restricted view cannot replace the complete checkpoint with a filtered copy", async (t) => {
+  const { host, attach, call } = await setup(t, {
+    presets: {
+      hidden:
+        'default_permissions="p"\n[permissions.p.filesystem]\ndeny_read=["/workspace/private"]',
+      normal: '[backend]\ntype="local"',
+    },
+  });
+  attach("a");
+  await call("a", "upload", "private", btoa("private"));
+  await host.release("session:a");
+  host.select("a", "hidden");
+  await assert.rejects(call("a", "download", "/workspace/private"));
+  await host.release("session:a");
+  host.select("a", "normal");
+  assert.equal(
+    atob((await call("a", "download", "/workspace/private")).data),
+    "private",
+  );
+});

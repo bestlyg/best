@@ -260,6 +260,18 @@ const sandbox = {
     "在 await using 作用域结束时自动调用 close，先释放子会话。",
 };
 const session = {
+  startProcess: [
+    "SandboxProcess",
+    "在一个隔离视图内运行持续进程，退出后收集工作区。要求启用 Bash 和后端支持。",
+  ],
+  "startProcess.argv": [
+    "Sequence[str]",
+    "可执行文件与独立参数。不会把参数当成脚本解析。",
+  ],
+  "startProcess.cwd": ["str | None", "逻辑工作目录。"],
+  "startProcess.timeout": ["float", "整个进程的执行秒数。"],
+  "startProcess.maxOutputBytes": ["int", "累计输出字节上限。"],
+  "startProcess.opts": "环境、工作目录、取消信号与执行限额。",
   setResource: [
     "None",
     "在执行队列中增删或替换本会话的动态只读卷，不能修改固定挂载。",
@@ -628,6 +640,22 @@ const common = {
     ...result,
     file: "可选 UTF-8 文件正文，最多 8 MiB。执行端仅在成功时写入指定文件。",
   },
+  SandboxProcess: {
+    constructor: ["SandboxProcess", "由会话创建和回收进程。"],
+    "constructor.session": ["SandboxSession", "所属会话。"],
+    "constructor.args": ["tuple", "已经拆开的内部调用参数。"],
+    stdin: "二进制可写流，结束输入后可等待进程退出。",
+    stdout: "二进制可读流，必须持续消费以解除背压。",
+    result: "等待执行结果和工作区回写。标准输出通过流单独读取。",
+    kill: "请求取消执行。",
+    "kill.return": "请求已发出，等待 result 确认结束。",
+    read: "读取下一块二进制标准输出。空字节表示结束。",
+    "read.length": "读取字节上限，最多 256 KiB。",
+    write: "向进程标准输入写入二进制块。",
+    "write.data": "单块最多 256 KiB。",
+    end: "发送输入结束标记。",
+    wait: "等待退出并取得结果。",
+  },
   SandboxResult: {
     ...result,
     stderr:
@@ -671,6 +699,14 @@ const version = [
   "已有文件的预期版本。传空值（Python 的 None 或 TS 的 null）仅允许新建，版本不一致时拒绝覆盖。",
 ];
 const volume = {
+  searchCandidates: [
+    "AsyncIterator[str] | None",
+    "可选搜索下推，返回相对于查询目录的候选文件路径。返回空值时使用受限遍历。",
+  ],
+  "searchCandidates.path": relative,
+  "searchCandidates.glob": "文件名筛选提示。不要漏掉可能匹配的路径。",
+  "searchCandidates.pattern": "可选内容表达式，仅供可信索引预筛选。",
+  "searchCandidates.limit": "候选路径数量上限。",
   capabilities,
   rangeMode: [
     'Literal["whole", "range", "adaptive"]',
@@ -744,6 +780,25 @@ Object.assign(common, {
       "键是 /input 这样的单层逻辑绝对路径，值是 Volume 实例。SDK 复制路径绑定，继续使用原卷对象。只能在 spawn 时绑定 /workspace 工作区卷。/tmp 由执行模块管理，不可挂载。",
   },
   VirtualFileSystem: {
+    "listDir.limit": "遍历条目硬上限。超限时报错，不返回截断列表。",
+    stat: [
+      "VolumeFileStat",
+      "读取授权路径的元数据。优先使用卷提供的 stat，缺失字段保持未知。",
+    ],
+    "stat.path": filePath,
+    readRange: ["bytes", "按偏移读取授权文件。无分块能力的卷可能需要整读。"],
+    "readRange.path": filePath,
+    "readRange.offset": "起始字节偏移。",
+    "readRange.length": "最多返回的字节数。",
+    find: [
+      "list[str]",
+      "返回可见候选文件的绝对路径。索引只做预筛选，调用方须复核匹配。",
+    ],
+    "find.path": filePath,
+    "find.glob": "提供给卷索引的路径模式。",
+    "find.pattern": "提供给卷索引的内容模式。",
+    "find.signal": "中止候选遍历。",
+    "find.limit": "访问条目上限，默认 4096。",
     ...session,
     listDir: [
       "list[VolumeEntry]",
@@ -1099,6 +1154,7 @@ const diagnosticNotes = {
   "return.manual": "仍需实测的权限、服务与来宾环境。",
 };
 const backendSpec = {
+  supportsProcess: ["bool", "支持双向字节流，单次调用期间保持挂载。"],
   sharedSyncInput: [
     "bool",
     "所有同步卷是否共享工作区的输入条目和字节额度。无论是否共享，sync_input_bytes 总上限始终生效。",
@@ -1361,6 +1417,7 @@ Object.assign(common, {
     ...ctor("ResourceLimits", limitFields, "创建并检查不可变的资源限制。"),
   },
   BackendFrame: {
+    duplex: "使用双向 pipe 回调交换原始标准输入与输出。",
     mounts: "每个挂载名对应一条记录，名称不带开头斜线。每次请求独立校验。",
     "mounts.[key]": "按 mode 选择同步文件、直挂目录或实时卷。",
     "mounts.[key].mode":

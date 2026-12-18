@@ -28,7 +28,7 @@ Python SDK 使用标准库 `ctypes`。TypeScript SDK 使用 FUSE 时，在运行
 
 ## 启用前的检查
 
-在实际运行脚本的机器上准备挂载条件。[Linux](../backend/linux) 检查 `/dev/fuse`、libfuse 2 和卸载命令。[macOS](../backend/macos) 需要可用的 macFUSE 5。在 Windows 上，WSL2 需要在发行版内满足 Linux 条件，原生挂载需要 WinFsp 2.x、本地 NTFS 临时目录、创建目录符号链接的权限和足够的空闲盘符。只读按需访问还可使用 [ProjFS](../backend/projfs)。
+在实际运行脚本的机器上准备挂载条件。[Linux](../backend/linux) 检查 `/dev/fuse`、libfuse 2 或 libfuse 3 和卸载命令。[macOS](../backend/macos) 需要可用的 macFUSE 5。在 Windows 上，WSL2 需要在发行版内满足 Linux 条件，原生挂载需要 WinFsp 2.x、本地 NTFS 临时目录、创建目录符号链接的权限和足够的空闲盘符。只读按需访问还可使用 [ProjFS](../backend/projfs)。
 
 <Tabs>
 

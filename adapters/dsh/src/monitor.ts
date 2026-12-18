@@ -26,6 +26,10 @@ export class Workspace extends MemoryVolume {
     data: Uint8Array,
     options: VolumeCommitOptions,
   ) {
+    const next =
+      this.stats.workspaceBytes + data.byteLength - (this.sizes.get(path) ?? 0);
+    if (next > (this.stats.workspaceLimit ?? 32 << 20))
+      throw Error("超过工作区上限");
     const version = await super.commit(path, data, options);
     this.stats.workspaceBytes += data.byteLength - (this.sizes.get(path) ?? 0);
     this.sizes.set(path, data.byteLength);
@@ -40,8 +44,11 @@ export class Workspace extends MemoryVolume {
   }
   override async rename(from: string, to: string) {
     await super.rename(from, to);
+    if (from === to) return;
+    this.stats.workspaceBytes -= this.sizes.get(to) ?? 0;
     this.sizes.set(to, this.sizes.get(from)!);
     this.sizes.delete(from);
+    this.stats.workspaceFiles = this.sizes.size;
   }
 }
 

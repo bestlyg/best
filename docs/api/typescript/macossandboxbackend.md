@@ -22,6 +22,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="macossandboxbackend-supportsnetwork" data-path="supportsNetwork" href="#macossandboxbackend-supportsnetwork"><code>supportsNetwork</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性 · 来自 [SandboxBackend](./sandboxbackend)</small> | 是否能强制执行网络策略。默认关闭，声明支持后实现方负责落实域名等限制。 |
 | <a class="api-member" id="macossandboxbackend-sharedsyncinput" data-path="sharedSyncInput" href="#macossandboxbackend-sharedsyncinput"><code>sharedSyncInput</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性 · 来自 [SandboxBackend](./sandboxbackend)</small> | 所有同步卷是否共享工作区的输入条目和字节额度。无论是否共享，sync_input_bytes 总上限始终生效。 |
 | <a class="api-member" id="macossandboxbackend-name" data-path="name" href="#macossandboxbackend-name"><code>name</code></a><br><code class="api-type">string</code><br><small>只读 · 属性</small> | 区分后端的名称，记录到每个生命周期事件的 backend 字段。 |
+| <a class="api-member" id="macossandboxbackend-supportsprocess" data-path="supportsProcess" href="#macossandboxbackend-supportsprocess"><code>supportsProcess</code></a><br><code class="api-type">true</code><br><small>只读 · 属性</small> | 支持双向字节流，单次调用期间保持挂载。 |
 | <a class="api-member" id="macossandboxbackend-supportscommands" data-path="supportsCommands" href="#macossandboxbackend-supportscommands"><code>supportsCommands</code></a><br><code class="api-type">true</code><br><small>只读 · 属性</small> | 是否可以把脚本中的命令转交宿主回调。为假时注册命令会导致会话创建失败。 |
 | <a class="api-member" id="macossandboxbackend-supportsincremental" data-path="supportsIncremental" href="#macossandboxbackend-supportsincremental"><code>supportsIncremental</code></a><br><code class="api-type">true</code><br><small>只读 · 属性</small> | 是否可按块交换工作区差异。声明不支持时，SDK 在创建阶段拒绝 incremental。 |
 | <a class="api-member" id="macossandboxbackend-platform" data-path="platform" href="#macossandboxbackend-platform"><code>platform</code></a><br><code class="api-type">"darwin"</code><br><small>只读 · 属性</small> | 可选的宿主系统名，通过 sys.platform 或 process.platform 对照。省略时不限制宿主。与事件中的后端名称独立。 |
@@ -70,6 +71,7 @@ pageClass: api-reference api-detail
 /** Use Seatbelt with read-only WebDAV service mounts by default and staged writes. */
 export declare class MacOSSandboxBackend extends SandboxBackend {
   readonly name: string;
+  readonly supportsProcess = true;
   readonly supportsCommands = true;
   readonly supportsIncremental = true;
   readonly platform = "darwin";

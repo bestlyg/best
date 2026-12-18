@@ -42,6 +42,7 @@ const sidebar: SidebarGroup[] = [
   chapter("脚本执行", [
     ["运行时与执行环境", "/concepts/runtime"],
     ["执行脚本", "/concepts/execution"],
+    ["交互进程", "/concepts/process"],
     ["环境变量", "/concepts/environment"],
     ["取消调用", "/concepts/cancellation"],
   ]),
@@ -90,6 +91,7 @@ const sidebar: SidebarGroup[] = [
     ["绑定已有工具", "/harness"],
     ["LangChain", "/agents/langchain"],
     ["DeepSeek Harness", "/agents/dsh"],
+    ["DSH 会话与执行环境", "/agents/dsh-native"],
     ["FreeHand", "/agents/freehand"],
     ["Pi Agent", "/agents/piagent"],
   ]),

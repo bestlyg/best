@@ -13,9 +13,9 @@ pageClass: api-reference api-detail
 
 <!-- api:SandboxSession -->
 
-类 · `import { SandboxSession } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/session.mts#L62)
+类 · `import { SandboxSession } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/session.mts#L63)
 
-**方法索引**　[`constructor`](#sandboxsession-constructor) · [`inspect`](#sandboxsession-inspect) · [`start`](#sandboxsession-start) · [`snapshot`](#sandboxsession-snapshot) · [`restore`](#sandboxsession-restore) · [`call`](#sandboxsession-call) · [`setResource`](#sandboxsession-setresource) · [`commit`](#sandboxsession-commit) · [`discard`](#sandboxsession-discard) · [`bindRuntime`](#sandboxsession-bindruntime) · [`run`](#sandboxsession-run) · [`runFile`](#sandboxsession-runfile) · [`bash`](#sandboxsession-bash) · [`python`](#sandboxsession-python) · [`ts`](#sandboxsession-ts) · [`js`](#sandboxsession-js) · [`cancel`](#sandboxsession-cancel) · [`close`](#sandboxsession-close)
+**方法索引**　[`constructor`](#sandboxsession-constructor) · [`inspect`](#sandboxsession-inspect) · [`start`](#sandboxsession-start) · [`snapshot`](#sandboxsession-snapshot) · [`restore`](#sandboxsession-restore) · [`call`](#sandboxsession-call) · [`setResource`](#sandboxsession-setresource) · [`commit`](#sandboxsession-commit) · [`discard`](#sandboxsession-discard) · [`bindRuntime`](#sandboxsession-bindruntime) · [`run`](#sandboxsession-run) · [`runFile`](#sandboxsession-runfile) · [`startProcess`](#sandboxsession-startprocess) · [`bash`](#sandboxsession-bash) · [`python`](#sandboxsession-python) · [`ts`](#sandboxsession-ts) · [`js`](#sandboxsession-js) · [`cancel`](#sandboxsession-cancel) · [`close`](#sandboxsession-close)
 
 ## 成员与类型
 
@@ -134,6 +134,14 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandboxsession-runfile-path" data-path="runFile.path" href="#sandboxsession-runfile-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 含挂载名的逻辑绝对路径，例如 /workspace/report.txt。不能包含空段、点段或反斜线。 |
 | <a class="api-member" id="sandboxsession-runfile-opts" data-path="runFile.opts" href="#sandboxsession-runfile-opts"><code>opts</code></a><br><code class="api-type"><a href="./sandboxrunoptions">SandboxRunOptions</a></code><br><small>参数 · 可选 · 默认 `{}`</small> | 本次执行的超时、输出上限、调用编号、环境变量和取消信号。省略时使用默认预算。 |
 
+## `startProcess`
+
+| [`SandboxSession`](#sandboxsession) · `startProcess` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="sandboxsession-startprocess" data-path="startProcess" href="#sandboxsession-startprocess"><code>startProcess()</code></a><br><code class="api-type"><a href="./sandboxprocess">SandboxProcess</a></code><br><small>方法返回</small> | 在一个隔离视图内运行持续进程，退出后收集工作区。要求启用 Bash 和后端支持。 |
+| <a class="api-member" id="sandboxsession-startprocess-argv" data-path="startProcess.argv" href="#sandboxsession-startprocess-argv"><code>argv</code></a><br><code class="api-type">readonly string&#91;&#93;</code><br><small>参数 · 必填</small> | 可执行文件与独立参数。不会把参数当成脚本解析。 |
+| <a class="api-member" id="sandboxsession-startprocess-opts" data-path="startProcess.opts" href="#sandboxsession-startprocess-opts"><code>opts</code></a><br><code class="api-type">Omit&lt;<a href="./sandboxrunoptions">SandboxRunOptions</a>, "argv" &#124; "stdin"&gt;</code><br><small>参数 · 可选 · 默认 `{}`</small> | 环境、工作目录、取消信号与执行限额。 |
+
 ## `bash`
 
 | [`SandboxSession`](#sandboxsession) · `bash` | 作用与约束 |
@@ -251,6 +259,11 @@ export declare class SandboxSession<
   ): Promise<SandboxResult>;
   /** Run a mounted file with its real filename, selecting an enabled runtime by extension. */
   runFile(path: string, opts?: SandboxRunOptions): Promise<SandboxResult>;
+  /** Keep the execution view mounted until the process exits. No host shell is used. */
+  startProcess(
+    argv: readonly string[],
+    opts?: Omit<SandboxRunOptions, "argv" | "stdin">,
+  ): SandboxProcess;
   /** Run Bash with a timeout in seconds. Inspect the returned exit status even when the call resolves. */
   bash(code: string, opts?: SandboxRunOptions): Promise<SandboxResult>;
   /** Run a fresh Python interpreter. Files persist across commands in this session, interpreter globals do not. */

@@ -1,5 +1,6 @@
 import { SandboxConfigurator, type ConsoleHost } from "@best-sandbox/ui";
 import type { Context } from "@deepseek-ai/cordis";
+import { SessionPanel } from "./panel.js";
 import { remote } from "./wire.js";
 export const inject = ["slots", "remote"];
 const panel = "best-sandbox";
@@ -17,7 +18,10 @@ type Client = {
   };
   slots: {
     inject(slot: string, register: () => unknown): unknown;
-    register(options: object, component: () => React.ReactElement): unknown;
+    register(
+      options: object,
+      component: (props: { sessionId?: string }) => React.ReactElement | null,
+    ): unknown;
   };
 };
 export async function apply(context: Context) {
@@ -25,7 +29,7 @@ export async function apply(context: Context) {
   const dispose = await ctx.remote.$mount(remote);
   try {
     ctx.inject(["remote.bestSandbox"], (scope) => {
-      const host: ConsoleHost = async (req) => {
+      const control = async (req: object) => {
         const response = await scope.remote.bestSandbox.control(
           JSON.stringify(req),
         );
@@ -34,6 +38,26 @@ export async function apply(context: Context) {
         if (data.error) throw Error(data.error);
         return data.value;
       };
+      const host: ConsoleHost = control;
+      for (const name of [
+        "conversation.hero.options",
+        "conversation.session.panel.environment.row",
+        "conversation.input.left",
+      ]) {
+        scope.slots.inject(name, () =>
+          scope.slots.register(
+            { name, id: "best-sandbox", order: 15 },
+            ({ sessionId }) => (
+              <SessionPanel
+                key={sessionId}
+                sessionId={sessionId}
+                control={control}
+                compact={name === "conversation.hero.options"}
+              />
+            ),
+          ),
+        );
+      }
       function Page() {
         return (
           <div

@@ -1,0 +1,108 @@
+# DSH 会话与执行环境
+
+同一轮中，模型先用 `write` 生成脚本，再用 `bash` 运行，最后用 `read` 读取报告。三个工具必须落在同一个执行环境。BestSandbox 提供后端与卷，DSH 继续管理工具名称、会话、审批、任务和展示。
+
+| 选择 | 适用情况 | 代价与约束 |
+|---|---|---|
+| 原生 ExecHost | 希望保留 DSH 原生工具、后台任务和主机选择逻辑。随包提供的 bundle 选择此模式 | 需要来宾 Node、daemon 和对应工具依赖。一轮内复用连接，正常收尾后同步工作区 |
+| [Provider](./dsh#panel) | 只需要前台 Bash 和文件访问，或镜像只有 Bash 和 Python。手动装配默认使用此模式 | 需替换原 shell 和 fs 提供方。搜索在宿主私有临时目录内运行，前台脚本结束后才返回完整输出 |
+| [单个工具](./dsh#typescript-进程内执行) | 只希望把模型生成的代码交给沙盒 | 其他工具的文件视图由接入方负责 |
+
+## 在 Web profile 中启用
+
+以下步骤针对 `@deepseek-ai/dsh` 和 DSH 服务包 `0.3.0-rc.4`。先按[打包说明](./dsh#panel)生成三个本地包。在已初始化的测试 profile 中安装这些包和匹配版本的服务。宿主与适配器应解析到同一份 Cordis 和 DSH 会话服务。不要在同一 profile 内重复安装 ExecHost 提供方。
+
+```sh
+dsh plugin --profile web add /绝对路径/dist/console-packs/*.tgz \
+  @deepseek-ai/dsh-exec-host@0.3.0-rc.4 @deepseek-ai/dsh-tool-exec-host@0.3.0-rc.4
+```
+
+在该 profile 的 `package.json` 中保留原有 bundle，把 `@best-sandbox/dsh` 加到 `dsh.profile.bundles` 末尾。最小 Web 组合如下。
+
+```json
+{
+  "dsh": {
+    "profile": {
+      "bundles": ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app", "@best-sandbox/dsh"]
+    }
+  }
+}
+```
+
+用 `dsh web --dump-config` 在本机核对合并结果。不要把含凭据的配置输出贴到公共日志。执行 `dsh web --no-open`，登录后检查侧栏「沙盒配置」、新会话的环境选择器和输入框旁的工作区入口。发布包的 `./client` 由 DSH Web 加载器执行，手动 ESM 接入使用 `./client-module`。
+
+## 执行与权限
+
+1. Agent 注册时，适配器读取 DSH 会话 ID、工作区根目录和权限模式。每个独立会话拥有自己的 `/workspace`。项目目录不会自动成为输入卷。
+2. 每一步前，适配器给会话注册并选择专属 ExecHost。随包提供的 patch 使用 `style: switch` 和 `allowHostSwitch: false`。已有 Worktree 记录的会话可能被 DSH 拒绝切换，请创建独立会话。禁止将受管工具静默切回宿主。
+3. 适配器将包内 daemon 挂在只读的 `/dsh-runtime`，通过[二进制管道](../concepts/process)启动。DSH 在来宾内执行原有工具。模型生成的命令仍受外层沙盒约束。可信检索、业务 API 等无主机绑定的工具保持原路由。
+4. 一轮结束时，等待共享会话与 DSH Jobs 完成，再关闭标准输入、等待同步并保存检查点。daemon 连接最长请求 1 小时、协议输出上限 32 MiB，实际值受宿主限制。连接异常时检查最后版本并释放实例，避免重复执行有副作用的命令。
+
+| 运行位置 | 依赖和常见问题 |
+|---|---|
+| macOS | 默认允许当前 Node 可执行文件和 DSH 自带的 ripgrep 进入 Seatbelt 视图。来宾工作区是临时目录，使用 DSH 返回的 cwd 或相对路径 |
+| Linux、WSL2、MicroVM、E2B、Cube | Linux 执行模块把 Node 映射到 `/run/best/node`。原生搜索默认找 `/usr/bin/rg`。FUSE 模式还要在执行端准备[驱动和绑定](../volumes/fuse) |
+| Docker | 镜像自身需提供 Node 和工具。只含 Python 的镜像可用于 Provider 或来宾 PTY，不能直接运行原生 daemon |
+
+**握手成功只说明连接可用。** 受限模式的原生 Bash 还可能要求 DSH 在来宾中再次隔离命令。macOS 或禁止嵌套 Bubblewrap 的容器可能拒绝该调用。先在目标环境分别测试写文件、读文件、搜索和命令执行。不要为通过测试自动开启完全访问。
+
+## 宿主配置
+
+使用自定义 Cordis 组合时，在已有 ExecHost 和选择服务后加载插件一次。也可以在 profile 中覆盖 bundle 的 `best-sandbox` 配置。下面的例子使用宿主授权过的预设。
+
+```ts
+import * as BestSandbox from "@best-sandbox/dsh"
+
+await ctx.plugin(BestSandbox, {
+  mode: "native",
+  directory: "/var/lib/my-app/sandboxes",
+  ownerKey: "team-user-42",
+  base: "/etc/my-app/grants.toml",
+  requirements: "/etc/my-app/requirements.toml",
+  maxInstances: 8,
+  idleSeconds: 300,
+  presets: {
+    "本机同步": '[backend]\ntype="local"\n[backend.macos]\nvolume_mode="sync"\n[backend.linux]\nvolume_mode="sync"',
+    "开发容器": '[backend]\ntype="docker"\n[backend.docker]\nimage="node:24-bookworm"',
+  },
+})
+```
+
+- `directory` 保存配置和检查点。使用私有目录，禁止将它挂回沙盒。多用户部署应按可信身份隔离管理器和目录。`ownerKey` 是宿主提供的目录分区键，不能代替身份验证。
+- `base` 固定连接参数和目录授权。示例的开发容器需要在该文件的 `[backend.docker]` 中批准相同镜像名。`requirements` 约束所有环境。预设仍会经过授权检查。详见[配置边界](./dsh#控制文件和资源权限)。
+- `presets` 的值是完整 TOML。未提供时只展示默认环境。会话第一次打开工作区或执行后锁定选择，先保存并释放才能更换。可通过 `node`、`ripgrep` 指定受信任的来宾可执行文件，macOS 自定义路径需另在授权文件中允许。
+- `maxInstances` 默认 16，统计当前管理器内已打开和正在打开的会话。资源满时优先释放最久未用的空闲会话，忙碌时拒绝新增。`idleSeconds` 默认 300。SDK 自身的生命周期和云端配额仍生效。相同有效配置与凭据的并发会话共享后端对象，各自持有独立文件视图。适配器禁用 E2B 和 Cube 跨会话的空闲 VM 复用。
+
+## 文件和历史版本 {#history}
+
+在输入区点击「沙盒」打开工作区，也可以从会话环境行进入。管理接口要求 DSH 的 owner 身份。正在运行的 daemon 或终端占用工作区时，先等它结束。
+
+| 操作 | 发生的事情 |
+|---|---|
+| 选择「挂载目录」 | 查看已授权卷，隐藏内部运行目录。每次列目录限制 4,096 项 |
+| 上传、预览、下载 | 只处理工作区文件。上传只创建新文件，单次最多 128 KiB。图片或文本预览限 2 MiB，文本最多展示 65,536 个字符。下载按 128 KiB 分块，最多 64 MiB，跨块核对版本 |
+| 保存并释放 | 正常退出后保存当前文件，释放计算资源。重新进入同一身份、工作区和会话时恢复最新版本。外部卷、临时目录和进程状态不进入检查点 |
+| Fork 和子 Agent | 有继承记录的 Fork、侧会话或回退从相应检查点复制。没有记录时从空工作区开始。明确标记为 subagent 且同权限、同项目的子会话共享父工作区，最后一个引用退出才释放 |
+| 恢复、清空、删除历史 | 恢复或清空前先保存当前版本。删除历史会永久移除旧版本并为当前内容建立新基线。要移除当前文件与历史，先清空再删除历史。受保护的子路径会阻止整卷操作 |
+
+检查点由 [WorkspaceHistory](../api/typescript/workspacehistory) 保存，索引记录内容版本和时间。面板展示最近 100 条，历史在本地保留到手动清理，磁盘空间需单独监控。宿主异常终止、脚本取消或连接中断时，只能依赖最后一个完整检查点。DSH 会话日志只保存版本引用和预设名，转移日志时还要迁移私有检查点。
+
+## 后台任务与来宾终端 {#terminal}
+
+原生模式沿用 DSH 的 Bash 和 Jobs 服务。是否允许后台启动及超时转后台由 DSH 工具配置决定。当同一环境还有运行中或停止中的任务时，推迟本轮保存。不要在任务仍运行时手动强制释放。
+
+需要交互终端时，显式传入 `terminal: true`，在已装配的 DSH Terminal 服务中选择 `best-sandbox` 后端。来宾需提供 Python 3、`/bin/bash` 和可用的 PTY。终端独占一次执行，适合两轮之间使用，关闭后再启动下一轮。信号发送给来宾前台进程组，等待来宾确认。滚动缓冲最多保留 65,536 个字符。服务未装配时不会自动安装终端工具。
+
+## Cube 管理 {#cube}
+
+在宿主安装 `e2b@2.67.1`，按 [Cube 后端](../backend/cube)配置授权文件。以下管理操作仅供受信任的宿主调用，不向模型或浏览器提供删除 VM 的接口。目录必须与实际管理器使用的私有目录相同。设置了 `ownerKey` 时，使用该键的 SHA-256 十六进制摘要作为末级目录名。
+
+```ts
+import { CubeAdmin } from "@best-sandbox/dsh"
+
+const admin = new CubeAdmin("/var/lib/my-app/sandboxes", "/etc/my-app/grants.toml")
+const templates = await admin.templates()
+const report = await admin.reconcile()
+```
+
+模板查询最多取十页，每页 100 项。用 `more` 判断是否截断，管理员审核后把模板 ID 写入授权文件。清理只检查本机该控制面下的私有租约记录，跳过未满一分钟、进程仍在或创建时间不匹配的实例。`pending` 为待确认 ID，`unknown` 需人工复核。仅在核实后调用 `admin.reconcile(["已确认的实例ID"])`。没有记录的 VM、其他机器或其他部署的 VM 不在清理范围内。

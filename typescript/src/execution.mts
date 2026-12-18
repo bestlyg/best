@@ -546,7 +546,7 @@ async function commands(bin: string, cfg: Config) {
   };
 }
 
-// FUSE 2 accepts the operation table size. Only populate the ABI through create.
+// Linux FUSE 3 removed getdir and utime. Translate FUSE 2 slots up to create.
 export function fuseService(
   path: string,
   mode: string,
@@ -556,9 +556,18 @@ export function fuseService(
   const ffi: typeof import("koffi") = createRequire(import.meta.url)("koffi");
   const arm = process.arch === "arm64";
   check(arm || process.arch === "x64", "Unsupported FUSE architecture");
-  const lib = custom
-    ? undefined
-    : ffi.load(mac ? "/usr/local/lib/libfuse.2.dylib" : "libfuse.so.2");
+  let v3 = false;
+  const lib = (() => {
+    if (custom) return;
+    if (mac) return ffi.load("/usr/local/lib/libfuse.2.dylib");
+    try {
+      return ffi.load("libfuse.so.2");
+    } catch {
+      const library = ffi.load("libfuse3.so.3");
+      v3 = true;
+      return library;
+    }
+  })();
   const prefix = "/" + basename(path),
     chunk = limits.ioChunkBytes ?? 262144;
   const capacity = mode === "ro" ? (limits.mountCacheBytes ?? 8 * MiB) : 0,
@@ -612,12 +621,17 @@ export function fuseService(
     check(Object.hasOwn(reply, "value"));
     return reply.value;
   }
-  const ops = Buffer.alloc(33 * 8);
+  const ops = Buffer.alloc((v3 ? 31 : 33) * 8);
   function hook(
     slot: number,
     types: string[],
     fn: (path: string, ...args: any[]) => number,
   ) {
+    if (v3) {
+      if (slot === 0 || slot === 12) types.push("void *");
+      if (slot === 8 || slot === 26) types.push("uint32_t");
+      slot -= slot >= 14 ? 2 : slot >= 3 ? 1 : 0;
+    }
     const type = ffi.proto("int", ["str", ...types]);
     const pointer = ffi.register((p: string, ...args: any[]) => {
       try {
@@ -671,10 +685,18 @@ export function fuseService(
     buf.writeBigInt64LE(BigInt(info.dir ? 0 : info.size), mac ? 96 : 48);
     return 0;
   });
-  const fill = ffi.proto("int", [ptr, "str", ptr, off]);
+  const fill = ffi.proto("int", [
+    ptr,
+    "str",
+    ptr,
+    off,
+    ...(v3 ? ["uint32_t"] : []),
+  ]);
+  const append = (emit: any, buf: any, name: string, n: number) =>
+    ffi.call(emit, fill, buf, name, null, n, ...(v3 ? [0] : []));
   hook(26, [ptr, ptr, off, ptr], (p, buf, emit, offset) => {
     for (let i = Number(offset); i < 2; i++)
-      if (ffi.call(emit, fill, buf, i ? ".." : ".", null, i + 1)) return 0;
+      if (append(emit, buf, i ? ".." : ".", i + 1)) return 0;
     // WinFsp omits dot entries at the volume root. Node treats an empty
     // root as missing, so expose the volume one directory below it.
     if (custom && p === "/") {
@@ -695,7 +717,7 @@ export function fuseService(
       for (const item of page.entries) {
         const name = relative(item.name);
         check(!name.includes("/"));
-        if (ffi.call(emit, fill, buf, name, null, start + 3)) return 0;
+        if (append(emit, buf, name, start + 3)) return 0;
         remember((p === "/" ? "" : p) + "/" + name, {
           dir: item.type === "directory",
           size: item.size,
@@ -742,7 +764,8 @@ export function fuseService(
     rpc("rmdir", p);
     return 0;
   });
-  hook(8, ["str"], (p, to) => {
+  hook(8, ["str"], (p, to, flags) => {
+    if (flags) return -22;
     rpc("rename", p, { to: volumePath(to) });
     return 0;
   });
@@ -999,7 +1022,12 @@ function linux(root: string, cfg: Config) {
       m.mode === "bind" ? m.source : join(root, "view", name),
       "/" + name,
     );
-  if (cfg.kind === "ts" || cfg.kind === "js" || cfg.commands.length)
+  if (
+    cfg.duplex ||
+    cfg.kind === "ts" ||
+    cfg.kind === "js" ||
+    cfg.commands.length
+  )
     args.push("--ro-bind", process.execPath, "/run/best/node");
   if (cfg.commands.length)
     args.push("--ro-bind", join(root, "bin"), "/run/best/bin");
@@ -1209,17 +1237,56 @@ async function capture(
   signal.addEventListener("abort", kill, { once: true });
   try {
     child.stdin!.on("error", () => {});
-    child.stdin!.end(cfg.stdin ?? (cfg.entry ? "" : cfg.code));
-    [child.stdout!, child.stderr!].forEach((stream, i) =>
-      stream.on("data", (chunk: Buffer) => {
-        const k = budget[i] === undefined ? 0 : i;
-        if ((budget[k]! -= chunk.length) < 0) {
+    const closed = once(child, "close");
+    if (!cfg.duplex) child.stdin!.end(cfg.stdin ?? (cfg.entry ? "" : cfg.code));
+    [child.stdout!, child.stderr!].forEach(
+      (stream, i) =>
+        !(cfg.duplex && i === 0) &&
+        stream.on("data", (chunk: Buffer) => {
+          const k = budget[i] === undefined ? 0 : i;
+          if ((budget[k]! -= chunk.length) < 0) {
+            outputLimited = true;
+            kill();
+          } else chunks[i].push(chunk);
+        }),
+    );
+    if (cfg.duplex) {
+      let paused = false,
+        canWrite = true;
+      child.stdin!.on("drain", () => {
+        canWrite = true;
+      });
+      child.stdout!.on("error", () => kill());
+      child.stdout!.on("readable", () => {}); // Keep stdout in pull mode even when Node flushes child stdio on exit.
+      do {
+        const chunk: Buffer | null = paused
+          ? null
+          : child.stdout!.read(
+              Math.min(65536, child.stdout!.readableLength) || undefined,
+            );
+        if (chunk && (budget[0]! -= chunk.length) < 0) {
           outputLimited = true;
           kill();
-        } else chunks[i].push(chunk);
-      }),
-    );
-    const [code] = await once(child, "close");
+          break;
+        }
+        const r = await callback("pipe", {
+          data: chunk?.toString("base64"),
+          blocked: !canWrite,
+        });
+        paused = r.paused;
+        if (r.data && !child.stdin!.destroyed)
+          canWrite = child.stdin!.write(Buffer.from(r.data, "base64"));
+        if (r.eof && !child.stdin!.writableEnded) child.stdin!.end();
+        if (!chunk && !r.data)
+          await new Promise((resolve) => setTimeout(resolve, 20));
+      } while (
+        !timedOut &&
+        !outputLimited &&
+        !child.stdout!.destroyed &&
+        !child.stdout!.readableEnded
+      );
+    }
+    const [code] = await closed;
     signal.throwIfAborted();
     return {
       exitCode: timedOut ? 124 : outputLimited ? 1 : (code ?? -1),

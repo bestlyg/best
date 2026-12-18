@@ -13,7 +13,7 @@ pageClass: api-reference api-detail
 
 类 · `from best_sandbox import CompositeVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/views.py#L180)
 
-**方法索引**　[`__init__`](#compositevolume-init) · [`execution_view`](#compositevolume-execution-view) · [`metadata_sizes`](#compositevolume-metadata-sizes) · [`listdir`](#compositevolume-listdir) · [`read`](#compositevolume-read) · [`stat`](#compositevolume-stat) · [`read_range`](#compositevolume-read-range) · [`commit`](#compositevolume-commit) · [`unlink`](#compositevolume-unlink) · [`rename`](#compositevolume-rename) · [`mkdir`](#compositevolume-mkdir) · [`rmdir`](#compositevolume-rmdir) · [`iterdir`](#compositevolume-iterdir)
+**方法索引**　[`__init__`](#compositevolume-init) · [`execution_view`](#compositevolume-execution-view) · [`metadata_sizes`](#compositevolume-metadata-sizes) · [`listdir`](#compositevolume-listdir) · [`read`](#compositevolume-read) · [`search_candidates`](#compositevolume-search-candidates) · [`stat`](#compositevolume-stat) · [`read_range`](#compositevolume-read-range) · [`commit`](#compositevolume-commit) · [`unlink`](#compositevolume-unlink) · [`rename`](#compositevolume-rename) · [`mkdir`](#compositevolume-mkdir) · [`rmdir`](#compositevolume-rmdir) · [`iterdir`](#compositevolume-iterdir)
 
 ## 成员与类型
 
@@ -56,6 +56,16 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="compositevolume-read" data-path="read" href="#compositevolume-read"><code>read()</code></a><br><code class="api-type">bytes</code><br><small>async · 方法返回 · 来自 [Volume](./volume)</small> | 读取文件的完整字节内容。实现应在读取时限制大小。 |
 | <a class="api-member" id="compositevolume-read-path" data-path="read.path" href="#compositevolume-read-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
 | <a class="api-member" id="compositevolume-read-max-bytes" data-path="read.max_bytes" href="#compositevolume-read-max-bytes"><code>max_bytes</code></a><br><code class="api-type">int</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `VOLUME_MAX_BYTES` · 来自 [Volume](./volume)</small> | 允许读取的最大字节数，默认 64 MiB。内容过大时读取失败，不返回截断数据。 |
+
+## `search_candidates`
+
+| [`CompositeVolume`](#compositevolume) · `search_candidates` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="compositevolume-search-candidates" data-path="search_candidates" href="#compositevolume-search-candidates"><code>search_candidates()</code></a><br><code class="api-type">AsyncIterator&#91;str&#93; &#124; None</code><br><small>方法返回 · 调用约定 · 来自 [Volume](./volume)</small> | 可选搜索下推，返回相对于查询目录的候选文件路径。返回空值时使用受限遍历。 |
+| <a class="api-member" id="compositevolume-search-candidates-path" data-path="search_candidates.path" href="#compositevolume-search-candidates-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+| <a class="api-member" id="compositevolume-search-candidates-glob" data-path="search_candidates.glob" href="#compositevolume-search-candidates-glob"><code>glob</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 文件名筛选提示。不要漏掉可能匹配的路径。 |
+| <a class="api-member" id="compositevolume-search-candidates-pattern" data-path="search_candidates.pattern" href="#compositevolume-search-candidates-pattern"><code>pattern</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 可选内容表达式，仅供可信索引预筛选。 |
+| <a class="api-member" id="compositevolume-search-candidates-limit" data-path="search_candidates.limit" href="#compositevolume-search-candidates-limit"><code>limit</code></a><br><code class="api-type">int</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 候选路径数量上限。 |
 
 ## `stat`
 

@@ -300,7 +300,7 @@ export function SandboxConfigurator({ host }: { host?: ConsoleHost }) {
       return;
     if (
       op === "release" &&
-      !window.confirm("释放实例会中断执行并删除临时工作区，继续吗？")
+      !window.confirm("释放前将保存工作区检查点并关闭进程，继续吗？")
     )
       return;
     if (op === "reset" && !window.confirm("删除当前配置并恢复继承，继续吗？"))
@@ -559,7 +559,7 @@ export function SandboxConfigurator({ host }: { host?: ConsoleHost }) {
                           macos:
                             "WebDAV 按需读取只读卷，可写卷同步回写。macFUSE 不接受可写实时卷。",
                           linux:
-                            "实时挂载需要 /dev/fuse、libfuse 2 和卸载工具。",
+                            "实时挂载需要 /dev/fuse、libfuse 2 或 libfuse 3 和卸载工具。",
                           winfsp:
                             "实时挂载每卷需要一个盘符和目录符号链接权限。",
                           projfs: "投影只读卷需要 Client-ProjFS 和 NTFS。",

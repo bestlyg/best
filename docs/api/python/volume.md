@@ -13,7 +13,7 @@ pageClass: api-reference api-detail
 
 类 · `from best_sandbox import Volume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/volumes.py#L112)
 
-**方法索引**　[`execution_view`](#volume-execution-view) · [`metadata_sizes`](#volume-metadata-sizes) · [`listdir`](#volume-listdir) · [`iterdir`](#volume-iterdir) · [`read`](#volume-read) · [`stat`](#volume-stat) · [`read_range`](#volume-read-range) · [`commit`](#volume-commit) · [`unlink`](#volume-unlink) · [`rename`](#volume-rename) · [`mkdir`](#volume-mkdir) · [`rmdir`](#volume-rmdir)
+**方法索引**　[`execution_view`](#volume-execution-view) · [`metadata_sizes`](#volume-metadata-sizes) · [`listdir`](#volume-listdir) · [`iterdir`](#volume-iterdir) · [`read`](#volume-read) · [`search_candidates`](#volume-search-candidates) · [`stat`](#volume-stat) · [`read_range`](#volume-read-range) · [`commit`](#volume-commit) · [`unlink`](#volume-unlink) · [`rename`](#volume-rename) · [`mkdir`](#volume-mkdir) · [`rmdir`](#volume-rmdir)
 
 ## 成员与类型
 
@@ -56,6 +56,16 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="volume-read" data-path="read" href="#volume-read"><code>read()</code></a><br><code class="api-type">bytes</code><br><small>async · 方法返回</small> | 读取文件的完整字节内容。实现应在读取时限制大小。 |
 | <a class="api-member" id="volume-read-path" data-path="read.path" href="#volume-read-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
 | <a class="api-member" id="volume-read-max-bytes" data-path="read.max_bytes" href="#volume-read-max-bytes"><code>max_bytes</code></a><br><code class="api-type">int</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `VOLUME_MAX_BYTES`</small> | 允许读取的最大字节数，默认 64 MiB。内容过大时读取失败，不返回截断数据。 |
+
+## `search_candidates`
+
+| [`Volume`](#volume) · `search_candidates` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="volume-search-candidates" data-path="search_candidates" href="#volume-search-candidates"><code>search_candidates()</code></a><br><code class="api-type">AsyncIterator&#91;str&#93; &#124; None</code><br><small>方法返回 · 调用约定</small> | 可选搜索下推，返回相对于查询目录的候选文件路径。返回空值时使用受限遍历。 |
+| <a class="api-member" id="volume-search-candidates-path" data-path="search_candidates.path" href="#volume-search-candidates-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+| <a class="api-member" id="volume-search-candidates-glob" data-path="search_candidates.glob" href="#volume-search-candidates-glob"><code>glob</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 文件名筛选提示。不要漏掉可能匹配的路径。 |
+| <a class="api-member" id="volume-search-candidates-pattern" data-path="search_candidates.pattern" href="#volume-search-candidates-pattern"><code>pattern</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 必填</small> | 可选内容表达式，仅供可信索引预筛选。 |
+| <a class="api-member" id="volume-search-candidates-limit" data-path="search_candidates.limit" href="#volume-search-candidates-limit"><code>limit</code></a><br><code class="api-type">int</code><br><small>参数 · 必填</small> | 候选路径数量上限。 |
 
 ## `stat`
 
@@ -140,6 +150,10 @@ class Volume(ABC):
 
     @abstractmethod
     async def read(self, path: str, *, max_bytes: int = VOLUME_MAX_BYTES) -> bytes: ...
+
+    def search_candidates(self, path: str, glob: str, pattern: str | None, limit: int):
+        """Optionally return an async iterable of paths relative to the search directory."""
+        ...
 
     async def stat(self, path: str) -> VolumeFileStat: ...
 

@@ -13,7 +13,7 @@ pageClass: api-reference api-detail
 
 类 · `import { GitVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/archives.mts#L74)
 
-**方法索引**　[`constructor`](#gitvolume-constructor) · [`executionView`](#gitvolume-executionview) · [`metadataSizes`](#gitvolume-metadatasizes) · [`listDir`](#gitvolume-listdir) · [`iterDir`](#gitvolume-iterdir) · [`stat`](#gitvolume-stat) · [`readRange`](#gitvolume-readrange) · [`commit`](#gitvolume-commit) · [`unlink`](#gitvolume-unlink) · [`rename`](#gitvolume-rename) · [`mkdir`](#gitvolume-mkdir) · [`rmdir`](#gitvolume-rmdir) · [`read`](#gitvolume-read)
+**方法索引**　[`constructor`](#gitvolume-constructor) · [`executionView`](#gitvolume-executionview) · [`metadataSizes`](#gitvolume-metadatasizes) · [`searchCandidates`](#gitvolume-searchcandidates) · [`listDir`](#gitvolume-listdir) · [`iterDir`](#gitvolume-iterdir) · [`stat`](#gitvolume-stat) · [`readRange`](#gitvolume-readrange) · [`commit`](#gitvolume-commit) · [`unlink`](#gitvolume-unlink) · [`rename`](#gitvolume-rename) · [`mkdir`](#gitvolume-mkdir) · [`rmdir`](#gitvolume-rmdir) · [`read`](#gitvolume-read)
 
 ## 成员与类型
 
@@ -42,6 +42,16 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="gitvolume-metadatasizes" data-path="metadataSizes" href="#gitvolume-metadatasizes"><code>metadataSizes()</code></a><br><code class="api-type">Promise&lt;readonly (number &#124; undefined)&#91;&#93; &#124; undefined&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 按输入顺序批量返回文件大小，单项可未知。整体省略时 SDK 以受限并发逐个查询。 |
 | <a class="api-member" id="gitvolume-metadatasizes-paths" data-path="metadataSizes.paths" href="#gitvolume-metadatasizes-paths"><code>paths</code></a><br><code class="api-type">readonly string&#91;&#93;</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 同一来源当前页的已授权相对文件路径，顺序与返回值一致。 |
+
+## `searchCandidates`
+
+| [`GitVolume`](#gitvolume) · `searchCandidates` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="gitvolume-searchcandidates" data-path="searchCandidates" href="#gitvolume-searchcandidates"><code>searchCandidates()</code></a><br><code class="api-type">AsyncIterable&lt;string&gt; &#124; undefined</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 可选搜索下推，返回相对于查询目录的候选文件路径。返回空值时使用受限遍历。 |
+| <a class="api-member" id="gitvolume-searchcandidates-path" data-path="searchCandidates.path" href="#gitvolume-searchcandidates-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+| <a class="api-member" id="gitvolume-searchcandidates-glob" data-path="searchCandidates.glob" href="#gitvolume-searchcandidates-glob"><code>glob</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 文件名筛选提示。不要漏掉可能匹配的路径。 |
+| <a class="api-member" id="gitvolume-searchcandidates-pattern" data-path="searchCandidates.pattern" href="#gitvolume-searchcandidates-pattern"><code>pattern</code></a><br><code class="api-type">string &#124; undefined</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 可选内容表达式，仅供可信索引预筛选。 |
+| <a class="api-member" id="gitvolume-searchcandidates-limit" data-path="searchCandidates.limit" href="#gitvolume-searchcandidates-limit"><code>limit</code></a><br><code class="api-type">number</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 候选路径数量上限。 |
 
 ## `listDir`
 

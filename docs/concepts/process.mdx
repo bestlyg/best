@@ -1,0 +1,55 @@
+import { Tabs, Tab } from "@rspress/core/theme"
+
+# 交互进程
+
+一条脚本只需要一次输入时，用[执行脚本](./execution)即可。语言服务、交互式命令和 [DSH ExecHost](../agents/dsh-native) 往往需要先发握手，再根据回复发送下一条消息。交互进程在同一次隔离执行中保留挂载、当前目录和进程状态，直到退出、取消或超时。
+
+## 写入、读取和结束
+
+在已有的会话 `s` 中运行。示例发送包含零字节的消息，再读回原始字节。参数按数组传递，通配符和变量引用不会被再次解释。需要 Bash 语法时显式使用 `["bash", "-c", script]`，不要把外部输入拼进脚本文本。
+
+<Tabs>
+<Tab label="Python">
+
+```python
+proc = await s.start_process(["cat"], cwd="/workspace", timeout=10)
+await proc.write(b"hello\x00")
+proc.end()
+output = bytearray()
+while block := await proc.read():
+    output.extend(block)
+result = await proc.wait()
+assert result.exit_code == 0 and output == b"hello\x00"
+```
+
+[SandboxProcess](../api/python/sandboxprocess) 的单次写入和待读取输入最多为 256 KiB。发送大量数据时用 `asyncio.gather` 同时运行发送协程和读取协程。读到空字节表示输出结束。
+
+</Tab>
+<Tab label="TypeScript">
+
+```ts
+const proc = s.startProcess(["cat"], { cwd: "/workspace", timeout: 10 })
+proc.stdin.end(Buffer.from("hello\0"))
+const output: Buffer[] = []
+for await (const chunk of proc.stdout) output.push(chunk)
+const result = await proc.result
+if (result.exitCode || !Buffer.concat(output).equals(Buffer.from("hello\0"))) {
+  throw Error("进程通信失败")
+}
+```
+
+[SandboxProcess](../api/typescript/sandboxprocess) 使用 Node 可读流和可写流。持续发送时尊重 `write()` 的返回值，或使用 `node:stream/promises` 的 `pipeline`，同时读取输出。
+
+</Tab>
+</Tabs>
+
+## 谁负责回收
+
+1. SDK 检查后端的 `supports_process` 或 `supportsProcess`，并要求会话启用 Bash。进程和普通脚本共用队列，同一会话内的下一条脚本要等进程退出。
+2. 执行模块通过 `pipe` 回调分块交换标准输入和输出，每帧最多 64 KiB 原始数据。读取端过慢时发送端暂停。一直等待退出却不读输出，可能触发超时。大文件宜通过 VFS 交付。
+3. 关闭输入允许程序正常退出。标准输出只在流中读取，退出结果给出退出码、标准错误和截断状态。超时和输出限制覆盖整个进程，默认请求 30 秒和 1 MiB，管理员上限仍生效。
+4. 等待最终结果后再访问同步卷的新内容。调用 `kill()` 会请求取消，调用方仍应等待结束并处理取消异常。失败时遵循[工作区提交规则](./workspace)，实时写入和直挂产生的外部修改可能已生效。
+
+## 可用范围
+
+Linux、macOS、WSL2、Docker、MicroVM、E2B 和 Cube 实现了通道。平台需有目标可执行文件和隔离所需依赖。原生 Windows 的 ProjFS、WinFsp，以及只接收一次性脚本的后端没有开启该能力。双向管道没有 TTY 的行编辑和信号语义，需要交互终端时见 [DSH 来宾终端](../agents/dsh-native#terminal)。

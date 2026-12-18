@@ -11,9 +11,9 @@ pageClass: api-reference api-detail
 
 <!-- api:SandboxSession -->
 
-类 · `from best_sandbox import SandboxSession` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/session.py#L56)
+类 · `from best_sandbox import SandboxSession` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/session.py#L114)
 
-**方法索引**　[`__init__`](#sandboxsession-init) · [`inspect`](#sandboxsession-inspect) · [`snapshot`](#sandboxsession-snapshot) · [`restore`](#sandboxsession-restore) · [`call`](#sandboxsession-call) · [`set_resource`](#sandboxsession-set-resource) · [`commit`](#sandboxsession-commit) · [`discard`](#sandboxsession-discard) · [`bind_runtime`](#sandboxsession-bind-runtime) · [`run`](#sandboxsession-run) · [`run_file`](#sandboxsession-run-file) · [`bash`](#sandboxsession-bash) · [`python`](#sandboxsession-python) · [`ts`](#sandboxsession-ts) · [`js`](#sandboxsession-js) · [`cancel`](#sandboxsession-cancel) · [`close`](#sandboxsession-close)
+**方法索引**　[`__init__`](#sandboxsession-init) · [`inspect`](#sandboxsession-inspect) · [`snapshot`](#sandboxsession-snapshot) · [`restore`](#sandboxsession-restore) · [`call`](#sandboxsession-call) · [`set_resource`](#sandboxsession-set-resource) · [`commit`](#sandboxsession-commit) · [`discard`](#sandboxsession-discard) · [`bind_runtime`](#sandboxsession-bind-runtime) · [`run`](#sandboxsession-run) · [`run_file`](#sandboxsession-run-file) · [`start_process`](#sandboxsession-start-process) · [`bash`](#sandboxsession-bash) · [`python`](#sandboxsession-python) · [`ts`](#sandboxsession-ts) · [`js`](#sandboxsession-js) · [`cancel`](#sandboxsession-cancel) · [`close`](#sandboxsession-close)
 
 ## 成员与类型
 
@@ -129,6 +129,16 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandboxsession-run-file-stdin" data-path="run_file.stdin" href="#sandboxsession-run-file-stdin"><code>stdin</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 单独写入标准输入的 UTF-8 文本，最多 8 MiB。 |
 | <a class="api-member" id="sandboxsession-run-file-call-id" data-path="run_file.call_id" href="#sandboxsession-run-file-call-id"><code>call_id</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None` · 调用约定</small> | 本次脚本的唯一编号，省略时自动生成。即使任务已结束，同一会话也不能重复使用。 |
 | <a class="api-member" id="sandboxsession-run-file-env" data-path="run_file.env" href="#sandboxsession-run-file-env"><code>env</code></a><br><code class="api-type">Mapping&#91;str, str&#93; &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 仅覆盖本次执行、子进程与命令回调的变量。下一次调用仍使用会话默认值。 |
+
+## `start_process`
+
+| [`SandboxSession`](#sandboxsession) · `start_process` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="sandboxsession-start-process" data-path="start_process" href="#sandboxsession-start-process"><code>start_process()</code></a><br><code class="api-type"><a href="./sandboxprocess">SandboxProcess</a></code><br><small>async · 方法返回</small> | 在一个隔离视图内运行持续进程，退出后收集工作区。要求启用 Bash 和后端支持。 |
+| <a class="api-member" id="sandboxsession-start-process-argv" data-path="start_process.argv" href="#sandboxsession-start-process-argv"><code>argv</code></a><br><code class="api-type">Sequence&#91;str&#93;</code><br><small>参数 · 必填</small> | 可执行文件与独立参数。不会把参数当成脚本解析。 |
+| <a class="api-member" id="sandboxsession-start-process-cwd" data-path="start_process.cwd" href="#sandboxsession-start-process-cwd"><code>cwd</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 逻辑工作目录。 |
+| <a class="api-member" id="sandboxsession-start-process-timeout" data-path="start_process.timeout" href="#sandboxsession-start-process-timeout"><code>timeout</code></a><br><code class="api-type">float</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `30`</small> | 整个进程的执行秒数。 |
+| <a class="api-member" id="sandboxsession-start-process-max-output-bytes" data-path="start_process.max_output_bytes" href="#sandboxsession-start-process-max-output-bytes"><code>max_output_bytes</code></a><br><code class="api-type">int</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `1048576`</small> | 累计输出字节上限。 |
 
 ## `bash`
 
@@ -288,6 +298,17 @@ class SandboxSession:
         env: Mapping[str, str] | None = None,
     ) -> SandboxResult:
         """Run an existing mounted script by filename, using its extension to select an enabled runtime."""
+        ...
+
+    async def start_process(
+        self,
+        argv: Sequence[str],
+        *,
+        cwd: str | None = None,
+        timeout: float = 30,
+        max_output_bytes: int = 1048576,
+    ) -> SandboxProcess:
+        """Start a binary channel in one isolated execution view."""
         ...
 
     async def bash(self, code, *, env: Mapping[str, str] | None = None, **kwargs):
