@@ -20,9 +20,17 @@ import {
   type Request,
   type Snapshot,
   type Instance,
+  type ProcessUsage,
 } from "@best-sandbox/ui/model";
 import type { SandboxExecutionPolicy } from "@deepseek-ai/dsh-sandbox";
 
+import {
+  effectiveToml,
+  volumeInfo,
+  Workspace,
+  HostMeter,
+  instanceUsage,
+} from "./monitor.js";
 const hash = (input: string) =>
   createHash("sha256").update(input).digest("hex");
 type Target = { session: string; workspace: string };
@@ -32,6 +40,10 @@ export type HostOptions = {
   base?: string;
   requirements?: string;
   mounts?: (target: Target) => VolumeMounts;
+  /** Read a cached provider sample without polling a remote host on every UI refresh. */
+  usage?: (
+    target: Target & { instanceId?: string },
+  ) => ProcessUsage | undefined;
 };
 export type World = {
   session: SandboxSession;
@@ -40,6 +52,7 @@ export type World = {
   workspace: string;
   box: Sandbox;
   stats: Instance;
+  effectiveText: string;
   queue: Promise<void>;
 };
 export function logical(w: World, path: string, cwd?: string) {
@@ -74,6 +87,7 @@ export class SandboxHost {
   private context = new AsyncLocalStorage<{ policy: SandboxExecutionPolicy }>();
   private changes = Promise.resolve();
   private closed = false;
+  private meter = new HostMeter();
   private directory: string;
   constructor(private opts: HostOptions = {}) {
     this.directory = opts.directory ?? join(homedir(), ".best-sandbox", "dsh");
@@ -201,7 +215,7 @@ export class SandboxHost {
     ][])
       limits[k] = Math.min(n, limits[k] ?? n);
     const config = new SandboxConfig({ ...raw, backend, limits }, cap);
-    return { config, raw };
+    return { config, raw, key, limits };
   }
   async world() {
     const policy = this.policy();
@@ -222,7 +236,7 @@ export class SandboxHost {
     return w;
   }
   private async open(target: Target, policy: SandboxExecutionPolicy) {
-    const { config, raw } = await this.configuration(
+    const { config, raw, key, limits } = await this.configuration(
       (await this.effective(target.session)).text,
     );
     const stats: Instance = {
@@ -230,6 +244,14 @@ export class SandboxHost {
       scope: target.session,
       backend: "",
       mounts: [],
+      volumes: [],
+      workspaceBytes: 0,
+      workspaceFiles: 0,
+      workspaceLimit: limits.workspace_bytes,
+      stdoutBytes: 0,
+      stderrBytes: 0,
+      elapsedMs: 0,
+      executions: 0,
       running: 0,
       age: Date.now(),
       sent: 0,
@@ -241,10 +263,15 @@ export class SandboxHost {
       onExecutionStart: (e) => {
         kinds.set(e.callId, e.kind);
         stats.running++;
+        if (stats.running === 1) stats.runningSince = Date.now();
       },
       onExecutionEnd: (e) => {
         stats.running--;
+        if (stats.running === 0) delete stats.runningSince;
+        stats.executions++;
+        stats.elapsedMs += Math.round(e.elapsedMs);
         stats.history.unshift({
+          endedAt: Date.now(),
           kind: kinds.get(e.callId) ?? "bash",
           status: e.status,
           elapsedMs: Math.round(e.elapsedMs),
@@ -287,13 +314,18 @@ export class SandboxHost {
           : policy.mode === "workspace-write"
             ? roots
             : [];
-      const session = await box.spawn({ permissions: { denyWrite } });
+      const session = await box.spawn({
+        permissions: { denyWrite },
+        mounts: { "/workspace": new Workspace(stats) },
+      });
       stats.mounts = session.inspect().mounts;
+      stats.volumes = volumeInfo(session, box, raw, mounts);
       stats.backend = box.backend.name;
       return {
         session,
         box,
         stats,
+        effectiveText: effectiveToml(raw, key, limits, box, session, mounts),
         policy,
         scope: target.session,
         workspace: target.workspace,
@@ -341,14 +373,18 @@ export class SandboxHost {
     ];
     if (!scopes.includes(scope)) throw Error("配置范围不存在");
     let notice = "";
-    if (op === "release") {
+    let effectiveText: string | undefined;
+    if (op === "release" || (op === "preview" && req.id)) {
       if (!req.id) throw Error("缺少实例标识");
       const w = (await Promise.all(this.active.values())).find(
         (w) => w.stats.id === req.id,
       );
       if (!w) throw Error("实例已释放");
-      await this.release(w.scope, req.id);
-      notice = "已释放，下一次调用将创建新实例";
+      if (op === "preview") effectiveText = w.effectiveText;
+      else {
+        await this.release(w.scope, req.id);
+        notice = "已释放，下一次调用将创建新实例";
+      }
     } else if (op === "reset" || op === "save") {
       if ((await this.effective(scope)).revision !== req.revision)
         throw Error("配置已由其他窗口更改，请重新加载");
@@ -382,12 +418,15 @@ export class SandboxHost {
         }
       }
       notice = op === "save" ? "已保存，下次创建实例时生效" : "已恢复继承";
-    } else if (op === "check" || op === "probe") {
+    } else if (op === "check" || op === "probe" || op === "preview") {
       if (typeof req.text !== "string") throw Error("缺少配置");
-      const { config } = await this.configuration(req.text);
+      const { config, raw, key, limits } = await this.configuration(req.text);
       const box = await config.create();
       try {
-        if (op === "check") {
+        if (op === "preview") {
+          const session = await box.spawn();
+          effectiveText = effectiveToml(raw, key, limits, box, session);
+        } else if (op === "check") {
           const d = diagnoseBackend(box.backend);
           notice = [
             d.missing.length
@@ -420,6 +459,13 @@ export class SandboxHost {
         return [
           {
             ...stats,
+            usage: instanceUsage(() =>
+              this.opts.usage?.({
+                session: r.value.scope,
+                workspace: r.value.workspace,
+                instanceId: session.instanceId,
+              }),
+            ),
             history: [...stats.history],
             age: Math.floor((Date.now() - stats.age) / 1000),
             ...(session.instanceId ? { instanceId: session.instanceId } : {}),
@@ -465,6 +511,8 @@ export class SandboxHost {
       instances,
       notice,
       restrictions,
+      hostUsage: this.meter.sample(),
+      effectiveText,
     };
   }
 }

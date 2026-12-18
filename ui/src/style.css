@@ -280,3 +280,45 @@
     gap: 2px 14px;
   }
 }
+.bs-console .bs-host,
+.bs-console .bs-metrics > div {
+  background: var(--sub);
+  padding: 12px;
+  border-radius: 10px;
+}
+.bs-console .bs-metrics {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  margin: 16px 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.bs-console .bs-metrics strong {
+  display: block;
+  color: var(--ink);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.bs-console .bs-volumes {
+  margin: 14px 0;
+}
+.bs-console .bs-volumes > div {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: 1.15fr 1fr 1fr 1.1fr;
+  border-bottom: 1px solid var(--stroke);
+  padding: 8px 0;
+  font-size: 13px;
+}
+.bs-console .bs-volumes strong {
+  color: var(--accent);
+}
+.bs-console summary {
+  cursor: pointer;
+}
+@container (max-width:490px) {
+  .bs-console .bs-volumes > div {
+    grid-template-columns: 1fr 1fr;
+  }
+}

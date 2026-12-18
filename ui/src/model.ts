@@ -17,17 +17,39 @@ export const initial: Config = {
 export const backendFields = (kind: string): Config =>
   (kind === "winfsp" ? nativeFields : fields.backend.properties[kind])
     ?.properties ?? {};
+export type MountInfo = {
+  path: string;
+  type: string;
+  access: string;
+  mode: string;
+};
+export type ProcessUsage = { cpuPercent?: number; rssBytes?: number };
 export type Instance = {
   id: string;
   scope: string;
   backend: string;
   instanceId?: string;
   mounts: string[];
+  volumes: MountInfo[];
+  usage?: ProcessUsage;
+  workspaceBytes: number;
+  workspaceFiles: number;
+  workspaceLimit?: number;
+  stdoutBytes: number;
+  stderrBytes: number;
+  elapsedMs: number;
+  executions: number;
+  runningSince?: number;
   running: number;
   age: number;
   sent: number;
   received: number;
-  history: { status: string; elapsedMs: number; kind: string }[];
+  history: {
+    status: string;
+    elapsedMs: number;
+    kind: string;
+    endedAt: number;
+  }[];
 };
 export type Snapshot = {
   text: string;
@@ -38,9 +60,11 @@ export type Snapshot = {
   instances: Instance[];
   notice?: string;
   restrictions?: string[];
+  hostUsage?: ProcessUsage;
+  effectiveText?: string;
 };
 export type Request = {
-  op: "load" | "save" | "check" | "probe" | "release" | "reset";
+  op: "load" | "save" | "check" | "probe" | "release" | "reset" | "preview";
   scope: string;
   revision?: string;
   text?: string;

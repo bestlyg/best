@@ -24,7 +24,7 @@ export function Settings() {
 }
 ```
 
-提供 `host` 属性后才会启用保存、诊断和实例管理。该函数接收 `Request`，异步返回 `Snapshot`。由宿主鉴权、限制可选目录和后端、检查配置版本，并管理会话。可参考 [DSH 的侧栏接入](./agents/dsh#panel)。
+提供 `host` 属性后才会启用保存、诊断和实例管理。该函数接收 `Request`，异步返回 `Snapshot`。由宿主鉴权、限制可选目录和后端、检查配置版本，并管理会话。可参考 [DSH 的侧栏接入](./agents/dsh#panel)。普通下载导出当前草稿。接入宿主后可另行[预览并导出生效配置](./agents/dsh#monitor)，核对管理员限制和当前实例实际使用的策略。
 
 ## 选择配置来源 {#comparison}
 

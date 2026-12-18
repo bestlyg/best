@@ -380,3 +380,134 @@ test("session overrides reset to inherited settings and expire when DSH disposes
   await bash("private", "true");
   assert.equal((await rpc({ op: "load", scope })).value.source, "global");
 });
+
+test("live usage, volume inventory and effective TOML stay scoped to the original instance", async (t) => {
+  const { MemoryVolume, VolumeCapabilities } = await import("best-sandbox");
+  let samples = 0,
+    lists = 0;
+  class ReportsVolume extends MemoryVolume {
+    async listDir(path) {
+      lists++;
+      return super.listDir(path);
+    }
+  }
+  const { rpc, ctx, run, bash } = await fixture(t, async (directory) => {
+    const base = join(directory, "grants.toml");
+    await writeFile(
+      base,
+      serialize({
+        limits: { timeout: 8 },
+        backend: {
+          linux: { volume_mode: "sync" },
+          macos: { volume_mode: "sync" },
+        },
+      }),
+    );
+    return {
+      base,
+      mounts: () => ({
+        "/reports": new ReportsVolume(
+          { report: "x" },
+          { capabilities: VolumeCapabilities.readWrite() },
+        ),
+      }),
+      usage: ({ session }) => {
+        assert.equal(session, "session:one");
+        if (samples++ === 0) throw Error("not ready");
+        return {
+          cpuPercent: 12.5,
+          rssBytes: 4096,
+          secret: "should not cross the wire",
+        };
+      },
+    };
+  });
+  const { value: before } = await rpc({ op: "load" });
+  const draft = serialize({
+    ...initial,
+    limits: { timeout: 55, workspace_bytes: 32768 },
+  });
+  const projected = checked(
+    (await rpc({ op: "preview", text: draft })).value.effectiveText,
+  );
+  assert.equal(projected.limits.timeout, 8);
+  assert.notEqual(projected.backend.type, "local");
+  assert.equal((await rpc({ op: "load" })).value.instances.length, 0);
+  await rpc({ op: "save", text: draft, revision: before.revision });
+  await run("one", async () => {
+    const file = await ctx.fs.resolve("note");
+    await ctx.fs.writeText(file, "数据");
+    const { value: s } = await rpc({ op: "load" });
+    assert.equal(s.instances[0].workspaceBytes, 6);
+    assert.equal(s.instances[0].usage, undefined);
+    assert.ok(s.hostUsage.rssBytes > 0);
+    await ctx.fs.writeText(file, "ok");
+  });
+  assert.equal(
+    (await bash("one", "printf one; printf two >&2; printf added > data"))
+      .exitCode,
+    0,
+  );
+  const afterRun = lists;
+  const { value: live } = await rpc({ op: "load" });
+  const [row] = live.instances;
+  assert.equal(lists, afterRun);
+  assert.equal(row.workspaceBytes, 7);
+  assert.equal(row.workspaceFiles, 2);
+  assert.equal(row.workspaceLimit, 32768);
+  assert.equal(row.executions, 1);
+  assert.equal(row.stdoutBytes, 3);
+  assert.equal(row.stderrBytes, 3);
+  assert.deepEqual(row.usage, { cpuPercent: 12.5, rssBytes: 4096 });
+  assert.deepEqual(
+    row.volumes.find((v) => v.path === "/reports"),
+    { path: "/reports", type: "Reports", mode: "sync", access: "只读" },
+  );
+  await rpc({
+    op: "save",
+    revision: live.revision,
+    text: serialize({ ...initial, limits: { timeout: 2 } }),
+  });
+  const { value: view } = await rpc({ op: "preview", id: row.id });
+  assert.equal(checked(view.effectiveText).limits.timeout, 8);
+  assert.deepEqual(
+    checked(view.effectiveText).permissions.effective.filesystem.deny_write,
+    ["/reports"],
+  );
+  assert.ok(!JSON.stringify(view).includes("should not cross"));
+  await bash("one", "rm note");
+  const [updated] = (await rpc({ op: "load" })).value.instances;
+  assert.equal(updated.workspaceBytes, 5);
+  assert.equal(updated.workspaceFiles, 1);
+  await rpc({ op: "release", id: row.id });
+  assert.match((await rpc({ op: "preview", id: row.id })).error, /已释放/);
+});
+
+test("an active script is visible before completion, polling is passive and cancellation ends the record", async (t) => {
+  const { ctx, run, rpc } = await fixture(t);
+  await run("running", async () => {
+    const command = "sleep 20";
+    const shell = await ctx.shell.execute(ctx.shell.resolve({ command }));
+    try {
+      let live;
+      for (let i = 0; i < 50; i++) {
+        const view = (await rpc({ op: "load" })).value;
+        assert.ok(!JSON.stringify(view).includes(command));
+        live = view.instances[0];
+        if (live.running === 1) break;
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      assert.equal(live.running, 1);
+      assert.ok(live.runningSince > 0);
+      assert.equal(live.history.length, 0);
+    } finally {
+      shell.kill();
+    }
+    assert.equal((await shell.result()).aborted, true);
+    const [ended] = (await rpc({ op: "load" })).value.instances;
+    assert.equal(ended.running, 0);
+    assert.equal(ended.runningSince, undefined);
+    assert.equal(ended.history[0].status, "cancelled");
+    assert.equal(ended.executions, 1);
+  });
+});

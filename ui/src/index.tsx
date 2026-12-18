@@ -11,6 +11,8 @@ import {
   type ConsoleHost,
   type Snapshot,
   type Request,
+  type ProcessUsage,
+  type Instance,
 } from "./model.js";
 import { styles } from "./generated.js";
 export type { ConsoleHost, Snapshot, Request } from "./model.js";
@@ -186,13 +188,57 @@ function TableFields({
     </div>
   );
 }
-function saveFile(text: string) {
+function bytes(n: number) {
+  const i = n >= 1048576 ? 2 : n >= 1024 ? 1 : 0;
+  return (
+    (n / 1024 ** i).toLocaleString("zh-CN", { maximumFractionDigits: 2 }) +
+    " " +
+    ["B", "KiB", "MiB"][i]
+  );
+}
+function Usage({ value }: { value?: ProcessUsage }) {
+  if (value?.cpuPercent === undefined && value?.rssBytes === undefined)
+    return <small>后端未提供实例 CPU 和内存采样</small>;
+  return (
+    <small>
+      CPU {value.cpuPercent === undefined ? "待采样" : value.cpuPercent + "%"}
+      　常驻内存{" "}
+      {value.rssBytes === undefined ? "无数据" : bytes(value.rssBytes)}
+    </small>
+  );
+}
+function Volumes({ row }: { row: Instance }) {
+  return (
+    <div className="bs-volumes">
+      {row.volumes.map((v) => (
+        <div key={v.path}>
+          <strong>{v.path}</strong>
+          <span>{v.type}</span>
+          <span>{v.access}</span>
+          <span>{hints[v.mode] ?? v.mode}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+function Effective({ text }: { text: string }) {
+  return (
+    <div className="bs-effective">
+      <pre>{text}</pre>
+      <button onClick={() => saveFile(text, "sandbox.effective.toml")}>
+        下载生效 TOML
+      </button>
+      <small>保留凭据引用。宿主私有连接参数与动态卷由部署方另行提供。</small>
+    </div>
+  );
+}
+function saveFile(text: string, name = "sandbox.toml") {
   const url = URL.createObjectURL(
       new Blob([text], { type: "application/toml" }),
     ),
     a = document.createElement("a");
   a.href = url;
-  a.download = "sandbox.toml";
+  a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
@@ -212,6 +258,12 @@ export function SandboxConfigurator({ host }: { host?: ConsoleHost }) {
   const [snap, setSnap] = useState<Snapshot>(),
     file = useRef<HTMLInputElement>(null);
   const [platform, setPlatform] = useState("macos");
+  const [preview, setPreview] = useState<{
+    id?: string;
+    text: string;
+    draft: string;
+    scope: string;
+  }>();
   let data: Config = initial,
     errors: string[] = [],
     invalid = false;
@@ -255,7 +307,16 @@ export function SandboxConfigurator({ host }: { host?: ConsoleHost }) {
       return;
     setPending(true);
     setMessage("");
-    host({ op, scope, id, text, revision: snap?.revision })
+    setPreview(undefined);
+    host({
+      op,
+      scope,
+      id,
+      ...(!id && ["save", "probe", "check", "preview"].includes(op)
+        ? { text }
+        : {}),
+      revision: snap?.revision,
+    })
       .then((s) => {
         if (["save", "load", "reset"].includes(op)) {
           setText(s.text);
@@ -263,8 +324,17 @@ export function SandboxConfigurator({ host }: { host?: ConsoleHost }) {
           setPage(0);
         } else
           setSnap((prev) =>
-            prev ? { ...prev, instances: s.instances } : prev,
+            prev
+              ? {
+                  ...prev,
+                  instances: s.instances,
+                  hostUsage: s.hostUsage,
+                  scopes: s.scopes,
+                }
+              : prev,
           );
+        if (op === "preview" && s.effectiveText)
+          setPreview({ id, text: s.effectiveText, draft: text, scope });
         setMessage(s.notice ?? "");
       })
       .catch((e) => setMessage(e instanceof Error ? e.message : "操作失败"))
@@ -276,19 +346,33 @@ export function SandboxConfigurator({ host }: { host?: ConsoleHost }) {
   useEffect(() => {
     if (page !== 5 || !host || !snap) return;
     let live = true;
-    const timer = setInterval(() => {
-      if (!pending)
-        host({ op: "load", scope: snap.scope })
-          .then((s) => {
-            if (live)
-              setSnap((prev) =>
-                prev ? { ...prev, instances: s.instances } : prev,
-              );
-          })
-          .catch(() => {
-            if (live) setMessage("刷新失败，请检查宿主连接");
-          });
-    }, 5000);
+    let fetching = false;
+    const refresh = () => {
+      if (pending || fetching) return;
+      fetching = true;
+      host({ op: "load", scope: snap.scope })
+        .then((s) => {
+          if (live)
+            setSnap((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    instances: s.instances,
+                    hostUsage: s.hostUsage,
+                    scopes: s.scopes,
+                  }
+                : prev,
+            );
+        })
+        .catch(() => {
+          if (live) setMessage("刷新失败，请检查宿主连接");
+        })
+        .finally(() => {
+          fetching = false;
+        });
+    };
+    refresh();
+    const timer = setInterval(refresh, 5000);
     return () => {
       live = false;
       clearInterval(timer);
@@ -561,6 +645,14 @@ export function SandboxConfigurator({ host }: { host?: ConsoleHost }) {
                     内置 /workspace 为会话私有工作区。TOML
                     只声明宿主目录，HTTP、S3 等卷由宿主通过 SDK 授权。
                   </p>
+                  {snap?.instances
+                    .filter((row) => row.scope === snap.scope)
+                    .map((row) => (
+                      <details key={row.id} open>
+                        <summary>当前实例的文件视图</summary>
+                        <Volumes row={row} />
+                      </details>
+                    ))}
                   {Object.entries(cfg.mounts ?? {}).map(([name, item], i) => {
                     const m = item as Config;
                     return (
@@ -725,6 +817,25 @@ export function SandboxConfigurator({ host }: { host?: ConsoleHost }) {
               {page === 4 && (
                 <section>
                   <h2>编辑 TOML</h2>
+                  {snap && (
+                    <>
+                      <button
+                        disabled={!valid || pending}
+                        onClick={() => request("preview")}
+                      >
+                        预览生效配置
+                      </button>
+                      <small>
+                        合并本次草稿与管理员限制。会话权限和动态挂载请在「运行实例」核对。
+                      </small>
+                      {preview &&
+                        !preview.id &&
+                        preview.scope === snap.scope &&
+                        preview.draft === text && (
+                          <Effective text={preview.text} />
+                        )}
+                    </>
+                  )}
                   <p>请勿填写明文密钥。表单编辑会重新排版并移除注释。</p>
                   <textarea
                     className="bs-editor"
@@ -741,7 +852,14 @@ export function SandboxConfigurator({ host }: { host?: ConsoleHost }) {
               {page === 5 && snap && (
                 <section>
                   <h2>运行实例 · {snap.instances.length}</h2>
-                  <p>每 5 秒刷新。仅显示本宿主管理的会话和最近的执行结果。</p>
+                  <p>每 5 秒刷新。每个实例保留最近 20 次执行记录。</p>
+                  {snap.hostUsage && (
+                    <div className="bs-host">
+                      <strong>DSH 宿主进程</strong>
+                      <Usage value={snap.hostUsage} />
+                      <small>宿主整体占用，单个 CPU 核心满载为 100%。</small>
+                    </div>
+                  )}
                   {!snap.instances.length && (
                     <p>尚无实例。首次使用已接入的工具时会创建会话。</p>
                   )}
@@ -754,20 +872,65 @@ export function SandboxConfigurator({ host }: { host?: ConsoleHost }) {
                         {row.instanceId ?? "按需分配"} · {row.age} 秒 ·{" "}
                         {row.running} 项执行中
                       </small>
-                      <p>{row.mounts.join(" · ")}</p>
-                      <p>
-                        增量传输 ↑ {row.sent} B　↓ {row.received} B
-                      </p>
+                      <Usage value={row.usage} />
+                      <div className="bs-metrics">
+                        <div>
+                          已提交工作区
+                          <strong>
+                            {bytes(row.workspaceBytes)}
+                            {row.workspaceLimit !== undefined
+                              ? " / " + bytes(row.workspaceLimit)
+                              : ""}{" "}
+                            · {row.workspaceFiles} 个文件
+                          </strong>
+                        </div>
+                        <div>
+                          累计执行
+                          <strong>
+                            {row.executions} 次 · {row.elapsedMs} ms
+                          </strong>
+                        </div>
+                        <div>
+                          返回输出 / 错误
+                          <strong>
+                            {bytes(row.stdoutBytes)} / {bytes(row.stderrBytes)}
+                          </strong>
+                        </div>
+                        <div>
+                          增量传输
+                          <strong>
+                            ↑ {bytes(row.sent)}　↓ {bytes(row.received)}
+                          </strong>
+                        </div>
+                      </div>
+                      {row.runningSince !== undefined && (
+                        <p>
+                          正在执行，开始于{" "}
+                          {new Date(row.runningSince).toLocaleTimeString()}
+                        </p>
+                      )}
+                      <Volumes row={row} />
                       {row.history.map((h, i) => (
                         <small key={i}>
-                          {h.kind} · {h.status} · {h.elapsedMs} ms
+                          {new Date(h.endedAt).toLocaleTimeString()} · {h.kind}{" "}
+                          · {h.status} · {h.elapsedMs} ms
                         </small>
                       ))}
-                      <button
-                        onClick={() => request("release", snap.scope, row.id)}
-                      >
-                        释放实例
-                      </button>
+                      <div className="bs-actions">
+                        <button
+                          onClick={() => request("preview", snap.scope, row.id)}
+                        >
+                          查看实例配置
+                        </button>
+                        <button
+                          onClick={() => request("release", snap.scope, row.id)}
+                        >
+                          释放实例
+                        </button>
+                      </div>
+                      {preview?.id === row.id && (
+                        <Effective text={preview.text} />
+                      )}
                     </div>
                   ))}
                 </section>

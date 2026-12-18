@@ -95,6 +95,8 @@ export class SandboxShell extends ShellExecutor {
           maxOutputBytes: spec.stdoutMaxBytes,
           env: spec.env,
         });
+        w.stats.stdoutBytes += Buffer.byteLength(r.stdout);
+        w.stats.stderrBytes += Buffer.byteLength(r.stderr);
         return {
           ...start,
           exitCode: r.exitCode,
