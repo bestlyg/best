@@ -11,13 +11,13 @@ pageClass: api-reference api-detail
 
 <!-- api:ExecutionStartEvent -->
 
-接口 · `import type { ExecutionStartEvent } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/plugins.mts#L26)
+接口 · `import type { ExecutionStartEvent } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/plugins.mts#L50)
 
 ## 成员与类型
 
 | [`ExecutionStartEvent`](#executionstartevent) · 成员与类型 | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="executionstartevent-op" data-path="op" href="#executionstartevent-op"><code>op</code></a><br><code class="api-type">"execution.start"</code><br><small>只读 · 字段 · 必填</small> | 事件名称，可取 session.open、instance.open、execution.start、execution.end 或 session.close。 |
+| <a class="api-member" id="executionstartevent-op" data-path="op" href="#executionstartevent-op"><code>op</code></a><br><code class="api-type">"execution.start"</code><br><small>只读 · 字段 · 必填</small> | 事件名称，用于区分会话、实例、执行和工作区传输事件。 |
 | <a class="api-member" id="executionstartevent-sandboxid" data-path="sandboxId" href="#executionstartevent-sandboxid"><code>sandboxId</code></a><br><code class="api-type">string</code><br><small>只读 · 字段 · 必填</small> | 本次打开的句柄 ID。可传给 Sandbox.get 查询活动会话。 |
 | <a class="api-member" id="executionstartevent-backend" data-path="backend" href="#executionstartevent-backend"><code>backend</code></a><br><code class="api-type">string</code><br><small>只读 · 字段 · 必填</small> | 发出事件的会话所用后端名称。 |
 | <a class="api-member" id="executionstartevent-callid" data-path="callId" href="#executionstartevent-callid"><code>callId</code></a><br><code class="api-type">string</code><br><small>只读 · 字段 · 必填</small> | execution.start 和 execution.end 中用于关联同一次执行的编号。 |

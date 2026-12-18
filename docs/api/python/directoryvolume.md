@@ -11,9 +11,9 @@ pageClass: api-reference api-detail
 
 <!-- api:DirectoryVolume -->
 
-类 · `from best_sandbox import DirectoryVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/volumes.py#L313)
+类 · `from best_sandbox import DirectoryVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/volumes.py#L319)
 
-**方法索引**　[`__init__`](#directoryvolume-init) · [`execution_view`](#directoryvolume-execution-view) · [`metadata_sizes`](#directoryvolume-metadata-sizes) · [`search_candidates`](#directoryvolume-search-candidates) · [`stat`](#directoryvolume-stat) · [`listdir`](#directoryvolume-listdir) · [`iterdir`](#directoryvolume-iterdir) · [`read`](#directoryvolume-read) · [`read_range`](#directoryvolume-read-range) · [`commit`](#directoryvolume-commit) · [`unlink`](#directoryvolume-unlink) · [`mkdir`](#directoryvolume-mkdir) · [`rmdir`](#directoryvolume-rmdir) · [`rename`](#directoryvolume-rename)
+**方法索引**　[`__init__`](#directoryvolume-init) · [`execution_view`](#directoryvolume-execution-view) · [`list_tree`](#directoryvolume-list-tree) · [`metadata_sizes`](#directoryvolume-metadata-sizes) · [`search_candidates`](#directoryvolume-search-candidates) · [`stat`](#directoryvolume-stat) · [`listdir`](#directoryvolume-listdir) · [`iterdir`](#directoryvolume-iterdir) · [`read`](#directoryvolume-read) · [`read_range`](#directoryvolume-read-range) · [`commit`](#directoryvolume-commit) · [`unlink`](#directoryvolume-unlink) · [`mkdir`](#directoryvolume-mkdir) · [`rmdir`](#directoryvolume-rmdir) · [`rename`](#directoryvolume-rename)
 
 ## 成员与类型
 
@@ -38,6 +38,15 @@ pageClass: api-reference api-detail
 | [`DirectoryVolume`](#directoryvolume) · `execution_view` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="directoryvolume-execution-view" data-path="execution_view" href="#directoryvolume-execution-view"><code>execution_view()</code></a><br><code class="api-type"><a href="./volume">Volume</a></code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 为单次执行创建只读查询视图。默认返回自身，同一来源的实时读取与元数据请求共用此视图。 |
+
+## `list_tree`
+
+| [`DirectoryVolume`](#directoryvolume) · `list_tree` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="directoryvolume-list-tree" data-path="list_tree" href="#directoryvolume-list-tree"><code>list_tree()</code></a><br><code class="api-type">Mapping&#91;str, list&#91;<a href="./volumeentry">VolumeEntry</a>&#93;&#93; &#124; None</code><br><small>async · 方法返回 · 来自 [Volume](./volume)</small> | 一次获取当前目录及其直接子目录的完整列表。相对键为空字符串表示当前目录，无法完整返回时请返回空值，由 SDK 分页读取。 |
+| <a class="api-member" id="directoryvolume-list-tree-path" data-path="list_tree.path" href="#directoryvolume-list-tree-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+| <a class="api-member" id="directoryvolume-list-tree-max-entries" data-path="list_tree.max_entries" href="#directoryvolume-list-tree-max-entries"><code>max_entries</code></a><br><code class="api-type">int</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 本批次所有目录累计允许的最大条目数。 |
+| <a class="api-member" id="directoryvolume-list-tree-max-bytes" data-path="list_tree.max_bytes" href="#directoryvolume-list-tree-max-bytes"><code>max_bytes</code></a><br><code class="api-type">int</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 本批次元数据预算，单位为字节。无需读取正文。 |
 
 ## `metadata_sizes`
 

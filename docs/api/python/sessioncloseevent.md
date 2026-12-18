@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:SessionCloseEvent -->
 
-类 · `from best_sandbox import SessionCloseEvent` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/plugins.py#L23)
+类 · `from best_sandbox import SessionCloseEvent` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/plugins.py#L54)
 
 ## 成员与类型
 
@@ -19,7 +19,7 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="sessioncloseevent-sandbox-id" data-path="sandbox_id" href="#sessioncloseevent-sandbox-id"><code>sandbox_id</code></a><br><code class="api-type">str</code><br><small>只读 · 字段 · 必填</small> | 本次打开的句柄 ID。可传给 Sandbox.get 查询活动会话。 |
 | <a class="api-member" id="sessioncloseevent-backend" data-path="backend" href="#sessioncloseevent-backend"><code>backend</code></a><br><code class="api-type">str</code><br><small>只读 · 字段 · 必填</small> | 发出事件的会话所用后端名称。 |
-| <a class="api-member" id="sessioncloseevent-op" data-path="op" href="#sessioncloseevent-op"><code>op</code></a><br><code class="api-type">Literal&#91;'session.close'&#93;</code><br><small>只读 · 固定 · 值 `'session.close'`</small> | 事件名称，可取 session.open、instance.open、execution.start、execution.end 或 session.close。 |
+| <a class="api-member" id="sessioncloseevent-op" data-path="op" href="#sessioncloseevent-op"><code>op</code></a><br><code class="api-type">Literal&#91;'session.close'&#93;</code><br><small>只读 · 固定 · 值 `'session.close'`</small> | 事件名称，用于区分会话、实例、执行和工作区传输事件。 |
 
 ## 定义与源码注释
 

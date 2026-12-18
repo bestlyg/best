@@ -84,6 +84,46 @@ class DatabaseVolume(_Stream):
         if path and not self._info(db, path).is_dir:
             raise NotADirectoryError(path)
 
+    async def list_tree(
+        self, path: str, max_entries: int, max_bytes: int
+    ) -> dict[str, list[VolumeEntry]] | None:
+        if not self.capabilities.listdir or not self.capabilities.read:
+            raise PermissionError(path)
+        if any(type(n) is not int or n <= 0 for n in (max_entries, max_bytes)):
+            raise ValueError("Invalid directory limits")
+        limit = min(100000, max_entries)
+
+        def read(db):
+            self._directory(db, path)
+            output = {"": []}
+            cost = 512 + len(path.encode())
+            for i, (parent, name, size, version) in enumerate(
+                db.execute(
+                    "SELECT parent,name,length(content) AS size,version FROM sandbox_files WHERE namespace=? AND parent IN (SELECT ? UNION ALL SELECT path FROM sandbox_files WHERE namespace=? AND parent=? AND content IS NULL LIMIT ?) ORDER BY parent,name LIMIT ?",
+                    (self._ns, path, self._ns, path, limit + 1, limit + 1),
+                )
+            ):
+                cost += (
+                    256
+                    + (256 if size is None else 0)
+                    + len(parent.encode())
+                    + 2 * len(name.encode())
+                    + len(version.encode())
+                )
+                if i >= limit or cost > max_bytes:
+                    return None
+                key = "" if parent == path else parent.rsplit("/", 1)[-1]
+                output.setdefault(key, []).append(
+                    VolumeEntry(
+                        name, "directory" if size is None else "file", size, version
+                    )
+                )
+                if not key and size is None:
+                    output.setdefault(name, [])
+            return output
+
+        return await self._run(read)
+
     async def iterdir(self, path: str) -> AsyncIterator[VolumeEntry]:
         if not self.capabilities.listdir:
             raise PermissionError(path)

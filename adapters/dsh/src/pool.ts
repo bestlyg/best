@@ -10,6 +10,13 @@ export class Pool {
       const box = config.create({
         plugins: [
           {
+            onBeforeExecute: (scope, signal) => {
+              const plugin = this.hooks.get(scope.sandboxId);
+              if (!plugin?.onBeforeExecute) throw Error("执行会话尚未绑定");
+              return plugin.onBeforeExecute(scope, signal);
+            },
+            onSessionInvalidated: (e) =>
+              this.hooks.get(e.sandboxId)?.onSessionInvalidated?.(e),
             onInstanceOpen: (e) =>
               this.hooks.get(e.sandboxId)?.onInstanceOpen?.(e),
             onExecutionStart: (e) =>

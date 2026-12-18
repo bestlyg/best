@@ -104,6 +104,14 @@ export abstract class Volume {
   executionView(): Volume {
     return this;
   }
+  /** Complete listings keyed by "" for the requested path and immediate subdirectory names. Decline oversized batches. */
+  async listTree(
+    path: string,
+    maxEntries: number,
+    maxBytes: number,
+  ): Promise<ReadonlyMap<string, readonly VolumeEntry[]> | undefined> {
+    return undefined;
+  }
   /** Return byte sizes in input order, or undefined to let the SDK query individual files. */
   async metadataSizes(
     paths: readonly string[],

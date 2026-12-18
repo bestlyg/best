@@ -31,9 +31,20 @@ await checkBackendContract(backend)
 
 两端的 `test_extension_contracts.py` 和 `extension-contracts.test.mjs` 读取同一份 `contracts/bridge.json`。修改卷行为时同步验证权限过滤、批量结果、视图生命周期和输入输出限制。
 
+## 验证执行前准备和回收
+
+```bash
+pnpm run build
+uv run --locked pytest -q python/tests/test_execution_resources.py integration/test_portable_vfs.py
+node --test typescript/test/execution-resources.test.mjs
+pnpm run test:console
+```
+
+两端验证临时资源的可见范围、授权失败、失效通知、写回冲突、精确取回空闲实例和故障保留。销毁重试以模拟云提供方注入短暂错误及 404。DSH 单独核对共享 Fork、恢复和预设授权。真实云环境仍需用受信配置跑[云端复用探针](#核对云端实例复用)，并从控制面核对回收记录。
+
 ## 验证文件视图
 
-两端的 `test_views.py` 和 `views.test.mjs` 验证文件别名、子树、生成次数、只读约束、私有修改、Git 提交、ZIP 和 SQLite。跨语言测试在同一个 SQLite 文件中核对版本冲突。分页用一万个模拟条目核对首屏、回退和续读，真实 FUSE 挂载需要额外启用下文对应环境。
+两端的 `test_views.py` 和 `views.test.mjs` 验证文件别名、子树、生成次数、只读约束、私有修改、Git 提交、ZIP 和 SQLite。跨语言测试在同一个 SQLite 文件中核对版本冲突。`test_two_level_sqlite_listing_transactions` 让两个 SDK 读取同一个 SQLite 库中的 100 个目录和 10000 个文件。依次访问根目录与全部子目录时，默认批量读取使用 1 次读事务，关闭预取后使用 101 次。这里统计宿主元数据查询，不包含 FUSE 内核调用和网络耗时。分页用一万个模拟条目核对首屏、回退和续读，真实 FUSE 挂载需要额外启用下文对应环境。
 
 ```sh
 pnpm run build

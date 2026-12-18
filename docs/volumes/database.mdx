@@ -4,6 +4,8 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 需要重启后继续访问文件，又希望 Python 和 Node 共用一个本地存储时，可以把文件保存到宿主专用的 SQLite 库。每个文件有独立的版本号，命名空间由宿主选择。
 
+只读实时挂载会尝试[两层批量列举](./budgets#batch)。同一 SQLite 读事务按命名空间查询名称、版本和内容长度，单批受 `directory_prefetch_entries` 和在途字节限制。超出预算时退回原有的 128 项游标分页。写入卷继续使用分页与版本检查。
+
 ## 在两个 SDK 中使用
 
 <Tabs>

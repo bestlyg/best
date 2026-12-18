@@ -196,3 +196,68 @@ test("a restricted view cannot replace the complete checkpoint with a filtered c
     "private",
   );
 });
+
+test("explicit shared forks, scoped preparation, invalidation and restore", async (t) => {
+  const reasons = [];
+  const { host, attach, call } = await setup(t, {
+    forkPolicy: "share",
+    prepare: async (target) => ({ env: { SOURCE_ID: target.session } }),
+    onInvalidated: (_, e) => reasons.push(e.reason),
+  });
+  attach("parent");
+  await call("parent", "upload", "f", btoa("before"));
+  attach("fork", "workspace-write", "parent", false);
+  assert.equal(host.root("fork"), "session:parent");
+  assert.equal(
+    atob((await call("fork", "download", "/workspace/f")).data),
+    "before",
+  );
+  await host.withSession("fork", async (w) => {
+    assert.equal(
+      (await w.session.bash('printf "$SOURCE_ID"')).stdout,
+      "session:parent",
+    );
+  });
+  await host.invalidate("fork", "permission_revoked");
+  assert.deepEqual(reasons, ["permission_revoked"]);
+  assert.equal((await call("parent", "info")).reason, "permission_revoked");
+  assert.equal(
+    atob((await call("parent", "download", "/workspace/f")).data),
+    "before",
+  );
+  assert.equal((await call("parent", "info")).reason, undefined);
+});
+
+test("template allowlist keeps endpoint and network grants locked", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "bs-templates-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const key = join(dir, "key"),
+    base = join(dir, "base.toml");
+  const preset = (id, url = "https://example.invalid") =>
+    '[backend]\ntype="cube"\n[backend.cube]\ntemplate=' +
+    JSON.stringify(id) +
+    "\nendpoint=" +
+    JSON.stringify(url) +
+    '\nsandbox_url="https://guest.invalid"\napi_key_file=' +
+    JSON.stringify(key);
+  await writeFile(base, preset("small"));
+  await writeFile(key, "fixture");
+  const { attach, call } = await setup(t, {
+    base,
+    templates: { cube: ["large"] },
+    presets: {
+      allowed: preset("large"),
+      bad: preset("untrusted"),
+      host: preset("large", "https://other.invalid"),
+      network: preset("large") + '\n[permissions.remote.network]\nmode="allow"',
+    },
+  });
+  for (const name of ["bad", "host", "network", "allowed"]) {
+    attach(name);
+    await call(name, "select", undefined, name);
+    if (name === "allowed") {
+      await call(name, "list");
+      assert.equal((await call(name, "info")).network, "deny");
+    } else await assert.rejects(call(name, "list"), /批准|联网/);
+  }
+});

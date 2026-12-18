@@ -17,6 +17,36 @@ if TYPE_CHECKING:
 from ._transport import BackendExecution, SandboxBackend, _reply, _wire, prepare_guest
 
 
+async def _destroy(delete):
+    """Only retry an idempotent provider delete. Never repeat a script."""
+    for attempt in range(3):
+        try:
+            await delete()
+            return
+        except Exception as error:
+            status = getattr(error, "status_code", None) or getattr(
+                getattr(error, "response", None), "status_code", None
+            )
+            if status == 404 or type(error).__name__ == "SandboxNotFoundException":
+                return
+            transient = status in (502, 503, 504) or (
+                not status
+                and (
+                    isinstance(error, (TimeoutError, ConnectionError))
+                    or type(error).__name__
+                    in (
+                        "ConnectError",
+                        "ReadTimeout",
+                        "ConnectTimeout",
+                        "TimeoutException",
+                    )
+                )
+            )
+            if not transient or attempt == 2:
+                raise
+            await asyncio.sleep(0.1 * 2**attempt)
+
+
 async def _wait_for_cube(vm):
     """Probe only the authenticated guest route. Never retry a command."""
     import httpx
@@ -90,11 +120,14 @@ class E2BSandboxBackend(SandboxBackend):
         volume_mode="sync",
         max_instances=4,
         idle_seconds=0,
+        failure_retention_seconds=0,
         provider=None,
     ):
         if (
             not template
             or not api_key
+            or type(failure_retention_seconds) is not int
+            or not 0 <= failure_retention_seconds <= 600
             or type(idle_seconds) is not int
             or not 0 <= idle_seconds <= 600
             or type(max_instances) is not int
@@ -116,6 +149,8 @@ class E2BSandboxBackend(SandboxBackend):
         self._slots = asyncio.Semaphore(max_instances)
         self._idle = {}
         self._ttl = idle_seconds
+        self._retention = failure_retention_seconds
+        self._failed_deletes = {}
 
     async def _allocate(self, owner=None):
         options = (
@@ -150,7 +185,7 @@ class E2BSandboxBackend(SandboxBackend):
             if not vm.traffic_access_token:
                 # Allocation already succeeded. Reject before executing guest RPCs
                 # but keep the handle long enough to release the remote resource.
-                await vm.kill()
+                await self._delete(vm)
                 raise RuntimeError("Cube traffic authentication required")
             return vm
         return await AsyncSandbox.create(**options)
@@ -178,10 +213,27 @@ class E2BSandboxBackend(SandboxBackend):
                     if (vm.metadata or {}).get("best_sandbox_owner") == owner:
                         owned.append(vm.sandbox_id)
         for sandbox_id in owned:
-            await AsyncSandbox.kill(sandbox_id, **opts)
+            await _destroy(lambda sid=sandbox_id: AsyncSandbox.kill(sid, **opts))
 
     async def open(self, scope: SessionScope) -> BackendExecution:
         return await self._open(scope)
+
+    async def open_existing(
+        self, scope: SessionScope, instance_id: str
+    ) -> BackendExecution:
+        """Claim only an idle lease of this exact identity and ID. Never allocate."""
+        pair = self._idle.get(scope.identity)
+        if not instance_id or not pair or pair[0].sandbox_id != instance_id:
+            raise RuntimeError("Instance unavailable")
+        return await self._open(scope)
+
+    async def _delete(self, vm):
+        try:
+            await _destroy(vm.kill)
+        except BaseException:
+            self._failed_deletes[vm.sandbox_id] = vm
+            raise
+        self._failed_deletes.pop(vm.sandbox_id, None)
 
     async def _open(self, scope, owner=None):
         key = scope.identity
@@ -192,6 +244,10 @@ class E2BSandboxBackend(SandboxBackend):
         else:
             if self._slots.locked() and self._idle:
                 await self._discard(next(iter(self._idle)))
+            if self._failed_deletes:
+                raise RuntimeError(
+                    "Cloud cleanup pending. Close the backend before allocating more instances"
+                )
             if self._slots.locked():
                 raise RuntimeError("Instance capacity exhausted")
             await self._slots.acquire()
@@ -204,7 +260,7 @@ class E2BSandboxBackend(SandboxBackend):
                 try:
                     if not allocation.cancelled():
                         with contextlib.suppress(Exception):
-                            await (await allocation).kill()
+                            await self._delete(await allocation)
                 finally:
                     self._slots.release()
                 raise
@@ -215,14 +271,19 @@ class E2BSandboxBackend(SandboxBackend):
             worker = await _cloud_prepare(vm)
         except BaseException:
             try:
-                await vm.kill()
+                await self._delete(vm)
             finally:
                 self._slots.release()
             raise
         usable = True
+        failed = False
+
+        def retire():
+            nonlocal usable
+            usable = False
 
         async def run(cfg, dispatch):
-            nonlocal usable
+            nonlocal usable, failed
             if not usable:
                 if cfg.get("purgeCache"):
                     # Direct cloud handles destroy the whole VM after an unknown result.
@@ -269,6 +330,8 @@ class E2BSandboxBackend(SandboxBackend):
                 await proc.wait()
                 if result is None:
                     raise RuntimeError("No runtime result")
+                if not cfg.get("purgeCache"):
+                    failed = bool(result.get("exitCode"))
                 return result
             except BaseException:
                 # The manager retires the VM once its other leases drain.
@@ -283,29 +346,37 @@ class E2BSandboxBackend(SandboxBackend):
                             await proc.disconnect()
                 raise
 
-        async def expire():
-            await asyncio.sleep(self._ttl)
-            await self._discard(key)
+        async def expire(slot, seconds):
+            await asyncio.sleep(seconds)
+            with contextlib.suppress(Exception):
+                await self._discard(slot)
 
         async def release():
             retained = False
             try:
-                if self._ttl and usable and key not in self._idle:
+                debug = failed and self._retention
+                seconds = self._retention if debug else self._ttl
+                slot = object() if debug else key
+                if seconds and usable and slot not in self._idle:
                     # A failed renewal retires the VM. A concurrent release may
                     # have occupied the identity's slot while we awaited the API.
                     with contextlib.suppress(Exception):
-                        await vm.set_timeout(self._ttl)
-                        if key not in self._idle:
-                            self._idle[key] = (vm, asyncio.create_task(expire()))
+                        await vm.set_timeout(seconds)
+                        if usable and slot not in self._idle:
+                            self._idle[slot] = (
+                                vm,
+                                asyncio.create_task(expire(slot, seconds)),
+                            )
                             retained = True
             finally:
                 if not retained:
                     try:
-                        await vm.kill()
+                        await self._delete(vm)
                     finally:
                         self._slots.release()
 
         handle = BackendExecution.create(run, instance_id=vm.sandbox_id, close=release)
+        handle._retire = retire
         handle._renew = vm.set_timeout
         return handle
 
@@ -316,13 +387,19 @@ class E2BSandboxBackend(SandboxBackend):
             if timer != asyncio.current_task():
                 timer.cancel()
             try:
-                await vm.kill()
+                await self._delete(vm)
             finally:
                 self._slots.release()
 
     async def close(self):
-        for k in list(self._idle):
-            await self._discard(k)
+        results = await asyncio.gather(
+            *(self._delete(vm) for vm in list(self._failed_deletes.values())),
+            *(self._discard(k) for k in list(self._idle)),
+            return_exceptions=True,
+        )
+        for result in results:
+            if isinstance(result, BaseException):
+                raise result
 
 
 def _cube_owned(opts, owner):

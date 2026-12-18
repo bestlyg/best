@@ -43,6 +43,7 @@ const titles: Record<string, string> = {
   host: "主机名",
   port: "端口",
   cli: "命令行程序",
+  failure_retention_seconds: "失败保留（秒）",
   idle_seconds: "空闲保留（秒）",
   max_instances: "最大实例数",
   session_idle_seconds: "空闲回收（秒）",
@@ -68,6 +69,7 @@ const titles: Record<string, string> = {
   io_inflight_bytes: "在途数据",
   io_chunk_bytes: "分块大小",
   volume_fallback_bytes: "整文件回退",
+  directory_prefetch_entries: "目录预取条目上限",
   directory_page_entries: "每页目录项",
   volume_operations: "卷操作数",
   volume_entries: "遍历条目数",
@@ -544,6 +546,7 @@ export function SandboxConfigurator({ host }: { host?: ConsoleHost }) {
                             } as Record<string, string>
                           )[active] ?? "fuse",
                         lifecycle: "execution",
+                        failure_retention_seconds: 0,
                         idle_seconds: 0,
                         max_instances: 4,
                       }}

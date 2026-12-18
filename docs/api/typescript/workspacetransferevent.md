@@ -11,13 +11,13 @@ pageClass: api-reference api-detail
 
 <!-- api:WorkspaceTransferEvent -->
 
-接口 · `import type { WorkspaceTransferEvent } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/plugins.mts#L45)
+接口 · `import type { WorkspaceTransferEvent } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/plugins.mts#L69)
 
 ## 成员与类型
 
 | [`WorkspaceTransferEvent`](#workspacetransferevent) · 成员与类型 | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="workspacetransferevent-op" data-path="op" href="#workspacetransferevent-op"><code>op</code></a><br><code class="api-type">"workspace.transfer"</code><br><small>只读 · 字段 · 必填</small> | 事件名称，可取 session.open、instance.open、execution.start、execution.end 或 session.close。 |
+| <a class="api-member" id="workspacetransferevent-op" data-path="op" href="#workspacetransferevent-op"><code>op</code></a><br><code class="api-type">"workspace.transfer"</code><br><small>只读 · 字段 · 必填</small> | 事件名称，用于区分会话、实例、执行和工作区传输事件。 |
 | <a class="api-member" id="workspacetransferevent-sandboxid" data-path="sandboxId" href="#workspacetransferevent-sandboxid"><code>sandboxId</code></a><br><code class="api-type">string</code><br><small>只读 · 字段 · 必填</small> | 本次打开的句柄 ID。可传给 Sandbox.get 查询活动会话。 |
 | <a class="api-member" id="workspacetransferevent-backend" data-path="backend" href="#workspacetransferevent-backend"><code>backend</code></a><br><code class="api-type">string</code><br><small>只读 · 字段 · 必填</small> | 发出事件的会话所用后端名称。 |
 | <a class="api-member" id="workspacetransferevent-sentbytes" data-path="sentBytes" href="#workspacetransferevent-sentbytes"><code>sentBytes</code></a><br><code class="api-type">number</code><br><small>只读 · 字段 · 必填</small> | 从 SDK 向执行模块发送的文件正文总字节数。 |

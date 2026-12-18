@@ -13,20 +13,38 @@ Cube 和 E2B 可以在连续任务之间保留同一台空闲 VM，以降低下�
 
 例如，四个 Worker 各自设置 `max_instances = 2`，合计最多可申请八台 VM。若整个服务只能使用两台，四个 Worker 都接入同一个上限为 2 的管理器。管理器负责租约与回收，脚本隔离和文件挂载能力仍由底层后端提供。
 
-[会话过期](../concepts/session#expiry)会触发与主动关闭相同的释放流程。下表的 `idle_seconds` 从释放后开始计算，和会话活动期间的 `session_idle_seconds` 分别计时。
+[会话过期](../concepts/session#expiry)时直接云后端会让当前实例退役，普通关闭才会考虑复用。下表的 `idle_seconds` 从释放后开始计算，和会话活动期间的 `session_idle_seconds` 分别计时。
 
 ## 单进程后端参数
 
 | Python / TypeScript | 默认值 | 可选范围 | 影响 |
 |---|---|---|---|
 | `max_instances` / `maxInstances` | 4 | 1–128 的整数 | 单个后端对象管理的实例总量 |
+| `failure_retention_seconds` / `failureRetentionSeconds` | 0 | 0–600 的整数秒 | 最后一次命令明确返回非零状态时，将实例隔离保留供管理员检查 |
 | `idle_seconds` / `idleSeconds` | 0 | 0–600 的整数秒 | 0 表示按次销毁，正值允许空闲保留 |
 
 E2B 和 Cube 的进程内实例池按 [SandboxIdentity](../concepts/identity) 的 `key` 和 `version` 匹配空闲实例。不同后端对象、不同进程不共享实例池。同一后端中，隔离键与版本相同的不同逻辑会话可以复用空闲实例。复用实例不会复用默认工作区。任一项不同，即使 `sessionId` 一致也会分别分配实例。不要在不同安全域间共享后端或依赖池本身完成业务鉴权。
 
+## 仅使用已知实例 {#existing}
+
+使用 [Python open_existing](../api/python/e2bsandboxbackend#e2bsandboxbackend-open-existing) 或 [TypeScript openExisting](../api/typescript/e2bsandboxbackend#e2bsandboxbackend-openexisting) 时，受信宿主传入会话上下文和指定实例 ID。只有本后端空闲池中同时匹配身份键、版本和实例 ID 的对象才能取出。申请失败会报错，不会冷启动另一台 VM。成功后会续期、检查执行模块，调用方负责关闭返回的 `BackendExecution`。该接口不能附着到任意云实例，也不能恢复之前的进程。
+
+## 故障保留与回收 {#retention}
+
+仅在受控调试环境打开故障保留。下例把 E2B 配置中的对应字段放在 `[backend.e2b]` 下也适用。
+
+```toml
+[backend.cube]
+failure_retention_seconds = 120
+```
+
+保留从会话关闭起算，仍计入后端配额。实例不会被另一会话取用。容量不足、提供方超时或后端关闭会提前回收。只保留虚拟机，执行目录和进程仍可能已清理。撤权请主动调用会话的 `invalidate`。执行中断且结果不明的实例直接退役。独立实例管理器要求直接后端的空闲与失败保留都为零。
+
+直接后端删除实例时把 404 视为已回收，对 502、503、504 和可识别的短暂连接错误最多尝试三次。失败的句柄保留在本进程，阻止继续扩容，后端关闭时再尝试清理。进程崩溃后仍需要通过控制面核对。命令、命令回调和文件提交不会因此自动重放。
+
 ## 一次复用的过程
 
-下图适用于直接使用 Cube 或 E2B 的单进程实例池。关闭会话时决定本次 VM 的去向，下一次申请时再用隔离键与版本匹配候选实例。
+下图适用于普通关闭且未触发故障保留的 Cube 或 E2B 单进程实例池。关闭会话时决定本次 VM 的去向，下一次申请时再用隔离键与版本匹配候选实例。
 
 <DecisionDiagram
   title="会话关闭后，这台 VM 会保留吗？"

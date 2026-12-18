@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from ._snapshot import INLINE_LIMIT
 from ._workspace import WORKSPACE_NAME, Transfer, encoded_size
 from .config import ResourceLimits
+from .models import WorkspaceSyncResult
 from .volumes import VOLUME_MAX_BYTES, validate_volume_path
 
 
@@ -94,6 +95,10 @@ class StagedFiles:
             if incremental
             else None
         )
+        self.written = []
+        self.deleted = []
+        self.pending = {}
+        self.conflicts = []
         self.original = {}
         self.updates = {}
 
@@ -151,10 +156,42 @@ class StagedFiles:
                         )
             validate_parents(after)
             self.updates[name] = after
+            before = self.original[name][0]
+            for path in sorted(before.keys() | after.keys()):
+                if (
+                    path not in before
+                    or path not in after
+                    or before[path] != after[path]
+                ):
+                    self.pending["/" + name + "/" + path] = path in after
         if self.transfer and WORKSPACE_NAME in self.original:
             self.transfer.verify(
                 self.original[WORKSPACE_NAME][0], self.updates.get(WORKSPACE_NAME)
             )
 
+    def report(self, status):
+        return WorkspaceSyncResult(
+            status,
+            tuple(self.written),
+            tuple(self.deleted),
+            tuple(self.pending),
+            tuple(self.conflicts),
+            self.transfer.sent_bytes if self.transfer else 0,
+            self.transfer.received_bytes if self.transfer else 0,
+        )
+
+    def progress(self, path, operation):
+        if operation == "conflict":
+            self.conflicts.append(path)
+        elif operation in ("delete", "rmdir"):
+            self.deleted.append(path)
+            if not self.pending[path]:
+                self.pending.pop(path)
+        else:
+            self.written.append(path)
+            self.pending.pop(path)
+
     async def commit(self):
-        await self.vfs._publish(self.updates, self.original, self.transfer)
+        await self.vfs._publish(
+            self.updates, self.original, self.transfer, self.progress
+        )

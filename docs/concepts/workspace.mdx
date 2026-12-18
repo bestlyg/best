@@ -5,6 +5,20 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 每个会话都有一个 `/workspace`。默认情况下，SDK 为它创建独立的可写内存卷。同一会话中的脚本可以通过它传递文件。需要跨会话保留成果时，可以在 `spawn` 绑定自己的卷，或在关闭前保存快照。
 
+## 确认本次写回 {#sync-result}
+
+脚本成功退出后，可以从 [Python 的 session.last_sync](../api/python/workspacesyncresult) 或 [TypeScript 的 session.lastSync](../api/typescript/workspacesyncresult) 核对同步卷。每轮开始后该值清空，拿到本轮结果后再读。并发提交任务的宿主需要在队列外串行读取，避免看到下一轮报告。
+
+| 状态 | 如何处理 |
+|---|---|
+| `committed` | `complete` 为真。检查 `written` 和 `deleted` 中的逻辑路径，包括创建或删除的目录。没有变更时列表为空 |
+| `pending` | 手动提交模式下检查 `pending`，随后调用 `commit()` 或 `discard()` |
+| `failed` | 捕获提交错误后检查 `conflicts`、已写入路径和剩余 `pending`。以宿主版本为准，先核对再决定是否重新生成 |
+| `discarded` | 已放弃尚未提交的修改。报告保留这些路径供核对 |
+| `skipped` | 退出状态、超时或输出策略导致这轮没有收集暂存结果 |
+
+报告只覆盖收到的暂存差异。未取得完整终态时可能没有报告，不能据此承诺所有文件都能恢复。超限仍会报错，SDK 不会猜测来宾未返回的文件名。增量模式还记录两个方向传输的文件正文字节。实时卷、直挂目录和已完成的逐文件写入无法通过丢弃暂存结果撤销。
+
 ## 工作区、临时文件和其他挂载 {#paths}
 
 | 需要做什么 | 宿主怎样访问 | 脚本怎样访问 |

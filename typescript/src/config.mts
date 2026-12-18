@@ -189,6 +189,7 @@ export class SandboxConfig {
         "volume_mode",
         "max_instances",
         "idle_seconds",
+        "failure_retention_seconds",
         "endpoint",
         "sandbox_url",
       ],
@@ -198,6 +199,7 @@ export class SandboxConfig {
         "volume_mode",
         "max_instances",
         "idle_seconds",
+        "failure_retention_seconds",
       ],
       microvm: ["host", "port", "ssh", "identity_file", "volume_mode"],
       agentenv: ["template", "cli"],
@@ -248,6 +250,7 @@ export class SandboxConfig {
           template: v.template,
           maxInstances: v.max_instances,
           idleSeconds: v.idle_seconds,
+          failureRetentionSeconds: v.failure_retention_seconds,
         };
         return key === "cube"
           ? new CubeSandboxBackend({

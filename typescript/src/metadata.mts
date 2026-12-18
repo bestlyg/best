@@ -37,7 +37,7 @@ export class DirectoryCache {
     return [view, p];
   }
   constructor(
-    private vfs: VirtualFileSystem,
+    readonly vfs: VirtualFileSystem,
     readonly budget: Budget,
   ) {}
   clear() {
@@ -61,7 +61,7 @@ export class DirectoryCache {
     this.pending.set(path, pending);
     return request;
   }
-  private start(path: string): Directory {
+  private start(path: string, batch?: readonly VolumeEntry[]): Directory {
     const charge = (child: VolumeEntry) => {
       if (--this.budget.entries < 0)
         this.budget.fail("Volume entry limit exceeded");
@@ -76,10 +76,67 @@ export class DirectoryCache {
       entries: [],
       index: new Map(),
       cost: 256 + Buffer.byteLength(path),
-      cursor: this.vfs.entries(path, charge)[Symbol.asyncIterator](),
+      cursor: this.vfs.entries(path, charge, batch)[Symbol.asyncIterator](),
       done: false,
     };
     return state;
+  }
+  private async batch(path: string, volume: Volume, relative: string) {
+    const b = this.budget,
+      generation = this.key("directory", path);
+    let ceiling = Math.min(
+      b.capacity,
+      Math.floor(b.directoryBytes / 2),
+      b.process,
+    );
+    let limit = Math.min(b.prefetch, b.entries, Math.floor(ceiling / 256));
+    if (
+      limit < 2 ||
+      volume.capabilities.writable ||
+      !volume.capabilities.read ||
+      volume.listTree === Volume.prototype.listTree ||
+      !this.vfs.canBatch(path)
+    )
+      return;
+    const batch = await volume.listTree(relative, limit, ceiling);
+    if (batch === undefined) return;
+    if (!batch.has("") || batch.size > limit + 1)
+      throw Error("Invalid directory batch");
+    const states = new Map<string, Directory>();
+    for (const name of [
+      "",
+      ...Array.from(batch.keys()).filter((n) => n !== ""),
+    ]) {
+      if (
+        name !== "" &&
+        states.get(path)!.index.get(name)?.type !== "directory"
+      )
+        throw Error("Invalid directory batch parent");
+      const full = name ? path + "/" + name : path,
+        entries = batch.get(name)!;
+      if (!Array.isArray(entries) || entries.length > limit)
+        throw Error("Directory batch exceeds limit");
+      limit -= entries.length;
+      const state = this.start(full, entries);
+      for (;;) {
+        const item = await state.cursor.next();
+        if (item.done) break;
+        state.entries.push(item.value);
+        state.index.set(item.value.name, item.value);
+      }
+      state.done = true;
+      ceiling -= state.cost;
+      if (ceiling < 0) b.fail("Directory batch exceeds byte limit");
+      states.set(full, state);
+    }
+    if (generation !== this.key("directory", path))
+      b.fail("Directory changed during batch");
+    for (const [full, state] of states) {
+      const key = this.key("directory", full);
+      if (full !== path && !b.get(key) && !this.pending.has(full))
+        b.put(key, state, state.cost);
+    }
+    return states.get(path);
   }
   private async advance(
     path: string,
@@ -87,7 +144,7 @@ export class DirectoryCache {
     offset: number,
     limit: number,
   ) {
-    const [volume] = this.vfs.resolve(path, "listDir");
+    const [volume, relative] = this.vfs.resolve(path, "listDir");
     const key = this.key("directory", path);
     let state = this.budget.get<Directory>(key);
     if (state) {
@@ -103,7 +160,7 @@ export class DirectoryCache {
     }
     if (!state) {
       if (offset) this.budget.fail("Directory pagination expired");
-      state = this.start(path);
+      state = (await this.batch(path, volume, relative)) ?? this.start(path);
     }
     if (offset > state.entries.length) throw Error("Invalid directory offset");
     try {

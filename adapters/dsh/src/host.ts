@@ -12,6 +12,7 @@ import {
   MemoryVolume,
   type Sandbox,
   type SandboxPlugin,
+  type SessionInvalidatedEvent,
   type SandboxSession,
   type VolumeMounts,
 } from "best-sandbox";
@@ -43,6 +44,14 @@ export type HostOptions = {
   directory?: string;
   mode?: "provider" | "native";
   presets?: Record<string, string>;
+  /** Approved alternatives for the endpoint and credentials pinned in base. */
+  templates?: Partial<Record<"cube" | "e2b", readonly string[]>>;
+  forkPolicy?: "copy" | "share";
+  prepare?: (
+    target: Target,
+    ...args: Parameters<NonNullable<SandboxPlugin["onBeforeExecute"]>>
+  ) => ReturnType<NonNullable<SandboxPlugin["onBeforeExecute"]>>;
+  onInvalidated?: (target: Target, event: SessionInvalidatedEvent) => void;
   maxInstances?: number;
   idleSeconds?: number;
   ripgrep?: string;
@@ -115,6 +124,7 @@ export class SandboxHost {
   private retired = new Set<string>();
   private aliases = new Map<string, string>();
   private forks = new Map<string, { source: string; version?: string }>();
+  private reasons = new Map<string, SessionInvalidatedEvent["reason"]>();
   private selections = new Map<string, string>();
   private active = new Map<string, Promise<World>>();
   private scopes = new Map<string, string>();
@@ -132,6 +142,17 @@ export class SandboxHost {
       opts.mode !== "native"
     )
       throw Error("未知接入模式");
+    if (
+      opts.forkPolicy !== undefined &&
+      !["copy", "share"].includes(opts.forkPolicy)
+    )
+      throw Error("未知分支策略");
+    for (const values of Object.values(opts.templates ?? {}))
+      if (
+        !Array.isArray(values) ||
+        values.some((v) => typeof v !== "string" || !v.trim())
+      )
+        throw Error("模板名单无效");
     if (opts.ownerKey)
       this.directory = join(this.directory, hash(opts.ownerKey));
     for (const n of [opts.maxInstances ?? 16, opts.idleSeconds ?? 300])
@@ -174,6 +195,7 @@ export class SandboxHost {
         this.scopes.get(source) !== child.workspace
       )
         throw Error("不能跨工作区继承");
+      share = share || this.opts.forkPolicy === "share";
       if (share) {
         const original = this.policies.get(source);
         if (!original || original.mode !== p.mode)
@@ -183,6 +205,16 @@ export class SandboxHost {
       const preset = this.selections.get(source);
       if (preset && !share) this.select(p.sessionId!, preset);
     }
+  }
+  lastReason(id: string) {
+    return this.reasons.get(this.root(id));
+  }
+  async invalidate(id: string, reason: SessionInvalidatedEvent["reason"]) {
+    const world = await this.live(id);
+    if (!world) return;
+    await world.session.invalidate(reason);
+    await this.draining.get(world.scope);
+    world.untrack();
   }
   select(id: string, name: string) {
     const key = "session:" + id;
@@ -318,6 +350,13 @@ export class SandboxHost {
     for (const [k, v] of Object.entries(raw.backend ?? {})) {
       if (k === "type") continue;
       for (const [field, value] of Object.entries(v as Config)) {
+        if (
+          field === "template" &&
+          (k === "cube" || k === "e2b") &&
+          base.backend?.[k] &&
+          this.opts.templates?.[k]?.includes(value as string)
+        )
+          continue;
         if (field === "volume_mode" || field === "lifecycle") continue;
         if (
           JSON.stringify(base.backend?.[k]?.[field]) !== JSON.stringify(value)
@@ -453,6 +492,12 @@ export class SandboxHost {
       }
     };
     const plugin: SandboxPlugin = {
+      onBeforeExecute: (scope, signal) =>
+        this.opts.prepare?.(target, scope, signal) ?? {},
+      onSessionInvalidated: (event) => {
+        this.reasons.set(target.session, event.reason);
+        this.opts.onInvalidated?.(target, event);
+      },
       onInstanceOpen: (e) => watch(e.instanceId),
       onExecutionStart: (e) => {
         kinds.set(e.callId, e.kind);
@@ -556,6 +601,7 @@ export class SandboxHost {
         mounts: { ...mounts, "/workspace": workspace },
       });
       opened = session;
+      this.reasons.delete(target.session);
       this.pool.observe(session.sandboxId, plugin);
       watch(session.instanceId);
       stats.mounts = session.inspect().mounts;
@@ -625,6 +671,7 @@ export class SandboxHost {
         this.retired.delete(scope);
         this.scopes.delete(scope);
         this.policies.delete(scope);
+        this.reasons.delete(scope);
         this.selections.delete(scope);
         this.forks.delete(scope);
         this.ephemeral.delete(scope);

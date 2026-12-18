@@ -234,7 +234,9 @@ class Sandbox:
         for session in tuple(self._active.values()):
             remaining = session._remaining(now)
             if remaining <= 0:
-                session._begin_close().add_done_callback(_check_cleanup)
+                session._begin_close("instance_expired").add_done_callback(
+                    _check_cleanup
+                )
             else:
                 delay = min(delay, remaining)
         self._schedule(delay)

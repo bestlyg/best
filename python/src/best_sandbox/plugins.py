@@ -4,10 +4,41 @@ import asyncio
 import inspect
 import json
 import logging
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, field, fields
 from typing import Literal, TypeAlias
+
+from .models import Command, SessionScope
+from .volumes import VolumeMounts
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ExecutionResources:
+    """Read-only inputs, commands and script-visible variables for one invocation."""
+
+    mounts: VolumeMounts = field(default_factory=dict)
+    env: Mapping[str, str] = field(default_factory=dict)
+    commands: Sequence[Command] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class SessionInvalidatedEvent:
+    """A session is retiring. Previously issued handles must be dropped."""
+
+    sandbox_id: str
+    backend: str
+    reason: Literal[
+        "identity_changed",
+        "configuration_changed",
+        "permission_revoked",
+        "instance_expired",
+        "instance_reclaimed",
+        "connection_lost",
+    ]
+    op: Literal["session.invalidated"] = field(
+        init=False, default="session.invalidated"
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -86,6 +117,7 @@ class InstancePoolEvent:
 SandboxEvent: TypeAlias = (
     WorkspaceTransferEvent
     | InstancePoolEvent
+    | SessionInvalidatedEvent
     | SessionOpenEvent
     | SessionCloseEvent
     | InstanceOpenEvent
@@ -96,9 +128,14 @@ SandboxEvent: TypeAlias = (
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class SandboxPlugin:
-    """Synchronous lifecycle callbacks. Each event goes to on_event before its specific hook."""
+    """Await preparation before each call. Lifecycle notifications are synchronous and isolated."""
 
     name: str | None = None
+    on_before_execute: (
+        Callable[[SessionScope], Awaitable[ExecutionResources] | ExecutionResources]
+        | None
+    ) = None
+    on_session_invalidated: Callable[[SessionInvalidatedEvent], None] | None = None
     on_event: Callable[[SandboxEvent], None] | None = None
     on_session_open: Callable[[SessionOpenEvent], None] | None = None
     on_session_close: Callable[[SessionCloseEvent], None] | None = None
@@ -112,6 +149,7 @@ class SandboxPlugin:
 _HOOKS = {
     "workspace.transfer": "on_workspace_transfer",
     "instance.pool": "on_instance_pool",
+    "session.invalidated": "on_session_invalidated",
     "session.open": "on_session_open",
     "session.close": "on_session_close",
     "instance.open": "on_instance_open",
@@ -134,7 +172,9 @@ def _prepare_plugins(plugins: Sequence[SandboxPlugin]) -> tuple[SandboxPlugin, .
     for plugin in result:
         if not isinstance(plugin, SandboxPlugin):
             raise TypeError("Expected SandboxPlugin in plugins")
-        has_hook = False
+        has_hook = plugin.on_before_execute is not None
+        if has_hook and not callable(plugin.on_before_execute):
+            raise TypeError("Expected a preparation callback")
         for name in ("on_event", *_HOOKS.values()):
             hook = getattr(plugin, name)
             if hook is not None:

@@ -6,7 +6,14 @@ import json
 import logging
 from collections import Counter
 
-from best_sandbox import ExecutionEndEvent, Sandbox, SandboxPlugin, logger_plugin
+from best_sandbox import (
+    ExecutionEndEvent,
+    ExecutionResources,
+    MemoryVolume,
+    Sandbox,
+    SandboxPlugin,
+    logger_plugin,
+)
 
 
 async def main():
@@ -19,15 +26,23 @@ async def main():
     def count(event: ExecutionEndEvent) -> None:
         counts[event.status] += 1
 
+    async def prepare(scope):
+        return ExecutionResources(
+            mounts={"/input": MemoryVolume({"value.txt": "42"})},
+            env={"SOURCE": "input/value.txt"},
+        )
+
     box = Sandbox.create(
         plugins=[
+            SandboxPlugin(on_before_execute=prepare),
             logger_plugin(log),
             SandboxPlugin(name="metrics", on_execution_end=count),
         ]
     )
     try:
         async with box.spawn() as session:
-            result = await session.bash("echo 42", call_id="demo")
+            result = await session.bash('cat "$SOURCE"', call_id="demo")
+            assert session.last_sync.complete
             assert result.stdout.strip() == "42"
     finally:
         await box.close()

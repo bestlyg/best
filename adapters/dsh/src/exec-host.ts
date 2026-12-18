@@ -158,7 +158,11 @@ export function transport(
           close,
           ended: finished.then(
             () => new Error("DSH daemon 已退出"),
-            () => new Error("沙盒执行连接中断"),
+            () =>
+              new Error(
+                "沙盒执行连接中断 · " +
+                  (host.lastReason(id) ?? "connection_lost"),
+              ),
           ),
         };
       });

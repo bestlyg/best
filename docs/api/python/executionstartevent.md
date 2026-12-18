@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:ExecutionStartEvent -->
 
-类 · `from best_sandbox import ExecutionStartEvent` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/plugins.py#L42)
+类 · `from best_sandbox import ExecutionStartEvent` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/plugins.py#L73)
 
 ## 成员与类型
 
@@ -21,7 +21,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="executionstartevent-backend" data-path="backend" href="#executionstartevent-backend"><code>backend</code></a><br><code class="api-type">str</code><br><small>只读 · 字段 · 必填</small> | 发出事件的会话所用后端名称。 |
 | <a class="api-member" id="executionstartevent-call-id" data-path="call_id" href="#executionstartevent-call-id"><code>call_id</code></a><br><code class="api-type">str</code><br><small>只读 · 字段 · 必填</small> | execution.start 和 execution.end 中用于关联同一次执行的编号。 |
 | <a class="api-member" id="executionstartevent-kind" data-path="kind" href="#executionstartevent-kind"><code>kind</code></a><br><code class="api-type">Literal&#91;'bash', 'python', 'js', 'ts'&#93;</code><br><small>只读 · 字段 · 必填</small> | execution.start 中要运行的语言名称。 |
-| <a class="api-member" id="executionstartevent-op" data-path="op" href="#executionstartevent-op"><code>op</code></a><br><code class="api-type">Literal&#91;'execution.start'&#93;</code><br><small>只读 · 固定 · 值 `'execution.start'`</small> | 事件名称，可取 session.open、instance.open、execution.start、execution.end 或 session.close。 |
+| <a class="api-member" id="executionstartevent-op" data-path="op" href="#executionstartevent-op"><code>op</code></a><br><code class="api-type">Literal&#91;'execution.start'&#93;</code><br><small>只读 · 固定 · 值 `'execution.start'`</small> | 事件名称，用于区分会话、实例、执行和工作区传输事件。 |
 
 ## 定义与源码注释
 

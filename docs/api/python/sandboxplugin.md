@@ -11,13 +11,15 @@ pageClass: api-reference api-detail
 
 <!-- api:SandboxPlugin -->
 
-类 · `from best_sandbox import SandboxPlugin` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/plugins.py#L98)
+类 · `from best_sandbox import SandboxPlugin` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/plugins.py#L130)
 
 ## 成员与类型
 
 | [`SandboxPlugin`](#sandboxplugin) · 成员与类型 | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="sandboxplugin-name" data-path="name" href="#sandboxplugin-name"><code>name</code></a><br><code class="api-type">str &#124; None</code><br><small>只读 · 字段 · 默认 `None`</small> | 可选的插件名称，供宿主识别。分发顺序只取决于配置顺序。 |
+| <a class="api-member" id="sandboxplugin-on-before-execute" data-path="on_before_execute" href="#sandboxplugin-on-before-execute"><code>on_before_execute</code></a><br><code class="api-type">Callable&#91;&#91;<a href="./sessionscope">SessionScope</a>&#93;, Awaitable&#91;<a href="./executionresources">ExecutionResources</a>&#93; &#124; <a href="./executionresources">ExecutionResources</a>&#93; &#124; None</code><br><small>只读 · 字段 · 默认 `None`</small> | 执行队列内依次等待每个准备钩子。异常直接阻止本次运行。 |
+| <a class="api-member" id="sandboxplugin-on-session-invalidated" data-path="on_session_invalidated" href="#sandboxplugin-on-session-invalidated"><code>on_session_invalidated</code></a><br><code class="api-type">Callable&#91;&#91;<a href="./sessioninvalidatedevent">SessionInvalidatedEvent</a>&#93;, None&#93; &#124; None</code><br><small>只读 · 字段 · 默认 `None`</small> | 会话失效时立即通知宿主断开旧连接。 |
 | <a class="api-member" id="sandboxplugin-on-event" data-path="on_event" href="#sandboxplugin-on-event"><code>on_event</code></a><br><code class="api-type">Callable&#91;&#91;<a href="./sandboxevent">SandboxEvent</a>&#93;, None&#93; &#124; None</code><br><small>只读 · 字段 · 默认 `None`</small> | 接收全部事件。与专用钩子同时存在时先调用本钩子。 |
 | <a class="api-member" id="sandboxplugin-on-session-open" data-path="on_session_open" href="#sandboxplugin-on-session-open"><code>on_session_open</code></a><br><code class="api-type">Callable&#91;&#91;<a href="./sessionopenevent">SessionOpenEvent</a>&#93;, None&#93; &#124; None</code><br><small>只读 · 字段 · 默认 `None`</small> | 会话已登记。此时可能还没有分配计算资源。 |
 | <a class="api-member" id="sandboxplugin-on-session-close" data-path="on_session_close" href="#sandboxplugin-on-session-close"><code>on_session_close</code></a><br><code class="api-type">Callable&#91;&#91;<a href="./sessioncloseevent">SessionCloseEvent</a>&#93;, None&#93; &#124; None</code><br><small>只读 · 字段 · 默认 `None`</small> | 会话已从活动列表移除，包括预启动失败后的清理。 |
@@ -32,8 +34,10 @@ pageClass: api-reference api-detail
 ```python
 @dataclass(frozen=True, slots=True, kw_only=True)
 class SandboxPlugin:
-    """Synchronous lifecycle callbacks. Each event goes to on_event before its specific hook."""
+    """Await preparation before each call. Lifecycle notifications are synchronous and isolated."""
     name: str | None = None
+    on_before_execute: Callable[[SessionScope], Awaitable[ExecutionResources] | ExecutionResources] | None = None
+    on_session_invalidated: Callable[[SessionInvalidatedEvent], None] | None = None
     on_event: Callable[[SandboxEvent], None] | None = None
     on_session_open: Callable[[SessionOpenEvent], None] | None = None
     on_session_close: Callable[[SessionCloseEvent], None] | None = None

@@ -200,3 +200,73 @@ async def test_sqlite_file_versions_cross_language(tmp_path):
     assert (await vol.stat("文档/report")).version == result
     with pytest.raises(FileExistsError):
         await vol.commit("文档/report", b"old", version=version)
+
+
+async def test_two_level_sqlite_listing_transactions(tmp_path):
+    """Count transactions for the same SQLite tree through both SDK metadata caches."""
+    import sqlite3
+    from contextlib import closing
+    from unittest.mock import AsyncMock
+
+    from best_sandbox._budget import Budget
+    from best_sandbox._metadata import DirectoryCache
+    from best_sandbox.database import _SCHEMA
+
+    path = tmp_path / "catalog.sqlite"
+    with closing(sqlite3.connect(path)) as db, db:
+        db.executescript(_SCHEMA)
+        db.executemany(
+            "INSERT INTO sandbox_files VALUES(?,?,?,?,?,?)",
+            (("n", str(i), "", str(i), "0", None) for i in range(100)),
+        )
+        db.executemany(
+            "INSERT INTO sandbox_files VALUES(?,?,?,?,?,?)",
+            (
+                ("n", f"{i}/{j}", str(i), str(j), "v" * 32, b"xyz")
+                for i in range(100)
+                for j in range(100)
+            ),
+        )
+    for options, expected in [({}, 1), ({"directory_prefetch_entries": 1}, 101)]:
+        volume = b.DatabaseVolume(path, "n")
+        volume._run = AsyncMock(wraps=volume._run)
+        budget = Budget(b.ResourceLimits(**options))
+        try:
+            cache = DirectoryCache(b.VirtualFileSystem({"/data": volume}), budget)
+            entries, _ = await cache.get("/data")
+            assert len(entries) == 100
+            for entry in entries:
+                children, _ = await cache.get("/data/" + entry.name)
+                assert len(children) == 100 and all(c.size == 3 for c in children)
+            assert volume._run.await_count == expected
+        finally:
+            budget.close()
+
+    node(
+        """
+        import {readFileSync} from "node:fs";
+        import assert from "node:assert/strict";
+        import {DatabaseVolume, VirtualFileSystem} from "best-sandbox";
+        import {Budget} from "./typescript/dist/budget.mjs";
+        import {DirectoryCache} from "./typescript/dist/metadata.mjs";
+        const path=readFileSync(0,"utf8");
+        for(const [options,expected] of [[{},1],[{directoryPrefetchEntries:1},101]]){
+          const v=new DatabaseVolume(path,"n"), budget=new Budget(options);
+          let count=0;
+          const run=v.run.bind(v);
+          v.run=(...args)=>{count++;return run(...args)};
+          try{
+            const cache=new DirectoryCache(new VirtualFileSystem({"/data":v}),budget);
+            const {entries}=await cache.get("/data");
+            assert.equal(entries.length,100);
+            for(const e of entries){
+              const page=await cache.get("/data/"+e.name);
+              assert.equal(page.entries.length,100);
+              assert.ok(page.entries.every(c=>c.size===3));
+            }
+            assert.equal(count,expected);
+          }finally{budget.close()}
+        }
+    """,
+        str(path).encode(),
+    )

@@ -16,6 +16,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 | `workspace.transfer` | 比较增量传输的发送和接收字节数，判断重复执行是否减少了正文传输 | 不统计协议开销。中断时可能没有事件，收到事件也不能证明已回写 |
 | `execution.end` | 根据最终状态区分成功、失败、取消与超时，适合计算失败率 | 耗时包含排队和准备。事件不携带完整脚本输出，诊断仍需查看调用结果 |
 | `instance.pool` | 按 `action` 分辨管理器的分配、租借、续期、归还与回收，适合核对资源使用 | 由 Python 管理器发出，客户端的会话插件收不到。没有会话句柄 ID |
+| `session.invalidated` | 通知宿主断开旧连接，记录失效原因 | 关闭工作尚未结束，请等待失效调用完成 |
 | `session.close` | 与打开事件配对，检查会话是否正常走到关闭阶段 | 关闭会话后，资源仍可能在池中保留。确认销毁需要核对管理器或云平台记录 |
 
 </div>
@@ -32,6 +33,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 | `workspace.transfer` | `on_workspace_transfer` | `onWorkspaceTransfer` | `sent_bytes`、`received_bytes` |
 | `instance.pool` | `on_instance_pool` | 由 Python 管理器发出 | `instance_id`、`action`、`leases` |
 | `execution.end` | `on_execution_end` | `onExecutionEnd` | `call_id`、`status`、`elapsed_ms` |
+| `session.invalidated` | `on_session_invalidated` | `onSessionInvalidated` | `reason` |
 | `session.close` | `on_session_close` | `onSessionClose` | 无 |
 
 TypeScript 和 [JSON 日志](./logger)中对应的多词字段为 `instanceId`、`callId`、`elapsedMs`、`sentBytes` 和 `receivedBytes`。后端可能不提供实例 ID，Python 此时为 `None`，TypeScript 为 `undefined`。事件中不含脚本正文、环境变量或执行输出。
@@ -50,6 +52,7 @@ session.open
 session.close
 ```
 
+- 自动过期会先发送一次 `session.invalidated`，原因为 `instance_expired`。宿主也可以主动调用 `invalidate`，传入 `identity_changed`、`configuration_changed`、`permission_revoked`、`instance_reclaimed` 或 `connection_lost`。SDK 不会根据脚本非零退出码推测这些原因。
 - 仅使用文件接口时，默认只有 `session.open` 和 `session.close`。
 - 设置 `defer_compute=False` / `deferCompute: false` 时，`instance.open` 在会话打开后、首次提交前发出。预启动失败时只会看到会话打开和关闭。
 - `instance.open` 表示会话获得了执行句柄。后端可能复用了池中的计算资源，不能用它直接统计新建的虚拟机数。

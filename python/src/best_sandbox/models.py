@@ -234,6 +234,23 @@ class CommandResult:
     file: str | None = None
 
 
+@dataclass(frozen=True, slots=True)
+class WorkspaceSyncResult:
+    """Last staged publication. Paths are logical, counts exclude live and bind writes."""
+
+    status: Literal["pending", "committed", "discarded", "failed", "skipped"]
+    written: tuple[str, ...] = ()
+    deleted: tuple[str, ...] = ()
+    pending: tuple[str, ...] = ()
+    conflicts: tuple[str, ...] = ()
+    sent_bytes: int = 0
+    received_bytes: int = 0
+
+    @property
+    def complete(self) -> bool:
+        return self.status == "committed"
+
+
 @dataclass(frozen=True)
 class SandboxResult:
     """Execution output with the call ID, timeout and output limit flags."""

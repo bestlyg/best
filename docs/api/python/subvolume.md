@@ -13,7 +13,7 @@ pageClass: api-reference api-detail
 
 类 · `from best_sandbox import SubVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/views.py#L164)
 
-**方法索引**　[`__init__`](#subvolume-init) · [`execution_view`](#subvolume-execution-view) · [`metadata_sizes`](#subvolume-metadata-sizes) · [`listdir`](#subvolume-listdir) · [`read`](#subvolume-read) · [`search_candidates`](#subvolume-search-candidates) · [`stat`](#subvolume-stat) · [`read_range`](#subvolume-read-range) · [`commit`](#subvolume-commit) · [`unlink`](#subvolume-unlink) · [`rename`](#subvolume-rename) · [`mkdir`](#subvolume-mkdir) · [`rmdir`](#subvolume-rmdir) · [`iterdir`](#subvolume-iterdir)
+**方法索引**　[`__init__`](#subvolume-init) · [`execution_view`](#subvolume-execution-view) · [`list_tree`](#subvolume-list-tree) · [`metadata_sizes`](#subvolume-metadata-sizes) · [`listdir`](#subvolume-listdir) · [`read`](#subvolume-read) · [`search_candidates`](#subvolume-search-candidates) · [`stat`](#subvolume-stat) · [`read_range`](#subvolume-read-range) · [`commit`](#subvolume-commit) · [`unlink`](#subvolume-unlink) · [`rename`](#subvolume-rename) · [`mkdir`](#subvolume-mkdir) · [`rmdir`](#subvolume-rmdir) · [`iterdir`](#subvolume-iterdir)
 
 ## 成员与类型
 
@@ -35,6 +35,15 @@ pageClass: api-reference api-detail
 | [`SubVolume`](#subvolume) · `execution_view` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="subvolume-execution-view" data-path="execution_view" href="#subvolume-execution-view"><code>execution_view()</code></a><br><code class="api-type"><a href="./volume">Volume</a></code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 为单次执行创建只读查询视图。默认返回自身，同一来源的实时读取与元数据请求共用此视图。 |
+
+## `list_tree`
+
+| [`SubVolume`](#subvolume) · `list_tree` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="subvolume-list-tree" data-path="list_tree" href="#subvolume-list-tree"><code>list_tree()</code></a><br><code class="api-type">Mapping&#91;str, list&#91;<a href="./volumeentry">VolumeEntry</a>&#93;&#93; &#124; None</code><br><small>async · 方法返回 · 来自 [Volume](./volume)</small> | 一次获取当前目录及其直接子目录的完整列表。相对键为空字符串表示当前目录，无法完整返回时请返回空值，由 SDK 分页读取。 |
+| <a class="api-member" id="subvolume-list-tree-path" data-path="list_tree.path" href="#subvolume-list-tree-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+| <a class="api-member" id="subvolume-list-tree-max-entries" data-path="list_tree.max_entries" href="#subvolume-list-tree-max-entries"><code>max_entries</code></a><br><code class="api-type">int</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 本批次所有目录累计允许的最大条目数。 |
+| <a class="api-member" id="subvolume-list-tree-max-bytes" data-path="list_tree.max_bytes" href="#subvolume-list-tree-max-bytes"><code>max_bytes</code></a><br><code class="api-type">int</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 本批次元数据预算，单位为字节。无需读取正文。 |
 
 ## `metadata_sizes`
 

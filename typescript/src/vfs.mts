@@ -199,16 +199,22 @@ export class VirtualFileSystem {
     );
   }
   /** @internal */
+  canBatch(path: string) {
+    return !this.permissions.denyRead.some((p) => p.startsWith(path + "/"));
+  }
+  /** @internal */
   async *entries(
     path: string,
     charge?: (entry: VolumeEntry) => void,
+    batch?: readonly VolumeEntry[],
   ): AsyncIterable<VolumeEntry> {
     const [v, p] = this.resolve(path, "listDir");
     const seen = new Set<string>();
     const entries =
-      charge && Object.getPrototypeOf(v) === MemoryVolume.prototype
+      batch ??
+      (charge && Object.getPrototypeOf(v) === MemoryVolume.prototype
         ? (v as MemoryVolume).children(p)
-        : v.iterDir(p);
+        : v.iterDir(p));
     for await (const entry of entries) {
       const { name, type, size, version } = entry;
       if (
@@ -473,8 +479,14 @@ export class VirtualFileSystem {
     snapshots: Map<string, Snapshot>,
     signal: AbortSignal,
     transfer?: Transfer,
+    progress?: (path: string, op: string) => void,
   ) {
-    const jobs: { rank: number; action: () => Promise<unknown> }[] = [];
+    const jobs: {
+      path: string;
+      op: string;
+      rank: number;
+      action: () => Promise<unknown>;
+    }[] = [];
     for (const [name, after] of Object.entries(changes)) {
       const { tree: before, versions } = snapshots.get(name)!;
       for (const rel of new Set([
@@ -485,6 +497,7 @@ export class VirtualFileSystem {
         const prev = before[rel],
           now = Object.hasOwn(after, rel) ? after[rel] : undefined;
         if (prev === now) continue;
+        const path = "/" + name + "/" + rel;
         const replacing =
           prev !== undefined &&
           now !== undefined &&
@@ -498,12 +511,19 @@ export class VirtualFileSystem {
             prev !== null &&
             (!versions.get(rel) ||
               (await v.stat(p)).version !== versions.get(rel))
-          )
+          ) {
+            progress?.(path, "conflict");
             throw Error("Version conflict");
+          }
           jobs.push(
             prev === null
-              ? { rank: -2e8 - p.length, action: () => v.rmdir(p) }
-              : { rank: -3e8, action: () => v.unlink(p) },
+              ? {
+                  path,
+                  op: "rmdir",
+                  rank: -2e8 - p.length,
+                  action: () => v.rmdir(p),
+                }
+              : { path, op: "delete", rank: -3e8, action: () => v.unlink(p) },
           );
         }
         const op =
@@ -521,14 +541,18 @@ export class VirtualFileSystem {
         if (
           ["delete", "write"].includes(op) &&
           (!version || (await v.stat(p)).version !== version)
-        )
+        ) {
+          progress?.(path, "conflict");
           throw Error("Version conflict");
+        }
         const data =
           transfer && name === WORKSPACE_NAME
             ? (transfer.received.get(rel) ?? Buffer.alloc(0))
             : Buffer.from(now ?? "", "base64");
         if (data.length > VOLUME_MAX_BYTES) throw Error("File exceeds limit");
         jobs.push({
+          path,
+          op,
           rank:
             op === "mkdir"
               ? -1e8 + p.length
@@ -555,6 +579,7 @@ export class VirtualFileSystem {
     for (const job of jobs.sort((a, b) => a.rank - b.rank)) {
       signal.throwIfAborted();
       await job.action();
+      progress?.(job.path, job.op);
     }
   }
 

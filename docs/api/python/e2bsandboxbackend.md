@@ -11,7 +11,9 @@ pageClass: api-reference api-detail
 
 <!-- api:E2BSandboxBackend -->
 
-类 · `from best_sandbox import E2BSandboxBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/cloud.py#L77)
+类 · `from best_sandbox import E2BSandboxBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/cloud.py#L107)
+
+**方法索引**　[`__init__`](#e2bsandboxbackend-init) · [`open`](#e2bsandboxbackend-open) · [`open_existing`](#e2bsandboxbackend-open-existing) · [`close`](#e2bsandboxbackend-close)
 
 ## 成员与类型
 
@@ -36,6 +38,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="e2bsandboxbackend-init-volume-mode" data-path="__init__.volume_mode" href="#e2bsandboxbackend-init-volume-mode"><code>volume_mode</code></a><br><code class="api-type">Literal&#91;"sync", "fuse"&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `'sync'` · 调用约定</small> | sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，私有工作区仍会暂存。 |
 | <a class="api-member" id="e2bsandboxbackend-init-max-instances" data-path="__init__.max_instances" href="#e2bsandboxbackend-init-max-instances"><code>max_instances</code></a><br><code class="api-type">int</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `4` · 调用约定</small> | 本后端同时占用的实例数上限，取 1 到 128 的整数，默认 4。全部在用时新申请会失败。 |
 | <a class="api-member" id="e2bsandboxbackend-init-idle-seconds" data-path="__init__.idle_seconds" href="#e2bsandboxbackend-init-idle-seconds"><code>idle_seconds</code></a><br><code class="api-type">int</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `0` · 调用约定</small> | 关闭会话后允许复用空闲实例的秒数。取 0 到 600 的整数，默认 0 立即回收。复用按身份与版本隔离。 |
+| <a class="api-member" id="e2bsandboxbackend-init-failure-retention-seconds" data-path="__init__.failure_retention_seconds" href="#e2bsandboxbackend-init-failure-retention-seconds"><code>failure_retention_seconds</code></a><br><code class="api-type">int</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `0` · 调用约定</small> | 直接云后端在最后一次命令明确失败后隔离保留实例的秒数，范围 0 到 600。默认关闭。 |
 | <a class="api-member" id="e2bsandboxbackend-init-provider" data-path="__init__.provider" href="#e2bsandboxbackend-init-provider"><code>provider</code></a><br><code class="api-type">Callable&#91;..., Awaitable&#91;CloudVM&#93;&#93; &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None` · 调用约定</small> | 自定义的异步实例工厂。默认使用云 SDK。工厂收到的配置含凭证，只能交给受信代码。 |
 
 ## `open`
@@ -44,6 +47,14 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="e2bsandboxbackend-open" data-path="open" href="#e2bsandboxbackend-open"><code>open()</code></a><br><code class="api-type"><a href="./backendexecution">BackendExecution</a></code><br><small>async · 方法返回</small> | 为指定会话创建一个执行句柄。Python 句柄提供 instance_id、异步 run(frame, dispatch) 和 close()。 |
 | <a class="api-member" id="e2bsandboxbackend-open-scope" data-path="open.scope" href="#e2bsandboxbackend-open-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope">SessionScope</a></code><br><small>参数 · 必填</small> | 该句柄绑定的身份、会话与执行编号、权限和默认环境。 |
+
+## `open_existing`
+
+| [`E2BSandboxBackend`](#e2bsandboxbackend) · `open_existing` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="e2bsandboxbackend-open-existing" data-path="open_existing" href="#e2bsandboxbackend-open-existing"><code>open_existing()</code></a><br><code class="api-type"><a href="./backendexecution">BackendExecution</a></code><br><small>async · 方法返回</small> | 仅取得本后端空闲池中匹配身份、版本和实例 ID 的句柄。未命中会报错，调用方负责关闭句柄。 |
+| <a class="api-member" id="e2bsandboxbackend-open-existing-scope" data-path="open_existing.scope" href="#e2bsandboxbackend-open-existing-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope">SessionScope</a></code><br><small>参数 · 必填</small> | 受信宿主提供的会话上下文。 |
+| <a class="api-member" id="e2bsandboxbackend-open-existing-instance-id" data-path="open_existing.instance_id" href="#e2bsandboxbackend-open-existing-instance-id"><code>instance_id</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 已知的云实例标识。 |
 
 ## `close`
 
@@ -69,10 +80,17 @@ class E2BSandboxBackend(SandboxBackend):
         volume_mode="sync",
         max_instances=4,
         idle_seconds=0,
+        failure_retention_seconds=0,
         provider=None,
     ): ...
 
     async def open(self, scope: SessionScope) -> BackendExecution: ...
+
+    async def open_existing(
+        self, scope: SessionScope, instance_id: str
+    ) -> BackendExecution:
+        """Claim only an idle lease of this exact identity and ID. Never allocate."""
+        ...
 
     async def close(self): ...
 ```

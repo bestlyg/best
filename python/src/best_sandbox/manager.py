@@ -186,10 +186,10 @@ class InstanceManager:
         ):
             raise ValueError("Expected a duplex backend")
         if isinstance(backend, E2BSandboxBackend) and (
-            backend._ttl or max_instances > backend._capacity
+            backend._ttl or backend._retention or max_instances > backend._capacity
         ):
             raise ValueError(
-                "Use a dedicated backend with idle_seconds=0 and sufficient capacity"
+                "Use a dedicated backend with idle_seconds=0, failure_retention_seconds=0 and sufficient capacity"
             )
         self._backend = backend
         self._path = Path(socket_path).absolute()

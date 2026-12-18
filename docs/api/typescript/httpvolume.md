@@ -13,7 +13,7 @@ pageClass: api-reference api-detail
 
 类 · `import { HttpVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/http.mts#L15)
 
-**方法索引**　[`constructor`](#httpvolume-constructor) · [`executionView`](#httpvolume-executionview) · [`metadataSizes`](#httpvolume-metadatasizes) · [`searchCandidates`](#httpvolume-searchcandidates) · [`commit`](#httpvolume-commit) · [`unlink`](#httpvolume-unlink) · [`rename`](#httpvolume-rename) · [`mkdir`](#httpvolume-mkdir) · [`rmdir`](#httpvolume-rmdir) · [`listDir`](#httpvolume-listdir) · [`iterDir`](#httpvolume-iterdir) · [`stat`](#httpvolume-stat) · [`read`](#httpvolume-read) · [`readRange`](#httpvolume-readrange)
+**方法索引**　[`constructor`](#httpvolume-constructor) · [`executionView`](#httpvolume-executionview) · [`listTree`](#httpvolume-listtree) · [`metadataSizes`](#httpvolume-metadatasizes) · [`searchCandidates`](#httpvolume-searchcandidates) · [`commit`](#httpvolume-commit) · [`unlink`](#httpvolume-unlink) · [`rename`](#httpvolume-rename) · [`mkdir`](#httpvolume-mkdir) · [`rmdir`](#httpvolume-rmdir) · [`listDir`](#httpvolume-listdir) · [`iterDir`](#httpvolume-iterdir) · [`stat`](#httpvolume-stat) · [`read`](#httpvolume-read) · [`readRange`](#httpvolume-readrange)
 
 ## 成员与类型
 
@@ -36,6 +36,15 @@ pageClass: api-reference api-detail
 | [`HttpVolume`](#httpvolume) · `executionView` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="httpvolume-executionview" data-path="executionView" href="#httpvolume-executionview"><code>executionView()</code></a><br><code class="api-type"><a href="./volume">Volume</a></code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 为单次执行创建只读查询视图。默认返回自身，同一来源的实时读取与元数据请求共用此视图。 |
+
+## `listTree`
+
+| [`HttpVolume`](#httpvolume) · `listTree` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="httpvolume-listtree" data-path="listTree" href="#httpvolume-listtree"><code>listTree()</code></a><br><code class="api-type">Promise&lt;ReadonlyMap&lt;string, readonly <a href="./volumeentry">VolumeEntry</a>&#91;&#93;&gt; &#124; undefined&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 一次获取当前目录及其直接子目录的完整列表。相对键为空字符串表示当前目录，无法完整返回时请返回空值，由 SDK 分页读取。 |
+| <a class="api-member" id="httpvolume-listtree-path" data-path="listTree.path" href="#httpvolume-listtree-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+| <a class="api-member" id="httpvolume-listtree-maxentries" data-path="listTree.maxEntries" href="#httpvolume-listtree-maxentries"><code>maxEntries</code></a><br><code class="api-type">number</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 本批次所有目录累计允许的最大条目数。 |
+| <a class="api-member" id="httpvolume-listtree-maxbytes" data-path="listTree.maxBytes" href="#httpvolume-listtree-maxbytes"><code>maxBytes</code></a><br><code class="api-type">number</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 本批次元数据预算，单位为字节。无需读取正文。 |
 
 ## `metadataSizes`
 

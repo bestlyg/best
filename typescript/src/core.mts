@@ -194,6 +194,7 @@ export class Sandbox<T extends SandboxServices = SandboxServices> {
       this.runtimes,
       this.workspaceMode,
       this.workspaceCommit,
+      this.plugins,
     );
     session.lifecycle = this.lifecycle;
     this.active.set(sandboxId, session);
@@ -227,7 +228,8 @@ export class Sandbox<T extends SandboxServices = SandboxServices> {
         const now = performance.now();
         for (const session of this.active.values()) {
           const remaining = session.remaining(now);
-          if (remaining <= 0) void session.close().catch(cleanupWarning);
+          if (remaining <= 0)
+            void session.invalidate("instance_expired").catch(cleanupWarning);
           else next = Math.min(next, remaining);
         }
         this.schedule(next);

@@ -13,7 +13,7 @@ pageClass: api-reference api-detail
 
 类 · `from best_sandbox import DatabaseVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/database.py#L29)
 
-**方法索引**　[`__init__`](#databasevolume-init) · [`execution_view`](#databasevolume-execution-view) · [`metadata_sizes`](#databasevolume-metadata-sizes) · [`listdir`](#databasevolume-listdir) · [`search_candidates`](#databasevolume-search-candidates) · [`iterdir`](#databasevolume-iterdir) · [`stat`](#databasevolume-stat) · [`read`](#databasevolume-read) · [`read_range`](#databasevolume-read-range) · [`commit`](#databasevolume-commit) · [`mkdir`](#databasevolume-mkdir) · [`unlink`](#databasevolume-unlink) · [`rmdir`](#databasevolume-rmdir) · [`rename`](#databasevolume-rename)
+**方法索引**　[`__init__`](#databasevolume-init) · [`execution_view`](#databasevolume-execution-view) · [`metadata_sizes`](#databasevolume-metadata-sizes) · [`listdir`](#databasevolume-listdir) · [`search_candidates`](#databasevolume-search-candidates) · [`list_tree`](#databasevolume-list-tree) · [`iterdir`](#databasevolume-iterdir) · [`stat`](#databasevolume-stat) · [`read`](#databasevolume-read) · [`read_range`](#databasevolume-read-range) · [`commit`](#databasevolume-commit) · [`mkdir`](#databasevolume-mkdir) · [`unlink`](#databasevolume-unlink) · [`rmdir`](#databasevolume-rmdir) · [`rename`](#databasevolume-rename)
 
 ## 成员与类型
 
@@ -60,6 +60,15 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="databasevolume-search-candidates-glob" data-path="search_candidates.glob" href="#databasevolume-search-candidates-glob"><code>glob</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 文件名筛选提示。不要漏掉可能匹配的路径。 |
 | <a class="api-member" id="databasevolume-search-candidates-pattern" data-path="search_candidates.pattern" href="#databasevolume-search-candidates-pattern"><code>pattern</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 可选内容表达式，仅供可信索引预筛选。 |
 | <a class="api-member" id="databasevolume-search-candidates-limit" data-path="search_candidates.limit" href="#databasevolume-search-candidates-limit"><code>limit</code></a><br><code class="api-type">int</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 候选路径数量上限。 |
+
+## `list_tree`
+
+| [`DatabaseVolume`](#databasevolume) · `list_tree` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="databasevolume-list-tree" data-path="list_tree" href="#databasevolume-list-tree"><code>list_tree()</code></a><br><code class="api-type">dict&#91;str, list&#91;<a href="./volumeentry">VolumeEntry</a>&#93;&#93; &#124; None</code><br><small>async · 方法返回</small> | 一次获取当前目录及其直接子目录的完整列表。相对键为空字符串表示当前目录，无法完整返回时请返回空值，由 SDK 分页读取。 |
+| <a class="api-member" id="databasevolume-list-tree-path" data-path="list_tree.path" href="#databasevolume-list-tree-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+| <a class="api-member" id="databasevolume-list-tree-max-entries" data-path="list_tree.max_entries" href="#databasevolume-list-tree-max-entries"><code>max_entries</code></a><br><code class="api-type">int</code><br><small>参数 · 必填</small> | 本批次所有目录累计允许的最大条目数。 |
+| <a class="api-member" id="databasevolume-list-tree-max-bytes" data-path="list_tree.max_bytes" href="#databasevolume-list-tree-max-bytes"><code>max_bytes</code></a><br><code class="api-type">int</code><br><small>参数 · 必填</small> | 本批次元数据预算，单位为字节。无需读取正文。 |
 
 ## `iterdir`
 
@@ -142,6 +151,10 @@ class DatabaseVolume(Volume):
         *,
         capabilities: VolumeCapabilities | None = None,
     ): ...
+
+    async def list_tree(
+        self, path: str, max_entries: int, max_bytes: int
+    ) -> dict[str, list[VolumeEntry]] | None: ...
 
     async def iterdir(self, path: str) -> AsyncIterator[VolumeEntry]: ...
 

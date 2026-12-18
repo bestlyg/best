@@ -13,7 +13,7 @@ pageClass: api-reference api-detail
 
 类 · `import { OpenDALVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/opendal.mts#L36)
 
-**方法索引**　[`constructor`](#opendalvolume-constructor) · [`executionView`](#opendalvolume-executionview) · [`metadataSizes`](#opendalvolume-metadatasizes) · [`searchCandidates`](#opendalvolume-searchcandidates) · [`unlink`](#opendalvolume-unlink) · [`rename`](#opendalvolume-rename) · [`rmdir`](#opendalvolume-rmdir) · [`listDir`](#opendalvolume-listdir) · [`iterDir`](#opendalvolume-iterdir) · [`stat`](#opendalvolume-stat) · [`read`](#opendalvolume-read) · [`readRange`](#opendalvolume-readrange) · [`commit`](#opendalvolume-commit) · [`mkdir`](#opendalvolume-mkdir)
+**方法索引**　[`constructor`](#opendalvolume-constructor) · [`executionView`](#opendalvolume-executionview) · [`listTree`](#opendalvolume-listtree) · [`metadataSizes`](#opendalvolume-metadatasizes) · [`searchCandidates`](#opendalvolume-searchcandidates) · [`unlink`](#opendalvolume-unlink) · [`rename`](#opendalvolume-rename) · [`rmdir`](#opendalvolume-rmdir) · [`listDir`](#opendalvolume-listdir) · [`iterDir`](#opendalvolume-iterdir) · [`stat`](#opendalvolume-stat) · [`read`](#opendalvolume-read) · [`readRange`](#opendalvolume-readrange) · [`commit`](#opendalvolume-commit) · [`mkdir`](#opendalvolume-mkdir)
 
 ## 成员与类型
 
@@ -36,6 +36,15 @@ pageClass: api-reference api-detail
 | [`OpenDALVolume`](#opendalvolume) · `executionView` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="opendalvolume-executionview" data-path="executionView" href="#opendalvolume-executionview"><code>executionView()</code></a><br><code class="api-type"><a href="./volume">Volume</a></code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 为单次执行创建只读查询视图。默认返回自身，同一来源的实时读取与元数据请求共用此视图。 |
+
+## `listTree`
+
+| [`OpenDALVolume`](#opendalvolume) · `listTree` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="opendalvolume-listtree" data-path="listTree" href="#opendalvolume-listtree"><code>listTree()</code></a><br><code class="api-type">Promise&lt;ReadonlyMap&lt;string, readonly <a href="./volumeentry">VolumeEntry</a>&#91;&#93;&gt; &#124; undefined&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 一次获取当前目录及其直接子目录的完整列表。相对键为空字符串表示当前目录，无法完整返回时请返回空值，由 SDK 分页读取。 |
+| <a class="api-member" id="opendalvolume-listtree-path" data-path="listTree.path" href="#opendalvolume-listtree-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+| <a class="api-member" id="opendalvolume-listtree-maxentries" data-path="listTree.maxEntries" href="#opendalvolume-listtree-maxentries"><code>maxEntries</code></a><br><code class="api-type">number</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 本批次所有目录累计允许的最大条目数。 |
+| <a class="api-member" id="opendalvolume-listtree-maxbytes" data-path="listTree.maxBytes" href="#opendalvolume-listtree-maxbytes"><code>maxBytes</code></a><br><code class="api-type">number</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 本批次元数据预算，单位为字节。无需读取正文。 |
 
 ## `metadataSizes`
 

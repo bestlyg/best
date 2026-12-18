@@ -11,7 +11,9 @@ pageClass: api-reference api-detail
 
 <!-- api:CubeSandboxBackend -->
 
-类 · `from best_sandbox import CubeSandboxBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/cloud.py#L352)
+类 · `from best_sandbox import CubeSandboxBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/cloud.py#L429)
+
+**方法索引**　[`__init__`](#cubesandboxbackend-init) · [`open`](#cubesandboxbackend-open) · [`open_existing`](#cubesandboxbackend-open-existing) · [`close`](#cubesandboxbackend-close)
 
 ## 成员与类型
 
@@ -39,6 +41,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="cubesandboxbackend-init-api-key" data-path="__init__.api_key" href="#cubesandboxbackend-init-api-key"><code>api_key</code></a><br><code class="api-type">str</code><br><small>参数 · 关键字 · 必填 · 调用约定 · 转交 [`__init__`](./e2bsandboxbackend#e2bsandboxbackend-init)</small> | 控制面鉴权使用的非空密钥。由宿主保管，不放入脚本环境。TOML 配置改用 api_key_file 指定密钥文件的绝对路径。 |
 | <a class="api-member" id="cubesandboxbackend-init-max-instances" data-path="__init__.max_instances" href="#cubesandboxbackend-init-max-instances"><code>max_instances</code></a><br><code class="api-type">int</code><br><small>参数 · 关键字 · 可选 · 默认 `4` · 调用约定 · 转交 [`__init__`](./e2bsandboxbackend#e2bsandboxbackend-init)</small> | 本后端同时占用的实例数上限，取 1 到 128 的整数，默认 4。全部在用时新申请会失败。 |
 | <a class="api-member" id="cubesandboxbackend-init-idle-seconds" data-path="__init__.idle_seconds" href="#cubesandboxbackend-init-idle-seconds"><code>idle_seconds</code></a><br><code class="api-type">int</code><br><small>参数 · 关键字 · 可选 · 默认 `0` · 调用约定 · 转交 [`__init__`](./e2bsandboxbackend#e2bsandboxbackend-init)</small> | 关闭会话后允许复用空闲实例的秒数。取 0 到 600 的整数，默认 0 立即回收。复用按身份与版本隔离。 |
+| <a class="api-member" id="cubesandboxbackend-init-failure-retention-seconds" data-path="__init__.failure_retention_seconds" href="#cubesandboxbackend-init-failure-retention-seconds"><code>failure_retention_seconds</code></a><br><code class="api-type">int</code><br><small>参数 · 关键字 · 可选 · 默认 `0` · 调用约定 · 转交 [`__init__`](./e2bsandboxbackend#e2bsandboxbackend-init)</small> | 直接云后端在最后一次命令明确失败后隔离保留实例的秒数，范围 0 到 600。默认关闭。 |
 | <a class="api-member" id="cubesandboxbackend-init-provider" data-path="__init__.provider" href="#cubesandboxbackend-init-provider"><code>provider</code></a><br><code class="api-type">Callable&#91;..., Awaitable&#91;CloudVM&#93;&#93; &#124; None</code><br><small>参数 · 关键字 · 可选 · 默认 `None` · 调用约定 · 转交 [`__init__`](./e2bsandboxbackend#e2bsandboxbackend-init)</small> | 自定义的异步实例工厂。默认使用云 SDK。工厂收到的配置含凭证，只能交给受信代码。 |
 
 ## `open`
@@ -47,6 +50,14 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="cubesandboxbackend-open" data-path="open" href="#cubesandboxbackend-open"><code>open()</code></a><br><code class="api-type"><a href="./backendexecution">BackendExecution</a></code><br><small>async · 方法返回 · 来自 [E2BSandboxBackend](./e2bsandboxbackend)</small> | 为指定会话创建一个执行句柄。Python 句柄提供 instance_id、异步 run(frame, dispatch) 和 close()。 |
 | <a class="api-member" id="cubesandboxbackend-open-scope" data-path="open.scope" href="#cubesandboxbackend-open-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope">SessionScope</a></code><br><small>参数 · 必填 · 来自 [E2BSandboxBackend](./e2bsandboxbackend)</small> | 该句柄绑定的身份、会话与执行编号、权限和默认环境。 |
+
+## `open_existing`
+
+| [`CubeSandboxBackend`](#cubesandboxbackend) · `open_existing` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="cubesandboxbackend-open-existing" data-path="open_existing" href="#cubesandboxbackend-open-existing"><code>open_existing()</code></a><br><code class="api-type"><a href="./backendexecution">BackendExecution</a></code><br><small>async · 方法返回 · 来自 [E2BSandboxBackend](./e2bsandboxbackend)</small> | 仅取得本后端空闲池中匹配身份、版本和实例 ID 的句柄。未命中会报错，调用方负责关闭句柄。 |
+| <a class="api-member" id="cubesandboxbackend-open-existing-scope" data-path="open_existing.scope" href="#cubesandboxbackend-open-existing-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope">SessionScope</a></code><br><small>参数 · 必填 · 来自 [E2BSandboxBackend](./e2bsandboxbackend)</small> | 受信宿主提供的会话上下文。 |
+| <a class="api-member" id="cubesandboxbackend-open-existing-instance-id" data-path="open_existing.instance_id" href="#cubesandboxbackend-open-existing-instance-id"><code>instance_id</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 来自 [E2BSandboxBackend](./e2bsandboxbackend)</small> | 已知的云实例标识。 |
 
 ## `close`
 

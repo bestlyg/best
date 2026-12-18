@@ -201,8 +201,10 @@ function install(ctx: Context, options: HostOptions) {
       const p = hooks.sandboxPolicy.resolve({ session: agent.session });
       host.attach(p);
       const live = await host.live(agent.session.id);
-      if (live && live.policy.mode !== p.mode)
-        throw Error("权限发生变化，请先释放实例");
+      if (live && live.policy.mode !== p.mode) {
+        await host.invalidate(agent.session.id, "permission_revoked");
+        throw Error("权限发生变化，原实例已停用，请按新权限重新打开会话");
+      }
       turns.add(agent.session.id);
       pending.delete(agent.session.id);
       await routing?.place(agent, signal);

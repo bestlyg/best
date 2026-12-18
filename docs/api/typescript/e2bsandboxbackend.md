@@ -11,7 +11,9 @@ pageClass: api-reference api-detail
 
 <!-- api:E2BSandboxBackend -->
 
-类 · `import { E2BSandboxBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/cloud.mts#L118)
+类 · `import { E2BSandboxBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/cloud.mts#L155)
+
+**方法索引**　[`constructor`](#e2bsandboxbackend-constructor) · [`openExisting`](#e2bsandboxbackend-openexisting) · [`open`](#e2bsandboxbackend-open) · [`close`](#e2bsandboxbackend-close)
 
 ## 成员与类型
 
@@ -32,6 +34,15 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="e2bsandboxbackend-constructor" data-path="constructor" href="#e2bsandboxbackend-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./e2bsandboxbackend">E2BSandboxBackend</a></code><br><small>构造</small> | 为每个活动会话独占租用一台云实例。 |
 | <a class="api-member" id="e2bsandboxbackend-constructor-options" data-path="constructor.options" href="#e2bsandboxbackend-constructor-options"><code>options</code></a><br><code class="api-type"><a href="./cloudbackendoptions">CloudBackendOptions</a></code><br><small>参数 · 必填</small> | 实例模板、凭证与池设置。卷模式默认为 sync。 |
+
+## `openExisting`
+
+| [`E2BSandboxBackend`](#e2bsandboxbackend) · `openExisting` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="e2bsandboxbackend-openexisting" data-path="openExisting" href="#e2bsandboxbackend-openexisting"><code>openExisting()</code></a><br><code class="api-type">Promise&lt;<a href="./backendexecution">BackendExecution</a>&gt;</code><br><small>方法返回</small> | 仅取得本后端空闲池中匹配身份、版本和实例 ID 的句柄。未命中会报错，调用方负责关闭句柄。 |
+| <a class="api-member" id="e2bsandboxbackend-openexisting-scope" data-path="openExisting.scope" href="#e2bsandboxbackend-openexisting-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope">SessionScope</a></code><br><small>参数 · 必填</small> | 受信宿主提供的会话上下文。 |
+| <a class="api-member" id="e2bsandboxbackend-openexisting-instanceid" data-path="openExisting.instanceId" href="#e2bsandboxbackend-openexisting-instanceid"><code>instanceId</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 已知的云实例标识。 |
+| <a class="api-member" id="e2bsandboxbackend-openexisting-signal" data-path="openExisting.signal" href="#e2bsandboxbackend-openexisting-signal"><code>signal</code></a><br><code class="api-type">AbortSignal</code><br><small>参数 · 可选 · 默认 `new AbortController().signal`</small> | 已取消的请求不会取出实例。 |
 
 ## `open`
 
@@ -58,6 +69,12 @@ export declare class E2BSandboxBackend extends SandboxBackend {
   readonly supportsIncremental = true;
   readonly volumeMode: "sync" | "fuse";
   constructor(options: CloudBackendOptions);
+  /** Claim only an idle lease of this exact identity and ID. Never allocate. */
+  openExisting(
+    scope: SessionScope,
+    instanceId: string,
+    signal?: AbortSignal,
+  ): Promise<BackendExecution>;
   open(scope: SessionScope, signal: AbortSignal): Promise<BackendExecution>;
   close(): Promise<void>;
 }

@@ -46,6 +46,7 @@ TypeScript 读取 TOML 文件需要 `pnpm add smol-toml@^1.4.2`。Python 使用�
 | <a class="api-member" id="limits-io-inflight-bytes" data-path="limits.io_inflight_bytes" href="#limits-io-inflight-bytes"><code>limits.io_inflight_bytes</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 `33554432`</small> | 1–1073741824。SDK 实时卷请求合计可预留的在途数据字节数。按活动配置中的最小上限调度。 |
 | <a class="api-member" id="limits-io-chunk-bytes" data-path="limits.io_chunk_bytes" href="#limits-io-chunk-bytes"><code>limits.io_chunk_bytes</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 `262144`</small> | 1–1048576。文件范围读取和实时卷分块的最大字节数。实际按在途预算缩小。 |
 | <a class="api-member" id="limits-volume-fallback-bytes" data-path="limits.volume_fallback_bytes" href="#limits-volume-fallback-bytes"><code>limits.volume_fallback_bytes</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 `8388608`</small> | 1–67108864。实时卷缺少范围读取或源站忽略 Range 时允许整读的最大字节数，同时受在途预算约束。 |
+| <a class="api-member" id="limits-directory-prefetch-entries" data-path="limits.directory_prefetch_entries" href="#limits-directory-prefetch-entries"><code>limits.directory_prefetch_entries</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 `16384`</small> | 1–100000。只读实时卷一次批量列举最多预取的条目总数。设为 1 时关闭多目录预取，仍按页列举。 |
 | <a class="api-member" id="limits-directory-page-entries" data-path="limits.directory_page_entries" href="#limits-directory-page-entries"><code>limits.directory_page_entries</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 `256`</small> | 1–4096。每次目录请求最多返回的条目数。末页之后结束枚举。 |
 | <a class="api-member" id="limits-volume-operations" data-path="limits.volume_operations" href="#limits-volume-operations"><code>limits.volume_operations</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 `100000`</small> | 1–10000000。单次执行全部实时卷的宿主回调总次数，包括目录分页和分块读取。 |
 | <a class="api-member" id="limits-volume-entries" data-path="limits.volume_entries" href="#limits-volume-entries"><code>limits.volume_entries</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 `100000`</small> | 1–1000000。单次执行从实时卷提供方获取的目录条目总数。缓存命中不重复计数。 |
@@ -91,6 +92,7 @@ io_concurrency = 8
 io_inflight_bytes = 33554432
 io_chunk_bytes = 262144
 volume_fallback_bytes = 8388608
+directory_prefetch_entries = 16384
 directory_page_entries = 256
 volume_operations = 100000
 volume_entries = 100000

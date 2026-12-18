@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import inspect
 import time
 import warnings
 from collections.abc import Mapping, Sequence
@@ -21,19 +22,23 @@ from .config import (
 from .models import (
     RuntimeExecutor,
     SandboxResult,
+    WorkspaceSyncResult,
     _id,
+    _register,
     _valid,
     _value,
 )
 from .plugins import (
     ExecutionEndEvent,
+    ExecutionResources,
     ExecutionStartEvent,
     InstanceOpenEvent,
+    SessionInvalidatedEvent,
     WorkspaceTransferEvent,
     _dispatch,
 )
 from .runtimes import RuntimeKind
-from .vfs import VirtualFileSystem, _file
+from .vfs import VirtualFileSystem, _file, _merge_mounts
 from .views import _storage_paths
 from .volumes import (
     VOLUME_MAX_BYTES,
@@ -120,6 +125,7 @@ class SandboxSession:
         self._lock = asyncio.Lock()
         self._jobs = {}
         self._states = {}
+        self._last_sync = None
         self._opening = None
         self._handle: BackendExecution | None = None
         self._instance_id = None
@@ -255,7 +261,7 @@ class SandboxSession:
         if self._closing is not None:
             raise RuntimeError("Session closed")
         if self._remaining(time.monotonic()) <= 0:
-            self._begin_close().add_done_callback(_check_cleanup)
+            self._begin_close("instance_expired").add_done_callback(_check_cleanup)
             raise RuntimeError("Session closed")
 
     @contextmanager
@@ -316,7 +322,7 @@ class SandboxSession:
                 raise PermissionError("Unknown service")
             return await _value(self.services[name](self.scope, input))
 
-    async def _dispatch(self, frame, scope, directories):
+    async def _dispatch(self, frame, scope, directories, commands):
         """Resolve runtime callbacks against the current session only."""
         if frame.get("op") == "commandChunk":
             offset = frame["offset"]
@@ -330,7 +336,7 @@ class SandboxSession:
             name = frame["name"]
             args = frame.get("args")
             if (
-                name not in self.commands
+                name not in commands
                 or not isinstance(args, list)
                 or len(args) > 256
                 or not all(isinstance(a, str) and len(a) <= 8192 for a in args)
@@ -340,7 +346,7 @@ class SandboxSession:
             if "file" in frame:
                 file = decode_block(frame["file"], 2 << 20).decode()
             directories.clear()
-            r = await self.commands[name]._dispatch(scope, args, file)
+            r = await commands[name]._dispatch(scope, args, file)
             result = {"stdout": r.stdout, "stderr": r.stderr, "exitCode": r.exit_code}
             if r.file is not None:
                 result["file"] = r.file
@@ -349,7 +355,7 @@ class SandboxSession:
                 result[k].encode() for k in ("stdout", "stderr", "file") if k in result
             ]
             sizes = [len(part) for part in parts]
-            if self.commands[name].result_mode == "value" and sizes[0] > 8 << 20:
+            if commands[name].result_mode == "value" and sizes[0] > 8 << 20:
                 return {
                     "stdout": "",
                     "stderr": "Command output too large\n",
@@ -380,7 +386,7 @@ class SandboxSession:
                     raise FileNotFoundError(path)
                 if child.type == "directory":
                     return {"dir": True}
-            v, p = self.vfs._resolve(path, "read")
+            v, p = directories.vfs._resolve(path, "read")
             v, p = directories.reader(v, p)
             if op == "stat":
                 size = child.size
@@ -404,9 +410,9 @@ class SandboxSession:
                 budget.fail("Oversized volume read")
             return base64.b64encode(data).decode()
         if op == "create":
-            return await self.vfs.upload(path, b"", exclusive=True)
+            return await directories.vfs.upload(path, b"", exclusive=True)
         if op in ("truncate", "write"):
-            v, p = self.vfs._resolve(path, "read")
+            v, p = directories.vfs._resolve(path, "read")
             old = await directories.whole(path, v, p)
             offset = frame.get("offset", frame.get("size"))
             if type(offset) is not int or not 0 <= offset <= VOLUME_MAX_BYTES:
@@ -415,18 +421,18 @@ class SandboxSession:
             if encoded_size(encoded) > min(budget.chunk, budget.fallback - offset):
                 budget.fail("Volume write exceeds whole-file fallback limit")
             extra = base64.b64decode(encoded, validate=True)
-            return await self.vfs.upload(
+            return await directories.vfs.upload(
                 path,
                 old[:offset].ljust(offset, b"\0")
                 + extra
                 + (old[offset + len(extra) :] if op == "write" else b""),
             )
         if op == "mkdir":
-            return await self.vfs.mkdir(path)
+            return await directories.vfs.mkdir(path)
         if op in ("unlink", "rmdir"):
-            return await self.vfs.remove(path, directory=op == "rmdir")
+            return await directories.vfs.remove(path, directory=op == "rmdir")
         if op == "rename":
-            return await self.vfs.rename(path, frame["to"])
+            return await directories.vfs.rename(path, frame["to"])
         raise ValueError("Unknown operation")
 
     async def set_resource(self, target: str, source: Volume | None) -> None:
@@ -447,13 +453,26 @@ class SandboxSession:
 
         await self._workspace_job(update)
 
+    @property
+    def last_sync(self) -> WorkspaceSyncResult | None:
+        """Latest staged changes, including pending paths after manual commit or failure."""
+        return self._last_sync
+
+    async def _publish(self, staged):
+        try:
+            await staged.commit()
+        except BaseException:
+            self._last_sync = staged.report("failed")
+            raise
+        self._last_sync = staged.report("committed")
+
     async def commit(self) -> None:
         """Apply pending staged changes after checking the original versions."""
 
         async def apply():
             if self._pending is None:
                 raise RuntimeError("No pending changes")
-            await self._pending.commit()
+            await self._publish(self._pending)
             self._pending = None
 
         await self._workspace_job(apply)
@@ -462,6 +481,8 @@ class SandboxSession:
         """Drop a pending staged result without writing any files."""
 
         async def drop():
+            if self._pending:
+                self._last_sync = self._pending.report("discarded")
             self._pending = None
 
         await self._workspace_job(drop)
@@ -484,29 +505,53 @@ class SandboxSession:
         """Keep private workspaces staged. Serve eligible service volumes on demand."""
         if self._pending is not None:
             raise RuntimeError("Commit or discard pending changes first")
+        self._last_sync = None
         limits = self.scope.limits
         backend = self.owner.backend
-        mounts = self._plan_mounts(self.mounts)
-        staged = StagedFiles(
-            self.vfs, limits, bool(self._token), backend.shared_sync_input
-        )
+        volumes, vfs, commands = self.mounts, self.vfs, self.commands
+        for plugin in self.owner._plugins:
+            if plugin.on_before_execute is None:
+                continue
+            resources = plugin.on_before_execute(scope)
+            if inspect.isawaitable(resources):
+                resources = await resources
+            if not isinstance(resources, ExecutionResources):
+                raise TypeError("Expected ExecutionResources")
+            self._ensure()
+            scope = replace(scope, env=_environment(scope.env, resources.env))
+            commands = _register((*commands.values(), *resources.commands))
+            if commands and backend.supports_commands is not True:
+                raise NotImplementedError("Host commands unavailable")
+            extra = _merge_mounts(resources.mounts)
+            if any(v.capabilities.writable for v in extra.values()):
+                raise ValueError("Execution resources must be read-only")
+            if extra:
+                volumes = _merge_mounts(volumes, extra)
+        if volumes is not self.mounts:
+            vfs = VirtualFileSystem(volumes, permissions=scope.permissions)
+            vfs._fallback = self.vfs._fallback
+            vfs._bind(self._ensure, self._activity)
+        if entry is not None:
+            vfs._resolve(entry, "read")
+        mounts = self._plan_mounts(volumes)
+        staged = StagedFiles(vfs, limits, bool(self._token), backend.shared_sync_input)
         self._live = await staged.prepare(mounts)
         transfer = staged.transfer
-        directories = DirectoryCache(self.vfs, budget)
+        directories = DirectoryCache(vfs, budget)
         if cwd is not None:
-            self.vfs._resolve(cwd, "listdir")
+            vfs._resolve(cwd, "listdir")
             mount = _file(cwd)[0]
             if "/" + mount in self._live:
                 async with budget.io(budget.directory_bytes):
                     await directories.get(cwd, limit=1)
             elif mounts[mount]["mode"] != "bind":
-                await self.vfs.listdir(cwd)
+                await vfs.listdir(cwd)
         if entry is not None:
             root, rel = _file(entry)
             if mounts.get(root, {}).get("mode") == "bind":
-                self.vfs._resolve(entry, "read")
+                vfs._resolve(entry, "read")
             elif "/" + root in self._live:
-                volume, name = self.vfs._resolve(entry, "read")
+                volume, name = vfs._resolve(entry, "read")
                 volume, name = directories.reader(volume, name)
                 async with budget.io(budget.fallback):
                     if type(volume).stat is Volume.stat:
@@ -534,22 +579,20 @@ class SandboxSession:
             if transfer and frame.get("op") == "workspace":
                 return await transfer.dispatch(frame)
             if frame.get("op") != "volume":
-                return await self._dispatch(frame, scope, directories)
+                return await self._dispatch(frame, scope, directories, commands)
             method = frame.get("method")
             amount = 0
             if method in ("list", "stat"):
                 amount = budget.directory_bytes
             elif method == "read":
-                source, _ = directories.reader(
-                    *self.vfs._resolve(frame["path"], "read")
-                )
+                source, _ = directories.reader(*vfs._resolve(frame["path"], "read"))
                 amount = budget.chunk
                 if source.range_mode != "range":
                     amount = max(amount, budget.fallback)
             elif method in ("write", "truncate"):
                 amount = budget.fallback
             async with budget.io(amount):
-                return await self._dispatch(frame, scope, directories)
+                return await self._dispatch(frame, scope, directories, commands)
 
         request = {
             "protocol": 9,
@@ -566,10 +609,10 @@ class SandboxSession:
             "timeout": timeout,
             "maxOutput": max_output_bytes,
             "limits": limits._frame(),
-            "commands": list(self.commands),
+            "commands": list(commands),
             "commandFiles": {
                 k: [c.file_input or "", c.file_output or ""]
-                for k, c in self.commands.items()
+                for k, c in commands.items()
                 if c.file_input or c.file_output
             },
             "mounts": mounts,
@@ -607,11 +650,18 @@ class SandboxSession:
             and (not result.timed_out or "trees" in r)
             and not result.output_limited
         ):
-            staged.accept(r.get("trees", {}))
+            try:
+                staged.accept(r.get("trees", {}))
+            except Exception:
+                self._last_sync = staged.report("failed")
+                raise
             if self.owner._commit == "manual":
                 self._pending = staged
+                self._last_sync = staged.report("pending")
             else:
-                await staged.commit()
+                await self._publish(staged)
+        else:
+            self._last_sync = staged.report("skipped")
         return result
 
     def bind_runtime(
@@ -693,7 +743,7 @@ class SandboxSession:
         env: Mapping[str, str] | None = None,
     ) -> SandboxResult:
         """Run an existing mounted script by filename, using its extension to select an enabled runtime."""
-        self.vfs._resolve(path, "read")
+        _file(path)
         kind = {
             "sh": "bash",
             "bash": "bash",
@@ -883,16 +933,36 @@ class SandboxSession:
         await asyncio.gather(task, return_exceptions=True)
         return True
 
-    def _begin_close(self):
+    async def invalidate(self, reason: str) -> None:
+        """Revoke this session once, cancel work and prevent direct cloud reuse."""
+        await asyncio.shield(self._begin_close(reason))
+
+    def _begin_close(self, reason=None):
         if self._closing is None:
-            self._closing = asyncio.create_task(self._release())
+            if reason is not None and reason not in (
+                "identity_changed",
+                "configuration_changed",
+                "permission_revoked",
+                "instance_expired",
+                "instance_reclaimed",
+                "connection_lost",
+            ):
+                raise ValueError("Invalid session reason")
+            self._closing = asyncio.create_task(self._release(reason))
+            if reason:
+                _dispatch(
+                    self.owner._plugins,
+                    SessionInvalidatedEvent(
+                        self.sandbox_id, self.owner.backend.name, reason
+                    ),
+                )
         return self._closing
 
     async def close(self):
         """Cancel queued and running scripts, discard pending changes and release this session once."""
         await asyncio.shield(self._begin_close())
 
-    async def _release(self):
+    async def _release(self, reason):
         try:
             active = list(self._jobs.values())
             if self._opening:
@@ -901,12 +971,16 @@ class SandboxSession:
                 job.cancel()
             await asyncio.gather(*active, return_exceptions=True)
             async with self._lock:
+                if self._pending:
+                    self._last_sync = self._pending.report("discarded")
                 self._pending = None
                 if self._handle:
                     try:
                         if self._token:
                             await _purge_cache(self._handle, self._token)
                     finally:
+                        if reason and hasattr(self._handle, "_retire"):
+                            self._handle._retire()
                         await self._handle.close()
         finally:
             self._handle = self._chunk = None

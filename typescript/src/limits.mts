@@ -22,6 +22,7 @@ export type ResourceLimits = Readonly<{
   ioInflightBytes?: number;
   ioChunkBytes?: number;
   volumeFallbackBytes?: number;
+  directoryPrefetchEntries?: number;
   directoryPageEntries?: number;
   volumeOperations?: number;
   volumeEntries?: number;
@@ -47,6 +48,7 @@ const maximum = {
   ioInflightBytes: 1073741824,
   ioChunkBytes: 1048576,
   volumeFallbackBytes: 67108864,
+  directoryPrefetchEntries: 100000,
   directoryPageEntries: 4096,
   volumeOperations: 10000000,
   volumeEntries: 1000000,
@@ -62,6 +64,7 @@ export const limitDefaults = {
   ioInflightBytes: 33554432,
   ioChunkBytes: 262144,
   volumeFallbackBytes: 8388608,
+  directoryPrefetchEntries: 16384,
   directoryPageEntries: 256,
   volumeOperations: 100000,
   volumeEntries: 100000,

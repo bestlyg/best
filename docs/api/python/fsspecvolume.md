@@ -13,7 +13,7 @@ pageClass: api-reference api-detail
 
 类 · `from best_sandbox import FsspecVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/fsspec.py#L14)
 
-**方法索引**　[`__init__`](#fsspecvolume-init) · [`execution_view`](#fsspecvolume-execution-view) · [`metadata_sizes`](#fsspecvolume-metadata-sizes) · [`listdir`](#fsspecvolume-listdir) · [`search_candidates`](#fsspecvolume-search-candidates) · [`commit`](#fsspecvolume-commit) · [`unlink`](#fsspecvolume-unlink) · [`rename`](#fsspecvolume-rename) · [`mkdir`](#fsspecvolume-mkdir) · [`rmdir`](#fsspecvolume-rmdir) · [`iterdir`](#fsspecvolume-iterdir) · [`stat`](#fsspecvolume-stat) · [`read`](#fsspecvolume-read) · [`read_range`](#fsspecvolume-read-range)
+**方法索引**　[`__init__`](#fsspecvolume-init) · [`execution_view`](#fsspecvolume-execution-view) · [`list_tree`](#fsspecvolume-list-tree) · [`metadata_sizes`](#fsspecvolume-metadata-sizes) · [`listdir`](#fsspecvolume-listdir) · [`search_candidates`](#fsspecvolume-search-candidates) · [`commit`](#fsspecvolume-commit) · [`unlink`](#fsspecvolume-unlink) · [`rename`](#fsspecvolume-rename) · [`mkdir`](#fsspecvolume-mkdir) · [`rmdir`](#fsspecvolume-rmdir) · [`iterdir`](#fsspecvolume-iterdir) · [`stat`](#fsspecvolume-stat) · [`read`](#fsspecvolume-read) · [`read_range`](#fsspecvolume-read-range)
 
 ## 成员与类型
 
@@ -35,6 +35,15 @@ pageClass: api-reference api-detail
 | [`FsspecVolume`](#fsspecvolume) · `execution_view` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="fsspecvolume-execution-view" data-path="execution_view" href="#fsspecvolume-execution-view"><code>execution_view()</code></a><br><code class="api-type"><a href="./volume">Volume</a></code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 为单次执行创建只读查询视图。默认返回自身，同一来源的实时读取与元数据请求共用此视图。 |
+
+## `list_tree`
+
+| [`FsspecVolume`](#fsspecvolume) · `list_tree` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="fsspecvolume-list-tree" data-path="list_tree" href="#fsspecvolume-list-tree"><code>list_tree()</code></a><br><code class="api-type">Mapping&#91;str, list&#91;<a href="./volumeentry">VolumeEntry</a>&#93;&#93; &#124; None</code><br><small>async · 方法返回 · 来自 [Volume](./volume)</small> | 一次获取当前目录及其直接子目录的完整列表。相对键为空字符串表示当前目录，无法完整返回时请返回空值，由 SDK 分页读取。 |
+| <a class="api-member" id="fsspecvolume-list-tree-path" data-path="list_tree.path" href="#fsspecvolume-list-tree-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+| <a class="api-member" id="fsspecvolume-list-tree-max-entries" data-path="list_tree.max_entries" href="#fsspecvolume-list-tree-max-entries"><code>max_entries</code></a><br><code class="api-type">int</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 本批次所有目录累计允许的最大条目数。 |
+| <a class="api-member" id="fsspecvolume-list-tree-max-bytes" data-path="list_tree.max_bytes" href="#fsspecvolume-list-tree-max-bytes"><code>max_bytes</code></a><br><code class="api-type">int</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 本批次元数据预算，单位为字节。无需读取正文。 |
 
 ## `metadata_sizes`
 

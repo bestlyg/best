@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:InstancePoolEvent -->
 
-类 · `from best_sandbox import InstancePoolEvent` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/plugins.py#L76)
+类 · `from best_sandbox import InstancePoolEvent` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/plugins.py#L107)
 
 ## 成员与类型
 
@@ -21,7 +21,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="instancepoolevent-backend" data-path="backend" href="#instancepoolevent-backend"><code>backend</code></a><br><code class="api-type">str</code><br><small>只读 · 字段 · 必填</small> | 发出事件的会话所用后端名称。 |
 | <a class="api-member" id="instancepoolevent-action" data-path="action" href="#instancepoolevent-action"><code>action</code></a><br><code class="api-type">str</code><br><small>只读 · 字段 · 必填</small> | 分配 allocate、租用 acquire、续期 renew、释放 release、退役 retire 或清理失败 cleanup_failed。 |
 | <a class="api-member" id="instancepoolevent-leases" data-path="leases" href="#instancepoolevent-leases"><code>leases</code></a><br><code class="api-type">int</code><br><small>只读 · 字段 · 必填</small> | 事件发生时该实例上持有的租约数量。 |
-| <a class="api-member" id="instancepoolevent-op" data-path="op" href="#instancepoolevent-op"><code>op</code></a><br><code class="api-type">Literal&#91;'instance.pool'&#93;</code><br><small>只读 · 固定 · 值 `'instance.pool'`</small> | 事件名称，可取 session.open、instance.open、execution.start、execution.end 或 session.close。 |
+| <a class="api-member" id="instancepoolevent-op" data-path="op" href="#instancepoolevent-op"><code>op</code></a><br><code class="api-type">Literal&#91;'instance.pool'&#93;</code><br><small>只读 · 固定 · 值 `'instance.pool'`</small> | 事件名称，用于区分会话、实例、执行和工作区传输事件。 |
 
 ## 定义与源码注释
 

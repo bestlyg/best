@@ -76,6 +76,7 @@ class Budget:
             self.inflight, max(4 << 20, self.fallback, self.chunk)
         )
         self.ttl = value("cache_ttl_ms") / 1000
+        self.prefetch = value("directory_prefetch_entries")
         self.page = value("directory_page_entries")
         self.entries = value("volume_entries")
         self.operations = value("volume_operations")

@@ -145,6 +145,7 @@ class ResourceLimits:
     io_inflight_bytes: int | None = None
     io_chunk_bytes: int | None = None
     volume_fallback_bytes: int | None = None
+    directory_prefetch_entries: int | None = None
     directory_page_entries: int | None = None
     volume_operations: int | None = None
     volume_entries: int | None = None

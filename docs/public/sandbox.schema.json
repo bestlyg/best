@@ -184,6 +184,13 @@
           "default": 8388608,
           "description": "实时卷缺少范围读取或源站忽略 Range 时允许整读的最大字节数，同时受在途预算约束。"
         },
+        "directory_prefetch_entries": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100000,
+          "default": 16384,
+          "description": "只读实时卷一次批量列举最多预取的条目总数。设为 1 时关闭多目录预取，仍按页列举。"
+        },
         "directory_page_entries": {
           "type": "integer",
           "minimum": 1,
@@ -313,6 +320,11 @@
                 "fuse"
               ]
             },
+            "failure_retention_seconds": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 600
+            },
             "idle_seconds": {
               "type": "integer",
               "minimum": 0,
@@ -357,6 +369,11 @@
                 "sync",
                 "fuse"
               ]
+            },
+            "failure_retention_seconds": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 600
             },
             "idle_seconds": {
               "type": "integer",

@@ -90,8 +90,36 @@ export function validateParents(tree: BackendFileTree) {
   }
 }
 
-/** One execution owns the writable baseline and the accepted result until commit. */
+/** Last staged publication. All paths are logical and exclude live and bind writes. */
+export interface WorkspaceSyncResult {
+  readonly status: "pending" | "committed" | "discarded" | "failed" | "skipped";
+  readonly complete: boolean;
+  readonly written: readonly string[];
+  readonly deleted: readonly string[];
+  readonly pending: readonly string[];
+  readonly conflicts: readonly string[];
+  readonly sentBytes: number;
+  readonly receivedBytes: number;
+}
+
 export class StagedFiles {
+  private written: string[] = [];
+  private deleted: string[] = [];
+  private conflicts: string[] = [];
+  private pending = new Map<string, boolean>();
+  report(status: WorkspaceSyncResult["status"]): WorkspaceSyncResult {
+    return Object.freeze({
+      status,
+      complete: status === "committed",
+      written: Object.freeze([...this.written]),
+      deleted: Object.freeze([...this.deleted]),
+      pending: Object.freeze([...this.pending.keys()]),
+      conflicts: Object.freeze([...this.conflicts]),
+      sentBytes: this.transfer?.sentBytes ?? 0,
+      receivedBytes: this.transfer?.receivedBytes ?? 0,
+    });
+  }
+
   readonly transfer?: Transfer;
   private original = new Map<string, Snapshot>();
   private updates: Record<string, BackendFileTree> = Object.create(null);
@@ -163,12 +191,38 @@ export class StagedFiles {
       }
       validateParents(after);
       this.updates[name] = after;
+      const before = this.original.get(name)!.tree;
+      for (const path of [
+        ...new Set([...Object.keys(before), ...Object.keys(after)]),
+      ].sort()) {
+        if (
+          !Object.hasOwn(after, path) ||
+          !Object.hasOwn(before, path) ||
+          before[path] !== after[path]
+        )
+          this.pending.set("/" + name + "/" + path, Object.hasOwn(after, path));
+      }
     }
     const workspace = this.original.get(WORKSPACE_NAME);
     if (this.transfer && workspace)
       this.transfer.verify(workspace.tree, this.updates[WORKSPACE_NAME]);
   }
   commit(signal: AbortSignal) {
-    return this.vfs.publish(this.updates, this.original, signal, this.transfer);
+    return this.vfs.publish(
+      this.updates,
+      this.original,
+      signal,
+      this.transfer,
+      (path, op) => {
+        if (op === "conflict") this.conflicts.push(path);
+        else if (op === "delete" || op === "rmdir") {
+          this.deleted.push(path);
+          if (!this.pending.get(path)) this.pending.delete(path);
+        } else {
+          this.written.push(path);
+          this.pending.delete(path);
+        }
+      },
+    );
   }
 }

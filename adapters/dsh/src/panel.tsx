@@ -5,6 +5,11 @@ type Info = {
   presets: string[];
   preset?: string;
   active: boolean;
+  reason?: string;
+  network?: string;
+  sync?: string;
+  uncommitted?: number;
+  conflicts?: number;
   backend?: string;
   permission?: string;
   last?: number;
@@ -14,6 +19,14 @@ type Listing = {
   entries: { type: string; name: string; size?: number }[];
   points: { version: string; time: number }[];
   stats: { workspaceBytes: number; workspaceFiles: number };
+};
+const reasons: Record<string, string> = {
+  identity_changed: "身份已切换",
+  configuration_changed: "配置已变更",
+  permission_revoked: "访问权限已撤销",
+  instance_expired: "会话已过期",
+  instance_reclaimed: "实例已回收",
+  connection_lost: "连接已中断",
 };
 const bytes = (n: number) =>
   n < 1024
@@ -186,6 +199,18 @@ export function SessionPanel({ sessionId, control, compact }: Props) {
           {info?.permission}　
           {info?.last ? "已保存 " + label(info.last) : "暂无检查点"}
         </p>
+        {info?.reason && (
+          <p role="status">
+            {reasons[info.reason]}。再次打开会创建新实例，请核对最近的检查点。
+          </p>
+        )}
+        {info?.network === "deny" && <p>脚本网络已禁用</p>}
+        {info?.sync && info.sync !== "committed" && (
+          <p role="alert">
+            {info.sync === "skipped" ? "本次未写回" : "本次写回未完成"} · 待处理{" "}
+            {info.uncommitted} 项 · 冲突 {info.conflicts} 项
+          </p>
+        )}
         {error && (
           <p role="alert" style={{ color: "#db624b" }}>
             {error}

@@ -13,7 +13,7 @@ pageClass: api-reference api-detail
 
 类 · `from best_sandbox import CompositeVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/views.py#L180)
 
-**方法索引**　[`__init__`](#compositevolume-init) · [`execution_view`](#compositevolume-execution-view) · [`metadata_sizes`](#compositevolume-metadata-sizes) · [`listdir`](#compositevolume-listdir) · [`read`](#compositevolume-read) · [`search_candidates`](#compositevolume-search-candidates) · [`stat`](#compositevolume-stat) · [`read_range`](#compositevolume-read-range) · [`commit`](#compositevolume-commit) · [`unlink`](#compositevolume-unlink) · [`rename`](#compositevolume-rename) · [`mkdir`](#compositevolume-mkdir) · [`rmdir`](#compositevolume-rmdir) · [`iterdir`](#compositevolume-iterdir)
+**方法索引**　[`__init__`](#compositevolume-init) · [`execution_view`](#compositevolume-execution-view) · [`list_tree`](#compositevolume-list-tree) · [`metadata_sizes`](#compositevolume-metadata-sizes) · [`listdir`](#compositevolume-listdir) · [`read`](#compositevolume-read) · [`search_candidates`](#compositevolume-search-candidates) · [`stat`](#compositevolume-stat) · [`read_range`](#compositevolume-read-range) · [`commit`](#compositevolume-commit) · [`unlink`](#compositevolume-unlink) · [`rename`](#compositevolume-rename) · [`mkdir`](#compositevolume-mkdir) · [`rmdir`](#compositevolume-rmdir) · [`iterdir`](#compositevolume-iterdir)
 
 ## 成员与类型
 
@@ -34,6 +34,15 @@ pageClass: api-reference api-detail
 | [`CompositeVolume`](#compositevolume) · `execution_view` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="compositevolume-execution-view" data-path="execution_view" href="#compositevolume-execution-view"><code>execution_view()</code></a><br><code class="api-type"><a href="./volume">Volume</a></code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 为单次执行创建只读查询视图。默认返回自身，同一来源的实时读取与元数据请求共用此视图。 |
+
+## `list_tree`
+
+| [`CompositeVolume`](#compositevolume) · `list_tree` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="compositevolume-list-tree" data-path="list_tree" href="#compositevolume-list-tree"><code>list_tree()</code></a><br><code class="api-type">Mapping&#91;str, list&#91;<a href="./volumeentry">VolumeEntry</a>&#93;&#93; &#124; None</code><br><small>async · 方法返回 · 来自 [Volume](./volume)</small> | 一次获取当前目录及其直接子目录的完整列表。相对键为空字符串表示当前目录，无法完整返回时请返回空值，由 SDK 分页读取。 |
+| <a class="api-member" id="compositevolume-list-tree-path" data-path="list_tree.path" href="#compositevolume-list-tree-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+| <a class="api-member" id="compositevolume-list-tree-max-entries" data-path="list_tree.max_entries" href="#compositevolume-list-tree-max-entries"><code>max_entries</code></a><br><code class="api-type">int</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 本批次所有目录累计允许的最大条目数。 |
+| <a class="api-member" id="compositevolume-list-tree-max-bytes" data-path="list_tree.max_bytes" href="#compositevolume-list-tree-max-bytes"><code>max_bytes</code></a><br><code class="api-type">int</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 本批次元数据预算，单位为字节。无需读取正文。 |
 
 ## `metadata_sizes`
 

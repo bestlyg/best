@@ -30,15 +30,18 @@ from .database import DatabaseVolume
 from .fsspec import FsspecVolume
 from .history import WorkspaceHistory
 from .manager import InstanceManager, ManagedBackend
+from .models import WorkspaceSyncResult
 from .opendal import OpenDALVolume
 from .plugins import (
     ExecutionEndEvent,
+    ExecutionResources,
     ExecutionStartEvent,
     InstanceOpenEvent,
     InstancePoolEvent,
     SandboxEvent,
     SandboxPlugin,
     SessionCloseEvent,
+    SessionInvalidatedEvent,
     SessionOpenEvent,
     WorkspaceTransferEvent,
     logger_plugin,
@@ -79,6 +82,7 @@ __all__ = [
     "DockerSandboxBackend",
     "E2BSandboxBackend",
     "ExecutionEndEvent",
+    "ExecutionResources",
     "ExecutionStartEvent",
     "FsspecVolume",
     "GeneratedVolume",
@@ -111,6 +115,7 @@ __all__ = [
     "SandboxResult",
     "SandboxSession",
     "SessionCloseEvent",
+    "SessionInvalidatedEvent",
     "SessionOpenEvent",
     "SessionScope",
     "SubVolume",
@@ -126,6 +131,7 @@ __all__ = [
     "WSLBackend",
     "WinFspBackend",
     "WorkspaceHistory",
+    "WorkspaceSyncResult",
     "WorkspaceTransferEvent",
     "backends",
     "config",

@@ -56,6 +56,7 @@ export class Budget {
   readonly directoryBytes: number;
   readonly fallback: number;
   readonly ttl: number;
+  readonly prefetch: number;
   readonly page: number;
   entries: number;
   operations: number;
@@ -83,6 +84,9 @@ export class Budget {
       Math.max(4 << 20, this.fallback, this.chunk),
     );
     this.ttl = limits?.cacheTtlMs ?? limitDefaults.cacheTtlMs;
+    this.prefetch =
+      limits?.directoryPrefetchEntries ??
+      limitDefaults.directoryPrefetchEntries;
     this.page =
       limits?.directoryPageEntries ?? limitDefaults.directoryPageEntries;
     this.operations =

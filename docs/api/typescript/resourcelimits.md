@@ -37,6 +37,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="resourcelimits-ioinflightbytes" data-path="ioInflightBytes" href="#resourcelimits-ioinflightbytes"><code>ioInflightBytes</code></a><br><code class="api-type">number</code><br><small>只读 · 字段 · 可选</small> | SDK 实时卷请求合计可预留的在途数据字节数。按活动配置中的最小上限调度。默认 33554432。取值 1–1073741824。 |
 | <a class="api-member" id="resourcelimits-iochunkbytes" data-path="ioChunkBytes" href="#resourcelimits-iochunkbytes"><code>ioChunkBytes</code></a><br><code class="api-type">number</code><br><small>只读 · 字段 · 可选</small> | 文件范围读取和实时卷分块的最大字节数。实际按在途预算缩小。默认 262144。取值 1–1048576。 |
 | <a class="api-member" id="resourcelimits-volumefallbackbytes" data-path="volumeFallbackBytes" href="#resourcelimits-volumefallbackbytes"><code>volumeFallbackBytes</code></a><br><code class="api-type">number</code><br><small>只读 · 字段 · 可选</small> | 实时卷缺少范围读取或源站忽略 Range 时允许整读的最大字节数，同时受在途预算约束。默认 8388608。取值 1–67108864。 |
+| <a class="api-member" id="resourcelimits-directoryprefetchentries" data-path="directoryPrefetchEntries" href="#resourcelimits-directoryprefetchentries"><code>directoryPrefetchEntries</code></a><br><code class="api-type">number</code><br><small>只读 · 字段 · 可选</small> | 只读实时卷一次批量列举最多预取的条目总数。设为 1 时关闭多目录预取，仍按页列举。默认 16384。取值 1–100000。 |
 | <a class="api-member" id="resourcelimits-directorypageentries" data-path="directoryPageEntries" href="#resourcelimits-directorypageentries"><code>directoryPageEntries</code></a><br><code class="api-type">number</code><br><small>只读 · 字段 · 可选</small> | 每次目录请求最多返回的条目数。末页之后结束枚举。默认 256。取值 1–4096。 |
 | <a class="api-member" id="resourcelimits-volumeoperations" data-path="volumeOperations" href="#resourcelimits-volumeoperations"><code>volumeOperations</code></a><br><code class="api-type">number</code><br><small>只读 · 字段 · 可选</small> | 单次执行全部实时卷的宿主回调总次数，包括目录分页和分块读取。默认 100000。取值 1–10000000。 |
 | <a class="api-member" id="resourcelimits-volumeentries" data-path="volumeEntries" href="#resourcelimits-volumeentries"><code>volumeEntries</code></a><br><code class="api-type">number</code><br><small>只读 · 字段 · 可选</small> | 单次执行从实时卷提供方获取的目录条目总数。缓存命中不重复计数。默认 100000。取值 1–1000000。 |
@@ -66,6 +67,7 @@ export type ResourceLimits = Readonly<{
   ioInflightBytes?: number;
   ioChunkBytes?: number;
   volumeFallbackBytes?: number;
+  directoryPrefetchEntries?: number;
   directoryPageEntries?: number;
   volumeOperations?: number;
   volumeEntries?: number;

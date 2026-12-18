@@ -1,3 +1,4 @@
+export type { WorkspaceSyncResult } from "./staging.mjs";
 export type { SandboxProcess } from "./process.mjs";
 export type { RuntimeKind } from "./runtimes.mjs";
 export * from "./contracts.mjs";
@@ -32,6 +33,8 @@ export { OpenDALVolume } from "./opendal.mjs";
 export {
   type SandboxPlugin,
   type SandboxEvent,
+  type ExecutionResources,
+  type SessionInvalidatedEvent,
   type SessionOpenEvent,
   type SessionCloseEvent,
   type WorkspaceTransferEvent,

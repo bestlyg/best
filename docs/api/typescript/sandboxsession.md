@@ -13,9 +13,9 @@ pageClass: api-reference api-detail
 
 <!-- api:SandboxSession -->
 
-类 · `import { SandboxSession } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/session.mts#L63)
+类 · `import { SandboxSession } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/session.mts#L75)
 
-**方法索引**　[`constructor`](#sandboxsession-constructor) · [`inspect`](#sandboxsession-inspect) · [`start`](#sandboxsession-start) · [`snapshot`](#sandboxsession-snapshot) · [`restore`](#sandboxsession-restore) · [`call`](#sandboxsession-call) · [`setResource`](#sandboxsession-setresource) · [`commit`](#sandboxsession-commit) · [`discard`](#sandboxsession-discard) · [`bindRuntime`](#sandboxsession-bindruntime) · [`run`](#sandboxsession-run) · [`runFile`](#sandboxsession-runfile) · [`startProcess`](#sandboxsession-startprocess) · [`bash`](#sandboxsession-bash) · [`python`](#sandboxsession-python) · [`ts`](#sandboxsession-ts) · [`js`](#sandboxsession-js) · [`cancel`](#sandboxsession-cancel) · [`close`](#sandboxsession-close)
+**方法索引**　[`constructor`](#sandboxsession-constructor) · [`inspect`](#sandboxsession-inspect) · [`start`](#sandboxsession-start) · [`snapshot`](#sandboxsession-snapshot) · [`restore`](#sandboxsession-restore) · [`call`](#sandboxsession-call) · [`setResource`](#sandboxsession-setresource) · [`commit`](#sandboxsession-commit) · [`discard`](#sandboxsession-discard) · [`bindRuntime`](#sandboxsession-bindruntime) · [`run`](#sandboxsession-run) · [`runFile`](#sandboxsession-runfile) · [`startProcess`](#sandboxsession-startprocess) · [`bash`](#sandboxsession-bash) · [`python`](#sandboxsession-python) · [`ts`](#sandboxsession-ts) · [`js`](#sandboxsession-js) · [`cancel`](#sandboxsession-cancel) · [`close`](#sandboxsession-close) · [`invalidate`](#sandboxsession-invalidate)
 
 ## 成员与类型
 
@@ -24,6 +24,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandboxsession-t" data-path="T" href="#sandboxsession-t"><code>T</code></a><br><code class="api-type"><a href="./sandboxservices">SandboxServices</a></code><br><small>泛型约束 · 默认 `SandboxServices`</small> | 服务注册表的类型。键是可调用名称，值决定输入与返回类型。 |
 | <a class="api-member" id="sandboxsession-scope" data-path="scope" href="#sandboxsession-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope">SessionScope</a></code><br><small>只读 · 属性</small> | 当前身份与权限快照。会话默认环境可从 scope.env 读取。 |
 | <a class="api-member" id="sandboxsession-runtimes" data-path="runtimes" href="#sandboxsession-runtimes"><code>runtimes</code></a><br><code class="api-type">readonly <a href="./runtimekind">RuntimeKind</a>&#91;&#93;</code><br><small>只读 · 属性</small> | 可执行的语言标识，顺序由宿主配置决定。 |
+| <a class="api-member" id="sandboxsession-lastsync" data-path="lastSync" href="#sandboxsession-lastsync"><code>lastSync</code></a><br><code class="api-type"><a href="./workspacesyncresult">WorkspaceSyncResult</a> &#124; undefined</code><br><small>只读 · 属性</small> | 最近一次暂存变更的写回状态。尚未收到终态时为空，查询时请避免并行开始下一次执行。 |
 | <a class="api-member" id="sandboxsession-vfs" data-path="vfs" href="#sandboxsession-vfs"><code>vfs</code></a><br><code class="api-type"><a href="./virtualfilesystem">VirtualFileSystem</a></code><br><small>只读 · 属性</small> | 与会话共享文件和权限的固定视图，不能再挂载新卷。会话关闭后停止服务。 |
 | <a class="api-member" id="sandboxsession-sandboxid" data-path="sandboxId" href="#sandboxsession-sandboxid"><code>sandboxId</code></a><br><code class="api-type">string</code><br><small>只读 · 属性</small> | 本次打开的句柄 ID。可传给 Sandbox.get 查询活动会话。 |
 | <a class="api-member" id="sandboxsession-instanceid" data-path="instanceId" href="#sandboxsession-instanceid"><code>instanceId</code></a><br><code class="api-type">string &#124; undefined</code><br><small>只读 · 属性</small> | 后端分配的实例 ID。延迟启动期间可能为空，复用云实例时不同句柄也可能相同。 |
@@ -45,6 +46,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandboxsession-constructor-runtimes" data-path="constructor.runtimes" href="#sandboxsession-constructor-runtimes"><code>runtimes</code></a><br><code class="api-type">readonly <a href="./runtimekind">RuntimeKind</a>&#91;&#93;</code><br><small>参数 · 可选</small> | 宿主允许的语言标识。省略时仅启用 Bash、TypeScript。 |
 | <a class="api-member" id="sandboxsession-constructor-workspacemode" data-path="constructor.workspaceMode" href="#sandboxsession-constructor-workspacemode"><code>workspaceMode</code></a><br><code class="api-type">"sync" &#124; "incremental"</code><br><small>参数 · 可选 · 默认 `"sync"`</small> | 私有工作区的传输方式。默认 sync 内联，incremental 用摘要和分块传输。 |
 | <a class="api-member" id="sandboxsession-constructor-workspacecommit" data-path="constructor.workspaceCommit" href="#sandboxsession-constructor-workspacecommit"><code>workspaceCommit</code></a><br><code class="api-type">"success" &#124; "completed" &#124; "manual"</code><br><small>参数 · 可选 · 默认 `"success"`</small> | 暂存卷提交策略。默认 success，completed 接受完整的非零退出结果，manual 由宿主决定。 |
+| <a class="api-member" id="sandboxsession-constructor-plugins" data-path="constructor.plugins" href="#sandboxsession-constructor-plugins"><code>plugins</code></a><br><code class="api-type">readonly <a href="./sandboxplugin">SandboxPlugin</a>&#91;&#93;</code><br><small>参数 · 可选 · 默认 `[]`</small> | 由 Sandbox 传入的受信插件集合，按注册顺序准备本轮资源。 |
 
 ## `inspect`
 
@@ -187,6 +189,13 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="sandboxsession-close" data-path="close" href="#sandboxsession-close"><code>close()</code></a><br><code class="api-type">Promise&lt;void&gt;</code><br><small>方法返回</small> | 取消排队及运行中的脚本，丢弃待提交结果，清理增量缓存、执行句柄和会话挂载引用。宿主提供的卷保留原有数据。 |
 
+## `invalidate`
+
+| [`SandboxSession`](#sandboxsession) · `invalidate` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="sandboxsession-invalidate" data-path="invalidate" href="#sandboxsession-invalidate"><code>invalidate()</code></a><br><code class="api-type">Promise&lt;void&gt;</code><br><small>方法返回</small> | 发出一次失效通知，取消任务并关闭会话。直接云后端不再复用该实例。 |
+| <a class="api-member" id="sandboxsession-invalidate-reason" data-path="invalidate.reason" href="#sandboxsession-invalidate-reason"><code>reason</code></a><br><code class="api-type"><a href="./sessioninvalidatedevent">SessionInvalidatedEvent</a>&#91;"reason"&#93;</code><br><small>参数 · 必填</small> | 身份、策略、实例生命周期或连接变化的原因代码。 |
+
 ## 定义与源码注释
 
 ```ts
@@ -196,6 +205,7 @@ export declare class SandboxSession<
 > {
   readonly scope: SessionScope;
   readonly runtimes: readonly RuntimeKind[];
+  get lastSync(): WorkspaceSyncResult | undefined;
   readonly vfs: VirtualFileSystem;
   constructor(
     scope: SessionScope,
@@ -207,6 +217,7 @@ export declare class SandboxSession<
     runtimes?: readonly RuntimeKind[],
     workspaceMode?: "sync" | "incremental",
     workspaceCommit?: "success" | "completed" | "manual",
+    plugins?: readonly SandboxPlugin[],
   );
   get sandboxId(): string;
   get instanceId(): string | undefined;
@@ -276,6 +287,8 @@ export declare class SandboxSession<
   cancel(id: string): boolean;
   /** Cancel queued and running scripts, discard pending changes and release this session once. */
   close(): Promise<void>;
+  /** Revoke this session once and stop outstanding calls. */
+  invalidate(reason: SessionInvalidatedEvent["reason"]): Promise<void>;
   [Symbol.asyncDispose](): Promise<void>;
 }
 ```

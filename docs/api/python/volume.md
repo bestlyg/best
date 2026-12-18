@@ -13,7 +13,7 @@ pageClass: api-reference api-detail
 
 类 · `from best_sandbox import Volume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/volumes.py#L112)
 
-**方法索引**　[`execution_view`](#volume-execution-view) · [`metadata_sizes`](#volume-metadata-sizes) · [`listdir`](#volume-listdir) · [`iterdir`](#volume-iterdir) · [`read`](#volume-read) · [`search_candidates`](#volume-search-candidates) · [`stat`](#volume-stat) · [`read_range`](#volume-read-range) · [`commit`](#volume-commit) · [`unlink`](#volume-unlink) · [`rename`](#volume-rename) · [`mkdir`](#volume-mkdir) · [`rmdir`](#volume-rmdir)
+**方法索引**　[`execution_view`](#volume-execution-view) · [`list_tree`](#volume-list-tree) · [`metadata_sizes`](#volume-metadata-sizes) · [`listdir`](#volume-listdir) · [`iterdir`](#volume-iterdir) · [`read`](#volume-read) · [`search_candidates`](#volume-search-candidates) · [`stat`](#volume-stat) · [`read_range`](#volume-read-range) · [`commit`](#volume-commit) · [`unlink`](#volume-unlink) · [`rename`](#volume-rename) · [`mkdir`](#volume-mkdir) · [`rmdir`](#volume-rmdir)
 
 ## 成员与类型
 
@@ -27,6 +27,15 @@ pageClass: api-reference api-detail
 | [`Volume`](#volume) · `execution_view` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="volume-execution-view" data-path="execution_view" href="#volume-execution-view"><code>execution_view()</code></a><br><code class="api-type"><a href="./volume">Volume</a></code><br><small>方法返回</small> | 为单次执行创建只读查询视图。默认返回自身，同一来源的实时读取与元数据请求共用此视图。 |
+
+## `list_tree`
+
+| [`Volume`](#volume) · `list_tree` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="volume-list-tree" data-path="list_tree" href="#volume-list-tree"><code>list_tree()</code></a><br><code class="api-type">Mapping&#91;str, list&#91;<a href="./volumeentry">VolumeEntry</a>&#93;&#93; &#124; None</code><br><small>async · 方法返回</small> | 一次获取当前目录及其直接子目录的完整列表。相对键为空字符串表示当前目录，无法完整返回时请返回空值，由 SDK 分页读取。 |
+| <a class="api-member" id="volume-list-tree-path" data-path="list_tree.path" href="#volume-list-tree-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+| <a class="api-member" id="volume-list-tree-max-entries" data-path="list_tree.max_entries" href="#volume-list-tree-max-entries"><code>max_entries</code></a><br><code class="api-type">int</code><br><small>参数 · 必填</small> | 本批次所有目录累计允许的最大条目数。 |
+| <a class="api-member" id="volume-list-tree-max-bytes" data-path="list_tree.max_bytes" href="#volume-list-tree-max-bytes"><code>max_bytes</code></a><br><code class="api-type">int</code><br><small>参数 · 必填</small> | 本批次元数据预算，单位为字节。无需读取正文。 |
 
 ## `metadata_sizes`
 
@@ -135,6 +144,12 @@ class Volume(ABC):
 
     def execution_view(self) -> Volume:
         """Return the read provider shared by this source's live callbacks in one execution."""
+        ...
+
+    async def list_tree(
+        self, path: str, max_entries: int, max_bytes: int
+    ) -> Mapping[str, list[VolumeEntry]] | None:
+        """Return complete listings for the requested directory ('') and optional immediate subdirectories. Decline oversized batches with None."""
         ...
 
     async def metadata_sizes(self, paths: list[str]) -> list[int | None] | None:

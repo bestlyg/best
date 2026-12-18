@@ -46,7 +46,7 @@ async def execute(box):
 async def test_config_roundtrip(tmp_path):
     config = tmp_path / "sandbox.toml"
     config.write_text(
-        "[limits]\ndirectory_page_entries=3\nio_chunk_bytes=1024\nmount_cache_bytes=777\n"
+        "[limits]\ndirectory_page_entries=3\ndirectory_prefetch_entries=11\nio_chunk_bytes=1024\nmount_cache_bytes=777\n"
     )
     cfg = b.SandboxConfig.from_file(config)
     with pytest.raises(ValueError, match="already configured"):
@@ -55,6 +55,7 @@ async def test_config_roundtrip(tmp_path):
     async with box.spawn() as session:
         assert session.scope.limits._frame() == {
             "directoryPageEntries": 3,
+            "directoryPrefetchEntries": 11,
             "ioChunkBytes": 1024,
             "mountCacheBytes": 777,
         }

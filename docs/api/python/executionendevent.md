@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:ExecutionEndEvent -->
 
-类 · `from best_sandbox import ExecutionEndEvent` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/plugins.py#L53)
+类 · `from best_sandbox import ExecutionEndEvent` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/plugins.py#L84)
 
 ## 成员与类型
 
@@ -22,7 +22,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="executionendevent-call-id" data-path="call_id" href="#executionendevent-call-id"><code>call_id</code></a><br><code class="api-type">str</code><br><small>只读 · 字段 · 必填</small> | execution.start 和 execution.end 中用于关联同一次执行的编号。 |
 | <a class="api-member" id="executionendevent-status" data-path="status" href="#executionendevent-status"><code>status</code></a><br><code class="api-type">Literal&#91;'succeeded', 'failed', 'timed_out', 'cancelled'&#93;</code><br><small>只读 · 字段 · 必填</small> | execution.end 中的最终状态，可取 succeeded、failed、cancelled 或 timed_out。 |
 | <a class="api-member" id="executionendevent-elapsed-ms" data-path="elapsed_ms" href="#executionendevent-elapsed-ms"><code>elapsed_ms</code></a><br><code class="api-type">int</code><br><small>只读 · 字段 · 必填</small> | 从提交到结束的毫秒数，包含启动钩子和排队耗时，不含结束钩子。 |
-| <a class="api-member" id="executionendevent-op" data-path="op" href="#executionendevent-op"><code>op</code></a><br><code class="api-type">Literal&#91;'execution.end'&#93;</code><br><small>只读 · 固定 · 值 `'execution.end'`</small> | 事件名称，可取 session.open、instance.open、execution.start、execution.end 或 session.close。 |
+| <a class="api-member" id="executionendevent-op" data-path="op" href="#executionendevent-op"><code>op</code></a><br><code class="api-type">Literal&#91;'execution.end'&#93;</code><br><small>只读 · 固定 · 值 `'execution.end'`</small> | 事件名称，用于区分会话、实例、执行和工作区传输事件。 |
 
 ## 定义与源码注释
 

@@ -36,7 +36,7 @@ test("TOML and programmatic limits share validation and frame keys", async (t) =
   const path = join(dir, "sandbox.toml");
   await writeFile(
     path,
-    "[limits]\ndirectory_page_entries=3\nio_chunk_bytes=1024\nmount_cache_bytes=777\n",
+    "[limits]\ndirectory_page_entries=3\ndirectory_prefetch_entries=11\nio_chunk_bytes=1024\nmount_cache_bytes=777\n",
   );
   const cfg = await b.SandboxConfig.fromFile(path);
   await assert.rejects(cfg.create({ limits: {} }), /already configured/);
@@ -45,6 +45,7 @@ test("TOML and programmatic limits share validation and frame keys", async (t) =
   try {
     assert.deepEqual(s.scope.limits, {
       directoryPageEntries: 3,
+      directoryPrefetchEntries: 11,
       ioChunkBytes: 1024,
       mountCacheBytes: 777,
     });

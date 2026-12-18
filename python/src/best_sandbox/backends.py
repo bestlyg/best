@@ -483,6 +483,7 @@ def backend_from_config(cfg):
             "api_key_file",
             "max_instances",
             "idle_seconds",
+            "failure_retention_seconds",
             "volume_mode",
             *({"endpoint", "sandbox_url"} if name == "cube" else set()),
         }:

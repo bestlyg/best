@@ -3,15 +3,27 @@
  */
 import { type SandboxLifecycle } from "./lifecycle.mjs";
 import { runtimeNames, type RuntimeKind } from "./runtimes.mjs";
-import { type SandboxEvent, type ExecutionEndEvent } from "./plugins.mjs";
 import { executionLimits, limitDefaults } from "./limits.mjs";
 import { processPipe, type SandboxProcess } from "./process.mjs";
 import { Budget } from "./budget.mjs";
 import { DirectoryCache } from "./metadata.mjs";
-import { StagedFiles, executionResult } from "./staging.mjs";
+import {
+  StagedFiles,
+  executionResult,
+  type WorkspaceSyncResult,
+} from "./staging.mjs";
 import { WORKSPACE, decodeBlock, encodedSize } from "./workspace.mjs";
 import { environment } from "./environment.mjs";
-import { VirtualFileSystem, parts } from "./vfs.mjs";
+import {
+  invalidations,
+  type SandboxEvent,
+  type ExecutionEndEvent,
+  type ExecutionResources,
+  type SandboxPlugin,
+  type SessionInvalidatedEvent,
+} from "./plugins.mjs";
+import { checkOptions } from "./options.mjs";
+import { VirtualFileSystem, parts, mergeMounts } from "./vfs.mjs";
 import {
   type BackendFrame,
   type BackendDispatch,
@@ -68,6 +80,19 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
   private resources = new Set<string>();
   private token?: string;
   private pending?: StagedFiles;
+  private syncResult?: WorkspaceSyncResult;
+  get lastSync() {
+    return this.syncResult;
+  }
+  private async publish(staged: StagedFiles, signal: AbortSignal) {
+    try {
+      await staged.commit(signal);
+    } catch (error) {
+      this.syncResult = staged.report("failed");
+      throw error;
+    }
+    this.syncResult = staged.report("committed");
+  }
   private closing?: Promise<void>;
   private opening?: Promise<BackendExecution>;
   private readonly stop = new AbortController();
@@ -92,6 +117,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
     runtimes?: readonly RuntimeKind[],
     workspaceMode: "sync" | "incremental" = "sync",
     private workspaceCommit: "success" | "completed" | "manual" = "success",
+    private plugins: readonly SandboxPlugin[] = [],
   ) {
     this.runtimes = runtimeNames(runtimes);
     if (workspaceMode === "incremental") this.token = createSandboxId();
@@ -211,7 +237,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
   private ensure() {
     if (this.closing) throw Error("Session closed");
     if (this.remaining(performance.now()) <= 0) {
-      void this.close().catch(cleanupWarning);
+      void this.invalidate("instance_expired").catch(cleanupWarning);
       throw Error("Session closed");
     }
   }
@@ -293,6 +319,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
     f: Record<string, any>,
     scope: SessionScope,
     directories: DirectoryCache,
+    handlers: Map<string, Command>,
   ): Promise<unknown> {
     if (f.op === "commandChunk") {
       if (!this.chunk || f.offset !== this.chunk.offset)
@@ -303,7 +330,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
       return data.subarray(offset, end).toString("base64");
     }
     if (f.op === "command") {
-      const command = this.handlers.get(f.name);
+      const command = handlers.get(f.name);
       if (
         !command ||
         !Array.isArray(f.args) ||
@@ -355,7 +382,9 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
           if (!child) throw new VolumeFileNotFoundError(path);
           if (child.type === "directory") return { dir: true };
         }
-        const [v, p] = directories.reader(...this.vfs.resolve(path, "read"));
+        const [v, p] = directories.reader(
+          ...directories.vfs.resolve(path, "read"),
+        );
         if (op === "stat") {
           const size = child?.size ?? (await directories.size(path, v, p));
           return { size };
@@ -380,10 +409,12 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
         return Buffer.from(data).toString("base64");
       }
       case "create":
-        return this.vfs.upload(path, new Uint8Array(), { exclusive: true });
+        return directories.vfs.upload(path, new Uint8Array(), {
+          exclusive: true,
+        });
       case "write":
       case "truncate": {
-        const [volume, p] = this.vfs.resolve(path, "read");
+        const [volume, p] = directories.vfs.resolve(path, "read");
         const old = await directories.whole(path, volume, p);
         const offset = f.offset ?? f.size;
         if (
@@ -404,15 +435,15 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
         );
         buf.set(old.subarray(0, buf.length));
         buf.set(extra, offset);
-        return this.vfs.upload(path, buf);
+        return directories.vfs.upload(path, buf);
       }
       case "mkdir":
-        return this.vfs.mkdir(path);
+        return directories.vfs.mkdir(path);
       case "rmdir":
       case "unlink":
-        return this.vfs.remove(path, op === "rmdir");
+        return directories.vfs.remove(path, op === "rmdir");
       case "rename":
-        return this.vfs.rename(path, f.to);
+        return directories.vfs.rename(path, f.to);
       default:
         throw Error("Unknown volume operation");
     }
@@ -437,7 +468,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
     return this.serialize(async () => {
       this.ensure();
       if (!this.pending) throw Error("No pending changes");
-      await this.pending.commit(new AbortController().signal);
+      await this.publish(this.pending, new AbortController().signal);
       this.pending = undefined;
     });
   }
@@ -445,6 +476,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
   discard() {
     return this.serialize(async () => {
       this.ensure();
+      if (this.pending) this.syncResult = this.pending.report("discarded");
       this.pending = undefined;
     });
   }
@@ -463,33 +495,89 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
     exchange?: BackendDispatch,
   ) {
     if (this.pending) throw Error("Commit or discard pending changes first");
-    const mounts = this.planMounts(this.volumes);
+    this.syncResult = undefined;
+    let volumes = this.volumes,
+      vfs = this.vfs,
+      handlers = this.handlers;
+    for (const plugin of this.plugins) {
+      if (!plugin.onBeforeExecute) continue;
+      // A provider that ignores cancellation must not keep the session queue pinned.
+      const pending = plugin.onBeforeExecute(scope, signal);
+      const extra = await new Promise<ExecutionResources>((resolve, reject) => {
+        const abort = () => reject(signal.reason);
+        signal.addEventListener("abort", abort, { once: true });
+        if (signal.aborted) abort();
+        Promise.resolve(pending)
+          .then(resolve, reject)
+          .finally(() => signal.removeEventListener("abort", abort));
+      });
+      signal.throwIfAborted();
+      this.ensure();
+      if (
+        !extra ||
+        typeof extra !== "object" ||
+        Array.isArray(extra) ||
+        (extra.commands !== undefined && !Array.isArray(extra.commands))
+      )
+        throw TypeError("Expected ExecutionResources");
+      checkOptions(extra, ["mounts", "env", "commands"]);
+      scope = Object.freeze({
+        ...scope,
+        env: environment(scope.env, extra.env),
+      });
+      if (extra.commands?.length) {
+        if (!this.backend.supportsCommands)
+          throw Error("Host commands unavailable");
+        handlers = new Map(handlers);
+        for (const command of extra.commands) {
+          if (!(command instanceof Command) || handlers.has(command.name))
+            throw Error("Invalid or duplicate command");
+          handlers.set(command.name, command);
+        }
+      }
+      if (extra.mounts !== undefined) {
+        const additions = mergeMounts(extra.mounts);
+        if (Object.values(additions).some((v) => v.capabilities.writable))
+          throw Error("Execution resources must be read-only");
+        volumes = mergeMounts(volumes, additions);
+      }
+    }
+    if (volumes !== this.volumes) {
+      vfs = new VirtualFileSystem(volumes, scope.permissions);
+      vfs.bind(
+        () => this.ensure(),
+        () => this.begin(),
+        scope.limits,
+      );
+    }
+    if (entry !== undefined) vfs.resolve(entry, "read");
+    const mounts = this.planMounts(volumes);
     const staged = new StagedFiles(
-      this.vfs,
+      vfs,
       this.scope.limits,
       !!this.token,
       this.backend.sharedSyncInput,
     );
     this.live = await staged.prepare(mounts);
     const { transfer } = staged;
-    const directories = new DirectoryCache(this.vfs, budget);
+    const directories = new DirectoryCache(vfs, budget);
     signal.throwIfAborted();
     if (args.cwd !== undefined) {
-      this.vfs.resolve(args.cwd, "listDir");
+      vfs.resolve(args.cwd, "listDir");
       const cwd = args.cwd;
       if (this.live.has(parts(cwd)[0]))
         await budget.io(budget.directoryBytes, () =>
           directories.get(cwd, undefined, 1),
         );
       else if (mounts[parts(cwd)[0].slice(1)].mode !== "bind")
-        await this.vfs.listDir(cwd);
+        await vfs.listDir(cwd);
     }
     if (entry !== undefined) {
       const [root, rel] = parts(entry);
       const mount = mounts[root.slice(1)];
-      if (mount?.mode === "bind") this.vfs.resolve(entry, "read");
+      if (mount?.mode === "bind") vfs.resolve(entry, "read");
       else if (this.live.has(root)) {
-        const [v, p] = directories.reader(...this.vfs.resolve(entry, "read"));
+        const [v, p] = directories.reader(...vfs.resolve(entry, "read"));
         await budget.io(budget.fallback, async () => {
           if (v.stat === Volume.prototype.stat) {
             if ((await v.metadataSize(p)) === undefined)
@@ -519,9 +607,9 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
       timeout,
       maxOutput,
       limits: this.scope.limits,
-      commands: [...this.handlers.keys()],
+      commands: [...handlers.keys()],
       commandFiles: Object.fromEntries(
-        [...this.handlers]
+        [...handlers]
           .filter(([, c]) => c.fileInput || c.fileOutput)
           .map(([k, c]) => [
             k,
@@ -550,20 +638,23 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
         return true;
       }
       if (transfer && f.op === "workspace") return transfer.dispatch(f);
-      if (f.op !== "volume") return this.dispatch(f, scope, directories);
+      if (f.op !== "volume")
+        return this.dispatch(f, scope, directories, handlers);
       let amount = 0;
       if (f.method === "list" || f.method === "stat")
         amount = budget.directoryBytes;
       else if (f.method === "read") {
         const [source] = directories.reader(
-          ...this.vfs.resolve(f.path as string, "read"),
+          ...vfs.resolve(f.path as string, "read"),
         );
         amount = budget.chunk;
         if (source.rangeMode !== "range")
           amount = Math.max(amount, budget.fallback);
       } else if (f.method === "write" || f.method === "truncate")
         amount = budget.fallback;
-      return budget.io(amount, () => this.dispatch(f, scope, directories));
+      return budget.io(amount, () =>
+        this.dispatch(f, scope, directories, handlers),
+      );
     };
     let reply;
     try {
@@ -592,10 +683,17 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
       (!result.timedOut || reply.trees !== undefined) &&
       !result.outputLimited
     ) {
-      staged.accept(reply.trees);
-      if (this.workspaceCommit === "manual") this.pending = staged;
-      else await staged.commit(signal);
-    }
+      try {
+        staged.accept(reply.trees);
+      } catch (error) {
+        this.syncResult = staged.report("failed");
+        throw error;
+      }
+      if (this.workspaceCommit === "manual") {
+        this.pending = staged;
+        this.syncResult = staged.report("pending");
+      } else await this.publish(staged, signal);
+    } else this.syncResult = staged.report("skipped");
     return result;
   }
   /** Bind one enabled runtime and host limits without creating tools or changing the agent. */
@@ -632,7 +730,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
     path: string,
     opts: SandboxRunOptions = {},
   ): Promise<SandboxResult> {
-    this.vfs.resolve(path, "read");
+    parts(path);
     const ext = path.slice(path.lastIndexOf("."));
     const kind = [".sh", ".bash"].includes(ext)
       ? "bash"
@@ -812,12 +910,22 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
     this.closing ??= Promise.resolve().then(() => this.release());
     return this.closing;
   }
-  private async release() {
+  /** Revoke this session once and stop outstanding calls. */
+  invalidate(reason: SessionInvalidatedEvent["reason"]) {
+    if (!invalidations.includes(reason)) throw Error("Invalid session reason");
+    if (!this.closing) {
+      this.closing = Promise.resolve().then(() => this.release(true));
+      this.emit({ ...this.eventBase, op: "session.invalidated", reason });
+    }
+    return this.closing;
+  }
+  private async release(retire = false) {
     this.stop.abort();
     for (const c of this.jobs.values()) c.abort();
     try {
       await this.tail;
       if (this.opening) await this.opening.catch(() => {});
+      if (this.pending) this.syncResult = this.pending.report("discarded");
       this.pending = undefined;
       try {
         if (this.token && this.handle)
@@ -840,6 +948,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
             AbortSignal.timeout(10000),
           );
       } finally {
+        if (retire) this.handle?.retire?.();
         await this.handle?.close();
       }
     } finally {

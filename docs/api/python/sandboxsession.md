@@ -11,9 +11,9 @@ pageClass: api-reference api-detail
 
 <!-- api:SandboxSession -->
 
-类 · `from best_sandbox import SandboxSession` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/session.py#L114)
+类 · `from best_sandbox import SandboxSession` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/session.py#L119)
 
-**方法索引**　[`__init__`](#sandboxsession-init) · [`inspect`](#sandboxsession-inspect) · [`snapshot`](#sandboxsession-snapshot) · [`restore`](#sandboxsession-restore) · [`call`](#sandboxsession-call) · [`set_resource`](#sandboxsession-set-resource) · [`commit`](#sandboxsession-commit) · [`discard`](#sandboxsession-discard) · [`bind_runtime`](#sandboxsession-bind-runtime) · [`run`](#sandboxsession-run) · [`run_file`](#sandboxsession-run-file) · [`start_process`](#sandboxsession-start-process) · [`bash`](#sandboxsession-bash) · [`python`](#sandboxsession-python) · [`ts`](#sandboxsession-ts) · [`js`](#sandboxsession-js) · [`cancel`](#sandboxsession-cancel) · [`close`](#sandboxsession-close)
+**方法索引**　[`__init__`](#sandboxsession-init) · [`inspect`](#sandboxsession-inspect) · [`snapshot`](#sandboxsession-snapshot) · [`restore`](#sandboxsession-restore) · [`call`](#sandboxsession-call) · [`set_resource`](#sandboxsession-set-resource) · [`commit`](#sandboxsession-commit) · [`discard`](#sandboxsession-discard) · [`bind_runtime`](#sandboxsession-bind-runtime) · [`run`](#sandboxsession-run) · [`run_file`](#sandboxsession-run-file) · [`start_process`](#sandboxsession-start-process) · [`bash`](#sandboxsession-bash) · [`python`](#sandboxsession-python) · [`ts`](#sandboxsession-ts) · [`js`](#sandboxsession-js) · [`cancel`](#sandboxsession-cancel) · [`invalidate`](#sandboxsession-invalidate) · [`close`](#sandboxsession-close)
 
 ## 成员与类型
 
@@ -28,6 +28,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandboxsession-runtimes" data-path="runtimes" href="#sandboxsession-runtimes"><code>runtimes</code></a><br><code class="api-type">tuple&#91;<a href="./runtimekind">RuntimeKind</a>, ...&#93;</code><br><small>只读 · 属性</small> | 可执行的语言标识，顺序由宿主配置决定。 |
 | <a class="api-member" id="sandboxsession-sandbox-id" data-path="sandbox_id" href="#sandboxsession-sandbox-id"><code>sandbox_id</code></a><br><code class="api-type">str</code><br><small>只读 · 属性 · 调用约定</small> | 本次打开的句柄 ID。可传给 Sandbox.get 查询活动会话。 |
 | <a class="api-member" id="sandboxsession-instance-id" data-path="instance_id" href="#sandboxsession-instance-id"><code>instance_id</code></a><br><code class="api-type">str &#124; None</code><br><small>只读 · 属性 · 调用约定</small> | 后端分配的实例 ID。延迟启动期间可能为空，复用云实例时不同句柄也可能相同。 |
+| <a class="api-member" id="sandboxsession-last-sync" data-path="last_sync" href="#sandboxsession-last-sync"><code>last_sync</code></a><br><code class="api-type"><a href="./workspacesyncresult">WorkspaceSyncResult</a> &#124; None</code><br><small>只读 · 属性</small> | 最近一次暂存变更的写回状态。尚未收到终态时为空，查询时请避免并行开始下一次执行。 |
 
 ## `__init__`
 
@@ -207,6 +208,13 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandboxsession-cancel" data-path="cancel" href="#sandboxsession-cancel"><code>cancel()</code></a><br><code class="api-type">bool</code><br><small>async · 方法返回 · 调用约定</small> | 请求取消指定任务。返回真表示找到待处理调用，仍应等待原任务完成清理。 |
 | <a class="api-member" id="sandboxsession-cancel-call-id" data-path="cancel.call_id" href="#sandboxsession-cancel-call-id"><code>call_id</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 调用约定</small> | 提交脚本时指定或由 SDK 生成的调用编号。 |
 
+## `invalidate`
+
+| [`SandboxSession`](#sandboxsession) · `invalidate` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="sandboxsession-invalidate" data-path="invalidate" href="#sandboxsession-invalidate"><code>invalidate()</code></a><br><code class="api-type">None</code><br><small>async · 方法返回</small> | 发出一次失效通知，取消任务并关闭会话。直接云后端不再复用该实例。 |
+| <a class="api-member" id="sandboxsession-invalidate-reason" data-path="invalidate.reason" href="#sandboxsession-invalidate-reason"><code>reason</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 身份、策略、实例生命周期或连接变化的原因代码。 |
+
 ## `close`
 
 | [`SandboxSession`](#sandboxsession) · `close` | 作用与约束 |
@@ -249,6 +257,11 @@ class SandboxSession:
 
     async def set_resource(self, target: str, source: Volume | None) -> None:
         """Queue an authorized read-only resource for later scripts. Pass None to revoke it."""
+        ...
+
+    @property
+    def last_sync(self) -> WorkspaceSyncResult | None:
+        """Latest staged changes, including pending paths after manual commit or failure."""
         ...
 
     async def commit(self) -> None:
@@ -331,6 +344,10 @@ class SandboxSession:
 
     async def cancel(self, call_id):
         """Request cancellation by call ID. Return false when that call is no longer pending."""
+        ...
+
+    async def invalidate(self, reason: str) -> None:
+        """Revoke this session once, cancel work and prevent direct cloud reuse."""
         ...
 
     async def close(self):

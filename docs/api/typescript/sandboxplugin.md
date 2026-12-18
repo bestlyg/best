@@ -11,15 +11,30 @@ pageClass: api-reference api-detail
 
 <!-- api:SandboxPlugin -->
 
-接口 · `import type { SandboxPlugin } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/plugins.mts#L63)
+接口 · `import type { SandboxPlugin } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/plugins.mts#L88)
 
-**方法索引**　[`onEvent`](#sandboxplugin-onevent) · [`onSessionOpen`](#sandboxplugin-onsessionopen) · [`onSessionClose`](#sandboxplugin-onsessionclose) · [`onInstanceOpen`](#sandboxplugin-oninstanceopen) · [`onExecutionStart`](#sandboxplugin-onexecutionstart) · [`onWorkspaceTransfer`](#sandboxplugin-onworkspacetransfer) · [`onExecutionEnd`](#sandboxplugin-onexecutionend)
+**方法索引**　[`onBeforeExecute`](#sandboxplugin-onbeforeexecute) · [`onSessionInvalidated`](#sandboxplugin-onsessioninvalidated) · [`onEvent`](#sandboxplugin-onevent) · [`onSessionOpen`](#sandboxplugin-onsessionopen) · [`onSessionClose`](#sandboxplugin-onsessionclose) · [`onInstanceOpen`](#sandboxplugin-oninstanceopen) · [`onExecutionStart`](#sandboxplugin-onexecutionstart) · [`onWorkspaceTransfer`](#sandboxplugin-onworkspacetransfer) · [`onExecutionEnd`](#sandboxplugin-onexecutionend)
 
 ## 成员与类型
 
 | [`SandboxPlugin`](#sandboxplugin) · 成员与类型 | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="sandboxplugin-name" data-path="name" href="#sandboxplugin-name"><code>name</code></a><br><code class="api-type">string</code><br><small>只读 · 字段 · 可选</small> | 可选的插件名称，供宿主识别。分发顺序只取决于配置顺序。 |
+
+## `onBeforeExecute`
+
+| [`SandboxPlugin`](#sandboxplugin) · `onBeforeExecute` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="sandboxplugin-onbeforeexecute" data-path="onBeforeExecute" href="#sandboxplugin-onbeforeexecute"><code>onBeforeExecute()</code></a><br><code class="api-type"><a href="./executionresources">ExecutionResources</a> &#124; Promise&lt;<a href="./executionresources">ExecutionResources</a>&gt;</code><br><small>方法返回 · 可选</small> | 执行队列内依次等待每个准备钩子。异常直接阻止本次运行。 |
+| <a class="api-member" id="sandboxplugin-onbeforeexecute-scope" data-path="onBeforeExecute.scope" href="#sandboxplugin-onbeforeexecute-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope">SessionScope</a></code><br><small>参数 · 必填</small> | 含当前合并环境变量的只读会话上下文。 |
+| <a class="api-member" id="sandboxplugin-onbeforeexecute-signal" data-path="onBeforeExecute.signal" href="#sandboxplugin-onbeforeexecute-signal"><code>signal</code></a><br><code class="api-type">AbortSignal</code><br><small>参数 · 必填</small> | 执行取消或超过时限时触发。 |
+
+## `onSessionInvalidated`
+
+| [`SandboxPlugin`](#sandboxplugin) · `onSessionInvalidated` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="sandboxplugin-onsessioninvalidated" data-path="onSessionInvalidated" href="#sandboxplugin-onsessioninvalidated"><code>onSessionInvalidated()</code></a><br><code class="api-type">void</code><br><small>方法返回 · 可选</small> | 会话失效时立即通知宿主断开旧连接。 |
+| <a class="api-member" id="sandboxplugin-onsessioninvalidated-event" data-path="onSessionInvalidated.event" href="#sandboxplugin-onsessioninvalidated-event"><code>event</code></a><br><code class="api-type"><a href="./sessioninvalidatedevent">SessionInvalidatedEvent</a></code><br><small>参数 · 必填</small> | 只读事件。会话失效时立即通知宿主断开旧连接。 |
 
 ## `onEvent`
 
@@ -73,9 +88,14 @@ pageClass: api-reference api-detail
 ## 定义与源码注释
 
 ```ts
-/** Synchronous lifecycle callbacks. Each event goes to onEvent before its specific hook. */
+/** Await preparation before each call. Lifecycle notifications are synchronous and isolated. */
 export interface SandboxPlugin {
   readonly name?: string;
+  onBeforeExecute?(
+    scope: SessionScope,
+    signal: AbortSignal,
+  ): ExecutionResources | Promise<ExecutionResources>;
+  onSessionInvalidated?(event: SessionInvalidatedEvent): void;
   onEvent?(event: SandboxEvent): void;
   onSessionOpen?(event: SessionOpenEvent): void;
   onSessionClose?(event: SessionCloseEvent): void;

@@ -35,11 +35,48 @@ export type CloudVM = {
     }>;
   };
 };
+async function destroy(vm: Pick<CloudVM, "kill">) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await vm.kill();
+      return;
+    } catch (error) {
+      const e = error as {
+        status?: number;
+        statusCode?: number;
+        response?: { status?: number };
+        name?: string;
+        code?: string;
+        cause?: { code?: string };
+      };
+      const status = e?.status ?? e?.statusCode ?? e?.response?.status;
+      if (
+        status === 404 ||
+        e?.name === "NotFoundError" ||
+        e?.name === "SandboxNotFoundError"
+      )
+        return;
+      const transient = status
+        ? [502, 503, 504].includes(status)
+        : e?.name === "TimeoutError" ||
+          [
+            "ECONNRESET",
+            "ETIMEDOUT",
+            "ECONNREFUSED",
+            "EPIPE",
+            "UND_ERR_CONNECT_TIMEOUT",
+          ].includes(e?.code ?? e?.cause?.code ?? "");
+      if (!transient || attempt === 2) throw error;
+      await delay(100 * 2 ** attempt);
+    }
+  }
+}
 export type CloudBackendOptions = {
   template: string;
   apiKey: string;
   volumeMode?: "sync" | "fuse";
   idleSeconds?: number;
+  failureRetentionSeconds?: number;
   maxInstances?: number;
   provider?: (opts: Record<string, unknown>) => Promise<CloudVM>;
 };
@@ -125,6 +162,20 @@ export class E2BSandboxBackend extends SandboxBackend {
   private leased = 0;
   private max: number;
   private ttl: number;
+  private retention: number;
+  private failedDeletes = new Map<
+    string,
+    Pick<CloudVM, "sandboxId" | "kill">
+  >();
+  private async remove(vm: Pick<CloudVM, "sandboxId" | "kill">) {
+    try {
+      await destroy(vm);
+      this.failedDeletes.delete(vm.sandboxId);
+    } catch (error) {
+      this.failedDeletes.set(vm.sandboxId, vm);
+      throw error;
+    }
+  }
   /** @internal */
   get usesDefaultProvider() {
     return !this.#options.provider;
@@ -133,10 +184,14 @@ export class E2BSandboxBackend extends SandboxBackend {
   constructor(options: CloudBackendOptions) {
     super();
     this.#options = { ...options };
+    this.retention = options.failureRetentionSeconds ?? 0;
     this.max = options.maxInstances ?? 4;
     this.ttl = options.idleSeconds ?? 0;
     this.volumeMode = options.volumeMode ?? "sync";
     if (
+      !Number.isInteger(this.retention) ||
+      this.retention < 0 ||
+      this.retention > 600 ||
       !options.apiKey ||
       !options.template ||
       !Number.isInteger(this.ttl) ||
@@ -181,14 +236,14 @@ export class E2BSandboxBackend extends SandboxBackend {
       });
       if (relay) {
         if (!vm.trafficAccessToken) {
-          await vm.kill();
+          await this.remove(vm);
           throw Error("Cube traffic authentication required");
         }
         try {
           await relay.ready(vm, signal);
           signal.throwIfAborted();
         } catch (error) {
-          await vm.kill();
+          await this.remove(vm);
           throw error;
         }
       }
@@ -209,6 +264,18 @@ export class E2BSandboxBackend extends SandboxBackend {
       throw e;
     }
   }
+  /** Claim only an idle lease of this exact identity and ID. Never allocate. */
+  async openExisting(
+    scope: SessionScope,
+    instanceId: string,
+    signal: AbortSignal = new AbortController().signal,
+  ) {
+    signal.throwIfAborted();
+    const key = JSON.stringify([scope.identity.key, scope.identity.version]);
+    if (!instanceId || this.idle.get(key)?.vm.sandboxId !== instanceId)
+      throw Error("Instance unavailable");
+    return this.open(scope, signal);
+  }
   override async open(
     scope: SessionScope,
     signal: AbortSignal,
@@ -224,6 +291,10 @@ export class E2BSandboxBackend extends SandboxBackend {
     } else {
       if (this.leased >= this.max && this.idle.size)
         await this.discard(this.idle.keys().next().value!);
+      if (this.failedDeletes.size)
+        throw Error(
+          "Cloud cleanup pending. Close the backend before allocating more instances",
+        );
       if (this.leased >= this.max) throw Error("Instance capacity exhausted");
       this.leased++;
       try {
@@ -240,14 +311,15 @@ export class E2BSandboxBackend extends SandboxBackend {
       program = await prepareCloud(vm, signal);
     } catch (error) {
       try {
-        await vm.kill();
+        await this.remove(vm);
       } finally {
         this.leased--;
       }
       throw error;
     }
-    let usable = !signal.aborted;
-    return BackendExecution.create({
+    let usable = !signal.aborted,
+      failed = false;
+    const handle = BackendExecution.create({
       instanceId: vm.sandboxId,
       run: async (cfg, dispatch, signal) => {
         if (!usable) {
@@ -291,6 +363,7 @@ export class E2BSandboxBackend extends SandboxBackend {
             await command.wait();
             signal.throwIfAborted();
             if (!result) throw Error("Missing runtime result");
+            if (!cfg.purgeCache) failed = !!result.exitCode;
             return result;
           } catch (error) {
             abort();
@@ -304,15 +377,18 @@ export class E2BSandboxBackend extends SandboxBackend {
         }
       },
       close: async () => {
-        if (this.ttl && usable && !this.idle.has(key)) {
+        const debug = failed && this.retention;
+        const slot = debug ? "debug:" + createSandboxId() : key;
+        const seconds = debug || this.ttl;
+        if (seconds && usable && !this.idle.has(slot)) {
           try {
-            await vm.setTimeout(this.ttl * 1000);
+            await vm.setTimeout(seconds * 1000);
             // Another session can fill this identity's slot during renewal.
-            if (!this.idle.has(key)) {
+            if (usable && !this.idle.has(slot)) {
               const timer = setTimeout(() => {
-                void this.discard(key).catch(() => {});
-              }, this.ttl * 1000).unref();
-              this.idle.set(key, { vm, timer });
+                void this.discard(slot).catch(() => {});
+              }, seconds * 1000).unref();
+              this.idle.set(slot, { vm, timer });
               return;
             }
           } catch {
@@ -320,12 +396,16 @@ export class E2BSandboxBackend extends SandboxBackend {
           }
         }
         try {
-          await vm.kill();
+          await this.remove(vm);
         } finally {
           this.leased--;
         }
       },
     });
+    handle.retire = () => {
+      usable = false;
+    };
+    return handle;
   }
   private async discard(key: string) {
     const entry = this.idle.get(key);
@@ -333,13 +413,18 @@ export class E2BSandboxBackend extends SandboxBackend {
     this.idle.delete(key);
     clearTimeout(entry.timer);
     try {
-      await entry.vm.kill();
+      await this.remove(entry.vm);
     } finally {
       this.leased--;
     }
   }
   override async close() {
-    await Promise.all([...this.idle.keys()].map((k) => this.discard(k)));
+    const results = await Promise.allSettled([
+      ...Array.from(this.failedDeletes.values(), (vm) => this.remove(vm)),
+      ...Array.from(this.idle.keys(), (k) => this.discard(k)),
+    ]);
+    for (const result of results)
+      if (result.status === "rejected") throw result.reason;
   }
 }
 /** Use an E2B-compatible control plane and a separately authenticated guest endpoint. */

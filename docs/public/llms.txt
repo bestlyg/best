@@ -105,6 +105,8 @@ try {
 - 在首层 TOML 的 [lifecycle] 表设 session_idle_seconds=900、session_max_seconds=3600、cleanup_interval_seconds=60（默认值，整数秒）。或在 Sandbox.create 传 Python 的 lifecycle=SandboxLifecycle(session_idle_seconds=900, session_max_seconds=3600, cleanup_interval_seconds=60)，TS 的 lifecycle: { sessionIdleSeconds: 900, sessionMaxSeconds: 3600, cleanupIntervalSeconds: 60 }。两项期限可分别设为 0 关闭。空闲检查跳过正在进行的操作，最长寿命到期会取消脚本。详见 https://bestlyg.github.io/best-sandbox/concepts/session.md 。
 - identity 是可选的隔离键，可传字符串或带 key、version 的身份对象。E2B 和 Cube 在同一后端启用空闲实例复用后按 key 和 version 匹配。工作区持久化由宿主在 spawn 时显式挂载工作区卷或恢复快照。session_id / sessionId 用于关联逻辑任务，相同编号不会自动恢复文件。每次 spawn 都有自己的 sandbox_id / sandboxId。
 - Python SDK 默认启用 bash 和 python，Node SDK 默认启用 bash 和 ts。s.bash、s.python、s.ts、s.js 均为异步方法，也可用 s.run(kind, code)。启用 JavaScript 时显式设置 runtimes，例如 Python 的 Sandbox.create(runtimes=["bash", "python", "js"])，Node 的 Sandbox.create({ runtimes: ["bash", "ts", "js"] })。列表替换默认值。禁用入口不限制脚本启动其他进程。
+- 用 SandboxPlugin.on_before_execute / onBeforeExecute 按调用返回 ExecutionResources（只读 mounts、env 和 commands）。准备失败会阻止执行。授权撤销时调用 await session.invalidate("permission_revoked")，旧进程不会自动获得新资源。
+- 写回完成后检查 session.last_sync / lastSync。手动提交、跳过、冲突和部分提交不能视为完整保存。只读实时卷可实现 list_tree / listTree 批量提供两层目录。通过 limits.directory_prefetch_entries / directoryPrefetchEntries 限制预取总量，设为 1 时仅分页。
 - 同一会话内的脚本排队执行，每次启动新进程。进程变量和当前目录不会传给下一次调用。默认超时 30 秒，输出上限 1 MiB。检查退出码、stderr、timed_out / timedOut 和 output_limited / outputLimited。输出超限时不会提交暂存文件，下一次调用可将大结果写入文件。
 - 内置后端要求脚本网络策略为 deny。env 只传非敏感字符串，单次调用覆盖会话和沙箱默认值。脚本及子进程都能读取这些值。密钥留在宿主，禁止转发整个宿主环境。
 - 脚本可接收字面 argv 数组、挂载内 cwd 和文本 stdin。宿主决定可信的挂载、身份和权限。不要让模型指定宿主目录、外部 URL、解释器或后端参数。生产部署需另行限制 CPU、进程数、磁盘与网络。

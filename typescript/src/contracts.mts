@@ -270,6 +270,8 @@ export abstract class BackendExecution {
     signal: AbortSignal,
   ): Promise<BackendReply>;
 
+  /** @internal */
+  retire?: () => void;
   /** Stateless handles need no cleanup. */
   async close(): Promise<void> {}
 

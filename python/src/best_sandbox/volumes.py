@@ -123,6 +123,12 @@ class Volume(ABC):
         """Return the read provider shared by this source's live callbacks in one execution."""
         return self
 
+    async def list_tree(
+        self, path: str, max_entries: int, max_bytes: int
+    ) -> Mapping[str, list[VolumeEntry]] | None:
+        """Return complete listings for the requested directory ('') and optional immediate subdirectories. Decline oversized batches with None."""
+        return None
+
     async def metadata_sizes(self, paths: list[str]) -> list[int | None] | None:
         """Return aligned byte sizes for authorized relative files, or None for individual lookup."""
         return None

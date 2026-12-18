@@ -154,6 +154,18 @@ export class DatabaseVolume extends StreamVolume {
       schedule();
     });
   }
+  override async listTree(path: string, maxEntries: number, maxBytes: number) {
+    if (!this.capabilities.listDir || !this.capabilities.read)
+      throw Error("Listing denied");
+    if (![maxEntries, maxBytes].every((n) => Number.isSafeInteger(n) && n > 0))
+      throw Error("Invalid directory limits");
+    return this.run<ReadonlyMap<string, readonly VolumeEntry[]> | undefined>({
+      op: "tree",
+      path,
+      limit: Math.min(100000, maxEntries),
+      bytes: maxBytes,
+    });
+  }
   override async *iterDir(path: string): AsyncIterable<VolumeEntry> {
     if (!this.capabilities.listDir) throw Error("Listing denied");
     let after = "",

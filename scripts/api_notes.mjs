@@ -260,6 +260,17 @@ const sandbox = {
     "在 await using 作用域结束时自动调用 close，先释放子会话。",
 };
 const session = {
+  "constructor.plugins":
+    "由 Sandbox 传入的受信插件集合，按注册顺序准备本轮资源。",
+  lastSync: [
+    "WorkspaceSyncResult | None",
+    "最近一次暂存变更的写回状态。尚未收到终态时为空，查询时请避免并行开始下一次执行。",
+  ],
+  invalidate: [
+    "None",
+    "发出一次失效通知，取消任务并关闭会话。直接云后端不再复用该实例。",
+  ],
+  "invalidate.reason": "身份、策略、实例生命周期或连接变化的原因代码。",
   startProcess: [
     "SandboxProcess",
     "在一个隔离视图内运行持续进程，退出后收集工作区。要求启用 Bash 和后端支持。",
@@ -699,6 +710,11 @@ const version = [
   "已有文件的预期版本。传空值（Python 的 None 或 TS 的 null）仅允许新建，版本不一致时拒绝覆盖。",
 ];
 const volume = {
+  listTree:
+    "一次获取当前目录及其直接子目录的完整列表。相对键为空字符串表示当前目录，无法完整返回时请返回空值，由 SDK 分页读取。",
+  "listTree.path": relative,
+  "listTree.maxEntries": "本批次所有目录累计允许的最大条目数。",
+  "listTree.maxBytes": "本批次元数据预算，单位为字节。无需读取正文。",
   searchCandidates: [
     "AsyncIterator[str] | None",
     "可选搜索下推，返回相对于查询目录的候选文件路径。返回空值时使用受限遍历。",
@@ -1327,6 +1343,10 @@ const template = [
 ];
 const cli = ["str", "AgentENV 可执行文件名或路径。默认从 PATH 查找 aenv。"];
 const cloud = {
+  failureRetentionSeconds: [
+    "int",
+    "直接云后端在最后一次命令明确失败后隔离保留实例的秒数，范围 0 到 600。默认关闭。",
+  ],
   template,
   apiKey: [
     "str",
@@ -1693,6 +1713,11 @@ Object.assign(common, {
   CloudBackendOptions: cloud,
   CubeBackendOptions: cube,
   E2BSandboxBackend: {
+    openExisting:
+      "仅取得本后端空闲池中匹配身份、版本和实例 ID 的句柄。未命中会报错，调用方负责关闭句柄。",
+    "openExisting.scope": "受信宿主提供的会话上下文。",
+    "openExisting.instanceId": "已知的云实例标识。",
+    "openExisting.signal": "已取消的请求不会取出实例。",
     ...backendSpec,
     ...ctor(
       "E2BSandboxBackend",
@@ -1701,6 +1726,11 @@ Object.assign(common, {
     ),
   },
   CubeSandboxBackend: {
+    openExisting:
+      "仅取得本后端空闲池中匹配身份、版本和实例 ID 的句柄。未命中会报错，调用方负责关闭句柄。",
+    "openExisting.scope": "受信宿主提供的会话上下文。",
+    "openExisting.instanceId": "已知的云实例标识。",
+    "openExisting.signal": "已取消的请求不会取出实例。",
     ...backendSpec,
     ...ctor(
       "CubeSandboxBackend",
@@ -1777,7 +1807,7 @@ Object.assign(common, {
   },
 });
 const events = {
-  op: "事件名称，可取 session.open、instance.open、execution.start、execution.end 或 session.close。",
+  op: "事件名称，用于区分会话、实例、执行和工作区传输事件。",
   backend: "发出事件的会话所用后端名称。",
   sandboxId: snapshot.sandboxId,
   instanceId: "instance.open 记录的后端实例号。具体后端可能不提供。",
@@ -1788,6 +1818,8 @@ const events = {
   elapsedMs: "从提交到结束的毫秒数，包含启动钩子和排队耗时，不含结束钩子。",
 };
 const hooks = {
+  onSessionInvalidated: "会话失效时立即通知宿主断开旧连接。",
+  onBeforeExecute: "执行队列内依次等待每个准备钩子。异常直接阻止本次运行。",
   onWorkspaceTransfer:
     "增量工作区收到执行终态后报告文件字节数，不包含协议封装。",
   onInstancePool: "在管理器进程报告分配、租用、续期、释放与回收。",
@@ -1807,6 +1839,9 @@ const loggerPlugin = {
 };
 Object.assign(common, {
   SandboxPlugin: {
+    "onBeforeExecute.scope": "含当前合并环境变量的只读会话上下文。",
+    "onBeforeExecute.signal": "执行取消或超过时限时触发。",
+    "onBeforeExecute.return": "本次执行临时使用的资源。",
     name: "可选的插件名称，供宿主识别。分发顺序只取决于配置顺序。",
     ...hooks,
     ...Object.fromEntries(
@@ -1818,6 +1853,25 @@ Object.assign(common, {
   },
   SandboxEvent: {
     value: "生命周期事件的联合类型。按 op 区分，再访问该事件独有的字段。",
+  },
+  ExecutionResources: {
+    env: "仅本次调用及其命令可见的变量。按插件顺序合并，后者优先。",
+    commands: "仅本次调用有效的命令，名称不得重复。",
+    mounts: "仅本次调用可见的只读挂载。与已有挂载冲突时拒绝执行。",
+  },
+  SessionInvalidatedEvent: {
+    ...events,
+    reason: "身份变更 identity_changed、配置变更 configuration_changed、权限撤销 permission_revoked、过期 instance_expired、回收 instance_reclaimed 或断连 connection_lost。",
+  },
+  WorkspaceSyncResult: {
+    status: "暂存待提交、已提交、已丢弃、提交失败或执行策略跳过。",
+    complete: "仅当已接受的暂存修改全部写回时为真。",
+    written: "已创建或写入的逻辑路径，包含目录。",
+    deleted: "已移除的逻辑路径，包含目录。",
+    pending: "已经识别但尚未全部应用的变更路径。失败时可能仅有部分信息。",
+    conflicts: "写入前检查到版本不匹配的路径。",
+    sentBytes: "增量工作区实际发出的正文大小，其他模式为零。",
+    receivedBytes: "增量工作区实际接收的正文大小，其他模式为零。",
   },
   SessionOpenEvent: events,
   SessionCloseEvent: events,

@@ -1,4 +1,28 @@
 import type { RuntimeKind } from "./runtimes.mjs";
+import type { Command, SessionScope } from "./contracts.mjs";
+import type { VolumeMounts } from "./volumes.mjs";
+
+/** Read-only inputs, commands and script-visible variables for one invocation. */
+export interface ExecutionResources {
+  mounts?: VolumeMounts;
+  env?: Readonly<Record<string, string>>;
+  commands?: readonly Command[];
+}
+
+export const invalidations = [
+  "identity_changed",
+  "configuration_changed",
+  "permission_revoked",
+  "instance_expired",
+  "instance_reclaimed",
+  "connection_lost",
+] as const;
+export interface SessionInvalidatedEvent {
+  readonly op: "session.invalidated";
+  readonly sandboxId: string;
+  readonly backend: string;
+  readonly reason: (typeof invalidations)[number];
+}
 
 /** A new session is visible in the active registry. Compute may still be deferred. */
 export interface SessionOpenEvent {
@@ -53,15 +77,21 @@ export interface WorkspaceTransferEvent {
 /** Narrow on op to access event-specific fields. */
 export type SandboxEvent =
   | WorkspaceTransferEvent
+  | SessionInvalidatedEvent
   | SessionOpenEvent
   | SessionCloseEvent
   | InstanceOpenEvent
   | ExecutionStartEvent
   | ExecutionEndEvent;
 
-/** Synchronous lifecycle callbacks. Each event goes to onEvent before its specific hook. */
+/** Await preparation before each call. Lifecycle notifications are synchronous and isolated. */
 export interface SandboxPlugin {
   readonly name?: string;
+  onBeforeExecute?(
+    scope: SessionScope,
+    signal: AbortSignal,
+  ): ExecutionResources | Promise<ExecutionResources>;
+  onSessionInvalidated?(event: SessionInvalidatedEvent): void;
   onEvent?(event: SandboxEvent): void;
   onSessionOpen?(event: SessionOpenEvent): void;
   onSessionClose?(event: SessionCloseEvent): void;
@@ -84,6 +114,8 @@ export function loggerPlugin(logger: {
 }
 
 const hooks = [
+  "onBeforeExecute",
+  "onSessionInvalidated",
   "onEvent",
   "onSessionOpen",
   "onSessionClose",
@@ -131,6 +163,8 @@ export function dispatch(
     notify(() => plugin.onEvent?.(event));
     notify(() => {
       switch (event.op) {
+        case "session.invalidated":
+          return plugin.onSessionInvalidated?.(event);
         case "session.open":
           return plugin.onSessionOpen?.(event);
         case "session.close":

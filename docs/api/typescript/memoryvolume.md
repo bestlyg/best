@@ -11,9 +11,9 @@ pageClass: api-reference api-detail
 
 <!-- api:MemoryVolume -->
 
-类 · `import { MemoryVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/volumes.mts#L178)
+类 · `import { MemoryVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/volumes.mts#L186)
 
-**方法索引**　[`constructor`](#memoryvolume-constructor) · [`executionView`](#memoryvolume-executionview) · [`metadataSizes`](#memoryvolume-metadatasizes) · [`searchCandidates`](#memoryvolume-searchcandidates) · [`iterDir`](#memoryvolume-iterdir) · [`stat`](#memoryvolume-stat) · [`readRange`](#memoryvolume-readrange) · [`listDir`](#memoryvolume-listdir) · [`read`](#memoryvolume-read) · [`commit`](#memoryvolume-commit) · [`unlink`](#memoryvolume-unlink) · [`mkdir`](#memoryvolume-mkdir) · [`rmdir`](#memoryvolume-rmdir) · [`rename`](#memoryvolume-rename)
+**方法索引**　[`constructor`](#memoryvolume-constructor) · [`executionView`](#memoryvolume-executionview) · [`listTree`](#memoryvolume-listtree) · [`metadataSizes`](#memoryvolume-metadatasizes) · [`searchCandidates`](#memoryvolume-searchcandidates) · [`iterDir`](#memoryvolume-iterdir) · [`stat`](#memoryvolume-stat) · [`readRange`](#memoryvolume-readrange) · [`listDir`](#memoryvolume-listdir) · [`read`](#memoryvolume-read) · [`commit`](#memoryvolume-commit) · [`unlink`](#memoryvolume-unlink) · [`mkdir`](#memoryvolume-mkdir) · [`rmdir`](#memoryvolume-rmdir) · [`rename`](#memoryvolume-rename)
 
 ## 成员与类型
 
@@ -35,6 +35,15 @@ pageClass: api-reference api-detail
 | [`MemoryVolume`](#memoryvolume) · `executionView` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="memoryvolume-executionview" data-path="executionView" href="#memoryvolume-executionview"><code>executionView()</code></a><br><code class="api-type"><a href="./volume">Volume</a></code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 为单次执行创建只读查询视图。默认返回自身，同一来源的实时读取与元数据请求共用此视图。 |
+
+## `listTree`
+
+| [`MemoryVolume`](#memoryvolume) · `listTree` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="memoryvolume-listtree" data-path="listTree" href="#memoryvolume-listtree"><code>listTree()</code></a><br><code class="api-type">Promise&lt;ReadonlyMap&lt;string, readonly <a href="./volumeentry">VolumeEntry</a>&#91;&#93;&gt; &#124; undefined&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 一次获取当前目录及其直接子目录的完整列表。相对键为空字符串表示当前目录，无法完整返回时请返回空值，由 SDK 分页读取。 |
+| <a class="api-member" id="memoryvolume-listtree-path" data-path="listTree.path" href="#memoryvolume-listtree-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+| <a class="api-member" id="memoryvolume-listtree-maxentries" data-path="listTree.maxEntries" href="#memoryvolume-listtree-maxentries"><code>maxEntries</code></a><br><code class="api-type">number</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 本批次所有目录累计允许的最大条目数。 |
+| <a class="api-member" id="memoryvolume-listtree-maxbytes" data-path="listTree.maxBytes" href="#memoryvolume-listtree-maxbytes"><code>maxBytes</code></a><br><code class="api-type">number</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 本批次元数据预算，单位为字节。无需读取正文。 |
 
 ## `metadataSizes`
 

@@ -45,9 +45,56 @@ class DirectoryCache:
             entries, index, _ = await self._advance(path, name=name, limit=limit)
             return entries, index
 
+    async def _batch(self, path, volume, relative):
+        budget = self.budget
+        ceiling = min(budget.capacity, budget.directory_bytes // 2, budget.process)
+        limit = min(budget.prefetch, budget.entries, ceiling // 256)
+        if (
+            limit < 2
+            or volume.capabilities.writable
+            or not volume.capabilities.read
+            or type(volume).list_tree is Volume.list_tree
+            or any(p.startswith(path + "/") for p in self.vfs._permissions.deny_read)
+        ):
+            return None
+        generation = self.key("directory", path)
+        batch = await volume.list_tree(relative, limit, ceiling)
+        if batch is None:
+            return None
+        if "" not in batch or len(batch) > limit + 1:
+            raise ValueError("Invalid directory batch")
+        states = {}
+        for name in ("", *(n for n in batch if n != "")):
+            if name != "" and (
+                name not in states[path].index
+                or states[path].index[name].type != "directory"
+            ):
+                raise ValueError("Invalid directory batch parent")
+            full = path + "/" + name if name else path
+            entries = batch[name]
+            if not isinstance(entries, (tuple, list)) or len(entries) > limit:
+                raise ValueError("Directory batch exceeds limit")
+            limit -= len(entries)
+            state = _Listing(self.vfs, full, budget, entries)
+            async for entry in state.cursor:
+                state.entries.append(entry)
+                state.index[entry.name] = entry
+            state.done = True
+            ceiling -= state.cost
+            if ceiling < 0:
+                budget.fail("Directory batch exceeds byte limit")
+            states[full] = state
+        if generation != self.key("directory", path):
+            budget.fail("Directory changed during batch")
+        for full, state in states.items():
+            key = self.key("directory", full)
+            if full != path and not budget.get(key) and full not in self._locks:
+                budget.put(key, state, state.cost)
+        return states[path]
+
     async def _advance(self, path, *, offset=0, limit=None, name=None):
         # One authorized iterator serves forward pages, rewinds and point lookups.
-        volume, _ = self.vfs._resolve(path, "listdir")
+        volume, relative = self.vfs._resolve(path, "listdir")
         key = self.key("directory", path)
         state = self.budget.get(key)
         if state is not None:
@@ -63,7 +110,9 @@ class DirectoryCache:
         if state is None:
             if offset:
                 self.budget.fail("Directory pagination expired")
-            state = _Listing(self.vfs, path, self.budget)
+            state = await self._batch(path, volume, relative) or _Listing(
+                self.vfs, path, self.budget
+            )
         if offset > len(state.entries):
             raise ValueError("Invalid directory offset")
         try:
@@ -233,7 +282,7 @@ class DirectoryCache:
 
 
 class _Listing:
-    def __init__(self, vfs, path, budget):
+    def __init__(self, vfs, path, budget, batch=None):
         self.cost = 256 + len(path.encode())
         self.entries = []
         self.index = {}
@@ -249,7 +298,7 @@ class _Listing:
             if self.cost > budget.directory_bytes:
                 budget.fail("Volume directory exceeds in-flight byte limit")
 
-        self.cursor = vfs._entries(path, charge)
+        self.cursor = vfs._entries(path, charge, batch)
         self.loop = asyncio.get_running_loop()
 
     def dispose(self):

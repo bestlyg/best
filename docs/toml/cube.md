@@ -18,6 +18,7 @@ pageClass: api-reference toml-detail
 | <a class="api-member" id="backend-cube-template" data-path="backend.cube.template" href="#backend-cube-template"><code>backend.cube.template</code></a><br><code class="api-type">字符串</code><br><small>选用此后端时必填 · 无默认值</small> | 非空。创建实例时使用的模板标识。模板需提供 Bash、Bubblewrap、对应 SDK 的解释器和所用脚本的解释器。SDK 可自动上传 Linux 执行模块。 |
 | <a class="api-member" id="backend-cube-api-key-file" data-path="backend.cube.api_key_file" href="#backend-cube-api-key-file"><code>backend.cube.api_key_file</code></a><br><code class="api-type">字符串</code><br><small>选用此后端时必填 · 无默认值</small> | 非空。宿主上的密钥文件绝对路径。构建后端时读取文件并去掉首尾空白，剩余内容不能为空。此字段不向脚本注入密钥。 |
 | <a class="api-member" id="backend-cube-volume-mode" data-path="backend.cube.volume_mode" href="#backend-cube-volume-mode"><code>backend.cube.volume_mode</code></a><br><code class="api-type">字符串</code><br><small>可选 · 默认 `"fuse"`</small> | 取值 `"sync"`、`"fuse"`。选择 `sync` 在来宾中暂存文件，或选择 `fuse` 通过回调按需访问服务卷。后者需要模板提供 FUSE 环境。TypeScript SDK 的实时挂载还需要来宾能加载 Linux 版 `koffi`。 |
+| <a class="api-member" id="backend-cube-failure-retention-seconds" data-path="backend.cube.failure_retention_seconds" href="#backend-cube-failure-retention-seconds"><code>backend.cube.failure_retention_seconds</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 `0`</small> | 0–600。最后一次命令明确返回非零状态后，关闭会话时隔离保留实例的最长秒数。默认关闭。保留实例占用配额，容量不足、关闭后端或提供方回收可提前结束。授权撤销时应调用会话失效接口。 |
 | <a class="api-member" id="backend-cube-idle-seconds" data-path="backend.cube.idle_seconds" href="#backend-cube-idle-seconds"><code>backend.cube.idle_seconds</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 `0`</small> | 0–600。会话结束后保留健康实例的秒数。`0` 立即回收。正数允许相同隔离键和版本的会话复用空闲实例，不保证工作区持久化。 |
 | <a class="api-member" id="backend-cube-max-instances" data-path="backend.cube.max_instances" href="#backend-cube-max-instances"><code>backend.cube.max_instances</code></a><br><code class="api-type">整数</code><br><small>可选 · 默认 `4`</small> | 1–128。单个后端对象的实例总上限，包含使用中和空闲实例。容量不足时先尝试回收空闲实例，仍无容量则报错。 |
 | <a class="api-member" id="backend-cube-endpoint" data-path="backend.cube.endpoint" href="#backend-cube-endpoint"><code>backend.cube.endpoint</code></a><br><code class="api-type">字符串</code><br><small>选用此后端时必填 · 无默认值</small> | 非空。Cube 控制面 API 地址，用于分配、续租和删除虚拟机。使用带主机名的 HTTP 或 HTTPS URL，不含账号、密码、查询参数或片段。 |
@@ -38,6 +39,7 @@ template = "reports-v1"
 api_key_file = "/run/secrets/cube-key"
 volume_mode = "fuse"
 max_instances = 4
+failure_retention_seconds = 0
 idle_seconds = 0
 ```
 

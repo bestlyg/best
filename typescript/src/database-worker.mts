@@ -5,9 +5,11 @@ import {
   validateVolumePath,
   VolumeFileNotFoundError,
   type VolumeFileStat,
+  type VolumeEntry,
 } from "./volumes.mjs";
 
 export type Operation =
+  | { op: "tree"; path: string; limit: number; bytes: number }
   | { op: "stat"; path: string }
   | { op: "page"; path: string; after: string; revision?: string }
   | { op: "read"; path: string; offset: number; length: number; whole: boolean }
@@ -78,6 +80,41 @@ function execute(db: DatabaseSync, ns: string, q: Operation) {
   switch (q.op) {
     case "stat":
       return info(path);
+    case "tree": {
+      directory(path);
+      const output = new Map<string, VolumeEntry[]>([["", []]]);
+      let cost = 512 + Buffer.byteLength(path),
+        count = 0;
+      const rows = db
+        .prepare(
+          "SELECT parent,name,length(content) AS size,version FROM sandbox_files WHERE namespace=? AND parent IN (SELECT ? UNION ALL SELECT path FROM sandbox_files WHERE namespace=? AND parent=? AND content IS NULL LIMIT ?) ORDER BY parent,name LIMIT ?",
+        )
+        .iterate(ns, path, ns, path, q.limit + 1, q.limit + 1);
+      for (const row of rows) {
+        const parent = String(row.parent),
+          name = String(row.name),
+          version = String(row.version);
+        cost +=
+          256 +
+          (row.size === null ? 256 : 0) +
+          Buffer.byteLength(parent) +
+          2 * Buffer.byteLength(name) +
+          Buffer.byteLength(version);
+        if (++count > q.limit || cost > q.bytes) return undefined;
+        const key =
+          parent === path ? "" : parent.slice(parent.lastIndexOf("/") + 1);
+        if (!output.has(key)) output.set(key, []);
+        output.get(key)!.push({
+          name,
+          type: row.size === null ? "directory" : "file",
+          size: row.size === null ? undefined : Number(row.size),
+          version,
+        });
+        if (!key && row.size === null && !output.has(name))
+          output.set(name, []);
+      }
+      return output;
+    }
     case "page": {
       directory(path);
       const revision = db

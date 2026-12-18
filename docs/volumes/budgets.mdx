@@ -4,9 +4,17 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 `ls -d */*/` 会先由 Shell 展开通配符。`find . -maxdepth 2` 会继续打开下一层目录，深度限制无法约束每一层有多少文件。假设根下有 1,000 个子目录，下一层就可能需要 1,000 次列举。先让卷在列举时返回类型和已知大小，再限制遍历总量，能减少逐文件查询并限制最坏情况下的工作量。
 
+## 一次取两层目录 {#batch}
+
+只读实时卷可以实现 [list_tree](../api/python/volume#volume-list-tree) / [listTree](../api/typescript/volume#volume-listtree)。例如根目录有 `reports` 和 `images`，一次查询返回以空字符串、`reports`、`images` 为键的三份完整目录列表。Python 返回字典，TypeScript 返回 Map。空目录用空列表表示。SDK 校验名称、类型、重名和父子关系后，在这次执行的元数据缓存中复用结果。只需要查大小时不用下载文件。
+
+该优化适合具有批量目录接口的数据源。SDK 默认每批最多预取 16384 项，独立于每次回调返回的页长。实际请求量还会根据剩余遍历额度、缓存和在途字节收紧上限。提供方在查询时就要限制结果数和内存。无法完整返回时用 `None` / `undefined` 拒绝本批查询，SDK 再按普通分页列举。不要把截断结果当成完整列表。目录下有禁止读取的路径、卷可写或只允许列举时，SDK 直接使用普通分页。
+
+[SQLite 卷](./database)内置此优化。其他卷按需实现。深层遍历仍受总量和缓存预算约束。仅需查一个目录或文件时，批量查询可能多取一层元数据。
+
 ## 一次列举会发生什么
 
-1. 宿主调用卷的 `iterdir` 或 `iterDir`。默认实现遍历 `listdir` 或 `listDir` 的结果。自定义卷可以按数据源的游标逐页产出 [VolumeEntry](./custom)。每一项都计入遍历上限，包括随后被权限过滤的项。
+1. 普通分页时，宿主调用卷的 `iterdir` 或 `iterDir`。默认实现遍历 `listdir` 或 `listDir` 的结果。自定义卷可以按数据源的游标逐页产出 [VolumeEntry](./custom)。每一项都计入遍历上限，包括随后被权限过滤的项。
 2. VFS 验证名称、类型、大小和重名，移除当前会话不可见的路径。SDK 只向前读取到本页所需的可见条目数，保留已访问条目的顺序和名称索引。查找单个名字时，命中即可停止。确认不存在仍可能扫到目录末尾。版本留在宿主。
 3. 执行模块按偏移取页。只读 FUSE 和 WinFsp 可以在本地缓存已返回条目的属性。系统的读目录缓冲区满时，下次从正确的位置继续。目录或文件大小已知时，查询属性可以直接命中本地索引。大小未知时才向宿主查询，避免用零替代未知大小。
 4. 文件内容按偏移读取。[HTTP 卷](./http)优先用 HEAD 查询大小，按块请求 Range。源站提供强 ETag 时，在本次执行内保留版本并在读取时附加 If-Match。没有强版本的资源建议提供内容不可变的 URL。
@@ -36,6 +44,7 @@ io_concurrency = 4
 io_inflight_bytes = 16777216
 io_chunk_bytes = 131072
 volume_fallback_bytes = 2097152
+directory_prefetch_entries = 2048
 directory_page_entries = 128
 volume_operations = 30000
 volume_entries = 50000
@@ -58,6 +67,7 @@ limits = ResourceLimits(
     io_inflight_bytes=16 << 20,
     io_chunk_bytes=128 << 10,
     volume_fallback_bytes=2 << 20,
+    directory_prefetch_entries=2048,
     directory_page_entries=128,
     volume_operations=30_000,
     volume_entries=50_000,
@@ -82,6 +92,7 @@ const limits: ResourceLimits = {
   ioInflightBytes: 16 << 20,
   ioChunkBytes: 128 << 10,
   volumeFallbackBytes: 2 << 20,
+  directoryPrefetchEntries: 2048,
   directoryPageEntries: 128,
   volumeOperations: 30_000,
   volumeEntries: 50_000,
@@ -110,6 +121,7 @@ const box = Sandbox.create({ limits })
 | `io_inflight_bytes` | 32 MiB | 处理中的请求合计可预留的逻辑数据字节数 |
 | `io_chunk_bytes` | 256 KiB | 单次实时卷分块的上限，受在途额度约束。请求更小时可以少读 |
 | `volume_fallback_bytes` | 8 MiB | 缺少范围能力时一次整读的上限，受在途额度约束。实时写入需要整文件读改写，也受此限制 |
+| `directory_prefetch_entries` | 16384 | 一批读入的目录项总数，设为 1 时关闭多目录预取 |
 | `directory_page_entries` | 256 | 一次目录回调最多返回的条目数，编码后的条目合计另限 1 MiB |
 | `volume_operations` | 100,000 | 一次执行的实时卷操作总量。逐页列举、属性查询、分块读写及执行前的实时卷路径检查都计数 |
 | `volume_entries` | 100,000 | 一次执行从各提供方取得的目录项总数。缓存命中不重复计数，过期或淘汰后重新列举会重新计数 |

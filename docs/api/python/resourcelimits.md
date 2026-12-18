@@ -37,6 +37,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="resourcelimits-io-inflight-bytes" data-path="io_inflight_bytes" href="#resourcelimits-io-inflight-bytes"><code>io_inflight_bytes</code></a><br><code class="api-type">int &#124; None</code><br><small>只读 · 字段 · 默认 `None`</small> | SDK 实时卷请求合计可预留的在途数据字节数。按活动配置中的最小上限调度。默认 33554432。取值 1–1073741824。 |
 | <a class="api-member" id="resourcelimits-io-chunk-bytes" data-path="io_chunk_bytes" href="#resourcelimits-io-chunk-bytes"><code>io_chunk_bytes</code></a><br><code class="api-type">int &#124; None</code><br><small>只读 · 字段 · 默认 `None`</small> | 文件范围读取和实时卷分块的最大字节数。实际按在途预算缩小。默认 262144。取值 1–1048576。 |
 | <a class="api-member" id="resourcelimits-volume-fallback-bytes" data-path="volume_fallback_bytes" href="#resourcelimits-volume-fallback-bytes"><code>volume_fallback_bytes</code></a><br><code class="api-type">int &#124; None</code><br><small>只读 · 字段 · 默认 `None`</small> | 实时卷缺少范围读取或源站忽略 Range 时允许整读的最大字节数，同时受在途预算约束。默认 8388608。取值 1–67108864。 |
+| <a class="api-member" id="resourcelimits-directory-prefetch-entries" data-path="directory_prefetch_entries" href="#resourcelimits-directory-prefetch-entries"><code>directory_prefetch_entries</code></a><br><code class="api-type">int &#124; None</code><br><small>只读 · 字段 · 默认 `None`</small> | 只读实时卷一次批量列举最多预取的条目总数。设为 1 时关闭多目录预取，仍按页列举。默认 16384。取值 1–100000。 |
 | <a class="api-member" id="resourcelimits-directory-page-entries" data-path="directory_page_entries" href="#resourcelimits-directory-page-entries"><code>directory_page_entries</code></a><br><code class="api-type">int &#124; None</code><br><small>只读 · 字段 · 默认 `None`</small> | 每次目录请求最多返回的条目数。末页之后结束枚举。默认 256。取值 1–4096。 |
 | <a class="api-member" id="resourcelimits-volume-operations" data-path="volume_operations" href="#resourcelimits-volume-operations"><code>volume_operations</code></a><br><code class="api-type">int &#124; None</code><br><small>只读 · 字段 · 默认 `None`</small> | 单次执行全部实时卷的宿主回调总次数，包括目录分页和分块读取。默认 100000。取值 1–10000000。 |
 | <a class="api-member" id="resourcelimits-volume-entries" data-path="volume_entries" href="#resourcelimits-volume-entries"><code>volume_entries</code></a><br><code class="api-type">int &#124; None</code><br><small>只读 · 字段 · 默认 `None`</small> | 单次执行从实时卷提供方获取的目录条目总数。缓存命中不重复计数。默认 100000。取值 1–1000000。 |
@@ -67,6 +68,7 @@ class ResourceLimits:
     io_inflight_bytes: int | None = None
     io_chunk_bytes: int | None = None
     volume_fallback_bytes: int | None = None
+    directory_prefetch_entries: int | None = None
     directory_page_entries: int | None = None
     volume_operations: int | None = None
     volume_entries: int | None = None

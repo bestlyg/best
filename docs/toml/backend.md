@@ -73,6 +73,7 @@ template = "reports-v1"
 api_key_file = "/run/secrets/e2b-key"
 volume_mode = "sync"
 max_instances = 4
+failure_retention_seconds = 0
 idle_seconds = 30
 
 [backend.cube]
@@ -82,6 +83,7 @@ template = "reports-v1"
 api_key_file = "/run/secrets/cube-key"
 volume_mode = "fuse"
 max_instances = 4
+failure_retention_seconds = 0
 idle_seconds = 0
 ```
 

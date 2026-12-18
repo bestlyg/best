@@ -1,5 +1,10 @@
 import assert from "node:assert/strict";
-import { Sandbox, loggerPlugin, type SandboxPlugin } from "best-sandbox";
+import {
+  Sandbox,
+  MemoryVolume,
+  loggerPlugin,
+  type SandboxPlugin,
+} from "best-sandbox";
 
 const lines: string[] = [];
 const counts = new Map<string, number>();
@@ -18,11 +23,20 @@ const box = Sandbox.create({
       },
     }),
     metrics,
+    {
+      async onBeforeExecute() {
+        return {
+          mounts: { "/input": new MemoryVolume({ "value.txt": "42" }) },
+          env: { SOURCE: "input/value.txt" },
+        };
+      },
+    },
   ],
 });
 const session = await box.spawn();
 try {
-  const result = await session.bash("echo 42", { callId: "demo" });
+  const result = await session.bash('cat "$SOURCE"', { callId: "demo" });
+  assert.ok(session.lastSync?.complete);
   assert.equal(result.stdout.trim(), "42");
 } finally {
   await session.close();

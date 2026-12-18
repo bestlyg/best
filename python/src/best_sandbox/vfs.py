@@ -192,10 +192,21 @@ class VirtualFileSystem:
             [entry async for entry in self._entries(path, charge)], key=lambda e: e.name
         )
 
-    async def _entries(self, path, charge=None):
+    async def _entries(self, path, charge=None, batch=None):
         v, p = self._resolve(path, "listdir")
         seen = set()
-        entries = v._children(p) if charge and type(v) is MemoryVolume else v.iterdir(p)
+
+        async def supplied():
+            for item in batch:
+                yield item
+
+        entries = (
+            supplied()
+            if batch is not None
+            else v._children(p)
+            if charge and type(v) is MemoryVolume
+            else v.iterdir(p)
+        )
         try:
             async for entry in entries:
                 if not isinstance(entry, VolumeEntry) or entry.name in seen:
@@ -428,7 +439,7 @@ class VirtualFileSystem:
                 )
         return buf.getvalue()
 
-    async def _publish(self, changes, original, transfer=None):
+    async def _publish(self, changes, original, transfer=None, progress=None):
         """Validate the staged diff before writing. Each commit is independent and failures can leave partial changes."""
         pending = []
         for name, after in changes.items():
@@ -438,6 +449,7 @@ class VirtualFileSystem:
                 validate_volume_path(rel)
                 if rel in before and rel in after and before[rel] == after[rel]:
                     continue
+                logical = root + "/" + rel
                 replacing = (
                     rel in before
                     and rel in after
@@ -450,8 +462,10 @@ class VirtualFileSystem:
                         not versions.get(rel)
                         or (await v.stat(p)).version != versions[rel]
                     ):
+                        if progress:
+                            progress(logical, "conflict")
                         raise FileExistsError("Version conflict")
-                    pending.append((remove, v, p, b"", None))
+                    pending.append((remove, v, p, b"", None, logical))
                 op = (
                     ("rmdir" if before[rel] is None else "delete")
                     if rel not in after
@@ -466,6 +480,8 @@ class VirtualFileSystem:
                     (await v.stat(p)).version != versions.get(rel)
                     or not versions.get(rel)
                 ):
+                    if progress:
+                        progress(logical, "conflict")
                     raise FileExistsError("Version conflict")
                 data = (
                     (
@@ -480,9 +496,9 @@ class VirtualFileSystem:
                 if len(data) > VOLUME_MAX_BYTES:
                     raise ValueError("File too large")
                 pending.append(
-                    (op, v, p, data, None if replacing else versions.get(rel))
+                    (op, v, p, data, None if replacing else versions.get(rel), logical)
                 )
-        for op, v, p, data, version in sorted(
+        for op, v, p, data, version, logical in sorted(
             pending,
             key=lambda t: (
                 {"delete": 0, "rmdir": 1, "mkdir": 2}.get(t[0], 3),
@@ -497,6 +513,8 @@ class VirtualFileSystem:
                 await v.unlink(p)
             else:
                 await v.commit(p, data, version=version)
+            if progress:
+                progress(logical, op)
 
     @_tracked
     async def restore(self, data: bytes, *, replace: bool = False) -> None:
