@@ -232,7 +232,15 @@ export async function launch(
   check(exe && /\.exe$/i.test(exe), "Missing Windows interpreter");
   args[0] = exe;
   if (cfg.kind === "ts" || cfg.kind === "js")
-    args.splice(1, 0, "--preserve-symlinks", "--preserve-symlinks-main");
+    // AppContainer rewrites TEMP and TMP during CreateProcess. Restore the
+    // ACL-protected scratch directory before any Node entry point runs.
+    args.splice(
+      1,
+      0,
+      "--preserve-symlinks",
+      "--preserve-symlinks-main",
+      "--import=data:text/javascript,process.env.TEMP=process.env.TMP=process.env.TMPDIR",
+    );
   const tmp = join(root, "tmp");
   const env: Record<string, string> = {
     ...cfg.env,

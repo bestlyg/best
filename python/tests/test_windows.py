@@ -218,6 +218,7 @@ async def test_real_windows(name, tmp_path):
     secret = tmp_path / "private.txt"
     secret.write_text("not for the guest")
     box = b.SandboxConfig.from_file(ROOT / "contracts" / f"{name}.toml").create(
+        runtimes=["bash", "python", "js"],
         mounts={
             "/input": b.MemoryVolume({"x": "42"}),
             "/output": b.MemoryVolume(capabilities=b.VolumeCapabilities.read_write()),
@@ -252,6 +253,17 @@ async def test_real_windows(name, tmp_path):
             assert await s.vfs.read_file("/output/a") == "42"
             assert await s.vfs.read_file("/workspace/ok") == "42"
             if name != "wsl":
+                result = await s.js(
+                    'import { tmpdir } from "node:os";'
+                    'import { join } from "node:path";'
+                    'import { writeFileSync, readFileSync } from "node:fs";'
+                    "const env = process.env;"
+                    "if (tmpdir() !== env.TMPDIR || tmpdir() !== env.TEMP || tmpdir() !== env.TMP"
+                    ' || tmpdir() === env.BEST_SANDBOX_WORKSPACE) throw Error("unexpected temp");'
+                    'writeFileSync(join(tmpdir(), "probe"), "42");'
+                    'console.log(readFileSync(join(env.TMPDIR, "probe"), "utf8"));'
+                )
+                assert result.exit_code == 0 and result.stdout.strip() == "42", result
                 result = await s.python(f"open({str(secret)!r}).read()")
                 assert result.exit_code and "PermissionError" in result.stderr, result
             else:

@@ -54,7 +54,8 @@ jobs:
           PATH="$stage/bin" node "$stage/quickstart.mts"
           PATH="$stage/bin" node "$stage/backend.mts"
       - run: uv sync --locked
-      - run: uv run --locked pytest -q python/tests
+      # Keep the active test visible on slower hosts and report stalls.
+      - run: uv run --locked pytest -v -o faulthandler_timeout=90 python/tests
       - run: uv run --locked pytest -q integration
       - run: pnpm run test
       - run: pnpm run examples

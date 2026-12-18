@@ -271,9 +271,10 @@ for (const name of ["winfsp", "wsl", "projfs"]) {
             'import {tmpdir} from "node:os"',
             'import {basename,join} from "node:path"',
             "const root=process.env.BEST_SANDBOX_WORKSPACE!",
-            'if (basename(root)!=="workspace" || tmpdir()!==process.env.TMPDIR || tmpdir()===root) throw Error("unexpected path")',
+            'if (basename(root)!=="workspace" || tmpdir()===root) throw Error("unexpected workspace")',
+            'if (tmpdir()!==process.env.TMPDIR || process.env.TMP!==tmpdir() || process.env.TEMP!==tmpdir()) throw Error("inconsistent temporary directory")',
             'writeFileSync(join(tmpdir(),"temp"),n)',
-            'writeFileSync(join(root,"ok"),readFileSync(join(tmpdir(),"temp")))',
+            'writeFileSync(join(root,"ok"),readFileSync(join(process.env.TMPDIR!,"temp")))',
           ].join("\n"),
         );
         const result = await s.runFile("/workspace/main.mts", {

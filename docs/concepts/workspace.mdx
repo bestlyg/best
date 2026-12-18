@@ -77,6 +77,8 @@ Linux、WSL2、远程 Linux 来宾和 Docker 在隔离环境内提供 `/workspac
 | Python | `os.environ["BEST_SANDBOX_WORKSPACE"]` | `tempfile.gettempdir()` |
 | JavaScript / TypeScript | `process.env.BEST_SANDBOX_WORKSPACE` | `os.tmpdir()` |
 
+在 Windows 的 ProjFS 和 WinFsp 后端中，[AppContainer](https://learn.microsoft.com/en-us/windows/win32/secauthz/implementing-an-appcontainer) 启动进程时会重定向 `TEMP` 和 `TMP`，而 [Node 的 `os.tmpdir()`](https://nodejs.org/api/os.html#ostmpdir) 优先读取 `TEMP`。两个 SDK 都在 JavaScript 或 TypeScript 入口运行前将这两个变量指向本次执行的 `TMPDIR`。这样用 `os.tmpdir()` 写的文件可以通过 `TMPDIR` 读取。WSL2 沿用 Linux 的目录约定。
+
 临时文件通常在单次执行后清理。[复用 Docker 容器](../backend/docker#session)时，临时文件可能保留到容器重建或会话结束。下一次调用还要读取的文件请放进工作区。
 
 ## 选择保留期限

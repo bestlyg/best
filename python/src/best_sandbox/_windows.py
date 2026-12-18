@@ -186,7 +186,13 @@ def launch(root, cfg, sid, script, stopped):
     if cfg["kind"] == "bash":
         args[0] = str(Path(os.environ["ProgramFiles"]) / "Git/usr/bin/bash.exe")
     if cfg["kind"] in ("js", "ts"):
-        args[1:1] = ["--preserve-symlinks", "--preserve-symlinks-main"]
+        # AppContainer rewrites TEMP and TMP during CreateProcess. Restore the
+        # ACL-protected scratch directory before any Node entry point runs.
+        args[1:1] = [
+            "--preserve-symlinks",
+            "--preserve-symlinks-main",
+            "--import=data:text/javascript,process.env.TEMP=process.env.TMP=process.env.TMPDIR",
+        ]
     exe = shutil.which(args[0])
     require(
         exe and exe.lower().endswith(".exe") and os.path.isabs(exe),
