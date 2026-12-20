@@ -61,7 +61,7 @@ const guest = [
     },
   ],
 ];
-const manager = [
+const managerCalls = (runtimeVersion) => [
   { action: "list_bundles", limit: 1 },
   { action: "list_plugins", limit: 1 },
   { action: "list_version_exemptions" },
@@ -70,6 +70,13 @@ const manager = [
   { action: "set_plugin", target: "include:best-sandbox-qa", enabled: true },
   { action: "set_bundle", target: fixture, enabled: false },
   { action: "set_bundle", target: fixture, enabled: true },
+  // Exercise revocation only. Never grant an incompatible plugin permission.
+  {
+    action: "set_version_exemption",
+    target: fixture + "@1.0.0",
+    enabled: false,
+    runtimeVersion,
+  },
   { action: "remove_bundle", target: fixture },
 ];
 let calls = [],
@@ -244,7 +251,10 @@ try {
   const shot = async (name) => {
     if (output) {
       mkdirSync(output, { recursive: true });
-      await p.screenshot({ path: join(output, name + ".png") });
+      await p.screenshot({
+        path: join(output, name + ".png"),
+        animations: "disabled",
+      });
     }
   };
   const exact = (text) =>
@@ -279,6 +289,7 @@ try {
   await exact("DSH 本机").click();
   await exact("确认").click();
   await button("执行环境 · DSH 本机").waitFor();
+  const manager = managerCalls(runtime);
   await submit(
     manager.map((a) => ["plugin_manager", a]),
     "QA local plugin management",
@@ -293,7 +304,8 @@ try {
     else if (i === 2) assert.equal(o.runtimeVersion, runtime);
     else {
       assert.equal(o.application, "applied", JSON.stringify(o.error));
-      assert.ok(o.changed);
+      // Revoking an absent exemption is idempotent in a fresh profile.
+      if (m.action !== "set_version_exemption") assert.ok(o.changed);
     }
   }
   assert.ok(!profileData().dependencies[fixture]);
@@ -301,7 +313,7 @@ try {
     prompts.some((t) => t.includes("owner selected the local DSH host")),
   );
   console.log(
-    "plugin_manager list, approval, install, plugin and bundle toggles, removal passed",
+    "plugin_manager list, approval, install, plugin and bundle toggles, exemption revocation, removal passed",
   );
   await exact("QA complete").waitFor();
   await p.getByText("新会话", { exact: true }).first().click();
@@ -375,7 +387,41 @@ try {
   await exact("沙盒配置").click();
   await exact("基础配置").waitFor();
   await shot("config");
+  const importToml = (text) =>
+    p.locator('input[accept=".toml"]').setInputFiles({
+      name: "sandbox.toml",
+      mimeType: "application/toml",
+      buffer: Buffer.from(text),
+    });
+  const downloadToml = async (title) => {
+    const [file] = await Promise.all([
+      p.waitForEvent("download"),
+      exact(title).click(),
+    ]);
+    return readFileSync(await file.path(), "utf8");
+  };
+  const draft = "[limits]\ntimeout = 12\n";
+  await importToml(draft);
+  await exact("编辑 TOML").waitFor();
+  assert.equal(await downloadToml("下载 TOML"), draft);
+  await importToml("[bad");
+  await p.getByText(/导入失败/).waitFor();
+  assert.equal(await p.getByLabel("编辑 TOML").inputValue(), draft);
+  await exact("权限策略").click();
+  await p.getByLabel("禁止写入").fill("/workspace/private");
+  await exact("资源限制").click();
+  await p.locator('input[value="12"]').first().waitFor();
+  await exact("TOML").click();
+  await exact("预览生效配置").click();
+  const effective = await downloadToml("下载生效 TOML");
+  assert.match(effective, /timeout\s*=\s*12\b/);
+  assert.ok(effective.includes("/workspace/private"));
+  console.log(
+    "TOML import, invalid draft protection, limits, policy and effective export passed",
+  );
   await exact("宿主管理").click();
+  await exact("检测环境").click();
+  await p.getByText(/本机依赖检测通过/).waitFor();
   await exact("检测工具").click();
   await exact("确认").click();
   await p.getByText(/沙盒 Bash 可找到 bash、node/).waitFor();
@@ -397,6 +443,11 @@ try {
   await button(/配置页面 · 运行实例/).click();
   await exact("宿主管理").click();
   await exact("主机与执行策略").waitFor();
+  // Wait for DSH's responsive sidebar and ensure it no longer covers the page.
+  await exact("下载 TOML").click({ trial: true });
+  assert.ok(
+    await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+  );
   await shot("mobile");
   await p.setViewportSize({ width: 1280, height: 840 });
   await p.emulateMedia({ colorScheme: "dark" });
