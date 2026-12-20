@@ -31,9 +31,10 @@ export type NativeServices = {
   };
   toolExecHosts?: {
     allowHostSwitch: boolean;
+    selectionOf(session: Session): { host: string; cwd: string } | undefined;
     set(
       session: Session,
-      target: { host: string; cwd: string },
+      target: { host: string; cwd: string } | undefined,
     ): Promise<unknown>;
   };
   jobs?: { list(id: string): { status: string }[] };
@@ -185,12 +186,26 @@ export class NativeHosts {
       (!services.execHostPolicy && !services.toolExecHosts)
     )
       throw Error("需要 DSH ExecHost 和主机选择服务");
+    if (
+      host.localAllowed() &&
+      (services.execHostPolicy || !services.toolExecHosts)
+    )
+      throw Error("本机切换需要 DSH 的 tool-exec-host 选择服务");
     if (services.toolExecHosts?.allowHostSwitch)
       throw Error("请关闭 allowHostSwitch，避免模型绕过会话环境");
   }
   async place(agent: Agent, signal?: AbortSignal) {
     const { session } = agent,
       id = session.id;
+    if (this.host.local(id)) {
+      const svc = this.services.toolExecHosts;
+      if (!svc || this.services.execHostPolicy || !this.host.localAllowed())
+        throw Error("不能切换该执行主机");
+      if (svc.selectionOf(session)) await svc.set(session, undefined);
+      if (svc.selectionOf(session)) throw Error("DSH 未能切回本机");
+      this.detach(id);
+      return;
+    }
     const key = this.host.root(id);
     let item = this.registrations.get(key);
     if (!item) {
@@ -226,6 +241,11 @@ export class NativeHosts {
     }
   }
   check(id: string, target?: string) {
+    if (this.host.local(id)) {
+      if (target !== undefined || !this.host.localAllowed())
+        throw Error("本机会话拒绝执行主机重定向");
+      return;
+    }
     const entry = this.registrations.get(this.host.root(id));
     if (!entry?.members.has(id) || target !== entry.handle)
       throw Error("工具没有绑定到该会话的沙盒");

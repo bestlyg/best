@@ -101,7 +101,6 @@ function install(ctx: Context, options: HostOptions) {
   const native = options.mode === "native";
   if (!native && (ctx.get("shell") || ctx.get("fs")))
     throw Error("请先从 DSH 组合中移除原 shell 和 fs 提供方");
-  const host = new SandboxHost(options);
   const service = (name: string) => ctx.get(name as never);
   const services = {
     get execHosts() {
@@ -118,6 +117,14 @@ function install(ctx: Context, options: HostOptions) {
     },
     sandboxPolicy: hooks.sandboxPolicy,
   } as unknown as NativeServices;
+  const host = new SandboxHost(
+    options,
+    (id) =>
+      services.jobs
+        ?.list(id)
+        .some((job) => job.status === "running" || job.status === "stopping") ??
+      false,
+  );
   const routing = native ? new NativeHosts(services, host, options) : undefined;
   ctx.effect(
     () => async () => {
@@ -164,22 +171,11 @@ function install(ctx: Context, options: HostOptions) {
     },
     { global: true },
   );
-  const turns = new Set<string>();
   const pending = new Map<string, Session>();
   async function finish(session: Session) {
     const id = session.id;
     if (host.root(id) !== "session:" + id) return;
-    if (
-      host
-        .members(id)
-        .some(
-          (other) =>
-            turns.has(other) ||
-            services.jobs
-              ?.list(other)
-              .some((j) => j.status === "running" || j.status === "stopping"),
-        )
-    ) {
+    if (host.occupied(id)) {
       pending.set(id, session);
       return;
     }
@@ -205,7 +201,7 @@ function install(ctx: Context, options: HostOptions) {
         await host.invalidate(agent.session.id, "permission_revoked");
         throw Error("权限发生变化，原实例已停用，请按新权限重新打开会话");
       }
-      turns.add(agent.session.id);
+      host.beginTurn(agent.session.id);
       pending.delete(agent.session.id);
       await routing?.place(agent, signal);
       return next();
@@ -215,7 +211,7 @@ function install(ctx: Context, options: HostOptions) {
   events.on(
     "agent/turn-stopping",
     async ({ agent }) => {
-      turns.delete(agent.session.id);
+      host.endTurn(agent.session.id);
       await finish(agent.session);
     },
     { global: true },
@@ -274,7 +270,6 @@ function install(ctx: Context, options: HostOptions) {
   hooks.on(
     "agent/disposed",
     ({ agent }) => {
-      turns.delete(agent.session.id);
       pending.delete(agent.session.id);
       routing?.detach(agent.session.id);
       void host

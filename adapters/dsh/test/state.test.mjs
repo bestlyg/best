@@ -164,6 +164,13 @@ api_key_file=${JSON.stringify(key)}
     { id: "t", names: ["alias"] },
   ]);
   assert.deepEqual(calls.splice(0), ["/v2/templates"]);
+  const panel = new SandboxHost({ directory, base });
+  t.after(() => panel.close());
+  const result = await panel.request({ op: "templates", scope: "global" });
+  assert.equal(result.management.cube, true);
+  assert.deepEqual(result.templates.items, [{ id: "t", names: ["alias"] }]);
+  assert.doesNotMatch(JSON.stringify(result), /test-only|api_key_file/);
+  assert.deepEqual(calls.splice(0), ["/v2/templates"]);
   status = 403;
   await assert.rejects(admin.templates());
   assert.deepEqual(calls.splice(0), ["/v2/templates"]);
@@ -214,6 +221,15 @@ test("Cube orphan cleanup requires a dead local owner, matching creation time an
     r.at = Number(startedAt);
     await writeFile(f, JSON.stringify(r));
   }
+  const panel = new SandboxHost({ directory, base });
+  t.after(() => panel.close());
+  const result = await panel.request({
+    op: "reconcile",
+    scope: "global",
+    text: '["mine"]',
+  });
+  assert.deepEqual(result.reconciliation.pending, ["mine"]);
+  assert.deepEqual(result.reconciliation.unknown, ["different"]);
   assert.deepEqual((await admin.reconcile()).pending, ["mine"]);
   assert.equal(kill.mock.callCount(), 0);
   assert.deepEqual(
@@ -308,3 +324,138 @@ test("template allowlist keeps endpoint and network grants locked", async (t) =>
     } else await assert.rejects(call(name, "list"), /批准|联网/);
   }
 });
+
+test("owner routing needs host permission, a private idle session and explicit selection", async (t) => {
+  const locked = await setup(t, { mode: "native" });
+  locked.attach("one");
+  await assert.rejects(
+    locked.call("one", "route", undefined, "local"),
+    /未允许/,
+  );
+  const { host, call, attach } = await setup(t, {
+    mode: "native",
+    allowLocalHost: true,
+  });
+  attach("first");
+  host.beginTurn("first");
+  await assert.rejects(
+    call("first", "route", undefined, "local"),
+    /结束当前任务/,
+  );
+  host.endTurn("first");
+  assert.equal((await call("first", "route", undefined, "local")).local, true);
+  await assert.rejects(call("first", "list"), /使用 DSH 本机/);
+  await call("first", "route", undefined, "sandbox");
+  await call("first", "list");
+  await assert.rejects(call("first", "route", undefined, "local"), /释放实例/);
+  await host.release("session:first");
+  attach("child", "workspace-write", "first", true);
+  for (const id of ["child", "first"])
+    await assert.rejects(call(id, "route", undefined, "local"), /共享会话/);
+  await host.disposeSession("child");
+  await call("first", "route", undefined, "local");
+  await host.disposeSession("first");
+  attach("first");
+  assert.equal((await call("first", "info")).local, false);
+});
+test("running local jobs keep host selection locked until completion", async (t) => {
+  let busy = true;
+  const host = new SandboxHost(
+    { mode: "native", allowLocalHost: true },
+    () => busy,
+  );
+  t.after(() => host.close());
+  host.attach({
+    sessionId: "test",
+    workspaceRoot: tmpdir(),
+    mode: "read-only",
+  });
+  assert.throws(() => host.route("test", true), /结束当前任务/);
+  busy = false;
+  host.route("test", true);
+  host.attach(
+    { sessionId: "child", workspaceRoot: tmpdir(), mode: "read-only" },
+    "test",
+    true,
+  );
+  assert.equal(host.local("child"), false);
+  assert.equal(host.root("child"), "session:child");
+  busy = true;
+  assert.throws(() => host.route("test", false), /结束当前任务/);
+  busy = false;
+  host.route("test", false);
+});
+test("management exposes approved directory choices and releases only selected idle instances", async (t) => {
+  const { host, attach, call, directory } = await setup(t, { maxInstances: 3 });
+  for (const id of ["one", "two", "three"]) {
+    attach(id);
+    await call(id, "list");
+  }
+  const snapshot = await host.request({ op: "load", scope: "global" });
+  assert.equal(snapshot.management.capacity, 3);
+  assert.ok(snapshot.management.backends.includes("local"));
+  host.beginTurn("two");
+  const ids = snapshot.instances.slice(0, 2).map((i) => i.id);
+  const after = await host.request({
+    op: "release-idle",
+    scope: "global",
+    text: JSON.stringify(ids),
+  });
+  assert.deepEqual(
+    after.instances.map((i) => i.scope),
+    ["session:two", "session:three"],
+  );
+  assert.equal(after.instances[0].busy, true);
+  await assert.rejects(
+    host.request({ op: "release", scope: "global", id: ids[1] }),
+    /正在使用/,
+  );
+  host.endTurn("two");
+  const base = join(directory, "base.toml");
+  await writeFile(
+    base,
+    '[mounts.repo]\ntype="directory"\npath=' + JSON.stringify(directory),
+  );
+  const admin = new SandboxHost({ base });
+  try {
+    const grants = (await admin.request({ op: "load", scope: "global" }))
+      .management.mounts;
+    assert.deepEqual(grants, [
+      { name: "repo", path: directory, bind: false, writable: false },
+    ]);
+    await assert.rejects(
+      admin.request({
+        op: "save",
+        scope: "global",
+        revision: snapshot.revision,
+        text:
+          '[mounts.repo]\ntype="directory"\npath=' +
+          JSON.stringify(directory) +
+          "\nwritable=true",
+      }),
+      /未授权/,
+    );
+  } finally {
+    await admin.close();
+  }
+});
+test(
+  "native macOS diagnostics expose the explicitly granted Node executable only",
+  { skip: process.platform !== "darwin" },
+  async (t) => {
+    const { host, attach } = await setup(t, { mode: "native" });
+    const state = await host.request({ op: "load", scope: "global" });
+    const probe = await host.request({
+      op: "tools",
+      scope: "global",
+      text: state.text,
+    });
+    assert.match(probe.notice.split(" · ")[0], /node/);
+    attach("mac");
+    await host.withSession("mac", async (w) => {
+      const result = await w.session.bash("node --version");
+      assert.equal(result.exitCode, 0, result.stderr);
+      assert.equal(result.stdout.trim(), process.version);
+    });
+  },
+);

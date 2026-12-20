@@ -9,10 +9,19 @@ export async function workspaceAction(host: SandboxHost, request: Request) {
     throw Error("缺少会话");
   const session = scope.slice(8),
     op = String(request.op);
+  if (op === "workspace/route") {
+    if (text !== "local" && text !== "sandbox") throw Error("无效执行位置");
+    host.route(session, text === "local");
+  }
   if (op === "workspace/select") host.select(session, text ?? "");
   const live = await host.live(session);
-  if (op === "workspace/info" || op === "workspace/select") {
+  if (
+    op === "workspace/info" ||
+    op === "workspace/select" ||
+    op === "workspace/route"
+  ) {
     return {
+      ...host.routeInfo(session),
       presets: host.presets(),
       preset: host.selected(session),
       active: !!live,

@@ -1,0 +1,340 @@
+.bs-native,
+.bs-work {
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 14px;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+  --bs-secondary: var(--dsw-alias-label-secondary);
+  --bs-line: var(--dsw-alias-border-l2);
+  --bs-surface: var(--dsw-alias-bg-module-platform);
+}
+.bs-native {
+  box-sizing: border-box;
+  container-type: inline-size;
+  max-width: 1056px;
+  padding: 32px clamp(16px, 4vw, 44px) 64px;
+  margin: auto;
+}
+.bs-native *,
+.bs-work * {
+  box-sizing: border-box;
+}
+.bs-native :is(header, .bs-actions, .bs-scope, .bs-checks, .bs-grant),
+.bs-work :is(.line, .bar) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.bs-native :is(header, .bs-grant),
+.bs-work .line {
+  justify-content: space-between;
+}
+.bs-native :is(h1, h2, p, pre),
+.bs-work :is(h3, p, pre) {
+  margin: 0;
+}
+.bs-native h1 {
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 30px;
+  margin-bottom: 4px;
+}
+.bs-native h2,
+.bs-work h3 {
+  font-size: 15px;
+  font-weight: 500;
+  margin-bottom: 12px;
+}
+.bs-native :is(p, small),
+.bs-work :is(p, small) {
+  display: block;
+  color: var(--bs-secondary);
+  font-size: 13px;
+  line-height: 20px;
+}
+.bs-native :is(small, section > p + p) {
+  margin-top: 4px;
+}
+.bs-native :is(section, .bs-summary, .bs-notice),
+.bs-work .group {
+  min-width: 0;
+  padding: 18px;
+  margin-bottom: 18px;
+  border: 0.5px solid var(--dsw-alias-settings-card-stroke);
+  border-radius: var(--dsw-radius-xl);
+  background: var(--dsw-alias-settings-card-fill);
+}
+.bs-native :is(.bs-grid, .bs-metrics) {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 14px 0;
+}
+.bs-native .bs-metrics {
+  grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
+  gap: 8px;
+}
+.bs-native :is(.bs-metrics > div, .bs-host) {
+  background: var(--bs-surface);
+  padding: 12px;
+  border-radius: var(--dsw-radius-md);
+  color: var(--bs-secondary);
+  font-size: 13px;
+}
+.bs-native strong {
+  font-weight: 500;
+  color: var(--dsw-alias-label-primary);
+}
+.bs-native .bs-metrics strong {
+  display: block;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.bs-native .bs-scope {
+  margin: 22px 0 14px;
+  gap: 12px;
+}
+.bs-native .bs-scope small {
+  margin: 0;
+  flex: 1;
+  min-width: 110px;
+}
+.bs-native .bs-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.bs-native .bs-scope .bs-choice {
+  max-width: min(100%, 370px);
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+}
+.bs-native .bs-choice > span:first-child {
+  white-space: nowrap;
+}
+.bs-native .bs-choice > :last-child {
+  min-width: 0;
+  max-width: 100%;
+}
+.bs-native .bs-choice button {
+  display: flex;
+  justify-content: space-between;
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  height: 32px;
+}
+.bs-native .bs-choice button span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bs-native .bs-page-menu {
+  display: none;
+}
+.bs-native .bs-navigation {
+  overflow-x: auto;
+  margin-bottom: 22px;
+}
+.bs-native .bs-navigation > div {
+  min-width: 570px;
+}
+.bs-native .bs-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(250px, 32%);
+  gap: 20px;
+  align-items: start;
+}
+.bs-native .bs-columns:is([data-page="5"], [data-page="6"]) {
+  display: block;
+}
+.bs-native aside {
+  position: sticky;
+  top: 12px;
+  min-width: 0;
+}
+.bs-native fieldset,
+.bs-work fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.bs-native label {
+  font-weight: 400;
+}
+.bs-native label > span:has(> input:not([type="checkbox"])) {
+  display: flex;
+  width: 100%;
+  margin-top: 5px;
+}
+.bs-native .bs-actions > span:has(> input) {
+  max-width: 100%;
+  width: min(260px, 100%);
+}
+.bs-native .bs-actions .bs-choice {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.bs-native textarea {
+  display: block;
+  color: inherit;
+  font: inherit;
+  background: var(--dsw-alias-bg-layer-1);
+  margin-top: 5px;
+  border: 0.5px solid var(--dsw-alias-border-l4);
+  border-radius: var(--dsw-radius-md);
+  min-height: 32px;
+  width: 100%;
+  padding: 4px 9px;
+}
+.bs-native .bs-checks {
+  gap: 14px;
+  margin: 12px 0;
+}
+.bs-native :is(.bs-mount, .bs-grant),
+.bs-work .line + .line {
+  border-top: 0.5px solid var(--bs-line);
+  margin-top: 12px;
+  padding-top: 12px;
+}
+.bs-native :is(section, .bs-summary) .bs-actions {
+  margin-top: 14px;
+}
+.bs-native .bs-summary .bs-actions {
+  justify-content: space-between;
+}
+.bs-native :is(pre, textarea.bs-editor),
+.bs-work pre {
+  background: var(--bs-surface);
+  color: inherit;
+  font:
+    13px/1.6 ui-monospace,
+    monospace;
+  white-space: pre-wrap;
+  max-height: 44vh;
+  overflow: auto;
+  padding: 12px;
+  margin: 14px 0;
+  border-radius: var(--dsw-radius-md);
+}
+.bs-native textarea.bs-editor {
+  height: 400px;
+}
+.bs-native .bs-notice {
+  margin: 16px 0;
+  padding: 12px 16px;
+}
+.bs-native .bs-volumes > div {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  border-bottom: 0.5px solid var(--bs-line);
+  padding: 8px 0;
+}
+.bs-native .bs-ok {
+  color: var(--dsw-alias-state-business-primary);
+}
+.bs-native .bs-bad,
+.bs-work [role="alert"] {
+  color: var(--dsw-alias-state-error-primary, firebrick);
+}
+.bs-native summary {
+  cursor: pointer;
+}
+.bs-native .bs-scope button span {
+  max-width: 240px;
+}
+.bs-work[role="dialog"] {
+  width: min(660px, 100%);
+  max-height: 100%;
+}
+.bs-work .body {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.bs-work .bar {
+  margin-block: 14px;
+}
+.bs-work .line button:first-child {
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bs-work .group {
+  margin: 14px 0;
+}
+.bs-work .group:last-child {
+  margin-bottom: 0;
+}
+.bs-work img {
+  max-width: 100%;
+}
+.bs-work h3 {
+  margin: 16px 0 8px;
+}
+.bs-work .line > span:first-child {
+  min-width: 0;
+  flex: 1;
+}
+.bs-chooser {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  background: transparent;
+  max-width: 200px;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: var(--dsw-radius-sm);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+}
+.bs-chooser span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bs-chooser:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+@container (max-width:760px) {
+  .bs-native .bs-columns {
+    display: block;
+  }
+  .bs-native aside {
+    position: static;
+  }
+}
+@container (max-width:630px) {
+  .bs-native .bs-navigation {
+    display: none;
+  }
+  .bs-native .bs-page-menu {
+    display: block;
+    margin-bottom: 16px;
+  }
+}
+@container (max-width:520px) {
+  .bs-native :is(.bs-grid, .bs-metrics) {
+    grid-template-columns: 1fr;
+  }
+  .bs-native .bs-volumes > div {
+    grid-template-columns: 1fr 1fr;
+  }
+  .bs-native .bs-scope .bs-choice {
+    width: 100%;
+  }
+  .bs-native .bs-scope button span {
+    max-width: 145px;
+  }
+}

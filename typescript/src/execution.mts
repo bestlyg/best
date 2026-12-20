@@ -1325,6 +1325,17 @@ async function run(root: string, cfg: Config, container: Container) {
     docker ? "node" : mac ? process.execPath : "/run/best/node",
   );
   if (docker) return capture(container.command(root, cfg, args), cfg, root);
+  // A native host may explicitly allow this Node binary for its daemon.
+  // Expose just that executable to Bash, never the host installation's bin directory.
+  if (
+    mac &&
+    !cfg.commands.includes("node") &&
+    cfg.runtimePaths?.some(
+      (p) => fs.realpathSync(p) === fs.realpathSync(process.execPath),
+    )
+  ) {
+    fs.symlinkSync(process.execPath, join(bin, "node"));
+  }
   const tmp = mac ? join(root, "tmp") : "/tmp";
   const env = {
     LANG: "C.UTF-8",

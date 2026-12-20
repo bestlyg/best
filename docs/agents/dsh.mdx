@@ -8,7 +8,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 ## 侧边栏的沙盒配置 {#panel}
 
-[在线配置器](../configurator)与 DSH 侧栏共用 React 组件。在线页面只编辑 TOML。接入适配器后，打开 DSH 的「沙盒配置」还能保存设置、检查环境、测试挂载、查看实例和释放会话。管理调用通过 Typert Gateway 回到宿主，只有宿主所有者（`owner`）能操作。不要向模型暴露管理接口。
+[在线配置器](../configurator)与 DSH 侧栏共用配置模型和校验规则。DSH 面板由宿主提供按钮、表单控件、菜单、选项卡、图标和确认弹窗，跟随 DSH 主题。在线页面只编辑 TOML。接入适配器后，打开 DSH 的「沙盒配置」还能保存设置、检查环境、测试挂载、查看实例和释放会话。管理调用通过 Typert Gateway 回到宿主，只有宿主所有者（`owner`）能操作。不要向模型暴露管理接口。
 
 ### 打包与手动接入 Provider
 
@@ -38,12 +38,12 @@ await ctx.plugin(BestSandbox, {
 
 三个选项都可省略。首次试用可直接 `await ctx.plugin(BestSandbox)`。原生 `dsh-tool-bash` 建议设 `enableRunInBackground: false`、`promoteOnTimeout: false`，保留 `dsh-tool-fs`。当前提供方执行前台 Bash，在结束后返回缓冲输出，支持取消。未实现原生 PowerShell、后台任务接管、实时输出或单次提权。显式指定其他 ExecHost 的调用仍走对应的 DSH 路由。
 
-Web 客户端需要 Gateway Remote、布局与侧栏插槽。包清单的 `./client` 供 DSH 浏览器模块加载器使用，ESM 入口为 `./client-module`。若宿主采用手动装配，在客户端上下文中加载一次即可。
+Web 客户端需要 Gateway Remote、布局与侧栏插槽。包清单的 `./client` 供 DSH 浏览器模块加载器使用，ESM 入口为 `./client-module`。若宿主采用手动装配，在客户端上下文中加载一次即可。下例的 `primitives` 来自 DSH 浏览器模块加载器提供的 `@deepseek-ai/dsh-client-ui-primitives/client`，不能在 Node 中直接执行该浏览器模块。
 
 ```ts
-import * as SandboxPanel from "@best-sandbox/dsh/client-module"
+import { createClient } from "@best-sandbox/dsh/client-module"
 
-await ctx.plugin(SandboxPanel)
+await ctx.plugin(createClient(primitives))
 ```
 
 面板在 `sidebar.panellist` 和 `main` 使用同一个标识 `best-sandbox`。只安装 Host 或只打开文档站都不会修改已有的 DSH 应用。
@@ -65,10 +65,20 @@ timeout = 30
 output_bytes = 1048576
 ```
 
-- 在「文件挂载」中填入相同的名称和目录。文件工具用 `/reports`，从默认工作目录运行的 Bash 用 `../reports`。仅授权不会自动挂载目录。HTTP、S3 等动态卷由宿主通过 `mounts({ session, workspace })` 回调返回 SDK 的 `VolumeMounts`。
+- 在「文件挂载」找到 `/reports`，选择「加入草稿」再保存。初始设置只读，即使授权允许写入也要另行选择。Provider 文件工具用 `/reports`，原生工具使用来宾实际路径，从默认工作目录运行的 Bash 用 `../reports`。仅授权不会自动挂载目录。HTTP、S3 等动态卷由宿主通过 `mounts({ session, workspace })` 回调返回 SDK 的 `VolumeMounts`。
 - 本机后端默认可选。Docker 和远端后端需要宿主先配置相应的 `[backend.docker]`、`[backend.cube]` 等表。镜像、地址、执行程序、凭据文件等连接参数必须与授权值一致。面板不接受 `env`、手动提交或禁用 Bash。请将密钥、授权文件和设置目录放在外部卷之外。
 - 资源限额逐项取较小值。[管理员权限文件](../toml/requirements)独立生效。只读模式禁止写入工作区和外部卷，`workspace-write` 只允许写工作区。文件工具始终只写工作区。即使 DSH 允许完全访问，脚本仍受沙盒、卷能力、管理员和配置模板约束。
 - 「检测环境」检查后端依赖。「测试挂载」使用当前草稿创建临时会话，运行固定 Bash 命令列出配置中的目录。远程后端可能计费。探针不包含宿主为实际会话动态提供的卷。
+
+如果仓库很大，先只授权需要的源码子目录。同步整个仓库时，`node_modules` 和 `.venv` 也会占用传输预算。增量工作区不会自动过滤这些目录。在本机 Linux 或 Docker 上可以由管理员为目录额外批准 `mode = "bind"`，再在草稿中选择[整卷直挂](../volumes/bind)。写操作会直接影响原目录，不能按路径过滤权限。
+
+### 宿主管理与诊断
+
+「宿主管理」列出当前管理器的实例上限、空闲回收时间、已批准的后端、预设、本机执行权限和目录授权。授权变更留在宿主的配置文件中。面板不会把当前项目自动加入授权名单。
+
+- 「检测环境」检查依赖。「检测工具」会用当前草稿创建临时沙盒，用 Bash 的 `command -v` 检查 bash、node、python3、pnpm、uv、rg 和 dsh。结果只表明能否从 PATH 找到命令。它不能保证版本、原生搜索的专用路径、嵌套隔离或项目测试可用。
+- 「测试挂载」和「检测工具」都要实际启动来宾，远端可能计费。先核对草稿和授权，再确认运行。
+- 配置了 Cube 授权时可查询模板并比对本机租约与云端记录。两个操作都不会删除云端实例。授予模板访问权限仍由管理员完成，详见 [Cube 管理](./dsh-native#cube)。
 
 ### 生效、保存和回收
 
@@ -80,7 +90,7 @@ output_bytes = 1048576
 
 - 顶部「下载 TOML」保存正在编辑的草稿。「TOML → 预览生效配置」由宿主解析本机后端、运行时、权限模板、管理员上限和已声明的默认值，无需执行命令。比如授权文件限制为 30 秒，草稿填写 60 秒，预览中的 `timeout` 为 30。
 - 「运行实例 → 查看实例配置」读取创建时的快照，包含当时的 DSH 权限。两处均可下载 `sandbox.effective.toml`。导出保留用户填写的凭据文件引用，不返回宿主私有连接参数或凭据内容。动态卷只列逻辑路径，重新部署时需由宿主再次装配。
-- 「运行实例」每 5 秒刷新。会话卡片按路径列出卷类型、访问限制和传输方式，区分工作区同步、目录直挂和按需访问。选定会话后也可在「文件挂载」核对当前视图。
+- 「运行实例」每 5 秒刷新。可以按关键字和忙闲状态筛选，检查权限、最近同步状态和空闲时长。确认「释放空闲实例」只处理筛选后列出的实例。宿主会再次核对实例标识和忙闲状态，跳过已替换或正在使用的实例。会话卡片按路径列出卷类型、访问限制和传输方式，区分工作区同步、目录直挂和按需访问。选定会话后也可在「文件挂载」核对当前视图。
 - 面板统计已提交的工作区文件数和文件字节数、累计执行耗时、返回的标准输出与错误字节数、增量传输量和最近 20 次执行结果。刷新不会扫描挂载目录，也不读取命令和输出内容。进程临时文件、未提交内容及外部卷不计入工作区占用。
 
 宿主 CPU 是两次采样间的进程使用率，单核满载为 100%，多核可以超过 100%。常驻内存是宿主 Node 进程的 RSS。单个实例的 CPU 和 RSS 由后端另行采样。若部署方已有监控，可在插件初始化时提供同步 `usage` 回调，按后端实例 ID 读取本地缓存。没有采样时页面明确显示缺失，不用宿主数据代替。

@@ -386,5 +386,6 @@ HTTP 统计来自合成文件和本机测试源站，复测时应记录实际请
 - 在仓库根执行 `pnpm run test:console`。原生测试在 macOS 自动运行，在已安装 Bubblewrap 和 Node 的 Linux 测试环境可用 `BEST_TEST_NATIVE=1 pnpm run test:console`。真实 DSH ExecHost、文件工具和 Jobs 通过测试用会话驱动，不需要模型账号。后台 Bash 测试只对专用测试会话显式放开内层策略，外层隔离保持启用。
 - 预装 `python:3.12-slim` 后设置 `BEST_TEST_DOCKER=1`，终端用例会在容器里检查实际 PTY、输入和文件回写。两端二进制回归分别执行 `uv run --locked pytest -q python/tests/test_process.py` 和构建后的 `node --test typescript/test/process.test.mjs`。
 - [Web 接入](./agents/dsh-native)使用独立测试 profile。检查会话菜单、上传、预览、逐块下载，保存并释放后重新进入，核对原文件。在另一会话验证该文件不可见。再用真实目标权限测试原生 Bash 和搜索。
+- 在测试 profile 的 patch 保留 `mode: native`，分别验证 `allowLocalHost` 未开启、明确开启两种情况。检查所有者确认、执行时拒绝切换、切回沙盒、子会话不继承本机权限。用「宿主管理」检查工具，再用「文件挂载」加入小型只读测试目录。筛选实例后批量释放，确保使用中和筛选范围外的实例仍在。用桌面和窄屏尺寸检查原生菜单、弹窗、配置表单及工作区。
 - [Cube 管理](./agents/dsh-native#cube)在本机测试服务验证了模板发现和错误处理。真实控制面上已检查模板查询、持有租约的进程退出后等待一分钟再只读对账，以及实例释放后清除本地记录。按确认列表批量删除只使用模拟实例验证。
 - Linux 的 FUSE 2 和 FUSE 3 需分别在可访问设备的环境运行 `BEST_TEST_FUSE=1` 实测。只有握手或同步卷通过时，不能据此推断实时挂载可用。

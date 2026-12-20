@@ -1,5 +1,8 @@
 import { SandboxConfigurator, type ConsoleHost } from "@best-sandbox/ui";
 import type { Context } from "@deepseek-ai/cordis";
+import { controls } from "./skin.js";
+import styles from "./native.css";
+import { IconHubOutlineRegular } from "@deepseek-ai/dsh-client-ui-primitives/client";
 import { SessionPanel } from "./panel.js";
 import { remote } from "./wire.js";
 export const inject = ["slots", "remote"];
@@ -49,10 +52,16 @@ export async function apply(context: Context) {
             { name, id: "best-sandbox", order: 15 },
             ({ sessionId }) => (
               <SessionPanel
+                seat={
+                  name.endsWith("row")
+                    ? "row"
+                    : name.endsWith("options")
+                      ? "hero"
+                      : "input"
+                }
                 key={sessionId}
                 sessionId={sessionId}
                 control={control}
-                compact={name === "conversation.hero.options"}
               />
             ),
           ),
@@ -68,25 +77,13 @@ export async function apply(context: Context) {
               overflow: "auto",
             }}
           >
-            <SandboxConfigurator host={host} />
+            <style>{styles}</style>
+            <SandboxConfigurator host={host} controls={controls} />
           </div>
         );
       }
       function Icon() {
-        return (
-          <svg
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.65"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5" />
-          </svg>
-        );
+        return <IconHubOutlineRegular size={18} />;
       }
       scope.slots.inject("main", () =>
         scope.slots.register({ name: "main", key: panel }, Page),

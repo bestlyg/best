@@ -31,16 +31,41 @@ dsh plugin --profile web add /绝对路径/dist/console-packs/*.tgz \
 
 用 `dsh web --dump-config` 在本机核对合并结果。不要把含凭据的配置输出贴到公共日志。执行 `dsh web --no-open`，登录后检查侧栏「沙盒配置」、新会话的环境选择器和输入框旁的工作区入口。发布包的 `./client` 由 DSH Web 加载器执行，手动 ESM 接入使用 `./client-module`。
 
+## 在会话中选本机或沙盒
+
+默认进入沙盒。要让所有者能选「DSH 本机」，在目标 profile 自己的 `cordis.patch.yml` 中为已有的插件设置以下配置。保留原有的目录、授权文件和其他限制。DSH 0.3.0-rc.4 会替换这一项的整个 `config`，所以必须写上 `mode: native`。不要直接修改安装包。
+
+```yaml
+- id: best-sandbox
+  name: '@best-sandbox/dsh'
+  config:
+    mode: native
+    allowLocalHost: true
+    base: /etc/my-app/sandbox-grants.toml
+```
+
+`base` 指向预先创建的[授权文件](./dsh#控制文件和资源权限)。不需要外部目录和远程环境时可省略。重启目标 Web 后，在新会话的「默认沙盒」菜单选「DSH 本机」，阅读提示并确认。这个操作会让后续工具使用 DSH 的本机目录和原生审批。只给可信的个人 profile 开启这项权限。
+
+| 需要做什么 | 选择和检查 |
+|---|---|
+| 管理 DSH 插件、使用原项目和本机开发工具 | 选「DSH 本机」。`plugin_manager` 仍由 DSH 控制，必须已安装并满足它自己的授权要求。沙盒中安装同名 CLI 不会改变插件管理工具的执行位置 |
+| 让 Agent 在隔离环境中查看仓库 | 选沙盒，在「沙盒配置 → 文件挂载」加入已授权的目录。打开工作区检查实际挂载。会话私有文件不会自动复制到本机项目 |
+| 在容器里跑测试 | 先由管理员批准包含相应依赖的镜像。在「宿主管理」检测工具，再测试挂载。`node:24-bookworm` 这个标签本身不能保证已有 pnpm、uv 和项目依赖。超时写在 `[limits]` 下，不能写进 `[backend.docker]` |
+
+切回沙盒时重新选择默认环境或已批准的预设。有实例时先在工作区保存并释放，执行中或共用实例的会话不能切换。选择仅对当前会话生效，销毁后不保留，子会话不自动获得本机权限。切换在下一步执行前由 DSH 应用。已有 Worktree 绑定可能导致 DSH 拒绝切换。
+
+`allowLocalHost` 默认关闭，只控制原生模式下所有者的显式选择。保留 `tool-exec-host` 的 `allowHostSwitch: false`。打开模型自行切换主机的能力会被适配器拒绝。
+
 ## 执行与权限
 
 1. Agent 注册时，适配器读取 DSH 会话 ID、工作区根目录和权限模式。每个独立会话拥有自己的 `/workspace`。项目目录不会自动成为输入卷。
-2. 每一步前，适配器给会话注册并选择专属 ExecHost。随包提供的 patch 使用 `style: switch` 和 `allowHostSwitch: false`。已有 Worktree 记录的会话可能被 DSH 拒绝切换，请创建独立会话。禁止将受管工具静默切回宿主。
+2. 沙盒模式下，每一步前适配器给会话注册并选择专属 ExecHost。随包提供的 patch 使用 `style: switch` 和 `allowHostSwitch: false`。已有 Worktree 记录的会话可能被 DSH 拒绝切换，请创建独立会话。禁止将受管工具静默切回宿主。
 3. 适配器将包内 daemon 挂在只读的 `/dsh-runtime`，通过[二进制管道](../concepts/process)启动。DSH 在来宾内执行原有工具。模型生成的命令仍受外层沙盒约束。可信检索、业务 API 等无主机绑定的工具保持原路由。
 4. 一轮结束时，等待共享会话与 DSH Jobs 完成，再关闭标准输入、等待同步并保存检查点。daemon 连接最长请求 1 小时、协议输出上限 32 MiB，实际值受宿主限制。连接异常时检查最后版本并释放实例，避免重复执行有副作用的命令。
 
 | 运行位置 | 依赖和常见问题 |
 |---|---|
-| macOS | 默认允许当前 Node 可执行文件和 DSH 自带的 ripgrep 进入 Seatbelt 视图。来宾工作区是临时目录，使用 DSH 返回的 cwd 或相对路径 |
+| macOS | 原生模式允许当前 Node 可执行文件和 DSH 自带的 ripgrep 进入 Seatbelt 视图。Bash 通过私有目录中的 `node` 入口运行获准的 Node，宿主全局工具目录不会一起加入 PATH。来宾工作区是临时目录，使用 DSH 返回的 cwd 或相对路径 |
 | Linux、WSL2、MicroVM、E2B、Cube | Linux 执行模块把 Node 映射到 `/run/best/node`。原生搜索默认找 `/usr/bin/rg`。FUSE 模式还要在执行端准备[驱动和绑定](../volumes/fuse) |
 | Docker | 镜像自身需提供 Node 和工具。只含 Python 的镜像可用于 Provider 或来宾 PTY，不能直接运行原生 daemon |
 

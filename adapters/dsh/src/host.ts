@@ -57,6 +57,8 @@ export type HostOptions = {
   ripgrep?: string;
   node?: string;
   terminal?: boolean;
+  /** Permit the owner to explicitly select DSH's original host in a private native session. */
+  allowLocalHost?: boolean;
   /** Separate private state for each trusted owner. */
   ownerKey?: string;
 
@@ -125,6 +127,8 @@ export class SandboxHost {
   private aliases = new Map<string, string>();
   private forks = new Map<string, { source: string; version?: string }>();
   private reasons = new Map<string, SessionInvalidatedEvent["reason"]>();
+  private localSessions = new Set<string>();
+  private turns = new Set<string>();
   private selections = new Map<string, string>();
   private active = new Map<string, Promise<World>>();
   private scopes = new Map<string, string>();
@@ -134,7 +138,10 @@ export class SandboxHost {
   private closed = false;
   private meter = new HostMeter();
   private directory: string;
-  constructor(private opts: HostOptions = {}) {
+  constructor(
+    private opts: HostOptions = {},
+    private readonly hasJob: (id: string) => boolean = () => false,
+  ) {
     this.directory = opts.directory ?? join(homedir(), ".best-sandbox", "dsh");
     if (
       opts.mode !== undefined &&
@@ -171,12 +178,10 @@ export class SandboxHost {
       const w = await pending.catch(() => undefined);
       if (
         w &&
-        !w.busy &&
-        !w.stop &&
-        !w.stats.running &&
+        this.canRelease(w) &&
         Date.now() - w.touched >= (this.opts.idleSeconds ?? 300) * 1000
       )
-        await this.release(w.scope, w.stats.id);
+        await this.release(w.scope, w.stats.id, true);
     }
   }
   attach(
@@ -196,15 +201,67 @@ export class SandboxHost {
       )
         throw Error("不能跨工作区继承");
       share = share || this.opts.forkPolicy === "share";
-      if (share) {
+      if (share && !this.localSessions.has(source)) {
         const original = this.policies.get(source);
         if (!original || original.mode !== p.mode)
           throw Error("父会话不存在或权限不同");
         this.aliases.set(child.session, source);
-      } else this.forks.set(child.session, { source, version });
+      } else if (!this.localSessions.has(source))
+        this.forks.set(child.session, { source, version });
       const preset = this.selections.get(source);
       if (preset && !share) this.select(p.sessionId!, preset);
     }
+  }
+  beginTurn(id: string) {
+    this.turns.add(id);
+  }
+  endTurn(id: string) {
+    this.turns.delete(id);
+  }
+  localAllowed() {
+    return this.opts.mode === "native" && this.opts.allowLocalHost === true;
+  }
+  local(id: string) {
+    return this.localSessions.has("session:" + id);
+  }
+  occupied(id: string) {
+    return this.members(id).some(
+      (member) => this.turns.has(member) || this.hasJob(member),
+    );
+  }
+  private canRelease(w: World) {
+    return (
+      !w.busy &&
+      !w.stop &&
+      !w.terminal &&
+      !w.stats.running &&
+      !this.occupied(w.scope.slice(8)) &&
+      !this.draining.has(w.scope)
+    );
+  }
+  routeInfo(id: string) {
+    const scope = "session:" + id;
+    return {
+      local: this.local(id),
+      localAllowed: this.localAllowed(),
+      registered: this.policies.has(scope),
+      locked:
+        this.active.has(scope) ||
+        this.draining.has(scope) ||
+        this.occupied(id) ||
+        this.aliases.has(scope) ||
+        this.members(id).length > 1,
+    };
+  }
+  route(id: string, local: boolean) {
+    const state = this.routeInfo(id);
+    if (!state.registered) throw Error("请等待 DSH 注册会话");
+    if (state.locked)
+      throw Error("请先结束当前任务并释放实例。共享会话不能切换主机");
+    if (local && !state.localAllowed) throw Error("宿主未允许本机执行");
+    const key = "session:" + id;
+    if (local) this.localSessions.add(key);
+    else this.localSessions.delete(key);
   }
   lastReason(id: string) {
     return this.reasons.get(this.root(id));
@@ -219,8 +276,12 @@ export class SandboxHost {
   select(id: string, name: string) {
     const key = "session:" + id;
     if (!this.policies.has(key)) throw Error("会话尚未注册");
-    if (this.active.has(key) || this.aliases.has(key) || this.draining.has(key))
+    if (this.routeInfo(id).locked || this.local(id))
       throw Error("当前环境已锁定");
+    if (!name) {
+      if (this.selections.delete(key)) this.ephemeral.delete(key);
+      return;
+    }
     if (!Object.hasOwn(this.opts.presets ?? {}, name)) throw Error("未知环境");
     this.ephemeral.set(key, this.opts.presets![name]);
     this.selections.set(key, name);
@@ -412,6 +473,7 @@ export class SandboxHost {
   }
   async world() {
     const requested = this.policy();
+    if (this.local(requested.sessionId!)) throw Error("当前会话使用 DSH 本机");
     const scope = this.root(requested.sessionId!);
     const policy = this.policies.get(scope) ?? requested;
     if (
@@ -427,15 +489,18 @@ export class SandboxHost {
       const reservation = this.reservations.then(async () => {
         if (this.closed) throw Error("沙盒管理器已关闭");
         await this.draining.get(scope);
+        if (this.local(requested.sessionId!)) throw Error("执行位置已改变");
         if (this.active.has(scope)) return;
         if (this.active.size >= (this.opts.maxInstances ?? 16)) {
           const candidates = (await Promise.allSettled(this.active.values()))
             .flatMap((r) => (r.status === "fulfilled" ? [r.value] : []))
-            .filter((w) => !w.busy && !w.stats.running && !w.stop)
+            .filter((w) => this.canRelease(w))
             .sort((a, b) => a.touched - b.touched);
           if (!candidates.length) throw Error("实例容量已满");
-          await this.release(candidates[0].scope, candidates[0].stats.id);
+          await this.release(candidates[0].scope, candidates[0].stats.id, true);
         }
+        // Capacity eviction above may await I/O while the owner switches hosts.
+        if (this.local(requested.sessionId!)) throw Error("执行位置已改变");
         const pending = this.open(target, policy);
         this.active.set(scope, pending);
         pending.catch(() => {
@@ -634,11 +699,13 @@ export class SandboxHost {
       throw e;
     }
   }
-  async release(scope: string, id?: string) {
+  async release(scope: string, id?: string, idleOnly = false) {
     const current = this.active.get(scope);
     if (!current) return;
     const w = await current;
     if (id && id !== w.stats.id) throw Error("实例已变化，请刷新");
+    if (idleOnly && !this.canRelease(w))
+      throw Error("实例正在使用中，请等待任务结束或关闭终端");
     if (this.draining.has(scope)) return this.draining.get(scope);
     const task = (async () => {
       await w.stop?.();
@@ -657,6 +724,8 @@ export class SandboxHost {
   async disposeSession(id: string) {
     const key = "session:" + id,
       root = this.root(id);
+    this.endTurn(id);
+    this.localSessions.delete(key);
     this.aliases.delete(key);
     if (key === root) this.retired.add(root);
     const last =
@@ -706,7 +775,42 @@ export class SandboxHost {
     if (!scopes.includes(scope)) throw Error("配置范围不存在");
     let notice = "";
     let effectiveText: string | undefined;
-    if (op === "release" || (op === "preview" && req.id)) {
+    let templates: Snapshot["templates"],
+      reconciliation: Snapshot["reconciliation"];
+    if (op === "release-idle") {
+      const ids: unknown = JSON.parse(req.text ?? "[]");
+      if (
+        !Array.isArray(ids) ||
+        ids.length > 1000 ||
+        !ids.every((i) => typeof i === "string")
+      )
+        throw Error("无效实例列表");
+      const selected = new Set(ids);
+      let count = 0;
+      for (const pending of [...this.active.values()]) {
+        const w = await pending.catch(() => undefined);
+        if (
+          !w ||
+          !selected.has(w.stats.id) ||
+          !this.canRelease(w) ||
+          this.active.get(w.scope) !== pending
+        )
+          continue;
+        await this.release(w.scope, w.stats.id, true);
+        count++;
+      }
+      notice =
+        "已保存并释放 " +
+        count +
+        " 个空闲实例，跳过 " +
+        (selected.size - count) +
+        " 个";
+    } else if (op === "templates" || op === "reconcile") {
+      if (!this.opts.base) throw Error("请先由管理员配置 Cube 授权");
+      const admin = new CubeAdmin(this.directory, this.opts.base);
+      if (op === "templates") templates = await admin.templates();
+      else reconciliation = await admin.reconcile();
+    } else if (op === "release" || (op === "preview" && req.id)) {
       if (!req.id) throw Error("缺少实例标识");
       const w = (await Promise.all(this.active.values())).find(
         (w) => w.stats.id === req.id,
@@ -714,7 +818,7 @@ export class SandboxHost {
       if (!w) throw Error("实例已释放");
       if (op === "preview") effectiveText = w.effectiveText;
       else {
-        await this.release(w.scope, req.id);
+        await this.release(w.scope, req.id, true);
         notice = "已释放，下一次调用将创建新实例";
       }
     } else if (op === "reset" || op === "save") {
@@ -751,7 +855,12 @@ export class SandboxHost {
         }
       }
       notice = op === "save" ? "已保存，下次创建实例时生效" : "已恢复继承";
-    } else if (op === "check" || op === "probe" || op === "preview") {
+    } else if (
+      op === "check" ||
+      op === "tools" ||
+      op === "probe" ||
+      op === "preview"
+    ) {
       if (typeof req.text !== "string") throw Error("缺少配置");
       const { config, raw, key, limits } = await this.configuration(req.text);
       const box = await config.create();
@@ -759,6 +868,21 @@ export class SandboxHost {
         if (op === "preview") {
           const session = await box.spawn();
           effectiveText = effectiveToml(raw, key, limits, box, session);
+        } else if (op === "tools") {
+          const s = await box.spawn();
+          const tools = ["bash", "node", "python3", "pnpm", "uv", "rg", "dsh"];
+          const result = await s.bash(
+            'for tool in "$@"; do if command -v "$tool" >/dev/null 2>&1; then echo "$tool"; fi; done',
+            { argv: tools, timeout: 10, maxOutputBytes: 512 },
+          );
+          if (result.exitCode || result.timedOut)
+            throw Error("工具探针执行失败");
+          const found = result.stdout.trim().split(/\s+/);
+          notice =
+            "沙盒 Bash 可找到 " +
+            (tools.filter((n) => found.includes(n)).join("、") || "无") +
+            " · 未找到 " +
+            (tools.filter((n) => !found.includes(n)).join("、") || "无");
         } else if (op === "check") {
           const d = diagnoseBackend(box.backend);
           notice = [
@@ -792,6 +916,11 @@ export class SandboxHost {
         return [
           {
             ...stats,
+            idle: Math.floor((Date.now() - r.value.touched) / 1000),
+            busy: !this.canRelease(r.value),
+            permission: r.value.policy.mode,
+            sync: session.lastSync?.status,
+            preset: this.selected(r.value.scope.slice(8)),
             usage: instanceUsage(() =>
               this.opts.usage?.({
                 session: r.value.scope,
@@ -809,8 +938,52 @@ export class SandboxHost {
     const restrictions = [
       "DSH 只允许已授权的连接与目录。workspace-write 仅允许写入 /workspace。",
     ];
+    const platform =
+      process.platform === "darwin"
+        ? "macos"
+        : process.platform === "win32"
+          ? "wsl"
+          : "linux";
+    const management: NonNullable<Snapshot["management"]> = {
+      capacity: this.opts.maxInstances ?? 16,
+      idleSeconds: this.opts.idleSeconds ?? 300,
+      localHost: this.localAllowed(),
+      platform,
+      backends: [
+        "local",
+        platform,
+        ...(platform === "wsl" ? ["projfs", "winfsp"] : []),
+      ],
+      presets: this.presets(),
+      mounts: [],
+      cube: false,
+    };
     if (this.opts.base) {
-      const { limits, mounts } = decode(await readFile(this.opts.base, "utf8"));
+      const { limits, mounts, backend } = checked(
+        await readFile(this.opts.base, "utf8"),
+      );
+      management.backends = [
+        ...new Set([
+          ...management.backends,
+          ...Object.keys(backend ?? {}).filter((k) => k !== "type"),
+        ]),
+      ];
+      management.cube = !!backend?.cube;
+      management.mounts = Object.entries(mounts ?? {}).flatMap(
+        ([name, value]) => {
+          const grant = value as Config;
+          return grant.type === "directory"
+            ? [
+                {
+                  name,
+                  path: grant.path,
+                  writable: grant.writable === true,
+                  bind: grant.mode === "bind",
+                },
+              ]
+            : [];
+        },
+      );
       if (limits)
         restrictions.push(
           "宿主资源上限 · " +
@@ -844,6 +1017,9 @@ export class SandboxHost {
       instances,
       notice,
       restrictions,
+      management,
+      templates,
+      reconciliation,
       hostUsage: this.meter.sample(),
       effectiveText,
     };

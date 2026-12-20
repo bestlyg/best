@@ -42,6 +42,7 @@ console = [
   "npm:@deepseek-ai/dsh-subprocess", "npm:@deepseek-ai/dsh-error",
 ]
 dev = [
+  "npm:@deepseek-ai/dsh-client-ui-primitives",
   "npm:@deepseek-ai/dsh-jobs-local",
   "npm:@deepseek-ai/dsh-sandbox-policy", "npm:@deepseek-ai/dsh-working-directory",
   "npm:esbuild", "npm:@deepseek-ai/dsh-api-gateway", "npm:@deepseek-ai/dsh-typert-registry",

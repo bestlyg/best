@@ -15,7 +15,8 @@ import * as FsTools from "@deepseek-ai/dsh-tool-fs";
 import * as Bash from "@deepseek-ai/dsh-tool-bash";
 import { checked, serialize, initial } from "@best-sandbox/ui/model";
 import * as plugin from "../dist/index.js";
-import * as clientPlugin from "../dist/client.js";
+import { createClient } from "../dist/client-module.js";
+const clientPlugin = createClient({});
 const signal = new AbortController().signal;
 async function fixture(t, setup = async () => ({}), background = false) {
   const directory = await mkdtemp(join(tmpdir(), "bs-dsh-"));
@@ -126,7 +127,8 @@ test("DSH Gateway, sidebar and real Bash tool use the same private workspace as 
   await client.plugin(ClientGateway);
   await client.plugin(clientPlugin);
   assert.equal(slots["sidebar.panellist"].id, slots.main.key);
-  const host = slots.main.component().props.children.props.host;
+  const host = slots.main.component().props.children.find((c) => c.props.host)
+    .props.host;
   const snapshot = await host({ op: "load", scope: "global" });
   await host({
     op: "save",
@@ -577,6 +579,7 @@ test(
     const options = {
       directory: await mkdtemp(join(tmpdir(), "bs-switch-")),
       mode: "native",
+      allowLocalHost: true,
     };
     const host = new plugin.SandboxHost(options);
     const route = new NativeHosts(ctx, host, options);
@@ -632,6 +635,17 @@ test(
       ),
       "host-test-425",
     );
+    await host.release("session:rs");
+    host.route("rs", true);
+    await route.place(a, signal);
+    assert.equal(a.session.selected, undefined);
+    route.check("rs", undefined);
+    assert.throws(() => route.check("rs", "other"));
+    host.route("rs", false);
+    await route.place(a, signal);
+    assert.ok(a.session.selected.id.startsWith("best-"));
+    assert.throws(() => route.check("rs", undefined));
+    await host.checkpoint("rs");
     // Explicit test-only inner policy. The outer Seatbelt/bwrap sandbox remains in force.
     const jobAgent = agent("bg", "danger-full-access");
     jobAgent.session.append = (type, data) => {
@@ -654,7 +668,10 @@ test(
           name: "bash",
           type: "tool_call",
           arguments: JSON.stringify({
-            command: "printf done > background",
+            command:
+              process.platform === "darwin"
+                ? "node --version > background"
+                : "printf done > background",
             run_in_background: true,
           }),
         },
@@ -673,7 +690,7 @@ test(
       await host.withSession("bg", (w) =>
         w.session.vfs.readFile("/workspace/background"),
       ),
-      "done",
+      process.platform === "darwin" ? process.version + "\n" : "done",
     );
   },
 );

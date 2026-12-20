@@ -40,6 +40,11 @@ export type Instance = {
   elapsedMs: number;
   executions: number;
   runningSince?: number;
+  idle?: number;
+  busy?: boolean;
+  permission?: string;
+  sync?: string;
+  preset?: string;
   running: number;
   age: number;
   sent: number;
@@ -62,9 +67,32 @@ export type Snapshot = {
   restrictions?: string[];
   hostUsage?: ProcessUsage;
   effectiveText?: string;
+  management?: {
+    capacity: number;
+    idleSeconds: number;
+    localHost: boolean;
+    platform: string;
+    backends: string[];
+    presets: string[];
+    mounts: { name: string; path: string; writable: boolean; bind: boolean }[];
+    cube: boolean;
+  };
+  templates?: { items: { id: string; names: string[] }[]; more: boolean };
+  reconciliation?: { pending: string[]; unknown: string[] };
 };
 export type Request = {
-  op: "load" | "save" | "check" | "probe" | "release" | "reset" | "preview";
+  op:
+    | "load"
+    | "save"
+    | "check"
+    | "probe"
+    | "release"
+    | "reset"
+    | "preview"
+    | "release-idle"
+    | "templates"
+    | "reconcile"
+    | "tools";
   scope: string;
   revision?: string;
   text?: string;
