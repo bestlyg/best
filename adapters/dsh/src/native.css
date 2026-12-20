@@ -297,6 +297,17 @@
   min-width: 0;
   flex: 1;
 }
+/* Match the permission selector next to the workspace button in the composer. */
+button.bs-workspace-trigger {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.bs-workspace-trigger:focus-visible {
+  box-shadow: 0 0 0 2px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+}
 .bs-chooser {
   display: inline-flex;
   align-items: center;

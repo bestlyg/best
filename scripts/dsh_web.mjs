@@ -284,6 +284,16 @@ try {
     await button("允许一次").click();
   };
   await open();
+  const workspaceButton = button(/沙盒工作区 ·/);
+  await workspaceButton.waitFor();
+  assert.ok(await workspaceButton.isEnabled());
+  assert.equal(
+    await workspaceButton.evaluate(
+      (el) => getComputedStyle(el).backgroundColor,
+    ),
+    "rgba(0, 0, 0, 0)",
+    "The idle workspace button should match the transparent DSH composer controls",
+  );
   await button(/执行环境 ·/).click();
   await shot("hosts");
   await exact("DSH 本机").click();
@@ -337,7 +347,7 @@ try {
   console.log(
     "guest routing, local tool denial, write/read/grep/glob/bash and Node passed",
   );
-  await button(/沙盒工作区/).click();
+  await workspaceButton.click();
   const dialog = p.getByRole("dialog");
   const input = dialog.locator("input[type=file]");
   await exact("case.txt").waitFor();

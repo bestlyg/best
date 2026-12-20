@@ -284,7 +284,9 @@ export function SessionPanel({ sessionId, control, seat }: Props) {
     ) : (
       <Button
         size="sm"
-        variant="toolbar"
+        variant="ghost"
+        className="bs-workspace-trigger"
+        aria-haspopup="dialog"
         aria-label={"沙盒工作区 · " + current + " · " + state}
         title={current + " · " + state}
         icon={<IconHubOutlineRegular size={16} />}
