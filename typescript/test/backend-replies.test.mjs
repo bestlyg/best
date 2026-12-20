@@ -42,6 +42,20 @@ for (const [i, reply] of cases.valid.entries()) {
     if (reply.trees) assert.equal(await s.vfs.readFile("/workspace/x"), "AB");
   });
 }
+test("sync write order is independent of backend directory order", async (t) => {
+  const workspace = { b: "Yg==", aa: "Yw==", a: "YQ==" };
+  const s = await setup(
+    t,
+    { exitCode: 0, trees: { workspace } },
+    { limits: {} },
+  );
+  await s.bash("test");
+  assert.deepEqual(s.lastSync.written, [
+    "/workspace/a",
+    "/workspace/b",
+    "/workspace/aa",
+  ]);
+});
 test("manual commit owns result", async (t) => {
   const tree = { x: "QUJD" };
   const s = await setup(

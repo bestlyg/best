@@ -489,10 +489,10 @@ export class VirtualFileSystem {
     }[] = [];
     for (const [name, after] of Object.entries(changes)) {
       const { tree: before, versions } = snapshots.get(name)!;
-      for (const rel of new Set([
-        ...Object.keys(before),
-        ...Object.keys(after),
-      ])) {
+      // Filesystems return entries in different orders. Match Python's stable
+      // per-volume order so the same files commit before a partial failure.
+      const paths = new Set([...Object.keys(before), ...Object.keys(after)]);
+      for (const rel of [...paths].sort()) {
         validateVolumePath(rel);
         const prev = before[rel],
           now = Object.hasOwn(after, rel) ? after[rel] : undefined;
@@ -523,7 +523,12 @@ export class VirtualFileSystem {
                   rank: -2e8 - p.length,
                   action: () => v.rmdir(p),
                 }
-              : { path, op: "delete", rank: -3e8, action: () => v.unlink(p) },
+              : {
+                  path,
+                  op: "delete",
+                  rank: -3e8 + p.length,
+                  action: () => v.unlink(p),
+                },
           );
         }
         const op =
@@ -559,8 +564,8 @@ export class VirtualFileSystem {
               : op === "rmdir"
                 ? -2e8 - p.length
                 : op === "delete"
-                  ? -3e8
-                  : 0,
+                  ? -3e8 + p.length
+                  : p.length,
           action: () => {
             switch (op) {
               case "mkdir":
