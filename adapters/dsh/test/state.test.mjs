@@ -416,18 +416,17 @@ test("management exposes approved directory choices and releases only selected i
     base,
     '[mounts.repo]\ntype="directory"\npath=' + JSON.stringify(directory),
   );
-  const admin = new SandboxHost({ base });
+  const admin = new SandboxHost({ base, directory: join(directory, "admin") });
   try {
-    const grants = (await admin.request({ op: "load", scope: "global" }))
-      .management.mounts;
-    assert.deepEqual(grants, [
+    const config = await admin.request({ op: "load", scope: "global" });
+    assert.deepEqual(config.management.mounts, [
       { name: "repo", path: directory, bind: false, writable: false },
     ]);
     await assert.rejects(
       admin.request({
         op: "save",
         scope: "global",
-        revision: snapshot.revision,
+        revision: config.revision,
         text:
           '[mounts.repo]\ntype="directory"\npath=' +
           JSON.stringify(directory) +
