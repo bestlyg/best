@@ -176,17 +176,30 @@ export function effectiveToml(
   if (key === "docker")
     active.lifecycle =
       (box.backend as { lifecycle?: string }).lifecycle ?? "execution";
+  // A type-only DSH reference is valid in the same profile. A partial table
+  // with only volume_mode/lifecycle would require credentials on reimport.
+  const supplied = fields.backend.properties[key]?.required?.some(
+    (field: string) => !Object.hasOwn(active, field),
+  );
+  const connectionNote = supplied
+    ? "# 后端连接由 DSH 宿主提供 " +
+      key +
+      " · " +
+      (active.volume_mode ?? active.lifecycle ?? "sync") +
+      "\n"
+    : "";
   const externalPaths = Object.keys(external);
   const note = externalPaths.length
     ? "# 宿主动态卷需在代码中另行提供 " + externalPaths.join(" ") + "\n"
     : "";
   return (
     note +
+    connectionNote +
     serialize({
       runtimes: [...session.runtimes],
       workspace_mode: raw.workspace_mode ?? "sync",
       workspace_commit: raw.workspace_commit ?? "success",
-      backend: { type: key, [key]: active },
+      backend: supplied ? { type: key } : { type: key, [key]: active },
       ...(raw.mounts ? { mounts: raw.mounts } : {}),
       lifecycle: { ...defaults("lifecycle"), ...raw.lifecycle },
       limits: { ...defaults("limits"), ...limits },

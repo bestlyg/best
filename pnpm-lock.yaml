@@ -253,6 +253,9 @@ importers:
       best-sandbox:
         specifier: workspace:*
         version: link:../../typescript
+      e2b:
+        specifier: 2.67.1
+        version: 2.67.1
       react:
         specifier: '>=18'
         version: 19.3.1
@@ -293,9 +296,6 @@ importers:
       '@types/react':
         specifier: ^19.3.4
         version: 19.3.4
-      e2b:
-        specifier: 2.67.1
-        version: 2.67.1
       esbuild:
         specifier: ^0.25.0
         version: 0.25.12

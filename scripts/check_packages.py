@@ -121,6 +121,7 @@ def check_console(data, package):
         expected["dependencies"] = {
             "best-sandbox": VERSION,
             "@best-sandbox/ui": VERSION,
+            "e2b": "2.67.1",
         }
         versions = expected["engines"]["dsh"]
         for name, spec in manifest["peerDependencies"].items():

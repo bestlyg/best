@@ -17,6 +17,31 @@ export const initial: Config = {
 export const backendFields = (kind: string): Config =>
   (kind === "winfsp" ? nativeFields : fields.backend.properties[kind])
     ?.properties ?? {};
+// Host executables and credential paths may only come from deployment configuration.
+export const connectionFields: Record<string, string[]> = {
+  docker: ["image", "lifecycle"],
+  cube: [
+    "endpoint",
+    "sandbox_url",
+    "template",
+    "volume_mode",
+    "max_instances",
+    "failure_retention_seconds",
+  ],
+  e2b: [
+    "template",
+    "volume_mode",
+    "max_instances",
+    "failure_retention_seconds",
+  ],
+  microvm: ["host", "port", "volume_mode"],
+  agentenv: ["template"],
+};
+export type BackendConnections = {
+  revision: string;
+  // A null entry offers setup. Administrator-provided settings are never sent.
+  entries: Record<string, Config | null>;
+};
 const mountNames = fields.mounts.propertyNames;
 const volumeName = new RegExp(mountNames.pattern);
 export function volumeNameIssue(name: string) {
@@ -92,6 +117,7 @@ export type Snapshot = {
     localHost: boolean;
     platform: string;
     backends: string[];
+    connections?: BackendConnections;
     presets: string[];
     mounts: MountGrant[];
     /** Separate from the scope revision. Only the owner can change grants. */
@@ -107,6 +133,9 @@ export type Request = {
     | "grant"
     | "revoke"
     | "save"
+    | "save-backend"
+    | "remove-backend"
+    | "test-backend"
     | "check"
     | "probe"
     | "release"
@@ -139,7 +168,7 @@ export function decode(source: string): Config {
   checkKeys(data);
   return data;
 }
-export function issues(c: Config): string[] {
+export function issues(c: Config, supplied: readonly string[] = []): string[] {
   if (!validate(c))
     return (validate.errors ?? []).map((e) =>
       [
@@ -154,7 +183,9 @@ export function issues(c: Config): string[] {
   const errors: string[] = [];
   const kind = c.backend?.type ?? "local",
     spec = c.backend?.[kind] ?? {};
-  const need = fields.backend.properties[kind]?.required ?? [];
+  const need = supplied.includes(kind)
+    ? []
+    : (fields.backend.properties[kind]?.required ?? []);
   for (const k of need) if (!spec[k]) errors.push("请填写 " + kind + "." + k);
   if (spec.api_key_file && !absolute(spec.api_key_file))
     errors.push("密钥文件需要绝对路径");
@@ -215,9 +246,9 @@ export function issues(c: Config): string[] {
 function absolute(path: string) {
   return /^(?:\/|[a-zA-Z]:[\\/])/.test(path);
 }
-export function checked(source: string) {
+export function checked(source: string, supplied?: readonly string[]) {
   const c = decode(source),
-    errors = issues(c);
+    errors = issues(c, supplied);
   if (errors.length) throw Error(errors.join(" · "));
   return c;
 }

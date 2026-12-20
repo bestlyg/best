@@ -207,6 +207,7 @@ try {
             base: join(base, "grants.toml"),
             allowLocalHost: true,
             allowVolumeManagement: true,
+            allowBackendManagement: true,
           },
         },
         {
@@ -415,6 +416,59 @@ try {
     ]);
     return readFileSync(await file.path(), "utf8");
   };
+  const backend = async (name) => {
+    await button(/^运行环境 ·/).click();
+    await exact(name).click();
+  };
+  const saveBackend = async () => {
+    await exact("保存连接").click();
+    await exact("确认").click();
+    await p.getByText(/连接已保存/).waitFor();
+    await exact("已配置").waitFor();
+  };
+  await backend("Cube");
+  await p.getByLabel("控制面地址").fill("https://control.example.invalid");
+  await p.getByLabel("来宾地址").fill("https://guest.example.invalid");
+  await p.getByLabel("模板", { exact: true }).fill("node-linux");
+  await p
+    .getByLabel("API Key", { exact: true })
+    .fill("test-only-not-a-real-key");
+  await saveBackend();
+  assert.equal(await p.getByLabel("API Key", { exact: true }).inputValue(), "");
+  await shot("backend-cube");
+  await exact("检测环境").click();
+  await p.getByText(/本机依赖检测通过/).waitFor();
+  await exact("保存配置").click();
+  await exact("确认").click();
+  await p.getByText(/已保存，下次创建实例时生效/).waitFor();
+  await exact("重新加载").click();
+  await exact("Cube 连接").waitFor();
+  const saved = await downloadToml("下载 TOML");
+  assert.match(saved, /type\s*=\s*"cube"/);
+  assert.doesNotMatch(saved, /test-only|api_key_file|control\.example/);
+  await backend("E2B");
+  await p.getByLabel("模板", { exact: true }).fill("sdk-template");
+  await p.getByLabel("API Key", { exact: true }).fill("test-only-e2b");
+  await saveBackend();
+  await backend("MicroVM · SSH");
+  await p.getByLabel("SSH 主机或配置别名").fill("tester@guest.example.invalid");
+  await p.getByLabel("端口").fill("2222");
+  await saveBackend();
+  await backend("Docker");
+  await p.getByLabel("镜像", { exact: true }).fill("node:24-bookworm-slim");
+  await saveBackend();
+  if (process.env.BEST_TEST_DSH_DOCKER) {
+    await exact("测试连接").click();
+    await exact("确认").click();
+    await p.getByText(/连接测试通过 · docker/).waitFor();
+  }
+  await exact("删除连接").click();
+  await exact("确认").click();
+  await p.getByText(/已删除连接/).waitFor();
+  await backend("自动选择");
+  console.log(
+    "Docker, SSH, Cube and E2B connection forms, scoped save and secret redaction passed",
+  );
   const draft = "[limits]\ntimeout = 12\n";
   await importToml(draft);
   await exact("编辑 TOML").waitFor();

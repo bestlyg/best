@@ -15,6 +15,7 @@ import {
   issues,
   fields,
   backendFields,
+  connectionFields,
   maxSize,
   type Config,
   type ConsoleHost,
@@ -51,7 +52,7 @@ const titles: Record<string, string> = {
   sandbox_url: "来宾地址",
   identity_file: "SSH 密钥路径",
   ssh: "SSH 客户端",
-  host: "主机名",
+  host: "SSH 主机或配置别名",
   port: "端口",
   cli: "命令行程序",
   failure_retention_seconds: "失败保留（秒）",
@@ -84,6 +85,15 @@ const titles: Record<string, string> = {
   directory_page_entries: "每页目录项",
   volume_operations: "卷操作数",
   volume_entries: "遍历条目数",
+};
+const connectionHelp: Record<string, string> = {
+  docker:
+    "使用宿主已有的镜像。DSH 原生模式需要 Bash 和 Node，文件搜索还需 ripgrep。",
+  cube: "填写 Cube 控制面和来宾入口的 HTTPS 地址。远端模板需要 Node、Bash 和 Bubblewrap，首次使用建议选择同步副本。",
+  e2b: "填写 E2B 模板名称或 ID。模板需要 Node、Bash 和 Bubblewrap。启动实例可能产生费用。",
+  microvm:
+    "连接已有 Linux 主机。填写 user@host 或 SSH 别名，密钥使用宿主 SSH 配置。请预先登记主机密钥，端口留空时沿用 SSH 配置。",
+  agentenv: "使用已登录的宿主 aenv 命令，仅支持 Provider 和同步文件传输。",
 };
 const hints: Record<string, string> = {
   sync: "同步副本",
@@ -463,6 +473,12 @@ export function SandboxConfigurator({
   directoryPicker?: DirectoryPicker;
   controls?: Controls;
 }) {
+  const [connection, setConnection] = useState<{
+    kind: string;
+    settings: Config;
+    apiKey?: string;
+    revision: string;
+  }>();
   const [adding, setAdding] = useState<"folder" | "volume">();
   const [filter, setFilter] = useState("");
   const [status, setStatus] = useState("all");
@@ -488,12 +504,20 @@ export function SandboxConfigurator({
     draft: string;
     scope: string;
   }>();
+  const admin = snap?.management;
+  const connections = admin?.connections;
+  const choices = [
+    ...new Set([
+      ...(admin?.backends ?? []),
+      ...Object.keys(connections?.entries ?? {}),
+    ]),
+  ];
   let data: Config = initial,
     errors: string[] = [],
     invalid = false;
   try {
     data = decode(text);
-    errors = issues(data);
+    errors = issues(data, choices);
   } catch {
     errors = ["配置解析失败，请检查 TOML 格式与保留名称。"];
     invalid = true;
@@ -501,13 +525,103 @@ export function SandboxConfigurator({
   const cfg = data,
     kind = cfg.backend?.type ?? "local",
     active = kind === "local" ? platform : kind;
+  const managedConnection =
+    !!connections && Object.hasOwn(connections.entries, kind);
+  const fixedConnection =
+    !!admin && Object.hasOwn(connectionFields, kind) && !managedConnection;
+  const savedConnection = managedConnection
+    ? connections.entries[kind]
+    : undefined;
+  const editing = connection?.kind === kind ? connection : undefined;
+  const connectionValues =
+    editing?.settings ??
+    savedConnection ??
+    (kind === "cube" ? { volume_mode: "sync" } : {});
+  const keyRequired =
+    !savedConnection ||
+    (kind === "cube" &&
+      (savedConnection.endpoint !== connectionValues.endpoint ||
+        savedConnection.sandbox_url !== connectionValues.sandbox_url));
+  const missing = (
+    managedConnection ? (fields.backend.properties[kind]?.required ?? []) : []
+  )
+    .filter((k: string) =>
+      k === "api_key_file"
+        ? keyRequired && !editing?.apiKey?.trim()
+        : !connectionValues[k]?.trim(),
+    )
+    .map((k: string) => (k === "api_key_file" ? "API Key" : titles[k]));
+  const cloud = kind === "cube" || kind === "e2b";
   const profile = cfg.default_permissions ?? "default";
+  function stageConnection(settings: Config, apiKey?: string) {
+    if (!connections) return;
+    setConnection({
+      kind,
+      settings,
+      apiKey,
+      revision: editing?.revision ?? connections.revision,
+    });
+    setMessage("");
+  }
+  function chooseBackend(v: string) {
+    const choose = () => {
+      setConnection(undefined);
+      edit((c) => {
+        (c.backend ??= {}).type = v;
+      });
+    };
+    if (connection && v !== kind)
+      ask("切换后端会丢弃未保存的连接更改，继续吗？", choose);
+    else if (v !== kind) choose();
+  }
   const changed = text !== snap?.text;
   function edit(fn: (next: Config) => void) {
     const next = structuredClone(cfg);
     fn(next);
     setText(serialize(next));
     setMessage("");
+  }
+  function confirmation(op: Request["op"]) {
+    switch (op) {
+      case "save-backend":
+        return (
+          "保存 " +
+          titles[kind] +
+          " 连接？各配置范围共用此连接，更新后会影响使用它的新实例。仅使用可信的镜像、模板和服务地址。"
+        );
+      case "remove-backend":
+        return (
+          "删除 " +
+          titles[kind] +
+          " 连接和对应的本机凭据？引用此连接的配置需要重新选择后端。"
+        );
+      case "test-backend":
+        return (
+          "在 " +
+          titles[kind] +
+          " 上启动临时执行环境并运行固定检查命令？不会发送已挂载的目录，远程服务可能收费。"
+        );
+      case "save":
+        if (["cube", "e2b", "microvm", "agentenv"].includes(kind))
+          return (
+            "将当前配置范围切换到 " +
+            titles[kind] +
+            "？使用此配置的沙盒将在远程执行，工作区和授权挂载的可见内容会传到远端。"
+          );
+        break;
+      case "load":
+        if (snap && (changed || connection)) return "丢弃尚未保存的更改？";
+        break;
+      case "release":
+        return "保存工作区并释放这个实例？";
+      case "reset":
+        return "删除当前配置并恢复继承？";
+      case "release-idle":
+        return "保存并释放列表中所有空闲实例？正在使用的实例将跳过。";
+      case "probe":
+      case "tools":
+        return "这会使用草稿中的挂载创建临时沙盒并执行固定检查命令，文件可能传到远端，远程后端可能产生费用。继续吗？";
+    }
   }
   function request(
     op: Request["op"],
@@ -516,18 +630,7 @@ export function SandboxConfigurator({
     confirmed = false,
   ) {
     if (!host) return;
-    const warning =
-      op === "load" && snap && changed
-        ? "丢弃尚未保存的更改？"
-        : op === "release"
-          ? "保存工作区并释放这个实例？"
-          : op === "reset"
-            ? "删除当前配置并恢复继承？"
-            : op === "release-idle"
-              ? "保存并释放列表中所有空闲实例？正在使用的实例将跳过。"
-              : op === "probe" || op === "tools"
-                ? "这会创建临时沙盒并执行固定检查命令，远程后端可能产生费用。继续吗？"
-                : "";
+    const warning = confirmation(op);
     if (!confirmed && warning)
       return ask(warning, () => request(op, scope, id, true));
     setPending(true);
@@ -543,9 +646,24 @@ export function SandboxConfigurator({
       ...(op === "release-idle"
         ? { text: JSON.stringify(idle.map((r) => r.id)) }
         : {}),
-      revision: snap?.revision,
+      ...(op === "save-backend" && editing
+        ? {
+            text: JSON.stringify({
+              settings: editing.settings,
+              apiKey: editing.apiKey?.trim() || undefined,
+            }),
+          }
+        : {}),
+      revision:
+        op === "save-backend"
+          ? editing?.revision
+          : op === "remove-backend"
+            ? connections?.revision
+            : snap?.revision,
     })
       .then((s) => {
+        if (["save-backend", "remove-backend", "load", "reset"].includes(op))
+          setConnection(undefined);
         if (["save", "load", "reset"].includes(op)) {
           setAdding(undefined);
           setText(s.text);
@@ -558,8 +676,12 @@ export function SandboxConfigurator({
               ? {
                   ...prev,
                   management: s.management,
-                  templates: s.templates ?? prev.templates,
-                  reconciliation: s.reconciliation ?? prev.reconciliation,
+                  templates: op.endsWith("-backend")
+                    ? undefined
+                    : (s.templates ?? prev.templates),
+                  reconciliation: op.endsWith("-backend")
+                    ? undefined
+                    : (s.reconciliation ?? prev.reconciliation),
                   instances: s.instances,
                   hostUsage: s.hostUsage,
                   scopes: s.scopes,
@@ -620,7 +742,12 @@ export function SandboxConfigurator({
     setPage(n);
     setMessage("");
   };
-  const admin = snap?.management;
+  if (admin && !invalid) {
+    if (editing || (managedConnection && !savedConnection))
+      errors.push("请先保存 " + titles[kind] + " 连接");
+    else if (!admin.backends.includes(kind))
+      errors.push("后端未授权或不支持当前 DSH 模式");
+  }
   const direct = ["docker", "linux"].includes(active);
   let savedMounts: Config = {};
   if (admin && snap) {
@@ -658,6 +785,7 @@ export function SandboxConfigurator({
       const raw = await f.text();
       decode(raw);
       setAdding(undefined);
+      setConnection(undefined);
       setText(raw);
       setPage(4);
       setMessage("已载入草稿，切换到表单后修改会重新排版并移除注释。");
@@ -899,22 +1027,21 @@ export function SandboxConfigurator({
                       <h2>执行后端</h2>
                       {admin && (
                         <p>
-                          本机沙盒仍受隔离限制。
+                          {kind === "local"
+                            ? "当前平台为 " + titles[admin.platform] + "。"
+                            : ""}
+                          选择沙盒执行位置。
                           {admin.localHost
-                            ? "管理插件或访问本机项目时，可在会话中选择「DSH 本机」。"
-                            : "当前宿主未允许切换到 DSH 本机。"}
+                            ? "使用宿主原生工具时，在会话菜单选择「DSH 本机」。"
+                            : "当前不允许直接切换到 DSH 本机。"}
                         </p>
                       )}
                       <div className="bs-grid">
                         {select(
                           "运行环境",
                           kind,
-                          admin?.backends ??
-                            fields.backend.properties.type.enum,
-                          (v) =>
-                            edit((c) => {
-                              (c.backend ??= {}).type = v;
-                            }),
+                          admin ? choices : fields.backend.properties.type.enum,
+                          chooseBackend,
                           titles,
                         )}
                         {kind === "local" &&
@@ -930,58 +1057,196 @@ export function SandboxConfigurator({
                       {kind === "local" && !admin && (
                         <p>实际平台由宿主决定。Windows 默认通过 WSL2 执行。</p>
                       )}
-                      <TableFields
-                        key={active}
-                        spec={
-                          admin
-                            ? Object.fromEntries(
-                                Object.entries(backendFields(active)).filter(
-                                  ([k]) =>
-                                    ["volume_mode", "lifecycle"].includes(k),
-                                ),
+                      {managedConnection ? (
+                        <>
+                          <div className="bs-connection-head">
+                            <strong>{titles[kind]} 连接</strong>
+                            <span>
+                              {editing
+                                ? "有未保存的更改"
+                                : savedConnection
+                                  ? "已配置"
+                                  : "待配置"}
+                            </span>
+                          </div>
+                          <small>{connectionHelp[kind]}</small>
+                          <TableFields
+                            key={kind}
+                            spec={Object.fromEntries(
+                              connectionFields[kind].map((k) => [
+                                k,
+                                backendFields(kind)[k],
+                              ]),
+                            )}
+                            values={connectionValues}
+                            defaults={{
+                              volume_mode: kind === "cube" ? "fuse" : "sync",
+                              lifecycle: "execution",
+                              max_instances: 4,
+                              failure_retention_seconds: 0,
+                            }}
+                            set={(k, v) => {
+                              const settings = { ...connectionValues };
+                              put(settings, k, v);
+                              stageConnection(settings, editing?.apiKey);
+                            }}
+                          />
+                          {cloud && (
+                            <>
+                              <label>
+                                API Key
+                                <Field
+                                  type="password"
+                                  disabled={!globalThis.isSecureContext}
+                                  autoComplete="new-password"
+                                  spellCheck={false}
+                                  value={editing?.apiKey ?? ""}
+                                  placeholder={
+                                    !keyRequired
+                                      ? "已保存，留空沿用原密钥"
+                                      : "输入服务商 API Key"
+                                  }
+                                  onChange={(e) =>
+                                    stageConnection(
+                                      connectionValues,
+                                      e.target.value,
+                                    )
+                                  }
+                                />
+                              </label>
+                              <small>
+                                密钥保存在宿主私有目录，页面不回显，导出不包含密钥。
+                                {kind === "cube"
+                                  ? "更换任一地址后需重新输入密钥。"
+                                  : ""}
+                              </small>
+                            </>
+                          )}
+                          <div className="bs-actions">
+                            {cloud && !globalThis.isSecureContext && (
+                              <small>
+                                请通过 HTTPS 或本机回环地址打开 DSH
+                                后再输入密钥。
+                              </small>
+                            )}
+                            {editing && missing.length > 0 && (
+                              <small>请填写{missing.join("、")}</small>
+                            )}
+                            <Action
+                              className="bs-primary"
+                              disabled={!editing || !!missing.length}
+                              onClick={() =>
+                                request("save-backend", snap?.scope, kind)
+                              }
+                            >
+                              保存连接
+                            </Action>
+                            {editing && (
+                              <Action
+                                onClick={() => {
+                                  setConnection(undefined);
+                                  setMessage("");
+                                }}
+                              >
+                                放弃更改
+                              </Action>
+                            )}
+                            {!editing && savedConnection && (
+                              <>
+                                <Action
+                                  onClick={() =>
+                                    request("test-backend", snap?.scope, kind)
+                                  }
+                                >
+                                  测试连接
+                                </Action>
+                                <Action
+                                  onClick={() =>
+                                    request("remove-backend", snap?.scope, kind)
+                                  }
+                                >
+                                  删除连接
+                                </Action>
+                              </>
+                            )}
+                          </div>
+                          <small>
+                            连接由当前所有者的各配置范围共用。保存连接后，在顶部「保存配置」应用到所选范围。
+                          </small>
+                        </>
+                      ) : fixedConnection ? (
+                        <>
+                          <p>
+                            连接由管理员配置。直接保存配置即可选用，无需重复填写连接参数。
+                          </p>
+                          <div className="bs-actions">
+                            <Action
+                              onClick={() =>
+                                request("test-backend", snap?.scope, kind)
+                              }
+                            >
+                              测试连接
+                            </Action>
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <TableFields
+                            key={active}
+                            spec={
+                              admin
+                                ? Object.fromEntries(
+                                    Object.entries(
+                                      backendFields(active),
+                                    ).filter(([k]) =>
+                                      ["volume_mode", "lifecycle"].includes(k),
+                                    ),
+                                  )
+                                : backendFields(active)
+                            }
+                            values={cfg.backend?.[active] ?? {}}
+                            defaults={{
+                              volume_mode:
+                                (
+                                  {
+                                    macos: "webdav",
+                                    projfs: "projfs",
+                                    e2b: "sync",
+                                    microvm: "sync",
+                                  } as Record<string, string>
+                                )[active] ?? "fuse",
+                              lifecycle: "execution",
+                              failure_retention_seconds: 0,
+                              idle_seconds: 0,
+                              max_instances: 4,
+                            }}
+                            set={(k, v) =>
+                              edit((c) =>
+                                put(((c.backend ??= {})[active] ??= {}), k, v),
                               )
-                            : backendFields(active)
-                        }
-                        values={cfg.backend?.[active] ?? {}}
-                        defaults={{
-                          volume_mode:
-                            (
+                            }
+                          />
+                          <small>
+                            {(
                               {
-                                macos: "webdav",
-                                projfs: "projfs",
-                                e2b: "sync",
-                                microvm: "sync",
-                              } as Record<string, string>
-                            )[active] ?? "fuse",
-                          lifecycle: "execution",
-                          failure_retention_seconds: 0,
-                          idle_seconds: 0,
-                          max_instances: 4,
-                        }}
-                        set={(k, v) =>
-                          edit((c) =>
-                            put(((c.backend ??= {})[active] ??= {}), k, v),
-                          )
-                        }
-                      />
-                      <small>
-                        {(
-                          {
-                            macos:
-                              "WebDAV 按需读取只读卷，可写卷同步回写。macFUSE 不接受可写实时卷。",
-                            linux:
-                              "实时挂载需要 /dev/fuse、libfuse 2 或 libfuse 3 和卸载工具。",
-                            winfsp:
-                              "实时挂载每卷需要一个盘符和目录符号链接权限。",
-                            projfs: "投影只读卷需要 Client-ProjFS 和 NTFS。",
-                            wsl: "发行版内需要 Bubblewrap 和对应 SDK 的解释器。",
-                            docker:
-                              "请使用已有镜像。服务卷同步回写，本地目录可显式直挂。",
-                            agentenv: "仅支持同步文件传输。",
-                          } as Config
-                        )[active] ??
-                          "只填凭据文件路径。远端需要对应 SDK 解释器和隔离工具。"}
-                      </small>
+                                macos:
+                                  "WebDAV 按需读取只读卷，可写卷同步回写。macFUSE 不接受可写实时卷。",
+                                linux:
+                                  "实时挂载需要 /dev/fuse、libfuse 2 或 libfuse 3 和卸载工具。",
+                                winfsp:
+                                  "实时挂载每卷需要一个盘符和目录符号链接权限。",
+                                projfs:
+                                  "投影只读卷需要 Client-ProjFS 和 NTFS。",
+                                wsl: "发行版内需要 Bubblewrap 和对应 SDK 的解释器。",
+                                docker:
+                                  "请使用已有镜像。服务卷同步回写，本地目录可显式直挂。",
+                                agentenv: "仅支持同步文件传输。",
+                              } as Config
+                            )[active] ??
+                              "只填凭据文件路径。远端需要对应 SDK 解释器和隔离工具。"}
+                          </small>
+                        </>
+                      )}
                     </section>
                     <section>
                       <h2>运行时</h2>
@@ -1628,7 +1893,8 @@ export function SandboxConfigurator({
                       {admin.cube ? (
                         <>
                           <p>
-                            使用宿主授权连接。发现模板不会授予使用权限。对账不会销毁远程实例。
+                            使用已保存的 Cube
+                            连接。发现模板不会自动使用模板，对账不会销毁远程实例。
                           </p>
                           <div className="bs-actions">
                             <Action onClick={() => request("templates")}>
@@ -1667,8 +1933,9 @@ export function SandboxConfigurator({
                         </>
                       ) : (
                         <p>
-                          尚未配置
-                          Cube。请由管理员在授权文件中设置控制面、来宾入口、模板与密钥文件。
+                          {connections?.entries.cube === null
+                            ? "在「基础配置 → 运行环境」选择 Cube 并保存连接后，可查询模板与核对实例。"
+                            : "尚未配置 Cube。请由管理员在授权文件中设置连接。"}
                         </p>
                       )}
                     </section>
@@ -1706,6 +1973,7 @@ export function SandboxConfigurator({
                       <Action
                         onClick={() => {
                           ask("用初始配置替换草稿？", () => {
+                            setConnection(undefined);
                             setText(serialize(initial));
                             setPage(0);
                             setMessage("");

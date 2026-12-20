@@ -69,7 +69,6 @@
     "@deepseek-ai/dsh-session-store": "0.3.0-alpha.1 || 0.3.0-rc.1 || 0.3.0-rc.2 || 0.3.0-rc.3 || 0.3.0-rc.4",
     "@deepseek-ai/dsh-tool-fs-search": "0.3.0-alpha.1 || 0.3.0-rc.1 || 0.3.0-rc.2 || 0.3.0-rc.3 || 0.3.0-rc.4",
     "@deepseek-ai/dsh-util-ripgrep": "0.3.0-alpha.1 || 0.3.0-rc.1 || 0.3.0-rc.2 || 0.3.0-rc.3 || 0.3.0-rc.4",
-    "e2b": "2.67.1",
     "@deepseek-ai/dsh-client-ui-primitives": "0.3.0-alpha.1 || 0.3.0-rc.1 || 0.3.0-rc.2 || 0.3.0-rc.3 || 0.3.0-rc.4"
   },
   "devDependencies": {
@@ -86,13 +85,7 @@
     "@types/react": "^19.3.4",
     "esbuild": "^0.25.0",
     "typescript": "^5.9.3",
-    "@deepseek-ai/dsh-jobs-local": "0.3.0-rc.4",
-    "e2b": "2.67.1"
-  },
-  "peerDependenciesMeta": {
-    "e2b": {
-      "optional": true
-    }
+    "@deepseek-ai/dsh-jobs-local": "0.3.0-rc.4"
   },
   "description": "Run DSH tools in isolated workspaces with approved volumes, session controls and host diagnostics.",
   "repository": {
@@ -103,7 +96,8 @@
   "homepage": "https://bestlyg.github.io/best-sandbox/agents/dsh-native",
   "dependencies": {
     "best-sandbox": "workspace:*",
-    "@best-sandbox/ui": "workspace:*"
+    "@best-sandbox/ui": "workspace:*",
+    "e2b": "2.67.1"
   },
   "publishConfig": {
     "access": "public"

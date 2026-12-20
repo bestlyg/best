@@ -1,3 +1,4 @@
+import { Connections } from "./connections.js";
 import { VolumeGrants } from "./volume-grants.js";
 import { Journal } from "./workspace.js";
 import { CubeAdmin } from "./cube.js";
@@ -20,6 +21,7 @@ import {
 import { diagnoseBackend } from "best-sandbox/backend";
 import {
   checked,
+  connectionFields,
   decode,
   initial,
   serialize,
@@ -67,6 +69,8 @@ export type HostOptions = {
   base?: string;
   /** Allow owner-managed directories alongside fixed grants. Default on for unmanaged native profiles only. */
   allowVolumeManagement?: boolean;
+  /** Allow the owner to manage Docker and remote connections outside the fixed operator list. */
+  allowBackendManagement?: boolean;
   requirements?: string;
   mounts?: (target: Target) => VolumeMounts;
   /** Read a cached provider sample without polling a remote host on every UI refresh. */
@@ -142,6 +146,7 @@ export class SandboxHost {
   private meter = new HostMeter();
   private directory: string;
   private volumes?: VolumeGrants;
+  private connections?: Connections;
   constructor(
     private opts: HostOptions = {},
     private readonly hasJob: (id: string) => boolean = () => false,
@@ -167,12 +172,18 @@ export class SandboxHost {
     const stateRoot = this.directory;
     if (opts.ownerKey)
       this.directory = join(this.directory, hash(opts.ownerKey));
+    const personal = opts.mode === "native" && !opts.base && !opts.requirements;
+    if (
+      opts.allowBackendManagement === true ||
+      (personal && opts.allowBackendManagement === undefined)
+    )
+      this.connections = new Connections(
+        this.directory,
+        opts.mode === "native",
+      );
     if (
       opts.allowVolumeManagement === true ||
-      (opts.allowVolumeManagement === undefined &&
-        opts.mode === "native" &&
-        !opts.base &&
-        !opts.requirements)
+      (personal && opts.allowVolumeManagement === undefined)
     )
       this.volumes = new VolumeGrants(
         this.directory,
@@ -389,7 +400,6 @@ export class SandboxHost {
     return { text, source: "global", revision: hash("default" + text) };
   }
   private async configuration(text: string) {
-    const raw = checked(text);
     const base: Config = this.opts.base
       ? checked(await readFile(this.opts.base, "utf8"))
       : {};
@@ -401,6 +411,9 @@ export class SandboxHost {
       throw Error(
         "授权文件只接受 backend、mounts 和 limits，权限上限请使用 requirements",
       );
+    const connections = await this.connections?.read(base.backend);
+    const approved = { ...connections?.approved, ...base.backend };
+    const raw = checked(text, Object.keys(approved));
     const cap = this.opts.requirements
       ? decode(await readFile(this.opts.requirements, "utf8"))
       : undefined;
@@ -415,13 +428,15 @@ export class SandboxHost {
         : process.platform === "win32"
           ? "wsl"
           : "linux";
+    if (this.opts.mode === "native" && kind === "agentenv")
+      throw Error("AgentENV 不支持原生 DSH 交互进程，请使用 Provider 模式");
     if (
       ![
         "local",
         local,
         ...(local === "wsl" ? ["projfs", "winfsp"] : []),
       ].includes(kind) &&
-      !Object.hasOwn(base.backend ?? {}, kind)
+      !Object.hasOwn(approved, kind)
     )
       throw Error("请先由部署方授权该后端");
     // Check every table before any SDK constructor can open a path or credential.
@@ -471,10 +486,10 @@ export class SandboxHost {
       )
         throw Error("目录或访问方式未授权 · /" + k);
     }
-    // Connection settings are fixed by the operator, including omitted executable paths.
+    // Private connection details cannot be supplied through a scope draft.
     const backend: Config = { type: kind };
     const key = kind === "local" ? local : kind;
-    backend[key] = { ...base.backend?.[key], ...raw.backend?.[key] };
+    backend[key] = { ...approved[key], ...raw.backend?.[key] };
     if (key === "macos" && this.opts.mode === "native") {
       const paths = new Set<string>(backend[key].runtime_paths ?? []);
       if (!this.opts.node) paths.add(process.execPath);
@@ -501,6 +516,7 @@ export class SandboxHost {
       key,
       limits,
       endpoint: key === "cube" ? (backend[key].endpoint as string) : undefined,
+      cubeFile: base.backend?.cube ? this.opts.base : this.connections?.file,
       poolKey: hash(JSON.stringify([settings, cap, digest])),
     };
   }
@@ -554,8 +570,16 @@ export class SandboxHost {
     return w;
   }
   private async open(target: Target, policy: SandboxExecutionPolicy) {
-    const { config, raw, key, limits, poolKey, endpoint, persistent } =
-      await this.configuration((await this.effective(target.session)).text);
+    const {
+      config,
+      raw,
+      key,
+      limits,
+      poolKey,
+      endpoint,
+      cubeFile,
+      persistent,
+    } = await this.configuration((await this.effective(target.session)).text);
     const stats: Instance = {
       id: randomUUID(),
       scope: target.session,
@@ -578,12 +602,9 @@ export class SandboxHost {
     const kinds = new Map<string, string>();
     let untrack: (() => void) | undefined;
     const watch = (id?: string) => {
-      if (id && endpoint && this.opts.base && !untrack) {
+      if (id && endpoint && cubeFile && !untrack) {
         try {
-          untrack = new CubeAdmin(this.directory, this.opts.base).track(
-            endpoint,
-            id,
-          );
+          untrack = new CubeAdmin(this.directory, cubeFile).track(endpoint, id);
         } catch {
           console.warn("Cube lease was not recorded");
         }
@@ -799,6 +820,49 @@ export class SandboxHost {
     );
     return result;
   }
+  private async testConnection(id?: string) {
+    if (!id || !Object.hasOwn(connectionFields, id)) throw Error("请选择后端");
+    const { config } = await this.configuration(
+      serialize({ backend: { type: id } }),
+    );
+    const box = await config.create();
+    try {
+      const d = diagnoseBackend(box.backend);
+      if (d.missing.length) throw Error("宿主缺少 " + d.missing.join("、"));
+      // No scope mounts, dynamic volumes, history or user scripts in this probe.
+      const s = await box.spawn().catch(() => {
+        throw Error("无法初始化临时沙盒，请检查后端配置");
+      });
+      const opts = { timeout: 15, maxOutputBytes: 512 };
+      if (this.opts.mode === "native") {
+        const proc = s.startProcess(
+          [
+            this.opts.node ?? (id === "docker" ? "node" : "/run/best/node"),
+            "--version",
+          ],
+          opts,
+        );
+        proc.stdin.end();
+        const r = await proc.result.catch(() => {
+          throw Error(
+            "无法连接后端，请检查服务地址、认证、镜像或模板和来宾依赖",
+          );
+        });
+        if (r.exitCode !== 0 || r.timedOut || r.outputLimited)
+          throw Error("未能运行来宾 Node，请检查镜像或模板");
+      } else {
+        const r = await s.bash("true", opts);
+        if (r.exitCode !== 0 || r.timedOut) throw Error("来宾 Bash 测试失败");
+      }
+      return (
+        "连接测试通过 · " +
+        box.backend.name +
+        (this.opts.mode === "native" ? " · Node 交互进程" : " · Bash")
+      );
+    } finally {
+      await box.close();
+    }
+  }
   private async dispatch(req: Request) {
     const { scope, op } = req;
     if (this.closed) throw Error("管理器已关闭");
@@ -810,7 +874,29 @@ export class SandboxHost {
     let effectiveText: string | undefined;
     let templates: Snapshot["templates"],
       reconciliation: Snapshot["reconciliation"];
-    if (op === "grant" || op === "revoke") {
+    if (op === "save-backend" || op === "remove-backend") {
+      const connections = this.connections;
+      if (!connections) throw Error("宿主仅允许使用管理员预先批准的后端");
+      const change = this.reservations.then(async () => {
+        for (const pending of this.active.values()) {
+          const world = await pending.catch(() => undefined);
+          if (world && world.stats.backend === req.id)
+            throw Error("请先释放使用该后端的实例");
+        }
+        const base = this.opts.base
+          ? checked(await readFile(this.opts.base, "utf8"))
+          : {};
+        await connections.change(req, base.backend);
+      });
+      this.reservations = change.catch(() => {});
+      await change;
+      notice =
+        op === "save-backend"
+          ? "连接已保存，尚未测试。请保存配置以应用到当前范围。"
+          : "已删除连接，请为引用它的配置选择其他后端";
+    } else if (op === "test-backend") {
+      notice = await this.testConnection(req.id);
+    } else if (op === "grant" || op === "revoke") {
       const volumes = this.volumes;
       if (!volumes) throw Error("宿主仅允许管理员预先授权的目录");
       // Serialize with creation so an instance cannot slip between the
@@ -861,10 +947,18 @@ export class SandboxHost {
         (selected.size - count) +
         " 个";
     } else if (op === "templates" || op === "reconcile") {
-      if (!this.opts.base) throw Error("请先由管理员配置 Cube 授权");
-      const admin = new CubeAdmin(this.directory, this.opts.base);
-      if (op === "templates") templates = await admin.templates();
-      else reconciliation = await admin.reconcile();
+      const fixed =
+        this.opts.base &&
+        checked(await readFile(this.opts.base, "utf8")).backend?.cube;
+      const file = fixed ? this.opts.base : this.connections?.file;
+      if (!file) throw Error("请先配置 Cube 连接");
+      const admin = new CubeAdmin(this.directory, file);
+      try {
+        if (op === "templates") templates = await admin.templates();
+        else reconciliation = await admin.reconcile();
+      } catch {
+        throw Error("无法查询 Cube，请核对控制面地址、网络和 API Key 权限");
+      }
     } else if (op === "release" || (op === "preview" && req.id)) {
       if (!req.id) throw Error("缺少实例标识");
       const w = (await Promise.all(this.active.values())).find(
@@ -1013,10 +1107,12 @@ export class SandboxHost {
       mounts: [],
       cube: false,
     };
+    let fixed: Config = {};
     if (this.opts.base) {
       const { limits, mounts, backend } = checked(
         await readFile(this.opts.base, "utf8"),
       );
+      fixed = backend ?? {};
       management.backends = [
         ...new Set([
           ...management.backends,
@@ -1047,6 +1143,14 @@ export class SandboxHost {
               .join("，"),
         );
     }
+    if (this.connections) {
+      const { view, approved } = await this.connections.read(fixed);
+      management.connections = view;
+      management.backends.push(...Object.keys(approved));
+      management.cube ||= !!approved.cube;
+    }
+    if (this.opts.mode === "native")
+      management.backends = management.backends.filter((k) => k !== "agentenv");
     if (this.volumes) {
       const { grants, revision } = await this.volumes.read();
       const fixed = new Set(management.mounts.map((g) => g.name));

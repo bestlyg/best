@@ -400,3 +400,17 @@ button.bs-workspace-trigger {
   flex-direction: row;
   align-items: center;
 }
+.bs-native .bs-connection-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  border-top: 0.5px solid var(--bs-line);
+  margin-top: 18px;
+  padding-top: 14px;
+}
+.bs-native .bs-connection-head > span {
+  font-size: 13px;
+  color: var(--bs-secondary);
+}
