@@ -334,11 +334,19 @@ export function SessionPanel({ sessionId, control, seat }: Props) {
               {info?.network === "deny" ? " · 脚本网络已禁用" : ""}{" "}
               {info?.last ? " · 已保存 " + label(info.last) : ""}
             </p>
-            {!info?.localAllowed && (
-              <small>
-                仅允许隔离执行。本机插件管理需要宿主启用 allowLocalHost。
-              </small>
-            )}
+            <small>
+              {info?.localAllowed
+                ? "管理插件可直接打开侧栏「插件」。要用 plugin_manager，请先选择「DSH 本机」。"
+                : "仅允许隔离执行。管理插件可打开侧栏「插件」。"}
+            </small>
+            {info?.backend === "macos" &&
+              info.permission !== "danger-full-access" && (
+                <small>
+                  macOS
+                  可能拒绝嵌套隔离。请先核对命令和执行主机，仅对可信命令使用 DSH
+                  单次审批。外层沙盒继续生效。
+                </small>
+              )}
             {info?.reason && (
               <p role="status">
                 {reasons[info.reason] ?? info.reason}。请核对最近的检查点。

@@ -242,6 +242,10 @@ const box = Sandbox.create({
 
 See the [plugin guide](https://bestlyg.github.io/best-sandbox/plugins/plugin) and [optional RxPY and RxJS examples](https://bestlyg.github.io/best-sandbox/plugins/reactive). Neither SDK depends on a reactive library.
 
+## DeepSeek Harness Web
+
+The [DSH plugin](https://bestlyg.github.io/best-sandbox/agents/dsh-native) supports DSH 0.3.0-alpha.1 and 0.3.0-rc.1 through 0.3.0-rc.4 with Node.js `^24.22.3 || >=26.13.1`. With DSH installed, run `pnpm run pack:dsh` and `pnpm run install:dsh` from this checkout after installing workspace dependencies. Start the new Web profile with `dsh --profile best-sandbox`. Manage plugins in the DSH sidebar. The agent's `plugin_manager` requires the local DSH host and DSH permissions.
+
 ## Development
 
 Start with the [contributor guide](https://bestlyg.github.io/best-sandbox/development) for a worked example of changing both SDKs. [AGENTS.md](https://github.com/bestlyg/best-sandbox/blob/main/AGENTS.md) maps source files to tests and explains how to resume work in this repository. For applications using the SDK, see [llms.txt](https://bestlyg.github.io/best-sandbox/llms.txt).

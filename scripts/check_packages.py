@@ -111,6 +111,46 @@ def check_node(content):
         )
 
 
+def check_console(data, package):
+    root = ROOT / ("ui" if package == "ui" else "adapters/dsh")
+    manifest = json.loads(data["package/package.json"])
+    expected = json.loads((root / "package.json").read_text())
+    if manifest["name"] != f"@best-sandbox/{package}" or manifest["version"] != VERSION:
+        raise ValueError("Unexpected console package or version")
+    if package == "dsh":
+        expected["dependencies"] = {
+            "best-sandbox": VERSION,
+            "@best-sandbox/ui": VERSION,
+        }
+        versions = expected["engines"]["dsh"]
+        for name, spec in manifest["peerDependencies"].items():
+            if name.startswith("@deepseek-ai/dsh-") and spec != versions:
+                raise ValueError(f"Unsupported DSH peer range for {name}")
+    for field in ("exports", "engines", "dependencies", "peerDependencies", "dsh"):
+        if manifest.get(field) != expected.get(field):
+            raise ValueError(f"Incorrect {field} in {package}")
+    paths = [p for p in (root / "dist").rglob("*") if p.is_file()]
+    if package == "dsh":
+        paths.extend(
+            root / f
+            for f in (
+                "cordis.patch.yml",
+                "icon.svg",
+                "README.md",
+                "locale/en.json",
+                "locale/zh.json",
+            )
+        )
+    for path in paths:
+        key = "package/" + path.relative_to(root).as_posix()
+        if data.get(key) != path.read_bytes():
+            raise ValueError(f"Missing or stale {key}")
+    for entry in manifest["exports"].values():
+        for dest in [entry] if isinstance(entry, str) else entry.values():
+            if "*" not in dest and "package/" + dest.removeprefix("./") not in data:
+                raise ValueError(f"Missing export {dest}")
+
+
 def main():
     check_dependencies.check()
     parser = argparse.ArgumentParser(description=__doc__)
@@ -135,6 +175,11 @@ def main():
             ):
                 raise ValueError("Stale sdist pyproject.toml")
             check_python(data, base + "/src/best_sandbox/")
+        elif path.name in (
+            f"best-sandbox-ui-{VERSION}.tgz",
+            f"best-sandbox-dsh-{VERSION}.tgz",
+        ):
+            check_console(data, path.name.split("-")[2])
         elif path.name == f"best-sandbox-{VERSION}.tgz":
             check_node(data)
             for path_in_package, body in data.items():

@@ -12,18 +12,15 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 ### 打包与手动接入 Provider
 
-适配器对应 DSH `0.3.0-rc.4`、Cordis `4.2.1`。下方的单工具示例使用另一版本。两个新包随本仓库提供源码，构建后让宿主项目解析到本地 SDK、UI 和适配器三个包。以下命令在 BestSandbox 根目录运行。
+适配器支持五个 [DSH Web 版本](./dsh-native#versions)。开发依赖使用 DSH `0.3.0-rc.4` 和 Cordis `4.2.1`。单工具示例独立锁定自己的依赖。以下命令在 BestSandbox 根目录运行。
 
 ```sh
 pnpm install --frozen-lockfile --ignore-scripts
 pnpm run test:console
-mkdir -p dist/console-packs
-for pkg in typescript ui adapters/dsh; do
-  pnpm --dir "$pkg" pack --pack-destination "$PWD/dist/console-packs"
-done
+pnpm run pack:dsh
 ```
 
-在 DSH 的定制项目里用 `pnpm add /绝对路径/dist/console-packs/*.tgz` 安装同一批包。使用与适配器匹配的 DSH peer 依赖。将插件加入你控制的宿主组合，保留 Typert、Gateway、`sandboxPolicy`、原始工具和审批服务。只有手动接入 Provider 时才移除占用 `shell` 或 `fs` 的提供方，如 `dsh-bash-sandbox`、`dsh-pwsh-sandbox`、`dsh-fs-sandbox`。重复注册会报错。
+直接使用 Web 时见[本地安装](./dsh-native#在-web-profile-中启用)。手动组合的项目采用 `pnpm add @best-sandbox/dsh@0.8.0`，本地构建则需将两个直接依赖 `best-sandbox`、`@best-sandbox/ui` 通过 pnpm overrides 指向同批压缩包。使用与宿主匹配的 DSH peer 依赖。将插件加入你控制的宿主组合，保留 Typert、Gateway、`sandboxPolicy`、原始工具和审批服务。只有手动接入 Provider 时才移除占用 `shell` 或 `fs` 的提供方，如 `dsh-bash-sandbox`、`dsh-pwsh-sandbox`、`dsh-fs-sandbox`。重复注册会报错。
 
 ```ts
 // Host 插件入口。ctx 是已有的 Cordis 上下文。

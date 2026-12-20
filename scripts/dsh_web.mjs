@@ -1,0 +1,424 @@
+// Exercise the packed plugin in a fresh DSH Web profile. Only model replies are
+// scripted. No real LLM endpoint, keys, workspace or user profile are needed.
+import assert from "node:assert/strict";
+import { execFileSync, spawn } from "node:child_process";
+import {
+  mkdtempSync,
+  mkdirSync,
+  writeFileSync,
+  readFileSync,
+  rmSync,
+  existsSync,
+  realpathSync,
+} from "node:fs";
+import { once } from "node:events";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { setTimeout as wait } from "node:timers/promises";
+import { chromium } from "playwright";
+import { manifest, installLocal } from "./dsh_install.mjs";
+
+const cli = process.env.DSH_BIN || "dsh";
+const packs = resolve(process.argv[2] || "dist/console-packs");
+const base = realpathSync(mkdtempSync(join(tmpdir(), "bs-dsh-web-")));
+const project = join(base, "project"),
+  profile = join(base, "profiles/web");
+const output = process.env.DSH_SHOTS;
+const env = {
+  HOME: process.env.HOME,
+  PATH: process.env.PATH,
+  TMPDIR: tmpdir(),
+  DSH_HOME: base,
+  BS_MOCK_KEY: "test-only",
+};
+const opts = { cwd: project, env };
+const run = (...args) =>
+  execFileSync(cli, args, {
+    ...opts,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+    timeout: 90000,
+    maxBuffer: 16 << 20,
+  });
+const fixture = "best-sandbox-qa-fixture",
+  fixturePath = join(base, "fixture");
+const script = "node --version && cat case.txt && test ! -f local-only.txt";
+const reason = "验证隔离临时会话中的 Node 和文件。";
+const guest = [
+  ["plugin_manager", { action: "list_bundles", limit: 1 }],
+  ["write", { file_path: "case.txt", content: "VFS-CHECK" }],
+  ["read", { file_path: "case.txt" }],
+  ["grep", { pattern: "VFS-CHECK", path: "." }],
+  ["glob", { pattern: "*.txt" }],
+  [
+    "bash",
+    {
+      description: "Verify the isolated guest and file",
+      command: script,
+      sandbox_permissions: "danger-full-access",
+      justification: reason,
+    },
+  ],
+];
+const manager = [
+  { action: "list_bundles", limit: 1 },
+  { action: "list_plugins", limit: 1 },
+  { action: "list_version_exemptions" },
+  { action: "install_bundle", target: fixturePath },
+  { action: "set_plugin", target: "include:best-sandbox-qa", enabled: false },
+  { action: "set_plugin", target: "include:best-sandbox-qa", enabled: true },
+  { action: "set_bundle", target: fixture, enabled: false },
+  { action: "set_bundle", target: fixture, enabled: true },
+  { action: "remove_bundle", target: fixture },
+];
+let calls = [],
+  results = [],
+  prompts = [],
+  turn = 0;
+// Return one Messages tool request at a time. DSH itself resolves host,
+// permissions, tool implementation and persistence, and returns tool_result.
+function reply(body, res) {
+  const main = body.tools?.length > 0;
+  if (main) {
+    const last = body.messages.at(-1).content;
+    prompts.push(JSON.stringify([body.system, last]));
+    const result =
+      Array.isArray(last) && last.find((x) => x.type === "tool_result");
+    if (result) results.push(result);
+  }
+  const action = main ? calls[turn++] : undefined;
+  res.writeHead(200, { "Content-Type": "text/event-stream" });
+  const send = (type, o = {}) =>
+    res.write(
+      "event: " + type + "\ndata: " + JSON.stringify({ type, ...o }) + "\n\n",
+    );
+  send("message_start", {
+    message: {
+      type: "message",
+      id: "msg_" + Date.now(),
+      role: "assistant",
+      model: body.model,
+      content: [],
+      stop_reason: null,
+      stop_sequence: null,
+      usage: { input_tokens: 20, output_tokens: 1 },
+    },
+  });
+  send("content_block_start", {
+    index: 0,
+    content_block: action
+      ? { type: "tool_use", id: "toolu_" + turn, name: action[0], input: {} }
+      : { type: "text", text: "" },
+  });
+  send("content_block_delta", {
+    index: 0,
+    delta: action
+      ? { type: "input_json_delta", partial_json: JSON.stringify(action[1]) }
+      : { type: "text_delta", text: main ? "QA complete" : "QA session" },
+  });
+  send("content_block_stop", { index: 0 });
+  send("message_delta", {
+    delta: { stop_reason: action ? "tool_use" : "end_turn" },
+    usage: { output_tokens: 10 },
+  });
+  send("message_stop");
+  res.end();
+}
+const server = createServer(async (req, res) => {
+  const data = [];
+  for await (const chunk of req) data.push(chunk);
+  if (req.url != "/v1/messages" || req.headers["x-api-key"] !== env.BS_MOCK_KEY)
+    return res.writeHead(404).end();
+  reply(JSON.parse(Buffer.concat(data).toString()), res);
+});
+async function listen(service) {
+  service.listen(0, "127.0.0.1");
+  await once(service, "listening");
+  return service.address().port;
+}
+async function until(fn, description) {
+  for (let i = 0; i < 300; i++) {
+    if (fn()) return;
+    await wait(100);
+  }
+  throw Error("Timeout: " + description);
+}
+let browser, web;
+try {
+  mkdirSync(project);
+  writeFileSync(join(project, "local-only.txt"), "private");
+  mkdirSync(fixturePath);
+  writeFileSync(
+    join(fixturePath, "package.json"),
+    JSON.stringify({
+      name: fixture,
+      version: "1.0.0",
+      type: "module",
+      main: "./index.js",
+      dsh: { bundle: { patch: "./patch.yml" } },
+    }),
+  );
+  writeFileSync(join(fixturePath, "index.js"), "export function apply(){}");
+  writeFileSync(
+    join(fixturePath, "patch.yml"),
+    "- insert:\n    - id: best-sandbox-qa\n      name: " + fixture + "\n",
+  );
+  const runtime = run("--version").trim();
+  assert.ok(manifest.engines.dsh.split(" || ").includes(runtime), runtime);
+  console.log("DSH", runtime, "Node", process.version);
+  run("web", "--dump-config");
+  const modelPort = await listen(server);
+  const reserve = createServer();
+  const port = await listen(reserve);
+  await new Promise((done) => reserve.close(done));
+  installLocal(run, "web", profile, packs);
+  const profileData = () =>
+    JSON.parse(readFileSync(join(profile, "package.json")));
+  mkdirSync(join(base, "repo"));
+  writeFileSync(join(base, "repo", "probe.txt"), "approved");
+  writeFileSync(
+    join(base, "grants.toml"),
+    '[mounts.repo]\ntype="directory"\npath=' +
+      JSON.stringify(join(base, "repo")) +
+      "\nwritable=false\n",
+  );
+  writeFileSync(
+    join(profile, "cordis.patch.yml"),
+    JSON.stringify(
+      [
+        {
+          id: "best-sandbox",
+          name: manifest.name,
+          config: {
+            mode: "native",
+            directory: join(base, "state"),
+            base: join(base, "grants.toml"),
+            allowLocalHost: true,
+          },
+        },
+        {
+          id: "llm-deepseek",
+          name: "@deepseek-ai/dsh-llm-deepseek-api-key",
+          config: {
+            apiKeyEnv: "BS_MOCK_KEY",
+            baseURL: "http://127.0.0.1:" + modelPort,
+            thinking: "disabled",
+          },
+        },
+        {
+          id: "agent-default-model",
+          name: "@deepseek-ai/dsh-agent-default-model",
+          config: { provider: "deepseek-official", model: "deepseek-flash" },
+        },
+      ],
+      null,
+      2,
+    ),
+  );
+  web = spawn(
+    cli,
+    ["web", "--host", "127.0.0.1", "--port", String(port), "--no-open"],
+    { ...opts, stdio: ["ignore", "pipe", "pipe"] },
+  );
+  let url,
+    log = "";
+  const collect = (data) => {
+    log += data;
+    url = log.match(
+      new RegExp("http://127[.]0[.]0[.]1:" + port + "/\\S+"),
+    )?.[0];
+  };
+  web.stdout.on("data", collect);
+  web.stderr.on("data", collect);
+  await until(() => url || web.exitCode !== null, "DSH startup");
+  assert.ok(url, "DSH exited before printing its login URL");
+  browser = await chromium.launch({ channel: "chrome" });
+  const errors = [];
+  const p = await browser.newPage({
+    viewport: { width: 1280, height: 840 },
+    locale: "zh-CN",
+  });
+  p.setDefaultTimeout(10000);
+  p.on("pageerror", (e) => errors.push(e.message));
+  const shot = async (name) => {
+    if (output) {
+      mkdirSync(output, { recursive: true });
+      await p.screenshot({ path: join(output, name + ".png") });
+    }
+  };
+  const exact = (text) =>
+    p.getByText(text, { exact: true }).filter({ visible: true }).last();
+  const button = (name) => p.getByRole("button", { name }).first();
+  const open = async () => {
+    await p.goto(url);
+    await exact("继续")
+      .click({ timeout: 3500 })
+      .catch(() => {});
+    await p.keyboard.press("Escape");
+    await button(/执行环境 ·/).waitFor();
+  };
+  const submit = async (plan, title) => {
+    calls = plan;
+    turn = 0;
+    results = [];
+    prompts = [];
+    const input = p.locator("[contenteditable=true]").last();
+    await input.fill(title);
+    await input.press("Enter");
+  };
+  const approve = async (text) => {
+    await button("允许一次").waitFor();
+    const words = await p.locator("body").innerText();
+    assert.ok(words.includes(text), "Unexpected approval prompt for " + text);
+    await button("允许一次").click();
+  };
+  await open();
+  await button(/执行环境 ·/).click();
+  await shot("hosts");
+  await exact("DSH 本机").click();
+  await exact("确认").click();
+  await button("执行环境 · DSH 本机").waitFor();
+  await submit(
+    manager.map((a) => ["plugin_manager", a]),
+    "QA local plugin management",
+  );
+  for (const [i, m] of manager.entries()) {
+    await approve("plugin_manager " + JSON.stringify(m));
+    await until(() => results.length > i, m.action);
+    const result = results[i];
+    assert.ok(!result.is_error, result.content[0].text.slice(0, 150));
+    const o = JSON.parse(result.content[0].text);
+    if (i < 2) assert.ok(o.entries.length);
+    else if (i === 2) assert.equal(o.runtimeVersion, runtime);
+    else {
+      assert.equal(o.application, "applied", JSON.stringify(o.error));
+      assert.ok(o.changed);
+    }
+  }
+  assert.ok(!profileData().dependencies[fixture]);
+  assert.ok(
+    prompts.some((t) => t.includes("owner selected the local DSH host")),
+  );
+  console.log(
+    "plugin_manager list, approval, install, plugin and bundle toggles, removal passed",
+  );
+  await exact("QA complete").waitFor();
+  await p.getByText("新会话", { exact: true }).first().click();
+  await button("执行环境 · 默认沙盒").waitFor();
+  await submit(guest, "QA isolated file operations");
+  await approve(reason);
+  await until(() => results.length === guest.length, "guest commands");
+  assert.match(results[0].content[0].text, /only on the local host/);
+  assert.ok(results[0].is_error);
+  for (const r of results.slice(1))
+    assert.ok(!r.is_error, r.content[0].text.slice(0, 150));
+  assert.match(results[2].content[0].text, /VFS-CHECK/);
+  assert.match(results[3].content[0].text, /case.txt/);
+  assert.match(results[4].content[0].text, /case.txt/);
+  assert.match(results[5].content[0].text, /v[0-9.]+\s+VFS-CHECK/);
+  assert.ok(
+    prompts.some((t) => t.includes("DSH tools target a BestSandbox guest")),
+  );
+  assert.ok(!existsSync(join(project, "case.txt")));
+  await exact("QA complete").waitFor();
+  console.log(
+    "guest routing, local tool denial, write/read/grep/glob/bash and Node passed",
+  );
+  await button(/沙盒工作区/).click();
+  const dialog = p.getByRole("dialog");
+  const input = dialog.locator("input[type=file]");
+  await exact("case.txt").waitFor();
+  await input.setInputFiles({
+    name: "report.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("verified report"),
+  });
+  await exact("report.txt").click();
+  await exact("verified report").waitFor();
+  await shot("preview");
+  const row = dialog.locator(".line").filter({ hasText: "report.txt" });
+  const [download] = await Promise.all([
+    p.waitForEvent("download"),
+    row.getByText("下载", { exact: true }).click(),
+  ]);
+  assert.equal(readFileSync(await download.path(), "utf8"), "verified report");
+  const restore = dialog.getByRole("button", { name: "恢复", exact: true });
+  const checkpoint = await restore
+    .first()
+    .locator("..")
+    .locator("span")
+    .first()
+    .innerText();
+  await exact("清空工作区").click();
+  await exact("确认").click();
+  await exact("report.txt").waitFor({ state: "hidden" });
+  await dialog
+    .locator(".line")
+    .filter({ hasText: checkpoint })
+    .first()
+    .getByRole("button", { name: "恢复" })
+    .click();
+  await exact("确认").click();
+  await exact("report.txt").waitFor();
+  await exact("删除历史").click();
+  await exact("确认").click();
+  await restore.nth(1).waitFor({ state: "hidden" });
+  await exact("保存并释放实例").click();
+  await exact("保存并释放实例").waitFor({ state: "hidden" });
+  await dialog.getByText("工作区", { exact: true }).click();
+  await exact("report.txt").waitFor();
+  await p.keyboard.press("Escape");
+  console.log(
+    "workspace upload, preview, download, clear, restore, erase history and reopen passed",
+  );
+  await exact("沙盒配置").click();
+  await exact("基础配置").waitFor();
+  await shot("config");
+  await exact("宿主管理").click();
+  await exact("检测工具").click();
+  await exact("确认").click();
+  await p.getByText(/沙盒 Bash 可找到 bash、node/).waitFor();
+  await shot("admin");
+  await exact("文件挂载").click();
+  await exact("加入草稿").click();
+  await exact("测试挂载").click();
+  await exact("确认").click();
+  await p.getByText(/已在 .*检查目录.*repo/).waitFor();
+  await exact("保存配置").click();
+  await p.getByText(/已保存，下次创建实例时生效/).waitFor();
+  await exact("运行实例").click();
+  await button(/释放空闲实例（1）/).waitFor();
+  await shot("instances");
+  await button(/释放空闲实例（1）/).click();
+  await exact("确认").click();
+  await p.getByText(/已保存并释放 1 个空闲实例/).waitFor();
+  await p.setViewportSize({ width: 390, height: 844 });
+  await button(/配置页面 · 运行实例/).click();
+  await exact("宿主管理").click();
+  await exact("主机与执行策略").waitFor();
+  await shot("mobile");
+  await p.setViewportSize({ width: 1280, height: 840 });
+  await p.emulateMedia({ colorScheme: "dark" });
+  await wait(350);
+  await shot("dark");
+  await exact("插件").click();
+  await exact("BestSandbox").scrollIntoViewIfNeeded();
+  await shot("plugins");
+  await exact("BestSandbox").click();
+  await p.getByText("运行中", { exact: true }).nth(2).waitFor();
+  await shot("detail");
+  assert.deepEqual(errors, []);
+  console.log(
+    "native views, diagnostics, grants, mount, save and release passed",
+  );
+} finally {
+  await browser?.close();
+  if (web && web.exitCode === null && web.signalCode === null) {
+    const ended = once(web, "exit");
+    web.kill();
+    await ended;
+  }
+  server.close();
+  rmSync(base, { recursive: true, force: true });
+}

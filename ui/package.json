@@ -33,5 +33,14 @@
     "@types/react": "^19.3.4",
     "typescript": "^5.9.3",
     "@types/node": "^22.19.0"
+  },
+  "description": "React configuration controls and sandbox TOML validation for BestSandbox",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bestlyg/best-sandbox.git",
+    "directory": "ui"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

@@ -1,5 +1,13 @@
 name: Publish to npm
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: Package to publish
+        type: choice
+        options: [sdk, ui, dsh]
+        default: sdk
+        required: true
 permissions:
   contents: read
   id-token: write
@@ -21,9 +29,26 @@ jobs:
           cache: pnpm
           registry-url: https://registry.npmjs.org/
       - run: pnpm install --frozen-lockfile --ignore-scripts
-      - name: Pack and verify the exact tarball to publish
+      - name: Install the local isolation backend for adapter tests
+        run: sudo apt-get update -qq && sudo apt-get install -y bubblewrap fuse3
+      - name: Build and verify SDK, UI and adapter
         run: |
-          mkdir -p dist
-          pnpm run pack:ts
-          uv run --no-project python scripts/check_packages.py dist/*.tgz
-      - run: pnpm publish ./dist/*.tgz --access public --provenance
+          pnpm run test:console
+          pnpm run pack:dsh
+          uv run --no-project python scripts/check_packages.py dist/console-packs/*.tgz
+      - name: Publish the selected tarball
+        env:
+          PACKAGE: ${{ inputs.package }}
+          npm_config_fetch_retries: 0
+        run: |
+          version=$(node -p "require('./typescript/package.json').version")
+          case "$PACKAGE" in
+            sdk) name=best-sandbox ;;
+            ui) name=best-sandbox-ui ;;
+            dsh)
+              pnpm view "best-sandbox@$version" version
+              pnpm view "@best-sandbox/ui@$version" version
+              name=best-sandbox-dsh ;;
+            *) exit 1 ;;
+          esac
+          pnpm publish "./dist/console-packs/$name-$version.tgz" --access public --provenance

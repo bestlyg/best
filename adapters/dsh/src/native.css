@@ -13,7 +13,7 @@
   box-sizing: border-box;
   container-type: inline-size;
   max-width: 1056px;
-  padding: 32px clamp(16px, 4vw, 44px) 64px;
+  padding: 28px clamp(24px, 4vw, 48px) 48px;
   margin: auto;
 }
 .bs-native *,
@@ -34,6 +34,20 @@
 .bs-native :is(h1, h2, p, pre),
 .bs-work :is(h3, p, pre) {
   margin: 0;
+}
+.bs-native > header {
+  align-items: flex-start;
+}
+.bs-native > header .bs-actions {
+  gap: 12px;
+}
+.bs-native > header button {
+  min-height: 32px;
+}
+@media (max-width: 767px) {
+  .bs-native {
+    padding-inline: 20px;
+  }
 }
 .bs-native h1 {
   font-size: 20px;

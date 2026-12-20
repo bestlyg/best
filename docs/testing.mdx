@@ -385,6 +385,17 @@ HTTP 统计来自合成文件和本机测试源站，复测时应记录实际请
 
 - 在仓库根执行 `pnpm run test:console`。原生测试在 macOS 自动运行，在已安装 Bubblewrap 和 Node 的 Linux 测试环境可用 `BEST_TEST_NATIVE=1 pnpm run test:console`。真实 DSH ExecHost、文件工具和 Jobs 通过测试用会话驱动，不需要模型账号。后台 Bash 测试只对专用测试会话显式放开内层策略，外层隔离保持启用。
 - 预装 `python:3.12-slim` 后设置 `BEST_TEST_DOCKER=1`，终端用例会在容器里检查实际 PTY、输入和文件回写。两端二进制回归分别执行 `uv run --locked pytest -q python/tests/test_process.py` 和构建后的 `node --test typescript/test/process.test.mjs`。
+### DSH Web 与插件管理验收 {#dsh-web}
+
+在已安装 Chrome、DSH 和所需本地隔离依赖的 macOS 上运行。命令使用临时 `DSH_HOME`，不会修改日常 profile。用 `DSH_BIN` 指向另一个已安装的 DSH 可执行文件，可以逐一验证[各版本](./agents/dsh-native#versions)。
+
+```sh
+pnpm run pack:dsh
+pnpm run test:dsh-web
+```
+
+脚本启动真实 Web 服务和浏览器。模型回复由本机回环服务按固定顺序生成，工具实际运行。临时 profile 中仅为测试操作处理单次审批。脚本检查宿主插件列表、版本豁免查询、临时插件安装、插件和组合包启停与卸载，再验证沙盒拒绝宿主工具、文件读写、搜索、Node 执行、工作区恢复、工具检测、授权目录、保存和实例回收。没有申请版本豁免，也不会访问生产 Cube 或使用真实模型密钥。
+
 - [Web 接入](./agents/dsh-native)使用独立测试 profile。检查会话菜单、上传、预览、逐块下载，保存并释放后重新进入，核对原文件。在另一会话验证该文件不可见。再用真实目标权限测试原生 Bash 和搜索。
 - 在测试 profile 的 patch 保留 `mode: native`，分别验证 `allowLocalHost` 未开启、明确开启两种情况。检查所有者确认、执行时拒绝切换、切回沙盒、子会话不继承本机权限。用「宿主管理」检查工具，再用「文件挂载」加入小型只读测试目录。筛选实例后批量释放，确保使用中和筛选范围外的实例仍在。用桌面和窄屏尺寸检查原生菜单、弹窗、配置表单及工作区。
 - [Cube 管理](./agents/dsh-native#cube)在本机测试服务验证了模板发现和错误处理。真实控制面上已检查模板查询、持有租约的进程退出后等待一分钟再只读对账，以及实例释放后清除本地记录。按确认列表批量删除只使用模拟实例验证。

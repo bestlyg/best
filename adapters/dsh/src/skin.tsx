@@ -7,6 +7,8 @@ import {
   Modal,
   SegmentedControl,
   IconChevronDownOutlineRegular,
+  IconRefreshOutlineRegular,
+  IconDownloadOutlineRegular,
 } from "@deepseek-ai/dsh-client-ui-primitives/client";
 import type { Controls } from "@best-sandbox/ui";
 export function Confirm({
@@ -75,9 +77,16 @@ function Choice({
 export const controls: Controls = {
   input: Input,
   checkbox: Checkbox,
-  action: ({ className, ...props }) => (
+  action: ({ className, "data-action": action, ...props }) => (
     <Button
       {...props}
+      icon={
+        action === "reload" ? (
+          <IconRefreshOutlineRegular size={13} />
+        ) : action === "download" ? (
+          <IconDownloadOutlineRegular size={13} />
+        ) : undefined
+      }
       size="sm"
       variant={className === "bs-primary" ? "primary" : "outline"}
     />

@@ -109,7 +109,9 @@ export type Controls = {
     close: () => void;
     run: () => void;
   }>;
-  action: ComponentType<ButtonHTMLAttributes<HTMLButtonElement>>;
+  action: ComponentType<
+    ButtonHTMLAttributes<HTMLButtonElement> & { "data-action"?: string }
+  >;
   choice: ComponentType<{
     label: string;
     value: string;
@@ -562,6 +564,7 @@ export function SandboxConfigurator({
               导入
             </Action>
             <Action
+              data-action="download"
               className={host ? "" : "bs-primary"}
               disabled={!valid}
               onClick={() => saveFile(text)}
@@ -585,7 +588,11 @@ export function SandboxConfigurator({
           </div>
         )}
         {!ready ? (
-          <Action onClick={() => request("load")} disabled={pending}>
+          <Action
+            data-action="reload"
+            onClick={() => request("load")}
+            disabled={pending}
+          >
             {pending ? "正在连接宿主…" : "重新连接"}
           </Action>
         ) : (

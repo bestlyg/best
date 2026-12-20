@@ -1,0 +1,17 @@
+# BestSandbox for DeepSeek Harness
+
+在 DSH Web 中保留原有工具、审批和会话。通过「沙盒配置」选择执行后端，挂载已授权目录，查看活跃实例和已提交文件。每次使用本机环境前请确认任务可信。
+
+## 支持版本
+
+- DSH Web 的 `0.3.0-alpha.1`、`0.3.0-rc.1`、`0.3.0-rc.2`、`0.3.0-rc.3`、`0.3.0-rc.4`。建议选 RC.4。
+- Node.js `^24.22.3 || >=26.13.1`。本机验证使用 Node 24.22.3 和 macOS。
+- 在 DSH 插件页添加 `@best-sandbox/dsh`，或在已初始化的 Web profile 执行 `dsh plugin --profile web add @best-sandbox/dsh`。如果 npm 上尚无对应版本，使用[本地安装步骤](https://bestlyg.github.io/best-sandbox/agents/dsh-native)。
+
+## 第一次使用
+
+1. 新建会话，确认当前环境为「默认沙盒」。从输入框打开工作区，上传文件或查看历史。
+2. 打开「沙盒配置 → 宿主管理」检查工具。远程探针可能计费。外部目录需要宿主授权，再在「文件挂载」中加入并保存。
+3. 管理插件可直接打开 DSH 侧栏「插件」。模型工具 `plugin_manager` 需要所有者选择「DSH 本机」并通过 DSH 审批。宿主默认关闭本机选项，切换前请先保存并释放实例。
+
+[配置、单次审批与异常处理](https://bestlyg.github.io/best-sandbox/agents/dsh-native) · [源码](https://github.com/bestlyg/best-sandbox)

@@ -125,6 +125,34 @@ function install(ctx: Context, options: HostOptions) {
         .some((job) => job.status === "running" || job.status === "stopping") ??
       false,
   );
+  if (native) {
+    ctx.inject(["systemPrompt"] as never, (scope: Context) => {
+      const prompts = scope.get("systemPrompt" as never) as unknown as {
+        section(input: {
+          name: string;
+          order: number;
+          text(input: { session?: Session }): string;
+        }): void;
+      };
+      prompts.section({
+        name: "best-sandbox:execution",
+        order: 130,
+        text: ({ session }) => {
+          if (!session) return "";
+          if (host.local(session.id))
+            return "The owner selected the local DSH host. Use DSH's current working directory and approval rules. Files from the isolated workspace are not automatically available.";
+          return [
+            "DSH tools target a BestSandbox guest. Use the current guest working directory and relative paths. Host project files and installed CLIs are not automatically available.",
+            "plugin_manager requires the local DSH host. The owner can manage plugins from the Plugins page." +
+              (host.localAllowed()
+                ? " To use that tool the owner must explicitly select DSH 本机 in the environment menu."
+                : ""),
+            "If the guest reports that no sandbox runner is available, explain why the command was refused. Do not rerun it on the host or change the session permission mode. For a trusted command use DSH's per-command approval only with the user's agreement.",
+          ].join(" ");
+        },
+      });
+    });
+  }
   const routing = native ? new NativeHosts(services, host, options) : undefined;
   ctx.effect(
     () => async () => {

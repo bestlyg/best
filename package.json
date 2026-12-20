@@ -17,7 +17,10 @@
     "examples": "node scripts/test_examples.mjs && pnpm --filter './examples/*-ts' run typecheck",
     "pack:ts": "pnpm --dir typescript pack --pack-destination ../dist",
     "build:console": "pnpm run build && pnpm --filter @best-sandbox/ui run build && pnpm --filter @best-sandbox/dsh run build",
-    "test:console": "pnpm run build:console && node --test adapters/dsh/test/*.test.mjs"
+    "test:console": "pnpm run build:console && node --test adapters/dsh/test/*.test.mjs",
+    "pack:dsh": "pnpm run build:console && pnpm --dir typescript pack --pack-destination ../dist/console-packs && pnpm --dir ui pack --pack-destination ../dist/console-packs && pnpm --dir adapters/dsh pack --pack-destination ../../dist/console-packs",
+    "install:dsh": "node scripts/dsh_install.mjs",
+    "test:dsh-web": "node scripts/dsh_web.mjs"
   },
   "devDependencies": {
     "@rspress/core": "2.2.0",

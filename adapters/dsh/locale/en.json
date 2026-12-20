@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "BestSandbox",
+    "description": "Run DSH tools in isolated workspaces. Manage mounted files, execution hosts and active sessions."
+  }
+}

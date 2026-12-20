@@ -8,28 +8,48 @@
 | [Provider](./dsh#panel) | 只需要前台 Bash 和文件访问，或镜像只有 Bash 和 Python。手动装配默认使用此模式 | 需替换原 shell 和 fs 提供方。搜索在宿主私有临时目录内运行，前台脚本结束后才返回完整输出 |
 | [单个工具](./dsh#typescript-进程内执行) | 只希望把模型生成的代码交给沙盒 | 其他工具的文件视图由接入方负责 |
 
+## 兼容版本 {#versions}
+
+`@best-sandbox/dsh@0.8.0` 的 Web 组合包声明下列版本。用 `dsh --version` 核对。Node.js 要求 `^24.22.3 || >=26.13.1`，高于单独使用 TypeScript SDK 的要求。建议使用 `0.3.0-rc.4`。
+
+| DSH | Web 组合包 | 验证范围 |
+|---|---|---|
+| `0.3.0-rc.4` | 支持 | macOS、Node 24.22.3、Chrome，真实工具与插件管理 |
+| `0.3.0-rc.3` | 支持 | 同上，Bash 调用需要 `description` |
+| `0.3.0-rc.2` | 支持 | 同上，Bash 调用需要 `description` |
+| `0.3.0-rc.1` | 支持 | 同上 |
+| `0.3.0-alpha.1` | 支持 | 同上 |
+| 0.1.x、0.2.x | 不支持原生组合包 | 缺少此组合所需的 `dsh-tool-exec-host`。已有工具仍可独立调用 SDK |
+| 其他版本 | 未声明 | 先运行[真实 Web 验收](../testing#dsh-web)，再调整 `engines.dsh` 和 DSH peer 范围 |
+
+组合包使用 DSH 提供的服务、React 和原生控件。不要在 profile 里另装一套不同版本的 DSH 服务，不需要版本豁免。以上结论针对 Web，未覆盖所有操作系统、桌面发行版和自定义预设。
+
 ## 在 Web profile 中启用
 
-以下步骤针对 `@deepseek-ai/dsh` 和 DSH 服务包 `0.3.0-rc.4`。先按[打包说明](./dsh#panel)生成三个本地包。在已初始化的测试 profile 中安装这些包和匹配版本的服务。宿主与适配器应解析到同一份 Cordis 和 DSH 会话服务。不要在同一 profile 内重复安装 ExecHost 提供方。
+### 使用本地包
+
+已安装匹配版本的 DSH 时，在 BestSandbox 源码根目录执行以下命令。新 profile 名为 `best-sandbox`，不会替换已经存在的同名目录。若其他服务使用同一端口，请改用空闲端口。
 
 ```sh
-dsh plugin --profile web add /绝对路径/dist/console-packs/*.tgz \
-  @deepseek-ai/dsh-exec-host@0.3.0-rc.4 @deepseek-ai/dsh-tool-exec-host@0.3.0-rc.4
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm run pack:dsh
+pnpm run install:dsh
+dsh --profile best-sandbox --host 127.0.0.1 --port 3081
 ```
 
-在该 profile 的 `package.json` 中保留原有 bundle，把 `@best-sandbox/dsh` 加到 `dsh.profile.bundles` 末尾。最小 Web 组合如下。
+安装脚本从 Web 模板创建 profile，把三个压缩包复制到该 profile 的 `best-sandbox-packs`，配置 pnpm 的本地依赖覆盖，再通过 DSH CLI 安装插件。这样清理仓库的 `dist` 后，安装其他插件仍能解析 SDK 和 UI。用 `pnpm run install:dsh my-test` 指定其他新名称。
 
-```json
-{
-  "dsh": {
-    "profile": {
-      "bundles": ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app", "@best-sandbox/dsh"]
-    }
-  }
-}
+### 使用注册表
+
+当 npm 已有同版本的三个包时，在 DSH 侧栏「插件 → 添加插件」输入 `@best-sandbox/dsh`，或用以下命令安装到已有的 Web profile。插件带上自己的 SDK 与配置组件依赖。
+
+```sh
+dsh plugin --profile web add @best-sandbox/dsh@0.8.0
 ```
 
-用 `dsh web --dump-config` 在本机核对合并结果。不要把含凭据的配置输出贴到公共日志。执行 `dsh web --no-open`，登录后检查侧栏「沙盒配置」、新会话的环境选择器和输入框旁的工作区入口。发布包的 `./client` 由 DSH Web 加载器执行，手动 ESM 接入使用 `./client-module`。
+在「插件 → BestSandbox」检查执行主机、工具执行主机和 BestSandbox 三个组件均显示「运行中」。选择了组合包但没有生效时，先查看页面诊断，再检查 `dsh.profile.bundles`。保留已有组合包，避免添加重复的执行主机。若 DSH 提示需要重启，等会话结束后重启对应 profile。
+
+可在本机用 `dsh --profile best-sandbox --dump-config` 检查最终配置。输出可能含凭据，请勿贴到公共日志。手动组合的客户端入口见 [Provider 接入](./dsh#panel)。
 
 ## 在会话中选本机或沙盒
 
@@ -55,6 +75,12 @@ dsh plugin --profile web add /绝对路径/dist/console-packs/*.tgz \
 切回沙盒时重新选择默认环境或已批准的预设。有实例时先在工作区保存并释放，执行中或共用实例的会话不能切换。选择仅对当前会话生效，销毁后不保留，子会话不自动获得本机权限。切换在下一步执行前由 DSH 应用。已有 Worktree 绑定可能导致 DSH 拒绝切换。
 
 `allowLocalHost` 默认关闭，只控制原生模式下所有者的显式选择。保留 `tool-exec-host` 的 `allowHostSwitch: false`。打开模型自行切换主机的能力会被适配器拒绝。
+
+### 插件管理与单次审批
+
+只想管理插件时，直接打开侧栏「插件」即可，当前会话可以继续使用沙盒。若希望模型调用 `plugin_manager`，先在启用了该工具的预设中选择「DSH 本机」。在「工作区内修改」模式下，查看列表也会触发 DSH 审批。核对目标和操作后再点「允许一次」。变更作用于整个 profile。关闭组合包保留依赖，卸载会移除包。模型不能通过工具自行切换主机。
+
+出现 `runs only on the local host` 表示 DSH 拒绝把宿主工具发给沙盒。出现 `no usable sandbox runner` 表示来宾无法再执行一层隔离。后者与能否找到 Node 属于两项检查。对于已核对的可信命令，支持单次审批的 DSH 可在本次 Bash 工具调用中提交 `sandbox_permissions` 和 `justification`，由用户检查命令、目标主机和路径。来宾单次审批不会放开外层 BestSandbox 卷权限，后续调用仍沿用原会话权限。拒绝审批时不要改在宿主机重试。
 
 ## 执行与权限
 
