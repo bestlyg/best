@@ -22,6 +22,8 @@ import {
   type Request,
   type ProcessUsage,
   type Instance,
+  type MountGrant,
+  volumeNameIssue,
 } from "./model.js";
 import { styles } from "./generated.js";
 export type { ConsoleHost, Snapshot, Request } from "./model.js";
@@ -182,6 +184,131 @@ function select(
 ) {
   return <Choice {...{ label, value, choices, change, names }} />;
 }
+type DirectoryPicker = (props: {
+  open: boolean;
+  busy: boolean;
+  onPicked: (path: string) => void;
+  onCancel: () => void;
+  onError: (message: string) => void;
+}) => React.ReactNode;
+
+function GrantForm({
+  source,
+  bindAvailable,
+  picker,
+  cancel,
+  submit,
+}: {
+  source: "folder" | "volume";
+  bindAvailable: boolean;
+  picker?: DirectoryPicker;
+  cancel: () => void;
+  submit: (grant: MountGrant, attach: boolean) => void;
+}) {
+  const [name, setName] = useState("");
+  const [path, setPath] = useState("");
+  const [writable, setWritable] = useState(false);
+  const [bind, setBind] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [error, setError] = useState("");
+  const folder = source === "folder";
+  const problem = volumeNameIssue(name);
+  const valid = !problem && (!folder || !!path.trim());
+  const grant = { name, source, path, writable, bind: bind && bindAvailable };
+  function picked(value: string) {
+    setPicking(false);
+    setPath(value);
+    if (!name) {
+      const leaf = value.split(/[\\/]/).at(-1)?.toLowerCase();
+      if (leaf && !volumeNameIssue(leaf)) setName(leaf);
+    }
+  }
+  return (
+    <div className="bs-mount bs-new-volume">
+      <strong>{folder ? "添加宿主文件夹" : "持久数据卷"}</strong>
+      <p>
+        {folder
+          ? "仅选择任务需要的子目录，隐藏文件也可能被读取。"
+          : "由宿主管理存储。挂载同名卷的会话共享文件，释放实例后仍保留。重新授权同名卷会继续使用原有数据。"}
+      </p>
+      {folder && (
+        <>
+          <div className="bs-folder-path">
+            <label>
+              文件夹路径
+              <Field
+                value={path}
+                placeholder="宿主上的绝对路径"
+                onChange={(e) => setPath(e.target.value)}
+              />
+            </label>
+            {picker && (
+              <Action
+                onClick={() => {
+                  setError("");
+                  setPicking(true);
+                }}
+              >
+                选择文件夹
+              </Action>
+            )}
+          </div>
+          {picking &&
+            picker?.({
+              open: true,
+              busy: false,
+              onPicked: picked,
+              onCancel: () => setPicking(false),
+              onError: (msg) => {
+                setPicking(false);
+                setError(msg);
+              },
+            })}
+          {error && (
+            <small role="alert" className="bs-bad">
+              {error}，也可以手动输入路径。
+            </small>
+          )}
+        </>
+      )}
+      <label>
+        数据卷名称
+        <Field
+          placeholder={folder ? "例如 repo" : "例如 reports"}
+          value={name}
+          onChange={(e) => setName(e.target.value.replace(/^\//, ""))}
+        />
+      </label>
+      <small className={name && problem ? "bs-bad" : undefined}>
+        {problem ??
+          "挂载到 /" + name + " · 在工作区运行 Bash 时使用 ../" + name}
+      </small>
+      <div className="bs-checks">
+        <Check label="允许申请写入" checked={writable} onChange={setWritable} />
+        {bindAvailable && (
+          <Check label="允许整卷直挂" checked={bind} onChange={setBind} />
+        )}
+      </div>
+      <small>
+        授权设定访问上限。加入草稿后默认只读，需在挂载项中另行开启写入。
+      </small>
+      <div className="bs-actions">
+        <Action
+          className="bs-primary"
+          disabled={!valid}
+          onClick={() => submit(grant, true)}
+        >
+          授权并加入草稿
+        </Action>
+        <Action disabled={!valid} onClick={() => submit(grant, false)}>
+          仅授权
+        </Action>
+        <Action onClick={cancel}>取消</Action>
+      </div>
+    </div>
+  );
+}
+
 function put(obj: Config, key: string, value: unknown) {
   if (value === "" || value === undefined) delete obj[key];
   else obj[key] = value;
@@ -330,10 +457,13 @@ const pages = [
 export function SandboxConfigurator({
   host,
   controls,
+  directoryPicker,
 }: {
   host?: ConsoleHost;
+  directoryPicker?: DirectoryPicker;
   controls?: Controls;
 }) {
+  const [adding, setAdding] = useState<"folder" | "volume">();
   const [filter, setFilter] = useState("");
   const [status, setStatus] = useState("all");
   const [confirm, setConfirm] = useState<{
@@ -417,6 +547,7 @@ export function SandboxConfigurator({
     })
       .then((s) => {
         if (["save", "load", "reset"].includes(op)) {
+          setAdding(undefined);
           setText(s.text);
           setSnap(s);
           if (!snap && s.management) setPlatform(s.management.platform);
@@ -485,9 +616,34 @@ export function SandboxConfigurator({
   const tab = (n: number) => {
     if (n < 4 && (invalid || !validateShape(data)))
       return setMessage("请先在 TOML 中修正字段类型。");
+    setAdding(undefined);
     setPage(n);
     setMessage("");
   };
+  const admin = snap?.management;
+  const direct = ["docker", "linux"].includes(active);
+  let savedMounts: Config = {};
+  if (admin && snap) {
+    try {
+      savedMounts = decode(snap.text).mounts ?? {};
+    } catch {
+      /* An invalid file can still be replaced in the TOML editor. */
+    }
+    if (!errors.length) {
+      for (const [name, item] of Object.entries(cfg.mounts ?? {}) as [
+        string,
+        Config,
+      ][]) {
+        const grant = admin.mounts.find((g) => g.name === name);
+        if (!grant || grant.path !== item.path)
+          errors.push("/" + name + " 的宿主目录未授权，请移除后重新加入");
+        else if (item.writable && !grant.writable)
+          errors.push("/" + name + " 未授权写入");
+        else if (item.mode === "bind" && (!direct || !grant.bind))
+          errors.push("/" + name + " 不支持直挂，请改用同步副本");
+      }
+    }
+  }
   const valid = !errors.length;
   const table = (k: string) => (
     <TableFields
@@ -501,6 +657,7 @@ export function SandboxConfigurator({
     try {
       const raw = await f.text();
       decode(raw);
+      setAdding(undefined);
       setText(raw);
       setPage(4);
       setMessage("已载入草稿，切换到表单后修改会重新排版并移除注释。");
@@ -508,7 +665,90 @@ export function SandboxConfigurator({
       setMessage("导入失败，请检查文件格式。原有草稿已保留。");
     }
   };
-  const admin = snap?.management;
+
+  function detach(name: string) {
+    edit((c) => {
+      delete c.mounts[name];
+      if (!Object.keys(c.mounts).length) delete c.mounts;
+    });
+  }
+  function attach(grant: MountGrant) {
+    edit((c) => {
+      (c.mounts ??= {})[grant.name] = {
+        type: "directory",
+        path: grant.path,
+        writable: false,
+        mode: "sync",
+      };
+    });
+  }
+  function changeGrant(op: "grant" | "revoke", grant: MountGrant, add = false) {
+    if (!host || !snap || !admin?.volumeRevision) return;
+    const { name, source, path, writable, bind } = grant;
+    if (
+      op === "grant" &&
+      (admin.mounts.some((m) => m.name === name) ||
+        Object.hasOwn(cfg.mounts ?? {}, name))
+    )
+      return setMessage("卷名已占用，请选择其他名称");
+    const target =
+      source === "volume" ? "持久数据卷 /" + name : path + " → /" + name;
+    ask(
+      op === "revoke"
+        ? "撤销 " +
+            target +
+            " 的授权？保留原始数据。其他范围中引用它的配置需要移除该挂载才能继续使用。"
+        : "允许此宿主的沙盒配置使用 " +
+            target +
+            "？授权上限为" +
+            (writable ? "读写" : "只读") +
+            (bind ? "，支持直接挂载" : "") +
+            "。" +
+            (add ? "将以只读方式加入当前草稿，保存后生效。" : "不会自动挂载。"),
+      () => {
+        setPending(true);
+        setMessage("");
+        setPreview(undefined);
+        host({
+          op,
+          scope: snap.scope,
+          id: name,
+          revision: admin.volumeRevision,
+          ...(op === "grant"
+            ? {
+                text: JSON.stringify({
+                  source,
+                  path: source === "folder" ? path : undefined,
+                  writable,
+                  bind,
+                }),
+              }
+            : {}),
+        })
+          .then((s) => {
+            setSnap((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    management: s.management,
+                    restrictions: s.restrictions,
+                    instances: s.instances,
+                  }
+                : prev,
+            );
+            const created = s.management?.mounts.find((g) => g.name === name);
+            if (add && created) attach(created);
+            setAdding(undefined);
+            setMessage(
+              (s.notice ?? "") + (add ? " · 已加入草稿，请保存配置" : ""),
+            );
+          })
+          .catch((e) => setMessage(e instanceof Error ? e.message : "操作失败"))
+          .finally(() => setPending(false));
+      },
+    );
+  }
+
   const instances = (snap?.instances ?? []).filter(
     (r) =>
       [r.scope, r.backend, r.preset, r.instanceId, r.id]
@@ -823,57 +1063,168 @@ export function SandboxConfigurator({
                     {admin && (
                       <>
                         <p>
-                          选择宿主授权的目录加入草稿，保存后从新实例访问。默认只读，原生工具使用来宾路径，Bash
-                          在工作区内使用相对路径。
+                          先授权数据卷，再为当前配置范围选择挂载项。保存后，新实例才能访问。工作区
+                          /workspace 仍由每个会话单独使用。
                         </p>
-                        {admin.mounts.length === 0 && (
-                          <p>
-                            暂无授权目录。请在宿主 base 文件的 [mounts.repo]
-                            中指定 type 和 path，项目不会自动挂载。
-                          </p>
+                        {admin.volumeRevision ? (
+                          <>
+                            {!adding ? (
+                              <div className="bs-actions">
+                                <Action
+                                  className="bs-primary"
+                                  onClick={() => setAdding("folder")}
+                                >
+                                  添加文件夹
+                                </Action>
+                                <Action onClick={() => setAdding("volume")}>
+                                  新建数据卷
+                                </Action>
+                              </div>
+                            ) : (
+                              <GrantForm
+                                key={adding}
+                                source={adding}
+                                picker={directoryPicker}
+                                bindAvailable={admin.backends.some((k) =>
+                                  ["docker", "linux"].includes(k),
+                                )}
+                                cancel={() => setAdding(undefined)}
+                                submit={(g, add) =>
+                                  changeGrant("grant", g, add)
+                                }
+                              />
+                            )}
+                          </>
+                        ) : (
+                          <small>只能选择管理员已授权的目录。</small>
                         )}
-                        {admin.mounts.map((m) => (
-                          <div className="bs-grant" key={m.name}>
-                            <div>
-                              <strong>/{m.name}</strong>
-                              <small>
-                                {m.path} · {m.writable ? "可申请写入" : "只读"}{" "}
-                                · {m.bind ? "支持直挂" : "同步"} · Bash 使用 ../
-                                {m.name}
-                              </small>
-                            </div>
-                            <Action
-                              disabled={!!cfg.mounts?.[m.name]}
-                              onClick={() =>
-                                edit((c) => {
-                                  (c.mounts ??= {})[m.name] = {
-                                    type: "directory",
-                                    path: m.path,
-                                    writable: false,
-                                    mode:
-                                      m.bind &&
-                                      ["docker", "linux"].includes(active)
-                                        ? "bind"
-                                        : "sync",
-                                  };
-                                })
-                              }
-                            >
-                              {cfg.mounts?.[m.name] ? "已加入" : "加入草稿"}
-                            </Action>
+                        {admin.mounts.length === 0 && !adding && (
+                          <div className="bs-mount">
+                            <strong>暂无可用数据卷</strong>
+                            <small>
+                              {admin.volumeRevision
+                                ? "选择已有文件夹，或新建一个用于跨会话保存文件的数据卷。"
+                                : "请联系管理员配置 [mounts] 目录授权。"}
+                            </small>
                           </div>
-                        ))}
-                        <small>
-                          大型仓库请授权所需子目录，或在 Linux / Docker
-                          上使用获批的整卷直挂。增量工作区不会跳过外部卷中的
-                          node_modules。
-                        </small>
+                        )}
+                        {admin.mounts.map((grant) => {
+                          const { name, path, writable, source } = grant;
+                          const mounted = cfg.mounts?.[name];
+                          const inUse = snap.instances.some((row) =>
+                            row.mounts.includes("/" + name),
+                          );
+                          const saved = Object.hasOwn(savedMounts, name);
+                          return (
+                            <div className="bs-mount bs-volume" key={name}>
+                              <div className="bs-volume-head">
+                                <strong>
+                                  /{name} ·{" "}
+                                  {source === "volume"
+                                    ? "持久数据卷"
+                                    : source === "folder"
+                                      ? "宿主文件夹"
+                                      : "管理员目录"}
+                                </strong>
+                                <div className="bs-actions">
+                                  {mounted ? (
+                                    <Action onClick={() => detach(name)}>
+                                      移除挂载
+                                    </Action>
+                                  ) : (
+                                    <>
+                                      <Action onClick={() => attach(grant)}>
+                                        加入草稿
+                                      </Action>
+                                      {source && (
+                                        <Action
+                                          disabled={saved || inUse}
+                                          onClick={() =>
+                                            changeGrant("revoke", grant)
+                                          }
+                                        >
+                                          撤销授权
+                                        </Action>
+                                      )}
+                                    </>
+                                  )}
+                                </div>
+                              </div>
+                              <small>{path}</small>
+                              {mounted ? (
+                                <>
+                                  <div className="bs-checks">
+                                    {(grant.bind && direct) ||
+                                    mounted.mode === "bind" ? (
+                                      select(
+                                        "访问方式",
+                                        mounted.mode ?? "sync",
+                                        grant.bind && direct
+                                          ? ["sync", "bind"]
+                                          : ["sync"],
+                                        (v) =>
+                                          edit((c) => {
+                                            c.mounts[name].mode = v;
+                                          }),
+                                      )
+                                    ) : (
+                                      <span>同步副本</span>
+                                    )}
+                                    {writable || mounted.writable ? (
+                                      <Check
+                                        label={"允许写入 /" + name}
+                                        checked={!!mounted.writable}
+                                        onChange={(v) =>
+                                          edit((c) => {
+                                            c.mounts[name].writable = v;
+                                          })
+                                        }
+                                      />
+                                    ) : (
+                                      <span>只读</span>
+                                    )}
+                                    <span>Bash 使用 ../{name}</span>
+                                  </div>
+                                  {mounted.mode === "bind" && (
+                                    <small>
+                                      整卷直挂不能过滤路径，可写时修改会立即影响源目录。
+                                    </small>
+                                  )}
+                                </>
+                              ) : (
+                                <small>
+                                  {writable ? "可申请写入" : "只读"} ·{" "}
+                                  {grant.bind ? "支持直挂" : "同步副本"}
+                                  {source &&
+                                    (inUse
+                                      ? " · 释放使用此卷的实例后可撤销"
+                                      : saved
+                                        ? " · 保存移除操作后可撤销"
+                                        : "")}
+                                </small>
+                              )}
+                            </div>
+                          );
+                        })}
+                        {!!admin.mounts.length && (
+                          <div className="bs-mount">
+                            <strong>
+                              当前挂载 · {Object.keys(cfg.mounts ?? {}).length}
+                            </strong>
+                            <small>
+                              同步目录占用传输预算，建议只挂载必要子目录。外部卷写入还需
+                              DSH 完全权限，受管理员和路径策略限制。
+                            </small>
+                          </div>
+                        )}
                       </>
                     )}
-                    <p>
-                      内置 /workspace 为会话私有工作区。TOML
-                      只声明宿主目录，HTTP、S3 等卷由宿主通过 SDK 授权。
-                    </p>
+                    {!admin && (
+                      <p>
+                        内置 /workspace 为会话私有工作区。TOML
+                        只声明宿主目录，HTTP、S3 等卷由宿主通过 SDK 授权。
+                      </p>
+                    )}
                     {snap?.instances
                       .filter((row) => row.scope === snap.scope)
                       .map((row) => (
@@ -883,6 +1234,21 @@ export function SandboxConfigurator({
                         </details>
                       ))}
                     {Object.entries(cfg.mounts ?? {}).map(([name, item], i) => {
+                      if (admin) {
+                        if (admin.mounts.some((m) => m.name === name))
+                          return null;
+                        return (
+                          <div className="bs-mount" key={name}>
+                            <strong>/{name} · 未授权</strong>
+                            <small>
+                              移除无效挂载，然后选择已授权的数据卷。
+                            </small>
+                            <Action onClick={() => detach(name)}>
+                              移除挂载
+                            </Action>
+                          </div>
+                        );
+                      }
                       const m = item as Config;
                       return (
                         <div className="bs-mount" key={i}>
@@ -890,7 +1256,6 @@ export function SandboxConfigurator({
                             <label>
                               挂载名称
                               <Field
-                                readOnly={!!admin}
                                 value={name}
                                 onChange={(e) => {
                                   const to = e.target.value.replace(/^\//, "");
@@ -917,13 +1282,7 @@ export function SandboxConfigurator({
                             {select(
                               "访问方式",
                               m.mode ?? "sync",
-                              !admin ||
-                                (["docker", "linux"].includes(active) &&
-                                  admin.mounts.some(
-                                    (m) => m.name === name && m.bind,
-                                  ))
-                                ? ["sync", "bind"]
-                                : ["sync"],
+                              ["sync", "bind"],
                               (v) =>
                                 edit((c) => {
                                   c.mounts[name].mode = v;
@@ -933,7 +1292,6 @@ export function SandboxConfigurator({
                           <label>
                             宿主目录
                             <Field
-                              readOnly={!!admin}
                               placeholder="/home/me/project"
                               value={m.path ?? ""}
                               onChange={(e) =>
@@ -947,27 +1305,13 @@ export function SandboxConfigurator({
                             <Check
                               label={"允许写入 /" + name}
                               checked={!!m.writable}
-                              disabled={
-                                !!admin &&
-                                !admin.mounts.some(
-                                  (m) => m.name === name && m.writable,
-                                )
-                              }
                               onChange={(enabled) =>
                                 edit((c) => {
                                   c.mounts[name].writable = enabled;
                                 })
                               }
                             />
-                            <Action
-                              onClick={() =>
-                                edit((c) => {
-                                  delete c.mounts[name];
-                                })
-                              }
-                            >
-                              移除
-                            </Action>
+                            <Action onClick={() => detach(name)}>移除</Action>
                           </div>
                           {m.mode === "bind" && (
                             <small>

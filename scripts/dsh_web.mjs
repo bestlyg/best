@@ -22,6 +22,7 @@ import { manifest, installLocal } from "./dsh_install.mjs";
 const cli = process.env.DSH_BIN || "dsh";
 const packs = resolve(process.argv[2] || "dist/console-packs");
 const base = realpathSync(mkdtempSync(join(tmpdir(), "bs-dsh-web-")));
+const folder = realpathSync(mkdtempSync(join(tmpdir(), "bs-dsh-input-")));
 const project = join(base, "project"),
   profile = join(base, "profiles/web");
 const output = process.env.DSH_SHOTS;
@@ -31,6 +32,8 @@ const env = {
   TMPDIR: tmpdir(),
   DSH_HOME: base,
   BS_MOCK_KEY: "test-only",
+  // Exercise DSH's in-page chooser, without opening an OS dialog on the developer's desktop.
+  SSH_TTY: "/dev/bs-test",
 };
 const opts = { cwd: project, env };
 const run = (...args) =>
@@ -154,6 +157,7 @@ async function until(fn, description) {
 let browser, web;
 try {
   mkdirSync(project);
+  writeFileSync(join(folder, "hello.txt"), "file from folder");
   writeFileSync(join(project, "local-only.txt"), "private");
   mkdirSync(fixturePath);
   writeFileSync(
@@ -202,6 +206,7 @@ try {
             directory: join(base, "state"),
             base: join(base, "grants.toml"),
             allowLocalHost: true,
+            allowVolumeManagement: true,
           },
         },
         {
@@ -438,9 +443,43 @@ try {
   await shot("admin");
   await exact("文件挂载").click();
   await exact("加入草稿").click();
+  await exact("添加文件夹").click();
+  const pathInput = p.getByLabel("文件夹路径");
+  if (runtime === "0.3.0-rc.4") {
+    await exact("选择文件夹").click();
+    await button("编辑路径").click();
+    const editor = p.getByRole("textbox", { name: "编辑路径" });
+    await editor.fill(folder);
+    await editor.press("Enter");
+    await editor.waitFor({ state: "hidden" });
+    await exact("打开").click();
+    await p.getByRole("dialog").waitFor({ state: "hidden" });
+    assert.equal(await pathInput.inputValue(), folder);
+  } else await pathInput.fill(folder);
+  await p.getByLabel("数据卷名称").fill("input");
+  await shot("volume-folder");
+  await exact("授权并加入草稿").click();
+  await exact("确认").click();
+  await exact("/input · 宿主文件夹").waitFor();
+  await exact("新建数据卷").click();
+  await p.getByLabel("数据卷名称").fill("results");
+  await exact("允许申请写入").click();
+  await shot("volume-create");
+  await exact("仅授权").click();
+  await exact("确认").click();
+  await exact("/results · 持久数据卷").waitFor();
+  assert.ok(!(await downloadToml("下载 TOML")).includes("mounts.results"));
+  await exact("加入草稿").click();
+  await exact("允许写入 /results").click();
+  await shot("volume-mounts");
+  const mounted = await downloadToml("下载 TOML");
+  assert.ok(mounted.includes(folder));
+  assert.match(mounted, /\[mounts.results\][^[]*writable\s*=\s*true/);
   await exact("测试挂载").click();
   await exact("确认").click();
   await p.getByText(/已在 .*检查目录.*repo/).waitFor();
+  assert.match(await p.locator(".bs-notice").innerText(), /input/);
+  assert.match(await p.locator(".bs-notice").innerText(), /results/);
   await exact("保存配置").click();
   await p.getByText(/已保存，下次创建实例时生效/).waitFor();
   await exact("运行实例").click();
@@ -449,8 +488,30 @@ try {
   await button(/释放空闲实例（1）/).click();
   await exact("确认").click();
   await p.getByText(/已保存并释放 1 个空闲实例/).waitFor();
+  await exact("文件挂载").click();
+  const resultsRow = p.locator(".bs-volume").filter({ hasText: "/results" });
+  await resultsRow.getByText("移除挂载").click();
+  const revoke = resultsRow.getByText("撤销授权");
+  assert.ok(await revoke.isDisabled());
+  await exact("保存配置").click();
+  await p.getByText(/已保存，下次创建实例时生效/).waitFor();
+  await revoke.click();
+  await exact("确认").click();
+  await p.getByText(/已撤销授权/).waitFor();
+  await resultsRow.waitFor({ state: "hidden" });
+  assert.ok(existsSync(join(base, "state", "volumes", "results")));
+  console.log(
+    "folder selection, owner grants, named volume, read/write, unmount and revoke passed",
+  );
   await p.setViewportSize({ width: 390, height: 844 });
-  await button(/配置页面 · 运行实例/).click();
+  await exact("新建数据卷").click();
+  await p.getByLabel("数据卷名称").fill("reports");
+  await shot("volume-mobile");
+  assert.ok(
+    await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+  );
+  await exact("取消").click();
+  await button(/配置页面 · 文件挂载/).click();
   await exact("宿主管理").click();
   await exact("主机与执行策略").waitFor();
   // Wait for DSH's responsive sidebar and ensure it no longer covers the page.
@@ -482,4 +543,5 @@ try {
   }
   server.close();
   rmSync(base, { recursive: true, force: true });
+  rmSync(folder, { recursive: true, force: true });
 }

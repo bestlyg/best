@@ -212,6 +212,7 @@ test("host enforces revisions, protected inputs, inheritance, probe and immutabl
   assert.match((await save('[env]\nTOKEN="test"')).error, /环境变量/);
   await assert.rejects(async () => ctx.bestSandbox.control("{}"), /所有者/);
   await assert.rejects(rpc({ op: "load" }, "guest"), /所有者/);
+  await assert.rejects(rpc({ op: "grant", id: "data" }, "guest"), /所有者/);
   await assert.rejects(async () => ctx.fs.resolve("a"), /上下文/);
   assert.match(
     (await rpc({ op: "check", text: base.text })).value.notice,

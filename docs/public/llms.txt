@@ -212,6 +212,7 @@ try {
 - [TypeScript API](https://bestlyg.github.io/best-sandbox/api/typescript)
 - [沙盒配置器](https://bestlyg.github.io/best-sandbox/configurator) 在浏览器本地编辑和导出 sandbox.toml。目录授权、驱动和实际隔离能力需在宿主核实。
 - [DSH 会话与执行环境](https://bestlyg.github.io/best-sandbox/agents/dsh-native) Web 组合包支持 DSH 0.3.0-alpha.1、0.3.0-rc.1、0.3.0-rc.2、0.3.0-rc.3、0.3.0-rc.4。Node ^24.22.3 || >=26.13.1。仓库根目录运行 pnpm run pack:dsh 和 pnpm run install:dsh，使用 dsh --profile best-sandbox 启动。原生 bundle 使用 mode=native，通过 ExecHost 路由 DSH 已有工具。plugin_manager 只能在 DSH 本机执行，保留审批。需要来宾 Node。工具不支持该环境时拒绝运行。实例正常释放后可从私有检查点恢复。宿主预设、后台任务、终端与 Cube 清理由接入方管理。
+- [DSH 文件挂载](https://bestlyg.github.io/best-sandbox/agents/dsh#dsh-volumes) 在沙盒配置中添加宿主文件夹或新建持久数据卷，确认授权后加入草稿并保存。授权仅由所有者管理，导入 TOML 不授予权限。新实例默认只读挂载，从工作区用 ../卷名 访问。写外部卷需卷授权、配置允许写入、DSH 完全权限和宿主策略同时允许。移除和撤销均保留数据。原生模式未指定 base 和 requirements 时默认允许所有者管理，可用 allowVolumeManagement 关闭。
 - [交互进程](https://bestlyg.github.io/best-sandbox/concepts/process) Python 用 await session.start_process(["cat"])，TypeScript 用 session.startProcess(["cat"])。同时处理二进制输入输出，关闭输入后等到进程退出再使用同步工作区。脚本和进程共用执行队列及限制。
 - VFS.stat 查询元数据，Python read_range 和 TypeScript readRange 读取字节。find 返回可见候选，卷用 search_candidates / searchCandidates 提供目录相对路径。调用方必须复核模式和内容。
 - [DSH 侧栏与原生工具](https://bestlyg.github.io/best-sandbox/agents/dsh#panel) 源码包 @best-sandbox/dsh 提供 Host 和 ./client。手动接入时可替换 shell 和 fs 提供方，保留原生工具与审批。只有 owner 能管理设置。工作区默认私有，保存只影响新建实例。通过 [运行实例](https://bestlyg.github.io/best-sandbox/agents/dsh#monitor) 查看生效配置和资源统计。实例 CPU 与 RSS 由宿主 usage 回调提供，区别于宿主进程自身占用。

@@ -363,3 +363,40 @@ button.bs-workspace-trigger {
     max-width: 145px;
   }
 }
+.bs-native .bs-folder-path {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.bs-native .bs-folder-path label {
+  flex: 1 1 190px;
+  min-width: 0;
+}
+.bs-native .bs-folder-path button {
+  min-height: 32px;
+}
+.bs-native .bs-volume-head .bs-actions {
+  margin-top: 0;
+}
+.bs-native .bs-new-volume > p {
+  margin: 4px 0 12px;
+}
+
+.bs-native .bs-volume-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.bs-native .bs-volume .bs-checks {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--bs-secondary);
+}
+.bs-native .bs-volume .bs-choice {
+  flex-direction: row;
+  align-items: center;
+}

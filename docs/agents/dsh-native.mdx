@@ -64,12 +64,12 @@ dsh plugin --profile web add @best-sandbox/dsh@0.8.0
     base: /etc/my-app/sandbox-grants.toml
 ```
 
-`base` 指向预先创建的[授权文件](./dsh#控制文件和资源权限)。不需要外部目录和远程环境时可省略。重启目标 Web 后，在新会话的「默认沙盒」菜单选「DSH 本机」，阅读提示并确认。这个操作会让后续工具使用 DSH 的本机目录和原生审批。只给可信的个人 profile 开启这项权限。
+`base` 指向预先创建的[授权文件](./dsh#控制文件和资源权限)。个人环境可以省略该字段，直接在[文件挂载](./dsh#dsh-volumes)中授权本机目录和持久卷。重启目标 Web 后，在新会话的「默认沙盒」菜单选「DSH 本机」，阅读提示并确认。这个操作会让后续工具使用 DSH 的本机目录和原生审批。只给可信的个人 profile 开启这项权限。
 
 | 需要做什么 | 选择和检查 |
 |---|---|
 | 管理 DSH 插件、使用原项目和本机开发工具 | 选「DSH 本机」。`plugin_manager` 仍由 DSH 控制，必须已安装并满足它自己的授权要求。沙盒中安装同名 CLI 不会改变插件管理工具的执行位置 |
-| 让 Agent 在隔离环境中查看仓库 | 选沙盒，在「沙盒配置 → 文件挂载」加入已授权的目录。打开工作区检查实际挂载。会话私有文件不会自动复制到本机项目 |
+| 让 Agent 在隔离环境中查看仓库 | 选沙盒，在「沙盒配置 → 文件挂载」添加文件夹或加入已授权的目录。打开工作区检查实际挂载。会话私有文件不会自动复制到本机项目 |
 | 在容器里跑测试 | 先由管理员批准包含相应依赖的镜像。在「宿主管理」检测工具，再测试挂载。`node:24-bookworm` 这个标签本身不能保证已有 pnpm、uv 和项目依赖。超时写在 `[limits]` 下，不能写进 `[backend.docker]` |
 
 切回沙盒时重新选择默认环境或已批准的预设。有实例时先在工作区保存并释放，执行中或共用实例的会话不能切换。选择仅对当前会话生效，销毁后不保留，子会话不自动获得本机权限。切换在下一步执行前由 DSH 应用。已有 Worktree 绑定可能导致 DSH 拒绝切换。
@@ -110,6 +110,7 @@ await ctx.plugin(BestSandbox, {
   ownerKey: "team-user-42",
   base: "/etc/my-app/grants.toml",
   requirements: "/etc/my-app/requirements.toml",
+  allowVolumeManagement: false,
   maxInstances: 8,
   idleSeconds: 300,
   presets: {
@@ -121,6 +122,7 @@ await ctx.plugin(BestSandbox, {
 
 - `directory` 保存配置和检查点。使用私有目录，禁止将它挂回沙盒。多用户部署应按可信身份隔离管理器和目录。`ownerKey` 是宿主提供的目录分区键，不能代替身份验证。
 - `base` 固定连接参数和目录授权。示例的开发容器需要在该文件的 `[backend.docker]` 中批准相同镜像名。`requirements` 约束所有环境。预设仍会经过授权检查。详见[配置边界](./dsh#控制文件和资源权限)。
+- `allowVolumeManagement` 控制所有者能否在[文件挂载](./dsh#dsh-volumes)中授权文件夹和持久数据卷。原生模式未指定 `base` 和 `requirements` 时默认开启，其他情况默认关闭。已有管理员清单仍由宿主维护。
 - `presets` 的值是完整 TOML。未提供时只展示默认环境。会话第一次打开工作区或执行后锁定选择，先保存并释放才能更换。可通过 `node`、`ripgrep` 指定受信任的来宾可执行文件，macOS 自定义路径需另在授权文件中允许。
 - `maxInstances` 默认 16，统计当前管理器内已打开和正在打开的会话。资源满时优先释放最久未用的空闲会话，忙碌时拒绝新增。`idleSeconds` 默认 300。SDK 自身的生命周期和云端配额仍生效。相同有效配置与凭据的并发会话共享后端对象，各自持有独立文件视图。适配器禁用 E2B 和 Cube 跨会话的空闲 VM 复用。
 

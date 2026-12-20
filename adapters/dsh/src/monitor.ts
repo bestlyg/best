@@ -103,6 +103,7 @@ export function volumeInfo(
   box: Sandbox,
   raw: Config,
   mounts: VolumeMounts = {},
+  persistent = new Set<string>(),
 ) {
   const permissions = session.scope.permissions;
   return session.inspect().mounts.map((path) => {
@@ -140,7 +141,9 @@ export function volumeInfo(
         path === "/workspace"
           ? "Memory"
           : spec
-            ? "Directory"
+            ? persistent.has(path)
+              ? "持久数据卷"
+              : "Directory"
             : source?.constructor.name.replace(/Volume$/, "") || "Volume",
     };
   });

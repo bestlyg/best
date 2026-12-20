@@ -1,3 +1,4 @@
+import { VolumeGrants } from "./volume-grants.js";
 import { Journal } from "./workspace.js";
 import { CubeAdmin } from "./cube.js";
 import { resolveRgPath } from "@deepseek-ai/dsh-util-ripgrep";
@@ -62,8 +63,10 @@ export type HostOptions = {
   /** Separate private state for each trusted owner. */
   ownerKey?: string;
 
-  /** Private deployment TOML. Its connection parameters and directory grants cannot be expanded by the UI. */
+  /** Private deployment TOML. UI grants cannot override fixed directories or connection parameters. */
   base?: string;
+  /** Allow owner-managed directories alongside fixed grants. Default on for unmanaged native profiles only. */
+  allowVolumeManagement?: boolean;
   requirements?: string;
   mounts?: (target: Target) => VolumeMounts;
   /** Read a cached provider sample without polling a remote host on every UI refresh. */
@@ -138,6 +141,7 @@ export class SandboxHost {
   private closed = false;
   private meter = new HostMeter();
   private directory: string;
+  private volumes?: VolumeGrants;
   constructor(
     private opts: HostOptions = {},
     private readonly hasJob: (id: string) => boolean = () => false,
@@ -160,8 +164,21 @@ export class SandboxHost {
         values.some((v) => typeof v !== "string" || !v.trim())
       )
         throw Error("模板名单无效");
+    const stateRoot = this.directory;
     if (opts.ownerKey)
       this.directory = join(this.directory, hash(opts.ownerKey));
+    if (
+      opts.allowVolumeManagement === true ||
+      (opts.allowVolumeManagement === undefined &&
+        opts.mode === "native" &&
+        !opts.base &&
+        !opts.requirements)
+    )
+      this.volumes = new VolumeGrants(
+        this.directory,
+        stateRoot,
+        [opts.base, opts.requirements].filter((s): s is string => !!s),
+      );
     for (const n of [opts.maxInstances ?? 16, opts.idleSeconds ?? 300])
       if (!Number.isSafeInteger(n) || n < 1) throw Error("实例限制无效");
     this.timer = setInterval(
@@ -425,11 +442,26 @@ export class SandboxHost {
           throw Error("连接参数需要宿主预先批准 · " + k + "." + field);
       }
     }
+    const owner = raw.mounts && (await this.volumes?.read());
+    const persistent = new Set<string>();
     for (const [k, spec] of Object.entries(raw.mounts ?? {}) as [
       string,
       Config,
     ][]) {
-      const grant = base.mounts?.[k];
+      if (k === "dsh-runtime") throw Error("内部挂载名称不能使用");
+      if (
+        spec.mode === "bind" &&
+        !["linux", "docker"].includes(kind === "local" ? local : kind)
+      )
+        throw Error("目录直挂仅支持本机 Linux 和 Docker");
+      const grant = Object.hasOwn(base.mounts ?? {}, k)
+        ? base.mounts[k]
+        : undefined;
+      if (!grant && owner && this.volumes) {
+        if ((await this.volumes.authorize(k, spec, owner.records)) === "volume")
+          persistent.add("/" + k);
+        continue;
+      }
       if (
         !grant ||
         grant.type !== "directory" ||
@@ -464,6 +496,7 @@ export class SandboxHost {
     const digest = credential ? hash(await readFile(credential, "utf8")) : "";
     return {
       config,
+      persistent,
       raw,
       key,
       limits,
@@ -521,7 +554,7 @@ export class SandboxHost {
     return w;
   }
   private async open(target: Target, policy: SandboxExecutionPolicy) {
-    const { config, raw, key, limits, poolKey, endpoint } =
+    const { config, raw, key, limits, poolKey, endpoint, persistent } =
       await this.configuration((await this.effective(target.session)).text);
     const stats: Instance = {
       id: randomUUID(),
@@ -670,7 +703,7 @@ export class SandboxHost {
       this.pool.observe(session.sandboxId, plugin);
       watch(session.instanceId);
       stats.mounts = session.inspect().mounts;
-      stats.volumes = volumeInfo(session, box, raw, mounts);
+      stats.volumes = volumeInfo(session, box, raw, mounts, persistent);
       stats.backend = box.backend.name;
       this.forks.delete(target.session);
       return {
@@ -777,7 +810,29 @@ export class SandboxHost {
     let effectiveText: string | undefined;
     let templates: Snapshot["templates"],
       reconciliation: Snapshot["reconciliation"];
-    if (op === "release-idle") {
+    if (op === "grant" || op === "revoke") {
+      const volumes = this.volumes;
+      if (!volumes) throw Error("宿主仅允许管理员预先授权的目录");
+      // Serialize with creation so an instance cannot slip between the
+      // in-use check and removal of its grant.
+      const change = this.reservations.then(async () => {
+        if (op === "revoke") {
+          for (const pending of this.active.values()) {
+            const world = await pending.catch(() => undefined);
+            if (world?.stats.mounts.includes("/" + req.id))
+              throw Error("请先在运行实例中释放使用该卷的会话");
+          }
+        }
+        const base = this.opts.base
+          ? checked(await readFile(this.opts.base, "utf8"))
+          : {};
+        await volumes.change(req, base);
+      });
+      this.reservations = change.catch(() => {});
+      await change;
+      notice =
+        op === "grant" ? "已授权 · /" + req.id : "已撤销授权，保留原目录和数据";
+    } else if (op === "release-idle") {
       const ids: unknown = JSON.parse(req.text ?? "[]");
       if (
         !Array.isArray(ids) ||
@@ -991,14 +1046,17 @@ export class SandboxHost {
               .map(([k, v]) => k + " = " + v)
               .join("，"),
         );
-      if (mounts)
-        restrictions.push(
-          "可选目录 · " +
-            Object.keys(mounts)
-              .map((n) => "/" + n)
-              .join("、"),
-        );
     }
+    if (this.volumes) {
+      const { grants, revision } = await this.volumes.read();
+      const fixed = new Set(management.mounts.map((g) => g.name));
+      management.mounts.push(...grants.filter((g) => !fixed.has(g.name)));
+      management.volumeRevision = revision;
+    }
+    if (management.mounts.length)
+      restrictions.push(
+        "可选数据卷 · " + management.mounts.map((g) => "/" + g.name).join("、"),
+      );
     if (this.opts.requirements) {
       const { filesystem } = decode(
         await readFile(this.opts.requirements, "utf8"),

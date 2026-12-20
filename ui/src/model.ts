@@ -17,6 +17,25 @@ export const initial: Config = {
 export const backendFields = (kind: string): Config =>
   (kind === "winfsp" ? nativeFields : fields.backend.properties[kind])
     ?.properties ?? {};
+const mountNames = fields.mounts.propertyNames;
+const volumeName = new RegExp(mountNames.pattern);
+export function volumeNameIssue(name: string) {
+  if (
+    mountNames.not.enum.includes(name) ||
+    ["dsh-runtime", "constructor", "prototype"].includes(name)
+  )
+    return "此名称由系统保留，请更换卷名。";
+  if (name.length > 64 || !volumeName.test(name))
+    return "以小写字母开头，可用小写字母、数字、连字符和下划线，最多 64 位。";
+}
+export type MountGrant = {
+  name: string;
+  path: string;
+  writable: boolean;
+  bind: boolean;
+  /** Absent for a fixed deployment grant. */
+  source?: "folder" | "volume";
+};
 export type MountInfo = {
   path: string;
   type: string;
@@ -74,7 +93,9 @@ export type Snapshot = {
     platform: string;
     backends: string[];
     presets: string[];
-    mounts: { name: string; path: string; writable: boolean; bind: boolean }[];
+    mounts: MountGrant[];
+    /** Separate from the scope revision. Only the owner can change grants. */
+    volumeRevision?: string;
     cube: boolean;
   };
   templates?: { items: { id: string; names: string[] }[]; more: boolean };
@@ -83,6 +104,8 @@ export type Snapshot = {
 export type Request = {
   op:
     | "load"
+    | "grant"
+    | "revoke"
     | "save"
     | "check"
     | "probe"

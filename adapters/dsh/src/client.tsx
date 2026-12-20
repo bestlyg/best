@@ -7,6 +7,16 @@ import { SessionPanel } from "./panel.js";
 import { remote } from "./wire.js";
 export const inject = ["slots", "remote"];
 const panel = "best-sandbox";
+type Picker = NonNullable<
+  React.ComponentProps<typeof SandboxConfigurator>["directoryPicker"]
+>;
+type PageProps = {
+  renderFactorySlot?: (
+    name: "directory.browser",
+    props: Parameters<Picker>[0],
+    options: { fallback: React.ReactNode },
+  ) => React.ReactNode;
+};
 type Client = {
   inject(names: string[], fn: (scope: Client) => void): unknown;
   remote: {
@@ -23,7 +33,9 @@ type Client = {
     inject(slot: string, register: () => unknown): unknown;
     register(
       options: object,
-      component: (props: { sessionId?: string }) => React.ReactElement | null,
+      component: (
+        props: PageProps & { sessionId?: string },
+      ) => React.ReactElement | null,
     ): unknown;
   };
 };
@@ -67,7 +79,7 @@ export async function apply(context: Context) {
           ),
         );
       }
-      function Page() {
+      function Page({ renderFactorySlot }: PageProps = {}) {
         return (
           <div
             style={{
@@ -78,7 +90,21 @@ export async function apply(context: Context) {
             }}
           >
             <style>{styles}</style>
-            <SandboxConfigurator host={host} controls={controls} />
+            <SandboxConfigurator
+              host={host}
+              controls={controls}
+              directoryPicker={
+                renderFactorySlot &&
+                ((props) =>
+                  renderFactorySlot("directory.browser", props, {
+                    fallback: (
+                      <small>
+                        当前宿主没有目录选择器，请手动填写绝对路径。
+                      </small>
+                    ),
+                  }))
+              }
+            />
           </div>
         );
       }
