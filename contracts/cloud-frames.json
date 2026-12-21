@@ -1,0 +1,13 @@
+[
+  ["{\"result\":{\"exitCode\":0}}\n{\"result\":{\"exitCode\":1}}\n"],
+  [
+    "{\"result\":{\"exitCode\":0}}\n",
+    "{\"op\":\"command\",\"name\":\"late\",\"args\":[]}\n"
+  ],
+  ["{\"result\":{\"exitCode\":0}}\n", "partial"],
+  ["{\"result\":{\"exitCode\":0},\"op\":\"command\"}\n"],
+  ["{\"result\":null}\n"],
+  ["[]\n"],
+  ["not-json\n"],
+  ["{\"result\":", "{\"exitCode\":0}}"]
+]

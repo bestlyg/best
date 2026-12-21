@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:CubeSandboxBackend -->
 
-类 · `import { CubeSandboxBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/cloud.mts#L431)
+类 · `import { CubeSandboxBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/cloud.mts#L458)
 
 **方法索引**　[`constructor`](#cubesandboxbackend-constructor) · [`openExisting`](#cubesandboxbackend-openexisting) · [`open`](#cubesandboxbackend-open) · [`close`](#cubesandboxbackend-close)
 

@@ -290,20 +290,38 @@ class E2BSandboxBackend(SandboxBackend):
                     return {}
                 raise RuntimeError("Instance retired")
             result = None
-            buffer = ""
+            buffer = bytearray()
 
             async def receive(chunk):
-                nonlocal buffer, result
-                buffer += chunk
-                if len(buffer) > 64 * 1024 * 1024:
-                    raise ValueError("Response exceeds limit")
-                while "\n" in buffer:
-                    line, buffer = buffer.split("\n", 1)
-                    frame = json.loads(line)
+                nonlocal result
+                start = 0
+                while start < len(chunk):
+                    if result is not None:
+                        raise RuntimeError("Unexpected data after cloud result")
+                    end = chunk.find("\n", start)
+                    part = chunk[start:] if end < 0 else chunk[start:end]
+                    data = part.encode("utf-8")
+                    if len(buffer) + len(data) > 64 * 1024 * 1024:
+                        raise ValueError("Response exceeds limit")
+                    buffer.extend(data)
+                    if end < 0:
+                        return
+                    try:
+                        frame = json.loads(buffer)
+                    except ValueError:
+                        raise RuntimeError("Invalid cloud frame") from None
+                    buffer.clear()
+                    start = end + 1
+                    if not isinstance(frame, dict) or not frame:
+                        raise RuntimeError("Invalid cloud frame")
                     if "result" in frame:
+                        if len(frame) != 1 or not isinstance(frame["result"], dict):
+                            raise RuntimeError("Invalid cloud result")
                         result = frame["result"]
-                    else:
+                    elif isinstance(frame.get("op"), str):
                         await proc.send_stdin(await _reply(dispatch, frame))
+                    else:
+                        raise RuntimeError("Invalid cloud callback")
 
             proc = None
             try:

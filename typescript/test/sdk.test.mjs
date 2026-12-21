@@ -348,9 +348,8 @@ for (const cube of [true, false])
                     received.push(frame.env);
                   },
                   async wait() {
-                    await opts.onStdout(
-                      '{"result":{"exitCode":0,"stdout":"ok","stderr":""}}\n',
-                    );
+                    await opts.onStdout('{"result":{"exitCode":0,"stdout":"o');
+                    await opts.onStdout('k","stderr":""}}\n');
                   },
                   async kill() {},
                 };
@@ -488,4 +487,53 @@ test("concurrent pool release keeps one idle VM and deletes the other", async ()
   }
   assert.deepEqual(killed.sort(), ["1", "2"]);
   assert.throws(() => new b.E2BSandboxBackend({ ...opts, idleSeconds: 0.5 }));
+});
+
+test("malformed cloud streams retire the VM without dispatching after the final result", async (t) => {
+  const actions = [];
+  let chunks;
+  const backend = new b.CubeSandboxBackend({
+    template: "test",
+    apiKey: "fixture",
+    endpoint: "https://example.invalid",
+    sandboxUrl: "https://guest.invalid",
+    idleSeconds: 30,
+    provider: async () => ({
+      sandboxId: "test-only",
+      async setTimeout() {},
+      async kill() {
+        actions.push("retired");
+      },
+      commands: {
+        async run(program, opts) {
+          if (program.includes("best-sandbox-prepare probe ")) {
+            await opts.onStdout("cached");
+            return { async wait() {} };
+          }
+          return {
+            async sendStdin() {
+              actions.push("send");
+            },
+            async wait() {
+              for (const chunk of chunks) await opts.onStdout(chunk);
+            },
+            async kill() {
+              return true;
+            },
+          };
+        },
+      },
+    }),
+  });
+  const box = b.Sandbox.create({ backend });
+  t.after(() => box.close());
+  for (chunks of JSON.parse(
+    await readFile(join(fixtures, "cloud-frames.json"), "utf8"),
+  )) {
+    actions.length = 0;
+    const session = await box.spawn();
+    await assert.rejects(session.bash("true"), /cloud|runtime result/);
+    await session.close();
+    assert.deepEqual(actions, ["send", "retired"]);
+  }
 });

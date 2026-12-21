@@ -326,7 +326,8 @@ export class E2BSandboxBackend extends SandboxBackend {
           if (cfg.purgeCache) return { exitCode: 0, stdout: "", stderr: "" };
           throw Error("Instance retired");
         }
-        let buf = "",
+        const parts: string[] = [];
+        let size = 0,
           result: BackendReply | undefined;
         try {
           const budget =
@@ -341,14 +342,40 @@ export class E2BSandboxBackend extends SandboxBackend {
             retainOutput: false,
             timeoutMs: budget * 1000,
             onStdout: async (chunk: string) => {
-              buf += chunk;
-              if (buf.length > 67108864) throw Error("Response exceeds limit");
-              while (buf.includes("\n")) {
-                const i = buf.indexOf("\n"),
-                  frame = JSON.parse(buf.slice(0, i));
-                buf = buf.slice(i + 1);
-                if (frame.result) result = frame.result;
-                else await command.sendStdin(await reply(dispatch, frame));
+              let start = 0;
+              while (start < chunk.length) {
+                if (result !== undefined)
+                  throw Error("Unexpected data after cloud result");
+                const end = chunk.indexOf("\n", start);
+                const part = chunk.slice(start, end < 0 ? undefined : end);
+                size += Buffer.byteLength(part);
+                if (size > 64 * 1024 * 1024)
+                  throw Error("Response exceeds limit");
+                parts.push(part);
+                if (end < 0) return;
+                let frame;
+                try {
+                  frame = JSON.parse(parts.join(""));
+                } catch {
+                  throw Error("Invalid cloud frame");
+                }
+                parts.length = 0;
+                size = 0;
+                start = end + 1;
+                if (!frame || typeof frame !== "object" || Array.isArray(frame))
+                  throw Error("Invalid cloud frame");
+                if (Object.hasOwn(frame, "result")) {
+                  if (
+                    Object.keys(frame).length !== 1 ||
+                    !frame.result ||
+                    typeof frame.result !== "object" ||
+                    Array.isArray(frame.result)
+                  )
+                    throw Error("Invalid cloud result");
+                  result = frame.result;
+                } else if (typeof frame.op === "string") {
+                  await command.sendStdin(await reply(dispatch, frame));
+                } else throw Error("Invalid cloud callback");
               }
             },
           });

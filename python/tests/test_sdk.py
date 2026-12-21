@@ -284,7 +284,8 @@ async def test_cloud_protocol(cube):
             received.append(frame["env"])
 
         async def wait(self):
-            await self.receive('{"result":{"exitCode":0,"stdout":"remote"}}\n')
+            await self.receive('{"result":{"exitCode":0,"stdout":"rem')
+            await self.receive('ote"}}\n')
 
     async def provider(**opts):
         history.append("allocate")
@@ -449,3 +450,56 @@ async def test_worker_error_collects_split_diagnostics():
     with pytest.raises(RuntimeError, match="Error: worker unavailable") as exc:
         await execute_process([sys.executable, "-c", script], {}, None)
     assert len(str(exc.value)) <= len("Runtime failed: ") + 300
+
+
+async def test_invalid_cloud_streams_are_retired_before_reuse():
+    from unittest.mock import AsyncMock
+
+    actions = []
+
+    class VM:
+        sandbox_id = "test-only"
+
+        async def set_timeout(self, seconds):
+            pass
+
+        async def kill(self):
+            actions.append("retired")
+
+        async def run(self, source, **kw):
+            proc = AsyncMock()
+            if "best-sandbox-prepare probe " in source:
+                await kw["on_stdout"]("cached")
+            else:
+
+                async def wait():
+                    for chunk in chunks:
+                        await kw["on_stdout"](chunk)
+
+                proc.wait = wait
+                proc.send_stdin.side_effect = lambda _: actions.append("send")
+            return proc
+
+    async def provider(**opts):
+        vm = VM()
+        vm.commands = vm
+        return vm
+
+    backend = b.CubeSandboxBackend(
+        template="test",
+        api_key="fixture",
+        endpoint="https://example.invalid",
+        sandbox_url="https://guest.invalid",
+        provider=provider,
+        idle_seconds=30,
+    )
+    box = b.Sandbox.create(backend=backend)
+    try:
+        for chunks in json.loads((HERE / "cloud-frames.json").read_text()):
+            actions.clear()
+            async with box.spawn() as session:
+                with pytest.raises(RuntimeError, match="cloud|runtime result"):
+                    await session.bash("true")
+            assert actions == ["send", "retired"]
+    finally:
+        await box.close()
