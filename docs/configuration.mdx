@@ -91,7 +91,7 @@ SDK 将工作区固定在 `/workspace`，执行模块负责创建和清理临时
 
 ## 脚本运行时
 
-0.9.0 支持在基础文件开头的顶层指定 `runtimes`。它决定可用的脚本入口，不会修改 Agent 工具列表。Python 端默认为 `["bash", "python"]`，Node 端默认为 `["bash", "ts"]`。显式配置会替换默认列表。只执行 [TypeScript](./concepts/execution#typescript) 时使用 `runtimes = ["ts"]`，只执行 [JavaScript](./concepts/execution#javascript) 时使用 `runtimes = ["js"]`。列表不能为空，重复或未知名称会报错。
+0.9.1 支持在基础文件开头的顶层指定 `runtimes`。它决定可用的脚本入口，不会修改 Agent 工具列表。Python 端默认为 `["bash", "python"]`，Node 端默认为 `["bash", "ts"]`。显式配置会替换默认列表。只执行 [TypeScript](./concepts/execution#typescript) 时使用 `runtimes = ["ts"]`，只执行 [JavaScript](./concepts/execution#javascript) 时使用 `runtimes = ["js"]`。列表不能为空，重复或未知名称会报错。
 
 ```toml
 runtimes = ["bash", "python", "js"]

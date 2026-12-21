@@ -2,7 +2,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 # 构建与发布
 
-当前源码版本为 `0.9.0`。
+当前源码版本为 `0.9.1`。
 
 ## 为远程执行准备模块 {#guest-binaries}
 
@@ -70,11 +70,11 @@ Rspress 站点基路径为 `/best-sandbox/`。静态产物位于 `dist/site`。�
 
 ## 离线文档和 Playground
 
-`pnpm run docs:build` 同时生成静态站点和 `dist/best-sandbox-docs-0.9.0.zip`。构建环境需要 Node.js、Python 3.11 以上。也可以从[Playground](./playground) 下载 `best-sandbox-docs.zip`。只运行自己构建或信任来源的文件。
+`pnpm run docs:build` 同时生成静态站点和 `dist/best-sandbox-docs-0.9.1.zip`。构建环境需要 Node.js、Python 3.11 以上。也可以从[Playground](./playground) 下载 `best-sandbox-docs.zip`。只运行自己构建或信任来源的文件。
 
 ```sh
 # 只需 Python 3.11 以上标准库，无需解压或安装项目依赖
-python3 dist/best-sandbox-docs-0.9.0.zip
+python3 dist/best-sandbox-docs-0.9.1.zip
 # 从网页下载后，在下载目录运行
 python3 best-sandbox-docs.zip
 ```
@@ -89,9 +89,9 @@ python3 best-sandbox-docs.zip
 
 ```sh
 uv init --bare --python 3.12
-uv add /path/to/dist/best_sandbox-0.9.0-py3-none-any.whl 'pydantic>=2.11,<3'
+uv add /path/to/dist/best_sandbox-0.9.1-py3-none-any.whl 'pydantic>=2.11,<3'
 pnpm init --bare
-pnpm add /path/to/dist/best-sandbox-0.9.0.tgz zod@^4
+pnpm add /path/to/dist/best-sandbox-0.9.1.tgz zod@^4
 ```
 
 框架依赖由应用直接安装。参见[框架接入](./harness)。运行云端探针还需安装 `e2b@2.67.1`。独立项目可先运行 [快速示例](./guide#生成一份报告)，再接入实际服务。
@@ -122,9 +122,9 @@ pnpm add /path/to/dist/best-sandbox-0.9.0.tgz zod@^4
 ### 发布一个版本
 
 1. 将 `python/pyproject.toml`、`typescript/package.json`、`ui/package.json` 和 `adapters/dsh/package.json` 的版本统一为未使用的 `X.Y.Z`。同步锁文件和文档，运行 `pnpm run deps:check`，提交到 `main` 并确认 SDK 测试通过。
-2. 先用下方的手动入口试跑。确认构建通过后，在 GitHub 选择 **Draft a new release**，从已验证的提交创建对应标签。例如四处版本均为 `0.9.0` 时使用 `v0.9.0`。确认未勾选 **Pre-release**，点击 **Publish release**。
+2. 先用下方的手动入口试跑。确认构建通过后，在 GitHub 选择 **Draft a new release**，从已验证的提交创建对应标签。例如四处版本均为 `0.9.1` 时使用 `v0.9.1`。确认未勾选 **Pre-release**，点击 **Publish release**。
 3. 检查两个工作流的上传结果。标签必须与四个包的版本完全匹配，且发布提交必须在 `main` 的历史中。任一版本不符都会在上传前失败。
-4. PyPI 通过 `uv publish` 上传通用 wheel 和 sdist。npm 通过 `pnpm publish` 依次上传 SDK 和配置 UI，查询确认两个精确版本可用后再上传 DSH 插件。两个注册表独立执行，成功的上传不会因另一个失败而回滚。发布后在仓库外重新安装并验证。
+4. PyPI 通过 `uv publish` 上传通用 wheel 和 sdist。npm 通过 `pnpm publish` 依次上传 SDK 和配置 UI，查询确认两个精确版本可用后再上传 DSH 插件。[npm 发布扫描](https://github.blog/changelog/2026-07-28-npm-publish-time-malware-scanning-and-dual-use-metadata/)可能让新版本延后几分钟才可查询。两个依赖共用 20 分钟的等待时间，每 20 秒重查一次，不重复上传。若超时，确认 SDK 和 UI 均已上架后只补发 `dsh`。两个注册表独立执行，成功的上传不会因另一个失败而回滚。发布后在仓库外重新安装并验证。
 
 ### 手动试跑与补发 {#手动发布}
 
