@@ -1,3 +1,4 @@
+import { activeLimits, sessionManager } from "./sandbox-manager.js";
 import { openGuest, type Guest } from "./guest-channel.js";
 import { Connections } from "./connections.js";
 import { VolumeGrants } from "./volume-grants.js";
@@ -44,6 +45,11 @@ import {
 const hash = (input: string) =>
   createHash("sha256").update(input).digest("hex");
 type Target = { session: string; workspace: string };
+type HostSession = {
+  workspace: string;
+  policy: SandboxExecutionPolicy;
+  adjustment?: { parent: string; limits: Record<string, number> };
+};
 export type HostOptions = {
   directory?: string;
   mode?: "provider" | "native";
@@ -65,6 +71,8 @@ export type HostOptions = {
   ptc?: boolean;
   /** Permit the owner to explicitly select DSH's original host in a private native session. */
   allowLocalHost?: boolean;
+  /** Disable the session-scoped sandbox_manager tool when set to false. */
+  allowAgentManagement?: boolean;
   /** Separate private state for each trusted owner. */
   ownerKey?: string;
 
@@ -96,6 +104,7 @@ export type World = {
   busy: number;
   stop?: () => Promise<void>;
   guest?: Guest;
+  refreshLimits?: boolean;
   terminal?: boolean;
   failed?: boolean;
 };
@@ -133,7 +142,7 @@ export class SandboxHost {
   private draining = new Map<string, Promise<void>>();
   private reservations = Promise.resolve();
   private timer?: NodeJS.Timeout;
-  private policies = new Map<string, SandboxExecutionPolicy>();
+  private sessions = new Map<string, HostSession>();
   private retired = new Set<string>();
   private aliases = new Map<string, string>();
   private forks = new Map<string, { source: string; version?: string }>();
@@ -142,7 +151,6 @@ export class SandboxHost {
   private turns = new Set<string>();
   private selections = new Map<string, string>();
   private active = new Map<string, Promise<World>>();
-  private scopes = new Map<string, string>();
   private ephemeral = new Map<string, string>();
   private context = new AsyncLocalStorage<{ policy: SandboxExecutionPolicy }>();
   private changes = Promise.resolve();
@@ -156,6 +164,11 @@ export class SandboxHost {
     private readonly hasJob: (id: string) => boolean = () => false,
   ) {
     this.directory = opts.directory ?? join(homedir(), ".best-sandbox", "dsh");
+    if (
+      opts.allowAgentManagement !== undefined &&
+      typeof opts.allowAgentManagement !== "boolean"
+    )
+      throw Error("allowAgentManagement 必须是布尔值");
     if (
       opts.mode !== undefined &&
       opts.mode !== "provider" &&
@@ -224,14 +237,12 @@ export class SandboxHost {
     if (parent && parent !== p.sessionId) {
       const source =
         this.aliases.get("session:" + parent) ?? "session:" + parent;
-      if (
-        this.scopes.get(source) &&
-        this.scopes.get(source) !== child.workspace
-      )
+      const parentSession = this.sessions.get(source);
+      if (parentSession && parentSession.workspace !== child.workspace)
         throw Error("不能跨工作区继承");
       share = share || this.opts.forkPolicy === "share";
       if (share && !this.localSessions.has(source)) {
-        const original = this.policies.get(source);
+        const original = parentSession?.policy;
         if (!original || original.mode !== p.mode)
           throw Error("父会话不存在或权限不同");
         this.aliases.set(child.session, source);
@@ -273,7 +284,7 @@ export class SandboxHost {
     return {
       local: this.local(id),
       localAllowed: this.localAllowed(),
-      registered: this.policies.has(scope),
+      registered: this.sessions.has(scope),
       locked:
         this.active.has(scope) ||
         this.draining.has(scope) ||
@@ -289,6 +300,7 @@ export class SandboxHost {
       throw Error("请先结束当前任务并释放实例。共享会话不能切换主机");
     if (local && !state.localAllowed) throw Error("宿主未允许本机执行");
     const key = "session:" + id;
+    delete this.sessions.get(key)?.adjustment;
     if (local) this.localSessions.add(key);
     else this.localSessions.delete(key);
   }
@@ -304,14 +316,16 @@ export class SandboxHost {
   }
   select(id: string, name: string) {
     const key = "session:" + id;
-    if (!this.policies.has(key)) throw Error("会话尚未注册");
+    if (!this.sessions.has(key)) throw Error("会话尚未注册");
     if (this.routeInfo(id).locked || this.local(id))
       throw Error("当前环境已锁定");
+    if (name && !Object.hasOwn(this.opts.presets ?? {}, name))
+      throw Error("未知环境");
+    delete this.sessions.get(key)?.adjustment;
     if (!name) {
       if (this.selections.delete(key)) this.ephemeral.delete(key);
       return;
     }
-    if (!Object.hasOwn(this.opts.presets ?? {}, name)) throw Error("未知环境");
     this.ephemeral.set(key, this.opts.presets![name]);
     this.selections.set(key, name);
   }
@@ -354,7 +368,7 @@ export class SandboxHost {
     return this.aliases.get("session:" + id) ?? "session:" + id;
   }
   async withSession<T>(id: string, fn: (w: World) => Promise<T>) {
-    const p = this.policies.get("session:" + id);
+    const p = this.sessions.get("session:" + id)?.policy;
     if (!p) throw Error("会话尚未注册");
     return this.run(p, async () => fn(await this.world()));
   }
@@ -376,10 +390,11 @@ export class SandboxHost {
       throw Error("缺少 DSH 会话或工作区");
     const workspace = "workspace:" + resolve(p.workspaceRoot);
     const session = "session:" + p.sessionId;
-    if (this.scopes.has(session) && this.scopes.get(session) !== workspace)
+    const registered = this.sessions.get(session);
+    if (registered && registered.workspace !== workspace)
       throw Error("工作区已切换，请重新打开会话");
-    this.scopes.set(session, workspace);
-    this.policies.set(session, p);
+    if (registered) registered.policy = p;
+    else this.sessions.set(session, { workspace, policy: p });
     return { session, workspace };
   }
   run<T>(policy: SandboxExecutionPolicy, next: () => Promise<T>) {
@@ -408,8 +423,10 @@ export class SandboxHost {
       if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
     }
   }
-  private async effective(scope: string) {
-    const chain = [...new Set([scope, this.scopes.get(scope), "global"])];
+  private async inherited(scope: string) {
+    const chain = [
+      ...new Set([scope, this.sessions.get(scope)?.workspace, "global"]),
+    ];
     for (const source of chain)
       if (source) {
         const text = await this.read(source);
@@ -419,6 +436,163 @@ export class SandboxHost {
     const text = serialize(initial);
     return { text, source: "global", revision: hash("default" + text) };
   }
+  private async effective(scope: string) {
+    const session = this.sessions.get(scope);
+    if (!session?.adjustment) return this.inherited(scope);
+    const { layer, overrides } = await this.agentLayer(scope, session);
+    if (!overrides) return layer;
+    const raw = decode(layer.text);
+    const text = serialize({
+      ...raw,
+      limits: { ...raw.limits, ...overrides },
+    });
+    return {
+      text,
+      source: scope,
+      revision: hash(layer.revision + "\0" + text),
+    };
+  }
+
+  private async agentLayer(scope: string, session: HostSession) {
+    const saved = session.adjustment;
+    const layer = await this.inherited(scope);
+    const admin = this.opts.base
+      ? (checked(await readFile(this.opts.base, "utf8")).limits ?? {})
+      : {};
+    if (session !== this.sessions.get(scope) || saved !== session.adjustment)
+      throw Error("沙盒配置已变化，请重新加载");
+    const parent = hash(layer.revision + "\0" + JSON.stringify(admin));
+    if (saved && saved.parent !== parent) delete session.adjustment;
+    return {
+      layer,
+      parent,
+      admin,
+      overrides: saved?.parent === parent ? saved.limits : undefined,
+    };
+  }
+  // Derive identity from DSH, never accept an agent-supplied target. Recheck
+  // both configuration and identity after approval, outside the approval wait.
+  private async agentState(id: string) {
+    const scope = "session:" + id;
+    const session = this.sessions.get(scope);
+    if (
+      this.closed ||
+      this.opts.allowAgentManagement === false ||
+      !session ||
+      this.local(id) ||
+      this.retired.has(scope)
+    )
+      throw Error("当前会话没有可管理的沙盒");
+    const { layer, admin, parent, overrides } = await this.agentLayer(
+      scope,
+      session,
+    );
+    const pending = this.active.get(scope);
+    const world = await pending;
+    if (this.root(id) !== scope || this.members(id).length !== 1)
+      throw Error("共享工作区不允许 Agent 调节参数");
+    if (
+      this.closed ||
+      session !== this.sessions.get(scope) ||
+      this.retired.has(scope) ||
+      this.local(id) ||
+      pending !== this.active.get(scope) ||
+      world?.terminal ||
+      world?.failed ||
+      this.draining.has(scope)
+    )
+      throw Error("沙盒当前不可调整");
+    const raw = decode(layer.text);
+    const manager = sessionManager(raw.limits ?? {}, admin, overrides ?? {});
+    const { policy } = session;
+    return {
+      session,
+      manager,
+      mode: policy.mode,
+      world,
+      parent,
+      revision: hash(
+        JSON.stringify([parent, overrides, policy.mode, policy.workspaceRoot]),
+      ),
+    };
+  }
+  async manage(
+    id: string,
+    request: unknown,
+    approve: (
+      diff: Record<string, number[]>,
+      mode: SandboxExecutionPolicy["mode"],
+    ) => Promise<void>,
+    signal: AbortSignal,
+  ) {
+    const state = () =>
+      this.agentState(id).catch(() => {
+        throw Error("仅可管理当前独立沙盒会话，请检查执行环境和宿主配置");
+      });
+    signal.throwIfAborted();
+    const before = await state();
+    const current = before.manager.handle({ action: "inspect" }).limits;
+    const result = before.manager.handle(request);
+    const { action, limits, defaults, changed } = result;
+    const active = before.world
+      ? activeLimits(before.world.session.scope.limits)
+      : undefined;
+    const different =
+      active && Object.keys(limits).some((k) => limits[k] !== active[k]);
+    const commit = changed && (action === "update" || action === "reset");
+    signal.throwIfAborted();
+    if (commit) {
+      const diff = Object.fromEntries(
+        Object.keys(limits)
+          .filter((k) => limits[k] !== current[k])
+          .map((k) => [k, [current[k], limits[k]]]),
+      );
+      await approve(diff, before.mode);
+      signal.throwIfAborted();
+      await this.change(async () => {
+        const next = await state();
+        signal.throwIfAborted();
+        if (
+          next.session !== before.session ||
+          next.revision !== before.revision ||
+          next.world !== before.world
+        )
+          throw Error("沙盒配置已变化，请重新 inspect");
+        const patch = Object.fromEntries(
+          Object.entries(limits).filter(([k, v]) => v !== defaults[k]),
+        );
+        if (Object.keys(patch).length)
+          next.session.adjustment = {
+            parent: next.parent,
+            limits: patch,
+          };
+        else delete next.session.adjustment;
+        if (next.world) next.world.refreshLimits = different;
+      });
+    }
+    const pending = before.world?.refreshLimits;
+    return {
+      ...result,
+      application:
+        action === "preview"
+          ? "preview"
+          : pending
+            ? "after_turn"
+            : before.world && !different
+              ? "current"
+              : "next_instance",
+      active_limits: active,
+      permission: before.mode,
+      backend: before.world?.stats.backend,
+      ...(pending
+        ? {
+            next_step:
+              "Finish this turn. Changes apply after background jobs stop and the next instance starts. PTC variables are not preserved.",
+          }
+        : {}),
+    };
+  }
+
   private async configuration(text: string) {
     const base: Config = this.opts.base
       ? checked(await readFile(this.opts.base, "utf8"))
@@ -546,7 +720,7 @@ export class SandboxHost {
     const requested = this.policy();
     if (this.local(requested.sessionId!)) throw Error("当前会话使用 DSH 本机");
     const scope = this.root(requested.sessionId!);
-    const policy = this.policies.get(scope) ?? requested;
+    const policy = this.sessions.get(scope)?.policy ?? requested;
     if (
       policy.mode !== requested.mode ||
       policy.workspaceRoot !== requested.workspaceRoot
@@ -823,8 +997,7 @@ export class SandboxHost {
         ...(last ? [root] : []),
       ])) {
         this.retired.delete(scope);
-        this.scopes.delete(scope);
-        this.policies.delete(scope);
+        this.sessions.delete(scope);
         this.reasons.delete(scope);
         this.selections.delete(scope);
         this.forks.delete(scope);
@@ -844,7 +1017,10 @@ export class SandboxHost {
     }
   }
   request(req: Request): Promise<Snapshot> {
-    const result = this.changes.then(() => this.dispatch(req));
+    return this.change(() => this.dispatch(req));
+  }
+  private change<T>(fn: () => Promise<T>) {
+    const result = this.changes.then(fn);
     this.changes = result.then(
       () => {},
       () => {},
@@ -898,7 +1074,11 @@ export class SandboxHost {
     const { scope, op } = req;
     if (this.closed) throw Error("管理器已关闭");
     const scopes = [
-      ...new Set(["global", ...this.scopes.values(), ...this.scopes.keys()]),
+      ...new Set([
+        "global",
+        ...Array.from(this.sessions.values(), (s) => s.workspace),
+        ...this.sessions.keys(),
+      ]),
     ];
     if (!scopes.includes(scope)) throw Error("配置范围不存在");
     let notice = "";
@@ -1018,6 +1198,7 @@ export class SandboxHost {
       }
       if (scope.startsWith("session:")) {
         this.selections.delete(scope);
+        delete this.sessions.get(scope)?.adjustment;
         if (text === undefined) this.ephemeral.delete(scope);
         else this.ephemeral.set(scope, text);
       } else {

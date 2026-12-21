@@ -94,6 +94,51 @@ async function fixture(t, setup = async () => ({}), background = false) {
     );
   return { ctx, directory, agent, run, rpc, bash, gateway };
 }
+test("DSH can omit sandbox_manager without disabling ordinary tools", async (t) => {
+  const { ctx } = await fixture(t, async () => ({
+    allowAgentManagement: false,
+  }));
+  assert.deepEqual(
+    ctx.tools.getAll().map((tool) => tool.name),
+    ["bash"],
+  );
+});
+
+test("provider routes sandbox_manager through DSH approval for the invoking session", async (t) => {
+  const { ctx, agent } = await fixture(t);
+  const requests = [];
+  ctx.provide("approval", {
+    request: async (request) => {
+      requests.push(request);
+      return requests.length === 1 ? "rejected" : "allowed-once";
+    },
+  });
+  const call = (action) =>
+    ctx.tools.execute({
+      agent: agent("private"),
+      signal,
+      calls: [
+        {
+          type: "tool_call",
+          id: "manager-" + action,
+          name: "sandbox_manager",
+          arguments: JSON.stringify(
+            action === "inspect"
+              ? { action }
+              : { action, limits: { io_concurrency: 3 } },
+          ),
+        },
+      ],
+    });
+  assert.match(JSON.stringify(await call("update")), /rejected/);
+  assert.match(JSON.stringify(await call("inspect")), /io_concurrency.{1,3}:8/);
+  assert.match(JSON.stringify(await call("update")), /io_concurrency.{1,3}:3/);
+  assert.equal(requests.length, 2);
+  assert.equal(requests[0].agent.session.id, "private");
+  assert.equal(requests[0].toolName, "sandbox_manager");
+  assert.match(requests[0].reason, /io_concurrency.*8,3/);
+});
+
 test("DSH Gateway, sidebar and real Bash tool use the same private workspace as ctx.fs", async (t) => {
   const { ctx, rpc, run, agent, gateway } = await fixture(t);
   const slots = {};
@@ -137,8 +182,11 @@ test("DSH Gateway, sidebar and real Bash tool use the same private workspace as 
     revision: snapshot.revision,
   });
   assert.deepEqual(
-    ctx.tools.getAll().map((t) => t.name),
-    ["bash"],
+    ctx.tools
+      .getAll()
+      .map((t) => t.name)
+      .sort(),
+    ["bash", "sandbox_manager"],
   );
   await ctx.plugin(FsTools, { readImage: false });
   const call = (name, args) =>

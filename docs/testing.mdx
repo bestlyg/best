@@ -385,6 +385,8 @@ HTTP 统计来自合成文件和本机测试源站，复测时应记录实际请
 
 - 在仓库根执行 `pnpm run test:console`。原生测试在 macOS 自动运行，在已安装 Bubblewrap 和 Node 的 Linux 测试环境可用 `BEST_TEST_NATIVE=1 pnpm run test:console`。真实 DSH ExecHost、文件工具和 Jobs 通过测试用会话驱动，不需要模型账号。后台 Bash 测试只对专用测试会话显式放开内层策略，外层隔离保持启用。
 - 预装 `python:3.12-slim` 后设置 `BEST_TEST_DOCKER=1`，终端用例会在容器里检查实际 PTY、输入和文件回写。两端二进制回归分别执行 `uv run --locked pytest -q python/tests/test_process.py` 和构建后的 `node --test typescript/test/process.test.mjs`。
+[参数管理器](./agents/sandbox-manager)的两端 SDK 测试共用 `contracts/sandbox-manager.json`。DSH 还会检查会话隔离、拒绝和取消审批、并发更新与管理员限额。Web 标准预设检查查询和预览，PTC 检查单次审批、下一轮生效、工作区保留和重置。
+
 ### DSH Web 与插件管理验收 {#dsh-web}
 
 在已安装 Chrome、DSH 和所需本地隔离依赖的 macOS 上运行。命令使用临时 `DSH_HOME`，不会修改日常 profile。用 `DSH_BIN` 指向另一个已安装的 DSH 可执行文件，可以逐一验证[各版本](./agents/dsh-native#versions)。

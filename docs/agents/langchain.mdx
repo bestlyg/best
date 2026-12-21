@@ -30,6 +30,10 @@ pnpm add best-sandbox langchain@^1.6.11 @langchain/core@^1.5.4 zod@^4.6.7
 
 </Tabs>
 
+## 调节下一次执行的参数
+
+两个工具示例还演示了[通用参数管理器](./sandbox-manager#frameworks)。应用通过 `manager.parameters()` 获得输入定义，显式注册 `sandbox_manager`。示例只委托超时和输出上限，将超时从 5 秒改到 10 秒后用 `manager.limits` 创建沙盒。接入真实用户时，由框架在调用 `handle` 前执行审批。
+
 ## 直接调用工具
 
 下面的 `bash_tool` / `bashTool` 属于示例应用。它接收一个 [RuntimeExecutor](../harness#从一个-bash-工具开始)，向模型只公开 `command`。如果已经有此工具，直接替换其内部执行依赖。示例先写入 `21`，再通过原工具读取并计算出 `42`。

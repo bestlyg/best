@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { tool } from "@langchain/core/tools";
 import { z } from "zod";
-import { Sandbox, type RuntimeExecutor } from "best-sandbox";
+import { Sandbox, SandboxManager, type RuntimeExecutor } from "best-sandbox";
 
 function bashTool(execute: RuntimeExecutor) {
   return tool(
@@ -19,10 +19,29 @@ function bashTool(execute: RuntimeExecutor) {
   );
 }
 
-const box = Sandbox.create();
+// The host restricts this conversation to two settings for the next instance.
+const manager = new SandboxManager(
+  { timeout: 30, outputBytes: 65536 },
+  { timeout: 5 },
+);
+const sandboxManager = tool(
+  async (request) => JSON.stringify(manager.handle(request)),
+  {
+    name: "sandbox_manager",
+    description: "Inspect, preview, update or reset the next sandbox's limits.",
+    schema: manager.parameters(),
+  },
+);
+const result = await sandboxManager.invoke({
+  action: "update",
+  limits: { timeout: 10 },
+});
+assert.equal(JSON.parse(result).changed, true);
+const box = Sandbox.create({ limits: manager.limits });
 const session = await box.spawn();
 try {
-  const bash = bashTool(session.bindRuntime("bash", { timeout: 10 }));
+  assert.equal(session.scope.limits.timeout, 10);
+  const bash = bashTool(session.bindRuntime("bash"));
   assert.equal(bash.name, "bash");
   await bash.invoke({ command: "echo 21 > workspace/value" });
   const output = await bash.invoke({

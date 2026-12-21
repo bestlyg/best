@@ -89,6 +89,7 @@ const sidebar: SidebarGroup[] = [
   ]),
   chapter("Agent 接入", [
     ["绑定已有工具", "/harness"],
+    ["让 Agent 调节沙盒参数", "/agents/sandbox-manager"],
     ["LangChain", "/agents/langchain"],
     ["DeepSeek Harness", "/agents/dsh"],
     ["DSH 会话与执行环境", "/agents/dsh-native"],

@@ -1,0 +1,117 @@
+import { Tabs, Tab } from "@rspress/core/theme"
+
+# 让 Agent 调节沙盒参数
+
+当 Agent 在大目录上反复触发流量限制时，可以先查询当前并发数，预览调低后的设置，再请求应用到下一次执行。宿主决定允许调整哪些字段、可用范围和何时生效。
+
+[Python SandboxManager](../api/python/sandboxmanager) 和 [TypeScript SandboxManager](../api/typescript/sandboxmanager) 使用相同的工具协议。SDK 只提供参数管理器。DSH 适配器注册 `sandbox_manager`，其他框架可以使用已有工具名和审批流程。
+
+## 四种调用
+
+| 动作 | 请求示例 | 结果 |
+| --- | --- | --- |
+| 查询 | `{"action":"inspect"}` | 返回当前设置、初始值和允许范围 |
+| 预览 | `{"action":"preview","limits":{"io_concurrency":3}}` | 返回合并后的候选值，保留原状态 |
+| 更新 | `{"action":"update","limits":{"io_concurrency":3}}` | 校验通过后一次应用所有字段，未列出的值保持不变 |
+| 重置 | `{"action":"reset"}` | 仅撤销该管理器中的调整，恢复宿主设置的初始值 |
+
+输入使用 [TOML 的字段名和单位](../toml/sandbox#limits)。`limits` 只能用于预览和更新，必须至少含一项。未知字段、越界值、非整数、跨会话参数或额外顶层字段会拒绝整个请求。返回的 `changed` 表示与调用前是否有差异，预览时即便为真也不会修改参数。
+
+## 在 DSH 使用 {#dsh}
+
+[原生 ExecHost 和 Provider](./dsh-native) 都支持。标准预设直接调用 `sandbox_manager`。在 [PTC](./dsh-native#ptc) 里，`tools.sandbox_manager` 返回 JSON 字符串，例如先试算将并发数调低到 3。
+
+```ts
+const current = JSON.parse(await tools.sandbox_manager({ action: "inspect" }))
+if (current.limits.io_concurrency > 3) {
+  inspect(await tools.sandbox_manager({
+    action: "preview",
+    limits: { io_concurrency: 3 },
+  }))
+}
+```
+
+确认合适时，再调用一次 `update`。预览和查询不用审批。会改变参数的更新或重置复用 DSH 单次审批，在完全权限模式下通过现有权限检查。审批卡展示每个字段的 `[旧值, 新值]`。拒绝、取消或等待期间有其他窗口更改配置时，不会覆盖新设置。重复设置相同值不会重启实例。
+
+### 怎样确认已生效
+
+- `limits` 给出下一实例的设置，预览时为候选值。`active_limits` 是当前实例创建时的上限，没有实例时省略。两者都是资源上限，实际脚本还能受更短的单次超时等约束。
+- `application: "preview"` 表示预览。`"current"` 表示设置与当前实例一致。`"next_instance"` 表示等新实例创建时生效。
+- `"after_turn"` 表示有待应用的变更。结束当前轮，等待共享任务和后台作业收尾。适配器保存工作区并释放旧实例。下一轮再查 `active_limits` 验证。单次审批不会修改会话权限。
+- **实例切换会清除 PTC 变量和临时文件。** 需要保留的中间结果应写到工作区。云后端重新创建实例可能产生费用。
+
+### 默认可调范围
+
+下表是 DSH 在宿主未指定对应限制时提供的范围。当前配置或授权文件中已明确配置的值作为初始值和上限，两者都有时取较小值。若上限低于表中下限，字段固定为该上限。以 `inspect` 返回的 `minimums` 和 `ceilings` 为准。
+
+| 字段 | 初始值 | 范围 | 影响 |
+| --- | ---: | --- | --- |
+| `timeout` | 3600 | 30–3600 秒 | 外层执行时间，原生模式覆盖整条来宾连接 |
+| `output_bytes` | 33554432 | 1–32 MiB | 标准输出，原生连接还承载工具传输 |
+| `stderr_bytes` | 33554432 | 64 KiB–32 MiB | 标准错误 |
+| `transfer_seconds` | 120 | 15–600 秒 | 分阶段工作区传输 |
+| `execution_cache_bytes` | 16777216 | 64 KiB–64 MiB | 单次执行的缓存预算 |
+| `mount_cache_bytes` | 8388608 | 64 KiB–16 MiB | 挂载端缓存预算 |
+| `io_concurrency` | 8 | 1–16 | 同时在途的卷请求数 |
+| `io_chunk_bytes` | 262144 | 4 KiB–1 MiB | 分块读取大小 |
+| `directory_page_entries` | 256 | 1–1024 | 列目录每页的条目数 |
+| `directory_prefetch_entries` | 16384 | 1–32768 | 目录预读条目数 |
+| `volume_operations` | 100000 | 100–100000 | 卷操作次数上限 |
+| `volume_entries` | 100000 | 100–100000 | 卷目录条目预算 |
+
+按字节设置的字段传整数，1 MiB 为 1048576 字节。卷参数只会影响使用这些预算的[实时卷读写](../volumes/budgets)。调整分页不会改变普通本地目录遍历的行为，也不能取消进程总预算。
+
+### 管理边界
+
+DSH 从执行上下文绑定当前独立会话。工具不接受会话 ID、全局范围、任意 TOML、主机切换、网络授权、凭据、挂载或宿主路径。共享工作区、独占终端和「DSH 本机」不开放调节。需要更改权限或数据来源时，由所有者在[沙盒配置](./dsh#panel)操作。
+
+调整仅保存在本次会话内存中。在管理页选择该会话可查看合并后的配置。会话销毁、切换环境、手动保存或重置该会话配置、继承的配置或管理员限额变化后，旧调整失效。部署方可在 profile 中关闭该工具。
+
+```yaml
+- id: best-sandbox
+  name: '@best-sandbox/dsh'
+  config:
+    mode: native
+    allowAgentManagement: false
+```
+
+## 在其他框架复用 {#frameworks}
+
+每个独立会话持有一个管理器。用 `ceilings` 明确委托的字段与上限，`defaults` 指定初始值，`minimums` 指定下限。省略的初始值使用上限，下限默认为 1。使用 `parameters()` 获取 JSON Schema。宿主将通过权限检查的请求传给 `handle()`，再用 `limits` 创建新实例。没有列入委托范围的宿主限制仍需由应用保留。
+
+<Tabs>
+<Tab label="Python">
+
+```python
+from best_sandbox import ResourceLimits, Sandbox, SandboxManager
+
+manager = SandboxManager(
+    ResourceLimits(timeout=30, io_concurrency=8),
+    defaults=ResourceLimits(timeout=10),
+    minimums=ResourceLimits(timeout=2),
+)
+schema = manager.parameters()
+manager.handle({"action": "update", "limits": {"io_concurrency": 3}})
+box = Sandbox.create(limits=manager.limits)
+```
+
+</Tab>
+<Tab label="TypeScript">
+
+```ts
+import { Sandbox, SandboxManager } from "best-sandbox"
+
+const manager = new SandboxManager(
+  { timeout: 30, ioConcurrency: 8 },
+  { timeout: 10 },
+  { timeout: 2 },
+)
+const schema = manager.parameters()
+manager.handle({ action: "update", limits: { io_concurrency: 3 } })
+const box = Sandbox.create({ limits: manager.limits })
+```
+
+</Tab>
+</Tabs>
+
+管理器不会关闭旧实例、修改正在运行的进程或保存历史。应用应串行处理同一会话的变更，审批后重新核对权限和配置，再决定何时重建实例并恢复工作区。[LangChain 的 Python 示例](https://github.com/bestlyg/best-sandbox/tree/main/examples/langchain-tools-py)和 [TypeScript 示例](https://github.com/bestlyg/best-sandbox/tree/main/examples/langchain-tools-ts)展示了显式注册和创建实例的完整过程。

@@ -82,6 +82,10 @@ dsh plugin --profile web add @best-sandbox/dsh@0.8.0
 
 出现 `runs only on the local host` 表示 DSH 拒绝把宿主工具发给沙盒。出现 `no usable sandbox runner` 表示来宾无法再执行一层隔离。后者与能否找到 Node 属于两项检查。对于已核对的可信命令，支持单次审批的 DSH 可在本次 Bash 工具调用中提交 `sandbox_permissions` 和 `justification`，由用户检查命令、目标主机和路径。来宾单次审批不会放开外层 BestSandbox 卷权限，后续调用仍沿用原会话权限。拒绝审批时不要改在宿主机重试。
 
+### 让 Agent 调节当前沙盒
+
+在独立沙盒会话中使用 [`sandbox_manager`](./sandbox-manager#dsh) 查询、预览、更新或重置资源参数。支持标准调用和 PTC，修改沿用 DSH 审批。工具只接受被委托的资源字段，不能管理插件、连接或挂载。已有实例会在本轮和后台任务结束后保存并释放。
+
 ## 执行与权限
 
 1. Agent 注册时，适配器读取 DSH 会话 ID、工作区根目录和权限模式。每个独立会话拥有自己的 `/workspace`。项目目录不会自动成为输入卷。

@@ -1,3 +1,4 @@
+import { registerManager } from "./sandbox-manager.js";
 import type { Context } from "@deepseek-ai/cordis";
 import type { SandboxExecutionPolicy } from "@deepseek-ai/dsh-sandbox";
 import { TypertRemoteService, Remote } from "@deepseek-ai/dsh-typert-protocol";
@@ -153,6 +154,8 @@ function install(ctx: Context, options: HostOptions) {
       });
     });
   }
+  if (options.allowAgentManagement !== false)
+    ctx.inject(["tools"], (scope: Context) => registerManager(scope, host));
   const routing = native ? new NativeHosts(services, host) : undefined;
   ctx.effect(
     () => async () => {
@@ -209,6 +212,9 @@ function install(ctx: Context, options: HostOptions) {
     }
     pending.delete(id);
     await saveTurn(host, session, services);
+    const world = await host.live(id);
+    if (world?.refreshLimits && !host.occupied(id))
+      await host.release(world.scope, world.stats.id, true);
   }
   ctx.effect(() => {
     const timer = setInterval(() => {

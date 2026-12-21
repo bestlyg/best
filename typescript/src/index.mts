@@ -54,3 +54,4 @@ export { ArchiveVolume, GitVolume } from "./archives.mjs";
 export { DatabaseVolume } from "./database.mjs";
 export { HttpVolume } from "./http.mjs";
 export { openTelemetryPlugin } from "./telemetry.mjs";
+export { SandboxManager } from "./sandbox-manager.mjs";

@@ -81,6 +81,7 @@ async function bash({ command }: { command: string }) {
 
 | 接入方式 | 优势与适用场景 | 代价与限制 |
 |---|---|---|
+| [调节沙盒参数](./agents/sandbox-manager) | 使用通用 JSON Schema 让模型在限定范围内调整资源参数 | 宿主负责会话隔离、审批和生效时机 |
 | [LangChain 工具](./agents/langchain#直接调用工具) | 在原来的 `@tool` 或 `tool` 回调中传入执行器，能独立测试输入和返回格式 | 直接调用工具不会覆盖完整 Agent 循环，需要另外验证审批与中间件顺序 |
 | [LangChain 中间件](./agents/langchain#agent-中间件) | 在真实 Agent 循环中沿用原有审核和审计，验证模型仍只看见原工具 | 组装流程更长。共享图实例时要为每次请求正确选择会话 |
 | [DSH 原生执行环境](./agents/dsh-native) | 沿用 ExecHost 和后台任务，会话面板提供环境选择、文件交付和历史恢复 | 需要来宾 Node 与 DSH 工具所需的隔离条件，终端还依赖来宾 Python 和 PTY |

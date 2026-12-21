@@ -25,6 +25,19 @@ function contracts(entries, py) {
       ];
     callback.condition = "二选一";
   }
+  const limitMap = py ? "dict[str, int]" : "Record<string, number>";
+  fields("SandboxManager", "handle.request.", {
+    action: str,
+    "limits?": limitMap,
+  });
+  fields("SandboxManager", "handle.return.", {
+    action: str,
+    changed: py ? "bool" : "boolean",
+    limits: limitMap,
+    defaults: limitMap,
+    minimums: limitMap,
+    ceilings: limitMap,
+  });
   const table = py ? "dict" : "TomlTable";
   fields("SandboxConfig", (py ? "__init__" : "constructor") + ".data.", {
     "workspace_mode?": str,

@@ -1432,6 +1432,39 @@ Object.assign(common, {
       "校验会话生命周期，使用单调时钟计时。",
     ),
   },
+  SandboxManager: {
+    ...ctor(
+      "SandboxManager",
+      {
+        ceilings:
+          "宿主明确委托的字段和上限，至少一项。未列出的字段不能通过此管理器更改。",
+        defaults:
+          "重置时使用的值。仅能指定已委托的字段，省略的字段以上限为初始值。",
+        minimums: "每个已委托字段的下限。省略时为 1，不能大于初始值。",
+      },
+      "创建一个独立的参数管理器。不会注册工具或分配实例。",
+    ),
+    limits:
+      "当前已委托的设置，使用 SDK 的字段名。宿主创建新实例时合并到受信配置中，其他限制应保留。",
+    parameters:
+      "返回工具输入的 JSON Schema，包含字段名、上下限和各动作允许的参数。",
+    handle:
+      "同步校验整个请求。只有有效的 update 或 reset 会修改当前参数，审批由宿主在调用前执行。",
+    "handle.request":
+      "工具传入的 JSON 对象，只接收 action 和按需传入的 limits。",
+    "handle.request.action":
+      "inspect 查看，preview 试算，update 合并，reset 恢复宿主初始值。",
+    "handle.request.limits":
+      "仅 preview 和 update 必填。使用非空的 TOML 字段名到整数的映射，越界或未知字段会拒绝整个请求。",
+    "handle.return.action": "请求的动作名。",
+    "handle.return.changed":
+      "候选值与调用前是否有差异。preview 返回真也不会写入。",
+    "handle.return.limits":
+      "预览时为候选参数，其他动作返回处理后的当前参数。键为 TOML 字段名。",
+    "handle.return.defaults": "调用 reset 时恢复的初始参数。",
+    "handle.return.minimums": "各参数允许的最小整数，含边界。",
+    "handle.return.ceilings": "各参数允许的最大整数，含边界。",
+  },
   ResourceLimits: {
     ...limitFields,
     ...ctor("ResourceLimits", limitFields, "创建并检查不可变的资源限制。"),

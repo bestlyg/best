@@ -2,7 +2,7 @@
 
 import asyncio
 
-from best_sandbox import RuntimeExecutor, Sandbox
+from best_sandbox import ResourceLimits, RuntimeExecutor, Sandbox, SandboxManager
 from langchain_core.tools import tool
 
 
@@ -19,10 +19,25 @@ def bash_tool(execute: RuntimeExecutor):
 
 
 async def main():
-    box = Sandbox.create()
+    # This conversation may choose only two limits, before we open the instance.
+    manager = SandboxManager(
+        ResourceLimits(timeout=30, output_bytes=65536), ResourceLimits(timeout=5)
+    )
+
+    @tool(args_schema=manager.parameters())
+    def sandbox_manager(**request) -> dict:
+        """Inspect, preview, update or reset the next sandbox's limits."""
+        return manager.handle(request)
+
+    result = await sandbox_manager.ainvoke(
+        {"action": "update", "limits": {"timeout": 10}}
+    )
+    assert result["changed"]
+    box = Sandbox.create(limits=manager.limits)
     try:
         async with box.spawn() as session:
-            bash = bash_tool(session.bind_runtime("bash", timeout=10))
+            assert session.scope.limits.timeout == 10
+            bash = bash_tool(session.bind_runtime("bash"))
             assert bash.name == "bash" and set(bash.args) == {"command"}
             await bash.ainvoke({"command": "echo 21 > workspace/value"})
             output = await bash.ainvoke(

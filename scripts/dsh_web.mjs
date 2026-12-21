@@ -355,6 +355,40 @@ async function verify() {
       reason,
     );
     assert.match(JSON.stringify(results[0]), /nested-tool/);
+    await run(
+      ['inspect(await tools.sandbox_manager({action:"inspect"}))'],
+      "QA sandbox manager inspection",
+    );
+    assert.match(JSON.stringify(results[0]), /ceilings/);
+    await run(
+      [
+        'inspect(await tools.sandbox_manager({action:"update",limits:{io_concurrency:3}}))',
+      ],
+      "QA sandbox manager update",
+      "sandbox_manager update",
+    );
+    assert.match(JSON.stringify(results[0]), /after_turn/);
+    await run(
+      [
+        'const view = JSON.parse(await tools.sandbox_manager({action:"inspect"}));inspect([view.active_limits.io_concurrency,view.application,typeof saved]);const check=await import("node:fs");inspect(check.readFileSync("nested.txt","utf8"))',
+      ],
+      "QA sandbox manager applied",
+    );
+    assert.match(JSON.stringify(results[0]), /3.*current.*undefined/s);
+    assert.match(JSON.stringify(results[0]), /nested-tool/);
+    await run(
+      ['inspect(await tools.sandbox_manager({action:"reset"}))'],
+      "QA reset",
+      "sandbox_manager reset",
+    );
+    assert.match(JSON.stringify(results[0]), /after_turn/);
+    await run(
+      [
+        'inspect(JSON.parse(await tools.sandbox_manager({action:"inspect"})).active_limits.io_concurrency)',
+      ],
+      "QA restored limits",
+    );
+    assert.match(results[0].content[0].text, /\b8\b/);
     await p.getByText("新会话", { exact: true }).first().click();
     await button("执行环境 · 默认沙盒").waitFor();
     await button(/执行环境 ·/).click();
@@ -418,16 +452,23 @@ async function verify() {
   await p.getByText("新会话", { exact: true }).first().click();
   await button("执行环境 · 默认沙盒").waitFor();
   await submit(
-    [...guest, ["workflow", workflow]],
+    [
+      ...guest,
+      ["workflow", workflow],
+      ["sandbox_manager", { action: "inspect" }],
+      ["sandbox_manager", { action: "preview", limits: { io_concurrency: 3 } }],
+    ],
     "QA isolated file operations",
   );
   await approve(reason);
-  await until(() => results.length === guest.length + 1, "guest commands");
+  await until(() => results.length === guest.length + 3, "guest commands");
   assert.match(results[0].content[0].text, /only on the local host/);
   assert.ok(results[0].is_error);
   for (const r of results.slice(1))
     assert.ok(!r.is_error, r.content[0].text.slice(0, 150));
   assert.match(JSON.stringify(results[6]), /WORKFLOW-42/);
+  assert.equal(JSON.parse(results[7].content[0].text).limits.io_concurrency, 8);
+  assert.equal(JSON.parse(results[8].content[0].text).limits.io_concurrency, 3);
   assert.match(results[2].content[0].text, /VFS-CHECK/);
   assert.match(results[3].content[0].text, /case.txt/);
   assert.match(results[4].content[0].text, /case.txt/);
