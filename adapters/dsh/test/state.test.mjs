@@ -81,6 +81,26 @@ test("pool shares a backend, not private workspace; fork at a specific turn, sub
   await assert.rejects(call("ro", "upload", "file", ""), /只读/);
   await assert.rejects(call("ro", "restore", version), /只读/);
 });
+test("stale docked tabs cannot start another instance or mutate a replacement", async (t) => {
+  const { host, attach, call } = await setup(t);
+  attach("pinned");
+  const { stats } = await call("pinned", "list");
+  const stale = (op) =>
+    workspaceAction(host, {
+      scope: "session:pinned",
+      op: "workspace/" + op,
+      instanceId: stats.id,
+    });
+  await host.release("session:pinned", stats.id);
+  await assert.rejects(stale("list"), /实例已变化/);
+  assert.equal(await host.live("pinned"), undefined);
+  await call("pinned", "upload", "keep.txt", btoa("kept"));
+  await assert.rejects(stale("empty"), /实例已变化/);
+  assert.equal(
+    atob((await call("pinned", "download", "/workspace/keep.txt")).data),
+    "kept",
+  );
+});
 test("trusted presets, pinned downloads, LRU, job deferral and owner limits", async (t) => {
   const { host, attach, call } = await setup(t, {
     ownerKey: "tenant",

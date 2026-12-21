@@ -47,6 +47,7 @@ dev = [
   "npm:@deepseek-ai/dsh-workflow-ptc",
   "npm:@deepseek-ai/dsh-ptc-runtime-node", "npm:@deepseek-ai/dsh-ptc-runtime",
   "npm:@deepseek-ai/dsh-client-ui-primitives",
+  "npm:@deepseek-ai/dsh-client-ui-sidebar-files", "npm:@deepseek-ai/dsh-client-ui-sidebar-right",
   "npm:@deepseek-ai/dsh-jobs-local",
   "npm:@deepseek-ai/dsh-sandbox-policy", "npm:@deepseek-ai/dsh-working-directory",
   "npm:esbuild", "npm:@deepseek-ai/dsh-api-gateway", "npm:@deepseek-ai/dsh-typert-registry",

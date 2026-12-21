@@ -2,20 +2,19 @@ import { useState, useEffect, useRef } from "react";
 import {
   Button,
   Menu,
-  Modal,
   IconChevronDownOutlineRegular,
   IconHubOutlineRegular,
   IconFolderOpenOutlineRegular,
 } from "@deepseek-ai/dsh-client-ui-primitives/client";
-import { Confirm } from "./skin.js";
 import styles from "./native.css";
-type Control = (body: Record<string, string>) => Promise<any>;
+export type Control = (body: Record<string, string>) => Promise<any>;
 type Props = {
   sessionId?: string;
   control: Control;
   seat: "row" | "input";
+  openWorkspace: () => void;
 };
-type Info = {
+export type Info = {
   presets: string[];
   localAllowed: boolean;
   showSwitcher: boolean;
@@ -37,164 +36,87 @@ type Info = {
   running?: boolean;
   retained?: boolean;
 };
-type Listing = {
-  entries: { type: string; name: string; size?: number }[];
-  points: { version: string; time: number }[];
-  stats: { id: string; workspaceBytes: number; workspaceFiles: number };
-};
-const reasons: Record<string, string> = {
-  identity_changed: "身份已切换",
-  configuration_changed: "配置已变更",
-  permission_revoked: "访问权限已撤销",
-  instance_expired: "会话已过期",
-  instance_reclaimed: "实例已回收",
-  connection_lost: "连接已中断",
-};
-const bytes = (n: number) =>
-  n < 1024
-    ? n + " B"
-    : n < 1 << 20
-      ? (n / 1024).toFixed(1) + " KiB"
-      : (n / 1048576).toFixed(1) + " MiB";
-const label = (t: number) => new Date(t).toLocaleString();
-export function SessionPanel({ sessionId, control, seat }: Props) {
-  const [info, setInfo] = useState<Info>(),
-    [error, fail] = useState(""),
-    [folder, setFolder] = useState("/workspace"),
-    [listing, setListing] = useState<Listing>(),
-    [preview, setPreview] = useState<{ text?: string; image?: string }>(),
-    [busy, locking] = useState(false);
-  const [open, show] = useState(false),
-    [menu, setMenu] = useState(false);
-  const [confirm, ask] = useState<{ message: string; run: () => void }>();
-  const upload = useRef<HTMLInputElement>(null);
+export function useSession(
+  sessionId: string | undefined,
+  control: Control,
+  visible = true,
+) {
+  const [info, setInfo] = useState<Info>();
+  const [error, fail] = useState("");
+  const [busy, locking] = useState(false);
+  const sequence = useRef(0);
   const scope = "session:" + sessionId;
   const request = (op: string, extra: Record<string, string> = {}) =>
     control({ scope, op: "workspace/" + op, ...extra });
   async function reload() {
-    setInfo(await request("info"));
+    const current = ++sequence.current;
+    const value = await request("info");
+    if (current === sequence.current) setInfo(value);
   }
-  const waiting = !!info?.running || (!!info && !info.registered);
+  const interval = info?.registered && !info.running ? 10000 : 1000;
   useEffect(() => {
-    if (!sessionId) return;
-    let current = true;
-    const update = () =>
-      request("info").then(
-        (value) => {
-          if (current) setInfo(value);
-        },
-        (e) => {
-          if (current) fail(e.message);
-        },
-      );
-    void update();
-    const timer = setInterval(update, waiting ? 1000 : 10000);
-    return () => {
-      current = false;
-      clearInterval(timer);
+    if (!sessionId || !visible) return;
+    const update = () => void reload().catch((e) => fail(e.message));
+    const listener = (event: Event) => {
+      if ([scope, "global"].includes((event as CustomEvent).detail)) update();
     };
-  }, [sessionId, waiting]);
-  // Opening the panel can race the final checkpoint of a turn. Load once
-  // the workspace is available even when the panel was already visible.
-  useEffect(() => {
-    if (
-      !open ||
-      !info?.active ||
-      info.running ||
-      info.local ||
-      listing ||
-      busy ||
-      error
-    )
-      return;
-    void act(() => list("/workspace"));
-  }, [open, info, listing, busy, error]);
-  useEffect(() => {
-    const listener = (e: Event) => {
-      if ([scope, "global"].includes((e as CustomEvent).detail))
-        void reload().catch((e) => fail(e.message));
-    };
+    update();
     window.addEventListener("best-sandbox-change", listener);
-    return () => window.removeEventListener("best-sandbox-change", listener);
-  }, [scope]);
-  if (!sessionId || !info?.registered) return null;
-  async function act(fn: () => Promise<void>) {
+    return () => {
+      ++sequence.current;
+      window.removeEventListener("best-sandbox-change", listener);
+    };
+  }, [scope, visible]);
+  // Changing cadence must not take a second snapshot during the directory
+  // read that the first snapshot just started.
+  useEffect(() => {
+    if (!sessionId || !visible || busy) return;
+    const timer = setInterval(
+      () => void reload().catch((e) => fail(e.message)),
+      interval,
+    );
+    return () => clearInterval(timer);
+  }, [scope, visible, interval, busy]);
+  async function act(fn: () => Promise<void>, notify = false) {
     if (busy) return;
     locking(true);
     fail("");
     try {
       await fn();
-      await reload();
-      window.dispatchEvent(
-        new CustomEvent("best-sandbox-change", { detail: scope }),
-      );
+      if (notify)
+        window.dispatchEvent(
+          new CustomEvent("best-sandbox-change", { detail: scope }),
+        );
     } catch (e) {
       fail(e instanceof Error ? e.message : "工作区请求失败");
+      void reload().catch(() => {});
     } finally {
       locking(false);
     }
   }
-  async function list(id = folder) {
-    const r = await request("list", { id });
-    setFolder(id);
-    setPreview(undefined);
-    setListing(r);
-  }
-  async function file(name: string, save: boolean) {
-    const id = folder + "/" + name,
-      parts: Uint8Array<ArrayBuffer>[] = [];
-    let n = 0,
-      version = "";
-    for (;;) {
-      const r = await request("download", {
-        id,
-        text: String(n),
-        revision: version,
-      });
-      const part = Uint8Array.from(atob(r.data), (c) => c.charCodeAt(0));
-      n += part.length;
-      parts.push(part);
-      version = r.version;
-      if (!save && r.size > 2 << 20) throw Error("超过 2 MiB，请下载后查看");
-      if (n >= r.size) break;
-      if (!part.length) throw Error("下载中断");
-    }
-    const blob = new Blob(parts);
-    if (save) {
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(blob);
-      link.download = name;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
-    } else if (/\.(png|jpe?g|webp|gif)$/i.test(name)) {
-      const reader = new FileReader();
-      reader.onload = () => setPreview({ image: String(reader.result) });
-      reader.readAsDataURL(blob);
-    } else setPreview({ text: (await blob.text()).slice(0, 65536) });
-  }
-  function action(op: string, message: string, id = "") {
-    ask({
-      message,
-      run: () =>
-        void act(async () => {
-          await request(op, { id });
-          await list("/workspace");
-        }),
-    });
-  }
-  const current = info?.local
+  return { scope, info, request, reload, error, fail, busy, act };
+}
+export function hostLabel(info: Info) {
+  return info.local
     ? "DSH 本机"
-    : info?.preset ||
-      (info?.backend === "macos" ? "macOS 沙盒" : info?.backend) ||
-      "默认沙盒";
-  const state = info?.local
-    ? "沿用 DSH 权限"
-    : info?.running
-      ? "运行中"
-      : info?.active
-        ? "就绪"
-        : "按需启动";
-  const workspace = folder === "/workspace" || folder.startsWith("/workspace/");
+    : info.preset ||
+        (info.backend === "macos" ? "macOS 沙盒" : info.backend) ||
+        "默认沙盒";
+}
+export function SessionPanel({
+  sessionId,
+  control,
+  seat,
+  openWorkspace,
+}: Props) {
+  const { info, request, reload, error, fail, busy, act } = useSession(
+    sessionId,
+    control,
+  );
+  const [menu, setMenu] = useState(false);
+  if (!sessionId || !info?.registered) return null;
+  const current = hostLabel(info);
+  const state = info.running ? "运行中" : info.active ? "就绪" : "按需启动";
   function choose(key: string) {
     setMenu(false);
     void act(async () => {
@@ -203,9 +125,7 @@ export function SessionPanel({ sessionId, control, seat }: Props) {
         ...(key.startsWith("preset:") ? { id: key.slice(7) } : {}),
         ...(info?.instanceId ? { revision: info.instanceId } : {}),
       });
-      setListing(undefined);
-      setPreview(undefined);
-    });
+    }, true);
   }
   const picker = seat === "input" && info.showSwitcher && (
     <Menu
@@ -242,7 +162,7 @@ export function SessionPanel({ sessionId, control, seat }: Props) {
               ? "执行中、终端占用或共享会话时不能切换"
               : info.active
                 ? "切换时会保存并释放当前沙盒实例"
-                : "切换执行环境"
+                : "切换执行环境 · " + current
           }
           onClick={() => {
             if (menu) return setMenu(false);
@@ -259,16 +179,6 @@ export function SessionPanel({ sessionId, control, seat }: Props) {
       }
     />
   );
-  const confirmation = confirm && (
-    <Confirm
-      message={confirm.message}
-      close={() => ask(undefined)}
-      run={() => {
-        ask(undefined);
-        confirm.run();
-      }}
-    />
-  );
   if (info.local)
     return picker ? (
       <>
@@ -277,18 +187,10 @@ export function SessionPanel({ sessionId, control, seat }: Props) {
         {error && <span role="alert">{error}</span>}
       </>
     ) : null;
-  const openPanel = () => {
-    show(true);
-    setMenu(false);
-    setListing(undefined);
-    setPreview(undefined);
-    fail("");
-    void reload().catch((e) => fail(e.message));
-  };
   const trigger =
     seat === "row" ? (
       <div data-session-panel-row="">
-        <button data-row-part="body" onClick={openPanel}>
+        <button data-row-part="body" onClick={openWorkspace}>
           <span data-row-part="icon">
             <IconHubOutlineRegular size={16} />
           </span>
@@ -302,13 +204,14 @@ export function SessionPanel({ sessionId, control, seat }: Props) {
         size="sm"
         variant="ghost"
         className="bs-workspace-trigger"
-        aria-haspopup="dialog"
         aria-label={"沙盒工作区 · " + current + " · " + state}
-        title={current + " · " + state}
-        icon={<IconHubOutlineRegular size={16} />}
-        onClick={openPanel}
+        title={"沙盒工作区 · " + current + " · " + state}
+        icon={<IconFolderOpenOutlineRegular size={16} />}
+        onClick={openWorkspace}
       >
-        {info.showSwitcher ? "工作区" : "沙盒工作区"}
+        <span className="bs-workspace-label">
+          {info.showSwitcher ? "工作区" : "沙盒工作区"}
+        </span>
       </Button>
     );
   return (
@@ -316,263 +219,7 @@ export function SessionPanel({ sessionId, control, seat }: Props) {
       <style>{styles}</style>
       {picker}
       {trigger}
-      {!open && error && <span role="alert">{error}</span>}
-      <Modal
-        open={open}
-        title="沙盒工作区"
-        closeLabel="关闭"
-        onClose={() => show(false)}
-        className="bs-work"
-        contentClassName="body"
-      >
-        <div className="line">
-          <span>
-            {current} · {state}
-          </span>
-        </div>
-        <p>
-          {
-            (
-              {
-                "workspace-write": "工作区内修改",
-                "read-only": "只读",
-                "danger-full-access": "完全访问",
-              } as Record<string, string>
-            )[info?.permission ?? ""]
-          }{" "}
-          {info?.network === "deny" ? " · 脚本网络已禁用" : ""}{" "}
-          {info?.last ? " · 已保存 " + label(info.last) : ""}
-        </p>
-        <small>
-          {info.localAllowed && info.showSwitcher
-            ? "管理插件可直接打开侧栏「插件」。要用 plugin_manager，请先选择「DSH 本机」。"
-            : "管理插件可直接打开侧栏「插件」。"}
-        </small>
-        {info?.backend === "macos" &&
-          info.permission !== "danger-full-access" && (
-            <small>
-              macOS 可能拒绝嵌套隔离。请先核对命令和执行主机，仅对可信命令使用
-              DSH 单次审批。外层沙盒继续生效。
-            </small>
-          )}
-        {info?.retained && (
-          <small>
-            PTC
-            变量仍在内存中。浏览和下载会保留变量，上传、恢复、清空或释放实例会清除变量。
-          </small>
-        )}
-        {info?.reason && (
-          <p role="status">
-            {reasons[info.reason] ?? info.reason}。请核对最近的检查点。
-          </p>
-        )}
-        {info?.sync && info.sync !== "committed" && (
-          <p role="alert">
-            写回状态 {info.sync} · 待处理 {info.uncommitted} · 冲突{" "}
-            {info.conflicts}
-          </p>
-        )}
-        <fieldset disabled={busy || info?.running || !info?.registered}>
-          <div className="bar">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => void act(() => list("/workspace"))}
-            >
-              工作区
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => void act(() => list("/"))}
-            >
-              挂载目录
-            </Button>
-            {listing && (
-              <Button size="sm" onClick={() => void act(() => list())}>
-                刷新
-              </Button>
-            )}
-          </div>
-          {!listing && (
-            <p>
-              {info?.running
-                ? "执行结束后可浏览文件。"
-                : "打开工作区查看文件和历史版本。项目目录需要单独授权挂载。"}
-            </p>
-          )}
-          {listing && (
-            <>
-              <div className="group">
-                <div className="line">
-                  <strong>{folder}</strong>
-                  <small>
-                    {info?.retained ? (
-                      `当前目录共 ${listing.entries.length} 项`
-                    ) : (
-                      <>
-                        {listing.stats.workspaceFiles} 个工作文件 ·{" "}
-                        {bytes(listing.stats.workspaceBytes)}
-                      </>
-                    )}
-                  </small>
-                </div>
-                <div className="bar">
-                  {folder !== "/" && (
-                    <Button
-                      size="sm"
-                      onClick={() =>
-                        void act(() =>
-                          list(folder.slice(0, folder.lastIndexOf("/")) || "/"),
-                        )
-                      }
-                    >
-                      上一级
-                    </Button>
-                  )}
-                  {workspace && info?.permission !== "read-only" && (
-                    <>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => upload.current?.click()}
-                      >
-                        上传新文件
-                      </Button>
-                      <small>最多 128 KiB</small>
-                      <input
-                        ref={upload}
-                        hidden
-                        type="file"
-                        onChange={(e) => {
-                          const f = e.target.files?.[0];
-                          if (!f) return;
-                          e.target.value = "";
-                          void act(async () => {
-                            if (f.size > 131072)
-                              throw Error("上传文件不能超过 128 KiB");
-                            const data = new Uint8Array(await f.arrayBuffer());
-                            let binary = "";
-                            for (const n of data)
-                              binary += String.fromCharCode(n);
-                            await request("upload", {
-                              id: (folder + "/").slice(11) + f.name,
-                              text: btoa(binary),
-                            });
-                            await list();
-                          });
-                        }}
-                      />
-                    </>
-                  )}
-                </div>
-                {!listing.entries.length && <p>这个目录还没有文件。</p>}
-                {listing.entries.map((e) => (
-                  <div className="line" key={e.name}>
-                    <Button
-                      size="sm"
-                      icon={
-                        e.type === "directory" ? (
-                          <IconFolderOpenOutlineRegular size={16} />
-                        ) : undefined
-                      }
-                      disabled={e.type === "file" && !workspace}
-                      onClick={() =>
-                        void act(() =>
-                          e.type === "directory"
-                            ? list(
-                                (folder === "/" ? "" : folder) + "/" + e.name,
-                              )
-                            : file(e.name, false),
-                        )
-                      }
-                    >
-                      {e.name}
-                    </Button>
-                    {e.size !== undefined && <small>{bytes(e.size)}</small>}
-                    {e.type === "file" && workspace && (
-                      <Button
-                        size="sm"
-                        onClick={() => void act(() => file(e.name, true))}
-                      >
-                        下载
-                      </Button>
-                    )}
-                  </div>
-                ))}
-                {preview?.image && <img src={preview.image} alt="文件预览" />}
-                {preview?.text !== undefined && <pre>{preview.text}</pre>}
-              </div>
-              <h3>历史版本</h3>
-              {!listing.points.length && <p>暂无检查点</p>}
-              {listing.points.map((p, i) => (
-                <div className="line" key={p.version + i}>
-                  <span>
-                    {label(p.time)} · {p.version.slice(0, 8)}
-                  </span>
-                  <Button
-                    size="sm"
-                    disabled={info?.permission === "read-only"}
-                    onClick={() =>
-                      action(
-                        "restore",
-                        "保存当前版本并恢复所选检查点？",
-                        p.version,
-                      )
-                    }
-                  >
-                    恢复
-                  </Button>
-                </div>
-              ))}
-              <div className="bar">
-                {info?.permission !== "read-only" && (
-                  <>
-                    <Button
-                      size="sm"
-                      onClick={() =>
-                        action("empty", "保存检查点并清空当前工作区？")
-                      }
-                    >
-                      清空工作区
-                    </Button>
-                    <Button
-                      size="sm"
-                      onClick={() =>
-                        action(
-                          "erase-history",
-                          "永久删除历史，仅保留当前文件？",
-                        )
-                      }
-                    >
-                      删除历史
-                    </Button>
-                  </>
-                )}
-                <Button
-                  size="sm"
-                  variant="primary"
-                  onClick={() =>
-                    void act(async () => {
-                      await control({
-                        scope,
-                        op: "release",
-                        id: listing.stats.id,
-                      });
-                      setListing(undefined);
-                      setPreview(undefined);
-                    })
-                  }
-                >
-                  保存并释放实例
-                </Button>
-              </div>
-            </>
-          )}
-        </fieldset>
-        {error && <p role="alert">{error}</p>}
-      </Modal>
-      {confirmation}
+      {error && <span role="alert">{error}</span>}
     </>
   );
 }

@@ -169,9 +169,34 @@ test("DSH Gateway, sidebar and real Bash tool use the same private workspace as 
       slots[opts.name] = { ...opts, component };
     },
   });
+  let workspace, opened;
+  client.provide("sidebarRightTabs", {
+    register(tab) {
+      workspace = tab;
+      return () => {
+        workspace = undefined;
+      };
+    },
+  });
+  client.provide("sidebarRight", {
+    openTab(kind) {
+      opened = kind;
+    },
+  });
   await client.plugin(ClientGateway);
   await client.plugin(clientPlugin);
   assert.equal(slots["sidebar.panellist"].id, slots.main.key);
+  assert.equal(workspace.title(), "沙盒工作区");
+  assert.equal(slots["sidebar.right.pane.tab"].key, workspace.id);
+  assert.equal(slots["sidebar.right.pane.tab.title"].key, workspace.id);
+  for (const slot of [
+    "conversation.input.left",
+    "conversation.session.panel.environment.row",
+  ]) {
+    opened = undefined;
+    slots[slot].component({ sessionId: "one" }).props.openWorkspace();
+    assert.equal(opened, workspace.kind);
+  }
   const host = slots.main.component().props.children.find((c) => c.props.host)
     .props.host;
   const snapshot = await host({ op: "load", scope: "global" });

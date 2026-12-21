@@ -4,9 +4,19 @@ import { controls } from "./skin.js";
 import styles from "./native.css";
 import { IconHubOutlineRegular } from "@deepseek-ai/dsh-client-ui-primitives/client";
 import { SessionPanel } from "./panel.js";
+import { WorkspaceTab, type WorkspaceProps } from "./workspace-tab.js";
+import type {
+  ISidebarRight,
+  SidebarRightTabDefinition,
+} from "@deepseek-ai/dsh-client-ui-sidebar-right/client";
 import { remote } from "./wire.js";
 export const inject = ["slots", "remote"];
 const panel = "best-sandbox";
+const workspace = {
+  id: "@best-sandbox/dsh/workspace",
+  kind: "best-sandbox-workspace",
+  title: () => "沙盒工作区",
+};
 type Picker = NonNullable<
   React.ComponentProps<typeof SandboxConfigurator>["directoryPicker"]
 >;
@@ -19,6 +29,9 @@ type PageProps = {
 };
 type Client = {
   inject(names: string[], fn: (scope: Client) => void): unknown;
+  sidebarRight: ISidebarRight;
+  sidebarRightTabs: { register(tab: SidebarRightTabDefinition): () => void };
+  effect(fn: () => () => void): unknown;
   remote: {
     $mount(descriptor: typeof remote): Promise<() => Promise<void>>;
     bestSandbox: {
@@ -31,11 +44,9 @@ type Client = {
   };
   slots: {
     inject(slot: string, register: () => unknown): unknown;
-    register(
+    register<P = PageProps & { sessionId?: string }>(
       options: object,
-      component: (
-        props: PageProps & { sessionId?: string },
-      ) => React.ReactElement | null,
+      component: (props: P) => React.ReactElement | null,
     ): unknown;
   };
 };
@@ -58,24 +69,53 @@ export async function apply(context: Context) {
         return data.value;
       };
       const host: ConsoleHost = control;
-      for (const name of [
-        "conversation.session.panel.environment.row",
-        "conversation.input.left",
-      ]) {
-        scope.slots.inject(name, () =>
-          scope.slots.register(
-            { name, id: "best-sandbox", order: 15 },
-            ({ sessionId }) => (
-              <SessionPanel
-                seat={name.endsWith("row") ? "row" : "input"}
-                key={sessionId}
-                sessionId={sessionId}
+      scope.inject(["sidebarRight", "sidebarRightTabs"], (ctx) => {
+        ctx.effect(() => ctx.sidebarRightTabs.register(workspace));
+        ctx.slots.inject("sidebar.right.pane.tab", () =>
+          ctx.slots.register<WorkspaceProps>(
+            { name: "sidebar.right.pane.tab", key: workspace.id },
+            (props) => (
+              <WorkspaceTab
+                {...props}
+                key={props.sessionId}
                 control={control}
               />
             ),
           ),
         );
-      }
+        ctx.slots.inject("sidebar.right.pane.tab.title", () =>
+          ctx.slots.register(
+            { name: "sidebar.right.pane.tab.title", key: workspace.id },
+            () => (
+              <>
+                <IconHubOutlineRegular size={16} />
+                <span style={{ paddingInlineEnd: 30 }}>
+                  {workspace.title()}
+                </span>
+              </>
+            ),
+          ),
+        );
+        for (const name of [
+          "conversation.session.panel.environment.row",
+          "conversation.input.left",
+        ]) {
+          ctx.slots.inject(name, () =>
+            ctx.slots.register(
+              { name, id: "best-sandbox", order: 15 },
+              ({ sessionId }) => (
+                <SessionPanel
+                  seat={name.endsWith("row") ? "row" : "input"}
+                  key={sessionId}
+                  sessionId={sessionId}
+                  control={control}
+                  openWorkspace={() => ctx.sidebarRight.openTab(workspace.kind)}
+                />
+              ),
+            ),
+          );
+        }
+      });
       function Page({ renderFactorySlot }: PageProps = {}) {
         return (
           <div

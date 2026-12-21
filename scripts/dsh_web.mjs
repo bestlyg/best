@@ -360,14 +360,25 @@ async function verify() {
   await exact("执行环境设置已保存。默认值对新会话生效。").waitFor();
   await p.getByText("新会话", { exact: true }).first().click();
   await exact("会话执行环境").waitFor({ state: "hidden" });
+  const workspace = p.getByRole("region", { name: "沙盒工作区" });
+  const tool = (name) => workspace.getByRole("button", { name, exact: true });
+  const collapse = async () => {
+    await button("收起右侧边栏").click();
+    await workspace.waitFor({ state: "hidden" });
+  };
   await button(/沙盒工作区 · 默认沙盒/).click();
-  await p
-    .getByRole("dialog")
-    .getByText("沙盒工作区", { exact: true })
-    .waitFor();
+  await tool("打开工作区").waitFor();
+  assert.equal(await p.getByRole("dialog").count(), 0);
   assert.equal(await switcher.count(), 0);
   assert.equal(await exact("DSH 本机").count(), 0);
-  await p.keyboard.press("Escape");
+  await button(/沙盒工作区 · 默认沙盒/).click();
+  assert.equal(await workspace.count(), 1);
+  const workspaceChips = p
+    .locator("[data-dockkit-tab]")
+    .filter({ hasText: "沙盒工作区" });
+  assert.equal(await workspaceChips.count(), 1);
+  await shot("workspace-idle");
+  await collapse();
   await exact("沙盒配置").click();
   await button("默认执行环境 · 默认沙盒").waitFor();
   await exact("显示执行环境切换按钮").click();
@@ -412,11 +423,9 @@ async function verify() {
     assert.match(JSON.stringify(results[2]), /nested-tool/);
     assert.ok(!existsSync(join(project, "ptc.txt")));
     await button(/沙盒工作区 ·/).click();
-    const dialog = p.getByRole("dialog");
-    await dialog.getByText("ptc.txt", { exact: true }).click();
-    await dialog.getByText("ptc-guest", { exact: true }).waitFor();
-    await p.keyboard.press("Escape");
-    await dialog.waitFor({ state: "hidden" });
+    await tool("ptc.txt").click();
+    await workspace.getByText("ptc-guest", { exact: true }).waitFor();
+    await collapse();
     await run(
       ['inspect(saved);inspect(fs.readFileSync("nested.txt","utf8"))'],
       "QA retained PTC",
@@ -532,20 +541,25 @@ async function verify() {
   console.log(
     "same-turn permission upgrade, downgrade and file continuity passed",
   );
+  await button(/沙盒工作区 ·/).click();
+  await tool("case.txt").waitFor();
   await switcher.click();
   await exact("DSH 本机").click();
   await button(/^执行环境 · DSH 本机$/).waitFor();
+  await workspace.waitFor({ state: "hidden" });
+  await workspaceChips.waitFor({ state: "hidden" });
+  assert.equal(await button(/沙盒工作区 ·/).count(), 0);
   assert.equal(await p.getByRole("dialog").count(), 0);
   await switcher.click();
   await exact("默认沙盒").click();
   await button(/^执行环境 · 默认沙盒$/).waitFor();
   assert.equal(await p.getByRole("dialog").count(), 0);
   await button(/沙盒工作区 ·/).click();
-  await exact("工作区").click();
-  await exact("case.txt").waitFor();
-  await exact("保存并释放实例").click();
-  await exact("保存并释放实例").waitFor({ state: "hidden" });
-  await p.keyboard.press("Escape");
+  await tool("打开工作区").click();
+  await tool("case.txt").waitFor();
+  await tool("保存并释放实例").click();
+  await tool("打开工作区").waitFor();
+  await collapse();
   await p.getByText("新会话", { exact: true }).first().click();
   await exact("QA complete").waitFor({ state: "hidden" });
   await button("执行环境 · 默认沙盒").waitFor();
@@ -609,7 +623,7 @@ async function verify() {
         "bash",
         {
           command:
-            "test ! -f local-only.txt && cat case.txt && printf ' GUEST-ORDINARY'",
+            "test ! -f local-only.txt && mkdir -p reports/2026 && cp case.txt reports/2026/summary.md && cat case.txt && printf ' GUEST-ORDINARY'",
           description: "Read a file in the protected guest",
         },
       ],
@@ -671,51 +685,85 @@ async function verify() {
     "guest routing, local tool denial, workspace Bash, spill read/grep, configuration, Node and Workflow passed",
   );
   await workspaceButton.click();
-  const dialog = p.getByRole("dialog");
-  const input = dialog.locator("input[type=file]");
-  await exact("case.txt").waitFor();
+  await tool("case.txt").waitFor();
+  await tool("reports").click();
+  await tool("2026").click();
+  await tool("summary.md").waitFor();
+  assert.equal(await workspace.getByText("local-only.txt").count(), 0);
+  assert.equal(await workspace.locator("[aria-expanded=true]").count(), 2);
+  assert.equal(
+    await workspace
+      .locator(
+        '[data-files-entry="file"][data-files-path="/workspace/reports/2026/summary.md"]',
+      )
+      .count(),
+    1,
+  );
+  await shot("workspace-tree");
+  await tool("summary.md").click();
+  await workspace.getByText("VFS-CHECK", { exact: true }).waitFor();
+  await tool("返回工作区").click();
+  await tool("reports").click();
+  await tool("summary.md").waitFor({ state: "hidden" });
+  await tool("挂载目录").click();
+  await workspace.getByText(/仅浏览已授权/).waitFor();
+  assert.equal(await workspace.getByText("dsh-runtime").count(), 0);
+  await tool("返回工作区").click();
+  const input = workspace.locator("input[type=file]");
   await input.setInputFiles({
     name: "report.txt",
     mimeType: "text/plain",
     buffer: Buffer.from("verified report"),
   });
-  await exact("report.txt").click();
-  await exact("verified report").waitFor();
+  await tool("report.txt").click();
+  await workspace.getByText("verified report", { exact: true }).waitFor();
   await shot("preview");
-  const row = dialog.locator(".line").filter({ hasText: "report.txt" });
   const [download] = await Promise.all([
     p.waitForEvent("download"),
-    row.getByText("下载", { exact: true }).click(),
+    tool("下载").click(),
   ]);
   assert.equal(readFileSync(await download.path(), "utf8"), "verified report");
-  const restore = dialog.getByRole("button", { name: "恢复", exact: true });
-  const checkpoint = await restore
-    .first()
-    .locator("..")
-    .locator("span")
-    .first()
-    .innerText();
-  await exact("清空工作区").click();
+  await tool("返回工作区").click();
+  await tool("历史版本").click();
+  const restore = tool("恢复");
+  await restore.first().waitFor();
+  await shot("workspace-history");
+  const checkpoint = await workspace.locator("code").first().innerText();
+  await tool("清空工作区").click();
   await exact("确认").click();
-  await exact("report.txt").waitFor({ state: "hidden" });
-  await dialog
-    .locator(".line")
+  await tool("上传新文件").waitFor();
+  assert.equal(await tool("report.txt").count(), 0);
+  await tool("历史版本").click();
+  await workspace
+    .locator(".bs-version")
     .filter({ hasText: checkpoint })
     .first()
     .getByRole("button", { name: "恢复" })
     .click();
   await exact("确认").click();
-  await exact("report.txt").waitFor();
-  await exact("删除历史").click();
+  await tool("report.txt").waitFor();
+  await tool("历史版本").click();
+  await tool("删除历史").click();
   await exact("确认").click();
   await restore.nth(1).waitFor({ state: "hidden" });
-  await exact("保存并释放实例").click();
-  await exact("保存并释放实例").waitFor({ state: "hidden" });
-  await dialog.getByText("工作区", { exact: true }).click();
-  await exact("report.txt").waitFor();
-  await p.keyboard.press("Escape");
+  await tool("保存并释放实例").click();
+  await tool("打开工作区").click();
+  await tool("report.txt").waitFor();
+  await p.emulateMedia({ colorScheme: "dark" });
+  await wait(350);
+  await shot("workspace-dark");
+  await p.setViewportSize({ width: 390, height: 844 });
+  await wait(450);
+  await tool("report.txt").waitFor();
+  assert.ok(
+    await workspace.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+  );
+  await shot("workspace-mobile");
+  await collapse();
+  await p.setViewportSize({ width: 1280, height: 840 });
+  await p.emulateMedia({ colorScheme: "light" });
   console.log(
-    "workspace upload, preview, download, clear, restore, erase history and reopen passed",
+    "docked workspace, nested folders, upload, preview, download, history, restore, release, dark and mobile passed",
   );
   await exact("沙盒配置").click();
   await exact("基础配置").waitFor();

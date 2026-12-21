@@ -578,7 +578,11 @@ export class SandboxHost {
   root(id: string) {
     return this.aliases.get("session:" + id) ?? "session:" + id;
   }
-  async withSession<T>(id: string, fn: (w: World) => Promise<T>) {
+  async withSession<T>(
+    id: string,
+    fn: (w: World) => Promise<T>,
+    instanceId?: string,
+  ) {
     const p = this.sessions.get("session:" + id)?.policy;
     if (!p) throw Error("会话尚未注册");
     // PTC and the ExecHost transport can re-enter from a running tool. Pin
@@ -594,9 +598,11 @@ export class SandboxHost {
         (await this.live(id)) !== bound
       )
         throw Error("原执行环境已失效");
+      if (instanceId && bound.stats.id !== instanceId)
+        throw Error("实例已变化，请刷新");
       return fn(bound);
     }
-    return this.run(p, async () => fn(await this.world()));
+    return this.run(p, async () => fn(await this.world(instanceId)));
   }
   selected(id: string) {
     return this.selections.get(this.root(id));
@@ -1029,7 +1035,7 @@ export class SandboxHost {
       poolKey: hash(JSON.stringify([settings, cap, digest])),
     };
   }
-  async world() {
+  async world(instanceId?: string) {
     const requested = this.policy();
     if (this.local(requested.sessionId!)) throw Error("当前会话使用 DSH 本机");
     const scope = this.root(requested.sessionId!);
@@ -1053,6 +1059,10 @@ export class SandboxHost {
     await this.ready(requested.sessionId!);
     check();
     let live = this.active.get(scope);
+    // A docked tab may outlive a lease. Never provision a replacement on
+    // a stale refresh, download, or destructive workspace request.
+    if (instanceId && (!live || (await live).stats.id !== instanceId))
+      throw Error("实例已变化，请刷新");
     if (!live) {
       const reservation = this.reservations.then(async () => {
         if (this.closed) throw Error("沙盒管理器已关闭");

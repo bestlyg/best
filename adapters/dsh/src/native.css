@@ -1,5 +1,4 @@
-.bs-native,
-.bs-work {
+.bs-native {
   color: var(--dsw-alias-label-primary);
   font: inherit;
   font-size: 14px;
@@ -8,31 +7,25 @@
   --bs-secondary: var(--dsw-alias-label-secondary);
   --bs-line: var(--dsw-alias-border-l2);
   --bs-surface: var(--dsw-alias-bg-module-platform);
-}
-.bs-native {
   box-sizing: border-box;
   container-type: inline-size;
   max-width: 1056px;
   padding: 28px clamp(24px, 4vw, 48px) 48px;
   margin: auto;
 }
-.bs-native *,
-.bs-work * {
+.bs-native * {
   box-sizing: border-box;
 }
-.bs-native :is(header, .bs-actions, .bs-scope, .bs-checks, .bs-grant),
-.bs-work :is(.line, .bar) {
+.bs-native :is(header, .bs-actions, .bs-scope, .bs-checks, .bs-grant) {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
 }
-.bs-native :is(header, .bs-grant),
-.bs-work .line {
+.bs-native :is(header, .bs-grant) {
   justify-content: space-between;
 }
-.bs-native :is(h1, h2, p, pre),
-.bs-work :is(h3, p, pre) {
+.bs-native :is(h1, h2, p, pre) {
   margin: 0;
 }
 .bs-native > header {
@@ -55,14 +48,12 @@
   line-height: 30px;
   margin-bottom: 4px;
 }
-.bs-native h2,
-.bs-work h3 {
+.bs-native h2 {
   font-size: 15px;
   font-weight: 500;
   margin-bottom: 12px;
 }
-.bs-native :is(p, small),
-.bs-work :is(p, small) {
+.bs-native :is(p, small) {
   display: block;
   color: var(--bs-secondary);
   font-size: 13px;
@@ -71,8 +62,7 @@
 .bs-native :is(small, section > p + p) {
   margin-top: 4px;
 }
-.bs-native :is(section, .bs-summary, .bs-notice),
-.bs-work .group {
+.bs-native :is(section, .bs-summary, .bs-notice) {
   min-width: 0;
   padding: 18px;
   margin-bottom: 18px;
@@ -171,8 +161,7 @@
   top: 12px;
   min-width: 0;
 }
-.bs-native fieldset,
-.bs-work fieldset {
+.bs-native fieldset {
   border: 0;
   padding: 0;
   margin: 0;
@@ -211,8 +200,7 @@
   gap: 14px;
   margin: 12px 0;
 }
-.bs-native :is(.bs-mount, .bs-grant),
-.bs-work .line + .line {
+.bs-native :is(.bs-mount, .bs-grant) {
   border-top: 0.5px solid var(--bs-line);
   margin-top: 12px;
   padding-top: 12px;
@@ -223,8 +211,7 @@
 .bs-native .bs-summary .bs-actions {
   justify-content: space-between;
 }
-.bs-native :is(pre, textarea.bs-editor),
-.bs-work pre {
+.bs-native :is(pre, textarea.bs-editor) {
   background: var(--bs-surface);
   color: inherit;
   font:
@@ -254,8 +241,7 @@
 .bs-native .bs-ok {
   color: var(--dsw-alias-state-business-primary);
 }
-.bs-native .bs-bad,
-.bs-work [role="alert"] {
+.bs-native .bs-bad {
   color: var(--dsw-alias-state-error-primary, firebrick);
 }
 .bs-native summary {
@@ -264,38 +250,146 @@
 .bs-native .bs-scope button span {
   max-width: 240px;
 }
-.bs-work[role="dialog"] {
-  width: min(660px, 100%);
-  max-height: 100%;
+/* Match the native Files tab under DSH's tab strip, also in a split or float. */
+.bs-work {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  color: var(--dsw-alias-label-primary);
+  font-size: var(--dsh-content-font-size-secondary, 13px);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
-.bs-work .body {
+.bs-work > header,
+.bs-work > footer,
+.bs-work .bs-maintain,
+.bs-work .bs-version {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.bs-work > header {
+  box-sizing: border-box;
+  height: 38px;
+  padding: 0 6px 0 16px;
+  border-bottom: 0.5px solid var(--dsw-alias-border-l3);
+}
+.bs-work .bs-path {
+  min-width: 0;
+  margin-right: auto;
+}
+.bs-work .bs-tool {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--dsw-alias-label-secondary);
+  background: transparent;
+  border: 0;
+  border-radius: var(--dsw-radius-sm);
+  cursor: pointer;
+}
+.bs-work .bs-tool svg {
+  width: 15px;
+  height: 15px;
+}
+.bs-work .bs-tool:hover:enabled {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+.bs-work .bs-tool:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.bs-work .bs-body {
+  border: 0;
+  margin: 0;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
   overflow: auto;
+  margin-right: 2px;
+  padding: 8px 0 8px 8px;
+  scrollbar-gutter: stable;
   overscroll-behavior: contain;
 }
-.bs-work .bar {
-  margin-block: 14px;
+.bs-work .bs-body:disabled button {
+  cursor: default;
 }
-.bs-work .line button:first-child {
-  max-width: 100%;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.bs-work .bs-idle {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  gap: 8px;
+  text-align: center;
+  overflow: auto;
 }
-.bs-work .group {
-  margin: 14px 0;
+.bs-work .bs-idle svg {
+  color: var(--dsw-alias-label-tertiary);
 }
-.bs-work .group:last-child {
-  margin-bottom: 0;
+.bs-work .bs-idle strong {
+  font-weight: 500;
+}
+.bs-work p {
+  font-size: 12px;
+  margin: 0;
+  padding: 6px 14px;
+  color: var(--dsw-alias-label-secondary);
+}
+.bs-work > [role="alert"] {
+  color: var(--dsw-alias-state-error-primary, firebrick);
+}
+.bs-work .bs-idle p {
+  max-width: 272px;
+  padding: 0 0 8px;
+  text-wrap: balance;
+}
+.bs-work pre {
+  margin: 4px 8px;
+  font:
+    13px/1.65 ui-monospace,
+    monospace;
+  white-space: pre-wrap;
+  tab-size: 2;
 }
 .bs-work img {
+  display: block;
   max-width: 100%;
+  margin: auto;
 }
-.bs-work h3 {
-  margin: 16px 0 8px;
+.bs-work > footer,
+.bs-work .bs-maintain {
+  border-top: 0.5px solid var(--dsw-alias-border-l3);
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 8px 12px;
 }
-.bs-work .line > span:first-child {
+.bs-work > footer > div,
+.bs-work .bs-version > div {
+  display: grid;
   min-width: 0;
-  flex: 1;
+  gap: 2px;
+}
+.bs-work > footer > div {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+}
+.bs-work .bs-version {
+  justify-content: space-between;
+  padding: 8px;
+}
+.bs-work .bs-version code {
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
 }
 /* Match the permission selector next to the workspace button in the composer. */
 button.bs-workspace-trigger {
@@ -329,6 +423,18 @@ button.bs-workspace-trigger {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* Use the same compact breakpoint as DSH's permission selector. */
+@container (max-width: 460px) {
+  .bs-chooser span,
+  .bs-workspace-label {
+    display: none;
+  }
+  button.bs-workspace-trigger {
+    width: 28px;
+    padding: 0;
+    gap: 0;
+  }
 }
 .bs-chooser:hover {
   background: var(--dsw-alias-interactive-bg-hover);

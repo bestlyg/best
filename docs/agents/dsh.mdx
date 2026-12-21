@@ -54,7 +54,7 @@ await ctx.plugin(BestSandboxPtcRuntime, {
 
 Provider 可以直接使用 [`sandbox_manager`](./sandbox-manager#dsh) 管理当前会话的限额。若宿主自己提供管理工具，在适配器上设置 `allowAgentManagement: false` 避免重复注册。
 
-Web 客户端需要 Gateway Remote、布局与侧栏插槽。包清单的 `./client` 供 DSH 浏览器模块加载器使用，ESM 入口为 `./client-module`。若宿主采用手动装配，在客户端上下文中加载一次即可。下例的 `primitives` 来自 DSH 浏览器模块加载器提供的 `@deepseek-ai/dsh-client-ui-primitives/client`，不能在 Node 中直接执行该浏览器模块。
+Web 客户端需要 Gateway Remote、布局与侧栏插槽。包清单的 `./client` 供 DSH 浏览器模块加载器使用，ESM 入口为 `./client-module`。手动装配时，在客户端上下文中加载一次，并启用 `@deepseek-ai/dsh-client-ui-sidebar-right` 和 `@deepseek-ai/dsh-client-ui-sidebar-files`。前者提供会话标签和分栏，后者提供 `sidebar.files.tree` 目录树。[沙盒工作区](./dsh-native#history) 通过 BestSandbox 的会话接口逐层获取文件。下例的 `primitives` 来自 DSH 浏览器模块加载器提供的 `@deepseek-ai/dsh-client-ui-primitives/client`，不能在 Node 中直接执行该浏览器模块。
 
 ```ts
 import { createClient } from "@best-sandbox/dsh/client-module"

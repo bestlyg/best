@@ -25,7 +25,7 @@ export const remote: TypertRemoteContribution = {
     },
   ],
 };
-export function payload(value: string): Request {
+export function payload(value: string): Request & { instanceId?: string } {
   if (typeof value !== "string" || value.length > 300000)
     throw Error("请求过大");
   const input = JSON.parse(value);
@@ -36,8 +36,10 @@ export function payload(value: string): Request {
     typeof input.op !== "string" ||
     Object.keys(input).some(
       (k) =>
-        !["op", "scope", "revision", "text", "id"].includes(k) ||
-        typeof input[k] !== "string",
+        !(
+          ["op", "scope", "revision", "text", "id"].includes(k) ||
+          (k === "instanceId" && input.op.startsWith("workspace/"))
+        ) || typeof input[k] !== "string",
     )
   )
     throw Error("无效请求");

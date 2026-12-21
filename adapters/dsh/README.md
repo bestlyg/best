@@ -13,7 +13,8 @@
 1. 原生组合包新建的独立会话默认使用「DSH 本机」，输入框默认隐藏切换按钮。进入「沙盒配置 → 全局默认 → 基础配置 → [会话执行环境](https://bestlyg.github.io/best-sandbox/agents/dsh-native#execution-host)」，可将默认值改为「默认沙盒」，也可单独开启「显示执行环境切换按钮」。两项设置自动保存。
 2. 在「沙盒配置 → 基础配置 → 运行环境」选择本机、Docker、MicroVM · SSH、Cube 或 E2B。个人环境可[保存连接并测试](https://bestlyg.github.io/best-sandbox/agents/dsh#dsh-backends)，再保存到所选范围。远程执行会把工作区和已挂载的可见数据传给来宾。
 3. 打开「沙盒配置 → 宿主管理」检查工具。远程探针可能计费。在「文件挂载」中选择「添加文件夹」或「新建数据卷」，确认授权后加入草稿并保存。管理员限制了目录时，只能从授权列表中选择。
-4. 管理插件可直接打开 DSH 侧栏「插件」。模型工具 `plugin_manager` 需要在「DSH 本机」使用，沿用 DSH 审批。切换执行环境无需二次确认，空闲沙盒会先保存工作区并释放实例。运行中、终端占用和共享会话不能切换。管理员可用 `allowLocalHost: false` 禁止本机执行。
+4. 在沙盒会话中点击输入框的文件夹图标，在右侧栏打开[沙盒工作区](https://bestlyg.github.io/best-sandbox/agents/dsh-native#history)。展开目录、上传文件、预览和下载工作区文件，点时钟查看历史版本。收起侧栏后实例仍在运行，可用「保存并释放实例」主动回收。
+5. 管理插件可直接打开 DSH 侧栏「插件」。模型工具 `plugin_manager` 需要在「DSH 本机」使用，沿用 DSH 审批。切换执行环境无需二次确认，空闲沙盒会先保存工作区并释放实例。运行中、终端占用和共享会话不能切换。管理员可用 `allowLocalHost: false` 禁止本机执行。
 
 在输入框[切换权限](https://bestlyg.github.io/best-sandbox/agents/dsh-native#permission-change)后，当前对话会继续。提权会等待已有操作结束，降权会取消旧权限下的任务。新实例恢复最近保存的工作区文件，终端和 PTC 变量不会迁移。被取消的命令不会自动重试。
 
