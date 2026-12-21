@@ -371,7 +371,7 @@ HTTP 统计来自合成文件和本机测试源站，复测时应记录实际请
 
 ### 发布验证
 
-先在 GitHub Actions [手动试跑](./release#手动发布)，确认两个构建通过且上传任务已跳过。发布[正式 GitHub Release](./release#github-release) 后分别检查 npm 和 PyPI 的上传结果。仅更新文档时无需发布 SDK。
+先在 GitHub Actions [手动试跑](./release#手动发布)，确认两个构建通过且上传任务已跳过。[推送正式版本标签](./release#github-release)后，检查三平台测试、npm 和 PyPI 的上传结果及最终创建的 GitHub Release。仅更新文档时无需发布 SDK。
 
 ## 大摘要与文件交付
 

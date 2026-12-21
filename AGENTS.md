@@ -93,7 +93,7 @@ pnpm run build
 
 站点使用 Rspress 和 React，组件放在 [theme](theme/) 中。纯文字使用 Markdown，交互示例和图表使用 MDX。用 `pnpm run docs:dev` 开发，[文档站维护说明](docs/development.mdx#维护文档站)列出内容入口。
 
-按[生成规则](docs/release.mdx)更新字段和签名。根目录与两个 SDK 的 README 保持同步。站点验证依次运行 `pnpm run docs:build`、`pnpm run docs:test`，后者需要 Chrome。推送到 main 会触发 [Pages 部署](.github/workflows/docs.yml)，发布[正式 GitHub Release](docs/release.mdx#github-release) 会自动向 npm 和 PyPI 发包。验证发布工作流时从 main 手动运行并保留默认的 `dry_run`。
+按[生成规则](docs/release.mdx)更新字段和签名。根目录与两个 SDK 的 README 保持同步。站点验证依次运行 `pnpm run docs:build`、`pnpm run docs:test`，后者需要 Chrome。推送到 main 会触发 [Pages 部署](.github/workflows/docs.yml)，推送新的[正式版本标签](docs/release.mdx#github-release) `vX.Y.Z` 会触发 [Release](.github/workflows/release.yml)，测试通过后向 npm 和 PyPI 发包并创建 GitHub Release。验证发布工作流时从 main 手动运行并保留默认的 `dry_run`。
 
 ## 交接未完成的任务
 

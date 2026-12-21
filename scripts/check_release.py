@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def check_release(event, ref):
+def check_release(event, ref, release_sha=""):
     metadata = tomllib.loads((ROOT / "python/pyproject.toml").read_text())
     version = metadata["project"]["version"]
     if not re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", version):
@@ -20,8 +20,16 @@ def check_release(event, ref):
         if json.loads(manifest.read_text())["version"] != version:
             raise SystemExit(f"{directory}/package.json must match Python {version}")
 
-    expected = {"release": f"refs/tags/v{version}", "workflow_dispatch": "refs/heads/main"}
-    if event not in expected or ref != expected[event]:
+    tag = f"refs/tags/v{version}"
+    if event == "workflow_dispatch" and release_sha:
+        head = subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
+        ).strip()
+        if ref != tag or release_sha != head:
+            raise SystemExit(
+                "Publisher must build the exact tag and commit that passed tests"
+            )
+    elif (event, ref) not in {("push", tag), ("workflow_dispatch", "refs/heads/main")}:
         raise SystemExit(f"Unexpected ref {ref!r} for {event} and version {version}")
     subprocess.run(
         ["git", "merge-base", "--is-ancestor", "HEAD", "refs/remotes/origin/main"],
@@ -32,4 +40,8 @@ def check_release(event, ref):
 
 
 if __name__ == "__main__":
-    check_release(os.environ["GITHUB_EVENT_NAME"], os.environ["GITHUB_REF"])
+    check_release(
+        os.environ["GITHUB_EVENT_NAME"],
+        os.environ["GITHUB_REF"],
+        os.environ.get("RELEASE_SHA", ""),
+    )
