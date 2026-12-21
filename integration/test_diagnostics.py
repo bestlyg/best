@@ -15,7 +15,7 @@ def test_preflight_report_matches_across_sdks(tmp_path, missing):
     client = tmp_path / "missing-ssh" if missing else Path(sys.executable)
     config = tmp_path / "probe.toml"
     config.write_text(
-        '[backend]\ntype = "microvm"\n[backend.microvm]\n'
+        '[sandbox.backend]\ntype = "microvm"\n[sandbox.backend.microvm]\n'
         f'host = "private.invalid"\nssh = {json.dumps(str(client))}\n'
     )
     outputs = []

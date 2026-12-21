@@ -43,9 +43,9 @@ test("configure lifecycle in trusted TOML, reject unknown fields and overrides",
   const path = join(dir, "sandbox.toml");
   await writeFile(
     path,
-    "[lifecycle]\nsession_idle_seconds = 0\nsession_max_seconds = 0\n",
+    "[sandbox.lifecycle]\nsession_idle_seconds = 0\nsession_max_seconds = 0\n",
   );
-  await assert.rejects(SandboxConfig.fromFiles([path, path]), /first layer/);
+  await SandboxConfig.fromFiles([path, path]);
   const config = await SandboxConfig.fromFile(path);
   await assert.rejects(config.create({ lifecycle: {} }), /already configured/);
   const box = await config.create();

@@ -232,7 +232,7 @@ async function verify() {
   writeFileSync(join(base, "repo", "probe.txt"), "approved");
   writeFileSync(
     join(base, "grants.toml"),
-    '[mounts.repo]\ntype="directory"\npath=' +
+    '[sandbox.mounts.repo]\ntype="directory"\npath=' +
       JSON.stringify(join(base, "repo")) +
       "\nwritable=false\n",
   );
@@ -371,6 +371,8 @@ async function verify() {
   await exact("TOML").click();
   const editor = p.getByLabel("编辑 TOML");
   const settings = decode(await editor.inputValue());
+  assert.match(await editor.inputValue(), /\[host\.routing\]/);
+  assert.match(await editor.inputValue(), /\[sandbox\.backend\]/);
   assert.equal(settings.routing.default_host, "sandbox");
   assert.equal(settings.manager.max_instances, 6);
   assert.equal(settings.manager.idle_seconds, 240);
@@ -884,7 +886,7 @@ async function verify() {
   const imported = join(base, "imported");
   mkdirSync(imported);
   await importToml(
-    '[mounts.inbox]\ntype = "directory"\npath = ' +
+    '[sandbox.mounts.inbox]\ntype = "directory"\npath = ' +
       JSON.stringify(imported) +
       "\nwritable = true",
   );
@@ -925,7 +927,7 @@ async function verify() {
   console.log(
     "imported directory requires owner confirmation and reattaches read-only",
   );
-  const draft = "[limits]\ntimeout = 12\n";
+  const draft = "[sandbox.limits]\ntimeout = 12\n";
   await importToml(draft);
   await exact("编辑 TOML").waitFor();
   const exported = await downloadToml("下载 TOML");
@@ -937,7 +939,7 @@ async function verify() {
   await importToml("[bad");
   await p.getByText(/导入失败/).waitFor();
   assert.equal(await p.getByLabel("编辑 TOML").inputValue(), exported);
-  await importToml("[manager]\nmax_instances = 0");
+  await importToml("[sandbox]\n[host.manager]\nmax_instances = 0");
   await p.getByText(/宿主设置无效/).waitFor();
   assert.equal(await p.getByLabel("编辑 TOML").inputValue(), exported);
   await exact("权限策略").click();
@@ -994,7 +996,7 @@ async function verify() {
   await shot("volume-mounts");
   const mounted = await downloadToml("下载 TOML");
   assert.ok(mounted.includes(folder));
-  assert.match(mounted, /\[mounts.results\][^[]*writable\s*=\s*true/);
+  assert.match(mounted, /\[sandbox\.mounts\.results\][^[]*writable\s*=\s*true/);
   await exact("新建数据卷").click();
   for (const label of [
     "宿主文件夹",
@@ -1111,6 +1113,39 @@ async function verify() {
   await p.emulateMedia({ colorScheme: "dark" });
   await wait(350);
   await shot("dark");
+  // Editing one field must not copy the global host, backend or grants.
+  await button(/^配置范围 ·/).click();
+  await p
+    .getByText(/^工作区 ·/)
+    .filter({ visible: true })
+    .first()
+    .click();
+  await exact("未设置的字段继承上级").waitFor();
+  await exact("资源限制").click();
+  const timeoutField = p.getByLabel("执行超时（秒）");
+  assert.equal(await timeoutField.getAttribute("placeholder"), "12");
+  await timeoutField.fill("8");
+  const delta = decode(await downloadToml("下载 TOML"));
+  assert.deepEqual(JSON.parse(JSON.stringify(delta)), {
+    limits: { timeout: 8 },
+  });
+  await exact("保存配置").click();
+  await p.getByText(/已保存，下次创建实例/).waitFor();
+  await timeoutField.scrollIntoViewIfNeeded();
+  await shot("workspace-limits");
+  await exact("TOML").click();
+  await exact("预览生效配置").click();
+  const scoped = decode(await downloadToml("下载生效 TOML"));
+  assert.equal(scoped.limits.timeout, 8);
+  assert.equal(scoped.manager, undefined);
+  assert.equal(scoped.mounts.repo.type, "directory");
+  await exact("资源限制").click();
+  await button("恢复继承 limits.timeout").click();
+  assert.equal(await timeoutField.getAttribute("placeholder"), "12");
+  assert.deepEqual(decode(await downloadToml("下载 TOML")), {});
+  await exact("保存配置").click();
+  await p.getByText(/已保存，下次创建实例/).waitFor();
+  console.log("scope delta, effective download and per-field reset passed");
   await exact("插件").click();
   await exact("BestSandbox").scrollIntoViewIfNeeded();
   await shot("plugins");

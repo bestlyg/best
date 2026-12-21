@@ -50,10 +50,10 @@ const backend = new E2BSandboxBackend({
 <Tab label="TOML">
 
 ```toml
-[backend]
+[sandbox.backend]
 type = "e2b"
 
-[backend.e2b]
+[sandbox.backend.e2b]
 template = "python-bwrap"
 api_key_file = "/run/secrets/compute-key"
 volume_mode = "sync"

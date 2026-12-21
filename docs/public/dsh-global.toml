@@ -1,16 +1,16 @@
 # DSH → 沙盒配置 → 全局默认 → 导入
 # 新会话使用本地隔离后端。无需授权任何项目目录。
-[manager]
+[host.manager]
 max_instances = 16
 idle_seconds = 300
 
-[routing]
+[host.routing]
 default_host = "sandbox"
 show_switcher = true
 
-[backend]
+[sandbox.backend]
 type = "local"
 
-[limits]
+[sandbox.limits]
 timeout = 120
 output_bytes = 1048576

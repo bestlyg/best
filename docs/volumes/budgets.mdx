@@ -34,7 +34,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 <Tab label="sandbox.toml">
 
 ```toml
-[limits]
+[sandbox.limits]
 timeout = 20
 process_cache_bytes = 67108864
 execution_cache_bytes = 8388608
@@ -104,7 +104,7 @@ const box = Sandbox.create({ limits })
 
 </Tabs>
 
-读取文件时，Python 使用 `SandboxConfig.from_file("sandbox.toml").create()`，TypeScript 先安装 `pnpm add smol-toml@^1.4.2`，再使用 `await (await SandboxConfig.fromFile("sandbox.toml")).create()`。请从各自的 SDK 导入 `SandboxConfig`。只有第一层 TOML 能设置 `[limits]`。配置文件已设置该表时，重复传入程序参数会报错。调用时的 `timeout` 只能缩短脚本时限。
+读取文件时，Python 使用 `SandboxConfig.from_file("sandbox.toml").create()`，TypeScript 先安装 `pnpm add smol-toml@^1.4.2`，再使用 `await (await SandboxConfig.fromFile("sandbox.toml")).create()`。请从各自的 SDK 导入 `SandboxConfig`。多层 TOML 按字段合并 `[sandbox.limits]`。配置文件已设置该表时，重复传入程序参数会报错。调用时的 `timeout` 只能缩短脚本时限。
 
 ## 默认值和计量范围
 

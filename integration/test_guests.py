@@ -45,7 +45,7 @@ def test_guest_probe(tmp_path, kind, language, monkeypatch, preinstalled):
     )
     config = tmp_path / "probe.toml"
     config.write_text(
-        f'[backend]\ntype="{kind}"\n[backend.{kind}]\n'
+        f'[sandbox.backend]\ntype="{kind}"\n[sandbox.backend.{kind}]\n'
         + "".join(f"{key} = {json.dumps(value)}\n" for key, value in options.items())
     )
     result = subprocess.run(

@@ -14,7 +14,7 @@ PROFILE = "permissions.*"
 NOTES = {
     "mounts": (
         "`{}`",
-        "受信宿主目录映射。只有第一份配置可设置，目标名不能和程序提供的挂载重复。",
+        "受信宿主目录映射。分层时整表替换，目标名不能和程序提供的挂载重复。",
     ),
     "mounts.*": (
         None,
@@ -39,23 +39,23 @@ NOTES = {
     ),
     "workspace_mode": (
         "sync",
-        "私有工作区的传输方式，增量传输要求双向通道。仅第一份配置可指定。",
+        "私有工作区的传输方式，增量传输要求双向通道。后层可覆盖。",
     ),
     "workspace_commit": (
         "success",
-        "执行成功、完整退出或由宿主手动提交。仅第一份配置可指定。",
+        "执行成功、完整退出或由宿主手动提交。后层可覆盖。",
     ),
     "lifecycle": (
         "按字段默认",
-        "SDK 的[会话生命周期](../concepts/session#expiry)。只有首层可配置。已配置时不能在 create 中重复指定。",
+        "SDK 的[会话生命周期](../concepts/session#expiry)。按字段继承。已配置时不能在 create 中重复指定。",
     ),
     "limits": (
         "按平台默认",
-        "宿主资源上限。仅第一份配置可指定。详见[资源限制](../concepts/isolation#资源限制)。",
+        "宿主资源上限。后层可覆盖。详见[资源限制](../concepts/isolation#资源限制)。",
     ),
     "runtimes": (
         'Python `["bash", "python"]`，Node `["bash", "ts"]`',
-        "按顺序启用脚本入口。显式列表整体替换默认值，执行端要安装对应解释器。只有第一份文件能设置。",
+        "按顺序启用脚本入口。显式列表整体替换默认值，执行端要安装对应解释器。分层时整体替换。",
     ),
     "default_permissions": (
         "不选命名模板",
@@ -68,7 +68,7 @@ NOTES = {
     ),
     "backend": (
         "自动选择本机后端",
-        "选择执行环境并设置各后端参数。只有第一份文件能声明此表及其子表。详见 [backend](./backend)。",
+        "选择执行环境并设置各后端参数。后层整体替换。上层已有挂载时必须重新声明或清空挂载。详见 [backend](./backend)。",
     ),
     "permissions": (
         "`{}`",
@@ -189,7 +189,8 @@ for backend, mode in (("cube", "fuse"), ("e2b", "sync")):
             "单个后端对象的实例总上限，包含使用中和空闲实例。容量不足时先尝试回收空闲实例，仍无容量则报错。",
         ),
         "failure_retention_seconds": (
-            "`0`","最后一次命令明确返回非零状态后，关闭会话时隔离保留实例的最长秒数。默认关闭。保留实例占用配额，容量不足、关闭后端或提供方回收可提前结束。授权撤销时应调用会话失效接口。"
+            "`0`",
+            "最后一次命令明确返回非零状态后，关闭会话时隔离保留实例的最长秒数。默认关闭。保留实例占用配额，容量不足、关闭后端或提供方回收可提前结束。授权撤销时应调用会话失效接口。",
         ),
         "idle_seconds": (
             "`0`",
@@ -326,8 +327,8 @@ def render(path, field, required, note, admin):
         .replace(".", "-")
         .replace("_", "-")
     )
-    key = ("requirements.toml · " if admin else "") + path
-    display = path.replace("*", "&#42;")
+    key = ("requirements.toml · " if admin else "sandbox.") + path
+    display = ("" if admin else "sandbox.") + path.replace("*", "&#42;")
     member = (
         f'<a class="api-member" id="{anchor}" data-path="{key}" href="#{anchor}"><code>{display}</code></a>'
         f'<br><code class="api-type">{kind}</code><br><small>{status}</small>'
@@ -338,6 +339,9 @@ def render(path, field, required, note, admin):
 def check_example(source, paths, page):
     # Each example is a standalone file and demonstrates every row on its page.
     sample = tomllib.loads(re.search(r"```toml\n(.*?)\n```", source, re.DOTALL)[1])
+
+    if page != "requirements":
+        sample = sample["sandbox"]
 
     def present(value, parts):
         if not parts:
@@ -437,6 +441,7 @@ def main():
     for name, notes in [("sandbox", NOTES), ("requirements", LIMITS)]:
         schema = json.loads((DOCS / "public" / f"{name}.schema.json").read_text())
         if name == "sandbox":
+            schema = {**schema["properties"]["sandbox"], "$defs": schema["$defs"]}
             generate_limits(schema["properties"]["limits"]["properties"], check)
             for name_, spec in schema["properties"]["lifecycle"]["properties"].items():
                 NOTES[f"lifecycle.{name_}"] = (
@@ -500,10 +505,13 @@ def main():
                 if page in ("env", "permissions", "backend", "mounts")
                 else "backend." + page,
             )
+            if page not in ("sandbox", "requirements"):
+                label = "sandbox." + label
             title = sources[page].read_text().split("# ", 1)[1].splitlines()[0]
             index.append(f"- [{label}](./toml/{page}) {title}")
+            prefix = "" if page == "requirements" else "sandbox."
             links = [
-                f'<a href="./toml/{page}#{anchor}">{path.replace("*", "&#42;")}</a>'
+                f'<a href="./toml/{page}#{anchor}">{prefix}{path.replace("*", "&#42;")}</a>'
                 for path, (anchor, _) in pages[page].items()
             ]
             index.append('  <span class="toml-links">' + " ".join(links) + "</span>")

@@ -66,3 +66,34 @@ if (input.schemas) {
   }
   console.log(JSON.stringify({ cases, results }));
 }
+
+if (input.schemas) {
+  const ajv = new Ajv2020({ strict: false });
+  const read = (name) =>
+    JSON.parse(readFileSync("docs/public/" + name + ".schema.json", "utf8"));
+  ajv.addSchema(read("sandbox"), "sandbox.schema.json");
+  const valid = ajv.compile(read("dsh-settings"));
+  const sandbox = {
+    backend: { type: "local" },
+    mounts: { data: { type: "http" } },
+  };
+  assert.ok(
+    valid({
+      host: {
+        manager: { max_instances: 2 },
+        routing: { default_host: "local" },
+      },
+      sandbox,
+    }),
+    JSON.stringify(valid.errors),
+  );
+  for (const bad of [
+    { manager: {}, sandbox },
+    { sandbox, scope: "global" },
+    { host: { routing: { show_switcher: 1 } }, sandbox },
+    { sandbox: { env: { A: "test" } } },
+    { sandbox: { mounts: { repo: { type: "directory" } } } },
+    { sandbox: { runtimes: ["ts"] } },
+  ])
+    assert.equal(valid(bad), false);
+}

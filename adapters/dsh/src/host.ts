@@ -33,6 +33,10 @@ import {
   volumeTypes,
   volumeNameIssue,
   decode,
+  parseTable,
+  hostToml,
+  resolveScope,
+  fieldPaths,
   initial,
   serialize,
   type Config,
@@ -267,7 +271,7 @@ export class SandboxHost {
           this.controls.routing.defaultHost = "sandbox";
         console.warn("无法读取 DSH 全局设置，已使用沙盒和宿主实例限制");
       }
-      this.applySettings(dshDraft("", this.controls).settings!);
+      this.applySettings(dshDraft(serialize({}), this.controls).settings!);
     }
   }
   private applySettings({ manager, routing }: Settings) {
@@ -694,48 +698,74 @@ export class SandboxHost {
       if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
     }
   }
-  private async inherited(scope: string) {
+  private async inherited(scope: string, editable = false) {
+    const workspace = this.sessions.get(scope)?.workspace;
     const chain = [
-      ...new Set([scope, this.sessions.get(scope)?.workspace, "global"]),
+      ...new Set(["global", ...(workspace ? [workspace] : []), scope]),
     ];
-    for (const source of chain)
-      if (source) {
-        const saved = await this.read(source);
-        if (saved === undefined && source !== "global") continue;
-        const text = saved ?? serialize(initial);
-        const revision = hash(
-          saved === undefined ? "default" + text : source + "\0" + text,
-        );
-        if (source !== "global") return { text, source, revision };
-        // Host controls never enter a workspace, session, agent override or SDK.
-        let visible = text;
-        try {
-          const config = decode(text);
-          if (scope === "global")
-            visible = dshDraft(text, this.controls, config).text;
-          else {
-            const { manager, routing, ...sandbox } = config;
-            if (manager || routing) visible = serialize(sandbox);
-          }
-        } catch {
-          // Keep a damaged file editable. Validation blocks use until fixed.
+    const revisions: (string | undefined)[] = [];
+    const origins: Record<string, string> = {};
+    let parent: Config = {};
+    let source = "global";
+    for (const key of chain) {
+      const saved = await this.read(key);
+      revisions.push(key, saved);
+      const global = key === "global";
+      const current = key === scope;
+      const local = saved ?? serialize(global ? initial : {});
+      if (saved !== undefined) source = key;
+      const revision = hash(JSON.stringify(revisions));
+      try {
+        const draft = dshDraft(local, global ? this.controls : undefined);
+        const merged = global
+          ? draft.sandbox
+          : resolveScope(parent, draft.sandbox);
+        if (current) {
+          const text = global ? draft.text : serialize(merged);
+          // The editor gets the local delta and read-only context separately.
+          // Only sandbox values may cross the boundary into a child scope.
+          return {
+            text,
+            scopeText: draft.text,
+            parent: global ? undefined : parent,
+            origins,
+            revision,
+            source,
+          };
         }
-        return { text: visible, source, revision };
+        for (const path of fieldPaths(draft.sandbox)) origins[path] = key;
+        if (draft.sandbox.permissions && !draft.sandbox.default_permissions)
+          delete origins.default_permissions;
+        parent = merged;
+      } catch (err) {
+        // A broken local layer can be repaired or reset, never executed.
+        if (!current || !editable) throw err;
+        return {
+          text: local,
+          scopeText: local,
+          parent: global ? undefined : parent,
+          origins,
+          revision,
+          source,
+        };
       }
+    }
     throw Error("配置范围不存在");
   }
-  private async effective(scope: string) {
+  private async effective(scope: string, editable = false) {
     const session = this.sessions.get(scope);
-    if (!session?.adjustment) return this.inherited(scope);
+    if (!session?.adjustment) return this.inherited(scope, editable);
     const { layer, overrides } = await this.agentLayer(scope, session);
     if (!overrides) return layer;
-    const raw = decode(layer.text);
-    const text = serialize({
-      ...raw,
-      limits: { ...raw.limits, ...overrides },
-    });
+    const adjust = (text: string) => {
+      const raw = decode(text);
+      return serialize({ ...raw, limits: { ...raw.limits, ...overrides } });
+    };
+    const text = adjust(layer.text);
     return {
+      ...layer,
       text,
+      scopeText: adjust(layer.scopeText),
       source: scope,
       revision: hash(layer.revision + "\0" + text),
     };
@@ -980,7 +1010,7 @@ export class SandboxHost {
     const approved = { ...connections?.approved, ...base.backend };
     const raw = checked(text, Object.keys(approved), !!this.volumes);
     const cap = this.opts.requirements
-      ? decode(await readFile(this.opts.requirements, "utf8"))
+      ? parseTable(await readFile(this.opts.requirements, "utf8"))
       : undefined;
     if (raw.env || raw.workspace_commit === "manual")
       throw Error("DSH 不接受脚本环境变量或手动提交");
@@ -1500,13 +1530,26 @@ export class SandboxHost {
     let effectiveText: string | undefined;
     let templates: Snapshot["templates"],
       reconciliation: Snapshot["reconciliation"];
-    const draft = () => {
+    const currentScope = async () => {
+      const current = await this.effective(scope, true);
+      if (
+        (op === "save" || op === "reset" || req.revision !== undefined) &&
+        current.revision !== req.revision
+      )
+        throw Error("配置已由其他窗口更改，请重新加载");
+      return current;
+    };
+    const draft = (parent?: Config) => {
       if (typeof req.text !== "string") throw Error("缺少配置");
       const { text, sandbox, settings } = dshDraft(
         req.text,
         scope === "global" ? this.controls : undefined,
       );
-      return { settings, sdk: settings ? serialize(sandbox) : text, text };
+      return {
+        settings,
+        sdk: serialize(parent ? resolveScope(parent, sandbox) : sandbox),
+        text: parent && !Object.keys(sandbox).length ? undefined : text,
+      };
     };
     if (op === "save-backend" || op === "remove-backend") {
       const connections = this.connections;
@@ -1633,11 +1676,10 @@ export class SandboxHost {
         notice = "已释放，下一次调用将创建新实例";
       }
     } else if (op === "reset" || op === "save") {
-      if ((await this.effective(scope)).revision !== req.revision)
-        throw Error("配置已由其他窗口更改，请重新加载");
+      const current = await currentScope();
       if (scope === "global" && op === "reset")
         throw Error("全局默认不能恢复继承");
-      const next = op === "save" ? draft() : undefined;
+      const next = op === "save" ? draft(current.parent) : undefined;
       const text = next?.text;
       if (next) {
         const { config, attached } = await this.configuration(next.sdk);
@@ -1681,7 +1723,7 @@ export class SandboxHost {
       op === "probe" ||
       op === "preview"
     ) {
-      const { sdk, settings } = draft();
+      const { sdk, settings } = draft((await currentScope()).parent);
       const { config, raw, key, limits, attached } =
         await this.configuration(sdk);
       const box = await config.create();
@@ -1689,7 +1731,7 @@ export class SandboxHost {
         if (op === "preview") {
           const session = await box.spawn({ mounts: attached });
           effectiveText = effectiveToml(raw, key, limits, box, session);
-          if (settings) effectiveText += "\n" + serialize(settings);
+          if (settings) effectiveText += "\n" + hostToml(settings);
         } else if (op === "tools") {
           const s = await box.spawn({ mounts: attached });
           const tools = ["bash", "node", "python3", "pnpm", "uv", "rg", "dsh"];
@@ -1779,11 +1821,13 @@ export class SandboxHost {
       cube: false,
     };
     let fixed: Config = {};
+    let ceilings: Snapshot["ceilings"];
     if (this.opts.base) {
       const { limits, mounts, backend } = checked(
         await readFile(this.opts.base, "utf8"),
       );
       fixed = backend ?? {};
+      ceilings = limits;
       management.backends = [
         ...new Set([
           ...management.backends,
@@ -1833,7 +1877,7 @@ export class SandboxHost {
         "可选数据卷 · " + management.mounts.map((g) => "/" + g.name).join("、"),
       );
     if (this.opts.requirements) {
-      const { filesystem } = decode(
+      const { filesystem } = parseTable(
         await readFile(this.opts.requirements, "utf8"),
       );
       restrictions.push(
@@ -1844,7 +1888,8 @@ export class SandboxHost {
       );
     }
     return {
-      ...(await this.effective(scope)),
+      ...(await this.effective(scope, true)),
+      ceilings,
       scope,
       scopes,
       instances,

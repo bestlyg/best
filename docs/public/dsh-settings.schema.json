@@ -1,23 +1,109 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "DSH 全局配置中的宿主设置",
+  "title": "DSH 全局配置与沙盒设置",
   "type": "object",
   "additionalProperties": false,
+  "required": ["sandbox"],
   "properties": {
-    "manager": {
+    "sandbox": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "max_instances": { "type": "integer", "minimum": 1, "maximum": 9007199254740991, "default": 16 },
-        "idle_seconds": { "type": "integer", "minimum": 1, "maximum": 9007199254740991, "default": 300 }
+        "workspace_mode": {
+          "$ref": "./sandbox.schema.json#/properties/sandbox/properties/workspace_mode"
+        },
+        "workspace_commit": {
+          "enum": [
+            "success",
+            "completed"
+          ]
+        },
+        "lifecycle": {
+          "$ref": "./sandbox.schema.json#/properties/sandbox/properties/lifecycle"
+        },
+        "limits": {
+          "$ref": "./sandbox.schema.json#/properties/sandbox/properties/limits"
+        },
+        "runtimes": {
+          "$ref": "./sandbox.schema.json#/properties/sandbox/properties/runtimes",
+          "contains": {
+            "const": "bash"
+          }
+        },
+        "backend": {
+          "$ref": "./sandbox.schema.json#/properties/sandbox/properties/backend"
+        },
+        "default_permissions": {
+          "$ref": "./sandbox.schema.json#/properties/sandbox/properties/default_permissions"
+        },
+        "permissions": {
+          "$ref": "./sandbox.schema.json#/properties/sandbox/properties/permissions"
+        },
+        "mounts": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "./sandbox.schema.json#/properties/sandbox/properties/mounts/propertyNames"
+          },
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "$ref": "./sandbox.schema.json#/properties/sandbox/properties/mounts/additionalProperties"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "file",
+                      "memory",
+                      "http",
+                      "s3",
+                      "webdav",
+                      "database",
+                      "archive",
+                      "git",
+                      "manifest",
+                      "sub",
+                      "composite",
+                      "overlay",
+                      "generated"
+                    ]
+                  },
+                  "writable": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            ]
+          }
+        }
       }
     },
-    "routing": {
+    "host": {
+      "minProperties": 1,
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "default_host": { "enum": ["sandbox", "local"] },
-        "show_switcher": { "type": "boolean", "default": false }
+        "manager": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "max_instances": { "type": "integer", "minimum": 1, "maximum": 9007199254740991, "default": 16 },
+            "idle_seconds": { "type": "integer", "minimum": 1, "maximum": 9007199254740991, "default": 300 }
+          }
+        },
+        "routing": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "default_host": { "enum": ["sandbox", "local"] },
+            "show_switcher": { "type": "boolean", "default": false }
+          }
+        }
       }
     }
   }

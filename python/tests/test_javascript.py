@@ -60,8 +60,7 @@ async def test_runtime_selection_and_protocol(tmp_path, monkeypatch):
             b.Sandbox.create(runtimes=bad)
     with pytest.raises(ValueError):
         b.Command("node", input=Label, output=Text, handler=lambda *_: Text(""))
-    with pytest.raises(PermissionError):
-        b.SandboxConfig.from_files([HERE / "base.toml", HERE / "javascript.toml"])
+    b.SandboxConfig.from_files([HERE / "base.toml", HERE / "javascript.toml"])
     box = b.Sandbox.create()
     async with box.spawn() as s:
         assert s.runtimes == ("bash", "python")

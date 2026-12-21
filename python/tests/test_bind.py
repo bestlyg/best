@@ -15,12 +15,12 @@ write = b.VolumeCapabilities.read_write()
 def test_bind_config(tmp_path):
     config = tmp_path / "sandbox.toml"
     config.write_text(f"""
-[backend]
+[sandbox.backend]
 type = "docker"
-[backend.docker]
+[sandbox.backend.docker]
 image = "{IMAGE}"
 lifecycle = "session"
-[mounts.project]
+[sandbox.mounts.project]
 type = "directory"
 path = '{tmp_path}'
 mode = "bind"
@@ -34,9 +34,9 @@ writable = true
     with pytest.raises(ValueError, match="Duplicate"):
         c.create(mounts={"/project": b.MemoryVolume()})
     base = tmp_path / "base.toml"
-    base.touch()
+    base.write_text('[sandbox.backend]\ntype="local"')
     with pytest.raises(PermissionError, match="mounts"):
-        b.SandboxConfig.from_files([base, config])
+        b.SandboxConfig.from_files([config, base])
     for opts in [{"path": "."}, {"writable": 1}, {"mode": "fuse"}, {"type": "http"}]:
         with pytest.raises(ValueError):
             b.SandboxConfig(

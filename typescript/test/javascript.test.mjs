@@ -78,13 +78,10 @@ test("runtime selection rejects invalid entries and disabled calls before comput
       }),
     /Reserved/,
   );
-  await assert.rejects(
-    b.SandboxConfig.fromFiles([
-      fixture("base.toml"),
-      fixture("javascript.toml"),
-    ]),
-    /first/,
-  );
+  await b.SandboxConfig.fromFiles([
+    fixture("base.toml"),
+    fixture("javascript.toml"),
+  ]);
   const box = b.Sandbox.create();
   const s = await box.spawn();
   try {

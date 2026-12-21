@@ -7,7 +7,7 @@ pageClass: api-reference toml-detail
 
 [TOML 字段索引](../toml) · [加载配置](../configuration#分层加载) · [校验规则](/sandbox.schema.json)
 
-在 `[permissions.模板名.filesystem]` 中使用沙箱逻辑绝对路径。拒绝规则对指定路径以及它下面的所有目录和文件生效。
+在 `[sandbox.permissions.模板名.filesystem]` 中使用沙箱逻辑绝对路径。拒绝规则对指定路径以及它下面的所有目录和文件生效。
 
 ## 字段
 
@@ -15,17 +15,18 @@ pageClass: api-reference toml-detail
 
 | 字段与类型 | 用途与约束 |
 | --- | --- |
-| <a class="api-member" id="permissions-profile-filesystem-deny-read" data-path="permissions.*.filesystem.deny_read" href="#permissions-profile-filesystem-deny-read"><code>permissions.&#42;.filesystem.deny_read</code></a><br><code class="api-type">字符串数组</code><br><small>可选 · 默认 `[]`</small> | 拒绝读取指定逻辑路径及其子路径，同时禁止写入。按完整路径段匹配，`/workspace/raw` 不会匹配 `/workspace/raw2`。 |
-| <a class="api-member" id="permissions-profile-filesystem-deny-write" data-path="permissions.*.filesystem.deny_write" href="#permissions-profile-filesystem-deny-write"><code>permissions.&#42;.filesystem.deny_write</code></a><br><code class="api-type">字符串数组</code><br><small>可选 · 默认 `[]`</small> | 拒绝在指定逻辑路径及其子路径下创建、修改和删除文件。读取仍取决于卷能力和读权限。 |
+| <a class="api-member" id="permissions-profile-filesystem-deny-read" data-path="sandbox.permissions.*.filesystem.deny_read" href="#permissions-profile-filesystem-deny-read"><code>sandbox.permissions.&#42;.filesystem.deny_read</code></a><br><code class="api-type">字符串数组</code><br><small>可选 · 默认 `[]`</small> | 拒绝读取指定逻辑路径及其子路径，同时禁止写入。按完整路径段匹配，`/workspace/raw` 不会匹配 `/workspace/raw2`。 |
+| <a class="api-member" id="permissions-profile-filesystem-deny-write" data-path="sandbox.permissions.*.filesystem.deny_write" href="#permissions-profile-filesystem-deny-write"><code>sandbox.permissions.&#42;.filesystem.deny_write</code></a><br><code class="api-type">字符串数组</code><br><small>可选 · 默认 `[]`</small> | 拒绝在指定逻辑路径及其子路径下创建、修改和删除文件。读取仍取决于卷能力和读权限。 |
 
 <!-- /fields -->
 
 ## sandbox.toml 示例
 
 ```toml
+[sandbox]
 default_permissions = "reports"
 
-[permissions.reports.filesystem]
+[sandbox.permissions.reports.filesystem]
 deny_read = ["/workspace/private"]
 deny_write = ["/workspace/final"]
 ```

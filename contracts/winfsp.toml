@@ -1,5 +1,5 @@
-[backend]
+[sandbox.backend]
 type = "winfsp"
 
-[backend.winfsp]
+[sandbox.backend.winfsp]
 volume_mode = "fuse"

@@ -62,7 +62,7 @@ dsh plugin --profile web add @best-sandbox/dsh@0.9.1
 | 默认执行环境 | 「DSH 本机」使用本机工具。「默认沙盒」使用[执行后端](./dsh#dsh-backends)和[文件挂载](./dsh#dsh-volumes)中的配置，按需启动实例 |
 | 显示执行环境切换按钮 | 开启后，输入框显示当前环境。点开菜单选择本机、默认沙盒或获准的沙盒预设，选择后立即生效，无需二次确认。关闭后隐藏菜单，沙盒会话仍可打开工作区 |
 
-两项设置对应 [global.toml](./dsh#global-toml) 中的 `routing.default_host` 和 `routing.show_switcher`。修改表单或导入 TOML 后，点「保存配置」一起提交。默认值适用于新会话和 DSH 复用的空白会话。执行过任务、打开过沙盒实例或已手动选择环境的会话保留当前选择。关闭按钮不改变已有会话的执行位置。
+两项设置对应 [global.toml](./dsh#global-toml) 中的 `host.routing.default_host` 和 `host.routing.show_switcher`。修改表单或导入 TOML 后，点「保存配置」一起提交。默认值适用于新会话和 DSH 复用的空白会话。执行过任务、打开过沙盒实例或已手动选择环境的会话保留当前选择。关闭按钮不改变已有会话的执行位置。
 
 **切换前的数据处理**　切出空闲沙盒时，适配器先保存工作区并释放实例。回到沙盒可恢复文件，进程和 PTC 内存变量会丢失。沙盒文件不会复制到本机项目。正在执行任务、占用终端或共享工作区时不能切换。已有 Worktree 绑定可能导致 DSH 拒绝切换。手动选择只影响当前会话，销毁后不保留。子会话不会自动获得本机权限。
 
@@ -86,7 +86,7 @@ dsh plugin --profile web add @best-sandbox/dsh@0.9.1
 |---|---|
 | 管理 DSH 插件、使用原项目和本机开发工具 | 选「DSH 本机」。`plugin_manager` 仍由 DSH 控制，必须已安装并满足它自己的授权要求。沙盒中安装同名 CLI 不会改变插件管理工具的执行位置 |
 | 让 Agent 在隔离环境中查看仓库 | 选沙盒，在「沙盒配置 → 文件挂载」添加文件夹或加入已授权的目录。打开工作区检查实际挂载。会话私有文件不会自动复制到本机项目 |
-| 在容器里跑测试 | 个人环境在「基础配置」保存镜像，受管环境由管理员批准。在「宿主管理」检测工具，再测试挂载。`node:24-bookworm` 这个标签本身不能保证已有 pnpm、uv 和项目依赖。超时写在 `[limits]` 下，不能写进 `[backend.docker]` |
+| 在容器里跑测试 | 个人环境在「基础配置」保存镜像，受管环境由管理员批准。在「宿主管理」检测工具，再测试挂载。`node:24-bookworm` 这个标签本身不能保证已有 pnpm、uv 和项目依赖。超时写在 `[sandbox.limits]` 下，不能写进 `[sandbox.backend.docker]` |
 
 ### 插件管理与单次审批
 
@@ -218,17 +218,17 @@ await ctx.plugin(BestSandbox, {
   maxInstances: 8,
   idleSeconds: 300,
   presets: {
-    "本机同步": '[backend]\ntype="local"\n[backend.macos]\nvolume_mode="sync"\n[backend.linux]\nvolume_mode="sync"',
-    "开发容器": '[backend]\ntype="docker"\n[backend.docker]\nimage="node:24-bookworm"',
+    "本机同步": '[sandbox.backend]\ntype="local"\n[sandbox.backend.macos]\nvolume_mode="sync"\n[sandbox.backend.linux]\nvolume_mode="sync"',
+    "开发容器": '[sandbox.backend]\ntype="docker"\n[sandbox.backend.docker]\nimage="node:24-bookworm"',
   },
 })
 ```
 
 - `directory` 保存配置和检查点。使用私有目录，禁止将它挂回沙盒。多用户部署应按可信身份隔离管理器和目录。`ownerKey` 是宿主提供的目录分区键，不能代替身份验证。
-- `base` 固定连接参数和目录授权。示例的开发容器需要在该文件的 `[backend.docker]` 中批准相同镜像名。`requirements` 约束所有环境。预设仍会经过授权检查。详见[配置边界](./dsh#控制文件和资源权限)。
+- `base` 固定连接参数和目录授权。示例的开发容器需要在该文件的 `[sandbox.backend.docker]` 中批准相同镜像名。`requirements` 约束所有环境。预设仍会经过授权检查。详见[配置边界](./dsh#控制文件和资源权限)。
 - `allowBackendManagement` 允许所有者在[执行后端](./dsh#dsh-backends)管理 Docker 和远程连接。原生模式未配置 `base` 和 `requirements` 时默认开启，其他情况默认关闭。显式开启也不会允许覆盖管理员的连接。
 - `allowVolumeManagement` 控制所有者能否在[文件挂载](./dsh#dsh-volumes)中选择并授权各类数据卷。原生模式未指定 `base` 和 `requirements` 时默认开启，其他情况默认关闭。已有管理员清单仍由宿主维护。
-- `presets` 的值是会话级沙盒 TOML，不含 `[manager]` 和 `[routing]`。开启[执行环境切换按钮](#execution-host)后，菜单列出默认沙盒和已配置的预设。切换时自动保存并释放空闲实例。可通过 `node`、`ripgrep` 指定受信任的来宾可执行文件，macOS 自定义路径需另在授权文件中允许。
+- `presets` 的值是会话级沙盒 TOML，不含 `[host.manager]` 和 `[host.routing]`。开启[执行环境切换按钮](#execution-host)后，菜单列出默认沙盒和已配置的预设。预设指定后端时若上级有挂载，需要同时提供 `[sandbox.mounts]`，空表表示清空。切换时自动保存并释放空闲实例。可通过 `node`、`ripgrep` 指定受信任的来宾可执行文件，macOS 自定义路径需另在授权文件中允许。
 - `maxInstances` 默认 16，统计当前管理器内已打开和正在打开的会话。资源满时优先释放最久未用的空闲会话，忙碌时拒绝新增。`idleSeconds` 默认 300 秒。显式配置后，这两个值也限定所有者可在[实例管理](./dsh#global-toml)里填写的上限。SDK 自身的生命周期和云端配额仍生效。相同有效配置与凭据的并发会话共享后端对象，各自持有独立文件视图。适配器禁用 E2B 和 Cube 跨会话的空闲 VM 复用。
 
 ## 宿主扩展与会话失效 {#preparation}

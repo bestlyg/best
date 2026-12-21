@@ -1,5 +1,5 @@
-[backend]
+[sandbox.backend]
 type = "macos"
 
-[backend.macos]
+[sandbox.backend.macos]
 volume_mode = "webdav"

@@ -1,5 +1,5 @@
-[backend]
+[sandbox.backend]
 type = "wsl"
 
-[backend.wsl]
+[sandbox.backend.wsl]
 volume_mode = "fuse"

@@ -1,7 +1,8 @@
+[sandbox]
 runtimes = ["js", "bash", "python"]
 
-[backend.linux]
+[sandbox.backend.linux]
 volume_mode = "sync"
 
-[env]
+[sandbox.env]
 LABEL = "session"

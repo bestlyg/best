@@ -4,13 +4,15 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 查具体键名、默认值和可选范围，请打开 [TOML 字段参考](./toml)。也可以直接查看[目录挂载](./toml/mounts)、[后端参数](./toml/backend)、[权限模板](./toml/permissions)或[管理员文件](./toml/requirements)。
 
+TOML 中的 `[sandbox]` 定义沙盒，子表使用 `[sandbox.backend]`、`[sandbox.limits]` 等完整路径。直接调用 `SandboxConfig` 构造器时传入 `sandbox` 内部对象。两个 SDK 都拒绝混入宿主设置的文件。
+
 应用可以直接传对象或显式指定 TOML 文件。配置只从宿主选择的路径读取。管理员上限通过独立的 `requirements` 传入。脚本对工作区的写权限不会改变部署设置。
 
 Python 使用标准库 `tomllib`。TypeScript 读取 TOML 文件前运行 `pnpm add smol-toml@^1.4.2`。直接传配置对象时无需安装解析器。
 
 编辑器可加载 [Sandbox JSON Schema](/sandbox.schema.json) 和 [Requirements JSON Schema](/requirements.schema.json) 校验字段。继承关系、挂载归属和最终权限由 SDK 在运行时检查。
 
-DSH 用户可以直接[导入全局 TOML](./agents/dsh#global-toml)。其中 `[manager]` 和 `[routing]` 由 DSH 适配器处理，传给独立 SDK 或在线配置器时请只使用通用沙盒字段。
+DSH 用户可以直接[导入全局 TOML](./agents/dsh#global-toml)。其中 `[host.manager]` 和 `[host.routing]` 由 DSH 适配器处理，传给独立 SDK 或在线配置器时请只使用通用沙盒字段。
 
 ## 可视化配置 {#configurator}
 
@@ -36,7 +38,7 @@ export function Settings() {
 |---|---|---|
 | [代码构造](./concepts/sandbox) | 在 `Sandbox.create` 传入对象和函数，能按请求装配卷、后端和处理器，适合应用内动态选择 | 两端的参数命名不同。若把部署参数写死在源码中，切换环境也需要改代码 |
 | [基础 TOML](#基础文件) | Python 和 TypeScript 共用同一份配置，便于审查默认权限、运行时和后端 | 只能描述 Schema 支持的字段。插件、命令处理器等可执行逻辑仍由宿主提供 |
-| [分层 TOML](#分层加载) | 在基础文件上叠加环境或项目差异，避免重复维护整份模板 | 加载顺序影响结果。后续文件不能重新声明运行时和后端，数组替换可能移除原有规则 |
+| [分层 TOML](#分层加载) | 在基础文件上叠加环境或项目差异，避免重复维护整份模板 | 加载顺序影响结果。每层都必须受信。后端与挂载成组校验，数组会整体替换 |
 | [管理员上限](#管理员上限) | 部署方用独立的 `requirements.toml` 约束最终权限，应用切换模板时仍会受限 | 只能收紧权限。宿主必须在加载时显式指定并保护该文件，不能用它配置运行时或处理器 |
 
 </div>
@@ -85,17 +87,18 @@ SDK 将工作区固定在 `/workspace`，执行模块负责创建和清理临时
 
 ## 会话生命周期
 
-基础配置可通过 [`[lifecycle]`](./toml/sandbox#lifecycle) 控制会话的空闲期限、最长寿命和检查间隔。默认空闲 900 秒或创建满 3600 秒后关闭。参见[三种配置方式与文件回收](./concepts/session#expiry)。Docker 的 `[backend.docker].lifecycle` 单独控制容器能否跨脚本复用。
+基础配置可通过 [`[sandbox.lifecycle]`](./toml/sandbox#lifecycle) 控制会话的空闲期限、最长寿命和检查间隔。默认空闲 900 秒或创建满 3600 秒后关闭。参见[三种配置方式与文件回收](./concepts/session#expiry)。Docker 的 `sandbox.backend.docker.lifecycle` 单独控制容器能否跨脚本复用。
 
 ## 脚本与文件访问上限
 
-使用 `[limits]` 或代码中的 `ResourceLimits` 设置额度。脚本运行时间、进程内存、CPU 和工作区容量见[资源隔离](./concepts/isolation)。若需要限制目录遍历、文件分块、缓存和并发，请看[实时卷的缓存与 I/O 限制](./volumes/budgets)，其中列出了 TOML、Python 和 TypeScript 的等价配置。
+使用 `[sandbox.limits]` 或代码中的 `ResourceLimits` 设置额度。脚本运行时间、进程内存、CPU 和工作区容量见[资源隔离](./concepts/isolation)。若需要限制目录遍历、文件分块、缓存和并发，请看[实时卷的缓存与 I/O 限制](./volumes/budgets)，其中列出了 TOML、Python 和 TypeScript 的等价配置。
 
 ## 脚本运行时
 
-0.9.1 支持在基础文件开头的顶层指定 `runtimes`。它决定可用的脚本入口，不会修改 Agent 工具列表。Python 端默认为 `["bash", "python"]`，Node 端默认为 `["bash", "ts"]`。显式配置会替换默认列表。只执行 [TypeScript](./concepts/execution#typescript) 时使用 `runtimes = ["ts"]`，只执行 [JavaScript](./concepts/execution#javascript) 时使用 `runtimes = ["js"]`。列表不能为空，重复或未知名称会报错。
+在 `[sandbox]` 下指定 `runtimes`。它决定可用的脚本入口，不会修改 Agent 工具列表。Python 端默认为 `["bash", "python"]`，Node 端默认为 `["bash", "ts"]`。显式配置会替换默认列表。只执行 [TypeScript](./concepts/execution#typescript) 时使用 `runtimes = ["ts"]`，只执行 [JavaScript](./concepts/execution#javascript) 时使用 `runtimes = ["js"]`。列表不能为空，重复或未知名称会报错。
 
 ```toml
+[sandbox]
 runtimes = ["bash", "python", "js"]
 ```
 
@@ -103,7 +106,7 @@ runtimes = ["bash", "python", "js"]
 
 ## 环境变量
 
-在基础文件或后续受信配置中添加 `[env]` 表。示例中的输入路径要求宿主另行挂载 `/input`。数值也要写成字符串。
+在基础文件或后续受信配置中添加 `[sandbox.env]` 表。示例中的输入路径要求宿主另行挂载 `/input`。数值也要写成字符串。
 
 ```toml file="../contracts/env.toml"
 ```
@@ -122,6 +125,7 @@ runtimes = ["bash", "python", "js"]
 在同一目录保存第三个文件 `local.toml`。这里把默认模板改为 `reports`，保留基础文件中的后端和权限表。
 
 ```toml
+[sandbox]
 default_permissions = "reports"
 ```
 
@@ -161,7 +165,19 @@ const box = await config.create()
 
 默认模板来自最后一次设置的 `default_permissions`。需要按任务明确选择时，可调用 `config.create(profile="reports")` 或 `await config.create({ profile: "reports" })`。用完后关闭 `box`，参见 [Sandbox](./concepts/sandbox)。
 
-1. 只有第一个文件可以设置后端、`runtimes`、`limits`、`lifecycle`、工作区策略和 [mounts](./toml/mounts)。后续文件递归覆盖表，数组整体替换。
+所有输入文件都必须由可信应用选择。任何一层都能选择解释器、连接和本地路径。不要自动加载项目仓库里的配置。需要接收受限的用户输入时，先在宿主验证字段和授权，再构造沙盒。
+
+| `sandbox` 内的字段 | 后一份受信文件的处理方式 |
+|---|---|
+| `limits`、`lifecycle`、`env` | 按键覆盖，同表中未填写的键继续继承 |
+| `runtimes`、工作区策略 | 列表或单值整体替换 |
+| `backend`、`mounts` | 分别整表替换。上层有挂载时，重新指定后端必须明确声明挂载，或写空表 `[sandbox.mounts]` 清空 |
+| `permissions`、`default_permissions` | 模板集合整表替换，重置原来的默认模板。单独填写 `default_permissions` 可以选用已继承的模板 |
+| `requirements.toml` | 独立读取的管理员权限上限，各层都不能放宽 |
+
+例如 [defaults.toml](https://github.com/bestlyg/best-sandbox/blob/main/contracts/defaults.toml) 设置 120 秒超时和 4096 字节输出限制。[overrides.toml](https://github.com/bestlyg/best-sandbox/blob/main/contracts/overrides.toml) 只覆盖超时为 30 秒，保留输出限制。这两份文件也由 Python 和 TypeScript 契约测试共同读取。
+
+1. 逐层合并后校验配置。宿主决定文件顺序，作用域名称、用户和项目由调用方管理。
 2. `extends` 按父模板再子模板的顺序合并配置。循环继承和不存在的模板都会报错。模板继承用于复用配置，管理员强制策略始终放在独立文件。
 3. 选中的模板与管理员上限求交集。读取拒绝也阻止写入。路径必须是已挂载的顶层目录或其子路径，按路径分段匹配。
 4. `spawn` 可以增加拒绝规则，无法取消原有限制。卷本身的能力同样构成上限。
@@ -174,7 +190,7 @@ const box = await config.create()
 | 现象 | 检查顺序 |
 |---|---|
 | 找不到模板 | 检查拼写、`extends` 链以及合并后的 `default_permissions` |
-| 后续文件无法加载 | 确认没有重复声明 `[mounts]`、`runtimes`、`[backend]` 或其子表，再用 Schema 检查未知字段 |
+| 后续文件无法加载 | 确认根表为 `sandbox`。变更后端时检查是否同时声明或清空了上层挂载 |
 | 拒绝规则变少 | 检查子模板是否替换了整个数组，将强制限制移到 `requirements.toml` |
 | 读写结果和模板不同 | 对照[权限交集](./concepts/permissions)、[挂载](./volumes/vfs#bindings)和[卷能力](./volumes/capabilities)，逐层确认路径和操作 |
 
@@ -183,10 +199,10 @@ const box = await config.create()
 下方展示 [Cube](./backend/cube) 的后端表。使用时替换基础文件的后端配置，保留需要的权限模板。示例域名仅用于说明字段。
 
 ```toml
-[backend]
+[sandbox.backend]
 type = "cube"
 
-[backend.cube]
+[sandbox.backend.cube]
 endpoint = "https://api.example.org"
 sandbox_url = "https://guest.example.org"
 template = "python-bwrap"
@@ -196,7 +212,7 @@ max_instances = 4
 idle_seconds = 0
 ```
 
-只把密钥文件的绝对路径写入 TOML。不要提交真实部署配置。`type` 还可以选择 `local`、`macos`、`linux`、`wsl`、`projfs`、`winfsp`、`docker`、`microvm`、`e2b`、`agentenv`。为具体后端设置参数时，使用下表对应的 `[backend.<type>]` 配置表。
+只把密钥文件的绝对路径写入 TOML。不要提交真实部署配置。`type` 还可以选择 `local`、`macos`、`linux`、`wsl`、`projfs`、`winfsp`、`docker`、`microvm`、`e2b`、`agentenv`。为具体后端设置参数时，使用下表对应的 `[sandbox.backend.<type>]` 配置表。
 
 | 表 | 可配置参数 |
 |---|---|
@@ -211,4 +227,4 @@ idle_seconds = 0
 | e2b | template、api_key_file、volume_mode、max_instances、idle_seconds |
 | cube | 与 e2b 相同，另加 endpoint、sandbox_url |
 
-`local` 只负责选择平台。设置 `type = "local"` 时，参数写在 `[backend.macos]`、`[backend.linux]` 或 `[backend.wsl]` 中。正式部署之前请用[双端实机探针](./testing)验证镜像和运行环境。
+`local` 只负责选择平台。设置 `type = "local"` 时，参数写在 `[sandbox.backend.macos]`、`[sandbox.backend.linux]` 或 `[sandbox.backend.wsl]` 中。正式部署之前请用[双端实机探针](./testing)验证镜像和运行环境。

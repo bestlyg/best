@@ -206,7 +206,7 @@ test("owner settings cannot override administrator connections, custom commands 
     /批准/,
   );
   const base = join(directory, "fixed.toml");
-  await writeFile(base, '[backend.microvm]\nhost="pinned.invalid"');
+  await writeFile(base, '[sandbox.backend.microvm]\nhost="pinned.invalid"');
   const fixed = open({ base }).call;
   assert.equal((await fixed()).management.connections, undefined);
   await fixed("check", { text: draft("microvm") });
@@ -394,7 +394,7 @@ test("draft Cube templates are bounded, credential isolated, paginated and never
   const base = join(directory, "fixed.toml");
   await writeFile(
     base,
-    '[backend.cube]\ntemplate="admin"\nendpoint="https://example.invalid"\nsandbox_url="https://guest.invalid"\napi_key_file=' +
+    '[sandbox.backend.cube]\ntemplate="admin"\nendpoint="https://example.invalid"\nsandbox_url="https://guest.invalid"\napi_key_file=' +
       JSON.stringify(join(directory, "key")),
   );
   calls.length = 0;

@@ -69,7 +69,7 @@ async function setup(t, config = {}, mode = "native", docker = false) {
     await host.request({
       scope: "global",
       op: "save",
-      text: '[backend]\ntype="docker"',
+      text: '[sandbox.backend]\ntype="docker"',
       revision: load.revision,
     });
   }

@@ -107,7 +107,7 @@ test("trusted presets, pinned downloads, LRU, job deferral and owner limits", as
   const { host, attach, call } = await setup(t, {
     ownerKey: "tenant",
     maxInstances: 1,
-    presets: { local: '[backend]\ntype="local"' },
+    presets: { local: '[sandbox.backend]\ntype="local"' },
   });
   attach("a");
   attach("b");
@@ -181,7 +181,7 @@ test("Cube template discovery accepts a bounded native list only on first-page 4
   await writeFile(key, "test-only");
   await writeFile(
     base,
-    `[backend.cube]
+    `[sandbox.backend.cube]
 endpoint="${endpoint}"
 sandbox_url="${endpoint}"
 template="test-id"
@@ -227,7 +227,7 @@ test("Cube orphan cleanup requires a dead local owner, matching creation time an
   await writeFile(key, "dummy");
   await writeFile(
     base,
-    '[backend.cube]\nendpoint="' +
+    '[sandbox.backend.cube]\nendpoint="' +
       endpoint +
       '"\nsandbox_url="' +
       endpoint +
@@ -278,8 +278,8 @@ test("a restricted view cannot replace the complete checkpoint with a filtered c
   const { host, attach, call } = await setup(t, {
     presets: {
       hidden:
-        'default_permissions="p"\n[permissions.p.filesystem]\ndeny_read=["/workspace/private"]',
-      normal: '[backend]\ntype="local"',
+        '[sandbox]\ndefault_permissions="p"\n[sandbox.permissions.p.filesystem]\ndeny_read=["/workspace/private"]',
+      normal: '[sandbox.backend]\ntype="local"',
     },
   });
   attach("a");
@@ -471,7 +471,7 @@ test("template allowlist keeps endpoint and network grants locked", async (t) =>
   const key = join(dir, "key"),
     base = join(dir, "base.toml");
   const preset = (id, url = "https://example.invalid") =>
-    '[backend]\ntype="cube"\n[backend.cube]\ntemplate=' +
+    '[sandbox.backend]\ntype="cube"\n[sandbox.backend.cube]\ntemplate=' +
     JSON.stringify(id) +
     "\nendpoint=" +
     JSON.stringify(url) +
@@ -486,7 +486,9 @@ test("template allowlist keeps endpoint and network grants locked", async (t) =>
       allowed: preset("large"),
       bad: preset("untrusted"),
       host: preset("large", "https://other.invalid"),
-      network: preset("large") + '\n[permissions.remote.network]\nmode="allow"',
+      network:
+        preset("large") +
+        '\n[sandbox.permissions.remote.network]\nmode="allow"',
     },
   });
   for (const name of ["bad", "host", "network", "allowed"]) {
@@ -579,11 +581,14 @@ test("routing is owner-scoped, validated, and applied only to new private sessio
     ownerKey: "a",
   });
   const before = await host.request({ scope: "global", op: "load" });
-  const save = (value, scope = "global") =>
+  const save = async (value, scope = "global") =>
     host.request({
       scope,
       op: "save",
-      revision: before.revision,
+      revision:
+        scope === "global"
+          ? before.revision
+          : (await host.request({ op: "load", scope })).revision,
       text: serialize({ routing: value }),
     });
   const settings = { default_host: "sandbox", show_switcher: true };
@@ -714,7 +719,8 @@ test("management exposes approved directory choices and releases only selected i
   const base = join(directory, "base.toml");
   await writeFile(
     base,
-    '[mounts.repo]\ntype="directory"\npath=' + JSON.stringify(directory),
+    '[sandbox.mounts.repo]\ntype="directory"\npath=' +
+      JSON.stringify(directory),
   );
   const admin = new SandboxHost({ base, directory: join(directory, "admin") });
   try {
@@ -728,7 +734,7 @@ test("management exposes approved directory choices and releases only selected i
         scope: "global",
         revision: config.revision,
         text:
-          '[mounts.repo]\ntype="directory"\npath=' +
+          '[sandbox.mounts.repo]\ntype="directory"\npath=' +
           JSON.stringify(directory) +
           "\nwritable=true",
       }),
@@ -784,7 +790,8 @@ test("global TOML previews and saves manager, routing and sandbox together witho
   assert.equal(preview.management.capacity, 16);
   assert.equal(host.local("test"), true);
   const bad =
-    text + '\n[mounts.untrusted]\ntype="directory"\npath="/not-authorized"';
+    text +
+    '\n[sandbox.mounts.untrusted]\ntype="directory"\npath="/not-authorized"';
   await assert.rejects(
     global("save", { text: bad, revision: before.revision }),
     /授权/,
@@ -807,7 +814,7 @@ test("global TOML previews and saves manager, routing and sandbox together witho
       );
   }
   const updated = await global("save", {
-    text: "[limits]\ntimeout=8",
+    text: "[sandbox.limits]\ntimeout=8",
     revision: after.revision,
   });
   assert.equal(updated.management.capacity, 2);
@@ -831,15 +838,15 @@ test("owner controls respect deployment caps, reject invalid data and leave the 
   const { host } = await setup(t, { maxInstances: 4, idleSeconds: 45 });
   const before = await host.request({ scope: "global", op: "load" });
   for (const text of [
-    "[manager]\nmax_instances=5",
-    "[manager]\nidle_seconds=46",
-    "[manager]\nmax_instances=1.2",
-    "[manager]\nidle_seconds=0",
-    "[manager]\nmax_instances=true",
-    "[manager]\nother=1",
-    "[routing]\ndefault_host='local'",
-    "[routing]\nshow_switcher=true",
-    "manager=5",
+    "[sandbox]\n[host.manager]\nmax_instances=5",
+    "[sandbox]\n[host.manager]\nidle_seconds=46",
+    "[sandbox]\n[host.manager]\nmax_instances=1.2",
+    "[sandbox]\n[host.manager]\nidle_seconds=0",
+    "[sandbox]\n[host.manager]\nmax_instances=true",
+    "[sandbox]\n[host.manager]\nother=1",
+    "[sandbox]\n[host.routing]\ndefault_host='local'",
+    "[sandbox]\n[host.routing]\nshow_switcher=true",
+    "[sandbox]\n[host]\nmanager=5",
   ]) {
     await assert.rejects(
       host.request({
@@ -912,4 +919,119 @@ test("the downloadable global file loads at startup, stays editable and leaves S
   await host.withSession("one", async (w) =>
     assert.equal(w.session.scope.limits.timeout, 120),
   );
+});
+
+test("scopes edit deltas, inherit untouched fields, and invalidate stale child revisions", async (t) => {
+  const { host, attach } = await setup(
+    t,
+    {},
+    serialize({
+      backend: { type: "local" },
+      limits: { timeout: 120, output_bytes: 1024 },
+    }),
+  );
+  attach("a");
+  attach("b");
+  const scope = "session:a";
+  const load = (scope) => host.request({ scope, op: "load" });
+  const put = async (scope, layer) =>
+    host.request({
+      scope,
+      op: "save",
+      text: serialize(layer),
+      revision: (await load(scope)).revision,
+    });
+  const ws = (await load(scope)).scopes.find((k) => k.startsWith("workspace:"));
+  await put(ws, { limits: { timeout: 60 } });
+  const session = await put(scope, { limits: { timeout: 30 } });
+  assert.equal(session.origins["limits.timeout"], ws);
+  assert.equal(session.origins["limits.output_bytes"], "global");
+  assert.deepEqual({ ...checked(session.scopeText).limits }, { timeout: 30 });
+  assert.deepEqual(
+    { ...checked(session.text).limits },
+    { timeout: 30, output_bytes: 1024 },
+  );
+  assert.equal(checked((await load("session:b")).text).limits.timeout, 60);
+  assert.equal(
+    await host.withSession("a", (w) => w.session.scope.limits.timeout),
+    30,
+  );
+  await put("global", { limits: { timeout: 90, output_bytes: 2048 } });
+  await assert.rejects(
+    host.request({
+      scope,
+      op: "save",
+      text: session.scopeText,
+      revision: session.revision,
+    }),
+    /重新加载/,
+  );
+  await assert.rejects(
+    host.request({
+      scope,
+      op: "probe",
+      text: session.scopeText,
+      revision: session.revision,
+    }),
+    /重新加载/,
+  );
+  const now = await load(scope);
+  assert.equal(checked(now.text).limits.output_bytes, 2048);
+  const preview = await host.request({
+    scope,
+    op: "preview",
+    text: "[sandbox.limits]\nfiles = 7",
+  });
+  const result = checked(preview.effectiveText);
+  assert.equal(result.limits.timeout, 60);
+  assert.equal(result.limits.files, 7);
+  assert.equal(result.limits.output_bytes, 2048);
+  const reset = await host.request({
+    scope,
+    op: "reset",
+    revision: now.revision,
+  });
+  assert.equal(checked(reset.text).limits.timeout, 60);
+  assert.deepEqual(checked(reset.scopeText), {});
+  assert.equal(
+    await host.withSession("a", (w) => w.session.scope.limits.timeout),
+    30,
+  );
+  await host.release(scope);
+  assert.equal(
+    await host.withSession("a", (w) => w.session.scope.limits.timeout),
+    60,
+  );
+  const cleared = await put(ws, {});
+  assert.equal(cleared.source, "global");
+  assert.equal(checked((await load(scope)).text).limits.timeout, 90);
+});
+test("only the owner edits host tables, scoped backend changes never inherit mounts", async (t) => {
+  const { host, attach } = await setup(
+    t,
+    {},
+    serialize({
+      mounts: { data: { type: "directory", path: "/not-granted" } },
+    }),
+  );
+  attach("a");
+  const scope = "session:a";
+  const { revision } = await host.request({ scope, op: "load" });
+  const save = (text) => host.request({ scope, op: "save", revision, text });
+  for (const text of [
+    "[manager]\nmax_instances=1",
+    "[limits]\ntimeout=1",
+    "[sandbox]\n[host.manager]\nmax_instances=1",
+    "[sandbox.routing]\nshow_switcher=true",
+    "[sandbox]\n[host]\nallow_local_host=true",
+    "[sandbox]\n[scope]\nglobal=true",
+  ])
+    await assert.rejects(save(text));
+  await assert.rejects(save('[sandbox.backend]\ntype="cube"'), /重新声明挂载/);
+  await assert.rejects(
+    save('[sandbox.mounts.repo]\ntype="directory"\npath="/repo"'),
+    /同时声明/,
+  );
+  const empty = await save('[sandbox.backend]\ntype="local"\n[sandbox.mounts]');
+  assert.deepEqual(Object.keys(checked(empty.text).mounts), []);
 });

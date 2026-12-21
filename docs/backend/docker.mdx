@@ -47,10 +47,10 @@ const backend = new DockerSandboxBackend("node:24-bookworm-slim")
 ## 用配置切换到容器
 
 ```toml
-[backend]
+[sandbox.backend]
 type = "docker"
 
-[backend.docker]
+[sandbox.backend.docker]
 image = "python:3.12-slim"
 ```
 
@@ -61,12 +61,13 @@ image = "python:3.12-slim"
 先运行 `docker pull node:24-bookworm-slim`，再加载下面的配置。用 [JavaScript 示例](../concepts/execution#javascript) 中的 `s.js` 验证。要在同一工作区交替执行三种语言，请选用同时提供 Bash、Python 和 Node.js 的镜像，并将三种入口都写入 `runtimes`。
 
 ```toml
+[sandbox]
 runtimes = ["js"]
 
-[backend]
+[sandbox.backend]
 type = "docker"
 
-[backend.docker]
+[sandbox.backend.docker]
 image = "node:24-bookworm-slim"
 ```
 
@@ -101,9 +102,9 @@ const backend = new DockerSandboxBackend("node:24-bookworm-slim", { lifecycle: "
 <Tab label="TOML">
 
 ```toml
-[backend]
+[sandbox.backend]
 type = "docker"
-[backend.docker]
+[sandbox.backend.docker]
 image = "python:3.12-slim"
 lifecycle = "session"
 ```

@@ -89,8 +89,7 @@ async def test_contract():
     assert all(
         permissions.denies("/workspace/" + k, True) for k in ["locked", "managed"]
     )
-    with pytest.raises(PermissionError):
-        b.SandboxConfig.from_files([HERE / "base.toml"] * 2)
+    b.SandboxConfig.from_files([HERE / "base.toml"] * 2)
     with pytest.raises(ValueError):
         b.SandboxConfig({"permissions": {"a": {"extends": "a"}}})
     with pytest.raises(ValueError, match="Unknown backend"):
@@ -503,3 +502,30 @@ async def test_invalid_cloud_streams_are_retired_before_reuse():
             assert actions == ["send", "retired"]
     finally:
         await box.close()
+
+
+async def test_config_namespaces_and_overrides(tmp_path):
+    config = b.SandboxConfig.from_files(
+        [HERE / "defaults.toml", HERE / "overrides.toml"]
+    )
+    box = config.create()
+    try:
+        async with box.spawn() as s:
+            assert s.runtimes == ("bash",)
+            assert s.scope.limits.timeout == 30
+            assert s.scope.limits.output_bytes == 4096
+            assert box.env == {"APP_ENV": "production", "LABEL": "inherited"}
+            assert box._lifecycle.session_idle_seconds == 60
+            assert box._lifecycle.session_max_seconds == 300
+    finally:
+        await box.close()
+    bad = tmp_path / "bad.toml"
+    for text in [
+        "[limits]\ntimeout=1",
+        "[sandbox]\n[host.manager]",
+        "sandbox=[]",
+        "[sandbox]\nlimits=2",
+    ]:
+        bad.write_text(text)
+        with pytest.raises(ValueError):
+            b.SandboxConfig.from_files([HERE / "defaults.toml", bad])

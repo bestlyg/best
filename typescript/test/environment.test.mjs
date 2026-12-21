@@ -18,7 +18,10 @@ test("guest programs, commands and services see the right environment layer", as
   const temp = await mkdtemp(join(tmpdir(), "best-env-"));
   t.after(() => rm(temp, { recursive: true, force: true }));
   const deployment = join(temp, "deployment.toml");
-  await writeFile(deployment, '[env]\nAPP_ENV = "production"\nREGION = "east"');
+  await writeFile(
+    deployment,
+    '[sandbox.env]\nAPP_ENV = "production"\nREGION = "east"',
+  );
   const config = await SandboxConfig.fromFiles([
     join(contracts, "base.toml"),
     join(contracts, "env.toml"),

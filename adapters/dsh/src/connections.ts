@@ -51,7 +51,7 @@ export class Connections {
 
   async read(fixed: Config = {}) {
     const text = await readFile(this.file, "utf8").catch((e) => {
-      if (e.code === "ENOENT") return "";
+      if (e.code === "ENOENT") return serialize({});
       throw e;
     });
     const saved: Config = checked(text).backend ?? {};

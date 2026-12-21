@@ -26,7 +26,7 @@ HERE = Path(__file__).resolve().parents[2] / "contracts"
 async def test_guest_files_callbacks_and_layers(monkeypatch, tmp_path):
     monkeypatch.setenv("HOST_ONLY_MARKER", "host")
     layer = tmp_path / "deployment.toml"
-    layer.write_text('[env]\nAPP_ENV = "production"\nREGION = "east"')
+    layer.write_text('[sandbox.env]\nAPP_ENV = "production"\nREGION = "east"')
     config = SandboxConfig.from_files([HERE / "base.toml", HERE / "env.toml", layer])
     events = []
 

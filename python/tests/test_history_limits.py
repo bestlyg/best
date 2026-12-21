@@ -49,7 +49,7 @@ async def test_history_reuses_blocks_and_restores_one_file():
 async def test_limits_from_base_toml(tmp_path):
     cfg = tmp_path / "sandbox.toml"
     cfg.write_text(
-        'workspace_mode="incremental"\n[limits]\nfiles=2\nworkspace_bytes=16\noutput_bytes=8\ntimeout=1\n'
+        '[sandbox]\nworkspace_mode="incremental"\n[sandbox.limits]\nfiles=2\nworkspace_bytes=16\noutput_bytes=8\ntimeout=1\n'
     )
     base = b.SandboxConfig.from_file(cfg)
     box = base.create()
@@ -62,8 +62,7 @@ async def test_limits_from_base_toml(tmp_path):
         with pytest.raises(RuntimeError):
             await s.bash("echo 123456789123456789 > x", cwd="/workspace")
         assert not await s.vfs.listdir("/workspace")
-    with pytest.raises(PermissionError):
-        b.SandboxConfig.from_files([cfg, cfg])
+    b.SandboxConfig.from_files([cfg, cfg])
     await box.close()
 
 

@@ -7,7 +7,7 @@ pageClass: api-reference toml-detail
 
 [TOML 字段索引](../toml) · [加载配置](../configuration#分层加载) · [校验规则](/sandbox.schema.json)
 
-在第一份配置文件的 `[backend]` 中指定 `type = "winfsp"`，参数写入 `[backend.winfsp]`。
+在受信配置文件的 `[sandbox.backend]` 中指定 `type = "winfsp"`，参数写入 `[sandbox.backend.winfsp]`。
 
 ## 字段
 
@@ -15,18 +15,18 @@ pageClass: api-reference toml-detail
 
 | 字段与类型 | 用途与约束 |
 | --- | --- |
-| <a class="api-member" id="backend-winfsp-volume-mode" data-path="backend.winfsp.volume_mode" href="#backend-winfsp-volume-mode"><code>backend.winfsp.volume_mode</code></a><br><code class="api-type">字符串</code><br><small>可选 · 默认 `"fuse"`</small> | 取值 `"sync"`、`"fuse"`。使用 WinFsp 2.x 实时读写授权卷。宿主需能创建目录符号链接，每个并发实时卷占用一个空闲盘符。选 `sync` 无需驱动或盘符。 |
-| <a class="api-member" id="backend-winfsp-python" data-path="backend.winfsp.python" href="#backend-winfsp-python"><code>backend.winfsp.python</code></a><br><code class="api-type">字符串</code><br><small>可选 · 默认 在宿主 PATH 查找 `python.exe`</small> | 非空。Windows Python 可执行文件。使用 AppContainer 可读取的系统级安装，建议用 TOML 单引号保留路径中的反斜杠。 |
+| <a class="api-member" id="backend-winfsp-volume-mode" data-path="sandbox.backend.winfsp.volume_mode" href="#backend-winfsp-volume-mode"><code>sandbox.backend.winfsp.volume_mode</code></a><br><code class="api-type">字符串</code><br><small>可选 · 默认 `"fuse"`</small> | 取值 `"sync"`、`"fuse"`。使用 WinFsp 2.x 实时读写授权卷。宿主需能创建目录符号链接，每个并发实时卷占用一个空闲盘符。选 `sync` 无需驱动或盘符。 |
+| <a class="api-member" id="backend-winfsp-python" data-path="sandbox.backend.winfsp.python" href="#backend-winfsp-python"><code>sandbox.backend.winfsp.python</code></a><br><code class="api-type">字符串</code><br><small>可选 · 默认 在宿主 PATH 查找 `python.exe`</small> | 非空。Windows Python 可执行文件。使用 AppContainer 可读取的系统级安装，建议用 TOML 单引号保留路径中的反斜杠。 |
 
 <!-- /fields -->
 
 ## sandbox.toml 示例
 
 ```toml
-[backend]
+[sandbox.backend]
 type = "winfsp"
 
-[backend.winfsp]
+[sandbox.backend.winfsp]
 volume_mode = "fuse"
 python = 'C:\Program Files\Python312\python.exe'
 ```

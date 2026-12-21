@@ -37,10 +37,10 @@ const backend = new MicroVMBackend("sandbox-vm")
 <Tab label="TOML">
 
 ```toml
-[backend]
+[sandbox.backend]
 type = "microvm"
 
-[backend.microvm]
+[sandbox.backend.microvm]
 host = "sandbox-vm"
 port = 22
 volume_mode = "sync"

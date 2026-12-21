@@ -21,7 +21,7 @@ test(
     const base = join(directory, "grants.toml");
     await writeFile(
       base,
-      "[backend.macos]\nruntime_paths = [" +
+      "[sandbox.backend.macos]\nruntime_paths = [" +
         JSON.stringify(process.execPath) +
         "]\n",
     );
@@ -95,12 +95,15 @@ test(
   async (t) => {
     const directory = await mkdtemp(join(tmpdir(), "bs-pty-"));
     const base = join(directory, "base.toml");
-    await writeFile(base, '[backend.docker]\nimage="python:3.12-slim"\n');
+    await writeFile(
+      base,
+      '[sandbox.backend.docker]\nimage="python:3.12-slim"\n',
+    );
     const host = new SandboxHost({
       base,
       directory,
       presets: {
-        test: '[backend]\ntype="docker"\n[backend.docker]\nimage="python:3.12-slim"',
+        test: '[sandbox.backend]\ntype="docker"\n[sandbox.backend.docker]\nimage="python:3.12-slim"',
       },
     });
     t.after(async () => {
@@ -152,10 +155,10 @@ for (const backend of ["macos", "docker"])
       const image = process.env.BEST_TEST_NODE_IMAGE ?? "node:24-bookworm-slim";
       const backendToml =
         backend === "docker"
-          ? "[backend.docker]\nimage=" + JSON.stringify(image) + "\n"
+          ? "[sandbox.backend.docker]\nimage=" + JSON.stringify(image) + "\n"
           : "";
       const volume =
-        '[mounts.assets]\ntype="directory"\npath=' +
+        '[sandbox.mounts.assets]\ntype="directory"\npath=' +
         JSON.stringify(join(directory, "assets")) +
         "\nwritable=true\n";
       const fs = await import("node:fs/promises");
@@ -167,7 +170,12 @@ for (const backend of ["macos", "docker"])
         base,
         mode: "native",
         presets: {
-          test: '[backend]\ntype="' + backend + '"\n' + backendToml + volume,
+          test:
+            '[sandbox.backend]\ntype="' +
+            backend +
+            '"\n' +
+            backendToml +
+            volume,
         },
       });
       t.after(async () => {

@@ -67,10 +67,12 @@ The SDK uses `/workspace` for session files, snapshots and incremental transfers
 
 Temporary files are outside the workspace and its snapshots. A reused Docker container can retain them until the container is removed. The default memory workspace is discarded on session close. Supply a private writable volume for persistence. Close each session after retrieving its output. Calling `await box.close()` closes all remaining sessions, releases the backend and prevents new sessions.
 
-Sessions expire after 15 minutes of inactivity or one hour from creation by default. Configure [session lifetimes and cleanup](https://bestlyg.github.io/best-sandbox/concepts/session#expiry) in the first TOML file or pass `lifecycle` to `Sandbox.create`. Use `SandboxLifecycle` in Python and the corresponding camelCase options in TypeScript. Set either deadline to zero to disable it.
+Use `[sandbox]` and its subtables in SDK TOML files. Pass the inner object to `SandboxConfig` in code. Load only trusted files. Later files override individual limits, lifecycle settings and environment variables. When overriding the backend, explicitly declare inherited mounts or clear them with an empty `[sandbox.mounts]` table. DSH reserves `[host.manager]` and `[host.routing]` for its global settings.
+
+Sessions expire after 15 minutes of inactivity or one hour from creation by default. Configure [session lifetimes and cleanup](https://bestlyg.github.io/best-sandbox/concepts/session#expiry) in trusted TOML or pass `lifecycle` to `Sandbox.create`. Use `SandboxLifecycle` in Python and the corresponding camelCase options in TypeScript. Set either deadline to zero to disable it.
 
 ```toml
-[lifecycle]
+[sandbox.lifecycle]
 session_idle_seconds = 900
 session_max_seconds = 3600
 cleanup_interval_seconds = 60
@@ -168,7 +170,7 @@ Both SDKs support `session.js(code)` and `session.run("js", code)`. The [script 
 
 ## Environment variables
 
-In 0.9.1, set `env` in trusted TOML, on `Sandbox.create`, on `spawn` or for a single `bash`, `python`, `ts`, `js` or `run` call. Later layers override matching names. For example, use `await session.bash('echo "$LABEL"', env={"LABEL": "sample"})` in Python or `await session.bash('echo "$LABEL"', { env: { LABEL: "sample" } })` in TypeScript.
+Set `[sandbox.env]` in trusted TOML or pass `env` to `Sandbox.create`, `spawn` or a single `bash`, `python`, `ts`, `js` or `run` call. Later layers override matching names. For example, use `await session.bash('echo "$LABEL"', env={"LABEL": "sample"})` in Python or `await session.bash('echo "$LABEL"', { env: { LABEL: "sample" } })` in TypeScript.
 
 ## Typed host commands
 

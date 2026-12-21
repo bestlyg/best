@@ -1,8 +1,8 @@
-[backend]
+[sandbox.backend]
 type = "local"
 
-[backend.linux]
+[sandbox.backend.linux]
 volume_mode = "sync"
 
-[backend.wsl]
+[sandbox.backend.wsl]
 volume_mode = "sync"

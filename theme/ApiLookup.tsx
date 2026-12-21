@@ -36,8 +36,8 @@ export default function ApiLookup({
     value = value
       .replace(/^\[(.+)\]$/, "$1")
       .replace(/^sandbox\.toml[.\s]+/i, "")
-      .replace(/^permissions\.[^.]+\./i, "permissions.*.")
-      .replace(/^env\.[^.]+$/i, "env.*");
+      .replace(/^(?:sandbox\.)?permissions\.[^.]+\./i, "permissions.*.")
+      .replace(/^(?:sandbox\.)?env\.[^.]+$/i, "env.*");
   }
 
   const query = normalize(value);

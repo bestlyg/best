@@ -4,6 +4,9 @@ import standalone from "ajv/dist/standalone/index.js";
 const schema = JSON.parse(
   readFileSync("../docs/public/sandbox.schema.json", "utf8"),
 );
+// Validate the inner table, keeping schema references rooted at the document.
+schema.properties = schema.properties.sandbox.properties;
+delete schema.required;
 const volumeTypes = JSON.parse(readFileSync("volume-types.json", "utf8"));
 const ajv = new Ajv({
   code: { source: true },
@@ -15,28 +18,28 @@ mkdirSync("dist", { recursive: true });
 const settings = JSON.parse(
   readFileSync("../docs/public/dsh-settings.schema.json", "utf8"),
 );
-writeFileSync("dist/settings.cjs", standalone(ajv, ajv.compile(settings)));
+writeFileSync(
+  "dist/settings.cjs",
+  standalone(ajv, ajv.compile(settings.properties.host)),
+);
 // Extend the console validator only. SDK files cannot grant access to host sources.
 const mounts = schema.properties.mounts;
+const reference =
+  settings.properties.sandbox.properties.mounts.additionalProperties.anyOf[1];
+if (
+  JSON.stringify(reference.properties.type.enum) !==
+  JSON.stringify(Object.keys(volumeTypes))
+)
+  throw Error("Update DSH schema with the available volume types");
 mounts.additionalProperties = {
-  anyOf: [
-    mounts.additionalProperties,
-    {
-      type: "object",
-      required: ["type"],
-      additionalProperties: false,
-      properties: {
-        type: { enum: Object.keys(volumeTypes) },
-        writable: { type: "boolean" },
-      },
-    },
-  ],
+  anyOf: [mounts.additionalProperties, reference],
 };
 writeFileSync("dist/validate.cjs", standalone(ajv, ajv.compile(schema)));
 mounts.additionalProperties = mounts.additionalProperties.anyOf[0];
 writeFileSync(
   "src/generated.ts",
-  "export const volumeTypes=" +
+  readFileSync("../typescript/src/config-layer.mts", "utf8") +
+    "\nexport const volumeTypes=" +
     JSON.stringify(volumeTypes) +
     " as const;\n" +
     "export const fields:Record<string,any> = " +

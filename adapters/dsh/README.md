@@ -10,7 +10,7 @@
 
 ## 第一次使用
 
-快速启动可在「沙盒配置 → 全局默认」选「本地开发」并保存，或导入 [global.toml 示例](https://bestlyg.github.io/best-sandbox/dsh-global.toml)。表单和 TOML 共用草稿。`[manager]` 设置实例总上限和空闲回收秒数，`[routing]` 设置新会话的默认位置和切换按钮。两者只在全局可用。连接、密钥和目录授权由目标宿主核准。详见[快速配置与字段说明](https://bestlyg.github.io/best-sandbox/agents/dsh#global-toml)。
+快速启动可在「沙盒配置 → 全局默认」选「本地开发」并保存，或导入 [global.toml 示例](https://bestlyg.github.io/best-sandbox/dsh-global.toml)。表单和 TOML 共用草稿。`[host.manager]` 设置实例总上限和空闲回收秒数，`[host.routing]` 设置新会话的默认位置和切换按钮。两者只在全局可用。连接、密钥和目录授权由目标宿主核准。详见[快速配置与字段说明](https://bestlyg.github.io/best-sandbox/agents/dsh#global-toml)。
 
 1. 原生组合包新建的独立会话默认使用「DSH 本机」，输入框默认隐藏切换按钮。进入「沙盒配置 → 全局默认 → 基础配置 → [会话执行环境](https://bestlyg.github.io/best-sandbox/agents/dsh-native#execution-host)」，可将默认值改为「默认沙盒」，也可单独开启「显示执行环境切换按钮」。点「保存配置」提交草稿。
 2. 在「沙盒配置 → 基础配置 → 运行环境」选择本机、Docker、MicroVM · SSH、Cube 或 E2B。个人环境可[保存连接并测试](https://bestlyg.github.io/best-sandbox/agents/dsh#dsh-backends)，再保存到所选范围。远程执行会把工作区和已挂载的可见数据传给来宾。

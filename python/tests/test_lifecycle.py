@@ -27,10 +27,11 @@ async def test_policy_defaults_and_configuration(tmp_path):
         with pytest.raises(ValueError):
             b.SandboxConfig({"lifecycle": value})
     path = tmp_path / "sandbox.toml"
-    path.write_text("[lifecycle]\nsession_idle_seconds = 0\nsession_max_seconds = 0\n")
+    path.write_text(
+        "[sandbox.lifecycle]\nsession_idle_seconds = 0\nsession_max_seconds = 0\n"
+    )
     cfg = b.SandboxConfig.from_file(path)
-    with pytest.raises(PermissionError):
-        b.SandboxConfig.from_files([path, path])
+    b.SandboxConfig.from_files([path, path])
     with pytest.raises(ValueError):
         cfg.create(lifecycle=b.SandboxLifecycle())
     box = cfg.create()

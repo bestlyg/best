@@ -31,10 +31,10 @@ E2B 和 Cube 的进程内实例池按 [SandboxIdentity](../concepts/identity) �
 
 ## 故障保留与回收 {#retention}
 
-仅在受控调试环境打开故障保留。下例把 E2B 配置中的对应字段放在 `[backend.e2b]` 下也适用。
+仅在受控调试环境打开故障保留。下例把 E2B 配置中的对应字段放在 `[sandbox.backend.e2b]` 下也适用。
 
 ```toml
-[backend.cube]
+[sandbox.backend.cube]
 failure_retention_seconds = 120
 ```
 
@@ -76,13 +76,13 @@ failure_retention_seconds = 120
 管理器要求底层后端支持宿主命令回调，服务卷模式为 `sync`、`fuse` 或 `webdav`，且与客户端一致。下例用 `local` 在 Linux 上选择 Bubblewrap，在 macOS 上选择 Seatbelt。两端都显式使用同步卷，无需云端凭据或挂载驱动。
 
 ```toml
-[backend]
+[sandbox.backend]
 type = "local"
 
-[backend.macos]
+[sandbox.backend.macos]
 volume_mode = "sync"
 
-[backend.linux]
+[sandbox.backend.linux]
 volume_mode = "sync"
 ```
 

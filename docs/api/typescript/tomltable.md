@@ -7,11 +7,11 @@ pageClass: api-reference api-detail
 
 [TypeScript API](../typescript) · [签名依赖](../typescript#签名依赖)
 
-SandboxConfig 使用的配置字典。具体可用键由 TOML Schema 和运行时共同约束。
+SandboxConfig 使用的配置字典。构造器接收 sandbox 内部字段，TOML 文件使用 sandbox 根表。具体可用键由 TOML Schema 和运行时共同约束。
 
 <!-- api:TomlTable -->
 
-签名依赖，非公开导出 · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/config.mts#L27)
+签名依赖，非公开导出 · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/config.mts#L28)
 
 ## 成员与类型
 

@@ -7,7 +7,7 @@ pageClass: api-reference toml-detail
 
 [TOML 字段索引](../toml) · [加载配置](../configuration#分层加载) · [校验规则](/sandbox.schema.json)
 
-在 `[env]` 中自定义变量。脚本、脚本导入的模块和宿主命令可以读到调用时生效的值。只传可向脚本公开的内容。
+在 `[sandbox.env]` 中自定义变量。脚本、脚本导入的模块和宿主命令可以读到调用时生效的值。只传可向脚本公开的内容。
 
 ## 字段
 
@@ -15,14 +15,14 @@ pageClass: api-reference toml-detail
 
 | 字段与类型 | 用途与约束 |
 | --- | --- |
-| <a class="api-member" id="env-name" data-path="env.*" href="#env-name"><code>env.&#42;</code></a><br><code class="api-type">字符串</code><br><small>可选 · 默认 变量不存在</small> | 每个键代表一个变量名。名称匹配 `[A-Za-z_][A-Za-z0-9_]*`，还需避开[保留名和前缀](../concepts/environment#校验规则)。值允许空字符串，禁止 NUL。 |
+| <a class="api-member" id="env-name" data-path="sandbox.env.*" href="#env-name"><code>sandbox.env.&#42;</code></a><br><code class="api-type">字符串</code><br><small>可选 · 默认 变量不存在</small> | 每个键代表一个变量名。名称匹配 `[A-Za-z_][A-Za-z0-9_]*`，还需避开[保留名和前缀](../concepts/environment#校验规则)。值允许空字符串，禁止 NUL。 |
 
 <!-- /fields -->
 
 ## sandbox.toml 示例
 
 ```toml
-[env]
+[sandbox.env]
 APP_ENV = "production"
 RETRY_COUNT = "3"
 EMPTY_VALUE = ""

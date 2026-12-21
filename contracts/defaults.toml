@@ -1,0 +1,14 @@
+[sandbox]
+runtimes = ["bash", "ts"]
+
+[sandbox.limits]
+timeout = 120
+output_bytes = 4096
+
+[sandbox.lifecycle]
+session_idle_seconds = 90
+session_max_seconds = 300
+
+[sandbox.env]
+APP_ENV = "dev"
+LABEL = "inherited"

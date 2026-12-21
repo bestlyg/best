@@ -432,7 +432,7 @@ try {
         const toml = await preview.innerText();
         for (const key of [
           "demo:1",
-          "mounts.reports",
+          "sandbox.mounts.reports",
           "/srv/demo",
           "deny_write",
           "timeout = 25",
@@ -1110,7 +1110,7 @@ try {
     const results = page.locator(".api-lookup .results a");
     assert.equal(await results.count(), 8);
     await search.fill("env.APP_ENV");
-    assert.equal(await results.first().textContent(), "env.*");
+    assert.equal(await results.first().textContent(), "sandbox.env.*");
     await search.fill("requirements.toml.network.mode");
     assert.equal(
       await results.first().textContent(),
@@ -1119,7 +1119,7 @@ try {
     await search.fill("permissions.reports.network.allowed_domains");
     assert.equal(
       await results.first().textContent(),
-      "permissions.*.network.allowed_domains",
+      "sandbox.permissions.*.network.allowed_domains",
     );
     await search.fill("backend.cube.idle_seconds");
     await search.press("Enter");

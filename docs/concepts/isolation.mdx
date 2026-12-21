@@ -33,7 +33,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 ## 资源限制
 
-由宿主在创建沙箱时指定预算。也可在第一份 [sandbox.toml](../toml/sandbox#limits) 中使用 `[limits]`，其他配置层不能修改。所有值都是正整数，省略的操作系统限制沿用平台默认值。平台无法兑现显式设置时，执行模块会拒绝启动。自定义后端必须自行实现相应限制。
+由宿主在创建沙箱时指定预算。也可在受信的 [sandbox.toml](../toml/sandbox#limits) 中使用 `[sandbox.limits]`，多份文件按字段合并。所有值都是正整数，省略的操作系统限制沿用平台默认值。平台无法兑现显式设置时，执行模块会拒绝启动。自定义后端必须自行实现相应限制。
 
 <Tabs>
 

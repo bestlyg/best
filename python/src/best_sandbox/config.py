@@ -266,27 +266,27 @@ class SandboxConfig:
         if not paths:
             raise ValueError("Expected configuration files")
         merged = {}
-        for i, path in enumerate(paths):
+        for path in paths:
             with Path(path).open("rb") as stream:
-                layer = tomllib.load(stream)
+                document = tomllib.load(stream)
+            _keys(document, ["sandbox"])
+            layer = document.get("sandbox")
+            if not isinstance(layer, dict):
+                raise ValueError("Expected [sandbox] table")
             if "env" in layer:
                 guest_env(layer["env"])
-            if i and layer.keys() & {
-                "limits",
-                "lifecycle",
-                "workspace_mode",
-                "workspace_commit",
-            }:
+            if "backend" in layer and merged.get("mounts") and "mounts" not in layer:
                 raise PermissionError(
-                    "Only the first layer sets workspace options, lifecycle and limits"
+                    "Explicit sandbox.mounts required with sandbox.backend"
                 )
-            if i and "runtimes" in layer:
-                raise PermissionError("Only the first file selects runtimes")
-            if i and "mounts" in layer:
-                raise PermissionError("Only the first file selects mounts")
-            if i and "backend" in layer:
-                raise PermissionError("Only the first file selects a backend")
-            merged = _merge(merged, layer)
+            if "permissions" in layer and "default_permissions" not in layer:
+                merged.pop("default_permissions", None)
+            for key in ("limits", "lifecycle", "env"):
+                if key in layer:
+                    if not isinstance(layer[key], dict):
+                        raise ValueError(f"Expected sandbox.{key} table")
+                    layer[key] = {**merged.get(key, {}), **layer[key]}
+            merged.update(layer)
         return cls(
             merged,
             tomllib.loads(Path(requirements).read_text()) if requirements else None,

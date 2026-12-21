@@ -36,7 +36,7 @@ test("TOML and programmatic limits share validation and frame keys", async (t) =
   const path = join(dir, "sandbox.toml");
   await writeFile(
     path,
-    "[limits]\ndirectory_page_entries=3\ndirectory_prefetch_entries=11\nio_chunk_bytes=1024\nmount_cache_bytes=777\n",
+    "[sandbox.limits]\ndirectory_page_entries=3\ndirectory_prefetch_entries=11\nio_chunk_bytes=1024\nmount_cache_bytes=777\n",
   );
   const cfg = await b.SandboxConfig.fromFile(path);
   await assert.rejects(cfg.create({ limits: {} }), /already configured/);
@@ -55,7 +55,7 @@ test("TOML and programmatic limits share validation and frame keys", async (t) =
   }
   for (const value of [0, 129, true])
     assert.throws(() => b.Sandbox.create({ limits: { ioConcurrency: value } }));
-  await writeFile(path, "[limits]\ncache_ttl_ms=0\n");
+  await writeFile(path, "[sandbox.limits]\ncache_ttl_ms=0\n");
   await assert.rejects(b.SandboxConfig.fromFile(path));
 });
 

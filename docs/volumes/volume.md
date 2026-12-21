@@ -36,7 +36,7 @@
 
 宿主把已授权的子目录、定稿文件和动态计算的参数分别映射为 `data`、`output`、`params`，再用组合卷放到 `/task` 下。最外层用写时复制卷接收脚本修改。两个独立示例 [Python](https://github.com/bestlyg/best-sandbox/tree/main/examples/volumes-py) 和 [TypeScript](https://github.com/bestlyg/best-sandbox/tree/main/examples/volumes-ts) 展示原文件保留 `21`，脚本的副本变为 `42`。
 
-这些卷使用 SDK 的 `mounts` 参数创建。TOML 的 `[mounts]` 声明仍只接受本地目录。清单、生成文件、ZIP、Git 和历史版本的内存索引限制每条路径最多 256 段、4,096 个 UTF-8 字节。构造卷时的容量限制和[实时访问预算](./budgets)分别约束宿主持有的数据和执行中的读写。
+这些卷使用 SDK 的 `mounts` 参数创建。TOML 的 `[sandbox.mounts]` 声明仍只接受本地目录。清单、生成文件、ZIP、Git 和历史版本的内存索引限制每条路径最多 256 段、4,096 个 UTF-8 字节。构造卷时的容量限制和[实时访问预算](./budgets)分别约束宿主持有的数据和执行中的读写。
 
 ## 从原始数据到脚本视图
 

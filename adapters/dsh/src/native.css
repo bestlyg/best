@@ -96,6 +96,15 @@
   font-size: 16px;
   font-variant-numeric: tabular-nums;
 }
+.bs-native .bs-actions.bs-origin {
+  justify-content: flex-start;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0;
+}
+.bs-native .bs-actions.bs-origin small {
+  margin: 0;
+}
 .bs-native .bs-scope {
   margin: 22px 0 14px;
   gap: 12px;

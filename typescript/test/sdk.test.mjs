@@ -116,7 +116,7 @@ test("TOML inheritance and administrator caps", async () => {
       p.denies("/workspace/managed", true) &&
       p.denies("/workspace/locked", true),
   );
-  await assert.rejects(b.SandboxConfig.fromFiles([base, base]));
+  await b.SandboxConfig.fromFiles([base, base]);
   await assert.rejects(
     new b.SandboxConfig({
       backend: { local: { volume_mode: "sync" } },
@@ -535,5 +535,36 @@ test("malformed cloud streams retire the VM without dispatching after the final 
     await assert.rejects(session.bash("true"), /cloud|runtime result/);
     await session.close();
     assert.deepEqual(actions, ["send", "retired"]);
+  }
+});
+test("trusted sandbox layers replace lists, inherit individual settings and reject host controls", async (t) => {
+  const config = await b.SandboxConfig.fromFiles(
+    ["defaults.toml", "overrides.toml"].map((name) => join(fixtures, name)),
+  );
+  const box = await config.create();
+  try {
+    const s = await box.spawn();
+    assert.deepEqual(s.runtimes, ["bash"]);
+    assert.deepEqual(s.scope.limits, { timeout: 30, outputBytes: 4096 });
+    assert.deepEqual(
+      { ...box.env },
+      { APP_ENV: "production", LABEL: "inherited" },
+    );
+    assert.equal(s.lifecycle.sessionIdleSeconds, 60);
+    assert.equal(s.lifecycle.sessionMaxSeconds, 300);
+  } finally {
+    await box.close();
+  }
+  const bad = join(await temp(t), "bad.toml");
+  for (const text of [
+    "[limits]\ntimeout=1",
+    "[sandbox]\n[host.manager]",
+    "sandbox=[]",
+    "[sandbox]\nlimits=2",
+  ]) {
+    await writeFile(bad, text);
+    await assert.rejects(
+      b.SandboxConfig.fromFiles([join(fixtures, "defaults.toml"), bad]),
+    );
   }
 });

@@ -10,6 +10,8 @@ import {
 } from "react";
 import {
   initial,
+  resolveScope,
+  editScope,
   dshDraft,
   serialize,
   decode,
@@ -750,18 +752,20 @@ function TableFields({
   values,
   set,
   defaults = {},
+  hint,
 }: {
   spec: Config;
   values: Config;
   set: (k: string, v: unknown) => void;
   defaults?: Config;
+  hint?: (key: string) => React.ReactNode;
 }) {
   return (
     <div className="bs-grid">
       {Object.keys(spec).map((k) => {
         const rule = spec[k],
           v = values[k],
-          fallback = rule.default ?? defaults[k],
+          fallback = defaults[k] ?? rule.default,
           label = titles[k] ?? k;
         return (
           <div key={k} title={rule.description ?? k}>
@@ -796,6 +800,7 @@ function TableFields({
                 />
               </label>
             )}
+            {hint?.(k)}
             {rule.description && <small>{rule.description}</small>}
           </div>
         );
@@ -920,22 +925,29 @@ export function SandboxConfigurator({
     invalid = false;
   try {
     data = decode(text);
-  } catch {
-    errors = ["配置解析失败，请检查 TOML 格式与保留名称。"];
+  } catch (error) {
+    errors = [
+      error instanceof Error && error.name === "Error"
+        ? error.message
+        : "配置解析失败，请检查 TOML 格式与保留名称。",
+    ];
     invalid = true;
   }
   let exported = text;
-  const { manager, routing, ...sandbox } = data;
+  const { manager, routing, ...local } = data;
+  const parent = snap?.parent;
+  let sandbox = local;
   if (!invalid) {
-    errors = issues(sandbox, choices, !!admin);
     try {
+      sandbox = parent ? resolveScope(parent, local) : local;
+      errors = issues(sandbox, choices, !!admin);
       exported = dshDraft(text, globalControls, data).text;
     } catch (err) {
       invalid = true;
       errors.push(err instanceof Error ? err.message : "宿主设置无效");
     }
   }
-  const cfg = data,
+  const cfg: Config = parent ? sandbox : data,
     kind = cfg.backend?.type ?? "local",
     active = kind === "local" ? platform : kind;
   const managedConnection =
@@ -980,7 +992,7 @@ export function SandboxConfigurator({
     const choose = () => {
       setConnection(undefined);
       edit((c) => {
-        (c.backend ??= {}).type = v;
+        c.backend = { type: v };
       });
     };
     if (connection && v !== kind)
@@ -1001,19 +1013,27 @@ export function SandboxConfigurator({
       setMessage(
         connections?.entries[backend] === null
           ? "已加入草稿。请在下方填写并保存连接，再保存配置。"
-          : "预设已加入草稿。请检查文件挂载和权限，再保存配置。",
+          : "预设已加入草稿。切换后端类型会清空挂载，请检查数据卷和权限。",
       );
     };
     if (connection) ask("使用预设会丢弃未保存的连接更改，继续吗？", apply);
     else apply();
   }
   const affected = (snap?.instances ?? []).filter((i) => i.backend === kind);
-  const changed = text !== snap?.text;
+  const changed = text !== snap?.scopeText;
   function edit(fn: (next: Config) => void) {
     const next = structuredClone(cfg);
     fn(next);
-    setText(serialize(next));
-    setMessage("");
+    const switchTarget =
+      (cfg.backend?.type ?? "local") !== (next.backend?.type ?? "local") &&
+      Object.keys(cfg.mounts ?? {}).length > 0;
+    if (switchTarget && !parent) delete next.mounts;
+    setText(serialize(parent ? editScope(local, cfg, next) : next));
+    setMessage(
+      switchTarget
+        ? "后端已更换，草稿中的挂载已清空。请重新确认需要传给该后端的数据卷。"
+        : "",
+    );
   }
   function confirmation(op: Request["op"]) {
     switch (op) {
@@ -1109,7 +1129,8 @@ export function SandboxConfigurator({
           setConnection(undefined);
         if (["save", "load", "reset"].includes(op)) {
           setAdding(undefined);
-          setText(s.text);
+          setText(s.scopeText);
+          setPreview(undefined);
           setSnap(s);
           if (!snap && s.management) setPlatform(s.management.platform);
           if (!controls) setPage(0);
@@ -1227,11 +1248,70 @@ export function SandboxConfigurator({
     }
   }
   const valid = !errors.length;
+  const scopeName = (key?: string) =>
+    key === "global"
+      ? "全局默认"
+      : key?.startsWith("workspace:")
+        ? "工作区"
+        : key?.startsWith("session:")
+          ? "当前会话"
+          : "SDK 默认";
+  function fieldSource(key: string, field?: string) {
+    if (!snap) return null;
+    const path = field ? key + "." + field : key;
+    const own = field
+      ? Object.hasOwn(local[key] ?? {}, field)
+      : Object.hasOwn(local, key);
+    const from = own ? snap.scope : snap.origins[path];
+    const label = scopeName(from);
+    const ceiling =
+      key === "limits" && field ? snap.ceilings?.[field] : undefined;
+    if (!parent && ceiling === undefined) return null;
+    const reset = () => {
+      const draft = structuredClone(data);
+      if (field) {
+        delete draft[key][field];
+        if (!Object.keys(draft[key]).length) delete draft[key];
+      } else {
+        delete draft[key];
+        if (key === "permissions") delete draft.default_permissions;
+        if (key === "backend" || key === "mounts") {
+          delete draft.backend;
+          delete draft.mounts;
+        }
+      }
+      setText(serialize(draft));
+      setMessage("");
+    };
+    return (
+      <div className="bs-actions bs-origin">
+        <small>
+          {label}
+          {ceiling !== undefined && " · 管理员上限 " + ceiling}
+        </small>
+        {parent && own && (
+          <Action aria-label={"恢复继承 " + path} onClick={reset}>
+            {key === "backend" || key === "mounts"
+              ? "恢复后端与挂载"
+              : "恢复继承"}
+          </Action>
+        )}
+      </div>
+    );
+  }
   const table = (k: string) => (
     <TableFields
       spec={fields[k].properties}
-      values={cfg[k] ?? {}}
-      set={(key, v) => edit((c) => put((c[k] ??= {}), key, v))}
+      values={local[k] ?? {}}
+      defaults={parent?.[k]}
+      hint={(field) => fieldSource(k, field)}
+      set={(key, v) => {
+        const draft = structuredClone(data);
+        put((draft[k] ??= {}), key, v);
+        if (!Object.keys(draft[k]).length) delete draft[k];
+        setText(serialize(draft));
+        setMessage("");
+      }}
     />
   );
   const importFile = async (f: File) => {
@@ -1434,10 +1514,24 @@ export function SandboxConfigurator({
                   snap.scope,
                   snap.scopes,
                   (v) => request("load", v),
-                  { global: "全局默认" },
+                  Object.fromEntries(
+                    snap.scopes.map((key) => {
+                      if (key === "global") return [key, "全局默认"];
+                      const id = key.slice(key.indexOf(":") + 1);
+                      return [
+                        key,
+                        key.startsWith("workspace:")
+                          ? "工作区 · " +
+                            (id.split(/[\\/]/).at(-1) || id) +
+                            "  " +
+                            id
+                          : "会话 · " + id,
+                      ];
+                    }),
+                  ),
                 )}
                 <small>
-                  来源 · {snap.source === "global" ? "全局默认" : snap.source}
+                  {parent ? "未设置的字段继承上级" : "全局默认"}
                   {changed ? " · 未保存" : ""}
                 </small>
                 <Action disabled={pending} onClick={() => request("load")}>
@@ -1508,7 +1602,7 @@ export function SandboxConfigurator({
                           {globalControls?.routing
                             ? "预设将默认执行环境设为沙盒，"
                             : "预设只更换沙盒后端，"}
-                          保留当前挂载、权限和资源限制。保存前可检查草稿。
+                          更换后端类型会清空草稿挂载。保存前请重新选择数据卷。
                         </small>
                       </section>
                     )}
@@ -1603,6 +1697,7 @@ export function SandboxConfigurator({
                     )}
                     <section>
                       <h2>执行后端</h2>
+                      {fieldSource("backend")}
                       {admin && (
                         <p>
                           {kind === "local"
@@ -1860,6 +1955,7 @@ export function SandboxConfigurator({
                     </section>
                     <section>
                       <h2>运行时</h2>
+                      {fieldSource("runtimes")}
                       <div className="bs-checks">
                         {["bash", "python", "js", "ts"].map((v, i) => (
                           <Check
@@ -1889,19 +1985,20 @@ export function SandboxConfigurator({
                           ? "原生执行需要 Bash。勾选运行时不会安装对应解释器。"
                           : "Python 默认启用 Bash 和 Python，Node 默认启用 Bash 和 TypeScript。"}
                       </small>
-                      {cfg.runtimes ? (
-                        <Action
-                          onClick={() =>
-                            edit((c) => {
-                              delete c.runtimes;
-                            })
-                          }
-                        >
-                          跟随 SDK 默认值
-                        </Action>
-                      ) : (
-                        <small>当前跟随 SDK 默认值。</small>
-                      )}
+                      {!parent &&
+                        (cfg.runtimes ? (
+                          <Action
+                            onClick={() =>
+                              edit((c) => {
+                                delete c.runtimes;
+                              })
+                            }
+                          >
+                            跟随 SDK 默认值
+                          </Action>
+                        ) : (
+                          <small>当前跟随 SDK 默认值。</small>
+                        ))}
                     </section>
                     <section>
                       <h2>工作区</h2>
@@ -1927,6 +2024,12 @@ export function SandboxConfigurator({
                             }),
                         )}
                       </div>
+                      {parent && (
+                        <div className="bs-grid">
+                          {fieldSource("workspace_mode")}
+                          {fieldSource("workspace_commit")}
+                        </div>
+                      )}
                       <p>实时卷和直挂目录上的写入可能在脚本失败后保留。</p>
                       {table("lifecycle")}
                     </section>
@@ -1935,6 +2038,7 @@ export function SandboxConfigurator({
                 {page === 1 && (
                   <section>
                     <h2>文件挂载</h2>
+                    {fieldSource("mounts")}
                     {admin && (
                       <>
                         <p>
@@ -2261,6 +2365,7 @@ export function SandboxConfigurator({
                 {page === 2 && (
                   <section>
                     <h2>权限策略</h2>
+                    {fieldSource("permissions")}
                     <p>
                       内置后端禁止脚本联网。拒绝读取同时禁止写入，管理员规则始终生效。
                     </p>
@@ -2274,6 +2379,7 @@ export function SandboxConfigurator({
                       (v) => edit((c) => put(c, "default_permissions", v)),
                       { "": "使用基础权限" },
                     )}
+                    {fieldSource("default_permissions")}
                     <p>
                       编辑 {profile} 模板。每行一个逻辑路径，例如
                       /workspace/private。修改后将使用此模板。
@@ -2283,7 +2389,7 @@ export function SandboxConfigurator({
                         {i ? "禁止写入" : "禁止读取"}
                         <textarea
                           rows={4}
-                          key={profile}
+                          key={profile + snap?.scope + snap?.revision}
                           defaultValue={(
                             cfg.permissions?.[profile]?.filesystem?.[k] ?? []
                           ).join("\n")}
@@ -2309,8 +2415,10 @@ export function SandboxConfigurator({
                   <section>
                     <h2>资源限制</h2>
                     <p>
-                      留空沿用默认值。字节字段按原始字节填写，1 MiB = 1,048,576
-                      字节。
+                      {parent
+                        ? "留空继承上级，输入框中的灰字显示继承值或默认值。"
+                        : "留空沿用默认值。"}
+                      字节字段按原始字节填写，1 MiB = 1,048,576 字节。
                     </p>
                     {snap?.restrictions
                       ?.filter((v) => v.startsWith("宿主资源"))
@@ -2323,6 +2431,17 @@ export function SandboxConfigurator({
                 {page === 4 && (
                   <section>
                     <h2>编辑 TOML</h2>
+                    <p>
+                      沙盒参数写在 <code>[sandbox]</code> 或它的子表中。
+                      {globalControls &&
+                        "全局的实例管理与执行环境分别写在 [host.manager] 和 [host.routing]。"}
+                    </p>
+                    {parent && (
+                      <p>
+                        此处仅编辑和下载当前范围。删除字段恢复继承，预览和下载生效
+                        TOML 可查看合并后的结果。
+                      </p>
+                    )}
                     {snap && (
                       <>
                         <Action
@@ -2626,10 +2745,12 @@ export function SandboxConfigurator({
                           ask("用初始配置替换草稿？", () => {
                             setConnection(undefined);
                             setText(
-                              globalControls
-                                ? dshDraft(serialize(initial), globalControls)
-                                    .text
-                                : serialize(initial),
+                              parent
+                                ? serialize({})
+                                : globalControls
+                                  ? dshDraft(serialize(initial), globalControls)
+                                      .text
+                                  : serialize(initial),
                             );
                             setPage(0);
                             setMessage("");

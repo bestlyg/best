@@ -278,11 +278,14 @@ test("host enforces revisions, protected inputs, inheritance, probe and immutabl
   const save = (text, scope = "global", revision = base.revision) =>
     rpc({ op: "save", scope, text, revision });
   assert.match(
-    (await save('[mounts.data]\ntype="directory"\npath="/tmp"')).error,
+    (await save('[sandbox.mounts.data]\ntype="directory"\npath="/tmp"')).error,
     /授权/,
   );
-  assert.match((await save('[backend.macos]\npython="/tmp/x"')).error, /批准/);
-  assert.match((await save('[env]\nTOKEN="test"')).error, /环境变量/);
+  assert.match(
+    (await save('[sandbox.backend.macos]\npython="/tmp/x"')).error,
+    /批准/,
+  );
+  assert.match((await save('[sandbox.env]\nTOKEN="test"')).error, /环境变量/);
   await assert.rejects(async () => ctx.bestSandbox.control("{}"), /所有者/);
   await assert.rejects(rpc({ op: "load" }, "guest"), /所有者/);
   await assert.rejects(rpc({ op: "grant", id: "data" }, "guest"), /所有者/);
@@ -305,7 +308,15 @@ test("host enforces revisions, protected inputs, inheritance, probe and immutabl
     default_permissions: "locked",
     permissions: { locked: { filesystem: { deny_write: ["/workspace"] } } },
   });
-  assert.ok((await save(locked, ws)).value);
+  assert.ok(
+    (
+      await save(
+        locked,
+        ws,
+        (await rpc({ op: "load", scope: ws })).value.revision,
+      )
+    ).value,
+  );
   assert.equal(
     (await rpc({ op: "load", scope: "session:a" })).value.source,
     ws,
@@ -415,14 +426,14 @@ test("guards cross-session file targets, stale versions, read-only calls and can
   assert.notEqual((await bash("c", "echo x > a", "read-only")).exitCode, 0);
 });
 test("configurator rejects invalid profiles, limits, paths and unsupported combinations", () => {
-  assert.throws(() => checked("[limits]\ntimeout = 0"));
-  assert.throws(() => checked('[permissions.a]\nextends="a"'));
+  assert.throws(() => checked("[sandbox.limits]\ntimeout = 0"));
+  assert.throws(() => checked('[sandbox.permissions.a]\nextends="a"'));
   assert.throws(() =>
-    checked('[mounts.workspace]\ntype="directory"\npath="/tmp"'),
+    checked('[sandbox.mounts.workspace]\ntype="directory"\npath="/tmp"'),
   );
-  assert.throws(() => checked('[backend]\ntype="docker"'));
+  assert.throws(() => checked('[sandbox.backend]\ntype="docker"'));
   assert.throws(() =>
-    checked('[backend]\ntype="macos"\n[limits]\nprocesses=1'),
+    checked('[sandbox.backend]\ntype="macos"\n[sandbox.limits]\nprocesses=1'),
   );
   assert.deepEqual(
     JSON.parse(JSON.stringify(checked(serialize(initial)))),

@@ -1,7 +1,13 @@
 import { parse, stringify } from "smol-toml";
 import validateSettings from "../dist/settings.cjs";
 import validate from "../dist/validate.cjs";
-import { fields, nativeFields, volumeTypes } from "./generated.js";
+import {
+  fields,
+  nativeFields,
+  volumeTypes,
+  overlaySandbox,
+  keyedTables,
+} from "./generated.js";
 export type Config = Record<string, any>;
 export { fields, volumeTypes };
 export type VolumeSource = "folder" | "volume" | keyof typeof volumeTypes;
@@ -144,7 +150,7 @@ export function dshDraft(
   const { manager, routing, ...sandbox } = config;
   if (!controls) {
     if (manager !== undefined || routing !== undefined)
-      throw Error("manager 和 routing 只能在 DSH 全局默认中设置");
+      throw Error("host.manager 和 host.routing 只能在 DSH 全局默认中设置");
     return { text, sandbox, settings: undefined };
   }
   if (!validateSettings({ manager, routing })) {
@@ -170,7 +176,7 @@ export function dshDraft(
   for (const k of ["max_instances", "idle_seconds"] as const) {
     const cap = controls.managerLimits[k];
     if (cap !== undefined && limits[k] > cap)
-      throw Error("manager." + k + " 超过管理员上限 " + cap);
+      throw Error("host.manager." + k + " 超过管理员上限 " + cap);
   }
   const settings = {
     manager: limits,
@@ -196,7 +202,7 @@ export function dshDraft(
   ) {
     text =
       !manager && !routing
-        ? text + "\n" + serialize(settings)
+        ? text + "\n" + stringify({ host: settings })
         : serialize({ ...sandbox, ...settings });
     if (new TextEncoder().encode(text).length > maxSize)
       throw Error("全局配置超过 128 KiB");
@@ -205,7 +211,13 @@ export function dshDraft(
 }
 
 export type Snapshot = {
+  /** Resolved sandbox before administrator caps. */
   text: string;
+  /** Only the current scope is edited or written back. */
+  scopeText: string;
+  parent?: Config;
+  origins: Record<string, string>;
+  ceilings?: Record<string, number>;
   revision: string;
   scopes: string[];
   scope: string;
@@ -252,9 +264,95 @@ export type Request = {
   id?: string;
 };
 export type ConsoleHost = (request: Request) => Promise<Snapshot>;
-export const serialize = (config: Config) => stringify(config);
-export const maxSize = 128 * 1024;
+// The form model keeps the two host sections separate from SDK fields.
+// Only these boundary functions handle the on-disk namespaces.
+export function serialize({ manager, routing, ...sandbox }: Config) {
+  const host = {
+    ...(manager !== undefined && { manager }),
+    ...(routing !== undefined && { routing }),
+  };
+  return stringify({ ...(Object.keys(host).length ? { host } : {}), sandbox });
+}
+export function hostToml(host: Config) {
+  return stringify({ host });
+}
 export function decode(source: string): Config {
+  const doc = parseTable(source);
+  const { sandbox, host } = doc;
+  if (
+    Object.keys(doc).some((k) => k !== "host" && k !== "sandbox") ||
+    !sandbox ||
+    typeof sandbox !== "object" ||
+    Array.isArray(sandbox) ||
+    sandbox instanceof Date
+  )
+    throw Error("请使用 [sandbox] 或 [sandbox.*]，宿主设置放在 [host.*]");
+  if (Object.hasOwn(sandbox, "manager") || Object.hasOwn(sandbox, "routing"))
+    throw Error("宿主设置仅允许使用 host.manager 和 host.routing");
+  if (
+    host !== undefined &&
+    (!host ||
+      typeof host !== "object" ||
+      Array.isArray(host) ||
+      !Object.keys(host).length ||
+      Object.keys(host).some((k) => k !== "manager" && k !== "routing"))
+  )
+    throw Error("宿主设置无效，请检查 host.manager 和 host.routing");
+  return { ...sandbox, ...host };
+}
+
+export function resolveScope(parent: Config, layer: Config) {
+  if (layer.backend === undefined && Object.keys(layer.mounts ?? {}).length)
+    throw Error("挂载目录时请同时声明 sandbox.backend，避免上级切换执行位置");
+  if (
+    layer.backend !== undefined &&
+    Object.keys(parent.mounts ?? {}).length &&
+    layer.mounts === undefined
+  )
+    throw Error(
+      "指定后端时请重新声明挂载，或使用空的 [sandbox.mounts] 清空挂载",
+    );
+  return overlaySandbox(parent, layer);
+}
+
+// The form displays inherited values. Persist only groups the owner edited,
+// including explicit values that happen to equal their parent.
+export function editScope(local: Config, before: Config, after: Config) {
+  const out = structuredClone(local);
+  const differs = (k: string) =>
+    JSON.stringify(before[k]) !== JSON.stringify(after[k]);
+  for (const k of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    if (!differs(k)) continue;
+    if (after[k] === undefined) delete out[k];
+    else out[k] = after[k];
+  }
+  if (
+    differs("permissions") ||
+    (differs("default_permissions") && !after.default_permissions)
+  ) {
+    out.permissions = after.permissions ?? {};
+    if (after.default_permissions)
+      out.default_permissions = after.default_permissions;
+  }
+  if (differs("backend") || differs("mounts")) {
+    const changed =
+      (before.backend?.type ?? "local") !== (after.backend?.type ?? "local");
+    // A target switch requires a fresh, explicit mount selection.
+    out.mounts = changed ? {} : (after.mounts ?? {});
+    out.backend = after.backend ?? { type: "local" };
+  }
+  return out;
+}
+export function fieldPaths(data: Config) {
+  return Object.keys(data).flatMap((k) =>
+    keyedTables.some((name) => name === k)
+      ? Object.keys(data[k] ?? {}).map((field) => k + "." + field)
+      : [k],
+  );
+}
+
+export const maxSize = 128 * 1024;
+export function parseTable(source: string): Config {
   if (new TextEncoder().encode(source).length > maxSize)
     throw Error("配置超过 128 KiB");
   const data = parse(source, { maxDepth: 24 }) as Config;

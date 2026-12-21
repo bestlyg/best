@@ -16,7 +16,7 @@ async function fixture(t, options = {}) {
   const base = join(directory, "private.toml");
   await writeFile(
     base,
-    '[limits]\nio_concurrency=5\n[backend.microvm]\nhost="private-server"\n',
+    '[sandbox.limits]\nio_concurrency=5\n[sandbox.backend.microvm]\nhost="private-server"\n',
   );
   const host = new SandboxHost({
     directory,
@@ -147,7 +147,7 @@ test("changing policy or settings during approval, cancellation and simultaneous
   );
   await assert.rejects(
     ask(update, async () => {
-      await writeFile(base, "[limits]\nio_concurrency=4\n");
+      await writeFile(base, "[sandbox.limits]\nio_concurrency=4\n");
     }),
     /inspect/,
   );
@@ -168,7 +168,7 @@ test("changing policy or settings during approval, cancellation and simultaneous
     op: "save",
     scope,
     revision,
-    text: "[limits]\nio_concurrency=1\n",
+    text: "[sandbox.limits]\nio_concurrency=1\n",
   });
   assert.equal((await ask()).limits.io_concurrency, 1);
   await assert.rejects(ask(update, approved), /integer/);
@@ -192,11 +192,11 @@ test("only registered private sandbox sessions may manage limits", async (t) => 
 test("changing the administrator ceiling invalidates older approvals", async (t) => {
   const { ask, base } = await fixture(t);
   await ask(update, approved);
-  await writeFile(base, "[limits]\nio_concurrency=1\n");
+  await writeFile(base, "[sandbox.limits]\nio_concurrency=1\n");
   const next = await ask();
   assert.equal(next.limits.io_concurrency, 1);
   await assert.rejects(ask(update), /integer/);
-  await writeFile(base, "[limits]\nio_concurrency=5\n");
+  await writeFile(base, "[sandbox.limits]\nio_concurrency=5\n");
   assert.equal((await ask()).limits.io_concurrency, 5);
 });
 

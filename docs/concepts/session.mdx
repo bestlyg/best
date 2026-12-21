@@ -63,7 +63,7 @@ try {
 
 报表服务可以在进程启动时创建一个 Sandbox，每个请求打开一个 Session。请求结束后主动关闭会话，服务下线时再关闭 Sandbox。默认情况下，即使业务代码漏掉了关闭步骤，SDK 也会回收空闲或超龄会话。
 
-| 根配置 `[lifecycle]` / Python | TypeScript | 默认值 | 如何生效 |
+| 根配置 `[sandbox.lifecycle]` / Python | TypeScript | 默认值 | 如何生效 |
 |---|---|---|---|
 | `session_idle_seconds` | `sessionIdleSeconds` | 900 秒 | 连续空闲 15 分钟后关闭。设为 0 关闭空闲检查 |
 | `session_max_seconds` | `sessionMaxSeconds` | 3600 秒 | 从创建会话时计时，到期请求取消排队和运行中的脚本。设为 0 取消最长寿命限制 |
@@ -77,14 +77,14 @@ try {
 
 ### 配置示例
 
-下面把空闲期限设为 5 分钟，最长寿命设为 30 分钟。只选一种来源。首层 TOML 或 `SandboxConfig` 的配置对象使用下划线字段，已配置时再次向 `create` 传递 `lifecycle` 会报错。
+下面把空闲期限设为 5 分钟，最长寿命设为 30 分钟。只选一种来源。TOML 或 `SandboxConfig` 的配置对象使用下划线字段，已配置时再次向 `create` 传递 `lifecycle` 会报错。
 
 <Tabs>
 
 <Tab label="TOML">
 
 ```toml
-[lifecycle]
+[sandbox.lifecycle]
 session_idle_seconds = 300
 session_max_seconds = 1800
 cleanup_interval_seconds = 30

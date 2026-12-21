@@ -46,7 +46,7 @@ async def execute(box):
 async def test_config_roundtrip(tmp_path):
     config = tmp_path / "sandbox.toml"
     config.write_text(
-        "[limits]\ndirectory_page_entries=3\ndirectory_prefetch_entries=11\nio_chunk_bytes=1024\nmount_cache_bytes=777\n"
+        "[sandbox.limits]\ndirectory_page_entries=3\ndirectory_prefetch_entries=11\nio_chunk_bytes=1024\nmount_cache_bytes=777\n"
     )
     cfg = b.SandboxConfig.from_file(config)
     with pytest.raises(ValueError, match="already configured"):
@@ -63,7 +63,7 @@ async def test_config_roundtrip(tmp_path):
     for value in [0, 129, True]:
         with pytest.raises(ValueError):
             b.ResourceLimits(io_concurrency=value)
-    config.write_text("[limits]\ncache_ttl_ms=0\n")
+    config.write_text("[sandbox.limits]\ncache_ttl_ms=0\n")
     with pytest.raises(ValueError):
         b.SandboxConfig.from_file(config)
 

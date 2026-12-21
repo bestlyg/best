@@ -2,509 +2,516 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "BestSandbox sandbox",
   "type": "object",
+  "required": ["sandbox"],
+  "additionalProperties": false,
   "properties": {
-    "mounts": {
-      "type": "object",
-      "propertyNames": {
-        "pattern": "^(?!(?:con|prn|aux|nul|com[0-9]|lpt[0-9])$)[a-z][a-z0-9_-]{0,254}$",
-        "not": { "enum": ["workspace", "etc", "bin", "sbin", "usr", "lib", "lib64", "var", "dev", "tmp", "proc", "home", "root", "opt", "sys", "run"] }
-      },
-      "additionalProperties": {
-        "type": "object",
-        "required": ["type", "path"],
-        "additionalProperties": false,
-        "properties": {
-          "type": { "enum": ["directory"] },
-          "path": { "type": "string", "minLength": 1 },
-          "mode": { "enum": ["sync", "bind"], "default": "sync" },
-          "writable": { "type": "boolean", "default": false }
-        }
-      }
-    },
-    "workspace_mode": {"type": "string", "enum": ["sync", "incremental"]},
-    "workspace_commit": {"type": "string", "enum": ["success", "completed", "manual"]},
-    "lifecycle": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "session_idle_seconds": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 86400,
-          "default": 900,
-          "description": "会话连续空闲达到此秒数时关闭。脚本、工作区操作、文件读写及服务调用结束后重新计时。0 关闭空闲回收。"
-        },
-        "session_max_seconds": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 86400,
-          "default": 3600,
-          "description": "从会话创建起计算的最长寿命，单位为秒。到期请求取消排队和执行中的脚本。0 关闭最长寿命限制。"
-        },
-        "cleanup_interval_seconds": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 3600,
-          "default": 60,
-          "description": "宿主检查活动会话的最大间隔秒数。已知截止时间更近时提前检查。此值不控制云实例池或执行模块的磁盘扫描。"
-        }
-      }
-    },
-    "limits": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "cpu_seconds": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 3600,
-          "description": "每个进程的 CPU 秒数。与等待 I/O 期间也计时的 timeout 分开计算。"
-        },
-        "memory_bytes": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 1099511627776,
-          "description": "Linux 和 WSL2 限制每个进程的虚拟地址空间。Docker 限制容器内存，原生 Windows 限制作业提交内存。macOS 不支持。"
-        },
-        "processes": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 65535,
-          "description": "Linux 和 WSL2 按真实用户限制进程和线程数量。Docker 和原生 Windows 分别按容器和作业计数。macOS 不支持。"
-        },
-        "file_bytes": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 1099511627776,
-          "description": "脚本可写的单个普通文件上限。增量工作区每个文件至多 64 MiB。原生 Windows 不支持此项。"
-        },
-        "scratch_bytes": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 1099511627776,
-          "description": "限制脚本私有临时文件系统 /tmp 的容量，要求支持 --size 的 Bubblewrap 或 Docker。"
-        },
-        "sync_input_bytes": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 33554432,
-          "default": 33554432,
-          "description": "单次请求中所有同步卷的内联输入正文合计上限。按编码前字节计量，不含增量工作区分块、直挂和实时卷。"
-        },
-        "workspace_bytes": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 268435456,
-          "description": "每次准备和提交工作区时的文件总字节上限。内联模式最多 32 MiB，增量模式最多 256 MiB。"
-        },
-        "files": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 4096,
-          "description": "工作区条目数，包括文件和目录。默认最多 4096 项。"
-        },
-        "timeout": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 3600,
-          "description": "单次执行的最长等待秒数。调用方只能缩短，排队时间不计入。"
-        },
-        "output_bytes": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 33554432,
-          "description": "限制脚本输出与每次 streams 命令回调。默认两路文本合计 1 MiB，文件正文另计。"
-        },
-        "stderr_bytes": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 33554432,
-          "description": "单独限制标准错误字节数。设置后输出预算只限制标准输出。"
-        },
-        "transfer_seconds": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 3600,
-          "description": "工作区传输时限。增量模式下，准备和回收各有一份独立的秒数预算。",
-          "default": 120
-        },
-        "process_cache_bytes": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 1073741824,
-          "default": 134217728,
-          "description": "SDK 共享缓存预算，单位为字节。并发执行采用活动配置中最小的上限。"
-        },
-        "execution_cache_bytes": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 1073741824,
-          "default": 16777216,
-          "description": "单次执行所有实时卷共享的目录、版本和文件块缓存预算，单位为字节。"
-        },
-        "mount_cache_bytes": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 268435456,
-          "default": 8388608,
-          "description": "每次执行的 FUSE 和 WinFsp 目录缓存总预算，单位为字节。各实时文件系统挂载平分预算，仅只读挂载使用缓存。"
-        },
-        "cache_ttl_ms": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 60000,
-          "default": 2000,
-          "description": "目录项和文件块缓存的最长保留毫秒数。可写卷目录最多保留 250 毫秒。"
-        },
-        "io_concurrency": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 128,
-          "default": 8,
-          "description": "SDK 同时处理的实时卷 I/O 请求数。并发执行共享上限。"
-        },
-        "io_inflight_bytes": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 1073741824,
-          "default": 33554432,
-          "description": "SDK 实时卷请求合计可预留的在途数据字节数。按活动配置中的最小上限调度。"
-        },
-        "io_chunk_bytes": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 1048576,
-          "default": 262144,
-          "description": "文件范围读取和实时卷分块的最大字节数。实际按在途预算缩小。"
-        },
-        "volume_fallback_bytes": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 67108864,
-          "default": 8388608,
-          "description": "实时卷缺少范围读取或源站忽略 Range 时允许整读的最大字节数，同时受在途预算约束。"
-        },
-        "directory_prefetch_entries": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 100000,
-          "default": 16384,
-          "description": "只读实时卷一次批量列举最多预取的条目总数。设为 1 时关闭多目录预取，仍按页列举。"
-        },
-        "directory_page_entries": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 4096,
-          "default": 256,
-          "description": "每次目录请求最多返回的条目数。末页之后结束枚举。"
-        },
-        "volume_operations": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 10000000,
-          "default": 100000,
-          "description": "单次执行全部实时卷的宿主回调总次数，包括目录分页和分块读取。"
-        },
-        "volume_entries": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 1000000,
-          "default": 100000,
-          "description": "单次执行从实时卷提供方获取的目录条目总数。缓存命中不重复计数。"
-        }
-      }
-    },
-    "runtimes": {
-      "type": "array",
-      "description": "Enabled SDK entry points in registration order. Only the base layer may set these. Python defaults to bash and python. Node defaults to bash and ts.",
-      "minItems": 1,
-      "uniqueItems": true,
-      "items": { "enum": ["bash", "python", "ts", "js"] }
-    },
-    "env": {
-      "type": "object",
-      "description": "Explicit non-secret environment variables, at most 64 KiB after merging.",
-      "propertyNames": {
-        "pattern": "^[A-Za-z_]",
-        "not": {
-          "pattern": "[^A-Za-z0-9_]|^(?:BEST_SANDBOX_|LD_|DYLD_|PYTHON|(?:PATH|HOME|TMPDIR|LANG|ENV|BASH_ENV|NODE_OPTIONS|NODE_PATH|NODE_EXTRA_CA_CERTS|NODE_V8_COVERAGE|NODE_COMPILE_CACHE|NODE_REDIRECT_WARNINGS|BASHOPTS|SHELLOPTS|IFS|CDPATH|GLOBIGNORE|PWD|OLDPWD|SHLVL|_)$)"
-        }
-      },
-      "additionalProperties": {
-        "type": "string",
-        "pattern": "^[^\\u0000]*$"
-      }
-    },
-    "backend": {
+    "sandbox": {
       "type": "object",
       "properties": {
-        "type": {
-          "type": "string",
-          "enum": [
-            "local",
-            "macos",
-            "linux",
-            "docker",
-            "wsl",
-            "projfs",
-            "winfsp",
-            "cube",
-            "e2b",
-            "agentenv",
-            "microvm"
-          ]
-        },
-        "macos": {
+        "mounts": {
           "type": "object",
-          "properties": {
-            "volume_mode": { "enum": ["webdav", "sync", "fuse"], "default": "webdav" },
-            "runtime_paths": {"type":"array","maxItems":32,"items":{"type":"string","minLength":2,"pattern":"^/" }},
-            "python": { "type": "string", "minLength": 1 }
+          "propertyNames": {
+            "pattern": "^(?!(?:con|prn|aux|nul|com[0-9]|lpt[0-9])$)[a-z][a-z0-9_-]{0,254}$",
+            "not": { "enum": ["workspace", "etc", "bin", "sbin", "usr", "lib", "lib64", "var", "dev", "tmp", "proc", "home", "root", "opt", "sys", "run"] }
           },
-          "additionalProperties": false
-        },
-        "linux": {
-          "type": "object",
-          "properties": { "volume_mode": { "enum": ["sync", "fuse"] } },
-          "additionalProperties": false
-        },
-        "wsl": {
-          "type": "object",
-          "properties": {
-            "distribution": {
-              "type": "string",
-              "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9_. -]{0,126}[A-Za-z0-9_.-])?$"
-            },
-            "volume_mode": { "enum": ["sync", "fuse"] }
-          },
-          "additionalProperties": false
-        },
-        "projfs": {
-          "type": "object",
-          "properties": {
-            "volume_mode": { "enum": ["projfs", "sync"], "default": "projfs" },
-            "python": { "type": "string", "minLength": 1 }
-          },
-          "additionalProperties": false
-        },
-        "winfsp": { "$ref": "#/$defs/native" },
-        "docker": {
-          "type": "object",
-          "properties": {
-            "lifecycle": { "enum": ["execution", "session"], "default": "execution" },
-            "image": {
-              "type": "string",
-              "minLength": 1
-            }
-          },
-          "additionalProperties": false,
-          "required": [
-            "image"
-          ]
-        },
-        "cube": {
-          "type": "object",
-          "properties": {
-            "template": {
-              "type": "string",
-              "minLength": 1
-            },
-            "api_key_file": {
-              "type": "string",
-              "minLength": 1
-            },
-            "volume_mode": {
-              "type": "string",
-              "enum": [
-                "sync",
-                "fuse"
-              ]
-            },
-            "failure_retention_seconds": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 600
-            },
-            "idle_seconds": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 600
-            },
-            "max_instances": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 128
-            },
-            "endpoint": {
-              "type": "string",
-              "minLength": 1
-            },
-            "sandbox_url": {
-              "type": "string",
-              "minLength": 1
-            }
-          },
-          "additionalProperties": false,
-          "required": [
-            "template",
-            "api_key_file",
-            "endpoint",
-            "sandbox_url"
-          ]
-        },
-        "e2b": {
-          "type": "object",
-          "properties": {
-            "template": {
-              "type": "string",
-              "minLength": 1
-            },
-            "api_key_file": {
-              "type": "string",
-              "minLength": 1
-            },
-            "volume_mode": {
-              "type": "string",
-              "enum": [
-                "sync",
-                "fuse"
-              ]
-            },
-            "failure_retention_seconds": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 600
-            },
-            "idle_seconds": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 600
-            },
-            "max_instances": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 128
-            }
-          },
-          "additionalProperties": false,
-          "required": [
-            "template",
-            "api_key_file"
-          ]
-        },
-        "agentenv": {
-          "type": "object",
-          "properties": {
-            "template": {
-              "type": "string",
-              "minLength": 1
-            },
-            "cli": {
-              "type": "string",
-              "minLength": 1
-            }
-          },
-          "additionalProperties": false,
-          "required": [
-            "template"
-          ]
-        },
-        "microvm": {
-          "type": "object",
-          "properties": {
-            "host": {
-              "type": "string",
-              "minLength": 1
-            },
-            "ssh": {
-              "type": "string",
-              "minLength": 1
-            },
-            "port": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 65535
-            },
-            "identity_file": {
-              "type": "string",
-              "minLength": 1
-            },
-            "volume_mode": {
-              "type": "string",
-              "enum": [
-                "sync",
-                "fuse"
-              ]
-            }
-          },
-          "additionalProperties": false,
-          "required": [
-            "host"
-          ]
-        }
-      },
-      "additionalProperties": false
-    },
-    "default_permissions": {
-      "type": "string",
-      "minLength": 1
-    },
-    "permissions": {
-      "type": "object",
-      "additionalProperties": {
-        "type": "object",
-        "properties": {
-          "extends": {
-            "type": "string",
-            "minLength": 1
-          },
-          "network": {
+          "additionalProperties": {
             "type": "object",
+            "required": ["type", "path"],
+            "additionalProperties": false,
             "properties": {
-              "mode": {
-                "type": "string",
-                "enum": [
-                  "deny",
-                  "allowlist",
-                  "allow"
-                ]
+              "type": { "enum": ["directory"] },
+              "path": { "type": "string", "minLength": 1 },
+              "mode": { "enum": ["sync", "bind"], "default": "sync" },
+              "writable": { "type": "boolean", "default": false }
+            }
+          }
+        },
+        "workspace_mode": {"type": "string", "enum": ["sync", "incremental"]},
+        "workspace_commit": {"type": "string", "enum": ["success", "completed", "manual"]},
+        "lifecycle": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "session_idle_seconds": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 86400,
+              "default": 900,
+              "description": "会话连续空闲达到此秒数时关闭。脚本、工作区操作、文件读写及服务调用结束后重新计时。0 关闭空闲回收。"
+            },
+            "session_max_seconds": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 86400,
+              "default": 3600,
+              "description": "从会话创建起计算的最长寿命，单位为秒。到期请求取消排队和执行中的脚本。0 关闭最长寿命限制。"
+            },
+            "cleanup_interval_seconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3600,
+              "default": 60,
+              "description": "宿主检查活动会话的最大间隔秒数。已知截止时间更近时提前检查。此值不控制云实例池或执行模块的磁盘扫描。"
+            }
+          }
+        },
+        "limits": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "cpu_seconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3600,
+              "description": "每个进程的 CPU 秒数。与等待 I/O 期间也计时的 timeout 分开计算。"
+            },
+            "memory_bytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1099511627776,
+              "description": "Linux 和 WSL2 限制每个进程的虚拟地址空间。Docker 限制容器内存，原生 Windows 限制作业提交内存。macOS 不支持。"
+            },
+            "processes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 65535,
+              "description": "Linux 和 WSL2 按真实用户限制进程和线程数量。Docker 和原生 Windows 分别按容器和作业计数。macOS 不支持。"
+            },
+            "file_bytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1099511627776,
+              "description": "脚本可写的单个普通文件上限。增量工作区每个文件至多 64 MiB。原生 Windows 不支持此项。"
+            },
+            "scratch_bytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1099511627776,
+              "description": "限制脚本私有临时文件系统 /tmp 的容量，要求支持 --size 的 Bubblewrap 或 Docker。"
+            },
+            "sync_input_bytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 33554432,
+              "default": 33554432,
+              "description": "单次请求中所有同步卷的内联输入正文合计上限。按编码前字节计量，不含增量工作区分块、直挂和实时卷。"
+            },
+            "workspace_bytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 268435456,
+              "description": "每次准备和提交工作区时的文件总字节上限。内联模式最多 32 MiB，增量模式最多 256 MiB。"
+            },
+            "files": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4096,
+              "description": "工作区条目数，包括文件和目录。默认最多 4096 项。"
+            },
+            "timeout": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3600,
+              "description": "单次执行的最长等待秒数。调用方只能缩短，排队时间不计入。"
+            },
+            "output_bytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 33554432,
+              "description": "限制脚本输出与每次 streams 命令回调。默认两路文本合计 1 MiB，文件正文另计。"
+            },
+            "stderr_bytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 33554432,
+              "description": "单独限制标准错误字节数。设置后输出预算只限制标准输出。"
+            },
+            "transfer_seconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3600,
+              "description": "工作区传输时限。增量模式下，准备和回收各有一份独立的秒数预算。",
+              "default": 120
+            },
+            "process_cache_bytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1073741824,
+              "default": 134217728,
+              "description": "SDK 共享缓存预算，单位为字节。并发执行采用活动配置中最小的上限。"
+            },
+            "execution_cache_bytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1073741824,
+              "default": 16777216,
+              "description": "单次执行所有实时卷共享的目录、版本和文件块缓存预算，单位为字节。"
+            },
+            "mount_cache_bytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 268435456,
+              "default": 8388608,
+              "description": "每次执行的 FUSE 和 WinFsp 目录缓存总预算，单位为字节。各实时文件系统挂载平分预算，仅只读挂载使用缓存。"
+            },
+            "cache_ttl_ms": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 60000,
+              "default": 2000,
+              "description": "目录项和文件块缓存的最长保留毫秒数。可写卷目录最多保留 250 毫秒。"
+            },
+            "io_concurrency": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 128,
+              "default": 8,
+              "description": "SDK 同时处理的实时卷 I/O 请求数。并发执行共享上限。"
+            },
+            "io_inflight_bytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1073741824,
+              "default": 33554432,
+              "description": "SDK 实时卷请求合计可预留的在途数据字节数。按活动配置中的最小上限调度。"
+            },
+            "io_chunk_bytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1048576,
+              "default": 262144,
+              "description": "文件范围读取和实时卷分块的最大字节数。实际按在途预算缩小。"
+            },
+            "volume_fallback_bytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 67108864,
+              "default": 8388608,
+              "description": "实时卷缺少范围读取或源站忽略 Range 时允许整读的最大字节数，同时受在途预算约束。"
+            },
+            "directory_prefetch_entries": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "default": 16384,
+              "description": "只读实时卷一次批量列举最多预取的条目总数。设为 1 时关闭多目录预取，仍按页列举。"
+            },
+            "directory_page_entries": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4096,
+              "default": 256,
+              "description": "每次目录请求最多返回的条目数。末页之后结束枚举。"
+            },
+            "volume_operations": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000000,
+              "default": 100000,
+              "description": "单次执行全部实时卷的宿主回调总次数，包括目录分页和分块读取。"
+            },
+            "volume_entries": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000000,
+              "default": 100000,
+              "description": "单次执行从实时卷提供方获取的目录条目总数。缓存命中不重复计数。"
+            }
+          }
+        },
+        "runtimes": {
+          "type": "array",
+          "description": "Enabled SDK entry points in registration order. Only the base layer may set these. Python defaults to bash and python. Node defaults to bash and ts.",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "enum": ["bash", "python", "ts", "js"] }
+        },
+        "env": {
+          "type": "object",
+          "description": "Explicit non-secret environment variables, at most 64 KiB after merging.",
+          "propertyNames": {
+            "pattern": "^[A-Za-z_]",
+            "not": {
+              "pattern": "[^A-Za-z0-9_]|^(?:BEST_SANDBOX_|LD_|DYLD_|PYTHON|(?:PATH|HOME|TMPDIR|LANG|ENV|BASH_ENV|NODE_OPTIONS|NODE_PATH|NODE_EXTRA_CA_CERTS|NODE_V8_COVERAGE|NODE_COMPILE_CACHE|NODE_REDIRECT_WARNINGS|BASHOPTS|SHELLOPTS|IFS|CDPATH|GLOBIGNORE|PWD|OLDPWD|SHLVL|_)$)"
+            }
+          },
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[^\\u0000]*$"
+          }
+        },
+        "backend": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "local",
+                "macos",
+                "linux",
+                "docker",
+                "wsl",
+                "projfs",
+                "winfsp",
+                "cube",
+                "e2b",
+                "agentenv",
+                "microvm"
+              ]
+            },
+            "macos": {
+              "type": "object",
+              "properties": {
+                "volume_mode": { "enum": ["webdav", "sync", "fuse"], "default": "webdav" },
+                "runtime_paths": {"type":"array","maxItems":32,"items":{"type":"string","minLength":2,"pattern":"^/" }},
+                "python": { "type": "string", "minLength": 1 }
               },
-              "allowed_domains": {
-                "type": "array",
-                "items": {
+              "additionalProperties": false
+            },
+            "linux": {
+              "type": "object",
+              "properties": { "volume_mode": { "enum": ["sync", "fuse"] } },
+              "additionalProperties": false
+            },
+            "wsl": {
+              "type": "object",
+              "properties": {
+                "distribution": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9_. -]{0,126}[A-Za-z0-9_.-])?$"
+                },
+                "volume_mode": { "enum": ["sync", "fuse"] }
+              },
+              "additionalProperties": false
+            },
+            "projfs": {
+              "type": "object",
+              "properties": {
+                "volume_mode": { "enum": ["projfs", "sync"], "default": "projfs" },
+                "python": { "type": "string", "minLength": 1 }
+              },
+              "additionalProperties": false
+            },
+            "winfsp": { "$ref": "#/$defs/native" },
+            "docker": {
+              "type": "object",
+              "properties": {
+                "lifecycle": { "enum": ["execution", "session"], "default": "execution" },
+                "image": {
                   "type": "string",
                   "minLength": 1
                 }
-              }
+              },
+              "additionalProperties": false,
+              "required": [
+                "image"
+              ]
             },
-            "additionalProperties": false
-          },
-          "filesystem": {
-            "type": "object",
-            "properties": {
-              "deny_read": {
-                "type": "array",
-                "items": {
+            "cube": {
+              "type": "object",
+              "properties": {
+                "template": {
                   "type": "string",
-                  "pattern": "^/[^/]+(/[^/]+)*$"
+                  "minLength": 1
+                },
+                "api_key_file": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "volume_mode": {
+                  "type": "string",
+                  "enum": [
+                    "sync",
+                    "fuse"
+                  ]
+                },
+                "failure_retention_seconds": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 600
+                },
+                "idle_seconds": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 600
+                },
+                "max_instances": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 128
+                },
+                "endpoint": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sandbox_url": {
+                  "type": "string",
+                  "minLength": 1
                 }
               },
-              "deny_write": {
-                "type": "array",
-                "items": {
+              "additionalProperties": false,
+              "required": [
+                "template",
+                "api_key_file",
+                "endpoint",
+                "sandbox_url"
+              ]
+            },
+            "e2b": {
+              "type": "object",
+              "properties": {
+                "template": {
                   "type": "string",
-                  "pattern": "^/[^/]+(/[^/]+)*$"
+                  "minLength": 1
+                },
+                "api_key_file": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "volume_mode": {
+                  "type": "string",
+                  "enum": [
+                    "sync",
+                    "fuse"
+                  ]
+                },
+                "failure_retention_seconds": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 600
+                },
+                "idle_seconds": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 600
+                },
+                "max_instances": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 128
                 }
+              },
+              "additionalProperties": false,
+              "required": [
+                "template",
+                "api_key_file"
+              ]
+            },
+            "agentenv": {
+              "type": "object",
+              "properties": {
+                "template": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "cli": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "template"
+              ]
+            },
+            "microvm": {
+              "type": "object",
+              "properties": {
+                "host": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "ssh": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "port": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 65535
+                },
+                "identity_file": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "volume_mode": {
+                  "type": "string",
+                  "enum": [
+                    "sync",
+                    "fuse"
+                  ]
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "host"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "default_permissions": {
+          "type": "string",
+          "minLength": 1
+        },
+        "permissions": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "extends": {
+                "type": "string",
+                "minLength": 1
+              },
+              "network": {
+                "type": "object",
+                "properties": {
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "deny",
+                      "allowlist",
+                      "allow"
+                    ]
+                  },
+                  "allowed_domains": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                },
+                "additionalProperties": false
+              },
+              "filesystem": {
+                "type": "object",
+                "properties": {
+                  "deny_read": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^/[^/]+(/[^/]+)*$"
+                    }
+                  },
+                  "deny_write": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^/[^/]+(/[^/]+)*$"
+                    }
+                  }
+                },
+                "additionalProperties": false
               }
             },
             "additionalProperties": false
           }
-        },
-        "additionalProperties": false
-      }
+        }
+      },
+      "additionalProperties": false
     }
   },
-  "additionalProperties": false,
   "$defs": {
     "native": {
       "type": "object",

@@ -7,7 +7,7 @@ pageClass: api-reference toml-detail
 
 [TOML 字段索引](../toml) · [加载配置](../configuration#分层加载) · [校验规则](/sandbox.schema.json)
 
-用 `[permissions.模板名]` 声明模板。下表的 `*` 表示模板名。模板字段列出未继承时的默认值，继承后缺省字段沿用父模板。
+用 `[sandbox.permissions.模板名]` 声明模板。下表的 `*` 表示模板名。模板字段列出未继承时的默认值，继承后缺省字段沿用父模板。
 
 ## 字段
 
@@ -15,29 +15,30 @@ pageClass: api-reference toml-detail
 
 | 字段与类型 | 用途与约束 |
 | --- | --- |
-| <a class="api-member" id="permissions-profile" data-path="permissions.*" href="#permissions-profile"><code>permissions.&#42;</code></a><br><code class="api-type">表</code><br><small>可选 · 默认 无预设模板</small> | 星号代表自定义模板名，如 `reports`。每个模板可以独立配置网络与文件规则，也可以继承一个父模板。 |
-| <a class="api-member" id="permissions-profile-extends" data-path="permissions.*.extends" href="#permissions-profile-extends"><code>permissions.&#42;.extends</code></a><br><code class="api-type">字符串</code><br><small>可选 · 默认 无父模板</small> | 非空。从一个已定义的模板继承规则。先合并父模板，再覆盖子模板中的同名键。不存在的父级和循环引用会导致加载失败。 |
-| <a class="api-member" id="permissions-profile-network" data-path="permissions.*.network" href="#permissions-profile-network"><code>permissions.&#42;.network</code></a><br><code class="api-type">表</code><br><small>可选 · 默认 禁止联网</small> | 设置[网络模式与域名列表](./network)。存在父模板时先继承父级设置。 |
-| <a class="api-member" id="permissions-profile-filesystem" data-path="permissions.*.filesystem" href="#permissions-profile-filesystem"><code>permissions.&#42;.filesystem</code></a><br><code class="api-type">表</code><br><small>可选 · 默认 无额外拒绝规则</small> | 限制[逻辑路径的读取与写入](./filesystem)。同名数组会替换父模板中的整个列表。 |
+| <a class="api-member" id="permissions-profile" data-path="sandbox.permissions.*" href="#permissions-profile"><code>sandbox.permissions.&#42;</code></a><br><code class="api-type">表</code><br><small>可选 · 默认 无预设模板</small> | 星号代表自定义模板名，如 `reports`。每个模板可以独立配置网络与文件规则，也可以继承一个父模板。 |
+| <a class="api-member" id="permissions-profile-extends" data-path="sandbox.permissions.*.extends" href="#permissions-profile-extends"><code>sandbox.permissions.&#42;.extends</code></a><br><code class="api-type">字符串</code><br><small>可选 · 默认 无父模板</small> | 非空。从一个已定义的模板继承规则。先合并父模板，再覆盖子模板中的同名键。不存在的父级和循环引用会导致加载失败。 |
+| <a class="api-member" id="permissions-profile-network" data-path="sandbox.permissions.*.network" href="#permissions-profile-network"><code>sandbox.permissions.&#42;.network</code></a><br><code class="api-type">表</code><br><small>可选 · 默认 禁止联网</small> | 设置[网络模式与域名列表](./network)。存在父模板时先继承父级设置。 |
+| <a class="api-member" id="permissions-profile-filesystem" data-path="sandbox.permissions.*.filesystem" href="#permissions-profile-filesystem"><code>sandbox.permissions.&#42;.filesystem</code></a><br><code class="api-type">表</code><br><small>可选 · 默认 无额外拒绝规则</small> | 限制[逻辑路径的读取与写入](./filesystem)。同名数组会替换父模板中的整个列表。 |
 
 <!-- /fields -->
 
 ## sandbox.toml 示例
 
 ```toml
+[sandbox]
 default_permissions = "reports"
 
-[permissions.base.network]
+[sandbox.permissions.base.network]
 mode = "deny"
 
-[permissions.base.filesystem]
+[sandbox.permissions.base.filesystem]
 deny_read = ["/workspace/private"]
 deny_write = ["/workspace/raw"]
 
-[permissions.reports]
+[sandbox.permissions.reports]
 extends = "base"
 
-[permissions.reports.filesystem]
+[sandbox.permissions.reports.filesystem]
 deny_write = ["/workspace/final"]
 ```
 

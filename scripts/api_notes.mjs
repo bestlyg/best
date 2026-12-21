@@ -68,8 +68,8 @@ const fieldNotes = (group) =>
         "。",
     ]),
   );
-const limitFields = fieldNotes(schema.properties.limits);
-const lifecycleFields = fieldNotes(schema.properties.lifecycle);
+const limitFields = fieldNotes(schema.properties.sandbox.properties.limits);
+const lifecycleFields = fieldNotes(schema.properties.sandbox.properties.lifecycle);
 const createOptions = {
   lifecycle: [
     "SandboxLifecycle | None",
@@ -530,12 +530,12 @@ const common = {
       workspaceCommit: createOptions.workspaceCommit,
       workspace_mode: createOptions.workspaceMode,
       workspace_commit: createOptions.workspaceCommit,
-      limits: "资源限制表。使用下划线字段，仅第一层可指定。",
+      limits: "资源限制表。使用下划线字段，按字段继承。",
       lifecycle:
-        "使用下划线字段设置会话的空闲期限、最长寿命和检查间隔。仅第一层可以指定。",
+        "使用下划线字段设置会话的空闲期限、最长寿命和检查间隔。按字段继承。",
       ...group("lifecycle", lifecycleFields),
       mounts:
-        "按名称声明宿主目录。type 为 directory，path 为已存在的绝对路径，mode 默认 sync，writable 默认 false。仅允许第一层配置，目标名不得与程序传入的卷重复。",
+        "按名称声明宿主目录。type 为 directory，path 为已存在的绝对路径，mode 默认 sync，writable 默认 false。整表替换，目标名不得与程序传入的卷重复。",
       backend:
         "后端配置表。type 选择后端，具体参数放在同名子表中。默认 local，按宿主平台选择。",
       env: "宿主提供的基础变量。create、spawn 和单次执行可以按名称覆盖。",
@@ -552,18 +552,18 @@ const common = {
     "permissions.profile": profile,
     fromFiles: [
       "SandboxConfig",
-      "按顺序合并受信 TOML 文件。只有首层可指定后端、运行时、挂载、会话生命周期、资源上限和工作区策略。",
+      "按顺序合并受信 TOML 文件。每份以 sandbox 为根。limits、lifecycle 和 env 逐项继承，其他字段整体替换。后端变更需显式声明或清空已有挂载。",
     ],
     ...group("fromFiles", {
       ...configFile,
       paths: [
         "Iterable[str | Path]",
-        "从基础层到覆盖层排列的文件路径，至少一项。后续表按键合并，数组整体替换。",
+        "从基础层到覆盖层排列的文件路径，至少一项。资源、生命周期和环境变量按键合并。列表、权限模板集合、挂载与后端整体替换。",
       ],
     }),
     fromFile: [
       "SandboxConfig",
-      "从单个 TOML 文件创建配置，可同时指定独立的管理员上限。",
+      "从以 sandbox 为根的受信 TOML 文件创建配置，可同时指定独立的管理员权限上限。",
     ],
     ...group("fromFile", {
       ...configFile,

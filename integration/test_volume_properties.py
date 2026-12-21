@@ -104,6 +104,13 @@ def test_schema_draft_2020_12():
             ({"filesystem": {"deny_read": ["../file"]}}, False),
         ],
     }
+    schemas["sandbox"] = [
+        ({"sandbox": value}, expected) for value, expected in schemas["sandbox"]
+    ] + [
+        ({"limits": {"timeout": 10}}, False),
+        ({"sandbox": {}, "host": {"routing": {}}}, False),
+        ({"sandbox": {}}, True),
+    ]
     for name, cases in schemas.items():
         schema = json.loads((ROOT / f"docs/public/{name}.schema.json").read_text())
         Draft202012Validator.check_schema(schema)

@@ -27,15 +27,15 @@ test("only trusted configuration may grant complete bind directories", async (t)
   const dir = await root(t);
   const config = join(dir, "sandbox.toml");
   const layer = join(dir, "base.toml");
-  await writeFile(layer, "");
+  await writeFile(layer, '[sandbox.backend]\ntype="local"');
   await writeFile(
     config,
-    `[backend]
+    `[sandbox.backend]
 type = "docker"
-[backend.docker]
+[sandbox.backend.docker]
 image = "${image}"
 lifecycle = "session"
-[mounts.project]
+[sandbox.mounts.project]
 type = "directory"
 path = '${dir}'
 mode = "bind"
@@ -48,7 +48,7 @@ writable = true`,
     c.create({ mounts: { "/project": new b.MemoryVolume() } }),
     /Duplicate/,
   );
-  await assert.rejects(b.SandboxConfig.fromFiles([layer, config]), /mounts/);
+  await assert.rejects(b.SandboxConfig.fromFiles([config, layer]), /mounts/);
   await assert.rejects(
     box.spawn({ permissions: { denyRead: ["/project/secret"] } }),
     /bind/,

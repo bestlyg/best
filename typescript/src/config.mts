@@ -1,3 +1,4 @@
+import { overlaySandbox } from "./config-layer.mjs";
 import { lifecycleOptions, type SandboxLifecycle } from "./lifecycle.mjs";
 import { tomlLimits, type ResourceLimits } from "./limits.mjs";
 import { readFile } from "node:fs/promises";
@@ -26,7 +27,12 @@ import {
 } from "./backends.mjs";
 type TomlTable = Record<string, any>;
 function table(v: any): v is TomlTable {
-  return v !== null && typeof v === "object" && !Array.isArray(v);
+  return (
+    v !== null &&
+    typeof v === "object" &&
+    !Array.isArray(v) &&
+    !(v instanceof Date)
+  );
 }
 function keys(v: TomlTable, allowed: string[]) {
   if (!table(v) || Object.keys(v).some((k) => !allowed.includes(k)))
@@ -143,26 +149,14 @@ export class SandboxConfig {
       "smol-toml@^1.4.2",
       () => import("smol-toml"),
     );
-    for (const [i, path] of paths.entries()) {
-      const layer = parse(await readFile(path, "utf8"));
+    for (const path of paths) {
+      const document = parse(await readFile(path, "utf8"));
+      keys(document, ["sandbox"]);
+      const layer: unknown = document.sandbox;
+      if (!table(layer)) throw Error("Expected [sandbox] table");
       if (Object.hasOwn(layer, "env"))
         environment(layer.env as Record<string, string>);
-      if (
-        i &&
-        ["limits", "lifecycle", "workspace_mode", "workspace_commit"].some(
-          (k) => Object.hasOwn(layer, k),
-        )
-      )
-        throw Error(
-          "Only the first layer sets workspace options, lifecycle and limits",
-        );
-      if (i && Object.hasOwn(layer, "runtimes"))
-        throw Error("Only first layer may specify runtimes");
-      if (i && Object.hasOwn(layer, "mounts"))
-        throw Error("Only first layer may specify mounts");
-      if (i && Object.hasOwn(layer, "backend"))
-        throw Error("Only first layer may specify a backend");
-      data = merge(data, layer);
+      data = overlaySandbox(data, layer);
     }
     return new SandboxConfig(
       data,
