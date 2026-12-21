@@ -306,7 +306,8 @@ button.bs-workspace-trigger {
   white-space: nowrap;
 }
 .bs-workspace-trigger:focus-visible {
-  box-shadow: 0 0 0 2px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  box-shadow: 0 0 0 2px
+    var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
 }
 .bs-chooser {
   display: inline-flex;
@@ -413,4 +414,26 @@ button.bs-workspace-trigger {
 .bs-native .bs-connection-head > span {
   font-size: 13px;
   color: var(--bs-secondary);
+}
+
+.bs-native .bs-new-volume > :is(label, small, .bs-choice, .bs-source-entry) {
+  margin: 10px 0;
+}
+.bs-native .bs-new-volume > :is(label, small) {
+  display: block;
+}
+.bs-native .bs-source-entry {
+  display: grid;
+  gap: 8px;
+  border-left: 2px solid var(--bs-line);
+  padding-left: 12px;
+  min-width: 0;
+}
+.bs-native .bs-source-entry button {
+  justify-self: start;
+}
+.bs-native .bs-source-entry textarea {
+  min-height: 80px;
+  height: auto;
+  resize: vertical;
 }

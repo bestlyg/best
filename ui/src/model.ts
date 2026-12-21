@@ -1,8 +1,21 @@
 import { parse, stringify } from "smol-toml";
 import validate from "../dist/validate.cjs";
-import { fields, nativeFields } from "./generated.js";
+import { fields, nativeFields, volumeTypes } from "./generated.js";
 export type Config = Record<string, any>;
-export { fields };
+export { fields, volumeTypes };
+export type VolumeSource = "folder" | "volume" | keyof typeof volumeTypes;
+export function directorySource(source?: VolumeSource) {
+  return source === undefined || source === "folder" || source === "volume";
+}
+export function sourceTitle(source?: VolumeSource) {
+  return !source
+    ? "管理员目录"
+    : source === "folder"
+      ? "宿主文件夹"
+      : source === "volume"
+        ? "持久数据卷"
+        : volumeTypes[source][0];
+}
 export const initial: Config = {
   runtimes: ["bash", "ts"],
   workspace_mode: "sync",
@@ -59,7 +72,8 @@ export type MountGrant = {
   writable: boolean;
   bind: boolean;
   /** Absent for a fixed deployment grant. */
-  source?: "folder" | "volume";
+  source?: VolumeSource;
+  dependsOn?: string[];
 };
 export type MountInfo = {
   path: string;
@@ -176,7 +190,11 @@ export function decode(source: string): Config {
   checkKeys(data);
   return data;
 }
-export function issues(c: Config, supplied: readonly string[] = []): string[] {
+export function issues(
+  c: Config,
+  supplied: readonly string[] = [],
+  allowReferences = false,
+): string[] {
   if (!validate(c))
     return (validate.errors ?? []).map((e) =>
       [
@@ -211,6 +229,11 @@ export function issues(c: Config, supplied: readonly string[] = []): string[] {
     errors.push("原生 Windows 不支持 file_bytes 或 scratch_bytes");
   const mounts: Record<string, Config> = c.mounts ?? {};
   for (const [name, m] of Object.entries(mounts)) {
+    if (m.type !== "directory") {
+      if (!allowReferences || volumeNameIssue(name))
+        errors.push("/" + name + " 需要宿主授权的数据卷");
+      continue;
+    }
     if (!absolute(m.path) || /^([A-Za-z]:)?[\\/]+$/.test(m.path))
       errors.push("/" + name + " 需指定宿主上的非根绝对目录");
     if (m.mode === "bind") {
@@ -254,9 +277,13 @@ export function issues(c: Config, supplied: readonly string[] = []): string[] {
 function absolute(path: string) {
   return /^(?:\/|[a-zA-Z]:[\\/])/.test(path);
 }
-export function checked(source: string, supplied?: readonly string[]) {
+export function checked(
+  source: string,
+  supplied?: readonly string[],
+  allowReferences = false,
+) {
   const c = decode(source),
-    errors = issues(c, supplied);
+    errors = issues(c, supplied, allowReferences);
   if (errors.length) throw Error(errors.join(" · "));
   return c;
 }

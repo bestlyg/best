@@ -281,3 +281,283 @@ test(
     }
   },
 );
+
+function refs(mounts) {
+  return serialize({
+    ...initial,
+    mounts: Object.fromEntries(
+      Object.entries(mounts).map(([name, type]) => [
+        name,
+        typeof type === "string" ? { type } : type,
+      ]),
+    ),
+  });
+}
+test("typed views attach only selected roots, preserve SQLite and isolate memory across pooled sessions", async (t) => {
+  const { host, change, input, request } = await setup(t);
+  const seed = "private fixture";
+  await change("single", { source: "file", path: join(input, "sample.txt") });
+  await change("tempfiles", {
+    source: "memory",
+    writable: true,
+    files: [{ path: "seed.txt", value: seed }],
+  });
+  await change("data", { source: "database", writable: true });
+  await change("lazy", {
+    source: "generated",
+    files: [{ path: "about.txt", value: "{{name}}/{{path}}" }],
+  });
+  await change("docs", {
+    source: "memory",
+    files: [{ path: "reports/draft", value: "source" }],
+  });
+  await change("reports", { source: "sub", parent: "docs", prefix: "reports" });
+  await change("edit", {
+    source: "overlay",
+    writable: true,
+    parent: "reports",
+  });
+  await change("chosen", {
+    source: "manifest",
+    files: [
+      { path: "chosen.txt", value: { parent: "single", key: "sample.txt" } },
+    ],
+  });
+  const state = await change("bundle", {
+    source: "composite",
+    files: [
+      { path: "input", value: "chosen" },
+      { path: "info", value: "lazy" },
+      { path: "mirror", value: "tempfiles" },
+    ],
+  });
+  assert.doesNotMatch(JSON.stringify(state), /private fixture|{{name}}/);
+  await assert.rejects(change("docs"), /引用/);
+  const text = refs({
+    tempfiles: { type: "memory", writable: true },
+    edit: { type: "overlay", writable: true },
+    data: { type: "database", writable: true },
+    bundle: "composite",
+    single: "file",
+  });
+  const preview = await request("preview", { text });
+  assert.doesNotMatch(preview.effectiveText, /sample.txt|private fixture/);
+  await request("save", { revision: state.revision, text });
+  const run = (sessionId, mode, fn) => {
+    host.attach({ sessionId, mode, workspaceRoot: input });
+    return host.withSession(sessionId, (w) => fn(w.session.vfs, w));
+  };
+  await run("a", "danger-full-access", async (vfs, w) => {
+    assert.equal(
+      await vfs.readFile("/bundle/info/about.txt"),
+      "lazy/about.txt",
+    );
+    assert.equal(await vfs.readFile("/bundle/input/chosen.txt"), "input");
+    assert.deepEqual(
+      (await vfs.listDir("/single")).map((e) => e.name),
+      ["sample.txt"],
+    );
+    await assert.rejects(vfs.readFile("/docs/reports/draft"));
+    await assert.rejects(vfs.upload("/single/sample.txt", Buffer.from("bad")));
+    assert.match(
+      w.stats.volumes.find((v) => v.path === "/data").type,
+      /SQLite/,
+    );
+    await vfs.upload("/tempfiles/seed.txt", Buffer.from("changed"));
+    assert.equal(await vfs.readFile("/bundle/mirror/seed.txt"), "changed");
+    await assert.rejects(
+      vfs.upload("/bundle/mirror/seed.txt", Buffer.from("bad")),
+    );
+    await vfs.upload("/data/saved", Buffer.from("retained"));
+    await vfs.upload("/edit/draft", Buffer.from("copy"));
+    assert.equal(await vfs.readFile("/edit/draft"), "copy");
+  });
+  await run("b", "workspace-write", async (vfs) => {
+    assert.equal(await vfs.readFile("/tempfiles/seed.txt"), seed);
+    assert.equal(await vfs.readFile("/data/saved"), "retained");
+    assert.equal(await vfs.readFile("/edit/draft"), "source");
+    await assert.rejects(vfs.upload("/edit/draft", Buffer.from("bad")));
+  });
+});
+
+test("owner-only remote sources keep credentials private and reject forged drafts and invalid grants", async (t) => {
+  const { request, change, directory, input } = await setup(t);
+  const token = "nonpublic-fixture";
+  const http = {
+    source: "http",
+    token,
+    files: [{ path: "report", value: "https://example.invalid/private-file" }],
+  };
+  const state = await change("docs", http);
+  assert.doesNotMatch(JSON.stringify(state), /nonpublic-fixture|private-file/);
+  for (const spec of [
+    { ...http, writable: true },
+    { ...http, bind: true },
+    { ...http, files: [{ path: "report", value: "file:///x" }] },
+    {
+      ...http,
+      files: [
+        ...http.files,
+        { path: "other", value: "https://other.invalid/file" },
+      ],
+    },
+    {
+      ...http,
+      files: [{ path: "report", value: "http://example.invalid/report" }],
+    },
+    { source: "file", path: join(directory, "volume-grants.json") },
+    { source: "memory", files: [{ path: "../denied", value: "" }] },
+    { source: "sub", parent: "missing", prefix: "dir" },
+    { source: "overlay", parent: "bad" },
+    { source: "generated", files: [], command: "untrusted" },
+    {
+      source: "s3",
+      bucket: "demo",
+      region: "us-east-1",
+      prefix: "",
+      endpoint: "",
+      user: "",
+      secret: "",
+      writable: true,
+    },
+  ])
+    await assert.rejects(change("bad", spec));
+  for (const spec of [
+    { type: "memory" },
+    { type: "http", writable: true },
+    { type: "http", token },
+    { type: "http", mode: "bind" },
+    { type: "directory", path: input },
+  ])
+    await assert.rejects(request("preview", { text: refs({ docs: spec }) }));
+  await change("bucket", {
+    source: "s3",
+    bucket: "demo",
+    region: "us-east-1",
+    prefix: "reports",
+    endpoint: "",
+    user: "test",
+    secret: token,
+    writable: true,
+  });
+  await change("dav", {
+    source: "webdav",
+    endpoint: "https://example.invalid/dav/",
+    user: "test",
+    secret: token,
+  });
+  const preview = await request("preview", {
+    text: refs({
+      docs: "http",
+      bucket: { type: "s3", writable: true },
+      dav: "webdav",
+    }),
+  });
+  assert.doesNotMatch(
+    JSON.stringify(preview),
+    /nonpublic-fixture|example.invalid/,
+  );
+});
+
+test("pinned Git, ZIP and HTTP contents reach a real Bash process", async (t) => {
+  const { host, change, input, root, request } = await setup(t);
+  const { execFileSync } = await import("node:child_process");
+  const git = (...args) =>
+    execFileSync("git", [
+      "-C",
+      input,
+      "-c",
+      "commit.gpgsign=false",
+      "-c",
+      "user.name=Test",
+      "-c",
+      "user.email=test@example.invalid",
+      ...args,
+    ]);
+  git("init", "-q");
+  git("add", "sample.txt");
+  git("commit", "-qm", "fixture");
+  const commit = git("rev-parse", "HEAD").toString().trim();
+  const path = join(root, "fixture.zip");
+  await writeFile(path, git("archive", "--format=zip", commit));
+  await writeFile(join(input, "sample.txt"), "modified");
+  await change("code", { source: "git", path: input, commit });
+  await change("archive", { source: "archive", path });
+  const { createServer } = await import("node:http");
+  const server = createServer((req, res) =>
+    res.writeHead(200, { "Content-Length": 6 }).end("remote"),
+  );
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  t.after(() => {
+    server.closeAllConnections();
+    server.close();
+  });
+  const state = await change("remote", {
+    source: "http",
+    token: "",
+    files: [
+      { path: "x", value: "http://127.0.0.1:" + server.address().port + "/x" },
+    ],
+  });
+  const text = refs({ code: "git", archive: "archive", remote: "http" });
+  await request("save", { text, revision: state.revision });
+  host.attach({ sessionId: "git", mode: "read-only", workspaceRoot: input });
+  await host.withSession("git", async (w) => {
+    const r = await w.session.bash(
+      "cat ../code/sample.txt ../archive/sample.txt ../remote/x",
+      { cwd: "/workspace" },
+    );
+    assert.equal(r.exitCode, 0, r.stderr);
+    assert.equal(r.stdout, "inputinputremote");
+  });
+});
+
+test("OpenDAL reads only the selected S3 prefix and WebDAV resource through local protocol fixtures", async (t) => {
+  const { createServer } = await import("node:http");
+  const { host, change, request, input } = await setup(t);
+  const routes = [];
+  const server = createServer((req, res) => {
+    routes.push([req.method, req.url]);
+    if (req.method === "PROPFIND")
+      return res
+        .writeHead(207, { "Content-Type": "application/xml" })
+        .end(
+          '<d:multistatus xmlns:d="DAV:"><d:response><d:href>/note</d:href><d:propstat><d:prop><d:resourcetype/><d:getcontentlength>5</d:getcontentlength></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>',
+        );
+    res.writeHead(200, { "Content-Length": "5", ETag: '"v1"' }).end("hello");
+  });
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  t.after(() => {
+    server.closeAllConnections();
+    server.close();
+  });
+  const options = {
+    user: "",
+    secret: "",
+    endpoint: "http://127.0.0.1:" + server.address().port,
+  };
+  await change("s3data", {
+    ...options,
+    source: "s3",
+    region: "us-east-1",
+    bucket: "demo",
+    prefix: "data",
+  });
+  const state = await change("dav", { ...options, source: "webdav" });
+  await request("save", {
+    text: refs({ s3data: "s3", dav: "webdav" }),
+    revision: state.revision,
+  });
+  host.attach({ sessionId: "object", mode: "read-only", workspaceRoot: input });
+  await host.withSession("object", async (w) => {
+    for (const path of ["/s3data/note", "/dav/note"])
+      assert.equal(await w.session.vfs.readFile(path), "hello");
+  });
+  assert.deepEqual(
+    routes.filter((r) => r[0] === "GET"),
+    [
+      ["GET", "/demo/data/note"],
+      ["GET", "/note"],
+    ],
+  );
+});

@@ -23,6 +23,7 @@ const cli = process.env.DSH_BIN || "dsh";
 const packs = resolve(process.argv[2] || "dist/console-packs");
 const base = realpathSync(mkdtempSync(join(tmpdir(), "bs-dsh-web-")));
 const folder = realpathSync(mkdtempSync(join(tmpdir(), "bs-dsh-input-")));
+const singleRoot = realpathSync(mkdtempSync(join(tmpdir(), "bs-dsh-single-")));
 const project = join(base, "project"),
   profile = join(base, "profiles/web");
 const output = process.env.DSH_SHOTS;
@@ -145,6 +146,8 @@ function reply(body, res) {
   res.end();
 }
 const server = createServer(async (req, res) => {
+  if (req.url === "/sample.txt")
+    return res.writeHead(200, { "Content-Length": "5" }).end("hello");
   const data = [];
   for await (const chunk of req) data.push(chunk);
   if (
@@ -688,11 +691,68 @@ async function verify() {
   const mounted = await downloadToml("下载 TOML");
   assert.ok(mounted.includes(folder));
   assert.match(mounted, /\[mounts.results\][^[]*writable\s*=\s*true/);
+  await exact("新建数据卷").click();
+  for (const label of [
+    "宿主文件夹",
+    "本地文件",
+    "内存卷 · Memory",
+    "HTTP 文件",
+    "S3 对象存储",
+    "WebDAV · OpenDAL",
+    "SQLite 数据库",
+    "ZIP 归档",
+    "Git 提交",
+    "文件清单 · Manifest",
+    "子目录 · SubVolume",
+    "组合卷 · Composite",
+    "写时复制 · Overlay",
+    "生成卷 · Generated",
+    "持久数据卷",
+  ]) {
+    await button(/^数据卷类型 ·/).click();
+    if (label === "宿主文件夹") await shot("volume-types");
+    await exact(label).click();
+    await button("数据卷类型 · " + label).waitFor();
+  }
+  await exact("取消").click();
+  const createVolume = async (label, name, fill) => {
+    await exact("新建数据卷").click();
+    await button(/^数据卷类型 ·/).click();
+    await exact(label).click();
+    await p.getByLabel("数据卷名称").fill(name);
+    await fill();
+    await exact("授权并加入草稿").click();
+    await exact("确认").click();
+    await exact("/" + name + " · " + label).waitFor();
+  };
+  await createVolume("内存卷 · Memory", "notes", async () => {
+    await p.getByLabel("卷内文件路径").fill("note.txt");
+    await p.getByLabel("初始文本").fill("only-in-host");
+    await shot("volume-memory");
+  });
+  await createVolume("HTTP 文件", "remote", async () => {
+    await p.getByLabel("卷内文件路径").fill("file.txt");
+    await p
+      .getByLabel("文件 URL")
+      .fill("http://127.0.0.1:" + modelPort + "/sample.txt");
+    await shot("volume-http");
+  });
+  const single = join(singleRoot, "single.txt");
+  writeFileSync(single, "test");
+  await createVolume("本地文件", "single", async () =>
+    p.getByLabel("本地文件路径").fill(single),
+  );
+  const refs = await downloadToml("下载 TOML");
+  for (const kind of ["memory", "http", "file"])
+    assert.ok(refs.includes('"' + kind + '"'));
+  assert.doesNotMatch(refs, /only-in-host|sample\.txt|single\.txt/);
   await exact("测试挂载").click();
   await exact("确认").click();
   await p.getByText(/已在 .*检查目录.*repo/).waitFor();
   assert.match(await p.locator(".bs-notice").innerText(), /input/);
   assert.match(await p.locator(".bs-notice").innerText(), /results/);
+  for (const name of ["notes", "remote", "single"])
+    assert.ok((await p.locator(".bs-notice").innerText()).includes(name));
   await exact("保存配置").click();
   await p.getByText(/已保存，下次创建实例时生效/).waitFor();
   await exact("运行实例").click();
@@ -718,6 +778,8 @@ async function verify() {
   );
   await p.setViewportSize({ width: 390, height: 844 });
   await exact("新建数据卷").click();
+  await button(/^数据卷类型 ·/).click();
+  await exact("S3 对象存储").click();
   await p.getByLabel("数据卷名称").fill("reports");
   await shot("volume-mobile");
   assert.ok(
@@ -759,5 +821,6 @@ try {
   }
   server.close();
   rmSync(base, { recursive: true, force: true });
+  rmSync(singleRoot, { recursive: true, force: true });
   rmSync(folder, { recursive: true, force: true });
 }

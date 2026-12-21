@@ -19,6 +19,7 @@ import {
   type SessionInvalidatedEvent,
   type SandboxSession,
   type VolumeMounts,
+  type Volume,
 } from "best-sandbox";
 import { diagnoseBackend } from "best-sandbox/backend";
 import {
@@ -78,7 +79,7 @@ export type HostOptions = {
 
   /** Private deployment TOML. UI grants cannot override fixed directories or connection parameters. */
   base?: string;
-  /** Allow owner-managed directories alongside fixed grants. Default on for unmanaged native profiles only. */
+  /** Allow owner-managed data sources alongside fixed grants. Default on for unmanaged native profiles only. */
   allowVolumeManagement?: boolean;
   /** Allow the owner to manage Docker and remote connections outside the fixed operator list. */
   allowBackendManagement?: boolean;
@@ -607,7 +608,7 @@ export class SandboxHost {
       );
     const connections = await this.connections?.read(base.backend);
     const approved = { ...connections?.approved, ...base.backend };
-    const raw = checked(text, Object.keys(approved));
+    const raw = checked(text, Object.keys(approved), !!this.volumes);
     const cap = this.opts.requirements
       ? decode(await readFile(this.opts.requirements, "utf8"))
       : undefined;
@@ -654,6 +655,10 @@ export class SandboxHost {
       }
     }
     const owner = raw.mounts && (await this.volumes?.read());
+    const authorize =
+      owner && this.volumes?.resolver(owner.records, base, raw.mounts);
+    const attached: Record<`/${string}`, Volume> = {};
+    const directories: Config = {};
     const persistent = new Set<string>();
     for (const [k, spec] of Object.entries(raw.mounts ?? {}) as [
       string,
@@ -668,13 +673,16 @@ export class SandboxHost {
       const grant = Object.hasOwn(base.mounts ?? {}, k)
         ? base.mounts[k]
         : undefined;
-      if (!grant && owner && this.volumes) {
-        if ((await this.volumes.authorize(k, spec, owner.records)) === "volume")
-          persistent.add("/" + k);
+      if (spec.type === "directory") directories[k] = spec;
+      if (!grant && authorize) {
+        const { source, volume } = await authorize(k, spec);
+        if (source === "volume") persistent.add("/" + k);
+        if (volume) attached[`/${k}`] = volume;
         continue;
       }
       if (
         !grant ||
+        spec.type !== "directory" ||
         grant.type !== "directory" ||
         spec.path !== grant.path ||
         (spec.writable && !grant.writable) ||
@@ -701,12 +709,13 @@ export class SandboxHost {
     // The adapter's pool serves distinct private workspaces. Never transfer
     // an idle guest with residual state between two session identities.
     if (["cube", "e2b"].includes(key)) backend[key].idle_seconds = 0;
-    const settings = { ...raw, backend, limits };
+    const settings = { ...raw, mounts: directories, backend, limits };
     const config = new SandboxConfig(settings, cap);
     const credential = backend[key]?.api_key_file;
     const digest = credential ? hash(await readFile(credential, "utf8")) : "";
     return {
       config,
+      attached,
       persistent,
       raw,
       key,
@@ -774,6 +783,7 @@ export class SandboxHost {
       poolKey,
       endpoint,
       cubeFile,
+      attached,
       persistent,
     } = await this.configuration((await this.effective(target.session)).text);
     const stats: Instance = {
@@ -868,8 +878,13 @@ export class SandboxHost {
           .catch(() => {});
       },
     };
+    const injected = this.opts.mounts?.(target);
+    for (const path of Object.keys(injected ?? {}))
+      if (Object.hasOwn(attached, path))
+        throw Error("数据卷与宿主动态挂载重名 · " + path);
     const mounts: VolumeMounts = {
-      ...this.opts.mounts?.(target),
+      ...injected,
+      ...attached,
       ...(this.needsNode
         ? {
             "/dsh-runtime": new MemoryVolume({
@@ -912,7 +927,9 @@ export class SandboxHost {
     try {
       const roots = [
         ...Object.keys(mounts ?? {}),
-        ...Object.keys(raw.mounts ?? {}).map((n) => "/" + n),
+        ...Object.keys(raw.mounts ?? {})
+          .filter((n) => raw.mounts[n].type === "directory")
+          .map((n) => "/" + n),
       ];
       const denyWrite =
         policy.mode === "read-only"
@@ -1149,7 +1166,9 @@ export class SandboxHost {
       this.reservations = change.catch(() => {});
       await change;
       notice =
-        op === "grant" ? "已授权 · /" + req.id : "已撤销授权，保留原目录和数据";
+        op === "grant"
+          ? "已授权 · /" + req.id
+          : "已撤销授权，保留源文件和持久数据";
     } else if (op === "release-idle") {
       const ids: unknown = JSON.parse(req.text ?? "[]");
       if (
@@ -1213,10 +1232,10 @@ export class SandboxHost {
       const text = op === "reset" ? undefined : req.text;
       if (op === "save") {
         if (typeof text !== "string") throw Error("配置为空");
-        const { config } = await this.configuration(text);
+        const { config, attached } = await this.configuration(text);
         const box = await config.create();
         try {
-          const s = await box.spawn();
+          const s = await box.spawn({ mounts: attached });
           await s.close();
         } finally {
           await box.close();
@@ -1249,14 +1268,16 @@ export class SandboxHost {
       op === "preview"
     ) {
       if (typeof req.text !== "string") throw Error("缺少配置");
-      const { config, raw, key, limits } = await this.configuration(req.text);
+      const { config, raw, key, limits, attached } = await this.configuration(
+        req.text,
+      );
       const box = await config.create();
       try {
         if (op === "preview") {
-          const session = await box.spawn();
+          const session = await box.spawn({ mounts: attached });
           effectiveText = effectiveToml(raw, key, limits, box, session);
         } else if (op === "tools") {
-          const s = await box.spawn();
+          const s = await box.spawn({ mounts: attached });
           const tools = ["bash", "node", "python3", "pnpm", "uv", "rg", "dsh"];
           const result = await s.bash(
             'for tool in "$@"; do if command -v "$tool" >/dev/null 2>&1; then echo "$tool"; fi; done',
@@ -1281,7 +1302,7 @@ export class SandboxHost {
             .filter(Boolean)
             .join(" · ");
         } else {
-          const s = await box.spawn();
+          const s = await box.spawn({ mounts: attached });
           const dirs = (await s.vfs.listDir("/")).map((d) => d.name);
           const r = await s.bash(
             'for d in "$@"; do test -d "$d" && ls -A "$d" >/dev/null || exit 1; done',
@@ -1323,7 +1344,7 @@ export class SandboxHost {
       },
     );
     const restrictions = [
-      "DSH 只允许已授权的连接与目录。workspace-write 仅允许写入 /workspace。",
+      "DSH 只允许已授权的连接与数据卷。workspace-write 仅允许写入 /workspace。",
     ];
     const platform =
       process.platform === "darwin"

@@ -409,6 +409,6 @@ BEST_TEST_DSH_PTC=1 pnpm run test:dsh-web
 
 - [后端连接](./agents/dsh#dsh-backends)使用测试地址和虚拟密钥，覆盖 Docker、MicroVM · SSH、Cube、E2B 的配置、保存、重载和导出。已在本机备好 `node:24-bookworm-slim` 时可运行 `BEST_TEST_DSH_DOCKER=1 pnpm run test:dsh-web` 验证真实容器中的 Node 交互进程。`test:console` 另测密钥轮换、授权、实例占用、过期版本以及回环服务上的 Cube 模板查询。上述测试不会登录真实 SSH 主机或启动云实例。
 - [Web 接入](./agents/dsh-native)使用独立测试 profile。检查会话菜单、上传、预览、逐块下载，保存并释放后重新进入，核对原文件。在另一会话验证该文件不可见。再用真实目标权限测试原生 Bash 和搜索。
-- 在测试 profile 的 patch 保留 `mode: native`，分别验证 `allowLocalHost` 未开启、明确开启两种情况。检查所有者确认、执行时拒绝切换、切回沙盒、子会话不继承本机权限。用「宿主管理」检查工具。在「文件挂载」添加只读文件夹，创建可申请写入的持久卷，核对仅授权、加入草稿、挂载测试、移除和撤销。RC.4 验收使用 DSH 内置的网页目录选择器，其他版本通过绝对路径添加。用 `BEST_TEST_DOCKER=1 pnpm run test:console` 验证只读目录和可写持久卷直挂。筛选实例后批量释放，确保使用中和筛选范围外的实例仍在。用桌面和窄屏尺寸检查原生菜单、弹窗、配置表单及工作区。
+- 在测试 profile 的 patch 保留 `mode: native`，分别验证 `allowLocalHost` 未开启、明确开启两种情况。检查所有者确认、执行时拒绝切换、切回沙盒、子会话不继承本机权限。用「宿主管理」检查工具。在「文件挂载」添加只读文件夹，创建可申请写入的持久卷，核对仅授权、加入草稿、挂载测试、移除和撤销。Web 测试还创建本地单文件、内存和 HTTP 卷，核对 TOML 隐私与小屏布局。适配器的 volumes.test.mjs 覆盖依赖撤销、实例隔离、Git、ZIP、SQLite、模板和视图读取，使用本地协议服务验证 S3 和 WebDAV 读取。生产账号的权限、条件写入与服务兼容性需要在目标环境核对。RC.4 验收使用 DSH 内置的网页目录选择器，其他版本通过绝对路径添加。用 `BEST_TEST_DOCKER=1 pnpm run test:console` 验证只读目录和可写持久卷直挂。筛选实例后批量释放，确保使用中和筛选范围外的实例仍在。用桌面和窄屏尺寸检查原生菜单、弹窗、配置表单及工作区。
 - [Cube 管理](./agents/dsh-native#cube)在本机测试服务验证了模板发现和错误处理。真实控制面上已检查模板查询、持有租约的进程退出后等待一分钟再只读对账，以及实例释放后清除本地记录。按确认列表批量删除只使用模拟实例验证。
 - Linux 的 FUSE 2 和 FUSE 3 需分别在可访问设备的环境运行 `BEST_TEST_FUSE=1` 实测。只有握手或同步卷通过时，不能据此推断实时挂载可用。

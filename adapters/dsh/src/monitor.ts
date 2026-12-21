@@ -9,6 +9,7 @@ import {
 } from "best-sandbox";
 import {
   fields,
+  sourceTitle,
   serialize,
   type Config,
   type Instance,
@@ -123,7 +124,7 @@ export function volumeInfo(
       : (writable ? "可写" : "只读") + (partial ? " · 子路径受限" : "");
     let mode = "sync";
     if (path === "/workspace") mode = raw.workspace_mode ?? "sync";
-    else if (spec) mode = spec.mode ?? "sync";
+    else if (spec?.type === "directory") mode = spec.mode ?? "sync";
     else if (source instanceof DirectoryVolume) mode = source.mode;
     else if (source && !denied) {
       const live = box.backend.volumeMode;
@@ -140,11 +141,13 @@ export function volumeInfo(
       type:
         path === "/workspace"
           ? "Memory"
-          : spec
-            ? persistent.has(path)
-              ? "持久数据卷"
-              : "Directory"
-            : source?.constructor.name.replace(/Volume$/, "") || "Volume",
+          : spec && spec.type !== "directory"
+            ? sourceTitle(spec.type)
+            : spec
+              ? persistent.has(path)
+                ? "持久数据卷"
+                : "Directory"
+              : source?.constructor.name.replace(/Volume$/, "") || "Volume",
     };
   });
 }
@@ -188,7 +191,9 @@ export function effectiveToml(
       (active.volume_mode ?? active.lifecycle ?? "sync") +
       "\n"
     : "";
-  const externalPaths = Object.keys(external);
+  const externalPaths = Object.keys(external).filter(
+    (p) => !Object.hasOwn(raw.mounts ?? {}, p.slice(1)),
+  );
   const note = externalPaths.length
     ? "# 宿主动态卷需在代码中另行提供 " + externalPaths.join(" ") + "\n"
     : "";

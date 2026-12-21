@@ -5,11 +5,11 @@ reviewed = 2026-12-18
 # dev includes the workspace, tests and example toolchains. example is application code only.
 [review]
 "py:pydantic" = { scopes = ["core", "example"], tier = "P1", repo = "pydantic/pydantic", stars = 30000, maintained = true, reason = "Public Command validation and model types" }
-"npm:zod" = { scopes = ["core", "dev", "example"], tier = "P1", repo = "colinhacks/zod", stars = 44600, maintained = true, reason = "Public Command validation and inferred types" }
+"npm:zod" = { scopes = ["core", "dev", "example", "console"], tier = "P1", repo = "colinhacks/zod", stars = 44600, maintained = true, reason = "Public Command validation and inferred types" }
 "py:httpx" = { scopes = ["extra:http", "extra:cloud", "example"], tier = "P1", repo = "encode/httpx", stars = 16034, maintained = true, reason = "Async HTTP transport and cloud health checks" }
 
 "py:opendal" = { scopes = ["extra:opendal"], tier = "P2", repo = "apache/opendal", reason = "Apache OpenDAL Python binding" }
-"npm:opendal" = { scopes = ["peer", "dev", "example"], tier = "P2", repo = "apache/opendal", reason = "Apache OpenDAL Node binding" }
+"npm:opendal" = { scopes = ["peer", "dev", "example", "console"], tier = "P2", repo = "apache/opendal", reason = "Apache OpenDAL Node binding" }
 "py:opentelemetry-api" = { scopes = ["extra:telemetry"], tier = "P2", repo = "open-telemetry/opentelemetry-python", reason = "CNCF OpenTelemetry API" }
 "npm:@opentelemetry/api" = { scopes = ["peer", "dev"], tier = "P2", repo = "open-telemetry/opentelemetry-js", reason = "CNCF OpenTelemetry API" }
 "py:e2b" = { scopes = ["extra:cloud"], tier = "P2", repo = "e2b-dev/e2b", reason = "Official E2B cloud client" }

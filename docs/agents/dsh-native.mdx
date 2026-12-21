@@ -64,7 +64,7 @@ dsh plugin --profile web add @best-sandbox/dsh@0.8.0
     base: /etc/my-app/sandbox-grants.toml
 ```
 
-`base` 指向预先创建的[授权文件](./dsh#控制文件和资源权限)。个人环境可以省略该字段，在[执行后端](./dsh#dsh-backends)中配置 Docker、SSH、Cube 或 E2B，并在[文件挂载](./dsh#dsh-volumes)中授权本机目录和持久卷。重启目标 Web 后，在新会话的「默认沙盒」菜单选「DSH 本机」，阅读提示并确认。这个操作会让后续工具使用 DSH 的本机目录和原生审批。只给可信的个人 profile 开启这项权限。
+`base` 指向预先创建的[授权文件](./dsh#控制文件和资源权限)。个人环境可以省略该字段，在[执行后端](./dsh#dsh-backends)中配置 Docker、SSH、Cube 或 E2B，并在[文件挂载](./dsh#dsh-volumes)中授权本地文件、目录、内存卷、HTTP 和对象存储等来源。重启目标 Web 后，在新会话的「默认沙盒」菜单选「DSH 本机」，阅读提示并确认。这个操作会让后续工具使用 DSH 的本机目录和原生审批。只给可信的个人 profile 开启这项权限。
 
 | 需要做什么 | 选择和检查 |
 |---|---|
@@ -173,7 +173,7 @@ await ctx.plugin(BestSandbox, {
 - `directory` 保存配置和检查点。使用私有目录，禁止将它挂回沙盒。多用户部署应按可信身份隔离管理器和目录。`ownerKey` 是宿主提供的目录分区键，不能代替身份验证。
 - `base` 固定连接参数和目录授权。示例的开发容器需要在该文件的 `[backend.docker]` 中批准相同镜像名。`requirements` 约束所有环境。预设仍会经过授权检查。详见[配置边界](./dsh#控制文件和资源权限)。
 - `allowBackendManagement` 允许所有者在[执行后端](./dsh#dsh-backends)管理 Docker 和远程连接。原生模式未配置 `base` 和 `requirements` 时默认开启，其他情况默认关闭。显式开启也不会允许覆盖管理员的连接。
-- `allowVolumeManagement` 控制所有者能否在[文件挂载](./dsh#dsh-volumes)中授权文件夹和持久数据卷。原生模式未指定 `base` 和 `requirements` 时默认开启，其他情况默认关闭。已有管理员清单仍由宿主维护。
+- `allowVolumeManagement` 控制所有者能否在[文件挂载](./dsh#dsh-volumes)中选择并授权各类数据卷。原生模式未指定 `base` 和 `requirements` 时默认开启，其他情况默认关闭。已有管理员清单仍由宿主维护。
 - `presets` 的值是完整 TOML。未提供时只展示默认环境。会话第一次打开工作区或执行后锁定选择，先保存并释放才能更换。可通过 `node`、`ripgrep` 指定受信任的来宾可执行文件，macOS 自定义路径需另在授权文件中允许。
 - `maxInstances` 默认 16，统计当前管理器内已打开和正在打开的会话。资源满时优先释放最久未用的空闲会话，忙碌时拒绝新增。`idleSeconds` 默认 300。SDK 自身的生命周期和云端配额仍生效。相同有效配置与凭据的并发会话共享后端对象，各自持有独立文件视图。适配器禁用 E2B 和 Cube 跨会话的空闲 VM 复用。
 

@@ -24,7 +24,7 @@
 
 ## 可选的配置器与 DSH 适配器
 
-[配置器](./configurator)单独使用 React、smol-toml 与 Ajv，构建时从 SDK 的 Schema 生成校验程序。[DSH 适配器](./agents/dsh#panel)通过 peer 依赖复用宿主提供的 Cordis 与 DSH 接口。适配器直接依赖 `e2b@2.67.1`，用于在 DSH 配置 E2B 和 Cube。独立 TypeScript SDK 仍然按需安装。PTC 使用宿主提供的 `dsh-ptc-runtime` 和 `dsh-ptc-runtime-node`，测试时另用 `dsh-workflow-ptc` 运行编排脚本。开发测试另用 Gateway、工具服务、原生 Bash 和文件工具验证调用链。它们使用独立的依赖审核范围，不会随 Python 或 TypeScript SDK 安装。
+[配置器](./configurator)单独使用 React、smol-toml 与 Ajv，构建时从 SDK 的 Schema 生成校验程序。[DSH 适配器](./agents/dsh#panel)通过 peer 依赖复用宿主提供的 Cordis 与 DSH 接口。适配器直接依赖 `e2b@2.67.1`，用于在 DSH 配置 E2B 和 Cube，使用 Zod 校验卷定义，并通过 Apache OpenDAL 的 Node 绑定接入 S3 和 WebDAV 数据源。独立 TypeScript SDK 仍然按需安装。PTC 使用宿主提供的 `dsh-ptc-runtime` 和 `dsh-ptc-runtime-node`，测试时另用 `dsh-workflow-ptc` 运行编排脚本。开发测试另用 Gateway、工具服务、原生 Bash 和文件工具验证调用链。它们使用独立的依赖审核范围，不会随 Python 或 TypeScript SDK 安装。
 
 ## 如何选库
 

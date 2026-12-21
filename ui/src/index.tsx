@@ -25,6 +25,10 @@ import {
   type ProcessUsage,
   type Instance,
   type MountGrant,
+  type VolumeSource,
+  directorySource,
+  sourceTitle,
+  volumeTypes,
   volumeNameIssue,
 } from "./model.js";
 import { styles } from "./generated.js";
@@ -203,29 +207,134 @@ type DirectoryPicker = (props: {
   onError: (message: string) => void;
 }) => React.ReactNode;
 
-function GrantForm({
+type DraftGrant = MountGrant & { options?: Config };
+type GrantProps = {
+  source: VolumeSource;
+  grants: MountGrant[];
+  bindAvailable: boolean;
+  picker?: DirectoryPicker;
+  cancel: () => void;
+  submit: (grant: DraftGrant, attach: boolean) => void;
+};
+const sources: VolumeSource[] = [
+  "volume",
+  "folder",
+  ...(Object.keys(volumeTypes) as (keyof typeof volumeTypes)[]),
+];
+const sourceTitles = Object.fromEntries(
+  sources.map((k) => [k, sourceTitle(k)]),
+);
+function GrantForm(props: GrantProps) {
+  const [kind, setKind] = useState(props.source);
+  return (
+    <div className="bs-mount bs-new-volume">
+      {select(
+        "数据卷类型",
+        kind,
+        sources,
+        (v) => setKind(v as VolumeSource),
+        sourceTitles,
+      )}
+      <GrantFields key={kind} {...props} source={kind} />
+    </div>
+  );
+}
+
+function GrantFields({
   source,
+  grants,
   bindAvailable,
   picker,
   cancel,
   submit,
-}: {
-  source: "folder" | "volume";
-  bindAvailable: boolean;
-  picker?: DirectoryPicker;
-  cancel: () => void;
-  submit: (grant: MountGrant, attach: boolean) => void;
-}) {
+}: GrantProps) {
   const [name, setName] = useState("");
   const [path, setPath] = useState("");
   const [writable, setWritable] = useState(false);
   const [bind, setBind] = useState(false);
   const [picking, setPicking] = useState(false);
   const [error, setError] = useState("");
+  const [values, setValues] = useState<Record<string, string>>({});
+  const choices = grants.filter((g) => g.source).map((g) => g.name);
+  const blank = { path: "", value: "", parent: choices[0] ?? "" };
+  const [rows, setRows] = useState([blank]);
   const folder = source === "folder";
+  const dir = directorySource(source);
+  const pick = folder || source === "git";
+  const isFile = source === "file" || source === "archive";
+  const remote = source === "s3" || source === "webdav";
+  const view = ["sub", "overlay", "composite", "manifest"].includes(source);
+  const parent = values.parent ?? choices[0] ?? "";
+  const pairs = [
+    "http",
+    "generated",
+    "memory",
+    "composite",
+    "manifest",
+  ].includes(source);
+  const text = source === "memory" || source === "generated";
+  const emptyMemory =
+    source === "memory" && rows.length === 1 && !rows[0].path && !rows[0].value;
+  const fields =
+    source === "folder" || source === "volume"
+      ? undefined
+      : volumeTypes[source];
+  const writeAllowed =
+    (!fields || fields[2]) && (!remote || !!(values.user && values.secret));
   const problem = volumeNameIssue(name);
-  const valid = !problem && (!folder || !!path.trim());
-  const grant = { name, source, path, writable, bind: bind && bindAvailable };
+  const valid =
+    !problem &&
+    (!(pick || isFile) || !!path.trim()) &&
+    (!view || !!parent) &&
+    (source !== "sub" || !!values.prefix) &&
+    (source !== "git" ||
+      /^[a-f0-9]{40}(?:[a-f0-9]{24})?$/.test(values.commit ?? "")) &&
+    (source !== "webdav" || !!values.endpoint) &&
+    (source !== "s3" || !!(values.bucket && values.region)) &&
+    (!remote || !!values.user === !!values.secret) &&
+    (!pairs ||
+      emptyMemory ||
+      rows.every((r) => r.path && (text || source === "composite" || r.value)));
+  function grant(attach: boolean) {
+    const options: Config = {};
+    if (isFile || pick) options.path = path;
+    if (source === "git") options.commit = values.commit;
+    if (source === "http") options.token = values.token ?? "";
+    if (remote) {
+      for (const key of [
+        "endpoint",
+        "user",
+        "secret",
+        ...(source === "s3" ? ["region", "bucket", "prefix"] : []),
+      ])
+        options[key] = values[key] ?? "";
+    }
+    if (source === "sub" || source === "overlay") options.parent = parent;
+    if (source === "sub") options.prefix = values.prefix;
+    if (pairs)
+      options.files = emptyMemory
+        ? []
+        : rows.map((r) => ({
+            path: r.path,
+            value:
+              source === "composite"
+                ? r.parent
+                : source === "manifest"
+                  ? { parent: r.parent, key: r.value }
+                  : r.value,
+          }));
+    submit(
+      {
+        name,
+        source,
+        path,
+        options,
+        writable: writeAllowed && writable,
+        bind: dir && bind && bindAvailable,
+      },
+      attach,
+    );
+  }
   function picked(value: string) {
     setPicking(false);
     setPath(value);
@@ -234,19 +343,38 @@ function GrantForm({
       if (leaf && !volumeNameIssue(leaf)) setName(leaf);
     }
   }
+  function field(key: string, label: string, placeholder = "", secret = false) {
+    return (
+      <label>
+        {label}
+        <Field
+          value={values[key] ?? ""}
+          type={secret ? "password" : "text"}
+          autoComplete={secret ? "new-password" : "off"}
+          disabled={secret && !globalThis.isSecureContext}
+          placeholder={placeholder}
+          onChange={(e) => setValues({ ...values, [key]: e.target.value })}
+        />
+      </label>
+    );
+  }
+  const parents = Object.fromEntries(choices.map((n) => [n, "/" + n]));
   return (
-    <div className="bs-mount bs-new-volume">
-      <strong>{folder ? "添加宿主文件夹" : "持久数据卷"}</strong>
+    <>
       <p>
-        {folder
-          ? "仅选择任务需要的子目录，隐藏文件也可能被读取。"
-          : "由宿主管理存储。挂载同名卷的会话共享文件，释放实例后仍保留。重新授权同名卷会继续使用原有数据。"}
+        {fields?.[1] ??
+          (folder
+            ? "仅选择任务需要的子目录，隐藏文件也可能被读取。"
+            : "由宿主管理存储。挂载同名卷的会话共享文件，释放实例后仍保留。重新授权同名卷会继续使用原有数据。")}
       </p>
-      {folder && (
+      {view && !choices.length && (
+        <small role="alert">请先授权一个来源卷，可选择「仅授权」。</small>
+      )}
+      {pick && (
         <>
           <div className="bs-folder-path">
             <label>
-              文件夹路径
+              {folder ? "文件夹路径" : "本地仓库路径"}
               <Field
                 value={path}
                 placeholder="宿主上的绝对路径"
@@ -282,6 +410,149 @@ function GrantForm({
           )}
         </>
       )}
+      {isFile && (
+        <label>
+          {source === "file" ? "本地文件路径" : "ZIP 文件路径"}
+          <Field
+            value={path}
+            placeholder="DSH 宿主上的文件绝对路径"
+            onChange={(e) => setPath(e.target.value)}
+          />
+        </label>
+      )}
+      {source === "git" &&
+        field("commit", "提交 ID", "完整的 40 或 64 位小写哈希")}
+      {source === "generated" && (
+        <small>
+          {
+            "占位符 {{name}} 为卷名，{{path}} 为相对路径，{{now}} 为首次读取的 UTC 时间。"
+          }
+        </small>
+      )}
+      {(source === "sub" || source === "overlay") &&
+        !!choices.length &&
+        select(
+          "来源卷",
+          parent,
+          choices,
+          (v) => setValues({ ...values, parent: v }),
+          parents,
+        )}
+      {source === "sub" && field("prefix", "子目录路径", "例如 docs/api")}
+      {pairs && (!view || !!choices.length) && (
+        <>
+          {rows.map((r, i) => {
+            const update = (patch: Partial<typeof r>) =>
+              setRows(
+                rows.map((old, j) => (i === j ? { ...old, ...patch } : old)),
+              );
+            return (
+              <div key={i} className="bs-source-entry">
+                {view &&
+                  select(
+                    "来源卷",
+                    r.parent,
+                    choices,
+                    (v) => update({ parent: v }),
+                    parents,
+                  )}
+                {source === "manifest" && (
+                  <label>
+                    源文件相对路径
+                    <Field
+                      value={r.value}
+                      onChange={(e) => update({ value: e.target.value })}
+                    />
+                  </label>
+                )}
+                <label>
+                  {source === "composite" ? "一级目录名" : "卷内文件路径"}
+                  <Field
+                    value={r.path}
+                    placeholder={
+                      source === "composite"
+                        ? "例如 docs"
+                        : source === "memory"
+                          ? "留空可创建空卷"
+                          : "例如 docs/readme.txt"
+                    }
+                    onChange={(e) => update({ path: e.target.value })}
+                  />
+                </label>
+                {text && (
+                  <label>
+                    {source === "memory" ? "初始文本" : "文本模板"}
+                    <textarea
+                      rows={3}
+                      value={r.value}
+                      onChange={(e) => update({ value: e.target.value })}
+                    />
+                  </label>
+                )}
+                {source === "http" && (
+                  <label>
+                    文件 URL
+                    <Field
+                      value={r.value}
+                      autoComplete="off"
+                      placeholder="https://example.org/readme.txt"
+                      onChange={(e) => update({ value: e.target.value })}
+                    />
+                  </label>
+                )}
+                {rows.length > 1 && (
+                  <Action
+                    onClick={() => setRows(rows.filter((_, j) => j !== i))}
+                  >
+                    移除此项
+                  </Action>
+                )}
+              </div>
+            );
+          })}
+          <Action
+            disabled={rows.length >= 128}
+            onClick={() => setRows([...rows, blank])}
+          >
+            {source === "composite" ? "添加子目录" : "添加文件"}
+          </Action>
+        </>
+      )}
+      {source === "http" &&
+        field("token", "Bearer 令牌（可选）", "仅同一 HTTPS 站点", true)}
+      {source === "s3" && (
+        <>
+          {field("bucket", "存储桶")}
+          {field("region", "区域", "例如 us-east-1")}
+          {field("prefix", "前缀（可选）", "例如 data/reports")}
+        </>
+      )}
+      {remote && (
+        <>
+          {field(
+            "endpoint",
+            source === "s3" ? "服务地址（可选）" : "WebDAV 服务地址",
+            "https://…",
+          )}
+          {field("user", source === "s3" ? "Access Key ID" : "用户名")}
+          {field(
+            "secret",
+            source === "s3" ? "Secret Access Key" : "密码",
+            "",
+            true,
+          )}
+          <small>
+            匿名访问仅支持读取。开启写入需支持条件写，不支持删除或改名。
+          </small>
+        </>
+      )}
+      {(remote || source === "http") && (
+        <small>
+          {globalThis.isSecureContext
+            ? "仅使用可信地址。凭据保存在宿主私有文件中，授权后不再显示。"
+            : "使用 HTTPS 或本机回环地址打开 DSH 后可填写凭据。"}
+        </small>
+      )}
       <label>
         数据卷名称
         <Field
@@ -295,28 +566,38 @@ function GrantForm({
           "挂载到 /" + name + " · 在工作区运行 Bash 时使用 ../" + name}
       </small>
       <div className="bs-checks">
-        <Check label="允许申请写入" checked={writable} onChange={setWritable} />
-        {bindAvailable && (
+        {writeAllowed ? (
+          <Check
+            label="允许申请写入"
+            checked={writable}
+            onChange={setWritable}
+          />
+        ) : (
+          <span>只读</span>
+        )}
+        {dir && bindAvailable && (
           <Check label="允许整卷直挂" checked={bind} onChange={setBind} />
         )}
       </div>
-      <small>
-        授权设定访问上限。加入草稿后默认只读，需在挂载项中另行开启写入。
-      </small>
+      {writeAllowed && (
+        <small>
+          授权设定访问上限。加入草稿后默认只读，需在挂载项中另行开启写入。
+        </small>
+      )}
       <div className="bs-actions">
         <Action
           className="bs-primary"
           disabled={!valid}
-          onClick={() => submit(grant, true)}
+          onClick={() => grant(true)}
         >
           授权并加入草稿
         </Action>
-        <Action disabled={!valid} onClick={() => submit(grant, false)}>
+        <Action disabled={!valid} onClick={() => grant(false)}>
           仅授权
         </Action>
         <Action onClick={cancel}>取消</Action>
       </div>
-    </div>
+    </>
   );
 }
 
@@ -625,7 +906,7 @@ export function SandboxConfigurator({
     invalid = false;
   try {
     data = decode(text);
-    errors = issues(data, choices);
+    errors = issues(data, choices, !!admin);
   } catch {
     errors = ["配置解析失败，请检查 TOML 格式与保留名称。"];
     invalid = true;
@@ -880,8 +1161,13 @@ export function SandboxConfigurator({
         Config,
       ][]) {
         const grant = admin.mounts.find((g) => g.name === name);
-        if (!grant || grant.path !== item.path)
-          errors.push("/" + name + " 的宿主目录未授权，请移除后重新加入");
+        if (
+          !grant ||
+          (directorySource(grant.source)
+            ? item.type !== "directory" || grant.path !== item.path
+            : item.type !== grant.source)
+        )
+          errors.push("/" + name + " 的数据卷未授权，请移除后重新加入");
         else if (item.writable && !grant.writable)
           errors.push("/" + name + " 未授权写入");
         else if (item.mode === "bind" && (!direct || !grant.bind))
@@ -920,15 +1206,17 @@ export function SandboxConfigurator({
   }
   function attach(grant: MountGrant) {
     edit((c) => {
-      (c.mounts ??= {})[grant.name] = {
-        type: "directory",
-        path: grant.path,
-        writable: false,
-        mode: "sync",
-      };
+      (c.mounts ??= {})[grant.name] = !directorySource(grant.source)
+        ? { type: grant.source, writable: false }
+        : {
+            type: "directory",
+            path: grant.path,
+            writable: false,
+            mode: "sync",
+          };
     });
   }
-  function changeGrant(op: "grant" | "revoke", grant: MountGrant, add = false) {
+  function changeGrant(op: "grant" | "revoke", grant: DraftGrant, add = false) {
     if (!host || !snap || !admin?.volumeRevision) return;
     const { name, source, path, writable, bind } = grant;
     if (
@@ -938,12 +1226,12 @@ export function SandboxConfigurator({
     )
       return setMessage("卷名已占用，请选择其他名称");
     const target =
-      source === "volume" ? "持久数据卷 /" + name : path + " → /" + name;
+      (path ? path + " → " : sourceTitle(source) + " ") + "/" + name;
     ask(
       op === "revoke"
         ? "撤销 " +
             target +
-            " 的授权？保留原始数据。其他范围中引用它的配置需要移除该挂载才能继续使用。"
+            " 的授权？卷定义中的初始文本、模板和凭据会删除，源文件和持久数据保留。其他范围也需移除此挂载。"
         : "允许此宿主的沙盒配置使用 " +
             target +
             "？授权上限为" +
@@ -964,7 +1252,7 @@ export function SandboxConfigurator({
             ? {
                 text: JSON.stringify({
                   source,
-                  path: source === "folder" ? path : undefined,
+                  ...grant.options,
                   writable,
                   bind,
                 }),
@@ -1480,7 +1768,9 @@ export function SandboxConfigurator({
                     {admin && (
                       <>
                         <p>
-                          先授权数据卷，再为当前配置范围选择挂载项。保存后，新实例才能访问。工作区
+                          {admin.volumeRevision &&
+                            "在「新建数据卷」中选择本地文件、内存卷、HTTP 等类型。"}
+                          将已授权的数据卷加入草稿并保存，新实例即可访问。工作区
                           /workspace 仍由每个会话单独使用。
                         </p>
                         {admin.volumeRevision ? (
@@ -1501,6 +1791,7 @@ export function SandboxConfigurator({
                               <GrantForm
                                 key={adding}
                                 source={adding}
+                                grants={admin.mounts}
                                 picker={directoryPicker}
                                 bindAvailable={admin.backends.some((k) =>
                                   ["docker", "linux"].includes(k),
@@ -1520,7 +1811,7 @@ export function SandboxConfigurator({
                             <strong>暂无可用数据卷</strong>
                             <small>
                               {admin.volumeRevision
-                                ? "选择已有文件夹，或新建一个用于跨会话保存文件的数据卷。"
+                                ? "可选择「仅授权」保存来源，稍后再加入草稿。"
                                 : "请联系管理员配置 [mounts] 目录授权。"}
                             </small>
                           </div>
@@ -1532,16 +1823,17 @@ export function SandboxConfigurator({
                             row.mounts.includes("/" + name),
                           );
                           const saved = Object.hasOwn(savedMounts, name);
+                          const dependent = admin.mounts.find((g) =>
+                            g.dependsOn?.includes(name),
+                          );
+                          const modeLabel = directorySource(source)
+                            ? "同步副本"
+                            : "由后端选择访问方式";
                           return (
                             <div className="bs-mount bs-volume" key={name}>
                               <div className="bs-volume-head">
                                 <strong>
-                                  /{name} ·{" "}
-                                  {source === "volume"
-                                    ? "持久数据卷"
-                                    : source === "folder"
-                                      ? "宿主文件夹"
-                                      : "管理员目录"}
+                                  /{name} · {sourceTitle(source)}
                                 </strong>
                                 <div className="bs-actions">
                                   {mounted ? (
@@ -1555,7 +1847,9 @@ export function SandboxConfigurator({
                                       </Action>
                                       {source && (
                                         <Action
-                                          disabled={saved || inUse}
+                                          disabled={
+                                            saved || inUse || !!dependent
+                                          }
                                           onClick={() =>
                                             changeGrant("revoke", grant)
                                           }
@@ -1567,7 +1861,20 @@ export function SandboxConfigurator({
                                   )}
                                 </div>
                               </div>
-                              <small>{path}</small>
+                              {path && <small>{path}</small>}
+                              {!!grant.dependsOn?.length && (
+                                <small>
+                                  来源卷 ·{" "}
+                                  {grant.dependsOn
+                                    .map((n) => "/" + n)
+                                    .join("、")}
+                                </small>
+                              )}
+                              {dependent && (
+                                <small>
+                                  由 /{dependent.name} 引用，撤销前先移除引用。
+                                </small>
+                              )}
                               {mounted ? (
                                 <>
                                   <div className="bs-checks">
@@ -1585,7 +1892,7 @@ export function SandboxConfigurator({
                                           }),
                                       )
                                     ) : (
-                                      <span>同步副本</span>
+                                      <span>{modeLabel}</span>
                                     )}
                                     {writable || mounted.writable ? (
                                       <Check
@@ -1611,7 +1918,7 @@ export function SandboxConfigurator({
                               ) : (
                                 <small>
                                   {writable ? "可申请写入" : "只读"} ·{" "}
-                                  {grant.bind ? "支持直挂" : "同步副本"}
+                                  {grant.bind ? "支持直挂" : modeLabel}
                                   {source &&
                                     (inUse
                                       ? " · 释放使用此卷的实例后可撤销"
