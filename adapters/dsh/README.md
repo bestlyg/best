@@ -15,6 +15,8 @@
 3. 打开「沙盒配置 → 宿主管理」检查工具。远程探针可能计费。在「文件挂载」中选择「添加文件夹」或「新建数据卷」，确认授权后加入草稿并保存。管理员限制了目录时，只能从授权列表中选择。
 4. 管理插件可直接打开 DSH 侧栏「插件」。模型工具 `plugin_manager` 需要所有者选择「DSH 本机」并通过 DSH 审批。宿主默认关闭本机选项，切换前请先保存并释放实例。
 
+在输入框[切换权限](https://bestlyg.github.io/best-sandbox/agents/dsh-native#permission-change)后，当前对话会继续。提权会等待已有操作结束，降权会取消旧权限下的任务。新实例恢复最近保存的工作区文件，终端和 PTC 变量不会迁移。被取消的命令不会自动重试。
+
 个人 Cube 连接可以[查询就绪模板](https://bestlyg.github.io/best-sandbox/agents/dsh#cube-templates)。更换连接时，所有者确认后可一起保存并释放使用它的独立空闲实例。切换模板或主机前请核对新环境能否接收工作区内容。
 
 原生模式下，macOS 和 Docker 来宾缺少嵌套执行器时，满足条件的 [普通 Bash](https://bestlyg.github.io/best-sandbox/agents/dsh-native#workspace-bash) 可直接在当前受限来宾执行。保留 DSH 的主机绑定和审批。长文本可通过当前实例的 [只读结果引用](https://bestlyg.github.io/best-sandbox/agents/dsh-native#spill) 用 `read` 和 `grep` 取回。

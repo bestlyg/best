@@ -228,6 +228,50 @@ test(
 );
 
 test(
+  "permission changes reset retained PTC state and preserve the last complete guest checkpoint on revocation",
+  { skip: !native, timeout: 15000 },
+  async (t) => {
+    const { host, policy, ok, run } = await setup(t, {
+      executionMode: "persistent-in-memory",
+      replScoped: true,
+    });
+    await ok(
+      'const x = 17; (await import("node:fs")).writeFileSync("saved","first")',
+    );
+    const full = { ...policy, mode: "danger-full-access" };
+    host.setMode("ptc", full.mode);
+    const answer = await ok(
+      'inspect(typeof x); const fs=await import("node:fs"); inspect(fs.readFileSync("saved","utf8")); fs.writeFileSync("saved","checkpoint")',
+      { sandboxPolicy: full },
+    );
+    assert.match(answer, /undefined/);
+    assert.match(answer, /first/);
+    await host.checkpoint("ptc", "second");
+    const w = await host.live("ptc");
+    const task = run(
+      'fs.writeFileSync("saved","unfinished"); await new Promise(r=>setTimeout(r,10000))',
+      { sandboxPolicy: full },
+    );
+    const outcome = task.catch(() => ({ error: true }));
+    for (let n = 0; n < 100 && !w.busy; n++)
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    assert.ok(w.busy);
+    host.setMode("ptc", "read-only");
+    await host.ready("ptc");
+    assert.ok((await outcome).error);
+    assert.equal(
+      await host.withSession("ptc", (w) =>
+        w.session.vfs.readFile("/workspace/saved"),
+      ),
+      "checkpoint",
+    );
+    const next = await ok("inspect(typeof fs)", {
+      sandboxPolicy: { ...policy, mode: "read-only" },
+    });
+    assert.match(next, /undefined/);
+  },
+);
+test(
   "PTC preserves read-only sessions even with a more permissive tool request",
   { skip: !native, timeout: 15000 },
   async (t) => {

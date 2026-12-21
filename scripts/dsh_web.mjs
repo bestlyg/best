@@ -99,7 +99,7 @@ let calls = [],
   turn = 0;
 // Return one Messages tool request at a time. DSH itself resolves host,
 // permissions, tool implementation and persistence, and returns tool_result.
-function reply(body, res) {
+async function reply(body, res) {
   const main = body.tools?.length > 0;
   if (main) {
     const last = body.messages.at(-1).content;
@@ -110,7 +110,7 @@ function reply(body, res) {
     if (result) results.push(result);
   }
   const step = main ? calls[turn++] : undefined;
-  const action = typeof step === "function" ? step(results) : step;
+  const action = typeof step === "function" ? await step(results) : step;
   res.writeHead(200, { "Content-Type": "text/event-stream" });
   const send = (type, o = {}) =>
     res.write(
@@ -176,7 +176,7 @@ const server = createServer(async (req, res) => {
   }
   if (req.url != "/v1/messages" || req.headers["x-api-key"] !== env.BS_MOCK_KEY)
     return res.writeHead(404).end();
-  reply(JSON.parse(Buffer.concat(data).toString()), res);
+  await reply(JSON.parse(Buffer.concat(data).toString()), res);
 });
 async function listen(service) {
   service.listen(0, "127.0.0.1");
@@ -435,6 +435,62 @@ async function verify() {
     );
     return;
   }
+  // Hold the next model response while the owner changes permissions. The
+  // same turn should continue using the saved file without repeating a tool.
+  const up = Promise.withResolvers(),
+    down = Promise.withResolvers();
+  const inspect = ["sandbox_manager", { action: "inspect" }];
+  await submit(
+    [
+      guest[1],
+      async () => {
+        await up.promise;
+        return guest[2];
+      },
+      inspect,
+      async () => {
+        await down.promise;
+        return guest[2];
+      },
+      inspect,
+    ],
+    "QA permission changes in one turn",
+  );
+  await until(() => results.length === 1, "initial workspace write");
+  await exact("工作区内修改").click();
+  await exact("完全权限").click();
+  await exact("我已了解风险，并愿意继续").click();
+  await button("启用完全权限").click();
+  await button(/完全权限/).waitFor();
+  up.resolve();
+  await until(() => results.length === 3, "in-turn permission upgrade");
+  await exact("完全权限").click();
+  await exact("工作区内修改").click();
+  await button(/工作区内修改/).waitFor();
+  down.resolve();
+  await until(() => results.length === 5, "in-turn permission downgrade");
+  await exact("QA complete").waitFor();
+  for (const result of results)
+    assert.ok(!result.is_error, JSON.stringify(result).slice(0, 500));
+  for (const i of [1, 3]) assert.match(results[i].content[0].text, /VFS-CHECK/);
+  assert.equal(
+    JSON.parse(results[2].content[0].text).permission,
+    "danger-full-access",
+  );
+  assert.equal(
+    JSON.parse(results[4].content[0].text).permission,
+    "workspace-write",
+  );
+  assert.equal(turn, 6);
+  console.log(
+    "same-turn permission upgrade, downgrade and file continuity passed",
+  );
+  await button(/沙盒工作区 ·/).click();
+  await exact("保存并释放实例").click();
+  await exact("保存并释放实例").waitFor({ state: "hidden" });
+  await p.keyboard.press("Escape");
+  await p.getByText("新会话", { exact: true }).first().click();
+  await button("执行环境 · 默认沙盒").waitFor();
   const workspaceButton = button(/沙盒工作区 ·/);
   await workspaceButton.waitFor();
   assert.ok(await workspaceButton.isEnabled());

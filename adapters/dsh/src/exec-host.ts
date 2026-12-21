@@ -36,7 +36,7 @@ export type NativeServices = {
       target: { host: string; cwd: string } | undefined,
     ): Promise<unknown>;
   };
-  jobs?: { list(id: string): { status: string }[] };
+  jobs?: { list(id: string): { status: string; kind?: string }[] };
   sandboxPolicy: {
     resolve(args: { session: Session }): SandboxExecutionPolicy;
   };

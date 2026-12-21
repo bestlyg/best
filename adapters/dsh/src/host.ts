@@ -6,6 +6,7 @@ import { Journal } from "./workspace.js";
 import { CubeAdmin } from "./cube.js";
 import { resolveRgPath } from "@deepseek-ai/dsh-util-ripgrep";
 import { Pool } from "./pool.js";
+import { setTimeout as delay } from "node:timers/promises";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
@@ -49,7 +50,9 @@ import {
 const hash = (input: string) =>
   createHash("sha256").update(input).digest("hex");
 type Target = { session: string; workspace: string };
+const access = ["read-only", "workspace-write", "danger-full-access"];
 type HostSession = {
+  transitionError?: Error;
   workspace: string;
   policy: SandboxExecutionPolicy;
   adjustment?: { parent: string; limits: Record<string, number> };
@@ -106,6 +109,7 @@ export type World = {
   untrack: () => void;
   touched: number;
   busy: number;
+  bound?: number;
   stop?: () => Promise<void>;
   guest?: Guest;
   refreshLimits?: boolean;
@@ -143,6 +147,7 @@ export function serial<T>(w: World, fn: () => Promise<T>) {
 }
 export class SandboxHost {
   private pool = new Pool();
+  private switching = new Map<string, AbortController>();
   private draining = new Map<string, Promise<void>>();
   private reservations = Promise.resolve();
   private timer?: NodeJS.Timeout;
@@ -156,7 +161,10 @@ export class SandboxHost {
   private selections = new Map<string, string>();
   private active = new Map<string, Promise<World>>();
   private ephemeral = new Map<string, string>();
-  private context = new AsyncLocalStorage<{ policy: SandboxExecutionPolicy }>();
+  private context = new AsyncLocalStorage<{
+    policy: SandboxExecutionPolicy;
+    bound?: World;
+  }>();
   private changes = Promise.resolve();
   private closed = false;
   private meter = new HostMeter();
@@ -165,7 +173,10 @@ export class SandboxHost {
   private connections?: Connections;
   constructor(
     private opts: HostOptions = {},
-    private readonly hasJob: (id: string) => boolean = () => false,
+    private readonly hasJob: (
+      id: string,
+      shellOnly?: boolean,
+    ) => boolean = () => false,
     private readonly onRoute?: (id: string) => void,
   ) {
     this.directory = opts.directory ?? join(homedir(), ".best-sandbox", "dsh");
@@ -238,6 +249,7 @@ export class SandboxHost {
     version?: string,
   ) {
     const child = this.target(p);
+    this.setMode(p.sessionId!, p.mode);
     this.retired.delete(child.session);
     if (parent && parent !== p.sessionId) {
       const source =
@@ -277,6 +289,7 @@ export class SandboxHost {
   private canRelease(w: World) {
     return (
       !w.busy &&
+      !w.bound &&
       !w.terminal &&
       ((!w.stop && !w.stats.running) ||
         (!!w.guest && w.guest.workers.size > 0)) &&
@@ -313,6 +326,111 @@ export class SandboxHost {
   lastReason(id: string) {
     return this.reasons.get(this.root(id));
   }
+  // Only authoritative DSH events and step snapshots may update a binding.
+  // A late tool invocation must never restore its old mode.
+  setMode(id: string, mode: SandboxExecutionPolicy["mode"]) {
+    const key = "session:" + id,
+      member = this.sessions.get(key);
+    if (!member || member.policy.mode === mode) return;
+    if (!access.includes(mode)) throw Error("未知 DSH 权限模式");
+    const downgrade = access.indexOf(mode) < access.indexOf(member.policy.mode);
+    member.policy = { ...member.policy, mode };
+    const scope = this.root(id);
+    // A child cannot upgrade the parent. Revoke outstanding calls on the
+    // shared transport if a child loses access.
+    if (scope !== key && !downgrade) return;
+    const pending = this.switching.get(scope);
+    if (pending) {
+      if (downgrade) pending.abort();
+      return;
+    }
+    const current = this.active.get(scope);
+    if (!current || this.local(id) || this.draining.has(scope)) return;
+    const owner = this.sessions.get(scope)!;
+    const control = new AbortController();
+    if (downgrade) control.abort();
+    const task = current
+      .then(async (w) => {
+        if (this.active.get(scope) !== current) return;
+        try {
+          await this.retireForMode(w, control.signal);
+        } finally {
+          w.untrack();
+        }
+      })
+      .catch((cause) => {
+        owner.transitionError = new Error(
+          "沙盒权限切换失败，请检查工作区检查点和执行环境",
+          { cause },
+        );
+      })
+      .finally(() => {
+        if (this.active.get(scope) === current) this.active.delete(scope);
+        this.switching.delete(scope);
+        this.draining.delete(scope);
+      });
+    this.switching.set(scope, control);
+    this.draining.set(scope, task);
+  }
+  private async retireForMode(w: World, revoke: AbortSignal) {
+    const busy = () =>
+      w.busy ||
+      w.bound ||
+      (!w.guest && !w.terminal && w.stats.running) ||
+      this.members(w.scope.slice(8)).some((id) => this.hasJob(id, true));
+    // Never wait for the Agent turn. A revocation interrupts an upgrade
+    // waiting for an existing tool or background shell.
+    while (!revoke.aborted && busy())
+      await delay(50, undefined, { signal: revoke }).catch(() => {});
+    if (w.terminal || w.failed || busy()) {
+      // An aborted guest's launch snapshot can predate a retained PTC
+      // checkpoint. Never save that stale copy on top of the checkpoint.
+      const staged = !!w.guest || w.terminal || w.failed;
+      await w.session.invalidate("permission_revoked");
+      if (!staged) await w.journal.backupWorkspace();
+      return;
+    }
+    try {
+      await w.stop?.();
+      await w.journal.save(w.session);
+    } finally {
+      if (revoke.aborted) await w.session.invalidate("permission_revoked");
+      else await w.session.close();
+    }
+  }
+  async ready(id: string) {
+    const scope = this.root(id);
+    while (this.draining.has(scope)) await this.draining.get(scope);
+    const owner = this.sessions.get(scope);
+    if (owner?.transitionError) throw owner.transitionError;
+    if (
+      !owner ||
+      owner.policy.mode !== this.sessions.get("session:" + id)?.policy.mode
+    )
+      throw Error("共享会话权限与父会话不一致");
+    return owner.policy;
+  }
+  async bound<T>(id: string, nested: boolean, call: (w: World) => Promise<T>) {
+    // Only a call already pinned to the old, less privileged world can
+    // re-enter during an upgrade. Waiting here would block its own parent.
+    const context = this.context.getStore();
+    if (
+      nested &&
+      this.switching.has(this.root(id)) &&
+      (!context?.bound || context.policy.sessionId !== id)
+    )
+      throw Error("权限切换中，不能从旧进程调用工具");
+    return this.withSession(id, async (w) => {
+      w.bound = (w.bound ?? 0) + 1;
+      try {
+        return await this.context.run({ policy: this.policy(), bound: w }, () =>
+          call(w),
+        );
+      } finally {
+        w.bound--;
+      }
+    });
+  }
   async invalidate(id: string, reason: SessionInvalidatedEvent["reason"]) {
     const world = await this.live(id);
     if (!world) return;
@@ -343,6 +461,7 @@ export class SandboxHost {
     return openGuest(w, this.opts);
   }
   async checkpoint(id: string, turn?: string) {
+    await this.ready(id);
     const w = await this.active.get(this.root(id));
     if (!w) return;
     if (w.terminal) throw Error("请先关闭终端");
@@ -376,6 +495,21 @@ export class SandboxHost {
   async withSession<T>(id: string, fn: (w: World) => Promise<T>) {
     const p = this.sessions.get("session:" + id)?.policy;
     if (!p) throw Error("会话尚未注册");
+    // PTC and the ExecHost transport can re-enter from a running tool. Pin
+    // them to that world rather than waiting for their own upgrade to finish.
+    const context = this.context.getStore();
+    const bound = context?.bound;
+    if (
+      bound &&
+      (context.policy.sessionId === id || bound.scope === "session:" + id)
+    ) {
+      if (
+        this.switching.get(bound.scope)?.signal.aborted ||
+        (await this.live(id)) !== bound
+      )
+        throw Error("原执行环境已失效");
+      return fn(bound);
+    }
     return this.run(p, async () => fn(await this.world()));
   }
   selected(id: string) {
@@ -388,10 +522,7 @@ export class SandboxHost {
     return this.active.get(this.root(id));
   }
   private target(p: SandboxExecutionPolicy) {
-    if (
-      !["read-only", "workspace-write", "danger-full-access"].includes(p.mode)
-    )
-      throw Error("未知 DSH 权限模式");
+    if (!access.includes(p.mode)) throw Error("未知 DSH 权限模式");
     if (!p.sessionId || !isAbsolute(p.workspaceRoot))
       throw Error("缺少 DSH 会话或工作区");
     const workspace = "workspace:" + resolve(p.workspaceRoot);
@@ -399,12 +530,13 @@ export class SandboxHost {
     const registered = this.sessions.get(session);
     if (registered && registered.workspace !== workspace)
       throw Error("工作区已切换，请重新打开会话");
-    if (registered) registered.policy = p;
-    else this.sessions.set(session, { workspace, policy: p });
+    if (!registered) this.sessions.set(session, { workspace, policy: p });
     return { session, workspace };
   }
   run<T>(policy: SandboxExecutionPolicy, next: () => Promise<T>) {
-    this.target(policy);
+    const { session } = this.target(policy);
+    if (this.sessions.get(session)?.policy.mode !== policy.mode)
+      return Promise.reject(new Error("DSH 权限已变化"));
     return this.context.run({ policy }, next);
   }
   withoutPolicy<T>(next: () => Promise<T>) {
@@ -505,6 +637,7 @@ export class SandboxHost {
       pending !== this.active.get(scope) ||
       world?.terminal ||
       world?.failed ||
+      session.transitionError ||
       this.draining.has(scope)
     )
       throw Error("沙盒当前不可调整");
@@ -818,12 +951,22 @@ export class SandboxHost {
       throw Error("DSH 权限或工作区已变化");
     const target = this.target(policy);
     if (this.closed) throw Error("沙盒管理器已关闭");
-    await this.draining.get(scope);
+    const check = () => {
+      if (
+        this.sessions.get(scope)?.policy !== policy ||
+        this.root(requested.sessionId!) !== scope ||
+        this.draining.has(scope)
+      )
+        throw Error("DSH 权限已变化");
+    };
+    await this.ready(requested.sessionId!);
+    check();
     let live = this.active.get(scope);
     if (!live) {
       const reservation = this.reservations.then(async () => {
         if (this.closed) throw Error("沙盒管理器已关闭");
-        await this.draining.get(scope);
+        await this.ready(requested.sessionId!);
+        check();
         if (this.local(requested.sessionId!)) throw Error("执行位置已改变");
         if (this.active.has(scope)) return;
         if (this.active.size >= (this.opts.maxInstances ?? 16)) {
@@ -836,6 +979,7 @@ export class SandboxHost {
         }
         // Capacity eviction above may await I/O while the owner switches hosts.
         if (this.local(requested.sessionId!)) throw Error("执行位置已改变");
+        check();
         const pending = this.open(target, policy);
         this.active.set(scope, pending);
         pending.catch(() => {
@@ -851,8 +995,8 @@ export class SandboxHost {
     if (this.draining.has(scope) || this.active.get(scope) !== live)
       throw Error("实例正在释放");
     if (w.terminal) throw Error("请先关闭独占终端");
-    if (w.policy.mode !== policy.mode)
-      throw Error("DSH 权限已变化，请先释放原沙盒实例");
+    check();
+    if (w.policy.mode !== policy.mode) throw Error("DSH 权限已变化");
     return w;
   }
   private async open(target: Target, policy: SandboxExecutionPolicy) {
@@ -1082,6 +1226,10 @@ export class SandboxHost {
     const key = "session:" + id,
       root = this.root(id);
     this.endTurn(id);
+    if (this.switching.has(root)) {
+      if (this.members(id).length === 1) this.switching.get(root)?.abort();
+      await this.draining.get(root);
+    }
     this.localSessions.delete(key);
     this.aliases.delete(key);
     if (key === root) this.retired.add(root);
@@ -1105,6 +1253,7 @@ export class SandboxHost {
   }
   async close() {
     this.closed = true;
+    for (const control of this.switching.values()) control.abort();
     clearInterval(this.timer);
     await this.reservations;
     await Promise.allSettled(this.draining.values());

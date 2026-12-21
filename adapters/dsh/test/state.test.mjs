@@ -260,6 +260,145 @@ test("a restricted view cannot replace the complete checkpoint with a filtered c
   );
 });
 
+test("permission changes preserve committed files, never widen a shared child's access or replay work", async (t) => {
+  const { host, attach, call, directory } = await setup(t);
+  attach("parent");
+  attach("child", "workspace-write", "parent", true);
+  await call("parent", "upload", "saved", btoa("before"));
+  const old = await host.live("parent");
+  const started = Promise.withResolvers(),
+    finish = Promise.withResolvers();
+  const operation = host.bound("parent", false, async (w) => {
+    started.resolve();
+    await finish.promise;
+    assert.equal(w.policy.mode, "workspace-write");
+    await host.bound("parent", true, async (pinned) => {
+      assert.equal(pinned, old);
+      await pinned.session.vfs.writeFile("/workspace/saved", "after");
+    });
+  });
+  await started.promise;
+  host.setMode("parent", "danger-full-access");
+  assert.equal(await host.live("parent"), old);
+  await assert.rejects(
+    host.bound("parent", true, async () => {}),
+    /旧进程/,
+  );
+  finish.resolve();
+  await operation;
+  await host.ready("parent");
+  await assert.rejects(host.ready("child"), /权限/);
+  await assert.rejects(call("child", "download", "/workspace/saved"), /权限/);
+  const saved = () =>
+    call("parent", "download", "/workspace/saved").then((r) => atob(r.data));
+  assert.equal(await saved(), "after");
+  const full = await host.live("parent");
+  assert.notEqual(full, old);
+  assert.equal(full.policy.mode, "danger-full-access");
+  host.setMode("child", "danger-full-access");
+  assert.equal(await host.withSession("child", async (w) => w), full);
+  host.setMode("child", "read-only");
+  await assert.rejects(host.ready("child"), /权限/);
+  assert.equal(await saved(), "after");
+  assert.equal((await host.live("parent")).policy.mode, "danger-full-access");
+  host.setMode("parent", "read-only");
+  await host.ready("child");
+  await assert.rejects(
+    host.run(
+      {
+        sessionId: "parent",
+        mode: "danger-full-access",
+        workspaceRoot: directory,
+      },
+      async () => {},
+    ),
+    /权限/,
+  );
+  await assert.rejects(call("parent", "upload", "saved", btoa("no")), /只读/);
+  assert.equal(await saved(), "after");
+});
+
+test(
+  "downgrade preempts a queued upgrade and revokes running scripts without waiting for turn end",
+  { timeout: 7500 },
+  async (t) => {
+    const started = Promise.withResolvers();
+    const { host, attach, call } = await setup(t, {
+      prepare: () => {
+        started.resolve();
+        return {};
+      },
+    });
+    attach("a");
+    await call("a", "upload", "saved", btoa("committed"));
+    const w = await host.live("a");
+    host.beginTurn("a");
+    const task = host.bound("a", false, async () =>
+      w.session.bash("sleep 30; echo late > saved"),
+    );
+    const outcome = task.catch(() => undefined);
+    await started.promise;
+    host.setMode("a", "danger-full-access");
+    await new Promise((resolve) => setTimeout(resolve, 55));
+    host.setMode("a", "read-only");
+    await host.ready("a");
+    assert.equal(host.lastReason("a"), "permission_revoked");
+    assert.notEqual((await outcome)?.exitCode, 0);
+    assert.equal(
+      atob((await call("a", "download", "/workspace/saved")).data),
+      "committed",
+    );
+    assert.equal((await host.live("a")).policy.mode, "read-only");
+    host.endTurn("a");
+  },
+);
+
+test(
+  "background shells drain on upgrade, while ordinary turn ownership does not block",
+  { timeout: 5000 },
+  async (t) => {
+    const directory = await mkdtemp(join(tmpdir(), "bs-job-permission-"));
+    let running = true;
+    const host = new SandboxHost(
+      { directory },
+      (id, shellOnly) => id === "job" && (!shellOnly || running),
+    );
+    t.after(async () => {
+      await host.close();
+      await rm(directory, { recursive: true, force: true });
+    });
+    host.attach({
+      sessionId: "job",
+      mode: "workspace-write",
+      workspaceRoot: directory,
+    });
+    const old = await host.withSession("job", async (w) => w);
+    host.beginTurn("job");
+    host.setMode("job", "danger-full-access");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.equal(await host.live("job"), old);
+    running = false;
+    await host.ready("job");
+    assert.equal(await host.live("job"), undefined);
+    assert.equal(host.lastReason("job"), undefined);
+    host.endTurn("job");
+  },
+);
+
+test("a checkpoint failure blocks the next step and leaves no old privileged world", async (t) => {
+  const { host, attach, call } = await setup(t);
+  attach("a", "danger-full-access");
+  await call("a", "upload", "f", btoa("saved"));
+  const w = await host.live("a");
+  t.mock.method(w.journal, "save", async () => {
+    throw Error("disk full");
+  });
+  host.setMode("a", "read-only");
+  await assert.rejects(host.ready("a"), /检查点/);
+  assert.equal(await host.live("a"), undefined);
+  await assert.rejects(call("a", "download", "/workspace/f"), /检查点/);
+});
+
 test("explicit shared forks, scoped preparation, invalidation and restore", async (t) => {
   const reasons = [];
   const { host, attach, call } = await setup(t, {

@@ -275,5 +275,20 @@ for (const backend of ["macos", "docker"])
       await run("sleep 5", { run_in_background: true });
       job.cancel();
       assert.equal((await job.done).status, "killed");
+
+      // A running shell keeps its original permissions until it finishes.
+      await run("sleep 0.15; printf once >> saved", {
+        run_in_background: true,
+      });
+      host.setMode("one", "danger-full-access");
+      assert.equal((await job.done).status, "completed");
+      await host.ready("one");
+      const full = await host.withSession("one", async (world) => world);
+      assert.notEqual(full, w);
+      assert.equal(full.policy.mode, "danger-full-access");
+      assert.equal(
+        await full.session.vfs.readFile("/workspace/saved"),
+        "ok\nonce",
+      );
     },
   );

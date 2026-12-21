@@ -51,6 +51,14 @@ class ConsoleService extends TypertRemoteService {
 
 type AgentEvents = {
   on(
+    name: "session/event",
+    fn: (
+      session: Session,
+      event: { type: string; data: { mode: SandboxExecutionPolicy["mode"] } },
+    ) => void,
+    opts: { global: true },
+  ): void;
+  on(
     name: "agent/created" | "agent/turn-stopping",
     fn: (input: { agent: Agent; signal?: AbortSignal }) => Promise<void>,
     opts: { global: true },
@@ -70,7 +78,8 @@ type Events = {
     fn: (
       exec: {
         agent?: { session: Session };
-        host?: { id: string };
+        host?: { id: string; cwd?: string };
+        parent?: unknown;
         definition?: { host?: string };
         name?: string;
         arguments?: unknown;
@@ -122,11 +131,14 @@ function install(ctx: Context, options: HostOptions) {
   } as unknown as NativeServices;
   const host = new SandboxHost(
     options,
-    (id) =>
+    (id, shellOnly) =>
       services.jobs
         ?.list(id)
-        .some((job) => job.status === "running" || job.status === "stopping") ??
-      false,
+        .some(
+          (job) =>
+            (!shellOnly || job.kind === "bash") &&
+            (job.status === "running" || job.status === "stopping"),
+        ) ?? false,
     (id) => {
       spills.clear(id);
       const agent = masks.get(id)?.agent;
@@ -264,6 +276,14 @@ function install(ctx: Context, options: HostOptions) {
   }
   const events = ctx as unknown as AgentEvents;
   events.on(
+    "session/event",
+    (session, event) => {
+      if (event.type === "sandbox/mode")
+        host.setMode(session.id, event.data.mode);
+    },
+    { global: true },
+  );
+  events.on(
     "agent/created",
     async ({ agent }) => {
       const { session } = agent,
@@ -315,14 +335,22 @@ function install(ctx: Context, options: HostOptions) {
     async ({ agent, signal }, next) => {
       const p = hooks.sandboxPolicy.resolve({ session: agent.session });
       host.attach(p);
-      const live = await host.live(agent.session.id);
-      if (live && live.policy.mode !== p.mode) {
-        await host.invalidate(agent.session.id, "permission_revoked");
-        throw Error("权限发生变化，原实例已停用，请按新权限重新打开会话");
+      const id = agent.session.id;
+      host.beginTurn(id);
+      pending.delete(id);
+      let policy = await host.ready(id);
+      while (routing) {
+        // A mode event can retire the daemon during its handshake. Repeat
+        // only host selection, never the Agent step or an executed tool.
+        try {
+          await routing.place(agent, signal);
+        } catch (error) {
+          if (signal?.aborted || policy === (await host.ready(id))) throw error;
+        }
+        const current = await host.ready(id);
+        if (policy === current) break;
+        policy = current;
       }
-      host.beginTurn(agent.session.id);
-      pending.delete(agent.session.id);
-      await routing?.place(agent, signal);
       refreshTools(agent);
       return next();
     },
@@ -378,22 +406,40 @@ function install(ctx: Context, options: HostOptions) {
         )
           routing.check(exec.agent.session.id, exec.host?.id);
         const owner = exec.agent.session.id;
-        if (
-          !host.local(owner) &&
-          exec.host &&
-          exec.definition?.host === "bound" &&
-          (exec.name === "read" || exec.name === "grep")
-        ) {
-          const name = exec.name;
-          return host.live(owner).then(async (w) => {
-            const value =
-              w && spills.handle(owner, w, name, exec.arguments, exec.signal);
+        if (host.local(owner) || !exec.host) return next();
+        const { agent, host: target } = exec;
+        return host.bound(owner, !!exec.parent, async (w) => {
+          // The owner may switch modes while the model is generating this
+          // call. Reconnect the same host before dispatching the tool once.
+          if (
+            !w.guest ||
+            (target.cwd && target.cwd !== (await w.guest.ready))
+          ) {
+            await routing.place(agent, exec.signal);
+            const selected = services.toolExecHosts?.selectionOf(agent.session);
+            if (selected) {
+              routing.check(owner, selected.host);
+              exec.host = { ...target, cwd: selected.cwd };
+            }
+          }
+          if (
+            exec.definition?.host === "bound" &&
+            (exec.name === "read" || exec.name === "grep")
+          ) {
+            const name = exec.name;
+            const value = spills.handle(
+              owner,
+              w,
+              name,
+              exec.arguments,
+              exec.signal,
+            );
             return value ? { isError: false, value: await value } : next();
-          });
-        }
-        if (exec.name === "bash" && exec.host && !options.prepare)
-          return nativeBash(ctx, host, services, exec, next);
-        return next();
+          }
+          if (exec.name === "bash" && !options.prepare)
+            return nativeBash(ctx, host, services, exec, next);
+          return next();
+        });
       }
       if (!exec.agent || exec.host !== undefined)
         return host.withoutPolicy(next);

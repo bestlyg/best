@@ -299,6 +299,51 @@ test("host enforces revisions, protected inputs, inheritance, probe and immutabl
   );
   await restored.close();
 });
+test("DSH pre-step continues the turn on mode changes and ignores stale tool policies", async (t) => {
+  const { ctx, agent, bash } = await fixture(t);
+  const a = agent("change", "workspace-write");
+  const step = () =>
+    ctx.waterfall(
+      "agent/pre-step",
+      { agent: a, signal },
+      async () => "continued",
+    );
+  assert.equal(await step(), "continued");
+  await bash("change", "printf x >> keep");
+  const host = ctx.bestSandbox.host;
+  const initial = await host.live("change");
+  assert.equal(await step(), "continued");
+  assert.equal(await host.live("change"), initial);
+  a.session.mode = "danger-full-access";
+  // Reconcile missed events from older DSH contexts at the next boundary.
+  assert.equal(await step(), "continued");
+  assert.equal(
+    (await bash("change", "cat keep", a.session.mode)).stdout.text,
+    "x",
+  );
+  assert.notEqual(await host.live("change"), initial);
+  a.session.mode = "read-only";
+  ctx.emit("session/event", a.session, {
+    type: "sandbox/mode",
+    data: { mode: a.session.mode },
+  });
+  await host.ready("change");
+  assert.equal(host.lastReason("change"), "permission_revoked");
+  await assert.rejects(
+    bash("change", "printf x >> keep", "danger-full-access"),
+    /权限已变化/,
+  );
+  assert.equal(await step(), "continued");
+  assert.notEqual(
+    (await bash("change", "printf x >> keep", a.session.mode)).exitCode,
+    0,
+  );
+  assert.equal(
+    (await bash("change", "cat keep", a.session.mode)).stdout.text,
+    "x",
+  );
+});
+
 test("guards cross-session file targets, stale versions, read-only calls and cancellation", async (t) => {
   const { run, ctx, bash } = await fixture(t);
   let target;

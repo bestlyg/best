@@ -84,6 +84,10 @@ export class Journal {
       await box.close();
     }
   }
+  async backupWorkspace() {
+    if (!this.workspace) throw Error("工作区不可用");
+    return this.backup(this.workspace);
+  }
   async save(session: SandboxSession, turn?: string) {
     // The current policy may hide files from the session. Saving its filtered
     // view over the last complete checkpoint would silently erase those files.
