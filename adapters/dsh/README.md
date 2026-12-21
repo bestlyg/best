@@ -15,6 +15,8 @@
 3. 打开「沙盒配置 → 宿主管理」检查工具。远程探针可能计费。在「文件挂载」中选择「添加文件夹」或「新建数据卷」，确认授权后加入草稿并保存。管理员限制了目录时，只能从授权列表中选择。
 4. 管理插件可直接打开 DSH 侧栏「插件」。模型工具 `plugin_manager` 需要所有者选择「DSH 本机」并通过 DSH 审批。宿主默认关闭本机选项，切换前请先保存并释放实例。
 
+使用 [PTC 与 Workflow](https://bestlyg.github.io/best-sandbox/agents/dsh-native#ptc) 时，随包的 `best-sandbox-ptc` 让 TypeScript 程序和嵌套文件工具共享所选环境。支持每次独立运行、两种 REPL 和两种脚本配置。持久变量随进程释放，文件可通过检查点恢复。手动装配 Provider 时需设置 `ptc: true` 并加载 `@best-sandbox/dsh/ptc`。
+
 文件夹和持久数据卷都默认只读。持久卷可在会话之间共享，移除挂载、撤销授权或释放实例均保留数据。配置只对新实例生效。详见[文件夹与持久数据卷](https://bestlyg.github.io/best-sandbox/agents/dsh#dsh-volumes)。
 
 [配置、单次审批与异常处理](https://bestlyg.github.io/best-sandbox/agents/dsh-native) · [源码](https://github.com/bestlyg/best-sandbox)

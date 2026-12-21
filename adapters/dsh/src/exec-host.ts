@@ -7,9 +7,8 @@ import {
   appendPluginRecord,
   pluginRecordOf,
 } from "@deepseek-ai/dsh-session-store";
-import { resolveRgPath } from "@deepseek-ai/dsh-util-ripgrep";
 import { createHash } from "node:crypto";
-import type { HostOptions, SandboxHost } from "./host.js";
+import type { SandboxHost } from "./host.js";
 
 export type Session = {
   id: string;
@@ -91,80 +90,27 @@ export async function saveTurn(
   }
 }
 
-export function transport(
-  host: SandboxHost,
-  id: string,
-  options: HostOptions,
-): ExecHostTransport {
+export function transport(host: SandboxHost, id: string): ExecHostTransport {
   return {
     async open({ signal }) {
       return host.withSession(id, async (w) => {
         signal.throwIfAborted();
-        if (w.stop || w.busy) throw Error("执行环境已有连接，请等待原连接关闭");
-        if (w.failed)
-          throw Error("上次进程异常退出，请检查最后保存的版本并释放实例");
-        const mac = w.box.backend.name === "macos";
-        const node =
-          options.node ??
-          (mac
-            ? process.execPath
-            : w.box.backend.name === "docker"
-              ? "node"
-              : "/run/best/node");
-        const rg =
-          options.ripgrep ?? (mac ? await resolveRgPath() : "/usr/bin/rg");
-        const argv = [
-          node,
-          "../dsh-runtime/daemon.mjs",
-          "serve",
-          "--stdio",
-          "--ripgrep",
-          rg,
-        ];
-        if (w.stop || w.busy || w.terminal) throw Error("执行环境已被占用");
-        const p = w.session.startProcess(argv, {
-          cwd: "/workspace",
-          timeout: 3600,
-          maxOutputBytes: 32 << 20,
-        });
+        const guest = await host.guest(w);
+        await guest.ready;
+        signal.throwIfAborted();
+        const stream = guest.daemon();
+        const ended = new Promise<Error>((resolve) =>
+          stream.on("close", () => resolve(new Error("DSH daemon 已退出"))),
+        );
         const close = () => {
-          if (!p.stdin.destroyed) p.stdin.end();
+          if (!stream.destroyed) stream.end();
         };
-        const finished = p.result
-          .then((r) => {
-            if (r.exitCode !== 0 || r.outputLimited || r.timedOut)
-              throw Error("DSH daemon 未能正常退出，工作区可能未同步");
-          })
-          .catch((error) => {
-            w.failed = true;
-            throw error;
-          })
-          .finally(() => {
-            if (w.stop === stop) delete w.stop;
-          });
-        const stop = async () => {
-          close();
-          const timer = setTimeout(p.kill, 8000);
-          try {
-            await finished;
-          } finally {
-            clearTimeout(timer);
-          }
-        };
-        w.stop = stop;
         return {
-          input: p.stdout,
-          output: p.stdin,
+          input: stream,
+          output: stream,
           security: { kind: "authenticated-transport" as const },
           close,
-          ended: finished.then(
-            () => new Error("DSH daemon 已退出"),
-            () =>
-              new Error(
-                "沙盒执行连接中断 · " +
-                  (host.lastReason(id) ?? "connection_lost"),
-              ),
-          ),
+          ended,
         };
       });
     },
@@ -179,7 +125,6 @@ export class NativeHosts {
   constructor(
     private services: NativeServices,
     private host: SandboxHost,
-    private options: HostOptions,
   ) {
     if (
       !services.execHosts ||
@@ -215,7 +160,7 @@ export class NativeHosts {
       );
       const off = registry.register(
         { handle, displayName: "BestSandbox " + handle.slice(5, 13) },
-        transport(this.host, key.slice(8), this.options),
+        transport(this.host, key.slice(8)),
       );
       item = { handle, off, members: new Set() };
       this.registrations.set(key, item);
@@ -234,6 +179,9 @@ export class NativeHosts {
         this.services.execHosts.handle(item.handle),
         { signal: signal ?? new AbortController().signal },
       );
+      // Re-announcing an unchanged selection resets DSH's retained PTC state.
+      const current = this.services.toolExecHosts!.selectionOf(session);
+      if (current?.host === item.handle && current.cwd === cap.cwd) return;
       await this.services.toolExecHosts!.set(session, {
         host: item.handle,
         cwd: cap.cwd,

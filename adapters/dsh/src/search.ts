@@ -1,3 +1,4 @@
+import { files as liveFiles } from "./live-view.js";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -32,7 +33,7 @@ export function search(
     const root = logical(w, args.path ?? ".");
     if (root === "/dsh-runtime" || root.startsWith("/dsh-runtime/"))
       throw Error("内部挂载");
-    const vfs = w.session.vfs;
+    const vfs = liveFiles(w);
     const limits = w.session.scope.limits;
     const single = !(await vfs.stat(root)).isDir;
     if (single && glob) throw Error("Glob requires a directory");

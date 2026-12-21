@@ -35,6 +35,19 @@ await ctx.plugin(BestSandbox, {
 
 三个选项都可省略。首次试用可直接 `await ctx.plugin(BestSandbox)`。原生 `dsh-tool-bash` 建议设 `enableRunInBackground: false`、`promoteOnTimeout: false`，保留 `dsh-tool-fs`。当前提供方执行前台 Bash，在结束后返回缓冲输出，支持取消。未实现原生 PowerShell、后台任务接管、实时输出或单次提权。显式指定其他 ExecHost 的调用仍走对应的 DSH 路由。
 
+需要 [PTC 或 Workflow](./dsh-native#ptc) 时，保留 DSH 的 `sandbox` 和 `subprocess` 服务，移除原 `ptc-runtime` 提供方。把上面的注册改为以下组合。没有启用这套组合的 Provider 会拒绝直接执行 `run_code` 和 PTC 工作流。
+
+```ts
+import * as BestSandbox from "@best-sandbox/dsh"
+import BestSandboxPtcRuntime from "@best-sandbox/dsh/ptc"
+
+await ctx.plugin(BestSandbox, { mode: "provider", ptc: true })
+await ctx.plugin(BestSandboxPtcRuntime, {
+  executionMode: "persistent-in-memory",
+  replScoped: true,
+})
+```
+
 Web 客户端需要 Gateway Remote、布局与侧栏插槽。包清单的 `./client` 供 DSH 浏览器模块加载器使用，ESM 入口为 `./client-module`。若宿主采用手动装配，在客户端上下文中加载一次即可。下例的 `primitives` 来自 DSH 浏览器模块加载器提供的 `@deepseek-ai/dsh-client-ui-primitives/client`，不能在 Node 中直接执行该浏览器模块。
 
 ```ts
@@ -60,7 +73,7 @@ await ctx.plugin(createClient(primitives))
 以 Mac 连接已有 Linux 主机为例。
 
 1. 先选一个工作区或会话作为「配置范围」，再选「MicroVM · SSH」。填写已核验的 SSH 别名，首次使用可选「同步副本」。检查来宾的 Node、Bash、Bubblewrap 和搜索工具，选择 FUSE 时还需在来宾配置驱动。详见[原生执行依赖](./dsh-native)。
-2. 点「保存连接」。这一步在宿主校验并记录设置，不会自动切换当前配置范围。点「测试连接」并确认后，宿主用空工作区执行固定命令，原生模式检查 Node 交互进程，Provider 检查 Bash。测试不带项目挂载，结束后关闭临时沙盒。真实云端测试可能计费。
+2. 点「保存连接」。这一步在宿主校验并记录设置，不会自动切换当前配置范围。点「测试连接」并确认后，宿主用空工作区执行固定命令，原生模式和启用 PTC 的 Provider 检查 Node 交互进程，其他 Provider 检查 Bash。测试不带项目挂载，结束后关闭临时沙盒。真实云端测试可能计费。
 3. 核对「文件挂载」。工作区和获准访问的文件会传到远端。远程后端不能使用本机目录直挂，已有 Bind 请改为同步副本。「测试挂载」会使用草稿中的挂载，涉及敏感数据时请先确认授权范围。
 4. 点击顶部「保存配置」并确认。已有实例保持原来的执行位置。先在「运行实例」中保存并释放，再让会话使用「默认沙盒」。要切回本机隔离环境，选择「自动选择」后重新保存。
 
@@ -70,7 +83,7 @@ await ctx.plugin(createClient(primitives))
 
 页面创建的连接只在范围配置中保存引用。例如选择 Cube 的草稿中只需 `[backend]` 下的 `type = "cube"`。下载或预览不会带出连接密钥和私有文件路径。迁移到另一台 DSH 宿主时需要先配置对应连接。独立 SDK 仍需按 [TOML 参考](../configuration)提供完整参数。
 
-受管部署使用管理员固定的连接。原生模式没有配置 `base` 和 `requirements` 时默认允许所有者管理连接，其他情况默认关闭。管理员可使用 `allowBackendManagement: false` 关闭，或显式设置为 `true` 开放其他后端。已有管理员连接无法在页面覆盖。只向有权决定数据发送位置的所有者开放此能力。AgentENV 仅适用于 Provider，原生模式需要支持交互进程的后端。
+受管部署使用管理员固定的连接。原生模式没有配置 `base` 和 `requirements` 时默认允许所有者管理连接，其他情况默认关闭。管理员可使用 `allowBackendManagement: false` 关闭，或显式设置为 `true` 开放其他后端。已有管理员连接无法在页面覆盖。只向有权决定数据发送位置的所有者开放此能力。AgentENV 仅适用于未启用 PTC 的 Provider，原生模式需要支持交互进程的后端。
 
 ### 文件夹与持久数据卷 {#dsh-volumes}
 

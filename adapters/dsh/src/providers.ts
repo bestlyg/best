@@ -1,3 +1,4 @@
+import { files as liveFiles } from "./live-view.js";
 import type { Context } from "@deepseek-ai/cordis";
 import {
   ShellExecutor,
@@ -87,14 +88,16 @@ export class SandboxShell extends ShellExecutor {
       const start = { timeoutMs: spec.timeoutMs, signal: null, sandbox };
       try {
         signal.throwIfAborted();
-        const r = await w.session.bash(spec.command, {
-          signal,
-          cwd,
-          stdin: spec.stdin,
-          timeout: spec.timeoutMs / 1000,
-          maxOutputBytes: spec.stdoutMaxBytes,
-          env: spec.env,
-        });
+        const r = w.guest
+          ? await w.guest.view.bash(spec, cwd, signal)
+          : await w.session.bash(spec.command, {
+              signal,
+              cwd,
+              stdin: spec.stdin,
+              timeout: spec.timeoutMs / 1000,
+              maxOutputBytes: spec.stdoutMaxBytes,
+              env: spec.env,
+            });
         w.stats.stdoutBytes += Buffer.byteLength(r.stdout);
         w.stats.stderrBytes += Buffer.byteLength(r.stderr);
         return {
@@ -255,7 +258,7 @@ export class SandboxFiles extends FileSystem {
   async stat(t: FsTarget, signal?: AbortSignal): Promise<FsInfo | undefined> {
     return this.run(t, signal, async (w, p) => {
       try {
-        const meta = await w.session.vfs.stat(p);
+        const meta = await liveFiles(w).stat(p);
         if (meta.isDir)
           return { type: "directory", version: version(t.targetKey) };
         if (meta.size !== undefined && meta.version)
@@ -272,7 +275,7 @@ export class SandboxFiles extends FileSystem {
           const digest = createHash("sha256");
           for (let offset = 0; offset < meta.size;) {
             signal?.throwIfAborted();
-            const block = await w.session.vfs.readRange(
+            const block = await liveFiles(w).readRange(
               p,
               offset,
               Math.min(meta.size - offset, 262144),
@@ -288,7 +291,7 @@ export class SandboxFiles extends FileSystem {
             version: FsVersion(digest.digest("hex")),
           };
         }
-        const bytes = await w.session.vfs.download(
+        const bytes = await liveFiles(w).download(
           p,
           Math.min(
             w.session.scope.limits.volumeFallbackBytes ?? 8388608,
@@ -307,7 +310,7 @@ export class SandboxFiles extends FileSystem {
   }
   async readBytes(t: FsTarget, signal: AbortSignal | undefined, max: number) {
     return this.run(t, signal, (w, p) =>
-      w.session.vfs.download(p, Math.min(max, VOLUME_MAX_BYTES)),
+      liveFiles(w).download(p, Math.min(max, VOLUME_MAX_BYTES)),
     );
   }
   async readByteRange(
@@ -318,7 +321,7 @@ export class SandboxFiles extends FileSystem {
     if (![r.offset, r.length].every((v) => Number.isSafeInteger(v) && v >= 0))
       throw new FsError("无效读取范围", "FS_IO_ERROR");
     return this.run(t, signal, (w, p) =>
-      w.session.vfs.readRange(p, r.offset, r.length),
+      liveFiles(w).readRange(p, r.offset, r.length),
     );
   }
   async readText(t: FsTarget, signal?: AbortSignal) {
@@ -348,7 +351,7 @@ export class SandboxFiles extends FileSystem {
   }
   async listDir(t: FsTarget, signal?: AbortSignal) {
     return this.run(t, signal, async (w, p) =>
-      (await w.session.vfs.listDir(p)).map(({ name, type, size }) => ({
+      (await liveFiles(w).listDir(p)).map(({ name, type, size }) => ({
         name,
         type,
         size,
@@ -367,7 +370,7 @@ export class SandboxFiles extends FileSystem {
       throw new FsError("仅允许修改已授权的工作区", "FS_SANDBOX_DENIED");
     let old: Uint8Array | undefined;
     try {
-      old = await w.session.vfs.download(p);
+      old = await liveFiles(w).download(p);
     } catch (e) {
       if (!(e instanceof VolumeFileNotFoundError)) throw e;
     }
@@ -389,7 +392,7 @@ export class SandboxFiles extends FileSystem {
     return this.run(t, signal, async (w, p) => {
       const old = await this.previous(w, p, expected, policy);
       signal?.throwIfAborted();
-      await w.session.vfs.upload(p, bytes, { exclusive: !old });
+      await liveFiles(w).upload(p, bytes, { exclusive: !old });
       return {
         operation: old ? ("update" as const) : ("create" as const),
         version: version(bytes),
@@ -408,7 +411,7 @@ export class SandboxFiles extends FileSystem {
       const before = old ? decode(old) : null,
         after = fn(before);
       signal?.throwIfAborted();
-      await w.session.vfs.writeFile(p, after, { exclusive: !old });
+      await liveFiles(w).writeFile(p, after, { exclusive: !old });
       return {
         operation: old ? ("update" as const) : ("create" as const),
         version: version(after),
@@ -493,7 +496,7 @@ export class SandboxFiles extends FileSystem {
       if (!old) throw new FsError("文件不存在", "FS_NOT_FOUND");
       const before = decode(old);
       signal?.throwIfAborted();
-      await w.session.vfs.remove(p);
+      await liveFiles(w).remove(p);
       return { before };
     });
   }
@@ -523,9 +526,9 @@ export class SandboxFiles extends FileSystem {
         version: version(after),
       };
       signal?.throwIfAborted();
-      await w.session.vfs.writeFile(to, after, { exclusive: !dest });
+      await liveFiles(w).writeFile(to, after, { exclusive: !dest });
       try {
-        await w.session.vfs.remove(p);
+        await liveFiles(w).remove(p);
         return { sourceBefore, destination, sourceDeleted: true as const };
       } catch {
         return {

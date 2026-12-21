@@ -46,3 +46,21 @@ await writeFile(
   primitives: typeof import("${primitives}")
 ): typeof import("./client.js");\n`,
 );
+
+// Ship only the guest entry and its SDK filesystem helpers. No DSH install,
+// network listener or package resolution is required inside the guest.
+await build({
+  entryPoints: ["src/guest.mts"],
+  format: "esm",
+  platform: "node",
+  bundle: true,
+  outfile: "dist/guest.mjs",
+  external: [
+    "e2b",
+    "koffi",
+    "opendal",
+    "fflate",
+    "yauzl",
+    "@opentelemetry/api",
+  ],
+});

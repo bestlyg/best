@@ -33,6 +33,7 @@ type Info = {
   permission?: string;
   last?: number;
   running?: boolean;
+  retained?: boolean;
 };
 type Listing = {
   entries: { type: string; name: string; size?: number }[];
@@ -71,6 +72,7 @@ export function SessionPanel({ sessionId, control, seat }: Props) {
   async function reload() {
     setInfo(await request("info"));
   }
+  const waiting = open && !!info?.running;
   useEffect(() => {
     if (!sessionId) return;
     let current = true;
@@ -84,13 +86,28 @@ export function SessionPanel({ sessionId, control, seat }: Props) {
         },
       );
     void update();
-    const timer = setInterval(update, 10000);
+    const timer = setInterval(update, waiting ? 1000 : 10000);
     return () => {
       current = false;
       clearInterval(timer);
     };
     // All three seats reflect the same owner selection immediately.
-  }, [sessionId]);
+  }, [sessionId, waiting]);
+  // Opening the panel can race the final checkpoint of a turn. Load once
+  // the workspace is available even when the panel was already visible.
+  useEffect(() => {
+    if (
+      !open ||
+      !info?.active ||
+      info.running ||
+      info.local ||
+      listing ||
+      busy ||
+      error
+    )
+      return;
+    void act(() => list("/workspace"));
+  }, [open, info, listing, busy, error]);
   useEffect(() => {
     const listener = (e: Event) => {
       if ((e as CustomEvent).detail === scope)
@@ -263,11 +280,9 @@ export function SessionPanel({ sessionId, control, seat }: Props) {
     setMenu(false);
     setListing(undefined);
     setPreview(undefined);
-    void act(async () => {
-      const next: Info = await request("info");
-      setInfo(next);
-      if (next.active && !next.running && !next.local) await list("/workspace");
-    });
+    fail("");
+    setInfo(undefined);
+    void reload().catch((e) => fail(e.message));
   };
   const trigger =
     seat === "row" ? (
@@ -349,6 +364,12 @@ export function SessionPanel({ sessionId, control, seat }: Props) {
                   单次审批。外层沙盒继续生效。
                 </small>
               )}
+            {info?.retained && (
+              <small>
+                PTC
+                变量仍在内存中。浏览和下载会保留变量，上传、恢复、清空或释放实例会清除变量。
+              </small>
+            )}
             {info?.reason && (
               <p role="status">
                 {reasons[info.reason] ?? info.reason}。请核对最近的检查点。
@@ -395,8 +416,14 @@ export function SessionPanel({ sessionId, control, seat }: Props) {
                     <div className="line">
                       <strong>{folder}</strong>
                       <small>
-                        {listing.stats.workspaceFiles} 个工作文件 ·{" "}
-                        {bytes(listing.stats.workspaceBytes)}
+                        {info?.retained ? (
+                          `当前目录共 ${listing.entries.length} 项`
+                        ) : (
+                          <>
+                            {listing.stats.workspaceFiles} 个工作文件 ·{" "}
+                            {bytes(listing.stats.workspaceBytes)}
+                          </>
+                        )}
                       </small>
                     </div>
                     <div className="bar">

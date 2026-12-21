@@ -23,7 +23,7 @@ export const inject = ["typert", "sandboxPolicy"];
 class ConsoleService extends TypertRemoteService {
   constructor(
     ctx: Context,
-    private host: SandboxHost,
+    readonly host: SandboxHost,
   ) {
     super(ctx, "bestSandbox");
   }
@@ -153,7 +153,7 @@ function install(ctx: Context, options: HostOptions) {
       });
     });
   }
-  const routing = native ? new NativeHosts(services, host, options) : undefined;
+  const routing = native ? new NativeHosts(services, host) : undefined;
   ctx.effect(
     () => async () => {
       try {
@@ -258,11 +258,22 @@ function install(ctx: Context, options: HostOptions) {
   hooks.on(
     "tools/execute",
     (exec, next) => {
+      if (
+        exec.agent &&
+        (exec.name === "run_code" || exec.name === "workflow") &&
+        !host.local(exec.agent.session.id)
+      ) {
+        const runtime = service("ptcRuntime") as
+          { bestSandboxPtc?: boolean } | undefined;
+        if (!runtime?.bestSandboxPtc)
+          throw Error("沙盒会话需要启用 @best-sandbox/dsh/ptc");
+      }
       if (routing && exec.agent) {
         if (
           exec.definition?.host === "bound" ||
           exec.host ||
           [
+            "run_code",
             "bash",
             "read",
             "write",

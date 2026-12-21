@@ -31,6 +31,7 @@ reviewed = 2026-12-18
 [tools]
 build = ["py:hatchling"]
 console = [
+  "npm:@deepseek-ai/dsh-ptc-runtime-node", "npm:@deepseek-ai/dsh-ptc-runtime",
   "npm:@deepseek-ai/dsh-client-ui-primitives",
   "npm:@deepseek-ai/dsh-tool-exec-host",
   "npm:@deepseek-ai/dsh-tool-fs-search", "npm:@deepseek-ai/dsh-util-ripgrep",
@@ -43,6 +44,8 @@ console = [
   "npm:@deepseek-ai/dsh-subprocess", "npm:@deepseek-ai/dsh-error",
 ]
 dev = [
+  "npm:@deepseek-ai/dsh-workflow-ptc",
+  "npm:@deepseek-ai/dsh-ptc-runtime-node", "npm:@deepseek-ai/dsh-ptc-runtime",
   "npm:@deepseek-ai/dsh-client-ui-primitives",
   "npm:@deepseek-ai/dsh-jobs-local",
   "npm:@deepseek-ai/dsh-sandbox-policy", "npm:@deepseek-ai/dsh-working-directory",

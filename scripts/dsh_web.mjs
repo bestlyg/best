@@ -48,6 +48,15 @@ const fixture = "best-sandbox-qa-fixture",
   fixturePath = join(base, "fixture");
 const script = "node --version && cat case.txt && test ! -f local-only.txt";
 const reason = "验证隔离临时会话中的 Node 和文件。";
+const workflow = {
+  meta: {
+    name: "sandbox-check",
+    description: "Check parallel workflow results",
+  },
+  script:
+    'const values=await parallel([async()=>args.value,async()=>2]);return "WORKFLOW-"+(values[0]+values[1])',
+  args: { value: 40 },
+};
 const guest = [
   ["plugin_manager", { action: "list_bundles", limit: 1 }],
   ["write", { file_path: "case.txt", content: "VFS-CHECK" }],
@@ -155,7 +164,8 @@ async function until(fn, description) {
   throw Error("Timeout: " + description);
 }
 let browser, web;
-try {
+const testPtc = process.env.BEST_TEST_DSH_PTC;
+async function verify() {
   mkdirSync(project);
   writeFileSync(join(folder, "hello.txt"), "file from folder");
   writeFileSync(join(project, "local-only.txt"), "private");
@@ -198,6 +208,15 @@ try {
     join(profile, "cordis.patch.yml"),
     JSON.stringify(
       [
+        ...(testPtc
+          ? [
+              { id: "agent-preset-registry", config: { default: "ptc" } },
+              {
+                id: "workspace-controller",
+                config: { documentsDirectory: project },
+              },
+            ]
+          : []),
         {
           id: "best-sandbox",
           name: manifest.name,
@@ -290,6 +309,70 @@ try {
     await button("允许一次").click();
   };
   await open();
+  if (testPtc) {
+    const run = async (programs, title, approval) => {
+      await submit(
+        programs.map((code) => [
+          "run_code",
+          { code, description: "Verify PTC guest runtime" },
+        ]),
+        title,
+      );
+      if (approval) await approve(approval);
+      await until(() => results.length >= programs.length, "PTC evaluations");
+      for (const r of results)
+        assert.ok(!r.is_error, JSON.stringify(r.content).slice(0, 500));
+      await exact("QA complete").waitFor();
+    };
+    await run(
+      [
+        'const saved: number=42; const fs=await import("node:fs"); inspect([process.cwd(),fs.existsSync("local-only.txt")]); if(!fs.existsSync("../dsh-runtime/ptc.mjs")) throw Error("not in guest");fs.writeFileSync("ptc.txt","ptc-guest",{flag:"wx"});',
+        'inspect(saved); inspect(await tools.read({file_path:"ptc.txt"}));',
+        'if(!fs.existsSync("../dsh-runtime/ptc.mjs")) throw Error("not in guest");await tools.write({file_path:"nested.txt",content:"nested-tool"}); inspect(fs.readFileSync("nested.txt","utf8"));',
+      ],
+      "QA PTC sandbox",
+    );
+    assert.match(JSON.stringify(results[0]), /false/);
+    assert.match(JSON.stringify(results[1]), /ptc-guest/);
+    assert.match(JSON.stringify(results[2]), /nested-tool/);
+    assert.ok(!existsSync(join(project, "ptc.txt")));
+    await button(/沙盒工作区 ·/).click();
+    const dialog = p.getByRole("dialog");
+    await dialog.getByText("ptc.txt", { exact: true }).click();
+    await dialog.getByText("ptc-guest", { exact: true }).waitFor();
+    await p.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+    await run(
+      ['inspect(saved);inspect(fs.readFileSync("nested.txt","utf8"))'],
+      "QA retained PTC",
+    );
+    assert.match(JSON.stringify(results[0]), /42/);
+    await run(
+      [
+        `inspect(await tools.bash(${JSON.stringify({ ...guest.at(-1)[1], command: "cat nested.txt" })}))`,
+      ],
+      "QA nested Bash",
+      reason,
+    );
+    assert.match(JSON.stringify(results[0]), /nested-tool/);
+    await p.getByText("新会话", { exact: true }).first().click();
+    await button("执行环境 · 默认沙盒").waitFor();
+    await button(/执行环境 ·/).click();
+    await exact("DSH 本机").click();
+    await exact("确认").click();
+    await button("执行环境 · DSH 本机").waitFor();
+    await run(
+      ["inspect([process.cwd(),typeof saved])"],
+      "QA explicit local PTC",
+    );
+    assert.match(JSON.stringify(results[0]), /default-workspace/);
+    assert.match(JSON.stringify(results[0]), /undefined/);
+    assert.deepEqual(errors, []);
+    console.log(
+      "PTC guest, nested tools, approval, retained state and explicit local selection passed",
+    );
+    return;
+  }
   const workspaceButton = button(/沙盒工作区 ·/);
   await workspaceButton.waitFor();
   assert.ok(await workspaceButton.isEnabled());
@@ -334,13 +417,17 @@ try {
   await exact("QA complete").waitFor();
   await p.getByText("新会话", { exact: true }).first().click();
   await button("执行环境 · 默认沙盒").waitFor();
-  await submit(guest, "QA isolated file operations");
+  await submit(
+    [...guest, ["workflow", workflow]],
+    "QA isolated file operations",
+  );
   await approve(reason);
-  await until(() => results.length === guest.length, "guest commands");
+  await until(() => results.length === guest.length + 1, "guest commands");
   assert.match(results[0].content[0].text, /only on the local host/);
   assert.ok(results[0].is_error);
   for (const r of results.slice(1))
     assert.ok(!r.is_error, r.content[0].text.slice(0, 150));
+  assert.match(JSON.stringify(results[6]), /WORKFLOW-42/);
   assert.match(results[2].content[0].text, /VFS-CHECK/);
   assert.match(results[3].content[0].text, /case.txt/);
   assert.match(results[4].content[0].text, /case.txt/);
@@ -351,7 +438,7 @@ try {
   assert.ok(!existsSync(join(project, "case.txt")));
   await exact("QA complete").waitFor();
   console.log(
-    "guest routing, local tool denial, write/read/grep/glob/bash and Node passed",
+    "guest routing, local tool denial, write/read/grep/glob/bash, Node and Workflow passed",
   );
   await workspaceButton.click();
   const dialog = p.getByRole("dialog");
@@ -582,12 +669,15 @@ try {
   await exact("BestSandbox").scrollIntoViewIfNeeded();
   await shot("plugins");
   await exact("BestSandbox").click();
-  await p.getByText("运行中", { exact: true }).nth(2).waitFor();
+  await p.getByText("运行中", { exact: true }).nth(3).waitFor();
   await shot("detail");
   assert.deepEqual(errors, []);
   console.log(
     "native views, diagnostics, grants, mount, save and release passed",
   );
+}
+try {
+  await verify();
 } finally {
   await browser?.close();
   if (web && web.exitCode === null && web.signalCode === null) {

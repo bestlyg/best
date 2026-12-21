@@ -1,3 +1,4 @@
+import { files as liveFiles } from "./live-view.js";
 import { serial, type SandboxHost } from "./host.js";
 import type { Request } from "@best-sandbox/ui/model";
 import { Sandbox, validateVolumePath } from "best-sandbox";
@@ -33,15 +34,29 @@ export async function workspaceAction(host: SandboxHost, request: Request) {
       backend: live?.stats.backend,
       mounts: live?.stats.mounts,
       permission: live?.policy.mode,
-      running: !!live?.stats.running,
+      retained: !!live?.guest?.workers.size,
+      running:
+        !!live &&
+        (live.busy > 0 ||
+          host.occupied(session) ||
+          (!!live.stats.running && !live.guest?.workers.size)),
       last: (await live?.journal.list())?.[0]?.time,
     };
   }
   return host.withSession(session, async (w) => {
-    if (w.stop || w.stats.running)
+    const browsing = op === "workspace/list" || op === "workspace/download";
+    if (
+      !browsing &&
+      (w.policy.mode === "read-only" ||
+        w.session.scope.permissions.denies("/workspace", true))
+    )
+      throw Error("工作区只读");
+    if (w.guest && w.guest.workers.size && !w.busy && !host.occupied(session)) {
+      if (!browsing) await w.stop?.();
+    } else if (w.stop || w.stats.running)
       throw Error("执行环境正在使用中，请等待本轮完成或关闭终端");
     return serial(w, async () => {
-      const vfs = w.session.vfs;
+      const vfs = liveFiles(w);
       if (op === "workspace/list") {
         const path = id ?? "/workspace";
         if (
@@ -100,11 +115,6 @@ export async function workspaceAction(host: SandboxHost, request: Request) {
           version: info.version,
         };
       }
-      if (
-        w.policy.mode === "read-only" ||
-        w.session.scope.permissions.denies("/workspace", true)
-      )
-        throw Error("工作区只读");
       if (op === "workspace/upload") {
         const path = "/workspace/" + validateVolumePath(id ?? "");
         if (!text?.match(/^[a-zA-Z0-9+/]*={0,2}$/) && text !== "")

@@ -585,7 +585,7 @@ test(
       allowLocalHost: true,
     };
     const host = new plugin.SandboxHost(options);
-    const route = new NativeHosts(ctx, host, options);
+    const route = new NativeHosts(ctx, host);
     t.after(async () => {
       try {
         await host.close();
@@ -697,3 +697,19 @@ test(
     );
   },
 );
+
+test("DSH refuses local PTC and workflow engines for sandbox sessions", async (t) => {
+  const { ctx, agent } = await fixture(t);
+  ctx.provide("ptcRuntime", { language: "typescript" });
+  for (const name of ["run_code", "workflow"]) {
+    await assert.rejects(
+      async () =>
+        ctx.waterfall(
+          "tools/execute",
+          { name, agent: agent("missing-ptc") },
+          async () => assert.fail("must not fall back to local tools"),
+        ),
+      /需要启用 @best-sandbox\/dsh\/ptc/,
+    );
+  }
+});

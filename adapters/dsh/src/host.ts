@@ -1,3 +1,4 @@
+import { openGuest, type Guest } from "./guest-channel.js";
 import { Connections } from "./connections.js";
 import { VolumeGrants } from "./volume-grants.js";
 import { Journal } from "./workspace.js";
@@ -60,6 +61,8 @@ export type HostOptions = {
   ripgrep?: string;
   node?: string;
   terminal?: boolean;
+  /** Include the Node PTC runtime in a manual Provider deployment. */
+  ptc?: boolean;
   /** Permit the owner to explicitly select DSH's original host in a private native session. */
   allowLocalHost?: boolean;
   /** Separate private state for each trusted owner. */
@@ -92,6 +95,7 @@ export type World = {
   touched: number;
   busy: number;
   stop?: () => Promise<void>;
+  guest?: Guest;
   terminal?: boolean;
   failed?: boolean;
 };
@@ -177,10 +181,7 @@ export class SandboxHost {
       opts.allowBackendManagement === true ||
       (personal && opts.allowBackendManagement === undefined)
     )
-      this.connections = new Connections(
-        this.directory,
-        opts.mode === "native",
-      );
+      this.connections = new Connections(this.directory, this.needsNode);
     if (
       opts.allowVolumeManagement === true ||
       (personal && opts.allowVolumeManagement === undefined)
@@ -260,9 +261,9 @@ export class SandboxHost {
   private canRelease(w: World) {
     return (
       !w.busy &&
-      !w.stop &&
       !w.terminal &&
-      !w.stats.running &&
+      ((!w.stop && !w.stats.running) ||
+        (!!w.guest && w.guest.workers.size > 0)) &&
       !this.occupied(w.scope.slice(8)) &&
       !this.draining.has(w.scope)
     );
@@ -314,10 +315,29 @@ export class SandboxHost {
     this.ephemeral.set(key, this.opts.presets![name]);
     this.selections.set(key, name);
   }
+  private get needsNode() {
+    return this.opts.mode === "native" || this.opts.ptc === true;
+  }
+  guest(w: World) {
+    if (!this.needsNode) throw Error("Provider 模式需要显式启用 ptc");
+    return openGuest(w, this.opts);
+  }
   async checkpoint(id: string, turn?: string) {
     const w = await this.active.get(this.root(id));
     if (!w) return;
     if (w.terminal) throw Error("请先关闭终端");
+    if (w.guest?.workers.size) {
+      const active = w.guest;
+      if (
+        w.session.scope.permissions.denyRead.some(
+          (p) => p === "/workspace" || p.startsWith("/workspace/"),
+        )
+      )
+        return;
+      return serial(w, () =>
+        w.journal.backup(active.view.workspace, turn, w.session.scope.limits),
+      );
+    }
     await w.stop?.();
     return serial(w, () => w.journal.save(w.session, turn));
   }
@@ -428,8 +448,10 @@ export class SandboxHost {
         : process.platform === "win32"
           ? "wsl"
           : "linux";
-    if (this.opts.mode === "native" && kind === "agentenv")
-      throw Error("AgentENV 不支持原生 DSH 交互进程，请使用 Provider 模式");
+    if (this.needsNode && kind === "agentenv")
+      throw Error(
+        "AgentENV 不支持 DSH 交互进程，请使用未启用 PTC 的 Provider 模式",
+      );
     if (
       ![
         "local",
@@ -490,7 +512,7 @@ export class SandboxHost {
     const backend: Config = { type: kind };
     const key = kind === "local" ? local : kind;
     backend[key] = { ...approved[key], ...raw.backend?.[key] };
-    if (key === "macos" && this.opts.mode === "native") {
+    if (key === "macos" && this.needsNode) {
       const paths = new Set<string>(backend[key].runtime_paths ?? []);
       if (!this.opts.node) paths.add(process.execPath);
       if (!this.opts.ripgrep) paths.add(await resolveRgPath());
@@ -674,9 +696,18 @@ export class SandboxHost {
     };
     const mounts: VolumeMounts = {
       ...this.opts.mounts?.(target),
-      ...(this.opts.mode === "native"
+      ...(this.needsNode
         ? {
             "/dsh-runtime": new MemoryVolume({
+              "guest.mjs": await readFile(
+                new URL("./guest.mjs", import.meta.url),
+              ),
+              "ptc.mjs": await readFile(
+                new URL(
+                  import.meta
+                    .resolve("@deepseek-ai/dsh-ptc-runtime-node/process"),
+                ),
+              ),
               "daemon.mjs": await readFile(
                 new URL(
                   import.meta.resolve("@deepseek-ai/dsh-exec-host/daemon.js"),
@@ -834,7 +865,7 @@ export class SandboxHost {
         throw Error("无法初始化临时沙盒，请检查后端配置");
       });
       const opts = { timeout: 15, maxOutputBytes: 512 };
-      if (this.opts.mode === "native") {
+      if (this.needsNode) {
         const proc = s.startProcess(
           [
             this.opts.node ?? (id === "docker" ? "node" : "/run/best/node"),
@@ -857,7 +888,7 @@ export class SandboxHost {
       return (
         "连接测试通过 · " +
         box.backend.name +
-        (this.opts.mode === "native" ? " · Node 交互进程" : " · Bash")
+        (this.needsNode ? " · Node 交互进程" : " · Bash")
       );
     } finally {
       await box.close();
@@ -1149,7 +1180,7 @@ export class SandboxHost {
       management.backends.push(...Object.keys(approved));
       management.cube ||= !!approved.cube;
     }
-    if (this.opts.mode === "native")
+    if (this.needsNode)
       management.backends = management.backends.filter((k) => k !== "agentenv");
     if (this.volumes) {
       const { grants, revision } = await this.volumes.read();

@@ -75,7 +75,7 @@ pnpm run build
 - 改公开 API 时同步两端索引、每个导出的独立页面和 `scripts/api_notes.mjs`，需要展开成员时更新 `scripts/api_members.mjs`，再跑 `pnpm run docs:api`。改 TOML 时核对 [两份 Schema](docs/public/) 和 `scripts/toml_reference.py`，再跑 `pnpm run docs:toml`。资源限制以 `sandbox.schema.json` 为准，这条命令同时生成两端 SDK 的字段、上限和默认值。随后更新 API 并核对两端执行模块的行为。生成区外维护说明和示例。
 
 - [交互进程](docs/concepts/process.mdx)由 `session.py`、`session.mts` 与 `process.mts` 负责，执行模块用 `pipe` 回调传输二进制数据。调整时测试提前退出、背压、取消和 EOF 后回写。Linux FUSE 2 和 3 的操作表与回调签名不同，改动后分别核对两端。
-- [DSH 会话](docs/agents/dsh-native.mdx)使用 Host 和 Pool 管理租约，ExecHost 或 Provider 路由工具，Journal 管理私有检查点。DSH 依赖以实际安装的版本为准。验证 bundle 时使用独立 DSH_HOME、测试目录和临时配置。确认进程已结束，不记录本地访问令牌。
+- [DSH 会话](docs/agents/dsh-native.mdx)使用 Host 和 Pool 管理租约，ExecHost 或 Provider 路由工具，Journal 管理私有检查点。[PTC 与 Workflow](docs/agents/dsh-native.mdx#ptc) 通过 `ptc.ts` 路由，`guest-channel.ts` 和 `guest.mts` 在同一个执行环境中传递工具和求值请求。DSH 依赖以实际安装的版本为准。验证 bundle 时使用独立 DSH_HOME、测试目录和临时配置。普通和 PTC 预设分别运行 `pnpm run test:dsh-web` 和 `BEST_TEST_DSH_PTC=1 pnpm run test:dsh-web`。确认测试进程已结束，不记录本地访问令牌。
 - [配置器](ui/src/)和 [DSH 适配器](adapters/dsh/src/)独立于 SDK。用 `pnpm run test:console` 构建并验证原生文件工具、Bash 和管理接口。修改表单时核对 [Schema](docs/public/sandbox.schema.json) 与 [站点交互测试](docs/test-site.mjs)。接入约束见 [DSH 侧栏](docs/agents/dsh.mdx#panel)。
 
 ## 同步文档

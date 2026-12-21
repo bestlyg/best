@@ -7,6 +7,7 @@ import {
   DirectoryVolume,
   VolumeCapabilities,
   type SandboxSession,
+  type ResourceLimits,
   type Volume,
 } from "best-sandbox";
 
@@ -68,11 +69,16 @@ export class Journal {
       await rm(tmp, { force: true });
     }
   }
-  async backup(volume: Volume): Promise<string> {
-    const box = Sandbox.create();
+  async backup(
+    volume: Volume,
+    turn?: string,
+    limits?: ResourceLimits,
+  ): Promise<string> {
+    const box = Sandbox.create({ limits });
     try {
       return await this.save(
         await box.spawn({ mounts: { "/workspace": volume } }),
+        turn,
       );
     } finally {
       await box.close();

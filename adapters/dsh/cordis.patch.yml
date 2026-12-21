@@ -1,4 +1,8 @@
+- id: ptc-runtime
+  disabled: true
 - insert:
+    - id: best-sandbox-ptc
+      name: '@best-sandbox/dsh/ptc'
     - id: exec-host
       name: '@deepseek-ai/dsh-exec-host'
     - id: tool-exec-host

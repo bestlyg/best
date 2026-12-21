@@ -51,7 +51,7 @@ test(
     const handle = registry.handle("best-1");
     const off = registry.register(
       { handle, displayName: "Sandbox" },
-      transport(host, "one", options),
+      transport(host, "one"),
     );
     const signal = AbortSignal.timeout(10000);
     const facts = await registry.capabilities(handle, { signal });

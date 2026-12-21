@@ -392,7 +392,12 @@ HTTP 统计来自合成文件和本机测试源站，复测时应记录实际请
 ```sh
 pnpm run pack:dsh
 pnpm run test:dsh-web
+BEST_TEST_DSH_PTC=1 pnpm run test:dsh-web
 ```
+
+第一次运行在标准预设中单独验证 Workflow。第二次运行使用 PTC 预设和独立的临时工作区，检查工作区预览、跨轮变量、来宾与嵌套读写工具的双向可见性、Bash 单次审批和手动选择本机。五个声明的 DSH Web 版本均在 macOS 上跑过这一流程。模型应答由本地测试服务提供，工具和执行器实际运行。
+
+[五种 PTC 配置](./agents/dsh-native#ptc)和 Workflow 的组合由 `test:console` 在本地验证。设置 `BEST_TEST_DSH_DOCKER=1` 可额外使用已安装的 `node:24-bookworm-slim` 镜像逐一执行。该测试不创建远程实例。
 
 脚本启动真实 Web 服务和浏览器。模型回复由本机回环服务按固定顺序生成，工具实际运行。临时 profile 中仅为测试操作处理单次审批。脚本覆盖 `plugin_manager` 的八种操作，包括查询插件和组合包、安装与卸载临时组合包、分别启停插件和组合包、查询和撤销版本豁免。撤销使用没有豁免的测试插件，验证重复撤销不会报错。测试不授予任何豁免。
 

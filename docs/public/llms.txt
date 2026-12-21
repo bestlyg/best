@@ -211,6 +211,7 @@ try {
 - [Python API](https://bestlyg.github.io/best-sandbox/api/python)
 - [TypeScript API](https://bestlyg.github.io/best-sandbox/api/typescript)
 - [沙盒配置器](https://bestlyg.github.io/best-sandbox/configurator) 在浏览器本地编辑和导出 sandbox.toml。目录授权、驱动和实际隔离能力需在宿主核实。
+- [DSH PTC 与 Workflow](https://bestlyg.github.io/best-sandbox/agents/dsh-native#ptc) 选择沙盒后 run_code 与编排脚本在来宾 Node 执行，嵌套文件、Bash 工具共享工作区并保留原审批。组合包配置 best-sandbox-ptc，executionMode 支持 per-call、persistent-in-memory（replScoped）、vm-script（scriptPersistence）。手动 Provider 需 ptc: true 和 @best-sandbox/dsh/ptc。检查点只恢复文件。
 - [DSH 会话与执行环境](https://bestlyg.github.io/best-sandbox/agents/dsh-native) Web 组合包支持 DSH 0.3.0-alpha.1、0.3.0-rc.1、0.3.0-rc.2、0.3.0-rc.3、0.3.0-rc.4。Node ^24.22.3 || >=26.13.1。仓库根目录运行 pnpm run pack:dsh 和 pnpm run install:dsh，使用 dsh --profile best-sandbox 启动。原生 bundle 使用 mode=native，通过 ExecHost 路由 DSH 已有工具。plugin_manager 只能在 DSH 本机执行，保留审批。需要来宾 Node。工具不支持该环境时拒绝运行。实例正常释放后可从私有检查点恢复。宿主预设、后台任务、终端与 Cube 清理由接入方管理。
 - [DSH 后端连接](https://bestlyg.github.io/best-sandbox/agents/dsh#dsh-backends) 在「沙盒配置 → 基础配置 → 运行环境」选择 Docker、MicroVM · SSH、Cube、E2B。个人原生模式可保存连接，确认测试后再保存到所选配置范围。测试连接使用空工作区，测试挂载和实际运行会向远端传输文件。仅 owner 可管理连接，受管部署由 allowBackendManagement 控制。草稿只引用 backend.type，API Key 留在宿主。
 - [DSH 文件挂载](https://bestlyg.github.io/best-sandbox/agents/dsh#dsh-volumes) 在沙盒配置中添加宿主文件夹或新建持久数据卷，确认授权后加入草稿并保存。授权仅由所有者管理，导入 TOML 不授予权限。新实例默认只读挂载，从工作区用 ../卷名 访问。写外部卷需卷授权、配置允许写入、DSH 完全权限和宿主策略同时允许。移除和撤销均保留数据。原生模式未指定 base 和 requirements 时默认允许所有者管理，可用 allowVolumeManagement 关闭。
