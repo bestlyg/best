@@ -185,6 +185,8 @@ export default defineConfig({
         excludes: [
           "/sandbox.schema.json",
           "/requirements.schema.json",
+          "/dsh-global.toml",
+          "/dsh-settings.schema.json",
           "/llms.txt",
         ],
       },

@@ -10,7 +10,9 @@
 
 ## 第一次使用
 
-1. 原生组合包新建的独立会话默认使用「DSH 本机」，输入框默认隐藏切换按钮。进入「沙盒配置 → 全局默认 → 基础配置 → [会话执行环境](https://bestlyg.github.io/best-sandbox/agents/dsh-native#execution-host)」，可将默认值改为「默认沙盒」，也可单独开启「显示执行环境切换按钮」。两项设置自动保存。
+快速启动可在「沙盒配置 → 全局默认」选「本地开发」并保存，或导入 [global.toml 示例](https://bestlyg.github.io/best-sandbox/dsh-global.toml)。表单和 TOML 共用草稿。`[manager]` 设置实例总上限和空闲回收秒数，`[routing]` 设置新会话的默认位置和切换按钮。两者只在全局可用。连接、密钥和目录授权由目标宿主核准。详见[快速配置与字段说明](https://bestlyg.github.io/best-sandbox/agents/dsh#global-toml)。
+
+1. 原生组合包新建的独立会话默认使用「DSH 本机」，输入框默认隐藏切换按钮。进入「沙盒配置 → 全局默认 → 基础配置 → [会话执行环境](https://bestlyg.github.io/best-sandbox/agents/dsh-native#execution-host)」，可将默认值改为「默认沙盒」，也可单独开启「显示执行环境切换按钮」。点「保存配置」提交草稿。
 2. 在「沙盒配置 → 基础配置 → 运行环境」选择本机、Docker、MicroVM · SSH、Cube 或 E2B。个人环境可[保存连接并测试](https://bestlyg.github.io/best-sandbox/agents/dsh#dsh-backends)，再保存到所选范围。远程执行会把工作区和已挂载的可见数据传给来宾。
 3. 打开「沙盒配置 → 宿主管理」检查工具。远程探针可能计费。在「文件挂载」中选择「添加文件夹」或「新建数据卷」，确认授权后加入草稿并保存。管理员限制了目录时，只能从授权列表中选择。
 4. 在沙盒会话中点击输入框的文件夹图标，在右侧栏打开[沙盒工作区](https://bestlyg.github.io/best-sandbox/agents/dsh-native#history)。展开目录、上传文件、预览和下载工作区文件，点时钟查看历史版本。收起侧栏后实例仍在运行，可用「保存并释放实例」主动回收。
@@ -26,6 +28,6 @@
 
 使用 [PTC 与 Workflow](https://bestlyg.github.io/best-sandbox/agents/dsh-native#ptc) 时，随包的 `best-sandbox-ptc` 让 TypeScript 程序和嵌套文件工具共享所选环境。支持每次独立运行、两种 REPL 和两种脚本配置。持久变量随进程释放，文件可通过检查点恢复。手动装配 Provider 时需设置 `ptc: true` 并加载 `@best-sandbox/dsh/ptc`。
 
-「新建数据卷 → 数据卷类型」提供宿主文件夹、持久数据卷、本地文件、Memory、HTTP、S3、WebDAV、SQLite、ZIP、Git、文件清单、子目录、组合卷、写时复制和生成卷。挂载默认只读。非目录卷的配置仅引用宿主授权，地址、凭据和初始文件保存在宿主私有授权文件中。持久卷可在会话之间共享，移除挂载、撤销授权或释放实例均保留数据。配置只对新实例生效。详见[选择数据卷类型](https://bestlyg.github.io/best-sandbox/agents/dsh#dsh-volumes)。
+「新建数据卷 → 数据卷类型」提供宿主文件夹、持久数据卷、本地文件、Memory、HTTP、S3、WebDAV、SQLite、ZIP、Git、文件清单、子目录、组合卷、写时复制和生成卷。挂载默认只读。非目录卷的配置仅引用宿主授权，地址、凭据和初始文件保存在宿主私有授权文件中。持久卷可在会话之间共享，移除挂载、撤销授权或释放实例均保留数据。挂载变更只对新实例生效。详见[选择数据卷类型](https://bestlyg.github.io/best-sandbox/agents/dsh#dsh-volumes)。
 
 [配置、单次审批与异常处理](https://bestlyg.github.io/best-sandbox/agents/dsh-native) · [源码](https://github.com/bestlyg/best-sandbox)

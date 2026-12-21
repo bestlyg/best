@@ -9,8 +9,7 @@ import { Pool } from "./pool.js";
 import { setTimeout as delay } from "node:timers/promises";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { z } from "zod";
+import { existsSync, readFileSync } from "node:fs";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join, resolve, relative, isAbsolute, sep, posix } from "node:path";
@@ -27,6 +26,8 @@ import {
 import { diagnoseBackend } from "best-sandbox/backend";
 import {
   checked,
+  dshDraft,
+  type DshControls,
   connectionFields,
   fields,
   volumeTypes,
@@ -52,10 +53,7 @@ import {
 const hash = (input: string) =>
   createHash("sha256").update(input).digest("hex");
 type Target = { session: string; workspace: string };
-const routingSchema = z.strictObject({
-  defaultHost: z.enum(["local", "sandbox"]),
-  showSwitcher: z.boolean(),
-});
+type Settings = NonNullable<ReturnType<typeof dshDraft>["settings"]>;
 const access = ["read-only", "workspace-write", "danger-full-access"];
 type HostSession = {
   followsDefault?: boolean;
@@ -76,6 +74,7 @@ export type HostOptions = {
     ...args: Parameters<NonNullable<SandboxPlugin["onBeforeExecute"]>>
   ) => ReturnType<NonNullable<SandboxPlugin["onBeforeExecute"]>>;
   onInvalidated?: (target: Target, event: SessionInvalidatedEvent) => void;
+  /** Explicit deployment limits also cap the owner-editable manager settings. */
   maxInstances?: number;
   idleSeconds?: number;
   ripgrep?: string;
@@ -163,10 +162,7 @@ export class SandboxHost {
   private aliases = new Map<string, string>();
   private forks = new Map<string, { source: string; version?: string }>();
   private reasons = new Map<string, SessionInvalidatedEvent["reason"]>();
-  private routing: z.infer<typeof routingSchema> = {
-    defaultHost: "sandbox",
-    showSwitcher: false,
-  };
+  private controls: DshControls;
   private localSessions = new Set<string>();
   private turns = new Set<string>();
   private selections = new Map<string, string>();
@@ -221,22 +217,25 @@ export class SandboxHost {
       typeof opts.allowLocalHost !== "boolean"
     )
       throw Error("allowLocalHost 必须是布尔值");
-    if (this.canConfigureRouting()) {
-      try {
-        this.routing = routingSchema.parse(
-          JSON.parse(
-            readFileSync(join(this.directory, "routing.json"), "utf8"),
-          ),
-        );
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === "ENOENT")
-          this.routing.defaultHost = this.localAllowed() ? "local" : "sandbox";
-        // A damaged file must not move sandbox sessions onto the host.
-        else
-          console.warn("无法读取 DSH 执行环境设置，已使用沙盒并隐藏切换按钮");
-      }
-    }
-    if (!this.localAllowed()) this.routing.defaultHost = "sandbox";
+    const capacity = opts.maxInstances ?? 16,
+      idleSeconds = opts.idleSeconds ?? 300;
+    for (const n of [capacity, idleSeconds])
+      if (!Number.isSafeInteger(n) || n < 1) throw Error("实例限制无效");
+    this.controls = {
+      capacity,
+      idleSeconds,
+      managerLimits: {
+        max_instances: opts.maxInstances,
+        idle_seconds: opts.idleSeconds,
+      },
+      localHost: this.localAllowed(),
+      routing: this.canConfigureRouting()
+        ? {
+            defaultHost: this.localAllowed() ? "local" : "sandbox",
+            showSwitcher: false,
+          }
+        : undefined,
+    };
     const personal = opts.mode === "native" && !opts.base && !opts.requirements;
     if (
       opts.allowBackendManagement === true ||
@@ -252,15 +251,57 @@ export class SandboxHost {
         stateRoot,
         [opts.base, opts.requirements].filter((s): s is string => !!s),
       );
-    for (const n of [opts.maxInstances ?? 16, opts.idleSeconds ?? 300])
-      if (!Number.isSafeInteger(n) || n < 1) throw Error("实例限制无效");
+    // A profile with an earlier explicit routing choice must never silently
+    // fall back to local execution. Only global.toml supplies settings.
+    if (
+      this.controls.routing &&
+      existsSync(join(this.directory, "routing.json"))
+    )
+      this.controls.routing.defaultHost = "sandbox";
+    try {
+      const text = readFileSync(this.file("global"), "utf8");
+      this.applySettings(dshDraft(text, this.controls).settings!);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+        if (this.controls.routing)
+          this.controls.routing.defaultHost = "sandbox";
+        console.warn("无法读取 DSH 全局设置，已使用沙盒和宿主实例限制");
+      }
+      this.applySettings(dshDraft("", this.controls).settings!);
+    }
+  }
+  private applySettings({ manager, routing }: Settings) {
+    this.controls.capacity = manager.max_instances;
+    if (routing) {
+      this.controls.routing = {
+        defaultHost: routing.default_host,
+        showSwitcher: routing.show_switcher,
+      };
+      // New-session can reuse an empty composer. Never move a used session.
+      for (const [key, member] of this.sessions) {
+        if (!member.followsDefault) continue;
+        const id = key.slice(8);
+        const local = routing.default_host === "local";
+        if (this.local(id) === local || this.routeInfo(id).locked) continue;
+        if (local) this.localSessions.add(key);
+        else this.localSessions.delete(key);
+        this.onRoute?.(id);
+      }
+    }
+    if (
+      this.closed ||
+      (this.timer && this.controls.idleSeconds === manager.idle_seconds)
+    )
+      return;
+    this.controls.idleSeconds = manager.idle_seconds;
+    clearInterval(this.timer);
     this.timer = setInterval(
       () => {
         void this.reap().catch(() =>
           console.warn("BestSandbox idle cleanup failed"),
         );
       },
-      Math.min(15000, (opts.idleSeconds ?? 300) * 1000),
+      Math.min(15000, this.controls.idleSeconds * 1000),
     ).unref();
   }
   private async reap() {
@@ -269,7 +310,7 @@ export class SandboxHost {
       if (
         w &&
         this.canRelease(w) &&
-        Date.now() - w.touched >= (this.opts.idleSeconds ?? 300) * 1000
+        Date.now() - w.touched >= this.controls.idleSeconds * 1000
       )
         await this.release(w.scope, w.stats.id, true);
     }
@@ -292,7 +333,7 @@ export class SandboxHost {
       this.localAllowed()
     ) {
       this.sessions.get(child.session)!.followsDefault = true;
-      if (this.routing.defaultHost === "local")
+      if (this.controls.routing?.defaultHost === "local")
         this.localSessions.add(child.session);
     }
     this.setMode(p.sessionId!, p.mode);
@@ -348,7 +389,7 @@ export class SandboxHost {
     return this.localAllowed() || this.presets().length > 0;
   }
   showSwitcher() {
-    return this.canConfigureRouting() && this.routing.showSwitcher;
+    return this.controls.routing?.showSwitcher ?? false;
   }
   routeInfo(id: string, live?: World) {
     const scope = "session:" + id;
@@ -659,12 +700,29 @@ export class SandboxHost {
     ];
     for (const source of chain)
       if (source) {
-        const text = await this.read(source);
-        if (text !== undefined)
-          return { text, source, revision: hash(source + "\0" + text) };
+        const saved = await this.read(source);
+        if (saved === undefined && source !== "global") continue;
+        const text = saved ?? serialize(initial);
+        const revision = hash(
+          saved === undefined ? "default" + text : source + "\0" + text,
+        );
+        if (source !== "global") return { text, source, revision };
+        // Host controls never enter a workspace, session, agent override or SDK.
+        let visible = text;
+        try {
+          const config = decode(text);
+          if (scope === "global")
+            visible = dshDraft(text, this.controls, config).text;
+          else {
+            const { manager, routing, ...sandbox } = config;
+            if (manager || routing) visible = serialize(sandbox);
+          }
+        } catch {
+          // Keep a damaged file editable. Validation blocks use until fixed.
+        }
+        return { text: visible, source, revision };
       }
-    const text = serialize(initial);
-    return { text, source: "global", revision: hash("default" + text) };
+    throw Error("配置范围不存在");
   }
   private async effective(scope: string) {
     const session = this.sessions.get(scope);
@@ -691,7 +749,9 @@ export class SandboxHost {
       : {};
     if (session !== this.sessions.get(scope) || saved !== session.adjustment)
       throw Error("沙盒配置已变化，请重新加载");
-    const parent = hash(layer.revision + "\0" + JSON.stringify(admin));
+    // Saving only manager or routing changes the global file revision, but
+    // leaves the sandbox and its approved session overrides unchanged.
+    const parent = hash(JSON.stringify([layer.source, layer.text, admin]));
     if (saved && saved.parent !== parent) delete session.adjustment;
     return {
       layer,
@@ -1070,13 +1130,20 @@ export class SandboxHost {
         check();
         if (this.local(requested.sessionId!)) throw Error("执行位置已改变");
         if (this.active.has(scope)) return;
-        if (this.active.size >= (this.opts.maxInstances ?? 16)) {
+        while (this.active.size >= this.controls.capacity) {
           const candidates = (await Promise.allSettled(this.active.values()))
             .flatMap((r) => (r.status === "fulfilled" ? [r.value] : []))
             .filter((w) => this.canRelease(w))
             .sort((a, b) => a.touched - b.touched);
-          if (!candidates.length) throw Error("实例容量已满");
-          await this.release(candidates[0].scope, candidates[0].stats.id, true);
+          // A reduced limit never interrupts work. Reclaim only when a
+          // new reservation can actually fit.
+          const needed = this.active.size - this.controls.capacity + 1;
+          if (needed <= 0) break;
+          if (candidates.length < needed) throw Error("实例容量已满");
+          for (const w of candidates.slice(0, needed)) {
+            if (this.active.size < this.controls.capacity) break;
+            await this.release(w.scope, w.stats.id, true);
+          }
         }
         // Capacity eviction above may await I/O while the owner switches hosts.
         if (this.local(requested.sessionId!)) throw Error("执行位置已改变");
@@ -1433,37 +1500,15 @@ export class SandboxHost {
     let effectiveText: string | undefined;
     let templates: Snapshot["templates"],
       reconciliation: Snapshot["reconciliation"];
-    if (op === "save-routing") {
-      if (scope !== "global" || !this.canConfigureRouting())
-        throw Error("仅允许在获准的全局配置中设置执行环境");
-      if (req.revision !== hash(JSON.stringify(this.routing)))
-        throw Error("执行环境设置已变化，请重新加载");
-      const next = routingSchema.parse(JSON.parse(req.text ?? ""));
-      if (next.defaultHost === "local" && !this.localAllowed())
-        throw Error("宿主未允许本机执行");
-      const path = join(this.directory, "routing.json");
-      await mkdir(this.directory, { recursive: true, mode: 0o700 });
-      const tmp = path + "." + randomUUID();
-      try {
-        await writeFile(tmp, JSON.stringify(next), { flag: "wx", mode: 0o600 });
-        await rename(tmp, path);
-        this.routing = next;
-        // DSH reuses an empty composer when "New session" is clicked. Keep
-        // only untouched, independent sessions in sync with the default.
-        for (const [key, member] of this.sessions) {
-          if (!member.followsDefault) continue;
-          const id = key.slice(8);
-          const local = next.defaultHost === "local";
-          if (this.local(id) === local || this.routeInfo(id).locked) continue;
-          if (local) this.localSessions.add(key);
-          else this.localSessions.delete(key);
-          this.onRoute?.(id);
-        }
-      } finally {
-        await rm(tmp, { force: true });
-      }
-      notice = "执行环境设置已保存。默认值对新会话生效。";
-    } else if (op === "save-backend" || op === "remove-backend") {
+    const draft = () => {
+      if (typeof req.text !== "string") throw Error("缺少配置");
+      const { text, sandbox, settings } = dshDraft(
+        req.text,
+        scope === "global" ? this.controls : undefined,
+      );
+      return { settings, sdk: settings ? serialize(sandbox) : text, text };
+    };
+    if (op === "save-backend" || op === "remove-backend") {
       const connections = this.connections;
       if (!connections) throw Error("宿主仅允许使用管理员预先批准的后端");
       const change = this.reservations.then(async () => {
@@ -1590,10 +1635,12 @@ export class SandboxHost {
     } else if (op === "reset" || op === "save") {
       if ((await this.effective(scope)).revision !== req.revision)
         throw Error("配置已由其他窗口更改，请重新加载");
-      const text = op === "reset" ? undefined : req.text;
-      if (op === "save") {
-        if (typeof text !== "string") throw Error("配置为空");
-        const { config, attached } = await this.configuration(text);
+      if (scope === "global" && op === "reset")
+        throw Error("全局默认不能恢复继承");
+      const next = op === "save" ? draft() : undefined;
+      const text = next?.text;
+      if (next) {
+        const { config, attached } = await this.configuration(next.sdk);
         const box = await config.create();
         try {
           const s = await box.spawn({ mounts: attached });
@@ -1621,22 +1668,28 @@ export class SandboxHost {
           }
         }
       }
-      notice = op === "save" ? "已保存，下次创建实例时生效" : "已恢复继承";
+      // The rename above commits sandbox and host settings together.
+      if (next?.settings) this.applySettings(next.settings);
+      notice = next?.settings
+        ? "已保存全局配置。实例管理立即生效，执行环境用于新会话，沙盒配置用于新实例。"
+        : op === "save"
+          ? "已保存，下次创建实例时生效"
+          : "已恢复继承";
     } else if (
       op === "check" ||
       op === "tools" ||
       op === "probe" ||
       op === "preview"
     ) {
-      if (typeof req.text !== "string") throw Error("缺少配置");
-      const { config, raw, key, limits, attached } = await this.configuration(
-        req.text,
-      );
+      const { sdk, settings } = draft();
+      const { config, raw, key, limits, attached } =
+        await this.configuration(sdk);
       const box = await config.create();
       try {
         if (op === "preview") {
           const session = await box.spawn({ mounts: attached });
           effectiveText = effectiveToml(raw, key, limits, box, session);
+          if (settings) effectiveText += "\n" + serialize(settings);
         } else if (op === "tools") {
           const s = await box.spawn({ mounts: attached });
           const tools = ["bash", "node", "python3", "pnpm", "uv", "rg", "dsh"];
@@ -1714,12 +1767,7 @@ export class SandboxHost {
           ? "wsl"
           : "linux";
     const management: NonNullable<Snapshot["management"]> = {
-      capacity: this.opts.maxInstances ?? 16,
-      idleSeconds: this.opts.idleSeconds ?? 300,
-      localHost: this.localAllowed(),
-      routing: this.canConfigureRouting()
-        ? { ...this.routing, revision: hash(JSON.stringify(this.routing)) }
-        : undefined,
+      ...structuredClone(this.controls),
       platform,
       backends: [
         "local",

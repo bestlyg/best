@@ -9,9 +9,11 @@ import { tmpdir, hostname } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { Sandbox } from "e2b";
+import { decode, serialize, checked } from "@best-sandbox/ui/model";
 
-async function setup(t, opts = {}) {
+async function setup(t, opts = {}, globalToml) {
   const directory = await mkdtemp(join(tmpdir(), "bs-state-"));
+  if (globalToml) await writeFile(join(directory, "global.toml"), globalToml);
   const host = new SandboxHost({ directory, ...opts });
   t.after(async () => {
     try {
@@ -110,13 +112,15 @@ test("trusted presets, pinned downloads, LRU, job deferral and owner limits", as
   attach("a");
   attach("b");
   await assert.rejects(call("a", "route", "local", "sandbox"), /沙盒配置/);
-  const { management } = await host.request({ op: "load", scope: "global" });
+  const { revision } = await host.request({ op: "load", scope: "global" });
   const enable = (defaultHost) =>
     host.request({
-      op: "save-routing",
+      op: "save",
       scope: "global",
-      revision: management.routing.revision,
-      text: JSON.stringify({ defaultHost, showSwitcher: true }),
+      revision,
+      text: serialize({
+        routing: { default_host: defaultHost, show_switcher: true },
+      }),
     });
   await assert.rejects(enable("local"), /未允许/);
   await enable("sandbox");
@@ -515,12 +519,14 @@ test("owner routing needs host permission, a private idle session and explicit s
     /沙盒配置/,
   );
   host.beginTurn("first");
-  const { management } = await host.request({ op: "load", scope: "global" });
+  const { revision } = await host.request({ op: "load", scope: "global" });
   await host.request({
-    op: "save-routing",
+    op: "save",
     scope: "global",
-    revision: management.routing.revision,
-    text: JSON.stringify({ defaultHost: "sandbox", showSwitcher: true }),
+    revision,
+    text: serialize({
+      routing: { default_host: "sandbox", show_switcher: true },
+    }),
   });
   assert.equal((await call("first", "info")).local, true);
   assert.equal((await call("first", "info")).showSwitcher, true);
@@ -576,23 +582,23 @@ test("routing is owner-scoped, validated, and applied only to new private sessio
   const save = (value, scope = "global") =>
     host.request({
       scope,
-      op: "save-routing",
-      revision: before.management.routing.revision,
-      text: JSON.stringify(value),
+      op: "save",
+      revision: before.revision,
+      text: serialize({ routing: value }),
     });
-  const settings = { defaultHost: "sandbox", showSwitcher: true };
+  const settings = { default_host: "sandbox", show_switcher: true };
   attach("local");
   host.beginTurn("local");
   host.endTurn("local");
   attach("blank");
   await assert.rejects(save(settings, "session:local"), /全局/);
-  await assert.rejects(save({ ...settings, defaultHost: "root" }));
-  await assert.rejects(save({ ...settings, showSwitcher: "true" }));
+  await assert.rejects(save({ ...settings, default_host: "root" }));
+  await assert.rejects(save({ ...settings, show_switcher: "true" }));
   await assert.rejects(save({ ...settings, allowLocalHost: true }));
   const after = await save(settings);
   assert.equal(host.local("blank"), false);
-  assert.equal(after.text, before.text);
-  assert.equal(after.revision, before.revision);
+  assert.deepEqual({ ...decode(after.text).routing }, settings);
+  assert.notEqual(after.revision, before.revision);
   await assert.rejects(save(settings), /重新加载/);
   attach("local");
   assert.ok(host.local("local"));
@@ -630,18 +636,21 @@ test("routing is owner-scoped, validated, and applied only to new private sessio
       await assert.rejects(
         other.request({
           scope: "global",
-          op: "save-routing",
-          text: JSON.stringify(settings),
+          op: "save",
+          revision: after.revision,
+          text: serialize({ routing: settings }),
         }),
-        /获准/,
+        /未允许/,
       );
   }
   await call("new", "route", undefined, "sandbox");
   const hidden = await host.request({
     scope: "global",
-    op: "save-routing",
-    revision: after.management.routing.revision,
-    text: JSON.stringify({ defaultHost: "local", showSwitcher: false }),
+    op: "save",
+    revision: after.revision,
+    text: serialize({
+      routing: { default_host: "local", show_switcher: false },
+    }),
   });
   assert.equal(host.local("new"), false);
   assert.equal(host.local("blank"), true);
@@ -749,3 +758,158 @@ test(
     });
   },
 );
+
+test("global TOML previews and saves manager, routing and sandbox together without leaking host fields into scopes", async (t) => {
+  const { host, attach, directory } = await setup(t, {
+    mode: "native",
+    allowLocalHost: true,
+  });
+  const global = (op = "load", fields = {}) =>
+    host.request({ scope: "global", op, ...fields });
+  const before = await global();
+  assert.equal(before.management.capacity, 16);
+  assert.equal(before.management.idleSeconds, 300);
+  assert.equal(decode(before.text).routing.default_host, "local");
+  attach("test");
+  const data = {
+    manager: { max_instances: 2, idle_seconds: 37 },
+    routing: { default_host: "sandbox", show_switcher: true },
+    limits: { timeout: 7 },
+    backend: { type: "local" },
+  };
+  const text = serialize(data);
+  const preview = await global("preview", { text });
+  assert.equal(decode(preview.effectiveText).manager.idle_seconds, 37);
+  assert.equal(decode(preview.effectiveText).routing.show_switcher, true);
+  assert.equal(preview.management.capacity, 16);
+  assert.equal(host.local("test"), true);
+  const bad =
+    text + '\n[mounts.untrusted]\ntype="directory"\npath="/not-authorized"';
+  await assert.rejects(
+    global("save", { text: bad, revision: before.revision }),
+    /授权/,
+  );
+  assert.equal((await global()).revision, before.revision);
+  assert.equal(host.local("test"), true);
+  const after = await global("save", { text, revision: before.revision });
+  assert.equal(after.management.capacity, 2);
+  assert.equal(after.management.idleSeconds, 37);
+  assert.equal(host.local("test"), false);
+  assert.equal(await readFile(join(directory, "global.toml"), "utf8"), text);
+  assert.throws(() => checked(text));
+  for (const scope of after.scopes.filter((k) => k !== "global")) {
+    const scoped = await global("load", { scope });
+    assert.equal(checked(scoped.text).limits.timeout, 7);
+    for (const op of ["save", "preview"])
+      await assert.rejects(
+        global(op, { scope, text, revision: scoped.revision }),
+        /全局/,
+      );
+  }
+  const updated = await global("save", {
+    text: "[limits]\ntimeout=8",
+    revision: after.revision,
+  });
+  assert.equal(updated.management.capacity, 2);
+  assert.equal(decode(updated.text).routing.default_host, "sandbox");
+  assert.equal(decode(updated.text).manager.idle_seconds, 37);
+  assert.equal(updated.management.routing.showSwitcher, true);
+  const restarted = new SandboxHost({
+    mode: "native",
+    allowLocalHost: true,
+    directory,
+  });
+  t.after(() => restarted.close());
+  const loaded = await restarted.request({ scope: "global", op: "load" });
+  assert.equal(loaded.management.capacity, 2);
+  assert.equal(loaded.management.idleSeconds, 37);
+  assert.equal(loaded.management.routing.defaultHost, "sandbox");
+  assert.equal(loaded.text, updated.text);
+});
+
+test("owner controls respect deployment caps, reject invalid data and leave the previous document intact", async (t) => {
+  const { host } = await setup(t, { maxInstances: 4, idleSeconds: 45 });
+  const before = await host.request({ scope: "global", op: "load" });
+  for (const text of [
+    "[manager]\nmax_instances=5",
+    "[manager]\nidle_seconds=46",
+    "[manager]\nmax_instances=1.2",
+    "[manager]\nidle_seconds=0",
+    "[manager]\nmax_instances=true",
+    "[manager]\nother=1",
+    "[routing]\ndefault_host='local'",
+    "[routing]\nshow_switcher=true",
+    "manager=5",
+  ]) {
+    await assert.rejects(
+      host.request({
+        scope: "global",
+        op: "save",
+        text,
+        revision: before.revision,
+      }),
+      /宿主|上限/,
+    );
+  }
+  const after = await host.request({ scope: "global", op: "load" });
+  assert.equal(after.revision, before.revision);
+  assert.equal(after.management.capacity, 4);
+  assert.equal(after.management.idleSeconds, 45);
+});
+
+test("lowering capacity keeps running sessions, then evicts enough idle sessions and re-arms the idle timer", async (t) => {
+  const { host, attach, call } = await setup(t);
+  for (const id of ["a", "b", "c", "d"]) attach(id);
+  for (const id of ["a", "b", "c"]) await call(id, "list");
+  host.beginTurn("b");
+  const before = await host.request({ scope: "global", op: "load" });
+  const save = (revision, idle) =>
+    host.request({
+      scope: "global",
+      op: "save",
+      revision,
+      text: serialize({ manager: { max_instances: 1, idle_seconds: idle } }),
+    });
+  const reduced = await save(before.revision, 30);
+  assert.equal(reduced.instances.length, 3);
+  await assert.rejects(call("d", "list"), /容量/);
+  assert.equal(
+    (await host.request({ scope: "global", op: "load" })).instances.length,
+    3,
+  );
+  host.endTurn("b");
+  await call("d", "list");
+  const now = await save(reduced.revision, 1);
+  assert.deepEqual(
+    now.instances.map((w) => w.scope),
+    ["session:d"],
+  );
+  const deadline = Date.now() + 5000;
+  while ((await host.live("d")) && Date.now() < deadline)
+    await new Promise((r) => setTimeout(r, 50));
+  assert.equal(await host.live("d"), undefined);
+});
+
+test("the downloadable global file loads at startup, stays editable and leaves SDK sessions free of DSH fields", async (t) => {
+  const sample = await readFile(
+    new URL("../../../docs/public/dsh-global.toml", import.meta.url),
+    "utf8",
+  );
+  const { host, attach } = await setup(
+    t,
+    { mode: "native", allowLocalHost: true },
+    sample,
+  );
+  const snapshot = await host.request({ op: "load", scope: "global" });
+  assert.equal(snapshot.text, sample);
+  assert.equal(snapshot.management.capacity, 16);
+  assert.equal(snapshot.management.idleSeconds, 300);
+  attach("one");
+  assert.ok(!host.local("one"));
+  assert.ok(host.showSwitcher());
+  const scoped = await host.request({ op: "load", scope: "session:one" });
+  assert.equal(checked(scoped.text).limits.timeout, 120);
+  await host.withSession("one", async (w) =>
+    assert.equal(w.session.scope.limits.timeout, 120),
+  );
+});

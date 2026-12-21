@@ -77,7 +77,7 @@ pnpm run build
 - [交互进程](docs/concepts/process.mdx)由 `session.py`、`session.mts` 与 `process.mts` 负责，执行模块用 `pipe` 回调传输二进制数据。调整时测试提前退出、背压、取消和 EOF 后回写。Linux FUSE 2 和 3 的操作表与回调签名不同，改动后分别核对两端。
 - [Agent 参数管理](docs/agents/sandbox-manager.mdx)由两端 `SandboxManager` 共享[工具用例](contracts/sandbox-manager.json)。框架绑定当前身份和审批，DSH 在 [sandbox-manager.ts](adapters/dsh/src/sandbox-manager.ts) 注册工具，管理密钥、主机和挂载的入口仅供所有者使用。
 - [DSH 会话](docs/agents/dsh-native.mdx)使用 Host 和 Pool 管理租约，ExecHost 或 Provider 路由工具，Journal 管理私有检查点。[PTC 与 Workflow](docs/agents/dsh-native.mdx#ptc) 通过 `ptc.ts` 路由，`guest-channel.ts` 和 `guest.mts` 在同一个执行环境中传递工具和求值请求。DSH 依赖以实际安装的版本为准。验证 bundle 时使用独立 DSH_HOME、测试目录、临时配置和空闲临时端口，结束后关闭测试服务。不要占用日常 Web 的 3080 端口或重启日常服务。普通和 PTC 预设分别运行 `pnpm run test:dsh-web` 和 `BEST_TEST_DSH_PTC=1 pnpm run test:dsh-web`。确认测试进程已结束，不记录本地访问令牌。
-- [配置器](ui/src/)和 [DSH 适配器](adapters/dsh/src/)独立于 SDK。用 `pnpm run test:console` 构建并验证原生文件工具、Bash 和管理接口。修改表单时核对 [Schema](docs/public/sandbox.schema.json) 与 [站点交互测试](docs/test-site.mjs)。接入约束见 [DSH 侧栏](docs/agents/dsh.mdx#panel)。
+- [配置器](ui/src/)和 [DSH 适配器](adapters/dsh/src/)独立于 SDK。用 `pnpm run test:console` 构建并验证原生文件工具、Bash 和管理接口。修改表单时核对 [Schema](docs/public/sandbox.schema.json) 与 [站点交互测试](docs/test-site.mjs)。接入约束见 [DSH 侧栏](docs/agents/dsh.mdx#panel)。[全局 TOML](docs/agents/dsh.mdx#global-toml) 的 `manager` 和 `routing` 只由 DSH 适配器应用。修改时同步 [宿主设置 Schema](docs/public/dsh-settings.schema.json)、[示例](docs/public/dsh-global.toml) 和 UI 模型，核对工作区与会话不接收宿主设置。
 
 ## 同步文档
 

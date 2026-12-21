@@ -60,6 +60,8 @@ class Preview(BaseHTTPRequestHandler):
         content_type = mimetypes.guess_type(path)[0] or "text/html"
         if path.endswith(".txt"):
             content_type = "text/plain; charset=utf-8"
+        if path.endswith(".toml"):
+            content_type = "application/toml; charset=utf-8"
         if path.endswith(".md"):
             content_type = "text/markdown; charset=utf-8"
         if path.endswith(".js"):

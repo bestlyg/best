@@ -4,7 +4,7 @@ import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { SandboxHost } from "../dist/host.js";
-import { decode } from "@best-sandbox/ui/model";
+import { decode, serialize } from "@best-sandbox/ui/model";
 
 const inspect = { action: "inspect" },
   update = { action: "update", limits: { io_concurrency: 3 } };
@@ -211,4 +211,32 @@ test("a new session using the same id cannot inherit an outstanding approval", a
     /inspect/,
   );
   assert.equal((await ask()).limits.io_concurrency, 5);
+});
+
+test("saving global host controls preserves approved sandbox limits and never delegates host settings", async (t) => {
+  const { host, ask } = await fixture(t);
+  await ask(update, approved);
+  const first = await host.request({ op: "load", scope: "global" });
+  const data = decode(first.text);
+  data.manager.max_instances = 8;
+  data.routing.default_host = "sandbox";
+  const next = await host.request({
+    op: "save",
+    scope: "global",
+    revision: first.revision,
+    text: serialize(data),
+  });
+  assert.equal((await ask()).limits.io_concurrency, 3);
+  await assert.rejects(
+    ask({ ...update, manager: { max_instances: 1 } }, approved),
+    /request/,
+  );
+  data.limits = { io_concurrency: 2 };
+  await host.request({
+    op: "save",
+    scope: "global",
+    revision: next.revision,
+    text: serialize(data),
+  });
+  assert.equal((await ask()).limits.io_concurrency, 2);
 });

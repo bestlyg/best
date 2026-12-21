@@ -12,6 +12,10 @@ const ajv = new Ajv({
 });
 // Compile once for hosts whose Content Security Policy forbids runtime eval.
 mkdirSync("dist", { recursive: true });
+const settings = JSON.parse(
+  readFileSync("../docs/public/dsh-settings.schema.json", "utf8"),
+);
+writeFileSync("dist/settings.cjs", standalone(ajv, ajv.compile(settings)));
 // Extend the console validator only. SDK files cannot grant access to host sources.
 const mounts = schema.properties.mounts;
 mounts.additionalProperties = {

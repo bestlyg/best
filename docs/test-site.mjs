@@ -247,6 +247,19 @@ try {
       assert.equal((await client.get("__main__.py")).status(), 404);
       assert.equal((await client.get("absent")).status(), 404);
       assert.equal((await client.get("guide")).status(), 200);
+      for (const file of ["dsh-global.toml", "dsh-settings.schema.json"]) {
+        const resource = await client.get(file);
+        assert.equal(resource.status(), 200);
+        assert.deepEqual(
+          await resource.body(),
+          await readFile("docs/public/" + file),
+        );
+        if (file.endsWith(".toml"))
+          assert.match(
+            resource.headers()["content-type"],
+            /^application\/toml/,
+          );
+      }
       const markdown = await client.get("guide.md");
       assert.match(markdown.headers()["content-type"], /^text\/markdown/);
       const quickstart = await markdown.text();
@@ -963,9 +976,18 @@ try {
       "typescript/sandboxsession#sandboxsession-bindruntime-maxoutputbytes",
     ])
       assert.ok(apiMembers.has("api/" + member), "missing member " + member);
+    for (const file of ["dsh-global.toml", "dsh-settings.schema.json"])
+      assert.ok(
+        links.some(({ href }) => href === base + file),
+        "Missing DSH resource " + file,
+      );
     for (const { path, href } of links) {
       const { pathname, hash } = new URL(href);
-      if (/\.(json|zip)$/.test(pathname) || pathname === prefix + "llms.txt")
+      if (
+        /\.(json|zip)$/.test(pathname) ||
+        pathname === prefix + "llms.txt" ||
+        pathname === prefix + "dsh-global.toml"
+      )
         continue;
       const target = anchors.get(routeName(pathname));
       assert.ok(

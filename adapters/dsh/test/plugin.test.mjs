@@ -13,7 +13,7 @@ import WorkingDirectory from "@deepseek-ai/dsh-working-directory";
 import Prompt from "@deepseek-ai/dsh-system-prompt";
 import * as FsTools from "@deepseek-ai/dsh-tool-fs";
 import * as Bash from "@deepseek-ai/dsh-tool-bash";
-import { checked, serialize, initial } from "@best-sandbox/ui/model";
+import { checked, decode, serialize, initial } from "@best-sandbox/ui/model";
 import * as plugin from "../dist/index.js";
 import { createClient } from "../dist/client-module.js";
 const clientPlugin = createClient({});
@@ -554,7 +554,7 @@ test("live usage, volume inventory and effective TOML stay scoped to the origina
     ...initial,
     limits: { timeout: 55, workspace_bytes: 32768 },
   });
-  const projected = checked(
+  const projected = decode(
     (await rpc({ op: "preview", text: draft })).value.effectiveText,
   );
   assert.equal(projected.limits.timeout, 8);

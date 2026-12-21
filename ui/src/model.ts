@@ -1,4 +1,5 @@
 import { parse, stringify } from "smol-toml";
+import validateSettings from "../dist/settings.cjs";
 import validate from "../dist/validate.cjs";
 import { fields, nativeFields, volumeTypes } from "./generated.js";
 export type Config = Record<string, any>;
@@ -122,6 +123,87 @@ export type CubeTemplate = {
   memoryMB?: number;
   diskSizeMB?: number;
 };
+export type DshControls = {
+  capacity: number;
+  idleSeconds: number;
+  managerLimits: { max_instances?: number; idle_seconds?: number };
+  localHost: boolean;
+  routing?: {
+    defaultHost: "local" | "sandbox";
+    showSwitcher: boolean;
+  };
+};
+
+// Only the global DSH editor receives controls. Neither scoped drafts nor
+// the standalone SDK configurator can write these tables.
+export function dshDraft(
+  text: string,
+  controls?: DshControls,
+  config = decode(text),
+) {
+  const { manager, routing, ...sandbox } = config;
+  if (!controls) {
+    if (manager !== undefined || routing !== undefined)
+      throw Error("manager 和 routing 只能在 DSH 全局默认中设置");
+    return { text, sandbox, settings: undefined };
+  }
+  if (!validateSettings({ manager, routing })) {
+    const error = validateSettings.errors?.[0];
+    throw Error(
+      [
+        "宿主设置无效",
+        error?.instancePath,
+        (error?.params as Config)?.additionalProperty,
+        error?.message,
+      ]
+        .filter(Boolean)
+        .join(" "),
+    );
+  }
+  if (routing && !controls.routing) throw Error("宿主未允许配置执行环境");
+  if (routing?.default_host === "local" && !controls.localHost)
+    throw Error("宿主未允许本机执行");
+  const limits = {
+    max_instances: (manager?.max_instances ?? controls.capacity) as number,
+    idle_seconds: (manager?.idle_seconds ?? controls.idleSeconds) as number,
+  };
+  for (const k of ["max_instances", "idle_seconds"] as const) {
+    const cap = controls.managerLimits[k];
+    if (cap !== undefined && limits[k] > cap)
+      throw Error("manager." + k + " 超过管理员上限 " + cap);
+  }
+  const settings = {
+    manager: limits,
+    ...(controls.routing
+      ? {
+          routing: {
+            default_host: (routing?.default_host ??
+              controls.routing.defaultHost) as "local" | "sandbox",
+            show_switcher: (routing?.show_switcher ??
+              controls.routing.showSwitcher) as boolean,
+          },
+        }
+      : {}),
+  };
+  // Preserve comments in complete documents. A sandbox-only import
+  // inherits the current controls instead of routing sessions to local.
+  if (
+    manager?.max_instances === undefined ||
+    manager?.idle_seconds === undefined ||
+    (controls.routing &&
+      (routing?.default_host === undefined ||
+        routing?.show_switcher === undefined))
+  ) {
+    text =
+      !manager && !routing
+        ? text + "\n" + serialize(settings)
+        : serialize({ ...sandbox, ...settings });
+    if (new TextEncoder().encode(text).length > maxSize)
+      throw Error("全局配置超过 128 KiB");
+  }
+  return { text, sandbox, settings };
+}
+
 export type Snapshot = {
   text: string;
   revision: string;
@@ -133,15 +215,7 @@ export type Snapshot = {
   restrictions?: string[];
   hostUsage?: ProcessUsage;
   effectiveText?: string;
-  management?: {
-    capacity: number;
-    idleSeconds: number;
-    localHost: boolean;
-    routing?: {
-      defaultHost: "local" | "sandbox";
-      showSwitcher: boolean;
-      revision: string;
-    };
+  management?: DshControls & {
     platform: string;
     backends: string[];
     connections?: BackendConnections;
@@ -160,7 +234,6 @@ export type Request = {
     | "grant"
     | "revoke"
     | "save"
-    | "save-routing"
     | "save-backend"
     | "remove-backend"
     | "test-backend"

@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { SandboxHost } from "../dist/index.js";
-import { checked, serialize } from "@best-sandbox/ui/model";
+import { checked, decode, serialize } from "@best-sandbox/ui/model";
 
 async function setup(t, options = {}) {
   const directory = await mkdtemp(join(tmpdir(), "bs-connections-"));
@@ -139,7 +139,7 @@ test("owner connections keep secrets out of scopes and diagnostics, rotate crede
     await readFile(join(directory, "connections.toml"), "utf8"),
     /fake-/,
   );
-  assert.equal(checked(preview.effectiveText, ["cube"]).backend.type, "cube");
+  assert.equal(decode(preview.effectiveText).backend.type, "cube");
   await restart("check", { text: preview.effectiveText });
   assert.equal(
     (await open({ ownerKey: "other" }).call()).management.connections.entries

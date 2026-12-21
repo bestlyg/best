@@ -17,6 +17,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { chromium } from "playwright";
+import { decode } from "@best-sandbox/ui/model";
 import { manifest, installLocal } from "./dsh_install.mjs";
 
 const cli = process.env.DSH_BIN || "dsh";
@@ -355,9 +356,43 @@ async function verify() {
     assert.equal(await button(/沙盒工作区 ·/).count(), 0);
   }
   await exact("沙盒配置").click();
-  await button("默认执行环境 · DSH 本机").click();
-  await exact("默认沙盒").click();
-  await exact("执行环境设置已保存。默认值对新会话生效。").waitFor();
+  const globalFile = join(base, "state/global.toml");
+  const current = () => decode(readFileSync(globalFile, "utf8"));
+  const saveGlobal = async () => {
+    await exact("保存配置").click();
+    await p.getByText(/已保存全局配置/).waitFor();
+  };
+  await button("默认执行环境 · DSH 本机").waitFor();
+  await exact("本地开发").click();
+  await button("默认执行环境 · 默认沙盒").waitFor();
+  await p.getByLabel("实例总上限").fill("6");
+  await p.getByLabel("空闲回收时间（秒）").fill("240");
+  await shot("quick-config");
+  await exact("TOML").click();
+  const editor = p.getByLabel("编辑 TOML");
+  const settings = decode(await editor.inputValue());
+  assert.equal(settings.routing.default_host, "sandbox");
+  assert.equal(settings.manager.max_instances, 6);
+  assert.equal(settings.manager.idle_seconds, 240);
+  assert.ok(!existsSync(globalFile));
+  await editor.fill(
+    (await editor.inputValue()).replace(
+      /max_instances\s*=\s*6/,
+      "max_instances = 0",
+    ),
+  );
+  assert.ok(await exact("保存配置").isDisabled());
+  await editor.fill(
+    (await editor.inputValue()).replace(
+      "max_instances = 0",
+      "max_instances = 7",
+    ),
+  );
+  await exact("基础配置").click();
+  assert.equal(await p.getByLabel("实例总上限").inputValue(), "7");
+  await saveGlobal();
+  assert.equal(current().manager.max_instances, 7);
+  assert.equal(current().routing.show_switcher, false);
   await p.getByText("新会话", { exact: true }).first().click();
   await exact("会话执行环境").waitFor({ state: "hidden" });
   const workspace = p.getByRole("region", { name: "沙盒工作区" });
@@ -382,11 +417,13 @@ async function verify() {
   await exact("沙盒配置").click();
   await button("默认执行环境 · 默认沙盒").waitFor();
   await exact("显示执行环境切换按钮").click();
-  const routing = () =>
-    JSON.parse(readFileSync(join(base, "state/routing.json"), "utf8"));
-  await exact("执行环境设置已保存。默认值对新会话生效。").waitFor();
-  await until(() => routing().showSwitcher, "show host picker");
-  assert.equal(routing().defaultHost, "sandbox");
+  assert.equal(current().routing.show_switcher, false);
+  await saveGlobal();
+  assert.equal(current().routing.show_switcher, true);
+  assert.equal(current().routing.default_host, "sandbox");
+  console.log(
+    "DSH global TOML, form edits, manager validation and explicit save passed",
+  );
   await p.getByText("新会话", { exact: true }).first().click();
   await exact("会话执行环境").waitFor({ state: "hidden" });
   await button(/^执行环境 · 默认沙盒$/).waitFor();
@@ -791,7 +828,7 @@ async function verify() {
     await p.getByText(/连接已保存/).waitFor();
     await exact("已配置").waitFor();
   };
-  await backend("Cube");
+  await exact("远程 Cube").click();
   await p.getByLabel("控制面地址").fill("http://127.0.0.1:" + modelPort);
   await p.getByLabel("来宾地址").fill("https://guest.example.invalid");
 
@@ -815,7 +852,7 @@ async function verify() {
   await p.getByText(/本机依赖检测通过/).waitFor();
   await exact("保存配置").click();
   await exact("确认").click();
-  await p.getByText(/已保存，下次创建实例时生效/).waitFor();
+  await p.getByText(/已保存全局配置/).waitFor();
   await exact("重新加载").click();
   await exact("Cube 连接").waitFor();
   const saved = await downloadToml("下载 TOML");
@@ -829,7 +866,7 @@ async function verify() {
   await p.getByLabel("SSH 主机或配置别名").fill("tester@guest.example.invalid");
   await p.getByLabel("端口").fill("2222");
   await saveBackend();
-  await backend("Docker");
+  await exact("Docker 开发").click();
   await p.getByLabel("镜像", { exact: true }).fill("node:24-bookworm-slim");
   await saveBackend();
   if (process.env.BEST_TEST_DSH_DOCKER) {
@@ -844,13 +881,65 @@ async function verify() {
   console.log(
     "Docker, SSH, Cube and E2B connection forms, scoped save and secret redaction passed",
   );
+  const imported = join(base, "imported");
+  mkdirSync(imported);
+  await importToml(
+    '[mounts.inbox]\ntype = "directory"\npath = ' +
+      JSON.stringify(imported) +
+      "\nwritable = true",
+  );
+  await exact("文件挂载").click();
+  await exact("/inbox · 未授权").waitFor();
+  assert.ok(await exact("保存配置").isDisabled());
+  await exact("补充授权").click();
+  assert.equal(await p.getByLabel("文件夹路径").inputValue(), imported);
+  assert.equal(await p.getByLabel("数据卷名称").inputValue(), "inbox");
+  await exact("授权并加入草稿").click();
+  await exact("取消").click();
+  await exact("/inbox · 未授权").waitFor();
+  await exact("授权并加入草稿").click();
+  await exact("确认").click();
+  await p.getByText(/路径与宿主私有文件或管理员授权范围重叠/).waitFor();
+  await exact("/inbox · 未授权").waitFor();
+  await p.getByLabel("文件夹路径").fill(folder);
+  await exact("授权并加入草稿").click();
+  await exact("确认").click();
+  await exact("/inbox · 宿主文件夹").waitFor();
+  assert.equal(
+    decode(await downloadToml("下载 TOML")).mounts.inbox.writable,
+    false,
+  );
+  assert.equal(current().mounts, undefined);
+  await p
+    .locator(".bs-volume")
+    .filter({ hasText: "/inbox" })
+    .getByText("移除挂载")
+    .click();
+  await p
+    .locator(".bs-volume")
+    .filter({ hasText: "/inbox" })
+    .getByText("撤销授权")
+    .click();
+  await exact("确认").click();
+  await p.getByText(/已撤销授权/).waitFor();
+  console.log(
+    "imported directory requires owner confirmation and reattaches read-only",
+  );
   const draft = "[limits]\ntimeout = 12\n";
   await importToml(draft);
   await exact("编辑 TOML").waitFor();
-  assert.equal(await downloadToml("下载 TOML"), draft);
+  const exported = await downloadToml("下载 TOML");
+  assert.equal(decode(exported).limits.timeout, 12);
+  assert.equal(decode(exported).manager.max_instances, 7);
+  assert.equal(decode(exported).routing.show_switcher, true);
+  await importToml(exported);
+  assert.equal(await downloadToml("下载 TOML"), exported);
   await importToml("[bad");
   await p.getByText(/导入失败/).waitFor();
-  assert.equal(await p.getByLabel("编辑 TOML").inputValue(), draft);
+  assert.equal(await p.getByLabel("编辑 TOML").inputValue(), exported);
+  await importToml("[manager]\nmax_instances = 0");
+  await p.getByText(/宿主设置无效/).waitFor();
+  assert.equal(await p.getByLabel("编辑 TOML").inputValue(), exported);
   await exact("权限策略").click();
   await p.getByLabel("禁止写入").fill("/workspace/private");
   await exact("资源限制").click();
@@ -860,6 +949,8 @@ async function verify() {
   const effective = await downloadToml("下载生效 TOML");
   assert.match(effective, /timeout\s*=\s*12\b/);
   assert.ok(effective.includes("/workspace/private"));
+  assert.equal(decode(effective).manager.max_instances, 7);
+  assert.equal(decode(effective).routing.default_host, "sandbox");
   console.log(
     "TOML import, invalid draft protection, limits, policy and effective export passed",
   );
@@ -967,7 +1058,7 @@ async function verify() {
   for (const name of ["notes", "remote", "single"])
     assert.ok((await p.locator(".bs-notice").innerText()).includes(name));
   await exact("保存配置").click();
-  await p.getByText(/已保存，下次创建实例时生效/).waitFor();
+  await p.getByText(/已保存全局配置/).waitFor();
   await exact("运行实例").click();
   await button(/释放空闲实例（1）/).waitFor();
   await shot("instances");
@@ -980,7 +1071,7 @@ async function verify() {
   const revoke = resultsRow.getByText("撤销授权");
   assert.ok(await revoke.isDisabled());
   await exact("保存配置").click();
-  await p.getByText(/已保存，下次创建实例时生效/).waitFor();
+  await p.getByText(/已保存全局配置/).waitFor();
   await revoke.click();
   await exact("确认").click();
   await p.getByText(/已撤销授权/).waitFor();
@@ -1008,6 +1099,14 @@ async function verify() {
     await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
   );
   await shot("mobile");
+  await button(/配置页面 · 宿主管理/).click();
+  await exact("基础配置").click();
+  await exact("快速配置").waitFor();
+  await p.getByLabel("实例总上限").scrollIntoViewIfNeeded();
+  assert.ok(
+    await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+  );
+  await shot("quick-mobile");
   await p.setViewportSize({ width: 1280, height: 840 });
   await p.emulateMedia({ colorScheme: "dark" });
   await wait(350);

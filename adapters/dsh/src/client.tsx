@@ -62,7 +62,13 @@ export async function apply(context: Context) {
         if (!response.ok) throw Error(response.error.message);
         const data = JSON.parse(response.value);
         if (data.error) throw Error(data.error);
-        if ("op" in req && req.op === "save-routing")
+        if (
+          typeof window !== "undefined" &&
+          "op" in req &&
+          req.op === "save" &&
+          "scope" in req &&
+          req.scope === "global"
+        )
           window.dispatchEvent(
             new CustomEvent("best-sandbox-change", { detail: "global" }),
           );

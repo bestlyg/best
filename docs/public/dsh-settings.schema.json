@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DSH 全局配置中的宿主设置",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "manager": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_instances": { "type": "integer", "minimum": 1, "maximum": 9007199254740991, "default": 16 },
+        "idle_seconds": { "type": "integer", "minimum": 1, "maximum": 9007199254740991, "default": 300 }
+      }
+    },
+    "routing": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "default_host": { "enum": ["sandbox", "local"] },
+        "show_switcher": { "type": "boolean", "default": false }
+      }
+    }
+  }
+}

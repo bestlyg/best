@@ -10,6 +10,7 @@ import {
 } from "react";
 import {
   initial,
+  dshDraft,
   serialize,
   decode,
   issues,
@@ -208,8 +209,8 @@ type DirectoryPicker = (props: {
 }) => React.ReactNode;
 
 type DraftGrant = MountGrant & { options?: Config };
-type GrantProps = {
-  source: VolumeSource;
+type PendingGrant = { source: VolumeSource; name?: string; path?: string };
+type GrantProps = PendingGrant & {
   grants: MountGrant[];
   bindAvailable: boolean;
   picker?: DirectoryPicker;
@@ -228,12 +229,18 @@ function GrantForm(props: GrantProps) {
   const [kind, setKind] = useState(props.source);
   return (
     <div className="bs-mount bs-new-volume">
-      {select(
-        "数据卷类型",
-        kind,
-        sources,
-        (v) => setKind(v as VolumeSource),
-        sourceTitles,
+      {props.name ? (
+        <strong>
+          补充授权 · /{props.name} · {sourceTitle(kind)}
+        </strong>
+      ) : (
+        select(
+          "数据卷类型",
+          kind,
+          sources,
+          (v) => setKind(v as VolumeSource),
+          sourceTitles,
+        )
       )}
       <GrantFields key={kind} {...props} source={kind} />
     </div>
@@ -241,6 +248,8 @@ function GrantForm(props: GrantProps) {
 }
 
 function GrantFields({
+  name: requestedName,
+  path: requestedPath,
   source,
   grants,
   bindAvailable,
@@ -248,8 +257,8 @@ function GrantFields({
   cancel,
   submit,
 }: GrantProps) {
-  const [name, setName] = useState("");
-  const [path, setPath] = useState("");
+  const [name, setName] = useState(requestedName ?? "");
+  const [path, setPath] = useState(requestedPath ?? "");
   const [writable, setWritable] = useState(false);
   const [bind, setBind] = useState(false);
   const [picking, setPicking] = useState(false);
@@ -556,6 +565,7 @@ function GrantFields({
       <label>
         数据卷名称
         <Field
+          readOnly={!!requestedName}
           placeholder={folder ? "例如 repo" : "例如 reports"}
           value={name}
           onChange={(e) => setName(e.target.value.replace(/^\//, ""))}
@@ -592,9 +602,11 @@ function GrantFields({
         >
           授权并加入草稿
         </Action>
-        <Action disabled={!valid} onClick={() => grant(false)}>
-          仅授权
-        </Action>
+        {!requestedName && (
+          <Action disabled={!valid} onClick={() => grant(false)}>
+            仅授权
+          </Action>
+        )}
         <Action onClick={cancel}>取消</Action>
       </div>
     </>
@@ -868,7 +880,7 @@ export function SandboxConfigurator({
     apiKey?: string;
     revision: string;
   }>();
-  const [adding, setAdding] = useState<"folder" | "volume">();
+  const [adding, setAdding] = useState<PendingGrant>();
   const [filter, setFilter] = useState("");
   const [status, setStatus] = useState("all");
   const [confirm, setConfirm] = useState<{
@@ -895,28 +907,8 @@ export function SandboxConfigurator({
   }>();
   const admin = snap?.management;
   const connections = admin?.connections;
-  const routing = admin?.routing;
-  async function saveRouting(defaultHost: string, showSwitcher: boolean) {
-    if (!host || !routing || pending) return;
-    setPending(true);
-    setMessage("");
-    try {
-      const result = await host({
-        op: "save-routing",
-        scope: "global",
-        revision: routing.revision,
-        text: JSON.stringify({ defaultHost, showSwitcher }),
-      });
-      setSnap((prev) => prev && { ...prev, management: result.management });
-      setMessage(result.notice ?? "");
-    } catch (error) {
-      setMessage(
-        error instanceof Error ? error.message : "无法保存执行环境设置",
-      );
-    } finally {
-      setPending(false);
-    }
-  }
+  const globalControls = snap?.scope === "global" ? admin : undefined;
+  const filename = globalControls ? "global.toml" : "sandbox.toml";
   const choices = [
     ...new Set([
       ...(admin?.backends ?? []),
@@ -928,10 +920,20 @@ export function SandboxConfigurator({
     invalid = false;
   try {
     data = decode(text);
-    errors = issues(data, choices, !!admin);
   } catch {
     errors = ["配置解析失败，请检查 TOML 格式与保留名称。"];
     invalid = true;
+  }
+  let exported = text;
+  const { manager, routing, ...sandbox } = data;
+  if (!invalid) {
+    errors = issues(sandbox, choices, !!admin);
+    try {
+      exported = dshDraft(text, globalControls, data).text;
+    } catch (err) {
+      invalid = true;
+      errors.push(err instanceof Error ? err.message : "宿主设置无效");
+    }
   }
   const cfg = data,
     kind = cfg.backend?.type ?? "local",
@@ -984,6 +986,26 @@ export function SandboxConfigurator({
     if (connection && v !== kind)
       ask("切换后端会丢弃未保存的连接更改，继续吗？", choose);
     else if (v !== kind) choose();
+  }
+  function preset(backend: string) {
+    const apply = () => {
+      setConnection(undefined);
+      edit((c) => {
+        c.backend =
+          backend === "local"
+            ? structuredClone(initial.backend)
+            : { type: backend };
+        if (globalControls?.routing)
+          (c.routing ??= {}).default_host = "sandbox";
+      });
+      setMessage(
+        connections?.entries[backend] === null
+          ? "已加入草稿。请在下方填写并保存连接，再保存配置。"
+          : "预设已加入草稿。请检查文件挂载和权限，再保存配置。",
+      );
+    };
+    if (connection) ask("使用预设会丢弃未保存的连接更改，继续吗？", apply);
+    else apply();
   }
   const affected = (snap?.instances ?? []).filter((i) => i.backend === kind);
   const changed = text !== snap?.text;
@@ -1157,7 +1179,7 @@ export function SandboxConfigurator({
     };
   }, [page, host, pending, snap?.scope]);
   const tab = (n: number) => {
-    if (n < 4 && (invalid || !validateShape(data)))
+    if (n < 4 && (invalid || !validateShape(sandbox)))
       return setMessage("请先在 TOML 中修正字段类型。");
     setAdding(undefined);
     setPage(n);
@@ -1183,13 +1205,20 @@ export function SandboxConfigurator({
         Config,
       ][]) {
         const grant = admin.mounts.find((g) => g.name === name);
-        if (
-          !grant ||
-          (directorySource(grant.source)
+        if (!grant)
+          errors.push(
+            "/" +
+              name +
+              (admin.volumeRevision
+                ? " 未授权，请在文件挂载中补充授权"
+                : " 未授权，请联系管理员"),
+          );
+        else if (
+          directorySource(grant.source)
             ? item.type !== "directory" || grant.path !== item.path
-            : item.type !== grant.source)
+            : item.type !== grant.source
         )
-          errors.push("/" + name + " 的数据卷未授权，请移除后重新加入");
+          errors.push("/" + name + " 与已授权的来源不一致，请移除后重新加入");
         else if (item.writable && !grant.writable)
           errors.push("/" + name + " 未授权写入");
         else if (item.mode === "bind" && (!direct || !grant.bind))
@@ -1209,14 +1238,19 @@ export function SandboxConfigurator({
     if (f.size > maxSize) return setMessage("配置超过 128 KiB");
     try {
       const raw = await f.text();
-      decode(raw);
+      const { text: draft } = dshDraft(raw, globalControls);
       setAdding(undefined);
       setConnection(undefined);
-      setText(raw);
+      setText(draft);
       setPage(4);
       setMessage("已载入草稿，切换到表单后修改会重新排版并移除注释。");
-    } catch {
-      setMessage("导入失败，请检查文件格式。原有草稿已保留。");
+    } catch (error) {
+      setMessage(
+        "导入失败，原有草稿已保留。" +
+          (error instanceof Error && error.name === "Error"
+            ? error.message
+            : "请检查文件格式。"),
+      );
     }
   };
 
@@ -1244,7 +1278,7 @@ export function SandboxConfigurator({
     if (
       op === "grant" &&
       (admin.mounts.some((m) => m.name === name) ||
-        Object.hasOwn(cfg.mounts ?? {}, name))
+        (Object.hasOwn(cfg.mounts ?? {}, name) && name !== adding?.name))
     )
       return setMessage("卷名已占用，请选择其他名称");
     const target =
@@ -1339,7 +1373,7 @@ export function SandboxConfigurator({
             <h1>沙盒配置</h1>
             <p>
               {host
-                ? "配置在下次创建实例时生效。运行中的实例保留原配置。"
+                ? "宿主设置保存后生效。后端、挂载和权限用于新实例。"
                 : "本地编辑，生成 Python 和 TypeScript 通用的 sandbox.toml。文件不会上传。"}
             </p>
           </div>
@@ -1363,7 +1397,7 @@ export function SandboxConfigurator({
               data-action="download"
               className={host ? "" : "bs-primary"}
               disabled={!valid}
-              onClick={() => saveFile(text)}
+              onClick={() => saveFile(exported, filename)}
             >
               下载 TOML
             </Action>
@@ -1451,38 +1485,120 @@ export function SandboxConfigurator({
               <fieldset disabled={pending}>
                 {page === 0 && (
                   <>
-                    {routing && snap?.scope === "global" && (
+                    {admin && (
+                      <section>
+                        <h2>快速配置</h2>
+                        <div className="bs-actions">
+                          {Object.entries({
+                            local: "本地开发",
+                            docker: "Docker 开发",
+                            cube: "远程 Cube",
+                            e2b: "远程 E2B",
+                            microvm: "SSH 开发",
+                          }).map(
+                            ([id, label]) =>
+                              choices.includes(id) && (
+                                <Action key={id} onClick={() => preset(id)}>
+                                  {label}
+                                </Action>
+                              ),
+                          )}
+                        </div>
+                        <small>
+                          {globalControls?.routing
+                            ? "预设将默认执行环境设为沙盒，"
+                            : "预设只更换沙盒后端，"}
+                          保留当前挂载、权限和资源限制。保存前可检查草稿。
+                        </small>
+                      </section>
+                    )}
+                    {globalControls?.routing && (
                       <section>
                         <h2>会话执行环境</h2>
                         <div className="bs-grid">
                           {select(
                             "默认执行环境",
-                            routing.defaultHost,
-                            admin.localHost
+                            routing?.default_host ??
+                              globalControls.routing.defaultHost,
+                            globalControls.localHost
                               ? ["local", "sandbox"]
                               : ["sandbox"],
                             (value) =>
-                              void saveRouting(value, routing.showSwitcher),
+                              edit((c) => {
+                                (c.routing ??= {}).default_host = value;
+                              }),
                             { local: "DSH 本机", sandbox: "默认沙盒" },
                           )}
                           <Check
                             label="显示执行环境切换按钮"
-                            checked={routing.showSwitcher}
+                            checked={
+                              routing?.show_switcher ??
+                              globalControls.routing.showSwitcher
+                            }
                             disabled={pending}
                             onChange={(value) =>
-                              void saveRouting(routing.defaultHost, value)
+                              edit((c) => {
+                                (c.routing ??= {}).show_switcher = value;
+                              })
                             }
                           />
                         </div>
                         <small>
-                          更改自动保存。新建或尚未使用的独立会话跟随默认值。开启切换后，输入框会显示环境菜单。
+                          保存后，新建或尚未使用的独立会话跟随默认值。切换按钮显示在输入框旁。
                         </small>
-                        {admin.localHost && (
+                        {globalControls.localHost && (
                           <p>
                             DSH 本机直接使用项目目录和 DSH
                             审批。沙盒使用独立工作区和下方配置的后端。
                           </p>
                         )}
+                      </section>
+                    )}
+                    {globalControls && (
+                      <section>
+                        <h2>实例管理</h2>
+                        <div className="bs-grid">
+                          {(["max_instances", "idle_seconds"] as const).map(
+                            (k) => {
+                              const cap = globalControls.managerLimits[k];
+                              return (
+                                <label key={k}>
+                                  {k === "max_instances"
+                                    ? "实例总上限"
+                                    : "空闲回收时间（秒）"}
+                                  <Field
+                                    type="number"
+                                    min={1}
+                                    max={cap}
+                                    value={manager?.[k] ?? ""}
+                                    placeholder={String(
+                                      k === "max_instances"
+                                        ? globalControls.capacity
+                                        : globalControls.idleSeconds,
+                                    )}
+                                    onChange={(e) =>
+                                      edit((c) =>
+                                        put(
+                                          (c.manager ??= {}),
+                                          k,
+                                          e.target.value === ""
+                                            ? undefined
+                                            : Number(e.target.value),
+                                        ),
+                                      )
+                                    }
+                                  />
+                                  {cap !== undefined && (
+                                    <small>管理员上限 {cap}</small>
+                                  )}
+                                </label>
+                              );
+                            },
+                          )}
+                        </div>
+                        <small>
+                          所有后端共享名额。满额时优先保存并释放最久未用的空闲实例，使用中的实例会保留。
+                        </small>
                       </section>
                     )}
                     <section>
@@ -1833,18 +1949,24 @@ export function SandboxConfigurator({
                               <div className="bs-actions">
                                 <Action
                                   className="bs-primary"
-                                  onClick={() => setAdding("folder")}
+                                  onClick={() =>
+                                    setAdding({ source: "folder" })
+                                  }
                                 >
                                   添加文件夹
                                 </Action>
-                                <Action onClick={() => setAdding("volume")}>
+                                <Action
+                                  onClick={() =>
+                                    setAdding({ source: "volume" })
+                                  }
+                                >
                                   新建数据卷
                                 </Action>
                               </div>
                             ) : (
                               <GrantForm
-                                key={adding}
-                                source={adding}
+                                key={adding.name ?? adding.source}
+                                {...adding}
                                 grants={admin.mounts}
                                 picker={directoryPicker}
                                 bindAvailable={admin.backends.some((k) =>
@@ -2015,15 +2137,31 @@ export function SandboxConfigurator({
                       if (admin) {
                         if (admin.mounts.some((m) => m.name === name))
                           return null;
+                        const { type, path } = item as Config;
+                        const source = type === "directory" ? "folder" : type;
                         return (
                           <div className="bs-mount" key={name}>
                             <strong>/{name} · 未授权</strong>
-                            <small>
-                              移除无效挂载，然后选择已授权的数据卷。
-                            </small>
-                            <Action onClick={() => detach(name)}>
-                              移除挂载
-                            </Action>
+                            <small>{path || sourceTitle(source)}</small>
+                            <div className="bs-actions">
+                              {admin.volumeRevision &&
+                                !adding &&
+                                !volumeNameIssue(name) && (
+                                  <Action
+                                    onClick={() =>
+                                      setAdding({ name, source, path })
+                                    }
+                                  >
+                                    补充授权
+                                  </Action>
+                                )}
+                              <Action
+                                disabled={adding?.name === name}
+                                onClick={() => detach(name)}
+                              >
+                                移除挂载
+                              </Action>
+                            </div>
                           </div>
                         );
                       }
@@ -2459,7 +2597,7 @@ export function SandboxConfigurator({
                 <aside>
                   <div className="bs-summary">
                     <div className="bs-actions">
-                      <strong>sandbox.toml</strong>
+                      <strong>{filename}</strong>
                       <span className={valid ? "bs-ok" : "bs-bad"}>
                         {valid ? "校验通过" : "需要调整"}
                       </span>
@@ -2469,12 +2607,12 @@ export function SandboxConfigurator({
                         {e}
                       </p>
                     ))}
-                    <pre>{text}</pre>
+                    <pre>{exported}</pre>
                     <div className="bs-actions">
                       <Action
                         onClick={() =>
                           navigator.clipboard
-                            ? navigator.clipboard.writeText(text).then(
+                            ? navigator.clipboard.writeText(exported).then(
                                 () => setMessage("已复制 TOML"),
                                 () => setMessage("剪贴板不可用，请下载文件"),
                               )
@@ -2487,7 +2625,12 @@ export function SandboxConfigurator({
                         onClick={() => {
                           ask("用初始配置替换草稿？", () => {
                             setConnection(undefined);
-                            setText(serialize(initial));
+                            setText(
+                              globalControls
+                                ? dshDraft(serialize(initial), globalControls)
+                                    .text
+                                : serialize(initial),
+                            );
                             setPage(0);
                             setMessage("");
                           });

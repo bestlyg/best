@@ -10,6 +10,8 @@ Python 使用标准库 `tomllib`。TypeScript 读取 TOML 文件前运行 `pnpm 
 
 编辑器可加载 [Sandbox JSON Schema](/sandbox.schema.json) 和 [Requirements JSON Schema](/requirements.schema.json) 校验字段。继承关系、挂载归属和最终权限由 SDK 在运行时检查。
 
+DSH 用户可以直接[导入全局 TOML](./agents/dsh#global-toml)。其中 `[manager]` 和 `[routing]` 由 DSH 适配器处理，传给独立 SDK 或在线配置器时请只使用通用沙盒字段。
+
 ## 可视化配置 {#configurator}
 
 打开[沙盒配置器](./configurator)可以导入已有 TOML，编辑后端、运行时、工作区、挂载、权限和资源限制，再复制或下载。网页只在浏览器中处理文件，不会启动后端。表单修改会重新排版并移除注释。要保留原文排版，请直接编辑 TOML。检查通过后仍需在目标机器验证路径、权限与平台依赖。
