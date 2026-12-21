@@ -48,6 +48,19 @@ test("agent updates are private, visible to the console and effective only on a 
   const { host, ask, policy } = await fixture(t);
   const view = await ask();
   assert.equal(view.ceilings.io_concurrency, 5);
+  assert.deepEqual(view.configuration.agent_can_change, ["limits"]);
+  assert.equal(view.configuration.owner_can_add_sources, false);
+  assert.equal(view.configuration.owner_can_add_connections, false);
+  assert.equal(view.configuration.active, null);
+  assert.equal(view.configuration.saved.scope, "global");
+  const preview = await ask({ action: "preview" });
+  assert.equal(preview.changed, false);
+  assert.deepEqual(preview.configuration, view.configuration);
+  await assert.rejects(ask({ action: "preview", limits: {} }), /non-empty/);
+  await assert.rejects(
+    ask({ action: "preview", backend: "docker" }),
+    /request/,
+  );
   assert.doesNotMatch(
     JSON.stringify(view),
     /private-server|private.toml|workspaceRoot|microvm/,
@@ -74,6 +87,16 @@ test("agent updates are private, visible to the console and effective only on a 
   );
   const first = await host.withSession("one", (w) => w);
   assert.equal(first.session.scope.limits.ioConcurrency, 5);
+  const live = (await ask()).configuration;
+  assert.equal(live.active.backend, first.stats.backend);
+  assert.deepEqual(
+    live.active.mounts.map((m) => m.path),
+    ["/workspace"],
+  );
+  assert.doesNotMatch(
+    JSON.stringify(live),
+    /dsh-runtime|private-server|private.toml|workspaceRoot|microvm/,
+  );
   await first.session.vfs.writeFile("/workspace/result", "saved");
   const change = await ask(update, async (diff, mode) => {
     assert.deepEqual(diff, { io_concurrency: [5, 3] });

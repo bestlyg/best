@@ -133,3 +133,147 @@ test(
     );
   },
 );
+
+import { nativeBash } from "../dist/native-bash.js";
+for (const backend of ["macos", "docker"])
+  test(
+    backend +
+      " workspace Bash honors guest boundaries, approval delegation, cancellation and jobs",
+    {
+      skip:
+        backend === "macos"
+          ? process.platform !== "darwin"
+          : !process.env.BEST_TEST_DOCKER,
+      timeout: 30000,
+    },
+    async (t) => {
+      const directory = await mkdtemp(join(tmpdir(), "bs-outer-"));
+      const base = join(directory, "grants.toml");
+      const image = process.env.BEST_TEST_NODE_IMAGE ?? "node:24-bookworm-slim";
+      const backendToml =
+        backend === "docker"
+          ? "[backend.docker]\nimage=" + JSON.stringify(image) + "\n"
+          : "";
+      const volume =
+        '[mounts.assets]\ntype="directory"\npath=' +
+        JSON.stringify(join(directory, "assets")) +
+        "\nwritable=true\n";
+      const fs = await import("node:fs/promises");
+      await fs.mkdir(join(directory, "assets"));
+      await writeFile(join(directory, "assets", "probe"), "readonly");
+      await writeFile(base, backendToml + volume);
+      const host = new SandboxHost({
+        directory,
+        base,
+        mode: "native",
+        presets: {
+          test: '[backend]\ntype="' + backend + '"\n' + backendToml + volume,
+        },
+      });
+      t.after(async () => {
+        try {
+          await host.close();
+        } finally {
+          await rm(directory, { recursive: true, force: true });
+        }
+      });
+      const policy = {
+        sessionId: "one",
+        workspaceRoot: directory,
+        mode: "workspace-write",
+      };
+      host.attach(policy);
+      host.select("one", "test");
+      const w = await host.withSession("one", (w) => w);
+      const guest = await host.guest(w);
+      const cwd = await guest.ready;
+      const signal = AbortSignal.timeout(17000);
+      const exec = {
+        host: { id: "best-1", cwd },
+        agent: { id: "ag", session: { id: "one" } },
+        definition: { host: "bound", parameters: { run_in_background: {} } },
+        signal,
+        callId: "call",
+        rootCallId: "call",
+      };
+      const caps = { cwd, sandbox: { enforcement: "none", runners: [] } };
+      const services = {
+        execHosts: { handle: (id) => id, capabilities: async () => caps },
+        sandboxPolicy: { resolve: () => policy },
+      };
+      let job,
+        stdout = "";
+      const shell = {
+        resolve: (args) => ({ timeoutMs: 5000, stdoutMaxBytes: 4096, ...args }),
+      };
+      const jobs = {
+        start(spec) {
+          job = spec.run({
+            append(text) {
+              stdout += text;
+            },
+          });
+          return "job";
+        },
+      };
+      const ctx = { get: (name) => ({ shell, jobs })[name] };
+      const run = (command, args = {}, overrides = {}) =>
+        nativeBash(
+          ctx,
+          host,
+          services,
+          { ...exec, arguments: { command, ...args }, ...overrides },
+          async () => "DSH",
+        );
+      assert.equal(
+        await run("exit 1", {
+          sandbox_permissions: "danger-full-access",
+          justification: "check",
+        }),
+        "DSH",
+      );
+      caps.sandbox.runners.push("seatbelt");
+      assert.equal(await run("exit 1"), "DSH");
+      caps.sandbox.runners.length = 0;
+      policy.mode = "read-only";
+      assert.equal(await run("exit 1"), "DSH");
+      policy.mode = "workspace-write";
+      await assert.rejects(run("exit 1", { workdir: "../../" }), /挂载/);
+      await assert.rejects(
+        run("exit 1", {}, { signal: AbortSignal.abort() }),
+        /abort/i,
+      );
+      const denied = await run("cat " + JSON.stringify(base));
+      assert.notEqual(denied.value.exitCode, 0);
+      assert.equal(denied.value.stdout.text, "");
+      const result = await run(
+        "echo ok > saved && cat saved && cat ../assets/probe",
+      );
+      assert.equal(result.value.stdout.text, "ok\nreadonly");
+      assert.notEqual(
+        (await run("echo no > ../assets/probe")).value.exitCode,
+        0,
+      );
+      assert.equal(
+        (await run("cat ../assets/probe")).value.stdout.text,
+        "readonly",
+      );
+      const limited = await run("printf '%05000d' 1 >&2");
+      assert.equal(limited.value.stdout.truncated, false);
+      assert.equal(limited.value.stderr.truncated, true);
+      assert.equal(limited.value.stderr.text.length, 4096);
+      assert.equal(
+        (await run("sleep 2", { timeoutMs: 40 })).value.timedOut,
+        true,
+      );
+      assert.equal(
+        (await run("echo job", { run_in_background: true })).value.jobId,
+        "job",
+      );
+      assert.equal((await job.done).status, "completed");
+      assert.equal(stdout, "job\n");
+      await run("sleep 5", { run_in_background: true });
+      job.cancel();
+      assert.equal((await job.done).status, "killed");
+    },
+  );

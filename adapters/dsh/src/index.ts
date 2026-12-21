@@ -1,3 +1,5 @@
+import { GuestSpills } from "./spills.js";
+import { nativeBash } from "./native-bash.js";
 import { registerManager } from "./sandbox-manager.js";
 import type { Context } from "@deepseek-ai/cordis";
 import type { SandboxExecutionPolicy } from "@deepseek-ai/dsh-sandbox";
@@ -125,8 +127,80 @@ function install(ctx: Context, options: HostOptions) {
         ?.list(id)
         .some((job) => job.status === "running" || job.status === "stopping") ??
       false,
+    (id) => {
+      spills.clear(id);
+      const agent = masks.get(id)?.agent;
+      if (agent) refreshTools(agent);
+    },
   );
+  const spills = new GuestSpills();
+  // DSH restrict() masks inherited definitions on one Agent only. Keep DSH's
+  // execution-host checks as the authority even for stale or forged calls.
+  const masks = new Map<
+    string,
+    { agent: Agent; local: boolean; dispose: () => void }
+  >();
+  function refreshTools(agent: Agent & { ctx?: Context }) {
+    const tools = agent.ctx?.get("tools");
+    if (!native || !tools?.restrict) return;
+    const id = agent.session.id;
+    const local = host.local(id);
+    const previous = masks.get(id);
+    if (previous?.agent === agent && previous.local === local) return;
+    previous?.dispose();
+    const deny = local
+      ? options.allowAgentManagement === false
+        ? []
+        : ["sandbox_manager"]
+      : ["plugin_manager", "validate_dsh_ui"];
+    masks.set(id, {
+      agent,
+      local,
+      dispose: deny.length ? tools.restrict({ deny }) : () => {},
+    });
+  }
   if (native) {
+    ctx.on(
+      "tools/post-execute",
+      async (exec, result, next) => {
+        const decision = await next();
+        const owner = exec.agent?.session.id;
+        if (
+          !owner ||
+          host.local(owner) ||
+          exec.parent ||
+          exec.name === "read" ||
+          decision.kind !== "accept" ||
+          Object.hasOwn(decision, "value") ||
+          !decision.content ||
+          decision.content === result.content
+        )
+          return decision;
+        const last = decision.content.at(-1);
+        if (
+          last?.type !== "text" ||
+          !last.text.includes(" Full formatted result stored at: ")
+        )
+          return decision;
+        const store = service("spillStore") as { root?: string } | undefined;
+        const w = await host.live(owner);
+        if (!w || !store?.root || w.failed || host.local(owner))
+          return decision;
+        const text = spills.publish(
+          owner,
+          w,
+          store.root,
+          exec.name,
+          result.content,
+          last.text,
+        );
+        return {
+          ...decision,
+          content: [...decision.content.slice(0, -1), { ...last, text }],
+        };
+      },
+      { global: true, prepend: true },
+    );
     ctx.inject(["systemPrompt"] as never, (scope: Context) => {
       const prompts = scope.get("systemPrompt" as never) as unknown as {
         section(input: {
@@ -144,12 +218,20 @@ function install(ctx: Context, options: HostOptions) {
             return "The owner selected the local DSH host. Use DSH's current working directory and approval rules. Files from the isolated workspace are not automatically available.";
           return [
             "DSH tools target a BestSandbox guest. Use the current guest working directory and relative paths. Host project files and installed CLIs are not automatically available.",
+            "For sandbox setup, first explain DSH 侧栏 → 沙盒配置. Choose 配置范围 (全局默认 / workspace / session) then 基础配置 → 运行环境, 文件挂载 → 新建数据卷 → 数据卷类型, 权限策略 or 资源限制. Use 宿主管理 for diagnostics and 运行实例 to save and release idle instances. Saved settings apply to new instances. New sources and connections require owner authorization and may be disabled by the operator. Check owner_can_add_sources and owner_can_add_connections before suggesting creation. The composer permission and execution host are separate controls. Never recommend blanket full access.",
+            options.allowAgentManagement === false
+              ? ""
+              : "Use sandbox_manager inspect for effective backend, mounts, permission and limits. Only delegated limits can be updated. Do not probe the host with shell or plugin discovery to answer setup questions.",
+            "For workspace-write use ordinary bash first. The adapter can run it in the current confined macOS or Docker guest when DSH has no nested runner. A missing nested runner does not imply missing outer confinement.",
+            "validate_dsh_ui is local-only. Use plain Markdown here, without requesting genui or a host switch. Use only read and grep for /dsh-runtime/spill/ handles in the current guest.",
             "plugin_manager requires the local DSH host. The owner can manage plugins from the Plugins page." +
               (host.localAllowed()
                 ? " To use that tool the owner must explicitly select DSH 本机 in the environment menu."
                 : ""),
             "If the guest reports that no sandbox runner is available, explain why the command was refused. Do not rerun it on the host or change the session permission mode. For a trusted command use DSH's per-command approval only with the user's agreement.",
-          ].join(" ");
+          ]
+            .filter(Boolean)
+            .join(" ");
         },
       });
     });
@@ -162,6 +244,8 @@ function install(ctx: Context, options: HostOptions) {
       try {
         await host.close();
       } finally {
+        for (const mask of masks.values()) mask.dispose();
+        masks.clear();
         routing?.close();
       }
     },
@@ -199,6 +283,7 @@ function install(ctx: Context, options: HostOptions) {
       );
       if (!share && record?.preset && !host.selected(session.id))
         host.select(session.id, record.preset);
+      refreshTools(agent);
     },
     { global: true },
   );
@@ -238,6 +323,7 @@ function install(ctx: Context, options: HostOptions) {
       host.beginTurn(agent.session.id);
       pending.delete(agent.session.id);
       await routing?.place(agent, signal);
+      refreshTools(agent);
       return next();
     },
     { global: true },
@@ -291,6 +377,22 @@ function install(ctx: Context, options: HostOptions) {
           ].includes(exec.name ?? "")
         )
           routing.check(exec.agent.session.id, exec.host?.id);
+        const owner = exec.agent.session.id;
+        if (
+          !host.local(owner) &&
+          exec.host &&
+          exec.definition?.host === "bound" &&
+          (exec.name === "read" || exec.name === "grep")
+        ) {
+          const name = exec.name;
+          return host.live(owner).then(async (w) => {
+            const value =
+              w && spills.handle(owner, w, name, exec.arguments, exec.signal);
+            return value ? { isError: false, value: await value } : next();
+          });
+        }
+        if (exec.name === "bash" && exec.host && !options.prepare)
+          return nativeBash(ctx, host, services, exec, next);
         return next();
       }
       if (!exec.agent || exec.host !== undefined)
@@ -315,6 +417,9 @@ function install(ctx: Context, options: HostOptions) {
   hooks.on(
     "agent/disposed",
     ({ agent }) => {
+      masks.get(agent.session.id)?.dispose();
+      masks.delete(agent.session.id);
+      spills.clear(agent.session.id);
       pending.delete(agent.session.id);
       routing?.detach(agent.session.id);
       void host

@@ -19,6 +19,19 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 ## 在 DSH 使用 {#dsh}
 
+询问“现在能怎么配置沙盒”时，先用 `{"action":"inspect"}`。DSH 适配器额外支持不带 `limits` 的 `{"action":"preview"}`，只预览当前设置。传空对象 `limits: {}` 会报错。两个只读动作都返回 `configuration`。
+
+| 字段 | 怎样解读 |
+| --- | --- |
+| `saved.scope`、`saved.backend` | 继承配置的来源和选择的后端。`local` 会按宿主平台解析 |
+| `saved.mounts` | 保存配置中与当前可见卷同名的条目。只显示逻辑路径、类型和是否申请写入，未启动时为空 |
+| `active` | 当前实例的具体后端、网络权限和卷的路径、类型、挂载方式、有效读写权限。尚无实例时为 `null` |
+| `execution_host`、`local_only_tools` | 当前执行位置与需要本机的工具提示。主机切换只能由所有者操作 |
+| `owner_controls`、`owner_can_select_local`、`owner_can_add_sources`、`owner_can_add_connections` | [控制台入口](./dsh-native#workspace-bash)和部署允许的自助操作 |
+| `agent_can_change` | 只允许调整 `limits`。后端、挂载、凭据和权限不能通过该工具修改 |
+
+会话权限见顶层 `permission`。比较 `limits` 和 `active_limits` 判断新限额是否已经生效。返回内容不包含宿主文件夹路径、私有连接参数、未挂载的授权清单和内部运行时卷。
+
 [原生 ExecHost 和 Provider](./dsh-native) 都支持。标准预设直接调用 `sandbox_manager`。在 [PTC](./dsh-native#ptc) 里，`tools.sandbox_manager` 返回 JSON 字符串，例如先试算将并发数调低到 3。
 
 ```ts

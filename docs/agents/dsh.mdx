@@ -48,6 +48,8 @@ await ctx.plugin(BestSandboxPtcRuntime, {
 })
 ```
 
+原生模式可请 Agent 通过 [配置摘要](./sandbox-manager#dsh) 解释当前权限、卷和后端。排查命令和长输出时，见[普通 Bash](./dsh-native#workspace-bash) 和[只读结果引用](./dsh-native#spill)。
+
 Provider 可以直接使用 [`sandbox_manager`](./sandbox-manager#dsh) 管理当前会话的限额。若宿主自己提供管理工具，在适配器上设置 `allowAgentManagement: false` 避免重复注册。
 
 Web 客户端需要 Gateway Remote、布局与侧栏插槽。包清单的 `./client` 供 DSH 浏览器模块加载器使用，ESM 入口为 `./client-module`。若宿主采用手动装配，在客户端上下文中加载一次即可。下例的 `primitives` 来自 DSH 浏览器模块加载器提供的 `@deepseek-ai/dsh-client-ui-primitives/client`，不能在 Node 中直接执行该浏览器模块。

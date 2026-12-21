@@ -59,7 +59,7 @@ export function registerManager(ctx: Context, host: SandboxHost) {
       name: "sandbox_manager",
       host: "independent",
       description:
-        "Inspect, preview, update or reset this session's sandbox limits. Inspect first for current values and allowed ranges. Pass a partial limits object to preview/update. Changes apply after this turn and running jobs finish. Files are checkpointed, retained PTC variables are lost. Never changes host, permissions or mounts.",
+        "For sandbox configuration use inspect first. It returns owner UI paths, execution environment, effective permission, mounted paths, saved settings, and limit ranges. Use preview alone for a read-only configuration summary, or pass partial limits to preview/update. Only limits can be updated or reset. Changes apply after this turn and running jobs finish. Files are checkpointed, retained PTC variables are lost. Never changes host, permissions or mounts.",
       parameters: {
         action: {
           type: "string",

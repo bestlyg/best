@@ -25,6 +25,9 @@ import { diagnoseBackend } from "best-sandbox/backend";
 import {
   checked,
   connectionFields,
+  fields,
+  volumeTypes,
+  volumeNameIssue,
   decode,
   initial,
   serialize,
@@ -163,6 +166,7 @@ export class SandboxHost {
   constructor(
     private opts: HostOptions = {},
     private readonly hasJob: (id: string) => boolean = () => false,
+    private readonly onRoute?: (id: string) => void,
   ) {
     this.directory = opts.directory ?? join(homedir(), ".best-sandbox", "dsh");
     if (
@@ -304,6 +308,7 @@ export class SandboxHost {
     delete this.sessions.get(key)?.adjustment;
     if (local) this.localSessions.add(key);
     else this.localSessions.delete(key);
+    this.onRoute?.(id);
   }
   lastReason(id: string) {
     return this.reasons.get(this.root(id));
@@ -509,6 +514,28 @@ export class SandboxHost {
     return {
       session,
       manager,
+      // Expose only logical names and requested access. No deployment catalog,
+      // local paths, credentials, session IDs or connection options.
+      configured: {
+        scope: layer.source.split(":")[0],
+        backend: fields.backend.properties.type.enum.includes(raw.backend?.type)
+          ? raw.backend.type
+          : "local",
+        mounts: Object.entries(raw.mounts ?? {})
+          .filter(
+            ([name, spec]) =>
+              !volumeNameIssue(name) &&
+              ((spec as Config)?.type === "directory" ||
+                Object.hasOwn(volumeTypes, (spec as Config)?.type)) &&
+              world?.stats.mounts.includes("/" + name) &&
+              !world.session.scope.permissions.denies("/" + name),
+          )
+          .map(([name, spec]) => ({
+            path: "/" + name,
+            type: (spec as Config).type,
+            write_requested: (spec as Config).writable === true,
+          })),
+      },
       mode: policy.mode,
       world,
       parent,
@@ -533,7 +560,15 @@ export class SandboxHost {
     signal.throwIfAborted();
     const before = await state();
     const current = before.manager.handle({ action: "inspect" }).limits;
-    const result = before.manager.handle(request);
+    const previewOnly =
+      !!request &&
+      typeof request === "object" &&
+      Object.keys(request).length === 1 &&
+      Object.hasOwn(request, "action") &&
+      (request as Config).action === "preview";
+    const result = before.manager.handle(
+      previewOnly ? { action: "preview", limits: current } : request,
+    );
     const { action, limits, defaults, changed } = result;
     const active = before.world
       ? activeLimits(before.world.session.scope.limits)
@@ -571,7 +606,8 @@ export class SandboxHost {
         if (next.world) next.world.refreshLimits = different;
       });
     }
-    const pending = before.world?.refreshLimits;
+    const world = before.world;
+    const pending = world?.refreshLimits;
     return {
       ...result,
       application:
@@ -585,6 +621,51 @@ export class SandboxHost {
       active_limits: active,
       permission: before.mode,
       backend: before.world?.stats.backend,
+      ...(action === "inspect" || action === "preview"
+        ? {
+            configuration: {
+              saved: before.configured,
+              active: world
+                ? {
+                    backend: world.stats.backend,
+                    network: world.session.scope.permissions.network,
+                    mounts: world.stats.volumes
+                      .filter(
+                        (v) =>
+                          v.path !== "/dsh-runtime" &&
+                          !world.session.scope.permissions.denies(v.path),
+                      )
+                      .map(({ path, type, mode, access }) => ({
+                        path,
+                        type,
+                        mode,
+                        access,
+                      })),
+                  }
+                : null,
+              execution_host: "BestSandbox",
+              owner_can_select_local: this.localAllowed(),
+              owner_can_add_sources: !!this.volumes,
+              owner_can_add_connections: !!this.connections,
+              local_only_tools:
+                this.opts.mode === "native"
+                  ? ["plugin_manager", "validate_dsh_ui"]
+                  : [],
+              owner_controls: {
+                backend: "沙盒配置 → 基础配置 → 运行环境",
+                mounts: this.volumes
+                  ? "沙盒配置 → 文件挂载 → 新建数据卷 → 数据卷类型"
+                  : "沙盒配置 → 文件挂载 → 选择管理员授权的数据卷",
+                policy: "沙盒配置 → 权限策略",
+                limits: "沙盒配置 → 资源限制",
+                diagnostics: "宿主管理 → 检测工具、文件挂载 → 测试挂载",
+                apply:
+                  "先选配置范围并保存。已有实例保留原配置，空闲时保存并释放后重建。",
+              },
+              agent_can_change: ["limits"],
+            },
+          }
+        : {}),
       ...(pending
         ? {
             next_step:

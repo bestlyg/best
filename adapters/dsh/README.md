@@ -17,7 +17,9 @@
 
 个人 Cube 连接可以[查询就绪模板](https://bestlyg.github.io/best-sandbox/agents/dsh#cube-templates)。更换连接时，所有者确认后可一起保存并释放使用它的独立空闲实例。切换模板或主机前请核对新环境能否接收工作区内容。
 
-内置 [sandbox_manager](https://bestlyg.github.io/best-sandbox/agents/sandbox-manager) 可查询、预览、更新和重置当前独立会话的资源参数。实际修改走 DSH 审批，当前轮与后台任务结束后切换实例。只保留工作区文件，PTC 变量随进程释放。设置 `allowAgentManagement: false` 可关闭工具。
+原生模式下，macOS 和 Docker 来宾缺少嵌套执行器时，满足条件的 [普通 Bash](https://bestlyg.github.io/best-sandbox/agents/dsh-native#workspace-bash) 可直接在当前受限来宾执行。保留 DSH 的主机绑定和审批。长文本可通过当前实例的 [只读结果引用](https://bestlyg.github.io/best-sandbox/agents/dsh-native#spill) 用 `read` 和 `grep` 取回。
+
+内置 [sandbox_manager](https://bestlyg.github.io/best-sandbox/agents/sandbox-manager) 可查询、预览、更新和重置当前独立会话的资源参数。`inspect` 还返回生效后端、卷权限、配置入口和允许操作。实际修改走 DSH 审批，当前轮与后台任务结束后切换实例。只保留工作区文件，PTC 变量随进程释放。设置 `allowAgentManagement: false` 可关闭工具。
 
 使用 [PTC 与 Workflow](https://bestlyg.github.io/best-sandbox/agents/dsh-native#ptc) 时，随包的 `best-sandbox-ptc` 让 TypeScript 程序和嵌套文件工具共享所选环境。支持每次独立运行、两种 REPL 和两种脚本配置。持久变量随进程释放，文件可通过检查点恢复。手动装配 Provider 时需设置 `ptc: true` 并加载 `@best-sandbox/dsh/ptc`。
 

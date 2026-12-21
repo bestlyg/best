@@ -1,10 +1,12 @@
 import { build } from "esbuild";
-import { writeFile } from "node:fs/promises";
+import { copyFile, writeFile } from "node:fs/promises";
 // DSH primitives are registered by its browser loader. They are not an ESM
 // package that Node or a standalone bundler can import directly.
 const primitives = "@deepseek-ai/dsh-client-ui-primitives/client";
+// Bundle the same JS that tsc checked and emitted for the DSH SDK.
+await copyFile("src/native.css", "dist/native.css");
 const { outputFiles } = await build({
-  entryPoints: ["src/client.tsx"],
+  entryPoints: ["dist/client.js"],
   bundle: true,
   platform: "browser",
   external: ["react", "react/*", primitives],

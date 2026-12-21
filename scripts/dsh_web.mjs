@@ -95,6 +95,7 @@ const managerCalls = (runtimeVersion) => [
 let calls = [],
   results = [],
   prompts = [],
+  offered = [],
   turn = 0;
 // Return one Messages tool request at a time. DSH itself resolves host,
 // permissions, tool implementation and persistence, and returns tool_result.
@@ -103,11 +104,13 @@ function reply(body, res) {
   if (main) {
     const last = body.messages.at(-1).content;
     prompts.push(JSON.stringify([body.system, last]));
+    offered.push(body.tools.map((t) => t.name));
     const result =
       Array.isArray(last) && last.find((x) => x.type === "tool_result");
     if (result) results.push(result);
   }
-  const action = main ? calls[turn++] : undefined;
+  const step = main ? calls[turn++] : undefined;
+  const action = typeof step === "function" ? step(results) : step;
   res.writeHead(200, { "Content-Type": "text/event-stream" });
   const send = (type, o = {}) =>
     res.write(
@@ -322,6 +325,7 @@ async function verify() {
     turn = 0;
     results = [];
     prompts = [];
+    offered = [];
     const input = p.locator("[contenteditable=true]").last();
     await input.fill(title);
     await input.press("Enter");
@@ -467,6 +471,11 @@ async function verify() {
   }
   assert.ok(!profileData().dependencies[fixture]);
   assert.ok(
+    offered.every(
+      (t) => t.includes("plugin_manager") && !t.includes("sandbox_manager"),
+    ),
+  );
+  assert.ok(
     prompts.some((t) => t.includes("owner selected the local DSH host")),
   );
   console.log(
@@ -475,21 +484,65 @@ async function verify() {
   await exact("QA complete").waitFor();
   await p.getByText("新会话", { exact: true }).first().click();
   await button("执行环境 · 默认沙盒").waitFor();
+  const spillPath = (r) =>
+    r[10]?.content[0]?.text.match(/\/dsh-runtime\/spill\/[\w-]+\.txt/)?.[0] ??
+    "missing-spill.txt";
   await submit(
     [
       ...guest,
       ["workflow", workflow],
       ["sandbox_manager", { action: "inspect" }],
       ["sandbox_manager", { action: "preview", limits: { io_concurrency: 3 } }],
+      [
+        "bash",
+        {
+          command:
+            "test ! -f local-only.txt && cat case.txt && printf ' GUEST-ORDINARY'",
+          description: "Read a file in the protected guest",
+        },
+      ],
+      [
+        "bash",
+        {
+          command: "for ((i=1;i<=4000;i++)); do echo CHECK-LINE-$i; done",
+          description: "Check large tool output",
+        },
+      ],
+      (r) => ["read", { file_path: spillPath(r), offset: 2000, limit: 3 }],
+      (r) => ["grep", { path: spillPath(r), pattern: "CHECK-LINE-2000" }],
     ],
     "QA isolated file operations",
   );
   await approve(reason);
-  await until(() => results.length === guest.length + 3, "guest commands");
-  assert.match(results[0].content[0].text, /only on the local host/);
+  await until(() => results.length === guest.length + 7, "guest commands");
+  assert.ok(
+    offered.every(
+      (t) =>
+        !t.includes("plugin_manager") &&
+        !t.includes("validate_dsh_ui") &&
+        t.includes("sandbox_manager"),
+    ),
+  );
+  assert.match(results[0].content[0].text, /plugin_manager/);
   assert.ok(results[0].is_error);
+  assert.doesNotMatch(
+    results[10].content[0].text,
+    /CHECK-LINE-2000|dsh-spill-/,
+  );
+  assert.match(spillPath(results), /dsh-runtime/);
+  assert.match(JSON.stringify(results[11]), /CHECK-LINE-2000/);
+  assert.match(JSON.stringify(results[12]), /CHECK-LINE-2000/);
+  const config = JSON.parse(results[7].content[0].text).configuration;
+  assert.ok(config.active.mounts.some((m) => m.path === "/workspace"));
+  assert.deepEqual(config.agent_can_change, ["limits"]);
+  assert.ok(
+    prompts.some(
+      (t) => t.includes("沙盒配置") && t.includes("validate_dsh_ui"),
+    ),
+  );
   for (const r of results.slice(1))
     assert.ok(!r.is_error, r.content[0].text.slice(0, 150));
+  assert.match(JSON.stringify(results[9]), /VFS-CHECK GUEST-ORDINARY/);
   assert.match(JSON.stringify(results[6]), /WORKFLOW-42/);
   assert.equal(JSON.parse(results[7].content[0].text).limits.io_concurrency, 8);
   assert.equal(JSON.parse(results[8].content[0].text).limits.io_concurrency, 3);
@@ -503,7 +556,7 @@ async function verify() {
   assert.ok(!existsSync(join(project, "case.txt")));
   await exact("QA complete").waitFor();
   console.log(
-    "guest routing, local tool denial, write/read/grep/glob/bash, Node and Workflow passed",
+    "guest routing, local tool denial, workspace Bash, spill read/grep, configuration, Node and Workflow passed",
   );
   await workspaceButton.click();
   const dialog = p.getByRole("dialog");

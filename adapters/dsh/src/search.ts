@@ -21,6 +21,7 @@ export function search(
   tool: string,
   input: unknown,
   signal?: AbortSignal,
+  spill?: { path: string; data: Buffer },
 ) {
   return serial(w, async () => {
     const glob = tool === "glob";
@@ -30,12 +31,12 @@ export function search(
     const pattern = glob
       ? args.pattern
       : (("include" in args ? (args.include as string) : undefined) ?? "**/*");
-    const root = logical(w, args.path ?? ".");
-    if (root === "/dsh-runtime" || root.startsWith("/dsh-runtime/"))
+    const root = spill?.path ?? logical(w, args.path ?? ".");
+    if (!spill && (root === "/dsh-runtime" || root.startsWith("/dsh-runtime/")))
       throw Error("内部挂载");
     const vfs = liveFiles(w);
     const limits = w.session.scope.limits;
-    const single = !(await vfs.stat(root)).isDir;
+    const single = !!spill || !(await vfs.stat(root)).isDir;
     if (single && glob) throw Error("Glob requires a directory");
     const prefix = single ? posix.dirname(root) : root;
     const paths = single
@@ -71,7 +72,10 @@ export function search(
         )
           throw Error("Invalid filename");
         const dest = join(tmp, relative);
-        const data = glob ? new Uint8Array() : await vfs.download(path, left);
+        const data = glob
+          ? new Uint8Array()
+          : (spill?.data ?? (await vfs.download(path, left)));
+        if (data.length > left) throw Error("搜索文件超出输入预算");
         left -= data.length;
         await mkdir(dirname(dest), { recursive: true, mode: 0o700 });
         await writeFile(dest, data, { flag: "wx", mode: 0o600 });

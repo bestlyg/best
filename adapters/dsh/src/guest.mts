@@ -99,7 +99,8 @@ async function shell(stream: ServerHttp2Stream) {
   const out: Buffer[] = [],
     err: Buffer[] = [];
   let timedOut = false,
-    outputLimited = false;
+    stdoutLimited = false,
+    stderrLimited = false;
   const timer = setTimeout(() => {
     timedOut = true;
     kill(child);
@@ -116,7 +117,8 @@ async function shell(stream: ServerHttp2Stream) {
       if (left > 0) target.push(data.subarray(0, left));
       left -= data.length;
       if (left < 0) {
-        outputLimited = true;
+        if (target === out) stdoutLimited = true;
+        else stderrLimited = true;
         kill(child);
       }
     });
@@ -125,14 +127,17 @@ async function shell(stream: ServerHttp2Stream) {
   child.stdin.on("error", () => {});
   child.stdin.end(stdin);
   child.on("exit", () => kill(child));
-  child.once("close", (exitCode) => {
+  child.once("close", (exitCode, signal) => {
     clearTimeout(timer);
     children.delete(child);
     stream.end(
       JSON.stringify({
         exitCode: exitCode ?? 1,
         timedOut,
-        outputLimited,
+        signal,
+        stdoutLimited,
+        stderrLimited,
+        outputLimited: stdoutLimited || stderrLimited,
         stdout: Buffer.concat(out).toString(),
         stderr: Buffer.concat(err).toString(),
       }),
