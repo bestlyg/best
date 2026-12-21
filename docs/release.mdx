@@ -96,10 +96,32 @@ pnpm add /path/to/dist/best-sandbox-0.8.0.tgz zod@^4
 
 框架依赖由应用直接安装。参见[框架接入](./harness)。运行云端探针还需安装 `e2b@2.67.1`。独立项目可先运行 [快速示例](./guide#生成一份报告)，再接入实际服务。
 
-## 手动发布
+## 从 GitHub Release 自动发布 {#github-release}
 
-先运行 `pnpm run deps:check` 核对[直接依赖范围](./dependencies)。打包检查还会比对 wheel 的依赖和 extra、sdist 的项目清单及 Node 包的依赖和可选 peer 声明。
+在 [GitHub Releases](https://github.com/bestlyg/best-sandbox/releases) 发布正式版本时，两个工作流分别向 npm 和 PyPI 发布。推送到 `main`、单独推送标签、保存草稿或勾选 **Pre-release** 都不会上传软件包。
 
-Python 发布 `py3-none-any` wheel 和 sdist。Node 提供 SDK、配置 UI 和 DSH 插件三个发行包。系统驱动由目标环境提供。Node 的 FUSE 和 Windows 原生后端还需安装可选依赖 `koffi`。
+### 首次配置发布权限
 
-npm 工作流每次选择一个包。用 `pnpm run pack:dsh` 构建三份压缩包，运行 `uv run --no-project python scripts/check_packages.py dist/console-packs/*.tgz` 校验。先发布 `sdk` 和 `ui`，确认两个精确版本可用后再选择 `dsh`。手动发布时为每个 npm 包独立配置发布权限。Python 通过 `uv publish` 发布到 PyPI，TypeScript 通过 `pnpm publish` 发布到 npm。配置 Trusted Publishing 时使用仓库 `bestlyg/best-sandbox`，PyPI 绑定 `publish-pypi.yml` 与 `pypi` 环境，npm 绑定 `publish-npm.yml` 与 `npm` 环境。先确认待发布版本号未被占用，发布后重新从对应注册表安装并验证。
+使用 GitHub Actions 的 OpenID Connect（OIDC）身份。仓库所有者为 `bestlyg`，仓库名为 `best-sandbox`。在每个包的 Trusted Publisher 设置中填写下表中的工作流文件名和环境名，文件名不带目录。
+
+| 注册表 | 包名 | 工作流文件 | GitHub 环境 |
+| --- | --- | --- | --- |
+| [PyPI](https://docs.pypi.org/trusted-publishers/adding-a-publisher/) | `best-sandbox` | `publish-pypi.yml` | `pypi` |
+| [npm](https://docs.npmjs.com/trusted-publishers/) | `best-sandbox`、`@best-sandbox/ui`、`@best-sandbox/dsh` 逐包配置 | `publish-npm.yml` | `npm` |
+
+先确认拥有 `@best-sandbox` 作用域的发布权限。全新 npm 包若还没有设置页，可由维护者按 [npm 首次暂存说明](https://docs.npmjs.com/staged-publishing/) 建立包名，再配置 Trusted Publisher。暂存新包会产生公开的占位版本。使用自动发布时应允许直接发布，仅允许暂存的权限不足以完成此流程。
+
+两个 GitHub 环境仅允许 `main` 分支和 `v*.*.*` 标签。构建任务校验版本、依赖和归档，上传任务只使用同一次构建的产物。只有上传任务可申请 OIDC 令牌，无需将本机凭据写入仓库。
+
+### 发布一个版本
+
+1. 将 `python/pyproject.toml`、`typescript/package.json`、`ui/package.json` 和 `adapters/dsh/package.json` 的版本统一为未使用的 `X.Y.Z`。同步锁文件和文档，运行 `pnpm run deps:check`，提交到 `main` 并确认 SDK 测试通过。
+2. 先用下方的手动入口试跑。确认构建通过后，在 GitHub 选择 **Draft a new release**，从已验证的提交创建对应标签。例如四处版本均为 `0.9.0` 时使用 `v0.9.0`。确认未勾选 **Pre-release**，点击 **Publish release**。
+3. 检查两个工作流的上传结果。标签必须与四个包的版本完全匹配，且发布提交必须在 `main` 的历史中。任一版本不符都会在上传前失败。
+4. PyPI 通过 `uv publish` 上传通用 wheel 和 sdist。npm 通过 `pnpm publish` 依次上传 SDK 和配置 UI，查询确认两个精确版本可用后再上传 DSH 插件。两个注册表独立执行，成功的上传不会因另一个失败而回滚。发布后在仓库外重新安装并验证。
+
+### 手动试跑与补发 {#手动发布}
+
+打开 [Publish to npm](https://github.com/bestlyg/best-sandbox/actions/workflows/publish-npm.yml) 或 [Publish to PyPI](https://github.com/bestlyg/best-sandbox/actions/workflows/publish-pypi.yml)，选择 **Run workflow** 和 `main`。默认勾选 `dry_run`，只校验并保存 GitHub 构建产物，跳过注册表上传。试跑不验证 Trusted Publisher 授权，也不保留版本号。
+
+需要补发时，先核对当前 `main`、目标版本与注册表已有文件。取消勾选 `dry_run` 会真正上传。npm 的 `all` 发布全部三个包，部分成功时依次选择缺少的 `sdk`、`ui` 或 `dsh`。PyPI 使用 `--check-url` 跳过内容相同的文件。若同名文件已发布且内容不同，请升级版本。

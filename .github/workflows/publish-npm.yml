@@ -1,33 +1,44 @@
 name: Publish to npm
 on:
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
-      package:
-        description: Package to publish
-        type: choice
-        options: [sdk, ui, dsh]
-        default: sdk
+      dry_run:
+        description: Build and check only, without uploading to npm
+        type: boolean
         required: true
-permissions:
-  contents: read
-  id-token: write
+        default: true
+      package:
+        description: Packages to publish
+        type: choice
+        options: [all, sdk, ui, dsh]
+        default: all
+        required: true
+permissions: {}
 jobs:
-  publish:
-    if: github.ref == 'refs/heads/main'
+  build:
+    if: >-
+      (github.event_name == 'release' && !github.event.release.prerelease && !github.event.release.draft) ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-22.04
-    environment: npm
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - uses: astral-sh/setup-uv@v7
         with:
           version: '0.13.15'
           python-version: '3.12'
+      - run: uv run --no-project python scripts/check_release.py
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: pnpm
-          registry-url: https://registry.npmjs.org/
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Install the local isolation backend for adapter tests
         run: sudo apt-get update -qq && sudo apt-get install -y bubblewrap fuse3
@@ -36,19 +47,70 @@ jobs:
           pnpm run test:console
           pnpm run pack:dsh
           uv run --no-project python scripts/check_packages.py dist/console-packs/*.tgz
-      - name: Publish the selected tarball
+          for archive in ./dist/console-packs/*.tgz; do
+            pnpm publish "$archive" --dry-run --no-git-checks --access public
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: distributions-npm
+          path: dist/console-packs/*.tgz
+          if-no-files-found: error
+  publish:
+    needs: build
+    if: github.event_name == 'release' || github.event.inputs.dry_run == 'false'
+    runs-on: ubuntu-latest
+    concurrency: publish-npm
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /package.json
+            /typescript/package.json
+          sparse-checkout-cone-mode: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          name: distributions-npm
+          path: dist
+      - name: Publish verified packages in dependency order
         env:
-          PACKAGE: ${{ inputs.package }}
+          PACKAGE: ${{ github.event_name == 'release' && 'all' || inputs.package }}
           npm_config_fetch_retries: 0
         run: |
           version=$(node -p "require('./typescript/package.json').version")
           case "$PACKAGE" in
-            sdk) name=best-sandbox ;;
-            ui) name=best-sandbox-ui ;;
-            dsh)
-              pnpm view "best-sandbox@$version" version
-              pnpm view "@best-sandbox/ui@$version" version
-              name=best-sandbox-dsh ;;
-            *) exit 1 ;;
+            all|sdk|ui|dsh) ;;
+            *) echo "Unexpected package choice" >&2; exit 1 ;;
           esac
-          pnpm publish "./dist/console-packs/$name-$version.tgz" --access public --provenance
+          wait_for_version() {
+            for attempt in 1 2 3 4 5; do
+              if [[ "$(pnpm view "$1@$version" version)" == "$version" ]]; then
+                return 0
+              fi
+              sleep 3
+            done
+            echo "Missing required package $1@$version on npm" >&2
+            return 1
+          }
+          publish() {
+            pnpm publish "./dist/$1-$version.tgz" --no-git-checks --access public --provenance
+          }
+          if [[ "$PACKAGE" == all || "$PACKAGE" == sdk ]]; then
+            publish best-sandbox
+          fi
+          if [[ "$PACKAGE" == all || "$PACKAGE" == ui ]]; then
+            publish best-sandbox-ui
+          fi
+          if [[ "$PACKAGE" == all || "$PACKAGE" == dsh ]]; then
+            wait_for_version best-sandbox
+            wait_for_version @best-sandbox/ui
+            publish best-sandbox-dsh
+          fi

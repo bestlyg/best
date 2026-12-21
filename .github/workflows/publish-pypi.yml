@@ -1,39 +1,59 @@
 name: Publish to PyPI
-on: workflow_dispatch
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Build and check only, without uploading to PyPI
+        type: boolean
+        required: true
+        default: true
 permissions: {}
 jobs:
   build:
+    if: >-
+      (github.event_name == 'release' && !github.event.release.prerelease && !github.event.release.draft) ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - uses: astral-sh/setup-uv@v7
         with:
           version: '0.13.15'
           python-version: '3.12'
+      - run: uv run --no-project python scripts/check_release.py
       - run: |
           uv build --package best-sandbox --out-dir dist
           uv run --no-project python scripts/check_packages.py dist/*.whl dist/*.tar.gz
+          uv publish --dry-run --trusted-publishing never dist/*.whl dist/*.tar.gz
       - uses: actions/upload-artifact@v4
         with:
           name: distributions-python
-          path: dist
+          path: |
+            dist/*.whl
+            dist/*.tar.gz
+          if-no-files-found: error
   publish:
-    if: github.ref == 'refs/heads/main'
     needs: build
+    if: github.event_name == 'release' || github.event.inputs.dry_run == 'false'
     runs-on: ubuntu-latest
+    concurrency: publish-pypi
     environment: pypi
     permissions:
       id-token: write
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: distributions-*
-          merge-multiple: true
+          name: distributions-python
           path: dist
       - uses: astral-sh/setup-uv@v7
         with:
           version: '0.13.15'
           enable-cache: false
-      - run: uv publish --trusted-publishing always dist/*.whl dist/*.tar.gz
+      - run: uv publish --trusted-publishing always --check-url https://pypi.org/simple/ dist/*.whl dist/*.tar.gz

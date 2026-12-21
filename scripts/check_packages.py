@@ -118,11 +118,11 @@ def check_console(data, package):
     if manifest["name"] != f"@best-sandbox/{package}" or manifest["version"] != VERSION:
         raise ValueError("Unexpected console package or version")
     if package == "dsh":
-        expected["dependencies"] = {
-            "best-sandbox": VERSION,
-            "@best-sandbox/ui": VERSION,
-            "e2b": "2.67.1",
-        }
+        # pnpm replaces workspace:* when packing, preserving registry dependencies.
+        for name in ("best-sandbox", "@best-sandbox/ui"):
+            if expected["dependencies"].get(name) != "workspace:*":
+                raise ValueError(f"Expected workspace dependency {name} in DSH")
+            expected["dependencies"][name] = VERSION
         versions = expected["engines"]["dsh"]
         for name, spec in manifest["peerDependencies"].items():
             if name.startswith("@deepseek-ai/dsh-") and spec != versions:
