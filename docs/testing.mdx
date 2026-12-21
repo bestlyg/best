@@ -337,7 +337,7 @@ uv run --locked --with 'websockets>=15' python -m pytest -q integration/test_rel
 | 环境 | 已核对内容和待验证项 |
 |---|---|
 | macOS | 两端 SDK、Seatbelt、WebDAV、macFUSE、增量工作区、命令回调、跨语言集成和安装包独立运行 |
-| Docker | macOS 使用本地已有镜像验证绑定目录、容器复用、超时、取消与回收。Ubuntu CI 启用 `BEST_TEST_DOCKER`，使用 Python 镜像。Windows 宿主需复测 |
+| Docker | macOS 使用本地已有镜像验证绑定目录、容器复用、超时、取消与回收。Ubuntu CI 为 `BEST_TEST_DOCKER` 准备 Python 镜像，为 `BEST_TEST_DSH_DOCKER` 准备 Node 镜像。Windows 宿主需复测 |
 | Linux | Ubuntu CI 覆盖 Bubblewrap 同步执行和目录直挂。`BEST_TEST_FUSE` 专项用例需单独开启。部署时复测目标账户的挂载、进程清理和资源限制 |
 | Cube | [临时 Linux VM 实测](#cube-validation)覆盖两端 SDK 的同步卷、FUSE、复用、撤权和销毁。目标模板需另行检查系统依赖 |
 | E2B | 官方客户端已与本地协议服务联调，托管 E2B 实例仍需实测 |
@@ -401,7 +401,7 @@ BEST_TEST_DSH_PTC=1 pnpm run test:dsh-web
 
 第一次运行在标准预设中单独验证 Workflow。第二次运行使用 PTC 预设和独立的临时工作区，检查工作区预览、跨轮变量、来宾与嵌套读写工具的双向可见性、Bash 单次审批和手动选择本机。五个声明的 DSH Web 版本均在 macOS 上跑过这一流程。模型应答由本地测试服务提供，工具和执行器实际运行。
 
-[五种 PTC 配置](./agents/dsh-native#ptc)和 Workflow 的组合由 `test:console` 在本地验证。设置 `BEST_TEST_DSH_DOCKER=1` 可额外使用已安装的 `node:24-bookworm-slim` 镜像逐一执行。该测试不创建远程实例。
+[五种 PTC 配置](./agents/dsh-native#ptc)和 Workflow 的组合由 `test:console` 在本地验证。设置 `BEST_TEST_DSH_DOCKER=1` 可额外使用已安装的 `node:24-bookworm-slim` 镜像逐一执行，并验证原生工作区 Bash。Ubuntu CI 在测试前单独拉取该镜像。仅开启 `BEST_TEST_DOCKER` 的环境无需安装 Node 镜像。该测试不创建远程实例。
 
 脚本启动真实 Web 服务和浏览器。模型回复由本机回环服务按固定顺序生成，工具实际运行。临时 profile 中仅为测试操作处理单次审批。脚本覆盖 `plugin_manager` 的八种操作，包括查询插件和组合包、安装与卸载临时组合包、分别启停插件和组合包、查询和撤销版本豁免。撤销使用没有豁免的测试插件，验证重复撤销不会报错。测试不授予任何豁免。
 

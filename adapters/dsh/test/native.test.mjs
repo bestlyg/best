@@ -143,7 +143,7 @@ for (const backend of ["macos", "docker"])
       skip:
         backend === "macos"
           ? process.platform !== "darwin"
-          : !process.env.BEST_TEST_DOCKER,
+          : !process.env.BEST_TEST_DSH_DOCKER,
       timeout: 30000,
     },
     async (t) => {

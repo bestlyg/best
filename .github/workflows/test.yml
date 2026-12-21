@@ -64,6 +64,8 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y bubblewrap fuse3
           docker pull python:3.12-slim
+          docker pull node:24-bookworm-slim
+          echo "BEST_TEST_DSH_DOCKER=1" >> "$GITHUB_ENV"
           echo "BEST_TEST_DOCKER=1" >> "$GITHUB_ENV"
           echo "BEST_TEST_NATIVE=1" >> "$GITHUB_ENV"
           if [ -c /dev/fuse ] && [ -r /dev/fuse ] && [ -w /dev/fuse ]; then
