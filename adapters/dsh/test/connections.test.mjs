@@ -16,7 +16,14 @@ import { checked, serialize } from "@best-sandbox/ui/model";
 
 async function setup(t, options = {}) {
   const directory = await mkdtemp(join(tmpdir(), "bs-connections-"));
-  t.after(() => rm(directory, { force: true, recursive: true }));
+  const hosts = [];
+  t.after(async () => {
+    try {
+      for (const host of hosts) await host.close();
+    } finally {
+      await rm(directory, { force: true, recursive: true });
+    }
+  });
   const open = (opts = {}) => {
     const host = new SandboxHost({
       directory,
@@ -24,7 +31,7 @@ async function setup(t, options = {}) {
       ...options,
       ...opts,
     });
-    t.after(() => host.close());
+    hosts.push(host);
     const call = (op = "load", args = {}) =>
       host.request({ scope: "global", op, ...args });
     return { host, call };
@@ -292,4 +299,173 @@ test("Cube probe sends selected template to the configured control plane, never 
   assert.match(calls[0].raw, /node-linux/);
   assert.doesNotMatch(calls[0].raw, /ignored-draft/);
   assert.equal((await call()).instances.length, 0);
+});
+
+test("draft Cube templates are bounded, credential isolated, paginated and never persisted", async (t) => {
+  const { call, directory, open } = await setup(t);
+  const calls = [];
+  let mode = "v2";
+  const server = createServer((req, res) => {
+    const url = new URL(req.url, "http://localhost");
+    calls.push(url.pathname);
+    if (req.headers["x-api-key"] !== "test-token")
+      return res.writeHead(403).end();
+    if (mode === "redirect")
+      return res.writeHead(302, { Location: "/leaked" }).end();
+    if (mode === "echo")
+      return res.end(
+        JSON.stringify([{ templateID: "ok", names: ["test-token"] }]),
+      );
+    if (mode === "native" && url.pathname === "/v2/templates")
+      return res.writeHead(404).end();
+    if (url.pathname === "/templates")
+      return res.end(
+        JSON.stringify([
+          {
+            templateID: "t",
+            aliases: ["name"],
+            status: "READY",
+            memoryMB: 2048,
+          },
+        ]),
+      );
+    if (!url.searchParams.has("nextToken")) {
+      res.setHeader("x-next-token", "next+page");
+      return res.end(
+        JSON.stringify([
+          { templateID: "first", names: ["a"], buildStatus: "building" },
+        ]),
+      );
+    }
+    if (
+      mode === "late-error" ||
+      url.searchParams.get("nextToken") !== "next+page"
+    )
+      return res.writeHead(404).end();
+    res.end(
+      JSON.stringify([
+        {
+          templateID: "second",
+          names: ["b"],
+          buildStatus: "ready",
+          cpuCount: 2,
+          diskSizeMB: 4096,
+          ignored: "test-token",
+        },
+      ]),
+    );
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => server.close());
+  const endpoint = "http://127.0.0.1:" + server.address().port;
+  const revision = (await call()).management.connections.revision;
+  const request = {
+    revision,
+    text: JSON.stringify({ endpoint, apiKey: "test-token" }),
+  };
+  const first = await call("templates", request);
+  assert.deepEqual(first.templates, {
+    items: [
+      { id: "first", names: ["a"], status: "BUILDING" },
+      {
+        id: "second",
+        names: ["b"],
+        status: "READY",
+        cpuCount: 2,
+        diskSizeMB: 4096,
+      },
+    ],
+    more: false,
+  });
+  assert.doesNotMatch(JSON.stringify(first), /test-token|next\+page/);
+  mode = "native";
+  assert.deepEqual((await call("templates", request)).templates.items, [
+    { id: "t", names: ["name"], status: "READY", memoryMB: 2048 },
+  ]);
+  for (mode of ["redirect", "echo", "late-error"]) {
+    calls.length = 0;
+    await assert.rejects(
+      call("templates", request),
+      (e) => !e.message.includes("test-token"),
+    );
+    assert.ok(calls.every((p) => p === "/v2/templates"));
+  }
+  assert.deepEqual(await readdir(directory), []);
+  const base = join(directory, "fixed.toml");
+  await writeFile(
+    base,
+    '[backend.cube]\ntemplate="admin"\nendpoint="https://example.invalid"\nsandbox_url="https://guest.invalid"\napi_key_file=' +
+      JSON.stringify(join(directory, "key")),
+  );
+  calls.length = 0;
+  await assert.rejects(
+    open({ base, allowBackendManagement: true }).call("templates", request),
+  );
+  await assert.rejects(call("templates", { ...request, revision: "stale" }));
+  await assert.rejects(
+    call("templates", { revision, text: JSON.stringify({ endpoint }) }),
+  );
+  assert.equal(calls.length, 0);
+});
+
+test("only confirmed idle instances migrate, preserving workspaces and refusing stale, busy and invalid switches", async (t) => {
+  const { host, call, directory } = await setup(t);
+  const endpoint = "https://control.example.invalid";
+  const config = {
+    endpoint,
+    sandbox_url: "https://guest.example.invalid",
+    template: "v1",
+    volume_mode: "sync",
+  };
+  const saved = await call(
+    "save-backend",
+    save(await call(), "cube", config, "fake-key"),
+  );
+  await call("save", { revision: saved.revision, text: draft("cube") });
+  const worlds = [];
+  for (const sessionId of ["first", "second"]) {
+    host.attach({
+      sessionId,
+      workspaceRoot: directory,
+      mode: "workspace-write",
+    });
+    const world = await host.withSession(sessionId, async (w) => w);
+    await world.session.vfs.writeFile("/workspace/id", sessionId);
+    worlds.push(world);
+  }
+  const ids = worlds.map((w) => w.stats.id);
+  const change = (release, template = "v2") =>
+    call("save-backend", {
+      id: "cube",
+      revision: saved.management.connections.revision,
+      text: JSON.stringify({ settings: { ...config, template }, release }),
+    });
+  await assert.rejects(change(ids.slice(1)), /已变化/);
+  await assert.rejects(change(ids, ""));
+  host.beginTurn("second");
+  await assert.rejects(change(ids), /先结束/);
+  host.endTurn("second");
+  assert.equal((await call()).instances.length, 2);
+  assert.equal(
+    (await call()).management.connections.entries.cube.template,
+    "v1",
+  );
+  const oldSave = worlds[0].journal.save;
+  worlds[0].journal.save = async () => {
+    throw Error("checkpoint failed");
+  };
+  await assert.rejects(change(ids), /checkpoint failed/);
+  worlds[0].journal.save = oldSave;
+  assert.equal(
+    (await call()).management.connections.entries.cube.template,
+    "v1",
+  );
+  const result = await change(ids);
+  assert.equal(result.instances.length, 0);
+  assert.equal(result.management.connections.entries.cube.template, "v2");
+  for (const id of ["first", "second"]) {
+    const w = await host.withSession(id, async (w) => w);
+    assert.equal(ids.includes(w.stats.id), false);
+    assert.equal(await w.session.vfs.readFile("/workspace/id"), id);
+  }
 });

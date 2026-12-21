@@ -20,6 +20,7 @@ import {
   type Config,
   type ConsoleHost,
   type Snapshot,
+  type CubeTemplate,
   type Request,
   type ProcessUsage,
   type Instance,
@@ -319,6 +320,113 @@ function GrantForm({
   );
 }
 
+function templateLabel(t: CubeTemplate) {
+  return [
+    t.names[0] ? t.names[0] + " (" + t.id + ")" : t.id,
+    t.cpuCount && t.cpuCount + " vCPU",
+    t.memoryMB && t.memoryMB + " MiB 内存",
+    t.diskSizeMB && t.diskSizeMB + " MiB 磁盘",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+function CubePicker({
+  host,
+  endpoint,
+  apiKey,
+  revision,
+  saved,
+  selected,
+  choose,
+}: {
+  host: ConsoleHost;
+  endpoint?: string;
+  apiKey?: string;
+  revision: string;
+  saved: boolean;
+  selected?: string;
+  choose: (id: string) => void;
+}) {
+  const [list, setList] = useState<Snapshot["templates"]>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const sequence = useRef(0);
+  useEffect(() => {
+    sequence.current++;
+    setList(undefined);
+    setBusy(false);
+    setError("");
+  }, [endpoint, apiKey, revision, saved]);
+  async function query() {
+    const current = ++sequence.current;
+    setBusy(true);
+    setError("");
+    setList(undefined);
+    try {
+      const { templates } = await host({
+        op: "templates",
+        scope: "global",
+        revision,
+        ...(apiKey ? { text: JSON.stringify({ endpoint, apiKey }) } : {}),
+      });
+      if (current === sequence.current) setList(templates);
+    } catch {
+      if (current === sequence.current)
+        setError("无法读取模板，请检查控制面地址和 API Key，或手动填写模板。");
+    } finally {
+      if (current === sequence.current) setBusy(false);
+    }
+  }
+  const ready = list?.items.filter((t) => t.status === "READY") ?? [];
+  const match =
+    list?.items.find((t) => t.id === selected) ??
+    list?.items.find((t) => selected && t.names.includes(selected));
+  return (
+    <>
+      <div className="bs-actions">
+        <Action
+          disabled={busy || !endpoint || (!apiKey && !saved)}
+          onClick={() => void query()}
+        >
+          {busy ? "查询中…" : "查询可用模板"}
+        </Action>
+        <small>只查询控制面，不创建实例。请确认地址可信。</small>
+      </div>
+      {error && <small role="status">{error}</small>}
+      {list && (
+        <>
+          {ready.length > 0 &&
+            select(
+              "就绪模板",
+              match?.status === "READY" ? match.id : "",
+              ["", ...ready.map((t) => t.id)],
+              (id) => {
+                if (id) choose(id);
+              },
+              Object.fromEntries([
+                ["", "选择模板"],
+                ...ready.map((t) => [t.id, templateLabel(t)]),
+              ]),
+            )}
+          <small role="status">
+            {ready.length} / {list.items.length} 个模板就绪
+            {list.more ? "（列表已截断）" : ""}。
+            {selected
+              ? "当前模板" +
+                (match
+                  ? " · " + (match.status ?? "未报告状态")
+                  : "未在列表中找到") +
+                "。"
+              : ""}
+            选择后会填入模板 ID，保存连接后生效。未报告状态时可手动填写。
+          </small>
+        </>
+      )}
+    </>
+  );
+}
+
 function put(obj: Config, key: string, value: unknown) {
   if (value === "" || value === undefined) delete obj[key];
   else obj[key] = value;
@@ -574,6 +682,7 @@ export function SandboxConfigurator({
       ask("切换后端会丢弃未保存的连接更改，继续吗？", choose);
     else if (v !== kind) choose();
   }
+  const affected = (snap?.instances ?? []).filter((i) => i.backend === kind);
   const changed = text !== snap?.text;
   function edit(fn: (next: Config) => void) {
     const next = structuredClone(cfg);
@@ -587,7 +696,13 @@ export function SandboxConfigurator({
         return (
           "保存 " +
           titles[kind] +
-          " 连接？各配置范围共用此连接，更新后会影响使用它的新实例。仅使用可信的镜像、模板和服务地址。"
+          " 连接？各配置范围共用此连接。" +
+          (affected.length
+            ? "将保存并释放 " +
+              affected.length +
+              " 个空闲实例。工作区会在下一次调用时恢复，临时文件和 PTC 变量将清除。"
+            : "") +
+          "仅使用可信的镜像、模板和服务地址。远程工作区可能包含敏感文件。"
         );
       case "remove-backend":
         return (
@@ -651,6 +766,9 @@ export function SandboxConfigurator({
             text: JSON.stringify({
               settings: editing.settings,
               apiKey: editing.apiKey?.trim() || undefined,
+              ...(affected.length
+                ? { release: affected.map((w) => w.id) }
+                : {}),
             }),
           }
         : {}),
@@ -1121,6 +1239,40 @@ export function SandboxConfigurator({
                                   : ""}
                               </small>
                             </>
+                          )}
+                          {kind === "cube" && host && connections && (
+                            <>
+                              <CubePicker
+                                host={host}
+                                endpoint={connectionValues.endpoint}
+                                apiKey={editing?.apiKey?.trim()}
+                                revision={
+                                  editing?.revision ?? connections.revision
+                                }
+                                saved={
+                                  !!savedConnection &&
+                                  savedConnection.endpoint ===
+                                    connectionValues.endpoint
+                                }
+                                selected={connectionValues.template}
+                                choose={(template) =>
+                                  stageConnection(
+                                    { ...connectionValues, template },
+                                    editing?.apiKey,
+                                  )
+                                }
+                              />
+                              <small>
+                                网络隔离 ·
+                                私有来宾入口，脚本禁止直接联网。需要外部数据时请挂载已授权的数据卷。
+                              </small>
+                            </>
+                          )}
+                          {editing && affected.length > 0 && (
+                            <small>
+                              当前有 {affected.length}{" "}
+                              个实例使用此连接。保存前请结束任务、共享会话和终端。确认后将保存工作区并释放这些实例。
+                            </small>
                           )}
                           <div className="bs-actions">
                             {cloud && !globalThis.isSecureContext && (
@@ -1912,8 +2064,8 @@ export function SandboxConfigurator({
                               </p>
                               {snap.templates.items.map((t) => (
                                 <div className="bs-grant" key={t.id}>
-                                  <span>{t.names?.join("、") || "未命名"}</span>
-                                  <code>{t.id}</code>
+                                  <span>{templateLabel(t)}</span>
+                                  <code>{t.status ?? "未报告状态"}</code>
                                 </div>
                               ))}
                             </>

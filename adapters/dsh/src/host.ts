@@ -1089,15 +1089,36 @@ export class SandboxHost {
       const connections = this.connections;
       if (!connections) throw Error("宿主仅允许使用管理员预先批准的后端");
       const change = this.reservations.then(async () => {
-        for (const pending of this.active.values()) {
-          const world = await pending.catch(() => undefined);
-          if (world && world.stats.backend === req.id)
-            throw Error("请先释放使用该后端的实例");
-        }
         const base = this.opts.base
           ? checked(await readFile(this.opts.base, "utf8"))
           : {};
-        await connections.change(req, base.backend);
+        // Only a validated replacement can detach instances, and only the
+        // exact idle set the owner saw. Reservations block new allocations.
+        await connections.change(req, base.backend, async (release) => {
+          const active: World[] = [];
+          for (const pending of this.active.values()) {
+            const w = await pending.catch(() => undefined);
+            if (w && w.stats.backend === req.id) active.push(w);
+          }
+          if (release === undefined && !active.length) return;
+          if (release === undefined) throw Error("请先释放使用该后端的实例");
+          if (
+            !Array.isArray(release) ||
+            release.length !== active.length ||
+            !active.every((w) => release.includes(w.stats.id))
+          )
+            throw Error("使用此连接的实例已变化，请重新加载");
+          if (
+            active.some(
+              (w) =>
+                !this.canRelease(w) ||
+                w.failed ||
+                this.members(w.scope.slice(8)).length !== 1,
+            )
+          )
+            throw Error("请先结束后台任务、共享会话或终端，再切换连接");
+          for (const w of active) await this.release(w.scope, w.stats.id, true);
+        });
       });
       this.reservations = change.catch(() => {});
       await change;
@@ -1163,10 +1184,15 @@ export class SandboxHost {
         checked(await readFile(this.opts.base, "utf8")).backend?.cube;
       const file = fixed ? this.opts.base : this.connections?.file;
       if (!file) throw Error("请先配置 Cube 连接");
-      const admin = new CubeAdmin(this.directory, file);
       try {
-        if (op === "templates") templates = await admin.templates();
-        else reconciliation = await admin.reconcile();
+        if (op === "templates" && req.text !== undefined) {
+          if (fixed || !this.connections) throw Error("管理员配置不可覆盖");
+          templates = await this.connections.discover(req);
+        } else {
+          const admin = new CubeAdmin(this.directory, file);
+          if (op === "templates") templates = await admin.templates();
+          else reconciliation = await admin.reconcile();
+        }
       } catch {
         throw Error("无法查询 Cube，请核对控制面地址、网络和 API Key 权限");
       }

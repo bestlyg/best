@@ -147,6 +147,27 @@ function reply(body, res) {
 const server = createServer(async (req, res) => {
   const data = [];
   for await (const chunk of req) data.push(chunk);
+  if (
+    req.url?.startsWith("/v2/templates?") &&
+    req.headers["x-api-key"] === "test-only-not-a-real-key"
+  ) {
+    return res.writeHead(200, { "Content-Type": "application/json" }).end(
+      JSON.stringify([
+        {
+          templateID: "node-linux",
+          names: ["Node LTS"],
+          buildStatus: "ready",
+          cpuCount: 2,
+          memoryMB: 4096,
+        },
+        {
+          templateID: "pending-build",
+          names: ["NotReady"],
+          buildStatus: "building",
+        },
+      ]),
+    );
+  }
   if (req.url != "/v1/messages" || req.headers["x-api-key"] !== env.BS_MOCK_KEY)
     return res.writeHead(404).end();
   reply(JSON.parse(Buffer.concat(data).toString()), res);
@@ -555,12 +576,22 @@ async function verify() {
     await exact("已配置").waitFor();
   };
   await backend("Cube");
-  await p.getByLabel("控制面地址").fill("https://control.example.invalid");
+  await p.getByLabel("控制面地址").fill("http://127.0.0.1:" + modelPort);
   await p.getByLabel("来宾地址").fill("https://guest.example.invalid");
-  await p.getByLabel("模板", { exact: true }).fill("node-linux");
+
   await p
     .getByLabel("API Key", { exact: true })
     .fill("test-only-not-a-real-key");
+  await exact("查询可用模板").click();
+  await p.getByText(/1 \/ 2 个模板就绪/).waitFor();
+  await button(/^就绪模板 ·/).click();
+  assert.equal(await p.getByText(/NotReady/).count(), 0);
+  await exact("Node LTS (node-linux) · 2 vCPU · 4096 MiB 内存").click();
+  assert.equal(
+    await p.getByLabel("模板", { exact: true }).inputValue(),
+    "node-linux",
+  );
+  await shot("cube-picker");
   await saveBackend();
   assert.equal(await p.getByLabel("API Key", { exact: true }).inputValue(), "");
   await shot("backend-cube");

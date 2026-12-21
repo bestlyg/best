@@ -216,8 +216,8 @@ const templates = await admin.templates()
 const report = await admin.reconcile()
 ```
 
-`admin.templates()` 优先通过 E2B 客户端查询 `/v2/templates`，最多十页，每页 100 项。仅当首页返回 404 时，才向同一控制面的 `/templates` 查询 Cube 模板，将 `templateID` 和 `aliases` 转成 `id` 和 `names`。此接口的响应上限为 4 MiB，最多返回前 1000 项。认证失败、超时和后续分页错误直接报错。
+`admin.templates()` 优先查询 E2B 兼容的 `/v2/templates`，每次请求 100 条，跟随 `x-next-token` 最多十页。仅当首页返回 404 时，才向同一控制面的 `/templates` 查询原生列表。整个查询共用 10 秒和 4 MiB 响应预算，最多保留 1000 项。遇到重定向、认证失败或后续分页错误时终止查询。
 
-用 `more` 判断是否截断。查询模板不会授予使用权限。固定清单由管理员审核后写入模板 ID。
+`items` 中的 `id` 和 `names` 代表模板 ID 和别名，`status` 是大写的构建状态。可选字段 `cpuCount`、`memoryMB` 和 `diskSizeMB` 表示 vCPU 数、内存和磁盘容量，容量单位为 MiB。`more` 为真表示还有未展示的模板。个人连接可以[选择就绪模板](./dsh#cube-templates)。发现模板不会授予使用权限，固定清单仍由管理员配置。
 
 清理只检查本机该控制面下的私有租约记录，跳过未满一分钟、进程仍在或创建时间不匹配的实例。`pending` 为待确认 ID，`unknown` 需人工复核。仅在核实后调用 `admin.reconcile(["已确认的实例ID"])`。没有记录的 VM、其他机器或其他部署的 VM 不在清理范围内。

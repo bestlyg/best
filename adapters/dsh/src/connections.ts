@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
+import { cubeTemplates } from "./cube.js";
 import { SandboxConfig } from "best-sandbox";
 import {
   checked,
@@ -29,6 +30,11 @@ function checkEndpoint(value: string) {
     throw Error(
       "Cube 需要不含凭据、查询参数或片段的 HTTPS 地址。本机回环地址也可使用 HTTP",
     );
+}
+
+function checkKey(key: unknown): asserts key is string {
+  if (typeof key !== "string" || !/^[\x21-\x7e]{1,4096}$/.test(key))
+    throw Error("请填写有效的 API Key");
 }
 
 // One private connection per backend and owner. Drafts select a backend by
@@ -68,7 +74,26 @@ export class Connections {
     return { saved, approved, view };
   }
 
-  async change(req: Request, fixed?: Config) {
+  // Draft discovery never reads a saved key or writes the candidate connection.
+  async discover(req: Request) {
+    const { view } = await this.read();
+    if (!Object.hasOwn(view.entries, "cube") || req.revision !== view.revision)
+      throw Error("Cube 连接不可编辑或已变化");
+    if (!req.text || Buffer.byteLength(req.text) > maxSize)
+      throw Error("无效草稿");
+    const draft = JSON.parse(req.text);
+    if (Object.keys(draft).some((k) => k !== "endpoint" && k !== "apiKey"))
+      throw Error("无效草稿");
+    checkEndpoint(draft.endpoint);
+    checkKey(draft.apiKey);
+    return cubeTemplates({ apiUrl: draft.endpoint, apiKey: draft.apiKey });
+  }
+
+  async change(
+    req: Request,
+    fixed?: Config,
+    beforeCommit?: (release: unknown) => Promise<void>,
+  ) {
     const { saved, view } = await this.read(fixed);
     const kind = req.id;
     if (!kind || !Object.hasOwn(view.entries, kind))
@@ -79,6 +104,7 @@ export class Connections {
     const oldKey = previous?.api_key_file;
     const tmp = this.file + "." + randomUUID();
     let newKey: string | undefined;
+    let release: unknown;
     await mkdir(this.directory, { recursive: true, mode: 0o700 });
     try {
       if (req.op === "remove-backend") {
@@ -93,9 +119,12 @@ export class Connections {
           throw Error("连接信息格式错误或内容过长");
         }
         const { settings, apiKey } = body ?? {};
+        release = body?.release;
         if (
           !settings ||
-          Object.keys(body).some((k) => k !== "settings" && k !== "apiKey") ||
+          Object.keys(body).some(
+            (k) => k !== "settings" && k !== "apiKey" && k !== "release",
+          ) ||
           typeof settings !== "object" ||
           Array.isArray(settings) ||
           Object.keys(settings).some(
@@ -114,11 +143,7 @@ export class Connections {
         }
         if (kind === "cube" || kind === "e2b") {
           if (apiKey !== undefined) {
-            if (
-              typeof apiKey !== "string" ||
-              !/^[\x21-\x7e]{1,4096}$/.test(apiKey)
-            )
-              throw Error("请填写有效的 API Key");
+            checkKey(apiKey);
             const path = join(
               this.directory,
               "connection-" + randomUUID() + ".key",
@@ -145,6 +170,7 @@ export class Connections {
       const next = serialize({ backend: saved });
       checked(next);
       await writeFile(tmp, next, { mode: 0o600, flag: "wx" });
+      await beforeCommit?.(release);
       await rename(tmp, this.file);
     } catch (error) {
       if (newKey) await rm(newKey, { force: true });

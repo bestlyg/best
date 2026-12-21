@@ -3,7 +3,7 @@ import { readFile, opendir, rm } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 import { createHash } from "node:crypto";
 import { hostname } from "node:os";
-import { checked } from "@best-sandbox/ui/model";
+import { checked, type CubeTemplate } from "@best-sandbox/ui/model";
 
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 const valid = (id: string) => /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(id);
@@ -17,49 +17,72 @@ function dead(pid: number) {
     return (error as NodeJS.ErrnoException).code === "ESRCH";
   }
 }
-// Some Cube control planes expose a single template list with aliases.
-async function cubeTemplates(opts: {
-  apiUrl: string;
-  apiKey: string;
-  requestTimeoutMs: number;
-}) {
-  const response = await fetch(opts.apiUrl.replace(/\/+$/, "") + "/templates", {
-    headers: { "X-API-Key": opts.apiKey },
-    signal: AbortSignal.timeout(opts.requestTimeoutMs),
-    redirect: "error",
-  });
-  if (!response.ok || !response.body) {
-    await response.body?.cancel();
-    throw Error(`Cube template list failed (HTTP ${response.status})`);
-  }
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > 4 * 1024 * 1024) {
-      await reader.cancel();
-      throw Error("Cube template list too large");
+// Both APIs must obey the same redirect, response size and credential rules.
+// Only a missing v2 route on the first request permits the native list.
+export async function cubeTemplates(opts: { apiUrl: string; apiKey: string }) {
+  const items: CubeTemplate[] = [];
+  const signal = AbortSignal.timeout(10000);
+  const root = opts.apiUrl.replace(/\/+$/, "");
+  let token: string | null = null,
+    native = false;
+  let left = 4 * 1024 * 1024;
+  for (let page = 0; page < 10; page++) {
+    const query = new URLSearchParams({ limit: "100" });
+    if (token) query.set("nextToken", token);
+    const response = await fetch(
+      root + (native ? "/templates" : "/v2/templates?" + query),
+      {
+        headers: { "X-API-Key": opts.apiKey },
+        signal,
+        redirect: "error",
+      },
+    );
+    if (!response.ok || !response.body) {
+      await response.body?.cancel();
+      if (!page && !native && response.status === 404) {
+        native = true;
+        continue;
+      }
+      throw Error("Cube template request failed");
     }
-    chunks.push(value);
+    const chunks: Uint8Array[] = [];
+    for await (const chunk of response.body) {
+      if ((left -= chunk.byteLength) < 0)
+        throw Error("Cube template list too large");
+      chunks.push(chunk);
+    }
+    const rows: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    if (!Array.isArray(rows)) throw Error("Invalid Cube template list");
+    for (const row of rows) {
+      if (items.length === 1000) return { items, more: true };
+      const id = row?.templateID;
+      const names = (native ? row?.aliases : row?.names) ?? [];
+      const safe = (v: unknown) =>
+        typeof v === "string" &&
+        v.length <= 256 &&
+        !/[\x00-\x1f\x7f]/.test(v) &&
+        !v.includes(opts.apiKey);
+      if (
+        !safe(id) ||
+        !valid(id) ||
+        !Array.isArray(names) ||
+        !names.every(safe)
+      )
+        throw Error("Invalid Cube template");
+      const item: CubeTemplate = { id, names };
+      const status = native ? row.status : row.buildStatus;
+      if (safe(status) && /^[a-z_]{1,32}$/i.test(status))
+        item.status = status.toUpperCase();
+      for (const k of ["cpuCount", "memoryMB", "diskSizeMB"] as const) {
+        if (Number.isSafeInteger(row[k]) && row[k] > 0) item[k] = row[k];
+      }
+      items.push(item);
+    }
+    token = native ? null : response.headers.get("x-next-token");
+    if (!token || items.length === 1000) break;
+    if (token.length > 4096) throw Error("Invalid Cube page token");
   }
-  const rows: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-  if (!Array.isArray(rows)) throw Error("Invalid Cube template list");
-  const items = rows.slice(0, 1000).map((row) => {
-    const names: unknown = row?.aliases ?? [];
-    const id: unknown = row?.templateID;
-    if (
-      typeof id !== "string" ||
-      !valid(id) ||
-      !Array.isArray(names) ||
-      !names.every((name) => typeof name === "string")
-    )
-      throw Error("Invalid Cube template");
-    return { id, names };
-  });
-  return { items, more: rows.length > items.length };
+  return { items, more: !!token };
 }
 
 // Local, private ledger only. There is no tenant-wide list-and-delete operation.
@@ -112,24 +135,7 @@ export class CubeAdmin {
   }
   /** Host-only discovery. The operator chooses which template to grant in the base file. */
   async templates() {
-    const { client, opts } = await this.connect();
-    const pages = client.Template.list({ ...opts, limit: 100 });
-    const result: { id: string; names: string[] }[] = [];
-    for (let i = 0; pages.hasNext && i < 10; i++) {
-      try {
-        for (const item of await pages.nextItems())
-          result.push({ id: item.templateId, names: item.names });
-      } catch (error) {
-        if (
-          i === 0 &&
-          error instanceof client.TemplateError &&
-          error.statusCode === 404
-        )
-          return cubeTemplates(opts);
-        throw error;
-      }
-    }
-    return { items: result, more: pages.hasNext };
+    return cubeTemplates((await this.connect()).opts);
   }
   /** Only recheck local leases left by a dead process. Explicit IDs are required to kill. */
   async reconcile(confirm: readonly string[] = []) {

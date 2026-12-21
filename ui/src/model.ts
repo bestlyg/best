@@ -100,6 +100,14 @@ export type Instance = {
     endedAt: number;
   }[];
 };
+export type CubeTemplate = {
+  id: string;
+  names: string[];
+  status?: string;
+  cpuCount?: number;
+  memoryMB?: number;
+  diskSizeMB?: number;
+};
 export type Snapshot = {
   text: string;
   revision: string;
@@ -124,7 +132,7 @@ export type Snapshot = {
     volumeRevision?: string;
     cube: boolean;
   };
-  templates?: { items: { id: string; names: string[] }[]; more: boolean };
+  templates?: { items: CubeTemplate[]; more: boolean };
   reconciliation?: { pending: string[]; unknown: string[] };
 };
 export type Request = {

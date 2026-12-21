@@ -105,6 +105,8 @@ pnpm run examples
 
 `pnpm run examples` 逐个进入 `examples/` 下的应用目录，从各自的入口启动，核对输出并运行 TypeScript 严格类型检查。Python 验证使用隔离环境，只安装该项目声明的依赖。
 
+云端传输共用 `contracts/cloud-frames.json`，检查重复结果、截断、损坏的帧和结果之后的回调。用 `uv run --locked pytest -q integration/test_cloud.py` 验证官方客户端访问回环控制面及来宾。DSH 的 `connections.test.mjs` 还验证首次查询、模板分页、拒绝重定向、连接替换与检查点保存失败。Web 测试在独立 profile 中通过回环服务验证就绪模板选择。以上测试不需要购买 VM，也不能证明某个生产模板可用。
+
 命令测试共用 `contracts/command.json`。每一行依次给出 Bash 命令、退出码、标准输出和标准错误。运行 `uv run --locked pytest -q python/tests/test_command.py` 和 `pnpm run build && node --test typescript/test/command.test.mjs` 可单独比对两端解析和校验行为。
 
 Python 修改直接通过 uv 运行。TypeScript 修改先执行 `pnpm run build` 更新编译产物。两端分别实现进程隔离、文件投影和回调，需要各自运行相关测试。
