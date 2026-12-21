@@ -74,3 +74,54 @@ test("directory reads a slice beyond the whole-file fallback budget", async (t) 
   );
   await assert.rejects(s.vfs.readRange("/remote/file", 0, 1), /limit/);
 });
+
+test("nested indexes skip traversal, retain visible paths and share the search budget", async (t) => {
+  const calls = [],
+    closed = [];
+  class Index extends b.MemoryVolume {
+    async *searchCandidates(path, glob, pattern, limit) {
+      calls.push([path, glob, pattern, limit]);
+      try {
+        yield "ok.txt";
+        yield "hidden";
+      } finally {
+        closed.push(path);
+      }
+    }
+    async *iterDir() {
+      throw Error("indexed subtree must not be scanned");
+    }
+  }
+  const indexed = new Index({
+    "tenant/ok.txt": "abc",
+    "tenant/hidden": "secret",
+  });
+  const tree = new b.CompositeVolume({
+    db: new b.SubVolume(indexed, "tenant"),
+    local: new b.MemoryVolume({ a: "text" }),
+    blocked: indexed,
+  });
+  const box = b.Sandbox.create({ mounts: { "/docs": tree } });
+  t.after(() => box.close());
+  const { vfs } = await box.spawn({
+    permissions: { denyRead: ["/docs/db/hidden", "/docs/blocked"] },
+  });
+  assert.deepEqual((await vfs.find("/docs", "db/*.txt", "abc", 10)).sort(), [
+    "/docs/db/ok.txt",
+    "/docs/local/a",
+  ]);
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0].slice(0, 3), ["tenant", "**/*", "abc"]);
+  assert.ok(calls[0][3] > 0 && calls[0][3] <= 7);
+  assert.deepEqual(await vfs.find("/docs/db", "*.txt", "abc"), [
+    "/docs/db/ok.txt",
+  ]);
+  assert.deepEqual(calls.at(-1), ["tenant", "*.txt", "abc", 4096]);
+  await assert.rejects(vfs.find("/docs/db", "*", undefined, 1), /budget/);
+  assert.deepEqual(closed, ["tenant", "tenant", "tenant"]);
+  await assert.rejects(
+    vfs.find("/docs/db", "*", undefined, 8, AbortSignal.abort()),
+    /abort/i,
+  );
+  assert.equal(calls.length, 3);
+});

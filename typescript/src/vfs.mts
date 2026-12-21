@@ -296,7 +296,6 @@ export class VirtualFileSystem {
   ) {
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100000)
       throw RangeError("Invalid search limit");
-    const [v, p] = this.resolve(path, "listDir");
     const files: string[] = [];
     let remaining = limit,
       bytes = 4 << 20;
@@ -305,24 +304,33 @@ export class VirtualFileSystem {
       if (--remaining < 0 || (bytes -= Buffer.byteLength(name) + 64) < 0)
         throw Error("Search budget exceeded");
     };
-    const indexed = v.searchCandidates(p, glob, pattern, limit);
-    if (indexed) {
-      for await (const candidate of indexed) {
-        const full = path + "/" + validateVolumePath(candidate);
-        charge(full);
-        if (!this.permissions.denies(full)) files.push(full);
-      }
-    } else {
-      const queue = [path];
-      while (queue.length) {
-        const dir = queue.pop()!;
-        for await (const entry of this.entries(dir, (e) =>
-          charge(dir + "/" + e.name),
-        )) {
-          const full = dir + "/" + entry.name;
-          if (entry.type === "directory") queue.push(full);
-          else files.push(full);
+    const queue = [path];
+    while (queue.length) {
+      signal?.throwIfAborted();
+      const dir = queue.pop()!;
+      const [v, p] = this.resolve(dir, "listDir");
+      // Each child may have its own index. Only the search root shares the
+      // caller's glob base. A broader hint avoids dropping nested matches.
+      const indexed = v.searchCandidates(
+        p,
+        dir === path ? glob : "**/*",
+        pattern,
+        Math.max(1, remaining),
+      );
+      if (indexed) {
+        for await (const candidate of indexed) {
+          const full = dir + "/" + validateVolumePath(candidate);
+          charge(full);
+          if (!this.permissions.denies(full)) files.push(full);
         }
+        continue;
+      }
+      for await (const entry of this.entries(dir, (e) =>
+        charge(dir + "/" + e.name),
+      )) {
+        const full = dir + "/" + entry.name;
+        if (entry.type === "directory") queue.push(full);
+        else files.push(full);
       }
     }
     return files;

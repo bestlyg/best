@@ -38,6 +38,8 @@ const mounts = { "/project": new SubVolume(store, "teams/a") }
 
 来源必须允许读取和列举。子目录下新增的文件也会出现在后续视图里。如果只授权当次选中的文件，请改用[清单卷](./manifest)。嵌套目录卷必须使用普通模式，`bind` 只适用于顶层挂载。
 
+调用 `vfs.find` 时，子目录卷将受限前缀传给源卷索引，返回路径只展示挂载后的目录名。详见[索引搜索](./vfs#indexed-search)。
+
 ## 相关接口
 
 - [Python 的 SubVolume](../api/python/subvolume)

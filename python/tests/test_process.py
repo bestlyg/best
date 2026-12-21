@@ -74,3 +74,48 @@ async def test_range_native_and_fallback_budget(tmp_path):
                 await s.vfs.read_range("/remote/file", 0, 1)
     finally:
         await box.close()
+
+
+async def test_search_routes_nested_indexes_and_scans_only_unindexed_children():
+    calls, closed = [], []
+
+    class Index(b.MemoryVolume):
+        async def search_candidates(self, path, glob, pattern, limit):
+            calls.append((path, glob, pattern, limit))
+            try:
+                yield "ok.txt"
+                yield "hidden"
+            finally:
+                closed.append(path)
+
+        async def iterdir(self, path):
+            raise AssertionError("indexed subtree must not be scanned")
+
+    indexed = Index({"tenant/ok.txt": b"abc", "tenant/hidden": b"secret"})
+    tree = b.CompositeVolume(
+        {
+            "db": b.SubVolume(indexed, "tenant"),
+            "local": b.MemoryVolume({"a": b"text"}),
+            "blocked": indexed,
+        }
+    )
+    box = b.Sandbox.create(mounts={"/docs": tree})
+    try:
+        async with box.spawn(
+            permissions=b.SandboxPermissions(
+                deny_read=("/docs/db/hidden", "/docs/blocked")
+            )
+        ) as s:
+            assert sorted(await s.vfs.find("/docs", "db/*.txt", "abc", 10)) == [
+                "/docs/db/ok.txt",
+                "/docs/local/a",
+            ]
+            assert len(calls) == 1 and calls[0][:3] == ("tenant", "**/*", "abc")
+            assert 0 < calls[0][-1] <= 7
+            assert await s.vfs.find("/docs/db", "*.txt", "abc") == ["/docs/db/ok.txt"]
+            assert calls[-1] == ("tenant", "*.txt", "abc", 4096)
+            with pytest.raises(ValueError, match="budget"):
+                await s.vfs.find("/docs/db", limit=1)
+            assert closed == ["tenant"] * 3
+    finally:
+        await box.close()

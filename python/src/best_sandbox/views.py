@@ -171,6 +171,11 @@ class SubVolume(_Projection):
     def _route(self, path):
         return self._sources[0], self._prefix + "/" + validate_volume_path(path)
 
+    def search_candidates(self, path: str, glob: str, pattern: str | None, limit: int):
+        source = self._sources[0]
+        key = self._route(path)[1] if path else self._prefix
+        return source.search_candidates(key, glob, pattern, limit)
+
     async def iterdir(self, path: str) -> AsyncIterator[VolumeEntry]:
         key = self._route(path)[1] if path else self._prefix
         async for child in _children(self._sources[0], key):
@@ -199,6 +204,12 @@ class CompositeVolume(_Projection):
         if not key:
             raise IsADirectoryError(path)
         return source, key
+
+    def search_candidates(self, path: str, glob: str, pattern: str | None, limit: int):
+        if not path:
+            return None
+        source, key = self._split(path)
+        return source.search_candidates(key, glob, pattern, limit)
 
     async def iterdir(self, path: str) -> AsyncIterator[VolumeEntry]:
         if not path:

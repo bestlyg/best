@@ -167,6 +167,22 @@ try {
 
 完整成员见 [Python API](../api/python/virtualfilesystem) 和 [TypeScript API](../api/typescript/virtualfilesystem)。
 
+## 用索引缩小搜索范围 {#indexed-search}
+
+`await session.vfs.find("/docs", "**/*.txt", "invoice")` 在两端都返回候选文件的逻辑路径。最后两个参数是文件名和内容提示。宿主还需在授权范围内核实文件名和内容，不能直接把候选路径当作匹配结果。
+
+数据源可以在 Python 实现 `search_candidates`，在 TypeScript 实现 `searchCandidates`。返回相对当前查询目录的路径流。没有索引时，返回 `None` 或 `undefined`，VFS 只遍历该子树。空结果流表示索引已查完，不再遍历。索引必须覆盖所有可能匹配的文件。
+
+下面以远程文档和本地笔记组成的[组合卷](./composite)为例。
+
+| 查询位置 | 宿主如何处理 |
+| --- | --- |
+| `/docs/remote` | 把原始 glob 和内容提示转给远程索引 |
+| `/docs` | 先列出可见来源。远程索引收到相对子目录的宽泛提示 `**/*`，避免原始 glob 中的 `remote/` 前缀造成漏查。本地未建索引的目录继续逐层列举 |
+| 被禁止的子目录 | 在遍历到该入口前过滤。上层索引返回的候选仍须经过路径和权限检查 |
+
+默认最多计入 4096 项，另有 4 MiB 路径预算。列举得到的目录项和索引返回的候选共同计数，包含之后被过滤的条目。超限时查询报错。DSH Provider 的文件搜索使用该接口，来宾中直接执行的 `find` 和 `grep` 仍按挂载协议读取文件。
+
 ## 动态授权只读资源
 
 在宿主完成鉴权后，使用会话的 `set_resource` 或 `setResource` 发布一个新的顶层只读目录。它与脚本共用队列，前一个脚本完成后才会变更。相同路径可替换，传入空值即撤销。不要在等待当前脚本返回的命令回调中等待同一队列。

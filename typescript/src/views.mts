@@ -172,6 +172,16 @@ export class SubVolume extends Projection {
   route(path: string): Route {
     return [this.sources[0], this.prefix + "/" + validateVolumePath(path)];
   }
+  override searchCandidates(
+    path: string,
+    glob: string,
+    pattern: string | undefined,
+    limit: number,
+  ): AsyncIterable<string> | undefined {
+    const source = this.sources[0],
+      key = path ? this.route(path)[1] : this.prefix;
+    return source.searchCandidates(key, glob, pattern, limit);
+  }
   override async *iterDir(path: string): AsyncIterable<VolumeEntry> {
     yield* children(this.sources[0], path ? this.route(path)[1] : this.prefix);
   }
@@ -199,6 +209,16 @@ export class CompositeVolume extends Projection {
     const item = this.split(path);
     if (!item[1]) throw Error("Expected a file");
     return item;
+  }
+  override searchCandidates(
+    path: string,
+    glob: string,
+    pattern: string | undefined,
+    limit: number,
+  ): AsyncIterable<string> | undefined {
+    if (!path) return undefined;
+    const [source, key] = this.split(path);
+    return source.searchCandidates(key, glob, pattern, limit);
   }
   override async *iterDir(path: string): AsyncIterable<VolumeEntry> {
     if (!path)

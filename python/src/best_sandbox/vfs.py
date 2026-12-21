@@ -279,7 +279,6 @@ class VirtualFileSystem:
         """Return visible candidates. The caller verifies the pattern and actual content."""
         if type(limit) is not int or not 1 <= limit <= 100000:
             raise ValueError("Invalid search limit")
-        v, p = self._resolve(path, "listdir")
         remaining, budget = limit, 4 << 20
         files = []
 
@@ -290,23 +289,33 @@ class VirtualFileSystem:
             if remaining < 0 or budget < 0:
                 raise ValueError("Search budget exceeded")
 
-        indexed = v.search_candidates(p, glob, pattern, limit)
-        if indexed is not None:
-            async for candidate in indexed:
-                full = path + "/" + validate_volume_path(candidate)
-                charge(full)
-                if not self._permissions.denies(full):
-                    files.append(full)
-        else:
-            queue = [path]
-            while queue:
-                directory = queue.pop()
-                async for e in self._entries(
-                    directory,
-                    lambda item, parent=directory: charge(parent + "/" + item.name),
-                ):
-                    full = directory + "/" + e.name
-                    (queue if e.type == "directory" else files).append(full)
+        queue = [path]
+        while queue:
+            directory = queue.pop()
+            v, p = self._resolve(directory, "listdir")
+            # A composite's children may have independent indexes. The original
+            # glob is relative to the search root, not to the child directory.
+            indexed = v.search_candidates(
+                p, glob if directory == path else "**/*", pattern, max(1, remaining)
+            )
+            if indexed is not None:
+                try:
+                    async for candidate in indexed:
+                        full = directory + "/" + validate_volume_path(candidate)
+                        charge(full)
+                        if not self._permissions.denies(full):
+                            files.append(full)
+                finally:
+                    close = getattr(indexed, "aclose", None)
+                    if close is not None:
+                        await close()
+                continue
+            async for e in self._entries(
+                directory,
+                lambda item, parent=directory: charge(parent + "/" + item.name),
+            ):
+                full = directory + "/" + e.name
+                (queue if e.type == "directory" else files).append(full)
         return files
 
     @_tracked

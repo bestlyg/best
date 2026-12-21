@@ -44,6 +44,8 @@ const mounts = { "/assets": view }
 
 所有子树都只读，底层卷允许写入也一样。需要不同权限或挂载方式时，给它们分配不同的顶层挂载点。要把多份文件放在同一个目录下，用[清单卷](./manifest)逐个指定公开名称。
 
+从组合卷根部调用 `vfs.find` 时，每个可见子卷各自选择索引查询或目录遍历，所有子树共用搜索预算。详见[索引搜索](./vfs#indexed-search)。
+
 ## 相关接口
 
 - [Python 的 CompositeVolume](../api/python/compositevolume)

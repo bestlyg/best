@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:OverlayVolume -->
 
-类 · `from best_sandbox import OverlayVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/views.py#L260)
+类 · `from best_sandbox import OverlayVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/views.py#L271)
 
 **方法索引**　[`__init__`](#overlayvolume-init) · [`execution_view`](#overlayvolume-execution-view) · [`list_tree`](#overlayvolume-list-tree) · [`metadata_sizes`](#overlayvolume-metadata-sizes) · [`listdir`](#overlayvolume-listdir) · [`search_candidates`](#overlayvolume-search-candidates) · [`rename`](#overlayvolume-rename) · [`mkdir`](#overlayvolume-mkdir) · [`rmdir`](#overlayvolume-rmdir) · [`stat`](#overlayvolume-stat) · [`iterdir`](#overlayvolume-iterdir) · [`read`](#overlayvolume-read) · [`read_range`](#overlayvolume-read-range) · [`commit`](#overlayvolume-commit) · [`unlink`](#overlayvolume-unlink)
 

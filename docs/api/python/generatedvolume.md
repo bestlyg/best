@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:GeneratedVolume -->
 
-类 · `from best_sandbox import GeneratedVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/views.py#L212)
+类 · `from best_sandbox import GeneratedVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/views.py#L223)
 
 **方法索引**　[`__init__`](#generatedvolume-init) · [`execution_view`](#generatedvolume-execution-view) · [`list_tree`](#generatedvolume-list-tree) · [`metadata_sizes`](#generatedvolume-metadata-sizes) · [`listdir`](#generatedvolume-listdir) · [`search_candidates`](#generatedvolume-search-candidates) · [`stat`](#generatedvolume-stat) · [`commit`](#generatedvolume-commit) · [`unlink`](#generatedvolume-unlink) · [`rename`](#generatedvolume-rename) · [`mkdir`](#generatedvolume-mkdir) · [`rmdir`](#generatedvolume-rmdir) · [`iterdir`](#generatedvolume-iterdir) · [`read`](#generatedvolume-read) · [`read_range`](#generatedvolume-read-range)
 

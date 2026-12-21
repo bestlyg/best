@@ -11,9 +11,9 @@ pageClass: api-reference api-detail
 
 <!-- api:CompositeVolume -->
 
-类 · `import { CompositeVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/views.mts#L180)
+类 · `import { CompositeVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/views.mts#L190)
 
-**方法索引**　[`constructor`](#compositevolume-constructor) · [`executionView`](#compositevolume-executionview) · [`listTree`](#compositevolume-listtree) · [`metadataSizes`](#compositevolume-metadatasizes) · [`searchCandidates`](#compositevolume-searchcandidates) · [`listDir`](#compositevolume-listdir) · [`read`](#compositevolume-read) · [`stat`](#compositevolume-stat) · [`readRange`](#compositevolume-readrange) · [`commit`](#compositevolume-commit) · [`unlink`](#compositevolume-unlink) · [`rename`](#compositevolume-rename) · [`mkdir`](#compositevolume-mkdir) · [`rmdir`](#compositevolume-rmdir) · [`iterDir`](#compositevolume-iterdir)
+**方法索引**　[`constructor`](#compositevolume-constructor) · [`executionView`](#compositevolume-executionview) · [`listTree`](#compositevolume-listtree) · [`metadataSizes`](#compositevolume-metadatasizes) · [`listDir`](#compositevolume-listdir) · [`read`](#compositevolume-read) · [`stat`](#compositevolume-stat) · [`readRange`](#compositevolume-readrange) · [`commit`](#compositevolume-commit) · [`unlink`](#compositevolume-unlink) · [`rename`](#compositevolume-rename) · [`mkdir`](#compositevolume-mkdir) · [`rmdir`](#compositevolume-rmdir) · [`searchCandidates`](#compositevolume-searchcandidates) · [`iterDir`](#compositevolume-iterdir)
 
 ## 成员与类型
 
@@ -50,16 +50,6 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="compositevolume-metadatasizes" data-path="metadataSizes" href="#compositevolume-metadatasizes"><code>metadataSizes()</code></a><br><code class="api-type">Promise&lt;readonly (number &#124; undefined)&#91;&#93; &#124; undefined&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 按输入顺序批量返回文件大小，单项可未知。整体省略时 SDK 以受限并发逐个查询。 |
 | <a class="api-member" id="compositevolume-metadatasizes-paths" data-path="metadataSizes.paths" href="#compositevolume-metadatasizes-paths"><code>paths</code></a><br><code class="api-type">readonly string&#91;&#93;</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 同一来源当前页的已授权相对文件路径，顺序与返回值一致。 |
-
-## `searchCandidates`
-
-| [`CompositeVolume`](#compositevolume) · `searchCandidates` | 作用与约束 |
-| --- | --- |
-| <a class="api-member" id="compositevolume-searchcandidates" data-path="searchCandidates" href="#compositevolume-searchcandidates"><code>searchCandidates()</code></a><br><code class="api-type">AsyncIterable&lt;string&gt; &#124; undefined</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 可选搜索下推，返回相对于查询目录的候选文件路径。返回空值时使用受限遍历。 |
-| <a class="api-member" id="compositevolume-searchcandidates-path" data-path="searchCandidates.path" href="#compositevolume-searchcandidates-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
-| <a class="api-member" id="compositevolume-searchcandidates-glob" data-path="searchCandidates.glob" href="#compositevolume-searchcandidates-glob"><code>glob</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 文件名筛选提示。不要漏掉可能匹配的路径。 |
-| <a class="api-member" id="compositevolume-searchcandidates-pattern" data-path="searchCandidates.pattern" href="#compositevolume-searchcandidates-pattern"><code>pattern</code></a><br><code class="api-type">string &#124; undefined</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 可选内容表达式，仅供可信索引预筛选。 |
-| <a class="api-member" id="compositevolume-searchcandidates-limit" data-path="searchCandidates.limit" href="#compositevolume-searchcandidates-limit"><code>limit</code></a><br><code class="api-type">number</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 候选路径数量上限。 |
 
 ## `listDir`
 
@@ -130,6 +120,16 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="compositevolume-rmdir" data-path="rmdir" href="#compositevolume-rmdir"><code>rmdir()</code></a><br><code class="api-type">Promise&lt;void&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 移除空目录，有剩余条目时失败。 |
 | <a class="api-member" id="compositevolume-rmdir-path" data-path="rmdir.path" href="#compositevolume-rmdir-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
 
+## `searchCandidates`
+
+| [`CompositeVolume`](#compositevolume) · `searchCandidates` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="compositevolume-searchcandidates" data-path="searchCandidates" href="#compositevolume-searchcandidates"><code>searchCandidates()</code></a><br><code class="api-type">AsyncIterable&lt;string&gt; &#124; undefined</code><br><small>方法返回</small> | 可选搜索下推，返回相对于查询目录的候选文件路径。返回空值时使用受限遍历。 |
+| <a class="api-member" id="compositevolume-searchcandidates-path" data-path="searchCandidates.path" href="#compositevolume-searchcandidates-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+| <a class="api-member" id="compositevolume-searchcandidates-glob" data-path="searchCandidates.glob" href="#compositevolume-searchcandidates-glob"><code>glob</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 文件名筛选提示。不要漏掉可能匹配的路径。 |
+| <a class="api-member" id="compositevolume-searchcandidates-pattern" data-path="searchCandidates.pattern" href="#compositevolume-searchcandidates-pattern"><code>pattern</code></a><br><code class="api-type">string &#124; undefined</code><br><small>参数 · 必填</small> | 可选内容表达式，仅供可信索引预筛选。 |
+| <a class="api-member" id="compositevolume-searchcandidates-limit" data-path="searchCandidates.limit" href="#compositevolume-searchcandidates-limit"><code>limit</code></a><br><code class="api-type">number</code><br><small>参数 · 必填</small> | 候选路径数量上限。 |
+
 ## `iterDir`
 
 | [`CompositeVolume`](#compositevolume) · `iterDir` | 作用与约束 |
@@ -143,6 +143,12 @@ pageClass: api-reference api-detail
 /** Present multiple sources as disjoint read-only child directories. */
 export declare class CompositeVolume extends Volume {
   constructor(children: Readonly<Record<string, Volume>>);
+  searchCandidates(
+    path: string,
+    glob: string,
+    pattern: string | undefined,
+    limit: number,
+  ): AsyncIterable<string> | undefined;
   iterDir(path: string): AsyncIterable<VolumeEntry>;
 }
 ```
