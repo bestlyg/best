@@ -12,17 +12,12 @@ export async function workspaceAction(host: SandboxHost, request: Request) {
     op = String(request.op);
   if (op === "workspace/route") {
     if (text !== "local" && text !== "sandbox") throw Error("无效执行位置");
-    host.route(session, text === "local");
+    await host.switchEnvironment(session, text === "local", id, revision);
   }
-  if (op === "workspace/select") host.select(session, text ?? "");
-  const live = await host.live(session);
-  if (
-    op === "workspace/info" ||
-    op === "workspace/select" ||
-    op === "workspace/route"
-  ) {
+  if (op === "workspace/info" || op === "workspace/route") {
+    const live = await host.live(session);
     return {
-      ...host.routeInfo(session),
+      ...host.routeInfo(session, live),
       presets: host.presets(),
       preset: host.selected(session),
       active: !!live,
@@ -36,13 +31,24 @@ export async function workspaceAction(host: SandboxHost, request: Request) {
       permission: live?.policy.mode,
       retained: !!live?.guest?.workers.size,
       running:
-        !!live &&
-        (live.busy > 0 ||
-          host.occupied(session) ||
-          (!!live.stats.running && !live.guest?.workers.size)),
+        host.occupied(session) ||
+        (!!live &&
+          (live.busy > 0 ||
+            (!!live.stats.running && !live.guest?.workers.size))),
       last: (await live?.journal.list())?.[0]?.time,
     };
   }
+  if (
+    ![
+      "workspace/list",
+      "workspace/download",
+      "workspace/upload",
+      "workspace/restore",
+      "workspace/empty",
+      "workspace/erase-history",
+    ].includes(op)
+  )
+    throw Error("未知工作区操作");
   return host.withSession(session, async (w) => {
     const browsing = op === "workspace/list" || op === "workspace/download";
     if (

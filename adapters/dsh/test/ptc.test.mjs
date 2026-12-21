@@ -34,7 +34,7 @@ async function setup(t, config = {}, mode = "native", docker = false) {
     mode,
     ptc: true,
     allowBackendManagement: true,
-    allowLocalHost: mode === "native",
+    allowLocalHost: false,
   });
   t.after(async () => {
     try {

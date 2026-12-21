@@ -51,11 +51,14 @@ export async function apply(context: Context) {
         if (!response.ok) throw Error(response.error.message);
         const data = JSON.parse(response.value);
         if (data.error) throw Error(data.error);
+        if ("op" in req && req.op === "save-routing")
+          window.dispatchEvent(
+            new CustomEvent("best-sandbox-change", { detail: "global" }),
+          );
         return data.value;
       };
       const host: ConsoleHost = control;
       for (const name of [
-        "conversation.hero.options",
         "conversation.session.panel.environment.row",
         "conversation.input.left",
       ]) {
@@ -64,13 +67,7 @@ export async function apply(context: Context) {
             { name, id: "best-sandbox", order: 15 },
             ({ sessionId }) => (
               <SessionPanel
-                seat={
-                  name.endsWith("row")
-                    ? "row"
-                    : name.endsWith("options")
-                      ? "hero"
-                      : "input"
-                }
+                seat={name.endsWith("row") ? "row" : "input"}
                 key={sessionId}
                 sessionId={sessionId}
                 control={control}

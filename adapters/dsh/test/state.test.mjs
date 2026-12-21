@@ -89,10 +89,21 @@ test("trusted presets, pinned downloads, LRU, job deferral and owner limits", as
   });
   attach("a");
   attach("b");
-  await assert.rejects(call("a", "select", undefined, "untrusted"));
-  await call("a", "select", undefined, "local");
+  await assert.rejects(call("a", "route", "local", "sandbox"), /沙盒配置/);
+  const { management } = await host.request({ op: "load", scope: "global" });
+  const enable = (defaultHost) =>
+    host.request({
+      op: "save-routing",
+      scope: "global",
+      revision: management.routing.revision,
+      text: JSON.stringify({ defaultHost, showSwitcher: true }),
+    });
+  await assert.rejects(enable("local"), /未允许/);
+  await enable("sandbox");
+  await assert.rejects(call("a", "route", "untrusted", "sandbox"), /未知环境/);
+  await call("a", "route", "local", "sandbox");
   const { version } = await call("a", "upload", "a", btoa("ab"));
-  await assert.rejects(call("a", "select", undefined, "local"));
+  await assert.rejects(call("a", "route", "local", "sandbox"), /实例已变化/);
   await assert.rejects(call("a", "download", "/workspace/a", "1", "old"));
   await assert.rejects(call("a", "upload", "../escape", btoa("ab")));
   const a = await host.live("a");
@@ -444,7 +455,7 @@ test("template allowlist keeps endpoint and network grants locked", async (t) =>
     JSON.stringify(key);
   await writeFile(base, preset("small"));
   await writeFile(key, "fixture");
-  const { attach, call } = await setup(t, {
+  const { host, attach, call } = await setup(t, {
     base,
     templates: { cube: ["large"] },
     presets: {
@@ -456,7 +467,7 @@ test("template allowlist keeps endpoint and network grants locked", async (t) =>
   });
   for (const name of ["bad", "host", "network", "allowed"]) {
     attach(name);
-    await call(name, "select", undefined, name);
+    host.select(name, name);
     if (name === "allowed") {
       await call(name, "list");
       assert.equal((await call(name, "info")).network, "deny");
@@ -476,7 +487,23 @@ test("owner routing needs host permission, a private idle session and explicit s
     allowLocalHost: true,
   });
   attach("first");
+  const initial = await call("first", "info");
+  assert.equal(initial.local, true);
+  assert.equal(initial.showSwitcher, false);
+  await assert.rejects(
+    call("first", "route", undefined, "sandbox"),
+    /沙盒配置/,
+  );
   host.beginTurn("first");
+  const { management } = await host.request({ op: "load", scope: "global" });
+  await host.request({
+    op: "save-routing",
+    scope: "global",
+    revision: management.routing.revision,
+    text: JSON.stringify({ defaultHost: "sandbox", showSwitcher: true }),
+  });
+  assert.equal((await call("first", "info")).local, true);
+  assert.equal((await call("first", "info")).showSwitcher, true);
   await assert.rejects(
     call("first", "route", undefined, "local"),
     /结束当前任务/,
@@ -485,8 +512,30 @@ test("owner routing needs host permission, a private idle session and explicit s
   assert.equal((await call("first", "route", undefined, "local")).local, true);
   await assert.rejects(call("first", "list"), /使用 DSH 本机/);
   await call("first", "route", undefined, "sandbox");
-  await call("first", "list");
-  await assert.rejects(call("first", "route", undefined, "local"), /释放实例/);
+  await call("first", "upload", "keep", btoa("saved"));
+  const { instanceId } = await call("first", "info");
+  await assert.rejects(
+    call("first", "route", undefined, "local", "stale"),
+    /实例已变化/,
+  );
+  const world = await host.live("first");
+  const failedSave = t.mock.method(world.journal, "save", async () => {
+    throw Error("checkpoint failed");
+  });
+  await assert.rejects(
+    call("first", "route", undefined, "local", instanceId),
+    /checkpoint failed/,
+  );
+  assert.equal(host.local("first"), false);
+  assert.equal(await host.live("first"), world);
+  failedSave.mock.restore();
+  await call("first", "route", undefined, "local", instanceId);
+  assert.equal(await host.live("first"), undefined);
+  await call("first", "route", undefined, "sandbox");
+  assert.equal(
+    atob((await call("first", "download", "/workspace/keep")).data),
+    "saved",
+  );
   await host.release("session:first");
   attach("child", "workspace-write", "first", true);
   for (const id of ["child", "first"])
@@ -496,6 +545,89 @@ test("owner routing needs host permission, a private idle session and explicit s
   await host.disposeSession("first");
   attach("first");
   assert.equal((await call("first", "info")).local, false);
+});
+test("routing is owner-scoped, validated, and applied only to new private sessions", async (t) => {
+  const { directory, host, attach, call } = await setup(t, {
+    mode: "native",
+    allowLocalHost: true,
+    ownerKey: "a",
+  });
+  const before = await host.request({ scope: "global", op: "load" });
+  const save = (value, scope = "global") =>
+    host.request({
+      scope,
+      op: "save-routing",
+      revision: before.management.routing.revision,
+      text: JSON.stringify(value),
+    });
+  const settings = { defaultHost: "sandbox", showSwitcher: true };
+  attach("local");
+  host.beginTurn("local");
+  host.endTurn("local");
+  attach("blank");
+  await assert.rejects(save(settings, "session:local"), /全局/);
+  await assert.rejects(save({ ...settings, defaultHost: "root" }));
+  await assert.rejects(save({ ...settings, showSwitcher: "true" }));
+  await assert.rejects(save({ ...settings, allowLocalHost: true }));
+  const after = await save(settings);
+  assert.equal(host.local("blank"), false);
+  assert.equal(after.text, before.text);
+  assert.equal(after.revision, before.revision);
+  await assert.rejects(save(settings), /重新加载/);
+  attach("local");
+  assert.ok(host.local("local"));
+  attach("new");
+  assert.equal(host.local("new"), false);
+  for (const [key, allowed] of [
+    ["a", true],
+    ["b", true],
+    ["a", false],
+  ]) {
+    const other = new SandboxHost({
+      directory,
+      mode: "native",
+      allowLocalHost: allowed,
+      ownerKey: key,
+    });
+    t.after(() => other.close());
+    const policy = {
+      sessionId: "s",
+      mode: "workspace-write",
+      workspaceRoot: directory,
+    };
+    other.attach(policy);
+    assert.equal(other.local("s"), allowed && key === "b");
+    assert.equal(other.routeInfo("s").showSwitcher, allowed && key === "a");
+    other.attach(
+      { ...policy, sessionId: "saved" },
+      undefined,
+      false,
+      undefined,
+      true,
+    );
+    assert.equal(other.local("saved"), false);
+    if (!allowed)
+      await assert.rejects(
+        other.request({
+          scope: "global",
+          op: "save-routing",
+          text: JSON.stringify(settings),
+        }),
+        /获准/,
+      );
+  }
+  await call("new", "route", undefined, "sandbox");
+  const hidden = await host.request({
+    scope: "global",
+    op: "save-routing",
+    revision: after.management.routing.revision,
+    text: JSON.stringify({ defaultHost: "local", showSwitcher: false }),
+  });
+  assert.equal(host.local("new"), false);
+  assert.equal(host.local("blank"), true);
+  assert.equal(hidden.management.routing.showSwitcher, false);
+  await assert.rejects(call("new", "route", undefined, "local"), /沙盒配置/);
+  assert.equal((await call("new", "list")).entries.length, 0);
 });
 test("running local jobs keep host selection locked until completion", async (t) => {
   let busy = true;

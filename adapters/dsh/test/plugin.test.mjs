@@ -692,6 +692,8 @@ test(
       if (type === "workspace-root/change") a.session.selected = data.host;
     };
     host.attach(ctx.sandboxPolicy.resolve({ session: a.session }));
+    assert.ok(host.local("rs"));
+    host.route("rs", false);
     await route.place(a, signal);
     assert.ok(a.session.selected.id.startsWith("best-"));
     assert.throws(() => route.check("rs", "other"));
@@ -754,6 +756,7 @@ test(
     await ctx.plugin((await import("@deepseek-ai/dsh-jobs-local")).default);
     ctx.jobs.attachController("test");
     host.attach(ctx.sandboxPolicy.resolve({ session: jobAgent.session }));
+    host.route("bg", false);
     await route.place(jobAgent, signal);
     const job = await ctx.tools.execute({
       agent: jobAgent,

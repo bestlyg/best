@@ -137,6 +137,11 @@ export type Snapshot = {
     capacity: number;
     idleSeconds: number;
     localHost: boolean;
+    routing?: {
+      defaultHost: "local" | "sandbox";
+      showSwitcher: boolean;
+      revision: string;
+    };
     platform: string;
     backends: string[];
     connections?: BackendConnections;
@@ -155,6 +160,7 @@ export type Request = {
     | "grant"
     | "revoke"
     | "save"
+    | "save-routing"
     | "save-backend"
     | "remove-backend"
     | "test-backend"

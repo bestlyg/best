@@ -227,7 +227,7 @@ function install(ctx: Context, options: HostOptions) {
         text: ({ session }) => {
           if (!session) return "";
           if (host.local(session.id))
-            return "The owner selected the local DSH host. Use DSH's current working directory and approval rules. Files from the isolated workspace are not automatically available.";
+            return "This session uses the local DSH host. Use DSH's current working directory and approval rules. Files from the isolated workspace are not automatically available.";
           return [
             "DSH tools target a BestSandbox guest. Use the current guest working directory and relative paths. Host project files and installed CLIs are not automatically available.",
             "For sandbox setup, first explain DSH 侧栏 → 沙盒配置. Choose 配置范围 (全局默认 / workspace / session) then 基础配置 → 运行环境, 文件挂载 → 新建数据卷 → 数据卷类型, 权限策略 or 资源限制. Use 宿主管理 for diagnostics and 运行实例 to save and release idle instances. Saved settings apply to new instances. New sources and connections require owner authorization and may be disabled by the operator. Check owner_can_add_sources and owner_can_add_connections before suggesting creation. The composer permission and execution host are separate controls. Never recommend blanket full access.",
@@ -237,8 +237,8 @@ function install(ctx: Context, options: HostOptions) {
             "For workspace-write use ordinary bash first. The adapter can run it in the current confined macOS or Docker guest when DSH has no nested runner. A missing nested runner does not imply missing outer confinement.",
             "validate_dsh_ui is local-only. Use plain Markdown here, without requesting genui or a host switch. Use only read and grep for /dsh-runtime/spill/ handles in the current guest.",
             "plugin_manager requires the local DSH host. The owner can manage plugins from the Plugins page." +
-              (host.localAllowed()
-                ? " To use that tool the owner must explicitly select DSH 本机 in the environment menu."
+              (host.showSwitcher() && host.localAllowed()
+                ? " To use that tool the owner can select DSH 本机 in the environment menu."
                 : ""),
             "If the guest reports that no sandbox runner is available, explain why the command was refused. Do not rerun it on the host or change the session permission mode. For a trusted command use DSH's per-command approval only with the user's agreement.",
           ]
@@ -300,6 +300,12 @@ function install(ctx: Context, options: HostOptions) {
         source,
         share,
         record?.version,
+        !!(
+          parent ||
+          session.header?.isSeeded ||
+          record ||
+          services.toolExecHosts?.selectionOf(session)
+        ),
       );
       if (!share && record?.preset && !host.selected(session.id))
         host.select(session.id, record.preset);

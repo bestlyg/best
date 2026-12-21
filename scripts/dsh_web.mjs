@@ -221,6 +221,10 @@ async function verify() {
   const port = await listen(reserve);
   await new Promise((done) => reserve.close(done));
   installLocal(run, "web", profile, packs);
+  assert.ok(
+    /allowLocalHost["']?\s*:\s*true/.test(run("web", "--dump-config")),
+    "installed bundle must allow local execution",
+  );
   const profileData = () =>
     JSON.parse(readFileSync(join(profile, "package.json")));
   mkdirSync(join(base, "repo"));
@@ -318,7 +322,7 @@ async function verify() {
       .click({ timeout: 3500 })
       .catch(() => {});
     await p.keyboard.press("Escape");
-    await button(/执行环境 ·/).waitFor();
+    await exact("沙盒配置").waitFor();
   };
   const submit = async (plan, title) => {
     calls = plan;
@@ -337,6 +341,49 @@ async function verify() {
     await button("允许一次").click();
   };
   await open();
+  const switcher = button(/^执行环境 ·/);
+  if (!testPtc) {
+    await submit([], "QA fresh host");
+    await exact("QA complete").waitFor();
+    assert.ok(prompts.some((t) => t.includes("uses the local DSH host")));
+    assert.ok(
+      offered.every(
+        (t) => t.includes("plugin_manager") && !t.includes("sandbox_manager"),
+      ),
+    );
+    assert.equal(await switcher.count(), 0);
+    assert.equal(await button(/沙盒工作区 ·/).count(), 0);
+  }
+  await exact("沙盒配置").click();
+  await button("默认执行环境 · DSH 本机").click();
+  await exact("默认沙盒").click();
+  await exact("执行环境设置已保存。默认值对新会话生效。").waitFor();
+  await p.getByText("新会话", { exact: true }).first().click();
+  await exact("会话执行环境").waitFor({ state: "hidden" });
+  await button(/沙盒工作区 · 默认沙盒/).click();
+  await p
+    .getByRole("dialog")
+    .getByText("沙盒工作区", { exact: true })
+    .waitFor();
+  assert.equal(await switcher.count(), 0);
+  assert.equal(await exact("DSH 本机").count(), 0);
+  await p.keyboard.press("Escape");
+  await exact("沙盒配置").click();
+  await button("默认执行环境 · 默认沙盒").waitFor();
+  await exact("显示执行环境切换按钮").click();
+  const routing = () =>
+    JSON.parse(readFileSync(join(base, "state/routing.json"), "utf8"));
+  await exact("执行环境设置已保存。默认值对新会话生效。").waitFor();
+  await until(() => routing().showSwitcher, "show host picker");
+  assert.equal(routing().defaultHost, "sandbox");
+  await p.getByText("新会话", { exact: true }).first().click();
+  await exact("会话执行环境").waitFor({ state: "hidden" });
+  await button(/^执行环境 · 默认沙盒$/).waitFor();
+  assert.equal(await p.getByRole("button", { name: /^执行环境 ·/ }).count(), 1);
+  await shot("sandbox-default");
+  console.log(
+    "default local, hidden picker and owner-configured sandbox default passed",
+  );
   if (testPtc) {
     const run = async (programs, title, approval) => {
       await submit(
@@ -421,8 +468,8 @@ async function verify() {
     await button("执行环境 · 默认沙盒").waitFor();
     await button(/执行环境 ·/).click();
     await exact("DSH 本机").click();
-    await exact("确认").click();
     await button("执行环境 · DSH 本机").waitFor();
+    assert.equal(await p.getByRole("dialog").count(), 0);
     await run(
       ["inspect([process.cwd(),typeof saved])"],
       "QA explicit local PTC",
@@ -485,11 +532,22 @@ async function verify() {
   console.log(
     "same-turn permission upgrade, downgrade and file continuity passed",
   );
+  await switcher.click();
+  await exact("DSH 本机").click();
+  await button(/^执行环境 · DSH 本机$/).waitFor();
+  assert.equal(await p.getByRole("dialog").count(), 0);
+  await switcher.click();
+  await exact("默认沙盒").click();
+  await button(/^执行环境 · 默认沙盒$/).waitFor();
+  assert.equal(await p.getByRole("dialog").count(), 0);
   await button(/沙盒工作区 ·/).click();
+  await exact("工作区").click();
+  await exact("case.txt").waitFor();
   await exact("保存并释放实例").click();
   await exact("保存并释放实例").waitFor({ state: "hidden" });
   await p.keyboard.press("Escape");
   await p.getByText("新会话", { exact: true }).first().click();
+  await exact("QA complete").waitFor({ state: "hidden" });
   await button("执行环境 · 默认沙盒").waitFor();
   const workspaceButton = button(/沙盒工作区 ·/);
   await workspaceButton.waitFor();
@@ -504,8 +562,8 @@ async function verify() {
   await button(/执行环境 ·/).click();
   await shot("hosts");
   await exact("DSH 本机").click();
-  await exact("确认").click();
   await button("执行环境 · DSH 本机").waitFor();
+  assert.equal(await p.getByRole("dialog").count(), 0);
   const manager = managerCalls(runtime);
   await submit(
     manager.map((a) => ["plugin_manager", a]),
@@ -531,9 +589,7 @@ async function verify() {
       (t) => t.includes("plugin_manager") && !t.includes("sandbox_manager"),
     ),
   );
-  assert.ok(
-    prompts.some((t) => t.includes("owner selected the local DSH host")),
-  );
+  assert.ok(prompts.some((t) => t.includes("uses the local DSH host")));
   console.log(
     "plugin_manager list, approval, install, plugin and bundle toggles, exemption revocation, removal passed",
   );

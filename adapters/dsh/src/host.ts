@@ -9,6 +9,8 @@ import { Pool } from "./pool.js";
 import { setTimeout as delay } from "node:timers/promises";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { z } from "zod";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join, resolve, relative, isAbsolute, sep, posix } from "node:path";
@@ -50,8 +52,13 @@ import {
 const hash = (input: string) =>
   createHash("sha256").update(input).digest("hex");
 type Target = { session: string; workspace: string };
+const routingSchema = z.strictObject({
+  defaultHost: z.enum(["local", "sandbox"]),
+  showSwitcher: z.boolean(),
+});
 const access = ["read-only", "workspace-write", "danger-full-access"];
 type HostSession = {
+  followsDefault?: boolean;
   transitionError?: Error;
   workspace: string;
   policy: SandboxExecutionPolicy;
@@ -76,7 +83,7 @@ export type HostOptions = {
   terminal?: boolean;
   /** Include the Node PTC runtime in a manual Provider deployment. */
   ptc?: boolean;
-  /** Permit the owner to explicitly select DSH's original host in a private native session. */
+  /** Allow the owner to use DSH's original host for private native sessions. */
   allowLocalHost?: boolean;
   /** Disable the session-scoped sandbox_manager tool when set to false. */
   allowAgentManagement?: boolean;
@@ -156,6 +163,10 @@ export class SandboxHost {
   private aliases = new Map<string, string>();
   private forks = new Map<string, { source: string; version?: string }>();
   private reasons = new Map<string, SessionInvalidatedEvent["reason"]>();
+  private routing: z.infer<typeof routingSchema> = {
+    defaultHost: "sandbox",
+    showSwitcher: false,
+  };
   private localSessions = new Set<string>();
   private turns = new Set<string>();
   private selections = new Map<string, string>();
@@ -205,6 +216,27 @@ export class SandboxHost {
     const stateRoot = this.directory;
     if (opts.ownerKey)
       this.directory = join(this.directory, hash(opts.ownerKey));
+    if (
+      opts.allowLocalHost !== undefined &&
+      typeof opts.allowLocalHost !== "boolean"
+    )
+      throw Error("allowLocalHost 必须是布尔值");
+    if (this.canConfigureRouting()) {
+      try {
+        this.routing = routingSchema.parse(
+          JSON.parse(
+            readFileSync(join(this.directory, "routing.json"), "utf8"),
+          ),
+        );
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === "ENOENT")
+          this.routing.defaultHost = this.localAllowed() ? "local" : "sandbox";
+        // A damaged file must not move sandbox sessions onto the host.
+        else
+          console.warn("无法读取 DSH 执行环境设置，已使用沙盒并隐藏切换按钮");
+      }
+    }
+    if (!this.localAllowed()) this.routing.defaultHost = "sandbox";
     const personal = opts.mode === "native" && !opts.base && !opts.requirements;
     if (
       opts.allowBackendManagement === true ||
@@ -247,8 +279,22 @@ export class SandboxHost {
     parent?: string,
     share = false,
     version?: string,
+    resumeSandbox = false,
   ) {
+    const fresh = !this.sessions.has("session:" + p.sessionId);
     const child = this.target(p);
+    if (
+      fresh &&
+      !parent &&
+      !share &&
+      !version &&
+      !resumeSandbox &&
+      this.localAllowed()
+    ) {
+      this.sessions.get(child.session)!.followsDefault = true;
+      if (this.routing.defaultHost === "local")
+        this.localSessions.add(child.session);
+    }
     this.setMode(p.sessionId!, p.mode);
     this.retired.delete(child.session);
     if (parent && parent !== p.sessionId) {
@@ -270,6 +316,7 @@ export class SandboxHost {
     }
   }
   beginTurn(id: string) {
+    delete this.sessions.get("session:" + id)?.followsDefault;
     this.turns.add(id);
   }
   endTurn(id: string) {
@@ -297,19 +344,56 @@ export class SandboxHost {
       !this.draining.has(w.scope)
     );
   }
-  routeInfo(id: string) {
+  private canConfigureRouting() {
+    return this.localAllowed() || this.presets().length > 0;
+  }
+  showSwitcher() {
+    return this.canConfigureRouting() && this.routing.showSwitcher;
+  }
+  routeInfo(id: string, live?: World) {
     const scope = "session:" + id;
     return {
       local: this.local(id),
       localAllowed: this.localAllowed(),
+      showSwitcher: this.showSwitcher(),
+      instanceId: live?.stats.id,
       registered: this.sessions.has(scope),
       locked:
-        this.active.has(scope) ||
+        (this.active.has(scope) &&
+          (!live || live.failed || !this.canRelease(live))) ||
         this.draining.has(scope) ||
         this.occupied(id) ||
         this.aliases.has(scope) ||
         this.members(id).length > 1,
     };
+  }
+  async switchEnvironment(
+    id: string,
+    local: boolean,
+    preset?: string,
+    instance?: string,
+  ) {
+    if (local && !this.localAllowed()) throw Error("宿主未允许本机执行");
+    if (!this.showSwitcher()) throw Error("请先在沙盒配置中开启执行环境切换");
+    if (preset && (local || !Object.hasOwn(this.opts.presets ?? {}, preset)))
+      throw Error("未知环境");
+    const w = await this.live(id);
+    const state = this.routeInfo(id, w);
+    if (!state.registered) throw Error("请等待 DSH 注册会话");
+    if (state.locked)
+      throw Error("请先结束当前任务或关闭终端。共享会话不能切换主机");
+    if (w?.stats.id !== instance) throw Error("实例已变化，请刷新后切换");
+    if (
+      local === state.local &&
+      (local || this.selected(id) === (preset || undefined))
+    ) {
+      delete this.sessions.get("session:" + id)?.followsDefault;
+      return;
+    }
+    if (w) await this.release(w.scope, w.stats.id, true);
+    if (!this.showSwitcher()) throw Error("执行环境切换已关闭");
+    this.route(id, local);
+    if (!local) this.select(id, preset ?? "");
   }
   route(id: string, local: boolean) {
     const state = this.routeInfo(id);
@@ -319,6 +403,7 @@ export class SandboxHost {
     if (local && !state.localAllowed) throw Error("宿主未允许本机执行");
     const key = "session:" + id;
     delete this.sessions.get(key)?.adjustment;
+    delete this.sessions.get(key)?.followsDefault;
     if (local) this.localSessions.add(key);
     else this.localSessions.delete(key);
     this.onRoute?.(id);
@@ -446,6 +531,7 @@ export class SandboxHost {
     if (name && !Object.hasOwn(this.opts.presets ?? {}, name))
       throw Error("未知环境");
     delete this.sessions.get(key)?.adjustment;
+    delete this.sessions.get(key)?.followsDefault;
     if (!name) {
       if (this.selections.delete(key)) this.ephemeral.delete(key);
       return;
@@ -777,7 +863,8 @@ export class SandboxHost {
                   }
                 : null,
               execution_host: "BestSandbox",
-              owner_can_select_local: this.localAllowed(),
+              owner_can_select_local:
+                this.localAllowed() && this.showSwitcher(),
               owner_can_add_sources: !!this.volumes,
               owner_can_add_connections: !!this.connections,
               local_only_tools:
@@ -785,6 +872,9 @@ export class SandboxHost {
                   ? ["plugin_manager", "validate_dsh_ui"]
                   : [],
               owner_controls: {
+                execution: this.canConfigureRouting()
+                  ? "沙盒配置 → 全局默认 → 基础配置 → 会话执行环境"
+                  : undefined,
                 backend: "沙盒配置 → 基础配置 → 运行环境",
                 mounts: this.volumes
                   ? "沙盒配置 → 文件挂载 → 新建数据卷 → 数据卷类型"
@@ -950,6 +1040,7 @@ export class SandboxHost {
     )
       throw Error("DSH 权限或工作区已变化");
     const target = this.target(policy);
+    delete this.sessions.get(scope)?.followsDefault;
     if (this.closed) throw Error("沙盒管理器已关闭");
     const check = () => {
       if (
@@ -1332,7 +1423,37 @@ export class SandboxHost {
     let effectiveText: string | undefined;
     let templates: Snapshot["templates"],
       reconciliation: Snapshot["reconciliation"];
-    if (op === "save-backend" || op === "remove-backend") {
+    if (op === "save-routing") {
+      if (scope !== "global" || !this.canConfigureRouting())
+        throw Error("仅允许在获准的全局配置中设置执行环境");
+      if (req.revision !== hash(JSON.stringify(this.routing)))
+        throw Error("执行环境设置已变化，请重新加载");
+      const next = routingSchema.parse(JSON.parse(req.text ?? ""));
+      if (next.defaultHost === "local" && !this.localAllowed())
+        throw Error("宿主未允许本机执行");
+      const path = join(this.directory, "routing.json");
+      await mkdir(this.directory, { recursive: true, mode: 0o700 });
+      const tmp = path + "." + randomUUID();
+      try {
+        await writeFile(tmp, JSON.stringify(next), { flag: "wx", mode: 0o600 });
+        await rename(tmp, path);
+        this.routing = next;
+        // DSH reuses an empty composer when "New session" is clicked. Keep
+        // only untouched, independent sessions in sync with the default.
+        for (const [key, member] of this.sessions) {
+          if (!member.followsDefault) continue;
+          const id = key.slice(8);
+          const local = next.defaultHost === "local";
+          if (this.local(id) === local || this.routeInfo(id).locked) continue;
+          if (local) this.localSessions.add(key);
+          else this.localSessions.delete(key);
+          this.onRoute?.(id);
+        }
+      } finally {
+        await rm(tmp, { force: true });
+      }
+      notice = "执行环境设置已保存。默认值对新会话生效。";
+    } else if (op === "save-backend" || op === "remove-backend") {
       const connections = this.connections;
       if (!connections) throw Error("宿主仅允许使用管理员预先批准的后端");
       const change = this.reservations.then(async () => {
@@ -1586,6 +1707,9 @@ export class SandboxHost {
       capacity: this.opts.maxInstances ?? 16,
       idleSeconds: this.opts.idleSeconds ?? 300,
       localHost: this.localAllowed(),
+      routing: this.canConfigureRouting()
+        ? { ...this.routing, revision: hash(JSON.stringify(this.routing)) }
+        : undefined,
       platform,
       backends: [
         "local",

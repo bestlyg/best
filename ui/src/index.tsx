@@ -895,6 +895,28 @@ export function SandboxConfigurator({
   }>();
   const admin = snap?.management;
   const connections = admin?.connections;
+  const routing = admin?.routing;
+  async function saveRouting(defaultHost: string, showSwitcher: boolean) {
+    if (!host || !routing || pending) return;
+    setPending(true);
+    setMessage("");
+    try {
+      const result = await host({
+        op: "save-routing",
+        scope: "global",
+        revision: routing.revision,
+        text: JSON.stringify({ defaultHost, showSwitcher }),
+      });
+      setSnap((prev) => prev && { ...prev, management: result.management });
+      setMessage(result.notice ?? "");
+    } catch (error) {
+      setMessage(
+        error instanceof Error ? error.message : "无法保存执行环境设置",
+      );
+    } finally {
+      setPending(false);
+    }
+  }
   const choices = [
     ...new Set([
       ...(admin?.backends ?? []),
@@ -1429,6 +1451,40 @@ export function SandboxConfigurator({
               <fieldset disabled={pending}>
                 {page === 0 && (
                   <>
+                    {routing && snap?.scope === "global" && (
+                      <section>
+                        <h2>会话执行环境</h2>
+                        <div className="bs-grid">
+                          {select(
+                            "默认执行环境",
+                            routing.defaultHost,
+                            admin.localHost
+                              ? ["local", "sandbox"]
+                              : ["sandbox"],
+                            (value) =>
+                              void saveRouting(value, routing.showSwitcher),
+                            { local: "DSH 本机", sandbox: "默认沙盒" },
+                          )}
+                          <Check
+                            label="显示执行环境切换按钮"
+                            checked={routing.showSwitcher}
+                            disabled={pending}
+                            onChange={(value) =>
+                              void saveRouting(routing.defaultHost, value)
+                            }
+                          />
+                        </div>
+                        <small>
+                          更改自动保存。新建或尚未使用的独立会话跟随默认值。开启切换后，输入框会显示环境菜单。
+                        </small>
+                        {admin.localHost && (
+                          <p>
+                            DSH 本机直接使用项目目录和 DSH
+                            审批。沙盒使用独立工作区和下方配置的后端。
+                          </p>
+                        )}
+                      </section>
+                    )}
                     <section>
                       <h2>执行后端</h2>
                       {admin && (
@@ -1436,10 +1492,8 @@ export function SandboxConfigurator({
                           {kind === "local"
                             ? "当前平台为 " + titles[admin.platform] + "。"
                             : ""}
-                          选择沙盒执行位置。
-                          {admin.localHost
-                            ? "使用宿主原生工具时，在会话菜单选择「DSH 本机」。"
-                            : "当前不允许直接切换到 DSH 本机。"}
+                          以下配置仅在使用沙盒时生效。
+                          {!admin.localHost && "当前宿主未允许 DSH 本机执行。"}
                         </p>
                       )}
                       <div className="bs-grid">
@@ -2304,7 +2358,7 @@ export function SandboxConfigurator({
                         <div>
                           DSH 本机
                           <strong>
-                            {admin.localHost ? "所有者可选" : "未授权"}
+                            {admin.localHost ? "已授权" : "未授权"}
                           </strong>
                         </div>
                       </div>

@@ -32,6 +32,8 @@ async function fixture(t, options = {}) {
   };
   host.attach(policy);
   host.attach({ ...policy, sessionId: "two" });
+  host.route("one", false);
+  host.route("two", false);
   t.after(async () => {
     try {
       await host.close();
@@ -128,6 +130,7 @@ test("agent updates are private, visible to the console and effective only on a 
   assert.equal((await ask()).limits.io_concurrency, 5);
   await host.disposeSession("one");
   host.attach(policy);
+  host.route("one", false);
   assert.equal((await ask()).application, "next_instance");
 });
 test("changing policy or settings during approval, cancellation and simultaneous writes cannot overwrite a newer decision", async (t) => {
@@ -203,6 +206,7 @@ test("a new session using the same id cannot inherit an outstanding approval", a
     ask(update, async () => {
       await host.disposeSession("one");
       host.attach(policy);
+      host.route("one", false);
     }),
     /inspect/,
   );
