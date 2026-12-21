@@ -13,14 +13,14 @@ BestSandbox 把同一份文件视图交给不同的执行环境。先看[桥接�
 
 ## 安装
 
-本文介绍 `0.8.0` 的接口。Python 使用 [uv](https://docs.astral.sh/uv/getting-started/installation/)，TypeScript 使用 [pnpm](https://pnpm.io/installation)。在自己的项目里选择对应语言安装。已有 `pyproject.toml` 或 `package.json` 时，跳过对应的初始化命令。
+本文介绍 `0.9.0` 的接口。Python 使用 [uv](https://docs.astral.sh/uv/getting-started/installation/)，TypeScript 使用 [pnpm](https://pnpm.io/installation)。在自己的项目里选择对应语言安装。已有 `pyproject.toml` 或 `package.json` 时，跳过对应的初始化命令。
 
 基础安装包含类型化命令校验。使用 Python 远程 HTTP 文件、Node TOML 文件、ZIP 或原生挂载前，按[功能安装依赖](./dependencies#install)。下面的快速示例只用同步卷。
 
 | 环境 | 要求 |
 |---|---|
 | Python | Python 3.11 以上，uv 自动安装 Pydantic v2 |
-| TypeScript | Node.js 22.19 以上，ESM。示例使用 Zod 4。本地 0.8.0 包的默认入口无需 Python |
+| TypeScript | Node.js 22.19 以上，ESM。示例使用 Zod 4。本地 0.9.0 包的默认入口无需 Python |
 | macOS | 系统提供的 Seatbelt 和 `sandbox-exec`。默认通过系统自带的 [WebDAV](./volumes/webdav) 读取只读服务卷，无需 macFUSE |
 | Linux | 安装 Bubblewrap 并允许创建所需的命名空间。快速示例使用同步模式 |
 | Windows | 默认使用 [WSL2](./backend/wsl)。快速示例依赖 Command。原生程序可选 [ProjFS](./backend/projfs) 按需读取或 [WinFsp](./backend/winfsp) 实时读写。Windows 支持处于实验阶段 |
@@ -34,7 +34,7 @@ BestSandbox 把同一份文件视图交给不同的执行环境。先看[桥接�
 
 ```bash
 uv init --bare --python 3.12
-uv add /path/to/best-sandbox/dist/best_sandbox-0.8.0.tar.gz 'pydantic>=2.11,<3'
+uv add /path/to/best-sandbox/dist/best_sandbox-0.9.0.tar.gz 'pydantic>=2.11,<3'
 ```
 
 </Tab>
@@ -43,7 +43,7 @@ uv add /path/to/best-sandbox/dist/best_sandbox-0.8.0.tar.gz 'pydantic>=2.11,<3'
 
 ```bash
 pnpm init --bare
-pnpm add /path/to/best-sandbox/dist/best-sandbox-0.8.0.tgz zod@^4
+pnpm add /path/to/best-sandbox/dist/best-sandbox-0.9.0.tgz zod@^4
 ```
 
 </Tab>

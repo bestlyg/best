@@ -20,7 +20,7 @@ pnpm run test:console
 pnpm run pack:dsh
 ```
 
-直接使用 Web 时见[本地安装](./dsh-native#在-web-profile-中启用)。手动组合的项目采用 `pnpm add @best-sandbox/dsh@0.8.0`，本地构建则需将两个直接依赖 `best-sandbox`、`@best-sandbox/ui` 通过 pnpm overrides 指向同批压缩包。使用与宿主匹配的 DSH peer 依赖。将插件加入你控制的宿主组合，保留 Typert、Gateway、`sandboxPolicy`、原始工具和审批服务。只有手动接入 Provider 时才移除占用 `shell` 或 `fs` 的提供方，如 `dsh-bash-sandbox`、`dsh-pwsh-sandbox`、`dsh-fs-sandbox`。重复注册会报错。
+直接使用 Web 时见[本地安装](./dsh-native#在-web-profile-中启用)。手动组合的项目采用 `pnpm add @best-sandbox/dsh@0.9.0`，本地构建则需将两个直接依赖 `best-sandbox`、`@best-sandbox/ui` 通过 pnpm overrides 指向同批压缩包。使用与宿主匹配的 DSH peer 依赖。将插件加入你控制的宿主组合，保留 Typert、Gateway、`sandboxPolicy`、原始工具和审批服务。只有手动接入 Provider 时才移除占用 `shell` 或 `fs` 的提供方，如 `dsh-bash-sandbox`、`dsh-pwsh-sandbox`、`dsh-fs-sandbox`。重复注册会报错。
 
 ```ts
 // Host 插件入口。ctx 是已有的 Cordis 上下文。

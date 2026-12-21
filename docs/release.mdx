@@ -2,7 +2,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 # 构建与发布
 
-当前源码版本为 `0.8.0`。
+当前源码版本为 `0.9.0`。
 
 ## 为远程执行准备模块 {#guest-binaries}
 
@@ -70,11 +70,11 @@ Rspress 站点基路径为 `/best-sandbox/`。静态产物位于 `dist/site`。�
 
 ## 离线文档和 Playground
 
-`pnpm run docs:build` 同时生成静态站点和 `dist/best-sandbox-docs-0.8.0.zip`。构建环境需要 Node.js、Python 3.11 以上。也可以从[Playground](./playground) 下载 `best-sandbox-docs.zip`。只运行自己构建或信任来源的文件。
+`pnpm run docs:build` 同时生成静态站点和 `dist/best-sandbox-docs-0.9.0.zip`。构建环境需要 Node.js、Python 3.11 以上。也可以从[Playground](./playground) 下载 `best-sandbox-docs.zip`。只运行自己构建或信任来源的文件。
 
 ```sh
 # 只需 Python 3.11 以上标准库，无需解压或安装项目依赖
-python3 dist/best-sandbox-docs-0.8.0.zip
+python3 dist/best-sandbox-docs-0.9.0.zip
 # 从网页下载后，在下载目录运行
 python3 best-sandbox-docs.zip
 ```
@@ -89,9 +89,9 @@ python3 best-sandbox-docs.zip
 
 ```sh
 uv init --bare --python 3.12
-uv add /path/to/dist/best_sandbox-0.8.0-py3-none-any.whl 'pydantic>=2.11,<3'
+uv add /path/to/dist/best_sandbox-0.9.0-py3-none-any.whl 'pydantic>=2.11,<3'
 pnpm init --bare
-pnpm add /path/to/dist/best-sandbox-0.8.0.tgz zod@^4
+pnpm add /path/to/dist/best-sandbox-0.9.0.tgz zod@^4
 ```
 
 框架依赖由应用直接安装。参见[框架接入](./harness)。运行云端探针还需安装 `e2b@2.67.1`。独立项目可先运行 [快速示例](./guide#生成一份报告)，再接入实际服务。

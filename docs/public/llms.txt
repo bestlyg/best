@@ -1,6 +1,6 @@
 ﻿# BestSandbox
 
-> BestSandbox 是面向 AI Agent 的沙箱桥接层。Python 和 TypeScript SDK 用 Volume 接入数据源，通过 VFS 组织授权文件视图，由 Backend 对接执行环境。本文面向使用 SDK 编写应用的开发者和编程助手，适用源码版本 0.8.0。
+> BestSandbox 是面向 AI Agent 的沙箱桥接层。Python 和 TypeScript SDK 用 Volume 接入数据源，通过 VFS 组织授权文件视图，由 Backend 对接执行环境。本文面向使用 SDK 编写应用的开发者和编程助手，适用源码版本 0.9.0。
 
 项目 https://github.com/bestlyg/best-sandbox
 文档 https://bestlyg.github.io/best-sandbox/
@@ -27,7 +27,7 @@
 - 所有同步卷合计的内联输入正文默认最多 32 MiB。通过 sync_input_bytes / syncInputBytes 收紧。后端可声明 shared_sync_input / sharedSyncInput 以共享工作区输入的文件数和字节额度。
 - 自定义卷可实现 execution_view / executionView 和 metadata_sizes / metadataSizes。范围读取用 range_mode / rangeMode 声明 whole、range 或 adaptive。使用 best_sandbox.testing 或 best-sandbox/testing 的契约检查函数只验证专用测试实例。详见 https://bestlyg.github.io/best-sandbox/testing#extension-contracts
 - 如需本次源码接口，在源码仓库根目录运行 uv build --package best-sandbox --out-dir dist，或运行 pnpm install --frozen-lockfile --ignore-scripts 和 pnpm run pack:ts。
-- 在应用目录用 uv add /path/to/dist/best_sandbox-0.8.0.tar.gz 或 pnpm add /path/to/dist/best-sandbox-0.8.0.tgz 安装本地产物。Python 也可用 uv add 加上通用 wheel 文件路径。
+- 在应用目录用 uv add /path/to/dist/best_sandbox-0.9.0.tar.gz 或 pnpm add /path/to/dist/best-sandbox-0.9.0.tgz 安装本地产物。Python 也可用 uv add 加上通用 wheel 文件路径。
 - 本地执行需要实际的解释器和隔离环境。macOS 使用 Seatbelt 和 sandbox-exec，Linux 需要 Bubblewrap 和可用的命名空间。Windows 默认用 WSL2，发行版内需安装对应 SDK 的解释器和 Bubblewrap。下例选用 sync，无需挂载驱动。
 
 ## Python 最小程序
