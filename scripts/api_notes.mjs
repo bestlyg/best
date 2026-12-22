@@ -721,6 +721,19 @@ const version = [
   "已有文件的预期版本。传空值（Python 的 None 或 TS 的 null）仅允许新建，版本不一致时拒绝覆盖。",
 ];
 const volume = {
+  view: "按本次操作的预算和路径创建读取视图。无状态卷可直接返回自身。",
+  "view.budget": "由当前执行持有的 I/O 与缓存预算。",
+  "view.root": "本次访问在卷中的根路径。",
+  pinsMetadata: "当前视图是否对后续读取固定元数据版本。",
+  metadataSize: "查询单个文件的字节数。无法确定时返回未定义。",
+  "metadataSize.path": relative,
+  lookup: "读取给定父目录下的单条元数据，找不到时返回未定义。",
+  "lookup.parent": "卷内父目录，空串表示根目录。",
+  "lookup.name": "单个文件或目录名称。",
+  children: "遍历直接子项，不递归读取内容。",
+  "children.path": relative,
+  close: "释放当前读取视图占用的资源。",
+  composable: ["bool","是否允许作为组合卷的来源。要求独立挂载的直挂目录返回假。"],
   listTree:
     "一次获取当前目录及其直接子目录的完整列表。相对键为空字符串表示当前目录，无法完整返回时请返回空值，由 SDK 分页读取。",
   "listTree.path": relative,
@@ -811,6 +824,14 @@ Object.assign(common, {
       "键是 /input 这样的单层逻辑绝对路径，值是 Volume 实例。SDK 复制路径绑定，继续使用原卷对象。/workspace 与其他普通挂载点规则一致。/tmp 由执行模块管理，不可挂载。",
   },
   VirtualFileSystem: {
+    unmount: "解除独立文件树的顶层挂载。已创建的会话保留原绑定。",
+    "unmount.target": "已挂载的顶层绝对路径。",
+    commit: "按指定版本提交字节并返回新版本。版本冲突时不覆盖现有文件。",
+    "commit.path": filePath,
+    "commit.data": "写入的完整二进制内容。",
+    "commit.options": "预期版本。新建文件使用空版本。",
+    "commit.options.version":"上次读取的文件版本，新建时传 null。",
+    "commit.version":"上次读取的文件版本，新建时传 None。",
     "listDir.limit": "遍历条目硬上限。超限时报错，不返回截断列表。",
     stat: [
       "VolumeFileStat",
@@ -850,6 +871,7 @@ Object.assign(common, {
     "upload.exclusive": exclusive,
     writeFile: ["str", "把文本编码为 UTF-8 并写入，返回文件的新版本标识。"],
     "writeFile.path": filePath,
+    "writeFile.exclusive": exclusive,
     "writeFile.text": ["str", "要保存的完整文本。已有内容会被替换。"],
     "writeFile.opts":
       "透传给 upload 的写入选项。可传 { exclusive: true } 仅允许新建。",

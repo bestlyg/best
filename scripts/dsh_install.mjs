@@ -21,6 +21,12 @@ export function installLocal(run, profile, dir, packs) {
   const tarballs = ["", "-ui", "-dsh"].map((part) =>
     join(packs, "best-sandbox" + part + "-" + manifest.version + ".tgz"),
   );
+  const vfsVersion = JSON.parse(
+    readFileSync(
+      new URL("../packages/vfs/typescript/package.json", import.meta.url),
+    ),
+  ).version;
+  tarballs.push(join(packs, "best-vfs-" + vfsVersion + ".tgz"));
   const data = JSON.parse(readFileSync(join(dir, "package.json")));
   if (!data.dsh.profile.bundles.includes("@deepseek-ai/dsh-web-app"))
     throw Error("Expected a DSH Web profile");
@@ -30,7 +36,7 @@ export function installLocal(run, profile, dir, packs) {
     throw Error("Existing pnpm overrides found. Choose a fresh profile.");
   const local = join(dir, "best-sandbox-packs");
   mkdirSync(local, { recursive: true });
-  const [sdk, ui, plugin] = tarballs.map((t) => {
+  const [sdk, ui, plugin, vfs] = tarballs.map((t) => {
     const hash = createHash("sha256")
       .update(readFileSync(t))
       .digest("hex")
@@ -46,6 +52,8 @@ export function installLocal(run, profile, dir, packs) {
       JSON.stringify("file:" + sdk) +
       '\n  "@best-sandbox/ui": ' +
       JSON.stringify("file:" + ui) +
+      '\n  "best-vfs": ' +
+      JSON.stringify("file:" + vfs) +
       "\n",
   );
   try {

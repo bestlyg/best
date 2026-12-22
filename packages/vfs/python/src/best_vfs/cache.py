@@ -18,11 +18,23 @@ from .volumes import (
 class CachedVolume(_Stream):
     """Read-only view. Invalidate after external changes or permission revocation."""
 
+    @property
+    def sync_only(self) -> bool:
+        """True if a consumer must stage this volume for execution."""
+        return True
+
     def __init__(
         self, source: Volume, *, max_bytes: int = 16 << 20, ttl_ms: int = 2000
     ):
         self._source = _source(source)
-        self._budget = Budget(max_bytes, ttl_ms)
+        if type(max_bytes) is not int or not 0 < max_bytes <= 128 << 20:
+            raise ValueError("Invalid cache size")
+        if type(ttl_ms) is not int or not 0 < ttl_ms <= 86400000:
+            raise ValueError("Invalid cache TTL")
+        self._sources = (self._source,)
+        self._budget = Budget()
+        self._budget.capacity = max_bytes
+        self._budget.ttl = ttl_ms / 1000
         self._epoch = 0
 
     @property

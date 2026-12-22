@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:backend.ExecutionPipe -->
 
-类 · `import { ExecutionPipe } from "best-sandbox/backend"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/transport.mts#L63)
+类 · `import { ExecutionPipe } from "best-sandbox/backend"` · [源码](https://github.com/bestlyg/best/blob/main/packages/sandbox/typescript/src/transport.mts#L63)
 
 **方法索引**　[`constructor`](#executionpipe-constructor) · [`create`](#executionpipe-create) · [`close`](#executionpipe-close) · [`run`](#executionpipe-run)
 

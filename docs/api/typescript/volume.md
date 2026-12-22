@@ -11,17 +11,19 @@ pageClass: api-reference api-detail
 
 <!-- api:Volume -->
 
-类 · `import { Volume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/volumes.mts#L97)
+类 · `import { Volume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/typescript/src/volumes.mts#L96)
 
-**方法索引**　[`executionView`](#volume-executionview) · [`listTree`](#volume-listtree) · [`metadataSizes`](#volume-metadatasizes) · [`searchCandidates`](#volume-searchcandidates) · [`listDir`](#volume-listdir) · [`iterDir`](#volume-iterdir) · [`read`](#volume-read) · [`stat`](#volume-stat) · [`readRange`](#volume-readrange) · [`commit`](#volume-commit) · [`unlink`](#volume-unlink) · [`rename`](#volume-rename) · [`mkdir`](#volume-mkdir) · [`rmdir`](#volume-rmdir)
+**方法索引**　[`executionView`](#volume-executionview) · [`listTree`](#volume-listtree) · [`metadataSizes`](#volume-metadatasizes) · [`view`](#volume-view) · [`searchCandidates`](#volume-searchcandidates) · [`listDir`](#volume-listdir) · [`iterDir`](#volume-iterdir) · [`read`](#volume-read) · [`metadataSize`](#volume-metadatasize) · [`stat`](#volume-stat) · [`readRange`](#volume-readrange) · [`commit`](#volume-commit) · [`unlink`](#volume-unlink) · [`rename`](#volume-rename) · [`mkdir`](#volume-mkdir) · [`rmdir`](#volume-rmdir)
 
 ## 成员与类型
 
 | [`Volume`](#volume) · 成员与类型 | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="volume-capabilities" data-path="capabilities" href="#volume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>属性</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
 | <a class="api-member" id="volume-synconly" data-path="syncOnly" href="#volume-synconly"><code>syncOnly</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性</small> | 是否要求同步副本。为真时即使后端支持实时挂载也按提交策略回写。默认关闭，可写内存卷和同步目录卷默认开启。直挂仍需显式授权。 |
+| <a class="api-member" id="volume-capabilities" data-path="capabilities" href="#volume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>属性</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
+| <a class="api-member" id="volume-composable" data-path="composable" href="#volume-composable"><code>composable</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性</small> | 是否允许作为组合卷的来源。要求独立挂载的直挂目录返回假。 |
 | <a class="api-member" id="volume-rangemode" data-path="rangeMode" href="#volume-rangemode"><code>rangeMode</code></a><br><code class="api-type">"whole" &#124; "range" &#124; "adaptive"</code><br><small>只读 · 属性</small> | 实时读取策略。whole 走有界整读，range 原生分块，adaptive 为可能整读的分块请求预留回退额度。 |
+| <a class="api-member" id="volume-pinsmetadata" data-path="pinsMetadata" href="#volume-pinsmetadata"><code>pinsMetadata</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性</small> | 当前视图是否对后续读取固定元数据版本。 |
 
 ## `executionView`
 
@@ -44,6 +46,14 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="volume-metadatasizes" data-path="metadataSizes" href="#volume-metadatasizes"><code>metadataSizes()</code></a><br><code class="api-type">Promise&lt;readonly (number &#124; undefined)&#91;&#93; &#124; undefined&gt;</code><br><small>方法返回</small> | 按输入顺序批量返回文件大小，单项可未知。整体省略时 SDK 以受限并发逐个查询。 |
 | <a class="api-member" id="volume-metadatasizes-paths" data-path="metadataSizes.paths" href="#volume-metadatasizes-paths"><code>paths</code></a><br><code class="api-type">readonly string&#91;&#93;</code><br><small>参数 · 必填</small> | 同一来源当前页的已授权相对文件路径，顺序与返回值一致。 |
+
+## `view`
+
+| [`Volume`](#volume) · `view` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="volume-view" data-path="view" href="#volume-view"><code>view()</code></a><br><code class="api-type"><a href="./volume">Volume</a></code><br><small>方法返回</small> | 按本次操作的预算和路径创建读取视图。无状态卷可直接返回自身。 |
+| <a class="api-member" id="volume-view-budget" data-path="view.budget" href="#volume-view-budget"><code>budget</code></a><br><code class="api-type">Budget</code><br><small>参数 · 必填</small> | 由当前执行持有的 I/O 与缓存预算。 |
+| <a class="api-member" id="volume-view-root" data-path="view.root" href="#volume-view-root"><code>root</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 本次访问在卷中的根路径。 |
 
 ## `searchCandidates`
 
@@ -76,6 +86,13 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="volume-read" data-path="read" href="#volume-read"><code>read()</code></a><br><code class="api-type">Promise&lt;Uint8Array&gt;</code><br><small>方法返回</small> | 读取文件的完整字节内容。实现应在读取时限制大小。 |
 | <a class="api-member" id="volume-read-path" data-path="read.path" href="#volume-read-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
 | <a class="api-member" id="volume-read-options" data-path="read.options" href="#volume-read-options"><code>options</code></a><br><code class="api-type"><a href="./volumereadoptions">VolumeReadOptions</a></code><br><small>参数 · 必填</small> | 传入 maxBytes 控制可读的字节上限。 |
+
+## `metadataSize`
+
+| [`Volume`](#volume) · `metadataSize` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="volume-metadatasize" data-path="metadataSize" href="#volume-metadatasize"><code>metadataSize()</code></a><br><code class="api-type">Promise&lt;number &#124; undefined&gt;</code><br><small>方法返回</small> | 查询单个文件的字节数。无法确定时返回未定义。 |
+| <a class="api-member" id="volume-metadatasize-path" data-path="metadataSize.path" href="#volume-metadatasize-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
 
 ## `stat`
 
@@ -136,10 +153,10 @@ pageClass: api-reference api-detail
 ```ts
 /** Host-side file provider. Paths are relative. List the root with an empty string. */
 export declare abstract class Volume {
-  capabilities: VolumeCapabilities;
-  /** Require a staged copy even when the backend offers live volume callbacks. */
   get syncOnly(): boolean;
-  /** Read strategy for live callbacks. Adaptive readers can require a whole-file reservation. */
+  capabilities: VolumeCapabilities;
+  get composable(): boolean;
+  /** Read strategy for file providers. Adaptive readers can require a whole-file reservation. */
   get rangeMode(): "whole" | "range" | "adaptive";
   /** Return a reader shared by this source's live callbacks in one execution. */
   executionView(): Volume;
@@ -153,6 +170,8 @@ export declare abstract class Volume {
   metadataSizes(
     paths: readonly string[],
   ): Promise<readonly (number | undefined)[] | undefined>;
+  view(budget: Budget, root: string): Volume;
+  get pinsMetadata(): boolean;
   /** Return candidate files relative to the search directory. The caller rechecks permissions and matches. */
   searchCandidates(
     path: string,
@@ -167,6 +186,7 @@ export declare abstract class Volume {
     path: string,
     options: VolumeReadOptions,
   ): Promise<Uint8Array>;
+  metadataSize(path: string): Promise<number | undefined>;
   stat(path: string): Promise<VolumeFileStat>;
   readRange(
     path: string,

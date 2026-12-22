@@ -14,6 +14,10 @@ export type CachedVolumeOptions = { maxBytes?: number; ttlMs?: number };
 
 /** Read-only view for one trust domain. Invalidate after external changes or revocation. */
 export class CachedVolume extends StreamVolume {
+  override get syncOnly(): boolean {
+    return true;
+  }
+
   private readonly base: Volume;
   private readonly budget: Budget;
   private epoch = 0;
@@ -22,7 +26,13 @@ export class CachedVolume extends StreamVolume {
     super();
     checkOptions(options, ["maxBytes", "ttlMs"]);
     this.base = source(volume);
-    this.budget = new Budget(options.maxBytes, options.ttlMs);
+    const { maxBytes = 16 << 20, ttlMs = 2000 } = options;
+    if (!Number.isSafeInteger(maxBytes) || maxBytes < 1 || maxBytes > 128 << 20)
+      throw RangeError("Invalid cache size");
+    if (!Number.isSafeInteger(ttlMs) || ttlMs < 1 || ttlMs > 86400000)
+      throw RangeError("Invalid cache TTL");
+    this.sources = [this.base];
+    this.budget = new Budget(undefined, { maxBytes, ttlMs });
   }
   get cachedBytes() {
     return this.budget.bytes;
@@ -46,7 +56,7 @@ export class CachedVolume extends StreamVolume {
         128 +
         Buffer.byteLength(item.name) +
         Buffer.byteLength(item.version ?? "");
-      if (cost <= this.budget.maxBytes) entries.push({ ...item });
+      if (cost <= this.budget.capacity) entries.push({ ...item });
       else entries.length = 0;
       yield item;
     }
@@ -80,7 +90,7 @@ export class CachedVolume extends StreamVolume {
     if (!(data instanceof Uint8Array) || data.length > maxBytes)
       throw Error("File exceeds limit");
     const cost = 128 + Buffer.byteLength(path) + data.length;
-    if (!hit && epoch === this.epoch && cost <= this.budget.maxBytes)
+    if (!hit && epoch === this.epoch && cost <= this.budget.capacity)
       this.budget.put(key, new Uint8Array(data), cost);
     return hit ? new Uint8Array(hit) : data;
   }
@@ -104,7 +114,7 @@ export class CachedVolume extends StreamVolume {
     if (!(data instanceof Uint8Array) || data.length > length)
       throw Error("Invalid range response");
     const cost = 160 + Buffer.byteLength(path) + data.length;
-    if (epoch === this.epoch && cost <= this.budget.maxBytes)
+    if (epoch === this.epoch && cost <= this.budget.capacity)
       this.budget.put(key, new Uint8Array(data), cost);
     return data;
   }

@@ -14,6 +14,7 @@ from abc import ABC, abstractmethod
 from bisect import bisect_left
 from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
+from copy import copy
 from dataclasses import dataclass
 from hashlib import sha256
 from itertools import islice
@@ -112,17 +113,36 @@ class Volume(ABC):
     """Host-side file provider. Paths are relative. List the root with an empty string."""
 
     capabilities = VolumeCapabilities()
+    composable = True
+
+    @property
+    def sync_only(self) -> bool:
+        """True if a consumer must stage this volume for execution."""
+        return False
 
     @property
     def range_mode(self) -> Literal["whole", "range", "adaptive"]:
         """Use bounded fallback, native ranges, or ranges with possible full responses."""
         return "whole" if type(self).read_range is Volume.read_range else "range"
 
+    def execution_view(self) -> Volume:
+        """Return the read provider shared by this source's live callbacks in one execution."""
+        return self
+
     async def list_tree(
         self, path: str, max_entries: int, max_bytes: int
     ) -> Mapping[str, list[VolumeEntry]] | None:
         """Return complete listings for the requested directory ('') and optional immediate subdirectories. Decline oversized batches with None."""
         return None
+
+    async def metadata_sizes(self, paths: list[str]) -> list[int | None] | None:
+        """Return aligned byte sizes for authorized relative files, or None for individual lookup."""
+        return None
+
+    _pinned = False
+
+    def _view(self, budget):
+        return self
 
     @abstractmethod
     async def listdir(self, path: str) -> list[VolumeEntry]: ...
@@ -138,6 +158,12 @@ class Volume(ABC):
     def search_candidates(self, path: str, glob: str, pattern: str | None, limit: int):
         """Optionally return an async iterable of paths relative to the search directory."""
         return
+
+    async def _metadata_size(self, path: str) -> int | None:
+        # Never run the default stat (a full read) on every directory entry.
+        if type(self).stat is not Volume.stat:
+            return (await self.stat(path)).size
+        return None
 
     async def stat(self, path: str) -> VolumeFileStat:
         data = await self.read(path, max_bytes=VOLUME_MAX_BYTES)
@@ -167,6 +193,11 @@ class Volume(ABC):
 
 class MemoryVolume(Volume):
     """An in-memory file tree with content-based versions. Share an instance only within one trust domain."""
+
+    @property
+    def sync_only(self) -> bool:
+        """True if a consumer must stage this volume for execution."""
+        return self.capabilities.writable
 
     def __init__(
         self,
@@ -205,6 +236,9 @@ class MemoryVolume(Volume):
             return VolumeFileStat(is_dir=True)
         data = self._data(path)
         return VolumeFileStat(size=len(data), version=sha256_digest(data))
+
+    async def _metadata_size(self, path):
+        return len(self._data(path))
 
     async def _children(self, path):
         if path not in self._dirs:
@@ -314,6 +348,11 @@ def _windows_component(part: str) -> None:
 class DirectoryVolume(Volume):
     """Project a private host directory. Other processes must not replace its entries while in use."""
 
+    @property
+    def sync_only(self) -> bool:
+        """True if a consumer must stage this volume for execution."""
+        return True
+
     def __init__(
         self,
         root: str | Path,
@@ -388,7 +427,7 @@ class DirectoryVolume(Volume):
             else:
                 cursor.close()
 
-    async def stat(self, path: str) -> VolumeFileStat:
+    async def stat(self, path: str, *, include_version: bool = True) -> VolumeFileStat:
         def inspect():
             info = self._path(path).stat()
             if stat.S_ISDIR(info.st_mode):
@@ -398,7 +437,12 @@ class DirectoryVolume(Volume):
             return VolumeFileStat(size=info.st_size)
 
         info = await asyncio.to_thread(inspect)
-        if info.is_dir or not self.capabilities.write or info.size > VOLUME_MAX_BYTES:
+        if (
+            not include_version
+            or info.is_dir
+            or not self.capabilities.write
+            or info.size > VOLUME_MAX_BYTES
+        ):
             return info
         return await super().stat(path)
 
@@ -609,11 +653,22 @@ class HttpVolume(Volume):
         }
         self._headers["Accept-Encoding"] = "identity"
         self._budget = Budget()
+        self._scope = object()
+        self._pinned = False
         self._inflight = {}
 
     @property
     def range_mode(self) -> Literal["whole", "range", "adaptive"]:
         return "adaptive"
+
+    def _view(self, budget):
+        # Share the immutable URL and directory index, never the user data cache.
+        view = copy(self)
+        view._scope = object()
+        view._budget = budget
+        view._inflight = {}
+        view._pinned = True
+        return view
 
     async def listdir(self, path: str) -> list[VolumeEntry]:
         return sorted([e async for e in self.iterdir(path)], key=lambda e: e.name)
@@ -646,7 +701,8 @@ class HttpVolume(Volume):
 
     async def aclose(self) -> None:
         """Release idle HTTP connections after the last read."""
-        self._budget.clear()
+        if not self._pinned:
+            self._budget.clear()
         await self._connections.close()
 
     async def _once(self, key, fn):
@@ -660,21 +716,33 @@ class HttpVolume(Volume):
         if key not in self._inflight:
 
             async def run():
+                if self._pinned:
+                    return await fn()
                 amount = (
                     0
                     if key[0] == "head" and len(key) == 2
                     else max(self._budget.fallback, self._budget.chunk)
                 )
-                async with self._budget.io(amount):
+                async with self._budget.io(amount, count=False):
                     return await fn()
 
             job = asyncio.create_task(run())
             self._inflight[key] = job
             job.add_done_callback(lambda _: self._inflight.pop(key, None))
         job = self._inflight[key]
-        return await asyncio.shield(job)
+        try:
+            return await asyncio.shield(job)
+        except asyncio.CancelledError:
+            # A worker thread may still own the live I/O reservation.
+            if self._pinned:
+                await asyncio.gather(job, return_exceptions=True)
+            raise
 
     async def _head(self, path):
+        cached = self._budget.get((self._scope, "head", path))
+        if cached is not None:
+            return cached
+
         async def head():
             try:
                 async with self._request(path, "HEAD") as r:
@@ -692,12 +760,26 @@ class HttpVolume(Volume):
                     raise
             return None
 
-        return await self._once(("head", path), head)
+        async def load():
+            info = await head()
+            if self._pinned and info is not None:
+                self._pin(path, info)
+            return info
+
+        return await self._once(("head", path), load)
+
+    async def _metadata_size(self, path):
+        info = await self._head(path)
+        return info.size if info else None
+
+    def _pin(self, path, info):
+        cost = 192 + len(path.encode()) + len((info.version or "").encode())
+        self._budget.put((self._scope, "head", path), info, cost, pin=True)
 
     def _remember(self, key, data):
-        if key[1]:
+        if self._pinned or key[1]:
             cost = len(data) + 128 + len(key[0].encode()) + len((key[1] or "").encode())
-            self._budget.put(("block", key), data, cost)
+            self._budget.put((self._scope, "block", key), data, cost)
 
     async def stat(self, path: str) -> VolumeFileStat:
         if path not in self._urls:
@@ -715,7 +797,18 @@ class HttpVolume(Volume):
         return await self._once(("full", path), lambda: self._download_full(path))
 
     async def _download_full(self, path):
-        return await self.read(path, max_bytes=self._budget.fallback)
+        try:
+            data = await self.read(path, max_bytes=self._budget.fallback)
+        except ValueError:
+            if self._pinned:
+                self._budget.fail(
+                    "HTTP whole-file fallback failed or exceeded byte limit"
+                )
+            raise
+        self._remember((path, None, -1), data)
+        if self._pinned:
+            self._pin(path, VolumeFileStat(size=len(data)))
+        return data
 
     async def read(self, path, *, max_bytes=VOLUME_MAX_BYTES):
         async with self._request(path) as r:
@@ -728,7 +821,7 @@ class HttpVolume(Volume):
         key = (path, info.version, start)
         full = (path, info.version, -1)
         for k in (full, key):
-            data = self._budget.get(("block", k))
+            data = self._budget.get((self._scope, "block", k))
             if data is not None:
                 return k == full, data
 
@@ -742,7 +835,9 @@ class HttpVolume(Volume):
                 whole = r.status_code == 200
                 if whole:
                     if info.size > self._budget.fallback:
-                        raise ValueError("Large HTTP files require Range support")
+                        if not self._pinned:
+                            raise ValueError("Large HTTP files require Range support")
+                        self._budget.fail("Large HTTP files require Range support")
                 elif (
                     r.status_code != 206
                     or r.headers.get("Content-Range")

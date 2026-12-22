@@ -44,20 +44,20 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 图中省略了负责转发的执行模块。输入校验失败时，SDK 直接向脚本返回错误。输出校验失败时，处理器已经运行，调用外部服务产生的变更可能已经生效。
 
-在仓库中按[示例启动说明](../testing#单独启动示例)准备依赖。在 `examples/typed-command-py` 运行 `uv run --locked python main.py`，或在 `examples/typed-command-ts` 运行 `pnpm start`。在已有的 SDK 项目中直接导入校验库时，使用 `uv add 'pydantic>=2.11,<3'` 或 `pnpm add zod@^4` 声明应用依赖。
+在仓库中按[示例启动说明](../testing#单独启动示例)准备依赖。在 `packages/sandbox/examples/typed-command-py` 运行 `uv run --locked python main.py`，或在 `packages/sandbox/examples/typed-command-ts` 运行 `pnpm start`。在已有的 SDK 项目中直接导入校验库时，使用 `uv add 'pydantic>=2.11,<3'` 或 `pnpm add zod@^4` 声明应用依赖。
 
 <Tabs>
 
 <Tab label="Python">
 
-```python file="../../examples/typed-command-py/main.py"
+```python file="../../packages/sandbox/examples/typed-command-py/main.py"
 ```
 
 </Tab>
 
 <Tab label="TypeScript">
 
-```ts file="../../examples/typed-command-ts/main.ts"
+```ts file="../../packages/sandbox/examples/typed-command-ts/main.ts"
 ```
 
 </Tab>

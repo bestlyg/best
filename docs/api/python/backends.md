@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:backends -->
 
-模块 · `from best_sandbox import backends` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py)
+模块 · `from best_sandbox import backends` · [源码](https://github.com/bestlyg/best/blob/main/packages/sandbox/python/src/best_sandbox/backends.py)
 
 > Native host transports. Guest programs receive no host credentials.
 

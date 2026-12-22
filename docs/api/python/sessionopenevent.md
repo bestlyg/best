@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:SessionOpenEvent -->
 
-类 · `from best_sandbox import SessionOpenEvent` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/plugins.py#L45)
+类 · `from best_sandbox import SessionOpenEvent` · [源码](https://github.com/bestlyg/best/blob/main/packages/sandbox/python/src/best_sandbox/plugins.py#L45)
 
 ## 成员与类型
 

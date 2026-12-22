@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:SyncBackend -->
 
-类 · `from best_sandbox import SyncBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/sync.py#L46)
+类 · `from best_sandbox import SyncBackend` · [源码](https://github.com/bestlyg/best/blob/main/packages/sandbox/python/src/best_sandbox/sync.py#L46)
 
 ## 成员与类型
 

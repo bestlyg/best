@@ -1,0 +1,53 @@
+name: BestVFS SDK tests
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: '0.6.13'
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: pnpm/action-setup@v4
+      - run: uv sync --locked
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Check source and package documentation
+        run: |
+          cd packages/vfs
+          cmp README.md python/README.md
+          cmp README.md typescript/README.md
+          uv run --locked ruff check python integration examples
+          uv run --locked ruff format --check python integration examples
+          pnpm exec prettier --check 'typescript/src/*.mts' 'typescript/test/*.mjs' 'examples/*-ts/*.ts'
+      - run: pnpm run test:vfs
+      - run: uv run --locked pytest -q packages/vfs/python/tests packages/vfs/integration
+      - run: pnpm run examples:vfs
+      - name: Build packages and run without optional providers
+        run: |
+          uv build --package best-vfs --out-dir dist
+          uv run --no-project --isolated --python 3.11 --with "$PWD"/dist/*.whl python packages/vfs/examples/quickstart-py/main.py
+          pnpm run pack:vfs
+          stage=$(mktemp -d)
+          echo '{"type":"module","private":true}' > "$stage/package.json"
+          cp packages/vfs/examples/quickstart-ts/main.ts "$stage/main.ts"
+          pnpm --dir "$stage" add --ignore-scripts "$PWD"/dist/*.tgz
+          packages/vfs/typescript/node_modules/.bin/tsc --strict --noEmit --module NodeNext --target ES2023 --typeRoots "$PWD/packages/vfs/typescript/node_modules/@types" --types node "$stage/main.ts"
+          echo "STAGE=$stage" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.19.0'
+      - run: node "$STAGE/main.ts"
+      - run: node --test packages/vfs/typescript/test/*.test.mjs
+      - run: uv run --locked --python 3.11 --isolated pytest -q packages/vfs/python/tests packages/vfs/integration

@@ -9,7 +9,7 @@ FreeHand 的模型继续调用 `bash(command, timeout_s)`。示例继承 Python 
 示例固定使用 `freehand-ai==0.1.5`。在仓库根目录完成[开发环境准备](../development)后运行以下命令，无需模型密钥。
 
 ```sh
-cd examples/freehand-py
+cd packages/sandbox/examples/freehand-py
 uv run --isolated --no-dev --locked python main.py
 ```
 
@@ -31,7 +31,7 @@ uv run --isolated --no-dev --locked python main.py --docker
 ## 接入点与边界
 
 1. 在同步 Agent 线程上创建一个 `asyncio.执行模块`，由它打开和关闭 Sandbox 会话。每次工具调用使用同一个事件循环，避免把已打开的子进程管道转交给另一个循环。
-2. [示例代码](https://github.com/bestlyg/best-sandbox/blob/main/examples/freehand-py/main.py)在执行前等待快照门闩并调用 `pre_bash_hook`。审批通过才向会话传入命令、时限和调用编号。钩子本身只负责拦截。
+2. [示例代码](https://github.com/bestlyg/best/blob/main/packages/sandbox/examples/freehand-py/main.py)在执行前等待快照门闩并调用 `pre_bash_hook`。审批通过才向会话传入命令、时限和调用编号。钩子本身只负责拦截。
 3. 每次执行都从 `/workspace` 开始。脚本只收到显式授权的文件和环境变量。运行时检查取消标志，退出后调用 `post_bash_hook` 并记录退出码和耗时。工具结果按标准输出、标准错误和状态的顺序返回。
 4. 一轮任务结束后关闭会话。此示例覆盖工具调用路径，未调用模型，也没有改动已安装的 FreeHand CLI。它不复现上游完整的日志文件、输出裁剪、宿主项目撤销或后台任务机制。保持项目挂载只读，单独审核生成的成果。
 

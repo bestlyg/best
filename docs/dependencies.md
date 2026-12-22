@@ -53,13 +53,13 @@
 
 ## 修改依赖时怎样验证
 
-1. 在[审核清单](https://github.com/bestlyg/best-sandbox/blob/main/scripts/dependencies.toml)记录包、上游、适用范围、依据和审核日期。核对发行包指向的项目、最近维护情况和许可证。更新依赖时重新核对数据，优先替换已归档或失去维护的实现。
+1. 在[审核清单](https://github.com/bestlyg/best/blob/main/scripts/dependencies.toml)记录包、上游、适用范围、依据和审核日期。核对发行包指向的项目、最近维护情况和许可证。更新依赖时重新核对数据，优先替换已归档或失去维护的实现。
 2. 修改对应项目的清单和锁文件。Python 功能依赖用 extra，Node 功能依赖声明为可选 peer，开发环境另行安装以覆盖测试。npm 的 `optionalDependencies` 默认会尝试安装，因此 SDK 不使用这个字段。
 3. 在根目录运行 `pnpm run deps:check`。它离线比对两个 SDK、开发工具、构建工具和示例的直接依赖，拒绝未登记的包、越界使用、无效的审核记录和过期的授权项。检查使用已记录的数据，无法自动判断上游是否刚归档，也不覆盖传递依赖。
-4. 按[构建与发布](./release)打包，验证包清单与源码一致。[SDK 测试](https://github.com/bestlyg/best-sandbox/blob/main/.github/workflows/test.yml)在工作区外安装基础包，验证常用路径和缺少可选包时的行为，再用完整开发环境运行功能测试。
+4. 按[构建与发布](./release)打包，验证包清单与源码一致。[SDK 测试](https://github.com/bestlyg/best/blob/main/.github/workflows/test.yml)在工作区外安装基础包，验证常用路径和缺少可选包时的行为，再用完整开发环境运行功能测试。
 
 ## 持续复核上游
 
-[上游检查](https://github.com/bestlyg/best-sandbox/blob/main/.github/workflows/dependency-review.yml)每周运行一次，也可以手动触发。它对审核清单的 `review` 表按仓库去重，读取 GitHub 元数据。已归档、已禁用、至少 365 天没有推送或低于对应 P1 / P3 Star 门槛的仓库会标记为待复核。接口不可用时单列，避免误报上游停更。报告写入 Actions 摘要。
+[上游检查](https://github.com/bestlyg/best/blob/main/.github/workflows/dependency-review.yml)每周运行一次，也可以手动触发。它对审核清单的 `review` 表按仓库去重，读取 GitHub 元数据。已归档、已禁用、至少 365 天没有推送或低于对应 P1 / P3 Star 门槛的仓库会标记为待复核。接口不可用时单列，避免误报上游停更。报告写入 Actions 摘要。
 
 本地可运行 `uv run --no-project python scripts/review_upstream.py`。退出码 0 表示本次检查通过，1 表示发现待复核项目，2 表示至少一个仓库无法查询。维护者仍需核对发行记录、下载量、所有权与替代方案。脚本不改动清单或锁文件。普通构建继续使用离线的 `pnpm run deps:check`。

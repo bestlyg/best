@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:SandboxProcess -->
 
-类型 · `import type { SandboxProcess } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/process.mts#L5)
+类型 · `import type { SandboxProcess } from "best-sandbox"` · [源码](https://github.com/bestlyg/best/blob/main/packages/sandbox/typescript/src/process.mts#L5)
 
 ## 成员与类型
 

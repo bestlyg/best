@@ -26,12 +26,14 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - uses: actions/configure-pages@v5
+        if: github.event_name == 'workflow_dispatch'
       - run: pnpm run docs:build
       - run: pnpm run docs:test
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist/site
   deploy:
+    if: github.event_name == 'workflow_dispatch'
     needs: build
     runs-on: ubuntu-latest
     environment:

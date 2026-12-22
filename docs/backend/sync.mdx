@@ -14,7 +14,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 <Tab label="Python">
 
-```python file="../../examples/bridge-py/main.py"
+```python file="../../packages/sandbox/examples/bridge-py/main.py"
 ```
 
 参数见 [SyncBackend](../api/python/syncbackend)、[SyncRequest](../api/python/syncrequest) 和 [SyncResult](../api/python/syncresult)。
@@ -23,7 +23,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 <Tab label="TypeScript">
 
-```ts file="../../examples/bridge-ts/main.ts"
+```ts file="../../packages/sandbox/examples/bridge-ts/main.ts"
 ```
 
 参数见 [SyncBackend](../api/typescript/syncbackend)、[SyncRequest](../api/typescript/syncrequest) 和 [SyncResult](../api/typescript/syncresult)。
@@ -42,11 +42,11 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 ## 通过官方 SDK 接入 Daytona {#daytona}
 
-[Python 示例](https://github.com/bestlyg/best-sandbox/tree/main/examples/daytona-py)和 [TypeScript 示例](https://github.com/bestlyg/best-sandbox/tree/main/examples/daytona-ts)各自固定使用 [Daytona 官方客户端](https://github.com/daytona/clients) 2.15.0。安装 BestSandbox 不会安装这两个示例的云客户端。它们只接受一条预先定义的复制任务，从 `/assets/orders.csv` 读取最多 1 KiB，向 `/workspace/report.csv` 交付结果。默认走离线分支，不需要账号。
+[Python 示例](https://github.com/bestlyg/best/tree/main/packages/sandbox/examples/daytona-py)和 [TypeScript 示例](https://github.com/bestlyg/best/tree/main/packages/sandbox/examples/daytona-ts)各自固定使用 [Daytona 官方客户端](https://github.com/daytona/clients) 2.15.0。安装 BestSandbox 不会安装这两个示例的云客户端。它们只接受一条预先定义的复制任务，从 `/assets/orders.csv` 读取最多 1 KiB，向 `/workspace/report.csv` 交付结果。默认走离线分支，不需要账号。
 
 ```sh
-(cd examples/daytona-py && uv run --isolated --locked python main.py)
-(cd examples/daytona-ts && pnpm start)
+(cd packages/sandbox/examples/daytona-py && uv run --isolated --locked python main.py)
+(cd packages/sandbox/examples/daytona-ts && pnpm start)
 ```
 
 在已授权的计费环境中，宿主提供 `DAYTONA_API_KEY` 和 `BEST_DAYTONA_IMAGE`，后者指定具备 `cp` 的可信 Linux 镜像。在上述启动命令末尾追加 `--live` 才会创建实例。示例要求阻断来宾网络，等待实例启动后上传一个输入文件，执行固定命令并下载结果，在 `finally` 中请求删除实例。凭据留在宿主。不要把任意脚本拼进该命令。
@@ -66,9 +66,9 @@ import { Tabs, Tab } from "@rspress/core/theme"
 正式发布流程仍包含平台执行模块。只开发 VFS 或接入自有服务时，可以在仓库根目录运行以下命令。Python 示例使用独立环境，TypeScript 示例的启动脚本只编译 SDK。
 
 ```sh
-(cd examples/bridge-py && uv run --isolated --locked python main.py)
+(cd packages/sandbox/examples/bridge-py && uv run --isolated --locked python main.py)
 pnpm install --frozen-lockfile --ignore-scripts
-(cd examples/bridge-ts && pnpm start)
+(cd packages/sandbox/examples/bridge-ts && pnpm start)
 ```
 
 Python 和 Node 包使用统一的[构建入口](../release)。同步接入已有作业服务时，SDK 只调用注册的函数。

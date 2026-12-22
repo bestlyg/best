@@ -11,8 +11,8 @@ const agents = await readFile("AGENTS.md", "utf8");
 for (const [, target] of agents.matchAll(/\]\(([^\s)#]+)(?:#[^)]*)?\)/g)) {
   if (!/^[a-z]+:/i.test(target)) await access(target);
 }
-const readme = await readFile("README.md", "utf8");
-for (const path of ["python/README.md", "typescript/README.md"]) {
+const readme = await readFile("packages/sandbox/README.md", "utf8");
+for (const path of ["packages/sandbox/python/README.md", "packages/sandbox/typescript/README.md"]) {
   assert.equal(
     await readFile(path, "utf8"),
     readme,
@@ -227,7 +227,7 @@ function incompleteRows(tables) {
 const browser = await chromium.launch({
   channel: process.env.CHROME_CHANNEL || "chrome",
 });
-let base = process.env.DOCS_BASE ?? "http://127.0.0.1:4281/best-sandbox/";
+let base = process.env.DOCS_BASE ?? "http://127.0.0.1:4281/best/";
 let preview;
 try {
   if (process.argv.includes("--offline")) {
@@ -238,7 +238,7 @@ try {
     });
     const lines = createInterface({ input: preview.stdout });
     [base] = await once(lines, "line", { signal: AbortSignal.timeout(10000) });
-    assert.match(base, /^http:\/\/127\.0\.0\.1:\d+\/best-sandbox\/$/);
+    assert.match(base, /^http:\/\/127\.0\.0\.1:\d+\/best\/$/);
     const client = await request.newContext({ baseURL: base });
     try {
       const response = await client.get("best-sandbox-docs.zip");
@@ -264,7 +264,7 @@ try {
       assert.match(markdown.headers()["content-type"], /^text\/markdown/);
       const quickstart = await markdown.text();
       for (const file of ["quickstart-py/main.py", "quickstart-ts/main.ts"]) {
-        const sample = await readFile("examples/" + file, "utf8");
+        const sample = await readFile("packages/sandbox/examples/" + file, "utf8");
         assert.ok(
           quickstart.includes(sample.trim()),
           "Missing Markdown example " + file,
@@ -278,7 +278,7 @@ try {
           await client.get("backend/" + guide + ".md")
         ).text();
         for (const suffix of ["-py/main.py", "-ts/main.ts"]) {
-          const file = "examples/" + example + suffix;
+          const file = "packages/sandbox/examples/" + example + suffix;
           assert.ok(
             article.includes((await readFile(file, "utf8")).trim()),
             "Stale backend example " + file,
@@ -288,7 +288,7 @@ try {
       const full = await (await client.get("llms-full.txt")).text();
       const sources = [
         ...full.matchAll(
-          /^url: https:\/\/bestlyg\.github\.io\/best-sandbox\/(.+)\.md$/gm,
+          /^url: https:\/\/bestlyg\.github\.io\/best\/(.+)\.md$/gm,
         ),
       ];
       assert.deepEqual(
@@ -324,11 +324,11 @@ try {
     assert.ok(text.includes(snippet), "Missing AI guide example " + snippet);
   }
   const { version } = JSON.parse(
-    await readFile("typescript/package.json", "utf8"),
+    await readFile("packages/sandbox/typescript/package.json", "utf8"),
   );
   assert.ok(text.includes("源码版本 " + version));
   for (const [, path] of text.matchAll(
-    /https:\/\/bestlyg\.github\.io\/best-sandbox\/([a-z0-9/-]+)(?=[\s)#]|$)/gm,
+    /https:\/\/bestlyg\.github\.io\/best\/([a-z0-9/-]+)(?=[\s)#]|$)/gm,
   )) {
     assert.ok(pages.includes(path), "Missing AI guide target " + path);
   }
@@ -999,7 +999,7 @@ try {
     const download = page.getByRole("link", { name: "下载离线版" });
     assert.equal(
       await download.getAttribute("href"),
-      "/best-sandbox/best-sandbox-docs.zip",
+      "/best/best-sandbox-docs.zip",
     );
     const run = () => page.locator(".run").click();
     await run();

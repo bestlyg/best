@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:MemoryVolume -->
 
-类 · `from best_sandbox import MemoryVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/volumes.py#L193)
+类 · `from best_sandbox import MemoryVolume` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L194)
 
 **方法索引**　[`__init__`](#memoryvolume-init) · [`execution_view`](#memoryvolume-execution-view) · [`list_tree`](#memoryvolume-list-tree) · [`metadata_sizes`](#memoryvolume-metadata-sizes) · [`iterdir`](#memoryvolume-iterdir) · [`search_candidates`](#memoryvolume-search-candidates) · [`stat`](#memoryvolume-stat) · [`listdir`](#memoryvolume-listdir) · [`read`](#memoryvolume-read) · [`read_range`](#memoryvolume-read-range) · [`commit`](#memoryvolume-commit) · [`unlink`](#memoryvolume-unlink) · [`rename`](#memoryvolume-rename) · [`mkdir`](#memoryvolume-mkdir) · [`rmdir`](#memoryvolume-rmdir)
 
@@ -19,6 +19,7 @@ pageClass: api-reference api-detail
 
 | [`MemoryVolume`](#memoryvolume) · 成员与类型 | 作用与约束 |
 | --- | --- |
+| <a class="api-member" id="memoryvolume-composable" data-path="composable" href="#memoryvolume-composable"><code>composable</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `True` · 调用约定 · 来自 [Volume](./volume)</small> | 是否允许作为组合卷的来源。要求独立挂载的直挂目录返回假。 |
 | <a class="api-member" id="memoryvolume-sync-only" data-path="sync_only" href="#memoryvolume-sync-only"><code>sync_only</code></a><br><code class="api-type">bool</code><br><small>只读 · 属性</small> | 是否要求同步副本。为真时即使后端支持实时挂载也按提交策略回写。默认关闭，可写内存卷和同步目录卷默认开启。直挂仍需显式授权。 |
 | <a class="api-member" id="memoryvolume-capabilities" data-path="capabilities" href="#memoryvolume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>属性 · 调用约定</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
 | <a class="api-member" id="memoryvolume-range-mode" data-path="range_mode" href="#memoryvolume-range-mode"><code>range_mode</code></a><br><code class="api-type">Literal&#91;'whole', 'range', 'adaptive'&#93;</code><br><small>只读 · 属性</small> | 实时读取策略。whole 走有界整读，range 原生分块，adaptive 为可能整读的分块请求预留回退额度。 |
@@ -74,8 +75,8 @@ pageClass: api-reference api-detail
 
 | [`MemoryVolume`](#memoryvolume) · `stat` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="memoryvolume-stat" data-path="stat" href="#memoryvolume-stat"><code>stat()</code></a><br><code class="api-type"><a href="./volumefilestat">VolumeFileStat</a></code><br><small>async · 方法返回 · 来自 [Volume](./volume)</small> | 查询文件大小和内容版本。默认实现读取文件并对字节计算 SHA-256。 |
-| <a class="api-member" id="memoryvolume-stat-path" data-path="stat.path" href="#memoryvolume-stat-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+| <a class="api-member" id="memoryvolume-stat" data-path="stat" href="#memoryvolume-stat"><code>stat()</code></a><br><code class="api-type"><a href="./volumefilestat">VolumeFileStat</a></code><br><small>async · 方法返回</small> | 查询文件大小和内容版本。默认实现读取文件并对字节计算 SHA-256。 |
+| <a class="api-member" id="memoryvolume-stat-path" data-path="stat.path" href="#memoryvolume-stat-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
 
 ## `listdir`
 
@@ -146,7 +147,7 @@ class MemoryVolume(Volume):
     """An in-memory file tree with content-based versions. Share an instance only within one trust domain."""
     @property
     def sync_only(self) -> bool:
-        """Stage writable memory so script changes follow the commit policy."""
+        """True if a consumer must stage this volume for execution."""
         ...
 
     def __init__(
@@ -155,6 +156,8 @@ class MemoryVolume(Volume):
         *,
         capabilities: VolumeCapabilities = VolumeCapabilities(),
     ): ...
+
+    async def stat(self, path: str) -> VolumeFileStat: ...
 
     async def listdir(self, path: str) -> list[VolumeEntry]: ...
 

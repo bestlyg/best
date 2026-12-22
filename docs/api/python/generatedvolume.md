@@ -11,15 +11,16 @@ pageClass: api-reference api-detail
 
 <!-- api:GeneratedVolume -->
 
-类 · `from best_sandbox import GeneratedVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/views.py#L223)
+类 · `from best_sandbox import GeneratedVolume` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/views.py#L229)
 
-**方法索引**　[`__init__`](#generatedvolume-init) · [`execution_view`](#generatedvolume-execution-view) · [`list_tree`](#generatedvolume-list-tree) · [`metadata_sizes`](#generatedvolume-metadata-sizes) · [`listdir`](#generatedvolume-listdir) · [`search_candidates`](#generatedvolume-search-candidates) · [`stat`](#generatedvolume-stat) · [`commit`](#generatedvolume-commit) · [`unlink`](#generatedvolume-unlink) · [`rename`](#generatedvolume-rename) · [`mkdir`](#generatedvolume-mkdir) · [`rmdir`](#generatedvolume-rmdir) · [`iterdir`](#generatedvolume-iterdir) · [`read`](#generatedvolume-read) · [`read_range`](#generatedvolume-read-range)
+**方法索引**　[`__init__`](#generatedvolume-init) · [`execution_view`](#generatedvolume-execution-view) · [`list_tree`](#generatedvolume-list-tree) · [`metadata_sizes`](#generatedvolume-metadata-sizes) · [`listdir`](#generatedvolume-listdir) · [`search_candidates`](#generatedvolume-search-candidates) · [`commit`](#generatedvolume-commit) · [`unlink`](#generatedvolume-unlink) · [`rename`](#generatedvolume-rename) · [`mkdir`](#generatedvolume-mkdir) · [`rmdir`](#generatedvolume-rmdir) · [`stat`](#generatedvolume-stat) · [`iterdir`](#generatedvolume-iterdir) · [`read`](#generatedvolume-read) · [`read_range`](#generatedvolume-read-range)
 
 ## 成员与类型
 
 | [`GeneratedVolume`](#generatedvolume) · 成员与类型 | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="generatedvolume-capabilities" data-path="capabilities" href="#generatedvolume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>属性 · 默认 `VolumeCapabilities()` · 调用约定 · 来自 [Volume](./volume)</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
+| <a class="api-member" id="generatedvolume-composable" data-path="composable" href="#generatedvolume-composable"><code>composable</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `True` · 调用约定 · 来自 [Volume](./volume)</small> | 是否允许作为组合卷的来源。要求独立挂载的直挂目录返回假。 |
 | <a class="api-member" id="generatedvolume-sync-only" data-path="sync_only" href="#generatedvolume-sync-only"><code>sync_only</code></a><br><code class="api-type">bool</code><br><small>只读 · 属性 · 来自 [Volume](./volume)</small> | 是否要求同步副本。为真时即使后端支持实时挂载也按提交策略回写。默认关闭，可写内存卷和同步目录卷默认开启。直挂仍需显式授权。 |
 | <a class="api-member" id="generatedvolume-range-mode" data-path="range_mode" href="#generatedvolume-range-mode"><code>range_mode</code></a><br><code class="api-type">Literal&#91;'whole', 'range', 'adaptive'&#93;</code><br><small>只读 · 属性 · 来自 [Volume](./volume)</small> | 实时读取策略。whole 走有界整读，range 原生分块，adaptive 为可能整读的分块请求预留回退额度。 |
 
@@ -70,13 +71,6 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="generatedvolume-search-candidates-pattern" data-path="search_candidates.pattern" href="#generatedvolume-search-candidates-pattern"><code>pattern</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 可选内容表达式，仅供可信索引预筛选。 |
 | <a class="api-member" id="generatedvolume-search-candidates-limit" data-path="search_candidates.limit" href="#generatedvolume-search-candidates-limit"><code>limit</code></a><br><code class="api-type">int</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 候选路径数量上限。 |
 
-## `stat`
-
-| [`GeneratedVolume`](#generatedvolume) · `stat` | 作用与约束 |
-| --- | --- |
-| <a class="api-member" id="generatedvolume-stat" data-path="stat" href="#generatedvolume-stat"><code>stat()</code></a><br><code class="api-type"><a href="./volumefilestat">VolumeFileStat</a></code><br><small>async · 方法返回 · 来自 [Volume](./volume)</small> | 查询文件大小和内容版本。默认实现读取文件并对字节计算 SHA-256。 |
-| <a class="api-member" id="generatedvolume-stat-path" data-path="stat.path" href="#generatedvolume-stat-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
-
 ## `commit`
 
 | [`GeneratedVolume`](#generatedvolume) · `commit` | 作用与约束 |
@@ -115,6 +109,13 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="generatedvolume-rmdir" data-path="rmdir" href="#generatedvolume-rmdir"><code>rmdir()</code></a><br><code class="api-type">None</code><br><small>async · 方法返回 · 调用约定 · 来自 [Volume](./volume)</small> | 移除空目录，有剩余条目时失败。 |
 | <a class="api-member" id="generatedvolume-rmdir-path" data-path="rmdir.path" href="#generatedvolume-rmdir-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
 
+## `stat`
+
+| [`GeneratedVolume`](#generatedvolume) · `stat` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="generatedvolume-stat" data-path="stat" href="#generatedvolume-stat"><code>stat()</code></a><br><code class="api-type"><a href="./volumefilestat">VolumeFileStat</a></code><br><small>async · 方法返回</small> | 查询文件大小和内容版本。默认实现读取文件并对字节计算 SHA-256。 |
+| <a class="api-member" id="generatedvolume-stat-path" data-path="stat.path" href="#generatedvolume-stat-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+
 ## `iterdir`
 
 | [`GeneratedVolume`](#generatedvolume) · `iterdir` | 作用与约束 |
@@ -150,6 +151,8 @@ class GeneratedVolume(Volume):
         *,
         max_bytes: int = 8 << 20,
     ): ...
+
+    async def stat(self, path: str) -> VolumeFileStat: ...
 
     async def iterdir(self, path: str) -> AsyncIterator[VolumeEntry]: ...
 

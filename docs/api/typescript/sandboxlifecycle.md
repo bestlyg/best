@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:SandboxLifecycle -->
 
-类型 · `import type { SandboxLifecycle } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/lifecycle.mts#L2)
+类型 · `import type { SandboxLifecycle } from "best-sandbox"` · [源码](https://github.com/bestlyg/best/blob/main/packages/sandbox/typescript/src/lifecycle.mts#L2)
 
 ## 成员与类型
 

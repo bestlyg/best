@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:SessionInvalidatedEvent -->
 
-接口 · `import type { SessionInvalidatedEvent } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/plugins.mts#L20)
+接口 · `import type { SessionInvalidatedEvent } from "best-sandbox"` · [源码](https://github.com/bestlyg/best/blob/main/packages/sandbox/typescript/src/plugins.mts#L20)
 
 ## 成员与类型
 

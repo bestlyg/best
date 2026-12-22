@@ -67,7 +67,11 @@ def node_dependencies(data, scope):
         "devDependencies",
     ):
         for name, version in data.get(key, {}).items():
-            internal = name in {"best-sandbox", "@best-sandbox/ui"} and version == "workspace:*"
+            internal = name in {
+                "best-sandbox",
+                "best-vfs",
+                "@best-sandbox/ui",
+            } and version in {"workspace:*", "workspace:^"}
             if not internal and re.search(r"[:/]", version):
                 raise ValueError(f"Expected a registry version for {name}: {version}")
             role = scope
@@ -85,11 +89,14 @@ def node_dependencies(data, scope):
 def declared(root):
     for path, scope in [
         (root, "dev"),
-        (root / "python", "core"),
-        (root / "typescript", "core"),
-        (root / "ui", "console"),
+        *(
+            (root / "packages" / pkg / sdk, "core")
+            for pkg in ["vfs", "sandbox"]
+            for sdk in ["python", "typescript"]
+        ),
+        (root / "packages/sandbox-ui", "console"),
         (root / "adapters/dsh", "console"),
-        *((p, "example") for p in (root / "examples").iterdir() if p.is_dir()),
+        *((p, "example") for p in root.glob("packages/*/examples/*") if p.is_dir()),
     ]:
         py = path / "pyproject.toml"
         node = path / "package.json"
@@ -106,7 +113,9 @@ def check(root=ROOT):
         (name, scope)
         for name, scope in declared(root)
         if not (
-            name in {"py:best-sandbox", "npm:best-sandbox", "npm:@best-sandbox/ui"}
+            name in {"py:best-vfs", "npm:best-vfs"}
+            and scope in {"core", "example", "dev"}
+            or name in {"py:best-sandbox", "npm:best-sandbox", "npm:@best-sandbox/ui"}
             and scope in {"dev", "example", "console"}
         )
     }

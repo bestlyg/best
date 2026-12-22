@@ -33,7 +33,7 @@ BestSandbox 通过 [Volume、VFS 和 Backend](./concepts/bridge#overview) 连接
 
 应用可以在启动前对后端实例做[只读预检](./backends#diagnostics)。创建会话后，宿主的 `core` 管理会话生命周期，`session` 负责单次执行与文件回调。云端实例的申请与回收在 `cloud` 中处理，传输代码负责分帧、计时和取消。
 
-Python 执行模块位于 `python/src/best_sandbox/_execution.py`，TypeScript 对应 `typescript/src/execution.mts`。两端使用相同的请求字段和回调语义，分别调用系统隔离工具。[支持双向通信的后端](./backends#capabilities)可以向宿主请求文件或调用已注册的命令。
+Python 执行模块位于 `packages/sandbox/python/src/best_sandbox/_execution.py`，TypeScript 对应 `packages/sandbox/typescript/src/execution.mts`。两端使用相同的请求字段和回调语义，分别调用系统隔离工具。[支持双向通信的后端](./backends#capabilities)可以向宿主请求文件或调用已注册的命令。
 
 | 层 | 由谁实现 | 主要职责 |
 |---|---|---|

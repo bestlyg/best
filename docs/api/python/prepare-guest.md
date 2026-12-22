@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:backends.prepare_guest -->
 
-函数 · `from best_sandbox.backends import prepare_guest` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/_transport.py#L301)
+函数 · `from best_sandbox.backends import prepare_guest` · [源码](https://github.com/bestlyg/best/blob/main/packages/sandbox/python/src/best_sandbox/_transport.py#L301)
 
 ## 参数与返回值
 

@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:SyncBackend -->
 
-类 · `import { SyncBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/sync.mts#L45)
+类 · `import { SyncBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best/blob/main/packages/sandbox/typescript/src/sync.mts#L45)
 
 ## 成员与类型
 

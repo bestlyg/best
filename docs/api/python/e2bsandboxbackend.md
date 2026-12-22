@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:E2BSandboxBackend -->
 
-类 · `from best_sandbox import E2BSandboxBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/cloud.py#L107)
+类 · `from best_sandbox import E2BSandboxBackend` · [源码](https://github.com/bestlyg/best/blob/main/packages/sandbox/python/src/best_sandbox/cloud.py#L107)
 
 **方法索引**　[`__init__`](#e2bsandboxbackend-init) · [`open`](#e2bsandboxbackend-open) · [`open_existing`](#e2bsandboxbackend-open-existing) · [`close`](#e2bsandboxbackend-close)
 

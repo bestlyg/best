@@ -3,8 +3,8 @@ import { isProduction, withBase } from "@rspress/core/runtime";
 import {
   MemoryVolume,
   VolumeCapabilities,
-} from "../typescript/src/volumes.mts";
-import { SandboxPermissions } from "../typescript/src/policy.mts";
+} from "../packages/vfs/typescript/src/volumes.mts";
+import { VfsPermissions } from "../packages/vfs/typescript/src/policy.mts";
 import "./playground.css";
 
 const seed = "name,count\napple,12\npear,8\n";
@@ -99,7 +99,7 @@ try {
       const path = "/workspace/" + name;
       const v = space;
       if (
-        new SandboxPermissions({
+        new VfsPermissions({
           denyWrite: locked ? ["/workspace"] : [],
         }).denies(path, true)
       ) {
@@ -263,7 +263,7 @@ try {
       </div>
       <p className="note">
         演示在浏览器内使用 SDK 的 MemoryVolume 和
-        SandboxPermissions。指令由页面解析，仅支持上面列出的四种操作。数据只存于当前页面，不会启动系统
+        VfsPermissions。指令由页面解析，仅支持上面列出的四种操作。数据只存于当前页面，不会启动系统
         Shell 或连接云服务。
         {isProduction() && (
           <>

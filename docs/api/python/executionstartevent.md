@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:ExecutionStartEvent -->
 
-类 · `from best_sandbox import ExecutionStartEvent` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/plugins.py#L73)
+类 · `from best_sandbox import ExecutionStartEvent` · [源码](https://github.com/bestlyg/best/blob/main/packages/sandbox/python/src/best_sandbox/plugins.py#L73)
 
 ## 成员与类型
 

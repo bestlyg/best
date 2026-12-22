@@ -16,12 +16,12 @@ def checkout(tmp_path_factory):
     shutil.copyfile(
         Path(__file__).resolve().parents[1] / "scripts/check_release.py", script
     )
-    for name in ("typescript", "ui", "adapters/dsh"):
+    for name in ("packages/sandbox/typescript", "packages/sandbox-ui", "adapters/dsh"):
         path = directory / name / "package.json"
         path.parent.mkdir(parents=True)
         path.write_text('{"version":"1.2.3"}')
-    (directory / "python").mkdir()
-    (directory / "python/pyproject.toml").write_text('[project]\nversion = "1.2.3"\n')
+    (directory / "packages/sandbox/python").mkdir()
+    (directory / "packages/sandbox/python/pyproject.toml").write_text('[project]\nversion = "1.2.3"\n')
 
     def git(*args):
         return subprocess.check_output(["git", *args], cwd=directory, text=True).strip()
@@ -78,7 +78,7 @@ def test_version_mismatch(checkout, tmp_path):
     script, _ = checkout
     staging = tmp_path / "copy"
     shutil.copytree(script.parents[1], staging, ignore=shutil.ignore_patterns(".git"))
-    (staging / "ui/package.json").write_text('{"version":"1.2.2"}')
+    (staging / "packages/sandbox-ui/package.json").write_text('{"version":"1.2.2"}')
     check = runpy.run_path(str(staging / "scripts/check_release.py"))["check_release"]
-    with pytest.raises(SystemExit, match="ui/package.json"):
+    with pytest.raises(SystemExit, match="packages/sandbox-ui/package.json"):
         check("push", "refs/tags/v1.2.3")

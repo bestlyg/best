@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:SandboxSession -->
 
-类 · `from best_sandbox import SandboxSession` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/session.py#L118)
+类 · `from best_sandbox import SandboxSession` · [源码](https://github.com/bestlyg/best/blob/main/packages/sandbox/python/src/best_sandbox/session.py#L118)
 
 **方法索引**　[`__init__`](#sandboxsession-init) · [`inspect`](#sandboxsession-inspect) · [`snapshot`](#sandboxsession-snapshot) · [`restore`](#sandboxsession-restore) · [`call`](#sandboxsession-call) · [`set_resource`](#sandboxsession-set-resource) · [`commit`](#sandboxsession-commit) · [`discard`](#sandboxsession-discard) · [`bind_runtime`](#sandboxsession-bind-runtime) · [`run`](#sandboxsession-run) · [`run_file`](#sandboxsession-run-file) · [`start_process`](#sandboxsession-start-process) · [`bash`](#sandboxsession-bash) · [`python`](#sandboxsession-python) · [`ts`](#sandboxsession-ts) · [`js`](#sandboxsession-js) · [`cancel`](#sandboxsession-cancel) · [`invalidate`](#sandboxsession-invalidate) · [`close`](#sandboxsession-close)
 

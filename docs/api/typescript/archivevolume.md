@@ -13,17 +13,19 @@ pageClass: api-reference api-detail
 
 <!-- api:ArchiveVolume -->
 
-类 · `import { ArchiveVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/archives.mts#L25)
+类 · `import { ArchiveVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/typescript/src/archives.mts#L27)
 
-**方法索引**　[`constructor`](#archivevolume-constructor) · [`executionView`](#archivevolume-executionview) · [`listTree`](#archivevolume-listtree) · [`metadataSizes`](#archivevolume-metadatasizes) · [`searchCandidates`](#archivevolume-searchcandidates) · [`listDir`](#archivevolume-listdir) · [`iterDir`](#archivevolume-iterdir) · [`stat`](#archivevolume-stat) · [`commit`](#archivevolume-commit) · [`unlink`](#archivevolume-unlink) · [`rename`](#archivevolume-rename) · [`mkdir`](#archivevolume-mkdir) · [`rmdir`](#archivevolume-rmdir) · [`read`](#archivevolume-read) · [`readRange`](#archivevolume-readrange)
+**方法索引**　[`constructor`](#archivevolume-constructor) · [`executionView`](#archivevolume-executionview) · [`listTree`](#archivevolume-listtree) · [`metadataSizes`](#archivevolume-metadatasizes) · [`view`](#archivevolume-view) · [`searchCandidates`](#archivevolume-searchcandidates) · [`listDir`](#archivevolume-listdir) · [`iterDir`](#archivevolume-iterdir) · [`metadataSize`](#archivevolume-metadatasize) · [`stat`](#archivevolume-stat) · [`commit`](#archivevolume-commit) · [`unlink`](#archivevolume-unlink) · [`rename`](#archivevolume-rename) · [`mkdir`](#archivevolume-mkdir) · [`rmdir`](#archivevolume-rmdir) · [`read`](#archivevolume-read) · [`readRange`](#archivevolume-readrange)
 
 ## 成员与类型
 
 | [`ArchiveVolume`](#archivevolume) · 成员与类型 | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="archivevolume-capabilities" data-path="capabilities" href="#archivevolume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>属性 · 来自 [Volume](./volume)</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
 | <a class="api-member" id="archivevolume-synconly" data-path="syncOnly" href="#archivevolume-synconly"><code>syncOnly</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性 · 来自 [Volume](./volume)</small> | 是否要求同步副本。为真时即使后端支持实时挂载也按提交策略回写。默认关闭，可写内存卷和同步目录卷默认开启。直挂仍需显式授权。 |
+| <a class="api-member" id="archivevolume-capabilities" data-path="capabilities" href="#archivevolume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>属性 · 来自 [Volume](./volume)</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
+| <a class="api-member" id="archivevolume-composable" data-path="composable" href="#archivevolume-composable"><code>composable</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性 · 来自 [Volume](./volume)</small> | 是否允许作为组合卷的来源。要求独立挂载的直挂目录返回假。 |
 | <a class="api-member" id="archivevolume-rangemode" data-path="rangeMode" href="#archivevolume-rangemode"><code>rangeMode</code></a><br><code class="api-type">"whole" &#124; "range" &#124; "adaptive"</code><br><small>只读 · 属性 · 来自 [Volume](./volume)</small> | 实时读取策略。whole 走有界整读，range 原生分块，adaptive 为可能整读的分块请求预留回退额度。 |
+| <a class="api-member" id="archivevolume-pinsmetadata" data-path="pinsMetadata" href="#archivevolume-pinsmetadata"><code>pinsMetadata</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性 · 来自 [Volume](./volume)</small> | 当前视图是否对后续读取固定元数据版本。 |
 
 ## `constructor`
 
@@ -54,6 +56,14 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="archivevolume-metadatasizes" data-path="metadataSizes" href="#archivevolume-metadatasizes"><code>metadataSizes()</code></a><br><code class="api-type">Promise&lt;readonly (number &#124; undefined)&#91;&#93; &#124; undefined&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 按输入顺序批量返回文件大小，单项可未知。整体省略时 SDK 以受限并发逐个查询。 |
 | <a class="api-member" id="archivevolume-metadatasizes-paths" data-path="metadataSizes.paths" href="#archivevolume-metadatasizes-paths"><code>paths</code></a><br><code class="api-type">readonly string&#91;&#93;</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 同一来源当前页的已授权相对文件路径，顺序与返回值一致。 |
 
+## `view`
+
+| [`ArchiveVolume`](#archivevolume) · `view` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="archivevolume-view" data-path="view" href="#archivevolume-view"><code>view()</code></a><br><code class="api-type"><a href="./volume">Volume</a></code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 按本次操作的预算和路径创建读取视图。无状态卷可直接返回自身。 |
+| <a class="api-member" id="archivevolume-view-budget" data-path="view.budget" href="#archivevolume-view-budget"><code>budget</code></a><br><code class="api-type">Budget</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 由当前执行持有的 I/O 与缓存预算。 |
+| <a class="api-member" id="archivevolume-view-root" data-path="view.root" href="#archivevolume-view-root"><code>root</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 本次访问在卷中的根路径。 |
+
 ## `searchCandidates`
 
 | [`ArchiveVolume`](#archivevolume) · `searchCandidates` | 作用与约束 |
@@ -77,6 +87,13 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="archivevolume-iterdir" data-path="iterDir" href="#archivevolume-iterdir"><code>iterDir()</code></a><br><code class="api-type">AsyncIterable&lt;<a href="./volumeentry">VolumeEntry</a>&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 按顺序产出直接子项。默认遍历完整列表，支持分页的数据源可覆盖此方法逐页获取。 |
 | <a class="api-member" id="archivevolume-iterdir-path" data-path="iterDir.path" href="#archivevolume-iterdir-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内目录，空字符串表示卷根目录。 |
+
+## `metadataSize`
+
+| [`ArchiveVolume`](#archivevolume) · `metadataSize` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="archivevolume-metadatasize" data-path="metadataSize" href="#archivevolume-metadatasize"><code>metadataSize()</code></a><br><code class="api-type">Promise&lt;number &#124; undefined&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 查询单个文件的字节数。无法确定时返回未定义。 |
+| <a class="api-member" id="archivevolume-metadatasize-path" data-path="metadataSize.path" href="#archivevolume-metadatasize-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
 
 ## `stat`
 

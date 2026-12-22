@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:ExecutionStartEvent -->
 
-接口 · `import type { ExecutionStartEvent } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/plugins.mts#L50)
+接口 · `import type { ExecutionStartEvent } from "best-sandbox"` · [源码](https://github.com/bestlyg/best/blob/main/packages/sandbox/typescript/src/plugins.mts#L50)
 
 ## 成员与类型
 

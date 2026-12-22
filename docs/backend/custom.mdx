@@ -97,8 +97,8 @@ try {
 
 `CopyBackend` 继承 `SandboxBackend`，为每个会话分配一个目录。`CopyExecution` 继承 `BackendExecution`，负责该目录内的文件操作和清理。每次调用只接受固定的复制请求，暂存输入后生成 `report.txt`，再交给会话回写。示例不依赖云端凭据。
 
-- 在 `examples/backend-py` 运行 `uv run --locked python main.py`。
-- 首次使用 TypeScript 时在仓库根目录运行 `pnpm install --frozen-lockfile --ignore-scripts`，然后在 `examples/backend-ts` 运行 `pnpm start`。
+- 在 `packages/sandbox/examples/backend-py` 运行 `uv run --locked python main.py`。
+- 首次使用 TypeScript 时在仓库根目录运行 `pnpm install --frozen-lockfile --ignore-scripts`，然后在 `packages/sandbox/examples/backend-ts` 运行 `pnpm start`。
 
 两端都会从 `/workspace/report.txt` 读出 `report,42`。可以先修改输入内容，再观察回写后的结果。
 
@@ -106,14 +106,14 @@ try {
 
 <Tab label="Python">
 
-```python file="../../examples/backend-py/main.py"
+```python file="../../packages/sandbox/examples/backend-py/main.py"
 ```
 
 </Tab>
 
 <Tab label="TypeScript">
 
-```ts file="../../examples/backend-ts/main.ts"
+```ts file="../../packages/sandbox/examples/backend-ts/main.ts"
 ```
 
 </Tab>

@@ -11,9 +11,9 @@ pageClass: api-reference api-detail
 
 <!-- api:VirtualFileSystem -->
 
-类 · `from best_sandbox import VirtualFileSystem` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/vfs.py#L91)
+类 · `from best_sandbox import VirtualFileSystem` · [源码](https://github.com/bestlyg/best/blob/main/packages/sandbox/python/src/best_sandbox/vfs.py#L93)
 
-**方法索引**　[`__init__`](#virtualfilesystem-init) · [`mount`](#virtualfilesystem-mount) · [`listdir`](#virtualfilesystem-listdir) · [`read_range`](#virtualfilesystem-read-range) · [`stat`](#virtualfilesystem-stat) · [`find`](#virtualfilesystem-find) · [`download`](#virtualfilesystem-download) · [`read_file`](#virtualfilesystem-read-file) · [`upload`](#virtualfilesystem-upload) · [`write_file`](#virtualfilesystem-write-file) · [`mkdir`](#virtualfilesystem-mkdir) · [`remove`](#virtualfilesystem-remove) · [`rename`](#virtualfilesystem-rename) · [`snapshot`](#virtualfilesystem-snapshot) · [`restore`](#virtualfilesystem-restore)
+**方法索引**　[`__init__`](#virtualfilesystem-init) · [`mount`](#virtualfilesystem-mount) · [`unmount`](#virtualfilesystem-unmount) · [`listdir`](#virtualfilesystem-listdir) · [`read_range`](#virtualfilesystem-read-range) · [`stat`](#virtualfilesystem-stat) · [`find`](#virtualfilesystem-find) · [`download`](#virtualfilesystem-download) · [`read_file`](#virtualfilesystem-read-file) · [`write_file`](#virtualfilesystem-write-file) · [`commit`](#virtualfilesystem-commit) · [`upload`](#virtualfilesystem-upload) · [`mkdir`](#virtualfilesystem-mkdir) · [`remove`](#virtualfilesystem-remove) · [`rename`](#virtualfilesystem-rename) · [`snapshot`](#virtualfilesystem-snapshot) · [`restore`](#virtualfilesystem-restore)
 
 ## `__init__`
 
@@ -31,13 +31,20 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="virtualfilesystem-mount-target" data-path="mount.target" href="#virtualfilesystem-mount-target"><code>target</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 单层逻辑绝对路径，例如 /input。 |
 | <a class="api-member" id="virtualfilesystem-mount-source" data-path="mount.source" href="#virtualfilesystem-mount-source"><code>source</code></a><br><code class="api-type"><a href="./volume">Volume</a></code><br><small>参数 · 必填</small> | 应用授权的卷对象。多个视图可引用同一对象。 |
 
+## `unmount`
+
+| [`VirtualFileSystem`](#virtualfilesystem) · `unmount` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="virtualfilesystem-unmount" data-path="unmount" href="#virtualfilesystem-unmount"><code>unmount()</code></a><br><code class="api-type">None</code><br><small>方法返回</small> | 解除独立文件树的顶层挂载。已创建的会话保留原绑定。 |
+| <a class="api-member" id="virtualfilesystem-unmount-target" data-path="unmount.target" href="#virtualfilesystem-unmount-target"><code>target</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 已挂载的顶层绝对路径。 |
+
 ## `listdir`
 
 | [`VirtualFileSystem`](#virtualfilesystem) · `listdir` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="virtualfilesystem-listdir" data-path="listdir" href="#virtualfilesystem-listdir"><code>listdir()</code></a><br><code class="api-type">list&#91;<a href="./volumeentry">VolumeEntry</a>&#93;</code><br><small>async · 方法返回</small> | 列举可见的直接子项，返回名称、类型和可用的元数据。拒绝读取的路径不会列出。 |
 | <a class="api-member" id="virtualfilesystem-listdir-path" data-path="listdir.path" href="#virtualfilesystem-listdir-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 逻辑目录路径。传 / 列出顶层挂载，传 /workspace 列出工作区内容。 |
-| <a class="api-member" id="virtualfilesystem-listdir-limit" data-path="listdir.limit" href="#virtualfilesystem-listdir-limit"><code>limit</code></a><br><code class="api-type">int</code><br><small>参数 · 可选 · 默认 `2 ** 53 - 1`</small> | 遍历条目硬上限。超限时报错，不返回截断列表。 |
+| <a class="api-member" id="virtualfilesystem-listdir-limit" data-path="listdir.limit" href="#virtualfilesystem-listdir-limit"><code>limit</code></a><br><code class="api-type">int</code><br><small>参数 · 可选 · 默认 `100000`</small> | 遍历条目硬上限。超限时报错，不返回截断列表。 |
 
 ## `read_range`
 
@@ -77,8 +84,26 @@ pageClass: api-reference api-detail
 
 | [`VirtualFileSystem`](#virtualfilesystem) · `read_file` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="virtualfilesystem-read-file" data-path="read_file" href="#virtualfilesystem-read-file"><code>read_file()</code></a><br><code class="api-type">str</code><br><small>async · 方法返回 · 调用约定</small> | 读取文件并按 UTF-8 解码。需要原始数据时使用 download。 |
-| <a class="api-member" id="virtualfilesystem-read-file-path" data-path="read_file.path" href="#virtualfilesystem-read-file-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 调用约定</small> | 含挂载名的逻辑绝对路径，例如 /workspace/report.txt。不能包含空段、点段或反斜线。 |
+| <a class="api-member" id="virtualfilesystem-read-file" data-path="read_file" href="#virtualfilesystem-read-file"><code>read_file()</code></a><br><code class="api-type">str</code><br><small>async · 方法返回</small> | 读取文件并按 UTF-8 解码。需要原始数据时使用 download。 |
+| <a class="api-member" id="virtualfilesystem-read-file-path" data-path="read_file.path" href="#virtualfilesystem-read-file-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 含挂载名的逻辑绝对路径，例如 /workspace/report.txt。不能包含空段、点段或反斜线。 |
+
+## `write_file`
+
+| [`VirtualFileSystem`](#virtualfilesystem) · `write_file` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="virtualfilesystem-write-file" data-path="write_file" href="#virtualfilesystem-write-file"><code>write_file()</code></a><br><code class="api-type">str</code><br><small>async · 方法返回</small> | 把文本编码为 UTF-8 并写入，返回文件的新版本标识。 |
+| <a class="api-member" id="virtualfilesystem-write-file-path" data-path="write_file.path" href="#virtualfilesystem-write-file-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 含挂载名的逻辑绝对路径，例如 /workspace/report.txt。不能包含空段、点段或反斜线。 |
+| <a class="api-member" id="virtualfilesystem-write-file-text" data-path="write_file.text" href="#virtualfilesystem-write-file-text"><code>text</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 要保存的完整文本。已有内容会被替换。 |
+| <a class="api-member" id="virtualfilesystem-write-file-exclusive" data-path="write_file.exclusive" href="#virtualfilesystem-write-file-exclusive"><code>exclusive</code></a><br><code class="api-type">bool</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `False`</small> | 默认允许覆盖已有文件并校验版本。设为真时只允许新建，目标已存在会失败。 |
+
+## `commit`
+
+| [`VirtualFileSystem`](#virtualfilesystem) · `commit` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="virtualfilesystem-commit" data-path="commit" href="#virtualfilesystem-commit"><code>commit()</code></a><br><code class="api-type">str</code><br><small>async · 方法返回</small> | 提交手动模式下待处理的暂存卷差异。版本冲突时拒绝覆盖。 |
+| <a class="api-member" id="virtualfilesystem-commit-path" data-path="commit.path" href="#virtualfilesystem-commit-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 含挂载名的逻辑绝对路径，例如 /workspace/report.txt。不能包含空段、点段或反斜线。 |
+| <a class="api-member" id="virtualfilesystem-commit-data" data-path="commit.data" href="#virtualfilesystem-commit-data"><code>data</code></a><br><code class="api-type">bytes</code><br><small>参数 · 必填</small> | 写入的完整二进制内容。 |
+| <a class="api-member" id="virtualfilesystem-commit-version" data-path="commit.version" href="#virtualfilesystem-commit-version"><code>version</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 仅限关键字 · 必填</small> | 上次读取的文件版本，新建时传 None。 |
 
 ## `upload`
 
@@ -88,16 +113,6 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="virtualfilesystem-upload-path" data-path="upload.path" href="#virtualfilesystem-upload-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 调用约定</small> | 含挂载名的逻辑绝对路径，例如 /workspace/report.txt。不能包含空段、点段或反斜线。 |
 | <a class="api-member" id="virtualfilesystem-upload-data" data-path="upload.data" href="#virtualfilesystem-upload-data"><code>data</code></a><br><code class="api-type">bytes</code><br><small>参数 · 必填 · 调用约定</small> | 要保存的二进制内容，最大 64 MiB。 |
 | <a class="api-member" id="virtualfilesystem-upload-exclusive" data-path="upload.exclusive" href="#virtualfilesystem-upload-exclusive"><code>exclusive</code></a><br><code class="api-type">bool</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `False` · 调用约定</small> | 默认允许覆盖已有文件并校验版本。设为真时只允许新建，目标已存在会失败。 |
-
-## `write_file`
-
-| [`VirtualFileSystem`](#virtualfilesystem) · `write_file` | 作用与约束 |
-| --- | --- |
-| <a class="api-member" id="virtualfilesystem-write-file" data-path="write_file" href="#virtualfilesystem-write-file"><code>write_file()</code></a><br><code class="api-type">str</code><br><small>async · 方法返回 · 调用约定</small> | 把文本编码为 UTF-8 并写入，返回文件的新版本标识。 |
-| <a class="api-member" id="virtualfilesystem-write-file-path" data-path="write_file.path" href="#virtualfilesystem-write-file-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 调用约定</small> | 含挂载名的逻辑绝对路径，例如 /workspace/report.txt。不能包含空段、点段或反斜线。 |
-| <a class="api-member" id="virtualfilesystem-write-file-text" data-path="write_file.text" href="#virtualfilesystem-write-file-text"><code>text</code></a><br><code class="api-type">str</code><br><small>参数 · 必填 · 调用约定</small> | 要保存的完整文本。已有内容会被替换。 |
-| <a class="api-member" id="virtualfilesystem-write-file-kwargs" data-path="write_file.&#42;&#42;kwargs" href="#virtualfilesystem-write-file-kwargs"><code>&#42;&#42;kwargs</code></a><br><code class="api-type">bool</code><br><small>透传 · 调用约定</small> | 传给 upload 的关键字选项。exclusive 默认为 False，设为 True 可防止意外覆盖。 |
-| <a class="api-member" id="virtualfilesystem-write-file-exclusive" data-path="write_file.exclusive" href="#virtualfilesystem-write-file-exclusive"><code>exclusive</code></a><br><code class="api-type">bool</code><br><small>参数 · 关键字 · 可选 · 默认 `False` · 调用约定 · 转交 [`upload`](./virtualfilesystem#virtualfilesystem-upload)</small> | 默认允许覆盖已有文件并校验版本。设为真时只允许新建，目标已存在会失败。 |
 
 ## `mkdir`
 
@@ -141,7 +156,7 @@ pageClass: api-reference api-detail
 ## 定义与源码注释
 
 ```python
-class VirtualFileSystem:
+class VirtualFileSystem(BaseFileSystem):
     """Route absolute paths to host volumes without allocating compute. Session views have fixed mounts."""
     def __init__(
         self,
@@ -154,10 +169,10 @@ class VirtualFileSystem:
         """Add a top-level mount to a standalone view. Existing session views stay unchanged."""
         ...
 
+    def unmount(self, target: str) -> None: ...
+
     @_tracked
-    async def listdir(self, path: str, limit: int = 2**53 - 1) -> list[VolumeEntry]:
-        """List authorized direct children without exposing hidden paths."""
-        ...
+    async def listdir(self, path: str, limit: int = 100000) -> list[VolumeEntry]: ...
 
     @_tracked
     async def read_range(self, path: str, offset: int, length: int) -> bytes: ...
@@ -173,26 +188,25 @@ class VirtualFileSystem:
         pattern: str | None = None,
         limit: int = 4096,
     ) -> list[str]:
-        """Return visible candidates. The caller verifies the pattern and actual content."""
+        """Return candidates for the host search tool, which checks the final match."""
         ...
 
     @_tracked
-    async def download(self, path, *, max_bytes=VOLUME_MAX_BYTES):
-        """Read a logical file as bytes, rejecting content above the supplied byte limit."""
+    async def download(self, path, *, max_bytes=VOLUME_MAX_BYTES): ...
+
+    async def read_file(self, path: str) -> str:
+        """Read a UTF-8 text file through the session's authorized view."""
         ...
 
-    async def read_file(self, path):
-        """Decode a logical file as UTF-8."""
+    async def write_file(self, path: str, text: str, *, exclusive: bool = False) -> str:
+        """Write a UTF-8 text file using the session's version checks."""
         ...
 
     @_tracked
-    async def upload(self, path, data, *, exclusive=False):
-        """Conditionally replace a file or create it. Exclusive mode always requests a new file."""
-        ...
+    async def commit(self, path: str, data: bytes, *, version: str | None) -> str: ...
 
-    async def write_file(self, path, text, **kwargs):
-        """Encode text as UTF-8 and apply the same version checks as a binary upload."""
-        ...
+    @_tracked
+    async def upload(self, path, data, *, exclusive=False): ...
 
     @_tracked
     async def mkdir(self, path): ...
@@ -201,19 +215,13 @@ class VirtualFileSystem:
     async def remove(self, path, *, directory=False): ...
 
     @_tracked
-    async def rename(self, path, target):
-        """Move an entry within a single volume after checking both paths."""
-        ...
+    async def rename(self, path, target): ...
 
     @_tracked
-    async def snapshot(self, mount: str) -> bytes:
-        """Build a ZIP of the visible files under one mount."""
-        ...
+    async def snapshot(self, mount: str) -> bytes: ...
 
     @_tracked
-    async def restore(self, data: bytes, *, mount: str, replace: bool = False) -> None:
-        """Restore a validated ZIP to one mount, optionally replacing its visible contents."""
-        ...
+    async def restore(self, data: bytes, *, mount: str, replace: bool = False) -> None: ...
 ```
 
 <!-- /api -->

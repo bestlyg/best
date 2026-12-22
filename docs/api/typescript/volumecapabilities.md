@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:VolumeCapabilities -->
 
-类 · `import { VolumeCapabilities } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/volumes.mts#L53)
+类 · `import { VolumeCapabilities } from "best-sandbox"` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/typescript/src/volumes.mts#L52)
 
 ## 成员与类型
 
@@ -49,7 +49,7 @@ pageClass: api-reference api-detail
 ## 定义与源码注释
 
 ```ts
-/** Operations the volume permits before session restrictions. The default permits only reading and listing. */
+/** Operations the volume permits before path restrictions. The default permits only reading and listing. */
 export declare class VolumeCapabilities {
   readonly read: boolean;
   readonly listDir: boolean;

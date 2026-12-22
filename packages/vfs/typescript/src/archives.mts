@@ -80,6 +80,7 @@ export class GitVolume extends IndexedVolume {
   constructor(repository: string, commitId: string) {
     super();
     this.repository = realpathSync(repository);
+    this.storagePaths = [this.repository];
     if (
       !statSync(this.repository).isDirectory() ||
       !/^[a-f0-9]{40}(?:[a-f0-9]{24})?$/.test(commitId)

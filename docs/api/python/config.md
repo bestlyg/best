@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:config -->
 
-模块 · `from best_sandbox import config` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/config.py)
+模块 · `from best_sandbox import config` · [源码](https://github.com/bestlyg/best/blob/main/packages/sandbox/python/src/best_sandbox/config.py)
 
 ## 模块成员
 

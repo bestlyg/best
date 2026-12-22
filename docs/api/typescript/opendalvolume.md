@@ -11,17 +11,19 @@ pageClass: api-reference api-detail
 
 <!-- api:OpenDALVolume -->
 
-类 · `import { OpenDALVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/opendal.mts#L36)
+类 · `import { OpenDALVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/typescript/src/opendal.mts#L36)
 
-**方法索引**　[`constructor`](#opendalvolume-constructor) · [`executionView`](#opendalvolume-executionview) · [`listTree`](#opendalvolume-listtree) · [`metadataSizes`](#opendalvolume-metadatasizes) · [`searchCandidates`](#opendalvolume-searchcandidates) · [`unlink`](#opendalvolume-unlink) · [`rename`](#opendalvolume-rename) · [`rmdir`](#opendalvolume-rmdir) · [`listDir`](#opendalvolume-listdir) · [`iterDir`](#opendalvolume-iterdir) · [`stat`](#opendalvolume-stat) · [`read`](#opendalvolume-read) · [`readRange`](#opendalvolume-readrange) · [`commit`](#opendalvolume-commit) · [`mkdir`](#opendalvolume-mkdir)
+**方法索引**　[`constructor`](#opendalvolume-constructor) · [`executionView`](#opendalvolume-executionview) · [`listTree`](#opendalvolume-listtree) · [`metadataSizes`](#opendalvolume-metadatasizes) · [`view`](#opendalvolume-view) · [`searchCandidates`](#opendalvolume-searchcandidates) · [`metadataSize`](#opendalvolume-metadatasize) · [`unlink`](#opendalvolume-unlink) · [`rename`](#opendalvolume-rename) · [`rmdir`](#opendalvolume-rmdir) · [`listDir`](#opendalvolume-listdir) · [`iterDir`](#opendalvolume-iterdir) · [`stat`](#opendalvolume-stat) · [`read`](#opendalvolume-read) · [`readRange`](#opendalvolume-readrange) · [`commit`](#opendalvolume-commit) · [`mkdir`](#opendalvolume-mkdir)
 
 ## 成员与类型
 
 | [`OpenDALVolume`](#opendalvolume) · 成员与类型 | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="opendalvolume-capabilities" data-path="capabilities" href="#opendalvolume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>属性 · 来自 [Volume](./volume)</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
 | <a class="api-member" id="opendalvolume-synconly" data-path="syncOnly" href="#opendalvolume-synconly"><code>syncOnly</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性 · 来自 [Volume](./volume)</small> | 是否要求同步副本。为真时即使后端支持实时挂载也按提交策略回写。默认关闭，可写内存卷和同步目录卷默认开启。直挂仍需显式授权。 |
+| <a class="api-member" id="opendalvolume-capabilities" data-path="capabilities" href="#opendalvolume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>属性 · 来自 [Volume](./volume)</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
+| <a class="api-member" id="opendalvolume-composable" data-path="composable" href="#opendalvolume-composable"><code>composable</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性 · 来自 [Volume](./volume)</small> | 是否允许作为组合卷的来源。要求独立挂载的直挂目录返回假。 |
 | <a class="api-member" id="opendalvolume-rangemode" data-path="rangeMode" href="#opendalvolume-rangemode"><code>rangeMode</code></a><br><code class="api-type">"whole" &#124; "range" &#124; "adaptive"</code><br><small>只读 · 属性 · 来自 [Volume](./volume)</small> | 实时读取策略。whole 走有界整读，range 原生分块，adaptive 为可能整读的分块请求预留回退额度。 |
+| <a class="api-member" id="opendalvolume-pinsmetadata" data-path="pinsMetadata" href="#opendalvolume-pinsmetadata"><code>pinsMetadata</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性 · 来自 [Volume](./volume)</small> | 当前视图是否对后续读取固定元数据版本。 |
 
 ## `constructor`
 
@@ -54,6 +56,14 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="opendalvolume-metadatasizes" data-path="metadataSizes" href="#opendalvolume-metadatasizes"><code>metadataSizes()</code></a><br><code class="api-type">Promise&lt;readonly (number &#124; undefined)&#91;&#93; &#124; undefined&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 按输入顺序批量返回文件大小，单项可未知。整体省略时 SDK 以受限并发逐个查询。 |
 | <a class="api-member" id="opendalvolume-metadatasizes-paths" data-path="metadataSizes.paths" href="#opendalvolume-metadatasizes-paths"><code>paths</code></a><br><code class="api-type">readonly string&#91;&#93;</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 同一来源当前页的已授权相对文件路径，顺序与返回值一致。 |
 
+## `view`
+
+| [`OpenDALVolume`](#opendalvolume) · `view` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="opendalvolume-view" data-path="view" href="#opendalvolume-view"><code>view()</code></a><br><code class="api-type"><a href="./volume">Volume</a></code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 按本次操作的预算和路径创建读取视图。无状态卷可直接返回自身。 |
+| <a class="api-member" id="opendalvolume-view-budget" data-path="view.budget" href="#opendalvolume-view-budget"><code>budget</code></a><br><code class="api-type">Budget</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 由当前执行持有的 I/O 与缓存预算。 |
+| <a class="api-member" id="opendalvolume-view-root" data-path="view.root" href="#opendalvolume-view-root"><code>root</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 本次访问在卷中的根路径。 |
+
 ## `searchCandidates`
 
 | [`OpenDALVolume`](#opendalvolume) · `searchCandidates` | 作用与约束 |
@@ -63,6 +73,13 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="opendalvolume-searchcandidates-glob" data-path="searchCandidates.glob" href="#opendalvolume-searchcandidates-glob"><code>glob</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 文件名筛选提示。不要漏掉可能匹配的路径。 |
 | <a class="api-member" id="opendalvolume-searchcandidates-pattern" data-path="searchCandidates.pattern" href="#opendalvolume-searchcandidates-pattern"><code>pattern</code></a><br><code class="api-type">string &#124; undefined</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 可选内容表达式，仅供可信索引预筛选。 |
 | <a class="api-member" id="opendalvolume-searchcandidates-limit" data-path="searchCandidates.limit" href="#opendalvolume-searchcandidates-limit"><code>limit</code></a><br><code class="api-type">number</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 候选路径数量上限。 |
+
+## `metadataSize`
+
+| [`OpenDALVolume`](#opendalvolume) · `metadataSize` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="opendalvolume-metadatasize" data-path="metadataSize" href="#opendalvolume-metadatasize"><code>metadataSize()</code></a><br><code class="api-type">Promise&lt;number &#124; undefined&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 查询单个文件的字节数。无法确定时返回未定义。 |
+| <a class="api-member" id="opendalvolume-metadatasize-path" data-path="metadataSize.path" href="#opendalvolume-metadatasize-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
 
 ## `unlink`
 

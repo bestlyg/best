@@ -11,9 +11,9 @@ Python SDK 和 TypeScript SDK 分别实现自己的执行模块。两端共享�
 Python 包含 `_execution.py`，使用当前 Python 解释器以隔离导入模式启动。Node 包含由 `execution.mts` 编译的 `execution.mjs`，由 `process.execPath` 启动。两者可独立安装与构建。Linux 来宾只需要对应语言的单个执行文件与所选模式的系统依赖。macOS 使用 WebDAV 时按需加载同包内的 `_webdav.py` 或 `webdav.mjs`。Windows 原生绑定分别位于 `_windows.py` 和 `windows.mts`。[WSL2](../backend/wsl) 用 `wslpath` 转换已安装模块的位置，在 Linux 发行版内运行对应语言的模块。
 
 ```sh
-uv run --locked python examples/quickstart-py/main.py
+uv run --locked python packages/sandbox/examples/quickstart-py/main.py
 pnpm run build
-node examples/quickstart-ts/main.ts
+node packages/sandbox/examples/quickstart-ts/main.ts
 ```
 
 ## 远程执行模块自动部署 {#guest-setup}
@@ -181,7 +181,7 @@ Cube 与 E2B 每次执行都使用独立的输出流，按换行分帧。单帧�
 
 受信代理可以通过有界的二进制消息转发字节流。每个租约的读写方向独立推进，写入端等待流量控制，任一方向断开时关闭另一方向。授权过期时取消调用并关闭连接，避免重试未知终态。不同租约可并行，单个会话的脚本仍然串行。使用自定义接入协议时，优先实现公开的 [Backend 接口](../backend/custom)。
 
-仓库的 `integration/test_relay.py` 用回环 WebSocket 和一次性测试凭据验证分块、并发、回调和中断。该测试假设两端都是受信进程。生产接入由服务端鉴权、选择租约身份并构造授权范围，未经验证的客户端不得直接提交协议帧。
+仓库的 `packages/sandbox/integration/test_relay.py` 用回环 WebSocket 和一次性测试凭据验证分块、并发、回调和中断。该测试假设两端都是受信进程。生产接入由服务端鉴权、选择租约身份并构造授权范围，未经验证的客户端不得直接提交协议帧。
 
 ## 增量模式的阶段通知
 

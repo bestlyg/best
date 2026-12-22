@@ -23,6 +23,10 @@ type Group = { entry: VolumeEntry; names: string[] };
 
 /** Equal directories merge. Writes require an explicit source name. */
 export class UnionVolume extends StreamVolume {
+  override get syncOnly(): boolean {
+    return true;
+  }
+
   private readonly layers = new Map<string, Volume>();
   private readonly order: string[];
   private readonly strict: boolean;
@@ -56,6 +60,7 @@ export class UnionVolume extends StreamVolume {
         throw Error("Expected a non-numeric source name without / or :");
       this.layers.set(name, source(v));
     }
+    this.sources = [...this.layers.values()];
     this.order = [...this.layers.keys()];
     if (conflict === "last") this.order.reverse();
     this.strict = conflict === "error";

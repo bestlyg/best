@@ -6,8 +6,8 @@
   "type": "module",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/bestlyg/best-vfs.git",
-    "directory": "typescript"
+    "url": "git+https://github.com/bestlyg/best.git",
+    "directory": "packages/vfs/typescript"
   },
   "engines": {
     "node": ">=22.19.0"
@@ -16,6 +16,10 @@
     ".": {
       "types": "./dist/index.d.mts",
       "import": "./dist/index.mjs"
+    },
+    "./extension": {
+      "types": "./dist/extension.d.mts",
+      "import": "./dist/extension.mjs"
     }
   },
   "types": "./dist/index.d.mts",

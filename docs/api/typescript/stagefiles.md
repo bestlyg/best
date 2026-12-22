@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:backend.stageFiles -->
 
-函数 · `import { stageFiles } from "best-sandbox/backend"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/transport.mts#L179)
+函数 · `import { stageFiles } from "best-sandbox/backend"` · [源码](https://github.com/bestlyg/best/blob/main/packages/sandbox/typescript/src/transport.mts#L179)
 
 ## 参数与返回值
 

@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:ProjFSBackend -->
 
-类 · `from best_sandbox import ProjFSBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L204)
+类 · `from best_sandbox import ProjFSBackend` · [源码](https://github.com/bestlyg/best/blob/main/packages/sandbox/python/src/best_sandbox/backends.py#L204)
 
 ## 成员与类型
 

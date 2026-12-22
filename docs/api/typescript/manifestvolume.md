@@ -11,17 +11,19 @@ pageClass: api-reference api-detail
 
 <!-- api:ManifestVolume -->
 
-类 · `import { ManifestVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/views.mts#L142)
+类 · `import { ManifestVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/typescript/src/views.mts#L138)
 
-**方法索引**　[`constructor`](#manifestvolume-constructor) · [`executionView`](#manifestvolume-executionview) · [`listTree`](#manifestvolume-listtree) · [`metadataSizes`](#manifestvolume-metadatasizes) · [`searchCandidates`](#manifestvolume-searchcandidates) · [`listDir`](#manifestvolume-listdir) · [`read`](#manifestvolume-read) · [`stat`](#manifestvolume-stat) · [`readRange`](#manifestvolume-readrange) · [`commit`](#manifestvolume-commit) · [`unlink`](#manifestvolume-unlink) · [`rename`](#manifestvolume-rename) · [`mkdir`](#manifestvolume-mkdir) · [`rmdir`](#manifestvolume-rmdir) · [`iterDir`](#manifestvolume-iterdir)
+**方法索引**　[`constructor`](#manifestvolume-constructor) · [`executionView`](#manifestvolume-executionview) · [`listTree`](#manifestvolume-listtree) · [`metadataSizes`](#manifestvolume-metadatasizes) · [`view`](#manifestvolume-view) · [`searchCandidates`](#manifestvolume-searchcandidates) · [`listDir`](#manifestvolume-listdir) · [`read`](#manifestvolume-read) · [`metadataSize`](#manifestvolume-metadatasize) · [`readRange`](#manifestvolume-readrange) · [`commit`](#manifestvolume-commit) · [`unlink`](#manifestvolume-unlink) · [`rename`](#manifestvolume-rename) · [`mkdir`](#manifestvolume-mkdir) · [`rmdir`](#manifestvolume-rmdir) · [`stat`](#manifestvolume-stat) · [`iterDir`](#manifestvolume-iterdir)
 
 ## 成员与类型
 
 | [`ManifestVolume`](#manifestvolume) · 成员与类型 | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="manifestvolume-capabilities" data-path="capabilities" href="#manifestvolume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>属性 · 来自 [Volume](./volume)</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
 | <a class="api-member" id="manifestvolume-synconly" data-path="syncOnly" href="#manifestvolume-synconly"><code>syncOnly</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性 · 来自 [Volume](./volume)</small> | 是否要求同步副本。为真时即使后端支持实时挂载也按提交策略回写。默认关闭，可写内存卷和同步目录卷默认开启。直挂仍需显式授权。 |
+| <a class="api-member" id="manifestvolume-capabilities" data-path="capabilities" href="#manifestvolume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>属性 · 来自 [Volume](./volume)</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
+| <a class="api-member" id="manifestvolume-composable" data-path="composable" href="#manifestvolume-composable"><code>composable</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性 · 来自 [Volume](./volume)</small> | 是否允许作为组合卷的来源。要求独立挂载的直挂目录返回假。 |
 | <a class="api-member" id="manifestvolume-rangemode" data-path="rangeMode" href="#manifestvolume-rangemode"><code>rangeMode</code></a><br><code class="api-type">"whole" &#124; "range" &#124; "adaptive"</code><br><small>只读 · 属性 · 来自 [Volume](./volume)</small> | 实时读取策略。whole 走有界整读，range 原生分块，adaptive 为可能整读的分块请求预留回退额度。 |
+| <a class="api-member" id="manifestvolume-pinsmetadata" data-path="pinsMetadata" href="#manifestvolume-pinsmetadata"><code>pinsMetadata</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性 · 来自 [Volume](./volume)</small> | 当前视图是否对后续读取固定元数据版本。 |
 
 ## `constructor`
 
@@ -52,6 +54,14 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="manifestvolume-metadatasizes" data-path="metadataSizes" href="#manifestvolume-metadatasizes"><code>metadataSizes()</code></a><br><code class="api-type">Promise&lt;readonly (number &#124; undefined)&#91;&#93; &#124; undefined&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 按输入顺序批量返回文件大小，单项可未知。整体省略时 SDK 以受限并发逐个查询。 |
 | <a class="api-member" id="manifestvolume-metadatasizes-paths" data-path="metadataSizes.paths" href="#manifestvolume-metadatasizes-paths"><code>paths</code></a><br><code class="api-type">readonly string&#91;&#93;</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 同一来源当前页的已授权相对文件路径，顺序与返回值一致。 |
 
+## `view`
+
+| [`ManifestVolume`](#manifestvolume) · `view` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="manifestvolume-view" data-path="view" href="#manifestvolume-view"><code>view()</code></a><br><code class="api-type"><a href="./volume">Volume</a></code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 按本次操作的预算和路径创建读取视图。无状态卷可直接返回自身。 |
+| <a class="api-member" id="manifestvolume-view-budget" data-path="view.budget" href="#manifestvolume-view-budget"><code>budget</code></a><br><code class="api-type">Budget</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 由当前执行持有的 I/O 与缓存预算。 |
+| <a class="api-member" id="manifestvolume-view-root" data-path="view.root" href="#manifestvolume-view-root"><code>root</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 本次访问在卷中的根路径。 |
+
 ## `searchCandidates`
 
 | [`ManifestVolume`](#manifestvolume) · `searchCandidates` | 作用与约束 |
@@ -77,12 +87,12 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="manifestvolume-read-path" data-path="read.path" href="#manifestvolume-read-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
 | <a class="api-member" id="manifestvolume-read-options" data-path="read.options" href="#manifestvolume-read-options"><code>options</code></a><br><code class="api-type"><a href="./volumereadoptions">VolumeReadOptions</a></code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 传入 maxBytes 控制可读的字节上限。 |
 
-## `stat`
+## `metadataSize`
 
-| [`ManifestVolume`](#manifestvolume) · `stat` | 作用与约束 |
+| [`ManifestVolume`](#manifestvolume) · `metadataSize` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="manifestvolume-stat" data-path="stat" href="#manifestvolume-stat"><code>stat()</code></a><br><code class="api-type">Promise&lt;<a href="./volumefilestat">VolumeFileStat</a>&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 查询文件大小和内容版本。默认实现读取文件并对字节计算 SHA-256。 |
-| <a class="api-member" id="manifestvolume-stat-path" data-path="stat.path" href="#manifestvolume-stat-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+| <a class="api-member" id="manifestvolume-metadatasize" data-path="metadataSize" href="#manifestvolume-metadatasize"><code>metadataSize()</code></a><br><code class="api-type">Promise&lt;number &#124; undefined&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 查询单个文件的字节数。无法确定时返回未定义。 |
+| <a class="api-member" id="manifestvolume-metadatasize-path" data-path="metadataSize.path" href="#manifestvolume-metadatasize-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
 
 ## `readRange`
 
@@ -131,6 +141,13 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="manifestvolume-rmdir" data-path="rmdir" href="#manifestvolume-rmdir"><code>rmdir()</code></a><br><code class="api-type">Promise&lt;void&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 移除空目录，有剩余条目时失败。 |
 | <a class="api-member" id="manifestvolume-rmdir-path" data-path="rmdir.path" href="#manifestvolume-rmdir-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
 
+## `stat`
+
+| [`ManifestVolume`](#manifestvolume) · `stat` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="manifestvolume-stat" data-path="stat" href="#manifestvolume-stat"><code>stat()</code></a><br><code class="api-type">Promise&lt;<a href="./volumefilestat">VolumeFileStat</a>&gt;</code><br><small>方法返回</small> | 查询文件大小和内容版本。默认实现读取文件并对字节计算 SHA-256。 |
+| <a class="api-member" id="manifestvolume-stat-path" data-path="stat.path" href="#manifestvolume-stat-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+
 ## `iterDir`
 
 | [`ManifestVolume`](#manifestvolume) · `iterDir` | 作用与约束 |
@@ -144,6 +161,7 @@ pageClass: api-reference api-detail
 /** Expose only explicitly mapped files, under host-selected names. */
 export declare class ManifestVolume extends Volume {
   constructor(files: Readonly<Record<string, readonly [Volume, string]>>);
+  stat(path: string): Promise<VolumeFileStat>;
   iterDir(path: string): AsyncIterable<VolumeEntry>;
 }
 ```

@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:CubeSandboxBackend -->
 
-类 · `from best_sandbox import CubeSandboxBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/cloud.py#L447)
+类 · `from best_sandbox import CubeSandboxBackend` · [源码](https://github.com/bestlyg/best/blob/main/packages/sandbox/python/src/best_sandbox/cloud.py#L447)
 
 **方法索引**　[`__init__`](#cubesandboxbackend-init) · [`open`](#cubesandboxbackend-open) · [`open_existing`](#cubesandboxbackend-open-existing) · [`close`](#cubesandboxbackend-close)
 

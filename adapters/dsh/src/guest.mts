@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 
 import {
   DirectoryVolume,
+  VolumeCapabilities,
   VolumeFileNotFoundError,
   VOLUME_MAX_BYTES,
   validateVolumePath,
@@ -26,7 +27,15 @@ function volume(name: string) {
     throw Error("Invalid mount");
   validateVolumePath(name);
   if (!volumes.has(name))
-    volumes.set(name, new DirectoryVolume(join(root, name)));
+    volumes.set(
+      name,
+      new DirectoryVolume(join(root, name), {
+        capabilities:
+          name === process.argv[3]
+            ? VolumeCapabilities.readWrite()
+            : VolumeCapabilities.readOnly(),
+      }),
+    );
   return volumes.get(name)!;
 }
 async function body(stream: ServerHttp2Stream, max: number) {

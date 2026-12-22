@@ -8,7 +8,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "dist/site"
-VERSION = json.loads((ROOT / "typescript/package.json").read_text())["version"]
+VERSION = json.loads((ROOT / "packages/sandbox/typescript/package.json").read_text())["version"]
 ARCHIVE = ROOT / "dist" / f"best-sandbox-docs-{VERSION}.zip"
 DOWNLOAD = SITE / "best-sandbox-docs.zip"
 
@@ -35,7 +35,7 @@ def main():
             for file in sorted(SITE.rglob("*")):
                 if file.is_file() and file != DOWNLOAD:
                     archive.write(
-                        file, "best-sandbox/" + file.relative_to(SITE).as_posix()
+                        file, "best/" + file.relative_to(SITE).as_posix()
                     )
         output.replace(ARCHIVE)
         shutil.copyfile(ARCHIVE, output)

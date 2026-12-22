@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:runtimes -->
 
-模块 · `from best_sandbox import runtimes` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/runtimes.py)
+模块 · `from best_sandbox import runtimes` · [源码](https://github.com/bestlyg/best/blob/main/packages/sandbox/python/src/best_sandbox/runtimes.py)
 
 > Built-in execution entry points selected by the host, in host configuration order.
 

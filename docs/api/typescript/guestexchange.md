@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:backend.GuestExchange -->
 
-类型 · `import type { GuestExchange } from "best-sandbox/backend"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/guest.mts#L6)
+类型 · `import type { GuestExchange } from "best-sandbox/backend"` · [源码](https://github.com/bestlyg/best/blob/main/packages/sandbox/typescript/src/guest.mts#L6)
 
 ## 成员与类型
 

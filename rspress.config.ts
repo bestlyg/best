@@ -171,7 +171,7 @@ export default defineConfig({
   root: "docs",
   outDir: "dist/site",
   lang: "zh",
-  base: "/best-sandbox/",
+  base: "/best/",
   siteOrigin: "https://bestlyg.github.io",
   title: "BestSandbox",
   logo: "/mark.svg",
@@ -200,7 +200,7 @@ export default defineConfig({
         rel: "alternate",
         type: "text/plain",
         title: "BestSandbox for AI",
-        href: "/best-sandbox/llms.txt",
+        href: "/best/llms.txt",
       },
     ],
   ],
@@ -248,7 +248,7 @@ export default defineConfig({
       {
         icon: "github",
         mode: "link",
-        content: "https://github.com/bestlyg/best-sandbox",
+        content: "https://github.com/bestlyg/best",
       },
     ],
     sidebar: {

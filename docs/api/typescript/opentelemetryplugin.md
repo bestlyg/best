@@ -12,7 +12,7 @@ pageClass: api-reference api-detail
 
 <!-- api:openTelemetryPlugin -->
 
-函数 · `import { openTelemetryPlugin } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/telemetry.mts#L5)
+函数 · `import { openTelemetryPlugin } from "best-sandbox"` · [源码](https://github.com/bestlyg/best/blob/main/packages/sandbox/typescript/src/telemetry.mts#L5)
 
 ## 参数与返回值
 

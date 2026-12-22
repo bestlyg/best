@@ -22,6 +22,11 @@ UnionConflict = Literal["error", "first", "last"]
 class UnionVolume(_Stream):
     """Merge equal directories recursively. Writes require an explicit source name."""
 
+    @property
+    def sync_only(self) -> bool:
+        """True if a consumer must stage this volume for execution."""
+        return True
+
     def __init__(
         self,
         sources: Mapping[str, Volume],
@@ -43,6 +48,7 @@ class UnionVolume(_Stream):
             if "/" in validate_volume_path(name) or ":" in name or name.isdecimal():
                 raise ValueError("Expected a non-numeric source name without / or :")
             self._layers[name] = _source(volume)
+        self._sources = tuple(self._layers.values())
         self._order = list(self._layers)
         if conflict == "last":
             self._order.reverse()

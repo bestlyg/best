@@ -320,7 +320,7 @@ pnpm add best-sandbox @deepseek-ai/dsh-tools@0.2.2-rc.5
 
 示例在空的 Cordis 上下文中离线运行，应用初始化时只定义一个 `bash` 工具。已有同名工具的应用只需修改原实现，不要再调用 `ctx.tools.register`。如果内置工具不开放执行器配置，先在框架的工具装配处替换原实现。创建会话本身不会接管它。
 
-```ts file="../../examples/dsh-ts/main.ts"
+```ts file="../../packages/sandbox/examples/dsh-ts/main.ts"
 ```
 
 示例在创建沙箱之前就已完成工具注册。缺少执行上下文时，调用会失败。绑定后通过 `ctx.tools.executable("bash")` 发起两次真实调用，检查工具清单、调用 ID 和工作区文件。`definitions()` 在绑定前后保持一致，始终只有应用声明的 `bash`。
@@ -329,7 +329,7 @@ pnpm add best-sandbox @deepseek-ai/dsh-tools@0.2.2-rc.5
 
 如果必须用 Python SDK，DSH 的 `bash` 也可以调用应用私有的 Python 子进程。进程不向模型声明任何工具。示例在创建沙箱之前就已完成工具注册。缺少执行上下文时，调用会失败。绑定后通过标准输入输出传输每行一条 JSON 消息，适合验证同一台机器上的跨语言调用。
 
-1. TypeScript 应用用 uv 启动一次 `examples/dsh-py/main.py --stdio`，一个进程对应一个会话。
+1. TypeScript 应用用 uv 启动一次 `packages/sandbox/examples/dsh-py/main.py --stdio`，一个进程对应一个会话。
 2. DSH 工具从已验证的参数取出 `command`，从执行上下文取出 `callId`，向子进程写入这两个字段。
 3. Python 只执行绑定好的 Bash，返回包含 `call_id`、`exit_code`、`stdout` 和 `stderr` 的执行结果。应用核对调用 ID，按原协议返回输出。
 4. 关闭输入后，会话和沙箱依次释放。示例每次只接受一个请求。取消时会终止整个示例进程，后续任务应重新建立进程。需要逐次取消或并发调用时建议使用上方的进程内方式。
@@ -338,14 +338,14 @@ pnpm add best-sandbox @deepseek-ai/dsh-tools@0.2.2-rc.5
 
 <Tab label="Python 执行端">
 
-```python file="../../examples/dsh-py/main.py"
+```python file="../../packages/sandbox/examples/dsh-py/main.py"
 ```
 
 </Tab>
 
 <Tab label="TypeScript 调用端">
 
-```ts file="../../examples/dsh-python-ts/main.ts"
+```ts file="../../packages/sandbox/examples/dsh-python-ts/main.ts"
 ```
 
 </Tab>
@@ -359,9 +359,9 @@ pnpm add best-sandbox @deepseek-ai/dsh-tools@0.2.2-rc.5
 完成[示例环境准备](../testing#单独启动示例)后，从仓库根目录执行。最后一项依赖同一仓库中的 `dsh-py`，会自动启动 Python 子进程。
 
 ```sh
-(cd examples/dsh-ts && pnpm start)
-(cd examples/dsh-py && uv run --locked python main.py)
-(cd examples/dsh-python-ts && pnpm start)
+(cd packages/sandbox/examples/dsh-ts && pnpm start)
+(cd packages/sandbox/examples/dsh-py && uv run --locked python main.py)
+(cd packages/sandbox/examples/dsh-python-ts && pnpm start)
 ```
 
 预期依次输出 `DSH 42`、`DSH Python 42` 和 `DSH → Python 42`。

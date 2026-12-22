@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:ManagedBackend -->
 
-类 · `import { ManagedBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/managed.mts#L74)
+类 · `import { ManagedBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best/blob/main/packages/sandbox/typescript/src/managed.mts#L74)
 
 **方法索引**　[`constructor`](#managedbackend-constructor) · [`close`](#managedbackend-close) · [`status`](#managedbackend-status) · [`open`](#managedbackend-open)
 

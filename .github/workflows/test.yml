@@ -17,10 +17,11 @@ jobs:
           python-version: '3.11'
       - name: Exercise the wheel with Python 3.11 and no extras
         run: |
+          uv build --package best-vfs --out-dir dist
           uv build --package best-sandbox --out-dir dist
-          uv run --no-project --isolated --with "$PWD"/dist/*.whl python scripts/check_minimal.py
-          uv run --no-project --isolated --with "$PWD"/dist/*.whl python examples/bridge-py/main.py
-          uv run --no-project --isolated --with "$PWD"/dist/*.whl python examples/backend-py/main.py
+          uv run --no-project --isolated --with "$PWD"/dist/best_vfs-*.whl --with "$PWD"/dist/best_sandbox-*.whl python scripts/check_minimal.py
+          uv run --no-project --isolated --with "$PWD"/dist/best_vfs-*.whl --with "$PWD"/dist/best_sandbox-*.whl python packages/sandbox/examples/bridge-py/main.py
+          uv run --no-project --isolated --with "$PWD"/dist/best_vfs-*.whl --with "$PWD"/dist/best_sandbox-*.whl python packages/sandbox/examples/backend-py/main.py
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -32,9 +33,10 @@ jobs:
           pnpm run pack:ts
           stage=$(mktemp -d)
           cp scripts/check_minimal.mjs "$stage/"
-          cp examples/bridge-ts/main.ts "$stage/bridge.mts"
-          cp examples/backend-ts/main.ts "$stage/backend.mts"
+          cp packages/sandbox/examples/bridge-ts/main.ts "$stage/bridge.mts"
+          cp packages/sandbox/examples/backend-ts/main.ts "$stage/backend.mts"
           pnpm --dir "$stage" init --bare --no-init-package-manager
+          printf 'overrides:\n  best-vfs: "file:%s"\n' "$PWD"/dist/best-vfs-*.tgz > "$stage/pnpm-workspace.yaml"
           pnpm --dir "$stage" add --ignore-scripts "$PWD"/dist/*.tgz
           echo "STAGE=$stage" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v4
@@ -78,28 +80,30 @@ jobs:
       # Both archives must be buildable before any root build script has run.
       - name: Build Python and run the wheel in isolation
         run: |
+          uv build --package best-vfs --out-dir dist
           uv build --package best-sandbox --out-dir dist
-          uv run --no-project --isolated --with "$PWD"/dist/*.whl python scripts/check_minimal.py
-          uv run --no-project --isolated --with "$PWD"/dist/*.whl python examples/quickstart-py/main.py
+          uv run --no-project --isolated --with "$PWD"/dist/best_vfs-*.whl --with "$PWD"/dist/best_sandbox-*.whl python scripts/check_minimal.py
+          uv run --no-project --isolated --with "$PWD"/dist/best_vfs-*.whl --with "$PWD"/dist/best_sandbox-*.whl python packages/sandbox/examples/quickstart-py/main.py
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Exercise file bridges
         run: |
-          uv run --no-project --isolated --with "$PWD"/dist/*.whl python examples/bridge-py/main.py
-          uv run --no-project --isolated --with "$PWD"/dist/*.whl python examples/backend-py/main.py
+          uv run --no-project --isolated --with "$PWD"/dist/best_vfs-*.whl --with "$PWD"/dist/best_sandbox-*.whl python packages/sandbox/examples/bridge-py/main.py
+          uv run --no-project --isolated --with "$PWD"/dist/best_vfs-*.whl --with "$PWD"/dist/best_sandbox-*.whl python packages/sandbox/examples/backend-py/main.py
           pnpm run build
-          node examples/bridge-ts/main.ts
+          node packages/sandbox/examples/bridge-ts/main.ts
       - name: Pack ESM, check all archives and test outside the workspace
         run: |
           pnpm run pack:ts
           uv run --no-project python scripts/check_packages.py dist/*.whl dist/*.tar.gz dist/*.tgz
           stage=$(mktemp -d)
           cp scripts/check_minimal.mjs "$stage/"
-          cp examples/quickstart-ts/main.ts "$stage/quickstart.mts"
-          cp examples/backend-ts/main.ts "$stage/backend.mts"
+          cp packages/sandbox/examples/quickstart-ts/main.ts "$stage/quickstart.mts"
+          cp packages/sandbox/examples/backend-ts/main.ts "$stage/backend.mts"
           pnpm --dir "$stage" init --bare --no-init-package-manager
+          printf 'overrides:\n  best-vfs: "file:%s"\n' "$PWD"/dist/best-vfs-*.tgz > "$stage/pnpm-workspace.yaml"
           pnpm --dir "$stage" add --ignore-scripts "$PWD"/dist/*.tgz
           node "$stage/check_minimal.mjs"
-          cp typescript/test/consumer.mts "$stage/"
+          cp packages/sandbox/typescript/test/consumer.mts "$stage/"
           pnpm --dir "$stage" add --ignore-scripts zod@^4 @types/node@^22.19.0 typescript@^5.9.3
           pnpm --dir "$stage" exec tsc --strict --noEmit --module NodeNext --target ES2023 consumer.mts
           # Exercise both Node defaults without a host Python on PATH.
@@ -110,8 +114,8 @@ jobs:
           PATH="$stage/bin" node "$stage/backend.mts"
       - run: uv sync --locked
       # Keep the active test visible on slower hosts and report stalls.
-      - run: uv run --locked pytest -v -o faulthandler_timeout=90 python/tests
-      - run: uv run --locked pytest -q integration
+      - run: uv run --locked pytest -v -o faulthandler_timeout=90 packages/sandbox/python/tests
+      - run: uv run --locked pytest -q integration packages/sandbox/integration
       - run: pnpm run test
       - name: Measure directory traversal
         if: runner.os == 'Linux'
@@ -160,7 +164,7 @@ jobs:
           Copy-Item "$base\*" $guest -Recurse
           Copy-Item (Get-Command node.exe).Source $guest
           $guest >> $env:GITHUB_PATH
-      - run: .\.venv\Scripts\python.exe -m pytest -q -rs python/tests/test_windows.py python/tests/test_webdav.py python/tests/test_backend_extensions.py python/tests/test_backend_replies.py python/tests/test_sync_backend.py
+      - run: .\.venv\Scripts\python.exe -m pytest -q -rs packages/sandbox/python/tests/test_windows.py packages/sandbox/python/tests/test_webdav.py packages/sandbox/python/tests/test_backend_extensions.py packages/sandbox/python/tests/test_backend_replies.py packages/sandbox/python/tests/test_sync_backend.py
       - name: Test Node Windows backends
         if: ${{ !cancelled() }}
-        run: node --test typescript/test/windows.test.mjs typescript/test/webdav.test.mjs typescript/test/backend-extensions.test.mjs typescript/test/backend-replies.test.mjs typescript/test/sync-backend.test.mjs
+        run: node --test packages/sandbox/typescript/test/windows.test.mjs packages/sandbox/typescript/test/webdav.test.mjs packages/sandbox/typescript/test/backend-extensions.test.mjs packages/sandbox/typescript/test/backend-replies.test.mjs packages/sandbox/typescript/test/sync-backend.test.mjs

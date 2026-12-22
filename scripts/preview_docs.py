@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-BASE = "/best-sandbox/"
+BASE = "/best/"
 BUNDLE = Path(sys.argv[0]).resolve()
 
 

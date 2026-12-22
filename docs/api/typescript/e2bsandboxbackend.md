@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:E2BSandboxBackend -->
 
-类 · `import { E2BSandboxBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/cloud.mts#L155)
+类 · `import { E2BSandboxBackend } from "best-sandbox"` · [源码](https://github.com/bestlyg/best/blob/main/packages/sandbox/typescript/src/cloud.mts#L155)
 
 **方法索引**　[`constructor`](#e2bsandboxbackend-constructor) · [`openExisting`](#e2bsandboxbackend-openexisting) · [`open`](#e2bsandboxbackend-open) · [`close`](#e2bsandboxbackend-close)
 

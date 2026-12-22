@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:SandboxProcess -->
 
-类 · `from best_sandbox import SandboxProcess` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/session.py#L60)
+类 · `from best_sandbox import SandboxProcess` · [源码](https://github.com/bestlyg/best/blob/main/packages/sandbox/python/src/best_sandbox/session.py#L60)
 
 **方法索引**　[`__init__`](#sandboxprocess-init) · [`write`](#sandboxprocess-write) · [`end`](#sandboxprocess-end) · [`read`](#sandboxprocess-read) · [`wait`](#sandboxprocess-wait) · [`kill`](#sandboxprocess-kill)
 

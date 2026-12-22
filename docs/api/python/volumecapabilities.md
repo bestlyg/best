@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:VolumeCapabilities -->
 
-类 · `from best_sandbox import VolumeCapabilities` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/volumes.py#L46)
+类 · `from best_sandbox import VolumeCapabilities` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L46)
 
 ## 成员与类型
 
@@ -44,7 +44,7 @@ pageClass: api-reference api-detail
 ```python
 @dataclass(frozen=True)
 class VolumeCapabilities:
-    """Operations the volume permits before session restrictions. The default permits only reading and listing."""
+    """Operations the volume permits before path restrictions. The default permits only reading and listing."""
     read: bool = True
     listdir: bool = True
     write: bool = False

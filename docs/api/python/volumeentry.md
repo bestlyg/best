@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:VolumeEntry -->
 
-类 · `from best_sandbox import VolumeEntry` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/volumes.py#L87)
+类 · `from best_sandbox import VolumeEntry` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L87)
 
 ## 成员与类型
 

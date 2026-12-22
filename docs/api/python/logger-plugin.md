@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:logger_plugin -->
 
-函数 · `from best_sandbox import logger_plugin` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/plugins.py#L207)
+函数 · `from best_sandbox import logger_plugin` · [源码](https://github.com/bestlyg/best/blob/main/packages/sandbox/python/src/best_sandbox/plugins.py#L207)
 
 ## 参数与返回值
 

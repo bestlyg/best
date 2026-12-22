@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:ResourceLimits -->
 
-类 · `from best_sandbox import ResourceLimits` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/config.py#L124)
+类 · `from best_sandbox import ResourceLimits` · [源码](https://github.com/bestlyg/best/blob/main/packages/sandbox/python/src/best_sandbox/config.py#L124)
 
 ## 成员与类型
 

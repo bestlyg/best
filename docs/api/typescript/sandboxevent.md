@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:SandboxEvent -->
 
-类型 · `import type { SandboxEvent } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/plugins.mts#L78)
+类型 · `import type { SandboxEvent } from "best-sandbox"` · [源码](https://github.com/bestlyg/best/blob/main/packages/sandbox/typescript/src/plugins.mts#L78)
 
 ## 成员与类型
 

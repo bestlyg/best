@@ -49,7 +49,7 @@ export function Settings() {
 
 把下面的内容保存为 `base.toml`。两个 SDK 的契约测试读取的是同一份文件。默认选择 `offline`，应用可以切换到继承它的 `reports`。
 
-```toml file="../contracts/base.toml"
+```toml file="../packages/sandbox/contracts/base.toml"
 ```
 
 ### 工作区与临时目录
@@ -64,21 +64,21 @@ SDK 只使用显式挂载的卷，`/workspace` 可作为普通挂载名，执行
 
 <Tab label="WSL2">
 
-```toml file="../contracts/wsl.toml"
+```toml file="../packages/sandbox/contracts/wsl.toml"
 ```
 
 </Tab>
 
 <Tab label="ProjFS">
 
-```toml file="../contracts/projfs.toml"
+```toml file="../packages/sandbox/contracts/projfs.toml"
 ```
 
 </Tab>
 
 <Tab label="WinFsp">
 
-```toml file="../contracts/winfsp.toml"
+```toml file="../packages/sandbox/contracts/winfsp.toml"
 ```
 
 </Tab>
@@ -108,7 +108,7 @@ runtimes = ["bash", "python", "js"]
 
 在基础文件或后续受信配置中添加 `[sandbox.env]` 表。示例中的输入路径要求宿主另行挂载 `/input`。数值也要写成字符串。
 
-```toml file="../contracts/env.toml"
+```toml file="../packages/sandbox/contracts/env.toml"
 ```
 
 相同键由后加载的文件覆盖。`config.create`、`spawn` 和单次脚本选项还可以逐层覆盖。管理员的 `requirements.toml` 只用于权限。详见[环境变量与命令回调](./concepts/environment)。
@@ -117,7 +117,7 @@ runtimes = ["bash", "python", "js"]
 
 把下列规则单独保存为 `requirements.toml`，由部署方维护。即使应用切换模板，仍然不能修改 `/workspace/managed`。
 
-```toml file="../contracts/requirements.toml"
+```toml file="../packages/sandbox/contracts/requirements.toml"
 ```
 
 ## 分层加载
@@ -175,7 +175,7 @@ const box = await config.create()
 | `permissions`、`default_permissions` | 模板集合整表替换，重置原来的默认模板。单独填写 `default_permissions` 可以选用已继承的模板 |
 | `requirements.toml` | 独立读取的管理员权限上限，各层都不能放宽 |
 
-例如 [defaults.toml](https://github.com/bestlyg/best-sandbox/blob/main/contracts/defaults.toml) 设置 120 秒超时和 4096 字节输出限制。[overrides.toml](https://github.com/bestlyg/best-sandbox/blob/main/contracts/overrides.toml) 只覆盖超时为 30 秒，保留输出限制。这两份文件也由 Python 和 TypeScript 契约测试共同读取。
+例如 [defaults.toml](https://github.com/bestlyg/best/blob/main/packages/sandbox/contracts/defaults.toml) 设置 120 秒超时和 4096 字节输出限制。[overrides.toml](https://github.com/bestlyg/best/blob/main/packages/sandbox/contracts/overrides.toml) 只覆盖超时为 30 秒，保留输出限制。这两份文件也由 Python 和 TypeScript 契约测试共同读取。
 
 1. 逐层合并后校验配置。宿主决定文件顺序，作用域名称、用户和项目由调用方管理。
 2. `extends` 按父模板再子模板的顺序合并配置。循环继承和不存在的模板都会报错。模板继承用于复用配置，管理员强制策略始终放在独立文件。

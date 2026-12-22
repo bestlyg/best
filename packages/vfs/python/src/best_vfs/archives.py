@@ -82,6 +82,7 @@ class GitVolume(_Indexed):
             r"[a-f0-9]{40}(?:[a-f0-9]{24})?", commit_id
         ):
             raise ValueError("Expected a local repository and full commit ID")
+        self._storage_paths = (self._repository,)
         self._commit = commit_id
         self._ready = None
         self._lock = asyncio.Lock()

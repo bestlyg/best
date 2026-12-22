@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:DatabaseVolume -->
 
-类 · `from best_sandbox import DatabaseVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/database.py#L29)
+类 · `from best_sandbox import DatabaseVolume` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/database.py#L29)
 
 **方法索引**　[`__init__`](#databasevolume-init) · [`execution_view`](#databasevolume-execution-view) · [`metadata_sizes`](#databasevolume-metadata-sizes) · [`listdir`](#databasevolume-listdir) · [`search_candidates`](#databasevolume-search-candidates) · [`list_tree`](#databasevolume-list-tree) · [`iterdir`](#databasevolume-iterdir) · [`stat`](#databasevolume-stat) · [`read`](#databasevolume-read) · [`read_range`](#databasevolume-read-range) · [`commit`](#databasevolume-commit) · [`mkdir`](#databasevolume-mkdir) · [`unlink`](#databasevolume-unlink) · [`rmdir`](#databasevolume-rmdir) · [`rename`](#databasevolume-rename)
 
@@ -19,6 +19,7 @@ pageClass: api-reference api-detail
 
 | [`DatabaseVolume`](#databasevolume) · 成员与类型 | 作用与约束 |
 | --- | --- |
+| <a class="api-member" id="databasevolume-composable" data-path="composable" href="#databasevolume-composable"><code>composable</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `True` · 调用约定 · 来自 [Volume](./volume)</small> | 是否允许作为组合卷的来源。要求独立挂载的直挂目录返回假。 |
 | <a class="api-member" id="databasevolume-sync-only" data-path="sync_only" href="#databasevolume-sync-only"><code>sync_only</code></a><br><code class="api-type">bool</code><br><small>只读 · 属性 · 来自 [Volume](./volume)</small> | 是否要求同步副本。为真时即使后端支持实时挂载也按提交策略回写。默认关闭，可写内存卷和同步目录卷默认开启。直挂仍需显式授权。 |
 | <a class="api-member" id="databasevolume-range-mode" data-path="range_mode" href="#databasevolume-range-mode"><code>range_mode</code></a><br><code class="api-type">Literal&#91;'whole', 'range', 'adaptive'&#93;</code><br><small>只读 · 属性 · 来自 [Volume](./volume)</small> | 实时读取策略。whole 走有界整读，range 原生分块，adaptive 为可能整读的分块请求预留回退额度。 |
 | <a class="api-member" id="databasevolume-capabilities" data-path="capabilities" href="#databasevolume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>属性 · 调用约定</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |

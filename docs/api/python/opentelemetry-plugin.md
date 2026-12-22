@@ -12,7 +12,7 @@ pageClass: api-reference api-detail
 
 <!-- api:opentelemetry_plugin -->
 
-函数 · `from best_sandbox import opentelemetry_plugin` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/plugins.py#L222)
+函数 · `from best_sandbox import opentelemetry_plugin` · [源码](https://github.com/bestlyg/best/blob/main/packages/sandbox/python/src/best_sandbox/plugins.py#L222)
 
 ## 参数与返回值
 

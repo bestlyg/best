@@ -43,7 +43,8 @@ class DatabaseVolume(_Stream):
             or "\0" in namespace
         ):
             raise ValueError("Expected absolute SQLite path and nonempty namespace")
-        self._uri = Path(database).resolve().as_uri()
+        self._storage_paths = (Path(database).resolve(),)
+        self._uri = self._storage_paths[0].as_uri()
         self._ns = namespace
         self.capabilities = capabilities or VolumeCapabilities()
         self._ready = False

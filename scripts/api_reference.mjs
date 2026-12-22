@@ -7,10 +7,10 @@ import { format } from "prettier";
 import { apiCatalog } from "./api_catalog.mjs";
 import { renderMembers } from "./api_members.mjs";
 
-const ts = createRequire(resolve("typescript/package.json"))("typescript");
+const ts = createRequire(resolve("packages/sandbox/typescript/package.json"))("typescript");
 const read = (path) => readFileSync(path, "utf8");
-const manifest = JSON.parse(read("typescript/package.json"));
-const sourceBase = "https://github.com/bestlyg/best-sandbox/blob/main/";
+const manifest = JSON.parse(read("packages/sandbox/typescript/package.json"));
+const sourceBase = "https://github.com/bestlyg/best/blob/main/";
 
 function declaration(node) {
   if (ts.isVariableDeclaration(node)) return node.parent.parent;
@@ -221,7 +221,7 @@ function defaults(rows, original, source) {
 async function typescriptSymbols() {
   const entries = Object.entries(manifest.exports).map(([key, entry]) => [
     key === "." ? "" : key.slice(2) + ".",
-    resolve("typescript", entry.types),
+    resolve("packages/sandbox/typescript", entry.types),
   ]);
   const program = ts.createProgram(
     entries.map(([, file]) => file),
@@ -238,7 +238,7 @@ async function typescriptSymbols() {
   const sources = new Map();
   async function add(key, node, helper = false) {
     const file = node.getSourceFile();
-    const path = "typescript/src/" + basename(file.fileName, ".d.mts") + ".mts";
+    const path = (file.fileName.includes("/vfs/typescript/") ? "packages/vfs/" : "packages/sandbox/") + "typescript/src/" + basename(file.fileName, ".d.mts") + ".mts";
     if (!sources.has(path))
       sources.set(
         path,
@@ -299,7 +299,7 @@ async function typescriptSymbols() {
     cloud: ["CubeBackendOptions"],
   })) {
     const file = program.getSourceFile(
-      resolve("typescript/dist", module + ".d.mts"),
+      resolve("packages/sandbox/typescript/dist", module + ".d.mts"),
     );
     for (const statement of file.statements) {
       const node = ts.isVariableStatement(statement)

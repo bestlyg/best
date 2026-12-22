@@ -113,6 +113,7 @@ export class DatabaseVolume extends StreamVolume {
     this.database = existsSync(database)
       ? realpathSync(database)
       : join(realpathSync(dirname(database)), basename(database));
+    this.storagePaths = [this.database];
     this.ns = namespace;
     this.capabilities = options.capabilities ?? new VolumeCapabilities();
   }

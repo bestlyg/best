@@ -8,7 +8,8 @@ from pathlib import Path
 from textwrap import dedent, indent
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGE = ROOT / "python/src/best_sandbox"
+VFS = ROOT / "packages/vfs/python/src/best_vfs"
+PACKAGE = ROOT / "packages/sandbox/python/src/best_sandbox"
 FUNCTION = (ast.FunctionDef, ast.AsyncFunctionDef)
 
 
@@ -174,7 +175,7 @@ def describe(path, node):
 
 
 def main():
-    sys.path.insert(0, str(PACKAGE.parent))
+    sys.path[:0] = [str(PACKAGE.parent), str(VFS.parent)]
     import best_sandbox
 
     # The root package also exports module objects.
@@ -190,7 +191,7 @@ def main():
     # Public modules may re-export symbols from several implementation files.
     # Keep their import paths separate from the source links.
     exports = {}
-    paths = set(PACKAGE.glob("[a-z]*.py"))
+    paths = set(PACKAGE.glob("[a-z]*.py")) | set(VFS.glob("[a-z]*.py"))
     public_names = {}
     for module in modules:
         owner = getattr(best_sandbox, module)
@@ -209,9 +210,9 @@ def main():
     symbols = {}
     for path in sorted(paths):
         module = path.stem
-        owner = sys.modules.get(f"best_sandbox.{module}")
+        owner = sys.modules.get(f"{path.parent.name}.{module}")
         tree = ast.parse(path.read_text())
-        if module in modules or ast.get_docstring(tree):
+        if path.parent == PACKAGE and (module in modules or ast.get_docstring(tree)):
             symbols[module] = {
                 "kind": "模块",
                 "exports": exports.get(module),
@@ -228,8 +229,19 @@ def main():
                 continue
             # Generic aliases report their origin's __module__, not the declaring module.
             exported = name in roots and getattr(owner, name, None) is roots[name]
+            if (
+                path.parent == VFS
+                and not exported
+                and not (
+                    module in modules
+                    and getattr(getattr(best_sandbox, module), name, None)
+                    is getattr(owner, name, None)
+                    and hasattr(owner, name)
+                )
+            ):
+                continue
             key = public_names.get(
-                (f"best_sandbox.{module}", name),
+                (f"{path.parent.name}.{module}", name),
                 name if exported else f"{module}.{name}",
             )
             symbols[key] = describe(path, node)

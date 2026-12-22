@@ -13,9 +13,9 @@ pageClass: api-reference api-detail
 
 <!-- api:VirtualFileSystem -->
 
-类 · `import { VirtualFileSystem } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/vfs.mts#L86)
+类 · `import { VirtualFileSystem } from "best-sandbox"` · [源码](https://github.com/bestlyg/best/blob/main/packages/sandbox/typescript/src/vfs.mts#L89)
 
-**方法索引**　[`constructor`](#virtualfilesystem-constructor) · [`mount`](#virtualfilesystem-mount) · [`listDir`](#virtualfilesystem-listdir) · [`readRange`](#virtualfilesystem-readrange) · [`stat`](#virtualfilesystem-stat) · [`find`](#virtualfilesystem-find) · [`download`](#virtualfilesystem-download) · [`readFile`](#virtualfilesystem-readfile) · [`upload`](#virtualfilesystem-upload) · [`writeFile`](#virtualfilesystem-writefile) · [`mkdir`](#virtualfilesystem-mkdir) · [`remove`](#virtualfilesystem-remove) · [`rename`](#virtualfilesystem-rename) · [`snapshot`](#virtualfilesystem-snapshot) · [`restore`](#virtualfilesystem-restore)
+**方法索引**　[`constructor`](#virtualfilesystem-constructor) · [`mount`](#virtualfilesystem-mount) · [`unmount`](#virtualfilesystem-unmount) · [`listDir`](#virtualfilesystem-listdir) · [`readRange`](#virtualfilesystem-readrange) · [`stat`](#virtualfilesystem-stat) · [`find`](#virtualfilesystem-find) · [`download`](#virtualfilesystem-download) · [`upload`](#virtualfilesystem-upload) · [`readFile`](#virtualfilesystem-readfile) · [`writeFile`](#virtualfilesystem-writefile) · [`commit`](#virtualfilesystem-commit) · [`mkdir`](#virtualfilesystem-mkdir) · [`remove`](#virtualfilesystem-remove) · [`rename`](#virtualfilesystem-rename) · [`snapshot`](#virtualfilesystem-snapshot) · [`restore`](#virtualfilesystem-restore)
 
 ## `constructor`
 
@@ -33,13 +33,20 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="virtualfilesystem-mount-target" data-path="mount.target" href="#virtualfilesystem-mount-target"><code>target</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 单层逻辑绝对路径，例如 /input。 |
 | <a class="api-member" id="virtualfilesystem-mount-source" data-path="mount.source" href="#virtualfilesystem-mount-source"><code>source</code></a><br><code class="api-type"><a href="./volume">Volume</a></code><br><small>参数 · 必填</small> | 应用授权的卷对象。多个视图可引用同一对象。 |
 
+## `unmount`
+
+| [`VirtualFileSystem`](#virtualfilesystem) · `unmount` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="virtualfilesystem-unmount" data-path="unmount" href="#virtualfilesystem-unmount"><code>unmount()</code></a><br><code class="api-type">void</code><br><small>方法返回</small> | 解除独立文件树的顶层挂载。已创建的会话保留原绑定。 |
+| <a class="api-member" id="virtualfilesystem-unmount-target" data-path="unmount.target" href="#virtualfilesystem-unmount-target"><code>target</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 已挂载的顶层绝对路径。 |
+
 ## `listDir`
 
 | [`VirtualFileSystem`](#virtualfilesystem) · `listDir` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="virtualfilesystem-listdir" data-path="listDir" href="#virtualfilesystem-listdir"><code>listDir()</code></a><br><code class="api-type">Promise&lt;<a href="./volumeentry">VolumeEntry</a>&#91;&#93;&gt;</code><br><small>方法返回</small> | 列举可见的直接子项，返回名称、类型和可用的元数据。拒绝读取的路径不会列出。 |
 | <a class="api-member" id="virtualfilesystem-listdir-path" data-path="listDir.path" href="#virtualfilesystem-listdir-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 逻辑目录路径。传 / 列出顶层挂载，传 /workspace 列出工作区内容。 |
-| <a class="api-member" id="virtualfilesystem-listdir-limit" data-path="listDir.limit" href="#virtualfilesystem-listdir-limit"><code>limit</code></a><br><code class="api-type">number</code><br><small>参数 · 可选 · 默认 `Number.MAX_SAFE_INTEGER`</small> | 遍历条目硬上限。超限时报错，不返回截断列表。 |
+| <a class="api-member" id="virtualfilesystem-listdir-limit" data-path="listDir.limit" href="#virtualfilesystem-listdir-limit"><code>limit</code></a><br><code class="api-type">number</code><br><small>参数 · 可选 · 默认 `100000`</small> | 遍历条目硬上限。超限时报错，不返回截断列表。 |
 
 ## `readRange`
 
@@ -54,7 +61,7 @@ pageClass: api-reference api-detail
 
 | [`VirtualFileSystem`](#virtualfilesystem) · `stat` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="virtualfilesystem-stat" data-path="stat" href="#virtualfilesystem-stat"><code>stat()</code></a><br><code class="api-type">Promise&lt;import("./volumes.mjs").<a href="./volumefilestat">VolumeFileStat</a>&gt;</code><br><small>方法返回</small> | 读取授权路径的元数据。优先使用卷提供的 stat，缺失字段保持未知。 |
+| <a class="api-member" id="virtualfilesystem-stat" data-path="stat" href="#virtualfilesystem-stat"><code>stat()</code></a><br><code class="api-type">Promise&lt;<a href="./volumefilestat">VolumeFileStat</a>&gt;</code><br><small>方法返回</small> | 读取授权路径的元数据。优先使用卷提供的 stat，缺失字段保持未知。 |
 | <a class="api-member" id="virtualfilesystem-stat-path" data-path="stat.path" href="#virtualfilesystem-stat-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 含挂载名的逻辑绝对路径，例如 /workspace/report.txt。不能包含空段、点段或反斜线。 |
 
 ## `find`
@@ -76,13 +83,6 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="virtualfilesystem-download-path" data-path="download.path" href="#virtualfilesystem-download-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 含挂载名的逻辑绝对路径，例如 /workspace/report.txt。不能包含空段、点段或反斜线。 |
 | <a class="api-member" id="virtualfilesystem-download-maxbytes" data-path="download.maxBytes" href="#virtualfilesystem-download-maxbytes"><code>maxBytes</code></a><br><code class="api-type">number</code><br><small>参数 · 可选 · 默认 `VOLUME_MAX_BYTES`</small> | 允许读取的最大字节数，默认 64 MiB。内容过大时读取失败，不返回截断数据。 |
 
-## `readFile`
-
-| [`VirtualFileSystem`](#virtualfilesystem) · `readFile` | 作用与约束 |
-| --- | --- |
-| <a class="api-member" id="virtualfilesystem-readfile" data-path="readFile" href="#virtualfilesystem-readfile"><code>readFile()</code></a><br><code class="api-type">Promise&lt;string&gt;</code><br><small>方法返回</small> | 读取文件并按 UTF-8 解码。需要原始数据时使用 download。 |
-| <a class="api-member" id="virtualfilesystem-readfile-path" data-path="readFile.path" href="#virtualfilesystem-readfile-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 含挂载名的逻辑绝对路径，例如 /workspace/report.txt。不能包含空段、点段或反斜线。 |
-
 ## `upload`
 
 | [`VirtualFileSystem`](#virtualfilesystem) · `upload` | 作用与约束 |
@@ -91,6 +91,13 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="virtualfilesystem-upload-path" data-path="upload.path" href="#virtualfilesystem-upload-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 含挂载名的逻辑绝对路径，例如 /workspace/report.txt。不能包含空段、点段或反斜线。 |
 | <a class="api-member" id="virtualfilesystem-upload-data" data-path="upload.data" href="#virtualfilesystem-upload-data"><code>data</code></a><br><code class="api-type">Uint8Array</code><br><small>参数 · 必填</small> | 要保存的二进制内容，最大 64 MiB。 |
 | <a class="api-member" id="virtualfilesystem-upload-exclusive" data-path="upload.exclusive" href="#virtualfilesystem-upload-exclusive"><code>exclusive</code></a><br><code class="api-type">boolean &#124; undefined</code><br><small>参数 · 选项对象内 · 可选 · 默认 `false`</small> | 默认允许覆盖已有文件并校验版本。设为真时只允许新建，目标已存在会失败。 |
+
+## `readFile`
+
+| [`VirtualFileSystem`](#virtualfilesystem) · `readFile` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="virtualfilesystem-readfile" data-path="readFile" href="#virtualfilesystem-readfile"><code>readFile()</code></a><br><code class="api-type">Promise&lt;string&gt;</code><br><small>方法返回</small> | 读取文件并按 UTF-8 解码。需要原始数据时使用 download。 |
+| <a class="api-member" id="virtualfilesystem-readfile-path" data-path="readFile.path" href="#virtualfilesystem-readfile-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 含挂载名的逻辑绝对路径，例如 /workspace/report.txt。不能包含空段、点段或反斜线。 |
 
 ## `writeFile`
 
@@ -101,6 +108,15 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="virtualfilesystem-writefile-text" data-path="writeFile.text" href="#virtualfilesystem-writefile-text"><code>text</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 要保存的完整文本。已有内容会被替换。 |
 | <a class="api-member" id="virtualfilesystem-writefile-opts" data-path="writeFile.opts" href="#virtualfilesystem-writefile-opts"><code>opts</code></a><br><code class="api-type">{ exclusive?: boolean; }</code><br><small>参数 · 可选 · 默认 `{}`</small> | 透传给 upload 的写入选项。可传 { exclusive: true } 仅允许新建。 |
 | <a class="api-member" id="virtualfilesystem-writefile-opts-exclusive" data-path="writeFile.opts.exclusive" href="#virtualfilesystem-writefile-opts-exclusive"><code>opts.<wbr>exclusive</code></a><br><code class="api-type">boolean</code><br><small>字段 · 可选</small> | 默认允许覆盖已有文件并校验版本。设为真时只允许新建，目标已存在会失败。 |
+
+## `commit`
+
+| [`VirtualFileSystem`](#virtualfilesystem) · `commit` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="virtualfilesystem-commit" data-path="commit" href="#virtualfilesystem-commit"><code>commit()</code></a><br><code class="api-type">Promise&lt;string&gt;</code><br><small>方法返回</small> | 提交手动模式下待处理的暂存卷差异。版本冲突时拒绝覆盖。 |
+| <a class="api-member" id="virtualfilesystem-commit-path" data-path="commit.path" href="#virtualfilesystem-commit-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 含挂载名的逻辑绝对路径，例如 /workspace/report.txt。不能包含空段、点段或反斜线。 |
+| <a class="api-member" id="virtualfilesystem-commit-data" data-path="commit.data" href="#virtualfilesystem-commit-data"><code>data</code></a><br><code class="api-type">Uint8Array</code><br><small>参数 · 必填</small> | 写入的完整二进制内容。 |
+| <a class="api-member" id="virtualfilesystem-commit-options" data-path="commit.options" href="#virtualfilesystem-commit-options"><code>options</code></a><br><code class="api-type"><a href="./volumecommitoptions">VolumeCommitOptions</a></code><br><small>参数 · 必填</small> | 预期版本。新建文件使用空版本。 |
 
 ## `mkdir`
 
@@ -146,23 +162,22 @@ pageClass: api-reference api-detail
 
 ```ts
 /** Route logical paths to host volumes without allocating compute. Session views have fixed mounts. */
-export declare class VirtualFileSystem {
+export declare class VirtualFileSystem extends BaseFileSystem {
   constructor(
     mounts?: VolumeMounts,
     permissions?: Pick<SandboxPolicy, "denyRead" | "denyWrite">,
   );
   /** Add a top-level mount to a standalone view. Existing sessions retain their bindings. */
   mount(target: string, source: Volume): void;
-  /** List the visible children of a logical directory, excluding denied paths. */
+  unmount(target: string): void;
   listDir(path: string, limit?: number): Promise<VolumeEntry[]>;
-  /** Read through the provider's range interface, without bypassing read restrictions. */
   readRange(
     path: string,
     offset: number,
     length: number,
   ): Promise<Uint8Array<ArrayBuffer>>;
-  stat(path: string): Promise<import("./volumes.mjs").VolumeFileStat>;
-  /** Candidates only. Always recheck content and glob semantics before returning matches. */
+  stat(path: string): Promise<VolumeFileStat>;
+  /** Candidates for host tools which check the final match. */
   find(
     path: string,
     glob?: string,
@@ -170,14 +185,10 @@ export declare class VirtualFileSystem {
     limit?: number,
     signal?: AbortSignal,
   ): Promise<string[]>;
-  /** Read a logical file as bytes, rejecting content above the supplied byte limit. */
   download(
     path: string,
     maxBytes?: number,
   ): Promise<Uint8Array<ArrayBufferLike>>;
-  /** Decode a logical file as UTF-8. */
-  readFile(path: string): Promise<string>;
-  /** Conditionally replace a file or create it. Exclusive mode always requests a new file. */
   upload(
     path: string,
     data: Uint8Array,
@@ -187,7 +198,7 @@ export declare class VirtualFileSystem {
       exclusive?: boolean | undefined;
     },
   ): Promise<string>;
-  /** Encode text as UTF-8 and apply the same version checks as a binary upload. */
+  readFile(path: string): Promise<string>;
   writeFile(
     path: string,
     text: string,
@@ -195,9 +206,13 @@ export declare class VirtualFileSystem {
       exclusive?: boolean;
     },
   ): Promise<string>;
+  commit(
+    path: string,
+    data: Uint8Array,
+    options: VolumeCommitOptions,
+  ): Promise<string>;
   mkdir(path: string): Promise<void>;
   remove(path: string, directory?: boolean): Promise<void>;
-  /** Move an entry within a single volume after checking both paths. */
   rename(path: string, to: string): Promise<void>;
   /** Build a ZIP of the visible files under one mount. */
   snapshot(mount: string): Promise<Uint8Array<ArrayBuffer>>;

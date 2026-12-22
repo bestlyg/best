@@ -10,4 +10,4 @@ dist/
 *.tgz
 .env*
 coverage/
-/ui/src/generated.ts
+/packages/sandbox-ui/src/generated.ts

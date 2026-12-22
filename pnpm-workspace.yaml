@@ -1,8 +1,8 @@
 packages:
-  - typescript
-  - ui
+  - packages/*/typescript
+  - packages/sandbox-ui
   - adapters/dsh
-  - 'examples/*-ts'
+  - 'packages/*/examples/*-ts'
 # Use prebuilt dependencies consistently, including pnpm's automatic pre-run checks.
 allowBuilds:
   esbuild: false

@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:testing.check_backend_contract -->
 
-函数 · `from best_sandbox.testing import check_backend_contract` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/testing.py#L57)
+函数 · `from best_sandbox.testing import check_backend_contract` · [源码](https://github.com/bestlyg/best/blob/main/packages/sandbox/python/src/best_sandbox/testing.py#L57)
 
 ## 参数与返回值
 

@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:core -->
 
-模块 · `from best_sandbox import core` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/core.py)
+模块 · `from best_sandbox import core` · [源码](https://github.com/bestlyg/best/blob/main/packages/sandbox/python/src/best_sandbox/core.py)
 
 > Public lifecycle, policy enforcement and versioned volume transactions.
 

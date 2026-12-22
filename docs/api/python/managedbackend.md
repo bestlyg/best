@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:ManagedBackend -->
 
-类 · `from best_sandbox import ManagedBackend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/manager.py#L54)
+类 · `from best_sandbox import ManagedBackend` · [源码](https://github.com/bestlyg/best/blob/main/packages/sandbox/python/src/best_sandbox/manager.py#L54)
 
 **方法索引**　[`__init__`](#managedbackend-init) · [`close`](#managedbackend-close) · [`status`](#managedbackend-status) · [`open`](#managedbackend-open)
 

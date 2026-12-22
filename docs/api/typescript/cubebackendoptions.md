@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:CubeBackendOptions -->
 
-签名依赖，非公开导出 · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/cloud.mts#L83)
+签名依赖，非公开导出 · [源码](https://github.com/bestlyg/best/blob/main/packages/sandbox/typescript/src/cloud.mts#L83)
 
 ## 成员与类型
 

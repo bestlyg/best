@@ -49,12 +49,12 @@ def test_reject_scope_changes_and_new_examples(tmp_path):
         "scripts/dependencies.toml",
         "package.json",
         "pyproject.toml",
-        "python/pyproject.toml",
-        "typescript/package.json",
-        "ui/package.json",
+        "packages/*/python/pyproject.toml",
+        "packages/*/typescript/package.json",
+        "packages/sandbox-ui/package.json",
         "adapters/dsh/package.json",
-        "examples/*/package.json",
-        "examples/*/pyproject.toml",
+        "packages/*/examples/*/package.json",
+        "packages/*/examples/*/pyproject.toml",
     ]:
         for path in ROOT.glob(pattern):
             target = tmp_path / path.relative_to(ROOT)
@@ -62,15 +62,15 @@ def test_reject_scope_changes_and_new_examples(tmp_path):
             target.write_bytes(path.read_bytes())
     check = policy["check"]
     check(tmp_path)
-    py = tmp_path / "python/pyproject.toml"
+    py = tmp_path / "packages/sandbox/python/pyproject.toml"
     py.write_text(
         py.read_text().replace("dependencies = [", 'dependencies = ["httpx", ', 1)
     )
-    ts = tmp_path / "typescript/package.json"
+    ts = tmp_path / "packages/sandbox/typescript/package.json"
     package = json.loads(ts.read_text())
     package["dependencies"]["@daytona/sdk"] = "2.15.0"
     ts.write_text(json.dumps(package))
-    example = tmp_path / "examples/new-ts"
+    example = tmp_path / "packages/sandbox/examples/new-ts"
     example.mkdir()
     (example / "package.json").write_text('{"dependencies":{"unknown": "1.0.0"}}')
     with pytest.raises(ValueError) as error:

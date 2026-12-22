@@ -8,6 +8,7 @@ from uuid import uuid4
 
 from .volumes import (
     VOLUME_MAX_BYTES,
+    DirectoryVolume,
     MemoryVolume,
     Volume,
     VolumeCapabilities,
@@ -20,6 +21,8 @@ from .volumes import (
 def _source(volume: Volume, *, listing=True) -> Volume:
     if not isinstance(volume, Volume):
         raise TypeError("Expected a Volume")
+    if not volume.composable:
+        raise ValueError("Volume requires a top-level mount")
     if not volume.capabilities.read or (listing and not volume.capabilities.listdir):
         raise PermissionError("Source volume is not readable or listable")
     return volume
@@ -71,6 +74,7 @@ class _Index:
 
 
 class _Stream(Volume):
+    _storage_paths = ()
     _sources: tuple[Volume, ...] = ()
 
     async def listdir(self, path: str) -> list[VolumeEntry]:
@@ -103,6 +107,22 @@ class _Projection(_Stream):
     async def read_range(self, path: str, offset: int, length: int) -> bytes:
         source, key = self._route(path)
         return await source.read_range(key, offset, length)
+
+
+def _storage_paths(volume):
+    # A raw bind must not expose the backing store of a filtered view.
+    pending = [volume]
+    seen = set()
+    while pending:
+        current = pending.pop()
+        if id(current) in seen:
+            continue
+        seen.add(id(current))
+        if isinstance(current, DirectoryVolume):
+            yield current.root
+        elif isinstance(current, _Stream):
+            yield from current._storage_paths
+            pending.extend(current._sources)
 
 
 def _reader(volume, path):

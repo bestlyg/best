@@ -100,13 +100,13 @@ jobs:
           pnpm run test:console
           pnpm run pack:dsh
           uv run --no-project python scripts/check_packages.py dist/console-packs/*.tgz
-          for archive in ./dist/console-packs/*.tgz; do
+          for archive in ./dist/console-packs/best-sandbox-*.tgz; do
             pnpm publish "$archive" --dry-run --no-git-checks --access public
           done
       - uses: actions/upload-artifact@v4
         with:
           name: distributions-npm
-          path: dist/console-packs/*.tgz
+          path: dist/console-packs/best-sandbox-*.tgz
           if-no-files-found: error
   publish:
     needs: build
@@ -123,7 +123,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             /package.json
-            /typescript/package.json
+            /packages/sandbox/typescript/package.json
           sparse-checkout-cone-mode: false
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
@@ -138,7 +138,7 @@ jobs:
           PACKAGE: ${{ inputs.package }}
           npm_config_fetch_retries: 0
         run: |
-          version=$(node -p "require('./typescript/package.json').version")
+          version=$(node -p "require('./packages/sandbox/typescript/package.json').version")
           case "$PACKAGE" in
             all|sdk|ui|dsh) ;;
             *) echo "Unexpected package choice" >&2; exit 1 ;;

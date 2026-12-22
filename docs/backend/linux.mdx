@@ -68,10 +68,10 @@ volume_mode = "sync"
 
 Linux 执行模块以 root 启动时，Bubblewrap 在新的用户命名空间内将脚本映射到 UID 和 GID 65534，移除能力。进程看到独立 PID 命名空间的只读 `/proc`、私有[临时目录](../concepts/workspace#paths) `/tmp` 和选定的只读系统目录。模板中存在的字体及 LibreOffice 配置允许只读访问。仅挂载已授权的输入和工作区，默认不继承宿主环境变量。
 
-CPU、虚拟地址空间、进程数与单文件大小可通过 [ResourceLimits](../api/python/resourcelimits) 限制。进程上限按实际用户计数，特权进程可能豁免。临时目录限额需要 Bubblewrap 支持 `--size`。部署前检查目标版本，宿主或 VM 仍需限制总资源。测试后台进程回收可执行 `uv run --locked pytest -q python/tests/test_history_limits.py`。
+CPU、虚拟地址空间、进程数与单文件大小可通过 [ResourceLimits](../api/python/resourcelimits) 限制。进程上限按实际用户计数，特权进程可能豁免。临时目录限额需要 Bubblewrap 支持 `--size`。部署前检查目标版本，宿主或 VM 仍需限制总资源。测试后台进程回收可执行 `uv run --locked pytest -q packages/sandbox/python/tests/test_history_limits.py`。
 
 ## 强制隔离检查
 
 在 Linux x86-64 和 ARM64 上要求 Bubblewrap 支持用户、网络与 PID 命名空间和 `--seccomp`。无论执行模块由哪种宿主账户启动，脚本的 UID、GID 均为 65534，创建文件使用 077 掩码。脚本不得连接宿主 Unix 套接字，也不能向指定套接字地址发送数据。进程内部使用的 socketpair 和本地监听仍可用。内置命令通过每次执行的私有管道调用宿主。
 
-使用 `uv run --locked pytest -q python/tests/test_linux_isolation.py` 验证身份、私有文件、环境清理、权限、资源限制和命令回调。依赖缺失时启动失败。生产机器仍需独立设置并发和磁盘配额。
+使用 `uv run --locked pytest -q packages/sandbox/python/tests/test_linux_isolation.py` 验证身份、私有文件、环境清理、权限、资源限制和命令回调。依赖缺失时启动失败。生产机器仍需独立设置并发和磁盘配额。

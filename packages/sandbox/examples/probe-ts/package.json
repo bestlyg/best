@@ -1,0 +1,24 @@
+{
+  "name": "@best-sandbox/example-probe",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "prestart": "pnpm --silent --filter best-sandbox... run build",
+    "start": "node main.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "best-sandbox": "workspace:*",
+    "e2b": "2.67.1",
+    "smol-toml": "^1.4.2",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.0",
+    "typescript": "^5.9.3"
+  }
+}

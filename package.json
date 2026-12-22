@@ -1,26 +1,34 @@
 {
   "private": true,
-  "name": "best-sandbox-workspace",
+  "name": "best-workspace",
   "packageManager": "pnpm@12.15.0",
   "type": "module",
   "scripts": {
     "bench:volumes": "pnpm run build && uv run --locked python scripts/benchmark_volumes.py",
     "deps:check": "uv run --no-project python scripts/check_dependencies.py",
-    "build": "pnpm --filter best-sandbox run build",
-    "test": "pnpm run test:console && pnpm --filter best-sandbox run test",
+    "build": "pnpm run build:sandbox",
+    "test": "pnpm run test:sandbox && pnpm --filter best-vfs run test",
     "docs:dev": "pnpm run build:console && rspress dev",
     "docs:api": "pnpm run build && uv run --no-project node scripts/api_reference.mjs",
     "docs:toml": "uv run --no-project python scripts/toml_reference.py",
     "docs:build": "uv run --no-project python scripts/toml_reference.py --check && pnpm run build:console && uv run --no-project node scripts/api_reference.mjs --check && rspress build && uv run --no-project python scripts/pack_docs.py",
     "docs:test": "uv run --no-project node docs/test-site.mjs --offline",
     "docs:preview": "rspress preview",
-    "examples": "node scripts/test_examples.mjs && pnpm --filter './examples/*-ts' run typecheck",
-    "pack:ts": "pnpm --dir typescript pack --pack-destination ../dist",
+    "examples": "pnpm run build:console && pnpm run examples:sandbox && pnpm run examples:vfs",
+    "pack:ts": "pnpm run pack:vfs && pnpm --dir packages/sandbox/typescript pack --pack-destination ../../../dist",
     "build:console": "pnpm run build && pnpm --filter @best-sandbox/ui run build && pnpm --filter @best-sandbox/dsh run build",
     "test:console": "pnpm run build:console && node --test adapters/dsh/test/*.test.mjs",
-    "pack:dsh": "pnpm run build:console && pnpm --dir typescript pack --pack-destination ../dist/console-packs && pnpm --dir ui pack --pack-destination ../dist/console-packs && pnpm --dir adapters/dsh pack --pack-destination ../../dist/console-packs",
+    "pack:dsh": "pnpm run build:console && pnpm --dir packages/vfs/typescript pack --pack-destination ../../../dist/console-packs && pnpm --dir packages/sandbox/typescript pack --pack-destination ../../../dist/console-packs && pnpm --dir packages/sandbox-ui pack --pack-destination ../../dist/console-packs && pnpm --dir adapters/dsh pack --pack-destination ../../dist/console-packs",
     "install:dsh": "node scripts/dsh_install.mjs",
-    "test:dsh-web": "node scripts/dsh_web.mjs"
+    "test:dsh-web": "node scripts/dsh_web.mjs",
+    "build:vfs": "pnpm --filter best-vfs run build",
+    "build:sandbox": "pnpm --filter best-sandbox... run build",
+    "test:vfs": "pnpm run build:vfs && pnpm --filter best-vfs run test",
+    "test:sandbox": "pnpm run test:console && pnpm --filter best-sandbox run test",
+    "test:py": "pnpm run build && uv run --locked pytest -q",
+    "examples:vfs": "pnpm run build:vfs && pnpm --filter best-vfs-quickstart run typecheck && pnpm --dir packages/vfs/examples/quickstart-ts start && cd packages/vfs/examples/quickstart-py && uv run --locked python main.py",
+    "examples:sandbox": "node scripts/test_examples.mjs && pnpm --filter './packages/sandbox/examples/*-ts' run typecheck",
+    "pack:vfs": "pnpm --dir packages/vfs/typescript pack --pack-destination ../../../dist"
   },
   "devDependencies": {
     "@rspress/core": "2.2.0",
@@ -34,6 +42,7 @@
     "react-dom": "^19.3.1",
     "zod": "^4.0.0",
     "ajv": "^8.17.1",
-    "@best-sandbox/ui": "workspace:*"
+    "@best-sandbox/ui": "workspace:*",
+    "best-vfs": "workspace:*"
   }
 }

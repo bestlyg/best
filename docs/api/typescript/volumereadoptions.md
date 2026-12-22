@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:VolumeReadOptions -->
 
-类型 · `import type { VolumeReadOptions } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/volumes.mts#L26)
+类型 · `import type { VolumeReadOptions } from "best-sandbox"` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/typescript/src/volumes.mts#L25)
 
 ## 成员与类型
 

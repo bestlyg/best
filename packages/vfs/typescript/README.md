@@ -19,13 +19,13 @@ flowchart TD
 开发环境使用 Python 3.12、Node.js 24、uv 和 pnpm 12。SDK 本身支持 Python 3.11+ 与 Node.js 22.19+。基础文件操作没有必装的第三方运行时依赖。当前在源码仓库内可直接运行两个独立示例。
 
 ```sh
-git clone https://github.com/bestlyg/best-vfs.git
-cd best-vfs
+git clone https://github.com/bestlyg/best.git
+cd best
 uv sync --locked
 pnpm install --frozen-lockfile --ignore-scripts
-pnpm run build
-(cd examples/quickstart-py && uv run --locked python main.py)
-(cd examples/quickstart-ts && pnpm start)
+pnpm run build:vfs
+(cd packages/vfs/examples/quickstart-py && uv run --locked python main.py)
+(cd packages/vfs/examples/quickstart-ts && pnpm start)
 ```
 
 ## Python
@@ -88,9 +88,9 @@ console.log(await fs.find("/project", "**/*.md"));
 
 ## 继续阅读
 
-- [架构与职责](https://github.com/bestlyg/best-vfs/blob/main/docs/architecture.md)介绍文件路径、授权、缓存和组合方式。
-- [双 SDK 用法](https://github.com/bestlyg/best-vfs/blob/main/docs/api.md)介绍挂载、读写、来源、分块、快照、可选依赖和自定义 Volume。
-- [安全边界](https://github.com/bestlyg/best-vfs/blob/main/SECURITY.md)说明路径授权和可信输入的条件。
-- [开发与验证](https://github.com/bestlyg/best-vfs/blob/main/AGENTS.md)列出测试、构建和打包命令。
+- [架构与职责](https://github.com/bestlyg/best/blob/main/packages/vfs/docs/architecture.md)介绍文件路径、授权、缓存和组合方式。
+- [双 SDK 用法](https://github.com/bestlyg/best/blob/main/packages/vfs/docs/api.md)介绍挂载、读写、来源、分块、快照、可选依赖和自定义 Volume。
+- [安全边界](https://github.com/bestlyg/best/blob/main/packages/vfs/SECURITY.md)说明路径授权和可信输入的条件。
+- [开发与验证](https://github.com/bestlyg/best/blob/main/packages/vfs/AGENTS.md)列出测试、构建和打包命令。
 
 本项目使用 MIT 许可证，部分实现和测试提取自 [BestSandbox](https://github.com/bestlyg/best-sandbox/tree/485a720)。两个 SDK 都不依赖沙箱服务。

@@ -11,17 +11,19 @@ pageClass: api-reference api-detail
 
 <!-- api:HttpVolume -->
 
-类 · `import { HttpVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/http.mts#L15)
+类 · `import { HttpVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/typescript/src/http.mts#L15)
 
-**方法索引**　[`constructor`](#httpvolume-constructor) · [`executionView`](#httpvolume-executionview) · [`listTree`](#httpvolume-listtree) · [`metadataSizes`](#httpvolume-metadatasizes) · [`searchCandidates`](#httpvolume-searchcandidates) · [`commit`](#httpvolume-commit) · [`unlink`](#httpvolume-unlink) · [`rename`](#httpvolume-rename) · [`mkdir`](#httpvolume-mkdir) · [`rmdir`](#httpvolume-rmdir) · [`listDir`](#httpvolume-listdir) · [`iterDir`](#httpvolume-iterdir) · [`stat`](#httpvolume-stat) · [`read`](#httpvolume-read) · [`readRange`](#httpvolume-readrange)
+**方法索引**　[`constructor`](#httpvolume-constructor) · [`executionView`](#httpvolume-executionview) · [`listTree`](#httpvolume-listtree) · [`metadataSizes`](#httpvolume-metadatasizes) · [`searchCandidates`](#httpvolume-searchcandidates) · [`commit`](#httpvolume-commit) · [`unlink`](#httpvolume-unlink) · [`rename`](#httpvolume-rename) · [`mkdir`](#httpvolume-mkdir) · [`rmdir`](#httpvolume-rmdir) · [`view`](#httpvolume-view) · [`listDir`](#httpvolume-listdir) · [`close`](#httpvolume-close) · [`iterDir`](#httpvolume-iterdir) · [`metadataSize`](#httpvolume-metadatasize) · [`stat`](#httpvolume-stat) · [`read`](#httpvolume-read) · [`readRange`](#httpvolume-readrange)
 
 ## 成员与类型
 
 | [`HttpVolume`](#httpvolume) · 成员与类型 | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="httpvolume-capabilities" data-path="capabilities" href="#httpvolume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>属性 · 来自 [Volume](./volume)</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
 | <a class="api-member" id="httpvolume-synconly" data-path="syncOnly" href="#httpvolume-synconly"><code>syncOnly</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性 · 来自 [Volume](./volume)</small> | 是否要求同步副本。为真时即使后端支持实时挂载也按提交策略回写。默认关闭，可写内存卷和同步目录卷默认开启。直挂仍需显式授权。 |
+| <a class="api-member" id="httpvolume-capabilities" data-path="capabilities" href="#httpvolume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>属性 · 来自 [Volume](./volume)</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
+| <a class="api-member" id="httpvolume-composable" data-path="composable" href="#httpvolume-composable"><code>composable</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性 · 来自 [Volume](./volume)</small> | 是否允许作为组合卷的来源。要求独立挂载的直挂目录返回假。 |
 | <a class="api-member" id="httpvolume-rangemode" data-path="rangeMode" href="#httpvolume-rangemode"><code>rangeMode</code></a><br><code class="api-type">"adaptive"</code><br><small>只读 · 属性</small> | 实时读取策略。whole 走有界整读，range 原生分块，adaptive 为可能整读的分块请求预留回退额度。 |
+| <a class="api-member" id="httpvolume-pinsmetadata" data-path="pinsMetadata" href="#httpvolume-pinsmetadata"><code>pinsMetadata</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性</small> | 当前视图是否对后续读取固定元数据版本。 |
 
 ## `constructor`
 
@@ -102,6 +104,14 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="httpvolume-rmdir" data-path="rmdir" href="#httpvolume-rmdir"><code>rmdir()</code></a><br><code class="api-type">Promise&lt;void&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 移除空目录，有剩余条目时失败。 |
 | <a class="api-member" id="httpvolume-rmdir-path" data-path="rmdir.path" href="#httpvolume-rmdir-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
 
+## `view`
+
+| [`HttpVolume`](#httpvolume) · `view` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="httpvolume-view" data-path="view" href="#httpvolume-view"><code>view()</code></a><br><code class="api-type"><a href="./httpvolume">HttpVolume</a></code><br><small>方法返回</small> | 按本次操作的预算和路径创建读取视图。无状态卷可直接返回自身。 |
+| <a class="api-member" id="httpvolume-view-budget" data-path="view.budget" href="#httpvolume-view-budget"><code>budget</code></a><br><code class="api-type">Budget</code><br><small>参数 · 必填</small> | 由当前执行持有的 I/O 与缓存预算。 |
+| <a class="api-member" id="httpvolume-view-root" data-path="view.root" href="#httpvolume-view-root"><code>root</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 本次访问在卷中的根路径。 |
+
 ## `listDir`
 
 | [`HttpVolume`](#httpvolume) · `listDir` | 作用与约束 |
@@ -109,12 +119,25 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="httpvolume-listdir" data-path="listDir" href="#httpvolume-listdir"><code>listDir()</code></a><br><code class="api-type">Promise&lt;<a href="./volumeentry">VolumeEntry</a>&#91;&#93;&gt;</code><br><small>方法返回</small> | 返回直接子项，目录用 type 标识，名称不含父路径和斜线。 |
 | <a class="api-member" id="httpvolume-listdir-path" data-path="listDir.path" href="#httpvolume-listdir-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内目录，空字符串表示卷根目录。 |
 
+## `close`
+
+| [`HttpVolume`](#httpvolume) · `close` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="httpvolume-close" data-path="close" href="#httpvolume-close"><code>close()</code></a><br><code class="api-type">void</code><br><small>方法返回</small> | 释放当前读取视图占用的资源。 |
+
 ## `iterDir`
 
 | [`HttpVolume`](#httpvolume) · `iterDir` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="httpvolume-iterdir" data-path="iterDir" href="#httpvolume-iterdir"><code>iterDir()</code></a><br><code class="api-type">AsyncIterable&lt;<a href="./volumeentry">VolumeEntry</a>&gt;</code><br><small>方法返回</small> | 按顺序产出直接子项。默认遍历完整列表，支持分页的数据源可覆盖此方法逐页获取。 |
 | <a class="api-member" id="httpvolume-iterdir-path" data-path="iterDir.path" href="#httpvolume-iterdir-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内目录，空字符串表示卷根目录。 |
+
+## `metadataSize`
+
+| [`HttpVolume`](#httpvolume) · `metadataSize` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="httpvolume-metadatasize" data-path="metadataSize" href="#httpvolume-metadatasize"><code>metadataSize()</code></a><br><code class="api-type">Promise&lt;number &#124; undefined&gt;</code><br><small>方法返回</small> | 查询单个文件的字节数。无法确定时返回未定义。 |
+| <a class="api-member" id="httpvolume-metadatasize-path" data-path="metadataSize.path" href="#httpvolume-metadatasize-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
 
 ## `stat`
 
@@ -152,8 +175,13 @@ export declare class HttpVolume extends Volume {
     },
   );
   get rangeMode(): "adaptive";
+  get pinsMetadata(): boolean;
+  view(budget: Budget, root: string): HttpVolume;
   listDir(path: string): Promise<VolumeEntry[]>;
+  /** Release connections and retained range data after the final request. */
+  close(): void;
   iterDir(path: string): AsyncIterable<VolumeEntry>;
+  metadataSize(path: string): Promise<number | undefined>;
   stat(path: string): Promise<VolumeFileStat>;
   read(
     path: string,

@@ -29,14 +29,14 @@ await checkBackendContract(backend)
 
 后端检查需要 Bash 与同步工作区。它执行两个短脚本，检查第一次成功写入、第二次退出码为 7 时未覆盖结果，以及关闭后会话列表已清空。最终会关闭传入的后端。实际连接服务可能产生费用。取消、操作系统隔离、远端资源回收和真实挂载仍需在目标环境额外验证。
 
-两端的 `test_extension_contracts.py` 和 `extension-contracts.test.mjs` 读取同一份 `contracts/bridge.json`。修改卷行为时同步验证权限过滤、批量结果、视图生命周期和输入输出限制。
+两端的 `test_extension_contracts.py` 和 `extension-contracts.test.mjs` 读取同一份 `packages/sandbox/contracts/bridge.json`。修改卷行为时同步验证权限过滤、批量结果、视图生命周期和输入输出限制。
 
 ## 验证执行前准备和回收
 
 ```bash
 pnpm run build
-uv run --locked pytest -q python/tests/test_execution_resources.py integration/test_portable_vfs.py
-node --test typescript/test/execution-resources.test.mjs
+uv run --locked pytest -q packages/sandbox/python/tests/test_execution_resources.py packages/sandbox/integration/test_portable_vfs.py
+node --test packages/sandbox/typescript/test/execution-resources.test.mjs
 pnpm run test:console
 ```
 
@@ -48,8 +48,8 @@ pnpm run test:console
 
 ```sh
 pnpm run build
-uv run --locked pytest -q python/tests/test_views.py python/tests/test_volume_metadata.py integration/test_portable_vfs.py
-node --test typescript/test/views.test.mjs typescript/test/volume-metadata.test.mjs
+uv run --locked pytest -q packages/sandbox/python/tests/test_views.py packages/sandbox/python/tests/test_volume_metadata.py packages/sandbox/integration/test_portable_vfs.py
+node --test packages/sandbox/typescript/test/views.test.mjs packages/sandbox/typescript/test/volume-metadata.test.mjs
 ```
 
 ## 文件请求与跨语言一致性 {#volume-io}
@@ -57,9 +57,9 @@ node --test typescript/test/views.test.mjs typescript/test/volume-metadata.test.
 在完成工作区安装和 `pnpm run build` 后运行以下命令。使用本地回环服务和临时数据库，无需云账户。
 
 ```sh
-uv run --locked pytest -q integration/test_volume_optimizations.py integration/test_volume_properties.py
-uv run --locked pytest -q python/tests/test_adapters.py python/tests/test_resources.py
-node --test typescript/test/views.test.mjs typescript/test/telemetry.test.mjs typescript/test/resources.test.mjs
+uv run --locked pytest -q packages/sandbox/integration/test_volume_optimizations.py packages/sandbox/integration/test_volume_properties.py
+uv run --locked pytest -q packages/sandbox/python/tests/test_adapters.py packages/sandbox/python/tests/test_resources.py
+node --test packages/sandbox/typescript/test/views.test.mjs packages/sandbox/typescript/test/telemetry.test.mjs packages/sandbox/typescript/test/resources.test.mjs
 ```
 
 | 场景 | 验收条件 |
@@ -75,12 +75,12 @@ node --test typescript/test/views.test.mjs typescript/test/telemetry.test.mjs ty
 
 ## 验证后端返回结果 {#backend-contract}
 
-Python 和 TypeScript 共用 [backend-replies.json](https://github.com/bestlyg/best-sandbox/blob/main/contracts/backend-replies.json)。用例把总输出限制设为 3 字节，单个文件 2 字节，整个工作区 3 字节、2 项。检查错误返回、非法 Base64、只读卷、缺失目录和边界值时，也要断言原文件内容。新增协议行为时把输入放入同一份数据，两端分别通过公开 API 调用模拟后端。
+Python 和 TypeScript 共用 [backend-replies.json](https://github.com/bestlyg/best/blob/main/packages/sandbox/contracts/backend-replies.json)。用例把总输出限制设为 3 字节，单个文件 2 字节，整个工作区 3 字节、2 项。检查错误返回、非法 Base64、只读卷、缺失目录和边界值时，也要断言原文件内容。新增协议行为时把输入放入同一份数据，两端分别通过公开 API 调用模拟后端。
 
 ```sh
 pnpm run build
-uv run --locked pytest -q python/tests/test_backend_replies.py python/tests/test_sync_backend.py
-node --test typescript/test/backend-replies.test.mjs typescript/test/sync-backend.test.mjs
+uv run --locked pytest -q packages/sandbox/python/tests/test_backend_replies.py packages/sandbox/python/tests/test_sync_backend.py
+node --test packages/sandbox/typescript/test/backend-replies.test.mjs packages/sandbox/typescript/test/sync-backend.test.mjs
 ```
 
 这些测试不需要平台执行模块。真实挂载、进程回收和网络策略需在对应平台另行验证。
@@ -100,20 +100,20 @@ pnpm run examples
 
 - `uv sync --locked` 按 `uv.lock` 建立根目录的 `.venv`。默认开发组包含本地 Python SDK、云端客户端、OpenDAL 和测试依赖。各示例独立声明框架依赖。通过 `uv run` 运行命令，无需手动激活环境。
 - `pnpm install --frozen-lockfile --ignore-scripts` 使用 `pnpm-lock.yaml` 安装根项目和 `typescript/`，示例通过 `workspace:*` 引用本地 SDK。先执行 `pnpm run build`，为跨语言集成测试生成 TypeScript 产物。
-- `uv run --locked pytest -q` 同时运行 Python 单元测试和跨语言集成测试。只跑其中一组时，在命令末尾加上 `python/tests` 或 `integration`。
+- `uv run --locked pytest -q` 同时运行 Python 单元测试和跨语言集成测试。只跑其中一组时，在命令末尾加上 `packages/sandbox/python/tests` 或 `integration`。
 - 修改 Python SDK 的依赖时，使用 `uv add --package best-sandbox 包名`。修改 TypeScript SDK 时，使用 `pnpm --filter best-sandbox add 包名`。提交对应清单及锁文件。
 
-`pnpm run examples` 逐个进入 `examples/` 下的应用目录，从各自的入口启动，核对输出并运行 TypeScript 严格类型检查。Python 验证使用隔离环境，只安装该项目声明的依赖。
+`pnpm run examples` 逐个进入 `packages/sandbox/examples/` 下的应用目录，从各自的入口启动，核对输出并运行 TypeScript 严格类型检查。Python 验证使用隔离环境，只安装该项目声明的依赖。
 
-云端传输共用 `contracts/cloud-frames.json`，检查重复结果、截断、损坏的帧和结果之后的回调。用 `uv run --locked pytest -q integration/test_cloud.py` 验证官方客户端访问回环控制面及来宾。DSH 的 `connections.test.mjs` 还验证首次查询、模板分页、拒绝重定向、连接替换与检查点保存失败。Web 测试在独立 profile 中通过回环服务验证就绪模板选择。以上测试不需要购买 VM，也不能证明某个生产模板可用。
+云端传输共用 `packages/sandbox/contracts/cloud-frames.json`，检查重复结果、截断、损坏的帧和结果之后的回调。用 `uv run --locked pytest -q packages/sandbox/integration/test_cloud.py` 验证官方客户端访问回环控制面及来宾。DSH 的 `connections.test.mjs` 还验证首次查询、模板分页、拒绝重定向、连接替换与检查点保存失败。Web 测试在独立 profile 中通过回环服务验证就绪模板选择。以上测试不需要购买 VM，也不能证明某个生产模板可用。
 
-命令测试共用 `contracts/command.json`。每一行依次给出 Bash 命令、退出码、标准输出和标准错误。运行 `uv run --locked pytest -q python/tests/test_command.py` 和 `pnpm run build && node --test typescript/test/command.test.mjs` 可单独比对两端解析和校验行为。
+命令测试共用 `packages/sandbox/contracts/command.json`。每一行依次给出 Bash 命令、退出码、标准输出和标准错误。运行 `uv run --locked pytest -q packages/sandbox/python/tests/test_command.py` 和 `pnpm run build && node --test packages/sandbox/typescript/test/command.test.mjs` 可单独比对两端解析和校验行为。
 
 Python 修改直接通过 uv 运行。TypeScript 修改先执行 `pnpm run build` 更新编译产物。两端分别实现进程隔离、文件投影和回调，需要各自运行相关测试。
 
 ### 最低运行版本
 
-[SDK 测试](https://github.com/bestlyg/best-sandbox/blob/main/.github/workflows/test.yml)的 `minimum` 作业在工作区外安装 wheel 和 Node 压缩包。在 Python 3.11、Node.js 22.19.0 上分别运行 `scripts/check_minimal` 对应脚本、文件桥接和自定义后端示例，验证不安装可选依赖时的公开入口和缺依赖提示。Node 的编译和打包使用开发版本 24。完整平台回归由其余作业负责。
+[SDK 测试](https://github.com/bestlyg/best/blob/main/.github/workflows/test.yml)的 `minimum` 作业在工作区外安装 wheel 和 Node 压缩包。在 Python 3.11、Node.js 22.19.0 上分别运行 `scripts/check_minimal` 对应脚本、文件桥接和自定义后端示例，验证不安装可选依赖时的公开入口和缺依赖提示。Node 的编译和打包使用开发版本 24。完整平台回归由其余作业负责。
 
 ## 单独启动示例
 
@@ -126,7 +126,7 @@ Python 修改直接通过 uv 运行。TypeScript 修改先执行 `pnpm run build
 <Tab label="Python">
 
 ```sh
-cd examples/javascript-py
+cd packages/sandbox/examples/javascript-py
 uv run --locked python main.py
 ```
 
@@ -135,7 +135,7 @@ uv run --locked python main.py
 <Tab label="TypeScript">
 
 ```sh
-cd examples/javascript-ts
+cd packages/sandbox/examples/javascript-ts
 pnpm install --frozen-lockfile --ignore-scripts
 pnpm start
 pnpm run typecheck
@@ -184,7 +184,7 @@ docker pull python:3.12-slim
 uv sync --locked
 export BEST_TEST_DOCKER=1
 export BEST_TEST_FUSE=1
-uv run --locked pytest -q python/tests
+uv run --locked pytest -q packages/sandbox/python/tests
 pnpm run test
 ```
 
@@ -198,17 +198,17 @@ JavaScript 容器测试独立开启。只有在 `BEST_TEST_NODE_IMAGE` 中指定
 
 ```sh
 pnpm run build
-uv run --locked python -m pytest -q python/tests/test_webdav.py
-node --test typescript/test/webdav.test.mjs
+uv run --locked python -m pytest -q packages/sandbox/python/tests/test_webdav.py
+node --test packages/sandbox/typescript/test/webdav.test.mjs
 ```
 
-可将 `contracts/macos.toml` 作为后端探针参数显式测试 WebDAV。切换 `sync` 无需安装扩展。另行验证 FUSE 时需安装 macFUSE 5。
+可将 `packages/sandbox/contracts/macos.toml` 作为后端探针参数显式测试 WebDAV。切换 `sync` 无需安装扩展。另行验证 FUSE 时需安装 macFUSE 5。
 
 ## Windows 实机验证 {#windows-validation}
 
 ### Windows 11 实测结果
 
-在 Windows 11 x64 虚拟机上，提交 [`b3de7b7`](https://github.com/bestlyg/best-sandbox/commit/b3de7b76ad2815deb50d3dd0cde8bf34d3bf855a) 的 8 项挂载专项用例全部通过，无跳过。环境为 Python 3.12.9、Node.js 24.22.1 和 koffi 3.5.0。两端都检查了只读输入、空目录、输出卷写后回读、临时目录与工作区分离，以及脚本失败后工作区保留上一次成功结果。
+在 Windows 11 x64 虚拟机上，提交 [`b3de7b7`](https://github.com/bestlyg/best/commit/b3de7b76ad2815deb50d3dd0cde8bf34d3bf855a) 的 8 项挂载专项用例全部通过，无跳过。环境为 Python 3.12.9、Node.js 24.22.1 和 koffi 3.5.0。两端都检查了只读输入、空目录、输出卷写后回读、临时目录与工作区分离，以及脚本失败后工作区保留上一次成功结果。
 
 | 后端 | Python | TypeScript | 额外覆盖 |
 |---|---|---|---|
@@ -218,7 +218,7 @@ node --test typescript/test/webdav.test.mjs
 
 这次运行 SDK 使用 Windows 管理员账户。两个原生后端的脚本在 AppContainer 中执行，WSL2 执行模块使用导入发行版的默认 `root` 账户。普通账户、不同驱动版本以及在 Windows 宿主上运行 [DockerSandboxBackend](./backend/docker) 仍需单独验证。
 
-[SDK 工作流](https://github.com/bestlyg/best-sandbox/blob/main/.github/workflows/test.yml) 在 Windows 上检测到 Client-ProjFS 已启用时才打开真实投影测试。WSL2 和 WinFsp 实时挂载需要另行运行。CI 通过时请同时查看各用例的跳过原因。
+[SDK 工作流](https://github.com/bestlyg/best/blob/main/.github/workflows/test.yml) 在 Windows 上检测到 Client-ProjFS 已启用时才打开真实投影测试。WSL2 和 WinFsp 实时挂载需要另行运行。CI 通过时请同时查看各用例的跳过原因。
 
 ### 在目标机器复测
 
@@ -229,8 +229,8 @@ pnpm install --frozen-lockfile --ignore-scripts
 pnpm run build
 $env:BEST_TEST_PROJFS = "1"
 # 另两个后端分别使用 BEST_TEST_WSL 和 BEST_TEST_WINFSP
-uv run --locked pytest -q -rs python/tests/test_windows.py python/tests/test_webdav.py
-node --test typescript/test/windows.test.mjs typescript/test/webdav.test.mjs
+uv run --locked pytest -q -rs packages/sandbox/python/tests/test_windows.py packages/sandbox/python/tests/test_webdav.py
+node --test packages/sandbox/typescript/test/windows.test.mjs packages/sandbox/typescript/test/webdav.test.mjs
 ```
 
 ProjFS 与 macOS WebDAV 共用本地 HTTP 源站测试。检查嵌套目录、中文文件名、只读保护、凭据、未访问文件的 GET 次数和按文件执行。WSL2 测试使用系统默认发行版。Python 检查实时卷读写、只读保护、同步回写、失败时保留原工作区，以及 WSL2 的命令回调或原生 AppContainer 的私有文件隔离。Node 从工作区启动 TypeScript 文件并校验读写和失败后保留的文件。确认目标后端的测试实际运行，不能将跳过记为通过。切换后端前可用 `Remove-Item Env:BEST_TEST_PROJFS` 清除前一个开关。
@@ -242,15 +242,15 @@ WinFsp 实时用例需要至少两个空闲盘符。两端分别验证列出只�
 示例探针用 Bash 和第二个脚本检查工作区，原生模式需要额外安装 Git for Windows。探针只有一个只读输入卷，无法验证实时写入。把文件名换成 `winfsp.toml` 或 `wsl.toml` 可测试其他 Windows 后端。
 
 ```powershell
-uv run --locked --project examples/probe-py python examples/probe-py/main.py contracts/projfs.toml
-pnpm --dir examples/probe-ts start ../../contracts/projfs.toml
+uv run --locked --project packages/sandbox/examples/probe-py python packages/sandbox/examples/probe-py/main.py packages/sandbox/contracts/projfs.toml
+pnpm --dir packages/sandbox/examples/probe-ts start ../../packages/sandbox/contracts/projfs.toml
 ```
 
 预期输出 `projfs ok`、`winfsp ok` 或 `wsl ok`。对比 `sync` 和按需挂载时，请使用独立的 TOML 文件，保留仓库里的实时挂载测试配置。
 
 ## 本地验证远程协议
 
-`integration/` 通过同一组测试驱动 Python 和 Node 客户端。先运行 `pnpm run build` 并安装上方列出的 Python 扩展。这些测试均无需真实云端凭据或模板。
+`packages/sandbox/integration/` 通过同一组测试驱动 Python 和 Node 客户端。先运行 `pnpm run build` 并安装上方列出的 Python 扩展。这些测试均无需真实云端凭据或模板。
 
 | 测试 | 运行环境 | 验收内容 |
 |---|---|---|
@@ -260,7 +260,7 @@ pnpm --dir examples/probe-ts start ../../contracts/projfs.toml
 | `test_execution_modules.py` | macOS 或安装 Bubblewrap 的 Linux | 独立复制单个执行模块，检查隔离启动、非法请求拒绝和符号链接回写保护 |
 | `test_guests.py` | 安装 Bubblewrap 的 Linux | SSH 和 AgentENV 替身执行真实 Linux 执行模块，覆盖缓存命中、缺失、上传校验和缓存重建 |
 
-两个 SDK 的单元测试共用 `contracts/identity.json`，检查 E2B 和 Cube 在会话编号变化时仍可复用相同身份的空闲实例，并确保不同隔离键和版本各自分配实例。
+两个 SDK 的单元测试共用 `packages/sandbox/contracts/identity.json`，检查 E2B 和 Cube 在会话编号变化时仍可复用相同身份的空闲实例，并确保不同隔离键和版本各自分配实例。
 
 云端协议测试使用官方 E2B 客户端和只监听本机的测试服务。控制面处理创建、续期和删除请求。来宾端模拟进程 RPC，将一条命令回调拆成两段输出，再检查 SDK 是否回传宿主执行结果。测试会检查创建实例时已禁用互联网出站，Cube 还必须关闭公开入站。控制密钥只允许出现在控制面。Cube 请求必须同时携带实例路由信息、来宾认证和流量令牌。实例分配成功却没有收到流量令牌时，测试要求 SDK 跳过执行并释放实例。
 
@@ -268,9 +268,9 @@ Linux 来宾测试替换 SSH 和 AgentENV 的传输命令。两端用各自的�
 
 ## 目录遍历与实时卷限额
 
-`uv run --locked pytest -q python/tests/test_volume_metadata.py python/tests/test_resources.py` 和 `node --test typescript/test/volume-metadata.test.mjs typescript/test/resources.test.mjs` 覆盖配置传递、目录分页、缓存淘汰、条件读取和多个会话的共享限制。先执行 `pnpm run build` 更新本地执行模块和 Node SDK。
+`uv run --locked pytest -q packages/sandbox/python/tests/test_volume_metadata.py packages/sandbox/python/tests/test_resources.py` 和 `node --test packages/sandbox/typescript/test/volume-metadata.test.mjs packages/sandbox/typescript/test/resources.test.mjs` 覆盖配置传递、目录分页、缓存淘汰、条件读取和多个会话的共享限制。先执行 `pnpm run build` 更新本地执行模块和 Node SDK。
 
-在已配置 FUSE 的 macOS 或 Linux 上执行 `BEST_TEST_FUSE=1 uv run --locked pytest -q python/tests/test_volume_metadata.py -k real_glob`。真实挂载测试使用每页 2 项的配置，逐项核对 `ls -d */*/` 和 `find . -maxdepth 2` 的结果。每条命令应只向提供方列举根目录和 3 个子目录。操作系统回调次数可能不同。
+在已配置 FUSE 的 macOS 或 Linux 上执行 `BEST_TEST_FUSE=1 uv run --locked pytest -q packages/sandbox/python/tests/test_volume_metadata.py -k real_glob`。真实挂载测试使用每页 2 项的配置，逐项核对 `ls -d */*/` 和 `find . -maxdepth 2` 的结果。每条命令应只向提供方列举根目录和 3 个子目录。操作系统回调次数可能不同。
 
 ### 一万与十万文件基准 {#volume-benchmark}
 
@@ -290,15 +290,15 @@ macOS 或 Linux 上运行 `pnpm run bench:volumes`。每组使用独立进程，
 可先在仓库根目录执行以下命令。加上 `--diagnose` 只载入受信的 TOML 配置、构造后端并打印[预检报告](./backends#diagnostics)，不会分配远端实例或运行探针脚本。配置引用的本地密钥文件仍须可读。出现 `missing` 项时退出码为 1，单有 `manual` 项时为 0。
 
 ```sh
-(cd examples/probe-py && uv run --locked python main.py --diagnose)
-(cd examples/probe-ts && pnpm start --diagnose)
+(cd packages/sandbox/examples/probe-py && uv run --locked python main.py --diagnose)
+(cd packages/sandbox/examples/probe-ts && pnpm start --diagnose)
 ```
 
 编辑独立的 TOML 文件，参考[配置示例](./configuration)。探针使用调用方指定的真实计算环境。云端调用会产生资源费用，请先确认模板和配额。
 
 ```sh
-(cd examples/probe-py && uv run --locked python main.py ../../contracts/base.toml)
-(cd examples/probe-ts && pnpm start ../../contracts/base.toml)
+(cd packages/sandbox/examples/probe-py && uv run --locked python main.py ../../packages/sandbox/contracts/base.toml)
+(cd packages/sandbox/examples/probe-ts && pnpm start ../../packages/sandbox/contracts/base.toml)
 ```
 
 省略配置路径时，两个项目都会读取各自的 `sandbox.toml`，macOS 使用默认的 WebDAV 读取输入卷，Linux 和 WSL2 使用同步模式。传入的相对路径以命令运行目录为准。预期在默认主机输出 `macos ok`、`linux ok` 或 `wsl ok`。探针从输入卷读取数字，Python 端执行 Bash 和 Python，Node 端执行 Bash 和 TypeScript，并校验跨命令计算结果。使用真实远程配置时，需要看到相应后端名称并确认实例已回收。协议测试不证明远程环境可用。
@@ -308,8 +308,8 @@ macOS 或 Linux 上运行 `pnpm run bench:volumes`。每组使用独立进程，
 在私有 Cube 或 E2B 配置中设置 `idle_seconds = 30` 和 `max_instances = 1`，选择模板支持的 `volume_mode`。保持脚本命令回调可用。传入受信配置文件，避免提交密钥或内部地址。
 
 ```sh
-(cd examples/probe-py && uv run --locked python main.py /path/to/cloud.toml --reuse)
-(cd examples/probe-ts && pnpm start /path/to/cloud.toml --reuse)
+(cd packages/sandbox/examples/probe-py && uv run --locked python main.py /path/to/cloud.toml --reuse)
+(cd packages/sandbox/examples/probe-ts && pnpm start /path/to/cloud.toml --reuse)
 ```
 
 以 Cube 为例，成功时两条命令分别输出 `cube reuse ok`。探针先在第一个会话写入文件并完成计算，然后切换会话，验证实例 ID 相同、新来宾工作区中不存在旧文件，并且宿主回调读取到了第二次执行的 ID。两次会话都会显式关闭，随后关闭 Backend。请通过控制面独立核对实例是否销毁。若服务端未返回流量令牌，请核对模板和私有入口配置，保留来宾认证与 TLS 校验。
@@ -320,10 +320,10 @@ macOS 或 Linux 上运行 `pnpm run bench:volumes`。每组使用独立进程，
 
 ```sh
 pnpm run build
-uv run --locked pytest -q python/tests/test_incremental.py python/tests/test_history_limits.py
-uv run --locked pytest -q python/tests/test_resources.py python/tests/test_script_io.py
-uv run --locked pytest -q python/tests/test_manager.py integration/test_managed.py
-uv run --locked --with 'websockets>=15' python -m pytest -q integration/test_relay.py
+uv run --locked pytest -q packages/sandbox/python/tests/test_incremental.py packages/sandbox/python/tests/test_history_limits.py
+uv run --locked pytest -q packages/sandbox/python/tests/test_resources.py packages/sandbox/python/tests/test_script_io.py
+uv run --locked pytest -q packages/sandbox/python/tests/test_manager.py packages/sandbox/integration/test_managed.py
+uv run --locked --with 'websockets>=15' python -m pytest -q packages/sandbox/integration/test_relay.py
 ```
 
 - 同一会话连续执行三次，对 9 MiB 输入统计 `workspace.transfer`。应得到 9 MiB、0、0。再加入 24 MiB 和 64 MiB 文件，每次只传新增文件。将文件换成超过预算的版本时，执行前拒绝整次请求，原文件保持不变。
@@ -332,7 +332,7 @@ uv run --locked --with 'websockets>=15' python -m pytest -q integration/test_rel
 
 ### 本版验证范围
 
-下表区分[自动测试](https://github.com/bestlyg/best-sandbox/actions/runs/50252869499)、单独运行的实机用例和部署前还需验证的条件。
+下表区分[自动测试](https://github.com/bestlyg/best/actions/runs/50252869499)、单独运行的实机用例和部署前还需验证的条件。
 
 | 环境 | 已核对内容和待验证项 |
 |---|---|
@@ -375,19 +375,19 @@ HTTP 统计来自合成文件和本机测试源站，复测时应记录实际请
 
 ## 大摘要与文件交付
 
-用 `uv run --locked pytest -q python/tests/test_script_io.py` 和 `node --test typescript/test/script-io.test.mjs` 复测。先校验 84,292 字节摘要和 83,215 字节文件，再同时交付各 1,000,000 字节的标准输出与标准错误和 8 MiB 文件。同一条 Shell 必须能立即核对文件大小，两路文本中任一路超出预算 1 字节都必须保留原文件。在目标后端上分别运行两端用例。
+用 `uv run --locked pytest -q packages/sandbox/python/tests/test_script_io.py` 和 `node --test packages/sandbox/typescript/test/script-io.test.mjs` 复测。先校验 84,292 字节摘要和 83,215 字节文件，再同时交付各 1,000,000 字节的标准输出与标准错误和 8 MiB 文件。同一条 Shell 必须能立即核对文件大小，两路文本中任一路超出预算 1 字节都必须保留原文件。在目标后端上分别运行两端用例。
 
 ## 隔离与就绪回归
 
-执行 `uv run --locked pytest -q integration/test_cloud.py`，两个 SDK 均覆盖数据面先后返回 502、503、204，拒绝认证、缺少流量令牌、取消和等待超时。失败路径检查没有启动业务命令且已删除本次实例。
+执行 `uv run --locked pytest -q packages/sandbox/integration/test_cloud.py`，两个 SDK 均覆盖数据面先后返回 502、503、204，拒绝认证、缺少流量令牌、取消和等待超时。失败路径检查没有启动业务命令且已删除本次实例。
 
-执行 `uv run --locked pytest -q python/tests/test_linux_isolation.py python/tests/test_incremental.py`，验证强制隔离和增量传输的独立时限。在非特权 Linux 宿主及由 root 启动执行模块的临时 Cube 实例上，验证脚本身份、只读资源、私有临时目录、资源配额、命令回调和通信限制。将脚本时限设为 1 秒并传输 64 MiB 新增文件，即使传输超过 1 秒，统计文件大小的脚本仍应获得完整的执行时限。
+执行 `uv run --locked pytest -q packages/sandbox/python/tests/test_linux_isolation.py packages/sandbox/python/tests/test_incremental.py`，验证强制隔离和增量传输的独立时限。在非特权 Linux 宿主及由 root 启动执行模块的临时 Cube 实例上，验证脚本身份、只读资源、私有临时目录、资源配额、命令回调和通信限制。将脚本时限设为 1 秒并传输 64 MiB 新增文件，即使传输超过 1 秒，统计文件大小的脚本仍应获得完整的执行时限。
 
 ## DSH 会话和交互进程
 
 - 在仓库根执行 `pnpm run test:console`。原生测试在 macOS 自动运行，在已安装 Bubblewrap 和 Node 的 Linux 测试环境可用 `BEST_TEST_NATIVE=1 pnpm run test:console`。真实 DSH ExecHost、文件工具和 Jobs 通过测试用会话驱动，不需要模型账号。后台 Bash 测试只对专用测试会话显式放开内层策略，外层隔离保持启用。
-- 预装 `python:3.12-slim` 后设置 `BEST_TEST_DOCKER=1`，终端用例会在容器里检查实际 PTY、输入和文件回写。两端二进制回归分别执行 `uv run --locked pytest -q python/tests/test_process.py` 和构建后的 `node --test typescript/test/process.test.mjs`。
-[参数管理器](./agents/sandbox-manager)的两端 SDK 测试共用 `contracts/sandbox-manager.json`。DSH 还会检查会话隔离、拒绝和取消审批、并发更新与管理员限额。Web 标准预设检查查询和预览，PTC 检查单次审批、下一轮生效、工作区保留和重置。
+- 预装 `python:3.12-slim` 后设置 `BEST_TEST_DOCKER=1`，终端用例会在容器里检查实际 PTY、输入和文件回写。两端二进制回归分别执行 `uv run --locked pytest -q packages/sandbox/python/tests/test_process.py` 和构建后的 `node --test packages/sandbox/typescript/test/process.test.mjs`。
+[参数管理器](./agents/sandbox-manager)的两端 SDK 测试共用 `packages/sandbox/contracts/sandbox-manager.json`。DSH 还会检查会话隔离、拒绝和取消审批、并发更新与管理员限额。Web 标准预设检查查询和预览，PTC 检查单次审批、下一轮生效、工作区保留和重置。
 
 ### DSH Web 与插件管理验收 {#dsh-web}
 

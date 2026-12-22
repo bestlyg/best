@@ -13,7 +13,7 @@ pageClass: api-reference api-detail
 
 <!-- api:SessionScope -->
 
-类 · `from best_sandbox import SessionScope` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/models.py#L53)
+类 · `from best_sandbox import SessionScope` · [源码](https://github.com/bestlyg/best/blob/main/packages/sandbox/python/src/best_sandbox/models.py#L53)
 
 ## 成员与类型
 

@@ -1,3 +1,4 @@
+import type { Budget } from "./budget.mjs";
 /** Default byte limit for file transfers and staged volume snapshots. */
 export const VOLUME_MAX_BYTES = 64 * 1024 * 1024;
 /** Validate a nonempty, relative POSIX path within a volume. */
@@ -93,10 +94,21 @@ export class VolumeCapabilities {
 export class VolumeFileNotFoundError extends Error {}
 /** Host-side file provider. Paths are relative. List the root with an empty string. */
 export abstract class Volume {
+  get syncOnly(): boolean {
+    return false;
+  }
+
   capabilities = new VolumeCapabilities();
+  get composable(): boolean {
+    return true;
+  }
   /** Read strategy for file providers. Adaptive readers can require a whole-file reservation. */
   get rangeMode(): "whole" | "range" | "adaptive" {
     return this.readRange === Volume.prototype.readRange ? "whole" : "range";
+  }
+  /** Return a reader shared by this source's live callbacks in one execution. */
+  executionView(): Volume {
+    return this;
   }
   /** Complete listings keyed by "" for the requested path and immediate subdirectory names. Decline oversized batches. */
   async listTree(
@@ -105,6 +117,18 @@ export abstract class Volume {
     maxBytes: number,
   ): Promise<ReadonlyMap<string, readonly VolumeEntry[]> | undefined> {
     return undefined;
+  }
+  /** Return byte sizes in input order, or undefined to let the SDK query individual files. */
+  async metadataSizes(
+    paths: readonly string[],
+  ): Promise<readonly (number | undefined)[] | undefined> {
+    return undefined;
+  }
+  view(budget: Budget, root: string): Volume {
+    return this;
+  }
+  get pinsMetadata() {
+    return false;
   }
   /** Return candidate files relative to the search directory. The caller rechecks permissions and matches. */
   searchCandidates(
@@ -121,6 +145,11 @@ export abstract class Volume {
     yield* await this.listDir(path);
   }
   abstract read(path: string, options: VolumeReadOptions): Promise<Uint8Array>;
+  async metadataSize(path: string): Promise<number | undefined> {
+    // The default stat reads the entire file, which would defeat lazy listing.
+    if (this.stat !== Volume.prototype.stat)
+      return (await this.stat(path)).size;
+  }
   async stat(path: string): Promise<VolumeFileStat> {
     const data = await this.read(path, { maxBytes: VOLUME_MAX_BYTES });
     return { size: data.length, version: await sha256Digest(data) };
@@ -158,6 +187,10 @@ export type VolumeMounts = Readonly<Record<`/${string}`, Volume>>;
 export type VolumeOptions = { capabilities?: VolumeCapabilities };
 /** An in-memory file tree with content-based versions. Share an instance only within one trust domain. */
 export class MemoryVolume extends Volume {
+  override get syncOnly(): boolean {
+    return this.capabilities.writable;
+  }
+
   // Contents are stored once under their parent. A null entry is a directory.
   private versions = new WeakMap<Uint8Array, Promise<string>>();
   private dirs = new Map<string, Map<string, Uint8Array | null>>([
@@ -228,7 +261,6 @@ export class MemoryVolume extends Volume {
       return super.readRange(path, offset, length);
     return this.data(path).slice(offset, offset + length);
   }
-  /** @internal */
   lookup(parent: string, name: string): VolumeEntry | undefined {
     const data = this.dirs.get(parent)?.get(name);
     if (data === undefined) return;
@@ -236,7 +268,9 @@ export class MemoryVolume extends Volume {
       ? { name, type: "directory" }
       : { name, type: "file", size: data.length };
   }
-  /** @internal */
+  override async metadataSize(path: string) {
+    return this.data(path).length;
+  }
   *children(path: string): Iterable<VolumeEntry> {
     const dir = this.dirs.get(path);
     if (!dir) throw new VolumeFileNotFoundError(path);

@@ -9,14 +9,14 @@
 ```sh
 uv build --package best-vfs --out-dir dist
 pnpm install --frozen-lockfile --ignore-scripts
-pnpm run pack:ts
+pnpm run pack:vfs
 ```
 
 在使用方项目中按需要选择一条命令，把路径改为实际产物所在目录。
 
 ```sh
-uv add /path/to/best-vfs/dist/best_vfs-0.1.0-py3-none-any.whl
-pnpm add /path/to/best-vfs/dist/best-vfs-0.1.0.tgz
+uv add /path/to/best/dist/best_vfs-0.1.0-py3-none-any.whl
+pnpm add /path/to/best/dist/best-vfs-0.1.0.tgz
 ```
 
 | 可选功能 | Python 使用 uv | Node 使用 pnpm |

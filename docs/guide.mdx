@@ -34,7 +34,7 @@ BestSandbox 把同一份文件视图交给不同的执行环境。先看[桥接�
 
 ```bash
 uv init --bare --python 3.12
-uv add /path/to/best-sandbox/dist/best_sandbox-0.10.0.tar.gz 'pydantic>=2.11,<3'
+uv add /path/to/best/dist/best_vfs-0.1.0.tar.gz /path/to/best/dist/best_sandbox-0.10.0.tar.gz 'pydantic>=2.11,<3'
 ```
 
 </Tab>
@@ -43,7 +43,9 @@ uv add /path/to/best-sandbox/dist/best_sandbox-0.10.0.tar.gz 'pydantic>=2.11,<3'
 
 ```bash
 pnpm init --bare
-pnpm add /path/to/best-sandbox/dist/best-sandbox-0.10.0.tgz zod@^4
+# 新项目中将传递依赖也指向本地包。已有 overrides 时把这一项合并到原配置。
+printf 'overrides:\n  best-vfs: "file:/path/to/best/dist/best-vfs-0.1.0.tgz"\n' >> pnpm-workspace.yaml
+pnpm add /path/to/best/dist/best-vfs-0.1.0.tgz /path/to/best/dist/best-sandbox-0.10.0.tgz zod@^4
 ```
 
 </Tab>
@@ -65,7 +67,7 @@ Node 包提供 ESM 与 `.d.mts` 类型声明。Python 包可以单独安装。�
 <Tab label="Python">
 
 ```sh
-cd examples/quickstart-py
+cd packages/sandbox/examples/quickstart-py
 uv run --locked python main.py
 ```
 
@@ -74,7 +76,7 @@ uv run --locked python main.py
 <Tab label="TypeScript">
 
 ```sh
-cd examples/quickstart-ts
+cd packages/sandbox/examples/quickstart-ts
 pnpm install --frozen-lockfile --ignore-scripts
 pnpm start
 ```
@@ -89,14 +91,14 @@ pnpm start
 
 <Tab label="Python">
 
-```python file="../examples/quickstart-py/main.py"
+```python file="../packages/sandbox/examples/quickstart-py/main.py"
 ```
 
 </Tab>
 
 <Tab label="TypeScript">
 
-```ts file="../examples/quickstart-ts/main.ts"
+```ts file="../packages/sandbox/examples/quickstart-ts/main.ts"
 ```
 
 </Tab>

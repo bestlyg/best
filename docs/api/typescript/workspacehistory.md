@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:WorkspaceHistory -->
 
-类 · `import { WorkspaceHistory } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/history.mts#L26)
+类 · `import { WorkspaceHistory } from "best-sandbox"` · [源码](https://github.com/bestlyg/best/blob/main/packages/sandbox/typescript/src/history.mts#L26)
 
 **方法索引**　[`constructor`](#workspacehistory-constructor) · [`capture`](#workspacehistory-capture) · [`open`](#workspacehistory-open) · [`diff`](#workspacehistory-diff) · [`read`](#workspacehistory-read) · [`restore`](#workspacehistory-restore)
 

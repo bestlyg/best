@@ -1,3 +1,4 @@
+import { DirectoryVolume } from "./directory.mjs";
 import { randomUUID } from "node:crypto";
 import {
   Volume,
@@ -14,6 +15,7 @@ import {
 
 export function source(v: Volume, listing = true) {
   if (!(v instanceof Volume)) throw TypeError("Expected a Volume");
+  if (!v.composable) throw Error("Volume requires a top-level mount");
   if (!v.capabilities.read || (listing && !v.capabilities.listDir))
     throw Error("Source volume is not readable or listable");
   return v;
@@ -74,7 +76,7 @@ export class FileIndex {
   }
 }
 export abstract class StreamVolume extends Volume {
-  /** @internal */
+  storagePaths: string[] = [];
   sources: Volume[] = [];
   async listDir(path: string): Promise<VolumeEntry[]> {
     const items = [];
@@ -107,6 +109,20 @@ abstract class Projection extends StreamVolume {
   override async readRange(path: string, offset: number, length: number) {
     const [v, key] = this.route(path);
     return v.readRange(key, offset, length);
+  }
+}
+export function* storagePaths(volume: Volume): Iterable<string> {
+  const seen = new Set<Volume>(),
+    pending = [volume];
+  while (pending.length) {
+    const current = pending.pop()!;
+    if (seen.has(current)) continue;
+    seen.add(current);
+    if (current instanceof DirectoryVolume) yield current.root;
+    else if (current instanceof StreamVolume) {
+      yield* current.storagePaths;
+      for (const child of current.sources) pending.push(child);
+    }
   }
 }
 export function reader(volume: Volume, path: string): Route {

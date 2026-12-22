@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:backends.diagnose_backend -->
 
-函数 · `from best_sandbox.backends import diagnose_backend` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/backends.py#L500)
+函数 · `from best_sandbox.backends import diagnose_backend` · [源码](https://github.com/bestlyg/best/blob/main/packages/sandbox/python/src/best_sandbox/backends.py#L500)
 
 ## 参数与返回值
 

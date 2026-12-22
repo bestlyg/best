@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:volumes.VOLUME_MAX_BYTES -->
 
-常量 · `from best_sandbox.volumes import VOLUME_MAX_BYTES` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/volumes.py#L26)
+常量 · `from best_sandbox.volumes import VOLUME_MAX_BYTES` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L26)
 
 ## 成员与类型
 

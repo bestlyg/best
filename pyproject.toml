@@ -1,5 +1,5 @@
 [project]
-name = "best-sandbox-workspace"
+name = "best-workspace"
 version = "0.0.0"
 requires-python = ">=3.11"
 
@@ -7,13 +7,15 @@ requires-python = ">=3.11"
 package = false
 
 [tool.uv.workspace]
-members = ["python", "examples/*-py"]
+members = ["packages/*/python", "packages/*/examples/*-py"]
 
 [tool.uv.sources]
+best-vfs = { workspace = true }
 best-sandbox = { workspace = true }
 
 [dependency-groups]
 dev = [
+    "best-vfs[http,opendal,fsspec]",
     "best-sandbox[cloud,http,opendal,fsspec,telemetry]",
     "hypothesis>=6.100",
     "jsonschema>=4.22",
@@ -26,5 +28,7 @@ dev = [
 ]
 
 [tool.pytest.ini_options]
-testpaths = ["python/tests", "integration"]
+addopts = "--import-mode=importlib"
+pythonpath = ["packages/sandbox/python/tests"]
+testpaths = ["packages/vfs/python/tests", "packages/vfs/integration", "packages/sandbox/python/tests", "packages/sandbox/integration", "integration"]
 asyncio_default_fixture_loop_scope = "function"

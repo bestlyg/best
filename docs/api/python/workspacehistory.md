@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:WorkspaceHistory -->
 
-类 · `from best_sandbox import WorkspaceHistory` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/history.py#L26)
+类 · `from best_sandbox import WorkspaceHistory` · [源码](https://github.com/bestlyg/best/blob/main/packages/sandbox/python/src/best_sandbox/history.py#L26)
 
 **方法索引**　[`__init__`](#workspacehistory-init) · [`capture`](#workspacehistory-capture) · [`open`](#workspacehistory-open) · [`diff`](#workspacehistory-diff) · [`read`](#workspacehistory-read) · [`restore`](#workspacehistory-restore)
 

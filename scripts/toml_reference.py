@@ -380,8 +380,8 @@ def generate_limits(fields, check):
             default = f"`{spec['default']}`"
         NOTES[f"limits.{key}"] = default, spec["description"]
 
-    py = DOCS.parent / "python/src/best_sandbox"
-    ts = DOCS.parent / "typescript/src/limits.mts"
+    py = DOCS.parent / "packages/sandbox/python/src/best_sandbox"
+    ts = DOCS.parent / "packages/sandbox/typescript/src/limits.mts"
     header = "Generated from sandbox.schema.json by pnpm run docs:toml."
     tables = {"maximum": "_MAX_LIMITS", "default": "_DEFAULT_LIMITS"}
     constants = f"# {header}\n"

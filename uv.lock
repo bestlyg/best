@@ -38,7 +38,9 @@ members = [
     "best-sandbox-example-reactive",
     "best-sandbox-example-typed-command",
     "best-sandbox-example-volumes",
-    "best-sandbox-workspace",
+    "best-vfs",
+    "best-vfs-quickstart",
+    "best-workspace",
 ]
 
 [[package]]
@@ -94,8 +96,9 @@ wheels = [
 [[package]]
 name = "best-sandbox"
 version = "0.10.0"
-source = { editable = "python" }
+source = { editable = "packages/sandbox/python" }
 dependencies = [
+    { name = "best-vfs" },
     { name = "pydantic" },
 ]
 
@@ -119,6 +122,7 @@ telemetry = [
 
 [package.metadata]
 requires-dist = [
+    { name = "best-vfs", editable = "packages/vfs/python" },
     { name = "e2b", marker = "extra == 'cloud'", specifier = "==2.67.1" },
     { name = "fsspec", marker = "extra == 'fsspec'", specifier = ">=2024.6" },
     { name = "httpx", marker = "extra == 'cloud'", specifier = ">=0.28,<1" },
@@ -132,29 +136,29 @@ provides-extras = ["fsspec", "telemetry", "opendal", "http", "cloud"]
 [[package]]
 name = "best-sandbox-example-backend"
 version = "0.0.0"
-source = { virtual = "examples/backend-py" }
+source = { virtual = "packages/sandbox/examples/backend-py" }
 dependencies = [
     { name = "best-sandbox" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "best-sandbox", editable = "python" }]
+requires-dist = [{ name = "best-sandbox", editable = "packages/sandbox/python" }]
 
 [[package]]
 name = "best-sandbox-example-bridge"
 version = "0.0.0"
-source = { virtual = "examples/bridge-py" }
+source = { virtual = "packages/sandbox/examples/bridge-py" }
 dependencies = [
     { name = "best-sandbox" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "best-sandbox", editable = "python" }]
+requires-dist = [{ name = "best-sandbox", editable = "packages/sandbox/python" }]
 
 [[package]]
 name = "best-sandbox-example-daytona"
 version = "0.0.0"
-source = { virtual = "examples/daytona-py" }
+source = { virtual = "packages/sandbox/examples/daytona-py" }
 dependencies = [
     { name = "best-sandbox" },
     { name = "daytona" },
@@ -163,7 +167,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "best-sandbox", editable = "python" },
+    { name = "best-sandbox", editable = "packages/sandbox/python" },
     { name = "daytona", specifier = "==2.15.0" },
     { name = "httpx", extras = ["socks"], specifier = ">=0.28,<1" },
 ]
@@ -171,18 +175,18 @@ requires-dist = [
 [[package]]
 name = "best-sandbox-example-dsh"
 version = "0.0.0"
-source = { virtual = "examples/dsh-py" }
+source = { virtual = "packages/sandbox/examples/dsh-py" }
 dependencies = [
     { name = "best-sandbox" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "best-sandbox", editable = "python" }]
+requires-dist = [{ name = "best-sandbox", editable = "packages/sandbox/python" }]
 
 [[package]]
 name = "best-sandbox-example-environment"
 version = "0.0.0"
-source = { virtual = "examples/environment-py" }
+source = { virtual = "packages/sandbox/examples/environment-py" }
 dependencies = [
     { name = "best-sandbox" },
     { name = "pydantic" },
@@ -190,14 +194,14 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "best-sandbox", editable = "python" },
+    { name = "best-sandbox", editable = "packages/sandbox/python" },
     { name = "pydantic", specifier = ">=2.11,<3" },
 ]
 
 [[package]]
 name = "best-sandbox-example-freehand"
 version = "0.0.0"
-source = { virtual = "examples/freehand-py" }
+source = { virtual = "packages/sandbox/examples/freehand-py" }
 dependencies = [
     { name = "best-sandbox" },
     { name = "freehand-ai" },
@@ -205,25 +209,25 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "best-sandbox", editable = "python" },
+    { name = "best-sandbox", editable = "packages/sandbox/python" },
     { name = "freehand-ai", specifier = "==0.1.5" },
 ]
 
 [[package]]
 name = "best-sandbox-example-javascript"
 version = "0.0.0"
-source = { virtual = "examples/javascript-py" }
+source = { virtual = "packages/sandbox/examples/javascript-py" }
 dependencies = [
     { name = "best-sandbox" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "best-sandbox", editable = "python" }]
+requires-dist = [{ name = "best-sandbox", editable = "packages/sandbox/python" }]
 
 [[package]]
 name = "best-sandbox-example-langchain-middleware"
 version = "0.0.0"
-source = { virtual = "examples/langchain-middleware-py" }
+source = { virtual = "packages/sandbox/examples/langchain-middleware-py" }
 dependencies = [
     { name = "best-sandbox" },
     { name = "langchain" },
@@ -232,7 +236,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "best-sandbox", editable = "python" },
+    { name = "best-sandbox", editable = "packages/sandbox/python" },
     { name = "langchain", specifier = ">=1.6,<2" },
     { name = "langchain-core", specifier = ">=1.9.4,<2" },
 ]
@@ -240,7 +244,7 @@ requires-dist = [
 [[package]]
 name = "best-sandbox-example-langchain-tools"
 version = "0.0.0"
-source = { virtual = "examples/langchain-tools-py" }
+source = { virtual = "packages/sandbox/examples/langchain-tools-py" }
 dependencies = [
     { name = "best-sandbox" },
     { name = "langchain" },
@@ -249,7 +253,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "best-sandbox", editable = "python" },
+    { name = "best-sandbox", editable = "packages/sandbox/python" },
     { name = "langchain", specifier = ">=1.6,<2" },
     { name = "langchain-core", specifier = ">=1.9.4,<2" },
 ]
@@ -257,7 +261,7 @@ requires-dist = [
 [[package]]
 name = "best-sandbox-example-piagent"
 version = "0.0.0"
-source = { virtual = "examples/piagent-py" }
+source = { virtual = "packages/sandbox/examples/piagent-py" }
 dependencies = [
     { name = "best-sandbox" },
     { name = "pi-agent-core" },
@@ -265,25 +269,25 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "best-sandbox", editable = "python" },
+    { name = "best-sandbox", editable = "packages/sandbox/python" },
     { name = "pi-agent-core", specifier = "==0.1.1" },
 ]
 
 [[package]]
 name = "best-sandbox-example-plugins"
 version = "0.0.0"
-source = { virtual = "examples/plugins-py" }
+source = { virtual = "packages/sandbox/examples/plugins-py" }
 dependencies = [
     { name = "best-sandbox" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "best-sandbox", editable = "python" }]
+requires-dist = [{ name = "best-sandbox", editable = "packages/sandbox/python" }]
 
 [[package]]
 name = "best-sandbox-example-probe"
 version = "0.0.0"
-source = { virtual = "examples/probe-py" }
+source = { virtual = "packages/sandbox/examples/probe-py" }
 dependencies = [
     { name = "best-sandbox", extra = ["cloud"] },
     { name = "pydantic" },
@@ -291,14 +295,14 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "best-sandbox", extras = ["cloud"], editable = "python" },
+    { name = "best-sandbox", extras = ["cloud"], editable = "packages/sandbox/python" },
     { name = "pydantic", specifier = ">=2.11,<3" },
 ]
 
 [[package]]
 name = "best-sandbox-example-quickstart"
 version = "0.0.0"
-source = { virtual = "examples/quickstart-py" }
+source = { virtual = "packages/sandbox/examples/quickstart-py" }
 dependencies = [
     { name = "best-sandbox" },
     { name = "pydantic" },
@@ -306,25 +310,25 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "best-sandbox", editable = "python" },
+    { name = "best-sandbox", editable = "packages/sandbox/python" },
     { name = "pydantic", specifier = ">=2.11,<3" },
 ]
 
 [[package]]
 name = "best-sandbox-example-rclone"
 version = "0.0.0"
-source = { virtual = "examples/rclone-py" }
+source = { virtual = "packages/sandbox/examples/rclone-py" }
 dependencies = [
     { name = "best-sandbox", extra = ["opendal"] },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "best-sandbox", extras = ["opendal"], editable = "python" }]
+requires-dist = [{ name = "best-sandbox", extras = ["opendal"], editable = "packages/sandbox/python" }]
 
 [[package]]
 name = "best-sandbox-example-reactive"
 version = "0.0.0"
-source = { virtual = "examples/reactive-py" }
+source = { virtual = "packages/sandbox/examples/reactive-py" }
 dependencies = [
     { name = "best-sandbox" },
     { name = "reactivex" },
@@ -332,14 +336,14 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "best-sandbox", editable = "python" },
+    { name = "best-sandbox", editable = "packages/sandbox/python" },
     { name = "reactivex", specifier = ">=4.0.4,<5" },
 ]
 
 [[package]]
 name = "best-sandbox-example-typed-command"
 version = "0.0.0"
-source = { virtual = "examples/typed-command-py" }
+source = { virtual = "packages/sandbox/examples/typed-command-py" }
 dependencies = [
     { name = "best-sandbox" },
     { name = "pydantic" },
@@ -347,29 +351,65 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "best-sandbox", editable = "python" },
+    { name = "best-sandbox", editable = "packages/sandbox/python" },
     { name = "pydantic", specifier = ">=2.11,<3" },
 ]
 
 [[package]]
 name = "best-sandbox-example-volumes"
 version = "0.0.0"
-source = { virtual = "examples/volumes-py" }
+source = { virtual = "packages/sandbox/examples/volumes-py" }
 dependencies = [
     { name = "best-sandbox" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "best-sandbox", editable = "python" }]
+requires-dist = [{ name = "best-sandbox", editable = "packages/sandbox/python" }]
 
 [[package]]
-name = "best-sandbox-workspace"
+name = "best-vfs"
+version = "0.1.0"
+source = { editable = "packages/vfs/python" }
+
+[package.optional-dependencies]
+fsspec = [
+    { name = "fsspec" },
+]
+http = [
+    { name = "httpx" },
+]
+opendal = [
+    { name = "opendal" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fsspec", marker = "extra == 'fsspec'", specifier = ">=2024.6" },
+    { name = "httpx", marker = "extra == 'http'", specifier = ">=0.28,<1" },
+    { name = "opendal", marker = "extra == 'opendal'", specifier = ">=0.48,<0.49" },
+]
+provides-extras = ["fsspec", "opendal", "http"]
+
+[[package]]
+name = "best-vfs-quickstart"
+version = "0.1.0"
+source = { virtual = "packages/vfs/examples/quickstart-py" }
+dependencies = [
+    { name = "best-vfs" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "best-vfs", editable = "packages/vfs/python" }]
+
+[[package]]
+name = "best-workspace"
 version = "0.0.0"
 source = { virtual = "." }
 
 [package.dev-dependencies]
 dev = [
     { name = "best-sandbox", extra = ["cloud", "fsspec", "http", "opendal", "telemetry"] },
+    { name = "best-vfs", extra = ["fsspec", "http", "opendal"] },
     { name = "hypothesis" },
     { name = "jsonschema" },
     { name = "opentelemetry-sdk" },
@@ -384,7 +424,8 @@ dev = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "best-sandbox", extras = ["cloud", "http", "opendal", "fsspec", "telemetry"], editable = "python" },
+    { name = "best-sandbox", extras = ["cloud", "http", "opendal", "fsspec", "telemetry"], editable = "packages/sandbox/python" },
+    { name = "best-vfs", extras = ["http", "opendal", "fsspec"], editable = "packages/vfs/python" },
     { name = "hypothesis", specifier = ">=6.100" },
     { name = "jsonschema", specifier = ">=4.22" },
     { name = "opentelemetry-sdk", specifier = ">=1.30,<2" },

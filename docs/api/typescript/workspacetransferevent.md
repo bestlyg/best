@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:WorkspaceTransferEvent -->
 
-接口 · `import type { WorkspaceTransferEvent } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/plugins.mts#L69)
+接口 · `import type { WorkspaceTransferEvent } from "best-sandbox"` · [源码](https://github.com/bestlyg/best/blob/main/packages/sandbox/typescript/src/plugins.mts#L69)
 
 ## 成员与类型
 

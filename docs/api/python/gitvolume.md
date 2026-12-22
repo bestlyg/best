@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:GitVolume -->
 
-类 · `from best_sandbox import GitVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/archives.py#L73)
+类 · `from best_sandbox import GitVolume` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/archives.py#L76)
 
 **方法索引**　[`__init__`](#gitvolume-init) · [`execution_view`](#gitvolume-execution-view) · [`list_tree`](#gitvolume-list-tree) · [`metadata_sizes`](#gitvolume-metadata-sizes) · [`listdir`](#gitvolume-listdir) · [`iterdir`](#gitvolume-iterdir) · [`search_candidates`](#gitvolume-search-candidates) · [`stat`](#gitvolume-stat) · [`read_range`](#gitvolume-read-range) · [`commit`](#gitvolume-commit) · [`unlink`](#gitvolume-unlink) · [`rename`](#gitvolume-rename) · [`mkdir`](#gitvolume-mkdir) · [`rmdir`](#gitvolume-rmdir) · [`read`](#gitvolume-read)
 
@@ -20,6 +20,7 @@ pageClass: api-reference api-detail
 | [`GitVolume`](#gitvolume) · 成员与类型 | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="gitvolume-capabilities" data-path="capabilities" href="#gitvolume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>属性 · 默认 `VolumeCapabilities()` · 调用约定 · 来自 [Volume](./volume)</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
+| <a class="api-member" id="gitvolume-composable" data-path="composable" href="#gitvolume-composable"><code>composable</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `True` · 调用约定 · 来自 [Volume](./volume)</small> | 是否允许作为组合卷的来源。要求独立挂载的直挂目录返回假。 |
 | <a class="api-member" id="gitvolume-sync-only" data-path="sync_only" href="#gitvolume-sync-only"><code>sync_only</code></a><br><code class="api-type">bool</code><br><small>只读 · 属性 · 来自 [Volume](./volume)</small> | 是否要求同步副本。为真时即使后端支持实时挂载也按提交策略回写。默认关闭，可写内存卷和同步目录卷默认开启。直挂仍需显式授权。 |
 | <a class="api-member" id="gitvolume-range-mode" data-path="range_mode" href="#gitvolume-range-mode"><code>range_mode</code></a><br><code class="api-type">Literal&#91;'whole', 'range', 'adaptive'&#93;</code><br><small>只读 · 属性 · 来自 [Volume](./volume)</small> | 实时读取策略。whole 走有界整读，range 原生分块，adaptive 为可能整读的分块请求预留回退额度。 |
 

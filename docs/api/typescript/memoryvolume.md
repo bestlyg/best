@@ -11,15 +11,17 @@ pageClass: api-reference api-detail
 
 <!-- api:MemoryVolume -->
 
-类 · `import { MemoryVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/volumes.mts#L190)
+类 · `import { MemoryVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/typescript/src/volumes.mts#L189)
 
-**方法索引**　[`constructor`](#memoryvolume-constructor) · [`executionView`](#memoryvolume-executionview) · [`listTree`](#memoryvolume-listtree) · [`metadataSizes`](#memoryvolume-metadatasizes) · [`searchCandidates`](#memoryvolume-searchcandidates) · [`iterDir`](#memoryvolume-iterdir) · [`stat`](#memoryvolume-stat) · [`readRange`](#memoryvolume-readrange) · [`listDir`](#memoryvolume-listdir) · [`read`](#memoryvolume-read) · [`commit`](#memoryvolume-commit) · [`unlink`](#memoryvolume-unlink) · [`mkdir`](#memoryvolume-mkdir) · [`rmdir`](#memoryvolume-rmdir) · [`rename`](#memoryvolume-rename)
+**方法索引**　[`constructor`](#memoryvolume-constructor) · [`executionView`](#memoryvolume-executionview) · [`listTree`](#memoryvolume-listtree) · [`metadataSizes`](#memoryvolume-metadatasizes) · [`view`](#memoryvolume-view) · [`searchCandidates`](#memoryvolume-searchcandidates) · [`iterDir`](#memoryvolume-iterdir) · [`stat`](#memoryvolume-stat) · [`readRange`](#memoryvolume-readrange) · [`lookup`](#memoryvolume-lookup) · [`metadataSize`](#memoryvolume-metadatasize) · [`children`](#memoryvolume-children) · [`listDir`](#memoryvolume-listdir) · [`read`](#memoryvolume-read) · [`commit`](#memoryvolume-commit) · [`unlink`](#memoryvolume-unlink) · [`mkdir`](#memoryvolume-mkdir) · [`rmdir`](#memoryvolume-rmdir) · [`rename`](#memoryvolume-rename)
 
 ## 成员与类型
 
 | [`MemoryVolume`](#memoryvolume) · 成员与类型 | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="memoryvolume-capabilities" data-path="capabilities" href="#memoryvolume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>属性 · 来自 [Volume](./volume)</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
+| <a class="api-member" id="memoryvolume-composable" data-path="composable" href="#memoryvolume-composable"><code>composable</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性 · 来自 [Volume](./volume)</small> | 是否允许作为组合卷的来源。要求独立挂载的直挂目录返回假。 |
+| <a class="api-member" id="memoryvolume-pinsmetadata" data-path="pinsMetadata" href="#memoryvolume-pinsmetadata"><code>pinsMetadata</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性 · 来自 [Volume](./volume)</small> | 当前视图是否对后续读取固定元数据版本。 |
 | <a class="api-member" id="memoryvolume-synconly" data-path="syncOnly" href="#memoryvolume-synconly"><code>syncOnly</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性</small> | 是否要求同步副本。为真时即使后端支持实时挂载也按提交策略回写。默认关闭，可写内存卷和同步目录卷默认开启。直挂仍需显式授权。 |
 | <a class="api-member" id="memoryvolume-rangemode" data-path="rangeMode" href="#memoryvolume-rangemode"><code>rangeMode</code></a><br><code class="api-type">"whole" &#124; "range" &#124; "adaptive"</code><br><small>只读 · 属性</small> | 实时读取策略。whole 走有界整读，range 原生分块，adaptive 为可能整读的分块请求预留回退额度。 |
 
@@ -53,6 +55,14 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="memoryvolume-metadatasizes" data-path="metadataSizes" href="#memoryvolume-metadatasizes"><code>metadataSizes()</code></a><br><code class="api-type">Promise&lt;readonly (number &#124; undefined)&#91;&#93; &#124; undefined&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 按输入顺序批量返回文件大小，单项可未知。整体省略时 SDK 以受限并发逐个查询。 |
 | <a class="api-member" id="memoryvolume-metadatasizes-paths" data-path="metadataSizes.paths" href="#memoryvolume-metadatasizes-paths"><code>paths</code></a><br><code class="api-type">readonly string&#91;&#93;</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 同一来源当前页的已授权相对文件路径，顺序与返回值一致。 |
 
+## `view`
+
+| [`MemoryVolume`](#memoryvolume) · `view` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="memoryvolume-view" data-path="view" href="#memoryvolume-view"><code>view()</code></a><br><code class="api-type"><a href="./volume">Volume</a></code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 按本次操作的预算和路径创建读取视图。无状态卷可直接返回自身。 |
+| <a class="api-member" id="memoryvolume-view-budget" data-path="view.budget" href="#memoryvolume-view-budget"><code>budget</code></a><br><code class="api-type">Budget</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 由当前执行持有的 I/O 与缓存预算。 |
+| <a class="api-member" id="memoryvolume-view-root" data-path="view.root" href="#memoryvolume-view-root"><code>root</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 本次访问在卷中的根路径。 |
+
 ## `searchCandidates`
 
 | [`MemoryVolume`](#memoryvolume) · `searchCandidates` | 作用与约束 |
@@ -74,8 +84,8 @@ pageClass: api-reference api-detail
 
 | [`MemoryVolume`](#memoryvolume) · `stat` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="memoryvolume-stat" data-path="stat" href="#memoryvolume-stat"><code>stat()</code></a><br><code class="api-type">Promise&lt;<a href="./volumefilestat">VolumeFileStat</a>&gt;</code><br><small>方法返回 · 来自 [Volume](./volume)</small> | 查询文件大小和内容版本。默认实现读取文件并对字节计算 SHA-256。 |
-| <a class="api-member" id="memoryvolume-stat-path" data-path="stat.path" href="#memoryvolume-stat-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填 · 来自 [Volume](./volume)</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+| <a class="api-member" id="memoryvolume-stat" data-path="stat" href="#memoryvolume-stat"><code>stat()</code></a><br><code class="api-type">Promise&lt;<a href="./volumefilestat">VolumeFileStat</a>&gt;</code><br><small>方法返回</small> | 查询文件大小和内容版本。默认实现读取文件并对字节计算 SHA-256。 |
+| <a class="api-member" id="memoryvolume-stat-path" data-path="stat.path" href="#memoryvolume-stat-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
 
 ## `readRange`
 
@@ -85,6 +95,28 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="memoryvolume-readrange-path" data-path="readRange.path" href="#memoryvolume-readrange-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
 | <a class="api-member" id="memoryvolume-readrange-offset" data-path="readRange.offset" href="#memoryvolume-readrange-offset"><code>offset</code></a><br><code class="api-type">number</code><br><small>参数 · 必填</small> | 从 0 开始的字节偏移，按字节定位。 |
 | <a class="api-member" id="memoryvolume-readrange-length" data-path="readRange.length" href="#memoryvolume-readrange-length"><code>length</code></a><br><code class="api-type">number</code><br><small>参数 · 必填</small> | 最多返回的字节数，接近文件末尾时结果可能更短。 |
+
+## `lookup`
+
+| [`MemoryVolume`](#memoryvolume) · `lookup` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="memoryvolume-lookup" data-path="lookup" href="#memoryvolume-lookup"><code>lookup()</code></a><br><code class="api-type"><a href="./volumeentry">VolumeEntry</a> &#124; undefined</code><br><small>方法返回</small> | 读取给定父目录下的单条元数据，找不到时返回未定义。 |
+| <a class="api-member" id="memoryvolume-lookup-parent" data-path="lookup.parent" href="#memoryvolume-lookup-parent"><code>parent</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内父目录，空串表示根目录。 |
+| <a class="api-member" id="memoryvolume-lookup-name" data-path="lookup.name" href="#memoryvolume-lookup-name"><code>name</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 单个文件或目录名称。 |
+
+## `metadataSize`
+
+| [`MemoryVolume`](#memoryvolume) · `metadataSize` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="memoryvolume-metadatasize" data-path="metadataSize" href="#memoryvolume-metadatasize"><code>metadataSize()</code></a><br><code class="api-type">Promise&lt;number&gt;</code><br><small>方法返回</small> | 查询单个文件的字节数。无法确定时返回未定义。 |
+| <a class="api-member" id="memoryvolume-metadatasize-path" data-path="metadataSize.path" href="#memoryvolume-metadatasize-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
+
+## `children`
+
+| [`MemoryVolume`](#memoryvolume) · `children` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="memoryvolume-children" data-path="children" href="#memoryvolume-children"><code>children()</code></a><br><code class="api-type">Iterable&lt;<a href="./volumeentry">VolumeEntry</a>&gt;</code><br><small>方法返回</small> | 遍历直接子项，不递归读取内容。 |
+| <a class="api-member" id="memoryvolume-children-path" data-path="children.path" href="#memoryvolume-children-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
 
 ## `listDir`
 
@@ -149,12 +181,16 @@ export declare class MemoryVolume extends Volume {
     files?: Record<string, string | Uint8Array>,
     opts?: VolumeOptions,
   );
+  stat(path: string): Promise<VolumeFileStat>;
   get rangeMode(): "whole" | "range" | "adaptive";
   readRange(
     path: string,
     offset: number,
     length: number,
   ): Promise<Uint8Array<ArrayBuffer>>;
+  lookup(parent: string, name: string): VolumeEntry | undefined;
+  metadataSize(path: string): Promise<number>;
+  children(path: string): Iterable<VolumeEntry>;
   listDir(path: string): Promise<VolumeEntry[]>;
   read(
     path: string,

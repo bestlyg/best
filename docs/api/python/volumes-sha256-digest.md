@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:volumes.sha256_digest -->
 
-函数 · `from best_sandbox.volumes import sha256_digest` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/volumes.py#L40)
+函数 · `from best_sandbox.volumes import sha256_digest` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L40)
 
 ## 参数与返回值
 

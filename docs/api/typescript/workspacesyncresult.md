@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:WorkspaceSyncResult -->
 
-接口 · `import type { WorkspaceSyncResult } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/staging.mts#L94)
+接口 · `import type { WorkspaceSyncResult } from "best-sandbox"` · [源码](https://github.com/bestlyg/best/blob/main/packages/sandbox/typescript/src/staging.mts#L94)
 
 ## 成员与类型
 

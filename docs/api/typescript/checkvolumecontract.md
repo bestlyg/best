@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:testing.checkVolumeContract -->
 
-函数 · `import { checkVolumeContract } from "best-sandbox/testing"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/testing.mts#L8)
+函数 · `import { checkVolumeContract } from "best-sandbox/testing"` · [源码](https://github.com/bestlyg/best/blob/main/packages/sandbox/typescript/src/testing.mts#L8)
 
 ## 参数与返回值
 

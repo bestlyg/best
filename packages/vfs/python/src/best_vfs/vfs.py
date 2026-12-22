@@ -85,6 +85,9 @@ class VirtualFileSystem:
         self._volumes = _merge_mounts(mounts)
         self._fallback = 8 << 20
 
+    def _bindings(self) -> VolumeMounts:
+        return dict(self._volumes)
+
     def mount(self, target: str, source: Volume) -> None:
         _add_mount(self._volumes, target, source)
 
@@ -142,10 +145,21 @@ class VirtualFileSystem:
         async for entry in self._entries(path):
             yield entry
 
-    async def _entries(self, path, charge=None):
+    async def _entries(self, path, charge=None, batch=None):
         v, p = self._resolve(path, "listdir")
         seen = set()
-        entries = v._children(p) if type(v) is MemoryVolume else v.iterdir(p)
+
+        async def supplied():
+            for item in batch:
+                yield item
+
+        entries = (
+            supplied()
+            if batch is not None
+            else v._children(p)
+            if charge and type(v) is MemoryVolume
+            else v.iterdir(p)
+        )
         try:
             async for entry in entries:
                 if not isinstance(entry, VolumeEntry) or entry.name in seen:
@@ -211,6 +225,11 @@ class VirtualFileSystem:
         validate_volume_path(glob)
         if len(glob) > 512:
             raise ValueError("Glob is too long")
+        files = await self._candidates(path, glob, pattern, limit)
+        prefix = path.rstrip("/") + "/"
+        return sorted(f for f in files if matches(f[len(prefix) :], glob))
+
+    async def _candidates(self, path, glob, pattern, limit):
         if type(limit) is not int or not 1 <= limit <= 100000:
             raise ValueError("Invalid search limit")
         remaining, budget = limit, 4 << 20
@@ -254,8 +273,7 @@ class VirtualFileSystem:
             ):
                 full = directory + "/" + e.name
                 (queue if e.type == "directory" else files).append(full)
-        prefix = path.rstrip("/") + "/"
-        return sorted(f for f in files if matches(f[len(prefix) :], glob))
+        return files
 
     async def download(self, path, *, max_bytes=VOLUME_MAX_BYTES):
         """Read a logical file as bytes, rejecting content above the supplied byte limit."""
@@ -341,7 +359,7 @@ class VirtualFileSystem:
             raise PermissionError("Cannot rename across a restricted subtree")
         await v.rename(p, q)
 
-    async def _tree(self, root):
+    async def _snapshot_tree(self, root):
         """Stage the permitted view and remember the versions needed for write-back."""
         if root not in self._volumes:
             raise ValueError("Unknown mount")
@@ -384,7 +402,7 @@ class VirtualFileSystem:
 
     async def snapshot(self, mount: str) -> bytes:
         """Build a ZIP of the visible files under one mount."""
-        tree, _ = await self._tree(mount)
+        tree, _ = await self._snapshot_tree(mount)
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
             for k, data in tree.items():
@@ -394,7 +412,7 @@ class VirtualFileSystem:
                 )
         return buf.getvalue()
 
-    async def _publish(self, changes, original):
+    async def _restore_tree(self, changes, original):
         """Validate the staged diff before writing. Each commit is independent and failures can leave partial changes."""
         pending = []
         for name, after in changes.items():
@@ -465,7 +483,7 @@ class VirtualFileSystem:
         if self._permissions.denies(mount, True):
             raise PermissionError(mount)
         tree = unpack(data)
-        previous = await self._tree(mount)
+        previous = await self._snapshot_tree(mount)
         if previous[0] and replace is not True:
             raise FileExistsError("Mount is not empty")
-        await self._publish({mount[1:]: tree}, {mount[1:]: previous})
+        await self._restore_tree({mount[1:]: tree}, {mount[1:]: previous})

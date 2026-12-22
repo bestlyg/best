@@ -16,6 +16,10 @@ import {
 
 /** Project a private host directory. Other processes must not replace its entries while in use. */
 export class DirectoryVolume extends Volume {
+  override get syncOnly(): boolean {
+    return true;
+  }
+
   readonly root: string;
   private writing = Promise.resolve();
   constructor(root: string, opts: VolumeOptions = {}) {
@@ -67,6 +71,7 @@ export class DirectoryVolume extends Volume {
   }
   override async stat(
     path: string,
+    includeVersion = true,
   ): Promise<import("./volumes.mjs").VolumeFileStat> {
     const info = await fs.lstat(await this.path(path)).catch((e) => {
       if (e.code === "ENOENT") throw new VolumeFileNotFoundError(path);
@@ -74,7 +79,11 @@ export class DirectoryVolume extends Volume {
     });
     if (info.isDirectory()) return { isDir: true };
     if (!info.isFile()) throw Error("Expected a regular file");
-    if (!this.capabilities.write || info.size > VOLUME_MAX_BYTES)
+    if (
+      !includeVersion ||
+      !this.capabilities.write ||
+      info.size > VOLUME_MAX_BYTES
+    )
       return { size: info.size };
     return super.stat(path);
   }

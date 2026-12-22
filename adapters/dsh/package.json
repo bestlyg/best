@@ -104,10 +104,10 @@
   "description": "Run DSH tools in isolated workspaces with approved volumes, session controls and host diagnostics.",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/bestlyg/best-sandbox.git",
+    "url": "git+https://github.com/bestlyg/best.git",
     "directory": "adapters/dsh"
   },
-  "homepage": "https://bestlyg.github.io/best-sandbox/agents/dsh-native",
+  "homepage": "https://bestlyg.github.io/best/agents/dsh-native",
   "dependencies": {
     "best-sandbox": "workspace:*",
     "@best-sandbox/ui": "workspace:*",

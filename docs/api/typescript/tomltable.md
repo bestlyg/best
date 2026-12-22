@@ -11,7 +11,7 @@ SandboxConfig 使用的配置字典。构造器接收 sandbox 内部字段，TOM
 
 <!-- api:TomlTable -->
 
-签名依赖，非公开导出 · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/config.mts#L28)
+签名依赖，非公开导出 · [源码](https://github.com/bestlyg/best/blob/main/packages/sandbox/typescript/src/config.mts#L28)
 
 ## 成员与类型
 

@@ -76,12 +76,19 @@ function parts(path: string) {
 
 /** Route absolute paths through a capability and path filter to explicit mounts. */
 export class VirtualFileSystem {
-  private readonly fallback = 8 << 20;
-  private readonly permissions: VfsPermissions;
-  private readonly volumes: Record<string, Volume>;
+  protected fallback = 8 << 20;
+  protected readonly permissions: VfsPermissions;
+  protected readonly volumes: Record<string, Volume>;
   constructor(mounts: VolumeMounts = {}, permissions: VfsPolicy = {}) {
     this.permissions = new VfsPermissions(permissions);
     this.volumes = mergeMounts(mounts);
+  }
+  /** @internal */
+  inspectMounts() {
+    return {
+      mounts: { ...this.volumes } as VolumeMounts,
+      permissions: this.permissions,
+    };
   }
   mount(target: string, source: Volume) {
     addMount(this.volumes, target, source);
@@ -90,7 +97,7 @@ export class VirtualFileSystem {
     if (!Object.hasOwn(this.volumes, target)) throw Error("Unknown mount");
     delete this.volumes[target];
   }
-  private resolve(path: string, op: VolumeCapability): [Volume, string] {
+  protected resolve(path: string, op: VolumeCapability): [Volume, string] {
     const [root, rel] = parts(path),
       v = this.volumes[root];
     if (
@@ -134,16 +141,18 @@ export class VirtualFileSystem {
     }
     yield* this.entries(path);
   }
-  private async *entries(
+  protected async *entries(
     path: string,
     charge?: (entry: VolumeEntry) => void,
+    batch?: readonly VolumeEntry[],
   ): AsyncIterable<VolumeEntry> {
     const [v, p] = this.resolve(path, "listDir");
     const seen = new Set<string>();
     const entries =
-      Object.getPrototypeOf(v) === MemoryVolume.prototype
+      batch ??
+      (charge && Object.getPrototypeOf(v) === MemoryVolume.prototype
         ? (v as MemoryVolume).children(p)
-        : v.iterDir(p);
+        : v.iterDir(p));
     for await (const entry of entries) {
       const { name, type, size, version } = entry;
       if (
@@ -220,6 +229,19 @@ export class VirtualFileSystem {
   ) {
     validateVolumePath(glob);
     if ([...glob].length > 512) throw Error("Glob is too long");
+    const files = await this.candidates(path, glob, pattern, limit, signal);
+    const start = path === "/" ? 1 : path.length + 1;
+    return files
+      .filter((f) => matches(f.slice(start), glob))
+      .sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)));
+  }
+  protected async candidates(
+    path: string,
+    glob: string,
+    pattern: string | undefined,
+    limit: number,
+    signal?: AbortSignal,
+  ) {
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100000)
       throw RangeError("Invalid search limit");
     const files: string[] = [];
@@ -262,10 +284,7 @@ export class VirtualFileSystem {
         else files.push(full);
       }
     }
-    const start = path === "/" ? 1 : path.length + 1;
-    return files
-      .filter((f) => matches(f.slice(start), glob))
-      .sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)));
+    return files;
   }
   /** Read a logical file as bytes, rejecting content above the supplied byte limit. */
   async download(path: string, maxBytes = VOLUME_MAX_BYTES) {
@@ -378,7 +397,7 @@ export class VirtualFileSystem {
       throw Error("Cannot rename across a restricted subtree");
     await v.rename(p, q);
   }
-  private async stage(root: string): Promise<Snapshot> {
+  private async snapshotTree(root: string): Promise<Snapshot> {
     const budget = new SnapshotBudget();
     const tree: FileTree = Object.create(null),
       versions = new Map<string, string | undefined>();
@@ -430,14 +449,14 @@ export class VirtualFileSystem {
       "fflate@^0.8.4",
       () => import("fflate"),
     );
-    const { tree } = await this.stage(mount);
+    const { tree } = await this.snapshotTree(mount);
     const files: Record<string, Uint8Array> = Object.create(null);
     for (const [k, data] of Object.entries(tree))
       files[data === null ? k + "/" : k] = Buffer.from(data ?? "", "base64");
     return zipSync(files);
   }
   /** Validate the staged diff before writing. Each commit is independent and failures can leave partial changes. */
-  private async publish(
+  private async restoreTree(
     changes: Record<string, FileTree>,
     snapshots: Map<string, Snapshot>,
   ) {
@@ -549,12 +568,17 @@ export class VirtualFileSystem {
     const { mount, replace = false } = options;
     if (this.permissions.denies(mount, true)) throw Error("Permission denied");
     const tree = await unpack(data);
-    const original = await this.stage(mount);
+    const original = await this.snapshotTree(mount);
     if (Object.keys(original.tree).length && replace !== true)
       throw Error("Mount is not empty");
-    await this.publish(
+    await this.restoreTree(
       { [mount.slice(1)]: tree },
       new Map([[mount.slice(1), original]]),
     );
   }
+}
+
+/** Trusted host adapter. Keep this result out of untrusted file operations. */
+export function fileSystemConfig(fs: VirtualFileSystem) {
+  return fs.inspectMounts();
 }

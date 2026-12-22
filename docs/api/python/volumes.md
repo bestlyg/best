@@ -11,22 +11,12 @@ pageClass: api-reference api-detail
 
 <!-- api:volumes -->
 
-模块 · `from best_sandbox import volumes` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/volumes.py)
+模块 · `from best_sandbox import volumes` · [源码](https://github.com/bestlyg/best/blob/main/packages/sandbox/python/src/best_sandbox/volumes.py)
 
-> Only the trusted host receives these callbacks. All paths are relative.
+> Volume contracts from BestVFS and the local directory transport selection.
 
 ## 模块成员
 
-- [VolumeMounts](./volumemounts)
-- [Volume](./volume)
-- [VolumeCapabilities](./volumecapabilities)
-- [VolumeEntry](./volumeentry)
-- [VolumeFileStat](./volumefilestat)
-- [MemoryVolume](./memoryvolume)
 - [DirectoryVolume](./directoryvolume)
-- [HttpVolume](./httpvolume)
-- [volumes.VOLUME_MAX_BYTES](./volumes-volume-max-bytes)
-- [volumes.validate_volume_path](./volumes-validate-volume-path)
-- [volumes.sha256_digest](./volumes-sha256-digest)
 
 <!-- /api -->

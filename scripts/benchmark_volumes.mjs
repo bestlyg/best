@@ -1,6 +1,6 @@
 import { VirtualFileSystem, Volume } from "best-sandbox";
-import { Budget } from "../typescript/dist/budget.mjs";
-import { DirectoryCache } from "../typescript/dist/metadata.mjs";
+import { Budget } from "../packages/sandbox/typescript/dist/budget.mjs";
+import { DirectoryCache } from "../packages/sandbox/typescript/dist/metadata.mjs";
 
 const folders = Number(process.argv[2]);
 class Source extends Volume {

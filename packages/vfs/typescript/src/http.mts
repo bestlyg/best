@@ -24,7 +24,9 @@ export class HttpVolume extends Volume {
       timeout: 5000,
     }),
   };
+  private pinned = false;
   private budget = new Budget();
+  private scope = "";
   private waiters = new Set<() => void>();
   private inflight = new Map<string, Promise<unknown>>();
   constructor(
@@ -60,6 +62,21 @@ export class HttpVolume extends Volume {
   override get rangeMode() {
     return "adaptive" as const;
   }
+  override get pinsMetadata() {
+    return this.pinned;
+  }
+  override view(budget: Budget, root: string) {
+    const view: HttpVolume = Object.assign(
+      Object.create(Object.getPrototypeOf(this)),
+      this,
+    );
+    view.waiters = new Set();
+    view.inflight = new Map();
+    view.scope = root;
+    view.budget = budget;
+    view.pinned = true;
+    return view;
+  }
   async listDir(path: string): Promise<VolumeEntry[]> {
     const entries: VolumeEntry[] = [];
     for await (const entry of this.iterDir(path)) entries.push(entry);
@@ -69,6 +86,7 @@ export class HttpVolume extends Volume {
   }
   /** Release connections and retained range data after the final request. */
   close() {
+    if (this.pinned) return;
     this.budget.clear();
     this.agents.http.destroy();
     this.agents.https.destroy();
@@ -147,22 +165,28 @@ export class HttpVolume extends Volume {
     if (!this.inflight.has(key))
       this.inflight.set(
         key,
-        this.budget
-          .io(
-            key.startsWith("head:")
-              ? 0
-              : Math.max(this.budget.chunk, this.budget.fallback),
-            load,
-          )
-          .finally(() => {
-            this.inflight.delete(key);
-            for (const wake of this.waiters) wake();
-            this.waiters.clear();
-          }),
+        (this.pinned
+          ? load()
+          : this.budget.io(
+              key.startsWith("head:")
+                ? 0
+                : Math.max(this.budget.chunk, this.budget.fallback),
+              load,
+              false,
+            )
+        ).finally(() => {
+          this.inflight.delete(key);
+          for (const wake of this.waiters) wake();
+          this.waiters.clear();
+        }),
       );
     return this.inflight.get(key) as Promise<T>;
   }
   private async head(path: string) {
+    const cached = this.budget.get<VolumeFileStat>(
+      "head:" + this.scope + "/" + path,
+    );
+    if (cached) return cached;
     return this.once("head:" + path, async () => {
       const r = await this.request(path, "HEAD");
       if (![200, 405, 501].includes(r.statusCode!))
@@ -180,12 +204,26 @@ export class HttpVolume extends Volume {
                 etag?.startsWith('"') && etag.endsWith('"') ? etag : undefined,
             }
           : undefined;
+      if (this.pinned && info) this.pin(path, info);
       return info;
     });
   }
+  override async metadataSize(path: string) {
+    return (await this.head(path))?.size;
+  }
+  private pin(path: string, info: VolumeFileStat) {
+    const key = "head:" + this.scope + "/" + path;
+    this.budget.put(
+      key,
+      info,
+      192 + Buffer.byteLength(key) + Buffer.byteLength(info.version ?? ""),
+      undefined,
+      true,
+    );
+  }
   private remember(key: string, data: Uint8Array, tag?: string) {
-    if (!tag) return;
-    const id = "block:" + key;
+    if (!this.pinned && !tag) return;
+    const id = "block:" + this.scope + ":" + key;
     this.budget.put(id, data, 128 + data.length + Buffer.byteLength(id));
   }
   override async stat(path: string): Promise<VolumeFileStat> {
@@ -205,7 +243,15 @@ export class HttpVolume extends Volume {
   private async downloadFull(path: string) {
     const data = await this.read(path, {
       maxBytes: this.budget.fallback,
+    }).catch((e) => {
+      if (this.pinned)
+        this.budget.fail(
+          "HTTP whole-file fallback failed or exceeded byte limit",
+        );
+      throw e;
     });
+    this.remember(JSON.stringify([path, null, -1]), data);
+    if (this.pinned) this.pin(path, { size: data.length });
     return data;
   }
   private async body(res: http.IncomingMessage, maxBytes: number) {
@@ -242,7 +288,7 @@ export class HttpVolume extends Volume {
       key = JSON.stringify([path, info.version, start]),
       full = JSON.stringify([path, info.version, -1]);
     for (const k of [full, key]) {
-      const data = this.budget.get<Uint8Array>("block:" + k);
+      const data = this.budget.get<Uint8Array>("block:" + this.scope + ":" + k);
       if (data) {
         return { whole: k === full, data };
       }
@@ -258,7 +304,9 @@ export class HttpVolume extends Volume {
           throw Error("HTTP version changed");
         if (whole) {
           if (info.size! > this.budget.fallback) {
-            throw Error("Large HTTP files require Range support");
+            if (!this.pinned)
+              throw Error("Large HTTP files require Range support");
+            this.budget.fail("Large HTTP files require Range support");
           }
         } else if (
           r.statusCode! !== 206 ||

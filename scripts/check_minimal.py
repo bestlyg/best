@@ -26,7 +26,7 @@ async def main():
     try:
         await data.stat("test")
     except ImportError as exc:
-        assert "uv add 'best-sandbox[http]'" in str(exc)
+        assert "uv add 'best-vfs[http]'" in str(exc)
     else:
         raise AssertionError("Expected HttpVolume to require its HTTP extra")
 

@@ -11,11 +11,13 @@ from pathlib import Path
 import check_dependencies
 
 ROOT = Path(__file__).resolve().parents[1]
-PYTHON = ROOT / "python/src/best_sandbox"
-NODE = ROOT / "typescript"
-VERSION = tomllib.loads((ROOT / "python/pyproject.toml").read_text())["project"][
-    "version"
-]
+VFS = ROOT / "packages/vfs"
+VFS_VERSION = json.loads((VFS / "typescript/package.json").read_text())["version"]
+PYTHON = ROOT / "packages/sandbox/python/src/best_sandbox"
+NODE = ROOT / "packages/sandbox/typescript"
+VERSION = tomllib.loads((ROOT / "packages/sandbox/python/pyproject.toml").read_text())[
+    "project"
+]["version"]
 
 
 def files(path):
@@ -60,7 +62,7 @@ def check_python_requirements(content, base):
                 raise ValueError(f"Unexpected requirement marker: {marker}")
             scope = "extra:" + value.strip().strip("'\"")
         actual.add((check_dependencies.python_name(dep), scope))
-    data = tomllib.loads((ROOT / "python/pyproject.toml").read_text())
+    data = tomllib.loads((ROOT / "packages/sandbox/python/pyproject.toml").read_text())
     expected = {
         (name, scope)
         for name, scope in check_dependencies.python_dependencies(data, "core")
@@ -79,6 +81,7 @@ def check_node(content):
     ):
         raise ValueError("Expected an ESM-only Node package")
     source = json.loads((NODE / "package.json").read_text())
+    source["dependencies"]["best-vfs"] = "^" + VFS_VERSION
     for field in (
         "exports",
         "dependencies",
@@ -112,7 +115,7 @@ def check_node(content):
 
 
 def check_console(data, package):
-    root = ROOT / ("ui" if package == "ui" else "adapters/dsh")
+    root = ROOT / ("packages/sandbox-ui" if package == "ui" else "adapters/dsh")
     manifest = json.loads(data["package/package.json"])
     expected = json.loads((root / "package.json").read_text())
     if manifest["name"] != f"@best-sandbox/{package}" or manifest["version"] != VERSION:
@@ -166,13 +169,34 @@ def main():
             for key in data
         ):
             raise ValueError("Unexpected platform-specific artifact")
-        if path.name == base + "-py3-none-any.whl":
+        vfs_base = f"best_vfs-{VFS_VERSION}"
+        if path.name == f"best-vfs-{VFS_VERSION}.tgz":
+            manifest = json.loads(data["package/package.json"])
+            if manifest["name"] != "best-vfs" or manifest["version"] != VFS_VERSION:
+                raise ValueError("Unexpected BestVFS package")
+            for src in (VFS / "typescript/src").glob("*.mts"):
+                for ext in [".mjs", ".d.mts"]:
+                    target = "dist/" + src.stem + ext
+                    if (
+                        data.get("package/" + target)
+                        != (VFS / "typescript" / target).read_bytes()
+                    ):
+                        raise ValueError(f"Stale BestVFS {target}")
+        elif path.name in {vfs_base + "-py3-none-any.whl", vfs_base + ".tar.gz"}:
+            prefix = "" if path.suffix == ".whl" else vfs_base + "/src/"
+            for src in (VFS / "python/src/best_vfs").glob("*"):
+                if (
+                    src.is_file()
+                    and data.get(prefix + "best_vfs/" + src.name) != src.read_bytes()
+                ):
+                    raise ValueError(f"Stale BestVFS {src.name}")
+        elif path.name == base + "-py3-none-any.whl":
             check_python_requirements(data, base)
             check_python(data, "best_sandbox/")
         elif path.name == base + ".tar.gz":
             if (
                 data[base + "/pyproject.toml"]
-                != (ROOT / "python/pyproject.toml").read_bytes()
+                != (ROOT / "packages/sandbox/python/pyproject.toml").read_bytes()
             ):
                 raise ValueError("Stale sdist pyproject.toml")
             check_python(data, base + "/src/best_sandbox/")
