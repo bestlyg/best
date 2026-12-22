@@ -1,5 +1,10 @@
 name: BestVFS SDK tests
-on: [push, pull_request]
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
 permissions:
   contents: read
 
@@ -8,7 +13,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        # Keep Apple Silicon available on demand without blocking tags on ARM capacity.
+        os: [ubuntu-latest, "${{ github.event_name == 'workflow_dispatch' && 'macos-latest' || 'macos-15-intel' }}"]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:

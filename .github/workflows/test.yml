@@ -4,6 +4,7 @@ on:
     branches: ['**']
   pull_request:
   workflow_call:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -51,7 +52,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, ubuntu-latest]
+        # Keep Apple Silicon available on demand without blocking tags on ARM capacity.
+        os: [ubuntu-latest, "${{ github.event_name == 'workflow_dispatch' && 'macos-latest' || 'macos-15-intel' }}"]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4

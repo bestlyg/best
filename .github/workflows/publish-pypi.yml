@@ -6,6 +6,10 @@ on:
         description: Tested commit supplied by the tag workflow. Leave empty on main.
         type: string
         default: ''
+      verify_oidc:
+        description: Verify the PyPI publisher identity only. No build or upload.
+        type: boolean
+        default: false
       dry_run:
         description: Build and check only, without uploading to PyPI
         type: boolean
@@ -13,10 +17,52 @@ on:
         default: true
 permissions: {}
 jobs:
+  verify_oidc:
+    if: github.ref == 'refs/heads/main' && inputs.verify_oidc
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - name: Verify PyPI token exchange without uploading files
+        run: |
+          node --input-type=module <<'JS'
+          const url = new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL)
+          url.searchParams.set('audience', 'pypi')
+          const request = (url, options) => fetch(url, { ...options, redirect: 'error', signal: AbortSignal.timeout(15000) })
+          const post = (action, token) => request('https://pypi.org/_/oidc/' + action, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({token})
+          })
+          try {
+            const identity = await request(url, {
+              headers: {Authorization: 'Bearer ' + process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}
+            })
+            const jwt = identity.ok && (await identity.json()).value
+            if (!jwt) throw Error('GitHub identity unavailable')
+            const response = await post('mint-token', jwt)
+            const result = await response.json()
+            if (!response.ok || !result.success || !result.token) {
+              const code = result.errors?.[0]?.code
+              const reason = /^[a-z-]{1,48}$/.test(code ?? '') ? code : 'exchange-failed'
+              console.log('::error::PyPI OIDC HTTP ' + response.status + ' (' + reason + ')')
+              process.exitCode = 1
+            } else {
+              console.log('PyPI accepted the workflow identity. Individual project access is checked on upload.')
+              const burn = await post('burn-token', result.token)
+              if (!burn.ok) throw Error('Revocation request failed')
+              console.log('PyPI accepted the revocation request.')
+            }
+          } catch {
+            console.log('::error::Unable to finish PyPI identity check or token revocation.')
+            process.exitCode = 1
+          }
+          JS
   build:
     if: >-
-      (github.ref == 'refs/heads/main' && !inputs.release_sha) ||
-      (github.ref_type == 'tag' && inputs.release_sha == github.sha)
+      !inputs.verify_oidc &&
+      ((github.ref == 'refs/heads/main' && !inputs.release_sha) ||
+      (github.ref_type == 'tag' && inputs.release_sha == github.sha))
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -45,7 +91,7 @@ jobs:
           if-no-files-found: error
   publish:
     needs: build
-    if: github.event.inputs.dry_run == 'false'
+    if: inputs.verify_oidc == false && inputs.dry_run == false
     runs-on: ubuntu-latest
     concurrency: publish-pypi
     environment: pypi
