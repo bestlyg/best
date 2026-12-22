@@ -169,7 +169,7 @@ export class NativeHosts {
     const target: Selection = {
       kind: "exec-host",
       id: item.handle,
-      cwd: "/workspace",
+      cwd: await this.host.configuredCwd(id),
     };
     if (this.services.execHostPolicy) {
       this.services.execHostPolicy.setAllowedHosts(session, [target]);

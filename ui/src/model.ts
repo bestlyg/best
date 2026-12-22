@@ -23,6 +23,7 @@ export function sourceTitle(source?: VolumeSource) {
         ? "持久数据卷"
         : volumeTypes[source][0];
 }
+export const defaultDshCwd = "/workspace";
 export const initial: Config = {
   runtimes: ["bash", "ts"],
   workspace_mode: "sync",
@@ -97,6 +98,8 @@ export type Instance = {
   mounts: string[];
   volumes: MountInfo[];
   usage?: ProcessUsage;
+  cwd?: string;
+  privateVolume?: boolean;
   workspaceBytes: number;
   workspaceFiles: number;
   workspaceLimit?: number;
@@ -371,7 +374,9 @@ export function issues(
   c: Config,
   supplied: readonly string[] = [],
   allowReferences = false,
+  dsh = false,
 ): string[] {
+  if (c.cwd !== undefined && !dsh) return ["cwd 仅适用于 DSH 配置"];
   if (!validate(c))
     return (validate.errors ?? []).map((e) =>
       [
@@ -384,6 +389,8 @@ export function issues(
         .join(" "),
     );
   const errors: string[] = [];
+  if (c.cwd && c.cwd !== "/" && volumeNameIssue(c.cwd.slice(1)))
+    errors.push("工作目录不能使用系统保留名称");
   const kind = c.backend?.type ?? "local",
     spec = c.backend?.[kind] ?? {};
   const need = supplied.includes(kind)
@@ -458,9 +465,10 @@ export function checked(
   source: string,
   supplied?: readonly string[],
   allowReferences = false,
+  dsh = false,
 ) {
   const c = decode(source),
-    errors = issues(c, supplied, allowReferences);
+    errors = issues(c, supplied, allowReferences, dsh);
   if (errors.length) throw Error(errors.join(" · "));
   return c;
 }

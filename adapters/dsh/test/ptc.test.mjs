@@ -1,4 +1,5 @@
 import test from "node:test";
+import { MemoryVolume, VolumeCapabilities } from "best-sandbox";
 import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile, readFile, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -21,7 +22,7 @@ const cases = [
   ["script", { executionMode: "vm-script", scriptPersistence: false }, false],
   ["script", { executionMode: "vm-script", scriptPersistence: true }, true],
 ];
-async function setup(t, config = {}, mode = "native", docker = false) {
+async function setup(t, config = {}, mode = "native", docker = false, mounts) {
   const directory = await realpath(await mkdtemp(join(tmpdir(), "bs-ptc-")));
   const ctx = new Context();
   const policy = {
@@ -32,6 +33,7 @@ async function setup(t, config = {}, mode = "native", docker = false) {
   const host = new SandboxHost({
     directory,
     mode,
+    mounts,
     ptc: true,
     allowBackendManagement: true,
     allowLocalHost: false,
@@ -304,3 +306,45 @@ test("Provider cannot launch PTC without opting into a guest runtime", async () 
     await host.close();
   }
 });
+
+for (const cwd of ["/code", "/"])
+  test(
+    "PTC uses the selected guest directory " + cwd,
+    { skip: !native, timeout: 15000 },
+    async (t) => {
+      const code = new MemoryVolume(
+        { input: "hello" },
+        { capabilities: VolumeCapabilities.readWrite() },
+      );
+      const { host, ok, owner, ptc } = await setup(
+        t,
+        {},
+        "provider",
+        false,
+        () => ({ "/code": code }),
+      );
+      const scope = "global";
+      const { revision } = await host.request({ scope, op: "load" });
+      await host.request({
+        scope,
+        op: "save",
+        revision,
+        text: `[sandbox]\ncwd="${cwd}"`,
+      });
+      const path = cwd === "/code" ? "input" : "code/input";
+      assert.match(
+        await ok(
+          `const fs=await import("node:fs");inspect([process.cwd(),fs.readFileSync("${path}","utf8")]);`,
+        ),
+        /hello/,
+      );
+      if (cwd === "/code")
+        await ok(
+          'const f=await import("node:fs");f.writeFileSync("out","changed");inspect("done")',
+        );
+      await ptc.release(owner);
+      assert.equal(await host.checkpoint("ptc"), undefined);
+      if (cwd === "/code")
+        assert.equal(Buffer.from(await code.read("out")).toString(), "changed");
+    },
+  );

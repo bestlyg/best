@@ -1,7 +1,8 @@
 import { files as liveFiles } from "./live-view.js";
 import { serial, type SandboxHost } from "./host.js";
 import type { Request } from "@best-sandbox/ui/model";
-import { Sandbox, validateVolumePath } from "best-sandbox";
+import { MemoryVolume, Sandbox, validateVolumePath } from "best-sandbox";
+import { createHash } from "node:crypto";
 const chunk = 128 * 1024;
 // Owner-only. All paths are logical. No host filesystem paths or provider URLs cross the wire.
 export async function workspaceAction(
@@ -40,7 +41,10 @@ export async function workspaceAction(
         (!!live &&
           (live.busy > 0 ||
             (!!live.stats.running && !live.guest?.workers.size))),
-      last: (await live?.journal.list())?.[0]?.time,
+      cwd: live?.cwd,
+      privateVolume: !!live?.journal,
+      canUpload: !!live?.capabilities.create,
+      last: (await live?.journal?.list())?.[0]?.time,
     };
   }
   if (
@@ -58,12 +62,10 @@ export async function workspaceAction(
     session,
     async (w) => {
       const browsing = op === "workspace/list" || op === "workspace/download";
-      if (
-        !browsing &&
-        (w.policy.mode === "read-only" ||
-          w.session.scope.permissions.denies("/workspace", true))
-      )
-        throw Error("工作区只读");
+      const { cwd, journal } = w;
+      if (!browsing && op !== "workspace/upload" && !journal)
+        throw Error("只有会话私有卷支持历史恢复和清空");
+      if (!browsing && !w.capabilities.create) throw Error("工作区只读");
       if (
         w.guest &&
         w.guest.workers.size &&
@@ -76,7 +78,7 @@ export async function workspaceAction(
       return serial(w, async () => {
         const vfs = liveFiles(w);
         if (op === "workspace/list") {
-          const path = id ?? "/workspace";
+          const path = id ?? cwd;
           if (
             path !== "/" &&
             (!path.startsWith("/") ||
@@ -89,27 +91,24 @@ export async function workspaceAction(
             throw Error("无效目录");
           if (
             path !== "/" &&
-            path !== "/workspace" &&
-            !path.startsWith("/workspace/") &&
-            path !== "/dsh-runtime" &&
             !w.stats.mounts.includes("/" + path.split("/")[1])
           )
             throw Error("挂载不存在");
           if (path.split("/")[1] === "dsh-runtime") throw Error("内部挂载");
-          const entries = (await vfs.listDir(path, 4096)).filter(
-            (e) => path !== "/" || e.name !== "dsh-runtime",
-          );
+          const entries = (await vfs.listDir(path, 4096))
+            .filter((e) => path !== "/" || e.name !== "dsh-runtime")
+            .map(({ name, type, size }) => ({ name, type, size }));
           return {
             entries,
-            points: (await w.journal.list()).slice(0, 100),
+            points: journal ? (await journal.list()).slice(0, 100) : [],
             stats: w.stats,
           };
         }
         if (op === "workspace/download") {
           const path = id ?? "";
-          if (!path.startsWith("/workspace/"))
+          if (cwd === "/" || !path.startsWith(cwd + "/"))
             throw Error("只允许下载工作区文件");
-          validateVolumePath(path.slice(11));
+          validateVolumePath(path.slice(cwd.length + 1));
           const offset = Number(text ?? "0");
           const info = await vfs.stat(path);
           if (
@@ -117,56 +116,90 @@ export async function workspaceAction(
             offset < 0 ||
             info.size === undefined ||
             info.size > 64 << 20 ||
-            !info.version ||
             offset > info.size ||
-            (offset && revision !== info.version)
+            info.isDir
           )
             throw Error("文件已变化或超过下载上限");
+          // Providers may expose opaque versions or only a size. Keep tokens
+          // private and verify versionless multi-part downloads by content.
+          let version = info.version
+            ? createHash("sha256").update(info.version).digest("hex")
+            : "";
+          if (!version && info.size > chunk) {
+            if (offset) {
+              if (!revision || !/^sha256:[a-f0-9]{64}$/.test(revision))
+                throw Error("文件已变化");
+              version = revision;
+            } else {
+              const digest = createHash("sha256");
+              for (let i = 0; i < info.size;) {
+                const part = await vfs.readRange(
+                  path,
+                  i,
+                  Math.min(chunk, info.size - i),
+                );
+                if (!part.length) throw Error("文件已变化");
+                digest.update(part);
+                i += part.length;
+              }
+              version = "sha256:" + digest.digest("hex");
+            }
+          }
+          if (offset && (!version || revision !== version))
+            throw Error("文件已变化");
           const bytes = await vfs.readRange(
             path,
             offset,
             Math.min(chunk, info.size - offset),
           );
+          if (!version && bytes.length !== info.size) throw Error("文件已变化");
           return {
             data: Buffer.from(bytes).toString("base64"),
             size: info.size,
-            version: info.version,
+            version,
           };
         }
         if (op === "workspace/upload") {
-          const path = "/workspace/" + validateVolumePath(id ?? "");
+          const path = cwd + "/" + validateVolumePath(id ?? "");
           if (!text?.match(/^[a-zA-Z0-9+/]*={0,2}$/) && text !== "")
             throw Error("上传内容无效");
           const bytes = Buffer.from(text!, "base64");
           if (
             bytes.length > chunk ||
-            w.stats.workspaceBytes + bytes.length >
-              (w.stats.workspaceLimit ?? 32 << 20)
+            (journal &&
+              w.stats.workspaceBytes + bytes.length >
+                (w.stats.workspaceLimit ?? 32 << 20))
           )
             throw Error("超过上传或工作区上限");
           await vfs.upload(path, bytes, { exclusive: true });
-        } else if (
+        } else if (!journal) throw Error("仅会话私有卷可用");
+        else if (
           [
             ...w.session.scope.permissions.denyRead,
             ...w.session.scope.permissions.denyWrite,
-          ].some((p) => p.startsWith("/workspace/"))
+          ].some((p) => p.startsWith(cwd + "/"))
         ) {
           throw Error("部分工作区受保护，禁止整卷恢复或清理");
         } else if (op === "workspace/restore" && id) {
-          await w.journal.save(w.session);
-          await w.journal.restore(w.session, id);
+          await journal.save(w.session);
+          await journal.restore(w.session, id);
         } else if (op === "workspace/empty") {
-          await w.journal.save(w.session);
+          await journal.save(w.session);
           const empty = Sandbox.create();
           try {
-            await w.journal.empty(w.session, await empty.spawn());
+            await journal.empty(
+              w.session,
+              await empty.spawn({
+                mounts: { [cwd]: new MemoryVolume() },
+              }),
+            );
           } finally {
             await empty.close();
           }
         } else if (op === "workspace/erase-history") {
-          await w.journal.clear();
+          await journal.clear();
         } else throw Error("未知工作区操作");
-        return { version: await w.journal.save(w.session) };
+        return { version: await journal?.save(w.session) };
       });
     },
     request.instanceId,

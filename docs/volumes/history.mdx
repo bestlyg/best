@@ -11,7 +11,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 <Tab label="Python">
 
 ```python
-version = await history.capture(s)
+version = await history.capture(s, "/workspace")
 baseline = await history.open(version)
 mounts = {"/before": baseline}
 ```
@@ -21,7 +21,7 @@ mounts = {"/before": baseline}
 <Tab label="TypeScript">
 
 ```ts
-const version = await history.capture(s)
+const version = await history.capture(s, "/workspace")
 const baseline = await history.open(version)
 const mounts = { "/before": baseline }
 ```

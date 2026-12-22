@@ -26,8 +26,9 @@ pageClass: api-reference api-detail
 
 | [`WorkspaceHistory`](#workspacehistory) · `capture` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="workspacehistory-capture" data-path="capture" href="#workspacehistory-capture"><code>capture()</code></a><br><code class="api-type">str</code><br><small>async · 方法返回</small> | 排队保存当前工作区。相同内容复用已有分块，返回清单的 SHA-256。 |
+| <a class="api-member" id="workspacehistory-capture" data-path="capture" href="#workspacehistory-capture"><code>capture()</code></a><br><code class="api-type">str</code><br><small>async · 方法返回</small> | 排队保存指定卷的可见内容。相同内容复用已有分块，返回清单的 SHA-256。 |
 | <a class="api-member" id="workspacehistory-capture-session" data-path="capture.session" href="#workspacehistory-capture-session"><code>session</code></a><br><code class="api-type"><a href="./sandboxsession">SandboxSession</a></code><br><small>参数 · 必填</small> | 要保存的已打开会话。 |
+| <a class="api-member" id="workspacehistory-capture-mount" data-path="capture.mount" href="#workspacehistory-capture-mount"><code>mount</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 必填，要保存的源挂载点，例如 /project。 |
 
 ## `open`
 
@@ -59,6 +60,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="workspacehistory-restore" data-path="restore" href="#workspacehistory-restore"><code>restore()</code></a><br><code class="api-type">None</code><br><small>async · 方法返回</small> | 恢复可见文件，支持完整版本或指定单个文件。覆盖已有文件需要显式确认。 |
 | <a class="api-member" id="workspacehistory-restore-session" data-path="restore.session" href="#workspacehistory-restore-session"><code>session</code></a><br><code class="api-type"><a href="./sandboxsession">SandboxSession</a></code><br><small>参数 · 必填</small> | 接收内容的会话。 |
 | <a class="api-member" id="workspacehistory-restore-version" data-path="restore.version" href="#workspacehistory-restore-version"><code>version</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 要读取的版本清单摘要。 |
+| <a class="api-member" id="workspacehistory-restore-mount" data-path="restore.mount" href="#workspacehistory-restore-mount"><code>mount</code></a><br><code class="api-type">str</code><br><small>参数 · 仅限关键字 · 必填</small> | 必填，接收文件的目标挂载点，例如 /project。 |
 | <a class="api-member" id="workspacehistory-restore-path" data-path="restore.path" href="#workspacehistory-restore-path"><code>path</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
 | <a class="api-member" id="workspacehistory-restore-replace" data-path="restore.replace" href="#workspacehistory-restore-replace"><code>replace</code></a><br><code class="api-type">bool</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `False`</small> | 明确允许覆盖现有内容。默认假。 |
 
@@ -69,7 +71,7 @@ class WorkspaceHistory:
     """Capture immutable versions in a dedicated host volume outside the guest view."""
     def __init__(self, store: Volume): ...
 
-    async def capture(self, session: SandboxSession) -> str:
+    async def capture(self, session: SandboxSession, mount: str) -> str:
         """Queue a capture. Return the SHA-256 of the canonical UTF-8 manifest."""
         ...
 
@@ -90,6 +92,7 @@ class WorkspaceHistory:
         session: SandboxSession,
         version: str,
         *,
+        mount: str,
         path: str | None = None,
         replace: bool = False,
     ) -> None:

@@ -10,6 +10,7 @@ from tempfile import TemporaryDirectory
 from best_sandbox import (
     DirectoryVolume,
     DockerSandboxBackend,
+    MemoryVolume,
     Sandbox,
     SandboxSession,
     VolumeCapabilities,
@@ -97,7 +98,17 @@ def main(docker: bool):
         stack = AsyncExitStack()
         stack.push_async_callback(box.close)
         try:
-            session = loop.run(stack.enter_async_context(box.spawn()))
+            session = loop.run(
+                stack.enter_async_context(
+                    box.spawn(
+                        mounts={
+                            "/workspace": MemoryVolume(
+                                capabilities=VolumeCapabilities.read_write()
+                            )
+                        }
+                    )
+                )
+            )
             agent = SandboxAgent(root / "agent", loop, session)
             agent.pre_bash_hook = lambda cmd: "denied" if cmd == "blocked" else None
             assert "blocked by hook" in agent.tool_bash({"command": "blocked"}, 1)

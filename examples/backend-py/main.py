@@ -7,9 +7,11 @@ from tempfile import TemporaryDirectory
 
 from best_sandbox import (
     BackendExecution,
+    MemoryVolume,
     Sandbox,
     SandboxBackend,
     SessionScope,
+    VolumeCapabilities,
 )
 from best_sandbox.backends import collect_files, stage_files
 
@@ -57,7 +59,11 @@ class CopyBackend(SandboxBackend):
 async def main():
     box = Sandbox.create(backend=CopyBackend(), runtimes=["bash"])
     try:
-        async with box.spawn() as session:
+        async with box.spawn(
+            mounts={
+                "/workspace": MemoryVolume(capabilities=VolumeCapabilities.read_write())
+            }
+        ) as session:
             await session.vfs.write_file("/workspace/input.txt", "report,42")
             await session.bash(COPY)
             print(await session.vfs.read_file("/workspace/report.txt"))

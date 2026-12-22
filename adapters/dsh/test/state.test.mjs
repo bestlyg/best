@@ -9,6 +9,7 @@ import { tmpdir, hostname } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { Sandbox } from "e2b";
+import { MemoryVolume, VolumeCapabilities } from "best-sandbox";
 import { decode, serialize, checked } from "@best-sandbox/ui/model";
 
 async function setup(t, opts = {}, globalToml) {
@@ -1034,4 +1035,35 @@ test("only the owner edits host tables, scoped backend changes never inherit mou
   );
   const empty = await save('[sandbox.backend]\ntype="local"\n[sandbox.mounts]');
   assert.deepEqual(Object.keys(checked(empty.text).mounts), []);
+});
+
+test("the private checkpoint follows ownership, never the mount name", async (t) => {
+  let external;
+  const { host, attach, call } = await setup(t, {
+    mounts: () => (external ? { "/workspace": external } : {}),
+  });
+  attach("swap");
+  const { version } = await call("swap", "upload", "private", btoa("old"));
+  await host.release("session:swap");
+  external = new MemoryVolume(
+    { sample: "public" },
+    { capabilities: VolumeCapabilities.readWrite() },
+  );
+  const view = await call("swap", "list");
+  assert.deepEqual(
+    view.entries.map((e) => e.name),
+    ["sample"],
+  );
+  assert.deepEqual(view.points, []);
+  await assert.rejects(call("swap", "restore", version), /私有/);
+  await assert.rejects(call("swap", "empty"), /私有/);
+  await call("swap", "upload", "new", btoa("external"));
+  await host.release("session:swap");
+  assert.equal(Buffer.from(await external.read("new")).toString(), "external");
+  external = undefined;
+  assert.equal(
+    atob((await call("swap", "download", "/workspace/private")).data),
+    "old",
+  );
+  await assert.rejects(call("swap", "download", "/workspace/new"));
 });

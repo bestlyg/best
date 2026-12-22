@@ -89,7 +89,7 @@ export class MacOSSandboxBackend extends SandboxBackend {
     );
   }
 }
-/** Run through Bubblewrap. Service mounts default to FUSE, while the workspace stays staged. */
+/** Run through Bubblewrap. Eligible service mounts default to FUSE. */
 export class LinuxSandboxBackend extends SandboxBackend {
   readonly name: string = "linux";
   override readonly supportsProcess = true;

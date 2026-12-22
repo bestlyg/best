@@ -9,6 +9,7 @@ import best_sandbox as b
 import pytest
 from best_sandbox.backends import _WORKER
 from pydantic import BaseModel, RootModel
+from volume_fixtures import work_mounts
 
 Text = RootModel[str]
 
@@ -36,7 +37,7 @@ async def test_js_module_and_cross_language_files(monkeypatch):
             )
         ],
     )
-    async with box.spawn() as s:
+    async with box.spawn(mounts=work_mounts()) as s:
         assert s.runtimes == ("js", "bash", "python")
         assert not (await s.run("bash", "echo 21 > workspace/value")).exit_code
         r = await s.js('import "./input/report.mjs"', env={"LABEL": "once"})
@@ -95,13 +96,13 @@ async def test_runtime_selection_and_protocol(tmp_path, monkeypatch):
         assert r.returncode and not r.stdout
         return r.stderr
 
-    for protocol in (0, 8, 10):
+    for protocol in (0, 9, 11):
         assert "protocol" in failure(protocol, "bash")
-    assert "runtime" in failure(9, "unknown")
+    assert "runtime" in failure(10, "unknown")
     for name in json.loads((HERE / "env-invalid.json").read_text()):
-        assert "environment" in failure(9, "bash", env={name: "x"})
+        assert "environment" in failure(10, "bash", env={name: "x"})
     monkeypatch.setenv("PATH", str(tmp_path))
-    assert "require node" in failure(9, "js")
+    assert "require node" in failure(10, "js")
 
 
 async def test_explicit_typescript():
@@ -119,7 +120,7 @@ async def test_js_limits_cancellation_and_failed_writes():
     enabled = ["bash", "python", "js"]
     box = b.Sandbox.create(runtimes=enabled)
     enabled.clear()
-    async with box.spawn() as s:
+    async with box.spawn(mounts=work_mounts()) as s:
         assert s.runtimes == ("bash", "python", "js")
         failed = await s.js(
             'import {writeFile} from "node:fs/promises"; await writeFile("workspace/drop", "x"); process.exitCode = 7'
@@ -172,7 +173,7 @@ async def test_js_docker():
         backend=b.DockerSandboxBackend(os.environ["BEST_TEST_NODE_IMAGE"]),
         runtimes=["js"],
     )
-    async with box.spawn() as s:
+    async with box.spawn(mounts=work_mounts()) as s:
         result = await s.js(
             'import {writeFile} from "node:fs/promises"; await writeFile("workspace/data", process.env.LABEL)',
             env={"LABEL": "ok"},

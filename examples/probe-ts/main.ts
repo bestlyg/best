@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { Command, SandboxConfig, MemoryVolume } from "best-sandbox";
+import {
+  VolumeCapabilities,
+  Command,
+  SandboxConfig,
+  MemoryVolume,
+} from "best-sandbox";
 import { diagnoseBackend } from "best-sandbox/backend";
 import assert from "node:assert/strict";
 import { parseArgs } from "node:util";
@@ -33,7 +38,16 @@ async function run() {
   });
   try {
     let instance;
-    const s = await box.spawn({ sessionId: "first", executionId: "one" });
+    const s = await box.spawn({
+      mounts: {
+        "/workspace": new MemoryVolume(
+          {},
+          { capabilities: VolumeCapabilities.readWrite() },
+        ),
+      },
+      sessionId: "first",
+      executionId: "one",
+    });
     try {
       assert.equal(s.instanceId, undefined);
       const first = await s.bash('cat "$PROBE_INPUT" > workspace/x', {
@@ -56,6 +70,12 @@ async function run() {
       await s.close();
     }
     const next = await box.spawn({
+      mounts: {
+        "/workspace": new MemoryVolume(
+          {},
+          { capabilities: VolumeCapabilities.readWrite() },
+        ),
+      },
       sessionId: "second",
       executionId: "two",
     });

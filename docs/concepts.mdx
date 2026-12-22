@@ -11,7 +11,7 @@ BestSandbox 把应用授权的文件视图交给不同的执行后端。先看[�
 
 <ObjectDiagram />
 
-- **共享配置**　一个 `Sandbox` 可以多次调用 `spawn()`。会话共用后端和插件，每次创建的 `SandboxSession` 都有自己的执行队列和默认工作区。指定同一个可写卷时，多个会话也能共享已提交的文件。
+- **共享配置**　一个 `Sandbox` 可以多次调用 `spawn()`。会话共用后端和插件，每次创建的 `SandboxSession` 都有自己的执行队列。指定同一个可写卷时，多个会话也能共享已提交的文件。
 - **文件与执行**　会话通过 `session.vfs` 把路径解析到对应的 `Volume`。默认情况下，宿主读写文件无需分配计算实例。第一次执行脚本时，会话才调用后端的 `open()` 获取专用的 `BackendExecution` 句柄。
 - **可选扩展**　图中虚线表示可选的宿主调用。插件接收生命周期事件。脚本调用 `Command` 需要应用显式注册，并且后端支持命令回调。[Service](./plugins/service) 仅供宿主调用。
 
@@ -39,7 +39,7 @@ BestSandbox 把应用授权的文件视图交给不同的执行后端。先看[�
 <div className="concept-flow">
 
 1. [创建沙箱](./concepts/sandbox) 设定可用的语言、权限和公共数据源。
-2. [打开会话](./concepts/session) 为这次任务准备工作区和执行队列。
+2. [打开会话](./concepts/session) 时显式挂载可写卷，并为这次任务创建执行队列。
 3. [执行脚本](./concepts/execution) 让两个独立进程依次读写同一份文件。
 4. [取回报告](./concepts/files) 读取产物，关闭会话，再释放沙箱。
 
@@ -97,7 +97,7 @@ console.log(await s.vfs.readFile("/workspace/report"))
 | [一次调用](./concepts/execution#设置执行预算) | 脚本进程、超时、输出上限和调用编号 | 每次运行脚本时 |
 | [Volume](./volumes/volume) | 文件内容、可执行的操作和版本 | 数据源或需要共享的文件集合改变时 |
 
-宿主可以用相同的 `sessionId` 关联同一任务的多次运行。每次 `spawn` 仍会得到独立的句柄和默认工作区。要在明天继续编辑报告，今天关闭会话前应先[导出快照](./concepts/archive)，或从一开始就挂载可持久化的[工作区](./concepts/workspace)。
+宿主可以用相同的 `sessionId` 关联同一任务的多次运行。每次 `spawn` 仍会得到独立的句柄。要在明天继续编辑报告，今天关闭会话前应先[导出快照](./concepts/archive)，或从一开始就挂载可持久化的[工作区](./concepts/workspace)。
 
 ## 谁能看见哪些数据
 

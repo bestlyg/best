@@ -1,6 +1,7 @@
 import test from "node:test";
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
-import { mkdtemp, rm, writeFile, mkdir } from "node:fs/promises";
+import { mkdtemp, rm, writeFile, mkdir, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Context } from "@deepseek-ai/cordis";
@@ -278,6 +279,11 @@ test("host enforces revisions, protected inputs, inheritance, probe and immutabl
   const save = (text, scope = "global", revision = base.revision) =>
     rpc({ op: "save", scope, text, revision });
   assert.match(
+    (await save('[sandbox.mounts.workspace]\ntype="directory"\npath="/tmp"'))
+      .error,
+    /授权/,
+  );
+  assert.match(
     (await save('[sandbox.mounts.data]\ntype="directory"\npath="/tmp"')).error,
     /授权/,
   );
@@ -428,7 +434,7 @@ test("guards cross-session file targets, stale versions, read-only calls and can
 test("configurator rejects invalid profiles, limits, paths and unsupported combinations", () => {
   assert.throws(() => checked("[sandbox.limits]\ntimeout = 0"));
   assert.throws(() => checked('[sandbox.permissions.a]\nextends="a"'));
-  assert.throws(() =>
+  assert.doesNotThrow(() =>
     checked('[sandbox.mounts.workspace]\ntype="directory"\npath="/tmp"'),
   );
   assert.throws(() => checked('[sandbox.backend]\ntype="docker"'));
@@ -844,4 +850,141 @@ test("DSH refuses local PTC and workflow engines for sandbox sessions", async (t
       /需要启用 @best-sandbox\/dsh\/ptc/,
     );
   }
+});
+
+test("a directory is a working volume at any name, without private history or extra write access", async (t) => {
+  const mounts = {};
+  const { rpc, run, ctx, bash } = await fixture(t, async (directory) => {
+    for (const name of ["project", "workspace"]) {
+      const path = join(directory, name);
+      await mkdir(path);
+      await writeFile(join(path, "input"), name);
+      mounts[name] = { type: "directory", path, writable: true };
+    }
+    const base = join(directory, "grants.toml");
+    await writeFile(base, serialize({ mounts }));
+    return { base };
+  });
+  const save = async (cfg) =>
+    rpc({
+      op: "save",
+      text: serialize({ ...initial, ...cfg }),
+      revision: (await rpc({ op: "load" })).value.revision,
+    });
+  for (const cwd of [
+    "/missing",
+    "/project/nested",
+    "/dsh-runtime",
+    "/../project",
+    "project",
+  ]) {
+    assert.ok((await save({ cwd, mounts })).error, cwd);
+  }
+  assert.throws(() => checked('[sandbox]\ncwd="/project"'), /DSH/);
+  const saved = await save({ cwd: "/project", mounts });
+  assert.ok(saved.value, saved.error);
+  const call = (op, id, text) =>
+    rpc({ scope: "session:p", op: "workspace/" + op, id, text });
+  await run("p", async () => {
+    const file = await ctx.fs.resolve("input");
+    assert.equal(file.displayPath, "/project/input");
+    assert.equal(await ctx.fs.readText(file), "project");
+    const current = await ctx.fs.stat(file);
+    await ctx.fs.writeText(file, "updated", { version: current.version });
+    await assert.rejects(
+      ctx.fs.writeText(await ctx.fs.resolve("/workspace/input"), "blocked"),
+    );
+  });
+  const result = await bash("p", "cat input > out; cat ../workspace/input");
+  assert.equal(result.stdout.text, "workspace");
+  assert.equal(
+    await readFile(join(mounts.project.path, "out"), "utf8"),
+    "updated",
+  );
+  const info = (await call("info")).value;
+  const payload = Buffer.alloc(150000, 0x52);
+  await writeFile(join(mounts.project.path, "large"), payload);
+  const first = (await call("download", "/project/large", "0")).value;
+  assert.equal(
+    first.version,
+    "sha256:" + createHash("sha256").update(payload).digest("hex"),
+  );
+  const second = (
+    await rpc({
+      scope: "session:p",
+      op: "workspace/download",
+      id: "/project/large",
+      text: String(128 << 10),
+      revision: first.version,
+    })
+  ).value;
+  assert.deepEqual(
+    Buffer.concat([
+      Buffer.from(first.data, "base64"),
+      Buffer.from(second.data, "base64"),
+    ]),
+    payload,
+  );
+  assert.equal(info.cwd, "/project");
+  assert.equal(info.canUpload, true);
+  assert.equal(info.privateVolume, false);
+  assert.deepEqual((await call("list")).value.points, []);
+  assert.equal(
+    atob((await call("download", "/project/out")).value.data),
+    "updated",
+  );
+  assert.ok((await call("upload", "sidebar", btoa("safe"))).value);
+  for (const op of ["empty", "restore", "erase-history"])
+    assert.match((await call(op, "x")).error, /私有/);
+  assert.equal(
+    await readFile(join(mounts.project.path, "sidebar"), "utf8"),
+    "safe",
+  );
+  assert.equal(
+    await readFile(join(mounts.workspace.path, "input"), "utf8"),
+    "workspace",
+  );
+  const named = await save({
+    mounts: { workspace: { ...mounts.workspace, writable: false } },
+  });
+  assert.ok(named.value, named.error);
+  assert.equal((await bash("named", "cat input")).stdout.text, "workspace");
+  const namedInfo = (
+    await rpc({ scope: "session:named", op: "workspace/info" })
+  ).value;
+  assert.equal(namedInfo.privateVolume, false);
+  assert.equal(namedInfo.canUpload, false);
+  assert.match(
+    (
+      await rpc({
+        scope: "session:named",
+        op: "workspace/upload",
+        id: "no",
+        text: btoa("x"),
+      })
+    ).error,
+    /只读/,
+  );
+  const root = await save({ cwd: "/", mounts: { project: mounts.project } });
+  assert.ok(root.value, root.error);
+  assert.equal(
+    (await bash("root", "cat project/input")).stdout.text,
+    "updated",
+  );
+  await run("root", async () => {
+    assert.equal(
+      (await ctx.fs.resolve("project/input")).displayPath,
+      "/project/input",
+    );
+    await assert.rejects(
+      ctx.fs.writeText(await ctx.fs.resolve("project/blocked"), "no"),
+    );
+  });
+  const bare = await save({ cwd: "/" });
+  assert.ok(bare.value, bare.error);
+  assert.equal((await bash("bare", "printf ok")).stdout.text, "ok");
+  assert.deepEqual(
+    (await rpc({ scope: "session:bare", op: "workspace/list" })).value.entries,
+    [],
+  );
 });

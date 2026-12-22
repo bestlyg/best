@@ -1,3 +1,4 @@
+import { workMounts } from "./mounts.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as b from "../dist/index.mjs";
@@ -9,7 +10,7 @@ test(
       backend: b.localBackend({ volumeMode: "sync" }),
     });
     t.after(() => box.close());
-    const s = await box.spawn();
+    const s = await box.spawn({ mounts: workMounts() });
     const p = s.startProcess(["bash", "-c", "cat; printf done > result"], {
       cwd: "/workspace",
     });

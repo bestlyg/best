@@ -43,7 +43,7 @@ node examples/quickstart-ts/main.ts
 
 ## 版本与语言
 
-所有请求都使用 `protocol: 9`。`kind` 选择解释器，`entry` 决定从文件还是标准输入读取脚本。执行模块会在创建执行目录之前检查版本与运行时。
+所有请求都使用 `protocol: 10`。`kind` 选择解释器，`entry` 决定从文件还是标准输入读取脚本。执行模块会在创建执行目录之前检查版本与运行时。
 
 | `kind` | 内联脚本的执行方式 |
 |---|---|
@@ -60,7 +60,7 @@ node examples/quickstart-ts/main.ts
 
 ```json
 {
-  "protocol": 9,
+  "protocol": 10,
   "kind": "bash",
   "code": "cat \"$INPUT_FILE\" > workspace/result",
   "env": { "INPUT_FILE": "input/value" },
@@ -75,7 +75,7 @@ node examples/quickstart-ts/main.ts
 }
 ```
 
-SDK 用 `mounts.workspace.files` 发送工作区文件，执行模块用 `trees.workspace` 返回结果。执行端根据隔离方式设置 `BEST_SANDBOX_WORKSPACE` 和 `TMPDIR`。临时目录由执行端管理，不进入 `mounts` 或 `trees`。详见[工作区与临时目录](./workspace#paths)。
+本例显式挂载 `/workspace`。SDK 按挂载名发送各同步卷的 `files`，执行模块按同名键在 `trees` 返回可写卷的结果。执行端根据隔离方式设置 `BEST_SANDBOX_ROOT` 和 `TMPDIR`。临时目录由执行端管理，不进入 `mounts` 或 `trees`。详见[工作区与临时目录](./workspace#paths)。
 
 运行同一段已保存的 Bash 脚本时，保留 `kind: "bash"`，设置 `code: ""` 和 `entry: "/workspace/main.sh"`。`mounts.workspace.files` 中需要有 `main.sh` 的 Base64 文件正文。实时卷入口由已授权的卷回调提供。执行模块拒绝越界路径、未知挂载、同步视图中不存在的文件和不匹配的后缀。路径作为单个参数传入，不能拼接成 shell 命令。
 
@@ -85,7 +85,7 @@ SDK 用 `mounts.workspace.files` 发送工作区文件，执行模块用 `trees.
 
 | 模式 | 额外字段 | 处理方式 |
 |---|---|---|
-| `sync` | 必填 `files` | 相对路径映射到 Base64 文件正文，目录用 `null`。工作区固定使用此模式，增量传输时用摘要表示文件 |
+| `sync` | 必填 `files` | 相对路径映射到 Base64 文件正文，目录用 `null`。增量传输时用摘要表示文件 |
 | `bind` | 必填 `source` | 直接使用本机 Linux 或 Docker 上的完整目录，修改直接生效 |
 | `fuse` | 无 | 通过宿主回调按需访问，写入能力取决于平台、卷和授权 |
 | `webdav` / `projfs` | 无 | 分别用于 macOS 和原生 Windows 的只读服务卷 |
@@ -118,7 +118,7 @@ SDK 校验可提交文件树后保存独立副本。非法编码、条目或文�
 
 ## 目录分页和文件分块
 
-协议 9 的实时卷列举请求使用条目偏移 `offset`，从 0 开始。下例中第一页返回一个子目录和一个空文件，下一次从第 2 项继续。
+协议 10 的实时卷列举请求使用条目偏移 `offset`，从 0 开始。下例中第一页返回一个子目录和一个空文件，下一次从第 2 项继续。
 
 ```json
 {"op":"volume","method":"list","path":"/assets/","offset":0}
@@ -145,7 +145,7 @@ Windows 的 ProjFS 卷使用 `mode: "projfs"` 和 `writable: false`。执行模�
 
 ## 增量传输
 
-设置 `workspaceCache` 后，`mounts.workspace.files` 以十进制字节数、连字符和小写 SHA-256 十六进制摘要标识普通文件。目录仍用 null。执行模块在受限进程外校验缓存，向 SDK 发送 `op: "workspace"`、`method: "get"`、相对路径 `path`、`offset` 和 `length` 获取缺失内容。回复的 value 为 Base64。写回时使用 `method: "put"` 和 `data`，逐块等待 true。空文件不需要分块。单块最多 1 MiB。
+设置 `workspaceCache` 后，每个同步挂载的 `files` 以十进制字节数、连字符和小写 SHA-256 十六进制摘要标识普通文件。目录仍用 null。执行模块在受限进程外校验缓存，向 SDK 发送 `op: "workspace"`、`method: "get"`、含挂载名的相对路径 `path`（如 `project/main.py`）、`offset` 和 `length` 获取缺失内容。回复的 value 为 Base64。写回时使用 `method: "put"` 和 `data`，逐块等待 true。空文件不需要分块。单块最多 1 MiB。
 
 执行结束后的树必须完整。宿主在收到终态后核对每个变化文件的大小与摘要，再决定是否发布。会话关闭时用 `purgeCache` 请求删除专属缓存。缓存键只在受信的执行模块通道中传递，禁止复用其他会话的标识。
 

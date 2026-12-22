@@ -1,10 +1,11 @@
+import { workMounts } from "./mounts.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Sandbox } from "best-sandbox";
 
 test("the application keeps its own names, arguments and return shape", async () => {
   const box = Sandbox.create();
-  const session = await box.spawn();
+  const session = await box.spawn({ mounts: workMounts() });
   const run = session.bindRuntime("bash");
   const tools = {
     bash: async ({ command }) => (await run(command)).stdout.trim(),
@@ -86,8 +87,8 @@ test("callbacks forward IDs, cancellation and failures", async () => {
 
 test("bindings never cross session boundaries", async () => {
   const box = Sandbox.create();
-  const a = await box.spawn(),
-    b = await box.spawn();
+  const a = await box.spawn({ mounts: workMounts() }),
+    b = await box.spawn({ mounts: workMounts() });
   try {
     const left = a.bindRuntime("bash"),
       right = b.bindRuntime("bash");

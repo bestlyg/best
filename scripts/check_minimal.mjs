@@ -42,8 +42,11 @@ await assert.rejects(
   SandboxConfig.fromFile("no-file.toml"),
   /pnpm add smol-toml@/,
 );
-await assert.rejects(fs.snapshot(), /pnpm add fflate@/);
+await assert.rejects(fs.snapshot("/workspace"), /pnpm add fflate@/);
 const bytes = new Uint8Array();
-await assert.rejects(fs.restore(bytes, { replace: true }), /pnpm add yauzl@/);
+await assert.rejects(
+  fs.restore(bytes, { mount: "/workspace", replace: true }),
+  /pnpm add yauzl@/,
+);
 await assert.rejects(new ArchiveVolume(bytes).listDir(""), /pnpm add yauzl@/);
 assert.equal(await fs.readFile("/workspace/kept"), "ok");

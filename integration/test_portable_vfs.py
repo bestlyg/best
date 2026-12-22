@@ -26,31 +26,40 @@ def node(script, data):
 
 async def test_cross_language_snapshot_roundtrip():
     box = b.Sandbox.create()
-    async with box.spawn() as first:
+    async with box.spawn(
+        mounts={
+            "/workspace": b.MemoryVolume(capabilities=b.VolumeCapabilities.read_write())
+        }
+    ) as first:
         await first.vfs.mkdir("/workspace/src")
         await first.vfs.mkdir("/workspace/empty")
         await first.vfs.write_file(
-            "/workspace/src/运行.sh", 'echo saved > "$BEST_SANDBOX_WORKSPACE/value"'
+            "/workspace/src/运行.sh",
+            'echo saved > "${BEST_SANDBOX_ROOT%/}/workspace/value"',
         )
         await first.vfs.upload("/workspace/data", b"\x00\xff")
-        data = await first.snapshot()
+        data = await first.snapshot("/workspace")
     saved = node(
         """
         import { readFileSync } from 'node:fs';
-        import { Sandbox } from 'best-sandbox';
+        import { Sandbox, MemoryVolume, VolumeCapabilities } from 'best-sandbox';
         const box = Sandbox.create();
-        const s = await box.spawn();
+        const s = await box.spawn({mounts:{"/workspace": new MemoryVolume({}, {capabilities:VolumeCapabilities.readWrite()})}});
         try {
-            await s.restore(readFileSync(0));
+            await s.restore(readFileSync(0),{mount:"/workspace"});
             const r = await s.runFile("/workspace/src/运行.sh");
             if(r.exitCode) throw Error(r.stderr);
-            process.stdout.write(await s.snapshot());
+            process.stdout.write(await s.snapshot("/workspace"));
         } finally { await s.close(); await box.close(); }
     """,
         data,
     )
-    async with box.spawn() as last:
-        await last.restore(saved)
+    async with box.spawn(
+        mounts={
+            "/workspace": b.MemoryVolume(capabilities=b.VolumeCapabilities.read_write())
+        }
+    ) as last:
+        await last.restore(saved, mount="/workspace")
         assert await last.vfs.read_file("/workspace/value") == "saved\n"
         assert await last.vfs.download("/workspace/data") == b"\x00\xff"
         assert await last.vfs.listdir("/workspace/empty") == []
@@ -152,26 +161,30 @@ async def test_cross_language_incremental_history(tmp_path):
     store = b.DirectoryVolume(tmp_path, capabilities=b.VolumeCapabilities.read_write())
     history = b.WorkspaceHistory(store)
     box = b.Sandbox.create()
-    async with box.spawn() as s:
+    async with box.spawn(
+        mounts={
+            "/workspace": b.MemoryVolume(capabilities=b.VolumeCapabilities.read_write())
+        }
+    ) as s:
         await s.vfs.upload("/workspace/中文", bytes(2 << 20))
-        version = await history.capture(s)
+        version = await history.capture(s, "/workspace")
         child = node(
             """
             import { readFileSync } from "node:fs";
-            import { Sandbox, WorkspaceHistory, DirectoryVolume, VolumeCapabilities } from "best-sandbox";
+            import { Sandbox, MemoryVolume, WorkspaceHistory, DirectoryVolume, VolumeCapabilities } from "best-sandbox";
             const [root, version] = JSON.parse(readFileSync(0, "utf8"));
             const h = new WorkspaceHistory(new DirectoryVolume(root, {capabilities: VolumeCapabilities.readWrite()}));
-            const b = Sandbox.create(), s = await b.spawn();
+            const b = Sandbox.create(), s = await b.spawn({mounts:{"/workspace": new MemoryVolume({}, {capabilities:VolumeCapabilities.readWrite()})}});
             try {
-                await h.restore(s,version);
-                if (await h.capture(s) !== version) throw Error("Incompatible manifests");
+                await h.restore(s,version,{mount:"/workspace"});
+                if (await h.capture(s,"/workspace") !== version) throw Error("Incompatible manifests");
                 await s.vfs.writeFile("/workspace/new","v2");
-                process.stdout.write(await h.capture(s));
+                process.stdout.write(await h.capture(s,"/workspace"));
             } finally { await s.close(); await b.close(); }
             """,
             json.dumps([str(tmp_path), version]).encode(),
         ).decode()
-        await history.restore(s, child, path="new")
+        await history.restore(s, child, mount="/workspace", path="new")
         assert await s.vfs.read_file("/workspace/new") == "v2"
     await box.close()
 

@@ -71,7 +71,7 @@ assets://upload/orders.csv
 import asyncio
 from pathlib import Path
 
-from best_sandbox import MemoryVolume, Sandbox
+from best_sandbox import VolumeCapabilities, MemoryVolume, Sandbox
 
 
 async def main():
@@ -86,7 +86,7 @@ async def main():
     files = {path: data for path, data in approved.values()}
     box = Sandbox.create(mounts={"/assets": MemoryVolume(files)})
     try:
-        async with box.spawn() as session:
+        async with box.spawn(mounts={"/workspace": MemoryVolume(capabilities=VolumeCapabilities.read_write())}) as session:
             result = await session.python("""
 from csv import DictReader
 from pathlib import Path

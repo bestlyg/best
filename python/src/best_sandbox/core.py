@@ -10,7 +10,6 @@ from dataclasses import replace
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Literal
 
-from ._workspace import WORKSPACE
 from .config import (
     ResourceLimits,
     SandboxLifecycle,
@@ -144,8 +143,6 @@ class Sandbox:
         self.mounts = MappingProxyType(
             _merge_mounts(vfs._bindings() if vfs is not None else None, mounts)
         )
-        if WORKSPACE in self.mounts:
-            raise ValueError("Workspace is private to spawn")
         self.commands = tuple(commands)
         _register(self.commands)
         self.services = dict(services or {})
@@ -180,7 +177,7 @@ class Sandbox:
         permissions=None,
         defer_compute=True,
     ):
-        """Open a fresh handle. Reusing session_id groups runs but each default workspace is private.
+        """Open a fresh handle. Only explicitly configured volumes are mounted.
 
         Compute starts on the first command by default.
         """

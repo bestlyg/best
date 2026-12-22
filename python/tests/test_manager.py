@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock
 
 import best_sandbox as b
 import pytest
+from volume_fixtures import work_mounts
 
 pytestmark = [
     pytest.mark.asyncio,
@@ -37,9 +38,9 @@ async def test_manager_rejects_local_sources_and_unsupported_incremental(
         handle = await client.open(scope)
         try:
             mount = {"mode": mode, "source": str(socket_path.parent), "writable": False}
-            frame = {"protocol": 9, "mounts": {"data": mount}}
+            frame = {"protocol": 10, "mounts": {"data": mount}}
             if mode == "incremental":
-                frame = {"protocol": 9, "mounts": {}, "workspaceCache": "session"}
+                frame = {"protocol": 10, "mounts": {}, "workspaceCache": "session"}
             with pytest.raises(RuntimeError, match="Manager request failed"):
                 await handle.run(frame, None)
             provider.run.assert_not_called()
@@ -69,14 +70,23 @@ async def test_capacity_reuse_revocation_and_heartbeat(socket_path):
         with pytest.raises(BlockingIOError):
             await b.InstanceManager(backend, socket_path).start()
         async with (
-            app.spawn(defer_compute=False) as first,
-            app.spawn(defer_compute=False) as second,
+            app.spawn(
+                mounts=work_mounts(),
+                defer_compute=False,
+            ) as first,
+            app.spawn(
+                mounts=work_mounts(),
+                defer_compute=False,
+            ) as second,
         ):
             assert first.instance_id == second.instance_id
             assert (await client.status())[0]["leases"] == 2
             for box in (app, other):
                 with pytest.raises(RuntimeError, match="capacity"):
-                    async with box.spawn(defer_compute=False):
+                    async with box.spawn(
+                        mounts=work_mounts(),
+                        defer_compute=False,
+                    ):
                         pass
             a, c = await asyncio.gather(
                 first.bash("echo a > workspace/log;sleep 3.2"),
@@ -85,16 +95,25 @@ async def test_capacity_reuse_revocation_and_heartbeat(socket_path):
             assert a.exit_code == c.exit_code == 0
             assert await first.vfs.read_file("/workspace/log") == "a\n"
             assert await second.vfs.read_file("/workspace/log") == "b\n"
-        async with app.spawn(defer_compute=False) as third:
+        async with app.spawn(
+            mounts=work_mounts(),
+            defer_compute=False,
+        ) as third:
             assert third.instance_id == first.instance_id
         await owner.revoke(b.SandboxIdentity("worker"))
         with pytest.raises(RuntimeError):
-            async with app.spawn(defer_compute=False):
+            async with app.spawn(
+                mounts=work_mounts(),
+                defer_compute=False,
+            ):
                 pass
         fresh = b.Sandbox.create(
             identity=b.SandboxIdentity("worker", 2), backend=client
         )
-        async with fresh.spawn(defer_compute=False) as rotated:
+        async with fresh.spawn(
+            mounts=work_mounts(),
+            defer_compute=False,
+        ) as rotated:
             assert rotated.instance_id != first.instance_id
         await fresh.close()
         async with asyncio.timeout(4):
@@ -172,7 +191,7 @@ async def test_interrupt_live_lease_without_replay(socket_path, stop):
         workspace_commit="completed",
     )
     try:
-        async with box.spawn() as s:
+        async with box.spawn(mounts=work_mounts()) as s:
             await s.vfs.write_file("/workspace/log", "old")
             task = asyncio.create_task(s.bash("echo changed > workspace/log; sleep 20"))
             await asyncio.sleep(0.4)

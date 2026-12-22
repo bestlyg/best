@@ -16,6 +16,7 @@ import { join, resolve, relative, isAbsolute, sep, posix } from "node:path";
 import {
   SandboxConfig,
   MemoryVolume,
+  VolumeCapabilities,
   type Sandbox,
   type SandboxPlugin,
   type SessionInvalidatedEvent,
@@ -26,6 +27,7 @@ import {
 import { diagnoseBackend } from "best-sandbox/backend";
 import {
   checked,
+  defaultDshCwd,
   dshDraft,
   type DshControls,
   connectionFields,
@@ -50,7 +52,7 @@ import type { SandboxExecutionPolicy } from "@deepseek-ai/dsh-sandbox";
 import {
   effectiveToml,
   volumeInfo,
-  Workspace,
+  PrivateMemoryVolume,
   HostMeter,
   instanceUsage,
 } from "./monitor.js";
@@ -115,7 +117,9 @@ export type World = {
   stats: Instance;
   effectiveText: string;
   queue: Promise<void>;
-  journal: Journal;
+  cwd: `/${string}`;
+  capabilities: VolumeCapabilities;
+  journal?: Journal;
   untrack: () => void;
   touched: number;
   busy: number;
@@ -132,16 +136,26 @@ export function logical(w: World, path: string, cwd?: string) {
   const input = path.replaceAll("\\", "/");
   const virtual = (s: string) =>
     s.startsWith("/") && w.stats.mounts.includes("/" + s.split("/")[1]);
-  if (virtual(input) || (cwd && virtual(cwd) && !isAbsolute(path))) {
+  if (w.cwd === "/" && input === "/") return "/";
+  if (
+    virtual(input) ||
+    (cwd &&
+      (virtual(cwd) || (w.cwd === "/" && cwd === "/")) &&
+      !isAbsolute(path))
+  ) {
     const dest = posix.resolve("/", cwd ?? ".", input);
-    if (!virtual(dest)) throw Error("路径超出已挂载目录");
+    if (!virtual(dest) && !(dest === "/" && w.cwd === "/"))
+      throw Error("路径超出已挂载目录");
     return dest;
   }
   const dest = resolve(root, cwd ?? ".", path);
   const rel = relative(root, dest);
   if (rel === ".." || rel.startsWith(".." + sep) || isAbsolute(rel))
     throw Error("路径超出沙盒工作区");
-  return posix.join("/workspace", rel.split(sep).join("/"));
+  const pathInView = posix.join(w.cwd, rel.split(sep).join("/"));
+  if (w.cwd === "/" && pathInView !== "/" && !virtual(pathInView))
+    throw Error("路径超出已挂载目录");
+  return pathInView;
 }
 export function serial<T>(w: World, fn: () => Promise<T>) {
   w.busy++;
@@ -517,12 +531,12 @@ export class SandboxHost {
       // checkpoint. Never save that stale copy on top of the checkpoint.
       const staged = !!w.guest || w.terminal || w.failed;
       await w.session.invalidate("permission_revoked");
-      if (!staged) await w.journal.backupWorkspace();
+      if (!staged) await w.journal?.backupWorkspace();
       return;
     }
     try {
       await w.stop?.();
-      await w.journal.save(w.session);
+      await w.journal?.save(w.session);
     } finally {
       if (revoke.aborted) await w.session.invalidate("permission_revoked");
       else await w.session.close();
@@ -595,21 +609,23 @@ export class SandboxHost {
     await this.ready(id);
     const w = await this.active.get(this.root(id));
     if (!w) return;
+    const journal = w.journal;
     if (w.terminal) throw Error("请先关闭终端");
     if (w.guest?.workers.size) {
-      const active = w.guest;
+      const volume = w.guest.view.workspace;
+      if (!journal || !volume) return;
       if (
         w.session.scope.permissions.denyRead.some(
-          (p) => p === "/workspace" || p.startsWith("/workspace/"),
+          (p) => p === w.cwd || p.startsWith(w.cwd + "/"),
         )
       )
         return;
       return serial(w, () =>
-        w.journal.backup(active.view.workspace, turn, w.session.scope.limits),
+        journal.backup(volume, turn, w.session.scope.limits),
       );
     }
     await w.stop?.();
-    return serial(w, () => w.journal.save(w.session, turn));
+    if (journal) return serial(w, () => journal.save(w.session, turn));
   }
   members(id: string) {
     const root = this.root(id);
@@ -657,6 +673,13 @@ export class SandboxHost {
   }
   async live(id: string) {
     return this.active.get(this.root(id));
+  }
+  async configuredCwd(id: string): Promise<string> {
+    const live = await this.live(id);
+    if (live) return live.cwd;
+    return (
+      decode((await this.effective(this.root(id))).text).cwd ?? defaultDshCwd
+    );
   }
   private target(p: SandboxExecutionPolicy) {
     if (!access.includes(p.mode)) throw Error("未知 DSH 权限模式");
@@ -943,6 +966,10 @@ export class SandboxHost {
               active: world
                 ? {
                     backend: world.stats.backend,
+                    cwd: world.session.scope.permissions.denies(world.cwd)
+                      ? undefined
+                      : world.cwd,
+                    private_volume: !!world.journal,
                     network: world.session.scope.permissions.network,
                     mounts: world.stats.volumes
                       .filter(
@@ -975,6 +1002,7 @@ export class SandboxHost {
                 mounts: this.volumes
                   ? "沙盒配置 → 文件挂载 → 新建数据卷 → 数据卷类型"
                   : "沙盒配置 → 文件挂载 → 选择管理员授权的数据卷",
+                cwd: "沙盒配置 → 文件挂载 → 默认工作目录",
                 policy: "沙盒配置 → 权限策略",
                 limits: "沙盒配置 → 资源限制",
                 diagnostics: "宿主管理 → 检测工具、文件挂载 → 测试挂载",
@@ -994,6 +1022,34 @@ export class SandboxHost {
     };
   }
 
+  // Only DSH's own fallback carries a private journal. Never seed, checkpoint
+  // or clear an application volume, including one mounted at the default path.
+  private sessionMounts(raw: Config, provided: VolumeMounts, stats?: Instance) {
+    const cwd: `/${string}` = raw.cwd ?? defaultDshCwd;
+    const supplied =
+      Object.hasOwn(provided, cwd) ||
+      Object.hasOwn(raw.mounts ?? {}, cwd.slice(1));
+    if (
+      cwd !== "/" &&
+      raw.cwd !== undefined &&
+      !supplied &&
+      (stats || !this.opts.mounts)
+    )
+      throw Error("工作目录未挂载 · " + cwd);
+    const memory =
+      !supplied && raw.cwd === undefined
+        ? stats
+          ? new PrivateMemoryVolume(stats)
+          : new MemoryVolume(
+              {},
+              { capabilities: VolumeCapabilities.readWrite() },
+            )
+        : undefined;
+    const bindings: VolumeMounts = memory
+      ? { ...provided, [cwd]: memory }
+      : provided;
+    return { cwd, memory, bindings };
+  }
   private async configuration(text: string) {
     const base: Config = this.opts.base
       ? checked(await readFile(this.opts.base, "utf8"))
@@ -1008,7 +1064,7 @@ export class SandboxHost {
       );
     const connections = await this.connections?.read(base.backend);
     const approved = { ...connections?.approved, ...base.backend };
-    const raw = checked(text, Object.keys(approved), !!this.volumes);
+    const raw = checked(text, Object.keys(approved), !!this.volumes, true);
     const cap = this.opts.requirements
       ? parseTable(await readFile(this.opts.requirements, "utf8"))
       : undefined;
@@ -1109,7 +1165,8 @@ export class SandboxHost {
     // The adapter's pool serves distinct private workspaces. Never transfer
     // an idle guest with residual state between two session identities.
     if (["cube", "e2b"].includes(key)) backend[key].idle_seconds = 0;
-    const settings = { ...raw, mounts: directories, backend, limits };
+    const { cwd: _cwd, ...sdk } = raw;
+    const settings = { ...sdk, mounts: directories, backend, limits };
     const config = new SandboxConfig(settings, cap);
     const credential = backend[key]?.api_key_file;
     const digest = credential ? hash(await readFile(credential, "utf8")) : "";
@@ -1283,9 +1340,9 @@ export class SandboxHost {
                 this.active.get(target.session) === current
               ) {
                 this.active.delete(target.session);
-                if (!this.draining.has(target.session)) {
+                if (journal && memory && !this.draining.has(target.session)) {
                   const backup = journal
-                    .backup(workspace)
+                    .backup(memory)
                     .then(() => {})
                     .finally(() => this.draining.delete(target.session));
                   this.draining.set(target.session, backup);
@@ -1303,7 +1360,10 @@ export class SandboxHost {
     };
     const injected = this.opts.mounts?.(target);
     for (const path of Object.keys(injected ?? {}))
-      if (Object.hasOwn(attached, path))
+      if (
+        path === "/dsh-runtime" ||
+        Object.hasOwn(raw.mounts ?? {}, path.slice(1))
+      )
         throw Error("数据卷与宿主动态挂载重名 · " + path);
     const mounts: VolumeMounts = {
       ...injected,
@@ -1329,53 +1389,71 @@ export class SandboxHost {
           }
         : {}),
     };
-    const workspace = new Workspace(stats);
-    const journal = await Journal.open(
-      this.directory,
-      target.workspace,
-      target.session,
-      workspace,
-    );
-    const fork = this.forks.get(target.session);
-    if (fork && !(await journal.list()).length) {
-      const source = await Journal.open(
-        this.directory,
-        target.workspace,
-        fork.source,
-      );
-      await source.seed(workspace, fork.version);
-    } else await journal.seed(workspace);
+    const { cwd, memory, bindings } = this.sessionMounts(raw, mounts, stats);
+    stats.cwd = cwd;
+    stats.privateVolume = !!memory;
+    const journal = memory
+      ? await Journal.open(
+          this.directory,
+          target.workspace,
+          target.session,
+          cwd,
+          memory,
+        )
+      : undefined;
+    if (journal && memory) {
+      const fork = this.forks.get(target.session);
+      if (fork && !(await journal.list()).length) {
+        const source = await Journal.open(
+          this.directory,
+          target.workspace,
+          fork.source,
+          cwd,
+        );
+        await source.seed(memory, fork.version);
+      } else await journal.seed(memory);
+    }
     const box = await this.pool.acquire(poolKey, config);
     let opened: SandboxSession | undefined;
     try {
       const roots = [
-        ...Object.keys(mounts ?? {}),
+        ...Object.keys(bindings),
         ...Object.keys(raw.mounts ?? {})
           .filter((n) => raw.mounts[n].type === "directory")
           .map((n) => "/" + n),
       ];
       const denyWrite =
         policy.mode === "read-only"
-          ? ["/workspace", ...roots]
+          ? roots
           : policy.mode === "workspace-write"
-            ? roots
+            ? roots.filter((path) => path !== cwd)
             : [];
       const session = await box.spawn({
         permissions: { denyWrite },
-        mounts: { ...mounts, "/workspace": workspace },
+        mounts: bindings,
       });
       opened = session;
       this.reasons.delete(target.session);
       this.pool.observe(session.sandboxId, plugin);
       watch(session.instanceId);
       stats.mounts = session.inspect().mounts;
-      stats.volumes = volumeInfo(session, box, raw, mounts, persistent);
+      stats.volumes = volumeInfo(session, box, raw, bindings, persistent);
+      const permissions = session.scope.permissions;
+      const capabilities =
+        cwd === "/" || permissions.denies(cwd) || permissions.denies(cwd, true)
+          ? VolumeCapabilities.readOnly()
+          : (bindings[cwd]?.capabilities ??
+            (raw.mounts?.[cwd.slice(1)]?.writable
+              ? VolumeCapabilities.readWrite()
+              : VolumeCapabilities.readOnly()));
       stats.backend = box.backend.name;
       this.forks.delete(target.session);
       return {
         session,
         box,
         stats,
+        cwd,
+        capabilities,
         effectiveText: effectiveToml(raw, key, limits, box, session, mounts),
         policy,
         scope: target.session,
@@ -1408,7 +1486,8 @@ export class SandboxHost {
     if (this.draining.has(scope)) return this.draining.get(scope);
     const task = (async () => {
       await w.stop?.();
-      await serial(w, () => w.journal.save(w.session));
+      const journal = w.journal;
+      if (journal) await serial(w, () => journal.save(w.session));
       await w.session.close();
       w.untrack();
       if (this.active.get(scope) === current) this.active.delete(scope);
@@ -1682,10 +1761,12 @@ export class SandboxHost {
       const next = op === "save" ? draft(current.parent) : undefined;
       const text = next?.text;
       if (next) {
-        const { config, attached } = await this.configuration(next.sdk);
+        const { config, attached, raw } = await this.configuration(next.sdk);
         const box = await config.create();
         try {
-          const s = await box.spawn({ mounts: attached });
+          const s = await box.spawn({
+            mounts: this.sessionMounts(raw, attached).bindings,
+          });
           await s.close();
         } finally {
           await box.close();
@@ -1729,11 +1810,15 @@ export class SandboxHost {
       const box = await config.create();
       try {
         if (op === "preview") {
-          const session = await box.spawn({ mounts: attached });
+          const session = await box.spawn({
+            mounts: this.sessionMounts(raw, attached).bindings,
+          });
           effectiveText = effectiveToml(raw, key, limits, box, session);
           if (settings) effectiveText += "\n" + hostToml(settings);
         } else if (op === "tools") {
-          const s = await box.spawn({ mounts: attached });
+          const s = await box.spawn({
+            mounts: this.sessionMounts(raw, attached).bindings,
+          });
           const tools = ["bash", "node", "python3", "pnpm", "uv", "rg", "dsh"];
           const result = await s.bash(
             'for tool in "$@"; do if command -v "$tool" >/dev/null 2>&1; then echo "$tool"; fi; done',
@@ -1758,7 +1843,9 @@ export class SandboxHost {
             .filter(Boolean)
             .join(" · ");
         } else {
-          const s = await box.spawn({ mounts: attached });
+          const s = await box.spawn({
+            mounts: this.sessionMounts(raw, attached).bindings,
+          });
           const dirs = (await s.vfs.listDir("/")).map((d) => d.name);
           const r = await s.bash(
             'for d in "$@"; do test -d "$d" && ls -A "$d" >/dev/null || exit 1; done',
@@ -1800,7 +1887,7 @@ export class SandboxHost {
       },
     );
     const restrictions = [
-      "DSH 只允许已授权的连接与数据卷。workspace-write 仅允许写入 /workspace。",
+      "DSH 只允许已授权的连接与数据卷。workspace-write 仅允许写入已授权的默认工作目录卷。",
     ];
     const platform =
       process.platform === "darwin"

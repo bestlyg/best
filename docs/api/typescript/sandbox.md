@@ -13,7 +13,7 @@ pageClass: api-reference api-detail
 
 <!-- api:Sandbox -->
 
-类 · `import { Sandbox } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L80)
+类 · `import { Sandbox } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/core.mts#L79)
 
 **方法索引**　[`create`](#sandbox-create) · [`spawn`](#sandbox-spawn) · [`list`](#sandbox-list) · [`get`](#sandbox-get) · [`close`](#sandbox-close)
 
@@ -42,7 +42,7 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="sandbox-spawn" data-path="spawn" href="#sandbox-spawn"><code>spawn()</code></a><br><code class="api-type">Promise&lt;<a href="./sandboxsession">SandboxSession</a>&lt;T &amp; U&gt;&gt;</code><br><small>方法返回</small> | 异步打开独立的会话和执行队列。结束时调用会话的 close 或使用 await using。 |
 | <a class="api-member" id="sandbox-spawn-u" data-path="spawn.U" href="#sandbox-spawn-u"><code>U</code></a><br><code class="api-type"><a href="./sandboxservices">SandboxServices</a></code><br><small>泛型约束 · 默认 `{}`</small> | 本次追加的服务表类型。返回值会同时保留共享服务与会话服务的类型。 |
-| <a class="api-member" id="sandbox-spawn-opts" data-path="spawn.opts" href="#sandbox-spawn-opts"><code>opts</code></a><br><code class="api-type"><a href="./sandboxspawnoptions">SandboxSpawnOptions</a>&lt;U&gt;</code><br><small>参数 · 可选 · 默认 `{}`</small> | 本轮的会话和执行编号、挂载、服务、权限与启动策略。省略时使用新的工作区。 |
+| <a class="api-member" id="sandbox-spawn-opts" data-path="spawn.opts" href="#sandbox-spawn-opts"><code>opts</code></a><br><code class="api-type"><a href="./sandboxspawnoptions">SandboxSpawnOptions</a>&lt;U&gt;</code><br><small>参数 · 可选 · 默认 `{}`</small> | 本轮的会话和执行编号、挂载、服务、权限与启动策略。省略时不追加挂载。 |
 
 ## `list`
 

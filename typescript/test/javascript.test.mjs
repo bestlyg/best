@@ -1,3 +1,4 @@
+import { workMounts } from "./mounts.mjs";
 import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -28,7 +29,7 @@ test("Node ESM shares staged files, command callbacks and call environment", asy
       }),
     ],
   });
-  const s = await box.spawn();
+  const s = await box.spawn({ mounts: workMounts() });
   try {
     assert.deepEqual(s.runtimes, ["js", "bash", "python"]);
     assert.equal(
@@ -102,7 +103,7 @@ test("Node failures skip write-back and respect limits and cancellation", async 
   const runtimes = ["bash", "python", "js"];
   const box = b.Sandbox.create({ runtimes });
   runtimes.length = 0;
-  const s = await box.spawn();
+  const s = await box.spawn({ mounts: workMounts() });
   try {
     assert.deepEqual(s.runtimes, ["bash", "python", "js"]);
     const failed = await s.js(
@@ -152,7 +153,7 @@ test(
       runtimes: ["js"],
       backend: new b.DockerSandboxBackend(process.env.BEST_TEST_NODE_IMAGE),
     });
-    const s = await box.spawn();
+    const s = await box.spawn({ mounts: workMounts() });
     try {
       const result = await s.js(
         'import {writeFile} from "node:fs/promises"; await writeFile("workspace/data", process.env.LABEL)',
@@ -170,7 +171,7 @@ test(
 test("default Node runtime bindings and configuration execute TypeScript without Python", async () => {
   const cfg = await b.SandboxConfig.fromFile(fixture("base.toml"));
   const box = await cfg.create();
-  const session = await box.spawn();
+  const session = await box.spawn({ mounts: workMounts() });
   try {
     assert.deepEqual(session.runtimes, ["bash", "ts"]);
     const code =

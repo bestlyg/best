@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:MemoryVolume -->
 
-类 · `from best_sandbox import MemoryVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/volumes.py#L188)
+类 · `from best_sandbox import MemoryVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/volumes.py#L193)
 
 **方法索引**　[`__init__`](#memoryvolume-init) · [`execution_view`](#memoryvolume-execution-view) · [`list_tree`](#memoryvolume-list-tree) · [`metadata_sizes`](#memoryvolume-metadata-sizes) · [`iterdir`](#memoryvolume-iterdir) · [`search_candidates`](#memoryvolume-search-candidates) · [`stat`](#memoryvolume-stat) · [`listdir`](#memoryvolume-listdir) · [`read`](#memoryvolume-read) · [`read_range`](#memoryvolume-read-range) · [`commit`](#memoryvolume-commit) · [`unlink`](#memoryvolume-unlink) · [`rename`](#memoryvolume-rename) · [`mkdir`](#memoryvolume-mkdir) · [`rmdir`](#memoryvolume-rmdir)
 
@@ -19,6 +19,7 @@ pageClass: api-reference api-detail
 
 | [`MemoryVolume`](#memoryvolume) · 成员与类型 | 作用与约束 |
 | --- | --- |
+| <a class="api-member" id="memoryvolume-sync-only" data-path="sync_only" href="#memoryvolume-sync-only"><code>sync_only</code></a><br><code class="api-type">bool</code><br><small>只读 · 属性</small> | 是否要求同步副本。为真时即使后端支持实时挂载也按提交策略回写。默认关闭，可写内存卷和同步目录卷默认开启。直挂仍需显式授权。 |
 | <a class="api-member" id="memoryvolume-capabilities" data-path="capabilities" href="#memoryvolume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>属性 · 调用约定</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
 | <a class="api-member" id="memoryvolume-range-mode" data-path="range_mode" href="#memoryvolume-range-mode"><code>range_mode</code></a><br><code class="api-type">Literal&#91;'whole', 'range', 'adaptive'&#93;</code><br><small>只读 · 属性</small> | 实时读取策略。whole 走有界整读，range 原生分块，adaptive 为可能整读的分块请求预留回退额度。 |
 
@@ -143,6 +144,11 @@ pageClass: api-reference api-detail
 ```python
 class MemoryVolume(Volume):
     """An in-memory file tree with content-based versions. Share an instance only within one trust domain."""
+    @property
+    def sync_only(self) -> bool:
+        """Stage writable memory so script changes follow the commit policy."""
+        ...
+
     def __init__(
         self,
         files: Mapping[str, str | bytes] | None = None,

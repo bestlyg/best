@@ -10,7 +10,6 @@ from types import MappingProxyType
 
 from ._snapshot import unpack
 from ._staging import InlineBudget
-from ._workspace import WORKSPACE, WORKSPACE_NAME
 from .config import SandboxPermissions
 from .volumes import (
     VOLUME_MAX_BYTES,
@@ -389,7 +388,7 @@ class VirtualFileSystem:
         """Stage the permitted view and remember the versions needed for write-back."""
         self._ensure()
         if root not in self._volumes:
-            raise ValueError("Missing workspace mount")
+            raise ValueError("Unknown mount")
         v = self._volumes[root]
         tree = {}
         versions = {}
@@ -397,8 +396,10 @@ class VirtualFileSystem:
 
         async def visit(path):
             async for entry in self._entries(path):
-                if transfer and len(tree) >= transfer.max_files:
-                    raise ValueError("Too many entries")
+                if transfer:
+                    transfer.entries += 1
+                    if transfer.entries > transfer.max_files:
+                        raise ValueError("Too many entries")
                 full = path + "/" + entry.name
                 rel = full[len(root) + 1 :]
                 if entry.type == "directory":
@@ -407,7 +408,7 @@ class VirtualFileSystem:
                     tree[rel] = None
                     await visit(full)
                 elif transfer:
-                    tree[rel], version = await transfer.describe(rel)
+                    tree[rel], version = await transfer.describe(full[1:])
                     if v.capabilities.write:
                         versions[rel] = version
                 else:
@@ -436,9 +437,9 @@ class VirtualFileSystem:
         return tree, versions
 
     @_tracked
-    async def snapshot(self) -> bytes:
-        """Build an in-memory ZIP of the visible workspace."""
-        tree, _ = await self._tree(WORKSPACE)
+    async def snapshot(self, mount: str) -> bytes:
+        """Build a ZIP of the visible files under one mount."""
+        tree, _ = await self._tree(mount)
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
             for k, data in tree.items():
@@ -494,8 +495,8 @@ class VirtualFileSystem:
                     raise FileExistsError("Version conflict")
                 data = (
                     (
-                        bytes(transfer.received.get(rel, b""))
-                        if transfer and name == WORKSPACE_NAME
+                        bytes(transfer.received.get(logical[1:], b""))
+                        if transfer
                         else base64.b64decode(after[rel], validate=True)
                     )
                     if op in ("write", "create")
@@ -526,13 +527,13 @@ class VirtualFileSystem:
                 progress(logical, op)
 
     @_tracked
-    async def restore(self, data: bytes, *, replace: bool = False) -> None:
-        """Restore a validated ZIP to an empty workspace, or explicitly replace its visible contents."""
+    async def restore(self, data: bytes, *, mount: str, replace: bool = False) -> None:
+        """Restore a validated ZIP to one mount, optionally replacing its visible contents."""
         self._ensure()
-        if self._permissions.denies(WORKSPACE, True):
-            raise PermissionError(WORKSPACE)
+        if self._permissions.denies(mount, True):
+            raise PermissionError(mount)
         tree = unpack(data)
-        previous = await self._tree(WORKSPACE)
+        previous = await self._tree(mount)
         if previous[0] and replace is not True:
             raise FileExistsError("Workspace is not empty")
-        await self._publish({WORKSPACE_NAME: tree}, {WORKSPACE_NAME: previous})
+        await self._publish({mount[1:]: tree}, {mount[1:]: previous})

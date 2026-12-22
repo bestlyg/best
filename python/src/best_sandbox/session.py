@@ -14,7 +14,7 @@ from ._budget import Budget
 from ._limit_values import _DEFAULT_LIMITS
 from ._metadata import DirectoryCache
 from ._staging import StagedFiles, execution_result
-from ._workspace import WORKSPACE, decode_block, encoded_size
+from ._workspace import decode_block, encoded_size
 from .config import (
     _environment,
     _execution_limits,
@@ -43,7 +43,6 @@ from .views import _storage_paths
 from .volumes import (
     VOLUME_MAX_BYTES,
     DirectoryVolume,
-    MemoryVolume,
     Volume,
     VolumeCapabilities,
     VolumeMounts,
@@ -117,7 +116,7 @@ class SandboxProcess:
 
 
 class SandboxSession:
-    """A private workspace and a serial queue of executions. Host file and service calls can run independently."""
+    """A mounted file view and a serial queue of executions. Host file and service calls can run independently."""
 
     def __init__(self, owner, scope, mounts: VolumeMounts, commands, services):
         self.owner, self.scope = owner, scope
@@ -143,10 +142,6 @@ class SandboxSession:
             if scope.limits.volume_fallback_bytes is not None
             else _DEFAULT_LIMITS["volume_fallback_bytes"],
         )
-        if WORKSPACE not in mounts:
-            self.vfs.mount(
-                WORKSPACE, MemoryVolume(capabilities=VolumeCapabilities.read_write())
-            )
         self.mounts = self.vfs._bind(self._ensure, self._activity)
         self._plan_mounts(self.mounts)
         if (
@@ -171,8 +166,7 @@ class SandboxSession:
             name = target[1:]
             if not isinstance(volume, DirectoryVolume) or volume.mode != "bind":
                 live = (
-                    target != WORKSPACE
-                    and not isinstance(volume, DirectoryVolume)
+                    not volume.sync_only
                     and not permissions.denies(target)
                     and (
                         mode == "fuse"
@@ -193,8 +187,6 @@ class SandboxSession:
                 DockerSandboxBackend,
             ):
                 raise ValueError("bind requires a local Linux or Docker backend")
-            if target == WORKSPACE:
-                raise ValueError(f"bind is unavailable for {WORKSPACE}")
             if type(volume) is not DirectoryVolume or volume.capabilities not in (
                 VolumeCapabilities.read_only(),
                 VolumeCapabilities.read_write(),
@@ -296,13 +288,15 @@ class SandboxSession:
             )
         return self._handle
 
-    async def snapshot(self) -> bytes:
-        """Capture a workspace ZIP after previously queued scripts have finished."""
-        return await self._workspace_job(self.vfs.snapshot)
+    async def snapshot(self, mount: str) -> bytes:
+        """Capture a mount ZIP after previously queued scripts have finished."""
+        return await self._workspace_job(lambda: self.vfs.snapshot(mount))
 
-    async def restore(self, data: bytes, *, replace: bool = False) -> None:
-        """Serialize a workspace restore with scripts. Replacing visible contents requires explicit opt-in."""
-        await self._workspace_job(lambda: self.vfs.restore(data, replace=replace))
+    async def restore(self, data: bytes, *, mount: str, replace: bool = False) -> None:
+        """Serialize a mount restore with scripts. Replacing visible contents requires explicit opt-in."""
+        await self._workspace_job(
+            lambda: self.vfs.restore(data, mount=mount, replace=replace)
+        )
 
     async def _workspace_job(self, operation):
         # Queue with create_task like _enqueue, so a just-submitted script gets
@@ -502,7 +496,9 @@ class SandboxSession:
         budget,
         exchange=None,
     ):
-        """Keep private workspaces staged. Serve eligible service volumes on demand."""
+        """Plan synchronized, live and bind mounts by volume and backend capabilities."""
+        if cwd == "/":
+            cwd = None
         if self._pending is not None:
             raise RuntimeError("Commit or discard pending changes first")
         self._last_sync = None
@@ -595,7 +591,7 @@ class SandboxSession:
                 return await self._dispatch(frame, scope, directories, commands)
 
         request = {
-            "protocol": 9,
+            "protocol": 10,
             **({"duplex": True} if exchange else {}),
             **({"workspaceCache": self._token} if transfer else {}),
             "collectOnFailure": self.owner._commit != "success",
@@ -995,7 +991,7 @@ async def _purge_cache(handle, token):
     async with asyncio.timeout(10):
         await handle.run(
             {
-                "protocol": 9,
+                "protocol": 10,
                 "kind": "bash",
                 "code": "",
                 "timeout": 5,

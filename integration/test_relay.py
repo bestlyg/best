@@ -108,8 +108,26 @@ async def exercise_relay(backend):
             workspace_commit="completed",
         )
         stack.push_async_callback(box.close)
-        a = await stack.enter_async_context(box.spawn(defer_compute=False))
-        c = await stack.enter_async_context(box.spawn(defer_compute=False))
+        a = await stack.enter_async_context(
+            box.spawn(
+                mounts={
+                    "/workspace": b.MemoryVolume(
+                        capabilities=b.VolumeCapabilities.read_write()
+                    )
+                },
+                defer_compute=False,
+            )
+        )
+        c = await stack.enter_async_context(
+            box.spawn(
+                mounts={
+                    "/workspace": b.MemoryVolume(
+                        capabilities=b.VolumeCapabilities.read_write()
+                    )
+                },
+                defer_compute=False,
+            )
+        )
         assert a.instance_id == c.instance_id
         payload = secrets.token_bytes(9 << 20)
         await a.vfs.upload("/workspace/input", payload)

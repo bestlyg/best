@@ -108,7 +108,7 @@ class MacOSSandboxBackend(SandboxBackend):
 
 
 class LinuxSandboxBackend(SandboxBackend):
-    """Run through Bubblewrap. Service mounts default to FUSE, while the workspace stays staged."""
+    """Run through Bubblewrap. Eligible service mounts default to FUSE."""
 
     name = "linux"
     supports_process = True

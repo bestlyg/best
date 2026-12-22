@@ -1,3 +1,4 @@
+import { workMounts } from "./mounts.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { zipSync } from "fflate";
@@ -53,7 +54,7 @@ test("standalone VFS grants only its visible files to a fixed session view", asy
     backend: localBackend({ volumeMode: "sync" }),
   });
   fs.mount("/late", src);
-  const s = await box.spawn();
+  const s = await box.spawn({ mounts: workMounts() });
   try {
     assert.deepEqual(await s.vfs.listDir("/"), [
       { name: "src", type: "directory" },
@@ -87,7 +88,6 @@ test("real entry names, relative imports and staged rollback", async () => {
       { capabilities: VolumeCapabilities.readWrite() },
     ),
   });
-  assert.throws(() => Sandbox.create({ vfs: fs }), /Workspace/);
   await fs.mkdir("/workspace/sub");
   await fs.writeFile("/workspace/sub/n.mts", "export const n:number=42");
   const path = "/workspace/sub/main file.ts";
@@ -95,8 +95,8 @@ test("real entry names, relative imports and staged rollback", async () => {
     path,
     'import { n } from "./n.mts"; const x: number = n; console.log(x, process.env.LABEL, import.meta.filename.endsWith("main file.ts"))',
   );
-  const box = Sandbox.create({ runtimes: ["ts", "bash", "js"] });
-  const s = await box.spawn({ vfs: fs });
+  const box = Sandbox.create({ vfs: fs, runtimes: ["ts", "bash", "js"] });
+  const s = await box.spawn();
   try {
     const r = await s.runFile(path, { env: { LABEL: "ok" }, callId: "file-1" });
     assert.equal(r.exitCode, 0, r.stderr);
@@ -121,17 +121,17 @@ test("real entry names, relative imports and staged rollback", async () => {
 
 test("queued ZIP snapshot, explicit replacement and permission preflight", async () => {
   const box = Sandbox.create();
-  const s = await box.spawn();
+  const s = await box.spawn({ mounts: workMounts() });
   let zip;
   try {
     await s.vfs.mkdir("/workspace/empty");
     await s.vfs.upload("/workspace/文件", Uint8Array.of(0, 255));
     const job = s.bash("echo saved > workspace/log");
-    zip = await s.snapshot();
+    zip = await s.snapshot("/workspace");
     assert.equal((await job).exitCode, 0);
     await s.vfs.writeFile("/workspace/extra", "keep");
-    await assert.rejects(s.restore(zip), /not empty/);
-    await s.restore(zip, { replace: true });
+    await assert.rejects(s.restore(zip, { mount: "/workspace" }), /not empty/);
+    await s.restore(zip, { mount: "/workspace", replace: true });
     assert.deepEqual(await s.vfs.listDir("/workspace"), [
       { name: "empty", type: "directory" },
       { name: "log", type: "file", size: 6 },
@@ -140,9 +140,9 @@ test("queued ZIP snapshot, explicit replacement and permission preflight", async
   } finally {
     await s.close();
   }
-  const next = await box.spawn();
+  const next = await box.spawn({ mounts: workMounts() });
   try {
-    await next.restore(zip);
+    await next.restore(zip, { mount: "/workspace" });
     assert.equal(await next.vfs.readFile("/workspace/log"), "saved\n");
     assert.deepEqual(
       [...(await next.vfs.download("/workspace/文件"))],
@@ -153,10 +153,14 @@ test("queued ZIP snapshot, explicit replacement and permission preflight", async
     await next.close();
   }
   const locked = await box.spawn({
+    mounts: workMounts(),
     permissions: { denyWrite: ["/workspace/log"] },
   });
   try {
-    await assert.rejects(locked.restore(zip), /denied/);
+    await assert.rejects(
+      locked.restore(zip, { mount: "/workspace" }),
+      /denied/,
+    );
     assert.deepEqual(await locked.vfs.listDir("/workspace"), []);
   } finally {
     await locked.close();
@@ -166,16 +170,17 @@ test("queued ZIP snapshot, explicit replacement and permission preflight", async
 
 test("invalid ZIP entries are rejected before any write", async () => {
   const box = Sandbox.create();
-  const s = await box.spawn();
+  const s = await box.spawn({ mounts: workMounts() });
   try {
     for (const name of ["../escape", "/input/a", "a\\b", "C:/tmp", "x/file"]) {
       const zip = zipSync({ x: Uint8Array.of(1), [name]: Uint8Array.of(2) });
-      await assert.rejects(s.restore(zip));
+      await assert.rejects(s.restore(zip, { mount: "/workspace" }));
       assert.deepEqual(await s.vfs.listDir("/workspace"), []);
     }
     await assert.rejects(
       s.restore(
         zipSync({ link: [Uint8Array.of(1), { attrs: 0xa1ff0000, os: 3 }] }),
+        { mount: "/workspace" },
       ),
     );
   } finally {
@@ -240,10 +245,6 @@ test("mount mappings are copied and layers never shadow", async () => {
   mounts["/catalog"] = new MemoryVolume({ rate: "99" });
   assert.equal(await fs.readFile("/catalog/rate"), "6");
   assert.throws(() => Sandbox.create({ vfs: fs, mounts }), /Duplicate/);
-  assert.throws(
-    () => Sandbox.create({ mounts: { "/workspace": shared } }),
-    /Workspace/,
-  );
   await assert.rejects(box.spawn({ mounts }), /Duplicate/);
   await assert.rejects(box.spawn({ vfs: fs }), /Duplicate/);
   const workspace = new MemoryVolume(
@@ -273,9 +274,8 @@ test("mount mappings are copied and layers never shadow", async () => {
   try {
     assert.deepEqual(await next.vfs.listDir("/"), [
       { name: "catalog", type: "directory" },
-      { name: "workspace", type: "directory" },
     ]);
-    assert.deepEqual(await next.vfs.listDir("/workspace"), []);
+    await assert.rejects(next.vfs.listDir("/workspace"));
   } finally {
     await next.close();
     await box.close();
@@ -309,7 +309,7 @@ test("defaults are snapshots without freezing caller-owned arrays", async (t) =>
   t.after(() => box.close());
   paths.length = 0;
   commands.push(null);
-  const s = await box.spawn();
+  const s = await box.spawn({ mounts: workMounts() });
   await assert.rejects(
     s.vfs.writeFile("/workspace/private", "no"),
     /Write denied/,

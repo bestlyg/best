@@ -54,7 +54,7 @@ export function Settings() {
 
 ### 工作区与临时目录
 
-SDK 将工作区固定在 `/workspace`，执行模块负责创建和清理临时目录。需要 `/project` 或 `/assets` 时，使用 [mounts](./toml/mounts) 挂载卷。脚本可以设置 `cwd` 切换起始目录。[查看两个 SDK 的示例](./concepts/workspace#paths)。
+SDK 只使用显式挂载的卷，`/workspace` 可作为普通挂载名，执行模块负责创建和清理临时目录。需要 `/project` 或 `/assets` 时，使用 [mounts](./toml/mounts) 挂载卷。脚本可以设置 `cwd` 切换起始目录。[查看两个 SDK 的示例](./concepts/workspace#paths)。
 
 ### Windows 后端选择
 
@@ -183,7 +183,7 @@ const box = await config.create()
 4. `spawn` 可以增加拒绝规则，无法取消原有限制。卷本身的能力同样构成上限。
 5. 通过 `config.create` 创建实例以保留管理约束。部署方应限制谁可以选择模板、后端、解释器和凭据文件。
 
-示例中 `reports` 禁止读取 `/workspace/private`，同时禁止写入 `/workspace/locked` 和管理员限制的 `/workspace/managed`。网络策略支持 `deny`、`allowlist` 与 `allow` 的表达。域名交集按相同条目匹配，内置后端目前只接受有效策略为 `deny` 的任务。
+这些规则引用了 `/workspace`，应用需要在创建沙盒或打开会话时显式挂载这个卷。权限规则不会创建卷，引用未挂载的卷会导致会话创建失败。示例中 `reports` 禁止读取 `/workspace/private`，同时禁止写入 `/workspace/locked` 和管理员限制的 `/workspace/managed`。网络策略支持 `deny`、`allowlist` 与 `allow` 的表达。域名交集按相同条目匹配，内置后端目前只接受有效策略为 `deny` 的任务。
 
 ## 配置排错
 

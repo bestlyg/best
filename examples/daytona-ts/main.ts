@@ -1,7 +1,12 @@
 // Only --live allocates a billable Daytona sandbox.
 import { parseArgs } from "node:util";
 import { Daytona } from "@daytona/sdk";
-import { MemoryVolume, Sandbox, SyncBackend } from "best-sandbox";
+import {
+  VolumeCapabilities,
+  MemoryVolume,
+  Sandbox,
+  SyncBackend,
+} from "best-sandbox";
 
 const code = "cp /assets/orders.csv /workspace/report.csv";
 const {
@@ -69,7 +74,14 @@ const box = Sandbox.create({
   runtimes: ["bash"],
 });
 try {
-  const session = await box.spawn();
+  const session = await box.spawn({
+    mounts: {
+      "/workspace": new MemoryVolume(
+        {},
+        { capabilities: VolumeCapabilities.readWrite() },
+      ),
+    },
+  });
   await session.bash(code, { timeout: 120 });
   console.log(await session.vfs.readFile("/workspace/report.csv"));
 } finally {

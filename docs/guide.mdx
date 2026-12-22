@@ -115,7 +115,7 @@ report-1
 ## 生命周期
 
 1. [Sandbox](./concepts/sandbox) 定义哪些能力可以共享，并绑定一个[隔离键](./concepts/identity)，省略时自动生成。
-2. [Session](./concepts/session) 对应一次 `spawn`，包含独立工作区。[Scope](./concepts/scope) 将隔离键、逻辑会话编号和执行编号传入受信回调。
+2. [Session](./concepts/session) 对应一次 `spawn`，本例为它挂载独立的可写内存卷。[Scope](./concepts/scope) 将隔离键、逻辑会话编号和执行编号传入受信回调。
 3. 首次[执行](./concepts/execution)按需打开后端。相同会话里的脚本串行运行，文件可以传给下一次调用。
 4. 导出必要结果，等待工具调用完成并关闭会话，最后关闭 Sandbox。
 
@@ -123,7 +123,7 @@ report-1
 
 ## 路径和持久化
 
-[工作区路径](./concepts/workspace#paths)为 `/workspace`。宿主调用 `read_file("/workspace/report.txt")` 或 `readFile("/workspace/report.txt")`。脚本从当前目录读取 `workspace/report.txt`。会话关闭后，默认工作区随之释放。
+本例在 `spawn` 时显式把可写内存卷挂到 `/workspace`。宿主用 `read_file("/workspace/report.txt")` 或 `readFile("/workspace/report.txt")`，脚本从视图根目录读取 `workspace/report.txt`。SDK 不添加默认挂载。换用其他目录或复用同一个卷，见[挂载与保留期限](./concepts/workspace#paths)。
 
 | 希望实现 | 下一步 |
 |---|---|

@@ -3,6 +3,8 @@ import { copyFile, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  MemoryVolume,
+  VolumeCapabilities,
   BackendExecution,
   Sandbox,
   SandboxBackend,
@@ -74,7 +76,14 @@ class CopyBackend extends SandboxBackend {
 
 const box = Sandbox.create({ backend: new CopyBackend(), runtimes: ["bash"] });
 try {
-  const session = await box.spawn();
+  const session = await box.spawn({
+    mounts: {
+      "/workspace": new MemoryVolume(
+        {},
+        { capabilities: VolumeCapabilities.readWrite() },
+      ),
+    },
+  });
   await session.vfs.writeFile("/workspace/input.txt", "report,42");
   await session.bash(copy);
   console.log(await session.vfs.readFile("/workspace/report.txt"));

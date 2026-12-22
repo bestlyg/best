@@ -223,7 +223,7 @@ export type SandboxServices = Record<
 export type BackendFileTree = Record<string, string | null>;
 /** A single worker protocol for inline source and mounted scripts. */
 export type BackendFrame = {
-  protocol: 9;
+  protocol: 10;
   limits?: ResourceLimits;
   workspaceCache?: string;
   collectOnFailure?: boolean;

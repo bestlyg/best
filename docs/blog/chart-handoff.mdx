@@ -48,20 +48,20 @@ import ChartRevision from "../../theme/ChartRevision"
 
 ```python
 import asyncio
-from best_sandbox import Sandbox
+from best_sandbox import MemoryVolume, VolumeCapabilities, Sandbox
 
 
 async def main():
     box = Sandbox.create()
     try:
-        async with box.spawn() as first:
+        async with box.spawn(mounts={"/workspace": MemoryVolume(capabilities=VolumeCapabilities.read_write())}) as first:
             csv = "地区,销量\n海湾,42\n西岭,68\n江城,0\n松林,\n"
             await first.vfs.write_file("/workspace/sales.csv", csv)
-            saved = await first.snapshot()
+            saved = await first.snapshot("/workspace")
             await first.vfs.write_file("/workspace/sales.csv", csv.replace("42", "85"))
 
-        async with box.spawn() as second:
-            await second.restore(saved)
+        async with box.spawn(mounts={"/workspace": MemoryVolume(capabilities=VolumeCapabilities.read_write())}) as second:
+            await second.restore(saved, mount="/workspace")
             result = await second.python("""
 import csv
 with open("workspace/sales.csv", encoding="utf-8") as f:
@@ -88,7 +88,7 @@ asyncio.run(main())
 松林 未上报
 ```
 
-这里特意把 CSV 写到了 `/workspace`。默认的[工作区快照](../concepts/archive)只保存工作区。假如脚本一直读 `assets/sales.csv`，我却只保存了工作区里的绘图代码，恢复时再次打开输入卷，看到的很可能已经是 85 台。
+这里特意把 CSV 写到了 `/workspace`，因为[快照](../concepts/archive)只保存显式指定的卷。假如脚本一直读 `assets/sales.csv`，我却只保存了工作区里的绘图代码，恢复时再次打开输入卷，看到的很可能已经是 85 台。
 
 示例把压缩包保存在宿主进程的变量里。跨进程继续任务，需要宿主持久保存快照，并在读取时重新核对访问权限。保留几天、谁能取回，都得由应用决定。
 

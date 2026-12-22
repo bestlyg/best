@@ -49,7 +49,7 @@ function workspaceShell(w: World) {
     !w.policy.additionalWritableRoots?.length &&
     ["macos", "docker"].includes(w.box.backend.name) &&
     w.stats.mounts.every(
-      (p) => p === "/workspace" || w.session.scope.permissions.denies(p, true),
+      (p) => p === w.cwd || w.session.scope.permissions.denies(p, true),
     )
   );
 }
@@ -91,14 +91,15 @@ export async function nativeBash(
   if (
     cap.cwd !== ready ||
     base !== ready ||
-    posix.basename(ready) !== "workspace"
+    (w.cwd !== "/" && posix.basename(ready) !== w.cwd.slice(1))
   )
     throw Error("来宾工作目录与当前会话不一致");
   const cwd = posix.resolve(base, args.workdir ?? ".");
-  const logical = "/" + posix.relative(posix.dirname(ready), cwd);
+  const logical =
+    "/" + posix.relative(w.cwd === "/" ? ready : posix.dirname(ready), cwd);
   const root = "/" + logical.split("/")[1];
   if (
-    !w.stats.mounts.includes(root) ||
+    (!(w.cwd === "/" && logical === "/") && !w.stats.mounts.includes(root)) ||
     root === "/dsh-runtime" ||
     w.session.scope.permissions.denies(logical)
   )

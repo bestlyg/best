@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:DirectoryVolume -->
 
-类 · `from best_sandbox import DirectoryVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/volumes.py#L319)
+类 · `from best_sandbox import DirectoryVolume` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/python/src/best_sandbox/volumes.py#L329)
 
 **方法索引**　[`__init__`](#directoryvolume-init) · [`execution_view`](#directoryvolume-execution-view) · [`list_tree`](#directoryvolume-list-tree) · [`metadata_sizes`](#directoryvolume-metadata-sizes) · [`search_candidates`](#directoryvolume-search-candidates) · [`stat`](#directoryvolume-stat) · [`listdir`](#directoryvolume-listdir) · [`iterdir`](#directoryvolume-iterdir) · [`read`](#directoryvolume-read) · [`read_range`](#directoryvolume-read-range) · [`commit`](#directoryvolume-commit) · [`unlink`](#directoryvolume-unlink) · [`mkdir`](#directoryvolume-mkdir) · [`rmdir`](#directoryvolume-rmdir) · [`rename`](#directoryvolume-rename)
 
@@ -22,6 +22,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="directoryvolume-mode" data-path="mode" href="#directoryvolume-mode"><code>mode</code></a><br><code class="api-type">Literal&#91;"sync", "bind"&#93;</code><br><small>属性 · 调用约定</small> | 目录投影模式。sync 准备同步副本，bind 将整个宿主目录交给本地 Linux 或 Docker。 |
 | <a class="api-member" id="directoryvolume-root" data-path="root" href="#directoryvolume-root"><code>root</code></a><br><code class="api-type">Path</code><br><small>属性 · 调用约定</small> | 解析后的宿主根目录。调用方需保证执行期间该目录内的条目不会被外部进程替换。 |
 | <a class="api-member" id="directoryvolume-capabilities" data-path="capabilities" href="#directoryvolume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>属性 · 调用约定</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
+| <a class="api-member" id="directoryvolume-sync-only" data-path="sync_only" href="#directoryvolume-sync-only"><code>sync_only</code></a><br><code class="api-type">bool</code><br><small>只读 · 属性</small> | 是否要求同步副本。为真时即使后端支持实时挂载也按提交策略回写。默认关闭，可写内存卷和同步目录卷默认开启。直挂仍需显式授权。 |
 | <a class="api-member" id="directoryvolume-range-mode" data-path="range_mode" href="#directoryvolume-range-mode"><code>range_mode</code></a><br><code class="api-type">Literal&#91;'whole', 'range', 'adaptive'&#93;</code><br><small>只读 · 属性</small> | 实时读取策略。whole 走有界整读，range 原生分块，adaptive 为可能整读的分块请求预留回退额度。 |
 
 ## `__init__`
@@ -153,6 +154,11 @@ class DirectoryVolume(Volume):
         capabilities: VolumeCapabilities = VolumeCapabilities(),
         mode: Literal["sync", "bind"] = "sync",
     ): ...
+
+    @property
+    def sync_only(self) -> bool:
+        """Directory mounts use a staged copy unless explicitly bound."""
+        ...
 
     async def listdir(self, path: str) -> list[VolumeEntry]: ...
 

@@ -24,7 +24,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="winfspbackend-read-only-fuse" data-path="read_only_fuse" href="#winfspbackend-read-only-fuse"><code>read_only_fuse</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `False` · 调用约定 · 来自 [SandboxBackend](./sandboxbackend)</small> | 仅限制 FUSE 挂载。为真时拒绝可写的实时卷，其他模式仍由各自的规则决定。 |
 | <a class="api-member" id="winfspbackend-name" data-path="name" href="#winfspbackend-name"><code>name</code></a><br><code class="api-type">str</code><br><small>属性 · 默认 `'winfsp'` · 调用约定</small> | 区分后端的名称，记录到每个生命周期事件的 backend 字段。 |
 | <a class="api-member" id="winfspbackend-supports-incremental" data-path="supports_incremental" href="#winfspbackend-supports-incremental"><code>supports_incremental</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `True` · 调用约定</small> | 是否可按块交换工作区差异。声明不支持时，SDK 在创建阶段拒绝 incremental。 |
-| <a class="api-member" id="winfspbackend-volume-mode" data-path="volume_mode" href="#winfspbackend-volume-mode"><code>volume_mode</code></a><br><code class="api-type">Literal&#91;"sync", "fuse"&#93;</code><br><small>属性 · 调用约定</small> | sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，私有工作区仍会暂存。 |
+| <a class="api-member" id="winfspbackend-volume-mode" data-path="volume_mode" href="#winfspbackend-volume-mode"><code>volume_mode</code></a><br><code class="api-type">Literal&#91;"sync", "fuse"&#93;</code><br><small>属性 · 调用约定</small> | sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，可写内存卷仍会暂存。 |
 | <a class="api-member" id="winfspbackend-python" data-path="python" href="#winfspbackend-python"><code>python</code></a><br><code class="api-type">str &#124; None</code><br><small>属性 · 调用约定</small> | 系统级 Python 可执行文件路径。省略时在宿主 PATH 上查找 python.exe，AppContainer 必须能读取该安装目录。 |
 
 ## `__init__`
@@ -32,7 +32,7 @@ pageClass: api-reference api-detail
 | [`WinFspBackend`](#winfspbackend) · `__init__` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="winfspbackend-init" data-path="__init__" href="#winfspbackend-init"><code>&#95;&#95;init&#95;&#95;()</code></a><br><code class="api-type"><a href="./winfspbackend">WinFspBackend</a></code><br><small>构造</small> | 使用 AppContainer 和 Job Object 启动 Windows 进程。默认使用 WinFsp 2.x，每个实时卷需要一个空闲盘符和目录符号链接权限。sync 不加载驱动。两种模式均不支持宿主命令。 |
-| <a class="api-member" id="winfspbackend-init-volume-mode" data-path="__init__.volume_mode" href="#winfspbackend-init-volume-mode"><code>volume_mode</code></a><br><code class="api-type">Literal&#91;"sync", "fuse"&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `'fuse'` · 调用约定</small> | sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，私有工作区仍会暂存。 |
+| <a class="api-member" id="winfspbackend-init-volume-mode" data-path="__init__.volume_mode" href="#winfspbackend-init-volume-mode"><code>volume_mode</code></a><br><code class="api-type">Literal&#91;"sync", "fuse"&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `'fuse'` · 调用约定</small> | sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，可写内存卷仍会暂存。 |
 | <a class="api-member" id="winfspbackend-init-python" data-path="__init__.python" href="#winfspbackend-init-python"><code>python</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 系统级 Python 可执行文件路径。省略时在宿主 PATH 上查找 python.exe，AppContainer 必须能读取该安装目录。 |
 
 ## `close`

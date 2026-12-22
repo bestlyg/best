@@ -6,6 +6,7 @@ import pytest
 from best_sandbox._budget import Budget
 from best_sandbox._metadata import DirectoryCache
 from pydantic import BaseModel
+from volume_fixtures import work_mounts
 
 pytestmark = pytest.mark.asyncio
 
@@ -70,7 +71,7 @@ async def test_ephemeral_resources_and_revocation():
 
 async def test_sync_report_manual_conflict():
     box = b.Sandbox.create(workspace_commit="manual")
-    async with box.spawn() as s:
+    async with box.spawn(mounts=work_mounts()) as s:
         await s.bash("echo a >workspace/a; echo b >workspace/b")
         assert s.last_sync.status == "pending" and len(s.last_sync.pending) == 2
         await s.commit()

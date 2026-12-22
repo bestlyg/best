@@ -20,6 +20,7 @@ pageClass: api-reference api-detail
 | [`GeneratedVolume`](#generatedvolume) · 成员与类型 | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="generatedvolume-capabilities" data-path="capabilities" href="#generatedvolume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>属性 · 来自 [Volume](./volume)</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
+| <a class="api-member" id="generatedvolume-synconly" data-path="syncOnly" href="#generatedvolume-synconly"><code>syncOnly</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性 · 来自 [Volume](./volume)</small> | 是否要求同步副本。为真时即使后端支持实时挂载也按提交策略回写。默认关闭，可写内存卷和同步目录卷默认开启。直挂仍需显式授权。 |
 | <a class="api-member" id="generatedvolume-rangemode" data-path="rangeMode" href="#generatedvolume-rangemode"><code>rangeMode</code></a><br><code class="api-type">"whole" &#124; "range" &#124; "adaptive"</code><br><small>只读 · 属性 · 来自 [Volume](./volume)</small> | 实时读取策略。whole 走有界整读，range 原生分块，adaptive 为可能整读的分块请求预留回退额度。 |
 
 ## `constructor`

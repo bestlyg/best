@@ -157,8 +157,13 @@ function tempRoot(docker: boolean) {
   }
   return base;
 }
-function prune(cache: string, files: BackendFileTree) {
-  const keys = new Set(Object.values(files));
+function prune(cache: string, mounts: BackendFrame["mounts"]) {
+  // Retain a cached body while any synchronized mount references it.
+  const keys = new Set(
+    Object.values(mounts).flatMap((m) =>
+      m.mode === "sync" ? Object.values(m.files) : [],
+    ),
+  );
   for (const key of fs.readdirSync(cache))
     if (!key.startsWith(".") && !keys.has(key)) fs.unlinkSync(join(cache, key));
 }
@@ -201,7 +206,6 @@ export async function stage(
     Object.keys(files).length <= (limits.files ?? 4096),
     "File count limit exceeded",
   );
-  if (cache) prune(cache, files);
   for (const [path, value] of Object.entries(files)) {
     const dest = join(root, relative(path));
     if (checks) for (const name of path.split("/")) checks.component(name);
@@ -242,7 +246,7 @@ export async function stage(
           const length = Math.min(size - offset, MiB);
           const data = Buffer.from(
             await callback("workspace", {
-              path,
+              path: basename(root) + "/" + path,
               method: "get",
               offset,
               length,
@@ -272,20 +276,19 @@ export async function collect(
   before: BackendFileTree,
   limits: ResourceLimits,
   cache?: string,
+  budget = {
+    bytes: Math.min(limits.workspaceBytes ?? 32 * MiB, 32 * MiB),
+    files: limits.files ?? 4096,
+  },
 ) {
   const checks = await fileChecks();
   const files: BackendFileTree = Object.create(null);
-  let remaining = Math.min(
-    limits.workspaceBytes ?? 256 * MiB,
-    cache ? 256 * MiB : 32 * MiB,
-  );
-  let count = 0;
   async function visit(dir: string, prefix = "") {
     checks?.safe(dir);
     check(fs.lstatSync(dir).isDirectory(), "Unsafe sandbox directory");
     const folder = await fs.promises.opendir(dir);
     for await (const item of folder) {
-      check(++count <= (limits.files ?? 4096), "File count limit exceeded");
+      check(budget.files-- > 0, "File count limit exceeded");
       const path = relative(prefix + item.name),
         p = join(dir, item.name),
         st = fs.lstatSync(p);
@@ -297,10 +300,11 @@ export async function collect(
       }
       check(st.isFile() && st.nlink === 1, "Unsafe sandbox file");
       check(
-        st.size <= Math.min(remaining, limits.fileBytes ?? 64 * MiB, 64 * MiB),
+        st.size <=
+          Math.min(budget.bytes, limits.fileBytes ?? 64 * MiB, 64 * MiB),
         "Workspace limit exceeded",
       );
-      remaining -= st.size;
+      budget.bytes -= st.size;
       const fd = fs.openSync(
         p,
         fs.constants.O_NOFOLLOW |
@@ -326,7 +330,7 @@ export async function collect(
       if (before[path] !== id) {
         for (let offset = 0; offset < data.length; offset += MiB)
           await callback("workspace", {
-            path,
+            path: basename(root) + "/" + path,
             method: "put",
             offset,
             data: data.subarray(offset, offset + MiB).toString("base64"),
@@ -336,7 +340,6 @@ export async function collect(
     }
   }
   await visit(root);
-  if (cache) prune(cache, files);
   return files;
 }
 
@@ -1141,7 +1144,7 @@ class Container {
         "--user",
         user,
         "-e",
-        "BEST_SANDBOX_WORKSPACE=/workspace",
+        "BEST_SANDBOX_ROOT=/",
       ];
       for (const key of ["HOME", "TMP", "TEMP", "TMPDIR"])
         launch.push("-e", key + "=/tmp");
@@ -1343,7 +1346,7 @@ async function run(root: string, cfg: Config, container: Container) {
     TMPDIR: tmp,
     TEMP: tmp,
     TMP: tmp,
-    BEST_SANDBOX_WORKSPACE: mac ? join(view, "workspace") : "/workspace",
+    BEST_SANDBOX_ROOT: mac ? view : "/",
     PATH: mac
       ? [bin, ...(py ? [dirname(py)] : []), "/usr/bin", "/bin"].join(":")
       : "/run/best/bin:/usr/local/bin:/usr/bin:/bin",
@@ -1404,7 +1407,7 @@ async function run(root: string, cfg: Config, container: Container) {
 
 const container = new Container();
 async function execute(cfg: Config): Promise<BackendReply> {
-  check(cfg.protocol === 9, "Invalid protocol");
+  check(cfg.protocol === 10, "Invalid protocol");
   check(["bash", "python", "js", "ts"].includes(cfg.kind), "Unknown runtime");
   const reserved = new Set(
     "PATH HOME TMPDIR TMP TEMP LANG ENV BASH_ENV NODE_OPTIONS NODE_PATH NODE_EXTRA_CA_CERTS NODE_V8_COVERAGE NODE_COMPILE_CACHE NODE_REDIRECT_WARNINGS BASHOPTS SHELLOPTS IFS CDPATH GLOBIGNORE PWD OLDPWD SHLVL _".split(
@@ -1482,6 +1485,7 @@ async function execute(cfg: Config): Promise<BackendReply> {
         );
     }
   }
+  if (cache) prune(cache, cfg.mounts);
   const reuse = container.id && container.key === container.fingerprint(cfg);
   if (!reuse) container.close();
   const root = reuse ? container.root! : fs.mkdtempSync(join(base, "bs-")),
@@ -1544,13 +1548,7 @@ async function execute(cfg: Config): Promise<BackendReply> {
               callback("volume", frame),
             ),
           );
-        else if (m.mode === "sync")
-          await stage(
-            p,
-            m.files,
-            limits,
-            key === "workspace" ? cache : undefined,
-          );
+        else if (m.mode === "sync") await stage(p, m.files, limits, cache);
         else if (m.mode === "fuse" && !docker && !windows) {
           const count = Object.values(cfg.mounts).filter(
             (m) => m.mode === "fuse",
@@ -1592,15 +1590,23 @@ async function execute(cfg: Config): Promise<BackendReply> {
     }
     if (!result.outputLimited && (!result.exitCode || cfg.collectOnFailure)) {
       const trees: Record<string, BackendFileTree> = Object.create(null);
+      const budget = cache
+        ? {
+            bytes: limits.workspaceBytes ?? 256 * MiB,
+            files: limits.files ?? 4096,
+          }
+        : undefined;
       for (const [name, m] of Object.entries(cfg.mounts)) {
         if (m.mode === "sync" && m.writable)
           m.files = trees[name] = await collect(
             join(view, name),
             m.files,
             limits,
-            name === "workspace" ? cache : undefined,
+            cache,
+            budget,
           );
       }
+      if (cache) prune(cache, cfg.mounts);
       result.trees = trees;
       if (container.id && !result.exitCode) {
         keep = true;

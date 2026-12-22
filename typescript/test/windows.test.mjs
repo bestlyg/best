@@ -1,3 +1,4 @@
+import { workMounts } from "./mounts.mjs";
 import { z } from "zod";
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -231,7 +232,7 @@ test("ProjFS projects only authorized read-only volumes and shares whole-file do
     },
     permissions: new b.SandboxPermissions({ denyRead: ["/assets/secret"] }),
   });
-  const s = await box.spawn();
+  const s = await box.spawn({ mounts: workMounts() });
   try {
     assert.equal((await s.ts("1")).stdout, "ok");
   } finally {
@@ -260,7 +261,7 @@ for (const name of ["winfsp", "wsl", "projfs"]) {
           ),
         },
       });
-      const s = await box.spawn();
+      const s = await box.spawn({ mounts: workMounts() });
       try {
         await s.vfs.writeFile(
           "/workspace/main.mts",
@@ -276,7 +277,7 @@ for (const name of ["winfsp", "wsl", "projfs"]) {
             'assert.equal(readFileSync("output/a","utf8"),n)',
             'import {tmpdir} from "node:os"',
             'import {basename,join} from "node:path"',
-            "const root=process.env.BEST_SANDBOX_WORKSPACE!",
+            'const root=process.env.BEST_SANDBOX_ROOT!+"/workspace"',
             'if (basename(root)!=="workspace" || tmpdir()===root) throw Error("unexpected workspace")',
             'if (tmpdir()!==process.env.TMPDIR || process.env.TMP!==tmpdir() || process.env.TEMP!==tmpdir()) throw Error("inconsistent temporary directory")',
             'writeFileSync(join(tmpdir(),"temp"),n)',

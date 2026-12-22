@@ -6,6 +6,7 @@ from tempfile import TemporaryDirectory
 
 import best_sandbox as b
 import pytest
+from volume_fixtures import work_mounts
 
 IMAGE = "python:3.12-slim"
 docker = pytest.mark.skipif(not os.getenv("BEST_TEST_DOCKER"), reason="needs Docker")
@@ -202,7 +203,10 @@ async def test_docker_session(mode):
         backend=NamedDocker(IMAGE, lifecycle="session"), workspace_mode=mode
     )
     try:
-        async with box.spawn() as a, box.spawn() as other:
+        async with (
+            box.spawn(mounts=work_mounts()) as a,
+            box.spawn(mounts=work_mounts()) as other,
+        ):
             one = await a.bash(
                 "echo $HOSTNAME; echo first >/workspace/a; touch /tmp/marker",
                 env={"ONLY_ONE": "x"},

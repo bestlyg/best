@@ -39,21 +39,34 @@ export function search(
     const single = !!spill || !(await vfs.stat(root)).isDir;
     if (single && glob) throw Error("Glob requires a directory");
     const prefix = single ? posix.dirname(root) : root;
-    const paths = single
-      ? [root]
-      : await vfs.find(
-          root,
-          pattern,
-          glob ? undefined : args.pattern,
-          Math.min(4096, limits.volumeEntries ?? 4096),
-          signal,
+    const paths = single ? [root] : [];
+    if (!single) {
+      const limit = Math.min(4096, limits.volumeEntries ?? 4096);
+      const roots =
+        root === "/"
+          ? (await vfs.listDir("/", limit))
+              .filter((e) => e.name !== "dsh-runtime")
+              .map((e) => "/" + e.name)
+          : [root];
+      for (const dir of roots) {
+        if (paths.length >= limit) throw Error("搜索文件超出上限");
+        paths.push(
+          ...(await vfs.find(
+            dir,
+            root === "/" ? "**/*" : pattern,
+            glob ? undefined : args.pattern,
+            limit - paths.length,
+            signal,
+          )),
         );
+      }
+    }
     const tmp = await mkdtemp(join(tmpdir(), "best-search-"));
     try {
       let left = Math.min(16 << 20, limits.syncInputBytes ?? Infinity);
       for (const path of paths) {
         signal?.throwIfAborted();
-        const relative = path.slice(prefix.length + 1);
+        const relative = posix.relative(prefix, path);
         if (
           !relative ||
           relative.split("/").some((x) => !x || x === "." || x === "..") ||
@@ -100,7 +113,9 @@ export function search(
       });
       const display = (s: string) => {
         const path = posix.join(prefix, s.replaceAll("\\", "/"));
-        return path.startsWith("/workspace/") ? path.slice(11) : path;
+        return w.cwd === "/" || path.startsWith(w.cwd + "/")
+          ? posix.relative(w.cwd, path)
+          : path;
       };
       return glob
         ? {

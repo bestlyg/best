@@ -907,6 +907,9 @@ async function verify() {
   await exact("授权并加入草稿").click();
   await exact("确认").click();
   await exact("/inbox · 宿主文件夹").waitFor();
+  await button(/^默认工作目录 ·/).click();
+  await exact("/inbox").click();
+  assert.equal(decode(await downloadToml("下载 TOML")).cwd, "/inbox");
   assert.equal(
     decode(await downloadToml("下载 TOML")).mounts.inbox.writable,
     false,
@@ -917,6 +920,7 @@ async function verify() {
     .filter({ hasText: "/inbox" })
     .getByText("移除挂载")
     .click();
+  assert.equal(decode(await downloadToml("下载 TOML")).cwd, "/");
   await p
     .locator(".bs-volume")
     .filter({ hasText: "/inbox" })

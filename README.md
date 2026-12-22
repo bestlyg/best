@@ -8,7 +8,7 @@
 - Connect an existing isolated job service with [SyncBackend](https://bestlyg.github.io/best-sandbox/backend/sync). The callback receives paths and bytes and returns explicit changes. The service owns isolation, deadlines and cleanup.
 - Use the standard local, container and remote execution backends implemented independently by each SDK. [Extend SandboxBackend or use SandboxBackend.create](https://bestlyg.github.io/best-sandbox/backend/custom) to connect your own platform. Supply `run` for independent calls or `open` for a session-scoped `BackendExecution`. Opt into command callbacks, incremental transfers and network policies explicitly. Import optional process and file helpers from `best_sandbox.backends` or `best-sandbox/backend`.
 
-The Python SDK needs Python 3.11+. The Node SDK needs Node.js 22.19+. The local 0.10.0 build supports macOS with Seatbelt and Linux with Bubblewrap. On macOS, readable, listable, read-only service volumes default to [WebDAV](https://bestlyg.github.io/best-sandbox/volumes/webdav) via the built-in `mount_webdav` client. Writable volumes, private workspaces and directory mounts default to sync. Choose `sync` to avoid mounting or `fuse` to opt into macFUSE. Linux uses FUSE by default. Docker uses a preloaded image. Supported remote Linux backends can provision the corresponding Python or JavaScript module from the SDK. The guest still needs the enabled interpreters and [system dependencies](https://bestlyg.github.io/best-sandbox/concepts/protocol#guest-setup). See [backend prerequisites](https://bestlyg.github.io/best-sandbox/backends) before running untrusted input.
+The Python SDK needs Python 3.11+. The Node SDK needs Node.js 22.19+. The local 0.10.0 build supports macOS with Seatbelt and Linux with Bubblewrap. On macOS, readable, listable, read-only service volumes default to [WebDAV](https://bestlyg.github.io/best-sandbox/volumes/webdav) via the built-in `mount_webdav` client. Writable volumes and directory mounts default to sync. Choose `sync` to avoid mounting or `fuse` to opt into macFUSE. Linux uses FUSE by default. Docker uses a preloaded image. Supported remote Linux backends can provision the corresponding Python or JavaScript module from the SDK. The guest still needs the enabled interpreters and [system dependencies](https://bestlyg.github.io/best-sandbox/concepts/protocol#guest-setup). See [backend prerequisites](https://bestlyg.github.io/best-sandbox/backends) before running untrusted input.
 
 Windows support is experimental. The Windows SDK defaults to [WSL2](https://bestlyg.github.io/best-sandbox/backend/wsl) with Bubblewrap and the corresponding SDK interpreter in the distribution. For live Node FUSE mounts, the distribution must be able to load the Linux build of `koffi`. To run containers, choose `DockerSandboxBackend` explicitly.
 
@@ -49,9 +49,11 @@ pnpm add best-sandbox
 ```
 
 ```ts
-import { Sandbox } from "best-sandbox"
+import { MemoryVolume, Sandbox, VolumeCapabilities } from "best-sandbox"
 
-const session = await Sandbox.create().spawn()
+const session = await Sandbox.create().spawn({
+  mounts: { "/workspace": new MemoryVolume({}, { capabilities: VolumeCapabilities.readWrite() }) }
+})
 try {
   const result = await session.bash("echo hello > workspace/message")
   if (result.exitCode) throw Error(result.stderr)
@@ -63,9 +65,9 @@ try {
 
 The default direct SDK dependencies are Pydantic for Python and Zod for TypeScript. See [optional features](https://bestlyg.github.io/best-sandbox/dependencies#install) for installation by feature. Python HTTP volumes need `uv add 'best-sandbox[http]'`. Node uses `pnpm add smol-toml@^1.4.2` to read TOML files. Passing an options object needs no parser. For Node FUSE or native Windows execution, run `pnpm add koffi@^3.5.0` in the execution environment.
 
-The SDK uses `/workspace` for session files, snapshots and incremental transfers. Scripts can use `$BEST_SANDBOX_WORKSPACE` for the actual workspace directory and `$TMPDIR` for temporary files. The backend sets both variables, including native paths on macOS and Windows. Mount inputs such as `/project` or `/assets` through `mounts`. Set `cwd` to run a script from a mounted directory. See [workspace and temporary files](https://bestlyg.github.io/best-sandbox/concepts/workspace#paths).
+The SDK mounts only the volumes you provide. With no mounts, the VFS root is empty. Use any available top-level path such as `/project` or `/workspace`. Scripts start at the view root unless you set `cwd`. Use `BEST_SANDBOX_ROOT` to locate that root and `TMPDIR` for temporary files, including on macOS and Windows where native paths vary. See [volumes and temporary files](https://bestlyg.github.io/best-sandbox/concepts/workspace#paths).
 
-Temporary files are outside the workspace and its snapshots. A reused Docker container can retain them until the container is removed. The default memory workspace is discarded on session close. Supply a private writable volume for persistence. Close each session after retrieving its output. Calling `await box.close()` closes all remaining sessions, releases the backend and prevents new sessions.
+Temporary files are outside the workspace and its snapshots. A reused Docker container can retain them until the container is removed. Reuse a volume to share files across sessions, or allocate a new one per session for isolation. Close each session after retrieving its output. Calling `await box.close()` closes all remaining sessions, releases the backend and prevents new sessions.
 
 Use `[sandbox]` and its subtables in SDK TOML files. Pass the inner object to `SandboxConfig` in code. Load only trusted files. Later files override individual limits, lifecycle settings and environment variables. When overriding the backend, explicitly declare inherited mounts or clear them with an empty `[sandbox.mounts]` table. DSH reserves `[host.manager]` and `[host.routing]` for its global settings.
 
@@ -96,7 +98,7 @@ const source = new MemoryVolume({ "plan.txt": "42" })
 const box = Sandbox.create({ mounts: { "/input": source } })
 ```
 
-A session can read `/input/plan.txt` through the SDK or `input/plan.txt` from a script. Only `spawn` accepts a custom volume at `/workspace`. Paths must be unique across shared and session settings. The SDK copies the bindings and keeps the same volume instances.
+A session can read `/input/plan.txt` through the SDK or `input/plan.txt` from a script. Both `create` and `spawn` accept `/workspace`. Paths must be unique across shared and session settings. The SDK copies the bindings and keeps the same volume instances.
 
 Use `set_resource` or `setResource` to replace a session's dynamic read-only mount between scripts. For a large remote input, [HttpVolume](https://bestlyg.github.io/best-sandbox/volumes/http) can fetch validated ranges on demand. Pass literal `argv`, a mounted `cwd` and text `stdin` to a script. Declare `positionals` and optional file input and output fields on a typed command when it needs data produced by the running script.
 
@@ -106,25 +108,25 @@ Directory listings return `VolumeEntry` objects with `name`, `type` (`file` or `
 
 ## Run a project and save its workspace
 
-For repeated runs, set `workspace_mode="incremental"` in Python or `workspaceMode: "incremental"` in Node. The backend verifies content digests and transfers changed files in blocks. The [commit policy](https://bestlyg.github.io/best-sandbox/concepts/workspace) defaults to `success`. Choose `completed` for diagnostic files after a nonzero exit or `manual` to inspect the result before calling `commit()` or `discard()`. Use `WorkspaceHistory` with a trusted volume for deduplicated versions.
+For repeated runs, set `workspace_mode="incremental"` in Python or `workspaceMode: "incremental"` in Node. All synchronized mounts participate. The backend verifies content digests and transfers changed files in blocks. The [commit policy](https://bestlyg.github.io/best-sandbox/concepts/workspace) defaults to `success`. Choose `completed` for diagnostic files after a nonzero exit or `manual` to inspect the result before calling `commit()` or `discard()`. Use `WorkspaceHistory` with a trusted volume for deduplicated versions.
 
 Configure `ResourceLimits` on the host. To share instance capacity across trusted workers, start the Python [InstanceManager](https://bestlyg.github.io/best-sandbox/backend/pool#manager) and connect either SDK with `ManagedBackend`. Keep the Unix socket private and check identity and authorization before creating a lease.
 
-Use [VirtualFileSystem](https://bestlyg.github.io/best-sandbox/volumes/vfs) to prepare mounts before starting compute. Pass shared inputs to `Sandbox.create` and private workspaces to `spawn`. The session exposes the effective view as `session.vfs`. The following snippets use an open session. Python includes ZIP support. For Node, install `pnpm add fflate@^0.8.4` to export a snapshot and `pnpm add yauzl@^3.4.0` to restore or read a ZIP.
+Use [VirtualFileSystem](https://bestlyg.github.io/best-sandbox/volumes/vfs) to prepare mounts before starting compute. Pass shared inputs to `Sandbox.create` and private workspaces to `spawn`. The session exposes the effective view as `session.vfs`. The following snippets use an open session with a writable volume at `/workspace`. Python includes ZIP support. For Node, install `pnpm add fflate@^0.8.4` to export a snapshot and `pnpm add yauzl@^3.4.0` to restore or read a ZIP.
 
 ```python
 await session.vfs.write_file("/workspace/main.py", "print(6 * 7)")
 result = await session.run_file("/workspace/main.py")
 if result.exit_code:
     raise RuntimeError(result.stderr)
-data = await session.snapshot()
+data = await session.snapshot("/workspace")
 ```
 
 ```ts
 await session.vfs.writeFile("/workspace/main.mts", "const n: number = 6; console.log(n * 7)")
 const result = await session.runFile("/workspace/main.mts")
 if (result.exitCode) throw Error(result.stderr)
-const data = await session.snapshot()
+const data = await session.snapshot("/workspace")
 ```
 
 [File execution](https://bestlyg.github.io/best-sandbox/concepts/execution) selects an enabled runtime by extension and passes the actual filename to the interpreter. Cube, E2B, SSH MicroVM and AgentENV [verify or upload their SDK execution module](https://bestlyg.github.io/best-sandbox/concepts/protocol#guest-setup) when opening an instance. The guest still needs Bash, Bubblewrap and the selected interpreters. The host can save the ZIP and call `await nextSession.restore(data)` in a fresh session, including one using another backend or SDK. [Snapshot and restore](https://bestlyg.github.io/best-sandbox/concepts/archive) share the script queue. Replacement requires explicit opt-in and may delete visible files. Inline script calls do not save source files.
@@ -135,7 +137,7 @@ For optional [OpenDAL storage](https://bestlyg.github.io/best-sandbox/volumes/op
 
 The host chooses an optional [isolation key](https://bestlyg.github.io/best-sandbox/concepts/identity). Each Sandbox gets a random key by default. Use `Sandbox.create(identity="build")` in Python or `Sandbox.create({ identity: "build" })` in TypeScript for a stable key. When idle retention is enabled, E2B and Cube reuse a VM only within the same backend and matching identity key and version.
 
-Pass `session_id` or `sessionId` to `spawn` to group related runs. The execution ID distinguishes runs within that group. Each handle has its own default workspace. To keep files across sessions, mount the same authorized volume at `/workspace` or [restore a snapshot](https://bestlyg.github.io/best-sandbox/concepts/archive). To try the current source before publication, use the [workspace instructions](#development).
+Pass `session_id` or `sessionId` to `spawn` to group related runs. The execution ID distinguishes runs within that group. To keep files across sessions, reuse the same authorized volume or [restore a snapshot](https://bestlyg.github.io/best-sandbox/concepts/archive). To try the current source before publication, use the [workspace instructions](#development).
 
 ## TypeScript and JavaScript execution
 

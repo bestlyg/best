@@ -3,13 +3,14 @@ import json
 import best_sandbox as b
 import pytest
 from pydantic import BaseModel
+from volume_fixtures import work_mounts
 
 pytestmark = pytest.mark.asyncio
 
 
 async def test_script_input_and_sibling_import():
     box = b.Sandbox.create()
-    async with box.spawn() as s:
+    async with box.spawn(mounts=work_mounts()) as s:
         await s.vfs.mkdir("/workspace/out")
         await s.vfs.write_file("/workspace/module.py", "value=17")
         await s.vfs.write_file(
@@ -77,7 +78,7 @@ async def test_command_file_bridge():
         result_mode="streams",
     )
     box = b.Sandbox.create(commands=[cmd], workspace_mode="incremental")
-    async with box.spawn() as s:
+    async with box.spawn(mounts=work_mounts()) as s:
         for args in ["report --list", "--query report --list", "--list report"]:
             assert (await s.bash("scout " + args)).stdout == "report"
         assert (await s.bash("scout a --query b --list")).exit_code == 2
@@ -142,7 +143,7 @@ async def test_stream_budgets_and_chunked_file():
         workspace_commit="completed",
         limits=b.ResourceLimits(output_bytes=limit, stderr_bytes=limit),
     )
-    async with box.spawn() as s:
+    async with box.spawn(mounts=work_mounts()) as s:
         result = await s.bash("search small --output workspace/list")
         assert result.exit_code == 0 and len(result.stdout.encode()) == 84_292
         assert len(await s.vfs.download("/workspace/list")) == 83_215

@@ -1,4 +1,4 @@
-"""Incremental workspace transport. File bodies travel only on cache misses and changes."""
+"""Incremental transport for synchronized volumes. File bodies travel only on cache misses and changes."""
 
 import base64
 import re
@@ -6,8 +6,6 @@ import re
 from .volumes import VOLUME_MAX_BYTES, Volume, sha256_digest, validate_volume_path
 
 # SDK paths include a leading slash. worker trees use the mount name.
-WORKSPACE_NAME = "workspace"
-WORKSPACE = "/" + WORKSPACE_NAME
 BLOCK = 1 << 20
 
 
@@ -40,13 +38,14 @@ class Transfer:
         self.max_file = max_file
         self.max_total = max_total
         self.max_files = max_files
+        self.entries = 0
         self.source = {}
         self.received = {}
         self.sent_bytes = self.received_bytes = self.size = 0
         self._last = None
 
     async def describe(self, rel):
-        path = WORKSPACE + "/" + rel
+        path = "/" + rel
         v, p = self.vfs._resolve(path, "read")
         stat = await v.stat(p)
         size = stat.size
@@ -79,7 +78,7 @@ class Transfer:
                 BLOCK, size - offset, self.max_total - self.sent_bytes
             ):
                 raise ValueError("Invalid range")
-            v, p = self.vfs._resolve(WORKSPACE + "/" + path, "read")
+            v, p = self.vfs._resolve("/" + path, "read")
             if type(v).read_range is Volume.read_range:
                 if not self._last or self._last[0] != path:
                     self._last = path, await v.read(p, max_bytes=size)
@@ -105,22 +104,28 @@ class Transfer:
         self.received_bytes += len(block)
         return True
 
-    def verify(self, before, after):
-        if not isinstance(after, dict) or len(after) > self.max_files:
-            raise ValueError("Invalid workspace manifest")
-        total = 0
+    def verify(self, originals, updates):
+        """Verify all writable trees together before any volume receives a change."""
+        total = count = 0
         pending = set(self.received)
-        for path, key in after.items():
-            validate_volume_path(path)
-            if key is None:
-                continue
-            if before.get(path) == key:
-                total += self.source[path]
-                continue
-            data = self.received.get(path, b"")
-            if key != f"{len(data)}-{sha256_digest(data)}":
-                raise ValueError("Workspace digest mismatch")
-            pending.discard(path)
-            total += len(data)
+        for name, (before, _) in originals.items():
+            after = updates.get(name)
+            if after is None:
+                raise ValueError("Missing synchronized mount manifest")
+            count += len(after)
+            if count > self.max_files:
+                raise ValueError("Invalid workspace manifest")
+            for rel, key in after.items():
+                path = name + "/" + validate_volume_path(rel)
+                if key is None:
+                    continue
+                if before.get(rel) == key:
+                    total += self.source[path]
+                    continue
+                data = self.received.get(path, b"")
+                if key != f"{len(data)}-{sha256_digest(data)}":
+                    raise ValueError("Workspace digest mismatch")
+                pending.discard(path)
+                total += len(data)
         if pending or total > self.max_total:
             raise ValueError("Invalid workspace transfer")

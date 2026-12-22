@@ -2,6 +2,7 @@ import sys
 
 import best_sandbox as b
 import pytest
+from volume_fixtures import work_mounts
 
 pytestmark = pytest.mark.asyncio
 
@@ -10,15 +11,18 @@ async def test_history_reuses_blocks_and_restores_one_file():
     store = b.MemoryVolume(capabilities=b.VolumeCapabilities.read_write())
     history = b.WorkspaceHistory(store)
     box = b.Sandbox.create()
-    async with box.spawn() as s:
+    async with box.spawn(mounts=work_mounts()) as s:
         await s.vfs.mkdir("/workspace/sub")
         await s.vfs.upload("/workspace/sub/a", b"x" * (2 << 20))
         await s.vfs.write_file("/workspace/b", "before")
-        first = await history.capture(s)
-        assert await history.capture(s) == first and len(await store.listdir("")) == 3
+        first = await history.capture(s, "/workspace")
+        assert (
+            await history.capture(s, "/workspace") == first
+            and len(await store.listdir("")) == 3
+        )
         await s.vfs.write_file("/workspace/b", "after")
         await s.vfs.remove("/workspace/sub/a")
-        second = await history.capture(s)
+        second = await history.capture(s, "/workspace")
         assert await history.diff(first, second) == {
             "added": [],
             "changed": ["b"],
@@ -30,19 +34,19 @@ async def test_history_reuses_blocks_and_restores_one_file():
         assert await view.read_range("sub/a", (1 << 20) - 2, 4) == b"xxxx"
         with pytest.raises(PermissionError):
             await view.unlink("b")
-        await history.restore(s, first, path="sub/a")
+        await history.restore(s, first, mount="/workspace", path="sub/a")
         assert await s.vfs.read_file("/workspace/b") == "after"
         assert [len(chunk) async for chunk in history.read(first, "sub/a")] == [
             1 << 20,
             1 << 20,
         ]
         with pytest.raises(FileExistsError):
-            await history.restore(s, first)
-        await history.restore(s, first, replace=True)
-        assert await history.capture(s) == first
+            await history.restore(s, first, mount="/workspace")
+        await history.restore(s, first, mount="/workspace", replace=True)
+        assert await history.capture(s, "/workspace") == first
         await store.commit(first, b"[]", version=first)
         with pytest.raises(ValueError, match="digest"):
-            await history.restore(s, first, replace=True)
+            await history.restore(s, first, mount="/workspace", replace=True)
     await box.close()
 
 
@@ -53,7 +57,7 @@ async def test_limits_from_base_toml(tmp_path):
     )
     base = b.SandboxConfig.from_file(cfg)
     box = base.create()
-    async with box.spawn() as s:
+    async with box.spawn(mounts=work_mounts()) as s:
         assert (await s.bash("printf 123456789", max_output_bytes=1024)).exit_code != 0
         assert (await s.bash("sleep 5", timeout=5)).timed_out
         with pytest.raises(RuntimeError):
@@ -69,7 +73,7 @@ async def test_limits_from_base_toml(tmp_path):
 @pytest.mark.skipif(sys.platform not in ("darwin", "linux"), reason="Unix rlimits")
 async def test_cpu_and_file_limits():
     box = b.Sandbox.create(limits=b.ResourceLimits(cpu_seconds=1, file_bytes=4096))
-    async with box.spawn() as s:
+    async with box.spawn(mounts=work_mounts()) as s:
         assert (await s.bash("ulimit -t")).stdout.strip() == "1"
         timed = await s.bash("while :; do :; done", timeout=6)
         assert timed.exit_code != 0 and not timed.timed_out
@@ -138,9 +142,9 @@ async def test_history_range_checks_only_requested_blocks():
     history = b.WorkspaceHistory(store)
     box = b.Sandbox.create()
     try:
-        async with box.spawn() as s:
+        async with box.spawn(mounts=work_mounts()) as s:
             await s.vfs.upload("/workspace/x", b"a" * (1 << 20) + b"last")
-            view = await history.open(await history.capture(s))
+            view = await history.open(await history.capture(s, "/workspace"))
             await store.unlink(b.volumes.sha256_digest(b"last"))
             assert await view.read_range("x", 0, 2) == b"aa"
             with pytest.raises(FileNotFoundError):

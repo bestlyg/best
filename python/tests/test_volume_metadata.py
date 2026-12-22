@@ -132,7 +132,7 @@ async def test_authorized_pages_stat_and_no_cross_session_reuse():
     catalog = Catalog()
 
     async def check(cfg, call):
-        assert cfg["protocol"] == 9 and cfg["limits"]["directoryPageEntries"] == 31
+        assert cfg["protocol"] == 10 and cfg["limits"]["directoryPageEntries"] == 31
         result = []
         offset = 0
         while True:
@@ -456,3 +456,27 @@ async def test_concurrent_details_and_next_page_reuse_cursor():
             await cache.page("/data", 4, False)
     finally:
         budget.close()
+
+
+async def test_mount_transport_follows_volume_contract_independent_of_name():
+    class Staged(b.Volume):
+        sync_only = True
+
+        async def listdir(self, path):
+            return []
+
+        async def read(self, path, *, max_bytes):
+            raise FileNotFoundError(path)
+
+    class LiveMemory(b.MemoryVolume):
+        sync_only = False
+
+    async def check(cfg, call):
+        assert cfg["mounts"]["workspace"]["mode"] == "fuse"
+        assert cfg["mounts"]["reports"]["mode"] == "sync"
+
+    mounts = {
+        "/workspace": LiveMemory(capabilities=b.VolumeCapabilities.read_write()),
+        "/reports": Staged(),
+    }
+    await execute(live(mounts, {}, check))

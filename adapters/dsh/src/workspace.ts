@@ -16,12 +16,14 @@ export class Journal {
   private constructor(
     private directory: string,
     private history: WorkspaceHistory,
+    private mount: `/${string}`,
     private workspace?: Volume,
   ) {}
   static async open(
     root: string,
     workspace: string,
     scope: string,
+    mount: `/${string}`,
     volume?: Volume,
   ) {
     const id = createHash("sha256")
@@ -36,6 +38,7 @@ export class Journal {
           capabilities: VolumeCapabilities.readWrite(),
         }),
       ),
+      mount,
       volume,
     );
   }
@@ -77,7 +80,7 @@ export class Journal {
     const box = Sandbox.create({ limits });
     try {
       return await this.save(
-        await box.spawn({ mounts: { "/workspace": volume } }),
+        await box.spawn({ mounts: { [this.mount]: volume } }),
         turn,
       );
     } finally {
@@ -95,12 +98,12 @@ export class Journal {
     if (
       workspace &&
       session.scope.permissions.denyRead.some(
-        (p) => p === "/workspace" || p.startsWith("/workspace/"),
+        (p) => p === this.mount || p.startsWith(this.mount + "/"),
       )
     ) {
       return this.backup(workspace);
     }
-    const version = await this.history.capture(session);
+    const version = await this.history.capture(session, this.mount);
     const points = await this.list();
     if (points[0]?.version !== version)
       await this.record([{ version, time: Date.now(), turn }, ...points]);
@@ -109,7 +112,10 @@ export class Journal {
   async restore(session: SandboxSession, version: string) {
     if (!(await this.list()).some((p) => p.version === version))
       throw Error("检查点不属于该会话");
-    await this.history.restore(session, version, { replace: true });
+    await this.history.restore(session, version, {
+      mount: this.mount,
+      replace: true,
+    });
   }
   // Restore into the private workspace before attaching the user's read-only view.
   async seed(volume: Volume, version?: string) {
@@ -118,7 +124,7 @@ export class Journal {
     const box = Sandbox.create();
     try {
       await this.restore(
-        await box.spawn({ mounts: { "/workspace": volume } }),
+        await box.spawn({ mounts: { [this.mount]: volume } }),
         id,
       );
     } finally {
@@ -126,9 +132,11 @@ export class Journal {
     }
   }
   async empty(session: SandboxSession, empty: SandboxSession) {
-    await this.history.restore(session, await this.history.capture(empty), {
-      replace: true,
-    });
+    await this.history.restore(
+      session,
+      await this.history.capture(empty, this.mount),
+      { mount: this.mount, replace: true },
+    );
   }
   async clear() {
     await rm(this.directory, { recursive: true, force: true });

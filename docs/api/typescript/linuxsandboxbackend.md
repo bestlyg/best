@@ -27,7 +27,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="linuxsandboxbackend-supportscommands" data-path="supportsCommands" href="#linuxsandboxbackend-supportscommands"><code>supportsCommands</code></a><br><code class="api-type">true</code><br><small>只读 · 属性</small> | 是否可以把脚本中的命令转交宿主回调。为假时注册命令会导致会话创建失败。 |
 | <a class="api-member" id="linuxsandboxbackend-supportsincremental" data-path="supportsIncremental" href="#linuxsandboxbackend-supportsincremental"><code>supportsIncremental</code></a><br><code class="api-type">true</code><br><small>只读 · 属性</small> | 是否可按块交换工作区差异。声明不支持时，SDK 在创建阶段拒绝 incremental。 |
 | <a class="api-member" id="linuxsandboxbackend-platform" data-path="platform" href="#linuxsandboxbackend-platform"><code>platform</code></a><br><code class="api-type">"linux"</code><br><small>只读 · 属性</small> | 可选的宿主系统名，通过 sys.platform 或 process.platform 对照。省略时不限制宿主。与事件中的后端名称独立。 |
-| <a class="api-member" id="linuxsandboxbackend-volumemode" data-path="volumeMode" href="#linuxsandboxbackend-volumemode"><code>volumeMode</code></a><br><code class="api-type">"sync" &#124; "fuse"</code><br><small>只读 · 属性</small> | sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，私有工作区仍会暂存。 |
+| <a class="api-member" id="linuxsandboxbackend-volumemode" data-path="volumeMode" href="#linuxsandboxbackend-volumemode"><code>volumeMode</code></a><br><code class="api-type">"sync" &#124; "fuse"</code><br><small>只读 · 属性</small> | sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，可写内存卷仍会暂存。 |
 
 ## `constructor`
 
@@ -35,7 +35,7 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="linuxsandboxbackend-constructor" data-path="constructor" href="#linuxsandboxbackend-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./linuxsandboxbackend">LinuxSandboxBackend</a></code><br><small>构造</small> | 用 Bubblewrap 建立本地 Linux 隔离环境。 |
 | <a class="api-member" id="linuxsandboxbackend-constructor-opts" data-path="constructor.opts" href="#linuxsandboxbackend-constructor-opts"><code>opts</code></a><br><code class="api-type">{ volumeMode?: "sync" &#124; "fuse"; }</code><br><small>参数 · 可选 · 默认 `{}`</small> | 默认以 fuse 访问符合条件的服务卷，也可选择 sync。 |
-| <a class="api-member" id="linuxsandboxbackend-constructor-opts-volumemode" data-path="constructor.opts.volumeMode" href="#linuxsandboxbackend-constructor-opts-volumemode"><code>opts.<wbr>volumeMode</code></a><br><code class="api-type">"sync" &#124; "fuse"</code><br><small>字段 · 可选</small> | sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，私有工作区仍会暂存。 |
+| <a class="api-member" id="linuxsandboxbackend-constructor-opts-volumemode" data-path="constructor.opts.volumeMode" href="#linuxsandboxbackend-constructor-opts-volumemode"><code>opts.<wbr>volumeMode</code></a><br><code class="api-type">"sync" &#124; "fuse"</code><br><small>字段 · 可选</small> | sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，可写内存卷仍会暂存。 |
 
 ## `open`
 
@@ -64,7 +64,7 @@ pageClass: api-reference api-detail
 ## 定义与源码注释
 
 ```ts
-/** Run through Bubblewrap. Service mounts default to FUSE, while the workspace stays staged. */
+/** Run through Bubblewrap. Eligible service mounts default to FUSE. */
 export declare class LinuxSandboxBackend extends SandboxBackend {
   readonly name: string;
   readonly supportsProcess = true;

@@ -1,5 +1,11 @@
 import { z } from "zod";
-import { Sandbox, Command, MemoryVolume, localBackend } from "best-sandbox";
+import {
+  VolumeCapabilities,
+  Sandbox,
+  Command,
+  MemoryVolume,
+  localBackend,
+} from "best-sandbox";
 const box = Sandbox.create({
   backend: localBackend({ volumeMode: "sync" }),
   mounts: { "/input": new MemoryVolume({ "numbers.txt": "2\n3\n5\n" }) },
@@ -12,6 +18,12 @@ const box = Sandbox.create({
   ],
 });
 const session = await box.spawn({
+  mounts: {
+    "/workspace": new MemoryVolume(
+      {},
+      { capabilities: VolumeCapabilities.readWrite() },
+    ),
+  },
   executionId: "report-1",
 });
 try {

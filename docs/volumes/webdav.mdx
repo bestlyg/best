@@ -90,7 +90,7 @@ try {
 | --- | --- |
 | 允许读取、列举且没有有效写权限的服务卷 | WebDAV 只读挂载 |
 | 可写服务卷 | [Sync](./sync) 暂存，脚本成功后按权限和版本校验回写 |
-| 私有工作区、DirectoryVolume | 默认 Sync，工作区还可用[增量传输](../concepts/workspace#传输与提交) |
+| 可写内存卷、DirectoryVolume | 默认 Sync，也可用[增量传输](../concepts/workspace#传输与提交) |
 | 禁止读取的路径 | 按会话策略过滤，不通过 WebDAV 暴露内容 |
 
 只有执行脚本且存在符合条件的卷时才会启动本地服务。直接在宿主调用 `read_file` 或 `readFile` 不会挂载。相同会话中的不同脚本调用也会重新挂载，WebDAV 适合在一次脚本中完成一批读取。

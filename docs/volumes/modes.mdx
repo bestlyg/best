@@ -11,20 +11,21 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 | 挂载目标或类型 | 脚本如何访问 |
 |---|---|
-| [工作区](../concepts/workspace#paths) `/workspace` | 默认同步，可选[增量传输](../concepts/workspace#传输与提交) |
+| 可写 [MemoryVolume](./memory) | 默认同步，可选[增量传输](../concepts/workspace#传输与提交) |
 | [DirectoryVolume](./directory) | 默认同步。本地 Linux 和 Docker 可在卷上指定 [bind](./bind) 直接访问源目录 |
 | 其余卷，例如挂到 `/assets` 的 [HttpVolume](./http) | 按后端、挂载模式和卷能力选择同步或按需访问 |
 
 宿主直接调用 `s.vfs.read_file("/assets/today.csv")` 或 `s.vfs.readFile("/assets/today.csv")` 时，由 VFS 访问卷。此时无需启动执行模块，单次宿主读取成功也不能证明脚本已经按需挂载。
+
+自定义卷可在 Python 覆盖 `sync_only` 属性，在 TypeScript 覆盖 `syncOnly` getter。返回 `true` 要求使用同步副本，写回遵守提交策略。返回 `false` 允许后端按能力选择传输方式，不会强制启用 FUSE 或授予直挂权限。挂载名和默认工作目录不影响选择。
 
 先看脚本要访问的路径，再看卷类型。以下判断假设该路径允许读取，后端也已支持所选模式。
 
 <DecisionDiagram
   title="脚本读取文件时，何时准备正文？"
   steps={[
-    ['位于工作区？', '是', '按工作区策略同步或增量传输', '否'],
     ['目录卷指定 bind？', '是', '直接挂载整个宿主目录', '否'],
-    ['目录卷或 sync 模式？', '是', '执行前准备同步副本', '否'],
+    ['卷要求同步或后端为 sync？', '是', '同步或增量传输', '否'],
     ['使用 FUSE？', '是', '按需回调宿主', '否'],
     ['可读、可列举且无写权限？', '否', '回到同步视图', '是'],
   ]}

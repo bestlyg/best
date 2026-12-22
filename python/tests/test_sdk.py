@@ -9,6 +9,7 @@ from pathlib import Path
 import best_sandbox as b
 import pytest
 from pydantic import BaseModel, RootModel
+from volume_fixtures import work_mounts
 
 Text = RootModel[str]
 
@@ -41,7 +42,16 @@ async def test_validate_all_backend_fields_but_only_resolve_the_selected_backend
 async def test_identity_and_session_scope():
     assert b.Sandbox.create().identity != b.Sandbox.create().identity
     box = b.Sandbox.create(identity="build", services={"info": lambda scope, _: scope})
-    async with box.spawn(session_id="job") as a, box.spawn("job") as other:
+    async with (
+        box.spawn(
+            mounts=work_mounts(),
+            session_id="job",
+        ) as a,
+        box.spawn(
+            "job",
+            mounts=work_mounts(),
+        ) as other,
+    ):
         scope = await a.call("info", None)
         assert scope.identity == box.identity == b.SandboxIdentity("build")
         assert scope.session_id == "job"
@@ -50,7 +60,7 @@ async def test_identity_and_session_scope():
         assert scope.identity == other.scope.identity
         await a.vfs.write_file("/workspace/n", "42")
         assert not await other.vfs.listdir("/workspace")
-    async with box.spawn() as fresh:
+    async with box.spawn(mounts=work_mounts()) as fresh:
         assert fresh.scope.session_id != "job"
         assert fresh.scope.identity == scope.identity
     await box.close()
@@ -94,7 +104,9 @@ async def test_contract():
         b.SandboxConfig({"permissions": {"a": {"extends": "a"}}})
     with pytest.raises(ValueError, match="Unknown backend"):
         b.SandboxConfig({"backend": {"local": {"volume_mode": "sync"}}}).create()
-    async with config.create(profile="reports", identity="reports").spawn() as s:
+    async with config.create(profile="reports", identity="reports").spawn(
+        mounts=work_mounts()
+    ) as s:
         assert s.scope.identity.key == "reports"
         with pytest.raises(PermissionError):
             await s.vfs.write_file("/workspace/managed", "x")
@@ -105,7 +117,10 @@ async def test_persistence_requires_remounting_the_directory(tmp_path):
     box = b.Sandbox.create(services={"sum": lambda scope, args: sum(args)})
     async with (
         box.spawn("c", mounts={"/workspace": volume}) as a,
-        box.spawn("c") as other,
+        box.spawn(
+            "c",
+            mounts=work_mounts(),
+        ) as other,
     ):
         assert a.sandbox_id != other.sandbox_id
         await a.vfs.mkdir("/workspace/output")
@@ -113,7 +128,9 @@ async def test_persistence_requires_remounting_the_directory(tmp_path):
         assert not await other.vfs.listdir("/workspace")
         assert await a.call("sum", [1, 2]) == 3
         assert (
-            zipfile.ZipFile(io.BytesIO(await a.vfs.snapshot())).read("output/试.txt")
+            zipfile.ZipFile(io.BytesIO(await a.vfs.snapshot("/workspace"))).read(
+                "output/试.txt"
+            )
             == b"test"
         )
         with pytest.raises(FileExistsError):
@@ -179,6 +196,7 @@ async def test_native():
         backend=b.local_backend(volume_mode="sync"), commands=commands
     )
     async with box.spawn(
+        mounts=work_mounts(),
         execution_id="turn",
         commands=[
             b.Command(
@@ -240,7 +258,7 @@ async def test_optional(mode):
                 {"file": "123", "read.sh": 'cat "$SOURCE" > workspace/x'}
             )
         },
-    ).spawn() as s:
+    ).spawn(mounts=work_mounts()) as s:
         r = await s.run_file("/source/read.sh", env={"SOURCE": "source/file"})
         assert r.exit_code == 0, r
         assert await s.vfs.read_file("/workspace/x") == "123"
@@ -278,7 +296,7 @@ async def test_cloud_protocol(cube):
         async def send_stdin(self, data):
             frame = json.loads(data)
             assert frame["backend"] == "linux"
-            assert frame["protocol"] == 9
+            assert frame["protocol"] == 10
             assert frame["kind"] == ("js" if received else "bash")
             received.append(frame["env"])
 

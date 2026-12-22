@@ -2,18 +2,24 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 # SandboxSession 会话
 
-需要让两个工具共享一份中间文件时，给它们同一个 Session。每次 `spawn` 分配新的 `sandboxId`、默认工作区和执行队列。逻辑会话编号 `session_id` / `sessionId` 用于关联同一任务的多次运行。即使编号相同，两次 `spawn` 也会返回独立的句柄。
+需要让两个工具共享一份中间文件时，给它们同一个 Session。每次 `spawn` 分配新的 `sandboxId` 和执行队列。逻辑会话编号 `session_id` / `sessionId` 用于关联同一任务的多次运行。即使编号相同，两次 `spawn` 也会返回独立的句柄。
 
 ## 观察会话边界
 
-以下片段使用已创建的 [box](./sandbox)。会话 A 在自己的工作区写入一个文件，会话 B 使用相同逻辑会话编号。B 的目录仍为空。
+以下片段使用已创建的 [box](./sandbox)，每次都显式传入一个新的内存卷。会话 A 在自己的工作区写入一个文件，会话 B 使用相同逻辑会话编号。B 的目录仍为空。
 
 <Tabs>
 
 <Tab label="Python">
 
 ```python
-async with box.spawn(session_id="sales") as a, box.spawn(session_id="sales") as b:
+from best_sandbox import MemoryVolume, VolumeCapabilities
+
+def new_session():
+    volume = MemoryVolume(capabilities=VolumeCapabilities.read_write())
+    return box.spawn(session_id="sales", mounts={"/workspace": volume})
+
+async with new_session() as a, new_session() as b:
     await a.vfs.write_file("/workspace/n", "21")
     assert a.sandbox_id != b.sandbox_id
     assert await b.vfs.listdir("/workspace") == []
@@ -25,9 +31,16 @@ async with box.spawn(session_id="sales") as a, box.spawn(session_id="sales") as 
 <Tab label="TypeScript">
 
 ```ts
-const a = await box.spawn({ sessionId: "sales" })
+import { MemoryVolume, VolumeCapabilities } from "best-sandbox"
+
+function newSession() {
+  const volume = new MemoryVolume({}, { capabilities: VolumeCapabilities.readWrite() })
+  return box.spawn({ sessionId: "sales", mounts: { "/workspace": volume } })
+}
+
+const a = await newSession()
 try {
-  const b = await box.spawn({ sessionId: "sales" })
+  const b = await newSession()
   try {
     await a.vfs.writeFile("/workspace/n", "21")
     console.log(a.sandboxId !== b.sandboxId, await b.vfs.listDir("/workspace"))
@@ -95,7 +108,7 @@ cleanup_interval_seconds = 30
 <Tab label="Python">
 
 ```python
-from best_sandbox import Sandbox, SandboxLifecycle
+from best_sandbox import MemoryVolume, VolumeCapabilities, Sandbox, SandboxLifecycle
 
 box = Sandbox.create(lifecycle=SandboxLifecycle(
     session_idle_seconds=300,
@@ -103,7 +116,7 @@ box = Sandbox.create(lifecycle=SandboxLifecycle(
     cleanup_interval_seconds=30,
 ))
 try:
-    async with box.spawn() as s:
+    async with box.spawn(mounts={"/workspace": MemoryVolume(capabilities=VolumeCapabilities.read_write())}) as s:
         print(await s.vfs.listdir("/workspace"))
 finally:
     await box.close()
@@ -114,7 +127,7 @@ finally:
 <Tab label="TypeScript">
 
 ```ts
-import { Sandbox, type SandboxLifecycle } from "best-sandbox"
+import { MemoryVolume, VolumeCapabilities, Sandbox, type SandboxLifecycle } from "best-sandbox"
 
 const lifecycle: SandboxLifecycle = {
   sessionIdleSeconds: 300,
@@ -123,7 +136,9 @@ const lifecycle: SandboxLifecycle = {
 }
 const box = Sandbox.create({ lifecycle })
 try {
-  const s = await box.spawn()
+  const s = await box.spawn({
+    mounts: { "/workspace": new MemoryVolume({}, { capabilities: VolumeCapabilities.readWrite() }) }
+  })
   try {
     console.log(await s.vfs.listDir("/workspace"))
   } finally {
@@ -146,8 +161,8 @@ try {
 
 | 资源 | 正常清理时机 | 需要跨调用或跨会话保留时 |
 |---|---|---|
-| 原生本地脚本的临时目录和同步副本 | 每次执行结束清理，包含常规超时和取消 | 脚本用 `$TMPDIR` 定位[临时目录](./workspace#paths)，跨调用的文件写入 `$BEST_SANDBOX_WORKSPACE` |
-| 默认内存工作区 | 会话关闭时解除卷引用，丢弃未提交的暂存改动 | 提前[保存快照](./archive)或在 `spawn` 时指定[持久卷](./workspace) |
+| 原生本地脚本的临时目录和同步副本 | 每次执行结束清理，包含常规超时和取消 | 脚本用 `$TMPDIR` 定位[临时目录](./workspace#paths)，跨调用的文件写入已挂载的可写卷 |
+| 会话独用的内存卷 | 会话关闭时解除卷引用，丢弃未提交的暂存改动 | 提前[保存快照](./archive)或在 `spawn` 时指定[持久卷](./workspace) |
 | 增量块缓存 | 会话关闭时通知执行模块删除 | SDK 挂载的卷保存已提交的数据。缺少的缓存块可重新传输 |
 | 宿主挂载的目录、SQLite、对象存储及自带的内存卷 | 关闭会话只解除引用，保留已写入的数据 | 宿主负责版本、权限、过期和删除 |
 | Docker 容器与其临时文件系统 `/tmp` | 默认逐次清理。[按会话复用](../backend/docker#session)时可以保留到会话结束，执行失败或视图变化会提前重建 | 持久缓存使用单独授权的目录卷 |

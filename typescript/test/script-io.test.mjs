@@ -1,10 +1,11 @@
+import { workMounts } from "./mounts.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { z } from "zod";
 import { Sandbox, Command } from "../dist/index.mjs";
 test("file arguments, stdin and logical working directory", async (t) => {
   const box = Sandbox.create(),
-    s = await box.spawn();
+    s = await box.spawn({ mounts: workMounts() });
   t.after(async () => {
     await s.close();
     await box.close();
@@ -73,7 +74,7 @@ test("typed positionals and command file bridge", async (t) => {
     },
   });
   const box = Sandbox.create({ commands: [cmd], workspaceMode: "incremental" }),
-    s = await box.spawn();
+    s = await box.spawn({ mounts: workMounts() });
   t.after(async () => {
     await s.close();
     await box.close();
@@ -156,7 +157,7 @@ test("stream budgets and chunked file", async (t) => {
     workspaceCommit: "completed",
     limits: { outputBytes: limit, stderrBytes: limit },
   });
-  const s = await box.spawn();
+  const s = await box.spawn({ mounts: workMounts() });
   t.after(async () => {
     await s.close();
     await box.close();

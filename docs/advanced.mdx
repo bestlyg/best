@@ -31,13 +31,13 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 ```python
 import asyncio
-from best_sandbox import Sandbox
+from best_sandbox import MemoryVolume, VolumeCapabilities, Sandbox
 
 async def main():
     box = Sandbox.create()
     try:
         # 使用已有 box 的片段可替换下面的 async with 及其内容
-        async with box.spawn() as s:
+        async with box.spawn(mounts={"/workspace": MemoryVolume(capabilities=VolumeCapabilities.read_write())}) as s:
             # 在会话 s 中运行的片段放在这里
             print(await s.vfs.listdir("/workspace"))
     finally:
@@ -51,12 +51,14 @@ asyncio.run(main())
 <Tab label="TypeScript">
 
 ```ts
-import { Sandbox } from "best-sandbox"
+import { MemoryVolume, VolumeCapabilities, Sandbox } from "best-sandbox"
 
 const box = Sandbox.create()
 try {
   // 使用已有 box 的片段可替换下面的 spawn 和内部 try/finally
-  const s = await box.spawn()
+  const s = await box.spawn({
+    mounts: { "/workspace": new MemoryVolume({}, { capabilities: VolumeCapabilities.readWrite() }) }
+  })
   try {
     // 在会话 s 中运行的片段放在这里
     console.log(await s.vfs.listDir("/workspace"))

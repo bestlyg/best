@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import best_sandbox as b
 import pytest
 from pydantic import BaseModel, RootModel
+from volume_fixtures import work_mounts
 
 Text = RootModel[str]
 
@@ -205,7 +206,7 @@ async def test_windows_transport_and_live_callback(monkeypatch, tmp_path, name):
         if wsl
         else [],
     )
-    async with box.spawn() as s:
+    async with box.spawn(mounts=work_mounts()) as s:
         assert (await s.bash("echo 42", env={"TEST": "42"})).stdout == "ok"
     await box.close()
 
@@ -230,7 +231,7 @@ async def test_real_windows(name, tmp_path):
         else [],
     )
     try:
-        async with box.spawn() as s:
+        async with box.spawn(mounts=work_mounts()) as s:
             result = await s.python(
                 "from pathlib import Path\nimport os\n"
                 "assert os.listdir('input') == ['x']\n"
@@ -242,9 +243,9 @@ async def test_real_windows(name, tmp_path):
                 "Path('output/a').write_text('42')\n"
                 "assert Path('output/a').read_text() == '42'\n"
                 "scratch = Path(os.environ['TMPDIR'])\n"
-                "assert scratch.is_dir() and scratch != Path(os.environ['BEST_SANDBOX_WORKSPACE'])\n"
+                "assert scratch.is_dir() and scratch != Path(os.environ['BEST_SANDBOX_ROOT']) / 'workspace'\n"
                 "(scratch / 'temp').write_text('42')\n"
-                "work = Path(os.environ['BEST_SANDBOX_WORKSPACE'])\n"
+                "work = Path(os.environ['BEST_SANDBOX_ROOT']) / 'workspace'\n"
                 "assert work.name == 'workspace'\n"
                 "(work / 'ok').write_text((scratch / 'temp').read_text())\n"
                 "print(os.getcwd())",
@@ -262,7 +263,7 @@ async def test_real_windows(name, tmp_path):
                     'import { writeFileSync, readFileSync } from "node:fs";'
                     "const env = process.env;"
                     "if (tmpdir() !== env.TMPDIR || tmpdir() !== env.TEMP || tmpdir() !== env.TMP"
-                    ' || tmpdir() === env.BEST_SANDBOX_WORKSPACE) throw Error("unexpected temp");'
+                    ' || tmpdir() === env.BEST_SANDBOX_ROOT) throw Error("unexpected temp");'
                     'writeFileSync(join(tmpdir(), "probe"), "42");'
                     'console.log(readFileSync(join(env.TMPDIR, "probe"), "utf8"));'
                 )

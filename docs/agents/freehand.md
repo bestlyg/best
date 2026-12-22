@@ -2,7 +2,7 @@
 
 FreeHand 的模型继续调用 `bash(command, timeout_s)`。示例继承 Python 的 `Agent`，只替换同步的 `tool_bash`，在一个会话中调用 BestSandbox。模型连接、登录状态和工具审批留在 Agent 进程中。
 
-[上游容器方案](https://github.com/microsoft/FreeHand/blob/main/docs/container.md)把整个 Agent 放进联网容器，项目目录可直接写入。这里沿用已有 Agent 运行环境，把脚本交给独立的执行后端。默认工作区与宿主项目分开。需要直接访问本地仓库时，显式添加[原生目录挂载](../volumes/bind)。
+[上游容器方案](https://github.com/microsoft/FreeHand/blob/main/docs/container.md)把整个 Agent 放进联网容器，项目目录可直接写入。这里沿用已有 Agent 运行环境，把脚本交给独立的执行后端。应用挂载的可写卷与宿主项目分开。需要直接访问本地仓库时，显式添加[原生目录挂载](../volumes/bind)。
 
 ## 在本地验证
 

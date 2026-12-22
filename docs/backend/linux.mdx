@@ -18,7 +18,7 @@ Python SDK 使用 Python 3.11+，TypeScript SDK 使用 Node.js 22.19+。Linux �
 
 安装 `bubblewrap`、Bash 和选定语言的解释器，确认当前账户可以使用所需命名空间。用户若运行在受限容器内，请先通过平台管理员验证。SDK 遇到启动失败会报错，不回退到宿主执行。不要为了通过测试关闭整台主机的安全策略。
 
-`fuse` 只对非工作区、非物理目录的服务卷生效。需要 `/dev/fuse`、libfuse 2 或 libfuse 3 和可用的卸载工具。无此条件时显式选 `volume_mode="sync"` / `volumeMode: "sync"`。隔离根只读，默认禁网。Linux 来宾模板需要在 `/usr` 或 `/bin` 中提供工具。
+`fuse` 只对除可写内存卷和目录卷以外的服务卷生效。需要 `/dev/fuse`、libfuse 2 或 libfuse 3 和可用的卸载工具。无此条件时显式选 `volume_mode="sync"` / `volumeMode: "sync"`。隔离根只读，默认禁网。Linux 来宾模板需要在 `/usr` 或 `/bin` 中提供工具。
 
 ## 显式选择同步模式
 
@@ -62,7 +62,7 @@ volume_mode = "sync"
 
 - 同步模式也失败时，先检查 Bubblewrap 是否存在、当前用户能否创建所需命名空间、解释器和依赖是否位于可见系统目录。
 - 只有启用实时卷后失败时，核对 [FUSE 环境](../volumes/fuse)和卸载工具。直接读取宿主文件接口不会触发挂载。
-- 忘记设置工作目录时，脚本从隔离根目录开始。将产物写入 `$BEST_SANDBOX_WORKSPACE`，使用 `$TMPDIR` 仅保留本次进程的临时数据。
+- 忘记设置工作目录时，脚本从隔离根目录开始。将产物写入已挂载的可写卷，使用 `$TMPDIR` 仅保留本次进程的临时数据。
 
 ## 进程身份与工具依赖
 

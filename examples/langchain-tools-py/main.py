@@ -2,7 +2,14 @@
 
 import asyncio
 
-from best_sandbox import ResourceLimits, RuntimeExecutor, Sandbox, SandboxManager
+from best_sandbox import (
+    MemoryVolume,
+    ResourceLimits,
+    RuntimeExecutor,
+    Sandbox,
+    SandboxManager,
+    VolumeCapabilities,
+)
 from langchain_core.tools import tool
 
 
@@ -35,7 +42,11 @@ async def main():
     assert result["changed"]
     box = Sandbox.create(limits=manager.limits)
     try:
-        async with box.spawn() as session:
+        async with box.spawn(
+            mounts={
+                "/workspace": MemoryVolume(capabilities=VolumeCapabilities.read_write())
+            }
+        ) as session:
             assert session.scope.limits.timeout == 10
             bash = bash_tool(session.bind_runtime("bash"))
             assert bash.name == "bash" and set(bash.args) == {"command"}

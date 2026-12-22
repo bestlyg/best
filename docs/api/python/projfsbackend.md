@@ -24,7 +24,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="projfsbackend-read-only-fuse" data-path="read_only_fuse" href="#projfsbackend-read-only-fuse"><code>read_only_fuse</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `False` · 调用约定 · 来自 [SandboxBackend](./sandboxbackend)</small> | 仅限制 FUSE 挂载。为真时拒绝可写的实时卷，其他模式仍由各自的规则决定。 |
 | <a class="api-member" id="projfsbackend-name" data-path="name" href="#projfsbackend-name"><code>name</code></a><br><code class="api-type">str</code><br><small>属性 · 默认 `'projfs'` · 调用约定</small> | 区分后端的名称，记录到每个生命周期事件的 backend 字段。 |
 | <a class="api-member" id="projfsbackend-supports-incremental" data-path="supports_incremental" href="#projfsbackend-supports-incremental"><code>supports_incremental</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `True` · 调用约定</small> | 是否可按块交换工作区差异。声明不支持时，SDK 在创建阶段拒绝 incremental。 |
-| <a class="api-member" id="projfsbackend-volume-mode" data-path="volume_mode" href="#projfsbackend-volume-mode"><code>volume_mode</code></a><br><code class="api-type">Literal&#91;"projfs", "sync"&#93;</code><br><small>属性 · 调用约定</small> | 默认通过 Windows ProjFS 按需读取只读服务卷。可写卷、工作区与目录卷使用 sync。显式选择 sync 可跳过系统组件。 |
+| <a class="api-member" id="projfsbackend-volume-mode" data-path="volume_mode" href="#projfsbackend-volume-mode"><code>volume_mode</code></a><br><code class="api-type">Literal&#91;"projfs", "sync"&#93;</code><br><small>属性 · 调用约定</small> | 默认通过 Windows ProjFS 按需读取只读服务卷。可写卷与目录卷使用 sync。显式选择 sync 可跳过系统组件。 |
 | <a class="api-member" id="projfsbackend-python" data-path="python" href="#projfsbackend-python"><code>python</code></a><br><code class="api-type">str &#124; None</code><br><small>属性 · 调用约定</small> | 系统级 Python 可执行文件路径。省略时在宿主 PATH 上查找 python.exe，AppContainer 必须能读取该安装目录。 |
 
 ## `__init__`
@@ -32,7 +32,7 @@ pageClass: api-reference api-detail
 | [`ProjFSBackend`](#projfsbackend) · `__init__` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="projfsbackend-init" data-path="__init__" href="#projfsbackend-init"><code>&#95;&#95;init&#95;&#95;()</code></a><br><code class="api-type"><a href="./projfsbackend">ProjFSBackend</a></code><br><small>构造</small> | 在 Windows AppContainer 中启动进程，由系统 ProjFS 按需读取只读服务卷。拒绝注册宿主命令。 |
-| <a class="api-member" id="projfsbackend-init-volume-mode" data-path="__init__.volume_mode" href="#projfsbackend-init-volume-mode"><code>volume_mode</code></a><br><code class="api-type">Literal&#91;"projfs", "sync"&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `'projfs'` · 调用约定</small> | 默认通过 Windows ProjFS 按需读取只读服务卷。可写卷、工作区与目录卷使用 sync。显式选择 sync 可跳过系统组件。 |
+| <a class="api-member" id="projfsbackend-init-volume-mode" data-path="__init__.volume_mode" href="#projfsbackend-init-volume-mode"><code>volume_mode</code></a><br><code class="api-type">Literal&#91;"projfs", "sync"&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `'projfs'` · 调用约定</small> | 默认通过 Windows ProjFS 按需读取只读服务卷。可写卷与目录卷使用 sync。显式选择 sync 可跳过系统组件。 |
 | <a class="api-member" id="projfsbackend-init-python" data-path="__init__.python" href="#projfsbackend-init-python"><code>python</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 系统级 Python 可执行文件路径。省略时在宿主 PATH 上查找 python.exe，AppContainer 必须能读取该安装目录。 |
 
 ## `close`

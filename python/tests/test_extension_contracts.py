@@ -24,7 +24,7 @@ async def test_contracts():
         failed = "exit 7" in job.code
         return b.SyncResult(
             exit_code=7 if failed else 0,
-            files={"/workspace/contract.txt": b"bad" if failed else b"ok"},
+            files={"/output/contract.txt": b"bad" if failed else b"ok"},
         )
 
     await check_backend_contract(b.SyncBackend(execute))

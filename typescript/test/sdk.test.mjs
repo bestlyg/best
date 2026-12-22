@@ -1,3 +1,4 @@
+import { workMounts } from "./mounts.mjs";
 import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -31,9 +32,9 @@ test("isolation keys and session scope are stable across fresh handles", async (
     services: { info: (scope) => scope },
   });
   identity.key = "changed";
-  const a = await box.spawn({ sessionId: "job" });
-  const other = await box.spawn({ sessionId: "job" });
-  const fresh = await box.spawn();
+  const a = await box.spawn({ mounts: workMounts(), sessionId: "job" });
+  const other = await box.spawn({ mounts: workMounts(), sessionId: "job" });
+  const fresh = await box.spawn({ mounts: workMounts() });
   try {
     const scope = await a.call("info", null);
     assert.deepEqual(scope.identity, { key: "build", version: 1 });
@@ -132,7 +133,7 @@ test("TOML inheritance and administrator caps", async () => {
   );
   const s = await (
     await cfg.create({ profile: "reports", identity: "reports" })
-  ).spawn();
+  ).spawn({ mounts: workMounts() });
   assert.equal(s.scope.identity.key, "reports");
   await assert.rejects(s.vfs.writeFile("/workspace/locked", "x"));
   await s.close();
@@ -145,13 +146,15 @@ test("directory ownership, version conflicts and snapshots", async (t) => {
   const box = b.Sandbox.create({ services: { add: (_, n) => n + 1 } });
   const opts = { mounts: { "/workspace": vol } };
   const a = await box.spawn(opts),
-    other = await box.spawn();
+    other = await box.spawn({ mounts: workMounts() });
   await a.vfs.mkdir("/workspace/out");
   await a.vfs.writeFile("/workspace/out/试", "hello");
   assert.equal(await a.call("add", 2), 3);
   assert.deepEqual(await other.vfs.listDir("/workspace"), []);
   assert.equal(
-    Buffer.from(unzipSync(await a.vfs.snapshot())["out/试"]).toString(),
+    Buffer.from(
+      unzipSync(await a.vfs.snapshot("/workspace"))["out/试"],
+    ).toString(),
     "hello",
   );
   await assert.rejects(
@@ -214,6 +217,7 @@ test("native workspace, commands, cancellation and denied host files", async (t)
     ],
   });
   const s = await box.spawn({
+    mounts: workMounts(),
     executionId: "turn",
     commands: [
       new b.Command("day_name", {
@@ -293,7 +297,7 @@ for (const mode of ["docker", "fuse"])
             "read.sh": 'cat "$SOURCE" > workspace/x',
           }),
         },
-      }).spawn();
+      }).spawn({ mounts: workMounts() });
       t.after(() => s.close());
       const r = await s.runFile("/source/read.sh", {
         env: { SOURCE: "source/file" },
@@ -343,7 +347,7 @@ for (const cube of [true, false])
                     assert.equal(frame.backend, "linux");
                     assert.deepEqual(
                       [frame.protocol, frame.kind],
-                      [9, received.length ? "js" : "bash"],
+                      [10, received.length ? "js" : "bash"],
                     );
                     received.push(frame.env);
                   },

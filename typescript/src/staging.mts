@@ -5,7 +5,7 @@ import type {
 } from "./contracts.mjs";
 import type { ResourceLimits } from "./limits.mjs";
 import { INLINE_LIMIT } from "./snapshot.mjs";
-import { Transfer, WORKSPACE_NAME, encodedSize } from "./workspace.mjs";
+import { Transfer, encodedSize } from "./workspace.mjs";
 import type { VirtualFileSystem, Snapshot } from "./vfs.mjs";
 import { VOLUME_MAX_BYTES, validateVolumePath } from "./volumes.mjs";
 
@@ -147,11 +147,7 @@ export class StagedFiles {
         const budget = shared ?? new InlineBudget(this.limits, true);
         budget.remaining = Math.min(budget.remaining, remaining);
         const before = budget.remaining;
-        const snapshot = await this.vfs.stage(
-          root,
-          name === WORKSPACE_NAME ? this.transfer : undefined,
-          budget,
-        );
+        const snapshot = await this.vfs.stage(root, this.transfer, budget);
         remaining -= before - budget.remaining;
         if (mount.writable) {
           this.original.set(name, snapshot);
@@ -168,7 +164,7 @@ export class StagedFiles {
       if (!this.original.has(name) || !isRecord(tree))
         throw Error("Expected a writable synchronized mount");
       // Shared inputs have an independent output delta, including deletions.
-      const incremental = name === WORKSPACE_NAME && this.transfer;
+      const incremental = this.transfer;
       if (incremental && Object.keys(tree).length > incremental.fileLimit)
         throw Error("Invalid workspace manifest");
       const budget = new InlineBudget(this.shared ? {} : this.limits);
@@ -203,9 +199,7 @@ export class StagedFiles {
           this.pending.set("/" + name + "/" + path, Object.hasOwn(after, path));
       }
     }
-    const workspace = this.original.get(WORKSPACE_NAME);
-    if (this.transfer && workspace)
-      this.transfer.verify(workspace.tree, this.updates[WORKSPACE_NAME]);
+    this.transfer?.verify(this.original, this.updates);
   }
   commit(signal: AbortSignal) {
     return this.vfs.publish(

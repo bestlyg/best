@@ -25,7 +25,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="wslbackend-supports-commands" data-path="supports_commands" href="#wslbackend-supports-commands"><code>supports_commands</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `True` · 调用约定</small> | 是否可以把脚本中的命令转交宿主回调。为假时注册命令会导致会话创建失败。 |
 | <a class="api-member" id="wslbackend-supports-incremental" data-path="supports_incremental" href="#wslbackend-supports-incremental"><code>supports_incremental</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `True` · 调用约定</small> | 是否可按块交换工作区差异。声明不支持时，SDK 在创建阶段拒绝 incremental。 |
 | <a class="api-member" id="wslbackend-distribution" data-path="distribution" href="#wslbackend-distribution"><code>distribution</code></a><br><code class="api-type">str &#124; None</code><br><small>属性 · 调用约定</small> | WSL2 发行版的注册名，省略时使用系统默认发行版。名称作为单独的参数传给 wsl.exe。 |
-| <a class="api-member" id="wslbackend-volume-mode" data-path="volume_mode" href="#wslbackend-volume-mode"><code>volume_mode</code></a><br><code class="api-type">Literal&#91;"sync", "fuse"&#93;</code><br><small>属性 · 调用约定</small> | sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，私有工作区仍会暂存。 |
+| <a class="api-member" id="wslbackend-volume-mode" data-path="volume_mode" href="#wslbackend-volume-mode"><code>volume_mode</code></a><br><code class="api-type">Literal&#91;"sync", "fuse"&#93;</code><br><small>属性 · 调用约定</small> | sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，可写内存卷仍会暂存。 |
 
 ## `__init__`
 
@@ -33,7 +33,7 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="wslbackend-init" data-path="__init__" href="#wslbackend-init"><code>&#95;&#95;init&#95;&#95;()</code></a><br><code class="api-type"><a href="./wslbackend">WSLBackend</a></code><br><small>构造</small> | 通过 wsl.exe 在 WSL2 内启动 Linux 执行模块，支持宿主命令和实时卷。 |
 | <a class="api-member" id="wslbackend-init-distribution" data-path="__init__.distribution" href="#wslbackend-init-distribution"><code>distribution</code></a><br><code class="api-type">str &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | WSL2 发行版的注册名，省略时使用系统默认发行版。名称作为单独的参数传给 wsl.exe。 |
-| <a class="api-member" id="wslbackend-init-volume-mode" data-path="__init__.volume_mode" href="#wslbackend-init-volume-mode"><code>volume_mode</code></a><br><code class="api-type">Literal&#91;"sync", "fuse"&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `'fuse'` · 调用约定</small> | sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，私有工作区仍会暂存。 |
+| <a class="api-member" id="wslbackend-init-volume-mode" data-path="__init__.volume_mode" href="#wslbackend-init-volume-mode"><code>volume_mode</code></a><br><code class="api-type">Literal&#91;"sync", "fuse"&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `'fuse'` · 调用约定</small> | sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，可写内存卷仍会暂存。 |
 
 ## `close`
 

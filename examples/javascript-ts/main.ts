@@ -1,10 +1,17 @@
-import { Sandbox } from "best-sandbox";
+import { MemoryVolume, VolumeCapabilities, Sandbox } from "best-sandbox";
 
 const box = Sandbox.create({
   runtimes: ["bash", "python", "js"],
 });
 try {
-  const s = await box.spawn();
+  const s = await box.spawn({
+    mounts: {
+      "/workspace": new MemoryVolume(
+        {},
+        { capabilities: VolumeCapabilities.readWrite() },
+      ),
+    },
+  });
   try {
     const first = await s.bash("echo 15 > workspace/value");
     if (first.exitCode) throw Error(first.stderr);

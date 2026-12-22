@@ -1,3 +1,4 @@
+import { workMounts } from "./mounts.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
@@ -77,7 +78,7 @@ test("coalesced range requests check file size and ETag", async (t) => {
 });
 test("dynamic resources are read-only, serialized and revocable", async (t) => {
   const box = b.Sandbox.create({ mounts: { "/fixed": new b.MemoryVolume() } }),
-    s = await box.spawn();
+    s = await box.spawn({ mounts: workMounts() });
   t.after(async () => {
     await s.close();
     await box.close();

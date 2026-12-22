@@ -26,7 +26,7 @@ import BridgeDiagram from "../../theme/BridgeDiagram"
 
 ## 统一路径，保留平台差异
 
-图中的 `/assets/orders.csv` 是逻辑路径。脚本能否原样使用以 `/` 开头的路径取决于执行环境的文件系统根。可移植脚本可从默认工作目录用 `assets/orders.csv`，工作区用 `BEST_SANDBOX_WORKSPACE`。写入前还应确认挂载模式。
+图中的 `/assets/orders.csv` 是逻辑路径。脚本能否原样使用以 `/` 开头的路径取决于执行环境的文件系统根。可移植脚本可从默认工作目录用 `assets/orders.csv`，或在 `BEST_SANDBOX_ROOT` 下拼接挂载名和相对路径。写入前还应确认挂载模式。
 
 - 在 Cube 的 FUSE 模式中，打开输入文件时可以通过执行模块请求宿主卷，对大目录中的少量文件尤其有用。
 - 在 Docker 的同步模式中，同一个目录会在执行前准备好。对几千个远端文件执行一次 `head` 也可能先下载整批内容。可以先用 [ManifestVolume](../volumes/manifest) 缩小输入范围。

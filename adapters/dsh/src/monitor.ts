@@ -17,7 +17,7 @@ import {
 } from "@best-sandbox/ui/model";
 
 // No directory walks on refresh, including for remote or user-provided volumes.
-export class Workspace extends MemoryVolume {
+export class PrivateMemoryVolume extends MemoryVolume {
   private sizes = new Map<string, number>();
   constructor(private stats: Instance) {
     super({}, { capabilities: VolumeCapabilities.readWrite() });
@@ -103,17 +103,15 @@ export function volumeInfo(
   session: SandboxSession,
   box: Sandbox,
   raw: Config,
-  mounts: VolumeMounts = {},
+  bindings: VolumeMounts,
   persistent = new Set<string>(),
 ) {
   const permissions = session.scope.permissions;
   return session.inspect().mounts.map((path) => {
-    const source = mounts[path as `/${string}`];
+    const source = bindings[path as `/${string}`];
     const spec = raw.mounts?.[path.slice(1)];
     const writable =
-      (source?.capabilities.writable ??
-        spec?.writable ??
-        path === "/workspace") &&
+      (source?.capabilities.writable ?? spec?.writable ?? false) &&
       !permissions.denies(path, true);
     const denied = permissions.denies(path);
     const partial = [...permissions.denyRead, ...permissions.denyWrite].some(
@@ -123,10 +121,9 @@ export function volumeInfo(
       ? "禁止访问"
       : (writable ? "可写" : "只读") + (partial ? " · 子路径受限" : "");
     let mode = "sync";
-    if (path === "/workspace") mode = raw.workspace_mode ?? "sync";
-    else if (spec?.type === "directory") mode = spec.mode ?? "sync";
+    if (spec?.type === "directory") mode = spec.mode ?? "sync";
     else if (source instanceof DirectoryVolume) mode = source.mode;
-    else if (source && !denied) {
+    else if (source && !denied && !source.syncOnly) {
       const live = box.backend.volumeMode;
       if (
         live === "fuse" ||
@@ -137,9 +134,13 @@ export function volumeInfo(
     return {
       path,
       access,
-      mode: denied ? "—" : mode,
+      mode: denied
+        ? "—"
+        : mode === "sync"
+          ? (raw.workspace_mode ?? "sync")
+          : mode,
       type:
-        path === "/workspace"
+        source instanceof PrivateMemoryVolume
           ? "Memory"
           : spec && spec.type !== "directory"
             ? sourceTitle(spec.type)
@@ -201,6 +202,7 @@ export function effectiveToml(
     note +
     connectionNote +
     serialize({
+      ...(raw.cwd !== undefined && { cwd: raw.cwd }),
       runtimes: [...session.runtimes],
       workspace_mode: raw.workspace_mode ?? "sync",
       workspace_commit: raw.workspace_commit ?? "success",

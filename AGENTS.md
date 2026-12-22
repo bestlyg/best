@@ -41,7 +41,7 @@ Python 的 `_execution.py` 和 TypeScript 的 `execution.mts` 各自实现[逐�
 - `SandboxIdentity` 只表达隔离键和版本。宿主负责业务身份、资源授权、历史文件筛选和执行位置路由。凭据留在宿主，显式传入 `env` 的值对脚本可见。
 - 通用能力同步核对 Python、TypeScript 和共享用例。Python 与 TOML 用 `snake_case`，TypeScript 用 `camelCase`，协议字段按协议定义。公开类型名带上所属概念，如 `VolumeOptions`、`VolumeCapability`。改名直接移除旧导出、旧配置解析和旧用法。
 - Python 默认启用 `bash`、`python`，TypeScript 默认启用 `bash`、`ts`。运行时只用 `RuntimeKind` 字符串，按需显式开启 `js`。宿主读写统一走 `session.vfs`。会话的 `snapshot` 与脚本串行，`vfs.snapshot` 立即读取当前文件。Agent 保留原工具名和审批流程，在处理函数内调用会话。SDK 不自动注册工具。
-- [工作区与临时目录](docs/concepts/workspace.mdx#paths)由 SDK 和执行模块统一约定。宿主用 `/workspace`，脚本用 `BEST_SANDBOX_WORKSPACE` 和 `TMPDIR`。其他目录通过 `mounts` 提供。调整时同步核对权限、快照、增量传输、历史和 Docker 复用，并运行两端 paths 测试。
+- 应用显式[挂载数据卷](docs/concepts/workspace.mdx#paths)。SDK 不创建默认卷，`/workspace` 和 `/project` 规则相同。脚本用 `BEST_SANDBOX_ROOT` 与 `TMPDIR`。快照和历史指定挂载点，增量传输覆盖所有同步卷。DSH 在 [sandbox] 的 `cwd` 选择已有卷，`/` 表示无默认卷。仅省略且缺少 `/workspace` 时创建会话私有卷。历史和清空只作用于该私有卷。
 - 挂载用路径到 Volume 的映射。创建会话和更换动态资源时校验整张表，失败保留原卷。执行模块请求按卷发送 `mounts` 记录，响应的 `trees` 只包含同步卷更新。目录卷默认同步，本机 Linux 和 Docker 可选 [bind](docs/volumes/bind.mdx)，仅允许整卷授权。直挂路径不能发给云端或实例管理器。同步卷默认在成功退出后按文件回写，实时可写卷可能在执行中生效。超时或取消不能保证回滚。
 - 修改依赖前看[依赖选型与安装](docs/dependencies.md)。优先用标准库，新增直接依赖或调整作用域时更新[审核清单](scripts/dependencies.toml)，运行 `pnpm run deps:check`。功能依赖用 Python extra 和 Node 可选 peer，保持公开类型在最小安装下可用。打包后在工作区外验证基础路径与按需安装。
 - 每次执行的临时输入由 `on_before_execute` / `onBeforeExecute` 提供。准备失败必须终止该次调用，观测钩子的错误独立处理。修改执行前准备、失效、回收、写回报告时同步运行 `test_execution_resources.py` 和 `execution-resources.test.mjs`。目录批量读取通过 `integration/test_portable_vfs.py` 对比两端事务数。

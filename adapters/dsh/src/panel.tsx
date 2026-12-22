@@ -22,6 +22,9 @@ export type Info = {
   registered: boolean;
   locked: boolean;
   local: boolean;
+  cwd?: string;
+  privateVolume?: boolean;
+  canUpload?: boolean;
   mounts?: string[];
   preset?: string;
   active: boolean;

@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:MemoryVolume -->
 
-类 · `import { MemoryVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/volumes.mts#L186)
+类 · `import { MemoryVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/volumes.mts#L190)
 
 **方法索引**　[`constructor`](#memoryvolume-constructor) · [`executionView`](#memoryvolume-executionview) · [`listTree`](#memoryvolume-listtree) · [`metadataSizes`](#memoryvolume-metadatasizes) · [`searchCandidates`](#memoryvolume-searchcandidates) · [`iterDir`](#memoryvolume-iterdir) · [`stat`](#memoryvolume-stat) · [`readRange`](#memoryvolume-readrange) · [`listDir`](#memoryvolume-listdir) · [`read`](#memoryvolume-read) · [`commit`](#memoryvolume-commit) · [`unlink`](#memoryvolume-unlink) · [`mkdir`](#memoryvolume-mkdir) · [`rmdir`](#memoryvolume-rmdir) · [`rename`](#memoryvolume-rename)
 
@@ -20,6 +20,7 @@ pageClass: api-reference api-detail
 | [`MemoryVolume`](#memoryvolume) · 成员与类型 | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="memoryvolume-capabilities" data-path="capabilities" href="#memoryvolume-capabilities"><code>capabilities</code></a><br><code class="api-type"><a href="./volumecapabilities">VolumeCapabilities</a></code><br><small>属性 · 来自 [Volume](./volume)</small> | 卷声明的读写能力，默认只读和列目录。最终授权还要结合会话策略。 |
+| <a class="api-member" id="memoryvolume-synconly" data-path="syncOnly" href="#memoryvolume-synconly"><code>syncOnly</code></a><br><code class="api-type">boolean</code><br><small>只读 · 属性</small> | 是否要求同步副本。为真时即使后端支持实时挂载也按提交策略回写。默认关闭，可写内存卷和同步目录卷默认开启。直挂仍需显式授权。 |
 | <a class="api-member" id="memoryvolume-rangemode" data-path="rangeMode" href="#memoryvolume-rangemode"><code>rangeMode</code></a><br><code class="api-type">"whole" &#124; "range" &#124; "adaptive"</code><br><small>只读 · 属性</small> | 实时读取策略。whole 走有界整读，range 原生分块，adaptive 为可能整读的分块请求预留回退额度。 |
 
 ## `constructor`
@@ -143,6 +144,7 @@ pageClass: api-reference api-detail
 ```ts
 /** An in-memory file tree with content-based versions. Share an instance only within one trust domain. */
 export declare class MemoryVolume extends Volume {
+  get syncOnly(): boolean;
   constructor(
     files?: Record<string, string | Uint8Array>,
     opts?: VolumeOptions,

@@ -60,7 +60,11 @@ export function terminalBackend(host: SandboxHost): TerminalBackend {
         const cwd = logical(w, spec.cwd ?? ".");
         const p = w.session.startProcess(
           ["python3", "-I", "-u", "-c", helper],
-          { cwd, timeout: 3600, maxOutputBytes: 32 << 20 },
+          {
+            cwd,
+            timeout: 3600,
+            maxOutputBytes: 32 << 20,
+          },
         );
         w.terminal = true;
         let state: TerminalSessionStatus = { kind: "running" },

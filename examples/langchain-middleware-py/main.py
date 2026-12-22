@@ -2,7 +2,7 @@
 
 import asyncio
 
-from best_sandbox import Sandbox
+from best_sandbox import MemoryVolume, Sandbox, VolumeCapabilities
 from langchain.agents import create_agent
 from langchain.agents.middleware import AgentMiddleware
 from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
@@ -47,7 +47,11 @@ async def main():
 
     box = Sandbox.create()
     try:
-        async with box.spawn() as session:
+        async with box.spawn(
+            mounts={
+                "/workspace": MemoryVolume(capabilities=VolumeCapabilities.read_write())
+            }
+        ) as session:
             execute = session.bind_runtime("bash", timeout=10)
 
             @tool

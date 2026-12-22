@@ -27,14 +27,14 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="linuxsandboxbackend-supports-commands" data-path="supports_commands" href="#linuxsandboxbackend-supports-commands"><code>supports_commands</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `True` · 调用约定</small> | 是否可以把脚本中的命令转交宿主回调。为假时注册命令会导致会话创建失败。 |
 | <a class="api-member" id="linuxsandboxbackend-supports-incremental" data-path="supports_incremental" href="#linuxsandboxbackend-supports-incremental"><code>supports_incremental</code></a><br><code class="api-type">bool</code><br><small>属性 · 默认 `True` · 调用约定</small> | 是否可按块交换工作区差异。声明不支持时，SDK 在创建阶段拒绝 incremental。 |
 | <a class="api-member" id="linuxsandboxbackend-platform" data-path="platform" href="#linuxsandboxbackend-platform"><code>platform</code></a><br><code class="api-type">str</code><br><small>属性 · 默认 `'linux'`</small> | 可选的宿主系统名，通过 sys.platform 或 process.platform 对照。省略时不限制宿主。与事件中的后端名称独立。 |
-| <a class="api-member" id="linuxsandboxbackend-volume-mode" data-path="volume_mode" href="#linuxsandboxbackend-volume-mode"><code>volume_mode</code></a><br><code class="api-type">Literal&#91;"sync", "fuse"&#93;</code><br><small>属性 · 调用约定</small> | sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，私有工作区仍会暂存。 |
+| <a class="api-member" id="linuxsandboxbackend-volume-mode" data-path="volume_mode" href="#linuxsandboxbackend-volume-mode"><code>volume_mode</code></a><br><code class="api-type">Literal&#91;"sync", "fuse"&#93;</code><br><small>属性 · 调用约定</small> | sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，可写内存卷仍会暂存。 |
 
 ## `__init__`
 
 | [`LinuxSandboxBackend`](#linuxsandboxbackend) · `__init__` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="linuxsandboxbackend-init" data-path="__init__" href="#linuxsandboxbackend-init"><code>&#95;&#95;init&#95;&#95;()</code></a><br><code class="api-type"><a href="./linuxsandboxbackend">LinuxSandboxBackend</a></code><br><small>构造</small> | 用 Bubblewrap 建立本地 Linux 隔离环境。 |
-| <a class="api-member" id="linuxsandboxbackend-init-volume-mode" data-path="__init__.volume_mode" href="#linuxsandboxbackend-init-volume-mode"><code>volume_mode</code></a><br><code class="api-type">Literal&#91;"sync", "fuse"&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `'fuse'` · 调用约定</small> | sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，私有工作区仍会暂存。 |
+| <a class="api-member" id="linuxsandboxbackend-init-volume-mode" data-path="__init__.volume_mode" href="#linuxsandboxbackend-init-volume-mode"><code>volume_mode</code></a><br><code class="api-type">Literal&#91;"sync", "fuse"&#93;</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `'fuse'` · 调用约定</small> | sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，可写内存卷仍会暂存。 |
 
 ## `open`
 
@@ -62,7 +62,7 @@ pageClass: api-reference api-detail
 
 ```python
 class LinuxSandboxBackend(SandboxBackend):
-    """Run through Bubblewrap. Service mounts default to FUSE, while the workspace stays staged."""
+    """Run through Bubblewrap. Eligible service mounts default to FUSE."""
     name = 'linux'
     supports_process = True
     supports_commands = True

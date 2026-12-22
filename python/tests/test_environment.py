@@ -59,7 +59,10 @@ async def test_guest_files_callbacks_and_layers(monkeypatch, tmp_path):
     assert box.env["APP_ENV"] == "production"
     assert box.env["REGION"] == "west"
     values = {"APP_ENV": "session-marker"}
-    async with box.spawn(env=values) as s, box.spawn() as other:
+    async with (
+        box.spawn(mounts={"/workspace": MemoryVolume()}, env=values) as s,
+        box.spawn(mounts={"/workspace": MemoryVolume()}) as other,
+    ):
         values["APP_ENV"] = "late"
         assert await s.call("current", None) == "session-marker"
         assert await other.call("current", None) == "production"
@@ -70,7 +73,7 @@ async def test_guest_files_callbacks_and_layers(monkeypatch, tmp_path):
 test -z "$HOST_ONLY_MARKER"
 test "$REGION" = west
 test "$EMPTY_VALUE" = "" && test "${EMPTY_VALUE+x}" = x
-test -d "$BEST_SANDBOX_WORKSPACE"
+test -d "$BEST_SANDBOX_ROOT"
 printf "%s:" "$APP_ENV"
 bash input/read.sh
 python3 input/read.py

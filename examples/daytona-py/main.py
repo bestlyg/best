@@ -4,7 +4,14 @@ import argparse
 import asyncio
 import os
 
-from best_sandbox import MemoryVolume, Sandbox, SyncBackend, SyncRequest, SyncResult
+from best_sandbox import (
+    MemoryVolume,
+    Sandbox,
+    SyncBackend,
+    SyncRequest,
+    SyncResult,
+    VolumeCapabilities,
+)
 from daytona import AsyncDaytona, DaytonaConfig
 
 CODE = "cp /assets/orders.csv /workspace/report.csv"
@@ -63,7 +70,11 @@ async def main():
         runtimes=["bash"],
     )
     try:
-        async with box.spawn() as session:
+        async with box.spawn(
+            mounts={
+                "/workspace": MemoryVolume(capabilities=VolumeCapabilities.read_write())
+            }
+        ) as session:
             await session.bash(CODE, timeout=120)
             print(await session.vfs.read_file("/workspace/report.csv"))
     finally:

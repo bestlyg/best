@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import type { SandboxBackend } from "./contracts.mjs";
 import { Sandbox } from "./core.mjs";
 import { VirtualFileSystem } from "./vfs.mjs";
-import type { Volume } from "./volumes.mjs";
+import { MemoryVolume, type Volume, VolumeCapabilities } from "./volumes.mjs";
 
 /** Check a disposable volume containing only sample.txt with the six bytes sample. */
 export async function checkVolumeContract(
@@ -54,16 +54,21 @@ export async function checkBackendContract(
 ): Promise<void> {
   const box = Sandbox.create({ backend, runtimes: ["bash"] });
   try {
-    const session = await box.spawn();
+    const session = await box.spawn({
+      mounts: {
+        "/output": new MemoryVolume(
+          {},
+          { capabilities: VolumeCapabilities.readWrite() },
+        ),
+      },
+    });
     try {
-      const path = "/workspace/contract.txt";
-      const ok = await session.bash(
-        'printf ok > "$BEST_SANDBOX_WORKSPACE/contract.txt"',
-      );
+      const path = "/output/contract.txt";
+      const ok = await session.bash('printf ok > "output/contract.txt"');
       assert.equal(ok.exitCode, 0);
       assert.equal(await session.vfs.readFile(path), "ok");
       const failed = await session.bash(
-        'printf bad > "$BEST_SANDBOX_WORKSPACE/contract.txt"; exit 7',
+        'printf bad > "output/contract.txt"; exit 7',
       );
       assert.equal(failed.exitCode, 7);
       assert.equal(await session.vfs.readFile(path), "ok");

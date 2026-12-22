@@ -32,7 +32,7 @@ def invoke(tmp_path, request):
 
     def call(**updates):
         frame = {
-            "protocol": 9,
+            "protocol": 10,
             "kind": "bash",
             "code": 'printf "%s" "$VALUE"; printf ok > workspace/file',
             "backend": "macos" if sys.platform == "darwin" else "linux",

@@ -10,6 +10,7 @@ import {
 } from "react";
 import {
   initial,
+  defaultDshCwd,
   resolveScope,
   editScope,
   dshDraft,
@@ -940,7 +941,7 @@ export function SandboxConfigurator({
   if (!invalid) {
     try {
       sandbox = parent ? resolveScope(parent, local) : local;
-      errors = issues(sandbox, choices, !!admin);
+      errors = issues(sandbox, choices, !!admin, !!admin);
       exported = dshDraft(text, globalControls, data).text;
     } catch (err) {
       invalid = true;
@@ -1027,7 +1028,11 @@ export function SandboxConfigurator({
     const switchTarget =
       (cfg.backend?.type ?? "local") !== (next.backend?.type ?? "local") &&
       Object.keys(cfg.mounts ?? {}).length > 0;
-    if (switchTarget && !parent) delete next.mounts;
+    if (switchTarget) {
+      if (!parent) delete next.mounts;
+      if (admin && (cfg.cwd || cfg.mounts?.[defaultDshCwd.slice(1)]))
+        next.cwd = "/";
+    }
     setText(serialize(parent ? editScope(local, cfg, next) : next));
     setMessage(
       switchTarget
@@ -1278,6 +1283,7 @@ export function SandboxConfigurator({
         if (key === "backend" || key === "mounts") {
           delete draft.backend;
           delete draft.mounts;
+          delete draft.cwd;
         }
       }
       setText(serialize(draft));
@@ -1337,6 +1343,8 @@ export function SandboxConfigurator({
   function detach(name: string) {
     edit((c) => {
       delete c.mounts[name];
+      if (c.cwd === "/" + name || (!c.cwd && "/" + name === defaultDshCwd))
+        c.cwd = "/";
       if (!Object.keys(c.mounts).length) delete c.mounts;
     });
   }
@@ -2044,8 +2052,38 @@ export function SandboxConfigurator({
                         <p>
                           {admin.volumeRevision &&
                             "在「新建数据卷」中选择本地文件、内存卷、HTTP 等类型。"}
-                          将已授权的数据卷加入草稿并保存，新实例即可访问。工作区
-                          /workspace 仍由每个会话单独使用。
+                          将已授权的数据卷加入草稿并保存，新实例即可访问。
+                        </p>
+                        {fieldSource("cwd")}
+                        {select(
+                          "默认工作目录",
+                          cfg.cwd ?? "auto",
+                          [
+                            ...new Set([
+                              "auto",
+                              "/",
+                              ...Object.keys(cfg.mounts ?? {}).map(
+                                (name) => "/" + name,
+                              ),
+                              ...(cfg.cwd ? [cfg.cwd] : []),
+                            ]),
+                          ],
+                          (value) =>
+                            edit((c) => {
+                              if (value === "auto") delete c.cwd;
+                              else c.cwd = value;
+                            }),
+                          {
+                            auto: parent?.cwd
+                              ? "继承 · " + parent.cwd
+                              : cfg.mounts?.[defaultDshCwd.slice(1)]
+                                ? "默认 · 已挂载的 " + defaultDshCwd
+                                : "默认 · 会话私有内存卷 " + defaultDshCwd,
+                            "/": "/ · 仅使用已挂载的卷",
+                          },
+                        )}
+                        <p>
+                          工作目录决定相对路径和「工作区内修改」的范围，仍受卷权限限制。只有会话私有卷提供历史恢复与清空。
                         </p>
                         {admin.volumeRevision ? (
                           <>
@@ -2225,8 +2263,8 @@ export function SandboxConfigurator({
                     )}
                     {!admin && (
                       <p>
-                        内置 /workspace 为会话私有工作区。TOML
-                        只声明宿主目录，HTTP、S3 等卷由宿主通过 SDK 授权。
+                        SDK 不会自动挂载工作区。TOML 只声明宿主目录，HTTP、S3
+                        等卷由宿主通过 SDK 授权。
                       </p>
                     )}
                     {snap?.instances
@@ -2532,14 +2570,20 @@ export function SandboxConfigurator({
                         <Usage value={row.usage} />
                         <div className="bs-metrics">
                           <div>
-                            已提交工作区
-                            <strong>
-                              {bytes(row.workspaceBytes)}
-                              {row.workspaceLimit !== undefined
-                                ? " / " + bytes(row.workspaceLimit)
-                                : ""}{" "}
-                              · {row.workspaceFiles} 个文件
-                            </strong>
+                            {row.privateVolume
+                              ? "已提交工作区"
+                              : "默认工作目录"}
+                            {row.privateVolume ? (
+                              <strong>
+                                {bytes(row.workspaceBytes)}
+                                {row.workspaceLimit !== undefined
+                                  ? " / " + bytes(row.workspaceLimit)
+                                  : ""}{" "}
+                                · {row.workspaceFiles} 个文件
+                              </strong>
+                            ) : (
+                              <strong>{row.cwd ?? "/"}</strong>
+                            )}
                           </div>
                           <div>
                             累计执行

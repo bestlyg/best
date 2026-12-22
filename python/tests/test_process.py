@@ -3,6 +3,7 @@ import sys
 
 import best_sandbox as b
 import pytest
+from volume_fixtures import work_mounts
 
 pytestmark = pytest.mark.asyncio
 
@@ -11,7 +12,7 @@ pytestmark = pytest.mark.asyncio
 async def test_interactive_binary_channel():
     box = b.Sandbox.create(backend=b.local_backend(volume_mode="sync"))
     try:
-        async with box.spawn() as s:
+        async with box.spawn(mounts=work_mounts()) as s:
             async with asyncio.timeout(20):
                 p = await s.start_process(
                     ["bash", "-c", "cat; printf done > result"], cwd="/workspace"

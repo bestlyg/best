@@ -140,13 +140,7 @@ test("draft imports cannot grant new roots, bypass read-only access or swap a fo
   const { host, input, directory, request, change, root } = await setup(t);
   try {
     const grant = { source: "folder", path: input };
-    for (const id of [
-      "../outside",
-      "workspace",
-      "dsh-runtime",
-      "constructor",
-      "tmp",
-    ])
+    for (const id of ["../outside", "dsh-runtime", "constructor", "tmp"])
       await assert.rejects(change(id, grant));
     for (const path of [
       root,
@@ -560,4 +554,26 @@ test("OpenDAL reads only the selected S3 prefix and WebDAV resource through loca
       ["GET", "/note"],
     ],
   );
+});
+
+test("owner can choose an authorized volume named workspace without shadowing it", async (t) => {
+  const { host, change, request, input } = await setup(t);
+  const saved = await change("workspace", { source: "folder", path: input });
+  await request("save", {
+    revision: saved.revision,
+    text: config(saved.management.mounts),
+  });
+  host.attach({
+    sessionId: "named",
+    workspaceRoot: input,
+    mode: "workspace-write",
+  });
+  await host.withSession("named", async (w) => {
+    assert.equal(w.journal, undefined);
+    assert.equal(w.capabilities.writable, false);
+    assert.equal(
+      await w.session.vfs.readFile("/workspace/sample.txt"),
+      "input",
+    );
+  });
 });

@@ -1,3 +1,4 @@
+import { workMounts } from "./mounts.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Sandbox } from "../dist/index.mjs";
@@ -13,7 +14,7 @@ test("incremental workspace sends only changed file bodies", async (t) => {
       workspaceMode: "incremental",
       workspaceCommit: "completed",
     }),
-    s = await box.spawn();
+    s = await box.spawn({ mounts: workMounts() });
   t.after(async () => {
     await s.close();
     await box.close();
@@ -22,12 +23,12 @@ test("incremental workspace sends only changed file bodies", async (t) => {
   await s.vfs.upload("/workspace/one", Buffer.alloc(9 * m, 1));
   for (let i = 0; i < 3; i++)
     assert.equal(
-      (await s.bash('test -f "$BEST_SANDBOX_WORKSPACE/one"')).exitCode,
+      (await s.bash('test -f "$BEST_SANDBOX_ROOT/workspace/one"')).exitCode,
       0,
     );
   await s.vfs.upload("/workspace/two", Buffer.alloc(24 * m, 2));
   assert.equal(
-    (await s.bash('cd "$BEST_SANDBOX_WORKSPACE"; echo ok > log;exit 7'))
+    (await s.bash('cd "$BEST_SANDBOX_ROOT/workspace"; echo ok > log;exit 7'))
       .exitCode,
     7,
   );
@@ -39,14 +40,16 @@ test("incremental workspace sends only changed file bodies", async (t) => {
   ]);
   assert.equal(await s.vfs.readFile("/workspace/log"), "ok\n");
   await s.bash(
-    'cd "$BEST_SANDBOX_WORKSPACE"; rm one log; mkdir log; echo hello > log/sub; : > empty',
+    'cd "$BEST_SANDBOX_ROOT/workspace"; rm one log; mkdir log; echo hello > log/sub; : > empty',
   );
   assert.deepEqual(await s.vfs.listDir("/workspace"), [
     { name: "empty", type: "file", size: 0 },
     { name: "log", type: "directory" },
     { name: "two", type: "file", size: 24 * m },
   ]);
-  await s.bash('cd "$BEST_SANDBOX_WORKSPACE"; rm -r log; echo hello > log');
+  await s.bash(
+    'cd "$BEST_SANDBOX_ROOT/workspace"; rm -r log; echo hello > log',
+  );
   assert.equal(await s.vfs.readFile("/workspace/log"), "hello\n");
   assert.deepEqual(counts.at(-1), [0, 6]);
   await s.vfs.upload("/workspace/big", Buffer.alloc(64 * m));
@@ -56,13 +59,13 @@ test("incremental workspace sends only changed file bodies", async (t) => {
 for (const workspaceMode of ["sync", "incremental"])
   test("manual commit and conflicts " + workspaceMode, async (t) => {
     const box = Sandbox.create({ workspaceMode, workspaceCommit: "manual" }),
-      s = await box.spawn();
+      s = await box.spawn({ mounts: workMounts() });
     t.after(async () => {
       await s.close();
       await box.close();
     });
     const path = "/workspace/log",
-      script = 'echo diagnostic > "$BEST_SANDBOX_WORKSPACE/log";exit 7';
+      script = 'echo diagnostic > "$BEST_SANDBOX_ROOT/workspace/log";exit 7';
     await s.bash(script);
     assert.deepEqual(await s.vfs.listDir("/workspace"), []);
     await assert.rejects(s.bash("true"), /discard/);
@@ -70,7 +73,7 @@ for (const workspaceMode of ["sync", "incremental"])
     await s.bash(script);
     await s.commit();
     assert.equal(await s.vfs.readFile(path), "diagnostic\n");
-    await s.bash('echo guest > "$BEST_SANDBOX_WORKSPACE/log"');
+    await s.bash('echo guest > "$BEST_SANDBOX_ROOT/workspace/log"');
     await s.vfs.writeFile(path, "host");
     await assert.rejects(s.commit(), /Version conflict/);
     await s.discard();
@@ -82,7 +85,7 @@ test("separate preparation, collection and stream budgets", async (t) => {
     workspaceMode: "incremental",
     limits: { transferSeconds: 5, stderrBytes: 4, outputBytes: 3 },
   });
-  const s = await box.spawn();
+  const s = await box.spawn({ mounts: workMounts() });
   t.after(async () => {
     await s.close();
     await box.close();
@@ -132,7 +135,7 @@ test("timeout waiting for a transfer is not a completed script", async (t) => {
     workspaceCommit: "completed",
     limits: { transferSeconds: 1 },
   });
-  const s = await box.spawn();
+  const s = await box.spawn({ mounts: workMounts() });
   t.after(async () => {
     await s.close();
     await box.close();

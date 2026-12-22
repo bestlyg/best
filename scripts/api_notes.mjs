@@ -16,7 +16,7 @@ const env =
 const identity =
   "宿主指定的隔离键或身份对象。省略时创建随机身份，版本默认为 1。";
 const sessionId =
-  "逻辑会话编号，省略时自动生成。相同编号可关联多次运行，每次打开仍有独立的默认工作区。";
+  "逻辑会话编号，省略时自动生成。相同编号可关联多次运行，每次打开均创建独立句柄，文件是否共享取决于挂载的卷。";
 const executionId =
   "本轮执行编号，省略时自动生成。宿主可据此关联本轮的多次脚本调用。";
 const runtimes =
@@ -28,7 +28,7 @@ const backend = [
 const shared = {
   vfs: [
     "VirtualFileSystem | None",
-    "复制宿主虚拟文件系统的挂载表和路径限制，卷对象继续共享。含工作区卷的视图只能传给 spawn。",
+    "复制宿主虚拟文件系统的挂载表和路径限制，卷对象继续共享。",
   ],
   T: serviceType,
   env,
@@ -69,7 +69,9 @@ const fieldNotes = (group) =>
     ]),
   );
 const limitFields = fieldNotes(schema.properties.sandbox.properties.limits);
-const lifecycleFields = fieldNotes(schema.properties.sandbox.properties.lifecycle);
+const lifecycleFields = fieldNotes(
+  schema.properties.sandbox.properties.lifecycle,
+);
 const createOptions = {
   lifecycle: [
     "SandboxLifecycle | None",
@@ -79,7 +81,7 @@ const createOptions = {
   ...shared,
   workspaceMode: [
     "Literal['sync','incremental']",
-    "私有工作区的传输方式。默认 sync 内联，incremental 用摘要和分块传输。",
+    "所有同步卷的传输方式。默认 sync 内联，incremental 用摘要和分块传输。",
   ],
   workspaceCommit: [
     "Literal['success','completed','manual']",
@@ -99,7 +101,7 @@ const spawnOptions = {
   executionId,
   mounts: [
     "VolumeMounts | None",
-    "本轮追加的路径到卷的映射。可在此绑定 /workspace 工作区卷，省略时自动创建独立可写内存卷。",
+    "本轮追加的路径到卷的映射。省略时仅使用已有挂载，SDK 不添加卷。",
   ],
   commands: [
     "Sequence[Command]",
@@ -151,7 +153,7 @@ const runOptions = {
   ],
   cwd: [
     "str | None",
-    "已授权的挂载内工作目录，使用逻辑绝对路径。默认在挂载根目录执行。",
+    "逻辑绝对路径。可传已授权的挂载目录，传 / 或省略时从视图根目录启动，无需创建工作卷。",
   ],
   stdin: ["str | None", "单独写入标准输入的 UTF-8 文本，最多 8 MiB。"],
   timeout,
@@ -206,7 +208,7 @@ const sandbox = {
   ],
   mounts: [
     "VolumeMounts",
-    "每次打开会话时加入的共享卷。私有工作区需要在 spawn 时配置。",
+    "每次打开会话时加入的共享卷。同一卷的修改对其他会话可见。",
   ],
   permissions: [
     "SandboxPermissions",
@@ -242,7 +244,7 @@ const sandbox = {
   ...group("spawn", {
     ...spawnOptions,
     U: "本次追加的服务表类型。返回值会同时保留共享服务与会话服务的类型。",
-    opts: "本轮的会话和执行编号、挂载、服务、权限与启动策略。省略时使用新的工作区。",
+    opts: "本轮的会话和执行编号、挂载、服务、权限与启动策略。省略时不追加挂载。",
   }),
   list: [
     "list[dict]",
@@ -326,7 +328,7 @@ const session = {
   owner: ["Sandbox", "拥有此会话的 Sandbox，负责后端及会话生命周期。"],
   mounts: [
     "VolumeMounts",
-    "逻辑根路径到卷实例的只读映射，包括工作区 /workspace。直接访问卷会跳过会话路径限制。",
+    "逻辑根路径到卷实例的只读映射，仅包含显式挂载。直接访问卷会跳过会话路径限制。",
   ],
   commands: [
     "dict[str, Command]",
@@ -366,14 +368,23 @@ const session = {
     "VirtualFileSystem",
     "与会话共享文件和权限的固定视图，不能再挂载新卷。会话关闭后停止服务。",
   ],
-  snapshot: ["bytes", "等待前面的脚本完成，再把可见的工作区保存为 ZIP 字节。"],
-  restore: ["None", "在脚本队列中验证并恢复 ZIP。默认要求可见工作区为空。"],
-  "restore.data": "内存 ZIP 字节，只包含工作区根目录下的相对路径。",
-  "restore.opts": "恢复选项，默认不允许替换现有工作区。",
+  "snapshot.mount": "必填，要保存的源挂载点，例如 /project。",
+  "restore.mount": "必填，接收文件的目标挂载点，例如 /project。",
+  "restore.opts.mount": "必填，接收文件的目标挂载点，例如 /project。",
+  snapshot: [
+    "bytes",
+    "等待前面的脚本完成，再把所选卷的可见内容保存为 ZIP 字节。",
+  ],
+  restore: [
+    "None",
+    "在脚本队列中验证并恢复 ZIP。默认要求目标卷的可见目录为空。",
+  ],
+  "restore.data": "内存 ZIP 字节，只包含所选卷内的相对路径。",
+  "restore.opts": "指定目标挂载点和覆盖策略。",
   "restore.opts.replace":
     "允许用快照替换当前可见文件。快照中缺失的可见文件会被删除。",
   "restore.replace":
-    "显式开启后替换可见工作区，删除快照中没有的可见文件。默认关闭。",
+    "显式开启后替换目标卷的可见文件，删除快照中没有的可见文件。默认关闭。",
   runFile: [
     "SandboxResult",
     "按逻辑路径执行已挂载的文件。后缀选择运行时，未启用的语言会被拒绝。",
@@ -724,6 +735,10 @@ const volume = {
   "searchCandidates.pattern": "可选内容表达式，仅供可信索引预筛选。",
   "searchCandidates.limit": "候选路径数量上限。",
   capabilities,
+  syncOnly: [
+    "bool",
+    "是否要求同步副本。为真时即使后端支持实时挂载也按提交策略回写。默认关闭，可写内存卷和同步目录卷默认开启。直挂仍需显式授权。",
+  ],
   rangeMode: [
     'Literal["whole", "range", "adaptive"]',
     "实时读取策略。whole 走有界整读，range 原生分块，adaptive 为可能整读的分块请求预留回退额度。",
@@ -793,7 +808,7 @@ const digest = {
 Object.assign(common, {
   VolumeMounts: {
     value:
-      "键是 /input 这样的单层逻辑绝对路径，值是 Volume 实例。SDK 复制路径绑定，继续使用原卷对象。只能在 spawn 时绑定 /workspace 工作区卷。/tmp 由执行模块管理，不可挂载。",
+      "键是 /input 这样的单层逻辑绝对路径，值是 Volume 实例。SDK 复制路径绑定，继续使用原卷对象。/workspace 与其他普通挂载点规则一致。/tmp 由执行模块管理，不可挂载。",
   },
   VirtualFileSystem: {
     "listDir.limit": "遍历条目硬上限。超限时报错，不返回截断列表。",
@@ -863,16 +878,20 @@ Object.assign(common, {
         permissions:
           "路径限制，传入会话时只合并文件拒绝规则。网络由沙箱策略控制。",
       },
-      "创建独立的宿主文件视图。可用 mount 添加卷。使用快照时需自行挂载 /workspace。",
+      "创建独立的宿主文件视图。可用 mount 添加卷。快照操作需要指定一个已挂载的卷。",
     ),
     mount:
       "添加顶层挂载。系统路径和 /tmp 不可挂载。与现有路径重名时失败，会话内的视图不可再添加挂载。",
     "mount.target": "单层逻辑绝对路径，例如 /input。",
     "mount.source": "应用授权的卷对象。多个视图可引用同一对象。",
+    "snapshot.mount": "必填，要保存的源挂载点，例如 /project。",
+    "restore.mount": "必填，接收文件的目标挂载点，例如 /project。",
+    "restore.options.mount": "必填，接收文件的目标挂载点，例如 /project。",
+    "restore.options": "必填，指定目标卷和可选的替换策略。",
+    "restore.options.replace": "显式允许覆盖目标卷的可见文件，默认关闭。",
     snapshot:
-      "立即导出已挂载的 /workspace 中的可见文件和目录。需要等待脚本时使用会话的 snapshot。",
-    restore:
-      "立即验证并恢复 ZIP 到已挂载的 /workspace。需要排队时使用会话的 restore。",
+      "立即导出指定挂载点 中的可见文件和目录。需要等待脚本时使用会话的 snapshot。",
+    restore: "立即验证并恢复 ZIP 到指定挂载点。需要排队时使用会话的 restore。",
   },
   FsspecVolume: {
     ...volume,
@@ -1119,7 +1138,7 @@ Object.assign(common, {
 
 const volumeMode = [
   'Literal["sync", "fuse"]',
-  "sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，私有工作区仍会暂存。",
+  "sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，可写内存卷仍会暂存。",
 ];
 const stagedMode = [
   'Literal["sync"]',
@@ -1127,11 +1146,11 @@ const stagedMode = [
 ];
 const projVolumeMode = [
   'Literal["projfs", "sync"]',
-  "默认通过 Windows ProjFS 按需读取只读服务卷。可写卷、工作区与目录卷使用 sync。显式选择 sync 可跳过系统组件。",
+  "默认通过 Windows ProjFS 按需读取只读服务卷。可写卷与目录卷使用 sync。显式选择 sync 可跳过系统组件。",
 ];
 const macVolumeMode = [
   'Literal["webdav", "sync", "fuse"]',
-  "macOS 默认用 webdav 按需读取只读服务卷，可写卷、工作区与目录卷使用 sync。显式 fuse 需要 macFUSE 5，遇到可写服务卷会拒绝执行。其他平台不接受 webdav。",
+  "macOS 默认用 webdav 按需读取只读服务卷，可写卷与目录卷使用 sync。显式 fuse 需要 macFUSE 5，遇到可写服务卷会拒绝执行。其他平台不接受 webdav。",
 ];
 const python = [
   "str",
@@ -1400,10 +1419,13 @@ Object.assign(common, {
     ),
     capture: [
       "str",
-      "排队保存当前工作区。相同内容复用已有分块，返回清单的 SHA-256。",
+      "排队保存指定卷的可见内容。相同内容复用已有分块，返回清单的 SHA-256。",
     ],
     open: "验证版本清单，返回只读文件卷。读取时只加载涉及的内容块，当前工作区保持原样。",
     "open.version": "由 capture 返回的完整清单摘要。",
+    "capture.mount": "必填，要保存的源挂载点，例如 /project。",
+    "restore.mount": "必填，接收文件的目标挂载点，例如 /project。",
+    "restore.options.mount": "必填，接收文件的目标挂载点，例如 /project。",
     "capture.session": "要保存的已打开会话。",
     diff: "只读取两份清单，返回新增、删除与变化的相对路径列表。",
     "diff.before": "旧版本的清单摘要。",
@@ -1420,7 +1442,7 @@ Object.assign(common, {
     "restore.version": "要读取的版本清单摘要。",
     "restore.path": relative,
     "restore.options.path": relative,
-    "restore.options": "可指定文件和覆盖策略。",
+    "restore.options": "指定目标挂载点，可限定文件和覆盖策略。",
     "restore.replace": "明确允许覆盖现有内容。默认假。",
     "restore.options.replace": "明确允许覆盖现有内容。默认假。",
   },
@@ -1478,7 +1500,7 @@ Object.assign(common, {
     "mounts.[key].writable":
       "是否允许写入。同步卷回写还需通过路径和版本校验，webdav 与 projfs 必须为 false。",
     "mounts.[key].files":
-      "仅 sync 必填。相对路径映射到 Base64 文件内容或代表目录的 null。增量工作区使用大小和摘要。",
+      "仅 sync 必填。相对路径映射到 Base64 文件内容或代表目录的 null。增量模式的所有同步卷使用大小和摘要。",
     "mounts.[key].source":
       "仅 bind 必填。受信宿主目录绝对路径，只允许本机 Linux 和 Docker，禁止远程转发。",
     limits: "当前沙箱的资源上限，由执行端实施。",
@@ -1487,11 +1509,11 @@ Object.assign(common, {
     stdin: runOptions.stdin,
     commandFiles: "按命令名记录输入、输出文件选项名。未启用的一侧为空字符串。",
     workspaceCache:
-      "每次打开会话生成的独立缓存标识。指定时工作区树使用字节数和 SHA-256 摘要。",
+      "每次打开会话生成的独立缓存标识。指定时所有同步卷使用字节数和 SHA-256 摘要。",
     purgeCache: "仅清理该会话的增量缓存，不启动脚本。",
     collectOnFailure:
       "收到完整非零退出结果时仍收集文件。输出超限与传输异常除外。",
-    protocol: "SDK 与内置后端使用的协议版本，固定为 9。",
+    protocol: "SDK 与内置后端使用的协议版本，固定为 10。",
     kind: "选择 bash、python、js 或 ts。按文件执行时必须与文件后缀匹配。",
     env: "合并后的显式环境映射。省略时不额外注入变量。",
     code: "内联脚本的源码。按文件执行时传空字符串。",
@@ -1513,7 +1535,7 @@ Object.assign(common, {
       op: "选择命令、命令结果分块、实时卷、增量工作区或阶段通知。",
       name: "command 请求必须指定已注册的命令名称。",
       args: "执行模块传来的命令行参数，最多 256 项，每项最多 8192 个字符。SDK 解析并校验后才调用处理器。",
-      path: "volume 请求使用卷内文件的逻辑绝对路径，workspace 请求使用工作区相对路径。",
+      path: "volume 请求使用卷内文件的逻辑绝对路径，workspace 请求使用含卷名的相对路径，如 output/report.txt。",
       method:
         "volume 操作包括 list、stat、read 等。workspace 使用 get 或 put 传输增量块。",
       offset: "目录请求中的条目偏移，或数据传输中的字节偏移。从 0 开始。",
@@ -1894,7 +1916,8 @@ Object.assign(common, {
   },
   SessionInvalidatedEvent: {
     ...events,
-    reason: "身份变更 identity_changed、配置变更 configuration_changed、权限撤销 permission_revoked、过期 instance_expired、回收 instance_reclaimed 或断连 connection_lost。",
+    reason:
+      "身份变更 identity_changed、配置变更 configuration_changed、权限撤销 permission_revoked、过期 instance_expired、回收 instance_reclaimed 或断连 connection_lost。",
   },
   WorkspaceSyncResult: {
     status: "暂存待提交、已提交、已丢弃、提交失败或执行策略跳过。",

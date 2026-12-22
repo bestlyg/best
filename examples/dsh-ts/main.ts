@@ -7,7 +7,12 @@ import Tools, {
   defineTool,
   type ToolExecutionToken,
 } from "@deepseek-ai/dsh-tools";
-import { Sandbox, type RuntimeExecutor } from "best-sandbox";
+import {
+  MemoryVolume,
+  VolumeCapabilities,
+  Sandbox,
+  type RuntimeExecutor,
+} from "best-sandbox";
 
 // The application defines bash once. Only its execution dependency changes.
 const execution = new AsyncLocalStorage<RuntimeExecutor>();
@@ -36,7 +41,14 @@ ctx.tools.register(bash);
 const original = ctx.tools.definitions();
 
 const box = Sandbox.create();
-const session = await box.spawn();
+const session = await box.spawn({
+  mounts: {
+    "/workspace": new MemoryVolume(
+      {},
+      { capabilities: VolumeCapabilities.readWrite() },
+    ),
+  },
+});
 try {
   assert.deepEqual(
     ctx.tools.definitions().map((t) => t.name),

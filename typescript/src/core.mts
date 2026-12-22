@@ -7,7 +7,6 @@ import {
   preparePlugins,
 } from "./plugins.mjs";
 import { type ResourceLimits, resourceLimits } from "./limits.mjs";
-import { WORKSPACE } from "./workspace.mjs";
 import { checkOptions } from "./options.mjs";
 import { environment } from "./environment.mjs";
 import { resolveIdentity } from "./identity.mjs";
@@ -37,7 +36,7 @@ const sharedOptions = [
 type SharedSandboxOptions<T extends SandboxServices> = {
   /** Explicit, script-readable variables. Never pass host credentials. */
   env?: Readonly<Record<string, string>>;
-  /** Bind shared inputs at creation and a private /workspace at spawn. */
+  /** Creation mounts are shared. Spawn mounts belong to the session. */
   mounts?: VolumeMounts;
   vfs?: VirtualFileSystem;
   commands?: Command[];
@@ -61,7 +60,7 @@ export type SandboxOptions<T extends SandboxServices = SandboxServices> =
 /** Additional capabilities and restrictions scoped to a single execution session. */
 export type SandboxSpawnOptions<T extends SandboxServices = SandboxServices> =
   SharedSandboxOptions<T> & {
-    /** Group related runs. Each spawn still opens a fresh handle and default workspace. */
+    /** Group related runs. Each spawn opens a fresh handle with only explicit mounts. */
     sessionId?: string;
     executionId?: string;
     deferCompute?: boolean;
@@ -133,8 +132,6 @@ export class Sandbox<T extends SandboxServices = SandboxServices> {
     )
       throw Error("Backend cannot stream workspace blocks");
     const mounts = mergeMounts(options.vfs?.bindings(), options.mounts);
-    if (Object.hasOwn(mounts, WORKSPACE))
-      throw Error("Workspace must belong to a session");
     const permissions = new SandboxPermissions(options.permissions);
     this.permissions = options.vfs?.restrict(permissions) ?? permissions;
     this.limits = resourceLimits(options.limits);

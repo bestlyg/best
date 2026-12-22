@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from ._snapshot import INLINE_LIMIT
-from ._workspace import WORKSPACE_NAME, Transfer, encoded_size
+from ._workspace import Transfer, encoded_size
 from .config import ResourceLimits
 from .models import WorkspaceSyncResult
 from .volumes import VOLUME_MAX_BYTES, validate_volume_path
@@ -112,9 +112,7 @@ class StagedFiles:
                 budget = shared or InlineBudget(self.limits, input_only=True)
                 budget.remaining = min(budget.remaining, remaining)
                 before = budget.remaining
-                snapshot = await self.vfs._tree(
-                    root, self.transfer if name == WORKSPACE_NAME else None, budget
-                )
+                snapshot = await self.vfs._tree(root, self.transfer, budget)
                 remaining -= before - budget.remaining
                 if mount["writable"]:
                     self.original[name] = snapshot
@@ -133,7 +131,7 @@ class StagedFiles:
             if name not in self.original or not isinstance(tree, Mapping):
                 raise ValueError("Expected a writable synchronized mount")
             # Shared inputs have an independent output delta, including deletions.
-            incremental = self.transfer is not None and name == WORKSPACE_NAME
+            incremental = self.transfer is not None
             if incremental and len(tree) > self.transfer.max_files:
                 raise ValueError("Invalid workspace manifest")
             budget = InlineBudget() if self.shared else InlineBudget(self.limits)
@@ -164,10 +162,8 @@ class StagedFiles:
                     or before[path] != after[path]
                 ):
                     self.pending["/" + name + "/" + path] = path in after
-        if self.transfer and WORKSPACE_NAME in self.original:
-            self.transfer.verify(
-                self.original[WORKSPACE_NAME][0], self.updates.get(WORKSPACE_NAME)
-            )
+        if self.transfer:
+            self.transfer.verify(self.original, self.updates)
 
     def report(self, status):
         return WorkspaceSyncResult(

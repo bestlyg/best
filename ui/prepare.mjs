@@ -34,7 +34,9 @@ if (
 mounts.additionalProperties = {
   anyOf: [mounts.additionalProperties, reference],
 };
+schema.properties.cwd = settings.properties.sandbox.properties.cwd;
 writeFileSync("dist/validate.cjs", standalone(ajv, ajv.compile(schema)));
+delete schema.properties.cwd;
 mounts.additionalProperties = mounts.additionalProperties.anyOf[0];
 writeFileSync(
   "src/generated.ts",

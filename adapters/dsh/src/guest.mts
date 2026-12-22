@@ -18,7 +18,8 @@ import {
 import { join } from "node:path";
 import { lstat } from "node:fs/promises";
 
-const root = join(process.cwd(), "..");
+const root = process.env.BEST_SANDBOX_ROOT!;
+if (!root) throw Error("Missing sandbox root");
 const volumes = new Map<string, DirectoryVolume>();
 function volume(name: string) {
   if (!/^[-a-zA-Z0-9_.]+$/.test(name) || name === "dsh-runtime")
@@ -65,7 +66,7 @@ async function files(stream: ServerHttp2Stream, h: IncomingHttpHeaders) {
       );
     case "remove":
     case "commit": {
-      if (name !== "workspace") throw Error("Read-only volume");
+      if (name !== process.argv[3]) throw Error("Read-only volume");
       if (h.op === "remove") {
         await v.unlink(path);
         return stream.end();
@@ -90,7 +91,7 @@ async function shell(stream: ServerHttp2Stream) {
   const { command, cwd, stdin, timeout, max } = JSON.parse(
     (await body(stream, 16 << 20)).toString(),
   );
-  const dir = join(root, validateVolumePath(cwd.slice(1)));
+  const dir = cwd === "/" ? root : join(root, validateVolumePath(cwd.slice(1)));
   const child = spawn("/bin/bash", ["--noprofile", "--norc", "-c", command], {
     cwd: dir,
     detached: process.platform !== "win32",

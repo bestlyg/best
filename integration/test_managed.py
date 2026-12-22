@@ -20,7 +20,14 @@ async def test_managed_node_with_python_lease():
         await manager.start()
         box = b.Sandbox.create(backend=b.ManagedBackend(path), identity="shared")
         try:
-            async with box.spawn(defer_compute=False) as session:
+            async with box.spawn(
+                mounts={
+                    "/workspace": b.MemoryVolume(
+                        capabilities=b.VolumeCapabilities.read_write()
+                    )
+                },
+                defer_compute=False,
+            ) as session:
                 proc = await asyncio.create_subprocess_exec(
                     "node",
                     "--input-type=module",
@@ -28,13 +35,13 @@ async def test_managed_node_with_python_lease():
                     r"""
                 import assert from "node:assert/strict"
                 import {z} from "zod"
-                import {ManagedBackend, Sandbox, Command} from "best-sandbox"
+                import {ManagedBackend, Sandbox, Command, MemoryVolume, VolumeCapabilities} from "best-sandbox"
                 const backend=new ManagedBackend(process.argv[1],"sync");
                 const events=[];
                 const box=Sandbox.create({backend,identity:"shared",workspaceMode:"incremental",
                  plugins:[{onWorkspaceTransfer:e=>events.push(e)}],
                  commands:[new Command("reply",{input:z.object({text:z.string()}),output:z.string(),handler:(_,req)=>req.text})]});
-                const s=await box.spawn();
+                const s=await box.spawn({mounts:{"/workspace": new MemoryVolume({}, {capabilities:VolumeCapabilities.readWrite()})}});
                 try{
                   await s.vfs.upload("/workspace/input",Buffer.alloc(9<<20,42));
                   const r=await s.bash("cp input output;reply --text complete",{cwd:"/workspace"});

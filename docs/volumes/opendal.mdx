@@ -91,12 +91,14 @@ console.log(await fs.readFile("/store/answer.txt")) // 42
 <Tab label="Python">
 
 ```python
-async with box.spawn() as first:
-    await first.vfs.write_file("/workspace/main.sh", "echo 42")
-    await fs.upload("/store/run-1.zip", await first.snapshot(), exclusive=True)
+from best_sandbox import MemoryVolume, VolumeCapabilities
 
-async with box.spawn() as second:
-    await second.restore(await fs.download("/store/run-1.zip"))
+async with box.spawn(mounts={"/workspace": MemoryVolume(capabilities=VolumeCapabilities.read_write())}) as first:
+    await first.vfs.write_file("/workspace/main.sh", "echo 42")
+    await fs.upload("/store/run-1.zip", await first.snapshot("/workspace"), exclusive=True)
+
+async with box.spawn(mounts={"/workspace": MemoryVolume(capabilities=VolumeCapabilities.read_write())}) as second:
+    await second.restore(await fs.download("/store/run-1.zip"), mount="/workspace")
     result = await second.run_file("/workspace/main.sh")
     if result.exit_code:
         raise RuntimeError(result.stderr)
@@ -108,15 +110,21 @@ async with box.spawn() as second:
 <Tab label="TypeScript">
 
 ```ts
-const first = await box.spawn()
+import { MemoryVolume, VolumeCapabilities } from "best-sandbox"
+
+const first = await box.spawn({
+  mounts: { "/workspace": new MemoryVolume({}, { capabilities: VolumeCapabilities.readWrite() }) }
+})
 try {
   await first.vfs.writeFile("/workspace/main.sh", "echo 42")
-  await fs.upload("/store/run-1.zip", await first.snapshot(), { exclusive: true })
+  await fs.upload("/store/run-1.zip", await first.snapshot("/workspace"), { exclusive: true })
 } finally { await first.close() }
 
-const second = await box.spawn()
+const second = await box.spawn({
+  mounts: { "/workspace": new MemoryVolume({}, { capabilities: VolumeCapabilities.readWrite() }) }
+})
 try {
-  await second.restore(await fs.download("/store/run-1.zip"))
+  await second.restore(await fs.download("/store/run-1.zip"), { mount: "/workspace" })
   const result = await second.runFile("/workspace/main.sh")
   if (result.exitCode) throw Error(result.stderr)
   console.log(result.stdout.trim())

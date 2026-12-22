@@ -11,13 +11,13 @@ pageClass: api-reference api-detail
 
 <!-- api:VolumeMounts -->
 
-类型 · `import type { VolumeMounts } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/volumes.mts#L182)
+类型 · `import type { VolumeMounts } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/volumes.mts#L186)
 
 ## 成员与类型
 
 | [`VolumeMounts`](#volumemounts) · 成员与类型 | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="volumemounts-value" data-path="value" href="#volumemounts-value"><code>VolumeMounts</code></a><br><code class="api-type">Readonly&lt;Record&lt;&#96;/${string}&#96;, <a href="./volume">Volume</a>&gt;&gt;</code><br><small>类型</small> | 键是 /input 这样的单层逻辑绝对路径，值是 Volume 实例。SDK 复制路径绑定，继续使用原卷对象。只能在 spawn 时绑定 /workspace 工作区卷。/tmp 由执行模块管理，不可挂载。 |
+| <a class="api-member" id="volumemounts-value" data-path="value" href="#volumemounts-value"><code>VolumeMounts</code></a><br><code class="api-type">Readonly&lt;Record&lt;&#96;/${string}&#96;, <a href="./volume">Volume</a>&gt;&gt;</code><br><small>类型</small> | 键是 /input 这样的单层逻辑绝对路径，值是 Volume 实例。SDK 复制路径绑定，继续使用原卷对象。/workspace 与其他普通挂载点规则一致。/tmp 由执行模块管理，不可挂载。 |
 
 ## 定义与源码注释
 

@@ -13,7 +13,7 @@ import {
 } from "./volumes.mjs";
 import { type SandboxPolicy, SandboxPermissions } from "./policy.mjs";
 import type { BackendFileTree } from "./contracts.mjs";
-import { type Transfer, WORKSPACE, WORKSPACE_NAME } from "./workspace.mjs";
+import { type Transfer } from "./workspace.mjs";
 import { InlineBudget } from "./staging.mjs";
 import { unpack } from "./snapshot.mjs";
 
@@ -419,11 +419,10 @@ export class VirtualFileSystem {
       versions = new Map<string, string | undefined>();
     this.ensure();
     const v = this.volumes[root];
-    if (!v) throw Error("Missing workspace mount");
-    let count = 0;
+    if (!v) throw Error("Unknown mount");
     const visit = async (path: string) => {
       for await (const item of this.entries(path)) {
-        if (transfer && ++count > transfer.fileLimit)
+        if (transfer && ++transfer.entries > transfer.fileLimit)
           throw Error("Too many files");
         const full = path + "/" + item.name,
           rel = full.slice(root.length + 1);
@@ -432,7 +431,7 @@ export class VirtualFileSystem {
           tree[rel] = null;
           await visit(full);
         } else if (transfer) {
-          const { key, version } = await transfer.describe(rel);
+          const { key, version } = await transfer.describe(full.slice(1));
           tree[rel] = key;
           if (v.capabilities.write) versions.set(rel, version);
         } else {
@@ -467,14 +466,14 @@ export class VirtualFileSystem {
     if (!this.permissions.denies(root)) await visit(root);
     return { tree, versions };
   }
-  /** Build an in-memory ZIP of the visible workspace. */
+  /** Build a ZIP of the visible files under one mount. */
   @tracked
-  async snapshot() {
+  async snapshot(mount: string) {
     const { zipSync } = await importPeer(
       "fflate@^0.8.4",
       () => import("fflate"),
     );
-    const { tree } = await this.stage(WORKSPACE);
+    const { tree } = await this.stage(mount);
     const files: Record<string, Uint8Array> = Object.create(null);
     for (const [k, data] of Object.entries(tree))
       files[data === null ? k + "/" : k] = Buffer.from(data ?? "", "base64");
@@ -558,10 +557,9 @@ export class VirtualFileSystem {
           progress?.(path, "conflict");
           throw Error("Version conflict");
         }
-        const data =
-          transfer && name === WORKSPACE_NAME
-            ? (transfer.received.get(rel) ?? Buffer.alloc(0))
-            : Buffer.from(now ?? "", "base64");
+        const data = transfer
+          ? (transfer.received.get(path.slice(1)) ?? Buffer.alloc(0))
+          : Buffer.from(now ?? "", "base64");
         if (data.length > VOLUME_MAX_BYTES) throw Error("File exceeds limit");
         jobs.push({
           path,
@@ -596,19 +594,22 @@ export class VirtualFileSystem {
     }
   }
 
-  /** Restore a validated workspace ZIP. Existing contents require explicit replacement. */
+  /** Restore a validated ZIP to one mount. Existing contents require explicit replacement. */
   @tracked
-  async restore(data: Uint8Array, { replace = false } = {}) {
+  async restore(
+    data: Uint8Array,
+    options: { mount: string; replace?: boolean },
+  ) {
+    const { mount, replace = false } = options;
     this.ensure();
-    if (this.permissions.denies(WORKSPACE, true))
-      throw Error("Permission denied");
+    if (this.permissions.denies(mount, true)) throw Error("Permission denied");
     const tree = await unpack(data);
-    const original = await this.stage(WORKSPACE);
+    const original = await this.stage(mount);
     if (Object.keys(original.tree).length && replace !== true)
       throw Error("Workspace is not empty");
     await this.publish(
-      { [WORKSPACE_NAME]: tree },
-      new Map([[WORKSPACE_NAME, original]]),
+      { [mount.slice(1)]: tree },
+      new Map([[mount.slice(1), original]]),
       new AbortController().signal,
     );
   }

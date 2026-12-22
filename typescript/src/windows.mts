@@ -249,7 +249,7 @@ export async function launch(
     WINDIR: system,
     LANG: "C.UTF-8",
     PATH: [dirname(exe), join(system, "System32"), system].join(";"),
-    BEST_SANDBOX_WORKSPACE: join(root, "view", "workspace"),
+    BEST_SANDBOX_ROOT: join(root, "view"),
   };
   for (const name of "HOME TEMP TMP TMPDIR USERPROFILE APPDATA LOCALAPPDATA".split(
     " ",

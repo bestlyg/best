@@ -1,3 +1,4 @@
+import { workMounts } from "./mounts.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { execFileSync } from "node:child_process";
@@ -208,7 +209,7 @@ test(
       workspaceMode: "incremental",
     });
     t.after(() => box.close());
-    await using s = await box.spawn();
+    await using s = await box.spawn({ mounts: workMounts() });
     const one = await s.bash(
       "echo $HOSTNAME; echo ok >/workspace/a; touch /tmp/x",
       { env: { FIRST: "yes" } },

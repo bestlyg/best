@@ -1,3 +1,4 @@
+import { workMounts } from "./mounts.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -22,7 +23,7 @@ async function setup(t, reply, options = {}) {
     ...options,
   });
   t.after(() => box.close());
-  return box.spawn();
+  return box.spawn({ mounts: workMounts() });
 }
 
 for (const [name, reply] of Object.entries(cases.invalid)) {
@@ -118,7 +119,7 @@ test("sync overflow never publishes and delta has a separate budget", async (t) 
     workspaceCommit: "completed",
   });
   t.after(() => box.close());
-  const s = await box.spawn();
+  const s = await box.spawn({ mounts: workMounts() });
   await s.vfs.writeFile("/workspace/old", "ab");
   assert.equal((await s.bash("overflow")).outputLimited, true);
   assert.equal(await s.vfs.readFile("/workspace/old"), "ab");
@@ -167,7 +168,7 @@ test("direct sync handle validates both directions", async (t) => {
   });
   const box = Sandbox.create({ backend, limits: { workspaceBytes: 2 } });
   t.after(() => box.close());
-  const s = await box.spawn(),
+  const s = await box.spawn({ mounts: workMounts() }),
     signal = new AbortController().signal;
   const handle = await backend.open(s.scope, signal);
   try {
@@ -178,7 +179,7 @@ test("direct sync handle validates both directions", async (t) => {
       ["path", "", /parent/],
     ]) {
       const frame = {
-        protocol: 9,
+        protocol: 10,
         kind: "bash",
         code,
         timeout: 1,

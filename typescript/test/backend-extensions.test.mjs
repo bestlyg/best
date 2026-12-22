@@ -1,3 +1,4 @@
+import { workMounts } from "./mounts.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm, symlink } from "node:fs/promises";
@@ -51,8 +52,8 @@ test("default open binds each session scope and checks the platform", async () =
   );
   const box = Sandbox.create({ backend });
   try {
-    const a = await box.spawn(),
-      b = await box.spawn();
+    const a = await box.spawn({ mounts: workMounts() }),
+      b = await box.spawn({ mounts: workMounts() });
     assert.notEqual(a.sandboxId, b.sandboxId);
     for (const session of [a, b, a]) {
       assert.equal((await session.bash("probe")).stdout, session.sandboxId);
@@ -294,7 +295,7 @@ test("backend factory binds scope and requires explicit capabilities", async () 
     /workspace/,
   );
   const box = Sandbox.create({ backend });
-  const session = await box.spawn();
+  const session = await box.spawn({ mounts: workMounts() });
   try {
     assert.equal((await session.bash("first")).stdout, "first");
     assert.equal(session.instanceId, session.sandboxId);
@@ -314,9 +315,13 @@ test("backend factory binds scope and requires explicit capabilities", async () 
     });
     try {
       if (allow) {
-        const session = await service.spawn();
+        const session = await service.spawn({ mounts: workMounts() });
         assert.equal((await session.bash("probe")).stdout, "probe");
-      } else await assert.rejects(service.spawn(), /offline/);
+      } else
+        await assert.rejects(
+          service.spawn({ mounts: workMounts() }),
+          /offline/,
+        );
     } finally {
       await service.close();
     }

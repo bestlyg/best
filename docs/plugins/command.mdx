@@ -248,7 +248,7 @@ const scout = new Command("scout", {
 </Tabs>
 
 ```bash
-cd "$BEST_SANDBOX_WORKSPACE" && mkdir -p tmp && cd tmp
+cd "$BEST_SANDBOX_ROOT/workspace" && mkdir -p tmp && cd tmp
 echo seed > prior.tsv
 scout query --within prior.tsv --output list.tsv && cat list.tsv
 ```

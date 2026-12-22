@@ -13,6 +13,7 @@ from urllib.parse import urlsplit
 import best_sandbox as b
 import pytest
 from pydantic import BaseModel, RootModel
+from volume_fixtures import work_mounts
 
 Text = RootModel[str]
 
@@ -91,7 +92,7 @@ async def test_http_read_on_demand_and_staged_writes(monkeypatch):
     )
     try:
         assert box.backend.volume_mode == ("projfs" if windows else "webdav")
-        async with box.spawn() as s:
+        async with box.spawn(mounts=work_mounts()) as s:
             result = await s.python("""
 import os
 from pathlib import Path

@@ -54,10 +54,10 @@ class GuestVolume extends Volume {
     private request: Request,
     private mount: string,
     private entries: number,
+    capabilities: VolumeCapabilities,
   ) {
     super();
-    if (mount === "workspace")
-      this.capabilities = VolumeCapabilities.readWrite();
+    this.capabilities = capabilities;
   }
   private file(op: string, path: string, args: Record<string, string> = {}) {
     return this.request("/files", {
@@ -118,18 +118,19 @@ export function liveView(w: World, request: Request) {
       request,
       mount,
       Math.min(limits.volumeEntries ?? 4096, 100000),
+      "/" + mount === w.cwd ? w.capabilities : VolumeCapabilities.readOnly(),
     );
-  const workspace = volume("workspace");
+  const workspace = w.cwd === "/" ? undefined : volume(w.cwd.slice(1));
   for (const path of w.stats.mounts) {
     if (path !== "/dsh-runtime")
       vfs.mount(
         path,
-        path === "/workspace" ? workspace : volume(path.slice(1)),
+        path === w.cwd && workspace ? workspace : volume(path.slice(1)),
       );
   }
   return {
     vfs,
-    workspace: workspace as Volume,
+    workspace,
     async bash(spec: ShellExecSpec, cwd: string, signal: AbortSignal) {
       if (Object.keys(spec.env ?? {}).length)
         throw Error("PTC 嵌套 Bash 不接受额外环境变量");

@@ -1,3 +1,4 @@
+import { workMounts } from "./mounts.mjs";
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
 import { createServer } from "node:http";
@@ -68,7 +69,7 @@ writeFileSync('workspace/out',readFileSync('assets/a & 字.txt'));
       },
     });
     try {
-      const s = await box.spawn();
+      const s = await box.spawn({ mounts: workMounts() });
       try {
         const r = await s.runFile("/scripts/run.mts");
         assert.equal(r.exitCode, 0, r.stderr);

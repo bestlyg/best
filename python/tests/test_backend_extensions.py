@@ -14,6 +14,7 @@ from best_sandbox.backends import (
     prepare_guest,
     stage_files,
 )
+from volume_fixtures import work_mounts
 
 
 def test_backend_abstract_contracts():
@@ -53,7 +54,10 @@ async def test_default_open_binds_scope_and_checks_platform():
         b.Sandbox.create(backend=backend, workspace_mode="incremental")
     box = b.Sandbox.create(backend=backend)
     try:
-        async with box.spawn() as a, box.spawn() as other:
+        async with (
+            box.spawn(mounts=work_mounts()) as a,
+            box.spawn(mounts=work_mounts()) as other,
+        ):
             assert a.sandbox_id != other.sandbox_id
             for s in (a, other, a):
                 result = await s.bash("probe")
@@ -255,7 +259,7 @@ async def test_backend_factory_binds_scope_and_requires_explicit_capabilities():
         b.Sandbox.create(backend=backend, workspace_mode="incremental")
     box = b.Sandbox.create(backend=backend)
     try:
-        async with box.spawn() as session:
+        async with box.spawn(mounts=work_mounts()) as session:
             assert (await session.bash("first")).stdout == "first"
             assert log == [session.sandbox_id]
             assert session.instance_id == session.sandbox_id
@@ -269,11 +273,11 @@ async def test_backend_factory_binds_scope_and_requires_explicit_capabilities():
         )
         try:
             if allow:
-                async with box.spawn() as session:
+                async with box.spawn(mounts=work_mounts()) as session:
                     assert (await session.bash("probe")).stdout == "probe"
             else:
                 with pytest.raises(NotImplementedError, match="offline"):
-                    async with box.spawn():
+                    async with box.spawn(mounts=work_mounts()):
                         pytest.fail("unexpected network capability")
         finally:
             await box.close()

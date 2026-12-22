@@ -14,7 +14,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 无需安装 macFUSE，也无需修改系统设置。执行模块使用系统自带的 `/sbin/mount_webdav`，为只读服务卷创建临时挂载。查看 [WebDAV 按需读取](../volumes/webdav) 了解如何把 HTTP 文件映射到 `assets/`。
 
-宿主访问 `/assets/report.csv`，脚本从当前执行目录读取 `assets/report.csv`。工作区路径可写为 `workspace/result.txt`，或用 `BEST_SANDBOX_WORKSPACE` 获取绝对路径。脚本中的 `/assets` 仍指向系统根目录。
+宿主访问 `/assets/report.csv`，脚本从当前执行目录读取 `assets/report.csv`。挂载 `/workspace` 后可写 `workspace/result.txt`，绝对路径由 `BEST_SANDBOX_ROOT` 和相对路径拼接。脚本中的 `/assets` 仍指向系统根目录。
 
 ## 切换挂载方式
 
@@ -58,7 +58,7 @@ volume_mode = "webdav"
 | `sync` | 执行前暂存 | 同步回写 |
 | `fuse` | 通过 macFUSE 按需读取 | 拒绝执行，需切换模式 |
 
-目录卷默认[同步回写](../volumes/sync)，工作区可选[增量传输](../concepts/workspace#传输与提交)。配置已显式使用 `sync` 的项目可以保留原有行为。若要固定来宾 Python 解释器，可在 `[sandbox.backend.macos]` 下设置 `python` 为受信的解释器绝对路径。
+目录卷默认[同步回写](../volumes/sync)，所有同步卷都可选[增量传输](../concepts/workspace#传输与提交)。配置已显式使用 `sync` 的项目可以保留原有行为。若要固定来宾 Python 解释器，可在 `[sandbox.backend.macos]` 下设置 `python` 为受信的解释器绝对路径。
 
 ## 可选的 macFUSE
 

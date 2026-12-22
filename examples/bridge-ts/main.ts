@@ -1,4 +1,9 @@
-import { MemoryVolume, Sandbox, SyncBackend } from "best-sandbox";
+import {
+  VolumeCapabilities,
+  MemoryVolume,
+  Sandbox,
+  SyncBackend,
+} from "best-sandbox";
 
 const backend = new SyncBackend(async (job, signal) => {
   // A fixed test double for an isolated job service. Never eval arbitrary input here.
@@ -20,7 +25,14 @@ const box = Sandbox.create({
   runtimes: ["bash"],
 });
 try {
-  const session = await box.spawn();
+  const session = await box.spawn({
+    mounts: {
+      "/workspace": new MemoryVolume(
+        {},
+        { capabilities: VolumeCapabilities.readWrite() },
+      ),
+    },
+  });
   await session.bash("cp /assets/orders.csv /workspace/report.csv");
   console.log(await session.vfs.readFile("/workspace/report.csv"));
 } finally {

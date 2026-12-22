@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { tool } from "@langchain/core/tools";
 import { z } from "zod";
-import { Sandbox, SandboxManager, type RuntimeExecutor } from "best-sandbox";
+import {
+  MemoryVolume,
+  VolumeCapabilities,
+  Sandbox,
+  SandboxManager,
+  type RuntimeExecutor,
+} from "best-sandbox";
 
 function bashTool(execute: RuntimeExecutor) {
   return tool(
@@ -38,7 +44,14 @@ const result = await sandboxManager.invoke({
 });
 assert.equal(JSON.parse(result).changed, true);
 const box = Sandbox.create({ limits: manager.limits });
-const session = await box.spawn();
+const session = await box.spawn({
+  mounts: {
+    "/workspace": new MemoryVolume(
+      {},
+      { capabilities: VolumeCapabilities.readWrite() },
+    ),
+  },
+});
 try {
   assert.equal(session.scope.limits.timeout, 10);
   const bash = bashTool(session.bindRuntime("bash"));

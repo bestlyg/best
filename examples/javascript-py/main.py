@@ -2,13 +2,17 @@
 
 import asyncio
 
-from best_sandbox import Sandbox
+from best_sandbox import MemoryVolume, Sandbox, VolumeCapabilities
 
 
 async def main():
     box = Sandbox.create(runtimes=["bash", "python", "js"])
     try:
-        async with box.spawn() as s:
+        async with box.spawn(
+            mounts={
+                "/workspace": MemoryVolume(capabilities=VolumeCapabilities.read_write())
+            }
+        ) as s:
             first = await s.bash("echo 15 > workspace/value")
             if first.exit_code:
                 raise RuntimeError(first.stderr)

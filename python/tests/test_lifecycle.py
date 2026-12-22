@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock
 
 import best_sandbox as b
 import pytest
+from volume_fixtures import work_mounts
 
 pytestmark = pytest.mark.asyncio
 
@@ -78,7 +79,7 @@ async def test_sweep_respects_busy_sessions_and_refreshes_on_completion():
         assert len(box.list()) == 3
         gate.set()
         assert (await pending)[1] == "42"
-        assert len(await reader.vfs.listdir("/")) == 2
+        assert len(await reader.vfs.listdir("/")) == 1
         with pytest.raises(RuntimeError, match="Session closed"):
             await idle.vfs.listdir("/")
         async with asyncio.timeout(5):
@@ -123,7 +124,10 @@ async def test_cascading_shutdown_preserves_external_volume_and_frees_private_vi
     vol = b.MemoryVolume({"n": "saved"}, capabilities=b.VolumeCapabilities.read_write())
     box = b.Sandbox.create(backend=backend)
     async with (
-        box.spawn(defer_compute=False) as a,
+        box.spawn(
+            mounts=work_mounts(),
+            defer_compute=False,
+        ) as a,
         box.spawn(mounts={"/workspace": vol}, defer_compute=False) as other,
     ):
         await a.vfs.write_file("/workspace/n", "discard")
@@ -134,7 +138,7 @@ async def test_cascading_shutdown_preserves_external_volume_and_frees_private_vi
         )
         assert await vol.read("n") == b"saved"
         with pytest.raises(RuntimeError, match="Sandbox closed"):
-            async with box.spawn():
+            async with box.spawn(mounts=work_mounts()):
                 pytest.fail("new session after shutdown")
     backend.close.assert_awaited_once()
 
@@ -169,7 +173,7 @@ async def test_real_cache_purged_on_automatic_close():
             "workspace_mode": "incremental",
         }
     ).create()
-    async with box.spawn() as s:
+    async with box.spawn(mounts=work_mounts()) as s:
         await s.vfs.write_file("/workspace/n", "1")
         assert (await s.bash("cat workspace/n")).stdout == "1"
         cache = (
@@ -221,7 +225,7 @@ async def test_shutdown_during_blocked_worker_callback(monkeypatch):
 
     monkeypatch.setattr(Transfer, "dispatch", stalled)
     box = b.Sandbox.create(workspace_mode="incremental")
-    async with box.spawn() as session:
+    async with box.spawn(mounts=work_mounts()) as session:
         await session.vfs.write_file("/workspace/input", "example")
         job = asyncio.create_task(session.bash("true"))
         await asyncio.wait_for(ready.wait(), 5)

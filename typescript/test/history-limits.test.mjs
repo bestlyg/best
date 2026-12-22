@@ -1,3 +1,4 @@
+import { workMounts } from "./mounts.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as b from "../dist/index.mjs";
@@ -8,7 +9,7 @@ test("history deduplicates blocks, compares versions and restores a file", async
     ),
     history = new b.WorkspaceHistory(store),
     box = b.Sandbox.create(),
-    s = await box.spawn();
+    s = await box.spawn({ mounts: workMounts() });
   t.after(async () => {
     await s.close();
     await box.close();
@@ -16,12 +17,12 @@ test("history deduplicates blocks, compares versions and restores a file", async
   await s.vfs.mkdir("/workspace/sub");
   await s.vfs.upload("/workspace/sub/a", Buffer.alloc(2 << 20, 120));
   await s.vfs.writeFile("/workspace/b", "before");
-  const first = await history.capture(s);
-  assert.equal(await history.capture(s), first);
+  const first = await history.capture(s, "/workspace");
+  assert.equal(await history.capture(s, "/workspace"), first);
   assert.equal((await store.listDir("")).length, 3);
   await s.vfs.writeFile("/workspace/b", "after");
   await s.vfs.remove("/workspace/sub/a");
-  const second = await history.capture(s);
+  const second = await history.capture(s, "/workspace");
   assert.deepEqual(await history.diff(first, second), {
     added: [],
     changed: ["b"],
@@ -38,24 +39,27 @@ test("history deduplicates blocks, compares versions and restores a file", async
     "xxxx",
   );
   await assert.rejects(view.unlink("b"));
-  await history.restore(s, first, { path: "sub/a" });
+  await history.restore(s, first, { mount: "/workspace", path: "sub/a" });
   assert.equal(await s.vfs.readFile("/workspace/b"), "after");
   const lengths = [];
   for await (const block of history.read(first, "sub/a"))
     lengths.push(block.length);
   assert.deepEqual(lengths, [1 << 20, 1 << 20]);
-  await assert.rejects(history.restore(s, first));
-  await history.restore(s, first, { replace: true });
-  assert.equal(await history.capture(s), first);
+  await assert.rejects(history.restore(s, first, { mount: "/workspace" }));
+  await history.restore(s, first, { mount: "/workspace", replace: true });
+  assert.equal(await history.capture(s, "/workspace"), first);
   await store.commit(first, Buffer.from("[]"), { version: first });
-  await assert.rejects(history.restore(s, first, { replace: true }), /digest/);
+  await assert.rejects(
+    history.restore(s, first, { mount: "/workspace", replace: true }),
+    /digest/,
+  );
 });
 test("configured resource ceilings cannot be raised by scripts", async (t) => {
   const box = await new b.SandboxConfig({
       workspace_mode: "incremental",
       limits: { files: 2, workspace_bytes: 16, output_bytes: 8, timeout: 1 },
     }).create(),
-    s = await box.spawn();
+    s = await box.spawn({ mounts: workMounts() });
   t.after(async () => {
     await s.close();
     await box.close();
@@ -81,7 +85,7 @@ test("history ranges check only the requested blocks", async (t) => {
   );
   const history = new b.WorkspaceHistory(store);
   const box = b.Sandbox.create(),
-    s = await box.spawn();
+    s = await box.spawn({ mounts: workMounts() });
   t.after(async () => {
     await s.close();
     await box.close();
@@ -90,7 +94,7 @@ test("history ranges check only the requested blocks", async (t) => {
     "/workspace/x",
     Buffer.concat([Buffer.alloc(1 << 20, 97), Buffer.from("last")]),
   );
-  const view = await history.open(await history.capture(s));
+  const view = await history.open(await history.capture(s, "/workspace"));
   await store.unlink(await b.sha256Digest(Buffer.from("last")));
   assert.equal(Buffer.from(await view.readRange("x", 0, 2)).toString(), "aa");
   await assert.rejects(

@@ -115,6 +115,11 @@ class Volume(ABC):
     capabilities = VolumeCapabilities()
 
     @property
+    def sync_only(self) -> bool:
+        """Require a staged copy even when the backend offers live volume callbacks."""
+        return False
+
+    @property
     def range_mode(self) -> Literal["whole", "range", "adaptive"]:
         """Use bounded fallback, native ranges, or ranges with possible full responses."""
         return "whole" if type(self).read_range is Volume.read_range else "range"
@@ -187,6 +192,11 @@ class Volume(ABC):
 
 class MemoryVolume(Volume):
     """An in-memory file tree with content-based versions. Share an instance only within one trust domain."""
+
+    @property
+    def sync_only(self) -> bool:
+        """Stage writable memory so script changes follow the commit policy."""
+        return self.capabilities.writable
 
     def __init__(
         self,
@@ -334,6 +344,11 @@ class DirectoryVolume(Volume):
             raise ValueError("Expected a non-root directory")
         self.capabilities = capabilities
         self._lock = asyncio.Lock()
+
+    @property
+    def sync_only(self) -> bool:
+        """Directory mounts use a staged copy unless explicitly bound."""
+        return self.mode == "sync"
 
     def _path(self, name):
         p = self.root

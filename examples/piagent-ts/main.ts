@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { Agent, type AgentTool } from "@earendil-works/pi-agent-core";
 import { obj, str } from "@earendil-works/pi-schema";
 import {
+  MemoryVolume,
+  VolumeCapabilities,
   Sandbox,
   type RuntimeExecutor,
   type SandboxResult,
@@ -30,7 +32,14 @@ function bashTool(
 }
 
 const box = Sandbox.create();
-const session = await box.spawn();
+const session = await box.spawn({
+  mounts: {
+    "/workspace": new MemoryVolume(
+      {},
+      { capabilities: VolumeCapabilities.readWrite() },
+    ),
+  },
+});
 try {
   const bash = bashTool(session.bindRuntime("bash", { timeout: 10 }));
   const agent = new Agent({

@@ -1,3 +1,4 @@
+import { workMounts } from "./mounts.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Sandbox, SyncBackend, MemoryVolume } from "../dist/index.mjs";
@@ -36,7 +37,7 @@ test("sync job uses a filtered view and commits explicit changes", async (t) => 
     env: { LABEL: "old" },
   });
   t.after(() => box.close());
-  const s = await box.spawn();
+  const s = await box.spawn({ mounts: workMounts() });
   await s.vfs.writeFile("/workspace/old", "delete");
   await s.vfs.writeFile("/workspace/keep", "keep");
   assert.equal(
@@ -70,7 +71,7 @@ test("failed jobs and invalid updates leave files unchanged", async (t) => {
     permissions: { denyWrite: ["/workspace/no"] },
   });
   t.after(() => box.close());
-  const s = await box.spawn();
+  const s = await box.spawn({ mounts: workMounts() });
   await s.vfs.writeFile("/workspace/x", "base");
   for (const code of [
     "/input/other",
@@ -120,7 +121,7 @@ test("sync cancellation reaches the service", { timeout: 3000 }, async (t) => {
   });
   const box = Sandbox.create({ backend });
   t.after(() => box.close());
-  const s = await box.spawn();
+  const s = await box.spawn({ mounts: workMounts() });
   const call = s.bash("job", { callId: "job" });
   await started.promise;
   assert(s.cancel("job"));

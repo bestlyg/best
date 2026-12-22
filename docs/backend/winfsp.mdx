@@ -71,7 +71,7 @@ volume_mode = "fuse"
 
 ## 挂载与回写
 
-宿主 SDK 继续用 `/input`、`/workspace` 标识卷。执行模块将输入卷挂到本次执行目录的子目录。脚本使用相对路径 `input/value`、`workspace/result.txt`。需要绝对工作区路径时读取 `BEST_SANDBOX_WORKSPACE`。脚本无需指定盘符。
+宿主 SDK 继续用 `/input`、`/workspace` 标识卷。执行模块将输入卷挂到本次执行目录的子目录。脚本使用相对路径 `input/value`、`workspace/result.txt`。需要绝对路径时在 `BEST_SANDBOX_ROOT` 下拼接挂载名。脚本无需指定盘符。
 
 ### 为什么用网络卷模式
 
@@ -89,7 +89,7 @@ volume_mode = "fuse"
 
 | 视图 | 生效时间 |
 | --- | --- |
-| `/workspace` 和 `DirectoryVolume` | 默认在退出码为 0 后校验差异并写回，详见[提交策略](../concepts/workspace#传输与提交) |
+| 可写内存卷和 `DirectoryVolume` | 默认在退出码为 0 后校验差异并写回，详见[提交策略](../concepts/workspace#传输与提交) |
 | `fuse` 模式中的其他可读服务卷 | 由 WinFsp 转发目录查询、元数据和读写操作，写操作仍需卷授权 |
 | `sync` 模式 | 全部卷使用[同步视图](../volumes/sync)，无需加载 WinFsp |
 

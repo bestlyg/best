@@ -9,6 +9,11 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "cwd": {
+          "type": "string",
+          "pattern": "^/(?:[a-z][a-z0-9_-]{0,63})?$",
+          "description": "DSH 默认工作目录。指定已挂载卷的根路径或 /。省略时使用 /workspace，若该挂载不存在则由 DSH 提供会话私有内存卷。"
+        },
         "workspace_mode": {
           "$ref": "./sandbox.schema.json#/properties/sandbox/properties/workspace_mode"
         },

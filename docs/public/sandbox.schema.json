@@ -12,7 +12,7 @@
           "type": "object",
           "propertyNames": {
             "pattern": "^(?!(?:con|prn|aux|nul|com[0-9]|lpt[0-9])$)[a-z][a-z0-9_-]{0,254}$",
-            "not": { "enum": ["workspace", "etc", "bin", "sbin", "usr", "lib", "lib64", "var", "dev", "tmp", "proc", "home", "root", "opt", "sys", "run"] }
+            "not": { "enum": ["etc", "bin", "sbin", "usr", "lib", "lib64", "var", "dev", "tmp", "proc", "home", "root", "opt", "sys", "run"] }
           },
           "additionalProperties": {
             "type": "object",
@@ -81,7 +81,7 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 1099511627776,
-              "description": "脚本可写的单个普通文件上限。增量工作区每个文件至多 64 MiB。原生 Windows 不支持此项。"
+              "description": "脚本可写的单个普通文件上限。增量同步每个文件至多 64 MiB。原生 Windows 不支持此项。"
             },
             "scratch_bytes": {
               "type": "integer",
@@ -94,19 +94,19 @@
               "minimum": 1,
               "maximum": 33554432,
               "default": 33554432,
-              "description": "单次请求中所有同步卷的内联输入正文合计上限。按编码前字节计量，不含增量工作区分块、直挂和实时卷。"
+              "description": "单次请求中所有同步卷的内联输入正文合计上限。按编码前字节计量，不含增量同步分块、直挂和实时卷。"
             },
             "workspace_bytes": {
               "type": "integer",
               "minimum": 1,
               "maximum": 268435456,
-              "description": "每次准备和提交工作区时的文件总字节上限。内联模式最多 32 MiB，增量模式最多 256 MiB。"
+              "description": "准备和提交同步卷时的文件字节上限，增量模式跨卷合计。内联模式最多 32 MiB，增量模式最多 256 MiB。"
             },
             "files": {
               "type": "integer",
               "minimum": 1,
               "maximum": 4096,
-              "description": "工作区条目数，包括文件和目录。默认最多 4096 项。"
+              "description": "同步卷条目数，包括文件和目录，增量模式跨卷合计。默认最多 4096 项。"
             },
             "timeout": {
               "type": "integer",

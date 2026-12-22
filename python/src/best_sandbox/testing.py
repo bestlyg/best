@@ -5,7 +5,7 @@ import asyncio
 from .backends import SandboxBackend
 from .core import Sandbox
 from .vfs import VirtualFileSystem
-from .volumes import Volume
+from .volumes import MemoryVolume, Volume, VolumeCapabilities
 
 
 def _check(ok, message):
@@ -58,18 +58,18 @@ async def check_backend_contract(backend: SandboxBackend) -> None:
     """Run two Bash calls against a disposable backend, then close it."""
     box = Sandbox.create(backend=backend, runtimes=["bash"])
     try:
-        async with box.spawn() as session:
-            path = "/workspace/contract.txt"
-            result = await session.bash(
-                'printf ok > "$BEST_SANDBOX_WORKSPACE/contract.txt"'
-            )
+        async with box.spawn(
+            mounts={
+                "/output": MemoryVolume(capabilities=VolumeCapabilities.read_write())
+            }
+        ) as session:
+            path = "/output/contract.txt"
+            result = await session.bash('printf ok > "output/contract.txt"')
             _check(
                 result.exit_code == 0 and await session.vfs.read_file(path) == "ok",
                 "Missing successful write",
             )
-            failed = await session.bash(
-                'printf bad > "$BEST_SANDBOX_WORKSPACE/contract.txt"; exit 7'
-            )
+            failed = await session.bash('printf bad > "output/contract.txt"; exit 7')
             _check(
                 failed.exit_code == 7 and await session.vfs.read_file(path) == "ok",
                 "Expected failed writes to remain staged",

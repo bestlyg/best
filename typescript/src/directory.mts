@@ -19,6 +19,9 @@ export class DirectoryVolume extends Volume {
   readonly root: string;
   private writing = Promise.resolve();
   readonly mode: "sync" | "bind";
+  override get syncOnly() {
+    return this.mode === "sync";
+  }
   constructor(
     root: string,
     opts: VolumeOptions & { mode?: "sync" | "bind" } = {},

@@ -2,7 +2,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 # 文件操作
 
-同一个文件在三层有不同的路径写法。向宿主 API 传 `/workspace/out/value.txt`，在 Bash、Python、TypeScript 或 JavaScript 脚本中使用 `workspace/out/value.txt`，实现卷时收到的相对路径是 `out/value.txt`。目录分隔符统一用 `/`。
+下例在 `/workspace` 显式挂载了一个可写卷。向宿主 API 传 `/workspace/out/value.txt`，在 Bash、Python、TypeScript 或 JavaScript 脚本中使用 `workspace/out/value.txt`，实现卷时收到的相对路径是 `out/value.txt`。目录分隔符统一用 `/`。
 
 ## 从创建到重命名
 

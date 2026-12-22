@@ -1,3 +1,4 @@
+import { workMounts } from "./mounts.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
@@ -100,7 +101,7 @@ test("idle expiry skips scripts, services and file operations until completion",
   assert.equal(box.list().length, 3);
   resume();
   assert.equal((await work)[1], "42");
-  assert.equal((await reader.vfs.listDir("/")).length, 2);
+  assert.equal((await reader.vfs.listDir("/")).length, 1);
   await assert.rejects(idle.vfs.listDir("/"), /Session closed/);
   await until(() => !box.list().length);
   assert.equal(box.timer, undefined);
@@ -153,7 +154,7 @@ test("cascade detaches private views without clearing host volumes", async () =>
   backend.close = async () => trace.push("backend");
   const box = Sandbox.create({ backend });
   const vol = new MemoryVolume({ n: "saved" });
-  const a = await box.spawn({ deferCompute: false });
+  const a = await box.spawn({ mounts: workMounts(), deferCompute: false });
   const b = await box.spawn({
     deferCompute: false,
     mounts: { "/workspace": vol },
@@ -170,7 +171,7 @@ test("cascade detaches private views without clearing host volumes", async () =>
     new TextDecoder().decode(await vol.read("n", { maxBytes: 64 })),
     "saved",
   );
-  await assert.rejects(box.spawn(), /Sandbox closed/);
+  await assert.rejects(box.spawn({ mounts: workMounts() }), /Sandbox closed/);
 });
 
 test("a late backend handle is released during shutdown", async () => {
@@ -206,7 +207,7 @@ test(
       lifecycle: { session_idle_seconds: 1, cleanup_interval_seconds: 1 },
       workspace_mode: "incremental",
     }).create();
-    const s = await box.spawn();
+    const s = await box.spawn({ mounts: workMounts() });
     await s.vfs.writeFile("/workspace/n", "1");
     assert.equal((await s.bash("cat workspace/n")).stdout, "1");
     const path = join(
@@ -254,7 +255,7 @@ test(
       return late.promise;
     });
     const box = Sandbox.create({ workspaceMode: "incremental" });
-    const s = await box.spawn();
+    const s = await box.spawn({ mounts: workMounts() });
     try {
       await s.vfs.writeFile("/workspace/input", "example");
       const job = assert.rejects(s.bash("true"), { name: "AbortError" });

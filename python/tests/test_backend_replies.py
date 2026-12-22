@@ -3,6 +3,7 @@ from pathlib import Path
 
 import best_sandbox as b
 import pytest
+from volume_fixtures import work_mounts
 
 pytestmark = pytest.mark.asyncio
 cases = json.loads(
@@ -29,7 +30,7 @@ async def test_reject_reply_before_publishing(reply):
         reply, limits=b.ResourceLimits(files=2, file_bytes=2, workspace_bytes=3)
     )
     try:
-        async with box.spawn() as s:
+        async with box.spawn(mounts=work_mounts()) as s:
             await s.vfs.write_file("/workspace/x", "ok")
             with pytest.raises((ValueError, TypeError, PermissionError)):
                 await s.bash("test", max_output_bytes=3)
@@ -44,7 +45,7 @@ async def test_valid_reply(reply):
         reply, limits=b.ResourceLimits(files=2, file_bytes=2, workspace_bytes=3)
     )
     try:
-        async with box.spawn() as s:
+        async with box.spawn(mounts=work_mounts()) as s:
             result = await s.bash("test", max_output_bytes=3)
             assert result.output_limited is reply.get("outputLimited", False)
             assert result.timed_out is reply.get("timedOut", False)
@@ -60,7 +61,7 @@ async def test_manual_commit_owns_result():
         {"exitCode": 0, "trees": {"workspace": tree}}, workspace_commit="manual"
     )
     try:
-        async with box.spawn() as s:
+        async with box.spawn(mounts=work_mounts()) as s:
             await s.bash("test")
             tree["x"] = "REVG"
             await s.commit()
@@ -123,7 +124,7 @@ async def test_sync_overflow_never_publishes_and_delta_has_a_separate_budget():
         workspace_commit="completed",
     )
     try:
-        async with box.spawn() as s:
+        async with box.spawn(mounts=work_mounts()) as s:
             await s.vfs.write_file("/workspace/old", "ab")
             assert (await s.bash("overflow")).output_limited
             assert await s.vfs.read_file("/workspace/old") == "ab"
@@ -176,7 +177,7 @@ async def test_direct_sync_handle_validates_both_directions():
     backend = b.SyncBackend(execute)
     box = b.Sandbox.create(backend=backend, limits=b.ResourceLimits(workspace_bytes=2))
     try:
-        async with box.spawn() as s:
+        async with box.spawn(mounts=work_mounts()) as s:
             handle = await backend.open(s.scope)
             try:
                 for code, content, error in (
@@ -186,7 +187,7 @@ async def test_direct_sync_handle_validates_both_directions():
                     ("path", "", "parent"),
                 ):
                     frame = {
-                        "protocol": 9,
+                        "protocol": 10,
                         "kind": "bash",
                         "code": code,
                         "timeout": 1,

@@ -1,6 +1,12 @@
 import asyncio
 
-from best_sandbox import Command, MemoryVolume, Sandbox, local_backend
+from best_sandbox import (
+    Command,
+    MemoryVolume,
+    Sandbox,
+    VolumeCapabilities,
+    local_backend,
+)
 from pydantic import BaseModel, RootModel
 
 Text = RootModel[str]
@@ -23,7 +29,12 @@ async def main():
             )
         ],
     )
-    async with box.spawn(execution_id="report-1") as session:
+    async with box.spawn(
+        mounts={
+            "/workspace": MemoryVolume(capabilities=VolumeCapabilities.read_write())
+        },
+        execution_id="report-1",
+    ) as session:
         result = await session.bash("job_label > workspace/report.txt")
         if result.exit_code:
             raise RuntimeError(result.stderr)

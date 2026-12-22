@@ -21,7 +21,7 @@ pageClass: api-reference api-detail
 
 | [`VirtualFileSystem`](#virtualfilesystem) · `constructor` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="virtualfilesystem-constructor" data-path="constructor" href="#virtualfilesystem-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./virtualfilesystem">VirtualFileSystem</a></code><br><small>构造</small> | 创建独立的宿主文件视图。可用 mount 添加卷。使用快照时需自行挂载 /workspace。 |
+| <a class="api-member" id="virtualfilesystem-constructor" data-path="constructor" href="#virtualfilesystem-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./virtualfilesystem">VirtualFileSystem</a></code><br><small>构造</small> | 创建独立的宿主文件视图。可用 mount 添加卷。快照操作需要指定一个已挂载的卷。 |
 | <a class="api-member" id="virtualfilesystem-constructor-mounts" data-path="constructor.mounts" href="#virtualfilesystem-constructor-mounts"><code>mounts</code></a><br><code class="api-type"><a href="./volumemounts">VolumeMounts</a></code><br><small>参数 · 可选 · 默认 `{}`</small> | 从逻辑顶层路径到卷实例的映射。目标路径必须唯一，默认没有额外挂载。 |
 | <a class="api-member" id="virtualfilesystem-constructor-permissions" data-path="constructor.permissions" href="#virtualfilesystem-constructor-permissions"><code>permissions</code></a><br><code class="api-type">Pick&lt;<a href="./sandboxpolicy">SandboxPolicy</a>, "denyRead" &#124; "denyWrite"&gt;</code><br><small>参数 · 可选 · 默认 `{}`</small> | 路径限制，传入会话时只合并文件拒绝规则。网络由沙箱策略控制。 |
 
@@ -129,15 +129,18 @@ pageClass: api-reference api-detail
 
 | [`VirtualFileSystem`](#virtualfilesystem) · `snapshot` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="virtualfilesystem-snapshot" data-path="snapshot" href="#virtualfilesystem-snapshot"><code>snapshot()</code></a><br><code class="api-type">Promise&lt;Uint8Array&lt;ArrayBuffer&gt;&gt;</code><br><small>方法返回</small> | 立即导出已挂载的 /workspace 中的可见文件和目录。需要等待脚本时使用会话的 snapshot。 |
+| <a class="api-member" id="virtualfilesystem-snapshot" data-path="snapshot" href="#virtualfilesystem-snapshot"><code>snapshot()</code></a><br><code class="api-type">Promise&lt;Uint8Array&lt;ArrayBuffer&gt;&gt;</code><br><small>方法返回</small> | 立即导出指定挂载点 中的可见文件和目录。需要等待脚本时使用会话的 snapshot。 |
+| <a class="api-member" id="virtualfilesystem-snapshot-mount" data-path="snapshot.mount" href="#virtualfilesystem-snapshot-mount"><code>mount</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 必填，要保存的源挂载点，例如 /project。 |
 
 ## `restore`
 
 | [`VirtualFileSystem`](#virtualfilesystem) · `restore` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="virtualfilesystem-restore" data-path="restore" href="#virtualfilesystem-restore"><code>restore()</code></a><br><code class="api-type">Promise&lt;void&gt;</code><br><small>方法返回</small> | 立即验证并恢复 ZIP 到已挂载的 /workspace。需要排队时使用会话的 restore。 |
-| <a class="api-member" id="virtualfilesystem-restore-data" data-path="restore.data" href="#virtualfilesystem-restore-data"><code>data</code></a><br><code class="api-type">Uint8Array</code><br><small>参数 · 必填</small> | 内存 ZIP 字节，只包含工作区根目录下的相对路径。 |
-| <a class="api-member" id="virtualfilesystem-restore-replace" data-path="restore.replace" href="#virtualfilesystem-restore-replace"><code>replace</code></a><br><code class="api-type">boolean &#124; undefined</code><br><small>参数 · 选项对象内 · 可选 · 默认 `false`</small> | 显式开启后替换可见工作区，删除快照中没有的可见文件。默认关闭。 |
+| <a class="api-member" id="virtualfilesystem-restore" data-path="restore" href="#virtualfilesystem-restore"><code>restore()</code></a><br><code class="api-type">Promise&lt;void&gt;</code><br><small>方法返回</small> | 立即验证并恢复 ZIP 到指定挂载点。需要排队时使用会话的 restore。 |
+| <a class="api-member" id="virtualfilesystem-restore-data" data-path="restore.data" href="#virtualfilesystem-restore-data"><code>data</code></a><br><code class="api-type">Uint8Array</code><br><small>参数 · 必填</small> | 内存 ZIP 字节，只包含所选卷内的相对路径。 |
+| <a class="api-member" id="virtualfilesystem-restore-options" data-path="restore.options" href="#virtualfilesystem-restore-options"><code>options</code></a><br><code class="api-type">{ mount: string; replace?: boolean; }</code><br><small>参数 · 必填</small> | 必填，指定目标卷和可选的替换策略。 |
+| <a class="api-member" id="virtualfilesystem-restore-options-mount" data-path="restore.options.mount" href="#virtualfilesystem-restore-options-mount"><code>options.<wbr>mount</code></a><br><code class="api-type">string</code><br><small>字段 · 必填</small> | 必填，接收文件的目标挂载点，例如 /project。 |
+| <a class="api-member" id="virtualfilesystem-restore-options-replace" data-path="restore.options.replace" href="#virtualfilesystem-restore-options-replace"><code>options.<wbr>replace</code></a><br><code class="api-type">boolean</code><br><small>字段 · 可选</small> | 显式允许覆盖目标卷的可见文件，默认关闭。 |
 
 ## 定义与源码注释
 
@@ -196,15 +199,14 @@ export declare class VirtualFileSystem {
   remove(path: string, directory?: boolean): Promise<void>;
   /** Move an entry within a single volume after checking both paths. */
   rename(path: string, to: string): Promise<void>;
-  /** Build an in-memory ZIP of the visible workspace. */
-  snapshot(): Promise<Uint8Array<ArrayBuffer>>;
-  /** Restore a validated workspace ZIP. Existing contents require explicit replacement. */
+  /** Build a ZIP of the visible files under one mount. */
+  snapshot(mount: string): Promise<Uint8Array<ArrayBuffer>>;
+  /** Restore a validated ZIP to one mount. Existing contents require explicit replacement. */
   restore(
     data: Uint8Array,
-    {
-      replace,
-    }?: {
-      replace?: boolean | undefined;
+    options: {
+      mount: string;
+      replace?: boolean;
     },
   ): Promise<void>;
 }

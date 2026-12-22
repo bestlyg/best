@@ -94,7 +94,7 @@ def test_schema_draft_2020_12():
         ]
         + [
             ({"mounts": {"assets": {"type": "directory", "path": "/files"}}}, True),
-            ({"mounts": {"workspace": {"type": "directory", "path": "/files"}}}, False),
+            ({"mounts": {"workspace": {"type": "directory", "path": "/files"}}}, True),
             ({"limits": {"unknown": 1}}, False),
         ],
         "requirements": [

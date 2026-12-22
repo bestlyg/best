@@ -8,7 +8,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 假设脚本从 `assets/orders.csv` 读取订单，把汇总结果写到 `reports/total.csv`。有两个问题要分别确认。**卷和会话权限决定能不能写，执行后端和挂载模式决定修改何时传回宿主。**
 
-- **只想生成一份报告**，直接写 `workspace/total.csv`。各内置执行后端都支持默认的可写工作区，输入卷可以保持只读。
+- **只想生成一份报告**，先在 `/workspace` 挂载可写内存卷，再写 `workspace/total.csv`，输入卷可以保持只读。
 - **要修改已有文件**，先查[文件卷的能力](#volumes)。例如 `HttpVolume` 只读，换成支持实时写入的后端也不能覆盖源站文件。
 - **要让宿主在脚本结束前收到修改**，查下面的实时写入列。只需在脚本成功后交付时，可以选 [Sync 同步回写](./sync)。
 
@@ -32,7 +32,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 </div>
 
-**本地目录和工作区单独选择。** [目录卷](./directory)默认使用同步副本。Docker 和本地 Linux 还可以用 [bind](./bind) 直接挂宿主目录，开放写权限后立即生效。`/workspace` 走独立的[工作区传输策略](../concepts/workspace#传输与提交)，默认同步，也可以在支持的后端启用增量传输。这两者都不会因为后端选了 `fuse` 就变成实时挂载。
+**本地目录和可写内存卷。** [目录卷](./directory)默认使用同步副本。Docker 和本地 Linux 还可以用 [bind](./bind) 直接挂宿主目录，开放写权限后立即生效。所有同步卷共用[传输策略](../concepts/workspace#传输与提交)，默认同步，也可以在支持的后端启用增量传输。这两者都不会因为后端选了 `fuse` 就变成实时挂载。
 
 以上针对脚本进程。宿主直接调用 `session.vfs.write_file()` 或 `session.vfs.writeFile()` 时，SDK 通过[虚拟文件系统](./vfs)访问卷，不用等下一次脚本执行。卷能力和会话权限仍然生效。
 

@@ -24,7 +24,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="microvmbackend-supportsprocess" data-path="supportsProcess" href="#microvmbackend-supportsprocess"><code>supportsProcess</code></a><br><code class="api-type">true</code><br><small>只读 · 属性</small> | 支持双向字节流，单次调用期间保持挂载。 |
 | <a class="api-member" id="microvmbackend-supportscommands" data-path="supportsCommands" href="#microvmbackend-supportscommands"><code>supportsCommands</code></a><br><code class="api-type">true</code><br><small>只读 · 属性</small> | 是否可以把脚本中的命令转交宿主回调。为假时注册命令会导致会话创建失败。 |
 | <a class="api-member" id="microvmbackend-supportsincremental" data-path="supportsIncremental" href="#microvmbackend-supportsincremental"><code>supportsIncremental</code></a><br><code class="api-type">true</code><br><small>只读 · 属性</small> | 是否可按块交换工作区差异。声明不支持时，SDK 在创建阶段拒绝 incremental。 |
-| <a class="api-member" id="microvmbackend-volumemode" data-path="volumeMode" href="#microvmbackend-volumemode"><code>volumeMode</code></a><br><code class="api-type">"sync" &#124; "fuse"</code><br><small>只读 · 属性</small> | sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，私有工作区仍会暂存。 |
+| <a class="api-member" id="microvmbackend-volumemode" data-path="volumeMode" href="#microvmbackend-volumemode"><code>volumeMode</code></a><br><code class="api-type">"sync" &#124; "fuse"</code><br><small>只读 · 属性</small> | sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，可写内存卷仍会暂存。 |
 
 ## `constructor`
 
@@ -36,7 +36,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="microvmbackend-constructor-opts-identityfile" data-path="constructor.opts.identityFile" href="#microvmbackend-constructor-opts-identityfile"><code>opts.<wbr>identityFile</code></a><br><code class="api-type">string</code><br><small>字段 · 可选</small> | SSH 私钥文件路径。省略时使用客户端默认的身份配置。 |
 | <a class="api-member" id="microvmbackend-constructor-opts-port" data-path="constructor.opts.port" href="#microvmbackend-constructor-opts-port"><code>opts.<wbr>port</code></a><br><code class="api-type">number</code><br><small>字段 · 可选</small> | SSH 端口，1 到 65535 之间的整数。省略时由 SSH 客户端决定。 |
 | <a class="api-member" id="microvmbackend-constructor-opts-ssh" data-path="constructor.opts.ssh" href="#microvmbackend-constructor-opts-ssh"><code>opts.<wbr>ssh</code></a><br><code class="api-type">string</code><br><small>字段 · 可选</small> | SSH 客户端可执行文件名或路径，默认 ssh。 |
-| <a class="api-member" id="microvmbackend-constructor-opts-volumemode" data-path="constructor.opts.volumeMode" href="#microvmbackend-constructor-opts-volumemode"><code>opts.<wbr>volumeMode</code></a><br><code class="api-type">"sync" &#124; "fuse"</code><br><small>字段 · 可选</small> | sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，私有工作区仍会暂存。 |
+| <a class="api-member" id="microvmbackend-constructor-opts-volumemode" data-path="constructor.opts.volumeMode" href="#microvmbackend-constructor-opts-volumemode"><code>opts.<wbr>volumeMode</code></a><br><code class="api-type">"sync" &#124; "fuse"</code><br><small>字段 · 可选</small> | sync 在执行前暂存文件，执行后检查差异。fuse 按需访问符合条件的服务卷，可写内存卷仍会暂存。 |
 
 ## `close`
 

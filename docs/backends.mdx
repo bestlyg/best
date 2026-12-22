@@ -98,7 +98,7 @@ console.log(missing, manual)
 
 ## 服务卷与命令回调 {#capabilities}
 
-下面的[挂载模式](./volumes/modes)适用于服务卷。`DirectoryVolume` 默认同步，本地 Linux 与 Docker 可选 [bind](./volumes/bind)，工作区 `/workspace` 单独选择[同步或增量传输](./concepts/workspace#传输与提交)。脚本侧 [Command](./plugins/command) 需要双向通道，宿主侧 [Service](./plugins/service) 可独立使用。
+下面的[挂载模式](./volumes/modes)适用于服务卷。`DirectoryVolume` 默认同步，本地 Linux 与 Docker 可选 [bind](./volumes/bind)，所有同步卷可统一选择[同步或增量传输](./concepts/workspace#传输与提交)。脚本侧 [Command](./plugins/command) 需要双向通道，宿主侧 [Service](./plugins/service) 可独立使用。
 
 要判断脚本写入后宿主何时能看到结果，可以直接查[各后端的实时写入与同步回写](./volumes/writes#backends)。
 
@@ -128,7 +128,7 @@ console.log(missing, manual)
 
 ## 源码保存在哪里
 
-从 [VFS](./volumes/vfs) 中[按文件执行](./concepts/execution#按文件执行)时，源码保留在所挂载的卷里。默认 `/workspace` 是私有内存卷，计算实例销毁后能否再次打开项目，取决于宿主是否复用了这个卷或保存了[工作区快照](./concepts/archive)。
+从 [VFS](./volumes/vfs) 中[按文件执行](./concepts/execution#按文件执行)时，源码保留在所挂载的卷里。SDK 不自动分配文件卷。计算实例销毁后能否再次打开项目，取决于宿主是否复用了这个卷或保存了[工作区快照](./concepts/archive)。
 
 | 后端 | 如何接收执行请求 |
 |---|---|

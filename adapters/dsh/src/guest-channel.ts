@@ -31,11 +31,19 @@ export async function openGuest(w: World, options: HostOptions) {
   if (w.guest) return w.guest;
   if (w.failed || w.terminal || w.stop || w.busy)
     throw Error("沙盒执行环境已被占用");
-  const p = w.session.startProcess([node, "../dsh-runtime/guest.mjs", rg], {
-    cwd: "/workspace",
-    timeout: 3600,
-    maxOutputBytes: 32 << 20,
-  });
+  const p = w.session.startProcess(
+    [
+      node,
+      w.cwd === "/" ? "dsh-runtime/guest.mjs" : "../dsh-runtime/guest.mjs",
+      rg,
+      w.capabilities.writable ? w.cwd.slice(1) : "",
+    ],
+    {
+      cwd: w.cwd,
+      timeout: 3600,
+      maxOutputBytes: 32 << 20,
+    },
+  );
   const pipe = Duplex.from({ readable: p.stdout, writable: p.stdin });
   const session = connect("http://localhost", { createConnection: () => pipe });
   session.on("error", () => pipe.destroy());

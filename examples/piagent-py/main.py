@@ -3,7 +3,7 @@
 import asyncio
 from dataclasses import asdict
 
-from best_sandbox import RuntimeExecutor, Sandbox
+from best_sandbox import MemoryVolume, RuntimeExecutor, Sandbox, VolumeCapabilities
 from pi_agent_core import (
     Agent,
     AgentTool,
@@ -39,7 +39,11 @@ def bash_tool(execute: RuntimeExecutor) -> AgentTool:
 async def main():
     box = Sandbox.create()
     try:
-        async with box.spawn() as session:
+        async with box.spawn(
+            mounts={
+                "/workspace": MemoryVolume(capabilities=VolumeCapabilities.read_write())
+            }
+        ) as session:
             agent = Agent()
             agent.set_tools([bash_tool(session.bind_runtime("bash", timeout=10))])
             assert [t.name for t in agent.state.tools] == ["bash"]

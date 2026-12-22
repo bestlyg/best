@@ -5,13 +5,17 @@ import json
 import sys
 from dataclasses import asdict
 
-from best_sandbox import Sandbox
+from best_sandbox import MemoryVolume, Sandbox, VolumeCapabilities
 
 
 async def main():
     box = Sandbox.create()
     try:
-        async with box.spawn() as session:
+        async with box.spawn(
+            mounts={
+                "/workspace": MemoryVolume(capabilities=VolumeCapabilities.read_write())
+            }
+        ) as session:
             execute = session.bind_runtime("bash", timeout=10)
             if sys.argv[1:] == ["--stdio"]:
                 for line in sys.stdin:

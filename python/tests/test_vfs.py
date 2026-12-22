@@ -5,6 +5,7 @@ import zipfile
 
 import best_sandbox as b
 import pytest
+from volume_fixtures import work_mounts
 
 pytestmark = pytest.mark.asyncio
 
@@ -42,7 +43,7 @@ async def test_standalone_and_session_views():
         fs.mount("/src", volume)
     box = b.Sandbox.create(vfs=fs, backend=b.local_backend(volume_mode="sync"))
     fs.mount("/late", volume)
-    async with box.spawn() as s:
+    async with box.spawn(mounts=work_mounts()) as s:
         assert await s.vfs.listdir("/") == [
             b.VolumeEntry("src", "directory"),
             b.VolumeEntry("workspace", "directory"),
@@ -76,8 +77,6 @@ async def test_run_file_project_and_persistence(tmp_path):
         "/workspace",
         b.DirectoryVolume(tmp_path, capabilities=b.VolumeCapabilities.read_write()),
     )
-    with pytest.raises(ValueError):
-        b.Sandbox.create(vfs=fs)
     await fs.mkdir("/workspace/sub")
     await fs.write_file("/workspace/sub/helper.py", "number = 42")
     path = "/workspace/sub/main file.py"
@@ -91,8 +90,8 @@ print(number, os.environ["LABEL"])
 open("workspace/result", "w").write(str(number))
 """,
     )
-    box = b.Sandbox.create()
-    async with box.spawn(vfs=fs) as s:
+    box = b.Sandbox.create(vfs=fs)
+    async with box.spawn() as s:
         r = await s.run_file(path, env={"LABEL": "ok"}, call_id="file-1")
         assert not r.exit_code, r.stderr
         assert r.stdout == "42 ok\n" and r.call_id == "file-1"
@@ -101,39 +100,40 @@ open("workspace/result", "w").write(str(number))
         )
         assert (await s.run_file("/workspace/fail.sh")).exit_code == 9
     assert (tmp_path / "result").read_text() == "42"
-    async with box.spawn(vfs=fs) as s:
+    async with box.spawn() as s:
         assert await s.vfs.read_file("/workspace/result") == "42"
     await box.close()
 
 
 async def test_snapshot_restore_limits_and_queue():
     box = b.Sandbox.create()
-    async with box.spawn() as s:
+    async with box.spawn(mounts=work_mounts()) as s:
         await s.vfs.mkdir("/workspace/empty")
         await s.vfs.upload("/workspace/文件", b"\x00\xff")
         job = asyncio.create_task(s.bash("echo saved > workspace/log"))
         await asyncio.sleep(0)
-        snap = await s.snapshot()
+        snap = await s.snapshot("/workspace")
         assert not (await job).exit_code
         await s.vfs.write_file("/workspace/extra", "keep")
         with pytest.raises(FileExistsError):
-            await s.restore(snap)
-        await s.restore(snap, replace=True)
+            await s.restore(snap, mount="/workspace")
+        await s.restore(snap, mount="/workspace", replace=True)
         assert await s.vfs.listdir("/workspace") == [
             b.VolumeEntry("empty", "directory"),
             b.VolumeEntry("log", "file", 6),
             b.VolumeEntry("文件", "file", 2),
         ]
-    async with box.spawn() as s:
-        await s.restore(snap)
+    async with box.spawn(mounts=work_mounts()) as s:
+        await s.restore(snap, mount="/workspace")
         assert await s.vfs.read_file("/workspace/log") == "saved\n"
         assert await s.vfs.download("/workspace/文件") == b"\x00\xff"
         assert s.instance_id is None
     async with box.spawn(
-        permissions=b.SandboxPermissions(deny_write=("/workspace/log",))
+        mounts=work_mounts(),
+        permissions=b.SandboxPermissions(deny_write=("/workspace/log",)),
     ) as s:
         with pytest.raises(PermissionError):
-            await s.restore(snap)
+            await s.restore(snap, mount="/workspace")
         assert await s.vfs.listdir("/workspace") == []
     await box.close()
 
@@ -142,14 +142,14 @@ async def test_bad_snapshot_does_not_modify_workspace():
     box = b.Sandbox.create()
     link = zipfile.ZipInfo("link")
     link.external_attr = (stat.S_IFLNK | 0o777) << 16
-    async with box.spawn() as s:
+    async with box.spawn(mounts=work_mounts()) as s:
         for bad in ("../oops", "/input/run", "a\\b", "C:/tmp", link, "x/file"):
             buf = io.BytesIO()
             with zipfile.ZipFile(buf, "w") as z:
                 z.writestr("x", b"keep")
                 z.writestr(bad, b"x")
             with pytest.raises(ValueError):
-                await s.restore(buf.getvalue())
+                await s.restore(buf.getvalue(), mount="/workspace")
             assert await s.vfs.listdir("/workspace") == []
     await box.close()
 
@@ -193,8 +193,6 @@ async def test_mount_mappings_are_copied_and_layers_never_shadow():
         box.mounts["/catalog"] = shared
     with pytest.raises(ValueError, match="Duplicate"):
         b.Sandbox.create(vfs=fs, mounts=mounts)
-    with pytest.raises(ValueError, match="Workspace"):
-        b.Sandbox.create(mounts={"/workspace": shared})
     for kwargs in ({"mounts": mounts}, {"vfs": fs}):
         with pytest.raises(ValueError, match="Duplicate"):
             async with box.spawn(**kwargs):
@@ -213,9 +211,8 @@ async def test_mount_mappings_are_copied_and_layers_never_shadow():
     async with box.spawn() as next_session:
         assert await next_session.vfs.listdir("/") == [
             b.VolumeEntry("catalog", "directory"),
-            b.VolumeEntry("workspace", "directory"),
         ]
-        assert await next_session.vfs.listdir("/workspace") == []
+        assert "/workspace" not in next_session.mounts
     await box.close()
 
 
@@ -251,7 +248,7 @@ async def test_defaults_are_snapshots():
     paths.clear()
     commands.append(None)
     try:
-        async with box.spawn() as session:
+        async with box.spawn(mounts=work_mounts()) as session:
             with pytest.raises(PermissionError):
                 await session.vfs.write_file("/workspace/private", "no")
     finally:

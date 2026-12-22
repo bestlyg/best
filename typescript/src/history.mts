@@ -3,7 +3,7 @@ import type { SandboxSession } from "./core.mjs";
 import type { BackendFileTree } from "./contracts.mjs";
 import { IndexedVolume } from "./archives.mjs";
 import { FileIndex } from "./views.mjs";
-import { Transfer, WORKSPACE, WORKSPACE_NAME } from "./workspace.mjs";
+import { Transfer } from "./workspace.mjs";
 import {
   VOLUME_MAX_BYTES,
   Volume,
@@ -55,16 +55,16 @@ export class WorkspaceHistory {
     return key;
   }
   /** Queue a capture. Return the SHA-256 of the canonical UTF-8 manifest. */
-  capture(session: SandboxSession): Promise<string> {
+  capture(session: SandboxSession, mount: string): Promise<string> {
     return session.workspaceJob(async () => {
       const transfer = new Transfer(session.vfs),
-        { tree } = await session.vfs.stage(WORKSPACE, transfer),
+        { tree } = await session.vfs.stage(mount, transfer),
         rows = [];
       for (const path of Object.keys(tree).sort(order)) {
         const key = tree[path],
           parts: string[] = [];
         if (key) {
-          const [v, p] = session.vfs.resolve(WORKSPACE + "/" + path, "read"),
+          const [v, p] = session.vfs.resolve(mount + "/" + path, "read"),
             n = Number(key.split("-")[0]);
           const whole =
             v.readRange === Volume.prototype.readRange
@@ -220,13 +220,13 @@ export class WorkspaceHistory {
   restore(
     session: SandboxSession,
     version: string,
-    options: { path?: string; replace?: boolean } = {},
+    options: { mount: string; path?: string; replace?: boolean },
   ): Promise<void> {
-    const { path, replace } = options;
+    const { mount, path, replace } = options;
     return session.workspaceJob(async () => {
       const manifest = await this.manifest(version),
         transfer = new Transfer(session.vfs);
-      const original = await session.vfs.stage(WORKSPACE, transfer),
+      const original = await session.vfs.stage(mount, transfer),
         before = original.tree;
       const after: BackendFileTree = Object.create(null);
       if (path === undefined) {
@@ -254,13 +254,18 @@ export class WorkspaceHistory {
           const chunks = [];
           for await (const block of this.blocks(manifest.get(rel)!))
             chunks.push(block);
-          transfer.received.set(rel, Buffer.concat(chunks));
+          transfer.received.set(
+            mount.slice(1) + "/" + rel,
+            Buffer.concat(chunks),
+          );
         }
       }
-      transfer.verify(before, after);
+      const originals = new Map([[mount.slice(1), original]]);
+      const changes = { [mount.slice(1)]: after };
+      transfer.verify(originals, changes);
       await session.vfs.publish(
-        { [WORKSPACE_NAME]: after },
-        new Map([[WORKSPACE_NAME, original]]),
+        changes,
+        originals,
         new AbortController().signal,
         transfer,
       );

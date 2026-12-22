@@ -12,7 +12,7 @@ import {
   executionResult,
   type WorkspaceSyncResult,
 } from "./staging.mjs";
-import { WORKSPACE, decodeBlock, encodedSize } from "./workspace.mjs";
+import { decodeBlock, encodedSize } from "./workspace.mjs";
 import { environment } from "./environment.mjs";
 import {
   invalidations,
@@ -38,12 +38,10 @@ import {
 } from "./contracts.mjs";
 import {
   VOLUME_MAX_BYTES,
-  MemoryVolume,
   VolumeFileNotFoundError,
   type VolumeMounts,
   type VolumeEntry,
   Volume,
-  VolumeCapabilities,
 } from "./volumes.mjs";
 import { storagePaths } from "./views.mjs";
 import { DirectoryVolume } from "./directory.mjs";
@@ -71,7 +69,7 @@ export function cleanupWarning() {
   process.emitWarning("Expired sandbox session cleanup failed");
 }
 
-/** A private workspace and a serial queue of executions. Host file and service calls can run independently. */
+/** A mounted file view and a serial queue of executions. Host file and service calls can run independently. */
 export class SandboxSession<T extends SandboxServices = SandboxServices> {
   readonly runtimes: readonly RuntimeKind[];
   private handle?: BackendExecution;
@@ -122,11 +120,6 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
     this.runtimes = runtimeNames(runtimes);
     if (workspaceMode === "incremental") this.token = createSandboxId();
     this.vfs = new VirtualFileSystem(mounts, scope.permissions);
-    if (!Object.hasOwn(mounts, WORKSPACE))
-      this.vfs.mount(
-        WORKSPACE,
-        new MemoryVolume({}, { capabilities: VolumeCapabilities.readWrite() }),
-      );
     this.volumes = this.vfs.bind(
       () => this.ensure(),
       () => this.begin(),
@@ -151,8 +144,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
       const writable = c.writable && !permissions.denies(target, true);
       if (!(v instanceof DirectoryVolume) || v.mode !== "bind") {
         const live =
-          target !== WORKSPACE &&
-          !(v instanceof DirectoryVolume) &&
+          !v.syncOnly &&
           !permissions.denies(target) &&
           (mode === "fuse" ||
             ((mode === "webdav" || mode === "projfs") &&
@@ -171,8 +163,6 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
         this.backend.constructor !== DockerSandboxBackend
       )
         throw Error("bind requires a local Linux or Docker backend");
-      if (target === WORKSPACE)
-        throw Error("bind is unavailable for " + WORKSPACE);
       if (
         v.constructor !== DirectoryVolume ||
         !c.read ||
@@ -292,12 +282,12 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
     );
     return job;
   }
-  /** Capture a workspace ZIP after previously queued scripts finish. */
-  snapshot() {
-    return this.serialize(() => this.vfs.snapshot());
+  /** Capture a mount ZIP after previously queued scripts finish. */
+  snapshot(mount: string) {
+    return this.serialize(() => this.vfs.snapshot(mount));
   }
-  /** Serialize a workspace restore with scripts. Replacing visible files requires explicit opt-in. */
-  restore(data: Uint8Array, opts: { replace?: boolean } = {}) {
+  /** Serialize a mount restore with scripts. Replacing visible files requires explicit opt-in. */
+  restore(data: Uint8Array, opts: { mount: string; replace?: boolean }) {
     return this.serialize(() => this.vfs.restore(data, opts));
   }
   /** Invoke a trusted host service without booting compute or registering a shell command. */
@@ -480,7 +470,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
       this.pending = undefined;
     });
   }
-  /** Keep private workspaces staged. Serve eligible service volumes on demand. */
+  /** Plan synchronized, live and bind mounts by volume and backend capabilities. */
   private async execute(
     kind: RuntimeKind,
     code: string,
@@ -595,7 +585,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
     const h = await this.start(signal);
     signal.throwIfAborted();
     const request: BackendFrame = {
-      protocol: 9,
+      protocol: 10,
       ...(exchange ? { duplex: true } : {}),
       ...args,
       ...(this.token ? { workspaceCache: this.token } : {}),
@@ -806,7 +796,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
       throw Error("Invalid stdin");
     const args = {
       argv: [...argv],
-      ...(cwd === undefined ? {} : { cwd }),
+      ...(cwd === undefined || cwd === "/" ? {} : { cwd }),
       ...(stdin === undefined ? {} : { stdin }),
     };
     const scope =
@@ -931,7 +921,7 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
         if (this.token && this.handle)
           await this.handle.run(
             {
-              protocol: 9,
+              protocol: 10,
               kind: "bash",
               code: "",
               timeout: 5,

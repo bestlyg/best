@@ -5,6 +5,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import best_sandbox as b
 import pytest
 from best_sandbox._budget import Budget, VolumeLimitError
+from volume_fixtures import work_mounts
 
 pytestmark = pytest.mark.asyncio
 
@@ -95,7 +96,7 @@ async def test_http_ranges_coalesce_validate_and_pin():
 
 async def test_update_resource_after_script():
     box = b.Sandbox.create(mounts={"/fixed": b.MemoryVolume()})
-    async with box.spawn() as s:
+    async with box.spawn(mounts=work_mounts()) as s:
         for path in ["/fixed", "/workspace", "/tmp", "/x/y"]:
             with pytest.raises(ValueError):
                 await s.set_resource(path, b.MemoryVolume())

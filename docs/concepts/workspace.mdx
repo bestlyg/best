@@ -3,7 +3,17 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 # Workspace 工作区
 
-每个会话都有一个 `/workspace`。默认情况下，SDK 为它创建独立的可写内存卷。同一会话中的脚本可以通过它传递文件。需要跨会话保留成果时，可以在 `spawn` 绑定自己的卷，或在关闭前保存快照。
+工作区是应用选来保存文件的普通[数据卷](../volumes/volume)。SDK 不自动挂载任何卷。没有传入 `mounts` 或已挂载数据的 `vfs` 时，列出 `/` 得到空列表，仍可以运行不依赖文件的脚本。
+
+`/workspace` 是示例中的挂载名。换成 `/project`、`/output` 也遵循相同规则。需要所有会话共享文件时，在 `Sandbox.create` 传入卷。需要每次独立时，在每次 `spawn` 时新建卷。卷本身决定内容的保留期限，卷能力和会话权限共同决定可执行的操作。DSH 的[默认工作目录](../agents/dsh#working-directory)可指向任意已挂载卷，或设为 `/`。只有省略设置且未挂载 `/workspace` 时，DSH 才创建私有内存卷。
+
+例如，要把项目目录作为所有会话的共享输入，可以在 TOML 声明[目录卷](../toml/mounts)。下例挂在 `/workspace`，按默认规则只读。省略整段后，这个挂载点就不存在。
+
+```toml
+[sandbox.mounts.workspace]
+type = "directory"
+path = "/srv/project"
+```
 
 ## 确认本次写回 {#sync-result}
 
@@ -23,11 +33,11 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 | 需要做什么 | 宿主怎样访问 | 脚本怎样访问 |
 |---|---|---|
-| 保留本轮结果 | 用 `session.vfs` 读写 `/workspace/result` | `"$BEST_SANDBOX_WORKSPACE/result"` |
+| 保留本轮结果 | 用 `session.vfs` 读写 `/workspace/result` | `"$BEST_SANDBOX_ROOT/workspace/result"` |
 | 暂存中间文件 | 使用执行模块时由它分配和清理，自有服务自行处理。临时目录不进入 VFS | `"$TMPDIR/part"` |
 | 读取项目或资料 | 用 `mounts` 挂载 `/project`、`/assets` 等卷 | 例如把 `cwd` 设为 `/project`，直接读取 `input.txt` |
 
-工作区和临时目录都无需配置。`cwd` 只改变脚本的起始目录。即使从 `/project` 启动脚本，[快照](./archive)、版本历史和增量传输仍只处理 `/workspace`。
+`cwd` 只改变脚本的起始目录，传 `/` 或省略时从视图根目录启动。保存[快照或历史](./archive)时显式选择一个挂载点。临时目录由执行模块管理。
 
 下面从普通挂载读取输入，先生成临时文件，再把成品复制到工作区。两个示例都会打印 `42`。
 
@@ -37,14 +47,15 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 ```python
 import asyncio
-from best_sandbox import MemoryVolume, Sandbox
+from best_sandbox import VolumeCapabilities, MemoryVolume, Sandbox
 
 async def main():
     box = Sandbox.create(mounts={"/project": MemoryVolume({"input.txt": "42"})})
     try:
-        async with box.spawn() as s:
+        output = MemoryVolume(capabilities=VolumeCapabilities.read_write())
+        async with box.spawn(mounts={"/workspace": output}) as s:
             result = await s.bash(
-                'cat input.txt > "$TMPDIR/part" && cp "$TMPDIR/part" "$BEST_SANDBOX_WORKSPACE/result"',
+                'cat input.txt > "$TMPDIR/part" && cp "$TMPDIR/part" "$BEST_SANDBOX_ROOT/workspace/result"',
                 cwd="/project",
             )
             if result.exit_code:
@@ -60,15 +71,17 @@ asyncio.run(main())
 <Tab label="TypeScript">
 
 ```ts
-import { MemoryVolume, Sandbox } from "best-sandbox"
+import { VolumeCapabilities, MemoryVolume, Sandbox } from "best-sandbox"
 
 const box = Sandbox.create({
   mounts: { "/project": new MemoryVolume({ "input.txt": "42" }) }
 })
 try {
-  const s = await box.spawn()
+  const s = await box.spawn({
+    mounts: { "/workspace": new MemoryVolume({}, { capabilities: VolumeCapabilities.readWrite() }) }
+  })
   const result = await s.bash(
-    'cat input.txt > "$TMPDIR/part" && cp "$TMPDIR/part" "$BEST_SANDBOX_WORKSPACE/result"',
+    'cat input.txt > "$TMPDIR/part" && cp "$TMPDIR/part" "$BEST_SANDBOX_ROOT/workspace/result"',
     { cwd: "/project" }
   )
   if (result.exitCode) throw Error(result.stderr)
@@ -83,13 +96,13 @@ try {
 
 ### 为什么脚本读环境变量
 
-Linux、WSL2、远程 Linux 来宾和 Docker 在隔离环境内提供 `/workspace` 和 `/tmp`。macOS 和原生 Windows 在每次执行的私有目录中创建对应目录，绝对路径会变化。执行模块将实际位置写入[保留环境变量](./environment)，应用无需知道宿主的物理路径。
+Linux、WSL2、远程 Linux 来宾和 Docker 的文件视图以 `/` 为根，临时目录为 `/tmp`。macOS 和原生 Windows 在每次执行的私有目录中创建对应目录，绝对路径会变化。执行模块将实际位置写入[保留环境变量](./environment)，应用无需知道宿主的物理路径。
 
-| 脚本语言 | 工作区 | 临时目录 |
+| 脚本语言 | 文件视图根目录 | 临时目录 |
 |---|---|---|
-| Bash | `$BEST_SANDBOX_WORKSPACE` | `$TMPDIR` |
-| Python | `os.environ["BEST_SANDBOX_WORKSPACE"]` | `tempfile.gettempdir()` |
-| JavaScript / TypeScript | `process.env.BEST_SANDBOX_WORKSPACE` | `os.tmpdir()` |
+| Bash | `$BEST_SANDBOX_ROOT` | `$TMPDIR` |
+| Python | `os.environ["BEST_SANDBOX_ROOT"]` | `tempfile.gettempdir()` |
+| JavaScript / TypeScript | `process.env.BEST_SANDBOX_ROOT` | `os.tmpdir()` |
 
 在 Windows 的 ProjFS 和 WinFsp 后端中，[AppContainer](https://learn.microsoft.com/en-us/windows/win32/secauthz/implementing-an-appcontainer) 启动进程时会重定向 `TEMP` 和 `TMP`，而 [Node 的 `os.tmpdir()`](https://nodejs.org/api/os.html#ostmpdir) 优先读取 `TEMP`。两个 SDK 都在 JavaScript 或 TypeScript 入口运行前将这两个变量指向本次执行的 `TMPDIR`。这样用 `os.tmpdir()` 写的文件可以通过 `TMPDIR` 读取。WSL2 沿用 Linux 的目录约定。
 
@@ -101,7 +114,7 @@ Linux、WSL2、远程 Linux 来宾和 Docker 在隔离环境内提供 `/workspac
 
 | 数据来源 | 优势与适用场景 | 代价与限制 |
 |---|---|---|
-| 默认内存卷 | 每次 `spawn` 自动分配私有可写空间，适合让同一会话中的脚本接力处理临时文件 | 新会话不会自动续用，即使会话编号相同。结束前要取回需要保留的文件 |
+| 显式内存卷 | 每次 `spawn` 传入新的可写内存卷，适合让同一会话中的脚本接力处理临时文件 | 新会话不会自动续用，即使会话编号相同。结束前要取回需要保留的文件 |
 | [绑定工作区卷](#让下一轮读到本轮成果) | 在 `spawn` 向 `/workspace` 挂入已有可写卷，或复用[项目 VFS](../volumes/vfs)。后续会话能继续编辑同一份文件 | 保留期限取决于卷。并发编辑可能冲突，宿主要按授权范围隔离路径 |
 | [从快照恢复](./archive#在新会话中恢复项目) | 让多个会话从同一份项目副本独立开始，也能在另一个后端继续运行 | 需要另存并恢复数据，后续修改不会自动同步给其他副本 |
 
@@ -126,7 +139,7 @@ folder.mkdir(exist_ok=True)
 volume = DirectoryVolume(folder, capabilities=VolumeCapabilities.read_write())
 async with box.spawn(session_id="sales", mounts={"/workspace": volume}) as session:
     await session.vfs.write_file("/workspace/summary.txt", "10")
-    Path("report.zip").write_bytes(await session.vfs.snapshot())
+    Path("report.zip").write_bytes(await session.vfs.snapshot("/workspace"))
 ```
 
 </Tab>
@@ -146,7 +159,7 @@ const s = await box.spawn({
 })
 try {
   await s.vfs.writeFile("/workspace/summary.txt", "10")
-  await writeFile("report.zip", await s.vfs.snapshot())
+  await writeFile("report.zip", await s.vfs.snapshot("/workspace"))
 } finally {
   await s.close()
 }
@@ -158,9 +171,9 @@ try {
 
 ## 常见误解
 
-- 将 `/workspace` 卷放到 `Sandbox.create` 会失败。共享输入挂在 `create`，工作区绑定在 `spawn`。
-- 一个会话中的文件可以跨脚本保留，解释器变量只在当前进程生效。脚本需要绝对工作区位置时读取 `BEST_SANDBOX_WORKSPACE`。
-- 后端启用 FUSE 后，工作区仍然先暂存改动。是否保留非零退出时的文件由提交策略决定。
+- 同一挂载名只能声明一次。若已在 `create` 挂载 `/workspace`，再在 `spawn` 挂同名卷会报重复挂载。
+- 一个会话中的文件可以跨脚本保留，解释器变量只在当前进程生效。脚本可在 `BEST_SANDBOX_ROOT` 下按挂载名定位卷。
+- 后端启用 FUSE 后，可写内存卷和同步目录卷仍先暂存改动。是否保留非零退出时的文件由提交策略决定。
 
 ## 传输与提交
 
@@ -170,12 +183,12 @@ try {
 
 | 传输方式 | 优势与适用场景 | 代价与限制 |
 |---|---|---|
-| `sync` | 默认随每次请求发送当前工作区，适合小型或只执行一次的任务。无需复用缓存 | 每次都要准备所有可见文件。单卷最多 4,096 个条目、32 MiB 正文 |
+| `sync` | 默认随每次请求发送所有同步卷，适合小型或只执行一次的任务。无需复用缓存 | 每次都要准备所有可见文件。单卷最多 4,096 个条目、32 MiB 正文 |
 | `incremental` | 按路径、大小和 SHA-256 核对内容，仅传输缺失或改变的文件。适合同一会话内反复修改少量源码 | 每轮仍需列举并核对摘要。需要双向通道，AgentENV 和 [SyncBackend](../backend/sync) 不支持。单文件最多 64 MiB，默认总量 256 MiB，最多 4,096 项 |
 
 </div>
 
-只有 `/workspace` 可使用增量传输，其余卷按[挂载模式](../volumes/modes)处理。增量模式的准备与回收各自计算[传输时限](./execution#文件传输与执行时限)。文件超出预算时会在执行或提交前失败。
+增量传输覆盖所有同步卷，共享条目和字节上限。相同相对路径的文件按挂载点区分。直挂和实时卷按各自的[挂载模式](../volumes/modes)处理。增量模式的准备与回收各自计算[传输时限](./execution#文件传输与执行时限)。文件超出预算时会在执行或提交前失败。
 
 ### 选择提交策略 {#commit}
 
@@ -211,11 +224,12 @@ try {
 <Tab label="Python">
 
 ```python
-from best_sandbox import Sandbox
+from best_sandbox import MemoryVolume, VolumeCapabilities, Sandbox
 
 box = Sandbox.create(workspace_mode="incremental", workspace_commit="manual")
-async with box.spawn() as s:
-    result = await s.bash('echo detail > "$BEST_SANDBOX_WORKSPACE/log"; exit 7')
+output = MemoryVolume(capabilities=VolumeCapabilities.read_write())
+async with box.spawn(mounts={"/workspace": output}) as s:
+    result = await s.bash('echo detail > workspace/log; exit 7')
     if result.exit_code == 7:
         await s.commit()
     else:
@@ -228,11 +242,13 @@ await box.close()
 <Tab label="TypeScript">
 
 ```ts
-import { Sandbox } from "best-sandbox"
+import { MemoryVolume, VolumeCapabilities, Sandbox } from "best-sandbox"
 
 await using box = Sandbox.create({ workspaceMode: "incremental", workspaceCommit: "manual" })
-await using s = await box.spawn()
-const result = await s.bash('echo detail > "$BEST_SANDBOX_WORKSPACE/log"; exit 7')
+await using s = await box.spawn({
+  mounts: { "/workspace": new MemoryVolume({}, { capabilities: VolumeCapabilities.readWrite() }) }
+})
+const result = await s.bash('echo detail > workspace/log; exit 7')
 if (result.exitCode === 7) await s.commit()
 else await s.discard()
 ```

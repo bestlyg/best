@@ -1,6 +1,13 @@
 import asyncio
 
-from best_sandbox import MemoryVolume, Sandbox, SyncBackend, SyncRequest, SyncResult
+from best_sandbox import (
+    MemoryVolume,
+    Sandbox,
+    SyncBackend,
+    SyncRequest,
+    SyncResult,
+    VolumeCapabilities,
+)
 
 
 async def execute(job: SyncRequest) -> SyncResult:
@@ -18,7 +25,11 @@ async def main():
         runtimes=["bash"],
     )
     try:
-        async with box.spawn() as session:
+        async with box.spawn(
+            mounts={
+                "/workspace": MemoryVolume(capabilities=VolumeCapabilities.read_write())
+            }
+        ) as session:
             await session.bash("cp /assets/orders.csv /workspace/report.csv")
             print(await session.vfs.read_file("/workspace/report.csv"))
     finally:

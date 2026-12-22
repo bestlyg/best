@@ -12,7 +12,7 @@ import {
   BaseChatModel,
   type BindToolsInput,
 } from "@langchain/core/language_models/chat_models";
-import { Sandbox } from "best-sandbox";
+import { MemoryVolume, VolumeCapabilities, Sandbox } from "best-sandbox";
 
 const prompt = "Preserve this instruction";
 const schema = z.strictObject({ command: z.string().min(1) });
@@ -63,7 +63,14 @@ const audit = createMiddleware({
   },
 });
 const box = Sandbox.create();
-const session = await box.spawn();
+const session = await box.spawn({
+  mounts: {
+    "/workspace": new MemoryVolume(
+      {},
+      { capabilities: VolumeCapabilities.readWrite() },
+    ),
+  },
+});
 try {
   const execute = session.bindRuntime("bash", { timeout: 10 });
   const bash = tool(

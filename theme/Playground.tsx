@@ -33,11 +33,11 @@ export default function Playground() {
   const example =
     lang === "Python"
       ? `import asyncio
-from best_sandbox import Sandbox, SandboxPermissions
+from best_sandbox import MemoryVolume, Sandbox, SandboxPermissions, VolumeCapabilities
 
 async def main():
     p = SandboxPermissions(deny_write=${locked ? '("/workspace",)' : "()"})
-    async with Sandbox.create().spawn(permissions=p) as s:
+    async with Sandbox.create().spawn(permissions=p, mounts={"/workspace": MemoryVolume(capabilities=VolumeCapabilities.read_write())}) as s:
         await s.vfs.write_file("/workspace/stock.csv", ${JSON.stringify(seed)})
         r = await s.python("""
 import csv
@@ -47,8 +47,9 @@ print(sum(int(row['count']) for row in rows))
         print(r.stdout, r.stderr)
 
 asyncio.run(main())`
-      : `import { Sandbox } from "best-sandbox"
+      : `import { MemoryVolume, Sandbox, VolumeCapabilities } from "best-sandbox"
 const s = await Sandbox.create().spawn({
+  mounts: { "/workspace": new MemoryVolume({}, { capabilities: VolumeCapabilities.readWrite() }) },
   permissions: { denyWrite: ${locked ? '["/workspace"]' : "[]"} }
 })
 try {

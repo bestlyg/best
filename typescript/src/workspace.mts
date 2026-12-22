@@ -1,11 +1,9 @@
 import { createHash } from "node:crypto";
 import { VOLUME_MAX_BYTES, Volume, validateVolumePath } from "./volumes.mjs";
-import type { VirtualFileSystem } from "./vfs.mjs";
+import type { Snapshot, VirtualFileSystem } from "./vfs.mjs";
 import type { BackendFileTree } from "./contracts.mjs";
 
 // SDK paths include a leading slash. worker trees use the mount name.
-export const WORKSPACE_NAME = "workspace";
-export const WORKSPACE = "/" + WORKSPACE_NAME;
 const BLOCK = 1 << 20;
 const digest = (data: Uint8Array) =>
   createHash("sha256").update(data).digest("hex");
@@ -30,6 +28,7 @@ export function decodeBlock(value: string, limit: number) {
 }
 
 export class Transfer {
+  entries = 0;
   private source = new Map<string, number>();
   private blocks = new Map<string, { size: number; parts: Buffer[] }>();
   readonly received = new Map<string, Buffer>();
@@ -44,7 +43,7 @@ export class Transfer {
     readonly fileLimit = 4096,
   ) {}
   async describe(rel: string) {
-    const path = WORKSPACE + "/" + rel,
+    const path = "/" + rel,
       [v, p] = this.vfs.resolve(path, "read"),
       { size, version } = await v.stat(p);
     if (
@@ -78,7 +77,7 @@ export class Transfer {
         length > Math.min(BLOCK, size - offset, this.maxTotal - this.sentBytes)
       )
         throw Error("Invalid range");
-      const [v, p] = this.vfs.resolve(WORKSPACE + "/" + path, "read");
+      const [v, p] = this.vfs.resolve("/" + path, "read");
       let data: Uint8Array;
       if (v.readRange === Volume.prototype.readRange) {
         if (this.last?.path !== path)
@@ -109,30 +108,33 @@ export class Transfer {
     if (this.blocks.size > this.fileLimit) throw Error("Too many files");
     return true;
   }
-  verify(before: BackendFileTree, after: BackendFileTree) {
-    if (
-      !after ||
-      Array.isArray(after) ||
-      typeof after !== "object" ||
-      Object.keys(after).length > this.fileLimit
-    )
-      throw Error("Invalid workspace manifest");
-    let total = 0;
-    for (const [path, key] of Object.entries(after)) {
-      validateVolumePath(path);
-      if (key === null) continue;
-      if (before[path] === key) {
-        total += this.source.get(path)!;
-        continue;
+  // Validate the complete batch before publishing any of its mounts.
+  verify(
+    originals: Map<string, Snapshot>,
+    updates: Record<string, BackendFileTree>,
+  ) {
+    let total = 0,
+      count = 0;
+    for (const [name, { tree: before }] of originals) {
+      const after = updates[name];
+      if (!after || (count += Object.keys(after).length) > this.fileLimit)
+        throw Error("Invalid workspace manifest");
+      for (const [rel, key] of Object.entries(after)) {
+        const path = name + "/" + validateVolumePath(rel);
+        if (key === null) continue;
+        if (before[rel] === key) {
+          total += this.source.get(path)!;
+          continue;
+        }
+        const data =
+          this.received.get(path) ??
+          Buffer.concat(this.blocks.get(path)?.parts ?? []);
+        if (key !== data.length + "-" + digest(data))
+          throw Error("Workspace digest mismatch");
+        this.blocks.delete(path);
+        this.received.set(path, data);
+        total += data.length;
       }
-      const data =
-        this.received.get(path) ??
-        Buffer.concat(this.blocks.get(path)?.parts ?? []);
-      if (key !== data.length + "-" + digest(data))
-        throw Error("Workspace digest mismatch");
-      this.blocks.delete(path);
-      this.received.set(path, data);
-      total += data.length;
     }
     if (this.blocks.size || total > this.maxTotal)
       throw Error("Invalid workspace transfer");

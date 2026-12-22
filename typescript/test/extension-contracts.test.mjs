@@ -32,7 +32,7 @@ test("extension checks work with public SDK entry points", async () => {
       return {
         exitCode: failed ? 7 : 0,
         files: {
-          "/workspace/contract.txt": Buffer.from(failed ? "bad" : "ok"),
+          "/output/contract.txt": Buffer.from(failed ? "bad" : "ok"),
         },
       };
     }),

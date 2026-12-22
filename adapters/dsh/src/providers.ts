@@ -229,7 +229,10 @@ export class SandboxFiles extends FileSystem {
     );
   }
   private path(w: World, t: FsTarget) {
-    if (this.target(w, t.displayPath).targetKey !== t.targetKey)
+    if (
+      t.displayPath.split("/")[1] === "dsh-runtime" ||
+      this.target(w, t.displayPath).targetKey !== t.targetKey
+    )
       throw new FsError("目标属于其他沙盒", "FS_PERMISSION_DENIED");
     return t.displayPath;
   }
@@ -261,13 +264,18 @@ export class SandboxFiles extends FileSystem {
         const meta = await liveFiles(w).stat(p);
         if (meta.isDir)
           return { type: "directory", version: version(t.targetKey) };
-        if (meta.size !== undefined && meta.version)
+        if (
+          meta.size !== undefined &&
+          meta.version &&
+          (w.journal || !p.startsWith(w.cwd + "/") || !w.capabilities.writable)
+        )
           return {
             type: "file",
             size: meta.size,
-            version: p.startsWith("/workspace/")
-              ? FsVersion(meta.version)
-              : version(meta.version),
+            version:
+              w.journal && p.startsWith(w.cwd + "/")
+                ? FsVersion(meta.version)
+                : version(meta.version),
           };
         if (meta.size !== undefined) {
           if (meta.size > VOLUME_MAX_BYTES)
@@ -351,12 +359,14 @@ export class SandboxFiles extends FileSystem {
   }
   async listDir(t: FsTarget, signal?: AbortSignal) {
     return this.run(t, signal, async (w, p) =>
-      (await liveFiles(w).listDir(p)).map(({ name, type, size }) => ({
-        name,
-        type,
-        size,
-        target: this.target(w, posix.join(p, name)),
-      })),
+      (await liveFiles(w).listDir(p))
+        .filter((e) => p !== "/" || e.name !== "dsh-runtime")
+        .map(({ name, type, size }) => ({
+          name,
+          type,
+          size,
+          target: this.target(w, posix.join(p, name)),
+        })),
     );
   }
   private async previous(
@@ -366,7 +376,7 @@ export class SandboxFiles extends FileSystem {
     policy?: Policy,
   ) {
     policyMatches(this.host, w, policy);
-    if (w.policy.mode === "read-only" || !p.startsWith("/workspace/"))
+    if (!w.capabilities.writable || !p.startsWith(w.cwd + "/"))
       throw new FsError("仅允许修改已授权的工作区", "FS_SANDBOX_DENIED");
     let old: Uint8Array | undefined;
     try {

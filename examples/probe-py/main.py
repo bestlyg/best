@@ -5,7 +5,7 @@ import asyncio
 import json
 from pathlib import Path
 
-from best_sandbox import Command, MemoryVolume, SandboxConfig
+from best_sandbox import Command, MemoryVolume, SandboxConfig, VolumeCapabilities
 from best_sandbox.backends import backend_from_config, diagnose_backend
 from pydantic import BaseModel, RootModel
 
@@ -47,7 +47,13 @@ async def main():
         commands=commands if args.reuse else [],
     )
     try:
-        async with box.spawn(session_id="first", execution_id="one") as s:
+        async with box.spawn(
+            mounts={
+                "/workspace": MemoryVolume(capabilities=VolumeCapabilities.read_write())
+            },
+            session_id="first",
+            execution_id="one",
+        ) as s:
             assert s.instance_id is None
             r = await s.bash(
                 'cat "$PROBE_INPUT" > workspace/x', env={"PROBE_INPUT": "input/value"}
@@ -62,7 +68,13 @@ async def main():
             if args.reuse:
                 instance = s.instance_id
                 assert instance and (await s.bash("job_label")).stdout == "one"
-        async with box.spawn(session_id="second", execution_id="two") as s:
+        async with box.spawn(
+            mounts={
+                "/workspace": MemoryVolume(capabilities=VolumeCapabilities.read_write())
+            },
+            session_id="second",
+            execution_id="two",
+        ) as s:
             assert s.instance_id is None
             assert all(e.name != "x" for e in await s.vfs.listdir("/workspace"))
             if args.reuse:

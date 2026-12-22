@@ -16,7 +16,7 @@ ProjFS 仍为实验性支持。两个 SDK 已在 Windows 11 x64 虚拟机上验�
 
 - **优势**　适合原生 Windows 程序浏览大目录、只打开少量文件。系统按访问请求填充文件内容，应用可以沿用 Windows 版依赖。
 - **限制**　需要启用 Client-ProjFS 并使用本地 NTFS。读取的内容可能暂时落盘。投影仅支持只读服务卷，脚本无法调用宿主 Command。
-- **如何选择**　读输入、写报告时，将结果放进 `/workspace` 即可。若外部系统需要在执行过程中看见修改，考虑 [WinFsp](./winfsp)。若脚本需要调用宿主命令，选择 [WSL2](./wsl)。
+- **如何选择**　读输入、写报告时，将结果放进显式挂载的可写卷即可。若外部系统需要在执行过程中看见修改，考虑 [WinFsp](./winfsp)。若脚本需要调用宿主命令，选择 [WSL2](./wsl)。
 
 ## 首次准备
 
@@ -138,7 +138,7 @@ const mounts = { "/assets": new HttpVolume({ "rates/today.txt": "https://example
 
 ## 写入与隔离
 
-- 仅投影允许读取、列出且有效权限为只读的服务卷。可写卷、`DirectoryVolume` 和 `/workspace` 使用 [sync](../volumes/sync)。默认要求脚本成功退出后再校验和写回，其他[提交策略](../concepts/workspace#传输与提交)可由宿主选择。
+- 仅投影允许读取、列出且有效权限为只读的服务卷。可写卷和 `DirectoryVolume` 使用 [sync](../volumes/sync)。默认要求脚本成功退出后再校验和写回，其他[提交策略](../concepts/workspace#传输与提交)可由宿主选择。
 - 每次执行创建独立 AppContainer 和 Job Object。应用容器不申请网络能力，系统资源和授予所有应用包访问权的路径仍可能可见。宿主侧 [Service](../plugins/service) 可用，脚本侧 [Command](../plugins/command) 不可用。
 - 退出、超时和正常取消时，执行模块结束作业进程并停止投影，随后清理临时目录。强制终止执行模块或系统故障可能留下缓存文件和应用容器配置。敏感数据应使用受控临时目录。
 

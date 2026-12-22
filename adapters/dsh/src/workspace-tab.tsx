@@ -29,7 +29,6 @@ export type WorkspaceProps = {
   ) => ReactNode;
 };
 const treeOptions = { fallback: <p role="alert">请启用 DSH 文件侧栏组件。</p> };
-const root = "/workspace";
 type View = "files" | "mounts" | "history";
 type Preview = {
   path: string;
@@ -119,7 +118,7 @@ export function WorkspaceTab({
             {info?.reason ? (reasons[info.reason] ?? info.reason) + "。" : ""}
             {info?.running
               ? "执行结束后可浏览文件。"
-              : "启动沙盒后会恢复最近保存的文件。"}
+              : "启动沙盒后可浏览已授权的挂载。"}
           </p>
           <Button
             size="sm"
@@ -152,7 +151,8 @@ function Files({ info, session, control, actions, tree }: FilesProps) {
   const request = (op: string, attrs: Record<string, string> = {}) =>
     send(op, { ...attrs, instanceId: info.instanceId! });
   const upload = useRef<HTMLInputElement>(null);
-  const [view, setView] = useState<View>("files");
+  const root = info.cwd ?? "/";
+  const [view, setView] = useState<View>(root === "/" ? "mounts" : "files");
   const [directory, setDirectory] = useState(root);
   const [listing, setListing] = useState<Listing>();
   const lastSeen = useRef(info.last);
@@ -160,7 +160,7 @@ function Files({ info, session, control, actions, tree }: FilesProps) {
   const [preview, setPreview] = useState<Preview>();
   const [confirmation, ask] = useState<{ message: string; run: () => void }>();
   const disabled = busy || !!info.running;
-  const writable = info.permission !== "read-only";
+  const writable = info.canUpload;
   const mounts = view === "mounts";
   const history = view === "history";
   const start = mounts ? "" : root;
@@ -174,7 +174,7 @@ function Files({ info, session, control, actions, tree }: FilesProps) {
     const listing: Listing = await request("list", { id: path || "/" });
     const rows: TreeEntry[] = listing.entries
       .filter(
-        (e) => path || (e.name !== "workspace" && e.name !== "dsh-runtime"),
+        (e) => path || ("/" + e.name !== root && e.name !== "dsh-runtime"),
       )
       .map((e) => ({
         path: path + "/" + e.name,
@@ -239,6 +239,16 @@ function Files({ info, session, control, actions, tree }: FilesProps) {
       if (!part.length) throw Error("下载中断");
     }
     const blob = new Blob(parts);
+    if (version.startsWith("sha256:")) {
+      const hash = await crypto.subtle.digest(
+        "SHA-256",
+        await blob.arrayBuffer(),
+      );
+      const hex = Array.from(new Uint8Array(hash), (n) =>
+        n.toString(16).padStart(2, "0"),
+      ).join("");
+      if ("sha256:" + hex !== version) throw Error("下载期间文件已变化");
+    }
     if (download) {
       const link = document.createElement("a");
       link.href = URL.createObjectURL(blob);
@@ -305,7 +315,7 @@ function Files({ info, session, control, actions, tree }: FilesProps) {
   const path =
     preview?.path ??
     (history ? "历史版本" : mounts ? directory || "挂载目录" : directory);
-  const back = preview || view !== "files";
+  const back = preview || (root !== "/" && view !== "files");
   return (
     <>
       <header>
@@ -380,7 +390,7 @@ function Files({ info, session, control, actions, tree }: FilesProps) {
                 <IconFolderOpenOutlineRegular />
               </Tool>
             )}
-            {!history && (
+            {!history && info.privateVolume && (
               <Tool
                 title="历史版本"
                 disabled={disabled}
@@ -437,7 +447,9 @@ function Files({ info, session, control, actions, tree }: FilesProps) {
           </>
         ) : listing ? (
           <>
-            {mounts && <p>仅浏览已授权的挂载目录，文件预览和下载限工作区。</p>}
+            {mounts && (
+              <p>仅浏览已授权的挂载目录，文件预览和下载限默认工作目录。</p>
+            )}
             {tree(
               "sidebar.files.tree",
               {
@@ -500,7 +512,7 @@ function Files({ info, session, control, actions, tree }: FilesProps) {
           </span>
           {listing && (
             <span>
-              {info.retained || mounts
+              {!info.privateVolume || info.retained || mounts
                 ? "当前目录共 " + (levels[directory]?.length ?? 0) + " 项"
                 : listing.stats.workspaceFiles +
                   " 个文件 · " +

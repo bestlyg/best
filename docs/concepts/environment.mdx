@@ -67,7 +67,7 @@ session
 
 ## 宿主命令和服务
 
-`scope.env` 是只读快照，只包含宿主通过上述四层注入的变量。运行时自动设置的 `PATH`、`BEST_SANDBOX_WORKSPACE` 等值只存在于执行环境中。
+`scope.env` 是只读快照，只包含宿主通过上述四层注入的变量。运行时自动设置的 `PATH`、`BEST_SANDBOX_ROOT` 等值只存在于执行环境中。
 
 - [Command](../plugins/command) 看到当前调用合并后的值。脚本自行修改的环境不会回传到宿主。上面的 `job_label` 使用空输入模型。若另行注册带字符串字段 `value` 的 `show_value`，脚本可在 `export LABEL=changed` 后执行 `show_value --value "$LABEL"`。处理器收到的 `request.value` 为 `changed`，`scope.env` 仍保存宿主指定的值。
 - [Service](../plugins/service) 通过 `s.call` 直接调用，读取会话默认值。即使有脚本正在执行，服务也看不到该脚本的临时覆盖。
@@ -77,11 +77,11 @@ session
 
 挂载的 `.sh`、`.py` 文件通过 `bash input/run.sh` 或 `python3 input/run.py` 执行时可以读环境变量。TypeScript 和 JavaScript 通过 `process.env.LABEL` 读取，使用 `import "./input/show.mjs"` 导入的模块也能访问同一份环境。普通文本中的 `$LABEL` 会原样保留，SDK 不扫描或自动加载 `.env` 文件。
 
-在脚本中使用 `input/numbers.txt` 这类相对路径。在宿主文件 API 中使用 `/input/numbers.txt`。变量中的路径仍受挂载与[文件权限](./permissions)约束。Bash 读取文件时使用 `cat "$INPUT_FILE"`，保留路径中的空格。若脚本需要工作区绝对路径，读取运行时提供的 `BEST_SANDBOX_WORKSPACE`。
+在脚本中使用 `input/numbers.txt` 这类相对路径。在宿主文件 API 中使用 `/input/numbers.txt`。变量中的路径仍受挂载与[文件权限](./permissions)约束。Bash 读取文件时使用 `cat "$INPUT_FILE"`，保留路径中的空格。需要绝对路径时，在运行时提供的 `BEST_SANDBOX_ROOT` 下拼接挂载名和卷内路径。
 
 ## 工作区与临时目录
 
-宿主通过 `session.vfs` 访问 `/workspace`。脚本通过 `BEST_SANDBOX_WORKSPACE` 和 `TMPDIR` 获取[工作区与临时目录](./workspace#paths)的实际位置。执行模块同时将 `TMP`、`TEMP` 指向临时目录。`scope.env` 只包含宿主显式提供的变量。
+宿主通过 `session.vfs` 访问显式挂载的卷。脚本通过 `BEST_SANDBOX_ROOT` 和 `TMPDIR` 获取[文件视图根目录与临时目录](./workspace#paths)的实际位置。执行模块同时将 `TMP`、`TEMP` 指向临时目录。`scope.env` 只包含宿主显式提供的变量。
 
 ## 校验规则
 

@@ -26,8 +26,9 @@ pageClass: api-reference api-detail
 
 | [`WorkspaceHistory`](#workspacehistory) · `capture` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="workspacehistory-capture" data-path="capture" href="#workspacehistory-capture"><code>capture()</code></a><br><code class="api-type">Promise&lt;string&gt;</code><br><small>方法返回</small> | 排队保存当前工作区。相同内容复用已有分块，返回清单的 SHA-256。 |
+| <a class="api-member" id="workspacehistory-capture" data-path="capture" href="#workspacehistory-capture"><code>capture()</code></a><br><code class="api-type">Promise&lt;string&gt;</code><br><small>方法返回</small> | 排队保存指定卷的可见内容。相同内容复用已有分块，返回清单的 SHA-256。 |
 | <a class="api-member" id="workspacehistory-capture-session" data-path="capture.session" href="#workspacehistory-capture-session"><code>session</code></a><br><code class="api-type"><a href="./sandboxsession">SandboxSession</a></code><br><small>参数 · 必填</small> | 要保存的已打开会话。 |
+| <a class="api-member" id="workspacehistory-capture-mount" data-path="capture.mount" href="#workspacehistory-capture-mount"><code>mount</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 必填，要保存的源挂载点，例如 /project。 |
 
 ## `open`
 
@@ -62,7 +63,8 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="workspacehistory-restore" data-path="restore" href="#workspacehistory-restore"><code>restore()</code></a><br><code class="api-type">Promise&lt;void&gt;</code><br><small>方法返回</small> | 恢复可见文件，支持完整版本或指定单个文件。覆盖已有文件需要显式确认。 |
 | <a class="api-member" id="workspacehistory-restore-session" data-path="restore.session" href="#workspacehistory-restore-session"><code>session</code></a><br><code class="api-type"><a href="./sandboxsession">SandboxSession</a></code><br><small>参数 · 必填</small> | 接收内容的会话。 |
 | <a class="api-member" id="workspacehistory-restore-version" data-path="restore.version" href="#workspacehistory-restore-version"><code>version</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 要读取的版本清单摘要。 |
-| <a class="api-member" id="workspacehistory-restore-options" data-path="restore.options" href="#workspacehistory-restore-options"><code>options</code></a><br><code class="api-type">{ path?: string; replace?: boolean; }</code><br><small>参数 · 可选 · 默认 `{}`</small> | 可指定文件和覆盖策略。 |
+| <a class="api-member" id="workspacehistory-restore-options" data-path="restore.options" href="#workspacehistory-restore-options"><code>options</code></a><br><code class="api-type">{ mount: string; path?: string; replace?: boolean; }</code><br><small>参数 · 必填</small> | 指定目标挂载点，可限定文件和覆盖策略。 |
+| <a class="api-member" id="workspacehistory-restore-options-mount" data-path="restore.options.mount" href="#workspacehistory-restore-options-mount"><code>options.<wbr>mount</code></a><br><code class="api-type">string</code><br><small>字段 · 必填</small> | 必填，接收文件的目标挂载点，例如 /project。 |
 | <a class="api-member" id="workspacehistory-restore-options-path" data-path="restore.options.path" href="#workspacehistory-restore-options-path"><code>options.<wbr>path</code></a><br><code class="api-type">string</code><br><small>字段 · 可选</small> | 卷内的相对 POSIX 路径，例如 reports/today.txt。不要带挂载名前缀。 |
 | <a class="api-member" id="workspacehistory-restore-options-replace" data-path="restore.options.replace" href="#workspacehistory-restore-options-replace"><code>options.<wbr>replace</code></a><br><code class="api-type">boolean</code><br><small>字段 · 可选</small> | 明确允许覆盖现有内容。默认假。 |
 
@@ -73,7 +75,7 @@ pageClass: api-reference api-detail
 export declare class WorkspaceHistory {
   constructor(store: Volume);
   /** Queue a capture. Return the SHA-256 of the canonical UTF-8 manifest. */
-  capture(session: SandboxSession): Promise<string>;
+  capture(session: SandboxSession, mount: string): Promise<string>;
   /** Mount an immutable manifest without restoring or reading all its blocks. */
   open(version: string): Promise<Volume>;
   /** List added, changed and removed relative paths without loading file bodies. */
@@ -91,7 +93,8 @@ export declare class WorkspaceHistory {
   restore(
     session: SandboxSession,
     version: string,
-    options?: {
+    options: {
+      mount: string;
       path?: string;
       replace?: boolean;
     },

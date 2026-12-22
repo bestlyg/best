@@ -146,8 +146,14 @@ def digest(data):
     return f"{len(data)}-{hashlib.sha256(data).hexdigest()}"
 
 
-def prune(cache, files):
-    keep = set(files.values())
+def prune(cache, mounts):
+    # A content-addressed cache is shared by all synchronized mounts.
+    keep = {
+        key
+        for m in mounts.values()
+        if m["mode"] == "sync"
+        for key in m["files"].values()
+    }
     for p in cache.iterdir():
         if p.name not in keep and not p.name.startswith("."):
             p.unlink()
@@ -174,8 +180,6 @@ def stage(path, files, cache, limits, *, enforce_input_limits=False):
                     len(seen) <= limits.get("files", 4096), "File count limit exceeded"
                 )
     check(len(files) <= limits.get("files", 4096), "File count limit exceeded")
-    if cache:
-        prune(cache, files)
     for rel, value in files.items():
         target = path / relative(rel)
         if WINDOWS:
@@ -201,7 +205,7 @@ def stage(path, files, cache, limits, *, enforce_input_limits=False):
                             callback(
                                 "workspace",
                                 method="get",
-                                path=rel,
+                                path=path.name + "/" + rel,
                                 offset=offset,
                                 length=length,
                             ),
@@ -239,21 +243,21 @@ def stage(path, files, cache, limits, *, enforce_input_limits=False):
         remaining -= size
 
 
-def collect(root, before, cache, limits):
+def collect(root, before, cache, limits, budget=None):
     files = {}
-    remaining = (
-        limits.get("workspaceBytes", 256 * BLOCK)
-        if cache
-        else min(32 * BLOCK, limits.get("workspaceBytes", 32 * BLOCK))
-    )
+    if budget is None:
+        budget = {
+            "bytes": min(32 * BLOCK, limits.get("workspaceBytes", 32 * BLOCK)),
+            "files": limits.get("files", 4096),
+        }
 
     def visit(folder):
-        nonlocal remaining
         for p in folder.iterdir():
             rel = relative(p.relative_to(root).as_posix())
             if WINDOWS:
                 win.safe(p)
-            check(len(files) < limits.get("files", 4096), "File count limit exceeded")
+            check(budget["files"] > 0, "File count limit exceeded")
+            budget["files"] -= 1
             info = p.lstat()
             if stat.S_ISDIR(info.st_mode):
                 files[rel] = None
@@ -264,10 +268,12 @@ def collect(root, before, cache, limits):
             )
             check(
                 info.st_size
-                <= min(remaining, limits.get("fileBytes", 64 * BLOCK), 64 * BLOCK),
+                <= min(
+                    budget["bytes"], limits.get("fileBytes", 64 * BLOCK), 64 * BLOCK
+                ),
                 "Workspace limit exceeded",
             )
-            remaining -= info.st_size
+            budget["bytes"] -= info.st_size
             with os.fdopen(
                 os.open(
                     p,
@@ -287,7 +293,7 @@ def collect(root, before, cache, limits):
                         callback(
                             "workspace",
                             method="put",
-                            path=rel,
+                            path=root.name + "/" + rel,
                             offset=offset,
                             data=base64.b64encode(
                                 data[offset : offset + BLOCK]
@@ -301,8 +307,6 @@ def collect(root, before, cache, limits):
         win.safe(root)
     check(stat.S_ISDIR(root.lstat().st_mode))
     visit(root)
-    if cache:
-        prune(cache, files)
     return files
 
 
@@ -687,7 +691,7 @@ class Container:
                 "--user",
                 user,
                 "-e",
-                "BEST_SANDBOX_WORKSPACE=/workspace",
+                "BEST_SANDBOX_ROOT=/",
             ]
             for k in ("TMP", "TMPDIR", "TEMP", "HOME"):
                 launch.extend(["-e", k + "=/tmp"])
@@ -920,7 +924,7 @@ def run(root, cfg, container):
         "TMP": tmp,
         "TEMP": tmp,
         "HOME": tmp,
-        "BEST_SANDBOX_WORKSPACE": str(view / "workspace") if mac else "/workspace",
+        "BEST_SANDBOX_ROOT": str(view) if mac else "/",
     }
     if cfg["commands"]:
         commands(root / "bin", cfg, python)
@@ -970,7 +974,7 @@ os.execv(sys.argv[2],sys.argv[2:])"""
 
 
 def execute(cfg, container):
-    check(cfg.get("protocol") == 9, "Invalid protocol")
+    check(cfg.get("protocol") == 10, "Invalid protocol")
     check(cfg.get("kind") in ("bash", "python", "js", "ts"), "Unknown runtime")
     cfg.setdefault("limits", {})
     cfg.setdefault("argv", [])
@@ -1011,6 +1015,8 @@ def execute(cfg, container):
             shutil.rmtree(cache)
             return {"stdout": "", "stderr": "", "exitCode": 0, "timedOut": False}
     mounts = cfg["mounts"]
+    if cache:
+        prune(cache, mounts)
     limits = cfg["limits"]
     limits["ioChunkBytes"] = min(
         limits.get("ioChunkBytes", 262144), limits.get("ioInflightBytes", 32 * BLOCK)
@@ -1092,9 +1098,7 @@ def execute(cfg, container):
                             )
                         )
                     elif mode == "sync":
-                        stage(
-                            p, m["files"], cache if key == "workspace" else None, limits
-                        )
+                        stage(p, m["files"], cache, limits)
                     elif mode == "fuse" and backend in ("linux", "macos"):
                         live.append(p)
                         stack.enter_context(fuse(p, m["writable"], fuse_limits))
@@ -1126,15 +1130,26 @@ def execute(cfg, container):
                 result["exitCode"] == 0 or cfg.get("collectOnFailure")
             ):
                 trees = result["trees"] = {}
+                budget = (
+                    {
+                        "bytes": limits.get("workspaceBytes", 256 * BLOCK),
+                        "files": limits.get("files", 4096),
+                    }
+                    if cache
+                    else None
+                )
                 for key, m in mounts.items():
                     if m["mode"] == "sync" and m["writable"]:
                         trees[key] = collect(
                             view / key,
                             m["files"],
-                            cache if key == "workspace" else None,
+                            cache,
                             limits,
+                            budget,
                         )
                         m["files"] = trees[key]
+                if cache:
+                    prune(cache, mounts)
                 if container.id and result["exitCode"] == 0:
                     keep = True
                     container.root = root

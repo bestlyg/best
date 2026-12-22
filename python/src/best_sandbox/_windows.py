@@ -205,7 +205,7 @@ def launch(root, cfg, sid, script, stopped):
         SystemRoot=str(system),
         WINDIR=str(system),
         LANG="C.UTF-8",
-        BEST_SANDBOX_WORKSPACE=str(root / "view/workspace"),
+        BEST_SANDBOX_ROOT=str(root / "view"),
         PATH=os.pathsep.join(
             (str(Path(exe).parent), str(system / "System32"), str(system))
         ),

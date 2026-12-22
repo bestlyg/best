@@ -14,17 +14,17 @@ def test_reclaim_after_host_exit_without_closing(tmp_path):
     env = dict(os.environ, TMPDIR=str(tmp_path))
     code = """
 import os, asyncio, sys
-from best_sandbox import Sandbox, local_backend
+from best_sandbox import Sandbox, local_backend, MemoryVolume, VolumeCapabilities
 
 async def main():
     box = Sandbox.create(
         backend=local_backend(volume_mode="sync"),
         workspace_mode="incremental",
     )
-    async with box.spawn() as session:
+    async with box.spawn(mounts={"/workspace": MemoryVolume(capabilities=VolumeCapabilities.read_write())}) as session:
         await session.vfs.write_file("/workspace/message", "retained")
         result = await session.bash(
-            'test -d "$TMPDIR" && cat "$BEST_SANDBOX_WORKSPACE/message"'
+            'test -d "$TMPDIR" && cat "${BEST_SANDBOX_ROOT%/}/workspace/message"'
         )
         assert result.stdout == "retained", result
         if sys.argv[1] == 'crash':

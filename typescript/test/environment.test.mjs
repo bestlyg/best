@@ -1,3 +1,4 @@
+import { workMounts } from "./mounts.mjs";
 import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -58,8 +59,8 @@ test("guest programs, commands and services see the right environment layer", as
   assert.equal(box.env.REGION, "west");
   assert.equal(box.env.APP_ENV, "production");
   const values = { APP_ENV: "session-marker" };
-  const s = await box.spawn({ env: values }),
-    other = await box.spawn();
+  const s = await box.spawn({ mounts: workMounts(), env: values }),
+    other = await box.spawn({ mounts: workMounts() });
   try {
     values.APP_ENV = "late";
     assert.equal(await s.call("current", null), "session-marker");
@@ -72,7 +73,7 @@ test("guest programs, commands and services see the right environment layer", as
 test "$REGION" = west
 test "$EMPTY_VALUE" = ""
 test "\${EMPTY_VALUE+x}" = x
-test -d "$BEST_SANDBOX_WORKSPACE"
+test -d "$BEST_SANDBOX_ROOT"
 printf "%s:" "$APP_ENV"
 bash input/read.sh
 python3 input/read.py

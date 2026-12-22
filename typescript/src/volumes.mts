@@ -96,6 +96,10 @@ export class VolumeFileNotFoundError extends Error {}
 /** Host-side file provider. Paths are relative. List the root with an empty string. */
 export abstract class Volume {
   capabilities = new VolumeCapabilities();
+  /** Require a staged copy even when the backend offers live volume callbacks. */
+  get syncOnly(): boolean {
+    return false;
+  }
   /** Read strategy for live callbacks. Adaptive readers can require a whole-file reservation. */
   get rangeMode(): "whole" | "range" | "adaptive" {
     return this.readRange === Volume.prototype.readRange ? "whole" : "range";
@@ -184,6 +188,9 @@ export type VolumeMounts = Readonly<Record<`/${string}`, Volume>>;
 export type VolumeOptions = { capabilities?: VolumeCapabilities };
 /** An in-memory file tree with content-based versions. Share an instance only within one trust domain. */
 export class MemoryVolume extends Volume {
+  override get syncOnly() {
+    return this.capabilities.writable;
+  }
   // Contents are stored once under their parent. A null entry is a directory.
   private versions = new WeakMap<Uint8Array, Promise<string>>();
   private dirs = new Map<string, Map<string, Uint8Array | null>>([

@@ -6,7 +6,7 @@ from collections.abc import AsyncIterator
 from hashlib import sha256
 from typing import TYPE_CHECKING
 
-from ._workspace import BLOCK, WORKSPACE, WORKSPACE_NAME, Transfer
+from ._workspace import BLOCK, Transfer
 from .archives import _Indexed
 from .views import _Index
 from .volumes import VOLUME_MAX_BYTES, Volume, sha256_digest, validate_volume_path
@@ -52,20 +52,20 @@ class WorkspaceHistory:
                 await self._get(key, limit)
         return key
 
-    async def capture(self, session: SandboxSession) -> str:
+    async def capture(self, session: SandboxSession, mount: str) -> str:
         """Queue a capture. Return the SHA-256 of the canonical UTF-8 manifest."""
 
         async def save():
             if session._pending is not None:
                 raise RuntimeError("Commit or discard pending changes first")
             transfer = Transfer(session.vfs)
-            tree, _ = await session.vfs._tree(WORKSPACE, transfer)
+            tree, _ = await session.vfs._tree(mount, transfer)
             rows = []
             for path, key in sorted(tree.items()):
                 parts = []
                 if key:
-                    v, p = session.vfs._resolve(WORKSPACE + "/" + path, "read")
-                    n = transfer.source[path]
+                    v, p = session.vfs._resolve(mount + "/" + path, "read")
+                    n = transfer.source[mount[1:] + "/" + path]
                     whole = (
                         await v.read(p, max_bytes=n)
                         if type(v).read_range is Volume.read_range
@@ -169,6 +169,7 @@ class WorkspaceHistory:
         session: SandboxSession,
         version: str,
         *,
+        mount: str,
         path: str | None = None,
         replace: bool = False,
     ) -> None:
@@ -179,7 +180,7 @@ class WorkspaceHistory:
                 raise RuntimeError("Commit or discard pending changes first")
             manifest = await self._manifest(version)
             transfer = Transfer(session.vfs)
-            original = await session.vfs._tree(WORKSPACE, transfer)
+            original = await session.vfs._tree(mount, transfer)
             before = original[0]
             if path is None:
                 after = {p: item[0] for p, item in manifest.items()}
@@ -204,13 +205,13 @@ class WorkspaceHistory:
                 raise FileExistsError("Workspace is not empty")
             for rel, key in after.items():
                 if key is not None and before.get(rel) != key:
-                    data = transfer.received[rel] = bytearray()
+                    data = transfer.received[mount[1:] + "/" + rel] = bytearray()
                     async for block in self._blocks(manifest[rel]):
                         data.extend(block)
-            transfer.verify(before, after)
-            await session.vfs._publish(
-                {WORKSPACE_NAME: after}, {WORKSPACE_NAME: original}, transfer
-            )
+            originals = {mount[1:]: original}
+            changes = {mount[1:]: after}
+            transfer.verify(originals, changes)
+            await session.vfs._publish(changes, originals, transfer)
 
         await session._workspace_job(apply)
 

@@ -2,6 +2,7 @@ import asyncio
 
 import best_sandbox as b
 import pytest
+from volume_fixtures import work_mounts
 
 pytestmark = pytest.mark.asyncio
 
@@ -33,7 +34,7 @@ async def test_sync_file_entry_permissions_and_manual_delta(monkeypatch):
         env={"LABEL": "old"},
     )
     try:
-        async with box.spawn() as s:
+        async with box.spawn(mounts=work_mounts()) as s:
             await s.vfs.write_file("/workspace/old", "delete")
             await s.vfs.write_file("/workspace/keep", "keep")
             r = await s.run_file(
@@ -70,7 +71,7 @@ async def test_rejected_updates_never_publish():
         permissions=b.SandboxPermissions(deny_write=("/workspace/no",)),
     )
     try:
-        async with box.spawn() as s:
+        async with box.spawn(mounts=work_mounts()) as s:
             await s.vfs.write_file("/workspace/x", "base")
             for path in [
                 "/input/other",
@@ -132,7 +133,7 @@ async def test_sync_cancel_reaches_service():
 
     box = b.Sandbox.create(backend=b.SyncBackend(execute))
     try:
-        async with box.spawn() as s:
+        async with box.spawn(mounts=work_mounts()) as s:
             call = asyncio.create_task(s.bash("job", call_id="job"))
             await asyncio.wait_for(started.wait(), 2)
             assert await s.cancel("job")

@@ -1,3 +1,4 @@
+import { workMounts } from "./mounts.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -69,7 +70,7 @@ test("per-execution inputs, commands and revocation", async (t) => {
 test("manual sync conflicts and partial reports", async (t) => {
   const box = b.Sandbox.create({ workspaceCommit: "manual" });
   t.after(() => box.close());
-  const s = await box.spawn();
+  const s = await box.spawn({ mounts: workMounts() });
   await s.bash("echo a >workspace/a; echo b >workspace/b");
   assert.equal(s.lastSync.status, "pending");
   assert.equal(s.lastSync.pending.length, 2);

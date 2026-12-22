@@ -13,7 +13,7 @@ pageClass: api-reference api-detail
 
 <!-- api:SandboxSession -->
 
-类 · `import { SandboxSession } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/session.mts#L75)
+类 · `import { SandboxSession } from "best-sandbox"` · [源码](https://github.com/bestlyg/best-sandbox/blob/main/typescript/src/session.mts#L73)
 
 **方法索引**　[`constructor`](#sandboxsession-constructor) · [`inspect`](#sandboxsession-inspect) · [`start`](#sandboxsession-start) · [`snapshot`](#sandboxsession-snapshot) · [`restore`](#sandboxsession-restore) · [`call`](#sandboxsession-call) · [`setResource`](#sandboxsession-setresource) · [`commit`](#sandboxsession-commit) · [`discard`](#sandboxsession-discard) · [`bindRuntime`](#sandboxsession-bindruntime) · [`run`](#sandboxsession-run) · [`runFile`](#sandboxsession-runfile) · [`startProcess`](#sandboxsession-startprocess) · [`bash`](#sandboxsession-bash) · [`python`](#sandboxsession-python) · [`ts`](#sandboxsession-ts) · [`js`](#sandboxsession-js) · [`cancel`](#sandboxsession-cancel) · [`close`](#sandboxsession-close) · [`invalidate`](#sandboxsession-invalidate)
 
@@ -44,7 +44,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandboxsession-constructor-emit-event" data-path="constructor.emit.event" href="#sandboxsession-constructor-emit-event"><code>emit.<wbr>event</code></a><br><code class="api-type"><a href="./sandboxevent">SandboxEvent</a></code><br><small>参数 · 必填</small> | 本次生命周期事件，根据 op 区分各类元数据。 |
 | <a class="api-member" id="sandboxsession-constructor-emit-return" data-path="constructor.emit.return" href="#sandboxsession-constructor-emit-return"><code>emit.<wbr>return</code></a><br><code class="api-type">void</code><br><small>返回</small> | 同步发送，不读取回调返回值。 |
 | <a class="api-member" id="sandboxsession-constructor-runtimes" data-path="constructor.runtimes" href="#sandboxsession-constructor-runtimes"><code>runtimes</code></a><br><code class="api-type">readonly <a href="./runtimekind">RuntimeKind</a>&#91;&#93;</code><br><small>参数 · 可选</small> | 宿主允许的语言标识。省略时仅启用 Bash、TypeScript。 |
-| <a class="api-member" id="sandboxsession-constructor-workspacemode" data-path="constructor.workspaceMode" href="#sandboxsession-constructor-workspacemode"><code>workspaceMode</code></a><br><code class="api-type">"sync" &#124; "incremental"</code><br><small>参数 · 可选 · 默认 `"sync"`</small> | 私有工作区的传输方式。默认 sync 内联，incremental 用摘要和分块传输。 |
+| <a class="api-member" id="sandboxsession-constructor-workspacemode" data-path="constructor.workspaceMode" href="#sandboxsession-constructor-workspacemode"><code>workspaceMode</code></a><br><code class="api-type">"sync" &#124; "incremental"</code><br><small>参数 · 可选 · 默认 `"sync"`</small> | 所有同步卷的传输方式。默认 sync 内联，incremental 用摘要和分块传输。 |
 | <a class="api-member" id="sandboxsession-constructor-workspacecommit" data-path="constructor.workspaceCommit" href="#sandboxsession-constructor-workspacecommit"><code>workspaceCommit</code></a><br><code class="api-type">"success" &#124; "completed" &#124; "manual"</code><br><small>参数 · 可选 · 默认 `"success"`</small> | 暂存卷提交策略。默认 success，completed 接受完整的非零退出结果，manual 由宿主决定。 |
 | <a class="api-member" id="sandboxsession-constructor-plugins" data-path="constructor.plugins" href="#sandboxsession-constructor-plugins"><code>plugins</code></a><br><code class="api-type">readonly <a href="./sandboxplugin">SandboxPlugin</a>&#91;&#93;</code><br><small>参数 · 可选 · 默认 `[]`</small> | 由 Sandbox 传入的受信插件集合，按注册顺序准备本轮资源。 |
 
@@ -70,15 +70,17 @@ pageClass: api-reference api-detail
 
 | [`SandboxSession`](#sandboxsession) · `snapshot` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="sandboxsession-snapshot" data-path="snapshot" href="#sandboxsession-snapshot"><code>snapshot()</code></a><br><code class="api-type">Promise&lt;Uint8Array&lt;ArrayBuffer&gt;&gt;</code><br><small>方法返回</small> | 等待前面的脚本完成，再把可见的工作区保存为 ZIP 字节。 |
+| <a class="api-member" id="sandboxsession-snapshot" data-path="snapshot" href="#sandboxsession-snapshot"><code>snapshot()</code></a><br><code class="api-type">Promise&lt;Uint8Array&lt;ArrayBuffer&gt;&gt;</code><br><small>方法返回</small> | 等待前面的脚本完成，再把所选卷的可见内容保存为 ZIP 字节。 |
+| <a class="api-member" id="sandboxsession-snapshot-mount" data-path="snapshot.mount" href="#sandboxsession-snapshot-mount"><code>mount</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 必填，要保存的源挂载点，例如 /project。 |
 
 ## `restore`
 
 | [`SandboxSession`](#sandboxsession) · `restore` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="sandboxsession-restore" data-path="restore" href="#sandboxsession-restore"><code>restore()</code></a><br><code class="api-type">Promise&lt;void&gt;</code><br><small>方法返回</small> | 在脚本队列中验证并恢复 ZIP。默认要求可见工作区为空。 |
-| <a class="api-member" id="sandboxsession-restore-data" data-path="restore.data" href="#sandboxsession-restore-data"><code>data</code></a><br><code class="api-type">Uint8Array</code><br><small>参数 · 必填</small> | 内存 ZIP 字节，只包含工作区根目录下的相对路径。 |
-| <a class="api-member" id="sandboxsession-restore-opts" data-path="restore.opts" href="#sandboxsession-restore-opts"><code>opts</code></a><br><code class="api-type">{ replace?: boolean; }</code><br><small>参数 · 可选 · 默认 `{}`</small> | 恢复选项，默认不允许替换现有工作区。 |
+| <a class="api-member" id="sandboxsession-restore" data-path="restore" href="#sandboxsession-restore"><code>restore()</code></a><br><code class="api-type">Promise&lt;void&gt;</code><br><small>方法返回</small> | 在脚本队列中验证并恢复 ZIP。默认要求目标卷的可见目录为空。 |
+| <a class="api-member" id="sandboxsession-restore-data" data-path="restore.data" href="#sandboxsession-restore-data"><code>data</code></a><br><code class="api-type">Uint8Array</code><br><small>参数 · 必填</small> | 内存 ZIP 字节，只包含所选卷内的相对路径。 |
+| <a class="api-member" id="sandboxsession-restore-opts" data-path="restore.opts" href="#sandboxsession-restore-opts"><code>opts</code></a><br><code class="api-type">{ mount: string; replace?: boolean; }</code><br><small>参数 · 必填</small> | 指定目标挂载点和覆盖策略。 |
+| <a class="api-member" id="sandboxsession-restore-opts-mount" data-path="restore.opts.mount" href="#sandboxsession-restore-opts-mount"><code>opts.<wbr>mount</code></a><br><code class="api-type">string</code><br><small>字段 · 必填</small> | 必填，接收文件的目标挂载点，例如 /project。 |
 | <a class="api-member" id="sandboxsession-restore-opts-replace" data-path="restore.opts.replace" href="#sandboxsession-restore-opts-replace"><code>opts.<wbr>replace</code></a><br><code class="api-type">boolean</code><br><small>字段 · 可选</small> | 允许用快照替换当前可见文件。快照中缺失的可见文件会被删除。 |
 
 ## `call`
@@ -199,7 +201,7 @@ pageClass: api-reference api-detail
 ## 定义与源码注释
 
 ```ts
-/** A private workspace and a serial queue of executions. Host file and service calls can run independently. */
+/** A mounted file view and a serial queue of executions. Host file and service calls can run independently. */
 export declare class SandboxSession<
   T extends SandboxServices = SandboxServices,
 > {
@@ -231,12 +233,13 @@ export declare class SandboxSession<
     };
   };
   start(signal?: AbortSignal): Promise<BackendExecution>;
-  /** Capture a workspace ZIP after previously queued scripts finish. */
-  snapshot(): Promise<Uint8Array<ArrayBuffer>>;
-  /** Serialize a workspace restore with scripts. Replacing visible files requires explicit opt-in. */
+  /** Capture a mount ZIP after previously queued scripts finish. */
+  snapshot(mount: string): Promise<Uint8Array<ArrayBuffer>>;
+  /** Serialize a mount restore with scripts. Replacing visible files requires explicit opt-in. */
   restore(
     data: Uint8Array,
-    opts?: {
+    opts: {
+      mount: string;
       replace?: boolean;
     },
   ): Promise<void>;

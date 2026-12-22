@@ -2,13 +2,14 @@ import asyncio
 
 import pytest
 from best_sandbox import RuntimeExecutor, Sandbox
+from volume_fixtures import work_mounts
 
 pytestmark = pytest.mark.asyncio
 
 
 async def test_bind_only_changes_the_execution_dependency():
     box = Sandbox.create()
-    async with box.spawn() as session:
+    async with box.spawn(mounts=work_mounts()) as session:
         run: RuntimeExecutor = session.bind_runtime("bash")
 
         async def bash(command: str):
@@ -71,7 +72,10 @@ async def test_bound_cancellation_and_failure_do_not_fall_back():
 
 async def test_executors_are_scoped_to_the_original_session():
     box = Sandbox.create()
-    async with box.spawn() as first, box.spawn() as second:
+    async with (
+        box.spawn(mounts=work_mounts()) as first,
+        box.spawn(mounts=work_mounts()) as second,
+    ):
         left = first.bind_runtime("bash")
         right = second.bind_runtime("bash")
         await left("echo private > workspace/value", call_id="same")

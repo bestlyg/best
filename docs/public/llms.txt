@@ -96,7 +96,7 @@ try {
 - [Daytona 接入示例](https://bestlyg.github.io/best-sandbox/backend/sync#daytona) 通过 SyncBackend 交付固定的小文件复制任务，默认离线。--live 需要授权且可能计费。
 - 用 SDK mounts 组合文件视图。ManifestVolume 只公布选定文件，Python 传 {"alias": (source, "path")}，TypeScript 传 {alias: [source, "path"]}。SubVolume 选中一棵子树，CompositeVolume 组合不同一级目录。GeneratedVolume 按需生成小文件。ArchiveVolume 读 ZIP，GitVolume 读本地固定提交，await history.open(version) 读取历史版本。这些视图只读。OverlayVolume 可在已有目录里私有创建、覆盖和删除文件。每个任务单独创建，修改不会自动合并。
 - DockerSandboxBackend 默认逐次创建容器，可传 lifecycle="session"（TypeScript 第二个参数为 { lifecycle: "session" }）。同一会话成功调用可复用临时目录，失败或输入变化会重建。跨会话缓存用独立目录卷 /cache，按身份隔离。见 [Docker](https://bestlyg.github.io/best-sandbox/backend/docker) 和 [FreeHand bash 接入](https://bestlyg.github.io/best-sandbox/agents/freehand)。
-- [工作区](https://bestlyg.github.io/best-sandbox/concepts/workspace) 只在同一会话中默认延续。指定可写卷可继续编辑同一份项目。s.snapshot() 等待先前提交的脚本，s.vfs.snapshot() 立即读取，二者都返回 ZIP。[版本历史](https://bestlyg.github.io/best-sandbox/concepts/archive#comparison) 可复用内容块和恢复单个文件。宿主负责持久化和授权。
+- [工作区](https://bestlyg.github.io/best-sandbox/concepts/workspace) 由应用显式挂载。指定可写卷可继续编辑同一份项目。s.snapshot("/workspace") 等待先前提交的脚本，s.vfs.snapshot("/workspace") 立即读取，二者都返回 ZIP。[版本历史](https://bestlyg.github.io/best-sandbox/concepts/archive#comparison) 可复用内容块和恢复单个文件。宿主负责持久化和授权。
 - [宿主扩展](https://bestlyg.github.io/best-sandbox/extensions#comparison) 中，脚本可以调用 Command，Service 只供宿主调用。记录所有事件用 logger_plugin / loggerPlugin，统计单一状态用专用钩子。RxPY 和 RxJS 由应用选装。[框架示例](https://bestlyg.github.io/best-sandbox/harness) 展示 LangChain、DeepSeek Harness 和 Pi Agent 已有工具的接入位置。
 
 ## 会话和执行
@@ -115,12 +115,12 @@ try {
 
 - [给 AI 一个统一的文件视图](https://bestlyg.github.io/best-sandbox/blog/ai-file-view) 记录搜索结果、脚本路径与文件卷如何配合。接入时用全新会话分别验证 Bash 和 Python 首次读取，再验证同一会话内的跨工具交付。
 
-- 默认配置下，文件 API 使用逻辑绝对路径 /workspace/report.txt，脚本使用相对路径 workspace/report.txt。Python 使用 await s.vfs.write_file(path, text)、await s.vfs.read_file(path)、await s.run_file(path)。Node 使用 await s.vfs.writeFile(path, text)、await s.vfs.readFile(path)、await s.runFile(path)。
+- 显式挂载 /workspace 后，文件 API 使用逻辑绝对路径 /workspace/report.txt，脚本使用相对路径 workspace/report.txt。Python 使用 await s.vfs.write_file(path, text)、await s.vfs.read_file(path)、await s.run_file(path)。Node 使用 await s.vfs.writeFile(path, text)、await s.vfs.readFile(path)、await s.runFile(path)。
 - listdir / listDir 返回 VolumeEntry 数组，每一项的 name 不带斜线，type 为 file 或 directory。可选 size 为文件字节长度，未知时省略，version 是宿主使用的版本标识。自定义卷可用 iterdir / iterDir 按页产出条目，大文件提供 read_range / readRange。
 - 在 TOML [sandbox.limits] 或 Sandbox.create 的 limits 中设置实时卷预算，两种配置来源不能同时设置。进程共享、单次执行和只读 FUSE 索引默认分别为 128、16、8 MiB，分块默认 256 KiB。io_concurrency / ioConcurrency 控制请求并发，volume_entries / volumeEntries 限制遍历总量。示例和适用范围见 https://bestlyg.github.io/best-sandbox/volumes/budgets
 - 两个 SDK 都用 VolumeMounts 表示挂载映射，用 VolumeFileStat 表示文件元数据。TypeScript 可用 import type { VolumeCapability, VolumeOptions } from "best-sandbox" 导入单项操作名和卷构造选项。VolumeCapabilities 是运行时类，使用普通导入。
-- 工作区的逻辑路径固定为 /workspace。脚本用 "$BEST_SANDBOX_WORKSPACE" 和 "$TMPDIR" 获取实际目录，不能在 env 中覆盖。执行模块管理临时文件，临时文件不进入快照。要从 /project 读取代码，可用 mounts 挂载项目卷，再给脚本设置 cwd="/project"。快照和增量传输仍使用 /workspace。
-- mounts 是路径到 Volume 的映射。MemoryVolume 默认只读，/workspace 默认是会话私有可写内存卷。替换工作区卷时在 spawn 的 mounts 中指定 /workspace。默认提交策略下，非零退出不会提交本次脚本的文件差异。宿主回调和实时卷已发生的写入可能保留。关闭前读取产物或用 await s.vfs.snapshot() 保存工作区 ZIP。
+- SDK 不自动创建卷。脚本用 "$BEST_SANDBOX_ROOT" 和 "$TMPDIR" 获取文件视图根目录和临时目录，不能在 env 中覆盖。执行模块管理临时文件，临时文件不进入快照。要从 /project 读取代码，可用 mounts 挂载项目卷，再给脚本设置 cwd="/project"。快照、历史显式指定挂载点，增量传输覆盖全部同步卷。
+- mounts 是路径到 Volume 的映射。MemoryVolume 默认只读。要让每个会话独立，Python 使用 box.spawn(mounts={"/workspace": MemoryVolume(capabilities=VolumeCapabilities.read_write())})，TypeScript 使用 box.spawn({ mounts: { "/workspace": new MemoryVolume({}, { capabilities: VolumeCapabilities.readWrite() }) } })。共享卷可放在 Sandbox.create 的 mounts 中。默认提交策略下，非零退出不会提交本次脚本的文件差异。宿主回调和实时卷已发生的写入可能保留。关闭前读取产物或用 await s.vfs.snapshot("/workspace") 保存工作区 ZIP。
 - 用 set_resource / setResource 替换或删除动态只读挂载。新挂载未通过校验时保留原卷。读取 HTTP 数据时，宿主保留源站凭据。需要按需读取时，macOS 可用 WebDAV，Linux 和 WSL2 可用 FUSE，Windows 原生可选 ProjFS。用脚本实际打开文件并核对源站请求，宿主文件 API 直接读取卷时不会经过执行模块。
 - 频繁复用工作区时在 Sandbox.create 设置 workspace_mode="incremental" / workspaceMode: "incremental"。首次传输后只传变化文件。workspace_commit / workspaceCommit 默认 success，completed 接受非零退出和有完整终态的超时，manual 要求显式 commit() 或 discard()。取消、输出超限、缺失终态都不发布暂存结果。WorkspaceHistory 使用宿主卷按块保存多个版本。
 - ResourceLimits 限制资源。transfer_seconds / transferSeconds 默认 120 秒，增量模式下文件准备和回收各自计时，脚本 timeout 独立。多进程可在受信 Unix 主机启动 Python InstanceManager，两个 SDK 用 ManagedBackend 连接。identity 及版本由宿主鉴权后指定。断连时禁止自动重放命令。详见 https://bestlyg.github.io/best-sandbox/backend/pool#manager
@@ -220,10 +220,11 @@ try {
 - [查找候选文件](https://bestlyg.github.io/best-sandbox/volumes/vfs#indexed-search) 两端 vfs.find 支持子目录卷和组合卷的索引查询。调用方必须核实候选文件的实际匹配情况。
 - [DSH 快速配置](https://bestlyg.github.io/best-sandbox/agents/dsh#global-toml) 在「沙盒配置 → 全局默认」选本地开发、Docker、Cube、E2B 或 SSH，或导入 https://bestlyg.github.io/best-sandbox/dsh-global.toml 。表单与 TOML 共用草稿，点「保存配置」才提交。仅 DSH 全局支持 [host.manager] 的 max_instances、idle_seconds 和 [host.routing] 的 default_host（local 或 sandbox）、show_switcher。省略宿主字段沿用已保存值。管理员上限优先。导入不授予目录权限，未授权卷需由所有者在文件挂载中补充授权，连接凭据留在目标宿主。工作区、会话和 SDK 不接受这两张表。
 - [DSH 后端连接](https://bestlyg.github.io/best-sandbox/agents/dsh#dsh-backends) 在「沙盒配置 → 基础配置 → 运行环境」选择 Docker、MicroVM · SSH、Cube、E2B。个人原生模式可保存连接，确认测试后再保存到所选配置范围。测试连接使用空工作区，测试挂载和实际运行会向远端传输文件。仅 owner 可管理连接，受管部署由 allowBackendManagement 控制。草稿只引用 backend.type，API Key 留在宿主。
+- [DSH 默认工作目录](https://bestlyg.github.io/best-sandbox/agents/dsh#working-directory) 文件挂载 → 默认工作目录。DSH 的 [sandbox] cwd = "/project" 选定一个已挂载卷，cwd = "/" 不创建工作卷。省略时复用已挂载的 /workspace，若不存在则 DSH 创建会话私有内存卷。只有私有卷保存检查点。workspace-write 不会扩大卷权限。独立 SDK 不自动挂载，cwd 在执行时传入。
 - [DSH 文件挂载](https://bestlyg.github.io/best-sandbox/agents/dsh#dsh-volumes) 沙盒配置 → 文件挂载 → 新建数据卷 → 数据卷类型。选择文件夹、持久目录、本地文件、Memory、HTTP、S3、WebDAV、SQLite、ZIP、Git、清单、子目录、组合卷、写时复制或生成卷，确认授权后加入草稿并保存。非目录卷的 DSH 范围配置只引用同名授权的 type 和 writable，凭据、地址和初始文件留在宿主。授权仅由所有者管理，导入 TOML 不授予权限。新实例默认只读挂载，从工作区用 ../卷名 访问。写外部卷需卷授权、配置允许写入、DSH 完全权限和宿主策略同时允许。移除挂载保留授权。撤销会删除卷定义，保留持久数据。原生模式未指定 base 和 requirements 时默认允许所有者管理，可用 allowVolumeManagement 关闭。
 - [交互进程](https://bestlyg.github.io/best-sandbox/concepts/process) Python 用 await session.start_process(["cat"])，TypeScript 用 session.startProcess(["cat"])。同时处理二进制输入输出，关闭输入后等到进程退出再使用同步工作区。脚本和进程共用执行队列及限制。
 - VFS.stat 查询元数据，Python read_range 和 TypeScript readRange 读取字节。find 返回可见候选，卷用 search_candidates / searchCandidates 提供目录相对路径。调用方必须复核模式和内容。
-- [DSH 侧栏与原生工具](https://bestlyg.github.io/best-sandbox/agents/dsh#panel) 源码包 @best-sandbox/dsh 提供 Host 和 ./client。手动接入时可替换 shell 和 fs 提供方，保留原生工具与审批。只有 owner 能管理设置。工作区默认私有，保存只影响新建实例。通过 [运行实例](https://bestlyg.github.io/best-sandbox/agents/dsh#monitor) 查看生效配置和资源统计。实例 CPU 与 RSS 由宿主 usage 回调提供，区别于宿主进程自身占用。
+- [DSH 侧栏与原生工具](https://bestlyg.github.io/best-sandbox/agents/dsh#panel) 源码包 @best-sandbox/dsh 提供 Host 和 ./client。手动接入时可替换 shell 和 fs 提供方，保留原生工具与审批。只有 owner 能管理设置。默认卷由应用选择，保存只影响新建实例。通过 [运行实例](https://bestlyg.github.io/best-sandbox/agents/dsh#monitor) 查看生效配置和资源统计。实例 CPU 与 RSS 由宿主 usage 回调提供，区别于宿主进程自身占用。
 - 独立 SDK 文件只接受 [sandbox] 和它的子表。程序化 SandboxConfig 直接传内部对象。仅加载可信文件，后层按键合并 limits、lifecycle、env，整体替换其余字段。更换后端时请重新指定挂载或用空的 [sandbox.mounts] 清空。DSH 按全局、工作区、会话依次覆盖，工作区和会话设置挂载时同时指定 [sandbox.backend]。独立 requirements.toml 的权限上限始终有效。
 - [TOML 配置字段](https://bestlyg.github.io/best-sandbox/toml)
 - [执行脚本](https://bestlyg.github.io/best-sandbox/concepts/execution)

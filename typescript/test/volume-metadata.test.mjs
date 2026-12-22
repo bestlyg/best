@@ -130,7 +130,7 @@ test("authorized pages, no file reads, versions stay on host and scans reset", a
     { "/assets": new Catalog() },
     { directoryPageEntries: 31, volumeEntries: 2050 },
     async (cfg, call) => {
-      assert.equal(cfg.protocol, 9);
+      assert.equal(cfg.protocol, 10);
       assert.equal(cfg.limits.directoryPageEntries, 31);
       const result = [];
       let offset = 0;
@@ -437,4 +437,39 @@ test("concurrent details and next page reuse the cursor", async () => {
   } finally {
     budget.close();
   }
+});
+
+test("volumes choose staging independently of the mount name", async () => {
+  class Staged extends b.Volume {
+    get syncOnly() {
+      return true;
+    }
+    async listDir() {
+      return [];
+    }
+    async read() {
+      throw Error("No data");
+    }
+  }
+  class LiveMemory extends b.MemoryVolume {
+    get syncOnly() {
+      return false;
+    }
+  }
+  await execute(
+    live(
+      {
+        "/workspace": new LiveMemory(
+          {},
+          { capabilities: b.VolumeCapabilities.readWrite() },
+        ),
+        "/reports": new Staged(),
+      },
+      {},
+      async (cfg) => {
+        assert.equal(cfg.mounts.workspace.mode, "fuse");
+        assert.equal(cfg.mounts.reports.mode, "sync");
+      },
+    ),
+  );
 });
