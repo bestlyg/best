@@ -7,6 +7,7 @@ import sys
 import best_sandbox as b
 import pytest
 from pydantic import BaseModel, RootModel
+from volume_fixtures import work_mounts
 
 pytestmark = [
     pytest.mark.asyncio,
@@ -36,7 +37,10 @@ async def exercise_linux(backend, private_path, socket_path, net_inode):
     )
     try:
         async with box.spawn(
-            mounts={"/skills": b.MemoryVolume({"data": "fixture", "check.py": PROBE})}
+            mounts={
+                **work_mounts(),
+                "/skills": b.MemoryVolume({"data": "fixture", "check.py": PROBE}),
+            }
         ) as session:
             r = await session.run_file(
                 "/skills/check.py",
