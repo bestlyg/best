@@ -1,0 +1,29 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "best-vfs"
+version = "0.1.0"
+description = "Composable async virtual filesystems and storage providers for Python"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+
+[project.optional-dependencies]
+fsspec = ["fsspec>=2024.6"]
+opendal = ["opendal>=0.48,<0.49"]
+http = ["httpx>=0.28,<1"]
+
+[project.urls]
+Repository = "https://github.com/bestlyg/best-vfs"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/best_vfs"]
+
+[tool.pytest.ini_options]
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "README.md", "LICENSE", "pyproject.toml"]
