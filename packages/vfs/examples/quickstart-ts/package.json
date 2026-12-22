@@ -1,0 +1,11 @@
+{
+  "name": "best-vfs-quickstart",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node main.ts",
+    "typecheck": "tsc --noEmit --strict --module NodeNext --target ES2023 --skipLibCheck main.ts"
+  },
+  "dependencies": { "best-vfs": "workspace:*" },
+  "devDependencies": { "typescript": "^5.9.3", "@types/node": "^22.19.0" }
+}

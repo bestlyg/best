@@ -1,0 +1,60 @@
+{
+  "name": "best-vfs",
+  "version": "0.1.0",
+  "description": "Composable async virtual filesystems and storage providers for Node.js",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bestlyg/best-vfs.git",
+    "directory": "typescript"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.mts",
+      "import": "./dist/index.mjs"
+    }
+  },
+  "types": "./dist/index.d.mts",
+  "files": [
+    "dist/*.mjs",
+    "dist/*.d.mts",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prepack": "pnpm run build",
+    "test": "node --test test/*.test.mjs"
+  },
+  "peerDependencies": {
+    "fflate": "^0.8.4",
+    "opendal": "^0.50.0",
+    "yauzl": "^3.4.0"
+  },
+  "peerDependenciesMeta": {
+    "fflate": {
+      "optional": true
+    },
+    "opendal": {
+      "optional": true
+    },
+    "yauzl": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.0",
+    "@types/yauzl": "^2.10.3",
+    "fflate": "^0.8.4",
+    "opendal": "^0.50.0",
+    "typescript": "^5.9.3",
+    "yauzl": "^3.4.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

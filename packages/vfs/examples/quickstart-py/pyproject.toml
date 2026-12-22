@@ -1,0 +1,8 @@
+[project]
+name = "best-vfs-quickstart"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["best-vfs"]
+
+[tool.uv.sources]
+best-vfs = { workspace = true }

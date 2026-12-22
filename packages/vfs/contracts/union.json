@@ -1,0 +1,13 @@
+{
+  "sources": {
+    "base": { "docs/api/a.md": "hello", "docs/common.md": "base", "root": "zero" },
+    "local": { "docs/api/b.md": "世界", "docs/common.md": "local" }
+  },
+  "visible": ["/data/docs/api/a.md", "/data/docs/api/b.md", "/data/docs/common.md"],
+  "forbidden": ["/data/root", "/data/root/child"],
+  "invalid": ["", "data", "//data", "/data/.", "/data/..", "/data//a", "/data/a/", "/data/a\\b", "/data/hi\u0000", "/data/../other"],
+  "priority": [
+    { "policy": "first", "value": "base", "origins": ["base", "local"] },
+    { "policy": "last", "value": "local", "origins": ["local", "base"] }
+  ]
+}
