@@ -87,7 +87,7 @@ pnpm run build
 | 读者 | 维护位置 | 何时更新 |
 |---|---|---|
 | 接手源码开发的助手 | 本文件 | 模块、工具链、测试入口或长期设计约定改变 |
-| 使用 SDK 的编程助手 | [llms.txt](docs/public/llms.txt) | 安装、导入、默认行为、接入示例或安全边界改变。用 `uv run --locked pytest -q packages/sandbox/integration/test_llms.py` 直接验证文中程序 |
+| 使用 SDK 的编程助手 | [llms.txt](docs/public/llms.txt) | 安装、导入、默认行为、接入示例或安全边界改变。用 `uv run --locked pytest -q integration/test_llms.py` 直接验证文中程序 |
 | 开发者和使用者 | [文档站](docs/) 与 [示例](packages/sandbox/examples/) | 概念和框架各自成页，脚本语言放在执行脚本页。新增指南登记到[侧栏](rspress.config.ts)，示例登记到[启动测试](scripts/test_examples.mjs) |
 
 开发手记放在 [docs/blog](docs/blog/) 下，每篇一个 `.md` 或 `.mdx` 文件，填写 `title`、`description` 和带引号的 `date`（YYYY-MM-DD），设置 `sidebar: false` 和 `footer: false`，正文保留返回博客的链接。[博客首页](docs/blog.mdx)按日期倒序自动收录，文章不进文档侧栏。
@@ -95,6 +95,8 @@ pnpm run build
 同一抽象增加实现或策略时，更新[实现索引](docs/concepts.mdx#implementations)和对应的选型表。写明适用场景、优势、限制、默认值和运行条件，链接到具体用法。区分 SDK 内置实现、平台支持和应用侧示例。
 
 站点使用 Rspress 和 React，组件放在 [theme](theme/) 中。纯文字使用 Markdown，交互示例和图表使用 MDX。用 `pnpm run docs:dev` 开发，[文档站维护说明](docs/development.mdx#维护文档站)列出内容入口。
+
+站点首页是产品目录。新增产品时在 [产品列表](theme/products.ts) 登记文档入口和独立的路由前缀，在 [Rspress 配置](rspress.config.ts) 注册侧栏。每个产品有自己的快速开始与纯文本指南，入口汇总到 [llms.txt](docs/public/llms.txt)。BestVFS 独立示例只用文件 SDK，双包示例放在[组合使用](docs/vfs/sandbox.mdx)。既有 BestSandbox 指南和 API 保持原地址。
 
 按[生成规则](docs/release.mdx)更新字段和签名。每个产品目录的 README 与本产品两个 SDK 保持同步。站点验证依次运行 `pnpm run docs:build`、`pnpm run docs:test`，后者需要 Chrome。推送到 `main` 后，Documentation 在站点检查通过时自动部署 Pages。
 

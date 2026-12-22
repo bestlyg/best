@@ -1,0 +1,75 @@
+import { Tabs, Tab } from "@rspress/core/theme"
+
+# 权限与版本控制
+
+卷能力决定数据源允许哪些操作，路径规则可以进一步收窄当前文件树的范围。同一卷可以给审核者只读访问，也可以给编辑者开放指定目录。应用应在可信代码中保存原始卷，只把已过滤的接口交给调用方。
+
+## 允许写入，但隐藏内部文件
+
+下例将 `/docs/private` 及其子项从读取范围排除，同时禁止更新 `/docs/guide.txt`。调用方仍能新建和修改 `notes.txt`。
+
+<Tabs>
+<Tab label="Python">
+
+```python
+import asyncio
+from best_vfs import MemoryVolume, VfsPermissions, VirtualFileSystem, VolumeCapabilities
+
+async def main():
+    docs = MemoryVolume(
+        {"guide.txt": "intro", "private/key.txt": "internal"},
+        capabilities=VolumeCapabilities.read_write(),
+    )
+    fs = VirtualFileSystem(
+        {"/docs": docs},
+        permissions=VfsPermissions(
+            deny_read=("/docs/private",), deny_write=("/docs/guide.txt",)
+        ),
+    )
+    version = await fs.upload("/docs/notes.txt", b"draft", exclusive=True)
+    await fs.commit("/docs/notes.txt", b"ready", version=version)
+    print(await fs.read_file("/docs/notes.txt"))
+
+asyncio.run(main())
+```
+
+</Tab>
+<Tab label="TypeScript">
+
+```ts
+import { MemoryVolume, VirtualFileSystem, VolumeCapabilities } from "best-vfs";
+
+const docs = new MemoryVolume(
+  { "guide.txt": "intro", "private/key.txt": "internal" },
+  { capabilities: VolumeCapabilities.readWrite() },
+);
+const fs = new VirtualFileSystem(
+  { "/docs": docs },
+  { denyRead: ["/docs/private"], denyWrite: ["/docs/guide.txt"] },
+);
+const bytes = new TextEncoder();
+const version = await fs.upload("/docs/notes.txt", bytes.encode("draft"), { exclusive: true });
+await fs.commit("/docs/notes.txt", bytes.encode("ready"), { version });
+console.log(await fs.readFile("/docs/notes.txt"));
+```
+
+</Tab>
+</Tabs>
+
+匹配按路径段进行。`/docs/private` 匹配其下的文件，不匹配 `/docs/private-notes`。拒绝读取的路径同时禁止写入。仅拒绝写入时仍然可以读取原文。
+
+## 最小化写权限
+
+| 需求 | Python | TypeScript |
+| --- | --- | --- |
+| 读取和列目录 | 默认能力 | 默认能力 |
+| 额外允许新建文件 | `VolumeCapabilities(create=True)` | `new VolumeCapabilities({ create: true })` |
+| 开放来源支持的读写能力 | `VolumeCapabilities.read_write()` | `VolumeCapabilities.readWrite()` |
+
+卷实现可以拒绝本身不支持的能力。只需要收集新文件时，给卷开放 `create`，不必同时开放覆盖、重命名或删除。
+
+## 两次编辑发生冲突时
+
+`commit` 的版本参数描述调用方期望看到的旧版本。传 `None` 或 `null` 表示仅新建。已有文件要传上次读取时保存的版本，或者像示例一样使用上传返回的版本。再次使用同一个旧版本提交不同内容会遇到冲突。
+
+遇到冲突时，重新读取当前版本和内容，再决定是否合并。不要丢弃原版本后直接覆盖。内存卷可用内容摘要，SQLite 维护独立的版本标记，远端可能使用 ETag。把这些值当作不透明字符串，不能在来源之间互换。

@@ -1,0 +1,75 @@
+import { Tabs, Tab } from "@rspress/core/theme"
+import AiGuide from "../../theme/AiGuide"
+
+# 快速开始
+
+下面用两份内存卷组装一个项目目录，读一份指南，写一份报告。只需安装 BestVFS。示例不会读取宿主目录、启动执行环境或连接外部服务。
+
+<AiGuide product="vfs" />
+
+## 安装
+
+选择一种语言即可。已有项目跳过初始化。基础文件操作无必装的第三方运行时依赖，访问外部存储时再安装[相应驱动](./volumes)。
+
+<Tabs>
+<Tab label="Python">
+
+使用 Python 3.11 或更高版本。
+
+```sh
+uv init --bare --python 3.12
+uv add best-vfs
+```
+
+</Tab>
+<Tab label="TypeScript">
+
+使用 Node.js 22.19 或更高版本，采用 ESM。
+
+```sh
+pnpm init --bare
+pnpm add best-vfs
+```
+
+</Tab>
+</Tabs>
+
+## 读写同一棵文件树
+
+将 `catalog` 作为只读资料库，`edits` 作为可写草稿区。两个卷都包含 `docs` 目录。`UnionVolume` 将目录合并，新文件只写进指定的草稿区。
+
+<Tabs>
+<Tab label="Python">
+
+保存为 `main.py`，执行 `uv run python main.py`。
+
+```python file="../../packages/vfs/examples/quickstart-py/main.py"
+```
+
+</Tab>
+<Tab label="TypeScript">
+
+保存为 `main.mts`，执行 `pnpm exec node main.mts`。
+
+```ts file="../../packages/vfs/examples/quickstart-ts/main.ts"
+```
+
+</Tab>
+</Tabs>
+
+程序能读到以下三份文件。输出顺序由遍历方式决定。
+
+```text
+/project/docs/guide.md read only
+/project/docs/notes.md draft
+/project/docs/result.md ready
+```
+
+试着把写入目标改成 `/project/docs/guide.md`。保留独占创建选项时会遇到重名错误，去掉它也不能修改只读底稿。需要在私有副本上修改原文时，使用[写时复制视图](./union#overlay)。
+
+## 下一步
+
+- [架构与路径](./architecture) 解释从挂载点到卷内相对路径的转换。
+- [选择数据源](./volumes) 将内存卷替换为目录、Git、HTTP 或 SQLite。
+- [权限与版本](./permissions) 限制目录访问，避免写入时覆盖他人的更新。
+- [接入 BestSandbox](./sandbox) 让代码执行环境复用这棵文件树。

@@ -1,93 +1,64 @@
-import { Tabs, Tab } from "@rspress/core/theme"
+---
+pageType: custom
+title: BestVFS
+description: 用 Python 或 TypeScript 将目录、HTTP、Git 和数据库组织成一棵可读写的虚拟文件树。
+---
 
-# BestVFS 独立文件系统
+import { withBase } from "@rspress/core/runtime"
+import FilePreview from "../theme/FilePreview"
+import { Arrow } from "../theme/ProductDirectory"
 
-BestVFS 把目录、内存、HTTP、SQLite 和对象存储组织成一棵文件树。应用选定挂载点和访问权限后，可以直接列目录、读取文件、提交修改。只操作文件时，无需安装 BestSandbox 或启动执行实例。
+<main className="vfs-home">
+<section className="vfs-hero">
+<div className="vfs-copy">
 
-如果还要让脚本访问这些文件，把同一个 `VirtualFileSystem` 传给 `Sandbox.create`。Python 和 TypeScript 的 BestSandbox 都使用对应语言的 BestVFS。会话固定挂载表，继续引用原来的卷。
+# BestVFS
 
-## 安装
+## 不同数据源，同一棵文件树
 
-| 需求 | Python | TypeScript |
-| --- | --- | --- |
-| 只用文件 API | `uv add best-vfs` | `pnpm add best-vfs` |
-| 通过 BestSandbox 导出的卷运行脚本 | `uv add best-sandbox` | `pnpm add best-sandbox` |
-| 直接从两个包导入下方示例使用的类型 | `uv add best-vfs best-sandbox` | `pnpm add best-vfs best-sandbox` |
+将目录、HTTP 文件和对象存储挂到指定路径。在应用内搜索、读写和组合文件，无需容器和系统驱动。
 
-BestSandbox 0.11.1 依赖 BestVFS 0.1.x。在使用 pnpm 的项目中，源码直接导入的包应声明为项目的直接依赖。外部存储驱动按[卷类型](./volumes/volume)选装。
+<div className="product-links">
+<a href={withBase("/vfs/guide")}>快速开始 <Arrow /></a>
+<a href={withBase("/vfs/api")}>查阅 API <Arrow /></a>
+</div>
+</div>
+<FilePreview />
+</section>
+<section className="vfs-intro">
 
-## 把文件树交给会话
+## 从一条路径开始
 
-这个例子用 `UnionVolume` 将两份目录合并到 `/project`。应用先从只读卷读取源文档。会话可以写入草稿卷，但无权读取 `private.txt`。关闭会话后，应用仍能读到提交到草稿卷的文件。
+<div className="vfs-chapters">
 
-<Tabs>
-<Tab label="Python">
+<div>
 
-```python
-import asyncio
-from best_vfs import MemoryVolume, UnionVolume, VfsPermissions, VirtualFileSystem, VolumeCapabilities
-from best_sandbox import Sandbox
+### [接入数据源](./vfs/volumes)
 
-async def main():
-    base = MemoryVolume({"guide.txt": "hello", "private.txt": "hidden"})
-    drafts = MemoryVolume(capabilities=VolumeCapabilities.read_write())
-    project = UnionVolume({"base": base, "drafts": drafts}, write_target="drafts")
-    fs = VirtualFileSystem(
-        {"/project": project},
-        permissions=VfsPermissions(deny_read=("/project/private.txt",)),
-    )
-    text = await fs.read_file("/project/guide.txt")
-    box = Sandbox.create(vfs=fs)
-    try:
-        async with box.spawn() as session:
-            await session.vfs.write_file("/project/result.txt", text.upper())
-    finally:
-        await box.close()
-    print(await fs.read_file("/project/result.txt"))  # HELLO
+用 Volume 对接文件来源。把 Git 提交作为只读底稿，把应用生成的草稿放在可写内存卷中。
 
-asyncio.run(main())
-```
+</div>
+<div>
 
-</Tab>
-<Tab label="TypeScript">
+### [组合文件树](./vfs/union)
 
-```ts
-import { MemoryVolume, UnionVolume, VirtualFileSystem, VolumeCapabilities } from "best-vfs";
-import { Sandbox } from "best-sandbox";
+把不同来源放进独立目录，或按相对路径合并。显式选择重名处理方式和新文件的写入目标。
 
-const base = new MemoryVolume({ "guide.txt": "hello", "private.txt": "hidden" });
-const drafts = new MemoryVolume({}, { capabilities: VolumeCapabilities.readWrite() });
-const project = new UnionVolume({ base, drafts }, { writeTarget: "drafts" });
-const fs = new VirtualFileSystem(
-  { "/project": project },
-  { denyRead: ["/project/private.txt"] },
-);
-const text = await fs.readFile("/project/guide.txt");
-const box = Sandbox.create({ vfs: fs });
-try {
-  const session = await box.spawn();
-  try {
-    await session.vfs.writeFile("/project/result.txt", text.toUpperCase());
-  } finally {
-    await session.close();
-  }
-} finally {
-  await box.close();
-}
-console.log(await fs.readFile("/project/result.txt")); // HELLO
-```
+</div>
+<div>
 
-</Tab>
-</Tabs>
+### [控制读写](./vfs/permissions)
 
-## 复用的边界
+用能力和路径规则限制访问。保存原始版本，提交前检查冲突，避免覆盖并发修改。
 
-| 层次 | 负责的行为 |
-| --- | --- |
-| BestVFS | 路径校验、卷能力、目录合并、范围读、版本校验、快照和恢复 |
-| BestSandbox | 将授权范围进一步收紧，固定会话挂载，选择传输方式，管理执行与写回 |
-| Backend | 在实际运行环境提供同步副本、直接挂载或实时访问，约束脚本的资源和网络 |
+</div>
+</div>
 
-示例中的文件 API 直接访问卷。执行脚本时，文件何时可见或写回还取决于[挂载模式](./volumes/modes)和[工作区提交策略](./concepts/workspace)。BestSandbox 会校验执行环境保留的路径，例如 `/tmp`。应用可以选择其他顶层目录，不需要额外挂载 `/workspace`。
-
-进一步阅读 [BestVFS API 和自定义卷](https://github.com/bestlyg/best/blob/main/packages/vfs/docs/api.md)、[路径与挂载表](./volumes/vfs)、[执行后端](./backends)。
+<nav aria-label="BestVFS 开发参考">
+<a href={withBase("/vfs/architecture")}>架构与路径</a>
+<a href={withBase("/vfs/io")}>大文件、缓存与快照</a>
+<a href={withBase("/vfs/sandbox")}>接入 BestSandbox</a>
+<a href={withBase("/vfs/llms.txt")}>AI 纯文本指南</a>
+</nav>
+</section>
+</main>

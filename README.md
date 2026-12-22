@@ -4,11 +4,11 @@ BestVFS 把不同来源的文件放在同一棵目录树中。BestSandbox 把这
 
 | 模块 | 从这里开始 | 源码 |
 | --- | --- | --- |
-| BestVFS | [概念与卷选型](packages/vfs/README.md) · [双 SDK 用法](packages/vfs/docs/api.md) | [Python](packages/vfs/python) · [TypeScript](packages/vfs/typescript) |
+| BestVFS | [概念与卷选型](packages/vfs/README.md) · [双 SDK API](docs/vfs/api.md) | [Python](packages/vfs/python) · [TypeScript](packages/vfs/typescript) |
 | BestSandbox | [执行后端与示例](packages/sandbox/README.md) · [架构](docs/architecture.mdx) | [Python](packages/sandbox/python) · [TypeScript](packages/sandbox/typescript) |
 | 沙盒配置与 DSH | [接入指南](docs/agents/dsh-native.mdx) | [UI](packages/sandbox-ui) · [DSH](adapters/dsh) |
 
-[Rspress 文档站](https://bestlyg.github.io/best/) · [独立使用 BestVFS](https://bestlyg.github.io/best/vfs) · [AI 纯文本](https://bestlyg.github.io/best/llms.txt)
+[Rspress 文档站](https://bestlyg.github.io/best/) · [BestVFS 文档](https://bestlyg.github.io/best/vfs) · [BestSandbox 文档](https://bestlyg.github.io/best/sandbox) · [AI 纯文本](https://bestlyg.github.io/best/llms.txt)
 
 ## 开发
 

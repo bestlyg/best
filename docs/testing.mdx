@@ -254,7 +254,7 @@ pnpm --dir packages/sandbox/examples/probe-ts start ../../packages/sandbox/contr
 
 | 测试 | 运行环境 | 验收内容 |
 |---|---|---|
-| `test_llms.py` | macOS 或 Linux | 从 [AI 纯文本指南](/llms.txt) 提取两个最小程序和两个宿主命令示例，分别执行并核对输出 |
+| `test_llms.py` | macOS 或 Linux | 从 [BestVFS 指南](/vfs/llms.txt)、[BestSandbox 指南](/sandbox/llms.txt)、API 页和接入示例提取双语言程序，执行并核对输出 |
 | `test_portable_vfs.py` | macOS 或 Linux | 两端互读工作区 ZIP、校验 SQLite 文件版本，并通过 OpenDAL 访问本地模拟的 S3 条件读写接口 |
 | `test_cloud.py` | macOS 或 Linux | 两端通过官方客户端连接本地服务，覆盖预装、分块上传、缺依赖回收和 Cube 认证、超时与取消 |
 | `test_execution_modules.py` | macOS 或安装 Bubblewrap 的 Linux | 独立复制单个执行模块，检查隔离启动、非法请求拒绝和符号链接回写保护 |

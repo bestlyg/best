@@ -51,7 +51,7 @@ pnpm run docs:preview
 
 Rspress 站点基路径为 `/best/`，静态产物位于 `dist/site`。首次上线时将仓库的 Pages 来源设为 GitHub Actions。推送到 `main` 后，[Documentation](https://github.com/bestlyg/best/actions/workflows/docs.yml) 在构建和站点测试通过后自动部署到 [GitHub Pages](https://bestlyg.github.io/best/)。手动部署也只允许选择 `main`。
 
-`pnpm run docs:build` 同时生成三种 AI 阅读入口。精简的 `llms.txt` 来自 `docs/public/llms.txt`，保留可运行的接入示例。Rspress 为每页生成同名的 `.md` 文件，并把全文汇总成 `llms-full.txt`。根页面对应 `index.md`。这些文件和 HTML 都包含在离线包中。
+`pnpm run docs:build` 同时生成三种 AI 阅读入口。[产品目录](/llms.txt) 分别指向 [BestVFS 指南](/vfs/llms.txt) 和 [BestSandbox 指南](/sandbox/llms.txt)，各自包含可运行的示例。Rspress 为每页生成同名的 `.md` 文件，并把全文汇总成 `llms-full.txt`。根页面对应 `index.md`。这些文件和 HTML 都包含在离线包中。
 
 ## 更新 API 参考
 
@@ -71,13 +71,13 @@ Rspress 站点基路径为 `/best/`，静态产物位于 `dist/site`。首次上
 
 ## 离线文档和 Playground
 
-`pnpm run docs:build` 同时生成静态站点和 `dist/best-sandbox-docs-0.11.1.zip`。构建环境需要 Node.js、Python 3.11 以上。也可以从[Playground](./playground) 下载 `best-sandbox-docs.zip`。只运行自己构建或信任来源的文件。
+`pnpm run docs:build` 同时生成静态站点和 `dist/best-docs.zip`。构建环境需要 Node.js、Python 3.11 以上。也可以从[Playground](./playground) 下载 `best-docs.zip`。只运行自己构建或信任来源的文件。
 
 ```sh
 # 只需 Python 3.11 以上标准库，无需解压或安装项目依赖
-python3 dist/best-sandbox-docs-0.11.1.zip
+python3 dist/best-docs.zip
 # 从网页下载后，在下载目录运行
-python3 best-sandbox-docs.zip
+python3 best-docs.zip
 ```
 
 启动器仅监听本机回环地址，自动打开浏览器。使用 `--no-browser` 只输出访问地址，使用 `--port 4281` 指定可用端口，按 Ctrl+C 停止。文档搜索、示例和 Playground 可以断网使用。GitHub 等外部链接需要网络。页面里的指令只作用于浏览器内存卷，运行真实脚本需要安装 SDK 和相应后端。

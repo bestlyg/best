@@ -1,6 +1,6 @@
 # BestSandbox
 
-[Guide](https://bestlyg.github.io/best/guide) · [Core concepts](https://bestlyg.github.io/best/concepts) · [AI guide (llms.txt)](https://bestlyg.github.io/best/llms.txt) · [Playground](https://bestlyg.github.io/best/playground) · [PyPI](https://pypi.org/project/best-sandbox/) · [npm](https://www.npmjs.com/package/best-sandbox)
+[Overview](https://bestlyg.github.io/best/sandbox) · [Guide](https://bestlyg.github.io/best/guide) · [Core concepts](https://bestlyg.github.io/best/concepts) · [AI guide (llms.txt)](https://bestlyg.github.io/best/sandbox/llms.txt) · [Playground](https://bestlyg.github.io/best/playground) · [PyPI](https://pypi.org/project/best-sandbox/) · [npm](https://www.npmjs.com/package/best-sandbox)
 
 **One file view across execution backends.** BestSandbox bridges your application and the environments that run its code. A `Volume` connects a data source, the `VirtualFileSystem` assigns paths and checks permissions, and a backend delivers the authorized view to an execution environment. Agents can keep their existing tools and approval flows. See the [design principles](https://bestlyg.github.io/best/concepts/bridge).
 
@@ -252,7 +252,7 @@ The [DSH plugin](https://bestlyg.github.io/best/agents/dsh-native) supports DSH 
 
 ## Development
 
-Start with the [contributor guide](https://bestlyg.github.io/best/development) for a worked example of changing both SDKs. [AGENTS.md](https://github.com/bestlyg/best/blob/main/AGENTS.md) maps source files to tests and explains how to resume work in this repository. For applications using the SDK, see [llms.txt](https://bestlyg.github.io/best/llms.txt).
+Start with the [contributor guide](https://bestlyg.github.io/best/development) for a worked example of changing both SDKs. [AGENTS.md](https://github.com/bestlyg/best/blob/main/AGENTS.md) maps source files to tests and explains how to resume work in this repository. For applications using the SDK, see [llms.txt](https://bestlyg.github.io/best/sandbox/llms.txt).
 
 The [Python](https://github.com/bestlyg/best/tree/main/packages/sandbox/examples/bridge-py) and [TypeScript](https://github.com/bestlyg/best/tree/main/packages/sandbox/examples/bridge-ts) bridge examples simulate a job service without running a shell. Run commands from the repository root. The uv workspace uses Python 3.12 by default. Its development group installs the local SDK with the cloud, HTTP, OpenDAL, fsspec and telemetry integrations. The pnpm workspace uses Node 24 in CI and pins pnpm in `package.json`. The [example projects](https://github.com/bestlyg/best/tree/main/packages/sandbox/examples) declare their own dependencies and use the local SDKs.
 
@@ -291,6 +291,6 @@ All inline synchronized inputs together are capped at 32 MiB per execution. Lowe
 
 Run `pnpm run deps:check` to validate the direct dependencies of the SDKs, development tools and examples against the [reviewed inventory](https://github.com/bestlyg/best/blob/main/scripts/dependencies.toml).
 
-Use `pnpm run docs:dev` for live preview, `pnpm run docs:api` to refresh API definitions after SDK changes, and `pnpm run docs:build` to verify declarations and generate the site. Open the offline ZIP with `python3 dist/best-sandbox-docs-0.11.1.zip`. Run `pnpm run docs:test` with Chrome installed. The [testing guide](https://bestlyg.github.io/best/testing) covers host requirements, protocol fixtures and optional real backend tests.
+Use `pnpm run docs:dev` for live preview, `pnpm run docs:api` to refresh API definitions after SDK changes, and `pnpm run docs:build` to verify declarations and generate the site. Open the offline ZIP with `python3 dist/best-docs.zip`. Run `pnpm run docs:test` with Chrome installed. The [testing guide](https://bestlyg.github.io/best/testing) covers host requirements, protocol fixtures and optional real backend tests.
 
 This is an early release. Local implementations constrain filesystem and network access. They do not provide VM-level protection, hard quotas across every backend, or transactional multi-file updates. Review [SECURITY.md](https://github.com/bestlyg/best/blob/main/packages/sandbox/SECURITY.md).

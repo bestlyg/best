@@ -6,7 +6,7 @@
 
 - [Python](python/src/best_vfs/) 和 [TypeScript](typescript/src/) 使用相同概念。公开入口为 `__init__.py` 和 `index.mts`。Python 使用 snake_case，TypeScript 使用 camelCase。
 - 卷契约看 `volumes`，路径路由与能力检查看 `vfs`、`policy`。视图、融合和缓存看 `views`、`union`、`cache`。独立数据源和跨语言格式见[分层表](docs/architecture.md#分层)。
-- 不创建隐式卷或工作目录。新卷默认只读。外部存储驱动按需加载，基础包应能在无额外依赖时导入。新增行为同步更新两端测试、[共享样本](contracts/)、[双 SDK 用法](docs/api.md)和选型表。
+- 不创建隐式卷或工作目录。新卷默认只读。外部存储驱动按需加载，基础包应能在无额外依赖时导入。新增行为同步更新两端测试、[共享样本](contracts/)、[双 SDK API](../../docs/vfs/api.md)、[选型表](../../docs/vfs/volumes.md)与 [AI 纯文本指南](../../docs/public/vfs/llms.txt)。
 - 不提交构建产物、访问凭据、个人路径或本地数据库。本目录与两个包的 README 保持同步。
 
 ## 开发与验证

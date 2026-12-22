@@ -12,19 +12,23 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 @pytest.mark.parametrize(
-    "section,language,filename,expected",
+    "product,section,language,filename,expected",
     [
-        ("Python 最小程序", "python", "hello.py", "42"),
-        ("TypeScript 最小程序", "ts", "hello.mts", "42"),
-        ("接入 Agent 和宿主命令", "python", "quote.py", '{"total":42}'),
-        ("接入 Agent 和宿主命令", "ts", "quote.mts", '{"total":42}'),
+        ("vfs", "Python 最小程序", "python", "hello.py", "ready"),
+        ("vfs", "TypeScript 最小程序", "ts", "hello.mts", "ready"),
+        ("sandbox", "Python 最小程序", "python", "hello.py", "42"),
+        ("sandbox", "TypeScript 最小程序", "ts", "hello.mts", "42"),
+        ("sandbox", "接入 Agent 和宿主命令", "python", "quote.py", '{"total":42}'),
+        ("sandbox", "接入 Agent 和宿主命令", "ts", "quote.mts", '{"total":42}'),
     ],
 )
-def test_ai_guide(section, language, filename, expected):
-    guide = (ROOT / "../../docs/public/llms.txt").read_text(encoding="utf-8-sig")
+def test_ai_guide(product, section, language, filename, expected):
+    guide = (ROOT / "docs/public" / product / "llms.txt").read_text(
+        encoding="utf-8-sig"
+    )
     _, heading, body = guide.partition(f"## {section}\n")
     assert heading, f"Missing section: {section}"
-    run_example(body, section, language, filename, expected)
+    run_example(body.split("\n## ")[0], section, language, filename, expected)
 
 
 @pytest.mark.parametrize(
@@ -32,16 +36,25 @@ def test_ai_guide(section, language, filename, expected):
     [("python", "python", "notes.py"), ("typescript", "ts", "notes.mts")],
 )
 def test_api_guide(page, language, filename):
-    guide = (ROOT / f"../../docs/api/{page}.mdx").read_text(encoding="utf-8")
+    guide = (ROOT / f"docs/api/{page}.mdx").read_text(encoding="utf-8")
     _, heading, body = guide.partition("## 安装与用法\n")
     assert heading
     run_example(body, page, language, filename, "hello")
 
 
+@pytest.mark.parametrize(
+    "page,expected", [("permissions", "ready"), ("sandbox", "HELLO")]
+)
+@pytest.mark.parametrize(
+    "language,filename", [("python", "usage.py"), ("ts", "usage.mts")]
+)
+def test_vfs_guide(page, expected, language, filename):
+    guide = (ROOT / f"docs/vfs/{page}.mdx").read_text(encoding="utf-8")
+    run_example(guide, page, language, filename, expected)
+
+
 def run_example(body, section, language, filename, expected):
-    blocks = re.findall(
-        rf"^```{language}\n(.*?)^```$", body.split("\n## ")[0], re.MULTILINE | re.DOTALL
-    )
+    blocks = re.findall(rf"^```{language}\n(.*?)^```$", body, re.MULTILINE | re.DOTALL)
     assert len(blocks) == 1, f"Expected one {language} program in {section}"
     # Node resolves the local ESM package relative to the copied .mts file.
     with TemporaryDirectory(dir=ROOT) as directory:

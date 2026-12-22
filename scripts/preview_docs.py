@@ -44,7 +44,7 @@ class Preview(BaseHTTPRequestHandler):
         if not path.startswith(BASE) or ".." in path.split("/"):
             self.send_error(404)
             return
-        if path == BASE + "best-sandbox-docs.zip":
+        if path == BASE + "best-docs.zip":
             data = BUNDLE.read_bytes()
         else:
             name = path.lstrip("/")

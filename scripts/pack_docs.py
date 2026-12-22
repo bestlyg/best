@@ -1,6 +1,5 @@
 """Build a runnable ZIP from the Rspress output and link it from the site."""
 
-import json
 import shutil
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -8,9 +7,8 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "dist/site"
-VERSION = json.loads((ROOT / "packages/sandbox/typescript/package.json").read_text())["version"]
-ARCHIVE = ROOT / "dist" / f"best-sandbox-docs-{VERSION}.zip"
-DOWNLOAD = SITE / "best-sandbox-docs.zip"
+ARCHIVE = ROOT / "dist" / "best-docs.zip"
+DOWNLOAD = SITE / "best-docs.zip"
 
 
 def main():

@@ -1,5 +1,6 @@
 import { defineConfig, type SidebarGroup } from "@rspress/core";
 import { readFileSync } from "node:fs";
+import { products } from "./theme/products";
 import { apiCatalog } from "./scripts/api_catalog.mjs";
 import { referenceData, posts } from "./scripts/docs_data.mjs";
 
@@ -22,12 +23,43 @@ function chapter(
   };
 }
 
-const sidebar: SidebarGroup[] = [
+const vfsSidebar: SidebarGroup[] = [
   chapter(
-    "开始使用",
+    "BestVFS",
     [
+      ["产品概览", "/vfs"],
+      ["快速开始", "/vfs/guide"],
+      ["架构与路径", "/vfs/architecture"],
+    ],
+    false,
+  ),
+  chapter(
+    "文件与数据源",
+    [
+      ["选择卷与数据源", "/vfs/volumes"],
+      ["合并目录与写入目标", "/vfs/union"],
+      ["权限与版本控制", "/vfs/permissions"],
+      ["大文件、缓存与快照", "/vfs/io"],
+    ],
+    false,
+  ),
+  chapter(
+    "开发参考",
+    [
+      ["Python 与 TypeScript API", "/vfs/api"],
+      ["接入 BestSandbox", "/vfs/sandbox"],
+    ],
+    false,
+  ),
+];
+
+const sandboxSidebar: SidebarGroup[] = [
+  chapter(
+    "BestSandbox",
+    [
+      ["产品概览", "/sandbox"],
       ["快速接入", "/guide"],
-      ["BestVFS 独立使用", "/vfs"],
+      ["Playground", "/playground"],
       ["设计理念", "/concepts/bridge"],
       ["核心概念与实现", "/concepts"],
       ["按任务查找", "/advanced"],
@@ -174,11 +206,12 @@ export default defineConfig({
   lang: "zh",
   base: "/best/",
   siteOrigin: "https://bestlyg.github.io",
-  title: "BestSandbox & BestVFS",
+  title: "Best",
   logo: "/mark.svg",
-  logoText: "BestSandbox",
+  logoText: "Best",
   icon: "/mark.svg",
-  description: "面向 AI Agent 的沙箱桥接层。用 Python 和 TypeScript 将统一的文件视图连接到不同执行环境。",
+  description:
+    "Best 开发工具集。用 BestVFS 组织文件，用 BestSandbox 接入执行环境。",
   route: { exclude: ["**/test-site.mjs"] },
   markdown: {
     link: {
@@ -189,6 +222,8 @@ export default defineConfig({
           "/dsh-global.toml",
           "/dsh-settings.schema.json",
           "/llms.txt",
+          "/vfs/llms.txt",
+          "/sandbox/llms.txt",
         ],
       },
       checkAnchors: { excludes: (url) => fieldIds.has(url.split("#")[1]) },
@@ -200,7 +235,7 @@ export default defineConfig({
       {
         rel: "alternate",
         type: "text/plain",
-        title: "BestSandbox for AI",
+        title: "Best for AI",
         href: "/best/llms.txt",
       },
     ],
@@ -226,23 +261,12 @@ export default defineConfig({
       viewOptions: ["markdownLink", "viewMarkdown"],
     },
     nav: [
-      {
-        text: "指南",
-        link: "/guide",
-        activeMatch:
-          "^/(guide|vfs|advanced|architecture|development|dependencies|configuration|extensions|volumes/|plugins/|testing|release)",
-      },
-      { text: "核心概念", link: "/concepts", activeMatch: "^/concepts" },
-      {
-        text: "Agent 接入",
-        link: "/harness",
-        activeMatch: "^/(agents/|harness)",
-      },
-      { text: "执行后端", link: "/backends", activeMatch: "^/backend" },
-      { text: "参考手册", items: references },
+      ...products.map(({ name, path, activeMatch }) => ({
+        text: name,
+        link: path,
+        activeMatch,
+      })),
       { text: "博客", link: "/blog", activeMatch: "^/blog" },
-      { text: "Playground", link: "/playground" },
-      { text: "配置器", link: "/configurator" },
       { text: "AI 纯文本", link: "/llms.txt" },
     ],
     socialLinks: [
@@ -254,11 +278,12 @@ export default defineConfig({
     ],
     sidebar: {
       "/blog": [],
+      "/vfs": vfsSidebar,
       "/toml": referenceSidebar("toml"),
       "/api/python": referenceSidebar("python"),
       "/api/typescript": referenceSidebar("typescript"),
-      "/": sidebar,
+      "/": sandboxSidebar,
     },
-    footer: { message: "BestSandbox · MIT License · Copyright © bestlyg" },
+    footer: { message: "Best · MIT License · Copyright © bestlyg" },
   },
 });

@@ -12,7 +12,10 @@ for (const [, target] of agents.matchAll(/\]\(([^\s)#]+)(?:#[^)]*)?\)/g)) {
   if (!/^[a-z]+:/i.test(target)) await access(target);
 }
 const readme = await readFile("packages/sandbox/README.md", "utf8");
-for (const path of ["packages/sandbox/python/README.md", "packages/sandbox/typescript/README.md"]) {
+for (const path of [
+  "packages/sandbox/python/README.md",
+  "packages/sandbox/typescript/README.md",
+]) {
   assert.equal(
     await readFile(path, "utf8"),
     readme,
@@ -33,6 +36,7 @@ const sources = (await readdir("docs", { recursive: true }))
   ]);
 const files = new Map(sources);
 const pages = [...files.keys()].sort();
+const isVfs = (path) => path === "vfs" || path.startsWith("vfs/");
 const isBlog = (path) => path === "blog" || path.startsWith("blog/");
 const diagramPages = {
   architecture: ["decision", "architecture", "sequence"],
@@ -232,7 +236,7 @@ let preview;
 try {
   if (process.argv.includes("--offline")) {
     // Exercise the downloadable file as-is, including its loopback web server.
-    const bundle = "dist/site/best-sandbox-docs.zip";
+    const bundle = "dist/site/best-docs.zip";
     preview = spawn(process.env.PYTHON ?? "python3", [bundle, "--no-browser"], {
       stdio: ["ignore", "pipe", "inherit"],
     });
@@ -241,7 +245,7 @@ try {
     assert.match(base, /^http:\/\/127\.0\.0\.1:\d+\/best\/$/);
     const client = await request.newContext({ baseURL: base });
     try {
-      const response = await client.get("best-sandbox-docs.zip");
+      const response = await client.get("best-docs.zip");
       assert.equal(response.status(), 200);
       assert.deepEqual(await response.body(), await readFile(bundle));
       assert.equal((await client.get("__main__.py")).status(), 404);
@@ -260,11 +264,23 @@ try {
             /^application\/toml/,
           );
       }
+      const vfsGuide = await (await client.get("vfs/guide.md")).text();
+      assert.doesNotMatch(vfsGuide, /best[-_]sandbox/);
+      for (const suffix of ["-py/main.py", "-ts/main.ts"]) {
+        const src = "packages/vfs/examples/quickstart" + suffix;
+        assert.ok(
+          vfsGuide.includes((await readFile(src, "utf8")).trim()),
+          "Stale VFS quickstart " + src,
+        );
+      }
       const markdown = await client.get("guide.md");
       assert.match(markdown.headers()["content-type"], /^text\/markdown/);
       const quickstart = await markdown.text();
       for (const file of ["quickstart-py/main.py", "quickstart-ts/main.ts"]) {
-        const sample = await readFile("packages/sandbox/examples/" + file, "utf8");
+        const sample = await readFile(
+          "packages/sandbox/examples/" + file,
+          "utf8",
+        );
         assert.ok(
           quickstart.includes(sample.trim()),
           "Missing Markdown example " + file,
@@ -302,14 +318,32 @@ try {
   }
   // AI tools should be able to fetch this resource without executing the site.
   const plain = await browser.newPage();
-  const guide = await plain.goto(base + "llms.txt");
-  assert.equal(guide.status(), 200);
-  assert.match(guide.headers()["content-type"], /^text\/plain\b/);
-  const text = await plain.locator("body").textContent();
-  assert.equal(
-    text.trim(),
-    (await readFile("docs/public/llms.txt", "utf8")).trim(),
-  );
+  const guides = {};
+  for (const product of ["", "vfs/", "sandbox/"]) {
+    const guide = await plain.goto(base + product + "llms.txt");
+    assert.equal(guide.status(), 200);
+    assert.match(guide.headers()["content-type"], /^text\/plain\b/);
+    const text = await plain.locator("body").textContent();
+    assert.equal(
+      text.trim(),
+      (await readFile("docs/public/" + product + "llms.txt", "utf8")).trim(),
+    );
+    guides[product] = text;
+    assert.ok(!text.includes("�"), "UTF-8 text");
+    for (const [, path] of text.matchAll(
+      /https:\/\/bestlyg\.github\.io\/best\/([a-z0-9/-]+)(?:\.md)?(?=[\s)#]|$)/gm,
+    )) {
+      assert.ok(pages.includes(path), "Missing AI guide target " + path);
+    }
+  }
+  for (const product of ["vfs/", "sandbox/"]) {
+    assert.ok(guides[""].includes("/best/" + product + "llms.txt"));
+  }
+  assert.match(guides["vfs/"], /^# BestVFS/);
+  assert.match(guides["vfs/"], /from best_vfs import/);
+  assert.match(guides["vfs/"], /from "best-vfs"/);
+  assert.doesNotMatch(guides["vfs/"], /best[-_]sandbox/);
+  const text = guides["sandbox/"];
   assert.match(text, /^# BestSandbox/);
   assert.ok(text.includes("安装与导入") && !text.includes("�"), "UTF-8 text");
   for (const snippet of [
@@ -327,11 +361,6 @@ try {
     await readFile("packages/sandbox/typescript/package.json", "utf8"),
   );
   assert.ok(text.includes("源码版本 " + version));
-  for (const [, path] of text.matchAll(
-    /https:\/\/bestlyg\.github\.io\/best\/([a-z0-9/-]+)(?=[\s)#]|$)/gm,
-  )) {
-    assert.ok(pages.includes(path), "Missing AI guide target " + path);
-  }
   await plain.close();
 
   for (const width of [1280, 390]) {
@@ -449,17 +478,15 @@ try {
         await click("TOML");
         await form.getByLabel("编辑 TOML").fill("[bad");
         assert.ok(await download.isDisabled());
-        await form
-          .locator("input[type=file]")
-          .setInputFiles({
-            name: "sandbox.toml",
-            mimeType: "application/toml",
-            buffer: Buffer.from(toml),
-          });
+        await form.locator("input[type=file]").setInputFiles({
+          name: "sandbox.toml",
+          mimeType: "application/toml",
+          buffer: Buffer.from(toml),
+        });
         await form.locator(".bs-ok").waitFor();
         await click("基础配置");
         assert.equal(await form.getByLabel("运行环境").inputValue(), "docker");
-      } else if (path && path !== "playground") {
+      } else if (path && !["playground", "vfs", "sandbox"].includes(path)) {
         // Wait for hydration to scroll the selected item into the sidebar viewport.
         const current = await page
           .waitForFunction(() => {
@@ -556,6 +583,56 @@ try {
         );
       }
       if (!path) {
+        assert.deepEqual(
+          await page.locator(".best-products h2 a").allTextContents(),
+          ["BestVFS", "BestSandbox"],
+        );
+        assert.deepEqual(
+          await page
+            .locator(".product-links a")
+            .evaluateAll((links) => links.map((a) => a.pathname)),
+          ["vfs", "vfs/guide", "sandbox", "guide"].map((p) => prefix + p),
+        );
+        assert.ok(
+          await page
+            .locator(".product-art img")
+            .evaluateAll((images) =>
+              images.every(
+                (img) =>
+                  img.naturalWidth && img.getBoundingClientRect().height > 0,
+              ),
+            ),
+        );
+      } else if (!isBlog(path)) {
+        assert.equal(
+          await page
+            .locator(".rp-nav-menu__item--active")
+            .first()
+            .textContent(),
+          isVfs(path) ? "BestVFS" : "BestSandbox",
+          path + " product navigation",
+        );
+      }
+      if (path === "vfs") {
+        assert.equal(
+          await page.locator(".vfs-home .rp-header-anchor:visible").count(),
+          0,
+        );
+        const view = page.locator(".vfs-preview");
+        await view.getByRole("button", { name: "TypeScript" }).click();
+        await view.getByRole("button", { name: /report.txt/ }).click();
+        assert.match(
+          await view.locator(".vfs-read code").textContent(),
+          /readFile\("\/drafts\/report.txt"\)/,
+        );
+        assert.match(await view.locator(".vfs-read pre").textContent(), /42/);
+        await view.getByRole("button", { name: "Python" }).click();
+        assert.match(
+          await view.locator(".vfs-read code").textContent(),
+          /read_file/,
+        );
+      }
+      if (path === "sandbox") {
         const home = page.locator("main.bridge-home");
         const columns = home.locator(".bh-columns > div");
         assert.equal(await columns.count(), 3);
@@ -621,11 +698,18 @@ try {
         );
         assert.ok(bounds.every(Boolean), "Bridge selector must fit " + width);
       }
-      if (path === "guide") {
+      if (path === "guide" || path === "vfs/guide") {
+        const product = isVfs(path) ? "vfs/" : "sandbox/";
         const samples = page.locator("main .rp-tabs").last();
         for (const [language, needle] of [
-          ["TypeScript", 'from "best-sandbox"'],
-          ["Python", "from best_sandbox import"],
+          [
+            "TypeScript",
+            isVfs(path) ? 'from "best-vfs"' : 'from "best-sandbox"',
+          ],
+          [
+            "Python",
+            isVfs(path) ? "from best_vfs import" : "from best_sandbox import",
+          ],
         ]) {
           await samples.getByText(language, { exact: true }).first().click();
           const sample = samples.locator(
@@ -637,7 +721,10 @@ try {
           );
         }
         const ai = page.locator('main a[href$="/llms.txt"]');
-        assert.equal(await ai.getAttribute("href"), prefix + "llms.txt");
+        assert.equal(
+          await ai.getAttribute("href"),
+          prefix + product + "llms.txt",
+        );
         // Test the copy action without touching the machine's clipboard.
         await page.evaluate(() => {
           Object.defineProperty(navigator, "clipboard", {
@@ -652,7 +739,7 @@ try {
         await page.getByText("已复制指南", { exact: true }).waitFor();
         assert.equal(
           await page.evaluate(() => window.copiedGuide.trim()),
-          text.trim(),
+          guides[product].trim(),
         );
         if (width === 1280) {
           for (const w of [769, 860, 960, 1024, 1160, 1200, 1280]) {
@@ -872,20 +959,22 @@ try {
       for (const href of info.links) {
         if (href.startsWith(base)) links.push({ path, href });
       }
-      if (["guide", "api/python", "api/typescript", "toml"].includes(path)) {
+      if (
+        ["guide", "vfs/guide", "api/python", "api/typescript", "toml"].includes(
+          path,
+        )
+      ) {
         const sidebar = await page
           .locator(".rp-doc-layout__sidebar a.rp-sidebar-item")
           .evaluateAll((items) => items.map((a) => a.pathname));
         const api = path.startsWith("api/");
         const details = pages.filter((p) => p.startsWith(path + "/"));
-        const expected =
-          path === "guide"
+        const expected = isVfs(path)
+          ? pages.filter(isVfs)
+          : path === "guide"
             ? pages.filter(
                 (p) =>
-                  p &&
-                  p !== "playground" &&
-                  !isBlog(p) &&
-                  !/^(api\/\w+|toml)\//.test(p),
+                  p && !isVfs(p) && !isBlog(p) && !/^(api\/\w+|toml)\//.test(p),
               )
             : [path, ...details].sort();
         assert.deepEqual(
@@ -985,7 +1074,9 @@ try {
       const { pathname, hash } = new URL(href);
       if (
         /\.(json|zip)$/.test(pathname) ||
-        pathname === prefix + "llms.txt" ||
+        ["llms.txt", "sandbox/llms.txt", "vfs/llms.txt"].includes(
+          routeName(pathname),
+        ) ||
         pathname === prefix + "dsh-global.toml"
       )
         continue;
@@ -997,10 +1088,7 @@ try {
     }
     assert.deepEqual(errors, []);
     const download = page.getByRole("link", { name: "下载离线版" });
-    assert.equal(
-      await download.getAttribute("href"),
-      "/best/best-sandbox-docs.zip",
-    );
+    assert.equal(await download.getAttribute("href"), "/best/best-docs.zip");
     const run = () => page.locator(".run").click();
     await run();
     await page.locator(".preview").getByText("20", { exact: true }).waitFor();

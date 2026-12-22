@@ -1,8 +1,8 @@
 import { useState, useEffect, useRef } from "react";
 import { withBase } from "@rspress/core/runtime";
 
-export default function AiGuide() {
-  const url = withBase("/llms.txt");
+export default function AiGuide({ product = "sandbox" }: { product?: string }) {
+  const url = withBase(`/${product}/llms.txt`);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);

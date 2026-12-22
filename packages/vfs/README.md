@@ -1,5 +1,7 @@
 # BestVFS
 
+[产品介绍](https://bestlyg.github.io/best/vfs) · [快速开始](https://bestlyg.github.io/best/vfs/guide) · [双 SDK API](https://bestlyg.github.io/best/vfs/api) · [AI 纯文本](https://bestlyg.github.io/best/vfs/llms.txt)
+
 BestVFS 用一套异步文件 API，把内存、目录、HTTP、对象存储和数据库组织成应用自己的文件树。Python 和 TypeScript 各自独立运行。使用者决定挂载点、可见路径和写入目标。空配置只包含根目录。
 
 ```mermaid
@@ -92,8 +94,8 @@ console.log(await fs.find("/project", "**/*.md"));
 
 ## 继续阅读
 
-- [架构与职责](https://github.com/bestlyg/best/blob/main/packages/vfs/docs/architecture.md)介绍文件路径、授权、缓存和组合方式。
-- [双 SDK 用法](https://github.com/bestlyg/best/blob/main/packages/vfs/docs/api.md)介绍挂载、读写、来源、分块、快照、可选依赖和自定义 Volume。
+- [架构与路径](https://bestlyg.github.io/best/vfs/architecture)介绍文件路径如何解析到卷和底层数据源。
+- [选择数据源](https://bestlyg.github.io/best/vfs/volumes)和[缓存与快照](https://bestlyg.github.io/best/vfs/io)介绍卷的组合方式、分块读取和可选依赖。
 - [安全边界](https://github.com/bestlyg/best/blob/main/packages/vfs/SECURITY.md)说明路径授权和可信输入的条件。
 - [开发与验证](https://github.com/bestlyg/best/blob/main/packages/vfs/AGENTS.md)列出测试、构建和打包命令。
 

@@ -267,10 +267,10 @@ try {
         Shell 或连接云服务。
         {isProduction() && (
           <>
-            <a href={withBase("/best-sandbox-docs.zip")} download>
+            <a href={withBase("/best-docs.zip")} download>
               下载离线版
             </a>{" "}
-            后，直接运行 <code>python3 best-sandbox-docs.zip</code>{" "}
+            后，直接运行 <code>python3 best-docs.zip</code>{" "}
             即可打开整套文档。
           </>
         )}

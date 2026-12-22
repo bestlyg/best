@@ -1,0 +1,93 @@
+import { Tabs, Tab } from "@rspress/core/theme"
+
+# 将 BestVFS 文件树交给 BestSandbox
+
+BestVFS 把目录、内存、HTTP、SQLite 和对象存储组织成一棵文件树。应用选定挂载点和访问权限后，可以直接列目录、读取文件、提交修改。只操作文件时，参考 [BestVFS 快速开始](./guide)。
+
+如果还要让脚本访问这些文件，把同一个 `VirtualFileSystem` 传给 `Sandbox.create`。Python 和 TypeScript 的 BestSandbox 都使用对应语言的 BestVFS。会话固定挂载表，继续引用原来的卷。
+
+## 安装
+
+| 需求 | Python | TypeScript |
+| --- | --- | --- |
+| 只用文件 API | `uv add best-vfs` | `pnpm add best-vfs` |
+| 通过 BestSandbox 导出的卷运行脚本 | `uv add best-sandbox` | `pnpm add best-sandbox` |
+| 直接从两个包导入下方示例使用的类型 | `uv add best-vfs best-sandbox` | `pnpm add best-vfs best-sandbox` |
+
+BestSandbox 0.11.1 依赖 BestVFS 0.1.x。在使用 pnpm 的项目中，源码直接导入的包应声明为项目的直接依赖。外部存储驱动按[卷类型](./volumes)选装。
+
+## 把文件树交给会话
+
+这个例子用 `UnionVolume` 将两份目录合并到 `/project`。应用先从只读卷读取源文档。会话可以写入草稿卷，但无权读取 `private.txt`。关闭会话后，应用仍能读到提交到草稿卷的文件。
+
+<Tabs>
+<Tab label="Python">
+
+```python
+import asyncio
+from best_vfs import MemoryVolume, UnionVolume, VfsPermissions, VirtualFileSystem, VolumeCapabilities
+from best_sandbox import Sandbox
+
+async def main():
+    base = MemoryVolume({"guide.txt": "hello", "private.txt": "hidden"})
+    drafts = MemoryVolume(capabilities=VolumeCapabilities.read_write())
+    project = UnionVolume({"base": base, "drafts": drafts}, write_target="drafts")
+    fs = VirtualFileSystem(
+        {"/project": project},
+        permissions=VfsPermissions(deny_read=("/project/private.txt",)),
+    )
+    text = await fs.read_file("/project/guide.txt")
+    box = Sandbox.create(vfs=fs)
+    try:
+        async with box.spawn() as session:
+            await session.vfs.write_file("/project/result.txt", text.upper())
+    finally:
+        await box.close()
+    print(await fs.read_file("/project/result.txt"))  # HELLO
+
+asyncio.run(main())
+```
+
+</Tab>
+<Tab label="TypeScript">
+
+```ts
+import { MemoryVolume, UnionVolume, VirtualFileSystem, VolumeCapabilities } from "best-vfs";
+import { Sandbox } from "best-sandbox";
+
+const base = new MemoryVolume({ "guide.txt": "hello", "private.txt": "hidden" });
+const drafts = new MemoryVolume({}, { capabilities: VolumeCapabilities.readWrite() });
+const project = new UnionVolume({ base, drafts }, { writeTarget: "drafts" });
+const fs = new VirtualFileSystem(
+  { "/project": project },
+  { denyRead: ["/project/private.txt"] },
+);
+const text = await fs.readFile("/project/guide.txt");
+const box = Sandbox.create({ vfs: fs });
+try {
+  const session = await box.spawn();
+  try {
+    await session.vfs.writeFile("/project/result.txt", text.toUpperCase());
+  } finally {
+    await session.close();
+  }
+} finally {
+  await box.close();
+}
+console.log(await fs.readFile("/project/result.txt")); // HELLO
+```
+
+</Tab>
+</Tabs>
+
+## 复用的边界
+
+| 层次 | 负责的行为 |
+| --- | --- |
+| BestVFS | 路径校验、卷能力、目录合并、范围读、版本校验、快照和恢复 |
+| BestSandbox | 将授权范围进一步收紧，固定会话挂载，选择传输方式，管理执行与写回 |
+| Backend | 在实际运行环境提供同步副本、直接挂载或实时访问，约束脚本的资源和网络 |
+
+示例中的文件 API 直接访问卷。执行脚本时，文件何时可见或写回还取决于[挂载模式](../volumes/modes)和[工作区提交策略](../concepts/workspace)。BestSandbox 会校验执行环境保留的路径，例如 `/tmp`。应用可以选择其他顶层目录，不需要额外挂载 `/workspace`。
+
+进一步阅读 [BestVFS API 和自定义卷](./api)、[路径与挂载表](./architecture)、[执行后端](../backends)。

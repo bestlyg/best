@@ -1,0 +1,59 @@
+# BestVFS
+
+> BestVFS 是 Python 和 TypeScript 的进程内虚拟文件系统。统一目录、对象存储、HTTP、Git、SQLite 等来源的文件 API。只操作文件时只安装这个包，不要求 Docker、FUSE 或其他执行环境。
+
+文档 https://bestlyg.github.io/best/vfs
+安装 https://bestlyg.github.io/best/vfs/guide.md
+API https://bestlyg.github.io/best/vfs/api.md
+
+## 安装与导入
+
+- Python 3.11 或更高版本。在已有项目运行 uv add best-vfs，从 best_vfs 导入。
+- Node 22.19 或更高版本。在已有项目运行 pnpm add best-vfs，使用 ESM，从 best-vfs 导入。
+- 普通方法通常需要 await，流式读取使用异步迭代。
+
+## Python 最小程序
+
+保存为 main.py，执行 uv run python main.py。输出 ready。
+
+```python
+import asyncio
+from best_vfs import MemoryVolume, VirtualFileSystem, VolumeCapabilities
+
+async def main():
+    files = MemoryVolume(capabilities=VolumeCapabilities.read_write())
+    fs = VirtualFileSystem({"/notes": files})
+    await fs.write_file("/notes/draft.txt", "ready", exclusive=True)
+    print(await fs.read_file("/notes/draft.txt"))
+
+asyncio.run(main())
+```
+
+## TypeScript 最小程序
+
+保存为 main.mts，执行 pnpm exec node main.mts。输出 ready。
+
+```ts
+import { MemoryVolume, VirtualFileSystem, VolumeCapabilities } from "best-vfs";
+
+const files = new MemoryVolume({}, { capabilities: VolumeCapabilities.readWrite() });
+const fs = new VirtualFileSystem({ "/notes": files });
+await fs.writeFile("/notes/draft.txt", "ready", { exclusive: true });
+console.log(await fs.readFile("/notes/draft.txt"));
+```
+
+## 设计约束
+
+- 应用显式挂载顶层路径，没有默认工作区。VFS 使用绝对路径，卷只接收相对路径。
+- 卷默认只读。用 VolumeCapabilities 开放所需操作。deny_read / denyRead 同时拒绝读取和写入，deny_write / denyWrite 单独限制写入。
+- 提交编辑时保留版本令牌。commit 的版本为 None 或 null 时只允许新建。
+- 多个来源放在子目录时用 CompositeVolume。同名目录要合并时用 UnionVolume，默认遇到重名文件报错，新增文件时指定 write_target / writeTarget。
+- 大文件使用 iter_bytes / iterBytes 逐块消费。可变数据源使用 CachedVolume 后，外部变更时主动 invalidate()。
+
+## 进一步阅读
+
+- 数据源与视图 https://bestlyg.github.io/best/vfs/volumes.md
+- 合并目录 https://bestlyg.github.io/best/vfs/union.md
+- 权限与版本 https://bestlyg.github.io/best/vfs/permissions.md
+- 缓存与快照 https://bestlyg.github.io/best/vfs/io.md
+- 若要给脚本提供同一棵文件树，另见 https://bestlyg.github.io/best/vfs/sandbox.md
