@@ -1,4 +1,4 @@
-"""Run the standalone programs copied from the checked-in AI guide."""
+"""Run the standalone programs copied from the checked-in AI and API guides."""
 
 import re
 import subprocess
@@ -24,6 +24,21 @@ def test_ai_guide(section, language, filename, expected):
     guide = (ROOT / "../../docs/public/llms.txt").read_text(encoding="utf-8-sig")
     _, heading, body = guide.partition(f"## {section}\n")
     assert heading, f"Missing section: {section}"
+    run_example(body, section, language, filename, expected)
+
+
+@pytest.mark.parametrize(
+    "page,language,filename",
+    [("python", "python", "notes.py"), ("typescript", "ts", "notes.mts")],
+)
+def test_api_guide(page, language, filename):
+    guide = (ROOT / f"../../docs/api/{page}.mdx").read_text(encoding="utf-8")
+    _, heading, body = guide.partition("## 安装与用法\n")
+    assert heading
+    run_example(body, page, language, filename, "hello")
+
+
+def run_example(body, section, language, filename, expected):
     blocks = re.findall(
         rf"^```{language}\n(.*?)^```$", body.split("\n## ")[0], re.MULTILINE | re.DOTALL
     )

@@ -152,18 +152,19 @@ import ApiLookup from "../../theme/ApiLookup"
 
 ## 安装与用法
 
-用 `pnpm add best-sandbox@0.11.1` 或[安装本地压缩包](../release#使用本地发行包)。类、常量和函数使用普通导入，接口与类型别名使用 `import type`。下例只调用宿主文件 API，无需启动计算实例。
+用 `pnpm add best-sandbox@0.11.1` 或[安装本地压缩包](../release#使用本地发行包)。类、常量和函数使用普通导入，接口与类型别名使用 `import type`。示例把可写内存卷挂载到 `/notes`，只调用宿主文件 API，无需启动计算实例。
 
 ```ts
-import { Sandbox, type SandboxOptions } from "best-sandbox"
+import { MemoryVolume, Sandbox, VolumeCapabilities, type SandboxOptions } from "best-sandbox"
 
 const options: SandboxOptions = { identity: "reader" }
 const box = Sandbox.create(options)
 try {
-  const session = await box.spawn()
+  const notes = new MemoryVolume({}, { capabilities: VolumeCapabilities.readWrite() })
+  const session = await box.spawn({ mounts: { "/notes": notes } })
   try {
-    await session.vfs.writeFile("/workspace/message", "hello")
-    console.log(await session.vfs.readFile("/workspace/message"))
+    await session.vfs.writeFile("/notes/message", "hello")
+    console.log(await session.vfs.readFile("/notes/message"))
   } finally { await session.close() }
 } finally { await box.close() }
 ```

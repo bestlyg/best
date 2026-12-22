@@ -133,18 +133,19 @@ import ApiLookup from "../../theme/ApiLookup"
 
 ## 安装与用法
 
-用 `uv add best-sandbox==0.11.1` 或[安装本地 wheel](../release#使用本地发行包)，导入名为 `best_sandbox`。下面的程序在独立工作区读回一段文字，无需启动计算实例。
+用 `uv add best-sandbox` 安装 PyPI 上的稳定版本，导入名为 `best_sandbox`。需要与本页源码版本一致时，可以[安装本地 wheel](../release#使用本地发行包)。示例把可写内存卷挂载到 `/notes`，再写入并读回一段文字，无需启动计算实例。
 
 ```python
 import asyncio
-from best_sandbox import Sandbox
+from best_sandbox import MemoryVolume, Sandbox, VolumeCapabilities
 
 async def main():
     box = Sandbox.create()
     try:
-        async with box.spawn() as session:
-            await session.vfs.write_file("/workspace/message", "hello")
-            print(await session.vfs.read_file("/workspace/message"))
+        notes = MemoryVolume(capabilities=VolumeCapabilities.read_write())
+        async with box.spawn(mounts={"/notes": notes}) as session:
+            await session.vfs.write_file("/notes/message", "hello")
+            print(await session.vfs.read_file("/notes/message"))
     finally:
         await box.close()
 
