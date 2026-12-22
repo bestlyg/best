@@ -16,7 +16,7 @@ on:
         type: boolean
         default: false
       package:
-        description: Packages to verify or publish
+        description: BestSandbox packages to verify or publish (all also checks BestVFS in verify_oidc mode)
         type: choice
         options: [all, sdk, ui, dsh]
         default: all
@@ -36,7 +36,12 @@ jobs:
           PACKAGE: ${{ inputs.package }}
         run: |
           node --input-type=module <<'JS'
-          const packages = { sdk: 'best-sandbox', ui: '@best-sandbox/ui', dsh: '@best-sandbox/dsh' }
+          const packages = {
+            sdk: 'best-sandbox',
+            ui: '@best-sandbox/ui',
+            dsh: '@best-sandbox/dsh',
+            vfs: 'best-vfs',
+          }
           const choice = process.env.PACKAGE
           if (choice !== 'all' && !Object.hasOwn(packages, choice)) throw Error('Invalid package')
           const url = new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL)

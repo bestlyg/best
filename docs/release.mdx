@@ -114,15 +114,17 @@ pnpm add /path/to/best/dist/best-vfs-0.1.0.tgz /path/to/best/dist/best-sandbox-0
 | 注册表 | 包名 | 工作流文件 | GitHub 环境 |
 | --- | --- | --- | --- |
 | [PyPI](https://docs.pypi.org/trusted-publishers/adding-a-publisher/) | `best-sandbox` | `publish-pypi.yml` | `pypi` |
-| [npm](https://docs.npmjs.com/trusted-publishers/) | `best-sandbox`、`@best-sandbox/ui`、`@best-sandbox/dsh` 逐包配置 | `publish-npm.yml` | `npm` |
+| [npm](https://docs.npmjs.com/trusted-publishers/) | `best-sandbox`、`@best-sandbox/ui`、`@best-sandbox/dsh`、`best-vfs` 逐包配置 | `publish-npm.yml` | `npm` |
 
 先确认拥有 `@best-sandbox` 作用域的发布权限。全新 npm 包若还没有设置页，可由维护者按 [npm 首次暂存说明](https://docs.npmjs.com/staged-publishing/) 建立包名，再配置 Trusted Publisher。暂存新包会产生公开的占位版本。使用自动发布时应允许直接发布，仅允许暂存的权限不足以完成此流程。
 
-两个 GitHub 环境仅允许 `main` 分支和 `v*.*.*` 标签。构建任务校验版本、依赖和归档，上传任务只使用同一次构建的产物。只有上传任务和手动选择的 npm 授权检查任务可申请 OIDC 令牌，无需将本机凭据写入仓库。
+如果为 GitHub 环境配置了分支和标签限制，请允许 `main` 分支和 `v*.*.*` 标签。构建任务校验版本、依赖和归档，上传任务只使用同一次构建的产物。只有上传任务和手动选择的 npm 授权检查任务可申请 OIDC 令牌，无需将本机凭据写入仓库。
 
 ### 单独验证 npm 授权 {#verify-oidc}
 
-在 [Publish to npm](https://github.com/bestlyg/best/actions/workflows/publish-npm.yml) 选择 **Run workflow** 和 `main`，勾选 `verify_oidc`。用 `package` 选择 `sdk`、`ui`、`dsh` 或 `all`。此模式优先于 `dry_run`，直接跳过构建与发布。已有版本也可以检查。
+在 [Publish to npm](https://github.com/bestlyg/best/actions/workflows/publish-npm.yml) 选择 **Run workflow** 和 `main`，保持 `release_sha` 为空，勾选 `dry_run` 和 `verify_oidc`，将 `package` 设为 `all`。工作流会逐个验证上表的四个 npm 包。也可用 `sdk`、`ui` 或 `dsh` 单独复查对应的包。
+
+`verify_oidc` 会跳过构建和发布。单独勾选 `dry_run` 只检查构建与打包，不验证授权。正式发布时 `all` 仍只包含 BestSandbox、UI 和 DSH。BestVFS 独立发布。
 
 每个包单独向 [npm 注册表](https://api-docs.npmjs.com/) 申请短期令牌。日志中的 `HTTP 201` 表示 npm 接受了该工作流的身份。检查不会保存令牌、上传文件或修改版本。若返回 404，先核对包名和注册状态，再逐包核对上表配置。令牌交换成功仍需确认 npm 设置中允许直接发布。新配置的首次成功发布期限见 [npm 授权说明](https://docs.npmjs.com/trusted-publishers/)。
 
