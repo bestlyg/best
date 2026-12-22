@@ -96,7 +96,9 @@ pnpm run build
 
 站点使用 Rspress 和 React，组件放在 [theme](theme/) 中。纯文字使用 Markdown，交互示例和图表使用 MDX。用 `pnpm run docs:dev` 开发，[文档站维护说明](docs/development.mdx#维护文档站)列出内容入口。
 
-按[生成规则](docs/release.mdx)更新字段和签名。每个产品目录的 README 与本产品两个 SDK 保持同步。站点验证依次运行 `pnpm run docs:build`、`pnpm run docs:test`，后者需要 Chrome。推送到 main 只构建和检查文档。配置 Pages 后通过 Documentation 手动部署。
+按[生成规则](docs/release.mdx)更新字段和签名。每个产品目录的 README 与本产品两个 SDK 保持同步。站点验证依次运行 `pnpm run docs:build`、`pnpm run docs:test`，后者需要 Chrome。推送到 `main` 后，Documentation 在站点检查通过时自动部署 Pages。
+
+发布前运行 `uv run --locked pytest -q integration/test_release.py` 并核对[发布流程](docs/release.mdx#github-release)。标签 `vfs-vX.Y.Z` 发布 BestVFS，`sandbox-vX.Y.Z` 发布 BestSandbox、UI 和 DSH。两组都更新时，先确认 BestVFS 在两个注册表可见，再推送 Sandbox 标签。恢复发布先重跑失败任务，不移动已发布标签。
 
 ## 交接未完成的任务
 

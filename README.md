@@ -68,6 +68,6 @@ console.log(await session.vfs.readFile("/data/note.txt"));
 
 已有 BestSandbox SQLite 数据库需要单独处理。新版 DatabaseVolume 使用 BestVFS 的 `vfs_files` 和 `vfs_revisions` 表，既有的 `sandbox_files` 和 `sandbox_revisions` 不会自动导入。切换前请备份数据并验证读写。
 
-文档使用 Rspress。执行 `pnpm run docs:dev` 预览，执行 `pnpm run docs:build` 和 `pnpm run docs:test` 验证。推送主分支只做构建和测试。发布前参阅[打包与发布](docs/release.mdx)。
+文档使用 Rspress。执行 `pnpm run docs:dev` 预览，执行 `pnpm run docs:build` 和 `pnpm run docs:test` 验证。推送到 `main` 会启动测试，文档检查通过后自动更新 [GitHub Pages](https://bestlyg.github.io/best/)。推送 `vfs-vX.Y.Z` 单独发布 BestVFS，推送 `sandbox-vX.Y.Z` 发布 BestSandbox、UI 与 DSH。发布前参阅[打包与发布](docs/release.mdx)。
 
 [MIT License](LICENSE)

@@ -2,6 +2,12 @@ name: Publish to PyPI
 on:
   workflow_dispatch:
     inputs:
+      product:
+        description: Python distribution to build or publish
+        type: choice
+        options: [sandbox, vfs]
+        default: sandbox
+        required: true
       release_sha:
         description: Tested commit supplied by the tag workflow. Leave empty on main.
         type: string
@@ -66,6 +72,10 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    outputs:
+      product: ${{ steps.release.outputs.product }}
+      version: ${{ steps.release.outputs.version }}
+      vfs_version: ${{ steps.release.outputs.vfs_version }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -75,11 +85,15 @@ jobs:
         with:
           version: '0.13.15'
           python-version: '3.12'
-      - run: uv run --no-project python scripts/check_release.py
+      - id: release
+        run: uv run --no-project python scripts/check_release.py
         env:
+          PRODUCT: ${{ inputs.product }}
           RELEASE_SHA: ${{ inputs.release_sha }}
-      - run: |
-          uv build --package best-sandbox --out-dir dist
+      - env:
+          PRODUCT: ${{ steps.release.outputs.product }}
+        run: |
+          uv build --package "best-$PRODUCT" --out-dir dist
           uv run --no-project python scripts/check_packages.py dist/*.whl dist/*.tar.gz
           uv publish --dry-run --trusted-publishing never dist/*.whl dist/*.tar.gz
       - uses: actions/upload-artifact@v4
@@ -93,17 +107,32 @@ jobs:
     needs: build
     if: inputs.verify_oidc == false && inputs.dry_run == false
     runs-on: ubuntu-latest
+    timeout-minutes: 50
     concurrency: publish-pypi
     environment: pypi
     permissions:
+      contents: read
       id-token: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v4
         with:
-          name: distributions-python
-          path: dist
+          persist-credentials: false
+          sparse-checkout: |
+            /package.json
+            /scripts/check_release.py
+            /scripts/publish_packages.py
+          sparse-checkout-cone-mode: false
       - uses: astral-sh/setup-uv@v7
         with:
           version: '0.13.15'
           enable-cache: false
-      - run: uv publish --trusted-publishing always --check-url https://pypi.org/simple/ dist/*.whl dist/*.tar.gz
+      - uses: actions/download-artifact@v4
+        with:
+          name: distributions-python
+          path: dist
+      - name: Verify existing files and publish missing distributions
+        env:
+          PRODUCT: ${{ needs.build.outputs.product }}
+          VERSION: ${{ needs.build.outputs.version }}
+          VFS_VERSION: ${{ needs.build.outputs.vfs_version }}
+        run: python3 scripts/publish_packages.py pypi "$PRODUCT" "$VERSION" "$VFS_VERSION"

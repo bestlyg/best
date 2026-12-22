@@ -5,17 +5,16 @@ on:
     branches: [main]
 permissions:
   contents: read
-  pages: write
-  id-token: write
 concurrency:
-  # Main-branch validation should not block a requested Pages deployment.
-  group: docs-${{ github.event_name }}
+  group: pages
   cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: astral-sh/setup-uv@v7
         with:
           version: '0.13.15'
@@ -27,16 +26,19 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - uses: actions/configure-pages@v5
-        if: github.event_name == 'workflow_dispatch'
+        if: github.ref == 'refs/heads/main'
       - run: pnpm run docs:build
       - run: pnpm run docs:test
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist/site
   deploy:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

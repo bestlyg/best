@@ -16,9 +16,9 @@ on:
         type: boolean
         default: false
       package:
-        description: BestSandbox packages to verify or publish (all also checks BestVFS in verify_oidc mode)
+        description: Select vfs or BestSandbox packages. For verify_oidc, all checks every package.
         type: choice
-        options: [all, sdk, ui, dsh]
+        options: [all, sdk, ui, dsh, vfs]
         default: all
         required: true
 permissions: {}
@@ -80,6 +80,10 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    outputs:
+      product: ${{ steps.release.outputs.product }}
+      version: ${{ steps.release.outputs.version }}
+      vfs_version: ${{ steps.release.outputs.vfs_version }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -89,8 +93,10 @@ jobs:
         with:
           version: '0.13.15'
           python-version: '3.12'
-      - run: uv run --no-project python scripts/check_release.py
+      - id: release
+        run: uv run --no-project python scripts/check_release.py
         env:
+          PRODUCT: ${{ inputs.package == 'vfs' && 'vfs' || 'sandbox' }}
           RELEASE_SHA: ${{ inputs.release_sha }}
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
@@ -98,25 +104,37 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile --ignore-scripts
-      - name: Install the local isolation backend for adapter tests
-        run: sudo apt-get update -qq && sudo apt-get install -y bubblewrap fuse3
-      - name: Build and verify SDK, UI and adapter
+      - name: Build BestVFS
+        if: steps.release.outputs.product == 'vfs'
         run: |
+          pnpm run test:vfs
+          pnpm run pack:vfs
+          mkdir shipping
+          cp dist/best-vfs-*.tgz shipping/
+      - name: Build BestSandbox SDK, UI and adapter
+        if: steps.release.outputs.product == 'sandbox'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y bubblewrap fuse3
           pnpm run test:console
           pnpm run pack:dsh
-          uv run --no-project python scripts/check_packages.py dist/console-packs/*.tgz
-          for archive in ./dist/console-packs/best-sandbox-*.tgz; do
+          mkdir shipping
+          cp dist/console-packs/best-sandbox-*.tgz shipping/
+      - name: Check distributions
+        run: |
+          uv run --no-project python scripts/check_packages.py shipping/*.tgz
+          for archive in ./shipping/*.tgz; do
             pnpm publish "$archive" --dry-run --no-git-checks --access public
           done
       - uses: actions/upload-artifact@v4
         with:
           name: distributions-npm
-          path: dist/console-packs/best-sandbox-*.tgz
+          path: shipping/*.tgz
           if-no-files-found: error
   publish:
     needs: build
-    if: github.event.inputs.dry_run == 'false'
+    if: inputs.verify_oidc == false && inputs.dry_run == false
     runs-on: ubuntu-latest
+    timeout-minutes: 50
     concurrency: publish-npm
     environment: npm
     permissions:
@@ -128,7 +146,8 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             /package.json
-            /packages/sandbox/typescript/package.json
+            /scripts/check_release.py
+            /scripts/publish_packages.py
           sparse-checkout-cone-mode: false
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
@@ -138,42 +157,11 @@ jobs:
         with:
           name: distributions-npm
           path: dist
-      - name: Publish verified packages in dependency order
+      - name: Verify existing files and publish missing distributions
         env:
+          PRODUCT: ${{ needs.build.outputs.product }}
+          VERSION: ${{ needs.build.outputs.version }}
+          VFS_VERSION: ${{ needs.build.outputs.vfs_version }}
           PACKAGE: ${{ inputs.package }}
           npm_config_fetch_retries: 0
-        run: |
-          version=$(node -p "require('./packages/sandbox/typescript/package.json').version")
-          case "$PACKAGE" in
-            all|sdk|ui|dsh) ;;
-            *) echo "Unexpected package choice" >&2; exit 1 ;;
-          esac
-          wait_for_version() {
-            while (( SECONDS < deadline )); do
-              if [[ "$(timeout 20s pnpm view "$1@$version" version 2>/dev/null)" == "$version" ]]; then
-                return 0
-              fi
-              echo "Waiting for $1@$version to become visible on npm"
-              sleep 20
-            done
-            echo "Missing required package $1@$version on npm" >&2
-            return 1
-          }
-          publish() {
-            pnpm publish "./dist/$1-$version.tgz" --no-git-checks --access public --provenance
-          }
-          if [[ "$PACKAGE" == all || "$PACKAGE" == sdk ]]; then
-            publish best-sandbox
-          fi
-          if [[ "$PACKAGE" == all || "$PACKAGE" == ui ]]; then
-            publish best-sandbox-ui
-          fi
-          if [[ "$PACKAGE" == all || "$PACKAGE" == dsh ]]; then
-            # npm scans new versions before publishing them to the public index.
-            deadline=$((SECONDS + 1200))
-            wait_for_version best-sandbox
-            wait_for_version @best-sandbox/ui
-            publish best-sandbox-dsh
-            deadline=$((SECONDS + 1200))
-            wait_for_version @best-sandbox/dsh
-          fi
+        run: python3 scripts/publish_packages.py npm "$PRODUCT" "$VERSION" "$VFS_VERSION" --package "$PACKAGE"

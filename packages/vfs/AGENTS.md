@@ -32,4 +32,4 @@ uv build --package best-vfs --out-dir dist
 pnpm run pack:vfs
 ```
 
-打包后在工作区外单独安装并运行示例。推送与合并请求只触发测试。注册表发布、版本标签和下游项目迁移单独处理。
+打包后在工作区外单独安装并运行示例。推送到 `main` 会触发测试与站点部署。按[发布流程](../../docs/release.mdx#github-release)单独推送 `vfs-vX.Y.Z` 才会触发 BestVFS 标签发布。

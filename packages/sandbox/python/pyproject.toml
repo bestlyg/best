@@ -4,13 +4,13 @@ build-backend = "hatchling.build"
 
 [project]
 name = "best-sandbox"
-version = "0.11.0"
+version = "0.11.1"
 description = "Async sandbox sessions, pluggable volumes and execution backends"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
-dependencies = ["best-vfs>=0.1.0,<0.2.0", "pydantic>=2.11,<3"]
+dependencies = ["best-vfs>=0.1.1,<0.2.0", "pydantic>=2.11,<3"]
 
 [project.optional-dependencies]
 fsspec = ["fsspec>=2024.6"]

@@ -2,7 +2,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 # 构建与发布
 
-当前源码版本为 `0.11.0`。
+当前源码版本为 BestVFS `0.1.1` 和 BestSandbox `0.11.1`。
 
 ## 为远程执行准备模块 {#guest-binaries}
 
@@ -49,7 +49,7 @@ pnpm run docs:preview
 
 `check_packages.py` 使用 Python 3.11 以上标准库离线核对归档名称、版本、源文件、ESM 导出和类型声明，拒绝夹带本机可执行文件。CI 从干净目录安装并使用构建产物。
 
-Rspress 站点基路径为 `/best/`，静态产物位于 `dist/site`。推送到 `main` 会触发文档构建与离线测试。首次上线需在新仓库中把 Pages 来源设置为 GitHub Actions，随后手动运行 Documentation 工作流进行部署。
+Rspress 站点基路径为 `/best/`，静态产物位于 `dist/site`。首次上线时将仓库的 Pages 来源设为 GitHub Actions。推送到 `main` 后，[Documentation](https://github.com/bestlyg/best/actions/workflows/docs.yml) 在构建和站点测试通过后自动部署到 [GitHub Pages](https://bestlyg.github.io/best/)。手动部署也只允许选择 `main`。
 
 `pnpm run docs:build` 同时生成三种 AI 阅读入口。精简的 `llms.txt` 来自 `docs/public/llms.txt`，保留可运行的接入示例。Rspress 为每页生成同名的 `.md` 文件，并把全文汇总成 `llms-full.txt`。根页面对应 `index.md`。这些文件和 HTML 都包含在离线包中。
 
@@ -71,11 +71,11 @@ Rspress 站点基路径为 `/best/`，静态产物位于 `dist/site`。推送到
 
 ## 离线文档和 Playground
 
-`pnpm run docs:build` 同时生成静态站点和 `dist/best-sandbox-docs-0.11.0.zip`。构建环境需要 Node.js、Python 3.11 以上。也可以从[Playground](./playground) 下载 `best-sandbox-docs.zip`。只运行自己构建或信任来源的文件。
+`pnpm run docs:build` 同时生成静态站点和 `dist/best-sandbox-docs-0.11.1.zip`。构建环境需要 Node.js、Python 3.11 以上。也可以从[Playground](./playground) 下载 `best-sandbox-docs.zip`。只运行自己构建或信任来源的文件。
 
 ```sh
 # 只需 Python 3.11 以上标准库，无需解压或安装项目依赖
-python3 dist/best-sandbox-docs-0.11.0.zip
+python3 dist/best-sandbox-docs-0.11.1.zip
 # 从网页下载后，在下载目录运行
 python3 best-sandbox-docs.zip
 ```
@@ -90,22 +90,25 @@ python3 best-sandbox-docs.zip
 
 ```sh
 uv init --bare --python 3.12
-uv add /path/to/best/dist/best_vfs-0.1.0-py3-none-any.whl /path/to/best/dist/best_sandbox-0.11.0-py3-none-any.whl 'pydantic>=2.11,<3'
+uv add /path/to/best/dist/best_vfs-0.1.1-py3-none-any.whl /path/to/best/dist/best_sandbox-0.11.1-py3-none-any.whl 'pydantic>=2.11,<3'
 pnpm init --bare
 # 新项目中将传递依赖也指向本地包。已有 overrides 时把这一项合并到原配置。
-printf 'overrides:\n  best-vfs: "file:/path/to/best/dist/best-vfs-0.1.0.tgz"\n' >> pnpm-workspace.yaml
-pnpm add /path/to/best/dist/best-vfs-0.1.0.tgz /path/to/best/dist/best-sandbox-0.11.0.tgz zod@^4
+printf 'overrides:\n  best-vfs: "file:/path/to/best/dist/best-vfs-0.1.1.tgz"\n' >> pnpm-workspace.yaml
+pnpm add /path/to/best/dist/best-vfs-0.1.1.tgz /path/to/best/dist/best-sandbox-0.11.1.tgz zod@^4
 ```
 
 框架依赖由应用直接安装。参见[框架接入](./harness)。运行云端探针还需安装 `e2b@2.67.1`。独立项目可先运行 [快速示例](./guide#生成一份报告)，再接入实际服务。
 
 ## 推送版本标签自动发布 {#github-release}
 
-本节的标签工作流负责 BestSandbox、UI 与 DSH。BestVFS 独立管理版本，使用 `uv build --package best-vfs --out-dir dist` 和 `pnpm run pack:vfs` 构建。正式发布 BestSandbox 前先确认两个注册表中都存在依赖范围内的 BestVFS 版本。新仓库需要分别配置可信发布，旧仓库的授权不会随源码迁移。
+两个产品独立发版。普通分支推送不会上传软件包。**在 GitHub 网页上新建下表的正式标签也会触发发布**。要验证打包过程，请用[手动试跑](#手动发布)。
 
-推送新的正式版本标签 `vX.Y.Z` 会启动 [Release](https://github.com/bestlyg/best/actions/workflows/release.yml)。工作流先校验版本，再跑完整的 SDK 测试。两个注册表都上传成功后，工作流才会创建 [GitHub Release](https://github.com/bestlyg/best/releases)。
+| 新标签 | PyPI | npm | 测试 |
+| --- | --- | --- | --- |
+| `vfs-vX.Y.Z` | `best-vfs` | `best-vfs` | BestVFS 的 Linux、macOS 测试 |
+| `sandbox-vX.Y.Z` | `best-sandbox` | `best-sandbox`、`@best-sandbox/ui`、`@best-sandbox/dsh` | BestSandbox 的 Linux、macOS、Windows 和最低版本测试 |
 
-日常推送 `main` 会运行测试和文档构建。线上部署通过 Documentation 工作流手动触发。预发布标签（例如 `v1.2.3-rc.1`）不会启动发布。GitHub Release 的发布事件也不会重复发包。**在 GitHub 网页上新建正式版本标签同样可能启动发布**，试跑时请用下方的手动入口。
+[Release](https://github.com/bestlyg/best/actions/workflows/release.yml) 校验标签、版本、依赖关系和提交是否在 `main` 历史中。测试通过后，两个发布工作流分别检出该标签，核对已测提交的 SHA，构建并检查归档。两个注册表的文件都通过摘要核对后才创建 [GitHub Release](https://github.com/bestlyg/best/releases)。预发布标签、无产品前缀的标签和编辑 Release 均不会触发这条流程。
 
 ### 首次配置发布权限
 
@@ -113,46 +116,41 @@ pnpm add /path/to/best/dist/best-vfs-0.1.0.tgz /path/to/best/dist/best-sandbox-0
 
 | 注册表 | 包名 | 工作流文件 | GitHub 环境 |
 | --- | --- | --- | --- |
-| [PyPI](https://docs.pypi.org/trusted-publishers/adding-a-publisher/) | `best-sandbox` | `publish-pypi.yml` | `pypi` |
+| [PyPI](https://docs.pypi.org/trusted-publishers/adding-a-publisher/) | `best-vfs`、`best-sandbox` 逐包配置 | `publish-pypi.yml` | `pypi` |
 | [npm](https://docs.npmjs.com/trusted-publishers/) | `best-sandbox`、`@best-sandbox/ui`、`@best-sandbox/dsh`、`best-vfs` 逐包配置 | `publish-npm.yml` | `npm` |
 
 先确认拥有 `@best-sandbox` 作用域的发布权限。全新 npm 包若还没有设置页，可由维护者按 [npm 首次暂存说明](https://docs.npmjs.com/staged-publishing/) 建立包名，再配置 Trusted Publisher。暂存新包会产生公开的占位版本。使用自动发布时应允许直接发布，仅允许暂存的权限不足以完成此流程。
 
-如果为 GitHub 环境配置了分支和标签限制，请允许 `main` 分支和 `v*.*.*` 标签。构建任务校验版本、依赖和归档，上传任务只使用同一次构建的产物。只有上传任务和手动选择的 npm 授权检查任务可申请 OIDC 令牌，无需将本机凭据写入仓库。
+如果已有 GitHub 环境限制，请核对 `main` 分支、`vfs-v*.*.*` 和 `sandbox-v*.*.*` 标签是否允许发布。上传任务只使用本次检查通过的归档。无需在仓库保存长期注册表密钥。
 
-### 单独验证 npm 授权 {#verify-oidc}
+### 单独验证发布授权 {#verify-oidc}
 
-在 [Publish to npm](https://github.com/bestlyg/best/actions/workflows/publish-npm.yml) 选择 **Run workflow** 和 `main`，保持 `release_sha` 为空，勾选 `dry_run` 和 `verify_oidc`，将 `package` 设为 `all`。工作流会逐个验证上表的四个 npm 包。也可用 `sdk`、`ui` 或 `dsh` 单独复查对应的包。
+在 [Publish to npm](https://github.com/bestlyg/best/actions/workflows/publish-npm.yml) 或 [Publish to PyPI](https://github.com/bestlyg/best/actions/workflows/publish-pypi.yml) 选择 **Run workflow** 和 `main`，保持 `release_sha` 为空，勾选 `verify_oidc`。即使关闭 `dry_run`，此模式也只验证身份，跳过构建和上传。
 
-`verify_oidc` 会跳过构建和发布。单独勾选 `dry_run` 只检查构建与打包，不验证授权。正式发布时 `all` 仍只包含 BestSandbox、UI 和 DSH。BestVFS 独立发布。
-
-每个包单独向 [npm 注册表](https://api-docs.npmjs.com/) 申请短期令牌。日志中的 `HTTP 201` 表示 npm 接受了该工作流的身份。检查不会保存令牌、上传文件或修改版本。若返回 404，先核对包名和注册状态，再逐包核对上表配置。令牌交换成功仍需确认 npm 设置中允许直接发布。新配置的首次成功发布期限见 [npm 授权说明](https://docs.npmjs.com/trusted-publishers/)。
+- **npm** 的 `package=all` 在授权检查中覆盖四个包。也可以单独选择 `vfs`、`sdk`、`ui` 或 `dsh`。每个包分别交换短期令牌，HTTP 201 表示成功。返回 404 时核对该包的 Trusted Publisher。新配置的首次成功发布期限见 [npm 授权说明](https://docs.npmjs.com/trusted-publishers/)。
+- **PyPI** 检查 GitHub 身份能否换取临时令牌，随后立即撤销。若返回 `invalid-publisher`，核对仓库、工作流文件名和环境。此检查无法列出授权覆盖的项目，仍需分别核对 [BestVFS](https://pypi.org/manage/project/best-vfs/settings/publishing/) 和 [BestSandbox](https://pypi.org/manage/project/best-sandbox/settings/publishing/) 的配置与实际上传结果。
 
 ### 发布一个版本
 
-先将 `packages/sandbox/python/pyproject.toml`、`packages/sandbox/typescript/package.json`、`packages/sandbox-ui/package.json` 和 `adapters/dsh/package.json` 的版本统一为未使用的 `X.Y.Z`。同步锁文件和文档，运行 `pnpm run deps:check`。将改动提交并推送到 `main`。可以先[手动试跑](#手动发布)。
+先统一目标产品的 Python 与 TypeScript 版本。BestSandbox 还要同步 UI 和 DSH，后者在打包后精确依赖同版本 SDK 与 UI。更新锁文件和文档，运行 `pnpm run deps:check` 和 `uv run --locked pytest -q integration/test_release.py`，将提交推送到 `main`。
 
-下面的命令从当前提交读取版本并推送单个标签。最后一行会触发正式发布，执行前请确认提交和版本。
+以下示例每次发布一个产品。将 `product` 设为 `vfs` 或 `sandbox`，执行最后一行前核对版本和提交。
 
 ```sh
 git status -sb
 git log -1 --oneline
-version=$(node -p "require('./packages/sandbox/typescript/package.json').version")
-git tag -a "v$version" -m "BestSandbox $version" && git push origin "refs/tags/v$version"
+product=vfs
+version=$(node -p "require('./packages/$product/typescript/package.json').version")
+tag="$product-v$version"
+git tag -a "$tag" -m "$product $version" && git push origin "refs/tags/$tag"
 ```
 
-在 [Release 运行记录](https://github.com/bestlyg/best/actions/workflows/release.yml) 中按以下顺序检查结果。
-
-1. **校验与测试**。标签必须与四处版本完全一致，提交必须在 `origin/main` 历史中。最低依赖测试、Linux、macOS 和 Windows 任务都通过后才会启动上传流程。
-2. **构建与上传**。Release 通过 GitHub Actions 分别启动两个已授权的工作流。它们在相同标签上重新核对已测试的提交 SHA。PyPI 用 `uv publish` 上传 wheel 和 sdist。npm 用 `pnpm publish` 上传 SDK 和配置 UI，等这两个精确版本可查询后才上传 DSH，并等待 DSH 版本可查询。
-3. **创建 GitHub Release**。工作流按运行 ID 检查两次上传任务，确认标签仍指向已测试的提交，再生成发布说明。发布后在仓库外重新安装并验证。
-
-[npm 发布扫描](https://github.blog/changelog/2026-07-28-npm-publish-time-malware-scanning-and-dual-use-metadata/)可能让新版本延后几分钟才可查询。SDK 与 UI 共用 20 分钟的等待时间，DSH 上传后另等最多 20 分钟。每 20 秒查询一次，等待期间不会重复上传。
+若两个产品同时更新，先发 BestVFS。确认新版本在 npm 和 PyPI 均可见后再发 BestSandbox。Python 依赖范围必须包含工作区的 BestVFS 版本，pnpm 将 `workspace:^` 转为对应版本范围。发布任务在各自的注册表检查这个版本是否已存在。npm 在 SDK 和 UI 可见后才会上传 DSH。
 
 ### 手动试跑与补发 {#手动发布}
 
-打开 [Publish to npm](https://github.com/bestlyg/best/actions/workflows/publish-npm.yml) 或 [Publish to PyPI](https://github.com/bestlyg/best/actions/workflows/publish-pypi.yml)，选择 **Run workflow** 和 `main`。在 `main` 上将 `release_sha` 留空。默认勾选 `dry_run`，只校验并保存 GitHub 构建产物，跳过注册表上传。普通试跑不验证 Trusted Publisher 授权，也不保留版本号。要检查 npm 身份，使用[单独验证 npm 授权](#verify-oidc)。
+在对应的发布工作流选择 `main`，留空 `release_sha`，关闭 `verify_oidc`。PyPI 的 `product` 选 `vfs` 或 `sandbox`。npm 选 `vfs` 发布 BestVFS，选 `all` 发布 BestSandbox、UI 和 DSH，也可以单选 `sdk`、`ui` 或 `dsh`。
 
-两个注册表独立执行，部分失败时已上传的版本会保留。先核对两个工作流的日志和注册表，区分尚未收录与尚未上传。如果测试失败且未开始上传，可在 Release 运行记录里重跑失败的任务。需要补发时，先确认当前 `main` 仍指向已测试的提交。关闭 `dry_run` 且未启用 `verify_oidc` 时才会真正上传。npm 的 `all` 发布全部三个包，部分成功时依次选择缺少的 `sdk`、`ui` 或 `dsh`。PyPI 使用 `--check-url` 跳过内容相同的文件。若同名文件已发布且内容不同，请升级版本。
-
-补发后核对四个包，再从已有标签手动创建 GitHub Release。不要移动已发布的标签。
+1. **试跑** 保持默认的 `dry_run`，只构建、检查并保存 GitHub 构建产物。试跑不验证 OIDC，也不占用版本号。
+2. **失败恢复** 在原 Release 运行记录中重跑失败的任务。发布脚本对比 npm 的 SHA-512 和 PyPI 每个文件的 SHA-256，跳过完全相同的归档，只上传缺失文件。若刚上传后超时，先等待注册表收录。已撤回文件、摘要冲突或无法确认注册表状态时，流程会停止。
+3. **单独补发** 先确认 `main` 仍指向原来测试通过的提交。关闭 `dry_run` 会正式上传选中的包。完成后重跑原 Release 失败任务以确认两端文件并创建 GitHub Release。同名文件内容不一致时发布新版本，不移动已发布标签。
