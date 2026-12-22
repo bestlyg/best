@@ -160,6 +160,12 @@ test("SQLite separates namespaces, verifies writes and detects changes between p
     await db.commit(String(i), new Uint8Array(), create);
   assert.equal((await db.listDir("")).length, 129);
   assert.equal((await db.read("0")).length, 0);
+  const v = await db.commit("0", Buffer.from("x"), {
+    version: (await db.stat("0")).version,
+  });
+  await db.commit("0", new Uint8Array(), { version: v });
+  assert.equal((await db.stat("0")).isDir, false);
+  assert.equal((await db.read("0")).length, 0);
   const cursor = db.iterDir("");
   for (let i = 0; i < 128; i++) await cursor.next();
   await db.unlink("0");

@@ -1,7 +1,7 @@
 import { crc32 } from "node:zlib";
 import type { Readable } from "node:stream";
 import type { Entry, ZipFile } from "yauzl";
-import { importPeer } from "./optional.mjs";
+import { createRequire } from "node:module";
 import { validateVolumePath } from "./volumes.mjs";
 export type FileTree = Record<string, string | null>;
 
@@ -20,11 +20,24 @@ type ZipModule = {
 
 export async function zipIndex(data: Uint8Array) {
   if (data.byteLength > 2 * INLINE_LIMIT) throw Error("Archive exceeds limit");
-  const { default: yauzl } = await importPeer(
-    "yauzl@^3.4.0",
-    () => import("yauzl"),
-  );
-  const { fromBufferPromise } = yauzl as typeof yauzl & ZipModule;
+  // Load the optional CommonJS reader on demand. Node 22 can expose an
+  // empty default export on the first dynamic import via a workspace link.
+  let yauzl: ZipModule;
+  try {
+    yauzl = createRequire(import.meta.url)("yauzl") as ZipModule;
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      (error as NodeJS.ErrnoException).code === "MODULE_NOT_FOUND" &&
+      error.message.includes("'yauzl'")
+    )
+      throw Error(
+        "Install this optional dependency with pnpm add yauzl@^3.4.0",
+        { cause: error },
+      );
+    throw error;
+  }
+  const { fromBufferPromise } = yauzl;
   const tree: Record<string, Entry | null> = Object.create(null);
   let remaining = INLINE_LIMIT;
   const zip = await fromBufferPromise(

@@ -48,3 +48,5 @@ jobs:
         with:
           node-version: '22.19.0'
       - run: node "$STAGE/main.ts"
+      - run: node --test typescript/test/*.test.mjs
+      - run: uv run --locked --python 3.11 --isolated pytest -q

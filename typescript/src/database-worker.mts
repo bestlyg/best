@@ -133,7 +133,7 @@ function execute(db: DatabaseSync, ns: string, q: Operation) {
       const entry = info(path);
       if (entry.isDir) throw Error("Expected a file");
       if (q.whole && entry.size! > q.length) throw Error("File exceeds limit");
-      if (q.offset >= entry.size!) return new Uint8Array();
+      if (q.length === 0 || q.offset >= entry.size!) return new Uint8Array();
       return db
         .prepare(
           "SELECT substr(content,?,?) AS data FROM vfs_files WHERE namespace=? AND path=?",
@@ -145,18 +145,15 @@ function execute(db: DatabaseSync, ns: string, q: Operation) {
         token = randomUUID();
       if (q.version === null) {
         directory(parent);
-        db.prepare("INSERT INTO vfs_files VALUES(?,?,?,?,?,?)").run(
-          ns,
-          path,
-          parent,
-          name,
-          token,
-          q.data,
-        );
+        // Node 22 can bind a cloned zero-length typed array as SQL NULL.
+        // Only a directory may have NULL content, even after a worker transfer.
+        db.prepare(
+          "INSERT INTO vfs_files VALUES(?,?,?,?,?,CASE WHEN ? THEN NULL ELSE coalesce(?,zeroblob(0)) END)",
+        ).run(ns, path, parent, name, token, Number(q.data === null), q.data);
       } else if (
         !db
           .prepare(
-            "UPDATE vfs_files SET content=?,version=? WHERE namespace=? AND path=? AND content IS NOT NULL AND version=?",
+            "UPDATE vfs_files SET content=coalesce(?,zeroblob(0)),version=? WHERE namespace=? AND path=? AND content IS NOT NULL AND version=?",
           )
           .run(q.data, token, ns, path, q.version).changes
       )
