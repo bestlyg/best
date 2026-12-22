@@ -27,6 +27,7 @@ const sidebar: SidebarGroup[] = [
     "开始使用",
     [
       ["快速接入", "/guide"],
+      ["BestVFS 独立使用", "/vfs"],
       ["设计理念", "/concepts/bridge"],
       ["核心概念与实现", "/concepts"],
       ["按任务查找", "/advanced"],
@@ -173,7 +174,7 @@ export default defineConfig({
   lang: "zh",
   base: "/best/",
   siteOrigin: "https://bestlyg.github.io",
-  title: "BestSandbox",
+  title: "BestSandbox & BestVFS",
   logo: "/mark.svg",
   logoText: "BestSandbox",
   icon: "/mark.svg",
@@ -229,7 +230,7 @@ export default defineConfig({
         text: "指南",
         link: "/guide",
         activeMatch:
-          "^/(guide|advanced|architecture|development|dependencies|configuration|extensions|volumes/|plugins/|testing|release)",
+          "^/(guide|vfs|advanced|architecture|development|dependencies|configuration|extensions|volumes/|plugins/|testing|release)",
       },
       { text: "核心概念", link: "/concepts", activeMatch: "^/concepts" },
       {

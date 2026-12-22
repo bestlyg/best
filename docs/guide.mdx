@@ -13,20 +13,20 @@ BestSandbox 把同一份文件视图交给不同的执行环境。先看[桥接�
 
 ## 安装
 
-本文介绍 `0.10.0` 的接口。Python 使用 [uv](https://docs.astral.sh/uv/getting-started/installation/)，TypeScript 使用 [pnpm](https://pnpm.io/installation)。在自己的项目里选择对应语言安装。已有 `pyproject.toml` 或 `package.json` 时，跳过对应的初始化命令。
+本文介绍 `0.11.0` 的接口。Python 使用 [uv](https://docs.astral.sh/uv/getting-started/installation/)，TypeScript 使用 [pnpm](https://pnpm.io/installation)。在自己的项目里选择对应语言安装。已有 `pyproject.toml` 或 `package.json` 时，跳过对应的初始化命令。
 
 基础安装包含类型化命令校验。使用 Python 远程 HTTP 文件、Node TOML 文件、ZIP 或原生挂载前，按[功能安装依赖](./dependencies#install)。下面的快速示例只用同步卷。
 
 | 环境 | 要求 |
 |---|---|
 | Python | Python 3.11 以上，uv 自动安装 Pydantic v2 |
-| TypeScript | Node.js 22.19 以上，ESM。示例使用 Zod 4。本地 0.10.0 包的默认入口无需 Python |
+| TypeScript | Node.js 22.19 以上，ESM。示例使用 Zod 4。本地 0.11.0 包的默认入口无需 Python |
 | macOS | 系统提供的 Seatbelt 和 `sandbox-exec`。默认通过系统自带的 [WebDAV](./volumes/webdav) 读取只读服务卷，无需 macFUSE |
 | Linux | 安装 Bubblewrap 并允许创建所需的命名空间。快速示例使用同步模式 |
 | Windows | 默认使用 [WSL2](./backend/wsl)。快速示例依赖 Command。原生程序可选 [ProjFS](./backend/projfs) 按需读取或 [WinFsp](./backend/winfsp) 实时读写。Windows 支持处于实验阶段 |
 | 远程 | 需要提供已配置的来宾环境，参考[后端指南](./backends) |
 
-先从源码[构建本地发行包](./release#构建文档与发行包)，再在应用目录执行以下命令。将示例路径替换为构建产物的实际路径。Python 示例使用源码包。也可以直接安装[通用 wheel](./release#使用本地发行包)。
+下面的命令从公共注册表安装。若需要验证本地源码，请改用[本地发行包](./release#使用本地发行包)。BestSandbox 自动安装同语言的 [BestVFS](./vfs)。只需要读写文件时，可单独安装 BestVFS。
 
 <Tabs>
 
@@ -34,7 +34,7 @@ BestSandbox 把同一份文件视图交给不同的执行环境。先看[桥接�
 
 ```bash
 uv init --bare --python 3.12
-uv add /path/to/best/dist/best_vfs-0.1.0.tar.gz /path/to/best/dist/best_sandbox-0.10.0.tar.gz 'pydantic>=2.11,<3'
+uv add best-sandbox==0.11.0 'pydantic>=2.11,<3'
 ```
 
 </Tab>
@@ -43,9 +43,7 @@ uv add /path/to/best/dist/best_vfs-0.1.0.tar.gz /path/to/best/dist/best_sandbox-
 
 ```bash
 pnpm init --bare
-# 新项目中将传递依赖也指向本地包。已有 overrides 时把这一项合并到原配置。
-printf 'overrides:\n  best-vfs: "file:/path/to/best/dist/best-vfs-0.1.0.tgz"\n' >> pnpm-workspace.yaml
-pnpm add /path/to/best/dist/best-vfs-0.1.0.tgz /path/to/best/dist/best-sandbox-0.10.0.tgz zod@^4
+pnpm add best-sandbox@0.11.0 zod@^4
 ```
 
 </Tab>

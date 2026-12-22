@@ -17,6 +17,7 @@ opendal = ["opendal>=0.48,<0.49"]
 http = ["httpx>=0.28,<1"]
 
 [project.urls]
+Documentation = "https://bestlyg.github.io/best/vfs"
 Repository = "https://github.com/bestlyg/best"
 
 [tool.hatch.build.targets.wheel]

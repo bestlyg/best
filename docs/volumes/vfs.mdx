@@ -4,6 +4,8 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 一份项目可以先在宿主准备，再交给本地进程、容器或远程虚拟机运行。`VirtualFileSystem`（VFS）维护逻辑路径和挂载表，检查访问权限，把读写交给对应的 [Volume](./volume)。只操作文件时无需创建 Sandbox，也不用启动执行模块。
 
+BestSandbox 的文件系统继承自 [BestVFS](../vfs)。使用 `UnionVolume` 或 `CachedVolume` 等扩展卷时，可直接从 `best_vfs` 或 `best-vfs` 导入，交给沙盒使用。
+
 ## 先准备项目，再打开会话
 
 示例把同一份内存卷挂到 `/workspace`。第一次会话运行项目，第二次会话读回结果。这里能复用文件，是因为两次 `spawn` 引用了同一份卷。关闭宿主进程后，内存中的文件会丢失。

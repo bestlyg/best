@@ -14,6 +14,10 @@ flowchart TD
     Draft --> Local[Memory / Directory / SQLite]
 ```
 
+## 安装
+
+Python 项目运行 `uv add best-vfs`，Node.js 项目运行 `pnpm add best-vfs`。可选依赖按数据源单独安装。使用 [BestSandbox](https://bestlyg.github.io/best/vfs) 时，可以把同一份文件树传给 `Sandbox.create`，已有的路径限制会随文件树进入会话。
+
 ## 在仓库里运行
 
 开发环境使用 Python 3.12、Node.js 24、uv 和 pnpm 12。SDK 本身支持 Python 3.11+ 与 Node.js 22.19+。基础文件操作没有必装的第三方运行时依赖。当前在源码仓库内可直接运行两个独立示例。

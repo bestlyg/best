@@ -8,6 +8,8 @@ BestVFS 把不同来源的文件放在同一棵目录树中。BestSandbox 把这
 | BestSandbox | [执行后端与示例](packages/sandbox/README.md) · [架构](docs/architecture.mdx) | [Python](packages/sandbox/python) · [TypeScript](packages/sandbox/typescript) |
 | 沙盒配置与 DSH | [接入指南](docs/agents/dsh-native.mdx) | [UI](packages/sandbox-ui) · [DSH](adapters/dsh) |
 
+[Rspress 文档站](https://bestlyg.github.io/best/) · [独立使用 BestVFS](https://bestlyg.github.io/best/vfs) · [AI 纯文本](https://bestlyg.github.io/best/llms.txt)
+
 ## 开发
 
 在仓库根目录使用 Python 3.12、Node.js 24、uv 和根目录 `package.json` 指定的 pnpm 版本。每种语言各维护一份锁文件。首次运行跨语言测试前先编译 Node 包。

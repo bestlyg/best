@@ -4,6 +4,7 @@
   "description": "Composable async virtual filesystems and storage providers for Node.js",
   "license": "MIT",
   "type": "module",
+  "homepage": "https://bestlyg.github.io/best/vfs",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/bestlyg/best.git",

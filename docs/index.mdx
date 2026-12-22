@@ -14,7 +14,7 @@ import BridgeHome from "../theme/BridgeHome"
 
 ## BestSandbox 如何连接文件与执行环境
 
-BestSandbox 是应用和沙箱之间的桥接层。应用选择数据和权限，Agent 用同一条路径打开文件。更换执行环境时，适配器负责把可见文件交给后端。
+BestSandbox 是应用和沙箱之间的桥接层。Python 和 TypeScript 共用各自语言的 <a href={withBase("/vfs")}>BestVFS 文件层</a>，只操作文件也可以独立使用 BestVFS。应用选择数据和权限，Agent 用同一条路径打开文件。更换执行环境时，适配器负责把可见文件交给后端。
 
 <div className="bh-columns">
 

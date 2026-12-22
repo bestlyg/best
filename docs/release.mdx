@@ -2,7 +2,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 # 构建与发布
 
-当前源码版本为 `0.10.0`。
+当前源码版本为 `0.11.0`。
 
 ## 为远程执行准备模块 {#guest-binaries}
 
@@ -71,11 +71,11 @@ Rspress 站点基路径为 `/best/`，静态产物位于 `dist/site`。推送到
 
 ## 离线文档和 Playground
 
-`pnpm run docs:build` 同时生成静态站点和 `dist/best-sandbox-docs-0.10.0.zip`。构建环境需要 Node.js、Python 3.11 以上。也可以从[Playground](./playground) 下载 `best-sandbox-docs.zip`。只运行自己构建或信任来源的文件。
+`pnpm run docs:build` 同时生成静态站点和 `dist/best-sandbox-docs-0.11.0.zip`。构建环境需要 Node.js、Python 3.11 以上。也可以从[Playground](./playground) 下载 `best-sandbox-docs.zip`。只运行自己构建或信任来源的文件。
 
 ```sh
 # 只需 Python 3.11 以上标准库，无需解压或安装项目依赖
-python3 dist/best-sandbox-docs-0.10.0.zip
+python3 dist/best-sandbox-docs-0.11.0.zip
 # 从网页下载后，在下载目录运行
 python3 best-sandbox-docs.zip
 ```
@@ -90,11 +90,11 @@ python3 best-sandbox-docs.zip
 
 ```sh
 uv init --bare --python 3.12
-uv add /path/to/best/dist/best_vfs-0.1.0-py3-none-any.whl /path/to/best/dist/best_sandbox-0.10.0-py3-none-any.whl 'pydantic>=2.11,<3'
+uv add /path/to/best/dist/best_vfs-0.1.0-py3-none-any.whl /path/to/best/dist/best_sandbox-0.11.0-py3-none-any.whl 'pydantic>=2.11,<3'
 pnpm init --bare
 # 新项目中将传递依赖也指向本地包。已有 overrides 时把这一项合并到原配置。
 printf 'overrides:\n  best-vfs: "file:/path/to/best/dist/best-vfs-0.1.0.tgz"\n' >> pnpm-workspace.yaml
-pnpm add /path/to/best/dist/best-vfs-0.1.0.tgz /path/to/best/dist/best-sandbox-0.10.0.tgz zod@^4
+pnpm add /path/to/best/dist/best-vfs-0.1.0.tgz /path/to/best/dist/best-sandbox-0.11.0.tgz zod@^4
 ```
 
 框架依赖由应用直接安装。参见[框架接入](./harness)。运行云端探针还需安装 `e2b@2.67.1`。独立项目可先运行 [快速示例](./guide#生成一份报告)，再接入实际服务。
@@ -105,7 +105,7 @@ pnpm add /path/to/best/dist/best-vfs-0.1.0.tgz /path/to/best/dist/best-sandbox-0
 
 推送新的正式版本标签 `vX.Y.Z` 会启动 [Release](https://github.com/bestlyg/best/actions/workflows/release.yml)。工作流先校验版本，再跑完整的 SDK 测试。两个注册表都上传成功后，工作流才会创建 [GitHub Release](https://github.com/bestlyg/best/releases)。
 
-日常推送 `main` 会运行测试并部署文档。预发布标签（例如 `v1.2.3-rc.1`）不会启动发布。GitHub Release 的发布事件也不会重复发包。**在 GitHub 网页上新建正式版本标签同样可能启动发布**，试跑时请用下方的手动入口。
+日常推送 `main` 会运行测试和文档构建。线上部署通过 Documentation 工作流手动触发。预发布标签（例如 `v1.2.3-rc.1`）不会启动发布。GitHub Release 的发布事件也不会重复发包。**在 GitHub 网页上新建正式版本标签同样可能启动发布**，试跑时请用下方的手动入口。
 
 ### 首次配置发布权限
 
