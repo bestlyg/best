@@ -113,7 +113,8 @@
 将已独立复核、属于同一冻结开发批次的 `pilot` 目录逐个传给 [native_slice_ledger.py](native_slice_ledger.py)，不要对整个回执根目录做通配。脚本只读取评分、检索和独立复核文件，不调用模型，也不替代原生轨迹回放。它分别输出计划数、共同有效数、两侧正确数和逐题胜平负；未结算的分片不要传入。
 
 ```bash
-python3 benchmarks/native_slice_ledger.py --paired-test "$FIRST_VERIFIED_PILOT" "$SECOND_VERIFIED_PILOT"
+python3 benchmarks/native_slice_ledger.py --paired-test --missing-pair-bounds \
+  "$FIRST_VERIFIED_PILOT" "$SECOND_VERIFIED_PILOT"
 ```
 
 ## 净负题的正文复核
