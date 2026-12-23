@@ -534,12 +534,15 @@ class NativeMemOSDialogueTests(unittest.TestCase):
             auxiliary.touch()
             args = Namespace(worker="http://127.0.0.1:8000", worker_audit=audit, output=root)
             histories = {"history": [("turn", "ref", datetime(2026, 1, 1, tzinfo=UTC), "user", "visible source")]}
-            prepared = {("history", "0"): (("0", "仓库在哪？"), "Advanced context")}
+            gold, category = "GOLD_ONLY_MARKER", "CATEGORY_ONLY_MARKER"
+            prepared = {("history", "0"): (("0", "仓库在哪？", gold, category, None), "Advanced context")}
             protocol = {"limit": 2, "budget": 120}
             client = httpx.AsyncClient
             calls = []
 
             def worker(request):
+                self.assertNotIn(gold.encode(), request.content)
+                self.assertNotIn(category.encode(), request.content)
                 if request.url.path == "/benchmark-contract":
                     return httpx.Response(200, json={"audit_file": audit.name, "auxiliary_audit_file": auxiliary.name,
                                                      "storage_audit": STORAGE_AUDIT})
@@ -555,7 +558,7 @@ class NativeMemOSDialogueTests(unittest.TestCase):
 
             async def replace_query(memory, operation, body, message):
                 if operation == "search":
-                    body = dict(body, query="Answer the question briefly.")
+                    body = dict(body, query="仓库在哪？ Additional unauthorized hint.")
                 return await post(memory, operation, body, message)
 
             with (
@@ -571,7 +574,7 @@ class NativeMemOSDialogueTests(unittest.TestCase):
                 with patch.object(native.MemOSMemory, "post", replace_query):
                     with self.assertRaisesRegex(ValueError, "differs from the frozen query"):
                         asyncio.run(native.retrieve(args, histories, prepared, protocol))
-                self.assertEqual(calls, ["仓库在哪？", "Answer the question briefly."])
+                self.assertEqual(calls, ["仓库在哪？", "仓库在哪？ Additional unauthorized hint."])
 
     def test_native_dialogue_audit_uses_recorded_concurrency(self):
         from unittest.mock import AsyncMock, patch
