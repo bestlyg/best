@@ -1,6 +1,17 @@
 # BestMemory 持续研发目标
 
-在 `bestlyg/best-memory` 的 `main` 上持续开发、验证和交付通用可插拔记忆。用同一套官方 `BestMemory(preset="qwen38-27b", ...)` 配置，争取在 PersonaMem-v2、AgentMemoryBench、MemoryAgentBench、LoCoMo、LongMemEval-S、MemoryArena 和后续纳入的基准达到或超越可比 SOTA。支持 Python SDK 和独立 HTTP 服务。允许破坏性改动，延迟与成本照实记录。
+在 `bestlyg/best` 的 `packages/memory`（`main` 分支）上持续开发、验证和交付通用可插拔记忆，SOTA 研发只使用 Python。用同一套官方 `BestMemory(preset="qwen38-27b", ...)` 配置，争取在 PersonaMem-v2、AgentMemoryBench、MemoryAgentBench、LoCoMo、LongMemEval-S、MemoryArena 和后续纳入的基准达到或超越可比 SOTA。支持 Python SDK 和独立 HTTP 服务。允许破坏性改动，延迟与成本照实记录。
+
+## 仓库与评估迁移
+
+2026-12-23 起，持续研发、评估协议和回执从独立 `bestlyg/best-memory` 仓迁入本仓库：
+
+- Python 引擎、回归用例和评估入口以本仓库 `main` 为准。迁移基线为独立仓 `116c43af`。
+- 评估入口为 `packages/memory/scripts/eval.py`，本地和 24 服务器共用。
+- 评估资产、模型、历史回执仍在 `liyigang@192.168.110.24` 的 `$HOME/best-memory-eval`。
+- 远端运行使用 `scripts/eval.py --remote liyigang@192.168.110.24`，由本机发送已提交 HEAD 的 Git bundle。
+- 迁移后首轮 PersonaMem-v2 日常检查 5 题：Full Context 3/5，`qwen38-27b@1.0.0` 2/5，0 胜 4 平 1 负。仅用于验证迁移链路，不改变正式结论。
+- 独立仓保留历史回执与旧提交记录；新的代码、报告和默认配置只在本仓库更新。
 
 新发起的在线主候选统一选择 `qwen38-27b`，首版 `1.0.0` 继承在线 Advanced。按预设版本、提交、实际插件装配、辅助模型、配置摘要和冻结题单核验。更换插件或参数须单独记录。已运行和已冻结批次保持原身份，历史领先成绩不转移给新预设。基准名、题型和数据集均不能参与预设选择。
 
