@@ -603,6 +603,8 @@ async def main(args):
                            and matched_prefetch and shared_environment(source_host, protocol["model"])
                            and spec == AuxiliaryModels.load(DEFAULT_PATH))
         result += decision + "\n\n"
+        if valid < 100:
+            result += f"距 100 个共同有效配对还差 {100 - valid} 对，本批不能用于正式验收。\n\n"
         print(decision, file=sys.stderr)
         execution = ("MemOS OSS 复用原生写入和检索回执，历史耗时不计入本轮。"
                      if args.reuse_memos_from else "MemOS OSS 从相同可见历史原生写入和查询。")
