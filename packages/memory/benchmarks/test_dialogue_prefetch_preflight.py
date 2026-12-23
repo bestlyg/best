@@ -8,6 +8,8 @@ import pytest
 
 def test_prefetch_check_does_not_create_scoring_output(tmp_path, monkeypatch, capsys):
     monkeypatch.delenv('MODEL_ENDPOINT', raising=False)
+    (tmp_path / 'gate').mkdir()
+    (tmp_path / 'gate' / 'limit').write_text('2\n')
     args = Namespace(audit_only=False, prefetch_retrieval=False, reuse_advanced_answer=False,
                      generation_gate=tmp_path / 'gate', check_prefetched_retrieval=True,
                      prefetched_retrieval=tmp_path / 'retrieval.json', reuse_prefetched_retrieval=True,
@@ -22,6 +24,14 @@ def test_prefetch_check_does_not_create_scoring_output(tmp_path, monkeypatch, ca
     scoring.assert_not_awaited()
     assert not args.output.exists()
     assert '"ready": 1' in capsys.readouterr().out
+
+
+@pytest.mark.parametrize('limit', [None, '', 'garbled', '0', '-1'])
+def test_generation_gate_rejects_unusable_capacity(tmp_path, limit):
+    if limit is not None:
+        (tmp_path / 'limit').write_text(limit)
+    with pytest.raises(ValueError, match='shared generation gate'):
+        runner.verify_generation_gate(runner.GenerationGate(tmp_path))
 
 
 @pytest.mark.parametrize(('worker', 'source', 'shared'), [('other', 'host', True), ('other', 'other', True),

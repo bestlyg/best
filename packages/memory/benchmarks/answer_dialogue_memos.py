@@ -459,6 +459,15 @@ async def reanswer_incomplete(args, prepared, histories, protocol, spec, gate, e
     return 0
 
 
+def verify_generation_gate(gate):
+    try:
+        limit = int((gate.directory / "limit").read_text())
+    except (OSError, ValueError) as error:
+        raise ValueError("Expected an initialized shared generation gate") from error
+    if limit < 1:
+        raise ValueError("Expected a positive shared generation gate limit")
+
+
 def verify_prefetch_host(worker_host, source_host, model):
     if not (worker_host == source_host == platform.node() and shared_environment(source_host, model)):
         raise ValueError("Reused MemOS prefetch requires a matching native worker and scoring host")
@@ -482,6 +491,7 @@ async def main(args):
     gate = GenerationGate(args.generation_gate)
     protocol["generation_gate_sha256"] = gate.identity
     if getattr(args, "check_prefetched_retrieval", False):
+        verify_generation_gate(gate)
         _, plan, excluded, worker_host = read_prefetch(
             args.prefetched_retrieval, protocol, prepared, histories, spec, reuse=args.reuse_prefetched_retrieval,
         )
@@ -492,8 +502,9 @@ async def main(args):
     endpoint = None
     if not args.audit_only:
         endpoint = os.environ["MODEL_ENDPOINT"]
-        if fingerprint(endpoint) != protocol["expected_endpoint_sha256"] or not (gate.directory / "limit").is_file():
-            raise ValueError("Expected the original Qwen gateway and an initialized shared gate")
+        if fingerprint(endpoint) != protocol["expected_endpoint_sha256"]:
+            raise ValueError("Expected the original Qwen gateway")
+        verify_generation_gate(gate)
         args.output.mkdir(mode=0o700)
     if args.reanswer_incomplete_from:
         return await reanswer_incomplete(args, prepared, histories, protocol, spec, gate, endpoint)
