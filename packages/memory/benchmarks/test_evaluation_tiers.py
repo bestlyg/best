@@ -1585,10 +1585,15 @@ class NativeDialogueArchiveTests(unittest.IsolatedAsyncioTestCase):
                                         for case, history, group in data]
                     with patch("answer_dialogue_memos.cases", return_value=interleaved_data):
                         prepared, histories, scoring, *_ = await frozen_inputs(args)
+                        del args.history_offset
+                        prefix, _, prefix_protocol, *_ = await frozen_inputs(args)
                     self.assertEqual(list(prepared), [planned[0], first_extra])
                     self.assertEqual(list(histories), [planned[0][0]])
                     self.assertEqual(scoring['history_offset'], 0)
                     self.assertEqual(scoring['selected_units_sha256'], fingerprint([planned[0], first_extra]))
+                    self.assertEqual(list(prefix), planned)
+                    self.assertNotIn("history_offset", prefix_protocol)
+                    self.assertNotIn("selected_units_sha256", prefix_protocol)
 
     async def test_committed_dialogue_reuses_only_same_graded_arms_and_needs_no_client_for_a_full_hit(self):
         from hashlib import sha256
