@@ -8,7 +8,8 @@ from native_slice_ledger import ledger
 
 def shard(path, case, control, candidate, *, formal=False, **overrides):
     path.mkdir()
-    retrieval = b'{}'
+    retrieval = json.dumps({'rows': [{'case': case, 'index': '0'},
+                                      {'case': case + '-excluded', 'index': '0'}]}).encode()
     protocol = dict(kind='longmemeval-s', source_sha256='source', dataset_sha256='dataset', model='model',
                     budget=48000, limit=160, seed='dev', omni_commit='omni', advanced_configuration={},
                     auxiliary_config_sha256='aux', auxiliary_manifest_sha256='manifest',
@@ -37,7 +38,7 @@ def test_counts_unique_development_pairs(tmp_path):
 def test_rejects_same_question_across_distinct_receipts(tmp_path):
     a = shard(tmp_path / 'a', 'same-case', True, False)
     b = shard(tmp_path / 'b', 'same-case', False, True)
-    with pytest.raises(ValueError, match='Duplicate or invalid pair'):
+    with pytest.raises(ValueError, match='Duplicate or inconsistent planned pairs'):
         ledger([a, b])
 
 

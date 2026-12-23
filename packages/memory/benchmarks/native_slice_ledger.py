@@ -14,6 +14,7 @@ COHORT_FIELDS = (
 
 def ledger(shards):
     seen = set()
+    planned_seen = set()
     identity = None
     receipts = set()
     counts = dict(planned=0, valid=0, control=0, candidate=0, wins=0, ties=0, losses=0)
@@ -23,9 +24,10 @@ def ledger(shards):
         proof = json.loads((directory / "verification.json").read_bytes())
         protocol = receipt["protocol"]
         rows = receipt["rows"]
+        retrieval = (directory / "retrieval.json").read_bytes()
         digest = sha256(raw).hexdigest()
         if (proof["receipt_sha256"] != digest
-                or protocol["memos_receipt_sha256"] != sha256((directory / "retrieval.json").read_bytes()).hexdigest()
+                or protocol["memos_receipt_sha256"] != sha256(retrieval).hexdigest()
                 or proof["formal"] is not False or protocol["formal"] is not False
                 or type(proof["valid"]) is not int or type(proof["planned"]) is not int
                 or proof["valid"] != len(rows) or proof["planned"] < len(rows)):
@@ -37,11 +39,15 @@ def ledger(shards):
         if identity is not None and current != identity:
             raise ValueError(f"Different development cohort: {directory}")
         identity = current
+        planned_keys = {(row["case"], str(row["index"])) for row in json.loads(retrieval)["rows"]}
+        if len(planned_keys) != proof["planned"] or planned_seen & planned_keys:
+            raise ValueError(f"Duplicate or inconsistent planned pairs: {directory}")
+        planned_seen.update(planned_keys)
         counts["planned"] += proof["planned"]
         for row in rows:
             key = row["case"], str(row["index"])
             control, candidate = (row["arms"][arm]["correct"] for arm in ("memos-oss", "configured"))
-            if key in seen or type(control) is not bool or type(candidate) is not bool:
+            if key not in planned_keys or key in seen or type(control) is not bool or type(candidate) is not bool:
                 raise ValueError(f"Duplicate or invalid pair: {key}")
             seen.add(key)
             counts["valid"] += 1
