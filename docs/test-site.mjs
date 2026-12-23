@@ -525,6 +525,26 @@ try {
         await preview.getByRole("button", { name: "本人" }).click();
         await preview.getByRole("button", { name: /撤回/ }).click();
         assert.match(await preview.locator(".memory-result").innerText(), /不回退/);
+        const destinations = [
+          "architecture", "access", "retrieval", "vfs", "integration", "concepts",
+          "architecture#layers", "code", "structures", "parameters", "benchmarks", "llms.txt",
+        ];
+        const links = home.locator(".product-intro a:not(.rp-header-anchor)");
+        assert.equal(await links.count(), destinations.length);
+        for (const [i, target] of destinations.entries()) {
+          const link = links.nth(i);
+          // Click the description, not just the heading, on each chapter card.
+          const hit = i >= 1 && i <= 3 ? link.locator("p") : link;
+          await hit.click();
+          await page.waitForURL(base + "memory/" + target);
+          if (target === "llms.txt") {
+            assert.match(await page.locator("body").innerText(), /^# BestMemory/);
+          } else {
+            await page.locator(".rp-doc-layout__sidebar a.rp-sidebar-item--active").waitFor({ state: "attached" });
+            if (target.includes("#")) await page.locator("#layers").waitFor();
+          }
+          await page.goto(base + "memory", { waitUntil: "load" });
+        }
       } else if (path && !["playground", "vfs", "sandbox"].includes(path)) {
         // Wait for hydration to scroll the selected item into the sidebar viewport.
         const current = await page

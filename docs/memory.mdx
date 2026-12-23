@@ -28,30 +28,21 @@ import MemoryPreview from "../theme/MemoryPreview"
 </section>
 <section className="product-intro">
 
-## 一条记忆怎样进入回答
+## <a href={withBase("/memory/architecture")}>一条记忆怎样进入回答 <Arrow /></a>
 
 <div className="product-chapters">
-<div>
-
-### [记录来源](./memory/access)
-
-把消息关联到空间和精确版本。用户更正或撤回时写入新版本，保留来源与派生记忆的关系。
-
-</div>
-<div>
-
-### [找回依据](./memory/retrieval)
-
-检索候选，复核当前版本、权限和依赖，再按上下文容量交付能引用的原文或片段。
-
-</div>
-<div>
-
-### [交付只读视图](./memory/vfs)
-
-用 BestVFS 按请求组织文件。需要隔离执行时，可把授权后的视图交给 BestSandbox。
-
-</div>
+<a href={withBase("/memory/access")}>
+<h3>记录来源 <Arrow /></h3>
+<p>把消息关联到空间和精确版本。用户更正或撤回时写入新版本，保留来源与派生记忆的关系。</p>
+</a>
+<a href={withBase("/memory/retrieval")}>
+<h3>找回依据 <Arrow /></h3>
+<p>检索候选，复核当前版本、权限和依赖，再按上下文容量交付能引用的原文或片段。</p>
+</a>
+<a href={withBase("/memory/vfs")}>
+<h3>交付只读视图 <Arrow /></h3>
+<p>用 BestVFS 按请求组织文件。需要隔离执行时，可把授权后的视图交给 BestSandbox。</p>
+</a>
 </div>
 
 <nav aria-label="BestMemory 开发参考">

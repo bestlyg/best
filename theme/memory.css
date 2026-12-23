@@ -75,10 +75,40 @@
   font-size: 14px;
   line-height: 1.7;
 }
-.memory-source a {
+.memory-home .memory-source a {
   color: var(--brand);
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+.memory-home .product-intro :is(h2 a:not(.rp-header-anchor), h3) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.memory-home .product-chapters {
+  gap: 16px;
+}
+.memory-home .product-chapters > a {
+  padding: 18px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+}
+.memory-home .product-intro nav {
+  gap: 10px;
+}
+.memory-home .product-intro nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 9px;
+  color: var(--brand);
+  background: var(--art-b);
+}
+.memory-home .product-intro :is(.product-chapters, nav) > a:is(:hover, :focus-visible) {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+  text-decoration: none;
 }
 @media (max-width: 520px) {
   .memory-preview {
