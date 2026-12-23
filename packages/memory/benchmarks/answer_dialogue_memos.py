@@ -586,12 +586,12 @@ async def main(args):
     if not args.audit_only:
         write_json(args.output / "verification.json", report)
         valid = report.get("valid", 0)
+        result = (f"计划 {args.count} 对，实际评分 {len(plan)} 对，检索阶段排除 {len(excluded)} 对，"
+                  f"评分无效 {len(plan) - valid} 对，共同有效 {valid}/{args.count} 对。\n\n")
         if valid:
             a, b = report["candidate_correct"], report["baseline_correct"]
-            result = (f"共同有效 {valid}/{args.count} 对。Advanced {a}/{valid}，MemOS OSS {b}/{valid}，"
-                      f"相差 {(a-b)/valid*100:+.2f} 个百分点。\n\n")
-        else:
-            result = f"共同有效 0/{args.count} 对。\n\n"
+            result += (f"Advanced {a}/{valid}，MemOS OSS {b}/{valid}，"
+                       f"相差 {(a-b)/valid*100:+.2f} 个百分点。\n\n")
         # 分阶段检索的实际主机来自绑定到评分回执的 worker 契约。旧归档缺少主机时仍可复核分数。
         matched_prefetch = (args.prefetched_retrieval is None
                             or (prefetched_host == source_host and not args.reuse_advanced_answer))

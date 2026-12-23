@@ -759,7 +759,9 @@ class NativeMemOSDialogueTests(unittest.TestCase):
                         patch.object(native, "audit", new=AsyncMock(return_value=proof)),
                     ):
                         self.assertEqual(asyncio.run(native.main(args)), 0)
-                    self.assertEqual("本轮 SOTA（项目口径）" in (args.output / "report.md").read_text(), expected)
+                    report = (args.output / "report.md").read_text()
+                    self.assertEqual("本轮 SOTA（项目口径）" in report, expected)
+                    self.assertIn("计划 1 对，实际评分 1 对，检索阶段排除 0 对，评分无效 0 对，共同有效 1/1 对", report)
 
 
 class AdaptiveGenerationTests(unittest.IsolatedAsyncioTestCase):
