@@ -40,6 +40,21 @@ def test_prefetch_check_does_not_create_scoring_output(tmp_path, monkeypatch, ca
     assert not args.output.exists()
 
 
+@pytest.mark.parametrize('endpoint', [None, '', '   '])
+def test_online_launch_rejects_missing_endpoint_before_reconstruction(tmp_path, monkeypatch, endpoint):
+    monkeypatch.setenv('BEST_MEMORY_API_KEY', 'fixture')
+    if endpoint is None:
+        monkeypatch.delenv('MODEL_ENDPOINT', raising=False)
+    else:
+        monkeypatch.setenv('MODEL_ENDPOINT', endpoint)
+    args = Namespace(audit_only=False, output=tmp_path / 'scoring')
+    with (patch.object(runner, 'frozen_inputs', AsyncMock()) as reconstruct,
+          pytest.raises(ValueError, match='requires MODEL_ENDPOINT')):
+        asyncio.run(runner.main(args))
+    reconstruct.assert_not_awaited()
+    assert not args.output.exists()
+
+
 @pytest.mark.parametrize('key', [None, '', '   '])
 def test_online_launch_rejects_missing_credentials_before_output(tmp_path, monkeypatch, key):
     endpoint = 'https://gateway.example.invalid/v1'
