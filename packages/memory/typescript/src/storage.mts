@@ -8,7 +8,6 @@ import {
   type ChangeEvent,
   type CommitReceipt,
   type ReadScope,
-  type Revision,
   objectKey,
   refKey,
   spaceKey,
@@ -281,12 +280,7 @@ export class SQLiteSemanticStore {
       for (const r of stmt.iterate(spaceKey(space)))
         yield* parse<VectorChunk[]>(r)!;
   }
-  search(
-    scope: ReadScope,
-    query: string,
-    limit: number,
-    historical = false,
-  ): Ref[] {
+  search(scope: ReadScope, query: string, limit: number, historical = false) {
     const tokens = [...new Set(terms(query))].slice(0, 128);
     if (!tokens.length) return [];
     const matches: { ref: Ref; score: number }[] = [];
@@ -308,7 +302,7 @@ export class SQLiteSemanticStore {
     return matches
       .sort((a, b) => a.score - b.score)
       .slice(0, limit)
-      .map((r) => r.ref);
+      .map((r) => ({ ref: r.ref, score: -r.score, channel: "lexical" }));
   }
 }
 export class InMemorySemanticStore extends SQLiteSemanticStore {

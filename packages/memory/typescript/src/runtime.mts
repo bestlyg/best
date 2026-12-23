@@ -1,0 +1,312 @@
+import { MemoryVolume, VolumeCapabilities, DirectoryVolume } from "best-vfs";
+import { mkdirSync } from "node:fs";
+import { BestMemory, type BestMemoryOptions } from "./configuration.mjs";
+import { type MaybePromise, nonempty } from "./models.mjs";
+import { EpisodeProcessor, FactProcessor } from "./formation.mjs";
+import { SQLiteSemanticStore } from "./storage.mjs";
+import { VolumeMemoryFileStore } from "./vfs.mjs";
+import type {
+  Model,
+  EmbeddingModel,
+  MemoryFileStore,
+  Ranker,
+  Retriever,
+  SourceProvider,
+  SpaceProcessor,
+} from "./ports.mjs";
+
+export interface PluginBinding {
+  name: string;
+  pluginId: string;
+  options?: Record<string, unknown>;
+  dependencies?: Record<string, string | readonly string[]>;
+}
+export interface PluginSpec<T> {
+  pluginId: string;
+  port: string;
+  contractVersion?: 1;
+  requires?: readonly string[];
+  optional?: readonly string[];
+  many?: readonly string[];
+  validate: (raw: Record<string, unknown>) => T;
+}
+type Dependencies = Readonly<Record<string, unknown>>;
+type Factory<T> = (options: T, deps: Dependencies) => MaybePromise<unknown>;
+type Registered = { spec: PluginSpec<unknown>; build: Factory<unknown> };
+export class PluginRegistry {
+  readonly #registry = new Map<string, Registered>();
+  register<T>(spec: PluginSpec<T>, factory: Factory<T>) {
+    nonempty(spec.pluginId);
+    nonempty(spec.port);
+    const names = [...(spec.requires ?? []), ...(spec.optional ?? [])];
+    if (
+      this.#registry.has(spec.pluginId) ||
+      (spec.contractVersion !== undefined && spec.contractVersion !== 1) ||
+      new Set(names).size !== names.length ||
+      spec.many?.some((k) => !names.includes(k))
+    )
+      throw Error("Invalid or duplicate plugin");
+    this.#registry.set(spec.pluginId, {
+      spec,
+      build: factory as Factory<unknown>,
+    });
+    return this;
+  }
+  plan(bindings: readonly PluginBinding[]) {
+    const keys = new Set(bindings.map((b) => b.name));
+    if (keys.size !== bindings.length) throw Error("Duplicate plugin binding");
+    const pending = new Map(
+      structuredClone(bindings).map((b) => {
+        nonempty(b.name);
+        const entry = this.#registry.get(b.pluginId);
+        if (!entry) throw Error("Unknown plugin " + b.pluginId);
+        const { spec } = entry,
+          deps = b.dependencies ?? {};
+        if (spec.requires?.some((k) => !Object.hasOwn(deps, k)))
+          throw Error("Missing required dependency");
+        const refs: string[] = [];
+        for (const [name, value] of Object.entries(deps)) {
+          if (!spec.requires?.includes(name) && !spec.optional?.includes(name))
+            throw Error("Unknown dependency");
+          if (!!spec.many?.includes(name) !== Array.isArray(value))
+            throw Error("Wrong dependency cardinality");
+          const targets = typeof value === "string" ? [value] : value;
+          if (targets.some((k) => !keys.has(k)))
+            throw Error("Missing dependency target");
+          refs.push(...targets);
+        }
+        return [
+          b.name,
+          {
+            name: b.name,
+            entry,
+            options: spec.validate(b.options ?? {}),
+            refs,
+            deps,
+          },
+        ] as const;
+      }),
+    );
+    const ordered = [];
+    while (pending.size) {
+      const ready = [...pending.values()].filter((p) =>
+        p.refs.every((ref) => !pending.has(ref)),
+      );
+      if (!ready.length) throw Error("Cyclic plugin dependency");
+      for (const p of ready) {
+        pending.delete(p.name);
+        ordered.push(p);
+      }
+    }
+    return ordered;
+  }
+}
+/** Own only resources returned by registered factories, and unwind them in reverse creation order. */
+export class PluginRuntime {
+  readonly #instances = new Map<string, { value: unknown; port: string }>();
+  readonly #plan: ReturnType<PluginRegistry["plan"]>;
+  #started = false;
+  constructor(registry: PluginRegistry, bindings: readonly PluginBinding[]) {
+    this.#plan = registry.plan(bindings);
+  }
+  async start() {
+    if (this.#started) throw Error("Plugin runtime cannot be reused");
+    this.#started = true;
+    try {
+      for (const { name, entry, options, deps } of this.#plan) {
+        const args = Object.fromEntries(
+          Object.entries(deps).map(([key, refs]) => [
+            key,
+            typeof refs === "string"
+              ? this.get(refs)
+              : refs.map((r) => this.get(r)),
+          ]),
+        );
+        const value = await entry.build(options, Object.freeze(args));
+        if (value == null) throw Error("Empty plugin instance");
+        this.#instances.set(name, { value, port: entry.spec.port });
+      }
+      return this;
+    } catch (error) {
+      await this.close();
+      throw error;
+    }
+  }
+  get<T = unknown>(name: string, port?: string): T {
+    const item = this.#instances.get(name);
+    if (!item || (port && item.port !== port))
+      throw Error("Missing binding or wrong plugin port: " + name);
+    return item.value as T;
+  }
+  async close() {
+    const errors: unknown[] = [];
+    const owned = [
+      ...new Set([...this.#instances.values()].map((i) => i.value)),
+    ].reverse();
+    this.#instances.clear();
+    for (const value of owned) {
+      const instance = value as Partial<AsyncDisposable & Disposable> & {
+        close?: () => MaybePromise<void>;
+      };
+      try {
+        const release =
+          instance[Symbol.asyncDispose] ??
+          instance[Symbol.dispose] ??
+          instance.close;
+        if (typeof release === "function") await release.call(instance);
+      } catch (e) {
+        errors.push(e);
+      }
+    }
+    if (errors.length)
+      throw new AggregateError(errors, "Plugin release failed");
+  }
+  async [Symbol.asyncDispose]() {
+    await this.close();
+  }
+}
+function empty(raw: Record<string, unknown>) {
+  if (Object.keys(raw).length) throw Error("Unexpected plugin option");
+}
+function location(raw: Record<string, unknown>) {
+  if (Object.keys(raw).some((k) => k !== "path"))
+    throw Error("Unexpected path option");
+  nonempty(raw.path);
+  return raw.path;
+}
+export function builtinRegistry() {
+  return new PluginRegistry()
+    .register(
+      { pluginId: "memory.store", port: "store", validate: empty },
+      () => new SQLiteSemanticStore(),
+    )
+    .register(
+      { pluginId: "sqlite.store", port: "store", validate: location },
+      (path) => new SQLiteSemanticStore(path),
+    )
+    .register(
+      { pluginId: "memory.files", port: "files", validate: empty },
+      () =>
+        new VolumeMemoryFileStore(
+          new MemoryVolume(
+            {},
+            { capabilities: new VolumeCapabilities({ create: true }) },
+          ),
+        ),
+    )
+    .register(
+      { pluginId: "local.files", port: "files", validate: location },
+      (path) => {
+        mkdirSync(path, { recursive: true, mode: 0o700 });
+        return new VolumeMemoryFileStore(
+          new DirectoryVolume(path, {
+            capabilities: new VolumeCapabilities({ create: true }),
+          }),
+        );
+      },
+    )
+    .register(
+      { pluginId: "episode.processor", port: "processor", validate: empty },
+      () => new EpisodeProcessor(),
+    )
+    .register(
+      {
+        pluginId: "fact.processor",
+        port: "processor",
+        validate: empty,
+        requires: ["model"],
+      },
+      (_, deps) => new FactProcessor(deps.model as Model),
+    );
+}
+export interface PluginConfig {
+  bindings: PluginBinding[];
+  storage?: string;
+  files?: string;
+  processors?: string[];
+  providers?: string[];
+  retrievers?: string[];
+  model?: string;
+  embedding?: string;
+  ranker?: string;
+}
+/** Resolve configured names once, before accepting requests. Supplied host instances remain host-owned. */
+export async function assemble(
+  config: PluginConfig,
+  options: BestMemoryOptions = {},
+  registry = builtinRegistry(),
+) {
+  const runtime = await new PluginRuntime(registry, config.bindings).start();
+  try {
+    const select = <T,>(
+      name: string | undefined,
+      port: string,
+      provided?: T,
+    ) => {
+      if (name === undefined) return provided;
+      if (provided != null) throw Error("Duplicate port " + port);
+      return runtime.get<T>(name, port);
+    };
+    const processors = { ...options.processors };
+    for (const key of config.processors ?? []) {
+      if (Object.hasOwn(processors, key)) throw Error("Duplicate processor");
+      Object.defineProperty(processors, key, {
+        enumerable: true,
+        value: runtime.get<SpaceProcessor>(key, "processor"),
+      });
+    }
+    const app = new BestMemory({
+      ...options,
+      processors,
+      store: select<SQLiteSemanticStore>(
+        config.storage,
+        "store",
+        options.store,
+      ),
+      files: select<MemoryFileStore>(config.files, "files", options.files),
+      model: select<Model>(config.model, "model", options.model),
+      embedding: select<EmbeddingModel>(
+        config.embedding,
+        "embedding",
+        options.embedding,
+      ),
+      reranker: select<Ranker>(config.ranker, "ranker", options.reranker),
+      providers: [
+        ...(options.providers ?? []),
+        ...(config.providers ?? []).map((p) =>
+          runtime.get<SourceProvider>(p, "source"),
+        ),
+      ],
+      retrievers: [
+        ...(options.retrievers ?? []),
+        ...(config.retrievers ?? []).map((p) =>
+          runtime.get<Retriever>(p, "retriever"),
+        ),
+      ],
+    });
+    try {
+      await app.start();
+      return {
+        app,
+        runtime,
+        engine: app.engine,
+        async close() {
+          try {
+            await app.close();
+          } finally {
+            await runtime.close();
+          }
+        },
+        async [Symbol.asyncDispose]() {
+          await this.close();
+        },
+      };
+    } catch (error) {
+      await app.close();
+      throw error;
+    }
+  } catch (error) {
+    await runtime.close();
+    throw error;
+  }
+}

@@ -1,3 +1,4 @@
+import type { Candidate } from "./fusion.mjs";
 import type {
   AccessContext,
   ChangeEvent,
@@ -48,7 +49,7 @@ export interface Retriever {
     query: string,
     scope: ReadScope,
     limit: number,
-  ): Promise<readonly Ref[]>;
+  ): Promise<readonly Candidate[]>;
 }
 export interface ProcessorContext {
   event: ChangeEvent;
@@ -56,6 +57,7 @@ export interface ProcessorContext {
   evidence?: Evidence;
 }
 export interface SpaceProcessor {
+  readonly sourceOnly?: boolean;
   process(context: ProcessorContext): MaybePromise<readonly Revision[]>;
 }
 export interface ProcessingSchedule {

@@ -2,9 +2,9 @@
 
 BestMemory 将宿主授权的来源整理为可追溯、可撤回的记忆。Python 与 TypeScript 各自运行，依赖 BestVFS。应用可选用 BestSandbox 消费只读视图。
 
-- [Python](python/src/best_memory/) 和 [TypeScript](typescript/src/) 是独立的引擎实现。
-- [共享契约](contracts/)固定相同输入和预期行为。[集成测试](integration/)验证两个实现与文件系统的组合。
-- [示例](examples/)可从各自目录运行。根目录执行 `pnpm run test:memory` 和 `pnpm run examples:memory`。
-- [对齐清单](../../docs/memory/parity.md)列出已验证范围和剩余差异。
+- Python 入口在 `packages/memory/python/src/best_memory`，TypeScript 入口在 `packages/memory/typescript/src`。服务适配和核心 SDK 独立导入。
+- `packages/memory/contracts` 提供共享样本，`packages/memory/integration` 对照服务、正文互读、配置与检索输出。
+- 从 `packages/memory/examples/quickstart-py` 运行 `uv run --locked python main.py`，或从 `quickstart-ts` 运行 `pnpm start`。首次运行先在仓库根目录安装依赖并执行 `pnpm run build:memory`。
+- 在仓库根目录执行 `pnpm run test:memory`、`pnpm run test:memory:integration` 和 `pnpm run examples:memory`。双端验证范围见 `docs/memory/parity.md`。
 
 当前为本地迁移开发版。Python 通用运行时及回归用例的基线为 `95c05e6816eac299cfd00263e6bda3733a6bebbc`，未迁入内部模型预设、评测数据或业务配置。此目录尚未声明开源许可。公开分发前需完成双端验收并确认分发许可。

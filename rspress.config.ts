@@ -288,6 +288,7 @@ export default defineConfig({
             ["快速开始", "/memory/guide"],
             ["版本和权限", "/memory/access"],
             ["正文卷与授权视图", "/memory/vfs"],
+            ["配置与服务", "/memory/configuration"],
             ["双端验证范围", "/memory/parity"],
           ],
           false,

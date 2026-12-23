@@ -5,8 +5,16 @@ from pathlib import Path
 
 import pytest
 from best_memory import (
-    AccessContext, BestMemory, MemoryRecord, MemoryRef, MemoryViewVolume,
-    Revision, Source, SourceRef, SpaceRef, VolumeMemoryFileStore,
+    AccessContext,
+    BestMemory,
+    MemoryRecord,
+    MemoryRef,
+    MemoryViewVolume,
+    Revision,
+    Source,
+    SourceRef,
+    SpaceRef,
+    VolumeMemoryFileStore,
 )
 from best_memory.plugins.views.contracts import DirectoryRef, Mount, ViewPlan
 from best_memory.plugins.views.planning import StaticViewStrategy
@@ -16,15 +24,30 @@ from best_vfs import MemoryVolume, VirtualFileSystem, VolumeCapabilities
 case = json.loads((Path(__file__).parents[1] / "contracts/lifecycle.json").read_text())
 space = SpaceRef(case["tenant"], case["space"])
 grant = AccessContext(space.tenant_id, case["principal"], {space}, {space})
-event = Source(SourceRef(space, "inline", case["sourceId"], "1"), {}, "user", None, case["text"])
+event = Source(
+    SourceRef(space, "inline", case["sourceId"], "1"), {}, "user", None, case["text"]
+)
 ref = MemoryRef(space, case["memoryId"], 1)
-record = MemoryRecord(ref, "fact", case["title"], "project", "user", None, case["content"], sources=(event.ref,))
-plan = StaticViewStrategy(ViewPlan((Mount("/notes", (DirectoryRef("sql-memory", space, "fact"),)),)))
+record = MemoryRecord(
+    ref,
+    "fact",
+    case["title"],
+    "project",
+    "user",
+    None,
+    case["content"],
+    sources=(event.ref,),
+)
+plan = StaticViewStrategy(
+    ViewPlan((Mount("/notes", (DirectoryRef("sql-memory", space, "fact"),)),))
+)
 
 
 @pytest.mark.asyncio
 async def test_lifecycle():
-    files = VolumeMemoryFileStore(MemoryVolume(capabilities=VolumeCapabilities.read_write()))
+    files = VolumeMemoryFileStore(
+        MemoryVolume(capabilities=VolumeCapabilities.read_write())
+    )
     async with BestMemory(environ={}, views={"docs": plan}, files=files) as app:
         engine = app.engine
         receipt = await engine.observe(grant, space, [event])
@@ -32,15 +55,21 @@ async def test_lifecycle():
         await engine.publish(grant, Revision(record, 0, "create"))
         assert (await engine.store.record(ref)).content is None
         assert not await engine.recall(grant.narrow([]), case["query"], 512)
-        assert not await engine.recall(grant, case["query"], 512, allowed_refs=frozenset())
+        assert not await engine.recall(
+            grant, case["query"], 512, allowed_refs=frozenset()
+        )
         found = await engine.recall(grant, case["query"], 512)
-        assert sorted("source" if isinstance(e.ref, SourceRef) else "memory" for e in found) == sorted(case["expectedBeforeWithdrawal"])
+        assert sorted(
+            "source" if isinstance(e.ref, SourceRef) else "memory" for e in found
+        ) == sorted(case["expectedBeforeWithdrawal"])
         view = MemoryViewVolume(await app.open_view("docs", grant, None))
         fs = VirtualFileSystem({"/knowledge": view})
         index = "/knowledge/notes/index.md"
         page = await fs.read_file(index)
         assert case["title"] in page
-        [file] = [e.name for e in await fs.listdir("/knowledge/notes") if e.name != "index.md"]
+        [file] = [
+            e.name for e in await fs.listdir("/knowledge/notes") if e.name != "index.md"
+        ]
         assert await fs.read_file("/knowledge/notes/" + file) == case["expectedBody"]
         with pytest.raises(PermissionError):
             await view.commit("notes/x", b"x", version=None)
@@ -48,11 +77,23 @@ async def test_lifecycle():
             await view.read("notes/../x")
         with pytest.raises(ValueError):
             await view.read("notes/" + file, max_bytes=1)
-        withdrawn = replace(event, ref=replace(event.ref, source_version="2"), text=None, withdrawn=True)
+        withdrawn = replace(
+            event, ref=replace(event.ref, source_version="2"), text=None, withdrawn=True
+        )
         with pytest.raises(VersionConflict):
-            await engine.observe(grant, space, [withdrawn], expected_previous_versions={withdrawn.ref: "wrong"})
-        await engine.observe(grant, space, [withdrawn], expected_previous_versions={withdrawn.ref: "1"})
-        assert list(await engine.recall(grant, case["query"], 512)) == case["expectedAfterWithdrawal"]
+            await engine.observe(
+                grant,
+                space,
+                [withdrawn],
+                expected_previous_versions={withdrawn.ref: "wrong"},
+            )
+        await engine.observe(
+            grant, space, [withdrawn], expected_previous_versions={withdrawn.ref: "1"}
+        )
+        assert (
+            list(await engine.recall(grant, case["query"], 512))
+            == case["expectedAfterWithdrawal"]
+        )
         assert case["title"] not in await fs.read_file(index)
         with pytest.raises(FileNotFoundError):
             await view.read("notes/" + file)
@@ -109,3 +150,22 @@ async def test_native_engines_exchange_bodies_and_derive_the_same_identity(tmp_p
             "episodeSeq": episode.seq,
             "episodeText": item.text,
         }
+
+
+@pytest.mark.asyncio
+async def test_shared_toml_precedence():
+    path = Path(__file__).parents[1] / "contracts/offline.toml"
+    env = {
+        "BEST_MEMORY_CONFIG": '{"connections":{"inline":{"policy":{"index_content":false}}}}'
+    }
+    config = {"connections": {"inline": {"policy": {"index_content": True}}}}
+    async with BestMemory(config, config_file=path, environ=env) as app:
+        assert app.config.connections[0].policy.index_content
+        assert isinstance(app.engine.files, VolumeMemoryFileStore)
+        receipts = await app.engine.observe(grant, space, [event])
+        assert len(receipts) == 2
+        assert (await app.engine.read_evidence(grant, receipts[-1].ref)).text == case[
+            "text"
+        ]
+    async with BestMemory(config_file=path, environ=env) as app:
+        assert not app.config.connections[0].policy.index_content

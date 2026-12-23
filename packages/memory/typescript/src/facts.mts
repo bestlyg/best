@@ -4,7 +4,6 @@ import {
   type ReadOptions,
   type ReadScope,
   type Evidence,
-  type Ref,
   type Claim,
   MemoryRef,
   refKey,

@@ -61,6 +61,10 @@ function resolve(options: BestMemoryOptions) {
   };
   if (root === "recommended" && !config.embedding)
     throw Error("Recommended requires an embedding model");
+  if (root === "recommended" || root === "advanced") {
+    config.chunkSize ??= 800;
+    config.overlap ??= Math.min(160, Math.floor(config.chunkSize / 5));
+  }
   if (root === "advanced") config.excerpt ??= true;
   if (config.formation || root === "advanced") {
     config.processors = {
@@ -93,7 +97,7 @@ function resolve(options: BestMemoryOptions) {
       mkdirSync(dir, { recursive: true, mode: 0o700 });
       config.files = new VolumeMemoryFileStore(
         new DirectoryVolume(dir, {
-          capabilities: VolumeCapabilities.readWrite(),
+          capabilities: new VolumeCapabilities({ create: true }),
         }),
       );
     }
@@ -133,6 +137,7 @@ export class BestMemory {
     const { config, chain } = this.#resolved;
     return {
       preset: chain.at(-1)!.name,
+      version: chain.at(-1)!.version,
       extends: chain.slice(0, -1).map((p) => p.name + "@" + p.version),
       processors: Object.keys(config.processors ?? {}),
       scheduledProcessors: config.schedules?.map((s) => s.processor) ?? [],

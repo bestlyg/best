@@ -8,7 +8,6 @@ import {
   type SourceQuery,
   type Position,
   type Timestamp,
-  type MemoryRef,
   nonempty,
   positive,
   time,
@@ -107,6 +106,7 @@ export async function resolveContext(
   rules: readonly InjectionRule[],
   budget: number,
   allowedRefs?: readonly Ref[],
+  visible?: readonly Ref[],
 ): Promise<ResolvedContext> {
   return engine.request(async () => {
     nonempty(request.requestId);
@@ -157,7 +157,7 @@ export async function resolveContext(
       if (!scope.canRead(t.space)) continue;
       if ("memoryId" in t) {
         const ref = engine.store.current({ ...t, version: 1 })?.ref;
-        if (ref) targets.set(key, ref);
+        if (ref && scope.permits(ref, visible)) targets.set(key, ref);
       } else if ("sourceId" in t) targets.set(key, t);
       else
         live.set(

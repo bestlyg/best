@@ -1,3 +1,5 @@
+import type { CandidateFusion } from "./fusion.mjs";
+import { type Chunker, embeddingText } from "./chunking.mjs";
 import { eligible } from "./eligibility.mjs";
 import { AsyncLocalStorage } from "node:async_hooks";
 import {
@@ -58,6 +60,8 @@ export interface EngineConfig {
   dependencies?: Record<string, string[]>;
   embedding?: EmbeddingModel;
   model?: Model;
+  chunker?: Chunker;
+  fusion?: CandidateFusion;
   chunkSize?: number;
   overlap?: number;
   reranker?: Ranker;
@@ -73,6 +77,7 @@ export class MemoryEngine {
   readonly #context = new AsyncLocalStorage<{ active: boolean }>();
   #state: RuntimeState = "new";
   #active = 0;
+  readonly #consumers = new Map<string, Promise<void>>();
   #drained?: () => void;
   #closing?: Promise<void>;
   get state() {
@@ -363,8 +368,31 @@ export class MemoryEngine {
     access.requireWrite(space);
     if (!access.canRead(space))
       throw new PermissionDenied("Read grant required for processing");
-    const through = this.store.seq(space),
-      results: CommitReceipt[] = [];
+    // Serialize consumers per (space, name). Different processors can run independently.
+    const key = JSON.stringify([spaceKey(space), consumer]);
+    const previous = this.#consumers.get(key);
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    this.#consumers.set(key, pending);
+    try {
+      if (previous) await previous;
+      return await this.#processChanges(space, consumer, fn);
+    } finally {
+      if (this.#consumers.get(key) === pending) this.#consumers.delete(key);
+      release();
+    }
+  }
+  async #processChanges(
+    space: SpaceRef,
+    consumer: string,
+    fn: (
+      event: ChangeEvent,
+    ) => Promise<{ writes: PreparedWrite[]; vectors?: VectorChunk[] }>,
+  ) {
+    let through = this.store.seq(space);
+    const results: CommitReceipt[] = [];
     let cursor = this.store.offset(space, consumer);
     while (cursor < through) {
       const events = this.store.changes(space, cursor, through);
@@ -378,7 +406,15 @@ export class MemoryEngine {
         );
         results.push(...receipts);
         cursor = event.seq;
-        for (const receipt of receipts) this.#notify(receipt);
+        for (const receipt of receipts) {
+          // Include the processor's own outputs in its cursor, as the Python consumer does.
+          if (
+            consumer.startsWith("processor:") &&
+            this.#processor(consumer.slice(10)).sourceOnly
+          )
+            through = Math.max(through, receipt.seq);
+          this.#notify(receipt);
+        }
       }
     }
     return results;
@@ -391,6 +427,8 @@ export class MemoryEngine {
         space,
         "processor:" + name,
         async (event) => {
+          if (processor.sourceOnly && !isSource(event.ref))
+            return { writes: [] };
           const row = this.store.current(event.ref);
           if (!row || refKey(row.ref) !== refKey(event.ref))
             return { writes: [] };
@@ -434,8 +472,10 @@ export class MemoryEngine {
           return { writes: [] };
         const [item] = await this.reader.read(access, [ref], {}, true);
         if (!item) return { writes: [] };
-        const pieces = chunks(item.evidence.text, chunkSize, overlap);
-        const embeddings = await embedding.embed(pieces.map((p) => p.text));
+        const pieces =
+          this.config.chunker?.chunks(structuredClone(item.evidence)) ??
+          chunks(item.evidence.text, chunkSize, overlap);
+        const embeddings = await embedding.embed(pieces.map(embeddingText));
         if (embeddings.length !== pieces.length)
           throw Error("Embedding count mismatch");
         const vectors = pieces.map((part, i) => {

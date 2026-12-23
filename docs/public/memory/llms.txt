@@ -53,4 +53,5 @@ try {
 
 - 版本和权限 https://bestlyg.github.io/best/memory/access.md
 - 文件接入 https://bestlyg.github.io/best/memory/vfs.md
+- 配置与服务 https://bestlyg.github.io/best/memory/configuration.md
 - 双端范围 https://bestlyg.github.io/best/memory/parity.md

@@ -11,7 +11,6 @@ import {
   time,
   unique,
   PermissionDenied,
-  spaceKey,
 } from "./models.mjs";
 import type { MemoryFileStore } from "./ports.mjs";
 import type { SQLiteSemanticStore } from "./storage.mjs";
@@ -103,7 +102,7 @@ export class EvidenceReader {
         ref,
         speaker: row.speaker,
         occurredAt: row.occurredAt,
-        score: 1,
+        score: 0,
         sources: chain.sources,
       };
       let evidence: Evidence;

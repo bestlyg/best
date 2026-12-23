@@ -1,3 +1,4 @@
+import { type Candidate, ReciprocalRankFusion } from "./fusion.mjs";
 import { eligible as checkEligibility } from "./eligibility.mjs";
 import type { MemoryEngine } from "./engine.mjs";
 import {
@@ -5,16 +6,13 @@ import {
   type ReadScope,
   type RecallOptions,
   type Ref,
-  type Source,
   refKey,
   positive,
   PermissionDenied,
-  isSource,
   unique,
-  spaceKey,
   time,
 } from "./models.mjs";
-import { compose, cosine, fuse } from "./text.mjs";
+import { compose, cosine } from "./text.mjs";
 
 async function live(
   engine: MemoryEngine,
@@ -79,7 +77,7 @@ async function dense(
   return [...best.values()]
     .sort((a, b) => b.score - a.score)
     .slice(0, limit)
-    .map((v) => v.ref);
+    .map((v) => ({ ...v, channel: "vector" }));
 }
 export async function recall(
   engine: MemoryEngine,
@@ -94,11 +92,15 @@ export async function recall(
   if (options.at) time(options.at);
   if (!scope.readSpaces.length || options.allowedRefs?.length === 0) return [];
   const transient = await live(engine, scope, options);
-  const channels: Record<string, readonly Ref[]> = {
+  const channels: Record<string, readonly Candidate[]> = {
     lexical: engine.store.search(scope, query, cap, options.historical),
   };
   if (transient.size)
-    channels.live = Array.from(transient.values(), (r) => r.ref);
+    channels.live = Array.from(transient.values(), (r) => ({
+      ref: r.ref,
+      score: 1,
+      channel: "live",
+    }));
   if (engine.config.embedding)
     channels.vector = await dense(engine, scope, query, cap, options);
   for (const [n, retriever] of (engine.config.retrievers ?? []).entries()) {
@@ -110,9 +112,17 @@ export async function recall(
     options.trace.channels = Object.fromEntries(
       Object.entries(channels).map(([key, v]) => [key, v.length]),
     );
-  const ranked = fuse(Object.values(channels)).filter((c) =>
-    scope.permits(c.ref, options.allowedRefs),
+  const scoped = Object.values(channels).map((hits) =>
+    hits.filter((c) => scope.permits(c.ref, options.allowedRefs)),
   );
+  const candidates = new Set(scoped.flat().map((c) => refKey(c.ref)));
+  const ranked = (engine.config.fusion ?? new ReciprocalRankFusion())
+    .fuse(scoped)
+    .sort((a, b) => b.score - a.score);
+  for (const c of ranked) {
+    if (!Number.isFinite(c.score) || !candidates.delete(refKey(c.ref)))
+      throw new PermissionDenied("Invalid fusion candidate");
+  }
   const refs = ranked.map((r) => r.ref);
   const resolved = await engine.reader.read(scope, refs, options);
   const items = new Map(resolved.map((r) => [refKey(r.evidence.ref), r]));
@@ -143,15 +153,30 @@ export async function recall(
         authorized.push(row.evidence);
     }
   }
-  let ordered = authorized;
+  // An episode and its source often carry the same quotation. Preserve independent sources.
+  const seen = new Set<string>();
+  let ordered = authorized.filter((e) => {
+    const key = JSON.stringify([
+      e.ref.space.tenantId,
+      e.ref.space.spaceId,
+      e.subject,
+      e.speaker,
+      e.text,
+      e.occurredAt,
+      e.sources.map(refKey),
+    ]);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
   const { reranker } = engine.config;
-  const eligible = authorized.filter(
+  const eligible = ordered.filter(
     (e) => !e.requestOnly && engine.sources.allowsModel(e.sources),
   );
   if (reranker && eligible.length) {
     const allowed = new Map(eligible.map((e) => [refKey(e.ref), e]));
     const selected = await reranker.rank(query, structuredClone(eligible));
-    ordered = selected.map((ref) => {
+    const rankedEligible = selected.map((ref) => {
       const e = allowed.get(refKey(ref));
       if (!e)
         throw new PermissionDenied(
@@ -160,7 +185,10 @@ export async function recall(
       allowed.delete(refKey(ref));
       return e;
     });
-    ordered.push(...authorized.filter((e) => !eligible.includes(e)));
+    rankedEligible.push(...allowed.values());
+    const accepted = new Set(eligible);
+    let idx = 0;
+    ordered = ordered.map((e) => (accepted.has(e) ? rankedEligible[idx++] : e));
   }
   ordered = await checkEligibility(engine, scope, query, ordered);
   // External hooks may have awaited a withdrawal or promoted a transient source.

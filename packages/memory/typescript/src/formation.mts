@@ -12,6 +12,7 @@ import type { Model, ProcessorContext, SpaceProcessor } from "./ports.mjs";
 
 /** Always use a stable logical ID across source edits and withdrawals. */
 export class EpisodeProcessor implements SpaceProcessor {
+  readonly sourceOnly = true;
   process({ event, current, evidence }: ProcessorContext): Revision[] {
     const { ref } = event;
     if (!isSource(ref)) return [];
@@ -43,6 +44,7 @@ export class EpisodeProcessor implements SpaceProcessor {
 }
 /** The host model proposes values. Only verbatim spans in the given source can support a fact. */
 export class FactProcessor implements SpaceProcessor {
+  readonly sourceOnly = true;
   constructor(readonly model: Model) {}
   async process({ event, evidence }: ProcessorContext) {
     if (!isSource(event.ref) || !evidence) return [];

@@ -1,10 +1,4 @@
-import {
-  type Evidence,
-  type RecallOptions,
-  type Ref,
-  refKey,
-  positive,
-} from "./models.mjs";
+import { type Evidence, type RecallOptions, positive } from "./models.mjs";
 export function terms(text: string) {
   return text.toLowerCase().match(/[a-z0-9]+|[\u3400-\u9fff]/gu) ?? [];
 }
@@ -39,21 +33,6 @@ export function cosine(a: readonly number[], b: readonly number[]) {
     ab += a[i] * b[i];
   }
   return aa && bb ? ab / Math.sqrt(aa * bb) : 0;
-}
-export function fuse(channels: readonly (readonly Ref[])[]) {
-  const candidates = new Map<string, { ref: Ref; score: number }>();
-  for (const refs of channels) {
-    const seen = new Set<string>();
-    refs.forEach((ref, i) => {
-      const key = refKey(ref);
-      if (seen.has(key)) return;
-      seen.add(key);
-      const hit = candidates.get(key) ?? { ref, score: 0 };
-      hit.score += 1 / (61 + i);
-      candidates.set(key, hit);
-    });
-  }
-  return [...candidates.values()].sort((a, b) => b.score - a.score);
 }
 export function compose(
   query: string,

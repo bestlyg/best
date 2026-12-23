@@ -21,3 +21,5 @@ BestMemory 把来源、派生记忆和交付给模型的证据分开保存和校
 BestVFS 提供通用的文件操作。BestMemory 使用它存放不可变正文，也可以把一个请求有权读取的记忆投影成只读文件树。需要执行脚本时，宿主再把这棵树交给 BestSandbox。仅使用记忆功能无需安装或启动沙箱。
 
 从[快速开始](./memory/guide)写入第一条来源，或直接看[正文卷与授权视图](./memory/vfs)及[版本和权限](./memory/access)。
+
+准备在服务中接入时，先看[配置与服务](./memory/configuration)。

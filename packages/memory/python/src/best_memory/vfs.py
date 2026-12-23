@@ -17,8 +17,7 @@ class MemoryViewVolume(Volume):
     async def listdir(self, path: str) -> list[VolumeEntry]:
         entries = await self._view.list("/" + validate_volume_path(path) if path else "/")
         return [
-            VolumeEntry(e.name, "file" if e.file or e.synthetic else "directory")
-            for e in entries
+            VolumeEntry(e.name, "file" if e.file or e.synthetic else "directory") for e in entries
         ]
 
     async def read(self, path: str, *, max_bytes: int = VOLUME_MAX_BYTES) -> bytes:

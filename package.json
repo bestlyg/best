@@ -7,7 +7,7 @@
     "bench:volumes": "pnpm run build && uv run --locked python scripts/benchmark_volumes.py",
     "deps:check": "uv run --no-project python scripts/check_dependencies.py",
     "build": "pnpm run build:sandbox && pnpm --filter best-memory run build",
-    "test": "pnpm run test:sandbox && pnpm --filter best-vfs run test && pnpm --filter best-memory run test",
+    "test": "pnpm run test:sandbox && pnpm --filter best-vfs run test && pnpm --filter best-memory run test && node --test integration/memory-sandbox.test.mjs",
     "docs:dev": "pnpm run build:console && rspress dev",
     "docs:api": "pnpm run build && uv run --no-project node scripts/api_reference.mjs",
     "docs:toml": "uv run --no-project python scripts/toml_reference.py",
@@ -31,7 +31,8 @@
     "pack:vfs": "pnpm --dir packages/vfs/typescript pack --pack-destination ../../../dist",
     "build:memory": "pnpm --filter best-memory... run build",
     "test:memory": "pnpm run build:memory && pnpm --filter best-memory run test && uv run --locked pytest -q packages/memory",
-    "examples:memory": "uv run --locked python packages/memory/examples/quickstart-py/main.py && pnpm --filter best-memory-quickstart-ts run start"
+    "examples:memory": "uv run --locked python packages/memory/examples/quickstart-py/main.py && pnpm --filter best-memory-quickstart-ts run start",
+    "test:memory:integration": "pnpm run build && node --test integration/memory-sandbox.test.mjs && uv run --locked pytest -q integration/test_memory_sandbox.py"
   },
   "devDependencies": {
     "@rspress/core": "2.2.0",

@@ -1,0 +1,11 @@
+preset = "advanced"
+files = "bodies"
+
+[bindings.bodies]
+plugin_id = "memory.files"
+
+[connections.inline.policy]
+persist_reference = true
+persist_content = true
+index_content = true
+persist_derivations = true

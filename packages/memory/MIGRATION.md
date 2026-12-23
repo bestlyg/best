@@ -1,0 +1,30 @@
+# BestMemory 迁移验收
+
+本地分支固定 Python 基线。任何后续同步先核对源提交差异，避免用另一个工作区的未提交实现覆盖本地结果。只保留通用算法、适配接口和可在本机运行的回归用例。
+
+## 如何判断是否对齐
+
+[插件清单](contracts/coverage.toml)逐项跟踪 Python 内置注册表。每项只归到一个状态。运行 `pnpm run test:memory` 时会检查注册表与清单是否一致。清单中的数字仅反映插件项，不能按比例换算整个引擎的完成度。
+
+- `compared` 标明对照用例。只说明特定输入下的结果，两端配置项、失败条件和模型质量还要分别比较。
+- `partial` 标明 TypeScript 端可供继续开发的模块。行为覆盖范围比 Python 小，或缺少对照用例。
+- `pending` 按 Python 端口分组。尚未确认有独立的 Node 实现或行为证据。不得仅通过注册同名插件、调用 Python 服务或让配置静默回退来消除差异。
+
+## 已落地的边界
+
+| 领域 | Python | Node | 验收 |
+| --- | --- | --- | --- |
+| 语义存储 | [storage](python/src/best_memory/storage/) | [storage](typescript/src/storage.mts) | 独立 SQLite，分别管理精确版本与消费进度 |
+| 正文及视图 | [vfs](python/src/best_memory/vfs.py) | [vfs](typescript/src/vfs.mts) | [正文互读](integration/test_memory_vfs.py)、[Python 会话](../../integration/test_memory_sandbox.py)和 [Node 会话](../../integration/memory-sandbox.test.mjs) |
+| 配置 | [configuration](python/src/best_memory/configuration.py) | [config](typescript/src/config.mts) | [共享 TOML](contracts/offline.toml)与覆盖顺序 |
+| 检索策略 | [retrieval](python/src/best_memory/plugins/retrieval/) | [fusion](typescript/src/fusion.mts) 与 [chunking](typescript/src/chunking.mts) | [跨语言对照](integration/test_memory_retrieval.py)覆盖分数、顺序、原文区间与模型输入 |
+| 服务协议 | [ASGI](python/src/best_memory_server/) | [Node HTTP](typescript/src/server.mts) | [相同请求](integration/test_memory_http.py)比较成功响应和错误状态，生产服务不依赖另一语言 |
+
+## 后续阶段
+
+1. **检索与上下文**。优先覆盖长会话定位、来源投影、跨编码器、段落和成组证据。固定输入和排序器输出，对照证据 ID、分数、顺序、引用区间及预算不足时的行为。
+2. **形成与演化**。按来源写入、修正、撤回和重新授权的顺序回放画像、语义场景、事实路径和执行经验。在处理器中断与重试后，检查修订和消费进度是否同时提交。
+3. **运行时与交付**。核对插件依赖、可选目录与模型提供方、后台恢复、HTTP 详细跟踪以及资源关闭。对未支持的配置显式报错。
+4. **效果与分发**。在有权使用的评测环境中对比两端结果。优先看任务完成、可验证引用、隐私与错误恢复，将上下文窗口视为容量限制。只记录可公开的结论。确认源代码分发许可、包名与版本、工作流授权和公开内容后再进入发布流程。
+
+只测试通过部分路径时，保持两个包的私有发布标记，避免把尚未对齐的实现随工作区一起发布。

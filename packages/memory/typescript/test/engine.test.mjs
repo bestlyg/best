@@ -400,3 +400,36 @@ test("host preset chain, model quotes, explicit clocks and Unicode excerpts", as
     /Cyclic/,
   );
 });
+
+test("concurrent consumers drain once and equivalent source episodes do not consume twice the context", async (t) => {
+  const { engine } = await open(t, { preset: "advanced" });
+  const [receipt] = await engine.observe(grant, space, [event], {
+    waitFor: "accepted",
+  });
+  const results = await Promise.all([
+    engine.runProcessor(grant, space, "episodes"),
+    engine.runProcessor(grant, space, "episodes"),
+  ]);
+  assert.equal(results.flat().length, 1);
+  assert.equal(
+    (await engine.status(grant, space, receipt.operationId)).consumerOffsets[
+      "processor:episodes"
+    ],
+    2,
+  );
+  assert.equal((await engine.recall(grant, c.query, 1024)).length, 1);
+});
+test("partial model ranking keeps eligible remainder and independently sourced duplicate statements", async (t) => {
+  const { engine } = await open(t, {
+    reranker: {
+      async rank(_, candidates) {
+        return [candidates[1].ref];
+      },
+    },
+  });
+  await engine.observe(grant, space, [
+    event,
+    { ...event, ref: { ...event.ref, sourceId: "second" } },
+  ]);
+  assert.equal((await engine.recall(grant, c.query, 512)).length, 2);
+});
