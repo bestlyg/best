@@ -37,6 +37,13 @@ def test_rejects_duplicate_retrieval_row_even_when_unique_count_matches(tmp_path
         ledger([a])
 
 
+def test_rejects_overlap_between_excluded_and_scored_questions(tmp_path):
+    a = shard(tmp_path / 'a', 'a', True, False)
+    b = shard(tmp_path / 'b', 'a-excluded', False, True)
+    with pytest.raises(ValueError, match='Duplicate or inconsistent planned pairs'):
+        ledger([a, b])
+
+
 def test_rejects_verification_score_disagreement(tmp_path):
     a = shard(tmp_path / 'a', 'a', True, False)
     proof = a / 'verification.json'
