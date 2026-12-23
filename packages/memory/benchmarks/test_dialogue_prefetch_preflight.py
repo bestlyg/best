@@ -20,7 +20,8 @@ def test_prefetch_check_does_not_create_scoring_output(tmp_path, monkeypatch, ca
     with (patch.object(runner, 'frozen_inputs', AsyncMock(return_value=(
             {'a': 1, 'b': 2}, {}, {'model': 'qwen', 'source_sha256': 'source-digest'}, None, {}, 'host'))),
           patch.object(runner, 'read_prefetch', return_value=(
-              b'retrieval-bytes', ['a'] if ready else [], ['b'] if ready else ['a', 'b'], 'host')),
+              b'retrieval-bytes', ['a'] if ready else [],
+              [{'reason': 'missing_validated_advanced_context'}] * (1 if ready else 2), 'host')),
           patch.object(runner.platform, 'node', return_value='host'),
           patch.object(runner, 'shared_environment', return_value=True),
           patch.object(runner, 'run', AsyncMock()) as scoring):
@@ -29,6 +30,7 @@ def test_prefetch_check_does_not_create_scoring_output(tmp_path, monkeypatch, ca
             assert json.loads(capsys.readouterr().out) == {
                 'planned': 2, 'ready': 1, 'excluded': 1, 'source_sha256': 'source-digest',
                 'generation_gate_limit_at_check': 2,
+                'excluded_by_reason': {'missing_validated_advanced_context': 1},
                 'retrieval_sha256': sha256(b'retrieval-bytes').hexdigest(),
             }
         else:

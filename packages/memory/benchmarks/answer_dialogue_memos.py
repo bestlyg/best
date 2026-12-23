@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+from collections import Counter
 from hashlib import sha256
 import json
 import os
@@ -511,6 +512,7 @@ async def main(args):
         if not plan:
             raise ValueError("Prefetched retrieval has no eligible pairs to score")
         print(json.dumps({"planned": len(prepared), "ready": len(plan), "excluded": len(excluded),
+                          "excluded_by_reason": dict(sorted(Counter(row["reason"] for row in excluded).items())),
                           "generation_gate_limit_at_check": gate_limit,
                           "retrieval_sha256": sha256(raw).hexdigest(),
                           "source_sha256": protocol["source_sha256"]}), flush=True)
