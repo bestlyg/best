@@ -15,6 +15,7 @@ COHORT_FIELDS = (
 def ledger(shards):
     seen = set()
     identity = None
+    receipts = set()
     counts = dict(planned=0, valid=0, control=0, candidate=0, wins=0, ties=0, losses=0)
     for directory in shards:
         raw = (directory / "native.json").read_bytes()
@@ -22,11 +23,16 @@ def ledger(shards):
         proof = json.loads((directory / "verification.json").read_bytes())
         protocol = receipt["protocol"]
         rows = receipt["rows"]
-        if (proof["receipt_sha256"] != sha256(raw).hexdigest()
+        digest = sha256(raw).hexdigest()
+        if (proof["receipt_sha256"] != digest
                 or protocol["memos_receipt_sha256"] != sha256((directory / "retrieval.json").read_bytes()).hexdigest()
                 or proof["formal"] is not False or protocol["formal"] is not False
+                or type(proof["valid"]) is not int or type(proof["planned"]) is not int
                 or proof["valid"] != len(rows) or proof["planned"] < len(rows)):
             raise ValueError(f"Unverified development shard: {directory}")
+        if digest in receipts:
+            raise ValueError(f"Duplicate shard receipt: {directory}")
+        receipts.add(digest)
         current = tuple(protocol[k] for k in COHORT_FIELDS)
         if identity is not None and current != identity:
             raise ValueError(f"Different development cohort: {directory}")

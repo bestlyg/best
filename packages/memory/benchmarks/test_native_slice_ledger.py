@@ -30,8 +30,18 @@ def test_counts_unique_development_pairs(tmp_path):
     a = shard(tmp_path / 'a', 'a', True, False)
     b = shard(tmp_path / 'b', 'b', False, True)
     assert ledger([a, b]) == dict(planned=4, valid=2, control=1, candidate=1, wins=1, ties=0, losses=1)
-    with pytest.raises(ValueError, match='Duplicate'):
+    with pytest.raises(ValueError, match='Duplicate shard'):
         ledger([a, a])
+
+
+def test_rejects_boolean_denominator(tmp_path):
+    a = shard(tmp_path / 'a', 'a', True, False)
+    proof = a / 'verification.json'
+    data = json.loads(proof.read_bytes())
+    data['valid'] = True
+    proof.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match='Unverified'):
+        ledger([a])
 
 
 @pytest.mark.parametrize('filename', ['native.json', 'retrieval.json'])
