@@ -9,6 +9,7 @@ from pathlib import Path
 import platform
 import re
 import shlex
+import subprocess
 import time
 from urllib.parse import urlsplit
 
@@ -754,6 +755,32 @@ def render_panel(directory, panel, run, arms, latency_by_panel):
     return lines, details
 
 
+DEFAULT_REPOSITORY = "https://github.com/bestlyg/best"
+DEFAULT_PACKAGE = "packages/memory"
+REFERENCE = "benchmarks/sota-reference.md"
+
+
+def reference_url(commit, *, package=Path(__file__).resolve().parents[1]):
+    """按检出推断竞品池文件页地址，读不到远端时回退到主仓默认位置。"""
+    fallback = f"{DEFAULT_REPOSITORY}/blob/{commit}/{DEFAULT_PACKAGE}/{REFERENCE}"
+    try:
+        root = Path(subprocess.check_output(
+            ["git", "-C", str(package), "rev-parse", "--show-toplevel"], text=True, stderr=subprocess.DEVNULL,
+        ).strip())
+        remote = subprocess.check_output(
+            ["git", "-C", str(root), "remote", "get-url", "origin"], text=True, stderr=subprocess.DEVNULL,
+        ).strip()
+    except (OSError, subprocess.CalledProcessError):
+        return fallback
+    if remote.startswith("git@") and ":" in remote:
+        remote = "https://" + remote[4:].replace(":", "/", 1)
+    web = remote.removesuffix(".git").rstrip("/")
+    if not web.startswith(("https://", "http://")):
+        return fallback
+    relative = package.relative_to(root).as_posix() if package.is_relative_to(root) else DEFAULT_PACKAGE
+    return f"{web}/blob/{commit}/{relative}/{REFERENCE}"
+
+
 def publish(args, run, plans, info, *, comparison_error=None):
     """按请求顺序输出结果。展示层错误不重写 summary.json 或改变原生任务的结算。"""
     directory = args.output
@@ -764,8 +791,7 @@ def publish(args, run, plans, info, *, comparison_error=None):
     print(f"\n── {headline} ──", flush=True)
     started = datetime.fromisoformat(run["started_at"]).astimezone().strftime("%Y-%m-%d %H:%M:%S %z")
     sections = ["# BestMemory 评估报告", "", f"**{headline}**", "", f"开始时间 {started}", ""]
-    repo = f"https://gitlab.dipeak.com/bestlyg/best-memory/-/blob/{run['commit']}"
-    sections += [f"[各任务竞品池与公开参照]({repo}/benchmarks/sota-reference.md)", ""]
+    sections += [f"[各任务竞品池与公开参照]({reference_url(run['commit'])})", ""]
     if comparison_error:
         message = f"两次运行比较失败 · {comparison_error}"
         print(message, flush=True)
