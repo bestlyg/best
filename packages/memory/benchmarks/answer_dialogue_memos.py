@@ -378,10 +378,12 @@ def verify_prefetch_protocol(original, expected, *, reuse=False):
         raise ValueError(f"MemOS prefetch contract changed: {', '.join(changed) or 'missing frozen protocol digest'}")
 
 
-def read_prefetch(path, protocol, prepared, histories, spec, *, reuse=False):
+def read_prefetch(path, protocol, prepared, histories, spec, *, reuse=False, require_query_provenance=False):
     """重验前置检索，并把确切的原始字节绑定到本轮评分。"""
     raw = path.read_bytes()
     record = json.loads(raw)
+    if require_query_provenance and record.get("memos_recall_input") != MEMOS_RECALL_INPUT:
+        raise ValueError("Prefetched retrieval lacks verified outgoing query provenance")
     original = record["protocol"]
     verify_prefetch_protocol(original, prefetch_protocol(protocol), reuse=reuse)
     if record["worker"].get("storage_audit") != STORAGE_AUDIT:
@@ -504,10 +506,12 @@ async def main(args):
         args, reuse=args.reuse_advanced_answer, prefetch=ahead)
     gate = GenerationGate(args.generation_gate)
     protocol["generation_gate_sha256"] = gate.identity
+    provenance = {"require_query_provenance": True} if getattr(args, "require_query_provenance", False) else {}
     if checking:
         gate_limit = verify_generation_gate(gate)
         raw, plan, excluded, worker_host = read_prefetch(
             args.prefetched_retrieval, protocol, prepared, histories, spec, reuse=args.reuse_prefetched_retrieval,
+            **provenance,
         )
         if args.reuse_prefetched_retrieval:
             verify_prefetch_host(worker_host, source_host, protocol["model"])
@@ -538,6 +542,7 @@ async def main(args):
     if args.prefetched_retrieval:
         raw, plan, excluded, prefetched_host = read_prefetch(
             args.prefetched_retrieval, protocol, prepared, histories, spec, reuse=args.reuse_prefetched_retrieval,
+            **provenance,
         )
         if args.reuse_prefetched_retrieval and not args.audit_only:
             verify_prefetch_host(prefetched_host, source_host, protocol["model"])
@@ -656,6 +661,8 @@ if __name__ == "__main__":
     parser.add_argument("--audit-only", action="store_true")
     parser.add_argument("--check-prefetched-retrieval", action="store_true",
                         help="Validate pairing inputs offline without writing output or calling models")
+    parser.add_argument("--require-query-provenance", action="store_true",
+                        help="Reject prefetched retrieval without the outgoing query digest contract")
     parser.add_argument("--resume-native-from", type=Path,
                         help="Continue interrupted scoring with the same frozen retrieval and candidate receipt")
     parser.add_argument("--reuse-advanced-answer", action="store_true")
@@ -669,6 +676,8 @@ if __name__ == "__main__":
     sources.add_argument("--reanswer-incomplete-from", type=Path, help="Reanswer both arms on missing original pairs with verified contexts")
     add_answer_jobs(parser)
     args = parser.parse_args()
+    if args.require_query_provenance and not args.prefetched_retrieval:
+        parser.error("--require-query-provenance requires --prefetched-retrieval")
     archived_source = args.reuse_memos_from or args.prefetched_retrieval or args.reanswer_incomplete_from
     if args.check_prefetched_retrieval and (not args.prefetched_retrieval or args.audit_only
                                            or args.resume_native_from or args.reuse_advanced_answer):

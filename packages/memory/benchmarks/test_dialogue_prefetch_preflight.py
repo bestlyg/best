@@ -8,6 +8,13 @@ import answer_dialogue_memos as runner
 import pytest
 
 
+def test_strict_prefetch_rejects_legacy_query_provenance(tmp_path):
+    receipt = tmp_path / 'retrieval.json'
+    receipt.write_text('{}')
+    with pytest.raises(ValueError, match='lacks verified outgoing query provenance'):
+        runner.read_prefetch(receipt, {}, {}, {}, None, require_query_provenance=True)
+
+
 @pytest.mark.parametrize('ready', [True, False])
 def test_prefetch_check_does_not_create_scoring_output(tmp_path, monkeypatch, capsys, ready):
     monkeypatch.delenv('MODEL_ENDPOINT', raising=False)
