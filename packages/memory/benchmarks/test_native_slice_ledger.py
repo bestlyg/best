@@ -6,10 +6,12 @@ import pytest
 from native_slice_ledger import ledger
 
 
-def shard(path, case, control, candidate, *, formal=False, **overrides):
+def shard(path, case, control, candidate, *, formal=False, repeat_planned=False, **overrides):
     path.mkdir()
-    retrieval = json.dumps({'rows': [{'case': case, 'index': '0'},
-                                      {'case': case + '-excluded', 'index': '0'}]}).encode()
+    planned = [{'case': case, 'index': '0'}, {'case': case + '-excluded', 'index': '0'}]
+    if repeat_planned:
+        planned.append(planned[-1])
+    retrieval = json.dumps({'rows': planned}).encode()
     protocol = dict(kind='longmemeval-s', source_sha256='source', dataset_sha256='dataset', model='model',
                     budget=48000, limit=160, seed='dev', omni_commit='omni', advanced_configuration={},
                     auxiliary_config_sha256='aux', auxiliary_manifest_sha256='manifest',
@@ -25,6 +27,12 @@ def shard(path, case, control, candidate, *, formal=False, **overrides):
     (path / 'verification.json').write_text(json.dumps(dict(receipt_sha256=sha256(raw).hexdigest(),
                                                            planned=2, valid=1, formal=formal)))
     return path
+
+
+def test_rejects_duplicate_retrieval_row_even_when_unique_count_matches(tmp_path):
+    a = shard(tmp_path / 'a', 'a', True, False, repeat_planned=True)
+    with pytest.raises(ValueError, match='Duplicate or inconsistent planned pairs'):
+        ledger([a])
 
 
 def test_counts_unique_development_pairs(tmp_path):

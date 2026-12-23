@@ -39,8 +39,9 @@ def ledger(shards):
         if identity is not None and current != identity:
             raise ValueError(f"Different development cohort: {directory}")
         identity = current
-        planned_keys = {(row["case"], str(row["index"])) for row in json.loads(retrieval)["rows"]}
-        if len(planned_keys) != proof["planned"] or planned_seen & planned_keys:
+        planned_rows = json.loads(retrieval)["rows"]
+        planned_keys = {(row["case"], str(row["index"])) for row in planned_rows}
+        if len(planned_rows) != len(planned_keys) or len(planned_keys) != proof["planned"] or planned_seen & planned_keys:
             raise ValueError(f"Duplicate or inconsistent planned pairs: {directory}")
         planned_seen.update(planned_keys)
         counts["planned"] += proof["planned"]
