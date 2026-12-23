@@ -123,7 +123,10 @@ def native(panel, root, *, configured=False, published_control=None, published_a
     else:
         raise ValueError("Unknown native panel")
     cmd = [root / venv / "bin/python", "-u", f"benchmarks/{runner}.py", *opts]
-    pythonpath = os.pathsep.join(["src", "benchmarks", *(str(root / d) for d in deps)])
+    pythonpath = os.pathsep.join([
+        "src", "benchmarks", str(Path(__file__).resolve().parents[2] / "vfs" / "python" / "src"),
+        *(str(root / d) for d in deps),
+    ])
     return list(map(str, cmd)), pythonpath, arms
 
 
