@@ -1,4 +1,6 @@
-# 配置与服务
+# 配置文件与留存策略
+
+先按[预设与模型依赖](./presets)选定运行方式。配置文件决定实例启动时加载哪些组件；每次调用的空间、版本条件和上下文预算另见[写入与查询参数](./parameters)。
 
 ## 共享离线配置
 
@@ -59,6 +61,8 @@ try {
 如果外部授权经常变动，应使用能按主体回读当前版本的来源提供方。仅修改一个开关无法给内联来源添加外部权限系统。
 
 ## 可选 HTTP 服务
+
+服务端和进程内 SDK 共用引擎配置。见 [HTTP 服务接入](./http)的授权适配、请求示例和响应检查。
 
 Python 用 `best_memory_server.create_app` 创建 ASGI 应用。Node 用 `best-memory/server` 的 `createMemoryServer` 返回未监听的 HTTP 服务。两者都在各自进程运行引擎。Node 服务需要 Zod，宿主先调用 `app.start()`，提供每次解析凭据的 `resolveAccess`，最后关闭监听器和引擎。
 

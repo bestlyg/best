@@ -1,0 +1,94 @@
+import { Tabs, Tab } from "@rspress/core/theme"
+
+# SDK：更正与撤回
+
+用户把同一条报表规则从自然月改成财务月，随后撤回。下面的程序先保存旧引用，再检查更正和撤回后能否用它读到原文。按照[快速开始](./guide)准备工作区，在仓库根目录保存所选语言的程序，分别用 `uv run --locked python rule.py` 或 `node rule.mts` 运行。无需配置模型。
+
+<Tabs>
+<Tab label="Python">
+
+```python
+import asyncio
+from best_memory import AccessContext, BestMemory, Source, SourceRef, SpaceRef
+
+
+async def main():
+    space = SpaceRef("demo", "reports")
+    access = AccessContext("demo", "alice", {space}, {space})
+    scope = access.narrow([space])
+
+    async with BestMemory(environ={}) as app:
+        async def write(version, text, previous):
+            ref = SourceRef(space, "inline", "rule-7", version)
+            source = Source(ref, {}, "alice", None, text, withdrawn=text is None)
+            receipt, = await app.engine.observe(
+                access, space, [source], expected_previous_versions={ref: previous}
+            )
+            return receipt.ref
+
+        first = await write("v1", "自然月", None)
+        current = await write("v2", "财务月", "v1")
+        assert await app.engine.read_evidence(scope, first) is None
+        print((await app.engine.read_evidence(scope, current)).text)
+        assert await app.engine.read_evidence(access.narrow([]), current) is None
+        await write("v3", None, "v2")
+        assert await app.engine.read_evidence(scope, current) is None
+        print("已撤回")
+
+
+asyncio.run(main())
+```
+
+</Tab>
+<Tab label="TypeScript">
+
+```ts
+import assert from "node:assert/strict";
+import { AccessContext, BestMemory, SourceRef, SpaceRef } from "best-memory";
+
+const space = new SpaceRef("demo", "reports");
+const access = new AccessContext("demo", "alice", [space], [space]);
+const scope = access.narrow([space]);
+const app = await new BestMemory().start();
+try {
+  async function write(version: string, text: string | null, previous: string | null) {
+    const ref = new SourceRef(space, "inline", "rule-7", version);
+    const source = { ref, speaker: "alice", text, withdrawn: text === null };
+    const [receipt] = await app.engine.observe(access, space, [source], {
+      expectedPreviousVersions: new Map([[ref, previous]]),
+    });
+    return receipt.ref;
+  }
+
+  const first = await write("v1", "自然月", null);
+  const current = await write("v2", "财务月", "v1");
+  assert.equal(await app.engine.readEvidence(scope, first), undefined);
+  console.log((await app.engine.readEvidence(scope, current))?.text);
+  assert.equal(await app.engine.readEvidence(access.narrow([]), current), undefined);
+  await write("v3", null, "v2");
+  assert.equal(await app.engine.readEvidence(scope, current), undefined);
+  console.log("已撤回");
+} finally {
+  await app.close();
+}
+```
+
+</Tab>
+</Tabs>
+
+## 对照输出
+
+```text
+财务月
+已撤回
+```
+
+`write` 是示例中的辅助函数，约定空值表示撤回。SDK 实际依据的是 `withdrawn`，不能把所有缺少正文的外部来源都视为已撤回。
+
+| 写入 | 期望前一版本 | 当前读取结果 |
+| --- | --- | --- |
+| `v1` | `None` / `null`，要求此前不存在 | 首版可读 |
+| `v2` | `v1` | 旧引用不再交付；空读范围也读不到新版 |
+| `v3` | `v2` | 撤回生效，不回退到 `v1` |
+
+若两名编辑同时基于 `v1` 修改，第一份更正成功后，另一份应重新确认当前版本，再决定是否重提。若要恢复已撤回的规则，使用新版本并明确期望前一版为 `v3`。见[版本条件](./parameters#observe)和[回读接口](./api#read)。

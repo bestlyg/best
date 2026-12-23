@@ -51,7 +51,29 @@ try {
 
 宿主决定租户、身份、可读空间和可写空间。空选择表示无权限。来源更正使用新版本，读取时复核所有依赖。不要从说话人推导权限。正文使用 VolumeMemoryFileStore，授权后的只读视图用 MemoryViewVolume。不可直接挂载正文存储或向未获授权的模型交付来源。关闭实例释放资源。
 
+- 接入选型 https://bestlyg.github.io/best/memory/integration.md
+- 核心概念 https://bestlyg.github.io/best/memory/concepts.md
+- 架构与阅读路线 https://bestlyg.github.io/best/memory/architecture.md
+- 源码地图 https://bestlyg.github.io/best/memory/code.md
+- 引擎调用链 https://bestlyg.github.io/best/memory/call-paths.md
+- 数据库表结构 https://bestlyg.github.io/best/memory/storage.md
+- 增量索引 https://bestlyg.github.io/best/memory/indexing.md
+- 形成与演化 https://bestlyg.github.io/best/memory/formation.md
+- 融合与重排 https://bestlyg.github.io/best/memory/ranking.md
+- 插件扩展 https://bestlyg.github.io/best/memory/extensions.md
+- 开发测试 https://bestlyg.github.io/best/memory/development.md
+- 调度与并发 https://bestlyg.github.io/best/memory/scheduling.md
+- 事件与跟踪 https://bestlyg.github.io/best/memory/events.md
+- 私有化部署 https://bestlyg.github.io/best/memory/deployment.md
 - 版本和权限 https://bestlyg.github.io/best/memory/access.md
+- 更正和撤回 https://bestlyg.github.io/best/memory/sdk.md
+- 数据结构 https://bestlyg.github.io/best/memory/structures.md
+- 写入和查询参数 https://bestlyg.github.io/best/memory/parameters.md
+- 双语言 API https://bestlyg.github.io/best/memory/api.md
+- 预设与模型 https://bestlyg.github.io/best/memory/presets.md
+- HTTP 服务 https://bestlyg.github.io/best/memory/http.md
+- 排错 https://bestlyg.github.io/best/memory/troubleshooting.md
+- 评估与基准 https://bestlyg.github.io/best/memory/benchmarks.md
 - 文件接入 https://bestlyg.github.io/best/memory/vfs.md
 - 配置与服务 https://bestlyg.github.io/best/memory/configuration.md
 - 双端范围 https://bestlyg.github.io/best/memory/parity.md

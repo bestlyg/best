@@ -2,6 +2,8 @@
 
 BestMemory 将宿主授权的来源整理为可追溯、可撤回的记忆。Python 与 TypeScript 各自运行，依赖 BestVFS。应用可选用 BestSandbox 消费只读视图。
 
+[接入选型](../../docs/memory/integration.mdx) · [源码地图](../../docs/memory/code.mdx) · [存储与索引](../../docs/memory/storage.md) · [自定义重排](../../docs/memory/extensions.mdx) · [部署](../../docs/memory/deployment.md) · [开发与测试](../../docs/memory/development.md)
+
 - Python 入口在 `packages/memory/python/src/best_memory`，TypeScript 入口在 `packages/memory/typescript/src`。服务适配和核心 SDK 独立导入。
 - `packages/memory/contracts` 提供共享样本，`packages/memory/integration` 对照服务、正文互读、配置与检索输出。
 - 从 `packages/memory/examples/quickstart-py` 运行 `uv run --locked python main.py`，或从 `quickstart-ts` 运行 `pnpm start`。首次运行先在仓库根目录安装依赖并执行 `pnpm run build:memory`。

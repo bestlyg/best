@@ -52,6 +52,10 @@ const diagramPages = {
   "concepts/protocol": ["decision"],
   "concepts/workspace": ["decision"],
   harness: ["sequence"],
+  "memory/architecture": ["sequence"],
+  "memory/code": ["objects"],
+  "memory/call-paths": ["sequence", "sequence"],
+  "memory/integration": ["decision"],
   "plugins/command": ["sequence"],
   "volumes/http": ["sequence"],
   "volumes/modes": ["decision"],
@@ -502,6 +506,25 @@ try {
         await form.locator(".bs-ok").waitFor();
         await click("基础配置");
         assert.equal(await form.getByLabel("运行环境").inputValue(), "docker");
+      } else if (path === "memory") {
+        const home = page.locator("main.memory-home");
+        assert.equal(await page.locator(".rp-doc-layout__sidebar").count(), 0);
+        assert.deepEqual(
+          await home.locator(".product-links a").evaluateAll((links) =>
+            links.map((a) => a.pathname),
+          ),
+          [prefix + "memory/guide", prefix + "memory/api"],
+        );
+        const preview = home.locator(".memory-preview");
+        const answer = () => preview.locator(".memory-result strong").innerText();
+        assert.equal(await answer(), "按财务月汇总");
+        await preview.getByRole("button", { name: /记录/ }).click();
+        assert.equal(await answer(), "按自然月汇总");
+        await preview.getByRole("button", { name: "同事" }).click();
+        assert.equal(await answer(), "暂无可用依据");
+        await preview.getByRole("button", { name: "本人" }).click();
+        await preview.getByRole("button", { name: /撤回/ }).click();
+        assert.match(await preview.locator(".memory-result").innerText(), /不回退/);
       } else if (path && !["playground", "vfs", "sandbox"].includes(path)) {
         // Wait for hydration to scroll the selected item into the sidebar viewport.
         const current = await page

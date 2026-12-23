@@ -1,0 +1,41 @@
+import MemoryObjects from "../../theme/MemoryObjects"
+
+# 源码地图与核心类
+
+想改「报表按什么周期汇总」的回答，先确定问题在哪一层。原文没有保存，查来源连接与存储；原文还在但没有被选中，查召回与组装；旧版本仍能返回，先检查引擎的版本校验，不要靠调整分数隐藏旧数据。
+
+<MemoryObjects />
+
+图中每个节点都可以打开对应的说明。`BestMemory` 持有运行时，`MemoryEngine` 接受处理器、召回策略和存储等依赖。处理器提出修订，策略提出证据，写入与交付的最终校验由引擎负责。这里画的是对象间的协作关系，不是类的继承关系。
+
+## 从入口定位实现 {#modules}
+
+两端各自执行。下表路径分别相对 [Python 源码根目录](https://github.com/bestlyg/best/tree/main/packages/memory/python/src/best_memory) 和 [TypeScript 源码根目录](https://github.com/bestlyg/best/tree/main/packages/memory/typescript/src)。直接点文件名可看主分支实现。
+
+| 修改目标 | Python | TypeScript |
+| --- | --- | --- |
+| 实例、预设与生命周期 | [configuration.py](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/configuration.py)、[presets.py](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/presets.py) | [configuration.mts](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/configuration.mts) |
+| 引用、记录和证据 | [models.py](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py) | [models.mts](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/models.mts) |
+| 引擎入口与消费者 | [engine.py](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/engine.py) | [engine.mts](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/engine.mts) |
+| 可替换组件的契约 | [ports.py](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/ports.py)、[runtime.py](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/runtime.py) | [ports.mts](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/ports.mts)、[runtime.mts](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/runtime.mts) |
+| 数据库与变更日志 | [storage/sqlite.py](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/storage/sqlite.py) | [storage.mts](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/storage.mts) |
+| 形成经历与事实 | [formation](https://github.com/bestlyg/best/tree/main/packages/memory/python/src/best_memory/plugins/formation)、[facts](https://github.com/bestlyg/best/tree/main/packages/memory/python/src/best_memory/plugins/facts) | [formation.mts](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/formation.mts)、[facts.mts](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/facts.mts) |
+| 召回编排与证据复核 | [pipeline.py](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/plugins/retrieval/pipeline.py)、[recall_session.py](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/recall_session.py) | [retrieval.mts](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/retrieval.mts)、[evidence.mts](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/evidence.mts) |
+| 目录视图与正文卷 | [views](https://github.com/bestlyg/best/tree/main/packages/memory/python/src/best_memory/plugins/views)、[vfs.py](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/vfs.py) | [views.mts](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/views.mts)、[vfs.mts](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/vfs.mts) |
+| HTTP 与请求校验 | [best_memory_server](https://github.com/bestlyg/best/tree/main/packages/memory/python/src/best_memory_server) | [server.mts](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/server.mts)、[wire.mts](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/wire.mts) |
+
+## 从应用启动跟进去
+
+- **Python**：构造器合并配置，`PluginRegistry.prepare` 在创建实例前校验依赖图。进入异步上下文时，`PluginRuntime` 按依赖顺序创建组件，`BestMemory.__aenter__` 将具名实例传给引擎，注册观察者并启动可选调度器。退出时先停调度器，再关引擎，最后释放插件资源。
+- **TypeScript**：`new BestMemory(options)` 解析预设，创建 `MemoryEngine`、`Sources` 和 `EvidenceReader`。`start()` 启动引擎及计划任务。`close()` 停掉定时器，等待在途任务，再关闭引擎。直接注入的 `store` 由宿主管理关闭。
+
+## 从故障反查代码
+
+| 症状 | 先看哪里 | 看什么 |
+| --- | --- | --- |
+| 更正返回成功，摘要仍是旧内容 | [写入与回读](./call-paths) | 新旧 `ref` 是否属于同一来源，摘要是否保留了真实父版本 |
+| 同一条输入反复形成经历 | [形成算法](./formation) | 逻辑 ID 是否稳定，消费者进度是否随修订提交 |
+| 全文能找到，向量找不到 | [增量索引](./indexing) | 是否配置向量组件，消费进度是否覆盖写入序号 |
+| 召回看似正常，回答缺少关键条件 | [检索与组装](./ranking) | 区分候选、入选片段和最终交付正文 |
+
+定位到模块后，参照[二次开发与测试](./development)选择最小回归用例。

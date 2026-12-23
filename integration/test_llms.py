@@ -45,13 +45,20 @@ def test_api_guide(page, language, filename):
 
 
 @pytest.mark.parametrize(
-    "page,expected", [("permissions", "ready"), ("sandbox", "HELLO")]
+    "page,expected",
+    [
+        ("vfs/permissions", "ready"),
+        ("vfs/sandbox", "HELLO"),
+        ("memory/sandbox", "Project aurora\nread-only\nindex.md"),
+        ("memory/sdk", "财务月\n已撤回"),
+        ("memory/extensions", "approved: ledger\ndraft: ledger"),
+    ],
 )
 @pytest.mark.parametrize(
     "language,filename", [("python", "usage.py"), ("ts", "usage.mts")]
 )
-def test_vfs_guide(page, expected, language, filename):
-    guide = (ROOT / f"docs/vfs/{page}.mdx").read_text(encoding="utf-8")
+def test_file_guide(page, expected, language, filename):
+    guide = (ROOT / f"docs/{page}.mdx").read_text(encoding="utf-8")
     run_example(guide, page, language, filename, expected)
 
 

@@ -1,0 +1,123 @@
+import { Tabs, Tab } from "@rspress/core/theme"
+
+# 把已授权的记忆交给 BestSandbox
+
+假设助手能读个人笔记和团队资料，但这次只需要看一条个人笔记。应用先在 BestMemory 里选定个人空间，再通过 BestVFS 把视图挂到 `/context`。BestSandbox 只接收这棵文件树。引擎、授权凭据和正文存储留在应用进程。
+
+## 准备工作区
+
+三个包从同一份[仓库源码](https://github.com/bestlyg/best)加载。按[快速开始](./guide)安装依赖，并在仓库根目录运行 `pnpm run build`。示例只使用会话文件 API，不启动脚本或连接远端服务。
+
+## 验证读权限和撤回
+
+示例创建一个 `docs` 视图，将经历记录放进 `/notes`，再把视图的根挂到 `/context`。保存以下程序至仓库根目录，运行后先看到 `Project aurora`。写入被拒绝后，宿主撤回原始消息，目录中只留下 `index.md`。
+
+<Tabs>
+<Tab label="Python">
+
+保存为 `view.py`，执行 `uv run --locked python view.py`。
+
+```python
+import asyncio
+
+from best_memory import AccessContext, BestMemory, MemoryViewVolume, Source, SourceRef, SpaceRef
+from best_memory.plugins.views.contracts import DirectoryRef, Mount, ViewPlan
+from best_memory.plugins.views.planning import StaticViewStrategy
+from best_sandbox import Sandbox
+from best_vfs import VirtualFileSystem
+
+
+async def main():
+    space = SpaceRef("demo", "notes")
+    writer = AccessContext("demo", "alice", {space}, {space})
+    directory = DirectoryRef("sql-memory", space, "episode")
+    docs = StaticViewStrategy(ViewPlan((Mount("/notes", (directory,)),)))
+    async with BestMemory(preset="advanced", views={"docs": docs}, environ={}) as app:
+        ref = SourceRef(space, "inline", "message", "1")
+        message = Source(ref, {}, "alice", None, "Project aurora")
+        await app.engine.observe(writer, space, [message], processors=["episodes"])
+        view = await app.open_view("docs", writer.narrow({space}), None)
+        fs = VirtualFileSystem({"/context": MemoryViewVolume(view)})
+        box = Sandbox.create(vfs=fs)
+        try:
+            async with box.spawn() as session:
+                files = session.vfs
+                entries = await files.listdir("/context/notes")
+                [note] = [item for item in entries if item.name != "index.md"]
+                path = "/context/notes/" + note.name
+                print((await files.read_file(path)).strip().splitlines()[-1])
+                try:
+                    await files.write_file(path, "override")
+                except PermissionError:
+                    print("read-only")
+                else:
+                    raise AssertionError("view allowed a write")
+
+                next_ref = SourceRef(space, "inline", "message", "2")
+                withdrawn = Source(next_ref, {}, "alice", None, withdrawn=True)
+                await app.engine.observe(writer, space, [withdrawn])
+                print(", ".join(e.name for e in await files.listdir("/context/notes")))
+        finally:
+            await box.close()
+
+
+asyncio.run(main())
+```
+
+</Tab>
+<Tab label="TypeScript">
+
+保存为 `view.mts`，用 Node.js 24 执行 `node view.mts`。
+
+```ts
+import assert from "node:assert/strict";
+import { AccessContext, BestMemory, MemoryViewVolume, SourceRef, SpaceRef } from "best-memory";
+import { Sandbox } from "best-sandbox";
+import { VirtualFileSystem } from "best-vfs";
+
+const space = new SpaceRef("demo", "notes");
+const writer = new AccessContext("demo", "alice", [space], [space]);
+const docs = { mounts: [{ path: "/notes", sources: [{ space, locator: "episode" }] }] };
+const app = await new BestMemory({ preset: "advanced", views: { docs } }).start();
+try {
+  const ref = new SourceRef(space, "inline", "message", "1");
+  const message = { ref, speaker: "alice", text: "Project aurora" };
+  await app.engine.observe(writer, space, [message], { processors: ["episodes"] });
+  const view = await app.openView("docs", writer.narrow([space]));
+  const vfs = new VirtualFileSystem({ "/context": new MemoryViewVolume(view) });
+  const box = Sandbox.create({ vfs });
+  try {
+    const session = await box.spawn();
+    try {
+      const files = session.vfs;
+      const entries = await files.listDir("/context/notes");
+      const notes = entries.filter((item) => item.name !== "index.md");
+      assert.equal(notes.length, 1);
+      const path = "/context/notes/" + notes[0].name;
+      console.log((await files.readFile(path)).trim().split("\n").at(-1));
+      await assert.rejects(files.writeFile(path, "override"), /denied|read-only/i);
+      console.log("read-only");
+
+      const next = new SourceRef(space, "inline", "message", "2");
+      await app.engine.observe(writer, space, [{ ref: next, speaker: "alice", withdrawn: true }]);
+      console.log((await files.listDir("/context/notes")).map((item) => item.name).join(", "));
+    } finally {
+      await session.close();
+    }
+  } finally {
+    await box.close();
+  }
+} finally {
+  await app.close();
+}
+```
+
+</Tab>
+</Tabs>
+
+## 这次验证覆盖了什么
+
+- `writer` 只在宿主侧用于写入。传给视图的是 `narrow` 返回的只读范围。应用还可以通过 [UnionVolume](../vfs/union) 合并宿主提供的指南。
+- Python 的 `Mount` 描述记忆目录如何投影到视图。传给 BestVFS 的挂载表仍是路径到卷的映射。
+- 重新列举目录会复核证据。已经复制到执行环境中的字节无法自动撤销。要运行脚本，先核对[挂载模式](../volumes/modes)、快照保留和会话清理。
+- 授权发生变化时，重新生成请求的权限范围并打开新视图。不要交出[底层正文卷](./vfs)，也不要把一个人的视图复用给另一个人。

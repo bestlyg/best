@@ -1,0 +1,68 @@
+---
+pageType: custom
+title: BestMemory
+description: 用 Python 或 TypeScript 记录来源、检索证据并处理记忆更正与撤回。按请求授权，通过 BestVFS 交付只读视图。
+---
+
+import { withBase } from "@rspress/core/runtime"
+import { Arrow } from "../theme/ProductDirectory"
+import MemoryPreview from "../theme/MemoryPreview"
+
+<main className="product-home product-memory memory-home">
+<section className="product-hero">
+<div className="product-copy">
+
+# BestMemory
+
+## 让每条记忆都有据可查
+
+用户改了汇总规则，Agent 下次该用哪一版？切换演示中的版本和查询身份，看看哪些依据还能用于回答。
+
+<div className="product-links">
+<a href={withBase("/memory/guide")}>快速开始 <Arrow /></a>
+<a href={withBase("/memory/api")}>查阅 API <Arrow /></a>
+</div>
+<p className="memory-source">源码开发版 · <a href={withBase("/memory/parity")}>查看 Python 与 TypeScript 的验证范围</a></p>
+</div>
+<MemoryPreview />
+</section>
+<section className="product-intro">
+
+## 一条记忆怎样进入回答
+
+<div className="product-chapters">
+<div>
+
+### [记录来源](./memory/access)
+
+把消息关联到空间和精确版本。用户更正或撤回时写入新版本，保留来源与派生记忆的关系。
+
+</div>
+<div>
+
+### [找回依据](./memory/retrieval)
+
+检索候选，复核当前版本、权限和依赖，再按上下文容量交付能引用的原文或片段。
+
+</div>
+<div>
+
+### [交付只读视图](./memory/vfs)
+
+用 BestVFS 按请求组织文件。需要隔离执行时，可把授权后的视图交给 BestSandbox。
+
+</div>
+</div>
+
+<nav aria-label="BestMemory 开发参考">
+<a href={withBase("/memory/integration")}>选择接入方式</a>
+<a href={withBase("/memory/concepts")}>核心概念</a>
+<a href={withBase("/memory/architecture")}>架构与阅读路线</a>
+<a href={withBase("/memory/code")}>源码地图</a>
+<a href={withBase("/memory/structures")}>数据结构</a>
+<a href={withBase("/memory/parameters")}>调用参数</a>
+<a href={withBase("/memory/benchmarks")}>评估与基准</a>
+<a href={withBase("/memory/llms.txt")}>AI 纯文本指南</a>
+</nav>
+</section>
+</main>

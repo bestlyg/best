@@ -1,0 +1,119 @@
+import { Tabs, Tab } from "@rspress/core/theme"
+
+# 选择扩展点与自定义重排
+
+假设报表助手检索到了已批准的规则和讨论草稿。想把已批准的规则放在前面，应该改排序，不需要把正文复制到另一个数据库，也不需要重写版本校验。
+
+## 先选边界
+
+| 要改变什么 | Python 入口 | Node 入口 | 仍由谁负责 |
+| --- | --- | --- | --- |
+| 从业务系统读取原文 | `SourceProvider` | `providers` 中的 `SourceProvider` | 提供方按请求确认版本和授权，引擎检查返回值 |
+| 从变更生成记忆 | `SpaceProcessor.run`，或现有处理器下的 `Reviewer` / `Curator` | `processors` 中的 `SpaceProcessor.process` | 引擎检查空间、依赖和版本条件 |
+| 增加检索通道 | `Retriever` | `retrievers` | 返回候选引用，由引擎回读依据 |
+| 更换排序 | `Ranker` | `reranker` | 插件只处理传入的候选，不能创建新授权 |
+| 改变交付内容 | 召回流水线中的 `composer` | 内置 `excerpt`、查询预算及 `overhead` | 两端扩展接口不完全对称，不能照搬配置 |
+| 统计写入或检索 | `EventBus`、`RecallTrace` | `onEvent`、`trace` | 只观察，不依赖回调保证持久消费 |
+
+## 可运行示例：业务标记优先 {#example}
+
+两条来源都含 `ledger`。示例把正文以 `approved:` 开头的记录排到前面，并验证当白名单只允许草稿时不会返回批准版。标记仅是此处的排序示例；真实审批状态应由可信业务系统提供，不能用用户输入授予权限。
+
+按[快速开始](./guide)准备工作区，在仓库根目录保存所选语言的程序，运行 `uv run --locked python rank.py` 或 `node rank.mts`。两个程序都不调用外部模型。
+
+<Tabs>
+<Tab label="Python">
+
+```python
+import asyncio
+from best_memory import AccessContext, BestMemory, Source, SourceRef, SpaceRef
+from best_memory.ports import Ranker
+from best_memory.runtime import EmptyConfig
+
+
+class ApprovedFirst(Ranker):
+    async def rank(self, query, candidates, budget):
+        result = []
+        for item in sorted(candidates, key=lambda e: not e.text.startswith("approved:")):
+            if len(item.text) <= budget:
+                result.append(item)
+                budget -= len(item.text)
+        return result
+
+
+def register(registry):
+    registry.add("reports.approved", "ranker", EmptyConfig, lambda cfg: ApprovedFirst())
+
+
+async def main():
+    space = SpaceRef("demo", "reports")
+    access = AccessContext("demo", "alice", {space}, {space})
+    rows = [Source(SourceRef(space, "inline", name, "1"), {}, "alice", None,
+                   f"{name}: ledger") for name in ("draft", "approved")]
+    config = {"bindings": {"ranker": {"plugin_id": "reports.approved"}}}
+    async with BestMemory(config, plugins=[register], environ={}) as app:
+        await app.engine.observe(access, space, rows)
+        hits = await app.engine.recall(access, "ledger", 256)
+        print(hits[0].text)
+        only = await app.engine.recall(access, "ledger", 256,
+                                       allowed_refs=frozenset([rows[0].ref]))
+        assert [e.ref for e in only] == [rows[0].ref]
+        print(only[0].text)
+
+
+asyncio.run(main())
+```
+
+</Tab>
+<Tab label="TypeScript">
+
+```ts
+import assert from "node:assert/strict";
+import { AccessContext, BestMemory, SourceRef, SpaceRef, type Ranker } from "best-memory";
+
+const reranker: Ranker = {
+  async rank(query, candidates) {
+    const weight = (text: string) => Number(text.startsWith("approved:"));
+    return [...candidates]
+      .sort((a, b) => weight(b.text) - weight(a.text))
+      .map(item => item.ref);
+  },
+};
+const space = new SpaceRef("demo", "reports");
+const access = new AccessContext("demo", "alice", [space], [space]);
+const rows = ["draft", "approved"].map(name => ({
+  ref: new SourceRef(space, "inline", name, "1"), speaker: "alice", text: `${name}: ledger`,
+}));
+const app = await new BestMemory({ reranker }).start();
+try {
+  await app.engine.observe(access, space, rows);
+  const hits = await app.engine.recall(access, "ledger", 256);
+  console.log(hits[0].text);
+  const only = await app.engine.recall(access, "ledger", 256, { allowedRefs: [rows[0].ref] });
+  assert.deepEqual(only.map(e => e.text), [rows[0].text]);
+  console.log(only[0].text);
+} finally {
+  await app.close();
+}
+```
+
+</Tab>
+</Tabs>
+
+预期输出：
+
+```text
+approved: ledger
+draft: ledger
+```
+
+Python 返回原有 `Evidence` 对象并尊重排序阶段的字符预算；如果排序会调用模型，必须声明 `uses_model = True`。Node 返回精确引用，不能返回重复或不在输入中的引用。没有排到的合法项会被补回，最终预算仍由引擎执行。
+
+## Python 工厂怎样被调用 {#registry}
+
+示例中 `reports.approved` 是插件 ID，`ranker` 既是该工厂的端口名，也是默认预设中被替换的绑定名。两个名字恰好相同，职责不同：端口规定提供什么能力，绑定名让其他组件找到这个实例。
+
+1. `plugins=[register]` 向实例登记表添加工厂。`EmptyConfig` 表示没有插件选项。不要直接替换整个内置注册表来添加一个扩展。
+2. `bindings` 覆盖已有 `ranker` 绑定；默认 `recall.pipeline` 仍按这个名字取依赖。若只注册而不绑定，原排序器仍会运行。
+3. `PluginRegistry.prepare` 检查绑定名、选项和依赖。`requires` 声明必选依赖，`optional` 声明可选项，`many` 标记接收一组依赖的参数。引用不存在的名字或形成循环会在装配时失败。
+4. `PluginRuntime` 按依赖顺序调用工厂并管理上下文或 `close`。启动失败和正常退出都按逆序清理。用 `app.describe()` 检查实际绑定，再做[回归与消融](./development)。

@@ -76,10 +76,32 @@ export default function ProductDirectory() {
           />
         </svg>
         <div>
-          <strong>组合使用</strong>
+          <strong>让脚本访问文件</strong>
           <span>
             将 BestVFS 的文件树交给 BestSandbox 会话，沿用已有的卷和访问权限。
           </span>
+        </div>
+        <Arrow />
+      </a>
+      <a className="best-together" href={withBase("/memory/sandbox")}>
+        <svg
+          aria-hidden="true"
+          width="36"
+          height="28"
+          viewBox="0 0 36 28"
+          fill="none"
+          stroke="#9566df"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M11 3H6a3 3 0 0 0-3 3v16a3 3 0 0 0 3 3h15M10 10h7m-7 6h5" />
+          <path d="m24 3 9 4v6q0 7-9 11-9-4-9-11V7z" fill="var(--soft)" />
+          <path d="m20 13 3 3 5-6" />
+        </svg>
+        <div>
+          <strong>把记忆挂到沙箱</strong>
+          <span>用 BestVFS 挂载 BestMemory 的只读视图，验证 BestSandbox 在撤回前后能读到什么。</span>
         </div>
         <Arrow />
       </a>
