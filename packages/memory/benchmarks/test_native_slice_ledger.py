@@ -25,6 +25,8 @@ def shard(path, case, control, candidate, *, formal=False, repeat_planned=False,
     (path / 'native.json').write_bytes(raw)
     (path / 'retrieval.json').write_bytes(retrieval)
     (path / 'verification.json').write_text(json.dumps(dict(receipt_sha256=sha256(raw).hexdigest(),
+                                                           baseline_correct=int(control), candidate_correct=int(candidate),
+                                                           wins=int(candidate > control), losses=int(candidate < control),
                                                            planned=2, valid=1, formal=formal)))
     return path
 
@@ -32,6 +34,16 @@ def shard(path, case, control, candidate, *, formal=False, repeat_planned=False,
 def test_rejects_duplicate_retrieval_row_even_when_unique_count_matches(tmp_path):
     a = shard(tmp_path / 'a', 'a', True, False, repeat_planned=True)
     with pytest.raises(ValueError, match='Duplicate or inconsistent planned pairs'):
+        ledger([a])
+
+
+def test_rejects_verification_score_disagreement(tmp_path):
+    a = shard(tmp_path / 'a', 'a', True, False)
+    proof = a / 'verification.json'
+    data = json.loads(proof.read_bytes())
+    data['candidate_correct'] = 1
+    proof.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match='Verification totals differ'):
         ledger([a])
 
 

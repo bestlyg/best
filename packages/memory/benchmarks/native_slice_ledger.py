@@ -45,6 +45,8 @@ def ledger(shards):
             raise ValueError(f"Duplicate or inconsistent planned pairs: {directory}")
         planned_seen.update(planned_keys)
         counts["planned"] += proof["planned"]
+        score_fields = {"control": "baseline_correct", "candidate": "candidate_correct", "wins": "wins", "losses": "losses"}
+        before = {key: counts[key] for key in score_fields}
         for row in rows:
             key = row["case"], str(row["index"])
             control, candidate = (row["arms"][arm]["correct"] for arm in ("memos-oss", "configured"))
@@ -57,6 +59,9 @@ def ledger(shards):
             counts["wins"] += candidate > control
             counts["ties"] += candidate == control
             counts["losses"] += candidate < control
+        if any(type(proof[field]) is not int or proof[field] != counts[key] - before[key]
+               for key, field in score_fields.items()):
+            raise ValueError(f"Verification totals differ from paired rows: {directory}")
     return counts
 
 
