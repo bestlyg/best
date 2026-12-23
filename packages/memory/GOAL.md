@@ -6,7 +6,7 @@
 
 2026-12-23 起，持续研发、评估协议和回执从独立 `bestlyg/best-memory` 仓迁入本仓库：
 
-- Python 引擎、回归用例和评估入口以本仓库 `main` 为准。迁移基线为独立仓 `116c43af`。在 `8595252` 重跑 `pnpm run test:memory`：420 项 Python 测试及 39 项子测试、26 项 Node 兼容性测试均通过；SOTA 研发仍仅使用 Python。
+- Python 引擎、回归用例和评估入口以本仓库 `main` 为准。迁移基线为独立仓 `116c43af`。在 `8595252` 重跑 `pnpm run test:memory`：420 项 Python 测试及 39 项子测试、26 项 Node 兼容性测试均通过。随后以 `ab8b066` 验证 `test:memory:integration`（2 项 Python、1 项 Node）及 `examples:memory`（双端均输出 `Project aurora`）；SOTA 研发仍仅使用 Python。
 - 评估入口为 `packages/memory/scripts/eval.py`，本地和 24 服务器共用。
 - 评估资产、模型、历史回执仍在 `liyigang@192.168.110.24` 的 `$HOME/best-memory-eval`。
 - 远端运行使用 `scripts/eval.py --remote liyigang@192.168.110.24`，由本机发送已提交 HEAD 的 Git bundle。
