@@ -171,6 +171,21 @@ def advanced_with_shared_reranker(*, embedding, model, config_file, storage_root
                       reranker=_shared_cross_encoder(embedding), storage_root=storage_root)
 
 
+def preset_with_recency_order(*, embedding, model, config_file, storage_root=None):
+    """按同层同主体最新时间交付，对照统一预设只多一层组装策略。"""
+    if config_file is not None:
+        raise ValueError("The shared Advanced factory uses its fixed SDK configuration")
+    base = advanced_config(offline=False, storage_root=storage_root)
+    bindings = {binding.name: binding for binding in base.bindings}
+    bindings["recency"] = PluginBinding("recency", "recency_order.compose", dependencies={"delegate": "composer"})
+    recall = bindings["recall"]
+    bindings["recall"] = replace(recall, dependencies={**recall.dependencies, "composer": "recency"})
+    registry = builtin_registry()
+    registry.add("host.embedding", "embedding", EmptyConfig, lambda cfg: embedding)
+    registry.add("host.model", "model", EmptyConfig, lambda cfg: model)
+    return BestMemory(replace(base, bindings=tuple(bindings.values())), registry, environ={})
+
+
 def shared_advanced_from_config(*, embedding, model, config_file, storage_root=None, execution_examples=0):
     """以共享重排的 Advanced 为基础，应用宿主明确指定的插件覆盖。"""
     reranker = _shared_cross_encoder(embedding)
