@@ -1825,7 +1825,8 @@ class NativeDialogueArchiveTests(unittest.IsolatedAsyncioTestCase):
                     "shared_gateway": True, "options": {"composer": {"coverage_exempt_layers": ("fact",)}}}
         contexts = {"timeline": "B\nA", "original": "A\nB"}
         pools = {arm: {"context_sha256": fingerprint(context)} for arm, context in contexts.items()}
-        prepared = [((case, "0"), ("0", "When?", "correct", "type", date), contexts, pools)
+        gold_marker, category_marker = "GOLD_ONLY_MARKER", "CATEGORY_ONLY_MARKER"
+        prepared = [((case, "0"), ("0", "When?", gold_marker, category_marker, date), contexts, pools)
                     for case, date in (("first", "2025/07/01"), ("second", "2025/07/02"))]
         with TemporaryDirectory() as root:
             path = Path(root) / "paired.json"
@@ -1897,6 +1898,8 @@ class NativeDialogueArchiveTests(unittest.IsolatedAsyncioTestCase):
         self.assertCountEqual([v for cap, v in seen if cap == 8], [
             f"{date}\n{value}\nWhen?" for date in ("2025/07/01", "2025/07/02") for value in contexts.values()
         ])
+        self.assertTrue(all(gold_marker in content for cap, content in seen if cap == 4))
+        self.assertTrue(all(category_marker not in content for _, content in seen))
         self.assertEqual((result["valid"], result["wins"], result["verified_answer_exchanges"]), (2, 2, 4))
         for cost in result["generation_cost"].values():
             self.assertEqual(cost["answer"]["prompt_tokens"], 42)
