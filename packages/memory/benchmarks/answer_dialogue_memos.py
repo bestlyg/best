@@ -497,6 +497,8 @@ async def main(args):
         )
         if args.reuse_prefetched_retrieval:
             verify_prefetch_host(worker_host, source_host, protocol["model"])
+        if not plan:
+            raise ValueError("Prefetched retrieval has no eligible pairs to score")
         print(json.dumps({"planned": len(prepared), "ready": len(plan), "excluded": len(excluded)}), flush=True)
         return 0
     endpoint = None
