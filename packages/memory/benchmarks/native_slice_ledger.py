@@ -14,11 +14,12 @@ COHORT_FIELDS = (
 )
 
 
-def ledger(shards):
+def ledger(shards, *, include_coverage=False):
     planned_seen = set()
     identity = None
     receipts = set()
     counts = dict(planned=0, valid=0, control=0, candidate=0, wins=0, ties=0, losses=0)
+    attempted = 0
     for directory in shards:
         raw = (directory / "native.json").read_bytes()
         receipt = json.loads(raw)
@@ -50,6 +51,7 @@ def ledger(shards):
             raise ValueError(f"Duplicate or inconsistent planned pairs: {directory}")
         planned_seen.update(planned_keys)
         counts["planned"] += proof["planned"]
+        attempted += len(rows)
         score_fields = {"control": "baseline_correct", "candidate": "candidate_correct", "wins": "wins", "losses": "losses"}
         before = {key: counts[key] for key in score_fields}
         previous_valid = counts["valid"]
@@ -79,6 +81,9 @@ def ledger(shards):
                 or any(type(proof[field]) is not int or proof[field] != counts[key] - before[key]
                        for key, field in score_fields.items())):
             raise ValueError(f"Verification totals differ from paired rows: {directory}")
+    if include_coverage:
+        counts.update(attempted=attempted, retrieval_excluded=counts["planned"] - attempted,
+                      scoring_invalid=attempted - counts["valid"])
     return counts
 
 
@@ -105,8 +110,9 @@ if __name__ == "__main__":
     parser.add_argument("shards", type=Path, nargs="+", help="Explicitly audited pilot directories")
     parser.add_argument("--paired-test", action="store_true", help="Include the exploratory exact McNemar p-value")
     parser.add_argument("--missing-pair-bounds", action="store_true", help="Include worst/best planned-pair score differences")
+    parser.add_argument("--coverage", action="store_true", help="Separate retrieval exclusions from scoring failures")
     args = parser.parse_args()
-    totals = ledger(args.shards)
+    totals = ledger(args.shards, include_coverage=args.coverage)
     if args.paired_test:
         totals["mcnemar_exact_p"] = exact_paired_p(totals["wins"], totals["losses"])
     if args.missing_pair_bounds:

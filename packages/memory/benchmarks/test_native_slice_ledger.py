@@ -62,6 +62,8 @@ def test_failed_arm_is_not_a_loss_or_valid_pair(tmp_path):
     audit.update(receipt_sha256=sha256(raw).hexdigest(), valid=0, invalid=1, baseline_correct=0, losses=0)
     proof.write_text(json.dumps(audit))
     assert ledger([a]) == dict(planned=2, valid=0, control=0, candidate=0, wins=0, ties=0, losses=0)
+    totals = ledger([a], include_coverage=True)
+    assert (totals['attempted'], totals['retrieval_excluded'], totals['scoring_invalid']) == (1, 1, 1)
 
 
 @pytest.mark.parametrize('field,value', [('attempted', 2), ('invalid', 1), ('attempted', True)])
