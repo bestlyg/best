@@ -3,7 +3,13 @@ from hashlib import sha256
 
 import pytest
 
-from native_slice_ledger import ledger
+from native_slice_ledger import exact_paired_p, ledger
+
+
+@pytest.mark.parametrize(('wins', 'losses', 'expected'), [(0, 0, 1), (3, 3, 1), (5, 3, 0.7265625),
+                                                         (3, 5, 0.7265625), (5, 0, 0.0625)])
+def test_exact_paired_p_uses_only_discordant_pairs(wins, losses, expected):
+    assert exact_paired_p(wins, losses) == expected
 
 
 def shard(path, case, control, candidate, *, formal=False, repeat_planned=False, **overrides):

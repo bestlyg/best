@@ -3,6 +3,7 @@
 import json
 from argparse import ArgumentParser
 from hashlib import sha256
+from math import comb
 
 COHORT_FIELDS = (
     "kind", "source_sha256", "dataset_sha256", "model", "budget", "limit", "seed", "omni_commit",
@@ -65,9 +66,20 @@ def ledger(shards):
     return counts
 
 
+def exact_paired_p(wins, losses):
+    """Two-sided exact McNemar p-value; ties are not trials."""
+    discordant = wins + losses
+    return min(1.0, (2 * sum(comb(discordant, i) for i in range(min(wins, losses) + 1))) / (2 ** discordant))
+
+
 if __name__ == "__main__":
     from pathlib import Path
 
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("shards", type=Path, nargs="+", help="Explicitly audited pilot directories")
-    print(json.dumps(ledger(parser.parse_args().shards), sort_keys=True))
+    parser.add_argument("--paired-test", action="store_true", help="Include the exploratory exact McNemar p-value")
+    args = parser.parse_args()
+    totals = ledger(args.shards)
+    if args.paired_test:
+        totals["mcnemar_exact_p"] = exact_paired_p(totals["wins"], totals["losses"])
+    print(json.dumps(totals, sort_keys=True))
