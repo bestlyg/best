@@ -730,7 +730,7 @@ class NativeMemOSDialogueTests(unittest.TestCase):
         endpoint = "http://model.example/v1"
         protocol = {"expected_endpoint_sha256": fingerprint(endpoint), "kind": "locomo", "model": MODEL}
         spec = native.AuxiliaryModels.load(native.DEFAULT_PATH)
-        proof = {"valid": 1, "candidate_correct": 1, "baseline_correct": 0}
+        proof = {"valid": 1, "candidate_correct": 1, "baseline_correct": 0, "wins": 1, "losses": 0}
         with TemporaryDirectory() as directory:
             root = Path(directory)
             gate = native.GenerationGate(root / "gate")
@@ -762,6 +762,7 @@ class NativeMemOSDialogueTests(unittest.TestCase):
                     report = (args.output / "report.md").read_text()
                     self.assertEqual("本轮 SOTA（项目口径）" in report, expected)
                     self.assertIn("计划 1 对，实际评分 1 对，检索阶段排除 0 对，评分无效 0 对，共同有效 1/1 对", report)
+                    self.assertIn("候选 1 胜、0 平、0 负", report)
 
 
 class AdaptiveGenerationTests(unittest.IsolatedAsyncioTestCase):

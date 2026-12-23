@@ -591,7 +591,9 @@ async def main(args):
         if valid:
             a, b = report["candidate_correct"], report["baseline_correct"]
             result += (f"Advanced {a}/{valid}，MemOS OSS {b}/{valid}，"
-                       f"相差 {(a-b)/valid*100:+.2f} 个百分点。\n\n")
+                       f"相差 {(a-b)/valid*100:+.2f} 个百分点；"
+                       f"候选 {report['wins']} 胜、{valid - report['wins'] - report['losses']} 平、"
+                       f"{report['losses']} 负。\n\n")
         # 分阶段检索的实际主机来自绑定到评分回执的 worker 契约。旧归档缺少主机时仍可复核分数。
         matched_prefetch = (args.prefetched_retrieval is None
                             or (prefetched_host == source_host and not args.reuse_advanced_answer))
