@@ -165,7 +165,7 @@ def run_matched_memos(args, key):
     output = (args.output or root / "receipts" / f"{datetime.now():%Y%m%d-%H%M%S.%f}-memos").expanduser().resolve()
     env = dict(os.environ, BEST_MEMORY_API_KEY=key, MODEL_ENDPOINT=args.base_url, PYTHONDONTWRITEBYTECODE="1",
                PYTHONHASHSEED="0", PYTHONPATH=os.pathsep.join([
-                   "src", "benchmarks", ".", str(root / "omni-deps"), str(root / "arena-deps"),
+                   "src", "benchmarks", ".", "../vfs/python/src", str(root / "omni-deps"), str(root / "arena-deps"),
                    str(root / "product-e5-deps"),
                ]))
     if args.candidate_freeze:
@@ -287,7 +287,7 @@ test -z "$(git status --porcelain)"
 echo "远端评估资产  $ASSETS"
 {location}
 export PYTHONDONTWRITEBYTECODE=1 PYTHONHASHSEED=0 BEST_MEMORY_LAUNCH_DIR="$PWD"
-export PYTHONPATH="src:benchmarks:$ASSETS/memoryagentbench-deps:$ASSETS/arena-deps:$ASSETS/product-e5-deps"
+export PYTHONPATH="src:benchmarks:../vfs/python/src:$ASSETS/memoryagentbench-deps:$ASSETS/arena-deps:$ASSETS/product-e5-deps"
 exec "$B/venv/bin/python" {invocation}'''
     if detach:
         run("ssh", "-T", host, detached_command(command, remote_run), input=key_input or b"")
@@ -589,7 +589,7 @@ def main():
         return
 
     env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", PYTHONHASHSEED="0", BEST_MEMORY_LAUNCH_DIR=str(REPO),
-               PYTHONPATH=os.pathsep.join(["src", "benchmarks", str(root / "memoryagentbench-deps"),
+               PYTHONPATH=os.pathsep.join(["src", "benchmarks", "../vfs/python/src", str(root / "memoryagentbench-deps"),
                                            str(root / "arena-deps"), str(root / "product-e5-deps")]))
     with tempfile.TemporaryDirectory(prefix="best-memory-eval-") as temp:
         checkout = Path(temp) / "checkout"
