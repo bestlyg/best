@@ -466,6 +466,7 @@ def verify_generation_gate(gate):
         raise ValueError("Expected an initialized shared generation gate") from error
     if limit < 1:
         raise ValueError("Expected a positive shared generation gate limit")
+    return limit
 
 
 def verify_prefetch_host(worker_host, source_host, model):
@@ -501,7 +502,7 @@ async def main(args):
     gate = GenerationGate(args.generation_gate)
     protocol["generation_gate_sha256"] = gate.identity
     if getattr(args, "check_prefetched_retrieval", False):
-        verify_generation_gate(gate)
+        gate_limit = verify_generation_gate(gate)
         raw, plan, excluded, worker_host = read_prefetch(
             args.prefetched_retrieval, protocol, prepared, histories, spec, reuse=args.reuse_prefetched_retrieval,
         )
@@ -510,6 +511,7 @@ async def main(args):
         if not plan:
             raise ValueError("Prefetched retrieval has no eligible pairs to score")
         print(json.dumps({"planned": len(prepared), "ready": len(plan), "excluded": len(excluded),
+                          "generation_gate_limit_at_check": gate_limit,
                           "retrieval_sha256": sha256(raw).hexdigest(),
                           "source_sha256": protocol["source_sha256"]}), flush=True)
         return 0

@@ -28,6 +28,7 @@ def test_prefetch_check_does_not_create_scoring_output(tmp_path, monkeypatch, ca
             assert asyncio.run(runner.main(args)) == 0
             assert json.loads(capsys.readouterr().out) == {
                 'planned': 2, 'ready': 1, 'excluded': 1, 'source_sha256': 'source-digest',
+                'generation_gate_limit_at_check': 2,
                 'retrieval_sha256': sha256(b'retrieval-bytes').hexdigest(),
             }
         else:
