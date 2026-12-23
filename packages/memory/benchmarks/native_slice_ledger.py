@@ -84,14 +84,27 @@ def exact_paired_p(wins, losses):
     return min(1.0, (2 * sum(comb(discordant, i) for i in range(min(wins, losses) + 1))) / (2 ** discordant))
 
 
+def missing_pair_bounds(totals):
+    """Worst and best score differences in percentage points over all planned pairs."""
+    planned = totals["planned"]
+    if not planned:
+        return None
+    missing = planned - totals["valid"]
+    difference = totals["candidate"] - totals["control"]
+    return [100 * (difference - missing) / planned, 100 * (difference + missing) / planned]
+
+
 if __name__ == "__main__":
     from pathlib import Path
 
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("shards", type=Path, nargs="+", help="Explicitly audited pilot directories")
     parser.add_argument("--paired-test", action="store_true", help="Include the exploratory exact McNemar p-value")
+    parser.add_argument("--missing-pair-bounds", action="store_true", help="Include worst/best planned-pair score differences")
     args = parser.parse_args()
     totals = ledger(args.shards)
     if args.paired_test:
         totals["mcnemar_exact_p"] = exact_paired_p(totals["wins"], totals["losses"])
+    if args.missing_pair_bounds:
+        totals["missing_pair_bounds_pp"] = missing_pair_bounds(totals)
     print(json.dumps(totals, sort_keys=True))

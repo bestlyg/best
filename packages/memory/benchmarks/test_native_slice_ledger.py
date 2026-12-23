@@ -3,7 +3,19 @@ from hashlib import sha256
 
 import pytest
 
-from native_slice_ledger import exact_paired_p, ledger
+from native_slice_ledger import exact_paired_p, ledger, missing_pair_bounds
+
+
+@pytest.mark.parametrize(('counts', 'expected'), [((65, 61, 52, 47), (100 / 65, 900 / 65)),
+                                                   ((5, 5, 0, 1), (-20, -20)),
+                                                   ((5, 0, 0, 0), (-100, 100))])
+def test_missing_pair_bounds(counts, expected):
+    totals = dict(zip(('planned', 'valid', 'candidate', 'control'), counts, strict=True))
+    assert missing_pair_bounds(totals) == pytest.approx(expected)
+
+
+def test_missing_pair_bounds_are_undefined_without_planned_pairs():
+    assert missing_pair_bounds({'planned': 0}) is None
 
 
 @pytest.mark.parametrize(('wins', 'losses', 'expected'), [(0, 0, 1), (3, 3, 1), (5, 3, 0.7265625),
