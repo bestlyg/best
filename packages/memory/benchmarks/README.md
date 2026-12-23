@@ -348,6 +348,23 @@ uv run --no-project scripts/eval.py --panels locomo --tier dev-pool \
 
 保持冻结题单、SDK 装配和模型参数。形成、索引、召回照常执行，正文与版本、SQLite 数据库、向量索引和实际模型收件保存在本轮目录。准备阶段不读取发布竞品上下文，也不运行答题和裁判。报告显示已复原的上下文数量和缺档数，`locomo.native-review.json` 保存独立核验。后续将 `"$CANDIDATE_ARCHIVE/locomo.json"` 传给 `answer_dialogue_memos.py --source`，完整开发版的题单使用本轮归档的 `locomo-public-histories.json`。准备目录只有证据交付结果，准确率由双臂原生配对结算。
 
+复用完整开发题单的已核验 MemOS 前置检索时，先在 24 从主仓的 `packages/memory` 运行离线检查。`$B` 是评估资产根，`$CANDIDATE_ARCHIVE`、`$GATE`、`$MEMOS_PREFETCH` 分别指向冻结的候选归档目录、原共享生成准入目录和前置检索 `retrieval.json`；`$SCORING_OUTPUT` 是尚未创建的评分目录：
+
+```bash
+OMNI="$B/upstream/OmniMemEval-ff13e4a5"
+PYTHONPATH="src:../vfs/python/src:benchmarks:$B/omni-deps" \
+  "$B/omni-venv/bin/python" benchmarks/answer_dialogue_memos.py \
+  --source "$CANDIDATE_ARCHIVE/locomo.json" \
+  --panels "$CANDIDATE_ARCHIVE/locomo-public-histories.json" \
+  --dataset "$OMNI/data/locomo/locomo10.json" --omni "$OMNI" \
+  --auxiliary-config benchmarks/askbi_auxiliary.toml --generation-gate "$GATE" \
+  --output "$SCORING_OUTPUT" --count 1307 \
+  --prefetched-retrieval "$MEMOS_PREFETCH" --reuse-prefetched-retrieval \
+  --check-prefetched-retrieval
+```
+
+全量复用应省略 `--history-offset`；显式 `0` 会生成分片协议，不能和没有分片字段的全量前置检索混用。检查不需要模型凭据、不创建评分目录，`ready` 是待评分数而非共同有效数。在线运行沿用同一输入，移除 `--check-prefetched-retrieval`，由宿主安全注入已冻结的网关环境；两臂重新答题和判分，不复用历史分数。
+
 要复用形成结果，可在上述归档命令追加 `--save-snapshots`。首次召回前封存 SQLite、正文和向量库。快照完成且每题通过归档核验后，用同一命令、同一题单和配置追加 `--compare-from "$CANDIDATE_ARCHIVE"`，将 `--output` 改为新的目录，并省去 `--save-snapshots`。两轮在同一评估机运行，使用同一候选配置、辅助模型、准入目录和预算。复跑从副本进行真实召回，沿用原形成记录的摘要。本轮形成调用数为零，原生核验会检查。答题和判分仍由后续原生配对入口负责。若需要改变形成策略，应先用新配置重新生成快照。
 
 24 上用 `ecd000a` 从统一入口跑通两轮同配置合成对话。首次准备实际完成 2 次 Qwen 形成请求，恢复轮为 0 次。三份入模上下文、选材摘要及引用顺序逐项一致，两轮各核验 3 次真实 alime 重排，答题和判分调用均为 0。两轮 CLI 墙钟分别为 27.19 秒和 17.70 秒，包含环境预检和共享网关等待。评估测试 119 项通过。回执在 `phase1-frozen-winners-X21K24gP/native-formation-snapshot-cli-6PRO29Pb/verified.json`，SHA-256 为 `eb68a237a7012539041c6456b9dc587093e5d71484562d962549a060c5ae4229`。
