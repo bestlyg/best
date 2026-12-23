@@ -363,6 +363,8 @@ PYTHONPATH="src:../vfs/python/src:benchmarks:$B/omni-deps" \
   --check-prefetched-retrieval
 ```
 
+若要求逐题核验实际发出的检索查询，在离线预检和在线评分中均传 `--require-query-provenance`。本节列出的旧全量 MemOS 检索原件没有 `memos_recall_input` 或 `recall_query_sha256`，在严格模式下会被拒绝，须用当前运行器和专用 MemOS worker 重新采集，不给历史回执补写摘要。通过这一检查不等于核验了所有答题提示。
+
 全量复用应省略 `--history-offset`；显式 `0` 会生成分片协议，不能和没有分片字段的全量前置检索混用。检查不需要模型凭据、不创建评分目录，`ready` 是待评分数而非共同有效数。24 上以 `789b060` 复核全量原件，`receipts/locomo-prefetch-cli-w8q1BYsQ/preflight.json` 记录计划 1307、待评分 1303、排除 4，且检查时共享生成并发上限为 2；未创建评分目录。`103b028` 复验回执 `receipts/locomo-prefetch-cli-iQIk1ktb/preflight.json` 另外记录四项排除均为 `missing_validated_advanced_context`；原归档的阶段记录显示对应候选向量查询超时，而非 MemOS 前置检索失败。预检输出 `source_sha256` 和 `retrieval_sha256`，启动评分前用它们确认仍使用同一候选归档和前置检索原件；当前 24 全量归档的两个摘要分别为 `7363e0bcd6645398946b8255d18f6f8556a09c77f8c0ebb369a9c00d4cee62a2` 和 `5782cbdbe63fcaeea846604f201a12ef6fc306b988ed6ef8d3dee53b0125f8dd`。在线运行沿用同一输入，移除 `--check-prefetched-retrieval`，由宿主安全注入已冻结的网关环境；两臂重新答题和判分，不复用历史分数。24 上较早的 1307 题评分审计记录了两臂合计 5,628 次调用、11.49 小时累计 worker 耗时（`elapsed_scope=worker_seconds`），不等于本轮预计墙钟时间。全量评分若中断，保留原目录，按上文用相同冻结输入及提交、`--resume-native-from` 和新输出目录接续，不另起一轮重新评分已提交配对。
 
 要复用形成结果，可在上述归档命令追加 `--save-snapshots`。首次召回前封存 SQLite、正文和向量库。快照完成且每题通过归档核验后，用同一命令、同一题单和配置追加 `--compare-from "$CANDIDATE_ARCHIVE"`，将 `--output` 改为新的目录，并省去 `--save-snapshots`。两轮在同一评估机运行，使用同一候选配置、辅助模型、准入目录和预算。复跑从副本进行真实召回，沿用原形成记录的摘要。本轮形成调用数为零，原生核验会检查。答题和判分仍由后续原生配对入口负责。若需要改变形成策略，应先用新配置重新生成快照。
