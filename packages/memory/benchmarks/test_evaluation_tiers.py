@@ -666,6 +666,15 @@ class NativeMemOSDialogueTests(unittest.TestCase):
             checkpoint.write_text(json.dumps({**record, "protocol": prefetch_protocol(scoring)}))
             _, plan, excluded, host = read_prefetch(checkpoint, scoring, prepared, histories, spec)
             self.assertEqual((len(plan), excluded, host), (1, [], None))
+            _, strict_plan, strict_excluded, _ = read_prefetch(
+                checkpoint, scoring, prepared, histories, spec, require_query_provenance=True,
+            )
+            self.assertEqual((strict_plan, strict_excluded), (plan, excluded))
+            for invalid_query_digest in (None, sha256(b"Question plus an injected hint").hexdigest()):
+                wrong = dict(row, recall_query_sha256=invalid_query_digest)
+                checkpoint.write_text(json.dumps({**record, "rows": [wrong], "protocol": prefetch_protocol(scoring)}))
+                with self.assertRaisesRegex(ValueError, "differs from the original question"):
+                    read_prefetch(checkpoint, scoring, prepared, histories, spec, require_query_provenance=True)
             worker = dict(contract, environment={"host": "T440-24"})
             checkpoint.write_text(json.dumps({**record, "worker": worker, "protocol": prefetch_protocol(scoring)}))
             _, plan, excluded, host = read_prefetch(checkpoint, scoring, prepared, histories, spec)
