@@ -747,7 +747,7 @@ class NativeMemOSDialogueTests(unittest.TestCase):
                         prefetch_retrieval=False, prefetched_retrieval=root / "prefetch.json",
                         reuse_memos_from=None, reanswer_incomplete_from=None, reuse_advanced_answer=reuse,
                         reuse_prefetched_retrieval=False,
-                        audit_only=False, count=1, generation_gate=gate.directory,
+                        audit_only=False, count=2, generation_gate=gate.directory,
                         output=root / f"case-{index}", omni=root,
                     )
                     with (
@@ -756,7 +756,7 @@ class NativeMemOSDialogueTests(unittest.TestCase):
                         patch.object(native, "frozen_inputs", new=AsyncMock(
                             return_value=({}, {}, dict(protocol, source_sha256="source"), spec, {}, "T440-24")
                         )),
-                        patch.object(native, "read_prefetch", return_value=(b"{}", [("question",)], [], worker_host)),
+                        patch.object(native, "read_prefetch", return_value=(b"{}", [("question",)], ["excluded"], worker_host)),
                         patch.object(native, "load_omni"),
                         patch.object(native, "run", new=AsyncMock()),
                         patch.object(native, "audit", new=AsyncMock(return_value=proof)),
@@ -765,7 +765,8 @@ class NativeMemOSDialogueTests(unittest.TestCase):
                         self.assertEqual(asyncio.run(native.main(args)), 0)
                     report = (args.output / "report.md").read_text()
                     self.assertEqual("本轮 SOTA（项目口径）" in report, expected)
-                    self.assertIn("计划 1 对，实际评分 1 对，检索阶段排除 0 对，评分无效 0 对，共同有效 1/1 对", report)
+                    self.assertIn("计划 2 对，实际评分 1 对，检索阶段排除 1 对，评分无效 0 对，共同有效 1/2 对", report)
+                    self.assertIn("计入检索排除的情形界限为 +0.00 至 +100.00 个百分点", report)
                     self.assertIn("候选 1 胜、0 平、0 负", report)
                     self.assertIn("+100.00 至 +100.00 个百分点；不含检索阶段排除，不是置信区间", report)
                     self.assertIn("开发批次判定（不等同于正式留出验收）", report)

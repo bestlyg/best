@@ -599,6 +599,13 @@ async def main(args):
             result += (f"按实际评分题计算，计入缺失判分的情形界限为 "
                        f"{low * 100:+.2f} 至 {high * 100:+.2f} 个百分点；"
                        "不含检索阶段排除，不是置信区间。\n\n")
+        if excluded:
+            # Keep verified one-sided grades and bound each retrieval exclusion by ±1.
+            low, high = report.get("all_attempted_difference_bounds") or (0, 0)
+            low = (low * len(plan) - len(excluded)) / args.count
+            high = (high * len(plan) + len(excluded)) / args.count
+            result += (f"按全部计划题计算，计入检索排除的情形界限为 "
+                       f"{low * 100:+.2f} 至 {high * 100:+.2f} 个百分点，不是置信区间。\n\n")
         # 分阶段检索的实际主机来自绑定到评分回执的 worker 契约。旧归档缺少主机时仍可复核分数。
         matched_prefetch = (args.prefetched_retrieval is None
                             or (prefetched_host == source_host and not args.reuse_advanced_answer))
