@@ -372,7 +372,9 @@ def verify_prefetch_protocol(original, expected, *, reuse=False):
             or not expected.get("frozen_candidate_protocol_sha256")
             or {key: value for key, value in original.items() if key not in candidate_fields}
             != {key: value for key, value in expected.items() if key not in candidate_fields}):
-        raise ValueError("MemOS prefetch contract changed")
+        changed = sorted(key for key in (original.keys() | expected.keys()) - candidate_fields
+                         if key not in original or key not in expected or original[key] != expected[key])
+        raise ValueError(f"MemOS prefetch contract changed: {', '.join(changed) or 'missing frozen protocol digest'}")
 
 
 def read_prefetch(path, protocol, prepared, histories, spec, *, reuse=False):
@@ -474,6 +476,16 @@ async def main(args):
         args, reuse=args.reuse_advanced_answer, prefetch=ahead)
     gate = GenerationGate(args.generation_gate)
     protocol["generation_gate_sha256"] = gate.identity
+    if getattr(args, "check_prefetched_retrieval", False):
+        _, plan, excluded, worker_host = read_prefetch(
+            args.prefetched_retrieval, protocol, prepared, histories, spec, reuse=args.reuse_prefetched_retrieval,
+        )
+        if args.reuse_prefetched_retrieval and not (
+            worker_host == source_host == platform.node() and shared_environment(source_host, protocol["model"])
+        ):
+            raise ValueError("Reused MemOS prefetch requires a matching native worker and scoring host")
+        print(json.dumps({"planned": len(prepared), "ready": len(plan), "excluded": len(excluded)}), flush=True)
+        return 0
     endpoint = None
     if not args.audit_only:
         endpoint = os.environ["MODEL_ENDPOINT"]
@@ -592,6 +604,8 @@ if __name__ == "__main__":
     parser.add_argument("--worker")
     parser.add_argument("--worker-audit", type=Path)
     parser.add_argument("--audit-only", action="store_true")
+    parser.add_argument("--check-prefetched-retrieval", action="store_true",
+                        help="Validate pairing inputs offline without writing output or calling models")
     parser.add_argument("--resume-native-from", type=Path,
                         help="Continue interrupted scoring with the same frozen retrieval and candidate receipt")
     parser.add_argument("--reuse-advanced-answer", action="store_true")
@@ -606,6 +620,9 @@ if __name__ == "__main__":
     add_answer_jobs(parser)
     args = parser.parse_args()
     archived_source = args.reuse_memos_from or args.prefetched_retrieval or args.reanswer_incomplete_from
+    if args.check_prefetched_retrieval and (not args.prefetched_retrieval or args.audit_only
+                                           or args.resume_native_from or args.reuse_advanced_answer):
+        parser.error("Offline prefetch checks require --prefetched-retrieval and no scoring or audit mode")
     if args.reuse_prefetched_retrieval and (not args.prefetched_retrieval or args.reuse_advanced_answer):
         parser.error("Prefetch reuse requires --prefetched-retrieval and fresh answers from both arms")
     if args.resume_native_from and (not args.prefetched_retrieval or args.audit_only):
