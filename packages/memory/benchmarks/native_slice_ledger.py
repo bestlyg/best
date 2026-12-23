@@ -1,0 +1,48 @@
+"""Summarize explicitly selected, verified native development shards offline."""
+
+import json
+from argparse import ArgumentParser
+from hashlib import sha256
+
+
+def ledger(shards):
+    seen = set()
+    identity = None
+    counts = dict(planned=0, valid=0, control=0, candidate=0, wins=0, ties=0, losses=0)
+    for directory in shards:
+        raw = (directory / "native.json").read_bytes()
+        receipt = json.loads(raw)
+        proof = json.loads((directory / "verification.json").read_bytes())
+        protocol = receipt["protocol"]
+        rows = receipt["rows"]
+        if (proof["receipt_sha256"] != sha256(raw).hexdigest()
+                or protocol["memos_receipt_sha256"] != sha256((directory / "retrieval.json").read_bytes()).hexdigest()
+                or proof["formal"] is not False or protocol["formal"] is not False
+                or proof["valid"] != len(rows) or proof["planned"] < len(rows)):
+            raise ValueError(f"Unverified development shard: {directory}")
+        current = tuple(protocol[k] for k in ("kind", "source_sha256", "dataset_sha256", "model", "budget", "limit"))
+        if identity is not None and current != identity:
+            raise ValueError(f"Different development cohort: {directory}")
+        identity = current
+        counts["planned"] += proof["planned"]
+        for row in rows:
+            key = row["case"], str(row["index"])
+            control, candidate = (row["arms"][arm]["correct"] for arm in ("memos-oss", "configured"))
+            if key in seen or type(control) is not bool or type(candidate) is not bool:
+                raise ValueError(f"Duplicate or invalid pair: {key}")
+            seen.add(key)
+            counts["valid"] += 1
+            counts["control"] += control
+            counts["candidate"] += candidate
+            counts["wins"] += candidate > control
+            counts["ties"] += candidate == control
+            counts["losses"] += candidate < control
+    return counts
+
+
+if __name__ == "__main__":
+    from pathlib import Path
+
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument("shards", type=Path, nargs="+", help="Explicitly audited pilot directories")
+    print(json.dumps(ledger(parser.parse_args().shards), sort_keys=True))
