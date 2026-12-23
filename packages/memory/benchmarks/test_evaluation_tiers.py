@@ -780,6 +780,7 @@ class NativeMemOSDialogueTests(unittest.TestCase):
                     self.assertIn("计划 2 对，实际评分 1 对，检索阶段排除 1 对，评分无效 0 对，共同有效 1/2 对", report)
                     self.assertIn("计入检索排除的情形界限为 +0.00 至 +100.00 个百分点", report)
                     self.assertIn("候选 1 胜、0 平、0 负", report)
+                    self.assertIn("检索回执缺少实际出站查询溯源", report)
                     self.assertIn("+100.00 至 +100.00 个百分点；不含检索阶段排除，不是置信区间", report)
                     self.assertIn("开发批次判定（不等同于正式留出验收）", report)
                     self.assertIn("距 100 个共同有效配对还差 99 对，本批不能用于正式验收", report)

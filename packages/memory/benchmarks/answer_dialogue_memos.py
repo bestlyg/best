@@ -626,6 +626,11 @@ async def main(args):
         print(decision, file=sys.stderr)
         execution = ("MemOS OSS 复用原生写入和检索回执，历史耗时不计入本轮。"
                      if args.reuse_memos_from else "MemOS OSS 从相同可见历史原生写入和查询。")
+        recall_input = json.loads(retrieval.read_bytes()).get("memos_recall_input")
+        if recall_input == MEMOS_RECALL_INPUT:
+            execution += "已核对成功检索的实际出站查询摘要；这不是答题提示审计。"
+        else:
+            execution += "检索回执缺少实际出站查询溯源，不据此认定查询无附加提示。"
         if args.prefetched_retrieval:
             execution += f"MemOS 在 {prefetched_host or '未记录的主机'} 提前写入与召回。"
             if args.reuse_prefetched_retrieval:
