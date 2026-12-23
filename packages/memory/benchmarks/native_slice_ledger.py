@@ -34,7 +34,7 @@ def ledger(shards):
                 or protocol["shared_gateway"] is not True
                 or protocol["endpoint_sha256"] != protocol["expected_endpoint_sha256"]
                 or type(proof["valid"]) is not int or type(proof["planned"]) is not int
-                or proof["valid"] != len(rows) or proof["planned"] < len(rows)):
+                or not 0 <= proof["valid"] <= len(rows) <= proof["planned"]):
             raise ValueError(f"Unverified development shard: {directory}")
         if digest in receipts:
             raise ValueError(f"Duplicate shard receipt: {directory}")
@@ -51,20 +51,27 @@ def ledger(shards):
         counts["planned"] += proof["planned"]
         score_fields = {"control": "baseline_correct", "candidate": "candidate_correct", "wins": "wins", "losses": "losses"}
         before = {key: counts[key] for key in score_fields}
+        previous_valid = counts["valid"]
         for row in rows:
             key = row["case"], str(row["index"])
-            control, candidate = (row["arms"][arm]["correct"] for arm in ("memos-oss", "configured"))
-            if key not in planned_keys or key in seen or type(control) is not bool or type(candidate) is not bool:
+            if key not in planned_keys or key in seen:
                 raise ValueError(f"Duplicate or invalid pair: {key}")
             seen.add(key)
+            arms = [row["arms"][name] for name in ("memos-oss", "configured")]
+            if any("error" in arm for arm in arms):
+                continue
+            control, candidate = (arm.get("correct") for arm in arms)
+            if type(control) is not bool or type(candidate) is not bool:
+                raise ValueError(f"Missing Boolean verdict for successful pair: {key}")
             counts["valid"] += 1
             counts["control"] += control
             counts["candidate"] += candidate
             counts["wins"] += candidate > control
             counts["ties"] += candidate == control
             counts["losses"] += candidate < control
-        if any(type(proof[field]) is not int or proof[field] != counts[key] - before[key]
-               for key, field in score_fields.items()):
+        if (proof["valid"] != counts["valid"] - previous_valid
+                or any(type(proof[field]) is not int or proof[field] != counts[key] - before[key]
+                       for key, field in score_fields.items())):
             raise ValueError(f"Verification totals differ from paired rows: {directory}")
     return counts
 

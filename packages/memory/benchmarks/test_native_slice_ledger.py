@@ -38,6 +38,19 @@ def shard(path, case, control, candidate, *, formal=False, repeat_planned=False,
     return path
 
 
+def test_failed_arm_is_not_a_loss_or_valid_pair(tmp_path):
+    a = shard(tmp_path / 'a', 'a', True, False)
+    native, proof = a / 'native.json', a / 'verification.json'
+    receipt = json.loads(native.read_bytes())
+    receipt['rows'][0]['arms']['configured'] = {'error': 'EmptyLengthLimitError', 'error_stage': 'answer'}
+    raw = json.dumps(receipt).encode()
+    native.write_bytes(raw)
+    audit = json.loads(proof.read_bytes())
+    audit.update(receipt_sha256=sha256(raw).hexdigest(), valid=0, baseline_correct=0, losses=0)
+    proof.write_text(json.dumps(audit))
+    assert ledger([a]) == dict(planned=2, valid=0, control=0, candidate=0, wins=0, ties=0, losses=0)
+
+
 def test_rejects_duplicate_retrieval_row_even_when_unique_count_matches(tmp_path):
     a = shard(tmp_path / 'a', 'a', True, False, repeat_planned=True)
     with pytest.raises(ValueError, match='Duplicate or inconsistent planned pairs'):
