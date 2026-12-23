@@ -101,6 +101,27 @@ def test_online_archived_input_mismatch_does_not_create_receipt(tmp_path, monkey
     assert not args.output.exists()
 
 
+def test_strict_online_launch_rejects_real_legacy_receipt_before_output(tmp_path, monkeypatch):
+    endpoint = 'https://gateway.example.invalid/v1'
+    monkeypatch.setenv('MODEL_ENDPOINT', endpoint)
+    monkeypatch.setenv('BEST_MEMORY_API_KEY', 'fixture')
+    gate = runner.GenerationGate(tmp_path / 'gate')
+    gate.set_limit(1)
+    receipt = tmp_path / 'retrieval.json'
+    receipt.write_text(json.dumps({'protocol': {}, 'rows': []}))
+    args = Namespace(audit_only=False, prefetch_retrieval=False, reuse_advanced_answer=False,
+                     generation_gate=gate.directory, output=tmp_path / 'scoring', prefetched_retrieval=receipt,
+                     reuse_memos_from=None, reanswer_incomplete_from=None, reuse_prefetched_retrieval=True,
+                     require_query_provenance=True)
+    protocol = {'expected_endpoint_sha256': runner.fingerprint(endpoint)}
+    with (patch.object(runner, 'frozen_inputs', AsyncMock(return_value=({}, {}, protocol, None, {}, 'host'))),
+          patch.object(runner, 'run', AsyncMock()) as scoring,
+          pytest.raises(ValueError, match='lacks verified outgoing query provenance')):
+        asyncio.run(runner.main(args))
+    scoring.assert_not_awaited()
+    assert not args.output.exists()
+
+
 @pytest.mark.parametrize('limit', [None, '', 'garbled', '0', '-1'])
 def test_generation_gate_rejects_unusable_capacity(tmp_path, limit):
     if limit is not None:
