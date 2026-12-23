@@ -2,6 +2,10 @@
 
 Python 迁移基线记录在 [README](README.md)。SOTA 研发和评估入口随 Python 一起维护：[GOAL](GOAL.md)、[benchmarks](benchmarks/) 和 [scripts/eval.py](scripts/eval.py)。迁移时先对照源提交，避免覆盖主仓库中已有的修改；共享 SDK 仍只保留通用算法、适配接口和可在本机运行的回归用例。
 
+## 历史提交引用
+
+迁移前的工作在独立仓 `bestlyg/best-memory` 上完成，`benchmarks/` 和 `docs/guides/` 里指向该仓的提交链接保留为历史引用：那些提交不在本仓，内容对应当时的运行回执。迁移基线是 `116c43af`，从那时起的改动都记录在本仓。新增报告里的文件页链接由 `benchmarks/evaluation_display.py` 从当前检出的远端推导，运行时必须指向本仓。
+
 ## 如何判断是否对齐
 
 [插件清单](contracts/coverage.toml)逐项跟踪 Python 内置注册表。每项只归到一个状态。运行 `pnpm run test:memory` 时会检查注册表与清单是否一致。清单中的数字仅反映插件项，不能按比例换算整个引擎的完成度。
