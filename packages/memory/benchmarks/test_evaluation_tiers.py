@@ -763,6 +763,7 @@ class NativeMemOSDialogueTests(unittest.TestCase):
                     self.assertEqual("本轮 SOTA（项目口径）" in report, expected)
                     self.assertIn("计划 1 对，实际评分 1 对，检索阶段排除 0 对，评分无效 0 对，共同有效 1/1 对", report)
                     self.assertIn("候选 1 胜、0 平、0 负", report)
+                    self.assertIn("开发批次判定（不等同于正式留出验收）", report)
                     self.assertIn("距 100 个共同有效配对还差 99 对，本批不能用于正式验收", report)
 
 
