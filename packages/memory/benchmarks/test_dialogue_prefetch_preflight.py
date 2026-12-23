@@ -23,12 +23,13 @@ def test_prefetch_check_does_not_create_scoring_output(tmp_path, monkeypatch, ca
     args = Namespace(audit_only=False, prefetch_retrieval=False, reuse_advanced_answer=False,
                      generation_gate=tmp_path / 'gate', check_prefetched_retrieval=True,
                      prefetched_retrieval=tmp_path / 'retrieval.json', reuse_prefetched_retrieval=True,
+                     require_query_provenance=True,
                      output=tmp_path / 'scoring')
     with (patch.object(runner, 'frozen_inputs', AsyncMock(return_value=(
             {'a': 1, 'b': 2}, {}, {'model': 'qwen', 'source_sha256': 'source-digest'}, None, {}, 'host'))),
           patch.object(runner, 'read_prefetch', return_value=(
               b'retrieval-bytes', ['a'] if ready else [],
-              [{'reason': 'missing_validated_advanced_context'}] * (1 if ready else 2), 'host')),
+               [{'reason': 'missing_validated_advanced_context'}] * (1 if ready else 2), 'host')) as read_prefetch,
           patch.object(runner.platform, 'node', return_value='host'),
           patch.object(runner, 'shared_environment', return_value=True),
           patch.object(runner, 'run', AsyncMock()) as scoring):
@@ -44,6 +45,7 @@ def test_prefetch_check_does_not_create_scoring_output(tmp_path, monkeypatch, ca
             with pytest.raises(ValueError, match='no eligible pairs'):
                 asyncio.run(runner.main(args))
     scoring.assert_not_awaited()
+    assert read_prefetch.call_args.kwargs == {'reuse': True, 'require_query_provenance': True}
     assert not args.output.exists()
 
 
