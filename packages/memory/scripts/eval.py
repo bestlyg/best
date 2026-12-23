@@ -231,8 +231,10 @@ def evaluation_config_path(path, *, remote, revision):
         return path
     if ".." in path.parts or not path.parts:
         raise ValueError("expected a path inside the committed checkout")
+    prefix = subprocess.check_output(["git", "-C", REPO, "rev-parse", "--show-prefix"], text=True).rstrip("\n")
+    tree_path = f":(literal){prefix}{path.as_posix()}"
     entry = subprocess.check_output(
-        ["git", "-C", REPO, "ls-tree", "-z", "--full-tree", revision, "--", f":(literal){path.as_posix()}"],
+        ["git", "-C", REPO, "ls-tree", "-z", "--full-tree", revision, "--", tree_path],
     )
     if not entry.startswith((b"100644 blob ", b"100755 blob ")):
         raise ValueError("relative TOML must be a regular file in the committed checkout")
