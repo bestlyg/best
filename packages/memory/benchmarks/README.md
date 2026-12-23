@@ -46,7 +46,14 @@ FactCon 共享向量链路两侧采用相同的传输规则。连接断开、超
 
 评估协议和展示层的回归在 `benchmarks/` 内，前缀同上：`uv run --no-project python -m pytest benchmarks`。`benchmarks/conftest.py` 把同目录、`packages/memory`、`packages/memory/python/src` 和 BestVFS 源码加入 `sys.path`，因此在主仓任意工作目录都能解析 `examples.evaluation_candidate` 与同目录模块。缺第三方依赖时用 `uv run --with requests --with pyyaml --with tiktoken --with rank_bm25 --with 'httpx[socks]' --with onnxruntime` 追加，不改锁文件。
 
-仍依赖评估主机的内容单独失败，不计为协议回归：WebShop 商品库路径、首次召回前快照的本地目录（macOS 的 `/var` 与 `/private/var` 解析不同）、Tokenizers 元数据，以及宿主代理变量里带端口的环境。
+从主仓根目录可运行下面的离线协议回归，不改锁文件、不调用模型。macOS 上使用真实临时目录，避免快照路径经过 `/var` 的符号链接；`NO_PROXY` 和 `no_proxy` 只对此测试进程生效，避免继承宿主代理设置。Linux 可省略 `TMPDIR`。
+
+```bash
+NO_PROXY='*' no_proxy='*' TMPDIR=/private/tmp uv run --locked \
+  --with requests --with pyyaml --with tiktoken --with rank_bm25 \
+  --with onnxruntime --with tokenizers \
+  python -m pytest -q packages/memory/benchmarks
+```
 
 配对时 ALFWorld 指定 `--alfworld-baseline skill_nudge_stream_icl`，Travel 指定隔离的 `--travel-hy-memory-url`。Persona 使用 `--memos-worker-pool`，不要再指定数量。LoCoMo 先用 `--archive-for-native-answers`，再用下文的 `answer_dialogue_memos.py` 进行原生配对。基础线、公开归档和未审核的原生结果单列。
 
