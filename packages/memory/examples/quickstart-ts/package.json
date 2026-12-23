@@ -1,0 +1,7 @@
+{
+  "name": "best-memory-quickstart-ts",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node main.ts" },
+  "dependencies": { "best-memory": "workspace:*" }
+}

@@ -1,6 +1,6 @@
 # Best
 
-> Python 和 TypeScript 开发工具集。两个产品可以单独安装。读取任务对应的纯文本指南可以获取安装命令、导入、完整示例和权限说明。
+> Python 和 TypeScript 开发工具集。按需选择文件、执行和记忆能力。读取任务对应的纯文本指南可以获取安装命令、导入、完整示例和权限说明。
 
 ## BestVFS
 
@@ -18,6 +18,14 @@
 - 安装与示例 https://bestlyg.github.io/best/guide.md
 - Python API https://bestlyg.github.io/best/api/python.md
 - TypeScript API https://bestlyg.github.io/best/api/typescript.md
+
+## BestMemory
+
+管理按空间授权的来源和派生记忆。当前开发版使用本地工作区。
+
+- AI 指南 https://bestlyg.github.io/best/memory/llms.txt
+- 本地示例 https://bestlyg.github.io/best/memory/guide.md
+- 双端范围 https://bestlyg.github.io/best/memory/parity.md
 
 ## 组合与开发
 

@@ -1,0 +1,26 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "best-memory"
+version = "0.1.0"
+description = "Composable evidence-based memory engine"
+requires-python = ">=3.11"
+classifiers = ["Private :: Do Not Upload"]
+dependencies = ["best-vfs>=0.1.1,<0.2"]
+
+[project.optional-dependencies]
+vector = ["numpy>=1.24"]
+evaluation = ["openai>=1.50,<3", "numpy>=1.24"]
+server = ["fastapi>=0.115,<1", "pydantic>=2.9,<3", "uvicorn>=0.32,<1"]
+
+[project.scripts]
+best-memory = "best_memory_server.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/best_memory", "src/best_memory_server"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100

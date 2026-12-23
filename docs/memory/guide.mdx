@@ -1,0 +1,74 @@
+import { Tabs, Tab } from "@rspress/core/theme"
+import AiGuide from "../../theme/AiGuide"
+
+# 快速开始
+
+这个例子把一条带版本的消息放进私人笔记，然后用关键词找回它。两个 SDK 都在本进程运行，不需要模型、HTTP 服务或沙箱。
+
+<AiGuide product="memory" />
+
+## 从本地工作区启动
+
+开发版从包含 `packages/memory` 的工作区运行。根目录先执行 `uv sync --locked` 和 `pnpm install --frozen-lockfile --ignore-scripts`，然后执行 `pnpm run build:memory`。也可以用 `pnpm run examples:memory` 依次运行两端。
+
+## 写入与召回
+
+<Tabs>
+<Tab label="Python">
+
+在 `packages/memory/examples/quickstart-py` 下执行 `uv run --locked python main.py`。
+
+```python
+import asyncio
+
+from best_memory import AccessContext, BestMemory, Source, SourceRef, SpaceRef
+
+
+async def main():
+    space = SpaceRef("demo", "notes")
+    access = AccessContext("demo", "alice", {space}, {space})
+    source = Source(SourceRef(space, "inline", "message", "1"), {}, "alice", None, "Project aurora")
+    async with BestMemory(environ={}) as app:
+        await app.engine.observe(access, space, [source])
+        for evidence in await app.engine.recall(access, "aurora", 256):
+            print(evidence.text)
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
+```
+
+</Tab>
+<Tab label="TypeScript">
+
+在 `packages/memory/examples/quickstart-ts` 下用 Node.js 24 执行 `pnpm start`。
+
+```ts
+import { AccessContext, BestMemory, SourceRef, SpaceRef } from "best-memory";
+
+const space = new SpaceRef("demo", "notes");
+const access = new AccessContext("demo", "alice", [space], [space]);
+const source = {
+  ref: new SourceRef(space, "inline", "message", "1"),
+  speaker: "alice",
+  text: "Project aurora",
+};
+const app = await new BestMemory().start();
+try {
+  await app.engine.observe(access, space, [source]);
+  for (const evidence of await app.engine.recall(access, "aurora", 256)) {
+    console.log(evidence.text);
+  }
+} finally {
+  await app.close();
+}
+```
+
+</Tab>
+</Tabs>
+
+两端都应输出 `Project aurora`。关键词检索直接命中来源。只有在需要保留事实、经历或摘要时才需要生成派生记忆。
+
+## 改成自己的数据
+
+把示例里的租户、身份和空间换成由宿主解析的授权结果。每个外部对象使用稳定的来源 ID，内容变更时更换版本。示例默认将数据保存在进程内，关闭后即释放。要跨进程保留，请阅读[正文存储](./vfs)和[版本控制](./access)。

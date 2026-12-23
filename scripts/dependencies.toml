@@ -4,9 +4,14 @@ reviewed = 2026-12-18
 # Runtime scopes are core, peer (opt-in on Node) and extra:<name> (Python).
 # dev includes the workspace, tests and example toolchains. example is application code only.
 [review]
-"py:pydantic" = { scopes = ["core", "example"], tier = "P1", repo = "pydantic/pydantic", stars = 30000, maintained = true, reason = "Public Command validation and model types" }
+# Optional BestMemory adapters, verified 2026-12-23.
+"py:fastapi" = { scopes = ["extra:server"], tier = "P1", repo = "fastapi/fastapi", stars = 105656, maintained = true, reason = "Typed HTTP service routes" }
+"py:uvicorn" = { scopes = ["extra:server"], tier = "P1", repo = "Kludex/uvicorn", stars = 11227, maintained = true, reason = "ASGI server for the optional memory CLI" }
+"py:openai" = { scopes = ["extra:evaluation"], tier = "P2", repo = "openai/openai-python", reason = "Official OpenAI SDK for host-configured evaluation" }
+"py:numpy" = { scopes = ["extra:evaluation", "extra:vector"], tier = "P1", repo = "numpy/numpy", stars = 33761, maintained = true, reason = "Batched vector operations" }
+"py:pydantic" = { scopes = ["core", "example", "extra:server"], tier = "P1", repo = "pydantic/pydantic", stars = 30000, maintained = true, reason = "Public Command validation and model types" }
 "npm:zod" = { scopes = ["core", "dev", "example", "console"], tier = "P1", repo = "colinhacks/zod", stars = 44600, maintained = true, reason = "Public Command validation and inferred types" }
-"py:httpx" = { scopes = ["extra:http", "extra:cloud", "example"], tier = "P1", repo = "encode/httpx", stars = 16034, maintained = true, reason = "Async HTTP transport and cloud health checks" }
+"py:httpx" = { scopes = ["dev", "extra:http", "extra:cloud", "example"], tier = "P1", repo = "encode/httpx", stars = 16034, maintained = true, reason = "Async HTTP transport and cloud health checks" }
 
 "py:opendal" = { scopes = ["extra:opendal"], tier = "P2", repo = "apache/opendal", reason = "Apache OpenDAL Python binding" }
 "npm:opendal" = { scopes = ["peer", "dev", "example", "console"], tier = "P2", repo = "apache/opendal", reason = "Apache OpenDAL Node binding" }

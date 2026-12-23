@@ -211,7 +211,7 @@ export default defineConfig({
   logoText: "Best",
   icon: "/mark.svg",
   description:
-    "Best 开发工具集。用 BestVFS 组织文件，用 BestSandbox 接入执行环境。",
+    "Best 开发工具集。用 BestVFS 组织文件，用 BestSandbox 接入执行环境，用 BestMemory 管理记忆。",
   route: { exclude: ["**/test-site.mjs"] },
   markdown: {
     link: {
@@ -223,6 +223,7 @@ export default defineConfig({
           "/dsh-settings.schema.json",
           "/llms.txt",
           "/vfs/llms.txt",
+          "/memory/llms.txt",
           "/sandbox/llms.txt",
         ],
       },
@@ -279,6 +280,19 @@ export default defineConfig({
     sidebar: {
       "/blog": [],
       "/vfs": vfsSidebar,
+      "/memory": [
+        chapter(
+          "BestMemory",
+          [
+            ["产品概览", "/memory"],
+            ["快速开始", "/memory/guide"],
+            ["版本和权限", "/memory/access"],
+            ["正文卷与授权视图", "/memory/vfs"],
+            ["双端验证范围", "/memory/parity"],
+          ],
+          false,
+        ),
+      ],
       "/toml": referenceSidebar("toml"),
       "/api/python": referenceSidebar("python"),
       "/api/typescript": referenceSidebar("typescript"),

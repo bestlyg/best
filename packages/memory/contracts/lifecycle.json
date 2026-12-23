@@ -1,0 +1,14 @@
+{
+  "tenant": "demo",
+  "principal": "reader",
+  "space": "notes",
+  "sourceId": "message-1",
+  "text": "The project codename is aurora.",
+  "query": "aurora",
+  "memoryId": "project",
+  "title": "Codename",
+  "content": "aurora 是项目代号。",
+  "expectedBody": "# Codename\n\naurora 是项目代号。\n",
+  "expectedBeforeWithdrawal": ["source", "memory"],
+  "expectedAfterWithdrawal": []
+}

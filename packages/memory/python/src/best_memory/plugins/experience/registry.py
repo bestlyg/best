@@ -1,0 +1,32 @@
+"""执行经验插件的配置注册。"""
+
+from ...runtime import EmptyConfig
+from .actions import (
+    ActionExampleConfig, ActionExampleCurator, ActionObservationExpander, ActionObservationExpansionConfig,
+    ActionTraceRecorder,
+)
+from .completion import ActionCompletion, ActionCompletionConfig
+from .composition import ActionExampleComposer, ActionExampleTraceComposer
+from .feedback import EvidenceFeedback
+from .feedback_lessons import FeedbackLessonConfig, FeedbackLessonProcessor
+from .lessons import ActionLessonCurator, ActionObservationConfig, ObservedActionLessonProcessor
+
+
+def register_experience(registry):
+    """登记轨迹、反馈写入、行动样例和经验整理。"""
+    registry.add("action.lesson", "curator", EmptyConfig, lambda cfg, model: ActionLessonCurator(model), ("model",))
+    registry.add("action.observed_lesson.processor", "processor", ActionObservationConfig,
+                 ObservedActionLessonProcessor, ("model",))
+    registry.add("action.trace", "action_recorder", EmptyConfig, lambda cfg: ActionTraceRecorder())
+    registry.add("action.complete", "execution_memory", ActionCompletionConfig, ActionCompletion, ("recorder",))
+    registry.add("action.example.curate", "curator", ActionExampleConfig, ActionExampleCurator, ("store",))
+    registry.add("action.example.replace_sources", "composer", EmptyConfig,
+                 lambda cfg, delegate: ActionExampleComposer(delegate, replace_sources=True), ("delegate",))
+    registry.add("action.example.replace_trace", "composer", EmptyConfig,
+                 lambda cfg, delegate, store: ActionExampleTraceComposer(delegate, store), ("delegate", "store"))
+    registry.add("action.example.keep_sources", "composer", EmptyConfig,
+                 lambda cfg, delegate: ActionExampleComposer(delegate, replace_sources=False), ("delegate",))
+    registry.add("action.observations.expand", "expander", ActionObservationExpansionConfig,
+                 ActionObservationExpander, ("store",))
+    registry.add("evidence.feedback", "feedback", EmptyConfig, lambda cfg: EvidenceFeedback())
+    registry.add("feedback.lesson.processor", "processor", FeedbackLessonConfig, FeedbackLessonProcessor, ("model",))

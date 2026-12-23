@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 210" fill="none" stroke-linejoin="round" stroke-linecap="round">
+  <defs>
+    <linearGradient id="paper" x2="0.7" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#e5dafc"/></linearGradient>
+    <linearGradient id="edge" x2="0.9" y2="1"><stop stop-color="#af89ee"/><stop offset="1" stop-color="#6544be"/></linearGradient>
+  </defs>
+  <g stroke="#9877da" stroke-width="2">
+    <path d="M78 62h46v43h66m-66 0v47H78m218-47h111" stroke-dasharray="5 6"/>
+    <circle cx="78" cy="62" r="12" fill="url(#paper)"/><circle cx="78" cy="152" r="12" fill="url(#paper)"/>
+    <circle cx="407" cy="105" r="16" fill="#faf8ff"/><path d="m400 105 5 5 9-11" stroke-width="3"/>
+  </g>
+  <g transform="translate(235 65)" stroke="#7750cb" stroke-width="2">
+    <path d="M-93 57 0 22l93 35v10L0 109l-93-42Z" fill="url(#edge)"/>
+    <path d="M-93 56 0 14l93 42L0 98Z" fill="#b89af8"/>
+    <path d="M-93 30 0-5l93 35v10L0 82l-93-42Z" fill="url(#edge)"/>
+    <path d="M-93 29 0-13l93 42L0 71Z" fill="#cfbcfa"/>
+    <path d="M-93 3 0-32 93 3v10L0 55l-93-42Z" fill="url(#edge)"/>
+    <path d="M-93 2 0-40 93 2 0 44Z" fill="url(#paper)"/>
+    <path d="m-32 4 28-14 31 16-23 13Z" stroke-width="3"/>
+    <g fill="#9470e1"><circle cx="-32" cy="4" r="6"/><circle cx="-4" cy="-10" r="6"/><circle cx="27" cy="6" r="6"/><circle cx="4" cy="19" r="6"/></g>
+  </g>
+</svg>

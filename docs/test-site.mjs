@@ -37,6 +37,7 @@ const sources = (await readdir("docs", { recursive: true }))
 const files = new Map(sources);
 const pages = [...files.keys()].sort();
 const isVfs = (path) => path === "vfs" || path.startsWith("vfs/");
+const isMemory = (path) => path === "memory" || path.startsWith("memory/");
 const isBlog = (path) => path === "blog" || path.startsWith("blog/");
 const diagramPages = {
   architecture: ["decision", "architecture", "sequence"],
@@ -264,6 +265,14 @@ try {
             /^application\/toml/,
           );
       }
+      const memoryGuide = await (await client.get("memory/guide.md")).text();
+      for (const suffix of ["-py/main.py", "-ts/main.ts"]) {
+        const src = "packages/memory/examples/quickstart" + suffix;
+        assert.ok(
+          memoryGuide.includes((await readFile(src, "utf8")).trim()),
+          "Stale Memory example " + src,
+        );
+      }
       const vfsGuide = await (await client.get("vfs/guide.md")).text();
       assert.doesNotMatch(vfsGuide, /best[-_]sandbox/);
       for (const suffix of ["-py/main.py", "-ts/main.ts"]) {
@@ -319,7 +328,7 @@ try {
   // AI tools should be able to fetch this resource without executing the site.
   const plain = await browser.newPage();
   const guides = {};
-  for (const product of ["", "vfs/", "sandbox/"]) {
+  for (const product of ["", "vfs/", "sandbox/", "memory/"]) {
     const guide = await plain.goto(base + product + "llms.txt");
     assert.equal(guide.status(), 200);
     assert.match(guide.headers()["content-type"], /^text\/plain\b/);
@@ -336,7 +345,7 @@ try {
       assert.ok(pages.includes(path), "Missing AI guide target " + path);
     }
   }
-  for (const product of ["vfs/", "sandbox/"]) {
+  for (const product of ["vfs/", "sandbox/", "memory/"]) {
     assert.ok(guides[""].includes("/best/" + product + "llms.txt"));
   }
   assert.match(guides["vfs/"], /^# BestVFS/);
@@ -585,13 +594,20 @@ try {
       if (!path) {
         assert.deepEqual(
           await page.locator(".best-products h2 a").allTextContents(),
-          ["BestVFS", "BestSandbox"],
+          ["BestVFS", "BestSandbox", "BestMemory"],
         );
         assert.deepEqual(
           await page
             .locator(".product-links a")
             .evaluateAll((links) => links.map((a) => a.pathname)),
-          ["vfs", "vfs/guide", "sandbox", "guide"].map((p) => prefix + p),
+          [
+            "vfs",
+            "vfs/guide",
+            "sandbox",
+            "guide",
+            "memory",
+            "memory/guide",
+          ].map((p) => prefix + p),
         );
         assert.ok(
           await page
@@ -609,7 +625,11 @@ try {
             .locator(".rp-nav-menu__item--active")
             .first()
             .textContent(),
-          isVfs(path) ? "BestVFS" : "BestSandbox",
+          isMemory(path)
+            ? "BestMemory"
+            : isVfs(path)
+              ? "BestVFS"
+              : "BestSandbox",
           path + " product navigation",
         );
       }
@@ -698,17 +718,29 @@ try {
         );
         assert.ok(bounds.every(Boolean), "Bridge selector must fit " + width);
       }
-      if (path === "guide" || path === "vfs/guide") {
-        const product = isVfs(path) ? "vfs/" : "sandbox/";
+      if (path === "guide" || path === "vfs/guide" || path === "memory/guide") {
+        const product = isMemory(path)
+          ? "memory/"
+          : isVfs(path)
+            ? "vfs/"
+            : "sandbox/";
         const samples = page.locator("main .rp-tabs").last();
         for (const [language, needle] of [
           [
             "TypeScript",
-            isVfs(path) ? 'from "best-vfs"' : 'from "best-sandbox"',
+            isMemory(path)
+              ? 'from "best-memory"'
+              : isVfs(path)
+                ? 'from "best-vfs"'
+                : 'from "best-sandbox"',
           ],
           [
             "Python",
-            isVfs(path) ? "from best_vfs import" : "from best_sandbox import",
+            isMemory(path)
+              ? "from best_memory import"
+              : isVfs(path)
+                ? "from best_vfs import"
+                : "from best_sandbox import",
           ],
         ]) {
           await samples.getByText(language, { exact: true }).first().click();
@@ -960,23 +992,34 @@ try {
         if (href.startsWith(base)) links.push({ path, href });
       }
       if (
-        ["guide", "vfs/guide", "api/python", "api/typescript", "toml"].includes(
-          path,
-        )
+        [
+          "guide",
+          "vfs/guide",
+          "memory/guide",
+          "api/python",
+          "api/typescript",
+          "toml",
+        ].includes(path)
       ) {
         const sidebar = await page
           .locator(".rp-doc-layout__sidebar a.rp-sidebar-item")
           .evaluateAll((items) => items.map((a) => a.pathname));
         const api = path.startsWith("api/");
         const details = pages.filter((p) => p.startsWith(path + "/"));
-        const expected = isVfs(path)
-          ? pages.filter(isVfs)
-          : path === "guide"
-            ? pages.filter(
-                (p) =>
-                  p && !isVfs(p) && !isBlog(p) && !/^(api\/\w+|toml)\//.test(p),
-              )
-            : [path, ...details].sort();
+        const expected = isMemory(path)
+          ? pages.filter(isMemory)
+          : isVfs(path)
+            ? pages.filter(isVfs)
+            : path === "guide"
+              ? pages.filter(
+                  (p) =>
+                    p &&
+                    !isVfs(p) &&
+                    !isMemory(p) &&
+                    !isBlog(p) &&
+                    !/^(api\/\w+|toml)\//.test(p),
+                )
+              : [path, ...details].sort();
         assert.deepEqual(
           sidebar.map(routeName).sort(),
           expected,
@@ -1074,9 +1117,12 @@ try {
       const { pathname, hash } = new URL(href);
       if (
         /\.(json|zip)$/.test(pathname) ||
-        ["llms.txt", "sandbox/llms.txt", "vfs/llms.txt"].includes(
-          routeName(pathname),
-        ) ||
+        [
+          "llms.txt",
+          "sandbox/llms.txt",
+          "vfs/llms.txt",
+          "memory/llms.txt",
+        ].includes(routeName(pathname)) ||
         pathname === prefix + "dsh-global.toml"
       )
         continue;

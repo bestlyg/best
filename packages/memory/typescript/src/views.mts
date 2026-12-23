@@ -1,0 +1,276 @@
+import { createHash } from "node:crypto";
+import { VolumeFileNotFoundError, validateVolumePath } from "best-vfs";
+import type { MemoryEngine } from "./engine.mjs";
+import {
+  type MemoryRecord,
+  type MemoryRef,
+  type ObserveOptions,
+  type RecallOptions,
+  type Ref,
+  type Source,
+  type SpaceRef,
+  AccessContext,
+  ReadScope,
+  PermissionDenied,
+  refKey,
+  spaceKey,
+  unique,
+} from "./models.mjs";
+export interface DirectoryRef {
+  space: SpaceRef;
+  locator?: string;
+  providerId?: "sql-memory";
+}
+export interface Mount {
+  path: string;
+  sources: readonly DirectoryRef[];
+  tasks?: string[];
+  writeSpace?: SpaceRef;
+}
+export interface ViewPlan {
+  mounts: readonly Mount[];
+}
+export type ViewStrategy = (
+  request: unknown,
+  scope: ReadScope,
+) => ViewPlan | Promise<ViewPlan>;
+export interface ViewEntry {
+  name: string;
+  type: "directory" | "file";
+  description?: string;
+  ref?: MemoryRef;
+  synthetic?: boolean;
+}
+function pathOf(path: string) {
+  if (path === "/") return path;
+  if (!path.startsWith("/")) throw Error("Expected absolute view path");
+  return "/" + validateVolumePath(path.slice(1));
+}
+const digest = (value: string) =>
+  createHash("sha256").update(value).digest("hex");
+const nested = (p: string, root: string) =>
+  root === "/" || p === root || p.startsWith(root + "/");
+const join = (parent: string, child: string) =>
+  parent === "/" ? "/" + child : parent + "/" + child;
+
+export class MemoryView {
+  readonly #mounts: Mount[];
+  readonly #allowed?: readonly Ref[];
+  readonly #access: ReadScope;
+  readonly #engine: MemoryEngine;
+  readonly #taskPath: string;
+  constructor(
+    engine: MemoryEngine,
+    access: ReadScope,
+    plan: ViewPlan,
+    options: { task?: string; allowedRefs?: readonly Ref[] } = {},
+  ) {
+    this.#engine = engine;
+    this.#access = access;
+    this.#allowed = structuredClone(options.allowedRefs);
+    this.#mounts = structuredClone(plan.mounts)
+      .map((m) => {
+        pathOf(m.path);
+        if (
+          m.sources.some((s) => s.providerId && s.providerId !== "sql-memory")
+        )
+          throw Error("Unsupported directory provider");
+        if (
+          m.writeSpace &&
+          !m.sources.some((d) => spaceKey(d.space) === spaceKey(m.writeSpace!))
+        )
+          throw Error("Write space must be mounted");
+        return {
+          ...m,
+          sources: m.sources.filter((d) => access.canRead(d.space)),
+        };
+      })
+      .filter((m) => m.sources.length);
+    const routes = new Map<string, string>();
+    for (const m of this.#mounts)
+      for (const task of m.tasks ?? []) {
+        if (routes.has(task) && routes.get(task) !== m.path)
+          throw Error("Ambiguous task route");
+        routes.set(task, m.path);
+      }
+    this.#taskPath = (options.task && routes.get(options.task)) || "/";
+  }
+  #headers(path: string) {
+    pathOf(path);
+    const files = new Map<string, MemoryRecord>(),
+      dirs = new Set<string>();
+    let exists = path === "/";
+    for (const m of this.#mounts) {
+      if (m.path !== path && nested(m.path, path)) {
+        dirs.add(
+          m.path.slice(path === "/" ? 1 : path.length + 1).split("/")[0],
+        );
+        exists = true;
+      }
+      if (!nested(path, m.path)) continue;
+      const child =
+        path === m.path
+          ? ""
+          : path.slice(m.path === "/" ? 1 : m.path.length + 1);
+      for (const d of m.sources) {
+        if (child && (d.locator || child.includes("/"))) continue;
+        const layer = d.locator || child;
+        const rows = this.#engine.store.records(
+          this.#access.narrow([d.space]),
+          layer,
+        );
+        if (!layer) {
+          for (const k of ["episode", "knowledge", "skill"]) dirs.add(k);
+          for (const row of rows)
+            if (this.#access.permits(row.ref, this.#allowed))
+              dirs.add(row.layer);
+          exists = true;
+        } else {
+          if (!child || ["episode", "knowledge", "skill"].includes(child))
+            exists = true;
+          for (const row of rows)
+            if (this.#access.permits(row.ref, this.#allowed)) {
+              files.set(refKey(row.ref), row);
+              exists = true;
+            }
+        }
+      }
+    }
+    if (!exists) throw new VolumeFileNotFoundError("View directory not found");
+    return { files, dirs };
+  }
+  async list(path = "/"): Promise<ViewEntry[]> {
+    return this.#engine.request(async () => {
+      const { files, dirs } = this.#headers(path);
+      const list: ViewEntry[] = [...dirs]
+        .sort()
+        .map((name) => ({ name, type: "directory" }));
+      const rows = await this.#engine.visibleRefs(
+        this.#access,
+        [...files.values()].map((r) => r.ref),
+        { allowedRefs: this.#allowed },
+      );
+      const names = new Map<string, MemoryRecord[]>();
+      for (const ref of rows) {
+        const row = files.get(refKey(ref))!,
+          name = digest(row.ref.memoryId).slice(0, 16);
+        const group = names.get(name) ?? [];
+        group.push(row);
+        names.set(name, group);
+      }
+      for (const [stem, group] of names)
+        for (const r of group) {
+          const name =
+            stem +
+            (group.length > 1 || dirs.has(stem + ".md")
+              ? "@" + digest(spaceKey(r.ref.space)).slice(0, 16)
+              : "") +
+            ".md";
+          validateVolumePath(name);
+          if (list.some((e) => e.name === name))
+            throw Error("View name conflict");
+          list.push({ name, type: "file", ref: r.ref, description: r.title });
+        }
+      if (!dirs.has("index.md"))
+        list.push({ name: "index.md", type: "file", synthetic: true });
+      return list;
+    });
+  }
+  async read(path: string) {
+    pathOf(path);
+    const i = path.lastIndexOf("/"),
+      parent = path.slice(0, i) || "/",
+      name = path.slice(i + 1);
+    const entries = await this.list(parent),
+      entry = entries.find((e) => e.name === name);
+    if (!entry) throw new VolumeFileNotFoundError("Virtual file not found");
+    if (entry.synthetic) {
+      const refs = entries.flatMap((e) => (e.ref ? [e.ref] : []));
+      if (
+        (
+          await this.#engine.visibleRefs(this.#access, refs, {
+            allowedRefs: this.#allowed,
+          })
+        ).length !== refs.length
+      )
+        throw new PermissionDenied("View changed during rendering");
+      return [
+        "# " + (parent.split("/").pop() || "Memory"),
+        "",
+        ...entries
+          .filter((e) => !e.synthetic)
+          .map(
+            (e) =>
+              "- [" +
+              e.name +
+              "](./" +
+              encodeURIComponent(e.name) +
+              ")" +
+              (e.description ? " — " + e.description : ""),
+          ),
+      ].join("\n");
+    }
+    if (!entry.ref) throw Error("Virtual path is a directory");
+    const item = await this.#engine.readEvidence(this.#access, entry.ref, {
+      allowedRefs: this.#allowed,
+    });
+    if (!item) throw new PermissionDenied("Memory no longer available");
+    return "# " + item.title + "\n\n" + item.text + "\n";
+  }
+  async references(path = "/") {
+    pathOf(path);
+    const refs: MemoryRef[] = [];
+    for (const m of this.#mounts)
+      for (const d of m.sources) {
+        for (const row of this.#engine.store.records(
+          this.#access.narrow([d.space]),
+          d.locator,
+        )) {
+          if (nested(d.locator ? m.path : join(m.path, row.layer), path))
+            refs.push(row.ref);
+        }
+      }
+    return this.#engine.visibleRefs(this.#access, unique(refs), {
+      allowedRefs: this.#allowed,
+    });
+  }
+  async search(
+    query: string,
+    budget: number,
+    path = this.#taskPath,
+    options: RecallOptions = {},
+  ) {
+    const refs = await this.references(path);
+    return this.#engine.recall(this.#access, query, budget, {
+      ...options,
+      allowedRefs: refs.filter((r) =>
+        this.#access.permits(r, options.allowedRefs),
+      ),
+    });
+  }
+  writeTarget(path: string) {
+    const targets = this.#mounts.filter(
+      (m) => m.path === pathOf(path) && m.writeSpace,
+    );
+    if (
+      !(this.#access instanceof AccessContext) ||
+      this.#allowed !== undefined ||
+      targets.length !== 1
+    )
+      throw new PermissionDenied("Missing unique writable mount");
+    const target = targets[0].writeSpace!;
+    this.#access.requireWrite(target);
+    return structuredClone(target);
+  }
+  async observe(path: string, events: Source[], options?: ObserveOptions) {
+    const target = this.writeTarget(path);
+    if (events.some((e) => spaceKey(e.ref.space) !== spaceKey(target)))
+      throw new PermissionDenied("Wrong view target");
+    return this.#engine.observe(
+      this.#access as AccessContext,
+      target,
+      events,
+      options,
+    );
+  }
+}

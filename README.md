@@ -1,11 +1,12 @@
 # Best
 
-BestVFS 把不同来源的文件放在同一棵目录树中。BestSandbox 把这棵树交给指定的执行后端，负责会话、权限、挂载和写回。两个项目都提供 Python 与 TypeScript 实现，只需要文件操作时可以单独使用 BestVFS。
+BestVFS 把不同来源的文件放在同一棵目录树中。BestSandbox 把这棵树交给指定的执行后端，负责会话、权限、挂载和写回。BestMemory 管理可验证的来源和派生记忆。三个项目都提供 Python 与 TypeScript 实现，只需要文件操作时可以单独使用 BestVFS。
 
 | 模块 | 从这里开始 | 源码 |
 | --- | --- | --- |
 | BestVFS | [概念与卷选型](packages/vfs/README.md) · [双 SDK API](docs/vfs/api.md) | [Python](packages/vfs/python) · [TypeScript](packages/vfs/typescript) |
 | BestSandbox | [执行后端与示例](packages/sandbox/README.md) · [架构](docs/architecture.mdx) | [Python](packages/sandbox/python) · [TypeScript](packages/sandbox/typescript) |
+| BestMemory（本地开发版） | [示例](docs/memory/guide.mdx) · [双端验证范围](docs/memory/parity.md) | [Python](packages/memory/python) · [TypeScript](packages/memory/typescript) |
 | 沙盒配置与 DSH | [接入指南](docs/agents/dsh-native.mdx) | [UI](packages/sandbox-ui) · [DSH](adapters/dsh) |
 
 [Rspress 文档站](https://bestlyg.github.io/best/) · [BestVFS 文档](https://bestlyg.github.io/best/vfs) · [BestSandbox 文档](https://bestlyg.github.io/best/sandbox) · [AI 纯文本](https://bestlyg.github.io/best/llms.txt)

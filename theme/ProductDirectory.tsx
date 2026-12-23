@@ -28,7 +28,7 @@ export default function ProductDirectory() {
       <header>
         <h1>Best 开发工具集</h1>
         <p>
-          为 Agent 组织文件与执行代码。选择你需要的能力，用 Python 或 TypeScript
+          为 Agent 组织文件、执行代码和管理记忆。选择你需要的能力，用 Python 或 TypeScript
           接入。
         </p>
       </header>

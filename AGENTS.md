@@ -1,6 +1,6 @@
 # Best 开发指南
 
-根目录由 uv 与 pnpm 共同管理。先读 [仓库导航](README.md)。只操作文件时直接使用 [BestVFS](packages/vfs/AGENTS.md)。卷实现、静态路径权限、快照与文件 API 归 BestVFS。BestSandbox 负责执行后端、会话、实时挂载与写回。两个 SDK 只允许从 Sandbox 依赖 VFS。改动共享契约后在根目录运行 `pnpm run test:py` 与 `pnpm test`，跨包测试见 [Python](packages/sandbox/python/tests/test_best_vfs.py) 和 [Node](packages/sandbox/typescript/test/best-vfs.test.mjs)。
+根目录由 uv 与 pnpm 共同管理。先读 [仓库导航](README.md)。只操作文件时直接使用 [BestVFS](packages/vfs/AGENTS.md)。卷实现、静态路径权限、快照与文件 API 归 BestVFS。BestSandbox 负责执行后端、会话、实时挂载与写回。BestMemory 管理版本、证据链、形成、召回和授权视图。Sandbox 和 Memory 各自依赖 VFS，互相独立。改动共享契约后在根目录运行 `pnpm run test:py` 与 `pnpm test`，跨包测试见 [Python](packages/sandbox/python/tests/test_best_vfs.py) 和 [Node](packages/sandbox/typescript/test/best-vfs.test.mjs)。
 
 
 ## 新会话从这里开始
@@ -8,6 +8,10 @@
 1. 在仓库根目录运行 `git rev-parse --show-toplevel`、`git status -sb`、`git log -5 --oneline`。确认分支和已有改动，续接未完成的任务时也看 `git diff` 和 `git diff --cached`。
 2. 先读[一次执行的流程](docs/architecture.mdx)，再按下表找源码和对应测试。[开发规范](docs/development.mdx)用传输时限演示一次跨语言修改。了解 SDK 用法可看 [README](README.md) 或 [llms.txt](docs/public/llms.txt)。
 3. 涉及脚本、凭据、文件访问或实例复用时，先读[安全边界](SECURITY.md)。判断当前行为以所在分支的源码和测试为准，线上文档可能来自另一提交。
+
+## 记忆引擎
+
+从 [Memory 快速开始](docs/memory/guide.mdx) 和 [双端验证范围](docs/memory/parity.md) 进入。Python 与 TypeScript 分别在 [Python](packages/memory/python/src/best_memory/) 和 [TypeScript](packages/memory/typescript/src/) 内原生实现。跨语言验证只在测试进程间交换用例或不可变正文。宿主决定身份与空间，禁止把存储卷当作授权视图。共享用例放在 [contracts](packages/memory/contracts/)，执行 `pnpm run test:memory` 和 `pnpm run examples:memory`。新增策略时验证撤回与权限收窄。公开分发范围见 [Memory README](packages/memory/README.md)。
 
 ## 桥接层的边界
 

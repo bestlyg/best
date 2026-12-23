@@ -1,0 +1,305 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  BestMemory,
+  AccessContext,
+  MemoryRef,
+  SourceRef,
+  SpaceRef,
+  compact,
+  readFacts,
+  factPaths,
+  resolveContext,
+  recordActionTrace,
+  recordFeedback,
+  readActionStep,
+  PermissionDenied,
+  VersionConflict,
+  SummaryInputBudgetError,
+} from "best-memory";
+const space = new SpaceRef("t", "preferences");
+const grant = new AccessContext("t", "reader", [space], [space]);
+const source = (id, text) => ({
+  ref: new SourceRef(space, "inline", id, "1"),
+  speaker: "author",
+  text,
+  occurredAt: "2025-01-01T00:00:00Z",
+});
+const note = source("a", "Aurora uses blue");
+const withdraw = (s) => ({
+  ...s,
+  withdrawn: true,
+  text: null,
+  ref: { ...s.ref, sourceVersion: "2" },
+});
+function fact(key, subject, predicate, value, qualifiers = {}) {
+  return {
+    operationId: key,
+    expectedVersion: 0,
+    record: {
+      ref: new MemoryRef(space, key, 1),
+      layer: "fact",
+      subject,
+      title: predicate,
+      speaker: "author",
+      content: String(value),
+      sources: [note.ref],
+      claims: [{ predicate, value, qualifiers }],
+    },
+  };
+}
+async function open(t, options = {}) {
+  const app = await new BestMemory(options).start();
+  t.after(() => app.close());
+  await app.engine.observe(grant, space, [note]);
+  return app.engine;
+}
+test("current fact correction, path traversal, scope and time revalidation", async (t) => {
+  const e = await open(t);
+  const first = fact("one", "project", "name", "A");
+  const second = fact("two", "project", "name", "Aurora", {
+    links: [["corrects", "one", 1]],
+  });
+  const last = fact("three", "Aurora", "color", "blue");
+  for (const r of [first, second, last]) await e.publish(grant, r);
+  assert.deepEqual(
+    (await readFacts(e, grant, { predicate: "name" })).map(
+      (f) => f.claim.value,
+    ),
+    ["Aurora"],
+  );
+  assert.deepEqual(
+    (await readFacts(e, grant, { allowedRefs: [first.record.ref] })).map(
+      (f) => f.claim.value,
+    ),
+    ["A"],
+  );
+  const paths = await factPaths(e, grant, "project", ["name", "color"]);
+  assert.deepEqual(
+    paths.map((p) => p.map((e) => e.claim.value)),
+    [["Aurora", "blue"]],
+  );
+  assert.deepEqual(
+    await factPaths(e, grant.narrow([]), "project", ["name"]),
+    [],
+  );
+  await e.observe(grant, space, [withdraw(note)]);
+  assert.deepEqual(await readFacts(e, grant), []);
+});
+test("time guards affect both direct reads and descendants, including exact allowlists", async (t) => {
+  const engine = await open(t);
+  const guard = fact("guard", "project", "age", "old");
+  guard.record.useRestrictions = [
+    {
+      connectionId: "inline",
+      start: "2025-01-01T00:00:00Z",
+      stop: "2025-02-01T00:00:00Z",
+    },
+  ];
+  await engine.publish(grant, guard);
+  const event = {
+    ...source("new", "boundary"),
+    occurredAt: "2025-02-01T00:00:00Z",
+  };
+  await engine.observe(grant, space, [event]);
+  const child = fact("child", "project", "status", "boundary");
+  child.record.sources = [event.ref];
+  await engine.publish(grant, child);
+  assert.deepEqual(await engine.recall(grant, "boundary", 128), []);
+  assert.equal(
+    await engine.readEvidence(grant, event.ref, { allowedRefs: [event.ref] }),
+    undefined,
+  );
+  assert.equal(await engine.readEvidence(grant, child.record.ref), undefined);
+  assert.ok(await engine.readEvidence(grant, note.ref));
+});
+test("unreviewable natural restrictions deny both delivery channels", async (t) => {
+  const engine = await open(t);
+  const guard = fact("guard", "project", "age", "old");
+  guard.record.useRestrictions = ["only on request"];
+  await engine.publish(grant, guard);
+  assert.deepEqual(await engine.recall(grant, "Aurora", 512), []);
+  assert.equal(await engine.readEvidence(grant, note.ref), undefined);
+});
+test("hierarchical summaries persist exact dependencies, deduplicate and withdraw transitively", async (t) => {
+  const engine = await open(t);
+  const others = [
+    source("b", "B"),
+    source("c", "C"),
+    source("d", "D"),
+    source("e", "E"),
+  ];
+  await engine.observe(grant, space, others);
+  const refs = [note, ...others].map((e) => e.ref);
+  let calls = 0;
+  const model = {
+    async generate(_, input) {
+      calls++;
+      assert.ok(input.texts.length <= 2);
+      return input.texts.join(" ");
+    },
+  };
+  const options = { generation: "1", fanout: 2 };
+  await assert.rejects(
+    compact(engine, grant, refs, model, { ...options, maxInputChars: 2 }),
+    SummaryInputBudgetError,
+  );
+  const root = await compact(engine, grant, refs, model, options);
+  assert.equal((await engine.readEvidence(grant, root)).sources.length, 5);
+  assert.deepEqual(await compact(engine, grant, refs, model, options), root);
+  assert.equal(calls, 4);
+  await engine.observe(grant, space, [withdraw(others[1])]);
+  assert.equal(await engine.readEvidence(grant, root), undefined);
+});
+test("context lifetime, precedence, UTF-8 spans, whole-item budgets and ambiguity", async (t) => {
+  const engine = await open(t);
+  const req = { requestId: "r", sessionId: "s", query: "Aurora" };
+  const rules = [
+    { key: "lang", target: "en" },
+    { key: "lang", target: "中文", lifetime: "session", owner: "s" },
+    { key: "lang", target: "other", lifetime: "request", owner: "other" },
+    {
+      key: "name",
+      target: note.ref,
+      sourceSpans: [{ startChar: 0, endChar: 6 }],
+      required: true,
+    },
+  ];
+  const result = await resolveContext(engine, grant, req, rules, 7);
+  assert.deepEqual(
+    result.items.map((i) => i.text),
+    ["Aurora"],
+  );
+  assert.equal(result.missing[0].reason, "budget");
+  assert.deepEqual(
+    (await resolveContext(engine, grant, req, rules, 8)).items.map(
+      (i) => i.text,
+    ),
+    ["Aurora", "中文"],
+  );
+  assert.equal(
+    (await resolveContext(engine, grant, req, rules, 9, [])).missing[0]
+      .required,
+    true,
+  );
+  await assert.rejects(
+    resolveContext(engine, grant, req, [rules[0], rules[0]], 9),
+    /Ambiguous/,
+  );
+});
+test("only completed actions form a trace, no inferred outcome or automatic feedback", async (t) => {
+  const engine = await open(t);
+  const rows = [
+    { role: "user", content: "list notes" },
+    {
+      role: "assistant",
+      tool_calls: [
+        { id: "a", function: { name: "read", arguments: "{}" } },
+        { id: "b", function: { name: "write", arguments: "{}" } },
+      ],
+    },
+    { role: "tool", tool_call_id: "a", content: "ok" },
+  ].map((m, i) => source("m" + i, JSON.stringify(m)));
+  await engine.observe(grant, space, rows);
+  const messages = rows.map((r) => r.ref);
+  assert.equal(
+    await recordActionTrace(engine, grant, messages.slice(0, 2)),
+    undefined,
+  );
+  const { ref } = await recordActionTrace(engine, grant, messages);
+  const body = JSON.parse((await engine.readEvidence(grant, ref)).text);
+  assert.equal(body.observed_actions.length, 1);
+  assert.ok(!("task_succeeded" in body));
+  assert.equal((await readActionStep(engine, grant, ref, 0)).length, 2);
+  assert.deepEqual(await readActionStep(engine, grant, ref, 0, [ref]), []);
+  const args = {
+    executionId: "run1",
+    succeeded: true,
+    observations: [note.ref],
+  };
+  const usage = { ref, stage: "applied" };
+  const feedback = await recordFeedback(engine, grant, usage, args);
+  assert.deepEqual(feedback, await recordFeedback(engine, grant, usage, args));
+  await assert.rejects(
+    recordFeedback(engine, grant, usage, { ...args, succeeded: false }),
+    VersionConflict,
+  );
+  await engine.observe(grant, space, [withdraw(rows[2])]);
+  assert.equal(await engine.readEvidence(grant, feedback.ref), undefined);
+});
+test("schedule requires explicit grants, drains in-flight authorization without doing work on close", async () => {
+  let checks = 0,
+    finish;
+  const schedule = { space, processor: "episodes", intervalMs: 60000 };
+  const authorize = () =>
+    new Promise((resolve) => {
+      checks++;
+      finish = resolve;
+    });
+  assert.throws(
+    () => new BestMemory({ formation: true, schedules: [schedule] }),
+    /authorization/,
+  );
+  assert.throws(
+    () =>
+      new BestMemory({
+        formation: true,
+        authorize,
+        schedules: [schedule, schedule],
+      }),
+    /Duplicate/,
+  );
+  const app = await new BestMemory({
+    formation: true,
+    authorize,
+    schedules: [schedule],
+  }).start();
+  const closing = app.close();
+  finish(grant);
+  await closing;
+  assert.equal(checks, 1);
+  assert.equal(app.engine.state, "closed");
+});
+test("malformed or untrusted providers cannot widen access or leave a cursor after temporary failure", async (t) => {
+  let unavailable = true;
+  const e = await open(t, {
+    connections: [
+      {
+        connectionId: "inline",
+        providerId: "remote",
+        policy: { recheckAccessOnUse: true },
+      },
+    ],
+    providers: [
+      {
+        providerId: "remote",
+        async readMany(_, rows) {
+          return rows.map(({ ref }) => ({
+            ref,
+            status: unavailable ? "unavailable" : "ok",
+            text: "test",
+            actualVersion: ref.sourceVersion,
+          }));
+        },
+      },
+    ],
+    embedding: {
+      async embed() {
+        return [[1]];
+      },
+    },
+  });
+  await assert.rejects(e.syncIndex(grant, space), /unavailable/);
+  assert.equal(e.store.offset(space, "vector"), 0);
+  unavailable = false;
+  await e.syncIndex(grant, space);
+  assert.equal(e.store.offset(space, "vector"), 1);
+  const bad = await open(t, {
+    reranker: {
+      async rank() {
+        return [new MemoryRef(space, "injected", 1)];
+      },
+    },
+  });
+  await assert.rejects(bad.recall(grant, "aurora", 512), PermissionDenied);
+});

@@ -14,6 +14,8 @@ ROOT = Path(__file__).resolve().parents[1]
 @pytest.mark.parametrize(
     "product,section,language,filename,expected",
     [
+        ("memory", "Python", "python", "hello.py", "Project aurora"),
+        ("memory", "TypeScript", "ts", "hello.mts", "Project aurora"),
         ("vfs", "Python 最小程序", "python", "hello.py", "ready"),
         ("vfs", "TypeScript 最小程序", "ts", "hello.mts", "ready"),
         ("sandbox", "Python 最小程序", "python", "hello.py", "42"),

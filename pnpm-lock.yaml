@@ -181,6 +181,9 @@ importers:
       ajv:
         specifier: ^8.17.1
         version: 8.20.0
+      best-memory:
+        specifier: workspace:*
+        version: link:packages/memory/typescript
       best-sandbox:
         specifier: workspace:*
         version: link:packages/sandbox/typescript
@@ -323,6 +326,25 @@ importers:
       esbuild:
         specifier: ^0.25.0
         version: 0.25.12
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+
+  packages/memory/examples/quickstart-ts:
+    dependencies:
+      best-memory:
+        specifier: workspace:*
+        version: link:../../typescript
+
+  packages/memory/typescript:
+    dependencies:
+      best-vfs:
+        specifier: workspace:^
+        version: link:../../vfs/typescript
+    devDependencies:
+      '@types/node':
+        specifier: ^22.19.0
+        version: 22.20.8
       typescript:
         specifier: ^5.9.3
         version: 5.9.3

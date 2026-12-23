@@ -54,7 +54,7 @@
 }
 .best-products {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 375px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
   gap: 24px;
   margin: 34px 0 24px;
 }
@@ -68,6 +68,17 @@
   overflow: hidden;
   box-shadow: 0 6px 22px #162d4407;
   transition: border-color 0.18s;
+}
+.product-memory {
+  --brand: #7047ba;
+  --art-b: #f1ebff;
+}
+.rp-dark .product-memory {
+  --brand: #cfb8ff;
+  --art-b: #291e46;
+}
+.product-memory .product-links a:first-child {
+  background: #7047ba;
 }
 .product-vfs {
   --brand: var(--green);

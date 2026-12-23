@@ -19,4 +19,13 @@ export const products = [
     activeMatch:
       "^/(sandbox|guide|advanced|architecture|development|dependencies|configuration|extensions|volumes|plugins|testing|release|concepts|agents|harness|backend|backends|api|toml|playground|configurator)(?:/|$)",
   },
+  {
+    name: "BestMemory",
+    path: "/memory",
+    guide: "/memory/guide",
+    type: "记忆引擎",
+    description:
+      "让 Agent 跨会话找回有依据的记忆。追溯原始消息，处理更正与撤回，按权限交付结果。",
+    activeMatch: "^/memory(?:/|$)",
+  },
 ];
