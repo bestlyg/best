@@ -363,7 +363,7 @@ PYTHONPATH="src:../vfs/python/src:benchmarks:$B/omni-deps" \
   --check-prefetched-retrieval
 ```
 
-全量复用应省略 `--history-offset`；显式 `0` 会生成分片协议，不能和没有分片字段的全量前置检索混用。检查不需要模型凭据、不创建评分目录，`ready` 是待评分数而非共同有效数。在线运行沿用同一输入，移除 `--check-prefetched-retrieval`，由宿主安全注入已冻结的网关环境；两臂重新答题和判分，不复用历史分数。
+全量复用应省略 `--history-offset`；显式 `0` 会生成分片协议，不能和没有分片字段的全量前置检索混用。检查不需要模型凭据、不创建评分目录，`ready` 是待评分数而非共同有效数。预检输出 `source_sha256` 和 `retrieval_sha256`，启动评分前用它们确认仍使用同一候选归档和前置检索原件；当前 24 全量归档的两个摘要分别为 `7363e0bcd6645398946b8255d18f6f8556a09c77f8c0ebb369a9c00d4cee62a2` 和 `5782cbdbe63fcaeea846604f201a12ef6fc306b988ed6ef8d3dee53b0125f8dd`。在线运行沿用同一输入，移除 `--check-prefetched-retrieval`，由宿主安全注入已冻结的网关环境；两臂重新答题和判分，不复用历史分数。
 
 要复用形成结果，可在上述归档命令追加 `--save-snapshots`。首次召回前封存 SQLite、正文和向量库。快照完成且每题通过归档核验后，用同一命令、同一题单和配置追加 `--compare-from "$CANDIDATE_ARCHIVE"`，将 `--output` 改为新的目录，并省去 `--save-snapshots`。两轮在同一评估机运行，使用同一候选配置、辅助模型、准入目录和预算。复跑从副本进行真实召回，沿用原形成记录的摘要。本轮形成调用数为零，原生核验会检查。答题和判分仍由后续原生配对入口负责。若需要改变形成策略，应先用新配置重新生成快照。
 
