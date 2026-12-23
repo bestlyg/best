@@ -31,6 +31,8 @@ def ledger(shards):
         if (proof["receipt_sha256"] != digest
                 or protocol["memos_receipt_sha256"] != sha256(retrieval).hexdigest()
                 or proof["formal"] is not False or protocol["formal"] is not False
+                or protocol["shared_gateway"] is not True
+                or protocol["endpoint_sha256"] != protocol["expected_endpoint_sha256"]
                 or type(proof["valid"]) is not int or type(proof["planned"]) is not int
                 or proof["valid"] != len(rows) or proof["planned"] < len(rows)):
             raise ValueError(f"Unverified development shard: {directory}")

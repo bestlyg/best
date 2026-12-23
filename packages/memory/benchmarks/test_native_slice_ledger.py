@@ -105,8 +105,17 @@ def test_rejects_formal_and_mixed_cohorts(tmp_path):
         ledger([c])
 
 
-@pytest.mark.parametrize('overrides', [dict(judge_thinking=True), dict(endpoint_sha256='other'),
-                                        dict(expected_endpoint_sha256='other'), dict(generation_gate_sha256='other'),
+@pytest.mark.parametrize('overrides', [dict(shared_gateway=False), dict(endpoint_sha256='other'),
+                                        dict(expected_endpoint_sha256='other')])
+def test_rejects_unshared_or_unexpected_gateway_even_for_one_shard(tmp_path, overrides):
+    a = shard(tmp_path / 'a', 'a', True, False, **overrides)
+    with pytest.raises(ValueError, match='Unverified'):
+        ledger([a])
+
+
+@pytest.mark.parametrize('overrides', [dict(judge_thinking=True),
+                                        dict(endpoint_sha256='other', expected_endpoint_sha256='other'),
+                                        dict(generation_gate_sha256='other'),
                                         dict(auxiliary_manifest_sha256='other'),
                                         dict(advanced_configuration={'preset_version': 'other'})])
 def test_rejects_changed_generation_or_assembly(tmp_path, overrides):
