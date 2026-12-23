@@ -35,6 +35,25 @@ MEMOS = "memos-oss"
 MEMOS_RECALL_INPUT = "product-search-query-utf8-sha256-v1"
 
 
+def whole_history_slice(units, offset, count):
+    """Select whole histories by first occurrence, preserving frozen question order."""
+    sizes = {}
+    for case, _ in units:
+        sizes[case] = sizes.get(case, 0) + 1
+    selected = set()
+    total = 0
+    for case, size in list(sizes.items())[offset:]:
+        selected.add(case)
+        total += size
+        if total >= count:
+            break
+    if total < count:
+        raise ValueError("The history slice exceeds the frozen question list")
+    if total > count:
+        raise ValueError("The question count would split a frozen history")
+    return [unit for unit in units if unit[0] in selected]
+
+
 def add_answer_jobs(parser):
     """只并行已冻结上下文的独立题对。共享准入仍逐次限制答题和裁判请求。"""
     settings = SpeedPolicy.from_file(Path(__file__).with_name("speed_policy.toml")).settings
@@ -58,21 +77,12 @@ async def frozen_inputs(args, *, reuse=False, prefetch=False):
         raise ValueError("A native context archive has no previous candidate answers to reuse")
     units = [tuple(unit) for unit in screen["units"]]
     check_arm_order(protocol["arm_order"], document["rows"], units, protocol["seed"], names)
-    history_offset = getattr(args, "history_offset", 0)
-    if (type(history_offset) is not int or history_offset < 0
-            or (history_offset and (prefetch or len(document["rows"]) != len(units)))):
-        raise ValueError("A history offset requires a completed development receipt")
-    if history_offset:
-        # 按完整历史切分。共享同一冻结题单的独立 worker 不重复写入已经派发的历史。
-        cases_in_order = tuple(dict.fromkeys(case for case, _ in units))
-        allowed_cases = set(cases_in_order[history_offset:])
-        remaining = [unit for unit in units if unit[0] in allowed_cases]
-        selected_units = remaining[:args.count]
-        if len(selected_units) != args.count:
-            raise ValueError("The history slice exceeds the frozen question list")
-        selected_cases = {case for case, _ in selected_units}
-        if any(case in selected_cases for case, _ in remaining[args.count:]):
-            raise ValueError("The question count would split a frozen history")
+    history_offset = getattr(args, "history_offset", None)
+    if history_offset is not None:
+        if (type(history_offset) is not int or history_offset < 0
+                or prefetch or len(document["rows"]) != len(units)):
+            raise ValueError("A history offset requires a completed development receipt")
+        selected_units = whole_history_slice(units, history_offset, args.count)
     else:
         selected_units = units[:args.count]
     if not prefetch:
@@ -152,7 +162,7 @@ async def frozen_inputs(args, *, reuse=False, prefetch=False):
                 advanced_configuration=protocol["evaluation"]["config_sha256"], count=args.count)
     if protocol.get("native_answer_archive"):
         base["advanced_archive_mode"] = protocol["native_answer_archive"]
-    if history_offset:
+    if history_offset is not None:
         base["history_offset"] = history_offset
         base["selected_units_sha256"] = fingerprint(selected_units)
     # 原生检索可先于候选归档结算。用不随进度变化的完整候选协议锁定两次入口。
@@ -577,8 +587,8 @@ if __name__ == "__main__":
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--published-archive", type=Path)
     parser.add_argument("--count", type=int, required=True)
-    parser.add_argument("--history-offset", type=int, default=0,
-                        help="Skip this many complete development histories before selecting --count questions")
+    parser.add_argument("--history-offset", type=int,
+                        help="Select whole development histories starting at this offset (including explicit 0)")
     parser.add_argument("--worker")
     parser.add_argument("--worker-audit", type=Path)
     parser.add_argument("--audit-only", action="store_true")
