@@ -34,6 +34,13 @@ def test_counts_unique_development_pairs(tmp_path):
         ledger([a, a])
 
 
+def test_rejects_same_question_across_distinct_receipts(tmp_path):
+    a = shard(tmp_path / 'a', 'same-case', True, False)
+    b = shard(tmp_path / 'b', 'same-case', False, True)
+    with pytest.raises(ValueError, match='Duplicate or invalid pair'):
+        ledger([a, b])
+
+
 def test_rejects_boolean_denominator(tmp_path):
     a = shard(tmp_path / 'a', 'a', True, False)
     proof = a / 'verification.json'
