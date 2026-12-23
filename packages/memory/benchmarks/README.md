@@ -52,7 +52,7 @@ FactCon 共享向量链路两侧采用相同的传输规则。连接断开、超
 NO_PROXY='*' no_proxy='*' TMPDIR=/private/tmp uv run --locked \
   --with requests --with pyyaml --with tiktoken --with rank_bm25 \
   --with onnxruntime --with tokenizers \
-  python -m pytest -q packages/memory/benchmarks
+  python -m pytest -q $(git ls-files 'packages/memory/benchmarks/test_*.py')
 ```
 
 配对时 ALFWorld 指定 `--alfworld-baseline skill_nudge_stream_icl`，Travel 指定隔离的 `--travel-hy-memory-url`。Persona 使用 `--memos-worker-pool`，不要再指定数量。LoCoMo 先用 `--archive-for-native-answers`，再用下文的 `answer_dialogue_memos.py` 进行原生配对。基础线、公开归档和未审核的原生结果单列。
