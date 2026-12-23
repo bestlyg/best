@@ -32,6 +32,23 @@ def test_prefetch_check_does_not_create_scoring_output(tmp_path, monkeypatch, ca
     assert not args.output.exists()
 
 
+@pytest.mark.parametrize('key', [None, '', '   '])
+def test_online_launch_rejects_missing_credentials_before_output(tmp_path, monkeypatch, key):
+    endpoint = 'https://gateway.example.invalid/v1'
+    monkeypatch.setenv('MODEL_ENDPOINT', endpoint)
+    if key is None:
+        monkeypatch.delenv('BEST_MEMORY_API_KEY', raising=False)
+    else:
+        monkeypatch.setenv('BEST_MEMORY_API_KEY', key)
+    args = Namespace(audit_only=False, prefetch_retrieval=False, reuse_advanced_answer=False,
+                     generation_gate=tmp_path / 'gate', output=tmp_path / 'scoring')
+    protocol = {'expected_endpoint_sha256': runner.fingerprint(endpoint)}
+    with (patch.object(runner, 'frozen_inputs', AsyncMock(return_value=({}, {}, protocol, None, {}, 'host'))),
+          pytest.raises(ValueError, match='requires BEST_MEMORY_API_KEY')):
+        asyncio.run(runner.main(args))
+    assert not args.output.exists()
+
+
 @pytest.mark.parametrize('limit', [None, '', 'garbled', '0', '-1'])
 def test_generation_gate_rejects_unusable_capacity(tmp_path, limit):
     if limit is not None:

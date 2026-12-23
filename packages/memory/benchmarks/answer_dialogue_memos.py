@@ -473,6 +473,16 @@ def verify_prefetch_host(worker_host, source_host, model):
         raise ValueError("Reused MemOS prefetch requires a matching native worker and scoring host")
 
 
+def scoring_endpoint(protocol, gate):
+    endpoint = os.environ.get("MODEL_ENDPOINT", "").strip()
+    if not endpoint or fingerprint(endpoint) != protocol["expected_endpoint_sha256"]:
+        raise ValueError("Expected the original Qwen gateway in MODEL_ENDPOINT")
+    if not os.environ.get("BEST_MEMORY_API_KEY", "").strip():
+        raise ValueError("Native scoring requires BEST_MEMORY_API_KEY in the runtime environment")
+    verify_generation_gate(gate)
+    return endpoint
+
+
 async def main(args):
     if args.audit_only and not args.reanswer_incomplete_from:
         # 离线复核沿用当时的派发参数。直接检索回执在没有有效配对时也记录并发上限。
@@ -503,10 +513,7 @@ async def main(args):
         return 0
     endpoint = None
     if not args.audit_only:
-        endpoint = os.environ["MODEL_ENDPOINT"]
-        if fingerprint(endpoint) != protocol["expected_endpoint_sha256"]:
-            raise ValueError("Expected the original Qwen gateway")
-        verify_generation_gate(gate)
+        endpoint = scoring_endpoint(protocol, gate)
         args.output.mkdir(mode=0o700)
     if args.reanswer_incomplete_from:
         return await reanswer_incomplete(args, prepared, histories, protocol, spec, gate, endpoint)

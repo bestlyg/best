@@ -748,7 +748,7 @@ class NativeMemOSDialogueTests(unittest.TestCase):
                         output=root / f"case-{index}", omni=root,
                     )
                     with (
-                        patch.dict(native.os.environ, {"MODEL_ENDPOINT": endpoint}),
+                        patch.dict(native.os.environ, {"MODEL_ENDPOINT": endpoint, "BEST_MEMORY_API_KEY": "fixture"}),
                         patch.object(native.platform, "node", return_value="T440-24"),
                         patch.object(native, "frozen_inputs", new=AsyncMock(
                             return_value=({}, {}, dict(protocol, source_sha256="source"), spec, {}, "T440-24")
