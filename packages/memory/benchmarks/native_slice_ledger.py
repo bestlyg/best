@@ -9,7 +9,8 @@ COHORT_FIELDS = (
     "kind", "source_sha256", "dataset_sha256", "model", "budget", "limit", "seed", "omni_commit",
     "advanced_configuration", "auxiliary_config_sha256", "auxiliary_manifest_sha256",
     "answer_max_tokens", "answer_thinking", "judge_max_tokens", "judge_thinking",
-    "endpoint_sha256", "worker_endpoint_sha256", "shared_gateway",
+    "endpoint_sha256", "expected_endpoint_sha256", "worker_endpoint_sha256", "shared_gateway",
+    "generation_gate_sha256",
 )
 
 

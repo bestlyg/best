@@ -22,7 +22,8 @@ def shard(path, case, control, candidate, *, formal=False, repeat_planned=False,
                     budget=48000, limit=160, seed='dev', omni_commit='omni', advanced_configuration={},
                     auxiliary_config_sha256='aux', auxiliary_manifest_sha256='manifest',
                     answer_max_tokens=8192, answer_thinking=True, judge_max_tokens=512, judge_thinking=False,
-                    endpoint_sha256='gateway', worker_endpoint_sha256='worker-gateway', shared_gateway=True,
+                    endpoint_sha256='gateway', expected_endpoint_sha256='gateway',
+                    worker_endpoint_sha256='worker-gateway', shared_gateway=True, generation_gate_sha256='gate',
                     formal=formal, memos_receipt_sha256=sha256(retrieval).hexdigest())
     protocol.update(overrides)
     raw = json.dumps(dict(protocol=protocol,
@@ -105,6 +106,7 @@ def test_rejects_formal_and_mixed_cohorts(tmp_path):
 
 
 @pytest.mark.parametrize('overrides', [dict(judge_thinking=True), dict(endpoint_sha256='other'),
+                                        dict(expected_endpoint_sha256='other'), dict(generation_gate_sha256='other'),
                                         dict(auxiliary_manifest_sha256='other'),
                                         dict(advanced_configuration={'preset_version': 'other'})])
 def test_rejects_changed_generation_or_assembly(tmp_path, overrides):
