@@ -774,11 +774,16 @@ def reference_url(commit, *, package=Path(__file__).resolve().parents[1]):
         return fallback
     if remote.startswith("git@") and ":" in remote:
         remote = "https://" + remote[4:].replace(":", "/", 1)
-    web = remote.removesuffix(".git").rstrip("/")
-    if not web.startswith(("https://", "http://")):
+    try:
+        origin = urlsplit(remote)
+    except ValueError:
         return fallback
-    relative = package.relative_to(root).as_posix() if package.is_relative_to(root) else DEFAULT_PACKAGE
-    return f"{web}/blob/{commit}/{relative}/{REFERENCE}"
+    if origin.scheme not in ("https", "http") or not origin.hostname:
+        return fallback
+    # Reports may be shared; never copy credentials, query parameters or fragments from Git configuration.
+    web = f"{origin.scheme}://{origin.netloc.rsplit('@', 1)[-1]}{origin.path.rstrip('/').removesuffix('.git')}"
+    relative = package.relative_to(root) if package.is_relative_to(root) else Path(DEFAULT_PACKAGE)
+    return f"{web}/blob/{commit}/{(relative / REFERENCE).as_posix()}"
 
 
 def publish(args, run, plans, info, *, comparison_error=None):

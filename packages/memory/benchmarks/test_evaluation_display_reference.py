@@ -19,3 +19,12 @@ def test_reference_url_falls_back_for_non_git_checkout():
         assert evaluation_display.reference_url("abc123", package=Path("/tmp/missing")) == (
             "https://github.com/bestlyg/best/blob/abc123/packages/memory/benchmarks/sota-reference.md"
         )
+
+
+def test_reference_url_omits_remote_credentials_and_query():
+    package = Path("/workspace/best")
+    calls = [str(package), "https://user:placeholder@github.com/owner/repo.git?token=placeholder#private"]
+    with patch.object(evaluation_display.subprocess, "check_output", side_effect=calls):
+        assert evaluation_display.reference_url("abc123", package=package) == (
+            "https://github.com/owner/repo/blob/abc123/benchmarks/sota-reference.md"
+        )
