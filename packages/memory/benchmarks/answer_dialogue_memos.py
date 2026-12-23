@@ -459,6 +459,11 @@ async def reanswer_incomplete(args, prepared, histories, protocol, spec, gate, e
     return 0
 
 
+def verify_prefetch_host(worker_host, source_host, model):
+    if not (worker_host == source_host == platform.node() and shared_environment(source_host, model)):
+        raise ValueError("Reused MemOS prefetch requires a matching native worker and scoring host")
+
+
 async def main(args):
     if args.audit_only and not args.reanswer_incomplete_from:
         # 离线复核沿用当时的派发参数。直接检索回执在没有有效配对时也记录并发上限。
@@ -480,10 +485,8 @@ async def main(args):
         _, plan, excluded, worker_host = read_prefetch(
             args.prefetched_retrieval, protocol, prepared, histories, spec, reuse=args.reuse_prefetched_retrieval,
         )
-        if args.reuse_prefetched_retrieval and not (
-            worker_host == source_host == platform.node() and shared_environment(source_host, protocol["model"])
-        ):
-            raise ValueError("Reused MemOS prefetch requires a matching native worker and scoring host")
+        if args.reuse_prefetched_retrieval:
+            verify_prefetch_host(worker_host, source_host, protocol["model"])
         print(json.dumps({"planned": len(prepared), "ready": len(plan), "excluded": len(excluded)}), flush=True)
         return 0
     endpoint = None
@@ -506,10 +509,8 @@ async def main(args):
         raw, plan, excluded, prefetched_host = read_prefetch(
             args.prefetched_retrieval, protocol, prepared, histories, spec, reuse=args.reuse_prefetched_retrieval,
         )
-        if args.reuse_prefetched_retrieval and not args.audit_only and not (
-            prefetched_host == source_host == platform.node() and shared_environment(source_host, protocol["model"])
-        ):
-            raise ValueError("Reused MemOS prefetch requires a matching native worker and scoring host")
+        if args.reuse_prefetched_retrieval and not args.audit_only:
+            verify_prefetch_host(prefetched_host, source_host, protocol["model"])
         if args.audit_only:
             if retrieval.read_bytes() != raw:
                 raise ValueError("Prefetched retrieval differs from the original receipt")

@@ -3,6 +3,7 @@ from argparse import Namespace
 from unittest.mock import AsyncMock, patch
 
 import answer_dialogue_memos as runner
+import pytest
 
 
 def test_prefetch_check_does_not_create_scoring_output(tmp_path, monkeypatch, capsys):
@@ -21,3 +22,12 @@ def test_prefetch_check_does_not_create_scoring_output(tmp_path, monkeypatch, ca
     scoring.assert_not_awaited()
     assert not args.output.exists()
     assert '"ready": 1' in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(('worker', 'source', 'shared'), [('other', 'host', True), ('other', 'other', True),
+                                                         ('host', 'host', False)])
+def test_prefetch_host_rejects_incompatible_environments(worker, source, shared):
+    with (patch.object(runner.platform, 'node', return_value='host'),
+          patch.object(runner, 'shared_environment', return_value=shared),
+          pytest.raises(ValueError, match='matching native worker and scoring host')):
+        runner.verify_prefetch_host(worker, source, 'qwen')
