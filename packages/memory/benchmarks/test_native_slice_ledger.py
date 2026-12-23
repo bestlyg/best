@@ -46,7 +46,8 @@ def shard(path, case, control, candidate, *, formal=False, repeat_planned=False,
     (path / 'verification.json').write_text(json.dumps(dict(receipt_sha256=sha256(raw).hexdigest(),
                                                            baseline_correct=int(control), candidate_correct=int(candidate),
                                                            wins=int(candidate > control), losses=int(candidate < control),
-                                                           planned=2, attempted=1, valid=1, invalid=0, formal=formal)))
+                                                           planned=2, attempted=1, valid=1, invalid=0, formal=formal,
+                                                           retrieval_excluded=planned[1:2])))
     return path
 
 
@@ -71,6 +72,16 @@ def test_rejects_inconsistent_attempt_counts(tmp_path, field, value):
     audit[field] = value
     proof.write_text(json.dumps(audit))
     with pytest.raises(ValueError, match='Unverified'):
+        ledger([a])
+
+
+def test_rejects_exclusion_for_attempted_question(tmp_path):
+    a = shard(tmp_path / 'a', 'a', True, False)
+    proof = a / 'verification.json'
+    audit = json.loads(proof.read_bytes())
+    audit['retrieval_excluded'] = [{'case': 'a', 'index': '0'}]
+    proof.write_text(json.dumps(audit))
+    with pytest.raises(ValueError, match='exclusions differ'):
         ledger([a])
 
 

@@ -15,7 +15,6 @@ COHORT_FIELDS = (
 
 
 def ledger(shards):
-    seen = set()
     planned_seen = set()
     identity = None
     receipts = set()
@@ -54,6 +53,7 @@ def ledger(shards):
         score_fields = {"control": "baseline_correct", "candidate": "candidate_correct", "wins": "wins", "losses": "losses"}
         before = {key: counts[key] for key in score_fields}
         previous_valid = counts["valid"]
+        seen = set()
         for row in rows:
             key = row["case"], str(row["index"])
             if key not in planned_keys or key in seen:
@@ -71,6 +71,10 @@ def ledger(shards):
             counts["wins"] += candidate > control
             counts["ties"] += candidate == control
             counts["losses"] += candidate < control
+        exclusions = proof["retrieval_excluded"]
+        excluded_keys = {(row["case"], str(row["index"])) for row in exclusions}
+        if len(excluded_keys) != len(exclusions) or excluded_keys != planned_keys - seen:
+            raise ValueError(f"Verification exclusions differ from unattempted pairs: {directory}")
         if (proof["valid"] != counts["valid"] - previous_valid
                 or any(type(proof[field]) is not int or proof[field] != counts[key] - before[key]
                        for key, field in score_fields.items())):
