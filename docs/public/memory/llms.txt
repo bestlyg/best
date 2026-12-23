@@ -54,6 +54,10 @@ try {
 - 接入选型 https://bestlyg.github.io/best/memory/integration.md
 - 核心概念 https://bestlyg.github.io/best/memory/concepts.md
 - 架构与阅读路线 https://bestlyg.github.io/best/memory/architecture.md
+- 记忆分层与证据链 https://bestlyg.github.io/best/memory/layers.md
+- 插件目录与预设对比 https://bestlyg.github.io/best/memory/plugins.md
+- 抽象接口与插件实现 https://bestlyg.github.io/best/memory/abstractions.md
+- 视图定义与目录示例 https://bestlyg.github.io/best/memory/views.md
 - 源码地图 https://bestlyg.github.io/best/memory/code.md
 - 引擎调用链 https://bestlyg.github.io/best/memory/call-paths.md
 - 数据库表结构 https://bestlyg.github.io/best/memory/storage.md

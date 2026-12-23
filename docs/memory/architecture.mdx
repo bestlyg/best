@@ -1,13 +1,29 @@
 import SequenceDiagram from "../../theme/SequenceDiagram"
 import { MemoryMap } from "../../theme/LayerMaps"
+import { PluginOverview } from "../../theme/MemoryCatalog"
+import MemoryLayers from "../../theme/MemoryLayers"
 
 # 架构与数据流
+
+[看系统架构](#layers) · [抽象接口](./abstractions) · [插件全景](#plugins) · [记忆分层](#records) · [视图示例](./views) · [比较预设](./plugins#compare)
 
 ## 整体架构 {#layers}
 
 <MemoryMap />
 
 点击图中模块可查看对应实现。宿主按请求授予空间权限，处理器和召回策略不能扩大范围。需要定位具体类时，参阅[源码地图](./code)和[完整调用链](./call-paths)。
+
+## 各模块有哪些插件 {#plugins}
+
+选择一个模块即可展开它的端口和实现。想从接口方法反查实现类，打开[抽象接口地图](./abstractions#ports)。例如，`DirectoryProvider` 由 `sql.directory` 或 `local.directory` 提供，最终生成的目录见[三种权限下的视图](./views)。
+
+<PluginOverview />
+
+## 记忆如何分层 {#records}
+
+<MemoryLayers />
+
+图中的箭头表示依据关系，不是每次写入的固定流水线。查看[各层的生成条件、依赖策略和撤回示例](./layers)。
 
 用户先说“报告按自然月汇总”，后来改成“按财务月汇总”，最后撤回这条规则。即使索引仍能命中“自然月”，应用也不能直接把它发给模型。BestMemory 在交付时根据当前请求、来源版本和依赖关系决定能返回什么。
 

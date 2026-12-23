@@ -8,16 +8,16 @@
 
 ### 主仓评估进度 {#main}
 
-分数为正确数 / 共同有效数。差距按 BestMemory 减去对照计算，单位为百分点（pp）。「未评分」不等于零分。
+**共同有效 / 计划** 指双方均取得有效判分的同一批样本数与该轮计划数。双方都答错也计入有效样本；只通过输入预检、不具备双侧判分的题不计入。问答成绩为正确数 / 共同有效数。差距按 BestMemory 减去对照计算，单位为百分点（pp）。「未评分」不等于零分。
 
-| 框架 | Benchmark | BestMemory | 竞品或基础线 | 对照成绩 | 差距 (pp) | 状态 |
-| --- | --- | ---: | --- | ---: | ---: | --- |
-| OmniMemEval | LongMemEval-S | 52/61 · 85.25% | MemOS OSS | 47/61 · 77.05% | +8.20 | 领先，继续扩样 |
-| OmniMemEval | LoCoMo 全开发池 | 未评分 | MemOS OSS | 未评分 | — | 1,303/1,307 通过预检 |
-| OmniMemEval | PersonaMem-v2 候选检查 | 10/20 · 50.00% | Full Context | 10/20 · 50.00% | 0.00 | 与基础线持平 |
+| 框架 | Benchmark | 共同有效 / 计划 | BestMemory | 竞品或基础线 | 对照成绩 | 差距 (pp) | 状态 |
+| --- | --- | --- | ---: | --- | ---: | ---: | --- |
+| OmniMemEval | LongMemEval-S | 61/65 题 | 52/61 · 85.25% | MemOS OSS | 47/61 · 77.05% | +8.20 | 领先，继续扩样 |
+| OmniMemEval | LoCoMo 全开发池 | 待评分 / 1,307 题 | 未评分 | MemOS OSS | 未评分 | — | 1,303/1,307 通过预检 |
+| OmniMemEval | PersonaMem-v2 候选检查 | 20/20 题 | 10/20 · 50.00% | Full Context | 10/20 · 50.00% | 0.00 | 与基础线持平 |
 
 - **LongMemEval-S**：含迁移前 15 对和主仓续跑，累计 8 胜、50 平、3 负。3 对形成失败，1 对竞品答题失败。净领先的 5 题来自单会话助手信息题，其他题型合计双方各 44/53。距 100 个共同有效配对还差 39 对。第 66–120 题的输入核验不算新成绩。
-- **LoCoMo**：8 段历史共 1,307 题，4 题因向量查询超时排除。已核验检索可复用，不沿用旧判分。下表 105 对属于重叠的历史轮，不能相加。
+- **LoCoMo**：8 段历史共 1,307 题，4 题因向量查询超时排除。通过的是历史检索复用预检，不沿用旧判分。[后续核查](https://github.com/bestlyg/best/blob/b453144/packages/memory/benchmarks/monorepo-migration.md#L60)发现历史回执没有记录实际出站查询摘要；若要求验证检索请求与原题逐字一致，须重新采集。下表历史轮计划 120 题，检索排除 3 题，实际尝试 117 题，其中 12 题评分无效，最终 105 对有效。两轮题目重叠，不能相加。
 - **PersonaMem-v2**：主仓 `01ae9fc` 的 20 题检查对照不是 MemOS OSS。两轮使用的对照和样本不同，不能据此判断版本退化。
 
 原始记录：[主仓配对与分片复算](https://github.com/bestlyg/best/blob/666e015/packages/memory/benchmarks/monorepo-migration.md#L27-L61) · [第 61–65 题结算](https://github.com/bestlyg/best/blob/666e015/packages/memory/benchmarks/monorepo-migration.md#L107-L109)
@@ -26,31 +26,33 @@
 
 以下是主仓收录的冻结开发轮，不覆盖上表的主仓运行状态。LoCoMo、PersonaMem-v2、ALFWorld 使用原仓冻结版本 `cc376fc3` 的统一预设。问答按正确率、ALFWorld 按任务成功率比较。BM25 是检索基础线，并非已验证的最强外部竞品。
 
-| 框架 | Benchmark | BestMemory | 竞品或基础线 | 对照成绩 | 差距 (pp) | 状态 |
-| --- | --- | ---: | --- | ---: | ---: | --- |
-| OmniMemEval | LoCoMo | 88/105 · 83.81% | MemOS OSS | 79/105 · 75.24% | +8.57 | 领先，105/120 对有效 |
-| OmniMemEval | PersonaMem-v2 | 57/102 · 55.88% | MemOS OSS | 57/102 · 55.88% | 0.00 | 持平，102/105 对有效 |
-| AgentMemoryBench | ALFWorld | 75/120 · 62.50% | SkillNudge + streamICL | 95/120 · 79.17% | −16.67 | 落后，120 局已复核 |
-| MemoryAgentBench | FactCon 单跳 32K | 37/100 · 37.00% | agentmemory | 83/100 · 83.00% | −46.00 | 落后，单历史 |
-| MemoryAgentBench | FactCon 单跳 262K | 18/100 · 18.00% | agentmemory | 69/100 · 69.00% | −51.00 | 落后，单历史 |
-| MemoryAgentBench | FactCon 多跳 262K | 1/100 · 1.00% | agentmemory | 2/100 · 2.00% | −1.00 | 落后，双方正确率均低 |
-| MemoryAgentBench | EventQA | 375/500 · 75.00% | BM25 | 413/500 · 82.60% | −7.60 | 落后基础线 |
+| 框架 | Benchmark | 共同有效 / 计划 | BestMemory | 竞品或基础线 | 对照成绩 | 差距 (pp) | 状态 |
+| --- | --- | --- | ---: | --- | ---: | ---: | --- |
+| OmniMemEval | LoCoMo | 105/120 题 | 88/105 · 83.81% | MemOS OSS | 79/105 · 75.24% | +8.57 | 领先 |
+| OmniMemEval | PersonaMem-v2 | 102/105 位用户 | 57/102 · 55.88% | MemOS OSS | 57/102 · 55.88% | 0.00 | 持平 |
+| AgentMemoryBench | ALFWorld | 120/120 局 | 75/120 · 62.50% | SkillNudge + streamICL | 95/120 · 79.17% | −16.67 | 落后 |
+| MemoryAgentBench | FactCon 单跳 32K | 100/100 题（1 段历史） | 37/100 · 37.00% | agentmemory | 83/100 · 83.00% | −46.00 | 落后 |
+| MemoryAgentBench | FactCon 单跳 262K | 100/100 题（1 段历史） | 18/100 · 18.00% | agentmemory | 69/100 · 69.00% | −51.00 | 落后 |
+| MemoryAgentBench | FactCon 多跳 262K | 100/100 题（1 段历史） | 1/100 · 1.00% | agentmemory | 2/100 · 2.00% | −1.00 | 落后，双方正确率均低 |
+| MemoryAgentBench | EventQA | 500/500 题 | 375/500 · 75.00% | BM25 | 413/500 · 82.60% | −7.60 | 落后基础线 |
 
 原始记录：[对话与行动任务](https://github.com/bestlyg/best/blob/666e015/packages/memory/benchmarks/sota-reference.md#L15-L33) · [ALFWorld 逐局复核](https://github.com/bestlyg/best/blob/666e015/packages/memory/benchmarks/action-formation.md#L2336) · [FactCon 与 EventQA](https://github.com/bestlyg/best/blob/666e015/packages/memory/benchmarks/advanced.md#L4310-L4318)
 
 ### MemoryArena 与其他历史对照 {#arena}
 
-Travel 是统一预设在开发组 137 的 8 位旅客，不是 8 个独立行程组。Shopping、DBBench 和 OS 是 **Advanced 历史配置**，当前统一预设在这些任务上的同条件成绩待补。分项得分较高不代表整组成功率（SR）提高。
+**Travel 有效 1 个行程组、8 位旅客；Shopping 有效 6 个购物组、36 个购买步骤。** Travel 的 SPS、PS 按旅客评估，Shopping 的 PS 按步骤评估，SR 按整组评估。同一批次的多个指标共用样本，不能把各行数量相加。SR 为零表示没有整组成功，不是没有有效样本。
 
-| 框架 | Benchmark / 指标 | BestMemory | 竞品 | 竞品成绩 | 差距 (pp) | 状态 |
-| --- | --- | ---: | --- | ---: | ---: | --- |
-| MemoryArena | Travel · SPS | 100.00% | Hy-Memory | 87.50% | +12.50 | 领先，单组 |
-| MemoryArena | Travel · PS | 62.50% | Hy-Memory | 0.00% | +62.50 | 领先，单组 |
-| MemoryArena | Travel · SR | 0.00% | Hy-Memory | 0.00% | 0.00 | 均未整组成功 |
-| MemoryArena | Shopping · PS | 36.94% | MAGE | 22.50% | +14.44 | 历史领先，36 步 |
-| MemoryArena | Shopping · SR | 0/6 · 0.00% | MAGE | 0/6 · 0.00% | 0.00 | 均未整组成功 |
-| AgentMemoryBench | DBBench | 4/5 · 80.00% | SkillNudge + streamICL | 4/5 · 80.00% | 0.00 | 历史小样持平 |
-| AgentMemoryBench | OS | 19/20 · 95.00% | SkillNudge + streamICL | 19/20 · 95.00% | 0.00 | 历史小样持平 |
+Travel 使用统一预设，覆盖开发组 137。Shopping、DBBench 和 OS 是 **Advanced 历史配置**，当前统一预设在这些任务上的同条件成绩待补。
+
+| 框架 | Benchmark / 指标 | 共同有效 / 计划 | BestMemory | 竞品 | 竞品成绩 | 差距 (pp) | 状态 |
+| --- | --- | --- | ---: | --- | ---: | ---: | --- |
+| MemoryArena | Travel · SPS | 1/1 组 · 8/8 位旅客 | 100.00% | Hy-Memory | 87.50% | +12.50 | 领先 |
+| MemoryArena | Travel · PS | 1/1 组 · 8/8 位旅客 | 62.50% | Hy-Memory | 0.00% | +62.50 | 领先 |
+| MemoryArena | Travel · SR | 1/1 组 · 8/8 位旅客 | 0.00% | Hy-Memory | 0.00% | 0.00 | 均未整组成功 |
+| MemoryArena | Shopping · PS | 6/6 组 · 36/36 步 | 36.94% | MAGE | 22.50% | +14.44 | 历史领先 |
+| MemoryArena | Shopping · SR | 6/6 组 · 36/36 步 | 0/6 · 0.00% | MAGE | 0/6 · 0.00% | 0.00 | 均未整组成功 |
+| AgentMemoryBench | DBBench | 5/5 题 | 4/5 · 80.00% | SkillNudge + streamICL | 4/5 · 80.00% | 0.00 | 历史小样持平 |
+| AgentMemoryBench | OS | 20/20 题 | 19/20 · 95.00% | SkillNudge + streamICL | 19/20 · 95.00% | 0.00 | 历史小样持平 |
 
 原始记录：[Travel 组 137](https://github.com/bestlyg/best/blob/666e015/packages/memory/benchmarks/omni-protocol.md#L1118-L1122) · [Shopping 六组](https://github.com/bestlyg/best/blob/666e015/packages/memory/benchmarks/sota-reference.md#L661) · [DBBench 与 OS](https://github.com/bestlyg/best/blob/666e015/packages/memory/benchmarks/sota-reference.md#L43-L44)
 
@@ -58,11 +60,11 @@ Travel 是统一预设在开发组 137 的 8 位旅客，不是 8 个独立行�
 
 以下均为 MemoryAgentBench 的同题实验。每行按该轮自己的基线比较，**不计入统一预设成绩**。EventQA 只取两份历史的 200 题，不能直接和上面的 500 题相减。
 
-| 子任务 / 选配 | 同题基线 | 迭代版 | 较基线 (pp) | 对照成绩 | 较对照 (pp) | 对基线胜 / 平 / 负 |
-| --- | ---: | ---: | ---: | --- | ---: | --- |
-| FactCon 单跳 32K · 片段精排 | 统一预设 37/100 | 95/100 | +58.00 | agentmemory 83/100 | +12.00 | 59 / 40 / 1 |
-| FactCon 单跳 262K · 会话证据组装 | Advanced 18/100 | 93/100 | +75.00 | agentmemory 69/100 | +24.00 | 76 / 23 / 1 |
-| EventQA · 片段精排 | 统一预设 144/200 | 148/200 | +2.00 | BM25 161/200 | −6.50 | 31 / 142 / 27 |
+| 子任务 / 选配 | 共同有效 / 计划 | 同题基线 | 迭代版 | 较基线 (pp) | 对照成绩 | 较对照 (pp) | 对基线胜 / 平 / 负 |
+| --- | --- | ---: | ---: | ---: | --- | ---: | --- |
+| FactCon 单跳 32K · 片段精排 | 100/100 题（1 段历史） | 统一预设 37/100 | 95/100 | +58.00 | agentmemory 83/100 | +12.00 | 59 / 40 / 1 |
+| FactCon 单跳 262K · 会话证据组装 | 100/100 题（1 段历史） | Advanced 18/100 | 93/100 | +75.00 | agentmemory 69/100 | +24.00 | 76 / 23 / 1 |
+| EventQA · 片段精排 | 200/200 题（2 段历史） | 统一预设 144/200 | 148/200 | +2.00 | BM25 161/200 | −6.50 | 31 / 142 / 27 |
 
 两项单跳实验各只覆盖一份已接触的公开历史。片段精排在 EventQA 上仍低于 BM25，不能据此切换默认配置。复核：[片段精排与原始查询](https://github.com/bestlyg/best/blob/666e015/packages/memory/benchmarks/advanced.md#L4173-L4185) · [会话证据组装](https://github.com/bestlyg/best/blob/666e015/packages/memory/benchmarks/advanced.md#L5871)
 

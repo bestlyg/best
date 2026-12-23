@@ -66,7 +66,10 @@ export function MemoryMap() {
         </div>
         <div className="map-options">
           <Layer blocks={[
-            { label: "插件扩展", detail: "处理器、检索器与重排器", href: "/memory/extensions" },
+            { label: "视图层", detail: "ViewPlan → 授权目录 → MemoryView", href: "/memory/views", tone: "files" },
+          ]} />
+          <Layer blocks={[
+            { label: "插件全景", detail: "按模块展开内置实现", href: "#plugins" },
             { label: "宿主模型", detail: "生成、嵌入与重排", href: "/memory/presets" },
           ]} />
         </div>

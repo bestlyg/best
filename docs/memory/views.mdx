@@ -1,0 +1,149 @@
+import { Tabs, Tab } from "@rspress/core/theme"
+import MemoryViewDemo from "../../theme/MemoryViewDemo"
+
+# 视图定义与目录示例
+
+一份视图回答的是：**这次请求能在哪些路径下看到哪些记忆？** 例如把私人空间的经历放在 `/personal`，团队空间的经历放在 `/team`。换一个查询身份，不需要复制正文或重建索引。
+
+<MemoryViewDemo />
+
+## 一份视图由什么定义 {#plan}
+
+```text
+请求 + 宿主授权的 ReadScope
+    ↓ ViewStrategy.resolve（静态计划也可以）
+ViewPlan：声明两条挂载
+    ├─ Mount /personal → DirectoryRef(sql-memory, private, episode)
+    └─ Mount /team     → DirectoryRef(sql-memory, reports, episode)
+    ↓ 与本次可读空间求交集
+MemoryView：list 列目录 / read 读文件 / references 取可见引用
+    ↓ 可选：MemoryViewVolume
+BestVFS：挂到 /context 后，团队入口是 /context/team/index.md
+```
+
+`episode` 是[记忆类型](./layers)，`reports` 是此处的团队空间 ID，`/team` 是视图内的虚拟路径。三个值独立变化：把路径改成 `/weekly` 不会改写记忆的类型、空间或权限。`locator` 留空时，语义目录按层组织，可能展示尚无记录的内置层；指定 `episode` 时直接列出这一层的文件。
+
+## 视图层的七个内置插件 {#plugins}
+
+| 接口或组件 | 插件 ID | 负责什么 |
+| --- | --- | --- |
+| `ViewStrategy` | 宿主提供，不计入七项 | 将业务请求转换为 `ViewPlan`；固定布局用 `StaticViewStrategy` |
+| `ViewService` | [view.service](./plugins/view-service) | 接收 `strategy`、有序 `providers`，按请求打开 `MemoryView` |
+| `DirectoryProvider` | [sql.directory](./plugins/sql-directory) | 把当前记忆层投影为 Markdown 文件；运行时 ID 是 `sql-memory` |
+| `DirectoryProvider` | [local.directory](./plugins/local-directory) | 读取宿主为各空间配置的本地目录，不让调用者自行指定磁盘根目录 |
+| `DirectoryMergeStrategy` | [recursive.union](./plugins/recursive-union) | 合并多个来源的同名子目录 |
+| `NameConflictStrategy` | [source.qualified](./plugins/source-qualified) | 文件重名或占用保留名时分配可区分别名 |
+| `IndexRenderer` | [markdown.index](./plugins/markdown-index) | 动态生成可见条目的链接清单，跳过索引自身 |
+| `IndexRenderer` | [summary.index](./plugins/summary-index) | 可选模型总结允许入模的标题，不用原文生成目录摘要 |
+
+Python 直接向 `views` 传入 `ViewStrategy` 时会配上 `SQLDirectoryProvider`。默认合并、冲突和索引实现由视图补齐，不必手动注册七项。若要混合本地目录和记忆目录，传入显式构造的 `ViewService`。Node 的 `ViewPlan` 目前只支持 `sql-memory`，不能把 Python 的本地目录插件 ID 填进 `providerId`。
+
+## 完整示例：同一计划打开三次 {#example}
+
+按[快速开始](./guide)准备工作区。两个程序都写入两条来源，显式形成经历，随后以三个读取范围查看同一份计划。写入身份仅用于准备数据；生产中应根据每次认证结果重新生成读取范围。无需模型或沙箱。
+
+<Tabs>
+<Tab label="Python">
+
+在仓库根目录执行 `uv run --locked python views.py`。
+
+```python
+import asyncio
+from best_memory import AccessContext, BestMemory, ReadScope, Source, SourceRef, SpaceRef
+from best_memory.plugins.views.contracts import DirectoryRef, Mount, ViewPlan
+from best_memory.plugins.views.planning import StaticViewStrategy
+
+
+async def main():
+    private = SpaceRef("demo", "private")
+    team = SpaceRef("demo", "reports")
+    writer = AccessContext("demo", "alice", {private, team}, {private, team})
+    plan = ViewPlan(mounts=(
+        Mount("/personal", (DirectoryRef("sql-memory", private, "episode"),)),
+        Mount("/team", (DirectoryRef("sql-memory", team, "episode"),)),
+    ))
+    views = {"reports": StaticViewStrategy(plan)}
+    async with BestMemory(preset="advanced", views=views, environ={}) as app:
+        for space, text in [(private, "我习惯先看摘要。"), (team, "团队周五提交报表。")]:
+            ref = SourceRef(space, "inline", "rule", "1")
+            await app.engine.observe(writer, space, [Source(ref, {}, "alice", None, text)],
+                                     processors=["episodes"])
+
+        for who, spaces in [("alice", {private, team}), ("bob", {team}), ("guest", set())]:
+            view = await app.open_view("reports", ReadScope("demo", who, spaces), None)
+            names = sorted(e.name for e in await view.list() if not e.synthetic)
+            print(who, ",".join(names) or "—")
+            if who == "bob":
+                note, = [e for e in await view.list("/team") if not e.synthetic]
+                assert note.name in await view.read("/team/index.md")
+                print((await view.read("/team/" + note.name)).strip().splitlines()[-1])
+
+
+asyncio.run(main())
+```
+
+</Tab>
+<Tab label="TypeScript">
+
+在仓库根目录执行 `node views.mts`。
+
+```ts
+import assert from "node:assert/strict";
+import { AccessContext, BestMemory, ReadScope, SourceRef, SpaceRef, type ViewPlan } from "best-memory";
+
+const personal = new SpaceRef("demo", "private");
+const team = new SpaceRef("demo", "reports");
+const writer = new AccessContext("demo", "alice", [personal, team], [personal, team]);
+const reports: ViewPlan = { mounts: [
+  { path: "/personal", sources: [{ space: personal, locator: "episode" }] },
+  { path: "/team", sources: [{ space: team, locator: "episode" }] },
+] };
+const app = await new BestMemory({ preset: "advanced", views: { reports } }).start();
+try {
+  for (const [space, text] of [[personal, "我习惯先看摘要。"], [team, "团队周五提交报表。"]] as const) {
+    const ref = new SourceRef(space, "inline", "rule", "1");
+    await app.engine.observe(writer, space, [{ ref, speaker: "alice", text }], { processors: ["episodes"] });
+  }
+  for (const [who, spaces] of [["alice", [personal, team]], ["bob", [team]], ["guest", []]] as const) {
+    const view = await app.openView("reports", new ReadScope("demo", who, spaces));
+    const names = (await view.list()).filter(e => !e.synthetic).map(e => e.name).sort();
+    console.log(who, names.join(",") || "—");
+    if (who === "bob") {
+      const notes = (await view.list("/team")).filter(e => !e.synthetic);
+      assert.equal(notes.length, 1);
+      assert.ok((await view.read("/team/index.md")).includes(notes[0].name));
+      console.log((await view.read("/team/" + notes[0].name)).trim().split("\n").at(-1));
+    }
+  }
+} finally {
+  await app.close();
+}
+```
+
+</Tab>
+</Tabs>
+
+## 实际输出 {#output}
+
+程序省略动态索引本身，只打印根目录中的业务入口。`bob` 还能打开团队记录；`guest` 的 `—` 表示没有业务目录。
+
+```text
+alice personal,team
+bob team
+团队周五提交报表。
+guest —
+```
+
+默认 Markdown 渲染器在 `/team/index.md` 中生成链接。一次读取的内容如下，`<文件名>` 代表本次 `list` 返回的名称，不要自行拼接记忆 ID：
+
+```text
+# team
+
+- [<文件名>](./<文件名>) — Observed exchange
+```
+
+## 哪些边界不能由视图替代
+
+- `tasks` 选择检索入口，`rules` 描述上下文注入，二者都不授予空间权限。`allowed_refs` / `allowedRefs` 还能继续收窄到精确版本。
+- `write_space` / `writeSpace` 是显式观察目标，不表示能向虚拟目录随意写文件。上面的 `ReadScope` 只读。给脚本使用时再包装为 [MemoryViewVolume](./vfs)。
+- 用户退出团队后，下次请求用新的授权重新打开视图。来源撤回后重新读取，不能复用先前复制的正文。见[沙箱撤回测试](./sandbox)。

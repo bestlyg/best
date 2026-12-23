@@ -11,3 +11,5 @@ dist/
 .env*
 coverage/
 /packages/sandbox-ui/src/generated.ts
+/docs/memory/plugins/
+/theme/memory-catalog.json

@@ -1,0 +1,50 @@
+import MemoryLayers from "../../theme/MemoryLayers"
+
+# 记忆分层与证据链
+
+「上次说了什么」查经历，「哪条规则适用」查知识或事实，「下次怎么做」查技能。这里的层是 `MemoryRecord.layer` 表示的**内容类型**，与数据库所在位置、记忆保留时长、用户权限无关。
+
+## 切换一条记忆的形成路径 {#paths}
+
+选择一条路径，试着撤回它的来源。箭头从依据指向派生结果，回读时则沿相反方向检查依据。下图是交互示意，不会写入真实数据或调用模型。
+
+<MemoryLayers />
+
+## 哪三层是内置名称 {#core}
+
+Python 的 [Layer 枚举](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L29-L34)定义三个名字。原始 `Source` 单独存储，不是枚举的第四层。`Evidence` 是本次允许交付的结果，不是最后再存一层。
+
+| 类型 | 回答的问题 | 典型依据 | 形成入口 |
+| --- | --- | --- | --- |
+| `episode` 经历 | 什么时候、谁说了什么？ | 一条或一组精确来源版本 | [原话经历](./plugins/episode-review)、[语义经历](./plugins/semantic-episode-review) |
+| `knowledge` 知识 | 什么规则或结论在这里适用？ | 一条或多条经历及适用条件 | [证据整理](./plugins/evidence-curate) |
+| `skill` 技能 | 满足哪些条件时可以复用哪种步骤？ | 支持该步骤的知识或已完成的行动轨迹 | [批量整理](./plugins/batch-model-curate)、[行动经验](./plugins/action-lesson) |
+
+`episode → knowledge → skill` 是 `evidence.curate` 的默认转换配置，**不是所有预设都会走完的三级流水线**。自动整理要有终止层；循环的转换会被拒绝。整理器也可以判断本轮没有值得提炼的内容，不产生新修订。
+
+## 还有哪些分支 {#branches}
+
+| 业务线 | 记录类型 | 依据和限制 |
+| --- | --- | --- |
+| 事实和偏好 | `fact` → `profile_evolution` | [画像审查](./plugins/profile-review)保留自述；[演化整理](./plugins/profile-evolution)引用新旧事实，不就地修改原话 |
+| 场景 | `episode` → `semantic_scene` | [场景整理](./plugins/semantic-scene-curate)按主体或会话组织事件。来源发生变化后可以[重建场景](./plugins/semantic-scene-repair) |
+| 画像线索 | `profile_state`、`profile_inference` | [场景画像](./plugins/semantic-scene-profile)区分状态与推断。不能把假设展示为用户明确说过的话 |
+| 行动和反馈 | `action_trace`、`feedback` → `skill` 或 `caution` | [行动轨迹](./plugins/action-trace)和[反馈](./plugins/evidence-feedback)是不同输入。失败可形成警示，不是成功示范 |
+| 样例 | `example`、`failed_attempt` | [行动样例](./plugins/action-example-curate)保留成功与失败的区别，只在选配时生成 |
+| 压缩 | `summary` | [树形摘要](./plugins/tree-summary)按预算合并输入，不能以摘要替换原始授权或版本关系 |
+
+## 选不同预设，会得到什么 {#presets}
+
+| Python 配置 | 默认写入后的预期 | 容易误解的地方 |
+| --- | --- | --- |
+| `default`、`recommended` | 可以直接检索来源 | 增加向量检索不等于产生新记忆层 |
+| 离线 `advanced` | 即时处理 `episodes` | 不自动向上生成知识与技能 |
+| 在线 `advanced`、`qwen38-27b` | 默认即时处理 `profile`，符合条件的自述可形成 `fact` | 启用 `profile_updates` 才会同时即时运行 `evolution`。绑定 `skills` 不代表每次聊天都会生成技能 |
+
+在线配置的 `outcomes` 把 `feedback` 和 `action_trace` 路由到 `skill`，并设置失败层 `caution`，覆盖了通用整理器的默认转换。可以在[预设对比](./plugins#compare)展开该绑定查看实际参数。Node 的 `advanced` 默认即时处理 `episodes`，不照搬 Python 在线预设。
+
+## 一次更正会影响什么 {#revision}
+
+假设 `rule@v1` 形成 `E@1`，随后 `K@1` 以 `E@1` 为父记录。用 `rule@v2` 更正原消息时，`E@1` 不会自动改为引用 `v2`，`K@1` 也不能继续作为当前规则交付。新结论要带着新依据重新发布。撤回则阻止后续交付，不会删除此前已经交给客户端的副本。
+
+直接来源放在 `sources`，父记忆放在 `parents`，引用都锁定同一空间的具体版本。自定义 `layer` 应符合 `[a-z][a-z0-9_-]*`，并满足实例的[类型依赖策略](./plugins/types-policy)。例如 `parents` 策略中为某一类型指定空列表，表示该类型只能直接依赖来源，不能依赖其他记忆。类型规则不会替代[请求授权](./access)。

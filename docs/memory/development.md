@@ -15,6 +15,8 @@ pnpm run examples:memory
 
 ## 按改动找测试 {#tests}
 
+修改 Python 内置插件、配置模型或预设后，在根目录执行 `pnpm run docs:memory`。生成器从 `builtin_registry()` 提取实现、抽象成员和参数，并解析预设绑定。新增端口要在 `scripts/memory_reference.py` 补充中文职责和分组。`docs:dev` 和 `docs:build` 启动前自动生成目录数据及单插件参考页，不要手工编辑生成目录。`docs:test` 在桌面和手机宽度检查页面覆盖、参数名和交互。
+
 | 改动 | 优先检查的测试 | 最小反例 |
 | --- | --- | --- |
 | 来源更新、撤回与偏移 | Python `test_engine.py`、Node `engine.test.mjs` | 重放同一事件、并发更正、撤回后回读父记录 |

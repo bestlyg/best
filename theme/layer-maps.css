@@ -106,6 +106,7 @@
   padding-top: 16px;
   border-top: 1px dashed var(--map-line);
 }
+.map-options .map-layer + .map-layer { margin-top: 12px; }
 @container (max-width: 470px) {
   .layer-map .map-cell a.node, .map-host { font-size: 14px; padding: 9px 3px; }
   .layer-map small { font-size: 12px; }

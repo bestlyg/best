@@ -1,0 +1,203 @@
+.mc-box {
+  --mc-accent: #6842ac;
+  --mc-tint: #f3effc;
+  --mc-line: var(--rp-c-divider);
+  border: 1px solid var(--mc-line);
+  border-radius: 14px;
+  margin: 20px 0;
+  padding: clamp(12px, 2vw, 20px);
+  color: var(--rp-c-text-1);
+  font-size: 14px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+.rp-dark .mc-box {
+  --mc-accent: #d3beff;
+  --mc-tint: #302846;
+}
+.mc-box :is(button, select, input[type="search"]) {
+  font: inherit;
+  color: inherit;
+  background: var(--rp-c-bg);
+  border: 1px solid var(--mc-line);
+  border-radius: 8px;
+  padding: 8px 10px;
+  min-width: 0;
+}
+.mc-box :is(button, summary, select) {
+  cursor: pointer;
+}
+.mc-box :is(button:hover, button[aria-pressed="true"]) {
+  color: var(--mc-accent);
+  border-color: var(--mc-accent);
+  background: var(--mc-tint);
+}
+.mc-box :focus-visible {
+  outline: 2px solid var(--mc-accent);
+  outline-offset: 2px;
+}
+.mc-box :is(select, input[type="search"]) {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+}
+.mc-box small {
+  display: block;
+  color: var(--rp-c-text-2);
+  font-size: 13px;
+}
+.mc-groups,
+.mc-controls,
+.mc-binding,
+.mc-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+.mc-groups,
+.mc-tabs {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.mc-groups button {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  justify-content: space-between;
+}
+.mc-groups b {
+  color: var(--mc-accent);
+  font-variant-numeric: tabular-nums;
+}
+.mc-strip,
+.mc-count,
+.mc-step {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 0;
+}
+.mc-strip {
+  border-top: 1px solid var(--mc-line);
+}
+.mc-strip b {
+  flex: 0 0 7em;
+}
+.mc-strip > div {
+  flex: 1;
+  display: flex;
+  gap: 4px 14px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.mc-strip a,
+.mc-entry a,
+.mc-binding a,
+.mc-step a {
+  font-family: monospace;
+  color: var(--mc-accent);
+}
+.mc-entry,
+.mc-binding {
+  border-top: 1px solid var(--mc-line);
+  padding: 12px 0;
+}
+.mc-binding {
+  margin: 0;
+}
+.mc-binding strong {
+  grid-column: 1 / -1;
+}
+.mc-binding details {
+  font-size: 13px;
+  color: var(--rp-c-text-2);
+  margin-top: 4px;
+}
+.mc-entry > div:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+}
+.mc-entry a {
+  font-size: 15px;
+  font-weight: 600;
+}
+.mc-list {
+  max-height: 65vh;
+  overflow: auto;
+  padding: 0 6px;
+  overscroll-behavior: contain;
+}
+.mc-step {
+  position: relative;
+  padding: 12px;
+  background: var(--mc-tint);
+  border-radius: 10px;
+  margin-bottom: 22px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 10px;
+}
+.mc-step > div:nth-child(2) {
+  grid-row: 2;
+  grid-column: 1 / -1;
+}
+.mc-step:not(:last-child)::after {
+  content: "↓";
+  position: absolute;
+  left: 22px;
+  top: 100%;
+  color: var(--mc-accent);
+}
+.mc-step[data-invalid="true"] {
+  background: var(--rp-c-bg-soft);
+  border: 1px dashed var(--mc-line);
+}
+.mc-view-files {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 16px;
+  margin: 12px 0;
+}
+.mc-view-files > div {
+  padding: 12px;
+  border: 1px solid var(--mc-line);
+  border-radius: 8px;
+}
+.mc-view-files button {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  text-align: left;
+}
+.mc-body {
+  margin-top: 12px;
+  padding: 10px;
+  border-left: 3px solid var(--mc-accent);
+  background: var(--mc-tint);
+}
+@container (max-width: 480px) {
+  .mc-view-files {
+    grid-template-columns: 1fr;
+  }
+  .mc-groups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .mc-strip {
+    display: block;
+  }
+  .mc-step {
+    display: flex;
+    flex-direction: column;
+  }
+  .mc-box :is(button, select) {
+    font-size: 13px;
+    padding: 8px 5px;
+  }
+  .mc-binding {
+    font-size: 13px;
+  }
+}

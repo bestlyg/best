@@ -52,6 +52,7 @@ def test_api_guide(page, language, filename):
         ("memory/sandbox", "Project aurora\nread-only\nindex.md"),
         ("memory/sdk", "财务月\n已撤回"),
         ("memory/extensions", "approved: ledger\ndraft: ledger"),
+        ("memory/views", "alice personal,team\nbob team\n团队周五提交报表。\nguest —"),
     ],
 )
 @pytest.mark.parametrize(

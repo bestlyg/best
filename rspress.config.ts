@@ -193,6 +193,10 @@ function referenceSidebar(language: string): SidebarGroup[] {
 }
 
 const reference = referenceData();
+const memoryCatalog = JSON.parse(readFileSync("theme/memory-catalog.json", "utf8")) as {
+  groups: string[];
+  rows: { group: string; id: string; slug: string }[];
+};
 // Rspress indexes heading anchors. API and TOML member anchors live in table cells.
 // Only skip known member IDs here. Browser tests check the full path and hash.
 const fieldIds = new Set(
@@ -280,6 +284,16 @@ export default defineConfig({
     sidebar: {
       "/blog": [],
       "/vfs": vfsSidebar,
+      "/memory/plugins/": [
+        chapter("BestMemory", [
+          ["插件全景与预设对比", "/memory/plugins"],
+          ["记忆分层与证据链", "/memory/layers"],
+          ["架构与数据流", "/memory/architecture"],
+        ], false),
+        ...memoryCatalog.groups.map((group) => chapter(group,
+          memoryCatalog.rows.filter((p) => p.group === group).map((p) => [p.id, "/memory/plugins/" + p.slug]),
+        )),
+      ],
       "/memory": [
         chapter(
           "BestMemory",
@@ -295,6 +309,9 @@ export default defineConfig({
           [
             ["来源、记忆与证据", "/memory/concepts"],
             ["架构与数据流", "/memory/architecture"],
+            ["抽象接口与插件实现", "/memory/abstractions"],
+            ["记忆分层与证据链", "/memory/layers"],
+            ["插件全景与预设对比", "/memory/plugins"],
             ["版本和权限", "/memory/access"],
             ["形成与召回", "/memory/retrieval"],
           ],
@@ -316,6 +333,7 @@ export default defineConfig({
           [
             ["SDK：更正与撤回", "/memory/sdk"],
             ["HTTP 服务", "/memory/http"],
+            ["视图定义与目录示例", "/memory/views"],
             ["BestVFS 授权视图", "/memory/vfs"],
             ["接入 BestSandbox", "/memory/sandbox"],
           ],

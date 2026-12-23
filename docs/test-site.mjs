@@ -36,6 +36,9 @@ const sources = (await readdir("docs", { recursive: true }))
   ]);
 const files = new Map(sources);
 const pages = [...files.keys()].sort();
+const catalog = JSON.parse(await readFile("theme/memory-catalog.json", "utf8"));
+const pluginPaths = catalog.rows.map(p => "memory/plugins/" + p.slug).sort();
+assert.deepEqual(pages.filter(p => p.startsWith("memory/plugins/")), pluginPaths);
 const isVfs = (path) => path === "vfs" || path.startsWith("vfs/");
 const isMemory = (path) => path === "memory" || path.startsWith("memory/");
 const isBlog = (path) => path === "blog" || path.startsWith("blog/");
@@ -406,7 +409,7 @@ try {
       "playground",
     ]) {
       const response = await page.goto(base + path, {
-        waitUntil: /^(api|toml)\//.test(path) ? "load" : "networkidle",
+        waitUntil: /^(api|toml|memory\/plugins)\//.test(path) ? "load" : "networkidle",
       });
       assert.equal(response.status(), 200, path);
       try {
@@ -527,7 +530,7 @@ try {
         assert.match(await preview.locator(".memory-result").innerText(), /不回退/);
         const destinations = [
           "architecture", "access", "retrieval", "vfs", "integration", "concepts",
-          "architecture#layers", "code", "structures", "parameters", "benchmarks",
+          "architecture#layers", "layers", "plugins", "abstractions", "views", "code", "structures", "parameters", "benchmarks",
           "benchmarks#scores", "benchmarks#environment", "llms.txt",
         ];
         const links = home.locator(".product-intro a:not(.rp-header-anchor)");
@@ -621,12 +624,82 @@ try {
           "GET counts and response bytes should fit together at " + width,
         );
       }
+      if (path === "memory/benchmarks") {
+        const counts = await page.locator("main table").evaluateAll(tables =>
+          tables.flatMap(table => {
+            const index = [...table.querySelectorAll("thead th")].findIndex(
+              th => th.textContent.trim() === "共同有效 / 计划",
+            );
+            return index < 0 ? [] : [...table.querySelectorAll("tbody tr")].map(
+              row => [row.cells[1].textContent, row.cells[index].textContent.trim()],
+            );
+          }),
+        );
+        assert.ok(counts.length && counts.every(([, count]) => count.includes("/")));
+        for (const [task, expected] of [["Travel", "1/1 组 · 8/8 位旅客"], ["Shopping", "6/6 组 · 36/36 步"]]) {
+          const metrics = counts.filter(([name]) => name.startsWith(task + " ·"));
+          assert.equal(metrics.length, task === "Travel" ? 3 : 2);
+          assert.ok(metrics.every(([, count]) => count === expected));
+        }
+      }
+      if (path === "memory/abstractions") {
+        const ports = page.locator(".mc-ports");
+        assert.match(await ports.innerText(), /DirectoryProvider/);
+        assert.match(await ports.innerText(), /sql.directory → SQLDirectoryProvider/);
+        await ports.getByRole("button", { name: /融合与排序/ }).click();
+        assert.match(await ports.innerText(), /CandidateFusion/);
+      }
+      if (path === "memory/views") {
+        const view = page.locator(".mc-view");
+        await view.getByText("/personal/", { exact: true }).click();
+        assert.match(await view.innerText(), /我习惯先看摘要/);
+        await view.getByText("同事", { exact: true }).click();
+        assert.doesNotMatch(await view.innerText(), /personal|我习惯先看摘要/);
+        assert.match(await view.innerText(), /团队周五提交报表/);
+        await view.getByText("无权限", { exact: true }).click();
+        assert.equal(await view.locator(".mc-view-files button").count(), 0);
+      }
+      if (path === "memory/layers") {
+        const layers = page.locator(".mc-layers");
+        assert.deepEqual(await layers.locator(".mc-step code").allTextContents(), ["Source", "episode", "knowledge", "skill"]);
+        await layers.getByText("事实与画像", { exact: true }).click();
+        await layers.getByText("撤回周五发言").click();
+        assert.match(await layers.innerText(), /周一发言仍可见/);
+        await layers.getByText("行动与反馈").click();
+        assert.match(await layers.innerText(), /action_trace/);
+      }
+      if (path === "memory/architecture") {
+        const overview = page.locator(".mc-overview");
+        await overview.getByRole("button", {name: /上下文组装/}).click();
+        assert.equal(await overview.locator(".mc-strip a").count(), catalog.rows.filter(p => p.group === "上下文组装").length);
+      }
+      if (path === "memory/plugins") {
+        const list = page.locator(".mc-catalog");
+        assert.deepEqual((await list.locator(".mc-entry a").evaluateAll(as => as.map(a => a.pathname))).sort(), pluginPaths.map(p => prefix + p));
+        await list.getByLabel("扩展端口").selectOption("fusion");
+        await list.getByLabel("已绑定到").selectOption("recommended");
+        assert.deepEqual(await list.locator(".mc-entry a").allTextContents(), ["rrf.fusion"]);
+        await list.getByText("清除筛选").click();
+        await list.getByRole("searchbox").fill("candidate_multiplier");
+        assert.ok((await list.locator(".mc-entry a").allTextContents()).includes("recall.pipeline"));
+        const compare = page.locator(".mc-presets");
+        await compare.getByLabel("只看变化").check();
+        assert.match(await compare.innerText(), /search · 替换/);
+        await compare.getByLabel("基准预设").selectOption("qwen38-27b");
+        assert.equal(await compare.locator(".mc-binding").count(), 0);
+      }
+      if (path.startsWith("memory/plugins/")) {
+        const plugin = catalog.rows.find(p => path === "memory/plugins/" + p.slug);
+        assert.ok((await page.locator("main h1").first().innerText()).includes(plugin.id));
+        assert.deepEqual(await page.locator("main tbody tr td:first-child code").allTextContents(), plugin.fields);
+        assert.equal(await page.locator("main .language-json").count(), 1);
+      }
       if (path === "" || path === "memory/architecture") {
         const map = page.locator("main figure.layer-map");
         const targets = path === ""
           ? ["memory/architecture#layers", "architecture#layers", "vfs/architecture"]
           : ["api", "http", "call-paths", "formation", "ranking", "storage",
-              "indexing", "vfs", "extensions", "presets"].map((p) => "memory/" + p);
+              "indexing", "vfs", "views", "architecture#plugins", "presets"].map((p) => "memory/" + p);
         assert.deepEqual(
           await map.locator("a.node").evaluateAll((nodes) =>
             nodes.map((a) => a.pathname + a.hash),
@@ -1090,7 +1163,7 @@ try {
         const api = path.startsWith("api/");
         const details = pages.filter((p) => p.startsWith(path + "/"));
         const expected = isMemory(path)
-          ? pages.filter(isMemory)
+          ? pages.filter(p => isMemory(p) && !p.startsWith("memory/plugins/"))
           : isVfs(path)
             ? pages.filter(isVfs)
             : path === "guide"

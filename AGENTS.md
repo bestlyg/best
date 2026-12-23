@@ -13,6 +13,8 @@
 
 先核对[迁移验收](packages/memory/MIGRATION.md)、[持续目标](packages/memory/GOAL.md)与[逐项清单](packages/memory/contracts/coverage.toml)。SOTA 研发只使用 Python，评估入口在 `packages/memory/scripts/eval.py`，资产与回执留在评估主机。从 [Memory 快速开始](docs/memory/guide.mdx) 和 [双端验证范围](docs/memory/parity.md) 进入。Python 与 TypeScript 分别在 [Python](packages/memory/python/src/best_memory/) 和 [TypeScript](packages/memory/typescript/src/) 内原生实现。跨语言验证只在测试进程间交换用例或不可变正文。宿主决定身份与空间，禁止把存储卷当作授权视图。共享用例放在 [contracts](packages/memory/contracts/)，执行 `pnpm run test:memory`、`pnpm run test:memory:integration` 和 `pnpm run examples:memory`。新增策略时验证撤回与权限收窄。公开分发范围见 [Memory README](packages/memory/README.md)。
 
+插件参考由 [Memory 文档生成器](scripts/memory_reference.py) 读取内置注册表和预设生成。运行 `pnpm run docs:memory` 更新本地生成物，新增端口同步中文职责和分组，验证[插件全景](docs/memory/plugins.mdx)、[抽象接口](docs/memory/abstractions.mdx)和[视图示例](docs/memory/views.mdx)。
+
 ## 桥接层的边界
 
 [设计理念](docs/concepts/bridge.mdx)以 Volume、VFS 和 Backend 为核心。数据源与平台独立扩展。先确定是否需要计算、实时访问和回调。文件操作可独立使用 VFS。已有隔离作业服务用 [SyncBackend](docs/backend/sync.mdx)，实现见 [Python](packages/sandbox/python/src/best_sandbox/sync.py) 和 [TypeScript](packages/sandbox/typescript/src/sync.mts)。两端测试分别为 `test_sync_backend.py` 和 `sync-backend.test.mjs`。标准后端由各自 SDK 实现。平台无法满足隔离与权限时拒绝执行。
