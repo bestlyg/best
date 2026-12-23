@@ -6,12 +6,17 @@ import pytest
 from native_slice_ledger import ledger
 
 
-def shard(path, case, control, candidate, *, formal=False, budget=48000):
+def shard(path, case, control, candidate, *, formal=False, **overrides):
     path.mkdir()
     retrieval = b'{}'
-    raw = json.dumps(dict(protocol=dict(kind='longmemeval-s', source_sha256='source',
-                                       dataset_sha256='dataset', model='model', budget=budget, limit=160,
-                                       formal=formal, memos_receipt_sha256=sha256(retrieval).hexdigest()),
+    protocol = dict(kind='longmemeval-s', source_sha256='source', dataset_sha256='dataset', model='model',
+                    budget=48000, limit=160, seed='dev', omni_commit='omni', advanced_configuration={},
+                    auxiliary_config_sha256='aux', auxiliary_manifest_sha256='manifest',
+                    answer_max_tokens=8192, answer_thinking=True, judge_max_tokens=512, judge_thinking=False,
+                    endpoint_sha256='gateway', worker_endpoint_sha256='worker-gateway', shared_gateway=True,
+                    formal=formal, memos_receipt_sha256=sha256(retrieval).hexdigest())
+    protocol.update(overrides)
+    raw = json.dumps(dict(protocol=protocol,
                           rows=[dict(case=case, index='0', arms={'memos-oss': {'correct': control},
                                                                 'configured': {'correct': candidate}})])).encode()
     (path / 'native.json').write_bytes(raw)
@@ -46,3 +51,13 @@ def test_rejects_formal_and_mixed_cohorts(tmp_path):
         ledger([a, b])
     with pytest.raises(ValueError, match='Unverified'):
         ledger([c])
+
+
+@pytest.mark.parametrize('overrides', [dict(judge_thinking=True), dict(endpoint_sha256='other'),
+                                        dict(auxiliary_manifest_sha256='other'),
+                                        dict(advanced_configuration={'preset_version': 'other'})])
+def test_rejects_changed_generation_or_assembly(tmp_path, overrides):
+    a = shard(tmp_path / 'a', 'a', True, False)
+    b = shard(tmp_path / 'b', 'b', True, False, **overrides)
+    with pytest.raises(ValueError, match='Different development cohort'):
+        ledger([a, b])

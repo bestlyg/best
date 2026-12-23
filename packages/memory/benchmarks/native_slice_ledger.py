@@ -4,6 +4,13 @@ import json
 from argparse import ArgumentParser
 from hashlib import sha256
 
+COHORT_FIELDS = (
+    "kind", "source_sha256", "dataset_sha256", "model", "budget", "limit", "seed", "omni_commit",
+    "advanced_configuration", "auxiliary_config_sha256", "auxiliary_manifest_sha256",
+    "answer_max_tokens", "answer_thinking", "judge_max_tokens", "judge_thinking",
+    "endpoint_sha256", "worker_endpoint_sha256", "shared_gateway",
+)
+
 
 def ledger(shards):
     seen = set()
@@ -20,7 +27,7 @@ def ledger(shards):
                 or proof["formal"] is not False or protocol["formal"] is not False
                 or proof["valid"] != len(rows) or proof["planned"] < len(rows)):
             raise ValueError(f"Unverified development shard: {directory}")
-        current = tuple(protocol[k] for k in ("kind", "source_sha256", "dataset_sha256", "model", "budget", "limit"))
+        current = tuple(protocol[k] for k in COHORT_FIELDS)
         if identity is not None and current != identity:
             raise ValueError(f"Different development cohort: {directory}")
         identity = current
