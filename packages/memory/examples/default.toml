@@ -1,0 +1,32 @@
+storage = "store"
+providers = ["source"]
+recall = "recall"
+
+[[connections]]
+connection_id = "inline"
+provider_id = "inline"
+
+[[bindings]]
+name = "store"
+plugin_id = "memory.store"
+
+[[bindings]]
+name = "source"
+plugin_id = "inline.source"
+
+[[bindings]]
+name = "search"
+plugin_id = "sqlite.fts"
+[bindings.dependencies]
+store = "store"
+
+[[bindings]]
+name = "ranker"
+plugin_id = "budget.rank"
+
+[[bindings]]
+name = "recall"
+plugin_id = "recall.pipeline"
+[bindings.dependencies]
+retrievers = ["search"]
+ranker = "ranker"

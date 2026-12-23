@@ -1,0 +1,21 @@
+# 与 examples.evaluation_candidate:complete_with_shared_reranker 组合。
+# 调度的空间和宿主授权由部署环境提供，记忆策略不依赖面板标识。
+processors = [
+  "profile", "evolution", "episodes", "skills", "lessons", "examples", "fact_formation",
+  "semantic_events", "scene_repair", "scenes", "scene_profile", "index",
+]
+
+[bindings.index]
+plugin_id = "index.processor"
+dependencies.recall = "recall"
+
+[bindings.excerpt]
+plugin_id = "query.excerpt"
+
+[bindings.excerpt_window]
+plugin_id = "overflow.excerpt"
+options.max_chars = 1600
+dependencies.excerpt = "excerpt"
+
+[bindings.recall.dependencies]
+overflow = "excerpt_window"

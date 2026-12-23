@@ -1,0 +1,11 @@
+[bindings.recall.options]
+max_rounds = 3
+planner_timeout_seconds = 3.0
+
+[bindings.recall.dependencies]
+planner = "followup"
+
+[bindings.followup]
+plugin_id = "model.planner"
+options = { max_items = 8, item_chars = 1024 }
+dependencies = { model = "model", excerpt = "query_window" }

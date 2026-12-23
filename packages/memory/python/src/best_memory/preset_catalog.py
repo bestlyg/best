@@ -28,8 +28,9 @@ class Preset:
         return f"{self.name}@{self.version}"
 
 
+QWEN_PRESET = Preset("qwen38-27b", "1.0.0", "advanced@1.0.0", target_model="qwen38_27b_junlian_tp4")
 _BUILTINS = (Preset("default", "1.0.0", ""), Preset("recommended", "1.0.0", ""),
-             Preset("advanced", "1.0.0", ""))
+             Preset("advanced", "1.0.0", ""), QWEN_PRESET)
 
 
 def preset_chain(name: str, presets: Sequence[Preset] = ()) -> tuple[Preset, ...]:

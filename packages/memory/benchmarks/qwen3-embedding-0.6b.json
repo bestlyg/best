@@ -1,0 +1,18 @@
+{
+  "repo": "onnx-community/Qwen3-Embedding-0.6B-ONNX",
+  "revision": "c25a394dd583836952667c12f008335071b3f43d",
+  "files": {
+    "tokenizer.json": {
+      "sha256": "def76fb086971c7867b829c23a26261e38d9d74e02139253b38aeb9df8b4b50a",
+      "bytes": 11423705
+    },
+    "tokenizer_config.json": {
+      "sha256": "977648852447cb6587327ff3205b0a84cf2fc9f05621d6c8e88a497caafab2e1",
+      "bytes": 9731
+    },
+    "onnx/model_quantized.onnx": {
+      "sha256": "87cd124e0ef1fd1f223ebc283efccbaeac386d0b08344701c46975d0657b591f",
+      "bytes": 613527631
+    }
+  }
+}

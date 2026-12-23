@@ -1,0 +1,269 @@
+# ReDial 推荐任务跨任务复测
+
+14 服务器使用 [MemoryAgentBench 原生推荐协议](omni-protocol.md#模型筛选对原生-bm25-的跨任务验证) 的完整 200 题，比较官方 BM25 和 BestMemory 的 `hybrid-model-passages`。两边均使用 qwen38_27b_junlian_tp4、官方分块、作答模板、300 token 生成上限和电影实体映射。单题 Recall@5 可能是分数，表格对所有共同有效题的原始值求平均。
+
+| 方法 | Recall@1 | Recall@5 | Recall@10 | 召回耗时中位数（毫秒） | 交付字符中位数 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| BM25 | 3.50% | 15.83% | 23.67% | 40.95 | 46859 |
+| 模型筛选 | 2.92% | 14.58% | 23.50% | 5439.88 | 1051 |
+
+候选的 Recall@5 低 1.25 个百分点。逐题比较，候选更高 14 题、更低 17 题、相同 169 题。两边各先执行 100 次。所有题的上下文指纹均不同，无空上下文。BM25 有 2 次答题触及生成上限，模型筛选有 5 次。双方都使用完整 200 题，但共用一份历史，无法估计跨历史的置信区间。
+
+这轮保留了开发阶段的短片段选择策略，候选每题额外执行一次编号筛选。在推荐任务上交付的正文显著减少，但没有带来更好的 Recall@5。两臂的检索方法和筛选过程都不同，不能直接认定是上下文变短导致成绩下降。下一次验证可在同一检索结果上比较完整消息与进一步筛选的差异。本轮不支持把短片段筛选作为通用默认值。
+
+## 回执核对
+
+固定版本 `70246f422ea555b82ee95db2e45d0862f8f526ca`。按上述协议使用官方字典、editdistance 0.8.1 和 PYTHONHASHSEED=0。候选首次两次召回超时、一次 JSON 解析失败。只重试 3 个不完整配对，其余 197 对逐条一致。按原题目身份核对合并前后结果，复算 200 次 BM25 排序、200 次候选召回、200 次模型选材请求与响应指纹、400 个原生判分。重放利用已保存的选择和回答，不再次调用模型。
+
+14 上的目录为 `$HOME/best-memory-eval/receipts`。合并器使用 -retry 回执和新的审计输出路径。
+
+| 文件 | SHA-256 |
+| --- | --- |
+| memoryagentbench-redial-full-panel-v1.json | `3b7eecda5fbdf85a27cc0ae8eef78320f4bdfb9f86bf6d3db5f2067f4019b05a` |
+| memoryagentbench-redial-id-selection-transfer-v1.json | `2bb19ae2d5a537083637430699a051585cc74f1d5570edf84f994f18d30ab4bb` |
+| memoryagentbench-redial-id-selection-transfer-v1-retry.json | `e082f39a8ff4703fa1c8fda9de6d8b7587519144562d1ccc0e78275e5c19a36c` |
+| memoryagentbench-redial-id-selection-transfer-v1-retry-audit.json | `5273840e74a5823f4442dc70d4afff62eea4af12cfc396688afa9d77d0dffb08` |
+
+## 归档章节与原文交付
+
+2026 年 12 月 16 日，在 14 复查[推荐版的 200 题回执](product-baseline.md#redial-全量复验)。原生 BM25 和推荐版均交付 600 条引用，每题各 3 条。363 个完整原生块的正文长度中位数为 15,605 字符，每块内的归档对话标题数中位数为 14。下表检查官方参考片名是否逐词出现在已交付的连续区间。片名先按官方字典映射及统一归一化，再排除题面已经提供的片名。178/200 道题有至少一个只在历史中出现的参考片名。字面出现也可能来自无关对话。
+
+| 已核验的 200 题 | 原生 BM25 | 推荐版 |
+| --- | ---: | ---: |
+| 至少交付一个题面未出现的参考片名 | 83 | 90 |
+| 交付该题所有仅在历史出现的参考片名 | 66 | 72 |
+| 独有片名覆盖的题 | 19 | 26 |
+| 原生 Recall@5 | 15.58% | 13.00% |
+
+[6233736](https://gitlab.dipeak.com/bestlyg/best-memory/-/commit/623373692aaab6fe15c2593dc13853fdb6fc467d) 提供 `relevant.section`。本次适配只声明原生归档的 `Dialogue ` 行前缀。SDK 用查询词和本次候选的章节词频选取连续原文，沿用精确来源版本与字符坐标。适配器在 SDK 交付完成后才统计参考片名。配置和其他格式示例见[分节归档接入](../docs/guides/retrieval.md#在分节归档中交付相关章节)。
+
+| 14 上的证据回放 | 样本 | 参考片名出现 | 引用数 | 实际交付字符合计 |
+| --- | ---: | ---: | ---: | ---: |
+| 冻结已有来源顺序，交付后选节 | 200 | 90 → 40 | 600 → 600 | 9,376,658 → 1,465,960 |
+| 推荐装配，预算分配前选节 | 5 | 2 → 4 | 15 → 105 | 235,005 → 238,917 |
+
+第一组回放只读取原来已选的 3 个来源，逐题校验交付来源顺序和原始区间，压缩后有 50 题失去片名，未补回任何一题。第二组直接运行两套 SDK 装配，在同一份完整历史、同一 E5、RRF 和 48,000 字符预算下，章节选取提前到预算分配之前。采用最近一次已登记 ReDial Quick 的冻结五题，保留两道原有命中并新增两道。两组分别用时 10.743 和 33.895 秒，无模型请求。201 项 SDK 测试、37 项评估契约测试、Ruff 和 mypy 均在 14 通过。
+
+预算分配前选节随后完成 **5/5** 对原生验证，推荐版 Recall@5 为 **6.67%**，章节版为 **13.33%**，1 题提高、0 题下降。双方重新调用同一 Qwen，保持原生模板、关闭思考及 300 token 上限。10 次作答全部有效，原生阶段用时 35.130 秒。离线审计逐题重建原文和请求，复算 10 次原生判分。两臂共享同一份历史，单题变化只能视为开发信号。
+
+在 14 使用同一绝对路径复算，驱动在标准输出末行写出 JSON。原始输出保留官方加载进度。
+
+```bash
+B="$HOME/best-memory-eval"
+D="$B/receipts/redial-section-delivery-5wfqB86I"
+P="$B/receipts/redial-title-diagnostic-m3KbIlQ9"
+cd "$D/checkout"
+export PYTHONPATH="src:benchmarks:$D:$B/memoryagentbench-deps:$B/arena-deps"
+export NLTK_DATA="$B/nltk-memoryagentbench" TIKTOKEN_CACHE_DIR="$B/assets/tiktoken"
+export PYTHONHASHSEED=0 PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+"$B/venv/bin/python" -P "$P/presence.py" "$B"
+for mode in fixed live; do
+  "$B/venv/bin/python" -P "$D/delivery.py" "$B" "$mode"
+done
+env -u MODEL_ENDPOINT -u BEST_MEMORY_API_KEY \
+  "$B/venv/bin/python" -P "$D/answer.py" "$B" "$D" audit
+```
+
+| 14 上的回执或复核文件 | SHA-256 |
+| --- | --- |
+| `$P/presence.py` | `30ae51604ad756a67e108b4061ead2ce15e5bee60848d7f8ef9d370d88a35fae` |
+| `$P/presence.json` | `d9e45377968ed1beed8c182068e5a0bb8fbaa6a4bc3c0a2411cf4d7bc7d5ce89` |
+| `$D/delivery.py` | `21e4bc1e6cd5c239e1fe1459580ecdda39f45bbbc1afea9cdd5660f8d5dc7160` |
+| `$D/fixed.json` | `ee80f6c73e85a4e170d28325cb206fc52ec4c26fb3179dc9128cd866b28799c9` |
+| `$D/live.json` | `f58ae3cb87188a78b5ef691bac8bf56480c74938cc49234c6f3d495808e4d4cb` |
+| `$D/verify.log` | `4552d337ea7899dd9c0f2b4649684f846e8e2232c8d07431859c2b5fc4e45467` |
+| `$D/answer.py` | `2ff0a6b79481334ac6d7e97c377b6057d5c92aeb8eeb079197268b4326a3d4bb` |
+| `$D/native.json` | `3ac428fd90758423bfff3c39864d463f0ba2ffb8ce174ad63908aa8dd6b5ada0` |
+| `$D/audit.log` | `b53c3a42bce3d9e8b67fb1b8d252b6183a6a3dbef5d48ff4eb176d49a077f181` |
+
+### 另外 20 题的原生开发复验
+
+沿用预算前选节和同一检出。从正式题池排除首轮 5 题，按问题长度分层抽取 20 题。抽样只读可见题面长度和身份，两个题单交集为零，仍共用一份完整历史。两侧每题均采用同一原生模板、模型和选项。**20/20 对有效。Recall@5 从 15.00% 升至 18.33%，1 题提高、0 题下降、19 题持平。**
+
+字符预算仍为每题 48,000。推荐版 60 个来源引用、935,772 字符，章节版 412 个来源引用、956,761 字符。片名覆盖由 5 题变成 7 题，3 题补上覆盖、1 题失去覆盖。此次原生得分提高发生在新增覆盖的题上。首轮五题的唯一得分提高来自两侧本就能看到参考片名的题。两轮都用同一份历史，这些统计不支持跨历史效果，引用文字出现也无法单独说明答题变化。
+
+两臂各作答 20 次，无失败。证据准备 81.033 秒，在线轮用时 127.082 秒。移除模型凭据与地址后，按原始上下文和模板复算 40 次原生判分。
+
+```bash
+B="$HOME/best-memory-eval"
+D="$B/receipts/redial-section-delivery-5wfqB86I"
+S="$B/receipts/redial-section-standard-qzopRnHs"
+cd "$D/checkout"
+export PYTHONPATH="src:benchmarks:$S:$B/memoryagentbench-deps:$B/arena-deps"
+export NLTK_DATA="$B/nltk-memoryagentbench" TIKTOKEN_CACHE_DIR="$B/assets/tiktoken"
+export PYTHONHASHSEED=0 PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+env -u MODEL_ENDPOINT -u BEST_MEMORY_API_KEY \
+  "$B/venv/bin/python" -P "$S/answer.py" "$B" "$S" audit
+PYTHONPATH="src:benchmarks:$D:$B/memoryagentbench-deps:$B/arena-deps" \
+  "$B/venv/bin/python" -P "$D/score_coverage.py" "$B" "$S"
+```
+
+| 14 上的回执或复核文件 | SHA-256 |
+| --- | --- |
+| `$S/draw.json` | `640bb94f536876c449b2855633a7c95fa88000fd1cb1b336a55eedbb8d4da2f9` |
+| `$S/delivery.py` | `cb5f977b5f5b716fb625fc62c78663da0f2872522f91454ae299f6f51c5c9b1f` |
+| `$S/live.json` | `7928ab1ee61c56f8bd54b23fbd72fc77bbda312c14293f4195d790ba73c7f3d0` |
+| `$S/answer.py` | `24e91c138b926b2eaf9d4c5094b62b17f37674d7ae188d29c1024ce658be25c9` |
+| `$S/native.json` | `0d8e664f2cb90c6eb62d85a7d4c590d7c6943de6610c5334875b49367694763b` |
+| `$S/audit.log` | `42858cd4c45248c08266f14f2f64b590db3224bc879d214641a03256c0f2b011` |
+| `$D/score_coverage.py` | `1a4b8f458410a083a8fe7786094a460f2af60aad9e0a30d287f16982c099769d` |
+| `$S/scored-coverage.json` | `b70e4f07849d9d930a2b45fb300fa6b905afb2bc7c3c6bc7910e34fa9ec6433b` |
+
+### 多连接部署的回放检查
+
+[e1c8d60](https://gitlab.dipeak.com/bestlyg/best-memory/-/commit/e1c8d6044c08508dd279b75e544d318312eccfe4) 支持在 `relevant.section` 配置 `connection_ids`，让共享一次召回的多个连接按各自的归档格式处理。14 上的 SDK 测试在两个连接写入相同标题格式的原文，只有指定连接的原文会投影为章节。201 项 SDK 测试、37 项评估契约测试、Ruff 和 mypy 均通过。
+
+以该提交重放原 200 道题的固定来源选材。把插件显式配置到原归档连接后，200 题的来源顺序、区间、上下文摘要和覆盖统计逐条一致。配置空连接列表时，200 题均保留原交付。分别用时 12.186 秒和 11.060 秒，未调用模型。
+
+在 14 使用新版检出，沿用本节前面的数据和分词环境：
+
+```bash
+B="$HOME/best-memory-eval"
+V="$B/venv/bin/python"
+C="$B/receipts/section-connection-scope-ev4GZeoH"
+cd "$C/checkout"
+export PYTHONPATH="src:benchmarks:$B/memoryagentbench-deps:$B/arena-deps"
+export NLTK_DATA="$B/nltk-memoryagentbench" TIKTOKEN_CACHE_DIR="$B/assets/tiktoken" PYTHONHASHSEED=0
+for scope in scoped empty; do
+  SECTION_SCOPE="$scope" "$V" -P "$C/scoped_replay.py" "$B" fixed
+done
+```
+
+| 14 上的回执文件 | SHA-256 |
+| --- | --- |
+| `$C/scoped_replay.py` | `a7def15973adea82332a444e5c1d591a7e459ef3c990ba0347a8d64f62505635` |
+| `$C/scoped.json` | `f7680205b9f07c4e048fb186e0227e89eb0123f7768d6c37b358e86d28c8237f` |
+| `$C/empty.json` | `e547839dba320b5f8e2545a94a1e52cdae5db345b8a3f8` |
+| `$C/verify.log` | `c97dd2a9674a8f57f96e3fcf4452824b0045471d63e4b08fad8fc4a3cb6c3250` |
+
+### 200 题公开复验的证据阶段
+
+14 上沿用 `6233736` 和轮换开发轮的两套装配，在同一份完整公开历史上运行官方 200 题。推荐版 200 份交付的来源顺序、区间、字符数和摘要均与已归档的产品回执一致。章节版继续在预算前选节，两边都使用相同的检索模型、候选上限和 48,000 字符交付预算。
+
+| 证据阶段 | 推荐版 | 章节版 |
+| --- | ---: | ---: |
+| 交付题面未出现的历史参考片名 | 90/200 | 98/200 |
+| 来源引用总数 | 600 | 4,324 |
+| 交付正文中位数（字符） | 46,869 | 47,865 |
+| 交付字符合计 | 9,376,658 | 9,560,728 |
+
+两侧交付的上下文全部发生变化，27 题新增片名覆盖，19 题失去覆盖。证据准备耗时 716.668 秒，阶段内未调用答题模型。随后从该份冻结交付继续运行推荐版、章节版和同环境原生 BM25 的三臂比较。这 200 题属于已使用的公开历史，证据覆盖统计单独归档。
+
+| 14 上的原件目录 `$HOME/best-memory-eval/receipts/redial-section-public-qGGHrNAX` | SHA-256 |
+| --- | --- |
+| `delivery.py` | `907d7da6cbc591858faccf64d97542f3c3f3af8607585a5c673ae095c1ad1ad3` |
+| `live.json` | `8bc98aeb9352a1fbbbd5ccbf0b9154bb4f25d02a44dc4930a086565b876d08a3` |
+| `answer.py` | `99036c33e53f539d59a59700798a44c3f246bc6886caab5adb460e211f8ad847` |
+
+### 200 题原生三臂结果
+
+2026 年 12 月 16 日，14 上完成同题 **200/200** 个有效配对。推荐版和章节版用同一 E5、RRF、候选规模及 48,000 字符交付预算，唯一区别是章节版在预算前调用 `relevant.section`。三臂共用原生模板、片名映射、Qwen3.8 27B、temperature=0、关闭思考和 300 token 的回答上限。推荐版与章节版的相对先行顺序各占 100 题，BM25 的位置按题轮转。
+
+| 方法 | Recall@1 | Recall@5 | Recall@10 | 答题请求 | 交付字符中位数 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 推荐版 | 2.33% | 13.33% | 25.25% | 202 | 46,869 |
+| 预算前选节 | 3.92% | **17.33%** | **27.58%** | 203 | 47,865 |
+| 同环境原生 BM25 | 3.50% | 15.67% | 23.92% | 200 | 46,859 |
+
+按题比较 Recall@5，章节版较推荐版提高 **4.00 个百分点**，21 题更高、8 题更低、171 题相同。相对 BM25 提高 **1.67 个百分点**，21 题更高、13 题更低、166 题相同。每臂均有 2 次回答触及生成上限，沿用官方判分。请求数含重试，无无效配对。原生答题和在线评分共用时 1,791.881 秒。
+
+独立检出用时 136.016 秒复算全部 600 个原生判分，逐题核对两种 SDK 交付的冻结区间、BM25 排名、三侧答题请求与返回指纹及执行次序，未重新请求模型。200 道题共享同一份已用于开发的公开历史，无法评估跨历史的稳定性。选节保持按来源格式配置，未晋升为推荐默认值。公开参照 18.3% 使用不同模型，见[公开成绩与比较口径](sota-reference.md#memoryagentbench)。
+
+在 14 上离线复算，驱动末行输出聚合结果。此命令由已归档的独立检出执行。
+
+```bash
+B="$HOME/best-memory-eval"
+R="$B/receipts/redial-section-public-qGGHrNAX"
+J="$B/receipts/redial-public-independent-replay-OxLPpUsV"
+C="$B/receipts/recommendation-cache-replay-MGeX2NWo"
+cd "$C/checkout"
+export PYTHONPATH="src:benchmarks:$B/memoryagentbench-deps:$B/arena-deps"
+export NLTK_DATA="$B/nltk-memoryagentbench" TIKTOKEN_CACHE_DIR="$B/assets/tiktoken"
+export PYTHONHASHSEED=0 PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+"$B/venv/bin/python" -P "$J/replay.py" "$B" "$R"
+```
+
+| 原件 | SHA-256 |
+| --- | --- |
+| `$R/native.json` | `c5204081421ac7617f79659cdff636a23a03fcf6accf3d15ca85b39215b14d95` |
+| `$J/replay.json` | `af5aed381435379e18c646745a48122f0620d4667392775af353c21840fa787c` |
+
+#### 每份来源提供两节的开发检查
+
+在 14 上用 `3a4a4d4` 的 [`max_sections` 配置](../docs/guides/retrieval.md#在分节归档中交付相关章节)，沿用同一 200 题和完整历史，把单份来源在预算前可提供的章节数从一增加到二。对照准确复用上节已冻结的单章节交付。仍按相同的 48,000 字符预算分配，并逐题核验两侧原文区间。
+
+| 证据指标 | 每份来源一节 | 每份来源最多两节 |
+| --- | ---: | ---: |
+| 交付题面未出现的参考片名 | 98/200 | 98/200 |
+| 交付引用总数 | 4,324 | 4,348 |
+| 交付字符中位数 | 47,865 | 47,877.5 |
+
+118 题的交付发生变化，1 题新增片名覆盖，1 题失去覆盖。本轮用时 536.477 秒，无答题或裁判请求，也没有复用不同上下文的旧答案。每份来源一节仍为默认，最多两节可由宿主按来源格式显式启用。
+
+| 14 上原件目录 `$B/receipts/archive-section-count-3a4a4d4-wwDAlAZk` | SHA-256 |
+| --- | --- |
+| `redial-two.py` | `e22579c34921effaf14012a32932a9d90fff072ad577b852ddc9e2047c2826ad` |
+| `redial-two.json` | `945be8e0eccde05739d67c09ec78208b3495112743028c81146d478ac6f78b97` |
+| `redial-two.passages.json` | `e2703c2b1a799b92ee9c8afb6c4b158c8f0cf4ddac572fe08cb84f694d6fc9c5` |
+
+#### 字面片名覆盖与实际得分变化
+
+在同一 200 题上补做事后诊断。每题排除题面已提供的参考片名，再用原生目录映射和已核验的字符区间检查字面覆盖。下表用原生 Recall@5，覆盖分类没有用于召回、选节或答题。
+
+| 参考片名覆盖 | 题数 | 推荐版 | 预算前选节 | 候选更高 / 更低 |
+| --- | ---: | ---: | ---: | ---: |
+| 从无到有 | 27 | 0.00% | 9.26% | 4 / 0 |
+| 从有到无 | 19 | 7.89% | 0.00% | 0 / 2 |
+| 两侧均覆盖 | 71 | 23.94% | 29.58% | 12 / 4 |
+| 两侧均无额外覆盖 | 83 | 9.84% | 13.45% | 5 / 2 |
+
+全量 8.0 个单题分值净增中，7.0 来自字面覆盖状态相同的题。包含全部参考片名的比例、语义支持和可组合上下文均可能不同，因此不能把净提升只归因于片名出现率。复查脚本及 JSON 位于 14 的 `$B/receipts/inspired-transfer-inventory-WKgccwvc`，分别为 `redial-strata.py`（SHA-256 `4784a862d0532a254d1657b9e385d788bdc882727b2000ce8bbfc3a207d5a0f5`）和 `redial-strata.json`（SHA-256 `cc9f2a3f6c2befc770a098ae98d6829d7e5ab296ad634a1885001971692fbfef`）。沿用本报告的原生分词环境，在 `PYTHONPATH` 加入 `$R` 和 `$B/upstream/MemoryAgentBench`，使用 `"$B/venv/bin/python" -P "$B/receipts/inspired-transfer-inventory-WKgccwvc/redial-strata.py" "$B" "$R"` 可复算。
+
+#### 独立推荐对话语料
+
+在 14 固定 [INSPIRED 官方发布](https://github.com/sweetpeach/Inspired/blob/782d7c1845d11f75d2542809c7f2a51b63ef0304/data/dialog_data/README.md) 的提交 `782d7c1845d11f75d2542809c7f2a51b63ef0304`。用对话 ID 及有序角色和发言计算的转录指纹复核，三份文件之间无相同 ID 或相同完整转录。该快照实际包含训练 801、开发 99、测试 99 份对话，开发及测试比发布说明各少一份。测试文件仅用于资产指纹、记录数量和分区交叉检查。INSPIRED 用于独立语料迁移，ReDial 官方榜单仍使用原协议。[INSPIRED 论文](https://aclanthology.org/2020.emnlp-main.654/)
+
+| `$B/receipts/inspired-transfer-inventory-WKgccwvc` 下的文件 | SHA-256 |
+| --- | --- |
+| `train.tsv` | `b998f43d0d5ab8f514770639617f85baa0067efe57a44e3b7b5964f40cffaf3a` |
+| `dev.tsv` | `15a955be002222ba9e95f886802e06a91fb5e457f8a25deae3e7908d58faa947` |
+| `test.tsv` | `a10f63ff26045158460730d4829ffba74bee86fb744d9f48c1c1c511ef609993` |
+| `inventory.json` | `53891139ac24a24631c957227bbb94636c50b89d55c98e7391dd62ebafdc3451` |
+
+按对话 ID 的固定摘要把训练集分成 266、286、249 份对话的三个互斥档案。每份对话用相同的 `Dialogue ` 标记序列化，保留角色和完整发言，使用 ReDial 复验的 4,096 token 分块。102 块中 89 块含至少两个归档对话标题。开发请求只保留推荐者首次提到前文未出现片名之前的完整可见历史，参考片名只用于离线覆盖核对。按固定次序从三个档案各取 2、2、1 个开发请求，沿用同一 E5、RRF、48,000 字符预算和章节插件配置。推荐版合计交付 18 条引用，章节版 36 条。整轮用时 280.704 秒，10 份原文交付和访问边界在 3.018 秒内独立复核。
+
+五道开发题的参考片名在各自获准档案中均未出现，因此两侧的字面命中均为 0/5。扩展到完整开发集做原文可见性诊断，96 个符合题面条件的请求中，仅 3 个在指定档案里有逐字参考片名，即使合并三份档案也只覆盖 4/96。这个字段无法检验章节选择对推荐质量的迁移收益。未生成推荐答案，也未挑选含有参考片名的题来代替原开发组。测试集保持封存。
+
+| 开发回放原件 | SHA-256 |
+| --- | --- |
+| `development.py` | `4318f356e842a5cf26563bc7b0bfcfab8b08b8b54daff339b7596874f3227b5c` |
+| `panel-dev.json` | `7995a28869d740de019f48b05d2a808f3e0d493801a8bacc996bc9b60861c3ad` |
+| `development.json` | `346425bae84043ce5c2af78844c72a0fa75984f64f23b6aedc0d68cbcd21e920` |
+| `verify-development.py` | `32e3f7e9be777430d637989a55bd5e676132ad6b86c16bb43f9de0351502585f` |
+| `development-audit.json` | `8d6db2caee7b4b129ea3c61a1b453ca4e8dd13984927c3ee535e25558afcca0d` |
+| `development-ceiling.py` | `fed6f56fcdbd0537d9358b962b705c4d0253daf07c3a1558692d1a1cd89f79a1` |
+| `development-ceiling.json` | `741a34dab7acdf1b97d0084f5a67c75a4d54dd4cc295759681d1ba3ea123b64b` |
+
+### 原生离线复算耗时
+
+[4987e8a](https://gitlab.dipeak.com/bestlyg/best-memory/-/commit/4987e8a5f8d2e85842fa8492412321f6d471c914) 使 ReDial 离线复算在同一份已验证的电影目录内复用匹配结果。确认大小写折叠后完全相同的片名时，沿用上游候选去重顺序取首个零距离结果。其余查询调用原生编辑距离函数。答复解析、前三种 Recall 指标、同名处理及最终分数仍调用原生逻辑。
+
+| 14 上的复算检查 | 已核对的判分 | 秒 |
+| --- | ---: | ---: |
+| 相同抽样，直接原生匹配 | 40 | 81.342 |
+| 相同抽样，仅复用原生匹配 | 40 | 47.654 |
+| 全量，仅复用原生匹配 | 400 | 228.379 |
+| 全量，复用匹配并处理精确片名 | 400 | 75.797 |
+| 新版入口，含原生输入、BM25、出处和请求指纹重建 | 400 | 85.418 |
+
+全部复算分数与冻结的 200 题原件逐项相同，未重新调用答题或裁判模型。精确路径的 40 个结果另与原生匹配函数逐项比较。新版入口在 14 通过 201 项 SDK 测试、37 项评估契约测试、Ruff 与 mypy。上节公开复验的原生作答沿用起跑时的冻结检出，完整回执由新版入口独立审计。
+
+| 14 上的回执文件 | SHA-256 |
+| --- | --- |
+| `native-grade-verification-cost-0Sl5cP7L/check.py` | `2ce1c39cb8971085f3ec43d61967160d04f1c9e8cfb85a5eb33b025f6c4cf650` |
+| `native-grade-verification-cost-0Sl5cP7L/check.json` | `a93ab892e75ebff5ff0d16b788fbf90b32b3d69d54f49219d51c94d8eb1bec91` |
+| `native-grade-verification-cost-0Sl5cP7L/check-exact.py` | `7a679e8507565fed7a5355dcb89e60b1f8457523cbee29ab511bbe094ec07032` |
+| `native-grade-verification-cost-0Sl5cP7L/check-exact.json` | `896f39a2c443921beccc836727b3ac317c032ac172d4d29212bd3643b5cc4cc5` |
+| `recommendation-cache-replay-MGeX2NWo/native-grade.json` | `691641501890c83ef4eb150463f734c561c236b06578145bb68b1d28eabb0` |
+| `recommendation-cache-replay-MGeX2NWo/verify.log` | `cadbf748c0b826dca3163aac8b415ddc441d6208337165781864fac8a81e4018` |
+| `redial-public-independent-replay-OxLPpUsV/replay.py` | `7e501b34ab9a8fa6e4a08838d99c43c1414023a26145279f5b242605658fe75f` |

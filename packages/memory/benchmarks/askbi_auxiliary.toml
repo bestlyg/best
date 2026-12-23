@@ -1,0 +1,7 @@
+base_url = "http://211.141.18.165:26997/v1"
+embedding_model = "Conan-embedding-v1"
+embedding_response_model = "Conan-embedding-v1-0"
+dimensions = 1792
+embedding_max_tokens = 512
+reranker_model = "alime-reranker-large-zh"
+timeout_seconds = 300

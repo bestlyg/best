@@ -1,0 +1,15 @@
+[bindings.recall.dependencies]
+composition_filters = ["ranked_long_sources"]
+
+[bindings.ranked_long_sources]
+plugin_id = "long_source.passages"
+options = { min_chars = 4096 }
+dependencies = { delegate = "ranked_source_windows" }
+
+[bindings.ranked_source_windows]
+plugin_id = "lexical_window.passages"
+options = { max_chars = 768, max_windows = 4 }
+dependencies = { locator = "ranked_term_locator" }
+
+[bindings.ranked_term_locator]
+plugin_id = "term.window"

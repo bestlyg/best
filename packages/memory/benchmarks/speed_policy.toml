@@ -1,0 +1,22 @@
+# 工作日的夜间与周末全天可探测更高吞吐量。周一凌晨也属于夜间。
+timezone = "Asia/Shanghai"
+night_start = 23
+night_end = 8
+
+# 依次为同时运行的独立历史数、所有评估臂合计的生成请求数。
+# 首档也是刚启动时使用的档位。资源告急时固定退到 1 和 1。
+normal = [[1, 2], [2, 4], [4, 8]]
+boost = [[1, 2], [2, 4], [4, 8], [8, 16], [12, 24], [16, 32]]
+
+# 达到任一警戒线立即退回串行，恢复后需连续冷却，再允许升档。
+cpu_busy_max = 0.90
+cpu_pressure_max = 0.25
+io_pressure_max = 0.25
+available_gib_min = 16.0
+cooldown_seconds = 180
+
+# 以有效配对的墙钟吞吐为准。观察窗口须同时达到时长和最小完成数。
+window_seconds = 180
+min_completed = 2
+min_gain = 0.10
+max_p95_ratio = 1.50

@@ -275,7 +275,7 @@ def register_retrieval(registry):
     registry.add("query_overlap.compose", "composer", QueryOverlapConfig, QueryOverlapComposer,
                  ("delegate",), optional=("store",))
     registry.add("observation.compose", "composer", ObservationComposeConfig, ObservationComposer,
-                 ("store", "delegate"))
+                 ("store", "delegate"), optional=("applicability",))
     registry.add("lineage_order.compose", "composer", EmptyConfig,
                  lambda cfg, delegate: LineageOrderComposer(delegate), ("delegate",))
     registry.add("omit_layers.compose", "composer", OmitLayersConfig, OmitLayersComposer, ("delegate",))

@@ -6069,6 +6069,50 @@ class EvolutionTests(unittest.IsolatedAsyncioTestCase):
                 hits = await app.engine.recall(*request, attributes=attrs)
                 self.assertEqual([item.ref for item in hits], [original.ref])
 
+    async def test_observation_uses_host_applicability_for_scoped_supplement(self):
+        from best_memory import Candidate, builtin_registry
+        from best_memory.plugins.retrieval.observation import ObservationApplicability
+        from best_memory.ports import Retriever
+        from best_memory.runtime import EmptyConfig
+
+        original = self.source("keep", "Keep the current task.")
+        quote = "Tray received."
+        cargo = [replace(self.source(dock, quote + " Archived detail" * 8), locator={
+            "dock": dock, "observation_span": {"start_char": 0, "end_char": len(quote)},
+        }) for dock in ("closed", "open")]
+
+        class FixedRanking(Retriever):
+            async def search(self, access, query, limit):
+                return tuple(Candidate(row.ref, 10 - i, "fixed") for i, row in enumerate((original, *cargo)))
+
+        class AvailableDock(ObservationApplicability):
+            """只补当前设施清单里的历史观察。"""
+
+            def allows(self, request, locator):
+                docks = (request.attributes or {}).get("open_docks", "").split()
+                return locator.get("dock") in docks
+
+        registry = builtin_registry()
+        registry.add("host.available_dock", "observation_applicability", EmptyConfig, lambda _: AvailableDock())
+        config = {"bindings": {
+            "select": {"plugin_id": "budget.compose"},
+            "available": {"plugin_id": "host.available_dock"},
+            "observation": {"plugin_id": "observation.compose", "options": {"need_attribute": "missing"},
+                            "dependencies": {"delegate": "select", "store": "store", "applicability": "available"}},
+            "recall": {"dependencies": {"composer": "observation"}},
+        }}
+        async with BestMemory(config, registry=registry, environ={}) as app:
+            await app.engine.observe(self.access, self.space, [original, *cargo])
+            app.engine.recall_strategy.retrievers = (FixedRanking(),)
+            request = self.access, "Check the current task.", len(original.text) + len(quote)
+            attrs = {"missing": "tray", "open_docks": "open back"}
+            initial, picked = await app.engine.recall(*request, attributes=attrs)
+            self.assertEqual(initial.ref, original.ref)
+            self.assertEqual((picked.ref, picked.text), (cargo[-1].ref, quote))
+            self.assertEqual(await app.engine.recall(
+                *request, attributes=attrs, allowed_refs=frozenset({original.ref, cargo[0].ref}),
+            ), (initial,))
+
     async def test_ordering_complete_interactions_preserves_original_selection(self):
         from best_memory import Candidate
         from best_memory.ports import Retriever

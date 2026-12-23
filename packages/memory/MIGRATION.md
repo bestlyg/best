@@ -1,6 +1,6 @@
 # BestMemory 迁移验收
 
-Python 迁移基线记录在 [README](README.md)。后续同步时先对照源提交，避免覆盖主仓库中已有的修改。只保留通用算法、适配接口和可在本机运行的回归用例。
+Python 迁移基线记录在 [README](README.md)。SOTA 研发和评估入口随 Python 一起维护：[GOAL](GOAL.md)、[benchmarks](benchmarks/) 和 [scripts/eval.py](scripts/eval.py)。迁移时先对照源提交，避免覆盖主仓库中已有的修改；共享 SDK 仍只保留通用算法、适配接口和可在本机运行的回归用例。
 
 ## 如何判断是否对齐
 

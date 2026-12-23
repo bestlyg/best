@@ -1,0 +1,3 @@
+[bindings.composer.options]
+remainder_window_chars = 768
+remainder_limit = 2

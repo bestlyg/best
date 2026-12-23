@@ -1,5 +1,6 @@
 """从已授权候选补交与当前观察或宿主指定证据缺口有关的原文。"""
 
+from abc import ABC, abstractmethod
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -15,6 +16,14 @@ from .composition import EvidenceComposer
 def _content_terms(text: str) -> set[str]:
     """长词和汉字可作线索，纯数字位置和短拉丁功能词的区分度不足。"""
     return {term for term in terms(text) if not term.isdecimal() and (len(term) >= 3 or not term.isascii())}
+
+
+class ObservationApplicability(ABC):
+    """根据本次可见状态判断历史观察是否适合参与补证。"""
+
+    @abstractmethod
+    def allows(self, request: RecallRequest, locator: Mapping[str, object]) -> bool:
+        """只检查当前请求和已授权来源的定位元数据。在线判断应为本地计算。"""
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,10 +54,14 @@ class ObservationComposeConfig:
 class ObservationComposer(EvidenceComposer):
     """追加一条精确历史观察，必要时仅替换一条宿主明确标记的尾部原文。"""
 
-    def __init__(self, config: ObservationComposeConfig, store: SemanticStore, delegate: EvidenceComposer) -> None:
+    def __init__(
+        self, config: ObservationComposeConfig, store: SemanticStore, delegate: EvidenceComposer,
+        applicability: ObservationApplicability | None = None,
+    ) -> None:
         self.config = config
         self.store = store
         self.delegate = delegate
+        self.applicability = applicability
 
     async def compose(self, request: RecallRequest, ranked: Sequence[Evidence]) -> Sequence[Evidence]:
         selected = tuple(await self.delegate.compose(request, ranked))
@@ -101,6 +114,8 @@ class ObservationComposer(EvidenceComposer):
         for ref, (rank, item) in candidates.items():
             locator = locators.get(ref, {})
             if applicability_key is not None and locator.get(applicability_key) != applicability:
+                continue
+            if self.applicability is not None and not self.applicability.allows(request, locator):
                 continue
             declared = locator.get("observation_spans", (locator.get("observation_span"),))
             if not isinstance(declared, (list, tuple)):

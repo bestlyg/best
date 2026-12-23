@@ -1,0 +1,7 @@
+[bindings.recall.dependencies]
+composer = "source_projection"
+
+[bindings.source_projection]
+plugin_id = "source_projection.compose"
+options = { retain_derived = true }
+dependencies = { delegate = "composer" }

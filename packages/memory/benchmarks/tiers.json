@@ -1,0 +1,19 @@
+{
+  "seed": "best-memory-dev-v1",
+  "l2_counts": [3, 4, 5],
+  "check-20": {"persona": 20, "locomo": 20, "longmemeval-s": 20, "alfworld": 20,
+               "db": 20, "os": 20, "factcon-sh32k": 20, "factcon-sh262k": 20, "factcon-mh262k": 20,
+               "eventqa-full": 20, "redial": 20, "infbench": 20},
+  "l3": {"longmemeval-s": 5, "persona": 5, "locomo": 5, "eventqa-full": 5, "db": 5},
+  "quick": {
+    "travel": 1, "search": 1, "longmemeval-s": 15, "persona": 15, "locomo": 15, "redial": 5, "eventqa-full": 10,
+    "infbench": 5, "alfworld": 5, "db": 5, "os": 5, "factcon-sh262k": 5, "factcon-mh262k": 5
+  },
+  "standard": {
+    "travel": 4, "longmemeval-s": 50, "persona": 50, "infbench": 20, "redial": 20, "eventqa-full": 20,
+    "locomo": 50, "alfworld": 20, "db": 20, "os": 20, "factcon-sh262k": 20, "factcon-mh262k": 20
+  },
+  "dev-pool": {"locomo": 120, "longmemeval-s": 120, "persona": 120, "travel": 20, "search": 110,
+               "db": 151, "os": 150, "alfworld": 120},
+  "full": {"minimum_valid": 100, "official_scope": true, "independent_validation": true}
+}

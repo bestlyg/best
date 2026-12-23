@@ -1,0 +1,64 @@
+{
+  "auditor_sha256": "b7887a3806d8cec5cebf40c3e95ef189b893e4ca6450d07582969621bcc17af2",
+  "independence_verified": false,
+  "panels": {
+    "alfworld": {
+      "attempted_rows": 109,
+      "distinct_groups": 4,
+      "manifest_sha256": "679592b9e5c2ff26ebfe5b7556ef1b6c0ba60d1f0b172c7420b11c86d83b9bbf",
+      "receipt": "alfworld-feedback-examples-holdout-v1.json",
+      "receipt_sha256": "c8e34b0fb0b106ad90cc9cab65c55d82d8d4f058438b170f94b63ec47e393e4b",
+      "status": "public_replay"
+    },
+    "db": {
+      "attempted_rows": 149,
+      "distinct_groups": 135,
+      "manifest_sha256": "a4a8ead98c97de55d4f72350dc62f2f00a0c1a1226b9cc6a1f795a0cca09e3ec",
+      "receipt": "agentbench-db-examples-holdout-v1.json",
+      "receipt_sha256": "d9befcc1e10d99ab2e9a8acdb5f302096e4291e1dfb8885f787c0d2da4421d99",
+      "status": "public_replay"
+    },
+    "math": {
+      "declared_groups": 30,
+      "manifest_sha256": "5fb6f2fd0bc80ab9c6821bb37b24ad13b6b8f9580bcddfb085852f04d2abb25d",
+      "overlapping_groups": 0,
+      "protocols": 21,
+      "reserved_groups": 30,
+      "selections_sha256": "f8a116553ce18a2c85fcc4305a82c55cb9685565da0958b1335ad0bc71f769c2",
+      "status": "unverified"
+    },
+    "os": {
+      "attempted_rows": 143,
+      "distinct_groups": 143,
+      "manifest_sha256": "db87e2a244742d1286334c921f34b79ee9dfb722d29f5aeebebdb476ae148d0e",
+      "receipt": "agentbench-os-holdout-v1.json",
+      "receipt_sha256": "610fe4f4ed0a8bf12b85f8a65072f32ee596e3c9911070600bb5888a9feafcf6",
+      "status": "public_replay"
+    },
+    "search": {
+      "declared_groups": 110,
+      "manifest_sha256": "62792deb05a10a1edfb65693593bd0e8cd825e209e957336d1947f3537eac9b3",
+      "overlapping_groups": 0,
+      "protocols": 8,
+      "reserved_groups": 111,
+      "selections_sha256": "f62032c2f65a11a8cda1df4f20df44f91ef23823270773847ac637fec73a66d0",
+      "status": "unverified"
+    },
+    "shopping": {
+      "attempted_rows": 60,
+      "distinct_groups": 2,
+      "manifest_sha256": "85d663237f1824640ad284400a17186a68da0ae3f1869dbf42820070e2c9cd35",
+      "receipt": "memoryarena-shopping-holdout-v1.json",
+      "receipt_sha256": "1da6733176e7a9f3b52fff997a74991891b967f0dabbd8f26c5c6d38c5bd37fc",
+      "status": "public_replay"
+    },
+    "travel": {
+      "attempted_rows": 142,
+      "distinct_groups": 21,
+      "manifest_sha256": "638e9f1f67570619b4ede62efe8609d0734dadcecfdc28eedeeaaee63c4acf9f",
+      "receipt": "memoryarena-travel-full-source-holdout-v1.json",
+      "receipt_sha256": "c28e59532f749d4134293ce2fedd339f5027492f6ac7fb4b712de50200941450",
+      "status": "public_replay"
+    }
+  }
+}

@@ -1,0 +1,121 @@
+{
+  "commit": "bcaa2631053753a65fa39a0b72c787f57ff56cb6",
+  "config_sha256": "f7639721a6bc79c2e8e3d99e1c6535c659889a03938a7b4046487c26cc4f8fd9",
+  "panels": {
+    "eventqa": {
+      "protocol_sha256": "7c85df5df32e8a3d691a957e94ef61ba6c329f6445022c76263eccbc6ce87f69",
+      "baseline": "bm25",
+      "candidate": "recommended",
+      "expected": 120,
+      "metric": "substring_exact_match"
+    },
+    "locomo": {
+      "protocol_sha256": "6c66377fcc8a57b174b3b6c2d7c8b33764faa32f6c73ac5a62d23d29220048c1",
+      "baseline": "cachly-public",
+      "candidate": "recommended",
+      "expected": 120,
+      "metric": "official_judge_accuracy"
+    },
+    "longmemeval-s-lexical": {
+      "protocol_sha256": "07506640ca3ad219f7c7da01c846ba0e8b96646202f72f61bb063bcf1369b585",
+      "baseline": "lexical",
+      "candidate": "recommended",
+      "expected": 120,
+      "metric": "official_judge_accuracy"
+    },
+    "persona": {
+      "protocol_sha256": "2914828610faa99af6818aa8e1583f7bc3f004b5b9e8195265fc12894e220bc7",
+      "baseline": "full_context",
+      "candidate": "best_memory",
+      "expected": 120,
+      "metric": "official_mcq_accuracy"
+    },
+    "db": {
+      "protocol_sha256": "23c05b0f5796ec9588a8c6a72cef031631da9aa8ab92f0ebffd450b383ec2824",
+      "baseline": "skill_nudge",
+      "candidate": "best_memory",
+      "expected": 151,
+      "metric": "official_task_success"
+    },
+    "travel": {
+      "protocol_sha256": "46a070c2045b9214b3f4334f5781fcbfc067bb257c19c09e7ae2052782ef60af",
+      "baseline": "long_context",
+      "candidate": "best-memory-hybrid",
+      "expected": 145,
+      "metric": "person_full_pass"
+    },
+    "alfworld": {
+      "protocol_sha256": "33eba6268e332b8e74899d8095d9d4a4a4aeade36a898b3961b258b7f179c25d",
+      "baseline": "skill_nudge",
+      "candidate": "best_memory",
+      "expected": 120,
+      "metric": "official_task_success"
+    },
+    "os": {
+      "protocol_sha256": "a3d5fd22695fd8e5f5672603d0842d602614cfb931f5746a93147862e4352da2",
+      "baseline": "skill_nudge",
+      "candidate": "best_memory",
+      "expected": 150,
+      "metric": "official_task_success"
+    },
+    "factcon-sh262k": {
+      "protocol_sha256": "4fe7909ac1dfffb2fb8e4c6780279a4ffe8fa860b1f14519b13137ffd550bf2d",
+      "baseline": "bm25",
+      "candidate": "recommended",
+      "expected": 100,
+      "metric": "substring_exact_match"
+    },
+    "factcon-mh262k": {
+      "protocol_sha256": "37b06b20f2b69994fd0257eff504d8e2a4b97d054900636f0c886a084627bb5b",
+      "baseline": "bm25",
+      "candidate": "recommended",
+      "expected": 100,
+      "metric": "substring_exact_match"
+    },
+    "redial": {
+      "protocol_sha256": "6f6f1c7cba893f13e64c6b1dca867878a673b7805e4978c9e0024658fe46f482",
+      "baseline": "bm25",
+      "candidate": "recommended",
+      "expected": 200,
+      "metric": "recsys_recall@5"
+    },
+    "infbench": {
+      "protocol_sha256": "45070e477032080a32c9ba613d268552db23b8dd8eb7abd85a0498f7b7591f64",
+      "baseline": "bm25",
+      "candidate": "recommended",
+      "expected": 100,
+      "metric": "summary_f1"
+    },
+    "eventqa-full": {
+      "protocol_sha256": "5cf7b85121dad9bc5f1bfb21823634723d31378064e98283195bf196aa96ef07",
+      "baseline": "bm25",
+      "candidate": "recommended",
+      "expected": 500,
+      "metric": "substring_exact_match"
+    },
+    "math": {
+      "protocol_sha256": "3d5bcdedda51b0d31801e446811ca404e23489ec2c145693b015dd07b4f0b6cc",
+      "baseline": "long_context",
+      "candidate": "best-memory-hybrid",
+      "expected": 30,
+      "paired_units": 217,
+      "metric": "avg_progress_score"
+    },
+    "shopping": {
+      "protocol_sha256": "f176ab4d74306898db92df3a189bb7110ac7432a66e2147ca4a5c645909833ab",
+      "baseline": "long_context",
+      "candidate": "best-memory-hybrid",
+      "expected": 90,
+      "paired_units": 450,
+      "metric": "ps"
+    },
+    "search": {
+      "protocol_sha256": "1d028969f10afc89092ec20053ca2d8c22f367f26240df9282a5dc84a1a2f4f4",
+      "baseline": "bm25",
+      "candidate": "best-memory-hybrid",
+      "expected": 110,
+      "paired_units": 110,
+      "metric": "ps"
+    }
+  }
+}

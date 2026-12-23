@@ -1,0 +1,19 @@
+[bindings.recall.dependencies]
+composition_filters = ["ranked_long_sources"]
+
+[bindings.ranked_long_sources]
+plugin_id = "long_source.passages"
+
+[bindings.ranked_long_sources.options]
+min_chars = 4096
+
+[bindings.ranked_long_sources.dependencies]
+delegate = "ranked_passage_links"
+
+[bindings.ranked_passage_links]
+plugin_id = "linked.passages"
+
+[bindings.ranked_passage_links.options]
+anchors = 16
+links = 48
+hops = 2

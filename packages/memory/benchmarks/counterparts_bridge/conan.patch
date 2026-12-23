@@ -1,0 +1,29 @@
+--- a/src/counterparts.ts
++++ b/src/counterparts.ts
+@@ -1,3 +1,4 @@
++import { openConan } from "./conan.ts";
+ /**
+  * Every Counterparts internal this runner touches, in one place.
+  *
+@@ -62,18 +63,9 @@
+   if (!ok) throw new Error(`refusing a store outside runs/ or the temp dir: ${abs}`);
+ }
+
+-// ── the embedder: the package's static table (potion-base-8M, 256-dim), weights from node_modules ──
+-type Embedder = { embed: (...a: unknown[]) => unknown } & Record<string, unknown>;
+-let shared: Embedder | null = null;
+-export function embedder(): Embedder {
+-  if (shared !== null) return shared;
+-  const weightsDir = join(ROOT, "node_modules", "counterparts-model-potion");
+-  if (!existsSync(join(weightsDir, "model.safetensors"))) throw new Error("no embedder weights: run `bun install`");
+-  const events: string[] = [];
+-  shared = embed.openStaticEmbedder({ weightsDir, onEvent: (name: string) => events.push(name) }) as Embedder;
+-  // Without its weights the embedder opens "unavailable" and search silently goes lexical-only: refuse instead.
+-  if (events.includes("embed.refused")) throw new Error(`static embedder refused to open: ${events.join(", ")}`);
+-  return shared;
++let shared: ReturnType<typeof openConan> | null = null;
++export function embedder() {
++  return shared ??= openConan();
+ }
+
+ /** Open a store with the production embedder, UTC, and a clock this runner moves. */

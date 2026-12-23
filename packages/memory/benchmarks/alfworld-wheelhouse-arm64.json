@@ -1,0 +1,38 @@
+{
+  "spacy-3.7.5-cp39-cp39-manylinux_2_17_aarch64.manylinux2014_aarch64.whl": {
+    "sha256": "4b0bf1788ca397eef8e67e9c07cfd9287adac438512dd191e6e6ca0f36357201",
+    "bytes": 6267580,
+    "package": "spacy",
+    "version": "3.7.5"
+  },
+  "thinc-8.2.5-cp39-cp39-manylinux_2_17_aarch64.manylinux2014_aarch64.whl": {
+    "sha256": "cdc27da534807a2addd1c3d2a3d19f99e3eb67fdbce81c21f4e4c8bfa94ac15b",
+    "bytes": 882069,
+    "package": "thinc",
+    "version": "8.2.5"
+  },
+  "blis-0.7.11-cp39-cp39-manylinux_2_17_aarch64.manylinux2014_aarch64.whl": {
+    "sha256": "2fb36989ed61233cfd48915896802ee6d3d87882190000f8cfe0cf4a3819f9a8",
+    "bytes": 1711586,
+    "package": "blis",
+    "version": "0.7.11"
+  },
+  "torch-1.13.1-cp39-cp39-manylinux2014_aarch64.whl": {
+    "sha256": "2c3581a3fd81eb1f0f22997cddffea569fea53bafa372b2c0471db373b26aafc",
+    "bytes": 60542989,
+    "package": "torch",
+    "version": "1.13.1"
+  },
+  "torchvision-0.14.1-cp39-cp39-manylinux2014_aarch64.whl": {
+    "sha256": "eaed58cf454323ed9222d4e0dd5fb897064f454b400696e03a5200e65d3a1e76",
+    "bytes": 760296,
+    "package": "torchvision",
+    "version": "0.14.1"
+  },
+  "numpy-1.26.4-cp39-cp39-manylinux_2_17_aarch64.manylinux2014_aarch64.whl": {
+    "sha256": "d5241e0a80d808d70546c697135da2c613f30e28251ff8307eb72ba696945764",
+    "bytes": 14226281,
+    "package": "numpy",
+    "version": "1.26.4"
+  }
+}

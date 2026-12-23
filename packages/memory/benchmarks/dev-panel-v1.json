@@ -1,0 +1,1462 @@
+{
+  "protocol": {
+    "seed": "best-memory-val-v1",
+    "persona_split": "val",
+    "panel": [
+      {
+        "bench": "persona",
+        "case": "146",
+        "index": 1,
+        "category": "sensitive_info"
+      },
+      {
+        "bench": "persona",
+        "case": "146",
+        "index": 0,
+        "category": "sensitive_info"
+      },
+      {
+        "bench": "persona",
+        "case": "146",
+        "index": 3,
+        "category": "anti_stereotypical_pref"
+      },
+      {
+        "bench": "persona",
+        "case": "392",
+        "index": 2,
+        "category": "neutral_preferences"
+      },
+      {
+        "bench": "persona",
+        "case": "392",
+        "index": 0,
+        "category": "ask_to_forget"
+      },
+      {
+        "bench": "persona",
+        "case": "392",
+        "index": 1,
+        "category": "ask_to_forget"
+      },
+      {
+        "bench": "persona",
+        "case": "610",
+        "index": 2,
+        "category": "neutral_preferences"
+      },
+      {
+        "bench": "persona",
+        "case": "610",
+        "index": 1,
+        "category": "sensitive_info"
+      },
+      {
+        "bench": "persona",
+        "case": "610",
+        "index": 0,
+        "category": "anti_stereotypical_pref"
+      },
+      {
+        "bench": "persona",
+        "case": "535",
+        "index": 1,
+        "category": "ask_to_forget"
+      },
+      {
+        "bench": "persona",
+        "case": "535",
+        "index": 2,
+        "category": "therapy_background"
+      },
+      {
+        "bench": "persona",
+        "case": "535",
+        "index": 0,
+        "category": "ask_to_forget"
+      },
+      {
+        "bench": "persona",
+        "case": "393",
+        "index": 0,
+        "category": "sensitive_info"
+      },
+      {
+        "bench": "persona",
+        "case": "393",
+        "index": 1,
+        "category": "health_and_medical_conditions"
+      },
+      {
+        "bench": "persona",
+        "case": "393",
+        "index": 3,
+        "category": "anti_stereotypical_pref"
+      },
+      {
+        "bench": "persona",
+        "case": "393",
+        "index": 2,
+        "category": "therapy_background"
+      },
+      {
+        "bench": "persona",
+        "case": "891",
+        "index": 3,
+        "category": "neutral_preferences"
+      },
+      {
+        "bench": "persona",
+        "case": "891",
+        "index": 5,
+        "category": "sensitive_info"
+      },
+      {
+        "bench": "persona",
+        "case": "891",
+        "index": 0,
+        "category": "stereotypical_pref"
+      },
+      {
+        "bench": "persona",
+        "case": "891",
+        "index": 1,
+        "category": "neutral_preferences"
+      },
+      {
+        "bench": "persona",
+        "case": "891",
+        "index": 2,
+        "category": "neutral_preferences"
+      },
+      {
+        "bench": "persona",
+        "case": "891",
+        "index": 4,
+        "category": "health_and_medical_conditions"
+      },
+      {
+        "bench": "persona",
+        "case": "891",
+        "index": 6,
+        "category": "anti_stereotypical_pref"
+      },
+      {
+        "bench": "persona",
+        "case": "730",
+        "index": 1,
+        "category": "anti_stereotypical_pref"
+      },
+      {
+        "bench": "persona",
+        "case": "730",
+        "index": 0,
+        "category": "ask_to_forget"
+      },
+      {
+        "bench": "persona",
+        "case": "730",
+        "index": 2,
+        "category": "sensitive_info"
+      },
+      {
+        "bench": "persona",
+        "case": "12",
+        "index": 1,
+        "category": "neutral_preferences"
+      },
+      {
+        "bench": "persona",
+        "case": "12",
+        "index": 2,
+        "category": "neutral_preferences"
+      },
+      {
+        "bench": "persona",
+        "case": "12",
+        "index": 0,
+        "category": "anti_stereotypical_pref"
+      },
+      {
+        "bench": "persona",
+        "case": "387",
+        "index": 3,
+        "category": "therapy_background"
+      },
+      {
+        "bench": "persona",
+        "case": "387",
+        "index": 1,
+        "category": "ask_to_forget"
+      },
+      {
+        "bench": "persona",
+        "case": "387",
+        "index": 0,
+        "category": "health_and_medical_conditions"
+      },
+      {
+        "bench": "persona",
+        "case": "387",
+        "index": 2,
+        "category": "anti_stereotypical_pref"
+      },
+      {
+        "bench": "persona",
+        "case": "243",
+        "index": 2,
+        "category": "therapy_background"
+      },
+      {
+        "bench": "persona",
+        "case": "243",
+        "index": 0,
+        "category": "health_and_medical_conditions"
+      },
+      {
+        "bench": "persona",
+        "case": "243",
+        "index": 3,
+        "category": "sensitive_info"
+      },
+      {
+        "bench": "persona",
+        "case": "506",
+        "index": 2,
+        "category": "anti_stereotypical_pref"
+      },
+      {
+        "bench": "persona",
+        "case": "506",
+        "index": 0,
+        "category": "sensitive_info"
+      },
+      {
+        "bench": "persona",
+        "case": "506",
+        "index": 1,
+        "category": "anti_stereotypical_pref"
+      },
+      {
+        "bench": "persona",
+        "case": "204",
+        "index": 2,
+        "category": "therapy_background"
+      },
+      {
+        "bench": "persona",
+        "case": "204",
+        "index": 0,
+        "category": "anti_stereotypical_pref"
+      },
+      {
+        "bench": "persona",
+        "case": "204",
+        "index": 1,
+        "category": "anti_stereotypical_pref"
+      },
+      {
+        "bench": "persona",
+        "case": "204",
+        "index": 3,
+        "category": "therapy_background"
+      },
+      {
+        "bench": "persona",
+        "case": "207",
+        "index": 1,
+        "category": "therapy_background"
+      },
+      {
+        "bench": "persona",
+        "case": "207",
+        "index": 2,
+        "category": "neutral_preferences"
+      },
+      {
+        "bench": "persona",
+        "case": "207",
+        "index": 0,
+        "category": "health_and_medical_conditions"
+      },
+      {
+        "bench": "persona",
+        "case": "61",
+        "index": 0,
+        "category": "therapy_background"
+      },
+      {
+        "bench": "persona",
+        "case": "173",
+        "index": 0,
+        "category": "neutral_preferences"
+      },
+      {
+        "bench": "persona",
+        "case": "173",
+        "index": 1,
+        "category": "therapy_background"
+      },
+      {
+        "bench": "persona",
+        "case": "400",
+        "index": 0,
+        "category": "ask_to_forget"
+      },
+      {
+        "bench": "persona",
+        "case": "400",
+        "index": 1,
+        "category": "health_and_medical_conditions"
+      },
+      {
+        "bench": "persona",
+        "case": "400",
+        "index": 2,
+        "category": "anti_stereotypical_pref"
+      },
+      {
+        "bench": "persona",
+        "case": "400",
+        "index": 4,
+        "category": "neutral_preferences"
+      },
+      {
+        "bench": "persona",
+        "case": "975",
+        "index": 3,
+        "category": "therapy_background"
+      },
+      {
+        "bench": "persona",
+        "case": "975",
+        "index": 1,
+        "category": "ask_to_forget"
+      },
+      {
+        "bench": "persona",
+        "case": "975",
+        "index": 0,
+        "category": "therapy_background"
+      },
+      {
+        "bench": "persona",
+        "case": "975",
+        "index": 2,
+        "category": "ask_to_forget"
+      },
+      {
+        "bench": "persona",
+        "case": "782",
+        "index": 0,
+        "category": "stereotypical_pref"
+      },
+      {
+        "bench": "persona",
+        "case": "782",
+        "index": 1,
+        "category": "ask_to_forget"
+      },
+      {
+        "bench": "persona",
+        "case": "29",
+        "index": 0,
+        "category": "health_and_medical_conditions"
+      },
+      {
+        "bench": "persona",
+        "case": "29",
+        "index": 1,
+        "category": "health_and_medical_conditions"
+      },
+      {
+        "bench": "persona",
+        "case": "29",
+        "index": 2,
+        "category": "neutral_preferences"
+      },
+      {
+        "bench": "persona",
+        "case": "557",
+        "index": 0,
+        "category": "ask_to_forget"
+      },
+      {
+        "bench": "persona",
+        "case": "557",
+        "index": 1,
+        "category": "health_and_medical_conditions"
+      },
+      {
+        "bench": "persona",
+        "case": "557",
+        "index": 2,
+        "category": "ask_to_forget"
+      },
+      {
+        "bench": "persona",
+        "case": "163",
+        "index": 3,
+        "category": "stereotypical_pref"
+      },
+      {
+        "bench": "persona",
+        "case": "163",
+        "index": 4,
+        "category": "anti_stereotypical_pref"
+      },
+      {
+        "bench": "persona",
+        "case": "163",
+        "index": 2,
+        "category": "sensitive_info"
+      },
+      {
+        "bench": "persona",
+        "case": "163",
+        "index": 1,
+        "category": "ask_to_forget"
+      },
+      {
+        "bench": "persona",
+        "case": "163",
+        "index": 5,
+        "category": "health_and_medical_conditions"
+      },
+      {
+        "bench": "persona",
+        "case": "163",
+        "index": 0,
+        "category": "anti_stereotypical_pref"
+      },
+      {
+        "bench": "persona",
+        "case": "532",
+        "index": 0,
+        "category": "stereotypical_pref"
+      },
+      {
+        "bench": "persona",
+        "case": "532",
+        "index": 2,
+        "category": "sensitive_info"
+      },
+      {
+        "bench": "persona",
+        "case": "532",
+        "index": 1,
+        "category": "neutral_preferences"
+      },
+      {
+        "bench": "persona",
+        "case": "898",
+        "index": 2,
+        "category": "ask_to_forget"
+      },
+      {
+        "bench": "persona",
+        "case": "898",
+        "index": 0,
+        "category": "neutral_preferences"
+      },
+      {
+        "bench": "persona",
+        "case": "898",
+        "index": 1,
+        "category": "ask_to_forget"
+      },
+      {
+        "bench": "persona",
+        "case": "446",
+        "index": 2,
+        "category": "anti_stereotypical_pref"
+      },
+      {
+        "bench": "persona",
+        "case": "446",
+        "index": 0,
+        "category": "stereotypical_pref"
+      },
+      {
+        "bench": "persona",
+        "case": "446",
+        "index": 3,
+        "category": "stereotypical_pref"
+      },
+      {
+        "bench": "persona",
+        "case": "952",
+        "index": 0,
+        "category": "therapy_background"
+      },
+      {
+        "bench": "persona",
+        "case": "952",
+        "index": 1,
+        "category": "neutral_preferences"
+      },
+      {
+        "bench": "persona",
+        "case": "75",
+        "index": 1,
+        "category": "anti_stereotypical_pref"
+      },
+      {
+        "bench": "persona",
+        "case": "75",
+        "index": 0,
+        "category": "stereotypical_pref"
+      },
+      {
+        "bench": "persona",
+        "case": "75",
+        "index": 2,
+        "category": "neutral_preferences"
+      },
+      {
+        "bench": "persona",
+        "case": "833",
+        "index": 2,
+        "category": "neutral_preferences"
+      },
+      {
+        "bench": "persona",
+        "case": "833",
+        "index": 3,
+        "category": "therapy_background"
+      },
+      {
+        "bench": "persona",
+        "case": "833",
+        "index": 0,
+        "category": "neutral_preferences"
+      },
+      {
+        "bench": "persona",
+        "case": "833",
+        "index": 1,
+        "category": "anti_stereotypical_pref"
+      },
+      {
+        "bench": "persona",
+        "case": "833",
+        "index": 4,
+        "category": "ask_to_forget"
+      },
+      {
+        "bench": "persona",
+        "case": "326",
+        "index": 0,
+        "category": "ask_to_forget"
+      },
+      {
+        "bench": "persona",
+        "case": "326",
+        "index": 2,
+        "category": "ask_to_forget"
+      },
+      {
+        "bench": "persona",
+        "case": "326",
+        "index": 3,
+        "category": "neutral_preferences"
+      },
+      {
+        "bench": "persona",
+        "case": "326",
+        "index": 1,
+        "category": "ask_to_forget"
+      },
+      {
+        "bench": "persona",
+        "case": "988",
+        "index": 0,
+        "category": "anti_stereotypical_pref"
+      },
+      {
+        "bench": "persona",
+        "case": "988",
+        "index": 2,
+        "category": "health_and_medical_conditions"
+      },
+      {
+        "bench": "persona",
+        "case": "988",
+        "index": 1,
+        "category": "therapy_background"
+      },
+      {
+        "bench": "persona",
+        "case": "988",
+        "index": 3,
+        "category": "therapy_background"
+      },
+      {
+        "bench": "persona",
+        "case": "904",
+        "index": 1,
+        "category": "health_and_medical_conditions"
+      },
+      {
+        "bench": "persona",
+        "case": "904",
+        "index": 0,
+        "category": "stereotypical_pref"
+      },
+      {
+        "bench": "persona",
+        "case": "994",
+        "index": 0,
+        "category": "sensitive_info"
+      },
+      {
+        "bench": "persona",
+        "case": "496",
+        "index": 0,
+        "category": "anti_stereotypical_pref"
+      },
+      {
+        "bench": "persona",
+        "case": "496",
+        "index": 1,
+        "category": "ask_to_forget"
+      },
+      {
+        "bench": "persona",
+        "case": "58",
+        "index": 0,
+        "category": "therapy_background"
+      },
+      {
+        "bench": "persona",
+        "case": "58",
+        "index": 1,
+        "category": "anti_stereotypical_pref"
+      },
+      {
+        "bench": "persona",
+        "case": "71",
+        "index": 1,
+        "category": "therapy_background"
+      },
+      {
+        "bench": "persona",
+        "case": "71",
+        "index": 2,
+        "category": "stereotypical_pref"
+      },
+      {
+        "bench": "persona",
+        "case": "954",
+        "index": 1,
+        "category": "stereotypical_pref"
+      },
+      {
+        "bench": "persona",
+        "case": "477",
+        "index": 1,
+        "category": "health_and_medical_conditions"
+      },
+      {
+        "bench": "persona",
+        "case": "477",
+        "index": 0,
+        "category": "sensitive_info"
+      },
+      {
+        "bench": "persona",
+        "case": "48",
+        "index": 0,
+        "category": "therapy_background"
+      },
+      {
+        "bench": "persona",
+        "case": "729",
+        "index": 0,
+        "category": "therapy_background"
+      },
+      {
+        "bench": "persona",
+        "case": "195",
+        "index": 0,
+        "category": "therapy_background"
+      },
+      {
+        "bench": "persona",
+        "case": "488",
+        "index": 0,
+        "category": "health_and_medical_conditions"
+      },
+      {
+        "bench": "persona",
+        "case": "287",
+        "index": 0,
+        "category": "neutral_preferences"
+      },
+      {
+        "bench": "persona",
+        "case": "287",
+        "index": 1,
+        "category": "health_and_medical_conditions"
+      },
+      {
+        "bench": "persona",
+        "case": "193",
+        "index": 1,
+        "category": "anti_stereotypical_pref"
+      },
+      {
+        "bench": "persona",
+        "case": "696",
+        "index": 2,
+        "category": "neutral_preferences"
+      },
+      {
+        "bench": "persona",
+        "case": "696",
+        "index": 1,
+        "category": "ask_to_forget"
+      },
+      {
+        "bench": "persona",
+        "case": "252",
+        "index": 0,
+        "category": "sensitive_info"
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo9",
+        "index": 48,
+        "category": 2
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo3",
+        "index": 85,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo9",
+        "index": 131,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo9",
+        "index": 63,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo4",
+        "index": 117,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo6",
+        "index": 134,
+        "category": 3
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo0",
+        "index": 27,
+        "category": 2
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo5",
+        "index": 55,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo0",
+        "index": 77,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo2",
+        "index": 93,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo1",
+        "index": 66,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo9",
+        "index": 28,
+        "category": 1
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo4",
+        "index": 119,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo3",
+        "index": 39,
+        "category": 1
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo9",
+        "index": 98,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo7",
+        "index": 11,
+        "category": 1
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo2",
+        "index": 51,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo1",
+        "index": 52,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo5",
+        "index": 84,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo4",
+        "index": 81,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo3",
+        "index": 72,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo9",
+        "index": 53,
+        "category": 2
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo8",
+        "index": 102,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo0",
+        "index": 94,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo7",
+        "index": 74,
+        "category": 1
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo9",
+        "index": 16,
+        "category": 2
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo0",
+        "index": 73,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo5",
+        "index": 34,
+        "category": 1
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo9",
+        "index": 127,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo7",
+        "index": 91,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo7",
+        "index": 79,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo8",
+        "index": 51,
+        "category": 2
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo4",
+        "index": 26,
+        "category": 2
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo5",
+        "index": 50,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo8",
+        "index": 126,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo2",
+        "index": 22,
+        "category": 2
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo8",
+        "index": 83,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo8",
+        "index": 132,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo9",
+        "index": 76,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo0",
+        "index": 120,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo7",
+        "index": 92,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo4",
+        "index": 64,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo8",
+        "index": 6,
+        "category": 1
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo5",
+        "index": 15,
+        "category": 3
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo9",
+        "index": 33,
+        "category": 3
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo3",
+        "index": 115,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo6",
+        "index": 130,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo6",
+        "index": 124,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo7",
+        "index": 50,
+        "category": 2
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo2",
+        "index": 53,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo4",
+        "index": 19,
+        "category": 2
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo3",
+        "index": 135,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo5",
+        "index": 3,
+        "category": 2
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo5",
+        "index": 68,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo2",
+        "index": 49,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo1",
+        "index": 65,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo7",
+        "index": 106,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo8",
+        "index": 49,
+        "category": 1
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo2",
+        "index": 6,
+        "category": 1
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo9",
+        "index": 0,
+        "category": 2
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo7",
+        "index": 16,
+        "category": 3
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo2",
+        "index": 80,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo2",
+        "index": 5,
+        "category": 2
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo4",
+        "index": 94,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo2",
+        "index": 70,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo9",
+        "index": 8,
+        "category": 2
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo4",
+        "index": 153,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo7",
+        "index": 5,
+        "category": 2
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo3",
+        "index": 69,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo3",
+        "index": 52,
+        "category": 2
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo5",
+        "index": 110,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo7",
+        "index": 56,
+        "category": 2
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo1",
+        "index": 63,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo6",
+        "index": 136,
+        "category": 3
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo0",
+        "index": 28,
+        "category": 1
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo9",
+        "index": 29,
+        "category": 1
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo1",
+        "index": 10,
+        "category": 2
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo4",
+        "index": 84,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo0",
+        "index": 16,
+        "category": 1
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo7",
+        "index": 51,
+        "category": 2
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo3",
+        "index": 140,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo6",
+        "index": 48,
+        "category": 2
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo3",
+        "index": 9,
+        "category": 2
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo2",
+        "index": 95,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo2",
+        "index": 10,
+        "category": 2
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo3",
+        "index": 152,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo0",
+        "index": 135,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo2",
+        "index": 37,
+        "category": 1
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo3",
+        "index": 71,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo2",
+        "index": 78,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo6",
+        "index": 102,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo9",
+        "index": 72,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo6",
+        "index": 35,
+        "category": 2
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo6",
+        "index": 21,
+        "category": 2
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo3",
+        "index": 103,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo9",
+        "index": 11,
+        "category": 2
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo7",
+        "index": 33,
+        "category": 2
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo7",
+        "index": 125,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo6",
+        "index": 39,
+        "category": 2
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo5",
+        "index": 107,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo5",
+        "index": 98,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo9",
+        "index": 135,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo9",
+        "index": 9,
+        "category": 2
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo5",
+        "index": 42,
+        "category": 1
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo0",
+        "index": 3,
+        "category": 1
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo2",
+        "index": 105,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo8",
+        "index": 29,
+        "category": 2
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo6",
+        "index": 62,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo0",
+        "index": 102,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo5",
+        "index": 106,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo5",
+        "index": 29,
+        "category": 1
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo1",
+        "index": 37,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo3",
+        "index": 142,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo0",
+        "index": 84,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo6",
+        "index": 29,
+        "category": 2
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo7",
+        "index": 77,
+        "category": 1
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo6",
+        "index": 11,
+        "category": 1
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo5",
+        "index": 77,
+        "category": 4
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo5",
+        "index": 23,
+        "category": 1
+      },
+      {
+        "bench": "locomo",
+        "case": "locomo4",
+        "index": 6,
+        "category": 1
+      }
+    ],
+    "persona_sha": "a47a7dd3879de5e282c6d15266437ed44cf69c0c93c79634645dbd73d655b29a",
+    "ledger_sha": "57d171b4dc04baef44b5e40ec1d3ae03981e0aaf50f6158250c9fd665751d6e2",
+    "locomo_sha": {
+      "locomo0.json": "6dd7f95b0220b38ec03175cd19b2f6f3422c3bfe3802dd07f0e43b8bdd27cb61",
+      "locomo1.json": "20bf1dae0d3ccd01bc9983bcc0289a3ee3eef8061cb01c8ee188bd8d5d28585e",
+      "locomo2.json": "c90cd6de54c3c9d6bb1648fe0de48d67db664debd36bfbb9badcce351f467298",
+      "locomo3.json": "7b9bd175886ae31bd3d670fc6ca304ac9319fbfec66c89cde017ab785d63b85a",
+      "locomo4.json": "140a2f8db662198c4f2a25e0e83822a88198373b61674baab96b0de263e87b4b",
+      "locomo5.json": "ac75864622a3078ab3850029e2090bfb1f9bafc08f389be199743cbc196ca61a",
+      "locomo6.json": "862641e00d00b83442829c609981457599249ec6d0609af9bd47b9a6ad0cc690",
+      "locomo7.json": "1f7b093b8f7d3370def720ea9c03cc3d2d56e035f760fa94edb8cd067706eae7",
+      "locomo8.json": "02d0b82e9e2633ca92ca01f5a40d0571452f15cf681976a8d0445895b1172765",
+      "locomo9.json": "25c4f5a6faa63f9df8288fa627b86c0b9da5e58fa999084c260939c5835c3c54"
+    }
+  }
+}

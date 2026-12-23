@@ -1,0 +1,13 @@
+# 在已经启用执行示例形成和检索的装配上使用。
+[bindings.action_examples.options]
+compact_request = true
+
+[bindings.composer.options]
+layer_limits = { example = 0 }
+
+[bindings.example_delivery]
+plugin_id = "action.example.replace_sources"
+dependencies = { delegate = "composer" }
+
+[bindings.recall.dependencies]
+composer = "example_delivery"

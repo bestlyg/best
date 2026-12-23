@@ -30,7 +30,7 @@
     "examples:sandbox": "node scripts/test_examples.mjs && pnpm --filter './packages/sandbox/examples/*-ts' run typecheck",
     "pack:vfs": "pnpm --dir packages/vfs/typescript pack --pack-destination ../../../dist",
     "build:memory": "pnpm --filter best-memory... run build",
-    "test:memory": "pnpm run build:memory && pnpm --filter best-memory run test && uv run --locked pytest -q packages/memory",
+    "test:memory": "pnpm run build:memory && pnpm --filter best-memory run test && uv run --locked pytest -q packages/memory/python/tests packages/memory/integration",
     "examples:memory": "uv run --locked python packages/memory/examples/quickstart-py/main.py && pnpm --filter best-memory-quickstart-ts run start",
     "test:memory:integration": "pnpm run build && node --test integration/memory-sandbox.test.mjs && uv run --locked pytest -q integration/test_memory_sandbox.py"
   },

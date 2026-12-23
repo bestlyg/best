@@ -1,0 +1,17 @@
+[bindings.neighbor_scorer]
+plugin_id = "host.scorer"
+
+[bindings.scored_neighbor]
+plugin_id = "scored_neighbor.compose"
+
+[bindings.scored_neighbor.options]
+anchors = 8
+score_timeout_seconds = 2.0
+
+[bindings.scored_neighbor.dependencies]
+store = "store"
+delegate = "composer"
+scorer = "neighbor_scorer"
+
+[bindings.recall.dependencies]
+composer = "scored_neighbor"

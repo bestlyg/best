@@ -12,7 +12,7 @@ from .configuration import (
 from .engine import MemoryEngine, RuntimeState, WaitFor
 from .factory import create_memory
 from .plugin_registry import builtin_registry, core_registry
-from .preset_catalog import Preset
+from .preset_catalog import Preset, QWEN_PRESET
 from .presets import advanced_config, default_config, recommended_config
 from .recall_session import RecallTrace
 from .models import (
@@ -53,6 +53,7 @@ __all__ = [
     "VolumeMemoryFileStore",
     "BestMemory",
     "Preset",
+    "QWEN_PRESET",
     "RecallTrace",
     "MemoryEngine",
     "RuntimeState",

@@ -1,0 +1,26 @@
+[bindings.recall.options]
+max_rounds = 3
+planner_timeout_seconds = 3.0
+composition_use_followups = true
+
+[bindings.recall.dependencies]
+planner = "followup"
+composition_filters = ["followup_long_sources"]
+
+[bindings.followup]
+plugin_id = "model.planner"
+options = { max_items = 8, item_chars = 1024 }
+dependencies = { model = "model", excerpt = "query_window" }
+
+[bindings.followup_long_sources]
+plugin_id = "long_source.passages"
+options = { min_chars = 4096 }
+dependencies = { delegate = "followup_windows" }
+
+[bindings.followup_windows]
+plugin_id = "lexical_window.passages"
+options = { max_chars = 768, max_windows = 4 }
+dependencies = { locator = "followup_locator" }
+
+[bindings.followup_locator]
+plugin_id = "word.window"

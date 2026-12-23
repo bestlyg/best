@@ -1,0 +1,51 @@
+[bindings.search.options]
+scoring_unit = "document"
+
+[bindings.fusion.options]
+merge_channel_spans = true
+
+[bindings.recall.dependencies]
+chunker = "contextual_index"
+passage_filters = ["long_linked", "long_shortlist"]
+composer = "session_context"
+
+[bindings.contextual_index]
+plugin_id = "contextual.chunk"
+dependencies = { chunker = "chunker" }
+
+[bindings.long_linked]
+plugin_id = "long_source.passages"
+options = { min_chars = 2400 }
+dependencies = { delegate = "passage_links" }
+
+[bindings.passage_links]
+plugin_id = "linked.passages"
+options = { anchors = 16, links = 48, hops = 2 }
+
+[bindings.long_shortlist]
+plugin_id = "long_source.passages"
+options = { min_chars = 2400, length_basis = "source" }
+dependencies = { delegate = "session_shortlist" }
+
+[bindings.session_shortlist]
+plugin_id = "session.passages"
+dependencies = { store = "store", delegate = "passage_shortlist" }
+
+[bindings.passage_shortlist]
+plugin_id = "cross_encoder.passages"
+options = { max_pairs = 64, max_passages = 12 }
+dependencies = { scorer = "passage_scorer" }
+
+[bindings.passage_scorer]
+plugin_id = "host.scorer"
+
+[bindings.ranker]
+plugin_id = "budget.rank"
+
+[bindings.composer.options]
+coverage = false
+coverage_exempt_layers = []
+
+[bindings.session_context]
+plugin_id = "session.compose"
+dependencies = { store = "store", delegate = "composer" }

@@ -1,0 +1,24 @@
+[bindings.recall.dependencies]
+composition_filters = ["ranked_long_sources", "shortlist_long_sources"]
+
+[bindings.ranked_long_sources]
+plugin_id = "long_source.passages"
+options = { min_chars = 4096 }
+dependencies = { delegate = "ranked_passage_links" }
+
+[bindings.ranked_passage_links]
+plugin_id = "linked.passages"
+options = { anchors = 16, links = 48, hops = 2 }
+
+[bindings.shortlist_long_sources]
+plugin_id = "long_source.passages"
+options = { min_chars = 4096, length_basis = "source" }
+dependencies = { delegate = "ranked_passage_shortlist" }
+
+[bindings.ranked_passage_shortlist]
+plugin_id = "cross_encoder.passages"
+options = { max_pairs = 64, max_passages = 12 }
+dependencies = { scorer = "passage_scorer" }
+
+[bindings.passage_scorer]
+plugin_id = "host.scorer"
