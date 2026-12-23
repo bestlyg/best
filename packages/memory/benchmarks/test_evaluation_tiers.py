@@ -1575,6 +1575,20 @@ class NativeDialogueArchiveTests(unittest.IsolatedAsyncioTestCase):
                     args.count = 1
                     with self.assertRaisesRegex(ValueError, "split a frozen history"):
                         await frozen_inputs(args)
+                    first_extra = (planned[0][0], "more")
+                    protocol["screening"] = dict(sample.selection, units=(*planned, first_extra))
+                    rows[-1] = {"case": first_extra[0], "index": first_extra[1], "arms": {CONFIGURED: {}}}
+                    args.source.write_text(json.dumps({"protocol": protocol, "rows": rows}))
+                    args.count, args.history_offset = 2, 0
+                    interleaved_data = [(case, history, [*group, ('more', *group[0][1:])]
+                                         if case == first_extra[0] else group)
+                                        for case, history, group in data]
+                    with patch("answer_dialogue_memos.cases", return_value=interleaved_data):
+                        prepared, histories, scoring, *_ = await frozen_inputs(args)
+                    self.assertEqual(list(prepared), [planned[0], first_extra])
+                    self.assertEqual(list(histories), [planned[0][0]])
+                    self.assertEqual(scoring['history_offset'], 0)
+                    self.assertEqual(scoring['selected_units_sha256'], fingerprint([planned[0], first_extra]))
 
     async def test_committed_dialogue_reuses_only_same_graded_arms_and_needs_no_client_for_a_full_hit(self):
         from hashlib import sha256
