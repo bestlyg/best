@@ -783,7 +783,8 @@ def reference_url(commit, *, package=Path(__file__).resolve().parents[1]):
     # Reports may be shared; never copy credentials, query parameters or fragments from Git configuration.
     web = f"{origin.scheme}://{origin.netloc.rsplit('@', 1)[-1]}{origin.path.rstrip('/').removesuffix('.git')}"
     relative = package.relative_to(root) if package.is_relative_to(root) else Path(DEFAULT_PACKAGE)
-    return f"{web}/blob/{commit}/{(relative / REFERENCE).as_posix()}"
+    route = "-/blob" if origin.hostname in {"gitlab.com", "gitlab.dipeak.com"} else "blob"
+    return f"{web}/{route}/{commit}/{(relative / REFERENCE).as_posix()}"
 
 
 def publish(args, run, plans, info, *, comparison_error=None):

@@ -21,6 +21,15 @@ def test_reference_url_falls_back_for_non_git_checkout():
         )
 
 
+def test_reference_url_uses_gitlab_blob_route_for_standalone_checkout():
+    package = Path("/workspace/best-memory")
+    calls = [str(package), "git@gitlab.dipeak.com:bestlyg/best-memory.git"]
+    with patch.object(evaluation_display.subprocess, "check_output", side_effect=calls):
+        assert evaluation_display.reference_url("abc123", package=package) == (
+            "https://gitlab.dipeak.com/bestlyg/best-memory/-/blob/abc123/benchmarks/sota-reference.md"
+        )
+
+
 def test_reference_url_omits_remote_credentials_and_query():
     package = Path("/workspace/best")
     calls = [str(package), "https://user:placeholder@github.com/owner/repo.git?token=placeholder#private"]
