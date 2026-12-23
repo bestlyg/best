@@ -502,14 +502,16 @@ async def main(args):
     protocol["generation_gate_sha256"] = gate.identity
     if getattr(args, "check_prefetched_retrieval", False):
         verify_generation_gate(gate)
-        _, plan, excluded, worker_host = read_prefetch(
+        raw, plan, excluded, worker_host = read_prefetch(
             args.prefetched_retrieval, protocol, prepared, histories, spec, reuse=args.reuse_prefetched_retrieval,
         )
         if args.reuse_prefetched_retrieval:
             verify_prefetch_host(worker_host, source_host, protocol["model"])
         if not plan:
             raise ValueError("Prefetched retrieval has no eligible pairs to score")
-        print(json.dumps({"planned": len(prepared), "ready": len(plan), "excluded": len(excluded)}), flush=True)
+        print(json.dumps({"planned": len(prepared), "ready": len(plan), "excluded": len(excluded),
+                          "retrieval_sha256": sha256(raw).hexdigest(),
+                          "source_sha256": protocol["source_sha256"]}), flush=True)
         return 0
     endpoint = None
     if not args.audit_only:
