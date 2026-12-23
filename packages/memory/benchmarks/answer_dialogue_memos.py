@@ -475,17 +475,19 @@ def verify_prefetch_host(worker_host, source_host, model):
         raise ValueError("Reused MemOS prefetch requires a matching native worker and scoring host")
 
 
-def scoring_endpoint(protocol, gate):
+def require_scoring_environment():
     endpoint = os.environ.get("MODEL_ENDPOINT", "").strip()
-    if not endpoint or fingerprint(endpoint) != protocol["expected_endpoint_sha256"]:
-        raise ValueError("Expected the original Qwen gateway in MODEL_ENDPOINT")
+    if not endpoint:
+        raise ValueError("Native scoring requires MODEL_ENDPOINT in the runtime environment")
     if not os.environ.get("BEST_MEMORY_API_KEY", "").strip():
         raise ValueError("Native scoring requires BEST_MEMORY_API_KEY in the runtime environment")
-    verify_generation_gate(gate)
     return endpoint
 
 
 async def main(args):
+    checking = getattr(args, "check_prefetched_retrieval", False)
+    # Fail before reconstructing a potentially large archive if online execution cannot start.
+    endpoint = None if args.audit_only or checking else require_scoring_environment()
     if args.audit_only and not args.reanswer_incomplete_from:
         # 离线复核沿用当时的派发参数。直接检索回执在没有有效配对时也记录并发上限。
         for name in ("native.json", "retrieval.json"):
@@ -502,7 +504,7 @@ async def main(args):
         args, reuse=args.reuse_advanced_answer, prefetch=ahead)
     gate = GenerationGate(args.generation_gate)
     protocol["generation_gate_sha256"] = gate.identity
-    if getattr(args, "check_prefetched_retrieval", False):
+    if checking:
         gate_limit = verify_generation_gate(gate)
         raw, plan, excluded, worker_host = read_prefetch(
             args.prefetched_retrieval, protocol, prepared, histories, spec, reuse=args.reuse_prefetched_retrieval,
@@ -517,9 +519,10 @@ async def main(args):
                           "retrieval_sha256": sha256(raw).hexdigest(),
                           "source_sha256": protocol["source_sha256"]}), flush=True)
         return 0
-    endpoint = None
-    if not args.audit_only:
-        endpoint = scoring_endpoint(protocol, gate)
+    if endpoint is not None:
+        if fingerprint(endpoint) != protocol["expected_endpoint_sha256"]:
+            raise ValueError("Expected the original Qwen gateway in MODEL_ENDPOINT")
+        verify_generation_gate(gate)
         args.output.mkdir(mode=0o700)
     if args.reanswer_incomplete_from:
         return await reanswer_incomplete(args, prepared, histories, protocol, spec, gate, endpoint)

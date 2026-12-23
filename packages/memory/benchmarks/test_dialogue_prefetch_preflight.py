@@ -50,10 +50,10 @@ def test_online_launch_rejects_missing_credentials_before_output(tmp_path, monke
         monkeypatch.setenv('BEST_MEMORY_API_KEY', key)
     args = Namespace(audit_only=False, prefetch_retrieval=False, reuse_advanced_answer=False,
                      generation_gate=tmp_path / 'gate', output=tmp_path / 'scoring')
-    protocol = {'expected_endpoint_sha256': runner.fingerprint(endpoint)}
-    with (patch.object(runner, 'frozen_inputs', AsyncMock(return_value=({}, {}, protocol, None, {}, 'host'))),
+    with (patch.object(runner, 'frozen_inputs', AsyncMock()) as reconstruct,
           pytest.raises(ValueError, match='requires BEST_MEMORY_API_KEY')):
         asyncio.run(runner.main(args))
+    reconstruct.assert_not_awaited()
     assert not args.output.exists()
 
 
