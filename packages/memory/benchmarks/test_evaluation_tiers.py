@@ -732,7 +732,8 @@ class NativeMemOSDialogueTests(unittest.TestCase):
         endpoint = "http://model.example/v1"
         protocol = {"expected_endpoint_sha256": fingerprint(endpoint), "kind": "locomo", "model": MODEL}
         spec = native.AuxiliaryModels.load(native.DEFAULT_PATH)
-        proof = {"valid": 1, "candidate_correct": 1, "baseline_correct": 0, "wins": 1, "losses": 0}
+        proof = {"valid": 1, "candidate_correct": 1, "baseline_correct": 0, "wins": 1, "losses": 0,
+                 "all_attempted_difference_bounds": [1.0, 1.0]}
         with TemporaryDirectory() as directory:
             root = Path(directory)
             gate = native.GenerationGate(root / "gate")
@@ -766,6 +767,7 @@ class NativeMemOSDialogueTests(unittest.TestCase):
                     self.assertEqual("本轮 SOTA（项目口径）" in report, expected)
                     self.assertIn("计划 1 对，实际评分 1 对，检索阶段排除 0 对，评分无效 0 对，共同有效 1/1 对", report)
                     self.assertIn("候选 1 胜、0 平、0 负", report)
+                    self.assertIn("+100.00 至 +100.00 个百分点；不含检索阶段排除，不是置信区间", report)
                     self.assertIn("开发批次判定（不等同于正式留出验收）", report)
                     self.assertIn("距 100 个共同有效配对还差 99 对，本批不能用于正式验收", report)
                     self.assertIn("开发批次判定（不等同于正式留出验收）", console.getvalue())

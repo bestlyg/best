@@ -594,6 +594,11 @@ async def main(args):
                        f"相差 {(a-b)/valid*100:+.2f} 个百分点；"
                        f"候选 {report['wins']} 胜、{valid - report['wins'] - report['losses']} 平、"
                        f"{report['losses']} 负。\n\n")
+        if bounds := report.get("all_attempted_difference_bounds"):
+            low, high = bounds
+            result += (f"按实际评分题计算，计入缺失判分的情形界限为 "
+                       f"{low * 100:+.2f} 至 {high * 100:+.2f} 个百分点；"
+                       "不含检索阶段排除，不是置信区间。\n\n")
         # 分阶段检索的实际主机来自绑定到评分回执的 worker 契约。旧归档缺少主机时仍可复核分数。
         matched_prefetch = (args.prefetched_retrieval is None
                             or (prefetched_host == source_host and not args.reuse_advanced_answer))
