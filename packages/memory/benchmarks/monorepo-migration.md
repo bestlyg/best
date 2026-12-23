@@ -132,6 +132,6 @@ python3 benchmarks/native_slice_ledger.py --paired-test "$FIRST_VERIFIED_PILOT" 
 ## 下一步
 
 1. LongMemEval-S 36–45 已结算；继续 46–65，目标先到 100 个共同有效配对。
-2. LoCoMo 把 1307 份上下文交给 `answer_dialogue_memos.py` 做原生配对，结算完整公开开发分母。
+2. LoCoMo 把 1307 份上下文交给 `answer_dialogue_memos.py` 做原生配对。冻结题序中八段历史交错排列；首个整历史分片按首次出现顺序取 `--history-offset 0 --count 152`（`conv-26`），不要直接用 `--count 100` 截断全局题序。后续各历史依序为 178、123、191、199、150、158、156 题，不按得分选段。每段结算后报告共同有效分母，并将单历史结果与全开发池结果分开。
 3. PersonaMem-v2 用 `--memos-worker-pool` 把 20 题候选轮扩到 100 对主对照。
 4. 三条线共用同一冻结装配与准入，不按结果挑题；正式留出保持封存。
