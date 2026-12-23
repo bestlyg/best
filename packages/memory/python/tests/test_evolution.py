@@ -8182,3 +8182,38 @@ class EvolutionTests(unittest.IsolatedAsyncioTestCase):
             evidence = await engine.read_evidence_batch(self.access, (*short, *tighter))
             self.assertEqual([(item.text, item.sources) for item in evidence],
                              [("June 4", (source.ref,)), ("June", (source.ref,))])
+
+    async def test_recency_order_delivers_updated_values_before_stale_ones(self):
+        from best_memory.models import Evidence
+        from best_memory.plugins.retrieval.composition import (
+            EvidenceComposer, RecencyOrderComposer, RecencyOrderConfig,
+        )
+        from best_memory.recall_session import RecallRequest
+
+        class KeepSelection(EvidenceComposer):
+            async def compose(self, request, ranked):
+                return ranked
+
+        def row(subject, text, minute, *, layer="profile", group=()):
+            return Evidence(SourceRef(self.space, "inline", text, "1"), text, "", subject, "u",
+                            datetime(2023, 5, minute, tzinfo=UTC), 1.0, layer=layer,
+                            delivery_group=group)
+
+        stale = row("runner", "best 27:12", 23)
+        unrelated = row("runner", "training plan", 30, layer="scene")
+        fresh = row("runner", "best 25:50", 30)
+        composer = RecencyOrderComposer(RecencyOrderConfig(), KeepSelection())
+        request = RecallRequest(self.access, "personal best", 1000, 4, None, datetime.now(UTC), False, ())
+        ordered = await composer.compose(request, (stale, unrelated, fresh))
+        # 同层同主体按发生时间倒序，其他层的位置不动。
+        self.assertEqual([item.text for item in ordered], ["best 25:50", "best 27:12", "training plan"])
+        # 只按指定层排列时，未列入的层保持委托顺序。
+        scoped = RecencyOrderComposer(RecencyOrderConfig(layers=("scene",)), KeepSelection())
+        self.assertEqual(await scoped.compose(request, (stale, unrelated, fresh)), (stale, unrelated, fresh))
+        # 原子交付组不参与调序，超出预算时也保留委托顺序。
+        earlier = row("runner", "group early", 21)
+        later = row("runner", "group late", 27, group=(earlier.ref,))
+        grouped = (replace(earlier, delivery_group=(earlier.ref, later.ref)), later, unrelated)
+        self.assertEqual(await composer.compose(request, grouped), grouped)
+        tight = RecallRequest(self.access, "personal best", 1, 4, None, datetime.now(UTC), False, ())
+        self.assertEqual(await composer.compose(tight, (stale, unrelated, fresh)), (stale, unrelated, fresh))

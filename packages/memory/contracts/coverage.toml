@@ -45,6 +45,7 @@ composer = [
     "paired_utility.compose",
     "query_overlap.compose",
     "rebalance.compose",
+    "recency_order.compose",
     "remainder.compose",
     "representation.compose",
     "retained_neighbor.compose",

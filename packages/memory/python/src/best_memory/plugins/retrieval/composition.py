@@ -103,6 +103,60 @@ class LineageOrderComposer(EvidenceComposer):
 
 
 @dataclass(frozen=True, slots=True)
+class RecencyOrderConfig:
+    """限定参与时效排列的层，空表示不按层过滤。"""
+
+    layers: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.layers, (tuple, list)) or any(
+            not isinstance(layer, str) or not layer.strip() for layer in self.layers
+        ):
+            raise ValueError("Recency order layers must be nonempty names")
+        object.__setattr__(self, "layers", tuple(self.layers))
+
+
+class RecencyOrderComposer(EvidenceComposer):
+    """同层同主体按发生时间倒序交付，其他条目保持原有相对位置和原子组。"""
+
+    def __init__(self, config: RecencyOrderConfig, delegate: EvidenceComposer) -> None:
+        self.config = config
+        self.delegate = delegate
+
+    async def compose(self, request: RecallRequest, ranked: Sequence[Evidence]) -> Sequence[Evidence]:
+        selected = tuple(await self.delegate.compose(request, ranked))
+        if len(selected) < 2:
+            return selected
+        allowed = frozenset(self.config.layers)
+        groups: dict[tuple[str, str], list[int]] = {}
+        for i, row in enumerate(selected):
+            # 原子组、无主体或无发生时间的条目沿用委托顺序，不把不同时间的原文并进同一交付组。
+            if row.delivery_group or not row.subject or row.occurred_at is None:
+                continue
+            if allowed and (row.layer or "") not in allowed:
+                continue
+            groups.setdefault((row.layer or "", row.subject), []).append(i)
+        movable = {key: positions for key, positions in groups.items() if len(positions) > 1}
+        if not movable:
+            return selected
+        # 只有同一层的同一主体才互为更新关系，跨主体的顺序不动。
+        reordered = {
+            key: sorted(positions, key=lambda i: (-selected[i].occurred_at.timestamp(), i))
+            for key, positions in movable.items()
+        }
+        blocks = {positions[0]: reordered[key] for key, positions in movable.items()}
+        moved = {i for positions in movable.values() for i in positions[1:]}
+        ordered = tuple(
+            item
+            for i, row in enumerate(selected)
+            if i not in moved
+            for item in ([selected[j] for j in blocks[i]] if i in blocks else [row])
+        )
+        # 调序会改变标题或分隔符费用，超出预算时保留委托已选好的顺序。
+        return ordered if sum(request.cost(item, i) for i, item in enumerate(ordered)) <= request.budget else selected
+
+
+@dataclass(frozen=True, slots=True)
 class OmitLayersConfig:
     """声明在组装完成后省略哪些独立记忆层。"""
 

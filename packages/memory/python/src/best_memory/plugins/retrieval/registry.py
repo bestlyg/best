@@ -35,6 +35,8 @@ from .composition import (
     PreferredRepresentationConfig,
     RebalanceComposer,
     RebalanceConfig,
+    RecencyOrderComposer,
+    RecencyOrderConfig,
     RemainderComposer,
     RemainderConfig,
     SourceProjectionComposeConfig,
@@ -279,6 +281,8 @@ def register_retrieval(registry):
                  ("store", "delegate"), optional=("applicability",))
     registry.add("lineage_order.compose", "composer", EmptyConfig,
                  lambda cfg, delegate: LineageOrderComposer(delegate), ("delegate",))
+    registry.add("recency_order.compose", "composer", RecencyOrderConfig,
+                 lambda cfg, delegate: RecencyOrderComposer(cfg, delegate), ("delegate",))
     registry.add("omit_layers.compose", "composer", OmitLayersConfig, OmitLayersComposer, ("delegate",))
     registry.add("representation.compose", "composer", PreferredRepresentationConfig,
                  PreferredRepresentationComposer, ("delegate",))
