@@ -3,57 +3,18 @@
 from __future__ import annotations
 
 from dataclasses import asdict
+
 from ...runtime import EmptyConfig
-from .semantic_scenes import SceneRecallConfig, SemanticSceneExpander
+from ..routing import AdaptiveRouting
 from .chunking import (
+    ContextualChunker,
     MeasuredChunker,
     MeasuredQueryEmbedding,
     QueryEmbeddingConfig,
-    ContextualChunker,
     SlidingChunkConfig,
     SlidingTextChunker,
     WholeTextChunker,
 )
-from .localization import SentenceWindowLocator, TermWindowLocator, WordWindowLocator
-from .structured import JsonRecordComposeConfig, JsonRecordComposer
-from .query_overlap import QueryOverlapComposer, QueryOverlapConfig
-from .observation import ObservationComposer, ObservationComposeConfig
-from .evidence_utility import EvidenceUtilityComposer, EvidenceUtilityConfig
-from .paired_utility import PairedUtility, PairedUtilityComposer
-from .passages import (
-    BigramFeatures,
-    CrossEncoderPassageConfig,
-    CrossEncoderPassageFilter,
-    LinkedPassageConfig,
-    LinkedPassageFilter,
-    LexicalWindowConfig,
-    LexicalWindowFilter,
-    LongSourcePassageConfig,
-    LongSourcePassageFilter,
-    ModelPassageConfig,
-    ModelPassageFilter,
-    BeforeSectionFilter,
-    JsonFieldConfig,
-    JsonFieldFilter,
-    JsonFirstLineConfig,
-    JsonFirstLineFilter,
-    RelevantSectionConfig,
-    RelevantSectionFilter,
-    SectionBoundary,
-    SupportingPassageConfig,
-    SupportingPassageFilter,
-    TermFeatures,
-)
-from .planning import (
-    MatchExcerpt,
-    ModelPlanner,
-    PlanningConfig,
-    ProximityConfig,
-    ProximityPlanner,
-    QueryExcerpt,
-)
-from .scoring import EmbeddingPairScorer, EmbeddingScoreConfig, RelativeScoreFusion
-from .transitions import TransitionFields, TransitionOverlapFilter
 from .composition import (
     BudgetComposer,
     CompositionConfig,
@@ -81,6 +42,7 @@ from .composition import (
     VerbatimCoverageComposer,
 )
 from .composition_policy import CoverageCompositionConfig, CoverageCompositionPolicy
+from .evidence_utility import EvidenceUtilityComposer, EvidenceUtilityConfig
 from .expansion import (
     AdjacentSourceConfig,
     AdjacentSourceExpander,
@@ -88,17 +50,73 @@ from .expansion import (
     SourceLineageConfig,
     SourceLineageExpander,
 )
-from .spans import (
-    AllSpansSelector,
-    AnchorSpanSelector,
-    CompactSpanSelector,
-    CoverageSpanSelector,
-    CrossEncoderSpanConfig,
-    CrossEncoderSpanSelector,
-    SentenceSpanContext,
-    SpanCoverageConfig,
-    WholeFirstSpanSelector,
+from .fusion import BestRankFusion, InterleavedRankFusion, ReciprocalRankFusion, RRFFusionConfig
+from .localization import SentenceWindowLocator, TermWindowLocator, WordWindowLocator
+from .model_retrieval import EvidenceRankConfig, QueryExpansionConfig
+from .observation import ObservationComposeConfig, ObservationComposer
+from .paired_utility import PairedUtility, PairedUtilityComposer
+from .passages import (
+    BeforeSectionFilter,
+    BigramFeatures,
+    CrossEncoderPassageConfig,
+    CrossEncoderPassageFilter,
+    JsonFieldConfig,
+    JsonFieldFilter,
+    JsonFirstLineConfig,
+    JsonFirstLineFilter,
+    LexicalWindowConfig,
+    LexicalWindowFilter,
+    LinkedPassageConfig,
+    LinkedPassageFilter,
+    LongSourcePassageConfig,
+    LongSourcePassageFilter,
+    ModelPassageConfig,
+    ModelPassageFilter,
+    RelevantSectionConfig,
+    RelevantSectionFilter,
+    SectionBoundary,
+    SupportingPassageConfig,
+    SupportingPassageFilter,
+    TermFeatures,
 )
+from .pipeline import IndexProcessor, RecallPipeline, RecallPipelineConfig
+from .planning import (
+    MatchExcerpt,
+    ModelPlanner,
+    PlanningConfig,
+    ProximityConfig,
+    ProximityPlanner,
+    QueryExcerpt,
+)
+from .query_overlap import QueryOverlapComposer, QueryOverlapConfig
+from .ranking import (
+    BudgetRanker,
+    ContextualCrossEncoderRankConfig,
+    CrossEncoderRankConfig,
+    CrossEncoderRanker,
+    ModelEligibilityConfig,
+    ModelEligibilityPolicy,
+    NeighborhoodRankConfig,
+    NeighborhoodRanker,
+    SessionCrossEncoderRankConfig,
+    SessionCrossEncoderRanker,
+    SourceProjectionRankConfig,
+    SourceProjectionRanker,
+    WindowedPairScoreConfig,
+    WindowedPairScorer,
+)
+from .retrievers import (
+    IndexedSourceRetriever,
+    LexicalRetriever,
+    LexicalSearchConfig,
+    MeasuredQueryRetriever,
+    SemanticClaimRetriever,
+    SQLiteFTSRetriever,
+    VectorRetriever,
+    VectorSearchConfig,
+)
+from .scoring import EmbeddingPairScorer, EmbeddingScoreConfig, RelativeScoreFusion
+from .semantic_scenes import SceneRecallConfig, SemanticSceneExpander
 from .session import (
     AdjacentSpeakersConfig,
     AdjacentSwapComposer,
@@ -117,44 +135,27 @@ from .session import (
     SessionPassageConfig,
     SpeakerPairRankComposer,
 )
-from .fusion import BestRankFusion, InterleavedRankFusion, RRFFusionConfig, ReciprocalRankFusion
-from .ranking import (
-    BudgetRanker,
-    ContextualCrossEncoderRankConfig,
-    CrossEncoderRankConfig,
-    CrossEncoderRanker,
-    SessionCrossEncoderRankConfig,
-    SessionCrossEncoderRanker,
-    ModelEligibilityConfig,
-    ModelEligibilityPolicy,
-    NeighborhoodRankConfig,
-    NeighborhoodRanker,
-    SourceProjectionRankConfig,
-    SourceProjectionRanker,
-    WindowedPairScoreConfig,
-    WindowedPairScorer,
+from .spans import (
+    AllSpansSelector,
+    AnchorSpanSelector,
+    CompactSpanSelector,
+    CoverageSpanSelector,
+    CrossEncoderSpanConfig,
+    CrossEncoderSpanSelector,
+    SentenceSpanContext,
+    SpanCoverageConfig,
+    WholeFirstSpanSelector,
 )
-from .model_retrieval import EvidenceRankConfig, QueryExpansionConfig
+from .structured import JsonRecordComposeConfig, JsonRecordComposer
+from .transitions import TransitionFields, TransitionOverlapFilter
 from .vectors import InMemoryVectorIndex, SQLiteVectorConfig, SQLiteVectorIndex, VectorIndexConfig
-from ..routing import AdaptiveRouting
-from .pipeline import IndexProcessor, RecallPipeline, RecallPipelineConfig
-from .retrievers import (
-    IndexedSourceRetriever,
-    LexicalRetriever,
-    LexicalSearchConfig,
-    MeasuredQueryRetriever,
-    SQLiteFTSRetriever,
-    SemanticClaimRetriever,
-    VectorRetriever,
-    VectorSearchConfig,
-)
 
 
 def register_retrieval(registry):
     """登记官方召回编排、向量与各阶段策略。"""
     from .model_retrieval import ModelEvidenceRanker, ModelQueryRetriever
-    from .overview import OverviewConfig, OverviewRetriever
     from .ordered_evidence import OrderedEvidenceConfig, OrderedEvidenceRecall
+    from .overview import OverviewConfig, OverviewRetriever
 
     registry.add("ordered_evidence.recall", "recall", OrderedEvidenceConfig, OrderedEvidenceRecall,
                  ("provider", "delegate"))

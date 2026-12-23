@@ -1,6 +1,5 @@
 """Composable memory engine."""
 
-from .vfs import MemoryViewVolume, VolumeMemoryFileStore
 from .config_schema import EngineConfig
 from .configuration import (
     BestMemory,
@@ -11,26 +10,20 @@ from .configuration import (
 )
 from .engine import MemoryEngine, RuntimeState, WaitFor
 from .factory import create_memory
-from .plugin_registry import builtin_registry, core_registry
-from .preset_catalog import Preset, QWEN_PRESET
-from .presets import advanced_config, default_config, recommended_config
-from .recall_session import RecallTrace
 from .models import (
     AccessContext,
-    UseRestriction,
-    Expansion,
-    OperationProgress,
-    SourceSelector,
-    ClaimQuery,
-    ReadScope,
     Candidate,
     ChangeEvent,
     Claim,
+    ClaimQuery,
     CommitReceipt,
     Evidence,
+    Expansion,
     Layer,
     MemoryRecord,
     MemoryRef,
+    OperationProgress,
+    ReadScope,
     ReadStatus,
     Revision,
     Source,
@@ -40,42 +33,45 @@ from .models import (
     SourceQuery,
     SourceReadResult,
     SourceRef,
+    SourceSelector,
     SourceTimeWindow,
     SourceWriteCondition,
     SpaceRef,
     TextChunk,
     TextSpan,
+    UseRestriction,
     VectorChunk,
 )
+from .plugin_registry import builtin_registry, core_registry
+from .preset_catalog import QWEN_PRESET, Preset
+from .presets import advanced_config, default_config, recommended_config
+from .recall_session import RecallTrace
+from .vfs import MemoryViewVolume, VolumeMemoryFileStore
 
 __all__ = [
-    "MemoryViewVolume",
-    "VolumeMemoryFileStore",
-    "BestMemory",
-    "Preset",
     "QWEN_PRESET",
-    "RecallTrace",
-    "MemoryEngine",
-    "RuntimeState",
-    "WaitFor",
     "AccessContext",
-    "UseRestriction",
-    "SourceTimeWindow",
-    "Expansion",
-    "OperationProgress",
-    "SourceSelector",
-    "ClaimQuery",
-    "ReadScope",
+    "BestMemory",
     "Candidate",
     "ChangeEvent",
     "Claim",
+    "ClaimQuery",
     "CommitReceipt",
+    "EngineConfig",
     "Evidence",
+    "Expansion",
     "Layer",
+    "MemoryEngine",
     "MemoryRecord",
     "MemoryRef",
+    "MemoryViewVolume",
+    "OperationProgress",
+    "Preset",
+    "ReadScope",
     "ReadStatus",
+    "RecallTrace",
     "Revision",
+    "RuntimeState",
     "Source",
     "SourceConnection",
     "SourcePolicy",
@@ -83,20 +79,24 @@ __all__ = [
     "SourceQuery",
     "SourceReadResult",
     "SourceRef",
+    "SourceSelector",
+    "SourceTimeWindow",
     "SourceWriteCondition",
     "SpaceRef",
     "TextChunk",
     "TextSpan",
+    "UseRestriction",
     "VectorChunk",
-    "create_memory",
-    "EngineConfig",
+    "VolumeMemoryFileStore",
+    "WaitFor",
+    "advanced_config",
     "assemble",
     "builtin_registry",
-    "core_registry",
-    "default_config",
-    "recommended_config",
-    "advanced_config",
-    "load_config",
-    "resolve_config",
     "config_from_mapping",
+    "core_registry",
+    "create_memory",
+    "default_config",
+    "load_config",
+    "recommended_config",
+    "resolve_config",
 ]
