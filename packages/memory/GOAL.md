@@ -12,7 +12,7 @@
 - 远端运行使用 `scripts/eval.py --remote liyigang@192.168.110.24`，由本机发送已提交 HEAD 的 Git bundle。
 - 迁移后首轮 PersonaMem-v2 日常检查 5 题：Full Context 3/5，`qwen38-27b@1.0.0` 2/5，0 胜 4 平 1 负。仅用于验证迁移链路，不改变正式结论。
 - 独立仓保留历史回执与旧提交记录；新的代码、报告和默认配置只在本仓库更新。
-- 24 上以 `2592bce` 和已提交的共享辅助模型配置完成 LoCoMo、LongMemEval-S、MemoryArena Travel、FactCon SH32K 预检，四项均为 `ready`（回执 `manual-x9NlUYma`）。预检不计入评分覆盖。
+- 24 上以 `2592bce` 和已提交的共享辅助模型配置完成 LoCoMo、LongMemEval-S、MemoryArena Travel、FactCon SH32K 预检，四项均为 `ready`（回执 `manual-x9NlUYma`）。PersonaMem-v2 在 `bc1d734` 上也通过官方评估器和 120 题验证面板的预检（`manual-izU9qy4G`）；该检查不启动 MemOS OSS 对照。预检不计入评分覆盖。
 - AgentMemoryBench ALFWorld 的 SkillNudge + streamICL 原生对照预检在 `8d807ee` 上未通过（24 回执 `manual-KouBhP7J`）：依赖探针 `faiss.IndexFlatL2(1792)` 无法导入 `faiss`。评估机三个现有 Python 环境在同一依赖路径下均不能导入；尚未开始评分。改用同一主机上历史对照的隔离资产根 `$HOME/best-memory-eval/receipts/alfworld-24-streamicl-Tpw90cqf/root`（通过 `--root` 指定，保留其 FAISS 1.11.0），以 `6f2c098`、同一共享辅助模型配置和原基线重跑，返回 `alfworld: ready`（`manual-xyRRwOrH`）。未修改共享环境，预检不计分。
 
 新发起的在线主候选统一选择 `qwen38-27b`，首版 `1.0.0` 继承在线 Advanced。按预设版本、提交、实际插件装配、辅助模型、配置摘要和冻结题单核验。更换插件或参数须单独记录。已运行和已冻结批次保持原身份，历史领先成绩不转移给新预设。基准名、题型和数据集均不能参与预设选择。
