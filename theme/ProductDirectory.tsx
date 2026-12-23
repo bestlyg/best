@@ -1,5 +1,6 @@
 import { withBase } from "@rspress/core/runtime";
 import { products } from "./products";
+import { ProductMap } from "./LayerMaps";
 import "./products.css";
 
 export function Arrow() {
@@ -56,6 +57,7 @@ export default function ProductDirectory() {
           </article>
         ))}
       </div>
+      <ProductMap />
       <a className="best-together" href={withBase("/vfs/sandbox")}>
         <svg
           aria-hidden="true"

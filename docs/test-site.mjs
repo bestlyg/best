@@ -600,6 +600,38 @@ try {
           "GET counts and response bytes should fit together at " + width,
         );
       }
+      if (path === "" || path === "memory/architecture") {
+        const map = page.locator("main figure.layer-map");
+        const targets = path === ""
+          ? ["memory/architecture#layers", "architecture#layers", "vfs/architecture"]
+          : ["api", "http", "call-paths", "formation", "ranking", "storage",
+              "indexing", "vfs", "extensions", "presets"].map((p) => "memory/" + p);
+        assert.deepEqual(
+          await map.locator("a.node").evaluateAll((nodes) =>
+            nodes.map((a) => a.pathname + a.hash),
+          ),
+          targets.map((p) => prefix + p),
+        );
+        await map.evaluate((figure) => {
+          for (const node of figure.querySelectorAll("a.node")) {
+            if (!node.offsetWidth || node.scrollWidth > node.clientWidth + 1)
+              throw Error("Clipped architecture node: " + node.innerText);
+          }
+          const arrows = figure.querySelectorAll(".map-cell i");
+          if (!arrows.length) throw Error("Missing architecture connectors");
+          for (const arrow of arrows) {
+            const row = arrow.closest(".map-layer");
+            const node = arrow.parentElement.querySelector("a.node");
+            const incoming = arrow.classList.contains("map-in");
+            const from = incoming ? row.previousElementSibling : node;
+            const to = incoming ? node : row.nextElementSibling;
+            const { top, bottom } = arrow.getBoundingClientRect();
+            if (bottom <= top || Math.abs(from.getBoundingClientRect().bottom - top) > 1 ||
+                Math.abs(to.getBoundingClientRect().top - bottom) > 1)
+              throw Error("Detached connector: " + node.innerText);
+          }
+        });
+      }
       if (diagramPages[path]) {
         const figures = page.locator("main figure.bs-figure");
         assert.deepEqual(

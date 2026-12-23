@@ -1,8 +1,13 @@
 import SequenceDiagram from "../../theme/SequenceDiagram"
+import { MemoryMap } from "../../theme/LayerMaps"
 
 # 架构与数据流
 
-本页从一次业务更正解释数据流。想直接定位实现，可以打开[核心类关系图与源码地图](./code)、[完整调用链](./call-paths)或[数据库表结构](./storage)。
+## 整体架构 {#layers}
+
+<MemoryMap />
+
+点击图中模块可查看对应实现。宿主按请求授予空间权限，处理器和召回策略不能扩大范围。需要定位具体类时，参阅[源码地图](./code)和[完整调用链](./call-paths)。
 
 用户先说“报告按自然月汇总”，后来改成“按财务月汇总”，最后撤回这条规则。即使索引仍能命中“自然月”，应用也不能直接把它发给模型。BestMemory 在交付时根据当前请求、来源版本和依赖关系决定能返回什么。
 

@@ -1,0 +1,114 @@
+.layer-map {
+  --map-line: var(--rp-c-text-2);
+  --map-edge: var(--rp-c-divider);
+  margin: 24px 0;
+  border: 1px solid var(--map-edge);
+  border-radius: 16px;
+  color: var(--rp-c-text-1);
+  background: var(--rp-c-bg);
+  overflow: hidden;
+  container-type: inline-size;
+  break-inside: avoid;
+  scroll-margin-top: 90px;
+}
+.layer-map figcaption {
+  padding: 14px 20px;
+  font-size: 17px;
+  font-weight: 650;
+  text-align: left;
+  border-bottom: 1px solid var(--map-edge);
+}
+.map-surface {
+  padding: 22px clamp(10px, 4cqi, 44px);
+  background: radial-gradient(var(--map-edge) .7px, transparent .8px) center / 16px 16px;
+}
+.map-layer {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: clamp(8px, 3cqi, 32px);
+}
+.map-cell {
+  display: flex;
+  flex-direction: column;
+  --accent: var(--rp-c-text-1);
+}
+.map-cell[data-tone="memory"] { --accent: #7047ba; }
+.map-cell[data-tone="execution"] { --accent: #205dcc; }
+.map-cell[data-tone="files"] { --accent: #007b69; }
+.rp-dark .map-cell[data-tone="memory"] { --accent: #cfb8ff; }
+.rp-dark .map-cell[data-tone="execution"] { --accent: #90baff; }
+.rp-dark .map-cell[data-tone="files"] { --accent: #66deca; }
+.layer-map .map-cell a.node,
+.map-host {
+  flex: 1;
+  display: grid;
+  place-content: center;
+  gap: 3px;
+  padding: 12px 8px;
+  border-radius: 10px;
+  border: 1px solid var(--map-edge);
+  text-align: center;
+  font-size: 16px;
+  line-height: 1.5;
+  font-weight: 650;
+  text-decoration: none;
+  text-wrap: balance;
+  background: var(--rp-c-bg);
+  color: var(--accent, var(--rp-c-text-1));
+}
+.layer-map .map-cell[data-tone] a.node {
+  background: color-mix(in srgb, var(--accent) 7%, var(--rp-c-bg));
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--rp-c-bg));
+}
+.layer-map .map-cell a.node:is(:hover, :focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.layer-map .node span::after {
+  content: " ↗";
+  font-size: .76em;
+}
+.map-note,
+.layer-map small {
+  color: var(--map-line);
+  font-size: 14px;
+  line-height: 1.6;
+  font-weight: 400;
+}
+.map-note {
+  padding: 12px 20px;
+  border-top: 1px solid var(--map-edge);
+}
+.map-cell i {
+  position: relative;
+  align-self: center;
+  height: 26px;
+  width: 1px;
+  background: var(--map-line);
+}
+.map-cell i::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: -4px;
+  border-inline: 4.5px solid transparent;
+  border-top: 6px solid var(--map-line);
+}
+.map-store {
+  padding: 10px;
+  background: var(--rp-c-bg);
+  border: 1px solid var(--map-edge);
+  border-radius: 12px;
+}
+.map-options {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--map-line);
+}
+@container (max-width: 470px) {
+  .layer-map .map-cell a.node, .map-host { font-size: 14px; padding: 9px 3px; }
+  .layer-map small { font-size: 12px; }
+  .map-store { padding: 6px; }
+  .map-note { padding: 10px 12px; font-size: 13px; }
+}
