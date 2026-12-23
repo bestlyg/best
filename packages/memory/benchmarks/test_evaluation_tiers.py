@@ -722,6 +722,8 @@ class NativeMemOSDialogueTests(unittest.TestCase):
 
 
     def test_prefetch_verdict_uses_worker_host_and_fresh_answers(self):
+        from contextlib import redirect_stderr
+        from io import StringIO
         from unittest.mock import AsyncMock, patch
 
         import answer_dialogue_memos as native
@@ -757,6 +759,7 @@ class NativeMemOSDialogueTests(unittest.TestCase):
                         patch.object(native, "load_omni"),
                         patch.object(native, "run", new=AsyncMock()),
                         patch.object(native, "audit", new=AsyncMock(return_value=proof)),
+                        redirect_stderr(StringIO()) as console,
                     ):
                         self.assertEqual(asyncio.run(native.main(args)), 0)
                     report = (args.output / "report.md").read_text()
@@ -765,6 +768,8 @@ class NativeMemOSDialogueTests(unittest.TestCase):
                     self.assertIn("候选 1 胜、0 平、0 负", report)
                     self.assertIn("开发批次判定（不等同于正式留出验收）", report)
                     self.assertIn("距 100 个共同有效配对还差 99 对，本批不能用于正式验收", report)
+                    self.assertIn("开发批次判定（不等同于正式留出验收）", console.getvalue())
+                    self.assertIn("距 100 个共同有效配对还差 99 对", console.getvalue())
 
 
 class AdaptiveGenerationTests(unittest.IsolatedAsyncioTestCase):

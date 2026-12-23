@@ -602,9 +602,10 @@ async def main(args):
                            matched=source_host == platform.node() and not args.reuse_memos_from
                            and matched_prefetch and shared_environment(source_host, protocol["model"])
                            and spec == AuxiliaryModels.load(DEFAULT_PATH))
-        result += "开发批次判定（不等同于正式留出验收）：" + decision + "\n\n"
+        decision = "开发批次判定（不等同于正式留出验收）：" + decision
         if valid < 100:
-            result += f"距 100 个共同有效配对还差 {100 - valid} 对，本批不能用于正式验收。\n\n"
+            decision += f"\n距 100 个共同有效配对还差 {100 - valid} 对，本批不能用于正式验收。"
+        result += decision + "\n\n"
         print(decision, file=sys.stderr)
         execution = ("MemOS OSS 复用原生写入和检索回执，历史耗时不计入本轮。"
                      if args.reuse_memos_from else "MemOS OSS 从相同可见历史原生写入和查询。")
