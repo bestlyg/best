@@ -15,6 +15,9 @@ def test_remote_config_path_uses_package_prefix(tmp_path, layout):
     path.parent.mkdir(parents=True)
     path.write_text("enabled = true\n")
     (package / "linked.toml").symlink_to(config)
+    if layout != ".":
+        # A repository-root file must not validate an absent package-relative one.
+        (tmp_path / "root-only.toml").write_text("enabled = true\n")
 
     def git(*args):
         subprocess.run(["git", "-C", str(tmp_path), *args], check=True, capture_output=True)
@@ -30,6 +33,7 @@ def test_remote_config_path_uses_package_prefix(tmp_path, layout):
     resolve.__globals__["REPO"] = package
 
     assert resolve(config, remote=True, revision="HEAD") == config
-    for invalid in (Path("linked.toml"), Path("untracked.toml"), Path("../outside.toml")):
+    for invalid in (Path("linked.toml"), Path("untracked.toml"), Path("../outside.toml"),
+                    Path("root-only.toml"), Path("benchmarks")):
         with pytest.raises(ValueError):
             resolve(invalid, remote=True, revision="HEAD")
