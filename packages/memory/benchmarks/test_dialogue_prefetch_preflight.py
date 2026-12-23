@@ -57,6 +57,26 @@ def test_online_launch_rejects_missing_credentials_before_output(tmp_path, monke
     assert not args.output.exists()
 
 
+@pytest.mark.parametrize(('source', 'validator'), [('prefetched_retrieval', 'read_prefetch'),
+                                                    ('reuse_memos_from', 'archived_competitor')])
+def test_online_archived_input_mismatch_does_not_create_receipt(tmp_path, monkeypatch, source, validator):
+    endpoint = 'https://gateway.example.invalid/v1'
+    monkeypatch.setenv('MODEL_ENDPOINT', endpoint)
+    monkeypatch.setenv('BEST_MEMORY_API_KEY', 'fixture')
+    gate = runner.GenerationGate(tmp_path / 'gate')
+    gate.set_limit(1)
+    args = Namespace(audit_only=False, prefetch_retrieval=False, reuse_advanced_answer=False,
+                     generation_gate=gate.directory, output=tmp_path / 'scoring', prefetched_retrieval=None,
+                     reuse_memos_from=None, reanswer_incomplete_from=None, reuse_prefetched_retrieval=False)
+    setattr(args, source, tmp_path / 'archived-retrieval')
+    protocol = {'expected_endpoint_sha256': runner.fingerprint(endpoint)}
+    with (patch.object(runner, 'frozen_inputs', AsyncMock(return_value=({}, {}, protocol, None, {}, 'host'))),
+          patch.object(runner, validator, side_effect=ValueError('archived input mismatch')),
+          pytest.raises(ValueError, match='archived input mismatch')):
+        asyncio.run(runner.main(args))
+    assert not args.output.exists()
+
+
 @pytest.mark.parametrize('limit', [None, '', 'garbled', '0', '-1'])
 def test_generation_gate_rejects_unusable_capacity(tmp_path, limit):
     if limit is not None:

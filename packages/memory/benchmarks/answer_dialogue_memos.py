@@ -523,7 +523,8 @@ async def main(args):
         if fingerprint(endpoint) != protocol["expected_endpoint_sha256"]:
             raise ValueError("Expected the original Qwen gateway in MODEL_ENDPOINT")
         verify_generation_gate(gate)
-        args.output.mkdir(mode=0o700)
+        if not (args.prefetched_retrieval or args.reuse_memos_from):
+            args.output.mkdir(mode=0o700)
     if args.reanswer_incomplete_from:
         return await reanswer_incomplete(args, prepared, histories, protocol, spec, gate, endpoint)
     if ahead:
@@ -544,6 +545,7 @@ async def main(args):
             if retrieval.read_bytes() != raw:
                 raise ValueError("Prefetched retrieval differs from the original receipt")
         else:
+            args.output.mkdir(mode=0o700)
             retrieval.write_bytes(raw)
     elif args.reuse_memos_from:
         raw, plan, excluded, cached, source = archived_competitor(
@@ -552,6 +554,7 @@ async def main(args):
             if retrieval.read_bytes() != raw:
                 raise ValueError("Reused retrieval differs from the original receipt")
         else:
+            args.output.mkdir(mode=0o700)
             retrieval.write_bytes(raw)
     else:
         record = (json.loads(retrieval.read_bytes()) if args.audit_only
