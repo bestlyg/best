@@ -34,7 +34,7 @@ def shard(path, case, control, candidate, *, formal=False, repeat_planned=False,
     (path / 'verification.json').write_text(json.dumps(dict(receipt_sha256=sha256(raw).hexdigest(),
                                                            baseline_correct=int(control), candidate_correct=int(candidate),
                                                            wins=int(candidate > control), losses=int(candidate < control),
-                                                           planned=2, valid=1, formal=formal)))
+                                                           planned=2, attempted=1, valid=1, invalid=0, formal=formal)))
     return path
 
 
@@ -46,9 +46,20 @@ def test_failed_arm_is_not_a_loss_or_valid_pair(tmp_path):
     raw = json.dumps(receipt).encode()
     native.write_bytes(raw)
     audit = json.loads(proof.read_bytes())
-    audit.update(receipt_sha256=sha256(raw).hexdigest(), valid=0, baseline_correct=0, losses=0)
+    audit.update(receipt_sha256=sha256(raw).hexdigest(), valid=0, invalid=1, baseline_correct=0, losses=0)
     proof.write_text(json.dumps(audit))
     assert ledger([a]) == dict(planned=2, valid=0, control=0, candidate=0, wins=0, ties=0, losses=0)
+
+
+@pytest.mark.parametrize('field,value', [('attempted', 2), ('invalid', 1), ('attempted', True)])
+def test_rejects_inconsistent_attempt_counts(tmp_path, field, value):
+    a = shard(tmp_path / 'a', 'a', True, False)
+    proof = a / 'verification.json'
+    audit = json.loads(proof.read_bytes())
+    audit[field] = value
+    proof.write_text(json.dumps(audit))
+    with pytest.raises(ValueError, match='Unverified'):
+        ledger([a])
 
 
 def test_rejects_duplicate_retrieval_row_even_when_unique_count_matches(tmp_path):
