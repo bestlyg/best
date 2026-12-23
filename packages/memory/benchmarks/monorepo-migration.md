@@ -61,18 +61,18 @@
 
 ## LongMemEval-S 差距归因
 
-把六段回执里可核验的 **32** 个共同有效配对按题型和失败环节拆开。判分来自原生配对，两侧同题、同预算、同模型。
+在 24 对八段原生回执复算了全部 **42** 个共同有效配对：核对冻结候选归档摘要、开发标记、题目不重复及两侧布尔判分。BestMemory 和 MemOS OSS 各 **35/42**，BestMemory **3 胜、36 平、3 负**。
 
 | 题型 | 配对 | 对照 | 候选 | 差 |
 | --- | ---: | ---: | ---: | ---: |
-| temporal-reasoning | 9 | 8 | 8 | 0 |
-| multi-session | 8 | 5 | 5 | 0 |
-| single-session-user | 5 | 5 | 5 | 0 |
-| knowledge-update | 5 | 5 | 4 | −1 |
+| temporal-reasoning | 12 | 11 | 11 | 0 |
+| multi-session | 11 | 7 | 8 | +1 |
+| single-session-user | 6 | 6 | 6 | 0 |
+| knowledge-update | 7 | 7 | 5 | −2 |
 | single-session-assistant | 3 | 2 | 3 | +1 |
-| single-session-preference | 2 | 2 | 2 | 0 |
+| single-session-preference | 3 | 2 | 2 | 0 |
 
-候选共错 5 题，其中 2 题对照答对。此前用 `pilot/retrieval.json` 统计候选的金标字面覆盖，但该文件保存的是 **MemOS OSS** 的检索上下文，不能用于推断候选是否召回了证据。撤回此前的失败环节归因，保留原生判分；下一步从候选归档重建入模正文，并与 `native.json` 中候选的 `context_sha256` 核对后再归因。
+候选共错 7 题，其中 3 题对照答对。三道净负题的候选入模正文都已从冻结归档重建，并与各自的 `context_sha256` 一致：`618f13b2`、`6a1eabeb` 为知识更新，`gpt4_f2262a51` 为跨会话。`pilot/retrieval.json` 只代表 MemOS OSS，不能用来判定候选召回。知识更新是当前样本中净差最大的题型，但只有 7 对，不据此修改默认预设。
 
 下一步按这两类做交付层实验，先在小样上确认机制，再进 100 对判定：
 
