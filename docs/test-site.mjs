@@ -405,7 +405,14 @@ try {
         waitUntil: /^(api|toml)\//.test(path) ? "load" : "networkidle",
       });
       assert.equal(response.status(), 200, path);
-      await page.locator("h1").first().waitFor();
+      try {
+        await page.locator("h1").first().waitFor();
+      } catch (cause) {
+        throw new Error(
+          `${width}px: missing heading at ${page.url()} (${await page.title()}). ${errors.join(", ")}`,
+          { cause },
+        );
+      }
       if (isBlog(path)) {
         assert.equal(
           await page.locator(".rp-doc-layout__sidebar").count(),

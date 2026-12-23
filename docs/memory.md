@@ -4,7 +4,7 @@
 
 BestMemory 把来源、派生记忆和交付给模型的证据分开保存和校验。应用先给出本次可读、可写的空间，再从这些空间中检索。每条结果能追溯到具体来源版本。
 
-> 当前是本地开发版。Python 和 TypeScript 均在本进程执行。接入高级能力前，请核对[双端验证范围](./memory/parity)。
+> 当前为源码开发版，请从 [主仓库](https://github.com/bestlyg/best/tree/main/packages/memory) 运行。Python 和 TypeScript 均在本进程执行。接入高级能力前，请核对[双端验证范围](./memory/parity)。
 
 ## 一条记忆怎样进入回答
 

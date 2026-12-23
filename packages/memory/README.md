@@ -7,4 +7,4 @@ BestMemory 将宿主授权的来源整理为可追溯、可撤回的记忆。Pyt
 - 从 `packages/memory/examples/quickstart-py` 运行 `uv run --locked python main.py`，或从 `quickstart-ts` 运行 `pnpm start`。首次运行先在仓库根目录安装依赖并执行 `pnpm run build:memory`。
 - 在仓库根目录执行 `pnpm run test:memory`、`pnpm run test:memory:integration` 和 `pnpm run examples:memory`。双端验证范围见 `docs/memory/parity.md`。
 
-当前为本地迁移开发版。Python 通用运行时及回归用例的基线为 `95c05e6816eac299cfd00263e6bda3733a6bebbc`，未迁入内部模型预设、评测数据或业务配置。此目录尚未声明开源许可。公开分发前需完成双端验收并确认分发许可。
+当前为源码开发版，请从 [Best 的 main 分支](https://github.com/bestlyg/best/tree/main/packages/memory) 运行。Python 通用运行时及回归用例的基线为 `95c05e6816eac299cfd00263e6bda3733a6bebbc`，未迁入内部模型预设、评测数据或业务配置。此目录尚未单独声明开源许可。发布到 npm 和 PyPI 前需完成双端验收并确认分发许可。

@@ -1,6 +1,6 @@
 # BestMemory
 
-本地开发版。Python 和 Node 原生执行，独立使用 BestVFS，无需 BestSandbox。不要从公共注册表安装同名包来验证当前实现。根目录用 uv sync --locked 和 pnpm install --frozen-lockfile --ignore-scripts 安装，pnpm run build:memory 构建，pnpm run test:memory 验证。
+源码开发版。请使用 https://github.com/bestlyg/best 的 main 分支。Python 和 Node 原生执行，独立使用 BestVFS，无需 BestSandbox。不要从公共注册表安装同名包来验证当前实现。根目录用 uv sync --locked 和 pnpm install --frozen-lockfile --ignore-scripts 安装，pnpm run build:memory 构建，pnpm run test:memory 验证。
 
 ## Python
 

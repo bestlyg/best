@@ -117,6 +117,8 @@ jobs:
       - run: uv sync --locked
       # Keep the active test visible on slower hosts and report stalls.
       - run: uv run --locked pytest -v -o faulthandler_timeout=90 packages/sandbox/python/tests
+      - name: Test BestMemory Python and cross-SDK contracts
+        run: uv run --locked pytest -q packages/memory
       - run: uv run --locked pytest -q integration packages/sandbox/integration
       - run: pnpm run test
       - name: Measure directory traversal
