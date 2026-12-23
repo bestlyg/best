@@ -520,6 +520,9 @@ async def main(args):
         print(json.dumps({"planned": len(prepared), "ready": len(plan), "excluded": len(excluded),
                           "excluded_by_reason": dict(sorted(Counter(row["reason"] for row in excluded).items())),
                           "generation_gate_limit_at_check": gate_limit,
+                          "memos_query_provenance_verified": (
+                              json.loads(raw).get("memos_recall_input") == MEMOS_RECALL_INPUT
+                          ),
                           "retrieval_sha256": sha256(raw).hexdigest(),
                           "source_sha256": protocol["source_sha256"]}), flush=True)
         return 0

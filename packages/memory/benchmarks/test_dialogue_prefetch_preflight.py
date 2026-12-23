@@ -16,19 +16,21 @@ def test_strict_prefetch_rejects_legacy_query_provenance(tmp_path):
 
 
 @pytest.mark.parametrize('ready', [True, False])
-def test_prefetch_check_does_not_create_scoring_output(tmp_path, monkeypatch, capsys, ready):
+@pytest.mark.parametrize('strict', [True, False])
+def test_prefetch_check_does_not_create_scoring_output(tmp_path, monkeypatch, capsys, ready, strict):
     monkeypatch.delenv('MODEL_ENDPOINT', raising=False)
     (tmp_path / 'gate').mkdir()
     (tmp_path / 'gate' / 'limit').write_text('2\n')
     args = Namespace(audit_only=False, prefetch_retrieval=False, reuse_advanced_answer=False,
                      generation_gate=tmp_path / 'gate', check_prefetched_retrieval=True,
                      prefetched_retrieval=tmp_path / 'retrieval.json', reuse_prefetched_retrieval=True,
-                     require_query_provenance=True,
+                     require_query_provenance=strict,
                      output=tmp_path / 'scoring')
+    raw = json.dumps({'memos_recall_input': runner.MEMOS_RECALL_INPUT} if strict else {}).encode()
     with (patch.object(runner, 'frozen_inputs', AsyncMock(return_value=(
             {'a': 1, 'b': 2}, {}, {'model': 'qwen', 'source_sha256': 'source-digest'}, None, {}, 'host'))),
           patch.object(runner, 'read_prefetch', return_value=(
-              b'retrieval-bytes', ['a'] if ready else [],
+               raw, ['a'] if ready else [],
                [{'reason': 'missing_validated_advanced_context'}] * (1 if ready else 2), 'host')) as read_prefetch,
           patch.object(runner.platform, 'node', return_value='host'),
           patch.object(runner, 'shared_environment', return_value=True),
@@ -37,15 +39,16 @@ def test_prefetch_check_does_not_create_scoring_output(tmp_path, monkeypatch, ca
             assert asyncio.run(runner.main(args)) == 0
             assert json.loads(capsys.readouterr().out) == {
                 'planned': 2, 'ready': 1, 'excluded': 1, 'source_sha256': 'source-digest',
-                'generation_gate_limit_at_check': 2,
+                 'generation_gate_limit_at_check': 2,
+                 'memos_query_provenance_verified': strict,
                 'excluded_by_reason': {'missing_validated_advanced_context': 1},
-                'retrieval_sha256': sha256(b'retrieval-bytes').hexdigest(),
+                 'retrieval_sha256': sha256(raw).hexdigest(),
             }
         else:
             with pytest.raises(ValueError, match='no eligible pairs'):
                 asyncio.run(runner.main(args))
     scoring.assert_not_awaited()
-    assert read_prefetch.call_args.kwargs == {'reuse': True, 'require_query_provenance': True}
+    assert read_prefetch.call_args.kwargs == ({'reuse': True, 'require_query_provenance': True} if strict else {'reuse': True})
     assert not args.output.exists()
 
 
