@@ -527,7 +527,8 @@ try {
         assert.match(await preview.locator(".memory-result").innerText(), /不回退/);
         const destinations = [
           "architecture", "access", "retrieval", "vfs", "integration", "concepts",
-          "architecture#layers", "code", "structures", "parameters", "benchmarks", "llms.txt",
+          "architecture#layers", "code", "structures", "parameters", "benchmarks",
+          "benchmarks#scores", "benchmarks#environment", "llms.txt",
         ];
         const links = home.locator(".product-intro a:not(.rp-header-anchor)");
         assert.equal(await links.count(), destinations.length);
@@ -541,7 +542,7 @@ try {
             assert.match(await page.locator("body").innerText(), /^# BestMemory/);
           } else {
             await page.locator(".rp-doc-layout__sidebar a.rp-sidebar-item--active").waitFor({ state: "attached" });
-            if (target.includes("#")) await page.locator("#layers").waitFor();
+            if (target.includes("#")) await page.locator("#" + target.split("#")[1]).waitFor();
           }
           await page.goto(base + "memory", { waitUntil: "load" });
         }
