@@ -17,6 +17,7 @@ from best_memory.openai_model import EmptyCompletionError
 from best_memory.plugins.retrieval.composition import BudgetComposer, CompositionConfig, SourceProjectionComposer
 from best_memory.plugins.retrieval.evidence_utility import EvidenceUtilityComposer, EvidenceUtilityConfig
 from best_memory.plugins.retrieval.ranking import SourceProjectionRanker
+from best_memory.plugins.retrieval.session import SessionCohesionComposer, SessionCohesionConfig
 from configured_candidate import CONFIGURED, reference
 from generation_gate import GenerationGate
 from local_evaluation import write_json
@@ -33,6 +34,8 @@ from replay_composition_archive import compose
 BASELINE, UTILITY, PROJECTION = "budget.compose", "evidence_utility.compose", "source_projection.compose"
 RANKED_EXCERPT = "ranked-excerpt"
 COVERAGE_EXEMPT = "coverage-exempt"
+SESSION_COHESION = "session_cohesion.compose"
+PROJECTED_COHESION = "projected_session_cohesion"
 ANSWER_FIELDS = ("answer", "answer_exchange", "correct", "gateway", "requests")
 
 
@@ -56,24 +59,53 @@ def load_baseline_answers(path, protocol, questions):
 
 
 async def run(args):
-    baseline = BudgetComposer(CompositionConfig(coverage=True))
-    layer_coverage = CompositionConfig(coverage=True, coverage_exempt_layers=args.coverage_exempt_layer)
+    baseline_exempt = tuple(getattr(args, "baseline_coverage_exempt_layer", ()))
+    baseline = BudgetComposer(CompositionConfig(coverage=True, coverage_exempt_layers=baseline_exempt))
+    layer_coverage = CompositionConfig(
+        coverage=True,
+        coverage_exempt_layers=tuple(args.coverage_exempt_layer) or baseline_exempt,
+    )
     if args.candidate == UTILITY:
         candidate = EvidenceUtilityComposer(EvidenceUtilityConfig(coverage=True))
         candidate_config = asdict(candidate.config)
+        make_candidate = lambda app: candidate
     elif args.candidate == RANKED_EXCERPT:
         candidate = BudgetComposer(CompositionConfig(coverage=True, fit_min_chars=args.fit_min_chars))
         candidate_config = {**asdict(candidate.config), "locator": "term.window"}
+        make_candidate = lambda app: candidate
     elif args.candidate == COVERAGE_EXEMPT:
         candidate = BudgetComposer(layer_coverage)
         candidate_config = asdict(layer_coverage)
+        make_candidate = lambda app: candidate
+    elif args.candidate in (SESSION_COHESION, PROJECTED_COHESION):
+        cohesion_cfg = SessionCohesionConfig(
+            max_sessions=args.cohesion_max_sessions,
+            max_followups=args.cohesion_max_followups,
+            max_session_chars=args.cohesion_max_session_chars,
+        )
+        delegate = BudgetComposer(layer_coverage) if (args.coverage_exempt_layer or baseline_exempt) else baseline
+        if args.candidate == SESSION_COHESION:
+            candidate_config = {"cohesion": asdict(cohesion_cfg), "delegate_config": asdict(delegate.config)}
+            make_candidate = lambda app: SessionCohesionComposer(app.engine.store, delegate, config=cohesion_cfg)
+        else:
+            projector = SourceProjectionRanker(k=60)
+            candidate_config = {
+                "k": projector.k, "retain_derived": True,
+                "cohesion": asdict(cohesion_cfg), "delegate_config": asdict(delegate.config),
+            }
+            make_candidate = lambda app: SourceProjectionComposer(
+                projector,
+                SessionCohesionComposer(app.engine.store, delegate, config=cohesion_cfg),
+                retain_derived=True,
+            )
     else:
-        delegate = BudgetComposer(layer_coverage) if args.coverage_exempt_layer else baseline
+        delegate = BudgetComposer(layer_coverage) if (args.coverage_exempt_layer or baseline_exempt) else baseline
         candidate = SourceProjectionComposer(SourceProjectionRanker(), delegate, retain_derived=args.retain_derived)
         candidate_config = {"k": candidate.projector.k, "delegate_config": asdict(delegate.config)}
         if args.retain_derived:
             candidate_config["retain_derived"] = True
-    composers = {BASELINE: baseline, args.candidate: candidate}
+        make_candidate = lambda app: candidate
+    build_composers = lambda app: {BASELINE: baseline, args.candidate: make_candidate(app)}
     original = json.loads(args.contract.read_bytes())["protocol"]
     native_only = original.get("task_inputs") == persona.NATIVE_TASKS
     native, tasks = persona.inputs(args.root, published_contexts=not native_only)
@@ -122,7 +154,7 @@ async def run(args):
             raise ValueError("Archived question differs from the frozen native inputs")
         original_arm = archived["arms"][CONFIGURED]
         space = SpaceRef("evaluation", identity["case"])
-        deliveries = await compose(path, data, query, space, protocol, lambda _: composers,
+        deliveries = await compose(path, data, query, space, protocol, build_composers,
                                    overhead=lambda evidence, _: len(evidence.speaker) + 4)
         originals = {row[1]: row for row in persona.history(history)}
         arms, texts = {}, {}
@@ -223,11 +255,20 @@ if __name__ == "__main__":
     parser.add_argument("--resume", action="store_true", help="Verify and resume a native answer checkpoint")
     parser.add_argument("--generation-gate", type=Path, help="Use the shared Qwen admission limit")
     parser.add_argument("--reuse-baseline", type=Path, help="Verify and reuse a completed baseline answer receipt")
-    parser.add_argument("--candidate", choices=(UTILITY, PROJECTION, RANKED_EXCERPT, COVERAGE_EXEMPT), default=UTILITY)
+    parser.add_argument(
+        "--candidate",
+        choices=(UTILITY, PROJECTION, RANKED_EXCERPT, COVERAGE_EXEMPT, SESSION_COHESION, PROJECTED_COHESION),
+        default=UTILITY,
+    )
     parser.add_argument("--retain-derived", action="store_true", help="Keep derived candidates during source projection")
     parser.add_argument("--coverage-exempt-layer", action="append", default=[],
                         help="Keep this layer independent of source coverage; may be repeated")
+    parser.add_argument("--baseline-coverage-exempt-layer", action="append", default=[],
+                        help="Match archived baseline coverage_exempt_layers (e.g. fact for qwen38-27b)")
     parser.add_argument("--fit-min-chars", type=int, default=256, help="Minimum for ranked excerpt candidates")
+    parser.add_argument("--cohesion-max-sessions", type=int, default=8)
+    parser.add_argument("--cohesion-max-followups", type=int, default=6)
+    parser.add_argument("--cohesion-max-session-chars", type=int, default=4096)
     parser.add_argument("questions", nargs="+", type=Path)
     args = parser.parse_args()
     if args.resume and not args.answer:
@@ -238,6 +279,8 @@ if __name__ == "__main__":
         parser.error("Retaining derived candidates requires source projection")
     if args.candidate == COVERAGE_EXEMPT and not args.coverage_exempt_layer:
         parser.error("Select at least one layer to exempt from source coverage")
-    if args.coverage_exempt_layer and not (args.candidate == COVERAGE_EXEMPT or args.retain_derived):
+    if args.coverage_exempt_layer and not (
+        args.candidate in (COVERAGE_EXEMPT, SESSION_COHESION, PROJECTED_COHESION) or args.retain_derived
+    ):
         parser.error("Layer exemptions require coverage-exempt or source projection with retained candidates")
     asyncio.run(run(args))
