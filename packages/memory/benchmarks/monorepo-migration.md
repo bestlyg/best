@@ -243,12 +243,12 @@ python3 benchmarks/native_slice_ledger.py --coverage --paired-test --missing-pai
 | InfBench（5 宽基线 + 20 公开） | 0/25 | **25/25** | 42,250→42,250 / 39,886→39,886 | 摘要宽原文零损失 |
 | FactCon 32K（100 题） | 99/100 | 1/100 | 34,427→**936**（−97.3%） | 参考字面 **82→99/100**（+18/−1），P95 338 ms |
 | FactCon 262K 单跳（100 题） | 100/100 | 0/100 | 41,520→**707**（−98.3%） | 参考字面 **68→100/100**（+32/−0），P95 923 ms |
-| FactCon 262K 多跳（20 题） | 19/20 | 1/20 | 41,365→**769**（−98.1%） | 参考字面 9→6/20（上限受 `linked.passages` 64 段池 5/20 约束），P95 878 ms |
+| FactCon 262K 多跳（20 题） | 18/20 | 2/20 | 41,365→**783**（−98.1%） | 参考字面 **9→10/20**（改用 `anchors=12, links=52, diversify_anchors=true, diversify_link_origins=true` 后由 6/20 升至 10/20，超过宽基线 9/20） |
 | EventQA（20 题） | 19/20 | 1/20 | 35,294→**2,595**（−92.6%） | 精确片段精排，P95 1,580 ms |
 | LoCoMo / Persona / ALFWorld（347 题） | 0/347 | — | 零额外片段重排调用 | 复用上表 `projected_cohesion` 增益 |
 | LongMemEval-S（120 历史） | 3/120 | — | 仅 3 题含 ≥4 条超 4K 来源 | 复用上表 `projected_cohesion` 增益 |
 
-262K 回放回执位于 24 的 `unified-candidate-offline-replay-20261224/factcon-262k-replay.json`（SHA-256：`7816c9090e0d42a9247b7002995a05a91bd28d61555d7922f6461117841da877`）。同时在本地用 `shared_advanced_from_config` 端到端验证了整条 `RecallPipeline`：集中打分收窄至 653 字符（`filtered_passages=12`）、平坦打分触发 `passage_filter_abstained=1` 并逐字保留 30,775 字符宽原文。以上均为离线证据与零额外模型生成回放，默认 `qwen38-27b@1.0.0` 不变；待 24 注入模型网关凭据后，以同一份 `advanced_unified_candidate.toml` 执行跨基准原生配对验收并登记迭代效果对比表。
+在 24 上进一步定位 FactCon 262K 多跳瓶颈：`linked.passages` 默认 `anchors=16, links=48` 仅覆盖 5/20 末端字面，切换为已内置的多样化参数 `anchors=12, links=52, diversify_anchors=true, diversify_link_origins=true` 后，五面板实机真实 `alime-reranker-large-zh` 复验结果为：InfBench 20 题仍 **20/20 弃权保宽**（39,886 字符），FactCon 32K 维持 **99/100**（937 字符），FactCon 262K 单跳维持 **100/100**（697 字符），EventQA 20 题 **19/20 精排**（2,762 字符），FactCon 262K 多跳末端字面覆盖由 **6/20 升至 10/20**（超过宽基线 9/20，783 字符）。262K 初版回执位于 24 的 `unified-candidate-offline-replay-20261224/factcon-262k-replay.json`（SHA-256：`7816c9090e0d42a9247b7002995a05a91bd28d61555d7922f6461117841da877`）。同时在本地用 `shared_advanced_from_config` 端到端验证了整条 `RecallPipeline`：集中打分收窄至 653 字符（`filtered_passages=12`）、平坦打分触发 `passage_filter_abstained=1` 并逐字保留 30,775 字符宽原文。以上均为离线证据与零额外模型生成回放，默认 `qwen38-27b@1.0.0` 不变；待 24 注入模型网关凭据后，以同一份 `advanced_unified_candidate.toml` 执行跨基准原生配对验收并登记迭代效果对比表。
 
 ## 下一步
 
