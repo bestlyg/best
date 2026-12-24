@@ -275,6 +275,17 @@ def main():
             path.unlink()
     for slug, body in pages.items():
         (OUT / f'{slug}.md').write_text(body, encoding='utf8')
+    for profile in profiles:
+        for binding in profile['bindings']:
+            key = binding['plugin_id']
+            if key not in registry:
+                continue
+            model = registry[key][0].config_model
+            options = model(**binding['options'])
+            binding['parameters'] = [dict(
+                name=f.name, value=getattr(options, f.name),
+                origin='预设指定' if f.name in binding['options'] else '插件默认',
+            ) for f in dc.fields(model) if f.init]
     catalog = dict(rows=rows, profiles=profiles, groups=list(GROUPS))
     (ROOT / 'theme/memory-catalog.json').write_text(literal(catalog) + '\n', encoding='utf8')
     print(f'Memory: {len(rows)} plugins, {len({r["port"] for r in rows})} ports, {len(profiles)} profiles')

@@ -286,6 +286,11 @@ export default defineConfig({
       "/blog": [],
       "/vfs": vfsSidebar,
       "/memory/plugins/": [
+        chapter("预设与插件", [
+          ["qwen38-27b · 插件与参数", "/memory/qwen38-27b-plugins"],
+          ["qwen38-27b · 架构与流程", "/memory/presets/qwen38-27b"],
+          ["所有预设", "/memory/presets"],
+        ], false),
         chapter("BestMemory", [
           ["全部文档", "/memory#directory"],
           ["插件目录与预设对比", "/memory/plugins"],
@@ -299,7 +304,7 @@ export default defineConfig({
       "/memory": memoryGuide.map(({ title, pages }, index) => {
         const links: [string, string][] = pages.map(([label, slug]) => [label, "/memory/" + slug]);
         if (!index) links.unshift(["产品与文档目录", "/memory"]);
-        return chapter(title, links, index > 1);
+        return chapter(title, links, index > 1 && title !== "预设与插件");
       }),
       "/toml": referenceSidebar("toml"),
       "/api/python": referenceSidebar("python"),

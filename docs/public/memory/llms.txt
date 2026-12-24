@@ -68,6 +68,7 @@ try {
 - 离线经历 https://bestlyg.github.io/best/memory/presets/advanced-offline.md
 - 在线画像 https://bestlyg.github.io/best/memory/presets/advanced-online.md
 - Qwen 评估装配 https://bestlyg.github.io/best/memory/presets/qwen38-27b.md
+- Qwen 插件与参数 https://bestlyg.github.io/best/memory/qwen38-27b-plugins.md
 - 架构与阅读路线 https://bestlyg.github.io/best/memory/architecture.md
 - 记忆分层与证据链 https://bestlyg.github.io/best/memory/layers.md
 - 插件目录与预设对比 https://bestlyg.github.io/best/memory/plugins.md

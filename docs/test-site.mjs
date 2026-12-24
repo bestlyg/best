@@ -682,6 +682,19 @@ try {
         await overview.getByRole("button", {name: /上下文组装/}).click();
         assert.equal(await overview.locator(".mc-strip a").count(), catalog.rows.filter(p => p.group === "上下文组装").length);
       }
+      if (path === "memory/qwen38-27b-plugins") {
+        const inventory = page.locator(".mp-inventory");
+        const qwen = catalog.profiles.find(p => p.slug === "qwen38-27b");
+        assert.deepEqual((await inventory.locator("article").evaluateAll(nodes => nodes.map(n => n.dataset.binding))).sort(), qwen.bindings.map(b => b.name).sort());
+        const search = inventory.getByRole("searchbox");
+        await search.fill("query_timeout_seconds");
+        assert.match(await inventory.locator('[data-binding="vector"] details[open]').innerText(), /query_timeout_seconds = 4/);
+        await search.fill("");
+        await inventory.getByRole("button", {name:"即时处理"}).click();
+        assert.deepEqual(await inventory.locator("article strong").allTextContents(), ["profile"]);
+        await inventory.getByRole("button", {name:"宿主依赖"}).click();
+        assert.equal(await inventory.locator("article").count(), 3);
+      }
       if (path.startsWith("memory/presets/")) {
         const preset = catalog.profiles.find(p => path === "memory/presets/" + p.slug);
         assert.ok(preset, path);

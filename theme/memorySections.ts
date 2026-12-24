@@ -38,15 +38,16 @@ export const memoryGuide: {
     ],
   },
   {
-    title: "预设架构",
-    question: "逐套查看依赖图、记忆层和实际调用流程。",
+    title: "预设与插件",
+    question: "按预设查看插件清单、参数、依赖图和调用流程。",
     pages: [
       ["选型与模型依赖", "presets"],
+      ["qwen38-27b · 插件与参数", "qwen38-27b-plugins"],
+      ["qwen38-27b · 架构与流程", "presets/qwen38-27b"],
       ["default · 原文检索", "presets/default"],
       ["recommended · 混合检索", "presets/recommended"],
       ["advanced · 离线经历", "presets/advanced-offline"],
       ["advanced · 在线画像", "presets/advanced-online"],
-      ["qwen38-27b · 评估预设", "presets/qwen38-27b"],
     ],
   },
   {
