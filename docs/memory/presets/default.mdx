@@ -1,0 +1,35 @@
+import { PresetArchitecture, PresetBindings, LayerPaths, PresetFlow } from "../../../theme/MemoryPreset"
+
+# default：从原话检索开始
+
+适用于能用项目代号、单号或关键词找到原消息的应用。先用它验证版本和权限，不需要模型服务。以下图表来自 Python 的内置装配，Node 也支持同名预设，但不使用这份插件注册表。
+
+## 架构图 {#architecture}
+
+<PresetArchitecture slug="default" />
+
+`source` 负责内联来源，`store` 保存版本关系。`search` 是 `sqlite.fts`，读取 `store` 里的全文索引。点击 `recall` 可看到它引用 `search` 和 `ranker`。流水线内部有默认融合和组装逻辑，即使没有为它们单独分配绑定名，仍会核算容量。
+
+## 记忆分层 {#layers}
+
+<LayerPaths paths={[
+  ["写入", "Source", "来源版本与全文索引"],
+  ["读取", "可见来源", "Evidence"],
+  ["宿主显式发布", "Revision", "MemoryRecord"],
+]} />
+
+默认 `observe` 不运行经历、画像或技能处理器。需要保存已由业务系统确认的结论时，可以[手工发布修订](../record)，并保留同空间来源。全文索引不是新的记忆层。
+
+## 一次离线查询 {#flow}
+
+<PresetFlow steps={[
+  ["观察", "以稳定 ID 和版本提交 Project aurora。允许索引的正文随来源提交。"],
+  ["查找", "用 aurora 查询全文索引，得到精确版本候选。"],
+  ["交付", "核对读范围和当前版本，按预算选取证据。编辑后重新读取旧引用，不能继续作为当前原话展示。"],
+]} />
+
+运行[快速开始](../guide)即可得到 `Project aurora`。若查 `北极光` 没有命中，先区分分词与跨语言改写，再决定是否切换到 [recommended](./recommended)。需要持久化时设置[存储目录](../presets#storage)。
+
+## 完整绑定 {#bindings}
+
+<PresetBindings slug="default" />

@@ -1,0 +1,47 @@
+import { PresetArchitecture, PresetBindings, LayerPaths, PresetFlow } from "../../../theme/MemoryPreset"
+
+# advanced 在线：画像、事实与行动经验
+
+Python 同时注入 `model` 与 `embedding` 时进入在线装配。下图还注入可选的 `reranker`，使用 `BestMemory.advanced(embedding=embedding, model=model, reranker=ranker)`。只传一个主模型依赖不能组成完整在线预设。
+
+## 架构图 {#architecture}
+
+<PresetArchitecture slug="advanced-online" />
+
+在线配置以双通道召回为基础。对比 [离线模式](./advanced-offline)，最容易忽视的是**即时处理从 `episodes` 变成了 `profile`**。点击 `statements`、`changes`、`outcomes`，分别查看谁提取自述、谁整理变化、谁从执行结果提炼经验。
+
+## 记忆分层 {#layers}
+
+<LayerPaths paths={[
+  ["即时画像", "合格自述", "profile", "fact"],
+  ["单独运行", "消息", "episodes", "episode"],
+  ["事实演化", "相关事实", "evolution", "profile_evolution"],
+  ["反馈经验", "feedback 或 action_trace", "skills", "skill / caution"],
+  ["轨迹经验", "action_trace", "lessons", "skill / caution"],
+]} />
+
+图中后四条需要显式运行或额外配置。`fact` 是带来源的陈述，`profile_evolution` 是事实之间的变化关系。`fact.corrections` 与 `fact.reader` 提供事实读取能力，不表示每次普通召回都会自动进行结构化事实推理。
+
+## 开启画像更新后的流程 {#flow}
+
+<PresetFlow steps={[
+  ["显式开启", "在 advanced 工厂传 profile_updates=True。下方基础清单不包含此选项。"],
+  ["提取", "profile 对符合条件的自述提出带原文依据的事实。"],
+  ["整理", "即时任务列表增加 evolution，尝试将可比较的旧事实与新事实关联。缺少可信关系时可以不产出。"],
+  ["补查", "召回流水线增加 profile.updates.expand，沿命中事实补查关系，新增引用仍要重新核验。"],
+]} />
+
+## 哪些选项会改变装配
+
+| 宿主选择 | 影响 | 验证重点 |
+| --- | --- | --- |
+| 省略 `reranker` | `host.ranker` 换为 `budget.rank` | 对比实际交付正文与耗时 |
+| `execution_lessons=True` | 为执行完成入口选择 `lessons` | 只使用已有真实回执的行动 |
+| `execution_examples` 为正 | 增加样例整理、样例检索和组装数量限制 | 失败样例不能当作成功经验 |
+| 配置 `summary` | 增加树形摘要组件 | 检查模型依赖与撤回后的父版本可见性 |
+
+## 完整绑定 {#bindings}
+
+<PresetBindings slug="advanced-online" />
+
+需要固定目标模型时，参阅 [qwen38-27b](./qwen38-27b)。两个示例装配的绑定可以完全一致，但预设身份不同。

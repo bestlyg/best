@@ -1,0 +1,36 @@
+import { PresetArchitecture, PresetBindings, LayerPaths, PresetFlow } from "../../../theme/MemoryPreset"
+
+# recommended：词面与向量双通道
+
+当「结账周期」需要命中「按财务月汇总」时，可在 [default](./default) 的关键词基线上比较语义检索。宿主只需提供嵌入模型，不需要生成模型。下面展示 Python 的实际绑定。
+
+## 架构图 {#architecture}
+
+<PresetArchitecture slug="recommended" />
+
+选 `vector` 可见 `index` 指向向量存储 `vectors`，`embedding` 指向 `host.embedding`。选 `recall` 则能看到词面、向量、融合、排序与组装都由同一流水线协调。`host.embedding` 是外部实现，不是预设附带的权重。
+
+## 记忆分层 {#layers}
+
+<LayerPaths paths={[
+  ["原文", "Source", "可回读的原文版本"],
+  ["索引", "正文", "滑窗分块", "向量与位置"],
+  ["交付", "BM25 与向量命中", "同版本融合", "Evidence"],
+]} />
+
+向量块保存的是检索线索，不能当成用户事实。这个预设不会自动生成 `episode` 或 `fact`。若要自动整理经历，再比较 [advanced 离线模式](./advanced-offline)；注意它不保留本预设的向量通道。
+
+## 写入和查询流程 {#flow}
+
+<PresetFlow steps={[
+  ["提交来源", "保存消息并取得提交序号。默认 published 不表示向量已更新。"],
+  ["同步向量", "按 800 字符窗口、160 字符重叠分块，调用宿主编码器，校验向量并推进索引偏移。"],
+  ["双通道召回", "BM25 和 vector.search 分别给出候选。RRF 合并各通道名次，不直接相加原始分数。"],
+  ["交付证据", "回读版本并按预算选择。project_matches=false，不把向量命中块直接当成最终引文。"],
+]} />
+
+Python 用 `BestMemory.recommended(embedding)`，Node 用 `BestMemory.recommended(embedding)` 后调用 `start()`。宿主编码器应按输入顺序返回等量、等维向量。若写完立刻查询，用[等待索引选项](../parameters#observe)，并比较仅词面与语义改写两类查询。
+
+## 完整绑定 {#bindings}
+
+<PresetBindings slug="recommended" />

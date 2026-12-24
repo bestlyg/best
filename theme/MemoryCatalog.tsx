@@ -96,6 +96,7 @@ export function PluginCatalog() {
   const [preset, setPreset] = useState("");
   const [query, setQuery] = useState("");
   const profile = profiles.find((p) => p.title === preset);
+  const needle = query.trim().toLowerCase();
   const visible = rows.filter(
     (p) =>
       (!group || group === p.group) &&
@@ -103,6 +104,7 @@ export function PluginCatalog() {
       (!profile || profile.bindings.some((b) => b.plugin_id === p.id)) &&
       [
         p.id,
+        p.group,
         p.name,
         p.port,
         p.description,
@@ -115,8 +117,14 @@ export function PluginCatalog() {
       ]
         .join(" ")
         .toLowerCase()
-        .includes(query.trim().toLowerCase()),
+        .includes(needle),
   );
+  const sections = groups
+    .map((title) => ({
+      title,
+      items: visible.filter((p) => p.group === title),
+    }))
+    .filter((section) => section.items.length);
   function choose(value: string) {
     setGroup(value);
     setPort("");
@@ -154,7 +162,8 @@ export function PluginCatalog() {
       </div>
       <div className="mc-count">
         <span role="status">
-          显示 {visible.length} / {rows.length} 个插件 · {ports.length} 个端口
+          显示 {visible.length} / {rows.length} 个插件 ·{" "}
+          {new Set(visible.map((p) => p.port)).size} 个端口
         </span>
         <button
           onClick={() => {
@@ -167,39 +176,51 @@ export function PluginCatalog() {
         </button>
       </div>
       {!visible.length && <p>没有匹配项。试试清除预设或搜索插件 ID。</p>}
-      <div className="mc-list">
-        {visible.map((p) => {
-          const bound = profiles.filter((v) =>
-            v.bindings.some((b) => b.plugin_id === p.id),
-          );
-          return (
-            <div className="mc-entry" key={p.id}>
-              <div>
-                <PluginLink id={p.id} />{" "}
-                <small>
-                  {p.name} · {p.fields.length} 个参数
-                </small>
-              </div>
-              <div>{p.description}</div>
-              <small>
-                {p.contracts.map((c) => c.name).join(" / ") || p.port} →{" "}
-                {p.implementation}
-              </small>
-              <small>
-                {profile
-                  ? profile.bindings
-                      .filter((b) => b.plugin_id === p.id)
-                      .map(
-                        (b) =>
-                          b.name +
-                          (profile.eager.includes(b.name) ? "（即时）" : ""),
-                      )
-                      .join("、")
-                  : bound.map((v) => v.title).join(" · ") || "选配"}
-              </small>
-            </div>
-          );
-        })}
+      <div className="mc-list" key={[group, port, preset, needle].join(":")}>
+        {sections.map(({ title, items }) => (
+          <details
+            key={title}
+            open={Boolean(group || port || preset || needle)}
+          >
+            <summary>
+              {title} <small>{items.length} 个插件</small>
+            </summary>
+            {items.map((p) => {
+              const bound = profiles.filter((v) =>
+                v.bindings.some((b) => b.plugin_id === p.id),
+              );
+              return (
+                <div className="mc-entry" key={p.id}>
+                  <div>
+                    <PluginLink id={p.id} />{" "}
+                    <small>
+                      {p.name} · {p.fields.length} 个参数
+                    </small>
+                  </div>
+                  <div>{p.description}</div>
+                  <small>
+                    {p.contracts.map((c) => c.name).join(" / ") || p.port} →{" "}
+                    {p.implementation}
+                  </small>
+                  <small>
+                    {profile
+                      ? profile.bindings
+                          .filter((b) => b.plugin_id === p.id)
+                          .map(
+                            (b) =>
+                              b.name +
+                              (profile.eager.includes(b.name)
+                                ? "（即时）"
+                                : ""),
+                          )
+                          .join("、")
+                      : bound.map((v) => v.title).join(" · ") || "选配"}
+                  </small>
+                </div>
+              );
+            })}
+          </details>
+        ))}
       </div>
     </section>
   );
@@ -264,11 +285,19 @@ function BindingCell({
         Object.keys(options).length > 0) && (
         <details>
           <summary>依赖与选项</summary>
-          {Object.entries({ ...dependencies, ...options }).map(([k, v]) => (
-            <div key={k}>
-              {k}: {JSON.stringify(v)}
-            </div>
-          ))}
+          {Object.entries({ 依赖: dependencies, 选项: options }).map(
+            ([label, values]) =>
+              Object.keys(values).length > 0 && (
+                <div key={label}>
+                  <b>{label}</b>
+                  {Object.entries(values).map(([k, v]) => (
+                    <div key={k}>
+                      {k}: {JSON.stringify(v)}
+                    </div>
+                  ))}
+                </div>
+              ),
+          )}
         </details>
       )}
     </div>
@@ -278,7 +307,7 @@ function BindingCell({
 export function PresetCompare() {
   const [left, setLeft] = useState("default");
   const [right, setRight] = useState("qwen38-27b");
-  const [onlyDiff, setOnlyDiff] = useState(false);
+  const [onlyDiff, setOnlyDiff] = useState(true);
   const sides = [left, right].map((name) =>
     profiles.find((p) => p.title === name)!,
   );
@@ -310,7 +339,7 @@ export function PresetCompare() {
         <ProfileMenu label="对比预设" value={right} change={setRight} />
         {sides.map((p, i) => (
           <div key={i}>
-            v{p.version} · {p.bindings.length} 个绑定
+            <a href={withBase("/memory/presets/" + p.slug)}>架构图</a> · v{p.version} · {p.bindings.length} 个绑定
             <br />
             即时处理：{p.eager.join("、") || "无"}
           </div>

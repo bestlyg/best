@@ -132,7 +132,10 @@ def presets():
         chain = preset_chain(name)
         raw = preset_settings(chain, storage_root=None, offline=not online, host_ranker=online, options={})
         config = config_from_mapping(raw)
-        result.append(dict(title=title, version=chain[-1].version, eager=config.eager_processors,
+        slug = ('advanced-online' if online else 'advanced-offline') if name == 'advanced' else name
+        result.append(dict(title=title, slug=slug, version=chain[-1].version,
+                           extends=[p.key for p in chain[:-1]], target=chain[-1].target_model,
+                           processors=config.processors, eager=config.eager_processors,
                            bindings=[dc.asdict(b) for b in config.bindings]))
     return result
 
@@ -150,7 +153,22 @@ def contracts(cls):
             for base in cls.__mro__ if inspect.isabstract(base)]
 
 
-def page(item, spec, cls, profiles, guide):
+VARIANTS = {
+    'speaker.bm25': '相比 lexical.bm25，工厂显式启用 include_speaker，把说话人纳入检索。',
+    'profile.span.review': '与 profile.review 共用实现，但启用 extract_spans，支持按原文区间提取。',
+    'contextual_cross_encoder.rank': '额外传入 context_store，普通 cross_encoder.rank 不注入此依赖。',
+    'action.example.keep_sources': '保留与样例对应的原始来源。',
+    'action.example.replace_sources': '以样例替换对应的同源原文。',
+    'speaker_pair_rank.compose': '先确定成对发言的顺位，再交给 delegate 选材。',
+    'atomic_speaker_pair.compose': '不委托其他组装器，将成对发言作为整体处理。',
+}
+
+
+def plugin_link(key):
+    return f'[`{key}`](./{key.replace(".", "-")})'
+
+
+def page(item, spec, cls, profiles, guide, registry):
     key, port = item['id'], spec.port
     name, contract = PORTS[port].split('｜')
     def deps(names):
@@ -167,6 +185,11 @@ def page(item, spec, cls, profiles, guide):
         lines.append(f"- [{base['name']}]({base['url']}) 的抽象成员：{methods}")
     if not item['contracts']:
         lines.append('此实现没有继承抽象基类。注册端口是装配标识，接口以实现类和消费方的类型要求为准。')
+    methods = [fn for n, fn in inspect.getmembers(cls, inspect.isfunction)
+               if not n.startswith('_') and n in vars(cls)]
+    if methods:
+        lines += ['', '本类直接实现的方法：' + '、'.join(
+            f'[`{fn.__name__}`]({source(fn)})' for fn in methods) + '。']
     lines += ['', '## 依赖与参数', '', f'- 必选依赖：{deps(spec.requires)}', f'- 可选依赖：{deps(spec.optional)}', '']
     fields = [v for v in dc.fields(spec.config_model) if v.init]
     if fields:
@@ -182,7 +205,13 @@ def page(item, spec, cls, profiles, guide):
     usages = [(p, b) for p in profiles for b in p['bindings'] if b['plugin_id'] == key]
     for p, b in usages:
         eager = ' · 写入时即时处理' if b['name'] in p['eager'] else ''
-        lines.append(f"- {p['title']}：`{b['name']}`{eager}")
+        uses = []
+        for other in p['bindings']:
+            for arg, dep in other['dependencies'].items():
+                if b['name'] in ([dep] if isinstance(dep, str) else dep):
+                    uses.append(f"`{other['name']}.{arg}`")
+        suffix = ' · 被 ' + '、'.join(uses) + ' 引用' if uses else ''
+        lines.append(f"- [{p['title']}](../presets/{p['slug']}#bindings)：`{b['name']}`{eager}{suffix}")
     if not usages:
         lines.append('示例预设未绑定。可在自定义装配中选用，注册不代表启用。')
     lines += ['', '## 配置示例', '']
@@ -199,8 +228,12 @@ def page(item, spec, cls, profiles, guide):
             binding['options'] = required
         example = {'custom': binding}
         lines.append('这是绑定模板，不是完整配置。按上表填写必填值，将 `my_` 开头的依赖名换为已有绑定，并在消费方引用 `custom`。')
-    lines += ['', '```json', json.dumps({'bindings': example}, indent=2, ensure_ascii=False), '```', '',
-              f'[了解所属模块](../{guide}) · [预设对比](../plugins#compare) · [自定义插件](../extensions)', '']
+    lines += ['', '```json', json.dumps({'bindings': example}, indent=2, ensure_ascii=False), '```', '']
+    peers = sorted(k for k, (other, _) in registry.items() if k != key and other.port == port)
+    if peers:
+        lines += ['## 同端口的其他实现', '', '、'.join(map(plugin_link, peers)), '',
+                  '同一端口的工厂可能要求不同依赖。替换前先核对选项、模型要求和调用方的契约。', '']
+    lines += [f'[了解所属模块](../{guide}) · [插件机制](../plugin-system) · [预设对比](../plugins#compare) · [自定义插件](../extensions)', '']
     return '\n'.join(lines)
 
 
@@ -216,14 +249,20 @@ def main():
         if not re.fullmatch('[a-z0-9_-]+', slug) or slug in pages or not cls.__doc__:
             raise ValueError(f'Invalid or undocumented plugin: {key}')
         row = dict(id=key, slug=slug, port=spec.port, group=group, name=PORTS[spec.port].split('｜')[0],
-                   description=' '.join(inspect.cleandoc(cls.__doc__).split()), ts=TS.get(key, ''),
+                   description=' '.join(inspect.cleandoc(cls.__doc__).split()) + VARIANTS.get(key, ''), ts=TS.get(key, ''),
                    implementation=cls.__name__, contracts=contracts(cls), io=PORTS[spec.port].split('｜')[1],
                    fields=[v.name for v in dc.fields(spec.config_model) if v.init],
                    requires=spec.requires, optional=spec.optional)
         rows.append(row)
-        pages[slug] = page(row, spec, cls, profiles, guide)
+        pages[slug] = page(row, spec, cls, profiles, guide, registry)
     for profile in profiles:
+        if not (ROOT / 'docs/memory/presets' / (profile['slug'] + '.mdx')).is_file():
+            raise ValueError(f"Missing preset guide: {profile['slug']}")
+        names = {b['name'] for b in profile['bindings']}
         for b in profile['bindings']:
+            for dep in b['dependencies'].values():
+                if not set([dep] if isinstance(dep, str) else dep) <= names:
+                    raise ValueError(f'Unresolved preset dependency: {b}')
             if b['plugin_id'] not in registry and not b['plugin_id'].startswith('host.'):
                 raise ValueError(f'Unknown preset binding: {b}')
     OUT.mkdir(exist_ok=True)

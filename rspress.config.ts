@@ -1,6 +1,7 @@
 import { defineConfig, type SidebarGroup } from "@rspress/core";
 import { readFileSync } from "node:fs";
 import { products } from "./theme/products";
+import { memoryGuide } from "./theme/memorySections";
 import { apiCatalog } from "./scripts/api_catalog.mjs";
 import { referenceData, posts } from "./scripts/docs_data.mjs";
 

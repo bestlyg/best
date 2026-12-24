@@ -1,0 +1,36 @@
+import { PresetArchitecture, PresetBindings, LayerPaths, PresetFlow } from "../../../theme/MemoryPreset"
+
+# advanced 离线：把消息整理为经历
+
+这是 Python `advanced` 不注入生成和嵌入模型时的装配。使用 `BestMemory.advanced()` 或 `BestMemory(preset="advanced", environ={})`。`advanced-offline` 是本页路径，不是可传入的预设名。
+
+## 架构图 {#architecture}
+
+<PresetArchitecture slug="advanced-offline" />
+
+点击 `episodes` 可以看到它依赖 `episode` 和 `routing`。前者决定如何构造经历，后者判断来源是否适合处理。与 [recommended](./recommended) 一样有 11 个绑定，但这里没有向量索引和嵌入模型。
+
+## 记忆分层 {#layers}
+
+<LayerPaths paths={[
+  ["直接依据", "消息来源", "原文"],
+  ["默认即时", "可处理消息", "episodes", "episode"],
+  ["读取", "可用原文或经历", "Evidence"],
+]} />
+
+经历保留原话和来源引用，不是模型总结。路由遇到显式 `source_kind` 时只接纳 `message`；未指定时会排除 `tool`、`system`、`document` 等说话角色。撤回事件另行处理。没有自动生成 `knowledge` 或 `skill` 的任务。
+
+## 从消息到目录 {#flow}
+
+<PresetFlow steps={[
+  ["写入消息", "observe 提交来源，按默认 published 等待 episodes。"],
+  ["整理经历", "episode.review 检查现有记录和来源版本。未变化就不再生成同一份经历。"],
+  ["检索或浏览", "BM25 负责查找；若宿主另外定义了 episode 视图，也可以直接列出当前经历。"],
+  ["更正和撤回", "重新读取时按当前来源复核，旧经历不能因为文件仍在就继续交付。"],
+]} />
+
+实际试验见[三种身份打开同一目录](../views#example)。若长原文超出预算，路由可尝试 `overflow.excerpt`，它只调整本次交付，不会覆盖原文。
+
+## 完整绑定 {#bindings}
+
+<PresetBindings slug="advanced-offline" />

@@ -58,6 +58,7 @@ const diagramPages = {
   "memory/architecture": ["sequence"],
   "memory/code": ["objects"],
   "memory/call-paths": ["sequence", "sequence"],
+  "memory/presets/qwen38-27b": ["sequence"],
   "memory/integration": ["decision"],
   "plugins/command": ["sequence"],
   "volumes/http": ["sequence"],
@@ -528,17 +529,21 @@ try {
         await preview.getByRole("button", { name: "本人" }).click();
         await preview.getByRole("button", { name: /撤回/ }).click();
         assert.match(await preview.locator(".memory-result").innerText(), /不回退/);
-        const destinations = [
-          "architecture", "access", "retrieval", "vfs", "integration", "concepts",
-          "architecture#layers", "layers", "plugins", "abstractions", "views", "code", "structures", "parameters", "benchmarks",
-          "benchmarks#scores", "benchmarks#environment", "llms.txt",
-        ];
+        const destinations = ["integration", "architecture#layers", "plugins#compare",
+          "benchmarks#scores", "benchmarks#environment", "llms.txt"];
+        const directory = home.locator(".memory-guide a");
+        assert.deepEqual(
+          (await directory.evaluateAll(links => links.map(a => a.pathname))).sort(),
+          pages.filter(p => p.startsWith("memory/") && !p.startsWith("memory/plugins/"))
+            .map(p => prefix + p),
+          "Product directory covers each Memory guide once",
+        );
         const links = home.locator(".product-intro a:not(.rp-header-anchor)");
         assert.equal(await links.count(), destinations.length);
         for (const [i, target] of destinations.entries()) {
           const link = links.nth(i);
           // Click the description, not just the heading, on each chapter card.
-          const hit = i >= 1 && i <= 3 ? link.locator("p") : link;
+          const hit = i < 3 ? link.locator("p") : link;
           await hit.click();
           await page.waitForURL(base + "memory/" + target);
           if (target === "llms.txt") {
@@ -625,6 +630,10 @@ try {
         );
       }
       if (path === "memory/benchmarks") {
+        const mainRows = page.locator("main table").first().locator("tbody tr");
+        for (const framework of ["OmniMemEval", "AgentMemoryBench", "MemoryAgentBench", "MemoryArena"]) {
+          assert.ok(await mainRows.filter({ hasText: framework }).count(), framework);
+        }
         const counts = await page.locator("main table").evaluateAll(tables =>
           tables.flatMap(table => {
             const index = [...table.querySelectorAll("thead th")].findIndex(
@@ -673,8 +682,28 @@ try {
         await overview.getByRole("button", {name: /上下文组装/}).click();
         assert.equal(await overview.locator(".mc-strip a").count(), catalog.rows.filter(p => p.group === "上下文组装").length);
       }
+      if (path.startsWith("memory/presets/")) {
+        const preset = catalog.profiles.find(p => path === "memory/presets/" + p.slug);
+        assert.ok(preset, path);
+        const map = page.locator(".mp-map[data-profile]");
+        assert.equal(await map.locator("button").count(), preset.bindings.length);
+        assert.equal(await page.locator(".mp-paths .mp-band").count() > 1, true);
+        assert.ok(await page.locator(".mp-flow li").count() >= 3);
+        assert.deepEqual(await page.locator(".mp-row").evaluateAll(nodes => nodes.map(n => n.id)),
+          preset.bindings.map(b => "binding-" + b.name));
+        await map.getByRole("button", {name: "search",exact:true}).click();
+        assert.ok((await map.locator(".mp-focus").innerText()).includes(preset.bindings.find(b => b.name === "search").plugin_id));
+        if (preset.slug === "qwen38-27b") {
+          await map.getByRole("button", {name: "profile · 即时"}).click();
+          assert.match(await map.locator(".mp-focus").innerText(), /statements/);
+          assert.equal(await map.locator('button[data-related="true"]').count(), 2);
+        }
+      }
       if (path === "memory/plugins") {
         const list = page.locator(".mc-catalog");
+        assert.equal(await list.locator(".mc-list details[open]").count(), 0);
+        await list.locator("summary").filter({hasText: "目录与视图"}).click();
+        await list.getByText("view.service", {exact:true}).waitFor();
         assert.deepEqual((await list.locator(".mc-entry a").evaluateAll(as => as.map(a => a.pathname))).sort(), pluginPaths.map(p => prefix + p));
         await list.getByLabel("扩展端口").selectOption("fusion");
         await list.getByLabel("已绑定到").selectOption("recommended");
@@ -683,7 +712,7 @@ try {
         await list.getByRole("searchbox").fill("candidate_multiplier");
         assert.ok((await list.locator(".mc-entry a").allTextContents()).includes("recall.pipeline"));
         const compare = page.locator(".mc-presets");
-        await compare.getByLabel("只看变化").check();
+        assert.ok(await compare.getByLabel("只看变化").isChecked());
         assert.match(await compare.innerText(), /search · 替换/);
         await compare.getByLabel("基准预设").selectOption("qwen38-27b");
         assert.equal(await compare.locator(".mc-binding").count(), 0);

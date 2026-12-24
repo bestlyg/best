@@ -80,7 +80,7 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.memory-home .product-intro :is(h2 a:not(.rp-header-anchor), h3) {
+.memory-home .product-intro h3 {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -110,6 +110,38 @@
   outline-offset: 1px;
   text-decoration: none;
 }
+.memory-directory {
+  scroll-margin-top: 80px;
+  padding-top: 12px;
+}
+.memory-guide {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 285px), 1fr));
+  gap: 24px 36px;
+}
+.memory-guide section {
+  border-top: 1px solid var(--edge);
+  padding-top: 16px;
+}
+.memory-guide h3 {
+  font-size: 18px;
+  margin: 0 0 6px;
+}
+.memory-guide h3 span {
+  font: 500 13px monospace;
+  color: var(--brand);
+  margin-right: 10px;
+}
+.memory-home .memory-guide p { font-size: 14px; }
+.memory-guide ul { list-style: none; margin: 10px 0 0; padding: 0; }
+.memory-home .memory-guide a {
+  display: flex;
+  justify-content: space-between;
+  padding: 7px 0;
+  font-size: 15px;
+}
+.memory-guide a::after { content: "›"; color: var(--brand); }
+.memory-home .memory-guide a:is(:hover, :focus-visible) { color: var(--brand); text-decoration: underline; }
 @media (max-width: 520px) {
   .memory-preview {
     padding: 12px;

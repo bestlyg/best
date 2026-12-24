@@ -81,4 +81,18 @@ async function makeService(resolveGrant: (token: string) => Promise<AccessContex
 | `409` | 恢复时指定的上一版不是撤回版本 | 重新核实业务状态和版本条件 |
 | `422` | 在观察正文中自行指定 `tenant_id` | 去掉越界字段，由服务解析身份 |
 
-空数组 `spaces: []` 是有效的空选择，不是查询所有空间。更多接口见[服务端点清单](./configuration)。从仓库根目录构建 Node 包后，运行 `uv run --locked pytest -q packages/memory/integration/test_memory_http.py` 可对照两端的实际响应。
+空数组 `spaces: []` 是有效的空选择，不是查询所有空间。更多接口见[服务端点清单](#endpoints)。从仓库根目录构建 Node 包后，运行 `uv run --locked pytest -q packages/memory/integration/test_memory_http.py` 可对照两端的实际响应。
+
+## 全部服务端点 {#endpoints}
+
+| 目的 | 接口 |
+| --- | --- |
+| 就绪、当前主体范围 | `GET /healthz`、`GET /v1/status` |
+| 写入、查询与精确回读 | `POST /v1/observations`、`/v1/recall`、`/v1/evidence`、`/v1/evidence/batch` |
+| 处理和进度 | `POST /v1/processors/run`、`/v1/operations/status` |
+| 目录与内容 | `POST /v1/views/{name}/list`、`/file`、`/search`、`/observations`，后面三项使用同一视图前缀 |
+| 摘要、上下文和反馈 | `POST /v1/summaries/compact`、`/v1/context`、`/v1/feedback`、`/v1/executions` |
+
+除就绪检查外，请求需要 Bearer 凭据。正文只能收窄服务端授予的范围。一个请求里的 `spaces = []` 表示没有可读空间。结果带有 `Cache-Control: no-store`。不要把健康状态作为访问授权依据。
+
+[双端验证范围](./parity)区分已逐字段对照的接口与各端单独验证的功能。

@@ -1,16 +1,22 @@
 import { PluginCatalog, PresetCompare } from "../../theme/MemoryCatalog"
 
-# 插件全景与预设对比
+# 插件目录与预设对比
 
-下面是 Python SDK 的内置注册表。**注册**表示可以选择，**绑定**表示预设已配置实例，**即时处理**表示写入默认会调度该处理器。绑定不代表每个请求都执行，也不代表已经产生记忆。
+找现成实现用[插件目录](#catalog)，核对实际装配用[预设对比](#compare)。准备自己实现一个端口？先看[接口契约](./abstractions#ports)或[重排教程](./extensions#example)。
+
+第一次接触插件时，从[注册、绑定与运行](./plugin-system)开始。想看所有组合的独立图解，打开[预设架构索引](./presets#profiles)。
+
+## 按职责查找插件 {#catalog}
+
+**注册**表示 Python SDK 中可以选择，**绑定**表示预设已配置实例，**即时**表示写入默认会调度该处理器。已绑定的插件不一定在每次请求中执行。
 
 <PluginCatalog />
 
 ## 逐项比较预设 {#compare}
 
-<PresetCompare />
-
 在线 `advanced` 和 `qwen38-27b` 在此都注入生成、嵌入及重排服务。`host.*` 是宿主注入的依赖，不计入内置插件数。在线两列的组件可以完全相同，目标模型和预设身份仍不同。`recommended` 只注入嵌入服务。这里不指定持久目录、不叠加用户配置；真实实例以 `app.describe()` 为准。
+
+<PresetCompare />
 
 ## 如何读绑定 {#bindings}
 

@@ -125,11 +125,32 @@
   font-size: 15px;
   font-weight: 600;
 }
-.mc-list {
-  max-height: 65vh;
-  overflow: auto;
-  padding: 0 6px;
-  overscroll-behavior: contain;
+.mc-list > details {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--mc-line);
+  border-radius: 0;
+  background: transparent;
+}
+.mc-list > details > summary {
+  padding: 12px 2px;
+  font-weight: 600;
+}
+.mc-list > details > summary small {
+  display: inline;
+  margin-left: 8px;
+  font-weight: 400;
+}
+.mc-list > details[open] > summary {
+  color: var(--mc-accent);
+}
+.mc-presets .mc-controls {
+  position: sticky;
+  top: var(--rp-nav-height, 64px);
+  background: var(--rp-c-bg);
+  padding-block: 8px;
+  z-index: 1;
 }
 .mc-step {
   position: relative;

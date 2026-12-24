@@ -62,18 +62,4 @@ try {
 
 ## 可选 HTTP 服务
 
-服务端和进程内 SDK 共用引擎配置。见 [HTTP 服务接入](./http)的授权适配、请求示例和响应检查。
-
-Python 用 `best_memory_server.create_app` 创建 ASGI 应用。Node 用 `best-memory/server` 的 `createMemoryServer` 返回未监听的 HTTP 服务。两者都在各自进程运行引擎。Node 服务需要 Zod，宿主先调用 `app.start()`，提供每次解析凭据的 `resolveAccess`，最后关闭监听器和引擎。
-
-| 目的 | 接口 |
-| --- | --- |
-| 就绪、当前主体范围 | `GET /healthz`、`GET /v1/status` |
-| 写入、查询与精确回读 | `POST /v1/observations`、`/v1/recall`、`/v1/evidence`、`/v1/evidence/batch` |
-| 处理和进度 | `POST /v1/processors/run`、`/v1/operations/status` |
-| 目录与内容 | `POST /v1/views/{name}/list`、`/file`、`/search`、`/observations`，后面三项使用同一视图前缀 |
-| 摘要、上下文和反馈 | `POST /v1/summaries/compact`、`/v1/context`、`/v1/feedback`、`/v1/executions` |
-
-除就绪检查外，请求需要 Bearer 凭据。正文只能收窄服务端授予的范围。一个请求里的 `spaces = []` 表示没有可读空间。结果带有 `Cache-Control: no-store`。不要把健康状态作为访问授权依据。
-
-[双端验证范围](./parity)区分已逐字段对照的接口与各端单独验证的功能。
+部署为独立服务时，仍由宿主加载上述配置。身份和可读写空间由服务端逐请求解析，不能写成一份所有客户端共用的授权。接下来可以[创建服务](./http)、[查请求路径](./http#endpoints)或[检查私有化部署条件](./deployment)。

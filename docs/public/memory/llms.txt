@@ -53,6 +53,21 @@ try {
 
 - 接入选型 https://bestlyg.github.io/best/memory/integration.md
 - 核心概念 https://bestlyg.github.io/best/memory/concepts.md
+- 空间授权 https://bestlyg.github.io/best/memory/space.md
+- 来源 https://bestlyg.github.io/best/memory/source.md
+- 记忆修订 https://bestlyg.github.io/best/memory/record.md
+- 证据 https://bestlyg.github.io/best/memory/evidence.md
+- 经历 https://bestlyg.github.io/best/memory/episode.md
+- 知识与画像 https://bestlyg.github.io/best/memory/knowledge.md
+- 技能与反馈 https://bestlyg.github.io/best/memory/skill.md
+- 视图层 https://bestlyg.github.io/best/memory/view-layer.md
+- 上下文注入 https://bestlyg.github.io/best/memory/context.md
+- 插件机制 https://bestlyg.github.io/best/memory/plugin-system.md
+- 原文预设 https://bestlyg.github.io/best/memory/presets/default.md
+- 混合检索 https://bestlyg.github.io/best/memory/presets/recommended.md
+- 离线经历 https://bestlyg.github.io/best/memory/presets/advanced-offline.md
+- 在线画像 https://bestlyg.github.io/best/memory/presets/advanced-online.md
+- Qwen 评估装配 https://bestlyg.github.io/best/memory/presets/qwen38-27b.md
 - 架构与阅读路线 https://bestlyg.github.io/best/memory/architecture.md
 - 记忆分层与证据链 https://bestlyg.github.io/best/memory/layers.md
 - 插件目录与预设对比 https://bestlyg.github.io/best/memory/plugins.md

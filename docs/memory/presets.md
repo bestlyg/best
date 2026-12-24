@@ -15,6 +15,18 @@
 
 Python 的 `BestMemory.advanced()` 可离线运行；要启用在线画像和向量，请成对提供生成与嵌入模型。TypeScript 的 `advanced` 默认启用经历处理，配置 `model` 后会登记事实处理器，登记与在写入时立即运行是两个选择。参考[处理器和等待阶段](./parameters#observe)。
 
+## 每种预设的架构图 {#profiles}
+
+Python 内置四个预设名。`advanced` 因模型依赖不同分两页说明。每页都可以点选绑定、查看直接依赖、跟踪记忆层和调用流程。下表和页面以未指定持久化目录、在线装配注入宿主重排器为例。
+
+| 预设详解 | 绑定数 | 默认即时处理 | 阅读重点 |
+| --- | ---: | --- | --- |
+| [default](./presets/default) | 5 | 无 | 无模型时全文索引如何找回原话 |
+| [recommended](./presets/recommended) | 11 | 无 | 分块、向量索引与词面排名如何汇合 |
+| [advanced 离线](./presets/advanced-offline) | 11 | `episodes` | 消息如何形成经历并进入目录 |
+| [advanced 在线](./presets/advanced-online) | 29 | `profile` | 画像与执行经验何时真正执行 |
+| [qwen38-27b](./presets/qwen38-27b) | 29 | `profile` | 目标模型、宿主依赖、按需任务和查询路由 |
+
 ## 持久化与生命周期 {#storage}
 
 默认快速示例用进程内存储。要让应用重启后还能读到以前的规则，可以给每个引擎指定一个由宿主控制的本地目录。下面示例只打开实例并检查预设；把[快速开始](./guide)里的写入和查询放进相应作用域即可。

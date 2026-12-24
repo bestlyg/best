@@ -7,6 +7,7 @@ description: 用 Python 或 TypeScript 记录来源、检索证据并处理记�
 import { withBase } from "@rspress/core/runtime"
 import { Arrow } from "../theme/ProductDirectory"
 import MemoryPreview from "../theme/MemoryPreview"
+import MemoryGuide from "../theme/MemoryGuide"
 
 <main className="product-home product-memory memory-home">
 <section className="product-hero">
@@ -16,7 +17,7 @@ import MemoryPreview from "../theme/MemoryPreview"
 
 ## 让每条记忆都有据可查
 
-用户改了汇总规则，Agent 下次该用哪一版？切换演示中的版本和查询身份，看看哪些依据还能用于回答。
+用 Python 或 TypeScript 保存带版本的消息，按当前权限检索原文或派生记忆。试着切换示例中的版本和身份，看看回答会怎样变化。
 
 <div className="product-links">
 <a href={withBase("/memory/guide")}>快速开始 <Arrow /></a>
@@ -28,38 +29,33 @@ import MemoryPreview from "../theme/MemoryPreview"
 </section>
 <section className="product-intro">
 
-## <a href={withBase("/memory/architecture")}>一条记忆怎样进入回答 <Arrow /></a>
+## 你想先做什么？
 
 <div className="product-chapters">
-<a href={withBase("/memory/access")}>
-<h3>记录来源 <Arrow /></h3>
-<p>把消息关联到空间和精确版本。用户更正或撤回时写入新版本，保留来源与派生记忆的关系。</p>
+<a href={withBase("/memory/integration")}>
+<h3>接入应用 <Arrow /></h3>
+<p>为聊天、共享服务或脚本选择 SDK、HTTP 或只读目录。</p>
 </a>
-<a href={withBase("/memory/retrieval")}>
-<h3>找回依据 <Arrow /></h3>
-<p>检索候选，复核当前版本、权限和依赖，再按上下文容量交付能引用的原文或片段。</p>
+<a href={withBase("/memory/architecture#layers")}>
+<h3>理解架构 <Arrow /></h3>
+<p>从系统分层图找到写入、召回和存储组件，查看各自的职责。</p>
 </a>
-<a href={withBase("/memory/vfs")}>
-<h3>交付只读视图 <Arrow /></h3>
-<p>用 BestVFS 按请求组织文件。需要隔离执行时，可把授权后的视图交给 BestSandbox。</p>
+<a href={withBase("/memory/plugins#compare")}>
+<h3>比较预设 <Arrow /></h3>
+<p>看两套配置实际绑定了哪些插件，再决定替换哪一个环节。</p>
 </a>
 </div>
 
-<nav aria-label="BestMemory 开发参考">
-<a href={withBase("/memory/integration")}>选择接入方式</a>
-<a href={withBase("/memory/concepts")}>核心概念</a>
-<a href={withBase("/memory/architecture#layers")}>分层架构图</a>
-<a href={withBase("/memory/layers")}>记忆分层</a>
-<a href={withBase("/memory/plugins")}>插件全景</a>
-<a href={withBase("/memory/abstractions")}>抽象接口</a>
-<a href={withBase("/memory/views")}>视图示例</a>
-<a href={withBase("/memory/code")}>源码地图</a>
-<a href={withBase("/memory/structures")}>数据结构</a>
-<a href={withBase("/memory/parameters")}>调用参数</a>
-<a href={withBase("/memory/benchmarks")}>评估与基准</a>
+<nav aria-label="常用参考">
 <a href={withBase("/memory/benchmarks#scores")}>成绩快照</a>
 <a href={withBase("/memory/benchmarks#environment")}>评估环境</a>
 <a href={withBase("/memory/llms.txt")}>AI 纯文本指南</a>
 </nav>
+</section>
+<section className="memory-directory" id="directory">
+
+## 文档目录
+
+<MemoryGuide />
 </section>
 </main>

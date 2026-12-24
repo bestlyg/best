@@ -1,0 +1,48 @@
+.mp-map,.mp-bindings,.mp-flow {
+  --mp-accent: var(--rp-c-link);
+  --mp-tint: color-mix(in srgb,var(--mp-accent) 8%,var(--rp-c-bg));
+  font-size:14px;
+  line-height:1.65;
+  overflow-wrap:anywhere;
+  container-type:inline-size;
+}
+.mp-map, .mp-bindings {
+  margin:20px 0;
+  border:1px solid var(--rp-c-divider);
+  border-radius:12px;
+  overflow:hidden;
+}
+.mp-map figcaption, .mp-engine, .mp-focus, .mp-band, .mp-row {padding:12px 16px;}
+.mp-map figcaption {font-weight:600;}
+.mp-engine,.mp-focus {background:var(--mp-tint);}
+.mp-engine {text-align:center;font-weight:650;}
+.mp-engine small {display:block;color:var(--rp-c-text-2);font-weight:400;}
+.mp-band,.mp-row+.mp-row {border-top:1px solid var(--rp-c-divider);}
+.mp-band {display:grid;grid-template-columns:7em minmax(0,1fr);align-items:baseline;gap:8px;}
+.mp-band>div {display:flex;gap:6px;flex-wrap:wrap;}
+.mp-band button,.mp-paths span {
+  color:var(--rp-c-text-1);
+  background:var(--rp-c-bg);
+  font:inherit;
+  border:1px solid var(--rp-c-divider);
+  padding:5px 9px;
+  border-radius:7px;
+  overflow-wrap:anywhere;
+}
+.mp-band button {cursor:pointer;}
+.mp-band button:is(:hover,:focus-visible,[data-related=true]) {border-color:var(--mp-accent);color:var(--mp-accent);}
+.mp-band button[aria-pressed=true] {background:var(--mp-accent);color:var(--rp-c-bg);font-weight:650;}
+.mp-focus>div {margin-top:6px;}
+.mp-row {scroll-margin-top:110px;}
+.mp-row:target {background:var(--mp-tint);}
+.mp-row>div:first-child {display:flex;justify-content:space-between;gap:5px;flex-wrap:wrap;}
+.mp-row>div+div,.mp-row>b {color:var(--rp-c-text-2);font-size:13px;}
+.mp-row code {white-space:normal;}
+.mp-paths span {background:var(--mp-tint);border:0;}
+.mp-paths i {margin-right:8px;color:var(--mp-accent);font-style:normal;}
+.rp-doc ol.mp-flow {list-style:none;padding:0;counter-reset:stage;}
+.mp-flow li {position:relative;margin:0 0 0 15px;padding:0 0 18px 28px;counter-increment:stage;}
+.mp-flow li:not(:last-child) {border-left:1px solid var(--rp-c-divider);}
+.mp-flow li::before {content:counter(stage);position:absolute;top:0;left:-14px;background:var(--mp-tint);border-radius:50%;color:var(--mp-accent);width:28px;line-height:28px;text-align:center;}
+.mp-flow li div {color:var(--rp-c-text-2);}
+@container (max-width:480px){.mp-band {grid-template-columns:1fr;padding:10px;}.mp-band button{min-height:40px;}}

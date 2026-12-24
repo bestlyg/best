@@ -1,0 +1,93 @@
+import { PresetArchitecture, PresetBindings, LayerPaths, PresetFlow } from "../../../theme/MemoryPreset"
+import SequenceDiagram from "../../../theme/SequenceDiagram"
+
+# qwen38-27b：在线画像与混合检索
+
+`qwen38-27b@1.0.0` 是 Python 预设，继承 [advanced 在线版](./advanced-online)，目标模型标识为 `qwen38_27b_junlian_tp4`。它提供的是组件配置，不会下载模型，也不替应用验证真实网关返回的模型身份。
+
+[架构图](#architecture) · [记忆分层](#layers) · [执行流程](#flow) · [完整清单](#bindings) · [检查运行配置](#verify)
+
+## 架构图：谁依赖谁 {#architecture}
+
+下图采用同时注入 `model`、`embedding` 和 `reranker` 的装配，不指定持久化目录。选中绑定后，实心按钮是当前实例，描边按钮是其直接依赖或直接调用方。先点 `profile` 看写入，再点 `recall` 看读取。
+
+<PresetArchitecture slug="qwen38-27b" />
+
+### 为什么 29 个绑定不是 29 种插件
+
+此配置使用 **23 种内置插件**，其中 `review.processor` 复用两次，`curate.processor` 复用三次，合计 26 个内置实例。再加 3 个宿主绑定，得到 29 个名字。去掉宿主重排器时，`ranker` 改用 [budget.rank](../plugins/budget-rank)，不是删除排序环节。`host.model`、`host.embedding` 仍必需。
+
+| 概念 | 在这套配置里是什么 | 最容易混淆的地方 |
+| --- | --- | --- |
+| [来源](../source) | `inline` 连接上的具体消息版本 | `speaker` 是内容角色，不能授予权限 |
+| [绑定](../plugin-system) | `profile` 是处理器，`statements` 是其审查器 | `profile.review` 是插件 ID，不是任务名 |
+| [派生记录](../record) | `fact` 保存有原文依据的陈述，`profile_evolution` 关联变化 | 没提取出事实不等于来源写入失败 |
+| [证据](../evidence) | 请求内可用的原话、事实或片段 | 检索命中不保证最终入模 |
+| [视图](../view-layer) | 由宿主按请求另配的目录投影 | 预设不会自动创建 `/team` 目录 |
+
+## 记忆分层：什么会被写出来 {#layers}
+
+<LayerPaths paths={[
+  ["直接读取", "Source", "Evidence"],
+  ["默认即时", "用户自述", "profile", "fact（可为空）"],
+  ["显式任务", "来源消息", "episodes", "episode"],
+  ["显式任务：演化", "相关 fact", "evolution", "profile_evolution"],
+  ["执行反馈", "feedback / action_trace", "skills", "skill 或 caution"],
+  ["轨迹整理", "action_trace", "lessons", "skill 或 caution"],
+]} />
+
+`Evidence` 是返回值，不是另一个存储层。图中各行是不同路径，**只有 `profile` 在默认即时列表中**。`skills` 采用的 `outcomes` 把反馈和轨迹路由到技能或警示，不会把所有消息依次升级成「经历 → 知识 → 技能」。执行记录必须由宿主按真实结果提交。
+
+### 例子：用户改变报表偏好
+
+周一发来「我只看月报」，周五另发「这个项目以后只看周报」。保留两条 `SourceRef`；若第二条是对第一条消息的编辑，则沿用来源 ID 并提交新版本。两种业务含义不能混用。
+
+<SequenceDiagram title="一次默认写入与显式演化" actors={["应用", "引擎", "处理器"]} steps={[
+  [1,2,"观察新消息"], [2,3,"即时运行 profile"], [3,2,"候选事实或空集","reply"],
+  [2,1,"来源与修订回执","reply"], [1,2,"显式运行 evolution"], [2,3,"核对父事实"],
+  [3,2,"提出变化关系","reply"], [2,1,"返回提交结果","reply"],
+]} />
+
+默认审查器选择 `inline`、`speaker="user"`，提取 `preference`、`state`、`relationship`、`goal`。路由还会检查 `source_kind`。如果把身份 `alice` 当成说话角色，来源可读却可能没有画像。不要把所有人的发言改标成 `user` 来提高命中率，应该在导入时区分可信主体和内容角色。
+
+## 执行流程：一次召回 {#flow}
+
+<PresetFlow steps={[
+  ["授权与预算", "按可读空间、版本白名单与请求时点建立 RecallSession。空范围不进入检索。"],
+  ["路由选择", "普通问题使用词面与向量检索。成对引号包住的精确短语可先查词面；首项包含该短语且预算容得下时可跳过向量。"],
+  ["合并候选", "按 RRF 融合名次，按精确版本回读并核对父记录、来源和使用限制。向量查询超时且没有其他候选时会报错。"],
+  ["选片与排序", "无法容纳完整来源时可尝试原文窗口。宿主重排器只应看到允许送入模型的证据；实际是否执行还取决于路由和重排器声明。"],
+  ["组装与交付", "budget.compose 考虑覆盖、条数和字符开销。引擎最后复核，返回 Evidence。应用决定如何作答。"],
+]} />
+
+**写入后立即查向量**时选 `WaitFor.INDEXED`，或另行同步索引。默认滑窗 800 字符、重叠 160；`vector.search` 的查询超时配置是 4 秒，不是整个 `recall` 的总时限。评估页的 48,000 字符、160 条是实验预算，不是每次 SDK 调用的默认值。
+
+## 完整插件和依赖清单 {#bindings}
+
+每行左侧是绑定名，右侧是插件 ID。点 ID 查参数、实现和同端口替代项，点依赖名跳到本页对应实例。只展示预设显式设置的选项，未列出的参数采用插件默认值。
+
+<PresetBindings slug="qwen38-27b" />
+
+## 不调用模型也能核对装配 {#verify}
+
+在仓库根目录保存为 `inspect_preset.py`，执行 `uv run --locked python inspect_preset.py`。比较是否注入重排器。此程序不读取部署环境，不执行真实推理。
+
+```python
+from best_memory import resolve_config
+
+for injected in (False, True):
+    cfg = resolve_config(preset="qwen38-27b@1.0.0", host_ranker=injected, environ={})
+    ids = {b.name: b.plugin_id for b in cfg.bindings}
+    print(len(ids), ids["ranker"], ",".join(cfg.eager_processors))
+```
+
+```text
+29 budget.rank profile
+29 host.ranker profile
+```
+
+实际调用时，`BestMemory(preset="qwen38-27b", model=model, embedding=embedding, reranker=ranker, environ={})` 接受实现相应 Python 接口的宿主对象，不接受三个模型名字符串。需要后台演化时可显式 `await app.engine.run_processor(access, space, "evolution")`。仅执行这一步不会自动为检索添加更新关系扩展器。
+
+## 哪些能力不属于这张图
+
+画像更新扩展、树形摘要、行动示例、额外的片段精排和目录视图需要单独配置。切换存储目录也会改变绑定。部署时对照 `app.describe()`、模型请求回执和[评估环境](../benchmarks#environment)，不要把[实验版成绩](../benchmarks#iterations)算在基础预设上。
