@@ -691,9 +691,16 @@ try {
         assert.equal(await page.locator(".mp-paths .mp-band").count() > 1, true);
         assert.ok(await page.locator(".mp-flow li").count() >= 3);
         const inventory = page.locator(".mp-inventory");
+        const coveredBindings = (
+          await inventory
+            .locator("article")
+            .evaluateAll((nodes) =>
+              nodes.flatMap((n) => (n.dataset.bindings || "").split(",")).filter(Boolean),
+            )
+        ).sort();
         assert.deepEqual(
-          (await inventory.locator("article").evaluateAll(nodes => nodes.map(n => n.dataset.binding))).sort(),
-          preset.bindings.map(b => b.name).sort(),
+          coveredBindings,
+          preset.bindings.map((b) => b.name).sort(),
         );
         await diagram.locator('.mp-feature-card[data-block="store-semantic"]').click();
         assert.ok((await diagram.locator(".mp-inspector").innerText()).includes("memory.store"));
@@ -702,10 +709,10 @@ try {
           assert.match(await diagram.locator(".mp-inspector").innerText(), /profile\.review/);
           const search = inventory.getByRole("searchbox");
           await search.fill("query_timeout_seconds");
-          assert.match(await inventory.locator('[data-binding="vector"] details[open]').innerText(), /query_timeout_seconds = 4/);
+          assert.match(await inventory.locator('[data-card="vector"] details[open]').innerText(), /query_timeout_seconds/);
           await search.fill("");
           await inventory.getByRole("button", { name: "写入自动运行" }).click();
-          assert.deepEqual(await inventory.locator("article strong").allTextContents(), ["profile"]);
+          assert.deepEqual(await inventory.locator("article .mp-cap-head strong").allTextContents(), ["用户画像提取"]);
           await inventory.getByRole("button", { name: "外部模型" }).click();
           assert.equal(await inventory.locator("article").count(), 3);
         }

@@ -3,25 +3,15 @@ import { withBase } from "@rspress/core/runtime";
 import catalog from "./memory-catalog.json";
 import "./memory-preset.css";
 
-const modules = [
-  ["召回与路由", "recall routing"],
-  ["形成与演化", "processor reviewer curator"],
-  ["事实与执行", "facts resolver action_recorder feedback"],
-  ["检索与交付", "retriever chunker fusion composer ranker excerpt overflow"],
-  ["存储与数据源", "source storage vectors"],
-  ["外部模型", "host"],
-];
-
 interface FeatureBlock {
   id: string;
   title: string;
   desc: string;
-  /** Which profile binding names power this capability */
   bindings?: string[];
-  /** Static capability note when it is an engine/ecosystem capability rather than a binding */
   builtinNote?: string;
-  /** Optional adapter examples shown as sub-tags */
   adapters?: string[];
+  /** Corresponding semantic card id in PresetInventory */
+  cardId?: string;
 }
 
 interface ArchTier {
@@ -32,6 +22,193 @@ interface ArchTier {
   groups?: { label: string; blocks: FeatureBlock[] }[];
   blocks?: FeatureBlock[];
 }
+
+interface SemanticCardDef {
+  id: string;
+  section:
+    "数据源与存储" | "记忆形成与知识管理" | "召回、排序与交付" | "外部模型服务";
+  title: string;
+  summary: string;
+  /** Binding names merged into this semantic card; first matching non-processor is primary */
+  bindings: string[];
+  /** Restrict matching to host.* or non-host.* when a binding name like ranker can be either */
+  hostOnly?: boolean;
+  builtinOnly?: boolean;
+}
+
+const PARAM_LABELS: Record<string, string> = {
+  project_matches: "仅交付命中片段（关闭则返回整源）",
+  query_timeout_seconds: "向量查询超时（秒）",
+  max_chars: "单块最大字符数",
+  overlap: "相邻分块重叠字符数",
+  coverage: "均衡来源覆盖",
+  coverage_exempt_layers: "免计覆盖的记忆层",
+  connection_id: "生效来源连接",
+  speaker: "提取目标说话人",
+  predicates: "提取的画像谓词",
+  transitions: "来源层 → 目标层映射",
+  outcome_claim: "执行结果判定谓词",
+  failure_layer: "失败经验归类层",
+};
+
+const SEMANTIC_CARDS: SemanticCardDef[] = [
+  // 1. 数据源与存储
+  {
+    id: "source",
+    section: "数据源与存储",
+    title: "内联消息源",
+    summary: "直接接入对话消息与业务事件，在授权空间内按版本回读原文。",
+    bindings: ["source"],
+  },
+  {
+    id: "store",
+    section: "数据源与存储",
+    title: "语义库与全文索引",
+    summary: "管理来源版本、派生记忆依赖、消费游标及 SQLite FTS5 全文检索。",
+    bindings: ["store"],
+  },
+  {
+    id: "vector-store",
+    section: "数据源与存储",
+    title: "滑窗分块与向量索引",
+    summary: "将长正文按固定窗口与重叠切块，构建并查询余弦向量索引。",
+    bindings: ["chunker", "vectors"],
+  },
+  // 2. 记忆形成与知识管理
+  {
+    id: "profile",
+    section: "记忆形成与知识管理",
+    title: "用户画像提取",
+    summary: "从用户自述中提取带原文依据的偏好、状态、关系和目标陈述。",
+    bindings: ["statements", "profile"],
+  },
+  {
+    id: "episodes",
+    section: "记忆形成与知识管理",
+    title: "对话经历提取",
+    summary: "将原始观察整理为带版本和说话人的可独立召回经历记录。",
+    bindings: ["episode", "episodes"],
+  },
+  {
+    id: "evolution",
+    section: "记忆形成与知识管理",
+    title: "用户偏好演化",
+    summary: "关联前后两条自述的变化关系，保留原话而不覆盖旧事实。",
+    bindings: ["changes", "evolution"],
+  },
+  {
+    id: "facts",
+    section: "记忆形成与知识管理",
+    title: "事实冲突消解与读取",
+    summary: "依据显式更正边与业务有效期还原当前可信事实。",
+    bindings: ["resolver", "facts"],
+  },
+  {
+    id: "actions-feedback",
+    section: "记忆形成与知识管理",
+    title: "行动轨迹与反馈记录",
+    summary: "记录已完成工具交互与执行反馈，为经验提炼提供可追溯依据。",
+    bindings: ["actions", "feedback"],
+  },
+  {
+    id: "skills",
+    section: "记忆形成与知识管理",
+    title: "反馈提炼技能与警示",
+    summary:
+      "从执行反馈和轨迹提炼可复用技能（skill），失败案例归入警示（caution）。",
+    bindings: ["outcomes", "skills"],
+  },
+  {
+    id: "lessons",
+    section: "记忆形成与知识管理",
+    title: "执行轨迹经验总结",
+    summary: "每次执行最多提炼一条独立假设，严格区分成功做法与失败教训。",
+    bindings: ["lesson", "lessons"],
+  },
+  // 3. 召回、排序与交付
+  {
+    id: "recall-routing",
+    section: "召回、排序与交付",
+    title: "召回总编排与自适应路由",
+    summary: "协调多通道检索与重排；引号精确查找命中时可跳过向量检索节省延迟。",
+    bindings: ["recall", "routing"],
+  },
+  {
+    id: "lexical",
+    section: "召回、排序与交付",
+    title: "词法检索",
+    summary: "基于 BM25 或 SQLite FTS5 按关键词快速匹配候选记忆与原话。",
+    bindings: ["search"],
+  },
+  {
+    id: "vector",
+    section: "召回、排序与交付",
+    title: "向量语义检索",
+    summary: "用分块向量检索授权空间，补足同义改写与跨表达召回。",
+    bindings: ["vector"],
+  },
+  {
+    id: "fusion",
+    section: "召回、排序与交付",
+    title: "多路排名融合（RRF）",
+    summary: "按各通道首次名次计算倒数排名分数并累加，合并词法与向量候选。",
+    bindings: ["fusion"],
+  },
+  {
+    id: "ranker-builtin",
+    section: "召回、排序与交付",
+    title: "内置预算排序",
+    summary: "按融合得分与字符预算筛选去重后的候选证据，无需外部重排模型。",
+    bindings: ["ranker"],
+    builtinOnly: true,
+  },
+  {
+    id: "excerpt",
+    section: "召回、排序与交付",
+    title: "超长原文智能截窗",
+    summary: "当单条原文超出交付预算时，自动定位覆盖低频查询词的精确窗口。",
+    bindings: ["long_source", "query_window"],
+  },
+  {
+    id: "composer",
+    section: "召回、排序与交付",
+    title: "预算与覆盖组装",
+    summary: "在字符和条数上限内平衡来源覆盖与格式开销，生成最终交付上下文。",
+    bindings: ["composer"],
+  },
+  // 4. 外部模型服务
+  {
+    id: "host-model",
+    section: "外部模型服务",
+    title: "生成模型（LLM）",
+    summary: "由应用宿主注入，负责画像提取、偏好演化与执行经验总结。",
+    bindings: ["model"],
+    hostOnly: true,
+  },
+  {
+    id: "host-embedding",
+    section: "外部模型服务",
+    title: "向量嵌入模型（Embedding）",
+    summary: "由应用宿主注入，负责长文本分块编码与在线查询向量化。",
+    bindings: ["embedding"],
+    hostOnly: true,
+  },
+  {
+    id: "host-ranker",
+    section: "外部模型服务",
+    title: "外部重排模型（Reranker）",
+    summary: "由应用宿主按需注入；未提供时自动回退为内置预算排序 budget.rank。",
+    bindings: ["ranker"],
+    hostOnly: true,
+  },
+];
+
+const SECTION_ORDER: SemanticCardDef["section"][] = [
+  "记忆形成与知识管理",
+  "召回、排序与交付",
+  "数据源与存储",
+  "外部模型服务",
+];
 
 const ARCHITECTURE_TIERS: ArchTier[] = [
   {
@@ -72,18 +249,21 @@ const ARCHITECTURE_TIERS: ArchTier[] = [
             title: "经历提取",
             desc: "将原始消息整理为可独立召回的 episode 记录",
             bindings: ["episodes", "episode"],
+            cardId: "episodes",
           },
           {
             id: "cap-profile",
             title: "用户画像",
             desc: "从合格自述中提取偏好、状态、关系与目标事实",
             bindings: ["profile", "statements"],
+            cardId: "profile",
           },
           {
             id: "cap-facts",
             title: "事实演化与消解",
             desc: "关联新旧自述变化并消解事实冲突",
             bindings: ["evolution", "changes", "resolver", "facts"],
+            cardId: "evolution",
           },
           {
             id: "cap-experience",
@@ -97,6 +277,7 @@ const ARCHITECTURE_TIERS: ArchTier[] = [
               "lessons",
               "lesson",
             ],
+            cardId: "skills",
           },
         ],
       },
@@ -108,18 +289,21 @@ const ARCHITECTURE_TIERS: ArchTier[] = [
             title: "词法检索",
             desc: "基于 FTS5 或 BM25 快速定位字面命中",
             bindings: ["search"],
+            cardId: "lexical",
           },
           {
             id: "cap-vector",
             title: "向量语义检索",
             desc: "按语义相似度检索分块向量，补足同义改写",
             bindings: ["vector"],
+            cardId: "vector",
           },
           {
             id: "cap-route-fuse",
             title: "路由与排名融合",
             desc: "统一编排通道，自适应跳过冗余检索并 RRF 融合",
             bindings: ["recall", "routing", "fusion"],
+            cardId: "recall-routing",
           },
         ],
       },
@@ -131,18 +315,21 @@ const ARCHITECTURE_TIERS: ArchTier[] = [
             title: "候选重排",
             desc: "按相关性对通过合规检查的候选重新排序",
             bindings: ["ranker"],
+            cardId: "host-ranker",
           },
           {
             id: "cap-excerpt",
             title: "超长原文截窗",
             desc: "单条原文超出预算时定位含命中词的精确窗口",
             bindings: ["query_window", "long_source"],
+            cardId: "excerpt",
           },
           {
             id: "cap-compose",
             title: "预算组装",
             desc: "兼顾来源覆盖、条数和字符上限生成最终上下文",
             bindings: ["composer"],
+            cardId: "composer",
           },
         ],
       },
@@ -175,12 +362,14 @@ const ARCHITECTURE_TIERS: ArchTier[] = [
         title: "语义库与全文索引",
         desc: "维护来源/记忆版本、父子依赖、消费偏移与 FTS5",
         bindings: ["store"],
+        cardId: "store",
       },
       {
         id: "store-vector",
         title: "分块与向量索引",
         desc: "按滑窗切分长正文并维护增量分块向量",
         bindings: ["chunker", "vectors"],
+        cardId: "vector-store",
       },
       {
         id: "store-vfs",
@@ -203,6 +392,7 @@ const ARCHITECTURE_TIERS: ArchTier[] = [
         title: "内联消息源",
         desc: "直接写入对话消息与业务事件，按连接策略控制留存",
         bindings: ["source"],
+        cardId: "source",
       },
       {
         id: "src-external",
@@ -217,6 +407,7 @@ const ARCHITECTURE_TIERS: ArchTier[] = [
         title: "外部模型适配器",
         desc: "由宿主注入生成、嵌入与重排服务，预设不含地址或凭据",
         bindings: ["model", "embedding", "ranker"],
+        cardId: "host-model",
       },
     ],
   },
@@ -232,12 +423,6 @@ function profile(slug: string) {
 
 type Binding = ReturnType<typeof profile>["bindings"][number];
 
-function dependencies(binding: Binding): string[] {
-  return Object.values(binding.dependencies).flatMap(
-    (v: string | string[]) => v,
-  );
-}
-
 function Implementation({ binding }: { binding: Binding }) {
   const plugin = plugins.get(binding.plugin_id);
   return plugin ? (
@@ -245,15 +430,6 @@ function Implementation({ binding }: { binding: Binding }) {
   ) : (
     <code>{binding.plugin_id}</code>
   );
-}
-
-function groupBindings(bindings: Binding[]) {
-  return modules.map(([label, ports]) => ({
-    label,
-    items: bindings.filter((b) =>
-      ports.split(" ").includes(plugins.get(b.plugin_id)?.port ?? "host"),
-    ),
-  }));
 }
 
 function TierArrow({ label }: { label: string }) {
@@ -302,7 +478,21 @@ export function PresetArchitecture({ slug }: { slug: string }) {
     const isStatic = Boolean(block.builtinNote && !block.bindings);
     const enabled = isStatic || items.length > 0;
     const isEager = items.some((b) => eager.includes(b.name));
-    const pluginIds = [...new Set(items.map((b) => b.plugin_id))];
+    const pluginIds = [
+      ...new Set(
+        items
+          .filter(
+            (b) =>
+              b.plugin_id !== "review.processor" &&
+              b.plugin_id !== "curate.processor",
+          )
+          .map((b) => b.plugin_id),
+      ),
+    ];
+    const displayIds =
+      pluginIds.length > 0
+        ? pluginIds
+        : [...new Set(items.map((b) => b.plugin_id))];
     const selected = activeBlock.id === block.id;
 
     return (
@@ -328,8 +518,8 @@ export function PresetArchitecture({ slug }: { slug: string }) {
         <div className="mp-chips">
           {block.adapters
             ? block.adapters.map((tag) => <span key={tag}>{tag}</span>)
-            : pluginIds.slice(0, 3).map((pid) => <code key={pid}>{pid}</code>)}
-          {pluginIds.length > 3 && <code>+{pluginIds.length - 3}</code>}
+            : displayIds.slice(0, 3).map((pid) => <code key={pid}>{pid}</code>)}
+          {displayIds.length > 3 && <code>+{displayIds.length - 3}</code>}
         </div>
       </button>
     );
@@ -341,6 +531,16 @@ export function PresetArchitecture({ slug }: { slug: string }) {
     "读写语义版本、正文卷与检索索引",
     "接入原始数据源与外部模型能力",
   ];
+
+  // Filter out redundant generic processor wrappers when their core plugin is already shown
+  const inspectorItems = activeItems.filter((b) => {
+    if (
+      b.plugin_id !== "review.processor" &&
+      b.plugin_id !== "curate.processor"
+    )
+      return true;
+    return activeItems.length === 1;
+  });
 
   return (
     <figure className="mp-diagram" data-profile={slug}>
@@ -396,10 +596,15 @@ export function PresetArchitecture({ slug }: { slug: string }) {
           </p>
         ) : (
           <div className="mp-inspector-list">
-            {activeItems.map((b) => {
+            {inspectorItems.map((b) => {
               const p = plugins.get(b.plugin_id);
-              const deps = dependencies(b);
               const opts = Object.entries(b.options);
+              const autoRun = activeItems.some((item) =>
+                eager.includes(item.name),
+              );
+              const hasProc = activeItems.some((item) =>
+                processors.includes(item.name),
+              );
               return (
                 <div key={b.name} className="mp-inspector-item">
                   <div className="mp-inspector-row">
@@ -407,14 +612,19 @@ export function PresetArchitecture({ slug }: { slug: string }) {
                     <span className="mp-role-pill">
                       {p?.name ?? "外部模型接口"}
                     </span>
-                    {processors.includes(b.name) && (
+                    {hasProc && (
                       <span className="mp-tag">
-                        {eager.includes(b.name) ? "写入自动运行" : "按需触发"}
+                        {autoRun ? "写入自动运行" : "按需触发"}
                       </span>
                     )}
-                    <a className="mp-jump" href={"#binding-" + b.name}>
-                      查看完整参数 ↓
-                    </a>
+                    {activeBlock.cardId && (
+                      <a
+                        className="mp-jump"
+                        href={"#cap-" + activeBlock.cardId}
+                      >
+                        查看参数详情 ↓
+                      </a>
+                    )}
                   </div>
                   <div className="mp-inspector-desc">
                     {p?.description ??
@@ -424,13 +634,11 @@ export function PresetArchitecture({ slug }: { slug: string }) {
                     <div className="mp-inspector-opts">
                       {opts.map(([k, v]) => (
                         <code key={k}>
+                          {PARAM_LABELS[k] ? `${PARAM_LABELS[k]} · ` : ""}
                           {k}={JSON.stringify(v)}
                         </code>
                       ))}
                     </div>
-                  )}
-                  {deps.length > 0 && (
-                    <small>协作组件：{deps.join("、")}</small>
                   )}
                 </div>
               );
@@ -442,62 +650,173 @@ export function PresetArchitecture({ slug }: { slug: string }) {
   );
 }
 
+interface ResolvedCard {
+  id: string;
+  section: SemanticCardDef["section"];
+  title: string;
+  summary: string;
+  items: Binding[];
+  isHost: boolean;
+  isEager: boolean;
+  isProcessor: boolean;
+  params: {
+    pluginId: string;
+    name: string;
+    value: unknown;
+    origin: string;
+  }[];
+}
+
+function buildSemanticCards(
+  bindings: Binding[],
+  processors: string[],
+  eager: string[],
+): ResolvedCard[] {
+  const byName = new Map(bindings.map((b) => [b.name, b]));
+  const used = new Set<string>();
+  const cards: ResolvedCard[] = [];
+
+  for (const def of SEMANTIC_CARDS) {
+    const matched = def.bindings
+      .map((name) => byName.get(name))
+      .filter((b): b is Binding => {
+        if (!b) return false;
+        const isHost = b.plugin_id.startsWith("host.");
+        if (def.hostOnly && !isHost) return false;
+        if (def.builtinOnly && isHost) return false;
+        return true;
+      });
+    if (!matched.length) continue;
+    for (const b of matched) used.add(b.name);
+    const params = matched.flatMap((b) =>
+      ("parameters" in b ? b.parameters : []).map((f) => ({
+        pluginId: b.plugin_id,
+        name: f.name,
+        value: f.value,
+        origin: f.origin,
+      })),
+    );
+    cards.push({
+      id: def.id,
+      section: def.section,
+      title: def.title,
+      summary: def.summary,
+      items: matched,
+      isHost: matched.every((b) => b.plugin_id.startsWith("host.")),
+      isEager: matched.some((b) => eager.includes(b.name)),
+      isProcessor: matched.some((b) => processors.includes(b.name)),
+      params,
+    });
+  }
+
+  // Fallback for any future bindings not yet listed in SEMANTIC_CARDS
+  for (const b of bindings) {
+    if (used.has(b.name)) continue;
+    const p = plugins.get(b.plugin_id);
+    const params = ("parameters" in b ? b.parameters : []).map((f) => ({
+      pluginId: b.plugin_id,
+      name: f.name,
+      value: f.value,
+      origin: f.origin,
+    }));
+    cards.push({
+      id: b.name,
+      section: b.plugin_id.startsWith("host.")
+        ? "外部模型服务"
+        : "召回、排序与交付",
+      title: p?.name ?? b.name,
+      summary: p?.description ?? "预设扩展组件。",
+      items: [b],
+      isHost: b.plugin_id.startsWith("host."),
+      isEager: eager.includes(b.name),
+      isProcessor: processors.includes(b.name),
+      params,
+    });
+  }
+
+  return cards;
+}
+
 export function PresetInventory({ slug }: { slug: string }) {
   const { bindings, processors, eager } = profile(slug);
   const [query, setQuery] = useState("");
   const [mode, setMode] = useState("全部");
   const needle = query.trim().toLowerCase();
-  const rows = groupBindings(bindings)
-    .map(({ label, items }) => ({
-      label,
-      items: items.filter((b) => {
-        const p = plugins.get(b.plugin_id);
-        const fields = "parameters" in b ? b.parameters : [];
-        if (mode === "外部模型" && p) return false;
-        if (mode === "写入自动运行" && !eager.includes(b.name)) return false;
-        if (mode === "已调整参数" && !Object.keys(b.options).length)
-          return false;
-        return [
-          label,
-          b.name,
-          b.plugin_id,
-          p?.name,
-          p?.description,
-          ...fields.map((f) => f.name),
-        ]
-          .join(" ")
-          .toLowerCase()
-          .includes(needle);
-      }),
-    }))
-    .filter((x) => x.items.length);
-  const selected = rows.flatMap((x) => x.items);
-  const builtin = selected.filter((b) => plugins.has(b.plugin_id));
+
+  const allCards = buildSemanticCards(bindings, processors, eager);
+  const filtered = allCards.filter((card) => {
+    if (mode === "外部模型" && !card.isHost) return false;
+    if (mode === "写入自动运行" && !card.isEager) return false;
+    if (
+      mode === "已调整参数" &&
+      !card.params.some((f) => f.origin === "预设指定")
+    )
+      return false;
+    if (!needle) return true;
+    const haystack = [
+      card.section,
+      card.title,
+      card.summary,
+      ...card.items.flatMap((b) => [
+        b.name,
+        b.plugin_id,
+        plugins.get(b.plugin_id)?.name ?? "",
+        plugins.get(b.plugin_id)?.description ?? "",
+      ]),
+      ...card.params.flatMap((f) => [f.name, PARAM_LABELS[f.name] ?? ""]),
+    ]
+      .join(" ")
+      .toLowerCase();
+    return haystack.includes(needle);
+  });
+
+  const sections = SECTION_ORDER.map((title) => ({
+    title,
+    cards: filtered.filter((c) => c.section === title),
+  })).filter((s) => s.cards.length > 0);
+
+  const uniquePlugins = new Set(
+    filtered
+      .flatMap((c) => c.items)
+      .filter((b) => plugins.has(b.plugin_id))
+      .map((b) => b.plugin_id),
+  );
+  const hostCount = filtered.filter((c) => c.isHost).length;
+
   return (
     <section className="mp-inventory">
-      <label>
-        搜索插件或参数名
-        <input
-          type="search"
-          placeholder="例如：画像、vector.search、overlap、query_timeout_seconds"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-      </label>
-      <div role="group" aria-label="插件筛选">
-        {["全部", "已调整参数", "写入自动运行", "外部模型"].map((m) => (
-          <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)}>
-            {m}
-          </button>
-        ))}
+      <div className="mp-toolbar">
+        <label className="mp-search">
+          <span>搜索功能、插件 ID 或参数名</span>
+          <input
+            type="search"
+            placeholder="例如：画像、vector.search、overlap、query_timeout_seconds"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </label>
+        <div role="group" aria-label="能力筛选" className="mp-filters">
+          {["全部", "已调整参数", "写入自动运行", "外部模型"].map((m) => (
+            <button
+              key={m}
+              aria-pressed={mode === m}
+              onClick={() => setMode(m)}
+            >
+              {m}
+            </button>
+          ))}
+        </div>
       </div>
-      <p role="status">
-        共 {selected.length} 项配置（
-        {new Set(builtin.map((b) => b.plugin_id)).size} 种内置插件 ·{" "}
-        {selected.length - builtin.length} 类外部模型）
+
+      <p role="status" className="mp-summary-bar">
+        显示 {filtered.length} 项能力（{uniquePlugins.size} 种内置插件
+        {hostCount > 0 ? ` · ${hostCount} 类外部模型` : ""}）
       </p>
-      {!selected.length && (
+
+      {!filtered.length && (
         <button
+          type="button"
+          className="mp-reset-btn"
           onClick={() => {
             setQuery("");
             setMode("全部");
@@ -506,87 +825,127 @@ export function PresetInventory({ slug }: { slug: string }) {
           没有匹配项，清除筛选
         </button>
       )}
-      {rows.map(({ label, items }) => (
-        <section key={label}>
+
+      {sections.map(({ title, cards }) => (
+        <div key={title} className="mp-sec">
           <h3>
-            {label} · {items.length}
+            {title} <span>{cards.length}</span>
           </h3>
-          {items.map((b) => {
-            const p = plugins.get(b.plugin_id);
-            const fields = "parameters" in b ? b.parameters : [];
-            const changed = fields.filter((f) => f.origin === "预设指定");
-            const deps = Object.entries(b.dependencies);
-            return (
-              <article
-                key={b.name}
-                id={"binding-" + b.name}
-                data-binding={b.name}
-                className="mp-row"
-              >
-                <div>
-                  <Implementation binding={b} />{" "}
-                  <strong title="配置实例名">{b.name}</strong>
-                </div>
-                <small>
-                  {p?.name ?? "宿主外部模型"}
-                  {processors.includes(b.name) &&
-                    (eager.includes(b.name)
-                      ? " · 写入自动运行"
-                      : " · 按需触发")}
-                </small>
-                <div>
-                  {p?.description ??
-                    (
-                      {
-                        model: "生成模型，用于画像、演化与经验整理。",
-                        ranker: "外部重排器；未注入时自动回退至 budget.rank。",
-                        embedding: "嵌入模型，用于向量索引和查询编码。",
-                      } as Record<string, string>
-                    )[b.name]}
-                </div>
-                {deps.length > 0 && (
-                  <div className="mp-deps">
-                    协作组件：
-                    {deps.map(([role, dep]) => (
-                      <span key={role}>
-                        {role} →{" "}
-                        {(Array.isArray(dep) ? dep : [dep]).map((name) => (
-                          <a key={name} href={"#binding-" + name}>
-                            {name}
-                          </a>
-                        ))}
+          <div className="mp-cards">
+            {cards.map((card) => {
+              const changed = card.params.filter(
+                (f) => f.origin === "预设指定",
+              );
+              const coreItems = card.items.filter(
+                (b) =>
+                  b.plugin_id !== "review.processor" &&
+                  b.plugin_id !== "curate.processor",
+              );
+              const wrappers = card.items.filter(
+                (b) =>
+                  b.plugin_id === "review.processor" ||
+                  b.plugin_id === "curate.processor",
+              );
+              const displayItems =
+                coreItems.length > 0 ? coreItems : card.items;
+              const matchParam = Boolean(
+                needle &&
+                card.params.some((f) => f.name.toLowerCase().includes(needle)),
+              );
+              return (
+                <article
+                  key={card.id}
+                  id={"cap-" + card.id}
+                  data-card={card.id}
+                  data-bindings={card.items.map((b) => b.name).join(",")}
+                  className="mp-cap-card"
+                >
+                  <div className="mp-cap-head">
+                    <strong>{card.title}</strong>
+                    <div className="mp-cap-badges">
+                      {card.isEager && (
+                        <span className="mp-badge is-auto">写入自动运行</span>
+                      )}
+                      {!card.isEager && card.isProcessor && (
+                        <span className="mp-badge">按需触发</span>
+                      )}
+                      {card.isHost && (
+                        <span className="mp-badge is-host">宿主注入</span>
+                      )}
+                      {changed.length > 0 && (
+                        <span className="mp-badge is-tuned">已调参数</span>
+                      )}
+                    </div>
+                  </div>
+
+                  <p className="mp-cap-desc">{card.summary}</p>
+
+                  <div className="mp-cap-plugins">
+                    {displayItems.map((b) => (
+                      <span key={b.name} className="mp-plugin-pill">
+                        <Implementation binding={b} />
+                      </span>
+                    ))}
+                    {wrappers.map((w) => (
+                      <span
+                        key={w.name}
+                        className="mp-plugin-pill is-wrapper"
+                        title="由该处理器驱动消费偏移与提交"
+                      >
+                        执行器：
+                        <Implementation binding={w} />
                       </span>
                     ))}
                   </div>
-                )}
-                {changed.map((f) => (
-                  <div key={f.name}>
-                    <code>
-                      {f.name} = {JSON.stringify(f.value)}
-                    </code>
-                  </div>
-                ))}
-                {fields.length > 0 && (
-                  <details
-                    open={Boolean(
-                      needle && fields.some((f) => f.name.includes(needle)),
-                    )}
-                  >
-                    <summary>全部参数（{fields.length}）</summary>
-                    {fields.map((f) => (
-                      <div key={f.name}>
-                        <small>{f.origin}</small>{" "}
-                        <code>
-                          {f.name} = {JSON.stringify(f.value)}
-                        </code>
-                      </div>
-                    ))}
-                  </details>
-                )}
-              </article>
-            );
-          })}
-        </section>
+
+                  {changed.length > 0 && (
+                    <div className="mp-param-highlights">
+                      {changed.map((f) => (
+                        <div key={f.pluginId + f.name} className="mp-param-kv">
+                          <span>{PARAM_LABELS[f.name] ?? f.name}</span>
+                          <code>
+                            {f.name} = {JSON.stringify(f.value)}
+                          </code>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {card.params.length > 0 && (
+                    <details className="mp-param-details" open={matchParam}>
+                      <summary>展开全部参数（{card.params.length}）</summary>
+                      <table className="mp-param-table">
+                        <thead>
+                          <tr>
+                            <th>参数</th>
+                            <th>当前值</th>
+                            <th>来源</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {card.params.map((f) => (
+                            <tr
+                              key={f.pluginId + "." + f.name}
+                              data-origin={f.origin}
+                            >
+                              <td>
+                                <code>{f.name}</code>
+                              </td>
+                              <td>
+                                <code>{JSON.stringify(f.value)}</code>
+                              </td>
+                              <td>{f.origin}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </details>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        </div>
       ))}
     </section>
   );

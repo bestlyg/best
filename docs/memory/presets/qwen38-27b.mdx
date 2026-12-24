@@ -64,9 +64,15 @@ import SequenceDiagram from "../../../theme/SequenceDiagram"
 
 <PresetBindings slug="qwen38-27b" />
 
-## 不调用模型也能核对装配 {#verify}
+## 代码接入与离线核对 {#verify}
 
-在仓库根目录保存为 `inspect_preset.py`，执行 `uv run --locked python inspect_preset.py`。比较是否注入重排器。此程序不读取部署环境，不执行真实推理。
+实际调用时，应用只需传入实现对应接口的生成模型、嵌入模型和可选重排器对象：
+
+```text
+BestMemory(preset="qwen38-27b", model=model, embedding=embedding, reranker=ranker, environ={})
+```
+
+如果不确定某次上线实际加载了哪些插件、是否启用了外部重排器，可用 `resolve_config` 在**不连接模型服务**的情况下离线核对（仓库根目录执行）：
 
 ```python
 from best_memory import resolve_config
@@ -77,12 +83,14 @@ for injected in (False, True):
     print(len(ids), ids["ranker"], ",".join(cfg.eager_processors))
 ```
 
+预期输出（第一行未传外部重排器时自动回退为内置 `budget.rank`，第二行注入后切换为 `host.ranker`，两者默认写入均只自动运行 `profile`）：
+
 ```text
 29 budget.rank profile
 29 host.ranker profile
 ```
 
-实际调用时，`BestMemory(preset="qwen38-27b", model=model, embedding=embedding, reranker=ranker, environ={})` 接受实现相应 Python 接口的宿主对象，不接受三个模型名字符串。需要后台演化时可显式 `await app.engine.run_processor(access, space, "evolution")`。仅执行这一步不会自动为检索添加更新关系扩展器。
+如需运行偏好演化任务，可显式调用 `await app.engine.run_processor(access, space, "evolution")`。
 
 ## 哪些能力不属于这张图
 
