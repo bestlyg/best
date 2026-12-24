@@ -20,7 +20,7 @@ dependencies = { delegate = "focused_passage_shortlist" }
 
 [bindings.focused_passage_shortlist]
 plugin_id = "cross_encoder.passages"
-options = { max_pairs = 64, max_passages = 12, min_score_margin = 0.12 }
+options = { max_pairs = 64, max_passages = 12, min_score_margin = 0.12, max_cutoff_score = 0.35 }
 dependencies = { scorer = "passage_scorer", candidate_filter = "ranked_passage_links" }
 
 [bindings.ranked_passage_links]

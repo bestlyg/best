@@ -847,6 +847,7 @@ class CrossEncoderPassageConfig:
     timeout_seconds: float | None = None
     min_top_score: float | None = None
     min_score_margin: float | None = None
+    max_cutoff_score: float | None = None
 
     def __post_init__(self):
         if (type(self.max_pairs) is not int or type(self.max_passages) is not int
@@ -870,6 +871,10 @@ class CrossEncoderPassageConfig:
             or self.min_score_margin < 0
         ):
             raise ValueError("Expected a nonnegative finite passage score margin")
+        if self.max_cutoff_score is not None and (
+            type(self.max_cutoff_score) not in (int, float) or not isfinite(self.max_cutoff_score)
+        ):
+            raise ValueError("Expected a finite maximum passage cutoff score")
 
 
 def _slice_passages(
@@ -952,8 +957,11 @@ class CrossEncoderPassageFilter(PassageFilter):
             return None
         if self.config.min_score_margin is not None and top_score - median(scores) < self.config.min_score_margin:
             return None
+        picked = nlargest(self.config.max_passages, range(len(units)), key=scores.__getitem__)
+        if self.config.max_cutoff_score is not None and scores[picked[-1]] > self.config.max_cutoff_score:
+            return None
         chosen: dict[Ref, list[TextSpan]] = defaultdict(list)
-        for index in sorted(nlargest(self.config.max_passages, range(len(units)), key=scores.__getitem__)):
+        for index in sorted(picked):
             ref, chunk = units[index]
             chosen[ref].append(TextSpan(chunk.start_char, chunk.end_char))
         return {ref: tuple(spans) for ref, spans in chosen.items()}

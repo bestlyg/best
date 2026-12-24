@@ -44,6 +44,9 @@ class FocusedShortlistTests(unittest.IsolatedAsyncioTestCase):
             {"min_score_margin": -0.01},
             {"min_score_margin": float("inf")},
             {"min_score_margin": False},
+            {"max_cutoff_score": float("nan")},
+            {"max_cutoff_score": float("-inf")},
+            {"max_cutoff_score": True},
         ):
             with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
                 CrossEncoderPassageConfig(**kwargs)
@@ -87,6 +90,22 @@ class FocusedShortlistTests(unittest.IsolatedAsyncioTestCase):
             candidate_filter=candidate_filter,
         )
         self.assertIsNone(await top_gated.select("q", passages))
+
+        # 4) max_cutoff_score 截断溢出保护：高分候选多于 max_passages 时自动弃权保宽，稀疏高分正常收窄
+        dense = _StaticScorer([0.99, 0.92, 0.81, 0.05, 0.04, 0.02])
+        cutoff_gated = CrossEncoderPassageFilter(
+            CrossEncoderPassageConfig(max_pairs=16, max_passages=2, min_score_margin=0.12, max_cutoff_score=0.35),
+            dense,
+            candidate_filter=candidate_filter,
+        )
+        self.assertIsNone(await cutoff_gated.select("recommend movies across preferences", passages))
+        sparse = _StaticScorer([0.99, 0.25, 0.03, 0.02, 0.01, 0.01])
+        cutoff_sparse = CrossEncoderPassageFilter(
+            CrossEncoderPassageConfig(max_pairs=16, max_passages=2, min_score_margin=0.12, max_cutoff_score=0.35),
+            sparse,
+            candidate_filter=candidate_filter,
+        )
+        self.assertEqual(await cutoff_sparse.select("single fact lookup", passages), {ref: (spans[0], spans[1])})
 
     async def test_long_source_min_sources_skips_scorer_for_isolated_long_turns(self):
         space = SpaceRef("t", "s")
