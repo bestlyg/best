@@ -327,6 +327,14 @@ python3 benchmarks/native_slice_ledger.py --coverage --paired-test --missing-pai
 - **关键运行指标**：**100/100** 题自动触发精排收窄，入模中位字符由官方基线 **41,555** 降至 **829**（−98.0%，`agentmemory` 为 **6,282**）；参考字面覆盖由 **68/100** 升至 **100/100**（`agentmemory` 为 **98/100**）；10 Token 输出截断由 **70/100** 降至 **2/100**（`agentmemory` 为 **10/100**）；在线召回 P50／P95／P99 为官方基线 **1,284.86 / 1,904.36 / 2,683.49 ms**、统一候选 **2,313.63 / 2,918.88 / 4,731.35 ms**。
 - **原生回执 SHA-256**：`candidate/factcon-sh262k.json` 为 `0c491f5a5e7e46695aaaa1d44e0d22f3dbbeb118e41c29d6983d39830b6eb274`、`official/factcon-sh262k.json` 为 `bdaace52b078a5b2c4b577de7ea70577180c09143282db416745dc8557dbeba1`、`candidate/independent-native.json` 为 `76374943b62baf031dbed4d9b727c518b4bc48e3a0a8cacbe7641cd86bd8bcef`、`official/independent-native.json` 为 `46b3dc1a1a0857504f6cfa7e20f51c52b7abae881624993ba376157111a56cbb`。
 
+### LongMemEval-S 120 历史 `projected_session_cohesion` 同题原生消融（2026-12-24，119/120 共同有效）
+
+在 24 上基于主仓提交 `07e0148` 用 `benchmarks/replay_dialogue_composition.py --answer-native` 与 `--audit-native` 对全部 120 份独立公开开发历史执行同题配对（回执目录 `longmem-cohesion-native-120-07e0148-PLxLEiG4`），基线 `budget.compose` 120/120 逐字节复现归档交付，候选加载 [advanced_session_cohesion.toml](../examples/advanced_session_cohesion.toml)（`source_projection.compose(k=60, retain_derived=true)` + `session_cohesion.compose(max_sessions=8, max_followups=6, max_session_chars=4096)`）：
+
+- **主成绩**：计划 **120** 对、尝试 **120** 对、无效 **1** 对（`3a704032` 候选 `EmptyLengthLimitError`）、共同有效 **119/120** 对。`projected_session_cohesion` **107/119（89.92%）**、基线 `budget.compose` **107/119（89.92%）**，持平（**5 胜、109 平、5 负**，`mcnemar_p=1.0`，独立历史重抽 95% 区间 `[−5.04, +5.04]` 个百分点），因未优于基线不计入迭代效果对比表。
+- **逐题机制归因**：全部 **5 道净胜题**均由缺失原话补齐驱动（`d01c6aa8` 1/2→2/2、`10d9b85a` 1/2→2/2、`gpt4_88806d6e` 1/2→2/2、`9d25d4e0` 2/5→5/5、`gpt4_7fce9456` 3/6→6/6）；而 **5 道净负题**中，`gpt4_468eb063` 因提前插入同会话跟进把原唯一标注挤出预算（1/1→0/1，条数 76→102），其余 4 道（`9ee3ecd6` 79→103 条、`gpt4_2f56ae70` 37→100 条、`gpt4_93159ced_abs` 50→111 条、`09d032c9` 62→112 条）在标注覆盖未降的情况下因交付条数大幅膨胀引入干扰。该结果表明当前 `session_cohesion(max_sessions=8, max_followups=6)` 预占过多预算，下一步应单测无膨胀的纯 `source_projection.compose(k=60, retain_derived=true)`（离线已达 213/218）并精简统一候选。
+- **原生与复核回执 SHA-256**：`native.json` 为 `4ded35a53721cb1cf14ebebaf328ed70d35c2bad43657588f9eddaa938c3d330`、`replay.json` 为 `4040b2518ff2983a3d299be1a3bb423312f347acda3b70c2e3d4c72a6d684420`，`--audit-native` 退出 0 且全部复核通过。
+
 ### ALFWorld 20 局统一行动候选同提交原生对照（2026-12-24，20/20 独立重放核验）
 
 在 24 上基于主仓提交 `8532980`（`ActionExampleComposer(max_examples=2)` + [advanced_unified_action_candidate.toml](../examples/advanced_unified_action_candidate.toml)）以隔离资产根 `alfworld-24-streamicl-Tpw90cqf/root` 运行 `check-20` 同题序两轮配对（回执目录 `alfworld-unified-action-20-8532980-3PbNZW6O`），两轮均经 `replay_alfworld.py` 独立环境重放核验 **20/20** 有效：
