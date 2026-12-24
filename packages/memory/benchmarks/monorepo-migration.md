@@ -275,6 +275,19 @@ python3 benchmarks/native_slice_ledger.py --coverage --paired-test --missing-pai
 - PersonaMem-v2：`persona: ready`（远端回执 `manual-99zZbhXx`）。
 - ALFWorld（指定隔离资产根 `alfworld-24-streamicl-Tpw90cqf/root` 与 `--alfworld-baseline skill_nudge_stream_icl`）：`alfworld: ready`（远端回执 `manual-wXg0IzBm`）。
 
+### FactCon 32K 同提交三方原生实测（2026-12-24，100/100 共同有效）
+
+在 24 上基于主仓提交 `303757a`（同一模型 `qwen38_27b_junlian_tp4`、同一共享网关、同一 Conan-embedding-v1 与 alime-reranker-large-zh、同一 48,000 字符／160 条预算及 10 Token 官方答题上限、同一 `dev-pool` 冻结题单）完成端到端三方原生配对（回执目录 `factcon-sh32k-unified-3way-303757a-mp5ebilB`）：阶段 1 用 `examples.evaluation_candidate:shared_advanced_from_config` 加载单套跨基准配置 `examples/advanced_unified_candidate.toml` 并从空库新跑原生 `agentmemory`；阶段 2 用 `examples.evaluation_candidate:advanced_with_shared_reranker` 复跑官方共享重排基线并复用阶段 1 的同提交 `agentmemory` 对照；阶段 3 用 `$B/venv/bin/python`（`nltk==3.9.1`）对两臂分别执行 `replay_screen_grades.py --reference-coverage` 独立原生复判（两臂各 200/200 项判分全部一致，三臂 100/100 对均有效，归于同一份已接触公开开发历史）。
+
+### 迭代效果对比表
+
+| 基准 / 子任务 / 指标 | 预设版本与提交 | 共同有效 / 计划 | 旧版 | 迭代版 | 相对旧版变化 | 原生竞品与成绩 | 相对竞品变化 | 对旧版胜 / 平 / 负 | 报告或回执 |
+| --- | --- | ---: | ---: | ---: | ---: | --- | ---: | --- | --- |
+| MemoryAgentBench / FactCon 32K 单跳 / SubEM（单份公开开发历史） | 统一候选实验版 `advanced_unified_candidate.toml`（`303757a`，`shared_advanced_from_config`）对照同提交 `advanced_with_shared_reranker`（历史最佳定向选配 `8d3bb50` 为 95/100） | 100 / 100 | 38.00%（38/100） | 94.00%（94/100） | +56.00 个百分点（`p=3.18e-15`） | 原生 agentmemory 83.00%（83/100） | +11.00 个百分点（14 胜、83 平、3 负，`p=0.0127`） | 58 / 40 / 2 | 24 `factcon-sh32k-unified-3way-303757a-mp5ebilB/three-way-audit.json` |
+
+- **关键运行指标**：入模中位字符由官方基线 **34,462** 降至统一候选 **1,018.5**（`agentmemory` 为 **6,239.5**），99/100 题触发置信精排收窄；参考字面覆盖由 **82/100** 升至 **99/100**（`agentmemory` 为 **100/100**）；10 Token 输出截断由 **45/100** 降至 **1/100**（`agentmemory` 为 **5/100**）；在线召回 P50／P95／P99 为官方基线 **378.64 / 581.76 / 758.01 ms**、统一候选 **591.39 / 912.31 / 1,122.15 ms**（增加一次 `alime` 片段精排）。
+- **原生回执 SHA-256**：`candidate/factcon-sh32k.json` 为 `b3c5b86f2a746601dee5419e03a72552d5966ce8b0f0be1ae655db781fe2ace3`、`official/factcon-sh32k.json` 为 `7074aa374fbf4bf98bcc56f65e2988ead01c6830deb11e9626ee89665928159f`、`candidate/independent-native.json` 为 `acfd7060df29a646b73930bd37d62d97e1e88cf07f98287b2476748ba659d174`、`official/independent-native.json` 为 `452a633cab70f5bca80f830ea27fd2ccff3b9a30667f9d83c6500db8dffb55e9`。
+- **口径说明**：本轮验证单套跨基准配置（未携带基准名或题型提示）在 FactCon 32K 上端到端复现了长文档精确取证收益并显著超越同环境原生 `agentmemory`（+11.00 pp），同时离线回放已证明该套配置在 InfBench 摘要 25/25 自动弃权保宽。该批 100 题来自同一份已接触公开开发历史，不直接等同于多历史泛化结论；默认 `qwen38-27b@1.0.0` 保持不变，待补齐 InfBench / EventQA / 对话与 ALFWorld 的跨基准原生复验后再决策是否晋升默认预设。
 ## 下一步
 
 1. LongMemEval-S 1–115 已结算（22 段），共同有效 **111/115** 对（95/111 对 85/111，+9.01 个百分点，16 胜、89 平、6 负，探索性 `p=0.0525`），其中 **101** 对具备逐题匹配原题的出站查询摘要（87/101 对 77/101，+9.90 个百分点），双口径均已跨过 100 对开发池门槛。24 上 `longmem-native-history-76-120-pool-vrwprovp` 仅余最后一段 116–120 收尾，共享准入未改动，未结算段不计分。以下保留原 1–65 阶段的敏感性分析：当时 61 个共同有效配对之外，3 对因形成失败未评分，1 对因对照答题失败无效。即使把这 4 对全部假设为候选落后，65 个计划题上的净差仍为 +1 题；全部假设为候选领先则为 +9 题（+1.54 至 +13.85 个百分点）。这是缺失配对的最坏／最好情形界限，不是置信区间，也不替代共同有效口径。在 24 核对冻结开发归档：120 个题目键均唯一、每段历史恰好一题，且与归档题目集合一致。续跑从零基 `--history-offset 65` 起沿冻结顺序分片，每段 5 题（66–70、71–75，依此类推至 116–120，对应偏移 65、70、…、115）；已在 24 核对这 55 个题目键与现有原生分片检索回执无重叠。已用原冻结运行器离线重建续跑范围 66–120 的 **55/55** 份候选入模正文：逐题摘要验证通过，长度 47,948–47,999 字符，均未超过 48,000 字符预算。主仓 `c1fecbc` 的 `frozen_inputs` 另以偏移 65、数量 55 核验整个续跑范围，返回 55 个非空上下文与 55 段独立历史；所选题单摘要为 `7c7647ba63f9f27149f1820e4182d1b3c6b3a27ea4f6060574c4937a998f1471`。该复核不调用模型、不运行 MemOS。
