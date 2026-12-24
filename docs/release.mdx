@@ -2,7 +2,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 # 构建与发布
 
-当前源码版本为 BestVFS `0.1.1` 和 BestSandbox `0.11.1`。
+当前源码版本为 BestVFS `0.1.1` 和 BestSandbox `0.11.2`。
 
 ## 为远程执行准备模块 {#guest-binaries}
 
@@ -90,11 +90,11 @@ python3 best-docs.zip
 
 ```sh
 uv init --bare --python 3.12
-uv add /path/to/best/dist/best_vfs-0.1.1-py3-none-any.whl /path/to/best/dist/best_sandbox-0.11.1-py3-none-any.whl 'pydantic>=2.11,<3'
+uv add /path/to/best/dist/best_vfs-0.1.1-py3-none-any.whl /path/to/best/dist/best_sandbox-0.11.2-py3-none-any.whl 'pydantic>=2.11,<3'
 pnpm init --bare
 # 新项目中将传递依赖也指向本地包。已有 overrides 时把这一项合并到原配置。
 printf 'overrides:\n  best-vfs: "file:/path/to/best/dist/best-vfs-0.1.1.tgz"\n' >> pnpm-workspace.yaml
-pnpm add /path/to/best/dist/best-vfs-0.1.1.tgz /path/to/best/dist/best-sandbox-0.11.1.tgz zod@^4
+pnpm add /path/to/best/dist/best-vfs-0.1.1.tgz /path/to/best/dist/best-sandbox-0.11.2.tgz zod@^4
 ```
 
 框架依赖由应用直接安装。参见[框架接入](./harness)。运行云端探针还需安装 `e2b@2.67.1`。独立项目可先运行 [快速示例](./guide#生成一份报告)，再接入实际服务。

@@ -10,7 +10,7 @@
 
 ## 兼容版本 {#versions}
 
-`@best-sandbox/dsh@0.11.1` 的 Web 组合包声明下列版本。用 `dsh --version` 核对。Node.js 要求 `^24.22.3 || >=26.13.1`，高于单独使用 TypeScript SDK 的要求。建议使用 `0.3.0-rc.4`。
+`@best-sandbox/dsh@0.11.2` 的 Web 组合包声明下列版本。用 `dsh --version` 核对。Node.js 要求 `^24.22.3 || >=26.13.1`，高于单独使用 TypeScript SDK 的要求。建议使用 `0.3.0-rc.4`。
 
 | DSH | Web 组合包 | 验证范围 |
 |---|---|---|
@@ -44,7 +44,7 @@ dsh --profile best-sandbox --host 127.0.0.1 --port 3081
 当 npm 已有同版本的三个包时，在 DSH 侧栏「插件 → 添加插件」输入 `@best-sandbox/dsh`，或用以下命令安装到已有的 Web profile。插件带上自己的 SDK 与配置组件依赖。
 
 ```sh
-dsh plugin --profile web add @best-sandbox/dsh@0.11.1
+dsh plugin --profile web add @best-sandbox/dsh@0.11.2
 ```
 
 在「插件 → BestSandbox」检查执行主机、工具执行主机和 BestSandbox 三个组件均显示「运行中」。选择了组合包但没有生效时，先查看页面诊断，再检查 `dsh.profile.bundles`。保留已有组合包，避免添加重复的执行主机。若 DSH 提示需要重启，等会话结束后重启对应 profile。
