@@ -8206,14 +8206,20 @@ class EvolutionTests(unittest.IsolatedAsyncioTestCase):
         request = RecallRequest(self.access, "personal best", 1000, 4, None, datetime.now(UTC), False, ())
         ordered = await composer.compose(request, (stale, unrelated, fresh))
         # 同层同主体按发生时间倒序，其他层的位置不动。
-        self.assertEqual([item.text for item in ordered], ["best 25:50", "best 27:12", "training plan"])
+        self.assertEqual(ordered, (fresh, unrelated, stale))
+        other = replace(fresh, ref=replace(fresh.ref, space=SpaceRef("tenant", "other")))
+        self.assertEqual(await composer.compose(request, (stale, other)), (stale, other))
+        same_time = replace(stale, occurred_at=fresh.occurred_at)
+        self.assertEqual(await composer.compose(request, (same_time, fresh)), (same_time, fresh))
         # 只按指定层排列时，未列入的层保持委托顺序。
         scoped = RecencyOrderComposer(RecencyOrderConfig(layers=("scene",)), KeepSelection())
         self.assertEqual(await scoped.compose(request, (stale, unrelated, fresh)), (stale, unrelated, fresh))
         # 原子交付组不参与调序，超出预算时也保留委托顺序。
         earlier = row("runner", "group early", 21)
-        later = row("runner", "group late", 27, group=(earlier.ref,))
-        grouped = (replace(earlier, delivery_group=(earlier.ref, later.ref)), later, unrelated)
-        self.assertEqual(await composer.compose(request, grouped), grouped)
-        tight = RecallRequest(self.access, "personal best", 1, 4, None, datetime.now(UTC), False, ())
+        later = row("runner", "group late", 27)
+        pair = (earlier.ref, later.ref)
+        grouped = (replace(earlier, delivery_group=pair), replace(later, delivery_group=pair))
+        self.assertEqual(await composer.compose(request, (stale, *grouped, fresh)), (fresh, *grouped, stale))
+        tight = replace(request, budget=sum(len(e.text) for e in (stale, unrelated, fresh)),
+                        overhead=lambda item, i: int(item is fresh and i == 0))
         self.assertEqual(await composer.compose(tight, (stale, unrelated, fresh)), (stale, unrelated, fresh))

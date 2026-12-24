@@ -128,32 +128,26 @@ class RecencyOrderComposer(EvidenceComposer):
         if len(selected) < 2:
             return selected
         allowed = frozenset(self.config.layers)
-        groups: dict[tuple[str, str], list[int]] = {}
+        groups: dict[tuple[SpaceRef, str, str], list[int]] = {}
         for i, row in enumerate(selected):
             # 原子组、无主体或无发生时间的条目沿用委托顺序，不把不同时间的原文并进同一交付组。
-            if row.delivery_group or not row.subject or row.occurred_at is None:
+            if row.delivery_group or not row.subject.strip() or row.occurred_at is None:
                 continue
             if allowed and (row.layer or "") not in allowed:
                 continue
-            groups.setdefault((row.layer or "", row.subject), []).append(i)
-        movable = {key: positions for key, positions in groups.items() if len(positions) > 1}
-        if not movable:
+            groups.setdefault((row.ref.space, row.layer or "", row.subject), []).append(i)
+        # 只在原槽位内交换；同名主体不能跨空间调序，时间相同则保留原排名。
+        ordered = list(selected)
+        for positions in groups.values():
+            if len(positions) < 2:
+                continue
+            recent = sorted(positions, key=lambda i: selected[i].occurred_at, reverse=True)
+            for dest, source in zip(positions, recent, strict=True):
+                ordered[dest] = selected[source]
+        if all(a is b for a, b in zip(ordered, selected, strict=True)):
             return selected
-        # 只有同一层的同一主体才互为更新关系，跨主体的顺序不动。
-        reordered = {
-            key: sorted(positions, key=lambda i: (-selected[i].occurred_at.timestamp(), i))
-            for key, positions in movable.items()
-        }
-        blocks = {positions[0]: reordered[key] for key, positions in movable.items()}
-        moved = {i for positions in movable.values() for i in positions[1:]}
-        ordered = tuple(
-            item
-            for i, row in enumerate(selected)
-            if i not in moved
-            for item in ([selected[j] for j in blocks[i]] if i in blocks else [row])
-        )
         # 调序会改变标题或分隔符费用，超出预算时保留委托已选好的顺序。
-        return ordered if sum(request.cost(item, i) for i, item in enumerate(ordered)) <= request.budget else selected
+        return tuple(ordered) if sum(request.cost(item, i) for i, item in enumerate(ordered)) <= request.budget else selected
 
 
 @dataclass(frozen=True, slots=True)
