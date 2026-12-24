@@ -287,86 +287,20 @@ export default defineConfig({
       "/vfs": vfsSidebar,
       "/memory/plugins/": [
         chapter("BestMemory", [
-          ["插件全景与预设对比", "/memory/plugins"],
-          ["记忆分层与证据链", "/memory/layers"],
-          ["架构与数据流", "/memory/architecture"],
+          ["全部文档", "/memory#directory"],
+          ["插件目录与预设对比", "/memory/plugins"],
+          ["抽象接口与实现类", "/memory/abstractions"],
+          ["自定义重排教程", "/memory/extensions"],
         ], false),
         ...memoryCatalog.groups.map((group) => chapter(group,
           memoryCatalog.rows.filter((p) => p.group === group).map((p) => [p.id, "/memory/plugins/" + p.slug]),
         )),
       ],
-      "/memory": [
-        chapter(
-          "BestMemory",
-          [
-            ["产品概览", "/memory"],
-            ["快速开始", "/memory/guide"],
-            ["按任务选择接入方式", "/memory/integration"],
-          ],
-          false,
-        ),
-        chapter(
-          "核心概念",
-          [
-            ["来源、记忆与证据", "/memory/concepts"],
-            ["架构与数据流", "/memory/architecture"],
-            ["抽象接口与插件实现", "/memory/abstractions"],
-            ["记忆分层与证据链", "/memory/layers"],
-            ["插件全景与预设对比", "/memory/plugins"],
-            ["版本和权限", "/memory/access"],
-            ["形成与召回", "/memory/retrieval"],
-          ],
-          false,
-        ),
-        chapter(
-          "配置与 API",
-          [
-            ["预设与模型依赖", "/memory/presets"],
-            ["配置文件与留存策略", "/memory/configuration"],
-            ["核心数据结构", "/memory/structures"],
-            ["写入与查询参数", "/memory/parameters"],
-            ["Python 与 TypeScript API", "/memory/api"],
-          ],
-          false,
-        ),
-        chapter(
-          "应用接入",
-          [
-            ["SDK：更正与撤回", "/memory/sdk"],
-            ["HTTP 服务", "/memory/http"],
-            ["视图定义与目录示例", "/memory/views"],
-            ["BestVFS 授权视图", "/memory/vfs"],
-            ["接入 BestSandbox", "/memory/sandbox"],
-          ],
-          false,
-        ),
-        chapter("源码与存储架构", [
-          ["源码地图与核心类", "/memory/code"],
-          ["写入、形成与召回调用链", "/memory/call-paths"],
-          ["SQLite 表结构与正文存储", "/memory/storage"],
-          ["全文与向量索引", "/memory/indexing"],
-        ]),
-        chapter("算法与扩展", [
-          ["记忆形成与事实更新", "/memory/formation"],
-          ["检索、融合与重排", "/memory/ranking"],
-          ["选择扩展点与自定义重排", "/memory/extensions"],
-          ["二次开发与测试", "/memory/development"],
-        ]),
-        chapter("运行与部署", [
-          ["后台调度与并发", "/memory/scheduling"],
-          ["事件、进度与召回跟踪", "/memory/events"],
-          ["私有化部署与性能调优", "/memory/deployment"],
-        ]),
-        chapter(
-          "验证与排错",
-          [
-            ["写入和召回排错", "/memory/troubleshooting"],
-            ["双端验证范围", "/memory/parity"],
-            ["评估与基准", "/memory/benchmarks"],
-          ],
-          false,
-        ),
-      ],
+      "/memory": memoryGuide.map(({ title, pages }, index) => {
+        const links: [string, string][] = pages.map(([label, slug]) => [label, "/memory/" + slug]);
+        if (!index) links.unshift(["产品与文档目录", "/memory"]);
+        return chapter(title, links, index > 1);
+      }),
       "/toml": referenceSidebar("toml"),
       "/api/python": referenceSidebar("python"),
       "/api/typescript": referenceSidebar("typescript"),
