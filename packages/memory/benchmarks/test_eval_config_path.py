@@ -62,3 +62,22 @@ def test_local_clone_uses_git_repository_root(tmp_path, layout):
     subprocess.run(["git", "clone", "--quiet", "--local", "--no-checkout", str(clone_source), str(checkout)], check=True)
     subprocess.run(["git", "-C", str(checkout), "checkout", "-q", "--detach", "HEAD"], check=True)
     assert (ns["checkout_root"](checkout) / "scripts/marker.txt").read_text() == "ok"
+
+
+@pytest.mark.parametrize("panel", ["math", "shopping", "search"])
+def test_arena_command_includes_vfs_source_on_pythonpath(tmp_path, panel):
+    import os
+    import sys
+
+    benchmarks_dir = str(Path(__file__).resolve().parent)
+    if benchmarks_dir not in sys.path:
+        sys.path.insert(0, benchmarks_dir)
+    from full_protocol import arena_command
+
+    _, pythonpath, _ = arena_command(panel, tmp_path)
+    entries = pythonpath.split(os.pathsep)
+    expected_vfs = str(Path(__file__).resolve().parents[2] / "vfs" / "python" / "src")
+    assert expected_vfs in entries
+    assert str(tmp_path / "arena-deps") in entries
+    if panel == "search":
+        assert str(tmp_path / "memoryagentbench-deps") in entries

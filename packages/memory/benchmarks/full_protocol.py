@@ -32,7 +32,12 @@ def arena_command(panel, root):
     receipts = root / "receipts"
     embedding = root / "models/multilingual-e5-small"
     opts = ["--upstream", root / "upstream/MemoryArena", "--memory-profile", "recommended"]
-    pythonpath = ["src", "benchmarks", str(root / "arena-deps")]
+    pythonpath = [
+        "src",
+        "benchmarks",
+        str(Path(__file__).resolve().parents[2] / "vfs" / "python" / "src"),
+        str(root / "arena-deps"),
+    ]
     venv = "omni-venv"
     baseline = "long_context"
     if panel == "math":
@@ -47,7 +52,7 @@ def arena_command(panel, root):
                  "--worker-python", root / "assets/memoryarena-shopping-python39/bin/python"]
     else:
         venv = "venv"
-        pythonpath.insert(2, str(root / "memoryagentbench-deps"))
+        pythonpath.insert(3, str(root / "memoryagentbench-deps"))
         a = root / "assets/memoryarena-browsecomp-b27b02bc"
         baseline = "bm25"
         opts += ["--panels", receipts / "memoryarena-search-panels-v1", "--baseline", baseline,
