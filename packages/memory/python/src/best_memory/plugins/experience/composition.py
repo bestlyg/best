@@ -1,6 +1,7 @@
 """在原预算内交付与已选原文同源的成功示例。"""
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 
 from ...models import Evidence, MemoryRef, SourceRef
 from ...ports import SemanticStore
@@ -8,34 +9,61 @@ from ...recall_session import CompositionDecision, RecallRequest
 from ..retrieval.composition import EvidenceComposer
 
 
-class ActionExampleComposer(EvidenceComposer):
-    """在首条同源原文的位置放入一个成功示例，按配置保留或替换原文。"""
+@dataclass(frozen=True, slots=True)
+class ActionExampleCompositionConfig:
+    """限制单次召回交付的同源成功示例数量上限。"""
 
-    def __init__(self, delegate: EvidenceComposer, *, replace_sources: bool) -> None:
+    max_examples: int = 1
+
+    def __post_init__(self) -> None:
+        if type(self.max_examples) is not int or self.max_examples < 1:
+            raise ValueError("Action example limit must be a positive integer")
+
+
+class ActionExampleComposer(EvidenceComposer):
+    """按排名在首条同源原文的位置放入最多 max_examples 个成功示例，按配置保留或替换原文。"""
+
+    def __init__(self, delegate: EvidenceComposer, *, replace_sources: bool, max_examples: int = 1) -> None:
+        config = ActionExampleCompositionConfig(max_examples=max_examples)
         self.delegate = delegate
         self.replace_sources = replace_sources
+        self.max_examples = config.max_examples
 
     async def compose(self, request: RecallRequest, ranked: Sequence[Evidence]) -> tuple[Evidence, ...]:
         selected = tuple(await self.delegate.compose(request, ranked))
-        if any(item.layer == "example" for item in selected):
+        delivered_examples = sum(1 for item in selected if item.layer == "example")
+        if delivered_examples >= self.max_examples:
             return selected
-        originals = {item.ref: index for index, item in enumerate(selected)
-                     if isinstance(item.ref, SourceRef) and not (item.spans or item.delivery_group or item.request_only)}
+        if not any(item.layer == "example" and isinstance(item.ref, MemoryRef) for item in ranked):
+            return selected
         observe = request.composition
-        full = not self.replace_sources and len(selected) >= request.limit
-        if observe is None and (not originals or full):
+        current = list(selected)
+        has_originals = any(
+            isinstance(item.ref, SourceRef) and not (item.spans or item.delivery_group or item.request_only)
+            for item in current
+        )
+        full = not self.replace_sources and len(current) >= request.limit
+        if observe is None and (not has_originals or full):
             return selected
         budget = request.budget
-        spent = (sum(request.cost(item, i) for i, item in enumerate(selected))
+        spent = (sum(request.cost(item, i) for i, item in enumerate(current))
                  if self.replace_sources or observe is not None else 0)
         if self.replace_sources:
             budget = min(budget, spent)
         attempt = (request.next_composition_attempt()
                    if observe is not None and request.next_composition_attempt else None)
+        delivered_refs = {item.ref for item in current}
         for rank, example in enumerate(ranked, 1):
+            if delivered_examples >= self.max_examples:
+                break
             if (example.layer != "example" or not isinstance(example.ref, MemoryRef)
-                    or example.spans or example.delivery_group or example.request_only):
+                    or example.spans or example.delivery_group or example.request_only
+                    or example.ref in delivered_refs):
                 continue
+            originals = {item.ref: index for index, item in enumerate(current)
+                         if isinstance(item.ref, SourceRef)
+                         and not (item.spans or item.delivery_group or item.request_only)}
+            full = not self.replace_sources and len(current) >= request.limit
             positions = {originals[source] for source in example.sources if source in originals}
             if not positions or full:
                 if observe is not None:
@@ -46,8 +74,8 @@ class ActionExampleComposer(EvidenceComposer):
                 continue
             first = min(positions)
             removed = positions if self.replace_sources else set()
-            composed = (*selected[:first], example,
-                        *(item for i, item in enumerate(selected[first:], first) if i not in removed))
+            composed = (*current[:first], example,
+                        *(item for i, item in enumerate(current[first:], first) if i not in removed))
             costs = [request.cost(item, i) for i, item in enumerate(composed)]
             cost = sum(costs)
             example_cost = costs[first]
@@ -60,13 +88,16 @@ class ActionExampleComposer(EvidenceComposer):
             if observe is not None:
                 remaining = request.budget - cost
                 for i in sorted(removed):
-                    item = selected[i]
+                    item = current[i]
                     observe(CompositionDecision(i + 1, item.layer, 1, "example_replaced_source", remaining,
                                                 request.cost(item, i), attempt=attempt), item.ref)
                 observe(CompositionDecision(rank, example.layer, 1, "selected", remaining,
                                             example_cost, attempt=attempt), example.ref)
-            return composed
-        return selected
+            current = list(composed)
+            spent = cost
+            delivered_examples += 1
+            delivered_refs.add(example.ref)
+        return tuple(current)
 
 
 class ActionExampleTraceComposer(EvidenceComposer):

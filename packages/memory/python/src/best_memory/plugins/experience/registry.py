@@ -6,7 +6,7 @@ from .actions import (
     ActionTraceRecorder,
 )
 from .completion import ActionCompletion, ActionCompletionConfig
-from .composition import ActionExampleComposer, ActionExampleTraceComposer
+from .composition import ActionExampleComposer, ActionExampleCompositionConfig, ActionExampleTraceComposer
 from .feedback import EvidenceFeedback
 from .feedback_lessons import FeedbackLessonConfig, FeedbackLessonProcessor
 from .lessons import ActionLessonCurator, ActionObservationConfig, ObservedActionLessonProcessor
@@ -20,12 +20,16 @@ def register_experience(registry):
     registry.add("action.trace", "action_recorder", EmptyConfig, lambda cfg: ActionTraceRecorder())
     registry.add("action.complete", "execution_memory", ActionCompletionConfig, ActionCompletion, ("recorder",))
     registry.add("action.example.curate", "curator", ActionExampleConfig, ActionExampleCurator, ("store",))
-    registry.add("action.example.replace_sources", "composer", EmptyConfig,
-                 lambda cfg, delegate: ActionExampleComposer(delegate, replace_sources=True), ("delegate",))
+    registry.add("action.example.replace_sources", "composer", ActionExampleCompositionConfig,
+                 lambda cfg, delegate: ActionExampleComposer(
+                     delegate, replace_sources=True, max_examples=cfg.max_examples,
+                 ), ("delegate",))
     registry.add("action.example.replace_trace", "composer", EmptyConfig,
                  lambda cfg, delegate, store: ActionExampleTraceComposer(delegate, store), ("delegate", "store"))
-    registry.add("action.example.keep_sources", "composer", EmptyConfig,
-                 lambda cfg, delegate: ActionExampleComposer(delegate, replace_sources=False), ("delegate",))
+    registry.add("action.example.keep_sources", "composer", ActionExampleCompositionConfig,
+                 lambda cfg, delegate: ActionExampleComposer(
+                     delegate, replace_sources=False, max_examples=cfg.max_examples,
+                 ), ("delegate",))
     registry.add("action.observations.expand", "expander", ActionObservationExpansionConfig,
                  ActionObservationExpander, ("store",))
     registry.add("evidence.feedback", "feedback", EmptyConfig, lambda cfg: EvidenceFeedback())
