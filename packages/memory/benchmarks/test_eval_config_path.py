@@ -81,3 +81,20 @@ def test_arena_command_includes_vfs_source_on_pythonpath(tmp_path, panel):
     assert str(tmp_path / "arena-deps") in entries
     if panel == "search":
         assert str(tmp_path / "memoryagentbench-deps") in entries
+
+
+def test_dbbench_recorded_database_resolves_fixture_and_user():
+    import sys
+
+    benchmarks_dir = str(Path(__file__).resolve().parent)
+    if benchmarks_dir not in sys.path:
+        sys.path.insert(0, benchmarks_dir)
+    from replay_dbbench import recorded_database
+
+    obs = "Error: execute command denied to user 'eval_aaaaaaaaaaaaaaaa'@'localhost' for routine 'fixture_bbbbbbbbbbbbbbbb.rowid'"
+    rec = "Error: execute command denied to user 'eval_51ee4e03521b5fbf'@'localhost' for routine 'fixture_fdb1c0ee7c1c4eed.rowid'"
+    assert recorded_database("fixture_bbbbbbbbbbbbbbbb", obs, rec, generated_user="eval_aaaaaaaaaaaaaaaa") == (
+        "fixture_fdb1c0ee7c1c4eed",
+        "eval_51ee4e03521b5fbf",
+    )
+    assert recorded_database("fixture_bbbbbbbbbbbbbbbb", obs, rec.replace("rowid", "other"), generated_user="eval_aaaaaaaaaaaaaaaa") is None

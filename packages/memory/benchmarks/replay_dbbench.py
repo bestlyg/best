@@ -51,14 +51,33 @@ class ReplaySession(DBToolSession):
         return SimpleNamespace(messages=[action])
 
 
-def recorded_database(generated: str, observed: str, recorded: str) -> str | None:
-    """新库名必须真实出现在工具输出中，且仅替换这一个等长标识就能解释全部差异。"""
-    offset = observed.find(generated)
-    if offset < 0:
-        return None
-    name = recorded[offset:offset + len(generated)]
-    if re.fullmatch(r"fixture_[0-9a-f]{16}", name) and observed.replace(generated, name) == recorded:
-        return name
+def recorded_database(
+    generated: str, observed: str, recorded: str, *, generated_user: str | None = None,
+) -> tuple[str, str | None] | None:
+    """新库名和临时用户名必须真实出现在工具输出中，且仅替换等长标识就能解释全部差异。"""
+    candidate = observed
+    db_name = generated
+    user_name = generated_user
+    matched = False
+    offset = candidate.find(generated)
+    if offset >= 0:
+        name = recorded[offset:offset + len(generated)]
+        if not re.fullmatch(r"fixture_[0-9a-f]{16}", name):
+            return None
+        db_name = name
+        candidate = candidate.replace(generated, db_name)
+        matched = True
+    if generated_user is not None:
+        user_offset = candidate.find(generated_user)
+        if user_offset >= 0:
+            name = recorded[user_offset:user_offset + len(generated_user)]
+            if not re.fullmatch(r"eval_[0-9a-f]{16}", name):
+                return None
+            user_name = name
+            candidate = candidate.replace(generated_user, user_name)
+            matched = True
+    if matched and candidate == recorded:
+        return db_name, user_name
     return None
 
 
@@ -91,7 +110,7 @@ def reordered_rows(observed: str, recorded: str) -> bool:
             and Counter(map(repr, left)) == Counter(map(repr, right)))
 
 
-def replay_arm(task, index, arm, official, fixture, *, identity=None):
+def replay_arm(task, index, arm, official, fixture, *, identity=None, user=None):
     """原生环境会捕获交互异常，必须同时核对终态、步数、完整消息和得分。"""
     from agentrl.worker.typings import SampleStatus
 
@@ -99,6 +118,8 @@ def replay_arm(task, index, arm, official, fixture, *, identity=None):
     database = FixtureDatabase(fixture)
     if identity is not None:
         database.database = identity
+    if user is not None:
+        database.user = user
     # 上游评分器会把答案和标签直接打印到标准输出，审计日志仅保留汇总。
     with patch.object(official, "MySQLDatabase", return_value=database), redirect_stdout(None):
         result = asyncio.run(session.run_sample(task, index))
@@ -108,11 +129,14 @@ def replay_arm(task, index, arm, official, fixture, *, identity=None):
             fields = sorted(k for k in observed.keys() | recorded.keys()
                             if k not in observed or k not in recorded or observed[k] != recorded[k])
             tool_output = observed["role"] == "tool" and fields == ["content"]
-            if tool_output and identity is None:
-                name = recorded_database(database.database, observed["content"], recorded["content"])
-                if name is not None:
-                    # 库名可出现在元数据行或错误中。只允许重建一次，必须重新执行全部动作并逐字比对。
-                    return replay_arm(task, index, arm, official, fixture, identity=name)
+            if tool_output and identity is None and user is None:
+                resolved = recorded_database(
+                    database.database, observed["content"], recorded["content"],
+                    generated_user=database.user,
+                )
+                if resolved is not None:
+                    # 库名和随机只读账号可出现在元数据行或权限错误中。只允许重建一次并逐字复核。
+                    return replay_arm(task, index, arm, official, fixture, identity=resolved[0], user=resolved[1])
             order_only = tool_output and reordered_rows(observed["content"], recorded["content"])
             detail = ", same rows in a different order" if order_only else ""
             error = RowOrderMismatch if order_only else ValueError
