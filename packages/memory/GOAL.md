@@ -50,6 +50,7 @@
 | 基准 / 子任务 / 指标 | 预设版本与提交 | 共同有效 / 计划 | 旧版 | 迭代版 | 相对旧版变化 | 原生竞品与成绩 | 相对竞品变化 | 对旧版胜 / 平 / 负 | 报告或回执 |
 | --- | --- | ---: | ---: | ---: | ---: | --- | ---: | --- | --- |
 | MemoryAgentBench / FactCon 32K 单跳 / SubEM（单份公开开发历史） | 统一候选实验版 `advanced_unified_candidate.toml`（`303757a`，`shared_advanced_from_config`）对照同提交 `advanced_with_shared_reranker`（历史最佳定向选配 `8d3bb50` 为 95/100） | 100 / 100 | 38.00%（38/100） | 94.00%（94/100） | +56.00 个百分点（`p=3.18e-15`） | 原生 agentmemory 83.00%（83/100） | +11.00 个百分点（14 胜、83 平、3 负，`p=0.0127`） | 58 / 40 / 2 | [三方原生结算](benchmarks/monorepo-migration.md#factcon-32k-同提交三方原生实测2026-12-24100100-共同有效) · `factcon-sh32k-unified-3way-303757a-mp5ebilB` |
+| MemoryAgentBench / EventQA / 准确率（`standard` 20 题） | 统一候选实验版 `advanced_unified_candidate.toml`（`7093dd5`，`shared_advanced_from_config`）对照同提交 `advanced_with_shared_reranker` | 20 / 20 | 80.00%（16/20） | 85.00%（17/20） | +5.00 个百分点（`p=1.000`） | 原生 BM25 基础线 90.00%（18/20，外部强对照待验证） | −5.00 个百分点 | 2 / 17 / 1 | [InfBench/EventQA 结算](benchmarks/monorepo-migration.md#infbench--eventqa-同提交端到端原生验证2026-12-24各-2020-共同有效) · `infbench-eventqa-unified-7093dd5-UZNR3Do6` |
 
 同表比较必须使用相同冻结题单、环境、模型、预算与评分协议，按共同有效题逐项复算。比例指标写明百分点差，其他指标标明单位与优劣方向。缺少可比对照时标注「未测」并单列，不能用不同分母的总分相减。仅扩样、预检成功或历史评分复算不算版本提升；实验版与默认预设分列，不因单项领先自动切换默认配置。
 
