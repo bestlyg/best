@@ -45,6 +45,8 @@
 | ALFWorld | 实时状态触发的同源经验诊断 | SkillNudge + streamICL | 6 个公开开发场景，1/6 对 5/6，完整交付重答 2/6 | 落后 66.67 个百分点。固定前缀另核对单步动作变化。[原生消融](action-formation.md#按实时状态交付同源操作证据) |
 | ALFWorld | 历史观察的环境过滤 `74a2149` | SkillNudge + streamICL | 两个公开场景，过滤 **2/2**、无范围 **1/2**、同题归档强对照 **2/2** | 纠正一局跨环境干扰，与强对照持平。样本用于定点复验。[SDK／HTTP 及原生配对](action-formation.md#按当前环境交付历史观察) |
 | DBBench | Advanced `cafd1b1` | SkillNudge + streamICL | 4/5 对 4/5 | 持平 |
+| DBBench | 统一预设 `cc376fc3` | 原生 SkillNudge + streamICL | 公开开发序列 **151/151** 对有效，**112/151（74.17%）对 109/151（72.19%）** | 领先 **+1.99 个百分点**（`qwen38-release-dev-PdQ7P2qT/db`） |
+| DBBench | 单套统一候选 v2 实验版 `advanced_unified_v2.toml`（`53189c7`） | 原生 SkillNudge + streamICL | 同一公开开发序列 **151/151** 对严格 MySQL 重放有效，**115/151（76.16%）对 111/151（73.51%）** | 领先原生强对照 **+2.65 个百分点**（6 胜、143 平、2 负，`p=0.2891`），优于同题序官方基线 **+1.99 个百分点**（8 胜、138 平、5 负）。[151 题严格重放结算](monorepo-migration.md#dbbench-151-题单套统一候选-v2-严格重放结算2026-12-25151151-共同有效) |
 | OS | Advanced `8e85c54` | SkillNudge + streamICL | 19/20 对 19/20 | 持平 |
 | MemoryArena Travel | Advanced `03112d1` | Hy-Memory | 组 40 共 5 人，SPS 11.43% 对 0%，PS 和 SR 均为 0% | 仅 SPS 本轮 SOTA，PS 和 SR 持平 |
 | MemoryArena Travel | 统一冻结 Advanced，运行器 `7b99b8a` | Hy-Memory | 组 40 共 5 人，SPS 4.44% 对 0%，PS 和 SR 均为 0% | 仅 SPS 本轮 SOTA，PS 和 SR 持平 |
