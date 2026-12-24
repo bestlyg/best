@@ -261,6 +261,52 @@ class SessionCohesionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(bindings["session_cohesion"], "session_cohesion.compose")
         self.assertEqual(bindings["projected_session_cohesion"], "source_projection.compose")
 
+    async def test_min_opening_ratio_gates_on_opening_turn_flood(self):
+        for invalid in (-0.1, 1.1, float("nan"), True):
+            with self.subTest(min_opening_ratio=invalid), self.assertRaises(ValueError):
+                SessionCohesionConfig(min_opening_ratio=invalid)  # type: ignore[arg-type]
+        for invalid_probe in (0, -1, True):
+            with self.subTest(opening_probe_limit=invalid_probe), self.assertRaises(ValueError):
+                SessionCohesionConfig(opening_probe_limit=invalid_probe)  # type: ignore[arg-type]
+
+        space = SpaceRef("t", "s")
+        access = AccessContext("t", "u", frozenset({space}), frozenset({space}))
+        now = datetime(2025, 1, 1, tzinfo=UTC)
+        async with BestMemory(_config(), environ={}) as memory:
+            # 普通对话：靠前命中均为会话中段（ordinal > 0），开场占比 0% < 0.4 -> 透传原序
+            mid_a1 = Source(SourceRef(space, "inline", "chat_a:1", "1"), {"session": "chat_a", "ordinal": 1}, "user",
+                            now, "A1 " + "x" * 30)
+            mid_b2 = Source(SourceRef(space, "inline", "chat_b:2", "1"), {"session": "chat_b", "ordinal": 2}, "user",
+                            now, "B2 " + "y" * 30)
+            mid_a2 = Source(SourceRef(space, "inline", "chat_a:2", "1"), {"session": "chat_a", "ordinal": 2}, "assistant",
+                            now, "A2 " + "z" * 30)
+            # 开场挤占：靠前命中全为 ordinal=0，开场占比 2/3 >= 0.4 -> 激活同会话聚合
+            op_a0 = Source(SourceRef(space, "inline", "ep_a:0", "1"), {"session": "ep_a", "ordinal": 0}, "user",
+                           now, "EP_A0 " + "a" * 30)
+            op_b0 = Source(SourceRef(space, "inline", "ep_b:0", "1"), {"session": "ep_b", "ordinal": 0}, "user",
+                           now, "EP_B0 " + "b" * 30)
+            op_a1 = Source(SourceRef(space, "inline", "ep_a:1", "1"), {"session": "ep_a", "ordinal": 1}, "tool",
+                           now, "EP_A1 " + "c" * 30)
+            await memory.engine.observe(access, space, [mid_a1, mid_b2, mid_a2, op_a0, op_b0, op_a1])
+            gated = SessionCohesionComposer(
+                memory.engine.store,
+                BudgetComposer(CompositionConfig()),
+                config=SessionCohesionConfig(max_sessions=1, max_followups=2, max_session_chars=300,
+                                             min_opening_ratio=0.4),
+            )
+            req = RecallRequest(access, "q", 500, 10, None, now, False, ())
+            chat_out = await gated.compose(req, [
+                _ev(mid_a1.ref, mid_a1.text or "", 1.0),
+                _ev(mid_b2.ref, mid_b2.text or "", 0.9),
+                _ev(mid_a2.ref, mid_a2.text or "", 0.2),
+            ])
+            self.assertEqual([item.ref for item in chat_out], [mid_a1.ref, mid_b2.ref, mid_a2.ref])
+            ep_out = await gated.compose(req, [
+                _ev(op_a0.ref, op_a0.text or "", 1.0),
+                _ev(op_b0.ref, op_b0.text or "", 0.9),
+                _ev(op_a1.ref, op_a1.text or "", 0.2),
+            ])
+            self.assertEqual([item.ref for item in ep_out], [op_a0.ref, op_a1.ref, op_b0.ref])
 
 if __name__ == "__main__":
     unittest.main()

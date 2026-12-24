@@ -638,6 +638,8 @@ class SessionCohesionConfig:
     max_sessions: int = 8
     max_followups: int = 6
     max_session_chars: int = 4096
+    min_opening_ratio: float = 0.0
+    opening_probe_limit: int = 30
 
     def __post_init__(self) -> None:
         if type(self.max_sessions) is not int or self.max_sessions < 1:
@@ -646,6 +648,12 @@ class SessionCohesionConfig:
             raise ValueError("Session cohesion max_followups must be a positive integer")
         if type(self.max_session_chars) is not int or self.max_session_chars < 1:
             raise ValueError("Session cohesion max_session_chars must be a positive integer")
+        if (type(self.min_opening_ratio) not in (int, float)
+                or not isfinite(self.min_opening_ratio)
+                or not 0.0 <= self.min_opening_ratio <= 1.0):
+            raise ValueError("Session cohesion min_opening_ratio must be in [0, 1]")
+        if type(self.opening_probe_limit) is not int or self.opening_probe_limit < 1:
+            raise ValueError("Session cohesion opening_probe_limit must be a positive integer")
 
 
 class SessionCohesionComposer(EvidenceComposer):
@@ -671,14 +679,17 @@ class SessionCohesionComposer(EvidenceComposer):
         session_of: dict[int, tuple] = {}
         by_session: dict[tuple, list[int]] = {}
         session_order: list[tuple] = []
+        located_ordinals: list[int] = []
         for index, item in enumerate(ranked):
             if not isinstance(item.ref, SourceRef) or item.delivery_group or item.ref not in locators:
                 continue
             located = session_locator(item.ref, locators[item.ref])
             if located is None:
                 continue
-            session = located[0]
+            session, ordinal = located
             session_of[index] = session
+            if ordinal is not None:
+                located_ordinals.append(ordinal)
             if session not in by_session:
                 session_order.append(session)
                 by_session[session] = []
@@ -686,6 +697,10 @@ class SessionCohesionComposer(EvidenceComposer):
         # 仅当存在多个会话时才有跨会话抢占；单会话或无会话定位直接沿用原序。
         if len(session_order) < 2:
             return await self.delegate.compose(request, ranked)
+        if self.config.min_opening_ratio > 0.0:
+            probe = located_ordinals[:self.config.opening_probe_limit]
+            if not probe or (sum(1 for ordinal in probe if ordinal == 0) / len(probe)) < self.config.min_opening_ratio:
+                return await self.delegate.compose(request, ranked)
         promoted = set(session_order[:self.config.max_sessions])
         cap = min(self.config.max_session_chars, request.budget)
         reordered: list[Evidence] = []

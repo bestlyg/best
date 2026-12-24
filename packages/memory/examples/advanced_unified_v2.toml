@@ -33,9 +33,14 @@ plugin_id = "host.scorer"
 [bindings.ordered_excerpts]
 plugin_id = "session.compose"
 options = { projected_sources_only = true }
-dependencies = { store = "store", delegate = "projected_sources" }
+dependencies = { store = "store", delegate = "projected_session_cohesion" }
 
-[bindings.projected_sources]
+[bindings.projected_session_cohesion]
 plugin_id = "source_projection.compose"
 options = { k = 60, retain_derived = true }
-dependencies = { delegate = "composer" }
+dependencies = { delegate = "session_cohesion" }
+
+[bindings.session_cohesion]
+plugin_id = "session_cohesion.compose"
+options = { max_sessions = 8, max_followups = 6, max_session_chars = 4096, min_opening_ratio = 0.4 }
+dependencies = { store = "store", delegate = "composer" }
