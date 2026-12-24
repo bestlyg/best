@@ -51,6 +51,7 @@ try {
 
 宿主决定租户、身份、可读空间和可写空间。空选择表示无权限。来源更正使用新版本，读取时复核所有依赖。不要从说话人推导权限。正文使用 VolumeMemoryFileStore，授权后的只读视图用 MemoryViewVolume。不可直接挂载正文存储或向未获授权的模型交付来源。关闭实例释放资源。
 
+- 设计理念（架构分层 × 插件化 × SOTA 迭代） https://bestlyg.github.io/best/memory/philosophy.md
 - 接入选型 https://bestlyg.github.io/best/memory/integration.md
 - 核心概念 https://bestlyg.github.io/best/memory/concepts.md
 - 记忆分层与证据链 https://bestlyg.github.io/best/memory/layers.md

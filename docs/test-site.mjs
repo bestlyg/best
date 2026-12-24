@@ -516,8 +516,9 @@ try {
           await home.locator(".product-links a").evaluateAll((links) =>
             links.map((a) => a.pathname),
           ),
-          [prefix + "memory/guide", prefix + "memory/presets/qwen38-27b"],
+          [prefix + "memory/philosophy", prefix + "memory/guide"],
         );
+        assert.equal(await home.locator(".ph-pillars-grid > a").count(), 3);
         const preview = home.locator(".memory-preview");
         const answer = () => preview.locator(".memory-result strong").innerText();
         assert.equal(await answer(), "按财务月汇总");
@@ -651,6 +652,15 @@ try {
           assert.equal(metrics.length, task === "Travel" ? 3 : 2);
           assert.ok(metrics.every(([, count]) => count === expected));
         }
+      }
+      if (path === "memory/philosophy") {
+        const atlas = page.locator(".ph-atlas");
+        await atlas.getByRole("button", { name: /业务数据库/ }).click();
+        assert.match(await atlas.innerText(), /request_only/);
+        await atlas.getByRole("tab", { name: /记忆语义跃迁/ }).click();
+        assert.equal(await atlas.locator(".ph-stage").count(), 4);
+        await atlas.getByRole("tab", { name: /AI 迭代冲击 SOTA/ }).click();
+        assert.match(await atlas.innerText(), /qwen38-27b/);
       }
       if (path === "memory/plugin-system") {
         const diagram = page.locator(".mp-diagram[data-mode='contracts']");

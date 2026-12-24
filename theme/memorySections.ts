@@ -5,9 +5,10 @@ export const memoryGuide: {
   pages: [string, string][];
 }[] = [
   {
-    title: "快速上手",
-    question: "跑通最小示例，选择 SDK 或 HTTP 接入方式。",
+    title: "理念与上手",
+    question: "先懂设计哲学，再跑通最小示例并选定接入方式。",
     pages: [
+      ["设计理念（架构 × 插件 × SOTA）", "philosophy"],
       ["快速开始", "guide"],
       ["接入方式选型", "integration"],
       ["SDK：写入、更正与撤回", "sdk"],
@@ -16,9 +17,9 @@ export const memoryGuide: {
   },
   {
     title: "核心概念与架构",
-    question: "理解系统分层、核心对象、记忆层、视图与插件机制。",
+    question: "理解五层架构与事件钩子、核心对象、记忆分层、视图与插件契约。",
     pages: [
-      ["系统架构与数据流", "architecture"],
+      ["五层架构、API 与事件钩子", "architecture"],
       ["核心对象：空间、来源、记忆与证据", "concepts"],
       ["记忆分层：经历、知识与技能", "layers"],
       ["版本控制与权限模型", "access"],
@@ -28,7 +29,7 @@ export const memoryGuide: {
   },
   {
     title: "预设方案（架构与参数）",
-    question: "按预设看架构流向图、记忆分层、完整插件和实际参数。",
+    question: "按预设看五层装配图、记忆分层、语义插件卡片和生效参数。",
     pages: [
       ["预设选型与模型依赖", "presets"],
       ["qwen38-27b（主评估预设）", "presets/qwen38-27b"],

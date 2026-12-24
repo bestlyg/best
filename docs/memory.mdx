@@ -1,13 +1,14 @@
 ---
 pageType: custom
 title: BestMemory
-description: 用 Python 或 TypeScript 记录来源、检索证据并处理记忆更正与撤回。按请求授权，通过 BestVFS 交付只读视图。
+description: 架构有边界，策略无上限。面向 AI 迭代冲击 SOTA 的全层插件化记忆引擎，支持多源接入、多态记忆分层与按身份投影的只读视图。
 ---
 
 import { withBase } from "@rspress/core/runtime"
 import { Arrow } from "../theme/ProductDirectory"
 import MemoryPreview from "../theme/MemoryPreview"
 import MemoryGuide from "../theme/MemoryGuide"
+import { PhilosophyPillars } from "../theme/MemoryPhilosophy"
 
 <main className="product-home product-memory memory-home">
 <section className="product-hero">
@@ -15,38 +16,41 @@ import MemoryGuide from "../theme/MemoryGuide"
 
 # BestMemory
 
-## 让每条记忆都有据可查
+## 架构有边界，策略无上限
 
-用 Python 或 TypeScript 管理带版本的来源、派生记忆和授权证据。切换右侧版本与查询身份，看更正和撤回如何直接影响回答。
+全层插件化的可溯源记忆引擎：底层自由接入飞书、数据库与 API，中层无限制组合插件与参数迭代 SOTA，顶层按身份投影只读视图。
 
 <div className="product-links">
+<a href={withBase("/memory/philosophy")}>设计理念 <Arrow /></a>
 <a href={withBase("/memory/guide")}>快速开始 <Arrow /></a>
-<a href={withBase("/memory/presets/qwen38-27b")}>qwen38-27b 预设 <Arrow /></a>
 </div>
-<p className="memory-source">源码开发版 · <a href={withBase("/memory/benchmarks#scores")}>查看 Benchmark 成绩</a> · <a href={withBase("/memory/parity")}>双端验证范围</a></p>
+<p className="memory-source">面向 AI 持续迭代 · <a href={withBase("/memory/presets/qwen38-27b")}>qwen38-27b 预设</a> · <a href={withBase("/memory/benchmarks#scores")}>Benchmark 成绩</a> · <a href={withBase("/memory/parity")}>双端验证范围</a></p>
 </div>
 <MemoryPreview />
 </section>
+
+<PhilosophyPillars />
+
 <section className="product-intro">
 
-## 从四个重点入口开始
+## 从四个核心入口深入
 
 <div className="product-chapters memory-focus-grid">
 <a href={withBase("/memory/architecture#layers")}>
-<h3>系统架构与核心概念 <Arrow /></h3>
-<p>一张图看清写入、形成、召回与存储分层，理解空间权限与证据链。</p>
+<h3>五层架构、API 与事件 <Arrow /></h3>
+<p>交互式 L1–L5 分层架构图，逐层看清职责差异、核心契约、事件总线与执行钩子。</p>
 </a>
 <a href={withBase("/memory/presets/qwen38-27b")}>
 <h3>qwen38-27b 预设详解 <Arrow /></h3>
-<p>从底层数据源到上层插件的分层架构图，查看全部内置插件与生效参数。</p>
+<p>查看主评估预设的分层装配、语义化插件能力卡片与全部生效参数。</p>
 </a>
 <a href={withBase("/memory/plugins")}>
-<h3>内置插件与视图接入 <Arrow /></h3>
-<p>按端口搜索内置插件、对比预设差异，或定义按身份过滤的只读目录。</p>
+<h3>内置插件目录与预设对比 <Arrow /></h3>
+<p>按层级、端口或事件名检索全部内置插件，逐项对比不同预设的策略差异。</p>
 </a>
 <a href={withBase("/memory/benchmarks#scores")}>
-<h3>Benchmark 成绩与环境 <Arrow /></h3>
-<p>查看 LoCoMo、LongMemEval-S、PersonaMem-v2 等实测分数、样本数与标准环境。</p>
+<h3>Benchmark 成绩与演进 <Arrow /></h3>
+<p>查看 LoCoMo、LongMemEval-S、PersonaMem-v2、FactCon 等同环境实测成绩。</p>
 </a>
 </div>
 

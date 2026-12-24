@@ -97,6 +97,11 @@ export const PRODUCT_NAV: Record<ProductKey, NavEntry[]> = {
   ],
   memory: [
     {
+      text: "设计理念",
+      link: "/memory/philosophy",
+      activeMatch: "^/memory/philosophy",
+    },
+    {
       text: "快速开始",
       link: "/memory/guide",
       activeMatch: "^/memory/(guide|integration|sdk|http)",
