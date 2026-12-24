@@ -131,6 +131,8 @@ from .session import (
     ScoredNeighborComposer,
     ScoredNeighborConfig,
     SelectionProtectionConfig,
+    SessionCohesionComposer,
+    SessionCohesionConfig,
     SessionComposer,
     SessionConfig,
     SessionOrderedFilter,
@@ -299,6 +301,9 @@ def register_retrieval(registry):
     registry.add("measured.compose", "composer", MeasuredBudget, MeasuredComposer, ("delegate", "meter"))
     registry.add("session.compose", "composer", SessionConfig,
                  lambda cfg, store, delegate: SessionComposer(store, delegate, config=cfg), ("store", "delegate"))
+    registry.add("session_cohesion.compose", "composer", SessionCohesionConfig,
+                 lambda cfg, store, delegate: SessionCohesionComposer(store, delegate, config=cfg),
+                 ("store", "delegate"))
     registry.add("anchor.compose", "composer", SelectionProtectionConfig,
                  lambda cfg, store, delegate: AnchorComposer(store, delegate, config=cfg), ("store", "delegate"))
     registry.add("boundary.compose", "composer", SelectionProtectionConfig,

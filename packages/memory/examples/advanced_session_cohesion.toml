@@ -1,0 +1,12 @@
+[bindings.recall.dependencies]
+composer = "projected_session_cohesion"
+
+[bindings.projected_session_cohesion]
+plugin_id = "source_projection.compose"
+options = { k = 60, retain_derived = true }
+dependencies = { delegate = "session_cohesion" }
+
+[bindings.session_cohesion]
+plugin_id = "session_cohesion.compose"
+options = { max_sessions = 8, max_followups = 6, max_session_chars = 4096 }
+dependencies = { store = "store", delegate = "composer" }

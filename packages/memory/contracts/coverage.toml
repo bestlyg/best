@@ -51,6 +51,7 @@ composer = [
     "retained_neighbor.compose",
     "scored_neighbor.compose",
     "session.compose",
+    "session_cohesion.compose",
     "source_projection.compose",
     "speaker_pair_rank.compose",
     "verbatim_coverage.compose",

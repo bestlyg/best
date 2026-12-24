@@ -632,6 +632,92 @@ class SessionComposer(EvidenceComposer):
 
 
 @dataclass(frozen=True, slots=True)
+class SessionCohesionConfig:
+    """为最靠前的若干会话提前聚合有限的同会话候选，避免单条开场占满预算。"""
+
+    max_sessions: int = 8
+    max_followups: int = 6
+    max_session_chars: int = 4096
+
+    def __post_init__(self) -> None:
+        if type(self.max_sessions) is not int or self.max_sessions < 1:
+            raise ValueError("Session cohesion max_sessions must be a positive integer")
+        if type(self.max_followups) is not int or self.max_followups < 1:
+            raise ValueError("Session cohesion max_followups must be a positive integer")
+        if type(self.max_session_chars) is not int or self.max_session_chars < 1:
+            raise ValueError("Session cohesion max_session_chars must be a positive integer")
+
+
+class SessionCohesionComposer(EvidenceComposer):
+    """按首条命中顺序在靠前会话后补齐同会话候选，再交给委托组装器按预算选材。"""
+
+    def __init__(self, store: SemanticStore, delegate: EvidenceComposer, *,
+                 config: SessionCohesionConfig = SessionCohesionConfig()) -> None:
+        self.store = store
+        self.delegate = delegate
+        self.config = config
+
+    async def compose(self, request: RecallRequest, ranked: Sequence[Evidence]) -> Sequence[Evidence]:
+        if len(ranked) < 2:
+            return await self.delegate.compose(request, ranked)
+        refs = [
+            item.ref for item in ranked
+            if isinstance(item.ref, SourceRef) and not item.delivery_group
+            and request.access.permits(item.ref, request.allowed_refs)
+        ]
+        if len(refs) < 2:
+            return await self.delegate.compose(request, ranked)
+        locators = await self.store.source_locators(request.access, refs)
+        session_of: dict[int, tuple] = {}
+        by_session: dict[tuple, list[int]] = {}
+        session_order: list[tuple] = []
+        for index, item in enumerate(ranked):
+            if not isinstance(item.ref, SourceRef) or item.delivery_group or item.ref not in locators:
+                continue
+            located = session_locator(item.ref, locators[item.ref])
+            if located is None:
+                continue
+            session = located[0]
+            session_of[index] = session
+            if session not in by_session:
+                session_order.append(session)
+                by_session[session] = []
+            by_session[session].append(index)
+        # 仅当存在多个会话时才有跨会话抢占；单会话或无会话定位直接沿用原序。
+        if len(session_order) < 2:
+            return await self.delegate.compose(request, ranked)
+        promoted = set(session_order[:self.config.max_sessions])
+        cap = min(self.config.max_session_chars, request.budget)
+        reordered: list[Evidence] = []
+        emitted: set[int] = set()
+        for index, item in enumerate(ranked):
+            if index in emitted:
+                continue
+            reordered.append(item)
+            emitted.add(index)
+            session = session_of.get(index)
+            if session is None or session not in promoted:
+                continue
+            promoted.remove(session)
+            spent = len(item.text)
+            added = 0
+            for candidate in by_session[session]:
+                if candidate in emitted:
+                    continue
+                if added >= self.config.max_followups:
+                    break
+                follow = ranked[candidate]
+                size = len(follow.text)
+                if spent + size > cap:
+                    continue
+                reordered.append(follow)
+                emitted.add(candidate)
+                spent += size
+                added += 1
+        return await self.delegate.compose(request, reordered)
+
+
+@dataclass(frozen=True, slots=True)
 class SessionPassageConfig:
     """决定在已提供的区间中保留哪些同会话消息。"""
 
