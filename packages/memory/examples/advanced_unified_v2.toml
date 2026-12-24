@@ -37,7 +37,7 @@ dependencies = { store = "store", delegate = "projected_session_cohesion" }
 
 [bindings.projected_session_cohesion]
 plugin_id = "source_projection.compose"
-options = { k = 60, retain_derived = true }
+options = { k = 60, retain_derived = true, restore_source_rank = true }
 dependencies = { delegate = "session_cohesion" }
 
 [bindings.session_cohesion]

@@ -100,10 +100,16 @@ async def run(args):
             )
     else:
         delegate = BudgetComposer(layer_coverage) if (args.coverage_exempt_layer or baseline_exempt) else baseline
-        candidate = SourceProjectionComposer(SourceProjectionRanker(), delegate, retain_derived=args.retain_derived)
+        candidate = SourceProjectionComposer(
+            SourceProjectionRanker(), delegate,
+            retain_derived=args.retain_derived,
+            restore_source_rank=args.restore_source_rank,
+        )
         candidate_config = {"k": candidate.projector.k, "delegate_config": asdict(delegate.config)}
         if args.retain_derived:
             candidate_config["retain_derived"] = True
+        if args.restore_source_rank:
+            candidate_config["restore_source_rank"] = True
         make_candidate = lambda app: candidate
     build_composers = lambda app: {BASELINE: baseline, args.candidate: make_candidate(app)}
     original = json.loads(args.contract.read_bytes())["protocol"]
@@ -261,6 +267,8 @@ if __name__ == "__main__":
         default=UTILITY,
     )
     parser.add_argument("--retain-derived", action="store_true", help="Keep derived candidates during source projection")
+    parser.add_argument("--restore-source-rank", action="store_true",
+                        help="Restore original cross-encoder source order after source projection")
     parser.add_argument("--coverage-exempt-layer", action="append", default=[],
                         help="Keep this layer independent of source coverage; may be repeated")
     parser.add_argument("--baseline-coverage-exempt-layer", action="append", default=[],
@@ -277,6 +285,8 @@ if __name__ == "__main__":
         parser.error("Ranked excerpts require a positive minimum")
     if args.retain_derived and args.candidate != PROJECTION:
         parser.error("Retaining derived candidates requires source projection")
+    if args.restore_source_rank and args.candidate != PROJECTION:
+        parser.error("Restoring source rank requires source projection")
     if args.candidate == COVERAGE_EXEMPT and not args.coverage_exempt_layer:
         parser.error("Select at least one layer to exempt from source coverage")
     if args.coverage_exempt_layer and not (
