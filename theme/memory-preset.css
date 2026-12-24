@@ -206,6 +206,22 @@
   background: color-mix(in srgb, var(--tier-color) 15%, var(--rp-c-bg));
   color: var(--tier-color);
   letter-spacing: 0.04em;
+  text-decoration: none;
+}
+.mp-tier-badge:hover {
+  background: var(--tier-color);
+  color: var(--rp-c-bg);
+}
+.mp-tier-api {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--tier-color);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.mp-tier-api:hover {
+  text-decoration: underline;
 }
 .mp-tier-head strong {
   font-size: 14.5px;

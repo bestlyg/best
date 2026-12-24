@@ -685,6 +685,9 @@ try {
       if (path === "memory/architecture") {
         const diagram = page.locator(".mp-diagram[data-mode]");
         assert.equal(await diagram.locator(".mp-tier").count(), 5);
+        for (const id of ["tier-l5", "tier-l4", "tier-l3", "tier-l2", "tier-l1"]) {
+          assert.equal(await page.locator("#" + id).count(), 1, "missing " + id);
+        }
         await diagram.locator(".mp-view-switch").getByRole("button", { name: "default" }).click();
         assert.equal(await diagram.locator('.mp-feature-card[data-block="cap-vector"]').getAttribute("data-enabled"), "false");
         await diagram.locator(".mp-view-switch").getByRole("button", { name: "qwen38-27b" }).click();

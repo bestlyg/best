@@ -2,6 +2,8 @@
 
 `app` 是启动后的 `BestMemory` 实例，`engine` 指 `app.engine`。以下引擎调用均需 `await`。Python 在必填参数后使用关键字参数，TypeScript 将可选项放入最后一个对象。实例级预设与持久化目录见[预设选型](./presets)。
 
+> 本页列出面向应用调用的 **L5 / L3 核心 API**；如需查看 **L1 数据源与模型、L2 存储索引、L4 插件扩展** 各层的抽象契约与边界差异，请参阅[五层职责差异与核心 API](./architecture#tiers)。
+
 ## 实例生命周期 {#runtime}
 
 | 任务 | Python | TypeScript |

@@ -771,9 +771,25 @@ export function MemoryArchitecture({
             {idx > 0 && <TierConnector label={connectors[idx - 1]} />}
             <section className="mp-tier" data-tone={tier.tone}>
               <header className="mp-tier-head">
-                <span className="mp-tier-badge">{tier.level}</span>
+                <a
+                  className="mp-tier-badge"
+                  href={withBase(
+                    "/memory/architecture#tier-" + tier.level.toLowerCase(),
+                  )}
+                  title={`查看 ${tier.level} 层职责与 API 说明`}
+                >
+                  {tier.level}
+                </a>
                 <strong>{tier.title}</strong>
                 <small>{tier.subtitle}</small>
+                <a
+                  className="mp-tier-api"
+                  href={withBase(
+                    "/memory/architecture#tier-" + tier.level.toLowerCase(),
+                  )}
+                >
+                  本层 API ↗
+                </a>
               </header>
               {tier.groups ? (
                 <div className="mp-subgroups">

@@ -14,6 +14,74 @@ BestMemory 在写入时记录来源和版本，在回答前重新检查依据。
 
 右上角可在**全能力全景**与各预设之间即时切换，对比不同配置启用了哪些层和能力；点击任意功能卡片可在底部查看核心接口、内置插件与对应专题文档。宿主按请求授予空间权限，处理器和召回策略不能扩大范围。需要定位具体类与底层表结构时，参阅[引擎源码、调用链与存储](./code)。
 
+## 五层职责差异与核心 API（L5 → L1） {#tiers}
+
+BestMemory 把**「怎么接入」「用什么策略」「守什么底线」「存到哪里」「数据与模型从哪来」**拆成五个独立层次。替换上层算法时不用改存储和安全校验，更换底层数据库或模型时也不用重写业务逻辑。
+
+| 层级 | 核心职责 | 谁来调用 / 实现 | 核心 API 与抽象契约 |
+| --- | --- | --- | --- |
+| [L5 应用消费层](#tier-l5) | 提供业务读写入口、只读目录视图与沙箱挂载 | 业务应用 / Agent 调用 | `BestMemory`、HTTP `/v1/*`、`open_view()`、`MemoryViewVolume` |
+| [L4 插件能力层](#tier-l4) | 决定怎么提炼记忆、怎么检索、融合、重排与组装 | 预设装配或开发者扩展 | `SpaceProcessor`、`Reviewer`、`Curator`、`Retriever`、`CandidateFusion`、`Ranker`、`EvidenceComposer` |
+| [L3 核心引擎层](#tier-l3) | 唯一守门层：权限隔离、版本校验、撤回传递与证据复核 | 由 L5 调用，约束所有 L4 插件 | `MemoryEngine`（`observe` / `publish` / `recall` / `read_evidence` / `status` / `sync_index`）、`RecallSession` |
+| [L2 存储与索引层](#tier-l2) | 持久化版本关系、变更日志、不可变正文与多路索引 | 引擎与索引消费者内部读写 | `SemanticStore`、`MemoryFileStore`、`VectorIndex`、`Chunker` |
+| [L1 数据源与模型层](#tier-l1) | 接入外部原始数据源，提供生成、嵌入与重排模型服务 | 宿主按私有环境注入 | `SourceProvider`、`QueryableSourceProvider`、`Model`、`EmbeddingModel`、`Ranker` |
+
+### L5 · 应用消费层 {#tier-l5}
+
+**定位**：面向业务应用与 Agent 的唯一外部入口，负责管理实例生命周期、认证身份，以及把可读记忆包装成目录视图交给文件工具或沙箱。
+
+- **差异与边界**：L5 不直接读写 SQLite 或底层正文卷；所有身份解析（`AccessContext` / `ReadScope`）必须在这一层由可信宿主完成，禁止从模型输出或请求体拼出权限。
+- **核心 API**：
+  - 实例装配与启停：Python `async with BestMemory(preset=..., storage_root=...) as app:` / TypeScript `const app = await new BestMemory(options).start()`
+  - 独立 HTTP 服务：`best_memory_server.create_app(app, access_resolver=...)` / `createMemoryServer(app, { resolveAccess })`，暴露 `/v1/observations`、`/v1/recall`、`/v1/evidence`、`/v1/views/{name}/*`
+  - 视图与文件挂载：`app.open_view(name, access, req)` / `app.openView(...)` → `MemoryView`（`list` / `read` / `search`）→ `MemoryViewVolume(view)` 挂入 BestVFS / BestSandbox
+  - 上下文规则注入：`resolve_context` / `resolve_injections`（按 `PERSISTENT` / `SESSION` / `REQUEST` 优先级组装）
+- **深入文档**：[双语言 API 与参数](./api) · [HTTP 服务](./http) · [视图层与上下文注入](./views) · [接入 BestSandbox](./sandbox)
+
+### L4 · 插件能力层 {#tier-l4}
+
+**定位**：所有可替换的智能与检索策略所在层，决定「从原始消息提炼什么记忆」「多通道怎么找」「超长文本怎么截窗和排序组装」。
+
+- **差异与边界**：L4 插件只负责提出**修订提案（`Revision`）**或**候选排序（`Candidate` / `Evidence`）**，**不能绕过 L3 权限、不能放大读取范围、也不能伪造版本**。同一工厂可按不同用途绑定多次（例如 `review.processor` 分别驱动画像和经历）。
+- **核心 API（抽象契约）**：
+  - 记忆形成与演化：`SpaceProcessor.run(engine, access, space, name)`、`Reviewer.review(...)`、`Curator.curate(...)`、`ConflictResolver.select(...)`
+  - 多路召回与融合：`RecallStrategy.recall(session)`、`Retriever.search(...)`、`CandidateFusion.fuse(query, channels)`、`EvidenceExpander.expand(...)`、`RoutingPolicy`
+  - 选片、重排与组装：`Ranker.rank(query, candidates, budget)`（TS 返回有序 `Ref[]`）、`PassageFilter.select(...)`、`SpanSelector.select(...)`、`EvidenceComposer.compose(...)`
+- **深入文档**：[插件化与抽象接口](./plugin-system) · [内置插件目录与预设对比](./plugins) · [形成与召回算法](./retrieval) · [自定义插件教程](./extensions)
+
+### L3 · 核心引擎层（MemoryEngine）{#tier-l3}
+
+**定位**：横跨写入、形成与召回的**核心守门层与事务协调者**。不论 L4 换了多少种实验算法，数据一致性、空间隔离和撤回传递都由 L3 统一保障。
+
+- **差异与边界**：L3 夹在 L4 插件与 L2 存储之间。写入时检查写权限、来源连接策略与乐观版本条件；召回时通过 `RecallSession` 在交付前做最终复核，确保旧版本、已撤回或父依赖失效的派生记录绝不会泄漏进回答。
+- **核心 API**：
+  - 写入与消费：`engine.observe(access, space, events, ...)`、`engine.publish(access, revision)`、`engine.run_processor(...)` / `runProcessor(...)`、`engine.sync_index(...)` / `syncIndex(...)`
+  - 召回与精确回读：`engine.recall(scope, query, budget, ...)`、`engine.read_evidence(scope, ref, ...)` / `readEvidence(...)`、`engine.read_evidence_batch(...)`、`engine.visible_refs(...)`
+  - 进度与策略护栏：`engine.status(access, space, op_id)`、`DependencyPolicy.validate(record, parents)`、`EligibilityPolicy.filter(...)`
+- **深入文档**：[版本控制与权限模型](./access) · [双语言 API 与参数](./api) · [引擎源码与调用链](./code)
+
+### L2 · 存储与索引层 {#tier-l2}
+
+**定位**：负责把版本化语义元数据、变更日志、不可变正文和检索索引持久化，供 L3 引擎和 L4 检索器按授权范围查询。
+
+- **差异与边界**：L2 只保证原子事务与内容完整性（如 SHA-256 正文校验），**不承担业务鉴权**；禁止把底层的 `VolumeMemoryFileStore` 或 SQLite 文件直接暴露给终端用户或脚本。Python 与 Node 的 SQLite 表结构各自独立，不可共用同一数据库文件。
+- **核心 API（抽象契约）**：
+  - 语义存储：`SemanticStore`（内置 `memory.store` / `sqlite.store` 与 Node `SQLiteSemanticStore`，维护版本表、证据关系表、FTS5、`changes` 日志与 `processor_offsets` 游标）
+  - 不可变正文卷：`MemoryFileStore`（`put_immutable(content) -> (key, digest)`、`read(key, digest) -> str`，通过 `VolumeMemoryFileStore` 适配任意 BestVFS Volume）
+  - 分块与向量索引：`Chunker.chunks(evidence)`、`VectorIndex`（`upsert` / `remove` / `apply_change` / `search`）
+- **深入文档**：[SQLite 表与正文存储](./code#storage) · [BestVFS 正文卷](./vfs) · [分块与向量索引](./retrieval#indexing)
+
+### L1 · 底层数据源与外部模型层 {#tier-l1}
+
+**定位**：BestMemory 与外部业务系统、私有模型服务对接的适配层。原始数据主权、服务地址和 API 密钥全部留在宿主侧。
+
+- **差异与边界**：与 L2 的区别在于——L2 存的是引擎管理的版本库与索引，而 L1 是**外部数据与外部算力的接入契约**。连接策略（`SourcePolicy`）严格控制 L1 来源是否允许留存正文（`persist_content`）、建索引（`index_content`）、派生（`persist_derivations`）或每次回读重验权限（`recheck_access_on_use`）。
+- **核心 API（抽象契约）**：
+  - 数据源适配器：`SourceProvider.read_many(connection, refs, scope)`（按精确版本批量回读）、`QueryableSourceProvider.query(connection, scope, query, limit)`（请求内实时查询，不持久落库）
+  - 生成模型：Python `Model.complete(system, prompt)` / `complete_json(..., schema=...)`；TypeScript `Model.generate(task, input)`
+  - 嵌入与重排模型：`EmbeddingModel.embed(texts)` / `embed_query(text)`、`Ranker.rank(...)`
+- **深入文档**：[核心对象：来源与提供方](./concepts#source) · [配置文件与留存策略](./configuration) · [预设与模型依赖](./presets)
+
 ## 记忆如何分层 {#records}
 
 系统图说明组件怎样协作，记忆层则描述内容的用途。比如「周一会议上确认了汇总周期」是一条经历，「项目采用财务月」是一条规则，「导出前先核对周期」可以是操作技能。三者都要能追溯到原始依据，原消息也可直接用于回答。
