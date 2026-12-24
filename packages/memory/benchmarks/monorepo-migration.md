@@ -345,6 +345,13 @@ python3 benchmarks/native_slice_ledger.py --coverage --paired-test --missing-pai
 - **证据与时延核验**：离线完整标注原话由 **197/218 → 214/218**（标注齐全 **105/118 → 114/118**，漏交 21 → 4 条），组装 P95 为 **6.49 ms**（基线 3.07 ms，较 `projected_session_cohesion` 35.35 ms 快 5.4 倍）；全部 **8 道净胜题**为 `gpt4_f2262a51`、`6a1eabeb`、`d01c6aa8`、`gpt4_93159ced_abs`、`10d9b85a`、`gpt4_88806d6e`、`9d25d4e0`、`gpt4_7fce9456`，实现**零净负**。跨批参照 116 份已结算原生 MemOS OSS 历史（非同批，单列）：纯 `source_projection` 108/116、本批基线 100/116、归档 MemOS OSS 90/116。
 - **原生与复核回执 SHA-256**：`native.json` 为 `2451784b993d0bac5cadb9248ccacc8991337abacc5ca05f8db21002d30619ce`、`replay.json` 为 `3f418a5e7896e866de4eed1ef3ad31733fb991e34bd978a552f383681c245777`、`audit-replay.json` 为 `81754f0df3582e43c58a3d29ad024c392b6d1da55c43d3d351f84598e4f5d6b0`，`--audit-native` 退出 0 全部通过。
 
+### PersonaMem-v2 103 位独立用户 `source_projection` 同题原生复验（2026-12-25，102/103 共同有效）
+
+在 24 上基于主仓提交 `53189c7` 使用 `benchmarks/replay_persona_composition.py --answer` 对公开开发池全部 103 位具备 `composition_candidates` 的独立用户执行同题原生配对（回执目录 `persona-103-proj-native-53189c7-gZ7WnFbD`，`--baseline-coverage-exempt-layer fact` 核验基线 `budget.compose` 103/103 逐字节复现，候选 `source_projection.compose(k=60, retain_derived=true)` 103/103 上下文变化）：
+
+- **主成绩**：计划 **103** 位独立用户、尝试 **103** 位、无效 **1** 位（用户 66 候选 `EmptyLengthLimitError`）、共同有效 **102/103** 位。纯 `source_projection` **56/102（54.90%）** 低于同批基线 `budget.compose` **61/102（59.80%）**（**−4.90 个百分点**，**1 胜、95 平、6 负**，精确 McNemar `p=0.1250`）。因弱于基线，不计入迭代效果对比表，亦不晋升默认预设。回执 `run/answers.json` SHA-256 为 `d9769cea2a746eb39e00f1b5fefd545ce648e2c20fba14a50b7dbc02b9cca52b`。
+- **跨基准机制归因**：对比 LongMemEval-S 120（+6.67 pp，8 胜 0 负）与 PersonaMem-v2 102（−4.90 pp，1 胜 6 负）发现：`SourceProjectionRanker.project_ordered()` 对派生记录使用「派生子序列内部名次 `1..N`」计算 `1/(k+rank)` 投影加分，而非其在重排总序中的全局名次。在 PersonaMem-v2 负题中（如用户 542、120 最高派生全局名次仅为第 33、36 名），背景派生项仍拿到 `+1/61` 满分加权，将入模前 10 位中 **5–10 条**高相关直接原话顶换到长提示中段（尽管基线前 15 条原话本已全部装得下）。下一步将测试以「重排总名次」替代派生局部名次（通用排序约束），以同时保留 LongMemEval-S 的缺失原话补齐并消除 PersonaMem-v2 的前排顶换退化。
+
 ### ALFWorld 20 局统一行动候选同提交原生对照（2026-12-24，20/20 独立重放核验）
 
 在 24 上基于主仓提交 `8532980`（`ActionExampleComposer(max_examples=2)` + [advanced_unified_action_candidate.toml](../examples/advanced_unified_action_candidate.toml)）以隔离资产根 `alfworld-24-streamicl-Tpw90cqf/root` 运行 `check-20` 同题序两轮配对（回执目录 `alfworld-unified-action-20-8532980-3PbNZW6O`），两轮均经 `replay_alfworld.py` 独立环境重放核验 **20/20** 有效：
