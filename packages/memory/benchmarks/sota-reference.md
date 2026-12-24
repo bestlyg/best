@@ -48,6 +48,8 @@
 | DBBench | 统一预设 `cc376fc3` | 原生 SkillNudge + streamICL | 公开开发序列 **151/151** 对有效，**112/151（74.17%）对 109/151（72.19%）** | 领先 **+1.99 个百分点**（`qwen38-release-dev-PdQ7P2qT/db`） |
 | DBBench | 单套统一候选 v2 实验版 `advanced_unified_v2.toml`（`53189c7`） | 原生 SkillNudge + streamICL | 同一公开开发序列 **151/151** 对严格 MySQL 重放有效，**115/151（76.16%）对 111/151（73.51%）** | 领先原生强对照 **+2.65 个百分点**（6 胜、143 平、2 负，`p=0.2891`），优于同题序官方基线 **+1.99 个百分点**（8 胜、138 平、5 负）。[151 题严格重放结算](monorepo-migration.md#dbbench-151-题单套统一候选-v2-严格重放结算2026-12-25151151-共同有效) |
 | OS | Advanced `8e85c54` | SkillNudge + streamICL | 19/20 对 19/20 | 持平 |
+| OS | 统一预设 `cc376fc3` | 原生 SkillNudge + streamICL | 公开开发序列 **150/150** 对有效，**132/150（88.00%）对 131/150（87.33%）** | 领先 **+0.67 个百分点**（`qwen38-release-dev-PdQ7P2qT/os`） |
+| OS | 单套统一候选 v2 实验版 `advanced_unified_v2.toml`（`53189c7`） | 原生 SkillNudge + streamICL | 同一公开开发序列 **150/150** 对独立容器重放有效，**132/150（88.00%）对 131/150（87.33%）** | 领先原生强对照 **+0.67 个百分点**（2 胜、147 平、1 负，`p=1.000`），与同题序官方基线 **132/150** 逐题零退化持平。[150 题独立重放结算](monorepo-migration.md#osbench-150-题单套统一候选-v2-独立容器重放结算2026-12-25150150-共同有效) |
 | MemoryArena Travel | Advanced `03112d1` | Hy-Memory | 组 40 共 5 人，SPS 11.43% 对 0%，PS 和 SR 均为 0% | 仅 SPS 本轮 SOTA，PS 和 SR 持平 |
 | MemoryArena Travel | 统一冻结 Advanced，运行器 `7b99b8a` | Hy-Memory | 组 40 共 5 人，SPS 4.44% 对 0%，PS 和 SR 均为 0% | 仅 SPS 本轮 SOTA，PS 和 SR 持平 |
 | LongMemEval-S、MemoryArena Shopping、Search、数学及物理 | 各自冻结配置 | 待补齐 | 发布上下文重答和基础线见下表 | 暂不判定 |
