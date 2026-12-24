@@ -1,0 +1,41 @@
+[bindings.recall.dependencies]
+composition_filters = ["long_focused_shortlist"]
+composer = "example_delivery"
+
+[bindings.action_examples.options]
+compact_request = true
+
+[bindings.composer.options]
+layer_limits = { example = 0, action_trace = 0 }
+
+[bindings.example_delivery]
+plugin_id = "action.example.replace_sources"
+options = { max_examples = 2 }
+dependencies = { delegate = "ordered_excerpts" }
+
+[bindings.long_focused_shortlist]
+plugin_id = "long_source.passages"
+options = { min_chars = 4096, min_sources = 4 }
+dependencies = { delegate = "focused_passage_shortlist" }
+
+[bindings.focused_passage_shortlist]
+plugin_id = "cross_encoder.passages"
+options = { max_pairs = 64, max_passages = 12, min_score_margin = 0.12 }
+dependencies = { scorer = "passage_scorer", candidate_filter = "ranked_passage_links" }
+
+[bindings.ranked_passage_links]
+plugin_id = "linked.passages"
+options = { anchors = 12, links = 52, hops = 2, diversify_anchors = true, diversify_link_origins = true }
+
+[bindings.passage_scorer]
+plugin_id = "host.scorer"
+
+[bindings.ordered_excerpts]
+plugin_id = "session.compose"
+options = { projected_sources_only = true }
+dependencies = { store = "store", delegate = "projected_sources" }
+
+[bindings.projected_sources]
+plugin_id = "source_projection.compose"
+options = { k = 60, retain_derived = true }
+dependencies = { delegate = "composer" }

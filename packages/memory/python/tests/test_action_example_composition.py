@@ -136,6 +136,20 @@ class MultiActionExampleCompositionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(bindings["focused_passage_shortlist"]["plugin_id"], "cross_encoder.passages")
         self.assertEqual(bindings["ranker"]["plugin_id"], "host.ranker")
 
+    def test_unified_v2_toml_merges_without_session_cohesion(self) -> None:
+        toml_path = Path(__file__).resolve().parents[2] / "examples/advanced_unified_v2.toml"
+        merged = merge_engine_config(
+            asdict(advanced_config(host_ranker=True, execution_examples=3)),
+            tomllib.loads(toml_path.read_text()),
+        )
+        bindings = {row["name"]: row for row in merged["bindings"]}
+        self.assertEqual(bindings["example_delivery"]["plugin_id"], "action.example.replace_sources")
+        self.assertEqual(bindings["example_delivery"]["options"]["max_examples"], 2)
+        self.assertEqual(bindings["ordered_excerpts"]["dependencies"]["delegate"], "projected_sources")
+        self.assertEqual(bindings["projected_sources"]["plugin_id"], "source_projection.compose")
+        self.assertEqual(bindings["projected_sources"]["dependencies"]["delegate"], "composer")
+        self.assertNotIn("session_cohesion", bindings)
+
 
 if __name__ == "__main__":
     unittest.main()
