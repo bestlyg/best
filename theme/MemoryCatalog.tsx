@@ -110,6 +110,10 @@ export function PluginCatalog() {
         p.description,
         p.implementation,
         p.ts,
+        p.tier,
+        p.trigger,
+        ...p.subscribes,
+        ...p.emits,
         ...p.contracts.map((c) => c.name),
         ...p.fields,
         ...p.requires,
@@ -132,11 +136,11 @@ export function PluginCatalog() {
   return (
     <section className="mc-box mc-catalog">
       <label>
-        搜索插件、实现类或参数
+        搜索插件、事件、实现类或参数
         <input
           type="search"
           value={query}
-          placeholder="例如：融合、vector.search、max_chars"
+          placeholder="例如：source.observed、融合、vector.search、max_chars"
           onChange={(e) => setQuery(e.target.value)}
         />
       </label>
@@ -194,10 +198,31 @@ export function PluginCatalog() {
                   <div>
                     <PluginLink id={p.id} />{" "}
                     <small>
-                      {p.name} · {p.fields.length} 个参数
+                      {p.tier} · {p.name} · {p.fields.length} 个参数
                     </small>
                   </div>
                   <div>{p.description}</div>
+                  <small className="mc-hook">触发时机：{p.trigger}</small>
+                  {(p.subscribes.length > 0 || p.emits.length > 0) && (
+                    <div className="mc-events">
+                      {p.subscribes.length > 0 && (
+                        <span>
+                          订阅：
+                          {p.subscribes.map((e) => (
+                            <code key={e}>{e}</code>
+                          ))}
+                        </span>
+                      )}
+                      {p.emits.length > 0 && (
+                        <span>
+                          发出：
+                          {p.emits.map((e) => (
+                            <code key={e}>{e}</code>
+                          ))}
+                        </span>
+                      )}
+                    </div>
+                  )}
                   <small>
                     {p.contracts.map((c) => c.name).join(" / ") || p.port} →{" "}
                     {p.implementation}
@@ -339,7 +364,8 @@ export function PresetCompare() {
         <ProfileMenu label="对比预设" value={right} change={setRight} />
         {sides.map((p, i) => (
           <div key={i}>
-            <a href={withBase("/memory/presets/" + p.slug)}>架构图</a> · v{p.version} · {p.bindings.length} 个绑定
+            <a href={withBase("/memory/presets/" + p.slug)}>架构图</a> · v
+            {p.version} · {p.bindings.length} 个绑定
             <br />
             即时处理：{p.eager.join("、") || "无"}
           </div>

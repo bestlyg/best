@@ -1052,6 +1052,9 @@ export function PresetInventory({ slug }: { slug: string }) {
         b.plugin_id,
         plugins.get(b.plugin_id)?.name ?? "",
         plugins.get(b.plugin_id)?.description ?? "",
+        plugins.get(b.plugin_id)?.trigger ?? "",
+        ...(plugins.get(b.plugin_id)?.subscribes ?? []),
+        ...(plugins.get(b.plugin_id)?.emits ?? []),
       ]),
       ...card.params.flatMap((f) => [f.name, PARAM_LABELS[f.name] ?? ""]),
     ]
@@ -1138,6 +1141,25 @@ export function PresetInventory({ slug }: { slug: string }) {
               );
               const displayItems =
                 coreItems.length > 0 ? coreItems : card.items;
+              const cardSubscribes = [
+                ...new Set(
+                  card.items.flatMap(
+                    (b) => plugins.get(b.plugin_id)?.subscribes ?? [],
+                  ),
+                ),
+              ];
+              const cardEmits = [
+                ...new Set(
+                  card.items.flatMap(
+                    (b) => plugins.get(b.plugin_id)?.emits ?? [],
+                  ),
+                ),
+              ];
+              const primaryTrigger =
+                plugins.get(displayItems[0]?.plugin_id)?.trigger ??
+                (card.isHost
+                  ? "由 L4 形成、检索或重排插件在需要模型推理时调用"
+                  : "");
               const matchParam = Boolean(
                 needle &&
                 card.params.some((f) => f.name.toLowerCase().includes(needle)),
@@ -1169,6 +1191,35 @@ export function PresetInventory({ slug }: { slug: string }) {
                   </div>
 
                   <p className="mp-cap-desc">{card.summary}</p>
+
+                  {(primaryTrigger ||
+                    cardSubscribes.length > 0 ||
+                    cardEmits.length > 0) && (
+                    <div className="mp-cap-events">
+                      {primaryTrigger && (
+                        <div className="mp-cap-trigger">
+                          <span>触发时机</span>
+                          {primaryTrigger}
+                        </div>
+                      )}
+                      {cardSubscribes.length > 0 && (
+                        <div className="mp-cap-ev-row">
+                          <span>订阅事件</span>
+                          {cardSubscribes.map((e) => (
+                            <code key={e}>{e}</code>
+                          ))}
+                        </div>
+                      )}
+                      {cardEmits.length > 0 && (
+                        <div className="mp-cap-ev-row">
+                          <span>发出通知</span>
+                          {cardEmits.map((e) => (
+                            <code key={e}>{e}</code>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   <div className="mp-cap-plugins">
                     {displayItems.map((b) => (

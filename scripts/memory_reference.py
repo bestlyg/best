@@ -6,6 +6,7 @@ import inspect
 import json
 import re
 import sys
+import textwrap
 from functools import cache
 from pathlib import Path
 
@@ -34,6 +35,7 @@ GROUPS = {
     '目录与视图': ('directory merge conflicts renderer view', 'views'),
     '后台调度': ('scheduler', 'deployment#scheduling'),
 }
+
 PORTS = {
     'storage': '语义库｜来源和修订 → 版本、回执与变更',
     'files': '正文存储｜不可变正文 ↔ 文件键与摘要',
@@ -85,6 +87,63 @@ PORTS = {
     'scheduler': '任务调度｜计划、引擎与授权函数 → 调度器',
 }
 
+# (tier, trigger_hook, action_summary)
+PORT_HOOKS = {
+    'storage': ('L2', '引擎 observe / publish / recall / status / consume_changes 时调用', '在事务内持久化来源与记忆版本、写入 changes 变更日志、更新全文索引并维护消费游标'),
+    'files': ('L2', '引擎 _prepare_revision 写入派生正文及 _body 回读时调用', '按内容摘要保存不可变正文，回读时强制校验 SHA-256 摘要防止篡改'),
+    'source': ('L1', '引擎 observe 校验定位及 _read_sources 回读原文时调用', '校验连接与 locator，按当前授权范围回读精确版本正文与可读状态'),
+    'dependency_policy': ('L3', '引擎 publish / publish_batch 准备修订前调用 validate 钩子', '核对记忆层与直接父记忆层是否符合允许的依赖图，违规时拒绝提交'),
+    'vectors': ('L2', '索引同步 index_changes 与向量召回 vector.search 时调用', '按版本增删分块向量，在已授权空间与白名单内执行余弦相似度检索'),
+    'processor': ('L4', 'observe 即时触发、run_processor 显式调用或 IntervalScheduler 监听事件唤醒', '按空间与消费游标批量拉取未处理变更，产出修订提案或更新索引并原子推进偏移'),
+    'reviewer': ('L4', '由 review.processor 消费来源变更事件时调用 review / review_batch', '审查符合条件的来源消息（或批次），产出带精确原文依据的派生记忆修订提案'),
+    'curator': ('L4', '由 curate.processor 消费父记忆发布/撤回事件时调用 curate / curate_batch', '结合父记忆与相关记录提炼更高层记忆、事实演化或执行经验修订提案'),
+    'support_selector': ('L4', 'EvidenceCurator 在调用模型前触发 select 钩子', '从相关支持记录中按容量挑选最相关的上下文，避免超长输入挤占主证据'),
+    'summary_grouping': ('L4', 'TreeConsolidator 逐层分组归并节点时触发 width 钩子', '计算每层摘要分组宽度，平衡原文尾段与前部摘要的压缩比例'),
+    'consolidator': ('L4', '应用或 HTTP /v1/summaries/compact 显式调用 compact / consolidate', '按预算将多条记忆或来源递归压缩为可追溯依赖链的树形摘要'),
+    'fact_subject': ('L4', '事实抽取器在识别主语归属时触发 resolve 钩子', '将代词或模糊称谓解析为明确主体标识，拒绝无依据归属'),
+    'revision_selector': ('L4', 'CurateProcessor 批量整理产出候选修订后触发 select 钩子', '在提交前二次复核并筛选批量提出的演化关系修订，防止误关联'),
+    'chain_reader': ('L4', '应用或事实路径召回显式调用 read 读取多跳关联链', '沿已授权的证据引用构造逐字可核验的关联链'),
+    'fact_predicates': ('L4', '事实读取、补查与消解器标准化谓词时调用 normalize / aliases', '将同义谓词映射为规范关系键，保证不同表述能命中同一事实槽位'),
+    'resolver': ('L4', 'FactReader 与 fact.resolve.compose 解析有效事实时触发 select 钩子', '按显式更正边与业务有效期消解冲突，返回当前仍有效的事实版本'),
+    'facts': ('L4', '应用查询结构化事实或路径时调用 query / paths', '在授权范围内按提交日志与业务有效时间还原可信事实'),
+    'fact_question': ('L4', 'FactPathRecall 收到自然语言问题时触发 plan / plans 钩子', '将问题转换为结构化断言查询计划与首跳检索条件'),
+    'fact_path_fallback': ('L4', 'FactPathRecall 主路径无唯一答案时触发 select 回退钩子', '在共享时限内重排备选可见路径并交回主召回会话'),
+    'action_recorder': ('L4', '宿主在工具调用完成后显式调用 record 记录真实交互', '将带返回结果的行动步骤写入 action_trace 记录，供后续经验提炼消费'),
+    'execution_memory': ('L4', '宿主在整局任务结束时显式调用 complete 提交结果', '登记行动完成结果并按配置触发 lessons / examples 等后续处理器'),
+    'feedback': ('L4', '宿主在任务结束后显式调用 record 上报已用记忆的真实反馈', '记录某版本记忆实际到达的阶段（retrieved/injected/applied）与执行成败'),
+    'recall': ('L4', '引擎 engine.recall 创建 RecallSession 后委托执行 recall / sync_index', '编排路由、多路检索、融合、扩展、选片、重排与组装，最后交由核心会话复核'),
+    'retriever': ('L4', '召回流水线在每轮检索阶段并行调用 search / search_scoped', '在当前读范围与白名单内召回该通道的候选引用及相关性分数'),
+    'planner': ('L4', '多轮召回（max_rounds > 1）在首轮证据解析后触发 next_query 钩子', '基于已核验的证据图决定是否提出补充查询词进入下一轮检索'),
+    'expander': ('L4', '召回流水线在融合与合规过滤后触发 expand 钩子', '以已通过检查的证据为锚点补充关联引用（如来源链、邻近发言、画像更新）'),
+    'chunker': ('L2', '向量索引同步 index_changes / syncIndex 编码前调用 chunks', '将证据正文切分为带精确起止字符坐标的片段，可选附加语境供向量化'),
+    'embedding': ('L1', '索引同步编码分块与向量召回编码查询时调用 embed / embed_query', '将文本转换为统一维度的稠密向量供相似度检索'),
+    'routing': ('L4', '跨写入与召回的 5 个决策钩子（review / defer / sufficient / excerpt / rerank）', '动态决定来源是否参与形成、是否延迟向量检索、是否触发截窗或跳过重排'),
+    'eligibility': ('L3', '召回会话在扩展前与交付前触发 filter 钩子', '依据生效的自然语言使用限制筛选合规候选，阻止受限记忆交付'),
+    'fusion': ('L4', '召回流水线收集各通道候选后调用 fuse / fuse_rounds', '将词法、向量、实时来源等多通道候选合并为统一候选排名'),
+    'ranker': ('L4', '召回流水线在片段投影后调用 rank / rank_scoped', '对允许送入模型的候选进行相关性重排或按预算筛选'),
+    'scorer': ('L4', '交叉编码重排器与片段筛选器打分时调用 score', '对查询与候选文本逐对计算相关性实数分'),
+    'passage_filter': ('L4', '召回流水线在投影前或组装前触发 select 钩子', '过滤冗长或重复段落，将长候选收窄为高相关原文区间'),
+    'passage_features': ('L4', 'BM25 与片段筛选器提取词项特征时调用 extract', '从文本中提取词项或二元短语特征用于词面打分'),
+    'span_selector': ('L4', '召回流水线在文本投影前调用 select', '从每个候选的多个命中区间中按预算挑选最有代表性的片段集合'),
+    'span_context': ('L4', '召回会话扩展命中片段边界时调用 narrow 钩子', '将引文片段向外对齐到完整句界或换行，防止截断否定词与条件'),
+    'locator': ('L4', '词法检索与组装器需要定位正文命中窗口时调用 locate', '围绕查询命中词在原文中计算起止窗口位置'),
+    'excerpt': ('L4', '超长来源摘录器计算截取起点时调用 start', '根据多个查询命中位置选取覆盖低频词最多的摘录起点'),
+    'overflow': ('L4', '当候选整条超出剩余预算且路由允许时触发 locate 钩子', '为原本无法整条入选的超长来源截取单段原文窗口'),
+    'composer': ('L4', '召回流水线重排完成后调用 compose', '在字符与条数预算内兼顾来源覆盖、顺序与格式开销，生成最终交付列表'),
+    'composition_policy': ('L4', '召回流水线在重排前（before_source_rerank）或重排后（choose）触发', '按查询与候选特征动态切换宽证据或细粒度片段的组装方案'),
+    'directory': ('L5', 'MemoryView 列目录 list 或回读外部文件 read_file 时调用', '在当前读权限下将语义记忆或宿主本地目录投影为虚拟目录条目'),
+    'merge': ('L5', 'DirectoryBrowser 汇总多个挂载来源时调用 merge', '合并同名子目录并调用冲突策略为重名文件生成唯一名称'),
+    'conflicts': ('L5', '目录合并遇到重名文件或保留名 index.md 时触发 resolve', '基于文件引用生成稳定的可区分别名'),
+    'renderer': ('L5', 'MemoryView 读取虚拟目录 index.md 时触发 render / render_scoped', '根据当前可见条目动态渲染 Markdown 目录索引或标题摘要'),
+    'view': ('L5', '宿主调用 app.open_view / HTTP 视图端点时触发 open', '解析 ViewStrategy 挂载计划，按当前 ReadScope 构造只读 MemoryView'),
+    'scheduler': ('L3', 'BestMemory 启动并存在 schedules 配置时调用 create / start / close', '按定时间隔或监听 EventBus 变更事件唤醒后台处理器，执行前重新向宿主授权'),
+}
+
+EXTRA_EMITS = {
+    'view.service': ['view.resolved'],
+    'index.processor': ['index.advanced'],
+}
+
 TS = {
     'rrf.fusion': 'ReciprocalRankFusion', 'best_rank.fusion': 'BestRankFusion',
     'relative.fusion': 'RelativeScoreFusion', 'interleave.fusion': 'InterleavedRankFusion',
@@ -105,7 +164,6 @@ def tree(path):
 def implementation(factory, config):
     if inspect.isclass(factory):
         return factory
-    # Factories in the registry are direct constructor lambdas or identity functions.
     code = factory.__code__
     node, = [n for n in ast.walk(tree(Path(code.co_filename)))
              if isinstance(n, ast.Lambda) and n.lineno == code.co_firstlineno]
@@ -122,6 +180,26 @@ def implementation(factory, config):
 def source(cls):
     path = Path(inspect.getfile(cls)).relative_to(ROOT)
     return f'{GITHUB}{path.as_posix()}#L{inspect.getsourcelines(cls)[1]}'
+
+
+def extract_events(key, port, cls):
+    subscribes = list(getattr(cls, 'event_names', ()) or ())
+    emits = set(EXTRA_EMITS.get(key, ()))
+    if port == 'processor':
+        emits.add('processor.completed')
+    try:
+        parsed = ast.parse(textwrap.dedent(inspect.getsource(cls)))
+        for node in ast.walk(parsed):
+            if (isinstance(node, ast.Call)
+                    and isinstance(node.func, ast.Name)
+                    and node.func.id == 'Notification'
+                    and node.args
+                    and isinstance(node.args[0], ast.Constant)
+                    and isinstance(node.args[0].value, str)):
+                emits.add(node.args[0].value)
+    except OSError:
+        pass
+    return subscribes, sorted(emits)
 
 
 def presets():
@@ -171,15 +249,33 @@ def plugin_link(key):
 def page(item, spec, cls, profiles, guide, registry):
     key, port = item['id'], spec.port
     name, contract = PORTS[port].split('｜')
+    tier, trigger, action = PORT_HOOKS[port]
+    subscribes, emits = item['subscribes'], item['emits']
     def deps(names):
         return '、'.join(f'`{n}`' + ('（有序集合）' if n in spec.many else '') for n in names) or '无'
     ts = item['ts']
     lines = [MARKER, '', f'# {key}', '', item['description'], '',
-             f'**{name}** · `{port}` · 契约 v{spec.contract_version} · [返回插件目录](../plugins)', '',
+             f'**{name}** · `{port}` · [{tier} 层](../architecture#tier-{tier.lower()}) · 契约 v{spec.contract_version} · [返回插件目录](../plugins)', '',
              f'**输入与输出**：{contract}。', '',
              f'Python：[实现 `{cls.__name__}`]({source(cls)}) · [配置 `{spec.config_model.__name__}`]({source(spec.config_model)})', '',
              'TypeScript：' + (f'有对应实现 `{ts}`，不表示可直接复用 Python 配置。' if ts else '未逐项确认对应实现。') + ' [双端验证范围](../parity)', '',
-             '## 接口契约', '']
+             '## 事件与触发机制', '']
+    if key == 'interval.scheduler':
+        sub_text = '在 `trigger="on_change"` 模式下向 `EventBus` 动态订阅目标处理器声明的 `event_names`。'
+    elif subscribes:
+        sub_text = '、'.join(f'`{e}`' for e in subscribes) + '（在 `IntervalScheduler(trigger="on_change")` 中自动订阅并唤醒本处理器；实际消费仍按 `changes` 表的持久化游标推进）。'
+    else:
+        sub_text = '不直接订阅 `EventBus` 事件（通过端口钩子被上游调用方触发）。'
+    emit_text = ('、'.join(f'`{e}`' for e in emits) + '。') if emits else '不直接发出 `EventBus` 通知（由引擎在提交或召回阶段统一发事件）。'
+    lines += [
+        f'- **所属层级**：[{tier} 层](../architecture#tier-{tier.lower()})',
+        f'- **触发时机（钩子）**：{trigger}。',
+        f'- **触发时做什么**：{action}。',
+        f'- **注册 / 订阅的事件**：{sub_text}',
+        f'- **发出的通知事件**：{emit_text}',
+        '',
+        '## 接口契约', '',
+    ]
     for base in item['contracts']:
         methods = '、'.join(f'`{m}`' for m in base['methods'])
         lines.append(f"- [{base['name']}]({base['url']}) 的抽象成员：{methods}")
@@ -233,8 +329,8 @@ def page(item, spec, cls, profiles, guide, registry):
     if peers:
         lines += ['## 同端口的其他实现', '', '、'.join(map(plugin_link, peers)), '',
                   '同一端口的工厂可能要求不同依赖。替换前先核对选项、模型要求和调用方的契约。', '']
-    lines += [f'[了解所属模块](../{guide}) · [插件机制](../plugin-system) · [预设对比](../plugins#compare) · [自定义插件](../extensions)', '']
-    return '\n'.join(lines)
+    lines += [f'[了解所属模块](../{guide}) · [五层事件与钩子](../architecture#events) · [插件机制](../plugin-system) · [预设对比](../plugins#compare)', '']
+    return chr(10).join(lines)
 
 
 def main():
@@ -245,10 +341,13 @@ def main():
     for key, (spec, factory) in sorted(registry.items()):
         cls = implementation(factory, spec.config_model)
         group, guide = groups[spec.port]
+        tier, trigger, action = PORT_HOOKS[spec.port]
+        subscribes, emits = extract_events(key, spec.port, cls)
         slug = key.replace('.', '-')
         if not re.fullmatch('[a-z0-9_-]+', slug) or slug in pages or not cls.__doc__:
             raise ValueError(f'Invalid or undocumented plugin: {key}')
         row = dict(id=key, slug=slug, port=spec.port, group=group, name=PORTS[spec.port].split('｜')[0],
+                   tier=tier, trigger=trigger, action=action, subscribes=subscribes, emits=emits,
                    description=' '.join(inspect.cleandoc(cls.__doc__).split()) + VARIANTS.get(key, ''), ts=TS.get(key, ''),
                    implementation=cls.__name__, contracts=contracts(cls), io=PORTS[spec.port].split('｜')[1],
                    fields=[v.name for v in dc.fields(spec.config_model) if v.init],
@@ -287,7 +386,7 @@ def main():
                 origin='预设指定' if f.name in binding['options'] else '插件默认',
             ) for f in dc.fields(model) if f.init]
     catalog = dict(rows=rows, profiles=profiles, groups=list(GROUPS))
-    (ROOT / 'theme/memory-catalog.json').write_text(literal(catalog) + '\n', encoding='utf8')
+    (ROOT / 'theme/memory-catalog.json').write_text(literal(catalog) + chr(10), encoding='utf8')
     print(f'Memory: {len(rows)} plugins, {len({r["port"] for r in rows})} ports, {len(profiles)} profiles')
 
 

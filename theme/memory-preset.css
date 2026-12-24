@@ -676,6 +676,35 @@
   color: var(--rp-c-text-2);
   line-height: 1.55;
 }
+.mp-cap-events {
+  display: grid;
+  gap: 4px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: var(--rp-c-bg-soft);
+  border: 1px solid var(--rp-c-divider-light);
+  font-size: 12px;
+  color: var(--rp-c-text-2);
+}
+.mp-cap-trigger span,
+.mp-cap-ev-row span {
+  font-weight: 600;
+  color: var(--rp-c-text-1);
+  margin-right: 6px;
+}
+.mp-cap-ev-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.mp-cap-ev-row code {
+  font-size: 11px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--mp-tint);
+  color: var(--mp-accent);
+}
 .mp-cap-plugins {
   display: flex;
   flex-wrap: wrap;

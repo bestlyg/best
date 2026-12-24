@@ -63,4 +63,23 @@ print(",".join(config.eager_processors))
 - `PluginRegistry.prepare` 在实例化前校验插件契约版本、配置模型字段、必选/可选/集合依赖以及循环依赖，避免运行到一半才报错。
 - `PluginRuntime` 按拓扑依赖顺序创建实例，启动失败或退出上下文时按逆序释放资源。
 
+## 事件订阅与钩子注册 {#events}
+
+插件可以通过两种方式接入运行时事件流（完整五层事件与钩子表见[系统架构 · 五层事件与钩子全景](./architecture#events)）：
+
+1. **处理器声明 `event_names`（配合调度器按变更唤醒）**：继承 `SpaceProcessor` 的处理器（如 `review.processor`、`curate.processor`、`index.processor`）在类上声明 `event_names`。当在配置中启用 `IntervalScheduler(trigger="on_change")` 时，调度器会在启动时自动向 `engine.events` 订阅这些事件；收到匹配空间的 `Notification` 后，先调用宿主 `authorize(space)` 重新获取授权，再运行处理器按 `changes` 表持久化游标拉取变更。
+2. **注册 `EventObserver`（轻量级旁路观测）**：如果只需要记录指标、发告警或同步外部通知，可以实现 `EventObserver`（或在代码中直接调用 `engine.events.subscribe(event_name, handler)`，TypeScript 传入 `onEvent` 回调）：
+
+```py
+from best_memory.events import EventObserver, Notification
+
+class AuditObserver(EventObserver):
+    event_names = ("memory.published", "recall.completed")
+
+    async def observe(self, message: Notification) -> None:
+        print(message.name, message.space, len(message.refs))
+```
+
+> **边界提示**：`EventBus` 只做进程内尽力通知，不提供持久化重试；凡涉及记忆派生和索引一致性的消费逻辑，必须实现 `SpaceProcessor` 并通过 `engine.consume_changes` 推进持久化偏移。
+
 接下来：[搜索全部内置插件与预设对比](./plugins) · [按步实现自定义重排插件](./extensions)。

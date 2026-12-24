@@ -82,6 +82,44 @@ BestMemory 把**「怎么接入」「用什么策略」「守什么底线」「�
   - 嵌入与重排模型：`EmbeddingModel.embed(texts)` / `embed_query(text)`、`Ranker.rank(...)`
 - **深入文档**：[核心对象：来源与提供方](./concepts#source) · [配置文件与留存策略](./configuration) · [预设与模型依赖](./presets)
 
+## 五层事件与钩子全景 {#events}
+
+BestMemory 把**可靠性**和**实时通知**严格拆开，系统中同时存在三种协作机制：
+
+1. **持久化变更日志（`ChangeEvent`）**：落在 L2 存储的 `changes` 表里，顺序递增 `seq`。处理器和向量索引按持久化消费偏移（`processor_offsets`）拉取，重启后可断点续跑，不依赖内存消息。
+2. **进程内事件总线（`EventBus` / `Notification`）**：Python 通过 `engine.events.subscribe(name, observer)` 或实现 `EventObserver` 插件注册，TypeScript 通过 `EngineConfig.onEvent` 回调接收。它用于**唤醒后台任务、打点监控、写审计日志**；单个回调抛异常会被捕获记录，不阻塞主流程。
+3. **同步/异步执行钩子（Hooks / Policies）**：由引擎或召回流水线在固定检查点直接调用，用于影响业务决策或拦截违规（如权限守卫、依赖校验、路由跳过、输入合规检查）。
+
+### 各层钩子与事件一览（L5 → L1）
+
+| 层级 | 暴露的钩子（Hooks） | 产生或监听的事件（Events） | 触发时机与职责 |
+| --- | --- | --- | --- |
+| **L5 应用消费层** | `AccessResolver.resolve`（HTTP 鉴权）、`ViewStrategy.plan`、`IndexRenderer.render` | 发出 `view.resolved`（`view.service` 打开视图时） | 请求进入时解析可信身份与只读目录计划，动态渲染 `index.md` |
+| **L4 插件能力层** | `RoutingPolicy`（`review` / `defer` / `sufficient` / `excerpt` / `rerank`）、`CompositionPolicy`（`before_source_rerank` / `choose`）、`RevisionSelector.select`、`SupportSelector.select`、`NextQueryPlanner.next_query`、`SpanContext.narrow` | 处理器声明 `event_names` 供调度器订阅；`review.processor` 发出 `reviewer.completed`，`curate.processor` 发出 `curation.completed` | 控制写入筛选、召回路由跳过、多轮补查、超长截窗与重排前后组装切换 |
+| **L3 核心引擎层** | `DependencyPolicy.validate`（提交前）、`EligibilityPolicy.filter`（扩展前与交付前）、`check_inputs`（送模前合规检查）、`Scheduler.authorize`（后台任务执行前重授权）、`on_schedule_error` / `onScheduleError` | 发出 `runtime.ready`、`runtime.closing`、`source.observed`、`source.revised`、`source.withdrawn`、`memory.published`、`memory.withdrawn`、`processor.completed`、`index.advanced`、`recall.completed`（Node 初始化事件为 `engine.ready`） | 守住权限、版本、父子依赖与使用限制底线，并广播生命周期与状态通知 |
+| **L2 存储与索引层** | `SemanticStore.append_changes` / `consume_changes`（事务钩子）、`MemoryFileStore.put_immutable` / `read`（SHA-256 摘要校验）、`VectorIndex.apply_change` | `changes` 表写入持久化 `ChangeEvent`（`source.*` / `memory.*`），由 L3 同步广播为同名 `Notification` | 原子提交版本并记录递增 `seq`，确保断点续跑与索引追赶一致 |
+| **L1 数据源与模型层** | `SourceProvider.validate_connection` / `validate_locator` / `validate_selector`、`QueryableSourceProvider.validate_query`、`Model.is_temporarily_unavailable`（模型短暂故障降级判断） | 无内置事件总线订阅；回读与推理受 L3 `check_model_inputs` 门禁保护 | 在写入和查询前校验连接参数、来源定位与片段选择器，遇到临时网络故障时允许可选步骤降级 |
+
+### 内置事件总表（`EventBus` / `onEvent`）
+
+| 事件名 | 发出方 | 附带字段（`Notification`） | 默认订阅 / 唤醒方 |
+| --- | --- | --- | --- |
+| `runtime.ready` / `engine.ready` | L3 引擎启动完成 | — | 自定义 `EventObserver` / `onEvent`（就绪探针、指标初始化） |
+| `runtime.closing` | L3 引擎关闭前（Python） | — | 自定义 `EventObserver`（刷新缓存、清理连接） |
+| `source.observed` | L3 `observe` 首次写入来源 | `space`、`refs`、`seq` | `review.processor`、`window.processor`、`semantic.window.processor`、`index.processor`、`fact.path.index` |
+| `source.revised` | L3 `observe` 提交来源新版本 | `space`、`refs`、`seq` | 上述全部来源处理器 + `semantic.scene.repair` |
+| `source.withdrawn` | L3 `observe` 撤回来源 | `space`、`refs`、`seq` | 上述全部来源处理器 + `semantic.scene.repair` |
+| `memory.published` | L3 `publish` 发布派生记忆 | `space`、`refs`、`seq` | `curate.processor`、`feedback.lesson.processor`、`action.observed_lesson.processor`、`index.processor`、`fact.path.index`、`semantic.scene.repair` |
+| `memory.withdrawn` | L3 `publish` 撤回派生记忆 | `space`、`refs`、`seq` | 同上 |
+| `reviewer.completed` | L4 `review.processor` 批处理完成 | `space`、`refs` | 自定义 `EventObserver`（观测来源审查产出） |
+| `curation.completed` | L4 `curate.processor` 批处理完成 | `space`、`refs` | 自定义 `EventObserver`（观测事实演化/经验提炼产出） |
+| `processor.completed` | L3 任意处理器执行结束 | `space`、`refs`、`processor` | 自定义 `EventObserver`（统计各处理器吞吐与延迟） |
+| `index.advanced` | L3 `sync_index` / `index_changes` | `space`、`seq` | 自定义 `EventObserver`（监控向量索引追赶水位） |
+| `recall.completed` | L3 `recall` 交付完成 | `refs`（排除 `request_only`） | 自定义 `EventObserver`（记录命中分布与审计） |
+| `view.resolved` | L5 `view.service` 打开只读视图 | — | 自定义 `EventObserver`（统计目录视图访问） |
+
+> 想看**单个插件**注册了什么事件、挂载在哪个钩子、触发时做什么，直接打开[内置插件目录](./plugins)（支持直接搜索事件名如 `source.observed`、`memory.published`）或任意插件详情页的「事件与触发机制」章节。
+
 ## 记忆如何分层 {#records}
 
 系统图说明组件怎样协作，记忆层则描述内容的用途。比如「周一会议上确认了汇总周期」是一条经历，「项目采用财务月」是一条规则，「导出前先核对周期」可以是操作技能。三者都要能追溯到原始依据，原消息也可直接用于回答。

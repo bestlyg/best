@@ -688,6 +688,7 @@ try {
         for (const id of ["tier-l5", "tier-l4", "tier-l3", "tier-l2", "tier-l1"]) {
           assert.equal(await page.locator("#" + id).count(), 1, "missing " + id);
         }
+        assert.equal(await page.locator("#events").count(), 1, "missing #events");
         await diagram.locator(".mp-view-switch").getByRole("button", { name: "default" }).click();
         assert.equal(await diagram.locator('.mp-feature-card[data-block="cap-vector"]').getAttribute("data-enabled"), "false");
         await diagram.locator(".mp-view-switch").getByRole("button", { name: "qwen38-27b" }).click();
@@ -749,6 +750,8 @@ try {
         await list.getByText("清除筛选").click();
         await list.getByRole("searchbox").fill("candidate_multiplier");
         assert.ok((await list.locator(".mc-entry a").allTextContents()).includes("recall.pipeline"));
+        await list.getByRole("searchbox").fill("memory.published");
+        assert.ok((await list.locator(".mc-entry a").allTextContents()).includes("curate.processor"));
         const compare = page.locator(".mc-presets");
         assert.ok(await compare.getByLabel("只看变化").isChecked());
         assert.match(await compare.innerText(), /search · 替换/);
@@ -758,6 +761,12 @@ try {
       if (path.startsWith("memory/plugins/")) {
         const plugin = catalog.rows.find(p => path === "memory/plugins/" + p.slug);
         assert.ok((await page.locator("main h1").first().innerText()).includes(plugin.id));
+        assert.match(await page.locator("main").innerText(), /事件与触发机制/);
+        if (plugin.id === "review.processor") {
+          const body = await page.locator("main").innerText();
+          assert.match(body, /source\.observed/);
+          assert.match(body, /reviewer\.completed/);
+        }
         assert.deepEqual(await page.locator("main tbody tr td:first-child code").allTextContents(), plugin.fields);
         assert.equal(await page.locator("main .language-json").count(), 1);
       }
