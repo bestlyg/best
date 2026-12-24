@@ -1,8 +1,8 @@
 # 评估与基准
 
-## 2026-12-23 成绩快照 {#scores}
+## 2026-12-24 成绩快照 {#scores}
 
-**BestMemory Python · `main` · `qwen38-27b@1.0.0`**。本页汇总截至 [主仓 666e015](https://github.com/bestlyg/best/tree/666e01576443c3df9b10e7434cd71f327725bffd/packages/memory/benchmarks) 可核验的公开开发成绩，**不是该提交的全量重跑**。下表分开标注主仓新增评分、沿用的冻结结果和实验配置。正式留出仍封存，不代表公开榜单排名或 TypeScript 成绩。
+**BestMemory Python · `main` · `qwen38-27b@1.0.0`**。本页汇总截至 [主仓 cf4c849](https://github.com/bestlyg/best/tree/cf4c8497dd1118f59ca2d6cdd9d0d82fc2ff75d6/packages/memory/benchmarks) 可核验的公开开发成绩，**不是该提交的全量重跑**。下表分开标注主仓新增评分、沿用的冻结结果和实验配置。正式留出仍封存，不代表公开榜单排名或 TypeScript 成绩。
 
 [成绩总表](#main) · [样本与版本](#frozen) · [实验版效果](#iterations) · [评估环境](#environment) · [复现方法](#从哪里开始复现)
 
@@ -12,7 +12,7 @@
 
 | 框架 | Benchmark / 指标 | 共同有效 / 计划 | BestMemory | 对照 | 对照成绩 | 差距 (pp) | 版本与状态 |
 | --- | --- | --- | ---: | --- | ---: | ---: | --- |
-| OmniMemEval | LongMemEval-S | 61/65 题 | 52/61 · 85.25% | MemOS OSS | 47/61 · 77.05% | +8.20 | 累计 · 领先，继续扩样 |
+| OmniMemEval | LongMemEval-S | 116/120 题 | 99/116 · 85.34% | MemOS OSS | 90/116 · 77.59% | +7.76 | 累计 · 全开发池收官 |
 | OmniMemEval | LoCoMo 全开发池 | 待评分 / 1,307 题 | 未评分 | MemOS OSS | 未评分 | — | 主仓 · 预检通过 1,303 题 |
 | OmniMemEval | LoCoMo | 105/120 题 | 88/105 · 83.81% | MemOS OSS | 79/105 · 75.24% | +8.57 | 统一预设 · 领先 |
 | OmniMemEval | PersonaMem-v2 候选检查 | 20/20 题 | 10/20 · 50.00% | Full Context | 10/20 · 50.00% | 0.00 | 主仓 · 持平 |
@@ -34,13 +34,13 @@
 
 「主仓」标记迁移后的检查或预检；「累计」合并相同配置的连续分片；「统一预设」是已冻结的公开开发成绩；「Advanced」是旧配置的历史参考。LoCoMo、PersonaMem-v2 和 ALFWorld 的统一预设历史轮采用原仓 `cc376fc3`。**不同批次不能直接相减或合并成总分**。Full Context 和 BM25 是基础线，不代表最强外部竞品。
 
-- **LongMemEval-S**：含迁移前 15 对和主仓续跑，累计 8 胜、50 平、3 负。3 对形成失败，1 对竞品答题失败。净领先的 5 题来自单会话助手信息题，其他题型合计双方各 44/53。距 100 个共同有效配对还差 39 对。第 66–120 题的输入核验不算新成绩。
+- **LongMemEval-S**：完整 1–120 公开开发池共 23 段已收官，共同有效 **116/120**（16 胜、93 平、7 负，探索性 `p=0.0931`）；其中 3 题在 16–25 因 `QdrantNotReady` 检索排除，1 题在 61–65 因竞品 `EmptyLengthLimitError` 无效。具备逐题出站查询摘要的严格溯源子集为 **106 对**（91/106 对 82/106，+8.49 pp），双口径均跨过 100 对门槛。净领先集中于单会话助手信息题（17/17 对 9/17），跨会话多证据汇聚（17/25 对 18/25）与知识更新（17/20 持平）为主要缺口。
 - **LoCoMo**：8 段历史共 1,307 题，4 题因向量查询超时排除。通过的是历史检索复用预检，不沿用旧判分。[后续核查](https://github.com/bestlyg/best/blob/b453144/packages/memory/benchmarks/monorepo-migration.md#L60)发现历史回执没有记录实际出站查询摘要；若要求验证检索请求与原题逐字一致，须重新采集。上表历史轮计划 120 题，检索排除 3 题，实际尝试 117 题，其中 12 题评分无效，最终 105 对有效。两轮题目重叠，不能相加。
 - **PersonaMem-v2**：主仓 `01ae9fc` 的 20 题检查对照不是 MemOS OSS。两轮使用的对照和样本不同，不能据此判断版本退化。
 - **ALFWorld**：以整局成功率比较，不把每个工具调用计为一个任务。DBBench 和 OS 只有 Advanced 小样，不代表统一预设效果。
 - **FactCon**：每项 100 道题只对应一段完整历史。单跳选配的收益见[迭代版对比](#iterations)，不转记为默认版本成绩。
 
-原始记录：[主仓配对与分片复算](https://github.com/bestlyg/best/blob/666e015/packages/memory/benchmarks/monorepo-migration.md#L27-L61) · [第 61–65 题结算](https://github.com/bestlyg/best/blob/666e015/packages/memory/benchmarks/monorepo-migration.md#L107-L109)
+原始记录：[主仓配对与分片复算](https://github.com/bestlyg/best/blob/cf4c849/packages/memory/benchmarks/monorepo-migration.md#L27-L61) · [完整 120 历史收官结算](https://github.com/bestlyg/best/blob/cf4c849/packages/memory/benchmarks/monorepo-migration.md#L165-L184)
 
 原始记录：[对话与行动任务](https://github.com/bestlyg/best/blob/666e015/packages/memory/benchmarks/sota-reference.md#L15-L33) · [ALFWorld 逐局复核](https://github.com/bestlyg/best/blob/666e015/packages/memory/benchmarks/action-formation.md#L2336) · [FactCon 与 EventQA](https://github.com/bestlyg/best/blob/666e015/packages/memory/benchmarks/advanced.md#L4310-L4318)
 
@@ -54,15 +54,24 @@ Travel 使用统一预设，覆盖开发组 137。Shopping、DBBench 和 OS 是 
 
 ## 迭代版效果对比 {#iterations}
 
-以下均为 MemoryAgentBench 的同题实验。每行按该轮自己的基线比较，**不计入统一预设成绩**。EventQA 只取两份历史的 200 题，不能直接和上面的 500 题相减。
+以下均为同题原生对照实验，每行按该轮同提交基线比较，**不计入默认统一预设成绩**。上方三行使用**同一套跨基准统一候选** `examples/advanced_unified_candidate.toml`（不携带基准名或题型分支，通过片段打分置信差自动分流）；下方三行为此前的单面板定向选配历史记录。EventQA 各轮样本不同，不能直接与上面的 500 题相减。
 
 | 子任务 / 选配 | 共同有效 / 计划 | 同题基线 | 迭代版 | 较基线 (pp) | 对照成绩 | 较对照 (pp) | 对基线胜 / 平 / 负 |
 | --- | --- | ---: | ---: | ---: | --- | ---: | --- |
+| FactCon 单跳 32K · 统一候选（`303757a`） | 100/100 题（1 段历史） | 官方基线 38/100 | 94/100 | +56.00 | agentmemory 83/100 | +11.00 | 58 / 40 / 2 |
+| FactCon 单跳 262K · 统一候选（`8532980`） | 100/100 题（1 段历史） | 官方基线 19/100 | 94/100 | +75.00 | agentmemory 69/100 | +25.00 | 77 / 21 / 2 |
+| EventQA · 统一候选（`7093dd5`） | 20/20 题 | 官方基线 16/20 | 17/20 | +5.00 | BM25 18/20 | −5.00 | 2 / 17 / 1 |
 | FactCon 单跳 32K · 片段精排 | 100/100 题（1 段历史） | 统一预设 37/100 | 95/100 | +58.00 | agentmemory 83/100 | +12.00 | 59 / 40 / 1 |
 | FactCon 单跳 262K · 会话证据组装 | 100/100 题（1 段历史） | Advanced 18/100 | 93/100 | +75.00 | agentmemory 69/100 | +24.00 | 76 / 23 / 1 |
 | EventQA · 片段精排 | 200/200 题（2 段历史） | 统一预设 144/200 | 148/200 | +2.00 | BM25 161/200 | −6.50 | 31 / 142 / 27 |
 
-两项单跳实验各只覆盖一份已接触的公开历史。片段精排在 EventQA 上仍低于 BM25，不能据此切换默认配置。复核：[片段精排与原始查询](https://github.com/bestlyg/best/blob/666e015/packages/memory/benchmarks/advanced.md#L4173-L4185) · [会话证据组装](https://github.com/bestlyg/best/blob/666e015/packages/memory/benchmarks/advanced.md#L5871)
+补充的跨基准零退化与持平消融（未优于同提交基线，不计入上表）：
+
+- **InfBench（20/20 独立历史，`7093dd5`）**：统一候选 `advanced_unified_candidate.toml` 20/20 触发置信弃权，入模上下文与同提交官方基线逐字节一致，消除此前定向精排导致的摘要退化。
+- **ALFWorld 20 局（统一行动候选 `8532980`）**：15/20 与同提交官方基线持平，高于同批原生 `SkillNudge + streamICL`（14/20，+5.00 pp）；20 局前缀尚不足以替代 120 局验证。
+- **LongMemEval-S 120 历史 `projected_session_cohesion` 消融（`07e0148`）**：119/120 对共同有效，107/119 与基线持平（5 胜 5 负），归因于 `session_cohesion` 预占预算导致条数膨胀，默认预设暂不切换。
+
+两项 FactCon 单跳实验各只覆盖一份已接触的公开历史。复核：[统一候选跨基准实测](https://github.com/bestlyg/best/blob/cf4c849/packages/memory/benchmarks/monorepo-migration.md#L299-L344) · [片段精排与原始查询](https://github.com/bestlyg/best/blob/666e015/packages/memory/benchmarks/advanced.md#L4173-L4185) · [会话证据组装](https://github.com/bestlyg/best/blob/666e015/packages/memory/benchmarks/advanced.md#L5871)
 
 ## 标准评估环境 {#environment}
 
