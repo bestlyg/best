@@ -7,11 +7,21 @@ interface FeatureBlock {
   id: string;
   title: string;
   desc: string;
+  /** Which profile binding names power this capability */
   bindings?: string[];
+  /** Static capability note when it is an engine/ecosystem capability */
   builtinNote?: string;
+  /** Optional adapter examples shown as sub-tags */
   adapters?: string[];
   /** Corresponding semantic card id in PresetInventory */
   cardId?: string;
+  /** Core Python/TS abstract interfaces for contracts mode & overview */
+  contracts?: string[];
+  /** Registry ports related to this capability (used to count built-in plugins in overview mode) */
+  ports?: string[];
+  /** Deep-dive doc link for overview & contracts modes */
+  docHref?: string;
+  docLabel?: string;
 }
 
 interface ArchTier {
@@ -29,9 +39,7 @@ interface SemanticCardDef {
     "数据源与存储" | "记忆形成与知识管理" | "召回、排序与交付" | "外部模型服务";
   title: string;
   summary: string;
-  /** Binding names merged into this semantic card; first matching non-processor is primary */
   bindings: string[];
-  /** Restrict matching to host.* or non-host.* when a binding name like ranker can be either */
   hostOnly?: boolean;
   builtinOnly?: boolean;
 }
@@ -52,7 +60,6 @@ const PARAM_LABELS: Record<string, string> = {
 };
 
 const SEMANTIC_CARDS: SemanticCardDef[] = [
-  // 1. 数据源与存储
   {
     id: "source",
     section: "数据源与存储",
@@ -74,7 +81,6 @@ const SEMANTIC_CARDS: SemanticCardDef[] = [
     summary: "将长正文按固定窗口与重叠切块，构建并查询余弦向量索引。",
     bindings: ["chunker", "vectors"],
   },
-  // 2. 记忆形成与知识管理
   {
     id: "profile",
     section: "记忆形成与知识管理",
@@ -125,7 +131,6 @@ const SEMANTIC_CARDS: SemanticCardDef[] = [
     summary: "每次执行最多提炼一条独立假设，严格区分成功做法与失败教训。",
     bindings: ["lesson", "lessons"],
   },
-  // 3. 召回、排序与交付
   {
     id: "recall-routing",
     section: "召回、排序与交付",
@@ -176,7 +181,6 @@ const SEMANTIC_CARDS: SemanticCardDef[] = [
     summary: "在字符和条数上限内平衡来源覆盖与格式开销，生成最终交付上下文。",
     bindings: ["composer"],
   },
-  // 4. 外部模型服务
   {
     id: "host-model",
     section: "外部模型服务",
@@ -214,31 +218,38 @@ const ARCHITECTURE_TIERS: ArchTier[] = [
   {
     level: "L5",
     title: "应用消费层",
-    subtitle: "应用按需调用 SDK / HTTP，或以只读目录交付给 Agent 与沙箱",
+    subtitle: "应用通过 SDK / HTTP 读写记忆，或以只读目录交付给 Agent 与沙箱",
     tone: "app",
     blocks: [
       {
         id: "app-sdk",
-        title: "SDK / HTTP 接口",
+        title: "SDK 与 HTTP 服务",
         desc: "observe 写入来源、recall 召回证据、read_evidence 精确回读",
         builtinNote:
-          "Python / TypeScript 原生 SDK 及可选 HTTP 服务，按请求传入认证后的权限上下文。",
+          "Python 与 TypeScript 原生独立运行，可选挂载 ASGI / Node HTTP 服务；服务端逐请求解析 Bearer 凭据并计算权限。",
         adapters: ["Python SDK", "TypeScript SDK", "HTTP API"],
+        contracts: ["BestMemory", "AccessResolver"],
+        docHref: "/memory/api",
+        docLabel: "查看双语言 API 与 HTTP 接入",
       },
       {
         id: "app-views",
-        title: "视图与沙箱交付",
-        desc: "按身份投影只读目录树，可挂载进 BestVFS 与 BestSandbox",
+        title: "视图层与沙箱交付",
+        desc: "按身份投影只读目录树，无缝挂载进 BestVFS 与 BestSandbox",
         builtinNote:
-          "宿主配置 ViewPlan 后按请求打开 MemoryView，只暴露当前主体可读的目录和动态 index.md。",
+          "宿主通过 ViewStrategy 生成 ViewPlan，按请求打开 MemoryView；支持合并多空间目录、渲染动态 index.md 与规则上下文注入。",
         adapters: ["MemoryView", "BestVFS", "BestSandbox"],
+        contracts: ["ViewStrategy", "DirectoryProvider", "IndexRenderer"],
+        ports: ["view", "directory", "merge", "conflicts", "renderer"],
+        docHref: "/memory/views",
+        docLabel: "查看视图层与权限演示",
       },
     ],
   },
   {
     level: "L4",
     title: "插件能力层",
-    subtitle: "按职责分层组合多种插件：形成记忆、混合检索、重排与按预算交付",
+    subtitle: "按职责分层组合多种插件：记忆形成、混合检索、重排与按预算交付",
     tone: "plugin",
     groups: [
       {
@@ -246,24 +257,36 @@ const ARCHITECTURE_TIERS: ArchTier[] = [
         blocks: [
           {
             id: "cap-episode",
-            title: "经历提取",
-            desc: "将原始消息整理为可独立召回的 episode 记录",
+            title: "经历与场景提取",
+            desc: "将原始消息整理为可独立召回的 episode 与语义场景",
             bindings: ["episodes", "episode"],
             cardId: "episodes",
+            contracts: ["SpaceProcessor", "Reviewer"],
+            ports: ["processor", "reviewer"],
+            docHref: "/memory/layers",
+            docLabel: "查看记忆分层与证据链",
           },
           {
             id: "cap-profile",
-            title: "用户画像",
+            title: "用户画像提取",
             desc: "从合格自述中提取偏好、状态、关系与目标事实",
             bindings: ["profile", "statements"],
             cardId: "profile",
+            contracts: ["BatchReviewer", "FactSubjectResolver"],
+            ports: ["reviewer", "fact_subject"],
+            docHref: "/memory/retrieval#formation",
+            docLabel: "查看形成与事实更新",
           },
           {
             id: "cap-facts",
             title: "事实演化与消解",
-            desc: "关联新旧自述变化并消解事实冲突",
+            desc: "关联新旧自述变化、维护演化边并消解事实冲突",
             bindings: ["evolution", "changes", "resolver", "facts"],
             cardId: "evolution",
+            contracts: ["Curator", "ConflictResolver"],
+            ports: ["curator", "resolver", "facts", "fact_question"],
+            docHref: "/memory/layers#branches",
+            docLabel: "查看事实与画像分支",
           },
           {
             id: "cap-experience",
@@ -278,6 +301,10 @@ const ARCHITECTURE_TIERS: ArchTier[] = [
               "lesson",
             ],
             cardId: "skills",
+            contracts: ["FeedbackRecorder", "ExecutionMemory", "Curator"],
+            ports: ["action_recorder", "feedback", "execution_memory"],
+            docHref: "/memory/layers#core",
+            docLabel: "查看技能、轨迹与反馈",
           },
         ],
       },
@@ -287,9 +314,13 @@ const ARCHITECTURE_TIERS: ArchTier[] = [
           {
             id: "cap-lexical",
             title: "词法检索",
-            desc: "基于 FTS5 或 BM25 快速定位字面命中",
+            desc: "基于 FTS5 或 BM25 快速定位字面与术语命中",
             bindings: ["search"],
             cardId: "lexical",
+            contracts: ["Retriever", "LexicalLocator"],
+            ports: ["retriever", "locator"],
+            docHref: "/memory/retrieval#ranking",
+            docLabel: "查看多通道检索与融合",
           },
           {
             id: "cap-vector",
@@ -297,13 +328,26 @@ const ARCHITECTURE_TIERS: ArchTier[] = [
             desc: "按语义相似度检索分块向量，补足同义改写",
             bindings: ["vector"],
             cardId: "vector",
+            contracts: ["Retriever", "VectorIndex"],
+            ports: ["retriever", "vectors"],
+            docHref: "/memory/retrieval#indexing",
+            docLabel: "查看全文与向量索引",
           },
           {
             id: "cap-route-fuse",
-            title: "路由与排名融合",
-            desc: "统一编排通道，自适应跳过冗余检索并 RRF 融合",
+            title: "路由、扩展与融合",
+            desc: "编排召回管道、自适应跳过冗余通道并多路 RRF 融合",
             bindings: ["recall", "routing", "fusion"],
             cardId: "recall-routing",
+            contracts: [
+              "RecallStrategy",
+              "RoutingPolicy",
+              "CandidateFusion",
+              "EvidenceExpander",
+            ],
+            ports: ["recall", "routing", "fusion", "expander", "planner"],
+            docHref: "/memory/plugins",
+            docLabel: "浏览检索与融合插件",
           },
         ],
       },
@@ -316,20 +360,36 @@ const ARCHITECTURE_TIERS: ArchTier[] = [
             desc: "按相关性对通过合规检查的候选重新排序",
             bindings: ["ranker"],
             cardId: "host-ranker",
+            contracts: ["Ranker", "PairScorer"],
+            ports: ["ranker", "scorer"],
+            docHref: "/memory/extensions",
+            docLabel: "自定义重排插件教程",
           },
           {
             id: "cap-excerpt",
-            title: "超长原文截窗",
-            desc: "单条原文超出预算时定位含命中词的精确窗口",
+            title: "片段筛选与截窗",
+            desc: "过滤长文本冗余片段，超预算时定位精确命中窗口",
             bindings: ["query_window", "long_source"],
             cardId: "excerpt",
+            contracts: ["PassageFilter", "SpanSelector", "ExcerptPolicy"],
+            ports: ["passage_filter", "span_selector", "excerpt", "overflow"],
+            docHref: "/memory/retrieval#ranking",
+            docLabel: "查看选片与预算机制",
           },
           {
             id: "cap-compose",
-            title: "预算组装",
-            desc: "兼顾来源覆盖、条数和字符上限生成最终上下文",
+            title: "预算组装与压缩",
+            desc: "兼顾来源覆盖、条数、字符预算与树形摘要交付上下文",
             bindings: ["composer"],
             cardId: "composer",
+            contracts: [
+              "EvidenceComposer",
+              "CompositionPolicy",
+              "Consolidator",
+            ],
+            ports: ["composer", "composition_policy", "consolidator"],
+            docHref: "/memory/plugins",
+            docLabel: "查看全部组装器插件",
           },
         ],
       },
@@ -338,16 +398,26 @@ const ARCHITECTURE_TIERS: ArchTier[] = [
   {
     level: "L3",
     title: "核心引擎层（MemoryEngine）",
-    subtitle: "所有插件之上与之下统一的权限、版本与证据链守门层",
+    subtitle: "位于所有插件之间的权限、版本、依赖与生命周期守门层",
     tone: "engine",
     blocks: [
       {
         id: "engine-guard",
-        title: "权限边界与版本控制",
-        desc: "强制检查 ReadScope / AccessContext、乐观版本条件与撤回传递",
+        title: "权限边界、版本控制与证据链复核",
+        desc: "统一校验 ReadScope / AccessContext、乐观版本条件、撤回失效与消费游标",
         builtinNote:
-          "任何检索、重排或组装插件都不能放大权限；交付前由引擎统一复核当前版本与父子证据链。",
-        adapters: ["空间隔离", "版本校验", "撤回失效", "证据复核"],
+          "任何检索、重排或组装插件都不能放大权限；RecallSession 在交付前统一复核当前版本、有效期、使用限制与父子证据链。",
+        adapters: ["空间隔离", "版本校验", "撤回失效", "证据复核", "后台调度"],
+        contracts: [
+          "MemoryEngine",
+          "RecallSession",
+          "DependencyPolicy",
+          "EligibilityPolicy",
+          "SchedulerFactory",
+        ],
+        ports: ["dependency_policy", "eligibility", "scheduler"],
+        docHref: "/memory/code",
+        docLabel: "查看引擎源码与调用链",
       },
     ],
   },
@@ -363,21 +433,33 @@ const ARCHITECTURE_TIERS: ArchTier[] = [
         desc: "维护来源/记忆版本、父子依赖、消费偏移与 FTS5",
         bindings: ["store"],
         cardId: "store",
+        contracts: ["SemanticStore"],
+        ports: ["storage"],
+        docHref: "/memory/code#storage",
+        docLabel: "查看 SQLite 表结构",
       },
       {
         id: "store-vector",
         title: "分块与向量索引",
-        desc: "按滑窗切分长正文并维护增量分块向量",
+        desc: "按滑窗/语境/容量切分长正文并维护增量分块向量",
         bindings: ["chunker", "vectors"],
         cardId: "vector-store",
+        contracts: ["Chunker", "VectorIndex"],
+        ports: ["chunker", "vectors"],
+        docHref: "/memory/retrieval#indexing",
+        docLabel: "查看分块与向量增量更新",
       },
       {
         id: "store-vfs",
         title: "不可变正文卷（BestVFS）",
-        desc: "按内容摘要存放派生正文，与语义库分离备份",
+        desc: "按内容 SHA-256 摘要存放派生正文，与语义库分离存储",
         builtinNote:
-          "指定 storage_root 时自动使用本地目录卷 bodies/；也可注入任意 BestVFS Volume。",
+          "指定 storage_root 时自动使用本地目录卷 bodies/；也可注入任意 BestVFS Volume（内存、目录或对象存储）。",
         adapters: ["MemoryVolume", "DirectoryVolume", "SHA-256 校验"],
+        contracts: ["MemoryFileStore"],
+        ports: ["files"],
+        docHref: "/memory/vfs",
+        docLabel: "查看 BestVFS 正文卷",
       },
     ],
   },
@@ -393,6 +475,10 @@ const ARCHITECTURE_TIERS: ArchTier[] = [
         desc: "直接写入对话消息与业务事件，按连接策略控制留存",
         bindings: ["source"],
         cardId: "source",
+        contracts: ["SourceProvider"],
+        ports: ["source"],
+        docHref: "/memory/configuration",
+        docLabel: "查看来源连接与留存策略",
       },
       {
         id: "src-external",
@@ -401,6 +487,9 @@ const ARCHITECTURE_TIERS: ArchTier[] = [
         builtinNote:
           "支持自定义 SourceProvider / QueryableSourceProvider，可按请求回读精确版本或限制仅本次请求使用（request_only）。",
         adapters: ["对话流", "业务数据库", "文档库 / API"],
+        contracts: ["SourceProvider", "QueryableSourceProvider"],
+        docHref: "/memory/concepts#source",
+        docLabel: "查看来源与提供方设计",
       },
       {
         id: "src-models",
@@ -408,12 +497,25 @@ const ARCHITECTURE_TIERS: ArchTier[] = [
         desc: "由宿主注入生成、嵌入与重排服务，预设不含地址或凭据",
         bindings: ["model", "embedding", "ranker"],
         cardId: "host-model",
+        contracts: ["Model", "EmbeddingModel", "Ranker"],
+        ports: ["embedding"],
+        docHref: "/memory/presets",
+        docLabel: "查看模型依赖与选型",
       },
     ],
   },
 ];
 
+const SWITCH_OPTIONS: { id: string; label: string }[] = [
+  { id: "overview", label: "全能力全景" },
+  { id: "default", label: "default" },
+  { id: "recommended", label: "recommended" },
+  { id: "advanced-offline", label: "advanced 离线" },
+  { id: "qwen38-27b", label: "qwen38-27b" },
+];
+
 const plugins = new Map(catalog.rows.map((row) => [row.id, row]));
+const allPortsCount = new Set(catalog.rows.map((row) => row.port)).size;
 
 function profile(slug: string) {
   const p = catalog.profiles.find((item) => item.slug === slug);
@@ -432,24 +534,59 @@ function Implementation({ binding }: { binding: Binding }) {
   );
 }
 
-function TierArrow({ label }: { label: string }) {
+function TierConnector({ label }: { label: string }) {
   return (
-    <div className="mp-tier-arrow" aria-hidden="true">
-      <span>↑↓ {label}</span>
+    <div className="mp-tier-connector" aria-hidden="true">
+      <svg viewBox="0 0 24 22" width="16" height="16" fill="none">
+        <path
+          d="M12 2v18m0-18-4 4m4-4 4 4M12 20l-4-4m4 4 4-4"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+      <span>{label}</span>
     </div>
   );
 }
 
-export function PresetArchitecture({ slug }: { slug: string }) {
-  const { bindings, version, processors, eager } = profile(slug);
-  const byName = new Map(bindings.map((b) => [b.name, b]));
-  const hostBindings = bindings.filter((b) => b.plugin_id.startsWith("host."));
+export function MemoryArchitecture({
+  slug,
+  mode = "preset",
+  switchable = false,
+  defaultView,
+}: {
+  slug?: string;
+  mode?: "preset" | "overview" | "contracts";
+  switchable?: boolean;
+  defaultView?: string;
+}) {
+  const initialView =
+    defaultView ??
+    (slug ? slug : mode === "contracts" ? "contracts" : "overview");
+  const [view, setView] = useState<string>(initialView);
+
+  const isContracts = mode === "contracts" && !switchable;
+  const isOverview = view === "overview" || isContracts;
+  const activeProfile = !isOverview ? profile(view) : null;
+
+  const byName = new Map(
+    (activeProfile?.bindings ?? []).map((b) => [b.name, b]),
+  );
+  const eager = activeProfile?.eager ?? [];
+  const processors = activeProfile?.processors ?? [];
+  const hostBindings = (activeProfile?.bindings ?? []).filter((b) =>
+    b.plugin_id.startsWith("host."),
+  );
   const uniquePlugins = new Set(
-    bindings.filter((b) => plugins.has(b.plugin_id)).map((b) => b.plugin_id),
+    (activeProfile?.bindings ?? [])
+      .filter((b) => plugins.has(b.plugin_id))
+      .map((b) => b.plugin_id),
   );
 
-  const resolveBlock = (block: FeatureBlock) => {
-    if (!block.bindings) return [];
+  const resolveBlockBindings = (block: FeatureBlock): Binding[] => {
+    if (!activeProfile || !block.bindings) return [];
     return block.bindings
       .map((name) => byName.get(name))
       .filter((b): b is Binding => {
@@ -459,41 +596,78 @@ export function PresetArchitecture({ slug }: { slug: string }) {
       });
   };
 
+  const resolvePortPlugins = (block: FeatureBlock) => {
+    if (!block.ports?.length) return [];
+    const set = new Set(block.ports);
+    return catalog.rows.filter((r) => set.has(r.port));
+  };
+
   const allBlocks = ARCHITECTURE_TIERS.flatMap((t) =>
     t.groups ? t.groups.flatMap((g) => g.blocks) : (t.blocks ?? []),
   );
-  const defaultFocus =
-    allBlocks.find((b) => b.id === "cap-profile" && resolveBlock(b).length > 0)
-      ?.id ??
-    allBlocks.find((b) => b.id === "cap-lexical")?.id ??
-    allBlocks[0].id;
+  const defaultFocus = isContracts
+    ? "cap-route-fuse"
+    : (allBlocks.find(
+        (b) => b.id === "cap-profile" && resolveBlockBindings(b).length > 0,
+      )?.id ??
+      allBlocks.find((b) => b.id === "cap-lexical")?.id ??
+      allBlocks[0].id);
 
   const [selectedId, setSelectedId] = useState<string>(defaultFocus);
   const activeBlock =
     allBlocks.find((b) => b.id === selectedId) ?? allBlocks[0];
-  const activeItems = resolveBlock(activeBlock);
+  const activeItems = resolveBlockBindings(activeBlock);
+  const activePortPlugins = resolvePortPlugins(activeBlock);
 
   const renderBlock = (block: FeatureBlock) => {
-    const items = resolveBlock(block);
+    const items = resolveBlockBindings(block);
+    const portPlugins = resolvePortPlugins(block);
     const isStatic = Boolean(block.builtinNote && !block.bindings);
-    const enabled = isStatic || items.length > 0;
-    const isEager = items.some((b) => eager.includes(b.name));
-    const pluginIds = [
-      ...new Set(
-        items
-          .filter(
-            (b) =>
-              b.plugin_id !== "review.processor" &&
-              b.plugin_id !== "curate.processor",
-          )
-          .map((b) => b.plugin_id),
-      ),
-    ];
-    const displayIds =
-      pluginIds.length > 0
-        ? pluginIds
-        : [...new Set(items.map((b) => b.plugin_id))];
+    const enabled = isOverview || isStatic || items.length > 0;
+    const isEager = !isOverview && items.some((b) => eager.includes(b.name));
     const selected = activeBlock.id === block.id;
+
+    let chips: { text: string; isCode?: boolean }[] = [];
+    if (isContracts) {
+      chips = (block.contracts ?? block.adapters ?? [])
+        .slice(0, 3)
+        .map((text) => ({ text, isCode: Boolean(block.contracts) }));
+    } else if (isOverview) {
+      if (block.adapters) {
+        chips = block.adapters.map((text) => ({ text }));
+      } else if (portPlugins.length > 0) {
+        chips = [
+          ...portPlugins.slice(0, 2).map((p) => ({ text: p.id, isCode: true })),
+          ...(portPlugins.length > 2
+            ? [{ text: `共 ${portPlugins.length} 个插件` }]
+            : []),
+        ];
+      }
+    } else {
+      const coreIds = [
+        ...new Set(
+          items
+            .filter(
+              (b) =>
+                b.plugin_id !== "review.processor" &&
+                b.plugin_id !== "curate.processor",
+            )
+            .map((b) => b.plugin_id),
+        ),
+      ];
+      const displayIds =
+        coreIds.length > 0
+          ? coreIds
+          : [...new Set(items.map((b) => b.plugin_id))];
+      chips = block.adapters
+        ? block.adapters.map((text) => ({ text }))
+        : [
+            ...displayIds.slice(0, 3).map((text) => ({ text, isCode: true })),
+            ...(displayIds.length > 3
+              ? [{ text: `+${displayIds.length - 3}`, isCode: true }]
+              : []),
+          ];
+    }
 
     return (
       <button
@@ -508,19 +682,28 @@ export function PresetArchitecture({ slug }: { slug: string }) {
       >
         <div className="mp-feature-head">
           <strong>{block.title}</strong>
-          {isEager ? (
+          {isContracts && portPlugins.length > 0 ? (
+            <span className="mp-status is-count">
+              {portPlugins.length} 实现
+            </span>
+          ) : isEager ? (
             <span className="mp-status is-auto">写入自动运行</span>
           ) : !enabled ? (
             <span className="mp-status is-off">未启用</span>
           ) : null}
         </div>
         <small>{block.desc}</small>
-        <div className="mp-chips">
-          {block.adapters
-            ? block.adapters.map((tag) => <span key={tag}>{tag}</span>)
-            : displayIds.slice(0, 3).map((pid) => <code key={pid}>{pid}</code>)}
-          {displayIds.length > 3 && <code>+{displayIds.length - 3}</code>}
-        </div>
+        {chips.length > 0 && (
+          <div className="mp-chips">
+            {chips.map((c) =>
+              c.isCode ? (
+                <code key={c.text}>{c.text}</code>
+              ) : (
+                <span key={c.text}>{c.text}</span>
+              ),
+            )}
+          </div>
+        )}
       </button>
     );
   };
@@ -532,7 +715,6 @@ export function PresetArchitecture({ slug }: { slug: string }) {
     "接入原始数据源与外部模型能力",
   ];
 
-  // Filter out redundant generic processor wrappers when their core plugin is already shown
   const inspectorItems = activeItems.filter((b) => {
     if (
       b.plugin_id !== "review.processor" &&
@@ -542,20 +724,51 @@ export function PresetArchitecture({ slug }: { slug: string }) {
     return activeItems.length === 1;
   });
 
+  const captionBadge = isContracts
+    ? "抽象接口分层图"
+    : isOverview
+      ? "BestMemory 五层全景架构"
+      : `${activeProfile!.title} · 分层架构图`;
+
+  const captionMeta = isOverview
+    ? `${catalog.rows.length} 个内置插件 · ${allPortsCount} 个扩展端口 · 5 套预设`
+    : `v${activeProfile!.version} · ${uniquePlugins.size} 种内置插件 · ${hostBindings.length} 类外部模型`;
+
   return (
-    <figure className="mp-diagram" data-profile={slug}>
-      <figcaption>
-        <span>分层架构图</span>
-        <b>
-          v{version} · {uniquePlugins.size} 种内置插件 · {hostBindings.length}{" "}
-          类外部模型
-        </b>
+    <figure
+      className="mp-diagram"
+      data-profile={activeProfile ? activeProfile.slug : "all"}
+      data-mode={isContracts ? "contracts" : isOverview ? "overview" : "preset"}
+    >
+      <figcaption className="mp-fig-header">
+        <div className="mp-fig-title">
+          <span className="mp-fig-eyebrow">{captionBadge}</span>
+          <b>{captionMeta}</b>
+        </div>
+        {switchable && (
+          <div
+            className="mp-view-switch"
+            role="group"
+            aria-label="切换架构视图"
+          >
+            {SWITCH_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={view === opt.id}
+                onClick={() => setView(opt.id)}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        )}
       </figcaption>
 
       <div className="mp-canvas">
         {ARCHITECTURE_TIERS.map((tier, idx) => (
           <div key={tier.level} className="mp-tier-wrap">
-            {idx > 0 && <TierArrow label={connectors[idx - 1]} />}
+            {idx > 0 && <TierConnector label={connectors[idx - 1]} />}
             <section className="mp-tier" data-tone={tier.tone}>
               <header className="mp-tier-head">
                 <span className="mp-tier-badge">{tier.level}</span>
@@ -587,12 +800,78 @@ export function PresetArchitecture({ slug }: { slug: string }) {
         <div className="mp-inspector-head">
           <strong>当前选中：{activeBlock.title}</strong>
           <small>{activeBlock.desc}</small>
+          {isOverview && activeBlock.docHref && (
+            <a className="mp-jump" href={withBase(activeBlock.docHref)}>
+              {activeBlock.docLabel ?? "阅读专题文档"} →
+            </a>
+          )}
+          {!isOverview &&
+            activeProfile &&
+            !switchable &&
+            activeBlock.cardId &&
+            activeItems.length > 0 && (
+              <a className="mp-jump" href={"#cap-" + activeBlock.cardId}>
+                查看参数详情 ↓
+              </a>
+            )}
+          {!isOverview && activeProfile && switchable && (
+            <a
+              className="mp-jump"
+              href={withBase("/memory/presets/" + activeProfile.slug)}
+            >
+              打开 {activeProfile.title} 完整详解 →
+            </a>
+          )}
         </div>
-        {activeBlock.builtinNote && activeItems.length === 0 ? (
+
+        {isOverview ? (
+          <div className="mp-inspector-overview">
+            {activeBlock.contracts && activeBlock.contracts.length > 0 && (
+              <div className="mp-contract-bar">
+                <span>核心接口：</span>
+                {activeBlock.contracts.map((c) => (
+                  <code key={c}>{c}</code>
+                ))}
+              </div>
+            )}
+            {activeBlock.builtinNote && (
+              <p className="mp-empty">{activeBlock.builtinNote}</p>
+            )}
+            {activePortPlugins.length > 0 && (
+              <div className="mp-overview-plugins">
+                <small>
+                  内置实现（共 {activePortPlugins.length}{" "}
+                  个，点击查参数与源码）：
+                </small>
+                <div className="mp-overview-pills">
+                  {activePortPlugins.slice(0, 10).map((p) => (
+                    <a
+                      key={p.id}
+                      href={withBase("/memory/plugins/" + p.slug)}
+                      className="mp-plugin-pill"
+                    >
+                      {p.id}
+                    </a>
+                  ))}
+                  {activePortPlugins.length > 10 && (
+                    <a
+                      href={withBase("/memory/plugins")}
+                      className="mp-plugin-pill is-more"
+                    >
+                      查看全部 {activePortPlugins.length} 个 →
+                    </a>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        ) : activeBlock.builtinNote && activeItems.length === 0 ? (
           <p className="mp-empty">{activeBlock.builtinNote}</p>
         ) : activeItems.length === 0 ? (
           <p className="mp-empty">
-            该功能在当前预设中未启用。如需此能力，可切换到更完整的预设或在配置中显式加入对应插件。
+            该功能在 {activeProfile!.title} 中未启用。可切换到更完整的预设（如{" "}
+            <a href={withBase("/memory/presets/qwen38-27b")}>qwen38-27b</a>
+            ）或在配置中显式加入对应插件。
           </p>
         ) : (
           <div className="mp-inspector-list">
@@ -617,14 +896,6 @@ export function PresetArchitecture({ slug }: { slug: string }) {
                         {autoRun ? "写入自动运行" : "按需触发"}
                       </span>
                     )}
-                    {activeBlock.cardId && (
-                      <a
-                        className="mp-jump"
-                        href={"#cap-" + activeBlock.cardId}
-                      >
-                        查看参数详情 ↓
-                      </a>
-                    )}
                   </div>
                   <div className="mp-inspector-desc">
                     {p?.description ??
@@ -648,6 +919,10 @@ export function PresetArchitecture({ slug }: { slug: string }) {
       </div>
     </figure>
   );
+}
+
+export function PresetArchitecture({ slug }: { slug: string }) {
+  return <MemoryArchitecture slug={slug} mode="preset" />;
 }
 
 interface ResolvedCard {
@@ -709,7 +984,6 @@ function buildSemanticCards(
     });
   }
 
-  // Fallback for any future bindings not yet listed in SEMANTIC_CARDS
   for (const b of bindings) {
     if (used.has(b.name)) continue;
     const p = plugins.get(b.plugin_id);

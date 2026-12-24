@@ -1,31 +1,28 @@
+import { MemoryArchitecture } from "../../theme/MemoryPreset"
+
 # 预设与模型依赖
 
 预设决定引擎启用哪些处理器和检索组件。第一次接入可先用 `default` 跑通写入、查询和撤回；如果关键词找不到同义改写，再用相同样本比较向量检索的收益。
 
+## 交互对比：不同预设启用了哪些层 {#profiles}
+
+点击图右上角切换 `default`、`recommended`、`advanced 离线`、`qwen38-27b` 或 `全能力全景`，直观对比不同预设点亮了哪些能力（虚线表示该预设未启用）：
+
+<MemoryArchitecture switchable defaultView="qwen38-27b" />
+
 ## 选哪种预设
 
-查当前评估配置，直接打开 [qwen38-27b 预设详解](./presets/qwen38-27b)（含架构流向图、29 个绑定与完整参数）。要比较两套装配，打开[逐项对比](./plugins#compare)；查看写入后会形成哪些记录，切换至[记忆分层](./layers)。
+查当前评估配置，直接打开 [qwen38-27b 预设详解](./presets/qwen38-27b)（含分层架构图、全部插件与生效参数）。要逐项比较两套装配，打开[预设对比](./plugins#compare)；查看写入后会形成哪些记录，切换至[记忆分层](./layers)。
 
 | 预设 | SDK | 宿主提供 | 适合的起点 |
 | --- | --- | --- | --- |
-| `default` | 两端 | 无需模型 | 保存和查找原消息，离线验证授权与版本 |
-| `recommended` | 两端 | `embedding` | 用语义相似度补足关键词召回。更换向量模型时重新验证索引 |
-| `advanced` | 两端 | 离线经历处理无需模型 | 从观察形成经历。在线组件及其选项按语言核对，不以同名推断行为一致 |
-| `qwen38-27b@1.0.0` | Python 内置 | `model` 与 `embedding`，可注入 `reranker` | 继承在线 `advanced@1.0.0` 的评估预设。名称不包含模型权重、服务地址或凭据 |
+| [default](./presets/default) | 两端 | 无需模型 | 保存和查找原消息，离线验证授权与版本 |
+| [recommended](./presets/recommended) | 两端 | `embedding` | 用语义相似度补足关键词召回。更换向量模型时重新验证索引 |
+| [advanced 离线](./presets/advanced-offline) | 两端 | 无需模型 | 从观察自动形成经历（`episodes`），适合离线目录视图 |
+| [advanced 在线](./presets/advanced-online) | 两端 | `model` 与 `embedding`，可选 `reranker` | 启用画像提取、偏好演化、混合检索与执行经验 |
+| [qwen38-27b](./presets/qwen38-27b) | Python 内置 | `model` 与 `embedding`，可选 `reranker` | 继承在线 `advanced@1.0.0` 的统一评估预设，不含服务地址或凭据 |
 
 Python 的 `BestMemory.advanced()` 可离线运行；要启用在线画像和向量，请成对提供生成与嵌入模型。TypeScript 的 `advanced` 默认启用经历处理，配置 `model` 后会登记事实处理器，登记与在写入时立即运行是两个选择。参考[处理器和等待阶段](./api#observe)。
-
-## 每种预设的架构图 {#profiles}
-
-Python 内置四个预设名。`advanced` 因模型依赖不同分两页说明。每页都可以点选绑定、查看直接依赖、跟踪记忆层和调用流程。下表和页面以未指定持久化目录、在线装配注入宿主重排器为例。
-
-| 预设详解 | 绑定数 | 默认即时处理 | 阅读重点 |
-| --- | ---: | --- | --- |
-| [default](./presets/default) | 5 | 无 | 无模型时全文索引如何找回原话 |
-| [recommended](./presets/recommended) | 11 | 无 | 分块、向量索引与词面排名如何汇合 |
-| [advanced 离线](./presets/advanced-offline) | 11 | `episodes` | 消息如何形成经历并进入目录 |
-| [advanced 在线](./presets/advanced-online) | 29 | `profile` | 画像与执行经验何时真正执行 |
-| [qwen38-27b](./presets/qwen38-27b) | 29 | `profile` | 目标模型、宿主依赖、按需任务和查询路由 |
 
 ## 持久化与生命周期 {#storage}
 

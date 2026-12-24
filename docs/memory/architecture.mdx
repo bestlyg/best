@@ -1,5 +1,5 @@
 import SequenceDiagram from "../../theme/SequenceDiagram"
-import { MemoryMap } from "../../theme/LayerMaps"
+import { MemoryArchitecture } from "../../theme/MemoryPreset"
 import { PluginOverview } from "../../theme/MemoryCatalog"
 
 # 架构与数据流
@@ -10,9 +10,9 @@ BestMemory 在写入时记录来源和版本，在回答前重新检查依据。
 
 [预设架构索引](./presets#profiles) · [qwen38-27b 详解](./presets/qwen38-27b) · [插件化与抽象接口](./plugin-system) · [视图层与上下文](./views)
 
-<MemoryMap />
+<MemoryArchitecture mode="overview" switchable />
 
-点击图中模块可查看对应实现。宿主按请求授予空间权限，处理器和召回策略不能扩大范围。需要定位具体类与底层表结构时，参阅[引擎源码、调用链与存储](./code)。
+右上角可在**全能力全景**与各预设之间即时切换，对比不同配置启用了哪些层和能力；点击任意功能卡片可在底部查看核心接口、内置插件与对应专题文档。宿主按请求授予空间权限，处理器和召回策略不能扩大范围。需要定位具体类与底层表结构时，参阅[引擎源码、调用链与存储](./code)。
 
 ## 记忆如何分层 {#records}
 

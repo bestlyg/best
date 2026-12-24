@@ -653,6 +653,10 @@ try {
         }
       }
       if (path === "memory/plugin-system") {
+        const diagram = page.locator(".mp-diagram[data-mode='contracts']");
+        assert.equal(await diagram.locator(".mp-tier").count(), 5);
+        await diagram.locator('.mp-feature-card[data-block="app-views"]').click();
+        assert.match(await diagram.locator(".mp-inspector").innerText(), /ViewStrategy/);
         const ports = page.locator(".mc-ports");
         assert.match(await ports.innerText(), /DirectoryProvider/);
         assert.match(await ports.innerText(), /sql.directory → SQLDirectoryProvider/);
@@ -679,9 +683,22 @@ try {
         assert.match(await layers.innerText(), /action_trace/);
       }
       if (path === "memory/architecture") {
+        const diagram = page.locator(".mp-diagram[data-mode]");
+        assert.equal(await diagram.locator(".mp-tier").count(), 5);
+        await diagram.locator(".mp-view-switch").getByRole("button", { name: "default" }).click();
+        assert.equal(await diagram.locator('.mp-feature-card[data-block="cap-vector"]').getAttribute("data-enabled"), "false");
+        await diagram.locator(".mp-view-switch").getByRole("button", { name: "qwen38-27b" }).click();
+        assert.equal(await diagram.locator('.mp-feature-card[data-block="cap-vector"]').getAttribute("data-enabled"), "true");
+        await diagram.locator(".mp-view-switch").getByRole("button", { name: "全能力全景" }).click();
         const overview = page.locator(".mc-overview");
         await overview.getByRole("button", {name: /上下文组装/}).click();
         assert.equal(await overview.locator(".mc-strip a").count(), catalog.rows.filter(p => p.group === "上下文组装").length);
+      }
+      if (path === "memory/presets") {
+        const diagram = page.locator(".mp-diagram");
+        assert.equal(await diagram.locator(".mp-tier").count(), 5);
+        await diagram.locator(".mp-view-switch").getByRole("button", { name: "recommended" }).click();
+        assert.equal(await diagram.locator('.mp-feature-card[data-block="cap-profile"]').getAttribute("data-enabled"), "false");
       }
       if (path.startsWith("memory/presets/")) {
         const preset = catalog.profiles.find(p => path === "memory/presets/" + p.slug);
@@ -741,12 +758,9 @@ try {
         assert.deepEqual(await page.locator("main tbody tr td:first-child code").allTextContents(), plugin.fields);
         assert.equal(await page.locator("main .language-json").count(), 1);
       }
-      if (path === "" || path === "memory/architecture") {
+      if (path === "") {
         const map = page.locator("main figure.layer-map");
-        const targets = path === ""
-          ? ["memory/architecture#layers", "architecture#layers", "vfs/architecture"]
-          : ["api", "http", "code#call-paths", "retrieval#formation", "retrieval#ranking", "code#storage",
-              "retrieval#indexing", "vfs", "views", "architecture#plugins", "presets"].map((p) => "memory/" + p);
+        const targets = ["memory/architecture#layers", "architecture#layers", "vfs/architecture"];
         assert.deepEqual(
           await map.locator("a.node").evaluateAll((nodes) =>
             nodes.map((a) => a.pathname + a.hash),
