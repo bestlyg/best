@@ -56,6 +56,13 @@ def checkout_root(checkout):
     return package if package.is_dir() else Path(checkout)
 
 
+def git_repository_root():
+    """返回包含当前包的 Git 仓库根目录，支持主仓子目录和独立仓库。"""
+    return Path(subprocess.check_output(
+        ["git", "-C", REPO, "rev-parse", "--show-toplevel"], text=True,
+    ).strip())
+
+
 def environment(directory, packages):
     """只为本脚本创建的环境安装依赖，预置环境沿用服务器自己的版本和依赖目录。"""
     python = directory / "bin/python"
@@ -172,7 +179,7 @@ def run_matched_memos(args, key):
         env["BEST_MEMORY_EVAL_CANDIDATE_FREEZE"] = str(args.candidate_freeze.expanduser().resolve(strict=True))
     with tempfile.TemporaryDirectory(prefix="best-memory-eval-") as temp:
         checkout = Path(temp) / "checkout"
-        run("git", "clone", "--quiet", "--local", "--no-checkout", REPO, checkout)
+        run("git", "clone", "--quiet", "--local", "--no-checkout", git_repository_root(), checkout)
         run("git", "-C", checkout, "checkout", "-q", "--detach", revision)
         print(f"PersonaMem-v2 · MemOS OSS 原生配对 · {revision[:12]}\n输出  {output}", flush=True)
         auxiliary = (["--auxiliary-config", args.auxiliary_config.expanduser().resolve()]
@@ -591,11 +598,12 @@ def main():
         return
 
     env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", PYTHONHASHSEED="0", BEST_MEMORY_LAUNCH_DIR=str(REPO),
-               PYTHONPATH=os.pathsep.join(["src", "benchmarks", "../vfs/python/src", str(root / "memoryagentbench-deps"),
-                                           str(root / "arena-deps"), str(root / "product-e5-deps")]))
+               PYTHONPATH=os.pathsep.join(["src", "benchmarks", ".", "../vfs/python/src",
+                                           str(root / "memoryagentbench-deps"), str(root / "arena-deps"),
+                                           str(root / "product-e5-deps")]))
     with tempfile.TemporaryDirectory(prefix="best-memory-eval-") as temp:
         checkout = Path(temp) / "checkout"
-        run("git", "clone", "--quiet", "--local", "--no-checkout", REPO, checkout)
+        run("git", "clone", "--quiet", "--local", "--no-checkout", git_repository_root(), checkout)
         run("git", "-C", checkout, "checkout", "-q", "--detach", revision)
         if args.prepare_only:
             run(python, "-P", "-c", CHECK, root, *check_args, cwd=checkout_root(checkout), env=env)

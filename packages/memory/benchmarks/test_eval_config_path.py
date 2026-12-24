@@ -37,3 +37,28 @@ def test_remote_config_path_uses_package_prefix(tmp_path, layout):
                     Path("root-only.toml"), Path("benchmarks")):
         with pytest.raises(ValueError):
             resolve(invalid, remote=True, revision="HEAD")
+
+
+@pytest.mark.parametrize("layout", [".", "packages/memory"])
+def test_local_clone_uses_git_repository_root(tmp_path, layout):
+    repo = tmp_path / "repo"
+    package = repo / layout
+    (package / "scripts").mkdir(parents=True)
+    (package / "scripts/marker.txt").write_text("ok")
+
+    def git(*args):
+        subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True)
+
+    git("init")
+    git("add", "--", ".")
+    git("-c", "user.name=Evaluation Test", "-c", "user.email=eval@example.invalid",
+        "-c", "core.hooksPath=/dev/null", "commit", "-m", "test fixture")
+    ns = runpy.run_path(str(Path(__file__).resolve().parents[1] / "scripts" / "eval.py"))
+    git_root = ns["git_repository_root"]
+    git_root.__globals__["REPO"] = package
+    clone_source = git_root()
+    assert clone_source.resolve() == repo.resolve()
+    checkout = tmp_path / "checkout"
+    subprocess.run(["git", "clone", "--quiet", "--local", "--no-checkout", str(clone_source), str(checkout)], check=True)
+    subprocess.run(["git", "-C", str(checkout), "checkout", "-q", "--detach", "HEAD"], check=True)
+    assert (ns["checkout_root"](checkout) / "scripts/marker.txt").read_text() == "ok"
