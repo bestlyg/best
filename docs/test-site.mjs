@@ -56,8 +56,7 @@ const diagramPages = {
   "concepts/workspace": ["decision"],
   harness: ["sequence"],
   "memory/architecture": ["sequence"],
-  "memory/code": ["objects"],
-  "memory/call-paths": ["sequence", "sequence"],
+  "memory/code": ["objects", "sequence"],
   "memory/presets/qwen38-27b": ["sequence"],
   "memory/integration": ["decision"],
   "plugins/command": ["sequence"],
@@ -517,7 +516,7 @@ try {
           await home.locator(".product-links a").evaluateAll((links) =>
             links.map((a) => a.pathname),
           ),
-          [prefix + "memory/guide", prefix + "memory/api"],
+          [prefix + "memory/guide", prefix + "memory/presets/qwen38-27b"],
         );
         const preview = home.locator(".memory-preview");
         const answer = () => preview.locator(".memory-result strong").innerText();
@@ -529,8 +528,10 @@ try {
         await preview.getByRole("button", { name: "本人" }).click();
         await preview.getByRole("button", { name: /撤回/ }).click();
         assert.match(await preview.locator(".memory-result").innerText(), /不回退/);
-        const destinations = ["integration", "architecture#layers", "plugins#compare",
-          "benchmarks#scores", "benchmarks#environment", "llms.txt"];
+        const destinations = [
+          "architecture#layers", "presets/qwen38-27b", "plugins", "benchmarks#scores",
+          "api", "views", "plugin-system", "llms.txt",
+        ];
         const directory = home.locator(".memory-guide a");
         assert.deepEqual(
           (await directory.evaluateAll(links => links.map(a => a.pathname))).sort(),
@@ -543,7 +544,7 @@ try {
         for (const [i, target] of destinations.entries()) {
           const link = links.nth(i);
           // Click the description, not just the heading, on each chapter card.
-          const hit = i < 3 ? link.locator("p") : link;
+          const hit = i < 4 ? link.locator("p") : link;
           await hit.click();
           await page.waitForURL(base + "memory/" + target);
           if (target === "llms.txt") {
@@ -651,7 +652,7 @@ try {
           assert.ok(metrics.every(([, count]) => count === expected));
         }
       }
-      if (path === "memory/abstractions") {
+      if (path === "memory/plugin-system") {
         const ports = page.locator(".mc-ports");
         assert.match(await ports.innerText(), /DirectoryProvider/);
         assert.match(await ports.innerText(), /sql.directory → SQLDirectoryProvider/);
@@ -682,34 +683,31 @@ try {
         await overview.getByRole("button", {name: /上下文组装/}).click();
         assert.equal(await overview.locator(".mc-strip a").count(), catalog.rows.filter(p => p.group === "上下文组装").length);
       }
-      if (path === "memory/qwen38-27b-plugins") {
-        const inventory = page.locator(".mp-inventory");
-        const qwen = catalog.profiles.find(p => p.slug === "qwen38-27b");
-        assert.deepEqual((await inventory.locator("article").evaluateAll(nodes => nodes.map(n => n.dataset.binding))).sort(), qwen.bindings.map(b => b.name).sort());
-        const search = inventory.getByRole("searchbox");
-        await search.fill("query_timeout_seconds");
-        assert.match(await inventory.locator('[data-binding="vector"] details[open]').innerText(), /query_timeout_seconds = 4/);
-        await search.fill("");
-        await inventory.getByRole("button", {name:"即时处理"}).click();
-        assert.deepEqual(await inventory.locator("article strong").allTextContents(), ["profile"]);
-        await inventory.getByRole("button", {name:"宿主依赖"}).click();
-        assert.equal(await inventory.locator("article").count(), 3);
-      }
       if (path.startsWith("memory/presets/")) {
         const preset = catalog.profiles.find(p => path === "memory/presets/" + p.slug);
         assert.ok(preset, path);
-        const map = page.locator(".mp-map[data-profile]");
-        assert.equal(await map.locator("button").count(), preset.bindings.length);
+        const diagram = page.locator(".mp-diagram[data-profile]");
+        assert.equal(await diagram.locator(".mp-stage-card").count(), 9);
         assert.equal(await page.locator(".mp-paths .mp-band").count() > 1, true);
         assert.ok(await page.locator(".mp-flow li").count() >= 3);
-        assert.deepEqual(await page.locator(".mp-row").evaluateAll(nodes => nodes.map(n => n.id)),
-          preset.bindings.map(b => "binding-" + b.name));
-        await map.getByRole("button", {name: "search",exact:true}).click();
-        assert.ok((await map.locator(".mp-focus").innerText()).includes(preset.bindings.find(b => b.name === "search").plugin_id));
+        const inventory = page.locator(".mp-inventory");
+        assert.deepEqual(
+          (await inventory.locator("article").evaluateAll(nodes => nodes.map(n => n.dataset.binding))).sort(),
+          preset.bindings.map(b => b.name).sort(),
+        );
+        await diagram.locator('.mp-stage-card[data-stage="storage"]').click();
+        assert.ok((await diagram.locator(".mp-inspector").innerText()).includes("memory.store"));
         if (preset.slug === "qwen38-27b") {
-          await map.getByRole("button", {name: "profile · 即时"}).click();
-          assert.match(await map.locator(".mp-focus").innerText(), /statements/);
-          assert.equal(await map.locator('button[data-related="true"]').count(), 2);
+          await diagram.locator('.mp-stage-card[data-stage="form"]').click();
+          assert.match(await diagram.locator(".mp-inspector").innerText(), /profile\.review/);
+          const search = inventory.getByRole("searchbox");
+          await search.fill("query_timeout_seconds");
+          assert.match(await inventory.locator('[data-binding="vector"] details[open]').innerText(), /query_timeout_seconds = 4/);
+          await search.fill("");
+          await inventory.getByRole("button", { name: "即时处理" }).click();
+          assert.deepEqual(await inventory.locator("article strong").allTextContents(), ["profile"]);
+          await inventory.getByRole("button", { name: "宿主依赖" }).click();
+          assert.equal(await inventory.locator("article").count(), 3);
         }
       }
       if (path === "memory/plugins") {
@@ -740,8 +738,8 @@ try {
         const map = page.locator("main figure.layer-map");
         const targets = path === ""
           ? ["memory/architecture#layers", "architecture#layers", "vfs/architecture"]
-          : ["api", "http", "call-paths", "formation", "ranking", "storage",
-              "indexing", "vfs", "views", "architecture#plugins", "presets"].map((p) => "memory/" + p);
+          : ["api", "http", "code#call-paths", "retrieval#formation", "retrieval#ranking", "code#storage",
+              "retrieval#indexing", "vfs", "views", "architecture#plugins", "presets"].map((p) => "memory/" + p);
         assert.deepEqual(
           await map.locator("a.node").evaluateAll((nodes) =>
             nodes.map((a) => a.pathname + a.hash),
@@ -807,6 +805,15 @@ try {
             "memory/guide",
           ].map((p) => prefix + p),
         );
+        const switcher = page.locator(".best-switcher");
+        await switcher.locator(".best-switcher__trigger").click();
+        assert.deepEqual(
+          await switcher
+            .locator(".best-switcher__item strong")
+            .allTextContents(),
+          ["BestVFS", "BestSandbox", "BestMemory"],
+        );
+        await page.keyboard.press("Escape");
         assert.ok(
           await page
             .locator(".product-art img")
@@ -818,18 +825,28 @@ try {
             ),
         );
       } else if (!isBlog(path)) {
+        const expectedProduct = isMemory(path)
+          ? "BestMemory"
+          : isVfs(path)
+            ? "BestVFS"
+            : "BestSandbox";
         assert.equal(
-          await page
-            .locator(".rp-nav-menu__item--active")
-            .first()
-            .textContent(),
-          isMemory(path)
-            ? "BestMemory"
-            : isVfs(path)
-              ? "BestVFS"
-              : "BestSandbox",
-          path + " product navigation",
+          await page.locator(".best-switcher__name").textContent(),
+          expectedProduct,
+          path + " product switcher",
         );
+        if (width === 1280) {
+          const navTexts = await page
+            .locator(".best-nav .rp-nav-menu > li")
+            .allTextContents();
+          if (isMemory(path)) {
+            assert.ok(navTexts.includes("预设方案") && navTexts.includes("基准成绩"), path + " memory nav");
+          } else if (isVfs(path)) {
+            assert.ok(navTexts.includes("卷与合并") && navTexts.includes("API 手册"), path + " vfs nav");
+          } else {
+            assert.ok(navTexts.includes("执行后端") && navTexts.includes("Playground"), path + " sandbox nav");
+          }
+        }
       }
       if (path === "vfs") {
         assert.equal(
@@ -982,16 +999,24 @@ try {
               const right = nav
                 .querySelector(".rp-nav__right")
                 .getBoundingClientRect();
-              const blog = nav.querySelector('a[href$="/blog"]');
+              const items = [...nav.querySelectorAll(".rp-nav-menu > li")];
+              const menuVisible =
+                items.length > 0 &&
+                items.every((el) => el.getBoundingClientRect().width > 0);
+              const hamburgerVisible =
+                (nav
+                  .querySelector(".best-mobile-trigger")
+                  ?.getBoundingClientRect().width ?? 0) > 0;
               return (
                 left.right <= right.left + 1 &&
                 right.right <= innerWidth + 1 &&
                 nav.scrollWidth <= nav.clientWidth + 1 &&
-                blog.getBoundingClientRect().width > 0
+                (innerWidth >= 1024 ? menuVisible : hamburgerVisible)
               );
             });
-            assert.ok(fits, "Navigation clipped at " + w);
+            assert.ok(fits, "Navigation clipped at " + w + " on " + path);
           }
+          await page.setViewportSize({ width: 1280, height: 850 });
         }
       }
       if (path === "concepts") {
@@ -1423,7 +1448,7 @@ try {
     if (width < 960) await page.locator(".rp-nav-hamburger:visible").click();
     const nav = width < 960 ? ".rp-nav-screen" : ".rp-nav";
     const raw = page.locator(nav + ' a[href$="/llms.txt"]');
-    assert.equal(await raw.getAttribute("href"), prefix + "llms.txt");
+    assert.equal(await raw.getAttribute("href"), prefix + "sandbox/llms.txt");
     assert.ok(await raw.isVisible());
     await page
       .locator(nav)

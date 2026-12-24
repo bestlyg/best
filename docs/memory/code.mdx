@@ -1,41 +1,83 @@
 import MemoryObjects from "../../theme/MemoryObjects"
+import SequenceDiagram from "../../theme/SequenceDiagram"
 
-# 源码地图与核心类
+# 引擎源码、调用链与存储
 
-想改「报表按什么周期汇总」的回答，先确定问题在哪一层。原文没有保存，查来源连接与存储；原文还在但没有被选中，查召回与组装；旧版本仍能返回，先检查引擎的版本校验，不要靠调整分数隐藏旧数据。
+本页供需要阅读源码、定位底层表结构或参与二次开发的工程师使用。先按模块找入口，再沿写入/召回调用链核对存储事务与回归测试。
+
+## 核心对象关系与源码地图 {#modules}
 
 <MemoryObjects />
 
-图中每个节点都可以打开对应的说明。`BestMemory` 持有运行时，`MemoryEngine` 接受处理器、召回策略和存储等依赖。处理器提出修订，策略提出证据，写入与交付的最终校验由引擎负责。这里画的是对象间的协作关系，不是类的继承关系。
+两端原生独立执行。路径分别相对 [Python 源码](https://github.com/bestlyg/best/tree/main/packages/memory/python/src/best_memory) 和 [TypeScript 源码](https://github.com/bestlyg/best/tree/main/packages/memory/typescript/src)：
 
-## 从入口定位实现 {#modules}
-
-两端各自执行。下表路径分别相对 [Python 源码根目录](https://github.com/bestlyg/best/tree/main/packages/memory/python/src/best_memory) 和 [TypeScript 源码根目录](https://github.com/bestlyg/best/tree/main/packages/memory/typescript/src)。直接点文件名可看主分支实现。
-
-| 修改目标 | Python | TypeScript |
+| 模块职责 | Python | TypeScript |
 | --- | --- | --- |
-| 实例、预设与生命周期 | [configuration.py](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/configuration.py)、[presets.py](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/presets.py) | [configuration.mts](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/configuration.mts) |
-| 引用、记录和证据 | [models.py](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py) | [models.mts](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/models.mts) |
-| 引擎入口与消费者 | [engine.py](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/engine.py) | [engine.mts](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/engine.mts) |
-| 可替换组件的契约 | [ports.py](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/ports.py)、[runtime.py](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/runtime.py) | [ports.mts](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/ports.mts)、[runtime.mts](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/runtime.mts) |
-| 数据库与变更日志 | [storage/sqlite.py](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/storage/sqlite.py) | [storage.mts](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/storage.mts) |
-| 形成经历与事实 | [formation](https://github.com/bestlyg/best/tree/main/packages/memory/python/src/best_memory/plugins/formation)、[facts](https://github.com/bestlyg/best/tree/main/packages/memory/python/src/best_memory/plugins/facts) | [formation.mts](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/formation.mts)、[facts.mts](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/facts.mts) |
+| 实例、预设与装配 | [configuration.py](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/configuration.py)、[presets.py](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/presets.py) | [configuration.mts](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/configuration.mts) |
+| 数据模型与引用 | [models.py](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py) | [models.mts](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/models.mts) |
+| 引擎主干与消费者 | [engine.py](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/engine.py) | [engine.mts](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/engine.mts) |
+| 端口契约与运行时 | [ports.py](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/ports.py)、[runtime.py](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/runtime.py) | [ports.mts](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/ports.mts)、[runtime.mts](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/runtime.mts) |
+| SQLite 与变更日志 | [storage/sqlite.py](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/storage/sqlite.py) | [storage.mts](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/storage.mts) |
+| 形成与事实演化 | [formation](https://github.com/bestlyg/best/tree/main/packages/memory/python/src/best_memory/plugins/formation)、[facts](https://github.com/bestlyg/best/tree/main/packages/memory/python/src/best_memory/plugins/facts) | [formation.mts](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/formation.mts)、[facts.mts](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/facts.mts) |
 | 召回编排与证据复核 | [pipeline.py](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/plugins/retrieval/pipeline.py)、[recall_session.py](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/recall_session.py) | [retrieval.mts](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/retrieval.mts)、[evidence.mts](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/evidence.mts) |
-| 目录视图与正文卷 | [views](https://github.com/bestlyg/best/tree/main/packages/memory/python/src/best_memory/plugins/views)、[vfs.py](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/vfs.py) | [views.mts](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/views.mts)、[vfs.mts](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/vfs.mts) |
-| HTTP 与请求校验 | [best_memory_server](https://github.com/bestlyg/best/tree/main/packages/memory/python/src/best_memory_server) | [server.mts](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/server.mts)、[wire.mts](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/wire.mts) |
+| 视图与正文卷 | [views](https://github.com/bestlyg/best/tree/main/packages/memory/python/src/best_memory/plugins/views)、[vfs.py](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/vfs.py) | [views.mts](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/views.mts)、[vfs.mts](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/vfs.mts) |
+| HTTP 服务 | [best_memory_server](https://github.com/bestlyg/best/tree/main/packages/memory/python/src/best_memory_server) | [server.mts](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/server.mts)、[wire.mts](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/wire.mts) |
 
-## 从应用启动跟进去
+## 写入与召回调用链 {#call-paths}
 
-- **Python**：构造器合并配置，`PluginRegistry.prepare` 在创建实例前校验依赖图。进入异步上下文时，`PluginRuntime` 按依赖顺序创建组件，`BestMemory.__aenter__` 将具名实例传给引擎，注册观察者并启动可选调度器。退出时先停调度器，再关引擎，最后释放插件资源。
-- **TypeScript**：`new BestMemory(options)` 解析预设，创建 `MemoryEngine`、`Sources` 和 `EvidenceReader`。`start()` 启动引擎及计划任务。`close()` 停掉定时器，等待在途任务，再关闭引擎。直接注入的 `store` 由宿主管理关闭。
+<SequenceDiagram
+  title="写入等待发布：提交来源 → 消费变更 → 追加派生回执"
+  actors={["应用", "引擎与处理器", "语义存储"]}
+  steps={[
+    [1, 2, "observe(v2, expected=v1)"],
+    [2, 3, "校验并提交来源"],
+    [3, 2, "来源回执", "reply"],
+    [2, 3, "按偏移读取未消费变更"],
+    [3, 2, "变更批次", "reply"],
+    [2, 3, "同事务提交修订与偏移"],
+    [3, 2, "派生回执", "reply"],
+    [2, 1, "返回合并回执序列", "reply"],
+  ]}
+/>
 
-## 从故障反查代码
+- **回执数量不等于输入条数**：处理器产出的派生回执会追加到来源回执之后，追踪某条来源应按 `ref` 匹配。
+- **召回强复核**：无论 Python `RecallStrategy` 还是 Node `retrieval.mts`，候选融合与重排后都会经引擎再次复核当前版本、父子依赖与使用限制，外部回调等待期间发生的撤回也能及时生效。
 
-| 症状 | 先看哪里 | 看什么 |
+## SQLite 表结构与正文存储 {#storage}
+
+指定 `storage_root` / `storageRoot` 后的默认目录布局（Python 与 Node 数据库表结构独立，**不可共用同一个 SQLite 文件**）：
+
+| 数据 | Python `storage_root` | Node `storageRoot` |
 | --- | --- | --- |
-| 更正返回成功，摘要仍是旧内容 | [写入与回读](./call-paths) | 新旧 `ref` 是否属于同一来源，摘要是否保留了真实父版本 |
-| 同一条输入反复形成经历 | [形成算法](./formation) | 逻辑 ID 是否稳定，消费者进度是否随修订提交 |
-| 全文能找到，向量找不到 | [增量索引](./indexing) | 是否配置向量组件，消费进度是否覆盖写入序号 |
-| 召回看似正常，回答缺少关键条件 | [检索与组装](./ranking) | 区分候选、入选片段和最终交付正文 |
+| 语义库、全文与消费偏移 | `memory.sqlite3` | `memory.node.sqlite3` |
+| 派生不可变正文 | `bodies/`（SHA-256 命名） | `bodies/` |
+| 向量索引 | `vectors.sqlite3`（若绑定向量） | 同库 `vectors` 表 |
 
-定位到模块后，参照[二次开发与测试](./development)选择最小回归用例。
+- **Python 分表结构**：`spaces`、`source_versions` + `sources`（当前指针）、`memory_versions` + `memories`（当前版本）、`source_evidence`（记忆→来源）、`memory_parents`（记忆→父记忆）、`memory_claims`、`search_fts`（FTS5）、`changes`（全局自增 `seq`）、`processor_offsets`。
+- **Node 统一版本表**：`versions`（按 `space, object` 取最大 `seq` 作为当前版）、`operations`（幂等操作指纹）、`offsets`、`lexical`（FTS5）、`vectors`。
+- **判断处理完成**：不要用 `最新序号 - 偏移` 推算积压条数，应使用 `progress.reached(consumer)`。正文文件存在也不等于语义修订已提交。
+
+## 二次开发、测试与文档生成 {#development}
+
+修改现有能力前，优先判断能否通过注入[自定义插件](./extensions)实现，仅在契约不足时改动引擎核心。
+
+```sh
+# 根目录准备环境
+uv sync --locked && pnpm install --frozen-lockfile --ignore-scripts
+pnpm run build:memory
+
+# 跑全量 Memory 回归与跨包示例
+pnpm run test:memory
+pnpm run test:memory:integration
+pnpm run examples:memory
+```
+
+| 改动类型 | 优先验证的测试 |
+| --- | --- |
+| 来源更新、撤回与偏移 | `test_engine.py`、`engine.test.mjs` |
+| 预设、配置与插件装配 | `test_configuration.py`、`test_presets.py`、`config.test.mjs` |
+| 记忆演化与召回策略 | `test_evolution.py`、`test_paired_utility.py`、`plugins.test.mjs` |
+| HTTP 鉴权与接口契约 | `test_server.py`、`server.test.mjs`、`test_memory_http.py` |
+| VFS 与检索双端一致 | `test_memory_vfs.py`、`test_memory_retrieval.py` |
+
+修改 Python 内置插件、配置模型或预设后，运行 `pnpm run docs:memory` 重新生成全部内置插件参考页和预设元数据；若新增端口，同步在 [memory_reference.py](https://github.com/bestlyg/best/blob/main/scripts/memory_reference.py) 登记中文职责与分组。

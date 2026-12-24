@@ -4,8 +4,10 @@ import {
   Layout as RspressLayout,
   type LayoutProps,
 } from "@rspress/core/theme-original";
+import { ContextualNav } from "./ProductNav";
 import "./style.css";
 export * from "@rspress/core/theme-original";
+export { ContextualNav as Nav };
 
 const references = [
   ["Python", "/api/python"],

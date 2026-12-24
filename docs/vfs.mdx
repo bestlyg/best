@@ -16,7 +16,7 @@ import { Arrow } from "../theme/ProductDirectory"
 
 ## 不同数据源，同一棵文件树
 
-将目录、HTTP 文件和对象存储挂到指定路径。在应用内搜索、读写和组合文件，无需容器和系统驱动。
+将目录、HTTP、Git、SQLite 和对象存储挂到指定路径。在应用内统一搜索、读写、合并与控制权限，无需容器和系统驱动。
 
 <div className="product-links">
 <a href={withBase("/vfs/guide")}>快速开始 <Arrow /></a>
@@ -27,37 +27,28 @@ import { Arrow } from "../theme/ProductDirectory"
 </section>
 <section className="product-intro">
 
-## 从一条路径开始
+## 从四个核心问题入手
 
 <div className="product-chapters">
-
-<div>
-
-### [接入数据源](./vfs/volumes)
-
-用 Volume 对接文件来源。把 Git 提交作为只读底稿，把应用生成的草稿放在可写内存卷中。
-
-</div>
-<div>
-
-### [组合文件树](./vfs/union)
-
-把不同来源放进独立目录，或按相对路径合并。显式选择重名处理方式和新文件的写入目标。
-
-</div>
-<div>
-
-### [控制读写](./vfs/permissions)
-
-用能力和路径规则限制访问。保存原始版本，提交前检查冲突，避免覆盖并发修改。
-
-</div>
+<a href={withBase("/vfs/volumes")}>
+<h3>接入数据源 <Arrow /></h3>
+<p>用 Memory、Directory、HTTP、OpenDAL、Git、ZIP 或 SQLite 卷对接文件，按需安装对应驱动。</p>
+</a>
+<a href={withBase("/vfs/union")}>
+<h3>组合与写入路由 <Arrow /></h3>
+<p>用 Composite、Union、Overlay 合并多个来源，显式控制重名策略与可写落盘目标。</p>
+</a>
+<a href={withBase("/vfs/permissions")}>
+<h3>权限与并发版本 <Arrow /></h3>
+<p>用卷能力和路径规则限制读写范围，基于版本令牌提交修改，避免覆盖并发更新。</p>
+</a>
 </div>
 
 <nav aria-label="BestVFS 开发参考">
-<a href={withBase("/vfs/architecture")}>架构与路径</a>
+<a href={withBase("/vfs/architecture")}>架构与路径解析</a>
 <a href={withBase("/vfs/io")}>大文件、缓存与快照</a>
 <a href={withBase("/vfs/sandbox")}>接入 BestSandbox</a>
+<a href={withBase("/memory/vfs")}>与 BestMemory 组合</a>
 <a href={withBase("/vfs/llms.txt")}>AI 纯文本指南</a>
 </nav>
 </section>

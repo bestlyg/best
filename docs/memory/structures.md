@@ -30,7 +30,7 @@
 
 派生记录 `MemoryRecord` 用 `layer` 区分层次，用 `title`、`subject`、`speaker` 和 `content` 描述内容。`sources` 是直接来源引用，`parents` 是父记忆引用。发布非撤回记录时保留同空间依据，不能仅传一段无法追溯的摘要。`effective_from` / `effectiveFrom` 与 `effective_until` / `effectiveUntil` 限定业务有效期，起点包含、终点不包含。
 
-`Revision` 把 `record`、期望的记忆版本 `expected_version` / `expectedVersion` 和幂等操作 ID `operation_id` / `operationId` 一起提交。它用于 `publish`，不替代来源写入的[前一版本条件](./parameters#observe)。
+`Revision` 把 `record`、期望的记忆版本 `expected_version` / `expectedVersion` 和幂等操作 ID `operation_id` / `operationId` 一起提交。它用于 `publish`，不替代来源写入的[前一版本条件](./api#observe)。
 
 ## 回执与处理进度 {#receipt}
 
@@ -56,4 +56,4 @@
 | `request_only` / `requestOnly` | 为真时仅限本次请求使用，不写入长期缓存、聊天历史或日志 |
 | `valid_from` / `validFrom`、`valid_until` / `validUntil` | 证据的业务有效期，不代表当前主体的授权期限 |
 
-调用参数见[写入与查询参数](./parameters)，方法和返回类型见[双语言 API](./api)。
+调用参数与方法签名见[双语言 API 与调用参数](./api)。

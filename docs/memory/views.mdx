@@ -1,53 +1,37 @@
 import { Tabs, Tab } from "@rspress/core/theme"
 import MemoryViewDemo from "../../theme/MemoryViewDemo"
 
-# 视图定义与目录示例
+# 视图层与上下文注入
 
-先看[视图层的职责边界](./view-layer)，或直接跳到[双语言程序](#example)。需要把规则按会话放进模型调用时，使用[上下文注入](./context)。
+视图回答「**这次请求能在哪些目录路径下看到哪些记忆**」，上下文注入回答「**这次模型调用必须按什么优先级带上哪些规则**」。两者都是按请求计算的投影，**不复制底层正文，也不扩大空间权限**。
 
-一份视图回答的是：**这次请求能在哪些路径下看到哪些记忆？** 例如把私人空间的经历放在 `/personal`，团队空间的经历放在 `/team`。换一个查询身份，不需要复制正文或重建索引。
+## 交互演示：同一份视图，三种身份 {#demo}
+
+把私人空间的经历挂到 `/personal`，团队空间的经历挂到 `/team`。切换查询身份，查看目录与正文如何随 `ReadScope` 实时收窄。
 
 <MemoryViewDemo />
 
-## 一份视图由什么定义 {#plan}
+## 视图层工作原理 {#plan}
 
 ```text
-请求 + 宿主授权的 ReadScope
-    ↓ ViewStrategy.resolve（静态计划也可以）
-ViewPlan：声明两条挂载
-    ├─ Mount /personal → DirectoryRef(sql-memory, private, episode)
-    └─ Mount /team     → DirectoryRef(sql-memory, reports, episode)
-    ↓ 与本次可读空间求交集
-MemoryView：list 列目录 / read 读文件 / references 取可见引用
-    ↓ 可选：MemoryViewVolume
-BestVFS：挂到 /context 后，团队入口是 /context/team/index.md
+宿主认证 → ReadScope ───────────────┐
+业务请求 → ViewStrategy → ViewPlan ─┴→ 过滤可读挂载 → MemoryView
+                                              ├─ list   → 可见子目录与文件
+                                              ├─ read   → 动态 index.md 或正文
+                                              ├─ search → 目录范围内的证据召回
+                                              └─ MemoryViewVolume → 交给 BestVFS / BestSandbox
 ```
 
-`episode` 是[记忆类型](./layers)，`reports` 是此处的团队空间 ID，`/team` 是视图内的虚拟路径。三个值独立变化：把路径改成 `/weekly` 不会改写记忆的类型、空间或权限。`locator` 留空时，语义目录按层组织，可能展示尚无记录的内置层；指定 `episode` 时直接列出这一层的文件。
-
-## 视图层的七个内置插件 {#plugins}
-
-| 接口或组件 | 插件 ID | 负责什么 |
-| --- | --- | --- |
-| `ViewStrategy` | 宿主提供，不计入七项 | 将业务请求转换为 `ViewPlan`；固定布局用 `StaticViewStrategy` |
-| `ViewService` | [view.service](./plugins/view-service) | 接收 `strategy`、有序 `providers`，按请求打开 `MemoryView` |
-| `DirectoryProvider` | [sql.directory](./plugins/sql-directory) | 把当前记忆层投影为 Markdown 文件；运行时 ID 是 `sql-memory` |
-| `DirectoryProvider` | [local.directory](./plugins/local-directory) | 读取宿主为各空间配置的本地目录，不让调用者自行指定磁盘根目录 |
-| `DirectoryMergeStrategy` | [recursive.union](./plugins/recursive-union) | 合并多个来源的同名子目录 |
-| `NameConflictStrategy` | [source.qualified](./plugins/source-qualified) | 文件重名或占用保留名时分配可区分别名 |
-| `IndexRenderer` | [markdown.index](./plugins/markdown-index) | 动态生成可见条目的链接清单，跳过索引自身 |
-| `IndexRenderer` | [summary.index](./plugins/summary-index) | 可选模型总结允许入模的标题，不用原文生成目录摘要 |
-
-Python 直接向 `views` 传入 `ViewStrategy` 时会配上 `SQLDirectoryProvider`。默认合并、冲突和索引实现由视图补齐，不必手动注册七项。若要混合本地目录和记忆目录，传入显式构造的 `ViewService`。Node 的 `ViewPlan` 目前只支持 `sql-memory`，不能把 Python 的本地目录插件 ID 填进 `providerId`。
+- **路径、空间与层互相独立**：把 `Mount.path` 从 `/team` 改为 `/weekly` 不会改写记录的空间归属或 `layer`。`locator` 留空时按记忆层建子目录；指定 `episode` 时直接列出该层文件。
+- **7 个视图内置插件**：[view.service](./plugins/view-service)（组装视图服务）、[sql.directory](./plugins/sql-directory)（投影语义库，运行时 ID `sql-memory`）、[local.directory](./plugins/local-directory)（只读映射宿主目录）、[recursive.union](./plugins/recursive-union)（合并同名目录）、[source.qualified](./plugins/source-qualified)（解决文件名冲突）、[markdown.index](./plugins/markdown-index) / [summary.index](./plugins/summary-index)（渲染动态 `index.md`）。
+- Python 传入 `ViewStrategy` 时自动装配 `SQLDirectoryProvider` 和默认合并/索引组件；Node 的 `ViewPlan` 目前只支持 `sql-memory`。
 
 ## 完整示例：同一计划打开三次 {#example}
 
-按[快速开始](./guide)准备工作区。两个程序都写入两条来源，显式形成经历，随后以三个读取范围查看同一份计划。写入身份仅用于准备数据；生产中应根据每次认证结果重新生成读取范围。无需模型或沙箱。
+以下程序写入私人与团队两条来源、形成经历，再用三个身份读取同一份 `reports` 视图。在仓库根目录运行 `uv run --locked python views.py` 或 `node views.mts`，无需模型或沙箱。
 
 <Tabs>
 <Tab label="Python">
-
-在仓库根目录执行 `uv run --locked python views.py`。
 
 ```python
 import asyncio
@@ -87,8 +71,6 @@ asyncio.run(main())
 </Tab>
 <Tab label="TypeScript">
 
-在仓库根目录执行 `node views.mts`。
-
 ```ts
 import assert from "node:assert/strict";
 import { AccessContext, BestMemory, ReadScope, SourceRef, SpaceRef, type ViewPlan } from "best-memory";
@@ -125,9 +107,7 @@ try {
 </Tab>
 </Tabs>
 
-## 实际输出 {#output}
-
-程序省略动态索引本身，只打印根目录中的业务入口。`bob` 还能打开团队记录；`guest` 的 `—` 表示没有业务目录。
+实际输出（省略动态索引本身）：
 
 ```text
 alice personal,team
@@ -136,16 +116,21 @@ bob team
 guest —
 ```
 
-默认 Markdown 渲染器在 `/team/index.md` 中生成链接。一次读取的内容如下，`<文件名>` 代表本次 `list` 返回的名称，不要自行拼接记忆 ID：
+## 上下文注入与规则优先级 {#context}
 
-```text
-# team
+在视图或引擎上配置 `InjectionRule` 后，可用 `resolve_context` / `resolve_injections` 为单次模型调用组装必选上下文（实现见 [injection.py](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/plugins/injection.py)）：
 
-- [<文件名>](./<文件名>) — Observed exchange
-```
+| 生效范围（`Lifetime`） | `owner` | 覆盖规则 |
+| --- | --- | --- |
+| `PERSISTENT`（长期默认） | 不设置 | 优先级最低，如默认按月汇总 |
+| `SESSION`（会话级） | 匹配 `session_id` | 覆盖同键 `PERSISTENT`，如本次会话按周汇总 |
+| `REQUEST`（单次请求） | 匹配 `request_id` | 优先级最高，如本次仅按日展开 |
 
-## 哪些边界不能由视图替代
+- 先按 `task`、时间窗（`starts_at` / `ends_at`）和 `on_recall_hit` 筛选，再按同 `key` 取最短生命周期；同级别出现两条同键规则会报歧义。
+- `required=True` 的规则优先占用字符预算；整条放不下时不截断，而是把原因（`budget` 或 `unavailable`）写入 `ResolvedContext.missing`，由宿主决定是否中止回答。
+- 固定文案没有 `Evidence`，不能当成用户原话引用；引用 `CurrentMemory` / `SourceRef` / `SourceQuery` 时仍受当前授权和精确白名单约束。
 
-- `tasks` 选择检索入口，`rules` 描述上下文注入，二者都不授予空间权限。`allowed_refs` / `allowedRefs` 还能继续收窄到精确版本。
-- `write_space` / `writeSpace` 是显式观察目标，不表示能向虚拟目录随意写文件。上面的 `ReadScope` 只读。给脚本使用时再包装为 [MemoryViewVolume](./vfs)。
-- 用户退出团队后，下次请求用新的授权重新打开视图。来源撤回后重新读取，不能复用先前复制的正文。见[沙箱撤回测试](./sandbox)。
+## 安全边界
+
+- `Mount.tasks`、`rules` 都不授予读写权限；通过视图观察写入必须显式配置 `write_space` 与对应写授权，且传精确版本白名单时不开放写目标。
+- 挂载到文件系统供 Agent 或脚本使用时，请看 [BestVFS 正文卷与只读视图](./vfs) 和 [接入 BestSandbox](./sandbox)。

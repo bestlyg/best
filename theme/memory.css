@@ -88,6 +88,14 @@
 .memory-home .product-chapters {
   gap: 16px;
 }
+.memory-home .memory-focus-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 720px) {
+  .memory-home .memory-focus-grid {
+    grid-template-columns: 1fr;
+  }
+}
 .memory-home .product-chapters > a {
   padding: 18px;
   border: 1px solid var(--edge);
@@ -105,7 +113,10 @@
   color: var(--brand);
   background: var(--art-b);
 }
-.memory-home .product-intro :is(.product-chapters, nav) > a:is(:hover, :focus-visible) {
+.memory-home
+  .product-intro
+  :is(.product-chapters, nav)
+  > a:is(:hover, :focus-visible) {
   outline: 2px solid var(--brand);
   outline-offset: 1px;
   text-decoration: none;
@@ -132,16 +143,28 @@
   color: var(--brand);
   margin-right: 10px;
 }
-.memory-home .memory-guide p { font-size: 14px; }
-.memory-guide ul { list-style: none; margin: 10px 0 0; padding: 0; }
+.memory-home .memory-guide p {
+  font-size: 14px;
+}
+.memory-guide ul {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+}
 .memory-home .memory-guide a {
   display: flex;
   justify-content: space-between;
   padding: 7px 0;
   font-size: 15px;
 }
-.memory-guide a::after { content: "›"; color: var(--brand); }
-.memory-home .memory-guide a:is(:hover, :focus-visible) { color: var(--brand); text-decoration: underline; }
+.memory-guide a::after {
+  content: "›";
+  color: var(--brand);
+}
+.memory-home .memory-guide a:is(:hover, :focus-visible) {
+  color: var(--brand);
+  text-decoration: underline;
+}
 @media (max-width: 520px) {
   .memory-preview {
     padding: 12px;

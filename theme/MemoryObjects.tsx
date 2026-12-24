@@ -15,19 +15,19 @@ export default function MemoryObjects() {
         </div>
         <div className="create">async with</div>
         <div className="pair optional">
-          <DiagramNode label="MemoryEngine" detail="授权与提交" href="/memory/call-paths" />
+          <DiagramNode label="MemoryEngine" detail="授权与提交" href="/memory/code#call-paths" />
           <div className="relation"><span>通知</span></div>
-          <DiagramNode label="EventBus" detail="进程内观察" href="/memory/events" blue />
+          <DiagramNode label="EventBus" detail="进程内观察" href="/memory/deployment#trace" blue />
         </div>
         <div className="pair child">
-          <DiagramNode label="SpaceProcessor" detail="消费变更" href="/memory/formation" />
+          <DiagramNode label="SpaceProcessor" detail="消费变更" href="/memory/retrieval#formation" />
           <div className="relation"><span>修订</span></div>
           <DiagramNode label="Revision" detail="待提交版本" href="/memory/structures#source" />
         </div>
         <div className="pair child">
-          <DiagramNode label="RecallStrategy" detail="组织候选" href="/memory/ranking" />
+          <DiagramNode label="RecallStrategy" detail="组织候选" href="/memory/retrieval#ranking" />
           <div className="relation"><span>使用</span></div>
-          <DiagramNode label="RecallSession" detail="请求内校验" href="/memory/call-paths#recall" />
+          <DiagramNode label="RecallSession" detail="请求内校验" href="/memory/code#call-paths" />
         </div>
       </div>
     </figure>

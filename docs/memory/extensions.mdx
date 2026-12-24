@@ -118,4 +118,4 @@ Python 返回原有 `Evidence` 对象并尊重排序阶段的字符预算；如�
 1. `plugins=[register]` 向实例登记表添加工厂。`EmptyConfig` 表示没有插件选项。不要直接替换整个内置注册表来添加一个扩展。
 2. `bindings` 覆盖已有 `ranker` 绑定；默认 `recall.pipeline` 仍按这个名字取依赖。若只注册而不绑定，原排序器仍会运行。
 3. `PluginRegistry.prepare` 检查绑定名、选项和依赖。`requires` 声明必选依赖，`optional` 声明可选项，`many` 标记接收一组依赖的参数。引用不存在的名字或形成循环会在装配时失败。
-4. `PluginRuntime` 按依赖顺序调用工厂并管理上下文或 `close`。启动失败和正常退出都按逆序清理。用 `app.describe()` 检查实际绑定，再做[回归与消融](./development)。
+4. `PluginRuntime` 按依赖顺序调用工厂并管理上下文或 `close`。启动失败和正常退出都按逆序清理。用 `app.describe()` 检查实际绑定，再做[回归与消融](./code#development)。

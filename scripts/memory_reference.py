@@ -23,16 +23,16 @@ GITHUB = 'https://github.com/bestlyg/best/blob/main/'
 
 # Editorial descriptions are keyed by contract, never a second plugin registry.
 GROUPS = {
-    '存储与来源': ('storage files source dependency_policy vectors', 'storage'),
-    '经历与形成': ('processor reviewer curator support_selector summary_grouping consolidator', 'formation'),
+    '存储与来源': ('storage files source dependency_policy vectors', 'code#storage'),
+    '经历与形成': ('processor reviewer curator support_selector summary_grouping consolidator', 'retrieval#formation'),
     '事实与画像': ('fact_subject revision_selector chain_reader fact_predicates resolver facts fact_question fact_path_fallback', 'layers'),
     '行动与反馈': ('action_recorder execution_memory feedback', 'layers'),
-    '召回与索引': ('recall retriever planner expander chunker embedding routing eligibility', 'indexing'),
-    '融合与排序': ('fusion ranker scorer', 'ranking'),
+    '召回与索引': ('recall retriever planner expander chunker embedding routing eligibility', 'retrieval#indexing'),
+    '融合与排序': ('fusion ranker scorer', 'retrieval#ranking'),
     '片段选择': ('passage_filter passage_features span_selector span_context locator excerpt overflow', 'retrieval'),
-    '上下文组装': ('composer composition_policy', 'ranking'),
+    '上下文组装': ('composer composition_policy', 'retrieval#ranking'),
     '目录与视图': ('directory merge conflicts renderer view', 'views'),
-    '后台调度': ('scheduler', 'scheduling'),
+    '后台调度': ('scheduler', 'deployment#scheduling'),
 }
 PORTS = {
     'storage': '语义库｜来源和修订 → 版本、回执与变更',

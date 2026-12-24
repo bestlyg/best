@@ -13,7 +13,7 @@
 
 先核对[迁移验收](packages/memory/MIGRATION.md)、[持续目标](packages/memory/GOAL.md)与[逐项清单](packages/memory/contracts/coverage.toml)。SOTA 研发只使用 Python，评估入口在 `packages/memory/scripts/eval.py`，资产与回执留在评估主机。从 [Memory 快速开始](docs/memory/guide.mdx) 和 [双端验证范围](docs/memory/parity.md) 进入。Python 与 TypeScript 分别在 [Python](packages/memory/python/src/best_memory/) 和 [TypeScript](packages/memory/typescript/src/) 内原生实现。跨语言验证只在测试进程间交换用例或不可变正文。宿主决定身份与空间，禁止把存储卷当作授权视图。共享用例放在 [contracts](packages/memory/contracts/)，执行 `pnpm run test:memory`、`pnpm run test:memory:integration` 和 `pnpm run examples:memory`。新增策略时验证撤回与权限收窄。公开分发范围见 [Memory README](packages/memory/README.md)。
 
-插件参考由 [Memory 文档生成器](scripts/memory_reference.py) 读取内置注册表和预设生成。运行 `pnpm run docs:memory` 更新本地生成物，新增端口同步中文职责和分组，验证[插件全景](docs/memory/plugins.mdx)、[抽象接口](docs/memory/abstractions.mdx)和[视图示例](docs/memory/views.mdx)。
+插件参考由 [Memory 文档生成器](scripts/memory_reference.py) 读取内置注册表和预设生成。运行 `pnpm run docs:memory` 更新本地生成物，新增端口同步中文职责和分组，验证[插件目录](docs/memory/plugins.mdx)、[插件化与抽象接口](docs/memory/plugin-system.mdx)和[视图层](docs/memory/views.mdx)。
 
 ## 桥接层的边界
 

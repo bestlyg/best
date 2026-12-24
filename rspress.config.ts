@@ -267,11 +267,9 @@ export default defineConfig({
       viewOptions: ["markdownLink", "viewMarkdown"],
     },
     nav: [
-      ...products.map(({ name, path, activeMatch }) => ({
-        text: name,
-        link: path,
-        activeMatch,
-      })),
+      { text: "BestVFS", link: "/vfs", activeMatch: "^/vfs(?:/|$)" },
+      { text: "BestSandbox", link: "/sandbox", activeMatch: "^/sandbox(?:/|$)" },
+      { text: "BestMemory", link: "/memory", activeMatch: "^/memory(?:/|$)" },
       { text: "博客", link: "/blog", activeMatch: "^/blog" },
       { text: "AI 纯文本", link: "/llms.txt" },
     ],
@@ -286,16 +284,15 @@ export default defineConfig({
       "/blog": [],
       "/vfs": vfsSidebar,
       "/memory/plugins/": [
-        chapter("预设与插件", [
-          ["qwen38-27b · 插件与参数", "/memory/qwen38-27b-plugins"],
-          ["qwen38-27b · 架构与流程", "/memory/presets/qwen38-27b"],
-          ["所有预设", "/memory/presets"],
+        chapter("预设方案", [
+          ["qwen38-27b（架构与插件）", "/memory/presets/qwen38-27b"],
+          ["预设选型与模型依赖", "/memory/presets"],
         ], false),
         chapter("BestMemory", [
-          ["全部文档", "/memory#directory"],
-          ["插件目录与预设对比", "/memory/plugins"],
-          ["抽象接口与实现类", "/memory/abstractions"],
-          ["自定义重排教程", "/memory/extensions"],
+          ["文档地图", "/memory#directory"],
+          ["内置插件目录与对比", "/memory/plugins"],
+          ["插件化与抽象接口", "/memory/plugin-system"],
+          ["自定义插件教程", "/memory/extensions"],
         ], false),
         ...memoryCatalog.groups.map((group) => chapter(group,
           memoryCatalog.rows.filter((p) => p.group === group).map((p) => [p.id, "/memory/plugins/" + p.slug]),
@@ -303,8 +300,8 @@ export default defineConfig({
       ],
       "/memory": memoryGuide.map(({ title, pages }, index) => {
         const links: [string, string][] = pages.map(([label, slug]) => [label, "/memory/" + slug]);
-        if (!index) links.unshift(["产品与文档目录", "/memory"]);
-        return chapter(title, links, index > 1 && title !== "预设与插件");
+        if (!index) links.unshift(["产品与文档地图", "/memory"]);
+        return chapter(title, links, index > 2 && index < memoryGuide.length - 1);
       }),
       "/toml": referenceSidebar("toml"),
       "/api/python": referenceSidebar("python"),

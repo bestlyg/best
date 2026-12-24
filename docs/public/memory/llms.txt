@@ -53,47 +53,28 @@ try {
 
 - 接入选型 https://bestlyg.github.io/best/memory/integration.md
 - 核心概念 https://bestlyg.github.io/best/memory/concepts.md
-- 空间授权 https://bestlyg.github.io/best/memory/space.md
-- 来源 https://bestlyg.github.io/best/memory/source.md
-- 记忆修订 https://bestlyg.github.io/best/memory/record.md
-- 证据 https://bestlyg.github.io/best/memory/evidence.md
-- 经历 https://bestlyg.github.io/best/memory/episode.md
-- 知识与画像 https://bestlyg.github.io/best/memory/knowledge.md
-- 技能与反馈 https://bestlyg.github.io/best/memory/skill.md
-- 视图层 https://bestlyg.github.io/best/memory/view-layer.md
-- 上下文注入 https://bestlyg.github.io/best/memory/context.md
-- 插件机制 https://bestlyg.github.io/best/memory/plugin-system.md
+- 记忆分层与证据链 https://bestlyg.github.io/best/memory/layers.md
+- 版本和权限 https://bestlyg.github.io/best/memory/access.md
+- 系统架构 https://bestlyg.github.io/best/memory/architecture.md
+- 视图层与上下文注入 https://bestlyg.github.io/best/memory/views.md
+- 插件化与抽象接口 https://bestlyg.github.io/best/memory/plugin-system.md
+- 预设选型 https://bestlyg.github.io/best/memory/presets.md
+- Qwen 评估预设（架构与参数） https://bestlyg.github.io/best/memory/presets/qwen38-27b.md
 - 原文预设 https://bestlyg.github.io/best/memory/presets/default.md
 - 混合检索 https://bestlyg.github.io/best/memory/presets/recommended.md
 - 离线经历 https://bestlyg.github.io/best/memory/presets/advanced-offline.md
 - 在线画像 https://bestlyg.github.io/best/memory/presets/advanced-online.md
-- Qwen 评估装配 https://bestlyg.github.io/best/memory/presets/qwen38-27b.md
-- Qwen 插件与参数 https://bestlyg.github.io/best/memory/qwen38-27b-plugins.md
-- 架构与阅读路线 https://bestlyg.github.io/best/memory/architecture.md
-- 记忆分层与证据链 https://bestlyg.github.io/best/memory/layers.md
-- 插件目录与预设对比 https://bestlyg.github.io/best/memory/plugins.md
-- 抽象接口与插件实现 https://bestlyg.github.io/best/memory/abstractions.md
-- 视图定义与目录示例 https://bestlyg.github.io/best/memory/views.md
-- 源码地图 https://bestlyg.github.io/best/memory/code.md
-- 引擎调用链 https://bestlyg.github.io/best/memory/call-paths.md
-- 数据库表结构 https://bestlyg.github.io/best/memory/storage.md
-- 增量索引 https://bestlyg.github.io/best/memory/indexing.md
-- 形成与演化 https://bestlyg.github.io/best/memory/formation.md
-- 融合与重排 https://bestlyg.github.io/best/memory/ranking.md
-- 插件扩展 https://bestlyg.github.io/best/memory/extensions.md
-- 开发测试 https://bestlyg.github.io/best/memory/development.md
-- 调度与并发 https://bestlyg.github.io/best/memory/scheduling.md
-- 事件与跟踪 https://bestlyg.github.io/best/memory/events.md
-- 私有化部署 https://bestlyg.github.io/best/memory/deployment.md
-- 版本和权限 https://bestlyg.github.io/best/memory/access.md
-- 更正和撤回 https://bestlyg.github.io/best/memory/sdk.md
+- 双语言 API 与参数 https://bestlyg.github.io/best/memory/api.md
 - 数据结构 https://bestlyg.github.io/best/memory/structures.md
-- 写入和查询参数 https://bestlyg.github.io/best/memory/parameters.md
-- 双语言 API https://bestlyg.github.io/best/memory/api.md
-- 预设与模型 https://bestlyg.github.io/best/memory/presets.md
+- 配置文件与留存策略 https://bestlyg.github.io/best/memory/configuration.md
+- 更正和撤回 https://bestlyg.github.io/best/memory/sdk.md
 - HTTP 服务 https://bestlyg.github.io/best/memory/http.md
-- 排错 https://bestlyg.github.io/best/memory/troubleshooting.md
-- 评估与基准 https://bestlyg.github.io/best/memory/benchmarks.md
 - 文件接入 https://bestlyg.github.io/best/memory/vfs.md
-- 配置与服务 https://bestlyg.github.io/best/memory/configuration.md
+- 接入 BestSandbox https://bestlyg.github.io/best/memory/sandbox.md
+- 内置插件目录与对比 https://bestlyg.github.io/best/memory/plugins.md
+- 形成、索引与召回算法 https://bestlyg.github.io/best/memory/retrieval.md
+- 插件扩展教程 https://bestlyg.github.io/best/memory/extensions.md
+- 源码、调用链与存储 https://bestlyg.github.io/best/memory/code.md
+- 部署、调度与排错 https://bestlyg.github.io/best/memory/deployment.md
+- 评估与基准 https://bestlyg.github.io/best/memory/benchmarks.md
 - 双端范围 https://bestlyg.github.io/best/memory/parity.md

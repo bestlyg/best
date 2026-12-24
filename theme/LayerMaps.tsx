@@ -51,16 +51,16 @@ export function MemoryMap() {
           { label: "HTTP 服务", detail: "服务端解析身份", href: "/memory/http" },
         ]} />
         <Layer blocks={[
-          { label: "MemoryEngine", detail: "检查读写权限、版本条件与证据依赖", href: "/memory/call-paths", tone: "memory" },
+          { label: "MemoryEngine", detail: "检查读写权限、版本条件与证据依赖", href: "/memory/code#call-paths", tone: "memory" },
         ]} />
         <Layer incoming outgoing blocks={[
-          { label: "写入与形成", detail: "观察来源，按需生成修订", href: "/memory/formation", tone: "memory" },
-          { label: "召回与交付", detail: "检索、重排、组装与复核", href: "/memory/ranking", tone: "execution" },
+          { label: "写入与形成", detail: "观察来源，按需生成修订", href: "/memory/retrieval#formation", tone: "memory" },
+          { label: "召回与交付", detail: "检索、重排、组装与复核", href: "/memory/retrieval#ranking", tone: "execution" },
         ]} />
         <div className="map-store">
           <Layer blocks={[
-            { label: "语义存储", detail: "版本与关系", href: "/memory/storage" },
-            { label: "检索索引", detail: "全文与向量", href: "/memory/indexing" },
+            { label: "语义存储", detail: "版本与关系", href: "/memory/code#storage" },
+            { label: "检索索引", detail: "全文与向量", href: "/memory/retrieval#indexing" },
             { label: "正文卷", detail: "BestVFS", href: "/memory/vfs", tone: "files" },
           ]} />
         </div>

@@ -29,7 +29,7 @@ import { PresetArchitecture, PresetBindings, LayerPaths, PresetFlow } from "../.
   ["交付证据", "回读版本并按预算选择。project_matches=false，不把向量命中块直接当成最终引文。"],
 ]} />
 
-Python 用 `BestMemory.recommended(embedding)`，Node 用 `BestMemory.recommended(embedding)` 后调用 `start()`。宿主编码器应按输入顺序返回等量、等维向量。若写完立刻查询，用[等待索引选项](../parameters#observe)，并比较仅词面与语义改写两类查询。
+Python 用 `BestMemory.recommended(embedding)`，Node 用 `BestMemory.recommended(embedding)` 后调用 `start()`。宿主编码器应按输入顺序返回等量、等维向量。若写完立刻查询，用[等待索引选项](../api#observe)，并比较仅词面与语义改写两类查询。
 
 ## 完整绑定 {#bindings}
 

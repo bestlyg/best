@@ -17,44 +17,49 @@ import MemoryGuide from "../theme/MemoryGuide"
 
 ## 让每条记忆都有据可查
 
-用 Python 或 TypeScript 保存带版本的消息，按当前权限检索原文或派生记忆。试着切换示例中的版本和身份，看看回答会怎样变化。
+用 Python 或 TypeScript 管理带版本的来源、派生记忆和授权证据。切换右侧版本与查询身份，看更正和撤回如何直接影响回答。
 
 <div className="product-links">
 <a href={withBase("/memory/guide")}>快速开始 <Arrow /></a>
-<a href={withBase("/memory/api")}>查阅 API <Arrow /></a>
+<a href={withBase("/memory/presets/qwen38-27b")}>qwen38-27b 预设 <Arrow /></a>
 </div>
-<p className="memory-source">源码开发版 · <a href={withBase("/memory/parity")}>查看 Python 与 TypeScript 的验证范围</a></p>
+<p className="memory-source">源码开发版 · <a href={withBase("/memory/benchmarks#scores")}>查看 Benchmark 成绩</a> · <a href={withBase("/memory/parity")}>双端验证范围</a></p>
 </div>
 <MemoryPreview />
 </section>
 <section className="product-intro">
 
-## 你想先做什么？
+## 从四个重点入口开始
 
-<div className="product-chapters">
-<a href={withBase("/memory/integration")}>
-<h3>接入应用 <Arrow /></h3>
-<p>为聊天、共享服务或脚本选择 SDK、HTTP 或只读目录。</p>
-</a>
+<div className="product-chapters memory-focus-grid">
 <a href={withBase("/memory/architecture#layers")}>
-<h3>理解架构 <Arrow /></h3>
-<p>从系统分层图找到写入、召回和存储组件，查看各自的职责。</p>
+<h3>系统架构与核心概念 <Arrow /></h3>
+<p>一张图看清写入、形成、召回与存储分层，理解空间权限与证据链。</p>
 </a>
-<a href={withBase("/memory/plugins#compare")}>
-<h3>比较预设 <Arrow /></h3>
-<p>看两套配置实际绑定了哪些插件，再决定替换哪一个环节。</p>
+<a href={withBase("/memory/presets/qwen38-27b")}>
+<h3>qwen38-27b 预设详解 <Arrow /></h3>
+<p>查看主评估预设的流向架构图、29 个绑定插件与全部生效参数。</p>
+</a>
+<a href={withBase("/memory/plugins")}>
+<h3>内置插件与视图接入 <Arrow /></h3>
+<p>按端口搜索内置插件、对比预设差异，或定义按身份过滤的只读目录。</p>
+</a>
+<a href={withBase("/memory/benchmarks#scores")}>
+<h3>Benchmark 成绩与环境 <Arrow /></h3>
+<p>查看 LoCoMo、LongMemEval-S、PersonaMem-v2 等实测分数、样本数与标准环境。</p>
 </a>
 </div>
 
-<nav aria-label="常用参考">
-<a href={withBase("/memory/benchmarks#scores")}>成绩快照</a>
-<a href={withBase("/memory/benchmarks#environment")}>评估环境</a>
+<nav aria-label="快捷入口">
+<a href={withBase("/memory/api")}>双语言 API</a>
+<a href={withBase("/memory/views")}>视图层示例</a>
+<a href={withBase("/memory/plugin-system")}>插件化与抽象接口</a>
 <a href={withBase("/memory/llms.txt")}>AI 纯文本指南</a>
 </nav>
 </section>
 <section className="memory-directory" id="directory">
 
-## 文档目录
+## 完整文档地图（6 大模块）
 
 <MemoryGuide />
 </section>

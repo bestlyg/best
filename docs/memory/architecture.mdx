@@ -8,11 +8,11 @@ BestMemory 在写入时记录来源和版本，在回答前重新检查依据。
 
 ## 整体架构 {#layers}
 
-[预设架构索引](./presets#profiles) · [qwen38-27b 详解](./presets/qwen38-27b) · [插件机制](./plugin-system) · [视图层](./view-layer) · [上下文注入](./context)
+[预设架构索引](./presets#profiles) · [qwen38-27b 详解](./presets/qwen38-27b) · [插件化与抽象接口](./plugin-system) · [视图层与上下文](./views)
 
 <MemoryMap />
 
-点击图中模块可查看对应实现。宿主按请求授予空间权限，处理器和召回策略不能扩大范围。需要定位具体类时，参阅[源码地图](./code)和[完整调用链](./call-paths)。
+点击图中模块可查看对应实现。宿主按请求授予空间权限，处理器和召回策略不能扩大范围。需要定位具体类与底层表结构时，参阅[引擎源码、调用链与存储](./code)。
 
 ## 记忆如何分层 {#records}
 
@@ -41,7 +41,7 @@ BestMemory 在写入时记录来源和版本，在回答前重新检查依据。
 
 即使检索命中了旧摘要，读到的也不一定是有效规则。当前读取会沿依赖检查它所引用的来源版本；`v1` 被替换后，基于 `v1` 的旧摘要不会被自动改写成 `v2` 的证据。撤回 `v2` 也不意味着重新启用 `v1`。
 
-[运行更正示例](./sdk) · [沿源码跟踪这次调用](./call-paths#write)
+[运行更正示例](./sdk) · [沿源码跟踪这次调用](./code#call-paths)
 
 ## 一条记忆怎样进入回答
 
@@ -67,7 +67,7 @@ BestMemory 在写入时记录来源和版本，在回答前重新检查依据。
 
 ## 各模块有哪些插件 {#plugins}
 
-选择一个模块即可展开它的端口和实现。想从接口方法反查实现类，打开[抽象接口地图](./abstractions#ports)。例如，`DirectoryProvider` 由 `sql.directory` 或 `local.directory` 提供，最终生成的目录见[三种权限下的视图](./views)。
+选择一个模块即可展开它的端口和实现。想从接口方法反查实现类，打开[抽象接口地图](./plugin-system#ports)。例如，`DirectoryProvider` 由 `sql.directory` 或 `local.directory` 提供，最终生成的目录见[视图层示例](./views)。
 
 <PluginOverview />
 
@@ -77,6 +77,6 @@ BestMemory 在写入时记录来源和版本，在回答前重新检查依据。
 
 ## 按角色深入
 
-- **接入应用**：[选择接口](./integration)，再按[操作参数](./parameters)设置写入等待阶段和召回预算。
-- **设计或扩展引擎**：[抽象接口](./abstractions)解释契约，[源码地图](./code)定位实现，[自定义重排](./extensions)演示如何替换它。
-- **评估效果**：先[跟踪一次查询](./events#trace)，再看[同题对照成绩](./benchmarks#scores)。
+- **接入应用**：[选择接口](./integration)，再按 [API 与参数](./api#observe)设置写入等待阶段和召回预算。
+- **设计或扩展引擎**：[抽象接口](./plugin-system#ports)解释契约，[源码地图](./code)定位实现，[自定义插件](./extensions)演示如何替换它。
+- **评估效果**：先[跟踪一次查询](./deployment#trace)，再看[同题对照成绩](./benchmarks#scores)。

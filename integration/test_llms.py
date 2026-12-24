@@ -66,8 +66,7 @@ def test_file_guide(page, expected, language, filename):
 @pytest.mark.parametrize(
     "page,expected",
     [
-        ("context.md", "按周汇总\nbudget"),
-        ("plugin-system.md", "review.processor\nprofile.review\nprofile"),
+        ("plugin-system.mdx", "review.processor\nprofile.review\nprofile"),
         ("presets/qwen38-27b.mdx", "29 budget.rank profile\n29 host.ranker profile"),
     ],
 )

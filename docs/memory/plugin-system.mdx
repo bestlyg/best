@@ -1,0 +1,59 @@
+import { PortMap } from "../../theme/MemoryCatalog"
+
+# 插件化与抽象接口
+
+插件化的目的是让应用替换某一个处理环节（比如换重排器、换向量索引或加一个画像处理器），而不必自行接管鉴权、版本校验和证据回读。`MemoryEngine` 始终守住权限与版本底线，插件只负责「怎么提炼、怎么找、怎么排」。
+
+## 注册、绑定与运行的关系 {#lifecycle}
+
+以 [qwen38-27b 预设](./presets/qwen38-27b) 中的画像形成为例：
+
+```text
+即时处理列表 eager_processors = [profile]
+  └─ 绑定 profile              → 工厂 review.processor（管消费偏移与提交）
+       ├─ reviewer: statements → 工厂 profile.review（从自述提取事实）
+       │    └─ model: model    → 宿主 host.model
+       └─ routing: routing     → 工厂 adaptive.routing（判断来源是否适合处理）
+```
+
+同一个工厂可以在同一配置里按不同名字绑定多次（例如 `review.processor` 分别绑定为 `profile` 和 `episodes`，各自维护独立的消费进度）。
+
+| 抽象概念 | 回答的问题 | 例子 |
+| --- | --- | --- |
+| 接口（ABC / Protocol） | 要实现什么方法？ | `SpaceProcessor.run`、`Ranker.rank`、`DirectoryProvider.list_entries` |
+| 端口（Port） | 哪类能力放在一起？ | `processor`、`ranker`、`directory`（随注册表自动统计） |
+| 插件 ID | 选用哪一个内置工厂？ | `review.processor`、`rrf.fusion`、`sql.directory`（由 `builtin_registry()` 统一登记） |
+| 绑定名（Binding） | 本次配置里怎么称呼该实例？ | `profile`、`episodes`、`fusion` |
+| 即时 / 按需 | 写入时是否自动触发？ | 只有写入 `eager_processors` 的绑定会在 `observe` 默认等待发布时运行 |
+
+### 最小配置核对示例（无需模型）
+
+在仓库根目录运行以下代码，可离线解析 `qwen38-27b` 的绑定关系，验证 `profile` 指向哪个工厂与审查器：
+
+```python
+from best_memory import resolve_config
+
+config = resolve_config(preset="qwen38-27b", environ={}, host_ranker=True)
+bindings = {item.name: item for item in config.bindings}
+processor = bindings["profile"]
+print(processor.plugin_id)
+print(bindings[processor.dependencies["reviewer"]].plugin_id)
+print(",".join(config.eager_processors))
+```
+
+预期输出：`review.processor`、`profile.review`、`profile`。
+
+## 抽象接口地图（接口 → 插件 → 实现类）{#ports}
+
+按职责模块切换，查看真实 Python 抽象基类、必须实现的方法以及所有内置工厂。点击插件 ID 查看参数、依赖和配置模板。
+
+<PortMap />
+
+> TypeScript 通过 `EngineConfig` 直接注入实现对象（如 `reranker`、`processors`、`fusion`），不共享 Python 插件 ID；详见[双语言自定义插件教程](./extensions)。
+
+## 装配校验与资源释放
+
+- `PluginRegistry.prepare` 在实例化前校验插件契约版本、配置模型字段、必选/可选/集合依赖以及循环依赖，避免运行到一半才报错。
+- `PluginRuntime` 按拓扑依赖顺序创建实例，启动失败或退出上下文时按逆序释放资源。
+
+接下来：[搜索全部内置插件与预设对比](./plugins) · [按步实现自定义重排插件](./extensions)。
