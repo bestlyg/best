@@ -1,7 +1,7 @@
 # 工作日的夜间与周末全天可探测更高吞吐量。周一凌晨也属于夜间。
 timezone = "Asia/Shanghai"
-night_start = 23
-night_end = 8
+night_start = 22
+night_end = 9
 
 # 依次为同时运行的独立历史数、所有评估臂合计的生成请求数。
 # 首档也是刚启动时使用的档位。资源告急时固定退到 1 和 1。

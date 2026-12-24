@@ -1015,8 +1015,25 @@ class AdaptiveGenerationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([call.args[1] for call in delegate.score.await_args_list], [["a", "b"], ["c"], ["a"]])
 
     def test_shared_gate_blocks_idle_probes_and_backs_off_on_disk_pressure(self):
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+
         from speed_policy import SpeedPolicy
         policy = SpeedPolicy.from_file(Path(__file__).with_name("speed_policy.toml"))
+        self.assertEqual((policy.settings.night_start, policy.settings.night_end), (22, 9))
+        shanghai = ZoneInfo("Asia/Shanghai")
+        for hour, minute, expected in (
+            (21, 59, "normal"),
+            (22, 0, "boost"),
+            (8, 59, "boost"),
+            (9, 0, "normal"),
+        ):
+            probe = SpeedPolicy.from_file(Path(__file__).with_name("speed_policy.toml"))
+            decision = probe.observe(
+                cpu_busy=.1, cpu_pressure=0, available_gib=64, completed=0, elapsed=30,
+                now=datetime(2026, 12, 24, hour, minute, tzinfo=shanghai),
+            )
+            self.assertEqual(decision.mode, expected)
         host = dict(cpu_busy=.1, cpu_pressure=0, available_gib=64, completed=8, elapsed=180)
         self.assertEqual(policy.observe(**host, saturated=False).reason, "spare_capacity")
         self.assertEqual(policy.observe(**host).reason, "probe")

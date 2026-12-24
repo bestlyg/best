@@ -1068,7 +1068,7 @@ common=(--root "$B" --scope "$SCOPE" --case "$PUBLIC_CASE" --output "$RUN/paired
 
 包含 `batch.runtime.json` 的批次可以续跑。用原提交、原环境、原辅助配置和原分时策略重新启动隔离后端。给 `scripts/eval_memos_pool.py` 传相同 `--run` 和 `--resume`，省去原来的 `--count`、`--skip` 和 `--answer-no-thinking`。直接接已部署 worker 时，用 `uv run --no-project scripts/eval.py --memos-resume --output <原批次目录>` 并传原 worker 模式，使用池时沿用 `--memos-worker-pool`、`--generation-gate` 和 `--speed-policy`。入口重新核验已经签发的单题回执，包括无效配对。它只调度仍缺回执的历史，未签发的部分产物移动到 `interrupted/`，新的 worker 日志写入独立的重启目录。
 
-上海时区工作日 23:00 至次日 08:00、周末全天可探测更高并发。每个 worker 同时只处理一份历史。接续前一批冻结开发题时，传 `--skip 3` 排除前三题。主机过载、调用错误或无效配对触发降载，正在执行的历史和在途请求正常完成。生成配额在所有参与本轮的 Advanced 与 MemOS worker 间共享。本轮的实际决策见 `result/scheduling.jsonl`，分别记录策略目标、按可用槽位计算的有效上限，以及采样时的实际占用。双槽部署若希望日间只跑一份历史，复制默认 TOML 后将 `normal` 设为 `[[1, 2]]`、`boost` 设为 `[[1, 2], [2, 4]]`，再用 `--speed-policy` 传入。策略快照与摘要保存在本轮目录。
+上海时区工作日 22:00 至次日 09:00、周末全天可探测更高并发。每个 worker 同时只处理一份历史。接续前一批冻结开发题时，传 `--skip 3` 排除前三题。主机过载、调用错误或无效配对触发降载，正在执行的历史和在途请求正常完成。生成配额在所有参与本轮的 Advanced 与 MemOS worker 间共享。本轮的实际决策见 `result/scheduling.jsonl`，分别记录策略目标、按可用槽位计算的有效上限，以及采样时的实际占用。双槽部署若希望日间只跑一份历史，复制默认 TOML 后将 `normal` 设为 `[[1, 2]]`、`boost` 设为 `[[1, 2], [2, 4]]`，再用 `--speed-policy` 传入。策略快照与摘要保存在本轮目录。
 
 排查向量或重排请求超时时，查看逐题 `paired.advanced.json` 的 `auxiliary_transport_failures`。批大小、耗时与错误类型可与 `auxiliary_audit` 的真实收件核对。Travel 的网关 JSONL 同时记录结束原因、可见正文字符数及工具调用数，可以判断模型身份已核验后原生任务为何仍退出。[真实失败和快照恢复](sota-reference.md#共享辅助模型八历史结算) · [Travel 原生失败](sota-reference.md#travel-共享辅助服务恢复)
 
@@ -1182,7 +1182,7 @@ LoCoMo 和 LongMemEval-S 的 SDK 开发评估同时使用 `--auxiliary-config` �
 python benchmarks/shared_gate_controller.py --generation-gate "$GATE" --continuous
 ```
 
-策略来自 [speed_policy.toml](speed_policy.toml)，可传 `--speed-policy` 指定其他冻结文件。上海时间工作日白天逐档探测 2 → 4 → 8，23:00 到次日 08:00 和周末全天可进一步探测 16 → 24 → 32。上限覆盖整个目录下的所有参评系统、任务和裁判请求。每 30 秒记录在途采样、主机压力、成功数、失败数与生成 P95。任务单独保存生成记录时也向共享目录写入耗时和成败，供同一调度器统计。
+策略来自 [speed_policy.toml](speed_policy.toml)，可传 `--speed-policy` 指定其他冻结文件。上海时间工作日白天逐档探测 2 → 4 → 8，22:00 到次日 09:00 和周末全天可进一步探测 16 → 24 → 32。上限覆盖整个目录下的所有参评系统、任务和裁判请求。每 30 秒记录在途采样、主机压力、成功数、失败数与生成 P95。任务单独保存生成记录时也向共享目录写入耗时和成败，供同一调度器统计。
 
 每档至少观察 180 秒。持续有请求等待且主机有余量才试升。吞吐增益低于 10% 或 P95 超过前档的 1.5 倍时回退。一次失败暂停试升，30 秒内至少两次失败或主机告急则退到 1 并冷却。降档只约束新请求。调度依据是生成吞吐，成绩仍按原生有效配对计算。
 
