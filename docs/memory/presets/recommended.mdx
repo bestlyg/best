@@ -4,7 +4,7 @@ import { PresetArchitecture, PresetBindings, LayerPaths, PresetFlow } from "../.
 
 当「结账周期」需要命中「按财务月汇总」时，可在 [default](./default) 的关键词基线上比较语义检索。宿主只需提供嵌入模型，不需要生成模型。下面展示 Python 的实际绑定。
 
-## 架构图 {#architecture}
+## 分层架构图 {#architecture}
 
 <PresetArchitecture slug="recommended" />
 
@@ -31,6 +31,6 @@ import { PresetArchitecture, PresetBindings, LayerPaths, PresetFlow } from "../.
 
 Python 用 `BestMemory.recommended(embedding)`，Node 用 `BestMemory.recommended(embedding)` 后调用 `start()`。宿主编码器应按输入顺序返回等量、等维向量。若写完立刻查询，用[等待索引选项](../api#observe)，并比较仅词面与语义改写两类查询。
 
-## 完整绑定 {#bindings}
+## 包含插件与参数 {#bindings}
 
 <PresetBindings slug="recommended" />

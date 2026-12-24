@@ -5,22 +5,18 @@ import SequenceDiagram from "../../../theme/SequenceDiagram"
 
 `qwen38-27b@1.0.0` 是 Python 预设，继承 [advanced 在线版](./advanced-online)，目标模型标识为 `qwen38_27b_junlian_tp4`。它提供的是组件配置，不会下载模型，也不替应用验证真实网关返回的模型身份。
 
-[架构流向图](#architecture) · [记忆分层](#layers) · [执行流程](#flow) · [29 个插件与参数](#bindings) · [检查运行配置](#verify)
+[分层架构图](#architecture) · [记忆分层](#layers) · [执行流程](#flow) · [全部插件与参数](#bindings) · [检查运行配置](#verify)
 
-## 架构流向图 {#architecture}
+## 分层架构图 {#architecture}
 
-下图以同时注入 `model`、`embedding` 和 `reranker` 的在线装配为例，左侧为写入与形成路径，右侧为召回与交付路径，底部为存储与宿主模型。**点击任意阶段卡片**可展开该阶段包含的绑定、插件 ID、依赖及生效参数。
+从底层数据源与模型适配器（`L1`）逐级向上到存储索引（`L2`）、核心引擎（`L3`）、上层插件能力（`L4`）和应用消费层（`L5`）。**点击任意功能卡片**可在下方查看该能力使用的插件 ID 与生效参数。
 
 <PresetArchitecture slug="qwen38-27b" />
-
-### 为什么 29 个绑定不是 29 种插件
-
-此配置使用 **23 种内置插件**，其中 `review.processor` 复用两次，`curate.processor` 复用三次，合计 26 个内置实例。再加 3 个宿主绑定，得到 29 个名字。去掉宿主重排器时，`ranker` 改用 [budget.rank](../plugins/budget-rank)，不是删除排序环节。`host.model`、`host.embedding` 仍必需。
 
 | 概念 | 在这套配置里是什么 | 最容易混淆的地方 |
 | --- | --- | --- |
 | [来源](../concepts#source) | `inline` 连接上的具体消息版本 | `speaker` 是内容角色，不能授予权限 |
-| [绑定](../plugin-system) | `profile` 是处理器，`statements` 是其审查器 | `profile.review` 是插件 ID，不是任务名 |
+| [插件实例](../plugin-system) | 同一个处理器插件可按不同用途实例化多次（如画像与经历） | 插件 ID 是模板，配置实例名决定任务入口 |
 | [派生记录](../concepts#record) | `fact` 保存有原文依据的陈述，`profile_evolution` 关联变化 | 没提取出事实不等于来源写入失败 |
 | [证据](../concepts#evidence) | 请求内可用的原话、事实或片段 | 检索命中不保证最终入模 |
 | [视图](../views) | 由宿主按请求另配的目录投影 | 预设不会自动创建 `/team` 目录 |
@@ -62,9 +58,9 @@ import SequenceDiagram from "../../../theme/SequenceDiagram"
 
 **写入后立即查向量**时选 `WaitFor.INDEXED`，或另行同步索引。默认滑窗 800 字符、重叠 160；`vector.search` 的查询超时配置是 4 秒，不是整个 `recall` 的总时限。评估页的 48,000 字符、160 条是实验预算，不是每次 SDK 调用的默认值。
 
-## 29 个绑定插件与完整参数 {#bindings}
+## 全部插件与生效参数 {#bindings}
 
-可按关键字搜索插件 ID 或参数名（如 `query_timeout_seconds`、`overlap`），或按「预设指定参数」「即时处理」「宿主依赖」快速筛选。展开「全部参数」查看该插件所有默认值，点击插件 ID 进入独立参考页。
+此配置包含 **23 种内置插件**（部分处理器插件按不同任务复用多次）及 **3 类外部模型**。可搜索插件 ID 或参数名（如 `query_timeout_seconds`、`overlap`），或按「已调整参数」「写入自动运行」「外部模型」筛选。
 
 <PresetBindings slug="qwen38-27b" />
 

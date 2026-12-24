@@ -4,7 +4,7 @@ import { PresetArchitecture, PresetBindings, LayerPaths, PresetFlow } from "../.
 
 Python 同时注入 `model` 与 `embedding` 时进入在线装配。下图还注入可选的 `reranker`，使用 `BestMemory.advanced(embedding=embedding, model=model, reranker=ranker)`。只传一个主模型依赖不能组成完整在线预设。
 
-## 架构图 {#architecture}
+## 分层架构图 {#architecture}
 
 <PresetArchitecture slug="advanced-online" />
 
@@ -40,7 +40,7 @@ Python 同时注入 `model` 与 `embedding` 时进入在线装配。下图还注
 | `execution_examples` 为正 | 增加样例整理、样例检索和组装数量限制 | 失败样例不能当作成功经验 |
 | 配置 `summary` | 增加树形摘要组件 | 检查模型依赖与撤回后的父版本可见性 |
 
-## 完整绑定 {#bindings}
+## 包含插件与参数 {#bindings}
 
 <PresetBindings slug="advanced-online" />
 

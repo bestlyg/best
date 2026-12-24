@@ -687,7 +687,7 @@ try {
         const preset = catalog.profiles.find(p => path === "memory/presets/" + p.slug);
         assert.ok(preset, path);
         const diagram = page.locator(".mp-diagram[data-profile]");
-        assert.equal(await diagram.locator(".mp-stage-card").count(), 9);
+        assert.equal(await diagram.locator(".mp-tier").count(), 5);
         assert.equal(await page.locator(".mp-paths .mp-band").count() > 1, true);
         assert.ok(await page.locator(".mp-flow li").count() >= 3);
         const inventory = page.locator(".mp-inventory");
@@ -695,18 +695,18 @@ try {
           (await inventory.locator("article").evaluateAll(nodes => nodes.map(n => n.dataset.binding))).sort(),
           preset.bindings.map(b => b.name).sort(),
         );
-        await diagram.locator('.mp-stage-card[data-stage="storage"]').click();
+        await diagram.locator('.mp-feature-card[data-block="store-semantic"]').click();
         assert.ok((await diagram.locator(".mp-inspector").innerText()).includes("memory.store"));
         if (preset.slug === "qwen38-27b") {
-          await diagram.locator('.mp-stage-card[data-stage="form"]').click();
+          await diagram.locator('.mp-feature-card[data-block="cap-profile"]').click();
           assert.match(await diagram.locator(".mp-inspector").innerText(), /profile\.review/);
           const search = inventory.getByRole("searchbox");
           await search.fill("query_timeout_seconds");
           assert.match(await inventory.locator('[data-binding="vector"] details[open]').innerText(), /query_timeout_seconds = 4/);
           await search.fill("");
-          await inventory.getByRole("button", { name: "即时处理" }).click();
+          await inventory.getByRole("button", { name: "写入自动运行" }).click();
           assert.deepEqual(await inventory.locator("article strong").allTextContents(), ["profile"]);
-          await inventory.getByRole("button", { name: "宿主依赖" }).click();
+          await inventory.getByRole("button", { name: "外部模型" }).click();
           assert.equal(await inventory.locator("article").count(), 3);
         }
       }

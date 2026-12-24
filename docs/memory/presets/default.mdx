@@ -4,7 +4,7 @@ import { PresetArchitecture, PresetBindings, LayerPaths, PresetFlow } from "../.
 
 适用于能用项目代号、单号或关键词找到原消息的应用。先用它验证版本和权限，不需要模型服务。以下图表来自 Python 的内置装配，Node 也支持同名预设，但不使用这份插件注册表。
 
-## 架构图 {#architecture}
+## 分层架构图 {#architecture}
 
 <PresetArchitecture slug="default" />
 
@@ -30,6 +30,6 @@ import { PresetArchitecture, PresetBindings, LayerPaths, PresetFlow } from "../.
 
 运行[快速开始](../guide)即可得到 `Project aurora`。若查 `北极光` 没有命中，先区分分词与跨语言改写，再决定是否切换到 [recommended](./recommended)。需要持久化时设置[存储目录](../presets#storage)。
 
-## 完整绑定 {#bindings}
+## 包含插件与参数 {#bindings}
 
 <PresetBindings slug="default" />
