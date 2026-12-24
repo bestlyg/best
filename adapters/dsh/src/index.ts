@@ -295,19 +295,23 @@ function install(ctx: Context, options: HostOptions) {
         : session.header?.isSeeded
           ? record?.id
           : undefined;
+      const hostSelection = services.toolExecHosts?.selectionOf(session);
+      const parentSandbox =
+        !!parent && !share && host.registered(parent) && !host.local(parent);
       host.attach(
         hooks.sandboxPolicy.resolve({ session }),
         source,
         share,
         record?.version,
-        !!(
-          parent ||
-          session.header?.isSeeded ||
-          record ||
-          services.toolExecHosts?.selectionOf(session)
-        ),
+        !!(record || hostSelection || parentSandbox),
+        !session.header?.isSeeded && !parent,
       );
-      if (!share && record?.preset && !host.selected(session.id))
+      if (
+        !share &&
+        record?.preset &&
+        !host.local(session.id) &&
+        !host.selected(session.id)
+      )
         host.select(session.id, record.preset);
       refreshTools(agent);
     },
@@ -340,7 +344,13 @@ function install(ctx: Context, options: HostOptions) {
     "agent/pre-step",
     async ({ agent, signal }, next) => {
       const p = hooks.sandboxPolicy.resolve({ session: agent.session });
-      host.attach(p);
+      host.attach(
+        p,
+        undefined,
+        false,
+        undefined,
+        !!services.toolExecHosts?.selectionOf(agent.session),
+      );
       const id = agent.session.id;
       host.beginTurn(id);
       pending.delete(id);

@@ -684,12 +684,29 @@ test("running local jobs keep host selection locked until completion", async (t)
     "test",
     true,
   );
-  assert.equal(host.local("child"), false);
+  assert.equal(host.local("child"), true);
   assert.equal(host.root("child"), "session:child");
   busy = true;
   assert.throws(() => host.route("test", false), /结束当前任务/);
   busy = false;
   host.route("test", false);
+  host.attach(
+    { sessionId: "sandbox-child", workspaceRoot: tmpdir(), mode: "read-only" },
+    "test",
+    true,
+  );
+  assert.equal(host.local("sandbox-child"), false);
+  assert.equal(host.root("sandbox-child"), "session:test");
+  const sandboxDefault = await setup(
+    t,
+    { mode: "native", allowLocalHost: true },
+    serialize({ routing: { default_host: "sandbox", show_switcher: true } }),
+  );
+  sandboxDefault.attach("manual-local", "read-only");
+  sandboxDefault.host.route("manual-local", true);
+  sandboxDefault.attach("manual-child", "read-only", "manual-local", true);
+  assert.equal(sandboxDefault.host.local("manual-child"), false);
+  assert.equal(sandboxDefault.host.root("manual-child"), "session:manual-child");
 });
 test("management exposes approved directory choices and releases only selected idle instances", async (t) => {
   const { host, attach, call, directory } = await setup(t, { maxInstances: 3 });

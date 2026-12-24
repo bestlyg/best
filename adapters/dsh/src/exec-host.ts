@@ -44,9 +44,15 @@ export type NativeServices = {
 const marker = "plugin:best-sandbox/checkpoint";
 export async function inherited(session: Session) {
   if (!session.readEvents) return;
+  let sawHost: boolean | undefined;
   for (let end = session.seq ?? 0; end > 0; end -= 128) {
     const events = await session.readEvents(Math.max(end - 128, 0), end);
     for (let i = events.length - 1; i >= 0; i--) {
+      const event = events[i] as { type?: string; data?: { host?: unknown } };
+      if (event?.type === "workspace-root/change") {
+        if (sawHost === undefined) sawHost = event.data?.host !== undefined;
+        if (!sawHost) return;
+      }
       const r = pluginRecordOf(events[i] as never) as unknown as
         | {
             type: string;

@@ -339,39 +339,44 @@ export class SandboxHost {
     share = false,
     version?: string,
     resumeSandbox = false,
+    followsDefault = true,
   ) {
     const fresh = !this.sessions.has("session:" + p.sessionId);
     const child = this.target(p);
+    const source =
+      parent && parent !== p.sessionId
+        ? (this.aliases.get("session:" + parent) ?? "session:" + parent)
+        : undefined;
+    const localParent = !!source && this.localSessions.has(source);
     if (
       fresh &&
-      !parent &&
-      !share &&
+      (!source || localParent) &&
       !version &&
       !resumeSandbox &&
       this.localAllowed()
     ) {
-      this.sessions.get(child.session)!.followsDefault = true;
+      if (!source && followsDefault)
+        this.sessions.get(child.session)!.followsDefault = true;
       if (this.controls.routing?.defaultHost === "local")
         this.localSessions.add(child.session);
     }
     this.setMode(p.sessionId!, p.mode);
     this.retired.delete(child.session);
-    if (parent && parent !== p.sessionId) {
-      const source =
-        this.aliases.get("session:" + parent) ?? "session:" + parent;
+    if (source) {
       const parentSession = this.sessions.get(source);
       if (parentSession && parentSession.workspace !== child.workspace)
         throw Error("不能跨工作区继承");
       share = share || this.opts.forkPolicy === "share";
-      if (share && !this.localSessions.has(source)) {
+      if (share && !localParent) {
         const original = parentSession?.policy;
         if (!original || original.mode !== p.mode)
           throw Error("父会话不存在或权限不同");
         this.aliases.set(child.session, source);
-      } else if (!this.localSessions.has(source))
+      } else if (!localParent || version)
         this.forks.set(child.session, { source, version });
       const preset = this.selections.get(source);
-      if (preset && !share) this.select(p.sessionId!, preset);
+      if (preset && !share && !this.local(p.sessionId!))
+        this.select(p.sessionId!, preset);
     }
   }
   beginTurn(id: string) {
@@ -386,6 +391,9 @@ export class SandboxHost {
   }
   local(id: string) {
     return this.localSessions.has("session:" + id);
+  }
+  registered(id: string) {
+    return this.sessions.has("session:" + id);
   }
   occupied(id: string) {
     return this.members(id).some(

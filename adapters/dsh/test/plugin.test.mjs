@@ -988,3 +988,223 @@ test("a directory is a working volume at any name, without private history or ex
     [],
   );
 });
+
+test("native agent/created preserves local routing for forked, side and subagent sessions while keeping sandbox sessions confined", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "bs-fork-route-"));
+  const ctx = new Context();
+  t.after(async () => {
+    await ctx.fiber.dispose();
+    await rm(directory, { recursive: true, force: true });
+  });
+  await ctx.plugin(Registry);
+  ctx.provide("remoteAccess", { decide: () => ({ kind: "allow" }) });
+  const gateway = new Gateway(ctx, {});
+  ctx.provide("sessionProjections", {
+    register: ({ key }) => ({
+      stateOf: (session) =>
+        key === "workingDirectoryHost"
+          ? session.selected
+          : key === "toolExecHost"
+            ? { cwds: {}, worktreeUsed: false }
+            : key === "sandboxMode"
+              ? (session.mode ?? null)
+              : key === "workingDirectory"
+                ? directory
+                : undefined,
+    }),
+  });
+  await ctx.plugin(Policy, {
+    mode: "workspace-write",
+    workspaceRoot: directory,
+  });
+  await ctx.plugin(Prompt);
+  await ctx.plugin(Tools);
+  const sources = new Set();
+  ctx.tools.setRoot({
+    include(s) {
+      sources.add(s);
+      return () => sources.delete(s);
+    },
+    get(...args) {
+      for (const s of sources) {
+        const tool = s.get(...args);
+        if (tool) return tool;
+      }
+    },
+    getAll(...args) {
+      return [...sources].flatMap((s) => [...s.getAll(...args)]);
+    },
+  });
+  const { default: ExecHosts } = await import("@deepseek-ai/dsh-exec-host");
+  new ExecHosts(ctx, {
+    maxFrameBytes: 1048576,
+    maxMessageBytes: 16777216,
+    maxPending: 8,
+    cancelGraceMs: 5000,
+    killGraceMs: 1000,
+    connectTimeoutMs: 8000,
+  });
+  ctx.provide("fs", {});
+  await ctx.plugin(WorkingDirectory, { defaultDirectory: directory });
+  await ctx.plugin(await import("@deepseek-ai/dsh-tool-exec-host"), {
+    style: "switch",
+    allowHostSwitch: false,
+  });
+  await ctx.plugin(plugin, {
+    directory,
+    mode: "native",
+    allowLocalHost: true,
+    presets: { alt: serialize({ backend: { type: "local" } }) },
+  });
+  const rpc = async (payload) =>
+    JSON.parse(
+      await gateway.invoke({
+        namespace: "bestSandbox",
+        method: "control",
+        args: { payload: JSON.stringify({ scope: "global", ...payload }) },
+        peer: { id: "owner", ctx, principal: { kind: "owner" }, signal },
+      }),
+    );
+  const info = async (id) =>
+    (await rpc({ scope: "session:" + id, op: "workspace/info" })).value;
+  const denied = new Map();
+  const makeAgent = (id, header = {}, events = [], selected) => ({
+    id,
+    ctx: {
+      get: (key) =>
+        key === "tools"
+          ? {
+              restrict: ({ deny }) => {
+                denied.set(id, deny);
+                return () => {};
+              },
+            }
+          : undefined,
+    },
+    session: {
+      id,
+      mode: "workspace-write",
+      selected,
+      header: { cwd: directory, ...header },
+      seq: events.length,
+      readEvents: async (from, to) => events.slice(from, to),
+    },
+  });
+  const create = async (id, header, events, selected) => {
+    const a = makeAgent(id, header, events, selected);
+    await ctx.parallel("agent/created", { agent: a });
+    return a;
+  };
+  const checkpoint = (id, preset) => ({
+    type: "plugin:best-sandbox/checkpoint",
+    ignorable: true,
+    data: { id, version: "a".repeat(64), ...(preset ? { preset } : {}) },
+  });
+
+  // Local parent -> ordinary fork, side conversation, and subagent all stay local.
+  await create("local-parent");
+  assert.equal((await info("local-parent")).local, true);
+
+  await create("local-fork", { isSeeded: true });
+  assert.equal((await info("local-fork")).local, true);
+  assert.deepEqual(denied.get("local-fork"), ["sandbox_manager"]);
+
+  await create("local-side", {
+    isSeeded: true,
+    origin: "side",
+    parentSession: "local-parent",
+  });
+  assert.equal((await info("local-side")).local, true);
+  assert.deepEqual(denied.get("local-side"), ["sandbox_manager"]);
+
+  await create("local-subagent", {
+    origin: "subagent",
+    parentSession: "local-parent",
+  });
+  assert.equal((await info("local-subagent")).local, true);
+  assert.deepEqual(denied.get("local-subagent"), ["sandbox_manager"]);
+
+  // Sandbox fork with toolExecHosts selection (e.g. external mount, no checkpoint) stays in sandbox.
+  await create(
+    "sandbox-fork-selected",
+    { isSeeded: true },
+    [],
+    { id: "best-1234", cwd: "/tmp/view/workspace" },
+  );
+  assert.equal((await info("sandbox-fork-selected")).local, false);
+  assert.deepEqual(denied.get("sandbox-fork-selected"), [
+    "plugin_manager",
+    "validate_dsh_ui",
+  ]);
+
+  // Sandbox fork with checkpoint restores sandbox mode and preset.
+  await create(
+    "sandbox-fork-checkpoint",
+    { isSeeded: true },
+    [checkpoint("sandbox-origin", "alt")],
+  );
+  const cpInfo = await info("sandbox-fork-checkpoint");
+  assert.equal(cpInfo.local, false);
+  assert.equal(cpInfo.preset, "alt");
+
+  // Session that explicitly switched back to local after an earlier sandbox checkpoint stays local.
+  await create("switched-back-local", { isSeeded: true }, [
+    checkpoint("old-sandbox", "alt"),
+    { type: "workspace-root/change", data: { cwd: directory } },
+  ]);
+  assert.equal((await info("switched-back-local")).local, true);
+
+  // Session that switched to local and then back to sandbox still inherits the earlier checkpoint.
+  await create(
+    "switched-back-sandbox",
+    { isSeeded: true },
+    [
+      checkpoint("old-sandbox", "alt"),
+      { type: "workspace-root/change", data: { cwd: directory } },
+      {
+        type: "workspace-root/change",
+        data: { cwd: directory, host: { id: "best-1234", cwd: "/tmp/view" } },
+      },
+    ],
+    { id: "best-1234", cwd: "/tmp/view" },
+  );
+  const backSandbox = await info("switched-back-sandbox");
+  assert.equal(backSandbox.local, false);
+  assert.equal(backSandbox.preset, "alt");
+
+  // Live sandbox parent -> side conversation and subagent stay in sandbox.
+  await create("sandbox-side", {
+    isSeeded: true,
+    origin: "side",
+    parentSession: "sandbox-fork-selected",
+  });
+  assert.equal((await info("sandbox-side")).local, false);
+
+  await create("sandbox-subagent", {
+    origin: "subagent",
+    parentSession: "sandbox-fork-selected",
+  });
+  assert.equal((await info("sandbox-subagent")).local, false);
+
+  // Switching global default to sandbox does not move already-forked local sessions,
+  // while new forked sessions and subagents follow sandbox default.
+  const { value: current } = await rpc({ op: "load" });
+  const saved = await rpc({
+    op: "save",
+    revision: current.revision,
+    text: serialize({
+      routing: { default_host: "sandbox", show_switcher: true },
+    }),
+  });
+  assert.ok(saved.value, saved.error);
+  assert.equal((await info("local-fork")).local, true);
+
+  await create("fork-under-sandbox-default", { isSeeded: true });
+  assert.equal((await info("fork-under-sandbox-default")).local, false);
+
+  await create("subagent-under-sandbox-default", {
+    origin: "subagent",
+    parentSession: "local-parent",
+  });
+  assert.equal((await info("subagent-under-sandbox-default")).local, false);
+});
