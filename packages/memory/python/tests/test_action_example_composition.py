@@ -1,10 +1,13 @@
 """验证 action.example.replace_sources 与 keep_sources 的多示例上限、预算与权限契约。"""
 
-from dataclasses import replace
+from dataclasses import asdict, replace
 import json
+from pathlib import Path
+import tomllib
 import unittest
 
-from best_memory import AccessContext, BestMemory, Candidate, RecallTrace, Source, SourceRef, SpaceRef
+from best_memory import AccessContext, BestMemory, Candidate, RecallTrace, Source, SourceRef, SpaceRef, advanced_config
+from best_memory.config_sources import merge_engine_config
 from best_memory.plugins.experience.completion import ExecutionMemory
 from best_memory.plugins.experience.composition import ActionExampleCompositionConfig
 from best_memory.plugins.experience.feedback import ExecutionFeedback
@@ -117,6 +120,21 @@ class MultiActionExampleCompositionTests(unittest.IsolatedAsyncioTestCase):
             offered = (s1[2].ref, unrelated.ref, s2[2].ref, s3[2].ref, ex1.ref, ex2.ref, ex3.ref)
             after_withdraw = await engine.recall(self.access, "mug", budget=4000)
             self.assertEqual([h.ref for h in after_withdraw], [s1[2].ref, unrelated.ref, ex2.ref, ex3.ref])
+
+    def test_unified_action_candidate_toml_merges_into_execution_advanced_config(self) -> None:
+        toml_path = Path(__file__).resolve().parents[2] / "examples/advanced_unified_action_candidate.toml"
+        merged = merge_engine_config(
+            asdict(advanced_config(host_ranker=True, execution_examples=3)),
+            tomllib.loads(toml_path.read_text()),
+        )
+        bindings = {row["name"]: row for row in merged["bindings"]}
+        self.assertEqual(bindings["example_delivery"]["plugin_id"], "action.example.replace_sources")
+        self.assertEqual(bindings["example_delivery"]["options"]["max_examples"], 2)
+        self.assertEqual(bindings["action_examples"]["options"]["compact_request"], True)
+        self.assertEqual(bindings["composer"]["options"]["layer_limits"], {"example": 0, "action_trace": 0})
+        self.assertEqual(bindings["session_cohesion"]["plugin_id"], "session_cohesion.compose")
+        self.assertEqual(bindings["focused_passage_shortlist"]["plugin_id"], "cross_encoder.passages")
+        self.assertEqual(bindings["ranker"]["plugin_id"], "host.ranker")
 
 
 if __name__ == "__main__":
