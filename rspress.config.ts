@@ -295,7 +295,7 @@ export default defineConfig({
           ["自定义插件教程", "/memory/extensions"],
         ], false),
         ...memoryCatalog.groups.map((group) => chapter(group,
-          memoryCatalog.rows.filter((p) => p.group === group).map((p) => [p.id, "/memory/plugins/" + p.slug]),
+          memoryCatalog.rows.filter((p) => p.group === group).map((p) => [p.title, "/memory/plugins/" + p.slug]),
         )),
       ],
       "/memory": memoryGuide.map(({ title, pages }, index) => {

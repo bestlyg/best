@@ -12,8 +12,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / 'packages/memory/python/src'
-sys.path[:0] = [str(SRC), str(ROOT / 'packages/vfs/python/src')]
+sys.path[:0] = [str(ROOT / 'scripts'), str(SRC), str(ROOT / 'packages/vfs/python/src')]
 
+from memory_plugin_titles import PLUGIN_TITLES
 from best_memory.plugin_registry import builtin_registry
 from best_memory.preset_catalog import preset_chain, preset_settings
 from best_memory.configuration import config_from_mapping
@@ -242,20 +243,25 @@ VARIANTS = {
 }
 
 
-def plugin_link(key):
-    return f'[`{key}`](./{key.replace(".", "-")})'
+def plugin_title(key, port):
+    return PLUGIN_TITLES.get(key) or f"{PORTS[port].split('｜')[0]}（{key}）"
+
+
+def plugin_link(key, port):
+    title = plugin_title(key, port)
+    return f'[{title}](./{key.replace(".", "-")})（`{key}`）'
 
 
 def page(item, spec, cls, profiles, guide, registry):
-    key, port = item['id'], spec.port
+    key, port, title = item['id'], spec.port, item['title']
     name, contract = PORTS[port].split('｜')
     tier, trigger, action = PORT_HOOKS[port]
     subscribes, emits = item['subscribes'], item['emits']
     def deps(names):
         return '、'.join(f'`{n}`' + ('（有序集合）' if n in spec.many else '') for n in names) or '无'
     ts = item['ts']
-    lines = [MARKER, '', f'# {key}', '', item['description'], '',
-             f'**{name}** · `{port}` · [{tier} 层](../architecture#tier-{tier.lower()}) · 契约 v{spec.contract_version} · [返回插件目录](../plugins)', '',
+    lines = [MARKER, '', f'# {title}', '', item['description'], '',
+             f'插件 Key：`{key}` · **{name}**（`{port}`） · [{tier} 层](../architecture#tier-{tier.lower()}) · 契约 v{spec.contract_version} · [返回插件目录](../plugins)', '',
              f'**输入与输出**：{contract}。', '',
              f'Python：[实现 `{cls.__name__}`]({source(cls)}) · [配置 `{spec.config_model.__name__}`]({source(spec.config_model)})', '',
              'TypeScript：' + (f'有对应实现 `{ts}`，不表示可直接复用 Python 配置。' if ts else '未逐项确认对应实现。') + ' [双端验证范围](../parity)', '',
@@ -327,7 +333,7 @@ def page(item, spec, cls, profiles, guide, registry):
     lines += ['', '```json', json.dumps({'bindings': example}, indent=2, ensure_ascii=False), '```', '']
     peers = sorted(k for k, (other, _) in registry.items() if k != key and other.port == port)
     if peers:
-        lines += ['## 同端口的其他实现', '', '、'.join(map(plugin_link, peers)), '',
+        lines += ['## 同端口的其他实现', '', '、'.join(plugin_link(k, port) for k in peers), '',
                   '同一端口的工厂可能要求不同依赖。替换前先核对选项、模型要求和调用方的契约。', '']
     lines += [f'[了解所属模块](../{guide}) · [五层事件与钩子](../architecture#events) · [插件机制](../plugin-system) · [预设对比](../plugins#compare)', '']
     return chr(10).join(lines)
@@ -346,7 +352,7 @@ def main():
         slug = key.replace('.', '-')
         if not re.fullmatch('[a-z0-9_-]+', slug) or slug in pages or not cls.__doc__:
             raise ValueError(f'Invalid or undocumented plugin: {key}')
-        row = dict(id=key, slug=slug, port=spec.port, group=group, name=PORTS[spec.port].split('｜')[0],
+        row = dict(id=key, title=plugin_title(key, spec.port), slug=slug, port=spec.port, group=group, name=PORTS[spec.port].split('｜')[0],
                    tier=tier, trigger=trigger, action=action, subscribes=subscribes, emits=emits,
                    description=' '.join(inspect.cleandoc(cls.__doc__).split()) + VARIANTS.get(key, ''), ts=TS.get(key, ''),
                    implementation=cls.__name__, contracts=contracts(cls), io=PORTS[spec.port].split('｜')[1],

@@ -669,7 +669,7 @@ try {
         assert.match(await diagram.locator(".mp-inspector").innerText(), /ViewStrategy/);
         const ports = page.locator(".mc-ports");
         assert.match(await ports.innerText(), /DirectoryProvider/);
-        assert.match(await ports.innerText(), /sql.directory → SQLDirectoryProvider/);
+        assert.match(await ports.innerText(), /语义存储目录提供方[\s\S]*sql\.directory[\s\S]*SQLDirectoryProvider/);
         await ports.getByRole("button", { name: /融合与排序/ }).click();
         assert.match(await ports.innerText(), /CandidateFusion/);
       }
@@ -756,12 +756,13 @@ try {
         assert.deepEqual((await list.locator(".mc-entry a").evaluateAll(as => as.map(a => a.pathname))).sort(), pluginPaths.map(p => prefix + p));
         await list.getByLabel("扩展端口").selectOption("fusion");
         await list.getByLabel("已绑定到").selectOption("recommended");
-        assert.deepEqual(await list.locator(".mc-entry a").allTextContents(), ["rrf.fusion"]);
+        assert.deepEqual(await list.locator(".mc-entry a").evaluateAll(as => as.map(a => a.dataset.pluginKey)), ["rrf.fusion"]);
+        assert.deepEqual(await list.locator(".mc-entry a").allTextContents(), ["倒数排名融合器（RRF）"]);
         await list.getByText("清除筛选").click();
         await list.getByRole("searchbox").fill("candidate_multiplier");
-        assert.ok((await list.locator(".mc-entry a").allTextContents()).includes("recall.pipeline"));
+        assert.ok((await list.locator(".mc-entry a").evaluateAll(as => as.map(a => a.dataset.pluginKey))).includes("recall.pipeline"));
         await list.getByRole("searchbox").fill("memory.published");
-        assert.ok((await list.locator(".mc-entry a").allTextContents()).includes("curate.processor"));
+        assert.ok((await list.locator(".mc-entry a").evaluateAll(as => as.map(a => a.dataset.pluginKey))).includes("curate.processor"));
         const compare = page.locator(".mc-presets");
         assert.ok(await compare.getByLabel("只看变化").isChecked());
         assert.match(await compare.innerText(), /search · 替换/);
@@ -770,7 +771,8 @@ try {
       }
       if (path.startsWith("memory/plugins/")) {
         const plugin = catalog.rows.find(p => path === "memory/plugins/" + p.slug);
-        assert.ok((await page.locator("main h1").first().innerText()).includes(plugin.id));
+        assert.ok((await page.locator("main h1").first().innerText()).includes(plugin.title));
+        assert.ok((await page.locator("main").innerText()).includes(plugin.id));
         assert.match(await page.locator("main").innerText(), /事件与触发机制/);
         if (plugin.id === "review.processor") {
           const body = await page.locator("main").innerText();

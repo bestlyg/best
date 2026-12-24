@@ -516,6 +516,15 @@ const SWITCH_OPTIONS: { id: string; label: string }[] = [
 
 const plugins = new Map(catalog.rows.map((row) => [row.id, row]));
 const allPortsCount = new Set(catalog.rows.map((row) => row.port)).size;
+const HOST_TITLES: Record<string, string> = {
+  "host.model": "宿主生成模型",
+  "host.embedding": "宿主嵌入模型",
+  "host.ranker": "宿主重排模型",
+};
+
+function pluginDisplayName(id: string): string {
+  return plugins.get(id)?.title ?? HOST_TITLES[id] ?? id;
+}
 
 function profile(slug: string) {
   const p = catalog.profiles.find((item) => item.slug === slug);
@@ -527,10 +536,26 @@ type Binding = ReturnType<typeof profile>["bindings"][number];
 
 function Implementation({ binding }: { binding: Binding }) {
   const plugin = plugins.get(binding.plugin_id);
-  return plugin ? (
-    <a href={withBase("/memory/plugins/" + plugin.slug)}>{plugin.id}</a>
-  ) : (
-    <code>{binding.plugin_id}</code>
+  if (plugin) {
+    return (
+      <span className="mp-impl-ref">
+        <a
+          href={withBase("/memory/plugins/" + plugin.slug)}
+          data-plugin-key={plugin.id}
+          title={`插件 Key：${plugin.id}`}
+        >
+          {plugin.title}
+        </a>
+        <code className="mp-impl-key">{plugin.id}</code>
+      </span>
+    );
+  }
+  const hostTitle = HOST_TITLES[binding.plugin_id];
+  return (
+    <span className="mp-impl-ref">
+      {hostTitle && <strong>{hostTitle}</strong>}
+      <code className="mp-impl-key">{binding.plugin_id}</code>
+    </span>
   );
 }
 
@@ -637,7 +662,7 @@ export function MemoryArchitecture({
         chips = block.adapters.map((text) => ({ text }));
       } else if (portPlugins.length > 0) {
         chips = [
-          ...portPlugins.slice(0, 2).map((p) => ({ text: p.id, isCode: true })),
+          ...portPlugins.slice(0, 2).map((p) => ({ text: p.title })),
           ...(portPlugins.length > 2
             ? [{ text: `共 ${portPlugins.length} 个插件` }]
             : []),
@@ -662,9 +687,11 @@ export function MemoryArchitecture({
       chips = block.adapters
         ? block.adapters.map((text) => ({ text }))
         : [
-            ...displayIds.slice(0, 3).map((text) => ({ text, isCode: true })),
+            ...displayIds
+              .slice(0, 3)
+              .map((id) => ({ text: pluginDisplayName(id) })),
             ...(displayIds.length > 3
-              ? [{ text: `+${displayIds.length - 3}`, isCode: true }]
+              ? [{ text: `+${displayIds.length - 3}` }]
               : []),
           ];
     }
@@ -865,8 +892,10 @@ export function MemoryArchitecture({
                       key={p.id}
                       href={withBase("/memory/plugins/" + p.slug)}
                       className="mp-plugin-pill"
+                      title={`插件 Key：${p.id}`}
                     >
-                      {p.id}
+                      <span>{p.title}</span>
+                      <code className="mp-impl-key">{p.id}</code>
                     </a>
                   ))}
                   {activePortPlugins.length > 10 && (
@@ -1050,6 +1079,7 @@ export function PresetInventory({ slug }: { slug: string }) {
       ...card.items.flatMap((b) => [
         b.name,
         b.plugin_id,
+        pluginDisplayName(b.plugin_id),
         plugins.get(b.plugin_id)?.name ?? "",
         plugins.get(b.plugin_id)?.description ?? "",
         plugins.get(b.plugin_id)?.trigger ?? "",

@@ -10,12 +10,34 @@ const portName = (port: string) => rows.find((p) => p.port === port)?.name;
 type Profile = (typeof profiles)[number];
 type Binding = Profile["bindings"][number];
 
-function PluginLink({ id }: { id: string }) {
+const HOST_TITLES: Record<string, string> = {
+  "host.model": "宿主生成模型",
+  "host.embedding": "宿主嵌入模型",
+  "host.ranker": "宿主重排模型",
+};
+
+function PluginLink({ id, showKey = true }: { id: string; showKey?: boolean }) {
   const p = byId.get(id);
-  return p ? (
-    <a href={withBase("/memory/plugins/" + p.slug)}>{id}</a>
-  ) : (
-    <code>{id}</code>
+  if (p) {
+    return (
+      <span className="mc-plugin-ref">
+        <a
+          href={withBase("/memory/plugins/" + p.slug)}
+          data-plugin-key={p.id}
+          title={`插件 Key：${p.id}`}
+        >
+          {p.title}
+        </a>
+        {showKey && <code className="mc-key">{p.id}</code>}
+      </span>
+    );
+  }
+  const hostTitle = HOST_TITLES[id];
+  return (
+    <span className="mc-plugin-ref">
+      {hostTitle && <strong>{hostTitle}</strong>}
+      <code className="mc-key">{id}</code>
+    </span>
   );
 }
 
@@ -56,7 +78,7 @@ export function PluginOverview() {
             {selected
               .filter((p) => p.port === port)
               .map((p) => (
-                <PluginLink key={p.id} id={p.id} />
+                <PluginLink key={p.id} id={p.id} showKey={false} />
               ))}
           </div>
         </div>
@@ -104,6 +126,7 @@ export function PluginCatalog() {
       (!profile || profile.bindings.some((b) => b.plugin_id === p.id)) &&
       [
         p.id,
+        p.title,
         p.group,
         p.name,
         p.port,
@@ -136,11 +159,11 @@ export function PluginCatalog() {
   return (
     <section className="mc-box mc-catalog">
       <label>
-        搜索插件、事件、实现类或参数
+        搜索插件名、Key、事件、实现类或参数
         <input
           type="search"
           value={query}
-          placeholder="例如：source.observed、融合、vector.search、max_chars"
+          placeholder="例如：向量检索、source.observed、vector.search、max_chars"
           onChange={(e) => setQuery(e.target.value)}
         />
       </label>
@@ -195,8 +218,8 @@ export function PluginCatalog() {
               );
               return (
                 <div className="mc-entry" key={p.id}>
-                  <div>
-                    <PluginLink id={p.id} />{" "}
+                  <div className="mc-entry-head">
+                    <PluginLink id={p.id} />
                     <small>
                       {p.tier} · {p.name} · {p.fields.length} 个参数
                     </small>

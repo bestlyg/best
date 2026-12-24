@@ -431,11 +431,30 @@
   align-items: center;
   gap: 6px 8px;
 }
-.mp-inspector-row > a:first-child,
-.mp-inspector-row > code:first-child {
-  font-family: monospace;
+.mp-impl-ref {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.mp-impl-ref > a,
+.mp-impl-ref > strong {
   font-weight: 650;
   color: var(--mp-accent);
+  text-decoration: none;
+}
+.mp-impl-ref > a:hover {
+  text-decoration: underline;
+}
+.mp-impl-key {
+  font-family: monospace;
+  font-size: 11px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--rp-c-bg);
+  border: 1px solid var(--rp-c-divider);
+  color: var(--rp-c-text-2);
+  font-weight: 500;
 }
 .mp-role-pill {
   font-size: 11.5px;
@@ -712,14 +731,14 @@
 }
 .mp-plugin-pill {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
-  padding: 2px 8px;
+  gap: 5px;
+  padding: 3px 8px;
   border-radius: 6px;
   background: var(--rp-c-bg-soft);
   border: 1px solid var(--rp-c-divider);
   font-size: 12.5px;
-  font-family: monospace;
   color: var(--mp-accent);
   text-decoration: none;
 }
