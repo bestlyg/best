@@ -352,6 +352,7 @@ python3 benchmarks/native_slice_ledger.py --coverage --paired-test --missing-pai
 
 - **主成绩**：计划 **103** 位独立用户、尝试 **103** 位、无效 **1** 位（用户 66 候选 `EmptyLengthLimitError`）、共同有效 **102/103** 位。纯 `source_projection` **56/102（54.90%）** 低于同批基线 `budget.compose` **61/102（59.80%）**（**−4.90 个百分点**，**1 胜、95 平、6 负**，精确 McNemar `p=0.1250`）。因弱于基线，不计入迭代效果对比表，亦不晋升默认预设。回执 `run/answers.json` SHA-256 为 `d9769cea2a746eb39e00f1b5fefd545ce648e2c20fba14a50b7dbc02b9cca52b`。
 - **跨基准机制归因**：对比 LongMemEval-S 120（+6.67 pp，8 胜 0 负）与 PersonaMem-v2 102（−4.90 pp，1 胜 6 负）发现：`SourceProjectionRanker.project_ordered()` 对派生记录使用「派生子序列内部名次 `1..N`」计算 `1/(k+rank)` 投影加分，而非其在重排总序中的全局名次。在 PersonaMem-v2 负题中（如用户 542、120 最高派生全局名次仅为第 33、36 名），背景派生项仍拿到 `+1/61` 满分加权，将入模前 10 位中 **5–10 条**高相关直接原话顶换到长提示中段（尽管基线前 15 条原话本已全部装得下）。下一步将测试以「重排总名次」替代派生局部名次（通用排序约束），以同时保留 LongMemEval-S 的缺失原话补齐并消除 PersonaMem-v2 的前排顶换退化。
+- **`restore_source_rank=true` 复验（提交 `c648e70`，回执 `persona-103-proj-restore-c648e70-22zoRmYf`）**：复用同一份 103 位独立用户已核验基线答案，启用 `SourceProjectionComposer` 内置 `restore_source_rank=true`（先由投影把缺失原话拉入 48K 预算，再恢复入选原话的原始重排顺序，使前 37–90 条原话前缀与基线逐条一致）。全部 **103/103** 跑完（共同有效 **102/103**，1 题候选截断无效，回执 `run/answers.json` SHA-256 为 `1ba11b72c4a6337919e234070c98ddb14d03bded1733950323b64adc89701b04`）：`proj_restore` 取得 **57/102（55.88%）**，相对逐字节同输入的原始归档基线 **58/102（56.86%）** 呈统计持平（**4 胜、93 平、5 负**，`p=1.000`），相对复跑基线 **61/102（59.80%）** 为 **4 胜、90 平、8 负**（`p=0.3877`；复跑基线相对原归档基线存在 +3 题运行间采样波动）。
 
 ### ALFWorld 20 局统一行动候选同提交原生对照（2026-12-24，20/20 独立重放核验）
 
