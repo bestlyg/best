@@ -143,6 +143,25 @@
 
 全部六类题型均领先或持平（知识更新由 −1 追平至 16/18 对 16/18，单会话助手保持 14/14 对 6/14）。
 
+### 106–115 分片结算（2026-12-24，严格查询溯源跨过 100 对门槛）
+
+24 回执 `longmem-native-history-76-120-pool-vrwprovp` 的 106–110、111–115 两段均正常退出（`pilot.exit=0`）。逐题核对冻结开发题序（零基偏移 105、110，各 5 题）、题单摘要 `selected_units_sha256` 与每题实际出站检索查询摘要 `recall_query_sha256`，10/10 与原题一致。106–110 双方各 **4/5**（5 平）；111–115 双方各 **5/5**（5 平）。
+
+`native_slice_ledger.py --coverage --paired-test --missing-pair-bounds` 对全部 22 段（1–115）核算：计划 **115**，检索排除 **3**，尝试评分 **112**，评分无效 **1**，共同有效 **111/115**。BestMemory **95/111（85.59%）**、MemOS OSS **85/111（76.58%）**，领先 **+9.01 个百分点**（**16 胜、89 平、6 负**，探索性双侧精确 McNemar `p=0.0525`，缺失配对最坏／最好情形界限 `+5.22` 至 `+12.17` 个百分点）。
+
+其中具备逐题匹配原题出站查询摘要的严格溯源子集达到 **101** 对（跨过 100 对门槛）：BestMemory **87/101（86.14%）**、MemOS OSS **77/101（76.24%）**，领先 **+9.90 个百分点**；另 **10** 对旧回执未记录出站查询摘要（双方 **8/10**），继续分列。最后一段 116–120 即将执行收尾。
+
+原生回执 SHA-256：106–110 的 `native.json` 为 `10052a97c51206ae897a3a018dda3efd0c38ea049cc1fcf8d762622630acfb5d`、`verification.json` 为 `c724fa8235393c0aa308a7fd85374566aac09232302e1b916d8d1edf244d9448`、`retrieval.json` 为 `6dd6f6fae0307c6b8b97eeedaa0c9771394968e18a6ab92547b8d3d4076760ca`；111–115 分别为 `e47bc092b5b1c6914138eccb189fd79f04bc950ac15411b6f2ed12ca2fd3b727`、`aeee74e96390c53d0b8c92b53b1a10d7091759ab0abfa789310a542769a248f3`、`f17b0c1ec7c89cdf67e6ad987df012a792a46eb7a8f55ca1da744cff5c966db6`。
+
+| 题型（1–115 累计） | 共同有效 | MemOS OSS | BestMemory | 胜 / 负 |
+| --- | ---: | ---: | ---: | --- |
+| temporal-reasoning | 31 | 25 | 26 | 2 / 1 |
+| multi-session | 24 | 17 | 17 | 3 / 3 |
+| knowledge-update | 19 | 16 | 16 | 2 / 2 |
+| single-session-assistant | 15 | 7 | 15 | 8 / 0 |
+| single-session-user | 12 | 12 | 12 | 0 / 0 |
+| single-session-preference | 10 | 8 | 9 | 1 / 0 |
+
 ### 截至 60 的开发题型复算
 
 | 题型 | 共同有效 | MemOS OSS | BestMemory |
@@ -250,9 +269,15 @@ python3 benchmarks/native_slice_ledger.py --coverage --paired-test --missing-pai
 
 在 24 上进一步定位 FactCon 262K 多跳瓶颈：`linked.passages` 默认 `anchors=16, links=48` 仅覆盖 5/20 末端字面，切换为已内置的多样化参数 `anchors=12, links=52, diversify_anchors=true, diversify_link_origins=true` 后，五面板实机真实 `alime-reranker-large-zh` 复验结果为：InfBench 20 题仍 **20/20 弃权保宽**（39,886 字符），FactCon 32K 维持 **99/100**（937 字符），FactCon 262K 单跳维持 **100/100**（697 字符），EventQA 20 题 **19/20 精排**（2,762 字符），FactCon 262K 多跳末端字面覆盖由 **6/20 升至 10/20**（超过宽基线 9/20，783 字符）。262K 初版回执位于 24 的 `unified-candidate-offline-replay-20261224/factcon-262k-replay.json`（SHA-256：`7816c9090e0d42a9247b7002995a05a91bd28d61555d7922f6461117841da877`）。同时在本地用 `shared_advanced_from_config` 端到端验证了整条 `RecallPipeline`：集中打分收窄至 653 字符（`filtered_passages=12`）、平坦打分触发 `passage_filter_abstained=1` 并逐字保留 30,775 字符宽原文。以上均为离线证据与零额外模型生成回放，默认 `qwen38-27b@1.0.0` 不变；待 24 注入模型网关凭据后，以同一份 `advanced_unified_candidate.toml` 执行跨基准原生配对验收并登记迭代效果对比表。
 
+**远端 `--prepare-only` 九面板预检就绪（提交 `d4828c3`）。** 通过 `scripts/eval.py --remote liyigang@192.168.110.24 --prepare-only --candidate-factory examples.evaluation_candidate:shared_advanced_from_config --candidate-config examples/advanced_unified_candidate.toml` 在 24 上完成三组预检，全部返回 `ready`（未启动模型调用、不计分）：
+
+- 共享辅助模型七面板（`locomo`、`longmemeval-s`、`factcon-sh32k`、`factcon-sh262k`、`factcon-mh262k`、`eventqa-full`、`infbench`）：全部 `ready`（远端回执 `manual-RS8ipa1K`）。
+- PersonaMem-v2：`persona: ready`（远端回执 `manual-99zZbhXx`）。
+- ALFWorld（指定隔离资产根 `alfworld-24-streamicl-Tpw90cqf/root` 与 `--alfworld-baseline skill_nudge_stream_icl`）：`alfworld: ready`（远端回执 `manual-wXg0IzBm`）。
+
 ## 下一步
 
-1. LongMemEval-S 1–105 已结算（20 段），共同有效 **101/105** 对（86/101 对 76/101，+9.90 个百分点，16 胜、79 平、6 负，探索性 `p=0.0525`），已跨过 100 对开发池门槛；其中 91 对具备逐题匹配原题的出站查询摘要（78/91 对 68/91，+10.99 个百分点），距「100 对全部带出站查询摘要」还差 9 对。24 上 `longmem-native-history-76-120-pool-vrwprovp` 剩余 106–110、111–115、116–120 三段将继续按队列跑完，共享准入未改动，未结算段不计分。以下保留原 1–65 阶段的敏感性分析：当时 61 个共同有效配对之外，3 对因形成失败未评分，1 对因对照答题失败无效。即使把这 4 对全部假设为候选落后，65 个计划题上的净差仍为 +1 题；全部假设为候选领先则为 +9 题（+1.54 至 +13.85 个百分点）。这是缺失配对的最坏／最好情形界限，不是置信区间，也不替代共同有效口径。在 24 核对冻结开发归档：120 个题目键均唯一、每段历史恰好一题，且与归档题目集合一致。续跑从零基 `--history-offset 65` 起沿冻结顺序分片，每段 5 题（66–70、71–75，依此类推至 116–120，对应偏移 65、70、…、115）；已在 24 核对这 55 个题目键与现有原生分片检索回执无重叠。已用原冻结运行器离线重建续跑范围 66–120 的 **55/55** 份候选入模正文：逐题摘要验证通过，长度 47,948–47,999 字符，均未超过 48,000 字符预算。主仓 `c1fecbc` 的 `frozen_inputs` 另以偏移 65、数量 55 核验整个续跑范围，返回 55 个非空上下文与 55 段独立历史；所选题单摘要为 `7c7647ba63f9f27149f1820e4182d1b3c6b3a27ea4f6060574c4937a998f1471`。该复核不调用模型、不运行 MemOS。
+1. LongMemEval-S 1–115 已结算（22 段），共同有效 **111/115** 对（95/111 对 85/111，+9.01 个百分点，16 胜、89 平、6 负，探索性 `p=0.0525`），其中 **101** 对具备逐题匹配原题的出站查询摘要（87/101 对 77/101，+9.90 个百分点），双口径均已跨过 100 对开发池门槛。24 上 `longmem-native-history-76-120-pool-vrwprovp` 仅余最后一段 116–120 收尾，共享准入未改动，未结算段不计分。以下保留原 1–65 阶段的敏感性分析：当时 61 个共同有效配对之外，3 对因形成失败未评分，1 对因对照答题失败无效。即使把这 4 对全部假设为候选落后，65 个计划题上的净差仍为 +1 题；全部假设为候选领先则为 +9 题（+1.54 至 +13.85 个百分点）。这是缺失配对的最坏／最好情形界限，不是置信区间，也不替代共同有效口径。在 24 核对冻结开发归档：120 个题目键均唯一、每段历史恰好一题，且与归档题目集合一致。续跑从零基 `--history-offset 65` 起沿冻结顺序分片，每段 5 题（66–70、71–75，依此类推至 116–120，对应偏移 65、70、…、115）；已在 24 核对这 55 个题目键与现有原生分片检索回执无重叠。已用原冻结运行器离线重建续跑范围 66–120 的 **55/55** 份候选入模正文：逐题摘要验证通过，长度 47,948–47,999 字符，均未超过 48,000 字符预算。主仓 `c1fecbc` 的 `frozen_inputs` 另以偏移 65、数量 55 核验整个续跑范围，返回 55 个非空上下文与 55 段独立历史；所选题单摘要为 `7c7647ba63f9f27149f1820e4182d1b3c6b3a27ea4f6060574c4937a998f1471`。该复核不调用模型、不运行 MemOS。
 2. LoCoMo 优先用已通过离线核验的全量路径：`--count 1307`，不传 `--history-offset`，复用完整 MemOS 检索原件并重新评分。若需独立重建单历史对照，冻结题序中八段历史交错排列；首个整历史分片按首次出现顺序取 `--history-offset 0 --count 152`（`conv-26`），不能把全量检索回执直接传给该分片，也不要用 `--count 100` 截断全局题序。已在 24 用冻结运行器逐题离线重建该段 **152/152** 份候选正文并核对摘要，正文长度 27,955–36,785 字符，均在 48,000 字符预算内。另用主仓 `40a43f9` 的原生评分入口直接离线执行 `frozen_inputs`：显式 `history_offset=0` 得到且只得到 `conv-26` 的 152 个非空上下文，协议保留零偏移；未启动 MemOS 对照或评分。后续各历史依序为 178、123、191、199、150、158、156 题，不按得分选段。每段结算后报告共同有效分母，并将单历史结果与全开发池结果分开。
 3. PersonaMem-v2 的历史同环境开发对照已达 100 对门槛：在 24 复核 `public-pair-rollup-ZYXGDgVz/persona.json` 与[历史记录](sota-reference.md#personamem-v2-冻结批次的描述符耗尽恢复)的摘要一致，105 位独立用户中 102 对有效，两臂各 **57/102**（9 胜、84 平、9 负）。主仓 20 题候选轮的对照是 Full Context，不能与这批 MemOS OSS 结果合并。后续主仓新批应以 `--memos-worker-pool` 单独冻结，并与历史成绩分列。
 4. MemoryArena Travel：已在 24 核对历史 `03112d1` 的组 40 独立审计摘要（`travel-hy-24-audit-r21AbYe7/native-review.json`），仅覆盖 **1 个行程组、5 位旅客**，两臂共 10 个原生判分。候选 SPS **11.43%**、Hy-Memory **0%**，两侧 PS/SR 均为 0。五位旅客不是五个独立行程组；这份历史结果不计入主仓统一预设的新批次。后续以冻结的完整行程组为运行单元，分别记录组数和旅客配对数。
