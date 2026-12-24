@@ -240,7 +240,7 @@ def register_retrieval(registry):
     registry.add("json.first_line", "passage_filter", JsonFirstLineConfig, JsonFirstLineFilter)
     registry.add("all.spans", "span_selector", EmptyConfig, lambda cfg: AllSpansSelector())
     registry.add("cross_encoder.passages", "passage_filter", CrossEncoderPassageConfig, CrossEncoderPassageFilter,
-                 ("scorer",))
+                 ("scorer",), optional=("candidate_filter",))
     registry.add("model.passages", "passage_filter", ModelPassageConfig, ModelPassageFilter, ("model",))
     registry.add("terms.features", "passage_features", EmptyConfig, lambda cfg: TermFeatures())
     registry.add("bigram.features", "passage_features", EmptyConfig, lambda cfg: BigramFeatures())

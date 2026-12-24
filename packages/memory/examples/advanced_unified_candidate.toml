@@ -1,0 +1,35 @@
+[bindings.recall.dependencies]
+composition_filters = ["long_focused_shortlist"]
+composer = "ordered_excerpts"
+
+[bindings.long_focused_shortlist]
+plugin_id = "long_source.passages"
+options = { min_chars = 4096, min_sources = 4 }
+dependencies = { delegate = "focused_passage_shortlist" }
+
+[bindings.focused_passage_shortlist]
+plugin_id = "cross_encoder.passages"
+options = { max_pairs = 64, max_passages = 12, min_score_margin = 0.12 }
+dependencies = { scorer = "passage_scorer", candidate_filter = "ranked_passage_links" }
+
+[bindings.ranked_passage_links]
+plugin_id = "linked.passages"
+options = { anchors = 16, links = 48, hops = 2 }
+
+[bindings.passage_scorer]
+plugin_id = "host.scorer"
+
+[bindings.ordered_excerpts]
+plugin_id = "session.compose"
+options = { projected_sources_only = true }
+dependencies = { store = "store", delegate = "projected_session_cohesion" }
+
+[bindings.projected_session_cohesion]
+plugin_id = "source_projection.compose"
+options = { k = 60, retain_derived = true }
+dependencies = { delegate = "session_cohesion" }
+
+[bindings.session_cohesion]
+plugin_id = "session_cohesion.compose"
+options = { max_sessions = 8, max_followups = 6, max_session_chars = 4096 }
+dependencies = { store = "store", delegate = "composer" }

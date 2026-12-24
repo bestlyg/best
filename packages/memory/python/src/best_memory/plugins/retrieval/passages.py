@@ -7,6 +7,7 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from heapq import heapify, heappop, heappush, nlargest
 from math import fsum, isfinite, log1p, sqrt
+from statistics import median
 import json
 import re
 from types import MappingProxyType
@@ -87,14 +88,19 @@ class LongSourcePassageConfig:
     source_speakers: tuple[str, ...] | None = None
     preserve_leading: int = 0
     max_sources: int | None = None
+    min_sources: int = 1
 
     def __post_init__(self):
         if type(self.min_chars) is not int or self.min_chars < 1:
             raise ValueError("Long source threshold must be a positive integer")
         if type(self.preserve_leading) is not int or self.preserve_leading < 0:
             raise ValueError("Preserved long source count must be nonnegative")
+        if type(self.min_sources) is not int or self.min_sources < 1:
+            raise ValueError("Minimum qualifying long source count must be a positive integer")
         if self.max_sources is not None and (type(self.max_sources) is not int or self.max_sources < 1):
             raise ValueError("Long source filter limit must be a positive integer")
+        if self.max_sources is not None and self.min_sources > self.max_sources:
+            raise ValueError("Minimum qualifying long source count cannot exceed max_sources")
         if self.length_basis not in ("available", "source"):
             raise ValueError("Invalid long source length basis")
         speakers = self.source_speakers
@@ -114,6 +120,7 @@ class LongSourcePassageFilter(PassageFilter):
         self.length_basis = config.length_basis
         self.preserve_leading = config.preserve_leading
         self.max_sources = config.max_sources
+        self.min_sources = config.min_sources
         self.speakers = None if config.source_speakers is None else frozenset(config.source_speakers)
         self.delegate = delegate
         self.uses_model = delegate.uses_model
@@ -137,7 +144,7 @@ class LongSourcePassageFilter(PassageFilter):
                 long_sources[ref] = chunks
                 if len(long_sources) == self.max_sources:
                     break
-        if not long_sources:
+        if len(long_sources) < self.min_sources:
             return None
         chosen = await self.delegate.select(query, MappingProxyType(long_sources))
         if chosen is None:
@@ -832,12 +839,14 @@ class LinkedPassageFilter(PassageFilter):
 
 @dataclass(frozen=True, slots=True)
 class CrossEncoderPassageConfig:
-    """限制同一次交叉编码的候选数、可交付片段数及等待时间。"""
+    """限制同一次交叉编码的候选数、可交付片段数、置信门槛及等待时间。"""
 
     max_pairs: int = 64
     max_passages: int = 12
     overflow_prefilter: bool = False
     timeout_seconds: float | None = None
+    min_top_score: float | None = None
+    min_score_margin: float | None = None
 
     def __post_init__(self):
         if (type(self.max_pairs) is not int or type(self.max_passages) is not int
@@ -851,6 +860,40 @@ class CrossEncoderPassageConfig:
             or self.timeout_seconds <= 0
         ):
             raise ValueError("Expected a positive finite passage scoring deadline")
+        if self.min_top_score is not None and (
+            type(self.min_top_score) not in (int, float) or not isfinite(self.min_top_score)
+        ):
+            raise ValueError("Expected a finite minimum passage top score")
+        if self.min_score_margin is not None and (
+            type(self.min_score_margin) not in (int, float)
+            or not isfinite(self.min_score_margin)
+            or self.min_score_margin < 0
+        ):
+            raise ValueError("Expected a nonnegative finite passage score margin")
+
+
+def _slice_passages(
+    passages: Mapping[Ref, tuple[TextChunk, ...]],
+    selected: Mapping[Ref, tuple[TextSpan, ...]],
+) -> dict[Ref, tuple[TextChunk, ...]]:
+    """按委托筛选器返回的精确坐标切分已获准片段，拒绝越界或未提供的引用。"""
+    if selected.keys() - passages.keys():
+        raise ValueError("Candidate passage filter selected an unoffered reference")
+    sliced: dict[Ref, tuple[TextChunk, ...]] = {}
+    for ref, spans in selected.items():
+        chunks = passages[ref]
+        parts = []
+        for span in spans:
+            match = next((c for c in chunks if c.start_char <= span.start_char and span.end_char <= c.end_char), None)
+            if match is None or span.start_char >= span.end_char:
+                raise ValueError("Candidate passage filter returned an out-of-bounds span")
+            offset = span.start_char - match.start_char
+            length = span.end_char - span.start_char
+            parts.append(TextChunk(span.start_char, span.end_char, match.text[offset:offset + length],
+                                   speaker=match.speaker, source_chars=match.source_chars))
+        if parts:
+            sliced[ref] = tuple(parts)
+    return sliced
 
 
 class CrossEncoderPassageFilter(PassageFilter):
@@ -858,12 +901,23 @@ class CrossEncoderPassageFilter(PassageFilter):
 
     uses_model = True
 
-    def __init__(self, config: CrossEncoderPassageConfig, scorer: PairScorer):
+    def __init__(
+        self,
+        config: CrossEncoderPassageConfig,
+        scorer: PairScorer,
+        candidate_filter: PassageFilter | None = None,
+    ):
         self.config, self.scorer = config, scorer
+        self.candidate_filter = candidate_filter
 
     async def select(
         self, query: str, passages: Mapping[Ref, tuple[TextChunk, ...]],
     ) -> Mapping[Ref, tuple[TextSpan, ...]] | None:
+        if self.candidate_filter is not None:
+            narrowed = await self.candidate_filter.select(query, passages)
+            if narrowed is None:
+                return None
+            passages = _slice_passages(passages, narrowed)
         count = sum(map(len, passages.values()))
         capacity = self.config.max_pairs
         if count <= self.config.max_passages or (count > capacity and not self.config.overflow_prefilter):
@@ -893,6 +947,11 @@ class CrossEncoderPassageFilter(PassageFilter):
             return None
         if len(scores) != len(units) or any(not isfinite(score) for score in scores):
             raise ValueError("Invalid passage pair scores")
+        top_score = max(scores)
+        if self.config.min_top_score is not None and top_score < self.config.min_top_score:
+            return None
+        if self.config.min_score_margin is not None and top_score - median(scores) < self.config.min_score_margin:
+            return None
         chosen: dict[Ref, list[TextSpan]] = defaultdict(list)
         for index in sorted(nlargest(self.config.max_passages, range(len(units)), key=scores.__getitem__)):
             ref, chunk = units[index]

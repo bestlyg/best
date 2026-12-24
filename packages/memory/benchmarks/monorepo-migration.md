@@ -200,6 +200,32 @@ python3 benchmarks/native_slice_ledger.py --coverage --paired-test --missing-pai
 
 以上均为离线证据覆盖与本地组装时延，不替代原生答题与行动成功率判定。默认 `qwen38-27b@1.0.0` 保持不变；待 24 注入模型网关凭据后，优先在 PersonaMem-v2、ALFWorld 与 LongMemEval-S 同题原生配对验证端到端得分，并按规则补填迭代效果对比表。
 
+## 长文档片段精排置信弃权与统一候选装配（`advanced_unified_candidate.toml`）
+
+此前片段精排选配（`advanced_ranked_shortlist_ordered.toml`）在 FactCon 32K（95/100 对 agentmemory 83/100）、262K（93/100 对 69/100）与 EventQA（18/20 对 BM25 16/20）上表现领先，但无条件缩窄长源会在 InfBench 摘要任务退化（F1 9.78%→4.80%）。在 24 上直接测量 `alime-reranker-large-zh` 的真实片段打分分布（回执 `passage-confidence-gate-probe-20261224/scores-summary.json`，SHA-256：`fc61d6310035095ee86c982d9331d0192467e83243ff49dcc8365d72ab338dc4`），发现 `top1 - median` 置信差天然分离两类任务：
+
+- InfBench 摘要（30 题）：`margin` 范围 **0.0031–0.0997**（中位数 0.0127），`margin >= 0.10` 为 **0/30**。
+- FactCon 32K（100 题）：`margin` 中位数 **0.9985**，`margin >= 0.10` 为 **99/100**。
+- EventQA（20 题）：`margin` 范围 **0.0688–0.9947**（中位数 0.4194），`margin >= 0.10` 为 **19/20**。
+
+据此为现有插件增加三项通用、与基准名无关的能力（默认行为保持向后兼容）：
+
+1. `cross_encoder.passages` 新增 `min_top_score`、`min_score_margin` 置信弃权门槛，以及可选 `candidate_filter` 委托：分数平坦时整步返回 `None`，保留上游 `long_source.passages` 的完整宽原文。
+2. `long_source.passages` 新增 `min_sources`（默认 1）：在对话与交互任务中只有零星长消息时跳过片段精排，不增加额外重排调用。
+3. 新增跨基准统一候选配置 [advanced_unified_candidate.toml](../examples/advanced_unified_candidate.toml)：组合 `long_source.passages(min_chars=4096, min_sources=4)` → `cross_encoder.passages(min_score_margin=0.12, candidate_filter=linked.passages)` → `session.compose(projected_sources_only=true)` → `source_projection.compose(k=60, retain_derived=true)` → `session_cohesion.compose(max_sessions=8, max_followups=6, max_session_chars=4096)` → `budget.compose`，同时保留 `host.ranker` 维持对话排序质量。
+
+`test_focused_shortlist.py` 与 `pnpm run test:memory` 全量通过（**430** 项 Python 用例、**48** 项子测试、**26** 项 Node 用例）。24 上使用真实 `alime-reranker-large-zh` 与当前主仓 SDK 执行长文档离线回放（回执 `unified-candidate-offline-replay-20261224/long-doc-replay.json`，SHA-256：`ded629adb6747cf095f8a676ccba24c809e2250e0237a02f0454bb92141d67a1`），并检查 467 道对话与交互题的额外重排调用：
+
+| 面板（统一候选单套 TOML 实机回放） | 触发精排 / 题数 | 弃权且逐字保留宽原文 | 中位字符（基线→候选） | 离线证据指标 |
+| --- | ---: | ---: | --- | --- |
+| InfBench（5 宽基线 + 20 公开） | 0/25 | **25/25** | 42,250→42,250 / 39,886→39,886 | 摘要宽原文零损失 |
+| FactCon 32K（100 题） | 99/100 | 1/100 | 34,427→**936**（−97.3%） | 参考字面 **82→99/100**（+18/−1），P95 338 ms |
+| EventQA（20 题） | 19/20 | 1/20 | 35,294→**2,595**（−92.6%） | 精确片段精排，P95 1,580 ms |
+| LoCoMo / Persona / ALFWorld（347 题） | 0/347 | — | 零额外片段重排调用 | 复用上表 `projected_cohesion` 增益 |
+| LongMemEval-S（120 历史） | 3/120 | — | 仅 3 题含 ≥4 条超 4K 来源 | 复用上表 `projected_cohesion` 增益 |
+
+以上均为离线证据与零额外模型生成回放，默认 `qwen38-27b@1.0.0` 不变；待 24 注入模型网关凭据后，以同一份 `advanced_unified_candidate.toml` 执行跨基准原生配对验收并登记迭代效果对比表。
+
 ## 下一步
 
 1. LongMemEval-S 1–95 已结算（18 段），共同有效 **91** 对（78/91 对 69/91，+9.89 个百分点）。24 上 `longmem-native-history-76-120-pool-vrwprovp` 已结算 76–95 四段，96–100、101–105 两套 worker 已就绪并进入写入，106–120 三段排队。共享准入未改动。距 100 对门槛还差 9 对（若要求 100 对均具备出站查询摘要还差 19 对），未结算段不计分。以下保留原 1–65 阶段的敏感性分析：当时 61 个共同有效配对之外，3 对因形成失败未评分，1 对因对照答题失败无效。即使把这 4 对全部假设为候选落后，65 个计划题上的净差仍为 +1 题；全部假设为候选领先则为 +9 题（+1.54 至 +13.85 个百分点）。这是缺失配对的最坏／最好情形界限，不是置信区间，也不替代共同有效口径。在 24 核对冻结开发归档：120 个题目键均唯一、每段历史恰好一题，且与归档题目集合一致。续跑从零基 `--history-offset 65` 起沿冻结顺序分片，每段 5 题（66–70、71–75，依此类推至 116–120，对应偏移 65、70、…、115）；已在 24 核对这 55 个题目键与现有原生分片检索回执无重叠。已用原冻结运行器离线重建续跑范围 66–120 的 **55/55** 份候选入模正文：逐题摘要验证通过，长度 47,948–47,999 字符，均未超过 48,000 字符预算。主仓 `c1fecbc` 的 `frozen_inputs` 另以偏移 65、数量 55 核验整个续跑范围，返回 55 个非空上下文与 55 段独立历史；所选题单摘要为 `7c7647ba63f9f27149f1820e4182d1b3c6b3a27ea4f6060574c4937a998f1471`。该复核不调用模型、不运行 MemOS。

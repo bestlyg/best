@@ -1,0 +1,154 @@
+"""验证 cross_encoder.passages 的置信门槛弃权与 candidate_filter 宽证据回退契约。"""
+
+from dataclasses import asdict
+from pathlib import Path
+import tomllib
+import unittest
+
+from best_memory import SourceRef, SpaceRef
+from best_memory.models import TextChunk, TextSpan
+from best_memory.config_sources import merge_engine_config
+from best_memory.plugins.retrieval.passages import (
+    CrossEncoderPassageConfig,
+    CrossEncoderPassageFilter,
+    LongSourcePassageConfig,
+    LongSourcePassageFilter,
+)
+from best_memory.ports import PairScorer, PassageFilter
+from best_memory.presets import advanced_config
+
+
+class _StaticScorer(PairScorer):
+    def __init__(self, scores: list[float]) -> None:
+        self.scores = scores
+        self.calls: list[tuple[str, list[str]]] = []
+
+    async def score(self, query: str, texts: list[str]) -> list[float]:
+        self.calls.append((query, list(texts)))
+        return list(self.scores[:len(texts)])
+
+
+class _SliceFilter(PassageFilter):
+    def __init__(self, mapping) -> None:
+        self.mapping = mapping
+
+    async def select(self, query, passages):
+        return self.mapping(passages) if callable(self.mapping) else self.mapping
+
+
+class FocusedShortlistTests(unittest.IsolatedAsyncioTestCase):
+    def test_config_rejects_invalid_thresholds(self):
+        for kwargs in (
+            {"min_top_score": float("nan")},
+            {"min_top_score": True},
+            {"min_score_margin": -0.01},
+            {"min_score_margin": float("inf")},
+            {"min_score_margin": False},
+        ):
+            with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
+                CrossEncoderPassageConfig(**kwargs)
+
+    async def test_abstains_on_diffuse_scores_and_preserves_original_wide_source(self):
+        space = SpaceRef("t", "s")
+        ref = SourceRef(space, "inline", "book:0", "1")
+        body = " ".join(f"Chapter {i} introduces events across the valley." for i in range(120))
+        passages = {ref: (TextChunk(0, len(body), body, source_chars=len(body)),)}
+        spans = tuple(TextSpan(i * 40, i * 40 + 35) for i in range(6))
+        candidate_filter = _SliceFilter({ref: spans})
+
+        # 1) 分数平坦（margin = 0.015 - 0.004 = 0.011 < 0.12）：弃权，LongSourcePassageFilter 保留整篇宽原文
+        diffuse = _StaticScorer([0.015, 0.011, 0.005, 0.003, 0.002, 0.001])
+        gate = CrossEncoderPassageFilter(
+            CrossEncoderPassageConfig(max_pairs=16, max_passages=2, min_score_margin=0.12),
+            diffuse,
+            candidate_filter=candidate_filter,
+        )
+        wrapped = LongSourcePassageFilter(LongSourcePassageConfig(min_chars=500), gate)
+        self.assertIsNone(await wrapped.select("summarize the whole book", passages))
+        self.assertEqual(len(diffuse.calls), 1)
+        self.assertEqual(len(diffuse.calls[0][1]), 6)
+
+        # 2) 分数集中（margin = 0.995 - 0.003 = 0.992 >= 0.12）：输出前 2 条精确片段
+        peaked = _StaticScorer([0.002, 0.995, 0.004, 0.850, 0.001, 0.002])
+        focused = CrossEncoderPassageFilter(
+            CrossEncoderPassageConfig(max_pairs=16, max_passages=2, min_score_margin=0.12),
+            peaked,
+            candidate_filter=candidate_filter,
+        )
+        wrapped_focused = LongSourcePassageFilter(LongSourcePassageConfig(min_chars=500), focused)
+        result = await wrapped_focused.select("who lives in chapter 1", passages)
+        self.assertEqual(result, {ref: (spans[1], spans[3])})
+
+        # 3) min_top_score 门槛独立生效
+        low_peak = _StaticScorer([0.08, 0.01, 0.01, 0.01, 0.01, 0.01])
+        top_gated = CrossEncoderPassageFilter(
+            CrossEncoderPassageConfig(max_pairs=16, max_passages=2, min_top_score=0.20),
+            low_peak,
+            candidate_filter=candidate_filter,
+        )
+        self.assertIsNone(await top_gated.select("q", passages))
+
+    async def test_long_source_min_sources_skips_scorer_for_isolated_long_turns(self):
+        space = SpaceRef("t", "s")
+        r1 = SourceRef(space, "inline", "turn:1", "1")
+        r2 = SourceRef(space, "inline", "turn:2", "1")
+        body = "x" * 600
+        passages = {
+            r1: (TextChunk(0, len(body), body, source_chars=len(body)),),
+            r2: (TextChunk(0, len(body), body, source_chars=len(body)),),
+        }
+        scorer = _StaticScorer([0.99, 0.01, 0.01, 0.01])
+        gate = CrossEncoderPassageFilter(
+            CrossEncoderPassageConfig(max_pairs=8, max_passages=1, min_score_margin=0.12),
+            scorer,
+            candidate_filter=_SliceFilter({r1: (TextSpan(0, 100), TextSpan(100, 200))}),
+        )
+        wrapped = LongSourcePassageFilter(LongSourcePassageConfig(min_chars=500, min_sources=4), gate)
+        self.assertIsNone(await wrapped.select("q", passages))
+        self.assertEqual(scorer.calls, [])
+        with self.assertRaises(ValueError):
+            LongSourcePassageConfig(min_chars=500, min_sources=0)
+        with self.assertRaises(ValueError):
+            LongSourcePassageConfig(min_chars=500, min_sources=5, max_sources=4)
+
+    async def test_rejects_unoffered_refs_and_out_of_bounds_spans_from_candidate_filter(self):
+        space = SpaceRef("t", "s")
+        offered = SourceRef(space, "inline", "doc:0", "1")
+        foreign = SourceRef(space, "inline", "doc:other", "1")
+        passages = {offered: (TextChunk(10, 40, "x" * 30, source_chars=100),)}
+        scorer = _StaticScorer([0.9, 0.1, 0.1])
+
+        bad_ref = CrossEncoderPassageFilter(
+            CrossEncoderPassageConfig(max_pairs=8, max_passages=1),
+            scorer,
+            candidate_filter=_SliceFilter({foreign: (TextSpan(0, 5),)}),
+        )
+        with self.assertRaisesRegex(ValueError, "unoffered"):
+            await bad_ref.select("q", passages)
+
+        bad_span = CrossEncoderPassageFilter(
+            CrossEncoderPassageConfig(max_pairs=8, max_passages=1),
+            scorer,
+            candidate_filter=_SliceFilter({offered: (TextSpan(0, 20),)}),
+        )
+        with self.assertRaisesRegex(ValueError, "out-of-bounds"):
+            await bad_span.select("q", passages)
+        self.assertEqual(scorer.calls, [])
+
+    def test_unified_candidate_toml_merges_into_advanced_config(self):
+        toml_path = Path(__file__).resolve().parents[2] / "examples/advanced_unified_candidate.toml"
+        merged = merge_engine_config(asdict(advanced_config(host_ranker=True)), tomllib.loads(toml_path.read_text()))
+        bindings = {row["name"]: row for row in merged["bindings"]}
+        self.assertEqual(bindings["long_focused_shortlist"]["plugin_id"], "long_source.passages")
+        self.assertEqual(bindings["focused_passage_shortlist"]["plugin_id"], "cross_encoder.passages")
+        self.assertEqual(bindings["focused_passage_shortlist"]["dependencies"]["candidate_filter"],
+                         "ranked_passage_links")
+        self.assertEqual(bindings["ordered_excerpts"]["plugin_id"], "session.compose")
+        self.assertEqual(bindings["projected_session_cohesion"]["plugin_id"], "source_projection.compose")
+        self.assertEqual(bindings["session_cohesion"]["plugin_id"], "session_cohesion.compose")
+        # 保持宿主重排器不变，确保对话与交互任务排序质量不退化
+        self.assertEqual(bindings["ranker"]["plugin_id"], "host.ranker")
+
+
+if __name__ == "__main__":
+    unittest.main()
