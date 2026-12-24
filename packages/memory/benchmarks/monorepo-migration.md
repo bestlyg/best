@@ -133,6 +133,7 @@ python3 benchmarks/native_slice_ledger.py --coverage --paired-test --missing-pai
 
 - `618f13b2`：候选答穿了四次。已核验的候选正文既包含四次的多条重复叙述，也包含用户明确说「six times now」的较新计数。不是更新值缺失；重复、相互冲突的时间线与生成取值仍需区分。
 - `gpt4_f2262a51`：候选只数出两位医生，MemOS OSS 数出三位。候选正文未发现第三位医生的姓名（Dr. Lee）或 `dermatolog*` 字样。官方标注的支持会话 `answer_55a6940c_3` 中，两条用户发言明确提及第三位医生，但两条均未完整进入候选正文。交付清单确有该会话的来源片段，因此不能把问题归为整段会话未召回；按零基位置复核，第三位医生出现在该会话的用户发言 0、6，实际交付的却是来源发言 5、7。该题有 593 条排序结果，最终组装并交付 34 条；归档只记录阶段计数，不能据此确认发言 0、6 是否进入排序。下一步按来源引用核对候选池与裁剪，而不是扩大整段会话的召回范围。
+- `gpt4_21adecb5`（76–80 唯一负题，`temporal-reasoning`）：官方参考 **6 months**，候选答「5 full months passed — from 2022-11-17 to 2023-05-15 is 5 months and 28 days, so just under 6 months」，MemOS OSS 答「About 6 months passed: from around November 2022 to May 15, 2023」。候选交付的 41,452 字符正文在同一组装里已给出「On May 15, 2023, the user submitted their master's thesis」和「completed their undergraduate degree ... around November 2022」，两个时间点同屏可见，没有日期缺失。失分来自把 2022-11 至 2023-05 精确成「5 个月 28 天」后向下取整，而该题按整数月判分。这条属于生成侧取整，不是形成或交付缺口；该段 5/5 题上下文均改变，本轮不能用它判定召回改动的影响。
 
 ### 31–35 的唯一负题
 
