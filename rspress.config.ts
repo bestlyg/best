@@ -1,15 +1,7 @@
 import { defineConfig, type SidebarGroup } from "@rspress/core";
 import { readFileSync } from "node:fs";
-import { products } from "./theme/products";
-import { memoryGuide } from "./theme/memorySections";
 import { apiCatalog } from "./scripts/api_catalog.mjs";
 import { referenceData, posts } from "./scripts/docs_data.mjs";
-
-const references = [
-  { text: "Python API", link: "/api/python" },
-  { text: "TypeScript API", link: "/api/typescript" },
-  { text: "TOML 字段", link: "/toml" },
-];
 
 function chapter(
   text: string,
@@ -24,55 +16,110 @@ function chapter(
   };
 }
 
-const vfsSidebar: SidebarGroup[] = [
+function bindSidebar(
+  routes: string[],
+  groups: SidebarGroup[],
+): Record<string, SidebarGroup[]> {
+  return Object.fromEntries(routes.map((route) => [route, groups]));
+}
+
+const vfsStartSidebar: SidebarGroup[] = [
   chapter(
-    "BestVFS",
+    "快速开始",
     [
-      ["产品概览", "/vfs"],
       ["快速开始", "/vfs/guide"],
       ["架构与路径", "/vfs/architecture"],
     ],
     false,
   ),
+];
+
+const vfsVolumesSidebar: SidebarGroup[] = [
   chapter(
-    "文件与数据源",
+    "卷与合并",
     [
       ["选择卷与数据源", "/vfs/volumes"],
       ["合并目录与写入目标", "/vfs/union"],
-      ["权限与版本控制", "/vfs/permissions"],
-      ["大文件、缓存与快照", "/vfs/io"],
-    ],
-    false,
-  ),
-  chapter(
-    "开发参考",
-    [
-      ["Python 与 TypeScript API", "/vfs/api"],
-      ["接入 BestSandbox", "/vfs/sandbox"],
     ],
     false,
   ),
 ];
 
-const sandboxSidebar: SidebarGroup[] = [
+const vfsPermissionsSidebar: SidebarGroup[] = [
   chapter(
-    "BestSandbox",
+    "权限与 I/O",
     [
-      ["产品概览", "/sandbox"],
-      ["快速接入", "/guide"],
-      ["Playground", "/playground"],
-      ["设计理念", "/concepts/bridge"],
-      ["核心概念与实现", "/concepts"],
-      ["按任务查找", "/advanced"],
+      ["权限与版本控制", "/vfs/permissions"],
+      ["大文件、缓存与快照", "/vfs/io"],
     ],
     false,
   ),
-  chapter("沙箱与会话", [
-    ["沙箱入口", "/concepts/sandbox"],
-    ["会话生命周期", "/concepts/session"],
-    ["隔离键", "/concepts/identity"],
-    ["调用上下文", "/concepts/scope"],
-  ]),
+];
+
+const vfsApiSidebar: SidebarGroup[] = [
+  chapter("API 手册", [["Python 与 TypeScript API", "/vfs/api"]], false),
+];
+
+const vfsSandboxSidebar: SidebarGroup[] = [
+  chapter("接入沙箱", [["接入 BestSandbox", "/vfs/sandbox"]], false),
+];
+
+const sandboxGuideSidebar: SidebarGroup[] = [
+  chapter(
+    "开始使用",
+    [
+      ["快速接入", "/guide"],
+      ["按任务查找", "/advanced"],
+      ["加载与合并配置", "/configuration"],
+    ],
+    false,
+  ),
+  chapter(
+    "宿主扩展",
+    [
+      ["选择扩展点", "/extensions"],
+      ["脚本命令", "/plugins/command"],
+      ["宿主服务", "/plugins/service"],
+      ["生命周期插件", "/plugins/plugin"],
+      ["事件与状态", "/plugins/events"],
+      ["日志插件", "/plugins/logger"],
+      ["OpenTelemetry", "/plugins/opentelemetry"],
+      ["RxPY 与 RxJS", "/plugins/reactive"],
+    ],
+    false,
+  ),
+  chapter(
+    "架构与开发",
+    [
+      ["架构与执行流程", "/architecture"],
+      ["参与开发", "/development"],
+      ["依赖选型与安装", "/dependencies"],
+      ["测试与实机验证", "/testing"],
+      ["构建与发布", "/release"],
+    ],
+    false,
+  ),
+];
+
+const sandboxConceptsSidebar: SidebarGroup[] = [
+  chapter(
+    "概念总览",
+    [
+      ["核心概念与实现", "/concepts"],
+      ["设计理念", "/concepts/bridge"],
+    ],
+    false,
+  ),
+  chapter(
+    "沙箱与会话",
+    [
+      ["沙箱入口", "/concepts/sandbox"],
+      ["会话生命周期", "/concepts/session"],
+      ["隔离键", "/concepts/identity"],
+      ["调用上下文", "/concepts/scope"],
+    ],
+    false,
+  ),
   chapter("脚本执行", [
     ["运行时与执行环境", "/concepts/runtime"],
     ["执行脚本", "/concepts/execution"],
@@ -80,93 +127,100 @@ const sandboxSidebar: SidebarGroup[] = [
     ["环境变量", "/concepts/environment"],
     ["取消调用", "/concepts/cancellation"],
   ]),
-  chapter("工作区与文件", [
+  chapter("工作区与安全", [
     ["工作区", "/concepts/workspace"],
     ["文件操作", "/concepts/files"],
     ["快照与恢复", "/concepts/archive"],
-  ]),
-  chapter("虚拟文件系统", [
-    ["路径与挂载表", "/volumes/vfs"],
-    ["选择文件卷", "/volumes/volume"],
-    ["卷能力", "/volumes/capabilities"],
-    ["内存卷", "/volumes/memory"],
-    ["目录卷", "/volumes/directory"],
-    ["HTTP 文件卷", "/volumes/http"],
-    ["OpenDAL 对象存储", "/volumes/opendal"],
-    ["fsspec 文件卷", "/volumes/fsspec"],
-    ["rclone 数据源", "/volumes/rclone"],
-    ["清单卷", "/volumes/manifest"],
-    ["生成卷", "/volumes/generated"],
-    ["子目录卷", "/volumes/sub"],
-    ["组合卷", "/volumes/composite"],
-    ["写时复制卷", "/volumes/overlay"],
-    ["ZIP 归档卷", "/volumes/archive"],
-    ["Git 版本卷", "/volumes/git"],
-    ["SQLite 文件卷", "/volumes/database"],
-    ["历史版本卷", "/volumes/history"],
-    ["自定义卷", "/volumes/custom"],
-  ]),
-  chapter("挂载模式", [
-    ["选择挂载模式", "/volumes/modes"],
-    ["哪些挂载支持写入", "/volumes/writes"],
-    ["缓存与 I/O 限制", "/volumes/budgets"],
-    ["Bind 原生目录挂载", "/volumes/bind"],
-    ["Sync 同步回写", "/volumes/sync"],
-    ["WebDAV 按需读取", "/volumes/webdav"],
-    ["FUSE 按需访问", "/volumes/fuse"],
-  ]),
-  chapter("配置与安全", [
-    ["沙盒配置器", "/configurator"],
-    ["加载与合并配置", "/configuration"],
     ["权限策略", "/concepts/permissions"],
     ["隔离边界", "/concepts/isolation"],
-  ]),
-  chapter("Agent 接入", [
-    ["绑定已有工具", "/harness"],
-    ["让 Agent 调节沙盒参数", "/agents/sandbox-manager"],
-    ["LangChain", "/agents/langchain"],
-    ["DeepSeek Harness", "/agents/dsh"],
-    ["DSH 会话与执行环境", "/agents/dsh-native"],
-    ["FreeHand", "/agents/freehand"],
-    ["Pi Agent", "/agents/piagent"],
-  ]),
-  chapter("宿主扩展", [
-    ["选择扩展点", "/extensions"],
-    ["脚本命令", "/plugins/command"],
-    ["宿主服务", "/plugins/service"],
-    ["生命周期插件", "/plugins/plugin"],
-    ["事件与状态", "/plugins/events"],
-    ["日志插件", "/plugins/logger"],
-    ["OpenTelemetry", "/plugins/opentelemetry"],
-    ["RxPY 与 RxJS", "/plugins/reactive"],
-  ]),
-  chapter("执行后端", [
-    ["选择执行后端", "/backends"],
-    ["同步接入自有服务", "/backend/sync"],
-    ["macOS 与 Seatbelt", "/backend/macos"],
-    ["Linux 与 Bubblewrap", "/backend/linux"],
-    ["Windows 与 WSL2", "/backend/wsl"],
-    ["Windows 与 ProjFS", "/backend/projfs"],
-    ["Windows 与 WinFsp", "/backend/winfsp"],
-    ["Docker", "/backend/docker"],
-  ]),
-  chapter("远程执行", [
-    ["E2B", "/backend/e2b"],
-    ["Cube", "/backend/cube"],
-    ["实例池与复用", "/backend/pool"],
-    ["MicroVM 与 SSH", "/backend/microvm"],
-    ["AgentENV", "/backend/agentenv"],
-  ]),
-  chapter("架构与开发", [
-    ["架构与执行流程", "/architecture"],
-    ["参与开发", "/development"],
-    ["依赖选型与安装", "/dependencies"],
     ["后端执行协议", "/concepts/protocol"],
-    ["自定义后端", "/backend/custom"],
-    ["测试与实机验证", "/testing"],
-    ["构建与发布", "/release"],
   ]),
-  { text: "参考手册", collapsible: true, collapsed: true, items: references },
+];
+
+const sandboxVolumesSidebar: SidebarGroup[] = [
+  chapter(
+    "虚拟文件系统",
+    [
+      ["路径与挂载表", "/volumes/vfs"],
+      ["选择文件卷", "/volumes/volume"],
+      ["卷能力", "/volumes/capabilities"],
+      ["内存卷", "/volumes/memory"],
+      ["目录卷", "/volumes/directory"],
+      ["HTTP 文件卷", "/volumes/http"],
+      ["OpenDAL 对象存储", "/volumes/opendal"],
+      ["fsspec 文件卷", "/volumes/fsspec"],
+      ["rclone 数据源", "/volumes/rclone"],
+      ["清单卷", "/volumes/manifest"],
+      ["生成卷", "/volumes/generated"],
+      ["子目录卷", "/volumes/sub"],
+      ["组合卷", "/volumes/composite"],
+      ["写时复制卷", "/volumes/overlay"],
+      ["ZIP 归档卷", "/volumes/archive"],
+      ["Git 版本卷", "/volumes/git"],
+      ["SQLite 文件卷", "/volumes/database"],
+      ["历史版本卷", "/volumes/history"],
+      ["自定义卷", "/volumes/custom"],
+    ],
+    false,
+  ),
+  chapter(
+    "挂载模式",
+    [
+      ["选择挂载模式", "/volumes/modes"],
+      ["哪些挂载支持写入", "/volumes/writes"],
+      ["缓存与 I/O 限制", "/volumes/budgets"],
+      ["Bind 原生目录挂载", "/volumes/bind"],
+      ["Sync 同步回写", "/volumes/sync"],
+      ["WebDAV 按需读取", "/volumes/webdav"],
+      ["FUSE 按需访问", "/volumes/fuse"],
+    ],
+    false,
+  ),
+];
+
+const sandboxAgentsSidebar: SidebarGroup[] = [
+  chapter(
+    "Agent 接入",
+    [
+      ["绑定已有工具", "/harness"],
+      ["让 Agent 调节沙盒参数", "/agents/sandbox-manager"],
+      ["LangChain", "/agents/langchain"],
+      ["DeepSeek Harness", "/agents/dsh"],
+      ["DSH 会话与执行环境", "/agents/dsh-native"],
+      ["FreeHand", "/agents/freehand"],
+      ["Pi Agent", "/agents/piagent"],
+    ],
+    false,
+  ),
+];
+
+const sandboxBackendsSidebar: SidebarGroup[] = [
+  chapter(
+    "本地与容器后端",
+    [
+      ["选择执行后端", "/backends"],
+      ["同步接入自有服务", "/backend/sync"],
+      ["macOS 与 Seatbelt", "/backend/macos"],
+      ["Linux 与 Bubblewrap", "/backend/linux"],
+      ["Windows 与 WSL2", "/backend/wsl"],
+      ["Windows 与 ProjFS", "/backend/projfs"],
+      ["Windows 与 WinFsp", "/backend/winfsp"],
+      ["Docker", "/backend/docker"],
+    ],
+    false,
+  ),
+  chapter(
+    "远程与自定义后端",
+    [
+      ["E2B", "/backend/e2b"],
+      ["Cube", "/backend/cube"],
+      ["实例池与复用", "/backend/pool"],
+      ["MicroVM 与 SSH", "/backend/microvm"],
+      ["AgentENV", "/backend/agentenv"],
+      ["自定义后端", "/backend/custom"],
+    ],
+    false,
+  ),
 ];
 
 function referenceSidebar(language: string): SidebarGroup[] {
@@ -196,8 +250,118 @@ function referenceSidebar(language: string): SidebarGroup[] {
 const reference = referenceData();
 const memoryCatalog = JSON.parse(readFileSync("theme/memory-catalog.json", "utf8")) as {
   groups: string[];
-  rows: { group: string; id: string; slug: string }[];
+  rows: { group: string; id: string; slug: string; title: string }[];
 };
+
+const memoryPhilosophySidebar: SidebarGroup[] = [
+  chapter(
+    "设计理念",
+    [["设计理念（架构 × 插件 × SOTA）", "/memory/philosophy"]],
+    false,
+  ),
+];
+
+const memoryStartSidebar: SidebarGroup[] = [
+  chapter(
+    "快速开始",
+    [
+      ["快速开始", "/memory/guide"],
+      ["接入方式选型", "/memory/integration"],
+      ["SDK：写入、更正与撤回", "/memory/sdk"],
+      ["HTTP 服务与端点", "/memory/http"],
+    ],
+    false,
+  ),
+  chapter(
+    "组合其他包",
+    [
+      ["BestVFS 正文卷与只读视图", "/memory/vfs"],
+      ["接入 BestSandbox", "/memory/sandbox"],
+    ],
+    false,
+  ),
+];
+
+const memoryArchitectureSidebar: SidebarGroup[] = [
+  chapter(
+    "架构与概念",
+    [
+      ["系统架构、API 与事件钩子", "/memory/architecture"],
+      ["核心对象：空间、来源、记忆与证据", "/memory/concepts"],
+      ["记忆分层（L0–L3）：来源到技能", "/memory/layers"],
+      ["版本控制与权限模型", "/memory/access"],
+      ["视图层与上下文注入", "/memory/views"],
+    ],
+    false,
+  ),
+];
+
+const memoryPresetsSidebar: SidebarGroup[] = [
+  chapter(
+    "预设方案",
+    [
+      ["预设选型与模型依赖", "/memory/presets"],
+      ["qwen38-27b（主评估预设）", "/memory/presets/qwen38-27b"],
+      ["default（原文检索）", "/memory/presets/default"],
+      ["recommended（混合检索）", "/memory/presets/recommended"],
+      ["advanced 离线（经历）", "/memory/presets/advanced-offline"],
+      ["advanced 在线（画像）", "/memory/presets/advanced-online"],
+    ],
+    false,
+  ),
+];
+
+const memoryPluginsSidebar: SidebarGroup[] = [
+  chapter(
+    "插件体系",
+    [
+      ["内置插件目录与预设对比", "/memory/plugins"],
+      ["插件化与抽象接口", "/memory/plugin-system"],
+      ["形成、索引与召回算法", "/memory/retrieval"],
+      ["自定义插件开发教程", "/memory/extensions"],
+    ],
+    false,
+  ),
+  ...memoryCatalog.groups.map((group) =>
+    chapter(
+      group,
+      memoryCatalog.rows
+        .filter((p) => p.group === group)
+        .map((p) => [p.title, "/memory/plugins/" + p.slug]),
+    ),
+  ),
+];
+
+const memoryApiSidebar: SidebarGroup[] = [
+  chapter(
+    "API 与配置",
+    [
+      ["双语言 API 与调用参数", "/memory/api"],
+      ["数据结构与返回值", "/memory/structures"],
+      ["配置文件与留存策略", "/memory/configuration"],
+    ],
+    false,
+  ),
+  chapter(
+    "源码与运维",
+    [
+      ["引擎源码、调用链与存储", "/memory/code"],
+      ["部署、调度、观测与排错", "/memory/deployment"],
+    ],
+    false,
+  ),
+];
+
+const memoryBenchmarksSidebar: SidebarGroup[] = [
+  chapter(
+    "基准成绩",
+    [
+      ["基准成绩与评估环境", "/memory/benchmarks"],
+      ["双端验证范围", "/memory/parity"],
+    ],
+    false,
+  ),
+];
 // Rspress indexes heading anchors. API and TOML member anchors live in table cells.
 // Only skip known member IDs here. Browser tests check the full path and hash.
 const fieldIds = new Set(
@@ -282,31 +446,85 @@ export default defineConfig({
     ],
     sidebar: {
       "/blog": [],
-      "/vfs": vfsSidebar,
-      "/memory/plugins/": [
-        chapter("预设方案", [
-          ["qwen38-27b（架构与插件）", "/memory/presets/qwen38-27b"],
-          ["预设选型与模型依赖", "/memory/presets"],
-        ], false),
-        chapter("BestMemory", [
-          ["文档地图", "/memory#directory"],
-          ["内置插件目录与对比", "/memory/plugins"],
-          ["插件化与抽象接口", "/memory/plugin-system"],
-          ["自定义插件教程", "/memory/extensions"],
-        ], false),
-        ...memoryCatalog.groups.map((group) => chapter(group,
-          memoryCatalog.rows.filter((p) => p.group === group).map((p) => [p.title, "/memory/plugins/" + p.slug]),
-        )),
-      ],
-      "/memory": memoryGuide.map(({ title, pages }, index) => {
-        const links: [string, string][] = pages.map(([label, slug]) => [label, "/memory/" + slug]);
-        if (!index) links.unshift(["产品与文档地图", "/memory"]);
-        return chapter(title, links, index > 2 && index < memoryGuide.length - 1);
-      }),
+      "/playground": [],
+      "/configurator": [],
+      "/sandbox": [],
+      "/vfs": [],
+      ...bindSidebar(["/vfs/guide", "/vfs/architecture"], vfsStartSidebar),
+      ...bindSidebar(["/vfs/volumes", "/vfs/union"], vfsVolumesSidebar),
+      ...bindSidebar(["/vfs/permissions", "/vfs/io"], vfsPermissionsSidebar),
+      ...bindSidebar(["/vfs/api"], vfsApiSidebar),
+      ...bindSidebar(["/vfs/sandbox"], vfsSandboxSidebar),
+      "/memory": [],
+      ...bindSidebar(["/memory/philosophy"], memoryPhilosophySidebar),
+      ...bindSidebar(
+        [
+          "/memory/guide",
+          "/memory/integration",
+          "/memory/sdk",
+          "/memory/http",
+          "/memory/vfs",
+          "/memory/sandbox",
+        ],
+        memoryStartSidebar,
+      ),
+      ...bindSidebar(
+        [
+          "/memory/architecture",
+          "/memory/concepts",
+          "/memory/layers",
+          "/memory/access",
+          "/memory/views",
+        ],
+        memoryArchitectureSidebar,
+      ),
+      ...bindSidebar(["/memory/presets"], memoryPresetsSidebar),
+      ...bindSidebar(
+        [
+          "/memory/plugins",
+          "/memory/plugin-system",
+          "/memory/retrieval",
+          "/memory/extensions",
+        ],
+        memoryPluginsSidebar,
+      ),
+      ...bindSidebar(
+        [
+          "/memory/api",
+          "/memory/structures",
+          "/memory/configuration",
+          "/memory/code",
+          "/memory/deployment",
+        ],
+        memoryApiSidebar,
+      ),
+      ...bindSidebar(
+        ["/memory/benchmarks", "/memory/parity"],
+        memoryBenchmarksSidebar,
+      ),
       "/toml": referenceSidebar("toml"),
       "/api/python": referenceSidebar("python"),
       "/api/typescript": referenceSidebar("typescript"),
-      "/": sandboxSidebar,
+      ...bindSidebar(
+        [
+          "/guide",
+          "/advanced",
+          "/configuration",
+          "/extensions",
+          "/plugins",
+          "/architecture",
+          "/development",
+          "/dependencies",
+          "/testing",
+          "/release",
+        ],
+        sandboxGuideSidebar,
+      ),
+      ...bindSidebar(["/concepts"], sandboxConceptsSidebar),
+      ...bindSidebar(["/volumes"], sandboxVolumesSidebar),
+      ...bindSidebar(["/harness", "/agents"], sandboxAgentsSidebar),
+      ...bindSidebar(["/backends", "/backend"], sandboxBackendsSidebar),
+      "/": [],
     },
     footer: { message: "Best · MIT License · Copyright © bestlyg" },
   },

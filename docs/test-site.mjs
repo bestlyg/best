@@ -1263,39 +1263,88 @@ try {
       for (const href of info.links) {
         if (href.startsWith(base)) links.push({ path, href });
       }
-      if (
-        [
-          "guide",
-          "vfs/guide",
+      const sectionSidebars = {
+        // BestVFS: 5 independent top-nav sections
+        "vfs/guide": ["vfs/architecture", "vfs/guide"],
+        "vfs/volumes": ["vfs/union", "vfs/volumes"],
+        "vfs/permissions": ["vfs/io", "vfs/permissions"],
+        "vfs/api": ["vfs/api"],
+        "vfs/sandbox": ["vfs/sandbox"],
+        // BestMemory: 7 independent top-nav sections
+        "memory/philosophy": ["memory/philosophy"],
+        "memory/guide": [
           "memory/guide",
-          "api/python",
-          "api/typescript",
-          "toml",
-        ].includes(path)
+          "memory/http",
+          "memory/integration",
+          "memory/sandbox",
+          "memory/sdk",
+          "memory/vfs",
+        ],
+        "memory/architecture": [
+          "memory/access",
+          "memory/architecture",
+          "memory/concepts",
+          "memory/layers",
+          "memory/views",
+        ],
+        "memory/presets/qwen38-27b": [
+          "memory/presets",
+          "memory/presets/advanced-offline",
+          "memory/presets/advanced-online",
+          "memory/presets/default",
+          "memory/presets/qwen38-27b",
+          "memory/presets/recommended",
+        ],
+        "memory/plugins": [
+          "memory/extensions",
+          "memory/plugin-system",
+          "memory/plugins",
+          "memory/retrieval",
+          ...pluginPaths,
+        ].sort(),
+        "memory/api": [
+          "memory/api",
+          "memory/code",
+          "memory/configuration",
+          "memory/deployment",
+          "memory/structures",
+        ],
+        "memory/benchmarks": ["memory/benchmarks", "memory/parity"],
+        // BestSandbox: 5 independent doc top-nav sections (+ 3 reference manuals below)
+        guide: [
+          "advanced",
+          "architecture",
+          "configuration",
+          "dependencies",
+          "development",
+          "extensions",
+          "guide",
+          ...pages.filter((p) => p.startsWith("plugins/")),
+          "release",
+          "testing",
+        ].sort(),
+        concepts: pages.filter((p) => p === "concepts" || p.startsWith("concepts/")).sort(),
+        "volumes/vfs": pages.filter((p) => p.startsWith("volumes/")).sort(),
+        harness: pages.filter((p) => p === "harness" || p.startsWith("agents/")).sort(),
+        backends: pages.filter((p) => p === "backends" || p.startsWith("backend/")).sort(),
+      };
+      if (
+        path in sectionSidebars ||
+        ["api/python", "api/typescript", "toml"].includes(path)
       ) {
         const sidebar = await page
           .locator(".rp-doc-layout__sidebar a.rp-sidebar-item")
           .evaluateAll((items) => items.map((a) => a.pathname));
         const api = path.startsWith("api/");
         const details = pages.filter((p) => p.startsWith(path + "/"));
-        const expected = isMemory(path)
-          ? pages.filter(p => isMemory(p) && !p.startsWith("memory/plugins/"))
-          : isVfs(path)
-            ? pages.filter(isVfs)
-            : path === "guide"
-              ? pages.filter(
-                  (p) =>
-                    p &&
-                    !isVfs(p) &&
-                    !isMemory(p) &&
-                    !isBlog(p) &&
-                    !/^(api\/\w+|toml)\//.test(p),
-                )
-              : [path, ...details].sort();
+        const expected =
+          path in sectionSidebars
+            ? sectionSidebars[path]
+            : [path, ...details].sort();
         assert.deepEqual(
           sidebar.map(routeName).sort(),
           expected,
-          path + " sidebar",
+          path + " independent sidebar",
         );
         if (api || path === "toml") {
           const tabs = page.locator(".reference-tabs a");

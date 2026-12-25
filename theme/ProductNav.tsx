@@ -47,11 +47,10 @@ export const PRODUCT_NAV: Record<ProductKey, NavEntry[]> = {
     { text: "AI 纯文本", link: "/llms.txt" },
   ],
   vfs: [
-    { text: "快速开始", link: "/vfs/guide", activeMatch: "^/vfs/guide" },
     {
-      text: "架构与路径",
-      link: "/vfs/architecture",
-      activeMatch: "^/vfs/architecture",
+      text: "快速开始",
+      link: "/vfs/guide",
+      activeMatch: "^/vfs/(guide|architecture)",
     },
     {
       text: "卷与合并",
@@ -76,9 +75,10 @@ export const PRODUCT_NAV: Record<ProductKey, NavEntry[]> = {
       text: "指南",
       link: "/guide",
       activeMatch:
-        "^/(sandbox|guide|advanced|architecture|development|dependencies|configuration|extensions|volumes/|plugins/|testing|release)",
+        "^/(guide|advanced|configuration|extensions|plugins/|architecture|development|dependencies|testing|release)",
     },
     { text: "核心概念", link: "/concepts", activeMatch: "^/concepts" },
+    { text: "文件卷", link: "/volumes/vfs", activeMatch: "^/volumes" },
     {
       text: "Agent 接入",
       link: "/harness",
@@ -104,7 +104,7 @@ export const PRODUCT_NAV: Record<ProductKey, NavEntry[]> = {
     {
       text: "快速开始",
       link: "/memory/guide",
-      activeMatch: "^/memory/(guide|integration|sdk|http)",
+      activeMatch: "^/memory/(guide|integration|sdk|http|vfs|sandbox)",
     },
     {
       text: "架构与概念",
@@ -123,13 +123,8 @@ export const PRODUCT_NAV: Record<ProductKey, NavEntry[]> = {
     },
     {
       text: "API 与源码",
-      items: [
-        { text: "双语言 API 与参数", link: "/memory/api" },
-        { text: "数据结构与返回值", link: "/memory/structures" },
-        { text: "配置文件与留存策略", link: "/memory/configuration" },
-        { text: "引擎源码、调用链与存储", link: "/memory/code" },
-        { text: "部署、调度与排错", link: "/memory/deployment" },
-      ],
+      link: "/memory/api",
+      activeMatch: "^/memory/(api|structures|configuration|code|deployment)",
     },
     {
       text: "基准成绩",
