@@ -7,7 +7,7 @@ import unittest
 
 from best_memory import SourceRef, SpaceRef
 from best_memory.models import TextChunk, TextSpan
-from best_memory.config_sources import merge_engine_config
+from best_memory.config import merge_engine_config
 from best_memory.plugins.retrieval.passages import (
     CrossEncoderPassageConfig,
     CrossEncoderPassageFilter,
@@ -155,7 +155,7 @@ class FocusedShortlistTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(scorer.calls, [])
 
     def test_unified_candidate_toml_merges_into_advanced_config(self):
-        toml_path = Path(__file__).resolve().parents[2] / "examples/advanced_unified_candidate.toml"
+        toml_path = Path(__file__).resolve().parents[2] / "examples/configs/advanced_unified_candidate.toml"
         merged = merge_engine_config(asdict(advanced_config(host_ranker=True)), tomllib.loads(toml_path.read_text()))
         bindings = {row["name"]: row for row in merged["bindings"]}
         self.assertEqual(bindings["long_focused_shortlist"]["plugin_id"], "long_source.passages")

@@ -20,7 +20,7 @@ Python 迁移基线记录在 [README](README.md)。SOTA 研发和评估入口随
 | --- | --- | --- | --- |
 | 语义存储 | [storage](python/src/best_memory/storage/) | [storage](typescript/src/storage.mts) | 独立 SQLite，分别管理精确版本与消费进度 |
 | 正文及视图 | [vfs](python/src/best_memory/vfs.py) | [vfs](typescript/src/vfs.mts) | [正文互读](integration/test_memory_vfs.py)、[Python 会话](../../integration/test_memory_sandbox.py)和 [Node 会话](../../integration/memory-sandbox.test.mjs) |
-| 配置 | [configuration](python/src/best_memory/configuration.py) | [config](typescript/src/config.mts) | [共享 TOML](contracts/offline.toml)与覆盖顺序 |
+| 配置 | [config/](python/src/best_memory/config) | [config](typescript/src/config.mts) | [共享 TOML](contracts/offline.toml)与覆盖顺序 |
 | 检索策略 | [retrieval](python/src/best_memory/plugins/retrieval/) | [fusion](typescript/src/fusion.mts) 与 [chunking](typescript/src/chunking.mts) | [跨语言对照](integration/test_memory_retrieval.py)覆盖分数、顺序、原文区间与模型输入 |
 | 服务协议 | [ASGI](python/src/best_memory_server/) | [Node HTTP](typescript/src/server.mts) | [相同请求](integration/test_memory_http.py)比较成功响应和错误状态，生产服务不依赖另一语言 |
 

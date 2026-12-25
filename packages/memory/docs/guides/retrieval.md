@@ -2879,7 +2879,7 @@ from pathlib import Path
 import tomllib
 
 from best_memory import BestMemory, advanced_config, builtin_registry
-from best_memory.config_sources import merge_engine_config
+from best_memory.config import merge_engine_config
 from best_memory.runtime import EmptyConfig
 
 

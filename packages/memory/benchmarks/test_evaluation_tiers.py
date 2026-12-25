@@ -1498,7 +1498,7 @@ class ArenaBackgroundTests(unittest.IsolatedAsyncioTestCase):
                 cancelled.set()
 
         model.complete_json.side_effect = form
-        config = Path(__file__).resolve().parents[1] / "examples/complete_background.toml"
+        config = Path(__file__).resolve().parents[1] / "examples/configs/complete_background.toml"
         with TemporaryDirectory() as directory, patch("configured_candidate.MeasuredModel", return_value=model):
             args = Namespace(candidate_preset=None, candidate_factory="examples.evaluation_candidate:complete_advanced",
                              candidate_config=config, local_archive=True, output=Path(directory) / "travel.json",
@@ -1979,7 +1979,7 @@ class NativeDialogueArchiveTests(unittest.IsolatedAsyncioTestCase):
             builtin_registry, default_config,
         )
         from best_memory.runtime import EmptyConfig, PluginBinding, PluginSpec
-        from examples.dynamic_source import HostMessages
+        from examples.demos.dynamic_source import HostMessages
         from local_evaluation import RecallArchive, save_question
         from product_baseline import fingerprint
 

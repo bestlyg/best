@@ -6,14 +6,14 @@ from dataclasses import asdict, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from .config_schema import EngineConfig
-from .models import SourceConnection
-from .runtime import PluginBinding
+from ..config.schema import EngineConfig
+from ..models import SourceConnection
+from ..runtime import PluginBinding
 
 if TYPE_CHECKING:
-    from .plugins.consolidation import SummaryConfig
-    from .plugins.facts.profile import ProfileConfig
-    from .plugins.retrieval.paired_utility import PairedUtility
+    from ..plugins.consolidation import SummaryConfig
+    from ..plugins.facts.profile import ProfileConfig
+    from ..plugins.retrieval.paired_utility import PairedUtility
 
 
 PROFILE_PREDICATES = ("preference", "state", "relationship", "goal")
@@ -91,7 +91,7 @@ def advanced_config(
     storage_root: str | Path | None = None,
 ) -> EngineConfig:
     """按能力装配对话形成和检索。离线使用经历与全文，有模型时提取画像并启用混合检索。"""
-    from .plugins.experience.feedback import EXECUTION_OUTCOME, FEEDBACK_LAYER
+    from ..plugins.experience.feedback import EXECUTION_OUTCOME, FEEDBACK_LAYER
 
     if type(execution_examples) is not int or execution_examples < 0:
         raise ValueError("Execution example limit must be a nonnegative integer")

@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from ...config_schema import EngineConfig
+from ...config.schema import EngineConfig
 from ...models import SpaceRef
 from ...runtime import EmptyConfig, PluginBinding, PluginRegistry
 from .index import MarkdownIndexRenderer, SummaryIndexConfig, SummaryIndexRenderer

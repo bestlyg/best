@@ -122,7 +122,7 @@ def make_host(embedding, events):
 
 ### 组件归属
 
-SDK 的构造、运行时装配和配置优先级在 `best_memory.configuration`，类型化配置 `EngineConfig` 定义在 `best_memory.config_schema`。官方配置在 `best_memory.presets`，`best_memory.plugin_registry` 汇集各插件组的注册入口。宿主仍可从 `best_memory` 直接导入构造方法、配置对象和注册表。
+SDK 的构造、运行时装配、配置合并与类型化配置 `EngineConfig` 位于 `best_memory.config`（`loader.py` / `sources.py` / `schema.py` / `factory.py`）。官方配置与版本化预设在 `best_memory.presets`（`builtin.py` / `catalog.py` / `qwen38_27b.py`），`best_memory.plugin_registry` 汇集各插件组的注册入口。宿主仍可从 `best_memory` 直接导入构造方法、配置对象和注册表。
 
 - 通用能力包括空间范围、版本与撤回、来源策略、依赖和区间校验、索引提交及 `RecallPipeline` 契约。推荐版用官方内存存储、全文、向量和融合插件落实。
 - 可选插件包括外部来源、持久化存储、目录视图、Reviewer、Curator、调度器、`SessionComposer`、交叉编码重排、证据选择与反馈整理。宿主通过注册表绑定依赖，按生命周期启动和关闭。

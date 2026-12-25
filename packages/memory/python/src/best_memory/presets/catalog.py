@@ -8,9 +8,9 @@ from dataclasses import asdict, dataclass, field
 from hashlib import sha256
 from pathlib import Path
 
-from .config_schema import EngineConfig
-from .config_sources import merge_engine_config
-from .presets import _local_storage, advanced_config, default_config, recommended_config
+from ..config.schema import EngineConfig
+from ..config.sources import merge_engine_config
+from .builtin import _local_storage, advanced_config, default_config, recommended_config
 
 
 @dataclass(frozen=True, slots=True)
@@ -28,14 +28,20 @@ class Preset:
         return f"{self.name}@{self.version}"
 
 
-QWEN_PRESET = Preset("qwen38-27b", "1.0.0", "advanced@1.0.0", target_model="qwen38_27b_junlian_tp4")
-_BUILTINS = (Preset("default", "1.0.0", ""), Preset("recommended", "1.0.0", ""),
-             Preset("advanced", "1.0.0", ""), QWEN_PRESET)
+def _builtin_presets() -> tuple[Preset, ...]:
+    from .qwen38_27b import QWEN_PRESET
+
+    return (
+        Preset("default", "1.0.0", ""),
+        Preset("recommended", "1.0.0", ""),
+        Preset("advanced", "1.0.0", ""),
+        QWEN_PRESET,
+    )
 
 
 def preset_chain(name: str, presets: Sequence[Preset] = ()) -> tuple[Preset, ...]:
     """校验继承链并按先基类后子类的顺序返回，禁止覆盖内置身份。"""
-    catalog = {item.name: item for item in _BUILTINS}
+    catalog = {item.name: item for item in _builtin_presets()}
     for item in presets:
         if (not item.name or not item.version or not item.extends or "@" in item.name
                 or "@" in item.version or item.name in catalog):

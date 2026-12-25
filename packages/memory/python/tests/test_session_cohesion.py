@@ -252,10 +252,10 @@ class SessionCohesionTests(unittest.IsolatedAsyncioTestCase):
     def test_example_toml_merges_into_advanced_config(self):
         from dataclasses import asdict
         import tomllib
-        from best_memory.config_sources import merge_engine_config
+        from best_memory.config import merge_engine_config
         from best_memory.presets import advanced_config
 
-        toml_path = Path(__file__).resolve().parents[2] / "examples/advanced_session_cohesion.toml"
+        toml_path = Path(__file__).resolve().parents[2] / "examples/configs/advanced_session_cohesion.toml"
         merged = merge_engine_config(asdict(advanced_config(host_ranker=True)), tomllib.loads(toml_path.read_text()))
         bindings = {row["name"]: row["plugin_id"] for row in merged["bindings"]}
         self.assertEqual(bindings["session_cohesion"], "session_cohesion.compose")

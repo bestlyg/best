@@ -5,8 +5,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
-from .models import SourceConnection
-from .runtime import PluginBinding, ProcessingSchedule
+from ..models import SourceConnection
+from ..runtime import PluginBinding, ProcessingSchedule
 
 
 @dataclass(frozen=True, slots=True)

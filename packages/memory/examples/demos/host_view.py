@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, replace
 import asyncio
+from pathlib import Path
 
 from best_memory import (
     AccessContext,
@@ -67,7 +68,7 @@ async def main():
         PluginSpec("host.workspace", 1, "view", EmptyConfig), lambda cfg: WorkspaceStrategy()
     )
     registry.add("host.access", "access", EmptyConfig, lambda cfg: WorkspaceAccess())
-    config = load_config("examples/default.toml")
+    config = load_config(Path(__file__).resolve().parents[1] / "configs/default.toml")
     config = replace(
         config,
         bindings=config.bindings

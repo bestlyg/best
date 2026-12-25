@@ -5,7 +5,7 @@ from hashlib import sha256
 import tomllib
 
 from best_memory import BestMemory, advanced_config, builtin_registry, recommended_config
-from best_memory.config_sources import merge_engine_config
+from best_memory.config import merge_engine_config
 from best_memory.plugins.facts.profile import ProfileConfig
 from best_memory.ports import PairScorer
 from best_memory.runtime import EmptyConfig, PluginBinding

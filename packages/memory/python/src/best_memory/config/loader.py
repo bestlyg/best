@@ -11,28 +11,28 @@ import tomllib
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from .plugins.consolidation import SummaryConfig
-    from .plugins.injection import ContextRequest, ResolvedContext
-    from .plugins.facts.profile import ProfileConfig
-    from .plugins.retrieval.chunking import PassageMeter
-    from .plugins.retrieval.paired_utility import PairedUtility
-    from .plugins.views.planning import ViewStrategy
-    from .plugins.views.service import ViewService
-    from .recall_session import RecallTrace
+    from ..plugins.consolidation import SummaryConfig
+    from ..plugins.injection import ContextRequest, ResolvedContext
+    from ..plugins.facts.profile import ProfileConfig
+    from ..plugins.retrieval.chunking import PassageMeter
+    from ..plugins.retrieval.paired_utility import PairedUtility
+    from ..plugins.views.planning import ViewStrategy
+    from ..plugins.views.service import ViewService
+    from ..recall_session import RecallTrace
 
-from .config_schema import EngineConfig
-from .config_sources import environment_config, merge_config, merge_engine_config
-from .engine import MemoryEngine
-from .events import EventBus, EventObserver, Notification
-from .models import AccessContext, ReadScope, Ref, SourceConnection, SourcePolicy, SpaceRef
-from .plugin_registry import builtin_registry
-from .ports import (
+from .schema import EngineConfig
+from .sources import environment_config, merge_config, merge_engine_config
+from ..engine import MemoryEngine
+from ..events import EventBus, EventObserver, Notification
+from ..models import AccessContext, ReadScope, Ref, SourceConnection, SourcePolicy, SpaceRef
+from ..plugin_registry import builtin_registry
+from ..ports import (
     AccessResolver, DependencyPolicy, EligibilityPolicy, EmbeddingModel, MemoryFileStore, Model, Ranker, RecallStrategy,
     SemanticStore, SourceProvider, SpaceProcessor,
 )
-from .preset_catalog import Preset, describe_config, preset_chain, preset_settings
-from .presets import ADVANCED_COVERAGE_EXEMPT_LAYERS
-from .runtime import (
+from ..presets.catalog import Preset, describe_config, preset_chain, preset_settings
+from ..presets.builtin import ADVANCED_COVERAGE_EXEMPT_LAYERS
+from ..runtime import (
     EmptyConfig,
     IntervalSchedulerFactory,
     PluginBinding,
@@ -69,7 +69,7 @@ class BestMemory:
         authorize: Callable[[SpaceRef], Awaitable[AccessContext]] | None = None,
         events: EventBus | None = None,
     ) -> None:
-        from .plugins.retrieval.chunking import PassageMeter
+        from ..plugins.retrieval.chunking import PassageMeter
 
         # 复用宿主登记表时，每个实例的模型和视图绑定都应相互隔离。
         local = builtin_registry() if registry is None else PluginRegistry()
@@ -108,7 +108,7 @@ class BestMemory:
         if len({(s.space, s.processor) for s in self.config.schedules}) != len(self.config.schedules):
             raise ValueError("Duplicate processor schedule for the same space")
         if views:
-            from .plugins.views.registry import bind_views
+            from ..plugins.views.registry import bind_views
             self.config = bind_views(local, self.config, views)
         for binding in self.config.bindings:
             if binding.plugin_id in ("host.model", "host.embedding") and binding.plugin_id not in hosts:
@@ -177,7 +177,7 @@ class BestMemory:
             if cfg.access:
                 plugins.get(cfg.access, AccessResolver)
             if cfg.views:
-                from .plugins.views.service import ViewService
+                from ..plugins.views.service import ViewService
                 for binding in cfg.views.values():
                     plugins.get(binding, ViewService)
             if any(schedule.processor not in self.engine.processors for schedule in cfg.schedules):
@@ -221,7 +221,7 @@ class BestMemory:
         """将可选的精确版本集合绑定到本次视图，目录和规则共享同一限制。"""
         if self.engine is None:
             raise RuntimeError("Configured runtime is closed")
-        from .plugins.views.service import ViewService
+        from ..plugins.views.service import ViewService
         service = self.runtime.get(self.config.views[name], ViewService)
         return await service.open(self.engine, access, request, allowed_refs=allowed_refs)
 
@@ -230,7 +230,7 @@ class BestMemory:
         *, allowed_refs: frozenset[Ref] | None = None, trace: RecallTrace | None = None,
     ) -> ResolvedContext:
         """每次通过宿主策略重建视图，再解析本次调用的注入规则。"""
-        from .plugins.injection import resolve_context
+        from ..plugins.injection import resolve_context
 
         with trace.measure("context.view") if trace is not None else nullcontext():
             view = await self.open_view(name, access, request, allowed_refs=allowed_refs)

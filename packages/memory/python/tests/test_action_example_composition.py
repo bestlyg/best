@@ -7,7 +7,7 @@ import tomllib
 import unittest
 
 from best_memory import AccessContext, BestMemory, Candidate, RecallTrace, Source, SourceRef, SpaceRef, advanced_config
-from best_memory.config_sources import merge_engine_config
+from best_memory.config import merge_engine_config
 from best_memory.plugins.experience.completion import ExecutionMemory
 from best_memory.plugins.experience.composition import ActionExampleCompositionConfig
 from best_memory.plugins.experience.feedback import ExecutionFeedback
@@ -122,7 +122,7 @@ class MultiActionExampleCompositionTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual([h.ref for h in after_withdraw], [s1[2].ref, unrelated.ref, ex2.ref, ex3.ref])
 
     def test_unified_action_candidate_toml_merges_into_execution_advanced_config(self) -> None:
-        toml_path = Path(__file__).resolve().parents[2] / "examples/advanced_unified_action_candidate.toml"
+        toml_path = Path(__file__).resolve().parents[2] / "examples/configs/advanced_unified_action_candidate.toml"
         merged = merge_engine_config(
             asdict(advanced_config(host_ranker=True, execution_examples=3)),
             tomllib.loads(toml_path.read_text()),

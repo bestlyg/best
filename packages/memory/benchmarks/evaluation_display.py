@@ -182,7 +182,7 @@ def call_chain(panel, runner, experiment, *, selection=None, candidate_http=Fals
             steps.append((None, selection["factory"]))
         if selection.get("preset_version"):
             constructor = f'BestMemory(preset="{selection["preset"]}", embedding=..., model=..., ...)'
-            steps.append(("src/best_memory/configuration.py", constructor))
+            steps.append(("src/best_memory/config/loader.py", constructor))
         elif not selection["factory"]:
             if selection.get("storage"):
                 constructor = ("BestMemory.advanced(embedding, model, storage_root=...)" if selection["preset"] == "advanced"
@@ -190,7 +190,7 @@ def call_chain(panel, runner, experiment, *, selection=None, candidate_http=Fals
             else:
                 constructor = ("BestMemory.advanced(embedding, model)" if selection["preset"]
                                else "BestMemory(config_file=..., registry=...)")
-            steps.append(("src/best_memory/configuration.py", constructor))
+            steps.append(("src/best_memory/config/loader.py", constructor))
         if candidate_http:
             steps.extend([("benchmarks/dialogue_http.py", "DialogueHTTP.open()"),
                           ("src/best_memory_server/app.py", "create_app()")])
@@ -206,7 +206,7 @@ def call_chain(panel, runner, experiment, *, selection=None, candidate_http=Fals
     steps.append(("benchmarks/product_baseline.py", "product_memory()"))
     constructor = ("BestMemory(experiment_config(...), registry, environ={})" if experiment
                    else "BestMemory.recommended(embedding)")
-    steps.append(("src/best_memory/configuration.py", constructor))
+    steps.append(("src/best_memory/config/loader.py", constructor))
     return steps
 
 

@@ -12,9 +12,8 @@ import os
 from pathlib import Path
 import tomllib
 
-from best_memory import SourceRef, SpaceRef
-from best_memory.configuration import config_from_mapping
-from best_memory.config_sources import merge_engine_config
+from best_memory import SourceRef, SpaceRef, config_from_mapping
+from best_memory.config import merge_engine_config
 from best_memory.plugin_registry import builtin_registry
 from best_memory.presets import advanced_config
 from best_memory.plugins.retrieval.composition import BudgetComposer, CompositionConfig, EvidenceComposer

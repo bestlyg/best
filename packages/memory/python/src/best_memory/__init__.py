@@ -1,15 +1,15 @@
 """Composable memory engine."""
 
-from .config_schema import EngineConfig
-from .configuration import (
+from .config import (
     BestMemory,
+    EngineConfig,
     assemble,
     config_from_mapping,
+    create_memory,
     load_config,
     resolve_config,
 )
 from .engine import MemoryEngine, RuntimeState, WaitFor
-from .factory import create_memory
 from .models import (
     AccessContext,
     Candidate,
@@ -43,8 +43,13 @@ from .models import (
     VectorChunk,
 )
 from .plugin_registry import builtin_registry, core_registry
-from .preset_catalog import QWEN_PRESET, Preset
-from .presets import advanced_config, default_config, recommended_config
+from .presets import (
+    QWEN_PRESET,
+    Preset,
+    advanced_config,
+    default_config,
+    recommended_config,
+)
 from .recall_session import RecallTrace
 from .vfs import MemoryViewVolume, VolumeMemoryFileStore
 
