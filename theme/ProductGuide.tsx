@@ -196,3 +196,48 @@ export function VfsPillars() {
     </section>
   );
 }
+
+export function SandboxPillars() {
+  return (
+    <section
+      className="pg-pillars"
+      data-tone="sandbox"
+      aria-label="BestSandbox 核心理念"
+    >
+      <div className="pg-pillars-head">
+        <div>
+          <span className="pg-eyebrow">CORE PHILOSOPHY</span>
+          <h2>权限留宿主，算力随心换</h2>
+        </div>
+        <a className="pg-pillars-more" href={withBase("/concepts/bridge")}>
+          阅读桥接设计理念 →
+        </a>
+      </div>
+      <div className="pg-pillars-grid">
+        <a href={withBase("/concepts/permissions")}>
+          <span className="pg-p-num">01</span>
+          <h3>凭据与授权永留宿主</h3>
+          <p>
+            宿主决定业务身份、可访问路径与提交审批，脚本只看到获准的文件视图，接触不到底层密钥。
+          </p>
+        </a>
+        <a href={withBase("/volumes/modes")}>
+          <span className="pg-p-num">02</span>
+          <h3>同一路径适配多种挂载</h3>
+          <p>
+            基于 BestVFS 统一文件树，按场景切换 Bind、Sync、WebDAV 或
+            FUSE，自动处理缓存预算与结果写回。
+          </p>
+        </a>
+        <a href={withBase("/backends")}>
+          <span className="pg-p-num">03</span>
+          <h3>执行后端自由替换</h3>
+          <p>
+            同一份任务无缝切换本机 Seatbelt/Bubblewrap、Docker、E2B、Cube 或{" "}
+            <code>SyncBackend</code> 自有隔离服务。
+          </p>
+        </a>
+      </div>
+    </section>
+  );
+}

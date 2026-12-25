@@ -932,6 +932,7 @@ try {
       }
       if (path === "sandbox") {
         const home = page.locator("main.bridge-home");
+        assert.equal(await home.locator(".pg-pillars-grid > a").count(), 3);
         assert.equal(await home.locator(".pg-grid > section").count(), 6);
         const columns = home.locator(".bh-columns > div");
         assert.equal(await columns.count(), 3);
