@@ -41,6 +41,7 @@ COVERAGE_EXEMPT = "coverage-exempt"
 SESSION_COHESION = "session_cohesion.compose"
 PROJECTED_COHESION = "projected_session_cohesion"
 RETAINED_ADJACENT = "retained_neighbor_adjacent"
+UNIFIED_V2_DIALOGUE = "unified_v2_dialogue"
 ANSWER_FIELDS = ("answer", "answer_exchange", "correct", "gateway", "requests")
 
 
@@ -94,6 +95,38 @@ async def run(args):
         make_candidate = lambda app: SessionComposer(
             app.engine.store,
             RetainedNeighborComposer(app.engine.store, config=rn_cfg, delegate=delegate),
+            config=sess_cfg,
+        )
+    elif args.candidate == UNIFIED_V2_DIALOGUE:
+        cohesion_cfg = SessionCohesionConfig(
+            max_sessions=args.cohesion_max_sessions,
+            max_followups=args.cohesion_max_followups,
+            max_session_chars=args.cohesion_max_session_chars,
+            min_opening_ratio=0.4,
+        )
+        projector = SourceProjectionRanker(k=60)
+        rn_cfg = RetainedNeighborConfig(retain_percent=args.retain_percent)
+        sess_cfg = SessionConfig(group_adjacent=True)
+        delegate = BudgetComposer(layer_coverage) if (args.coverage_exempt_layer or baseline_exempt) else baseline
+        candidate_config = {
+            "cohesion": asdict(cohesion_cfg),
+            "source_projection": {"k": projector.k, "retain_derived": True, "restore_source_rank": True},
+            "retained_neighbor": asdict(rn_cfg),
+            "session": asdict(sess_cfg),
+            "delegate_config": asdict(delegate.config),
+        }
+        make_candidate = lambda app: SessionComposer(
+            app.engine.store,
+            RetainedNeighborComposer(
+                app.engine.store,
+                config=rn_cfg,
+                delegate=SourceProjectionComposer(
+                    projector,
+                    SessionCohesionComposer(app.engine.store, delegate, config=cohesion_cfg),
+                    retain_derived=True,
+                    restore_source_rank=True,
+                ),
+            ),
             config=sess_cfg,
         )
     elif args.candidate in (SESSION_COHESION, PROJECTED_COHESION):
@@ -282,7 +315,10 @@ if __name__ == "__main__":
     parser.add_argument("--reuse-baseline", type=Path, help="Verify and reuse a completed baseline answer receipt")
     parser.add_argument(
         "--candidate",
-        choices=(UTILITY, PROJECTION, RANKED_EXCERPT, COVERAGE_EXEMPT, SESSION_COHESION, PROJECTED_COHESION, RETAINED_ADJACENT),
+        choices=(
+            UTILITY, PROJECTION, RANKED_EXCERPT, COVERAGE_EXEMPT,
+            SESSION_COHESION, PROJECTED_COHESION, RETAINED_ADJACENT, UNIFIED_V2_DIALOGUE,
+        ),
         default=UTILITY,
     )
     parser.add_argument("--retain-derived", action="store_true", help="Keep derived candidates during source projection")
@@ -310,7 +346,8 @@ if __name__ == "__main__":
     if args.candidate == COVERAGE_EXEMPT and not args.coverage_exempt_layer:
         parser.error("Select at least one layer to exempt from source coverage")
     if args.coverage_exempt_layer and not (
-        args.candidate in (COVERAGE_EXEMPT, SESSION_COHESION, PROJECTED_COHESION, RETAINED_ADJACENT) or args.retain_derived
+        args.candidate in (COVERAGE_EXEMPT, SESSION_COHESION, PROJECTED_COHESION, RETAINED_ADJACENT, UNIFIED_V2_DIALOGUE)
+        or args.retain_derived
     ):
         parser.error("Layer exemptions require coverage-exempt or source projection with retained candidates")
     asyncio.run(run(args))
