@@ -61,7 +61,7 @@ const VIEW_ADAPTERS = [
 const MEMORY_STAGES = [
   {
     id: "source",
-    level: "原始底座",
+    level: "L0 · 原始底座",
     title: "来源层（Source）",
     summary:
       "一切记忆的事实起点。原始消息、数据库记录或外部文档都以带版本号的来源登记，可直接参与词法与向量召回。",
@@ -74,7 +74,7 @@ const MEMORY_STAGES = [
   },
   {
     id: "episode",
-    level: "一级沉淀",
+    level: "L1 · 一级沉淀",
     title: "经历层（Episode）",
     summary:
       "将零散消息、会话片段整理为带时间与说话人的独立经历或语义场景，保留完整上下文语境。",
@@ -87,7 +87,7 @@ const MEMORY_STAGES = [
   },
   {
     id: "knowledge",
-    level: "多态提炼",
+    level: "L2 · 多态提炼",
     title: "知识与画像层（Knowledge）",
     summary:
       "同一层不局限于一种形态：可通过不同插件并存用户偏好画像、演化关系链、结构化事实与树形摘要。",
@@ -101,7 +101,7 @@ const MEMORY_STAGES = [
   },
   {
     id: "skill",
-    level: "行动复用",
+    level: "L3 · 行动复用",
     title: "技能与警示层（Skill / Caution）",
     summary:
       "从真实工具轨迹和执行反馈中提炼可复用的操作方法，把失败案例单独沉淀为警示，避免重复踩坑。",
@@ -122,7 +122,7 @@ const ITERATION_STEPS = [
     badge: "不可突破",
     tone: "guard",
     detail:
-      "五层契约、空间权限隔离、乐观版本校验、撤回传递失效与证据链溯源由 MemoryEngine 强制守护，AI 迭代不能破坏正确性底线。",
+      "四层接口契约、空间权限隔离、乐观版本校验、撤回传递失效与证据链溯源由 MemoryEngine 强制守护，AI 迭代不能破坏正确性底线。",
   },
   {
     step: "02",
@@ -236,7 +236,7 @@ export function PhilosophyAtlas() {
             <div className="ph-pipeline">
               <div className="ph-col ph-col-source">
                 <span className="ph-col-tag">
-                  L1 底层 Source 适配器（多源接入）
+                  数据源适配器（Source · 多源接入）
                 </span>
                 <div className="ph-pill-list">
                   {SOURCE_ADAPTERS.map((s) => (
@@ -260,11 +260,11 @@ export function PhilosophyAtlas() {
 
               <div className="ph-col ph-col-core">
                 <span className="ph-col-tag">
-                  L2–L4 存储 · 核心守门 · 插件策略层
+                  插件策略 · 核心守门 · 并列存储底座
                 </span>
                 <div className="ph-core-stack">
                   <div className="ph-core-card is-plugin">
-                    <strong>L4 开放插件策略层</strong>
+                    <strong>开放插件策略层</strong>
                     <small>
                       {PLUGIN_COUNT} 个内置插件 · {PORT_COUNT} 个扩展端口
                     </small>
@@ -273,17 +273,18 @@ export function PhilosophyAtlas() {
                     </p>
                   </div>
                   <div className="ph-core-card is-engine">
-                    <strong>L3 MemoryEngine 核心守门</strong>
+                    <strong>核心引擎守门层（MemoryEngine）</strong>
                     <small>不可绕过的正确性底线</small>
                     <p>
                       统一执行空间鉴权、乐观版本校验、撤回传递与交付前证据复核。
                     </p>
                   </div>
                   <div className="ph-core-card is-storage">
-                    <strong>L2 语义库 · 向量索引 · BestVFS</strong>
-                    <small>版本化持久化底座</small>
+                    <strong>存储索引 &amp; 外部模型（与 Source 平级）</strong>
+                    <small>互不依赖，由引擎统一协调</small>
                     <p>
-                      事务保存变更日志、不可变正文摘要与可断点续跑的消费偏移。
+                      SQLite 语义库、BestVFS 不可变正文卷、向量索引库与宿主
+                      LLM/Embedding 并列协作。
                     </p>
                   </div>
                 </div>
@@ -291,7 +292,7 @@ export function PhilosophyAtlas() {
 
               <div className="ph-col ph-col-view">
                 <span className="ph-col-tag">
-                  L5 顶层 View 消费层（自由呈现）
+                  应用与视图层（View · 自由呈现）
                 </span>
                 <div className="ph-pill-list">
                   {VIEW_ADAPTERS.map((v) => (
@@ -405,7 +406,7 @@ export function PhilosophyAtlas() {
               <div>
                 <strong>当前主战场：qwen38-27b 预设</strong>
                 <small>
-                  在统一五层架构内自由组合 {PLUGIN_COUNT}{" "}
+                  在统一四层架构内自由组合 {PLUGIN_COUNT}{" "}
                   个内置插件与全开放参数，已冻结 {PRESET_COUNT} 套开箱即用预设
                 </small>
               </div>

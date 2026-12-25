@@ -1,6 +1,6 @@
 # 核心对象：空间、来源、记忆与证据
 
-BestMemory 围绕一条核心原则设计：**每条用于回答的记忆都必须能追溯到授权范围内的有效来源版本**。理解整套系统只需抓住两组概念——**四个核心数据对象**与**四个运行机制**，它们分别落在[五层架构](./architecture#tiers)的不同位置。
+BestMemory 围绕一条核心原则设计：**每条用于回答的记忆都必须能追溯到授权范围内的有效来源版本**。理解整套系统只需抓住两组概念——**四个核心数据对象**与**四个运行机制**，它们分别落在[四层代码架构](./architecture#tiers)的不同位置。
 
 用户说「报表按自然月汇总」。聊天记录是**来源（`Source`）**；从多条消息归纳出的规则是**派生记忆（`MemoryRecord`）**；本次回答里能引用的那段文字是**证据（`Evidence`）**；而谁能读到它，由**空间与请求授权（`SpaceRef` / `ReadScope`）**决定。关键词问答可以直接从来源得到证据，不必先生成画像。
 
@@ -80,9 +80,9 @@ Evidence（本次可交付正文 + 精确引用 + 出处坐标）
 
 | 概念 | 解决什么问题 | 落在哪一层 | 详细文档 |
 | --- | --- | --- | --- |
-| **留存策略（`SourcePolicy`）** | 控制外部来源能否落库正文、建索引、派生记忆或送入外部模型 | [L1 数据源层](./architecture#tier-l1) | [配置文件与留存策略](./configuration) |
-| **消费偏移（`Offset`）** | 记录每个处理器或向量索引已经处理到空间的哪条变更事件，支持断点续跑与进度查询 | [L2 存储层](./architecture#tier-l2) / [L3 引擎层](./architecture#tier-l3) | [部署、调度与观测](./deployment#trace) |
-| **插件与端口（`Plugin` / `Port`）** | 把形成、检索、融合、重排、组装解耦为可替换组件；受 L3 引擎权限与版本约束 | [L4 插件层](./architecture#tier-l4) | [插件化与抽象接口](./plugin-system) |
-| **预设（`Preset`）** | 把一整套验证过的插件组合与参数打包命名（如 `default`、`qwen38-27b`），开箱即用 | 跨 L1–L4 装配 | [预设选型与架构](./presets) |
+| **留存策略（`SourcePolicy`）** | 控制外部来源能否落库正文、建索引、派生记忆或送入外部模型 | [底层数据源适配器](./architecture#tier-infra) | [配置文件与留存策略](./configuration) |
+| **消费偏移（`Offset`）** | 记录每个处理器或向量索引已经处理到空间的哪条变更事件，支持断点续跑与进度查询 | [底层存储](./architecture#tier-infra) / [核心引擎](./architecture#tier-engine) | [部署、调度与观测](./deployment#trace) |
+| **插件与端口（`Plugin` / `Port`）** | 把形成、检索、融合、重排、组装解耦为可替换组件；受核心引擎权限与版本约束 | [开放插件策略层](./architecture#tier-plugins) | [插件化与抽象接口](./plugin-system) |
+| **预设（`Preset`）** | 把一整套验证过的插件组合与参数打包命名（如 `default`、`qwen38-27b`），开箱即用 | 跨全部架构层装配 | [预设选型与架构](./presets) |
 
-继续阅读：[五层架构与每层 API](./architecture#tiers) · [数据结构与返回值](./structures) · [双语言 API 与调用参数](./api)。
+继续阅读：[四层代码架构与每层 API](./architecture#tiers) · [数据结构与返回值](./structures) · [双语言 API 与调用参数](./api)。

@@ -667,7 +667,7 @@ try {
       }
       if (path === "memory/plugin-system") {
         const diagram = page.locator(".mp-diagram[data-mode='contracts']");
-        assert.equal(await diagram.locator(".mp-tier").count(), 5);
+        assert.equal(await diagram.locator(".mp-tier").count(), 4);
         await diagram.locator('.mp-feature-card[data-block="app-views"]').click();
         assert.match(await diagram.locator(".mp-inspector").innerText(), /ViewStrategy/);
         const ports = page.locator(".mc-ports");
@@ -697,8 +697,9 @@ try {
       }
       if (path === "memory/architecture") {
         const diagram = page.locator(".mp-diagram[data-mode]");
-        assert.equal(await diagram.locator(".mp-tier").count(), 5);
-        for (const id of ["tier-l5", "tier-l4", "tier-l3", "tier-l2", "tier-l1"]) {
+        assert.equal(await diagram.locator(".mp-tier").count(), 4);
+        assert.equal(await diagram.locator(".mp-infra-columns > .mp-subgroup").count(), 3);
+        for (const id of ["tier-app", "tier-plugins", "tier-engine", "tier-infra"]) {
           assert.equal(await page.locator("#" + id).count(), 1, "missing " + id);
         }
         assert.equal(await page.locator("#events").count(), 1, "missing #events");
@@ -713,7 +714,7 @@ try {
       }
       if (path === "memory/presets") {
         const diagram = page.locator(".mp-diagram");
-        assert.equal(await diagram.locator(".mp-tier").count(), 5);
+        assert.equal(await diagram.locator(".mp-tier").count(), 4);
         await diagram.locator(".mp-view-switch").getByRole("button", { name: "recommended" }).click();
         assert.equal(await diagram.locator('.mp-feature-card[data-block="cap-profile"]').getAttribute("data-enabled"), "false");
       }
@@ -721,7 +722,7 @@ try {
         const preset = catalog.profiles.find(p => path === "memory/presets/" + p.slug);
         assert.ok(preset, path);
         const diagram = page.locator(".mp-diagram[data-profile]");
-        assert.equal(await diagram.locator(".mp-tier").count(), 5);
+        assert.equal(await diagram.locator(".mp-tier").count(), 4);
         assert.equal(await page.locator(".mp-paths .mp-band").count() > 1, true);
         assert.ok(await page.locator(".mp-flow li").count() >= 3);
         const inventory = page.locator(".mp-inventory");

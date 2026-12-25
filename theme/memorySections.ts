@@ -17,11 +17,12 @@ export const memoryGuide: {
   },
   {
     title: "核心概念与架构",
-    question: "理解五层架构与事件钩子、核心对象、记忆分层、视图与插件契约。",
+    question:
+      "理解四层架构与事件钩子、核心对象、L0–L3 记忆分层、视图与插件契约。",
     pages: [
-      ["五层架构、API 与事件钩子", "architecture"],
+      ["系统架构、API 与事件钩子", "architecture"],
       ["核心对象：空间、来源、记忆与证据", "concepts"],
-      ["记忆分层：经历、知识与技能", "layers"],
+      ["记忆分层（L0–L3）：来源到技能", "layers"],
       ["版本控制与权限模型", "access"],
       ["视图层与上下文注入", "views"],
       ["插件化与抽象接口", "plugin-system"],
@@ -29,7 +30,7 @@ export const memoryGuide: {
   },
   {
     title: "预设方案（架构与参数）",
-    question: "按预设看五层装配图、记忆分层、语义插件卡片和生效参数。",
+    question: "按预设看分层装配图、L0–L3 记忆分层、语义插件卡片和生效参数。",
     pages: [
       ["预设选型与模型依赖", "presets"],
       ["qwen38-27b（主评估预设）", "presets/qwen38-27b"],

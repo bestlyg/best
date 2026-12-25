@@ -9,7 +9,7 @@ import SequenceDiagram from "../../../theme/SequenceDiagram"
 
 ## 分层架构图 {#architecture}
 
-从底层数据源与模型适配器（`L1`）逐级向上到存储索引（`L2`）、核心引擎（`L3`）、上层插件能力（`L4`）和应用消费层（`L5`）。**点击任意功能卡片**可在下方查看该能力使用的插件 ID 与生效参数。
+从底层平级并列的三块底座（数据源 / 存储索引 / 外部模型），向上经核心引擎（`MemoryEngine`）与开放插件策略层，最终由应用与视图层对外交付。**点击任意功能卡片**可在下方查看该能力使用的插件与生效参数。
 
 <PresetArchitecture slug="qwen38-27b" />
 

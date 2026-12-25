@@ -5,9 +5,9 @@ import { MemoryArchitecture } from "../../theme/MemoryPreset"
 
 插件化的目的是让应用替换某一个处理环节（比如换重排器、换向量索引或加一个画像处理器），而不必自行接管鉴权、版本校验和证据回读。`MemoryEngine` 始终守住权限与版本底线，插件只负责「怎么提炼、怎么找、怎么排」。
 
-## 五层抽象接口总览 {#layers}
+## 分层抽象接口总览 {#layers}
 
-下图按五层架构标出了每一层暴露的**核心抽象接口**及当前内置实现数量。点击任意卡片查看对应接口与所有插件入口：
+下图按四层架构（底层数据源、存储索引与外部模型平级并列）标出了每一层暴露的**核心抽象接口**及当前内置实现数量。点击任意卡片查看对应接口与所有插件入口：
 
 <MemoryArchitecture mode="contracts" />
 
@@ -65,7 +65,7 @@ print(",".join(config.eager_processors))
 
 ## 事件订阅与钩子注册 {#events}
 
-插件可以通过两种方式接入运行时事件流（完整五层事件与钩子表见[系统架构 · 五层事件与钩子全景](./architecture#events)）：
+插件可以通过两种方式接入运行时事件流（完整各层事件与钩子表见[系统架构 · 各层事件与钩子全景](./architecture#events)）：
 
 1. **处理器声明 `event_names`（配合调度器按变更唤醒）**：继承 `SpaceProcessor` 的处理器（如 `review.processor`、`curate.processor`、`index.processor`）在类上声明 `event_names`。当在配置中启用 `IntervalScheduler(trigger="on_change")` 时，调度器会在启动时自动向 `engine.events` 订阅这些事件；收到匹配空间的 `Notification` 后，先调用宿主 `authorize(space)` 重新获取授权，再运行处理器按 `changes` 表持久化游标拉取变更。
 2. **注册 `EventObserver`（轻量级旁路观测）**：如果只需要记录指标、发告警或同步外部通知，可以实现 `EventObserver`（或在代码中直接调用 `engine.events.subscribe(event_name, handler)`，TypeScript 传入 `onEvent` 回调）：

@@ -14,11 +14,12 @@ import MemoryLayers from "../../theme/MemoryLayers"
 
 Python 的 [Layer 枚举](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L29-L34)定义三个基础类型。原始 `Source` 单独存储，不是第四层；`Evidence` 是本次读取返回值，也不是持久层。
 
-| 层级 | 回答的问题 | 典型依据 | 常见入口 |
+| 语义层 | 回答的问题 | 典型依据 | 常见入口 |
 | --- | --- | --- | --- |
-| `episode` 经历 | 什么时候、谁说了什么？ | 一条或一组精确来源版本 | [episode.review](./plugins/episode-review)、[window.processor](./plugins/window-processor)、[semantic.episode.review](./plugins/semantic-episode-review) |
-| `knowledge` 知识 | 什么规则或结论适用？ | 一条或多条经历与适用条件 | [evidence.curate](./plugins/evidence-curate) |
-| `skill` 技能 | 满足什么条件时可复用哪套步骤？ | 支持该步骤的知识或真实行动轨迹 | [batch.model.curate](./plugins/batch-model-curate)、[action.lesson](./plugins/action-lesson) |
+| `L0` 原始来源（`Source`） | 原始输入说了什么？ | 外部或内联原始消息、数据库记录 | [内联消息来源提供方](./plugins/inline-source) 或自定义 `SourceProvider` |
+| `L1` 经历（`episode`） | 什么时候、谁说了什么？ | 一条或一组精确 L0 来源版本 | [原话经历审查器](./plugins/episode-review)、[会话滑窗经历处理器](./plugins/window-processor)、[语义叙事经历审查器](./plugins/semantic-episode-review) |
+| `L2` 知识 / 事实（`knowledge` / `fact`） | 什么规则、偏好或结论适用？ | L0 原话或 L1 经历与适用条件 | [用户画像自述审查器](./plugins/profile-review)、[分层知识与技能整理器](./plugins/evidence-curate) |
+| `L3` 技能 / 警示（`skill` / `caution`） | 满足什么条件时可复用哪套步骤或避什么坑？ | 支持该步骤的知识或真实行动轨迹 | [批量联合记忆整理器](./plugins/batch-model-curate)、[行动轨迹经验提炼器](./plugins/action-lesson) |
 
 `episode → knowledge → skill` 是 [evidence.curate](./plugins/evidence-curate) 的默认转换规则，**不是所有预设都会走完的三级流水线**。自动整理必须有终止层，循环转换会被拒绝。
 

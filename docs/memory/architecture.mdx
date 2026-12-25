@@ -4,7 +4,7 @@ import { PluginOverview } from "../../theme/MemoryCatalog"
 
 # 架构与数据流
 
-BestMemory 在写入时记录来源和版本，在回答前重新检查依据。**宿主决定谁能读，策略决定优先找什么，引擎决定最终能交付什么。** 关于为什么采用五层插件化架构以及它如何服务 AI 持续迭代冲击 SOTA，先阅读[设计理念](./philosophy)。
+BestMemory 在写入时记录来源和版本，在回答前重新检查依据。**宿主决定谁能读，策略决定优先找什么，引擎决定最终能交付什么。** 关于为什么采用全插件化分层架构以及它如何服务 AI 持续迭代冲击 SOTA，先阅读[设计理念](./philosophy)。
 
 ## 整体架构 {#layers}
 
@@ -14,23 +14,24 @@ BestMemory 在写入时记录来源和版本，在回答前重新检查依据。
 
 右上角可在**全能力全景**与各预设之间即时切换，对比不同配置启用了哪些层和能力；点击任意功能卡片可在底部查看核心接口、内置插件与对应专题文档。宿主按请求授予空间权限，处理器和召回策略不能扩大范围。需要定位具体类与底层表结构时，参阅[引擎源码、调用链与存储](./code)。
 
-## 五层职责差异与核心 API（L5 → L1） {#tiers}
+## 四层代码架构与核心 API（底层三底座平级） {#tiers}
 
-BestMemory 把**「怎么接入」「用什么策略」「守什么底线」「存到哪里」「数据与模型从哪来」**拆成五个独立层次。替换上层算法时不用改存储和安全校验，更换底层数据库或模型时也不用重写业务逻辑。
+BestMemory 的代码架构分为**四层**：**应用与视图层 → 开放插件策略层 → 核心引擎守门层 → 底层三块平级底座（数据源 / 存储索引 / 外部模型）**。注意底层三块**不是上下依赖关系**——存储不调数据源、向量库不调模型，它们平级并列，由中间的核心引擎与上层插件按需协调。
 
-| 层级 | 核心职责 | 谁来调用 / 实现 | 核心 API 与抽象契约 |
+> 为避免串号，代码架构直接以职责命名，**`L0–L3` 编号专留给[记忆语义分层](./layers)**（`L0 Source → L1 Episode → L2 Knowledge → L3 Skill`）。
+
+| 架构层级 | 核心职责 | 谁来调用 / 实现 | 核心 API 与抽象契约 |
 | --- | --- | --- | --- |
-| [L5 应用消费层](#tier-l5) | 提供业务读写入口、只读目录视图与沙箱挂载 | 业务应用 / Agent 调用 | `BestMemory`、HTTP `/v1/*`、`open_view()`、`MemoryViewVolume` |
-| [L4 插件能力层](#tier-l4) | 决定怎么提炼记忆、怎么检索、融合、重排与组装 | 预设装配或开发者扩展 | `SpaceProcessor`、`Reviewer`、`Curator`、`Retriever`、`CandidateFusion`、`Ranker`、`EvidenceComposer` |
-| [L3 核心引擎层](#tier-l3) | 唯一守门层：权限隔离、版本校验、撤回传递与证据复核 | 由 L5 调用，约束所有 L4 插件 | `MemoryEngine`（`observe` / `publish` / `recall` / `read_evidence` / `status` / `sync_index`）、`RecallSession` |
-| [L2 存储与索引层](#tier-l2) | 持久化版本关系、变更日志、不可变正文与多路索引 | 引擎与索引消费者内部读写 | `SemanticStore`、`MemoryFileStore`、`VectorIndex`、`Chunker` |
-| [L1 数据源与模型层](#tier-l1) | 接入外部原始数据源，提供生成、嵌入与重排模型服务 | 宿主按私有环境注入 | `SourceProvider`、`QueryableSourceProvider`、`Model`、`EmbeddingModel`、`Ranker` |
+| [应用与视图层](#tier-app) | 提供业务读写入口、只读目录视图与沙箱挂载 | 业务应用 / Agent 调用 | `BestMemory`、HTTP `/v1/*`、`open_view()`、`MemoryViewVolume` |
+| [开放插件策略层](#tier-plugins) | 决定怎么提炼记忆、怎么检索、融合、重排与组装 | 预设装配或开发者扩展 | `SpaceProcessor`、`Reviewer`、`Curator`、`Retriever`、`CandidateFusion`、`Ranker`、`EvidenceComposer` |
+| [核心引擎层](#tier-engine) | 唯一守门层：权限隔离、版本校验、撤回传递与证据复核 | 被应用层调用，约束所有插件 | `MemoryEngine`（`observe` / `publish` / `recall` / `read_evidence` / `status` / `sync_index`）、`RecallSession` |
+| [底层三底座（平级）](#tier-infra) | 并列提供原始数据源、持久化存储索引与外部模型能力 | 宿主与引擎并行协调，互不上下依赖 | `SourceProvider`、`SemanticStore`、`MemoryFileStore`、`VectorIndex`、`Model`、`EmbeddingModel` |
 
-### L5 · 应用消费层 {#tier-l5}
+### 应用与视图层 {#tier-app}
 
 **定位**：面向业务应用与 Agent 的唯一外部入口，负责管理实例生命周期、认证身份，以及把可读记忆包装成目录视图交给文件工具或沙箱。
 
-- **差异与边界**：L5 不直接读写 SQLite 或底层正文卷；所有身份解析（`AccessContext` / `ReadScope`）必须在这一层由可信宿主完成，禁止从模型输出或请求体拼出权限。
+- **差异与边界**：应用层不直接读写 SQLite 或底层正文卷；所有身份解析（`AccessContext` / `ReadScope`）必须在这一层由可信宿主完成，禁止从模型输出或请求体拼出权限。
 - **核心 API**：
   - 实例装配与启停：Python `async with BestMemory(preset=..., storage_root=...) as app:` / TypeScript `const app = await new BestMemory(options).start()`
   - 独立 HTTP 服务：`best_memory_server.create_app(app, access_resolver=...)` / `createMemoryServer(app, { resolveAccess })`，暴露 `/v1/observations`、`/v1/recall`、`/v1/evidence`、`/v1/views/{name}/*`
@@ -38,85 +39,75 @@ BestMemory 把**「怎么接入」「用什么策略」「守什么底线」「�
   - 上下文规则注入：`resolve_context` / `resolve_injections`（按 `PERSISTENT` / `SESSION` / `REQUEST` 优先级组装）
 - **深入文档**：[双语言 API 与参数](./api) · [HTTP 服务](./http) · [视图层与上下文注入](./views) · [接入 BestSandbox](./sandbox)
 
-### L4 · 插件能力层 {#tier-l4}
+### 开放插件策略层 {#tier-plugins}
 
 **定位**：所有可替换的智能与检索策略所在层，决定「从原始消息提炼什么记忆」「多通道怎么找」「超长文本怎么截窗和排序组装」。
 
-- **差异与边界**：L4 插件只负责提出**修订提案（`Revision`）**或**候选排序（`Candidate` / `Evidence`）**，**不能绕过 L3 权限、不能放大读取范围、也不能伪造版本**。同一工厂可按不同用途绑定多次（例如 `review.processor` 分别驱动画像和经历）。
+- **差异与边界**：策略插件只负责提出**修订提案（`Revision`）**或**候选排序（`Candidate` / `Evidence`）**，**不能绕过核心引擎权限、不能放大读取范围、也不能伪造版本**。同一工厂可按不同用途绑定多次（例如 `review.processor` 分别驱动画像和经历）。
 - **核心 API（抽象契约）**：
   - 记忆形成与演化：`SpaceProcessor.run(engine, access, space, name)`、`Reviewer.review(...)`、`Curator.curate(...)`、`ConflictResolver.select(...)`
   - 多路召回与融合：`RecallStrategy.recall(session)`、`Retriever.search(...)`、`CandidateFusion.fuse(query, channels)`、`EvidenceExpander.expand(...)`、`RoutingPolicy`
   - 选片、重排与组装：`Ranker.rank(query, candidates, budget)`（TS 返回有序 `Ref[]`）、`PassageFilter.select(...)`、`SpanSelector.select(...)`、`EvidenceComposer.compose(...)`
 - **深入文档**：[插件化与抽象接口](./plugin-system) · [内置插件目录与预设对比](./plugins) · [形成与召回算法](./retrieval) · [自定义插件教程](./extensions)
 
-### L3 · 核心引擎层（MemoryEngine）{#tier-l3}
+### 核心引擎层（MemoryEngine）{#tier-engine}
 
-**定位**：横跨写入、形成与召回的**核心守门层与事务协调者**。不论 L4 换了多少种实验算法，数据一致性、空间隔离和撤回传递都由 L3 统一保障。
+**定位**：横跨写入、形成与召回的**核心守门层与事务协调者**。不论上层换了多少种实验算法，数据一致性、空间隔离和撤回传递都由核心引擎统一保障。
 
-- **差异与边界**：L3 夹在 L4 插件与 L2 存储之间。写入时检查写权限、来源连接策略与乐观版本条件；召回时通过 `RecallSession` 在交付前做最终复核，确保旧版本、已撤回或父依赖失效的派生记录绝不会泄漏进回答。
+- **差异与边界**：核心引擎位于上层插件与底层三底座之间。写入时检查写权限、来源连接策略与乐观版本条件；召回时通过 `RecallSession` 在交付前做最终复核，确保旧版本、已撤回或父依赖失效的派生记录绝不会泄漏进回答。
 - **核心 API**：
   - 写入与消费：`engine.observe(access, space, events, ...)`、`engine.publish(access, revision)`、`engine.run_processor(...)` / `runProcessor(...)`、`engine.sync_index(...)` / `syncIndex(...)`
   - 召回与精确回读：`engine.recall(scope, query, budget, ...)`、`engine.read_evidence(scope, ref, ...)` / `readEvidence(...)`、`engine.read_evidence_batch(...)`、`engine.visible_refs(...)`
   - 进度与策略护栏：`engine.status(access, space, op_id)`、`DependencyPolicy.validate(record, parents)`、`EligibilityPolicy.filter(...)`
 - **深入文档**：[版本控制与权限模型](./access) · [双语言 API 与参数](./api) · [引擎源码与调用链](./code)
 
-### L2 · 存储与索引层 {#tier-l2}
+### 底层三底座：数据源 · 存储索引 · 外部模型 {#tier-infra}
 
-**定位**：负责把版本化语义元数据、变更日志、不可变正文和检索索引持久化，供 L3 引擎和 L4 检索器按授权范围查询。
+**定位**：平级并列挂在核心引擎之下的三块基础设施与外部适配器，**彼此互不调用**，全部由核心引擎和上层插件按需编排。
 
-- **差异与边界**：L2 只保证原子事务与内容完整性（如 SHA-256 正文校验），**不承担业务鉴权**；禁止把底层的 `VolumeMemoryFileStore` 或 SQLite 文件直接暴露给终端用户或脚本。Python 与 Node 的 SQLite 表结构各自独立，不可共用同一数据库文件。
-- **核心 API（抽象契约）**：
-  - 语义存储：`SemanticStore`（内置 `memory.store` / `sqlite.store` 与 Node `SQLiteSemanticStore`，维护版本表、证据关系表、FTS5、`changes` 日志与 `processor_offsets` 游标）
-  - 不可变正文卷：`MemoryFileStore`（`put_immutable(content) -> (key, digest)`、`read(key, digest) -> str`，通过 `VolumeMemoryFileStore` 适配任意 BestVFS Volume）
-  - 分块与向量索引：`Chunker.chunks(evidence)`、`VectorIndex`（`upsert` / `remove` / `apply_change` / `search`）
-- **深入文档**：[SQLite 表与正文存储](./code#storage) · [BestVFS 正文卷](./vfs) · [分块与向量索引](./retrieval#indexing)
+- **底座 A · 数据源适配器（Source）**：
+  - 对接内联消息、飞书、业务数据库或实时文档 API；原始数据主权与连接凭据留在宿主侧，`SourcePolicy` 控制能否落库正文、建索引或仅限本次请求使用。
+  - 契约：`SourceProvider.read_many(connection, refs, scope)`、`QueryableSourceProvider.query(connection, scope, query, limit)`。[来源与留存策略 →](./configuration)
+- **底座 B · 存储与索引（Storage & Index）**：
+  - 由三件套组成——`SemanticStore`（SQLite 管版本账本、父子依赖、FTS5、`changes` 日志与消费偏移）、`MemoryFileStore`（用 BestVFS 按 SHA-256 存不可变派生正文）、`Chunker` + `VectorIndex`（滑窗切块与余弦向量检索）。本身不做业务鉴权，禁止直接暴露给终端用户或脚本；Python 与 Node 各自维护独立 SQLite 结构。[表结构与 BestVFS 正文卷 →](./code#storage)
+- **底座 C · 外部模型服务（Host Models）**：
+  - 由宿主注入异步推理能力，预设不包含服务地址或 API Key。
+  - 契约：`Model.complete` / `complete_json`（TS 为 `Model.generate`）、`EmbeddingModel.embed` / `embed_query`、`Ranker.rank`。[预设与模型依赖 →](./presets)
 
-### L1 · 底层数据源与外部模型层 {#tier-l1}
-
-**定位**：BestMemory 与外部业务系统、私有模型服务对接的适配层。原始数据主权、服务地址和 API 密钥全部留在宿主侧。
-
-- **差异与边界**：与 L2 的区别在于——L2 存的是引擎管理的版本库与索引，而 L1 是**外部数据与外部算力的接入契约**。连接策略（`SourcePolicy`）严格控制 L1 来源是否允许留存正文（`persist_content`）、建索引（`index_content`）、派生（`persist_derivations`）或每次回读重验权限（`recheck_access_on_use`）。
-- **核心 API（抽象契约）**：
-  - 数据源适配器：`SourceProvider.read_many(connection, refs, scope)`（按精确版本批量回读）、`QueryableSourceProvider.query(connection, scope, query, limit)`（请求内实时查询，不持久落库）
-  - 生成模型：Python `Model.complete(system, prompt)` / `complete_json(..., schema=...)`；TypeScript `Model.generate(task, input)`
-  - 嵌入与重排模型：`EmbeddingModel.embed(texts)` / `embed_query(text)`、`Ranker.rank(...)`
-- **深入文档**：[核心对象：来源与提供方](./concepts#source) · [配置文件与留存策略](./configuration) · [预设与模型依赖](./presets)
-
-## 五层事件与钩子全景 {#events}
+## 各层事件与钩子全景 {#events}
 
 BestMemory 把**可靠性**和**实时通知**严格拆开，系统中同时存在三种协作机制：
 
-1. **持久化变更日志（`ChangeEvent`）**：落在 L2 存储的 `changes` 表里，顺序递增 `seq`。处理器和向量索引按持久化消费偏移（`processor_offsets`）拉取，重启后可断点续跑，不依赖内存消息。
+1. **持久化变更日志（`ChangeEvent`）**：落在语义存储的 `changes` 表里，顺序递增 `seq`。处理器和向量索引按持久化消费偏移（`processor_offsets`）拉取，重启后可断点续跑，不依赖内存消息。
 2. **进程内事件总线（`EventBus` / `Notification`）**：Python 通过 `engine.events.subscribe(name, observer)` 或实现 `EventObserver` 插件注册，TypeScript 通过 `EngineConfig.onEvent` 回调接收。它用于**唤醒后台任务、打点监控、写审计日志**；单个回调抛异常会被捕获记录，不阻塞主流程。
 3. **同步/异步执行钩子（Hooks / Policies）**：由引擎或召回流水线在固定检查点直接调用，用于影响业务决策或拦截违规（如权限守卫、依赖校验、路由跳过、输入合规检查）。
 
-### 各层钩子与事件一览（L5 → L1）
+### 各层钩子与事件一览
 
 | 层级 | 暴露的钩子（Hooks） | 产生或监听的事件（Events） | 触发时机与职责 |
 | --- | --- | --- | --- |
-| **L5 应用消费层** | `AccessResolver.resolve`（HTTP 鉴权）、`ViewStrategy.plan`、`IndexRenderer.render` | 发出 `view.resolved`（`view.service` 打开视图时） | 请求进入时解析可信身份与只读目录计划，动态渲染 `index.md` |
-| **L4 插件能力层** | `RoutingPolicy`（`review` / `defer` / `sufficient` / `excerpt` / `rerank`）、`CompositionPolicy`（`before_source_rerank` / `choose`）、`RevisionSelector.select`、`SupportSelector.select`、`NextQueryPlanner.next_query`、`SpanContext.narrow` | 处理器声明 `event_names` 供调度器订阅；`review.processor` 发出 `reviewer.completed`，`curate.processor` 发出 `curation.completed` | 控制写入筛选、召回路由跳过、多轮补查、超长截窗与重排前后组装切换 |
-| **L3 核心引擎层** | `DependencyPolicy.validate`（提交前）、`EligibilityPolicy.filter`（扩展前与交付前）、`check_inputs`（送模前合规检查）、`Scheduler.authorize`（后台任务执行前重授权）、`on_schedule_error` / `onScheduleError` | 发出 `runtime.ready`、`runtime.closing`、`source.observed`、`source.revised`、`source.withdrawn`、`memory.published`、`memory.withdrawn`、`processor.completed`、`index.advanced`、`recall.completed`（Node 初始化事件为 `engine.ready`） | 守住权限、版本、父子依赖与使用限制底线，并广播生命周期与状态通知 |
-| **L2 存储与索引层** | `SemanticStore.append_changes` / `consume_changes`（事务钩子）、`MemoryFileStore.put_immutable` / `read`（SHA-256 摘要校验）、`VectorIndex.apply_change` | `changes` 表写入持久化 `ChangeEvent`（`source.*` / `memory.*`），由 L3 同步广播为同名 `Notification` | 原子提交版本并记录递增 `seq`，确保断点续跑与索引追赶一致 |
-| **L1 数据源与模型层** | `SourceProvider.validate_connection` / `validate_locator` / `validate_selector`、`QueryableSourceProvider.validate_query`、`Model.is_temporarily_unavailable`（模型短暂故障降级判断） | 无内置事件总线订阅；回读与推理受 L3 `check_model_inputs` 门禁保护 | 在写入和查询前校验连接参数、来源定位与片段选择器，遇到临时网络故障时允许可选步骤降级 |
+| **应用与视图层** | `AccessResolver.resolve`（HTTP 鉴权）、`ViewStrategy.plan`、`IndexRenderer.render` | 发出 `view.resolved`（`view.service` 打开视图时） | 请求进入时解析可信身份与只读目录计划，动态渲染 `index.md` |
+| **开放插件策略层** | `RoutingPolicy`（`review` / `defer` / `sufficient` / `excerpt` / `rerank`）、`CompositionPolicy`（`before_source_rerank` / `choose`）、`RevisionSelector.select`、`SupportSelector.select`、`NextQueryPlanner.next_query`、`SpanContext.narrow` | 处理器声明 `event_names` 供调度器订阅；`review.processor` 发出 `reviewer.completed`，`curate.processor` 发出 `curation.completed` | 控制写入筛选、召回路由跳过、多轮补查、超长截窗与重排前后组装切换 |
+| **核心引擎层** | `DependencyPolicy.validate`（提交前）、`EligibilityPolicy.filter`（扩展前与交付前）、`check_inputs`（送模前合规检查）、`Scheduler.authorize`（后台任务执行前重授权）、`on_schedule_error` / `onScheduleError` | 发出 `runtime.ready`、`runtime.closing`、`source.observed`、`source.revised`、`source.withdrawn`、`memory.published`、`memory.withdrawn`、`processor.completed`、`index.advanced`、`recall.completed`（Node 初始化事件为 `engine.ready`） | 守住权限、版本、父子依赖与使用限制底线，并广播生命周期与状态通知 |
+| **底层三底座（平级）** | 存储：`SemanticStore` 事务与 `MemoryFileStore` SHA-256 校验、`VectorIndex.apply_change`；数据源：`SourceProvider.validate_*`；模型：`Model.is_temporarily_unavailable` | 存储写入持久化 `ChangeEvent`（`source.*` / `memory.*`），由核心引擎同步广播；数据源与模型不直接订阅总线 | 保障原子提交、来源契约校验与模型短暂故障降级 |
 
 ### 内置事件总表（`EventBus` / `onEvent`）
 
 | 事件名 | 发出方 | 附带字段（`Notification`） | 默认订阅 / 唤醒方 |
 | --- | --- | --- | --- |
-| `runtime.ready` / `engine.ready` | L3 引擎启动完成 | — | 自定义 `EventObserver` / `onEvent`（就绪探针、指标初始化） |
-| `runtime.closing` | L3 引擎关闭前（Python） | — | 自定义 `EventObserver`（刷新缓存、清理连接） |
-| `source.observed` | L3 `observe` 首次写入来源 | `space`、`refs`、`seq` | `review.processor`、`window.processor`、`semantic.window.processor`、`index.processor`、`fact.path.index` |
-| `source.revised` | L3 `observe` 提交来源新版本 | `space`、`refs`、`seq` | 上述全部来源处理器 + `semantic.scene.repair` |
-| `source.withdrawn` | L3 `observe` 撤回来源 | `space`、`refs`、`seq` | 上述全部来源处理器 + `semantic.scene.repair` |
-| `memory.published` | L3 `publish` 发布派生记忆 | `space`、`refs`、`seq` | `curate.processor`、`feedback.lesson.processor`、`action.observed_lesson.processor`、`index.processor`、`fact.path.index`、`semantic.scene.repair` |
-| `memory.withdrawn` | L3 `publish` 撤回派生记忆 | `space`、`refs`、`seq` | 同上 |
-| `reviewer.completed` | L4 `review.processor` 批处理完成 | `space`、`refs` | 自定义 `EventObserver`（观测来源审查产出） |
-| `curation.completed` | L4 `curate.processor` 批处理完成 | `space`、`refs` | 自定义 `EventObserver`（观测事实演化/经验提炼产出） |
-| `processor.completed` | L3 任意处理器执行结束 | `space`、`refs`、`processor` | 自定义 `EventObserver`（统计各处理器吞吐与延迟） |
-| `index.advanced` | L3 `sync_index` / `index_changes` | `space`、`seq` | 自定义 `EventObserver`（监控向量索引追赶水位） |
-| `recall.completed` | L3 `recall` 交付完成 | `refs`（排除 `request_only`） | 自定义 `EventObserver`（记录命中分布与审计） |
-| `view.resolved` | L5 `view.service` 打开只读视图 | — | 自定义 `EventObserver`（统计目录视图访问） |
+| `runtime.ready` / `engine.ready` | 核心引擎启动完成 | — | 自定义 `EventObserver` / `onEvent`（就绪探针、指标初始化） |
+| `runtime.closing` | 核心引擎关闭前（Python） | — | 自定义 `EventObserver`（刷新缓存、清理连接） |
+| `source.observed` | 核心引擎 `observe` 首次写入来源 | `space`、`refs`、`seq` | `review.processor`、`window.processor`、`semantic.window.processor`、`index.processor`、`fact.path.index` |
+| `source.revised` | 核心引擎 `observe` 提交来源新版本 | `space`、`refs`、`seq` | 上述全部来源处理器 + `semantic.scene.repair` |
+| `source.withdrawn` | 核心引擎 `observe` 撤回来源 | `space`、`refs`、`seq` | 上述全部来源处理器 + `semantic.scene.repair` |
+| `memory.published` | 核心引擎 `publish` 发布派生记忆 | `space`、`refs`、`seq` | `curate.processor`、`feedback.lesson.processor`、`action.observed_lesson.processor`、`index.processor`、`fact.path.index`、`semantic.scene.repair` |
+| `memory.withdrawn` | 核心引擎 `publish` 撤回派生记忆 | `space`、`refs`、`seq` | 同上 |
+| `reviewer.completed` | 插件层 `review.processor` 批处理完成 | `space`、`refs` | 自定义 `EventObserver`（观测来源审查产出） |
+| `curation.completed` | 插件层 `curate.processor` 批处理完成 | `space`、`refs` | 自定义 `EventObserver`（观测事实演化/经验提炼产出） |
+| `processor.completed` | 核心引擎任意处理器执行结束 | `space`、`refs`、`processor` | 自定义 `EventObserver`（统计各处理器吞吐与延迟） |
+| `index.advanced` | 核心引擎 `sync_index` / `index_changes` | `space`、`seq` | 自定义 `EventObserver`（监控向量索引追赶水位） |
+| `recall.completed` | 核心引擎 `recall` 交付完成 | `refs`（排除 `request_only`） | 自定义 `EventObserver`（记录命中分布与审计） |
+| `view.resolved` | 应用视图层 `view.service` 打开只读视图 | — | 自定义 `EventObserver`（统计目录视图访问） |
 
 > 想看**单个插件**注册了什么事件、挂载在哪个钩子、触发时做什么，直接打开[内置插件目录](./plugins)（支持直接搜索事件名如 `source.observed`、`memory.published`）或任意插件详情页的「事件与触发机制」章节。
 

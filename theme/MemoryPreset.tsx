@@ -25,11 +25,17 @@ interface FeatureBlock {
 }
 
 interface ArchTier {
-  level: string;
+  id: string;
+  tag: string;
   title: string;
   subtitle: string;
-  tone: "app" | "plugin" | "engine" | "storage" | "source";
-  groups?: { label: string; blocks: FeatureBlock[] }[];
+  tone: "app" | "plugin" | "engine" | "infra";
+  groups?: {
+    label: string;
+    tone?: "source" | "storage" | "model";
+    blocks: FeatureBlock[];
+  }[];
+  columns?: boolean;
   blocks?: FeatureBlock[];
 }
 
@@ -216,7 +222,8 @@ const SECTION_ORDER: SemanticCardDef["section"][] = [
 
 const ARCHITECTURE_TIERS: ArchTier[] = [
   {
-    level: "L5",
+    id: "app",
+    tag: "应用与视图",
     title: "应用消费层",
     subtitle: "应用通过 SDK / HTTP 读写记忆，或以只读目录交付给 Agent 与沙箱",
     tone: "app",
@@ -247,8 +254,9 @@ const ARCHITECTURE_TIERS: ArchTier[] = [
     ],
   },
   {
-    level: "L4",
-    title: "插件能力层",
+    id: "plugins",
+    tag: "插件策略",
+    title: "开放插件策略层",
     subtitle: "按职责分层组合多种插件：记忆形成、混合检索、重排与按预算交付",
     tone: "plugin",
     groups: [
@@ -396,9 +404,11 @@ const ARCHITECTURE_TIERS: ArchTier[] = [
     ],
   },
   {
-    level: "L3",
+    id: "engine",
+    tag: "核心守门",
     title: "核心引擎层（MemoryEngine）",
-    subtitle: "位于所有插件之间的权限、版本、依赖与生命周期守门层",
+    subtitle:
+      "位于上层策略与底层基础设施之间的权限、版本、依赖与生命周期守门层",
     tone: "engine",
     blocks: [
       {
@@ -422,85 +432,97 @@ const ARCHITECTURE_TIERS: ArchTier[] = [
     ],
   },
   {
-    level: "L2",
-    title: "存储与索引层",
-    subtitle: "保存版本化语义记录、不可变正文与多路检索索引",
-    tone: "storage",
-    blocks: [
+    id: "infra",
+    tag: "底层三底座 · 平级并列",
+    title: "数据源 · 存储索引 · 外部模型",
+    subtitle: "三块底层基础设施互不上下依赖，由核心引擎与上层插件并行协调",
+    tone: "infra",
+    columns: true,
+    groups: [
       {
-        id: "store-semantic",
-        title: "语义库与全文索引",
-        desc: "维护来源/记忆版本、父子依赖、消费偏移与 FTS5",
-        bindings: ["store"],
-        cardId: "store",
-        contracts: ["SemanticStore"],
-        ports: ["storage"],
-        docHref: "/memory/code#storage",
-        docLabel: "查看 SQLite 表结构",
+        label: "数据源适配器（Source）",
+        tone: "source",
+        blocks: [
+          {
+            id: "src-inline",
+            title: "内联消息源",
+            desc: "直接写入对话消息与业务事件，按连接策略控制留存",
+            bindings: ["source"],
+            cardId: "source",
+            contracts: ["SourceProvider"],
+            ports: ["source"],
+            docHref: "/memory/configuration",
+            docLabel: "查看来源连接与留存策略",
+          },
+          {
+            id: "src-external",
+            title: "外部数据源适配器",
+            desc: "通过 SourceProvider 对接飞书、数据库与实时 API",
+            builtinNote:
+              "支持自定义 SourceProvider / QueryableSourceProvider，可按请求回读精确版本或限制仅本次请求使用（request_only）。",
+            adapters: ["飞书 / 对话流", "业务数据库", "文档库 / API"],
+            contracts: ["SourceProvider", "QueryableSourceProvider"],
+            docHref: "/memory/concepts#source",
+            docLabel: "查看来源与提供方设计",
+          },
+        ],
       },
       {
-        id: "store-vector",
-        title: "分块与向量索引",
-        desc: "按滑窗/语境/容量切分长正文并维护增量分块向量",
-        bindings: ["chunker", "vectors"],
-        cardId: "vector-store",
-        contracts: ["Chunker", "VectorIndex"],
-        ports: ["chunker", "vectors"],
-        docHref: "/memory/retrieval#indexing",
-        docLabel: "查看分块与向量增量更新",
+        label: "存储与索引（Storage & Index）",
+        tone: "storage",
+        blocks: [
+          {
+            id: "store-semantic",
+            title: "语义库与全文索引",
+            desc: "维护版本、依赖边、消费偏移与 FTS5",
+            bindings: ["store"],
+            cardId: "store",
+            contracts: ["SemanticStore"],
+            ports: ["storage"],
+            docHref: "/memory/code#storage",
+            docLabel: "查看 SQLite 表结构",
+          },
+          {
+            id: "store-vector",
+            title: "分块与向量索引",
+            desc: "切分长正文并维护增量分块向量",
+            bindings: ["chunker", "vectors"],
+            cardId: "vector-store",
+            contracts: ["Chunker", "VectorIndex"],
+            ports: ["chunker", "vectors"],
+            docHref: "/memory/retrieval#indexing",
+            docLabel: "查看分块与向量增量更新",
+          },
+          {
+            id: "store-vfs",
+            title: "不可变正文卷（BestVFS）",
+            desc: "按 SHA-256 摘要存放派生正文",
+            builtinNote:
+              "指定 storage_root 时自动使用本地目录卷 bodies/；也可注入任意 BestVFS Volume（内存、目录或对象存储）。",
+            adapters: ["MemoryVolume", "DirectoryVolume", "SHA-256 校验"],
+            contracts: ["MemoryFileStore"],
+            ports: ["files"],
+            docHref: "/memory/vfs",
+            docLabel: "查看 BestVFS 正文卷",
+          },
+        ],
       },
       {
-        id: "store-vfs",
-        title: "不可变正文卷（BestVFS）",
-        desc: "按内容 SHA-256 摘要存放派生正文，与语义库分离存储",
-        builtinNote:
-          "指定 storage_root 时自动使用本地目录卷 bodies/；也可注入任意 BestVFS Volume（内存、目录或对象存储）。",
-        adapters: ["MemoryVolume", "DirectoryVolume", "SHA-256 校验"],
-        contracts: ["MemoryFileStore"],
-        ports: ["files"],
-        docHref: "/memory/vfs",
-        docLabel: "查看 BestVFS 正文卷",
-      },
-    ],
-  },
-  {
-    level: "L1",
-    title: "底层数据源与外部模型（Source & Adapters）",
-    subtitle: "接入多种数据源适配器获取原始输入，并由宿主按需注入模型能力",
-    tone: "source",
-    blocks: [
-      {
-        id: "src-inline",
-        title: "内联消息源",
-        desc: "直接写入对话消息与业务事件，按连接策略控制留存",
-        bindings: ["source"],
-        cardId: "source",
-        contracts: ["SourceProvider"],
-        ports: ["source"],
-        docHref: "/memory/configuration",
-        docLabel: "查看来源连接与留存策略",
-      },
-      {
-        id: "src-external",
-        title: "外部数据源适配器",
-        desc: "通过 SourceProvider 接口对接外部文档、数据库与实时 API",
-        builtinNote:
-          "支持自定义 SourceProvider / QueryableSourceProvider，可按请求回读精确版本或限制仅本次请求使用（request_only）。",
-        adapters: ["对话流", "业务数据库", "文档库 / API"],
-        contracts: ["SourceProvider", "QueryableSourceProvider"],
-        docHref: "/memory/concepts#source",
-        docLabel: "查看来源与提供方设计",
-      },
-      {
-        id: "src-models",
-        title: "外部模型适配器",
-        desc: "由宿主注入生成、嵌入与重排服务，预设不含地址或凭据",
-        bindings: ["model", "embedding", "ranker"],
-        cardId: "host-model",
-        contracts: ["Model", "EmbeddingModel", "Ranker"],
-        ports: ["embedding"],
-        docHref: "/memory/presets",
-        docLabel: "查看模型依赖与选型",
+        label: "外部模型服务（Host Models）",
+        tone: "model",
+        blocks: [
+          {
+            id: "src-models",
+            title: "生成 / 嵌入 / 重排模型",
+            desc: "由宿主按需注入算力服务，预设不含地址或凭据",
+            bindings: ["model", "embedding", "ranker"],
+            cardId: "host-model",
+            contracts: ["Model", "EmbeddingModel", "Ranker"],
+            ports: ["embedding"],
+            docHref: "/memory/presets",
+            docLabel: "查看模型依赖与选型",
+          },
+        ],
       },
     ],
   },
@@ -738,8 +760,7 @@ export function MemoryArchitecture({
   const connectors = [
     "按请求授权调用与只读目录投影",
     "校验权限、版本与证据链有效性",
-    "读写语义版本、正文卷与检索索引",
-    "接入原始数据源与外部模型能力",
+    "并行协调三块平级底座：回读来源 · 读写存储索引 · 调用外部模型",
   ];
 
   const inspectorItems = activeItems.filter((b) => {
@@ -754,7 +775,7 @@ export function MemoryArchitecture({
   const captionBadge = isContracts
     ? "抽象接口分层图"
     : isOverview
-      ? "BestMemory 五层全景架构"
+      ? "BestMemory 四层全景架构（底层三底座平级）"
       : `${activeProfile!.title} · 分层架构图`;
 
   const captionMeta = isOverview
@@ -794,34 +815,40 @@ export function MemoryArchitecture({
 
       <div className="mp-canvas">
         {ARCHITECTURE_TIERS.map((tier, idx) => (
-          <div key={tier.level} className="mp-tier-wrap">
+          <div key={tier.id} className="mp-tier-wrap">
             {idx > 0 && <TierConnector label={connectors[idx - 1]} />}
             <section className="mp-tier" data-tone={tier.tone}>
               <header className="mp-tier-head">
                 <a
                   className="mp-tier-badge"
-                  href={withBase(
-                    "/memory/architecture#tier-" + tier.level.toLowerCase(),
-                  )}
-                  title={`查看 ${tier.level} 层职责与 API 说明`}
+                  href={withBase("/memory/architecture#tier-" + tier.id)}
+                  title={`查看 ${tier.title} 职责与 API 说明`}
                 >
-                  {tier.level}
+                  {tier.tag}
                 </a>
                 <strong>{tier.title}</strong>
                 <small>{tier.subtitle}</small>
                 <a
                   className="mp-tier-api"
-                  href={withBase(
-                    "/memory/architecture#tier-" + tier.level.toLowerCase(),
-                  )}
+                  href={withBase("/memory/architecture#tier-" + tier.id)}
                 >
                   本层 API ↗
                 </a>
               </header>
               {tier.groups ? (
-                <div className="mp-subgroups">
+                <div
+                  className={
+                    tier.columns
+                      ? "mp-subgroups mp-infra-columns"
+                      : "mp-subgroups"
+                  }
+                >
                   {tier.groups.map((g) => (
-                    <div key={g.label} className="mp-subgroup">
+                    <div
+                      key={g.label}
+                      className="mp-subgroup"
+                      data-col-tone={g.tone}
+                    >
                       <div className="mp-subgroup-title">{g.label}</div>
                       <div className="mp-card-grid">
                         {g.blocks.map(renderBlock)}
@@ -1188,7 +1215,7 @@ export function PresetInventory({ slug }: { slug: string }) {
               const primaryTrigger =
                 plugins.get(displayItems[0]?.plugin_id)?.trigger ??
                 (card.isHost
-                  ? "由 L4 形成、检索或重排插件在需要模型推理时调用"
+                  ? "由上层形成、检索或重排插件在需要模型推理时调用"
                   : "");
               const matchParam = Boolean(
                 needle &&

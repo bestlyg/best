@@ -182,11 +182,8 @@
     color-mix(in srgb, var(--mp-app) 4%, var(--rp-c-bg))
   );
 }
-.mp-tier[data-tone="storage"] {
+.mp-tier[data-tone="infra"] {
   --tier-color: var(--mp-storage);
-}
-.mp-tier[data-tone="source"] {
-  --tier-color: var(--mp-source);
   border-top-style: dashed;
   border-right-style: dashed;
   border-bottom-style: dashed;
@@ -236,6 +233,25 @@
 .mp-subgroups {
   display: grid;
   gap: 10px;
+}
+.mp-infra-columns {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+}
+.mp-infra-columns .mp-card-grid {
+  grid-template-columns: 1fr;
+}
+.mp-subgroup[data-col-tone="source"] {
+  --tier-color: var(--mp-source);
+  border-top: 3px solid var(--mp-source);
+}
+.mp-subgroup[data-col-tone="storage"] {
+  --tier-color: var(--mp-storage);
+  border-top: 3px solid var(--mp-storage);
+}
+.mp-subgroup[data-col-tone="model"] {
+  --tier-color: var(--mp-accent);
+  border-top: 3px solid var(--mp-accent);
 }
 .mp-subgroup {
   padding: 10px 11px;
@@ -831,6 +847,11 @@
   font-size: 11.5px;
 }
 
+@container (max-width: 780px) {
+  .mp-infra-columns {
+    grid-template-columns: 1fr;
+  }
+}
 @container (max-width: 680px) {
   .mp-cards {
     grid-template-columns: 1fr;
