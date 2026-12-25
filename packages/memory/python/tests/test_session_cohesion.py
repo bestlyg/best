@@ -308,5 +308,34 @@ class SessionCohesionTests(unittest.IsolatedAsyncioTestCase):
             ])
             self.assertEqual([item.ref for item in ep_out], [op_a0.ref, op_a1.ref, op_b0.ref])
 
+            # 配置 passthrough 时：非开场挤占走 passthrough，开场挤占走 delegate 避免外层再打乱聚合顺序
+            calls: list[str] = []
+            class _TaggedComposer(BudgetComposer):
+                def __init__(self, tag: str) -> None:
+                    super().__init__(CompositionConfig())
+                    self.tag = tag
+                async def compose(self, request, ranked):
+                    calls.append(self.tag)
+                    return await super().compose(request, ranked)
+
+            split_gated = SessionCohesionComposer(
+                memory.engine.store,
+                _TaggedComposer("cohesive"),
+                config=SessionCohesionConfig(max_sessions=1, max_followups=2, max_session_chars=300,
+                                             min_opening_ratio=0.4),
+                passthrough=_TaggedComposer("dialogue"),
+            )
+            await split_gated.compose(req, [
+                _ev(mid_a1.ref, mid_a1.text or "", 1.0),
+                _ev(mid_b2.ref, mid_b2.text or "", 0.9),
+                _ev(mid_a2.ref, mid_a2.text or "", 0.2),
+            ])
+            await split_gated.compose(req, [
+                _ev(op_a0.ref, op_a0.text or "", 1.0),
+                _ev(op_b0.ref, op_b0.text or "", 0.9),
+                _ev(op_a1.ref, op_a1.text or "", 0.2),
+            ])
+            self.assertEqual(calls, ["dialogue", "cohesive"])
+
 if __name__ == "__main__":
     unittest.main()

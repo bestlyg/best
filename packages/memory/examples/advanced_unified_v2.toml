@@ -11,7 +11,12 @@ layer_limits = { example = 0, action_trace = 0 }
 [bindings.example_delivery]
 plugin_id = "action.example.replace_sources"
 options = { max_examples = 2 }
-dependencies = { delegate = "ordered_excerpts" }
+dependencies = { delegate = "session_cohesion" }
+
+[bindings.session_cohesion]
+plugin_id = "session_cohesion.compose"
+options = { max_sessions = 8, max_followups = 6, max_session_chars = 4096, min_opening_ratio = 0.4 }
+dependencies = { store = "store", delegate = "composer", passthrough = "ordered_excerpts" }
 
 [bindings.long_focused_shortlist]
 plugin_id = "long_source.passages"
@@ -38,14 +43,9 @@ dependencies = { store = "store", delegate = "retained_neighbors" }
 [bindings.retained_neighbors]
 plugin_id = "retained_neighbor.compose"
 options = { retain_percent = 85 }
-dependencies = { store = "store", delegate = "projected_session_cohesion" }
+dependencies = { store = "store", delegate = "projected_sources" }
 
-[bindings.projected_session_cohesion]
+[bindings.projected_sources]
 plugin_id = "source_projection.compose"
 options = { k = 60, retain_derived = true, restore_source_rank = true }
-dependencies = { delegate = "session_cohesion" }
-
-[bindings.session_cohesion]
-plugin_id = "session_cohesion.compose"
-options = { max_sessions = 8, max_followups = 6, max_session_chars = 4096, min_opening_ratio = 0.4 }
-dependencies = { store = "store", delegate = "composer" }
+dependencies = { delegate = "composer" }

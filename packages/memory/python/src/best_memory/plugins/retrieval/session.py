@@ -660,21 +660,23 @@ class SessionCohesionComposer(EvidenceComposer):
     """按首条命中顺序在靠前会话后补齐同会话候选，再交给委托组装器按预算选材。"""
 
     def __init__(self, store: SemanticStore, delegate: EvidenceComposer, *,
-                 config: SessionCohesionConfig = SessionCohesionConfig()) -> None:
+                 config: SessionCohesionConfig = SessionCohesionConfig(),
+                 passthrough: EvidenceComposer | None = None) -> None:
         self.store = store
         self.delegate = delegate
         self.config = config
+        self.passthrough = delegate if passthrough is None else passthrough
 
     async def compose(self, request: RecallRequest, ranked: Sequence[Evidence]) -> Sequence[Evidence]:
         if len(ranked) < 2:
-            return await self.delegate.compose(request, ranked)
+            return await self.passthrough.compose(request, ranked)
         refs = [
             item.ref for item in ranked
             if isinstance(item.ref, SourceRef) and not item.delivery_group
             and request.access.permits(item.ref, request.allowed_refs)
         ]
         if len(refs) < 2:
-            return await self.delegate.compose(request, ranked)
+            return await self.passthrough.compose(request, ranked)
         locators = await self.store.source_locators(request.access, refs)
         session_of: dict[int, tuple] = {}
         by_session: dict[tuple, list[int]] = {}
@@ -696,11 +698,11 @@ class SessionCohesionComposer(EvidenceComposer):
             by_session[session].append(index)
         # 仅当存在多个会话时才有跨会话抢占；单会话或无会话定位直接沿用原序。
         if len(session_order) < 2:
-            return await self.delegate.compose(request, ranked)
+            return await self.passthrough.compose(request, ranked)
         if self.config.min_opening_ratio > 0.0:
             probe = located_ordinals[:self.config.opening_probe_limit]
             if not probe or (sum(1 for ordinal in probe if ordinal == 0) / len(probe)) < self.config.min_opening_ratio:
-                return await self.delegate.compose(request, ranked)
+                return await self.passthrough.compose(request, ranked)
         promoted = set(session_order[:self.config.max_sessions])
         cap = min(self.config.max_session_chars, request.budget)
         reordered: list[Evidence] = []
