@@ -4,11 +4,93 @@ on:
     branches: ['**']
   pull_request:
   workflow_call:
+    inputs:
+      scope:
+        description: 'Product test scope: all, vfs, sandbox, or memory'
+        required: false
+        type: string
+        default: 'all'
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
+  vfs:
+    if: ${{ inputs.scope == '' || inputs.scope == 'all' || inputs.scope == 'vfs' || inputs.scope == 'sandbox' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Keep Apple Silicon available on demand without blocking tags on ARM capacity.
+        os: [ubuntu-latest, "${{ github.event_name == 'workflow_dispatch' && 'macos-latest' || 'macos-15-intel' }}"]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: '0.13.15'
+          python-version: '3.12'
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: uv sync --locked
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Check source and package documentation
+        run: |
+          cd packages/vfs
+          cmp README.md python/README.md
+          cmp README.md typescript/README.md
+          uv run --locked ruff check python integration examples
+          uv run --locked ruff format --check python integration examples
+          pnpm exec prettier --check 'typescript/src/*.mts' 'typescript/test/*.mjs' 'examples/*-ts/*.ts'
+      - run: pnpm run test:vfs
+      - run: uv run --locked pytest -q packages/vfs/python/tests packages/vfs/integration
+      - run: pnpm run examples:vfs
+      - name: Build packages and run without optional providers
+        run: |
+          uv build --package best-vfs --out-dir dist
+          uv run --no-project --isolated --python 3.11 --with "$PWD"/dist/*.whl python packages/vfs/examples/quickstart-py/main.py
+          pnpm run pack:vfs
+          stage=$(mktemp -d)
+          echo '{"type":"module","private":true}' > "$stage/package.json"
+          cp packages/vfs/examples/quickstart-ts/main.ts "$stage/main.ts"
+          pnpm --dir "$stage" add --ignore-scripts "$PWD"/dist/*.tgz
+          packages/vfs/typescript/node_modules/.bin/tsc --strict --noEmit --module NodeNext --target ES2023 --typeRoots "$PWD/packages/vfs/typescript/node_modules/@types" --types node "$stage/main.ts"
+          echo "STAGE=$stage" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.19.0'
+      - run: node "$STAGE/main.ts"
+      - run: node --test packages/vfs/typescript/test/*.test.mjs
+      - run: uv run --locked --python 3.11 --isolated pytest -q packages/vfs/python/tests packages/vfs/integration
+  memory:
+    if: ${{ inputs.scope == '' || inputs.scope == 'all' || inputs.scope == 'memory' || inputs.scope == 'sandbox' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Keep Apple Silicon available on demand without blocking tags on ARM capacity.
+        os: [ubuntu-latest, "${{ github.event_name == 'workflow_dispatch' && 'macos-latest' || 'macos-15-intel' }}"]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: '0.13.15'
+          python-version: '3.12'
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: uv sync --locked
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm run test:memory
+      - run: pnpm run test:memory:integration
+      - run: pnpm run examples:memory
   minimum:
+    if: ${{ inputs.scope == '' || inputs.scope == 'all' || inputs.scope == 'sandbox' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -48,7 +130,8 @@ jobs:
           node "$STAGE/check_minimal.mjs"
           node "$STAGE/bridge.mts"
           node "$STAGE/backend.mts"
-  sdk:
+  sandbox:
+    if: ${{ inputs.scope == '' || inputs.scope == 'all' || inputs.scope == 'sandbox' }}
     strategy:
       fail-fast: false
       matrix:
@@ -117,10 +200,8 @@ jobs:
       - run: uv sync --locked
       # Keep the active test visible on slower hosts and report stalls.
       - run: uv run --locked pytest -v -o faulthandler_timeout=90 packages/sandbox/python/tests
-      - name: Test BestMemory Python and cross-SDK contracts
-        run: uv run --locked pytest -q packages/memory/python/tests packages/memory/integration
-      - run: uv run --locked pytest -q integration packages/sandbox/integration
-      - run: pnpm run test
+      - run: uv run --locked pytest -q --ignore=integration/test_memory_sandbox.py integration packages/sandbox/integration
+      - run: pnpm run test:sandbox
       - name: Measure directory traversal
         if: runner.os == 'Linux'
         shell: bash
@@ -128,8 +209,9 @@ jobs:
           echo '### Volume traversal' >> "$GITHUB_STEP_SUMMARY"
           uv run --locked python scripts/benchmark_volumes.py | tee volume-results.jsonl
           sed 's/^/    /' volume-results.jsonl >> "$GITHUB_STEP_SUMMARY"
-      - run: pnpm run examples
+      - run: pnpm run build:console && pnpm run examples:sandbox
   windows:
+    if: ${{ inputs.scope == '' || inputs.scope == 'all' || inputs.scope == 'sandbox' }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4

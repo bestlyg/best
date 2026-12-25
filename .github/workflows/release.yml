@@ -27,11 +27,15 @@ jobs:
   vfs_tests:
     needs: validate
     if: needs.validate.outputs.product == 'vfs'
-    uses: ./.github/workflows/vfs.yml
+    uses: ./.github/workflows/test.yml
+    with:
+      scope: vfs
   sandbox_tests:
     needs: validate
     if: needs.validate.outputs.product == 'sandbox'
     uses: ./.github/workflows/test.yml
+    with:
+      scope: sandbox
   publish:
     needs: [validate, vfs_tests, sandbox_tests]
     if: >-
