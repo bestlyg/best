@@ -17,7 +17,11 @@ from best_memory.openai_model import EmptyCompletionError
 from best_memory.plugins.retrieval.composition import BudgetComposer, CompositionConfig, SourceProjectionComposer
 from best_memory.plugins.retrieval.evidence_utility import EvidenceUtilityComposer, EvidenceUtilityConfig
 from best_memory.plugins.retrieval.ranking import SourceProjectionRanker
-from best_memory.plugins.retrieval.session import SessionCohesionComposer, SessionCohesionConfig
+from best_memory.plugins.retrieval.session import (
+    RetainedNeighborComposer, RetainedNeighborConfig,
+    SessionCohesionComposer, SessionCohesionConfig,
+    SessionComposer, SessionConfig,
+)
 from configured_candidate import CONFIGURED, reference
 from generation_gate import GenerationGate
 from local_evaluation import write_json
@@ -36,6 +40,7 @@ RANKED_EXCERPT = "ranked-excerpt"
 COVERAGE_EXEMPT = "coverage-exempt"
 SESSION_COHESION = "session_cohesion.compose"
 PROJECTED_COHESION = "projected_session_cohesion"
+RETAINED_ADJACENT = "retained_neighbor_adjacent"
 ANSWER_FIELDS = ("answer", "answer_exchange", "correct", "gateway", "requests")
 
 
@@ -77,6 +82,20 @@ async def run(args):
         candidate = BudgetComposer(layer_coverage)
         candidate_config = asdict(layer_coverage)
         make_candidate = lambda app: candidate
+    elif args.candidate == RETAINED_ADJACENT:
+        rn_cfg = RetainedNeighborConfig(retain_percent=args.retain_percent)
+        sess_cfg = SessionConfig(group_adjacent=True)
+        delegate = BudgetComposer(layer_coverage) if (args.coverage_exempt_layer or baseline_exempt) else baseline
+        candidate_config = {
+            "retained_neighbor": asdict(rn_cfg),
+            "session": asdict(sess_cfg),
+            "delegate_config": asdict(delegate.config),
+        }
+        make_candidate = lambda app: SessionComposer(
+            app.engine.store,
+            RetainedNeighborComposer(app.engine.store, config=rn_cfg, delegate=delegate),
+            config=sess_cfg,
+        )
     elif args.candidate in (SESSION_COHESION, PROJECTED_COHESION):
         cohesion_cfg = SessionCohesionConfig(
             max_sessions=args.cohesion_max_sessions,
@@ -263,7 +282,7 @@ if __name__ == "__main__":
     parser.add_argument("--reuse-baseline", type=Path, help="Verify and reuse a completed baseline answer receipt")
     parser.add_argument(
         "--candidate",
-        choices=(UTILITY, PROJECTION, RANKED_EXCERPT, COVERAGE_EXEMPT, SESSION_COHESION, PROJECTED_COHESION),
+        choices=(UTILITY, PROJECTION, RANKED_EXCERPT, COVERAGE_EXEMPT, SESSION_COHESION, PROJECTED_COHESION, RETAINED_ADJACENT),
         default=UTILITY,
     )
     parser.add_argument("--retain-derived", action="store_true", help="Keep derived candidates during source projection")
@@ -274,6 +293,7 @@ if __name__ == "__main__":
     parser.add_argument("--baseline-coverage-exempt-layer", action="append", default=[],
                         help="Match archived baseline coverage_exempt_layers (e.g. fact for qwen38-27b)")
     parser.add_argument("--fit-min-chars", type=int, default=256, help="Minimum for ranked excerpt candidates")
+    parser.add_argument("--retain-percent", type=int, default=85, help="Retained prefix percentage for neighbor completion")
     parser.add_argument("--cohesion-max-sessions", type=int, default=8)
     parser.add_argument("--cohesion-max-followups", type=int, default=6)
     parser.add_argument("--cohesion-max-session-chars", type=int, default=4096)
@@ -290,7 +310,7 @@ if __name__ == "__main__":
     if args.candidate == COVERAGE_EXEMPT and not args.coverage_exempt_layer:
         parser.error("Select at least one layer to exempt from source coverage")
     if args.coverage_exempt_layer and not (
-        args.candidate in (COVERAGE_EXEMPT, SESSION_COHESION, PROJECTED_COHESION) or args.retain_derived
+        args.candidate in (COVERAGE_EXEMPT, SESSION_COHESION, PROJECTED_COHESION, RETAINED_ADJACENT) or args.retain_derived
     ):
         parser.error("Layer exemptions require coverage-exempt or source projection with retained candidates")
     asyncio.run(run(args))
