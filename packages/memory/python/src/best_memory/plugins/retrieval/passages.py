@@ -14,7 +14,7 @@ from types import MappingProxyType
 
 from ...models import Ref, SourceRef, TextChunk, TextSpan
 from ...ports import Model, PairScorer, PassageFilter
-from ...text import inverse_frequency_query_scores, json_object_fields, term_positions, terms
+from ...text import inverse_frequency_query_scores, json_object_fields, merge_text_spans, term_positions, terms
 from .localization import LexicalLocator
 
 
@@ -848,6 +848,8 @@ class CrossEncoderPassageConfig:
     min_top_score: float | None = None
     min_score_margin: float | None = None
     max_cutoff_score: float | None = None
+    expand_before_chars: int = 0
+    expand_after_chars: int = 0
 
     def __post_init__(self):
         if (type(self.max_pairs) is not int or type(self.max_passages) is not int
@@ -875,6 +877,10 @@ class CrossEncoderPassageConfig:
             type(self.max_cutoff_score) not in (int, float) or not isfinite(self.max_cutoff_score)
         ):
             raise ValueError("Expected a finite maximum passage cutoff score")
+        if type(self.expand_before_chars) is not int or self.expand_before_chars < 0:
+            raise ValueError("Expected a nonnegative integer expand_before_chars")
+        if type(self.expand_after_chars) is not int or self.expand_after_chars < 0:
+            raise ValueError("Expected a nonnegative integer expand_after_chars")
 
 
 def _slice_passages(
@@ -918,6 +924,7 @@ class CrossEncoderPassageFilter(PassageFilter):
     async def select(
         self, query: str, passages: Mapping[Ref, tuple[TextChunk, ...]],
     ) -> Mapping[Ref, tuple[TextSpan, ...]] | None:
+        approved = passages
         if self.candidate_filter is not None:
             narrowed = await self.candidate_filter.select(query, passages)
             if narrowed is None:
@@ -961,10 +968,25 @@ class CrossEncoderPassageFilter(PassageFilter):
         if self.config.max_cutoff_score is not None and scores[picked[-1]] > self.config.max_cutoff_score:
             return None
         chosen: dict[Ref, list[TextSpan]] = defaultdict(list)
+        before = self.config.expand_before_chars
+        after = self.config.expand_after_chars
         for index in sorted(picked):
             ref, chunk = units[index]
-            chosen[ref].append(TextSpan(chunk.start_char, chunk.end_char))
-        return {ref: tuple(spans) for ref, spans in chosen.items()}
+            start, end = chunk.start_char, chunk.end_char
+            if before or after:
+                # 仅在当前请求已获准的同一原文区间内局部扩展，严禁越过授权边界。
+                parent = next(
+                    (p for p in approved[ref] if p.start_char <= start and end <= p.end_char),
+                    None,
+                )
+                if parent is not None:
+                    start = max(parent.start_char, start - before)
+                    end = min(parent.end_char, end + after)
+            chosen[ref].append(TextSpan(start, end))
+        return {
+            ref: merge_text_spans(spans) if (before or after) else tuple(spans)
+            for ref, spans in chosen.items()
+        }
 
 
 @dataclass(frozen=True, slots=True)

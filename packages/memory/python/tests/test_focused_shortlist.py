@@ -47,6 +47,10 @@ class FocusedShortlistTests(unittest.IsolatedAsyncioTestCase):
             {"max_cutoff_score": float("nan")},
             {"max_cutoff_score": float("-inf")},
             {"max_cutoff_score": True},
+            {"expand_before_chars": -1},
+            {"expand_before_chars": True},
+            {"expand_after_chars": -5},
+            {"expand_after_chars": False},
         ):
             with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
                 CrossEncoderPassageConfig(**kwargs)
@@ -106,6 +110,37 @@ class FocusedShortlistTests(unittest.IsolatedAsyncioTestCase):
             candidate_filter=candidate_filter,
         )
         self.assertEqual(await cutoff_sparse.select("single fact lookup", passages), {ref: (spans[0], spans[1])})
+
+    async def test_local_window_expansion_clamps_to_approved_chunk_and_merges_overlaps(self):
+        space = SpaceRef("t", "s")
+        ref = SourceRef(space, "inline", "story:0", "1")
+        body = "x" * 1000
+        # 仅批准 [100, 300) 与 [600, 900) 两段原文，测试绝不跨出已获准边界
+        approved = {ref: (
+            TextChunk(100, 300, body[100:300], source_chars=len(body)),
+            TextChunk(600, 900, body[600:900], source_chars=len(body)),
+        )}
+        spans = (
+            TextSpan(110, 140),  # 靠近左边界 100
+            TextSpan(160, 190),  # 扩展后与第一段重叠合并
+            TextSpan(260, 290),
+            TextSpan(620, 650),
+            TextSpan(850, 880),  # 靠近右边界 900
+            TextSpan(700, 730),
+        )
+        scorer = _StaticScorer([0.95, 0.90, 0.01, 0.01, 0.85, 0.01])
+        gate = CrossEncoderPassageFilter(
+            CrossEncoderPassageConfig(
+                max_pairs=16, max_passages=3, min_score_margin=0.12,
+                expand_before_chars=30, expand_after_chars=60,
+            ),
+            scorer,
+            candidate_filter=_SliceFilter({ref: spans}),
+        )
+        result = await gate.select("what happened next", approved)
+        # spans[0] [110,140] -> [100,200]; spans[1] [160,190] -> [130,250] => 合并为 [100,250]
+        # spans[4] [850,880] -> [820,900]（严格截在 900）
+        self.assertEqual(result, {ref: (TextSpan(100, 250), TextSpan(820, 900))})
 
     async def test_long_source_min_sources_skips_scorer_for_isolated_long_turns(self):
         space = SpaceRef("t", "s")
