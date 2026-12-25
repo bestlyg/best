@@ -900,11 +900,11 @@ try {
             .locator(".best-nav .rp-nav-menu > li")
             .allTextContents();
           if (isMemory(path)) {
-            assert.ok(navTexts.includes("预设方案") && navTexts.includes("基准成绩"), path + " memory nav");
+            assert.ok(navTexts[0] === "设计理念" && navTexts.includes("预设方案") && navTexts.includes("基准成绩"), path + " memory nav");
           } else if (isVfs(path)) {
-            assert.ok(navTexts.includes("卷与权限") && navTexts.includes("API 手册"), path + " vfs nav");
+            assert.ok(navTexts[0] === "设计理念" && navTexts.includes("卷与权限") && navTexts.includes("API 手册"), path + " vfs nav");
           } else {
-            assert.ok(navTexts.includes("执行后端") && navTexts.includes("Playground"), path + " sandbox nav");
+            assert.ok(navTexts[0] === "设计理念" && navTexts.includes("执行后端") && navTexts.includes("Playground"), path + " sandbox nav");
           }
         }
       }
@@ -1279,7 +1279,8 @@ try {
         if (href.startsWith(base)) links.push({ path, href });
       }
       const sectionSidebars = {
-        // BestVFS: 3 independent top-nav sections (including 26 per-symbol API pages)
+        // BestVFS: 4 independent top-nav sections (including philosophy + 26 per-symbol API pages)
+        "vfs/philosophy": ["vfs/philosophy"],
         "vfs/guide": ["vfs/architecture", "vfs/guide", "vfs/sandbox"],
         "vfs/volumes": ["vfs/io", "vfs/permissions", "vfs/union", "vfs/volumes"],
         "vfs/api": ["vfs/api", ...vfsApiPaths].sort(),
@@ -1324,7 +1325,8 @@ try {
           "memory/structures",
         ].sort(),
         "memory/benchmarks": ["memory/benchmarks", "memory/parity"],
-        // BestSandbox: 5 independent doc top-nav sections (+ 3 reference manuals below)
+        // BestSandbox: 6 independent doc top-nav sections (+ 3 reference manuals below)
+        "concepts/bridge": ["concepts/bridge"],
         guide: [
           "advanced",
           "architecture",
@@ -1337,7 +1339,9 @@ try {
           "release",
           "testing",
         ].sort(),
-        concepts: pages.filter((p) => p === "concepts" || p.startsWith("concepts/")).sort(),
+        concepts: pages
+          .filter((p) => p === "concepts" || (p.startsWith("concepts/") && p !== "concepts/bridge"))
+          .sort(),
         "volumes/vfs": pages.filter((p) => p.startsWith("volumes/")).sort(),
         harness: pages.filter((p) => p === "harness" || p.startsWith("agents/")).sort(),
         backends: pages.filter((p) => p === "backends" || p.startsWith("backend/")).sort(),

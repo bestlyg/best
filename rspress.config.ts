@@ -23,6 +23,14 @@ function bindSidebar(
   return Object.fromEntries(routes.map((route) => [route, groups]));
 }
 
+const vfsPhilosophySidebar: SidebarGroup[] = [
+  chapter(
+    "设计理念",
+    [["设计理念（万物皆卷，一树通达）", "/vfs/philosophy"]],
+    false,
+  ),
+];
+
 const vfsStartSidebar: SidebarGroup[] = [
   chapter(
     "快速开始",
@@ -91,12 +99,19 @@ const sandboxGuideSidebar: SidebarGroup[] = [
   ),
 ];
 
+const sandboxPhilosophySidebar: SidebarGroup[] = [
+  chapter(
+    "设计理念",
+    [["设计理念（应用与沙箱桥接层）", "/concepts/bridge"]],
+    false,
+  ),
+];
+
 const sandboxConceptsSidebar: SidebarGroup[] = [
   chapter(
     "概念总览",
     [
       ["核心概念与实现", "/concepts"],
-      ["设计理念", "/concepts/bridge"],
     ],
     false,
   ),
@@ -476,6 +491,7 @@ export default defineConfig({
       "/configurator": [],
       "/sandbox": [],
       "/vfs": [],
+      ...bindSidebar(["/vfs/philosophy"], vfsPhilosophySidebar),
       ...bindSidebar(
         ["/vfs/guide", "/vfs/architecture", "/vfs/sandbox"],
         vfsStartSidebar,
@@ -550,6 +566,7 @@ export default defineConfig({
         ],
         sandboxGuideSidebar,
       ),
+      ...bindSidebar(["/concepts/bridge"], sandboxPhilosophySidebar),
       ...bindSidebar(["/concepts"], sandboxConceptsSidebar),
       ...bindSidebar(["/volumes"], sandboxVolumesSidebar),
       ...bindSidebar(["/harness", "/agents"], sandboxAgentsSidebar),

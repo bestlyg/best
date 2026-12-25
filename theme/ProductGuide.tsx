@@ -12,6 +12,7 @@ export const vfsSections: GuideSection[] = [
     title: "入门与架构",
     question: "在 Python 或 Node 中 3 分钟挂载并读写第一棵虚拟文件树。",
     pages: [
+      ["设计理念（万物皆卷）", "/vfs/philosophy"],
       ["快速开始", "/vfs/guide"],
       ["架构与路径解析", "/vfs/architecture"],
     ],
@@ -163,8 +164,8 @@ export function VfsPillars() {
           <span className="pg-eyebrow">CORE PHILOSOPHY</span>
           <h2>万物皆卷，一树通达</h2>
         </div>
-        <a className="pg-pillars-more" href={withBase("/vfs/architecture")}>
-          了解架构与路径 →
+        <a className="pg-pillars-more" href={withBase("/vfs/philosophy")}>
+          阅读完整设计理念 →
         </a>
       </div>
       <div className="pg-pillars-grid">

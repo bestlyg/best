@@ -52,6 +52,7 @@ console.log(await fs.readFile("/notes/draft.txt"));
 
 ## 进一步阅读
 
+- 设计理念 https://bestlyg.github.io/best/vfs/philosophy.md
 - 数据源与视图 https://bestlyg.github.io/best/vfs/volumes.md
 - 合并目录 https://bestlyg.github.io/best/vfs/union.md
 - 权限与版本 https://bestlyg.github.io/best/vfs/permissions.md

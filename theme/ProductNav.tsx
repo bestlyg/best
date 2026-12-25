@@ -48,6 +48,11 @@ export const PRODUCT_NAV: Record<ProductKey, NavEntry[]> = {
   ],
   vfs: [
     {
+      text: "设计理念",
+      link: "/vfs/philosophy",
+      activeMatch: "^/vfs/philosophy",
+    },
+    {
       text: "快速开始",
       link: "/vfs/guide",
       activeMatch: "^/vfs/(guide|architecture|sandbox)",
@@ -62,12 +67,21 @@ export const PRODUCT_NAV: Record<ProductKey, NavEntry[]> = {
   ],
   sandbox: [
     {
+      text: "设计理念",
+      link: "/concepts/bridge",
+      activeMatch: "^/concepts/bridge",
+    },
+    {
       text: "指南",
       link: "/guide",
       activeMatch:
         "^/(guide|advanced|configuration|extensions|plugins/|architecture|development|dependencies|testing|release)",
     },
-    { text: "核心概念", link: "/concepts", activeMatch: "^/concepts" },
+    {
+      text: "核心概念",
+      link: "/concepts",
+      activeMatch: "^/concepts(?!/bridge(?:/|$))",
+    },
     { text: "文件卷", link: "/volumes/vfs", activeMatch: "^/volumes" },
     {
       text: "Agent 接入",
