@@ -850,6 +850,7 @@ class CrossEncoderPassageConfig:
     max_cutoff_score: float | None = None
     expand_before_chars: int = 0
     expand_after_chars: int = 0
+    expand_min_unit_chars: int = 0
 
     def __post_init__(self):
         if (type(self.max_pairs) is not int or type(self.max_passages) is not int
@@ -881,6 +882,8 @@ class CrossEncoderPassageConfig:
             raise ValueError("Expected a nonnegative integer expand_before_chars")
         if type(self.expand_after_chars) is not int or self.expand_after_chars < 0:
             raise ValueError("Expected a nonnegative integer expand_after_chars")
+        if type(self.expand_min_unit_chars) is not int or self.expand_min_unit_chars < 0:
+            raise ValueError("Expected a nonnegative integer expand_min_unit_chars")
 
 
 def _slice_passages(
@@ -970,10 +973,14 @@ class CrossEncoderPassageFilter(PassageFilter):
         chosen: dict[Ref, list[TextSpan]] = defaultdict(list)
         before = self.config.expand_before_chars
         after = self.config.expand_after_chars
+        expand = bool(before or after) and (
+            self.config.expand_min_unit_chars == 0
+            or median(len(chunk.text) for _, chunk in units) >= self.config.expand_min_unit_chars
+        )
         for index in sorted(picked):
             ref, chunk = units[index]
             start, end = chunk.start_char, chunk.end_char
-            if before or after:
+            if expand:
                 # 仅在当前请求已获准的同一原文区间内局部扩展，严禁越过授权边界。
                 parent = next(
                     (p for p in approved[ref] if p.start_char <= start and end <= p.end_char),
@@ -984,7 +991,7 @@ class CrossEncoderPassageFilter(PassageFilter):
                     end = min(parent.end_char, end + after)
             chosen[ref].append(TextSpan(start, end))
         return {
-            ref: merge_text_spans(spans) if (before or after) else tuple(spans)
+            ref: merge_text_spans(spans) if expand else tuple(spans)
             for ref, spans in chosen.items()
         }
 

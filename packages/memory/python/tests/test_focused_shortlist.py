@@ -51,6 +51,8 @@ class FocusedShortlistTests(unittest.IsolatedAsyncioTestCase):
             {"expand_before_chars": True},
             {"expand_after_chars": -5},
             {"expand_after_chars": False},
+            {"expand_min_unit_chars": -1},
+            {"expand_min_unit_chars": True},
         ):
             with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
                 CrossEncoderPassageConfig(**kwargs)
@@ -141,6 +143,20 @@ class FocusedShortlistTests(unittest.IsolatedAsyncioTestCase):
         # spans[0] [110,140] -> [100,200]; spans[1] [160,190] -> [130,250] => 合并为 [100,250]
         # spans[4] [850,880] -> [820,900]（严格截在 900）
         self.assertEqual(result, {ref: (TextSpan(100, 250), TextSpan(820, 900))})
+
+        # 当候选片段本身为短原子行（中位长度 30 < expand_min_unit_chars=150）时，不扩展，避免扫入无关行
+        short_guarded = CrossEncoderPassageFilter(
+            CrossEncoderPassageConfig(
+                max_pairs=16, max_passages=3, min_score_margin=0.12,
+                expand_before_chars=30, expand_after_chars=60, expand_min_unit_chars=150,
+            ),
+            scorer,
+            candidate_filter=_SliceFilter({ref: spans}),
+        )
+        self.assertEqual(
+            await short_guarded.select("atomic fact lookup", approved),
+            {ref: (spans[0], spans[1], spans[4])},
+        )
 
     async def test_long_source_min_sources_skips_scorer_for_isolated_long_turns(self):
         space = SpaceRef("t", "s")
