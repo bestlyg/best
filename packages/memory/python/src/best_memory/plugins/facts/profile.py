@@ -6,7 +6,7 @@ from typing import Literal, cast
 import json
 
 from ...models import (
-    ChangeEvent, Claim, MemoryRecord, MemoryRef, ReadScope, Revision, Source, SourceRef, SourceSelector, SpaceRef, identity,
+    ChangeEvent, Claim, Layer, MemoryRecord, MemoryRef, ReadScope, Revision, Source, SourceRef, SourceSelector, SpaceRef, identity,
 )
 from ...ports import Model, ModelOutputLimitError, SemanticStore
 from ...text import contains_term, terms, unique_quote_span
@@ -49,6 +49,7 @@ class ProfileConfig:
     repair_self_report_quotes: bool = False
     condition_keys: tuple[str, ...] = ()
     review_distinct_after_confirmation: bool = False
+    record_restrictions: bool = False
 
     def __post_init__(self):
         if (not isinstance(self.predicates, (tuple, list)) or not self.predicates
@@ -78,6 +79,8 @@ class ProfileConfig:
             self.review_distinct_after_confirmation and not self.confirm_self_reports
         ):
             raise ValueError("Distinct report recovery requires self-report confirmation")
+        if type(self.record_restrictions) is not bool:
+            raise ValueError("Expected a boolean profile restriction recording option")
         if type(self.repair_self_report_quotes) is not bool or (
             self.repair_self_report_quotes and not self.confirm_self_reports
         ):
@@ -183,9 +186,10 @@ class ProfileReviewer(BatchReviewer):
     async def _review_group(
         self, observations: Sequence[tuple[Source, ChangeEvent]], *, check_inputs: ReviewInputGuard | None,
     ) -> list[Revision]:
-        selected = await self._select_reports(observations)
+        selected, restrictions = await self._select_reports_and_restrictions(observations)
+        restricted_indices = {index for index, _ in restrictions}
         if self.config.review_unselected_reports:
-            chosen = {report.location[0] for report in selected}
+            chosen = {report.location[0] for report in selected} | restricted_indices
             remaining = [index for index in range(len(observations)) if index not in chosen]
             if remaining:
                 omitted = [observations[index] for index in remaining]
@@ -205,6 +209,29 @@ class ProfileReviewer(BatchReviewer):
                 selected.sort(key=lambda report: report.location)
 
         revisions = []
+        seen_restrictions: set[MemoryRef] = set()
+        for index, quote in restrictions:
+            source, event = observations[index]
+            participant = source_participant(source, self.config.participant_locator_key)
+            assert participant is not None
+            ref = source.ref
+            memory_id = identity("use-restriction", ref.connection_id, ref.source_id, ref.source_version, quote)
+            record_ref = MemoryRef(ref.space, memory_id, 1)
+            if record_ref in seen_restrictions:
+                continue
+            seen_restrictions.add(record_ref)
+            record = MemoryRecord(
+                record_ref,
+                Layer.EPISODE,
+                "Use restriction",
+                participant,
+                source.speaker,
+                source.occurred_at,
+                quote,
+                sources=(ref,),
+                use_restrictions=(quote,),
+            )
+            revisions.append(Revision(record, 0, identity("profile-restriction", event.event_id, memory_id)))
         for report in selected:
             index, start, end = report.location
             source, event = observations[index]
@@ -267,7 +294,17 @@ class ProfileReviewer(BatchReviewer):
         self, observations: Sequence[tuple[Source, ChangeEvent]], *, review_omissions: bool = False,
         excluded_spans: Mapping[int, Sequence[tuple[int, int]]] | None = None,
     ) -> list[_ProfileReport]:
+        reports, _ = await self._select_reports_and_restrictions(
+            observations, review_omissions=review_omissions, excluded_spans=excluded_spans,
+        )
+        return reports
+
+    async def _select_reports_and_restrictions(
+        self, observations: Sequence[tuple[Source, ChangeEvent]], *, review_omissions: bool = False,
+        excluded_spans: Mapping[int, Sequence[tuple[int, int]]] | None = None,
+    ) -> tuple[list[_ProfileReport], list[tuple[int, str]]]:
         """核对模型返回的自述类别与精确原文坐标。"""
+        capture_restrictions = self.config.record_restrictions and not review_omissions
         labels = self.config.predicates
         fields: dict[str, dict[str, object]] = {
             "index": {"type": "integer", "minimum": 0, "maximum": len(observations) - 1},
@@ -279,8 +316,15 @@ class ProfileReviewer(BatchReviewer):
             + ("Use only a listed predicate. " if review_omissions else
                "Return the index and most relevant listed predicate for each qualifying message. ")
             + "Do not infer personal traits from requests, examples or quotations. "
-            "Skip a message asking to forget, remove from memory, or stop using a detail, because selecting "
-            "it retains the whole message. An explicit change of preference can still qualify."
+            + (
+                "When the actual speaker asks to forget, remove from memory, or restrict future use of a detail, "
+                "copy that exact verbatim request into restrictions with its message index and omit self-reports "
+                "for that message; return an empty restrictions array when none exist. "
+                "An explicit change of preference can still qualify."
+                if capture_restrictions else
+                "Skip a message asking to forget, remove from memory, or stop using a detail, because selecting "
+                "it retains the whole message. An explicit change of preference can still qualify."
+            )
         )
         if self.extract_spans:
             fields["quote"] = {"type": "string"}
@@ -291,8 +335,15 @@ class ProfileReviewer(BatchReviewer):
                    "predicate, and a unique contiguous quote copied verbatim. ")
                 + "Preserve relevant conditions, qualifications and exceptions "
                 "in the quote. Do not infer personal traits from requests, examples or quotations. "
-                "Exclude details the speaker asks to forget, remove from memory, or stop using. An independent "
-                "self-report in the same message can qualify when its quote contains none of those details."
+                + (
+                    "When the actual speaker asks to forget, remove from memory, or restrict future use of a detail, "
+                    "copy that exact verbatim request into restrictions with its message index and exclude those "
+                    "details from reports; return an empty restrictions array when none exist. An independent "
+                    "self-report in the same message can qualify when its quote contains none of those details."
+                    if capture_restrictions else
+                    "Exclude details the speaker asks to forget, remove from memory, or stop using. An independent "
+                    "self-report in the same message can qualify when its quote contains none of those details."
+                )
             )
         keys = self.config.condition_keys
         if keys:
@@ -343,13 +394,46 @@ class ProfileReviewer(BatchReviewer):
         payload: dict[str, object] = {"predicates": labels, "messages": messages}
         if keys:
             payload["condition_keys"] = keys
+        schema_required = ["reports", "restrictions"] if capture_restrictions else ["reports"]
+        schema_properties: dict[str, object] = {"reports": report_schema}
+        if capture_restrictions:
+            schema_properties["restrictions"] = {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "required": ["index", "quote"],
+                    "additionalProperties": False,
+                    "properties": {
+                        "index": {"type": "integer", "minimum": 0, "maximum": len(observations) - 1},
+                        "quote": {"type": "string"},
+                    },
+                },
+            }
         data = await self.model.complete_json(
             system,
             json.dumps(payload, ensure_ascii=False),
-            schema={"type": "object", "required": ["reports"], "additionalProperties": False,
-                    "properties": {"reports": report_schema}},
+            schema={"type": "object", "required": schema_required, "additionalProperties": False,
+                    "properties": schema_properties},
         )
         reports = data.get("reports") if isinstance(data, dict) else None
+        restrictions: list[tuple[int, str]] = []
+        restricted_messages: set[int] = set()
+        if capture_restrictions:
+            raw_restrictions = data.get("restrictions") if isinstance(data, dict) else None
+            if not isinstance(raw_restrictions, list):
+                raise ValueError("Invalid profile restrictions response")
+            for entry in raw_restrictions:
+                if not isinstance(entry, dict) or entry.keys() != {"index", "quote"}:
+                    raise ValueError("Invalid profile restriction entry")
+                r_index, r_quote = entry["index"], entry["quote"]
+                if (type(r_index) is not int or not 0 <= r_index < len(observations)
+                        or not isinstance(r_quote, str) or not r_quote.strip()):
+                    raise ValueError("Invalid profile use restriction")
+                source_text = observations[r_index][0].text
+                if not source_text or r_quote not in source_text:
+                    raise ValueError("Unverified profile use restriction")
+                restrictions.append((r_index, r_quote))
+                restricted_messages.add(r_index)
         if review_omissions:
             if not isinstance(reports, dict) or set(reports) != set(message_keys):
                 raise ValueError("Expected a profile review verdict for every omitted message")
@@ -371,6 +455,8 @@ class ProfileReviewer(BatchReviewer):
             if (type(index) is not int or not 0 <= index < len(observations)
                     or not isinstance(predicate, str) or predicate not in labels):
                 raise ValueError("Invalid profile label or message index")
+            if not self.extract_spans and index in restricted_messages:
+                continue
             text = observations[index][0].text
             assert text
             start, end = 0, len(text)
@@ -393,7 +479,7 @@ class ProfileReviewer(BatchReviewer):
             if any(not contains_term(condition_evidence, value) for value in conditions.values()):
                 continue
             proposals.append(_ProfileReport((index, start, end), predicate, conditions))
-        return _distinct_reports(proposals)
+        return _distinct_reports(proposals), restrictions
 
     async def _confirm(
         self, observations: Sequence[tuple[Source, ChangeEvent]],
