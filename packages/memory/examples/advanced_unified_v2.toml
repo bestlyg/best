@@ -37,6 +37,11 @@ plugin_id = "host.scorer"
 
 [bindings.ordered_excerpts]
 plugin_id = "session.compose"
+options = { projected_sources_only = true }
+dependencies = { store = "store", delegate = "adjacent_messages" }
+
+[bindings.adjacent_messages]
+plugin_id = "session.compose"
 options = { group_adjacent = true }
 dependencies = { store = "store", delegate = "retained_neighbors" }
 

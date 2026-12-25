@@ -25,9 +25,14 @@ from best_memory import (
     SourceRef,
     SpaceRef,
 )
-from best_memory.models import Evidence
+from best_memory.models import Evidence, TextSpan
 from best_memory.plugins.retrieval.composition import BudgetComposer, CompositionConfig
-from best_memory.plugins.retrieval.session import SessionCohesionComposer, SessionCohesionConfig
+from best_memory.plugins.retrieval.session import (
+    SessionCohesionComposer,
+    SessionCohesionConfig,
+    SessionComposer,
+    SessionConfig,
+)
 from best_memory.recall_session import RecallRequest
 from best_memory.runtime import PluginBinding
 
@@ -336,6 +341,33 @@ class SessionCohesionTests(unittest.IsolatedAsyncioTestCase):
                 _ev(op_a1.ref, op_a1.text or "", 0.2),
             ])
             self.assertEqual(calls, ["dialogue", "cohesive"])
+
+            # 叠加 projected_sources_only 外层后：
+            # 1) 截断摘录（带 spans）按原序号恢复时间先后（避免冲突更新倒序）；
+            # 2) 完整原话（无 spans）保持 group_adjacent 成对顺序不变。
+            s_a0 = Source(SourceRef(space, "inline", "doc:0", "1"), {"session": "doc", "ordinal": 0}, "u", now, "old fact")
+            s_a5 = Source(SourceRef(space, "inline", "doc:5", "1"), {"session": "doc", "ordinal": 5}, "u", now, "new fact")
+            await memory.engine.observe(access, space, [s_a0, s_a5])
+            stacked = SessionComposer(
+                memory.engine.store,
+                SessionComposer(
+                    memory.engine.store,
+                    BudgetComposer(CompositionConfig()),
+                    config=SessionConfig(group_adjacent=True),
+                ),
+                config=SessionConfig(projected_sources_only=True),
+            )
+            excerpts_out = await stacked.compose(req, [
+                replace(_ev(s_a5.ref, "new fact", 1.0), spans=(TextSpan(0, 8),)),
+                replace(_ev(s_a0.ref, "old fact", 0.9), spans=(TextSpan(0, 8),)),
+            ])
+            self.assertEqual([item.ref for item in excerpts_out], [s_a0.ref, s_a5.ref])
+            full_out = await stacked.compose(req, [
+                _ev(mid_a1.ref, mid_a1.text or "", 1.0),
+                _ev(mid_b2.ref, mid_b2.text or "", 0.9),
+                _ev(mid_a2.ref, mid_a2.text or "", 0.2),
+            ])
+            self.assertEqual([item.ref for item in full_out], [mid_a1.ref, mid_a2.ref, mid_b2.ref])
 
 if __name__ == "__main__":
     unittest.main()
