@@ -902,6 +902,9 @@ try {
           await page.locator(".vfs-home .rp-header-anchor:visible").count(),
           0,
         );
+        assert.equal(await page.locator(".vfs-home .pg-pillars-grid > a").count(), 3);
+        assert.equal(await page.locator(".vfs-home .vfs-focus-grid > a").count(), 4);
+        assert.equal(await page.locator(".vfs-home .pg-grid > section").count(), 4);
         const view = page.locator(".vfs-preview");
         await view.getByRole("button", { name: "TypeScript" }).click();
         await view.getByRole("button", { name: /report.txt/ }).click();
@@ -918,6 +921,7 @@ try {
       }
       if (path === "sandbox") {
         const home = page.locator("main.bridge-home");
+        assert.equal(await home.locator(".pg-grid > section").count(), 6);
         const columns = home.locator(".bh-columns > div");
         assert.equal(await columns.count(), 3);
         const columnBounds = await columns.evaluateAll((items) =>

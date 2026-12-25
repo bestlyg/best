@@ -6,6 +6,7 @@ description: 面向 AI Agent 的沙箱桥接层。通过统一的虚拟文件系
 
 import { withBase } from "@rspress/core/runtime"
 import BridgeHome from "../theme/BridgeHome"
+import { ProductGuideGrid, sandboxSections } from "../theme/ProductGuide"
 
 <main className="bridge-home">
 <BridgeHome />
@@ -49,7 +50,7 @@ BestSandbox 是应用和沙箱之间的桥接层。Python 和 TypeScript 共用�
 
 <nav aria-label="快速导航">
 <a href={withBase("/guide")}>快速接入</a>
-<a href={withBase("/concepts")}>核心概念</a>
+<a href={withBase("/concepts/bridge")}>设计理念</a>
 <a href={withBase("/architecture#paths")}>架构与执行流程</a>
 <a href={withBase("/harness")}>Agent 接入</a>
 <a href={withBase("/backends")}>执行后端对比</a>
@@ -59,6 +60,13 @@ BestSandbox 是应用和沙箱之间的桥接层。Python 和 TypeScript 共用�
 <a href={withBase("/api/typescript")}>TypeScript API</a>
 <a href={withBase("/sandbox/llms.txt")}>AI 纯文本指南</a>
 </nav>
+
+<div className="bh-directory" id="directory">
+
+## 完整文档地图（6 大模块）
+
+<ProductGuideGrid sections={sandboxSections} tone="sandbox" ariaLabel="BestSandbox 文档地图" />
+</div>
 
 </section>
 </main>

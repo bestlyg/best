@@ -7,6 +7,7 @@ description: 用 Python 或 TypeScript 将目录、HTTP、Git 和数据库组织
 import { withBase } from "@rspress/core/runtime"
 import FilePreview from "../theme/FilePreview"
 import { Arrow } from "../theme/ProductDirectory"
+import { ProductGuideGrid, VfsPillars, vfsSections } from "../theme/ProductGuide"
 
 <main className="product-home vfs-home">
 <section className="product-hero">
@@ -25,11 +26,14 @@ import { Arrow } from "../theme/ProductDirectory"
 </div>
 <FilePreview />
 </section>
+
+<VfsPillars />
+
 <section className="product-intro">
 
 ## 从四个核心问题入手
 
-<div className="product-chapters">
+<div className="product-chapters vfs-focus-grid">
 <a href={withBase("/vfs/volumes")}>
 <h3>接入数据源 <Arrow /></h3>
 <p>用 Memory、Directory、HTTP、OpenDAL、Git、ZIP 或 SQLite 卷对接文件，按需安装对应驱动。</p>
@@ -42,14 +46,25 @@ import { Arrow } from "../theme/ProductDirectory"
 <h3>权限与并发版本 <Arrow /></h3>
 <p>用卷能力和路径规则限制读写范围，基于版本令牌提交修改，避免覆盖并发更新。</p>
 </a>
+<a href={withBase("/vfs/io")}>
+<h3>大文件、缓存与快照 <Arrow /></h3>
+<p>按字节区间分块读写，配置内存预算与 TTL 缓存，生成可跨语言迁移的目录快照。</p>
+</a>
 </div>
 
 <nav aria-label="BestVFS 开发参考">
 <a href={withBase("/vfs/architecture")}>架构与路径解析</a>
-<a href={withBase("/vfs/io")}>大文件、缓存与快照</a>
+<a href={withBase("/vfs/api")}>Python / TS API</a>
 <a href={withBase("/vfs/sandbox")}>接入 BestSandbox</a>
 <a href={withBase("/memory/vfs")}>与 BestMemory 组合</a>
 <a href={withBase("/vfs/llms.txt")}>AI 纯文本指南</a>
 </nav>
+</section>
+
+<section className="memory-directory" id="directory">
+
+## 完整文档地图（4 大模块）
+
+<ProductGuideGrid sections={vfsSections} tone="vfs" ariaLabel="BestVFS 文档地图" />
 </section>
 </main>

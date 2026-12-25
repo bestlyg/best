@@ -1,0 +1,190 @@
+.pg-grid,
+.pg-pillars {
+  --pg-accent: #205dcc;
+  --pg-tint: color-mix(in srgb, var(--pg-accent) 8%, var(--rp-c-bg));
+}
+.pg-grid[data-tone="vfs"],
+.pg-pillars[data-tone="vfs"] {
+  --pg-accent: #007b69;
+}
+.pg-grid[data-tone="sandbox"],
+.pg-pillars[data-tone="sandbox"] {
+  --pg-accent: #205dcc;
+}
+.rp-dark .pg-grid[data-tone="vfs"],
+.rp-dark .pg-pillars[data-tone="vfs"] {
+  --pg-accent: #66deca;
+}
+.rp-dark .pg-grid[data-tone="sandbox"],
+.rp-dark .pg-pillars[data-tone="sandbox"] {
+  --pg-accent: #90baff;
+}
+
+/* Shared 3-pillar manifesto strip matching BestMemory family style */
+.pg-pillars {
+  margin: 12px 0 28px;
+  padding: 26px 28px;
+  border-radius: 18px;
+  border: 1px solid
+    color-mix(in srgb, var(--pg-accent) 26%, var(--rp-c-divider));
+  background: linear-gradient(
+    115deg,
+    color-mix(in srgb, var(--pg-accent) 8%, var(--rp-c-bg)) 0%,
+    var(--rp-c-bg) 55%,
+    color-mix(in srgb, var(--pg-accent) 4%, var(--rp-c-bg)) 100%
+  );
+}
+.pg-eyebrow {
+  display: inline-block;
+  font: 700 11.5px/1.2 monospace;
+  letter-spacing: 0.08em;
+  color: var(--pg-accent);
+  text-transform: uppercase;
+}
+.pg-pillars-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-bottom: 18px;
+}
+.pg-pillars-head h2 {
+  margin: 4px 0 0;
+  font-size: 26px;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+.pg-pillars-more {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 15px;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  background: var(--pg-tint);
+  color: var(--pg-accent);
+  border: 1px solid
+    color-mix(in srgb, var(--pg-accent) 30%, var(--rp-c-divider));
+}
+.pg-pillars-more:hover {
+  border-color: var(--pg-accent);
+  text-decoration: none;
+}
+.pg-pillars-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.pg-pillars-grid > a {
+  display: block;
+  padding: 16px 18px;
+  border-radius: 13px;
+  border: 1px solid var(--rp-c-divider);
+  background: var(--rp-c-bg);
+  color: var(--rp-c-text-1);
+  text-decoration: none;
+  transition:
+    border-color 0.16s,
+    transform 0.14s,
+    box-shadow 0.16s;
+}
+.pg-pillars-grid > a:is(:hover, :focus-visible) {
+  border-color: var(--pg-accent);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--pg-accent) 12%, transparent);
+  outline: none;
+  text-decoration: none;
+}
+.pg-p-num {
+  font: 700 12px/1 monospace;
+  color: var(--pg-accent);
+}
+.pg-pillars-grid h3 {
+  margin: 6px 0 6px;
+  font-size: 16.5px;
+  font-weight: 680;
+}
+.pg-pillars-grid p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--rp-c-text-2);
+}
+
+/* Complete document map grid */
+.pg-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 285px), 1fr));
+  gap: 24px 36px;
+  margin-top: 16px;
+}
+.pg-grid section {
+  border-top: 1px solid var(--rp-c-divider);
+  padding-top: 16px;
+}
+.pg-grid h3 {
+  font-size: 18px;
+  margin: 0 0 6px;
+}
+.pg-grid h3 span {
+  font: 500 13px monospace;
+  color: var(--pg-accent);
+  margin-right: 10px;
+}
+.pg-grid p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--rp-c-text-2);
+}
+.pg-grid ul {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+}
+.pg-grid a {
+  display: flex;
+  justify-content: space-between;
+  padding: 7px 0;
+  font-size: 15px;
+  color: var(--rp-c-text-1);
+  text-decoration: none;
+}
+.pg-grid a::after {
+  content: "›";
+  color: var(--pg-accent);
+}
+.pg-grid a:is(:hover, :focus-visible) {
+  color: var(--pg-accent);
+  text-decoration: underline;
+}
+
+.vfs-home .vfs-focus-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.bh-directory {
+  margin-top: 48px;
+  padding-top: 12px;
+}
+.bh-directory h2 {
+  font-size: 24px;
+  margin: 0 0 6px;
+}
+
+@media (max-width: 820px) {
+  .pg-pillars-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 720px) {
+  .vfs-home .vfs-focus-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 520px) {
+  .pg-pillars {
+    padding: 16px;
+  }
+}
