@@ -1,0 +1,391 @@
+{
+  "package": "BestMemory",
+  "count": 50,
+  "groups": [
+    {
+      "title": "入口与装配配置",
+      "items": [
+        {
+          "name": "BestMemory",
+          "slug": "bestmemory",
+          "kind": "类",
+          "ts": "BestMemory",
+          "summary": "按默认值、TOML、环境变量和显式配置的优先顺序装配一个记忆服务实例。"
+        },
+        {
+          "name": "EngineConfig",
+          "slug": "engineconfig",
+          "kind": "数据类",
+          "ts": "EngineConfig",
+          "summary": "描述一次装配所需的插件绑定，以及引擎各端口、来源连接、视图和调度配置。"
+        },
+        {
+          "name": "create_memory",
+          "slug": "create-memory",
+          "kind": "函数",
+          "ts": "createMemory",
+          "summary": "默认只使用进程内存；formation 显式启用官方经历及可选模型整理。"
+        },
+        {
+          "name": "assemble",
+          "slug": "assemble",
+          "kind": "函数",
+          "ts": null,
+          "summary": "按 `EngineConfig`、配置映射或默认设置实例化完整的插件装配与 `MemoryEngine`。"
+        },
+        {
+          "name": "load_config",
+          "slug": "load-config",
+          "kind": "函数",
+          "ts": "loadConfig",
+          "summary": "从 TOML 或 JSON 文件读取并解析 `EngineConfig`。"
+        },
+        {
+          "name": "resolve_config",
+          "slug": "resolve-config",
+          "kind": "函数",
+          "ts": "resolveConfig",
+          "summary": "解析在线装配供部署预检，实际依赖由运行时登记。"
+        },
+        {
+          "name": "config_from_mapping",
+          "slug": "config-from-mapping",
+          "kind": "函数",
+          "ts": null,
+          "summary": "只解析通用配置，插件专属参数由其注册模型校验。"
+        },
+        {
+          "name": "RuntimeState",
+          "slug": "runtimestate",
+          "kind": "枚举",
+          "ts": "RuntimeState",
+          "summary": "标记引擎从初始化、接收请求到排空和关闭的阶段。"
+        }
+      ]
+    },
+    {
+      "title": "核心引擎与追踪",
+      "items": [
+        {
+          "name": "MemoryEngine",
+          "slug": "memoryengine",
+          "kind": "类",
+          "ts": "MemoryEngine",
+          "summary": "在宿主授予的空间内协调来源观察、版本发布、证据回读和多通道召回。"
+        },
+        {
+          "name": "WaitFor",
+          "slug": "waitfor",
+          "kind": "枚举",
+          "ts": "WaitFor",
+          "summary": "指定写入调用返回前需要完成的阶段，可等待提交、派生处理或索引同步。"
+        },
+        {
+          "name": "RecallTrace",
+          "slug": "recalltrace",
+          "kind": "类",
+          "ts": "RecallTrace",
+          "summary": "按请求保存阶段计数、耗时及可选组装判断，不收集正文、查询或来源标识。"
+        }
+      ]
+    },
+    {
+      "title": "空间与授权范围",
+      "items": [
+        {
+          "name": "SpaceRef",
+          "slug": "spaceref",
+          "kind": "数据类",
+          "ts": "SpaceRef",
+          "summary": "租户内的空间标识；空间与用户或项目的对应关系由宿主定义。"
+        },
+        {
+          "name": "ReadScope",
+          "slug": "readscope",
+          "kind": "数据类",
+          "ts": "ReadScope",
+          "summary": "可信入口解析出的本次有效读取范围，普通读取不依赖目录视图。"
+        },
+        {
+          "name": "AccessContext",
+          "slug": "accesscontext",
+          "kind": "数据类",
+          "ts": "AccessContext",
+          "summary": "一次操作的授权上下文，可读与可写空间分别由宿主授予。"
+        }
+      ]
+    },
+    {
+      "title": "来源与版本契约",
+      "items": [
+        {
+          "name": "Source",
+          "slug": "source",
+          "kind": "数据类",
+          "ts": "Source",
+          "summary": "一次带版本的来源观察。locator 供提供方回读，text 可按策略省略。"
+        },
+        {
+          "name": "SourceRef",
+          "slug": "sourceref",
+          "kind": "数据类",
+          "ts": "SourceRef",
+          "summary": "通过空间、连接、来源 ID 和提供方版本定位一次原始观察。"
+        },
+        {
+          "name": "SourceConnection",
+          "slug": "sourceconnection",
+          "kind": "数据类",
+          "ts": "SourceConnection",
+          "summary": "将宿主的连接标识绑定到来源提供方，并携带其配置和数据使用策略。"
+        },
+        {
+          "name": "SourcePolicy",
+          "slug": "sourcepolicy",
+          "kind": "数据类",
+          "ts": "SourcePolicy",
+          "summary": "按连接约束引用、正文、索引和派生数据的留存，以及使用时是否重新鉴权。"
+        },
+        {
+          "name": "SourceWriteCondition",
+          "slug": "sourcewritecondition",
+          "kind": "数据类",
+          "ts": null,
+          "summary": "来源写入前置条件。None 表示此前未登记过该对象。"
+        },
+        {
+          "name": "SourceQuery",
+          "slug": "sourcequery",
+          "kind": "数据类",
+          "ts": "SourceQuery",
+          "summary": "宿主为本次召回选择的空间、已注册连接及提供方查询参数。"
+        },
+        {
+          "name": "SourceReadResult",
+          "slug": "sourcereadresult",
+          "kind": "数据类",
+          "ts": "SourceReadResult",
+          "summary": "一条来源的回读结果，ref 指向请求版本，actual_version 标识实际读取的版本。"
+        },
+        {
+          "name": "SourceSelector",
+          "slug": "sourceselector",
+          "kind": "数据类",
+          "ts": "SourceSelector",
+          "summary": "标明直接来源中被引用的一部分，同一来源可有多处引用。"
+        },
+        {
+          "name": "SourceTimeWindow",
+          "slug": "sourcetimewindow",
+          "kind": "数据类",
+          "ts": "SourceTimeWindow",
+          "summary": "宿主声明同空间、同连接的来源记录时间范围，左闭右开。"
+        },
+        {
+          "name": "SourcePositionRange",
+          "slug": "sourcepositionrange",
+          "kind": "数据类",
+          "ts": null,
+          "summary": "按会话内序号查询当前来源，采用左闭右开区间。"
+        }
+      ]
+    },
+    {
+      "title": "记忆、断言与修订",
+      "items": [
+        {
+          "name": "MemoryRecord",
+          "slug": "memoryrecord",
+          "kind": "数据类",
+          "ts": "MemoryRecord",
+          "summary": "记忆版本的正文、有效期及同空间的来源和父版本。"
+        },
+        {
+          "name": "MemoryRef",
+          "slug": "memoryref",
+          "kind": "数据类",
+          "ts": "MemoryRef",
+          "summary": "定位空间内一条记忆的具体版本，版本号从 1 开始。"
+        },
+        {
+          "name": "Layer",
+          "slug": "layer",
+          "kind": "枚举",
+          "ts": "Layer",
+          "summary": "内置类型名称。宿主可在依赖策略中注册其他字符串类型。"
+        },
+        {
+          "name": "Revision",
+          "slug": "revision",
+          "kind": "数据类",
+          "ts": "Revision",
+          "summary": "一次发布请求，以 expected_version 检查并发修改，以 operation_id 识别重试。"
+        },
+        {
+          "name": "Claim",
+          "slug": "claim",
+          "kind": "数据类",
+          "ts": "Claim",
+          "summary": "一条可查询的结构化断言，用谓词、JSON 值和限定条件表达。"
+        },
+        {
+          "name": "ClaimQuery",
+          "slug": "claimquery",
+          "kind": "数据类",
+          "ts": null,
+          "summary": "按谓词筛选结构化断言，可限定主体、限定字段及精确字符串值。"
+        },
+        {
+          "name": "UseRestriction",
+          "slug": "userestriction",
+          "kind": "数据类",
+          "ts": null,
+          "summary": "已生效的限制及其确切版本。自然语言部分的可入模性取决于全部原始来源。"
+        },
+        {
+          "name": "ChangeEvent",
+          "slug": "changeevent",
+          "kind": "数据类",
+          "ts": "ChangeEvent",
+          "summary": "可按空间和序号重放的变更，记录本次版本、前一版本及触发它的事件。"
+        },
+        {
+          "name": "Candidate",
+          "slug": "candidate",
+          "kind": "数据类",
+          "ts": "Candidate",
+          "summary": "单个召回通道返回的版本引用、相关性分数及可选的多个原文命中区间。"
+        }
+      ]
+    },
+    {
+      "title": "回执、证据与分块",
+      "items": [
+        {
+          "name": "CommitReceipt",
+          "slug": "commitreceipt",
+          "kind": "数据类",
+          "ts": "CommitReceipt",
+          "summary": "已提交操作的版本引用和空间内事件序号，可用于查询下游进度。"
+        },
+        {
+          "name": "OperationProgress",
+          "slug": "operationprogress",
+          "kind": "数据类",
+          "ts": "OperationProgress",
+          "summary": "将提交回执与各消费者的偏移对照，判断哪些消费者已处理到该事件。"
+        },
+        {
+          "name": "Evidence",
+          "slug": "evidence",
+          "kind": "数据类",
+          "ts": "Evidence",
+          "summary": "已核验证据；spans 为空表示全文，request_only 表示宿主仅可在本次请求内使用。"
+        },
+        {
+          "name": "ReadStatus",
+          "slug": "readstatus",
+          "kind": "枚举",
+          "ts": "ReadStatus",
+          "summary": "来源回读结果，区分该版本没有正文和提供方暂不可用。"
+        },
+        {
+          "name": "Expansion",
+          "slug": "expansion",
+          "kind": "数据类",
+          "ts": null,
+          "summary": "绑定补充引用和锚点。指定中间记忆时，路径中每个版本的完整来源链须保持有效。"
+        },
+        {
+          "name": "TextChunk",
+          "slug": "textchunk",
+          "kind": "数据类",
+          "ts": "TextChunk",
+          "summary": "原文切片和可选向量上下文。召回会话可附已核验的来源属性。"
+        },
+        {
+          "name": "TextSpan",
+          "slug": "textspan",
+          "kind": "数据类",
+          "ts": null,
+          "summary": "同一证据版本内的左闭右开字符区间。"
+        },
+        {
+          "name": "VectorChunk",
+          "slug": "vectorchunk",
+          "kind": "数据类",
+          "ts": "VectorChunk",
+          "summary": "某个证据版本中一个分块的向量及字符范围，chunk_no 在该版本内标识分块。"
+        }
+      ]
+    },
+    {
+      "title": "预设、注册表与视图",
+      "items": [
+        {
+          "name": "Preset",
+          "slug": "preset",
+          "kind": "数据类",
+          "ts": "Preset",
+          "summary": "宿主可继承一个已登记的预设。版本限定在当前安装的 SDK 和宿主扩展内解析。"
+        },
+        {
+          "name": "QWEN_PRESET",
+          "slug": "qwen-preset",
+          "kind": "常量",
+          "ts": null,
+          "summary": "面向 `qwen38-27b` 的官方主评估预设实例，继承在线 `advanced` 并配置共享重排器与统一评估边界。"
+        },
+        {
+          "name": "default_config",
+          "slug": "default-config",
+          "kind": "函数",
+          "ts": null,
+          "summary": "返回默认离线预设配置（仅启用原文索引与全文检索，无外部模型依赖）。"
+        },
+        {
+          "name": "recommended_config",
+          "slug": "recommended-config",
+          "kind": "函数",
+          "ts": null,
+          "summary": "固定通用召回装配。宿主提供 host.embedding，全文与向量通道都按来源版本交付。"
+        },
+        {
+          "name": "advanced_config",
+          "slug": "advanced-config",
+          "kind": "函数",
+          "ts": null,
+          "summary": "按能力装配对话形成和检索。离线使用经历与全文，有模型时提取画像并启用混合检索。"
+        },
+        {
+          "name": "builtin_registry",
+          "slug": "builtin-registry",
+          "kind": "函数",
+          "ts": "builtinRegistry",
+          "summary": "登记官方插件，实例化由宿主选定的绑定决定。"
+        },
+        {
+          "name": "core_registry",
+          "slug": "core-registry",
+          "kind": "函数",
+          "ts": null,
+          "summary": "仅登记语义库、正文、来源及通用调度的基础实现。"
+        },
+        {
+          "name": "MemoryViewVolume",
+          "slug": "memoryviewvolume",
+          "kind": "类",
+          "ts": "MemoryViewVolume",
+          "summary": "Read-only projection of a single authorized view. Never reuse across requests."
+        },
+        {
+          "name": "VolumeMemoryFileStore",
+          "slug": "volumememoryfilestore",
+          "kind": "类",
+          "ts": "VolumeMemoryFileStore",
+          "summary": "Store bodies on a dedicated volume with conditional creation and digest checks."
+        }
+      ]
+    }
+  ]
+}

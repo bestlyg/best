@@ -50,24 +50,14 @@ export const PRODUCT_NAV: Record<ProductKey, NavEntry[]> = {
     {
       text: "快速开始",
       link: "/vfs/guide",
-      activeMatch: "^/vfs/(guide|architecture)",
+      activeMatch: "^/vfs/(guide|architecture|sandbox)",
     },
     {
-      text: "卷与合并",
+      text: "卷与权限",
       link: "/vfs/volumes",
-      activeMatch: "^/vfs/(volumes|union)",
-    },
-    {
-      text: "权限与 I/O",
-      link: "/vfs/permissions",
-      activeMatch: "^/vfs/(permissions|io)",
+      activeMatch: "^/vfs/(volumes|union|permissions|io)",
     },
     { text: "API 手册", link: "/vfs/api", activeMatch: "^/vfs/api" },
-    {
-      text: "接入沙箱",
-      link: "/vfs/sandbox",
-      activeMatch: "^/vfs/sandbox",
-    },
     { text: "AI 纯文本", link: "/vfs/llms.txt" },
   ],
   sandbox: [

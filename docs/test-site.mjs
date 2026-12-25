@@ -39,6 +39,12 @@ const pages = [...files.keys()].sort();
 const catalog = JSON.parse(await readFile("theme/memory-catalog.json", "utf8"));
 const pluginPaths = catalog.rows.map(p => "memory/plugins/" + p.slug).sort();
 assert.deepEqual(pages.filter(p => p.startsWith("memory/plugins/")), pluginPaths);
+const vfsApiCatalog = JSON.parse(await readFile("theme/vfs-api-catalog.json", "utf8"));
+const vfsApiPaths = vfsApiCatalog.groups.flatMap(g => g.items.map(i => "vfs/api/" + i.slug)).sort();
+assert.deepEqual(pages.filter(p => p.startsWith("vfs/api/")), vfsApiPaths);
+const memoryApiCatalog = JSON.parse(await readFile("theme/memory-api-catalog.json", "utf8"));
+const memoryApiPaths = memoryApiCatalog.groups.flatMap(g => g.items.map(i => "memory/api/" + i.slug)).sort();
+assert.deepEqual(pages.filter(p => p.startsWith("memory/api/")), memoryApiPaths);
 const isVfs = (path) => path === "vfs" || path.startsWith("vfs/");
 const isMemory = (path) => path === "memory" || path.startsWith("memory/");
 const isBlog = (path) => path === "blog" || path.startsWith("blog/");
@@ -536,7 +542,12 @@ try {
         const directory = home.locator(".memory-guide a");
         assert.deepEqual(
           (await directory.evaluateAll(links => links.map(a => a.pathname))).sort(),
-          pages.filter(p => p.startsWith("memory/") && !p.startsWith("memory/plugins/"))
+          pages.filter(
+            p =>
+              p.startsWith("memory/") &&
+              !p.startsWith("memory/plugins/") &&
+              !p.startsWith("memory/api/"),
+          )
             .map(p => prefix + p),
           "Product directory covers each Memory guide once",
         );
@@ -891,7 +902,7 @@ try {
           if (isMemory(path)) {
             assert.ok(navTexts.includes("预设方案") && navTexts.includes("基准成绩"), path + " memory nav");
           } else if (isVfs(path)) {
-            assert.ok(navTexts.includes("卷与合并") && navTexts.includes("API 手册"), path + " vfs nav");
+            assert.ok(navTexts.includes("卷与权限") && navTexts.includes("API 手册"), path + " vfs nav");
           } else {
             assert.ok(navTexts.includes("执行后端") && navTexts.includes("Playground"), path + " sandbox nav");
           }
@@ -1268,12 +1279,10 @@ try {
         if (href.startsWith(base)) links.push({ path, href });
       }
       const sectionSidebars = {
-        // BestVFS: 5 independent top-nav sections
-        "vfs/guide": ["vfs/architecture", "vfs/guide"],
-        "vfs/volumes": ["vfs/union", "vfs/volumes"],
-        "vfs/permissions": ["vfs/io", "vfs/permissions"],
-        "vfs/api": ["vfs/api"],
-        "vfs/sandbox": ["vfs/sandbox"],
+        // BestVFS: 3 independent top-nav sections (including 26 per-symbol API pages)
+        "vfs/guide": ["vfs/architecture", "vfs/guide", "vfs/sandbox"],
+        "vfs/volumes": ["vfs/io", "vfs/permissions", "vfs/union", "vfs/volumes"],
+        "vfs/api": ["vfs/api", ...vfsApiPaths].sort(),
         // BestMemory: 7 independent top-nav sections
         "memory/philosophy": ["memory/philosophy"],
         "memory/guide": [
@@ -1308,11 +1317,12 @@ try {
         ].sort(),
         "memory/api": [
           "memory/api",
+          ...memoryApiPaths,
           "memory/code",
           "memory/configuration",
           "memory/deployment",
           "memory/structures",
-        ],
+        ].sort(),
         "memory/benchmarks": ["memory/benchmarks", "memory/parity"],
         // BestSandbox: 5 independent doc top-nav sections (+ 3 reference manuals below)
         guide: [

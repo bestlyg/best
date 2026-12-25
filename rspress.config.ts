@@ -29,6 +29,7 @@ const vfsStartSidebar: SidebarGroup[] = [
     [
       ["快速开始", "/vfs/guide"],
       ["架构与路径", "/vfs/architecture"],
+      ["接入 BestSandbox", "/vfs/sandbox"],
     ],
     false,
   ),
@@ -43,9 +44,6 @@ const vfsVolumesSidebar: SidebarGroup[] = [
     ],
     false,
   ),
-];
-
-const vfsPermissionsSidebar: SidebarGroup[] = [
   chapter(
     "权限与 I/O",
     [
@@ -54,14 +52,6 @@ const vfsPermissionsSidebar: SidebarGroup[] = [
     ],
     false,
   ),
-];
-
-const vfsApiSidebar: SidebarGroup[] = [
-  chapter("API 手册", [["Python 与 TypeScript API", "/vfs/api"]], false),
-];
-
-const vfsSandboxSidebar: SidebarGroup[] = [
-  chapter("接入沙箱", [["接入 BestSandbox", "/vfs/sandbox"]], false),
 ];
 
 const sandboxGuideSidebar: SidebarGroup[] = [
@@ -180,10 +170,16 @@ const sandboxVolumesSidebar: SidebarGroup[] = [
 
 const sandboxAgentsSidebar: SidebarGroup[] = [
   chapter(
-    "Agent 接入",
+    "通用工具与参数",
     [
       ["绑定已有工具", "/harness"],
       ["让 Agent 调节沙盒参数", "/agents/sandbox-manager"],
+    ],
+    false,
+  ),
+  chapter(
+    "框架集成",
+    [
       ["LangChain", "/agents/langchain"],
       ["DeepSeek Harness", "/agents/dsh"],
       ["DSH 会话与执行环境", "/agents/dsh-native"],
@@ -252,6 +248,23 @@ const memoryCatalog = JSON.parse(readFileSync("theme/memory-catalog.json", "utf8
   groups: string[];
   rows: { group: string; id: string; slug: string; title: string }[];
 };
+const vfsApiCatalog = JSON.parse(readFileSync("theme/vfs-api-catalog.json", "utf8")) as {
+  groups: { title: string; items: { name: string; slug: string }[] }[];
+};
+const memoryApiCatalog = JSON.parse(readFileSync("theme/memory-api-catalog.json", "utf8")) as {
+  groups: { title: string; items: { name: string; slug: string }[] }[];
+};
+
+const vfsApiSidebar: SidebarGroup[] = [
+  chapter("API 总览", [["Python 与 TypeScript API", "/vfs/api"]], false),
+  ...vfsApiCatalog.groups.map(({ title, items }, index) =>
+    chapter(
+      title,
+      items.map((item) => [item.name, "/vfs/api/" + item.slug]),
+      index > 1,
+    ),
+  ),
+];
 
 const memoryPhilosophySidebar: SidebarGroup[] = [
   chapter(
@@ -284,10 +297,16 @@ const memoryStartSidebar: SidebarGroup[] = [
 
 const memoryArchitectureSidebar: SidebarGroup[] = [
   chapter(
-    "架构与概念",
+    "核心架构与对象",
     [
       ["系统架构、API 与事件钩子", "/memory/architecture"],
       ["核心对象：空间、来源、记忆与证据", "/memory/concepts"],
+    ],
+    false,
+  ),
+  chapter(
+    "记忆分层、权限与视图",
+    [
       ["记忆分层（L0–L3）：来源到技能", "/memory/layers"],
       ["版本控制与权限模型", "/memory/access"],
       ["视图层与上下文注入", "/memory/views"],
@@ -298,9 +317,15 @@ const memoryArchitectureSidebar: SidebarGroup[] = [
 
 const memoryPresetsSidebar: SidebarGroup[] = [
   chapter(
-    "预设方案",
+    "预设总览",
     [
       ["预设选型与模型依赖", "/memory/presets"],
+    ],
+    false,
+  ),
+  chapter(
+    "官方预设详情",
+    [
       ["qwen38-27b（主评估预设）", "/memory/presets/qwen38-27b"],
       ["default（原文检索）", "/memory/presets/default"],
       ["recommended（混合检索）", "/memory/presets/recommended"],
@@ -334,21 +359,22 @@ const memoryPluginsSidebar: SidebarGroup[] = [
 
 const memoryApiSidebar: SidebarGroup[] = [
   chapter(
-    "API 与配置",
+    "总览与运维",
     [
       ["双语言 API 与调用参数", "/memory/api"],
       ["数据结构与返回值", "/memory/structures"],
       ["配置文件与留存策略", "/memory/configuration"],
-    ],
-    false,
-  ),
-  chapter(
-    "源码与运维",
-    [
       ["引擎源码、调用链与存储", "/memory/code"],
       ["部署、调度、观测与排错", "/memory/deployment"],
     ],
     false,
+  ),
+  ...memoryApiCatalog.groups.map(({ title, items }, index) =>
+    chapter(
+      title,
+      items.map((item) => [item.name, "/memory/api/" + item.slug]),
+      index > 1,
+    ),
   ),
 ];
 
@@ -450,11 +476,15 @@ export default defineConfig({
       "/configurator": [],
       "/sandbox": [],
       "/vfs": [],
-      ...bindSidebar(["/vfs/guide", "/vfs/architecture"], vfsStartSidebar),
-      ...bindSidebar(["/vfs/volumes", "/vfs/union"], vfsVolumesSidebar),
-      ...bindSidebar(["/vfs/permissions", "/vfs/io"], vfsPermissionsSidebar),
+      ...bindSidebar(
+        ["/vfs/guide", "/vfs/architecture", "/vfs/sandbox"],
+        vfsStartSidebar,
+      ),
+      ...bindSidebar(
+        ["/vfs/volumes", "/vfs/union", "/vfs/permissions", "/vfs/io"],
+        vfsVolumesSidebar,
+      ),
       ...bindSidebar(["/vfs/api"], vfsApiSidebar),
-      ...bindSidebar(["/vfs/sandbox"], vfsSandboxSidebar),
       "/memory": [],
       ...bindSidebar(["/memory/philosophy"], memoryPhilosophySidebar),
       ...bindSidebar(

@@ -8,7 +8,7 @@
     "deps:check": "uv run --no-project python scripts/check_dependencies.py",
     "build": "pnpm run build:sandbox && pnpm --filter best-memory run build",
     "test": "pnpm run test:sandbox && pnpm --filter best-vfs run test && pnpm --filter best-memory run test && node --test integration/memory-sandbox.test.mjs",
-    "docs:memory": "uv run --no-project python scripts/memory_reference.py",
+    "docs:memory": "uv run --no-project python scripts/memory_reference.py && uv run --no-project python scripts/sdk_api_reference.py",
     "docs:dev": "pnpm run docs:memory && pnpm run build:console && rspress dev",
     "docs:api": "pnpm run build && uv run --no-project node scripts/api_reference.mjs",
     "docs:toml": "uv run --no-project python scripts/toml_reference.py",

@@ -2,6 +2,8 @@
 
 [快速开始](./guide)使用独立包。Python 从 `best_vfs` 导入，TypeScript 从 `best-vfs` 导入。这里列出文件 SDK 的入口、类型、方法和返回值。会话、执行后端和脚本接口见 [BestSandbox](../sandbox)。
 
+> 左侧导航已按功能分组拆出全部 **26 个公开符号的独立 API 详页**（构造参数、字段类型、方法签名与源码定位），可从 [`VirtualFileSystem`](./api/virtualfilesystem)、[`Volume`](./api/volume)、[`VolumeCapabilities`](./api/volumecapabilities) 或左侧目录直接进入。
+
 ## 创建文件树
 
 ```python

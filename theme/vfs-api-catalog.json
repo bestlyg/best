@@ -1,0 +1,218 @@
+{
+  "package": "BestVFS",
+  "count": 26,
+  "groups": [
+    {
+      "title": "文件系统与权限",
+      "items": [
+        {
+          "name": "VirtualFileSystem",
+          "slug": "virtualfilesystem",
+          "kind": "类",
+          "ts": "VirtualFileSystem",
+          "summary": "统一的异步虚拟文件系统入口，将绝对 POSIX 路径路由到对应挂载卷，并在读取与写入前执行静态权限与能力校验。"
+        },
+        {
+          "name": "VfsPermissions",
+          "slug": "vfspermissions",
+          "kind": "数据类",
+          "ts": "VfsPermissions",
+          "summary": "静态路径拒绝策略（`deny_read` / `deny_write`），按完整路径段匹配并覆盖所有子孙路径。"
+        }
+      ]
+    },
+    {
+      "title": "卷契约与元数据",
+      "items": [
+        {
+          "name": "Volume",
+          "slug": "volume",
+          "kind": "抽象基类",
+          "ts": "Volume",
+          "summary": "宿主侧文件卷抽象基类。所有内置与自定义卷都实现其相对路径契约。"
+        },
+        {
+          "name": "VolumeCapabilities",
+          "slug": "volumecapabilities",
+          "kind": "数据类",
+          "ts": "VolumeCapabilities",
+          "summary": "声明某个卷允许执行的操作集合（只读、列目录、创建、覆写、删除、重命名、建目录、删目录）。"
+        },
+        {
+          "name": "VolumeEntry",
+          "slug": "volumeentry",
+          "kind": "数据类",
+          "ts": "VolumeEntry",
+          "summary": "列目录返回的单个直接子项元数据（名称、文件或目录类型、可选大小与版本）。"
+        },
+        {
+          "name": "VolumeFileStat",
+          "slug": "volumefilestat",
+          "kind": "数据类",
+          "ts": "VolumeFileStat",
+          "summary": "单文件状态信息，包含是否为目录及可选字节大小与版本标识。"
+        },
+        {
+          "name": "VolumeMounts",
+          "slug": "volumemounts",
+          "kind": "类型别名",
+          "ts": "VolumeMounts",
+          "summary": "顶层绝对路径到 `Volume` 实例的映射类型别名。"
+        }
+      ]
+    },
+    {
+      "title": "存储与数据源卷",
+      "items": [
+        {
+          "name": "MemoryVolume",
+          "slug": "memoryvolume",
+          "kind": "类",
+          "ts": "MemoryVolume",
+          "summary": "进程内内存文件树，带基于内容摘要的版本号，适合隔离工作区与单测。"
+        },
+        {
+          "name": "DirectoryVolume",
+          "slug": "directoryvolume",
+          "kind": "类",
+          "ts": "DirectoryVolume",
+          "summary": "将宿主机私有目录映射为卷，防止路径穿越并支持按能力受控读写。"
+        },
+        {
+          "name": "HttpVolume",
+          "slug": "httpvolume",
+          "kind": "类",
+          "ts": "HttpVolume",
+          "summary": "基于 HTTP `HEAD` / `Range` 的只读远程文件卷，带字节上限与版本校验。"
+        },
+        {
+          "name": "OpenDALVolume",
+          "slug": "opendalvolume",
+          "kind": "类",
+          "ts": "OpenDALVolume",
+          "summary": "可选的 Apache OpenDAL 适配器卷，支持 S3/OSS/GCS 等对象存储。"
+        },
+        {
+          "name": "FsspecVolume",
+          "slug": "fsspecvolume",
+          "kind": "类",
+          "ts": null,
+          "summary": "可选的 Python `fsspec` 文件系统适配器卷。"
+        }
+      ]
+    },
+    {
+      "title": "合并、缓存与视图卷",
+      "items": [
+        {
+          "name": "UnionVolume",
+          "slug": "unionvolume",
+          "kind": "类",
+          "ts": "UnionVolume",
+          "summary": "递归合并多个同名目录卷，支持冲突策略与显式指定唯一写入目标。"
+        },
+        {
+          "name": "UnionConflict",
+          "slug": "unionconflict",
+          "kind": "类型别名",
+          "ts": "UnionConflict",
+          "summary": "`UnionVolume` 的重名冲突处理策略字面量类型（`'error' | 'first' | 'last'`）。"
+        },
+        {
+          "name": "CachedVolume",
+          "slug": "cachedvolume",
+          "kind": "类",
+          "ts": "CachedVolume",
+          "summary": "在只读卷外层增加有界内存缓存与过期时间控制。"
+        },
+        {
+          "name": "CompositeVolume",
+          "slug": "compositevolume",
+          "kind": "类",
+          "ts": "CompositeVolume",
+          "summary": "将多个只读卷拼接为互不重叠的子目录树。"
+        },
+        {
+          "name": "OverlayVolume",
+          "slug": "overlayvolume",
+          "kind": "类",
+          "ts": "OverlayVolume",
+          "summary": "写时复制（CoW）卷：在不修改底层只读卷的前提下隔离当前会话的增删改。"
+        },
+        {
+          "name": "SubVolume",
+          "slug": "subvolume",
+          "kind": "类",
+          "ts": "SubVolume",
+          "summary": "把底层卷的某一个子目录投影为独立的只读根卷。"
+        },
+        {
+          "name": "GeneratedVolume",
+          "slug": "generatedvolume",
+          "kind": "类",
+          "ts": "GeneratedVolume",
+          "summary": "按需调用宿主回调动态渲染只读文件内容。"
+        },
+        {
+          "name": "ManifestVolume",
+          "slug": "manifestvolume",
+          "kind": "类",
+          "ts": "ManifestVolume",
+          "summary": "按宿主显式清单暴露受控文件集合与重命名路径。"
+        }
+      ]
+    },
+    {
+      "title": "归档、Git 与数据库卷",
+      "items": [
+        {
+          "name": "ArchiveVolume",
+          "slug": "archivevolume",
+          "kind": "类",
+          "ts": "ArchiveVolume",
+          "summary": "在内存中读取并校验 ZIP 归档卷，无需解压到宿主机磁盘。"
+        },
+        {
+          "name": "GitVolume",
+          "slug": "gitvolume",
+          "kind": "类",
+          "ts": "GitVolume",
+          "summary": "从本地可信 Git 仓库指定提交只读访问受追踪文件。"
+        },
+        {
+          "name": "DatabaseVolume",
+          "slug": "databasevolume",
+          "kind": "类",
+          "ts": "DatabaseVolume",
+          "summary": "将文件以 BLOB 形式持久化存储在独立 SQLite 数据库与命名空间中。"
+        }
+      ]
+    },
+    {
+      "title": "工具函数与常量",
+      "items": [
+        {
+          "name": "validate_volume_path",
+          "slug": "validate-volume-path",
+          "kind": "函数",
+          "ts": "validateVolumePath",
+          "summary": "校验非空相对 POSIX 路径，拒绝绝对路径、`..` 穿越与非法控制字符。"
+        },
+        {
+          "name": "sha256_digest",
+          "slug": "sha256-digest",
+          "kind": "函数",
+          "ts": null,
+          "summary": "计算字节串的小写十六进制 SHA-256 摘要。"
+        },
+        {
+          "name": "VOLUME_MAX_BYTES",
+          "slug": "volume-max-bytes",
+          "kind": "常量",
+          "ts": "VOLUME_MAX_BYTES",
+          "summary": "单次文件传输默认上限常量（64 MiB）。"
+        }
+      ]
+    }
+  ]
+}
