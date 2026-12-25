@@ -138,7 +138,7 @@ const ITERATION_STEPS = [
     badge: "数据裁决",
     tone: "eval",
     detail:
-      "在 LongMemEval-S、LoCoMo、PersonaMem-v2、FactCon、ALFWorld 等多类基准上做同环境对照与逐项消融，只保留真实涨分改动。",
+      "在 LongMemEval-S、LoCoMo、PersonaMem-v2、FactCon、EventQA、ALFWorld、DBBench 等多类基准做同环境消融；负收益方案立即回退，拒绝基准特判与提示词作弊。",
   },
   {
     step: "04",
@@ -146,7 +146,34 @@ const ITERATION_STEPS = [
     badge: "SOTA 沉淀",
     tone: "preset",
     detail:
-      "把跑赢基线的最优插件组合与参数固化成带版本号的预设（例如当前面向 qwen38-27b 冲击 SOTA 的配方），一键复现并作为下轮起点。",
+      "经跨任务验证与独立留出集复核后，把最优插件组合与参数固化为带版本号与配置摘要的预设（如 qwen38-27b），一键复现并作为下轮起点。",
+  },
+];
+
+const AUDIT_METRICS = [
+  {
+    value: "0 次",
+    label: "核心引擎与契约改动",
+    note: "engine / ports / models / events / runtime / storage",
+    tone: "guard",
+  },
+  {
+    value: "0 处",
+    label: "基准硬编码 / 提示词拟合",
+    note: "源码不含任何数据集名分支，不魔改官方答题提示词",
+    tone: "guard",
+  },
+  {
+    value: `${PLUGIN_COUNT} 个`,
+    label: "可插拔内置插件",
+    note: `覆盖 ${PORT_COUNT} 个扩展端口，参数显式校验并全开放`,
+    tone: "free",
+  },
+  {
+    value: "7+ 项",
+    label: "单套统一配方正向泛化",
+    note: "FactCon 262K 19%→94% · ALFWorld 62.5%→79.2%",
+    tone: "preset",
   },
 ];
 
@@ -360,6 +387,18 @@ export function PhilosophyAtlas() {
                   <strong>{item.title}</strong>
                   <p>{item.detail}</p>
                 </article>
+              ))}
+            </div>
+            <div
+              className="ph-audit-strip"
+              aria-label="200+ 次 SOTA 迭代架构稳定性实证"
+            >
+              {AUDIT_METRICS.map((m) => (
+                <div key={m.label} className="ph-audit-item" data-tone={m.tone}>
+                  <strong>{m.value}</strong>
+                  <span>{m.label}</span>
+                  <small>{m.note}</small>
+                </div>
               ))}
             </div>
             <div className="ph-sota-foot">

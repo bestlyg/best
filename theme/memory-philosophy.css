@@ -440,6 +440,51 @@
   border-color: var(--ph-accent);
 }
 
+.ph-audit-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+.ph-audit-item {
+  --item-c: var(--ph-accent);
+  padding: 12px 13px;
+  border-radius: 11px;
+  border: 1px solid color-mix(in srgb, var(--item-c) 26%, var(--rp-c-divider));
+  background: var(--rp-c-bg);
+}
+.ph-audit-item[data-tone="guard"] {
+  --item-c: var(--ph-green);
+}
+.ph-audit-item[data-tone="free"] {
+  --item-c: var(--ph-accent);
+}
+.ph-audit-item[data-tone="preset"] {
+  --item-c: var(--ph-amber);
+}
+.ph-audit-item strong {
+  display: block;
+  font-size: 20px;
+  line-height: 1.2;
+  font-weight: 750;
+  color: var(--item-c);
+  font-variant-numeric: tabular-nums;
+}
+.ph-audit-item span {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--rp-c-text-1);
+}
+.ph-audit-item small {
+  display: block;
+  margin-top: 3px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--rp-c-text-2);
+}
+
 /* Home page Brand Manifesto Strip */
 .ph-pillars {
   margin: 12px 0 28px;
@@ -531,7 +576,8 @@
     grid-template-columns: 1fr;
   }
   .ph-ladder,
-  .ph-loop-grid {
+  .ph-loop-grid,
+  .ph-audit-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .ph-pillars-grid {
@@ -545,7 +591,8 @@
     padding: 14px;
   }
   .ph-ladder,
-  .ph-loop-grid {
+  .ph-loop-grid,
+  .ph-audit-strip {
     grid-template-columns: 1fr;
   }
 }

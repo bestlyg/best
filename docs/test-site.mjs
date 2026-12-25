@@ -661,6 +661,9 @@ try {
         assert.equal(await atlas.locator(".ph-stage").count(), 4);
         await atlas.getByRole("tab", { name: /AI 迭代冲击 SOTA/ }).click();
         assert.match(await atlas.innerText(), /qwen38-27b/);
+        assert.equal(await atlas.locator(".ph-audit-item").count(), 4);
+        assert.equal(await page.locator("#evidence").count(), 1);
+        assert.equal(await page.locator("#discipline").count(), 1);
       }
       if (path === "memory/plugin-system") {
         const diagram = page.locator(".mp-diagram[data-mode='contracts']");
