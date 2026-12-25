@@ -145,7 +145,11 @@ class MultiActionExampleCompositionTests(unittest.IsolatedAsyncioTestCase):
         bindings = {row["name"]: row for row in merged["bindings"]}
         self.assertEqual(bindings["example_delivery"]["plugin_id"], "action.example.replace_sources")
         self.assertEqual(bindings["example_delivery"]["options"]["max_examples"], 2)
-        self.assertEqual(bindings["ordered_excerpts"]["dependencies"]["delegate"], "projected_session_cohesion")
+        self.assertEqual(bindings["ordered_excerpts"]["options"]["group_adjacent"], True)
+        self.assertEqual(bindings["ordered_excerpts"]["dependencies"]["delegate"], "retained_neighbors")
+        self.assertEqual(bindings["retained_neighbors"]["plugin_id"], "retained_neighbor.compose")
+        self.assertEqual(bindings["retained_neighbors"]["options"]["retain_percent"], 85)
+        self.assertEqual(bindings["retained_neighbors"]["dependencies"]["delegate"], "projected_session_cohesion")
         self.assertEqual(bindings["projected_session_cohesion"]["plugin_id"], "source_projection.compose")
         self.assertEqual(bindings["session_cohesion"]["plugin_id"], "session_cohesion.compose")
         self.assertEqual(bindings["session_cohesion"]["options"]["min_opening_ratio"], 0.4)

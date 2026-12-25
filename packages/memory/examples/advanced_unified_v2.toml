@@ -32,7 +32,12 @@ plugin_id = "host.scorer"
 
 [bindings.ordered_excerpts]
 plugin_id = "session.compose"
-options = { projected_sources_only = true }
+options = { group_adjacent = true }
+dependencies = { store = "store", delegate = "retained_neighbors" }
+
+[bindings.retained_neighbors]
+plugin_id = "retained_neighbor.compose"
+options = { retain_percent = 85 }
 dependencies = { store = "store", delegate = "projected_session_cohesion" }
 
 [bindings.projected_session_cohesion]
