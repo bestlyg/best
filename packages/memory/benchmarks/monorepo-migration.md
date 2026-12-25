@@ -439,6 +439,13 @@ python3 benchmarks/native_slice_ledger.py --coverage --paired-test --missing-pai
 
 - **成绩**：3/3 组（18/18 步）全部有效。单套统一候选 v2 取得 **PS = 35.28%**（SR 0.0%），高于同批原生官方长上下文 `long_context` **PS = 27.04%**（**+8.24 个百分点**；三组逐组为组 72：`38.33% vs 38.33%`、组 21：`31.67% vs 23.33%`、组 133：`35.83% vs 19.45%`），且无一组落后；历史旧版 `shopping-unified-48k-fVL3DaHn` 在同三组上的原始回执因旧目录评分字段不同（`target_name` 为占位符 `Product 1..6`），仅作历史对照不直接作差。回执 `run/shopping.json` SHA-256 为 `8a375e858d52cf1e1535b322246d60c1d2b156a0b2a32979150fb278dcc04893`。因仅 3 组 / 18 步（未达 100 步门槛），不记入主提升表，随后立即扩展至 20 完整公开开发组（120 步）。
 
+### MemoryArena Shopping 20 完整开发组（120 步 / 100 步开场后）单套统一候选 v2 结算（2026-12-25）
+
+在 24 上基于主仓提交 `0a09dc9` 以单套跨基准配置 [advanced_unified_v2.toml](../examples/advanced_unified_v2.toml) 运行 MemoryArena Shopping 类别均衡 **20 个完整公开开发组（120 步、100 步开场后有效配对步骤，保留 60 组类别留出封存）**（回执目录 `shopping-v2-20grp-0a09dc9-JPOuIZv6`，`exit=0`）：
+
+- **主成绩**：计划 **20** 组 / **120** 步，共同有效 **20/20 组、120/120 步（100/100 步开场后步骤）**。单套统一候选 v2 取得 **PS = 38.40%**（SR 0.0%），与同批原生无界官方长上下文 `long_context` **PS = 39.55%**（SR 0.0%）基本持平（**−1.15 个百分点**，组级 95% 自助区间 `[-6.52, +4.52]` pp；按组 7 胜、2 平、11 负，按步 21 胜、75 平、24 负）。因略低于官方长上下文对照（未对旧版形成同口径净胜），不记入迭代效果对比表。
+- **关键运行指标**：120 步在线召回 P50 为 **2,167.6 ms**（P95 **30,623.5 ms**，主要受偶发高负载形成／长上下文排队影响）。回执 `run/shopping.json` SHA-256 为 `df34b43519a7eb1eeb1b686b60f1e39768052d63b16a5f2335629fa55cd3bec3`。
+
 ### LoCoMo 120 题单套统一候选 v2 升级版原生结算（2026-12-25，114/120 共同有效）
 
 在 24 上基于主仓提交 `0a09dc9` 验证已集成进 [advanced_unified_v2.toml](../examples/advanced_unified_v2.toml) 的升级版对话组装链（`session_cohesion(min_opening_ratio=0.4)` → `source_projection(k=60, retain_derived=true, restore_source_rank=true)` → `retained_neighbor(retain_percent=85)` → `session.compose(group_adjacent=true)`），对 LoCoMo 冻结 120 题开发批（8 份对话历史）执行同批原生答题与裁判，并通过 `--audit-native` 完整复核（回执目录 `locomo-v2-rn85-native-120-0a09dc9-fJ2i10P7`，`exit=0`）：
