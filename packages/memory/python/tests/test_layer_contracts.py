@@ -142,9 +142,10 @@ class LayerContractTests(unittest.IsolatedAsyncioTestCase):
                     report = app.layer_contracts()
                     self.assertTrue(report.ok, report.summary())
                     if preset == "qwen38-27b":
+                        self.assertEqual(app.describe()["version"], "2.0.0")
                         self.assertEqual(
                             app.describe()["config_sha256"],
-                            "aa0b9ad3e57e1a92b05f8de993d6dcef1919c9952623d3d669500681463e056d",
+                            "04808f60af21eda69e209796e6c02f89909262d30d65b95db29c776948d8e376",
                         )
                         self.assertIn("fact", report.produced_layers)
                         self.assertIn("profile_evolution", report.produced_layers)
@@ -152,11 +153,56 @@ class LayerContractTests(unittest.IsolatedAsyncioTestCase):
                         self.assertIn("feedback", report.produced_layers)
                         self.assertIn("skill", report.produced_layers)
                         self.assertIn("caution", report.produced_layers)
+                        self.assertIn("example", report.produced_layers)
                         # profile 产出 fact，evolution 消费 fact，拓扑顺序确保 profile 在 evolution 之前
                         self.assertLess(
                             report.topological_order.index("profile"),
                             report.topological_order.index("evolution"),
                         )
+
+    async def test_qwen38_27b_v2_matches_unified_v2_toml_when_pair_scorer_provided(self) -> None:
+        from dataclasses import asdict
+        from pathlib import Path
+        import tomllib
+        from best_memory.config.sources import merge_engine_config
+        from best_memory.plugins.retrieval.ranking import CrossEncoderRanker
+        from best_memory.ports import PairScorer
+        from best_memory.presets import advanced_config
+
+        class _DualEmbedding(_DummyEmbedding, PairScorer):
+            async def score(self, query: str, texts: Sequence[str]) -> Sequence[float]:
+                return [0.5 for _ in texts]
+
+        dual = _DualEmbedding()
+        async with BestMemory(
+            preset="qwen38-27b@2.0.0",
+            embedding=dual,
+            model=_DummyModel(),
+            reranker=CrossEncoderRanker(dual, max_candidates=160),
+            environ={},
+            strict_layer_contracts=True,
+        ) as app:
+            self.assertTrue(app.layer_contracts().ok)
+            toml_path = Path(__file__).resolve().parents[2] / "examples" / "advanced_unified_v2.toml"
+            merged = merge_engine_config(
+                asdict(advanced_config(host_ranker=True, execution_examples=3)),
+                tomllib.loads(toml_path.read_text(encoding="utf-8")),
+            )
+            expected_app = BestMemory(
+                merged,
+                embedding=dual,
+                model=_DummyModel(),
+                reranker=CrossEncoderRanker(dual, max_candidates=160),
+                environ={},
+            )
+            expected = asdict(expected_app.config)
+            actual = asdict(app.config)
+            self.assertEqual(
+                {b["name"]: b for b in actual["bindings"]},
+                {b["name"]: b for b in expected["bindings"]},
+            )
+            self.assertEqual(actual["processors"], tuple(expected["processors"]))
+            self.assertEqual(actual["eager_processors"], tuple(expected["eager_processors"]))
 
 
 if __name__ == "__main__":

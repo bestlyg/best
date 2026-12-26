@@ -63,8 +63,10 @@ def preset_chain(name: str, presets: Sequence[Preset] = ()) -> tuple[Preset, ...
 
 
 def preset_settings(chain: tuple[Preset, ...], *, storage_root: str | Path | None,
-                    offline: bool, host_ranker: bool, options: Mapping) -> dict:
+                    offline: bool, host_ranker: bool, options: Mapping, host_scorer: bool = False) -> dict:
     """从同一组配置构造器派生 SDK 和评估的实际装配。"""
+    from .qwen38_27b import QWEN_SCORER_OVERRIDES
+
     root = chain[0].name
     if root == "advanced":
         base = advanced_config(offline=offline and not any(item.target_model for item in chain), host_ranker=host_ranker,
@@ -76,6 +78,16 @@ def preset_settings(chain: tuple[Preset, ...], *, storage_root: str | Path | Non
     raw = asdict(base)
     for item in chain[1:]:
         raw = merge_engine_config(raw, item.overrides)
+    if host_scorer and chain and chain[-1].name == "qwen38-27b":
+        raw = merge_engine_config(raw, QWEN_SCORER_OVERRIDES)
+    if storage_root is not None and raw.get("files"):
+        files_name = raw["files"]
+        for binding in raw["bindings"]:
+            if binding.get("plugin_id") in ("lexical.bm25", "speaker.bm25"):
+                deps = dict(binding.get("dependencies") or {})
+                if "files" not in deps:
+                    deps["files"] = files_name
+                    binding["dependencies"] = deps
     return raw
 
 

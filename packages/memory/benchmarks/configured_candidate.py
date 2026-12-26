@@ -116,7 +116,7 @@ def evaluation(args, selection, *, embedding_sha256=None):
     if selection["preset"] and (selection["preset"] != "recommended" or selection.get("storage")):
         storage = Path(".") if selection.get("storage") else None
         sdk = asdict(resolve_config(preset=selection["preset"], host_ranker=shared_advanced,
-                                    storage_root=storage, environ={}))
+                                    host_scorer=shared_advanced, storage_root=storage, environ={}))
         config["preset_sdk_sha256"] = fingerprint(sdk)
         if selection.get("storage"):
             config["sdk"] = json.loads(json.dumps(sdk))

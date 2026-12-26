@@ -29,8 +29,8 @@ from ..events import EventBus, EventObserver, Notification
 from ..models import AccessContext, ReadScope, Ref, SourceConnection, SourcePolicy, SpaceRef
 from ..plugin_registry import builtin_registry
 from ..ports import (
-    AccessResolver, DependencyPolicy, EligibilityPolicy, EmbeddingModel, MemoryFileStore, Model, Ranker, RecallStrategy,
-    SemanticStore, SourceProvider, SpaceProcessor,
+    AccessResolver, DependencyPolicy, EligibilityPolicy, EmbeddingModel, MemoryFileStore, Model, PairScorer, Ranker,
+    RecallStrategy, SemanticStore, SourceProvider, SpaceProcessor,
 )
 from ..presets.catalog import Preset, describe_config, preset_chain, preset_settings
 from ..presets.builtin import ADVANCED_COVERAGE_EXEMPT_LAYERS
@@ -64,6 +64,7 @@ class BestMemory:
         embedding: EmbeddingModel | None = None,
         model: Model | None = None,
         reranker: Ranker | None = None,
+        scorer: PairScorer | None = None,
         summary_model: Model | None = None,
         passage_meter: PassageMeter | None = None,
         storage_root: str | Path | None = None,
@@ -87,12 +88,17 @@ class BestMemory:
         for name, port, value, expected in (
             ("embedding", "embedding", embedding, EmbeddingModel), ("model", "model", model, Model),
             ("ranker", "ranker", reranker, Ranker), ("summary_model", "model", summary_model, Model),
+            ("scorer", "scorer", scorer, PairScorer),
             ("passage_meter", "passage_meter", passage_meter, PassageMeter),
         ):
             if value is not None:
                 if not isinstance(value, expected):
                     raise TypeError(f"Expected {expected.__name__} for {name}")
                 local.add(f"host.{name}", port, EmptyConfig, lambda cfg, value=value: value)
+        if "host.scorer" not in local.plugins:
+            inferred_scorer = getattr(reranker, "scorer", None)
+            if isinstance(inferred_scorer, PairScorer):
+                local.add("host.scorer", "scorer", EmptyConfig, lambda cfg, value=inferred_scorer: value)
         hosts = local.plugins.keys()
         self.config, self._chain, self._base = _resolve(
             config, config_file, environ, preset, presets, storage_root, hosts, advanced_options,
@@ -310,11 +316,14 @@ def resolve_config(
     presets: Sequence[Preset] = (),
     storage_root: str | Path | None = None,
     host_ranker: bool = False,
+    host_scorer: bool = False,
 ) -> EngineConfig:
     """解析在线装配供部署预检，实际依赖由运行时登记。"""
     hosts = {"host.model", "host.embedding"}
     if host_ranker:
         hosts.add("host.ranker")
+    if host_scorer:
+        hosts.add("host.scorer")
     return _resolve(config, config_file, environ, preset, presets, storage_root, hosts, None)[0]
 
 
@@ -344,7 +353,8 @@ def _resolve(config, config_file, environ, preset, presets, storage_root, hosts,
     options = dict(advanced_options or {})
     options.update(host_passage_meter="host.passage_meter" in hosts, host_summary_model="host.summary_model" in hosts)
     base = preset_settings(chain, storage_root=storage_root, offline=not online,
-                           host_ranker="host.ranker" in hosts, options=options)
+                           host_ranker="host.ranker" in hosts, options=options,
+                           host_scorer="host.scorer" in hosts)
     raw = merge_engine_config(merge_engine_config(base, file_values), env_values)
     if typed:
         # 类型化配置选定组件集合，已选组件仍可从环境或文件补齐插件选项。

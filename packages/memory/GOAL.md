@@ -17,6 +17,8 @@
 
 新发起的在线主候选统一选择 `qwen38-27b`，首版 `1.0.0` 继承在线 Advanced。按预设版本、提交、实际插件装配、辅助模型、配置摘要和冻结题单核验。更换插件或参数须单独记录。已运行和已冻结批次保持原身份，历史领先成绩不转移给新预设。基准名、题型和数据集均不能参与预设选择。
 
+- **`qwen38-27b@2.0.0` 晋升说明（2026-12-26）**：在单套配置 `examples/advanced_unified_v2.toml` 完成全部 13 个公开开发面板零退化复验，并在 8 项同批直面强外部对手对比（FactCon 32K/262K SH/262K MH vs `agentmemory`、LongMemEval-S 116/120 vs `MemOS OSS`、LoCoMo 315/330 vs `Counterparts Conan`、PersonaMem-v2 102/102 vs `MemOS OSS`、DBBench 151 & OSBench 150 vs `SkillNudge + streamICL`）及 EventQA 500（胜 BM25 与官方）全部净胜后，已将该单套通用配置正式晋升为 Python SDK 官方 `qwen38-27b@2.0.0`（[qwen38_27b.py](python/src/best_memory/presets/qwen38_27b.py)，无 `PairScorer` 摘要 `04808f60...`、带 `PairScorer` 自动装配摘要 `530afb3d...`，与 `advanced_unified_v2.toml` 逐项一致并经 `strict_layer_contracts=True` 校验）。原 `qwen38-27b@1.0.0` 历史回执保持原身份，后续新发起主候选直接以 `--candidate-preset qwen38-27b@2.0.0` 核验；正式留出继续封存。
+
 ## 私有化部署与延迟边界
 
 以客户私有化部署为主要场景。后台形成、反思、聚合和索引优先追求记忆质量，允许充分使用模型、Token 和交叉验证。查询理解、召回、重排、补查及上下文组装属于在线请求路径，持续看 P50、P95、P99、首 Token 及端到端延迟。优先把可复用计算前置，隔离在线与后台资源，同时保证更新、撤回及索引偏移的一致性。模型调用成本单独记录，选型以实际效果、泛化和在线体验为依据。
