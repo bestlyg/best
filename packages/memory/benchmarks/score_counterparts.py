@@ -22,8 +22,13 @@ from local_evaluation import write_json
 from omni_dialogue import cases as dialogue_cases, load_omni
 from product_baseline import fingerprint
 from product_report import timings
-from replay_dialogue_composition import frozen_rows
+from replay_composition_archive import compose
+from replay_dialogue_composition import archived_sdk, frozen_rows, offline_composer
 from replay_omni_contexts import verified_candidate_dialogue_context
+from best_memory import SpaceRef
+from best_memory.plugins.retrieval.composition import EvidenceComposer
+from configured_candidate import reference
+from omni_delivery import render_context
 
 
 COMPETITOR = "counterparts-conan"
@@ -169,11 +174,21 @@ async def main(args):
     planned = Counter(case for case, _ in approved)
     if any(available[case] != planned[case] for case, _ in retrieved):
         raise ValueError("The Advanced archive lacks a complete selected history")
+    composer_graph = None
+    composer_config = getattr(args, "composer_config", None)
+    if composer_config is not None:
+        sdk = archived_sdk(document)
+        composer_graph = offline_composer(sdk, composer_config.read_bytes())
+        protocol["composer_config_sha256"] = sha256(composer_config.read_bytes()).hexdigest()
     protocol.update(comparator=COMPETITOR, driver_sha256=sha256(Path(__file__).read_bytes()).hexdigest(),
                     generation_gate_sha256=gate.identity, count=len(retrieved), controls=controls)
     first = candidate_first_questions(list(approved), protocol["seed"])
     prepared, excluded = [], []
     trace = []
+    source_root = args.source.resolve().parent
+    def overhead(item, _):
+        return (len(item.occurred_at.isoformat()) if item.occurred_at else 0) + len(item.speaker) + 4
+
     for key, (question, archived_context) in approved.items():
         if key not in retrieved:
             continue
@@ -184,6 +199,24 @@ async def main(args):
         if advanced is None or not models.verify_receipts(arm["auxiliary_audit"]):
             excluded.append({"case": key[0], "index": key[1], "reason": "unverified_candidate_delivery"})
             continue
+        if composer_graph is not None:
+            case, index = key
+            qpath = (source_root / "tasks" / args.source.stem / ("history-" + fingerprint(case)[:20])
+                     / "questions" / (fingerprint(index)[:20] + ".json"))
+            saved = json.loads(qpath.read_bytes())
+            if saved["recall"].get("archive_state") == "retention_blocked":
+                excluded.append({"case": case, "index": index, "reason": "retention_blocked"})
+                continue
+            binding, bindings, store_name, filters = composer_graph
+            deliveries = await compose(
+                qpath, saved, question[1], SpaceRef("evaluation", case), document["protocol"],
+                lambda app: {CONFIGURED: app.runtime.get(binding, EvidenceComposer)}, overhead,
+                bindings=bindings, store_name=store_name, composition_filters={CONFIGURED: filters},
+            )
+            selected, _ = deliveries[CONFIGURED]
+            if any(item.request_only for item in selected):
+                raise ValueError("Temporary evidence cannot enter a frozen native comparison")
+            advanced, _ = render_context(selected, protocol["budget"], None, ref_name=reference)
         competitor, latency = retrieved[key]
         order = (CONFIGURED, COMPETITOR) if key in first else (COMPETITOR, CONFIGURED)
         by_arm = {CONFIGURED: advanced, COMPETITOR: competitor}
@@ -259,6 +292,7 @@ if __name__ == "__main__":
                         metavar=("PLAN", "WRITES", "RETRIEVAL", "SEARCH_AUDIT", "STORE"))
     parser.add_argument("--resume-native-from", type=Path, action="append")
     parser.add_argument("--reuse-advanced-from", type=Path, help="Use checked Advanced responses from a native.json receipt")
+    parser.add_argument("--composer-config", type=Path, help="Optional SDK composer TOML overlay applied to verified candidate archives")
     add_answer_jobs(parser)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--prepare-only", action="store_true")
