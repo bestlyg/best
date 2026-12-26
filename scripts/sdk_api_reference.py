@@ -80,6 +80,11 @@ MEMORY_GROUPS: list[tuple[str, list[str]]] = [
             "resolve_config",
             "config_from_mapping",
             "RuntimeState",
+        ],
+    ),
+    (
+        "记忆层契约校验",
+        [
             "validate_layer_contracts",
             "LayerContractReport",
             "LayerNode",

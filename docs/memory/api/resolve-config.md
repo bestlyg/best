@@ -32,4 +32,4 @@ def resolve_config(config: 'EngineConfig | Mapping | None' = None, *, config_fil
 
 ## 同组其他符号（入口与装配配置）
 
-[`BestMemory`](./bestmemory) · [`EngineConfig`](./engineconfig) · [`create_memory`](./create-memory) · [`assemble`](./assemble) · [`load_config`](./load-config) · [`config_from_mapping`](./config-from-mapping) · [`RuntimeState`](./runtimestate) · [`validate_layer_contracts`](./validate-layer-contracts) · [`LayerContractReport`](./layercontractreport) · [`LayerNode`](./layernode) · [`MissingUpstream`](./missingupstream) · [`EagerOrderIssue`](./eagerorderissue)
+[`BestMemory`](./bestmemory) · [`EngineConfig`](./engineconfig) · [`create_memory`](./create-memory) · [`assemble`](./assemble) · [`load_config`](./load-config) · [`config_from_mapping`](./config-from-mapping) · [`RuntimeState`](./runtimestate)

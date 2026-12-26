@@ -60,7 +60,12 @@
           "kind": "枚举",
           "ts": "RuntimeState",
           "summary": "标记引擎从初始化、接收请求到排空和关闭的阶段。"
-        },
+        }
+      ]
+    },
+    {
+      "title": "记忆层契约校验",
+      "items": [
         {
           "name": "validate_layer_contracts",
           "slug": "validate-layer-contracts",
@@ -220,7 +225,7 @@
           "name": "SourcePositionRange",
           "slug": "sourcepositionrange",
           "kind": "数据类",
-          "ts": "SourcePositionRange",
+          "ts": null,
           "summary": "按会话内序号查询当前来源，采用左闭右开区间。"
         }
       ]
@@ -267,14 +272,14 @@
           "name": "ClaimQuery",
           "slug": "claimquery",
           "kind": "数据类",
-          "ts": "ClaimQuery",
+          "ts": null,
           "summary": "按谓词筛选结构化断言，可限定主体、限定字段及精确字符串值。"
         },
         {
           "name": "UseRestriction",
           "slug": "userestriction",
           "kind": "数据类",
-          "ts": "UseRestriction",
+          "ts": null,
           "summary": "已生效的限制及其确切版本。自然语言部分的可入模性取决于全部原始来源。"
         },
         {
@@ -328,7 +333,7 @@
           "name": "Expansion",
           "slug": "expansion",
           "kind": "数据类",
-          "ts": "Expansion",
+          "ts": null,
           "summary": "绑定补充引用和锚点。指定中间记忆时，路径中每个版本的完整来源链须保持有效。"
         },
         {
@@ -342,7 +347,7 @@
           "name": "TextSpan",
           "slug": "textspan",
           "kind": "数据类",
-          "ts": "TextSpan",
+          "ts": null,
           "summary": "同一证据版本内的左闭右开字符区间。"
         },
         {
@@ -368,28 +373,28 @@
           "name": "QWEN_PRESET",
           "slug": "qwen-preset",
           "kind": "常量",
-          "ts": "QWEN_PRESET",
+          "ts": null,
           "summary": "面向 `qwen38-27b` 的官方主评估预设实例，继承在线 `advanced` 并配置共享重排器与统一评估边界。"
         },
         {
           "name": "default_config",
           "slug": "default-config",
           "kind": "函数",
-          "ts": "defaultConfig",
+          "ts": null,
           "summary": "返回默认离线预设配置（仅启用原文索引与全文检索，无外部模型依赖）。"
         },
         {
           "name": "recommended_config",
           "slug": "recommended-config",
           "kind": "函数",
-          "ts": "recommendedConfig",
+          "ts": null,
           "summary": "固定通用召回装配。宿主提供 host.embedding，全文与向量通道都按来源版本交付。"
         },
         {
           "name": "advanced_config",
           "slug": "advanced-config",
           "kind": "函数",
-          "ts": "advancedConfig",
+          "ts": null,
           "summary": "按能力装配对话形成和检索。离线使用经历与全文，有模型时提取画像并启用混合检索。"
         },
         {
@@ -403,7 +408,7 @@
           "name": "core_registry",
           "slug": "core-registry",
           "kind": "函数",
-          "ts": "coreRegistry",
+          "ts": null,
           "summary": "仅登记语义库、正文、来源及通用调度的基础实现。"
         },
         {

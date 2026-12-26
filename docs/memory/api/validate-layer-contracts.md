@@ -10,7 +10,7 @@ title: validate_layer_contracts · BestMemory API
 
 > 源码说明：根据已装配插件的 consumes_layers / produces_layers 校验数据层契约与执行顺序。
 
-**函数** · 分组：**入口与装配配置** · Python：`from best_memory import validate_layer_contracts` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/config/layer_graph.py#L125) · [返回 API 总览](../api)
+**函数** · 分组：**记忆层契约校验** · Python：`from best_memory import validate_layer_contracts` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/config/layer_graph.py#L125) · [返回 API 总览](../api)
 
 ## 函数签名
 
@@ -29,6 +29,6 @@ def validate_layer_contracts(runtime: 'PluginRuntime', config: 'EngineConfig', *
 | `external_layers` | `Iterable[str]` | 仅关键字 | `()` |
 | `strict` | `bool` | 仅关键字 | `False` |
 
-## 同组其他符号（入口与装配配置）
+## 同组其他符号（记忆层契约校验）
 
-[`BestMemory`](./bestmemory) · [`EngineConfig`](./engineconfig) · [`create_memory`](./create-memory) · [`assemble`](./assemble) · [`load_config`](./load-config) · [`resolve_config`](./resolve-config) · [`config_from_mapping`](./config-from-mapping) · [`RuntimeState`](./runtimestate) · [`LayerContractReport`](./layercontractreport) · [`LayerNode`](./layernode) · [`MissingUpstream`](./missingupstream) · [`EagerOrderIssue`](./eagerorderissue)
+[`LayerContractReport`](./layercontractreport) · [`LayerNode`](./layernode) · [`MissingUpstream`](./missingupstream) · [`EagerOrderIssue`](./eagerorderissue)

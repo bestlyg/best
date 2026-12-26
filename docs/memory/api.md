@@ -4,7 +4,7 @@
 
 > 本页列出面向应用调用的 **应用层与核心引擎 API**；如需查看 **插件策略层** 与 **底层三底座（数据源 / 存储索引 / 外部模型）** 的抽象契约与边界差异，请参阅[四层代码架构与核心 API](./architecture#tiers)。
 >
-> 左侧导航已按模块分组拆出全部 **50 个公开符号的独立 API 详页**（完整参数表、数据类字段、枚举成员与源码行号），可从 [`BestMemory`](./api/bestmemory)、[`MemoryEngine`](./api/memoryengine)、[`Evidence`](./api/evidence)、[`AccessContext`](./api/accesscontext) 或左侧目录直接查阅。
+> 左侧导航已按模块分组拆出全部 **55 个公开符号的独立 API 详页**（完整参数表、数据类字段、枚举成员与源码行号），可从 [`BestMemory`](./api/bestmemory)、[`MemoryEngine`](./api/memoryengine)、[`Evidence`](./api/evidence)、[`AccessContext`](./api/accesscontext) 或左侧目录直接查阅。
 
 ## 实例生命周期 {#runtime}
 

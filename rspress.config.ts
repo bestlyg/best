@@ -305,6 +305,7 @@ const memoryStartSidebar: SidebarGroup[] = [
     [
       ["BestVFS 正文卷与只读视图", "/memory/vfs"],
       ["接入 BestSandbox", "/memory/sandbox"],
+      ["接入 DeepSeek Harness", "/memory/dsh"],
     ],
     false,
   ),
@@ -382,13 +383,11 @@ const memoryApiSidebar: SidebarGroup[] = [
       ["引擎源码、调用链与存储", "/memory/code"],
       ["部署、调度、观测与排错", "/memory/deployment"],
     ],
-    false,
   ),
-  ...memoryApiCatalog.groups.map(({ title, items }, index) =>
+  ...memoryApiCatalog.groups.map(({ title, items }) =>
     chapter(
       title,
       items.map((item) => [item.name, "/memory/api/" + item.slug]),
-      index > 1,
     ),
   ),
 ];
@@ -431,6 +430,8 @@ export default defineConfig({
           "/requirements.schema.json",
           "/dsh-global.toml",
           "/dsh-settings.schema.json",
+          "/memory-dsh-global.toml",
+          "/memory-dsh-settings.schema.json",
           "/llms.txt",
           "/vfs/llms.txt",
           "/memory/llms.txt",
@@ -511,6 +512,7 @@ export default defineConfig({
           "/memory/http",
           "/memory/vfs",
           "/memory/sandbox",
+          "/memory/dsh",
         ],
         memoryStartSidebar,
       ),

@@ -10,7 +10,7 @@ title: LayerNode · BestMemory API
 
 > 源码说明：一次装配中某个处理器或宿主持久化生产者的记忆层契约。
 
-**数据类** · 分组：**入口与装配配置** · Python：`from best_memory import LayerNode` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/config/layer_graph.py#L16) · [返回 API 总览](../api)
+**数据类** · 分组：**记忆层契约校验** · Python：`from best_memory import LayerNode` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/config/layer_graph.py#L16) · [返回 API 总览](../api)
 
 ## 字段定义
 
@@ -23,6 +23,6 @@ title: LayerNode · BestMemory API
 | `produces_layers` | `producesLayers` | `tuple[str, ...]` | `()` |
 | `eager` | `eager` | `bool` | `False` |
 
-## 同组其他符号（入口与装配配置）
+## 同组其他符号（记忆层契约校验）
 
-[`BestMemory`](./bestmemory) · [`EngineConfig`](./engineconfig) · [`create_memory`](./create-memory) · [`assemble`](./assemble) · [`load_config`](./load-config) · [`resolve_config`](./resolve-config) · [`config_from_mapping`](./config-from-mapping) · [`RuntimeState`](./runtimestate) · [`validate_layer_contracts`](./validate-layer-contracts) · [`LayerContractReport`](./layercontractreport) · [`MissingUpstream`](./missingupstream) · [`EagerOrderIssue`](./eagerorderissue)
+[`validate_layer_contracts`](./validate-layer-contracts) · [`LayerContractReport`](./layercontractreport) · [`MissingUpstream`](./missingupstream) · [`EagerOrderIssue`](./eagerorderissue)

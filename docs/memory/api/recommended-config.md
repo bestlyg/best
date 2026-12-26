@@ -8,7 +8,7 @@ title: recommended_config · BestMemory API
 
 固定通用召回装配。宿主提供 host.embedding，全文与向量通道都按来源版本交付。
 
-**函数** · 分组：**预设、注册表与视图** · Python：`from best_memory import recommended_config` · TypeScript：`import { recommendedConfig } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/presets/builtin.py#L57) · [返回 API 总览](../api)
+**函数** · 分组：**预设、注册表与视图** · Python：`from best_memory import recommended_config` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/presets/builtin.py#L57) · [返回 API 总览](../api)
 
 ## 函数签名
 

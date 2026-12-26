@@ -10,7 +10,7 @@ title: EagerOrderIssue · BestMemory API
 
 > 源码说明：eager_processors 中下游消费者排在了上游生产者之前，写入时会白跑一轮。
 
-**数据类** · 分组：**入口与装配配置** · Python：`from best_memory import EagerOrderIssue` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/config/layer_graph.py#L37) · [返回 API 总览](../api)
+**数据类** · 分组：**记忆层契约校验** · Python：`from best_memory import EagerOrderIssue` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/config/layer_graph.py#L37) · [返回 API 总览](../api)
 
 ## 字段定义
 
@@ -20,6 +20,6 @@ title: EagerOrderIssue · BestMemory API
 | `producer` | `producer` | `str` | 必填 |
 | `layer` | `layer` | `str` | 必填 |
 
-## 同组其他符号（入口与装配配置）
+## 同组其他符号（记忆层契约校验）
 
-[`BestMemory`](./bestmemory) · [`EngineConfig`](./engineconfig) · [`create_memory`](./create-memory) · [`assemble`](./assemble) · [`load_config`](./load-config) · [`resolve_config`](./resolve-config) · [`config_from_mapping`](./config-from-mapping) · [`RuntimeState`](./runtimestate) · [`validate_layer_contracts`](./validate-layer-contracts) · [`LayerContractReport`](./layercontractreport) · [`LayerNode`](./layernode) · [`MissingUpstream`](./missingupstream)
+[`validate_layer_contracts`](./validate-layer-contracts) · [`LayerContractReport`](./layercontractreport) · [`LayerNode`](./layernode) · [`MissingUpstream`](./missingupstream)

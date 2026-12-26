@@ -8,7 +8,7 @@ title: TextSpan · BestMemory API
 
 同一证据版本内的左闭右开字符区间。
 
-**数据类** · 分组：**回执、证据与分块** · Python：`from best_memory import TextSpan` · TypeScript：`import { TextSpan } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L471) · [返回 API 总览](../api)
+**数据类** · 分组：**回执、证据与分块** · Python：`from best_memory import TextSpan` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L471) · [返回 API 总览](../api)
 
 ## 字段定义
 
