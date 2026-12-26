@@ -438,6 +438,46 @@ async def native_comparison(args, inputs, result, candidate):
                     generation_gate_sha256=gate.identity if gate else None)
     if sampling is not None:
         protocol["sampling"] = sampling
+    memos_paths = getattr(args, "memos_retrieval", None) or ()
+    if memos_paths:
+        memos_contexts = {}
+        memos_sources = []
+        for path in memos_paths:
+            raw_memos = path.read_bytes()
+            doc = json.loads(raw_memos)
+            mproto = doc.get("protocol", {})
+            if (mproto.get("kind") != source["kind"] or mproto.get("dataset_sha256") != source["dataset"]
+                    or mproto.get("budget") != source["budget"]):
+                raise ValueError(f"MemOS retrieval protocol differs: {path}")
+            memos_sources.append({"path": path.name, "sha256": sha256(raw_memos).hexdigest()})
+            for row in doc.get("rows", ()):
+                key = (row.get("case"), row.get("index"))
+                ctx = row.get("context")
+                if (not isinstance(ctx, str) or not ctx or len(ctx) > source["budget"]
+                        or sha256(ctx.encode()).hexdigest() != row.get("context_sha256")):
+                    continue
+                if key in memos_contexts:
+                    raise ValueError(f"Duplicate verified MemOS retrieval unit: {key}")
+                memos_contexts[key] = (ctx, row["context_sha256"])
+        matched = []
+        for unit, question, contexts, pools in inputs:
+            if unit not in memos_contexts:
+                continue
+            mctx, msha = memos_contexts[unit]
+            matched.append((
+                unit,
+                question,
+                {"memos-oss": mctx, candidate: contexts[candidate]},
+                {"memos-oss": {"context_sha256": msha}, candidate: pools[candidate]},
+            ))
+        if not matched:
+            raise ValueError("No verified MemOS retrieval contexts matched the replayed inputs")
+        profiles = ("memos-oss", candidate)
+        first = candidate_first_questions([unit for unit, *_ in matched], source["seed"])
+        ordered = [(unit, question, {name: contexts[name] for name in (profiles[::-1] if unit in first else profiles)}, pools)
+                   for unit, question, contexts, pools in matched]
+        protocol.update(profiles=list(profiles), comparator="memos-oss", memos_retrievals=memos_sources,
+                        matched_memos_cases=len(matched))
     official = load_omni(args.omni)
     if args.answer_native:
         endpoint = os.environ["MODEL_ENDPOINT"]
@@ -471,10 +511,14 @@ if __name__ == "__main__":
     parser.add_argument("--native-receipt", type=Path)
     parser.add_argument("--omni", type=Path)
     parser.add_argument("--generation-gate", type=Path)
+    parser.add_argument("--memos-retrieval", type=Path, action="append", default=[],
+                        help="Verified MemOS OSS retrieval.json file(s) to pair directly against candidate")
     args = parser.parse_args()
     native_enabled = args.answer_native or args.audit_native
     if native_enabled and (args.native_receipt is None or args.omni is None):
         parser.error("Native replay requires --native-receipt and --omni")
+    if args.memos_retrieval and not native_enabled:
+        parser.error("--memos-retrieval requires --answer-native or --audit-native")
     if not native_enabled and (args.native_count is not None or args.native_exclude_receipt is not None):
         parser.error("Native sampling requires --answer-native or --audit-native")
     if (args.output.exists() or (native_enabled and args.output.resolve() == args.native_receipt.resolve())
