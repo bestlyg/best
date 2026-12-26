@@ -50,6 +50,7 @@ class RowFactReviewer(Reviewer):
     """只处理指定连接的完整行。行版本变化时连同未变字段一起换用新依据。"""
 
     copies_content = True
+    produces_layers = ("fact",)
 
     def __init__(self, config: RowFactConfig, store: SemanticStore):
         self.config = config

@@ -8,7 +8,7 @@ title: default_config · BestMemory API
 
 返回默认离线预设配置（仅启用原文索引与全文检索，无外部模型依赖）。
 
-**函数** · 分组：**预设、注册表与视图** · Python：`from best_memory import default_config` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/presets/builtin.py#L23) · [返回 API 总览](../api)
+**函数** · 分组：**预设、注册表与视图** · Python：`from best_memory import default_config` · TypeScript：`import { defaultConfig } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/presets/builtin.py#L23) · [返回 API 总览](../api)
 
 ## 函数签名
 

@@ -8,7 +8,7 @@ title: load_config · BestMemory API
 
 从 TOML 或 JSON 文件读取并解析 `EngineConfig`。
 
-**函数** · 分组：**入口与装配配置** · Python：`from best_memory import load_config` · TypeScript：`import { loadConfig } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/config/loader.py#L275) · [返回 API 总览](../api)
+**函数** · 分组：**入口与装配配置** · Python：`from best_memory import load_config` · TypeScript：`import { loadConfig } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/config/loader.py#L300) · [返回 API 总览](../api)
 
 ## 函数签名
 
@@ -26,4 +26,4 @@ def load_config(path) -> 'EngineConfig'
 
 ## 同组其他符号（入口与装配配置）
 
-[`BestMemory`](./bestmemory) · [`EngineConfig`](./engineconfig) · [`create_memory`](./create-memory) · [`assemble`](./assemble) · [`resolve_config`](./resolve-config) · [`config_from_mapping`](./config-from-mapping) · [`RuntimeState`](./runtimestate)
+[`BestMemory`](./bestmemory) · [`EngineConfig`](./engineconfig) · [`create_memory`](./create-memory) · [`assemble`](./assemble) · [`resolve_config`](./resolve-config) · [`config_from_mapping`](./config-from-mapping) · [`RuntimeState`](./runtimestate) · [`validate_layer_contracts`](./validate-layer-contracts) · [`LayerContractReport`](./layercontractreport) · [`LayerNode`](./layernode) · [`MissingUpstream`](./missingupstream) · [`EagerOrderIssue`](./eagerorderissue)

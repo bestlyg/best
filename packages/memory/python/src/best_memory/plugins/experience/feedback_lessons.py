@@ -36,6 +36,8 @@ class FeedbackLessonProcessor(SpaceProcessor):
     """复用整理事务，仅从已经实际应用的反馈生成独立的技能或提醒。"""
 
     event_names = CurateProcessor.event_names
+    consumes_layers = (FEEDBACK_LAYER,)
+    produces_layers = ("skill", "caution")
 
     def __init__(self, config: FeedbackLessonConfig, model: Model):
         self.config = config

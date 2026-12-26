@@ -8,9 +8,9 @@ title: BestMemory · BestMemory API
 
 按默认值、TOML、环境变量和显式配置的优先顺序装配一个记忆服务实例。
 
-**类** · 分组：**入口与装配配置** · Python：`from best_memory import BestMemory` · TypeScript：`import { BestMemory } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/config/loader.py#L46) · [返回 API 总览](../api)
+**类** · 分组：**入口与装配配置** · Python：`from best_memory import BestMemory` · TypeScript：`import { BestMemory } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/config/loader.py#L51) · [返回 API 总览](../api)
 
-## 构造参数（[源码](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/config/loader.py#L49)）
+## 构造参数（[源码](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/config/loader.py#L54)）
 
 | 参数 | 类型 | 传递方式 | 默认值 |
 | --- | --- | --- | --- |
@@ -33,12 +33,14 @@ title: BestMemory · BestMemory API
 | `environ` | `Mapping[str, str] \| None` | 仅关键字 | `None` |
 | `authorize` | `Callable[[SpaceRef], Awaitable[AccessContext]] \| None` | 仅关键字 | `None` |
 | `events` | `EventBus \| None` | 仅关键字 | `None` |
+| `external_layers` | `Sequence[str]` | 仅关键字 | `()` |
+| `strict_layer_contracts` | `bool` | 仅关键字 | `False` |
 
 ## 公开方法与属性
 
 ### `recommended(embedding, storage_root)`
 
-类方法 · 返回：`'BestMemory'` · [源码](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/config/loader.py#L125)
+类方法 · 返回：`'BestMemory'` · [源码](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/config/loader.py#L135)
 
 以外部提供的向量模型构造固定配置，不从环境或文件隐式扩展插件。
 
@@ -49,13 +51,13 @@ title: BestMemory · BestMemory API
 
 ### `describe()`
 
-方法 · 返回：`dict` · [源码](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/config/loader.py#L130)
+方法 · 返回：`dict` · [源码](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/config/loader.py#L140)
 
 查询预设版本及最终生效配置的脱敏摘要。
 
 ### `advanced(embedding, model, reranker, profile_updates, execution_lessons, execution_examples, profile_source_anchors, profile, profile_parallelism, passage_meter, storage_root, coverage_exempt_layers, paired_utility, summary, summary_model)`
 
-类方法 · 返回：`'BestMemory'` · [源码](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/config/loader.py#L140)
+类方法 · 返回：`'BestMemory'` · [源码](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/config/loader.py#L150)
 
 默认本地形成和召回，可单独注入后台摘要模型，或成对注入模型以启用画像和向量。
 
@@ -77,9 +79,15 @@ title: BestMemory · BestMemory API
 | `summary` | `SummaryConfig \| None` | 仅关键字 | `None` |
 | `summary_model` | `Model \| None` | 仅关键字 | `None` |
 
+### `layer_contracts()`
+
+方法 · 返回：`LayerContractReport` · [源码](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/config/loader.py#L232)
+
+返回当前运行实例的记忆层数据契约（消费/产出关系、缺失上游与拓扑顺序）。
+
 ### `resolve_access(request)`
 
-异步方法 · 返回：`ReadScope` · [源码](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/config/loader.py#L213)
+异步方法 · 返回：`ReadScope` · [源码](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/config/loader.py#L238)
 
 | 参数 | 类型 | 传递方式 | 默认值 |
 | --- | --- | --- | --- |
@@ -87,7 +95,7 @@ title: BestMemory · BestMemory API
 
 ### `open_view(name, access, request, allowed_refs)`
 
-异步方法 · 返回：`Any` · [源码](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/config/loader.py#L218)
+异步方法 · 返回：`Any` · [源码](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/config/loader.py#L243)
 
 将可选的精确版本集合绑定到本次视图，目录和规则共享同一限制。
 
@@ -100,7 +108,7 @@ title: BestMemory · BestMemory API
 
 ### `resolve_context(name, access, request, budget, allowed_refs, trace)`
 
-异步方法 · 返回：`ResolvedContext` · [源码](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/config/loader.py#L228)
+异步方法 · 返回：`ResolvedContext` · [源码](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/config/loader.py#L253)
 
 每次通过宿主策略重建视图，再解析本次调用的注入规则。
 
@@ -115,4 +123,4 @@ title: BestMemory · BestMemory API
 
 ## 同组其他符号（入口与装配配置）
 
-[`EngineConfig`](./engineconfig) · [`create_memory`](./create-memory) · [`assemble`](./assemble) · [`load_config`](./load-config) · [`resolve_config`](./resolve-config) · [`config_from_mapping`](./config-from-mapping) · [`RuntimeState`](./runtimestate)
+[`EngineConfig`](./engineconfig) · [`create_memory`](./create-memory) · [`assemble`](./assemble) · [`load_config`](./load-config) · [`resolve_config`](./resolve-config) · [`config_from_mapping`](./config-from-mapping) · [`RuntimeState`](./runtimestate) · [`validate_layer_contracts`](./validate-layer-contracts) · [`LayerContractReport`](./layercontractreport) · [`LayerNode`](./layernode) · [`MissingUpstream`](./missingupstream) · [`EagerOrderIssue`](./eagerorderissue)

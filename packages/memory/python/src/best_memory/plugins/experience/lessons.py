@@ -31,6 +31,8 @@ class ActionLessonCurator(Curator):
     """每次执行最多形成一条假设。成功和失败分开，不把整局反馈当成某一步的因果结论。"""
 
     uses_model = True
+    consumes_layers = ("action_trace",)
+    produces_layers = ("skill", "caution")
 
     def __init__(
         self, model: Model, *,
@@ -315,6 +317,8 @@ class ObservedActionLessonProcessor(SpaceProcessor):
     """整理行动记录时按需读取已关联的工具返回，复用现有整理事务。"""
 
     event_names = CurateProcessor.event_names
+    consumes_layers = ("action_trace",)
+    produces_layers = ("skill", "caution")
 
     def __init__(self, config: ActionObservationConfig, model: Model):
         self.config = config

@@ -406,6 +406,8 @@ class SemanticEpisodeWindowProcessor(SpaceProcessor):
     """从当前来源重建受影响的序号窗口，并原子更新事件版本和消费游标。"""
 
     event_names = ("source.observed", "source.revised", "source.withdrawn")
+    consumes_layers = ("source",)
+    produces_layers = ("episode",)
 
     def __init__(self, reviewer: SemanticEpisodeReviewer, size: int, *, boundary_decisions: bool = False):
         if not isinstance(reviewer, SemanticEpisodeReviewer):

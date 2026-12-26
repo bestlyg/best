@@ -8,7 +8,7 @@ title: resolve_config · BestMemory API
 
 解析在线装配供部署预检，实际依赖由运行时登记。
 
-**函数** · 分组：**入口与装配配置** · Python：`from best_memory import resolve_config` · TypeScript：`import { resolveConfig } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/config/loader.py#L279) · [返回 API 总览](../api)
+**函数** · 分组：**入口与装配配置** · Python：`from best_memory import resolve_config` · TypeScript：`import { resolveConfig } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/config/loader.py#L304) · [返回 API 总览](../api)
 
 ## 函数签名
 
@@ -32,4 +32,4 @@ def resolve_config(config: 'EngineConfig | Mapping | None' = None, *, config_fil
 
 ## 同组其他符号（入口与装配配置）
 
-[`BestMemory`](./bestmemory) · [`EngineConfig`](./engineconfig) · [`create_memory`](./create-memory) · [`assemble`](./assemble) · [`load_config`](./load-config) · [`config_from_mapping`](./config-from-mapping) · [`RuntimeState`](./runtimestate)
+[`BestMemory`](./bestmemory) · [`EngineConfig`](./engineconfig) · [`create_memory`](./create-memory) · [`assemble`](./assemble) · [`load_config`](./load-config) · [`config_from_mapping`](./config-from-mapping) · [`RuntimeState`](./runtimestate) · [`validate_layer_contracts`](./validate-layer-contracts) · [`LayerContractReport`](./layercontractreport) · [`LayerNode`](./layernode) · [`MissingUpstream`](./missingupstream) · [`EagerOrderIssue`](./eagerorderissue)

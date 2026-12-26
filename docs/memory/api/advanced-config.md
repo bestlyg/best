@@ -8,7 +8,7 @@ title: advanced_config · BestMemory API
 
 按能力装配对话形成和检索。离线使用经历与全文，有模型时提取画像并启用混合检索。
 
-**函数** · 分组：**预设、注册表与视图** · Python：`from best_memory import advanced_config` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/presets/builtin.py#L84) · [返回 API 总览](../api)
+**函数** · 分组：**预设、注册表与视图** · Python：`from best_memory import advanced_config` · TypeScript：`import { advancedConfig } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/presets/builtin.py#L84) · [返回 API 总览](../api)
 
 ## 函数签名
 

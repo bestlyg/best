@@ -80,6 +80,11 @@ MEMORY_GROUPS: list[tuple[str, list[str]]] = [
             "resolve_config",
             "config_from_mapping",
             "RuntimeState",
+            "validate_layer_contracts",
+            "LayerContractReport",
+            "LayerNode",
+            "MissingUpstream",
+            "EagerOrderIssue",
         ],
     ),
     ("核心引擎与追踪", ["MemoryEngine", "WaitFor", "RecallTrace"]),
@@ -143,6 +148,11 @@ MEMORY_GROUPS: list[tuple[str, list[str]]] = [
 ]
 
 SYMBOL_NOTES: dict[str, str] = {
+    "validate_layer_contracts": "基于插件声明的 `consumes_layers` / `produces_layers` 静态校验记忆演化图，检出缺失上游生产者与 `eager_processors` 顺序倒置。",
+    "LayerContractReport": "记忆层数据契约校验报告，汇总可用层、缺失上游、顺序问题与推荐拓扑执行顺序。",
+    "LayerNode": "装配中单个处理器或宿主记录生产者的消费/产出记忆层契约节点。",
+    "MissingUpstream": "描述某个处理器消费的记忆层在当前配置中缺少上游生产者。",
+    "EagerOrderIssue": "描述 `eager_processors` 中下游消费者排在了上游生产者之前的顺序冲突。",
     # BestVFS
     "VirtualFileSystem": "统一的异步虚拟文件系统入口，将绝对 POSIX 路径路由到对应挂载卷，并在读取与写入前执行静态权限与能力校验。",
     "VfsPermissions": "静态路径拒绝策略（`deny_read` / `deny_write`），按完整路径段匹配并覆盖所有子孙路径。",

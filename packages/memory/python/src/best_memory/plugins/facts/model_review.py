@@ -254,6 +254,7 @@ class ModelFactReviewer(BatchReviewer):
     """只接受有确切原文区间的陈述，来源变更或撤回使依赖旧版本的事实失效。"""
 
     uses_model = True
+    produces_layers = ("fact",)
 
     def __init__(self, config: ModelFactConfig, model: Model, subjects: FactSubjectResolver | None = None):
         if config.batch_across_speakers and subjects is not None:

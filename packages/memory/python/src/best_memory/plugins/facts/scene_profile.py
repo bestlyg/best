@@ -35,6 +35,8 @@ class SceneProfileCurator(Curator):
     """从当前场景中同一参与者的原话提出画像线索。显式自述继续由现有画像 Reviewer 形成。"""
 
     uses_model = True
+    consumes_layers = ("semantic_scene",)
+    produces_layers = ("profile_state", "profile_inference")
     citation = {"type": "object", "additionalProperties": False, "required": ["index", "quote", "role"],
                 "properties": {"index": {"type": "integer"}, "quote": {"type": "string"},
                                "role": {"type": "string", "enum": ["support", "counter"]}}}

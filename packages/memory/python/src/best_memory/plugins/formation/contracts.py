@@ -39,6 +39,8 @@ class Reviewer(ABC):
 
     uses_model = False
     copies_content = False
+    consumes_layers: tuple[str, ...] = ("source",)
+    produces_layers: tuple[str, ...] = ()
 
     @abstractmethod
     async def review(
@@ -85,6 +87,8 @@ class Curator(ABC):
     """根据父记忆及相关记录提炼下一层记忆，提出可追溯的修订。"""
 
     uses_model = False
+    consumes_layers: tuple[str, ...] = ()
+    produces_layers: tuple[str, ...] = ()
 
     def related_layers(self, parent: MemoryRecord) -> tuple[str, ...] | None:
         """声明相关记录的语义层。None 接受全部记忆层，空元组无需检索。"""

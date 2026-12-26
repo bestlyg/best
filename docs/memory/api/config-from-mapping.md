@@ -8,7 +8,7 @@ title: config_from_mapping · BestMemory API
 
 只解析通用配置，插件专属参数由其注册模型校验。
 
-**函数** · 分组：**入口与装配配置** · Python：`from best_memory import config_from_mapping` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/config/loader.py#L246) · [返回 API 总览](../api)
+**函数** · 分组：**入口与装配配置** · Python：`from best_memory import config_from_mapping` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/config/loader.py#L271) · [返回 API 总览](../api)
 
 ## 函数签名
 
@@ -26,4 +26,4 @@ def config_from_mapping(raw: 'Mapping') -> 'EngineConfig'
 
 ## 同组其他符号（入口与装配配置）
 
-[`BestMemory`](./bestmemory) · [`EngineConfig`](./engineconfig) · [`create_memory`](./create-memory) · [`assemble`](./assemble) · [`load_config`](./load-config) · [`resolve_config`](./resolve-config) · [`RuntimeState`](./runtimestate)
+[`BestMemory`](./bestmemory) · [`EngineConfig`](./engineconfig) · [`create_memory`](./create-memory) · [`assemble`](./assemble) · [`load_config`](./load-config) · [`resolve_config`](./resolve-config) · [`RuntimeState`](./runtimestate) · [`validate_layer_contracts`](./validate-layer-contracts) · [`LayerContractReport`](./layercontractreport) · [`LayerNode`](./layernode) · [`MissingUpstream`](./missingupstream) · [`EagerOrderIssue`](./eagerorderissue)

@@ -64,6 +64,7 @@ class EpisodeReviewer(Reviewer):
     """保留已观察的来源，以可独立召回的经历表达原话。"""
 
     copies_content = True
+    produces_layers = ("episode",)
 
     def __init__(self, store: SemanticStore) -> None:
         self.store = store
@@ -115,6 +116,7 @@ class ModelReviewer(Reviewer):
     """从来源提出带逐字依据的经历与使用限制，适合动态模型提炼。"""
 
     uses_model = True
+    produces_layers = ("episode",)
 
     def __init__(self, store: SemanticStore, model: Model) -> None:
         self.store = store
@@ -188,6 +190,7 @@ class BatchModelReviewer(BatchReviewer):
 
     uses_model = True
     memory_kind = "batch-episode"
+    produces_layers = ("episode",)
 
     citation_schema = _QUOTE_CITATION
     response_schema = _batch_review_schema(_QUOTE_CITATION)

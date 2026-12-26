@@ -291,6 +291,7 @@ class ActionObservationExpander(EvidenceExpander):
 class ActionTraceRecorder:
     """由宿主在任务结束后按原顺序提交消息引用，只记录有返回的调用，不要求或推断任务结果。"""
 
+    produces_layers = ("action_trace",)
     async def record(
         self, engine, access: AccessContext, refs: Sequence[SourceRef], *,
         allowed_refs: frozenset[Ref] | None = None, feedback: ExecutionFeedback | None = None,
@@ -478,6 +479,14 @@ class ActionExampleCurator(Curator):
     def __init__(self, config: ActionExampleConfig, store: SemanticStore):
         self.config = config
         self.store = store
+
+    @property
+    def consumes_layers(self) -> tuple[str, ...]:
+        return ("action_trace",) if self.config.from_trace else ("episode",)
+
+    @property
+    def produces_layers(self) -> tuple[str, ...]:
+        return ("example", "failed_attempt") if self.config.record_failures else ("example",)
 
     def related_layers(self, parent):
         return ()

@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from contextlib import AsyncExitStack, nullcontext
 from dataclasses import replace
+import logging
 import os
 from pathlib import Path
 import tomllib
@@ -22,6 +23,7 @@ if TYPE_CHECKING:
 
 from .schema import EngineConfig
 from .sources import environment_config, merge_config, merge_engine_config
+from .layer_graph import LayerContractReport, validate_layer_contracts
 from ..engine import MemoryEngine
 from ..events import EventBus, EventObserver, Notification
 from ..models import AccessContext, ReadScope, Ref, SourceConnection, SourcePolicy, SpaceRef
@@ -41,6 +43,9 @@ from ..runtime import (
     ProcessingSchedule,
     SchedulerFactory,
 )
+
+
+logger = logging.getLogger(__name__)
 
 
 class BestMemory:
@@ -68,6 +73,8 @@ class BestMemory:
         environ: Mapping[str, str] | None = None,
         authorize: Callable[[SpaceRef], Awaitable[AccessContext]] | None = None,
         events: EventBus | None = None,
+        external_layers: Sequence[str] = (),
+        strict_layer_contracts: bool = False,
     ) -> None:
         from ..plugins.retrieval.chunking import PassageMeter
 
@@ -119,6 +126,9 @@ class BestMemory:
             Path(storage_root).mkdir(parents=True, exist_ok=True, mode=0o700)
         self.authorize = authorize
         self.events = events
+        self.external_layers = tuple(external_layers)
+        self.strict_layer_contracts = strict_layer_contracts
+        self._layer_contracts: LayerContractReport | None = None
         self.stack = AsyncExitStack()
         self.engine: MemoryEngine | None = None
 
@@ -184,6 +194,14 @@ class BestMemory:
                 raise ValueError("Unknown scheduled processor")
             if cfg.schedules and self.authorize is None:
                 raise ValueError("Background processing requires host authorization")
+            self._layer_contracts = validate_layer_contracts(
+                self.runtime,
+                cfg,
+                external_layers=self.external_layers,
+                strict=self.strict_layer_contracts,
+            )
+            if not self._layer_contracts.ok:
+                logger.warning("Memory layer contract mismatch: %s", self._layer_contracts.summary())
             for name in cfg.observers:
                 observer = plugins.get(name, EventObserver)
                 for event in observer.event_names:
@@ -209,6 +227,13 @@ class BestMemory:
         await self.stack.aclose()
         self.engine = None
         self.scheduler = None
+        self._layer_contracts = None
+
+    def layer_contracts(self) -> LayerContractReport:
+        """返回当前运行实例的记忆层数据契约（消费/产出关系、缺失上游与拓扑顺序）。"""
+        if self._layer_contracts is None:
+            raise RuntimeError("Configured runtime is closed")
+        return self._layer_contracts
 
     async def resolve_access(self, request: object) -> ReadScope:
         if not self.config.access:

@@ -38,6 +38,14 @@ class ReviewProcessor(SpaceProcessor):
         batch_size = reviewer.batch_size if isinstance(reviewer, BatchReviewer) else 1
         self.batch_size = min(batch_size, max_events_per_commit) if max_events_per_commit is not None else batch_size
 
+    @property
+    def consumes_layers(self) -> tuple[str, ...]:
+        return tuple(getattr(self.reviewer, "consumes_layers", ("source",)))
+
+    @property
+    def produces_layers(self) -> tuple[str, ...]:
+        return tuple(getattr(self.reviewer, "produces_layers", ()))
+
     async def run(self, engine, access, space, name):
         scope = access.narrow((space,))
 
@@ -108,6 +116,8 @@ class WindowProcessor(SpaceProcessor):
     """将具备同一会话、稳定序号的相邻来源组成版本化经历，保留精确出处。"""
 
     event_names = ("source.observed", "source.revised", "source.withdrawn")
+    consumes_layers = ("source",)
+    produces_layers = ("episode",)
 
     def __init__(self, size: int = 4) -> None:
         if type(size) is not int or size < 2:
@@ -173,6 +183,14 @@ class CurateProcessor(SpaceProcessor):
         self.curator = curator
         self.related_retriever = related
         self.revision_selector = revision_selector
+
+    @property
+    def consumes_layers(self) -> tuple[str, ...]:
+        return tuple(getattr(self.curator, "consumes_layers", ()))
+
+    @property
+    def produces_layers(self) -> tuple[str, ...]:
+        return tuple(getattr(self.curator, "produces_layers", ()))
 
     async def related(self, engine, access, parent):
         if not access.permits(parent.ref):

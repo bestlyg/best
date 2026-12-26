@@ -63,6 +63,25 @@ print(",".join(config.eager_processors))
 - `PluginRegistry.prepare` 在实例化前校验插件契约版本、配置模型字段、必选/可选/集合依赖以及循环依赖，避免运行到一半才报错。
 - `PluginRuntime` 按拓扑依赖顺序创建实例，启动失败或退出上下文时按逆序释放资源。
 
+## 声明式记忆层数据契约（不硬绑定具体插件） {#layer-contracts}
+
+经历、知识、画像与技能等形成插件之间**不硬绑定具体插件名**，而是通过声明**消费的记忆层（`consumes_layers`）**与**产出的记忆层（`produces_layers`）**松耦合衔接：
+
+- 例如 `evidence.curate`（默认 `episode → knowledge → skill`）只要求当前配置中存在任意产出 `episode` 的生产者——上游可以自由替换为 `episode.review`、`window.processor`、`semantic.window.processor` 或由宿主直接 `publish`。
+- 启动后调用 `app.layer_contracts()` 可获取完整演化图与校验结果（`produced_layers`、`missing_upstream`、`eager_order_issues`、`topological_order`）。
+- 传入 `strict_layer_contracts=True` 可在启动时拦截「漏装上游生产者（静默空转）」与「`eager_processors` 顺序颠倒」；如果某层由业务代码直接 `publish`，通过 `external_layers=("episode",)` 显式放行即可。
+
+```py
+async with BestMemory(
+    config,
+    model=model,
+    external_layers=("episode",),     # 宿主手动 publish episode 时放行
+    strict_layer_contracts=True,      # 缺少上游生产者或 eager 顺序颠倒时启动即报错
+) as app:
+    report = app.layer_contracts()
+    print(report.topological_order)
+```
+
 ## 事件订阅与钩子注册 {#events}
 
 插件可以通过两种方式接入运行时事件流（完整各层事件与钩子表见[系统架构 · 各层事件与钩子全景](./architecture#events)）：

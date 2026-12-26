@@ -25,6 +25,8 @@ class FactCorrectionCurator(Curator):
     """用新旧两个独立来源核验勘误。事实原版本不被覆盖。"""
 
     uses_model = True
+    consumes_layers = ("fact",)
+    produces_layers = ("fact",)
 
     def __init__(self, config: CorrectionFormationConfig, store: SemanticStore, model: Model):
         self.config, self.store, self.model = config, store, model

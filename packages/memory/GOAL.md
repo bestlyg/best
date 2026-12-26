@@ -25,6 +25,7 @@
 
 ## 研发与验收
 
+- **声明式记忆层契约（2026-12-26）**：新增形成或记录插件（`SpaceProcessor` / `Reviewer` / `Curator` 等）须声明 `consumes_layers` 与 `produces_layers`（数据层松耦合，不硬绑定具体上游插件名）；`BestMemory(..., strict_layer_contracts=True, external_layers=...)` 与 `app.layer_contracts()` 在启动时校验上游覆盖与 `eager_processors` 顺序，且不改变 `EngineConfig` 序列化字段与已有 `qwen38-27b@1.0.0` `config_sha256`（`aa0b9ad3...`）。
 - 日常改动用 3～5 题查回归，算法候选用 20 题筛选。发布预设前固定同一提交、模型、装配、预算和公开开发池，覆盖 OmniMemEval、AgentMemoryBench、MemoryAgentBench、MemoryArena 四个框架。每个列入发布结论的子项至少 100 个共同有效配对。保留整组任务，组数、任务数、独立历史数分列。容量不足或未通过的子项照实报告，不重复累加、不按结果筛题、不借用最终留出。开发结果与完整官方协议、独立留出验收分开。[分级运行与样本复核](benchmarks/README.md#分级运行与样本复核)
 - 保留独立的原始来源、语义库、文件正文与向量索引抽象，以及动态来源、授权范围、版本、撤回和证据追溯。视图、Reviewer、Curator、召回及组装可经插件、生命周期和事件注入。
 - 优先改进事件形成、场景组织、画像与事实演化、执行经验和证据交付。使用可见业务输入驱动策略。基准身份、题型、答案和隐藏标注只用于采样或评分。

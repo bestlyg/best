@@ -98,6 +98,7 @@ class BalancedGrouping(SummaryGrouping):
 class TreeConsolidator(Consolidator):
     """每层按有序版本分组，落单节点上移，最终根的依赖链覆盖全部输入。"""
 
+    produces_layers = ("summary",)
     def __init__(self, config: SummaryConfig, model: Model, *, grouping: SummaryGrouping | None = None):
         self.config = config
         self.model = model

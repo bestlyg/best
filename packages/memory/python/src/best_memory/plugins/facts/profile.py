@@ -125,6 +125,7 @@ class ProfileReviewer(BatchReviewer):
 
     uses_model = True
     copies_content = True
+    produces_layers = ("fact",)
 
     def __init__(self, config: ProfileConfig, model: Model, *, extract_spans: bool = False):
         if config.repair_self_report_quotes and not extract_spans:
@@ -633,6 +634,8 @@ class ProfileEvolutionCurator(BatchCurator):
     """按宿主确认的顺序关联两条自述。模型不覆盖原事实，也不决定生效日期。"""
 
     uses_model = True
+    consumes_layers = ("fact",)
+    produces_layers = ("profile_evolution",)
 
     def __init__(self, config: ProfileEvolutionConfig, model: Model):
         self.lookback_events = config.lookback_events

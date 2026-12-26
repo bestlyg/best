@@ -494,6 +494,8 @@ class SpaceProcessor(ABC):
     """在一个已授权空间中执行具名任务，任务逻辑由插件实现。"""
 
     event_names: tuple[str, ...] = ()
+    consumes_layers: tuple[str, ...] = ()
+    produces_layers: tuple[str, ...] = ()
 
     def consumer_id(self, name: str) -> str:
         """返回该实例持久化消费进度的稳定标识。"""

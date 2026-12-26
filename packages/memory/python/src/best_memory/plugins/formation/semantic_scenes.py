@@ -57,6 +57,8 @@ class SemanticSceneCurator(Curator):
     """按主体或宿主声明的会话组整理场景。模型可拒绝主题不连贯或包含冲突的合并。"""
 
     uses_model = True
+    consumes_layers = ("episode",)
+    produces_layers = (SCENE,)
 
     def __init__(self, config: SemanticSceneConfig, model: Model):
         self.config = config
@@ -126,6 +128,8 @@ class SemanticSceneRepairProcessor(SpaceProcessor):
     """当来源或事件换版时，从仍有效的原成员重建场景摘要和索引。"""
 
     event_names = ("source.revised", "source.withdrawn", "memory.published", "memory.withdrawn")
+    consumes_layers = ("source", "episode", SCENE)
+    produces_layers = (SCENE,)
 
     async def run(self, engine, access, space, name):
         scope = access.narrow((space,))

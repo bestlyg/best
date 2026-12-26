@@ -2,12 +2,17 @@
 
 from .config import (
     BestMemory,
+    EagerOrderIssue,
     EngineConfig,
+    LayerContractReport,
+    LayerNode,
+    MissingUpstream,
     assemble,
     config_from_mapping,
     create_memory,
     load_config,
     resolve_config,
+    validate_layer_contracts,
 )
 from .engine import MemoryEngine, RuntimeState, WaitFor
 from .models import (
@@ -62,14 +67,18 @@ __all__ = [
     "Claim",
     "ClaimQuery",
     "CommitReceipt",
+    "EagerOrderIssue",
     "EngineConfig",
     "Evidence",
     "Expansion",
     "Layer",
+    "LayerContractReport",
+    "LayerNode",
     "MemoryEngine",
     "MemoryRecord",
     "MemoryRef",
     "MemoryViewVolume",
+    "MissingUpstream",
     "OperationProgress",
     "Preset",
     "ReadScope",
@@ -104,4 +113,5 @@ __all__ = [
     "load_config",
     "recommended_config",
     "resolve_config",
+    "validate_layer_contracts",
 ]

@@ -8,7 +8,7 @@ title: SourcePositionRange · BestMemory API
 
 按会话内序号查询当前来源，采用左闭右开区间。
 
-**数据类** · 分组：**来源与版本契约** · Python：`from best_memory import SourcePositionRange` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L137) · [返回 API 总览](../api)
+**数据类** · 分组：**来源与版本契约** · Python：`from best_memory import SourcePositionRange` · TypeScript：`import { SourcePositionRange } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L137) · [返回 API 总览](../api)
 
 ## 字段定义
 

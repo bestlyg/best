@@ -203,6 +203,32 @@ def extract_events(key, port, cls):
     return subscribes, sorted(emits)
 
 
+def extract_layer_contract(key, port, cls):
+    consumes = getattr(cls, 'consumes_layers', ())
+    produces = getattr(cls, 'produces_layers', ())
+    if isinstance(consumes, property):
+        consumes_note = {
+            'review.processor': '由绑定的 `reviewer.consumes_layers` 决定（默认 `source`）',
+            'curate.processor': '由绑定的 `curator.consumes_layers` 决定',
+            'evidence.curate': '由 `transitions` 键动态推导（默认 `episode`、`knowledge`）',
+            'action.example.curate': '`from_trace=true` 时为 `action_trace`，否则为 `episode`',
+        }.get(key, '由实例配置动态推导')
+    else:
+        vals = [str(v) for v in (consumes or ())]
+        consumes_note = '、'.join(f'`{v}`' for v in vals) if vals else ''
+    if isinstance(produces, property):
+        produces_note = {
+            'review.processor': '由绑定的 `reviewer.produces_layers` 决定',
+            'curate.processor': '由绑定的 `curator.produces_layers` 决定',
+            'evidence.curate': '由 `transitions` 值与 `failure_layer` 动态推导（默认 `knowledge`、`skill`）',
+            'action.example.curate': '`example`（启用 `record_failures=true` 时含 `failed_attempt`）',
+        }.get(key, '由实例配置动态推导')
+    else:
+        vals = [str(v) for v in (produces or ())]
+        produces_note = '、'.join(f'`{v}`' for v in vals) if vals else ''
+    return consumes_note, produces_note
+
+
 def presets():
     result = []
     for title, name, online in [('default', 'default', False), ('recommended', 'recommended', False),
@@ -279,9 +305,12 @@ def page(item, spec, cls, profiles, guide, registry):
         f'- **触发时做什么**：{action}。',
         f'- **注册 / 订阅的事件**：{sub_text}',
         f'- **发出的通知事件**：{emit_text}',
-        '',
-        '## 接口契约', '',
     ]
+    if item['consumes_layers']:
+        lines.append(f"- **消费的记忆层**：{item['consumes_layers']}。")
+    if item['produces_layers']:
+        lines.append(f"- **产出的记忆层**：{item['produces_layers']}。")
+    lines += ['', '## 接口契约', '']
     for base in item['contracts']:
         methods = '、'.join(f'`{m}`' for m in base['methods'])
         lines.append(f"- [{base['name']}]({base['url']}) 的抽象成员：{methods}")
@@ -349,11 +378,13 @@ def main():
         group, guide = groups[spec.port]
         tier, tier_anchor, trigger, action = PORT_HOOKS[spec.port]
         subscribes, emits = extract_events(key, spec.port, cls)
+        consumes_layers, produces_layers = extract_layer_contract(key, spec.port, cls)
         slug = key.replace('.', '-')
         if not re.fullmatch('[a-z0-9_-]+', slug) or slug in pages or not cls.__doc__:
             raise ValueError(f'Invalid or undocumented plugin: {key}')
         row = dict(id=key, title=plugin_title(key, spec.port), slug=slug, port=spec.port, group=group, name=PORTS[spec.port].split('｜')[0],
                    tier=tier, trigger=trigger, action=action, subscribes=subscribes, emits=emits,
+                   consumes_layers=consumes_layers, produces_layers=produces_layers,
                    description=' '.join(inspect.cleandoc(cls.__doc__).split()) + VARIANTS.get(key, ''), ts=TS.get(key, ''),
                    implementation=cls.__name__, contracts=contracts(cls), io=PORTS[spec.port].split('｜')[1],
                    fields=[v.name for v in dc.fields(spec.config_model) if v.init],

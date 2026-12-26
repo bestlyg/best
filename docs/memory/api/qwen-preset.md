@@ -10,7 +10,7 @@ title: QWEN_PRESET · BestMemory API
 
 > 源码说明：宿主可继承一个已登记的预设。版本限定在当前安装的 SDK 和宿主扩展内解析。
 
-**常量** · 分组：**预设、注册表与视图** · Python：`from best_memory import QWEN_PRESET` · [返回 API 总览](../api)
+**常量** · 分组：**预设、注册表与视图** · Python：`from best_memory import QWEN_PRESET` · TypeScript：`import { QWEN_PRESET } from "best-memory"` · [返回 API 总览](../api)
 
 ## 常量定义
 

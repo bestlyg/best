@@ -2,7 +2,7 @@ import MemoryLayers from "../../theme/MemoryLayers"
 
 # 记忆分层：经历、知识与技能
 
-「上次说了什么」查经历，「哪条规则适用」查知识或事实，「下次怎么做」查技能。这里的层是 `MemoryRecord.layer` 表示的**内容类型**，与数据库位置、保留时长、目录路径和用户权限无关。
+「上次说了什么」查经历，「哪条规则适用」查知识或事实，「下次怎么做」查技能。这里的层是 `MemoryRecord.layer` 表示的**内容类型**，与数据库位置、保留时长、目录路径和用户权限无关。底层本质是一张**以 `Source` 为唯一事实根的派生记忆图谱（DAG）**——各派生分支按需启用，通过[声明式记忆层数据契约](./plugin-system#layer-contracts)（`consumes_layers` / `produces_layers`）松耦合衔接，而不是强制每条消息走完固定单线管道。
 
 ## 交互演示：形成路径与撤回传递 {#paths}
 

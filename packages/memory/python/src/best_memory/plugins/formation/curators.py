@@ -66,6 +66,17 @@ class EvidenceCurator(Curator):
         self.outcome_claim = outcome_claim
         self.failure_layer = failure_layer
 
+    @property
+    def consumes_layers(self) -> tuple[str, ...]:
+        return tuple(dict.fromkeys(str(layer) for layer in self.transitions))
+
+    @property
+    def produces_layers(self) -> tuple[str, ...]:
+        targets = [str(layer) for layer in self.transitions.values()]
+        if self.failure_layer is not None:
+            targets.append(self.failure_layer)
+        return tuple(dict.fromkeys(targets))
+
     @staticmethod
     def _response_schema(support_count: int, target_count: int) -> dict[str, object]:
         """让结构化生成只能选择本轮可用的操作和引用，写入前仍独立核验。"""
@@ -267,6 +278,8 @@ class BatchModelCurator(BatchCurator):
     """按主体和层级联合整理同批经历，保留每条知识或技能的直接父版本。"""
 
     uses_model = True
+    consumes_layers = ("episode", "knowledge")
+    produces_layers = ("knowledge", "skill")
 
     response_schema = {
         "type": "object",

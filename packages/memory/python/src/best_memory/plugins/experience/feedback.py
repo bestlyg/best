@@ -66,6 +66,7 @@ class FeedbackRecorder(ABC):
 class EvidenceFeedback(FeedbackRecorder):
     """复用证据链和修订幂等性，反馈不会自行改写原技能或重排权重。"""
 
+    produces_layers = (FEEDBACK_LAYER,)
     async def record(self, engine, access, usage, feedback):
         ref = usage.ref
         if ref.space not in access.write_spaces or any(s.space != ref.space for s in feedback.observations):
