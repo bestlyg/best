@@ -245,6 +245,17 @@ async def run(args):
             raise ValueError("Original delivery lacks a validated native grade")
         if compare_memos:
             memos_saved = archived["arms"].get(MEMOS_ARM)
+            if memos_saved is None:
+                paired_file = path.parents[4] / "paired.json"
+                if paired_file.is_file():
+                    paired_doc = json.loads(paired_file.read_bytes())
+                    matched = next(
+                        (r for r in paired_doc.get("rows", ())
+                         if r.get("row_idx") == identity["row_idx"] and r.get("case") == identity["case"]),
+                        None,
+                    )
+                    if matched is not None:
+                        memos_saved = matched.get("arms", {}).get(MEMOS_ARM)
             if (not isinstance(memos_saved, dict) or not isinstance(memos_saved.get("context"), str)
                     or not memos_saved["context"]
                     or sha256(memos_saved["context"].encode()).hexdigest() != memos_saved.get("context_sha256")):
