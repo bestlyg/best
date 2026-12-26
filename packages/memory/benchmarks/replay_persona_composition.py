@@ -42,6 +42,7 @@ SESSION_COHESION = "session_cohesion.compose"
 PROJECTED_COHESION = "projected_session_cohesion"
 RETAINED_ADJACENT = "retained_neighbor_adjacent"
 UNIFIED_V2_DIALOGUE = "unified_v2_dialogue"
+MEMOS_ARM = "memos-oss"
 ANSWER_FIELDS = ("answer", "answer_exchange", "correct", "gateway", "requests")
 
 
@@ -195,6 +196,17 @@ async def run(args):
     reused = {}
     if args.reuse_baseline:
         reused, plan["baseline_reuse"] = load_baseline_answers(args.reuse_baseline, protocol, plan["questions"])
+    compare_memos = bool(getattr(args, "compare_memos", False))
+    baseline_arm = MEMOS_ARM if compare_memos else BASELINE
+    if compare_memos:
+        if args.reuse_baseline:
+            raise ValueError("--compare-memos cannot be combined with --reuse-baseline")
+        plan["comparator"] = MEMOS_ARM
+        plan["questions"] = [
+            {"row_idx": row["row_idx"], "sha256": omni.digest(path),
+             "order": [args.candidate, MEMOS_ARM] if key in first else [MEMOS_ARM, args.candidate]}
+            for (path, _), row, key in zip(archives, rows, keys, strict=True)
+        ]
     plan_file = args.output / "plan.json"
     if args.resume:
         if fingerprint(json.loads(plan_file.read_bytes())) != fingerprint(plan):
@@ -231,6 +243,20 @@ async def run(args):
             raise ValueError("Baseline failed to reproduce the original SDK delivery")
         if not await verify_answer(protocol, query, options, label, texts[BASELINE], original_arm):
             raise ValueError("Original delivery lacks a validated native grade")
+        if compare_memos:
+            memos_saved = archived["arms"].get(MEMOS_ARM)
+            if (not isinstance(memos_saved, dict) or not isinstance(memos_saved.get("context"), str)
+                    or not memos_saved["context"]
+                    or sha256(memos_saved["context"].encode()).hexdigest() != memos_saved.get("context_sha256")):
+                raise ValueError("Archived MemOS OSS delivery is missing or digest-mismatched")
+            arms.pop(BASELINE)
+            texts.pop(BASELINE)
+            arms[MEMOS_ARM] = {
+                "context_sha256": memos_saved["context_sha256"],
+                "context_chars": len(memos_saved["context"]),
+                "archived_correct": memos_saved.get("correct"),
+            }
+            texts[MEMOS_ARM] = memos_saved["context"]
         if reused:
             receipt = reused[identity["row_idx"]]
             if (receipt["context_sha256"] != arms[BASELINE]["context_sha256"]
@@ -258,7 +284,7 @@ async def run(args):
         saved = json.loads(answer_file.read_bytes())
         finished = saved["rows"]
         if (saved["plan_sha256"] != plan_sha or len(finished) > len(records)
-                or saved["summary"] != paired(finished, BASELINE, args.candidate)):
+                or saved["summary"] != paired(finished, baseline_arm, args.candidate)):
             raise ValueError("Saved composition answers differ from the frozen checkpoint")
         for current, prior, texts in zip(records[:len(finished)], finished, contexts[:len(finished)], strict=True):
             _, _, query, options, label, _ = by_row[current["row_idx"]]
@@ -301,7 +327,7 @@ async def run(args):
                 arm.update(gateway=gateway.audit, requests=requests)
             finished.append(row)
             write_json(answer_file, {"plan_sha256": plan_sha,
-                       "summary": paired(finished, BASELINE, args.candidate), "rows": finished})
+                       "summary": paired(finished, baseline_arm, args.candidate), "rows": finished})
             print(f"Native answer pairs {len(finished)}/{len(records)}", flush=True)
 
 
@@ -313,6 +339,8 @@ if __name__ == "__main__":
     parser.add_argument("--resume", action="store_true", help="Verify and resume a native answer checkpoint")
     parser.add_argument("--generation-gate", type=Path, help="Use the shared Qwen admission limit")
     parser.add_argument("--reuse-baseline", type=Path, help="Verify and reuse a completed baseline answer receipt")
+    parser.add_argument("--compare-memos", action="store_true",
+                        help="Pair candidate directly against the archived MemOS OSS delivery in the same native run")
     parser.add_argument(
         "--candidate",
         choices=(
