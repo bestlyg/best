@@ -328,6 +328,7 @@ python3 benchmarks/native_slice_ledger.py --coverage --paired-test --missing-pai
 | PersonaMem-v2 / 102 位独立用户同批直面 MemOS OSS / 准确率 | 单套统一候选 v2 终版对话组合 `advanced_unified_v2.toml`（`3008c96`）同批直面原生 MemOS OSS | 102 / 102 | 55.88%（原归档 57/102） | 61.76%（63/102） | +5.88 个百分点（较原归档 57/102） | 同批新鲜重答原生 MemOS OSS 58.82%（60/102；历史同题 57/102） | +2.94 个百分点（11 胜、83 平、8 负，`p=0.6476`，95% CI `[-5.88, +10.78]` pp） | 11 / 83 / 8（对同批 MemOS） | 24 `persona-102-v2-vs-memos-samebatch-3008c96-7xEqFMLH/run/answers.json` |
 | LoCoMo / 全池 120 题（8 份对话历史）/ 准确率 | 单套统一候选 v2 升级版对话组合 `advanced_unified_v2.toml`（`0a09dc9`，`source_projection(restore_source_rank=true)` + `retained_neighbor(85%)` + `session.compose(group_adjacent=true)`）同批对照基线 `budget.compose` | 114 / 120 | 85.96%（98/114） | 91.23%（104/114） | +5.26 个百分点（`p=0.1094`，全 120 题缺失界限 `[+0.00, +10.00]` pp，8 份历史 5 胜 3 平 0 负） | 另批同题原生 MemOS OSS 75.24%（79/105，跨批参照单列；同批未重跑 MemOS） | 未测（同批未重跑） | 8 / 104 / 2 | 24 `locomo-v2-rn85-native-120-0a09dc9-fJ2i10P7/audit-replay.json` |
 | LoCoMo / 330 题（2 份完整历史）同批直面 Counterparts Conan / 准确率 | 单套统一候选 v2 终版 `advanced_unified_v2.toml`（`33bfad0`，含 `projected_sources_only` + `group_adjacent` + `retained_neighbor(85%)`）同批直面 Counterparts Conan | 315 / 330 | 84.81%（历史同 330 题旧版 268/316） | 86.98%（274/315） | +2.17 个百分点（跨批参照旧版 268/316） | 同批新鲜重答 Counterparts Conan 84.76%（267/315；历史同题 260/316） | +2.22 个百分点（22 胜、278 平、15 负，`p=0.3240`，组级 95% CI `[+0.58, +4.20]` pp，2/2 完整历史全胜） | 22 / 278 / 15（对同批 Counterparts） | 24 `locomo-v2-vs-counterparts-330-33bfad0-JnNaoyGR/run/verification.json` |
+| MemoryArena / Travel 20 组开发池分片直面 Hy-Memory / PS & SPS | 官方内置预设 **`qwen38-27b@2.0.1`**（`4e6b082`，零外置 TOML）同批并行直面原生 Hy-Memory | 5 组 / 38 人（共同有效 `<100`；BM 单臂 16 组 117 人） | 旧版 1.0.0 仅单组 137 结算 | **PS 29.17%（11/38）· SPS 87.21%** | 同批仅对 Hy-Memory 配对 | 同批原生 Hy-Memory **PS 0.00%（0/38）· SPS 82.71%** | **PS +29.17 pp · SPS +4.50 pp**（逐人 **11 胜、27 平、0 负**，`p=0.000977`；SR 均 0.00%） | 11 / 27 / 0（对同批 Hy-Memory） | 24 `travel-20shards-qwen201-vs-hymemory-4e6b082-5hogSyRS/progress.json` |
 
 - **关键运行指标**：入模中位字符由官方基线 **34,462** 降至统一候选 **1,018.5**（`agentmemory` 为 **6,239.5**），99/100 题触发置信精排收窄；参考字面覆盖由 **82/100** 升至 **99/100**（`agentmemory` 为 **100/100**）；10 Token 输出截断由 **45/100** 降至 **1/100**（`agentmemory` 为 **5/100**）；在线召回 P50／P95／P99 为官方基线 **378.64 / 581.76 / 758.01 ms**、统一候选 **591.39 / 912.31 / 1,122.15 ms**（增加一次 `alime` 片段精排）。
 - **原生回执 SHA-256**：`candidate/factcon-sh32k.json` 为 `b3c5b86f2a746601dee5419e03a72552d5966ce8b0f0be1ae655db781fe2ace3`、`official/factcon-sh32k.json` 为 `7074aa374fbf4bf98bcc56f65e2988ead01c6830deb11e9626ee89665928159f`、`candidate/independent-native.json` 为 `acfd7060df29a646b73930bd37d62d97e1e88cf07f98287b2476748ba659d174`、`official/independent-native.json` 为 `452a633cab70f5bca80f830ea27fd2ccff3b9a30667f9d83c6500db8dffb55e9`。
@@ -576,6 +577,18 @@ python3 benchmarks/native_slice_ledger.py --coverage --paired-test --missing-pai
 
 - **汇总成绩**：统一候选 v2 均值 **PS = 36.50%**，高于原生 MAGE **PS = 28.70%**（**+7.80 个百分点**，步骤胜平负 **10 胜、3 平、5 负**；组级 2 胜 1 负）。
 - **逐组明细与 SHA-256**：组 `148` **42.56% 对 9.72%**（5 胜 1 平 0 负，`2027e04d...`）、组 `6` **41.11% 对 25.00%**（3 胜 1 平 2 负，`b77b6229...`）、组 `60` **25.83% 对 51.39%**（2 胜 1 平 3 负，`e38cc327...`）。
+
+### MemoryArena Travel 20 分片开发池 `qwen38-27b@2.0.1` 直面 Hy-Memory 结算（2026-12-27，5/20 组 38 人共同有效）
+
+在提交 `4e6b082` 支持先冻结全 20 组开发池（145 位旅行者，21 组留出继续封存）再逐组分片故障隔离后，于 24 上执行全部 20 个分片（回执 `travel-20shards-qwen201-vs-hymemory-4e6b082-5hogSyRS`，`progress.json` SHA-256 `0e4a8c7949f755e0b2aae2a2aa2a8de6ffb75ecf5150424a21918a5b498bd966`），每分片启动全新独立状态原生 `Hy-Memory` worker 并与官方内置预设 **`qwen38-27b@2.0.1`**（零外置 TOML，`settings_sha256` `a7d452da26af...`）共享网关、准入、Conan 与 alime 并行执行：
+
+- **共同有效配对（5/20 组、38 位旅行者：组 `137`、`244`、`145`、`1`、`108`；因 `<100` 对门槛严格单列）**：
+  - 官方内置 **`qwen38-27b@2.0.1`**：均值 **PS = 29.17%**（逐人通过 **11/38 = 28.95%**）、**SPS = 87.21%**、**SR = 0.00%**；在线召回 P50 / P95 为 **310.9 / 1,138.3 ms**；
+  - 同批原生 **`Hy-Memory`**：均值 **PS = 0.00%**（逐人通过 **0/38 = 0.00%**）、**SPS = 82.71%**、**SR = 0.00%**；
+  - **配对差值**：**PS +29.17 pp**、**SPS +4.50 pp**、逐人 **11 胜、27 平、0 负**（双侧精确 McNemar **`p=0.000977`**），5 个有效组逐组明细为：组 `137`（8 人，SPS 91.25% vs 87.50%，PS 0% vs 0%，`c3a4a8562bbb`）、组 `244`（6 人，SPS 83.33% vs 66.67%，PS 33.33% vs 0%，2 胜 0 负，`122cb8b29497`）、组 `145`（8 人，SPS 89.58% vs 95.83%，PS 25.00% vs 0%，2 胜 0 负，`6d0a8dafa459`）、组 `1`（8 人，SPS 100.00% vs 66.67%，PS 62.50% vs 0%，5 胜 0 负，`628e8b472623`）、组 `108`（8 人，SPS 71.88% vs 96.88%，PS 25.00% vs 0%，2 胜 0 负，`cef12d2a3fb1`）。
+- **双臂完整率与单臂全量官方评分（与共同有效配对严格分列）**：
+  - 15 个无效分片中，12 个因 `finish_reason=length`（Qwen 32K 思考链耗尽）、3 个因空 `stop` 中止；按臂拆解为 **仅 `Hy-Memory` 失败 11 组**、**仅 BestMemory 失败 1 组**、**双臂均未完结 3 组**。
+  - 经上游 `official_eval.evaluate` 独立评分，**`qwen38-27b@2.0.1` 单臂完整跑完 16/20 组（117 位旅行者）**，得 **PS = 23/117（19.66%）**、**SPS = 86.61%**、**SR = 0/16（0.00%）**；同批 **`Hy-Memory` 仅跑完 6/20 组（44 位旅行者）**，得 **PS = 0/44（0.00%）**、**SPS = 83.28%**、**SR = 0/6（0.00%）**。
 
 ## 下一步
 

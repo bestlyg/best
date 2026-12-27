@@ -67,6 +67,7 @@
 | MemoryArena Shopping | 单套统一候选 v2（`0a09dc9`） | 原生 MAGE（跨批共同评分器） | 3 组含真实成交价开发组（`60, 6, 148`，共 18 步）共同官方评分器重算，**PS 36.50% 对 28.70%**（20 组整池对无界长上下文 38.40% vs 39.55%） | 共同评分器下高于原生 MAGE **+7.80 pp**（步骤 10 胜 3 平 5 负，2/3 组净胜）；跨批复算单列，同批大样本待补。[Shopping v2 vs MAGE 共同评分器复算](monorepo-migration.md#memoryarena-shopping-统一候选-v2-与原生-mage-共同评分器复算2026-12-273-组含真实成交价-18-步) |
 | MemoryArena Travel | Advanced `03112d1` | Hy-Memory | 组 40 共 5 人，SPS 11.43% 对 0%，PS 和 SR 均为 0% | 仅 SPS 本轮 SOTA，PS 和 SR 持平 |
 | MemoryArena Travel | 统一冻结 Advanced，运行器 `7b99b8a` | Hy-Memory | 组 40 共 5 人，SPS 4.44% 对 0%，PS 和 SR 均为 0% | 仅 SPS 本轮 SOTA，PS 和 SR 持平 |
+| MemoryArena Travel | 官方内置预设 **`qwen38-27b@2.0.1`**（`4e6b082`，零外置 TOML） | 同批原生 Hy-Memory | 20 组开发池分片：**5/20 组 38 人共同有效**，**PS 29.17%（11/38）对 0.00%（0/38）**、**SPS 87.21% 对 82.71%**、SR 均 0.00%（单臂完结率 16/20 组 117 人 PS 19.66% 对 6/20 组 44 人 PS 0.00%） | **PS +29.17 pp、SPS +4.50 pp**（逐人 **11 胜 0 负**，`p=0.000977`）；因 Hy-Memory 14/20 组耗尽仅 38 对共同有效（`<100`），暂单列开发证据。[Travel 20 分片结算](monorepo-migration.md#memoryarena-travel-20-分片开发池-qwen38-27b201-直面-hy-memory-结算2026-12-27520-组-38-人共同有效) |
 | LongMemEval-S、MemoryArena Shopping、Search、数学及物理 | 各自冻结配置 | 待补齐 | 发布上下文重答和基础线见下表 | 暂不判定 |
 
 判定由 [project_sota.py](project_sota.py) 统一提供。这里的领先只覆盖对应配置、对手、指标和题单，未证明所有可比竞品都已参评。公开榜单、最强竞品池与独立留出继续单列。更新主对照时预先冻结下一轮名单，保留原来配对的归属。
