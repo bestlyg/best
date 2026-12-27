@@ -204,10 +204,18 @@ class WindowedActionSkillsTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual([item for item in recalled3 if item.layer == Layer.SKILL], [])
 
     async def test_windowed_skills_example_toml_loads_with_strict_layer_contracts(self) -> None:
+        from dataclasses import asdict
         from pathlib import Path
+        import tomllib
+        from best_memory.config import merge_engine_config
+        from best_memory.config.loader import _resolve
+
         toml_path = Path(__file__).resolve().parents[2] / "examples/configs/advanced_v2_windowed_skills.toml"
+        override = tomllib.loads(toml_path.read_text(encoding="utf-8"))
+        base, _, _ = _resolve(None, None, None, f"{QWEN_PRESET.name}@{QWEN_PRESET.version}", (), None, (), None)
+        merged = merge_engine_config(asdict(base), override)
         async with BestMemory(
-            config_file=toml_path,
+            config=merged,
             model=FakeConsolidationModel([]),
             embedding=FakeEmbedding(),
             strict_layer_contracts=True,

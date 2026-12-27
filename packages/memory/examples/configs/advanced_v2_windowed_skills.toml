@@ -1,4 +1,3 @@
-preset = "qwen38-27b@2.0.1"
 processors = ["profile", "evolution", "episodes", "skills", "lessons", "examples", "windowed_skills"]
 
 [bindings.recall.dependencies]
