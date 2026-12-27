@@ -27,6 +27,7 @@ export interface HostMemorySettings {
   auto_observe?: boolean;
   auto_recall?: boolean;
   allow_agent_tools?: boolean;
+  mount_in_sandbox?: boolean;
 }
 
 export interface MemoryEngineSettings {
@@ -200,6 +201,98 @@ export interface ViewReadResult {
   bytes: number;
 }
 
+export type StorageRecordStatus = "active" | "superseded" | "withdrawn";
+
+export interface StorageEntry {
+  name: string;
+  path: string;
+  type: "directory" | "file";
+  category: "root" | "record" | "physical";
+  description?: string;
+  status?: StorageRecordStatus;
+  bytes?: number;
+  modifiedAt?: string;
+  count?: number;
+  spaceId?: string;
+}
+
+export interface StorageListResult {
+  path: string;
+  parent: string | null;
+  storageRoot: string;
+  sqlitePath: string;
+  includeAllSpaces: boolean;
+  entries: StorageEntry[];
+  truncated?: boolean;
+  totalCount?: number;
+}
+
+export interface StorageLinkedRef {
+  kind: "source" | "memory";
+  id: string;
+  version: string | number;
+  connectionId?: string;
+  layer?: string;
+  status?: StorageRecordStatus;
+  storagePath?: string;
+  snippet?: string;
+}
+
+export interface StorageSourceSelectorDetail {
+  sourceId: string;
+  version: string;
+  startChar: number;
+  endChar: number;
+  excerpt?: string;
+}
+
+export interface StorageRecordDetail {
+  recordKind: "source" | "memory";
+  status: StorageRecordStatus;
+  tenantId: string;
+  spaceId: string;
+  id: string;
+  version: string | number;
+  seq: number;
+  layer: string;
+  title: string;
+  speaker: string;
+  subject: string;
+  connectionId?: string;
+  occurredAt?: string | null;
+  recordedAt?: string | null;
+  effectiveFrom?: string | null;
+  effectiveUntil?: string | null;
+  withdrawn: boolean;
+  indexed: boolean;
+  fileKey?: string;
+  contentHash?: string;
+  bodyFilePath?: string;
+  claims: {
+    predicate: string;
+    value: unknown;
+    qualifiers?: Record<string, unknown>;
+  }[];
+  sources: StorageLinkedRef[];
+  parents: StorageLinkedRef[];
+  sourceSelectors: StorageSourceSelectorDetail[];
+  locator?: Record<string, unknown>;
+  useRestrictions?: unknown[];
+  canWithdraw: boolean;
+}
+
+export interface StorageReadResult {
+  path: string;
+  kind: "record" | "physical" | "database";
+  diskPath?: string;
+  bytes: number;
+  modifiedAt?: string;
+  content: string;
+  rawJson?: string;
+  record?: StorageRecordDetail;
+  referencedBy?: StorageLinkedRef[];
+}
+
 export interface AiContextPreview {
   scope: string;
   preset: PresetId;
@@ -236,6 +329,8 @@ export interface MemoryRequest {
     | "release"
     | "view/list"
     | "view/read"
+    | "storage/list"
+    | "storage/read"
     | "ai/preview"
     | "session/info";
   scope: string;
@@ -258,6 +353,7 @@ export const DEFAULT_HOST_MEMORY: Required<HostMemorySettings> = {
   auto_observe: true,
   auto_recall: true,
   allow_agent_tools: true,
+  mount_in_sandbox: true,
 };
 
 export const DEFAULT_MEMORY_ENGINE: Required<MemoryEngineSettings> = {

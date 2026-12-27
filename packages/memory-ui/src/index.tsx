@@ -30,9 +30,11 @@ import {
   type AiContextPreview,
 } from "./model.js";
 import { MemoryFileExplorer } from "./file-explorer.js";
+import { MemoryStorageExplorer } from "./storage-explorer.js";
 
 export * from "./model.js";
 export { MemoryFileExplorer } from "./file-explorer.js";
+export { MemoryStorageExplorer } from "./storage-explorer.js";
 
 export type Controls = {
   input: ComponentType<
@@ -192,7 +194,9 @@ export function MemoryConfigurator({
   const [page, setPage] = useState(0);
   const [viewScope, setViewScope] = useState("global");
   const viewScopeManualRef = useRef(false);
-  const [browserTab, setBrowserTab] = useState<"files" | "recall" | "ai">("files");
+  const [browserTab, setBrowserTab] = useState<
+    "files" | "storage" | "recall" | "ai"
+  >("files");
   const [snapshot, setSnapshot] = useState<MemorySnapshot | null>(null);
   const [draft, setDraft] = useState<MemoryConfig>({});
   const [tomlText, setTomlText] = useState("");
@@ -1027,6 +1031,25 @@ export function MemoryConfigurator({
                       memory: {
                         ...(c.host?.memory ?? {}),
                         allow_agent_tools: v,
+                      },
+                    },
+                  }))
+                }
+              />
+              <C.checkbox
+                label="自动挂载只读记忆视图到沙盒 /memory"
+                checked={
+                  draft.host?.memory?.mount_in_sandbox ??
+                  effHost?.mount_in_sandbox ??
+                  true
+                }
+                onChange={(v) =>
+                  updateDraft((c) => ({
+                    ...c,
+                    host: {
+                      memory: {
+                        ...(c.host?.memory ?? {}),
+                        mount_in_sandbox: v,
                       },
                     },
                   }))
@@ -1965,7 +1988,13 @@ export function MemoryConfigurator({
                   className={browserTab === "files" ? "bs-primary" : ""}
                   onClick={() => setBrowserTab("files")}
                 >
-                  文件视图
+                  AI 视图（只读 VFS）
+                </C.action>
+                <C.action
+                  className={browserTab === "storage" ? "bs-primary" : ""}
+                  onClick={() => setBrowserTab("storage")}
+                >
+                  真实存储（宿主管理）
                 </C.action>
                 <C.action
                   className={browserTab === "recall" ? "bs-primary" : ""}
@@ -1977,7 +2006,7 @@ export function MemoryConfigurator({
                   className={browserTab === "ai" ? "bs-primary" : ""}
                   onClick={() => setBrowserTab("ai")}
                 >
-                  AI 视角
+                  AI 上下文预览
                 </C.action>
               </div>
             </div>
@@ -1985,11 +2014,26 @@ export function MemoryConfigurator({
 
           {browserTab === "files" ? (
             <section>
-              <h2>只读文件视图（BestVFS · MemoryViewVolume）</h2>
+              <h2>AI 看到的只读文件视图（BestVFS · MemoryViewVolume）</h2>
               <p>
-                按所选空间实时投影记忆目录树（<code>/memory/*</code> 与 <code>/sources</code>），所见即 AI 或沙盒挂载读到的逐字内容。
+                严格按当前空间授权投影出的虚拟目录树（<code>/memory/*</code> 与 <code>/sources</code>），仅含有效最新版本与纯净正文，不含内部元数据与已撤回版本——所见即 AI 或沙盒挂载 <code>/memory</code> 时逐字读到的内容。
               </p>
               <MemoryFileExplorer host={host} scope={viewScope} />
+            </section>
+          ) : null}
+
+          {browserTab === "storage" ? (
+            <section>
+              <h2>真实存储文件管理（宿主所有者视角）</h2>
+              <p>
+                直接查看底层 SQLite <code>versions</code> 表记录（含全部历史版本、已撤回记录、<code>claims</code>、上游证据链与原文引文坐标）以及磁盘落盘文件（<code>memory.node.sqlite3</code>、<code>vectors.node.sqlite3</code>、<code>bodies/*.md</code>）。仅宿主管理可见，绝不直接暴露给 AI。
+              </p>
+              <MemoryStorageExplorer
+                host={host}
+                scope={viewScope}
+                onError={setError}
+                onChanged={() => void load()}
+              />
             </section>
           ) : null}
 

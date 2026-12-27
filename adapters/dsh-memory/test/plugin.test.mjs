@@ -363,3 +363,241 @@ test("session scope resolves to its workspace space for view/list, view/read, an
   });
   assert.equal(otherSnap.stats.sources, 0);
 });
+
+test("plugin provides bestMemorySandboxMount for /memory with live withdrawal and toggle", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "best-memory-dsh-sandbox-mount-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+
+  const ctx = new Context();
+  t.after(() => ctx.fiber.dispose());
+  ctx.provide("sessionProjections", {
+    register: () => ({ stateOf: () => undefined }),
+  });
+  await ctx.plugin(Registry);
+  await ctx.plugin(plugin, { directory: dir });
+  await new Promise((r) => setTimeout(r, 40));
+
+  const provider = ctx.get("bestMemorySandboxMount");
+  assert.ok(provider, "expected Cordis service bestMemorySandboxMount");
+  assert.equal(provider.mountPath, "/memory");
+
+  const fakeSession = { id: "s-mount", header: { cwd: "/tmp/proj-mount" } };
+  ctx.emit("session/event", fakeSession, {
+    type: "user/message",
+    seq: 1,
+    data: {
+      source: { kind: "user" },
+      content: [{ type: "text", text: "Always run pnpm test before release." }],
+    },
+  });
+  await new Promise((r) => setTimeout(r, 120));
+
+  const handle = await provider.openMount({
+    session: "s-mount",
+    workspace: "/tmp/proj-mount",
+  });
+  assert.ok(handle, "expected mount handle when mount_in_sandbox defaults to true");
+
+  const rootEntries = await handle.listDir("");
+  const names = rootEntries.map((e) => e.name);
+  assert.ok(names.includes("episode"));
+  assert.ok(names.includes("sources"));
+  assert.ok(names.includes("index.md"));
+
+  const rootIndex = Buffer.from(await handle.read("index.md", 1 << 20)).toString("utf8");
+  assert.match(rootIndex, /sources/);
+
+  const srcEntries = await handle.listDir("sources");
+  const srcFile = srcEntries.find((e) => e.name !== "index.md");
+  assert.ok(srcFile, "expected observed source file in /memory/sources");
+  const srcText = Buffer.from(
+    await handle.read(`sources/${srcFile.name}`, 1 << 20),
+  ).toString("utf8");
+  assert.match(srcText, /Always run pnpm test before release\./);
+
+  // Missing file reports ENOENT / VolumeFileNotFoundError for cross-bundle translation
+  await assert.rejects(
+    handle.read("sources/does-not-exist.md", 1 << 20),
+    (err) => err?.code === "ENOENT" && err?.name === "VolumeFileNotFoundError",
+  );
+
+  // Turning mount_in_sandbox off disables new mounts and stops live reads immediately
+  const host2 = new plugin.MemoryHost({ directory: dir });
+  t.after(() => host2.close());
+  const snap = await host2.request({ op: "snapshot", scope: "global" });
+  await host2.request({
+    op: "save",
+    scope: "global",
+    revision: snap.revision,
+    text: [
+      "[host.memory]",
+      "enabled = true",
+      "mount_in_sandbox = false",
+    ].join(String.fromCharCode(10)),
+  });
+
+  const disabledHandle = await provider.openMount({
+    session: "s-mount",
+    workspace: "/tmp/proj-mount",
+  });
+  assert.equal(disabledHandle, null);
+  assert.deepEqual(await handle.listDir(""), []);
+  await assert.rejects(
+    handle.read("index.md", 1 << 20),
+    (err) => err?.code === "ENOENT",
+  );
+});
+
+test("storage/list and storage/read expose real storage metadata, bodies, and withdrawn versions separately from AI view", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "best-memory-dsh-storage-"));
+  const storeDir = join(dir, "store");
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+
+  const host = new MemoryHost({ directory: dir });
+  t.after(() => host.close());
+
+  const init = await host.request({ op: "snapshot", scope: "global" });
+  await host.request({
+    op: "save",
+    scope: "global",
+    revision: init.revision,
+    text: [
+      "[host.memory]",
+      "enabled = true",
+      `storage_root = ${JSON.stringify(storeDir)}`,
+      'default_space_mode = "shared"',
+      "",
+      "[memory]",
+      'preset = "advanced"',
+      "formation_enabled = true",
+      'eager_processors = ["episodes"]',
+    ].join(String.fromCharCode(10)),
+  });
+
+  await host.request({
+    op: "observe_manual",
+    scope: "global",
+    payload: JSON.stringify({
+      speaker: "user",
+      text: "Always keep physical storage explorer separate from AI view.",
+    }),
+  });
+
+  // Storage root has /records and /files
+  const storageRoot = await host.request({
+    op: "storage/list",
+    scope: "global",
+    payload: JSON.stringify({ path: "/" }),
+  });
+  assert.ok(storageRoot.entries.some((e) => e.path === "/records"));
+  assert.ok(storageRoot.entries.some((e) => e.path === "/files"));
+
+  // Physical files include memory.node.sqlite3, bodies, and global.toml
+  const filesDir = await host.request({
+    op: "storage/list",
+    scope: "global",
+    payload: JSON.stringify({ path: "/files" }),
+  });
+  assert.ok(filesDir.entries.some((e) => e.name === "memory.node.sqlite3"));
+  assert.ok(filesDir.entries.some((e) => e.name === "bodies"));
+  assert.ok(filesDir.entries.some((e) => e.name === "global.toml"));
+
+  const dbSummary = await host.request({
+    op: "storage/read",
+    scope: "global",
+    payload: JSON.stringify({ path: "/files/memory.node.sqlite3" }),
+  });
+  assert.equal(dbSummary.kind, "database");
+  assert.match(dbSummary.content, /memory\.node\.sqlite3/);
+
+  // Inspect episode record metadata + upstream source link + body file link
+  const epDir = await host.request({
+    op: "storage/list",
+    scope: "global",
+    payload: JSON.stringify({ path: "/records/memories/episode" }),
+  });
+  assert.equal(epDir.entries.length, 1);
+  assert.equal(epDir.entries[0].status, "active");
+
+  const epDetail = await host.request({
+    op: "storage/read",
+    scope: "global",
+    payload: JSON.stringify({ path: epDir.entries[0].path }),
+  });
+  assert.equal(epDetail.kind, "record");
+  assert.equal(epDetail.record.recordKind, "memory");
+  assert.equal(epDetail.record.layer, "episode");
+  assert.equal(epDetail.record.status, "active");
+  assert.equal(epDetail.record.sources.length, 1);
+  assert.ok(epDetail.record.sources[0].storagePath);
+  assert.ok(epDetail.rawJson);
+
+  // Source record exposes downstream referencedBy
+  const srcDetail = await host.request({
+    op: "storage/read",
+    scope: "global",
+    payload: JSON.stringify({ path: epDetail.record.sources[0].storagePath }),
+  });
+  assert.equal(srcDetail.record.recordKind, "source");
+  assert.ok(
+    srcDetail.referencedBy.some((r) => r.id === epDetail.record.id),
+    "source record should list derived episode in referencedBy",
+  );
+
+  // If a body file was persisted, reading it works and links back to the record
+  if (epDetail.record.bodyFilePath) {
+    const bodyRead = await host.request({
+      op: "storage/read",
+      scope: "global",
+      payload: JSON.stringify({ path: epDetail.record.bodyFilePath }),
+    });
+    assert.equal(bodyRead.kind, "physical");
+    assert.match(bodyRead.content, /Always keep physical storage explorer/);
+    assert.ok(bodyRead.referencedBy.some((r) => r.id === epDetail.record.id));
+  }
+
+  // Path traversal is rejected on physical body reads
+  await assert.rejects(
+    host.request({
+      op: "storage/read",
+      scope: "global",
+      payload: JSON.stringify({ path: "/files/bodies/..%2Fmemory.node.sqlite3" }),
+    }),
+    /非法正文文件名|路径越界/,
+  );
+
+  // Withdraw the source: AI view hides it, real storage retains withdrawn history
+  await host.request({
+    op: "withdraw_memory",
+    scope: "global",
+    payload: JSON.stringify({
+      kind: "source",
+      id: srcDetail.record.id,
+      version: srcDetail.record.version,
+      tenantId: srcDetail.record.tenantId,
+      spaceId: srcDetail.record.spaceId,
+      connectionId: srcDetail.record.connectionId,
+    }),
+  });
+
+  const aiSources = await host.request({
+    op: "view/list",
+    scope: "global",
+    payload: JSON.stringify({ path: "/sources" }),
+  });
+  assert.equal(
+    aiSources.entries.filter((e) => !e.synthetic).length,
+    0,
+    "AI view must hide withdrawn sources",
+  );
+
+  const realSources = await host.request({
+    op: "storage/list",
+    scope: "global",
+    payload: JSON.stringify({ path: "/records/sources" }),
+  });
+  assert.ok(
+    realSources.entries.some((e) => e.status === "withdrawn"),
+    "Real storage explorer must still show withdrawn version row",
+  );
+});

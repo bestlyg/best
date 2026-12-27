@@ -55,23 +55,36 @@ type Client = {
   };
 };
 
-function MemoryIcon({ size = 18 }: { size?: number }) {
+function MemoryIcon({ size = 16 }: { size?: number }) {
   return (
     <svg
       width={size}
       height={size}
-      viewBox="0 0 24 24"
+      viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
+      strokeWidth="1.05"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      <circle cx="7.5" cy="7.5" r="2.2" />
-      <circle cx="16.5" cy="7.5" r="2.2" />
-      <circle cx="12" cy="16.5" r="2.5" />
-      <path d="M9.4 8.7 11.1 14.2M14.6 8.7 12.9 14.2M9.7 7.5h4.6" />
+      <path
+        vectorEffect="non-scaling-stroke"
+        d="M8 3.2C7.3 2.1 5.6 2 4.7 3.1C3.3 3.2 2.4 4.4 2.6 5.8C1.9 6.6 1.9 8.1 2.7 8.9C2.3 10.2 3.1 11.7 4.5 11.9C5.1 13.1 6.9 13.5 8 12.6"
+      />
+      <path
+        vectorEffect="non-scaling-stroke"
+        d="M8 3.2C8.7 2.1 10.4 2 11.3 3.1C12.7 3.2 13.6 4.4 13.4 5.8C14.1 6.6 14.1 8.1 13.3 8.9C13.7 10.2 12.9 11.7 11.5 11.9C10.9 13.1 9.1 13.5 8 12.6"
+      />
+      <path vectorEffect="non-scaling-stroke" d="M8 3.2V12.6" />
+      <path
+        vectorEffect="non-scaling-stroke"
+        d="M5.4 5.3C5.4 6.2 6.1 6.8 6.9 6.8M10.6 5.3C10.6 6.2 9.9 6.8 9.1 6.8"
+      />
+      <path
+        vectorEffect="non-scaling-stroke"
+        d="M4.8 9.2C5.6 9.2 6.2 9.7 6.4 10.4M11.2 9.2C10.4 9.2 9.8 9.7 9.6 10.4"
+      />
     </svg>
   );
 }
@@ -120,16 +133,22 @@ export async function apply(context: Context) {
           rightCtx.slots.register(
             { name: "conversation.input.left", id: "best-memory", order: 16 },
             () => (
-              <Button
-                size="sm"
-                variant="ghost"
-                aria-label="打开记忆视图"
-                title="打开右侧记忆视图（查看 AI 视角与文件视图）"
-                icon={<MemoryIcon size={15} />}
-                onClick={() => rightCtx.sidebarRight.openTab(inspectorTab.kind)}
-              >
-                <span>记忆视图</span>
-              </Button>
+              <>
+                <style>{styles}</style>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="bm-memory-trigger"
+                  aria-label="记忆视图"
+                  title="打开右侧记忆视图（查看 AI 视角与文件视图）"
+                  icon={<MemoryIcon size={16} />}
+                  onClick={() =>
+                    rightCtx.sidebarRight.openTab(inspectorTab.kind)
+                  }
+                >
+                  <span className="bm-memory-label">记忆视图</span>
+                </Button>
+              </>
             ),
           ),
         );
@@ -190,7 +209,7 @@ export async function apply(context: Context) {
             order: 16,
             label: "记忆配置",
           },
-          MemoryIcon,
+          () => <MemoryIcon size={18} />,
         ),
       );
     });

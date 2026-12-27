@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   statSync,
   unlinkSync,
@@ -57,6 +58,7 @@ import {
   qwen38Config,
   readFacts,
   recommendedConfig,
+  spaceKey,
   type EmbeddingModel,
   type Evidence,
   type EvidenceComposer,
@@ -90,7 +92,14 @@ import {
   type PluginInventoryItem,
   type RecallEvidenceItem,
   type ScopeSummary,
+  type StorageEntry,
+  type StorageLinkedRef,
+  type StorageListResult,
   type StorageMode,
+  type StorageReadResult,
+  type StorageRecordDetail,
+  type StorageRecordStatus,
+  type StorageSourceSelectorDetail,
   type VectorBackend,
   type ViewFileEntry,
   type ViewListResult,
@@ -103,6 +112,45 @@ export interface MemoryHostOptions {
   directory?: string;
   ownerKey?: string;
   allowConnectionManagement?: boolean;
+}
+
+export interface MemorySandboxMountHandle {
+  listDir(path: string): Promise<{ name: string; type: "directory" | "file" }[]>;
+  read(path: string, maxBytes: number): Promise<Uint8Array>;
+}
+
+export interface MemorySandboxMountProvider {
+  readonly mountPath: `/${string}`;
+  openMount(target: {
+    session: string;
+    workspace?: string;
+  }): Promise<MemorySandboxMountHandle | null>;
+}
+
+function notFoundError(message: string): Error & { code: string } {
+  const err = new Error(message) as Error & { code: string };
+  err.name = "VolumeFileNotFoundError";
+  err.code = "ENOENT";
+  return err;
+}
+
+function safeSourceFileName(sourceId: string, used: Set<string>): string {
+  const raw = Array.from(sourceId, (ch) =>
+    ch === "/" || ch.charCodeAt(0) === 92 || ch.charCodeAt(0) < 32 ? "_" : ch,
+  ).join("").replace(/^[.]+/, "");
+  const base = !raw || raw === "index" ? "src-" + (raw || "item") : raw;
+  const trimmed = base.length > 96 ? base.slice(0, 87) + "-" + createHash("sha256").update(sourceId).digest("hex").slice(0, 8) : base;
+  let candidate = `${trimmed}.md`;
+  if (used.has(candidate) || candidate === "index.md") {
+    const tag = createHash("sha256").update(sourceId).digest("hex").slice(0, 8);
+    candidate = `${trimmed.slice(0, 87)}-${tag}.md`;
+  }
+  let n = 1;
+  while (used.has(candidate) || candidate === "index.md") {
+    candidate = `${trimmed.slice(0, 82)}-${n++}.md`;
+  }
+  used.add(candidate);
+  return candidate;
 }
 
 interface StoredConnection {
@@ -519,6 +567,795 @@ export class MemoryHost {
       out.push(this.spaceFor(fallbackScope));
     }
     return out;
+  }
+
+  #queryVersionRows(
+    runtime: RuntimeEntry,
+    targetSpace: SpaceRef | null,
+  ): {
+    space: string;
+    object: string;
+    id: string;
+    seq: number;
+    data: Source | MemoryRecord;
+    withdrawn: boolean;
+    indexed: boolean;
+    status: StorageRecordStatus;
+  }[] {
+    if (
+      runtime.storageMode === "sqlite" &&
+      runtime.sqlitePath !== ":memory:" &&
+      existsSync(runtime.sqlitePath)
+    ) {
+      let db: DatabaseSync | undefined;
+      try {
+        db = new DatabaseSync(runtime.sqlitePath, { readOnly: true });
+        const rawRows = (
+          targetSpace
+            ? db
+                .prepare(
+                  "SELECT space, object, id, seq, data, withdrawn, indexed FROM versions WHERE space=? ORDER BY seq DESC",
+                )
+                .all(spaceKey(targetSpace))
+            : db
+                .prepare(
+                  "SELECT space, object, id, seq, data, withdrawn, indexed FROM versions ORDER BY seq DESC",
+                )
+                .all()
+        ) as {
+          space: string;
+          object: string;
+          id: string;
+          seq: number;
+          data: string;
+          withdrawn: number;
+          indexed: number;
+        }[];
+        const latestByObject = new Map<string, number>();
+        for (const r of rawRows) {
+          const k = `${r.space}\0${r.object}`;
+          const cur = latestByObject.get(k);
+          if (cur === undefined || r.seq > cur) {
+            latestByObject.set(k, r.seq);
+          }
+        }
+        return rawRows.map((r) => {
+          const data = JSON.parse(String(r.data)) as Source | MemoryRecord;
+          const withdrawn = Boolean(r.withdrawn) || Boolean(data.withdrawn);
+          const isLatest = latestByObject.get(`${r.space}\0${r.object}`) === r.seq;
+          const status: StorageRecordStatus = withdrawn
+            ? "withdrawn"
+            : isLatest
+              ? "active"
+              : "superseded";
+          return {
+            space: String(r.space),
+            object: String(r.object),
+            id: String(r.id),
+            seq: Number(r.seq),
+            data,
+            withdrawn,
+            indexed: Boolean(r.indexed),
+            status,
+          };
+        });
+      } catch {
+        // fall through to in-memory store
+      } finally {
+        db?.close();
+      }
+    }
+    // In-memory fallback: only active candidates are exposed by store API
+    const space = targetSpace ?? this.spaceFor("global");
+    const access = this.accessFor(space);
+    const refs = runtime.app.engine.store.candidates(access);
+    const out: {
+      space: string;
+      object: string;
+      id: string;
+      seq: number;
+      data: Source | MemoryRecord;
+      withdrawn: boolean;
+      indexed: boolean;
+      status: StorageRecordStatus;
+    }[] = [];
+    let idx = refs.length;
+    for (const ref of [...refs].reverse()) {
+      const row = runtime.app.engine.store.get(ref);
+      if (!row) continue;
+      const withdrawn = Boolean(row.withdrawn);
+      out.push({
+        space: spaceKey(ref.space),
+        object: isSource(ref)
+          ? JSON.stringify(["source", ref.connectionId, ref.sourceId])
+          : JSON.stringify(["memory", ref.memoryId]),
+        id: isSource(ref)
+          ? `${ref.connectionId}:${ref.sourceId}@${ref.sourceVersion}`
+          : `${ref.memoryId}@${ref.version}`,
+        seq: idx--,
+        data: row,
+        withdrawn,
+        indexed: true,
+        status: withdrawn ? "withdrawn" : "active",
+      });
+    }
+    return out;
+  }
+
+  #storageRecordPath(row: {
+    seq: number;
+    data: Source | MemoryRecord;
+  }): string {
+    if (isSource(row.data.ref)) {
+      const ref = row.data.ref;
+      const safeId = encodeURIComponent(ref.sourceId);
+      return `/records/sources/${row.seq}_${safeId}_v${encodeURIComponent(ref.sourceVersion)}.json`;
+    }
+    const rec = row.data as MemoryRecord;
+    const safeId = encodeURIComponent(rec.ref.memoryId);
+    return `/records/memories/${encodeURIComponent(rec.layer)}/${row.seq}_${safeId}_v${rec.ref.version}.json`;
+  }
+
+  #readBodyFile(runtime: RuntimeEntry, fileKey?: string): {
+    diskPath?: string;
+    text?: string;
+  } {
+    if (!fileKey) return {};
+    const clean = fileKey.replace(/^[/]+/, "");
+    if (
+      !clean ||
+      clean.includes("..") ||
+      clean.includes("/") ||
+      clean.includes(String.fromCharCode(92))
+    ) {
+      return {};
+    }
+    const bodiesDir = join(runtime.storageRoot, "bodies");
+    const diskPath = join(bodiesDir, clean);
+    if (!existsSync(diskPath)) return { diskPath };
+    try {
+      return { diskPath, text: readFileSync(diskPath, "utf8") };
+    } catch {
+      return { diskPath };
+    }
+  }
+
+  async #listStorage(
+    scope: string,
+    rawPath: string | undefined,
+    includeAllSpaces = false,
+  ): Promise<StorageListResult> {
+    const runtime = await this.ensureRuntime(scope);
+    const targetSpace = includeAllSpaces ? null : this.spaceFor(scope);
+    const targetPath =
+      rawPath && rawPath.startsWith("/") ? rawPath.replace(/[/]+$/, "") || "/" : "/";
+    const parent =
+      targetPath === "/"
+        ? null
+        : targetPath.slice(0, targetPath.lastIndexOf("/")) || "/";
+    const base = {
+      path: targetPath,
+      parent,
+      storageRoot: runtime.storageRoot,
+      sqlitePath: runtime.sqlitePath,
+      includeAllSpaces,
+    };
+
+    if (targetPath === "/") {
+      const rows = this.#queryVersionRows(runtime, targetSpace);
+      const srcCount = rows.filter((r) => isSource(r.data.ref)).length;
+      const memCount = rows.length - srcCount;
+      const bodiesDir = join(runtime.storageRoot, "bodies");
+      let bodiesCount = 0;
+      if (existsSync(bodiesDir)) {
+        try {
+          bodiesCount = readdirSync(bodiesDir).length;
+        } catch {
+          bodiesCount = 0;
+        }
+      }
+      const entries: StorageEntry[] = [
+        {
+          name: "records",
+          path: "/records",
+          type: "directory",
+          category: "record",
+          description: `数据库版本记录（来源 ${srcCount} · 记忆 ${memCount}，含已撤回与历史版本）`,
+          count: rows.length,
+        },
+        {
+          name: "files",
+          path: "/files",
+          type: "directory",
+          category: "physical",
+          description: `真实落盘存储（SQLite 与 bodies/ ${bodiesCount} 个正文文件）`,
+          count: bodiesCount,
+        },
+      ];
+      return { ...base, entries };
+    }
+
+    if (targetPath === "/records") {
+      const rows = this.#queryVersionRows(runtime, targetSpace);
+      const srcRows = rows.filter((r) => isSource(r.data.ref));
+      const memRows = rows.filter((r) => !isSource(r.data.ref));
+      const entries: StorageEntry[] = [
+        {
+          name: "sources",
+          path: "/records/sources",
+          type: "directory",
+          category: "record",
+          description: `原始来源版本表（${srcRows.length} 条）`,
+          count: srcRows.length,
+        },
+        {
+          name: "memories",
+          path: "/records/memories",
+          type: "directory",
+          category: "record",
+          description: `派生记忆版本表（${memRows.length} 条）`,
+          count: memRows.length,
+        },
+      ];
+      return { ...base, entries };
+    }
+
+    if (targetPath === "/records/sources") {
+      const all = this.#queryVersionRows(runtime, targetSpace).filter((r) =>
+        isSource(r.data.ref),
+      );
+      const limit = 200;
+      const slice = all.slice(0, limit);
+      const entries: StorageEntry[] = slice.map((row) => {
+        const src = row.data as Source;
+        const ref = src.ref;
+        const snippet = (src.text ?? "").replace(/\s+/g, " ").slice(0, 48);
+        return {
+          name: `${ref.sourceId} (v${ref.sourceVersion})`,
+          path: this.#storageRecordPath(row),
+          type: "file",
+          category: "record",
+          status: row.status,
+          spaceId: ref.space.spaceId,
+          modifiedAt: src.occurredAt ?? src.recordedAt ?? undefined,
+          description: `${src.speaker} · #${row.seq}${snippet ? " · " + snippet : ""}`,
+        };
+      });
+      return {
+        ...base,
+        entries,
+        truncated: all.length > limit,
+        totalCount: all.length,
+      };
+    }
+
+    if (targetPath === "/records/memories") {
+      const memRows = this.#queryVersionRows(runtime, targetSpace).filter(
+        (r) => !isSource(r.data.ref),
+      );
+      const counts = new Map<string, { total: number; active: number; withdrawn: number }>();
+      for (const baseLayer of ["episode", "fact", "knowledge", "skill"]) {
+        counts.set(baseLayer, { total: 0, active: 0, withdrawn: 0 });
+      }
+      for (const r of memRows) {
+        const layer = (r.data as MemoryRecord).layer || "unknown";
+        const bucket = counts.get(layer) ?? { total: 0, active: 0, withdrawn: 0 };
+        bucket.total += 1;
+        if (r.status === "active") bucket.active += 1;
+        if (r.status === "withdrawn") bucket.withdrawn += 1;
+        counts.set(layer, bucket);
+      }
+      const entries: StorageEntry[] = [...counts.entries()]
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([layer, stat]) => ({
+          name: layer,
+          path: `/records/memories/${encodeURIComponent(layer)}`,
+          type: "directory",
+          category: "record",
+          count: stat.total,
+          description: `有效 ${stat.active} · 已撤回 ${stat.withdrawn} · 共 ${stat.total}`,
+        }));
+      return { ...base, entries };
+    }
+
+    if (targetPath.startsWith("/records/memories/")) {
+      const layerName = decodeURIComponent(
+        targetPath.slice("/records/memories/".length),
+      );
+      const all = this.#queryVersionRows(runtime, targetSpace).filter(
+        (r) => !isSource(r.data.ref) && (r.data as MemoryRecord).layer === layerName,
+      );
+      const limit = 200;
+      const slice = all.slice(0, limit);
+      const entries: StorageEntry[] = slice.map((row) => {
+        const rec = row.data as MemoryRecord;
+        const shortId = rec.ref.memoryId.slice(0, 12);
+        const label = rec.title
+          ? `${rec.title.slice(0, 44)} (v${rec.ref.version})`
+          : `${shortId} (v${rec.ref.version})`;
+        return {
+          name: label,
+          path: this.#storageRecordPath(row),
+          type: "file",
+          category: "record",
+          status: row.status,
+          spaceId: rec.ref.space.spaceId,
+          modifiedAt: rec.occurredAt ?? rec.recordedAt ?? undefined,
+          description: `${shortId} · #${row.seq} · ${rec.subject || rec.speaker}`,
+        };
+      });
+      return {
+        ...base,
+        entries,
+        truncated: all.length > limit,
+        totalCount: all.length,
+      };
+    }
+
+    if (targetPath === "/files") {
+      const entries: StorageEntry[] = [];
+      if (
+        runtime.storageMode === "sqlite" &&
+        runtime.sqlitePath !== ":memory:" &&
+        existsSync(runtime.sqlitePath)
+      ) {
+        const st = statSync(runtime.sqlitePath);
+        entries.push({
+          name: "memory.node.sqlite3",
+          path: "/files/memory.node.sqlite3",
+          type: "file",
+          category: "physical",
+          bytes: st.size,
+          modifiedAt: st.mtime.toISOString(),
+          description: "主语义库（versions / operations / offsets / lexical FTS5）",
+        });
+      }
+      if (
+        runtime.vectorBackend === "sqlite" &&
+        runtime.vectorTarget !== ":memory:" &&
+        existsSync(runtime.vectorTarget)
+      ) {
+        const st = statSync(runtime.vectorTarget);
+        entries.push({
+          name: "vectors.node.sqlite3",
+          path: "/files/vectors.node.sqlite3",
+          type: "file",
+          category: "physical",
+          bytes: st.size,
+          modifiedAt: st.mtime.toISOString(),
+          description: "本地向量索引库（vector_chunks）",
+        });
+      }
+      const bodiesDir = join(runtime.storageRoot, "bodies");
+      let bodiesCount = 0;
+      if (existsSync(bodiesDir)) {
+        try {
+          bodiesCount = readdirSync(bodiesDir).length;
+        } catch {
+          bodiesCount = 0;
+        }
+      }
+      entries.push({
+        name: "bodies",
+        path: "/files/bodies",
+        type: "directory",
+        category: "physical",
+        count: bodiesCount,
+        description: `不可变正文文件卷（${bodiesCount} 个 .md 文件）`,
+      });
+      const tomlPath = join(this.baseDir, "global.toml");
+      if (existsSync(tomlPath)) {
+        const st = statSync(tomlPath);
+        entries.push({
+          name: "global.toml",
+          path: "/files/global.toml",
+          type: "file",
+          category: "physical",
+          bytes: st.size,
+          modifiedAt: st.mtime.toISOString(),
+          description: "全局记忆引擎配置文件（只读预览）",
+        });
+      }
+      return { ...base, entries };
+    }
+
+    if (targetPath === "/files/bodies") {
+      const bodiesDir = join(runtime.storageRoot, "bodies");
+      if (!existsSync(bodiesDir)) {
+        return { ...base, entries: [], totalCount: 0 };
+      }
+      const names = readdirSync(bodiesDir).filter((n) => !n.startsWith("."));
+      const stats = names
+        .map((name) => {
+          try {
+            const st = statSync(join(bodiesDir, name));
+            if (!st.isFile()) return null;
+            return { name, size: st.size, mtimeMs: st.mtimeMs, mtime: st.mtime.toISOString() };
+          } catch {
+            return null;
+          }
+        })
+        .filter((x): x is NonNullable<typeof x> => Boolean(x))
+        .sort((a, b) => b.mtimeMs - a.mtimeMs);
+      const limit = 200;
+      const entries: StorageEntry[] = stats.slice(0, limit).map((f) => ({
+        name: f.name,
+        path: `/files/bodies/${encodeURIComponent(f.name)}`,
+        type: "file",
+        category: "physical",
+        bytes: f.size,
+        modifiedAt: f.mtime,
+        description: `${f.size} B · ${f.mtime.slice(0, 19).replace("T", " ")}`,
+      }));
+      return {
+        ...base,
+        entries,
+        truncated: stats.length > limit,
+        totalCount: stats.length,
+      };
+    }
+
+    throw Error("未知存储路径: " + targetPath);
+  }
+
+  async #readStorage(
+    scope: string,
+    rawPath: string,
+    includeAllSpaces = false,
+  ): Promise<StorageReadResult> {
+    if (!rawPath || !rawPath.startsWith("/")) {
+      throw Error("需要绝对存储路径");
+    }
+    const runtime = await this.ensureRuntime(scope);
+    const targetSpace = includeAllSpaces ? null : this.spaceFor(scope);
+
+    if (rawPath === "/files/memory.node.sqlite3") {
+      const dbStatus = this.#collectDbStatus(runtime, true);
+      const rows = this.#queryVersionRows(runtime, null);
+      const byLayer = new Map<string, number>();
+      let withdrawnCount = 0;
+      let sourceCount = 0;
+      const spaces = new Set<string>();
+      for (const r of rows) {
+        spaces.add(r.space);
+        if (r.withdrawn) withdrawnCount += 1;
+        if (isSource(r.data.ref)) {
+          sourceCount += 1;
+        } else {
+          const layer = (r.data as MemoryRecord).layer || "unknown";
+          byLayer.set(layer, (byLayer.get(layer) ?? 0) + 1);
+        }
+      }
+      const summary = {
+        diskPath: runtime.sqlitePath,
+        storageMode: runtime.storageMode,
+        bytes: dbStatus.sqliteBytes,
+        spaces: spaces.size,
+        versionRows: dbStatus.versionRows,
+        sourceVersions: sourceCount,
+        memoryVersionsByLayer: Object.fromEntries(byLayer),
+        withdrawnRows: withdrawnCount,
+        lexicalRows: dbStatus.lexicalRows,
+      };
+      const content = [
+        "# 主语义数据库摘要（memory.node.sqlite3）",
+        "",
+        `- 磁盘路径: ${runtime.sqlitePath}`,
+        `- 文件大小: ${dbStatus.sqliteBytes} B`,
+        `- 空间数: ${spaces.size}`,
+        `- versions 总行数: ${dbStatus.versionRows}（其中已撤回 ${withdrawnCount}）`,
+        `- 来源版本数: ${sourceCount}`,
+        `- 词法 FTS5 索引行: ${dbStatus.lexicalRows}`,
+        ...(byLayer.size
+          ? [
+              "",
+              "## 派生记忆按层分布（versions 表）",
+              ...[...byLayer.entries()].map(([k, v]) => `- ${k}: ${v}`),
+            ]
+          : []),
+      ].join(String.fromCharCode(10));
+      const st = existsSync(runtime.sqlitePath) ? statSync(runtime.sqlitePath) : null;
+      return {
+        path: rawPath,
+        kind: "database",
+        diskPath: runtime.sqlitePath,
+        bytes: dbStatus.sqliteBytes,
+        modifiedAt: st?.mtime.toISOString(),
+        content,
+        rawJson: JSON.stringify(summary, null, 2),
+      };
+    }
+
+    if (rawPath === "/files/vectors.node.sqlite3") {
+      const dbStatus = this.#collectDbStatus(runtime, true);
+      const summary = {
+        diskPath: runtime.vectorTarget,
+        vectorBackend: runtime.vectorBackend,
+        vectorActive: runtime.vectorActive,
+        bytes: dbStatus.vectorBytes,
+        vectorChunks: dbStatus.vectorChunks,
+        maxChunksPerRef: dbStatus.maxChunksPerRef,
+      };
+      const content = [
+        "# 向量索引数据库摘要（vectors.node.sqlite3）",
+        "",
+        `- 磁盘路径: ${runtime.vectorTarget}`,
+        `- 向量后端: ${runtime.vectorBackend}（${runtime.vectorActive ? "已启用" : "未启用"}）`,
+        `- 文件大小: ${dbStatus.vectorBytes} B`,
+        `- 已索引向量块: ${dbStatus.vectorChunks}`,
+        `- 单条最大分块: ${dbStatus.maxChunksPerRef}`,
+      ].join(String.fromCharCode(10));
+      const st = existsSync(runtime.vectorTarget) ? statSync(runtime.vectorTarget) : null;
+      return {
+        path: rawPath,
+        kind: "database",
+        diskPath: runtime.vectorTarget,
+        bytes: dbStatus.vectorBytes,
+        modifiedAt: st?.mtime.toISOString(),
+        content,
+        rawJson: JSON.stringify(summary, null, 2),
+      };
+    }
+
+    if (rawPath === "/files/global.toml") {
+      const tomlPath = join(this.baseDir, "global.toml");
+      if (!existsSync(tomlPath)) throw Error("尚未保存 global.toml");
+      const st = statSync(tomlPath);
+      const content = readFileSync(tomlPath, "utf8");
+      return {
+        path: rawPath,
+        kind: "physical",
+        diskPath: tomlPath,
+        bytes: st.size,
+        modifiedAt: st.mtime.toISOString(),
+        content,
+      };
+    }
+
+    if (rawPath.startsWith("/files/bodies/")) {
+      const fileName = decodeURIComponent(rawPath.slice("/files/bodies/".length));
+      if (
+        !fileName ||
+        fileName.includes("/") ||
+        fileName.includes(String.fromCharCode(92)) ||
+        fileName.includes("..")
+      ) {
+        throw Error("非法正文文件名");
+      }
+      const bodiesDir = resolve(runtime.storageRoot, "bodies");
+      const diskPath = resolve(bodiesDir, fileName);
+      if (!diskPath.startsWith(bodiesDir + "/") && diskPath !== bodiesDir) {
+        throw Error("路径越界");
+      }
+      if (!existsSync(diskPath)) {
+        throw Error("未找到物理正文文件");
+      }
+      const st = statSync(diskPath);
+      const rawBuf = readFileSync(diskPath);
+      const maxBytes = 256 * 1024;
+      const content =
+        rawBuf.length > maxBytes
+          ? rawBuf.subarray(0, maxBytes).toString("utf8") +
+            `${String.fromCharCode(10)}...（文件超过 256 KiB，已截断显示）`
+          : rawBuf.toString("utf8");
+      // Find records referencing this fileKey
+      const allRows = this.#queryVersionRows(runtime, null);
+      const referencedBy: StorageLinkedRef[] = [];
+      for (const r of allRows) {
+        if (isSource(r.data.ref)) continue;
+        const rec = r.data as MemoryRecord;
+        if (rec.fileKey === fileName) {
+          referencedBy.push({
+            kind: "memory",
+            id: rec.ref.memoryId,
+            version: rec.ref.version,
+            layer: rec.layer,
+            status: r.status,
+            storagePath: this.#storageRecordPath(r),
+            snippet: rec.title,
+          });
+        }
+      }
+      return {
+        path: rawPath,
+        kind: "physical",
+        diskPath,
+        bytes: st.size,
+        modifiedAt: st.mtime.toISOString(),
+        content,
+        referencedBy,
+      };
+    }
+
+    if (rawPath.startsWith("/records/")) {
+      const allRows = this.#queryVersionRows(runtime, targetSpace);
+      let matched = allRows.find((r) => this.#storageRecordPath(r) === rawPath);
+      if (!matched && targetSpace) {
+        const globalRows = this.#queryVersionRows(runtime, null);
+        matched = globalRows.find((r) => this.#storageRecordPath(r) === rawPath);
+      }
+      if (!matched) {
+        throw Error("未找到对应存储记录");
+      }
+      const allInSpace = this.#queryVersionRows(
+        runtime,
+        new SpaceRef(matched.data.ref.space.tenantId, matched.data.ref.space.spaceId),
+      );
+      const findSourceRow = (s: SourceRef) =>
+        allInSpace.find(
+          (r) =>
+            isSource(r.data.ref) &&
+            r.data.ref.connectionId === s.connectionId &&
+            r.data.ref.sourceId === s.sourceId &&
+            r.data.ref.sourceVersion === s.sourceVersion,
+        );
+      const findMemoryRow = (m: MemoryRef) =>
+        allInSpace.find(
+          (r) =>
+            !isSource(r.data.ref) &&
+            r.data.ref.memoryId === m.memoryId &&
+            r.data.ref.version === m.version,
+        );
+
+      if (isSource(matched.data.ref)) {
+        const src = matched.data as Source;
+        const text = src.text ?? "";
+        const detail: StorageRecordDetail = {
+          recordKind: "source",
+          status: matched.status,
+          tenantId: src.ref.space.tenantId,
+          spaceId: src.ref.space.spaceId,
+          id: src.ref.sourceId,
+          version: src.ref.sourceVersion,
+          seq: matched.seq,
+          layer: "source",
+          title: `Source: ${src.ref.sourceId}`,
+          speaker: src.speaker,
+          subject: src.speaker,
+          connectionId: src.ref.connectionId,
+          occurredAt: src.occurredAt ?? null,
+          recordedAt: src.recordedAt ?? null,
+          withdrawn: matched.withdrawn,
+          indexed: matched.indexed,
+          claims: [],
+          sources: [],
+          parents: [],
+          sourceSelectors: [],
+          locator: src.locator as Record<string, unknown> | undefined,
+          canWithdraw: matched.status === "active",
+        };
+        // Downstream derived memories referencing this source
+        const referencedBy: StorageLinkedRef[] = [];
+        for (const r of allInSpace) {
+          if (isSource(r.data.ref)) continue;
+          const rec = r.data as MemoryRecord;
+          if (
+            rec.sources?.some(
+              (s) =>
+                s.connectionId === src.ref.connectionId &&
+                s.sourceId === src.ref.sourceId &&
+                s.sourceVersion === src.ref.sourceVersion,
+            )
+          ) {
+            referencedBy.push({
+              kind: "memory",
+              id: rec.ref.memoryId,
+              version: rec.ref.version,
+              layer: rec.layer,
+              status: r.status,
+              storagePath: this.#storageRecordPath(r),
+              snippet: rec.title,
+            });
+          }
+        }
+        return {
+          path: rawPath,
+          kind: "record",
+          diskPath: runtime.sqlitePath,
+          bytes: Buffer.byteLength(text, "utf8"),
+          modifiedAt: src.recordedAt ?? src.occurredAt ?? undefined,
+          content: text,
+          rawJson: JSON.stringify(src, null, 2),
+          record: detail,
+          referencedBy,
+        };
+      }
+
+      const rec = matched.data as MemoryRecord;
+      const bodyInfo = this.#readBodyFile(runtime, rec.fileKey);
+      const content = rec.content ?? bodyInfo.text ?? "";
+      const linkedSources: StorageLinkedRef[] = (rec.sources ?? []).map((s) => {
+        const found = findSourceRow(s);
+        const foundSrc = found?.data as Source | undefined;
+        return {
+          kind: "source",
+          id: s.sourceId,
+          version: s.sourceVersion,
+          connectionId: s.connectionId,
+          layer: "source",
+          status: found?.status,
+          storagePath: found ? this.#storageRecordPath(found) : undefined,
+          snippet: foundSrc?.text?.slice(0, 80),
+        };
+      });
+      const linkedParents: StorageLinkedRef[] = (rec.parents ?? []).map((p) => {
+        const found = findMemoryRow(p);
+        const foundRec = found?.data as MemoryRecord | undefined;
+        return {
+          kind: "memory",
+          id: p.memoryId,
+          version: p.version,
+          layer: foundRec?.layer,
+          status: found?.status,
+          storagePath: found ? this.#storageRecordPath(found) : undefined,
+          snippet: foundRec?.title,
+        };
+      });
+      const selectors: StorageSourceSelectorDetail[] = (
+        rec.sourceSelectors ?? []
+      ).map((sel) => {
+        const found = findSourceRow(sel.source);
+        const srcText = (found?.data as Source | undefined)?.text ?? "";
+        const chars = Array.from(srcText);
+        const excerpt =
+          chars.length > 0
+            ? chars.slice(sel.locator.startChar, sel.locator.endChar).join("")
+            : undefined;
+        return {
+          sourceId: sel.source.sourceId,
+          version: sel.source.sourceVersion,
+          startChar: sel.locator.startChar,
+          endChar: sel.locator.endChar,
+          excerpt,
+        };
+      });
+      const detail: StorageRecordDetail = {
+        recordKind: "memory",
+        status: matched.status,
+        tenantId: rec.ref.space.tenantId,
+        spaceId: rec.ref.space.spaceId,
+        id: rec.ref.memoryId,
+        version: rec.ref.version,
+        seq: matched.seq,
+        layer: rec.layer,
+        title: rec.title,
+        speaker: rec.speaker,
+        subject: rec.subject,
+        occurredAt: rec.occurredAt ?? null,
+        recordedAt: rec.recordedAt ?? null,
+        effectiveFrom: rec.effectiveFrom ?? null,
+        effectiveUntil: rec.effectiveUntil ?? null,
+        withdrawn: matched.withdrawn,
+        indexed: matched.indexed,
+        fileKey: rec.fileKey,
+        contentHash: rec.contentHash,
+        bodyFilePath: rec.fileKey
+          ? `/files/bodies/${encodeURIComponent(rec.fileKey)}`
+          : undefined,
+        claims: (rec.claims ?? []).map((c) => ({
+          predicate: c.predicate,
+          value: c.value,
+          qualifiers: c.qualifiers as Record<string, unknown> | undefined,
+        })),
+        sources: linkedSources,
+        parents: linkedParents,
+        sourceSelectors: selectors,
+        useRestrictions: rec.useRestrictions,
+        canWithdraw: matched.status === "active",
+      };
+      return {
+        path: rawPath,
+        kind: "record",
+        diskPath: bodyInfo.diskPath ?? runtime.sqlitePath,
+        bytes: Buffer.byteLength(content, "utf8"),
+        modifiedAt: rec.recordedAt ?? rec.occurredAt ?? undefined,
+        content,
+        rawJson: JSON.stringify(rec, null, 2),
+        record: detail,
+      };
+    }
+
+    throw Error("不支持的存储读取路径: " + rawPath);
   }
 
   #buildExternalClients() {
@@ -1036,6 +1873,10 @@ export class MemoryHost {
     scope: string;
     workspacePath?: string;
     sessionId?: string;
+    tenantId?: string;
+    spaceId?: string;
+    layer?: string;
+    connectionId?: string;
     kind: "source" | "memory";
     id: string;
     version: string | number;
@@ -1044,16 +1885,23 @@ export class MemoryHost {
       ? `workspace:${params.workspacePath}`
       : undefined;
     const runtime = await this.ensureRuntime(params.scope, workspaceScope);
-    const space = this.spaceFor(params.scope, {
-      workspacePath: params.workspacePath,
-      sessionId: params.sessionId,
-    });
+    const space = params.spaceId
+      ? new SpaceRef(params.tenantId || "dsh-owner", params.spaceId)
+      : this.spaceFor(params.scope, {
+          workspacePath: params.workspacePath,
+          sessionId: params.sessionId,
+        });
     const access = this.accessFor(space);
     if (params.kind === "source") {
       const nextVersion = `${params.version}-withdrawn-${Date.now()}`;
       return runtime.app.engine.observe(access, space, [
         {
-          ref: new SourceRef(space, "inline", params.id, nextVersion),
+          ref: new SourceRef(
+            space,
+            params.connectionId || "inline",
+            params.id,
+            nextVersion,
+          ),
           speaker: "owner",
           withdrawn: true,
           text: null,
@@ -1067,7 +1915,7 @@ export class MemoryHost {
       operationId: `withdraw-${params.id}-${ver + 1}-${Date.now()}`,
       record: {
         ref,
-        layer: "episode",
+        layer: params.layer || "episode",
         title: "",
         subject: "",
         speaker: "owner",
@@ -1137,7 +1985,11 @@ export class MemoryHost {
     const header =
       "BestMemory is active for this session (preset: " +
       eff.memory.preset +
-      "). Use memory_recall / memory_observe / memory_facts / memory_withdraw for verifiable long-term memory, and direct users to DSH 左侧栏 → 记忆配置 for memory settings.";
+      "). Use memory_recall / memory_observe / memory_facts / memory_withdraw for verifiable long-term memory" +
+      (eff.host.memory.mount_in_sandbox
+        ? ", or read the authorized read-only view mounted at /memory in sandboxed sessions"
+        : "") +
+      ", and direct users to DSH 左侧栏 → 记忆配置 for memory settings.";
     if (!recalledText) return header;
     return (
       header +
@@ -1180,6 +2032,184 @@ export class MemoryHost {
     });
     const volume = new MemoryViewVolume(view);
     return { runtime, space, access, view, volume };
+  }
+
+  #sandboxSources(
+    runtime: RuntimeEntry,
+    access: AccessContext,
+  ): { name: string; ref: SourceRef; row?: Source }[] {
+    const refs = runtime.app.engine.store
+      .candidates(access)
+      .filter(isSource)
+      .slice(-200)
+      .reverse();
+    const used = new Set<string>();
+    return refs.map((ref) => ({
+      name: safeSourceFileName(ref.sourceId, used),
+      ref,
+      row: runtime.app.engine.store.get(ref) as Source | undefined,
+    }));
+  }
+
+  async openSandboxMount(params: {
+    sessionId?: string;
+    workspacePath?: string;
+  }): Promise<MemorySandboxMountHandle | null> {
+    const sessionId = params.sessionId?.startsWith("session:")
+      ? params.sessionId.slice(8)
+      : params.sessionId;
+    const workspacePath = params.workspacePath?.startsWith("workspace:")
+      ? params.workspacePath.slice(10)
+      : params.workspacePath;
+    const scope = sessionId ? `session:${sessionId}` : "global";
+    const workspaceScope = workspacePath
+      ? `workspace:${workspacePath}`
+      : undefined;
+    if (sessionId && workspacePath) {
+      this.registerSessionWorkspace(sessionId, workspacePath);
+    }
+    const initialEff = this.effectiveConfig(scope, workspaceScope);
+    if (!initialEff.host.memory.enabled || !initialEff.host.memory.mount_in_sandbox) {
+      return null;
+    }
+
+    const resolveLive = async () => {
+      const eff = this.effectiveConfig(scope, workspaceScope);
+      if (!eff.host.memory.enabled || !eff.host.memory.mount_in_sandbox) {
+        return null;
+      }
+      const runtime = await this.ensureRuntime(scope, workspaceScope);
+      const space = this.spaceFor(scope, {
+        workspacePath,
+        sessionId,
+      });
+      const access = this.accessFor(space);
+      const view = new MemoryView(runtime.app.engine, access, {
+        mounts: [
+          {
+            path: "/",
+            sources: [{ space, providerId: "sql-memory" }],
+          },
+        ],
+      });
+      return { runtime, access, view };
+    };
+
+    const normalizeRel = (raw: string): string => {
+      let start = 0;
+      let end = raw.length;
+      while (start < end && raw[start] === "/") start++;
+      while (end > start && raw[end - 1] === "/") end--;
+      const trimmed = raw.slice(start, end);
+      if (!trimmed) return "";
+      const bad = Array.from(trimmed).some(
+        (ch) => ch.charCodeAt(0) === 92 || ch.charCodeAt(0) < 32,
+      );
+      if (bad || trimmed.split("/").some((s) => !s || s === "." || s === "..")) {
+        throw notFoundError("Invalid memory view path");
+      }
+      return trimmed;
+    };
+
+    return {
+      listDir: async (rawPath: string) => {
+        const rel = normalizeRel(rawPath);
+        const live = await resolveLive();
+        if (!live) {
+          if (!rel) return [];
+          throw notFoundError("Memory mount disabled");
+        }
+        if (rel === "sources") {
+          const items = this.#sandboxSources(live.runtime, live.access);
+          return [
+            ...items.map((item) => ({ name: item.name, type: "file" as const })),
+            { name: "index.md", type: "file" as const },
+          ];
+        }
+        try {
+          const entries = (await live.view.list(rel ? "/" + rel : "/")).map(
+            ({ name, type }) => ({ name, type }),
+          );
+          if (!rel && !entries.some((e) => e.name === "sources")) {
+            entries.push({ name: "sources", type: "directory" });
+          }
+          return entries;
+        } catch (err) {
+          if (
+            err instanceof Error &&
+            (err.name === "VolumeFileNotFoundError" ||
+              /not found/i.test(err.message))
+          ) {
+            throw notFoundError(err.message);
+          }
+          throw err;
+        }
+      },
+      read: async (rawPath: string, maxBytes: number) => {
+        const rel = normalizeRel(rawPath);
+        if (!rel) throw notFoundError("Cannot read directory");
+        const live = await resolveLive();
+        if (!live) throw notFoundError("Memory mount disabled");
+
+        let text: string;
+        if (rel === "index.md") {
+          text = await live.view.read("/index.md");
+          if (!text.includes("./sources")) {
+            text =
+              text.trimEnd() +
+              String.fromCharCode(10) +
+              "- [sources](./sources) — 原始观察消息（L0 Sources）" +
+              String.fromCharCode(10);
+          }
+        } else if (rel === "sources/index.md") {
+          const items = this.#sandboxSources(live.runtime, live.access);
+          const lines = ["# sources", ""];
+          for (const item of items) {
+            lines.push(
+              `- [${item.name}](./${encodeURIComponent(item.name)}) — ${item.row?.speaker ?? "source"} (${(item.row?.text ?? "").slice(0, 60)})`,
+            );
+          }
+          text = lines.join(String.fromCharCode(10)) + String.fromCharCode(10);
+        } else if (rel.startsWith("sources/")) {
+          const fileName = rel.slice("sources/".length);
+          if (fileName.includes("/")) throw notFoundError("Source file not found");
+          const items = this.#sandboxSources(live.runtime, live.access);
+          const matched = items.find((item) => item.name === fileName);
+          if (!matched) throw notFoundError("Source file not found");
+          const ev = await live.runtime.app.engine.readEvidence(
+            live.access,
+            matched.ref,
+          );
+          if (!ev) throw notFoundError("Source withdrawn or unavailable");
+          text = [
+            `# Source: ${matched.ref.sourceId}`,
+            "",
+            `- speaker: ${ev.speaker}`,
+            `- version: ${matched.ref.sourceVersion}`,
+            ...(ev.occurredAt ? [`- occurred_at: ${ev.occurredAt}`] : []),
+            "",
+            ev.text,
+            "",
+          ].join(String.fromCharCode(10));
+        } else {
+          try {
+            text = await live.view.read("/" + rel);
+          } catch (err) {
+            if (
+              err instanceof Error &&
+              (err.name === "VolumeFileNotFoundError" ||
+                /not found|no longer available/i.test(err.message))
+            ) {
+              throw notFoundError(err.message);
+            }
+            throw err;
+          }
+        }
+        const bytes = Buffer.from(text, "utf8");
+        if (bytes.length > maxBytes) throw Error("File exceeds limit");
+        return bytes;
+      },
+    };
   }
 
   #buildPluginInventory(
@@ -1743,12 +2773,26 @@ export class MemoryHost {
     }
 
     if (req.op === "withdraw_memory") {
-      const { kind, id, version } = JSON.parse(req.payload ?? "{}") as {
-        kind: "source" | "memory";
-        id: string;
-        version: string | number;
-      };
-      await this.withdrawFor({ scope, kind, id, version });
+      const { kind, id, version, tenantId, spaceId, layer, connectionId } =
+        JSON.parse(req.payload ?? "{}") as {
+          kind: "source" | "memory";
+          id: string;
+          version: string | number;
+          tenantId?: string;
+          spaceId?: string;
+          layer?: string;
+          connectionId?: string;
+        };
+      await this.withdrawFor({
+        scope,
+        kind,
+        id,
+        version,
+        tenantId,
+        spaceId,
+        layer,
+        connectionId,
+      });
       return { ok: true };
     }
 
@@ -1827,6 +2871,22 @@ export class MemoryHost {
         activeViewPlugins,
       };
       return res;
+    }
+
+    if (req.op === "storage/list") {
+      const { path: rawPath, allSpaces } = JSON.parse(req.payload ?? "{}") as {
+        path?: string;
+        allSpaces?: boolean;
+      };
+      return this.#listStorage(scope, rawPath, Boolean(allSpaces));
+    }
+
+    if (req.op === "storage/read") {
+      const { path: rawPath, allSpaces } = JSON.parse(req.payload ?? "{}") as {
+        path?: string;
+        allSpaces?: boolean;
+      };
+      return this.#readStorage(scope, rawPath ?? "", Boolean(allSpaces));
     }
 
     if (req.op === "view/read") {

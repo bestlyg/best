@@ -1,11 +1,21 @@
 import type { Context } from "@deepseek-ai/cordis";
 import { Remote, TypertRemoteService } from "@deepseek-ai/dsh-typert-protocol";
 import type { ScopeSummary } from "@best-memory/ui/model";
-import { MemoryHost, type MemoryHostOptions } from "./host.js";
+import {
+  MemoryHost,
+  type MemoryHostOptions,
+  type MemorySandboxMountHandle,
+  type MemorySandboxMountProvider,
+} from "./host.js";
 import { registerMemoryTools } from "./tools.js";
 import { parsePayload, remote } from "./wire.js";
 
-export { MemoryHost, type MemoryHostOptions };
+export {
+  MemoryHost,
+  type MemoryHostOptions,
+  type MemorySandboxMountHandle,
+  type MemorySandboxMountProvider,
+};
 export const inject = ["typert"];
 
 class BestMemoryConsoleService extends TypertRemoteService {
@@ -128,6 +138,16 @@ export function apply(ctx: Context, options: MemoryHostOptions = {}) {
     if (typeof disposeReg === "function") disposers.push(disposeReg);
   }
   new BestMemoryConsoleService(ctx, host);
+
+  // 1b. Expose read-only MemoryView mount bridge for @best-sandbox/dsh (/memory)
+  const sandboxMountProvider: MemorySandboxMountProvider = {
+    mountPath: "/memory",
+    openMount: ({ session, workspace }) =>
+      host.openSandboxMount({ sessionId: session, workspacePath: workspace }),
+  };
+  if (typeof (ctx as any).provide === "function") {
+    (ctx as any).provide("bestMemorySandboxMount", sandboxMountProvider);
+  }
 
   // 2. Register Agent memory tools when ctx.tools is available
   ctx.inject(["tools"] as never, (scope: Context) => {

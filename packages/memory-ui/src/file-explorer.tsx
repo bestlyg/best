@@ -10,6 +10,7 @@ export interface MemoryFileExplorerProps {
   host: MemoryHostClient;
   scope: string;
   compact?: boolean;
+  fill?: boolean;
   onError?: (message: string) => void;
 }
 
@@ -17,6 +18,7 @@ export function MemoryFileExplorer({
   host,
   scope,
   compact = false,
+  fill = false,
   onError,
 }: MemoryFileExplorerProps) {
   const [childrenByDir, setChildrenByDir] = useState<
@@ -184,14 +186,28 @@ export function MemoryFileExplorer({
 
   return (
     <div
-      className={"bm-explorer" + (compact ? " bm-explorer-compact" : "")}
+      className={
+        "bm-explorer" +
+        (compact ? " bm-explorer-compact" : "") +
+        (fill ? " bm-explorer-fill" : "")
+      }
       style={{
         display: "grid",
         gridTemplateColumns: compact
           ? "minmax(135px, 38%) minmax(0, 1fr)"
           : "minmax(220px, 270px) minmax(0, 1fr)",
-        minHeight: compact ? 320 : 400,
-        maxHeight: compact ? 520 : 540,
+        gridTemplateRows: "minmax(0, 1fr)",
+        ...(fill
+          ? {
+              flex: "1 1 0",
+              height: "100%",
+              minHeight: 0,
+            }
+          : {
+              height: compact ? 440 : 520,
+            }),
+        minWidth: 0,
+        boxSizing: "border-box",
         border: "0.5px solid var(--dsw-alias-border-l2, #d0d7de)",
         borderRadius: 10,
         overflow: "hidden",
@@ -205,12 +221,15 @@ export function MemoryFileExplorer({
           flexDirection: "column",
           minWidth: 0,
           minHeight: 0,
+          height: "100%",
+          overflow: "hidden",
           borderRight: "0.5px solid var(--dsw-alias-border-l2, #d0d7de)",
         }}
       >
         <div
           className="bm-explorer-bar"
           style={{
+            flex: "none",
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
@@ -219,7 +238,7 @@ export function MemoryFileExplorer({
             fontSize: 12,
           }}
         >
-          <strong>目录树</strong>
+          <strong>AI 视图目录树</strong>
           <button
             type="button"
             className="bm-tree-action"
@@ -229,9 +248,14 @@ export function MemoryFileExplorer({
           </button>
         </div>
         <div
+          className="bm-explorer-tree-body"
           style={{
-            flex: 1,
+            flex: "1 1 0",
+            minWidth: 0,
+            minHeight: 0,
             overflow: "auto",
+            overscrollBehavior: "contain",
+            scrollbarGutter: "stable",
             padding: "6px 4px",
           }}
         >
@@ -247,7 +271,7 @@ export function MemoryFileExplorer({
           >
             <span className="bm-tree-caret">{expanded["/"] ? "▾" : "▸"}</span>
             <span className="bm-tree-icon">🗂️</span>
-            <span className="bm-tree-name">/（视图根）</span>
+            <span className="bm-tree-name">/（AI 只读视图根）</span>
           </button>
           {expanded["/"] ? renderNodes("/", 1) : null}
         </div>
@@ -260,11 +284,14 @@ export function MemoryFileExplorer({
           flexDirection: "column",
           minWidth: 0,
           minHeight: 0,
+          height: "100%",
+          overflow: "hidden",
         }}
       >
         <div
           className="bm-explorer-bar"
           style={{
+            flex: "none",
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
@@ -301,11 +328,16 @@ export function MemoryFileExplorer({
           </div>
         </div>
         <pre
+          className="bm-explorer-content"
           style={{
             margin: 0,
             padding: 12,
-            flex: 1,
+            flex: "1 1 0",
+            minWidth: 0,
+            minHeight: 0,
             overflow: "auto",
+            overscrollBehavior: "contain",
+            scrollbarGutter: "stable",
             whiteSpace: "pre-wrap",
             wordBreak: "break-word",
             fontSize: 12,

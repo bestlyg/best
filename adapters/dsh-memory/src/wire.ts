@@ -48,6 +48,8 @@ const VALID_OPS = new Set<string>([
   "release",
   "view/list",
   "view/read",
+  "storage/list",
+  "storage/read",
   "ai/preview",
   "session/info",
 ]);

@@ -87,18 +87,12 @@ export function MemorySidebarTab({ sessionId, host }: MemoryTabProps) {
   };
 
   return (
-    <div
-      style={{
-        height: "100%",
-        overflow: "auto",
-        padding: 14,
-        fontSize: 13,
-        color: "var(--dsw-alias-label-primary)",
-      }}
-    >
+    <section className="bm-sidebar" aria-label="记忆视图">
       <style>{styles}</style>
       <div
+        className="bm-sidebar-header"
         style={{
+          flex: "none",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
@@ -107,9 +101,9 @@ export function MemorySidebarTab({ sessionId, host }: MemoryTabProps) {
         }}
       >
         <div>
-          <strong>BestMemory · {snap?.stats.activePreset ?? "default"}</strong>
+          <strong>AI 记忆视图 · {snap?.stats.activePreset ?? "default"}</strong>
           <div style={{ fontSize: 12, color: "var(--dsw-alias-label-secondary)" }}>
-            空间 {snap?.stats.spaceId ?? "—"} · 来源 {snap?.stats.sources ?? 0} · 记忆{" "}
+            当前会话授权空间 {snap?.stats.spaceId ?? "—"} · 记忆{" "}
             {snap?.stats.memories ?? 0} · 事实 {snap?.stats.facts ?? 0}
           </div>
         </div>
@@ -124,15 +118,18 @@ export function MemorySidebarTab({ sessionId, host }: MemoryTabProps) {
         </Button>
       </div>
 
-      <div style={{ marginBottom: 10 }}>
+      <div
+        className="bm-sidebar-controls"
+        style={{ flex: "none", marginBottom: 10 }}
+      >
         <SegmentedControl
           id="best-memory-sidebar-mode"
-          label="记忆视图模式"
+          label="当前会话 AI 视图模式"
           value={mode}
           options={[
-            { value: "files", label: "文件视图" },
-            { value: "ai", label: "AI 视角" },
-            { value: "recall", label: "召回检索" },
+            { value: "files", label: "AI 文件视图" },
+            { value: "ai", label: "AI 上下文" },
+            { value: "recall", label: "召回预览" },
           ]}
           onChange={(v) => setMode(v as "ai" | "files" | "recall")}
         />
@@ -140,7 +137,9 @@ export function MemorySidebarTab({ sessionId, host }: MemoryTabProps) {
 
       {error ? (
         <div
+          className="bm-sidebar-error"
           style={{
+            flex: "none",
             color: "var(--dsw-alias-state-error, #e5484d)",
             marginBottom: 8,
           }}
@@ -150,18 +149,21 @@ export function MemorySidebarTab({ sessionId, host }: MemoryTabProps) {
       ) : null}
 
       {mode === "files" ? (
-        <MemoryFileExplorer
-          host={host}
-          scope={scope}
-          compact
-          onError={setError}
-        />
+        <div className="bm-sidebar-body">
+          <MemoryFileExplorer
+            host={host}
+            scope={scope}
+            compact
+            fill
+            onError={setError}
+          />
+        </div>
       ) : null}
 
       {mode === "ai" ? (
-        <div style={{ display: "grid", gap: 10 }}>
-          <div style={{ display: "flex", gap: 6 }}>
-            <div style={{ flex: 1 }}>
+        <div className="bm-sidebar-body" style={{ gap: 10 }}>
+          <div style={{ display: "flex", gap: 6, flex: "none" }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
               <Input
                 placeholder="模拟提问（留空显示当前会话已注入内容）..."
                 value={query}
@@ -179,17 +181,30 @@ export function MemorySidebarTab({ sessionId, host }: MemoryTabProps) {
               预览
             </Button>
           </div>
-          <div style={{ fontSize: 12, color: "var(--dsw-alias-label-secondary)" }}>
+          <div
+            style={{
+              flex: "none",
+              fontSize: 12,
+              color: "var(--dsw-alias-label-secondary)",
+            }}
+          >
             实际注入给 AI 的系统上下文（<code>best-memory:context</code> ·{" "}
             {aiPreview?.recalledCount ?? 0} 条召回 ·{" "}
             {aiPreview?.systemPromptText.length ?? 0} 字符）：
           </div>
           <pre
+            className="bm-sidebar-scroll"
             style={{
               margin: 0,
               padding: 10,
               borderRadius: 8,
+              flex: "1 1 0",
+              minHeight: 0,
+              overflowY: "auto",
+              overscrollBehavior: "contain",
+              scrollbarGutter: "stable",
               whiteSpace: "pre-wrap",
+              wordBreak: "break-word",
               fontSize: 12,
               lineHeight: "18px",
               background: "var(--dsw-alias-bg-module-platform)",
@@ -199,7 +214,13 @@ export function MemorySidebarTab({ sessionId, host }: MemoryTabProps) {
             {aiPreview?.systemPromptText || "（当前未注入记忆上下文）"}
           </pre>
           {aiPreview?.activeViewPlugins.length ? (
-            <div style={{ fontSize: 12, color: "var(--dsw-alias-label-secondary)" }}>
+            <div
+              style={{
+                flex: "none",
+                fontSize: 12,
+                color: "var(--dsw-alias-label-secondary)",
+              }}
+            >
               已启用视图插件：{aiPreview.activeViewPlugins.join("、")}
             </div>
           ) : null}
@@ -207,9 +228,9 @@ export function MemorySidebarTab({ sessionId, host }: MemoryTabProps) {
       ) : null}
 
       {mode === "recall" ? (
-        <>
-          <div style={{ display: "flex", gap: 6, marginBottom: 12 }}>
-            <div style={{ flex: 1 }}>
+        <div className="bm-sidebar-body" style={{ gap: 10 }}>
+          <div style={{ display: "flex", gap: 6, flex: "none" }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
               <Input
                 placeholder="在当前空间中召回记忆..."
                 value={query}
@@ -227,45 +248,47 @@ export function MemorySidebarTab({ sessionId, host }: MemoryTabProps) {
               召回
             </Button>
           </div>
-          {items.length ? (
-            <div style={{ display: "grid", gap: 8 }}>
-              {items.map((item) => (
-                <div
-                  key={`${item.kind}:${item.id}:${item.version}`}
-                  style={{
-                    padding: 10,
-                    borderRadius: 8,
-                    background: "var(--dsw-alias-bg-module-platform)",
-                    border: "0.5px solid var(--dsw-alias-border-l2)",
-                  }}
-                >
+          <div className="bm-sidebar-scroll">
+            {items.length ? (
+              <div style={{ display: "grid", gap: 8 }}>
+                {items.map((item) => (
                   <div
+                    key={`${item.kind}:${item.id}:${item.version}`}
                     style={{
-                      display: "flex",
-                      justifyContent: "space-between",
-                      gap: 6,
-                      fontSize: 12,
-                      color: "var(--dsw-alias-label-secondary)",
+                      padding: 10,
+                      borderRadius: 8,
+                      background: "var(--dsw-alias-bg-module-platform)",
+                      border: "0.5px solid var(--dsw-alias-border-l2)",
                     }}
                   >
-                    <span>
-                      [{item.layer}] {item.speaker}
-                    </span>
-                    <span>{item.score ? item.score.toFixed(3) : ""}</span>
+                    <div
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        gap: 6,
+                        fontSize: 12,
+                        color: "var(--dsw-alias-label-secondary)",
+                      }}
+                    >
+                      <span>
+                        [{item.layer}] {item.speaker}
+                      </span>
+                      <span>{item.score ? item.score.toFixed(3) : ""}</span>
+                    </div>
+                    <div style={{ marginTop: 4, whiteSpace: "pre-wrap" }}>
+                      {item.text}
+                    </div>
                   </div>
-                  <div style={{ marginTop: 4, whiteSpace: "pre-wrap" }}>
-                    {item.text}
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div style={{ color: "var(--dsw-alias-label-secondary)" }}>
-              当前空间暂无匹配记忆。
-            </div>
-          )}
-        </>
+                ))}
+              </div>
+            ) : (
+              <div style={{ color: "var(--dsw-alias-label-secondary)" }}>
+                当前空间暂无匹配记忆。
+              </div>
+            )}
+          </div>
+        </div>
       ) : null}
-    </div>
+    </section>
   );
 }
