@@ -7,6 +7,7 @@ import {
   VolumeFileNotFoundError,
   validateVolumePath,
   VOLUME_MAX_BYTES,
+  sha256Digest,
   type VolumeEntry,
   type VolumeFileStat,
   type VolumeCommitOptions,
@@ -331,7 +332,13 @@ export class OverlayVolume extends Projection {
     return [item ? this : this.sources[0], path];
   }
   override async stat(path: string): Promise<VolumeFileStat> {
-    if (this.route(path)[0] !== this) return super.stat(path);
+    if (this.route(path)[0] !== this) {
+      const info = await super.stat(path);
+      if (info.isDir || info.version || (info.size ?? 0) > VOLUME_MAX_BYTES)
+        return info;
+      const data = await this.read(path, { maxBytes: VOLUME_MAX_BYTES });
+      return { size: data.length, version: await sha256Digest(data) };
+    }
     const item = this.changes.get(path)!;
     return { size: item.data.length, version: item.version };
   }

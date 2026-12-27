@@ -10,9 +10,9 @@ title: SubVolume · BestVFS API
 
 > 源码说明：Expose a single relative directory of a source as a read-only root.
 
-**类** · 分组：**合并、缓存与视图卷** · Python：`from best_vfs import SubVolume` · TypeScript：`import { SubVolume } from "best-vfs"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/views.py#L166) · [返回 API 总览](../api)
+**类** · 分组：**合并、缓存与视图卷** · Python：`from best_vfs import SubVolume` · TypeScript：`import { SubVolume } from "best-vfs"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/views.py#L167) · [返回 API 总览](../api)
 
-## 构造参数（[源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/views.py#L169)）
+## 构造参数（[源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/views.py#L170)）
 
 | 参数 | 类型 | 传递方式 | 默认值 |
 | --- | --- | --- | --- |

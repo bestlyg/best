@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:CompositeVolume -->
 
-类 · `from best_sandbox import CompositeVolume` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/views.py#L187)
+类 · `from best_sandbox import CompositeVolume` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/views.py#L188)
 
 **方法索引**　[`__init__`](#compositevolume-init) · [`execution_view`](#compositevolume-execution-view) · [`list_tree`](#compositevolume-list-tree) · [`metadata_sizes`](#compositevolume-metadata-sizes) · [`listdir`](#compositevolume-listdir) · [`read`](#compositevolume-read) · [`read_range`](#compositevolume-read-range) · [`commit`](#compositevolume-commit) · [`unlink`](#compositevolume-unlink) · [`rename`](#compositevolume-rename) · [`mkdir`](#compositevolume-mkdir) · [`rmdir`](#compositevolume-rmdir) · [`stat`](#compositevolume-stat) · [`search_candidates`](#compositevolume-search-candidates) · [`iterdir`](#compositevolume-iterdir)
 

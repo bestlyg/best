@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:SubVolume -->
 
-类 · `from best_sandbox import SubVolume` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/views.py#L166)
+类 · `from best_sandbox import SubVolume` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/views.py#L167)
 
 **方法索引**　[`__init__`](#subvolume-init) · [`execution_view`](#subvolume-execution-view) · [`list_tree`](#subvolume-list-tree) · [`metadata_sizes`](#subvolume-metadata-sizes) · [`listdir`](#subvolume-listdir) · [`read`](#subvolume-read) · [`stat`](#subvolume-stat) · [`read_range`](#subvolume-read-range) · [`commit`](#subvolume-commit) · [`unlink`](#subvolume-unlink) · [`rename`](#subvolume-rename) · [`mkdir`](#subvolume-mkdir) · [`rmdir`](#subvolume-rmdir) · [`search_candidates`](#subvolume-search-candidates) · [`iterdir`](#subvolume-iterdir)
 

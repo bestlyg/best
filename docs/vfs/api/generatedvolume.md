@@ -10,9 +10,9 @@ title: GeneratedVolume · BestVFS API
 
 > 源码说明：Render a fixed list of host callbacks on demand, once per successful file.
 
-**类** · 分组：**合并、缓存与视图卷** · Python：`from best_vfs import GeneratedVolume` · TypeScript：`import { GeneratedVolume } from "best-vfs"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/views.py#L229) · [返回 API 总览](../api)
+**类** · 分组：**合并、缓存与视图卷** · Python：`from best_vfs import GeneratedVolume` · TypeScript：`import { GeneratedVolume } from "best-vfs"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/views.py#L230) · [返回 API 总览](../api)
 
-## 构造参数（[源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/views.py#L232)）
+## 构造参数（[源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/views.py#L233)）
 
 | 参数 | 类型 | 传递方式 | 默认值 |
 | --- | --- | --- | --- |

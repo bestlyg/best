@@ -87,6 +87,18 @@ async def test_overlay_is_private_and_compare_and_swap():
     assert await vol.read("d/f") == b"over"
 
 
+async def test_overlay_edits_existing_file_over_readonly_directory(tmp_path):
+    (tmp_path / "note.txt").write_text("lower-disk")
+    base = b.DirectoryVolume(tmp_path)
+    assert (await base.stat("note.txt")).version is None
+    vol = b.OverlayVolume(base)
+    info = await vol.stat("note.txt")
+    assert info.version
+    await vol.commit("note.txt", b"upper-edit", version=info.version)
+    assert await vol.read("note.txt") == b"upper-edit"
+    assert await base.read("note.txt") == b"lower-disk"
+
+
 async def test_readonly_zip_and_git(tmp_path):
     def archive(path):
         stream = io.BytesIO()

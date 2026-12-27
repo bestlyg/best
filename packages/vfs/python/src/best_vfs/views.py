@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import inspect
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from uuid import uuid4
@@ -305,7 +306,11 @@ class OverlayVolume(_Projection):
             return VolumeFileStat(
                 size=len(self._upper[key]), version=self._changes[key]
             )
-        return await source.stat(key)
+        info = await source.stat(key)
+        if info.is_dir or info.version or (info.size or 0) > VOLUME_MAX_BYTES:
+            return info
+        data = await self.read(path, max_bytes=VOLUME_MAX_BYTES)
+        return VolumeFileStat(size=len(data), version=hashlib.sha256(data).hexdigest())
 
     async def iterdir(self, path: str) -> AsyncIterator[VolumeEntry]:
         prefix = validate_volume_path(path) + "/" if path else ""

@@ -97,6 +97,20 @@ test("overlay isolates edits, deletion and concurrent revisions", async () => {
   assert.equal(await text(base.read("d/f")), "lower");
   assert.equal(await text(vol.read("d/f")), "over");
 });
+test("overlay edits existing files over a versionless read-only DirectoryVolume", async (t) => {
+  const dir = await temp(t);
+  await writeFile(join(dir, "note.txt"), "lower-disk");
+  const base = new b.DirectoryVolume(dir);
+  assert.equal((await base.stat("note.txt")).version, undefined);
+  const vol = new b.OverlayVolume(base);
+  const stat = await vol.stat("note.txt");
+  assert.ok(stat.version);
+  await vol.commit("note.txt", Buffer.from("upper-edit"), {
+    version: stat.version,
+  });
+  assert.equal(await text(vol.read("note.txt")), "upper-edit");
+  assert.equal(await text(base.read("note.txt")), "lower-disk");
+});
 test("read-only ZIP and Git commit", async (t) => {
   const archive = (path) =>
     new b.ArchiveVolume(

@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:ManifestVolume -->
 
-类 · `import { ManifestVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/typescript/src/views.mts#L138)
+类 · `import { ManifestVolume } from "best-sandbox"` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/typescript/src/views.mts#L139)
 
 **方法索引**　[`constructor`](#manifestvolume-constructor) · [`executionView`](#manifestvolume-executionview) · [`listTree`](#manifestvolume-listtree) · [`metadataSizes`](#manifestvolume-metadatasizes) · [`view`](#manifestvolume-view) · [`searchCandidates`](#manifestvolume-searchcandidates) · [`listDir`](#manifestvolume-listdir) · [`read`](#manifestvolume-read) · [`metadataSize`](#manifestvolume-metadatasize) · [`readRange`](#manifestvolume-readrange) · [`commit`](#manifestvolume-commit) · [`unlink`](#manifestvolume-unlink) · [`rename`](#manifestvolume-rename) · [`mkdir`](#manifestvolume-mkdir) · [`rmdir`](#manifestvolume-rmdir) · [`stat`](#manifestvolume-stat) · [`iterDir`](#manifestvolume-iterdir)
 
