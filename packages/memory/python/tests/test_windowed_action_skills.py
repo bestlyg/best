@@ -16,7 +16,7 @@ from best_memory import (
 )
 from best_memory.plugins.experience.completion import ExecutionMemory
 from best_memory.plugins.experience.feedback import ExecutionFeedback
-from best_memory.ports import EmbeddingModel, Model
+from best_memory.ports import EmbeddingModel, Model, PairScorer
 from best_memory.presets.qwen38_27b import QWEN_PRESET
 
 
@@ -25,6 +25,11 @@ class FakeEmbedding(EmbeddingModel):
 
     async def embed(self, texts):
         return tuple((1.0, 0.0, 0.0, 0.0) for _ in texts)
+
+
+class FakeScorer(PairScorer):
+    async def score(self, query, texts):
+        return [0.5 for _ in texts]
 
 
 class FakeConsolidationModel(Model):
@@ -218,6 +223,7 @@ class WindowedActionSkillsTests(unittest.IsolatedAsyncioTestCase):
             config=merged,
             model=FakeConsolidationModel([]),
             embedding=FakeEmbedding(),
+            scorer=FakeScorer(),
             strict_layer_contracts=True,
         ) as app:
             self.assertTrue(app.layer_contracts().ok)
