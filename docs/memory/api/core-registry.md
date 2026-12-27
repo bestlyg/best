@@ -8,7 +8,7 @@ title: core_registry · BestMemory API
 
 仅登记语义库、正文、来源及通用调度的基础实现。
 
-**函数** · 分组：**预设、注册表与视图** · Python：`from best_memory import core_registry` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/plugin_registry.py#L22) · [返回 API 总览](../api)
+**函数** · 分组：**预设、注册表与视图** · Python：`from best_memory import core_registry` · TypeScript：`import { coreRegistry } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/plugin_registry.py#L22) · [返回 API 总览](../api)
 
 ## 函数签名
 

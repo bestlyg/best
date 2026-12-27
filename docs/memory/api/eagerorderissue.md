@@ -10,7 +10,7 @@ title: EagerOrderIssue · BestMemory API
 
 > 源码说明：eager_processors 中下游消费者排在了上游生产者之前，写入时会白跑一轮。
 
-**数据类** · 分组：**记忆层契约校验** · Python：`from best_memory import EagerOrderIssue` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/config/layer_graph.py#L37) · [返回 API 总览](../api)
+**数据类** · 分组：**记忆层契约校验** · Python：`from best_memory import EagerOrderIssue` · TypeScript：`import { EagerOrderIssue } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/config/layer_graph.py#L37) · [返回 API 总览](../api)
 
 ## 字段定义
 

@@ -11,14 +11,19 @@ import type {
 import { EpisodeProcessor, FactProcessor } from "./formation.mjs";
 import { VolumeMemoryFileStore } from "./vfs.mjs";
 import { MemoryView, type ViewPlan, type ViewStrategy } from "./views.mjs";
+import { validateLayerContracts } from "./layer-graph.mjs";
+import type { Model, PairScorer } from "./ports.mjs";
+import { CrossEncoderRanker } from "./plugins/retrieval-base.mjs";
 export interface Preset {
   name: string;
   version: string;
   extends: string;
   overrides?: EngineConfig;
+  targetModel?: string;
 }
 export interface BestMemoryOptions extends EngineConfig {
   storageRoot?: string;
+  sqlitePath?: string;
   preset?: string;
   presets?: Preset[];
   formation?: boolean;
@@ -32,6 +37,12 @@ function resolve(options: BestMemoryOptions) {
   const catalog = new Map<string, Preset>(
     builtins.map((name) => [name, { name, version: "1.0.0", extends: "" }]),
   );
+  catalog.set("qwen38-27b", {
+    name: "qwen38-27b",
+    version: "2.0.1",
+    extends: "advanced@1.0.0",
+    targetModel: "qwen38_27b_junlian_tp4",
+  });
   for (const p of options.presets ?? []) {
     if (
       !p.name ||
@@ -72,7 +83,7 @@ function resolve(options: BestMemoryOptions) {
       ...(config.model ? { facts: new FactProcessor(config.model) } : {}),
       ...config.processors,
     };
-    config.eagerProcessors ??= ["episodes"];
+    config.eagerProcessors ??= config.model ? ["facts"] : ["episodes"];
   }
   const seen = new Set<string>();
   for (const s of config.schedules ?? []) {
@@ -91,7 +102,9 @@ function resolve(options: BestMemoryOptions) {
     if (config.path || config.store)
       throw Error("Conflicting storage locations");
     mkdirSync(config.storageRoot, { recursive: true, mode: 0o700 });
-    config.path = join(config.storageRoot, "memory.node.sqlite3");
+    config.path = config.sqlitePath?.trim()
+      ? config.sqlitePath.trim()
+      : join(config.storageRoot, "memory.node.sqlite3");
     if (!config.files) {
       const dir = join(config.storageRoot, "bodies");
       mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -133,12 +146,41 @@ export class BestMemory {
   static recommended(embedding: EmbeddingModel, storageRoot?: string) {
     return new BestMemory({ preset: "recommended", embedding, storageRoot });
   }
+  static advanced(
+    embedding?: EmbeddingModel,
+    model?: Model,
+    options: Omit<BestMemoryOptions, "preset" | "embedding" | "model"> & {
+      scorer?: PairScorer;
+    } = {},
+  ) {
+    const { scorer, ...rest } = options;
+    return new BestMemory({
+      preset: "advanced",
+      embedding,
+      model,
+      ...(scorer && !rest.reranker
+        ? { reranker: new CrossEncoderRanker(scorer) }
+        : {}),
+      ...rest,
+    });
+  }
+  layerContracts(options: { externalLayers?: readonly string[]; strict?: boolean } = {}) {
+    return validateLayerContracts({
+      processors: this.#resolved.config.processors ?? {},
+      eagerProcessors: this.#resolved.config.eagerProcessors,
+      externalLayers: options.externalLayers,
+      strict: options.strict,
+    });
+  }
   describe() {
     const { config, chain } = this.#resolved;
+    const targetModel =
+      [...chain].reverse().find((p) => p.targetModel)?.targetModel ?? null;
     return {
       preset: chain.at(-1)!.name,
       version: chain.at(-1)!.version,
       extends: chain.slice(0, -1).map((p) => p.name + "@" + p.version),
+      targetModel,
       processors: Object.keys(config.processors ?? {}),
       scheduledProcessors: config.schedules?.map((s) => s.processor) ?? [],
       views: Object.keys(config.views ?? {}),

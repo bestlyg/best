@@ -1288,6 +1288,7 @@ try {
         // BestMemory: 7 independent top-nav sections
         "memory/philosophy": ["memory/philosophy"],
         "memory/guide": [
+          "memory/dsh",
           "memory/guide",
           "memory/http",
           "memory/integration",
@@ -1463,7 +1464,8 @@ try {
           "vfs/llms.txt",
           "memory/llms.txt",
         ].includes(routeName(pathname)) ||
-        pathname === prefix + "dsh-global.toml"
+        pathname === prefix + "dsh-global.toml" ||
+        pathname === prefix + "memory-dsh-global.toml"
       )
         continue;
       const target = anchors.get(routeName(pathname));

@@ -8,12 +8,12 @@ title: resolve_config · BestMemory API
 
 解析在线装配供部署预检，实际依赖由运行时登记。
 
-**函数** · 分组：**入口与装配配置** · Python：`from best_memory import resolve_config` · TypeScript：`import { resolveConfig } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/config/loader.py#L304) · [返回 API 总览](../api)
+**函数** · 分组：**入口与装配配置** · Python：`from best_memory import resolve_config` · TypeScript：`import { resolveConfig } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/config/loader.py#L310) · [返回 API 总览](../api)
 
 ## 函数签名
 
 ```python
-def resolve_config(config: 'EngineConfig | Mapping | None' = None, *, config_file: 'str | Path | None' = None, environ: 'Mapping[str, str] | None' = None, preset: 'str | None' = None, presets: 'Sequence[Preset]' = (), storage_root: 'str | Path | None' = None, host_ranker: 'bool' = False) -> 'EngineConfig'
+def resolve_config(config: 'EngineConfig | Mapping | None' = None, *, config_file: 'str | Path | None' = None, environ: 'Mapping[str, str] | None' = None, preset: 'str | None' = None, presets: 'Sequence[Preset]' = (), storage_root: 'str | Path | None' = None, host_ranker: 'bool' = False, host_scorer: 'bool' = False) -> 'EngineConfig'
 ```
 
 返回类型：`EngineConfig`
@@ -29,6 +29,7 @@ def resolve_config(config: 'EngineConfig | Mapping | None' = None, *, config_fil
 | `presets` | `Sequence[Preset]` | 仅关键字 | `()` |
 | `storage_root` | `str \| Path \| None` | 仅关键字 | `None` |
 | `host_ranker` | `bool` | 仅关键字 | `False` |
+| `host_scorer` | `bool` | 仅关键字 | `False` |
 
 ## 同组其他符号（入口与装配配置）
 

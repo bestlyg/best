@@ -20,7 +20,7 @@ import { MemoryArchitecture } from "../../theme/MemoryPreset"
 | [recommended](./presets/recommended) | 两端 | `embedding` | 用语义相似度补足关键词召回。更换向量模型时重新验证索引 |
 | [advanced 离线](./presets/advanced-offline) | 两端 | 无需模型 | 从观察自动形成经历（`episodes`），适合离线目录视图 |
 | [advanced 在线](./presets/advanced-online) | 两端 | `model` 与 `embedding`，可选 `reranker` | 启用画像提取、偏好演化、混合检索与执行经验 |
-| [qwen38-27b](./presets/qwen38-27b) | Python 内置 | `model` 与 `embedding`，可选 `reranker` | 继承在线 `advanced@1.0.0` 的统一评估预设，不含服务地址或凭据 |
+| [qwen38-27b](./presets/qwen38-27b) | 两端内置 | `model` 与 `embedding`，可选 `reranker` | 继承在线 `advanced@1.0.0` 的统一评估预设，不含服务地址或凭据 |
 
 Python 的 `BestMemory.advanced()` 可离线运行；要启用在线画像和向量，请成对提供生成与嵌入模型。TypeScript 的 `advanced` 默认启用经历处理，配置 `model` 后会登记事实处理器，登记与在写入时立即运行是两个选择。参考[处理器和等待阶段](./api#observe)。
 

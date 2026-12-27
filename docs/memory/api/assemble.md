@@ -8,7 +8,7 @@ title: assemble · BestMemory API
 
 按 `EngineConfig`、配置映射或默认设置实例化完整的插件装配与 `MemoryEngine`。
 
-**函数** · 分组：**入口与装配配置** · Python：`from best_memory import assemble` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/config/loader.py#L265) · [返回 API 总览](../api)
+**函数** · 分组：**入口与装配配置** · Python：`from best_memory import assemble` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/config/loader.py#L271) · [返回 API 总览](../api)
 
 ## 函数签名
 

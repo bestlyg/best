@@ -1,0 +1,4 @@
+- insert:
+    - id: best-memory
+      name: '@best-memory/dsh'
+      config: {}

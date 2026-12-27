@@ -31,6 +31,10 @@
     "examples:sandbox": "node scripts/test_examples.mjs && pnpm --filter './packages/sandbox/examples/*-ts' run typecheck",
     "pack:vfs": "pnpm --dir packages/vfs/typescript pack --pack-destination ../../../dist",
     "build:memory": "pnpm --filter best-memory... run build",
+    "build:memory-dsh": "pnpm run build:memory && pnpm --filter @best-memory/ui run build && pnpm --filter @best-memory/dsh run build",
+    "test:memory-dsh": "pnpm run build:memory-dsh && pnpm --filter @best-memory/dsh run test",
+    "pack:dsh-memory": "pnpm run build:memory-dsh && pnpm --dir packages/vfs/typescript pack --pack-destination ../../../dist/memory-dsh-packs && pnpm --dir packages/memory/typescript pack --pack-destination ../../../dist/memory-dsh-packs && pnpm --dir packages/memory-ui pack --pack-destination ../../dist/memory-dsh-packs && pnpm --dir adapters/dsh-memory pack --pack-destination ../../dist/memory-dsh-packs",
+    "install:dsh-memory": "node scripts/dsh_memory_install.mjs",
     "test:memory": "pnpm run build:memory && pnpm --filter best-memory run test && uv run --locked pytest -q packages/memory/python/tests packages/memory/integration",
     "examples:memory": "uv run --locked python packages/memory/examples/quickstart-py/main.py && pnpm --filter best-memory-quickstart-ts run start",
     "test:memory:integration": "pnpm run build && node --test integration/memory-sandbox.test.mjs && uv run --locked pytest -q integration/test_memory_sandbox.py"

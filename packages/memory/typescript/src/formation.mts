@@ -8,11 +8,18 @@ import {
   refKey,
   nonempty,
 } from "./models.mjs";
-import type { Model, ProcessorContext, SpaceProcessor } from "./ports.mjs";
+import {
+  type Model,
+  type ProcessorContext,
+  type SpaceProcessor,
+  callModelJson,
+} from "./ports.mjs";
 
 /** Always use a stable logical ID across source edits and withdrawals. */
 export class EpisodeProcessor implements SpaceProcessor {
   readonly sourceOnly = true;
+  readonly consumesLayers = ["source"] as const;
+  readonly producesLayers = ["episode"] as const;
   process({ event, current, evidence }: ProcessorContext): Revision[] {
     const { ref } = event;
     if (!isSource(ref)) return [];
@@ -45,25 +52,68 @@ export class EpisodeProcessor implements SpaceProcessor {
 /** The host model proposes values. Only verbatim spans in the given source can support a fact. */
 export class FactProcessor implements SpaceProcessor {
   readonly sourceOnly = true;
+  readonly consumesLayers = ["source"] as const;
+  readonly producesLayers = ["fact"] as const;
   constructor(readonly model: Model) {}
   async process({ event, evidence }: ProcessorContext) {
     if (!isSource(event.ref) || !evidence) return [];
-    const output = await this.model.generate("facts", {
-      text: evidence.text,
-      speaker: evidence.speaker,
-    });
-    if (!Array.isArray(output))
+    const output = this.model.completeJson
+      ? await callModelJson(
+          this.model,
+          'Extract durable, verbatim-supported facts, preferences, decisions, or goals from the message. Return JSON {"facts":[{"subject","predicate","value","quote"}]}. If the message is trivial chatter or a bare question with no durable facts, return {"facts":[]}.',
+          JSON.stringify({ text: evidence.text, speaker: evidence.speaker }),
+          {
+            type: "object",
+            additionalProperties: false,
+            properties: {
+              facts: {
+                type: "array",
+                items: {
+                  type: "object",
+                  additionalProperties: false,
+                  properties: {
+                    subject: { type: "string" },
+                    predicate: { type: "string" },
+                    value: { type: "string" },
+                    quote: { type: "string" },
+                  },
+                  required: ["subject", "predicate", "value", "quote"],
+                },
+              },
+            },
+            required: ["facts"],
+          },
+          "facts",
+        )
+      : this.model.generate
+        ? await this.model.generate("facts", {
+            text: evidence.text,
+            speaker: evidence.speaker,
+          })
+        : [];
+    const proposals = Array.isArray(output)
+      ? output
+      : output &&
+          typeof output === "object" &&
+          !Array.isArray(output) &&
+          Array.isArray((output as Record<string, unknown>).facts)
+        ? ((output as Record<string, unknown>).facts as unknown[])
+        : null;
+    if (!Array.isArray(proposals))
       throw Error("Expected an array of fact proposals");
     const revisions: Revision[] = [];
-    for (const proposal of output) {
+    for (const proposal of proposals) {
       if (!proposal || typeof proposal !== "object" || Array.isArray(proposal))
         throw Error("Invalid fact proposal");
-      const { subject, predicate, value, quote } = proposal;
+      const { subject, predicate, value, quote } = proposal as Record<string, unknown>;
       nonempty(subject);
       nonempty(predicate);
       nonempty(quote);
       const offset = evidence.text.indexOf(quote);
-      if (offset === -1) throw Error("Unsupported fact quotation");
+      if (offset === -1) {
+        if (this.model.completeJson) continue;
+        throw Error("Unsupported fact quotation");
+      }
       const startChar = Array.from(evidence.text.slice(0, offset)).length;
       const key = identity(
         "fact",
@@ -73,7 +123,7 @@ export class FactProcessor implements SpaceProcessor {
         JSON.stringify(value),
         quote,
       );
-      const claim: Claim = { predicate, value };
+      const claim: Claim = { predicate, value: (value ?? null) as never };
       revisions.push({
         operationId: key,
         expectedVersion: 0,

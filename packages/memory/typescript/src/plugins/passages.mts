@@ -1,0 +1,1071 @@
+import {
+  type Ref,
+  type Source,
+  type TextSpan,
+  isSource,
+  positive,
+  refKey,
+} from "../models.mjs";
+import {
+  type LexicalLocator,
+  type Model,
+  type PairScorer,
+  type PassageChunk,
+  type PassageEntry,
+  type PassageFeatures,
+  type PassageFilter,
+  callModelJson,
+} from "../ports.mjs";
+import type { SQLiteSemanticStore } from "../storage.mjs";
+import {
+  inverseFrequencyQueryScores,
+  jsonObjectFields,
+  mergeTextSpans,
+  sourcePassageSpans,
+  terms,
+} from "../text.mjs";
+import { sessionLocator } from "./common.mjs";
+import { TermFeatures } from "./retrieval-base.mjs";
+
+const NL = String.fromCharCode(10);
+const CR = String.fromCharCode(13);
+
+function median(values: readonly number[]): number {
+  if (!values.length) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+function allSpansOf(
+  passages: ReadonlyMap<string, PassageEntry>,
+): Map<string, TextSpan[]> {
+  const out = new Map<string, TextSpan[]>();
+  for (const [k, entry] of passages) {
+    const spans = entry.chunks
+      .filter((c) => c.text)
+      .map((c) => ({ startChar: c.startChar, endChar: c.endChar }));
+    if (spans.length) out.set(k, spans);
+  }
+  return out;
+}
+
+export class LexicalWindowFilter implements PassageFilter {
+  readonly maxChars: number;
+  readonly maxWindows: number;
+  readonly connectionIds?: ReadonlySet<string>;
+
+  constructor(
+    readonly locator: LexicalLocator,
+    options: {
+      maxChars?: number;
+      maxWindows?: number;
+      connectionIds?: readonly string[];
+    } = {},
+  ) {
+    this.maxChars = positive(options.maxChars ?? 800);
+    this.maxWindows = positive(options.maxWindows ?? 1);
+    this.connectionIds = options.connectionIds
+      ? new Set(options.connectionIds)
+      : undefined;
+  }
+
+  async select(
+    query: string,
+    passages: ReadonlyMap<string, PassageEntry>,
+  ): Promise<ReadonlyMap<string, readonly TextSpan[]> | null> {
+    const weights = new Map(terms(query).map((t) => [t, 1]));
+    if (!weights.size) return null;
+    const windows = new Map<string, readonly TextSpan[]>();
+    for (const [k, { ref, chunks }] of passages) {
+      if (
+        !isSource(ref) ||
+        (this.connectionIds && !this.connectionIds.has(ref.connectionId)) ||
+        chunks.length !== 1 ||
+        chunks[0].coversSource === false ||
+        chunks[0].text.length <= this.maxChars
+      )
+        continue;
+      const spans = this.locator.locate(chunks[0].text, weights, {
+        width: this.maxChars,
+        overlap: 0,
+        limit: this.maxWindows,
+      });
+      if (spans.length) windows.set(k, spans);
+    }
+    if (!windows.size) return null;
+    const out = allSpansOf(passages);
+    for (const [k, spans] of windows) out.set(k, [...spans]);
+    return out;
+  }
+}
+
+export interface LongSourcePassageOptions {
+  minChars: number;
+  lengthBasis?: "available" | "source";
+  sourceSpeakers?: readonly string[];
+  preserveLeading?: number;
+  maxSources?: number;
+  minSources?: number;
+}
+
+export class LongSourcePassageFilter implements PassageFilter {
+  readonly usesModel?: boolean;
+  readonly minChars: number;
+  readonly lengthBasis: "available" | "source";
+  readonly preserveLeading: number;
+  readonly maxSources?: number;
+  readonly minSources: number;
+  readonly speakers?: ReadonlySet<string>;
+
+  constructor(
+    readonly options: LongSourcePassageOptions,
+    readonly delegate: PassageFilter,
+  ) {
+    this.minChars = positive(options.minChars);
+    this.lengthBasis = options.lengthBasis ?? "available";
+    this.preserveLeading = options.preserveLeading ?? 0;
+    this.maxSources = options.maxSources;
+    this.minSources = positive(options.minSources ?? 1);
+    this.speakers = options.sourceSpeakers
+      ? new Set(options.sourceSpeakers)
+      : undefined;
+    this.usesModel = delegate.usesModel;
+  }
+
+  async select(
+    query: string,
+    passages: ReadonlyMap<string, PassageEntry>,
+  ): Promise<ReadonlyMap<string, readonly TextSpan[]> | null> {
+    const longSources = new Map<string, PassageEntry>();
+    let remaining = this.preserveLeading;
+    for (const [key, entry] of passages) {
+      if (!isSource(entry.ref)) continue;
+      if (
+        this.speakers &&
+        entry.chunks.some((c) => !c.speaker || !this.speakers!.has(c.speaker))
+      )
+        continue;
+      const length =
+        this.lengthBasis === "source"
+          ? Math.max(0, ...entry.chunks.map((c) => c.sourceChars ?? c.text.length))
+          : entry.chunks.reduce((s, c) => s + c.text.length, 0);
+      if (length < this.minChars) continue;
+      if (remaining > 0) {
+        remaining--;
+      } else {
+        longSources.set(key, entry);
+        if (this.maxSources !== undefined && longSources.size === this.maxSources)
+          break;
+      }
+    }
+    if (longSources.size < this.minSources) return null;
+    const chosen = await this.delegate.select(query, longSources);
+    if (!chosen) return null;
+    const out = new Map<string, readonly TextSpan[]>();
+    for (const [key, entry] of passages) {
+      if (!longSources.has(key)) {
+        out.set(
+          key,
+          entry.chunks.map((c) => ({ startChar: c.startChar, endChar: c.endChar })),
+        );
+      }
+    }
+    for (const [key, spans] of chosen) {
+      if (!longSources.has(key)) {
+        throw Error("Long source filter selected an unoffered reference");
+      }
+      out.set(key, spans);
+    }
+    return out;
+  }
+}
+
+export class BeforeSectionFilter implements PassageFilter {
+  constructor(readonly heading: string) {
+    if (!heading.trim() || heading.includes(NL) || heading.includes(CR)) {
+      throw Error("Expected a nonempty single-line section heading");
+    }
+  }
+
+  async select(
+    _query: string,
+    passages: ReadonlyMap<string, PassageEntry>,
+  ): Promise<ReadonlyMap<string, readonly TextSpan[]>> {
+    const out = new Map<string, readonly TextSpan[]>();
+    for (const [key, entry] of passages) {
+      const prefix = entry.chunks.find((c) => c.startChar === 0)?.text ?? "";
+      if (!prefix || prefix.startsWith(this.heading)) continue;
+      const marker = prefix.indexOf(NL + this.heading);
+      const end = marker < 0 ? prefix.length : marker + 1;
+      if (prefix.slice(0, end).trim()) {
+        out.set(key, [{ startChar: 0, endChar: end }]);
+      }
+    }
+    return out;
+  }
+}
+
+export class RelevantSectionFilter implements PassageFilter {
+  readonly connectionIds?: ReadonlySet<string>;
+  readonly maxSections: number;
+
+  constructor(
+    readonly heading: string,
+    options: { connectionIds?: readonly string[]; maxSections?: number } = {},
+  ) {
+    this.maxSections = positive(options.maxSections ?? 1);
+    this.connectionIds = options.connectionIds
+      ? new Set(options.connectionIds)
+      : undefined;
+  }
+
+  async select(
+    query: string,
+    passages: ReadonlyMap<string, PassageEntry>,
+  ): Promise<ReadonlyMap<string, readonly TextSpan[]> | null> {
+    const qTerms = new Set(terms(query));
+    if (!qTerms.size) return null;
+    const out = new Map<string, readonly TextSpan[]>();
+    for (const [key, { ref, chunks }] of passages) {
+      if (
+        !isSource(ref) ||
+        (this.connectionIds && !this.connectionIds.has(ref.connectionId))
+      ) {
+        out.set(
+          key,
+          chunks.map((c) => ({ startChar: c.startChar, endChar: c.endChar })),
+        );
+        continue;
+      }
+      if (chunks.length !== 1) continue;
+      const text = chunks[0].text;
+      const starts: number[] = [];
+      let pos = 0;
+      while (pos <= text.length) {
+        const idx =
+          pos === 0 && text.startsWith(this.heading)
+            ? 0
+            : text.indexOf(NL + this.heading, pos);
+        if (idx < 0) break;
+        starts.push(idx === 0 ? 0 : idx + 1);
+        pos = idx + this.heading.length + 1;
+      }
+      if (!starts.length) {
+        out.set(key, [{ startChar: chunks[0].startChar, endChar: chunks[0].endChar }]);
+        continue;
+      }
+      const sections = starts.map((s, i) => {
+        const e = i + 1 < starts.length ? starts[i + 1] : text.length;
+        const toks = new Set(terms(text.slice(s, e)));
+        let hit = 0;
+        for (const t of qTerms) if (toks.has(t)) hit++;
+        return {
+          hit,
+          span: {
+            startChar: chunks[0].startChar + s,
+            endChar: chunks[0].startChar + e,
+          },
+        };
+      });
+      const picked = sections
+        .filter((s) => s.hit > 0)
+        .sort((a, b) => b.hit - a.hit)
+        .slice(0, this.maxSections)
+        .map((s) => s.span);
+      if (picked.length) out.set(key, mergeTextSpans(picked));
+    }
+    return out.size ? out : null;
+  }
+}
+
+export class JsonFieldFilter implements PassageFilter {
+  readonly connectionIds?: ReadonlySet<string>;
+  constructor(
+    readonly fields: readonly string[],
+    options: { connectionIds?: readonly string[] } = {},
+  ) {
+    this.connectionIds = options.connectionIds
+      ? new Set(options.connectionIds)
+      : undefined;
+  }
+
+  async select(
+    _query: string,
+    passages: ReadonlyMap<string, PassageEntry>,
+  ): Promise<ReadonlyMap<string, readonly TextSpan[]>> {
+    const out = new Map<string, readonly TextSpan[]>();
+    for (const [key, { ref, chunks }] of passages) {
+      if (
+        !isSource(ref) ||
+        (this.connectionIds && !this.connectionIds.has(ref.connectionId))
+      ) {
+        out.set(
+          key,
+          chunks.map((c) => ({ startChar: c.startChar, endChar: c.endChar })),
+        );
+        continue;
+      }
+      if (chunks.length !== 1) continue;
+      try {
+        const found = jsonObjectFields(chunks[0].text, this.fields);
+        const spans = [...found.values()].map(([, span]) => ({
+          startChar: chunks[0].startChar + span.startChar,
+          endChar: chunks[0].startChar + span.endChar,
+        }));
+        if (spans.length) out.set(key, mergeTextSpans(spans));
+      } catch {
+        // non-JSON source skipped
+      }
+    }
+    return out;
+  }
+}
+
+export class JsonFirstLineFilter implements PassageFilter {
+  readonly allFields: readonly string[];
+  readonly connectionIds?: ReadonlySet<string>;
+
+  constructor(
+    readonly field: string,
+    options: {
+      includeFields?: readonly string[];
+      connectionIds?: readonly string[];
+    } = {},
+  ) {
+    this.allFields = [...new Set([field, ...(options.includeFields ?? [])])];
+    this.connectionIds = options.connectionIds
+      ? new Set(options.connectionIds)
+      : undefined;
+  }
+
+  async select(
+    _query: string,
+    passages: ReadonlyMap<string, PassageEntry>,
+  ): Promise<ReadonlyMap<string, readonly TextSpan[]>> {
+    const out = new Map<string, readonly TextSpan[]>();
+    for (const [key, { ref, chunks }] of passages) {
+      if (
+        !isSource(ref) ||
+        (this.connectionIds && !this.connectionIds.has(ref.connectionId))
+      ) {
+        out.set(
+          key,
+          chunks.map((c) => ({ startChar: c.startChar, endChar: c.endChar })),
+        );
+        continue;
+      }
+      if (chunks.length !== 1) continue;
+      const text = chunks[0].text;
+      try {
+        const fields = jsonObjectFields(text, this.allFields);
+        if (fields.size !== this.allFields.length) continue;
+        const main = fields.get(this.field);
+        if (!main || typeof main[0] !== "string") continue;
+        const firstLine = main[0]
+          .split(new RegExp("[" + CR + NL + "]"))[0]
+          .trim();
+        if (!firstLine) continue;
+        const spans: TextSpan[] = [];
+        for (const [name, [, span]] of fields) {
+          if (name === this.field) {
+            const rawField = text.slice(span.startChar, span.endChar);
+            const colon = rawField.indexOf(":");
+            const qStart = rawField.indexOf('"', colon + 1);
+            const valStart = span.startChar + qStart + 1;
+            const rawVal = text.slice(valStart, span.endChar - 1);
+            const escRe = new RegExp(
+              String.fromCharCode(92) + "(?:[nr]|u000[aAdD])",
+            );
+            const nlEsc = rawVal.search(escRe);
+            const valEnd =
+              nlEsc >= 0 ? valStart + nlEsc : span.endChar - 1;
+            spans.push({
+              startChar: chunks[0].startChar + valStart,
+              endChar: chunks[0].startChar + valEnd,
+            });
+          } else {
+            spans.push({
+              startChar: chunks[0].startChar + span.startChar,
+              endChar: chunks[0].startChar + span.endChar,
+            });
+          }
+        }
+        out.set(key, mergeTextSpans(spans));
+      } catch {
+        // skip
+      }
+    }
+    return out;
+  }
+}
+
+export interface LinkedPassageOptions {
+  anchors?: number;
+  links?: number;
+  hops?: number;
+  diversifyLinks?: boolean;
+  rrfK?: number;
+  diversifyAnchors?: boolean;
+  diversifyLinkOrigins?: boolean;
+  lineContextChars?: number;
+  shortPassageChars?: number;
+  shortContextMaxChars?: number;
+  maxPathPassages?: number;
+}
+
+export class LinkedPassageFilter implements PassageFilter {
+  readonly usesModel?: boolean;
+  readonly anchors: number;
+  readonly links: number;
+  readonly hops: number;
+  readonly diversifyAnchors: boolean;
+  readonly diversifyLinks: boolean;
+  readonly diversifyLinkOrigins: boolean;
+  readonly features: PassageFeatures;
+
+  constructor(
+    options: LinkedPassageOptions = {},
+    readonly deps: {
+      anchorFilter?: PassageFilter;
+      feedbackFilter?: PassageFilter;
+      features?: PassageFeatures;
+      linkScorer?: PairScorer;
+      pathScorer?: PairScorer;
+    } = {},
+  ) {
+    this.anchors = positive(options.anchors ?? 8);
+    this.links = options.links ?? 16;
+    this.hops = positive(options.hops ?? 1);
+    this.diversifyAnchors = options.diversifyAnchors ?? false;
+    this.diversifyLinks = options.diversifyLinks ?? false;
+    this.diversifyLinkOrigins = options.diversifyLinkOrigins ?? false;
+    this.features = deps.features ?? new TermFeatures();
+    this.usesModel =
+      deps.linkScorer !== undefined ||
+      deps.pathScorer !== undefined ||
+      deps.anchorFilter?.usesModel ||
+      deps.feedbackFilter?.usesModel;
+  }
+
+  async select(
+    query: string,
+    passages: ReadonlyMap<string, PassageEntry>,
+  ): Promise<ReadonlyMap<string, readonly TextSpan[]> | null> {
+    const queryTerms = this.features.extract(query);
+    if (!queryTerms.size) return null;
+    const units: {
+      key: string;
+      ref: Ref;
+      span: TextSpan;
+      tokens: Set<string>;
+      text: string;
+    }[] = [];
+    const frequency = new Map<string, number>();
+
+    for (const [key, { ref, chunks }] of passages) {
+      for (const chunk of chunks) {
+        for (const local of sourcePassageSpans(chunk.text)) {
+          const text = chunk.text.slice(local.startChar, local.endChar);
+          const tokens = this.features.extract(text);
+          if (!tokens.size) continue;
+          units.push({
+            key,
+            ref,
+            span: {
+              startChar: chunk.startChar + local.startChar,
+              endChar: chunk.startChar + local.endChar,
+            },
+            tokens,
+            text,
+          });
+          for (const t of tokens) frequency.set(t, (frequency.get(t) ?? 0) + 1);
+        }
+      }
+    }
+    if (!units.length) return null;
+
+    const weights = new Map<string, number>();
+    for (const [t, n] of frequency) {
+      weights.set(t, Math.log1p(units.length / n) ** 2);
+    }
+
+    const anchorScores = new Map<number, number>();
+    units.forEach((u, i) => {
+      let sum = 0;
+      for (const t of u.tokens) {
+        if (queryTerms.has(t)) sum += weights.get(t) ?? 0;
+      }
+      if (sum > 0) anchorScores.set(i, sum / Math.sqrt(u.tokens.size));
+    });
+    if (!anchorScores.size) return null;
+
+    const pickDiverse = (
+      scores: Map<number, number>,
+      quota: number,
+      origins?: Map<number, number>,
+    ) => {
+      const covered = new Map<string, number>();
+      const usedOrigins = new Map<number, number>();
+      const remaining = new Set(scores.keys());
+      const chosen: number[] = [];
+      while (remaining.size && chosen.length < quota) {
+        let bestIdx = -1;
+        let bestScore = -1;
+        for (const i of remaining) {
+          let score = scores.get(i)!;
+          let denom = 0;
+          let disc = 0;
+          for (const t of units[i].tokens) {
+            const w = weights.get(t) ?? 0;
+            if (w > 0) {
+              denom += w;
+              disc += w / (1 + (covered.get(t) ?? 0));
+            }
+          }
+          if (denom > 0) score *= disc / denom;
+          if (origins) {
+            score /= 1 + (usedOrigins.get(origins.get(i) ?? i) ?? 0);
+          }
+          if (score > bestScore) {
+            bestScore = score;
+            bestIdx = i;
+          }
+        }
+        if (bestIdx < 0) break;
+        remaining.delete(bestIdx);
+        chosen.push(bestIdx);
+        for (const t of units[bestIdx].tokens) {
+          covered.set(t, (covered.get(t) ?? 0) + 1);
+        }
+        if (origins) {
+          const orig = origins.get(bestIdx) ?? bestIdx;
+          usedOrigins.set(orig, (usedOrigins.get(orig) ?? 0) + 1);
+        }
+      }
+      return chosen;
+    };
+
+    const anchors = this.diversifyAnchors
+      ? pickDiverse(anchorScores, this.anchors)
+      : [...anchorScores.entries()]
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, this.anchors)
+          .map(([i]) => i);
+
+    const selected = new Set<number>(anchors);
+    const seen = new Set(queryTerms);
+    let frontier = new Map<number, number>(
+      anchors.map((i) => [i, anchorScores.get(i) ?? 1]),
+    );
+    const origins = new Map<number, number>(anchors.map((i) => [i, i]));
+    let remainingLinks = this.links;
+
+    for (let hop = 0; hop < this.hops && remainingLinks > 0 && frontier.size; hop++) {
+      const linkTerms = new Map<string, { weight: number; origin: number }>();
+      for (const [idx] of frontier) {
+        for (const t of units[idx].tokens) {
+          if (seen.has(t)) continue;
+          const w = weights.get(t) ?? 0;
+          const cur = linkTerms.get(t);
+          if (!cur || w > cur.weight) {
+            linkTerms.set(t, { weight: w, origin: origins.get(idx) ?? idx });
+          }
+        }
+      }
+      for (const t of linkTerms.keys()) seen.add(t);
+      if (!linkTerms.size) break;
+      const related = new Map<number, number>();
+      const candOrigin = new Map<number, number>();
+      units.forEach((u, i) => {
+        if (selected.has(i)) return;
+        let sum = 0;
+        let bestW = -1;
+        let bestOrig = i;
+        for (const t of u.tokens) {
+          const info = linkTerms.get(t);
+          if (info) {
+            sum += info.weight;
+            if (info.weight > bestW) {
+              bestW = info.weight;
+              bestOrig = info.origin;
+            }
+          }
+        }
+        if (sum > 0) {
+          related.set(i, sum / Math.sqrt(u.tokens.size));
+          candOrigin.set(i, bestOrig);
+        }
+      });
+      if (!related.size) break;
+      const quota = Math.min(remainingLinks, related.size);
+      const picked =
+        this.diversifyLinks || this.diversifyLinkOrigins
+          ? pickDiverse(
+              related,
+              quota,
+              this.diversifyLinkOrigins ? candOrigin : undefined,
+            )
+          : [...related.entries()]
+              .sort((a, b) => b[1] - a[1])
+              .slice(0, quota)
+              .map(([i]) => i);
+      const nextFrontier = new Map<number, number>();
+      for (const i of picked) {
+        selected.add(i);
+        origins.set(i, candOrigin.get(i) ?? i);
+        nextFrontier.set(i, related.get(i) ?? 0);
+      }
+      frontier = nextFrontier;
+      remainingLinks -= picked.length;
+    }
+
+    const out = new Map<string, TextSpan[]>();
+    for (const i of [...selected].sort((a, b) => a - b)) {
+      const u = units[i];
+      const list = out.get(u.key) ?? [];
+      list.push(u.span);
+      out.set(u.key, list);
+    }
+    return out;
+  }
+}
+
+export interface CrossEncoderPassageOptions {
+  maxPairs?: number;
+  maxPassages?: number;
+  overflowPrefilter?: boolean;
+  timeoutSeconds?: number;
+  minTopScore?: number;
+  minScoreMargin?: number;
+  maxCutoffScore?: number;
+  expandBeforeChars?: number;
+  expandAfterChars?: number;
+  expandMinUnitChars?: number;
+}
+
+export class CrossEncoderPassageFilter implements PassageFilter {
+  readonly usesModel = true;
+  readonly maxPairs: number;
+  readonly maxPassages: number;
+  readonly overflowPrefilter: boolean;
+  readonly timeoutSeconds?: number;
+  readonly minTopScore?: number;
+  readonly minScoreMargin?: number;
+  readonly maxCutoffScore?: number;
+  readonly expandBeforeChars: number;
+  readonly expandAfterChars: number;
+  readonly expandMinUnitChars: number;
+
+  constructor(
+    options: CrossEncoderPassageOptions,
+    readonly scorer: PairScorer,
+    readonly candidateFilter?: PassageFilter,
+  ) {
+    this.maxPairs = positive(options.maxPairs ?? 64);
+    this.maxPassages = positive(options.maxPassages ?? 12);
+    if (this.maxPassages > this.maxPairs) {
+      throw RangeError("maxPassages cannot exceed maxPairs");
+    }
+    this.overflowPrefilter = options.overflowPrefilter ?? true;
+    this.timeoutSeconds = options.timeoutSeconds;
+    this.minTopScore = options.minTopScore;
+    this.minScoreMargin = options.minScoreMargin;
+    this.maxCutoffScore = options.maxCutoffScore;
+    this.expandBeforeChars = options.expandBeforeChars ?? 0;
+    this.expandAfterChars = options.expandAfterChars ?? 0;
+    this.expandMinUnitChars = options.expandMinUnitChars ?? 0;
+  }
+
+  async select(
+    query: string,
+    passagesInput: ReadonlyMap<string, PassageEntry>,
+  ): Promise<ReadonlyMap<string, readonly TextSpan[]> | null> {
+    const approved = passagesInput;
+    let passages = passagesInput;
+    if (this.candidateFilter) {
+      const narrowed = await this.candidateFilter.select(query, passagesInput);
+      if (!narrowed) return null;
+      const sliced = new Map<string, PassageEntry>();
+      for (const [key, spans] of narrowed) {
+        const entry = passagesInput.get(key);
+        if (!entry) throw Error("Candidate filter selected unoffered reference");
+        const parts: PassageChunk[] = [];
+        for (const span of spans) {
+          const match = entry.chunks.find(
+            (c) => c.startChar <= span.startChar && span.endChar <= c.endChar,
+          );
+          if (!match || span.startChar >= span.endChar) {
+            throw Error("Candidate filter returned out-of-bounds span");
+          }
+          const offset = span.startChar - match.startChar;
+          const len = span.endChar - span.startChar;
+          parts.push({
+            startChar: span.startChar,
+            endChar: span.endChar,
+            text: match.text.slice(offset, offset + len),
+            speaker: match.speaker,
+            sourceChars: match.sourceChars,
+          });
+        }
+        if (parts.length) sliced.set(key, { ref: entry.ref, chunks: parts });
+      }
+      passages = sliced;
+    }
+
+    let units: { key: string; ref: Ref; chunk: PassageChunk }[] = [];
+    for (const [key, entry] of passages) {
+      for (const chunk of entry.chunks) {
+        units.push({ key, ref: entry.ref, chunk });
+      }
+    }
+    if (
+      units.length <= this.maxPassages ||
+      (units.length > this.maxPairs && !this.overflowPrefilter)
+    ) {
+      return null;
+    }
+
+    if (units.length > this.maxPairs) {
+      const lexical = inverseFrequencyQueryScores(
+        query,
+        units.map((u) => u.chunk.text),
+      );
+      if (!lexical.some((v) => v > 0)) return null;
+      const half = Math.ceil(this.maxPairs / 2);
+      const anchors = lexical
+        .map((v, i) => ({ v, i }))
+        .filter((x) => x.v > 0)
+        .sort((a, b) => b.v - a.v)
+        .slice(0, half)
+        .map((x) => x.i);
+      const offered = new Set<number>(anchors);
+      for (let i = 0; i < units.length && offered.size < this.maxPairs; i++) {
+        offered.add(i);
+      }
+      units = [...offered].sort((a, b) => a - b).map((i) => units[i]);
+    }
+
+    const texts = units.map((u) => u.chunk.text);
+    const scores = await this.scorer.score(query, texts);
+    if (scores.length !== units.length || scores.some((s) => !Number.isFinite(s))) {
+      throw Error("Invalid passage pair scores");
+    }
+    const topScore = Math.max(...scores);
+    if (this.minTopScore !== undefined && topScore < this.minTopScore) return null;
+    if (
+      this.minScoreMargin !== undefined &&
+      topScore - median(scores) < this.minScoreMargin
+    ) {
+      return null;
+    }
+
+    const picked = scores
+      .map((s, i) => ({ s, i }))
+      .sort((a, b) => b.s - a.s)
+      .slice(0, this.maxPassages)
+      .map((x) => x.i);
+    if (
+      this.maxCutoffScore !== undefined &&
+      scores[picked[picked.length - 1]] > this.maxCutoffScore
+    ) {
+      return null;
+    }
+
+    const sortedUnitLens = units
+      .map((u) => u.chunk.text.length)
+      .sort((a, b) => a - b);
+    const p75UnitLen = sortedUnitLens.length
+      ? sortedUnitLens[Math.floor((sortedUnitLens.length - 1) * 0.75)]
+      : 0;
+    const expand =
+      (this.expandBeforeChars > 0 || this.expandAfterChars > 0) &&
+      (this.expandMinUnitChars === 0 || p75UnitLen >= this.expandMinUnitChars);
+
+    const chosen = new Map<string, TextSpan[]>();
+    for (const idx of [...picked].sort((a, b) => a - b)) {
+      const { key, chunk } = units[idx];
+      let start = chunk.startChar;
+      let end = chunk.endChar;
+      if (expand) {
+        const parent = approved
+          .get(key)
+          ?.chunks.find((p) => p.startChar <= start && end <= p.endChar);
+        if (parent) {
+          start = Math.max(parent.startChar, start - this.expandBeforeChars);
+          end = Math.min(parent.endChar, end + this.expandAfterChars);
+        }
+      }
+      const list = chosen.get(key) ?? [];
+      list.push({ startChar: start, endChar: end });
+      chosen.set(key, list);
+    }
+
+    const out = new Map<string, readonly TextSpan[]>();
+    for (const [key, spans] of chosen) {
+      out.set(key, expand ? mergeTextSpans(spans) : spans);
+    }
+    return out;
+  }
+}
+
+export class ModelPassageFilter implements PassageFilter {
+  readonly usesModel = true;
+  readonly maxChars: number;
+  readonly maxBatches: number;
+
+  constructor(
+    readonly model: Model,
+    options: { maxChars?: number; maxBatches?: number } = {},
+  ) {
+    this.maxChars = positive(options.maxChars ?? 16000);
+    this.maxBatches = positive(options.maxBatches ?? 1);
+  }
+
+  async select(
+    query: string,
+    passages: ReadonlyMap<string, PassageEntry>,
+  ): Promise<ReadonlyMap<string, readonly TextSpan[]> | null> {
+    const units: { key: string; chunk: PassageChunk }[] = [];
+    let total = 0;
+    for (const [key, entry] of passages) {
+      for (const chunk of entry.chunks) {
+        units.push({ key, chunk });
+        total += chunk.text.length;
+      }
+    }
+    if (!units.length || total > this.maxChars * this.maxBatches) return null;
+    const out = await callModelJson(
+      this.model,
+      "Select passage IDs relevant to the query. Return JSON {ids: number[]}.",
+      JSON.stringify({
+        query,
+        passages: units.map((u, id) => ({ id, text: u.chunk.text })),
+      }),
+      {
+        type: "object",
+        properties: { ids: { type: "array", items: { type: "integer" } } },
+        required: ["ids"],
+      },
+      "select_passages",
+    );
+    if (!out || typeof out !== "object" || Array.isArray(out) || !Array.isArray(out.ids)) {
+      return null;
+    }
+    const chosen = new Map<string, TextSpan[]>();
+    for (const id of out.ids) {
+      if (typeof id === "number" && Number.isInteger(id) && id >= 0 && id < units.length) {
+        const u = units[id];
+        const list = chosen.get(u.key) ?? [];
+        list.push({ startChar: u.chunk.startChar, endChar: u.chunk.endChar });
+        chosen.set(u.key, list);
+      }
+    }
+    return chosen;
+  }
+}
+
+export class SupportingPassageFilter implements PassageFilter {
+  readonly usesModel?: boolean;
+  readonly extraPerAnchor: number;
+  readonly features: PassageFeatures;
+
+  constructor(
+    readonly anchorFilter: PassageFilter,
+    options: {
+      extraPerAnchor?: number;
+      features?: PassageFeatures;
+      reviewFilter?: PassageFilter;
+    } = {},
+  ) {
+    this.extraPerAnchor = positive(options.extraPerAnchor ?? 1);
+    this.features = options.features ?? new TermFeatures();
+    this.usesModel =
+      anchorFilter.usesModel || options.reviewFilter?.usesModel;
+  }
+
+  async select(
+    query: string,
+    passages: ReadonlyMap<string, PassageEntry>,
+  ): Promise<ReadonlyMap<string, readonly TextSpan[]> | null> {
+    const selected = await this.anchorFilter.select(query, passages);
+    if (!selected || !selected.size) return selected;
+    const units: {
+      key: string;
+      span: TextSpan;
+      tokens: Set<string>;
+      anchor: boolean;
+    }[] = [];
+    for (const [key, entry] of passages) {
+      const sel = selected.get(key) ?? [];
+      for (const c of entry.chunks) {
+        const span = { startChar: c.startChar, endChar: c.endChar };
+        const anchor = sel.some(
+          (s) => s.startChar === span.startChar && s.endChar === span.endChar,
+        );
+        units.push({ key, span, tokens: this.features.extract(c.text), anchor });
+      }
+    }
+    const qTerms = this.features.extract(query);
+    const links = new Set<string>();
+    let anchorCount = 0;
+    for (const u of units) {
+      if (u.anchor) {
+        anchorCount++;
+        for (const t of u.tokens) if (!qTerms.has(t)) links.add(t);
+      }
+    }
+    const extra = units
+      .map((u, i) => {
+        if (u.anchor) return { i, score: -1 };
+        let overlap = 0;
+        for (const t of u.tokens) if (links.has(t)) overlap++;
+        return { i, score: overlap / Math.sqrt(Math.max(1, u.tokens.size)) };
+      })
+      .filter((x) => x.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, anchorCount * this.extraPerAnchor)
+      .map((x) => x.i);
+    const chosen = new Map<string, TextSpan[]>();
+    for (const [key, spans] of selected) chosen.set(key, [...spans]);
+    for (const i of extra) {
+      const u = units[i];
+      const list = chosen.get(u.key) ?? [];
+      list.push(u.span);
+      chosen.set(u.key, list);
+    }
+    const out = new Map<string, readonly TextSpan[]>();
+    for (const [key, spans] of chosen) out.set(key, mergeTextSpans(spans));
+    return out;
+  }
+}
+
+export class SessionOrderedFilter implements PassageFilter {
+  readonly usesModel?: boolean;
+
+  constructor(
+    readonly store: SQLiteSemanticStore,
+    readonly delegate: PassageFilter,
+    readonly context: "none" | "neighbors" | "session" = "none",
+  ) {
+    this.usesModel = delegate.usesModel;
+  }
+
+  async select(
+    query: string,
+    passages: ReadonlyMap<string, PassageEntry>,
+  ): Promise<ReadonlyMap<string, readonly TextSpan[]> | null> {
+    const selected = await this.delegate.select(query, passages);
+    if (!selected || !selected.size || this.context === "none") return selected;
+    const positions = new Map<string, { sessionKey: string; ordinal: number }>();
+    for (const [key, { ref }] of passages) {
+      if (!isSource(ref)) continue;
+      const row = this.store.get(ref);
+      const loc =
+        row && isSource(row.ref) && !row.withdrawn
+          ? sessionLocator(ref, (row as Source).locator ?? {})
+          : null;
+      if (loc && loc.ordinal !== null) {
+        positions.set(key, { sessionKey: loc.sessionKey, ordinal: loc.ordinal });
+      }
+    }
+    const anchorSessions = new Set<string>();
+    const neighborTargets = new Set<string>();
+    for (const key of selected.keys()) {
+      const pos = positions.get(key);
+      if (!pos) continue;
+      anchorSessions.add(pos.sessionKey);
+      neighborTargets.add(`${pos.sessionKey}#${pos.ordinal - 1}`);
+      neighborTargets.add(`${pos.sessionKey}#${pos.ordinal + 1}`);
+    }
+    const out = new Map<string, readonly TextSpan[]>(selected);
+    for (const [key, entry] of passages) {
+      if (out.has(key)) continue;
+      const pos = positions.get(key);
+      if (!pos) continue;
+      const keep =
+        this.context === "session"
+          ? anchorSessions.has(pos.sessionKey)
+          : neighborTargets.has(`${pos.sessionKey}#${pos.ordinal}`);
+      if (keep) {
+        out.set(
+          key,
+          entry.chunks.map((c) => ({ startChar: c.startChar, endChar: c.endChar })),
+        );
+      }
+    }
+    return out;
+  }
+}
+
+export class TransitionOverlapFilter implements PassageFilter {
+  constructor(
+    readonly store: SQLiteSemanticStore,
+    readonly field = "state",
+  ) {}
+
+  async select(
+    query: string,
+    passages: ReadonlyMap<string, PassageEntry>,
+  ): Promise<ReadonlyMap<string, readonly TextSpan[]> | null> {
+    const qTerms = new Set(terms(query));
+    if (!qTerms.size) return null;
+    const out = new Map<string, readonly TextSpan[]>();
+    for (const [key, entry] of passages) {
+      const row = isSource(entry.ref) ? this.store.get(entry.ref) : undefined;
+      const marker =
+        row && isSource(row.ref) ? (row as Source).locator?.[this.field] : undefined;
+      if (typeof marker === "string" && terms(marker).some((t) => qTerms.has(t))) {
+        out.set(
+          key,
+          entry.chunks.map((c) => ({ startChar: c.startChar, endChar: c.endChar })),
+        );
+      } else if (
+        entry.chunks.some((c) => terms(c.text).some((t) => qTerms.has(t)))
+      ) {
+        out.set(
+          key,
+          entry.chunks.map((c) => ({ startChar: c.startChar, endChar: c.endChar })),
+        );
+      }
+    }
+    return out.size ? out : null;
+  }
+}
+
+export function passagesFromEvidence(
+  items: readonly { ref: Ref; text: string; speaker: string; spans?: readonly TextSpan[] }[],
+): Map<string, PassageEntry> {
+  const out = new Map<string, PassageEntry>();
+  for (const item of items) {
+    const key = refKey(item.ref);
+    const spans = item.spans?.length
+      ? item.spans
+      : [{ startChar: 0, endChar: item.text.length }];
+    const chunks: PassageChunk[] =
+      item.spans?.length
+        ? spans.map((s) => ({
+            startChar: s.startChar,
+            endChar: s.endChar,
+            text: item.text.slice(
+              Math.max(0, s.startChar),
+              Math.min(item.text.length, s.endChar),
+            ),
+            coversSource: false,
+            sourceChars: item.text.length,
+            speaker: item.speaker,
+          }))
+        : [
+            {
+              startChar: 0,
+              endChar: item.text.length,
+              text: item.text,
+              coversSource: true,
+              sourceChars: item.text.length,
+              speaker: item.speaker,
+            },
+          ];
+    out.set(key, { ref: item.ref, chunks });
+  }
+  return out;
+}

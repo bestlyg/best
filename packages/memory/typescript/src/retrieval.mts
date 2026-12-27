@@ -6,6 +6,7 @@ import {
   type ReadScope,
   type RecallOptions,
   type Ref,
+  createRecallRequest,
   refKey,
   positive,
   PermissionDenied,
@@ -92,6 +93,39 @@ export async function recall(
   if (options.at) time(options.at);
   if (!scope.readSpaces.length || options.allowedRefs?.length === 0) return [];
   const transient = await live(engine, scope, options);
+  if (engine.config.recallPipeline) {
+    const request = createRecallRequest({
+      access: scope,
+      query,
+      budget,
+      limit,
+      allowedRefs: options.allowedRefs,
+      at: options.at ?? new Date().toISOString(),
+      historical: Boolean(options.historical),
+      sourceQueries: options.sourceQueries ?? [],
+      overhead: options.overhead,
+      attributes: options.attributes,
+    });
+    const resolvedCache = new Map<string, ReturnType<typeof engine.reader.read> extends Promise<infer U> ? U extends (infer V)[] ? V : never : never>();
+    const delivered = await engine.config.recallPipeline.run(
+      request,
+      async (refs) => {
+        const rows = await engine.reader.read(scope, refs, options);
+        for (const r of rows) resolvedCache.set(refKey(r.evidence.ref), r);
+        return rows
+          .map((r) => r.evidence)
+          .filter((e) => !options.layers || options.layers.includes(e.layer ?? "source"));
+      },
+      [...transient.values()],
+    );
+    const filtered = await checkEligibility(engine, scope, query, delivered);
+    return filtered.filter((e) => {
+      const resolved = resolvedCache.get(refKey(e.ref));
+      return resolved
+        ? engine.reader.valid(resolved, options.historical)
+        : !engine.store.current(e.ref);
+    });
+  }
   const channels: Record<string, readonly Candidate[]> = {
     lexical: engine.store.search(scope, query, cap, options.historical),
   };
@@ -176,7 +210,8 @@ export async function recall(
   if (reranker && eligible.length) {
     const allowed = new Map(eligible.map((e) => [refKey(e.ref), e]));
     const selected = await reranker.rank(query, structuredClone(eligible));
-    const rankedEligible = selected.map((ref) => {
+    const rankedEligible = selected.map((entry) => {
+      const ref = "ref" in entry ? entry.ref : entry;
       const e = allowed.get(refKey(ref));
       if (!e)
         throw new PermissionDenied(
@@ -198,12 +233,31 @@ export async function recall(
       ? engine.reader.valid(resolved, options.historical)
       : !engine.store.current(e.ref);
   };
-  const result = compose(
-    query,
-    ordered.filter(current),
-    budget,
-    options,
-    engine.config.excerpt,
-  );
+  const activeOrdered = ordered.filter(current);
+  const result = engine.config.composer
+    ? [
+        ...(await engine.config.composer.compose(
+          createRecallRequest({
+            access: scope,
+            query,
+            budget,
+            limit,
+            allowedRefs: options.allowedRefs,
+            at: options.at ?? new Date().toISOString(),
+            historical: Boolean(options.historical),
+            sourceQueries: options.sourceQueries ?? [],
+            overhead: options.overhead,
+            attributes: options.attributes,
+          }),
+          activeOrdered,
+        )),
+      ]
+    : compose(
+        query,
+        activeOrdered,
+        budget,
+        options,
+        engine.config.excerpt,
+      );
   return result.filter(current);
 }

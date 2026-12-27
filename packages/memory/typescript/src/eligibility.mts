@@ -70,11 +70,23 @@ export async function eligible(
     (e) => !e.requestOnly && engine.sources.allowsModel(e.sources),
   );
   if (!available.length) return [];
-  const keep = await model.generate("eligibility", {
-    query,
-    restrictions: natural,
-    texts: available.map((e) => e.text),
-  });
+  const keep = model.generate
+    ? await model.generate("eligibility", {
+        query,
+        restrictions: natural,
+        texts: available.map((e) => e.text),
+      })
+    : await callModelJson(
+        model,
+        "Return a JSON array of 0-based integer indices of candidate texts that comply with all restrictions.",
+        JSON.stringify({
+          query,
+          restrictions: natural,
+          texts: available.map((e) => e.text),
+        }),
+        { type: "array", items: { type: "integer" } },
+        "eligibility",
+      );
   if (
     !Array.isArray(keep) ||
     keep.some(
@@ -94,3 +106,4 @@ export async function eligible(
     return [];
   return available.filter((_, i) => keep.includes(i));
 }
+import { callModelJson } from "./ports.mjs";

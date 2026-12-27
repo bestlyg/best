@@ -1,0 +1,634 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  AccessContext,
+  ActionExampleComposer,
+  ActionExampleCurator,
+  BeforeSectionFilter,
+  BestMemory,
+  BigramFeatures,
+  BudgetComposer,
+  CrossEncoderPassageFilter,
+  CrossEncoderRanker,
+  FactPredicates,
+  FactResolutionComposer,
+  HttpPairScorer,
+  HttpVectorIndex,
+  InMemoryVectorIndex,
+  JsonFieldFilter,
+  LatestEffective,
+  LexicalRetriever,
+  LinkedPassageFilter,
+  LocalDirectoryProvider,
+  LongSourcePassageFilter,
+  MemoryRef,
+  MilvusVectorIndex,
+  OpenAIEmbeddingModel,
+  OpenAIModel,
+  QWEN_PRESET,
+  QdrantVectorIndex,
+  RecallPipeline,
+  RetainedNeighborComposer,
+  SQLiteSemanticStore,
+  SQLiteVectorIndex,
+  SessionCohesionComposer,
+  SessionComposer,
+  SourceProjectionComposer,
+  SourceProjectionRanker,
+  SourceRef,
+  SpaceRef,
+  TermFeatures,
+  TypePolicy,
+  VectorRetriever,
+  advancedConfig,
+  assemble,
+  builtinRegistry,
+  coreRegistry,
+  createOpenAIClient,
+  createRecallRequest,
+  defaultConfig,
+  passagesFromEvidence,
+  recommendedConfig,
+  validateLayerContracts,
+} from "best-memory";
+
+test("builtinRegistry and coreRegistry expose full plugin catalog and presets", async (t) => {
+  const core = coreRegistry();
+  assert.equal(core.plugins.size, 6);
+  const full = builtinRegistry();
+  assert.ok(full.plugins.size >= 159);
+  for (const id of [
+    "memory.store",
+    "sqlite.store",
+    "lexical.bm25",
+    "vector.search",
+    "long_source.passages",
+    "cross_encoder.passages",
+    "linked.passages",
+    "source_projection.compose",
+    "retained_neighbor.compose",
+    "session.compose",
+    "session_cohesion.compose",
+    "action.example.replace_sources",
+    "profile.review",
+    "profile.evolution",
+    "fact.path.recall",
+    "view.service",
+  ]) {
+    assert.ok(full.has(id), `missing plugin ${id}`);
+  }
+
+  const defCfg = defaultConfig();
+  assert.equal(defCfg.recall, "recall");
+  const assembled = await assemble(defCfg);
+  t.after(() => assembled.close());
+  const space = new SpaceRef("t", "s");
+  const access = new AccessContext("t", "u", [space], [space]);
+  await assembled.engine.observe(access, space, [
+    {
+      ref: new SourceRef(space, "inline", "m1", "1"),
+      speaker: "user",
+      text: "Aurora deployment budget approved",
+    },
+  ]);
+  const hits = await assembled.engine.recall(access, "Aurora budget", 512);
+  assert.equal(hits.length, 1);
+  assert.match(hits[0].text, /Aurora/);
+  assert.equal(QWEN_PRESET.name, "qwen38-27b");
+  assert.equal(QWEN_PRESET.version, "2.0.1");
+  const qwenApp = await new BestMemory({ preset: "qwen38-27b@2.0.1" }).start();
+  t.after(() => qwenApp.close());
+  assert.equal(qwenApp.describe().preset, "qwen38-27b");
+  assert.equal(qwenApp.describe().version, "2.0.1");
+  assert.equal(qwenApp.describe().targetModel, "qwen38_27b_junlian_tp4");
+  assert.deepEqual(qwenApp.describe().extends, ["advanced@1.0.0"]);
+  assert.ok(recommendedConfig().bindings.some((b) => b.pluginId === "rrf.fusion"));
+  assert.ok(advancedConfig({ offline: true }).bindings.some((b) => b.pluginId === "adaptive.routing"));
+});
+
+test("BM25 LexicalRetriever and VectorIndex + RecallPipeline work end-to-end", async (t) => {
+  const store = new SQLiteSemanticStore();
+  t.after(() => store.close());
+  const space = new SpaceRef("t", "demo");
+  const access = new AccessContext("t", "u", [space], [space]);
+  const s1 = new SourceRef(space, "inline", "s1", "1");
+  const s2 = new SourceRef(space, "inline", "s2", "1");
+
+  const mem = new BestMemory({ store });
+  await mem.start();
+  t.after(() => mem.close());
+  await mem.engine.observe(access, space, [
+    {
+      ref: s1,
+      speaker: "alice",
+      text: "PostgreSQL vacuum tuning reduces bloat",
+      locator: { session: "sess-1", ordinal: 0 },
+    },
+    {
+      ref: s2,
+      speaker: "bob",
+      text: "Redis cluster failover guide",
+      locator: { session: "sess-1", ordinal: 1 },
+    },
+  ]);
+
+  const bm25 = new LexicalRetriever(store);
+  const lexHits = await bm25.retrieve("PostgreSQL vacuum", access, 5);
+  assert.equal(lexHits.length, 1);
+  assert.equal(lexHits[0].ref.sourceId, "s1");
+
+  const vecIndex = new InMemoryVectorIndex();
+  const embedder = {
+    async embed(texts) {
+      return texts.map((txt) =>
+        txt.toLowerCase().includes("redis") ? [0, 1] : [1, 0],
+      );
+    },
+  };
+  vecIndex.upsert(s1, [{ ref: s1, text: "pg", vector: [1, 0], startChar: 0, endChar: 2 }]);
+  vecIndex.upsert(s2, [{ ref: s2, text: "redis", vector: [0, 1], startChar: 0, endChar: 5 }]);
+
+  const sqlVec = new SQLiteVectorIndex();
+  t.after(() => sqlVec.close());
+  sqlVec.upsert(s2, [{ ref: s2, text: "redis", vector: [0, 1], startChar: 0, endChar: 5 }]);
+  const sqlHits = sqlVec.search(access, [0, 1], 5);
+  assert.equal(sqlHits.length, 1);
+  assert.equal(sqlHits[0].ref.sourceId, "s2");
+
+  const vecRetriever = new VectorRetriever(vecIndex, embedder, {
+    projectMatches: false,
+  });
+  const pipeline = new RecallPipeline({
+    retrievers: [bm25, vecRetriever],
+    composer: new BudgetComposer({ coverage: true }),
+  });
+  const req = createRecallRequest({
+    access,
+    query: "Redis failover",
+    budget: 2000,
+    limit: 5,
+    at: new Date().toISOString(),
+    historical: false,
+    sourceQueries: [],
+  });
+  const delivered = await pipeline.run(req, async (refs) =>
+    mem.engine.readEvidenceBatch(access, refs),
+  );
+  assert.ok(delivered.length >= 1);
+  assert.equal(delivered[0].ref.sourceId, "s2");
+});
+
+test("unified v2 passage filters and composers (long_source, cross_encoder, linked, source_projection, session_cohesion, retained_neighbor, session)", async (t) => {
+  const store = new SQLiteSemanticStore();
+  t.after(() => store.close());
+  const app = new BestMemory({ store });
+  await app.start();
+  t.after(() => app.close());
+
+  const space = new SpaceRef("t", "u2");
+  const access = new AccessContext("t", "agent", [space], [space]);
+  const refs = [];
+  for (let s = 0; s < 3; s++) {
+    for (let o = 0; o < 2; o++) {
+      const ref = new SourceRef(space, "inline", `s${s}_o${o}`, "1");
+      refs.push(ref);
+      await app.engine.observe(access, space, [
+        {
+          ref,
+          speaker: o === 0 ? "user" : "assistant",
+          text: `Session ${s} turn ${o} discussing launch checklist item ${s}-${o}`,
+          locator: { session: `sess-${s}`, ordinal: o },
+        },
+      ]);
+    }
+  }
+  const evs = await app.engine.readEvidenceBatch(access, refs);
+  // Put all ordinal=0 turns first to trigger opening-ratio flood gate
+  const flooded = [evs[0], evs[2], evs[4], evs[1], evs[3], evs[5]];
+  const req = createRecallRequest({
+    access,
+    query: "launch checklist",
+    budget: 5000,
+    limit: 10,
+    at: new Date().toISOString(),
+    historical: false,
+    sourceQueries: [],
+  });
+
+  const base = new BudgetComposer();
+  const projected = new SourceProjectionComposer(
+    new SourceProjectionRanker(60),
+    base,
+    { retainDerived: true, restoreSourceRank: true },
+  );
+  const retained = new RetainedNeighborComposer(store, { retainPercent: 85 }, projected);
+  const adjacent = new SessionComposer(store, retained, { groupAdjacent: true });
+  const orderedExcerpts = new SessionComposer(store, adjacent, {
+    projectedSourcesOnly: true,
+  });
+  const cohesion = new SessionCohesionComposer(
+    store,
+    base,
+    { maxSessions: 8, maxFollowups: 6, maxSessionChars: 4096, minOpeningRatio: 0.4 },
+    orderedExcerpts,
+  );
+  const delivered = await cohesion.compose(req, flooded);
+  // Session 0's follow-up (s0_o1) should be pulled immediately after s0_o0
+  assert.equal(delivered[0].ref.sourceId, "s0_o0");
+  assert.equal(delivered[1].ref.sourceId, "s0_o1");
+
+  // LongSource + CrossEncoder + Linked passage filter with local window expansion
+  const NL = String.fromCharCode(10);
+  const longText = Array.from(
+    { length: 20 },
+    (_, i) =>
+      `Paragraph ${i}: detailed architectural notes about project module-${i} and budget item alpha-${i} with extended context padding.`,
+  ).join(NL);
+  const longRef = new SourceRef(space, "inline", "long-doc", "1");
+  const longEv = {
+    ref: longRef,
+    text: longText,
+    title: "Source",
+    subject: "user",
+    speaker: "user",
+    score: 1,
+    sources: [longRef],
+  };
+  const linked = new LinkedPassageFilter({
+    anchors: 4,
+    links: 6,
+    hops: 2,
+    diversifyAnchors: true,
+    diversifyLinkOrigins: true,
+  });
+  const scorer = {
+    async score(_q, texts) {
+      return texts.map((txt) => (txt.includes("alpha-12") ? 0.95 : 0.1));
+    },
+  };
+  const ceFilter = new CrossEncoderPassageFilter(
+    {
+      maxPairs: 16,
+      maxPassages: 2,
+      minScoreMargin: 0.1,
+      expandBeforeChars: 40,
+      expandAfterChars: 60,
+      expandMinUnitChars: 50,
+    },
+    scorer,
+    linked,
+  );
+  const longFilter = new LongSourcePassageFilter(
+    { minChars: 200, minSources: 1 },
+    ceFilter,
+  );
+  const selectedSpans = await longFilter.select(
+    "alpha-12 module-12",
+    passagesFromEvidence([longEv]),
+  );
+  assert.ok(selectedSpans && selectedSpans.size === 1);
+  const spans = selectedSpans.get([...selectedSpans.keys()][0]);
+  assert.ok(spans && spans.length >= 1);
+  const excerpt = spans.map((s) => longText.slice(s.startChar, s.endChar)).join(NL);
+  assert.match(excerpt, /alpha-12/);
+
+  // Feature extractors & structured filters
+  const bf = new BigramFeatures().extract("hello world");
+  assert.ok(bf.has("hello world"));
+  assert.ok(new TermFeatures().extract("Hello!").has("hello"));
+  const beforeSec = await new BeforeSectionFilter("## Appendix").select(
+    "q",
+    passagesFromEvidence([
+      { ...longEv, text: ["Intro line", "## Appendix", "Hidden details"].join(NL) },
+    ]),
+  );
+  assert.equal(beforeSec.size, 1);
+  const jsonF = await new JsonFieldFilter(["name"]).select(
+    "q",
+    passagesFromEvidence([
+      { ...longEv, text: '{"name": "BestMemory", "secret": "x"}' },
+    ]),
+  );
+  assert.equal(jsonF.size, 1);
+});
+
+test("OpenAIModel, OpenAIEmbeddingModel, HttpPairScorer and createOpenAIClient work via fetch", async () => {
+  let chatCalls = 0;
+  const mockFetch = async (url, init) => {
+    const u = String(url);
+    const body = JSON.parse(String(init.body));
+    if (u.endsWith("/chat/completions")) {
+      chatCalls++;
+      if (chatCalls === 1) {
+        return new Response(
+          JSON.stringify({
+            model: body.model,
+            choices: [{ message: { content: '{"partial":' }, finish_reason: "length" }],
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          model: body.model,
+          choices: [{ message: { content: '{"ok":true}' }, finish_reason: "stop" }],
+        }),
+        { status: 200 },
+      );
+    }
+    if (u.endsWith("/embeddings")) {
+      return new Response(
+        JSON.stringify({
+          data: [
+            { index: 1, embedding: [0, 1] },
+            { index: 0, embedding: [1, 0] },
+          ],
+        }),
+        { status: 200 },
+      );
+    }
+    if (u.endsWith("/rerank")) {
+      return new Response(
+        JSON.stringify({
+          results: [
+            { index: 1, relevance_score: 0.9 },
+            { index: 0, relevance_score: 0.2 },
+          ],
+        }),
+        { status: 200 },
+      );
+    }
+    return new Response("not found", { status: 404 });
+  };
+
+  const client = createOpenAIClient({
+    baseUrl: "http://127.0.0.1:9999/v1/",
+    apiKey: "test-token",
+    fetchImpl: mockFetch,
+  });
+  const model = new OpenAIModel(client, "qwen38_27b_junlian_tp4", {
+    maxTokens: 64,
+    jsonRetryMaxTokens: 128,
+  });
+  const parsed = await model.completeJson("sys", "usr", { type: "object" });
+  assert.deepEqual(parsed, { ok: true });
+  assert.equal(chatCalls, 2);
+
+  const emb = new OpenAIEmbeddingModel(client, "conan-v1", 2);
+  const vecs = await emb.embed(["a", "b"]);
+  assert.deepEqual(vecs, [
+    [1, 0],
+    [0, 1],
+  ]);
+
+  const reranker = new HttpPairScorer({
+    baseUrl: "http://127.0.0.1:9999/v1",
+    model: "alime-reranker",
+    fetchImpl: mockFetch,
+  });
+  const scores = await reranker.score("q", ["d0", "d1"]);
+  assert.deepEqual(scores, [0.2, 0.9]);
+});
+
+test("Facts, Experience, Views, DependencyPolicy, LayerContracts and BestMemory.advanced", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "best-memory-dir-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const guideBody = ["# Guide", "hello"].join(String.fromCharCode(10));
+  writeFileSync(join(dir, "guide.md"), guideBody);
+  const space = new SpaceRef("t", "docs");
+  const access = new AccessContext("t", "u", [space], [space]);
+  const localDir = new LocalDirectoryProvider([{ space, path: dir }]);
+  const entries = await localDir.list(access, space, "");
+  assert.equal(entries[0].name, "guide.md");
+  assert.equal(await localDir.read(access, space, "guide.md"), guideBody);
+
+  const preds = new FactPredicates({ preference: ["likes", "fav"] });
+  assert.equal(preds.normalize("LIKES"), "preference");
+
+  const policy = new TypePolicy({ skill: ["knowledge"] });
+  assert.throws(() =>
+    policy.validate(
+      {
+        ref: new MemoryRef(space, "m2", 1),
+        layer: "skill",
+        title: "t",
+        subject: "s",
+        speaker: "u",
+        content: "c",
+      },
+      [
+        {
+          ref: new MemoryRef(space, "m1", 1),
+          layer: "episode",
+          title: "t",
+          subject: "s",
+          speaker: "u",
+          content: "c",
+        },
+      ],
+    ),
+  );
+
+  const app = BestMemory.advanced(undefined, undefined, {
+    scorer: { async score(_q, texts) { return texts.map((_, i) => 1 / (i + 1)); } },
+  });
+  await app.start();
+  t.after(() => app.close());
+  assert.ok(app.engine.config.reranker instanceof CrossEncoderRanker);
+  const report = app.layerContracts();
+  assert.equal(report.ok, true);
+
+  const badReport = validateLayerContracts({
+    processors: {
+      c: { consumesLayers: ["nonexistent"], producesLayers: ["skill"], process: () => [] },
+    },
+  });
+  assert.equal(badReport.ok, false);
+
+  const store = app.engine.store;
+  const exComposer = new ActionExampleComposer(
+    new BudgetComposer({ layerLimits: { example: 0 } }),
+    {
+      replaceSources: true,
+      maxExamples: 1,
+    },
+  );
+  const sRef = new SourceRef(space, "inline", "s1", "1");
+  const exRef = new MemoryRef(space, "ex1", 1);
+  const req = createRecallRequest({
+    access,
+    query: "do task",
+    budget: 1000,
+    limit: 5,
+    at: new Date().toISOString(),
+    historical: false,
+    sourceQueries: [],
+  });
+  const out = await exComposer.compose(req, [
+    { ref: exRef, layer: "example", title: "ex", text: "short ex", subject: "u", speaker: "u", score: 1, sources: [sRef] },
+    { ref: sRef, title: "Source", text: "raw source longer body", subject: "u", speaker: "u", score: 0.9, sources: [sRef] },
+  ]);
+  assert.equal(out.length, 1);
+  assert.equal(out[0].layer, "example");
+  assert.ok(new ActionExampleCurator(store));
+  assert.ok(new FactResolutionComposer(store, new LatestEffective(), new BudgetComposer()));
+});
+
+test("External vector DB adapters (Qdrant, Milvus, HTTP) honor scope and allowedRefs", async () => {
+  const spA = new SpaceRef("t1", "sA");
+  const spB = new SpaceRef("t1", "sB");
+  const accessA = new AccessContext("t1", "u1", [spA], [spA]);
+  const refA = new SourceRef(spA, "inline", "docA", "1");
+  const refB = new SourceRef(spB, "inline", "docB", "1");
+
+  // 1. Qdrant
+  const qdrantPoints = new Map();
+  let qdrantCreated = false;
+  const qdrant = new QdrantVectorIndex({
+    baseUrl: "http://qdrant.local:6333",
+    collection: "mem_col",
+    apiKey: "q-key",
+    fetchImpl: async (url, init) => {
+      const u = String(url);
+      const method = init?.method ?? "GET";
+      if (u.endsWith("/collections/mem_col") && method === "GET") {
+        if (!qdrantCreated) return new Response("not found", { status: 404 });
+        return new Response(
+          JSON.stringify({ result: { status: "green", points_count: qdrantPoints.size } }),
+          { status: 200 },
+        );
+      }
+      if (u.endsWith("/collections") && method === "GET") {
+        return new Response(JSON.stringify({ result: { collections: [] } }), { status: 200 });
+      }
+      if (u.endsWith("/collections/mem_col") && method === "PUT") {
+        qdrantCreated = true;
+        return new Response(JSON.stringify({ result: true }), { status: 200 });
+      }
+      if (u.includes("/points/delete")) {
+        const body = JSON.parse(String(init?.body ?? "{}"));
+        const must = body.filter?.must ?? [];
+        const targetRef = must.find((m) => m.key === "ref_key")?.match?.value;
+        for (const [id, pt] of qdrantPoints) {
+          if (pt.payload.ref_key === targetRef) qdrantPoints.delete(id);
+        }
+        return new Response(JSON.stringify({ result: { status: "completed" } }), { status: 200 });
+      }
+      if (u.includes("/points?wait=true") && method === "PUT") {
+        const body = JSON.parse(String(init?.body ?? "{}"));
+        for (const pt of body.points) qdrantPoints.set(pt.id, pt);
+        return new Response(JSON.stringify({ result: { status: "completed" } }), { status: 200 });
+      }
+      if (u.includes("/points/search")) {
+        // Return both A and B to verify client-side scope enforcement as well
+        const rows = [...qdrantPoints.values()].map((pt) => ({
+          score: 0.91,
+          payload: pt.payload,
+        }));
+        return new Response(JSON.stringify({ result: rows }), { status: 200 });
+      }
+      return new Response("unexpected", { status: 404 });
+    },
+  });
+  const qh1 = await qdrant.healthCheck();
+  assert.equal(qh1.ok, true);
+  await qdrant.upsert(refA, [{ ref: refA, startChar: 0, endChar: 10, vector: [1, 0] }]);
+  await qdrant.upsert(refB, [{ ref: refB, startChar: 0, endChar: 10, vector: [1, 0] }]);
+  const qHits = await qdrant.search(accessA, [1, 0], 5);
+  assert.equal(qHits.length, 1);
+  assert.equal(qHits[0].ref.sourceId, "docA");
+  await qdrant.remove(refA);
+  assert.equal((await qdrant.search(accessA, [1, 0], 5)).length, 0);
+
+  // 2. Milvus
+  const milvusRows = [];
+  let milvusExists = false;
+  const milvus = new MilvusVectorIndex({
+    baseUrl: "http://milvus.local:19530",
+    collection: "mem_milvus",
+    token: "root:Milvus",
+    fetchImpl: async (url, init) => {
+      const u = String(url);
+      const body = JSON.parse(String(init?.body ?? "{}"));
+      if (u.endsWith("/collections/list")) {
+        return new Response(JSON.stringify({ code: 0, data: milvusExists ? ["mem_milvus"] : [] }), { status: 200 });
+      }
+      if (u.endsWith("/collections/describe")) {
+        return new Response(
+          JSON.stringify(milvusExists ? { code: 0, data: { collectionName: "mem_milvus" } } : { code: 100, message: "not found" }),
+          { status: 200 },
+        );
+      }
+      if (u.endsWith("/collections/create")) {
+        milvusExists = true;
+        return new Response(JSON.stringify({ code: 0, data: {} }), { status: 200 });
+      }
+      if (u.endsWith("/entities/upsert")) {
+        milvusRows.push(...body.data);
+        return new Response(JSON.stringify({ code: 0, data: { upsertCount: body.data.length } }), { status: 200 });
+      }
+      if (u.endsWith("/entities/delete")) {
+        return new Response(JSON.stringify({ code: 0, data: {} }), { status: 200 });
+      }
+      if (u.endsWith("/entities/search")) {
+        return new Response(
+          JSON.stringify({
+            code: 0,
+            data: milvusRows.map((r) => ({ ...r, distance: 0.88 })),
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response("unexpected", { status: 404 });
+    },
+  });
+  assert.equal((await milvus.healthCheck()).ok, true);
+  await milvus.upsert(refA, [{ ref: refA, startChar: 0, endChar: 8, vector: [0, 1] }]);
+  await milvus.upsert(refB, [{ ref: refB, startChar: 0, endChar: 8, vector: [0, 1] }]);
+  const mHits = await milvus.search(accessA, [0, 1], 5);
+  assert.equal(mHits.length, 1);
+  assert.equal(mHits[0].ref.sourceId, "docA");
+
+  // 3. HTTP Vector
+  const httpStore = new Map();
+  const httpIdx = new HttpVectorIndex({
+    baseUrl: "http://vec.local:8090",
+    collection: "pgvec",
+    apiKey: "tok",
+    fetchImpl: async (url, init) => {
+      const u = String(url);
+      if (u.includes("/health")) {
+        return new Response(JSON.stringify({ ok: true, count: httpStore.size }), { status: 200 });
+      }
+      const body = JSON.parse(String(init?.body ?? "{}"));
+      if (u.endsWith("/upsert")) {
+        httpStore.set(body.refKey, body);
+        return new Response(JSON.stringify({ ok: true }), { status: 200 });
+      }
+      if (u.endsWith("/remove")) {
+        httpStore.delete(body.refKey);
+        return new Response(JSON.stringify({ ok: true }), { status: 200 });
+      }
+      if (u.endsWith("/search")) {
+        const results = [...httpStore.values()].map((entry) => ({
+          ref: entry.ref,
+          score: 0.77,
+          spans: [{ startChar: 0, endChar: 5 }],
+        }));
+        return new Response(JSON.stringify({ results }), { status: 200 });
+      }
+      return new Response("unexpected", { status: 404 });
+    },
+  });
+  assert.equal((await httpIdx.healthCheck()).ok, true);
+  await httpIdx.upsert(refA, [{ ref: refA, startChar: 0, endChar: 5, vector: [1, 1] }]);
+  await httpIdx.upsert(refB, [{ ref: refB, startChar: 0, endChar: 5, vector: [1, 1] }]);
+  const hHits = await httpIdx.search(accessA, [1, 1], 5);
+  assert.equal(hHits.length, 1);
+  assert.equal(hHits[0].ref.sourceId, "docA");
+  await httpIdx.remove(refA);
+  assert.equal((await httpIdx.search(accessA, [1, 1], 5)).length, 0);
+});

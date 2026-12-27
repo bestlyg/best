@@ -8,7 +8,7 @@ title: config_from_mapping · BestMemory API
 
 只解析通用配置，插件专属参数由其注册模型校验。
 
-**函数** · 分组：**入口与装配配置** · Python：`from best_memory import config_from_mapping` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/config/loader.py#L271) · [返回 API 总览](../api)
+**函数** · 分组：**入口与装配配置** · Python：`from best_memory import config_from_mapping` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/config/loader.py#L277) · [返回 API 总览](../api)
 
 ## 函数签名
 

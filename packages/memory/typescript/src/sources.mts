@@ -60,9 +60,12 @@ export class Sources {
     providers: readonly SourceProvider[] = [],
   ) {
     const registry = new Map<string, SourceProvider>();
-    for (const p of [new InlineSourceProvider(), ...providers]) {
+    for (const p of providers) {
       if (registry.has(p.providerId)) throw Error("Duplicate source provider");
       registry.set(p.providerId, p);
+    }
+    if (!registry.has("inline")) {
+      registry.set("inline", new InlineSourceProvider());
     }
     for (const c of connections) {
       nonempty(c.connectionId);

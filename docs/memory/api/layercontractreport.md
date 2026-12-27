@@ -10,7 +10,7 @@ title: LayerContractReport · BestMemory API
 
 > 源码说明：整套装配的记忆演化图与静态数据契约校验结果。
 
-**数据类** · 分组：**记忆层契约校验** · Python：`from best_memory import LayerContractReport` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/config/layer_graph.py#L46) · [返回 API 总览](../api)
+**数据类** · 分组：**记忆层契约校验** · Python：`from best_memory import LayerContractReport` · TypeScript：`import { LayerContractReport } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/config/layer_graph.py#L46) · [返回 API 总览](../api)
 
 ## 字段定义
 

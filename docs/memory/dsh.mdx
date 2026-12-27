@@ -1,0 +1,117 @@
+# DeepSeek Harness 接入与侧边配置
+
+`@best-memory/dsh` 是 BestMemory 的原生 DeepSeek Harness（DSH）组合包，基于与 Python 全部 159 个内置插件对齐的 TypeScript 引擎构建。接入方式与 [BestSandbox 的 DSH 接入](/agents/dsh) 保持一致：宿主管理持久化与密钥隔离，浏览器侧边栏提供可视化配置与实时召回调试，Agent 通过授权工具和上下文注入消费可追溯记忆。
+
+## 侧边栏的记忆配置 {#panel}
+
+启用插件后，DSH 界面会新增两个原生入口，组件全部复用 DSH 主题与原生 UI 控件：
+
+1. **左侧栏 →「记忆配置」**（`sidebar.panellist` / `main`，标识 `best-memory`），精简为 5 个全局配置页（所有引擎设置统一保存在 `global.toml`，不再割裂多份配置）：
+   - **概览与配置**：顶部展示实时引擎与 DB 运行状态及「重建引擎实例」；支持一键切换五种预设（`离线全文 default`、`混合检索 recommended`、`高级演化 advanced`、`Qwen38-27B 官方评估预设 qwen38-27b@2.0.1`、`统一候选 v2 unified_v2`）、宿主开关、记忆数据隔离粒度（`workspace` / `session` / `shared`）与召回预算参数。
+   - **模型与存储**：配置 OpenAI 兼容的 LLM、Embedding 与 Reranker 连接；管理本地 SQLite / 内存主库与向量索引 DB（支持自定义路径、`max_chunks_per_ref`、一键「同步增量向量索引」与「全量重建向量索引」）；并支持接入外部向量库（Qdrant / Milvus v2 / 通用 HTTP 向量服务）及远端 BestMemory HTTP 服务（支持一键连通性测试）。
+   - **插件管理**：完整展示全部 159 个内置插件（含 7 个目录与视图插件，按 10 个分组与 48 个端口分类）及生效状态（`已开启 · 预设` / `已开启 · 手动` / `已禁用 · 手动` / `未启用`），支持筛选与直接开关（写入 `enabled_plugins` / `disabled_plugins`）。
+   - **记忆浏览器**：内置「查看空间」切换器（仅切换数据视角，支持按工作区/会话/全局共享浏览），集成 **左右分栏文件视图**（`MemoryViewVolume` 只读目录树与正文预览）、**召回与写入调试**（检索、写入、撤回）以及 **AI 视角预览**（逐字展示 `best-memory:context` 系统提示注入正文与模拟提问自动召回）。
+   - **高级 (TOML)**：TOML 源码直编、预览生效配置、下载 TOML 与宿主近期诊断日志。
+2. **右侧栏 →「记忆视图」**（`sidebar.right.pane.tab`，标识 `@best-memory/dsh/inspector`）：点击对话框左下角「**记忆视图**」按钮一键打开，自动映射到当前会话所属工作区空间，支持在 **文件视图 / AI 视角 / 召回检索** 间切换。
+
+所有管理调用通过 Typert Gateway（`bestMemory.control`）回到宿主，**仅宿主所有者（`owner`）可操作**，绝不向模型暴露管理接口或 API Key。
+
+## 用一份 TOML 快速配置 {#global-toml}
+
+在「记忆配置 → 全局默认 → TOML」中粘贴以下配置（或[下载 DSH 全局示例](/memory-dsh-global.toml)），先点「预览生效配置」，再点「保存配置」：
+
+```toml
+[host.memory]
+enabled = true
+storage_root = "~/.best-memory/dsh/store"
+default_space_mode = "workspace"
+auto_observe = true
+auto_recall = true
+allow_agent_tools = true
+
+[memory]
+preset = "unified_v2"
+budget_chars = 48000
+limit = 32
+excerpt = true
+chunk_size = 800
+chunk_overlap = 160
+formation_enabled = true
+eager_processors = ["episodes"]
+unified_v2_passage_filter = true
+unified_v2_session_cohesion = true
+unified_v2_retained_neighbor_percent = 85
+```
+
+| 全局字段 | 类型与初始值 | 用途 |
+| --- | --- | --- |
+| `host.memory.enabled` | 布尔值，`true` | 总开关。关闭后停止自动记录、自动召回和记忆写入 |
+| `host.memory.storage_root` | 字符串，`~/.best-memory/dsh/store` | SQLite 语义库、向量库与不可变正文卷根目录 |
+| `host.memory.default_space_mode` | `"workspace"` / `"session"` / `"shared"` | 空间隔离粒度，默认按工作区隔离 |
+| `host.memory.auto_observe` | 布尔值，`true` | 监听会话消息事件并按顺序记录带位置元数据的原始观察 |
+| `host.memory.auto_recall` | 布尔值，`true` | 每轮收到用户消息后在当前空间召回相关依据并注入系统上下文 |
+| `host.memory.allow_agent_tools` | 布尔值，`true` | 向 Agent 注册 `memory_recall` / `memory_observe` / `memory_facts` / `memory_withdraw` / `memory_status` |
+
+| 记忆引擎字段 | 类型与初始值 | 用途 |
+| --- | --- | --- |
+| `memory.preset` | `"default"` / `"recommended"` / `"advanced"` / `"qwen38-27b"` / `"unified_v2"` | 装配预设。`qwen38-27b` 继承 `advanced@1.0.0`（目标模型 `qwen38_27b_junlian_tp4`）；未配置外部模型时自动以本地 SQLite FTS / BM25 词法召回安全降级 |
+| `memory.budget_chars` | 整数，`8000`（`512..200000`） | 单次召回交付正文的字符预算上限 |
+| `memory.limit` | 整数，`12`（`1..100`） | 单次召回最多返回的证据条数 |
+| `memory.chunk_size` / `chunk_overlap` | 整数，`800` / `160` | 向量索引切块长度与重叠字符数 |
+| `memory.unified_v2_passage_filter` | 布尔值，`true` | Unified v2 长文档精排（`long_source.passages` + `cross_encoder.passages` + `linked.passages`） |
+| `memory.unified_v2_session_cohesion` | 布尔值，`true` | Unified v2 会话聚合门控（`session_cohesion.compose`） |
+| `memory.unified_v2_retained_neighbor_percent` | 整数，`85`（`0..100`） | 相邻轮次补全保留比例（`retained_neighbor.compose`） |
+
+**配置范围与密钥保护**　`[host.memory]` 仅允许在「全局默认」修改；工作区和会话作用域只覆盖 `[memory]` 参数，保存时校验修订号避免多窗口覆盖。配置默认保存在 `~/.best-memory/dsh/global.toml`，连接定义保存在 `connections.json`，API Key 单独以 `0600` 权限存放在 `secrets/` 目录下，永不进入 TOML 导出。完整 Schema 见 [BestMemory DSH Schema](/memory-dsh-settings.schema.json)。
+
+## 在 DSH Web Profile 中安装与启用 {#install}
+
+在仓库根目录执行以下命令构建、测试并打包本地压缩包：
+
+```sh
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm run test:memory-dsh
+pnpm run pack:dsh-memory
+```
+
+安装到独立测试 profile（避免影响日常 profile）：
+
+```sh
+pnpm run install:dsh-memory best-memory-demo
+dsh --profile best-memory-demo
+```
+
+也可以在当前 DSH 的 **Plugins → Add plugin** 中直接选择本地目录 `adapters/dsh-memory` 安装（DSH 会自动读取 `cordis.patch.yml` 并通过 HMR 激活左侧栏「记忆配置」与 Agent 记忆工具）。
+
+## 手动组合接入（Host + Client） {#manual}
+
+如果你的项目直接组合 Cordis 与 DSH 服务，可以像接入 `@best-sandbox/dsh` 一样手动加载 Host 和 Client 插件：
+
+```ts
+// Host 入口：ctx 是已有的 Cordis 上下文
+import * as BestMemoryDsh from "@best-memory/dsh";
+
+await ctx.plugin(BestMemoryDsh, {
+  directory: "/var/lib/my-app/memory-settings",
+  allowConnectionManagement: true,
+});
+```
+
+```ts
+// Web Client 入口：primitives 来自 DSH 浏览器模块加载器
+import { createClient } from "@best-memory/dsh/client-module";
+
+await ctx.plugin(createClient(primitives));
+```
+
+## Agent 记忆工具 {#tools}
+
+当 `host.memory.allow_agent_tools = true` 时，插件会向 Agent 注册 5 个与执行主机解耦（`host: "independent"`）的工具，即使会话运行在 BestSandbox 沙箱中也可以直接调用，并且全部受限于当前会话的 `AccessContext`：
+
+| 工具名 | 作用 |
+| --- | --- |
+| `memory_recall` | 在当前授权空间内检索相关证据，返回来源/记忆 ID、版本、说话人、分数与正文 |
+| `memory_observe` | 显式记录一条可追溯的用户偏好、决策或规则 |
+| `memory_facts` | 查询经过显式更正和有效期消解后的结构化事实 |
+| `memory_withdraw` | 按版本撤回指定来源或记忆，使其及派生记录立即在召回与视图中失效 |
+| `memory_status` | 查看当前生效预设、空间标识、条目统计以及侧边配置入口路径 |

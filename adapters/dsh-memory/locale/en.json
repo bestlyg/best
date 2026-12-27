@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "BestMemory",
+    "description": "Traceable, revocable, pluggable memory engine for DSH with sidebar configuration, model/embedding/reranker connections, and authorized memory tools.",
+    "detail": "docs/DETAIL.md"
+  }
+}

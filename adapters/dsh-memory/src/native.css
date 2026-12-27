@@ -1,0 +1,168 @@
+.bs-native.bm-native {
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 14px;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+  --bs-secondary: var(--dsw-alias-label-secondary);
+  --bs-line: var(--dsw-alias-border-l2);
+  --bs-surface: var(--dsw-alias-bg-module-platform);
+  box-sizing: border-box;
+  container-type: inline-size;
+  max-width: 1056px;
+  padding: 28px clamp(24px, 4vw, 48px) 48px;
+  margin: auto;
+}
+.bs-native.bm-native * {
+  box-sizing: border-box;
+}
+.bs-native.bm-native :is(header, .bs-actions, .bs-scope, .bs-checks, .bs-grant) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.bs-native.bm-native :is(header, .bs-grant) {
+  justify-content: space-between;
+}
+.bs-native.bm-native :is(h1, h2, p, pre) {
+  margin: 0;
+}
+.bs-native.bm-native > header {
+  align-items: flex-start;
+}
+.bs-native.bm-native h1 {
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 30px;
+  margin-bottom: 4px;
+}
+.bs-native.bm-native h2 {
+  font-size: 15px;
+  font-weight: 500;
+  margin-bottom: 10px;
+}
+.bs-native.bm-native :is(p, small) {
+  display: block;
+  color: var(--bs-secondary);
+  font-size: 13px;
+  line-height: 20px;
+}
+.bs-native.bm-native :is(section, .bs-summary, .bs-notice) {
+  min-width: 0;
+  padding: 18px;
+  margin-bottom: 18px;
+  border: 0.5px solid var(--dsw-alias-settings-card-stroke);
+  border-radius: var(--dsw-radius-xl, 12px);
+  background: var(--dsw-alias-settings-card-fill);
+}
+.bs-native.bm-native :is(.bs-grid, .bs-metrics) {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 12px 0;
+}
+.bs-native.bm-native .bs-metrics {
+  grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
+  gap: 8px;
+}
+@media (max-width: 720px) {
+  .bs-native.bm-native .bs-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.bs-native.bm-native :is(.bs-metrics > div, .bs-host) {
+  background: var(--bs-surface);
+  padding: 12px;
+  border-radius: var(--dsw-radius-md, 8px);
+  color: var(--bs-secondary);
+  font-size: 13px;
+}
+.bs-native.bm-native strong {
+  font-weight: 500;
+  color: var(--dsw-alias-label-primary);
+}
+.bs-native.bm-native .bs-metrics strong {
+  display: block;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.bs-native.bm-native .bs-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.bs-native.bm-native .bs-choice > span {
+  font-size: 13px;
+  color: var(--bs-secondary);
+}
+.bs-native.bm-native .bs-page-menu {
+  display: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+@container (max-width: 620px) {
+  .bs-native.bm-native .bs-navigation {
+    display: none;
+  }
+  .bs-native.bm-native .bs-page-menu {
+    display: block;
+  }
+}
+.bm-tree-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 22px;
+  padding: 3px 8px;
+  text-align: left;
+  cursor: pointer;
+}
+.bm-tree-row:hover {
+  background: var(--dsw-alias-bg-hover, rgba(128, 128, 128, 0.1));
+}
+.bm-tree-row-active {
+  background: var(--dsw-alias-bg-selected, rgba(83, 107, 244, 0.14));
+  color: var(--dsw-alias-brand-primary, var(--dsw-alias-label-primary));
+  font-weight: 500;
+}
+.bm-tree-caret {
+  width: 12px;
+  flex-shrink: 0;
+  text-align: center;
+  color: var(--dsw-alias-label-secondary);
+}
+.bm-tree-icon {
+  flex-shrink: 0;
+  font-size: 13px;
+}
+.bm-tree-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bm-tree-empty {
+  font-size: 12px;
+  color: var(--dsw-alias-label-secondary);
+  padding: 3px 8px;
+}
+.bm-tree-action {
+  border: 0.5px solid var(--dsw-alias-border-l2, #d0d7de);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font-size: 11.5px;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+.bm-tree-action:hover {
+  background: var(--dsw-alias-bg-hover, rgba(128, 128, 128, 0.1));
+}

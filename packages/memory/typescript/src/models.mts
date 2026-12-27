@@ -6,8 +6,10 @@ export class ProviderUnavailable extends Error {}
 export type Json =
   string | boolean | number | null | Json[] | { [k: string]: Json };
 export type Position = { startChar: number; endChar: number };
+export type TextSpan = Position;
 export type Timestamp = string;
 export type MaybePromise<T> = T | Promise<T>;
+export const RECALL_CONTEXT = "recall.context";
 export type RuntimeState = "new" | "starting" | "ready" | "draining" | "closed";
 export type WaitFor = "accepted" | "published" | "indexed";
 export const Layer = {
@@ -211,6 +213,26 @@ export interface SourceTimeWindow {
   start?: Timestamp;
   stop?: Timestamp;
 }
+export type UseRestriction = string | SourceTimeWindow;
+export interface SourcePositionRange {
+  space: SpaceRef;
+  connectionId: string;
+  session: string | number;
+  start: number;
+  stop: number;
+}
+export interface ClaimQuery {
+  predicate: string;
+  subject?: string;
+  qualifiers?: Record<string, Json>;
+  textValue?: string;
+}
+export interface Expansion {
+  refs: readonly Ref[];
+  via?: readonly MemoryRef[];
+  deliveryGroup?: readonly Ref[];
+  anchor?: Ref;
+}
 export interface MemoryRecord {
   ref: MemoryRef;
   layer: string;
@@ -228,7 +250,7 @@ export interface MemoryRecord {
   withdrawn?: boolean;
   fileKey?: string;
   contentHash?: string;
-  useRestrictions?: (string | SourceTimeWindow)[];
+  useRestrictions?: UseRestriction[];
   sourceSelectors?: SourceSelector[];
 }
 export interface Revision {
@@ -263,6 +285,64 @@ export interface Evidence {
   deliveryGroup?: Ref[];
   validFrom?: Timestamp;
   validUntil?: Timestamp;
+  claims?: Claim[];
+  locator?: Record<string, Json>;
+  metadata?: Record<string, Json>;
+}
+export type CompositionReason =
+  | "selected"
+  | "source_deferred"
+  | "item_limit"
+  | "layer_limit"
+  | "character_budget"
+  | "source_speaker_budget"
+  | "fact_version"
+  | "fact_condition"
+  | "example_replaced_source"
+  | "example_source_unavailable"
+  | "example_replaced_trace"
+  | "example_parent_unavailable"
+  | "observation_replaced_source"
+  | "observation_supplemented";
+export interface CompositionDecision {
+  rank: number;
+  layer: string | null;
+  selectionPass: number;
+  reason: CompositionReason;
+  remaining: number;
+  cost?: number | null;
+  delivered?: boolean | null;
+  inputRank?: number | null;
+  attempt?: number | null;
+}
+export interface RecallRequest {
+  access: ReadScope;
+  query: string;
+  budget: number;
+  limit: number;
+  allowedRefs?: readonly Ref[];
+  at: Timestamp;
+  historical: boolean;
+  sourceQueries: readonly SourceQuery[];
+  overhead?: (item: Evidence, index: number) => number;
+  composition?: (decision: CompositionDecision, ref: Ref) => void;
+  nextCompositionAttempt?: () => number;
+  attributes?: Readonly<Record<string, string>>;
+  uncoveredCitations?: ReadonlySet<string>;
+  cost(item: Evidence, index: number): number;
+}
+export function createRecallRequest(
+  params: Omit<RecallRequest, "cost">,
+): RecallRequest {
+  return {
+    ...params,
+    cost(item: Evidence, index: number) {
+      const extra = params.overhead ? params.overhead(item, index) : 0;
+      if (!Number.isSafeInteger(extra) || extra < 0)
+        throw new RangeError("Invalid evidence formatting overhead");
+      return Array.from(item.text).length + extra;
+    },
+  };
 }
 export interface ReadOptions {
   historical?: boolean;
@@ -288,6 +368,10 @@ export interface RecallTrace {
   channels?: Record<string, number>;
   delivered?: number;
   used?: number;
+  stages?: [string, number][];
+  composition?: CompositionDecision[];
+  timingsMs?: Record<string, number[]>;
+  hasRequestOnlyCandidates?: boolean;
 }
 export class OperationProgress {
   constructor(

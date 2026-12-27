@@ -25,6 +25,7 @@
 
 - AI 指南 https://bestlyg.github.io/best/memory/llms.txt
 - 本地示例 https://bestlyg.github.io/best/memory/guide.md
+- DeepSeek Harness 插件与侧边配置 https://bestlyg.github.io/best/memory/dsh.md
 - 双端范围 https://bestlyg.github.io/best/memory/parity.md
 
 ## 组合与开发

@@ -4,9 +4,14 @@ import {
   type Ref,
   type SpaceRef,
   type MemoryRecord,
+  type MemoryRef,
+  type SourceRef,
   type Source,
+  type SourcePositionRange,
   type ChangeEvent,
+  type ClaimQuery,
   type CommitReceipt,
+  type Json,
   type ReadScope,
   objectKey,
   refKey,
@@ -279,6 +284,190 @@ export class SQLiteSemanticStore {
     for (const space of scope.readSpaces)
       for (const r of stmt.iterate(spaceKey(space)))
         yield* parse<VectorChunk[]>(r)!;
+  }
+  candidates(scope: ReadScope, allowedRefs?: readonly Ref[]): Ref[] {
+    const allowed = allowedRefs ? new Set(allowedRefs.map(refKey)) : undefined;
+    const stmt = this.#db.prepare(
+      `SELECT v.id, v.data FROM versions v WHERE v.space=? AND v.withdrawn=0 AND NOT EXISTS
+      (SELECT 1 FROM versions n WHERE n.space=v.space AND n.object=v.object AND n.seq>v.seq) ORDER BY v.seq`,
+    );
+    const out: Ref[] = [];
+    for (const space of scope.readSpaces) {
+      for (const r of stmt.iterate(spaceKey(space))) {
+        if (allowed && !allowed.has(String(r.id))) continue;
+        const row = parse<Source | MemoryRecord>(r)!;
+        out.push(row.ref);
+      }
+    }
+    return out;
+  }
+  sourceLocators(
+    scope: ReadScope,
+    refs: readonly SourceRef[],
+    currentOnly = false,
+  ): Map<string, Record<string, Json>> {
+    const out = new Map<string, Record<string, Json>>();
+    for (const ref of refs) {
+      if (!scope.canRead(ref.space)) continue;
+      if (currentOnly && !this.active(ref, false)) continue;
+      const row = this.get(ref);
+      if (!row || !isSource(row.ref) || row.withdrawn) continue;
+      out.set(refKey(ref), (row as Source).locator ?? {});
+    }
+    return out;
+  }
+  sourcesAtPositions(
+    scope: ReadScope,
+    ranges: readonly SourcePositionRange[],
+  ): Map<string, { ref: SourceRef; locator: Record<string, Json> }> {
+    const bounds = new Map<string, [number, number][]>();
+    const allowedSpaces = new Set<string>();
+    for (const r of ranges) {
+      if (!scope.canRead(r.space)) continue;
+      const k = JSON.stringify([spaceKey(r.space), r.connectionId, r.session]);
+      const list = bounds.get(k) ?? [];
+      list.push([r.start, r.stop]);
+      bounds.set(k, list);
+      allowedSpaces.add(spaceKey(r.space));
+    }
+    const out = new Map<
+      string,
+      { ref: SourceRef; locator: Record<string, Json> }
+    >();
+    if (!bounds.size) return out;
+    const narrowed = scope.narrow(
+      scope.readSpaces.filter((s) => allowedSpaces.has(spaceKey(s))),
+    );
+    const sourceRefs = this.candidates(narrowed).filter(isSource);
+    const locators = this.sourceLocators(narrowed, sourceRefs, true);
+    for (const ref of sourceRefs) {
+      const key = refKey(ref);
+      const locator = locators.get(key);
+      if (!locator) continue;
+      const session = locator.session;
+      const ordinal = locator.ordinal;
+      if (
+        (typeof session === "string" || typeof session === "number") &&
+        typeof ordinal === "number" &&
+        Number.isSafeInteger(ordinal)
+      ) {
+        const k = JSON.stringify([
+          spaceKey(ref.space),
+          ref.connectionId,
+          session,
+        ]);
+        const intervals = bounds.get(k);
+        if (
+          intervals?.some(([start, stop]) => start <= ordinal && ordinal < stop)
+        ) {
+          out.set(key, { ref, locator });
+        }
+      }
+    }
+    return out;
+  }
+  indexedSourceTerms(
+    scope: ReadScope,
+    refs: readonly SourceRef[],
+  ): Map<string, string> {
+    const out = new Map<string, string>();
+    const stmt = this.#db.prepare(
+      "SELECT body FROM lexical WHERE space=? AND id=?",
+    );
+    for (const ref of refs) {
+      if (!scope.canRead(ref.space)) continue;
+      const row = stmt.get(spaceKey(ref.space), refKey(ref));
+      if (row && typeof row.body === "string") {
+        out.set(refKey(ref), row.body);
+      }
+    }
+    return out;
+  }
+  changesBefore(space: SpaceRef, before: number, limit = 128): ChangeEvent[] {
+    return this.#db
+      .prepare(
+        "SELECT data FROM operations WHERE space=? AND seq<? ORDER BY seq DESC LIMIT ?",
+      )
+      .all(spaceKey(space), before, limit)
+      .map((r) => parse<ChangeEvent>(r)!);
+  }
+  searchClaims(scope: ReadScope, query: ClaimQuery, limit = 40): MemoryRef[] {
+    const out: MemoryRef[] = [];
+    for (const row of this.records(scope)) {
+      if (query.subject && row.subject !== query.subject) continue;
+      const matched = (row.claims ?? []).some((claim) => {
+        if (claim.predicate !== query.predicate) return false;
+        if (
+          query.textValue !== undefined &&
+          (typeof claim.value !== "string" || claim.value !== query.textValue)
+        )
+          return false;
+        if (query.qualifiers) {
+          const q = claim.qualifiers ?? {};
+          for (const [k, v] of Object.entries(query.qualifiers)) {
+            if (JSON.stringify(q[k]) !== JSON.stringify(v)) return false;
+          }
+        }
+        return true;
+      });
+      if (matched) {
+        out.push(row.ref);
+        if (out.length >= limit) break;
+      }
+    }
+    return out;
+  }
+  factsFromSource(
+    scope: ReadScope,
+    source: SourceRef,
+    limit = 40,
+    allowedRefs?: readonly Ref[],
+  ): MemoryRef[] {
+    const targetKey = refKey(source);
+    const allowed = allowedRefs ? new Set(allowedRefs.map(refKey)) : undefined;
+    const out: MemoryRef[] = [];
+    for (const row of this.records(scope)) {
+      if (allowed && !allowed.has(refKey(row.ref))) continue;
+      if ((row.claims?.length ?? 0) !== 1) continue;
+      if ((row.sources ?? []).some((s) => refKey(s) === targetKey)) {
+        out.push(row.ref);
+        if (out.length >= limit) break;
+      }
+    }
+    return out;
+  }
+  memoryHeaders(
+    scope: ReadScope,
+    layer?: string,
+    allowedRefs?: readonly Ref[],
+  ): [MemoryRef, string, string][] {
+    const allowed = allowedRefs ? new Set(allowedRefs.map(refKey)) : undefined;
+    const out: [MemoryRef, string, string][] = [];
+    for (const row of this.records(scope, layer || undefined)) {
+      if (allowed && !allowed.has(refKey(row.ref))) continue;
+      out.push([row.ref, row.layer, row.title]);
+    }
+    return out;
+  }
+  restrictionRefs(scope: ReadScope): MemoryRef[] {
+    const out: MemoryRef[] = [];
+    for (const row of this.records(scope)) {
+      if (row.useRestrictions?.length) out.push(row.ref);
+    }
+    return out;
+  }
+  resolveActive(
+    scope: ReadScope,
+    refs: readonly Ref[],
+    historical = false,
+    unregistered?: ReadonlySet<string>,
+  ): Ref[] {
+    return refs.filter((ref) => {
+      if (!scope.canRead(ref.space)) return false;
+      const key = refKey(ref);
+      if (unregistered?.has(key)) return !this.current(ref);
+      return this.active(ref, historical);
+    });
   }
   search(scope: ReadScope, query: string, limit: number, historical = false) {
     const tokens = [...new Set(terms(query))].slice(0, 128);

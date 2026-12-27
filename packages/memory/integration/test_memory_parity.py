@@ -1,0 +1,235 @@
+"""Cross-language differential tests for registry parity, BM25, unified v2 retrieval, passages, facts, and experience."""
+
+import json
+import subprocess
+from datetime import datetime, timezone
+from pathlib import Path
+
+import pytest
+from best_memory import (
+    AccessContext,
+    BestMemory,
+    Claim,
+    Evidence,
+    MemoryRecord,
+    MemoryRef,
+    Source,
+    SourceRef,
+    SpaceRef,
+    TextChunk,
+    builtin_registry,
+)
+from best_memory.plugins.experience.composition import ActionExampleComposer
+from best_memory.plugins.facts.resolution import ExplicitCorrections, LatestEffective, LatestFactConfig
+from best_memory.plugins.retrieval.composition import BudgetComposer, CompositionConfig
+from best_memory.plugins.retrieval.passages import (
+    BeforeSectionFilter,
+    BigramFeatures,
+    CrossEncoderPassageConfig,
+    CrossEncoderPassageFilter,
+    JsonFieldConfig,
+    JsonFieldFilter,
+    LinkedPassageConfig,
+    LinkedPassageFilter,
+    LongSourcePassageConfig,
+    LongSourcePassageFilter,
+    SectionBoundary,
+    TermFeatures,
+)
+from best_memory.plugins.retrieval.retrievers import LexicalRetriever
+from best_memory.plugins.retrieval.session import (
+    SessionCohesionComposer,
+    SessionCohesionConfig,
+)
+from best_memory.ports import PairScorer
+from best_memory.recall_session import RecallRequest
+
+
+class _NeedleScorer(PairScorer):
+    def __init__(self, needle: str):
+        self.needle = needle
+
+    async def score(self, query, texts):
+        return [0.95 if self.needle in t else 0.1 for t in texts]
+
+
+@pytest.mark.asyncio
+async def test_cross_language_registry_and_unified_v2_parity():
+    docs = [
+        {"id": "s0_o0", "speaker": "user", "text": "Aurora launch checklist step alpha", "locator": {"session": "sess-0", "ordinal": 0}},
+        {"id": "s0_o1", "speaker": "assistant", "text": "Confirmed step alpha and beta", "locator": {"session": "sess-0", "ordinal": 1}},
+        {"id": "s1_o0", "speaker": "user", "text": "Launch checklist for service gamma", "locator": {"session": "sess-1", "ordinal": 0}},
+        {"id": "s1_o1", "speaker": "assistant", "text": "Service gamma verified", "locator": {"session": "sess-1", "ordinal": 1}},
+    ]
+    flood_order = ["s0_o0", "s1_o0", "s0_o1", "s1_o1"]
+    long_text = chr(10).join(
+        f"Paragraph {i}: architecture notes for module-{i} and budget key needle-{i} with additional text."
+        for i in range(18)
+    )
+    payload = {
+        "docs": docs,
+        "query": "Aurora launch checklist",
+        "floodOrder": flood_order,
+        "longText": long_text,
+        "needle": "needle-11",
+        "featureText": "Hello world 中文测试",
+    }
+    run = subprocess.run(
+        ["node", str(Path(__file__).with_name("parity.mjs"))],
+        input=json.dumps(payload),
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=True,
+    )
+    ts = json.loads(run.stdout)
+
+    # 1. Exact 159-plugin & 48-port registry parity
+    py_registry = {k: v[0].port for k, v in builtin_registry().plugins.items()}
+    missing = set(py_registry) - set(ts["registryMap"])
+    assert not missing, f"Missing plugins in TS: {sorted(missing)}"
+    for plugin_id, port in py_registry.items():
+        assert ts["registryMap"][plugin_id] == port, (plugin_id, port, ts["registryMap"][plugin_id])
+
+    # 2. BM25 scores & ranking match Python
+    space = SpaceRef("t", "s")
+    access = AccessContext("t", "u", {space}, {space})
+    async with BestMemory(environ={}) as app:
+        refs = {}
+        for d in docs:
+            ref = SourceRef(space, "inline", d["id"], "1")
+            refs[d["id"]] = ref
+            await app.engine.observe(
+                access, space, [Source(ref, d["locator"], d["speaker"], None, d["text"])]
+            )
+        bm25 = LexicalRetriever(app.engine.store)
+        py_hits = [
+            [c.ref.source_id, round(c.score, 6)]
+            for c in await bm25.search(access, payload["query"], 10)
+        ]
+        assert py_hits == ts["bm25Hits"]
+
+        # 3. SessionCohesionComposer opening flood ordering matches Python
+        evs = {
+            e.ref.source_id: e
+            for e in await app.engine.read_evidence_batch(access, list(refs.values()))
+        }
+        req = RecallRequest(
+            access,
+            payload["query"],
+            4000,
+            10,
+            None,
+            datetime(2026, 12, 26, tzinfo=timezone.utc),
+            False,
+            (),
+        )
+        py_cohesion = SessionCohesionComposer(
+            app.engine.store,
+            BudgetComposer(),
+            config=SessionCohesionConfig(
+                max_sessions=8, max_followups=6, max_session_chars=4096, min_opening_ratio=0.4
+            ),
+        )
+        py_cohesion_ids = [
+            e.ref.source_id
+            for e in await py_cohesion.compose(req, [evs[i] for i in flood_order])
+        ]
+        assert py_cohesion_ids == ts["cohesionIds"]
+
+        # 4. LongSource + CrossEncoder + Linked passage filtering
+        long_ref = SourceRef(space, "inline", "long", "1")
+        py_filter = LongSourcePassageFilter(
+            LongSourcePassageConfig(min_chars=200, min_sources=1),
+            CrossEncoderPassageFilter(
+                CrossEncoderPassageConfig(
+                    max_pairs=32,
+                    max_passages=2,
+                    min_score_margin=0.12,
+                    expand_before_chars=20,
+                    expand_after_chars=30,
+                    expand_min_unit_chars=20,
+                ),
+                _NeedleScorer("needle-11"),
+                LinkedPassageFilter(
+                    LinkedPassageConfig(
+                        anchors=4,
+                        links=6,
+                        hops=2,
+                        diversify_anchors=True,
+                        diversify_link_origins=True,
+                    )
+                ),
+            ),
+        )
+        py_spans = await py_filter.select(
+            "needle-11", {long_ref: (TextChunk(0, len(long_text), long_text, covers_source=True),)}
+        )
+        py_has_needle = py_spans is not None and any(
+            "needle-11" in long_text[s.start_char : s.end_char]
+            for spans in py_spans.values()
+            for s in spans
+        )
+        assert py_has_needle is True
+        assert ts["longHasNeedle"] is True
+
+        # 5. Features & section / JSON filters
+        assert sorted(TermFeatures().extract(payload["featureText"])) == ts["features"]["terms"]
+        assert sorted(BigramFeatures().extract(payload["featureText"])) == ts["features"]["bigrams"]
+        before_doc = chr(10).join(["keep", "## End", "drop"])
+        py_before = await BeforeSectionFilter(SectionBoundary("## End")).select(
+            "q", {long_ref: (TextChunk(0, len(before_doc), before_doc, covers_source=True),)}
+        )
+        assert "".join(before_doc[s.start_char : s.end_char] for s in py_before[long_ref]) == ts["beforeText"]
+        py_json = await JsonFieldFilter(JsonFieldConfig(fields=("a",))).select(
+            "q", {long_ref: (TextChunk(0, len('{"a": 1, "b": 2}'), '{"a": 1, "b": 2}', covers_source=True),)}
+        )
+        assert "".join('{"a": 1, "b": 2}'[s.start_char : s.end_char] for s in py_json[long_ref]) == ts["jsonText"]
+
+        # 6. Fact conflict resolution & ActionExampleComposer
+        r1 = MemoryRecord(
+            MemoryRef(space, "f1", 1),
+            "fact",
+            "color",
+            "alice",
+            "alice",
+            None,
+            "blue",
+            sources=(refs["s0_o0"],),
+            claims=(Claim("color", "blue"),),
+            effective_from=datetime(2026, 1, 1, tzinfo=timezone.utc),
+        )
+        r2 = MemoryRecord(
+            MemoryRef(space, "f2", 1),
+            "fact",
+            "color",
+            "alice",
+            "alice",
+            None,
+            "green",
+            sources=(refs["s0_o1"],),
+            claims=(Claim("color", "green", {"links": [["corrects", "f1", 1]]}),),
+            effective_from=datetime(2026, 2, 1, tzinfo=timezone.utc),
+        )
+        assert [r.memory_id for r in ExplicitCorrections().select((r1, r2))] == ts["resolvedExplicit"]
+        r2_plain = MemoryRecord(
+            r2.ref, r2.layer, r2.title, r2.subject, r2.speaker, r2.occurred_at, r2.content,
+            sources=r2.sources, claims=(Claim("color", "green"),), effective_from=r2.effective_from,
+        )
+        assert [r.memory_id for r in LatestEffective(LatestFactConfig(predicates=("color",))).select((r1, r2_plain))] == ts["resolvedLatest"]
+
+        ex_ev = Evidence(
+            MemoryRef(space, "ex", 1),
+            "example",
+            "ex",
+            "u",
+            "u",
+            None,
+            1.0,
+            layer="example",
+            sources=(refs["s0_o0"],),
+        )
+        py_ex = await ActionExampleComposer(
+            BudgetComposer(CompositionConfig(layer_limits={"example": 0})), replace_sources=True, max_examples=1
+        ).compose(req, [ex_ev, evs["s0_o0"]])
+        assert [e.layer or "source" for e in py_ex] == ts["exLayers"]

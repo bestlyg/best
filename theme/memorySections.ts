@@ -49,6 +49,7 @@ export const memoryGuide: {
       ["配置文件与留存策略", "configuration"],
       ["BestVFS 正文卷与只读视图", "vfs"],
       ["接入 BestSandbox", "sandbox"],
+      ["接入 DeepSeek Harness (DSH)", "dsh"],
     ],
   },
   {

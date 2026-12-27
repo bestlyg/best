@@ -45,8 +45,16 @@ const config = z.strictObject({
   eager_processors: refs.optional(),
   providers: refs.optional(),
   processors: refs.optional(),
+  retrievers: refs.optional(),
   storage: id.optional(),
   files: id.optional(),
+  recall: id.optional(),
+  ranker: id.optional(),
+  composer: id.optional(),
+  model: id.optional(),
+  embedding: id.optional(),
+  vectors: id.optional(),
+  dependency_policy: id.optional(),
   schedules: z
     .array(
       z.strictObject({
@@ -180,8 +188,16 @@ export function resolveConfig({
     })),
     storage: data.storage,
     files: data.files,
+    recall: data.recall,
+    ranker: data.ranker,
+    composer: data.composer,
+    model: data.model,
+    embedding: data.embedding,
+    vectors: data.vectors,
+    dependencyPolicy: data.dependency_policy,
     providers: data.providers,
     processors: data.processors,
+    retrievers: data.retrievers,
   };
   return { options, plugins };
 }

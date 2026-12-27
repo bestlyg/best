@@ -1,5 +1,5 @@
 import type { MemoryEngine } from "./engine.mjs";
-import type { Model } from "./ports.mjs";
+import { type Model, callModelComplete } from "./ports.mjs";
 import {
   type Ref,
   type AccessContext,
@@ -69,11 +69,18 @@ export async function compact(
       const texts = evidence.map((e) => e.text);
       if (texts.reduce((n, s) => n + Array.from(s).length, 0) > max)
         throw new SummaryInputBudgetError("Summary input exceeds budget");
-      const content = await model.generate("summarize", {
-        texts,
-        guidance: config.guidance ?? "",
-        target: config.nodeTargetChars ?? null,
-      });
+      const content = model.generate
+        ? await model.generate("summarize", {
+            texts,
+            guidance: config.guidance ?? "",
+            target: config.nodeTargetChars ?? null,
+          })
+        : await callModelComplete(
+            model,
+            `Summarize the following evidence accurately. ${config.guidance ?? ""}`,
+            JSON.stringify({ texts, target: config.nodeTargetChars ?? null }),
+            "summarize",
+          );
       nonempty(content);
       if (
         config.nodeTargetChars &&

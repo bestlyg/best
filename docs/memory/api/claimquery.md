@@ -8,7 +8,7 @@ title: ClaimQuery · BestMemory API
 
 按谓词筛选结构化断言，可限定主体、限定字段及精确字符串值。
 
-**数据类** · 分组：**记忆、断言与修订** · Python：`from best_memory import ClaimQuery` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L407) · [返回 API 总览](../api)
+**数据类** · 分组：**记忆、断言与修订** · Python：`from best_memory import ClaimQuery` · TypeScript：`import { ClaimQuery } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L407) · [返回 API 总览](../api)
 
 ## 字段定义
 

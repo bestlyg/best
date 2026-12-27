@@ -3,7 +3,7 @@ import SequenceDiagram from "../../../theme/SequenceDiagram"
 
 # qwen38-27b：在线画像与混合检索
 
-`qwen38-27b@1.0.0` 是 Python 预设，继承 [advanced 在线版](./advanced-online)，目标模型标识为 `qwen38_27b_junlian_tp4`。它提供的是组件配置，不会下载模型，也不替应用验证真实网关返回的模型身份。
+`qwen38-27b@2.0.1` 是 Python 预设，继承 [advanced 在线版](./advanced-online)，目标模型标识为 `qwen38_27b_junlian_tp4`。它提供的是组件配置，不会下载模型，也不替应用验证真实网关返回的模型身份。
 
 [分层架构图](#architecture) · [记忆分层](#layers) · [执行流程](#flow) · [全部插件与参数](#bindings) · [检查运行配置](#verify)
 
@@ -78,7 +78,7 @@ BestMemory(preset="qwen38-27b", model=model, embedding=embedding, reranker=ranke
 from best_memory import resolve_config
 
 for injected in (False, True):
-    cfg = resolve_config(preset="qwen38-27b@1.0.0", host_ranker=injected, environ={})
+    cfg = resolve_config(preset="qwen38-27b@2.0.1", host_ranker=injected, environ={})
     ids = {b.name: b.plugin_id for b in cfg.bindings}
     print(len(ids), ids["ranker"], ",".join(cfg.eager_processors))
 ```
@@ -86,8 +86,8 @@ for injected in (False, True):
 预期输出（第一行未传外部重排器时自动回退为内置 `budget.rank`，第二行注入后切换为 `host.ranker`，两者默认写入均只自动运行 `profile`）：
 
 ```text
-29 budget.rank profile
-29 host.ranker profile
+39 budget.rank profile
+39 host.ranker profile
 ```
 
 如需运行偏好演化任务，可显式调用 `await app.engine.run_processor(access, space, "evolution")`。

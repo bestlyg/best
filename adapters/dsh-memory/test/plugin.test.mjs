@@ -1,0 +1,365 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { MemoryHost } from "../dist/host.js";
+import { parsePayload, remote } from "../dist/wire.js";
+import * as plugin from "../dist/index.js";
+import { Context } from "@deepseek-ai/cordis";
+import Registry from "@deepseek-ai/dsh-typert-registry";
+import Prompt, { renderContextSections } from "@deepseek-ai/dsh-system-prompt";
+
+test("MemoryHost manages scoped TOML, 0600 secrets, unified_v2 recall, and withdrawal", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "best-memory-dsh-test-"));
+  const storeDir = join(dir, "store");
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+
+  const host = new MemoryHost({ directory: dir });
+  t.after(() => host.close());
+
+  const initial = await host.request({ op: "snapshot", scope: "global" });
+  assert.equal(initial.scope, "global");
+  assert.ok(initial.stats.pluginCount >= 159);
+  assert.equal(initial.effective.memory.preset, "default");
+  assert.equal(initial.plugins.length, 159);
+  assert.equal(initial.pluginGroups.length, 10);
+  assert.ok(initial.plugins.some((p) => p.pluginId === "sqlite.fts" && p.enabled));
+  assert.ok(initial.plugins.some((p) => p.pluginId === "session_cohesion.compose" && !p.enabled));
+
+  const toml = [
+    "[host.memory]",
+    "enabled = true",
+    `storage_root = ${JSON.stringify(storeDir)}`,
+    'default_space_mode = "workspace"',
+    "auto_observe = true",
+    "auto_recall = true",
+    "",
+    "[memory]",
+    'preset = "unified_v2"',
+    "budget_chars = 12000",
+    "limit = 10",
+    "unified_v2_session_cohesion = true",
+    "unified_v2_retained_neighbor_percent = 85",
+  ].join(String.fromCharCode(10));
+
+  const preview = await host.request({
+    op: "preview",
+    scope: "global",
+    text: toml,
+  });
+  assert.match(preview, /unified_v2/);
+
+  const qwenPreview = await host.request({
+    op: "preview",
+    scope: "global",
+    text: '[memory]' + String.fromCharCode(10) + 'preset = "qwen38-27b"',
+  });
+  assert.match(qwenPreview, /qwen38-27b/);
+
+  await host.request({
+    op: "save",
+    scope: "global",
+    revision: initial.revision,
+    text: toml,
+  });
+
+  await assert.rejects(
+    host.request({
+      op: "save",
+      scope: "workspace:/tmp/demo",
+      text: "[host.memory]" + String.fromCharCode(10) + "enabled = false",
+    }),
+    /全局默认/,
+  );
+
+  await host.request({
+    op: "save_connection",
+    scope: "global",
+    payload: JSON.stringify({
+      role: "model",
+      base_url: "http://127.0.0.1:9999/v1",
+      model: "qwen38_27b_junlian_tp4",
+      api_key: "super-secret-token-xyz",
+    }),
+  });
+  const afterConn = await host.request({ op: "snapshot", scope: "global" });
+  assert.equal(afterConn.connections.model.has_api_key, true);
+  assert.ok(!JSON.stringify(afterConn).includes("super-secret-token-xyz"));
+
+  await host.request({
+    op: "observe_manual",
+    scope: "global",
+    payload: JSON.stringify({
+      speaker: "user",
+      text: "Release gate requires running pnpm run test:memory before merging.",
+    }),
+  });
+  const recall = await host.request({
+    op: "test_recall",
+    scope: "global",
+    payload: JSON.stringify({ query: "test:memory release gate" }),
+  });
+  assert.ok(recall.items.length >= 1);
+  assert.match(recall.items[0].text, /test:memory/);
+
+  // File view tree & AI context preview
+  const rootView = await host.request({
+    op: "view/list",
+    scope: "global",
+    payload: JSON.stringify({ path: "/" }),
+  });
+  assert.ok(rootView.entries.some((e) => e.name === "memory"));
+  assert.ok(rootView.entries.some((e) => e.name === "sources"));
+  assert.ok(rootView.activeViewPlugins.includes("sql.directory"));
+  const memIndex = await host.request({
+    op: "view/read",
+    scope: "global",
+    payload: JSON.stringify({ path: "/memory/index.md" }),
+  });
+  assert.match(memIndex.content, /# memory/);
+  const aiPrev = await host.request({
+    op: "ai/preview",
+    scope: "global",
+    payload: JSON.stringify({ query: "test:memory release gate" }),
+  });
+  assert.match(aiPrev.systemPromptText, /BestMemory is active/);
+  assert.match(aiPrev.systemPromptText, /test:memory/);
+  assert.ok(aiPrev.recalledCount >= 1);
+
+  const listed = await host.request({
+    op: "list_memories",
+    scope: "global",
+  });
+  const sourceItem = listed.items.find((i) => i.kind === "source");
+  assert.ok(sourceItem);
+
+  await host.request({
+    op: "withdraw_memory",
+    scope: "global",
+    payload: JSON.stringify({
+      kind: "source",
+      id: sourceItem.id,
+      version: sourceItem.version,
+    }),
+  });
+  const afterWithdraw = await host.request({
+    op: "test_recall",
+    scope: "global",
+    payload: JSON.stringify({ query: "test:memory release gate" }),
+  });
+  assert.equal(afterWithdraw.items.length, 0);
+
+  await host.request({
+    op: "delete_connection",
+    scope: "global",
+    payload: JSON.stringify({ role: "model" }),
+  });
+  const afterDel = await host.request({ op: "snapshot", scope: "global" });
+  assert.equal(afterDel.connections.model, null);
+  assert.ok(statSync(dir).isDirectory());
+});
+
+test("wire payload validation rejects malformed requests and exposes descriptor", () => {
+  assert.equal(remote.package, "@best-memory/dsh");
+  assert.equal(remote.descriptors[0].service, "bestMemory");
+  assert.deepEqual(parsePayload('{"op":"snapshot","scope":"global"}'), {
+    op: "snapshot",
+    scope: "global",
+  });
+  assert.throws(() => parsePayload('{"op":"unknown","scope":"global"}'));
+  assert.throws(() =>
+    parsePayload('{"op":"snapshot","scope":"global","extra":"1"}'),
+  );
+});
+
+test("systemPrompt context disables variable interpolation so recalled {{变量}} never throws", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "best-memory-dsh-interp-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+
+  const ctx = new Context();
+  t.after(() => ctx.fiber.dispose());
+  ctx.provide("sessionProjections", {
+    register: () => ({ stateOf: () => undefined }),
+  });
+  await ctx.plugin(Registry);
+  await ctx.plugin(Prompt);
+  await ctx.plugin(plugin, { directory: dir });
+  await new Promise((r) => setTimeout(r, 40));
+
+  const fakeSession = { id: "s-interp", header: {} };
+  ctx.emit("session/event", fakeSession, {
+    type: "user/message",
+    seq: 1,
+    data: {
+      source: { kind: "user" },
+      content: [
+        { type: "text", text: "模板语法示例：{{变量}} 和 {{unknown_var}}" },
+      ],
+    },
+  });
+  await new Promise((r) => setTimeout(r, 120));
+  ctx.emit("session/event", fakeSession, {
+    type: "user/message",
+    seq: 2,
+    data: {
+      source: { kind: "user" },
+      content: [{ type: "text", text: "查一下模板语法 变量" }],
+    },
+  });
+  await new Promise((r) => setTimeout(r, 120));
+
+  const sp = ctx.get("systemPrompt");
+  const assembly = await sp.assemble({ session: fakeSession });
+  const rendered = renderContextSections(assembly);
+  const memCtx = rendered.find((c) => c.name === "best-memory:context");
+  assert.ok(memCtx, "expected rendered best-memory:context");
+  assert.match(memCtx.text, /\{\{变量\}\}/);
+  assert.match(memCtx.text, /\{\{unknown_var\}\}/);
+});
+
+test("MemoryHost manages local DB paths, external vector DB connections, and DB runtime stats", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "best-memory-dsh-db-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const customMain = join(dir, "custom", "main.sqlite3");
+  const customVec = join(dir, "custom", "vec.sqlite3");
+
+  const host = new MemoryHost({ directory: dir });
+  t.after(() => host.close());
+
+  const init = await host.request({ op: "snapshot", scope: "global" });
+  assert.equal(init.stats.db.storageMode, "sqlite");
+  assert.equal(init.stats.db.vectorBackend, "sqlite");
+  assert.equal(init.stats.db.maxChunksPerRef, 64);
+  assert.equal(init.dbConnections.vector_db, null);
+
+  // Save custom local SQLite paths & max_chunks_per_ref
+  await host.request({
+    op: "save",
+    scope: "global",
+    revision: init.revision,
+    text: [
+      "[host.memory]",
+      `storage_root = ${JSON.stringify(join(dir, "store"))}`,
+      'storage_mode = "sqlite"',
+      `sqlite_path = ${JSON.stringify(customMain)}`,
+      'vector_backend = "sqlite"',
+      `vector_sqlite_path = ${JSON.stringify(customVec)}`,
+      "max_chunks_per_ref = 32",
+      "",
+      "[memory]",
+      'preset = "default"',
+    ].join(String.fromCharCode(10)),
+  });
+
+  await host.request({
+    op: "observe_manual",
+    scope: "global",
+    payload: JSON.stringify({ speaker: "user", text: "custom sqlite db path check" }),
+  });
+
+  const snap2 = await host.request({ op: "snapshot", scope: "global" });
+  assert.equal(snap2.stats.db.sqlitePath, customMain);
+  assert.equal(snap2.stats.db.vectorTarget, customVec);
+  assert.equal(snap2.stats.db.maxChunksPerRef, 32);
+  assert.ok(snap2.stats.db.versionRows >= 1);
+  assert.ok(snap2.stats.db.sqliteBytes > 0);
+
+  // Save & delete external vector DB connection (0600 secret isolation)
+  await host.request({
+    op: "save_db_connection",
+    scope: "global",
+    payload: JSON.stringify({
+      role: "vector_db",
+      provider: "qdrant",
+      base_url: "http://127.0.0.1:6333",
+      collection: "dsh_mem",
+      dimension: 1792,
+      api_key: "qdrant-secret-token",
+    }),
+  });
+  const snap3 = await host.request({ op: "snapshot", scope: "global" });
+  assert.equal(snap3.dbConnections.vector_db.provider, "qdrant");
+  assert.equal(snap3.dbConnections.vector_db.collection, "dsh_mem");
+  assert.equal(snap3.dbConnections.vector_db.has_api_key, true);
+  assert.equal("api_key" in snap3.dbConnections.vector_db, false);
+
+  // Also test remote_http connection save/delete
+  await host.request({
+    op: "save_db_connection",
+    scope: "global",
+    payload: JSON.stringify({
+      role: "remote_http",
+      base_url: "http://127.0.0.1:8787",
+      tenant_id: "team-a",
+      api_key: "bearer-tok",
+    }),
+  });
+  const snap4 = await host.request({ op: "snapshot", scope: "global" });
+  assert.equal(snap4.dbConnections.remote_http.base_url, "http://127.0.0.1:8787");
+  assert.equal(snap4.dbConnections.remote_http.has_api_key, true);
+
+  await host.request({
+    op: "delete_db_connection",
+    scope: "global",
+    payload: JSON.stringify({ role: "vector_db" }),
+  });
+  await host.request({
+    op: "delete_db_connection",
+    scope: "global",
+    payload: JSON.stringify({ role: "remote_http" }),
+  });
+  const snap5 = await host.request({ op: "snapshot", scope: "global" });
+  assert.equal(snap5.dbConnections.vector_db, null);
+  assert.equal(snap5.dbConnections.remote_http, null);
+});
+
+test("session scope resolves to its workspace space for view/list, view/read, and snapshot under workspace mode", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "best-memory-dsh-ws-resolve-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+
+  const host = new MemoryHost(
+    { directory: dir },
+    undefined,
+    (sid) => (sid === "sess-1" ? "/tmp/project-alpha" : undefined),
+  );
+  t.after(() => host.close());
+
+  const init = await host.request({ op: "snapshot", scope: "global" });
+  await host.request({
+    op: "save",
+    scope: "global",
+    revision: init.revision,
+    text: [
+      "[host.memory]",
+      `storage_root = ${JSON.stringify(join(dir, "store"))}`,
+      'default_space_mode = "workspace"',
+    ].join(String.fromCharCode(10)),
+  });
+
+  await host.observeMessage({
+    scope: "session:sess-1",
+    workspacePath: "/tmp/project-alpha",
+    sessionId: "sess-1",
+    sourceId: "alpha-1",
+    speaker: "user",
+    text: "Alpha project uses strict workspace isolation",
+  });
+
+  const snap = await host.request({ op: "snapshot", scope: "session:sess-1" });
+  assert.match(snap.stats.spaceId, /^ws:/);
+  assert.equal(snap.stats.sources, 1);
+
+  const srcList = await host.request({
+    op: "view/list",
+    scope: "session:sess-1",
+    payload: JSON.stringify({ path: "/sources" }),
+  });
+  assert.ok(srcList.entries.some((e) => e.name === "alpha-1.md"));
+
+  const otherSnap = await host.request({
+    op: "snapshot",
+    scope: "workspace:/tmp/project-beta",
+  });
+  assert.equal(otherSnap.stats.sources, 0);
+});

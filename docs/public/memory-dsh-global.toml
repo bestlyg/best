@@ -1,0 +1,22 @@
+# DSH → 记忆配置 → 全局默认 → TOML
+# 启用 BestMemory 原生 TypeScript 记忆引擎（离线可用；配置模型连接后可切换 advanced / unified_v2）
+[host.memory]
+enabled = true
+storage_root = "~/.best-memory/dsh/store"
+default_space_mode = "workspace"
+auto_observe = true
+auto_recall = true
+allow_agent_tools = true
+
+[memory]
+preset = "unified_v2"
+budget_chars = 48000
+limit = 32
+excerpt = true
+chunk_size = 800
+chunk_overlap = 160
+formation_enabled = true
+eager_processors = ["episodes"]
+unified_v2_passage_filter = true
+unified_v2_session_cohesion = true
+unified_v2_retained_neighbor_percent = 85

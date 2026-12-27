@@ -31,7 +31,9 @@ import {
   VersionConflict,
 } from "./models.mjs";
 import type {
+  DependencyPolicy,
   EmbeddingModel,
+  EvidenceComposer,
   MemoryFileStore,
   Model,
   Notification,
@@ -39,7 +41,9 @@ import type {
   Retriever,
   SourceProvider,
   SpaceProcessor,
+  VectorIndex,
 } from "./ports.mjs";
+import type { RecallPipeline } from "./plugins/composers.mjs";
 import { Sources } from "./sources.mjs";
 import { EvidenceReader } from "./evidence.mjs";
 import {
@@ -66,6 +70,10 @@ export interface EngineConfig {
   overlap?: number;
   reranker?: Ranker;
   retrievers?: Retriever[];
+  composer?: EvidenceComposer;
+  vectors?: VectorIndex;
+  dependencyPolicy?: DependencyPolicy;
+  recallPipeline?: RecallPipeline;
   excerpt?: boolean;
   onEvent?: (event: Notification) => void;
 }
@@ -269,6 +277,12 @@ export class MemoryEngine {
           )
         )
           throw Error("Forbidden dependency");
+      }
+      if (this.config.dependencyPolicy) {
+        const parentRows = (row.parents ?? []).map(
+          (p) => this.store.get(p) as MemoryRecord,
+        );
+        this.config.dependencyPolicy.validate(row, parentRows);
       }
       if (indexable)
         indexText = [row.title, row.subject, row.content].join(" ");
@@ -484,6 +498,9 @@ export class MemoryEngine {
         });
         if (!this.reader.valid(item))
           throw new VersionConflict("Evidence changed during indexing");
+        if (this.config.vectors) {
+          await this.config.vectors.upsert(ref, vectors);
+        }
         return { writes: [], vectors };
       });
     });

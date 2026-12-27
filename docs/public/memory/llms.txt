@@ -72,6 +72,7 @@ try {
 - HTTP 服务 https://bestlyg.github.io/best/memory/http.md
 - 文件接入 https://bestlyg.github.io/best/memory/vfs.md
 - 接入 BestSandbox https://bestlyg.github.io/best/memory/sandbox.md
+- 接入 DeepSeek Harness（侧边配置与记忆工具） https://bestlyg.github.io/best/memory/dsh.md
 - 内置插件目录与对比 https://bestlyg.github.io/best/memory/plugins.md
 - 形成、索引与召回算法 https://bestlyg.github.io/best/memory/retrieval.md
 - 插件扩展教程 https://bestlyg.github.io/best/memory/extensions.md

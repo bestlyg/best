@@ -67,7 +67,7 @@ def test_file_guide(page, expected, language, filename):
     "page,expected",
     [
         ("plugin-system.mdx", "review.processor\nprofile.review\nprofile"),
-        ("presets/qwen38-27b.mdx", "29 budget.rank profile\n29 host.ranker profile"),
+        ("presets/qwen38-27b.mdx", "39 budget.rank profile\n39 host.ranker profile"),
     ],
 )
 def test_memory_concepts(page, expected):

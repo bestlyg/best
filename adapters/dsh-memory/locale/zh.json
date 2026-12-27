@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "BestMemory",
+    "description": "为 DSH 提供可追溯、可撤回、可插拔的记忆引擎，支持侧边栏配置、模型/向量/重排连接、自动记录与授权记忆工具。",
+    "detail": "docs/DETAIL.md"
+  }
+}

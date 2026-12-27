@@ -10,7 +10,7 @@ title: validate_layer_contracts · BestMemory API
 
 > 源码说明：根据已装配插件的 consumes_layers / produces_layers 校验数据层契约与执行顺序。
 
-**函数** · 分组：**记忆层契约校验** · Python：`from best_memory import validate_layer_contracts` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/config/layer_graph.py#L125) · [返回 API 总览](../api)
+**函数** · 分组：**记忆层契约校验** · Python：`from best_memory import validate_layer_contracts` · TypeScript：`import { validateLayerContracts } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/config/layer_graph.py#L125) · [返回 API 总览](../api)
 
 ## 函数签名
 

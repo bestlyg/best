@@ -1,19 +1,23 @@
-import { MemoryVolume, VolumeCapabilities, DirectoryVolume } from "best-vfs";
-import { mkdirSync } from "node:fs";
 import { BestMemory, type BestMemoryOptions } from "./configuration.mjs";
 import { type MaybePromise, nonempty } from "./models.mjs";
-import { EpisodeProcessor, FactProcessor } from "./formation.mjs";
 import { SQLiteSemanticStore } from "./storage.mjs";
-import { VolumeMemoryFileStore } from "./vfs.mjs";
 import type {
-  Model,
+  DependencyPolicy,
   EmbeddingModel,
+  EvidenceComposer,
   MemoryFileStore,
+  Model,
   Ranker,
   Retriever,
   SourceProvider,
   SpaceProcessor,
+  VectorIndex,
 } from "./ports.mjs";
+import type { RecallPipeline } from "./plugins/composers.mjs";
+import {
+  registerBuiltinPlugins,
+  registerCorePlugins,
+} from "./plugins/registry.mjs";
 
 export interface PluginBinding {
   name: string;
@@ -33,8 +37,24 @@ export interface PluginSpec<T> {
 type Dependencies = Readonly<Record<string, unknown>>;
 type Factory<T> = (options: T, deps: Dependencies) => MaybePromise<unknown>;
 type Registered = { spec: PluginSpec<unknown>; build: Factory<unknown> };
+
 export class PluginRegistry {
   readonly #registry = new Map<string, Registered>();
+
+  get plugins(): ReadonlyMap<string, PluginSpec<unknown>> {
+    return new Map(
+      [...this.#registry.entries()].map(([id, entry]) => [id, entry.spec]),
+    );
+  }
+
+  has(pluginId: string): boolean {
+    return this.#registry.has(pluginId);
+  }
+
+  list(): PluginSpec<unknown>[] {
+    return [...this.#registry.values()].map((r) => r.spec);
+  }
+
   register<T>(spec: PluginSpec<T>, factory: Factory<T>) {
     nonempty(spec.pluginId);
     nonempty(spec.port);
@@ -52,6 +72,22 @@ export class PluginRegistry {
     });
     return this;
   }
+
+  add<T>(
+    pluginId: string,
+    port: string,
+    validate: (raw: Record<string, unknown>) => T,
+    factory: Factory<T>,
+    requires?: readonly string[],
+    optional?: readonly string[],
+    many?: readonly string[],
+  ) {
+    return this.register(
+      { pluginId, port, validate, requires, optional, many },
+      factory,
+    );
+  }
+
   plan(bindings: readonly PluginBinding[]) {
     const keys = new Set(bindings.map((b) => b.name));
     if (keys.size !== bindings.length) throw Error("Duplicate plugin binding");
@@ -101,6 +137,7 @@ export class PluginRegistry {
     return ordered;
   }
 }
+
 /** Own only resources returned by registered factories, and unwind them in reverse creation order. */
 export class PluginRuntime {
   readonly #instances = new Map<string, { value: unknown; port: string }>();
@@ -134,7 +171,13 @@ export class PluginRuntime {
   }
   get<T = unknown>(name: string, port?: string): T {
     const item = this.#instances.get(name);
-    if (!item || (port && item.port !== port))
+    if (
+      !item ||
+      (port &&
+        item.port !== port &&
+        !(port === "store" && item.port === "storage") &&
+        !(port === "storage" && item.port === "store"))
+    )
       throw Error("Missing binding or wrong plugin port: " + name);
     return item.value as T;
   }
@@ -165,71 +208,31 @@ export class PluginRuntime {
     await this.close();
   }
 }
-function empty(raw: Record<string, unknown>) {
-  if (Object.keys(raw).length) throw Error("Unexpected plugin option");
+
+export function coreRegistry(): PluginRegistry {
+  return registerCorePlugins(new PluginRegistry());
 }
-function location(raw: Record<string, unknown>) {
-  if (Object.keys(raw).some((k) => k !== "path"))
-    throw Error("Unexpected path option");
-  nonempty(raw.path);
-  return raw.path;
+
+export function builtinRegistry(): PluginRegistry {
+  return registerBuiltinPlugins(new PluginRegistry());
 }
-export function builtinRegistry() {
-  return new PluginRegistry()
-    .register(
-      { pluginId: "memory.store", port: "store", validate: empty },
-      () => new SQLiteSemanticStore(),
-    )
-    .register(
-      { pluginId: "sqlite.store", port: "store", validate: location },
-      (path) => new SQLiteSemanticStore(path),
-    )
-    .register(
-      { pluginId: "memory.files", port: "files", validate: empty },
-      () =>
-        new VolumeMemoryFileStore(
-          new MemoryVolume(
-            {},
-            { capabilities: new VolumeCapabilities({ create: true }) },
-          ),
-        ),
-    )
-    .register(
-      { pluginId: "local.files", port: "files", validate: location },
-      (path) => {
-        mkdirSync(path, { recursive: true, mode: 0o700 });
-        return new VolumeMemoryFileStore(
-          new DirectoryVolume(path, {
-            capabilities: new VolumeCapabilities({ create: true }),
-          }),
-        );
-      },
-    )
-    .register(
-      { pluginId: "episode.processor", port: "processor", validate: empty },
-      () => new EpisodeProcessor(),
-    )
-    .register(
-      {
-        pluginId: "fact.processor",
-        port: "processor",
-        validate: empty,
-        requires: ["model"],
-      },
-      (_, deps) => new FactProcessor(deps.model as Model),
-    );
-}
+
 export interface PluginConfig {
   bindings: PluginBinding[];
   storage?: string;
   files?: string;
+  recall?: string;
   processors?: string[];
   providers?: string[];
   retrievers?: string[];
   model?: string;
   embedding?: string;
   ranker?: string;
+  composer?: string;
+  vectors?: string;
+  dependencyPolicy?: string;
 }
+
 /** Resolve configured names once, before accepting requests. Supplied host instances remain host-owned. */
 export async function assemble(
   config: PluginConfig,
@@ -255,12 +258,17 @@ export async function assemble(
         value: runtime.get<SpaceProcessor>(key, "processor"),
       });
     }
+    const recallPipeline = select<RecallPipeline>(
+      config.recall,
+      "recall",
+      options.recallPipeline,
+    );
     const app = new BestMemory({
       ...options,
       processors,
       store: select<SQLiteSemanticStore>(
         config.storage,
-        "store",
+        "storage",
         options.store,
       ),
       files: select<MemoryFileStore>(config.files, "files", options.files),
@@ -271,6 +279,18 @@ export async function assemble(
         options.embedding,
       ),
       reranker: select<Ranker>(config.ranker, "ranker", options.reranker),
+      composer: select<EvidenceComposer>(
+        config.composer,
+        "composer",
+        options.composer,
+      ),
+      vectors: select<VectorIndex>(config.vectors, "vectors", options.vectors),
+      dependencyPolicy: select<DependencyPolicy>(
+        config.dependencyPolicy,
+        "dependency_policy",
+        options.dependencyPolicy,
+      ),
+      recallPipeline,
       providers: [
         ...(options.providers ?? []),
         ...(config.providers ?? []).map((p) =>

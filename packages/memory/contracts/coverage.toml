@@ -1,196 +1,200 @@
 # Runtime behavior, not a claim that plugin configuration or quality is equivalent.
 # A comparison covers only the inputs exercised by the named differential test.
 [compared]
-"test_memory_retrieval.py" = ["whole_text.chunk", "measured.chunk", "sliding_text.chunk", "contextual.chunk", "rrf.fusion", "relative.fusion", "best_rank.fusion", "interleave.fusion"]
-"test_memory_vfs.py" = ["local.files", "memory.files", "episode.review"]
-"test_memory_http.py" = ["inline.source", "sqlite.fts", "budget.rank", "memory.store"]
+"test_memory_retrieval.py" = [
+    "whole_text.chunk",
+    "measured.chunk",
+    "sliding_text.chunk",
+    "contextual.chunk",
+    "rrf.fusion",
+    "relative.fusion",
+    "best_rank.fusion",
+    "interleave.fusion",
+]
+"test_memory_vfs.py" = [
+    "local.files",
+    "memory.files",
+    "episode.review",
+]
+"test_memory_http.py" = [
+    "inline.source",
+    "sqlite.fts",
+    "budget.rank",
+    "memory.store",
+]
+"test_memory_parity.py" = [
+    "lexical.bm25",
+    "session_cohesion.compose",
+    "session.compose",
+    "retained_neighbor.compose",
+    "source_projection.compose",
+    "long_source.passages",
+    "cross_encoder.passages",
+    "linked.passages",
+    "terms.features",
+    "bigram.features",
+    "before.section",
+    "json.fields",
+    "fact.corrections",
+    "fact.latest",
+    "action.example.replace_sources",
+]
 
 [partial]
-"experience.mts" = ["action.trace", "action.complete", "evidence.feedback"]
-"retrieval.mts" = ["recall.pipeline", "vector.search", "source.lineage", "budget.compose"]
-"views.mts" = ["sql.directory", "source.qualified", "markdown.index", "recursive.union", "view.service"]
-"configuration.mts" = ["interval.scheduler"]
-"storage.mts" = ["sqlite.store", "sqlite.vector", "memory.vector"]
-"eligibility.mts" = ["model.eligibility"]
-"formation.mts" = ["fact.model.review"]
-"facts.mts" = ["fact.corrections", "fact.reader", "fact.path.recall"]
-"consolidation.mts" = ["tree.summary", "balanced.groups"]
-"engine.mts" = ["types.policy", "review.processor"]
-"text.mts" = ["query.excerpt", "overflow.excerpt"]
-
-[pending]
-chain_reader = [
-    "evidence.chain",
+"experience.mts" = [
+    "action.trace",
+    "action.complete",
+    "evidence.feedback",
 ]
-composer = [
-    "action.example.keep_sources",
-    "action.example.replace_sources",
-    "action.example.replace_trace",
-    "adjacent_swap.compose",
-    "anchor.compose",
-    "atomic_speaker_pair.compose",
-    "boundary.compose",
-    "density.compose",
-    "evidence_utility.compose",
-    "excerpt_fallback.compose",
-    "fact.resolve.compose",
-    "interaction_order.compose",
-    "json.records.compose",
-    "lineage_order.compose",
-    "measured.compose",
-    "neighbor.compose",
-    "observation.compose",
-    "omit_layers.compose",
-    "pair.compose",
-    "paired_utility.compose",
-    "query_overlap.compose",
-    "rebalance.compose",
-    "recency_order.compose",
-    "remainder.compose",
-    "representation.compose",
-    "retained_neighbor.compose",
-    "scored_neighbor.compose",
-    "session.compose",
-    "session_cohesion.compose",
-    "source_projection.compose",
-    "speaker_pair_rank.compose",
-    "verbatim_coverage.compose",
-]
-composition_policy = [
-    "coverage.composition_policy",
-]
-curator = [
-    "action.example.curate",
+"plugins/experience.mts" = [
     "action.lesson",
-    "batch.model.curate",
-    "evidence.curate",
-    "fact.corrections.curate",
-    "profile.evolution",
-    "semantic.scene.curate",
-    "semantic.scene.profile",
-]
-directory = [
-    "local.directory",
-]
-embedding = [
-    "measured.query",
-]
-excerpt = [
-    "match.excerpt",
-]
-expander = [
-    "action.observations.expand",
-    "fact.corrections.expand",
-    "profile.updates.expand",
-    "semantic.scene.expand",
-    "source.adjacent",
-    "source.request",
-]
-fact_path_fallback = [
-    "fact.path.rank_fallback",
-]
-fact_predicates = [
-    "fact.predicates",
-]
-fact_question = [
-    "fact.question",
-]
-fact_subject = [
-    "fact.speaker.subject",
-]
-locator = [
-    "sentence.window",
-    "term.window",
-    "word.window",
-]
-passage_features = [
-    "bigram.features",
-    "terms.features",
-]
-passage_filter = [
-    "before.section",
-    "cross_encoder.passages",
-    "json.fields",
-    "json.first_line",
-    "lexical_window.passages",
-    "linked.passages",
-    "long_source.passages",
-    "model.passages",
-    "relevant.section",
-    "session.passages",
-    "support.passages",
-    "transition.overlap",
-]
-planner = [
-    "model.planner",
-    "proximity.planner",
-]
-processor = [
     "action.observed_lesson.processor",
-    "curate.processor",
-    "fact.path.index",
+    "action.example.curate",
+    "action.example.replace_trace",
+    "action.example.keep_sources",
+    "action.observations.expand",
     "feedback.lesson.processor",
-    "index.processor",
-    "semantic.scene.repair",
-    "semantic.window.processor",
-    "window.processor",
 ]
-ranker = [
-    "contextual_cross_encoder.rank",
-    "cross_encoder.rank",
-    "model.rank",
-    "neighborhood.rank",
-    "session_cross_encoder.rank",
-    "source.projection",
+"retrieval.mts" = [
+    "recall.pipeline",
+    "vector.search",
+    "source.lineage",
+    "budget.compose",
 ]
-recall = [
-    "ordered_evidence.recall",
-]
-renderer = [
-    "summary.index",
-]
-resolver = [
-    "fact.latest",
-]
-retriever = [
-    "lexical.bm25",
-    "measured_query.search",
-    "model.query",
-    "overview.ordered",
-    "semantic.claim",
+"plugins/retrieval-base.mts" = [
     "speaker.bm25",
     "sqlite.timeline",
-]
-reviewer = [
-    "batch.model.review",
-    "fact.row.review",
-    "model.review",
-    "profile.review",
-    "profile.span.review",
-    "request.criteria.review",
-    "semantic.episode.review",
-]
-revision_selector = [
-    "profile.relation.review",
-]
-routing = [
-    "adaptive.routing",
-]
-scorer = [
+    "measured.query",
+    "measured_query.search",
+    "model.query",
+    "semantic.claim",
+    "overview.ordered",
+    "term.window",
+    "word.window",
+    "sentence.window",
+    "match.excerpt",
+    "query.excerpt",
+    "proximity.planner",
+    "model.planner",
+    "source.projection",
+    "neighborhood.rank",
+    "cross_encoder.rank",
+    "contextual_cross_encoder.rank",
+    "session_cross_encoder.rank",
+    "model.rank",
     "embedding.scorer",
     "windowed.scorer",
-]
-span_context = [
+    "source.request",
+    "source.adjacent",
+    "semantic.scene.expand",
+    "all.spans",
+    "coverage.spans",
+    "whole_first.spans",
+    "compact.spans",
+    "anchor.spans",
+    "cross_encoder.spans",
     "sentence.context",
 ]
-span_selector = [
-    "all.spans",
-    "anchor.spans",
-    "compact.spans",
-    "coverage.spans",
-    "cross_encoder.spans",
-    "whole_first.spans",
+"plugins/passages.mts" = [
+    "transition.overlap",
+    "lexical_window.passages",
+    "relevant.section",
+    "json.first_line",
+    "model.passages",
+    "support.passages",
+    "session.passages",
 ]
-support_selector = [
+"plugins/composers.mts" = [
+    "verbatim_coverage.compose",
+    "json.records.compose",
+    "evidence_utility.compose",
+    "paired_utility.compose",
+    "query_overlap.compose",
+    "observation.compose",
+    "lineage_order.compose",
+    "recency_order.compose",
+    "omit_layers.compose",
+    "representation.compose",
+    "remainder.compose",
+    "density.compose",
+    "pair.compose",
+    "interaction_order.compose",
+    "excerpt_fallback.compose",
+    "rebalance.compose",
+    "measured.compose",
+    "anchor.compose",
+    "boundary.compose",
+    "neighbor.compose",
+    "adjacent_swap.compose",
+    "speaker_pair_rank.compose",
+    "atomic_speaker_pair.compose",
+    "scored_neighbor.compose",
+    "coverage.composition_policy",
+    "ordered_evidence.recall",
+    "index.processor",
+]
+"plugins/common.mts" = [
+    "adaptive.routing",
     "support.budget",
+    "types.policy",
+    "balanced.groups",
+    "tree.summary",
+    "interval.scheduler",
 ]
+"plugins/formation.mts" = [
+    "batch.model.review",
+    "semantic.episode.review",
+    "request.criteria.review",
+    "semantic.scene.curate",
+    "semantic.scene.repair",
+    "model.review",
+    "evidence.curate",
+    "batch.model.curate",
+    "window.processor",
+    "semantic.window.processor",
+    "review.processor",
+    "curate.processor",
+]
+"plugins/facts.mts" = [
+    "fact.speaker.subject",
+    "fact.model.review",
+    "profile.evolution",
+    "semantic.scene.profile",
+    "profile.updates.expand",
+    "profile.relation.review",
+    "profile.review",
+    "profile.span.review",
+    "fact.row.review",
+    "evidence.chain",
+    "fact.predicates",
+    "fact.corrections.expand",
+    "fact.corrections.curate",
+    "fact.reader",
+    "fact.question",
+    "fact.path.index",
+    "fact.path.rank_fallback",
+    "fact.path.recall",
+    "fact.resolve.compose",
+]
+"plugins/views.mts" = [
+    "sql.directory",
+    "local.directory",
+    "recursive.union",
+    "source.qualified",
+    "summary.index",
+    "markdown.index",
+    "view.service",
+]
+"storage.mts" = [
+    "sqlite.store",
+    "sqlite.vector",
+    "memory.vector",
+]
+"eligibility.mts" = [
+    "model.eligibility",
+]
+"text.mts" = [
+    "overflow.excerpt",
+]
+
+[pending]
