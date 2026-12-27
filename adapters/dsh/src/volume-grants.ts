@@ -247,6 +247,8 @@ export class VolumeGrants {
       if (Buffer.byteLength(req.text ?? "") > 128 * 1024)
         throw Error("单卷配置不能超过 128 KiB");
       const { writable, bind, ...input } = JSON.parse(req.text ?? "{}");
+      if (input.source === "session")
+        throw Error("会话私有卷为内置类型，直接在文件挂载中添加即可");
       if (
         !["folder", "volume"].includes(input.source) &&
         !Object.hasOwn(volumeTypes, input.source)

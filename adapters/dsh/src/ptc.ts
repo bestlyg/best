@@ -97,12 +97,16 @@ export class BestSandboxPtcRuntime extends NodePtcRuntime {
       try {
         await bind(w.stats.id);
         const root = await guest.ready;
+        const guestRoot = await guest.root;
         const path =
           spec.cwd === root ||
           spec.cwd.startsWith(root === "/" ? "/" : root + "/")
             ? logical(w, posix.join(w.cwd, posix.relative(root, spec.cwd)))
             : logical(w, spec.cwd);
-        const cwd = posix.resolve(root, w.cwd === "/" ? "." : "..", "." + path);
+        const cwd =
+          w.cwd !== "/" && (path === w.cwd || path.startsWith(w.cwd + "/"))
+            ? posix.resolve(root, posix.relative(w.cwd, path))
+            : posix.resolve(guestRoot, "." + path);
         return await this.launches.run(guest, () =>
           super.run({
             ...spec,

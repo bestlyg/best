@@ -16,6 +16,7 @@ import {
 } from "./exec-host.js";
 import { workspaceAction } from "./artifacts.js";
 import { terminalBackend } from "./terminal.js";
+import { attachSidebarTerminals } from "./sidebar-terminal.js";
 import type { TerminalSessionService } from "@deepseek-ai/dsh-terminal";
 import { search } from "./search.js";
 import { remote, payload } from "./wire.js";
@@ -270,6 +271,10 @@ function install(ctx: Context, options: HostOptions) {
       ) as unknown as TerminalSessionService;
       sub.effect(() => registry.registerBackend(terminalBackend(host)));
     });
+  if (native || options.ptc === true)
+    attachSidebarTerminals(ctx, host, (session) =>
+      hooks.sandboxPolicy.resolve({ session }),
+    );
   if (!native) {
     new SandboxShell(ctx, host, hooks.sandboxPolicy.defaultMode);
     new SandboxFiles(ctx, host, hooks.sandboxPolicy.defaultMode);

@@ -59,12 +59,16 @@ async def test_bind_rejects_filtered_or_forwarded_views(tmp_path):
     class DerivedLinux(b.LinuxSandboxBackend):
         pass
 
+    class DerivedMacOS(b.MacOSSandboxBackend):
+        pass
+
     volume = b.DirectoryVolume(tmp_path, mode="bind", capabilities=write)
     for options, mounts in [
         ({"permissions": b.SandboxPermissions(deny_read=["/project/secret"])}, {}),
         ({"permissions": b.SandboxPermissions(deny_write=["/project/x"])}, {}),
         ({"workspace_commit": "manual"}, {}),
-        ({"backend": b.MacOSSandboxBackend()}, {}),
+        ({"backend": b.WSLBackend()}, {}),
+        ({"backend": DerivedMacOS()}, {}),
         (
             {
                 "backend": b.SandboxBackend.create(
@@ -110,7 +114,12 @@ async def test_bind_rejects_filtered_or_forwarded_views(tmp_path):
 @pytest.mark.asyncio
 async def test_dynamic_mount_validation_preserves_previous_view(tmp_path):
     for backend, options, reason in [
-        (b.MacOSSandboxBackend(), {}, "local Linux"),
+        (b.WSLBackend(), {}, "local Linux"),
+        (
+            b.MacOSSandboxBackend(),
+            {"mounts": {"/other": b.DirectoryVolume(tmp_path)}},
+            "Overlapping",
+        ),
         (
             b.DockerSandboxBackend(IMAGE),
             {"mounts": {"/other": b.DirectoryVolume(tmp_path)}},
@@ -131,15 +140,19 @@ async def test_dynamic_mount_validation_preserves_previous_view(tmp_path):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("platform", ["linux", "docker"])
+@pytest.mark.parametrize("platform", ["linux", "macos", "docker"])
 async def test_direct_mount_bypasses_staging(platform):
     if platform == "docker" and not os.getenv("BEST_TEST_DOCKER"):
         pytest.skip("needs Docker")
     if platform == "linux" and sys.platform != "linux":
         pytest.skip("needs Linux")
+    if platform == "macos" and sys.platform != "darwin":
+        pytest.skip("needs macOS")
     backend = (
         b.LinuxSandboxBackend()
         if platform == "linux"
+        else b.MacOSSandboxBackend()
+        if platform == "macos"
         else b.DockerSandboxBackend(IMAGE)
     )
     with TemporaryDirectory(dir=Path.home()) as root:
@@ -148,7 +161,7 @@ async def test_direct_mount_bypasses_staging(platform):
         source.mkdir()
         cache.mkdir(mode=0o700)
         (source / "main.sh").write_text(
-            "wc -c < big; echo cached > /cache/file; exit 7"
+            'wc -c < big; echo cached > "${BEST_SANDBOX_ROOT%/}/cache/file"; exit 7'
         )
         with (source / "big").open("wb") as f:
             f.truncate(65 << 20)
@@ -166,12 +179,16 @@ async def test_direct_mount_bypasses_staging(platform):
                 out = await s.run_file("/project/main.sh", cwd="/project")
                 assert out.exit_code == 7 and int(out.stdout) == 65 << 20, out
                 assert (cache / "file").read_text() == "cached\n"
-                assert (await s.bash("touch /project/no")).exit_code != 0
+                assert (
+                    await s.bash('touch "${BEST_SANDBOX_ROOT%/}/project/no"')
+                ).exit_code != 0
                 assert not (source / "no").exists()
             async with box.spawn(
                 permissions=b.SandboxPermissions(deny_write=["/cache"])
             ) as s:
-                out = await s.bash("cat /cache/file; touch /cache/no")
+                out = await s.bash(
+                    'cat "${BEST_SANDBOX_ROOT%/}/cache/file"; touch "${BEST_SANDBOX_ROOT%/}/cache/no"'
+                )
                 assert out.stdout == "cached\n" and out.exit_code != 0
             assert cache.stat().st_mode & 0o777 == 0o700
         finally:

@@ -2,7 +2,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 # Bind 原生目录挂载
 
-仓库有几十万个文件，脚本只想看一个清单。可以在 [DirectoryVolume](./directory) 上设置 `mode="bind"`，由本机的 Bubblewrap 或 Docker 直接挂载源目录。SDK 不列举整棵目录树，不把文件编码到执行请求中，也不在结束后扫描变化。
+仓库有几十万个文件，脚本只想看一个清单。可以在 [DirectoryVolume](./directory) 上设置 `mode="bind"`，由本机的 Bubblewrap、macOS Seatbelt 或 Docker 直接挂载源目录。SDK 不列举整棵目录树，不把文件编码到执行请求中，也不在结束后扫描变化。
 
 默认仍是 `sync`。如果脚本需要逐文件授权、冲突检查或等成功后才发布结果，请用[同步副本](./sync)。
 

@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:RuntimeExecutor -->
 
-类型 · `import type { RuntimeExecutor } from "best-sandbox"` · [源码](https://github.com/bestlyg/best/blob/main/packages/sandbox/typescript/src/session.mts#L52)
+类型 · `import type { RuntimeExecutor } from "best-sandbox"` · [源码](https://github.com/bestlyg/best/blob/main/packages/sandbox/typescript/src/session.mts#L56)
 
 ## 成员与类型
 

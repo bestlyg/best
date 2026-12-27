@@ -23,7 +23,7 @@ export function sourceTitle(source?: VolumeSource) {
         ? "持久数据卷"
         : volumeTypes[source][0];
 }
-export const defaultDshCwd = "/workspace";
+export const defaultDshCwd = "/";
 export const initial: Config = {
   runtimes: ["bash", "ts"],
   workspace_mode: "sync",
@@ -33,6 +33,13 @@ export const initial: Config = {
     macos: { volume_mode: "sync" },
     linux: { volume_mode: "sync" },
     wsl: { volume_mode: "sync" },
+  },
+};
+export const dshInitial: Config = {
+  ...initial,
+  cwd: "/workspace",
+  mounts: {
+    workspace: { type: "session", writable: true },
   },
 };
 export const backendFields = (kind: string): Config =>
@@ -305,17 +312,29 @@ export function decode(source: string): Config {
 }
 
 export function resolveScope(parent: Config, layer: Config) {
-  if (layer.backend === undefined && Object.keys(layer.mounts ?? {}).length)
+  const hasExternal = (mounts?: Config) =>
+    Object.values(mounts ?? {}).some((m) => (m as Config)?.type !== "session");
+  if (layer.backend === undefined && hasExternal(layer.mounts))
     throw Error("挂载目录时请同时声明 sandbox.backend，避免上级切换执行位置");
   if (
     layer.backend !== undefined &&
-    Object.keys(parent.mounts ?? {}).length &&
+    hasExternal(parent.mounts) &&
     layer.mounts === undefined
   )
     throw Error(
       "指定后端时请重新声明挂载，或使用空的 [sandbox.mounts] 清空挂载",
     );
-  return overlaySandbox(parent, layer);
+  const carrySession =
+    layer.backend !== undefined &&
+    !hasExternal(parent.mounts) &&
+    layer.mounts === undefined &&
+    !!parent.mounts;
+  const merged = overlaySandbox(
+    carrySession ? { ...parent, mounts: undefined } : parent,
+    layer,
+  );
+  if (carrySession) merged.mounts = parent.mounts;
+  return merged;
 }
 
 // The form displays inherited values. Persist only groups the owner edited,
@@ -412,7 +431,15 @@ export function issues(
   )
     errors.push("原生 Windows 不支持 file_bytes 或 scratch_bytes");
   const mounts: Record<string, Config> = c.mounts ?? {};
+  let sessionMounts = 0;
   for (const [name, m] of Object.entries(mounts)) {
+    if (m.type === "session") {
+      if (!dsh || volumeNameIssue(name))
+        errors.push("/" + name + " 仅适用于 DSH 会话私有卷");
+      if (++sessionMounts > 1)
+        errors.push("每个配置最多挂载一个会话私有卷");
+      continue;
+    }
     if (m.type !== "directory") {
       if (!allowReferences || volumeNameIssue(name))
         errors.push("/" + name + " 需要宿主授权的数据卷");
@@ -421,8 +448,8 @@ export function issues(
     if (!absolute(m.path) || /^([A-Za-z]:)?[\\/]+$/.test(m.path))
       errors.push("/" + name + " 需指定宿主上的非根绝对目录");
     if (m.mode === "bind") {
-      if (!["linux", "docker", "local"].includes(kind))
-        errors.push("bind 只可用于本机 Linux 或 Docker");
+      if (!["linux", "macos", "docker", "local"].includes(kind))
+        errors.push("bind 只可用于本机 Linux、macOS 或 Docker");
       if (m.writable && c.workspace_commit === "manual")
         errors.push("可写 bind 无法手动提交");
     }

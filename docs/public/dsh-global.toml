@@ -8,8 +8,15 @@ idle_seconds = 300
 default_host = "sandbox"
 show_switcher = true
 
+[sandbox]
+cwd = "/workspace"
+
 [sandbox.backend]
 type = "local"
+
+[sandbox.mounts.workspace]
+type = "session"
+writable = true
 
 [sandbox.limits]
 timeout = 120

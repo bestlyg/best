@@ -14,7 +14,13 @@ import WorkingDirectory from "@deepseek-ai/dsh-working-directory";
 import Prompt from "@deepseek-ai/dsh-system-prompt";
 import * as FsTools from "@deepseek-ai/dsh-tool-fs";
 import * as Bash from "@deepseek-ai/dsh-tool-bash";
-import { checked, decode, serialize, initial } from "@best-sandbox/ui/model";
+import {
+  checked,
+  decode,
+  serialize,
+  initial,
+  dshInitial,
+} from "@best-sandbox/ui/model";
 import * as plugin from "../dist/index.js";
 import { createClient } from "../dist/client-module.js";
 const clientPlugin = createClient({});
@@ -460,7 +466,11 @@ test("trusted directory grants, administrative permissions and output ceiling ap
     );
     const mounts = { data: { type: "directory", path, writable: false } };
     await writeFile(base, serialize({ mounts, limits: { output_bytes: 128 } }));
-    draft = serialize({ ...initial, mounts, limits: { output_bytes: 2048 } });
+    draft = serialize({
+      ...dshInitial,
+      mounts: { ...dshInitial.mounts, ...mounts },
+      limits: { output_bytes: 2048 },
+    });
     return { base, requirements };
   });
   const { revision, restrictions } = (await rpc({ op: "load" })).value;
@@ -568,7 +578,7 @@ test("live usage, volume inventory and effective TOML stay scoped to the origina
   });
   const { value: before } = await rpc({ op: "load" });
   const draft = serialize({
-    ...initial,
+    ...dshInitial,
     limits: { timeout: 55, workspace_bytes: 32768 },
   });
   const projected = decode(
@@ -613,9 +623,13 @@ test("live usage, volume inventory and effective TOML stay scoped to the origina
     text: serialize({ ...initial, limits: { timeout: 2 } }),
   });
   const { value: view } = await rpc({ op: "preview", id: row.id });
-  assert.equal(checked(view.effectiveText).limits.timeout, 8);
+  assert.equal(
+    checked(view.effectiveText, undefined, false, true).limits.timeout,
+    8,
+  );
   assert.deepEqual(
-    checked(view.effectiveText).permissions.effective.filesystem.deny_write,
+    checked(view.effectiveText, undefined, false, true).permissions.effective
+      .filesystem.deny_write,
     ["/reports"],
   );
   assert.ok(!JSON.stringify(view).includes("should not cross"));
@@ -945,6 +959,7 @@ test("a directory is a working volume at any name, without private history or ex
     "workspace",
   );
   const named = await save({
+    cwd: "/workspace",
     mounts: { workspace: { ...mounts.workspace, writable: false } },
   });
   assert.ok(named.value, named.error);
@@ -986,6 +1001,47 @@ test("a directory is a working volume at any name, without private history or ex
   assert.deepEqual(
     (await rpc({ scope: "session:bare", op: "workspace/list" })).value.entries,
     [],
+  );
+  // Omitting both cwd and session mount creates no implicit /workspace volume.
+  const omitted = await save({});
+  assert.ok(omitted.value, omitted.error);
+  assert.equal((await bash("omitted", "printf ok")).stdout.text, "ok");
+  const omittedInfo = (
+    await rpc({ scope: "session:omitted", op: "workspace/info" })
+  ).value;
+  assert.equal(omittedInfo.privateVolume, false);
+  assert.equal(omittedInfo.cwd, "/");
+  assert.deepEqual(
+    (await rpc({ scope: "session:omitted", op: "workspace/list" })).value
+      .entries,
+    [],
+  );
+  // Session private volume works as a regular mount at any name (e.g. /scratch).
+  const customSession = await save({
+    cwd: "/scratch",
+    mounts: { scratch: { type: "session", writable: true } },
+  });
+  assert.ok(customSession.value, customSession.error);
+  assert.equal((await bash("scratch", "printf ok")).stdout.text, "ok");
+  assert.ok(
+    (
+      await rpc({
+        scope: "session:scratch",
+        op: "workspace/upload",
+        id: "note.txt",
+        text: btoa("hello-scratch"),
+      })
+    ).value,
+  );
+  const scratchInfo = (
+    await rpc({ scope: "session:scratch", op: "workspace/info" })
+  ).value;
+  assert.equal(scratchInfo.cwd, "/scratch");
+  assert.equal(scratchInfo.privateVolume, true);
+  assert.equal(scratchInfo.privateMount, "/scratch");
+  assert.equal(
+    (await bash("scratch", "cat note.txt")).stdout.text,
+    "hello-scratch",
   );
 });
 

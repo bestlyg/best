@@ -121,7 +121,7 @@
   min-width: 0;
 }
 .bs-native .bs-scope .bs-choice {
-  max-width: min(100%, 370px);
+  max-width: min(100%, 480px);
   flex-direction: row;
   align-items: center;
   gap: 12px;
@@ -257,7 +257,7 @@
   cursor: pointer;
 }
 .bs-native .bs-scope button span {
-  max-width: 240px;
+  max-width: 340px;
 }
 /* Match the native Files tab under DSH's tab strip, also in a split or float. */
 .bs-work {

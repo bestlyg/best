@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { SandboxHost } from "../dist/index.js";
-import { checked, decode, serialize } from "@best-sandbox/ui/model";
+import { checked, decode, dshInitial, serialize } from "@best-sandbox/ui/model";
 
 async function setup(t, options = {}) {
   const directory = await mkdtemp(join(tmpdir(), "bs-connections-"));
@@ -38,7 +38,12 @@ async function setup(t, options = {}) {
   };
   return { ...open(), open, directory };
 }
-const draft = (type) => serialize({ backend: { type } });
+const draft = (type) =>
+  serialize({
+    cwd: dshInitial.cwd,
+    mounts: dshInitial.mounts,
+    backend: { type },
+  });
 const save = (snapshot, id, settings, apiKey) => ({
   revision: snapshot.management.connections.revision,
   id,
@@ -128,7 +133,7 @@ test("owner connections keep secrets out of scopes and diagnostics, rotate crede
   );
   assert.deepEqual(await keys(), files);
   const text = draft("cube");
-  assert.throws(() => checked(text), /请填写/);
+  assert.throws(() => checked(text, undefined, false, true), /请填写/);
   const saved = await restart("save", { text, revision: edited.revision });
   const preview = await restart("preview", { text: saved.text });
   assert.doesNotMatch(

@@ -170,12 +170,19 @@ for (const backend of ["macos", "docker"])
         base,
         mode: "native",
         presets: {
-          test:
-            '[sandbox.backend]\ntype="' +
-            backend +
-            '"\n' +
-            backendToml +
-            volume,
+          test: [
+            "[sandbox]",
+            'cwd="/workspace"',
+            "[sandbox.backend]",
+            'type="' + backend + '"',
+            backendToml.trim(),
+            "[sandbox.mounts.workspace]",
+            'type="session"',
+            "writable=true",
+            volume.trim(),
+          ]
+            .filter(Boolean)
+            .join(String.fromCharCode(10)),
         },
       });
       t.after(async () => {

@@ -455,6 +455,9 @@ def seatbelt(root, cfg, python, node):
         "(allow process-exec process-fork sysctl-read file-read-metadata)",
         "(allow signal (target same-sandbox))",
         '(allow file-write* (literal "/dev/null"))',
+        "(allow pseudo-tty)",
+        '(allow file-read* file-write* file-ioctl (literal "/dev/ptmx") (literal "/dev/tty"))',
+        '(allow file-read* file-write* file-ioctl (require-all (regex #"^/dev/ttys[0-9]+$") (extension "com.apple.sandbox.pty")))',
     ]
 
     def rule(p, mode="allow file-read*", kind="subpath"):
@@ -500,7 +503,11 @@ def seatbelt(root, cfg, python, node):
         )
     rule(tmp, "allow file-write*")
     for key, m in cfg["mounts"].items():
-        if m["writable"]:
+        if m["mode"] == "bind":
+            rule(m["source"], "allow file-read*")
+            if m["writable"]:
+                rule(m["source"], "allow file-write*")
+        elif m["writable"]:
             rule(view / key, "allow file-write*")
     for path in cfg["denyWrite"]:
         rule(view / path.lstrip("/"), "deny file-write*")
@@ -1069,7 +1076,7 @@ def execute(cfg, container):
                     check(mode == "bind" or "source" not in m, "Invalid bind")
                     if mode == "bind":
                         check(
-                            backend in ("linux", "docker")
+                            backend in ("linux", "macos", "docker")
                             and ("--local-bind" in sys.argv or container.persist)
                             and Path(m["source"]).is_absolute()
                             and Path(m["source"]).resolve(strict=True)
@@ -1077,6 +1084,8 @@ def execute(cfg, container):
                             and m["source"] != "/",
                             "Invalid bind",
                         )
+                        if backend == "macos":
+                            os.symlink(m["source"], p)
                         continue
                     if WINDOWS and backend == "winfsp" and mode == "fuse":
                         ops, refs = fuse_service(

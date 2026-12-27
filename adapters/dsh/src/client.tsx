@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { SandboxConfigurator, type ConsoleHost } from "@best-sandbox/ui";
 import type { Context } from "@deepseek-ai/cordis";
 import { controls } from "./skin.js";
@@ -20,12 +21,20 @@ const workspace = {
 type Picker = NonNullable<
   React.ComponentProps<typeof SandboxConfigurator>["directoryPicker"]
 >;
+type SessionRow = {
+  id?: string;
+  title?: string;
+  displayTitle?: string;
+};
 type PageProps = {
   renderFactorySlot?: (
     name: "directory.browser",
     props: Parameters<Picker>[0],
     options: { fallback: React.ReactNode },
   ) => React.ReactNode;
+  useSessions?: <T>(
+    selector: (state: { byId: Record<string, SessionRow> }) => T,
+  ) => T;
 };
 type Client = {
   inject(names: string[], fn: (scope: Client) => void): unknown;
@@ -122,8 +131,26 @@ export async function apply(context: Context) {
           );
         }
       });
-      function Page({ renderFactorySlot }: PageProps = {}) {
-        return (
+      function SessionTitles({
+        useSessions,
+        render,
+      }: {
+        useSessions: NonNullable<PageProps["useSessions"]>;
+        render: (titles: Record<string, string>) => React.ReactElement;
+      }) {
+        const byId = useSessions((state) => state.byId);
+        const titles = useMemo(() => {
+          const map: Record<string, string> = {};
+          for (const [id, row] of Object.entries(byId ?? {})) {
+            const label = (row?.title || row?.displayTitle || "").trim();
+            if (label && label !== id) map[id] = label;
+          }
+          return map;
+        }, [byId]);
+        return render(titles);
+      }
+      function Page({ renderFactorySlot, useSessions }: PageProps = {}) {
+        const content = (sessionTitles?: Record<string, string>) => (
           <div
             style={{
               height: "100%",
@@ -136,6 +163,7 @@ export async function apply(context: Context) {
             <SandboxConfigurator
               host={host}
               controls={controls}
+              sessionTitles={sessionTitles}
               directoryPicker={
                 renderFactorySlot &&
                 ((props) =>
@@ -149,6 +177,11 @@ export async function apply(context: Context) {
               }
             />
           </div>
+        );
+        return useSessions ? (
+          <SessionTitles useSessions={useSessions} render={content} />
+        ) : (
+          content()
         );
       }
       function Icon() {

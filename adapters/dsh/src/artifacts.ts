@@ -40,9 +40,10 @@ export async function workspaceAction(
         host.occupied(session) ||
         (!!live &&
           (live.busy > 0 ||
-            (!!live.stats.running && !live.guest?.workers.size))),
+            (!!live.stats.running && !live.guest))),
       cwd: live?.cwd,
       privateVolume: !!live?.journal,
+      privateMount: live?.privateMount,
       canUpload: !!live?.capabilities.create,
       last: (await live?.journal?.list())?.[0]?.time,
     };
@@ -62,17 +63,23 @@ export async function workspaceAction(
     session,
     async (w) => {
       const browsing = op === "workspace/list" || op === "workspace/download";
-      const { cwd, journal } = w;
-      if (!browsing && op !== "workspace/upload" && !journal)
+      const { cwd, journal, privateMount } = w;
+      const privateWritable =
+        !!privateMount &&
+        !w.session.scope.permissions.denies(privateMount) &&
+        !w.session.scope.permissions.denies(privateMount, true);
+      if (!browsing && op !== "workspace/upload" && (!journal || !privateMount))
         throw Error("只有会话私有卷支持历史恢复和清空");
-      if (!browsing && !w.capabilities.create) throw Error("工作区只读");
-      if (
-        w.guest &&
-        w.guest.workers.size &&
-        !w.busy &&
-        !host.occupied(session)
-      ) {
-        if (!browsing) await w.stop?.();
+      if (op === "workspace/upload" && !w.capabilities.create)
+        throw Error("工作区只读");
+      if (!browsing && op !== "workspace/upload" && !privateWritable)
+        throw Error("会话私有卷只读");
+      if (w.guest && !w.busy && !host.occupied(session)) {
+        if (!browsing) {
+          if (w.guest.terminals.size)
+            throw Error("请先关闭终端再修改或恢复工作区");
+          await w.stop?.();
+        }
       } else if (w.stop || w.stats.running)
         throw Error("执行环境正在使用中，请等待本轮完成或关闭终端");
       return serial(w, async () => {
@@ -172,12 +179,12 @@ export async function workspaceAction(
           )
             throw Error("超过上传或工作区上限");
           await vfs.upload(path, bytes, { exclusive: true });
-        } else if (!journal) throw Error("仅会话私有卷可用");
+        } else if (!journal || !privateMount) throw Error("仅会话私有卷可用");
         else if (
           [
             ...w.session.scope.permissions.denyRead,
             ...w.session.scope.permissions.denyWrite,
-          ].some((p) => p.startsWith(cwd + "/"))
+          ].some((p) => p.startsWith(privateMount + "/"))
         ) {
           throw Error("部分工作区受保护，禁止整卷恢复或清理");
         } else if (op === "workspace/restore" && id) {
@@ -190,7 +197,7 @@ export async function workspaceAction(
             await journal.empty(
               w.session,
               await empty.spawn({
-                mounts: { [cwd]: new MemoryVolume() },
+                mounts: { [privateMount]: new MemoryVolume() },
               }),
             );
           } finally {

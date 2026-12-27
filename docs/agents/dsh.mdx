@@ -64,7 +64,7 @@ pnpm run test:console
 pnpm run pack:dsh
 ```
 
-直接使用 Web 时见[本地安装](./dsh-native#在-web-profile-中启用)。手动组合的项目采用 `pnpm add @best-sandbox/dsh@0.11.3`，本地构建则需将两个直接依赖 `best-sandbox`、`@best-sandbox/ui` 通过 pnpm overrides 指向同批压缩包。使用与宿主匹配的 DSH peer 依赖。将插件加入你控制的宿主组合，保留 Typert、Gateway、`sandboxPolicy`、原始工具和审批服务。只有手动接入 Provider 时才移除占用 `shell` 或 `fs` 的提供方，如 `dsh-bash-sandbox`、`dsh-pwsh-sandbox`、`dsh-fs-sandbox`。重复注册会报错。
+直接使用 Web 时见[本地安装](./dsh-native#在-web-profile-中启用)。手动组合的项目采用 `pnpm add @best-sandbox/dsh@0.11.4`，本地构建则需将两个直接依赖 `best-sandbox`、`@best-sandbox/ui` 通过 pnpm overrides 指向同批压缩包。使用与宿主匹配的 DSH peer 依赖。将插件加入你控制的宿主组合，保留 Typert、Gateway、`sandboxPolicy`、原始工具和审批服务。只有手动接入 Provider 时才移除占用 `shell` 或 `fs` 的提供方，如 `dsh-bash-sandbox`、`dsh-pwsh-sandbox`、`dsh-fs-sandbox`。重复注册会报错。
 
 ```ts
 // Host 插件入口。ctx 是已有的 Cordis 上下文。
@@ -204,9 +204,10 @@ wc -l ../input/orders.csv > ../results/row-count.txt
 
 | `[sandbox]` 中的 `cwd` | 启动行为 | 文件如何保留 |
 |---|---|---|
-| 省略 | 优先使用已挂载的 `/workspace`。没有这个挂载时，DSH 创建会话私有内存卷 | 只有 DSH 创建的私有卷自动保存检查点 |
-| `"/project"` 或其他卷根路径 | 使用对应的已挂载卷，不额外创建私有卷。包括显式写出的 `"/workspace"`，缺少挂载会报错 | 由所选卷决定。持久目录可以跨会话共享，自建内存卷不会因选为工作目录而获得历史 |
-| `"/"` | 从来宾根目录启动，允许零个用户卷 | 没有默认写入卷。可用 `project/input.txt` 访问已挂载的 `/project` |
+| 省略或 `"/"` | 从来宾根目录 `/` 启动，允许零个用户卷，不会隐式创建任何卷 | 没有默认写入卷。可用 `project/input.txt` 访问已挂载的 `/project` |
+| `"/project"`、 `"/workspace"` 或其他卷根路径 | 使用对应的已挂载卷，缺少挂载会报错 | 由所选卷类型决定。仅显式挂载的 `type = "session"`（会话私有卷）自动保存检查点历史，支持恢复、清空与 Fork 复制 |
+
+首次安装的新 profile 在默认全局配置中会显式包含一个挂在 `/workspace` 的 `type = "session"` 会话私有卷并将 `cwd` 设为 `"/workspace"`。它可以像其他数据卷一样随时移除、切换读写权限，或在「文件挂载 → 添加会话私有卷」中挂载到任意卷名（如 `/scratch`）。
 
 例如，先在页面授权名为 `project` 的文件夹，再在草稿中选中它。以下配置假设管理员已允许该目录写入，路径要与授权内容一致。
 

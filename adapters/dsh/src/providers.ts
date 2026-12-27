@@ -267,13 +267,15 @@ export class SandboxFiles extends FileSystem {
         if (
           meta.size !== undefined &&
           meta.version &&
-          (w.journal || !p.startsWith(w.cwd + "/") || !w.capabilities.writable)
+          ((w.privateMount && p.startsWith(w.privateMount + "/")) ||
+            !p.startsWith(w.cwd + "/") ||
+            !w.capabilities.writable)
         )
           return {
             type: "file",
             size: meta.size,
             version:
-              w.journal && p.startsWith(w.cwd + "/")
+              w.privateMount && p.startsWith(w.privateMount + "/")
                 ? FsVersion(meta.version)
                 : version(meta.version),
           };

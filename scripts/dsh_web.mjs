@@ -25,6 +25,7 @@ const packs = resolve(process.argv[2] || "dist/console-packs");
 const base = realpathSync(mkdtempSync(join(tmpdir(), "bs-dsh-web-")));
 const folder = realpathSync(mkdtempSync(join(tmpdir(), "bs-dsh-input-")));
 const singleRoot = realpathSync(mkdtempSync(join(tmpdir(), "bs-dsh-single-")));
+const directRoot = realpathSync(mkdtempSync(join(tmpdir(), "bs-dsh-direct-")));
 const project = join(base, "project"),
   profile = join(base, "profiles/web");
 const output = process.env.DSH_SHOTS;
@@ -186,7 +187,7 @@ async function listen(service) {
 }
 async function until(fn, description) {
   for (let i = 0; i < 300; i++) {
-    if (fn()) return;
+    if (await fn()) return;
     await wait(100);
   }
   throw Error("Timeout: " + description);
@@ -804,6 +805,56 @@ async function verify() {
   console.log(
     "docked workspace, nested folders, upload, preview, download, history, restore, release, dark and mobile passed",
   );
+  // Open DSH's native right-sidebar terminal in sandbox mode and verify
+  // direct sandbox bash connectivity plus concurrent Agent bash tool execution.
+  await p.keyboard.press("Control+Backquote");
+  const terminal = p.locator("[data-sidebar-terminal]");
+  await terminal.waitFor();
+  const termInput = terminal.locator("textarea");
+  await termInput.waitFor();
+  await until(
+    async () => !(await termInput.isDisabled().catch(() => true)),
+    "sidebar terminal writable",
+  );
+  await wait(300);
+  await termInput.focus();
+  await p.keyboard.type(
+    "echo SIDEBAR-BASH-OK > sidebar.txt && test ! -f local-only.txt && echo ISOLATED-OK",
+  );
+  await p.keyboard.press("Enter");
+  await until(
+    async () => (await terminal.innerText()).includes("ISOLATED-OK"),
+    "sidebar terminal isolated bash output",
+  );
+  assert.ok(!existsSync(join(project, "sidebar.txt")));
+  await submit(
+    [
+      [
+        "bash",
+        {
+          command: "cat sidebar.txt && echo FROM-AGENT-BASH > from-agent.txt",
+          description: "Run bash while sandbox sidebar terminal is open",
+        },
+      ],
+    ],
+    "QA concurrent bash with sidebar terminal",
+  );
+  await until(() => results.length === 1, "concurrent bash result");
+  assert.ok(!results[0].is_error, results[0].content[0].text.slice(0, 150));
+  assert.match(results[0].content[0].text, /SIDEBAR-BASH-OK/);
+  await exact("QA complete").waitFor();
+  await termInput.focus();
+  await p.keyboard.type("cat from-agent.txt && exit");
+  await p.keyboard.press("Enter");
+  await until(
+    async () => (await terminal.innerText()).includes("FROM-AGENT-BASH"),
+    "sidebar terminal sees agent bash output",
+  );
+  await p.getByText(/已退出/).waitFor();
+  await collapse();
+  console.log(
+    "sidebar terminal direct sandbox bash and concurrent agent bash passed",
+  );
   await exact("沙盒配置").click();
   await exact("基础配置").waitFor();
   await shot("config");
@@ -895,7 +946,7 @@ async function verify() {
   assert.ok(await exact("保存配置").isDisabled());
   await exact("补充授权").click();
   assert.equal(await p.getByLabel("文件夹路径").inputValue(), imported);
-  assert.equal(await p.getByLabel("数据卷名称").inputValue(), "inbox");
+  assert.equal(await p.getByLabel("沙盒挂载目录名").inputValue(), "inbox");
   await exact("授权并加入草稿").click();
   await exact("取消").click();
   await exact("/inbox · 未授权").waitFor();
@@ -914,7 +965,7 @@ async function verify() {
     decode(await downloadToml("下载 TOML")).mounts.inbox.writable,
     false,
   );
-  assert.equal(current().mounts, undefined);
+  assert.equal(current().mounts?.inbox, undefined);
   await p
     .locator(".bs-volume")
     .filter({ hasText: "/inbox" })
@@ -931,7 +982,16 @@ async function verify() {
   console.log(
     "imported directory requires owner confirmation and reattaches read-only",
   );
-  const draft = "[sandbox.limits]\ntimeout = 12\n";
+  const draft = [
+    "[sandbox]",
+    'cwd = "/workspace"',
+    "[sandbox.mounts.workspace]",
+    'type = "session"',
+    "writable = true",
+    "[sandbox.limits]",
+    "timeout = 12",
+    "",
+  ].join(String.fromCharCode(10));
   await importToml(draft);
   await exact("编辑 TOML").waitFor();
   const exported = await downloadToml("下载 TOML");
@@ -982,13 +1042,15 @@ async function verify() {
     await p.getByRole("dialog").waitFor({ state: "hidden" });
     assert.equal(await pathInput.inputValue(), folder);
   } else await pathInput.fill(folder);
-  await p.getByLabel("数据卷名称").fill("input");
+  await p.getByLabel("沙盒挂载目录名").fill("input");
   await shot("volume-folder");
   await exact("授权并加入草稿").click();
   await exact("确认").click();
   await exact("/input · 宿主文件夹").waitFor();
   await exact("新建数据卷").click();
-  await p.getByLabel("数据卷名称").fill("results");
+  await button(/^数据卷类型 ·/).click();
+  await exact("持久数据卷").click();
+  await p.getByLabel("沙盒挂载目录名").fill("results");
   await exact("允许申请写入").click();
   await shot("volume-create");
   await exact("仅授权").click();
@@ -1029,7 +1091,7 @@ async function verify() {
     await exact("新建数据卷").click();
     await button(/^数据卷类型 ·/).click();
     await exact(label).click();
-    await p.getByLabel("数据卷名称").fill(name);
+    await p.getByLabel("沙盒挂载目录名").fill(name);
     await fill();
     await exact("授权并加入草稿").click();
     await exact("确认").click();
@@ -1083,6 +1145,51 @@ async function verify() {
   await p.getByText(/已撤销授权/).waitFor();
   await resultsRow.waitFor({ state: "hidden" });
   assert.ok(existsSync(join(base, "state", "volumes", "results")));
+  if (process.platform === "darwin") {
+    await exact("添加文件夹").click();
+    await p.getByLabel("文件夹路径").fill(directRoot);
+    await p.getByLabel("沙盒挂载目录名").fill("direct");
+    await exact("允许整卷直挂").click();
+    await exact("授权并加入草稿").click();
+    await exact("确认").click();
+    const directRow = p.locator(".bs-volume").filter({ hasText: "/direct" });
+    await directRow.waitFor();
+    await directRow.getByRole("button", { name: /^访问方式 ·/ }).click();
+    await exact("Bind · 直接挂载").click();
+    await exact("保存配置").click();
+    await p.getByText(/已保存全局配置/).waitFor();
+    await directRow.getByText("移除挂载").click();
+    await exact("保存配置").click();
+    await p.getByText(/已保存全局配置/).waitFor();
+    await directRow.getByText("撤销授权").click();
+    await exact("确认").click();
+    await directRow.waitFor({ state: "hidden" });
+    console.log("macOS standard bind directory mount UI passed");
+  }
+  // Verify built-in session private volume is managed as a regular mount.
+  const defaultWsRow = p
+    .locator(".bs-volume")
+    .filter({ hasText: "/workspace · 会话私有卷" });
+  await defaultWsRow.getByText("移除挂载").click();
+  await defaultWsRow.waitFor({ state: "hidden" });
+  await exact("添加会话私有卷").click();
+  await p.getByLabel("沙盒挂载目录名").fill("scratch");
+  await exact("加入草稿").click();
+  const scratchRow = p.locator(".bs-volume").filter({ hasText: "/scratch" });
+  await scratchRow.waitFor();
+  await button(/^默认工作目录 ·/).click();
+  await exact("/scratch").click();
+  assert.equal(decode(await downloadToml("下载 TOML")).cwd, "/scratch");
+  assert.equal(
+    decode(await downloadToml("下载 TOML")).mounts.scratch.type,
+    "session",
+  );
+  await scratchRow.getByText("移除挂载").click();
+  await scratchRow.waitFor({ state: "hidden" });
+  assert.equal(decode(await downloadToml("下载 TOML")).cwd, "/");
+  await exact("重新加载").click();
+  await exact("确认").click();
+  await defaultWsRow.waitFor();
   console.log(
     "folder selection, owner grants, named volume, read/write, unmount and revoke passed",
   );
@@ -1090,7 +1197,7 @@ async function verify() {
   await exact("新建数据卷").click();
   await button(/^数据卷类型 ·/).click();
   await exact("S3 对象存储").click();
-  await p.getByLabel("数据卷名称").fill("reports");
+  await p.getByLabel("沙盒挂载目录名").fill("reports");
   await shot("volume-mobile");
   assert.ok(
     await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
@@ -1119,6 +1226,17 @@ async function verify() {
   await shot("dark");
   // Editing one field must not copy the global host, backend or grants.
   await button(/^配置范围 ·/).click();
+  const scopeSearch = p.getByRole("searchbox", {
+    name: "搜索会话标题、ID 或工作区",
+  });
+  await scopeSearch.waitFor();
+  await scopeSearch.fill("QA session");
+  await p
+    .getByRole("menuitem")
+    .filter({ hasText: /^会话 · QA session/ })
+    .first()
+    .waitFor();
+  await scopeSearch.fill("工作区");
   await p
     .getByText(/^工作区 ·/)
     .filter({ visible: true })
@@ -1173,5 +1291,6 @@ try {
   server.close();
   rmSync(base, { recursive: true, force: true });
   rmSync(singleRoot, { recursive: true, force: true });
+  rmSync(directRoot, { recursive: true, force: true });
   rmSync(folder, { recursive: true, force: true });
 }

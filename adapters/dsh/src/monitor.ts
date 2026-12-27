@@ -141,7 +141,7 @@ export function volumeInfo(
           : mode,
       type:
         source instanceof PrivateMemoryVolume
-          ? "Memory"
+          ? sourceTitle("session")
           : spec && spec.type !== "directory"
             ? sourceTitle(spec.type)
             : spec

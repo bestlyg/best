@@ -87,16 +87,23 @@ export async function nativeBash(
   if (cap.sandbox?.enforcement !== "none" || cap.sandbox.runners?.length !== 0)
     return next();
   const ready = await guest.ready;
+  const guestRoot = await guest.root;
   const base = target.cwd ?? cap.cwd;
-  if (
-    cap.cwd !== ready ||
-    base !== ready ||
-    (w.cwd !== "/" && posix.basename(ready) !== w.cwd.slice(1))
-  )
+  if (cap.cwd !== ready || base !== ready)
     throw Error("来宾工作目录与当前会话不一致");
   const cwd = posix.resolve(base, args.workdir ?? ".");
-  const logical =
-    "/" + posix.relative(w.cwd === "/" ? ready : posix.dirname(ready), cwd);
+  const under = (parent: string, child: string) =>
+    child === parent || child.startsWith(parent === "/" ? "/" : parent + "/");
+  let logical: string;
+  if (w.cwd !== "/" && under(ready, cwd)) {
+    const rel = posix.relative(ready, cwd);
+    logical = rel ? posix.join(w.cwd, rel) : w.cwd;
+  } else if (under(guestRoot, cwd)) {
+    const rel = posix.relative(guestRoot, cwd);
+    logical = rel ? "/" + rel : "/";
+  } else {
+    throw Error("Bash 工作目录超出已授权挂载");
+  }
   const root = "/" + logical.split("/")[1];
   if (
     (!(w.cwd === "/" && logical === "/") && !w.stats.mounts.includes(root)) ||

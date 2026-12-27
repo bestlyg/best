@@ -884,6 +884,9 @@ function seatbelt(root: string, cfg: Config, python?: string) {
     "(allow process-exec process-fork sysctl-read file-read-metadata)",
     "(allow signal (target same-sandbox))",
     '(allow file-write* (literal "/dev/null"))',
+    "(allow pseudo-tty)",
+    '(allow file-read* file-write* file-ioctl (literal "/dev/ptmx") (literal "/dev/tty"))',
+    '(allow file-read* file-write* file-ioctl (require-all (regex #"^/dev/ttys[0-9]+$") (extension "com.apple.sandbox.pty")))',
   ];
   const rule = (p: string, mode = "allow file-read*", kind = "subpath") =>
     policy.push("(" + mode + " (" + kind + " " + JSON.stringify(p) + "))");
@@ -935,8 +938,14 @@ function seatbelt(root: string, cfg: Config, python?: string) {
         ")))",
     );
   rule(tmp, "allow file-write*");
-  for (const [key, m] of Object.entries(cfg.mounts))
-    if (m.writable) rule(join(view, key), "allow file-write*");
+  for (const [key, m] of Object.entries(cfg.mounts)) {
+    if (m.mode === "bind") {
+      rule(m.source, "allow file-read*");
+      if (m.writable) rule(m.source, "allow file-write*");
+    } else if (m.writable) {
+      rule(join(view, key), "allow file-write*");
+    }
+  }
   for (const path of cfg.denyWrite) rule(join(view, path), "deny file-write*");
   return ["/usr/bin/sandbox-exec", "-p", policy.join("\n")];
 }
@@ -1506,13 +1515,14 @@ async function execute(cfg: Config): Promise<BackendReply> {
         check(m.mode === "bind" || !("source" in m), "Invalid bind");
         if (m.mode === "bind") {
           check(
-            (docker || cfg.backend === "linux") &&
+            (docker || cfg.backend === "linux" || cfg.backend === "macos") &&
               (dockerSession || process.argv.includes("--local-bind")) &&
               isAbsolute(m.source) &&
               m.source !== "/" &&
               fs.realpathSync(m.source) === m.source,
             "Invalid bind",
           );
+          if (cfg.backend === "macos") fs.symlinkSync(m.source, p);
           continue;
         }
         if (win && profile && m.mode === "fuse" && cfg.backend === "winfsp") {

@@ -40,9 +40,20 @@ function Choice({
   names,
   change,
   choices,
+  searchPlaceholder,
 }: ComponentProps<Controls["choice"]>) {
   const [open, set] = useState(false);
+  const [query, setQuery] = useState("");
   const title = (v: string) => (Object.hasOwn(names, v) ? names[v] : v);
+  const tokens = searchPlaceholder
+    ? query.trim().toLowerCase().split(/\s+/).filter(Boolean)
+    : [];
+  const visible = tokens.length
+    ? choices.filter((id) => {
+        const haystack = (title(id) + " " + id).toLowerCase();
+        return tokens.every((t) => haystack.includes(t));
+      })
+    : choices;
   return (
     <div className="bs-choice">
       <span>{label}</span>
@@ -51,12 +62,28 @@ function Choice({
         portal
         minWidthFromAnchor
         selectedId={value}
-        items={choices.map((id) => ({ id, label: title(id) }))}
+        maxVisibleRows={searchPlaceholder ? 12 : undefined}
+        search={
+          searchPlaceholder
+            ? {
+                label: searchPlaceholder,
+                clearLabel: "清除",
+                value: query,
+                onChange: setQuery,
+                emptyMessage: "没有匹配的配置范围",
+              }
+            : undefined
+        }
+        items={visible.map((id) => ({ id, label: title(id) }))}
         onSelect={(id) => {
           set(false);
+          setQuery("");
           change(id);
         }}
-        onClose={() => set(false)}
+        onClose={() => {
+          set(false);
+          setQuery("");
+        }}
         anchor={
           <Button
             size="sm"

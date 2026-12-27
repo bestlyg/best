@@ -154,7 +154,11 @@ class SandboxSession:
 
     def _plan_mounts(self, volumes):
         """Validate the entire candidate before exposing any new host directory."""
-        from .backends import DockerSandboxBackend, LinuxSandboxBackend
+        from .backends import (
+            DockerSandboxBackend,
+            LinuxSandboxBackend,
+            MacOSSandboxBackend,
+        )
 
         permissions = self.scope.permissions
         backend = self.owner.backend
@@ -184,9 +188,12 @@ class SandboxSession:
                 continue
             if type(self.owner.backend) not in (
                 LinuxSandboxBackend,
+                MacOSSandboxBackend,
                 DockerSandboxBackend,
             ):
-                raise ValueError("bind requires a local Linux or Docker backend")
+                raise ValueError(
+                    "bind requires a local Linux, macOS or Docker backend"
+                )
             if type(volume) is not DirectoryVolume or volume.capabilities not in (
                 VolumeCapabilities.read_only(),
                 VolumeCapabilities.read_write(),

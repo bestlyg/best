@@ -18,9 +18,20 @@ import {
 } from "best-sandbox";
 import { join } from "node:path";
 import { lstat } from "node:fs/promises";
+import {
+  handleExec,
+  handleTerminal,
+  handleTerminalEnv,
+  handleWhich,
+  killAllTerminals,
+} from "./guest-pty.js";
 
 const root = process.env.BEST_SANDBOX_ROOT!;
 if (!root) throw Error("Missing sandbox root");
+const initialCwd = process.argv[4];
+if (initialCwd && initialCwd !== "/") {
+  process.chdir(join(root, validateVolumePath(initialCwd.slice(1))));
+}
 const volumes = new Map<string, DirectoryVolume>();
 function volume(name: string) {
   if (!/^[-a-zA-Z0-9_.]+$/.test(name) || name === "dsh-runtime")
@@ -219,6 +230,23 @@ server.on("stream", (stream, headers) => {
     });
     return;
   }
+  if (path === "/terminal-env" || path === "/which" || path === "/exec") {
+    const work =
+      path === "/terminal-env"
+        ? handleTerminalEnv(stream)
+        : path === "/which"
+          ? handleWhich(stream)
+          : handleExec(stream, root, children, kill);
+    void work.catch(() => {
+      if (stream.destroyed) return;
+      if (!stream.headersSent) stream.respond({ ":status": 400 });
+      stream.end();
+    });
+    return;
+  }
+  if (path === "/terminal")
+    return handleTerminal(stream, root, children, kill);
+  if (path === "/root") return stream.end(root);
   if (path === "/cwd") return stream.end(process.cwd());
   if (path === "/daemon") {
     const child = start([
@@ -291,6 +319,7 @@ server.on("stream", (stream, headers) => {
 });
 const pipe = Duplex.from({ readable: process.stdin, writable: process.stdout });
 function end() {
+  killAllTerminals();
   for (const child of children) kill(child);
   pipe.destroy();
 }

@@ -12,7 +12,7 @@ import {
 } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
-import { serialize, initial } from "@best-sandbox/ui/model";
+import { serialize, initial, dshInitial } from "@best-sandbox/ui/model";
 import { SandboxHost } from "../dist/host.js";
 
 const scope = "global";
@@ -43,18 +43,21 @@ async function setup(t, parent = tmpdir()) {
 }
 function config(grants, writable = false) {
   return serialize({
-    ...initial,
-    mounts: Object.fromEntries(
-      grants.map((g) => [
-        g.name,
-        {
-          type: "directory",
-          path: g.path,
-          writable: writable && g.writable,
-          mode: "sync",
-        },
-      ]),
-    ),
+    ...dshInitial,
+    mounts: {
+      ...dshInitial.mounts,
+      ...Object.fromEntries(
+        grants.map((g) => [
+          g.name,
+          {
+            type: "directory",
+            path: g.path,
+            writable: writable && g.writable,
+            mode: "sync",
+          },
+        ]),
+      ),
+    },
   });
 }
 
@@ -228,6 +231,54 @@ test("deployment grants stay pinned and private volume catalogs follow ownerKey"
   }
 });
 test(
+  "macOS maps a read-only host folder and a writable named volume via standard bind grants and supports bind cwd in guest",
+  { skip: process.platform !== "darwin" },
+  async (t) => {
+    const { host, input, request, change } = await setup(t);
+    await change("project", { source: "folder", path: input, bind: true });
+    await change("output", { source: "volume", writable: true, bind: true });
+    const { revision, management } = await request("load");
+    const output = management.mounts.find((g) => g.name === "output").path;
+    const text = serialize({
+      backend: { type: "macos" },
+      cwd: "/output",
+      mounts: {
+        project: { type: "directory", path: input, mode: "bind" },
+        output: {
+          type: "directory",
+          path: output,
+          writable: true,
+          mode: "bind",
+        },
+      },
+    });
+    await request("save", { revision, text });
+    host.attach({
+      sessionId: "macos-bind",
+      workspaceRoot: input,
+      mode: "danger-full-access",
+    });
+    await host.withSession("macos-bind", async (w) => {
+      const guest = await host.guest(w);
+      const readyCwd = await guest.ready;
+      assert.equal(readyCwd, output);
+      const result = await guest.view.bash(
+        {
+          command:
+            '! touch "${BEST_SANDBOX_ROOT%/}/project/blocked" && cat "${BEST_SANDBOX_ROOT%/}/project/sample.txt" > copy',
+          timeoutMs: 10000,
+          stdoutMaxBytes: 65536,
+        },
+        "/output",
+        AbortSignal.timeout(10000),
+      );
+      assert.equal(result.exitCode, 0, result.stderr);
+      assert.equal(await readFile(join(output, "copy"), "utf8"), "input");
+    });
+  },
+);
+
+test(
   "Docker maps a read-only host folder and a writable named volume only with explicit bind grants",
   { skip: !process.env.BEST_TEST_DOCKER },
   async (t) => {
@@ -278,13 +329,16 @@ test(
 
 function refs(mounts) {
   return serialize({
-    ...initial,
-    mounts: Object.fromEntries(
-      Object.entries(mounts).map(([name, type]) => [
-        name,
-        typeof type === "string" ? { type } : type,
-      ]),
-    ),
+    ...dshInitial,
+    mounts: {
+      ...dshInitial.mounts,
+      ...Object.fromEntries(
+        Object.entries(mounts).map(([name, type]) => [
+          name,
+          typeof type === "string" ? { type } : type,
+        ]),
+      ),
+    },
   });
 }
 test("typed views attach only selected roots, preserve SQLite and isolate memory across pooled sessions", async (t) => {

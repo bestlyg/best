@@ -96,8 +96,10 @@ writable = true`,
   const mounts = { "/project": new b.DirectoryVolume(dir, rw) };
   class DerivedDocker extends b.DockerSandboxBackend {}
   class DerivedLinux extends b.LinuxSandboxBackend {}
+  class DerivedMacOS extends b.MacOSSandboxBackend {}
   for (const backend of [
-    new b.MacOSSandboxBackend(),
+    new b.WSLBackend(),
+    new DerivedMacOS(),
     new DerivedDocker(image),
     new DerivedLinux(),
   ]) {
@@ -121,7 +123,12 @@ writable = true`,
 test("a rejected dynamic mount keeps the previous view", async (t) => {
   const dir = await root(t);
   for (const [backend, options, reason] of [
-    [new b.MacOSSandboxBackend(), {}, /local Linux/],
+    [new b.WSLBackend(), {}, /local Linux/],
+    [
+      new b.MacOSSandboxBackend(),
+      { mounts: { "/other": new b.DirectoryVolume(dir) } },
+      /Overlapping/,
+    ],
     [
       new b.DockerSandboxBackend(image),
       { mounts: { "/other": new b.DirectoryVolume(dir) } },
@@ -144,12 +151,17 @@ test("a rejected dynamic mount keeps the previous view", async (t) => {
   }
 });
 
-for (const platform of ["linux", "docker"])
+for (const platform of ["linux", "macos", "docker"])
   test(
     platform +
       " bind bypasses staging for large files and persists a private cache",
     {
-      skip: platform === "docker" ? !docker : process.platform !== "linux",
+      skip:
+        platform === "docker"
+          ? !docker
+          : platform === "macos"
+            ? process.platform !== "darwin"
+            : process.platform !== "linux",
     },
     async (t) => {
       const dir = await root(t);
@@ -161,13 +173,15 @@ for (const platform of ["linux", "docker"])
       await truncate(join(project, "big"), 65 << 20);
       await writeFile(
         join(project, "main.sh"),
-        "wc -c < big; echo cached > /cache/file; exit 7",
+        'wc -c < big; echo cached > "${BEST_SANDBOX_ROOT%/}/cache/file"; exit 7',
       );
       const box = b.Sandbox.create({
         backend:
           platform === "docker"
             ? new b.DockerSandboxBackend(image)
-            : new b.LinuxSandboxBackend(),
+            : platform === "macos"
+              ? new b.MacOSSandboxBackend()
+              : new b.LinuxSandboxBackend(),
         mounts: {
           "/cache": new b.DirectoryVolume(cache, rw),
         },
@@ -186,11 +200,16 @@ for (const platform of ["linux", "docker"])
       assert.equal(out.exitCode, 7, out.stderr);
       assert.equal(+out.stdout, 65 << 20);
       assert.equal(await readFile(join(cache, "file"), "utf8"), "cached\n");
-      assert.notEqual((await a.bash("touch /project/no")).exitCode, 0);
+      assert.notEqual(
+        (await a.bash('touch "${BEST_SANDBOX_ROOT%/}/project/no"')).exitCode,
+        0,
+      );
       await using other = await box.spawn({
         permissions: { denyWrite: ["/cache"] },
       });
-      const denied = await other.bash("cat /cache/file; touch /cache/no");
+      const denied = await other.bash(
+        'cat "${BEST_SANDBOX_ROOT%/}/cache/file"; touch "${BEST_SANDBOX_ROOT%/}/cache/no"',
+      );
       assert.equal(denied.stdout, "cached\n");
       assert.notEqual(denied.exitCode, 0);
       assert.equal((await stat(cache)).mode & 0o777, 0o700);

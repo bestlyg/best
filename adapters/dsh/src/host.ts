@@ -28,6 +28,7 @@ import { diagnoseBackend } from "best-sandbox/backend";
 import {
   checked,
   defaultDshCwd,
+  dshInitial,
   dshDraft,
   type DshControls,
   connectionFields,
@@ -118,6 +119,7 @@ export type World = {
   effectiveText: string;
   queue: Promise<void>;
   cwd: `/${string}`;
+  privateMount?: `/${string}`;
   capabilities: VolumeCapabilities;
   journal?: Journal;
   untrack: () => void;
@@ -126,6 +128,7 @@ export type World = {
   bound?: number;
   stop?: () => Promise<void>;
   guest?: Guest;
+  opening?: Promise<Guest>;
   refreshLimits?: boolean;
   terminal?: boolean;
   failed?: boolean;
@@ -186,6 +189,8 @@ export class SandboxHost {
   private selections = new Map<string, string>();
   private active = new Map<string, Promise<World>>();
   private ephemeral = new Map<string, string>();
+  private knownCwds = new Map<string, string>();
+  private defaultCwd: string = dshInitial.cwd;
   private context = new AsyncLocalStorage<{
     policy: SandboxExecutionPolicy;
     bound?: World;
@@ -278,13 +283,16 @@ export class SandboxHost {
       this.controls.routing.defaultHost = "sandbox";
     try {
       const text = readFileSync(this.file("global"), "utf8");
-      this.applySettings(dshDraft(text, this.controls).settings!);
+      const parsed = dshDraft(text, this.controls);
+      this.defaultCwd = parsed.sandbox.cwd ?? defaultDshCwd;
+      this.applySettings(parsed.settings!);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
         if (this.controls.routing)
           this.controls.routing.defaultHost = "sandbox";
         console.warn("无法读取 DSH 全局设置，已使用沙盒和宿主实例限制");
       }
+      this.defaultCwd = dshInitial.cwd;
       this.applySettings(dshDraft(serialize({}), this.controls).settings!);
     }
   }
@@ -405,8 +413,8 @@ export class SandboxHost {
       !w.busy &&
       !w.bound &&
       !w.terminal &&
-      ((!w.stop && !w.stats.running) ||
-        (!!w.guest && w.guest.workers.size > 0)) &&
+      !w.guest?.terminals.size &&
+      ((!w.stop && !w.stats.running) || !!w.guest) &&
       !this.occupied(w.scope.slice(8)) &&
       !this.draining.has(w.scope)
     );
@@ -534,7 +542,12 @@ export class SandboxHost {
     // waiting for an existing tool or background shell.
     while (!revoke.aborted && busy())
       await delay(50, undefined, { signal: revoke }).catch(() => {});
-    if (w.terminal || w.failed || busy()) {
+    if (
+      w.terminal ||
+      w.failed ||
+      busy() ||
+      (revoke.aborted && w.guest?.terminals.size)
+    ) {
       // An aborted guest's launch snapshot can predate a retained PTC
       // checkpoint. Never save that stale copy on top of the checkpoint.
       const staged = !!w.guest || w.terminal || w.failed;
@@ -619,12 +632,12 @@ export class SandboxHost {
     if (!w) return;
     const journal = w.journal;
     if (w.terminal) throw Error("请先关闭终端");
-    if (w.guest?.workers.size) {
-      const volume = w.guest.view.workspace;
-      if (!journal || !volume) return;
+    if (w.guest?.workers.size || w.guest?.terminals.size) {
+      const volume = w.guest.view.privateVolume;
+      if (!journal || !volume || !w.privateMount) return;
       if (
         w.session.scope.permissions.denyRead.some(
-          (p) => p === w.cwd || p.startsWith(w.cwd + "/"),
+          (p) => p === w.privateMount || p.startsWith(w.privateMount + "/"),
         )
       )
         return;
@@ -634,6 +647,23 @@ export class SandboxHost {
     }
     await w.stop?.();
     if (journal) return serial(w, () => journal.save(w.session, turn));
+  }
+  async checkpointIdleTerminal(id: string) {
+    const w = await this.live(id);
+    if (
+      !w ||
+      !w.guest ||
+      w.guest.terminals.size ||
+      w.guest.workers.size ||
+      w.busy ||
+      w.bound ||
+      w.failed ||
+      w.terminal ||
+      this.occupied(id) ||
+      this.draining.has(w.scope)
+    )
+      return;
+    await this.checkpoint(id);
   }
   members(id: string) {
     const root = this.root(id);
@@ -682,12 +712,17 @@ export class SandboxHost {
   async live(id: string) {
     return this.active.get(this.root(id));
   }
+  knownCwd(id: string): string {
+    return this.knownCwds.get(this.root(id)) ?? this.defaultCwd;
+  }
   async configuredCwd(id: string): Promise<string> {
     const live = await this.live(id);
     if (live) return live.cwd;
-    return (
-      decode((await this.effective(this.root(id))).text).cwd ?? defaultDshCwd
-    );
+    const scope = this.root(id);
+    const cwd =
+      decode((await this.effective(scope)).text).cwd ?? defaultDshCwd;
+    this.knownCwds.set(scope, cwd);
+    return cwd;
   }
   private target(p: SandboxExecutionPolicy) {
     if (!access.includes(p.mode)) throw Error("未知 DSH 权限模式");
@@ -743,7 +778,7 @@ export class SandboxHost {
       revisions.push(key, saved);
       const global = key === "global";
       const current = key === scope;
-      const local = saved ?? serialize(global ? initial : {});
+      const local = saved ?? serialize(global ? dshInitial : {});
       if (saved !== undefined) source = key;
       const revision = hash(JSON.stringify(revisions));
       try {
@@ -1030,33 +1065,36 @@ export class SandboxHost {
     };
   }
 
-  // Only DSH's own fallback carries a private journal. Never seed, checkpoint
-  // or clear an application volume, including one mounted at the default path.
   private sessionMounts(raw: Config, provided: VolumeMounts, stats?: Instance) {
     const cwd: `/${string}` = raw.cwd ?? defaultDshCwd;
+    const sessionEntry = Object.entries(raw.mounts ?? {}).find(
+      ([, spec]) => (spec as Config)?.type === "session",
+    ) as [string, Config] | undefined;
+    const sessionPath = sessionEntry
+      ? (`/${sessionEntry[0]}` as `/${string}`)
+      : undefined;
+    const privateMount =
+      sessionPath && !Object.hasOwn(provided, sessionPath)
+        ? sessionPath
+        : undefined;
     const supplied =
       Object.hasOwn(provided, cwd) ||
       Object.hasOwn(raw.mounts ?? {}, cwd.slice(1));
-    if (
-      cwd !== "/" &&
-      raw.cwd !== undefined &&
-      !supplied &&
-      (stats || !this.opts.mounts)
-    )
+    if (cwd !== "/" && !supplied && (stats || !this.opts.mounts))
       throw Error("工作目录未挂载 · " + cwd);
-    const memory =
-      !supplied && raw.cwd === undefined
-        ? stats
-          ? new PrivateMemoryVolume(stats)
-          : new MemoryVolume(
-              {},
-              { capabilities: VolumeCapabilities.readWrite() },
-            )
-        : undefined;
-    const bindings: VolumeMounts = memory
-      ? { ...provided, [cwd]: memory }
-      : provided;
-    return { cwd, memory, bindings };
+    const memory = privateMount
+      ? stats
+        ? new PrivateMemoryVolume(stats)
+        : new MemoryVolume(
+            {},
+            { capabilities: VolumeCapabilities.readWrite() },
+          )
+      : undefined;
+    const bindings: VolumeMounts =
+      privateMount && memory
+        ? { ...provided, [privateMount]: memory }
+        : provided;
+    return { cwd, privateMount, memory, bindings };
   }
   private async configuration(text: string) {
     const base: Config = this.opts.base
@@ -1129,11 +1167,12 @@ export class SandboxHost {
       Config,
     ][]) {
       if (k === "dsh-runtime") throw Error("内部挂载名称不能使用");
+      if (spec.type === "session") continue;
       if (
         spec.mode === "bind" &&
-        !["linux", "docker"].includes(kind === "local" ? local : kind)
+        !["linux", "macos", "docker"].includes(kind === "local" ? local : kind)
       )
-        throw Error("目录直挂仅支持本机 Linux 和 Docker");
+        throw Error("目录直挂仅支持本机 Linux、macOS 和 Docker");
       const grant = Object.hasOwn(base.mounts ?? {}, k)
         ? base.mounts[k]
         : undefined;
@@ -1370,7 +1409,8 @@ export class SandboxHost {
     for (const path of Object.keys(injected ?? {}))
       if (
         path === "/dsh-runtime" ||
-        Object.hasOwn(raw.mounts ?? {}, path.slice(1))
+        (Object.hasOwn(raw.mounts ?? {}, path.slice(1)) &&
+          raw.mounts?.[path.slice(1)]?.type !== "session")
       )
         throw Error("数据卷与宿主动态挂载重名 · " + path);
     const mounts: VolumeMounts = {
@@ -1397,26 +1437,32 @@ export class SandboxHost {
           }
         : {}),
     };
-    const { cwd, memory, bindings } = this.sessionMounts(raw, mounts, stats);
+    const { cwd, privateMount, memory, bindings } = this.sessionMounts(
+      raw,
+      mounts,
+      stats,
+    );
     stats.cwd = cwd;
+    this.knownCwds.set(target.session, cwd);
     stats.privateVolume = !!memory;
-    const journal = memory
-      ? await Journal.open(
-          this.directory,
-          target.workspace,
-          target.session,
-          cwd,
-          memory,
-        )
-      : undefined;
-    if (journal && memory) {
+    const journal =
+      memory && privateMount
+        ? await Journal.open(
+            this.directory,
+            target.workspace,
+            target.session,
+            privateMount,
+            memory,
+          )
+        : undefined;
+    if (journal && memory && privateMount) {
       const fork = this.forks.get(target.session);
       if (fork && !(await journal.list()).length) {
         const source = await Journal.open(
           this.directory,
           target.workspace,
           fork.source,
-          cwd,
+          privateMount,
         );
         await source.seed(memory, fork.version);
       } else await journal.seed(memory);
@@ -1430,12 +1476,17 @@ export class SandboxHost {
           .filter((n) => raw.mounts[n].type === "directory")
           .map((n) => "/" + n),
       ];
-      const denyWrite =
-        policy.mode === "read-only"
+      const denyWrite = [
+        ...(policy.mode === "read-only"
           ? roots
           : policy.mode === "workspace-write"
             ? roots.filter((path) => path !== cwd)
-            : [];
+            : []),
+        ...(privateMount &&
+        raw.mounts?.[privateMount.slice(1)]?.writable === false
+          ? [privateMount]
+          : []),
+      ];
       const session = await box.spawn({
         permissions: { denyWrite },
         mounts: bindings,
@@ -1461,6 +1512,7 @@ export class SandboxHost {
         box,
         stats,
         cwd,
+        privateMount,
         capabilities,
         effectiveText: effectiveToml(raw, key, limits, box, session, mounts),
         policy,
@@ -1533,6 +1585,7 @@ export class SandboxHost {
         this.selections.delete(scope);
         this.forks.delete(scope);
         this.ephemeral.delete(scope);
+        this.knownCwds.delete(scope);
       }
     }
   }
@@ -1768,8 +1821,10 @@ export class SandboxHost {
         throw Error("全局默认不能恢复继承");
       const next = op === "save" ? draft(current.parent) : undefined;
       const text = next?.text;
+      let savedCwd: string | undefined;
       if (next) {
         const { config, attached, raw } = await this.configuration(next.sdk);
+        savedCwd = raw.cwd ?? defaultDshCwd;
         const box = await config.create();
         try {
           const s = await box.spawn({
@@ -1800,7 +1855,10 @@ export class SandboxHost {
         }
       }
       // The rename above commits sandbox and host settings together.
-      if (next?.settings) this.applySettings(next.settings);
+      if (next?.settings) {
+        if (savedCwd !== undefined) this.defaultCwd = savedCwd;
+        this.applySettings(next.settings);
+      }
       notice = next?.settings
         ? "已保存全局配置。实例管理立即生效，执行环境用于新会话，沙盒配置用于新实例。"
         : op === "save"

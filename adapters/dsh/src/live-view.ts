@@ -121,16 +121,26 @@ export function liveView(w: World, request: Request) {
       "/" + mount === w.cwd ? w.capabilities : VolumeCapabilities.readOnly(),
     );
   const workspace = w.cwd === "/" ? undefined : volume(w.cwd.slice(1));
+  const privateVolume = w.privateMount
+    ? w.privateMount === w.cwd && workspace
+      ? workspace
+      : volume(w.privateMount.slice(1))
+    : undefined;
   for (const path of w.stats.mounts) {
     if (path !== "/dsh-runtime")
       vfs.mount(
         path,
-        path === w.cwd && workspace ? workspace : volume(path.slice(1)),
+        path === w.cwd && workspace
+          ? workspace
+          : path === w.privateMount && privateVolume
+            ? privateVolume
+            : volume(path.slice(1)),
       );
   }
   return {
     vfs,
     workspace,
+    privateVolume,
     async bash(spec: ShellExecSpec, cwd: string, signal: AbortSignal) {
       if (Object.keys(spec.env ?? {}).length)
         throw Error("PTC 嵌套 Bash 不接受额外环境变量");

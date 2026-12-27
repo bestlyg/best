@@ -10,7 +10,12 @@ import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { Sandbox } from "e2b";
 import { MemoryVolume, VolumeCapabilities } from "best-sandbox";
-import { decode, serialize, checked } from "@best-sandbox/ui/model";
+import {
+  decode,
+  serialize,
+  checked,
+  dshInitial,
+} from "@best-sandbox/ui/model";
 
 async function setup(t, opts = {}, globalToml) {
   const directory = await mkdtemp(join(tmpdir(), "bs-state-"));
@@ -120,6 +125,7 @@ test("trusted presets, pinned downloads, LRU, job deferral and owner limits", as
       scope: "global",
       revision,
       text: serialize({
+        ...dshInitial,
         routing: { default_host: defaultHost, show_switcher: true },
       }),
     });
@@ -528,6 +534,7 @@ test("owner routing needs host permission, a private idle session and explicit s
     scope: "global",
     revision,
     text: serialize({
+      ...dshInitial,
       routing: { default_host: "sandbox", show_switcher: true },
     }),
   });
@@ -933,7 +940,7 @@ test("the downloadable global file loads at startup, stays editable and leaves S
   assert.ok(!host.local("one"));
   assert.ok(host.showSwitcher());
   const scoped = await host.request({ op: "load", scope: "session:one" });
-  assert.equal(checked(scoped.text).limits.timeout, 120);
+  assert.equal(checked(scoped.text, undefined, false, true).limits.timeout, 120);
   await host.withSession("one", async (w) =>
     assert.equal(w.session.scope.limits.timeout, 120),
   );

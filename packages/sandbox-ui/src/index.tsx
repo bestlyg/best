@@ -139,6 +139,7 @@ export type Controls = {
     choices: string[];
     names: Record<string, string>;
     change: (value: string) => void;
+    searchPlaceholder?: string;
   }>;
   tabs: ComponentType<{
     pages: string[];
@@ -177,15 +178,44 @@ function Choice({
   choices,
   change,
   names,
+  searchPlaceholder,
 }: ComponentProps<Controls["choice"]>) {
   const Control = useContext(Skin)?.choice;
-  return Control ? (
-    <Control {...{ label, value, choices, change, names }} />
-  ) : (
+  const [query, setQuery] = useState("");
+  if (Control) {
+    return (
+      <Control
+        {...{ label, value, choices, change, names, searchPlaceholder }}
+      />
+    );
+  }
+  const tokens = searchPlaceholder
+    ? query.trim().toLowerCase().split(/\s+/).filter(Boolean)
+    : [];
+  const filtered = tokens.length
+    ? choices.filter((v) => {
+        const text = (
+          (Object.hasOwn(names, v) ? names[v] : v) +
+          " " +
+          v
+        ).toLowerCase();
+        return v === value || tokens.every((t) => text.includes(t));
+      })
+    : choices;
+  return (
     <label>
       {label}
+      {searchPlaceholder && (
+        <input
+          type="search"
+          aria-label={searchPlaceholder}
+          placeholder={searchPlaceholder}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      )}
       <select value={value} onChange={(e) => change(e.target.value)}>
-        {choices.map((v) => (
+        {filtered.map((v) => (
           <option key={v} value={v}>
             {Object.hasOwn(names, v) ? names[v] : v}
           </option>
@@ -200,8 +230,11 @@ function select(
   choices: string[],
   change: (v: string) => void,
   names = hints,
+  searchPlaceholder?: string,
 ) {
-  return <Choice {...{ label, value, choices, change, names }} />;
+  return (
+    <Choice {...{ label, value, choices, change, names, searchPlaceholder }} />
+  );
 }
 type DirectoryPicker = (props: {
   open: boolean;
@@ -221,9 +254,11 @@ type GrantProps = PendingGrant & {
   submit: (grant: DraftGrant, attach: boolean) => void;
 };
 const sources: VolumeSource[] = [
-  "volume",
   "folder",
-  ...(Object.keys(volumeTypes) as (keyof typeof volumeTypes)[]),
+  "volume",
+  ...(Object.keys(volumeTypes) as (keyof typeof volumeTypes)[]).filter(
+    (k) => k !== "session",
+  ),
 ];
 const sourceTitles = Object.fromEntries(
   sources.map((k) => [k, sourceTitle(k)]),
@@ -566,17 +601,26 @@ function GrantFields({
         </small>
       )}
       <label>
-        数据卷名称
+        沙盒挂载目录名
         <Field
           readOnly={!!requestedName}
-          placeholder={folder ? "例如 repo" : "例如 reports"}
+          placeholder={
+            folder
+              ? "例如 repo（挂载到 /repo）"
+              : "例如 reports（挂载到 /reports）"
+          }
           value={name}
           onChange={(e) => setName(e.target.value.replace(/^\//, ""))}
         />
       </label>
       <small className={name && problem ? "bs-bad" : undefined}>
         {problem ??
-          "挂载到 /" + name + " · 在工作区运行 Bash 时使用 ../" + name}
+          (name
+            ? "沙盒内挂载路径：/" +
+              name +
+              " · 在其他目录运行 Bash 时使用 ../" +
+              name
+            : "将挂载到沙盒根目录下的 /<目录名>（单层顶级目录）")}
       </small>
       <div className="bs-checks">
         {writeAllowed ? (
@@ -875,10 +919,12 @@ export function SandboxConfigurator({
   host,
   controls,
   directoryPicker,
+  sessionTitles,
 }: {
   host?: ConsoleHost;
   directoryPicker?: DirectoryPicker;
   controls?: Controls;
+  sessionTitles?: Record<string, string>;
 }) {
   const [connection, setConnection] = useState<{
     kind: string;
@@ -887,6 +933,7 @@ export function SandboxConfigurator({
     revision: string;
   }>();
   const [adding, setAdding] = useState<PendingGrant>();
+  const [addingSession, setAddingSession] = useState<string>();
   const [filter, setFilter] = useState("");
   const [status, setStatus] = useState("all");
   const [confirm, setConfirm] = useState<{
@@ -1027,10 +1074,20 @@ export function SandboxConfigurator({
     fn(next);
     const switchTarget =
       (cfg.backend?.type ?? "local") !== (next.backend?.type ?? "local") &&
-      Object.keys(cfg.mounts ?? {}).length > 0;
+      Object.values(cfg.mounts ?? {}).some(
+        (m) => (m as Config)?.type !== "session",
+      );
     if (switchTarget) {
-      if (!parent) delete next.mounts;
-      if (admin && (cfg.cwd || cfg.mounts?.[defaultDshCwd.slice(1)]))
+      const kept = Object.fromEntries(
+        Object.entries(cfg.mounts ?? {}).filter(
+          ([, m]) => (m as Config)?.type === "session",
+        ),
+      );
+      if (!parent) {
+        if (Object.keys(kept).length) next.mounts = kept;
+        else delete next.mounts;
+      }
+      if (admin && cfg.cwd && cfg.cwd !== "/" && !kept[cfg.cwd.slice(1)])
         next.cwd = "/";
     }
     setText(serialize(parent ? editScope(local, cfg, next) : next));
@@ -1134,6 +1191,7 @@ export function SandboxConfigurator({
           setConnection(undefined);
         if (["save", "load", "reset"].includes(op)) {
           setAdding(undefined);
+          setAddingSession(undefined);
           setText(s.scopeText);
           setPreview(undefined);
           setSnap(s);
@@ -1208,6 +1266,7 @@ export function SandboxConfigurator({
     if (n < 4 && (invalid || !validateShape(sandbox)))
       return setMessage("请先在 TOML 中修正字段类型。");
     setAdding(undefined);
+    setAddingSession(undefined);
     setPage(n);
     setMessage("");
   };
@@ -1217,7 +1276,7 @@ export function SandboxConfigurator({
     else if (!admin.backends.includes(kind))
       errors.push("后端未授权或不支持当前 DSH 模式");
   }
-  const direct = ["docker", "linux"].includes(active);
+  const direct = ["docker", "linux", "macos"].includes(active);
   let savedMounts: Config = {};
   if (admin && snap) {
     try {
@@ -1230,6 +1289,7 @@ export function SandboxConfigurator({
         string,
         Config,
       ][]) {
+        if (item.type === "session") continue;
         const grant = admin.mounts.find((g) => g.name === name);
         if (!grant)
           errors.push(
@@ -1343,8 +1403,7 @@ export function SandboxConfigurator({
   function detach(name: string) {
     edit((c) => {
       delete c.mounts[name];
-      if (c.cwd === "/" + name || (!c.cwd && "/" + name === defaultDshCwd))
-        c.cwd = "/";
+      if (c.cwd === "/" + name) c.cwd = "/";
       if (!Object.keys(c.mounts).length) delete c.mounts;
     });
   }
@@ -1427,9 +1486,30 @@ export function SandboxConfigurator({
     );
   }
 
+  const formatScope = (key: string) => {
+    if (key === "global") return "全局默认";
+    const id = key.slice(key.indexOf(":") + 1);
+    if (key.startsWith("workspace:"))
+      return (
+        "工作区 · " + (id.replaceAll(String.fromCharCode(92), "/").split("/").at(-1) || id) + "  " + id
+      );
+    const title = sessionTitles?.[id]?.trim();
+    return title && title !== id
+      ? "会话 · " + title + " · " + id
+      : "会话 · " + id;
+  };
   const instances = (snap?.instances ?? []).filter(
     (r) =>
-      [r.scope, r.backend, r.preset, r.instanceId, r.id]
+      [
+        r.scope,
+        r.scope.startsWith("session:")
+          ? sessionTitles?.[r.scope.slice(8)]
+          : undefined,
+        r.backend,
+        r.preset,
+        r.instanceId,
+        r.id,
+      ]
         .join(" ")
         .toLowerCase()
         .includes(filter.toLowerCase()) &&
@@ -1523,20 +1603,9 @@ export function SandboxConfigurator({
                   snap.scopes,
                   (v) => request("load", v),
                   Object.fromEntries(
-                    snap.scopes.map((key) => {
-                      if (key === "global") return [key, "全局默认"];
-                      const id = key.slice(key.indexOf(":") + 1);
-                      return [
-                        key,
-                        key.startsWith("workspace:")
-                          ? "工作区 · " +
-                            (id.split(/[\\/]/).at(-1) || id) +
-                            "  " +
-                            id
-                          : "会话 · " + id,
-                      ];
-                    }),
+                    snap.scopes.map((key) => [key, formatScope(key)]),
                   ),
+                  "搜索会话标题、ID 或工作区",
                 )}
                 <small>
                   {parent ? "未设置的字段继承上级" : "全局默认"}
@@ -1943,7 +2012,7 @@ export function SandboxConfigurator({
                             {(
                               {
                                 macos:
-                                  "WebDAV 按需读取只读卷，可写卷同步回写。macFUSE 不接受可写实时卷。",
+                                  "WebDAV 按需读取只读卷，可写卷同步回写，本地目录可显式直挂。macFUSE 不接受可写实时卷。",
                                 linux:
                                   "实时挂载需要 /dev/fuse、libfuse 2 或 libfuse 3 和卸载工具。",
                                 winfsp:
@@ -2057,10 +2126,12 @@ export function SandboxConfigurator({
                         {fieldSource("cwd")}
                         {select(
                           "默认工作目录",
-                          cfg.cwd ?? "auto",
+                          parent && local.cwd === undefined
+                            ? "inherit"
+                            : (cfg.cwd ?? defaultDshCwd),
                           [
                             ...new Set([
-                              "auto",
+                              ...(parent ? ["inherit"] : []),
                               "/",
                               ...Object.keys(cfg.mounts ?? {}).map(
                                 (name) => "/" + name,
@@ -2070,70 +2141,193 @@ export function SandboxConfigurator({
                           ],
                           (value) =>
                             edit((c) => {
-                              if (value === "auto") delete c.cwd;
+                              if (value === "inherit") delete c.cwd;
                               else c.cwd = value;
                             }),
                           {
-                            auto: parent?.cwd
-                              ? "继承 · " + parent.cwd
-                              : cfg.mounts?.[defaultDshCwd.slice(1)]
-                                ? "默认 · 已挂载的 " + defaultDshCwd
-                                : "默认 · 会话私有内存卷 " + defaultDshCwd,
-                            "/": "/ · 仅使用已挂载的卷",
+                            ...(parent
+                              ? {
+                                  inherit:
+                                    "继承 · " + (parent.cwd ?? defaultDshCwd),
+                                }
+                              : {}),
+                            "/": "/ · 沙盒根目录",
                           },
                         )}
                         <p>
-                          工作目录决定相对路径和「工作区内修改」的范围，仍受卷权限限制。只有会话私有卷提供历史恢复与清空。
+                          工作目录决定相对路径和「工作区内修改」的范围，仍受卷权限限制。
                         </p>
-                        {admin.volumeRevision ? (
-                          <>
-                            {!adding ? (
-                              <div className="bs-actions">
-                                <Action
-                                  className="bs-primary"
-                                  onClick={() =>
-                                    setAdding({ source: "folder" })
+                        {(() => {
+                          const sessionMounts = Object.entries(
+                            cfg.mounts ?? {},
+                          ).filter(
+                            ([, item]) => (item as Config)?.type === "session",
+                          ) as [string, Config][];
+                          const hasSession = sessionMounts.length > 0;
+                          const sessionName = (addingSession ?? "").trim();
+                          const sessionIssue =
+                            addingSession === undefined
+                              ? undefined
+                              : volumeNameIssue(sessionName) ||
+                                (Object.hasOwn(cfg.mounts ?? {}, sessionName) ||
+                                admin.mounts.some((m) => m.name === sessionName)
+                                  ? "卷名已占用，请选择其他名称"
+                                  : undefined);
+                          return (
+                            <>
+                              {!adding && addingSession === undefined && (
+                                <div className="bs-actions">
+                                  {admin.volumeRevision && (
+                                    <>
+                                      <Action
+                                        className="bs-primary"
+                                        onClick={() =>
+                                          setAdding({ source: "folder" })
+                                        }
+                                      >
+                                        添加文件夹
+                                      </Action>
+                                      <Action
+                                        onClick={() =>
+                                          setAdding({ source: "folder" })
+                                        }
+                                      >
+                                        新建数据卷
+                                      </Action>
+                                    </>
+                                  )}
+                                  {!hasSession && (
+                                    <Action
+                                      onClick={() =>
+                                        setAddingSession("workspace")
+                                      }
+                                    >
+                                      添加会话私有卷
+                                    </Action>
+                                  )}
+                                </div>
+                              )}
+                              {!admin.volumeRevision && (
+                                <small>
+                                  外部目录仅可选择管理员已授权的条目。
+                                </small>
+                              )}
+                              {adding && admin.volumeRevision && (
+                                <GrantForm
+                                  key={adding.name ?? adding.source}
+                                  {...adding}
+                                  grants={admin.mounts}
+                                  picker={directoryPicker}
+                                  bindAvailable={admin.backends.some((k) =>
+                                    ["docker", "linux", "macos"].includes(k),
+                                  )}
+                                  cancel={() => setAdding(undefined)}
+                                  submit={(g, add) =>
+                                    changeGrant("grant", g, add)
                                   }
-                                >
-                                  添加文件夹
-                                </Action>
-                                <Action
-                                  onClick={() =>
-                                    setAdding({ source: "volume" })
-                                  }
-                                >
-                                  新建数据卷
-                                </Action>
-                              </div>
-                            ) : (
-                              <GrantForm
-                                key={adding.name ?? adding.source}
-                                {...adding}
-                                grants={admin.mounts}
-                                picker={directoryPicker}
-                                bindAvailable={admin.backends.some((k) =>
-                                  ["docker", "linux"].includes(k),
+                                />
+                              )}
+                              {addingSession !== undefined && (
+                                <div className="bs-mount bs-new-volume">
+                                  <strong>添加会话私有卷</strong>
+                                  <small>{volumeTypes.session[1]}</small>
+                                  <label>
+                                    沙盒挂载目录名
+                                    <Field
+                                      value={addingSession}
+                                      placeholder="例如 workspace（挂载到 /workspace）"
+                                      onChange={(e) =>
+                                        setAddingSession(e.target.value)
+                                      }
+                                    />
+                                  </label>
+                                  {!sessionIssue && sessionName && (
+                                    <small>
+                                      沙盒内挂载路径：/{sessionName}
+                                    </small>
+                                  )}
+                                  {sessionIssue && (
+                                    <small className="bs-bad">
+                                      {sessionIssue}
+                                    </small>
+                                  )}
+                                  <div className="bs-actions">
+                                    <Action
+                                      className="bs-primary"
+                                      disabled={!!sessionIssue}
+                                      onClick={() => {
+                                        edit((c) => {
+                                          (c.mounts ??= {})[sessionName] = {
+                                            type: "session",
+                                            writable: true,
+                                          };
+                                        });
+                                        setAddingSession(undefined);
+                                      }}
+                                    >
+                                      加入草稿
+                                    </Action>
+                                    <Action
+                                      onClick={() =>
+                                        setAddingSession(undefined)
+                                      }
+                                    >
+                                      取消
+                                    </Action>
+                                  </div>
+                                </div>
+                              )}
+                              {admin.mounts.length === 0 &&
+                                !hasSession &&
+                                !adding &&
+                                addingSession === undefined && (
+                                  <div className="bs-mount">
+                                    <strong>暂无可用数据卷</strong>
+                                    <small>
+                                      {admin.volumeRevision
+                                        ? "可添加文件夹、新建数据卷，或添加会话私有卷。"
+                                        : "可添加会话私有卷，或联系管理员配置 [mounts] 目录授权。"}
+                                    </small>
+                                  </div>
                                 )}
-                                cancel={() => setAdding(undefined)}
-                                submit={(g, add) =>
-                                  changeGrant("grant", g, add)
-                                }
-                              />
-                            )}
-                          </>
-                        ) : (
-                          <small>只能选择管理员已授权的目录。</small>
-                        )}
-                        {admin.mounts.length === 0 && !adding && (
-                          <div className="bs-mount">
-                            <strong>暂无可用数据卷</strong>
-                            <small>
-                              {admin.volumeRevision
-                                ? "可选择「仅授权」保存来源，稍后再加入草稿。"
-                                : "请联系管理员配置 [mounts] 目录授权。"}
-                            </small>
-                          </div>
-                        )}
+                              {sessionMounts.map(([name, mounted]) => (
+                                <div
+                                  className="bs-mount bs-volume"
+                                  key={"session:" + name}
+                                >
+                                  <div className="bs-volume-head">
+                                    <strong>
+                                      /{name} · {sourceTitle("session")}
+                                    </strong>
+                                    <div className="bs-actions">
+                                      <Action onClick={() => detach(name)}>
+                                        移除挂载
+                                      </Action>
+                                    </div>
+                                  </div>
+                                  <small>{volumeTypes.session[1]}</small>
+                                  <div className="bs-checks">
+                                    <span>会话隔离 · 自动检查点</span>
+                                    <Check
+                                      label={"允许写入 /" + name}
+                                      checked={mounted.writable !== false}
+                                      onChange={(v) =>
+                                        edit((c) => {
+                                          c.mounts[name].writable = v;
+                                        })
+                                      }
+                                    />
+                                    <span>
+                                      {cfg.cwd === "/" + name
+                                        ? "当前工作目录"
+                                        : "Bash 使用 ../" + name}
+                                    </span>
+                                  </div>
+                                </div>
+                              ))}
+                            </>
+                          );
+                        })()}
                         {admin.mounts.map((grant) => {
                           const { name, path, writable, source } = grant;
                           const mounted = cfg.mounts?.[name];
@@ -2277,7 +2471,10 @@ export function SandboxConfigurator({
                       ))}
                     {Object.entries(cfg.mounts ?? {}).map(([name, item], i) => {
                       if (admin) {
-                        if (admin.mounts.some((m) => m.name === name))
+                        if (
+                          (item as Config)?.type === "session" ||
+                          admin.mounts.some((m) => m.name === name)
+                        )
                           return null;
                         const { type, path } = item as Config;
                         const source = type === "directory" ? "folder" : type;
@@ -2556,7 +2753,13 @@ export function SandboxConfigurator({
                     {instances.map((row) => (
                       <div className="bs-mount" key={row.id}>
                         <strong>
-                          {row.backend} · {row.scope}
+                          {row.backend} ·{" "}
+                          {row.scope.startsWith("session:") &&
+                          sessionTitles?.[row.scope.slice(8)]
+                            ? sessionTitles[row.scope.slice(8)] +
+                              " · " +
+                              row.scope
+                            : row.scope}
                         </strong>
                         <small>
                           {row.instanceId ?? "按需分配"} · {row.age} 秒 ·{" "}

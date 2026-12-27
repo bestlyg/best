@@ -46,7 +46,11 @@ import {
 import { storagePaths } from "best-vfs/extension";
 import { DirectoryVolume } from "./directory.mjs";
 import { sep } from "node:path";
-import { DockerSandboxBackend, LinuxSandboxBackend } from "./backends.mjs";
+import {
+  DockerSandboxBackend,
+  LinuxSandboxBackend,
+  MacOSSandboxBackend,
+} from "./backends.mjs";
 
 /** A session-bound callback. The application controls its tool name, schema and output. */
 export type RuntimeExecutor = (
@@ -160,9 +164,10 @@ export class SandboxSession<T extends SandboxServices = SandboxServices> {
       }
       if (
         this.backend.constructor !== LinuxSandboxBackend &&
+        this.backend.constructor !== MacOSSandboxBackend &&
         this.backend.constructor !== DockerSandboxBackend
       )
-        throw Error("bind requires a local Linux or Docker backend");
+        throw Error("bind requires a local Linux, macOS or Docker backend");
       if (
         v.constructor !== DirectoryVolume ||
         !c.read ||
