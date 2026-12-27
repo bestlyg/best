@@ -29,7 +29,7 @@ QWEN_SCORER_OVERRIDES = {
                 "min_score_margin": 0.12,
                 "expand_before_chars": 300,
                 "expand_after_chars": 600,
-                "expand_min_unit_chars": 150,
+                "expand_min_unit_chars": 140,
             },
             "dependencies": {
                 "scorer": "passage_scorer",
@@ -54,7 +54,7 @@ QWEN_SCORER_OVERRIDES = {
 
 QWEN_PRESET = Preset(
     "qwen38-27b",
-    "2.0.0",
+    "2.0.1",
     "advanced@1.0.0",
     overrides={
         "processors": ("profile", "evolution", "episodes", "skills", "lessons", "examples"),

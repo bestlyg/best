@@ -973,10 +973,17 @@ class CrossEncoderPassageFilter(PassageFilter):
         chosen: dict[Ref, list[TextSpan]] = defaultdict(list)
         before = self.config.expand_before_chars
         after = self.config.expand_after_chars
-        expand = bool(before or after) and (
-            self.config.expand_min_unit_chars == 0
-            or median(len(chunk.text) for _, chunk in units) >= self.config.expand_min_unit_chars
-        )
+        if bool(before or after):
+            if self.config.expand_min_unit_chars == 0:
+                expand = True
+            else:
+                # 用 75 分位而非中位数衡量片段粒度：含短对白行的长篇叙事仍由长叙事段体现，
+                # 而纯原子事实行或短对话流即使上四分位也稳定低于阈值，避免把相邻无关行扫入窗内。
+                unit_lengths = sorted(len(chunk.text) for _, chunk in units)
+                p75_len = unit_lengths[(len(unit_lengths) - 1) * 3 // 4]
+                expand = p75_len >= self.config.expand_min_unit_chars
+        else:
+            expand = False
         for index in sorted(picked):
             ref, chunk = units[index]
             start, end = chunk.start_char, chunk.end_char

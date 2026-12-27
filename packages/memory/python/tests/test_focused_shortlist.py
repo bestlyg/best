@@ -144,11 +144,11 @@ class FocusedShortlistTests(unittest.IsolatedAsyncioTestCase):
         # spans[4] [850,880] -> [820,900]（严格截在 900）
         self.assertEqual(result, {ref: (TextSpan(100, 250), TextSpan(820, 900))})
 
-        # 当候选片段本身为短原子行（中位长度 30 < expand_min_unit_chars=150）时，不扩展，避免扫入无关行
+        # 当候选片段本身为短原子行（p75 长度 30 < expand_min_unit_chars=140）时，不扩展，避免扫入无关行
         short_guarded = CrossEncoderPassageFilter(
             CrossEncoderPassageConfig(
                 max_pairs=16, max_passages=3, min_score_margin=0.12,
-                expand_before_chars=30, expand_after_chars=60, expand_min_unit_chars=150,
+                expand_before_chars=30, expand_after_chars=60, expand_min_unit_chars=140,
             ),
             scorer,
             candidate_filter=_SliceFilter({ref: spans}),
@@ -156,6 +156,25 @@ class FocusedShortlistTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             await short_guarded.select("atomic fact lookup", approved),
             {ref: (spans[0], spans[1], spans[4])},
+        )
+
+        # 混合长叙事与短对白（中位 95 < 140，但 p75 达 160 >= 140）时应正常触发局部扩展
+        mixed_spans = (
+            TextSpan(110, 140), TextSpan(160, 190), TextSpan(600, 760),
+            TextSpan(620, 780), TextSpan(710, 890), TextSpan(850, 880),
+        )
+        mixed_scorer = _StaticScorer([0.95, 0.90, 0.10, 0.20, 0.15, 0.85])
+        mixed_gate = CrossEncoderPassageFilter(
+            CrossEncoderPassageConfig(
+                max_pairs=16, max_passages=3, min_score_margin=0.12,
+                expand_before_chars=30, expand_after_chars=60, expand_min_unit_chars=140,
+            ),
+            mixed_scorer,
+            candidate_filter=_SliceFilter({ref: mixed_spans}),
+        )
+        self.assertEqual(
+            await mixed_gate.select("dialogue rich narrative", approved),
+            {ref: (TextSpan(100, 250), TextSpan(820, 900))},
         )
 
     async def test_long_source_min_sources_skips_scorer_for_isolated_long_turns(self):
