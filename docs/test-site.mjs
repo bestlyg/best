@@ -536,8 +536,8 @@ try {
         await preview.getByRole("button", { name: /撤回/ }).click();
         assert.match(await preview.locator(".memory-result").innerText(), /不回退/);
         const destinations = [
-          "architecture#layers", "presets/qwen38-27b", "plugins", "benchmarks#scores",
-          "api", "views", "plugin-system", "llms.txt",
+          "overview", "presets/qwen38-27b", "plugins", "benchmarks#scores",
+          "api", "layers", "injection", "views", "plugin-system", "llms.txt",
         ];
         const directory = home.locator(".memory-guide a");
         assert.deepEqual(
@@ -1300,7 +1300,9 @@ try {
           "memory/access",
           "memory/architecture",
           "memory/concepts",
+          "memory/injection",
           "memory/layers",
+          "memory/overview",
           "memory/views",
         ],
         "memory/presets/qwen38-27b": [

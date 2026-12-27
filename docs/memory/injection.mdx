@@ -1,0 +1,117 @@
+import { Tabs, Tab } from "@rspress/core/theme"
+
+# 注入与拉取分层：从真实存储到常驻上下文
+
+记忆系统一旦进入真实 Agent 对话，立刻会遇到一个核心权衡：**全塞进 System Prompt 会爆窗口且稀释注意力；全扔进工具或文件系统，AI 又常常在关键时刻忘记去查**（例如用户早早就说过「推送用 `--no-verify`」，后来只说了一句「帮我推一下」，关键词召回很容易漏掉）。
+
+BestMemory 通过 **Push（主动注入上下文）与 Pull（文件系统 / 工具按需拉取）分层协作**解决这一矛盾。按数据规模从大到小、触达确定性从低到高，整个交付体系分为**五层倒漏斗**。
+
+## 从大到小：五层注入与拉取漏斗 {#funnel}
+
+```text
+最大 · 零上下文开销 ───────────────────────────────────────────────▶ 最小 · 每轮必见
+
+[1. 宿主真实存储]  SQLite versions 全版本(含历史/已撤回) + bodies/*.md  (仅所有者管理，绝不给 AI)
+        │  ← 权限交集 ReadScope + 过滤已撤回/失效依赖
+        ▼
+[2. 授权记忆全集]  /memory 只读目录树 + memory_* 工具 (Pull 按需拉取，0 常驻 token)
+        │  ← 上下文仅留 1 行轻量目录盘点 (Authorized memory inventory)
+        ▼
+[3. 按轮动态召回]  Per-turn Push：按本轮问题混合检索 (≤ 8 条 / 单条裁剪 ≤ 900 字 / 交付前复核撤回)
+        │  ← 过滤已常驻项，防止长历史挤爆窗口
+        ▼
+[4. 常驻规则与事实] Always-on Push：活跃 L2 fact + 宿主 InjectionRule (MemoryView.resolveContext)
+        │  ← 统一受字符预算与 required 硬门控约束
+        ▼
+[5. 规则作用域覆盖] 同 key 粒度优先级：PERSISTENT(长期) < SESSION(会话) < REQUEST(单次请求)
+```
+
+| 层级（从大到小） | 触达方式 | 范围与体量约束 | 适合放什么内容 | 为什么不放其他层 |
+| --- | --- | --- | --- | --- |
+| **1. 宿主真实存储** | 仅宿主管理界面（如 DSH「真实存储浏览器」） | 全空间 × 全版本，无上下文预算限制 | SQLite `versions` 全部行（含旧版/已撤回）、`claims`、证据链、`bodies/*.md` | 严禁直接挂载给 AI，避免泄露未授权空间或已撤回数据 |
+| **2. 授权记忆全集（Pull）** | `/memory` VFS 挂载 + `memory_recall` / `memory_facts` 工具 | 当前授权空间全部有效最新版，**0 常驻 token** | 大量历史 `episode`、完整原始消息 `/sources`、长篇 `knowledge` 文档、批量检索分析 | 体量大、并非每轮都需要；交给 AI 按需 `ls` / `grep` / `read` 或工具深挖 |
+| **3. 按轮动态召回（Per-turn Push）** | 每轮收到用户消息后触发，组装前有界等待 | 受字符预算与条数上限约束（如 DSH 默认 ≤ 6000 字、≤ 8 条、单条 ≤ 900 字） | 与本轮提问语义/词面相关的 `episode`、`source`、`skill` / `caution` | 解决「当前问题恰好涉及历史上下文」，同时单条裁剪防长回复淹没关键信息 |
+| **4. 常驻规则与事实（Always-on Push）** | `MemoryView.resolveContext()` 每轮必检注入 | 严格控小预算（如 DSH 上限 `min(2400, 35% × budget)`、≤ 24 条 `fact`） | 活跃 L2 `fact`（用户偏好、红线、长期目标）与宿主声明的 `InjectionRule` | 体量极小、跨轮高频生效，用户发简短指令时通常不会复述关键词 |
+| **5. 规则作用域细分层** | 同 `key` 按生命周期精确覆写 | `PERSISTENT` < `SESSION` < `REQUEST` | 默认规范（如按月汇总）被当前会话（按周）或本次请求（按日）精准覆盖 | 避免多条冲突规则同时塞给模型造成指令打架 |
+
+## 如何判断一条信息该放哪一层？ {#decision}
+
+- **常驻 Push（第 4–5 层）**：短、硬、跨轮生效，漏掉就会犯错（例如「推送用 `--no-verify`」「本仓直接 breakchange」「报表按财务月汇总」）。
+- **按轮 Push（第 3 层）**：与当前话题强相关的历史事件、上次决策细节、类似任务的执行经验（`episode` / `skill` / `caution` / 相关 `source`）。
+- **按需 Pull（第 2 层）**：完整历史对话原文、长文档档案、需要多条对比或脚本处理的资料（留在 `/memory` 视图或通过 `memory_recall` / `memory_facts` 拉取）。
+- **绝不进 AI 视图（第 1 层）**：已撤回记录、被覆盖的旧版本、物理 SQLite / `bodies/` 文件路径、连接凭据。
+
+## SDK 原生能力：`InjectionRule` 与 `resolveContext` {#sdk-rules}
+
+Python 与 TypeScript 两端 SDK 均完整实现了 `InjectionRule` 和 `resolve_context` / `resolveContext`（实现见 [injection.py](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/plugins/injection.py) 与 [injection.mts](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/injection.mts)）。
+
+### 核心语义
+
+| 机制 | 规则说明 |
+| --- | --- |
+| **生命周期优先级（`Lifetime`）** | `PERSISTENT`（不设 `owner`，优先级最低） < `SESSION`（`owner` 匹配 `session_id`） < `REQUEST`（`owner` 匹配 `request_id`，优先级最高）。同级别出现两条同 `key` 规则会抛出歧义错误，绝不静默覆盖。 |
+| **条件筛选** | 先按 `task`、生效时间窗（`starts_at` / `ends_at`）和 `on_recall_hit`（仅当目标记忆在召回中命中时才激活）过滤，再按 `key` 决出唯一胜出规则。 |
+| **硬预算门控（`required`）** | `required=True` 的规则优先占用字符预算；整条放不下时**不截断**，而是把原因（`budget` 或 `unavailable`）写入 `ResolvedContext.missing`，由宿主决定降级或中止。 |
+| **权限与依据底线** | 固定文案没有 `Evidence`，不能当成用户原话引用；引用 `CurrentMemory` / `SourceRef` / `SourceQuery` 时仍严格经过 `ReadScope`、版本有效性与撤回检查。 |
+
+### 代码示例
+
+<Tabs>
+<Tab label="Python">
+
+```python
+from best_memory.plugins.injection import ContextRequest, CurrentMemory, InjectionRule, Lifetime
+from best_memory.plugins.views.contracts import DirectoryRef, Mount, ViewPlan
+
+plan = ViewPlan(
+    mounts=(Mount("/memory", (DirectoryRef("sql-memory", space),)),),
+    rules=(
+        InjectionRule(key="report.period", target="默认按自然月汇总。", lifetime=Lifetime.PERSISTENT, required=True),
+        InjectionRule(key="report.period", target="本次会话改按自然周汇总。", lifetime=Lifetime.SESSION, owner="sess-1", required=True),
+        InjectionRule(key="user.pref", target=CurrentMemory(space, fact_id), lifetime=Lifetime.PERSISTENT),
+    ),
+)
+# view.resolve_context 会自动让 SESSION 覆盖 PERSISTENT，并校验 CurrentMemory 是否仍有效未撤回
+resolved = await view.resolve_context(
+    ContextRequest(request_id="req-1", query="生成周报", session_id="sess-1"),
+    budget=2000,
+)
+```
+
+</Tab>
+<Tab label="TypeScript">
+
+```ts
+import { MemoryView, type InjectionRule } from "best-memory";
+
+const rules: InjectionRule[] = [
+  { key: "report.period", target: "默认按自然月汇总。", lifetime: "persistent", required: true },
+  { key: "report.period", target: "本次会话改按自然周汇总。", lifetime: "session", owner: "sess-1", required: true },
+  { key: "user.pref", target: { space, memoryId: factId }, lifetime: "persistent" },
+];
+
+const view = new MemoryView(app.engine, access, {
+  mounts: [{ path: "/memory", sources: [{ space, providerId: "sql-memory" }] }],
+  rules,
+});
+const resolved = await view.resolveContext(
+  { requestId: "req-1", query: "生成周报", sessionId: "sess-1" },
+  2000,
+);
+```
+
+</Tab>
+</Tabs>
+
+## 在 DeepSeek Harness (DSH) 中的实装方式 {#dsh}
+
+`@best-memory/dsh` 通过监听 DSH 的异步 `system-prompt/assemble` waterfall（[index.ts](https://github.com/bestlyg/best/blob/main/adapters/dsh-memory/src/index.ts) 与 [host.ts](https://github.com/bestlyg/best/blob/main/adapters/dsh-memory/src/host.ts)）把整条注入链完整接通，每次向模型发起请求前按以下顺序组装 `best-memory:context`（禁用模板插值 `interpolate: false`）：
+
+1. **有界等待本轮自动召回**：收到 `user/message` 后发起 `refreshAutoRecall`，在 `system-prompt/assemble` 阶段有界等待（默认最多 `1500ms`，响应中止信号），确保**每轮第 1 步**即可拿到最新召回，不再延迟到下一步。
+2. **常驻活跃 `fact` + 宿主 `InjectionRule`**：调用 `readFacts()` 取出当前授权空间的活跃结构化事实（最多 24 条），转为 `persistent` 级规则，与宿主传入的 `options.injectionRules` 一起交由 `MemoryView.resolveContext()` 统一校验权限、撤回与预算，输出 `Active verified facts & preferences` 与 `Injected memory rules`。
+3. **1 行 Pull 盘点索引**：输出 `Authorized memory inventory`（统计经 `visibleRefs()` 复核后的 `episode` / `fact` / `knowledge` / `skill` / `sources` 数量），提示 AI 需要更多背景时主动读 `/memory` 或调 `memory_recall`。
+4. **去重、裁剪并复核撤回后的按轮召回**：对缓存的本轮召回候选重新做 `visibleRefs()` 实时复核（确保刚撤回的来源立即消失）、过滤掉已常驻注入的 `fact`、单条裁剪至 ≤ 900 字并附截断提示，输出 `Recalled BestMemory evidence for the latest turn`。
+
+在 DSH 左侧栏 **「记忆配置 → 记忆浏览器 → AI 上下文预览」** 或右侧栏 **「记忆视图 → AI 上下文」** 中，可以逐字核对这四个区块的实际渲染结果。
+
+继续阅读：[核心概念总览](./overview) · [只读文件视图层](./views) · [记忆语义分层（L0–L3）](./layers) · [接入 DeepSeek Harness](./dsh)。

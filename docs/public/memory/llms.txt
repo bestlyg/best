@@ -53,11 +53,13 @@ try {
 
 - 设计理念（架构分层 × 插件化 × SOTA 迭代） https://bestlyg.github.io/best/memory/philosophy.md
 - 接入选型 https://bestlyg.github.io/best/memory/integration.md
+- 核心概念总览（四套独立分层） https://bestlyg.github.io/best/memory/overview.md
 - 核心概念 https://bestlyg.github.io/best/memory/concepts.md
 - 记忆分层与证据链 https://bestlyg.github.io/best/memory/layers.md
+- 注入与拉取分层（Push vs Pull） https://bestlyg.github.io/best/memory/injection.md
 - 版本和权限 https://bestlyg.github.io/best/memory/access.md
 - 系统架构 https://bestlyg.github.io/best/memory/architecture.md
-- 视图层与上下文注入 https://bestlyg.github.io/best/memory/views.md
+- 只读文件视图层 https://bestlyg.github.io/best/memory/views.md
 - 插件化与抽象接口 https://bestlyg.github.io/best/memory/plugin-system.md
 - 预设选型 https://bestlyg.github.io/best/memory/presets.md
 - Qwen 评估预设（架构与参数） https://bestlyg.github.io/best/memory/presets/qwen38-27b.md

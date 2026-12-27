@@ -115,3 +115,13 @@ await ctx.plugin(createClient(primitives));
 | `memory_facts` | 查询经过显式更正和有效期消解后的结构化事实 |
 | `memory_withdraw` | 按版本撤回指定来源或记忆，使其及派生记录立即在召回与视图中失效 |
 | `memory_status` | 查看当前生效预设、空间标识、条目统计以及侧边配置入口路径 |
+
+## 上下文注入顺序与 `/memory` 协同 {#context-injection}
+
+`@best-memory/dsh` 通过 DSH 异步 `system-prompt/assemble` waterfall 渲染 `best-memory:context`（禁用模板插值 `interpolate: false`），并按「**常驻核心规则 → 按需拉取索引 → 按轮动态召回**」三段注入给模型（原理详见 [注入与拉取分层](./injection)）：
+
+1. **`Active verified facts & preferences` & `Injected memory rules`（常驻 Push）**：自动读取当前授权空间的活跃 `fact`（最多 24 条），与可选宿主 `options.injectionRules` 一并交给 SDK `MemoryView.resolveContext()` 做权限、撤回与预算（`min(2400, 35% × budget_chars)`）核验后常驻注入——即使用户只发简短指令（如「推一下」），偏好与红线（如 `--no-verify`）依然必达。
+2. **`Authorized memory inventory`（1 行 Pull 索引）**：实时统计经 `visibleRefs()` 复核后的 `episode` / `fact` / `knowledge` / `skill` / `sources` 条数，引导 AI 需要完整原文或历史档案时按需读取沙盒 `/memory` 挂载或调用 `memory_recall`。
+3. **`Recalled BestMemory evidence for the latest turn`（按轮 Push）**：在 `system-prompt/assemble` 阶段有界等待（默认 `≤ 1500ms`）本轮 `refreshAutoRecall` 完成，避免首步漏召回；交付前再次经过 `visibleRefs()` 实时复核撤回状态，自动剔除已常驻注入的 `fact`，并将单条文本裁剪至 `≤ 900` 字符防长回复挤爆窗口。
+
+在沙盒会话中启用 `host.memory.mount_in_sandbox = true`（默认开启）时，`@best-memory/dsh` 会通过 Cordis 服务 `bestMemorySandboxMount` 自动将当前授权空间的只读视图挂到沙盒 `/memory`；此时输入框左下角不再重复显示「记忆视图」按钮（直接在「沙盒视图 → `/memory`」查看即可），切回 DSH 本机模式时自动恢复显示。

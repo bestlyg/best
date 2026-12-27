@@ -18,13 +18,15 @@ export const memoryGuide: {
   {
     title: "核心概念与架构",
     question:
-      "理解四层架构与事件钩子、核心对象、L0–L3 记忆分层、视图与插件契约。",
+      "先看总览分清四套独立分层，再按单页逐一深入代码架构、L0–L3 记忆层、注入方式与只读视图。",
     pages: [
-      ["系统架构、API 与事件钩子", "architecture"],
+      ["核心概念总览：四套独立分层", "overview"],
+      ["代码架构分层、API 与事件钩子", "architecture"],
       ["核心对象：空间、来源、记忆与证据", "concepts"],
-      ["记忆分层（L0–L3）：来源到技能", "layers"],
+      ["记忆语义分层（L0–L3）：来源到技能", "layers"],
+      ["注入与拉取分层（Push vs Pull）", "injection"],
+      ["只读文件视图层（MemoryView）", "views"],
       ["版本控制与权限模型", "access"],
-      ["视图层与上下文注入", "views"],
       ["插件化与抽象接口", "plugin-system"],
     ],
   },

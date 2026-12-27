@@ -36,9 +36,9 @@ import { PhilosophyPillars } from "../theme/MemoryPhilosophy"
 ## 从四个核心入口深入
 
 <div className="product-chapters memory-focus-grid">
-<a href={withBase("/memory/architecture#layers")}>
-<h3>架构分层、API 与事件 <Arrow /></h3>
-<p>交互式四层架构图（底层三底座平级并列），逐层看清职责差异、核心契约与事件钩子。</p>
+<a href={withBase("/memory/overview")}>
+<h3>核心概念总览：四套独立分层 <Arrow /></h3>
+<p>一页分清代码架构分层、L0–L3 记忆分层、五层注入/拉取漏斗与只读视图安全边界。</p>
 </a>
 <a href={withBase("/memory/presets/qwen38-27b")}>
 <h3>qwen38-27b 预设详解 <Arrow /></h3>
@@ -56,7 +56,9 @@ import { PhilosophyPillars } from "../theme/MemoryPhilosophy"
 
 <nav aria-label="快捷入口">
 <a href={withBase("/memory/api")}>双语言 API</a>
-<a href={withBase("/memory/views")}>视图层示例</a>
+<a href={withBase("/memory/layers")}>记忆语义分层</a>
+<a href={withBase("/memory/injection")}>注入与拉取分层</a>
+<a href={withBase("/memory/views")}>只读文件视图</a>
 <a href={withBase("/memory/plugin-system")}>插件化与抽象接口</a>
 <a href={withBase("/memory/llms.txt")}>AI 纯文本指南</a>
 </nav>

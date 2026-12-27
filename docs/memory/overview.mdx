@@ -1,0 +1,45 @@
+# 核心概念总览：四套独立分层
+
+初次阅读 BestMemory 时，最容易把**「代码架构分层」「记忆语义分层」「注入与拉取分层」「空间权限与视图投影」**混成同一件事。实际上，这是四套**彼此正交、各司其职**的概念体系——下面先用一张全景表建立心智模型，每个概念均配有独立专题页深入展开。
+
+## 一表分清四套独立分层 {#four-axes}
+
+| 分层维度 | 回答的核心问题 | 包含哪些层 | 独立专题页 |
+| --- | --- | --- | --- |
+| **1. 代码架构分层** | 代码模块怎么切边界？哪些可自由替换、哪些不可绕过？ | 应用与视图层 → 开放插件策略层 → 核心引擎守门层 → 三大平级底座（数据源 / 存储索引 / 外部模型） | [代码架构、API 与事件钩子](./architecture) |
+| **2. 记忆语义分层（`L0–L3`）** | 记忆内容是什么类型？如何处理冲突、演化与成败准入？ | `L0` 原始来源（`Source`）→ `L1` 经历（`episode`）/ `L2` 事实与知识（`fact` / `knowledge`）/ `L3` 技能与警示（`skill` / `caution`） | [记忆语义分层（L0–L3）](./layers) |
+| **3. 注入与拉取方式分层** | 哪些记忆该主动推入上下文，哪些留给 `/memory` 文件系统或工具按需查？ | 从大到小 5 层：宿主真实存储 → `/memory` + 工具按需 Pull → 按轮动态召回 → 常驻 `fact` 与 `InjectionRule` → 作用域覆盖（`persistent < session < request`） | [注入与拉取分层](./injection) |
+| **4. 权限隔离与只读视图** | 谁能看到哪些记忆？AI 看到的目录树与宿主真实落盘有什么区别？ | `SpaceRef` / `ReadScope` 权限交集 + `MemoryView` 虚拟只读目录树（严禁把底层存储直接挂给 AI） | [只读文件视图层](./views) · [版本控制与权限模型](./access) |
+
+## 四套分层如何协同工作 {#how-they-fit}
+
+```text
+[1. 代码架构]  底层底座(Source/SQLite/Model) ──▶ 核心引擎守门 ──▶ 插件策略层 ──▶ 视图与应用层
+                                                      │
+[2. 记忆语义]  L0 Source ──┬─▶ L1 episode（历史事件，不冲突）
+                           ├─▶ L2 fact / knowledge（当前状态，需消解冲突）
+                           └─▶ L3 skill / caution（真实执行结果驱动，正反隔离）
+                                                      │
+[4. 权限与视图] AccessContext / ReadScope ──▶ 过滤空间与撤回 ──▶ MemoryView(/memory)
+                                                      │
+[3. 注入与拉取] 宿主真实存储(不给AI) ⊃ /memory与工具(Pull) ⊃ 按轮召回(Per-turn Push) ⊃ 常驻fact与规则(Always-on Push)
+```
+
+抓住三条防混淆铁律即可通读全站：
+- **语义层（`L0–L3`）不等于压缩流水线**：不是每条消息都必须走完 `L0 → L1 → L2 → L3`。`fact` 可以直接从 `L0` 抽取，`skill` 必须基于真实执行回执；只需要查原话时只用 `L0` 即可。
+- **语义层不决定权限与目录**：一条记录属于哪个 `layer`（如 `episode` 还是 `fact`），与它归属哪个空间（`SpaceRef`）、挂到哪个路径（如 `/team` 还是 `/memory/fact`）完全解耦。
+- **物理存储不等于 AI 视图**：磁盘上的 `memory.node.sqlite3`、`vectors.node.sqlite3`、`bodies/*.md` 含全部历史、已撤回版本与完整结构化元数据，仅供宿主所有者审计；AI 与沙盒只能接触经权限与撤回复核后的 `MemoryView` 投影或 `resolveContext` / `recall` 结果。
+
+## 按主题直达单页文档 {#map}
+
+| 主题页 | 适合解决什么疑问 |
+| --- | --- |
+| [设计理念（架构 × 插件 × SOTA）](./philosophy) | 为什么选择「架构有边界，策略无上限」？ |
+| [代码架构分层、API 与事件钩子](./architecture) | 四层代码模块边界、核心引擎 API、全量事件钩子 |
+| [核心对象：空间、来源、记忆与证据](./concepts) | `SpaceRef`、`Source`、`MemoryRecord`、`Evidence` 的数据结构与职责 |
+| [记忆语义分层（L0–L3）](./layers) | `episode` / `fact` / `knowledge` / `skill` 的本质差异与撤回传递 |
+| [注入与拉取分层（Push vs Pull）](./injection) | 从宿主存储到常驻上下文的五层漏斗、`InjectionRule` 与 DSH 实装 |
+| [只读文件视图层（MemoryView）](./views) | 按身份投影虚拟目录树、动态 `index.md`、AI 视图与真实存储的区别 |
+| [版本控制与权限模型](./access) | 乐观锁、多租户空间交集、更正与撤回如何失效下游记忆 |
+| [插件化与抽象接口](./plugin-system) | 48 个端口契约、声明式层依赖图与自由组合方式 |
+| [接入 DeepSeek Harness (DSH)](./dsh) | 在 DSH 侧栏配置引擎、查看双文件浏览器与 AI 实收上下文 |

@@ -1,9 +1,9 @@
 import { Tabs, Tab } from "@rspress/core/theme"
 import MemoryViewDemo from "../../theme/MemoryViewDemo"
 
-# 视图层与上下文注入
+# 只读文件视图层（MemoryView）
 
-视图回答「**这次请求能在哪些目录路径下看到哪些记忆**」，上下文注入回答「**这次模型调用必须按什么优先级带上哪些规则**」。两者都是按请求计算的投影，**不复制底层正文，也不扩大空间权限**。
+视图回答「**这次请求能在哪些目录路径下以文件形式看到哪些记忆**」。它是按请求身份实时计算的只读虚拟目录投影，**不复制底层正文，也不扩大空间权限**。关于哪些记忆应主动注入上下文（Push）、哪些应留给 `/memory` 文件视图按需拉取（Pull），详见独立专题页 [注入与拉取分层](./injection)。
 
 ## 交互演示：同一份视图，三种身份 {#demo}
 
@@ -116,19 +116,18 @@ bob team
 guest —
 ```
 
+## AI 只读视图 vs 宿主真实存储 {#ai-view-vs-storage}
+
+`MemoryView` 投影出的 `.md` 文件仅保留干净的标题与正文（`# title` + 空行 + `text`），**不会也不应该把数据库内部元数据、旧版本或已撤回记录写进 AI 视图**：
+
+| 视角 | 内容来源 | 可见范围 | 用途与安全边界 |
+| --- | --- | --- | --- |
+| **AI 只读视图（`MemoryView`）** | 按 `ReadScope` 实时投影的虚拟目录树（`/memory/*`、`index.md`） | 仅当前授权空间、仅有效最新版、自动过滤已撤回/失效依赖 | 挂载给 AI 或 BestSandbox（`/memory`），保持纯净正文且受权限强约束 |
+| **宿主真实存储** | 磁盘上的 SQLite（`versions`、`claims`、证据链）与 `bodies/*.md` | 全空间、含历史旧版本与已撤回版本、完整结构化元数据 | 仅宿主所有者排障、溯源审计与撤回管理，**严禁直接挂载给 AI** |
+
 ## 上下文注入与规则优先级 {#context}
 
-在视图或引擎上配置 `InjectionRule` 后，可用 `resolve_context` / `resolve_injections` 为单次模型调用组装必选上下文（实现见 [injection.py](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/plugins/injection.py)）：
-
-| 生效范围（`Lifetime`） | `owner` | 覆盖规则 |
-| --- | --- | --- |
-| `PERSISTENT`（长期默认） | 不设置 | 优先级最低，如默认按月汇总 |
-| `SESSION`（会话级） | 匹配 `session_id` | 覆盖同键 `PERSISTENT`，如本次会话按周汇总 |
-| `REQUEST`（单次请求） | 匹配 `request_id` | 优先级最高，如本次仅按日展开 |
-
-- 先按 `task`、时间窗（`starts_at` / `ends_at`）和 `on_recall_hit` 筛选，再按同 `key` 取最短生命周期；同级别出现两条同键规则会报歧义。
-- `required=True` 的规则优先占用字符预算；整条放不下时不截断，而是把原因（`budget` 或 `unavailable`）写入 `ResolvedContext.missing`，由宿主决定是否中止回答。
-- 固定文案没有 `Evidence`，不能当成用户原话引用；引用 `CurrentMemory` / `SourceRef` / `SourceQuery` 时仍受当前授权和精确白名单约束。
+视图同时支持通过 `ViewPlan.rules`（`InjectionRule`）调用 `view.resolve_context` / `view.resolveContext` 组装每轮必选上下文（含 `PERSISTENT < SESSION < REQUEST` 覆盖、`required` 硬预算门控与 `on_recall_hit` 触发）。完整的五层 Push/Pull 分层模型、双语言示例与 DSH 实装请见独立专题页 **[注入与拉取分层](./injection)**。
 
 ## 安全边界
 

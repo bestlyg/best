@@ -313,19 +313,21 @@ const memoryStartSidebar: SidebarGroup[] = [
 
 const memoryArchitectureSidebar: SidebarGroup[] = [
   chapter(
-    "核心架构与对象",
+    "概念总览与代码架构",
     [
-      ["系统架构、API 与事件钩子", "/memory/architecture"],
+      ["核心概念总览：四套独立分层", "/memory/overview"],
+      ["代码架构分层、API 与事件钩子", "/memory/architecture"],
       ["核心对象：空间、来源、记忆与证据", "/memory/concepts"],
     ],
     false,
   ),
   chapter(
-    "记忆分层、权限与视图",
+    "记忆、注入、视图与权限（逐页详解）",
     [
-      ["记忆分层（L0–L3）：来源到技能", "/memory/layers"],
+      ["记忆语义分层（L0–L3）：来源到技能", "/memory/layers"],
+      ["注入与拉取分层（Push vs Pull）", "/memory/injection"],
+      ["只读文件视图层（MemoryView）", "/memory/views"],
       ["版本控制与权限模型", "/memory/access"],
-      ["视图层与上下文注入", "/memory/views"],
     ],
     false,
   ),
@@ -518,9 +520,11 @@ export default defineConfig({
       ),
       ...bindSidebar(
         [
+          "/memory/overview",
           "/memory/architecture",
           "/memory/concepts",
           "/memory/layers",
+          "/memory/injection",
           "/memory/access",
           "/memory/views",
         ],
