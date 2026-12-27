@@ -1212,7 +1212,12 @@ def fuse_service(path, mode, limits):
         return prefix + p
 
     def rpc(method, p, **params):
+        nonlocal used
         check(mode == "rw" or method in ("list", "stat", "read"))
+        if method not in ("list", "stat", "read"):
+            stale = cache.pop(p, None)
+            if stale is not None:
+                used -= stale[0]
         return callback("volume", method=method, path=volume_path(p), **params)
 
     def hook(slot, *types):
@@ -1378,6 +1383,14 @@ def fuse_service(path, mode, limits):
     def truncate(p, size, *extra):
         rpc("truncate", p, size=size)
         return 0
+
+    if not WINDOWS and v3 and mode == "rw":
+
+        @hook(14, ptr)
+        def open_file(p, fi):
+            if fi and (c.c_int.from_address(fi).value & os.O_TRUNC):
+                rpc("truncate", p, size=0)
+            return 0
 
     if WINDOWS:
         hook(14, ptr)(lambda p, fi: 0)

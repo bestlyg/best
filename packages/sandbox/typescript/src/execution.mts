@@ -608,6 +608,13 @@ export function fuseService(
   }
   function rpc(method: string, p: string, extra: object = {}) {
     check(mode === "rw" || ["stat", "list", "read"].includes(method));
+    if (!["stat", "list", "read"].includes(method)) {
+      const stale = cache.get(p);
+      if (stale) {
+        used -= stale.cost;
+        cache.delete(p);
+      }
+    }
     if (custom) return custom({ method, path: volumePath(p), ...extra });
     const data = Buffer.from(
       JSON.stringify({ method, path: prefix + p, ...extra }) + "\n",
@@ -783,6 +790,15 @@ export function fuseService(
     rpc("create", p);
     return 0;
   });
+  if (!custom && v3 && mode === "rw") {
+    hook(14, [ptr], (p, fi) => {
+      if (fi) {
+        const flags = Buffer.from(ffi.view(fi, 4)).readInt32LE(0);
+        if (flags & fs.constants.O_TRUNC) rpc("truncate", p, { size: 0 });
+      }
+      return 0;
+    });
+  }
   if (custom) {
     hook(14, [ptr], () => 0);
     return ops;
