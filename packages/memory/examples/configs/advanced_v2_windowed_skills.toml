@@ -1,0 +1,26 @@
+preset = "qwen38-27b@2.0.1"
+processors = ["profile", "evolution", "episodes", "skills", "lessons", "examples", "windowed_skills"]
+
+[bindings.recall.dependencies]
+retrievers = ["search", "vector", "example_search", "active_skills"]
+composer = "example_delivery"
+
+[bindings.active_skills]
+plugin_id = "action.skills.active"
+options = { max_skills = 3, base_score = 0.7 }
+dependencies = { store = "store" }
+
+[bindings.windowed_skills]
+plugin_id = "action.skill_window.processor"
+options = { window_size = 5, max_skills = 3, max_trace_chars = 1600, max_observation_chars = 140, max_skill_chars = 900 }
+dependencies = { model = "model" }
+
+[bindings.execution]
+plugin_id = "action.complete"
+options = { processors = ["examples", "windowed_skills"] }
+dependencies = { recorder = "actions" }
+
+[bindings.example_delivery]
+plugin_id = "action.example.replace_sources"
+options = { max_examples = 2, max_skills = 3 }
+dependencies = { delegate = "session_cohesion" }

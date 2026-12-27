@@ -15,6 +15,7 @@ class ActionExampleCompositionConfig:
 
     max_examples: int = 1
     max_background_chars: int | None = None
+    max_skills: int = 0
 
     def __post_init__(self) -> None:
         if type(self.max_examples) is not int or self.max_examples < 1:
@@ -23,6 +24,8 @@ class ActionExampleCompositionConfig:
             type(self.max_background_chars) is not int or self.max_background_chars < 0
         ):
             raise ValueError("Background source character budget must be a nonnegative integer")
+        if type(self.max_skills) is not int or self.max_skills < 0:
+            raise ValueError("Action skill limit must be a nonnegative integer")
 
 
 class ActionExampleComposer(EvidenceComposer):
@@ -35,25 +38,57 @@ class ActionExampleComposer(EvidenceComposer):
         replace_sources: bool,
         max_examples: int = 1,
         max_background_chars: int | None = None,
+        max_skills: int = 0,
     ) -> None:
         config = ActionExampleCompositionConfig(
             max_examples=max_examples,
             max_background_chars=max_background_chars,
+            max_skills=max_skills,
         )
         self.delegate = delegate
         self.replace_sources = replace_sources
         self.max_examples = config.max_examples
         self.max_background_chars = config.max_background_chars
+        self.max_skills = config.max_skills
 
     async def compose(self, request: RecallRequest, ranked: Sequence[Evidence]) -> tuple[Evidence, ...]:
         selected = tuple(await self.delegate.compose(request, ranked))
+        current = list(selected)
+        observe = request.composition
+        attempt = None
+        if self.max_skills > 0:
+            skill_candidates = [
+                item for item in ranked
+                if item.layer == "skill" and isinstance(item.ref, MemoryRef)
+                and not (item.spans or item.delivery_group or item.request_only)
+            ][: self.max_skills]
+            if skill_candidates:
+                skill_refs = {item.ref for item in skill_candidates}
+                rest = [item for item in current if item.ref not in skill_refs]
+                pinned: list[Evidence] = []
+                for skill in skill_candidates:
+                    trial = [*pinned, skill, *rest]
+                    while len(trial) > request.limit or sum(request.cost(x, i) for i, x in enumerate(trial)) > request.budget:
+                        # 优先从尾部裁剪原始来源，避免覆盖已选技能或示例。
+                        drop_idx = next(
+                            (idx for idx in range(len(rest) - 1, -1, -1) if isinstance(rest[idx].ref, SourceRef)),
+                            None,
+                        )
+                        if drop_idx is None:
+                            trial = []
+                            break
+                        rest.pop(drop_idx)
+                        trial = [*pinned, skill, *rest]
+                    if trial:
+                        pinned.append(skill)
+                if pinned:
+                    current = [*pinned, *rest]
+                    selected = tuple(current)
         delivered_examples = sum(1 for item in selected if item.layer == "example")
         if delivered_examples >= self.max_examples:
             return selected
         if not any(item.layer == "example" and isinstance(item.ref, MemoryRef) for item in ranked):
             return selected
-        observe = request.composition
-        current = list(selected)
         has_originals = any(
             isinstance(item.ref, SourceRef) and not (item.spans or item.delivery_group or item.request_only)
             for item in current
