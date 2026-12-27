@@ -12,7 +12,7 @@ dependencies = { store = "store" }
 
 [bindings.windowed_skills]
 plugin_id = "action.skill_window.processor"
-options = { window_size = 5, max_skills = 3, max_trace_chars = 1600, max_observation_chars = 140, max_skill_chars = 900 }
+options = { window_size = 5, max_skills = 3, max_trace_chars = 2400, max_observation_chars = 160, max_skill_chars = 900 }
 dependencies = { model = "model" }
 
 [bindings.execution]
