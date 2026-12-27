@@ -11,23 +11,39 @@ from ..retrieval.composition import EvidenceComposer
 
 @dataclass(frozen=True, slots=True)
 class ActionExampleCompositionConfig:
-    """限制单次召回交付的同源成功示例数量上限。"""
+    """限制单次召回交付的同源成功示例数量上限，并可在交付示例后收紧冗余原文背景预算。"""
 
     max_examples: int = 1
+    max_background_chars: int | None = None
 
     def __post_init__(self) -> None:
         if type(self.max_examples) is not int or self.max_examples < 1:
             raise ValueError("Action example limit must be a positive integer")
+        if self.max_background_chars is not None and (
+            type(self.max_background_chars) is not int or self.max_background_chars < 0
+        ):
+            raise ValueError("Background source character budget must be a nonnegative integer")
 
 
 class ActionExampleComposer(EvidenceComposer):
     """按排名在首条同源原文的位置放入最多 max_examples 个成功示例，按配置保留或替换原文。"""
 
-    def __init__(self, delegate: EvidenceComposer, *, replace_sources: bool, max_examples: int = 1) -> None:
-        config = ActionExampleCompositionConfig(max_examples=max_examples)
+    def __init__(
+        self,
+        delegate: EvidenceComposer,
+        *,
+        replace_sources: bool,
+        max_examples: int = 1,
+        max_background_chars: int | None = None,
+    ) -> None:
+        config = ActionExampleCompositionConfig(
+            max_examples=max_examples,
+            max_background_chars=max_background_chars,
+        )
         self.delegate = delegate
         self.replace_sources = replace_sources
         self.max_examples = config.max_examples
+        self.max_background_chars = config.max_background_chars
 
     async def compose(self, request: RecallRequest, ranked: Sequence[Evidence]) -> tuple[Evidence, ...]:
         selected = tuple(await self.delegate.compose(request, ranked))
@@ -97,6 +113,24 @@ class ActionExampleComposer(EvidenceComposer):
             spent = cost
             delivered_examples += 1
             delivered_refs.add(example.ref)
+        if delivered_examples > 0 and self.max_background_chars is not None:
+            kept: list[Evidence] = []
+            background_chars = 0
+            for index, item in enumerate(current):
+                if not isinstance(item.ref, SourceRef):
+                    kept.append(item)
+                    continue
+                size = len(item.text)
+                if background_chars + size <= self.max_background_chars:
+                    kept.append(item)
+                    background_chars += size
+                elif observe is not None:
+                    observe(CompositionDecision(
+                        index + 1, item.layer, 1, "example_background_budget",
+                        max(0, self.max_background_chars - background_chars), size,
+                        attempt=attempt,
+                    ), item.ref)
+            current = kept
         return tuple(current)
 
 

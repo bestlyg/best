@@ -23,12 +23,14 @@ def register_experience(registry):
     registry.add("action.example.replace_sources", "composer", ActionExampleCompositionConfig,
                  lambda cfg, delegate: ActionExampleComposer(
                      delegate, replace_sources=True, max_examples=cfg.max_examples,
+                     max_background_chars=cfg.max_background_chars,
                  ), ("delegate",))
     registry.add("action.example.replace_trace", "composer", EmptyConfig,
                  lambda cfg, delegate, store: ActionExampleTraceComposer(delegate, store), ("delegate", "store"))
     registry.add("action.example.keep_sources", "composer", ActionExampleCompositionConfig,
                  lambda cfg, delegate: ActionExampleComposer(
                      delegate, replace_sources=False, max_examples=cfg.max_examples,
+                     max_background_chars=cfg.max_background_chars,
                  ), ("delegate",))
     registry.add("action.observations.expand", "expander", ActionObservationExpansionConfig,
                  ActionObservationExpander, ("store",))

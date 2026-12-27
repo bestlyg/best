@@ -40,6 +40,57 @@ class MultiActionExampleCompositionTests(unittest.IsolatedAsyncioTestCase):
         for invalid in (0, -2, True, False, 1.5, "2"):
             with self.subTest(max_examples=invalid), self.assertRaises(ValueError):
                 ActionExampleCompositionConfig(max_examples=invalid)  # type: ignore[arg-type]
+        for invalid in (-1, True, False, 1.5, "100"):
+            with self.subTest(max_background_chars=invalid), self.assertRaises(ValueError):
+                ActionExampleCompositionConfig(max_examples=1, max_background_chars=invalid)  # type: ignore[arg-type]
+
+    async def test_background_source_budget_trims_only_when_examples_delivered(self) -> None:
+        offered: tuple = ()
+
+        class FixedRetriever(Retriever):
+            async def search(self, access, query, limit):
+                return [Candidate(ref, 1.0, "fixture") for ref in offered]
+
+        config = {"processors": ["examples"], "bindings": {
+            "actions": {"plugin_id": "action.trace"},
+            "extract": {"plugin_id": "action.example.curate", "dependencies": {"store": "store"},
+                        "options": {"outcome_claim": "execution.succeeded", "from_trace": True, "compact_request": True}},
+            "examples": {"plugin_id": "curate.processor", "dependencies": {"curator": "extract"}},
+            "execution": {"plugin_id": "action.complete", "options": {"processors": ["examples"]},
+                          "dependencies": {"recorder": "actions"}},
+            "base_composer": {"plugin_id": "budget.compose", "options": {"layer_limits": {"example": 0}}},
+            "trim_bg": {
+                "plugin_id": "action.example.replace_sources",
+                "options": {"max_examples": 2, "max_background_chars": 80},
+                "dependencies": {"delegate": "base_composer"},
+            },
+            "recall": {"dependencies": {"composer": "trim_bg"}},
+        }}
+        s1, o1 = _trajectory(self.space, "ep1", "Clean the mug.", "clean")
+        short_note = Source(SourceRef(self.space, "inline", "note:short", "1"), {}, "user", None, "Short note.")
+        long_noise = Source(SourceRef(self.space, "inline", "note:long", "1"), {}, "user", None, "Stale room " * 30)
+
+        async with BestMemory(config, environ={}) as app:
+            engine = app.engine
+            await engine.observe(self.access, self.space, [*s1, o1, short_note, long_noise])
+            execution = app.runtime.unique("execution_memory", ExecutionMemory)
+            await execution.complete(engine, self.access, [s.ref for s in s1],
+                                     ExecutionFeedback("ep1", True, (o1.ref,)), task_intent="Clean the mug.")
+            search = LexicalRetriever(engine.store, layers=("example",), include_sources=False, memory_title_only=True)
+            ex1, = await search.search(self.access, "Clean", 5)
+            engine.recall_strategy.retrievers = (FixedRetriever(),)
+
+            # 无成功示例入模时，保留全部原文（对对话/文档零影响）
+            offered = (short_note.ref, long_noise.ref)
+            without_example = await engine.recall(self.access, "query", budget=4000, limit=10)
+            self.assertEqual([item.ref for item in without_example], [short_note.ref, long_noise.ref])
+
+            # 交付成功示例后，保留示例和预算内高相关短背景，裁剪超额冗余原文
+            offered = (s1[2].ref, short_note.ref, long_noise.ref, ex1.ref)
+            trace = RecallTrace(composition=True)
+            with_example = await engine.recall(self.access, "query", budget=4000, limit=10, trace=trace)
+            self.assertEqual([item.ref for item in with_example], [ex1.ref, short_note.ref])
+            self.assertTrue(any(d.reason == "example_background_budget" for d in trace.composition))
 
     async def test_replaces_multiple_examples_respecting_budget_limit_withdrawal_and_scope(self) -> None:
         offered: tuple = ()
