@@ -118,11 +118,13 @@ export function liveView(w: World, request: Request) {
       request,
       mount,
       Math.min(limits.volumeEntries ?? 4096, 100000),
-      "/" + mount === w.cwd ? w.capabilities : VolumeCapabilities.readOnly(),
+      "/" + mount === w.writeMount
+        ? w.capabilities
+        : VolumeCapabilities.readOnly(),
     );
-  const workspace = w.cwd === "/" ? undefined : volume(w.cwd.slice(1));
+  const workspace = w.writeMount ? volume(w.writeMount.slice(1)) : undefined;
   const privateVolume = w.privateMount
-    ? w.privateMount === w.cwd && workspace
+    ? w.privateMount === w.writeMount && workspace
       ? workspace
       : volume(w.privateMount.slice(1))
     : undefined;
@@ -130,7 +132,7 @@ export function liveView(w: World, request: Request) {
     if (path !== "/dsh-runtime")
       vfs.mount(
         path,
-        path === w.cwd && workspace
+        path === w.writeMount && workspace
           ? workspace
           : path === w.privateMount && privateVolume
             ? privateVolume

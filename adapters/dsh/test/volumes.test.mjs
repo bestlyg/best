@@ -631,3 +631,308 @@ test("owner can choose an authorized volume named workspace without shadowing it
     );
   });
 });
+
+test("owner can inspect and update granted volumes while preserving secret privacy and preventing cycles", async (t) => {
+  const { host, create, root, input, request, change } = await setup(t);
+  const other = join(root, "other");
+  await mkdir(other);
+  await writeFile(join(other, "next.txt"), "updated-folder");
+
+  const update = async (id, spec, revision) =>
+    request("update-grant", {
+      revision: revision ?? (await request("load")).management.volumeRevision,
+      id,
+      text: JSON.stringify({ bind: false, writable: false, ...spec }),
+    });
+
+  // 1. Directory grant can update permissions/bind in-place (no self-overlap) and switch path.
+  const created = await change("proj", { source: "folder", path: input });
+  const oldRev = created.management.volumeRevision;
+  const inspectedFolder = await request("inspect-grant", { id: "proj" });
+  assert.equal(inspectedFolder.grantDetail.source, "folder");
+  assert.equal(inspectedFolder.grantDetail.path, input);
+  assert.equal(inspectedFolder.grantDetail.writable, false);
+  assert.equal(inspectedFolder.grantDetail.bind, false);
+
+  const widened = await update("proj", {
+    source: "folder",
+    path: input,
+    writable: true,
+    bind: true,
+  });
+  assert.equal(widened.management.mounts[0].writable, true);
+  assert.equal(widened.management.mounts[0].bind, true);
+  await assert.rejects(
+    update("proj", { source: "folder", path: other }, oldRev),
+    /重新加载/,
+  );
+  const moved = await update("proj", {
+    source: "folder",
+    path: other,
+    writable: false,
+    bind: false,
+  });
+  assert.equal(moved.management.mounts[0].path, other);
+  assert.equal(moved.management.mounts[0].writable, false);
+
+  // 2. Memory grant edit updates content while keeping load/preview private.
+  await change("notes", {
+    source: "memory",
+    files: [{ path: "a.txt", value: "v1-secret-note" }],
+  });
+  const inspectedMem = await request("inspect-grant", { id: "notes" });
+  assert.deepEqual(inspectedMem.grantDetail.options.files, [
+    { path: "a.txt", value: "v1-secret-note" },
+  ]);
+  const memUpdated = await update("notes", {
+    source: "memory",
+    writable: true,
+    files: [{ path: "a.txt", value: "v2-secret-note" }],
+  });
+  assert.doesNotMatch(JSON.stringify(memUpdated), /v2-secret-note/);
+  const saveText = serialize({
+    ...dshInitial,
+    mounts: {
+      ...dshInitial.mounts,
+      proj: { type: "directory", path: other, mode: "sync", writable: false },
+      notes: { type: "memory", writable: true },
+    },
+  });
+  await request("save", { revision: memUpdated.revision, text: saveText });
+  host.attach({ sessionId: "edit-check", workspaceRoot: input, mode: "read-only" });
+  await host.withSession("edit-check", async (w) => {
+    assert.equal(await w.session.vfs.readFile("/proj/next.txt"), "updated-folder");
+    assert.equal(await w.session.vfs.readFile("/notes/a.txt"), "v2-secret-note");
+  });
+
+  // 3. HTTP & S3 preserve secrets on same target, never return plaintext secrets, and reject reuse across changed origins/endpoints.
+  const secret = "top-secret-token-xyz";
+  await change("docs", {
+    source: "http",
+    token: secret,
+    files: [{ path: "r1", value: "https://example.invalid/a" }],
+  });
+  const inspectedHttp = await request("inspect-grant", { id: "docs" });
+  assert.equal(inspectedHttp.grantDetail.hasToken, true);
+  assert.doesNotMatch(JSON.stringify(inspectedHttp), /top-secret-token-xyz/);
+  await update("docs", {
+    source: "http",
+    token: "",
+    keepToken: true,
+    files: [{ path: "r2", value: "https://example.invalid/b" }],
+  });
+  assert.equal((await request("inspect-grant", { id: "docs" })).grantDetail.hasToken, true);
+  await assert.rejects(
+    update("docs", {
+      source: "http",
+      token: "",
+      keepToken: true,
+      files: [{ path: "r2", value: "https://other.invalid/b" }],
+    }),
+    /站点地址已变化/,
+  );
+  await update("docs", {
+    source: "http",
+    token: "",
+    files: [{ path: "r2", value: "https://other.invalid/b" }],
+  });
+  assert.equal(
+    (await request("inspect-grant", { id: "docs" })).grantDetail.hasToken,
+    undefined,
+  );
+
+  await change("bucket", {
+    source: "s3",
+    bucket: "demo",
+    region: "us-east-1",
+    prefix: "v1",
+    endpoint: "https://s3.example.invalid",
+    user: "ak-1",
+    secret,
+    writable: true,
+  });
+  const inspectedS3 = await request("inspect-grant", { id: "bucket" });
+  assert.equal(inspectedS3.grantDetail.hasSecret, true);
+  assert.equal(inspectedS3.grantDetail.options.prefix, "v1");
+  assert.doesNotMatch(JSON.stringify(inspectedS3), /top-secret-token-xyz/);
+  await update("bucket", {
+    source: "s3",
+    bucket: "demo",
+    region: "us-east-1",
+    prefix: "v2",
+    endpoint: "https://s3.example.invalid",
+    user: "ak-1",
+    secret: "",
+    keepSecret: true,
+    writable: true,
+  });
+  assert.equal(
+    (await request("inspect-grant", { id: "bucket" })).grantDetail.options.prefix,
+    "v2",
+  );
+  await assert.rejects(
+    update("bucket", {
+      source: "s3",
+      bucket: "demo",
+      region: "us-east-1",
+      prefix: "v2",
+      endpoint: "https://evil.example.invalid",
+      user: "ak-1",
+      secret: "",
+      keepSecret: true,
+      writable: true,
+    }),
+    /服务地址或账号已变化/,
+  );
+
+  // 4. Dependency cycle prevention and fixed deployment grant protection.
+  await change("sub1", { source: "sub", parent: "notes", prefix: "a" });
+  await change("sub2", { source: "sub", parent: "sub1", prefix: "b" });
+  await assert.rejects(
+    update("sub1", { source: "sub", parent: "sub2", prefix: "a" }),
+    /循环依赖/,
+  );
+  await assert.rejects(
+    update("sub1", { source: "sub", parent: "sub1", prefix: "a" }),
+    /已授权/,
+  );
+  // Renaming a referenced owner volume rewrites dependent views seamlessly.
+  await update("notes", {
+    source: "memory",
+    nextName: "notes2",
+    writable: true,
+    files: [{ path: "a.txt", value: "v2-secret-note" }],
+  });
+  const renamedSub1 = await request("inspect-grant", { id: "sub1" });
+  assert.equal(renamedSub1.grantDetail.options.parent, "notes2");
+
+  await host.close();
+  const base = join(root, "base.toml");
+  await writeFile(
+    base,
+    serialize({ mounts: { fixed: { type: "directory", path: input } } }),
+  );
+  const managed = create({
+    base,
+    allowVolumeManagement: true,
+    allowAdminMountEdit: false,
+  });
+  try {
+    const state = await managed.request({ op: "load", scope });
+    assert.equal(
+      state.management.mounts.find((m) => m.name === "fixed").editable,
+      undefined,
+    );
+    await assert.rejects(
+      managed.request({ op: "inspect-grant", scope, id: "fixed" }),
+      /管理员/,
+    );
+    await assert.rejects(
+      managed.request({
+        op: "update-grant",
+        scope,
+        id: "fixed",
+        revision: state.management.volumeRevision,
+        text: JSON.stringify({
+          source: "folder",
+          path: other,
+          writable: true,
+          bind: false,
+        }),
+      }),
+      /管理员/,
+    );
+  } finally {
+    await managed.close();
+  }
+
+  // 5. With allowVolumeManagement enabled (default allowAdminMountEdit), owner can inspect, update and rename fixed base mounts in place.
+  await writeFile(
+    base,
+    serialize({
+      limits: { timeout: 60 },
+      mounts: {
+        fixed: { type: "directory", path: input, mode: "sync", writable: false },
+      },
+    }),
+  );
+  const editableAdmin = create({
+    base,
+    allowVolumeManagement: true,
+  });
+  try {
+    const loaded = await editableAdmin.request({ op: "load", scope });
+    const fixedGrant = loaded.management.mounts.find((m) => m.name === "fixed");
+    assert.equal(fixedGrant.editable, true);
+    const detail = await editableAdmin.request({
+      op: "inspect-grant",
+      scope,
+      id: "fixed",
+    });
+    assert.equal(detail.grantDetail.admin, true);
+    assert.equal(detail.grantDetail.path, input);
+    assert.equal(detail.grantDetail.writable, false);
+    assert.equal(detail.grantDetail.bind, false);
+    const updated = await editableAdmin.request({
+      op: "update-grant",
+      scope,
+      id: "fixed",
+      revision: detail.grantDetail.revision,
+      text: JSON.stringify({
+        source: "folder",
+        nextName: "fixed2",
+        path: other,
+        writable: true,
+        bind: true,
+      }),
+    });
+    const afterGrant = updated.management.mounts.find(
+      (m) => m.name === "fixed2",
+    );
+    assert.equal(
+      updated.management.mounts.some((m) => m.name === "fixed"),
+      false,
+    );
+    assert.equal(afterGrant.path, other);
+    assert.equal(afterGrant.writable, true);
+    assert.equal(afterGrant.bind, true);
+    assert.equal(updated.ceilings.timeout, 60);
+    await assert.rejects(
+      editableAdmin.request({
+        op: "update-grant",
+        scope,
+        id: "fixed2",
+        revision: detail.grantDetail.revision,
+        text: JSON.stringify({
+          source: "folder",
+          path: input,
+          writable: false,
+          bind: false,
+        }),
+      }),
+      /重新加载/,
+    );
+    await assert.rejects(
+      editableAdmin.request({
+        op: "update-grant",
+        scope,
+        id: "fixed2",
+        revision: (
+          await editableAdmin.request({
+            op: "inspect-grant",
+            scope,
+            id: "fixed2",
+          })
+        ).grantDetail.revision,
+        text: JSON.stringify({
+          source: "memory",
+          writable: false,
+          bind: false,
+        }),
+      }),
+      /管理员目录仅支持/,
+    );
+  } finally {
+    await editableAdmin.close();
+  }
+});

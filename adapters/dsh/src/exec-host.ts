@@ -68,6 +68,18 @@ export async function inherited(session: Session) {
     }
   }
 }
+export async function hasTurns(session: Session) {
+  if (session.header?.isSeeded) return true;
+  if (!session.readEvents) return false;
+  for (let end = session.seq ?? 0; end > 0; end -= 128) {
+    const events = await session.readEvents(Math.max(end - 128, 0), end);
+    for (let i = events.length - 1; i >= 0; i--) {
+      const type = (events[i] as { type?: string } | undefined)?.type;
+      if (type === "turn/start" || type === "user/message") return true;
+    }
+  }
+  return false;
+}
 export async function saveTurn(
   host: SandboxHost,
   session: Session,

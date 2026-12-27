@@ -8,6 +8,7 @@ import { SandboxHost, type HostOptions } from "./host.js";
 import { SandboxFiles, SandboxShell } from "./providers.js";
 import {
   NativeHosts,
+  hasTurns,
   inherited,
   saveTurn,
   type Session,
@@ -28,6 +29,7 @@ class ConsoleService extends TypertRemoteService {
   constructor(
     ctx: Context,
     readonly host: SandboxHost,
+    readonly ensureSession?: (id: string) => Promise<void>,
   ) {
     super(ctx, "bestSandbox");
   }
@@ -37,6 +39,12 @@ class ConsoleService extends TypertRemoteService {
       throw Error("仅宿主所有者可管理沙盒");
     try {
       const request = payload(body);
+      if (
+        request.op.startsWith("workspace/") &&
+        request.scope.startsWith("session:") &&
+        request.scope.length > 8
+      )
+        await this.ensureSession?.(request.scope.slice(8));
       return JSON.stringify({
         value: request.op.startsWith("workspace/")
           ? await workspaceAction(this.host, request)
@@ -72,6 +80,11 @@ type AgentEvents = {
     ) => Promise<unknown>,
     opts: { global: true },
   ): void;
+};
+type LiveAgent = Agent & { ctx?: Context };
+type AgentsService = {
+  list?: () => readonly LiveAgent[];
+  get?: (id: string) => LiveAgent | undefined;
 };
 type Events = {
   on(
@@ -131,7 +144,48 @@ function install(ctx: Context, options: HostOptions) {
     sandboxPolicy: hooks.sandboxPolicy,
   } as unknown as NativeServices;
   const host = new SandboxHost(
-    options,
+    {
+      ...options,
+      pluginMounts: async (target, taken) => {
+        const combined: Record<`/${string}`, Volume> = {};
+        if (options.pluginMounts) {
+          Object.assign(combined, await options.pluginMounts(target, taken));
+        }
+        const provider = service("bestMemorySandboxMount") as
+          | MemoryMountProvider
+          | undefined;
+        if (provider && typeof provider.openMount === "function") {
+          const mountPath = (
+            typeof provider.mountPath === "string" &&
+            provider.mountPath.startsWith("/") &&
+            !provider.mountPath.slice(1).includes("/")
+              ? provider.mountPath
+              : "/memory"
+          ) as `/${string}`;
+          if (!taken.has(mountPath) && !Object.hasOwn(combined, mountPath)) {
+            try {
+              const sessionId = target.session.startsWith("session:")
+                ? target.session.slice(8)
+                : target.session;
+              const workspacePath = target.workspace.startsWith("workspace:")
+                ? target.workspace.slice(10)
+                : target.workspace;
+              const handle = await provider.openMount({
+                session: sessionId,
+                workspace: workspacePath,
+              });
+              if (handle) combined[mountPath] = new BestMemoryVolume(handle);
+            } catch (err) {
+              console.warn(
+                "Failed to attach BestMemory sandbox mount:",
+                err instanceof Error ? err.message : String(err),
+              );
+            }
+          }
+        }
+        return combined as VolumeMounts;
+      },
+    },
     (id, shellOnly) =>
       services.jobs
         ?.list(id)
@@ -153,6 +207,9 @@ function install(ctx: Context, options: HostOptions) {
     string,
     { agent: Agent; local: boolean; dispose: () => void }
   >();
+  let closed = false;
+  const disposed = new WeakSet<object>();
+  const attaching = new Map<string, Promise<void>>();
   function refreshTools(agent: Agent & { ctx?: Context }) {
     const tools = agent.ctx?.get("tools");
     if (!native || !tools?.restrict) return;
@@ -254,6 +311,7 @@ function install(ctx: Context, options: HostOptions) {
   const routing = native ? new NativeHosts(services, host) : undefined;
   ctx.effect(
     () => async () => {
+      closed = true;
       try {
         await host.close();
       } finally {
@@ -279,21 +337,40 @@ function install(ctx: Context, options: HostOptions) {
     new SandboxShell(ctx, host, hooks.sandboxPolicy.defaultMode);
     new SandboxFiles(ctx, host, hooks.sandboxPolicy.defaultMode);
   }
-  const events = ctx as unknown as AgentEvents;
-  events.on(
-    "session/event",
-    (session, event) => {
-      if (event.type === "sandbox/mode")
-        host.setMode(session.id, event.data.mode);
-    },
-    { global: true },
-  );
-  events.on(
-    "agent/created",
-    async ({ agent }) => {
-      const { session } = agent,
-        record = await inherited(session);
+  async function attachAgent(
+    agent: LiveAgent,
+    adopted = false,
+  ): Promise<void> {
+    const { session } = agent;
+    const id = session?.id;
+    if (!id || closed || disposed.has(agent)) return;
+    if (host.registered(id)) {
+      refreshTools(agent);
+      return;
+    }
+    const inflight = attaching.get(id);
+    if (inflight) return inflight;
+    const task = (async () => {
+      const agents = service("agents") as AgentsService | undefined;
       const parent = session.header?.parentSession;
+      if (parent && parent !== id && !host.registered(parent)) {
+        const parentAgent = agents?.get?.(parent);
+        if (parentAgent && parentAgent !== agent)
+          await attachAgent(parentAgent, true);
+      }
+      const [record, started] = await Promise.all([
+        inherited(session),
+        hasTurns(session),
+      ]);
+      if (closed || disposed.has(agent)) return;
+      const liveAgents = service("agents") as AgentsService | undefined;
+      const current = liveAgents?.get?.(id);
+      if (adopted && liveAgents?.get && current !== agent) return;
+      if (current && current !== agent) return;
+      if (host.registered(id)) {
+        refreshTools(agent);
+        return;
+      }
       const share = !!parent && session.header?.origin === "subagent";
       const source = share
         ? parent
@@ -311,6 +388,8 @@ function install(ctx: Context, options: HostOptions) {
         !!(record || hostSelection || parentSandbox),
         !session.header?.isSeeded && !parent,
       );
+      if (started || record || hostSelection || parent)
+        host.markStarted(session.id);
       if (
         !share &&
         record?.preset &&
@@ -319,9 +398,53 @@ function install(ctx: Context, options: HostOptions) {
       )
         host.select(session.id, record.preset);
       refreshTools(agent);
+    })().finally(() => {
+      if (attaching.get(id) === task) attaching.delete(id);
+    });
+    attaching.set(id, task);
+    return task;
+  }
+  async function ensureSession(id: string) {
+    const inflight = attaching.get(id);
+    if (inflight) {
+      await inflight;
+      return;
+    }
+    if (host.registered(id)) return;
+    const live = (service("agents") as AgentsService | undefined)?.get?.(id);
+    if (live) await attachAgent(live, true);
+  }
+  const events = ctx as unknown as AgentEvents;
+  events.on(
+    "session/event",
+    (session, event) => {
+      if (event.type === "sandbox/mode")
+        host.setMode(session.id, event.data.mode);
     },
     { global: true },
   );
+  events.on(
+    "agent/created",
+    async ({ agent }) => {
+      await attachAgent(agent);
+    },
+    { global: true },
+  );
+  ctx.inject(["agents"] as never, (scope: Context) => {
+    const agents = scope.get("agents" as never) as AgentsService | undefined;
+    const list = agents?.list?.bind(agents);
+    if (!list) return;
+    void (async () => {
+      for (const agent of list()) {
+        if (closed) break;
+        try {
+          await attachAgent(agent, true);
+        } catch (error) {
+          console.warn("BestSandbox failed to adopt live agent", error);
+        }
+      }
+    })();
+  });
   const pending = new Map<string, Session>();
   async function finish(session: Session) {
     const id = session.id;
@@ -348,6 +471,10 @@ function install(ctx: Context, options: HostOptions) {
   events.on(
     "agent/pre-step",
     async ({ agent, signal }, next) => {
+      const inflight = attaching.get(agent.session.id);
+      if (inflight) await inflight;
+      else if (!host.registered(agent.session.id))
+        await attachAgent(agent, true);
       const p = hooks.sandboxPolicy.resolve({ session: agent.session });
       host.attach(
         p,
@@ -385,7 +512,7 @@ function install(ctx: Context, options: HostOptions) {
     },
     { global: true },
   );
-  new ConsoleService(ctx, host);
+  new ConsoleService(ctx, host, ensureSession);
   const registry = ctx.typert as typeof ctx.typert & {
     register(input: object): unknown;
   };
@@ -484,6 +611,7 @@ function install(ctx: Context, options: HostOptions) {
   hooks.on(
     "agent/disposed",
     ({ agent }) => {
+      disposed.add(agent);
       masks.get(agent.session.id)?.dispose();
       masks.delete(agent.session.id);
       spills.clear(agent.session.id);
@@ -495,4 +623,55 @@ function install(ctx: Context, options: HostOptions) {
     },
     { global: true },
   );
+}
+import {
+  Volume,
+  VolumeCapabilities,
+  VolumeFileNotFoundError,
+  type VolumeEntry,
+  type VolumeMounts,
+  type VolumeReadOptions,
+} from "best-sandbox";
+
+type MemoryMountHandle = {
+  listDir(path: string): Promise<{ name: string; type: "directory" | "file" }[]>;
+  read(path: string, maxBytes: number): Promise<Uint8Array>;
+};
+
+type MemoryMountProvider = {
+  mountPath?: string;
+  openMount?: (target: {
+    session: string;
+    workspace?: string;
+  }) => Promise<MemoryMountHandle | null> | MemoryMountHandle | null;
+};
+
+function isMissingMountError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const e = err as { code?: unknown; name?: unknown };
+  return e.code === "ENOENT" || e.name === "VolumeFileNotFoundError";
+}
+
+class BestMemoryVolume extends Volume {
+  constructor(private readonly bridge: MemoryMountHandle) {
+    super();
+    this.capabilities = VolumeCapabilities.readOnly();
+  }
+  async listDir(path: string): Promise<VolumeEntry[]> {
+    try {
+      return await this.bridge.listDir(path);
+    } catch (err) {
+      if (isMissingMountError(err)) throw new VolumeFileNotFoundError("目录不存在");
+      throw err;
+    }
+  }
+  async read(path: string, { maxBytes }: VolumeReadOptions): Promise<Uint8Array> {
+    try {
+      const bytes = await this.bridge.read(path, maxBytes);
+      return bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    } catch (err) {
+      if (isMissingMountError(err)) throw new VolumeFileNotFoundError("文件不存在");
+      throw err;
+    }
+  }
 }

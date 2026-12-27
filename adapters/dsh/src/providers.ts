@@ -268,7 +268,8 @@ export class SandboxFiles extends FileSystem {
           meta.size !== undefined &&
           meta.version &&
           ((w.privateMount && p.startsWith(w.privateMount + "/")) ||
-            !p.startsWith(w.cwd + "/") ||
+            !w.writeMount ||
+            !p.startsWith(w.writeMount + "/") ||
             !w.capabilities.writable)
         )
           return {
@@ -378,7 +379,11 @@ export class SandboxFiles extends FileSystem {
     policy?: Policy,
   ) {
     policyMatches(this.host, w, policy);
-    if (!w.capabilities.writable || !p.startsWith(w.cwd + "/"))
+    if (
+      !w.capabilities.writable ||
+      !w.writeMount ||
+      !p.startsWith(w.writeMount + "/")
+    )
       throw new FsError("仅允许修改已授权的工作区", "FS_SANDBOX_DENIED");
     let old: Uint8Array | undefined;
     try {

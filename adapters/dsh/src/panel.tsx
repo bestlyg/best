@@ -13,6 +13,7 @@ type Props = {
   control: Control;
   seat: "row" | "input";
   openWorkspace: () => void;
+  started?: boolean;
 };
 export type Info = {
   presets: string[];
@@ -21,9 +22,11 @@ export type Info = {
   instanceId?: string;
   registered: boolean;
   locked: boolean;
+  started?: boolean;
   local: boolean;
   cwd?: string;
   privateVolume?: boolean;
+  privateMount?: string;
   canUpload?: boolean;
   mounts?: string[];
   preset?: string;
@@ -53,8 +56,9 @@ export function useSession(
     control({ scope, op: "workspace/" + op, ...extra });
   async function reload() {
     const current = ++sequence.current;
-    const value = await request("info");
+    const value = (await request("info")) as Info;
     if (current === sequence.current) setInfo(value);
+    return value;
   }
   const interval = info?.registered && !info.running ? 10000 : 1000;
   useEffect(() => {
@@ -106,45 +110,43 @@ export function hostLabel(info: Info) {
         (info.backend === "macos" ? "macOS 沙盒" : info.backend) ||
         "默认沙盒";
 }
-export function SessionPanel({
-  sessionId,
-  control,
-  seat,
-  openWorkspace,
-}: Props) {
-  const { info, request, reload, error, fail, busy, act } = useSession(
-    sessionId,
-    control,
-  );
-  const [menu, setMenu] = useState(false);
-  if (!sessionId || !info?.registered) return null;
-  const current = hostLabel(info);
-  const state = info.running ? "运行中" : info.active ? "就绪" : "按需启动";
-  function choose(key: string) {
-    setMenu(false);
-    void act(async () => {
-      await request("route", {
-        text: key === "local" ? "local" : "sandbox",
-        ...(key.startsWith("preset:") ? { id: key.slice(7) } : {}),
-        ...(info?.instanceId ? { revision: info.instanceId } : {}),
-      });
-    }, true);
-  }
-  const picker = seat === "input" && info.showSwitcher && (
+export function canSwitchEnvironment(info: Info) {
+  const choices = 1 + (info.presets?.length ?? 0) + (info.localAllowed ? 1 : 0);
+  return info.showSwitcher && !info.started && !info.locked && choices > 1;
+}
+export function EnvironmentPicker({
+  info,
+  current,
+  busy,
+  menu,
+  onClose,
+  onSelect,
+  onToggle,
+}: {
+  info: Info;
+  current: string;
+  busy: boolean;
+  menu: boolean;
+  onClose: () => void;
+  onSelect: (key: string) => void;
+  onToggle: () => void;
+}) {
+  if (!canSwitchEnvironment(info)) return null;
+  return (
     <Menu
       portal
       open={menu}
-      onClose={() => setMenu(false)}
+      onClose={onClose}
       selectedId={
-        info?.local
+        info.local
           ? "local"
-          : info?.preset
+          : info.preset
             ? "preset:" + info.preset
             : "default"
       }
       items={[
         { id: "default", label: "默认沙盒" },
-        ...(info?.presets ?? []).map((v) => ({ id: "preset:" + v, label: v })),
+        ...(info.presets ?? []).map((v) => ({ id: "preset:" + v, label: v })),
         ...(info.localAllowed
           ? [
               { id: "line", type: "separator" as const },
@@ -152,28 +154,21 @@ export function SessionPanel({
             ]
           : []),
       ]}
-      onSelect={choose}
+      onSelect={onSelect}
       anchor={
         <button
+          type="button"
           className="bs-chooser"
           aria-label={"执行环境 · " + current}
           aria-haspopup="menu"
           aria-expanded={menu}
-          disabled={busy || info.locked}
+          disabled={busy}
           title={
-            info.locked
-              ? "执行中、终端占用或共享会话时不能切换"
-              : info.active
-                ? "切换时会保存并释放当前沙盒实例"
-                : "切换执行环境 · " + current
+            info.active
+              ? "切换时会保存并释放当前沙盒实例"
+              : "切换执行环境 · " + current
           }
-          onClick={() => {
-            if (menu) return setMenu(false);
-            void reload().then(
-              () => setMenu(true),
-              (e) => fail(e.message),
-            );
-          }}
+          onClick={onToggle}
         >
           <IconHubOutlineRegular size={15} />
           <span>{current}</span>
@@ -182,7 +177,71 @@ export function SessionPanel({
       }
     />
   );
-  if (info.local)
+}
+export function SessionPanel({
+  sessionId,
+  control,
+  seat,
+  openWorkspace,
+  started = false,
+}: Props) {
+  const { info, request, reload, error, fail, busy, act } = useSession(
+    sessionId,
+    control,
+  );
+  const [menu, setMenu] = useState(false);
+  const effective = info
+    ? { ...info, started: Boolean(info.started || started) }
+    : undefined;
+  const canSwitch = !!effective?.registered && canSwitchEnvironment(effective);
+  useEffect(() => {
+    if (!canSwitch) setMenu(false);
+  }, [canSwitch]);
+  useEffect(() => {
+    if (started && sessionId) void reload().catch(() => {});
+  }, [started, sessionId]);
+  if (!sessionId || !effective?.registered) return null;
+  const current = hostLabel(effective);
+  const state = effective.running
+    ? "运行中"
+    : effective.active
+      ? "就绪"
+      : "按需启动";
+  function choose(key: string) {
+    setMenu(false);
+    void act(async () => {
+      await request("route", {
+        text: key === "local" ? "local" : "sandbox",
+        ...(key.startsWith("preset:") ? { id: key.slice(7) } : {}),
+        ...(effective?.instanceId ? { revision: effective.instanceId } : {}),
+      });
+    }, true);
+  }
+  const picker = seat === "input" && effective.showSwitcher && (
+    <EnvironmentPicker
+      info={effective}
+      current={current}
+      busy={busy}
+      menu={menu}
+      onClose={() => setMenu(false)}
+      onSelect={choose}
+      onToggle={() => {
+        if (menu) return setMenu(false);
+        void reload().then(
+          (latest) =>
+            setMenu(
+              !!latest &&
+                canSwitchEnvironment({
+                  ...latest,
+                  started: Boolean(latest.started || started),
+                }),
+            ),
+          (e) => fail(e.message),
+        );
+      }}
+    />
+  );
+  if (effective.local)
     return picker ? (
       <>
         <style>{styles}</style>
@@ -207,14 +266,12 @@ export function SessionPanel({
         size="sm"
         variant="ghost"
         className="bs-workspace-trigger"
-        aria-label={"沙盒工作区 · " + current + " · " + state}
-        title={"沙盒工作区 · " + current + " · " + state}
+        aria-label={"沙盒视图 · " + current + " · " + state}
+        title={"沙盒视图 · " + current + " · " + state}
         icon={<IconFolderOpenOutlineRegular size={16} />}
         onClick={openWorkspace}
       >
-        <span className="bs-workspace-label">
-          {info.showSwitcher ? "工作区" : "沙盒工作区"}
-        </span>
+        <span className="bs-workspace-label">沙盒视图</span>
       </Button>
     );
   return (

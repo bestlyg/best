@@ -97,7 +97,7 @@ export function WorkspaceTab({
   }, [info?.local, tab.actions]);
   if (!tab.visible || info?.local) return null;
   return (
-    <section className="bs-work" aria-label="沙盒工作区">
+    <section className="bs-work" aria-label="沙盒视图">
       <style>{styles}</style>
       {info?.registered && info.active && info.instanceId ? (
         <Files
@@ -116,14 +116,12 @@ export function WorkspaceTab({
           </strong>
           <p>
             {info?.reason ? (reasons[info.reason] ?? info.reason) + "。" : ""}
-            {info?.running
-              ? "执行结束后可浏览文件。"
-              : "启动沙盒后可浏览已授权的挂载。"}
+            启动沙盒后可随时浏览已授权的挂载。
           </p>
           <Button
             size="sm"
             variant="outline"
-            disabled={busy || !info?.registered || info.running}
+            disabled={busy || !info?.registered}
             onClick={() =>
               void act(async () => {
                 await request("open");
@@ -152,18 +150,24 @@ function Files({ info, session, control, actions, tree }: FilesProps) {
     send(op, { ...attrs, instanceId: info.instanceId! });
   const upload = useRef<HTMLInputElement>(null);
   const root = info.cwd ?? "/";
-  const [view, setView] = useState<View>(root === "/" ? "mounts" : "files");
-  const [directory, setDirectory] = useState(root);
+  const home: View = root === "/" ? "mounts" : "files";
+  const targetMount = root !== "/" ? root : info.privateMount;
+  const [view, setView] = useState<View>(home);
+  const [directory, setDirectory] = useState(root === "/" ? "" : root);
   const [listing, setListing] = useState<Listing>();
   const lastSeen = useRef(info.last);
   const [levels, setLevels] = useState<Record<string, TreeEntry[]>>({});
   const [preview, setPreview] = useState<Preview>();
   const [confirmation, ask] = useState<{ message: string; run: () => void }>();
-  const disabled = busy || !!info.running;
+  const mutatingDisabled = busy || !!info.running;
   const writable = info.canUpload;
   const mounts = view === "mounts";
   const history = view === "history";
   const start = mounts ? "" : root;
+  const canOpenFile = (path: string) =>
+    path.startsWith("/") && !path.startsWith("/dsh-runtime/");
+  const canUpload =
+    writable && (view === "files" || (root === "/" && mounts && !!targetMount));
   const permissions: Record<string, string> = {
     "read-only": "只读",
     "workspace-write": "工作区内修改",
@@ -198,7 +202,7 @@ function Files({ info, session, control, actions, tree }: FilesProps) {
   // A collapsed directory relinquishes its entire subtree. Expanding it
   // requests one level only, even for a large remote mount.
   function toggle({ path }: TreeEntry, expand: boolean) {
-    if (disabled) return;
+    if (busy) return;
     if (!expand) {
       setLevels(
         Object.fromEntries(
@@ -273,12 +277,12 @@ function Files({ info, session, control, actions, tree }: FilesProps) {
     }
   }
   function refresh() {
-    if (!disabled)
+    if (!busy)
       void act(() => (preview ? file(preview.path) : navigate(view)));
   }
   useEffect(() => actions.bindCommands({ refresh }));
   useEffect(() => {
-    if (disabled || session.error || confirmation) return;
+    if (busy || session.error || confirmation) return;
     // Follow new checkpoints in the root view. Leave a file being read or
     // a manually expanded tree in place until the owner refreshes it.
     const changed = lastSeen.current !== info.last;
@@ -308,14 +312,14 @@ function Files({ info, session, control, actions, tree }: FilesProps) {
       run: () =>
         void act(async () => {
           await request(op, { id });
-          await navigate(op === "erase-history" ? "history" : "files");
+          await navigate(op === "erase-history" ? "history" : home);
         }, true),
     });
   }
   const path =
     preview?.path ??
     (history ? "历史版本" : mounts ? directory || "挂载目录" : directory);
-  const back = preview || (root !== "/" && view !== "files");
+  const back = Boolean(preview) || view !== home;
   return (
     <>
       <header>
@@ -326,31 +330,31 @@ function Files({ info, session, control, actions, tree }: FilesProps) {
             onClick={() =>
               preview
                 ? setPreview(undefined)
-                : void act(() => navigate("files"))
+                : void act(() => navigate(home))
             }
           >
             <IconChevronLeftOutlineRegular />
           </Tool>
         )}
         <PathLabel path={path} className="bs-path" />
-        <Tool title="刷新" disabled={disabled} onClick={refresh}>
+        <Tool title="刷新" disabled={busy} onClick={refresh}>
           <IconRefreshOutlineRegular />
         </Tool>
         {preview ? (
           <Tool
             title="下载"
-            disabled={disabled}
+            disabled={busy}
             onClick={() => void act(() => file(preview.path, true))}
           >
             <IconDownloadOutlineRegular />
           </Tool>
         ) : (
           <>
-            {view === "files" && writable && (
+            {canUpload && (
               <>
                 <Tool
                   title="上传新文件"
-                  disabled={disabled || !listing}
+                  disabled={mutatingDisabled || !listing}
                   onClick={() => upload.current?.click()}
                 >
                   <IconUploadOutlineRegular />
@@ -369,13 +373,20 @@ function Files({ info, session, control, actions, tree }: FilesProps) {
                       let binary = "";
                       for (const n of new Uint8Array(await f.arrayBuffer()))
                         binary += String.fromCharCode(n);
+                      const uploadBase = targetMount ?? root;
+                      const inTarget =
+                        directory === uploadBase ||
+                        directory.startsWith(uploadBase + "/");
+                      const uploadDir = inTarget ? directory : uploadBase;
                       await request("upload", {
-                        id: (directory + "/").slice(root.length + 1) + f.name,
+                        id:
+                          (uploadDir + "/").slice(uploadBase.length + 1) +
+                          f.name,
                         text: btoa(binary),
                       });
-                      const { listing, rows } = await read(directory);
+                      const { listing, rows } = await read(uploadDir);
                       setListing(listing);
-                      setLevels({ ...levels, [directory]: rows });
+                      setLevels({ ...levels, [uploadDir]: rows });
                     }, true);
                   }}
                 />
@@ -384,7 +395,7 @@ function Files({ info, session, control, actions, tree }: FilesProps) {
             {!mounts && (
               <Tool
                 title="挂载目录"
-                disabled={disabled}
+                disabled={busy}
                 onClick={() => void act(() => navigate("mounts"))}
               >
                 <IconFolderOpenOutlineRegular />
@@ -393,7 +404,7 @@ function Files({ info, session, control, actions, tree }: FilesProps) {
             {!history && info.privateVolume && (
               <Tool
                 title="历史版本"
-                disabled={disabled}
+                disabled={busy}
                 onClick={() => void act(() => navigate("history"))}
               >
                 <IconClockOutlineRegular />
@@ -411,7 +422,7 @@ function Files({ info, session, control, actions, tree }: FilesProps) {
       {info.retained && (
         <p>浏览和下载保留 PTC 变量，修改文件或释放实例会清除变量。</p>
       )}
-      <fieldset className="bs-body" aria-busy={busy} disabled={disabled}>
+      <fieldset className="bs-body" aria-busy={busy} disabled={busy}>
         {preview ? (
           <>
             {preview.image && <img src={preview.image} alt={preview.path} />}
@@ -430,7 +441,7 @@ function Files({ info, session, control, actions, tree }: FilesProps) {
                 {writable && (
                   <Button
                     size="sm"
-                    disabled={disabled}
+                    disabled={mutatingDisabled}
                     onClick={() =>
                       change(
                         "restore",
@@ -447,9 +458,6 @@ function Files({ info, session, control, actions, tree }: FilesProps) {
           </>
         ) : listing ? (
           <>
-            {mounts && (
-              <p>仅浏览已授权的挂载目录，文件预览和下载限默认工作目录。</p>
-            )}
             {tree(
               "sidebar.files.tree",
               {
@@ -457,10 +465,10 @@ function Files({ info, session, control, actions, tree }: FilesProps) {
                 entries: Object.values(levels).flat(),
                 expanded: Object.keys(levels),
                 current: directory,
-                canOpen: () => !mounts,
+                canOpen: ({ path }) => canOpenFile(path),
                 onToggle: toggle,
                 onOpen: ({ path }) => {
-                  if (!disabled && !mounts) void act(() => file(path));
+                  if (!busy && canOpenFile(path)) void act(() => file(path));
                 },
               },
               treeOptions,
@@ -468,11 +476,7 @@ function Files({ info, session, control, actions, tree }: FilesProps) {
           </>
         ) : (
           <p>
-            {info.running
-              ? "执行结束后可浏览文件。"
-              : busy
-                ? "正在读取工作区…"
-                : "请刷新工作区。"}
+            {busy ? "正在读取工作区…" : "请刷新工作区。"}
           </p>
         )}
       </fieldset>
@@ -480,14 +484,14 @@ function Files({ info, session, control, actions, tree }: FilesProps) {
         <div className="bs-maintain">
           <Button
             size="sm"
-            disabled={disabled}
+            disabled={mutatingDisabled}
             onClick={() => change("empty", "保存检查点并清空当前工作区？")}
           >
             清空工作区
           </Button>
           <Button
             size="sm"
-            disabled={disabled}
+            disabled={mutatingDisabled}
             onClick={() =>
               change("erase-history", "永久删除历史，仅保留当前文件？")
             }
@@ -523,7 +527,7 @@ function Files({ info, session, control, actions, tree }: FilesProps) {
         <Button
           size="sm"
           variant="outline"
-          disabled={disabled}
+          disabled={mutatingDisabled}
           onClick={() =>
             void act(async () => {
               await control({ scope, op: "release", id: info.instanceId! });

@@ -4,6 +4,7 @@ import type { Request } from "@best-sandbox/ui/model";
 import { MemoryVolume, Sandbox, validateVolumePath } from "best-sandbox";
 import { createHash } from "node:crypto";
 const chunk = 128 * 1024;
+const BACKSLASH = String.fromCharCode(92);
 // Owner-only. All paths are logical. No host filesystem paths or provider URLs cross the wire.
 export async function workspaceAction(
   host: SandboxHost,
@@ -63,7 +64,7 @@ export async function workspaceAction(
     session,
     async (w) => {
       const browsing = op === "workspace/list" || op === "workspace/download";
-      const { cwd, journal, privateMount } = w;
+      const { cwd, writeMount, journal, privateMount } = w;
       const privateWritable =
         !!privateMount &&
         !w.session.scope.permissions.denies(privateMount) &&
@@ -74,22 +75,14 @@ export async function workspaceAction(
         throw Error("工作区只读");
       if (!browsing && op !== "workspace/upload" && !privateWritable)
         throw Error("会话私有卷只读");
-      if (w.guest && !w.busy && !host.occupied(session)) {
-        if (!browsing) {
-          if (w.guest.terminals.size)
-            throw Error("请先关闭终端再修改或恢复工作区");
-          await w.stop?.();
-        }
-      } else if (w.stop || w.stats.running)
-        throw Error("执行环境正在使用中，请等待本轮完成或关闭终端");
-      return serial(w, async () => {
+      if (browsing) {
         const vfs = liveFiles(w);
         if (op === "workspace/list") {
           const path = id ?? cwd;
           if (
             path !== "/" &&
             (!path.startsWith("/") ||
-              path.includes("\\") ||
+              path.includes(BACKSLASH) ||
               path
                 .slice(1)
                 .split("/")
@@ -111,63 +104,79 @@ export async function workspaceAction(
             stats: w.stats,
           };
         }
-        if (op === "workspace/download") {
-          const path = id ?? "";
-          if (cwd === "/" || !path.startsWith(cwd + "/"))
-            throw Error("只允许下载工作区文件");
-          validateVolumePath(path.slice(cwd.length + 1));
-          const offset = Number(text ?? "0");
-          const info = await vfs.stat(path);
-          if (
-            !Number.isSafeInteger(offset) ||
-            offset < 0 ||
-            info.size === undefined ||
-            info.size > 64 << 20 ||
-            offset > info.size ||
-            info.isDir
-          )
-            throw Error("文件已变化或超过下载上限");
-          // Providers may expose opaque versions or only a size. Keep tokens
-          // private and verify versionless multi-part downloads by content.
-          let version = info.version
-            ? createHash("sha256").update(info.version).digest("hex")
-            : "";
-          if (!version && info.size > chunk) {
-            if (offset) {
-              if (!revision || !/^sha256:[a-f0-9]{64}$/.test(revision))
-                throw Error("文件已变化");
-              version = revision;
-            } else {
-              const digest = createHash("sha256");
-              for (let i = 0; i < info.size;) {
-                const part = await vfs.readRange(
-                  path,
-                  i,
-                  Math.min(chunk, info.size - i),
-                );
-                if (!part.length) throw Error("文件已变化");
-                digest.update(part);
-                i += part.length;
-              }
-              version = "sha256:" + digest.digest("hex");
-            }
-          }
-          if (offset && (!version || revision !== version))
-            throw Error("文件已变化");
-          const bytes = await vfs.readRange(
-            path,
-            offset,
-            Math.min(chunk, info.size - offset),
-          );
-          if (!version && bytes.length !== info.size) throw Error("文件已变化");
-          return {
-            data: Buffer.from(bytes).toString("base64"),
-            size: info.size,
-            version,
-          };
+        const path = id ?? "";
+        const mount = "/" + path.split("/")[1];
+        if (
+          !path.startsWith("/") ||
+          mount === "/dsh-runtime" ||
+          !w.stats.mounts.includes(mount) ||
+          path.length <= mount.length + 1
+        )
+          throw Error("文件不存在或无权读取");
+        validateVolumePath(path.slice(mount.length + 1));
+        const offset = Number(text ?? "0");
+        const info = await vfs.stat(path);
+        if (!Number.isSafeInteger(offset) || offset < 0 || info.isDir)
+          throw Error("文件已变化或超过下载上限");
+        let size = info.size;
+        let whole: Uint8Array | undefined;
+        if (size === undefined) {
+          whole = await vfs.download(path);
+          size = whole.length;
         }
+        if (size > 64 << 20 || offset > size)
+          throw Error("文件已变化或超过下载上限");
+        // Providers may expose opaque versions or only a size. Keep tokens
+        // private and verify versionless multi-part downloads by content.
+        let version = info.version
+          ? createHash("sha256").update(info.version).digest("hex")
+          : "";
+        if (!version && size > chunk) {
+          if (offset) {
+            if (!revision || !/^sha256:[a-f0-9]{64}$/.test(revision))
+              throw Error("文件已变化");
+            version = revision;
+          } else if (whole) {
+            version =
+              "sha256:" + createHash("sha256").update(whole).digest("hex");
+          } else {
+            const digest = createHash("sha256");
+            for (let i = 0; i < size; ) {
+              const part = await vfs.readRange(
+                path,
+                i,
+                Math.min(chunk, size - i),
+              );
+              if (!part.length) throw Error("文件已变化");
+              digest.update(part);
+              i += part.length;
+            }
+            version = "sha256:" + digest.digest("hex");
+          }
+        }
+        if (offset && (!version || revision !== version))
+          throw Error("文件已变化");
+        const bytes = whole
+          ? whole.subarray(offset, Math.min(size, offset + chunk))
+          : await vfs.readRange(path, offset, Math.min(chunk, size - offset));
+        if (!version && bytes.length !== size) throw Error("文件已变化");
+        return {
+          data: Buffer.from(bytes).toString("base64"),
+          size,
+          version,
+        };
+      }
+      if (w.guest && !w.busy && !host.occupied(session)) {
+        if (w.guest.terminals.size)
+          throw Error("请先关闭终端再修改或恢复工作区");
+        await w.stop?.();
+      } else if (w.stop || w.stats.running)
+        throw Error("执行环境正在使用中，请等待本轮完成或关闭终端");
+      return serial(w, async () => {
+        const vfs = liveFiles(w);
         if (op === "workspace/upload") {
-          const path = cwd + "/" + validateVolumePath(id ?? "");
+          if (!writeMount) throw Error("工作区只读");
+          const path = writeMount + "/" + validateVolumePath(id ?? "");
           if (!text?.match(/^[a-zA-Z0-9+/]*={0,2}$/) && text !== "")
             throw Error("上传内容无效");
           const bytes = Buffer.from(text!, "base64");

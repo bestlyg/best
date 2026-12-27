@@ -98,7 +98,7 @@ async function createGuest(w: World, options: HostOptions): Promise<Guest> {
       node,
       "dsh-runtime/guest.mjs",
       rg,
-      w.capabilities.writable ? w.cwd.slice(1) : "",
+      w.capabilities.writable && w.writeMount ? w.writeMount.slice(1) : "",
       w.cwd,
     ],
     {

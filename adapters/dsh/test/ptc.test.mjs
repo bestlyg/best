@@ -71,7 +71,15 @@ async function setup(t, config = {}, mode = "native", docker = false, mounts) {
     await host.request({
       scope: "global",
       op: "save",
-      text: '[sandbox.backend]\ntype="docker"',
+      text: [
+        "[sandbox]",
+        'cwd="/"',
+        "[sandbox.backend]",
+        'type="docker"',
+        "[sandbox.mounts.workspace]",
+        'type="session"',
+        "writable=true",
+      ].join(String.fromCharCode(10)),
       revision: load.revision,
     });
   }
@@ -107,7 +115,7 @@ for (const docker of [false, true])
         );
         assert.equal(ptc.programFormat, format);
         const a = await ok(
-          `const count:number=37; const fs=await import("node:fs");inspect([fs.existsSync("only-on-host"),process.cwd(),await tools.plus(8)]);fs.writeFileSync("inside","guest");`,
+          `const count:number=37; const fs=await import("node:fs");inspect([fs.existsSync("only-on-host"),fs.existsSync("workspace"),process.cwd(),await tools.plus(8)]);fs.writeFileSync("workspace/inside","guest");`,
           {
             bindings: [
               { global: "tools", functions: { plus: async (n) => n + 1 } },
@@ -115,7 +123,7 @@ for (const docker of [false, true])
           },
         );
         assert.match(a, /false/);
-        assert.match(a, /workspace/);
+        assert.match(a, /true/);
         assert.match(a, /9/);
         assert.ok(!a.includes(directory));
         assert.match(
@@ -143,6 +151,7 @@ for (const docker of [false, true])
           const list = await workspaceAction(host, {
             scope: "session:ptc",
             op: "workspace/list",
+            id: "/workspace",
           });
           assert.ok(list.entries.some((e) => e.name === "inside"));
           assert.equal(list.points[0].version, point);
@@ -164,7 +173,7 @@ test(
   async (t) => {
     const { host, ctx, ok, policy } = await setup(t, {}, "provider");
     const output = await ok(
-      `const fs=await import("node:fs");fs.writeFileSync("from-ptc","ONE");inspect(await tools.exchange({}));inspect(fs.readFileSync("from-shell","utf8"))`,
+      `const fs=await import("node:fs");fs.writeFileSync("workspace/from-ptc","ONE");inspect(await tools.exchange({}));inspect(fs.readFileSync("workspace/from-shell","utf8"))`,
       {
         bindings: [
           {
@@ -173,15 +182,16 @@ test(
               exchange: async () =>
                 host.run(policy, async () => {
                   const content = await ctx.fs.readText(
-                    await ctx.fs.resolve("from-ptc"),
+                    await ctx.fs.resolve("workspace/from-ptc"),
                   );
                   await ctx.fs.writeText(
-                    await ctx.fs.resolve("from-host"),
+                    await ctx.fs.resolve("workspace/from-host"),
                     "TWO",
                   );
                   const command = await ctx.shell.execute(
                     ctx.shell.resolve({
-                      command: "cat from-host > from-shell && cat from-ptc",
+                      command:
+                        "cat workspace/from-host > workspace/from-shell && cat workspace/from-ptc",
                     }),
                   );
                   const r = await command.result();
@@ -238,12 +248,12 @@ test(
       replScoped: true,
     });
     await ok(
-      'const x = 17; (await import("node:fs")).writeFileSync("saved","first")',
+      'const x = 17; (await import("node:fs")).writeFileSync("workspace/saved","first")',
     );
     const full = { ...policy, mode: "danger-full-access" };
     host.setMode("ptc", full.mode);
     const answer = await ok(
-      'inspect(typeof x); const fs=await import("node:fs"); inspect(fs.readFileSync("saved","utf8")); fs.writeFileSync("saved","checkpoint")',
+      'inspect(typeof x); const fs=await import("node:fs"); inspect(fs.readFileSync("workspace/saved","utf8")); fs.writeFileSync("workspace/saved","checkpoint")',
       { sandboxPolicy: full },
     );
     assert.match(answer, /undefined/);
@@ -251,7 +261,7 @@ test(
     await host.checkpoint("ptc", "second");
     const w = await host.live("ptc");
     const task = run(
-      'fs.writeFileSync("saved","unfinished"); await new Promise(r=>setTimeout(r,10000))',
+      'fs.writeFileSync("workspace/saved","unfinished"); await new Promise(r=>setTimeout(r,10000))',
       { sandboxPolicy: full },
     );
     const outcome = task.catch(() => ({ error: true }));

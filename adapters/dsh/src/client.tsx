@@ -3,8 +3,15 @@ import { SandboxConfigurator, type ConsoleHost } from "@best-sandbox/ui";
 import type { Context } from "@deepseek-ai/cordis";
 import { controls } from "./skin.js";
 import styles from "./native.css";
-import { IconHubOutlineRegular } from "@deepseek-ai/dsh-client-ui-primitives/client";
-import { SessionPanel } from "./panel.js";
+import {
+  IconFolderOpenOutlineRegular,
+  IconHubOutlineRegular,
+} from "@deepseek-ai/dsh-client-ui-primitives/client";
+import {
+  SessionPanel,
+  EnvironmentPicker,
+  canSwitchEnvironment,
+} from "./panel.js";
 import { WorkspaceTab, type WorkspaceProps } from "./workspace-tab.js";
 import type {
   ISidebarRight,
@@ -12,11 +19,12 @@ import type {
 } from "@deepseek-ai/dsh-client-ui-sidebar-right/client";
 import { remote } from "./wire.js";
 export const inject = ["slots", "remote"];
+export { EnvironmentPicker, canSwitchEnvironment };
 const panel = "best-sandbox";
 const workspace = {
   id: "@best-sandbox/dsh/workspace",
   kind: "best-sandbox-workspace",
-  title: () => "沙盒工作区",
+  title: () => "沙盒视图",
 };
 type Picker = NonNullable<
   React.ComponentProps<typeof SandboxConfigurator>["directoryPicker"]
@@ -25,6 +33,17 @@ type SessionRow = {
   id?: string;
   title?: string;
   displayTitle?: string;
+};
+type SessionState = {
+  blank?: boolean;
+  running?: boolean;
+  promptAttempted?: boolean;
+  awaitingFirstTurn?: boolean;
+  pendingSubmissions?: readonly unknown[];
+};
+type SessionSlotProps = {
+  sessionId?: string;
+  useSession?: <T>(selector: (state: SessionState) => T) => T;
 };
 type PageProps = {
   renderFactorySlot?: (
@@ -84,6 +103,22 @@ export async function apply(context: Context) {
         return data.value;
       };
       const host: ConsoleHost = control;
+      function BoundSessionPanel({
+        useSession,
+        ...props
+      }: Omit<React.ComponentProps<typeof SessionPanel>, "started"> & {
+        useSession: NonNullable<SessionSlotProps["useSession"]>;
+      }) {
+        const started = useSession(
+          (s) =>
+            s.blank === false ||
+            Boolean(s.running) ||
+            Boolean(s.promptAttempted) ||
+            Boolean(s.awaitingFirstTurn) ||
+            Boolean(s.pendingSubmissions?.length),
+        );
+        return <SessionPanel {...props} started={started} />;
+      }
       scope.inject(["sidebarRight", "sidebarRightTabs"], (ctx) => {
         ctx.effect(() => ctx.sidebarRightTabs.register(workspace));
         ctx.slots.inject("sidebar.right.pane.tab", () =>
@@ -103,7 +138,7 @@ export async function apply(context: Context) {
             { name: "sidebar.right.pane.tab.title", key: workspace.id },
             () => (
               <>
-                <IconHubOutlineRegular size={16} />
+                <IconFolderOpenOutlineRegular size={16} />
                 <span style={{ paddingInlineEnd: 30 }}>
                   {workspace.title()}
                 </span>
@@ -116,17 +151,31 @@ export async function apply(context: Context) {
           "conversation.input.left",
         ]) {
           ctx.slots.inject(name, () =>
-            ctx.slots.register(
+            ctx.slots.register<SessionSlotProps>(
               { name, id: "best-sandbox", order: 15 },
-              ({ sessionId }) => (
-                <SessionPanel
-                  seat={name.endsWith("row") ? "row" : "input"}
-                  key={sessionId}
-                  sessionId={sessionId}
-                  control={control}
-                  openWorkspace={() => ctx.sidebarRight.openTab(workspace.kind)}
-                />
-              ),
+              ({ sessionId, useSession }) => {
+                const seat = name.endsWith("row") ? "row" : "input";
+                const openWorkspace = () =>
+                  ctx.sidebarRight.openTab(workspace.kind);
+                return useSession ? (
+                  <BoundSessionPanel
+                    seat={seat}
+                    key={sessionId}
+                    sessionId={sessionId}
+                    useSession={useSession}
+                    control={control}
+                    openWorkspace={openWorkspace}
+                  />
+                ) : (
+                  <SessionPanel
+                    seat={seat}
+                    key={sessionId}
+                    sessionId={sessionId}
+                    control={control}
+                    openWorkspace={openWorkspace}
+                  />
+                );
+              },
             ),
           );
         }

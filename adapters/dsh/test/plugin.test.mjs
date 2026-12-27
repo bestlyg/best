@@ -193,7 +193,7 @@ test("DSH Gateway, sidebar and real Bash tool use the same private workspace as 
   await client.plugin(ClientGateway);
   await client.plugin(clientPlugin);
   assert.equal(slots["sidebar.panellist"].id, slots.main.key);
-  assert.equal(workspace.title(), "沙盒工作区");
+  assert.equal(workspace.title(), "沙盒视图");
   assert.equal(slots["sidebar.right.pane.tab"].key, workspace.id);
   assert.equal(slots["sidebar.right.pane.tab.title"].key, workspace.id);
   for (const slot of [
@@ -204,6 +204,22 @@ test("DSH Gateway, sidebar and real Bash tool use the same private workspace as 
     slots[slot].component({ sessionId: "one" }).props.openWorkspace();
     assert.equal(opened, workspace.kind);
   }
+  const blankPanel = slots["conversation.input.left"].component({
+    sessionId: "fresh",
+    useSession: (sel) => sel({ blank: true, running: false }),
+  });
+  assert.equal(blankPanel.type(blankPanel.props).props.started, false);
+  const startedPanel = slots["conversation.input.left"].component({
+    sessionId: "started",
+    useSession: (sel) =>
+      sel({ blank: true, running: false, promptAttempted: true }),
+  });
+  assert.equal(startedPanel.type(startedPanel.props).props.started, true);
+  const nonBlankPanel = slots["conversation.input.left"].component({
+    sessionId: "existing",
+    useSession: (sel) => sel({ blank: false, running: false }),
+  });
+  assert.equal(nonBlankPanel.type(nonBlankPanel.props).props.started, true);
   const host = slots.main.component().props.children.find((c) => c.props.host)
     .props.host;
   const snapshot = await host({ op: "load", scope: "global" });
@@ -234,11 +250,14 @@ test("DSH Gateway, sidebar and real Bash tool use the same private workspace as 
         },
       ],
     });
-  const written = await call("write", { file_path: "input", content: "hello" });
+  const written = await call("write", {
+    file_path: "workspace/input",
+    content: "hello",
+  });
   assert.doesNotMatch(JSON.stringify(written), /"isError":true/);
   await run("a", async () =>
     assert.equal(
-      await ctx.fs.readText(await ctx.fs.resolve("input")),
+      await ctx.fs.readText(await ctx.fs.resolve("workspace/input")),
       "hello",
       JSON.stringify(written),
     ),
@@ -253,24 +272,27 @@ test("DSH Gateway, sidebar and real Bash tool use the same private workspace as 
         name: "bash",
         arguments: JSON.stringify({
           description: "read and write",
-          command: "cat input | tee result",
+          command: "cat workspace/input | tee workspace/result",
         }),
       },
     ],
   });
   assert.match(JSON.stringify(result), /hello/);
   assert.match(
-    JSON.stringify(await call("read", { file_path: "result" })),
+    JSON.stringify(await call("read", { file_path: "workspace/result" })),
     /hello/,
   );
   await run("a", async () =>
     assert.equal(
-      await ctx.fs.readText(await ctx.fs.resolve("result")),
+      await ctx.fs.readText(await ctx.fs.resolve("workspace/result")),
       "hello",
     ),
   );
   await run("b", async () =>
-    assert.equal(await ctx.fs.stat(await ctx.fs.resolve("result")), undefined),
+    assert.equal(
+      await ctx.fs.stat(await ctx.fs.resolve("workspace/result")),
+      undefined,
+    ),
   );
   const { instances } = await host({ op: "load", scope: "global" });
   assert.equal(instances.length, 2);
@@ -312,7 +334,7 @@ test("host enforces revisions, protected inputs, inheritance, probe and immutabl
     (await rpc({ op: "probe", text: base.text })).value.notice,
     /workspace/,
   );
-  assert.equal((await bash("a", "echo old > a")).exitCode, 0);
+  assert.equal((await bash("a", "echo old > workspace/a")).exitCode, 0);
   const s = (await rpc({ op: "load", scope: "session:a" })).value;
   const ws = s.scopes.find((n) => n.startsWith("workspace:"));
   const locked = serialize({
@@ -334,8 +356,8 @@ test("host enforces revisions, protected inputs, inheritance, probe and immutabl
     ws,
   );
   assert.match((await save("", "session:a")).error, /重新加载/);
-  assert.equal((await bash("a", "cat a")).stdout.text.trim(), "old");
-  assert.notEqual((await bash("b", "echo invalid > b")).exitCode, 0);
+  assert.equal((await bash("a", "cat workspace/a")).stdout.text.trim(), "old");
+  assert.notEqual((await bash("b", "echo invalid > workspace/b")).exitCode, 0);
   const restored = new plugin.SandboxHost({ directory });
   await restored.run(
     { sessionId: "new", mode: "workspace-write", workspaceRoot: directory },
@@ -357,7 +379,7 @@ test("DSH pre-step continues the turn on mode changes and ignores stale tool pol
       async () => "continued",
     );
   assert.equal(await step(), "continued");
-  await bash("change", "printf x >> keep");
+  await bash("change", "printf x >> workspace/keep");
   const host = ctx.bestSandbox.host;
   const initial = await host.live("change");
   assert.equal(await step(), "continued");
@@ -366,7 +388,7 @@ test("DSH pre-step continues the turn on mode changes and ignores stale tool pol
   // Reconcile missed events from older DSH contexts at the next boundary.
   assert.equal(await step(), "continued");
   assert.equal(
-    (await bash("change", "cat keep", a.session.mode)).stdout.text,
+    (await bash("change", "cat workspace/keep", a.session.mode)).stdout.text,
     "x",
   );
   assert.notEqual(await host.live("change"), initial);
@@ -378,16 +400,17 @@ test("DSH pre-step continues the turn on mode changes and ignores stale tool pol
   await host.ready("change");
   assert.equal(host.lastReason("change"), "permission_revoked");
   await assert.rejects(
-    bash("change", "printf x >> keep", "danger-full-access"),
+    bash("change", "printf x >> workspace/keep", "danger-full-access"),
     /权限已变化/,
   );
   assert.equal(await step(), "continued");
   assert.notEqual(
-    (await bash("change", "printf x >> keep", a.session.mode)).exitCode,
+    (await bash("change", "printf x >> workspace/keep", a.session.mode))
+      .exitCode,
     0,
   );
   assert.equal(
-    (await bash("change", "cat keep", a.session.mode)).stdout.text,
+    (await bash("change", "cat workspace/keep", a.session.mode)).stdout.text,
     "x",
   );
 });
@@ -396,7 +419,7 @@ test("guards cross-session file targets, stale versions, read-only calls and can
   const { run, ctx, bash } = await fixture(t);
   let target;
   await run("a", async () => {
-    target = await ctx.fs.resolve("data");
+    target = await ctx.fs.resolve("workspace/data");
     const { version } = await ctx.fs.writeText(target, "1");
     await ctx.fs.editText(
       target,
@@ -430,12 +453,18 @@ test("guards cross-session file targets, stale versions, read-only calls and can
   await run(
     "c",
     async () =>
-      assert.rejects(ctx.fs.writeText(await ctx.fs.resolve("f"), "x"), {
-        code: "FS_SANDBOX_DENIED",
-      }),
+      assert.rejects(
+        ctx.fs.writeText(await ctx.fs.resolve("workspace/f"), "x"),
+        {
+          code: "FS_SANDBOX_DENIED",
+        },
+      ),
     "read-only",
   );
-  assert.notEqual((await bash("c", "echo x > a", "read-only")).exitCode, 0);
+  assert.notEqual(
+    (await bash("c", "echo x > workspace/a", "read-only")).exitCode,
+    0,
+  );
 });
 test("configurator rejects invalid profiles, limits, paths and unsupported combinations", () => {
   assert.throws(() => checked("[sandbox.limits]\ntimeout = 0"));
@@ -493,10 +522,10 @@ test("trusted directory grants, administrative permissions and output ceiling ap
       "approved",
     );
     await assert.rejects(
-      ctx.fs.writeText(await ctx.fs.resolve("private"), "x"),
+      ctx.fs.writeText(await ctx.fs.resolve("workspace/private"), "x"),
     );
   });
-  assert.equal((await bash("s", "cat ../data/marker")).stdout.text, "approved");
+  assert.equal((await bash("s", "cat data/marker")).stdout.text, "approved");
   const long = await bash("s", "printf '%0500d' 1");
   assert.ok(long.stdout.truncated && long.stdout.text.length <= 128);
   await assert.rejects(bash("s", "true", "read-only"), /权限已变化/);
@@ -589,7 +618,7 @@ test("live usage, volume inventory and effective TOML stay scoped to the origina
   assert.equal((await rpc({ op: "load" })).value.instances.length, 0);
   await rpc({ op: "save", text: draft, revision: before.revision });
   await run("one", async () => {
-    const file = await ctx.fs.resolve("note");
+    const file = await ctx.fs.resolve("workspace/note");
     await ctx.fs.writeText(file, "数据");
     const { value: s } = await rpc({ op: "load" });
     assert.equal(s.instances[0].workspaceBytes, 6);
@@ -598,8 +627,12 @@ test("live usage, volume inventory and effective TOML stay scoped to the origina
     await ctx.fs.writeText(file, "ok");
   });
   assert.equal(
-    (await bash("one", "printf one; printf two >&2; printf added > data"))
-      .exitCode,
+    (
+      await bash(
+        "one",
+        "printf one; printf two >&2; printf added > workspace/data",
+      )
+    ).exitCode,
     0,
   );
   const afterRun = lists;
@@ -633,7 +666,7 @@ test("live usage, volume inventory and effective TOML stay scoped to the origina
     ["/reports"],
   );
   assert.ok(!JSON.stringify(view).includes("should not cross"));
-  await bash("one", "rm note");
+  await bash("one", "rm workspace/note");
   const [updated] = (await rpc({ op: "load" })).value.instances;
   assert.equal(updated.workspaceBytes, 5);
   assert.equal(updated.workspaceFiles, 1);
@@ -673,7 +706,7 @@ test("glob and grep through actual DSH use VFS only", async (t) => {
   const { ctx, directory, agent, run } = await fixture(t);
   await writeFile(join(directory, "host.txt"), "needle");
   await run("s", async () =>
-    ctx.fs.writeText(await ctx.fs.resolve("sandbox.txt"), "needle"),
+    ctx.fs.writeText(await ctx.fs.resolve("workspace/sandbox.txt"), "needle"),
   );
   ctx.provide("subprocess", {
     spawn() {
@@ -762,8 +795,8 @@ test(
       { global: true },
     );
     for (const [name, args] of [
-      ["write", { file_path: "out", content: "host-test-425" }],
-      ["read", { file_path: "out" }],
+      ["write", { file_path: "workspace/out", content: "host-test-425" }],
+      ["read", { file_path: "workspace/out" }],
     ]) {
       const result = JSON.stringify(
         await ctx.tools.execute({
@@ -825,8 +858,8 @@ test(
           arguments: JSON.stringify({
             command:
               process.platform === "darwin"
-                ? "node --version > background"
-                : "printf done > background",
+                ? "node --version > workspace/background"
+                : "printf done > workspace/background",
             run_in_background: true,
           }),
         },
@@ -1159,10 +1192,19 @@ test("native agent/created preserves local routing for forked, side and subagent
 
   // Local parent -> ordinary fork, side conversation, and subagent all stay local.
   await create("local-parent");
-  assert.equal((await info("local-parent")).local, true);
+  const freshLocal = await info("local-parent");
+  assert.equal(freshLocal.local, true);
+  assert.equal(freshLocal.started, false);
+
+  await create("resumed-local", {}, [{ type: "turn/start", data: { turn: 1 } }]);
+  const resumedLocal = await info("resumed-local");
+  assert.equal(resumedLocal.local, true);
+  assert.equal(resumedLocal.started, true);
 
   await create("local-fork", { isSeeded: true });
-  assert.equal((await info("local-fork")).local, true);
+  const forkedLocal = await info("local-fork");
+  assert.equal(forkedLocal.local, true);
+  assert.equal(forkedLocal.started, true);
   assert.deepEqual(denied.get("local-fork"), ["sandbox_manager"]);
 
   await create("local-side", {
@@ -1263,4 +1305,403 @@ test("native agent/created preserves local routing for forked, side and subagent
     parentSession: "local-parent",
   });
   assert.equal((await info("subagent-under-sandbox-default")).local, false);
+});
+
+test("EnvironmentPicker hides switcher after session starts or when switching is unavailable", () => {
+  const Menu = (props) => ({ kind: "Menu", props });
+  const IconHubOutlineRegular = () => "hub";
+  const IconChevronDownOutlineRegular = () => "chevron";
+  const ui = createClient({
+    Menu,
+    IconHubOutlineRegular,
+    IconChevronDownOutlineRegular,
+  });
+  const base = {
+    presets: [],
+    localAllowed: true,
+    showSwitcher: true,
+    registered: true,
+    locked: false,
+    started: false,
+    local: false,
+    active: false,
+  };
+  const render = (info) =>
+    ui.EnvironmentPicker({
+      info,
+      current: info.local ? "DSH 本机" : "默认沙盒",
+      busy: false,
+      menu: false,
+      onClose: () => {},
+      onSelect: () => {},
+      onToggle: () => {},
+    });
+
+  // Switchable: renders Menu dropdown with button anchor and chevron.
+  assert.equal(ui.canSwitchEnvironment(base), true);
+  const switchable = render(base);
+  assert.equal(switchable.type, Menu);
+  assert.equal(switchable.props.anchor.type, "button");
+  assert.equal(switchable.props.anchor.props["aria-haspopup"], "menu");
+  assert.equal(
+    switchable.props.anchor.props.children.some(
+      (c) => c?.type === IconChevronDownOutlineRegular,
+    ),
+    true,
+  );
+
+  // Started session: hides dropdown completely.
+  const started = { ...base, started: true };
+  assert.equal(ui.canSwitchEnvironment(started), false);
+  assert.equal(render(started), null);
+
+  // Locked (running / terminal / shared session): hides dropdown completely.
+  const locked = { ...base, locked: true };
+  assert.equal(ui.canSwitchEnvironment(locked), false);
+  assert.equal(render(locked), null);
+
+  // Only one environment option (no presets & localAllowed=false): hides dropdown completely.
+  const singleChoice = { ...base, localAllowed: false, presets: [] };
+  assert.equal(ui.canSwitchEnvironment(singleChoice), false);
+  assert.equal(render(singleChoice), null);
+
+  // Multiple choices via presets without localAllowed: still switchable.
+  const presetSwitchable = { ...base, localAllowed: false, presets: ["dev"] };
+  assert.equal(ui.canSwitchEnvironment(presetSwitchable), true);
+  assert.equal(render(presetSwitchable).type, Menu);
+
+  // Switcher hidden: renders nothing.
+  assert.equal(render({ ...base, showSwitcher: false }), null);
+});
+
+test("plugin load adopts already-live blank and started agents from ctx.agents", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "bs-dsh-adopt-"));
+  const ctx = new Context();
+  t.after(async () => {
+    await ctx.fiber.dispose();
+    await rm(directory, { recursive: true, force: true });
+  });
+  await writeFile(
+    join(directory, "global.toml"),
+    serialize({ routing: { default_host: "local", show_switcher: true } }),
+  );
+  await ctx.plugin(Registry);
+  ctx.provide("remoteAccess", { decide: () => ({ kind: "allow" }) });
+  const gateway = new Gateway(ctx, {});
+  ctx.provide("sessionProjections", {
+    register: ({ key }) => ({
+      stateOf: (session) =>
+        key === "workingDirectoryHost"
+          ? session.selected
+          : key === "toolExecHost"
+            ? { cwds: {}, worktreeUsed: false }
+            : key === "sandboxMode"
+              ? (session.mode ?? null)
+              : key === "workingDirectory"
+                ? directory
+                : undefined,
+    }),
+  });
+  await ctx.plugin(Policy, {
+    mode: "workspace-write",
+    workspaceRoot: directory,
+  });
+  await ctx.plugin(Prompt);
+  await ctx.plugin(Tools);
+  const sources = new Set();
+  ctx.tools.setRoot({
+    include(s) {
+      sources.add(s);
+      return () => sources.delete(s);
+    },
+    get(...args) {
+      for (const s of sources) {
+        const tool = s.get(...args);
+        if (tool) return tool;
+      }
+    },
+    getAll(...args) {
+      return [...sources].flatMap((s) => [...s.getAll(...args)]);
+    },
+  });
+  const { default: ExecHosts } = await import("@deepseek-ai/dsh-exec-host");
+  new ExecHosts(ctx, {
+    maxFrameBytes: 1048576,
+    maxMessageBytes: 16777216,
+    maxPending: 8,
+    cancelGraceMs: 5000,
+    killGraceMs: 1000,
+    connectTimeoutMs: 8000,
+  });
+  ctx.provide("fs", {});
+  await ctx.plugin(WorkingDirectory, { defaultDirectory: directory });
+  await ctx.plugin(await import("@deepseek-ai/dsh-tool-exec-host"), {
+    style: "switch",
+    allowHostSwitch: false,
+  });
+
+  const denied = new Map();
+  const liveAgents = new Map();
+  const makeAgent = (id, header = {}, events = [], selected) => {
+    const a = {
+      id,
+      ctx: {
+        get: (key) =>
+          key === "tools"
+            ? {
+                restrict: ({ deny }) => {
+                  denied.set(id, deny);
+                  return () => {};
+                },
+              }
+            : undefined,
+      },
+      session: {
+        id,
+        mode: "workspace-write",
+        selected,
+        header: { cwd: directory, ...header },
+        seq: events.length,
+        readEvents: async (from, to) => events.slice(from, to),
+      },
+    };
+    liveAgents.set(id, a);
+    return a;
+  };
+  const checkpoint = (id, preset) => ({
+    type: "plugin:best-sandbox/checkpoint",
+    ignorable: true,
+    data: { id, version: "b".repeat(64), ...(preset ? { preset } : {}) },
+  });
+
+  // Agents already live before plugin loads (simulating plugin hot-reload with a reused blank session).
+  makeAgent("live-blank", {}, [
+    { type: "sandbox/mode", data: { mode: "danger-full-access" } },
+    { type: "approval/policy", data: { mode: "never" } },
+  ]);
+  makeAgent("live-started-local", {}, [{ type: "turn/start", data: { turn: 1 } }]);
+  makeAgent(
+    "live-sandbox-parent",
+    {},
+    [checkpoint("live-sandbox-parent", "alt"), { type: "turn/start", data: { turn: 1 } }],
+  );
+  makeAgent("live-sandbox-child", {
+    origin: "subagent",
+    parentSession: "live-sandbox-parent",
+  });
+  ctx.provide("agents", {
+    list: () => [...liveAgents.values()],
+    get: (id) => liveAgents.get(id),
+  });
+
+  await ctx.plugin(plugin, {
+    directory,
+    mode: "native",
+    allowLocalHost: true,
+    presets: { alt: serialize({ backend: { type: "local" } }) },
+  });
+
+  const rpc = async (payload) =>
+    JSON.parse(
+      await gateway.invoke({
+        namespace: "bestSandbox",
+        method: "control",
+        args: { payload: JSON.stringify({ scope: "global", ...payload }) },
+        peer: { id: "owner", ctx, principal: { kind: "owner" }, signal },
+      }),
+    );
+  const info = async (id) =>
+    (await rpc({ scope: "session:" + id, op: "workspace/info" })).value;
+
+  // Reused blank session is immediately registered, unstarted, and switchable.
+  const blankInfo = await info("live-blank");
+  assert.equal(blankInfo.registered, true);
+  assert.equal(blankInfo.started, false);
+  assert.equal(blankInfo.local, true);
+  assert.equal(blankInfo.showSwitcher, true);
+  assert.equal(clientPlugin.canSwitchEnvironment(blankInfo), true);
+  assert.deepEqual(denied.get("live-blank"), ["sandbox_manager"]);
+
+  // Switching the adopted blank session to sandbox works right away.
+  const switched = await rpc({
+    scope: "session:live-blank",
+    op: "workspace/route",
+    text: "sandbox",
+  });
+  assert.equal(switched.value.local, false);
+  assert.equal(switched.value.registered, true);
+  assert.deepEqual(denied.get("live-blank"), ["plugin_manager", "validate_dsh_ui"]);
+
+  // Started local session stays local and hides the switcher.
+  const startedInfo = await info("live-started-local");
+  assert.equal(startedInfo.registered, true);
+  assert.equal(startedInfo.started, true);
+  assert.equal(startedInfo.local, true);
+  assert.equal(clientPlugin.canSwitchEnvironment(startedInfo), false);
+
+  // Existing sandbox session and its subagent keep sandbox mode and preset.
+  const sandboxInfo = await info("live-sandbox-parent");
+  assert.equal(sandboxInfo.registered, true);
+  assert.equal(sandboxInfo.started, true);
+  assert.equal(sandboxInfo.local, false);
+  assert.equal(sandboxInfo.preset, "alt");
+
+  const childInfo = await info("live-sandbox-child");
+  assert.equal(childInfo.registered, true);
+  assert.equal(childInfo.started, true);
+  assert.equal(childInfo.local, false);
+});
+
+test("attaches sibling bestMemorySandboxMount as read-only /memory without shadowing explicit mounts", async (t) => {
+  const { ctx, run, rpc, bash } = await fixture(t);
+  const enc = new TextEncoder();
+  const nl = String.fromCharCode(10);
+  let withdrawn = false;
+  const seenTargets = [];
+
+  // Simulate @best-memory/dsh providing the cross-bundle bridge service on Cordis
+  ctx.provide("bestMemorySandboxMount", {
+    mountPath: "/memory",
+    async openMount(target) {
+      seenTargets.push(target);
+      return {
+        async listDir(path) {
+          if (!path) {
+            return [
+              { name: "sources", type: "directory" },
+              { name: "index.md", type: "file" },
+            ];
+          }
+          if (path === "sources") {
+            return withdrawn
+              ? [{ name: "index.md", type: "file" }]
+              : [
+                  { name: "note.md", type: "file" },
+                  { name: "index.md", type: "file" },
+                ];
+          }
+          const err = new Error("Not found");
+          err.code = "ENOENT";
+          throw err;
+        },
+        async read(path, maxBytes) {
+          const map = {
+            "index.md": ["# Memory", "", "- [sources](./sources)", ""].join(nl),
+            "sources/index.md": ["# sources", "", "- [note.md](./note.md)", ""].join(nl),
+            ...(withdrawn ? {} : { "sources/note.md": "Release uses pnpm test" + nl }),
+          };
+          if (!Object.hasOwn(map, path)) {
+            const err = new Error("Not found");
+            err.code = "ENOENT";
+            throw err;
+          }
+          const bytes = enc.encode(map[path]);
+          if (bytes.length > maxBytes) throw Error("File exceeds limit");
+          return bytes;
+        },
+      };
+    },
+  });
+
+  // Real Bash and ctx.fs can read /memory, and writes are denied even in danger-full-access
+  const out = await bash(
+    "mem-sess",
+    'cat "$BEST_SANDBOX_ROOT/memory/sources/note.md"',
+    "danger-full-access",
+  );
+  assert.equal(out.exitCode, 0);
+  assert.equal(out.stdout.text, "Release uses pnpm test" + nl);
+  assert.equal(seenTargets[0]?.session, "mem-sess");
+
+  await run(
+    "mem-sess",
+    async () => {
+      const idx = await ctx.fs.resolve("/memory/index.md");
+      assert.match(await ctx.fs.readText(idx), /# Memory/);
+      const target = await ctx.fs.resolve("/memory/hack.md");
+      await assert.rejects(
+        ctx.fs.writeText(target, "forbidden"),
+        /denied|read-only|只读|禁止|仅允许修改已授权的工作区/i,
+      );
+    },
+    "danger-full-access",
+  );
+
+  // Workspace panel can browse and preview /memory even while a shell command is running
+  const runningShell = await run(
+    "mem-sess",
+    async () =>
+      ctx.shell.execute(ctx.shell.resolve({ command: "sleep 10" })),
+    "danger-full-access",
+  );
+  try {
+    const listedDuringRun = await rpc({
+      scope: "session:mem-sess",
+      op: "workspace/list",
+      id: "/memory",
+    });
+    assert.ok(!listedDuringRun.error, listedDuringRun.error);
+    assert.ok(listedDuringRun.value.entries.some((e) => e.name === "index.md"));
+    const previewDuringRun = await rpc({
+      scope: "session:mem-sess",
+      op: "workspace/download",
+      id: "/memory/index.md",
+      text: "0",
+    });
+    assert.ok(!previewDuringRun.error, previewDuringRun.error);
+    assert.match(atob(previewDuringRun.value.data), /# Memory/);
+    const internalDenied = await rpc({
+      scope: "session:mem-sess",
+      op: "workspace/download",
+      id: "/dsh-runtime/guest.mjs",
+      text: "0",
+    });
+    assert.match(internalDenied.error, /无权|不存在/);
+  } finally {
+    runningShell.kill();
+    await runningShell.result().catch(() => {});
+  }
+
+  // Instance volume inventory reports /memory as BestMemory read-only
+  const { value: live } = await rpc({ op: "load" });
+  const memVol = live.instances[0].volumes.find((v) => v.path === "/memory");
+  assert.deepEqual(memVol, {
+    path: "/memory",
+    type: "BestMemory",
+    mode: "sync",
+    access: "只读",
+  });
+
+  // Live withdrawal is immediately reflected on subsequent reads
+  withdrawn = true;
+  const after = await bash(
+    "mem-sess",
+    'ls "$BEST_SANDBOX_ROOT/memory/sources"',
+    "danger-full-access",
+  );
+  assert.equal(after.exitCode, 0);
+  assert.equal(after.stdout.text.trim(), "index.md");
+
+  // Explicit /memory mount takes precedence without conflict
+  const { MemoryVolume } = await import("best-sandbox");
+  const second = await fixture(t, () => ({
+    mounts: () => ({
+      "/memory": new MemoryVolume({ "custom.txt": "owner-custom" }),
+    }),
+  }));
+  let openedWhenTaken = false;
+  second.ctx.provide("bestMemorySandboxMount", {
+    mountPath: "/memory",
+    async openMount() {
+      openedWhenTaken = true;
+      return null;
+    },
+  });
+  const customOut = await second.bash(
+    "mem-sess-2",
+    'cat "$BEST_SANDBOX_ROOT/memory/custom.txt"',
+  );
+  assert.equal(customOut.exitCode, 0);
+  assert.equal(customOut.stdout.text, "owner-custom");
+  assert.equal(openedWhenTaken, false);
 });

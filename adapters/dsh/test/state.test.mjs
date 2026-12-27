@@ -1066,6 +1066,13 @@ test("the private checkpoint follows ownership, never the mount name", async (t)
   const { host, attach, call } = await setup(t, {
     mounts: () => (external ? { "/workspace": external } : {}),
   });
+  const loaded = await host.request({ scope: "global", op: "load" });
+  await host.request({
+    scope: "global",
+    op: "save",
+    revision: loaded.revision,
+    text: serialize({ ...dshInitial, cwd: "/workspace" }),
+  });
   attach("swap");
   const { version } = await call("swap", "upload", "private", btoa("old"));
   await host.release("session:swap");

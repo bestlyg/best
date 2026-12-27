@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, rm, writeFile, realpath } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -156,6 +156,18 @@ test(
       await mkdtemp(join(tmpdir(), "bs-sidebar-term-")),
     );
     await writeFile(join(directory, "local-only.txt"), "host-secret");
+    const assetsDir = join(directory, "assets-src");
+    await mkdir(assetsDir);
+    await writeFile(join(assetsDir, "hello.txt"), "from-assets");
+    const base = join(directory, "grants.toml");
+    const assetsToml = [
+      "[sandbox.mounts.assets]",
+      'type = "directory"',
+      "path = " + JSON.stringify(assetsDir),
+      'mode = "bind"',
+      "writable = false",
+    ].join(LF);
+    await writeFile(base, assetsToml + LF);
     const ctx = new Context();
     const localCalls = [];
     ctx.provide("subprocess", {
@@ -195,8 +207,16 @@ test(
 
     const host = new SandboxHost({
       directory,
+      base,
       mode: "native",
       allowLocalHost: true,
+    });
+    const loaded = await host.request({ scope: "global", op: "load" });
+    await host.request({
+      scope: "global",
+      op: "save",
+      revision: loaded.revision,
+      text: loaded.text + LF + assetsToml + LF,
     });
     const policyFor = (id) => ({
       sessionId: id,
@@ -231,7 +251,7 @@ test(
     assert.equal(host.local("sb-sess"), false);
     assert.equal(await host.live("sb-sess"), undefined);
     const sbAgent = { id: "sb-sess", session: { id: "sb-sess" }, ctx };
-    assert.equal(tc.environment(sbAgent).cwd, "/workspace");
+    assert.equal(tc.environment(sbAgent).cwd, "/");
 
     const sbShells = await tc.shells(sbAgent, AbortSignal.timeout(15000));
     assert.ok(sbShells.length >= 1);
@@ -247,18 +267,19 @@ test(
       { id: "term-1", shellPath: "/host-only/remote-terminal/remote ssh", cols: 80, rows: 24 },
       AbortSignal.timeout(15000),
     );
-    assert.equal(cwd, "/workspace");
+    assert.equal(cwd, "/");
     assert.ok(handle.pid > 0);
     // Environment switching is locked while terminal is open.
     assert.equal(host.routeInfo("sb-sess", await host.live("sb-sess")).locked, true);
 
-    // 3. Interactive bash commands, PTY check, resize, and Seatbelt host isolation.
+    // 3. Interactive bash opens at sandbox view root with ./assets and ./workspace directly visible.
     const out1Promise = readUntil(handle.output, /TERM_FILE_WRITTEN/);
     await handle.write(
-      `test -t 0 && echo PTY_YES; echo from-term > term.txt; test ! -f ${JSON.stringify(join(directory, "local-only.txt"))} && echo HOST_ISOLATED; echo TERM_FILE_WRITTEN` + CR,
+      `test -t 0 && echo PTY_YES; cat ./assets/hello.txt; echo; echo from-term > workspace/term.txt; test ! -f ${JSON.stringify(join(directory, "local-only.txt"))} && echo HOST_ISOLATED; echo TERM_FILE_"WRITTEN"` + CR,
     );
     const out1 = await out1Promise;
     assert.match(out1, /PTY_YES/);
+    assert.match(out1, /from-assets/);
     assert.match(out1, /HOST_ISOLATED/);
 
     await handle.resize(100, 35);
@@ -301,7 +322,8 @@ test(
         definition: { host: "bound" },
         signal: AbortSignal.timeout(10000),
         arguments: {
-          command: "cat term.txt && echo from-agent > agent.txt",
+          command:
+            "cat workspace/term.txt && cat ./assets/hello.txt && echo from-agent > workspace/agent.txt",
         },
       },
       async () => {
@@ -310,12 +332,22 @@ test(
     );
     assert.equal(bashResult.isError, false);
     assert.equal(bashResult.value.exitCode, 0);
-    assert.equal(bashResult.value.stdout.text.trim(), "from-term");
+    assert.equal(
+      bashResult.value.stdout.text.trim(),
+      ["from-term", "from-assets"].join(LF),
+    );
 
     // 6. Workspace browsing works while terminal is open; turn checkpoint preserves live terminal!
+    const rootListing = await workspaceAction(host, {
+      scope: "session:sb-sess",
+      op: "workspace/list",
+    });
+    assert.ok(rootListing.entries.some((e) => e.name === "assets"));
+    assert.ok(rootListing.entries.some((e) => e.name === "workspace"));
     const listing = await workspaceAction(host, {
       scope: "session:sb-sess",
       op: "workspace/list",
+      id: "/workspace",
     });
     assert.ok(listing.entries.some((e) => e.name === "term.txt"));
     assert.ok(listing.entries.some((e) => e.name === "agent.txt"));
@@ -324,7 +356,7 @@ test(
 
     // Terminal is STILL alive and sees the file written by Agent bash!
     const seeAgentPromise = readUntil(handle.output, /from-agent/);
-    await handle.write("cat agent.txt" + CR);
+    await handle.write("cat workspace/agent.txt" + CR);
     await seeAgentPromise;
 
     // 7. Agent-opened terminal (openForAgent) also works inside the sandbox without host confine!
@@ -340,7 +372,7 @@ test(
       AbortSignal.timeout(15000),
     );
     const agentOutPromise = readUntil(agentTerm.handle.output, /from-term/);
-    await agentTerm.handle.write("cat term.txt" + CR);
+    await agentTerm.handle.write("cat workspace/term.txt" + CR);
     await agentOutPromise;
     await agentTerm.handle.terminate();
 

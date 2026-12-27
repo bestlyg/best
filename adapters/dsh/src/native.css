@@ -426,7 +426,12 @@ button.bs-workspace-trigger {
   font-size: 13px;
   font-weight: 500;
   color: var(--dsw-alias-label-secondary);
+}
+button.bs-chooser {
   cursor: pointer;
+}
+button.bs-chooser:disabled {
+  cursor: default;
 }
 .bs-chooser span {
   white-space: nowrap;
@@ -445,7 +450,7 @@ button.bs-workspace-trigger {
     gap: 0;
   }
 }
-.bs-chooser:hover {
+button.bs-chooser:hover:enabled {
   background: var(--dsw-alias-interactive-bg-hover);
 }
 @container (max-width:760px) {
@@ -515,6 +520,20 @@ button.bs-workspace-trigger {
 .bs-native .bs-volume .bs-choice {
   flex-direction: row;
   align-items: center;
+}
+.bs-native .bs-volume > .bs-new-volume {
+  margin-top: 12px;
+  border-top: 0.5px solid var(--bs-line);
+  border-left: none;
+  border-right: none;
+  border-bottom: none;
+  border-radius: 0;
+  padding: 12px 0 0;
+  background: transparent;
+}
+.bs-native .bs-volume > .bs-new-volume .bs-choice {
+  flex-direction: column;
+  align-items: stretch;
 }
 .bs-native .bs-connection-head {
   display: flex;

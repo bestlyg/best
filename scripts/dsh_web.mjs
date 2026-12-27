@@ -49,7 +49,8 @@ const run = (...args) =>
   });
 const fixture = "best-sandbox-qa-fixture",
   fixturePath = join(base, "fixture");
-const script = "node --version && cat case.txt && test ! -f local-only.txt";
+const script =
+  "node --version && cat workspace/case.txt && test ! -f local-only.txt";
 const reason = "验证隔离临时会话中的 Node 和文件。";
 const workflow = {
   meta: {
@@ -62,8 +63,8 @@ const workflow = {
 };
 const guest = [
   ["plugin_manager", { action: "list_bundles", limit: 1 }],
-  ["write", { file_path: "case.txt", content: "VFS-CHECK" }],
-  ["read", { file_path: "case.txt" }],
+  ["write", { file_path: "workspace/case.txt", content: "VFS-CHECK" }],
+  ["read", { file_path: "workspace/case.txt" }],
   ["grep", { pattern: "VFS-CHECK", path: "." }],
   ["glob", { pattern: "*.txt" }],
   [
@@ -354,7 +355,7 @@ async function verify() {
       ),
     );
     assert.equal(await switcher.count(), 0);
-    assert.equal(await button(/沙盒工作区 ·/).count(), 0);
+    assert.equal(await button(/沙盒视图 ·/).count(), 0);
   }
   await exact("沙盒配置").click();
   const globalFile = join(base, "state/global.toml");
@@ -398,22 +399,22 @@ async function verify() {
   assert.equal(current().routing.show_switcher, false);
   await p.getByText("新会话", { exact: true }).first().click();
   await exact("会话执行环境").waitFor({ state: "hidden" });
-  const workspace = p.getByRole("region", { name: "沙盒工作区" });
+  const workspace = p.getByRole("region", { name: "沙盒视图" });
   const tool = (name) => workspace.getByRole("button", { name, exact: true });
   const collapse = async () => {
     await button("收起右侧边栏").click();
     await workspace.waitFor({ state: "hidden" });
   };
-  await button(/沙盒工作区 · 默认沙盒/).click();
+  await button(/沙盒视图 · 默认沙盒/).click();
   await tool("打开工作区").waitFor();
   assert.equal(await p.getByRole("dialog").count(), 0);
   assert.equal(await switcher.count(), 0);
   assert.equal(await exact("DSH 本机").count(), 0);
-  await button(/沙盒工作区 · 默认沙盒/).click();
+  await button(/沙盒视图 · 默认沙盒/).click();
   assert.equal(await workspace.count(), 1);
   const workspaceChips = p
     .locator("[data-dockkit-tab]")
-    .filter({ hasText: "沙盒工作区" });
+    .filter({ hasText: "沙盒视图" });
   assert.equal(await workspaceChips.count(), 1);
   await shot("workspace-idle");
   await collapse();
@@ -452,9 +453,9 @@ async function verify() {
     };
     await run(
       [
-        'const saved: number=42; const fs=await import("node:fs"); inspect([process.cwd(),fs.existsSync("local-only.txt")]); if(!fs.existsSync("../dsh-runtime/ptc.mjs")) throw Error("not in guest");fs.writeFileSync("ptc.txt","ptc-guest",{flag:"wx"});',
-        'inspect(saved); inspect(await tools.read({file_path:"ptc.txt"}));',
-        'if(!fs.existsSync("../dsh-runtime/ptc.mjs")) throw Error("not in guest");await tools.write({file_path:"nested.txt",content:"nested-tool"}); inspect(fs.readFileSync("nested.txt","utf8"));',
+        'const saved: number=42; const fs=await import("node:fs"); inspect([process.cwd(),fs.existsSync("local-only.txt")]); if(!fs.existsSync("dsh-runtime/ptc.mjs")) throw Error("not in guest");fs.writeFileSync("workspace/ptc.txt","ptc-guest",{flag:"wx"});',
+        'inspect(saved); inspect(await tools.read({file_path:"workspace/ptc.txt"}));',
+        'if(!fs.existsSync("dsh-runtime/ptc.mjs")) throw Error("not in guest");await tools.write({file_path:"workspace/nested.txt",content:"nested-tool"}); inspect(fs.readFileSync("workspace/nested.txt","utf8"));',
       ],
       "QA PTC sandbox",
     );
@@ -462,18 +463,19 @@ async function verify() {
     assert.match(JSON.stringify(results[1]), /ptc-guest/);
     assert.match(JSON.stringify(results[2]), /nested-tool/);
     assert.ok(!existsSync(join(project, "ptc.txt")));
-    await button(/沙盒工作区 ·/).click();
+    await button(/沙盒视图 ·/).click();
+    await tool("workspace").click();
     await tool("ptc.txt").click();
     await workspace.getByText("ptc-guest", { exact: true }).waitFor();
     await collapse();
     await run(
-      ['inspect(saved);inspect(fs.readFileSync("nested.txt","utf8"))'],
+      ['inspect(saved);inspect(fs.readFileSync("workspace/nested.txt","utf8"))'],
       "QA retained PTC",
     );
     assert.match(JSON.stringify(results[0]), /42/);
     await run(
       [
-        `inspect(await tools.bash(${JSON.stringify({ ...guest.at(-1)[1], command: "cat nested.txt" })}))`,
+        `inspect(await tools.bash(${JSON.stringify({ ...guest.at(-1)[1], command: "cat workspace/nested.txt" })}))`,
       ],
       "QA nested Bash",
       reason,
@@ -494,7 +496,7 @@ async function verify() {
     assert.match(JSON.stringify(results[0]), /after_turn/);
     await run(
       [
-        'const view = JSON.parse(await tools.sandbox_manager({action:"inspect"}));inspect([view.active_limits.io_concurrency,view.application,typeof saved]);const check=await import("node:fs");inspect(check.readFileSync("nested.txt","utf8"))',
+        'const view = JSON.parse(await tools.sandbox_manager({action:"inspect"}));inspect([view.active_limits.io_concurrency,view.application,typeof saved]);const check=await import("node:fs");inspect(check.readFileSync("workspace/nested.txt","utf8"))',
       ],
       "QA sandbox manager applied",
     );
@@ -581,29 +583,17 @@ async function verify() {
   console.log(
     "same-turn permission upgrade, downgrade and file continuity passed",
   );
-  await button(/沙盒工作区 ·/).click();
+  await button(/沙盒视图 ·/).click();
+  await tool("workspace").click();
   await tool("case.txt").waitFor();
-  await switcher.click();
-  await exact("DSH 本机").click();
-  await button(/^执行环境 · DSH 本机$/).waitFor();
-  await workspace.waitFor({ state: "hidden" });
-  await workspaceChips.waitFor({ state: "hidden" });
-  assert.equal(await button(/沙盒工作区 ·/).count(), 0);
-  assert.equal(await p.getByRole("dialog").count(), 0);
-  await switcher.click();
-  await exact("默认沙盒").click();
-  await button(/^执行环境 · 默认沙盒$/).waitFor();
-  assert.equal(await p.getByRole("dialog").count(), 0);
-  await button(/沙盒工作区 ·/).click();
-  await tool("打开工作区").click();
-  await tool("case.txt").waitFor();
+  assert.equal(await switcher.count(), 0);
   await tool("保存并释放实例").click();
   await tool("打开工作区").waitFor();
   await collapse();
   await p.getByText("新会话", { exact: true }).first().click();
   await exact("QA complete").waitFor({ state: "hidden" });
   await button("执行环境 · 默认沙盒").waitFor();
-  const workspaceButton = button(/沙盒工作区 ·/);
+  const workspaceButton = button(/沙盒视图 ·/);
   await workspaceButton.waitFor();
   assert.ok(await workspaceButton.isEnabled());
   assert.equal(
@@ -663,7 +653,7 @@ async function verify() {
         "bash",
         {
           command:
-            "test ! -f local-only.txt && mkdir -p reports/2026 && cp case.txt reports/2026/summary.md && cat case.txt && printf ' GUEST-ORDINARY'",
+            "test ! -f local-only.txt && mkdir -p workspace/reports/2026 && cp workspace/case.txt workspace/reports/2026/summary.md && cat workspace/case.txt && printf ' GUEST-ORDINARY'",
           description: "Read a file in the protected guest",
         },
       ],
@@ -725,12 +715,15 @@ async function verify() {
     "guest routing, local tool denial, workspace Bash, spill read/grep, configuration, Node and Workflow passed",
   );
   await workspaceButton.click();
+  await workspace.getByText(/仅浏览已授权/).waitFor();
+  assert.equal(await workspace.getByText("dsh-runtime").count(), 0);
+  await tool("workspace").click();
   await tool("case.txt").waitFor();
   await tool("reports").click();
   await tool("2026").click();
   await tool("summary.md").waitFor();
   assert.equal(await workspace.getByText("local-only.txt").count(), 0);
-  assert.equal(await workspace.locator("[aria-expanded=true]").count(), 2);
+  assert.equal(await workspace.locator("[aria-expanded=true]").count(), 3);
   assert.equal(
     await workspace
       .locator(
@@ -745,10 +738,6 @@ async function verify() {
   await tool("返回工作区").click();
   await tool("reports").click();
   await tool("summary.md").waitFor({ state: "hidden" });
-  await tool("挂载目录").click();
-  await workspace.getByText(/仅浏览已授权/).waitFor();
-  assert.equal(await workspace.getByText("dsh-runtime").count(), 0);
-  await tool("返回工作区").click();
   const input = workspace.locator("input[type=file]");
   await input.setInputFiles({
     name: "report.txt",
@@ -772,6 +761,7 @@ async function verify() {
   await tool("清空工作区").click();
   await exact("确认").click();
   await tool("上传新文件").waitFor();
+  await tool("workspace").click();
   assert.equal(await tool("report.txt").count(), 0);
   await tool("历史版本").click();
   await workspace
@@ -781,6 +771,7 @@ async function verify() {
     .getByRole("button", { name: "恢复" })
     .click();
   await exact("确认").click();
+  await tool("workspace").click();
   await tool("report.txt").waitFor();
   await tool("历史版本").click();
   await tool("删除历史").click();
@@ -788,6 +779,7 @@ async function verify() {
   await restore.nth(1).waitFor({ state: "hidden" });
   await tool("保存并释放实例").click();
   await tool("打开工作区").click();
+  await tool("workspace").click();
   await tool("report.txt").waitFor();
   await p.emulateMedia({ colorScheme: "dark" });
   await wait(350);
@@ -819,7 +811,7 @@ async function verify() {
   await wait(300);
   await termInput.focus();
   await p.keyboard.type(
-    "echo SIDEBAR-BASH-OK > sidebar.txt && test ! -f local-only.txt && echo ISOLATED-OK",
+    "echo SIDEBAR-BASH-OK > workspace/sidebar.txt && test ! -f local-only.txt && echo ISOLATED-OK",
   );
   await p.keyboard.press("Enter");
   await until(
@@ -832,7 +824,8 @@ async function verify() {
       [
         "bash",
         {
-          command: "cat sidebar.txt && echo FROM-AGENT-BASH > from-agent.txt",
+          command:
+            "cat workspace/sidebar.txt && echo FROM-AGENT-BASH > workspace/from-agent.txt",
           description: "Run bash while sandbox sidebar terminal is open",
         },
       ],
@@ -844,7 +837,7 @@ async function verify() {
   assert.match(results[0].content[0].text, /SIDEBAR-BASH-OK/);
   await exact("QA complete").waitFor();
   await termInput.focus();
-  await p.keyboard.type("cat from-agent.txt && exit");
+  await p.keyboard.type("cat workspace/from-agent.txt && exit");
   await p.keyboard.press("Enter");
   await until(
     async () => (await terminal.innerText()).includes("FROM-AGENT-BASH"),

@@ -91,7 +91,7 @@ test("agent updates are private, visible to the console and effective only on a 
   assert.equal(first.session.scope.limits.ioConcurrency, 5);
   const live = (await ask()).configuration;
   assert.equal(live.active.backend, first.stats.backend);
-  assert.equal(live.active.cwd, "/workspace");
+  assert.equal(live.active.cwd, "/");
   assert.equal(live.active.private_volume, true);
   assert.deepEqual(
     live.active.mounts.map((m) => m.path),

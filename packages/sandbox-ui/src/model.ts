@@ -37,7 +37,7 @@ export const initial: Config = {
 };
 export const dshInitial: Config = {
   ...initial,
-  cwd: "/workspace",
+  cwd: "/",
   mounts: {
     workspace: { type: "session", writable: true },
   },
@@ -89,6 +89,15 @@ export type MountGrant = {
   /** Absent for a fixed deployment grant. */
   source?: VolumeSource;
   dependsOn?: string[];
+  editable?: boolean;
+};
+export type GrantDetail = MountGrant & {
+  source: VolumeSource;
+  admin?: boolean;
+  options?: Config;
+  hasToken?: boolean;
+  hasSecret?: boolean;
+  revision: string;
 };
 export type MountInfo = {
   path: string;
@@ -249,11 +258,14 @@ export type Snapshot = {
   };
   templates?: { items: CubeTemplate[]; more: boolean };
   reconciliation?: { pending: string[]; unknown: string[] };
+  grantDetail?: GrantDetail;
 };
 export type Request = {
   op:
     | "load"
     | "grant"
+    | "update-grant"
+    | "inspect-grant"
     | "revoke"
     | "save"
     | "save-backend"

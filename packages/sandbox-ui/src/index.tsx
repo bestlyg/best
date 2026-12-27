@@ -28,6 +28,7 @@ import {
   type Request,
   type ProcessUsage,
   type Instance,
+  type GrantDetail,
   type MountGrant,
   type VolumeSource,
   directorySource,
@@ -245,7 +246,12 @@ type DirectoryPicker = (props: {
 }) => React.ReactNode;
 
 type DraftGrant = MountGrant & { options?: Config };
-type PendingGrant = { source: VolumeSource; name?: string; path?: string };
+type PendingGrant = {
+  source: VolumeSource;
+  name?: string;
+  path?: string;
+  editing?: GrantDetail;
+};
 type GrantProps = PendingGrant & {
   grants: MountGrant[];
   bindAvailable: boolean;
@@ -267,7 +273,23 @@ function GrantForm(props: GrantProps) {
   const [kind, setKind] = useState(props.source);
   return (
     <div className="bs-mount bs-new-volume">
-      {props.name ? (
+      {props.editing ? (
+        <>
+          <strong>
+            {props.editing.admin
+              ? "编辑管理员目录 · /" + props.editing.name
+              : "编辑数据卷 · /" + props.editing.name + " · " + sourceTitle(kind)}
+          </strong>
+          {!props.editing.admin &&
+            select(
+              "数据卷类型",
+              kind,
+              sources,
+              (v) => setKind(v as VolumeSource),
+              sourceTitles,
+            )}
+        </>
+      ) : props.name ? (
         <strong>
           补充授权 · /{props.name} · {sourceTitle(kind)}
         </strong>
@@ -285,26 +307,94 @@ function GrantForm(props: GrantProps) {
   );
 }
 
+function singleHttpsOrigin(urls: string[]) {
+  const origins = new Set<string>();
+  for (const raw of urls) {
+    try {
+      const u = new URL(raw);
+      if (u.protocol !== "https:") return "";
+      origins.add(u.origin);
+    } catch {
+      return "";
+    }
+  }
+  return origins.size === 1 ? [...origins][0] : "";
+}
+
 function GrantFields({
   name: requestedName,
   path: requestedPath,
   source,
+  editing,
   grants,
   bindAvailable,
   picker,
   cancel,
   submit,
 }: GrantProps) {
-  const [name, setName] = useState(requestedName ?? "");
-  const [path, setPath] = useState(requestedPath ?? "");
-  const [writable, setWritable] = useState(false);
-  const [bind, setBind] = useState(false);
+  const sameSource = editing?.source === source;
+  const initialOpts = sameSource ? (editing.options ?? {}) : {};
+  const [name, setName] = useState(editing?.name ?? requestedName ?? "");
+  const [path, setPath] = useState(
+    sameSource ? editing.path || (initialOpts.path ?? "") : (requestedPath ?? ""),
+  );
+  const [writable, setWritable] = useState(editing ? editing.writable : false);
+  const [bind, setBind] = useState(
+    editing && directorySource(source) ? editing.bind : false,
+  );
   const [picking, setPicking] = useState(false);
   const [error, setError] = useState("");
-  const [values, setValues] = useState<Record<string, string>>({});
-  const choices = grants.filter((g) => g.source).map((g) => g.name);
+  const choices = grants
+    .filter((g) => g.source && g.name !== editing?.name)
+    .map((g) => g.name);
+  const [values, setValues] = useState<Record<string, string>>(() => {
+    if (!sameSource) return {};
+    const init: Record<string, string> = {};
+    for (const k of [
+      "commit",
+      "endpoint",
+      "user",
+      "region",
+      "bucket",
+      "prefix",
+      "parent",
+    ]) {
+      if (typeof initialOpts[k] === "string") init[k] = initialOpts[k];
+    }
+    return init;
+  });
+  const [keepToken, setKeepToken] = useState(
+    sameSource && Boolean(editing?.hasToken),
+  );
+  const [keepSecret] = useState(sameSource && Boolean(editing?.hasSecret));
   const blank = { path: "", value: "", parent: choices[0] ?? "" };
-  const [rows, setRows] = useState([blank]);
+  const [rows, setRows] = useState(() => {
+    if (!sameSource || !Array.isArray(initialOpts.files)) return [blank];
+    if (!initialOpts.files.length) return [blank];
+    return initialOpts.files.map((item: Config) => ({
+      path: typeof item.path === "string" ? item.path : "",
+      value:
+        source === "composite"
+          ? ""
+          : source === "manifest"
+            ? typeof item.value?.key === "string"
+              ? item.value.key
+              : ""
+            : typeof item.value === "string"
+              ? item.value
+              : "",
+      parent:
+        source === "composite"
+          ? typeof item.value === "string"
+            ? item.value
+            : (choices[0] ?? "")
+          : source === "manifest"
+            ? typeof item.value?.parent === "string"
+              ? item.value.parent
+              : (choices[0] ?? "")
+            : (choices[0] ?? ""),
+    }));
+  });
   const folder = source === "folder";
   const dir = directorySource(source);
   const pick = folder || source === "git";
@@ -326,9 +416,38 @@ function GrantFields({
     source === "folder" || source === "volume"
       ? undefined
       : volumeTypes[source];
+  const oldHttpOrigin =
+    sameSource && source === "http" && editing?.hasToken
+      ? singleHttpsOrigin(
+          ((initialOpts.files ?? []) as Config[]).map((f) =>
+            typeof f.value === "string" ? f.value : "",
+          ),
+        )
+      : "";
+  const curHttpOrigin =
+    source === "http" ? singleHttpsOrigin(rows.map((r) => r.value)) : "";
+  const httpCanKeepToken =
+    sameSource &&
+    source === "http" &&
+    Boolean(editing?.hasToken) &&
+    Boolean(oldHttpOrigin) &&
+    oldHttpOrigin === curHttpOrigin;
+  const httpKeepSavedToken = httpCanKeepToken && keepToken && !values.token;
+  const remoteHasSavedSecret =
+    remote &&
+    keepSecret &&
+    sameSource &&
+    Boolean(editing?.hasSecret) &&
+    Boolean(values.user) &&
+    (values.endpoint ?? "") === (initialOpts.endpoint ?? "") &&
+    (values.user ?? "") === (initialOpts.user ?? "");
+  const effectiveSecret = Boolean(values.secret) || remoteHasSavedSecret;
   const writeAllowed =
-    (!fields || fields[2]) && (!remote || !!(values.user && values.secret));
+    (!fields || fields[2]) && (!remote || !!(values.user && effectiveSecret));
   const problem = volumeNameIssue(name);
+  const nameLocked =
+    (!!requestedName && !editing) ||
+    (!!editing && (editing.source === "database" || source === "database"));
   const valid =
     !problem &&
     (!(pick || isFile) || !!path.trim()) &&
@@ -338,7 +457,7 @@ function GrantFields({
       /^[a-f0-9]{40}(?:[a-f0-9]{24})?$/.test(values.commit ?? "")) &&
     (source !== "webdav" || !!values.endpoint) &&
     (source !== "s3" || !!(values.bucket && values.region)) &&
-    (!remote || !!values.user === !!values.secret) &&
+    (!remote || !!values.user === effectiveSecret) &&
     (!pairs ||
       emptyMemory ||
       rows.every((r) => r.path && (text || source === "composite" || r.value)));
@@ -346,7 +465,10 @@ function GrantFields({
     const options: Config = {};
     if (isFile || pick) options.path = path;
     if (source === "git") options.commit = values.commit;
-    if (source === "http") options.token = values.token ?? "";
+    if (source === "http") {
+      options.token = values.token ?? "";
+      if (editing && httpKeepSavedToken) options.keepToken = true;
+    }
     if (remote) {
       for (const key of [
         "endpoint",
@@ -355,6 +477,8 @@ function GrantFields({
         ...(source === "s3" ? ["region", "bucket", "prefix"] : []),
       ])
         options[key] = values[key] ?? "";
+      if (editing && remoteHasSavedSecret && !values.secret)
+        options.keepSecret = true;
     }
     if (source === "sub" || source === "overlay") options.parent = parent;
     if (source === "sub") options.prefix = values.prefix;
@@ -565,8 +689,34 @@ function GrantFields({
           </Action>
         </>
       )}
-      {source === "http" &&
-        field("token", "Bearer 令牌（可选）", "仅同一 HTTPS 站点", true)}
+      {source === "http" && (
+        <>
+          {field(
+            "token",
+            "Bearer 令牌（可选）",
+            httpKeepSavedToken
+              ? "已保存令牌，留空保留原值"
+              : sameSource && editing?.hasToken && !httpCanKeepToken
+                ? "站点地址已变化，如需令牌请重新填写"
+                : "仅同一 HTTPS 站点",
+            true,
+          )}
+          {sameSource &&
+            editing?.hasToken &&
+            !values.token &&
+            (httpCanKeepToken ? (
+              <Check
+                label="保留已保存的 Bearer 令牌（取消勾选则清空）"
+                checked={keepToken}
+                onChange={setKeepToken}
+              />
+            ) : (
+              <small>
+                站点地址已变化，原 Bearer 令牌不会自动沿用；留空将以匿名方式访问。
+              </small>
+            ))}
+        </>
+      )}
       {source === "s3" && (
         <>
           {field("bucket", "存储桶")}
@@ -585,8 +735,17 @@ function GrantFields({
           {field(
             "secret",
             source === "s3" ? "Secret Access Key" : "密码",
-            "",
+            remoteHasSavedSecret
+              ? "已保存密钥，留空保留原值"
+              : sameSource && editing?.hasSecret && values.user
+                ? "地址或账号已变化，请重新填写密钥"
+                : "",
             true,
+          )}
+          {remoteHasSavedSecret && !values.secret && (
+            <small>
+              已保留原密钥；修改服务地址、账号或清空账号时需重新填写。
+            </small>
           )}
           <small>
             匿名访问仅支持读取。开启写入需支持条件写，不支持删除或改名。
@@ -603,7 +762,7 @@ function GrantFields({
       <label>
         沙盒挂载目录名
         <Field
-          readOnly={!!requestedName}
+          readOnly={nameLocked}
           placeholder={
             folder
               ? "例如 repo（挂载到 /repo）"
@@ -647,9 +806,9 @@ function GrantFields({
           disabled={!valid}
           onClick={() => grant(true)}
         >
-          授权并加入草稿
+          {editing ? "保存修改" : "授权并加入草稿"}
         </Action>
-        {!requestedName && (
+        {!editing && !requestedName && (
           <Action disabled={!valid} onClick={() => grant(false)}>
             仅授权
           </Action>
@@ -934,6 +1093,11 @@ export function SandboxConfigurator({
   }>();
   const [adding, setAdding] = useState<PendingGrant>();
   const [addingSession, setAddingSession] = useState<string>();
+  const [editingSession, setEditingSession] = useState<{
+    from: string;
+    name: string;
+    writable: boolean;
+  }>();
   const [filter, setFilter] = useState("");
   const [status, setStatus] = useState("all");
   const [confirm, setConfirm] = useState<{
@@ -1192,6 +1356,7 @@ export function SandboxConfigurator({
         if (["save", "load", "reset"].includes(op)) {
           setAdding(undefined);
           setAddingSession(undefined);
+          setEditingSession(undefined);
           setText(s.scopeText);
           setPreview(undefined);
           setSnap(s);
@@ -1267,6 +1432,7 @@ export function SandboxConfigurator({
       return setMessage("请先在 TOML 中修正字段类型。");
     setAdding(undefined);
     setAddingSession(undefined);
+    setEditingSession(undefined);
     setPage(n);
     setMessage("");
   };
@@ -1386,6 +1552,7 @@ export function SandboxConfigurator({
       const raw = await f.text();
       const { text: draft } = dshDraft(raw, globalControls);
       setAdding(undefined);
+      setEditingSession(undefined);
       setConnection(undefined);
       setText(draft);
       setPage(4);
@@ -1407,41 +1574,114 @@ export function SandboxConfigurator({
       if (!Object.keys(c.mounts).length) delete c.mounts;
     });
   }
-  function attach(grant: MountGrant) {
+  function attach(grant: MountGrant, current?: Config, replaceName?: string) {
     edit((c) => {
-      (c.mounts ??= {})[grant.name] = !directorySource(grant.source)
-        ? { type: grant.source, writable: false }
+      const prev =
+        current ??
+        (replaceName ? c.mounts?.[replaceName] : c.mounts?.[grant.name]);
+      const keepWritable = Boolean(prev?.writable && grant.writable);
+      const nextSpec = !directorySource(grant.source)
+        ? { type: grant.source, writable: keepWritable }
         : {
             type: "directory",
             path: grant.path,
-            writable: false,
-            mode: "sync",
+            writable: keepWritable,
+            mode:
+              prev?.mode === "bind" && grant.bind && direct ? "bind" : "sync",
           };
+      if (replaceName && replaceName !== grant.name && c.mounts) {
+        c.mounts = Object.fromEntries(
+          Object.entries(c.mounts).map(([k, v]) =>
+            k === replaceName ? [grant.name, nextSpec] : [k, v],
+          ),
+        );
+        if (c.cwd === "/" + replaceName) c.cwd = "/" + grant.name;
+      } else {
+        (c.mounts ??= {})[grant.name] = nextSpec;
+      }
     });
   }
-  function changeGrant(op: "grant" | "revoke", grant: DraftGrant, add = false) {
-    if (!host || !snap || !admin?.volumeRevision) return;
+  function editGrant(grant: MountGrant) {
+    const canEdit = Boolean(
+      (grant.source && admin?.volumeRevision) || grant.editable,
+    );
+    if (!host || !snap || !canEdit) return;
+    setPending(true);
+    setMessage("");
+    setEditingSession(undefined);
+    setAddingSession(undefined);
+    host({
+      op: "inspect-grant",
+      scope: snap.scope,
+      id: grant.name,
+    })
+      .then((s) => {
+        if (s.grantDetail) {
+          setAdding({
+            source: s.grantDetail.source,
+            name: s.grantDetail.name,
+            path: s.grantDetail.path,
+            editing: s.grantDetail,
+          });
+        }
+        setSnap((prev) =>
+          prev
+            ? {
+                ...prev,
+                management: s.management,
+                restrictions: s.restrictions,
+                instances: s.instances,
+              }
+            : prev,
+        );
+      })
+      .catch((e) =>
+        setMessage(e instanceof Error ? e.message : "读取数据卷配置失败"),
+      )
+      .finally(() => setPending(false));
+  }
+  function changeGrant(
+    op: "grant" | "update-grant" | "revoke",
+    grant: DraftGrant,
+    add = false,
+  ) {
+    const revision =
+      op === "update-grant" && adding?.editing?.revision
+        ? adding.editing.revision
+        : admin?.volumeRevision;
+    if (!host || !snap || !revision) return;
     const { name, source, path, writable, bind } = grant;
+    const origName =
+      op === "update-grant" && adding?.editing ? adding.editing.name : name;
+    const renamed = op === "update-grant" && name !== origName;
     if (
-      op === "grant" &&
-      (admin.mounts.some((m) => m.name === name) ||
+      (op === "grant" || renamed) &&
+      ((admin?.mounts.some((m) => m.name === name) ?? false) ||
         (Object.hasOwn(cfg.mounts ?? {}, name) && name !== adding?.name))
     )
       return setMessage("卷名已占用，请选择其他名称");
     const target =
-      (path ? path + " → " : sourceTitle(source) + " ") + "/" + name;
+      (path ? path + " → " : sourceTitle(source) + " ") +
+      (renamed ? "/" + origName + " → /" + name : "/" + name);
     ask(
       op === "revoke"
         ? "撤销 " +
             target +
             " 的授权？卷定义中的初始文本、模板和凭据会删除，源文件和持久数据保留。其他范围也需移除此挂载。"
-        : "允许此宿主的沙盒配置使用 " +
-            target +
-            "？授权上限为" +
-            (writable ? "读写" : "只读") +
-            (bind ? "，支持直接挂载" : "") +
-            "。" +
-            (add ? "将以只读方式加入当前草稿，保存后生效。" : "不会自动挂载。"),
+        : op === "update-grant"
+          ? "更新 " +
+              target +
+              " 的配置与授权上限为" +
+              (writable ? "读写" : "只读") +
+              (bind ? "，支持直接挂载" : "") +
+              "？已运行的实例需释放后生效。"
+          : "允许此宿主的沙盒配置使用 " +
+              target +
+              "？授权上限为" +
+              (writable ? "读写" : "只读") +
+              (bind ? "，支持直接挂载" : "") +
+              "。" +
+              (add ? "将以只读方式加入当前草稿，保存后生效。" : "不会自动挂载。"),
       () => {
         setPending(true);
         setMessage("");
@@ -1449,13 +1689,14 @@ export function SandboxConfigurator({
         host({
           op,
           scope: snap.scope,
-          id: name,
-          revision: admin.volumeRevision,
-          ...(op === "grant"
+          id: origName,
+          revision,
+          ...(op === "grant" || op === "update-grant"
             ? {
                 text: JSON.stringify({
                   source,
                   ...grant.options,
+                  ...(renamed ? { nextName: name } : {}),
                   writable,
                   bind,
                 }),
@@ -1473,11 +1714,19 @@ export function SandboxConfigurator({
                   }
                 : prev,
             );
-            const created = s.management?.mounts.find((g) => g.name === name);
-            if (add && created) attach(created);
+            const updated = s.management?.mounts.find((g) => g.name === name);
+            const wasMounted = cfg.mounts?.[origName];
+            if (op === "grant" && add && updated) attach(updated);
+            else if (op === "update-grant" && wasMounted && updated)
+              attach(updated, wasMounted, origName);
             setAdding(undefined);
             setMessage(
-              (s.notice ?? "") + (add ? " · 已加入草稿，请保存配置" : ""),
+              (s.notice ?? "") +
+                (op === "grant" && add
+                  ? " · 已加入草稿，请保存配置"
+                  : op === "update-grant" && wasMounted
+                    ? " · 已同步到草稿，请保存配置"
+                    : ""),
             );
           })
           .catch((e) => setMessage(e instanceof Error ? e.message : "操作失败"))
@@ -2212,7 +2461,9 @@ export function SandboxConfigurator({
                                   外部目录仅可选择管理员已授权的条目。
                                 </small>
                               )}
-                              {adding && admin.volumeRevision && (
+                              {adding &&
+                                !adding.editing &&
+                                admin.volumeRevision && (
                                 <GrantForm
                                   key={adding.name ?? adding.source}
                                   {...adding}
@@ -2290,7 +2541,25 @@ export function SandboxConfigurator({
                                     </small>
                                   </div>
                                 )}
-                              {sessionMounts.map(([name, mounted]) => (
+                              {sessionMounts.map(([name, mounted]) => {
+                                const isEditing = editingSession?.from === name;
+                                const nextName = (
+                                  editingSession?.name ?? ""
+                                ).trim();
+                                const renameIssue = !isEditing
+                                  ? undefined
+                                  : volumeNameIssue(nextName) ||
+                                    (nextName !== name &&
+                                    (Object.hasOwn(
+                                      cfg.mounts ?? {},
+                                      nextName,
+                                    ) ||
+                                      admin.mounts.some(
+                                        (m) => m.name === nextName,
+                                      ))
+                                      ? "卷名已占用，请选择其他名称"
+                                      : undefined);
+                                return (
                                 <div
                                   className="bs-mount bs-volume"
                                   key={"session:" + name}
@@ -2300,31 +2569,131 @@ export function SandboxConfigurator({
                                       /{name} · {sourceTitle("session")}
                                     </strong>
                                     <div className="bs-actions">
+                                      {!isEditing && (
+                                        <Action
+                                          onClick={() => {
+                                            setAdding(undefined);
+                                            setAddingSession(undefined);
+                                            setEditingSession({
+                                              from: name,
+                                              name,
+                                              writable:
+                                                mounted.writable !== false,
+                                            });
+                                          }}
+                                        >
+                                          编辑配置
+                                        </Action>
+                                      )}
                                       <Action onClick={() => detach(name)}>
                                         移除挂载
                                       </Action>
                                     </div>
                                   </div>
                                   <small>{volumeTypes.session[1]}</small>
-                                  <div className="bs-checks">
-                                    <span>会话隔离 · 自动检查点</span>
-                                    <Check
-                                      label={"允许写入 /" + name}
-                                      checked={mounted.writable !== false}
-                                      onChange={(v) =>
-                                        edit((c) => {
-                                          c.mounts[name].writable = v;
-                                        })
-                                      }
-                                    />
-                                    <span>
-                                      {cfg.cwd === "/" + name
-                                        ? "当前工作目录"
-                                        : "Bash 使用 ../" + name}
-                                    </span>
-                                  </div>
+                                  {isEditing && editingSession ? (
+                                    <div className="bs-new-volume">
+                                      <label>
+                                        沙盒挂载目录名
+                                        <Field
+                                          value={editingSession.name}
+                                          onChange={(e) =>
+                                            setEditingSession({
+                                              ...editingSession,
+                                              name: e.target.value.replace(
+                                                /^[/]/,
+                                                "",
+                                              ),
+                                            })
+                                          }
+                                        />
+                                      </label>
+                                      {renameIssue ? (
+                                        <small className="bs-bad">
+                                          {renameIssue}
+                                        </small>
+                                      ) : (
+                                        <small>
+                                          沙盒内挂载路径：/{nextName}
+                                        </small>
+                                      )}
+                                      <div className="bs-checks">
+                                        <Check
+                                          label={
+                                            "允许写入 /" + (nextName || name)
+                                          }
+                                          checked={editingSession.writable}
+                                          onChange={(v) =>
+                                            setEditingSession({
+                                              ...editingSession,
+                                              writable: v,
+                                            })
+                                          }
+                                        />
+                                      </div>
+                                      <div className="bs-actions">
+                                        <Action
+                                          className="bs-primary"
+                                          disabled={!!renameIssue}
+                                          onClick={() => {
+                                            edit((c) => {
+                                              const entries = Object.entries(
+                                                c.mounts ?? {},
+                                              ).map(([k, v]) =>
+                                                k === name
+                                                  ? [
+                                                      nextName,
+                                                      {
+                                                        type: "session",
+                                                        writable:
+                                                          editingSession.writable,
+                                                      },
+                                                    ]
+                                                  : [k, v],
+                                              );
+                                              c.mounts =
+                                                Object.fromEntries(entries);
+                                              if (c.cwd === "/" + name)
+                                                c.cwd = "/" + nextName;
+                                            });
+                                            setEditingSession(undefined);
+                                          }}
+                                        >
+                                          应用到草稿
+                                        </Action>
+                                        <Action
+                                          onClick={() =>
+                                            setEditingSession(undefined)
+                                          }
+                                        >
+                                          取消
+                                        </Action>
+                                      </div>
+                                    </div>
+                                  ) : (
+                                    <div className="bs-checks">
+                                      <span>会话隔离 · 自动检查点</span>
+                                      <Check
+                                        label={"允许写入 /" + name}
+                                        checked={mounted.writable !== false}
+                                        onChange={(v) =>
+                                          edit((c) => {
+                                            c.mounts[name].writable = v;
+                                          })
+                                        }
+                                      />
+                                      <span>
+                                        {cfg.cwd === "/" + name
+                                          ? "当前工作目录"
+                                          : (cfg.cwd ?? defaultDshCwd) === "/"
+                                            ? "Bash 使用 ./" + name
+                                            : "Bash 使用 ../" + name}
+                                      </span>
+                                    </div>
+                                  )}
                                 </div>
-                              ))}
+                                );
+                              })}
                             </>
                           );
                         })()}
@@ -2348,6 +2717,18 @@ export function SandboxConfigurator({
                                   /{name} · {sourceTitle(source)}
                                 </strong>
                                 <div className="bs-actions">
+                                  {((source && admin.volumeRevision) ||
+                                    grant.editable) && (
+                                    <Action
+                                      disabled={
+                                        pending ||
+                                        adding?.editing?.name === name
+                                      }
+                                      onClick={() => editGrant(grant)}
+                                    >
+                                      编辑配置
+                                    </Action>
+                                  )}
                                   {mounted ? (
                                     <Action onClick={() => detach(name)}>
                                       移除挂载
@@ -2419,7 +2800,13 @@ export function SandboxConfigurator({
                                     ) : (
                                       <span>只读</span>
                                     )}
-                                    <span>Bash 使用 ../{name}</span>
+                                    <span>
+                                      {cfg.cwd === "/" + name
+                                        ? "当前工作目录"
+                                        : (cfg.cwd ?? defaultDshCwd) === "/"
+                                          ? "Bash 使用 ./" + name
+                                          : "Bash 使用 ../" + name}
+                                    </span>
                                   </div>
                                   {mounted.mode === "bind" && (
                                     <small>
@@ -2439,6 +2826,33 @@ export function SandboxConfigurator({
                                         : "")}
                                 </small>
                               )}
+                              {!source && !grant.editable && (
+                                <small>
+                                  管理员在授权文件中预配置的目录，可在授权文件中调整来源路径或权限上限。
+                                </small>
+                              )}
+                              {adding?.editing?.name === name &&
+                                ((source && admin.volumeRevision) ||
+                                  grant.editable) && (
+                                  <GrantForm
+                                    key={
+                                      "edit:" +
+                                      adding.editing.name +
+                                      ":" +
+                                      adding.editing.revision
+                                    }
+                                    {...adding}
+                                    grants={admin.mounts}
+                                    picker={directoryPicker}
+                                    bindAvailable={admin.backends.some((k) =>
+                                      ["docker", "linux", "macos"].includes(k),
+                                    )}
+                                    cancel={() => setAdding(undefined)}
+                                    submit={(g, add) =>
+                                      changeGrant("update-grant", g, add)
+                                    }
+                                  />
+                                )}
                             </div>
                           );
                         })}

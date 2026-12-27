@@ -18,6 +18,7 @@ import {
   volumeNameIssue,
   type VolumeSource,
   type Config,
+  type GrantDetail,
   type MountGrant,
   type Request,
 } from "@best-sandbox/ui/model";
@@ -42,6 +43,65 @@ type Stored = MountGrant & {
 };
 const directory = (source: VolumeSource) =>
   directorySource(source) || source === "git";
+
+function hasCycle(records: Stored[]) {
+  const byName = new Map(records.map((r) => [r.name, r]));
+  const state = new Map<string, number>();
+  const visit = (name: string): boolean => {
+    const s = state.get(name);
+    if (s === 1) return true;
+    if (s === 2) return false;
+    state.set(name, 1);
+    const record = byName.get(name);
+    for (const dep of dependencies(record?.definition)) {
+      if (visit(dep)) return true;
+    }
+    state.set(name, 2);
+    return false;
+  };
+  for (const r of records) {
+    if (visit(r.name)) return true;
+  }
+  return false;
+}
+
+function httpOrigin(files: unknown): string | undefined {
+  if (!Array.isArray(files) || !files.length) return undefined;
+  const origins = new Set<string>();
+  for (const item of files) {
+    if (!item || typeof item !== "object" || typeof (item as Config).value !== "string")
+      return undefined;
+    try {
+      const u = new URL((item as Config).value);
+      if (u.protocol !== "https:") return undefined;
+      origins.add(u.origin);
+    } catch {
+      return undefined;
+    }
+  }
+  return origins.size === 1 ? [...origins][0] : undefined;
+}
+
+function rewriteDependency(d: Definition | undefined, from: string, to: string) {
+  if (!d) return d;
+  if (d.source === "sub" || d.source === "overlay")
+    return d.parent === from ? { ...d, parent: to } : d;
+  if (d.source === "composite")
+    return {
+      ...d,
+      files: d.files.map((f) => (f.value === from ? { ...f, value: to } : f)),
+    };
+  if (d.source === "manifest")
+    return {
+      ...d,
+      files: d.files.map((f) =>
+        f.value.parent === from
+          ? { ...f, value: { ...f.value, parent: to } }
+          : f,
+      ),
+    };
+  return d;
+}
 
 // Owner grants live outside every scope's TOML. Importing a draft cannot grant
 // access, and removing an attachment never deletes a directory or a grant.
@@ -111,6 +171,77 @@ export class VolumeGrants {
           dependsOn: dependencies(definition),
         }),
       ),
+    };
+  }
+
+  async inspect(name: string, base: Config): Promise<GrantDetail> {
+    if (!name) throw Error("请填写卷名");
+    const issue = volumeNameIssue(name);
+    if (issue) throw Error(issue);
+    const fixed = base.mounts ?? {};
+    if (Object.hasOwn(fixed, name)) throw Error("不能修改管理员授权的目录");
+    const { records, revision } = await this.read();
+    const g = records.find((r) => r.name === name);
+    if (!g) throw Error("未找到数据卷授权");
+    const d = g.definition;
+    let options: Config = {};
+    let hasToken: boolean | undefined;
+    let hasSecret: boolean | undefined;
+    if (d) {
+      switch (d.source) {
+        case "file":
+        case "archive":
+          options = { path: g.path };
+          break;
+        case "git":
+          options = { path: g.path, commit: d.commit };
+          break;
+        case "database":
+          options = {};
+          break;
+        case "memory":
+        case "generated":
+        case "manifest":
+        case "composite":
+          options = { files: structuredClone(d.files) };
+          break;
+        case "http":
+          options = { files: structuredClone(d.files) };
+          hasToken = Boolean(d.token);
+          break;
+        case "s3":
+          options = {
+            bucket: d.bucket,
+            region: d.region,
+            endpoint: d.endpoint,
+            prefix: d.prefix,
+            user: d.user,
+          };
+          hasSecret = Boolean(d.secret);
+          break;
+        case "webdav":
+          options = { endpoint: d.endpoint, user: d.user };
+          hasSecret = Boolean(d.secret);
+          break;
+        case "sub":
+          options = { parent: d.parent, prefix: d.prefix };
+          break;
+        case "overlay":
+          options = { parent: d.parent };
+          break;
+      }
+    }
+    return {
+      name: g.name,
+      source: g.source,
+      path: g.source === "database" ? "" : g.path,
+      writable: g.writable,
+      bind: g.bind,
+      dependsOn: dependencies(g.definition),
+      options,
+      ...(hasToken ? { hasToken } : {}),
+      ...(hasSecret ? { hasSecret } : {}),
+      revision,
     };
   }
 
@@ -242,11 +373,51 @@ export class VolumeGrants {
       if (dependent) throw Error("请先撤销引用此卷的 /" + dependent.name);
       records.splice(index, 1);
     } else {
-      if (index >= 0) throw Error("卷名已被使用");
-      if (records.length >= 128) throw Error("最多授权 128 个数据卷");
+      const updating = req.op === "update-grant";
+      let targetName = name;
+      if (updating) {
+        if (index < 0) throw Error("未找到数据卷授权");
+      } else {
+        if (index >= 0) throw Error("卷名已被使用");
+        if (records.length >= 128) throw Error("最多授权 128 个数据卷");
+      }
       if (Buffer.byteLength(req.text ?? "") > 128 * 1024)
         throw Error("单卷配置不能超过 128 KiB");
-      const { writable, bind, ...input } = JSON.parse(req.text ?? "{}");
+      const parsed = JSON.parse(req.text ?? "{}");
+      const { writable, bind } = parsed;
+      const input: Config = { ...parsed };
+      delete input.writable;
+      delete input.bind;
+      let keepSecret = false;
+      let keepToken = false;
+      if (updating) {
+        if (input.nextName !== undefined) {
+          if (typeof input.nextName !== "string" || !input.nextName)
+            throw Error("请填写有效的卷名");
+          const nextIssue = volumeNameIssue(input.nextName);
+          if (nextIssue) throw Error(nextIssue);
+          targetName = input.nextName;
+          delete input.nextName;
+          if (targetName !== name) {
+            if (
+              Object.hasOwn(fixed, targetName) ||
+              records.some((g) => g.name === targetName)
+            )
+              throw Error("卷名已被使用");
+          }
+        }
+        if (input.keepSecret !== undefined) {
+          if (typeof input.keepSecret !== "boolean")
+            throw Error("无效的卷授权");
+          keepSecret = input.keepSecret;
+          delete input.keepSecret;
+        }
+        if (input.keepToken !== undefined) {
+          if (typeof input.keepToken !== "boolean") throw Error("无效的卷授权");
+          keepToken = input.keepToken;
+          delete input.keepToken;
+        }
+      }
       if (input.source === "session")
         throw Error("会话私有卷为内置类型，直接在文件挂载中添加即可");
       if (
@@ -255,6 +426,44 @@ export class VolumeGrants {
       )
         throw Error("未知的数据卷类型");
       const source: VolumeSource = input.source;
+      if (
+        updating &&
+        targetName !== name &&
+        (source === "database" || records[index].source === "database")
+      )
+        throw Error("SQLite 数据库卷按卷名保存数据命名空间，暂不支持改名");
+      if (updating) {
+        const existing = records[index];
+        const oldDef = existing.definition;
+        if (
+          source === "http" &&
+          keepToken &&
+          (!input.token || input.token === "")
+        ) {
+          if (oldDef?.source !== "http" || !oldDef.token)
+            throw Error("未保存过 Bearer 令牌，请重新填写");
+          const oldOrigin = httpOrigin(oldDef.files);
+          const nextOrigin = httpOrigin(input.files);
+          if (!oldOrigin || !nextOrigin || oldOrigin !== nextOrigin)
+            throw Error("站点地址已变化，请重新填写 Bearer 令牌");
+          input.token = oldDef.token;
+        }
+        if (
+          (source === "s3" || source === "webdav") &&
+          keepSecret &&
+          (!input.secret || input.secret === "") &&
+          input.user
+        ) {
+          if (
+            oldDef?.source !== source ||
+            !oldDef.secret ||
+            oldDef.endpoint !== (input.endpoint ?? "") ||
+            oldDef.user !== input.user
+          )
+            throw Error("服务地址或账号已变化，请重新填写密钥");
+          input.secret = oldDef.secret;
+        }
+      }
       if (
         typeof writable !== "boolean" ||
         typeof bind !== "boolean" ||
@@ -278,8 +487,29 @@ export class VolumeGrants {
         throw Error("请选择有效的宿主绝对目录或持久数据卷");
       await mkdir(this.directory, { recursive: true, mode: 0o700 });
       const managed = source === "volume" || source === "database";
+      if (
+        updating &&
+        targetName !== name &&
+        source === "volume" &&
+        records[index].source === "volume"
+      ) {
+        const root = join(this.directory, "volumes");
+        await mkdir(root, { recursive: true, mode: 0o700 });
+        const fromPath = join(root, name);
+        const toPath = join(root, targetName);
+        const existsTarget = await lstat(toPath).then(
+          () => true,
+          () => false,
+        );
+        if (existsTarget) throw Error("目标持久数据卷目录已存在");
+        const existsSource = await lstat(fromPath).then(
+          () => true,
+          () => false,
+        );
+        if (existsSource) await rename(fromPath, toPath);
+      }
       const candidate = managed
-        ? await this.managed(name, source === "database")
+        ? await this.managed(targetName, source === "database")
         : input.path && resolve(input.path);
       const identity = candidate
         ? await identify(candidate, writable, directory(source))
@@ -287,31 +517,69 @@ export class VolumeGrants {
       const path = candidate ? await realpath(candidate) : "";
       if (path) {
         if (!managed) await this.protect(path, base);
-        if (records.some((g) => g.path && overlap(path, g.path)))
+        if (
+          records.some(
+            (g, i) => (!updating || i !== index) && g.path && overlap(path, g.path),
+          )
+        )
           throw Error("路径已授权或与现有数据卷重叠");
       }
       if (
         definition &&
-        dependencies(definition).some((n) => !records.some((g) => g.name === n))
+        dependencies(definition).some(
+          (n) =>
+            n === name ||
+            n === targetName ||
+            !records.some((g) => g.name === n),
+        )
       )
         throw Error("只能引用已授权的数据卷");
-      records.push({
+      const entry: Stored = {
         source,
-        name,
+        name: targetName,
         path,
         writable,
         bind,
         identity,
         definition,
-      });
+      };
+      if (updating) {
+        records[index] = entry;
+        if (targetName !== name) {
+          for (let i = 0; i < records.length; i++) {
+            if (i === index) continue;
+            const rewritten = rewriteDependency(
+              records[i].definition,
+              name,
+              targetName,
+            );
+            if (rewritten !== records[i].definition) {
+              records[i] = { ...records[i], definition: rewritten };
+            }
+          }
+        }
+      } else records.push(entry);
+      if (updating && hasCycle(records))
+        throw Error("数据卷存在循环依赖");
       if (definition) {
-        const { volume } = await this.resolver(records, base)(name, {
+        const { volume } = await this.resolver(records, base)(targetName, {
           type: source,
           writable,
         });
         if (source === "git" || source === "archive")
           await volume!.iterDir("")[Symbol.asyncIterator]().next();
       }
+      const tmp = this.file + "." + randomUUID();
+      try {
+        await writeFile(tmp, JSON.stringify(records), {
+          flag: "wx",
+          mode: 0o600,
+        });
+        await rename(tmp, this.file);
+      } finally {
+        await rm(tmp, { force: true });
+      }
+      return targetName;
     }
     const tmp = this.file + "." + randomUUID();
     try {
@@ -323,5 +591,6 @@ export class VolumeGrants {
     } finally {
       await rm(tmp, { force: true });
     }
+    return name;
   }
 }

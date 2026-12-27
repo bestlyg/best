@@ -49,7 +49,7 @@ function workspaceShell(w: World) {
     !w.policy.additionalWritableRoots?.length &&
     ["macos", "docker"].includes(w.box.backend.name) &&
     w.stats.mounts.every(
-      (p) => p === w.cwd || w.session.scope.permissions.denies(p, true),
+      (p) => p === w.writeMount || w.session.scope.permissions.denies(p, true),
     )
   );
 }

@@ -55,11 +55,17 @@ test(
     );
     const signal = AbortSignal.timeout(10000);
     const facts = await registry.capabilities(handle, { signal });
-    assert.ok(facts.cwd.endsWith("/workspace"));
+    assert.ok(facts.cwd.endsWith("/view") || facts.cwd === "/");
     const run = registry.define(
       async (arg, env) => {
-        await env.fs.writeFile(env.path.join(env.cwd, "hello"), arg);
-        return env.fs.readFile(env.path.join(env.cwd, "hello"), "utf8");
+        await env.fs.writeFile(
+          env.path.join(env.cwd, "workspace", "hello"),
+          arg,
+        );
+        return env.fs.readFile(
+          env.path.join(env.cwd, "workspace", "hello"),
+          "utf8",
+        );
       },
       { result: z.string() },
     );
@@ -68,7 +74,7 @@ test(
     // Keep the same registry handle across turns, but open a fresh execution view.
     const read = registry.define(
       async (_, env) =>
-        env.fs.readFile(env.path.join(env.cwd, "hello"), "utf8"),
+        env.fs.readFile(env.path.join(env.cwd, "workspace", "hello"), "utf8"),
       { result: z.string() },
     );
     assert.equal(await read(handle, "", { signal }), "ok");
@@ -123,8 +129,10 @@ test(
       owner: { session: { id: "one" } },
     });
     try {
-      await p.startSend({ text: "test -t 0 && echo yes > check", submit: true })
-        .done;
+      await p.startSend({
+        text: "test -t 0 && echo yes > workspace/check",
+        submit: true,
+      }).done;
     } finally {
       await p.close();
     }

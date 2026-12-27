@@ -10,9 +10,27 @@ import { setTimeout as delay } from "node:timers/promises";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import {
+  access as fsAccess,
+  constants,
+  lstat,
+  mkdir,
+  readFile,
+  realpath,
+  rename,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { homedir } from "node:os";
-import { join, resolve, relative, isAbsolute, sep, posix } from "node:path";
+import {
+  dirname,
+  join,
+  resolve,
+  relative,
+  isAbsolute,
+  sep,
+  posix,
+} from "node:path";
 import {
   SandboxConfig,
   MemoryVolume,
@@ -64,6 +82,7 @@ type Settings = NonNullable<ReturnType<typeof dshDraft>["settings"]>;
 const access = ["read-only", "workspace-write", "danger-full-access"];
 type HostSession = {
   followsDefault?: boolean;
+  started?: boolean;
   transitionError?: Error;
   workspace: string;
   policy: SandboxExecutionPolicy;
@@ -100,10 +119,17 @@ export type HostOptions = {
   base?: string;
   /** Allow owner-managed data sources alongside fixed grants. Default on for unmanaged native profiles only. */
   allowVolumeManagement?: boolean;
+  /** Allow the owner to edit fixed directory grants declared in base directly from the UI. Defaults to true when volume management is enabled. */
+  allowAdminMountEdit?: boolean;
   /** Allow the owner to manage Docker and remote connections outside the fixed operator list. */
   allowBackendManagement?: boolean;
   requirements?: string;
-  mounts?: (target: Target) => VolumeMounts;
+  mounts?: (target: Target) => VolumeMounts | Promise<VolumeMounts>;
+  /** Optional read-only mounts provided by sibling DSH plugins (e.g. @best-memory/dsh -> /memory). */
+  pluginMounts?: (
+    target: Target,
+    taken: ReadonlySet<string>,
+  ) => VolumeMounts | Promise<VolumeMounts>;
   /** Read a cached provider sample without polling a remote host on every UI refresh. */
   usage?: (
     target: Target & { instanceId?: string },
@@ -119,6 +145,7 @@ export type World = {
   effectiveText: string;
   queue: Promise<void>;
   cwd: `/${string}`;
+  writeMount?: `/${string}`;
   privateMount?: `/${string}`;
   capabilities: VolumeCapabilities;
   journal?: Journal;
@@ -388,8 +415,16 @@ export class SandboxHost {
     }
   }
   beginTurn(id: string) {
-    delete this.sessions.get("session:" + id)?.followsDefault;
+    const member = this.sessions.get("session:" + id);
+    if (member) {
+      delete member.followsDefault;
+      member.started = true;
+    }
     this.turns.add(id);
+  }
+  markStarted(id: string) {
+    const member = this.sessions.get("session:" + id);
+    if (member) member.started = true;
   }
   endTurn(id: string) {
     this.turns.delete(id);
@@ -431,6 +466,7 @@ export class SandboxHost {
       local: this.local(id),
       localAllowed: this.localAllowed(),
       showSwitcher: this.showSwitcher(),
+      started: !!this.sessions.get(scope)?.started,
       instanceId: live?.stats.id,
       registered: this.sessions.has(scope),
       locked:
@@ -1405,7 +1441,7 @@ export class SandboxHost {
           .catch(() => {});
       },
     };
-    const injected = this.opts.mounts?.(target);
+    const injected = await this.opts.mounts?.(target);
     for (const path of Object.keys(injected ?? {}))
       if (
         path === "/dsh-runtime" ||
@@ -1413,8 +1449,33 @@ export class SandboxHost {
           raw.mounts?.[path.slice(1)]?.type !== "session")
       )
         throw Error("数据卷与宿主动态挂载重名 · " + path);
+    const taken = new Set<string>([
+      "/dsh-runtime",
+      ...Object.keys(raw.mounts ?? {}).map((n) => "/" + n),
+      ...Object.keys(injected ?? {}),
+      ...Object.keys(attached),
+    ]);
+    const pluginAdded: Record<`/${string}`, Volume> = {};
+    if (this.opts.pluginMounts) {
+      const extra = await this.opts.pluginMounts(target, taken);
+      for (const [path, volume] of Object.entries(extra ?? {}) as [
+        `/${string}`,
+        Volume,
+      ][]) {
+        if (
+          !path.startsWith("/") ||
+          path.slice(1).includes("/") ||
+          taken.has(path) ||
+          volume.capabilities.writable
+        )
+          continue;
+        pluginAdded[path] = volume;
+        taken.add(path);
+      }
+    }
     const mounts: VolumeMounts = {
       ...injected,
+      ...pluginAdded,
       ...attached,
       ...(this.needsNode
         ? {
@@ -1476,16 +1537,22 @@ export class SandboxHost {
           .filter((n) => raw.mounts[n].type === "directory")
           .map((n) => "/" + n),
       ];
+      const writeMount = cwd !== "/" ? cwd : privateMount;
       const denyWrite = [
-        ...(policy.mode === "read-only"
-          ? roots
-          : policy.mode === "workspace-write"
-            ? roots.filter((path) => path !== cwd)
+        ...new Set([
+          ...(policy.mode === "read-only"
+            ? roots
+            : policy.mode === "workspace-write"
+              ? roots.filter((path) => path !== writeMount)
+              : []),
+          ...(privateMount &&
+          raw.mounts?.[privateMount.slice(1)]?.writable === false
+            ? [privateMount]
             : []),
-        ...(privateMount &&
-        raw.mounts?.[privateMount.slice(1)]?.writable === false
-          ? [privateMount]
-          : []),
+          ...Object.entries(bindings)
+            .filter(([, volume]) => !volume.capabilities.writable)
+            .map(([path]) => path),
+        ]),
       ];
       const session = await box.spawn({
         permissions: { denyWrite },
@@ -1499,10 +1566,12 @@ export class SandboxHost {
       stats.volumes = volumeInfo(session, box, raw, bindings, persistent);
       const permissions = session.scope.permissions;
       const capabilities =
-        cwd === "/" || permissions.denies(cwd) || permissions.denies(cwd, true)
+        !writeMount ||
+        permissions.denies(writeMount) ||
+        permissions.denies(writeMount, true)
           ? VolumeCapabilities.readOnly()
-          : (bindings[cwd]?.capabilities ??
-            (raw.mounts?.[cwd.slice(1)]?.writable
+          : (bindings[writeMount]?.capabilities ??
+            (raw.mounts?.[writeMount.slice(1)]?.writable
               ? VolumeCapabilities.readWrite()
               : VolumeCapabilities.readOnly()));
       stats.backend = box.backend.name;
@@ -1512,6 +1581,7 @@ export class SandboxHost {
         box,
         stats,
         cwd,
+        writeMount,
         privateMount,
         capabilities,
         effectiveText: effectiveToml(raw, key, limits, box, session, mounts),
@@ -1612,6 +1682,115 @@ export class SandboxHost {
     );
     return result;
   }
+  private get canEditAdminMounts() {
+    if (!this.opts.base) return false;
+    if (this.opts.allowAdminMountEdit !== undefined)
+      return this.opts.allowAdminMountEdit;
+    return Boolean(this.volumes);
+  }
+  private async inspectAdminMount(name: string) {
+    if (!this.opts.base || !this.canEditAdminMounts) return undefined;
+    const rawText = await readFile(this.opts.base, "utf8");
+    const base = checked(rawText);
+    const grant = Object.hasOwn(base.mounts ?? {}, name)
+      ? (base.mounts[name] as Config)
+      : undefined;
+    if (!grant || grant.type !== "directory") return undefined;
+    return {
+      name,
+      source: "folder" as const,
+      admin: true,
+      editable: true,
+      path: grant.path,
+      writable: grant.writable === true,
+      bind: grant.mode === "bind",
+      options: { path: grant.path },
+      revision: hash(rawText),
+    };
+  }
+  private async updateAdminMount(req: Request) {
+    if (!this.opts.base || !this.canEditAdminMounts)
+      throw Error("不能修改管理员授权的目录");
+    const name = req.id;
+    if (!name) throw Error("请填写卷名");
+    const issue = volumeNameIssue(name);
+    if (issue) throw Error(issue);
+    const rawText = await readFile(this.opts.base, "utf8");
+    if (req.revision !== hash(rawText))
+      throw Error("管理员授权文件已变化，请重新加载");
+    const base = checked(rawText);
+    if (!Object.hasOwn(base.mounts ?? {}, name))
+      throw Error("未找到管理员目录授权");
+    if (Buffer.byteLength(req.text ?? "") > 128 * 1024)
+      throw Error("单卷配置不能超过 128 KiB");
+    const parsed = JSON.parse(req.text ?? "{}");
+    const { source, path: rawPath, writable, bind, nextName } = parsed;
+    const targetName =
+      typeof nextName === "string" && nextName.length ? nextName : name;
+    const targetIssue = volumeNameIssue(targetName);
+    if (targetIssue) throw Error(targetIssue);
+    if (targetName !== name) {
+      if (Object.hasOwn(base.mounts ?? {}, targetName))
+        throw Error("卷名已被使用");
+      if (this.volumes) {
+        const { records } = await this.volumes.read();
+        if (records.some((r) => r.name === targetName))
+          throw Error("卷名已被使用");
+      }
+    }
+    if (
+      source !== "folder" ||
+      typeof rawPath !== "string" ||
+      !isAbsolute(rawPath) ||
+      rawPath.length > 4096 ||
+      /[\x00-\x1f]/.test(rawPath) ||
+      typeof writable !== "boolean" ||
+      typeof bind !== "boolean"
+    )
+      throw Error("管理员目录仅支持编辑宿主绝对目录、写入权限和直挂方式");
+    const candidate = resolve(rawPath);
+    const info = await lstat(candidate).catch(() => {
+      throw Error("找不到指定路径或无法访问，请检查宿主路径和权限");
+    });
+    if (!info.isDirectory() || dirname(candidate) === candidate)
+      throw Error("请选择有效的非根宿主目录，不支持链接");
+    await fsAccess(
+      candidate,
+      constants.R_OK | constants.X_OK | (writable ? constants.W_OK : 0),
+    ).catch(() => {
+      throw Error("宿主目录缺少读写或访问权限");
+    });
+    const canonical = await realpath(candidate);
+    const nextMounts = Object.fromEntries(
+      Object.entries(base.mounts ?? {}).map(([k, v]) =>
+        k === name
+          ? [
+              targetName,
+              {
+                type: "directory",
+                path: canonical,
+                mode: bind ? "bind" : "sync",
+                writable,
+              },
+            ]
+          : [k, v],
+      ),
+    );
+    const next: Config = {
+      ...base,
+      mounts: nextMounts,
+    };
+    const out = serialize(next);
+    checked(out);
+    const tmp = this.opts.base + "." + randomUUID();
+    try {
+      await writeFile(tmp, out, { flag: "wx", mode: 0o600 });
+      await rename(tmp, this.opts.base);
+    } finally {
+      await rm(tmp, { force: true });
+    }
+    return targetName;
+  }
   private async testConnection(id?: string) {
     if (!id || !Object.hasOwn(connectionFields, id)) throw Error("请选择后端");
     const { config } = await this.configuration(
@@ -1669,7 +1848,8 @@ export class SandboxHost {
     let notice = "";
     let effectiveText: string | undefined;
     let templates: Snapshot["templates"],
-      reconciliation: Snapshot["reconciliation"];
+      reconciliation: Snapshot["reconciliation"],
+      grantDetail: Snapshot["grantDetail"];
     const currentScope = async () => {
       const current = await this.effective(scope, true);
       if (
@@ -1734,12 +1914,37 @@ export class SandboxHost {
           : "已删除连接，请为引用它的配置选择其他后端";
     } else if (op === "test-backend") {
       notice = await this.testConnection(req.id);
-    } else if (op === "grant" || op === "revoke") {
-      const volumes = this.volumes;
-      if (!volumes) throw Error("宿主仅允许管理员预先授权的目录");
+    } else if (op === "inspect-grant") {
+      const adminDetail = await this.inspectAdminMount(req.id ?? "");
+      if (adminDetail) {
+        grantDetail = adminDetail;
+      } else {
+        const volumes = this.volumes;
+        if (!volumes) throw Error("宿主仅允许管理员预先授权的目录");
+        const base = this.opts.base
+          ? checked(await readFile(this.opts.base, "utf8"))
+          : {};
+        grantDetail = await volumes.inspect(req.id ?? "", base);
+      }
+    } else if (op === "grant" || op === "update-grant" || op === "revoke") {
       // Serialize with creation so an instance cannot slip between the
       // in-use check and removal of its grant.
       const change = this.reservations.then(async () => {
+        const base = this.opts.base
+          ? checked(await readFile(this.opts.base, "utf8"))
+          : {};
+        let updatedName = req.id;
+        if (
+          op === "update-grant" &&
+          req.id &&
+          Object.hasOwn(base.mounts ?? {}, req.id) &&
+          this.canEditAdminMounts
+        ) {
+          updatedName = await this.updateAdminMount(req);
+          return updatedName;
+        }
+        const volumes = this.volumes;
+        if (!volumes) throw Error("宿主仅允许管理员预先授权的目录");
         if (op === "revoke") {
           for (const pending of this.active.values()) {
             const world = await pending.catch(() => undefined);
@@ -1747,17 +1952,19 @@ export class SandboxHost {
               throw Error("请先在运行实例中释放使用该卷的会话");
           }
         }
-        const base = this.opts.base
-          ? checked(await readFile(this.opts.base, "utf8"))
-          : {};
-        await volumes.change(req, base);
+        return (await volumes.change(req, base)) ?? updatedName;
       });
-      this.reservations = change.catch(() => {});
-      await change;
+      this.reservations = change.then(
+        () => {},
+        () => {},
+      );
+      const finalName = (await change) ?? req.id;
       notice =
         op === "grant"
-          ? "已授权 · /" + req.id
-          : "已撤销授权，保留源文件和持久数据";
+          ? "已授权 · /" + finalName
+          : op === "update-grant"
+            ? "已更新数据卷配置 · /" + finalName
+            : "已撤销授权，保留源文件和持久数据";
     } else if (op === "release-idle") {
       const ids: unknown = JSON.parse(req.text ?? "[]");
       if (
@@ -1998,6 +2205,7 @@ export class SandboxHost {
                   path: grant.path,
                   writable: grant.writable === true,
                   bind: grant.mode === "bind",
+                  ...(this.canEditAdminMounts ? { editable: true } : {}),
                 },
               ]
             : [];
@@ -2053,6 +2261,7 @@ export class SandboxHost {
       reconciliation,
       hostUsage: this.meter.sample(),
       effectiveText,
+      ...(grantDetail ? { grantDetail } : {}),
     };
   }
 }

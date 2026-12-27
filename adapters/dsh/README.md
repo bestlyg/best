@@ -18,7 +18,7 @@
 4. 在沙盒会话中点击输入框的文件夹图标，在右侧栏打开[沙盒工作区](https://bestlyg.github.io/best-sandbox/agents/dsh-native#history)。展开目录、上传文件、预览和下载工作区文件，会话私有卷还可以点时钟查看历史版本。收起侧栏后实例仍在运行，可用「保存并释放实例」主动回收。
 5. 管理插件可直接打开 DSH 侧栏「插件」。模型工具 `plugin_manager` 需要在「DSH 本机」使用，沿用 DSH 审批。切换执行环境无需二次确认，空闲沙盒会先保存工作区并释放实例。运行中、终端占用和共享会话不能切换。管理员可用 `allowLocalHost: false` 禁止本机执行。
 
-「文件挂载 → [默认工作目录](https://bestlyg.github.io/best-sandbox/agents/dsh#working-directory)」可选任意已挂载卷。也可在 `[sandbox]` 设置 `cwd = "/project"`。设为 `"/"` 可在没有用户卷的情况下执行。省略时优先使用已有 `/workspace`，缺少时由 DSH 创建私有内存卷。外部卷沿用原权限和持久化方式，不执行整卷清空或检查点恢复。
+「文件挂载 → [默认工作目录](https://bestlyg.github.io/best-sandbox/agents/dsh#working-directory)」默认位于沙盒根目录 `"/"`（直接包含 `./workspace`、`./assets` 等已挂载卷），也可选任意已挂载卷或在 `[sandbox]` 设置 `cwd = "/project"`。会话私有卷（如 `/workspace`）在 `cwd = "/"` 时仍可在 `workspace-write` 下写入并自动保存检查点；外部卷沿用原权限和持久化方式，不执行整卷清空或检查点恢复。
 
 在输入框[切换权限](https://bestlyg.github.io/best-sandbox/agents/dsh-native#permission-change)后，当前对话会继续。提权会等待已有操作结束，降权会取消旧权限下的任务。新实例恢复最近保存的私有卷文件，终端和 PTC 变量不会迁移。被取消的命令不会自动重试。
 
