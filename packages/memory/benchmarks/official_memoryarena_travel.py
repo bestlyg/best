@@ -283,7 +283,8 @@ def main():
     if bool(selection) != (args.memory_profile == candidate.CONFIGURED):
         parser.error("Configured Travel profile requires a candidate assembly")
     if selection and (not args.screen or (args.split != "dev" and not args.validation_probe)
-                      or args.resume_travel_from or args.shard_count != 1):
+                      or args.resume_travel_from
+                      or (args.shard_count != 1 and args.screen != "dev-pool")):
         parser.error("Configured Travel candidates require a fresh single development screen")
     if (args.session_order or args.evidence_plugin) and (
             not args.screen or args.split != "dev" or args.memory_profile != PRODUCT
