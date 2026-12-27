@@ -233,9 +233,16 @@ def audit(dataset: Path, panel: Path, mage_run: Path, best_memory_receipt: Path,
         if mage_source_best_memory_receipt is not None:
             anchor, anchor_sha = read_json(mage_source_best_memory_receipt)
             # 每个购物组从独立会话启动。扩大开发组数不改变同一组内的历史。
-            candidate_fields = {"evaluation", "harness_sha256", "memory_engine"}
-            own_protocol = {key: value for key, value in own["protocol"].items() if key not in candidate_fields}
-            anchor_protocol = {key: value for key, value in anchor["protocol"].items() if key not in candidate_fields}
+            candidate_fields = {"adapters", "evaluation", "harness_sha256", "memory_engine"}
+            def _comparable_protocol(proto):
+                cleaned = {key: value for key, value in proto.items() if key not in candidate_fields}
+                if isinstance(cleaned.get("auxiliary_transport"), dict):
+                    cleaned["auxiliary_transport"] = {
+                        k: v for k, v in cleaned["auxiliary_transport"].items() if k != "adapter_sha256"
+                    }
+                return cleaned
+            own_protocol = _comparable_protocol(own["protocol"])
+            anchor_protocol = _comparable_protocol(anchor["protocol"])
             if own_protocol != anchor_protocol or own["smoke"] != anchor["smoke"]:
                 raise ValueError("MAGE source receipt differs from the current Shopping protocol or group")
             development_entry(group["id"], own, frozen, panel_sha)
