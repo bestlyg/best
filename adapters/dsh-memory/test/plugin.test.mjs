@@ -9,6 +9,7 @@ import * as plugin from "../dist/index.js";
 import { Context } from "@deepseek-ai/cordis";
 import Registry from "@deepseek-ai/dsh-typert-registry";
 import Prompt, { renderContextSections } from "@deepseek-ai/dsh-system-prompt";
+import { MemoryRef, SourceRef } from "best-memory";
 
 test("MemoryHost manages scoped TOML, 0600 secrets, unified_v2 recall, and withdrawal", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "best-memory-dsh-test-"));
@@ -600,4 +601,163 @@ test("storage/list and storage/read expose real storage metadata, bodies, and wi
     realSources.entries.some((e) => e.status === "withdrawn"),
     "Real storage explorer must still show withdrawn version row",
   );
+});
+
+test("session/info reports mountedInSandbox so composer trigger shows only outside sandboxed mounts", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "best-memory-dsh-session-info-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+
+  let sandboxed = false;
+  const host = new MemoryHost(
+    { directory: dir },
+    undefined,
+    undefined,
+    async (sid) => sid === "s-1" && sandboxed,
+  );
+  t.after(() => host.close());
+
+  // Local mode: show composer trigger
+  assert.deepEqual(
+    await host.request({ op: "session/info", scope: "session:s-1" }),
+    { enabled: true, sandboxed: false, mountedInSandbox: false },
+  );
+
+  // Sandboxed with mount_in_sandbox = true (default): hide composer trigger
+  sandboxed = true;
+  assert.deepEqual(
+    await host.request({ op: "session/info", scope: "session:s-1" }),
+    { enabled: true, sandboxed: true, mountedInSandbox: true },
+  );
+
+  // Sandboxed with mount_in_sandbox = false: show composer trigger again
+  const snap = await host.request({ op: "snapshot", scope: "global" });
+  await host.request({
+    op: "save",
+    scope: "global",
+    revision: snap.revision,
+    text: ["[host.memory]", "enabled = true", "mount_in_sandbox = false"].join(
+      String.fromCharCode(10),
+    ),
+  });
+  assert.deepEqual(
+    await host.request({ op: "session/info", scope: "session:s-1" }),
+    { enabled: true, sandboxed: true, mountedInSandbox: false },
+  );
+});
+
+test("system-prompt/assemble resolves always-on facts, SDK InjectionRules, inventory, and first-turn recall without waiting", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "best-memory-dsh-ctx-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+
+  // Seed a workspace with a verified fact and a source using MemoryHost directly
+  const seedHost = new MemoryHost({ directory: dir });
+  const init = await seedHost.request({ op: "snapshot", scope: "global" });
+  await seedHost.request({
+    op: "save",
+    scope: "global",
+    revision: init.revision,
+    text: [
+      "[host.memory]",
+      "enabled = true",
+      `storage_root = ${JSON.stringify(join(dir, "store"))}`,
+      'default_space_mode = "workspace"',
+      "auto_observe = true",
+      "auto_recall = true",
+    ].join(String.fromCharCode(10)),
+  });
+  const wsPath = "/tmp/ws-ctx-test";
+  const runtime = await seedHost.ensureRuntime("global");
+  const space = seedHost.spaceFor(`workspace:${wsPath}`);
+  const access = seedHost.accessFor(space);
+  const srcRef = new SourceRef(space, "inline", "pref-push-1", "1");
+  await runtime.app.engine.observe(access, space, [
+    {
+      ref: srcRef,
+      speaker: "user",
+      text: "推送用--no-verify",
+    },
+  ]);
+  const factRef = new MemoryRef(space, "fact-push-no-verify", 1);
+  await runtime.app.engine.publish(access, {
+    expectedVersion: 0,
+    operationId: "seed-fact-1",
+    record: {
+      ref: factRef,
+      layer: "fact",
+      title: "user · preference",
+      subject: "user",
+      speaker: "user",
+      content: "推送用--no-verify",
+      sources: [srcRef],
+      claims: [{ predicate: "preference", value: "推送用--no-verify" }],
+    },
+  });
+  await seedHost.close();
+
+  // Mount full Cordis plugin with persistent + session-override InjectionRules
+  const ctx = new Context();
+  t.after(() => ctx.fiber.dispose());
+  ctx.provide("sessionProjections", {
+    register: () => ({ stateOf: () => undefined }),
+  });
+  await ctx.plugin(Registry);
+  await ctx.plugin(Prompt);
+  await ctx.plugin(plugin, {
+    directory: dir,
+    injectionRules: [
+      {
+        key: "repo.policy",
+        target: "Default persistent rule",
+        lifetime: "persistent",
+      },
+      {
+        key: "repo.policy",
+        target: "Session-level override rule",
+        lifetime: "session",
+        owner: "s-ctx",
+      },
+    ],
+  });
+  await new Promise((r) => setTimeout(r, 40));
+
+  // Emit user/message that does NOT mention "--no-verify" at all, then assemble IMMEDIATELY (no sleep!)
+  const fakeSession = { id: "s-ctx", header: { cwd: wsPath } };
+  ctx.emit("session/event", fakeSession, {
+    type: "user/message",
+    seq: 1,
+    data: {
+      source: { kind: "user" },
+      content: [{ type: "text", text: "帮我推一下代码" }],
+    },
+  });
+
+  const sp = ctx.get("systemPrompt");
+  const assembly = await sp.assemble({ session: fakeSession });
+  const rendered = renderContextSections(assembly);
+  const memCtx = rendered.find((c) => c.name === "best-memory:context");
+  assert.ok(memCtx, "expected rendered best-memory:context");
+  assert.match(memCtx.text, /Active verified facts & preferences/);
+  assert.match(memCtx.text, /\[user · preference\] 推送用--no-verify/);
+  assert.match(memCtx.text, /Injected memory rules/);
+  assert.match(memCtx.text, /Session-level override rule/);
+  assert.doesNotMatch(memCtx.text, /Default persistent rule/);
+  assert.match(memCtx.text, /Authorized memory inventory/);
+  assert.match(memCtx.text, /fact: 1/);
+
+  // Withdraw the underlying source: fact disappears immediately on next assembly
+  const withdrawHost = new MemoryHost({ directory: dir });
+  t.after(() => withdrawHost.close());
+  await withdrawHost.withdrawFor({
+    scope: `workspace:${wsPath}`,
+    kind: "source",
+    id: "pref-push-1",
+    version: "1",
+  });
+
+  const assembly2 = await sp.assemble({ session: fakeSession });
+  const memCtx2 = renderContextSections(assembly2).find(
+    (c) => c.name === "best-memory:context",
+  );
+  assert.ok(memCtx2);
+  assert.doesNotMatch(memCtx2.text, /推送用--no-verify/);
 });

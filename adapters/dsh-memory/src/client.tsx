@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { MemoryConfigurator, type MemoryHostClient } from "@best-memory/ui";
 import type { Context } from "@deepseek-ai/cordis";
 import { Button } from "@deepseek-ai/dsh-client-ui-primitives/client";
@@ -30,6 +30,73 @@ type PageProps = {
     selector: (state: { byId: Record<string, SessionRow> }) => T,
   ) => T;
 };
+
+type InputSlotProps = {
+  sessionId?: string;
+};
+
+type SessionMemoryInfo = {
+  enabled: boolean;
+  sandboxed: boolean;
+  mountedInSandbox: boolean;
+};
+
+function MemoryInputTrigger({
+  sessionId,
+  host,
+  onOpen,
+}: {
+  sessionId?: string;
+  host: MemoryHostClient;
+  onOpen: () => void;
+}) {
+  const scope = sessionId ? `session:${sessionId}` : "global";
+  const [info, setInfo] = useState<SessionMemoryInfo | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = () => {
+      void (host({ op: "session/info", scope }) as Promise<SessionMemoryInfo>)
+        .then((value) => {
+          if (!cancelled) setInfo(value);
+        })
+        .catch(() => {
+          if (!cancelled) setInfo(null);
+        });
+    };
+    load();
+    const onChange = (event: Event) => {
+      const detail = (event as CustomEvent).detail;
+      if (!detail || detail === "global" || detail === scope) load();
+    };
+    window.addEventListener("best-sandbox-change", onChange);
+    window.addEventListener("best-memory-change", onChange);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("best-sandbox-change", onChange);
+      window.removeEventListener("best-memory-change", onChange);
+    };
+  }, [host, scope]);
+
+  if (!info || !info.enabled || info.mountedInSandbox) return null;
+
+  return (
+    <>
+      <style>{styles}</style>
+      <Button
+        size="sm"
+        variant="ghost"
+        className="bm-memory-trigger"
+        aria-label="记忆视图"
+        title="打开右侧记忆视图（查看 AI 视角与文件视图）"
+        icon={<MemoryIcon size={16} />}
+        onClick={onOpen}
+      >
+        <span className="bm-memory-label">记忆视图</span>
+      </Button>
+    </>
+  );
+}
 
 type Client = {
   inject(names: string[], fn: (scope: Client) => void): unknown;
@@ -101,6 +168,12 @@ export async function apply(context: Context) {
         if (!response.ok) throw Error(response.error.message);
         const data = JSON.parse(response.value);
         if (data.error) throw Error(data.error);
+        if (
+          typeof window !== "undefined" &&
+          (req.op === "save" || req.op === "reset")
+        ) {
+          window.dispatchEvent(new CustomEvent("best-memory-change"));
+        }
         return data.value;
       };
 
@@ -130,25 +203,15 @@ export async function apply(context: Context) {
           ),
         );
         rightCtx.slots.inject("conversation.input.left", () =>
-          rightCtx.slots.register(
+          rightCtx.slots.register<InputSlotProps>(
             { name: "conversation.input.left", id: "best-memory", order: 16 },
-            () => (
-              <>
-                <style>{styles}</style>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="bm-memory-trigger"
-                  aria-label="记忆视图"
-                  title="打开右侧记忆视图（查看 AI 视角与文件视图）"
-                  icon={<MemoryIcon size={16} />}
-                  onClick={() =>
-                    rightCtx.sidebarRight.openTab(inspectorTab.kind)
-                  }
-                >
-                  <span className="bm-memory-label">记忆视图</span>
-                </Button>
-              </>
+            ({ sessionId } = {}) => (
+              <MemoryInputTrigger
+                key={sessionId ?? "global"}
+                sessionId={sessionId}
+                host={host}
+                onOpen={() => rightCtx.sidebarRight.openTab(inspectorTab.kind)}
+              />
             ),
           ),
         );

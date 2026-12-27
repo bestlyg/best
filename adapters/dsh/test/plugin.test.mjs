@@ -1663,6 +1663,10 @@ test("attaches sibling bestMemorySandboxMount as read-only /memory without shado
   }
 
   // Instance volume inventory reports /memory as BestMemory read-only
+  const route = ctx.get("bestSandboxSessionRoute");
+  assert.ok(route, "expected bestSandboxSessionRoute Cordis service");
+  assert.equal(await route.isSandboxed("mem-sess"), true);
+  assert.equal(await route.isSandboxed("unknown-local-sess"), false);
   const { value: live } = await rpc({ op: "load" });
   const memVol = live.instances[0].volumes.find((v) => v.path === "/memory");
   assert.deepEqual(memVol, {

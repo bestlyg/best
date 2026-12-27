@@ -513,6 +513,14 @@ function install(ctx: Context, options: HostOptions) {
     { global: true },
   );
   new ConsoleService(ctx, host, ensureSession);
+  if (typeof (ctx as any).provide === "function") {
+    (ctx as any).provide("bestSandboxSessionRoute", {
+      isSandboxed: async (id: string) => {
+        await ensureSession(id);
+        return host.registered(id) && !host.local(id);
+      },
+    });
+  }
   const registry = ctx.typert as typeof ctx.typert & {
     register(input: object): unknown;
   };

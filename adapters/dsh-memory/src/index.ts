@@ -122,7 +122,26 @@ export function apply(ctx: Context, options: MemoryHostOptions = {}) {
     return undefined;
   };
 
-  const host = new MemoryHost(options, listExtraScopes, resolveSessionWorkspace);
+  const isSessionSandboxed = async (sid: string): Promise<boolean> => {
+    try {
+      const route = (ctx as any).get?.("bestSandboxSessionRoute") as
+        | { isSandboxed?: (id: string) => Promise<boolean> | boolean }
+        | undefined;
+      if (route && typeof route.isSandboxed === "function") {
+        return Boolean(await route.isSandboxed(sid));
+      }
+    } catch {
+      // ignore
+    }
+    return false;
+  };
+
+  const host = new MemoryHost(
+    options,
+    listExtraScopes,
+    resolveSessionWorkspace,
+    isSessionSandboxed,
+  );
   const disposers: (() => void)[] = [];
 
   // 1. Register Typert remote descriptor & owner-only control service
@@ -161,13 +180,18 @@ export function apply(ctx: Context, options: MemoryHostOptions = {}) {
   ctx.inject(["systemPrompt"] as never, (scope: Context) => {
     const sp = (scope as any).systemPrompt;
     if (!sp?.context) return;
+    const CONTEXT_NAME = "best-memory:context";
     const disposeCtx = sp.context({
-      name: "best-memory:context",
+      name: CONTEXT_NAME,
       order: 65,
       interpolate: false,
-      text: (assembleCtx: { session?: { id?: string; header?: { cwd?: string } } }) => {
-        const sid = assembleCtx?.session?.id;
-        const cwd = assembleCtx?.session?.header?.cwd;
+      text: (assembleCtx: {
+        session?: { id?: string; header?: { cwd?: string } };
+        agent?: { session?: { id?: string; header?: { cwd?: string } } };
+      }) => {
+        const sess = assembleCtx?.session ?? assembleCtx?.agent?.session;
+        const sid = sess?.id;
+        const cwd = sess?.header?.cwd;
         host.registerSessionWorkspace(sid, cwd);
         return host.formatSystemContext(
           sid ? `session:${sid}` : "global",
@@ -176,6 +200,61 @@ export function apply(ctx: Context, options: MemoryHostOptions = {}) {
       },
     });
     scope.effect(() => disposeCtx);
+
+    // Async waterfall: resolve verified facts + SDK InjectionRules + await bounded in-flight recall
+    const onScope = (scope as any).on;
+    if (typeof onScope === "function") {
+      const offAssemble = onScope.call(
+        scope,
+        "system-prompt/assemble",
+        async (
+          _assembly: unknown,
+          assembleCtx: {
+            session?: { id?: string; header?: { cwd?: string } };
+            agent?: { session?: { id?: string; header?: { cwd?: string } } };
+            signal?: AbortSignal;
+          },
+          next: () => Promise<{
+            sections: unknown[];
+            contexts: { name: string; text: string; interpolate?: boolean }[];
+            variables: Record<string, string | undefined>;
+          }>,
+        ) => {
+          const sess = assembleCtx?.session ?? assembleCtx?.agent?.session;
+          const sid = sess?.id;
+          const cwd = sess?.header?.cwd;
+          host.registerSessionWorkspace(sid, cwd);
+          const text = await host.resolveSystemContext({
+            scope: sid ? `session:${sid}` : "global",
+            workspaceScope: cwd ? `workspace:${cwd}` : undefined,
+            sessionId: sid,
+            workspacePath: cwd,
+            signal: assembleCtx?.signal,
+          });
+          const assembly = await next();
+          const idx = assembly.contexts.findIndex(
+            (entry) => entry.name === CONTEXT_NAME,
+          );
+          if (!text) {
+            if (idx >= 0) assembly.contexts.splice(idx, 1);
+          } else if (idx >= 0) {
+            assembly.contexts[idx] = {
+              name: CONTEXT_NAME,
+              text,
+              interpolate: false,
+            };
+          } else {
+            assembly.contexts.push({
+              name: CONTEXT_NAME,
+              text,
+              interpolate: false,
+            });
+          }
+          return assembly;
+        },
+      );
+      if (typeof offAssemble === "function") scope.effect(() => offAssemble);
+    }
   });
 
   // 4. Listen to session/event for auto-observe & turn-triggered auto-recall
