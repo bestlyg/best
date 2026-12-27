@@ -307,12 +307,21 @@ def main():
         parser.error("Itinerary evaluation requires a full unsharded product run")
     if not all((args.output, args.embedding_dir, args.base_url, args.model)):
         parser.error("Model, endpoint, embedding directory and output required")
-    selected = select_shard(panel, args.split, args.smoke, args.shard_count, args.shard_index)
     if args.screen:
-        selected = tiers.sample(args, "travel", [
-            (key, "travel", len(groups[key]["questions"]), len(json.dumps(groups[key]["questions"])))
-            for key in selected
-        ])
+        full_dev = select_shard(panel, args.split, args.smoke, 1, 0)
+        saved_shard_count = args.shard_count
+        args.shard_count = 1
+        try:
+            selected = tiers.sample(args, "travel", [
+                (key, "travel", len(groups[key]["questions"]), len(json.dumps(groups[key]["questions"])))
+                for key in full_dev
+            ])
+        finally:
+            args.shard_count = saved_shard_count
+        if args.shard_count > 1:
+            selected = [key for i, key in enumerate(selected) if i % args.shard_count == args.shard_index]
+    else:
+        selected = select_shard(panel, args.split, args.smoke, args.shard_count, args.shard_index)
     upstream = args.upstream.resolve()
     if subprocess.check_output(["git", "-C", str(upstream), "rev-parse", "HEAD"], text=True).strip() != UPSTREAM:
         raise ValueError("Unexpected MemoryArena source version")
