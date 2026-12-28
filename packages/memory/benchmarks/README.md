@@ -1611,6 +1611,8 @@ uv run --no-project scripts/eval.py --remote liyigang@192.168.110.24 \
 
 24 的首轮配对使用 `$B/receipts/dbbench-24-shared-runtime-vdAfTJHW/root`。标准 Advanced 与原生组合均答对 4/5，全部轨迹及判分独立重放。若要对照仅开启成功示例的装配，将 `--candidate-preset qwen38-27b` 改为 `--candidate-factory examples.evaluation_candidate:advanced_with_shared_execution_examples`，沿用同一题序、预算和共享服务。核对回执时，在本轮冻结代码下用 `replay_dbbench.py --receipt "$RUN/db.json" --auxiliary-manifest "$RUN/auxiliary/manifest.json"`，其余参数指定本次上游、数据、题单、MySQL 镜像和新输出路径。[成绩和分阶段模型收件](sota-reference.md#24-共享模型的原生-dbbench-配对)
 
+在线 DBBench 开发批次尚在运行时，可复制原回执并使用 `--completed-prefix` 提前重放已提交的双臂轨迹。回执分别记录冻结总量、已审计数量和当前待完成任务是否排除。全量复核可传入 `--reuse-prefix <原前缀回执> <独立审计>`，逐条核对旧轨迹和冻结装配后只重放新增任务。仍使用原镜像、上游评分器和共享模型清单。
+
 #### Shell OS Interaction 的共享模型原生配对
 
 复用上节启动参数，使用 Shell 独立资产根、`--panels os` 和固定开发轮换 `--rotation shell-shared-v1`。两臂对照官方 Advanced 和原生 SkillNudge + streamICL，使用独占无网络容器及固定镜像。两臂共用 Qwen 生成准入和 Conan 向量。记录 Advanced 的 alime 重排及原生 FAISS 示例的实际入库、召回和注入。原生 Shell 中间轮次的反馈只作为环境事件，终局回执与官方判分相符后，才传给可消费执行反馈的 SDK 装配。五题开发预检使用常规文件与日志处理任务。

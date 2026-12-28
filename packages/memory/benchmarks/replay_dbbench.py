@@ -26,6 +26,9 @@ from official_dbbench import (
 from smoke import digest
 
 
+PREFIX_AUDIT = "dbbench-committed-development-prefix-v1"
+
+
 class RowOrderMismatch(ValueError):
     """原生工具返回完整相同行，但顺序与存档不同。"""
 
@@ -212,8 +215,14 @@ def verify_panel(args, state):
     if transfer is not None:
         expected = transfer_targets
         dataset_sha, panel_sha = transfer["dataset_sha256"], transfer["panel_sha256"]
+    if args.completed_prefix and (
+        p["split"] != "dev" or p["mode"] != "online" or p["smoke"] or not p.get("screening") or not rows
+    ):
+        raise ValueError("DBBench prefix replay requires committed online development tasks")
+    reviewed = expected[:len(rows)] if args.completed_prefix else expected
     if (p["dataset"] != dataset_sha or p["panel_sha"] != panel_sha or p["panel"] != expected
-            or state["pending"] is not None or [r["case"] for r in rows] != [x["case"] for x in expected]):
+            or (state["pending"] is not None and not args.completed_prefix)
+            or [{"case": r["case"], "index": r["index"]} for r in rows] != reviewed):
         raise ValueError("DBBench panel is incomplete or differs")
     # 复核器可独立升级，必须校验实际导入的冻结模块。
     modules = {"checkpoint_sha": "benchmark_online", "order_helper_sha": "benchmark_order",
@@ -243,6 +252,55 @@ def jointly_valid(row):
     return all(type(a["correct"]) is bool for a in row["arms"].values())
 
 
+def replay_totals(rows, execution_protocol):
+    """汇总已回放的轨迹。动作数与工具收件已在逐臂重放时核实。"""
+    counts = Counter()
+    for row in rows:
+        for arm in row["arms"].values():
+            if type(arm["correct"]) is bool:
+                counts["actions"] += arm["steps"]
+                if execution_protocol:
+                    counts["verified_execution_receipts"] += len(arm["executed_calls"])
+                counts["verified_arms"] += 1
+            elif arm["correct"] is None:
+                counts["ungraded"] += 1
+            else:
+                raise ValueError("Invalid DBBench score")
+        if jointly_valid(row):
+            counts["valid"] += 1
+            for name, arm in row["arms"].items():
+                counts[name] += int(arm["correct"])
+    return counts
+
+
+def load_verified_prefix(receipt_path, audit_path, state):
+    """只继承同一在线开发批次和当前复核器已经验证的逐字相同前缀。"""
+    raw = receipt_path.read_bytes()
+    prefix = read_checkpoint(raw)
+    audit_raw = audit_path.read_bytes()
+    audit = json.loads(audit_raw)
+    rows = prefix["rows"]
+    count = len(rows)
+    protocol = state["protocol"]
+    if (protocol["split"] != "dev" or protocol["mode"] != "online" or protocol["smoke"]
+            or protocol.get("screening", {}).get("formal") is not False
+            or not 0 < count < len(state["rows"])
+            or prefix["protocol"] != protocol or state["rows"][:count] != rows):
+        raise ValueError("Prior DBBench receipt is not a committed prefix of the same run")
+    expected = replay_totals(rows, protocol.get("execution_receipt_protocol"))
+    if (audit.get("scope") != PREFIX_AUDIT or audit.get("receipt_sha256") != sha256(raw).hexdigest()
+            or audit.get("replay_sha256") != digest(Path(__file__)) or audit.get("attempted") != count
+            or audit.get("planned") != len(protocol["panel"])
+            or audit.get("excluded_pending") is not (prefix["pending"] is not None)
+            or audit.get("split") != protocol["split"] or audit.get("screening") != protocol["screening"]["tier"]
+            or any(audit.get(key, 0) != expected[key] for key in (
+                "actions", "verified_arms", "verified_execution_receipts", "ungraded", "valid",
+                protocol["baseline"], "best_memory",
+            ))):
+        raise ValueError("Prior DBBench audit does not verify the supplied prefix")
+    return {"count": count, "receipt_sha256": audit["receipt_sha256"], "audit_sha256": sha256(audit_raw).hexdigest()}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("agentbench", "dataset", "panel", "receipt", "output"):
@@ -253,6 +311,10 @@ def main():
     parser.add_argument("--auxiliary-manifest", type=Path)
     parser.add_argument("--transfer-panel", type=Path)
     parser.add_argument("--transfer-dataset", type=Path)
+    parser.add_argument("--completed-prefix", action="store_true",
+                        help="Replay only committed pairs from an online DBBench development screen")
+    parser.add_argument("--reuse-prefix", type=Path, nargs=2, metavar=("RECEIPT", "AUDIT"),
+                        help="Reuse a previously audited committed prefix of the same run")
     parser.add_argument("--tasks-per-fixture", type=int, help="Start a fresh MySQL instance after this many task pairs")
     parser.add_argument("--row-order-retries", type=int, default=0,
                         help="Retry a strict replay on a fresh MySQL instance if only row order changed")
@@ -308,9 +370,11 @@ def main():
         raise ValueError("Official DBBench task or scorer differs")
     options = yaml.safe_load(config.read_text())["default"]["parameters"]
     logging.disable(logging.CRITICAL)
-    counts = Counter()
+    rows = state["rows"]
+    reused = load_verified_prefix(*args.reuse_prefix, state) if args.reuse_prefix else None
+    replay_from = reused["count"] if reused else 0
     row_order_retries = []
-    batch_size = args.tasks_per_fixture or len(state["rows"])
+    batch_size = args.tasks_per_fixture or len(rows)
     controller = SimpleNamespace(background_task=no_background_work)
     with patch.object(official, "create_controller", return_value=controller), \
          patch.object(result_processor, "eval", literal_eval, create=True):
@@ -319,40 +383,34 @@ def main():
             max_round=options["max_round"], env_options={}, tools=options["tools"],
         )
         # 按冻结题序固定边界重建实例，减少不同任务间元数据统计的影响。每臂仍使用独立库。
-        for start in range(0, len(state["rows"]), batch_size):
+        for start in range(replay_from, len(rows), batch_size):
             with verified_fixture(args.image, p) as fixture:
-                for row in state["rows"][start:start + batch_size]:
+                for row in rows[start:start + batch_size]:
                     if row["category"] != task.dataset[row["index"]][0]["type"][0]:
                         raise ValueError("DBBench task category differs")
                     for name, arm in row["arms"].items():
-                        if type(arm["correct"]) is bool:
-                            actions, retries = replay_with_order_retries(
-                                task, row["index"], arm, official, fixture, image=args.image, protocol=p,
-                                retries=args.row_order_retries,
-                            )
-                            counts["actions"] += actions
-                            if execution_protocol:
-                                counts["verified_execution_receipts"] += len(arm["executed_calls"])
-                            counts["verified_arms"] += 1
-                            if retries:
-                                row_order_retries.append({"index": row["index"], "arm": name, "retries": retries})
-                        elif arm["correct"] is None:
-                            counts["ungraded"] += 1
-                        else:
-                            raise ValueError("Invalid DBBench score")
-                    if jointly_valid(row):
-                        counts["valid"] += 1
-                        for name, arm in row["arms"].items():
-                            counts[name] += int(arm["correct"])
+                        if type(arm["correct"]) is not bool:
+                            continue
+                        _, retries = replay_with_order_retries(
+                            task, row["index"], arm, official, fixture, image=args.image, protocol=p,
+                            retries=args.row_order_retries,
+                        )
+                        if retries:
+                            row_order_retries.append({"index": row["index"], "arm": name, "retries": retries})
+    counts = replay_totals(rows, execution_protocol)
     minimum = 1 if "screening" in p else len(p["panel"]) if p["smoke"] else 100
     if counts["valid"] < minimum:
         raise ValueError("Insufficient jointly valid DBBench tasks")
-    audit = dict(counts, smoke=p["smoke"], split=p["split"], attempted=len(p["panel"]),
+    audit = dict(counts, smoke=p["smoke"], split=p["split"], attempted=len(rows),
                  tasks_per_fixture=batch_size, receipt_sha256=sha256(raw).hexdigest(),
                  fixture_sha256=digest(Path(sys.modules["dbbench_fixture"].__file__)),
                  replay_sha256=digest(Path(__file__)))
     if "screening" in p:
         audit["screening"] = p["screening"]["tier"]
+    if args.completed_prefix:
+        audit.update(scope=PREFIX_AUDIT, planned=len(p["panel"]), excluded_pending=state["pending"] is not None)
+    if reused:
+        audit["reused_prefix"] = reused
     if auxiliary is not None:
         audit["auxiliary_receipts"] = auxiliary
     if args.row_order_retries:
