@@ -431,7 +431,7 @@ class ProductSession:
     observe: Callable
     sync_index: Callable
     recall: Callable
-    resolve_injections: Callable | None = None
+    resolve_context: Callable | None = None
 
 
 @asynccontextmanager
