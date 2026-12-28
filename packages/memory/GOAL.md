@@ -57,7 +57,8 @@
 
 - MemoryArena Search 的 TypeScript `qwen38-27b@2.0.1`（SDK `950d17e`）已进入同环境原生 BM25 的 **110 组**开发池配对。Agent、官方裁判和 SDK 形成请求使用同一个共享限流，当前核验到 **11** 个正常返回的请求，尚无完整组评分。[调度与网关回执](benchmarks/monorepo-migration.md#memoryarena-search-共享生成限流)
 
-- MemoryArena Math 和 Physics 的 TypeScript `qwen38-27b@2.0.1`（SDK `950d17e`）已在共享生成限流下启动原生长上下文配对。冻结开发范围为 Math **20 篇／172 题**、Physics **10 篇／45 题**。Physics 首篇已独立复判，双方 **3/3**，PS 和 SR 均为 **100%**。该分片覆盖 Physics 的 **1/10** 篇论文，Math 首篇仍在运行。[冻结队列与复判回执](benchmarks/monorepo-migration.md#memoryarena-math-与-physics-共享生成限流)
+- MemoryArena Math 和 Physics 的 TypeScript `qwen38-27b@2.0.1`（SDK `950d17e`）已在共享生成限流下启动原生长上下文配对。冻结开发范围为 Math **20 篇／172 题**、Physics **10 篇／45 题**。Physics 前 **2/10** 篇论文有 **8/8** 个共同有效会话。独立复判中，候选 **8/8**、同批原生长上下文 **7/8**（1 胜、7 平、0 负），官方等篇 PS **100% 对 90%**（**+10.00** 个百分点），双方 SR **100%**。[冻结队列与复判回执](benchmarks/monorepo-migration.md#memoryarena-math-与-physics-共享生成限流)
+- Math 首篇的原批次两次触及向量分块上限，**0/10** 个共同有效会话。候选 `ab3a610` 的索引修复在原 SQLite 和正文归档上通过复放，**64** 个向量窗口连续覆盖 **44,130** 字符，原文可按权限读取。原冻结评估器的隔离修复版 `5d3268a` 已按原提示、题序、共享限流及原生裁判启动首篇重跑，仍待得分。[归档复放与重跑回执](benchmarks/monorepo-migration.md#math-首篇向量容量故障复放)
 
 - Shopping 的 TypeScript `950d17e` 冻结开发批次已独立复核 **2/20** 组，共 **12/12** 步有效。组 72 的原生 PS 为 **38.33% 对 MAGE 44.44%**，组 21 为 **31.67% 对 16.67%**。两组等权 PS 为 **35.00% 对 30.56%**（**+4.44** 个百分点，逐步 6 胜、3 平、3 负），两侧 **SR 均为 0%**。**24** 项官方奖励已离线复算。候选商品服务失联后，已从两组有效检查点按原冻结配置恢复。[阶段回执](benchmarks/monorepo-migration.md#typescript-shopping-组-72-候选恢复)
 

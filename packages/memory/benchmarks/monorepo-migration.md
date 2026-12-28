@@ -754,6 +754,16 @@ Search 原生入口将 Agent、官方裁判和 TypeScript SDK 的模型调用接
 
 Physics 首篇论文（分片 **20**）有 **3/3** 个共同有效会话。TypeScript 与原生长上下文均答对 **3/3**，原生 **PS、SR 均为 100%**。沿用冻结题序核对 **6** 条原生动作、实际入模指纹和评分，然后从原始日志独立复算两项指标。复核目录 `ts-memoryarena-physics-first-paper-audit.H07uiFNy` 的 `reasoning-snapshot.json` SHA-256 为 `4238d0f678390f8c1f03f80d9cbed1eee839eeef77e12037901c856bca9439e2`，`verified.json` 为 `13e658a23fbd083078c66484d459f1e2f3a1070b6d22034acccc7b51c6806908`。
 
+Physics 第二篇论文（分片 **21**）有 **5/5** 个共同有效会话。TypeScript **5/5**，同批原生长上下文 **4/5**，官方 PS **100% 对 80%**（**+20.00** 个百分点），双方 SR **100%**。第一、二篇合计复核 **16** 条原生动作；候选 **8/8**，同批原生长上下文 **7/8**（1 胜、7 平、0 负），官方等篇 PS **100% 对 90%**（**+10.00** 个百分点），双方 SR **100%**。当前覆盖冻结开发池 **2/10** 篇、**8/45** 个会话。分片 **21** 的 `ts-memoryarena-physics-second-paper-audit.eHQYfBS9/verified.json` SHA-256 为 `87662c21b7d3d3cf230f0cb9e2381baf9d0ac3eb20c3fa4b95fa30d8d08a9cef`。两篇合并复核 `ts-memoryarena-physics-first-two-audit.zg4lea96/verified.json` 为 `f396f4b3cf808c5558ee19f1fef3c12ed54cdffd8e2dfc2548f915a76ffe97e2`。
+
+#### Math 首篇向量容量故障复放
+
+Math 分片 **0** 的两次候选尝试均因 `Vector chunk count exceeds maxChunksPerRef` 中断，原批次 **0/10** 个共同有效会话。两次归档中的同一条 **44,130** 字符记录在 **800** 字符窗口、**160** 字符重叠配置下生成 **69** 个向量窗口，超出 SQLite 向量索引的 **64** 个上限。原始 `ts-memoryarena-reasoning-gated-dev.2l5tI3t8/paper-00/reasoning.json` 的 SHA-256 为 `b3fefd609cc3d51abdb70da2037353e2c06e2b154c8401739730257fc4ecd1f7`。
+
+主线候选 `ab3a610` 将向量索引公布的每条记录容量传给分块器。滑窗优先收窄重叠；容量不足以逐字覆盖时，沿全文分布窗口。分块仍使用原始证据的字符区间，全文继续经过词法索引，持久向量消费进度随向量容量重新绑定。24 在隔离环境以原 SQLite 和正文归档运行 `52b3b4a` 与回移修复的 `5d3268a`。用确定性本地向量复现旧版 **69** 个窗口的拒绝，修复版用 **64** 个窗口连续覆盖 **44,130** 字符，授权读取返回全文，权限收窄后拒绝读取。离线归档复放 `ts-math-bounded-vector-replay.jYLlRVmV/verified.json` 的 SHA-256 为 `2e8f318876c3a36ede70be2106f3b2b192a5232830db56e948d6a9ea2c702609`。
+
+`5d3268a` 已在 `ts-memoryarena-math-shard00-bounded-vector.YYFaKjDQ` 重跑 Math 首篇 **10** 个会话。TypeScript `qwen38-27b@2.0.1` 与原生长上下文沿用原开发题序、配置、答题提示、原生裁判及共享生成限流。`launch.json` 的 SHA-256 为 `dde5b8bf4a13f333feee64aaabf12e59510a00d56770166d267f9ff991ffd709`。评分待复判，最终留出继续封存。
+
 ### TypeScript Shopping 组 72 候选恢复
 
 当前冻结 `950d17e` 批次的 **20** 组候选已保存原始回执，完整有效组为 **0/20**。组 72 的候选臂在第三步遇到原生购物环境连接故障，后续三步均没有交互。原生 MAGE 已完整执行该组并核对 **240** 份网关响应。候选臂按原冻结配置独立补跑，保留有效的原生长上下文臂，之后对双方实际成交执行官方共同评分。
