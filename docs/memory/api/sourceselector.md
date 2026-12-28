@@ -8,7 +8,7 @@ title: SourceSelector · BestMemory API
 
 标明直接来源中被引用的一部分，同一来源可有多处引用。
 
-**数据类** · 分组：**来源与版本契约** · Python：`from best_memory import SourceSelector` · TypeScript：`import { SourceSelector } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L245) · [返回 API 总览](../api)
+**数据类** · 分组：**来源与版本契约** · Python：`from best_memory import SourceSelector` · TypeScript：`import { SourceSelector } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L237) · [返回 API 总览](../api)
 
 ## 字段定义
 

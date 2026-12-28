@@ -9,7 +9,7 @@ import logging
 from typing import Literal
 
 from ...models import (
-    ChangeEvent, JSON, Layer, MemoryRecord, MemoryRef, ReadScope, Revision, Source, SourceSelector,
+    ChangeEvent, JSON, MemoryRecord, MemoryRef, ReadScope, Revision, Source, SourceSelector,
     TextSpan, identity,
 )
 from ...ports import Model, ModelOutputLimitError, SemanticStore
@@ -99,7 +99,7 @@ class EpisodeReviewer(Reviewer):
                     return ()
             record = MemoryRecord(
                 replace(ref, version=version + 1),
-                Layer.EPISODE,
+                "episode",
                 "Observed exchange",
                 source.speaker,
                 source.speaker,
@@ -172,7 +172,7 @@ class ModelReviewer(Reviewer):
             ref = MemoryRef(source.ref.space, mid, 1)
             record = MemoryRecord(
                 ref,
-                Layer.EPISODE,
+                "episode",
                 title,
                 subject,
                 source.speaker,
@@ -372,7 +372,7 @@ class BatchModelReviewer(BatchReviewer):
             # 限制请求自身即直接依据，主体和正文使用来源中的可核实事实。
             return MemoryRecord(
                 MemoryRef(ref.space, memory_id, 1),
-                Layer.EPISODE,
+                "episode",
                 "Use restriction",
                 source.speaker,
                 source.speaker,
@@ -440,7 +440,7 @@ class BatchModelReviewer(BatchReviewer):
         latest = cited[max(dated)[1]] if len(dated) == len(cited) else cited[-1]
         return MemoryRecord(
             MemoryRef(refs[0].space, memory_id, 1),
-            Layer.EPISODE,
+            "episode",
             title,
             subject,
             latest.speaker,

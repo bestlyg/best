@@ -8,7 +8,7 @@ title: CommitReceipt · BestMemory API
 
 已提交操作的版本引用和空间内事件序号，可用于查询下游进度。
 
-**数据类** · 分组：**回执、证据与分块** · Python：`from best_memory import CommitReceipt` · TypeScript：`import { CommitReceipt } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L359) · [返回 API 总览](../api)
+**数据类** · 分组：**回执、证据与分块** · Python：`from best_memory import CommitReceipt` · TypeScript：`import { CommitReceipt } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L351) · [返回 API 总览](../api)
 
 ## 字段定义
 

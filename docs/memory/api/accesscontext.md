@@ -8,7 +8,7 @@ title: AccessContext · BestMemory API
 
 一次操作的授权上下文，可读与可写空间分别由宿主授予。
 
-**数据类** · 分组：**空间与授权范围** · Python：`from best_memory import AccessContext` · TypeScript：`import { AccessContext } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L86) · [返回 API 总览](../api)
+**数据类** · 分组：**空间与授权范围** · Python：`from best_memory import AccessContext` · TypeScript：`import { AccessContext } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L78) · [返回 API 总览](../api)
 
 ## 字段定义
 

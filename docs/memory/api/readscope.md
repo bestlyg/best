@@ -8,7 +8,7 @@ title: ReadScope · BestMemory API
 
 可信入口解析出的本次有效读取范围，普通读取不依赖目录视图。
 
-**数据类** · 分组：**空间与授权范围** · Python：`from best_memory import ReadScope` · TypeScript：`import { ReadScope } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L60) · [返回 API 总览](../api)
+**数据类** · 分组：**空间与授权范围** · Python：`from best_memory import ReadScope` · TypeScript：`import { ReadScope } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L52) · [返回 API 总览](../api)
 
 ## 字段定义
 
@@ -22,7 +22,7 @@ title: ReadScope · BestMemory API
 
 ### `narrow(selected)`
 
-方法 · 返回：`ReadScope` · [源码](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L77)
+方法 · 返回：`ReadScope` · [源码](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L69)
 
 与业务选择取交集，产生只读快照。空选择不继承上级范围。
 
@@ -32,7 +32,7 @@ title: ReadScope · BestMemory API
 
 ### `permits(ref, allowed_refs)`
 
-方法 · 返回：`bool` · [源码](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L81)
+方法 · 返回：`bool` · [源码](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L73)
 
 精确版本白名单只能进一步缩小请求范围。
 

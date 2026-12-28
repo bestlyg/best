@@ -9,7 +9,7 @@ from itertools import islice
 import json
 
 from ...events import Notification
-from ...models import Layer, MemoryRecord, MemoryRef, Revision, SourceRef, identity, utcnow
+from ...models import MemoryRecord, MemoryRef, Revision, SourceRef, identity, utcnow
 from ...ports import Retriever, SpaceProcessor
 from ...recall_session import RecallSession
 from ..routing import RoutingPolicy
@@ -158,7 +158,7 @@ class WindowProcessor(SpaceProcessor):
                         for source in members
                     )
                     record = MemoryRecord(
-                        MemoryRef(space, mid, version + 1), Layer.EPISODE, "Context window",
+                        MemoryRef(space, mid, version + 1), "episode", "Context window",
                         str(session), "", members[-1].occurred_at, body, sources=refs,
                     )
                 revisions.append(Revision(

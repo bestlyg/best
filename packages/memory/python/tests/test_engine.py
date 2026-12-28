@@ -8,7 +8,6 @@ from pathlib import Path
 from best_memory import (
     AccessContext,
     Claim,
-    Layer,
     MemoryEngine,
     MemoryRecord,
     MemoryRef,
@@ -274,7 +273,7 @@ class EngineTests(unittest.IsolatedAsyncioTestCase):
                 None,
                 3.0,
                 (supported.ref, absent.ref),
-                Layer.KNOWLEDGE,
+                "knowledge",
             ),
         )
         ranker = SourceProjectionRanker()
@@ -396,7 +395,7 @@ class EngineTests(unittest.IsolatedAsyncioTestCase):
         source = self.source(self.a, "Other text. Cited fact.", id="source")
         await self.engine.observe(self.access, self.a, [other, source], wait_for=WaitFor.ACCEPTED)
         fact = MemoryRecord(
-            MemoryRef(self.a, "derived", 1), Layer.KNOWLEDGE, "Fact", "user", "user", utcnow(),
+            MemoryRef(self.a, "derived", 1), "knowledge", "Fact", "user", "user", utcnow(),
             "Cited fact.", sources=(source.ref,),
             source_selectors=(SourceSelector(source.ref, {"start_char": 12, "end_char": 23}),),
         )
@@ -433,7 +432,7 @@ class EngineTests(unittest.IsolatedAsyncioTestCase):
         ranked = (
             Evidence(unrelated.ref, "first", "", "user", "user", None, 3.0),
             Evidence(MemoryRef(self.a, "fact", 1), "summary", "", "user", "user", None, 2.0,
-                     (supported.ref,), Layer.KNOWLEDGE),
+                     (supported.ref,), "knowledge"),
             Evidence(supported.ref, "second", "", "user", "user", None, 1.0),
         )
         config = {"bindings": {
@@ -1043,7 +1042,7 @@ class EngineTests(unittest.IsolatedAsyncioTestCase):
         kref = MemoryRef(self.a, "knowledge", 1)
         row = MemoryRecord(
             kref,
-            Layer.KNOWLEDGE,
+            "knowledge",
             "Format",
             "user",
             "user",
@@ -1820,7 +1819,7 @@ class EngineTests(unittest.IsolatedAsyncioTestCase):
 
         source = self.source(self.a, "preferred report format", id="parent")
         await self.engine.observe(self.access, self.a, [source], wait_for=WaitFor.ACCEPTED)
-        parent = MemoryRecord(MemoryRef(self.a, "parent", 1), Layer.EPISODE, "Format",
+        parent = MemoryRecord(MemoryRef(self.a, "parent", 1), "episode", "Format",
                               "user", "user", None, source.text, sources=(source.ref,))
         await self.engine.publish(self.access, Revision(parent, 0, "parent"))
 
@@ -1879,7 +1878,7 @@ class EngineTests(unittest.IsolatedAsyncioTestCase):
         self.engine.processors["batch"] = CurateProcessor(BatchModelCurator(self.store, KnowledgeModel()))
         (receipt,) = await self.engine.run_processor(self.access, self.a, "batch")
         record = await self.store.record(receipt.ref)
-        self.assertEqual(record.layer, Layer.KNOWLEDGE)
+        self.assertEqual(record.layer, "knowledge")
         self.assertEqual(len(record.parents), 2)
         evidence = await self.engine.read_evidence(self.access, receipt.ref)
         self.assertEqual(set(evidence.sources), {first.ref, second.ref})
@@ -1929,7 +1928,7 @@ class EngineTests(unittest.IsolatedAsyncioTestCase):
         ]
         earlier, parent = episodes[0], episodes[-1]
         skill = MemoryRecord(
-            MemoryRef(self.a, "existing-format-skill", 1), Layer.SKILL, "Output format",
+            MemoryRef(self.a, "existing-format-skill", 1), "skill", "Output format",
             parent.subject, parent.speaker, parent.occurred_at, "Verify the output format before export",
             parents=(earlier.ref,),
         )
@@ -1940,17 +1939,17 @@ class EngineTests(unittest.IsolatedAsyncioTestCase):
             long_skill = replace(skill, ref=MemoryRef(self.a, key, 1),
                                  content="Quarterly report output format " * 4)
             await self.engine.publish(self.access, Revision(long_skill, 0, key))
-        curator = EvidenceCurator(self.store, UnusedModel(), transitions={Layer.EPISODE: Layer.SKILL},
+        curator = EvidenceCurator(self.store, UnusedModel(), transitions={"episode": "skill"},
                                   max_revision_target_chars=len(skill.content))
         processor = CurateProcessor(curator)
         denied = replace(self.access, read_spaces=frozenset())
         self.assertEqual(await processor.related(self.engine, denied, parent), ())
         related = await processor.related(self.engine, self.access, parent)
-        self.assertEqual([row.ref for row in related if row.layer == Layer.SKILL], [skill.ref])
-        self.assertTrue(any(record.layer == Layer.EPISODE for record in related))
+        self.assertEqual([row.ref for row in related if row.layer == "skill"], [skill.ref])
+        self.assertTrue(any(record.layer == "episode" for record in related))
         self.assertNotIn(parent.ref, {record.ref for record in related})
         target_only = EvidenceCurator(
-            self.store, UnusedModel(), transitions={Layer.EPISODE: Layer.SKILL},
+            self.store, UnusedModel(), transitions={"episode": "skill"},
             include_related_support=False, max_revision_target_chars=len(skill.content),
         )
         targets = await CurateProcessor(target_only).related(self.engine, self.access, parent)
@@ -1965,7 +1964,7 @@ class EngineTests(unittest.IsolatedAsyncioTestCase):
             async def review(inner, access, source, event):
                 good = MemoryRecord(
                     MemoryRef(source.ref.space, "one", 1),
-                    Layer.EPISODE,
+                    "episode",
                     "one",
                     "user",
                     "user",
@@ -1992,7 +1991,7 @@ class EngineTests(unittest.IsolatedAsyncioTestCase):
         ref = MemoryRef(self.a, "preference", 1)
         record = MemoryRecord(
             ref,
-            Layer.EPISODE,
+            "episode",
             "Format",
             "user",
             "operator",
@@ -2039,7 +2038,7 @@ class EngineTests(unittest.IsolatedAsyncioTestCase):
             start = source.text.index(quote)
             ref = MemoryRef(self.a, f"fact-{index}", 1)
             record = MemoryRecord(
-                ref, Layer.EPISODE, f"State {index}", "user", "user", utcnow(), f"PDF state {index}",
+                ref, "episode", f"State {index}", "user", "user", utcnow(), f"PDF state {index}",
                 sources=(source.ref,), source_selectors=(
                     SourceSelector(source.ref, {"start_char": start, "end_char": start + len(quote)}),
                 ),
@@ -2071,7 +2070,7 @@ class EngineTests(unittest.IsolatedAsyncioTestCase):
         await self.engine.observe(self.access, self.a, [short])
         start = short.text.index("signed")
         note = MemoryRecord(
-            MemoryRef(self.a, "short-note", 1), Layer.EPISODE, "PDF note", "user", "user",
+            MemoryRef(self.a, "short-note", 1), "episode", "PDF note", "user", "user",
             utcnow(), "PDF signed", sources=(short.ref,),
             source_selectors=(SourceSelector(short.ref, {"start_char": start, "end_char": start + len("signed")}),),
         )
@@ -2383,7 +2382,7 @@ class EngineTests(unittest.IsolatedAsyncioTestCase):
         receipts = await self.engine.observe(self.access, self.a, (incident,))
         await self.engine.observe(self.access, self.a, (manual,), wait_for=WaitFor.ACCEPTED)
         episode = next(r.ref for r in receipts if isinstance(r.ref, MemoryRef))
-        skill = MemoryRecord(MemoryRef(self.a, "close", 1), Layer.SKILL, "Closing", "u", "u", None,
+        skill = MemoryRecord(MemoryRef(self.a, "close", 1), "skill", "Closing", "u", "u", None,
                              "step one", sources=(manual.ref,), parents=(episode,))
         await self.engine.publish(self.access, Revision(skill, 0, "skill-v1"))
         directory = SQLDirectoryProvider(self.store)
@@ -2470,7 +2469,7 @@ class EngineTests(unittest.IsolatedAsyncioTestCase):
         source = self.source(self.a, "manual")
         receipts = await self.engine.observe(self.access, self.a, (source,))
         episode = next(r.ref for r in receipts if isinstance(r.ref, MemoryRef))
-        skill = MemoryRecord(MemoryRef(self.a, "close", 1), Layer.SKILL, "Closing", "u", "u", None,
+        skill = MemoryRecord(MemoryRef(self.a, "close", 1), "skill", "Closing", "u", "u", None,
                              "step", parents=(episode,))
         await self.engine.publish(self.access, Revision(skill, 0, "close"))
         search = self.dynamic.search
@@ -3176,7 +3175,7 @@ class EngineTests(unittest.IsolatedAsyncioTestCase):
         source = self.source(self.a, "project brief")
         await self.engine.observe(self.access, self.a, [source], wait_for=WaitFor.ACCEPTED)
         guard = MemoryRecord(
-            MemoryRef(self.a, "rule", 1), Layer.EPISODE, "rule", "user", "user", None,
+            MemoryRef(self.a, "rule", 1), "episode", "rule", "user", "user", None,
             "project brief", sources=(source.ref,), use_restrictions=("project brief",),
         )
         engine, access = self.engine, self.access
@@ -4003,7 +4002,7 @@ class EngineTests(unittest.IsolatedAsyncioTestCase):
         await engine.observe(access, space, sources, wait_for=WaitFor.ACCEPTED)
         episodes = []
         for source in sources:
-            event = MemoryRecord(MemoryRef(space, source.ref.source_id, 1), Layer.EPISODE,
+            event = MemoryRecord(MemoryRef(space, source.ref.source_id, 1), "episode",
                                  "Delivery", "user", "user", source.occurred_at, source.text, sources=(source.ref,))
             await engine.publish(access, Revision(event, 0, f"episode-{source.ref.source_id}"))
             episodes.append(event)
@@ -4073,10 +4072,10 @@ class EngineTests(unittest.IsolatedAsyncioTestCase):
         source = self.source(space, None, id="indexed", connection="dynamic")
         blocked = self.source(space, None, id="blocked", connection="unindexed")
         await engine.observe(access, space, (source, blocked), wait_for=WaitFor.ACCEPTED)
-        episode = MemoryRecord(MemoryRef(space, "external-episode", 1), Layer.EPISODE, "External",
+        episode = MemoryRecord(MemoryRef(space, "external-episode", 1), "episode", "External",
                                "user", "user", None, "PDF report template", sources=(source.ref,))
         await engine.publish(access, Revision(episode, 0, "external-episode"))
-        private = MemoryRecord(MemoryRef(space, "mixed-episode", 1), Layer.EPISODE, "Mixed",
+        private = MemoryRecord(MemoryRef(space, "mixed-episode", 1), "episode", "Mixed",
                                "user", "user", None, "HTML report template",
                                sources=(blocked.ref,), parents=(episode.ref,))
         last = await engine.publish(access, Revision(private, 0, "mixed-episode"))
@@ -4247,7 +4246,7 @@ class EngineTests(unittest.IsolatedAsyncioTestCase):
         for source in (old, current, private):
             await self.engine.observe(self.access, source.ref.space, [source], wait_for=WaitFor.ACCEPTED)
         record = MemoryRecord(
-            MemoryRef(self.a, "working-note", 1), Layer.KNOWLEDGE, "Formats", "user", "user", None, "HTML",
+            MemoryRef(self.a, "working-note", 1), "knowledge", "Formats", "user", "user", None, "HTML",
             sources=(current.ref,),
         )
         await self.engine.publish(self.access, Revision(record, 0, "formats"))
@@ -4347,12 +4346,12 @@ class EngineTests(unittest.IsolatedAsyncioTestCase):
         )
         source = self.source(self.a, None, connection="dynamic")
         await self.engine.observe(self.access, self.a, [source], wait_for=WaitFor.ACCEPTED)
-        episode = MemoryRecord(MemoryRef(self.a, "note", 1), Layer.EPISODE, "Note", "u",
+        episode = MemoryRecord(MemoryRef(self.a, "note", 1), "episode", "Note", "u",
                                "u", None, "summary", sources=(source.ref,))
         with self.assertRaises(PermissionError):
             await self.engine.publish(self.access, Revision(replace(episode, subject=self.dynamic.text), 0, "bad"))
         await self.engine.publish(self.access, Revision(episode, 0, "ok"))
-        child = replace(episode, ref=MemoryRef(self.a, "fact", 1), layer=Layer.KNOWLEDGE,
+        child = replace(episode, ref=MemoryRef(self.a, "fact", 1), layer="knowledge",
                         sources=(), parents=(episode.ref,), claims=(Claim("data", {"raw": self.dynamic.text}),))
         with self.assertRaises(PermissionError):
             await self.engine.publish(self.access, Revision(child, 0, "child"))
@@ -4393,7 +4392,7 @@ class EngineTests(unittest.IsolatedAsyncioTestCase):
         source = self.source(self.a, "data")
         await self.engine.observe(self.access, self.a, [source], wait_for=WaitFor.ACCEPTED)
         start = utcnow() + timedelta(days=1)
-        record = MemoryRecord(MemoryRef(self.a, "delayed", 1), Layer.KNOWLEDGE,
+        record = MemoryRecord(MemoryRef(self.a, "delayed", 1), "knowledge",
                               "note", "u", "u", None, "PDF", sources=(source.ref,), effective_from=start)
         await self.engine.publish(self.access, Revision(record, 0, "schedule"))
         await self.engine.sync_index(self.access, self.a)
@@ -4414,10 +4413,10 @@ class EngineTests(unittest.IsolatedAsyncioTestCase):
 
         city, floor = self.source(self.a, "City A"), self.source(self.a, "Floor 3", id="floor")
         await self.engine.observe(self.access, self.a, [city, floor], wait_for=WaitFor.ACCEPTED)
-        old = MemoryRecord(MemoryRef(self.a, "office", 1), Layer.KNOWLEDGE, "Office", "user",
+        old = MemoryRecord(MemoryRef(self.a, "office", 1), "knowledge", "Office", "user",
                            "user", None, "City A", sources=(city.ref,))
         await self.engine.publish(self.access, Revision(old, 0, "initial"))
-        parent = replace(old, ref=MemoryRef(self.a, "floor", 1), layer=Layer.EPISODE,
+        parent = replace(old, ref=MemoryRef(self.a, "floor", 1), layer="episode",
                          content="Floor 3", sources=(floor.ref,))
         await self.engine.publish(self.access, Revision(parent, 0, "floor"))
         event = (await self.store.changes(self.a, 0, 100))[-1]

@@ -8,7 +8,7 @@ title: TextChunk · BestMemory API
 
 原文切片和可选向量上下文。召回会话可附已核验的来源属性。
 
-**数据类** · 分组：**回执、证据与分块** · Python：`from best_memory import TextChunk` · TypeScript：`import { TextChunk } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L437) · [返回 API 总览](../api)
+**数据类** · 分组：**回执、证据与分块** · Python：`from best_memory import TextChunk` · TypeScript：`import { TextChunk } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L429) · [返回 API 总览](../api)
 
 ## 字段定义
 
@@ -26,7 +26,7 @@ title: TextChunk · BestMemory API
 
 ### `embedding_text`
 
-只读属性 · 类型：`str` · [源码](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L449)
+只读属性 · 类型：`str` · [源码](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L441)
 
 宿主编码器收到的正文，模型自身的前缀与特殊 token 由编码器负责。
 

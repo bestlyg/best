@@ -697,7 +697,7 @@ class DatedSupportCurator(EvidenceCurator):
 from best_memory.plugins.formation.contracts import Reviewer
 from best_memory.plugins.formation.processors import ReviewProcessor
 from best_memory.runtime import PluginSpec, PluginBinding, EmptyConfig
-from best_memory import MemoryRecord, MemoryRef, Layer, ReadScope, Revision
+from best_memory import MemoryRecord, MemoryRef, ReadScope, Revision
 from best_memory.models import identity
 
 class MyReviewer(Reviewer):
@@ -712,7 +712,7 @@ class MyReviewer(Reviewer):
         old = await self.store.current(ref)
         version = old.version if old else 0
         ref = MemoryRef(ref.space, ref.memory_id, version + 1)
-        record = MemoryRecord(ref, Layer.EPISODE, "Observation", source.speaker,
+        record = MemoryRecord(ref, "episode", "Observation", source.speaker,
                               source.speaker, source.occurred_at, source.text,
                               sources=(source.ref,))
         return (Revision(record, version, identity("example", event.event_id)),)
@@ -816,7 +816,7 @@ memory = BestMemory(config={
 
 ## 跨层形成
 
-发布时，所有非撤回版本均需要直接依据。来源和父记忆可以混合，必须在同一物理空间。支持同类型组合和跨类型派生，旧父版本或成环依赖会被拒绝。可选 [types.policy](evolution.md) 限定可用类型与直接父类型。自定义处理器或宿主可以直接发布 `MemoryRecord(..., layer=Layer.SKILL, sources=(manual.ref,), parents=(incident.ref,))`。来源需要允许长期派生。任一必要依据被修订或撤回后，当前读取重新检查整条依赖链；复核后以新版本重新发布。注入某个 Skill 时只交付选中记忆的正文和出处，依赖正文不会自动展开。
+发布时，所有非撤回版本均需要直接依据。来源和父记忆可以混合，必须在同一物理空间。支持同类型组合和跨类型派生，旧父版本或成环依赖会被拒绝。可选 [types.policy](evolution.md) 限定可用类型与直接父类型。自定义处理器或宿主可以直接发布 `MemoryRecord(..., layer="skill", sources=(manual.ref,), parents=(incident.ref,))`。来源需要允许长期派生。任一必要依据被修订或撤回后，当前读取重新检查整条依赖链；复核后以新版本重新发布。注入某个 Skill 时只交付选中记忆的正文和出处，依赖正文不会自动展开。
 
 官方 `evidence.curate` 支持配置父层到目标层的关系。需要从完整执行经历直接提炼可迁移技能时，可以如下装配。未配置的父层不由此实例消费生成派生记忆；核心继续验证全部引用。
 

@@ -8,7 +8,7 @@ title: Revision · BestMemory API
 
 一次发布请求，以 expected_version 检查并发修改，以 operation_id 识别重试。
 
-**数据类** · 分组：**记忆、断言与修订** · Python：`from best_memory import Revision` · TypeScript：`import { Revision } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L350) · [返回 API 总览](../api)
+**数据类** · 分组：**记忆、断言与修订** · Python：`from best_memory import Revision` · TypeScript：`import { Revision } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L342) · [返回 API 总览](../api)
 
 ## 字段定义
 
@@ -20,4 +20,4 @@ title: Revision · BestMemory API
 
 ## 同组其他符号（记忆、断言与修订）
 
-[`MemoryRecord`](./memoryrecord) · [`MemoryRef`](./memoryref) · [`Layer`](./layer) · [`Claim`](./claim) · [`ClaimQuery`](./claimquery) · [`UseRestriction`](./userestriction) · [`ChangeEvent`](./changeevent) · [`Candidate`](./candidate)
+[`MemoryRecord`](./memoryrecord) · [`MemoryRef`](./memoryref) · [`Claim`](./claim) · [`ClaimQuery`](./claimquery) · [`UseRestriction`](./userestriction) · [`ChangeEvent`](./changeevent) · [`Candidate`](./candidate)

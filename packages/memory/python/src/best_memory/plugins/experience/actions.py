@@ -9,7 +9,7 @@ from math import fsum
 from typing import Literal
 
 from ...models import (
-    AccessContext, Claim, CommitReceipt, Evidence, Expansion, JSON, Layer, MemoryRecord, MemoryRef, ReadScope,
+    AccessContext, Claim, CommitReceipt, Evidence, Expansion, JSON, MemoryRecord, MemoryRef, ReadScope,
     Ref, Revision, SourceRef, TextSpan, identity,
 )
 from ...ports import EvidenceExpander, SemanticStore
@@ -492,7 +492,7 @@ class ActionExampleCurator(Curator):
         return ()
 
     async def curate(self, access, parent, event, related=()):
-        parent_layer = "action_trace" if self.config.from_trace else Layer.EPISODE
+        parent_layer = "action_trace" if self.config.from_trace else "episode"
         if parent.layer != parent_layer or parent.use_restrictions or not parent.content:
             return ()
         outcomes = [c.value for c in parent.claims if c.predicate == self.config.outcome_claim]

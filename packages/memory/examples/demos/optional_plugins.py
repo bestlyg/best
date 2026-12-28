@@ -3,7 +3,7 @@
 import asyncio
 from dataclasses import dataclass
 
-from best_memory import AccessContext, BestMemory, Layer, MemoryRecord, MemoryRef, Revision, Source, SourceRef, SpaceRef, builtin_registry
+from best_memory import AccessContext, BestMemory, MemoryRecord, MemoryRef, Revision, Source, SourceRef, SpaceRef, builtin_registry
 from best_memory.models import identity
 from best_memory.plugins.formation.contracts import Curator
 from best_memory.ports import RecallStrategy, Retriever
@@ -24,13 +24,13 @@ class HostCurator(Curator):
         self.options = options
 
     async def curate(self, access, parent, event, related=()):
-        if parent.layer != Layer.EPISODE:
+        if parent.layer != "episode":
             return ()
         ref = MemoryRef(parent.ref.space, identity(
             "host-knowledge", parent.ref.memory_id, str(parent.ref.version)
         ), 1)
         record = MemoryRecord(
-            ref, Layer.KNOWLEDGE, f"{self.options.prefix}: {parent.title}",
+            ref, "knowledge", f"{self.options.prefix}: {parent.title}",
             parent.subject, parent.speaker, parent.occurred_at, parent.content,
             parents=(parent.ref,),
         )
@@ -83,7 +83,7 @@ async def main():
         receipts = await runtime.engine.observe(access, space, [source])
         refs = [receipt.ref for receipt in receipts if isinstance(receipt.ref, MemoryRef)]
         layers = {(await runtime.engine.store.record(ref)).layer for ref in refs}
-        assert layers == {Layer.EPISODE, Layer.KNOWLEDGE}
+        assert layers == {"episode", "knowledge"}
         assert await runtime.engine.recall(access, "PDF", 1000)
         print("Optional formation and external recall configured")
 

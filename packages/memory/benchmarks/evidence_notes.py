@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 
-from best_memory import Layer, MemoryRecord, MemoryRef, Revision, SourceRef
+from best_memory import MemoryRecord, MemoryRef, Revision, SourceRef
 from best_memory.models import identity
 
 
@@ -101,7 +101,7 @@ async def publish_notes(memory, access, space, history, model, *, batch_chars=24
             )
             record = MemoryRecord(
                 MemoryRef(space, memory_id, 1),
-                Layer.EPISODE,
+                "episode",
                 "Evidence note",
                 item["subject"],
                 sources[-1].subject,

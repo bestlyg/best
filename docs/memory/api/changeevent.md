@@ -8,7 +8,7 @@ title: ChangeEvent · BestMemory API
 
 可按空间和序号重放的变更，记录本次版本、前一版本及触发它的事件。
 
-**数据类** · 分组：**记忆、断言与修订** · Python：`from best_memory import ChangeEvent` · TypeScript：`import { ChangeEvent } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L379) · [返回 API 总览](../api)
+**数据类** · 分组：**记忆、断言与修订** · Python：`from best_memory import ChangeEvent` · TypeScript：`import { ChangeEvent } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L371) · [返回 API 总览](../api)
 
 ## 字段定义
 
@@ -28,4 +28,4 @@ title: ChangeEvent · BestMemory API
 
 ## 同组其他符号（记忆、断言与修订）
 
-[`MemoryRecord`](./memoryrecord) · [`MemoryRef`](./memoryref) · [`Layer`](./layer) · [`Revision`](./revision) · [`Claim`](./claim) · [`ClaimQuery`](./claimquery) · [`UseRestriction`](./userestriction) · [`Candidate`](./candidate)
+[`MemoryRecord`](./memoryrecord) · [`MemoryRef`](./memoryref) · [`Revision`](./revision) · [`Claim`](./claim) · [`ClaimQuery`](./claimquery) · [`UseRestriction`](./userestriction) · [`Candidate`](./candidate)

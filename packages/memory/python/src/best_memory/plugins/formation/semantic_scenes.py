@@ -5,7 +5,7 @@ from math import isfinite
 import json
 from sys import maxsize
 
-from ...models import Claim, ClaimQuery, Layer, MemoryRecord, MemoryRef, Ref, Revision, SourceRef, identity
+from ...models import Claim, ClaimQuery, MemoryRecord, MemoryRef, Ref, Revision, SourceRef, identity
 from ...ports import Model, SpaceProcessor
 from ...text import terms
 from .contracts import Curator
@@ -65,7 +65,7 @@ class SemanticSceneCurator(Curator):
         self.model = model
 
     def related_layers(self, parent):
-        return ((SCENE,) if parent.layer == Layer.EPISODE and parent.occurred_at is not None
+        return ((SCENE,) if parent.layer == "episode" and parent.occurred_at is not None
                 and any(claim.predicate == SEGMENT for claim in parent.claims) else ())
 
     def matches_related_subject(self, parent, row):

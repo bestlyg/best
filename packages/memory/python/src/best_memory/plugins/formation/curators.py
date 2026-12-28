@@ -7,7 +7,7 @@ import json
 import re
 from typing import cast
 
-from ...models import ChangeEvent, Layer, MemoryRecord, MemoryRef, ReadScope, Revision, identity
+from ...models import ChangeEvent, MemoryRecord, MemoryRef, ReadScope, Revision, identity
 from ...ports import Model, SemanticStore
 from ..experience.feedback import EXECUTION_OUTCOME, FEEDBACK_LAYER, UsageStage
 from ..support import SupportSelector
@@ -42,7 +42,7 @@ class EvidenceCurator(Curator):
         self.store = store
         self.model = model
         configured = transitions if transitions is not None else {
-            Layer.EPISODE: Layer.KNOWLEDGE, Layer.KNOWLEDGE: Layer.SKILL,
+            "episode": "knowledge", "knowledge": "skill",
         }
         if not isinstance(configured, Mapping):
             raise ValueError("Curation transitions must be a mapping")
@@ -312,7 +312,7 @@ class BatchModelCurator(BatchCurator):
     def groups(self, observations):
         grouped: dict[tuple[str, str], list[tuple[MemoryRecord, ChangeEvent]]] = {}
         for record, event in observations:
-            if not record.use_restrictions and record.layer in (Layer.EPISODE, Layer.KNOWLEDGE):
+            if not record.use_restrictions and record.layer in ("episode", "knowledge"):
                 grouped.setdefault((record.subject, record.layer), []).append((record, event))
         for records in grouped.values():
             yield from formation_groups(records, self.batch_chars)
@@ -322,7 +322,7 @@ class BatchModelCurator(BatchCurator):
     ) -> Sequence[Revision]:
         group = [record for record, _ in observations]
         subject = group[0].subject
-        layer = Layer.KNOWLEDGE if group[0].layer == Layer.EPISODE else Layer.SKILL
+        layer = "knowledge" if group[0].layer == "episode" else "skill"
         revisions = []
         seen = set()
         payload = await self.model.complete_json(
@@ -337,7 +337,7 @@ class BatchModelCurator(BatchCurator):
             json.dumps(
                 {
                     "subject": subject,
-                    "target_layer": layer.value,
+                    "target_layer": layer,
                     "records": [
                         {
                             "index": i,
@@ -383,7 +383,7 @@ class BatchModelCurator(BatchCurator):
             parents = [group[i] for i in sorted(positions)]
             refs = tuple(parent.ref for parent in parents)
             mid = identity(
-                layer.value, subject, content, *(f"{r.memory_id}:{r.version}" for r in refs)
+                layer, subject, content, *(f"{r.memory_id}:{r.version}" for r in refs)
             )
             ref = MemoryRef(refs[0].space, mid, 1)
             if mid in seen or await self.store.current(ref):

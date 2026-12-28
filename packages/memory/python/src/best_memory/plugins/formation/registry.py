@@ -5,7 +5,6 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Literal
 
-from ...models import Layer
 from ...runtime import EmptyConfig
 from ..support import BudgetedSupportSelector, SupportBudget
 from .curators import BatchModelCurator, EvidenceCurator
@@ -53,7 +52,7 @@ class EvidenceFormationConfig:
     """配置每一种可消费父记忆向哪一层提炼，遵守核心的跨层证据关系。"""
 
     transitions: dict[str, str] = field(default_factory=lambda: {
-        Layer.EPISODE: Layer.KNOWLEDGE, Layer.KNOWLEDGE: Layer.SKILL,
+        "episode": "knowledge", "knowledge": "skill",
     })
     outcome_claim: str | None = None
     failure_layer: str | None = None

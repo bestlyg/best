@@ -8,7 +8,7 @@ title: SourceTimeWindow · BestMemory API
 
 宿主声明同空间、同连接的来源记录时间范围，左闭右开。
 
-**数据类** · 分组：**来源与版本契约** · Python：`from best_memory import SourceTimeWindow` · TypeScript：`import { SourceTimeWindow } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L253) · [返回 API 总览](../api)
+**数据类** · 分组：**来源与版本契约** · Python：`from best_memory import SourceTimeWindow` · TypeScript：`import { SourceTimeWindow } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L245) · [返回 API 总览](../api)
 
 ## 字段定义
 
@@ -22,7 +22,7 @@ title: SourceTimeWindow · BestMemory API
 
 ### `contains(at)`
 
-方法 · 返回：`bool` · [源码](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L272)
+方法 · 返回：`bool` · [源码](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L264)
 
 缺少来源时间时无法满足明确时间范围。
 

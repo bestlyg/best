@@ -8,7 +8,7 @@ title: Candidate · BestMemory API
 
 单个召回通道返回的版本引用、相关性分数及可选的多个原文命中区间。
 
-**数据类** · 分组：**记忆、断言与修订** · Python：`from best_memory import Candidate` · TypeScript：`import { Candidate } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L487) · [返回 API 总览](../api)
+**数据类** · 分组：**记忆、断言与修订** · Python：`from best_memory import Candidate` · TypeScript：`import { Candidate } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L479) · [返回 API 总览](../api)
 
 ## 字段定义
 
@@ -21,4 +21,4 @@ title: Candidate · BestMemory API
 
 ## 同组其他符号（记忆、断言与修订）
 
-[`MemoryRecord`](./memoryrecord) · [`MemoryRef`](./memoryref) · [`Layer`](./layer) · [`Revision`](./revision) · [`Claim`](./claim) · [`ClaimQuery`](./claimquery) · [`UseRestriction`](./userestriction) · [`ChangeEvent`](./changeevent)
+[`MemoryRecord`](./memoryrecord) · [`MemoryRef`](./memoryref) · [`Revision`](./revision) · [`Claim`](./claim) · [`ClaimQuery`](./claimquery) · [`UseRestriction`](./userestriction) · [`ChangeEvent`](./changeevent)

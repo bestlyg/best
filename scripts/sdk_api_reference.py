@@ -114,7 +114,6 @@ MEMORY_GROUPS: list[tuple[str, list[str]]] = [
         [
             "MemoryRecord",
             "MemoryRef",
-            "Layer",
             "Revision",
             "Claim",
             "ClaimQuery",

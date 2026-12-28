@@ -8,7 +8,7 @@ title: Evidence · BestMemory API
 
 已核验证据；spans 为空表示全文，request_only 表示宿主仅可在本次请求内使用。
 
-**数据类** · 分组：**回执、证据与分块** · Python：`from best_memory import Evidence` · TypeScript：`import { Evidence } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L497) · [返回 API 总览](../api)
+**数据类** · 分组：**回执、证据与分块** · Python：`from best_memory import Evidence` · TypeScript：`import { Evidence } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L489) · [返回 API 总览](../api)
 
 ## 字段定义
 

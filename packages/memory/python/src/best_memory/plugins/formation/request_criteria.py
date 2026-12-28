@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 import json
 
-from ...models import ChangeEvent, Layer, MemoryRecord, MemoryRef, Revision, Source, SourceSelector, TextSpan, identity
+from ...models import ChangeEvent, MemoryRecord, MemoryRef, Revision, Source, SourceSelector, TextSpan, identity
 from ...ports import Model, SemanticStore
 from ...text import unique_quote_span
 from .contracts import formation_groups
@@ -83,7 +83,7 @@ class RequestCriteriaReviewer(BatchModelReviewer):
                            original.source_version, str(span.start_char), str(span.end_char))
             ref = MemoryRef(original.space, mid, 1)
             proposals.setdefault(ref, MemoryRecord(
-                ref, Layer.EPISODE, "Historical request", source.speaker, source.speaker, source.occurred_at,
+                ref, "episode", "Historical request", source.speaker, source.speaker, source.occurred_at,
                 f"Historical request for that task: {quote}", sources=(original,),
                 source_selectors=(SourceSelector(original, {
                     "start_char": span.start_char, "end_char": span.end_char,

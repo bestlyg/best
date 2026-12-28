@@ -3,7 +3,6 @@
 from dataclasses import replace
 import hashlib
 
-from ...models import Layer
 from ...ports import SemanticStore
 from .contracts import DirectoryEntry, DirectoryProvider, FileRef
 
@@ -21,7 +20,7 @@ class SQLDirectoryProvider(DirectoryProvider):
             return ()
         rows = await self.store.memory_headers(access.narrow((directory.space,)), layer=directory.locator)
         if not directory.locator:
-            layers = set(Layer).union(layer for _, layer, _ in rows)
+            layers = {layer for _, layer, _ in rows}
             return tuple(DirectoryEntry(str(layer), replace(directory, locator=str(layer)))
                          for layer in sorted(layers))
         entries = []

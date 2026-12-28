@@ -8,7 +8,7 @@ title: Source · BestMemory API
 
 一次带版本的来源观察。locator 供提供方回读，text 可按策略省略。
 
-**数据类** · 分组：**来源与版本契约** · Python：`from best_memory import Source` · TypeScript：`import { Source } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L195) · [返回 API 总览](../api)
+**数据类** · 分组：**来源与版本契约** · Python：`from best_memory import Source` · TypeScript：`import { Source } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L187) · [返回 API 总览](../api)
 
 ## 字段定义
 

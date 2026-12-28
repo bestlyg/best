@@ -8,7 +8,7 @@ title: OperationProgress · BestMemory API
 
 将提交回执与各消费者的偏移对照，判断哪些消费者已处理到该事件。
 
-**数据类** · 分组：**回执、证据与分块** · Python：`from best_memory import OperationProgress` · TypeScript：`import { OperationProgress } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L368) · [返回 API 总览](../api)
+**数据类** · 分组：**回执、证据与分块** · Python：`from best_memory import OperationProgress` · TypeScript：`import { OperationProgress } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L360) · [返回 API 总览](../api)
 
 ## 字段定义
 
@@ -21,7 +21,7 @@ title: OperationProgress · BestMemory API
 
 ### `reached(consumer)`
 
-方法 · 返回：`bool` · [源码](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L375)
+方法 · 返回：`bool` · [源码](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L367)
 
 | 参数 | 类型 | 传递方式 | 默认值 |
 | --- | --- | --- | --- |

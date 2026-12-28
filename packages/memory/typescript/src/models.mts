@@ -12,11 +12,6 @@ export type MaybePromise<T> = T | Promise<T>;
 export const RECALL_CONTEXT = "recall.context";
 export type RuntimeState = "new" | "starting" | "ready" | "draining" | "closed";
 export type WaitFor = "accepted" | "published" | "indexed";
-export const Layer = {
-  EPISODE: "episode",
-  KNOWLEDGE: "knowledge",
-  SKILL: "skill",
-} as const;
 export const WaitFor = {
   ACCEPTED: "accepted",
   PUBLISHED: "published",

@@ -12,7 +12,7 @@ from .localization import LexicalLocator
 from .passages import PassageFeatures
 from ...recall_session import measure_retrieval
 from ...text import terms
-from ...models import ReadScope, Candidate, Layer, Ref, SourceRef, TextChunk, TextSpan
+from ...models import ReadScope, Candidate, Ref, SourceRef, TextChunk, TextSpan
 from ...ports import (
     CandidateFusion,
     MemoryFileStore,
@@ -29,7 +29,7 @@ from .fusion import ReciprocalRankFusion
 class LexicalRetriever(Retriever):
     """本地 BM25 词法检索，可按语义层和原始来源范围控制候选。"""
 
-    def __init__(self, store: SemanticStore, *, layers: Sequence[Layer | str] | None = None,
+    def __init__(self, store: SemanticStore, *, layers: Sequence[str] | None = None,
                  include_sources: bool = True, span_chars: int | None = None, span_overlap: int = 0,
                  max_spans_per_ref: int = 1, scoring_unit: str = "document",
                  files: MemoryFileStore | None = None, locator: LexicalLocator | None = None,

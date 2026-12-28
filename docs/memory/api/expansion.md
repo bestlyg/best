@@ -8,7 +8,7 @@ title: Expansion · BestMemory API
 
 绑定补充引用和锚点。指定中间记忆时，路径中每个版本的完整来源链须保持有效。
 
-**数据类** · 分组：**回执、证据与分块** · Python：`from best_memory import Expansion` · TypeScript：`import { Expansion } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L417) · [返回 API 总览](../api)
+**数据类** · 分组：**回执、证据与分块** · Python：`from best_memory import Expansion` · TypeScript：`import { Expansion } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L409) · [返回 API 总览](../api)
 
 ## 字段定义
 
@@ -23,7 +23,7 @@ title: Expansion · BestMemory API
 
 ### `path`
 
-只读属性 · 类型：`tuple[MemoryRef, ...]` · [源码](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L429)
+只读属性 · 类型：`tuple[MemoryRef, ...]` · [源码](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L421)
 
 统一读取单个中间记忆和有序路径。
 

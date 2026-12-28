@@ -8,7 +8,7 @@ title: SourcePolicy · BestMemory API
 
 按连接约束引用、正文、索引和派生数据的留存，以及使用时是否重新鉴权。
 
-**数据类** · 分组：**来源与版本契约** · Python：`from best_memory import SourcePolicy` · TypeScript：`import { SourcePolicy } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L155) · [返回 API 总览](../api)
+**数据类** · 分组：**来源与版本契约** · Python：`from best_memory import SourcePolicy` · TypeScript：`import { SourcePolicy } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L147) · [返回 API 总览](../api)
 
 ## 字段定义
 
@@ -24,7 +24,7 @@ title: SourcePolicy · BestMemory API
 
 ### `allows_content_copy`
 
-只读属性 · 类型：`bool` · [源码](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L170)
+只读属性 · 类型：`bool` · [源码](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L162)
 
 保留原文或其中的字段，需要同时允许来源引用、正文和派生记录。
 

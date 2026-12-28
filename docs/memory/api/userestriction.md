@@ -8,7 +8,7 @@ title: UseRestriction · BestMemory API
 
 已生效的限制及其确切版本。自然语言部分的可入模性取决于全部原始来源。
 
-**数据类** · 分组：**记忆、断言与修订** · Python：`from best_memory import UseRestriction` · TypeScript：`import { UseRestriction } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L396) · [返回 API 总览](../api)
+**数据类** · 分组：**记忆、断言与修订** · Python：`from best_memory import UseRestriction` · TypeScript：`import { UseRestriction } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L388) · [返回 API 总览](../api)
 
 ## 字段定义
 
@@ -22,4 +22,4 @@ title: UseRestriction · BestMemory API
 
 ## 同组其他符号（记忆、断言与修订）
 
-[`MemoryRecord`](./memoryrecord) · [`MemoryRef`](./memoryref) · [`Layer`](./layer) · [`Revision`](./revision) · [`Claim`](./claim) · [`ClaimQuery`](./claimquery) · [`ChangeEvent`](./changeevent) · [`Candidate`](./candidate)
+[`MemoryRecord`](./memoryrecord) · [`MemoryRef`](./memoryref) · [`Revision`](./revision) · [`Claim`](./claim) · [`ClaimQuery`](./claimquery) · [`ChangeEvent`](./changeevent) · [`Candidate`](./candidate)

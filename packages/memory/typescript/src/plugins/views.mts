@@ -51,7 +51,7 @@ export class SQLDirectoryProvider implements DirectoryProvider {
     const narrowed = scope.narrow([space]);
     const rows = [...this.store.records(narrowed, locator || undefined)];
     if (!locator) {
-      const layers = new Set<string>(["episode", "knowledge", "skill"]);
+      const layers = new Set<string>();
       for (const r of rows) layers.add(r.layer);
       return [...layers].sort().map((name) => ({ name, type: "directory" }));
     }

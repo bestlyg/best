@@ -8,7 +8,7 @@ import json
 from typing import Literal, cast
 
 from ...models import (
-    Claim, ClaimQuery, JSON, Layer, MemoryRecord, MemoryRef, Revision, Source, SourceRef, SourceSelector, TextSpan, identity,
+    Claim, ClaimQuery, JSON, MemoryRecord, MemoryRef, Revision, Source, SourceRef, SourceSelector, TextSpan, identity,
 )
 from ...ports import Model, SemanticStore, SpaceProcessor
 from ...text import merge_text_spans, unique_quote_span
@@ -386,7 +386,7 @@ class SemanticEpisodeReviewer(BatchModelReviewer):
             title = "Conversation decision"
             subject = speaker = next(source.speaker for source in sources
                                      if source.ref == decisions[0].response.source)
-        record = MemoryRecord(ref, Layer.EPISODE, title, subject, speaker,
+        record = MemoryRecord(ref, "episode", title, subject, speaker,
                               max(known_times, default=None), content, sources=tuple(source.ref for source in sources),
                               source_selectors=spans, claims=claims)
         operation = (identity("semantic-window", ref.memory_id, str(ref.version)) if window is not None
@@ -442,7 +442,7 @@ class SemanticEpisodeWindowProcessor(SpaceProcessor):
                     if only_decision and ref.memory_id != boundary_id:
                         continue
                     record = await engine.store.record(ref)
-                    if record is not None and record.layer == Layer.EPISODE:
+                    if record is not None and record.layer == "episode":
                         prior[ref.memory_id] = record
                 counts = Counter(ordinal for ordinal, _ in positions)
                 observations = {}

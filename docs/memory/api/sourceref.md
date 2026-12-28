@@ -8,7 +8,7 @@ title: SourceRef · BestMemory API
 
 通过空间、连接、来源 ID 和提供方版本定位一次原始观察。
 
-**数据类** · 分组：**来源与版本契约** · Python：`from best_memory import SourceRef` · TypeScript：`import { SourceRef } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L117) · [返回 API 总览](../api)
+**数据类** · 分组：**来源与版本契约** · Python：`from best_memory import SourceRef` · TypeScript：`import { SourceRef } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L109) · [返回 API 总览](../api)
 
 ## 字段定义
 

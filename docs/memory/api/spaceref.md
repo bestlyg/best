@@ -8,7 +8,7 @@ title: SpaceRef · BestMemory API
 
 租户内的空间标识；空间与用户或项目的对应关系由宿主定义。
 
-**数据类** · 分组：**空间与授权范围** · Python：`from best_memory import SpaceRef` · TypeScript：`import { SpaceRef } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L48) · [返回 API 总览](../api)
+**数据类** · 分组：**空间与授权范围** · Python：`from best_memory import SpaceRef` · TypeScript：`import { SpaceRef } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L40) · [返回 API 总览](../api)
 
 ## 字段定义
 

@@ -11,7 +11,6 @@ from best_memory import (
     AccessContext,
     BestMemory,
     Claim,
-    Layer,
     MemoryRecord,
     MemoryRef,
     RecallTrace,
@@ -308,7 +307,7 @@ class ConfigurationTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(len(payload), 1)
             self.assertEqual(payload[0]["text"], source.text)
             record = await app.engine.store.record(receipt.ref)
-            self.assertEqual(record.layer, Layer.EPISODE)
+            self.assertEqual(record.layer, "episode")
             self.assertEqual(record.speaker, "user")
             self.assertEqual(record.sources, (source.ref,))
             selector, = record.source_selectors
@@ -811,7 +810,7 @@ class ConfigurationTests(unittest.IsolatedAsyncioTestCase):
             for i, source in enumerate(sources):
                 ref = MemoryRef(space, f"event-{i}", 1)
                 await app.engine.publish(access, Revision(MemoryRecord(
-                    ref, Layer.EPISODE, "Delivery", "person", "person", observed, source.text, sources=(source.ref,),
+                    ref, "episode", "Delivery", "person", "person", observed, source.text, sources=(source.ref,),
                 ), 0, f"event-{i}"))
                 episodes.append(ref)
 
@@ -2111,11 +2110,11 @@ class ConfigurationTests(unittest.IsolatedAsyncioTestCase):
         space = SpaceRef("t", "office")
         access = AccessContext("t", "u", frozenset({space}), frozenset({space}))
         source = Source(SourceRef(space, "inline", "schedule", "1"), {}, "u", None, "Office hours")
-        parent = MemoryRecord(MemoryRef(space, "current", 1), Layer.EPISODE, "Opening", "u", "u",
+        parent = MemoryRecord(MemoryRef(space, "current", 1), "episode", "Opening", "u", "u",
                               None, "Weekdays", sources=(source.ref,))
         oversized = replace(parent, ref=MemoryRef(space, "long", 1))
         short = replace(parent, ref=MemoryRef(space, "short", 1), content="9am")
-        target = replace(parent, ref=MemoryRef(space, "target", 1), layer=Layer.KNOWLEDGE)
+        target = replace(parent, ref=MemoryRef(space, "target", 1), layer="knowledge")
         async with BestMemory(config, registry, environ={}) as runtime:
             engine = runtime.engine
             await engine.observe(access, space, [source])
@@ -2156,7 +2155,7 @@ class ConfigurationTests(unittest.IsolatedAsyncioTestCase):
         space = SpaceRef("t", "outcome")
         access = AccessContext("t", "u", frozenset({space}), frozenset({space}))
         source = Source(SourceRef(space, "inline", "failed", "1"), {}, "u", utcnow(), "Report format failed")
-        episode = MemoryRecord(MemoryRef(space, "attempt", 1), Layer.EPISODE, "Report attempt", "u", "u", None,
+        episode = MemoryRecord(MemoryRef(space, "attempt", 1), "episode", "Report attempt", "u", "u", None,
                                source.text, sources=(source.ref,),
                                claims=(Claim("trajectory.outcome", False, {"status": "completed"}),))
         async with BestMemory(config, registry, environ={}) as runtime:
@@ -2164,7 +2163,7 @@ class ConfigurationTests(unittest.IsolatedAsyncioTestCase):
             await runtime.engine.publish(access, Revision(episode, 0, "failed-attempt"))
             await runtime.engine.run_processor(access, space, "formation")
             (skill,) = await runtime.engine.recall(access, "report format", 1000)
-            self.assertEqual(skill.layer, Layer.SKILL)
+            self.assertEqual(skill.layer, "skill")
             self.assertEqual(skill.text, "Verify report format")
             self.assertEqual(skill.sources, (source.ref,))
             self.assertEqual((await runtime.engine.read_evidence(access, source.ref)).text, source.text)
@@ -2394,7 +2393,7 @@ class ConfigurationTests(unittest.IsolatedAsyncioTestCase):
                 ref for ref in await engine.store.candidates(access) if isinstance(ref, MemoryRef)
             ]
             layers = {(await engine.store.record(ref)).layer for ref in refs}
-            self.assertEqual(layers, set(Layer))
+            self.assertEqual(layers, {"episode", "knowledge", "skill"})
             second = Source(
                 SourceRef(space, "inline", "2", "1"), {}, "u", utcnow(), "Report format HTML"
             )
@@ -2406,7 +2405,7 @@ class ConfigurationTests(unittest.IsolatedAsyncioTestCase):
             ]
             self.assertTrue(
                 any(
-                    row.layer == Layer.KNOWLEDGE and row.ref.version == 2 and "HTML" in row.content
+                    row.layer == "knowledge" and row.ref.version == 2 and "HTML" in row.content
                     for row in knowledge
                 )
             )
@@ -2420,8 +2419,8 @@ class ConfigurationTests(unittest.IsolatedAsyncioTestCase):
                 await engine.store.record(ref)
                 for ref in await engine.store.candidates(access) if isinstance(ref, MemoryRef)
             ]
-            self.assertEqual({row.layer for row in records}, {Layer.EPISODE, Layer.SKILL})
-            skill = next(row for row in records if row.layer == Layer.SKILL)
-            episode = next(row for row in records if row.layer == Layer.EPISODE)
+            self.assertEqual({row.layer for row in records}, {"episode", "skill"})
+            skill = next(row for row in records if row.layer == "skill")
+            episode = next(row for row in records if row.layer == "episode")
             self.assertEqual(skill.parents, (episode.ref,))
             self.assertEqual((await engine.read_evidence(access, skill.ref)).sources, (first.ref,))

@@ -6,7 +6,7 @@ from typing import Literal, cast
 import json
 
 from ...models import (
-    ChangeEvent, Claim, Layer, MemoryRecord, MemoryRef, ReadScope, Revision, Source, SourceRef, SourceSelector, SpaceRef, identity,
+    ChangeEvent, Claim, MemoryRecord, MemoryRef, ReadScope, Revision, Source, SourceRef, SourceSelector, SpaceRef, identity,
 )
 from ...ports import Model, ModelOutputLimitError, SemanticStore
 from ...text import contains_term, terms, unique_quote_span
@@ -223,7 +223,7 @@ class ProfileReviewer(BatchReviewer):
             seen_restrictions.add(record_ref)
             record = MemoryRecord(
                 record_ref,
-                Layer.EPISODE,
+                "episode",
                 "Use restriction",
                 participant,
                 source.speaker,

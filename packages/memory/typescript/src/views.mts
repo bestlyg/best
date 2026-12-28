@@ -128,14 +128,12 @@ export class MemoryView {
           layer,
         );
         if (!layer) {
-          for (const k of ["episode", "knowledge", "skill"]) dirs.add(k);
           for (const row of rows)
             if (this.#access.permits(row.ref, this.#allowed))
               dirs.add(row.layer);
           exists = true;
         } else {
-          if (!child || ["episode", "knowledge", "skill"].includes(child))
-            exists = true;
+          if (!child) exists = true;
           for (const row of rows)
             if (this.#access.permits(row.ref, this.#allowed)) {
               files.set(refKey(row.ref), row);

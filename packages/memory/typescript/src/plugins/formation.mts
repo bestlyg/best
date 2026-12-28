@@ -1,7 +1,6 @@
 import {
   type MemoryRecord,
   type Revision,
-  Layer,
   MemoryRef,
   identity,
   isSource,
@@ -99,7 +98,7 @@ export class ModelReviewer implements SourceReviewer {
         expectedVersion,
         record: {
           ref: new MemoryRef(event.ref.space, id, expectedVersion + 1),
-          layer: Layer.EPISODE,
+          layer: "episode",
           title,
           subject:
             typeof raw.subject === "string" && raw.subject.trim()
@@ -202,8 +201,8 @@ export class EvidenceCurator implements MemoryCurator {
     readonly supportSelector: SupportSelector = new BudgetedSupportSelector(),
   ) {
     this.transitions = options.transitions ?? {
-      [Layer.EPISODE]: Layer.KNOWLEDGE,
-      [Layer.KNOWLEDGE]: Layer.SKILL,
+      episode: "knowledge",
+      knowledge: "skill",
     };
   }
 
@@ -290,7 +289,7 @@ export class SemanticSceneCurator implements MemoryCurator {
 
   async curate(context: ProcessorContext): Promise<Revision[]> {
     const { event, evidence, current } = context;
-    if (isSource(event.ref) || !evidence || evidence.layer !== Layer.EPISODE) {
+    if (isSource(event.ref) || !evidence || evidence.layer !== "episode") {
       return [];
     }
     const out = await callModelJson(

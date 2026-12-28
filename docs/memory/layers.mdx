@@ -10,9 +10,9 @@ import MemoryLayers from "../../theme/MemoryLayers"
 
 <MemoryLayers />
 
-## 三大内置层与适用边界 {#core}
+## 核心语义层与适用边界 {#core}
 
-Python 的 [Layer 枚举](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L29-L34)定义三个基础类型。原始 `Source` 单独存储，不是第四层；`Evidence` 是本次读取返回值，也不是持久层。
+`MemoryRecord.layer` 是开放字符串（须匹配 `[a-z][a-z0-9_-]*`），核心引擎不对具体层名做硬编码限制，各层由插件通过 `consumes_layers` / `produces_layers` 自主声明。原始 `Source` 单独存储，不是派生层；`Evidence` 是本次读取返回值，也不是持久层。
 
 | 语义层 | 回答的问题 | 典型依据 | 常见入口 |
 | --- | --- | --- | --- |

@@ -8,7 +8,7 @@ title: SourceReadResult · BestMemory API
 
 一条来源的回读结果，ref 指向请求版本，actual_version 标识实际读取的版本。
 
-**数据类** · 分组：**来源与版本契约** · Python：`from best_memory import SourceReadResult` · TypeScript：`import { SourceReadResult } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L226) · [返回 API 总览](../api)
+**数据类** · 分组：**来源与版本契约** · Python：`from best_memory import SourceReadResult` · TypeScript：`import { SourceReadResult } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L218) · [返回 API 总览](../api)
 
 ## 字段定义
 

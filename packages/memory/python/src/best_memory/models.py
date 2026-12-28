@@ -26,14 +26,6 @@ def identity(*parts: str) -> str:
     return hashlib.sha256(json.dumps(parts, ensure_ascii=False).encode()).hexdigest()
 
 
-class Layer(StrEnum):
-    """内置类型名称。宿主可在依赖策略中注册其他字符串类型。"""
-
-    EPISODE = "episode"
-    KNOWLEDGE = "knowledge"
-    SKILL = "skill"
-
-
 class ReadStatus(StrEnum):
     """来源回读结果，区分该版本没有正文和提供方暂不可用。"""
 

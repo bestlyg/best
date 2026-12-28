@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 import agentmemorybench_adapter as adapter
 import benchmark_online
-from best_memory import Layer, MemoryRef
+from best_memory import MemoryRef
 from best_memory.models import identity
 from smoke import digest
 
@@ -46,7 +46,7 @@ async def inventory(memory, scope):
     """核对当前版本的技能能否通过正常证据读取路径。"""
     skills = []
     for ref in await memory.store.candidates(scope):
-        if isinstance(ref, MemoryRef) and (await memory.store.record(ref)).layer == Layer.SKILL:
+        if isinstance(ref, MemoryRef) and (await memory.store.record(ref)).layer == "skill":
             if not await memory.read_evidence(scope, ref):
                 raise ValueError("Current skill has no readable evidence")
             skills.append(ref.version)
@@ -95,7 +95,7 @@ def delivery(instance, task, arm, origins):
     async def observe(*args, **kwargs):
         evidence = await recall(*args, **kwargs)
         for item in evidence:
-            if item.layer not in (Layer.SKILL, "example") or item.request_only or not isinstance(item.ref, MemoryRef):
+            if item.layer not in ("skill", "example") or item.request_only or not isinstance(item.ref, MemoryRef):
                 raise ValueError("Unexpected evidence in trajectory delivery")
             if item.layer == "example":
                 if item.ref not in origins:

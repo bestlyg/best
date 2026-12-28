@@ -8,7 +8,7 @@ title: SourceQuery · BestMemory API
 
 宿主为本次召回选择的空间、已注册连接及提供方查询参数。
 
-**数据类** · 分组：**来源与版本契约** · Python：`from best_memory import SourceQuery` · TypeScript：`import { SourceQuery } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L186) · [返回 API 总览](../api)
+**数据类** · 分组：**来源与版本契约** · Python：`from best_memory import SourceQuery` · TypeScript：`import { SourceQuery } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L178) · [返回 API 总览](../api)
 
 ## 字段定义
 

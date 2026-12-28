@@ -75,7 +75,7 @@ flowchart TD
 | SourceRef(space, connection_id, source_id, source_version) | 原始对象的精确版本 |
 | Source、SourceConnection、SourcePolicy、SourceSelector | 原始事件、适配器连接、留存及定位约束 |
 | MemoryRef(space, memory_id, version) | 一条记忆的精确版本 |
-| MemoryRecord、Layer、Claim | 正文、主体、说话者、时效、层级、结构化断言、来源与父链 |
+| MemoryRecord、Claim | 正文、主体、说话者、时效、开放层级字符串、结构化断言、来源与父链 |
 | Revision、ChangeEvent、CommitReceipt、OperationProgress | 幂等修订、变更日志、提交回执与消费者进度 |
 | Candidate、Evidence、TextSpan、TextChunk、VectorChunk | 召回候选、已核验证据、原文区间及向量分块 |
 

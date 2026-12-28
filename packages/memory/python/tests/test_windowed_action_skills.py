@@ -8,7 +8,6 @@ import unittest
 from best_memory import (
     AccessContext,
     BestMemory,
-    Layer,
     Source,
     SourceRef,
     SpaceRef,
@@ -166,10 +165,10 @@ class WindowedActionSkillsTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(len(model.calls), 1)
 
             recalled = await app.engine.recall(access, "solve a new task", budget=4000, limit=10)
-            skill_items = [item for item in recalled if item.layer == Layer.SKILL]
+            skill_items = [item for item in recalled if item.layer == "skill"]
             self.assertEqual(len(skill_items), 2)
-            self.assertEqual(recalled[0].layer, Layer.SKILL)
-            self.assertEqual(recalled[1].layer, Layer.SKILL)
+            self.assertEqual(recalled[0].layer, "skill")
+            self.assertEqual(recalled[1].layer, "skill")
 
             # Permission narrowing: another space or empty allowed_refs must NOT see these skills
             other = SpaceRef("t", "other")
@@ -191,7 +190,7 @@ class WindowedActionSkillsTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(len(model.calls), 2)
 
             recalled2 = await app.engine.recall(access, "solve another task", budget=4000, limit=10)
-            skill_items2 = [item for item in recalled2 if item.layer == Layer.SKILL]
+            skill_items2 = [item for item in recalled2 if item.layer == "skill"]
             self.assertEqual(len(skill_items2), 1)
             self.assertIn("scanning containers sequentially", skill_items2[0].text)
 
@@ -206,7 +205,7 @@ class WindowedActionSkillsTests(unittest.IsolatedAsyncioTestCase):
             )
             await app.engine.observe(access, space, [withdrawn_src], wait_for=WaitFor.ACCEPTED)
             recalled3 = await app.engine.recall(access, "solve another task", budget=4000, limit=10)
-            self.assertEqual([item for item in recalled3 if item.layer == Layer.SKILL], [])
+            self.assertEqual([item for item in recalled3 if item.layer == "skill"], [])
 
     async def test_windowed_skills_example_toml_loads_with_strict_layer_contracts(self) -> None:
         from dataclasses import asdict
@@ -269,9 +268,9 @@ class WindowedActionSkillsTests(unittest.IsolatedAsyncioTestCase):
             await _record_episode(app, access, space, 3, False)
             after = await app.engine.recall(access, "Complete task number 1", budget=8000, limit=20)
             layers = [item.layer for item in after]
-            self.assertEqual(layers[0], Layer.SKILL)
+            self.assertEqual(layers[0], "skill")
             self.assertIn("example", layers)
-            self.assertLess(layers.index(Layer.SKILL), layers.index("example"))
+            self.assertLess(layers.index("skill"), layers.index("example"))
             if "source" in layers:
                 self.assertLess(layers.index("example"), layers.index("source"))
             after_src_chars = sum(len(item.text) for item in after if isinstance(item.ref, SourceRef))

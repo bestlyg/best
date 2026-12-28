@@ -8,7 +8,7 @@ title: SourceWriteCondition · BestMemory API
 
 来源写入前置条件。None 表示此前未登记过该对象。
 
-**数据类** · 分组：**来源与版本契约** · Python：`from best_memory import SourceWriteCondition` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L214) · [返回 API 总览](../api)
+**数据类** · 分组：**来源与版本契约** · Python：`from best_memory import SourceWriteCondition` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L206) · [返回 API 总览](../api)
 
 ## 字段定义
 

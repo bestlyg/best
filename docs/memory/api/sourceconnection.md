@@ -8,7 +8,7 @@ title: SourceConnection · BestMemory API
 
 将宿主的连接标识绑定到来源提供方，并携带其配置和数据使用策略。
 
-**数据类** · 分组：**来源与版本契约** · Python：`from best_memory import SourceConnection` · TypeScript：`import { SourceConnection } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L176) · [返回 API 总览](../api)
+**数据类** · 分组：**来源与版本契约** · Python：`from best_memory import SourceConnection` · TypeScript：`import { SourceConnection } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L168) · [返回 API 总览](../api)
 
 ## 字段定义
 

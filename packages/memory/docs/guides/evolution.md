@@ -43,7 +43,7 @@ flowchart LR
 
 ## 2. 类型、来源和时间
 
-`MemoryRecord.layer` 是符合 `[a-z][a-z0-9_-]*` 的类型名。Layer 提供 episode、knowledge、skill 三个常用名字。每条非撤回版本至少引用一项来源或父记忆，允许技能直接来自手册，也允许摘要依赖摘要。所有直接依赖必须在同一空间。SQLite 在事务中验证精确版本和依赖环。自建 SemanticStore 需要同等检查。
+`MemoryRecord.layer` 是符合 `[a-z][a-z0-9_-]*` 的开放类型名（如 `episode`、`fact`、`knowledge`、`skill`、`caution` 等，由各插件自主声明）。每条非撤回版本至少引用一项来源或父记忆，允许技能直接来自手册，也允许摘要依赖摘要。所有直接依赖必须在同一空间。SQLite 在事务中验证精确版本和依赖环。自建 SemanticStore 需要同等检查。
 
 ```python
 from best_memory import BestMemory

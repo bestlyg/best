@@ -8,7 +8,7 @@ title: ReadStatus · BestMemory API
 
 来源回读结果，区分该版本没有正文和提供方暂不可用。
 
-**枚举** · 分组：**回执、证据与分块** · Python：`from best_memory import ReadStatus` · TypeScript：`import { ReadStatus } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L37) · [返回 API 总览](../api)
+**枚举** · 分组：**回执、证据与分块** · Python：`from best_memory import ReadStatus` · TypeScript：`import { ReadStatus } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L29) · [返回 API 总览](../api)
 
 ## 枚举成员
 

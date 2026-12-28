@@ -26,7 +26,6 @@ from product_baseline import BUDGET, LIMIT, PRODUCT, product_memory
 from best_memory import (
     AccessContext,
     Claim,
-    Layer,
     MemoryRecord,
     MemoryRef,
     Revision,
@@ -363,7 +362,7 @@ class AgentMemoryBenchMemory:
             ))
         if self.profile == "trajectory-feedback":
             memory.recall_strategy.retrievers = (
-                LexicalRetriever(memory.store, layers=(Layer.SKILL,), include_sources=False),
+                LexicalRetriever(memory.store, layers=("skill",), include_sources=False),
             )
             if self.example_limit:
                 from best_memory.plugins.experience.actions import ActionExampleConfig, ActionExampleCurator
@@ -553,7 +552,7 @@ class AgentMemoryBenchMemory:
             if self.profile not in (PRODUCT, CONFIGURED):
                 trajectory = MemoryRecord(
                     MemoryRef(space, trajectory_id, 1),
-                    Layer.EPISODE,
+                    "episode",
                     title,
                     "trajectory",
                     "agent",

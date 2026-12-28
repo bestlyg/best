@@ -845,9 +845,6 @@ export class MemoryHost {
         (r) => !isSource(r.data.ref),
       );
       const counts = new Map<string, { total: number; active: number; withdrawn: number }>();
-      for (const baseLayer of ["episode", "fact", "knowledge", "skill"]) {
-        counts.set(baseLayer, { total: 0, active: 0, withdrawn: 0 });
-      }
       for (const r of memRows) {
         const layer = (r.data as MemoryRecord).layer || "unknown";
         const bucket = counts.get(layer) ?? { total: 0, active: 0, withdrawn: 0 };

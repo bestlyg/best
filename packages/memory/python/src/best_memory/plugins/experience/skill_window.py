@@ -13,7 +13,6 @@ from ...models import (
     Candidate,
     Claim,
     CommitReceipt,
-    Layer,
     MemoryRecord,
     MemoryRef,
     ReadScope,
@@ -395,7 +394,7 @@ class WindowedActionSkillProcessor(SpaceProcessor):
                             continue
                         record = MemoryRecord(
                             MemoryRef(space, slot_mid, version + 1),
-                            Layer.SKILL,
+                            "skill",
                             title,
                             access.principal_id,
                             access.principal_id,
@@ -475,7 +474,7 @@ class ActiveSkillRetriever(Retriever):
     ) -> tuple[Candidate, ...]:
         if limit < 1 or allowed == frozenset():
             return ()
-        headers = await self.store.memory_headers(access, layer=Layer.SKILL, allowed_refs=allowed)
+        headers = await self.store.memory_headers(access, layer="skill", allowed_refs=allowed)
         if not headers:
             return ()
         query_tokens = set(_TOKEN_RE.findall(query.lower()))

@@ -1,6 +1,6 @@
 """以真实来源引用发布重叠会话窗口，验证角色语境对召回的作用。"""
 
-from best_memory import Layer, MemoryRecord, MemoryRef, Revision, SourceRef
+from best_memory import MemoryRecord, MemoryRef, Revision, SourceRef
 from best_memory.models import identity
 
 
@@ -25,7 +25,7 @@ async def publish_windows(memory, access, space, history, *, width=6, stride=4):
         memory_id = identity("conversation-window", *[ref.source_id for ref in refs])
         record = MemoryRecord(
             MemoryRef(space, memory_id, 1),
-            Layer.EPISODE,
+            "episode",
             "Conversation window",
             "Conversation participants",
             "Conversation participants",

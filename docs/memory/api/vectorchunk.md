@@ -8,7 +8,7 @@ title: VectorChunk · BestMemory API
 
 某个证据版本中一个分块的向量及字符范围，chunk_no 在该版本内标识分块。
 
-**数据类** · 分组：**回执、证据与分块** · Python：`from best_memory import VectorChunk` · TypeScript：`import { VectorChunk } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L455) · [返回 API 总览](../api)
+**数据类** · 分组：**回执、证据与分块** · Python：`from best_memory import VectorChunk` · TypeScript：`import { VectorChunk } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/models.py#L447) · [返回 API 总览](../api)
 
 ## 字段定义
 
