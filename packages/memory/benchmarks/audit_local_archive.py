@@ -25,7 +25,78 @@ def read_only(path):
     return sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)
 
 
+def history_db_path(directory):
+    """优先读取 TS 引擎的 memory.node.sqlite3，兼容历史 Python 的 memory.sqlite3。"""
+    ts_db = directory / "memory.node.sqlite3"
+    if ts_db.is_file():
+        return ts_db
+    return directory / "memory.sqlite3"
+
+
+def _has_table(db, name):
+    return db.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (name,)
+    ).fetchone() is not None
+
+
+def _reopen_ts_versions(db, directory, ref):
+    space = json.dumps([ref["space"]["tenant_id"], ref["space"]["space_id"]], separators=(",", ":"))
+    if "source_id" in ref:
+        obj = json.dumps(["source", ref["connection_id"], ref["source_id"]], separators=(",", ":"))
+        vid = json.dumps([space, obj, ref["source_version"]], separators=(",", ":"))
+    else:
+        obj = json.dumps(["memory", ref["memory_id"]], separators=(",", ":"))
+        vid = json.dumps([space, obj, ref["version"]], separators=(",", ":"))
+    row = db.execute(
+        "SELECT data FROM versions WHERE space=? AND object=? AND id=? AND withdrawn=0",
+        (space, obj, vid),
+    ).fetchone()
+    if row is None:
+        raise ValueError("A delivered TS version is missing or withdrawn")
+    payload = json.loads(row[0])
+    if "source_id" in ref:
+        content = payload.get("text")
+        speaker = payload.get("speaker") or ""
+        subject = speaker
+        at = payload.get("occurredAt")
+        ordinal = (payload.get("locator") or {}).get("ordinal")
+        valid_from = valid_until = None
+    else:
+        content = payload.get("content")
+        file_key = payload.get("fileKey")
+        digest = payload.get("contentHash")
+        if file_key:
+            if file_key != f"{digest}.md" or not digest or len(digest) != 64:
+                raise ValueError("Invalid body name")
+            path = directory / "bodies" / file_key
+            if path.is_symlink():
+                raise ValueError("Unexpected body symlink")
+            original = path.read_bytes()
+            if sha256(original).hexdigest() != digest:
+                raise ValueError("Body digest mismatch")
+            content = original.decode("utf-8")
+        subject = payload.get("subject") or ""
+        speaker = payload.get("speaker") or ""
+        at = payload.get("occurredAt")
+        ordinal = None
+        valid_from = payload.get("validFrom")
+        valid_until = payload.get("validUntil")
+    if content is None:
+        raise ValueError("A delivered version lacks retained content")
+    return SimpleNamespace(
+        text=content,
+        subject=subject,
+        speaker=speaker,
+        occurred_at=datetime.fromisoformat(at.replace("Z", "+00:00")) if at else None,
+        ordinal=ordinal,
+        valid_from=valid_from,
+        valid_until=valid_until,
+    )
+
+
 def reopen(db, directory, ref):
+    if not _has_table(db, "source_versions") and _has_table(db, "versions"):
+        return _reopen_ts_versions(db, directory, ref)
     scope = ref["space"]["tenant_id"], ref["space"]["space_id"]
     ordinal = None
     valid_from = valid_until = None

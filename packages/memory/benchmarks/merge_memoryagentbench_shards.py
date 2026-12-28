@@ -397,11 +397,11 @@ def regrade(protocol, rows, upstream, config_path, dataset, *, planning_audit=No
                                                 or hashlib.sha256(context.encode()).hexdigest() != arm["context_sha256"]):
                         raise ValueError("Captured candidate context differs from receipt")
                     if collect_delivery:
-                        from audit_local_archive import read_only, reopen_evidence, verify_delivery_groups
+                        from audit_local_archive import history_db_path, read_only, reopen_evidence, verify_delivery_groups
 
                         verify_delivery_groups(saved["evidence"])
                         candidates = []
-                        with closing(read_only(history / "memory.sqlite3")) as db:
+                        with closing(read_only(history_db_path(history))) as db:
                             for item in saved["evidence"]:
                                 ref = item["ref"]
                                 if ref["space"] != {"tenant_id": "evaluation", "space_id": case}:

@@ -21,7 +21,6 @@ import {
   inverseFrequencyQueryScores,
   jsonObjectFields,
   mergeTextSpans,
-  sourcePassageSpans,
   terms,
 } from "../text.mjs";
 import { sessionLocator } from "./common.mjs";
@@ -29,6 +28,28 @@ import { TermFeatures } from "./retrieval-base.mjs";
 
 const NL = String.fromCharCode(10);
 const CR = String.fromCharCode(13);
+const BS = String.fromCharCode(92);
+const PASSAGE_BOUNDARY_RE = new RegExp(
+  NL + "+|(?<=[。！？!?])|(?<=[" + BS + "p{L}]{2}" + BS + ".)" + BS + "s+",
+  "gu",
+);
+
+function* linkedPassageRanges(body: string): Generator<TextSpan> {
+  let start = 0;
+  const text = body + NL;
+  PASSAGE_BOUNDARY_RE.lastIndex = 0;
+  for (const m of text.matchAll(PASSAGE_BOUNDARY_RE)) {
+    const end = m.index ?? 0;
+    const resume = end + m[0].length;
+    if (end > start && body.slice(start, end).trim()) {
+      yield { startChar: start, endChar: end };
+    }
+    start = resume;
+  }
+  if (start < body.length && body.slice(start).trim()) {
+    yield { startChar: start, endChar: body.length };
+  }
+}
 
 function median(values: readonly number[]): number {
   if (!values.length) return 0;
@@ -465,7 +486,7 @@ export class LinkedPassageFilter implements PassageFilter {
 
     for (const [key, { ref, chunks }] of passages) {
       for (const chunk of chunks) {
-        for (const local of sourcePassageSpans(chunk.text)) {
+        for (const local of linkedPassageRanges(chunk.text)) {
           const text = chunk.text.slice(local.startChar, local.endChar);
           const tokens = this.features.extract(text);
           if (!tokens.size) continue;
