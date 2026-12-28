@@ -728,6 +728,8 @@ python3 benchmarks/native_slice_ledger.py --coverage --paired-test --missing-pai
 
 组 70 的同设置补跑已结束，**0/7** 位旅行者共同有效。Hy-Memory 的最后一个请求用完 **32,768** token 上限，回执记录的终止原因为 `length`，正文及工具调用均为空。该次结果 `ts-travel-native-frozen-retry-shard00.3r61aaio/shard-00/travel.json` 的 SHA-256 为 `6a283018ef8dc18c4b66a8e201085944e2e8adee6f14886457542d5479e1fe33`。实验分支 `7b2b339` 为两臂提供可选的一次同请求补发，保持原始模板、生成参数与工具。新分片使用原冻结 TypeScript SDK、VFS 和工厂树，在干净的适配器提交 `2d47847` 上运行。队列为 `ts-travel-empty-length-retry-clean-group70.mQ1CbHcA`。
 
+新分片的网关前缀经 `audit_agent_generation` 独立复核。Hy-Memory 的一次 `length` 响应无正文且无工具调用。补发请求摘要相同，响应返回 **10** 个工具调用和 **215** 字符正文。TypeScript 臂有一次既有 `stop` 空回包补发，恢复后返回 **2,051** 字符正文。两侧分别核验了 **15** 和 **16** 条网关记录。此时组 70 暂无完整配对行。复核回执 `ts-travel-empty-length-gateway-audit.K8l6Yva4/verified.json` 的 SHA-256 为 `10b9d7deb3c2ce8b27a6425630557adfd4a91ad8cc6c4c78af620c99d499342e`。
+
 ### MemoryArena Search 共享生成限流
 
 Search 原生入口将 Agent、官方裁判和 TypeScript SDK 的模型调用接入同一个共享限流。参考原队列冻结的公开开发池、`2026-W52` 轮换和 `qwen38-27b@2.0.1` 预设，在保留 `950d17e` SDK、VFS、工厂树的干净运行器 `0dd3f12` 上开始与原生 BM25 配对。计划 **110 组**。首个网关快照有 **11/11** 个请求正常返回，当时的共享上限为 **2** 个在途请求。题单、答题模板、原生裁判与取证预算沿用原计划。
@@ -888,6 +890,10 @@ Shopping 评估入口在执行下一臂前和提交整组检查点后确认原�
 `7db73bf` 的 TypeScript 技能检索按已索引的标题、主体和正文匹配查询。使用外部正文卷时沿用同一份词法索引。读空间、精确引用白名单和当前记录约束继续由 SDK 处理。内联、文件持久化、权限收窄和撤回均有回归用例。
 
 在 24 取 ALFWorld 公开开发评测同一份 115 局回执。110 局实际交付了多条技能。仅比较各局已交付的精确版本与原始检索查询，所涉及的 58 个技能版本均有词法索引且正文在文件卷中。正文索引改变了 79/110 局的技能匹配顺序，其中 67/110 局的首位发生变化。这是排序诊断，最终交付和原生成功率由冻结的 `check-20` 配对检验。诊断回执 `ts-alfworld-indexed-skill-audit.VcR13JCC/verified.json` 的 SHA-256 为 `ddaa0e92310867c6b929e4de89126653c03d6064181040082e9b083abd452dc3`。原生候选预检 `ts-alfworld-skill-body.a3J6mYx4` 已通过，配对 SkillNudge + streamICL。
+
+该轮 `check-20` 采用 `2026-W52` 冻结顺序，从空记忆开始。**20/20** 对共同有效，TypeScript **12/20（60.00%）**，同批 SkillNudge + streamICL **14/20（70.00%）**，相差 **−10.00** 个百分点，逐局 **1 胜、16 平、3 负**。离线重放 **40** 条原生轨迹并核对候选侧 **264** 条工具执行收件。候选在 **15/20** 局实际交付了技能，共 **30** 条。筛选仅包含该排序装配和同期原生竞品。
+
+`ts-alfworld-skill-body-independent.tfIaA70z/alfworld-snapshot.json` 的 SHA-256 为 `ec9e9a6d0a9423199d84bd3ab83340d6ab4ad064db4836afeb2fce82f1a5702b`，同目录 `verified.json` 为 `9510870e62e1b31f4c24600e8608c00e2b606f451bd2bb03ad91b29a8aaa0df8`。实际装配记录的配置摘要为 `7e958a582c753d5d01b51b54c04daa98ffedef8ff47d219fb8141d752cabbfa0`。
 
 
 #### 提前核验 LongMemEval-S 的 TypeScript 归档与原生对照
