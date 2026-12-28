@@ -7,6 +7,7 @@ import {
   SourceRef,
   SpaceRef,
   compact,
+  compactFrontier,
   readFacts,
   factPaths,
   resolveContext,
@@ -151,6 +152,66 @@ test("hierarchical summaries persist exact dependencies, deduplicate and withdra
   assert.equal(calls, 4);
   await engine.observe(grant, space, [withdraw(others[1])]);
   assert.equal(await engine.readEvidence(grant, root), undefined);
+});
+test("summary frontier keeps ordered lineage, retains a fitting suffix and counts JSON escapes", async (t) => {
+  const engine = await open(t);
+  const inputs = [source("b", 'a"😀'), source("c", "bb"), source("d", "cc")];
+  await engine.observe(grant, space, inputs);
+  const refs = inputs.map((item) => item.ref);
+  const prompts = [];
+  const model = {
+    async complete(_, prompt) {
+      prompts.push(JSON.parse(prompt));
+      return "mix";
+    },
+  };
+  const options = { generation: "frontier", fanout: 2 };
+  const budget = { limit: 2, maxChars: 5 };
+  const firstPairSize = [
+    ...JSON.stringify({ texts: ['a"😀', "bb"], target: null }),
+  ].length;
+  const frontier = await compactFrontier(
+    engine,
+    grant,
+    refs,
+    model,
+    { ...options, maxInputChars: firstPairSize },
+    budget,
+  );
+  const evidence = await engine.readEvidenceBatch(grant, frontier);
+  assert.deepEqual(
+    evidence.map((item) => item.text),
+    ["mix", "cc"],
+  );
+  assert.deepEqual(
+    evidence.flatMap((item) => item.sources),
+    structuredClone(refs),
+  );
+  assert.deepEqual(prompts, [{ texts: ['a"😀', "bb"], target: null }]);
+  assert.deepEqual(
+    await compactFrontier(engine, grant, refs, model, options, budget),
+    frontier,
+  );
+  assert.equal(prompts.length, 1);
+  await assert.rejects(
+    compactFrontier(
+      engine,
+      grant,
+      refs.slice(0, 2),
+      model,
+      { ...options, maxInputChars: firstPairSize - 1 },
+      { limit: 1, maxChars: 5 },
+    ),
+    SummaryInputBudgetError,
+  );
+  assert.equal(prompts.length, 1);
+  await engine.observe(grant, space, [withdraw(inputs[0])]);
+  await assert.rejects(
+    compactFrontier(engine, grant, refs, model, options, budget),
+    PermissionDenied,
+  );
+  assert.equal(await engine.readEvidence(grant, frontier[0]), undefined);
+  assert.equal((await engine.readEvidence(grant, frontier[1])).text, "cc");
 });
 test("context lifetime, precedence, UTF-8 spans, whole-item budgets and ambiguity", async (t) => {
   const engine = await open(t);

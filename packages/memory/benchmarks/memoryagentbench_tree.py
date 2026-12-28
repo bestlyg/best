@@ -8,19 +8,34 @@ from best_memory.models import identity
 from best_memory.plugins.consolidation import BalancedGrouping, SummaryConfig, TreeConsolidator
 from best_memory.ports import Model
 from omni_dialogue import atomic_json, digest
+from ts_candidate import TsBestMemoryApp
 
 
 DETAIL_TREE = "expanded-tree"
-TREE_PROFILES = {"ordered-tree": None, "balanced-tree": "balanced.groups", DETAIL_TREE: None}
+TS_TREE = "ts-ordered-tree"
+TREE_PROFILES = {"ordered-tree": None, "balanced-tree": "balanced.groups", DETAIL_TREE: None, TS_TREE: None}
+MEMORY_ROOT = Path(__file__).resolve().parents[1]
 
 
 def tree_protocol(model, arms):
     """冻结聚合算法、模型和输入输出上限。"""
-    return {"grouping": {arm: TREE_PROFILES[arm] for arm in arms if arm in TREE_PROFILES},
+    protocol = {"grouping": {arm: TREE_PROFILES[arm] for arm in arms if arm in TREE_PROFILES},
             "expand_to_budget": {arm: arm == DETAIL_TREE for arm in arms if arm in TREE_PROFILES},
             "reuse": "case-request-sha256-v1", "generation": f"{model}:ordered-v1", "fanout": 12, "max_input_chars": 180000,
-            "max_tokens": 1024, "adapter_sha": digest(Path(__file__)),
-            "consolidator_sha": digest(Path(__file__).parents[1] / "src/best_memory/plugins/consolidation.py")}
+            "max_tokens": 1024, "adapter_sha": digest(Path(__file__))}
+    if TS_TREE in arms:
+        protocol["typescript"] = {
+            "preset": "default",
+            "text_retry_max_tokens": 2048,
+            "bridge_sha": digest(MEMORY_ROOT / "typescript/src/eval-bridge.mts"),
+            "consolidator_sha": digest(MEMORY_ROOT / "typescript/src/consolidation.mts"),
+            "proxy_sha": digest(MEMORY_ROOT / "benchmarks/ts_candidate.py"),
+        }
+    if set(arms) & (TREE_PROFILES.keys() - {TS_TREE}):
+        source = MEMORY_ROOT / "python/src/best_memory/plugins/consolidation.py"
+        protocol["consolidator_sha"] = digest(source if source.is_file() else
+                                              MEMORY_ROOT / "src/best_memory/plugins/consolidation.py")
+    return protocol
 
 
 class SummaryJournal(Model):
@@ -69,11 +84,6 @@ async def build_tree(case, chunks, protocol, journal, profile):
     cfg = protocol["ordered_tree"]
     if cfg != tree_protocol(protocol["model"], protocol["arms"]):
         raise ValueError("Unexpected tree protocol")
-    tree = TreeConsolidator(
-        SummaryConfig(cfg["generation"], cfg["fanout"], cfg["max_input_chars"],
-                      expand_to_budget=cfg["expand_to_budget"][profile]),
-        journal, grouping=BalancedGrouping() if cfg["grouping"][profile] == "balanced.groups" else None,
-    )
     space = SpaceRef("evaluation", case)
     spaces = frozenset({space})
     access = AccessContext("evaluation", case, spaces, spaces)
@@ -81,17 +91,35 @@ async def build_tree(case, chunks, protocol, journal, profile):
               for i, text in enumerate(chunks)]
     limit = min(len(inputs), protocol["limit"])
     headers = sum(len(f"Memory {i + 1}:\n\n") + 1 for i in range(limit))
-    async with create_memory(formation=True) as engine:
-        receipts = await engine.observe(access, space, inputs)
-        refs = [receipt.ref for receipt in receipts if isinstance(receipt.ref, MemoryRef)]
-        if len(refs) != len(inputs):
-            raise ValueError("Incomplete episode formation")
-        nodes = await tree.compact(engine, access, refs, limit=limit, budget=protocol["budget"] - headers)
-        if journal.cursor != len(journal.entries):
-            raise ValueError("Unused summary generations")
-        evidence = [await engine.read_evidence(access, ref) for ref in nodes]
-        if [ref for item in evidence for ref in item.sources] != [source.ref for source in inputs]:
-            raise ValueError("Summary lineage no longer covers ordered input")
-        candidates = [(item.ref.memory_id, item.text) for item in evidence]
-        lineage = {item.ref.memory_id: [s.source_id for s in item.sources] for item in evidence}
-        return candidates, lineage
+    budget = protocol["budget"] - headers
+    if profile == TS_TREE:
+        async with TsBestMemoryApp(packages_root=MEMORY_ROOT.parent, preset=cfg["typescript"]["preset"],
+                                   model=journal) as app:
+            await app.engine.observe(access, space, inputs)
+            evidence = await app.engine.compact_frontier(
+                access, [source.ref for source in inputs], generation=cfg["generation"], fanout=cfg["fanout"],
+                max_input_chars=cfg["max_input_chars"], limit=limit, max_chars=budget,
+            )
+    else:
+        tree = TreeConsolidator(
+            SummaryConfig(cfg["generation"], cfg["fanout"], cfg["max_input_chars"],
+                          expand_to_budget=cfg["expand_to_budget"][profile]),
+            journal, grouping=BalancedGrouping() if cfg["grouping"][profile] == "balanced.groups" else None,
+        )
+        async with create_memory(formation=True) as engine:
+            receipts = await engine.observe(access, space, inputs)
+            refs = [receipt.ref for receipt in receipts if isinstance(receipt.ref, MemoryRef)]
+            if len(refs) != len(inputs):
+                raise ValueError("Incomplete episode formation")
+            nodes = await tree.compact(engine, access, refs, limit=limit, budget=budget)
+            evidence = [await engine.read_evidence(access, ref) for ref in nodes]
+    if (journal.cursor != len(journal.entries) or len(evidence) > limit
+            or sum(len(item.text) for item in evidence) > budget):
+        raise ValueError("Summary generations or delivery budget differ")
+    if [ref for item in evidence for ref in item.sources] != [source.ref for source in inputs]:
+        raise ValueError("Summary lineage no longer covers ordered input")
+    candidates = [(item.ref.memory_id if isinstance(item.ref, MemoryRef)
+                   else f"source:{item.ref.source_id}", item.text) for item in evidence]
+    lineage = {identifier: [source.source_id for source in item.sources]
+               for (identifier, _), item in zip(candidates, evidence, strict=True)}
+    return candidates, lineage

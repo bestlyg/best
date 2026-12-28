@@ -36,7 +36,7 @@ from product_baseline import EVIDENCE_PROFILES, PAIRED_EVIDENCE, PRODUCT, evalua
 from passage_choices import choice_record, replay_passage_choice
 from benchmark_order import ARM_ORDER, candidate_first_questions, hash_key
 from memoryagentbench_summary import JUDGE_RUNTIME, SUMMARY_METRIC, SummaryJudge
-from memoryagentbench_tree import TREE_PROFILES, SummaryJournal, build_tree, tree_protocol
+from memoryagentbench_tree import TREE_PROFILES, TS_TREE, SummaryJournal, build_tree, tree_protocol
 from omni_dialogue import (
     EXPANDED_COMPOSE, FEEDBACK_COMPOSE, MODEL_PASSAGE_OPTIONS, SUPPORT_REVIEW,
     SESSION_COMPOSE, SESSION_COMPOSERS, SUPPORT_COMPOSE,
@@ -631,8 +631,11 @@ async def run(args, config, cases, selected, protocol, official, candidate_first
                             elif arm in TREE_PROFILES:
                                 stage = "formation"
                                 if arm not in tree_results:
+                                    tree_settings = protocol["ordered_tree"]
                                     generator = OpenAIModel(client, args.model,
-                                        max_tokens=protocol["ordered_tree"]["max_tokens"],
+                                        max_tokens=tree_settings["max_tokens"],
+                                        text_retry_max_tokens=(tree_settings["typescript"]["text_retry_max_tokens"]
+                                                               if arm == TS_TREE else None),
                                         extra_body={"chat_template_kwargs": {"enable_thinking": False}})
                                     directory = args.output.with_suffix(".trees")
                                     directory.mkdir(exist_ok=True)

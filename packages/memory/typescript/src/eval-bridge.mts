@@ -14,6 +14,7 @@ import {
   SpaceRef,
   WaitFor,
   assemble,
+  compactFrontier,
   planBuiltinPreset,
   presetRegistry,
   ActionCompletion,
@@ -439,6 +440,21 @@ async function handleRequest(req: RpcRequest): Promise<unknown> {
     await activeSession.close();
     activeSession = null;
     return { ok: true };
+  }
+
+  if (method === "compact_frontier") {
+    const access = toScope(params.access as Record<string, unknown>) as AccessContext;
+    const refs = (params.refs as Record<string, unknown>[]).map(toRef);
+    const frontier = await compactFrontier(
+      engine, access, refs, createHostModel(),
+      {
+        generation: String(params.generation),
+        fanout: Number(params.fanout),
+        maxInputChars: Number(params.max_input_chars),
+      },
+      { limit: Number(params.limit), maxChars: Number(params.max_chars) },
+    );
+    return (await engine.readEvidenceBatch(access, frontier)).map(fromEvidence);
   }
 
   if (method === "observe") {
