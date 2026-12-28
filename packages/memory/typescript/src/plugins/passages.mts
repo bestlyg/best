@@ -502,20 +502,18 @@ export class LinkedPassageFilter implements PassageFilter {
 
     const pickDiverse = (
       scores: Map<number, number>,
+      termWeights: ReadonlyMap<string, number>,
       quota: number,
       origins?: Map<number, number>,
     ) => {
       const covered = new Map<string, number>();
       const usedOrigins = new Map<number, number>();
-      // Exact branch-and-bound: since discount <= 1 and origin penalty <= 1,
-      // adjustedScore(i) <= rawScore(i). Scanning in descending rawScore order
-      // and stopping once rawScore <= bestScore yields the exact same argmax
-      // in a tiny fraction of the iterations on long 262K+ histories.
       const ordered = [...scores.entries()].sort(
         (a, b) => b[1] - a[1] || a[0] - b[0],
       );
       const removed = new Set<number>();
       const chosen: number[] = [];
+      const hasTermWeights = termWeights.size > 0;
       while (chosen.length < quota && removed.size < ordered.length) {
         let bestIdx = -1;
         let bestScore = -1;
@@ -524,16 +522,18 @@ export class LinkedPassageFilter implements PassageFilter {
           if (removed.has(i)) continue;
           if (raw <= bestScore) break;
           let score = raw;
-          let denom = 0;
-          let disc = 0;
-          for (const t of units[i].tokens) {
-            const w = weights.get(t) ?? 0;
-            if (w > 0) {
-              denom += w;
-              disc += w / (1 + (covered.get(t) ?? 0));
+          if (hasTermWeights) {
+            let denom = 0;
+            let disc = 0;
+            for (const t of units[i].tokens) {
+              const w = termWeights.get(t);
+              if (w !== undefined && w > 0) {
+                denom += w;
+                disc += w / (1 + (covered.get(t) ?? 0));
+              }
             }
+            if (denom > 0) score *= disc / denom;
           }
-          if (denom > 0) score *= disc / denom;
           if (origins) {
             score /= 1 + (usedOrigins.get(origins.get(i) ?? i) ?? 0);
           }
@@ -545,8 +545,12 @@ export class LinkedPassageFilter implements PassageFilter {
         if (bestIdx < 0) break;
         removed.add(bestIdx);
         chosen.push(bestIdx);
-        for (const t of units[bestIdx].tokens) {
-          covered.set(t, (covered.get(t) ?? 0) + 1);
+        if (hasTermWeights) {
+          for (const t of units[bestIdx].tokens) {
+            if (termWeights.has(t)) {
+              covered.set(t, (covered.get(t) ?? 0) + 1);
+            }
+          }
         }
         if (origins) {
           const orig = origins.get(bestIdx) ?? bestIdx;
@@ -556,10 +560,15 @@ export class LinkedPassageFilter implements PassageFilter {
       return chosen;
     };
 
+    const queryWeights = new Map<string, number>();
+    for (const t of queryTerms) {
+      const w = weights.get(t);
+      if (w !== undefined) queryWeights.set(t, w);
+    }
     const anchors = this.diversifyAnchors
-      ? pickDiverse(anchorScores, this.anchors)
+      ? pickDiverse(anchorScores, queryWeights, this.anchors)
       : [...anchorScores.entries()]
-          .sort((a, b) => b[1] - a[1])
+          .sort((a, b) => b[1] - a[1] || a[0] - b[0])
           .slice(0, this.anchors)
           .map(([i]) => i);
 
@@ -571,12 +580,13 @@ export class LinkedPassageFilter implements PassageFilter {
     const origins = new Map<number, number>(anchors.map((i) => [i, i]));
     let remainingLinks = this.links;
 
-    for (let hop = 0; hop < this.hops && remainingLinks > 0 && frontier.size; hop++) {
+    for (let rounds = this.hops; rounds > 0 && remainingLinks > 0 && frontier.size; rounds--) {
       const linkTerms = new Map<string, { weight: number; origin: number }>();
-      for (const [idx] of frontier) {
+      for (const [idx, frontierScore] of frontier) {
         for (const t of units[idx].tokens) {
           if (seen.has(t)) continue;
-          const w = weights.get(t) ?? 0;
+          if ((frequency.get(t) ?? 0) <= 1) continue;
+          const w = frontierScore * (weights.get(t) ?? 0);
           const cur = linkTerms.get(t);
           if (!cur || w > cur.weight) {
             linkTerms.set(t, { weight: w, origin: origins.get(idx) ?? idx });
@@ -603,28 +613,37 @@ export class LinkedPassageFilter implements PassageFilter {
           }
         }
         if (sum > 0) {
-          related.set(i, sum / Math.sqrt(u.tokens.size));
+          related.set(
+            i,
+            (sum * (1 + (anchorScores.get(i) ?? 0))) / Math.sqrt(u.tokens.size),
+          );
           candOrigin.set(i, bestOrig);
         }
       });
       if (!related.size) break;
-      const quota = Math.min(remainingLinks, related.size);
+      const quota = Math.min(Math.ceil(remainingLinks / rounds), related.size);
+      const bridgeWeights = this.diversifyLinks
+        ? new Map([...linkTerms.entries()].map(([t, info]) => [t, info.weight]))
+        : new Map<string, number>();
       const picked =
         this.diversifyLinks || this.diversifyLinkOrigins
           ? pickDiverse(
               related,
+              bridgeWeights,
               quota,
               this.diversifyLinkOrigins ? candOrigin : undefined,
             )
           : [...related.entries()]
-              .sort((a, b) => b[1] - a[1])
+              .sort((a, b) => b[1] - a[1] || a[0] - b[0])
               .slice(0, quota)
               .map(([i]) => i);
+      if (!picked.length) break;
+      const topScore = related.get(picked[0]) || 1;
       const nextFrontier = new Map<number, number>();
       for (const i of picked) {
         selected.add(i);
         origins.set(i, candOrigin.get(i) ?? i);
-        nextFrontier.set(i, related.get(i) ?? 0);
+        nextFrontier.set(i, (related.get(i) ?? 0) / topScore);
       }
       frontier = nextFrontier;
       remainingLinks -= picked.length;

@@ -236,7 +236,7 @@ function* sourceSentenceEnds(
     if (namePeriods.has(end)) continue;
     if (
       SOURCE_LIST_MARKER_RE.test(text.slice(cur, end)) &&
-      SOURCE_INLINE_CONTENT_RE.test(text.slice(end, stop))
+      SOURCE_INLINE_CONTENT_RE.test(text.slice(end, Math.min(stop, end + 64)))
     ) {
       continue;
     }

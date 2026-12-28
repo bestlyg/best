@@ -513,7 +513,7 @@ async function handleRequest(req: RpcRequest): Promise<unknown> {
     const elapsedMs = performance.now() - started;
     return {
       evidence: evidence.map(fromEvidence),
-      timings_ms: { total: elapsedMs },
+      timings_ms: { total: [elapsedMs] },
     };
   }
 
