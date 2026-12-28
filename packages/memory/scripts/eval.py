@@ -514,7 +514,7 @@ def main():
             and "--local-archive" not in native):
         native.append("--local-archive")
     if args.generation_gate:
-        if (not panels or selected - (DIALOGUE | MAB_PANELS | {"alfworld", "db", "os", "travel", "shopping"})
+        if (not panels or selected - (DIALOGUE | MAB_PANELS | {"alfworld", "db", "os", "travel", "shopping", "search"})
                 or (selected & {"alfworld", "db", "os", "travel", "shopping"} and not args.auxiliary_config)
                 or args.evidence_only):
             parser.error("Generation admission requires supported online panels and auxiliary models")
