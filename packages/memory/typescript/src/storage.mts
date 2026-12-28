@@ -464,6 +464,13 @@ export class SQLiteSemanticStore {
     scope: ReadScope,
     refs: readonly SourceRef[],
   ): Map<string, string> {
+    return this.indexedTerms(scope, refs);
+  }
+  /** @internal Read indexed terms for exact references. Callers select current candidates first. */
+  indexedTerms(
+    scope: ReadScope,
+    refs: readonly Ref[],
+  ): Map<string, string> {
     const out = new Map<string, string>();
     const stmt = this.#db.prepare(
       "SELECT body FROM lexical WHERE space=? AND id=?",

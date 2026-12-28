@@ -32,6 +32,7 @@ import {
 } from "../ports.mjs";
 import type { SQLiteSemanticStore } from "../storage.mjs";
 import type { MemoryEngine } from "../engine.mjs";
+import { terms } from "../text.mjs";
 import {
   type ExecutionFeedback,
   type MemoryUsage,
@@ -45,7 +46,6 @@ export const FEEDBACK_LAYER = "feedback";
 export const SKILL_SLOT_CLAIM = "action.skill.slot";
 const ACTION_SOURCES_CLAIM = "execution.action_sources";
 const ACTION_RECEIPTS_CLAIM = "execution.action_receipts";
-const SKILL_TOKEN_RE = /[a-z0-9_]+|[\u4e00-\u9fff]/gu;
 const NL = String.fromCharCode(10);
 const CR = String.fromCharCode(13);
 const LINE_SPLIT_RE = new RegExp(CR + "?" + NL);
@@ -956,29 +956,20 @@ export class ActiveSkillRetriever implements Retriever {
     allowedRefs?: readonly Ref[],
   ): Promise<Candidate[]> {
     if (limit < 1 || (allowedRefs && !allowedRefs.length)) return [];
-    const refs = this.store.candidates(scope, allowedRefs);
-    const skillRecords: MemoryRecord[] = [];
-    for (const ref of refs) {
-      if (isSource(ref)) continue;
-      const rec = this.store.get(ref) as MemoryRecord | undefined;
-      if (rec && !rec.withdrawn && rec.layer === "skill") {
-        skillRecords.push(rec);
-      }
-    }
-    if (!skillRecords.length) return [];
-    const queryTokens = new Set(query.toLowerCase().match(SKILL_TOKEN_RE) ?? []);
+    const skills = this.store.memoryHeaders(scope, "skill", allowedRefs);
+    if (!skills.length) return [];
+    const indexed = this.store.indexedTerms(scope, skills.map(([ref]) => ref));
+    const queryTokens = new Set(terms(query));
     const scored: { score: number; memoryId: string; ref: MemoryRef }[] = [];
-    for (const rec of skillRecords) {
-      const text = `${rec.title} ${rec.content ?? ""}`.toLowerCase();
-      const docTokens = new Set(text.match(SKILL_TOKEN_RE) ?? []);
-      let overlap = 0;
-      if (queryTokens.size && docTokens.size) {
-        let shared = 0;
-        for (const t of queryTokens) if (docTokens.has(t)) shared++;
-        overlap = shared / queryTokens.size;
+    for (const [ref, , title] of skills) {
+      const docTokens = new Set(terms(indexed.get(refKey(ref)) ?? title));
+      let shared = 0;
+      for (const token of queryTokens) {
+        if (docTokens.has(token)) shared++;
       }
+      const overlap = queryTokens.size ? shared / queryTokens.size : 0;
       const score = Math.min(1.0, this.baseScore + (1.0 - this.baseScore) * overlap);
-      scored.push({ score, memoryId: rec.ref.memoryId, ref: rec.ref });
+      scored.push({ score, memoryId: ref.memoryId, ref });
     }
     scored.sort((a, b) => b.score - a.score || a.memoryId.localeCompare(b.memoryId));
     const cap = Math.min(limit, this.maxSkills);

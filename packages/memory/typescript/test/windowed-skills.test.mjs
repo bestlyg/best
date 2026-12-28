@@ -1,9 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
   AccessContext,
   ActionExampleComposer,
   ActiveSkillRetriever,
+  BestMemory,
+  refKey,
   BudgetComposer,
   MemoryEngine,
   MemoryRef,
@@ -150,4 +155,60 @@ test("WindowedActionSkillProcessor, ActiveSkillRetriever, and ActionExampleCompo
     ["skill", "example", "source"],
   );
   assert.equal(out[1].ref.memoryId, "ex-high");
+});
+
+test("active skill ordering uses indexed body terms with inline and file-backed storage", async () => {
+  const root = await mkdtemp(join(tmpdir(), "best-skill-refs-"));
+  try {
+    for (const options of [{}, { storageRoot: root }]) {
+      const app = await new BestMemory(options).start();
+      try {
+        const { engine } = app;
+        const space = new SpaceRef("tenant", "maintenance");
+        const access = new AccessContext("tenant", "operator", [space], [space]);
+        const source = new SourceRef(space, "inline", "guide", "1");
+        await engine.observe(access, space, [{ ref: source, speaker: "operator", text: "Field notes" }]);
+        const records = [
+          { ref: new MemoryRef(space, "a", 1), content: "Label spare parts by shelf." },
+          { ref: new MemoryRef(space, "z", 1), content: "Calibrate the pressure sensor before replacement." },
+        ].map((record) => ({
+          ...record,
+          layer: "skill",
+          subject: "equipment",
+          speaker: "operator",
+          title: "Maintenance",
+          sources: [source],
+        }));
+        for (const record of records) {
+          await engine.publish(access, { record, expectedVersion: 0, operationId: record.ref.memoryId });
+        }
+        if (options.storageRoot)
+          assert.equal(engine.store.get(records[1].ref).content, null);
+        const retriever = new ActiveSkillRetriever(engine.store, { maxSkills: 1 });
+        const query = "pressure sensor";
+        const top = async (scope = access, allowed) =>
+          (await retriever.retrieve(query, scope, 10, allowed)).map(({ ref }) => refKey(ref));
+
+        assert.deepEqual(await top(), [refKey(records[1].ref)]);
+        assert.deepEqual(await top(access, [records[0].ref]), [refKey(records[0].ref)]);
+        assert.deepEqual(await top(access.narrow([])), []);
+        await engine.publish(access, {
+          expectedVersion: 1,
+          operationId: "withdraw-sensor",
+          record: {
+            ...records[1],
+            ref: new MemoryRef(space, "z", 2),
+            withdrawn: true,
+            content: null,
+            sources: [],
+          },
+        });
+        assert.deepEqual(await top(), [refKey(records[0].ref)]);
+      } finally {
+        await app.close();
+      }
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });

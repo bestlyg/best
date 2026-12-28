@@ -8,9 +8,9 @@
 | `ActionCompletion` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/experience.mts#L153) |
 | `ActionExampleComposer` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/experience.mts#L357) |
 | `ActionExampleCurator` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/experience.mts#L302) |
-| `ActionExampleTraceComposer` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/experience.mts#L993) |
+| `ActionExampleTraceComposer` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/experience.mts#L984) |
 | `ActionLessonCurator` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/experience.mts#L189) |
-| `ActionObservationExpander` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/experience.mts#L1015) |
+| `ActionObservationExpander` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/experience.mts#L1006) |
 | `ActionTraceRecorder` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/experience.mts#L142) |
 | `ActiveSkillRetriever` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/experience.mts#L936) |
 | `AdaptiveRouting` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/common.mts#L137) |
@@ -71,7 +71,7 @@
 | `DreamingOptions` | `type` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/dreaming.mts#L38) |
 | `DreamingProcessor` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/dreaming.mts#L520) |
 | `DreamingReport` | `type` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/dreaming.mts#L46) |
-| `EXECUTION_OUTCOME` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/experience.mts#L43) |
+| `EXECUTION_OUTCOME` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/experience.mts#L44) |
 | `EffectiveDelivery` | `type` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/delivery.mts#L82) |
 | `EligibilityPolicy` | `type` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/ports.mts#L236) |
 | `EmbeddingModel` | `type` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/ports.mts#L51) |
@@ -92,7 +92,7 @@
 | `ExcerptLocator` | `type` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/ports.mts#L159) |
 | `ExecutionFeedback` | `type` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/experience.mts#L16) |
 | `ExplicitCorrections` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/facts.mts#L78) |
-| `FEEDBACK_LAYER` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/experience.mts#L44) |
+| `FEEDBACK_LAYER` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/experience.mts#L45) |
 | `FactCorrectionCurator` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/facts.mts#L453) |
 | `FactCorrectionExpander` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/facts.mts#L426) |
 | `FactEvidence` | `type` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/facts.mts#L23) |
@@ -240,7 +240,7 @@
 | `ReviewProcessor` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/formation.mts#L345) |
 | `RevisionSelector` | `type` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/ports.mts#L298) |
 | `RowFactReviewer` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/facts.mts#L245) |
-| `SKILL_SLOT_CLAIM` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/experience.mts#L45) |
+| `SKILL_SLOT_CLAIM` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/experience.mts#L46) |
 | `SOURCE_LAYER` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/layer-graph.mts#L3) |
 | `SQLDirectoryProvider` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/views.mts#L41) |
 | `SQLiteFTSRetriever` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/retrieval-base.mts#L470) |
