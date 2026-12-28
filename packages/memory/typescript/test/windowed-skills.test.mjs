@@ -157,6 +157,39 @@ test("WindowedActionSkillProcessor, ActiveSkillRetriever, and ActionExampleCompo
   assert.equal(out[1].ref.memoryId, "ex-high");
 });
 
+test("action delivery keeps sources when a later skill cannot fit", async () => {
+  const space = new SpaceRef("tenant", "maintenance");
+  const sourceRef = new SourceRef(space, "inline", "note", "1");
+  const base = { subject: "equipment", speaker: "operator", score: 1, sources: [sourceRef] };
+  const source = { ...base, ref: sourceRef, title: "Log", text: "step log" };
+  const first = { ...base, ref: new MemoryRef(space, "first", 1), title: "Check", text: "Check", layer: "skill" };
+  const oversized = {
+    ...base, ref: new MemoryRef(space, "oversized", 1), title: "Oversized", text: "x".repeat(18), layer: "skill",
+  };
+  const composer = new ActionExampleComposer(new BudgetComposer({ layerLimits: { skill: 0 } }), { maxSkills: 2 });
+  const request = { budget: 17, limit: 5, cost: (item) => item.text.length };
+  assert.deepEqual(await composer.compose(request, [source, first, oversized]), [first, source]);
+});
+
+test("direct action insertion cannot replace grouped or request-only evidence", async () => {
+  const space = new SpaceRef("tenant", "maintenance");
+  const source = (id, text) => {
+    const ref = new SourceRef(space, "inline", id, "1");
+    return { ref, title: id, text, subject: "equipment", speaker: "operator", score: 1, sources: [ref] };
+  };
+  const opening = source("opening", "start");
+  const result = source("result", "state");
+  opening.deliveryGroup = [opening.ref, result.ref];
+  const requested = { ...source("requested", "id"), requestOnly: true };
+  const example = {
+    ...result, ref: new MemoryRef(space, "example", 1), layer: "example", title: "Example", text: "act",
+  };
+  const selected = [opening, result, requested];
+  const composer = new ActionExampleComposer({ compose: () => selected }, { allowDirectInsert: true });
+  const request = { budget: 12, limit: 5, cost: (item) => item.text.length };
+  assert.deepEqual(await composer.compose(request, [...selected, example]), selected);
+});
+
 test("active skill ordering uses indexed body terms with inline and file-backed storage", async () => {
   const root = await mkdtemp(join(tmpdir(), "best-skill-refs-"));
   try {
