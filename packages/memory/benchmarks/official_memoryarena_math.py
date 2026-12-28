@@ -182,13 +182,14 @@ def native_long_context_client(upstream: Path, *, logical_timestamps=False):
 
 
 EMPTY_STOP_RESPONSE = "EmptyStopResponse"
+EMPTY_LENGTH_RESPONSE = "EmptyLengthResponse"
 
 
 class GatewayChatClient:
     """保留原生 ChatCompletion 响应，适配宿主模型服务的输出预算与思考配置。"""
 
     def __init__(self, client, model, max_tokens, thinking, timeout=180, audit=None, receipt=None, generation_gate=None,
-                 temperature=0, retry_empty_stop=False):
+                 temperature=0, retry_empty_stop=False, retry_empty_length=False):
         self.client = client
         self.model = model
         self.max_tokens = max_tokens
@@ -198,7 +199,12 @@ class GatewayChatClient:
         self.receipt = receipt
         self.generation_gate = generation_gate
         self.temperature = temperature
-        self.retry_empty_stop = retry_empty_stop
+        self.empty_response_retries = {
+            reason: error for reason, error, enabled in (
+                ("stop", EMPTY_STOP_RESPONSE, retry_empty_stop),
+                ("length", EMPTY_LENGTH_RESPONSE, retry_empty_length),
+            ) if enabled
+        }
         self.chat = SimpleNamespace(completions=SimpleNamespace(create=self.create))
 
     def create(self, *, final_response=False, **kwargs):
@@ -241,12 +247,12 @@ class GatewayChatClient:
                         row.update(finish_reason=choice.finish_reason,
                                    visible_chars=len((choice.message.content or "").strip()),
                                    tool_calls=len(choice.message.tool_calls or ()))
-                        if (self.retry_empty_stop and not final_response and row["verified_response"]
-                                and choice.finish_reason == "stop" and not row["visible_chars"]
-                                and not row["tool_calls"]):
+                        retry_error = self.empty_response_retries.get(choice.finish_reason)
+                        if (retry_error and not final_response and row["verified_response"]
+                                and not row["visible_chars"] and not row["tool_calls"]):
                             row["verified_response"] = False
-                            row["error"] = EMPTY_STOP_RESPONSE
-                    if attempt or row.get("error") != EMPTY_STOP_RESPONSE:
+                            row["error"] = retry_error
+                    if attempt or row.get("error") not in self.empty_response_retries.values():
                         break
                 except (APIConnectionError, APIStatusError) as error:
                     row["error"] = type(error).__name__
