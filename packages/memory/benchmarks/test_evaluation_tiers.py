@@ -4183,6 +4183,19 @@ class FrozenProductRuntimeTests(unittest.IsolatedAsyncioTestCase):
 
 
 class EvaluationTierTests(unittest.TestCase):
+    def test_os_native_replay_accepts_only_the_exact_completed_prefix(self):
+        from replay_os_interaction import verify_sequence
+
+        panel = [18, 73, 4]
+        prefix = [{"index": 18}, {"index": 73}]
+        verify_sequence(panel, prefix, completed_prefix=True)
+        verify_sequence(panel, [*prefix, {"index": 4}], completed_prefix=False)
+        for records in ([], [{"index": 73}], [{"index": 18}, {"index": 4}], prefix * 2):
+            with self.subTest(records=records), self.assertRaisesRegex(ValueError, "frozen development sequence"):
+                verify_sequence(panel, records, completed_prefix=True)
+        with self.assertRaisesRegex(ValueError, "frozen development sequence"):
+            verify_sequence(panel, prefix, completed_prefix=False)
+
     """抽样、缓存和正式验收必须彼此隔离。"""
 
     def test_release_stage_keeps_full_development_scope_and_requires_frozen_controls(self):

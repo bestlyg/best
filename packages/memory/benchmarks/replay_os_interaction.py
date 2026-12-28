@@ -62,8 +62,15 @@ class ReplayShellSession(ShellToolSession):
         return SimpleNamespace(messages=[action])
 
 
+def verify_sequence(selected, rows, *, completed_prefix):
+    """Check the exact recorded prefix without changing the frozen task draw."""
+    expected = selected[:len(rows)] if completed_prefix else selected
+    if (completed_prefix and not rows) or [row["index"] for row in rows] != expected:
+        raise ValueError("Shell receipt differs from its frozen development sequence")
+
+
 def verify(args, receipt):
-    """复核固定开发前缀和当前实际加载的原生环境。"""
+    """复核固定开发题序和当前实际加载的原生环境。"""
     p = receipt["protocol"]
     rows = receipt["rows"]
     upstream = args.agentbench.resolve()
@@ -73,9 +80,10 @@ def verify(args, receipt):
     if (p["split"] != "dev" or screen["formal"] or p["images"] != IMAGES
             or p["upstream"] != panel["upstream"] or p["panel_sha"] != digest(args.panel)
             or p["panel"] != sample(draw, "os", panel["dev"], online=True)
-            or any(screen[key] != value for key, value in draw.selection.items())
-            or [row["index"] for row in rows] != p["panel"]):
+            or any(screen[key] != value for key, value in draw.selection.items())):
         raise ValueError("Shell receipt differs from its frozen development sequence")
+    completed_prefix = getattr(args, "completed_prefix", False)
+    verify_sequence(p["panel"], rows, completed_prefix=completed_prefix)
     runner = Path(sys.modules["official_os_interaction"].__file__)
     if (digest(runner) != p["harness_sha"]
             or any(digest(runner.with_name(name)) != expected for name, expected in p["adapters"].items())):
@@ -141,13 +149,23 @@ def verify(args, receipt):
                         counts[name] += int(arm["correct"])
         finally:
             runtime.run(close_controller(controller))
-    return {**counts, "attempted": len(rows), "auxiliary_receipts": calls, "changed_arms": changed_arms}
+    report = {**counts, "attempted": len(rows), "auxiliary_receipts": calls, "changed_arms": changed_arms}
+    if completed_prefix:
+        pairs = [(row["arms"]["best_memory"]["correct"], row["arms"][baseline]["correct"]) for row in rows]
+        valid = [(candidate, control) for candidate, control in pairs if type(candidate) is type(control) is bool]
+        report.update(planned=len(p["panel"]), completed_prefix=True,
+                      wins=sum(candidate and not control for candidate, control in valid),
+                      ties=sum(candidate == control for candidate, control in valid),
+                      losses=sum(control and not candidate for candidate, control in valid))
+    return report
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("agentbench", "panel", "receipt", "auxiliary-manifest", "output"):
         parser.add_argument(f"--{name}", required=True, type=Path)
+    parser.add_argument("--completed-prefix", action="store_true",
+                        help="Replay the nonempty recorded prefix of the frozen development panel")
     args = parser.parse_args()
     if args.output.exists():
         parser.error("Expected a new report path")
