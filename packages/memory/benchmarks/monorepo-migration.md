@@ -822,6 +822,8 @@ Shopping 评估入口在执行下一臂前和提交整组检查点后确认原�
 - 独立重放核对了 **302** 条行动轨迹、**1,258** 次动作和 **945** 条执行收件。复核器先核对 137 个冻结配对与全量快照逐条一致，再从同一 MySQL 夹具复核剩余 14 对。全量复核没有触发结果行顺序重试。
 - 全量文件 `ts-dbbench-prefix-audit.8VwGmCQ6/full.json` 的 SHA-256 为 `dd7c34934c521a45863a36511f66123e7c426b20e584cc9fad9395876807ed64`，独立复核 `independent-full.json` 为 `cc8bb73ade6332517ed0698b443977f4dbd6b4ff63ccf9e15a4d54142ad8b251`。实际装配摘要为 `03f954c199f8375233e930350b2ba508031e01419988216bd447c6d565ba249f`。
 
+原调度的自动复判使用 Omni Python 环境，因缺少 AgentRL 导入失败。单独使用已固定的 DBBench Python 环境和原 MySQL 镜像，从头复判同一份 SHA-256 的全量快照，通过 **302** 条轨迹、**1,258** 次动作和 **945** 条执行收件复核。再次得到 **116/151 对 113/151**、**8 胜、138 平、5 负**。两份复判对应同一批 **151** 个配对。`ts-dbbench-native-audit-frozen-env.XZN9hHWD/verified.json` SHA-256 为 `7f2a4c2fe39ad506d57aaf85a0e03a78c17e2daf191691bd89f5ca3dfb94b46f`。
+
 ### TypeScript OSBench 冻结前缀独立复核
 
 24 在 `ecb9f19` 上运行 TypeScript 内置 `qwen38-27b@2.0.1`。从 150 道冻结开发题中固定最先落盘的 **21** 道，按同一 `2026-W53` 题序在离线 Docker 环境重放 **42** 条原生轨迹，核对 **180** 次动作及全部官方判分。**21/21** 对共同有效，TypeScript 和同批原生 SkillNudge + streamICL 均为 **20/21（95.24%）**，逐题 **0 胜、21 平、0 负**。
@@ -843,6 +845,8 @@ Shopping 评估入口在执行下一臂前和提交整组检查点后确认原�
 `ts-osbench-native-prefix-next.0yBYxkzh/os-snapshot.json` 的 SHA-256 为 `001fcec94eaa27acaac58baa6319f112ae3d7af923fa9e544c64f9fc95dff614`，同目录的 `verified.json` 为 `0076b7db1e63050d374551ed132e54df708943938beb1bc416f48ca4ec45cdb6`。
 
 冻结前缀扩大到 **62/150** 题，前 48 条原始记录逐条一致。沿用评估原件绑定的 AgentRL Docker 运行时及依赖版本，离线重放 **124** 条轨迹和 **508** 次动作，**4** 条轨迹的工具观察逐字一致，所有终局状态和原生环境奖励一致。**62/62** 对共同有效，TypeScript **58/62（93.55%）**，SkillNudge + streamICL **59/62（95.16%）**，相差 **−1.61** 个百分点（0 胜、61 平、1 负）。`ts-osbench-native-audit-frozen-env.WNPEFYmi/os-snapshot.json` 的 SHA-256 为 `2f5106506918db1a97e5497aa63855eb92308cb9de97a8fcdcbd011b4501288f`，同目录 `verified.json` 为 `667039588c94a1476307469c1e54aeda1960e1a9904baec918b169ce1921be47`。
+
+24 已挂载全量复判进程 `ts-osbench-full-frozen-audit-watch.PsHXozvV`。进程核对前 62 条轨迹逐条一致，在记录完整 **150** 题后使用同一 AgentRL 环境离线复判。启动核验时原评分进程仍在运行，已落盘 **63/150** 题。
 
 ### TypeScript FactCon 262K 多跳首 20 对原生诊断（2026-12-28）
 
