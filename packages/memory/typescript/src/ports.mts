@@ -106,6 +106,10 @@ export interface Retriever {
 }
 
 export interface VectorIndex {
+  readonly resumeKey?: string;
+  indexOffset?(space: SpaceRef, generation: string): number;
+  advanceIndex?(space: SpaceRef, generation: string, seq: number): void;
+  replaceSpace?(space: SpaceRef, groups: readonly (readonly [Ref, readonly VectorChunk[]])[]): MaybePromise<void>;
   upsert(ref: Ref, chunks: readonly VectorChunk[]): MaybePromise<void>;
   remove(ref: Ref): MaybePromise<void>;
   search(

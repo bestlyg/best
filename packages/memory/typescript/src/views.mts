@@ -68,6 +68,13 @@ export class MemoryView {
   readonly #deliveryPolicy: DeliveryPolicy;
   readonly #includeHidden: boolean;
   readonly #readableFileNames: boolean;
+  readonly #sessionId?: string;
+  readonly #requestId?: string;
+  #metadataRevision?: string;
+  readonly #directories = new Map<
+    string,
+    ReturnType<MemoryView["buildHeaders"]>
+  >();
   constructor(
     engine: MemoryEngine,
     access: ReadScope,
@@ -77,10 +84,14 @@ export class MemoryView {
       allowedRefs?: readonly Ref[];
       deliveryPolicy?: DeliveryPolicy;
       includeHidden?: boolean;
+      sessionId?: string;
+      requestId?: string;
       readableFileNames?: boolean;
     } = {},
   ) {
     this.#engine = engine;
+    this.#sessionId = options.sessionId;
+    this.#requestId = options.requestId;
     this.#access = access;
     this.#allowed = structuredClone(options.allowedRefs);
     this.#deliveryPolicy = options.deliveryPolicy ?? DEFAULT_DELIVERY_POLICY;
@@ -113,11 +124,7 @@ export class MemoryView {
       }
     this.#taskPath = (options.task && routes.get(options.task)) || "/";
   }
-  #headers(path: string) {
-    pathOf(path);
-    const files = new Map<string, MemoryRecord>(),
-      dirs = new Set<string>(),
-      layerCandidates = new Map<string, MemoryRecord[]>();
+  #hiddenPredicate() {
     const statesById = new Map<
       string,
       ReturnType<MemoryEngine["store"]["listDeliveryStates"]>
@@ -132,7 +139,7 @@ export class MemoryView {
         statesById.set(k, list);
       }
     }
-    const isHidden = (row: MemoryRecord): boolean => {
+    return (row: MemoryRecord): boolean => {
       if (this.#includeHidden) return false;
       const states =
         statesById.get(`${spaceKey(row.ref.space)}|${row.ref.memoryId}`) ?? [];
@@ -142,9 +149,32 @@ export class MemoryView {
           layer: row.layer,
           states,
           policy: this.#deliveryPolicy,
+          sessionId: this.#sessionId,
+          requestId: this.#requestId,
         }).mode === "hidden"
       );
     };
+  }
+  #headers(path: string) {
+    const revision = this.#engine.store.metadataRevision();
+    if (revision !== this.#metadataRevision) {
+      this.#metadataRevision = revision;
+      this.#directories.clear();
+    }
+    let headers = this.#directories.get(path);
+    if (!headers) {
+      headers = this.buildHeaders(path);
+      if (this.#directories.size >= 64) this.#directories.clear();
+      this.#directories.set(path, headers);
+    }
+    return headers;
+  }
+  private buildHeaders(path: string) {
+    pathOf(path);
+    const files = new Map<string, MemoryRecord>(),
+      dirs = new Set<string>(),
+      layerCandidates = new Map<string, MemoryRecord[]>();
+    const isHidden = this.#hiddenPredicate();
     let exists = path === "/";
     for (const m of this.#mounts) {
       if (m.path !== path && nested(m.path, path)) {
@@ -167,7 +197,10 @@ export class MemoryView {
         );
         if (!layer) {
           for (const row of rows)
-            if (this.#access.permits(row.ref, this.#allowed) && !isHidden(row)) {
+            if (
+              this.#access.permits(row.ref, this.#allowed) &&
+              !isHidden(row)
+            ) {
               const bucket = layerCandidates.get(row.layer) ?? [];
               bucket.push(row);
               layerCandidates.set(row.layer, bucket);
@@ -176,7 +209,10 @@ export class MemoryView {
         } else {
           if (!child) exists = true;
           for (const row of rows)
-            if (this.#access.permits(row.ref, this.#allowed) && !isHidden(row)) {
+            if (
+              this.#access.permits(row.ref, this.#allowed) &&
+              !isHidden(row)
+            ) {
               files.set(refKey(row.ref), row);
               exists = true;
             }
@@ -184,73 +220,103 @@ export class MemoryView {
       }
     }
     if (!exists) throw new VolumeFileNotFoundError("View directory not found");
-    return { files, dirs, layerCandidates };
+    const groups = new Map<string, MemoryRecord[]>();
+    for (const row of files.values()) {
+      const stem = this.#readableFileNames
+        ? readableMemoryFileName(row.title, row.ref.memoryId).slice(0, -3)
+        : digest(row.ref.memoryId).slice(0, 16);
+      const group = groups.get(stem) ?? [];
+      group.push(row);
+      groups.set(stem, group);
+    }
+    const byName = new Map<string, ViewEntry>();
+    const byRef = new Map<string, string>();
+    for (const [stem, group] of groups) {
+      for (const row of group) {
+        const suffix =
+          group.length > 1 || dirs.has(stem + ".md")
+            ? "@" + digest(spaceKey(row.ref.space)).slice(0, 16)
+            : "";
+        const name = stem + suffix + ".md";
+        validateVolumePath(name);
+        if (byName.has(name) || dirs.has(name))
+          throw Error("View name conflict");
+        byName.set(name, {
+          name,
+          type: "file",
+          ref: row.ref,
+          description: row.title,
+        });
+        byRef.set(refKey(row.ref), name);
+      }
+    }
+    return { dirs, layerCandidates, byName, byRef };
   }
   async list(path = "/"): Promise<ViewEntry[]> {
     return this.#engine.request(async () => {
-      const { files, dirs, layerCandidates } = this.#headers(path);
-      if (layerCandidates.size) {
-        const probeRefs = [...layerCandidates.values()].flatMap((list) =>
-          list.map((r) => r.ref),
-        );
-        const visible = new Set(
-          (
-            await this.#engine.visibleRefs(this.#access, probeRefs, {
-              allowedRefs: this.#allowed,
-            })
-          ).map(refKey),
-        );
-        for (const [layerName, list] of layerCandidates) {
-          if (list.some((r) => visible.has(refKey(r.ref)))) {
-            dirs.add(layerName);
-          }
-        }
-      }
-      const list: ViewEntry[] = [...dirs]
+      const { layerCandidates, byName } = this.#headers(path);
+      const candidates = [
+        ...[...byName.values()].map((entry) => entry.ref!),
+        ...[...layerCandidates.values()].flatMap((rows) =>
+          rows.map((row) => row.ref),
+        ),
+      ];
+      const visible = new Set(
+        (
+          await this.#engine.visibleRefs(this.#access, candidates, {
+            allowedRefs: this.#allowed,
+          })
+        ).map(refKey),
+      );
+      const current = this.#headers(path);
+      const directories = new Set(current.dirs);
+      for (const [name, rows] of current.layerCandidates)
+        if (rows.some((row) => visible.has(refKey(row.ref))))
+          directories.add(name);
+      const list: ViewEntry[] = [...directories]
         .sort()
         .map((name) => ({ name, type: "directory" }));
-      const rows = await this.#engine.visibleRefs(
-        this.#access,
-        [...files.values()].map((r) => r.ref),
-        { allowedRefs: this.#allowed },
-      );
-      const names = new Map<string, MemoryRecord[]>();
-      for (const ref of rows) {
-        const row = files.get(refKey(ref))!,
-          name = this.#readableFileNames
-            ? readableMemoryFileName(row.title, row.ref.memoryId).slice(0, -3)
-            : digest(row.ref.memoryId).slice(0, 16);
-        const group = names.get(name) ?? [];
-        group.push(row);
-        names.set(name, group);
-      }
-      for (const [stem, group] of names)
-        for (const r of group) {
-          const name =
-            stem +
-            (group.length > 1 || dirs.has(stem + ".md")
-              ? "@" + digest(spaceKey(r.ref.space)).slice(0, 16)
-              : "") +
-            ".md";
-          validateVolumePath(name);
-          if (list.some((e) => e.name === name))
-            throw Error("View name conflict");
-          list.push({ name, type: "file", ref: r.ref, description: r.title });
-        }
-      if (!dirs.has("index.md"))
+      for (const entry of current.byName.values())
+        if (visible.has(refKey(entry.ref!))) list.push(entry);
+      if (!directories.has("index.md"))
         list.push({ name: "index.md", type: "file", synthetic: true });
       return list;
     });
+  }
+  /** Locate a verified reference in the actual file projection. The file is checked again when read. */
+  pathFor(ref: MemoryRef, layer: string) {
+    if (!this.#access.permits(ref, this.#allowed)) return;
+    for (const mount of [...this.#mounts].sort(
+      (a, b) =>
+        Number(nested(b.path, this.#taskPath)) -
+          Number(nested(a.path, this.#taskPath)) ||
+        a.path.localeCompare(b.path),
+    )) {
+      for (const source of mount.sources) {
+        if (
+          spaceKey(source.space) !== spaceKey(ref.space) ||
+          (source.locator && source.locator !== layer)
+        )
+          continue;
+        const parent = source.locator ? mount.path : join(mount.path, layer);
+        try {
+          const name = this.#headers(parent).byRef.get(refKey(ref));
+          if (name) return join(parent, name);
+        } catch (error) {
+          if (!(error instanceof VolumeFileNotFoundError)) throw error;
+        }
+      }
+    }
   }
   async read(path: string) {
     pathOf(path);
     const i = path.lastIndexOf("/"),
       parent = path.slice(0, i) || "/",
       name = path.slice(i + 1);
-    const entries = await this.list(parent),
-      entry = entries.find((e) => e.name === name);
-    if (!entry) throw new VolumeFileNotFoundError("Virtual file not found");
-    if (entry.synthetic) {
+    if (name === "index.md") {
+      const entries = await this.list(parent);
+      if (!entries.some((entry) => entry.synthetic))
+        throw new VolumeFileNotFoundError("Virtual file not found");
       const refs = entries.flatMap((e) => (e.ref ? [e.ref] : []));
       if (
         (
@@ -276,23 +342,31 @@ export class MemoryView {
           ),
       ].join("\n");
     }
-    if (!entry.ref) throw Error("Virtual path is a directory");
+    const entry = this.#headers(parent).byName.get(name);
+    if (!entry?.ref)
+      throw new VolumeFileNotFoundError("Virtual file not found");
     const item = await this.#engine.readEvidence(this.#access, entry.ref, {
       allowedRefs: this.#allowed,
     });
-    if (!item) throw new PermissionDenied("Memory no longer available");
+    const current = this.#headers(parent).byName.get(name)?.ref;
+    if (!item || !current || refKey(current) !== refKey(item.ref))
+      throw new VolumeFileNotFoundError("Virtual file not found");
     return "# " + item.title + "\n\n" + item.text + "\n";
   }
   async references(path = "/") {
     pathOf(path);
     const refs: MemoryRef[] = [];
+    const isHidden = this.#hiddenPredicate();
     for (const m of this.#mounts)
       for (const d of m.sources) {
         for (const row of this.#engine.store.records(
           this.#access.narrow([d.space]),
           d.locator,
         )) {
-          if (nested(d.locator ? m.path : join(m.path, row.layer), path))
+          if (
+            !isHidden(row) &&
+            nested(d.locator ? m.path : join(m.path, row.layer), path)
+          )
             refs.push(row.ref);
         }
       }

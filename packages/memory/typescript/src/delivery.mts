@@ -1,3 +1,4 @@
+import { MemoryView } from "./views.mjs";
 /**
  * Decoupled delivery control plane & first-class ContextAssembler.
  *
@@ -294,7 +295,8 @@ export interface AssembleContextParams {
   hostRules?: readonly InjectionRule[];
   precomputedRecall?: readonly Evidence[];
   runRecall?: boolean;
-  mountPrefix?: string;
+  mountPrefix?: string | null;
+  view?: MemoryView;
   readableFileNames?: boolean;
   allowedRefs?: readonly Ref[];
 }
@@ -337,7 +339,12 @@ export async function assembleContext(
     allowedRefs,
   } = params;
   const policy = params.policy ?? DEFAULT_DELIVERY_POLICY;
-  const normalizedMount = mountPrefix.replace(/[/]+$/, "") || "/memory";
+  const normalizedMount = mountPrefix?.replace(/[/]+$/, "");
+  const view = params.view ?? new MemoryView(engine, scope, {
+    mounts: [{ path: "/", sources: scope.readSpaces.map((space) => ({ space })) }],
+  }, { allowedRefs, deliveryPolicy: policy, readableFileNames,
+    sessionId: request.sessionId, requestId: request.requestId });
+
 
   // 1. Load all delivery_states for authorized spaces once
   const allStates = engine.store.listDeliveryStates(scope);
@@ -369,7 +376,6 @@ export async function assembleContext(
   const candidateForPush: MemoryRecord[] = [];
   const hiddenKeys = new Set<string>();
   const pullOnlyKeys = new Set<string>();
-  const inventory: Record<string, number> = {};
 
   for (const rec of activeRecords) {
     const states =
@@ -388,7 +394,6 @@ export async function assembleContext(
       hiddenKeys.add(refKey(rec.ref));
       continue;
     }
-    inventory[rec.layer] = (inventory[rec.layer] ?? 0) + 1;
     if (delivery.mode === "pull_only") {
       pullOnlyKeys.add(refKey(rec.ref));
     }
@@ -451,7 +456,7 @@ export async function assembleContext(
     if (b.delivery.priority !== a.delivery.priority) {
       return b.delivery.priority - a.delivery.priority;
     }
-    return a.record.ref.memoryId.localeCompare(b.record.ref.memoryId);
+    return refKey(a.record.ref).localeCompare(refKey(b.record.ref));
   });
 
   // 3. Resolve host static InjectionRules first so required rules keep strict precedence
@@ -484,14 +489,14 @@ export async function assembleContext(
     }
   }
 
-  const injectedMemoryIds = new Set<string>(
+  const injectedRefs = new Set<string>(
     alwaysOn
-      .map((item) => (item.ref && !isSource(item.ref) ? item.ref.memoryId : ""))
+      .map((item) => (item.ref && !isSource(item.ref) ? refKey(item.ref) : ""))
       .filter(Boolean),
   );
 
   for (const item of alwaysOnRecords) {
-    if (injectedMemoryIds.has(item.record.ref.memoryId)) continue;
+    if (injectedRefs.has(refKey(item.record.ref))) continue;
     const cost = Array.from(item.rendered).length;
     if (cost > remainingAlwaysOn) {
       missing.push({
@@ -502,7 +507,7 @@ export async function assembleContext(
       continue;
     }
     remainingAlwaysOn -= cost;
-    injectedMemoryIds.add(item.record.ref.memoryId);
+    injectedRefs.add(refKey(item.record.ref));
     alwaysOn.push({
       key: `${item.record.layer}:${item.record.ref.memoryId}`,
       ref: item.record.ref,
@@ -521,16 +526,15 @@ export async function assembleContext(
     if (b.delivery.priority !== a.delivery.priority) {
       return b.delivery.priority - a.delivery.priority;
     }
-    return a.record.title.localeCompare(b.record.title);
+    return a.record.title.localeCompare(b.record.title) || refKey(a.record.ref).localeCompare(refKey(b.record.ref));
   });
 
   const indexEntries: AssembledIndexEntry[] = [];
   let remainingIndex = policy.budgets.indexMaxChars;
   for (const item of indexRecords) {
-    const fileName = readableFileNames
-      ? readableMemoryFileName(item.record.title, item.record.ref.memoryId)
-      : `${shortHash(item.record.ref.memoryId, 16)}.md`;
-    const viewPath = `${normalizedMount}/${item.record.layer}/${fileName}`;
+    const path = view.pathFor(item.record.ref, item.record.layer);
+    if (!path) continue;
+    const viewPath = normalizedMount !== undefined ? normalizedMount + path : "";
     const rawSummary =
       item.delivery.summary?.trim() ||
       item.evidence.text
@@ -582,7 +586,7 @@ export async function assembleContext(
     const rk = refKey(hit.ref);
     if (hiddenKeys.has(rk)) continue;
     if (!isSource(hit.ref)) {
-      if (injectedMemoryIds.has(hit.ref.memoryId)) continue;
+      if (injectedRefs.has(rk)) continue;
       if (pullOnlyKeys.has(rk)) continue;
     } else {
       // Check if source was manually marked hidden
@@ -614,16 +618,46 @@ export async function assembleContext(
     });
   }
 
-  // 6. Active L0 source count for pull inventory
-  const sourceCount = engine.store
-    .candidates(scope, allowedRefs)
-    .filter(isSource).length;
+  // Recheck every delivery channel after asynchronous providers and recall have returned.
+  const delivered = [
+    ...alwaysOn.flatMap((item) => item.ref ? [item.ref] : []),
+    ...indexEntries.map((item) => item.ref),
+    ...perTurn.map((item) => item.ref),
+    ...visibleMemRefs,
+  ];
+  const valid = new Set((await engine.visibleRefs(scope, delivered, { allowedRefs })).map(refKey));
+  const currentStates = new Map<string, DeliveryStateRecord[]>();
+  for (const state of engine.store.listDeliveryStates(scope)) {
+    const key = indexKey(state.space, state.targetKind, state.targetId);
+    const all = currentStates.get(key) ?? [];
+    all.push(state);
+    currentStates.set(key, all);
+  }
+  const modeFor = (ref: Ref, layer?: string) => {
+    const source = isSource(ref);
+    const kind = source ? "source" : "memory";
+    return resolveEffectiveDelivery({
+      targetKind: kind, layer, policy, sessionId: request.sessionId, requestId: request.requestId,
+      states: currentStates.get(indexKey(ref.space, kind, source ? ref.sourceId : ref.memoryId)) ?? [],
+    }).mode;
+  };
+  const deliverable = (ref: Ref, layer?: string) =>
+    valid.has(refKey(ref)) && modeFor(ref, layer) !== "hidden";
+  const liveInventory: Record<string, number> = {};
+  for (const record of activeRecords) {
+    if (deliverable(record.ref, record.layer))
+      liveInventory[record.layer] = (liveInventory[record.layer] ?? 0) + 1;
+  }
+  const sourceCount = engine.store.candidates(scope, allowedRefs)
+    .filter((ref) => isSource(ref) && modeFor(ref) !== "hidden").length;
 
   return {
-    alwaysOn,
-    indexEntries,
-    perTurn,
-    inventory,
+    alwaysOn: alwaysOn.filter((item) => !item.ref || deliverable(item.ref, item.layer)),
+    indexEntries: indexEntries.filter((item) => deliverable(item.ref, item.layer) &&
+      (!item.viewPath || view.pathFor(item.ref, item.layer) === item.viewPath.slice(normalizedMount?.length ?? 0))),
+    perTurn: perTurn.filter((item) => deliverable(item.ref, item.layer) &&
+      (isSource(item.ref) || modeFor(item.ref, item.layer) !== "pull_only")),
+    inventory: liveInventory,
     sourceCount,
     missing,
     policy,

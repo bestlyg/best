@@ -294,7 +294,8 @@ test("malformed or untrusted providers cannot widen access or leave a cursor aft
   assert.equal(e.store.offset(space, "vector"), 0);
   unavailable = false;
   await e.syncIndex(grant, space);
-  assert.equal(e.store.offset(space, "vector"), 1);
+  const [event] = e.store.changes(space, 0, e.store.seq(space));
+  assert.ok((await e.status(grant, space, event.operationId)).reached("vector"));
   const bad = await open(t, {
     reranker: {
       async rank() {

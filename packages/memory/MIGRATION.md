@@ -1,6 +1,6 @@
 # BestMemory 迁移验收
 
-Python 迁移基线记录在 [README](README.md)。SOTA 研发和评估入口随 Python 一起维护：[GOAL](GOAL.md)、[benchmarks](benchmarks/) 和 [scripts/eval.py](scripts/eval.py)。迁移时先对照源提交，避免覆盖主仓库中已有的修改；共享 SDK 仍只保留通用算法、适配接口和可在本机运行的回归用例。
+Python 迁移基线记录在 [README](README.md)。当前 SOTA 候选和新算法由 TypeScript 引擎运行，Python 承担外部评测与历史对照：[GOAL](GOAL.md)、[benchmarks](benchmarks/) 和 [scripts/eval.py](scripts/eval.py)。迁移时先对照源提交，避免覆盖主仓库中已有的修改；共享 SDK 仍只保留通用算法、适配接口和可在本机运行的回归用例。
 
 ## 历史提交引用
 
@@ -18,7 +18,7 @@ Python 迁移基线记录在 [README](README.md)。SOTA 研发和评估入口随
 
 | 领域 | Python | Node | 验收 |
 | --- | --- | --- | --- |
-| 内置注册表与预设 | [plugin_registry](python/src/best_memory/plugin_registry.py) | [plugins/registry](typescript/src/plugins/registry.mts) 与 [presets](typescript/src/presets.mts) | [跨语言对齐测试](integration/test_memory_parity.py)验证 159 个核心插件与 48 个端口 1:1 对齐；2 项 Python 研发期插件（`action.skill_window.processor`、`action.skills.active`）显式登记于 `coverage.toml` 的 `[pending]`（总计 161 项） |
+| 内置注册表与预设 | [plugin_registry](python/src/best_memory/plugin_registry.py) | [plugins/registry](typescript/src/plugins/registry.mts) 与 [presets](typescript/src/presets.mts) | [生成的双端覆盖](../../docs/memory/typescript-registry.md)列出各自的注册表差异及行为用例。 |
 | 语义存储 | [storage](python/src/best_memory/storage/) | [storage](typescript/src/storage.mts) | 独立 SQLite，分别管理精确版本与消费进度 |
 | 正文及视图 | [vfs](python/src/best_memory/vfs.py) | [vfs](typescript/src/vfs.mts) | [正文互读](integration/test_memory_vfs.py)、[Python 会话](../../integration/test_memory_sandbox.py)和 [Node 会话](../../integration/memory-sandbox.test.mjs) |
 | 配置 | [config/](python/src/best_memory/config) | [config](typescript/src/config.mts) | [共享 TOML](contracts/offline.toml)与覆盖顺序 |

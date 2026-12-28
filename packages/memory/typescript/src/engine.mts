@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { CandidateFusion } from "./fusion.mjs";
 import { type Chunker, embeddingText } from "./chunking.mjs";
 import { eligible } from "./eligibility.mjs";
@@ -28,6 +29,7 @@ import {
   time,
   validateRecord,
   MemoryRef,
+  OperationProgress,
   VersionConflict,
 } from "./models.mjs";
 import type {
@@ -49,6 +51,7 @@ import { EvidenceReader } from "./evidence.mjs";
 import {
   SQLiteSemanticStore,
   type PreparedWrite,
+  type VectorChunk,
 } from "./storage.mjs";
 import { InMemoryVectorIndex } from "./vectors.mjs";
 import { chunks, cosine } from "./text.mjs";
@@ -71,10 +74,12 @@ export interface EngineConfig {
   retrievers?: Retriever[];
   composer?: EvidenceComposer;
   vectors?: VectorIndex;
+  vectorRevision?: string;
   dependencyPolicy?: DependencyPolicy;
   recallPipeline?: RecallPipeline;
   excerpt?: boolean;
   onEvent?: (event: Notification) => void;
+  onObserverError?: (error: unknown) => void;
 }
 export class MemoryEngine {
   readonly store: SQLiteSemanticStore;
@@ -87,6 +92,9 @@ export class MemoryEngine {
   readonly #consumers = new Map<string, Promise<void>>();
   #drained?: () => void;
   #closing?: Promise<void>;
+  readonly #vectorConsumer?: string;
+  readonly #indexOffsets = new Map<string, number>();
+  readonly #indexJobs = new Map<string, Promise<void>>();
   get state() {
     return this.#state;
   }
@@ -104,6 +112,17 @@ export class MemoryEngine {
     chunks("", options.chunkSize, options.overlap);
     this.store = options.store ?? new SQLiteSemanticStore(options.path);
     this.reader = new EvidenceReader(this.store, this.sources, options.files);
+    if (options.vectorRevision && options.vectors?.resumeKey && options.vectors.indexOffset && options.vectors.advanceIndex) {
+      const metadata = JSON.stringify([
+        options.vectors.resumeKey,
+        this.store.identity,
+        options.vectorRevision,
+        options.chunkSize,
+        options.overlap,
+      ]);
+      this.#vectorConsumer =
+        "vector:" + createHash("sha256").update(metadata).digest("hex");
+    }
   }
   #processor(name: string) {
     const p = this.config.processors;
@@ -115,7 +134,7 @@ export class MemoryEngine {
     if (this.#state !== "new") throw Error("Engine already started or closed");
     this.#state = "starting";
     this.#state = "ready";
-    this.config.onEvent?.({ name: "engine.ready" });
+    this.#emit({ name: "engine.ready" });
     return this;
   }
   async request<T>(op: () => Promise<T>): Promise<T> {
@@ -148,13 +167,24 @@ export class MemoryEngine {
   async [Symbol.asyncDispose]() {
     await this.close();
   }
+  #emit(event: Notification) {
+    try {
+      this.config.onEvent?.(event);
+    } catch (error) {
+      try {
+        this.config.onObserverError?.(error);
+      } catch {
+        /* diagnostics are best effort */
+      }
+    }
+  }
   #notify(receipt: CommitReceipt) {
     const [event] = this.store.changes(
       receipt.ref.space,
       receipt.seq - 1,
       receipt.seq,
     );
-    this.config.onEvent?.({
+    this.#emit({
       name: event.eventType,
       space: event.ref.space,
       refs: [event.ref],
@@ -362,16 +392,22 @@ export class MemoryEngine {
     return this.request(async () => {
       if (!access.canRead(space))
         throw new PermissionDenied("Missing read scope");
-      return this.store.status(space, op);
+      const status = this.store.status(space, op);
+      if (!status) return;
+      const offsets = Object.fromEntries(
+        Object.entries(status.consumerOffsets).filter(
+          ([key]) => key !== "vector" && !key.startsWith("vector:"),
+        ),
+      );
+      if (this.config.embedding) offsets.vector = this.#indexOffset(space);
+      return new OperationProgress(status.receipt, offsets);
     });
   }
   async #consume(
     access: AccessContext,
     space: SpaceRef,
     consumer: string,
-    fn: (
-      event: ChangeEvent,
-    ) => Promise<{ writes: PreparedWrite[] }>,
+    fn: (event: ChangeEvent) => Promise<{ writes: PreparedWrite[] }>,
   ) {
     access.requireWrite(space);
     if (!access.canRead(space))
@@ -395,9 +431,7 @@ export class MemoryEngine {
   async #processChanges(
     space: SpaceRef,
     consumer: string,
-    fn: (
-      event: ChangeEvent,
-    ) => Promise<{ writes: PreparedWrite[] }>,
+    fn: (event: ChangeEvent) => Promise<{ writes: PreparedWrite[] }>,
   ) {
     let through = this.store.seq(space);
     const results: CommitReceipt[] = [];
@@ -407,10 +441,12 @@ export class MemoryEngine {
       if (!events.length) throw Error("Missing change event");
       for (const event of events) {
         const batch = await fn(event);
-        const receipts = this.store.commit(
-          batch.writes,
-          { space, consumer, expected: cursor, next: event.seq },
-        );
+        const receipts = this.store.commit(batch.writes, {
+          space,
+          consumer,
+          expected: cursor,
+          next: event.seq,
+        });
         results.push(...receipts);
         cursor = event.seq;
         for (const receipt of receipts) {
@@ -432,7 +468,9 @@ export class MemoryEngine {
       if (typeof processor.run === "function") {
         access.requireWrite(space);
         if (!access.canRead(space))
-          throw new PermissionDenied("Processor requires readable source scope");
+          throw new PermissionDenied(
+            "Processor requires readable source scope",
+          );
         const consumer = "processor:" + name;
         const key = JSON.stringify([spaceKey(space), consumer]);
         const previous = this.#consumers.get(key);
@@ -508,37 +546,111 @@ export class MemoryEngine {
     for (const receipt of receipts) this.#notify(receipt);
     return receipts;
   }
-  async syncIndex(access: AccessContext, space: SpaceRef) {
+  #indexOffset(space: SpaceRef) {
+    return this.#vectorConsumer
+      ? (this.config.vectors!.indexOffset!(space, this.#vectorConsumer))
+      : (this.#indexOffsets.get(spaceKey(space)) ?? 0);
+  }
+  #advanceIndex(space: SpaceRef, seq: number) {
+    if (this.#vectorConsumer)
+      this.config.vectors!.advanceIndex!(space, this.#vectorConsumer, seq);
+    else this.#indexOffsets.set(spaceKey(space), seq);
+  }
+  async #indexWork(
+    access: AccessContext,
+    space: SpaceRef,
+    run: () => Promise<void>,
+  ) {
     return this.request(async () => {
-      const { embedding, chunkSize, overlap } = this.config;
-      if (!embedding) {
-        access.requireWrite(space);
-        return;
+      access.requireWrite(space);
+      if (!access.canRead(space))
+        throw new PermissionDenied("Read grant required for indexing");
+      const key = spaceKey(space);
+      const previous = this.#indexJobs.get(key);
+      const next = (async () => {
+        if (previous) await previous.catch(() => {});
+        await run();
+      })();
+      this.#indexJobs.set(key, next);
+      try {
+        await next;
+      } finally {
+        if (this.#indexJobs.get(key) === next) this.#indexJobs.delete(key);
       }
-      await this.#consume(access, space, "vector", async (event) => {
-        const { ref } = event;
-        const chain = this.reader.lineage(access, ref, Date.now());
-        if (!chain || !this.sources.allowsModel(chain.sources))
-          return { writes: [] };
-        const [item] = await this.reader.read(access, [ref], {}, true);
-        if (!item) return { writes: [] };
-        const pieces =
-          this.config.chunker?.chunks(structuredClone(item.evidence)) ??
-          chunks(item.evidence.text, chunkSize, overlap);
-        const embeddings = await embedding.embed(pieces.map(embeddingText));
-        if (embeddings.length !== pieces.length)
-          throw Error("Embedding count mismatch");
-        const vectors = pieces.map((part, i) => {
-          cosine(embeddings[i], embeddings[0]);
-          return { ...part, ref, vector: [...embeddings[i]] };
-        });
-        if (!this.reader.valid(item))
-          throw new VersionConflict("Evidence changed during indexing");
-        if (this.config.vectors) {
-          await this.config.vectors.upsert(ref, vectors);
+    });
+  }
+  async #embedRef(
+    access: AccessContext,
+    ref: Ref,
+  ): Promise<VectorChunk[] | undefined> {
+    const { embedding, chunkSize, overlap, chunker } = this.config;
+    if (!embedding) return;
+    const [item] = await this.reader.read(
+      access,
+      [ref],
+      { historical: true },
+      true,
+    );
+    if (!item || !this.sources.allowsModel(item.evidence.sources)) return;
+    const pieces =
+      chunker?.chunks(structuredClone(item.evidence)) ??
+      chunks(item.evidence.text, chunkSize, overlap);
+    const embeddings = await embedding.embed(pieces.map(embeddingText));
+    if (embeddings.length !== pieces.length)
+      throw Error("Embedding count mismatch");
+    const vectors = pieces.map((part, i) => {
+      cosine(embeddings[i], embeddings[0]);
+      return { ...part, ref, vector: [...embeddings[i]] };
+    });
+    if (!this.reader.valid(item, true)) {
+      if (!this.store.active(ref, true)) return;
+      throw new VersionConflict("Evidence changed during indexing");
+    }
+    return vectors;
+  }
+  async syncIndex(access: AccessContext, space: SpaceRef) {
+    return this.#indexWork(access, space, async () => {
+      const { embedding, vectors } = this.config;
+      if (!embedding || !vectors) return;
+      const through = this.store.seq(space);
+      let cursor = this.#indexOffset(space);
+      while (cursor < through) {
+        const events = this.store.changes(space, cursor, through);
+        if (!events.length) throw Error("Missing change event");
+        for (const { ref, seq } of events) {
+          const parts = await this.#embedRef(access, ref);
+          if (parts) await vectors.upsert(ref, parts);
+          cursor = seq;
+          this.#advanceIndex(space, seq);
         }
-        return { writes: [] };
-      });
+      }
+    });
+  }
+  supportsIndexRebuild() {
+    return Boolean(this.config.embedding && this.config.vectors?.replaceSpace);
+  }
+  /** Prepare a replacement while the previous index remains queryable. */
+  async rebuildIndex(access: AccessContext, space: SpaceRef) {
+    return this.#indexWork(access, space, async () => {
+      const { embedding, vectors } = this.config;
+      if (!embedding || !vectors?.replaceSpace)
+        throw Error("This vector index cannot be rebuilt in place");
+      const groups: (readonly [Ref, VectorChunk[]])[] = [];
+      let cursor = 0;
+      while (cursor < this.store.seq(space)) {
+        const events = this.store.changes(space, cursor, this.store.seq(space));
+        if (!events.length) throw Error("Missing change event");
+        for (const { ref, seq } of events) {
+          const parts = await this.#embedRef(access, ref);
+          if (parts) groups.push([ref, parts]);
+          cursor = seq;
+        }
+      }
+      await vectors.replaceSpace(
+        space,
+        groups.filter(([ref]) => this.store.active(ref, true)),
+      );
+      if (cursor) this.#advanceIndex(space, cursor);
     });
   }
 }

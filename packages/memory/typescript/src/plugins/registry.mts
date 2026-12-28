@@ -212,6 +212,17 @@ import {
   WindowedActionSkillProcessor,
 } from "./experience.mjs";
 
+const vectorOptions = (allowed: readonly string[]) => (raw: Record<string, unknown>) => {
+  for (const key of Object.keys(raw)) {
+    if (!allowed.includes(key)) throw Error("Unknown vector index option: " + key);
+  }
+  if (raw.max_chunks_per_ref !== undefined &&
+      (typeof raw.max_chunks_per_ref !== "number" || !Number.isSafeInteger(raw.max_chunks_per_ref) || raw.max_chunks_per_ref < 1))
+    throw Error("max_chunks_per_ref must be a positive integer");
+  if (raw.path !== undefined && (typeof raw.path !== "string" || !raw.path))
+    throw Error("path must be a nonempty string");
+  return raw;
+};
 const passthrough = (raw: Record<string, unknown>) => raw;
 const empty = (raw: Record<string, unknown>) => {
   if (Object.keys(raw).length) throw Error("Unexpected plugin option");
@@ -1114,18 +1125,19 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       (_, deps) => new IndexedSourceRetriever(deps.store as SQLiteSemanticStore),
     )
     .register(
-      { pluginId: "memory.vector", port: "vectors", validate: passthrough },
+      { pluginId: "memory.vector", port: "vectors", validate: vectorOptions(["max_chunks_per_ref"]) },
       (cfg) =>
         new InMemoryVectorIndex(
           opt<number>(cfg, "max_chunks_per_ref", 64),
         ),
     )
     .register(
-      { pluginId: "sqlite.vector", port: "vectors", validate: passthrough },
+      { pluginId: "sqlite.vector", port: "vectors", validate: vectorOptions(["path", "max_chunks_per_ref", "namespace"]) },
       (cfg) =>
         new SQLiteVectorIndex(
           opt<string>(cfg, "path", ":memory:"),
           opt<number>(cfg, "max_chunks_per_ref", 64),
+          opt<string>(cfg, "namespace", ""),
         ),
     )
     .register(

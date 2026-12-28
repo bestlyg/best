@@ -68,7 +68,7 @@ async function dense(
     scope,
     vectors[0],
     Math.max(limit * 4, 64),
-    options.allowedRefs,
+    options.historical ? options.allowedRefs : engine.store.candidates(scope, options.allowedRefs),
   );
   return hits
     .filter(
@@ -117,6 +117,10 @@ export async function recall(
           .filter((e) => !options.layers || options.layers.includes(e.layer ?? "source"));
       },
       [...transient.values()],
+      {
+        trace: options.trace,
+        activeRefs: options.historical ? undefined : engine.store.candidates(scope, options.allowedRefs),
+      },
     );
     const filtered = await checkEligibility(engine, scope, query, delivered);
     return filtered.filter((e) => {

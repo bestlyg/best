@@ -13,13 +13,9 @@ import {
   SourceRef,
   SpaceRef,
   WaitFor,
-  advancedConfig,
   assemble,
-  builtinRegistry,
-  defaultConfig,
-  qwen38Config,
-  recommendedConfig,
-  CrossEncoderRanker,
+  planBuiltinPreset,
+  presetRegistry,
   ActionCompletion,
   ActionTraceRecorder,
   EvidenceFeedback,
@@ -228,6 +224,10 @@ async function applyTomlOverlay(
   if (!tomlPath) return base;
   const { parse } = await import("smol-toml");
   const raw = parse(readFileSync(tomlPath, "utf8")) as Record<string, unknown>;
+  for (const key of Object.keys(raw)) {
+    if (!["bindings", "processors", "eager_processors"].includes(key))
+      throw Error("Unknown evaluation override field: " + key);
+  }
   const byName = new Map<string, PluginBinding>(
     base.bindings.map((b) => [b.name, structuredClone(b)]),
   );
@@ -236,6 +236,10 @@ async function applyTomlOverlay(
     for (const [name, patch] of Object.entries(
       rawBindings as Record<string, Record<string, unknown>>,
     )) {
+      for (const key of Object.keys(patch)) {
+        if (!["plugin_id", "options", "dependencies"].includes(key))
+          throw Error("Unknown binding field: " + name + "." + key);
+      }
       const prior = byName.get(name);
       const nextPluginId =
         typeof patch.plugin_id === "string"
@@ -280,12 +284,15 @@ let activeFeedback: EvidenceFeedback | null = null;
 let activeMeta: Record<string, unknown> = {};
 
 function sha256Json(value: unknown): string {
-  return createHash("sha256").update(JSON.stringify(value)).digest("hex");
+  const canonical = JSON.stringify(value, (_, input) => {
+    if (!input || typeof input !== "object" || Array.isArray(input)) return input;
+    return Object.fromEntries(Object.keys(input).sort().map((key) => [key, input[key]]));
+  });
+  return createHash("sha256").update(canonical).digest("hex");
 }
 
 async function handleInit(params: Record<string, unknown>) {
   const presetRaw = String(params.preset ?? "qwen38-27b");
-  const preset = presetRaw.split("@")[0];
   const hasEmbedding = Boolean(params.has_embedding);
   const hasModel = Boolean(params.has_model);
   const hasScorer = Boolean(params.has_scorer);
@@ -302,56 +309,15 @@ async function handleInit(params: Record<string, unknown>) {
       ? params.config_file
       : undefined;
 
-  const registry = builtinRegistry();
   const embedding = hasEmbedding ? createHostEmbedding() : undefined;
   const model = hasModel ? createHostModel() : undefined;
   const scorer = hasScorer ? createHostScorer() : undefined;
-
-  if (embedding) {
-    registry.register(
-      { pluginId: "host.embedding", port: "embedding", validate: (x) => x },
-      () => embedding,
-    );
-  }
-  if (model) {
-    registry.register(
-      { pluginId: "host.model", port: "model", validate: (x) => x },
-      () => model,
-    );
-  }
-  if (scorer) {
-    registry.register(
-      { pluginId: "host.scorer", port: "scorer", validate: (x) => x },
-      () => scorer,
-    );
-    registry.register(
-      { pluginId: "host.ranker", port: "ranker", validate: (x) => x },
-      () => new CrossEncoderRanker(scorer, { maxCandidates: 160 }),
-    );
-  }
-
-  let pluginConfig: PluginConfig;
-  let eagerProcessors: string[] = [];
-  if (preset === "default") {
-    pluginConfig = defaultConfig({ storageRoot });
-  } else if (preset === "recommended") {
-    pluginConfig = recommendedConfig({ storageRoot });
-  } else if (preset === "advanced") {
-    pluginConfig = advancedConfig({
-      offline: !hasEmbedding && !hasModel,
-      hostRanker: hostRanker && hasScorer,
-      storageRoot,
-    });
-    eagerProcessors = hasModel ? ["profile"] : ["episodes"];
-  } else {
-    pluginConfig = qwen38Config({
-      offline: !hasEmbedding && !hasModel,
-      hostRanker: hostRanker && hasScorer,
-      hostScorer: hasScorer,
-      storageRoot,
-    });
-    eagerProcessors = hasModel ? ["profile"] : ["episodes"];
-  }
+  const registry = presetRegistry({ embedding, model, scorer });
+  const plan = planBuiltinPreset(presetRaw, {
+    model: hasModel, embedding: hasEmbedding, scorer: hasScorer, hostRanker,
+  }, { storageRoot, allowDegraded: params.allow_degraded === true || (!hasModel && !hasEmbedding) });
+  let pluginConfig = plan.config;
+  let eagerProcessors = plan.eagerProcessors;
 
   pluginConfig = await applyTomlOverlay(pluginConfig, configFile);
   if (configFile) {
@@ -362,10 +328,10 @@ async function handleInit(params: Record<string, unknown>) {
     }
   }
 
-  activeSession = await assemble(
+  const session = await assemble(
     pluginConfig,
     {
-      preset,
+      preset: presetRaw,
       eagerProcessors,
       onEvent: (event) => {
         if (event.name === "processor.completed") {
@@ -375,6 +341,9 @@ async function handleInit(params: Record<string, unknown>) {
     },
     registry,
   );
+
+  await activeSession?.close();
+  activeSession = session;
 
   try {
     activeExecution = activeSession.runtime.get<ActionCompletion>("execution");
@@ -410,10 +379,10 @@ async function handleInit(params: Record<string, unknown>) {
     }
     return out;
   };
-  const normalizedBindings = pluginConfig.bindings.map((b) => ({
+  const normalizedBindings = desc.bindings.map((b) => ({
     name: b.name,
     plugin_id: b.pluginId,
-    options: stripStoragePaths(b.pluginId, b.options),
+    options: stripStoragePaths(b.pluginId, b.options as Record<string, unknown> | undefined),
     dependencies: b.dependencies ?? {},
   }));
   const settingsHash = sha256Json({
@@ -429,6 +398,8 @@ async function handleInit(params: Record<string, unknown>) {
   activeMeta = {
     engine_runtime: "typescript",
     node_version: process.version,
+    requested_preset: presetRaw,
+    degradation: plan.diagnostics,
     preset: desc.preset,
     preset_version: desc.version,
     target_model: desc.targetModel,

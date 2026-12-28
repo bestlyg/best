@@ -632,3 +632,26 @@ test("External vector DB adapters (Qdrant, Milvus, HTTP) honor scope and allowed
   await httpIdx.remove(refA);
   assert.equal((await httpIdx.search(accessA, [1, 1], 5)).length, 0);
 });
+
+test("the reference preset resolves the same bindings in SDK and assessment bridge", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const { fileURLToPath } = await import("node:url");
+  const bridge = fileURLToPath(new URL("../dist/eval-bridge.mjs", import.meta.url));
+  const init = (preset) => {
+    const json = { id: 1, method: "init", params: { preset, has_model: true, has_embedding: true } };
+    const result = execFileSync(process.execPath, [bridge], {
+      input: JSON.stringify(json) + "\n", encoding: "utf8", timeout: 10000,
+    });
+    return JSON.parse(result.trim());
+  };
+  assert.match(init("qwen38-27b@0.0.0").error.message, /Unknown preset/);
+  const preset = "qwen38-27b@2.0.1";
+  const model = { async complete() { return {}; } };
+  const embedding = { async embed(values) { return values.map(() => [1]); } };
+  await using sdk = await new BestMemory({ preset, model, embedding }).start();
+  const { result } = init(preset);
+  assert.equal(result.preset_version, sdk.describe().version);
+  assert.deepEqual(result.bindings.map(({ name, plugin_id }) => [name, plugin_id]),
+    sdk.describe().bindings.map(({ name, pluginId }) => [name, pluginId]));
+  assert.deepEqual(result.eager_processors, sdk.engine.config.eagerProcessors);
+});

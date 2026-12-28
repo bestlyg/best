@@ -1,3 +1,4 @@
+import type { PluginRuntime } from "./runtime.mjs";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { DirectoryVolume, VolumeCapabilities } from "best-vfs";
@@ -22,6 +23,8 @@ export interface Preset {
   targetModel?: string;
 }
 export interface BestMemoryOptions extends EngineConfig {
+  scorer?: PairScorer;
+  allowDegraded?: boolean;
   storageRoot?: string;
   sqlitePath?: string;
   preset?: string;
@@ -41,7 +44,10 @@ export interface BestMemoryOptions extends EngineConfig {
   >;
   onScheduleError?: (error: unknown) => void;
 }
-function resolve(options: BestMemoryOptions) {
+export function resolvePreset(
+  preset = "default",
+  extensions: readonly Preset[] = [],
+) {
   const builtins = ["default", "recommended", "advanced"];
   const catalog = new Map<string, Preset>(
     builtins.map((name) => [name, { name, version: "1.0.0", extends: "" }]),
@@ -52,7 +58,7 @@ function resolve(options: BestMemoryOptions) {
     extends: "advanced@1.0.0",
     targetModel: "qwen38_27b_junlian_tp4",
   });
-  for (const p of options.presets ?? []) {
+  for (const p of extensions) {
     if (
       !p.name ||
       p.name.includes("@") ||
@@ -65,7 +71,7 @@ function resolve(options: BestMemoryOptions) {
     catalog.set(p.name, p);
   }
   const chain: Preset[] = [];
-  let cursor = options.preset ?? "default";
+  let cursor = preset;
   do {
     const p = catalog.get(cursor.split("@")[0]);
     if (!p || ![p.name, p.name + "@" + p.version].includes(cursor))
@@ -74,6 +80,10 @@ function resolve(options: BestMemoryOptions) {
     chain.unshift(p);
     cursor = p.extends;
   } while (cursor);
+  return chain;
+}
+function resolve(options: BestMemoryOptions, assembled = false) {
+  const chain = resolvePreset(options.preset, options.presets);
   const root = chain[0].name;
   const config: BestMemoryOptions = {
     ...Object.assign({}, ...chain.map((p) => p.overrides)),
@@ -86,7 +96,7 @@ function resolve(options: BestMemoryOptions) {
     config.overlap ??= Math.min(160, Math.floor(config.chunkSize / 5));
   }
   if (root === "advanced") config.excerpt ??= true;
-  if (config.formation || root === "advanced") {
+  if (!assembled && (config.formation || root === "advanced")) {
     config.processors = {
       episodes: new EpisodeProcessor(),
       ...(config.model ? { facts: new FactProcessor(config.model) } : {}),
@@ -127,14 +137,25 @@ function resolve(options: BestMemoryOptions) {
   return { config, chain };
 }
 export class BestMemory {
-  readonly engine: MemoryEngine;
+  #engine?: MemoryEngine;
+  #delegate?: { engine: MemoryEngine; app: BestMemory; close(): Promise<void> };
+  #starting?: Promise<this>;
+  #presetDiagnostics: readonly string[] = [];
+  get engine(): MemoryEngine {
+    return (
+      this.#delegate?.engine ??
+      (this.#engine ??= new MemoryEngine(this.#resolved.config))
+    );
+  }
   readonly #resolved: ReturnType<typeof resolve>;
   readonly #timers: NodeJS.Timeout[] = [];
   readonly #active = new Set<Promise<void>>();
   #stopped = false;
-  constructor(options: BestMemoryOptions = {}) {
-    this.#resolved = resolve(options);
-    this.engine = new MemoryEngine(this.#resolved.config);
+  constructor(
+    private readonly options: BestMemoryOptions = {},
+    private readonly bindings?: ReturnType<PluginRuntime["describe"]>,
+  ) {
+    this.#resolved = resolve(options, bindings !== undefined);
   }
   static recommended(embedding: EmbeddingModel, storageRoot?: string) {
     return new BestMemory({ preset: "recommended", embedding, storageRoot });
@@ -157,15 +178,33 @@ export class BestMemory {
       ...rest,
     });
   }
-  layerContracts(options: { externalLayers?: readonly string[]; strict?: boolean } = {}) {
+  layerContracts(
+    options: { externalLayers?: readonly string[]; strict?: boolean } = {},
+  ) {
     return validateLayerContracts({
-      processors: this.#resolved.config.processors ?? {},
-      eagerProcessors: this.#resolved.config.eagerProcessors,
+      processors: this.engine.config.processors ?? {},
+      eagerProcessors: this.engine.config.eagerProcessors,
       externalLayers: options.externalLayers,
       strict: options.strict,
     });
   }
-  describe() {
+  describe(): {
+    preset: string;
+    version: string;
+    extends: string[];
+    targetModel: string | null;
+    processors: string[];
+    scheduledProcessors: string[];
+    views: string[];
+    injections: string[];
+    bindings: ReturnType<PluginRuntime["describe"]>;
+    diagnostics: string[];
+  } {
+    if (this.#delegate)
+      return {
+        ...this.#delegate.app.describe(),
+        diagnostics: [...this.#presetDiagnostics],
+      };
     const { config, chain } = this.#resolved;
     const targetModel =
       [...chain].reverse().find((p) => p.targetModel)?.targetModel ?? null;
@@ -178,9 +217,103 @@ export class BestMemory {
       scheduledProcessors: config.schedules?.map((s) => s.processor) ?? [],
       views: Object.keys(config.views ?? {}),
       injections: Object.keys(config.injections ?? {}),
+      bindings: structuredClone(this.bindings ?? []),
+      diagnostics: [],
     };
   }
   async start() {
+    if (this.#starting || this.#stopped)
+      throw Error("Memory is already started or closed");
+    this.#starting = this.#start();
+    return this.#starting;
+  }
+  async #start() {
+    const preset = this.#resolved.chain.at(-1)!;
+    const standard = resolvePreset(preset.name + "@" + preset.version, this.options.presets);
+    const manualPipeline = this.options.recallPipeline || this.options.retrievers ||
+      this.options.fusion || this.options.reranker || this.options.composer ||
+      this.options.formation || this.options.processors || this.options.preset === undefined ||
+      this.options.embedding && preset.name === "default" ||
+      this.options.model && !this.options.embedding && preset.name === "advanced";
+    const builtIn = standard.every((entry) =>
+      ["default", "recommended", "advanced", "qwen38-27b"].includes(entry.name));
+    if (!this.bindings && builtIn && (!manualPipeline ||
+        (preset.name === "qwen38-27b" && !this.options.recallPipeline))) {
+      const { assemble, planBuiltinPreset, presetRegistry } =
+        await import("./runtime.mjs");
+      const {
+        model,
+        embedding,
+        scorer,
+        storageRoot,
+        store,
+        files,
+        path,
+        sqlitePath,
+        vectors,
+        ...rest
+      } = this.options;
+      const requested = this.options.preset ?? preset.name;
+      const plan = planBuiltinPreset(
+        requested,
+        { model: !!model, embedding: !!embedding, scorer: !!scorer },
+        {
+          storageRoot,
+          allowDegraded: this.options.allowDegraded ?? true,
+        },
+      );
+      if (this.options.formation === false) plan.config.processors = [];
+      if (rest.chunkSize !== undefined || rest.overlap !== undefined)
+        for (const binding of plan.config.bindings) {
+          if (binding.pluginId !== "sliding_text.chunk") continue;
+          binding.options = {
+            ...binding.options,
+            ...(rest.chunkSize !== undefined && { max_chars: rest.chunkSize }),
+            ...(rest.overlap !== undefined && { overlap: rest.overlap }),
+          };
+        }
+      if (store)
+        plan.config.bindings = plan.config.bindings.map((b) =>
+          b.name === "store" ? { name: "store", pluginId: "host.store" } : b,
+        );
+      else if (path || sqlitePath)
+        plan.config.bindings = plan.config.bindings.map((b) =>
+          b.name === "store"
+            ? {
+                name: "store",
+                pluginId: "sqlite.store",
+                options: { path: path ?? sqlitePath },
+              }
+            : b,
+        );
+      if (vectors)
+        plan.config.bindings = plan.config.bindings.map((b) =>
+          b.name === "vectors"
+            ? { name: "vectors", pluginId: "host.vectors" }
+            : b,
+        );
+      if (files) {
+        plan.config.files = undefined;
+        plan.config.bindings = plan.config.bindings.filter(
+          (b) => b.name !== "files",
+        );
+        for (const b of plan.config.bindings) {
+          if (b.dependencies?.files === "files") delete b.dependencies.files;
+        }
+      }
+      if (this.#engine) await this.#engine.close();
+      this.#delegate = await assemble(
+        plan.config,
+        {
+          ...rest,
+          files,
+          eagerProcessors: rest.eagerProcessors ?? (this.options.formation === false ? [] : plan.eagerProcessors),
+        },
+        presetRegistry({ model, embedding, scorer, store, vectors }),
+      );
+      this.#presetDiagnostics = plan.diagnostics;
+      return this;
+    }
     await this.engine.start();
     const { config } = this.#resolved;
     for (const schedule of config.schedules ?? []) {
@@ -287,7 +420,9 @@ export class BestMemory {
     this.#stopped = true;
     this.#timers.forEach(clearInterval);
     await Promise.allSettled(this.#active);
-    await this.engine.close();
+    await this.#starting?.catch(() => {});
+    if (this.#delegate) await this.#delegate.close();
+    else await this.#engine?.close();
   }
   async [Symbol.asyncDispose]() {
     await this.close();

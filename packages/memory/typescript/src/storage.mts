@@ -1,5 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   type Ref,
   type SpaceRef,
@@ -109,11 +109,13 @@ const parse = <T,>(row?: { [key: string]: unknown }): T | undefined =>
 
 // No await is allowed between a head check, a version insert and a consumer checkpoint.
 export class SQLiteSemanticStore {
+  readonly identity: string;
   readonly #db: DatabaseSync;
   constructor(path = ":memory:") {
     this.#db = new DatabaseSync(path);
     this.#db.exec(`
    PRAGMA busy_timeout=5000;
+   CREATE TABLE IF NOT EXISTS semantic_identity(id INTEGER PRIMARY KEY CHECK(id=1), key TEXT NOT NULL);
    CREATE TABLE IF NOT EXISTS versions(
      space TEXT NOT NULL, object TEXT NOT NULL, id TEXT NOT NULL PRIMARY KEY,
      seq INTEGER NOT NULL, data TEXT NOT NULL, withdrawn INTEGER NOT NULL, indexed INTEGER NOT NULL,
@@ -140,9 +142,17 @@ export class SQLiteSemanticStore {
    );
    CREATE INDEX IF NOT EXISTS delivery_space_idx ON delivery_states(space, target_kind, target_id);
   `);
+    this.#db.prepare("INSERT OR IGNORE INTO semantic_identity VALUES(1,?)").run(randomUUID());
+    this.identity = String(this.#db.prepare("SELECT key FROM semantic_identity WHERE id=1").get()!.key);
   }
   close() {
     this.#db.close();
+  }
+  /** Invalidate metadata snapshots after local or other-connection writes. */
+  metadataRevision() {
+    const { data_version } = this.#db.prepare("PRAGMA data_version").get()!;
+    const { changes } = this.#db.prepare("SELECT total_changes() AS changes").get()!;
+    return data_version + ":" + changes;
   }
   current(ref: Ref) {
     return parse<Source | MemoryRecord>(

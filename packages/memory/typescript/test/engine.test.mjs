@@ -6,6 +6,8 @@ import { join } from "node:path";
 import { MemoryVolume, VirtualFileSystem, VolumeCapabilities } from "best-vfs";
 import {
   BestMemory,
+  MemoryEngine,
+  SQLiteVectorIndex,
   AccessContext,
   SourceRef,
   MemoryRef,
@@ -435,4 +437,83 @@ test("partial model ranking keeps eligible remainder and independently sourced d
     { ...event, ref: { ...event.ref, sourceId: "second" } },
   ]);
   assert.equal((await engine.recall(grant, c.query, 512)).length, 2);
+});
+
+test("ephemeral vector progress is rebuilt after reopening persisted semantics", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "best-vector-progress-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const options = {
+    path: join(dir, "memory.sqlite"),
+    embedding: { async embed(texts) { return texts.map(() => [1, 0]); } },
+  };
+  let receipt;
+  await using first = await new MemoryEngine(options).start();
+  [receipt] = await first.observe(grant, space, [event], { waitFor: "indexed" });
+  assert.ok((await first.status(grant, space, receipt.operationId)).reached("vector"));
+  await first.close();
+  await using reopened = await new MemoryEngine(options).start();
+  assert.equal((await reopened.status(grant, space, receipt.operationId)).reached("vector"), false);
+  await reopened.syncIndex(grant, space);
+  const matches = await reopened.recall(grant, "unmatched-phrase", 512);
+  assert.equal(matches.length, 1);
+  assert.ok((await reopened.status(grant, space, receipt.operationId)).reached("vector"));
+});
+
+test("historical vectors cannot consume the current recall candidate budget", async () => {
+  const embedding = {
+    async embed(values) { return values.map(text => text === "latest note" ? [1, 1] : [1, 0]); },
+  };
+  await using engine = await new MemoryEngine({ embedding }).start();
+  for (let i = 1; i <= 401; i++) {
+    await engine.observe(grant, space, [
+      { ref: new SourceRef(space, "inline", "revised", String(i)), text: "previous", speaker: "user" },
+    ], { waitFor: "indexed" });
+  }
+  const latest = new SourceRef(space, "inline", "revised", "402");
+  await engine.observe(grant, space, [{ ref: latest, text: "latest note", speaker: "user" }], { waitFor: "indexed" });
+  const result = await engine.recall(grant, "zebra", 512, { limit: 1 });
+  assert.equal(refKey(result[0].ref), refKey(latest));
+});
+
+test("SQLite vector progress follows the actual index, and a failed rebuild leaves the prior index", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "best-vector-rebuild-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  let fail = false;
+  const options = {
+    path: join(dir, "memory.sqlite"),
+    vectorRevision: "test-embedding-v1",
+    embedding: { async embed(values) {
+      if (fail) throw Error("embedding temporarily unavailable");
+      return values.map(() => [1, 0]);
+    } },
+  };
+  const indexPath = join(dir, "vectors.sqlite");
+  let operationId;
+  const original = new SQLiteVectorIndex(indexPath);
+  try {
+    await using engine = await new MemoryEngine({ ...options, vectors: original }).start();
+    const [receipt] = await engine.observe(grant, space, [event], { waitFor: "indexed" });
+    operationId = receipt.operationId;
+    fail = true;
+    await assert.rejects(engine.rebuildIndex(grant, space), /embedding temporarily unavailable/);
+    assert.equal(original.count(), 1);
+    assert.ok((await engine.status(grant, space, operationId)).reached("vector"));
+  } finally {
+    original.close();
+  }
+  const reopen = new SQLiteVectorIndex(indexPath);
+  try {
+    await using engine = await new MemoryEngine({ ...options, vectors: reopen }).start();
+    await engine.syncIndex(grant, space); // No embedding call on an already consumed index.
+    assert.ok((await engine.status(grant, space, operationId)).reached("vector"));
+  } finally { reopen.close(); }
+  const replacement = new SQLiteVectorIndex(join(dir, "replacement.sqlite"));
+  try {
+    fail = false;
+    await using engine = await new MemoryEngine({ ...options, vectors: replacement }).start();
+    assert.equal((await engine.status(grant, space, operationId)).reached("vector"), false);
+    await engine.rebuildIndex(grant, space);
+    assert.equal(replacement.count(), 1);
+    assert.ok((await engine.status(grant, space, operationId)).reached("vector"));
+  } finally { replacement.close(); }
 });

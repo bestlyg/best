@@ -30,6 +30,7 @@ export interface LayerContractReport {
   missingUpstream: readonly MissingUpstream[];
   eagerOrderIssues: readonly EagerOrderIssue[];
   topologicalOrder: readonly string[];
+  unreachable: readonly string[];
   readonly ok: boolean;
   summary(): string;
 }
@@ -48,7 +49,15 @@ function normalizeLayers(raw: unknown): string[] {
 }
 
 export function validateLayerContracts(options: {
-  processors: Readonly<Record<string, SpaceProcessor & { consumesLayers?: readonly string[]; producesLayers?: readonly string[] }>>;
+  processors: Readonly<
+    Record<
+      string,
+      SpaceProcessor & {
+        consumesLayers?: readonly string[];
+        producesLayers?: readonly string[];
+      }
+    >
+  >;
   eagerProcessors?: readonly string[];
   externalLayers?: readonly string[];
   strict?: boolean;
@@ -61,7 +70,9 @@ export function validateLayerContracts(options: {
   const nodes: LayerNode[] = [];
 
   for (const [name, proc] of Object.entries(options.processors)) {
-    const consumes = normalizeLayers(proc.consumesLayers ?? (proc.sourceOnly ? [SOURCE_LAYER] : []));
+    const consumes = normalizeLayers(
+      proc.consumesLayers ?? (proc.sourceOnly ? [SOURCE_LAYER] : []),
+    );
     const produces = normalizeLayers(proc.producesLayers ?? []);
     nodes.push({
       name,
@@ -107,43 +118,32 @@ export function validateLayerContracts(options: {
     if (!node.eager) continue;
     const ci = eagerIndex.get(node.name) ?? -1;
     for (const layer of node.consumesLayers) {
-      for (const producer of producersByLayer.get(layer) ?? []) {
-        if (producer === node.name) continue;
-        const pi = eagerIndex.get(producer);
-        if (pi !== undefined && pi > ci) {
+      if (layer === SOURCE_LAYER || ext.includes(layer)) continue;
+      const scheduled = (producersByLayer.get(layer) ?? []).filter(
+        (producer) => producer !== node.name && eagerIndex.has(producer),
+      );
+      if (!scheduled.some((producer) => eagerIndex.get(producer)! < ci)) {
+        for (const producer of scheduled)
           eagerOrderIssues.push({ consumer: node.name, producer, layer });
-        }
       }
     }
   }
 
-  // Kahn topological sort
-  const indegree = new Map<string, number>(nodes.map((n) => [n.name, 0]));
-  const edges = new Map<string, Set<string>>(nodes.map((n) => [n.name, new Set()]));
-  for (const consumer of nodes) {
-    for (const layer of consumer.consumesLayers) {
-      for (const producer of producersByLayer.get(layer) ?? []) {
-        if (producer !== consumer.name && !edges.get(producer)!.has(consumer.name)) {
-          edges.get(producer)!.add(consumer.name);
-          indegree.set(consumer.name, (indegree.get(consumer.name) ?? 0) + 1);
-        }
-      }
-    }
-  }
-  const queue = nodes.filter((n) => indegree.get(n.name) === 0).map((n) => n.name);
+  const available = new Set([SOURCE_LAYER, ...ext]);
+  const pending = new Set(nodes);
   const topologicalOrder: string[] = [];
-  while (queue.length) {
-    const cur = queue.shift()!;
-    topologicalOrder.push(cur);
-    for (const nxt of edges.get(cur) ?? []) {
-      const nextDeg = (indegree.get(nxt) ?? 1) - 1;
-      indegree.set(nxt, nextDeg);
-      if (nextDeg === 0) queue.push(nxt);
+  for (;;) {
+    const ready = [...pending].filter((node) =>
+      node.consumesLayers.every((layer) => available.has(layer)),
+    );
+    if (!ready.length) break;
+    for (const node of ready) {
+      pending.delete(node);
+      topologicalOrder.push(node.name);
+      for (const layer of node.producesLayers) available.add(layer);
     }
   }
-  for (const n of nodes) {
-    if (!topologicalOrder.includes(n.name)) topologicalOrder.push(n.name);
-  }
+  const unreachable = [...pending].map((node) => node.name);
 
   const report: LayerContractReport = {
     producedLayers: produced,
@@ -152,8 +152,13 @@ export function validateLayerContracts(options: {
     missingUpstream,
     eagerOrderIssues,
     topologicalOrder,
+    unreachable,
     get ok() {
-      return !missingUpstream.length && !eagerOrderIssues.length;
+      return (
+        !missingUpstream.length &&
+        !eagerOrderIssues.length &&
+        !unreachable.length
+      );
     },
     summary() {
       const parts: string[] = [];
@@ -167,6 +172,8 @@ export function validateLayerContracts(options: {
           `eager processor '${issue.consumer}' consumes layer '${issue.layer}' before producer '${issue.producer}' runs`,
         );
       }
+      if (unreachable.length && !missingUpstream.length)
+        parts.push("No reachable inputs for: " + unreachable.join(", "));
       return parts.join("; ");
     },
   };

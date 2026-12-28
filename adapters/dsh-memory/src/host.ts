@@ -13,55 +13,31 @@ import { dirname, join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import {
   AccessContext,
-  ActionExampleComposer,
-  AdjacentSourceExpander,
+  assemble,
+  planBuiltinPreset,
+  presetRegistry,
+  SQLiteSemanticStore,
   BestMemory,
-  BudgetComposer,
-  CrossEncoderPassageFilter,
-  CrossEncoderRanker,
-  FactCorrectionExpander,
   HttpPairScorer,
   HttpVectorIndex,
   InMemoryVectorIndex,
-  LexicalRetriever,
-  LinkedPassageFilter,
-  LongSourcePassageFilter,
   MemoryRef,
   MemoryView,
   MemoryViewVolume,
   MilvusVectorIndex,
-  ModelReviewer,
   OpenAIEmbeddingModel,
   OpenAIModel,
-  ProfileReviewer,
-  ProfileUpdateExpander,
   QdrantVectorIndex,
-  QueryOverlapComposer,
-  RecallPipeline,
-  RecencyOrderComposer,
-  RetainedNeighborComposer,
-  ReviewProcessor,
-  SessionCohesionComposer,
-  SessionComposer,
-  SourceLineageExpander,
-  SourceProjectionComposer,
-  SourceProjectionRanker,
   SourceRef,
   SpaceRef,
-  VectorRetriever,
-  VerbatimCoverageComposer,
-  advancedConfig,
   assembleContext,
   builtinRegistry,
   clearDeliveryMode,
   createOpenAIClient,
-  defaultConfig,
   DEFAULT_DELIVERY_POLICY,
   isSource,
   mergeDeliveryPolicy,
-  qwen38Config,
   readFacts,
-  recommendedConfig,
   resolveEffectiveDelivery,
   runDreamingConsolidation,
   setDeliveryMode,
@@ -69,16 +45,11 @@ import {
   type DeliveryMode,
   type EmbeddingModel,
   type Evidence,
-  type EvidenceComposer,
-  type EvidenceExpander,
   type InjectionRule,
   type MemoryRecord,
   type Model,
   type PairScorer,
-  type PassageFilter,
-  type Retriever,
   type Source,
-  type SpaceProcessor,
   type VectorIndex,
   SQLiteVectorIndex,
 } from "best-memory";
@@ -200,6 +171,7 @@ interface StoredConnectionsFile {
 interface RuntimeEntry {
   key: string;
   fingerprint: string;
+  close: () => Promise<void>;
   app: BestMemory;
   vectorIndex?: VectorIndex;
   preset: MemorySnapshot["effective"]["memory"]["preset"];
@@ -244,14 +216,17 @@ export class MemoryHost {
   readonly connectionsFile: string;
   readonly allowConnectionManagement: boolean;
   readonly #runtimes = new Map<string, RuntimeEntry>();
+  readonly #opening = new Map<string, Promise<RuntimeEntry>>();
+  readonly #stores = new Map<string, SQLiteSemanticStore>();
+  #releasing?: Promise<void>;
+  #closed = false;
   readonly #knownScopes = new Map<string, ScopeSummary>();
   readonly #sessionWorkspaces = new Map<string, string>();
   readonly #sessionTurnCache = new Map<
     string,
-    { query: string; hits: Evidence[]; text: string; updatedAt: number }
+    { query: string; hits: Evidence[]; spaceKey: string }
   >();
   readonly #inFlightRecall = new Map<string, Promise<void>>();
-  readonly #assembledContextCache = new Map<string, string>();
   readonly #diagnostics: string[] = [];
 
   constructor(
@@ -418,6 +393,7 @@ export class MemoryHost {
     vectorSqlitePath: string;
     maxChunksPerRef: number;
     embeddingDimension?: number;
+    namespace: string;
   }): { index: VectorIndex; target: string; effectiveBackend: VectorBackend } {
     const { backend, storageRoot, vectorSqlitePath, maxChunksPerRef, embeddingDimension } = params;
     const stored = this.#readConnections().db_connections?.vector_db;
@@ -482,7 +458,7 @@ export class MemoryHost {
       : join(storageRoot, "vectors.node.sqlite3");
     ensurePrivateDir(dirname(targetPath));
     return {
-      index: new SQLiteVectorIndex(targetPath, maxChunksPerRef),
+      index: new SQLiteVectorIndex(targetPath, maxChunksPerRef, params.namespace),
       target: targetPath,
       effectiveBackend: "sqlite",
     };
@@ -1461,6 +1437,8 @@ export class MemoryHost {
     scope = "global",
     workspaceScope?: string,
   ): Promise<RuntimeEntry> {
+    if (this.#releasing) await this.#releasing;
+    if (this.#closed) throw Error("Memory host is closed");
     const eff = this.effectiveConfig(scope, workspaceScope);
     const storageRoot = expandHome(eff.host.memory.storage_root);
     const storageMode: StorageMode = eff.host.memory.storage_mode ?? "sqlite";
@@ -1474,29 +1452,42 @@ export class MemoryHost {
     const maxChunksPerRef = eff.host.memory.max_chunks_per_ref ?? 64;
     const conns = this.#summaries();
     const dbConns = this.#dbSummaries();
-    const runtimeKey = `${storageMode}:${sqlitePath}`;
-    const fingerprint = sha256(
-      JSON.stringify({
-        eff,
-        conns,
-        dbConns,
-        storageRoot,
-        storageMode,
-        sqlitePath,
-        vectorBackend,
-        maxChunksPerRef,
-      }),
-    );
+    const runtimeKey = storageMode === "memory" ? "memory:" + storageRoot : "sqlite:" + sqlitePath;
+    const { budget_chars: _budget, limit: _limit, ...engine } = eff.memory;
+    const fingerprint = sha256(JSON.stringify({
+      engine, storageRoot, storageMode, sqlitePath, vectorBackend, maxChunksPerRef,
+      vectorPath: eff.host.memory.vector_sqlite_path,
+      connections: this.#readConnections(),
+    }));
+    const pending = this.#opening.get(runtimeKey);
+    if (pending) {
+      await pending.catch(() => {});
+      return this.ensureRuntime(scope, workspaceScope);
+    }
     const existing = this.#runtimes.get(runtimeKey);
-    if (existing && existing.fingerprint === fingerprint) {
-      return existing;
-    }
-    if (existing) {
-      await existing.app.close();
-      await existing.vectorIndex?.close?.();
-      this.#runtimes.delete(runtimeKey);
-    }
+    if (existing?.fingerprint === fingerprint) return existing;
+    const opening = this.#createRuntime(eff, {
+      runtimeKey, fingerprint, storageRoot, storageMode, sqlitePath, vectorBackend, maxChunksPerRef,
+    }).then(async (entry) => {
+      this.#runtimes.set(runtimeKey, entry);
+      if (existing) {
+        try { await existing.close(); }
+        catch (error) { this.recordDiagnostic("Previous memory runtime cleanup failed: " + String(error)); }
+      }
+      return entry;
+    });
+    this.#opening.set(runtimeKey, opening);
+    try { return await opening; }
+    finally { if (this.#opening.get(runtimeKey) === opening) this.#opening.delete(runtimeKey); }
+  }
 
+  async #createRuntime(
+    eff: MemorySnapshot["effective"],
+    state: Pick<RuntimeEntry, "fingerprint" | "storageRoot" | "storageMode" | "sqlitePath" | "vectorBackend" | "maxChunksPerRef"> & { runtimeKey: string },
+  ): Promise<RuntimeEntry> {
+    const { runtimeKey, fingerprint, storageRoot, storageMode, sqlitePath, vectorBackend, maxChunksPerRef } = state;
+    const conns = this.#summaries();
+    const dbConns = this.#dbSummaries();
     if (storageMode === "sqlite") {
       ensurePrivateDir(storageRoot);
       ensurePrivateDir(dirname(sqlitePath));
@@ -1512,254 +1503,159 @@ export class MemoryHost {
       model &&
       (preset === "advanced" || preset === "qwen38-27b");
 
-    const basePreset: "default" | "recommended" | "advanced" | "qwen38-27b" =
-      preset === "qwen38-27b"
-          ? "qwen38-27b"
-        : preset === "recommended" && !useEmbedding
-          ? "default"
-          : preset === "advanced" && !useEmbedding
-            ? "default"
-            : preset;
-
-    const vectorSetup = useEmbedding
+    let store = this.#stores.get(runtimeKey);
+    if (!store) {
+      store = new SQLiteSemanticStore(sqlitePath);
+      this.#stores.set(runtimeKey, store);
+    }
+    const vectorRevision = sha256(JSON.stringify([
+      conns.embedding?.base_url, conns.embedding?.path, conns.embedding?.model, conns.embedding?.dimension,
+      eff.memory.chunk_size, eff.memory.chunk_overlap, maxChunksPerRef, 1,
+    ]));
+    const plan = planBuiltinPreset(preset, {
+      model: Boolean(useModel), embedding: Boolean(useEmbedding), scorer: Boolean(scorer),
+    }, { allowDegraded: true, storageRoot: storageMode === "sqlite" ? storageRoot : undefined });
+    for (const reason of plan.diagnostics) this.recordDiagnostic(preset + ": " + reason);
+    const vectorSetup = useEmbedding && plan.config.bindings.some((b) => b.name === "vectors")
       ? this.#buildVectorIndex({
-          backend: vectorBackend,
-          storageRoot,
+          backend: vectorBackend, storageRoot,
           vectorSqlitePath: eff.host.memory.vector_sqlite_path ?? "",
-          maxChunksPerRef,
-          embeddingDimension: conns.embedding?.dimension,
+          maxChunksPerRef, embeddingDimension: conns.embedding?.dimension, namespace: vectorRevision,
         })
       : undefined;
     const vectorIndex = vectorSetup?.index;
-
-    const app = new BestMemory({
-      preset: basePreset,
-      ...(storageMode === "sqlite"
-        ? {
-            storageRoot,
-            sqlitePath: eff.host.memory.sqlite_path?.trim()
-              ? sqlitePath
-              : undefined,
-          }
-        : {}),
-      embedding: useEmbedding ? embedding : undefined,
-      model: useModel ? model : undefined,
-      reranker: scorer ? new CrossEncoderRanker(scorer) : undefined,
-      vectors: vectorIndex,
-      chunkSize: eff.memory.chunk_size,
-      overlap: eff.memory.chunk_overlap,
-      excerpt: eff.memory.excerpt,
-      formation: eff.memory.formation_enabled,
-      eagerProcessors:
-        eff.memory.formation_enabled && !useModel
-          ? eff.memory.eager_processors.filter((p) => p === "episodes")
-          : [],
-    });
-
-    const asyncProcessors: string[] = [];
-    if (eff.memory.formation_enabled && useModel && model) {
-      const store = app.engine.store;
-      const procs: Record<string, SpaceProcessor> = {
-        ...(app.engine.config.processors ?? {}),
-        profile: new ReviewProcessor(
-          new ProfileReviewer(model, {
-            connectionId: "inline",
-            speaker: "user",
-          }),
-        ),
-        episodes: new ReviewProcessor(new ModelReviewer(store, model)),
+    try {
+      const disabled = new Set(eff.memory.disabled_plugins ?? []);
+      const enabled = new Set(eff.memory.enabled_plugins ?? []);
+      if (!eff.memory.session_cohesion && !enabled.has("session_cohesion.compose"))
+        disabled.add("session_cohesion.compose");
+      if (!eff.memory.passage_filter) {
+        if (!enabled.has("cross_encoder.passages")) disabled.add("cross_encoder.passages");
+        if (!enabled.has("long_source.passages")) disabled.add("long_source.passages");
+      }
+      const bindings = new Map(plan.config.bindings.map((binding) => [binding.name, binding]));
+      bindings.set("store", {name: "store", pluginId: "host.store"});
+      if (vectorIndex) bindings.set("vectors", {name: "vectors", pluginId: "host.vectors"});
+      for (const [name, binding] of bindings) {
+        if (binding.pluginId === "sliding_text.chunk") {
+          binding.options = { ...binding.options, max_chars: eff.memory.chunk_size, overlap: eff.memory.chunk_overlap };
+        }
+        if (binding.pluginId === "retained_neighbor.compose") {
+          binding.options = { ...binding.options, retain_percent: eff.memory.retained_neighbor_percent };
+        }
+        if (binding.pluginId === "host.ranker" && disabled.has("cross_encoder.rank"))
+          bindings.set(name, { name, pluginId: "budget.rank" });
+      }
+      const expanders = ["source.lineage", "source.adjacent", "profile.updates.expand", "fact.corrections.expand"];
+      const composers = ["verbatim_coverage.compose", "query_overlap.compose", "recency_order.compose"];
+      const recall = bindings.get("recall")!;
+      for (const pluginId of expanders) {
+        if (!enabled.has(pluginId) || disabled.has(pluginId)) continue;
+        const spec = builtinRegistry().plugins.get(pluginId)!;
+        bindings.set(pluginId, { name: pluginId, pluginId,
+          dependencies: spec.requires?.includes("store") ? {store:"store"} : undefined });
+        const existing = recall.dependencies?.expanders;
+        recall.dependencies = { ...recall.dependencies, expanders: [...(Array.isArray(existing) ? existing : []), pluginId] };
+      }
+      for (const pluginId of composers) {
+        if (!enabled.has(pluginId) || disabled.has(pluginId)) continue;
+        const delegate = recall.dependencies?.composer;
+        if (typeof delegate !== "string") continue;
+        bindings.set(pluginId, {name: pluginId, pluginId, dependencies: {delegate}});
+        recall.dependencies = { ...recall.dependencies, composer: pluginId };
+      }
+      const specs = builtinRegistry().plugins;
+      const removed = new Map([...bindings].filter(([, b]) =>
+        disabled.has(b.pluginId) && !["store", "source", "recall", "files"].includes(b.name)));
+      const substitute = (name: string, seen = new Set<string>()): string | undefined => {
+        if (seen.has(name)) return;
+        const binding = removed.get(name);
+        if (!binding) return bindings.has(name) ? name : undefined;
+        seen.add(name);
+        const next = binding.dependencies?.delegate;
+        return typeof next === "string" ? substitute(next, seen) : undefined;
       };
-      app.engine.config.processors = procs;
-      const requested = eff.memory.eager_processors?.length
-        ? eff.memory.eager_processors
-        : ["profile", "episodes"];
-      for (const name of requested) {
-        if (name in procs && !asyncProcessors.includes(name)) {
-          asyncProcessors.push(name);
+      // Remove optional bindings and rewire wrappers to their configured delegate.
+      for (let changed = true; changed;) {
+        changed = false;
+        for (const [name, binding] of bindings) {
+          if (removed.has(name)) continue;
+          const spec = specs.get(binding.pluginId);
+          if (spec?.requires?.some((key) => {
+            const dep = binding.dependencies?.[key];
+            return typeof dep === "string" && !substitute(dep);
+          })) {
+            if (name === "recall") throw Error("Preset requires an enabled recall binding");
+            removed.set(name, binding);
+            changed = true;
+          }
         }
       }
-      if (!asyncProcessors.includes("profile")) {
-        asyncProcessors.unshift("profile");
+      for (const name of removed.keys()) bindings.delete(name);
+      for (const binding of bindings.values()) {
+        if (!binding.dependencies) continue;
+        for (const [key, dep] of Object.entries(binding.dependencies)) {
+          if (typeof dep === "string") {
+            const target = substitute(dep);
+            if (target) binding.dependencies[key] = target;
+            else delete binding.dependencies[key];
+          } else {
+            binding.dependencies[key] = dep.flatMap((name) => substitute(name) ?? []);
+          }
+        }
       }
+      if (!Array.isArray(recall.dependencies?.retrievers) || recall.dependencies.retrievers.length === 0)
+        throw Error("At least one recall retriever must stay enabled");
+      const processors = eff.memory.formation_enabled
+        ? (plan.config.processors ?? []).filter((name) => bindings.has(name)) : [];
+      if (eff.memory.formation_enabled && !processors.length && preset === "default") {
+        bindings.set("episode", {name:"episode", pluginId:"episode.review", dependencies: {store:"store"}});
+        bindings.set("episodes", {name:"episodes", pluginId:"review.processor", dependencies: {reviewer:"episode"}});
+        processors.push("episodes");
+      }
+      const configured = (eff.memory.eager_processors ?? []).filter((name) => processors.includes(name));
+      const eager = configured.length ? configured : plan.eagerProcessors.filter((name) => processors.includes(name));
+      const asyncProcessors = useModel && processors.includes("profile") ? eager : [];
+      const session = await assemble({
+          ...plan.config, bindings: [...bindings.values()], processors,
+        }, {
+          preset, vectorRevision, eagerProcessors: asyncProcessors.length ? [] : eager,
+          formation: false, chunkSize: eff.memory.chunk_size, overlap: eff.memory.chunk_overlap,
+          excerpt: eff.memory.excerpt,
+        }, presetRegistry({model: useModel ? model : undefined, embedding: useEmbedding ? embedding : undefined, scorer, store, vectors: vectorIndex}));
+      const {app} = session;
+      const defaultVectorTarget =
+        vectorBackend === "sqlite"
+          ? eff.host.memory.vector_sqlite_path?.trim()
+            ? expandHome(eff.host.memory.vector_sqlite_path.trim())
+            : join(storageRoot, "vectors.node.sqlite3")
+          : vectorBackend === "memory"
+            ? ":memory:"
+            : dbConns.vector_db?.base_url || "(未配置连接)";
+      const entry: RuntimeEntry = {
+        key: runtimeKey,
+        fingerprint,
+        close: async () => {
+          try { await session.close(); }
+          finally { await vectorIndex?.close?.(); }
+        },
+        app,
+        vectorIndex,
+        preset,
+        storageRoot,
+        storageMode,
+        sqlitePath,
+        vectorBackend: vectorSetup?.effectiveBackend ?? vectorBackend,
+        vectorTarget: vectorSetup?.target ?? defaultVectorTarget,
+        vectorActive: Boolean(vectorIndex && useEmbedding),
+        maxChunksPerRef,
+        asyncProcessors,
+      };
+      return entry;
+    } catch (error) {
+      await vectorIndex?.close?.();
+      throw error;
     }
-
-    const enabledExtras = new Set(eff.memory.enabled_plugins ?? []);
-    const disabledPlugins = new Set(eff.memory.disabled_plugins ?? []);
-    const isPluginOn = (id: string, defaultOn: boolean) =>
-      disabledPlugins.has(id) ? false : defaultOn || enabledExtras.has(id);
-
-    // Wire qwen38-27b@2.0.1 or custom plugin toggles into RecallPipeline
-    const isV2 = preset === "qwen38-27b";
-    if (isV2 || enabledExtras.size > 0 || disabledPlugins.size > 0) {
-      const store = app.engine.store;
-      const retrievers: Retriever[] = [];
-      if (isPluginOn("lexical.bm25", true)) {
-        retrievers.push(new LexicalRetriever(store));
-      }
-      if (vectorIndex && useEmbedding && isPluginOn("vector.search", true)) {
-        retrievers.push(
-          new VectorRetriever(vectorIndex, embedding, {
-            projectMatches: false,
-            queryTimeoutSeconds: 4.0,
-          }),
-        );
-      }
-      if (!retrievers.length) retrievers.push(new LexicalRetriever(store));
-
-      const expanders: EvidenceExpander[] = [];
-      if (isPluginOn("source.lineage", false)) {
-        expanders.push(new SourceLineageExpander());
-      }
-      if (isPluginOn("source.adjacent", false)) {
-        expanders.push(new AdjacentSourceExpander(store));
-      }
-      if (isPluginOn("profile.updates.expand", false)) {
-        expanders.push(new ProfileUpdateExpander(store));
-      }
-      if (isPluginOn("fact.corrections.expand", false)) {
-        expanders.push(new FactCorrectionExpander(store));
-      }
-
-      const baseComposer = new BudgetComposer({
-        coverage: true,
-        coverageExemptLayers: ["fact"],
-        ...(isV2 ? { layerLimits: { example: 0, action_trace: 0 } } : {}),
-      });
-      let composer: EvidenceComposer = baseComposer;
-      if (isPluginOn("source_projection.compose", isV2)) {
-        composer = new SourceProjectionComposer(
-          new SourceProjectionRanker(60),
-          composer,
-          { retainDerived: true, restoreSourceRank: true },
-        );
-      }
-      if (isPluginOn("retained_neighbor.compose", isV2)) {
-        composer = new RetainedNeighborComposer(
-          store,
-          { retainPercent: eff.memory.retained_neighbor_percent },
-          composer,
-        );
-      }
-      if (isPluginOn("session.compose", isV2)) {
-        const adjacent = new SessionComposer(store, composer, {
-          groupAdjacent: true,
-        });
-        composer = new SessionComposer(store, adjacent, {
-          projectedSourcesOnly: true,
-        });
-      }
-      if (
-        isPluginOn(
-          "session_cohesion.compose",
-          isV2 && eff.memory.session_cohesion,
-        )
-      ) {
-        composer = new SessionCohesionComposer(
-          store,
-          baseComposer,
-          {
-            maxSessions: 8,
-            maxFollowups: 6,
-            maxSessionChars: 4096,
-            minOpeningRatio: 0.4,
-          },
-          composer,
-        );
-      }
-      if (isPluginOn("action.example.replace_sources", isV2)) {
-        composer = new ActionExampleComposer(composer, {
-          replaceSources: true,
-          maxExamples: 2,
-        });
-      }
-      if (isPluginOn("verbatim_coverage.compose", false)) {
-        composer = new VerbatimCoverageComposer(composer);
-      }
-      if (isPluginOn("query_overlap.compose", false)) {
-        composer = new QueryOverlapComposer(composer);
-      }
-      if (isPluginOn("recency_order.compose", false)) {
-        composer = new RecencyOrderComposer(composer);
-      }
-
-      const compFilters: PassageFilter[] = [];
-      if (
-        scorer &&
-        isPluginOn(
-          "cross_encoder.passages",
-          isV2 && eff.memory.passage_filter,
-        ) &&
-        isPluginOn(
-          "long_source.passages",
-          isV2 && eff.memory.passage_filter,
-        )
-      ) {
-        const linked = isPluginOn("linked.passages", true)
-          ? new LinkedPassageFilter({
-              anchors: 12,
-              links: 52,
-              hops: 2,
-              diversifyAnchors: true,
-              diversifyLinkOrigins: true,
-            })
-          : undefined;
-        const ce = new CrossEncoderPassageFilter(
-          {
-            maxPairs: 64,
-            maxPassages: 12,
-            minScoreMargin: 0.12,
-            expandBeforeChars: 300,
-            expandAfterChars: 600,
-            expandMinUnitChars: 140,
-          },
-          scorer,
-          linked,
-        );
-        compFilters.push(
-          new LongSourcePassageFilter({ minChars: 4096, minSources: 4 }, ce),
-        );
-      }
-
-      app.engine.config.recallPipeline = new RecallPipeline({
-        retrievers,
-        expanders,
-        ranker:
-          scorer && isPluginOn("cross_encoder.rank", true)
-            ? new CrossEncoderRanker(scorer)
-            : undefined,
-        composer,
-        compositionFilters: compFilters,
-        vectors: vectorIndex,
-        embedding: useEmbedding ? embedding : undefined,
-      });
-    }
-
-    await app.start();
-    const defaultVectorTarget =
-      vectorBackend === "sqlite"
-        ? eff.host.memory.vector_sqlite_path?.trim()
-          ? expandHome(eff.host.memory.vector_sqlite_path.trim())
-          : join(storageRoot, "vectors.node.sqlite3")
-        : vectorBackend === "memory"
-          ? ":memory:"
-          : dbConns.vector_db?.base_url || "(未配置连接)";
-    const entry: RuntimeEntry = {
-      key: runtimeKey,
-      fingerprint,
-      app,
-      vectorIndex,
-      preset,
-      storageRoot,
-      storageMode,
-      sqlitePath,
-      vectorBackend: vectorSetup?.effectiveBackend ?? vectorBackend,
-      vectorTarget: vectorSetup?.target ?? defaultVectorTarget,
-      vectorActive: Boolean(vectorIndex && useEmbedding),
-      maxChunksPerRef,
-      asyncProcessors,
-    };
-    this.#runtimes.set(runtimeKey, entry);
-    return entry;
   }
 
   async observeMessage(params: {
@@ -1799,7 +1695,7 @@ export class MemoryHost {
       },
     ]);
     if (runtime.asyncProcessors.length) {
-      void (async () => {
+      void runtime.app.engine.request(async () => {
         for (const proc of runtime.asyncProcessors) {
           try {
             await runtime.app.engine.runProcessor(access, space, proc);
@@ -1818,7 +1714,7 @@ export class MemoryHost {
             );
           }
         }
-      })();
+      }).catch((error) => this.recordDiagnostic("Background formation stopped: " + String(error)));
     } else if (runtime.vectorIndex) {
       try {
         await runtime.app.engine.syncIndex(access, space);
@@ -1944,9 +1840,12 @@ export class MemoryHost {
     const workspaceScope = workspacePath ? `workspace:${workspacePath}` : undefined;
     const eff = this.effectiveConfig(scope, workspaceScope);
     if (!eff.host.memory.enabled || !eff.host.memory.auto_recall || !query.trim()) {
+      this.#sessionTurnCache.delete(sessionId);
       return;
     }
-    const run = (async () => {
+    this.#sessionTurnCache.delete(sessionId);
+    const key = spaceKey(this.spaceFor(scope, { workspacePath, sessionId }));
+    const run = Promise.resolve().then(async () => {
       try {
         const hits = await this.recallFor({
           scope,
@@ -1956,25 +1855,22 @@ export class MemoryHost {
           budget: Math.min(eff.memory.budget_chars, 6000),
           limit: Math.min(eff.memory.limit, 8),
         });
+        if (this.#inFlightRecall.get(sessionId) !== run) return;
         if (!hits.length) {
           this.#sessionTurnCache.delete(sessionId);
-          this.#assembledContextCache.delete(sessionId);
           return;
         }
-        const text = this.#formatRecalledHits(hits);
         this.#sessionTurnCache.set(sessionId, {
           query,
           hits,
-          text,
-          updatedAt: Date.now(),
+          spaceKey: key,
         });
-        this.#assembledContextCache.delete(sessionId);
       } catch (err) {
         this.recordDiagnostic(
           `auto-recall error: ${err instanceof Error ? err.message : String(err)}`,
         );
       }
-    })();
+    });
     this.#inFlightRecall.set(sessionId, run);
     void run.finally(() => {
       if (this.#inFlightRecall.get(sessionId) === run) {
@@ -1982,28 +1878,6 @@ export class MemoryHost {
       }
     });
     return run;
-  }
-
-  #formatRecalledHits(
-    hits: readonly Evidence[],
-    skipMemoryIds?: ReadonlySet<string>,
-  ): string {
-    const maxItemChars = 900;
-    const filtered = skipMemoryIds?.size
-      ? hits.filter((h) => isSource(h.ref) || !skipMemoryIds.has(h.ref.memoryId))
-      : [...hits];
-    if (!filtered.length) return "";
-    return filtered
-      .map((h, i) => {
-        const raw = h.text ?? "";
-        const clipped =
-          raw.length > maxItemChars
-            ? raw.slice(0, maxItemChars).trimEnd() +
-              "… [truncated; use memory_recall or /memory for full text]"
-            : raw;
-        return `${i + 1}. [${h.layer ?? "source"}] (${h.speaker}${h.occurredAt ? " · " + h.occurredAt : ""}) ${clipped}`;
-      })
-      .join(String.fromCharCode(10));
   }
 
   async #awaitInFlightRecall(
@@ -2034,10 +1908,6 @@ export class MemoryHost {
     } finally {
       if (timer) clearTimeout(timer);
     }
-  }
-
-  getCachedAutoRecall(sessionId: string): string | undefined {
-    return this.#sessionTurnCache.get(sessionId)?.text;
   }
 
   async resolveSystemContext(params: {
@@ -2086,13 +1956,15 @@ export class MemoryHost {
         sessionId: sid,
       });
       const access = this.accessFor(space);
-      const cachedTurn = sid ? this.#sessionTurnCache.get(sid) : undefined;
+      const turn = sid ? this.#sessionTurnCache.get(sid) : undefined;
+      const cachedTurn = turn?.spaceKey === spaceKey(space) &&
+        (params.query === undefined || params.query === turn.query) ? turn : undefined;
       const activeQuery = params.query ?? cachedTurn?.query ?? "";
       const rawHits =
         params.recalledHitsOverride !== undefined
           ? params.recalledHitsOverride ?? []
           : sid && eff.host.memory.auto_recall
-            ? this.#sessionTurnCache.get(sid)?.hits ?? []
+            ? cachedTurn?.hits ?? []
             : [];
       const policy = mergeDeliveryPolicy({
         budgets: {
@@ -2115,7 +1987,7 @@ export class MemoryHost {
         policy,
         hostRules: this.options.injectionRules ?? [],
         precomputedRecall: eff.host.memory.auto_recall ? rawHits : [],
-        mountPrefix: "/memory",
+        mountPrefix: eff.host.memory.mount_in_sandbox ? "/memory" : null,
         readableFileNames: true,
       });
       const nl = String.fromCharCode(10);
@@ -2179,30 +2051,15 @@ export class MemoryHost {
     const full = sections.join(
       String.fromCharCode(10) + String.fromCharCode(10),
     );
-    if (sid) {
-      this.#assembledContextCache.set(sid, full);
-    }
     return full;
   }
 
   formatSystemContext(
     scope: string,
     workspaceScope?: string,
-    recalledOverride?: { text: string; count: number } | null,
   ): string {
     const eff = this.effectiveConfig(scope, workspaceScope);
     if (!eff.host.memory.enabled) return "";
-    const sid = scope.startsWith("session:") ? scope.slice(8) : undefined;
-    if (recalledOverride === undefined && sid) {
-      const assembled = this.#assembledContextCache.get(sid);
-      if (assembled) return assembled;
-    }
-    const recalledText =
-      recalledOverride !== undefined
-        ? recalledOverride?.text
-        : sid
-          ? this.getCachedAutoRecall(sid)
-          : undefined;
     const header =
       "BestMemory is active for this session (preset: " +
       eff.memory.preset +
@@ -2211,15 +2068,7 @@ export class MemoryHost {
         ? ", or read the authorized read-only view mounted at /memory in sandboxed sessions"
         : "") +
       ", and direct users to DSH 左侧栏 → 记忆配置 for memory settings.";
-    if (!recalledText) return header;
-    return (
-      header +
-      String.fromCharCode(10) +
-      String.fromCharCode(10) +
-      "Recalled BestMemory evidence for the latest turn:" +
-      String.fromCharCode(10) +
-      recalledText
-    );
+    return header;
   }
 
   #activeViewPlugins(effective: MemorySnapshot["effective"]): string[] {
@@ -2258,10 +2107,22 @@ export class MemoryHost {
   #sandboxSources(
     runtime: RuntimeEntry,
     access: AccessContext,
+    sessionId?: string,
   ): { name: string; ref: SourceRef; row?: Source }[] {
-    const refs = runtime.app.engine.store
-      .candidates(access)
+    const store = runtime.app.engine.store;
+    const delivery = new Map<string, ReturnType<typeof store.listDeliveryStates>>();
+    for (const state of store.listDeliveryStates(access, { targetKind: "source" })) {
+      const key = JSON.stringify([spaceKey(state.space), state.targetId]);
+      const states = delivery.get(key) ?? [];
+      states.push(state);
+      delivery.set(key, states);
+    }
+    const refs = store.candidates(access)
       .filter(isSource)
+      .filter((ref) => resolveEffectiveDelivery({
+        targetKind: "source", sessionId, policy: DEFAULT_DELIVERY_POLICY,
+        states: delivery.get(JSON.stringify([spaceKey(ref.space), ref.sourceId])) ?? [],
+      }).mode !== "hidden")
       .slice(-200)
       .reverse();
     const used = new Set<string>();
@@ -2294,26 +2155,25 @@ export class MemoryHost {
       return null;
     }
 
+    // Keep directory metadata for the stable mount. Every read still checks
+    // the current runtime, scope, delivery policy and evidence.
+    let cached: { runtime: RuntimeEntry; access: AccessContext; view: MemoryView; key: string } | undefined;
     const resolveLive = async () => {
       const eff = this.effectiveConfig(scope, workspaceScope);
       if (!eff.host.memory.enabled || !eff.host.memory.mount_in_sandbox) {
+        cached = undefined;
         return null;
       }
       const runtime = await this.ensureRuntime(scope, workspaceScope);
-      const space = this.spaceFor(scope, {
-        workspacePath,
-        sessionId,
-      });
+      const space = this.spaceFor(scope, { workspacePath, sessionId });
+      const key = spaceKey(space);
+      if (cached && cached.runtime === runtime && cached.key === key) return cached;
       const access = this.accessFor(space);
       const view = new MemoryView(runtime.app.engine, access, {
-        mounts: [
-          {
-            path: "/",
-            sources: [{ space, providerId: "sql-memory" }],
-          },
-        ],
-      });
-      return { runtime, access, view };
+        mounts: [{ path: "/", sources: [{ space, providerId: "sql-memory" }] }],
+      }, { sessionId });
+      cached = { runtime, access, view, key };
+      return cached;
     };
 
     const normalizeRel = (raw: string): string => {
@@ -2341,7 +2201,7 @@ export class MemoryHost {
           throw notFoundError("Memory mount disabled");
         }
         if (rel === "sources") {
-          const items = this.#sandboxSources(live.runtime, live.access);
+          const items = this.#sandboxSources(live.runtime, live.access, sessionId);
           return [
             ...items.map((item) => ({ name: item.name, type: "file" as const })),
             { name: "index.md", type: "file" as const },
@@ -2383,7 +2243,7 @@ export class MemoryHost {
               String.fromCharCode(10);
           }
         } else if (rel === "sources/index.md") {
-          const items = this.#sandboxSources(live.runtime, live.access);
+          const items = this.#sandboxSources(live.runtime, live.access, sessionId);
           const lines = ["# sources", ""];
           for (const item of items) {
             lines.push(
@@ -2394,7 +2254,7 @@ export class MemoryHost {
         } else if (rel.startsWith("sources/")) {
           const fileName = rel.slice("sources/".length);
           if (fileName.includes("/")) throw notFoundError("Source file not found");
-          const items = this.#sandboxSources(live.runtime, live.access);
+          const items = this.#sandboxSources(live.runtime, live.access, sessionId);
           const matched = items.find((item) => item.name === fileName);
           if (!matched) throw notFoundError("Source file not found");
           const ev = await live.runtime.app.engine.readEvidence(
@@ -2435,54 +2295,26 @@ export class MemoryHost {
 
   #buildPluginInventory(
     effective: MemorySnapshot["effective"],
-    conns: Record<ConnectionRole, ConnectionSummary | null>,
+    runtime: RuntimeEntry,
   ): PluginInventoryItem[] {
-    const preset = effective.memory.preset;
-    const storageRoot = expandHome(effective.host.memory.storage_root);
-    const hasModel = Boolean(conns.model?.base_url && conns.model.model);
-    const hasEmbedding = Boolean(
-      conns.embedding?.base_url && conns.embedding.model,
-    );
-    const hasReranker = Boolean(
-      conns.reranker?.base_url && conns.reranker.model,
-    );
-    const presetPlan =
-      preset === "default"
-        ? defaultConfig({ storageRoot })
-        : preset === "recommended"
-          ? recommendedConfig({ storageRoot })
-          : preset === "qwen38-27b"
-            ? qwen38Config({
-                offline: !hasModel && !hasEmbedding,
-                hostRanker: hasReranker,
-                hostScorer: hasReranker,
-                storageRoot,
-              })
-            : advancedConfig({
-                offline: !hasModel && !hasEmbedding && preset === "advanced",
-                hostRanker: hasReranker,
-                executionExamples: 0,
-                storageRoot,
-              });
-
     const presetBindings = new Map<string, string[]>();
     const addBinding = (pluginId: string, name: string) => {
       const list = presetBindings.get(pluginId) ?? [];
       if (!list.includes(name)) list.push(name);
       presetBindings.set(pluginId, list);
     };
-    for (const b of presetPlan.bindings) {
-      addBinding(b.pluginId, b.name);
-    }
+    const hostAliases: Record<string, string> = {
+      "host.store": runtime.storageMode === "sqlite" ? "sqlite.store" : "memory.store",
+      "host.vectors": ({ sqlite: "sqlite.vector", memory: "memory.vector" } as Record<string,string>)[runtime.vectorBackend] ?? "host.vectors",
+      "host.ranker": "cross_encoder.rank",
+    };
+    for (const b of runtime.app.describe().bindings) addBinding(hostAliases[b.pluginId] ?? b.pluginId, b.name);
     // Built-in authorized read-only MemoryView stack enabled by default in DSH
     addBinding("sql.directory", "view_directory");
     addBinding("recursive.union", "view_merge");
     addBinding("source.qualified", "view_conflicts");
     addBinding("markdown.index", "view_renderer");
     addBinding("view.service", "view");
-    if (hasReranker) {
-      addBinding("cross_encoder.rank", "ranker");
-    }
 
     const enabledSet = new Set(effective.memory.enabled_plugins ?? []);
     const disabledSet = new Set(effective.memory.disabled_plugins ?? []);
@@ -2503,7 +2335,7 @@ export class MemoryHost {
       const inPreset = bindings.length > 0;
       const isDisabled = disabledSet.has(pluginId);
       const isUserEnabled = enabledSet.has(pluginId);
-      const enabled = isDisabled ? false : inPreset || isUserEnabled;
+      const enabled = inPreset && !isDisabled;
       const source: PluginInventoryItem["source"] = isDisabled
         ? "disabled"
         : inPreset
@@ -2608,7 +2440,7 @@ export class MemoryHost {
           layerContractsSummary: contracts.summary(),
           db: this.#collectDbStatus(runtime, Boolean(conns.embedding?.base_url && conns.embedding?.model)),
         },
-        plugins: this.#buildPluginInventory(effective, conns),
+        plugins: this.#buildPluginInventory(effective, runtime),
         pluginGroups: [...PLUGIN_GROUPS],
         configPath: file,
         ownerCanManageConnections: this.allowConnectionManagement,
@@ -2641,13 +2473,15 @@ export class MemoryHost {
       writeFileSync(file, serializeToml(parsed, scope === "global"), {
         mode: 0o600,
       });
-      await this.releaseAll();
+      this.#sessionTurnCache.clear();
+      this.#inFlightRecall.clear();
       return { ok: true };
     }
 
     if (req.op === "reset") {
       if (existsSync(file)) unlinkSync(file);
-      await this.releaseAll();
+      this.#sessionTurnCache.clear();
+      this.#inFlightRecall.clear();
       return { ok: true };
     }
 
@@ -2871,36 +2705,13 @@ export class MemoryHost {
       }
       const started = performance.now();
       const spaces = this.#listAllSpaces(runtime, scope);
-      if (req.op === "rebuild_vectors") {
-        // Reset vector consumer offsets so every existing source/memory is re-embedded
-        if (
-          runtime.storageMode === "sqlite" &&
-          runtime.sqlitePath !== ":memory:" &&
-          existsSync(runtime.sqlitePath)
-        ) {
-          const db = new DatabaseSync(runtime.sqlitePath);
-          try {
-            db.exec("DELETE FROM offsets WHERE consumer='vector'; DELETE FROM vectors;");
-          } finally {
-            db.close();
-          }
-        }
-        if (
-          runtime.vectorBackend === "sqlite" &&
-          runtime.vectorTarget !== ":memory:" &&
-          existsSync(runtime.vectorTarget)
-        ) {
-          const vdb = new DatabaseSync(runtime.vectorTarget);
-          try {
-            vdb.exec("DELETE FROM vector_chunks;");
-          } finally {
-            vdb.close();
-          }
-        }
-      }
+      if (req.op === "rebuild_vectors" && !runtime.app.engine.supportsIndexRebuild())
+        throw Error("当前向量后端不支持原地重建");
       for (const sp of spaces) {
+        const engine = runtime.app.engine;
         const access = this.accessFor(sp);
-        await runtime.app.engine.syncIndex(access, sp);
+        if (req.op === "rebuild_vectors") await engine.rebuildIndex(access, sp);
+        else await engine.syncIndex(access, sp);
       }
       const dbStatus = this.#collectDbStatus(runtime, true);
       return {
@@ -3061,7 +2872,6 @@ export class MemoryHost {
           reason: reason ?? "owner manual override via DSH UI",
         });
       }
-      this.#assembledContextCache.clear();
       return { ok: true };
     }
 
@@ -3078,7 +2888,6 @@ export class MemoryHost {
           policy: DEFAULT_DELIVERY_POLICY,
         },
       );
-      this.#assembledContextCache.clear();
       return report;
     }
 
@@ -3313,24 +3122,23 @@ export class MemoryHost {
   }
 
   async releaseAll() {
-    const entries = [...this.#runtimes.values()];
-    this.#runtimes.clear();
-    this.#assembledContextCache.clear();
-    for (const entry of entries) {
-      try {
-        await entry.app.close();
-      } catch {
-        // ignore
-      }
-      try {
-        await entry.vectorIndex?.close?.();
-      } catch {
-        // ignore
-      }
-    }
+    if (this.#releasing) return this.#releasing;
+    this.#releasing = (async () => {
+      await Promise.allSettled(this.#opening.values());
+      const entries = [...this.#runtimes.values()];
+      this.#runtimes.clear();
+      this.#sessionTurnCache.clear();
+      this.#inFlightRecall.clear();
+      await Promise.allSettled(entries.map((entry) => entry.close()));
+    })();
+    try { await this.#releasing; }
+    finally { this.#releasing = undefined; }
   }
 
   async close() {
+    this.#closed = true;
     await this.releaseAll();
+    for (const store of this.#stores.values()) store.close();
+    this.#stores.clear();
   }
 }

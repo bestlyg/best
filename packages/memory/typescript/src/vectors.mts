@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import type { Candidate } from "./fusion.mjs";
 import {
@@ -132,6 +132,17 @@ export class InMemoryVectorIndex implements VectorIndex {
     });
   }
 
+  replaceSpace(space: SpaceRef, groups: readonly (readonly [Ref, readonly VectorChunk[]])[]) {
+    const key = spaceKey(space);
+    const next = new InMemoryVectorIndex(this.maxChunksPerRef);
+    for (const [ref, chunks] of groups) {
+      if (spaceKey(ref.space) !== key) throw Error("Vector space mismatch");
+      next.upsert(ref, chunks);
+    }
+    for (const [id, entry] of this.#entries) if (entry.space === key) this.#entries.delete(id);
+    for (const [id, entry] of next.#entries) this.#entries.set(id, entry);
+  }
+
   remove(ref: Ref) {
     this.#entries.delete(refKey(ref));
   }
@@ -198,7 +209,9 @@ interface CachedVectorEntry {
 export class SQLiteVectorIndex implements VectorIndex {
   readonly #db: DatabaseSync;
   readonly maxChunksPerRef: number;
+  readonly resumeKey?: string;
   readonly #cache = new Map<string, Map<string, CachedVectorEntry>>();
+  #dataVersion?: unknown;
 
   #toCached(id: string, parts: readonly VectorChunk[]): CachedVectorEntry {
     return {
@@ -219,6 +232,11 @@ export class SQLiteVectorIndex implements VectorIndex {
   }
 
   #loadSpace(spaceId: string): Map<string, CachedVectorEntry> {
+    const { data_version } = this.#db.prepare("PRAGMA data_version").get()!;
+    if (data_version !== this.#dataVersion) {
+      this.#dataVersion = data_version;
+      this.#cache.clear();
+    }
     let entries = this.#cache.get(spaceId);
     if (entries) return entries;
     entries = new Map();
@@ -234,12 +252,19 @@ export class SQLiteVectorIndex implements VectorIndex {
     return entries;
   }
 
-  constructor(path = ":memory:", maxChunksPerRef = 64) {
+  constructor(path = ":memory:", maxChunksPerRef = 64, private readonly namespace = "") {
     positive(maxChunksPerRef);
     this.maxChunksPerRef = maxChunksPerRef;
     this.#db = new DatabaseSync(path);
     this.#db.exec(`
       PRAGMA busy_timeout=5000;
+      CREATE TABLE IF NOT EXISTS vector_identity (id INTEGER PRIMARY KEY CHECK (id=1), key TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS vector_progress (
+        space TEXT NOT NULL,
+        generation TEXT NOT NULL,
+        seq INTEGER NOT NULL,
+        PRIMARY KEY (space, generation)
+      );
       CREATE TABLE IF NOT EXISTS vector_chunks (
         space TEXT NOT NULL,
         id TEXT NOT NULL,
@@ -247,13 +272,58 @@ export class SQLiteVectorIndex implements VectorIndex {
         PRIMARY KEY (space, id)
       );
     `);
+    if (path !== ":memory:") {
+      this.#db.prepare("INSERT OR IGNORE INTO vector_identity VALUES(1, ?)").run(randomUUID());
+      const { key } = this.#db.prepare("SELECT key FROM vector_identity WHERE id=1").get()!;
+      this.resumeKey = JSON.stringify([key, namespace]);
+    }
+  }
+
+  #space(space: SpaceRef) {
+    return this.namespace ? JSON.stringify([this.namespace, spaceKey(space)]) : spaceKey(space);
+  }
+
+  indexOffset(space: SpaceRef, generation: string) {
+    const row = this.#db.prepare("SELECT seq FROM vector_progress WHERE space=? AND generation=?")
+      .get(this.#space(space), generation);
+    return Number(row?.seq ?? 0);
+  }
+
+  advanceIndex(space: SpaceRef, generation: string, seq: number) {
+    this.#db.prepare("INSERT INTO vector_progress VALUES(?,?,?) ON CONFLICT(space,generation) DO UPDATE SET seq=max(seq,excluded.seq)")
+      .run(this.#space(space), generation, seq);
+  }
+
+  replaceSpace(space: SpaceRef, groups: readonly (readonly [Ref, readonly VectorChunk[]])[]) {
+    const key = this.#space(space);
+    this.#db.exec("BEGIN IMMEDIATE");
+    try {
+      this.#db.prepare("DELETE FROM vector_chunks WHERE space=?").run(key);
+      const insert = this.#db.prepare("INSERT INTO vector_chunks VALUES(?,?,?)");
+      for (const [ref, parts] of groups) {
+        if (this.#space(ref.space) !== key) throw Error("Vector space mismatch");
+        if (parts.length > this.maxChunksPerRef) throw Error("Vector chunk count exceeds maxChunksPerRef");
+        insert.run(key, refKey(ref), JSON.stringify(parts));
+      }
+      this.#db.exec("COMMIT");
+      this.#cache.delete(key);
+    } catch (error) {
+      this.#db.exec("ROLLBACK");
+      throw error;
+    }
   }
 
   count(space?: SpaceRef): number {
     if (space) {
       const row = this.#db
         .prepare("SELECT count(*) AS c FROM vector_chunks WHERE space=?")
-        .get(spaceKey(space)) as { c: number };
+        .get(this.#space(space)) as { c: number };
+      return Number(row?.c ?? 0);
+    }
+    if (this.namespace) {
+      const row = this.#db
+        .prepare("SELECT count(*) AS c FROM vector_chunks WHERE json_extract(space,'$[0]')=?")
+        .get(this.namespace);
       return Number(row?.c ?? 0);
     }
     const row = this.#db
@@ -266,7 +336,7 @@ export class SQLiteVectorIndex implements VectorIndex {
     if (chunks.length > this.maxChunksPerRef) {
       throw Error("Vector chunk count exceeds maxChunksPerRef");
     }
-    const sk = spaceKey(ref.space);
+    const sk = this.#space(ref.space);
     const id = refKey(ref);
     this.#db
       .prepare("INSERT OR REPLACE INTO vector_chunks VALUES(?,?,?)")
@@ -276,7 +346,7 @@ export class SQLiteVectorIndex implements VectorIndex {
   }
 
   remove(ref: Ref) {
-    const sk = spaceKey(ref.space);
+    const sk = this.#space(ref.space);
     const id = refKey(ref);
     this.#db
       .prepare("DELETE FROM vector_chunks WHERE space=? AND id=?")
@@ -306,7 +376,7 @@ export class SQLiteVectorIndex implements VectorIndex {
       }
     >();
     for (const space of scope.readSpaces) {
-      const entries = this.#loadSpace(spaceKey(space));
+      const entries = this.#loadSpace(this.#space(space));
       for (const [key, entry] of entries) {
         if (allowed && !allowed.has(key)) continue;
         for (const chunk of entry.chunks) {

@@ -9,6 +9,8 @@ import {
 } from "./models.mjs";
 import {
   assemble,
+  planBuiltinPreset,
+  presetRegistry,
   type PluginConfig,
   type PluginRegistry,
 } from "./runtime.mjs";
@@ -207,5 +209,33 @@ export function openMemory(
   registry?: PluginRegistry,
 ) {
   const { options, plugins } = resolveConfig(sources);
-  return assemble(plugins, { ...options, ...hosts }, registry);
+  const opts = { ...options, ...hosts };
+  const plan = planBuiltinPreset(opts.preset ?? "default", {
+    model: Boolean(hosts.model),
+    embedding: Boolean(hosts.embedding),
+    scorer: Boolean(hosts.scorer),
+  }, { allowDegraded: opts.allowDegraded ?? true });
+  const bindings = new Map(plan.config.bindings.map((binding) => [binding.name, binding]));
+  if (hosts.store) bindings.set("store", { name: "store", pluginId: "host.store" });
+  else if (hosts.path) bindings.set("store", { name: "store", pluginId: "sqlite.store", options: { path: hosts.path } });
+  if (hosts.vectors && bindings.has("vectors")) bindings.set("vectors", { name: "vectors", pluginId: "host.vectors" });
+  for (const binding of plugins.bindings) bindings.set(binding.name, binding);
+  if (plugins.storage && plugins.storage !== "store") {
+    bindings.delete("store");
+    for (const binding of bindings.values()) {
+      for (const [key, dependency] of Object.entries(binding.dependencies ?? {})) {
+        if (dependency === "store") binding.dependencies![key] = plugins.storage;
+      }
+    }
+  }
+  const effective = {
+    ...plan.config,
+    ...Object.fromEntries(Object.entries(plugins).filter(([, value]) => value !== undefined)),
+    bindings: [...bindings.values()],
+  };
+  return assemble(effective, {
+    ...opts,
+    store: undefined,
+    eagerProcessors: opts.eagerProcessors ?? plan.eagerProcessors,
+  }, registry ?? presetRegistry(hosts));
 }

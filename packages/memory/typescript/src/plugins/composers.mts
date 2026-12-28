@@ -1163,6 +1163,7 @@ export class RecallPipeline {
     request: RecallRequest,
     resolveEvidence: (refs: readonly Ref[]) => Promise<Evidence[]>,
     transient: readonly Evidence[] = [],
+    selection?: { trace?: import("../models.mjs").RecallTrace; activeRefs?: readonly Ref[] },
   ): Promise<Evidence[]> {
     const cap = Math.max(100, request.limit * this.candidateFactor);
     const history: string[] = [request.query];
@@ -1178,7 +1179,7 @@ export class RecallPipeline {
       const q = history[history.length - 1];
       const roundChannels = await Promise.all(
         this.options.retrievers.map((r) =>
-          r.retrieve(q, request.access, cap, request.allowedRefs),
+          r.retrieve(q, request.access, cap, selection?.activeRefs ?? request.allowedRefs),
         ),
       );
       allChannels.push(...roundChannels);
@@ -1197,6 +1198,12 @@ export class RecallPipeline {
       history.push(next);
     }
 
+    if (selection?.trace) {
+      const counts: Record<string, number> = Object.create(null);
+      for (const channel of allChannels)
+        for (const hit of channel) counts[hit.channel] = (counts[hit.channel] ?? 0) + 1;
+      selection.trace.channels = { ...counts };
+    }
     const fused = this.fusion
       .fuse(allChannels)
       .sort((a, b) => b.score - a.score);

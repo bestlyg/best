@@ -14,6 +14,7 @@ import {
   resolveEffectiveDelivery,
   runDreamingConsolidation,
   setDeliveryMode,
+  validateLayerContracts,
 } from "../dist/index.mjs";
 
 test("delivery control plane resolves manual > auto > layer_default without mutating MemoryRecord versions", async (t) => {
@@ -266,4 +267,13 @@ test("ContextAssembler, MemoryView readable names, hidden filtering, Dreaming co
     !(await view.list("/memory")).some((e) => e.name === "knowledge"),
     "revoked L0 must remove knowledge from MemoryView simultaneously",
   );
+});
+
+test("layer contracts reject cycles without seed inputs", () => {
+  const processors = {
+    a: {consumesLayers: ["y"], producesLayers: ["x"]},
+    b: {consumesLayers: ["x"], producesLayers: ["y"]},
+  };
+  assert.throws(() => validateLayerContracts({ processors, strict: true }), /reachable inputs/);
+  assert.deepEqual(validateLayerContracts({ processors, externalLayers: ["y"], strict: true }).topologicalOrder, ["a", "b"]);
 });

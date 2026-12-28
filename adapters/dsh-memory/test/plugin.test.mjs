@@ -846,3 +846,39 @@ test("DSH host supports set_delivery_mode manual override and run_dreaming conso
   assert.equal(restored.deliveryMode, "index_only");
   assert.equal(restored.deliverySource, "auto");
 });
+
+test("concurrent runtime initialization and budget changes preserve the in-memory store", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "best-memory-lifecycle-"));
+  const host = new MemoryHost({ directory: dir });
+  t.after(async () => {
+    await host.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const workspace = "workspace:" + join(dir, "workspace");
+  await host.request({ op: "save", scope: "global", text: [
+    "[host.memory]", "enabled = true", 'storage_mode = "memory"',
+    "storage_root = " + JSON.stringify(join(dir, "data")),
+    'default_space_mode = "shared"',
+  ].join("\n") });
+  await host.request({ op: "save", scope: workspace, text: "[memory]\nbudget_chars = 7500" });
+  const [a, b] = await Promise.all([host.ensureRuntime(), host.ensureRuntime()]);
+  assert.equal(a, b);
+  await host.observeMessage({ scope: "global", sourceId: "seed", speaker: "user", text: "remember this" });
+  const space = host.spaceFor("global");
+  const seq = a.app.engine.store.seq(space);
+  assert.ok(seq > 0);
+  assert.equal(await host.ensureRuntime(workspace), a);
+  await host.releaseAll();
+  assert.equal(a.app.engine.state, "closed");
+  assert.equal((await host.ensureRuntime()).app.engine.store.seq(space), seq);
+});
+
+test("distributed TOML example is accepted by the host validator", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "best-memory-config-"));
+  const host = new MemoryHost({ directory: dir });
+  t.after(async () => { await host.close(); rmSync(dir, { recursive: true, force: true }); });
+  const { readFileSync } = await import("node:fs");
+  const sample = readFileSync(new URL("../../../docs/public/memory-dsh-global.toml", import.meta.url), "utf8");
+  const preview = await host.request({ op: "preview", scope: "global", text: sample });
+  assert.match(preview, /qwen38-27b/);
+});

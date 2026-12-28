@@ -1,4 +1,16 @@
-import { BestMemory, type BestMemoryOptions } from "./configuration.mjs";
+import {
+  advancedConfig,
+  defaultConfig,
+  qwen38Config,
+  recommendedConfig,
+} from "./presets.mjs";
+import { CrossEncoderRanker } from "./plugins/retrieval-base.mjs";
+import type { PairScorer } from "./ports.mjs";
+import {
+  BestMemory,
+  resolvePreset,
+  type BestMemoryOptions,
+} from "./configuration.mjs";
 import { type MaybePromise, nonempty } from "./models.mjs";
 import { SQLiteSemanticStore } from "./storage.mjs";
 import type {
@@ -29,6 +41,7 @@ export interface PluginSpec<T> {
   pluginId: string;
   port: string;
   contractVersion?: 1;
+  hostOwned?: boolean;
   requires?: readonly string[];
   optional?: readonly string[];
   many?: readonly string[];
@@ -125,7 +138,10 @@ export class PluginRegistry {
 
 /** Own only resources returned by registered factories, and unwind them in reverse creation order. */
 export class PluginRuntime {
-  readonly #instances = new Map<string, { value: unknown; port: string }>();
+  readonly #instances = new Map<
+    string,
+    { value: unknown; port: string; owned: boolean }
+  >();
   readonly #plan: ReturnType<PluginRegistry["plan"]>;
   #started = false;
   constructor(registry: PluginRegistry, bindings: readonly PluginBinding[]) {
@@ -146,13 +162,27 @@ export class PluginRuntime {
         );
         const value = await entry.build(options, Object.freeze(args));
         if (value == null) throw Error("Empty plugin instance");
-        this.#instances.set(name, { value, port: entry.spec.port });
+        this.#instances.set(name, {
+          value,
+          port: entry.spec.port,
+          owned: entry.spec.hostOwned !== true,
+        });
       }
       return this;
     } catch (error) {
       await this.close();
       throw error;
     }
+  }
+  describe() {
+    return this.#plan.map(({ name, entry, options, deps }) => ({
+      name,
+      pluginId: entry.spec.pluginId,
+      port: entry.spec.port,
+      version: entry.spec.contractVersion ?? 1,
+      options: structuredClone(options),
+      dependencies: structuredClone(deps),
+    }));
   }
   get<T = unknown>(name: string, port?: string): T {
     const item = this.#instances.get(name);
@@ -163,7 +193,11 @@ export class PluginRuntime {
   async close() {
     const errors: unknown[] = [];
     const owned = [
-      ...new Set([...this.#instances.values()].map((i) => i.value)),
+      ...new Set(
+        [...this.#instances.values()]
+          .filter((i) => i.owned)
+          .map((i) => i.value),
+      ),
     ].reverse();
     this.#instances.clear();
     for (const value of owned) {
@@ -212,6 +246,88 @@ export interface PluginConfig {
   dependencyPolicy?: string;
 }
 
+/** Select built-in bindings using capabilities explicitly supplied by the host. */
+export function planBuiltinPreset(
+  requested: string,
+  capabilities: {
+    model?: boolean;
+    embedding?: boolean;
+    scorer?: boolean;
+    hostRanker?: boolean;
+  },
+  options: { storageRoot?: string; allowDegraded?: boolean } = {},
+) {
+  const { name, version } = resolvePreset(requested).at(-1)!;
+  const { model, embedding, scorer, hostRanker = scorer } = capabilities;
+  const diagnostics: string[] = [];
+  if (name !== "default" && !embedding) diagnostics.push("missing embedding");
+  if ((name === "advanced" || name === "qwen38-27b") && !model)
+    diagnostics.push("missing model");
+  if (diagnostics.length && !options.allowDegraded)
+    throw Error("Preset " + requested + ": " + diagnostics.join(", "));
+  const common = {
+    storageRoot: options.storageRoot,
+    hostRanker: Boolean(hostRanker && scorer),
+  };
+  const config =
+    name === "default"
+      ? defaultConfig(common)
+      : name === "recommended"
+        ? embedding
+          ? recommendedConfig(common)
+          : defaultConfig(common)
+        : name === "advanced"
+          ? advancedConfig({ ...common, offline: !embedding || !model })
+          : qwen38Config({
+              ...common,
+              hostScorer: Boolean(scorer),
+              offline: !embedding || !model,
+            });
+  return {
+    requested,
+    name,
+    version,
+    config,
+    diagnostics,
+    eagerProcessors: config.processors?.includes("profile")
+      ? ["profile"]
+      : config.processors?.includes("episodes")
+        ? ["episodes"]
+        : [],
+  };
+}
+
+/** Bind host-supplied services without transferring their lifecycle to the plugin runtime. */
+export function presetRegistry(services: {
+  model?: Model;
+  embedding?: EmbeddingModel;
+  scorer?: PairScorer;
+  store?: SQLiteSemanticStore;
+  vectors?: VectorIndex;
+}) {
+  const registry = builtinRegistry();
+  const host = <T,>(pluginId: string, port: string, value: T | undefined) => {
+    if (value !== undefined)
+      registry.register(
+        { pluginId, port, hostOwned: true, validate: (x) => x },
+        () => value,
+      );
+  };
+  host("host.model", "model", services.model);
+  host("host.embedding", "embedding", services.embedding);
+  host("host.scorer", "scorer", services.scorer);
+  host(
+    "host.ranker",
+    "ranker",
+    services.scorer
+      ? new CrossEncoderRanker(services.scorer, { maxCandidates: 160 })
+      : undefined,
+  );
+  host("host.store", "storage", services.store);
+  host("host.vectors", "vectors", services.vectors);
+  return registry;
+}
+
 /** Resolve configured names once, before accepting requests. Supplied host instances remain host-owned. */
 export async function assemble(
   config: PluginConfig,
@@ -244,49 +360,58 @@ export async function assemble(
     );
     const pipelineDeps = recallPipeline?.options;
     const resolvedEmbedding =
-      select<EmbeddingModel>(config.embedding, "embedding", options.embedding) ??
-      pipelineDeps?.embedding;
+      select<EmbeddingModel>(
+        config.embedding,
+        "embedding",
+        options.embedding,
+      ) ?? pipelineDeps?.embedding;
     const resolvedVectors =
       select<VectorIndex>(config.vectors, "vectors", options.vectors) ??
       pipelineDeps?.vectors;
-    const app = new BestMemory({
-      ...options,
-      processors,
-      store: select<SQLiteSemanticStore>(
-        config.storage,
-        "storage",
-        options.store,
-      ),
-      files: select<MemoryFileStore>(config.files, "files", options.files),
-      model: select<Model>(config.model, "model", options.model),
-      embedding: resolvedEmbedding,
-      reranker: select<Ranker>(config.ranker, "ranker", options.reranker),
-      composer: select<EvidenceComposer>(
-        config.composer,
-        "composer",
-        options.composer,
-      ),
-      vectors: resolvedVectors,
-      chunker: options.chunker ?? pipelineDeps?.chunker,
-      dependencyPolicy: select<DependencyPolicy>(
-        config.dependencyPolicy,
-        "dependency_policy",
-        options.dependencyPolicy,
-      ),
-      recallPipeline,
-      providers: [
-        ...(options.providers ?? []),
-        ...(config.providers ?? []).map((p) =>
-          runtime.get<SourceProvider>(p, "source"),
+    const app = new BestMemory(
+      {
+        ...options,
+        processors,
+        // Factories also resolve dependencies from host bindings.
+        storageRoot: config.storage ? undefined : options.storageRoot,
+        path: config.storage ? undefined : options.path,
+        store: select<SQLiteSemanticStore>(
+          config.storage,
+          "storage",
+          options.store,
         ),
-      ],
-      retrievers: [
-        ...(options.retrievers ?? []),
-        ...(config.retrievers ?? []).map((p) =>
-          runtime.get<Retriever>(p, "retriever"),
+        files: select<MemoryFileStore>(config.files, "files", options.files),
+        model: select<Model>(config.model, "model", options.model),
+        embedding: resolvedEmbedding,
+        reranker: select<Ranker>(config.ranker, "ranker", options.reranker),
+        composer: select<EvidenceComposer>(
+          config.composer,
+          "composer",
+          options.composer,
         ),
-      ],
-    });
+        vectors: resolvedVectors,
+        chunker: options.chunker ?? pipelineDeps?.chunker,
+        dependencyPolicy: select<DependencyPolicy>(
+          config.dependencyPolicy,
+          "dependency_policy",
+          options.dependencyPolicy,
+        ),
+        recallPipeline,
+        providers: [
+          ...(options.providers ?? []),
+          ...(config.providers ?? []).map((p) =>
+            runtime.get<SourceProvider>(p, "source"),
+          ),
+        ],
+        retrievers: [
+          ...(options.retrievers ?? []),
+          ...(config.retrievers ?? []).map((p) =>
+            runtime.get<Retriever>(p, "retriever"),
+          ),
+        ],
+      },
+      runtime.describe(),
+    );
     try {
       await app.start();
       return {
