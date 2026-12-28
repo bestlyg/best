@@ -682,7 +682,11 @@ python3 benchmarks/native_slice_ledger.py --coverage --paired-test --missing-pai
 
 **1/1** 对共同有效，摘录方案高 **33.48** 个百分点。独立复核重建两臂的实际入模并逐份复算两次原生判分。当前结论限于这道公开开发题与该配置。第 **6–8** 题以同一策略按原冻结题序排队，待对应检索落盘。八份开发历史的摘要树内部复测已完成。
 
-回执目录 `ts-infbench-native-window05-excerpts.RDOiIqrN` 中 `verified-inputs.json` 的 SHA-256 为 `b2793716f16f1081311752987643a959aa4521c2b001041997e1775996bc576a`，`infbench.json` 为 `bf50f35957492a72c4c56e4b2eb9774f73e1b2cc5f8e56372283772a531b7c7f`，`independent-native.json` 为 `f152f225db552cfb794389ea55a3bc8cd05d8e6325d243ec7a53f1f0b2e54aca`。后续三题队列为 `ts-infbench-native-window06-08-excerpts.l57Iyydp`。
+回执目录 `ts-infbench-native-window05-excerpts.RDOiIqrN` 中 `verified-inputs.json` 的 SHA-256 为 `b2793716f16f1081311752987643a959aa4521c2b001041997e1775996bc576a`，`infbench.json` 为 `bf50f35957492a72c4c56e4b2eb9774f73e1b2cc5f8e56372283772a531b7c7f`，`independent-native.json` 为 `f152f225db552cfb794389ea55a3bc8cd05d8e6325d243ec7a53f1f0b2e54aca`。原第 6–8 题队列在评分前拆分，允许已完成原生取证的第 6 题先行评分。第 7–8 题继续按原冻结顺序等待原生检索。
+
+第 **6** 题使用已修正证据链顺序的 `4d08303`，按同一原生评估协议独立配对。**1/1** 对有效，双方 **2** 项原生判分均已复算。摘要树加原文摘录 **F1 50.00%**，MemOS OSS **36.92%**，差 **+13.08** 个百分点。两侧实际交付为 **47,948** 与 **47,988** 字符。摘录臂达到生成上限，MemOS OSS 正常停止。
+
+`ts-infbench-native-window06-fixed.3dY1BjOa/independent-native.json` SHA-256 为 `80d3a901aaad47cbc4c659d8a375f30d7676354c0d3e115a47593022aa1c583d`，同目录 `infbench.json` 为 `e791fe111f6dc3885f8b46d0856cc57621c9615254be763238b4e6789178f25b`。第 7–8 题队列为 `ts-infbench-native-window07-08-fixed.mHY4ZcDe`。
 
 #### InfBench 首题形成恢复
 
@@ -709,6 +713,16 @@ python3 benchmarks/native_slice_ledger.py --coverage --paired-test --missing-pai
 24 上的 `ecb9f19` 已启动针对原生 Hy-Memory 的 **20 组**公开开发配对。首组 `70` 的 Hy-Memory 在一次 Agent 请求和原样补发中均返回无正文、无工具调用的 `stop`。TypeScript 侧有完整原生行程，原组共同有效人数为 **0/7**。原始失败记录保留在 `ts-travel-hymemory-qwen201-ecb9f19-oebj0q1z/shard-00`。一次补跑启动时遗漏候选冻结指纹，在产生配对行之前终止。当前补跑 `ts-travel-native-frozen-retry-shard00.3r61aaio` 与原组逐字段核对，唯一区别为原生日志目录。两臂继续使用原先冻结的模型、题序、原生模板和工具。
 
 单组分片完成后直接退出，整批聚合继续要求 **100 位共同有效旅行者**。合并前按冻结题序独立复算每个已完成分片的原生计划、双方网关收件、外部记忆和官方 PS、SPS、SR。24 已用新核验器复算既有 **5 个历史分片、38 位旅客、76 个判分**。同一核验还对比了当前两份原始分片和一份新补跑的冻结协议。`ts-travel-shard-merger-verification.KZat3pkB/verified.json` SHA-256 为 `5d6cf6f75a000432762502c63ae51b95505213262af8a5d41d052e996aaf718c`。当前批次继续运行，独立复核器接收相同协议的完整回执。
+
+当前批次组 **137** 的 **8/8** 位旅行者已通过独立复判。TypeScript 对 Hy-Memory 的原生 **PS 为 12.50% 对 0%**，**SPS 为 87.50% 对 93.75%**，**SR 均为 0%**。复核双方 **16** 项官方判分及 **51** 次实际网关响应。`ts-travel-shard-merger-verification.KZat3pkB/screened-native-checkpoints/shard-01-50fcb74b90f0.json` 的 SHA-256 为 `1eeb06e50baf25b46887649091691da269ce99448f13e5beaf0d5358950699da`。
+
+组 70 的同设置补跑已结束，**0/7** 位旅行者共同有效。Hy-Memory 的最后一个请求用完 **32,768** token 上限，回执记录的终止原因为 `length`，正文及工具调用均为空。该次结果 `ts-travel-native-frozen-retry-shard00.3r61aaio/shard-00/travel.json` 的 SHA-256 为 `6a283018ef8dc18c4b66a8e201085944e2e8adee6f14886457542d5479e1fe33`。实验分支 `7b2b339` 为两臂提供可选的一次同请求补发，保持原始模板、生成参数与工具。新分片使用原冻结 TypeScript SDK、VFS 和工厂树，在干净的适配器提交 `2d47847` 上运行。队列为 `ts-travel-empty-length-retry-clean-group70.mQ1CbHcA`。
+
+### TypeScript Shopping 组 72 候选恢复
+
+当前冻结 `950d17e` 批次的 **20** 组候选已保存原始回执，完整有效组为 **0/20**。组 72 的候选臂在第三步遇到原生购物环境连接故障，后续三步均没有交互。原生 MAGE 已完整执行该组并核对 **240** 份网关响应。候选臂按原冻结配置独立补跑，保留有效的原生长上下文臂，之后对双方实际成交执行官方共同评分。
+
+`ts-shopping-mage-qwen201-950d17e-guc_9y2j/shopping.json` 的 SHA-256 为 `fbc45d3868b16ec24c7a1ac67fd87ed2f1133e086dc9599069bc44aaddf1acdb`，同目录的 `mage-072/native-audit.json` 为 `dd3c8b90917284ecacb1025835afb678f50d79fb8d23806dead0f13aa0370dc9`。候选补跑目录为 `ts-shopping-candidate-group72-recovery.1macVLkQ`。
 
 ### TypeScript ALFWorld 120 局开发池结算（2026-12-28）
 
