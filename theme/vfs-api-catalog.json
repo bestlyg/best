@@ -1,6 +1,6 @@
 {
   "package": "BestVFS",
-  "count": 26,
+  "count": 34,
   "groups": [
     {
       "title": "文件系统与权限",
@@ -202,7 +202,7 @@
           "name": "sha256_digest",
           "slug": "sha256-digest",
           "kind": "函数",
-          "ts": null,
+          "ts": "sha256Digest",
           "summary": "计算字节串的小写十六进制 SHA-256 摘要。"
         },
         {
@@ -211,6 +211,67 @@
           "kind": "常量",
           "ts": "VOLUME_MAX_BYTES",
           "summary": "单次文件传输默认上限常量（64 MiB）。"
+        }
+      ]
+    },
+    {
+      "title": "TypeScript 独有导出",
+      "items": [
+        {
+          "name": "CachedVolumeOptions",
+          "slug": "cachedvolumeoptions",
+          "kind": "TypeScript",
+          "ts": "CachedVolumeOptions",
+          "summary": "TypeScript 公开导出"
+        },
+        {
+          "name": "UnionVolumeOptions",
+          "slug": "unionvolumeoptions",
+          "kind": "TypeScript",
+          "ts": "UnionVolumeOptions",
+          "summary": "TypeScript 公开导出"
+        },
+        {
+          "name": "VfsPolicy",
+          "slug": "vfspolicy",
+          "kind": "TypeScript",
+          "ts": "VfsPolicy",
+          "summary": "TypeScript 公开导出"
+        },
+        {
+          "name": "VolumeCapability",
+          "slug": "volumecapability",
+          "kind": "TypeScript",
+          "ts": "VolumeCapability",
+          "summary": "TypeScript 公开导出"
+        },
+        {
+          "name": "VolumeCommitOptions",
+          "slug": "volumecommitoptions",
+          "kind": "TypeScript",
+          "ts": "VolumeCommitOptions",
+          "summary": "TypeScript 公开导出"
+        },
+        {
+          "name": "VolumeFileNotFoundError",
+          "slug": "volumefilenotfounderror",
+          "kind": "TypeScript",
+          "ts": "VolumeFileNotFoundError",
+          "summary": "TypeScript 公开导出"
+        },
+        {
+          "name": "VolumeOptions",
+          "slug": "volumeoptions",
+          "kind": "TypeScript",
+          "ts": "VolumeOptions",
+          "summary": "TypeScript 公开导出"
+        },
+        {
+          "name": "VolumeReadOptions",
+          "slug": "volumereadoptions",
+          "kind": "TypeScript",
+          "ts": "VolumeReadOptions",
+          "summary": "TypeScript 公开导出"
         }
       ]
     }

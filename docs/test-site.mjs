@@ -1280,7 +1280,7 @@ try {
         if (href.startsWith(base)) links.push({ path, href });
       }
       const sectionSidebars = {
-        // BestVFS: 4 independent top-nav sections (including philosophy + 26 per-symbol API pages)
+        // BestVFS: 4 independent top-nav sections (including the shared and TypeScript API pages)
         "vfs/philosophy": ["vfs/philosophy"],
         "vfs/guide": ["vfs/architecture", "vfs/guide", "vfs/sandbox"],
         "vfs/volumes": ["vfs/io", "vfs/permissions", "vfs/union", "vfs/volumes"],
@@ -1318,6 +1318,7 @@ try {
           "memory/plugin-system",
           "memory/plugins",
           "memory/retrieval",
+          "memory/typescript-registry",
           ...pluginPaths,
         ].sort(),
         "memory/api": [
@@ -1440,17 +1441,20 @@ try {
       "typescript/sandboxoptions#sandboxoptions-env",
       "typescript/sandboxsession#sandboxsession-call-k",
       "typescript/backendframe#backendframe-kind",
-      "typescript/volumeoptions#volumeoptions-capabilities",
-      "typescript/volumecapability#volumecapability-listdir",
-      "typescript/volumecommitoptions#volumecommitoptions-version",
-      "typescript/volumereadoptions#volumereadoptions-maxbytes",
       "typescript/sandboxspawnoptions#sandboxspawnoptions-env",
-      "python/volumefilestat#volumefilestat-version",
       "typescript/cloudvm#cloudvm-commands-run-opts-timeoutms",
       "typescript/runtimeexecutor#runtimeexecutor-context-signal",
       "typescript/sandboxsession#sandboxsession-bindruntime-maxoutputbytes",
     ])
       assert.ok(apiMembers.has("api/" + member), "missing member " + member);
+    for (const [route, anchor] of [
+      ["volumeoptions", "volumeoptions-capabilities"],
+      ["volumecapability", "volumecapability-listdir"],
+      ["volumecommitoptions", "volumecommitoptions-version"],
+      ["volumereadoptions", "volumereadoptions-maxbytes"],
+    ]) {
+      assert.ok(anchors.get("vfs/api/" + route)?.has(anchor), "missing VFS member " + anchor);
+    }
     for (const file of ["dsh-global.toml", "dsh-settings.schema.json"])
       assert.ok(
         links.some(({ href }) => href === base + file),

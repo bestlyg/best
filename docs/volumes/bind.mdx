@@ -17,7 +17,8 @@ SDK 校验整张挂载表，也会检查内置组合卷、历史版本卷引用�
 <Tab label="Python">
 
 ```python
-from best_sandbox import DirectoryVolume, DockerSandboxBackend, Sandbox, VolumeCapabilities
+from best_sandbox import DirectoryVolume, DockerSandboxBackend, Sandbox
+from best_vfs import VolumeCapabilities
 
 box = Sandbox.create(
     backend=DockerSandboxBackend("python:3.12-slim", lifecycle="session"),
@@ -44,7 +45,8 @@ finally:
 <Tab label="TypeScript">
 
 ```ts
-import { DirectoryVolume, DockerSandboxBackend, Sandbox, VolumeCapabilities } from "best-sandbox"
+import { DirectoryVolume, DockerSandboxBackend, Sandbox } from "best-sandbox"
+import { VolumeCapabilities } from "best-vfs"
 
 const box = Sandbox.create({
   backend: new DockerSandboxBackend("python:3.12-slim", { lifecycle: "session" }),

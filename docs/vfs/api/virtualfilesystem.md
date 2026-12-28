@@ -23,7 +23,7 @@ title: VirtualFileSystem · BestVFS API
 
 ### `mount(target, source)`
 
-方法 · 返回：`None` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/vfs.py#L91)
+方法 · 返回：`None` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/vfs.py#L92)
 
 | 参数 | 类型 | 传递方式 | 默认值 |
 | --- | --- | --- | --- |
@@ -32,7 +32,7 @@ title: VirtualFileSystem · BestVFS API
 
 ### `unmount(target)`
 
-方法 · 返回：`None` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/vfs.py#L94)
+方法 · 返回：`None` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/vfs.py#L96)
 
 Remove the binding. The owner remains responsible for the volume.
 
@@ -42,7 +42,7 @@ Remove the binding. The owner remains responsible for the volume.
 
 ### `listdir(path, limit)`
 
-异步方法 · 返回：`list[VolumeEntry]` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/vfs.py#L115)
+异步方法 · 返回：`list[VolumeEntry]` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/vfs.py#L135)
 
 List authorized direct children without exposing hidden paths.
 
@@ -53,7 +53,7 @@ List authorized direct children without exposing hidden paths.
 
 ### `iterdir(path)`
 
-异步生成器方法 · 返回：`Any` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/vfs.py#L139)
+异步生成器方法 · 返回：`Any` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/vfs.py#L159)
 
 Stream visible children in provider order.
 
@@ -63,7 +63,7 @@ Stream visible children in provider order.
 
 ### `read_range(path, offset, length)`
 
-异步方法 · 返回：`bytes` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/vfs.py#L181)
+异步方法 · 返回：`bytes` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/vfs.py#L206)
 
 | 参数 | 类型 | 传递方式 | 默认值 |
 | --- | --- | --- | --- |
@@ -73,7 +73,7 @@ Stream visible children in provider order.
 
 ### `stat(path)`
 
-异步方法 · 返回：`VolumeFileStat` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/vfs.py#L202)
+异步方法 · 返回：`VolumeFileStat` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/vfs.py#L227)
 
 | 参数 | 类型 | 传递方式 | 默认值 |
 | --- | --- | --- | --- |
@@ -81,7 +81,7 @@ Stream visible children in provider order.
 
 ### `find(path, glob, pattern, limit)`
 
-异步方法 · 返回：`list[str]` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/vfs.py#L217)
+异步方法 · 返回：`list[str]` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/vfs.py#L242)
 
 Match paths relative to the starting directory. Pattern is a provider hint only.
 
@@ -92,9 +92,22 @@ Match paths relative to the starting directory. Pattern is a provider hint only.
 | `pattern` | `str \| None` | 位置或关键字 | `None` |
 | `limit` | `int` | 位置或关键字 | `4096` |
 
+### `search_candidates(path, glob, pattern, limit)`
+
+异步方法 · 返回：`list[str]` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/vfs.py#L254)
+
+Enumerate bounded candidates using the provider's search hints.
+
+| 参数 | 类型 | 传递方式 | 默认值 |
+| --- | --- | --- | --- |
+| `path` | `str` | 位置或关键字 | 必填 |
+| `glob` | `str` | 位置或关键字 | `'**/*'` |
+| `pattern` | `str \| None` | 位置或关键字 | `None` |
+| `limit` | `int` | 位置或关键字 | `4096` |
+
 ### `download(path, max_bytes)`
 
-异步方法 · 返回：`Any` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/vfs.py#L278)
+异步方法 · 返回：`Any` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/vfs.py#L317)
 
 Read a logical file as bytes, rejecting content above the supplied byte limit.
 
@@ -105,7 +118,7 @@ Read a logical file as bytes, rejecting content above the supplied byte limit.
 
 ### `iter_bytes(path, chunk_bytes)`
 
-异步生成器方法 · 返回：`Any` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/vfs.py#L288)
+异步生成器方法 · 返回：`Any` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/vfs.py#L327)
 
 Stream a stable source in bounded reads. A provider returns empty bytes at EOF.
 
@@ -116,7 +129,7 @@ Stream a stable source in bounded reads. A provider returns empty bytes at EOF.
 
 ### `read_file(path)`
 
-异步方法 · 返回：`Any` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/vfs.py#L303)
+异步方法 · 返回：`Any` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/vfs.py#L349)
 
 Decode a logical file as UTF-8.
 
@@ -126,7 +139,7 @@ Decode a logical file as UTF-8.
 
 ### `commit(path, data, version)`
 
-异步方法 · 返回：`str` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/vfs.py#L307)
+异步方法 · 返回：`str` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/vfs.py#L353)
 
 Create with None, or update only if the observed version still matches.
 
@@ -138,7 +151,7 @@ Create with None, or update only if the observed version still matches.
 
 ### `upload(path, data, exclusive)`
 
-异步方法 · 返回：`Any` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/vfs.py#L314)
+异步方法 · 返回：`Any` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/vfs.py#L360)
 
 Conditionally replace a file or create it. Exclusive mode always requests a new file.
 
@@ -150,7 +163,7 @@ Conditionally replace a file or create it. Exclusive mode always requests a new 
 
 ### `write_file(path, text, **kwargs)`
 
-异步方法 · 返回：`Any` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/vfs.py#L334)
+异步方法 · 返回：`Any` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/vfs.py#L382)
 
 Encode text as UTF-8 and apply the same version checks as a binary upload.
 
@@ -162,7 +175,7 @@ Encode text as UTF-8 and apply the same version checks as a binary upload.
 
 ### `mkdir(path)`
 
-异步方法 · 返回：`Any` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/vfs.py#L338)
+异步方法 · 返回：`Any` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/vfs.py#L386)
 
 | 参数 | 类型 | 传递方式 | 默认值 |
 | --- | --- | --- | --- |
@@ -170,7 +183,7 @@ Encode text as UTF-8 and apply the same version checks as a binary upload.
 
 ### `remove(path, directory)`
 
-异步方法 · 返回：`Any` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/vfs.py#L342)
+异步方法 · 返回：`Any` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/vfs.py#L390)
 
 | 参数 | 类型 | 传递方式 | 默认值 |
 | --- | --- | --- | --- |
@@ -179,7 +192,7 @@ Encode text as UTF-8 and apply the same version checks as a binary upload.
 
 ### `rename(path, target)`
 
-异步方法 · 返回：`Any` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/vfs.py#L349)
+异步方法 · 返回：`Any` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/vfs.py#L397)
 
 Move an entry within a single volume after checking both paths.
 
@@ -190,7 +203,7 @@ Move an entry within a single volume after checking both paths.
 
 ### `snapshot(mount)`
 
-异步方法 · 返回：`bytes` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/vfs.py#L403)
+异步方法 · 返回：`bytes` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/vfs.py#L458)
 
 Build a ZIP of the visible files under one mount.
 
@@ -200,7 +213,7 @@ Build a ZIP of the visible files under one mount.
 
 ### `restore(data, mount, replace)`
 
-异步方法 · 返回：`None` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/vfs.py#L481)
+异步方法 · 返回：`None` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/vfs.py#L645)
 
 Restore a validated ZIP to one mount, optionally replacing its visible contents.
 

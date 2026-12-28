@@ -8,6 +8,7 @@ import inspect
 import json
 import re
 import sys
+import subprocess
 import typing
 from pathlib import Path
 
@@ -251,27 +252,6 @@ def source_link(obj: object) -> str | None:
         return f"{GITHUB}{rel}#L{line}"
     except (OSError, TypeError, ValueError):
         return None
-
-
-def collect_ts_exports(ts_dir: Path) -> set[str]:
-    names: set[str] = set()
-    if not ts_dir.is_dir():
-        return names
-    decl_re = re.compile(
-        "export[ ]+(?:declare[ ]+)?(?:abstract[ ]+)?(?:class|interface|type|const|function|enum)[ ]+([A-Za-z0-9_]+)"
-    )
-    reexport_re = re.compile("export[ ]*[{]([^}]+)[}]")
-    for path in sorted(ts_dir.rglob("*.mts")):
-        text = path.read_text(encoding="utf-8")
-        names.update(decl_re.findall(text))
-        for block in reexport_re.findall(text):
-            for entry in block.split(","):
-                cleaned = entry.strip().removeprefix("type ").strip()
-                if " as " in cleaned:
-                    cleaned = cleaned.split(" as ")[-1].strip()
-                if cleaned and re.fullmatch("[A-Za-z0-9_]+", cleaned):
-                    names.add(cleaned)
-    return names
 
 
 def ts_counterpart(name: str, ts_exports: set[str]) -> str | None:
@@ -619,7 +599,7 @@ def generate_package(
     groups: list[tuple[str, list[str]]],
     out_dir: Path,
     catalog_path: Path,
-    ts_src_dir: Path,
+    ts_rows: dict,
     base_volume_cls: type | None = None,
 ) -> tuple[int, int]:
     declared = set(getattr(module, "__all__"))
@@ -633,7 +613,7 @@ def generate_package(
             f"{pkg_label} API groups out of sync: missing={missing}, extra={extra}"
         )
 
-    ts_exports = collect_ts_exports(ts_src_dir)
+    ts_exports = set(ts_rows)
     out_dir.mkdir(parents=True, exist_ok=True)
     pages: dict[str, str] = {}
     catalog_groups = []
@@ -666,6 +646,51 @@ def generate_package(
             )
         catalog_groups.append({"title": group_title, "items": items})
 
+    covered = {item["ts"] for group in catalog_groups for item in group["items"]}
+    ts_items = []
+    remaining = ts_exports - covered
+    # VFS has a compact public surface. Memory re-exports plugin implementation
+    # classes, so give those a source index and document entry points individually.
+    standalone = remaining if pkg_label == "BestVFS" else remaining & {
+        "planBuiltinPreset", "presetRegistry", "resolvePreset", "assembleContext",
+        "DEFAULT_DELIVERY_POLICY", "DeliveryPolicy", "DeliveryMode",
+    }
+    for name in sorted(standalone):
+        row = ts_rows[name]
+        slug = slugify(name)
+        if slug in pages:
+            slug = "ts-" + slug
+        if slug in pages:
+            raise ValueError(f"Duplicate TypeScript API slug {slug} for {name}")
+        qualifier = "type " if row["typeOnly"] else ""
+        lines = [
+            MARKER, "", f"# {name}", "", "TypeScript 公开导出。", "", "```ts",
+            f'import {{ {qualifier}{name} }} from "{ts_pkg}"', "```", "",
+        ]
+        if row.get("declaration"):
+            lines.extend(["```ts", row["declaration"], "```", ""])
+        if row["members"]:
+            lines.extend(["## 成员", ""])
+            for key, value in row["members"].items():
+                anchor = slugify(name) + "-" + slugify(key)
+                lines.extend([f'<a id="{anchor}"></a>', "", f"- `{key}` · {md_code(value)}", ""])
+        lines.extend([f'[源码]({GITHUB}{row["source"]}#L{row["line"]})', ""])
+        pages[slug] = NL.join(lines)
+        ts_items.append(dict(name=name, slug=slug, kind="TypeScript", ts=name, summary="TypeScript 公开导出"))
+    if remaining - standalone:
+        slug = "typescript-exports"
+        lines = [MARKER, "", "# TypeScript 公开符号索引", "", "| 符号 | 导出方式 | 定义 |",
+                 "| --- | --- | --- |"]
+        for name in sorted(remaining - standalone):
+            row = ts_rows[name]
+            qualifier = "type" if row["typeOnly"] else "value"
+            lines.append(f'| `{name}` | `{qualifier}` | [源码]({GITHUB}{row["source"]}#L{row["line"]}) |')
+        pages[slug] = NL.join([*lines, ""])
+        ts_items.append(dict(name="TypeScript 公开符号索引", slug=slug, kind="TypeScript",
+                             ts=None, summary="其余公开插件与工具的源码索引"))
+    if ts_items:
+        catalog_groups.append(dict(title="TypeScript 独有导出", items=ts_items))
+
     for existing in out_dir.glob("*.md"):
         if MARKER not in existing.read_text(encoding="utf-8")[:200]:
             raise ValueError(f"Refusing to overwrite non-generated file: {existing}")
@@ -684,10 +709,13 @@ def generate_package(
         json.dumps(catalog, indent=2, ensure_ascii=False) + NL,
         encoding="utf-8",
     )
-    return len(pages), len(groups)
+    return len(pages), len(catalog_groups)
 
 
 def main() -> None:
+    ts = json.loads(subprocess.check_output(
+        ["node", "scripts/sdk_typescript_exports.mjs", "vfs", "memory"], cwd=ROOT
+    ))
     vfs_count, vfs_groups = generate_package(
         pkg_label="BestVFS",
         py_import="best_vfs",
@@ -696,7 +724,7 @@ def main() -> None:
         groups=VFS_GROUPS,
         out_dir=ROOT / "docs/vfs/api",
         catalog_path=ROOT / "theme/vfs-api-catalog.json",
-        ts_src_dir=ROOT / "packages/vfs/typescript/src",
+        ts_rows=ts["vfs"],
         base_volume_cls=best_vfs.Volume,
     )
     mem_count, mem_groups = generate_package(
@@ -707,7 +735,7 @@ def main() -> None:
         groups=MEMORY_GROUPS,
         out_dir=ROOT / "docs/memory/api",
         catalog_path=ROOT / "theme/memory-api-catalog.json",
-        ts_src_dir=ROOT / "packages/memory/typescript/src",
+        ts_rows=ts["memory"],
         base_volume_cls=best_vfs.Volume,
     )
     print(

@@ -54,7 +54,7 @@ output_bytes = 1048576
 - 导入不会授权目录。打开「文件挂载」，在未授权的卷旁点击「补充授权」，核对卷名和本机路径，或补齐 HTTP 等来源。所有者确认后以只读方式加入草稿。需要写入或整卷直挂时，再明确选择并保存。
 - 同名卷已经指向其他来源时，先从草稿中移除挂载，再选择目标宿主已授权的卷。管理员关闭自助授权时，联系管理员配置授权清单。
 
-### 打包与手动接入 Provider
+### 打包与手动接入
 
 适配器支持五个 [DSH Web 版本](./dsh-native#versions)。开发依赖使用 DSH `0.3.0-rc.4` 和 Cordis `4.2.1`。单工具示例独立锁定自己的依赖。以下命令在 BestSandbox 根目录运行。
 
@@ -64,37 +64,9 @@ pnpm run test:console
 pnpm run pack:dsh
 ```
 
-直接使用 Web 时见[本地安装](./dsh-native#在-web-profile-中启用)。手动组合的项目采用 `pnpm add @best-sandbox/dsh@0.11.4`，本地构建则需将两个直接依赖 `best-sandbox`、`@best-sandbox/ui` 通过 pnpm overrides 指向同批压缩包。使用与宿主匹配的 DSH peer 依赖。将插件加入你控制的宿主组合，保留 Typert、Gateway、`sandboxPolicy`、原始工具和审批服务。只有手动接入 Provider 时才移除占用 `shell` 或 `fs` 的提供方，如 `dsh-bash-sandbox`、`dsh-pwsh-sandbox`、`dsh-fs-sandbox`。重复注册会报错。
+Web 用户从[本地安装](./dsh-native#在-web-profile-中启用)开始。手动组合使用原生 ExecHost，请按[原生接入示例](./dsh-native#宿主配置)保留原始工具和审批服务。旧版 `mode = "provider"`、`terminal: true` 和 `ptc: true` 配置应移除。PTC 与 Workflow 使用[原生配置](./dsh-native#ptc)。
 
-```ts
-// Host 插件入口。ctx 是已有的 Cordis 上下文。
-import * as BestSandbox from "@best-sandbox/dsh"
-
-await ctx.plugin(BestSandbox, {
-  directory: "/var/lib/my-app/sandbox-settings",
-  base: "/etc/my-app/sandbox-grants.toml",
-  requirements: "/etc/my-app/requirements.toml",
-})
-```
-
-三个选项都可省略。首次试用可直接 `await ctx.plugin(BestSandbox)`。原生 `dsh-tool-bash` 建议设 `enableRunInBackground: false`、`promoteOnTimeout: false`，保留 `dsh-tool-fs`。当前提供方执行前台 Bash，在结束后返回缓冲输出，支持取消。未实现原生 PowerShell、后台任务接管、实时输出或单次提权。显式指定其他 ExecHost 的调用仍走对应的 DSH 路由。
-
-需要 [PTC 或 Workflow](./dsh-native#ptc) 时，保留 DSH 的 `sandbox` 和 `subprocess` 服务，移除原 `ptc-runtime` 提供方。把上面的注册改为以下组合。没有启用这套组合的 Provider 会拒绝直接执行 `run_code` 和 PTC 工作流。
-
-```ts
-import * as BestSandbox from "@best-sandbox/dsh"
-import BestSandboxPtcRuntime from "@best-sandbox/dsh/ptc"
-
-await ctx.plugin(BestSandbox, { mode: "provider", ptc: true })
-await ctx.plugin(BestSandboxPtcRuntime, {
-  executionMode: "persistent-in-memory",
-  replScoped: true,
-})
-```
-
-原生模式可请 Agent 通过 [配置摘要](./sandbox-manager#dsh) 解释当前权限、卷和后端。排查命令和长输出时，见[普通 Bash](./dsh-native#workspace-bash) 和[只读结果引用](./dsh-native#spill)。
-
-Provider 可以直接使用 [`sandbox_manager`](./sandbox-manager#dsh) 管理当前会话的限额。若宿主自己提供管理工具，在适配器上设置 `allowAgentManagement: false` 避免重复注册。
+可用 [sandbox_manager](./sandbox-manager#dsh) 管理当前会话限额。宿主已注册管理工具时，可设置 `allowAgentManagement: false` 避免重复注册。
 
 Web 客户端需要 Gateway Remote、布局与侧栏插槽。包清单的 `./client` 供 DSH 浏览器模块加载器使用，ESM 入口为 `./client-module`。手动装配时，在客户端上下文中加载一次，并启用 `@deepseek-ai/dsh-client-ui-sidebar-right` 和 `@deepseek-ai/dsh-client-ui-sidebar-files`。前者提供会话标签和分栏，后者提供 `sidebar.files.tree` 目录树。[沙盒工作区](./dsh-native#history) 通过 BestSandbox 的会话接口逐层获取文件。下例的 `primitives` 来自 DSH 浏览器模块加载器提供的 `@deepseek-ai/dsh-client-ui-primitives/client`，不能在 Node 中直接执行该浏览器模块。
 
@@ -247,7 +219,7 @@ timeout = 30
 output_bytes = 1048576
 ```
 
-- 在「文件挂载」找到 `/reports`，选择「加入草稿」再保存。初始设置只读，即使授权允许写入也要另行选择。Provider 文件工具用 `/reports`，原生工具使用来宾实际路径，从默认工作目录 `/` 运行的 Bash 直接用 `./reports`。仅授权不会自动挂载目录。固定清单以外，按会话提供的动态卷可由宿主通过 `mounts({ session, workspace })` 回调返回 SDK 的 `VolumeMounts`。
+- 在「文件挂载」找到 `/reports`，选择「加入草稿」再保存。初始设置只读，即使授权允许写入也要另行选择。原生工具使用来宾实际路径，从默认工作目录 `/` 运行的 Bash 直接用 `./reports`。仅授权不会自动挂载目录。固定清单以外，按会话提供的动态卷可由宿主通过 `mounts({ session, workspace })` 回调返回 SDK 的 `VolumeMounts`。
 - 本机后端默认可选。固定授权模式下，Docker 和远端后端需要宿主先配置相应的 `[sandbox.backend.docker]`、`[sandbox.backend.cube]` 等表。镜像、地址、执行程序、凭据文件等连接参数必须与授权值一致。面板不接受 `env`、手动提交或禁用 Bash。请将密钥、授权文件和设置目录放在外部卷之外。
 - 资源限额逐项取较小值。[管理员权限文件](../toml/requirements)独立生效。只读模式禁止写入工作区和外部卷，`workspace-write` 只允许写入选中的工作目录卷（当 `cwd = "/"` 时仅允许写入已挂载且可写的会话私有卷，外部卷仍保持只读）。Provider 的文件写入工具也只修改该可写卷。即使 DSH 允许完全访问，脚本仍受沙盒、卷能力、管理员和配置模板约束。
 - 「检测环境」检查后端依赖。「测试挂载」使用当前草稿创建临时会话，运行固定 Bash 命令列出配置中的目录。远程后端可能计费。探针包含页面授权并挂载的卷，跳过只在实际会话中由回调注入的卷。

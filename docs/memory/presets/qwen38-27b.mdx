@@ -95,3 +95,10 @@ for injected in (False, True):
 ## 哪些能力不属于这张图
 
 画像更新扩展、树形摘要、行动示例、额外的片段精排和目录视图需要单独配置。切换存储目录也会改变绑定。部署时对照 `app.describe()`、模型请求回执和[评估环境](../benchmarks#environment)，不要把[实验版成绩](../benchmarks#iterations)算在基础预设上。
+
+
+## TypeScript 装配与评测回执
+
+在 Node 24 运行 `new BestMemory({ preset: "qwen38-27b@2.0.1", model, embedding, scorer }).start()`。SDK、DSH 和评测桥从同一套预设绑定开始。DSH 可叠加插件开关，评测桥可应用显式 TOML 覆盖。通过 `describe().bindings`、DSH 插件面板和评测回执核对实际绑定。适配器的后台形成节奏由宿主设置。
+
+评测桥会拒绝未知版本。缺少能力的离线运行会记录降级原因，离线回执应独立统计。对包含覆盖项的运行，比较配置摘要、运行时和模型标识。过往 Python 回执保留原预设及运行时。

@@ -6,6 +6,8 @@ import inspect
 import json
 import re
 import sys
+import subprocess
+import tomllib
 import textwrap
 from functools import cache
 from pathlib import Path
@@ -368,7 +370,52 @@ def page(item, spec, cls, profiles, guide, registry):
     return chr(10).join(lines)
 
 
+def write_typescript_registry():
+    ts = json.loads(subprocess.check_output([
+        "node", "--input-type=module", "-e", """
+          import { builtinRegistry, planBuiltinPreset } from "./packages/memory/typescript/dist/index.mjs";
+          const specs = builtinRegistry().list().map(({pluginId,port}) => [pluginId,port]);
+          const profiles = ["default","recommended","advanced","qwen38-27b"].map((name) => {
+            const {version, config, eagerProcessors} = planBuiltinPreset(name,
+              { model:true, embedding:true, scorer:true });
+            return {name,version,eagerProcessors,bindings:config.bindings.map((b)=>b.pluginId)};
+          });
+          process.stdout.write(JSON.stringify({ specs, profiles }));
+        """,
+    ], cwd=ROOT))
+    py = builtin_registry().plugins
+    coverage = tomllib.loads((ROOT / "packages/memory/contracts/coverage.toml").read_text())
+    level = {key: section for section, groups in coverage.items()
+             for keys in groups.values() for key in keys}
+    cases = {key: test for test, keys in coverage["compared"].items() for key in keys}
+    ts_ports = dict(ts["specs"])
+    lines = [
+        MARKER, "", "# TypeScript 插件与双端覆盖", "",
+        "生成自两端内置注册表和共享测试清单。预设表记录提供模型、Embedding 和重排能力时的默认装配。",
+        "实际配置可通过 `app.describe()` 或 DSH 插件面板查看。效果评测见[评测入口](./benchmarks)。", "",
+        "| 运行时 | 注册插件 | 端口数 |", "| --- | ---: | ---: |",
+        f"| Python | {len(py)} | {len({spec.port for spec, _ in py.values()})} |",
+        f"| TypeScript | {len(ts_ports)} | {len(set(ts_ports.values()))} |", "",
+        "## TypeScript 默认装配", "", "| 预设 | 立即处理器 | 绑定的插件数 |",
+        "| --- | --- | ---: |",
+    ]
+    for p in ts["profiles"]:
+        eager = "、".join(p["eagerProcessors"]) or "无"
+        lines.append(f'| `{p["name"]}@{p["version"]}` | {eager} | {len(p["bindings"])} |')
+    lines.extend(["", "## 注册与行为覆盖", "", "| 插件 | 端口 | Python | TS | 行为对照 |",
+                  "| --- | --- | --- | --- | --- |"])
+    for key in sorted(py.keys() | ts_ports.keys()):
+        port = ts_ports.get(key) or py[key][0].port
+        slug = key.replace(".", "-")
+        plugin = f'[`{key}`](./plugins/{slug})' if key in py else f'`{key}`'
+        compared = cases.get(key)
+        state = f'[`{compared}`]({GITHUB}packages/memory/integration/{compared})' if compared else level.get(key, "单端")
+        lines.append(f"| {plugin} | `{port}` | {'✓' if key in py else '—'} | {'✓' if key in ts_ports else '—'} | {state} |")
+    (ROOT / "docs/memory/typescript-registry.md").write_text("\n".join([*lines, ""]), encoding="utf-8")
+
+
 def main():
+    write_typescript_registry()
     profiles = presets()
     registry = builtin_registry().plugins
     groups = {p: (group, guide) for group, (ports, guide) in GROUPS.items() for p in ports.split()}

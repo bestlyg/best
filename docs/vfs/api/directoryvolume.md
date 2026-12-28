@@ -10,9 +10,9 @@ title: DirectoryVolume · BestVFS API
 
 > 源码说明：Project a private host directory. Other processes must not replace its entries while in use.
 
-**类** · 分组：**存储与数据源卷** · Python：`from best_vfs import DirectoryVolume` · TypeScript：`import { DirectoryVolume } from "best-vfs"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L347) · [返回 API 总览](../api)
+**类** · 分组：**存储与数据源卷** · Python：`from best_vfs import DirectoryVolume` · TypeScript：`import { DirectoryVolume } from "best-vfs"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L357) · [返回 API 总览](../api)
 
-## 构造参数（[源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L355)）
+## 构造参数（[源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L365)）
 
 | 参数 | 类型 | 传递方式 | 默认值 |
 | --- | --- | --- | --- |

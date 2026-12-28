@@ -71,7 +71,8 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 ```python
 import asyncio
-from best_sandbox import MemoryVolume, Sandbox, VolumeCapabilities, local_backend
+from best_sandbox import Sandbox, local_backend
+from best_vfs import MemoryVolume, VolumeCapabilities
 
 
 async def main():
@@ -108,7 +109,8 @@ asyncio.run(main())
 
 ```ts
 import assert from "node:assert/strict"
-import { MemoryVolume, Sandbox, VolumeCapabilities, localBackend } from "best-sandbox"
+import { Sandbox, localBackend } from "best-sandbox"
+import { MemoryVolume, VolumeCapabilities } from "best-vfs"
 
 const box = Sandbox.create({
   backend: localBackend({ volumeMode: "sync" }),

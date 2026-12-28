@@ -5,7 +5,6 @@
 | 选择 | 适用情况 | 代价与约束 |
 |---|---|---|
 | 原生 ExecHost | 希望保留 DSH 原生工具、后台任务和主机选择逻辑。随包提供的 bundle 选择此模式 | 需要来宾 Node、daemon 和对应工具依赖。在连接内复用工作区，[PTC](#ptc) 可跨轮保留变量 |
-| [Provider](./dsh#panel) | 只需要前台 Bash 和文件访问，或镜像只有 Bash 和 Python。手动装配默认使用此模式 | 需替换原 shell 和 fs 提供方。搜索在宿主私有临时目录内运行，前台脚本结束后才返回完整输出 |
 | [单个工具](./dsh#typescript-进程内执行) | 只希望把模型生成的代码交给沙盒 | 其他工具的文件视图由接入方负责 |
 
 ## 兼容版本 {#versions}
@@ -49,7 +48,7 @@ dsh plugin --profile web add @best-sandbox/dsh@0.11.4
 
 在「插件 → BestSandbox」检查执行主机、工具执行主机和 BestSandbox 三个组件均显示「运行中」。选择了组合包但没有生效时，先查看页面诊断，再检查 `dsh.profile.bundles`。保留已有组合包，避免添加重复的执行主机。若 DSH 提示需要重启，等会话结束后重启对应 profile。
 
-可在本机用 `dsh --profile best-sandbox --dump-config` 检查最终配置。输出可能含凭据，请勿贴到公共日志。手动组合的客户端入口见 [Provider 接入](./dsh#panel)。
+可在本机用 `dsh --profile best-sandbox --dump-config` 检查最终配置。输出可能含凭据，请勿贴到公共日志。手动组合的客户端入口见 [手动接入](./dsh#panel)。
 
 ## 在会话中选本机或沙盒 {#execution-host}
 
@@ -135,7 +134,7 @@ dsh plugin --profile web add @best-sandbox/dsh@0.11.4
 |---|---|
 | macOS | 原生模式允许当前 Node 可执行文件和 DSH 自带的 ripgrep 进入 Seatbelt 视图。Bash 通过私有目录中的 `node` 入口运行获准的 Node，宿主全局工具目录不会一起加入 PATH。来宾工作区是临时目录，使用 DSH 返回的 cwd 或相对路径 |
 | Linux、WSL2、MicroVM、E2B、Cube | Linux 执行模块把 Node 映射到 `/run/best/node`。原生搜索默认找 `/usr/bin/rg`。FUSE 模式还要在执行端准备[驱动和绑定](../volumes/fuse) |
-| Docker | 镜像自身需提供 Node 和工具。只含 Python 的镜像可用于 Provider 或来宾 PTY，不能直接运行原生 daemon |
+| Docker | 镜像自身需提供 Node 和工具。只含 Python 的镜像需要加入 Node 才能运行原生 daemon |
 
 **握手成功只说明连接可用。** 在目标环境分别验证写文件、读文件、搜索和[普通 Bash](#workspace-bash)，再检查实际需要的项目工具。
 
@@ -197,7 +196,7 @@ inspect(await tools.read({ file_path: "report.txt" }))
 
 - **文件**：运行中的工作区可以被嵌套工具直接读取。持久模式下每轮在空闲时从来宾保存检查点，保留进程。存在工作区读取禁令时，跳过可能不完整的中间备份。同步卷在连接正常结束时按配置提交，不能把中间检查点当作外部卷已写回的证据。
 - **变量**：持久状态按会话和 DSH 指定的所有者区分。空闲期间浏览、下载文件不会清空变量。上传、恢复、清空工作区或删除历史会先停止来宾进程。释放实例、权限变化、超时终止进程或服务重启也可能丢失变量，检查点只恢复文件。
-- **工具与审批**：嵌套调用仍经过 DSH 的工具策略。批准一次命令不会放宽外层只读卷或工作区权限。手动接入的 Provider 仅支持前台 Bash，嵌套 Bash 不接受额外的环境变量。
+- **工具与审批**：嵌套调用仍经过 DSH 的工具策略。批准一次命令不会放宽外层只读卷或工作区权限。
 - **Workflow**：DSH 0.3.0-rc.4 的标准预设提供独立的 `workflow` 工具，PTC 预设默认关闭它，因此默认不能在 `run_code` 里调用 `tools.workflow`。启用 `dsh-workflow-ptc` 时，编排脚本使用父会话的执行环境，脚本只能使用 DSH 提供的编排函数。该引擎需要动态加载模块，启用 `disableNodeApi` 后请单独检查可用性。不同执行所有者不共享内存变量。工作流中的子 Agent 仍遵守[会话共享与派生规则](#history)。
 
 ## 宿主配置
@@ -233,7 +232,7 @@ await ctx.plugin(BestSandbox, {
 
 ## 宿主扩展与会话失效 {#preparation}
 
-- `prepare(target, scope, signal)` 在每次启动 SDK 脚本或持续进程之前调用，返回[本轮资源](../plugins/plugin#prepare)。例如宿主可以查询允许使用的工具说明并返回只读卷。原生 ExecHost 一次连接内可能执行多个工具，连接存续期间不会逐工具刷新。Provider 直接调用 VFS 时使用会话固定挂载。
+- `prepare(target, scope, signal)` 在每次启动 SDK 脚本或持续进程之前调用，返回[本轮资源](../plugins/plugin#prepare)。例如宿主可以查询允许使用的工具说明并返回只读卷。原生 ExecHost 一次连接内可能执行多个工具，连接存续期间不会逐工具刷新。
 - `onInvalidated(target, event)` 接收失效原因。宿主发现权限失效时可调用 `await host.invalidate(id, "permission_revoked")`。适配器会取消执行并保存宿主最近可用的内容。旧终端断开后，面板显示失效原因。正在来宾中修改且尚未同步的文件可能丢失。
 - `forkPolicy` 默认 `"copy"`，从指定检查点复制。显式选 `"share"` 时，派生会话共用已注册父会话的当前工作区，编辑和删除会互相影响。跨工作区、父会话未注册或权限不同会拒绝共享。需要复现历史状态时沿用默认值。
 - `templates` 由管理员限定可选模板 ID，例如 `{ cube: ["analysis-small", "analysis-large"] }`。在 `presets` 中提供对应的完整配置，用户从执行环境菜单选择。连接地址和凭据文件仍须与 `base` 一致。模板授权不开放脚本网络，内置后端继续限制脚本联网。
@@ -263,7 +262,6 @@ await ctx.plugin(BestSandbox, {
 
 在原生模式（或启用 `ptc: true` 的组合）中，用户在右侧栏打开 DSH 原生「终端」标签时，若当前会话处于沙盒模式，适配器会自动接管 `terminalController` 并直接连入沙盒来宾的交互式 Bash PTY，切回「DSH 本机」时继续使用本机终端。侧栏终端与工具 daemon、普通 Bash、PTC 和工作区浏览复用同一来宾多路复用连接，终端开启期间仍允许模型调用 `bash` 等工具且共享同一份沙盒文件视图；本轮结束时会通过来宾文件视图保存私有检查点而不中断终端，最后一个终端关闭且空闲后自动提交并释放连接。macOS Seatbelt 通过 `com.apple.sandbox.pty` 仅允许沙盒访问自己分配的伪终端设备，不暴露宿主其他终端。
 
-仅在 Provider 模式下需要独立终端后端时，仍可显式传入 `terminal: true`，在已装配的 DSH Terminal 服务中选择 `best-sandbox` 后端。该独立后端需要来宾提供 Python 3、`/bin/bash` 和可用的 PTY，且独占一次执行。服务未装配时不会自动安装终端工具。
 
 ## Cube 管理 {#cube}
 

@@ -90,3 +90,15 @@ console.log(await fs.readFile("/project/result.txt")); // HELLO
 示例中的文件 API 直接访问卷。执行脚本时，文件何时可见或写回还取决于[挂载模式](../volumes/modes)和[工作区提交策略](../concepts/workspace)。BestSandbox 会校验执行环境保留的路径，例如 `/tmp`。应用可以选择其他顶层目录，不需要额外挂载 `/workspace`。
 
 进一步阅读 [BestVFS API 和自定义卷](./api)、[路径与挂载表](./architecture)、[执行后端](../backends)。
+
+
+## 给 Agent 挂载可撤回的记忆
+
+BestMemory 管理来源和派生版本。宿主把当前授权的 `MemoryView` 包装为 `MemoryViewVolume`，挂在 `/memory`。上下文索引可以从这份视图取得实际文件名。挂载只包含可交付的投影，底层正文仍由宿主持有。
+
+1. 以宿主授权写入私人与团队两个来源，形成各自的知识条目。
+2. 用本次请求的 `ReadScope` 创建视图，把同一个视图传给 `assembleContext` 和 `MemoryViewVolume`。
+3. 从独立 VFS 或 `session.vfs` 读取上下文给出的路径。两个同名文件由视图分配不同名称。
+4. 撤回其中一个来源。下一次组装与同步执行应同时移除对应条目。已经交付给先前执行的副本继续由该次执行持有。
+
+[可运行的 TypeScript 交叉验证](https://github.com/bestlyg/best/blob/main/integration/memory-sandbox.test.mjs)通过普通 VFS 卷和 `SyncBackend` 核对文件、引用与撤回。运行 `pnpm run test:memory:integration` 可在本地复查。

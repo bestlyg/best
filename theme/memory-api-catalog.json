@@ -1,6 +1,6 @@
 {
   "package": "BestMemory",
-  "count": 52,
+  "count": 60,
   "groups": [
     {
       "title": "入口与装配配置",
@@ -30,7 +30,7 @@
           "name": "resolve_config",
           "slug": "resolve-config",
           "kind": "函数",
-          "ts": "resolveConfig",
+          "ts": null,
           "summary": "解析在线装配供部署预检，实际依赖由运行时登记。"
         },
         {
@@ -403,6 +403,67 @@
           "kind": "类",
           "ts": "VolumeMemoryFileStore",
           "summary": "Store bodies on a dedicated volume with conditional creation and digest checks."
+        }
+      ]
+    },
+    {
+      "title": "TypeScript 独有导出",
+      "items": [
+        {
+          "name": "DEFAULT_DELIVERY_POLICY",
+          "slug": "default-delivery-policy",
+          "kind": "TypeScript",
+          "ts": "DEFAULT_DELIVERY_POLICY",
+          "summary": "TypeScript 公开导出"
+        },
+        {
+          "name": "DeliveryMode",
+          "slug": "deliverymode",
+          "kind": "TypeScript",
+          "ts": "DeliveryMode",
+          "summary": "TypeScript 公开导出"
+        },
+        {
+          "name": "DeliveryPolicy",
+          "slug": "deliverypolicy",
+          "kind": "TypeScript",
+          "ts": "DeliveryPolicy",
+          "summary": "TypeScript 公开导出"
+        },
+        {
+          "name": "assembleContext",
+          "slug": "assemblecontext",
+          "kind": "TypeScript",
+          "ts": "assembleContext",
+          "summary": "TypeScript 公开导出"
+        },
+        {
+          "name": "planBuiltinPreset",
+          "slug": "planbuiltinpreset",
+          "kind": "TypeScript",
+          "ts": "planBuiltinPreset",
+          "summary": "TypeScript 公开导出"
+        },
+        {
+          "name": "presetRegistry",
+          "slug": "presetregistry",
+          "kind": "TypeScript",
+          "ts": "presetRegistry",
+          "summary": "TypeScript 公开导出"
+        },
+        {
+          "name": "resolvePreset",
+          "slug": "resolvepreset",
+          "kind": "TypeScript",
+          "ts": "resolvePreset",
+          "summary": "TypeScript 公开导出"
+        },
+        {
+          "name": "TypeScript 公开符号索引",
+          "slug": "typescript-exports",
+          "kind": "TypeScript",
+          "ts": null,
+          "summary": "其余公开插件与工具的源码索引"
         }
       ]
     }

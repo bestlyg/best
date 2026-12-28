@@ -22,7 +22,7 @@ Python 宿主执行 `uv add 'best-sandbox[http]'`。建立映射和列目录只�
 <Tab label="Python">
 
 ```python
-from best_sandbox import HttpVolume
+from best_vfs import HttpVolume
 volume = HttpVolume(
     {"catalog.csv": "https://example.org/catalog.csv"},
     headers={"Accept": "text/csv"},
@@ -35,7 +35,7 @@ mounts = {"/input": volume}
 <Tab label="TypeScript">
 
 ```ts
-import { HttpVolume } from "best-sandbox"
+import { HttpVolume } from "best-vfs"
 const volume = new HttpVolume(
   { "catalog.csv": "https://example.org/catalog.csv" },
   { headers: { Accept: "text/csv" } }

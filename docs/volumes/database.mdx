@@ -14,7 +14,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 ```python
 from pathlib import Path
-from best_sandbox import DatabaseVolume, VolumeCapabilities
+from best_vfs import DatabaseVolume, VolumeCapabilities
 
 db = Path("reports.sqlite").resolve()
 writer = DatabaseVolume(db, "demo", capabilities=VolumeCapabilities.read_write())
@@ -28,7 +28,7 @@ mounts = {"/input": DatabaseVolume(db, "demo")}
 
 ```ts
 import { resolve } from "node:path"
-import { DatabaseVolume, VolumeCapabilities } from "best-sandbox"
+import { DatabaseVolume, VolumeCapabilities } from "best-vfs"
 
 const db = resolve("reports.sqlite")
 const writer = new DatabaseVolume(db, "demo", {

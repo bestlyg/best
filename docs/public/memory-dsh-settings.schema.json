@@ -51,7 +51,7 @@
       "properties": {
         "preset": {
           "type": "string",
-          "enum": ["default", "recommended", "advanced", "qwen38-27b", "unified_v2"],
+          "enum": ["default", "recommended", "advanced", "qwen38-27b"],
           "default": "default"
         },
         "budget_chars": { "type": "integer", "minimum": 512, "maximum": 200000, "default": 8000 },
@@ -65,9 +65,9 @@
           "items": { "type": "string" },
           "default": ["episodes"]
         },
-        "unified_v2_passage_filter": { "type": "boolean", "default": true },
-        "unified_v2_session_cohesion": { "type": "boolean", "default": true },
-            "unified_v2_retained_neighbor_percent": {
+        "passage_filter": { "type": "boolean", "default": true },
+        "session_cohesion": { "type": "boolean", "default": true },
+            "retained_neighbor_percent": {
               "type": "integer",
               "minimum": 0,
               "maximum": 100,

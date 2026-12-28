@@ -30,7 +30,7 @@ Python 使用标准库 `zipfile`。TypeScript 按操作安装，导出用 `pnpm 
 <Tab label="Python">
 
 ```python
-from best_sandbox import MemoryVolume, VolumeCapabilities
+from best_vfs import MemoryVolume, VolumeCapabilities
 
 async with box.spawn(mounts={"/workspace": MemoryVolume(capabilities=VolumeCapabilities.read_write())}) as first:
     await first.vfs.write_file("/workspace/main.py", "print(6 * 7)")
@@ -49,7 +49,7 @@ async with box.spawn(mounts={"/workspace": MemoryVolume(capabilities=VolumeCapab
 <Tab label="TypeScript">
 
 ```ts
-import { MemoryVolume, VolumeCapabilities } from "best-sandbox"
+import { MemoryVolume, VolumeCapabilities } from "best-vfs"
 
 const first = await box.spawn({
   mounts: { "/workspace": new MemoryVolume({}, { capabilities: VolumeCapabilities.readWrite() }) }
@@ -164,7 +164,8 @@ await s.restore(data, { mount: "/workspace", replace: true })
 <Tab label="Python">
 
 ```python
-from best_sandbox import MemoryVolume, VolumeCapabilities, WorkspaceHistory
+from best_sandbox import WorkspaceHistory
+from best_vfs import MemoryVolume, VolumeCapabilities
 
 store = MemoryVolume(capabilities=VolumeCapabilities.read_write())
 history = WorkspaceHistory(store)
@@ -183,7 +184,8 @@ await history.restore(s, first, mount="/workspace", path="notes", replace=True)
 <Tab label="TypeScript">
 
 ```ts
-import { MemoryVolume, VolumeCapabilities, WorkspaceHistory } from "best-sandbox"
+import { WorkspaceHistory } from "best-sandbox"
+import { MemoryVolume, VolumeCapabilities } from "best-vfs"
 
 const store = new MemoryVolume({}, { capabilities: VolumeCapabilities.readWrite() })
 const history = new WorkspaceHistory(store)

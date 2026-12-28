@@ -11,7 +11,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 <Tab label="Python">
 
 ```python
-from best_sandbox import ManifestVolume, MemoryVolume
+from best_vfs import ManifestVolume, MemoryVolume
 
 store = MemoryVolume({"raw/42": "42", "raw/43": "hidden"})
 view = ManifestVolume({"sales/today.csv": (store, "raw/42")})
@@ -23,7 +23,7 @@ mounts = {"/input": view}
 <Tab label="TypeScript">
 
 ```ts
-import { ManifestVolume, MemoryVolume } from "best-sandbox"
+import { ManifestVolume, MemoryVolume } from "best-vfs"
 
 const store = new MemoryVolume({ "raw/42": "42", "raw/43": "hidden" })
 const view = new ManifestVolume({ "sales/today.csv": [store, "raw/42"] })

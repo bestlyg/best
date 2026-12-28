@@ -40,6 +40,7 @@ const fs = new VirtualFileSystem(
 | `iterdir(path)` | `iterDir(path)` | 按来源顺序迭代，检查重复名称会保留已见名称 |
 | `stat(path)` | `stat(path)` | 返回类型和可用的大小、版本 |
 | `find(path, glob, limit=4096)` | `find(path, glob, undefined, 4096)` | 返回绝对文件路径，扫描超限会报错 |
+| `search_candidates(path, glob, pattern, limit)` | `searchCandidates(path, glob, pattern, limit, signal)` | 返回索引或目录遍历的候选，供宿主做最终筛选 |
 | `read_file(path)` | `readFile(path)` | UTF-8 文本，非法编码报错 |
 | `download(path, max_bytes=n)` | `download(path, n)` | 二进制，单次最多 `VOLUME_MAX_BYTES` 即 64 MiB |
 | `read_range(path, offset, length)` | `readRange(path, offset, length)` | 按字节读取，偏移从 0 开始 |

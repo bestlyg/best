@@ -13,7 +13,7 @@ Python 使用标准库。TypeScript 打开已有 ZIP 只需 `pnpm add yauzl@^3.4
 <Tab label="Python">
 
 ```python
-from best_sandbox import ArchiveVolume
+from best_vfs import ArchiveVolume
 
 data = await s.snapshot("/workspace")
 mounts = {"/baseline": ArchiveVolume(data)}
@@ -24,7 +24,7 @@ mounts = {"/baseline": ArchiveVolume(data)}
 <Tab label="TypeScript">
 
 ```ts
-import { ArchiveVolume } from "best-sandbox"
+import { ArchiveVolume } from "best-vfs"
 
 const data = await s.snapshot("/workspace")
 const mounts = { "/baseline": new ArchiveVolume(data) }

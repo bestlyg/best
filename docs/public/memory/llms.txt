@@ -82,3 +82,4 @@ try {
 - 部署、调度与排错 https://bestlyg.github.io/best/memory/deployment.md
 - 评估与基准 https://bestlyg.github.io/best/memory/benchmarks.md
 - 双端范围 https://bestlyg.github.io/best/memory/parity.md
+- TypeScript 插件与双端覆盖 https://bestlyg.github.io/best/memory/typescript-registry.md

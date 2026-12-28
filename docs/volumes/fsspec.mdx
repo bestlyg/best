@@ -17,7 +17,8 @@ uv add 'best-sandbox[fsspec]'
 ```python
 import asyncio
 import fsspec
-from best_sandbox import FsspecVolume, VirtualFileSystem
+from best_sandbox import VirtualFileSystem
+from best_vfs import FsspecVolume
 
 async def main():
     source = fsspec.filesystem("memory")

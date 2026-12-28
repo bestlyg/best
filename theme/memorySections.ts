@@ -71,6 +71,7 @@ export const memoryGuide: {
     pages: [
       ["基准成绩与评估环境", "benchmarks"],
       ["双端验证范围", "parity"],
+      ["TypeScript 插件与双端覆盖", "typescript-registry"],
     ],
   },
 ];

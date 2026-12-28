@@ -16,7 +16,8 @@ BestSandbox 的文件系统继承自 [BestVFS](../vfs)。使用 `UnionVolume` �
 
 ```python
 import asyncio
-from best_sandbox import MemoryVolume, Sandbox, VirtualFileSystem, VolumeCapabilities
+from best_sandbox import Sandbox, VirtualFileSystem
+from best_vfs import MemoryVolume, VolumeCapabilities
 
 async def main():
     workspace = MemoryVolume(capabilities=VolumeCapabilities.read_write())
@@ -42,7 +43,8 @@ asyncio.run(main())
 <Tab label="TypeScript">
 
 ```ts
-import { MemoryVolume, Sandbox, VirtualFileSystem, VolumeCapabilities } from "best-sandbox"
+import { Sandbox, VirtualFileSystem } from "best-sandbox"
+import { MemoryVolume, VolumeCapabilities } from "best-vfs"
 
 const workspace = new MemoryVolume({}, { capabilities: VolumeCapabilities.readWrite() })
 const fs = new VirtualFileSystem({ "/workspace": workspace })
@@ -86,7 +88,8 @@ try {
 
 ```python
 import asyncio
-from best_sandbox import MemoryVolume, Sandbox
+from best_sandbox import Sandbox
+from best_vfs import MemoryVolume
 
 async def main():
     catalog = MemoryVolume({"rate": "6"})
@@ -108,7 +111,8 @@ asyncio.run(main())
 <Tab label="TypeScript">
 
 ```ts
-import { MemoryVolume, Sandbox } from "best-sandbox"
+import { Sandbox } from "best-sandbox"
+import { MemoryVolume } from "best-vfs"
 
 const catalog = new MemoryVolume({ rate: "6" })
 const order = new MemoryVolume({ count: "7" })
@@ -171,7 +175,7 @@ try {
 
 ## 用索引缩小搜索范围 {#indexed-search}
 
-`await session.vfs.find("/docs", "**/*.txt", "invoice")` 在两端都返回候选文件的逻辑路径。最后两个参数是文件名和内容提示。宿主还需在授权范围内核实文件名和内容，不能直接把候选路径当作匹配结果。
+`await session.vfs.find("/docs", "**/*.txt", "invoice")` 返回通过 glob 筛选的逻辑路径。内容提示由卷索引使用，宿主仍需核实正文。原来依赖会话返回候选的调用，可使用 Python 的 `search_candidates` 或 TypeScript 的 `searchCandidates`，再自行确认匹配。
 
 数据源可以在 Python 实现 `search_candidates`，在 TypeScript 实现 `searchCandidates`。返回相对当前查询目录的路径流。没有索引时，返回 `None` 或 `undefined`，VFS 只遍历该子树。空结果流表示索引已查完，不再遍历。索引必须覆盖所有可能匹配的文件。
 
@@ -196,7 +200,7 @@ try {
 <Tab label="Python">
 
 ```python
-from best_sandbox import MemoryVolume
+from best_vfs import MemoryVolume
 
 await s.set_resource("/skills", MemoryVolume({"guide.txt": "v1"}))
 print(await s.vfs.read_file("/skills/guide.txt"))
@@ -208,7 +212,7 @@ await s.set_resource("/skills", None)
 <Tab label="TypeScript">
 
 ```ts
-import { MemoryVolume } from "best-sandbox"
+import { MemoryVolume } from "best-vfs"
 
 await s.setResource("/skills", new MemoryVolume({ "guide.txt": "v1" }))
 console.log(await s.vfs.readFile("/skills/guide.txt"))

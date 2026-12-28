@@ -38,7 +38,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 <Tab label="Python">
 
 ```python
-from best_sandbox import MemoryVolume, VolumeCapabilities
+from best_vfs import MemoryVolume, VolumeCapabilities
 caps = VolumeCapabilities(write=True)
 volume = MemoryVolume({"plan.txt": "v1"}, capabilities=caps)
 async with box.spawn(mounts={"/plans": volume}) as s:
@@ -51,8 +51,8 @@ async with box.spawn(mounts={"/plans": volume}) as s:
 <Tab label="TypeScript">
 
 ```ts
-import { MemoryVolume, VolumeCapabilities } from "best-sandbox"
-import type { VolumeCapability, VolumeOptions } from "best-sandbox"
+import { MemoryVolume, VolumeCapabilities } from "best-vfs"
+import type { VolumeCapability, VolumeOptions } from "best-vfs"
 
 const operation: VolumeCapability = "write"
 const options: VolumeOptions = {

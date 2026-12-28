@@ -65,7 +65,8 @@ macOS 默认使用 WebDAV，Linux 和 Windows 默认的 WSL2 后端使用 FUSE�
 <Tab label="Python">
 
 ```python
-from best_sandbox import MemoryVolume, Sandbox, local_backend
+from best_sandbox import Sandbox, local_backend
+from best_vfs import MemoryVolume
 
 assets = MemoryVolume({"today.csv": "42", "yesterday.csv": "17"})
 box = Sandbox.create(
@@ -87,7 +88,8 @@ finally:
 <Tab label="TypeScript">
 
 ```ts
-import { MemoryVolume, Sandbox, localBackend } from "best-sandbox"
+import { Sandbox, localBackend } from "best-sandbox"
+import { MemoryVolume } from "best-vfs"
 
 const assets = new MemoryVolume({ "today.csv": "42", "yesterday.csv": "17" })
 const box = Sandbox.create({

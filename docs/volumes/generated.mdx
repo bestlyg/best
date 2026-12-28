@@ -11,7 +11,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 <Tab label="Python">
 
 ```python
-from best_sandbox import GeneratedVolume
+from best_vfs import GeneratedVolume
 
 def summary():
     return "name,total\nEast,42\n"
@@ -25,7 +25,7 @@ mounts = {"/input": view}
 <Tab label="TypeScript">
 
 ```ts
-import { GeneratedVolume } from "best-sandbox"
+import { GeneratedVolume } from "best-vfs"
 
 const view = new GeneratedVolume({
   "summary.csv": async () => "name,total\nEast,42\n",

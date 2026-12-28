@@ -36,7 +36,7 @@ BestMemory 的代码架构分为**四层**：**应用与视图层 → 开放插�
   - 实例装配与启停：Python `async with BestMemory(preset=..., storage_root=...) as app:` / TypeScript `const app = await new BestMemory(options).start()`
   - 独立 HTTP 服务：`best_memory_server.create_app(app, access_resolver=...)` / `createMemoryServer(app, { resolveAccess })`，暴露 `/v1/observations`、`/v1/recall`、`/v1/evidence`、`/v1/views/{name}/*`
   - 视图与文件挂载：`app.open_view(name, access, req)` / `app.openView(...)` → `MemoryView`（`list` / `read` / `search`）→ `MemoryViewVolume(view)` 挂入 BestVFS / BestSandbox
-  - 上下文规则注入：`resolve_context` / `resolve_injections`（按 `PERSISTENT` / `SESSION` / `REQUEST` 优先级组装）
+  - 上下文规则注入：`resolve_context`（按 `PERSISTENT` / `SESSION` / `REQUEST` 优先级组装）
 - **深入文档**：[双语言 API 与参数](./api) · [HTTP 服务](./http) · [视图层与上下文注入](./views) · [接入 BestSandbox](./sandbox)
 
 ### 开放插件策略层 {#tier-plugins}
@@ -79,7 +79,7 @@ BestMemory 的代码架构分为**四层**：**应用与视图层 → 开放插�
 BestMemory 把**可靠性**和**实时通知**严格拆开，系统中同时存在三种协作机制：
 
 1. **持久化变更日志（`ChangeEvent`）**：落在语义存储的 `changes` 表里，顺序递增 `seq`。处理器和向量索引按持久化消费偏移（`processor_offsets`）拉取，重启后可断点续跑，不依赖内存消息。
-2. **进程内事件总线（`EventBus` / `Notification`）**：Python 通过 `engine.events.subscribe(name, observer)` 或实现 `EventObserver` 插件注册，TypeScript 通过 `EngineConfig.onEvent` 回调接收。它用于**唤醒后台任务、打点监控、写审计日志**；单个回调抛异常会被捕获记录，不阻塞主流程。
+2. **进程内事件总线（`EventBus` / `Notification`）**：Python 通过 `engine.events.subscribe(name, observer)` 或实现 `EventObserver` 插件注册，TypeScript 通过 `EngineConfig.onEvent` 回调接收。它用于**唤醒后台任务、打点监控、写审计日志**；TypeScript 将通知异常交给可选的 `onObserverError`。通知失败时，已提交的回执和后续写入仍按原流程处理。
 3. **同步/异步执行钩子（Hooks / Policies）**：由引擎或召回流水线在固定检查点直接调用，用于影响业务决策或拦截违规（如权限守卫、依赖校验、路由跳过、输入合规检查）。
 
 ### 各层钩子与事件一览

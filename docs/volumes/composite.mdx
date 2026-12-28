@@ -11,7 +11,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 <Tab label="Python">
 
 ```python
-from best_sandbox import CompositeVolume, GeneratedVolume, MemoryVolume
+from best_vfs import CompositeVolume, GeneratedVolume, MemoryVolume
 
 view = CompositeVolume({
     "docs": MemoryVolume({"intro.txt": "hello"}),
@@ -25,7 +25,7 @@ mounts = {"/assets": view}
 <Tab label="TypeScript">
 
 ```ts
-import { CompositeVolume, GeneratedVolume, MemoryVolume } from "best-sandbox"
+import { CompositeVolume, GeneratedVolume, MemoryVolume } from "best-vfs"
 
 const view = new CompositeVolume({
   docs: new MemoryVolume({ "intro.txt": "hello" }),

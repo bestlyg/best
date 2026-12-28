@@ -11,7 +11,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 <Tab label="Python">
 
 ```python
-from best_sandbox import MemoryVolume, OverlayVolume
+from best_vfs import MemoryVolume, OverlayVolume
 
 base = MemoryVolume({"report.txt": "21"})
 draft = OverlayVolume(base, max_bytes=4096)
@@ -23,7 +23,7 @@ mounts = {"/draft": draft}
 <Tab label="TypeScript">
 
 ```ts
-import { MemoryVolume, OverlayVolume } from "best-sandbox"
+import { MemoryVolume, OverlayVolume } from "best-vfs"
 
 const base = new MemoryVolume({ "report.txt": "21" })
 const draft = new OverlayVolume(base, 4096)

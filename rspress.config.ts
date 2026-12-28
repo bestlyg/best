@@ -359,6 +359,7 @@ const memoryPluginsSidebar: SidebarGroup[] = [
     "插件体系",
     [
       ["内置插件目录与预设对比", "/memory/plugins"],
+      ["TypeScript 插件与双端覆盖", "/memory/typescript-registry"],
       ["插件化与抽象接口", "/memory/plugin-system"],
       ["形成、索引与召回算法", "/memory/retrieval"],
       ["自定义插件开发教程", "/memory/extensions"],
@@ -534,6 +535,7 @@ export default defineConfig({
       ...bindSidebar(
         [
           "/memory/plugins",
+          "/memory/typescript-registry",
           "/memory/plugin-system",
           "/memory/retrieval",
           "/memory/extensions",

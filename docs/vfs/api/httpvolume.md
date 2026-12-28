@@ -10,9 +10,9 @@ title: HttpVolume · BestVFS API
 
 > 源码说明：Read authorized HTTP resources via HEAD and bounded, versioned Range requests.
 
-**类** · 分组：**存储与数据源卷** · Python：`from best_vfs import HttpVolume` · TypeScript：`import { HttpVolume } from "best-vfs"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L623) · [返回 API 总览](../api)
+**类** · 分组：**存储与数据源卷** · Python：`from best_vfs import HttpVolume` · TypeScript：`import { HttpVolume } from "best-vfs"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L633) · [返回 API 总览](../api)
 
-## 构造参数（[源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L626)）
+## 构造参数（[源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L636)）
 
 | 参数 | 类型 | 传递方式 | 默认值 |
 | --- | --- | --- | --- |
@@ -27,7 +27,7 @@ title: HttpVolume · BestVFS API
 
 #### `aclose()`
 
-异步方法 · 返回：`None` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L696)
+异步方法 · 返回：`None` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L706)
 
 Release idle HTTP connections after the last read.
 

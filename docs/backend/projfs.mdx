@@ -44,7 +44,8 @@ Enable-WindowsOptionalFeature -Online -FeatureName Client-ProjFS -NoRestart
 
 ```python
 import asyncio
-from best_sandbox import MemoryVolume, ProjFSBackend, Sandbox
+from best_sandbox import ProjFSBackend, Sandbox
+from best_vfs import MemoryVolume
 
 async def main():
     box = Sandbox.create(
@@ -70,7 +71,8 @@ asyncio.run(main())
 <Tab label="TypeScript">
 
 ```ts
-import { MemoryVolume, ProjFSBackend, Sandbox } from "best-sandbox"
+import { ProjFSBackend, Sandbox } from "best-sandbox"
+import { MemoryVolume } from "best-vfs"
 
 const box = Sandbox.create({
   backend: new ProjFSBackend(),

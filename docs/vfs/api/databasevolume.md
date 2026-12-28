@@ -24,6 +24,17 @@ title: DatabaseVolume · BestVFS API
 
 本卷继承自 [`Volume`](./volume)，具备标准文件卷读、列目录、范围读取与条件写入契约（受所配置 `VolumeCapabilities` 约束）。
 
+### 扩展方法与属性
+
+#### `unlink_if_version(path, version)`
+
+异步方法 · 返回：`Any` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/database.py#L244)
+
+| 参数 | 类型 | 传递方式 | 默认值 |
+| --- | --- | --- | --- |
+| `path` | `str` | 位置或关键字 | 必填 |
+| `version` | `str` | 位置或关键字 | 必填 |
+
 ### 已覆盖的标准卷方法
 
 `list_tree`、`iterdir`、`stat`、`read`、`read_range`、`commit`、`mkdir`、`unlink`、`rmdir`、`rename`

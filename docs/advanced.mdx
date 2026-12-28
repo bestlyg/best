@@ -31,7 +31,8 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 ```python
 import asyncio
-from best_sandbox import MemoryVolume, VolumeCapabilities, Sandbox
+from best_sandbox import Sandbox
+from best_vfs import MemoryVolume, VolumeCapabilities
 
 async def main():
     box = Sandbox.create()
@@ -51,7 +52,8 @@ asyncio.run(main())
 <Tab label="TypeScript">
 
 ```ts
-import { MemoryVolume, VolumeCapabilities, Sandbox } from "best-sandbox"
+import { Sandbox } from "best-sandbox"
+import { MemoryVolume, VolumeCapabilities } from "best-vfs"
 
 const box = Sandbox.create()
 try {

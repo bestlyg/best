@@ -6,7 +6,7 @@
 
 | 能力 | 本地已验证 | 仍需核对 |
 | --- | --- | --- |
-| 内置插件注册表 | Python 与 TypeScript 均完整注册全部 159 个内置插件与 48 个端口（`coverage.toml` 中 `pending` 为 0） | 持续随新增研究插件同步跨语言对照 |
+| 内置插件注册表 | [TypeScript 插件与双端覆盖](./typescript-registry)按当前注册表列出两端插件、端口和测试 | 持续随新增研究插件同步跨语言对照 |
 | 观察、发布、读取 | 双端覆盖幂等、版本冲突、空授权、来源撤回与证据链失效 | 历史查询、长依赖链和并发交错的完整用例 |
 | BestVFS | 两端用同一份样本验证条件创建、正文校验、目录索引与撤回后的可见性 | 不同远端卷的条件写入保证、已复制快照的保留策略 |
 | 检索 | BM25、四种融合、四种分块以及 Unified v2 核心链（`long_source` + `cross_encoder` + `linked`、`source_projection`、`session_cohesion`、`retained_neighbor`、`session`、`action.example`）均已通过 `test_memory_parity.py` 跨语言对照 | 真实大模型与重排服务的长会话端到端质量对照 |

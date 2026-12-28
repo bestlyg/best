@@ -13,7 +13,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 <Tab label="Python">
 
 ```python
-from best_sandbox import MemoryVolume, VolumeCapabilities
+from best_vfs import MemoryVolume, VolumeCapabilities
 
 def new_session():
     volume = MemoryVolume(capabilities=VolumeCapabilities.read_write())
@@ -31,7 +31,7 @@ async with new_session() as a, new_session() as b:
 <Tab label="TypeScript">
 
 ```ts
-import { MemoryVolume, VolumeCapabilities } from "best-sandbox"
+import { MemoryVolume, VolumeCapabilities } from "best-vfs"
 
 function newSession() {
   const volume = new MemoryVolume({}, { capabilities: VolumeCapabilities.readWrite() })
@@ -108,7 +108,8 @@ cleanup_interval_seconds = 30
 <Tab label="Python">
 
 ```python
-from best_sandbox import MemoryVolume, VolumeCapabilities, Sandbox, SandboxLifecycle
+from best_sandbox import Sandbox, SandboxLifecycle
+from best_vfs import MemoryVolume, VolumeCapabilities
 
 box = Sandbox.create(lifecycle=SandboxLifecycle(
     session_idle_seconds=300,
@@ -127,7 +128,8 @@ finally:
 <Tab label="TypeScript">
 
 ```ts
-import { MemoryVolume, VolumeCapabilities, Sandbox, type SandboxLifecycle } from "best-sandbox"
+import { Sandbox, type SandboxLifecycle } from "best-sandbox"
+import { MemoryVolume, VolumeCapabilities } from "best-vfs"
 
 const lifecycle: SandboxLifecycle = {
   sessionIdleSeconds: 300,

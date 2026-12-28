@@ -7,7 +7,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 用 SDK 自带的检查函数验证第三方实现。卷测试需要独立的根目录，初始只有 `sample.txt`，内容为六个字节 `sample`。默认检查列举、读取、大小、范围读取和超限拒绝。开启写测试会新建 `probe`，以同一版本并发写入两次，验证只有一次成功，最后删除该文件。请使用专用测试数据。
 
 ```python
-from best_sandbox import MemoryVolume, VolumeCapabilities
+from best_vfs import MemoryVolume, VolumeCapabilities
 from best_sandbox.testing import check_backend_contract, check_volume_contract
 
 volume = MemoryVolume({"sample.txt": "sample"}, capabilities=VolumeCapabilities.read_write())
@@ -17,7 +17,7 @@ await check_backend_contract(backend)
 ```
 
 ```ts
-import { MemoryVolume, VolumeCapabilities } from "best-sandbox"
+import { MemoryVolume, VolumeCapabilities } from "best-vfs"
 import { checkBackendContract, checkVolumeContract } from "best-sandbox/testing"
 
 const volume = new MemoryVolume({ "sample.txt": "sample" }, {

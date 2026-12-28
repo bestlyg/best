@@ -11,7 +11,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 <Tab label="Python">
 
 ```python
-from best_sandbox import MemoryVolume, SubVolume
+from best_vfs import MemoryVolume, SubVolume
 
 store = MemoryVolume({"teams/a/readme": "A", "teams/b/readme": "B"})
 mounts = {"/project": SubVolume(store, "teams/a")}
@@ -22,7 +22,7 @@ mounts = {"/project": SubVolume(store, "teams/a")}
 <Tab label="TypeScript">
 
 ```ts
-import { MemoryVolume, SubVolume } from "best-sandbox"
+import { MemoryVolume, SubVolume } from "best-vfs"
 
 const store = new MemoryVolume({ "teams/a/readme": "A", "teams/b/readme": "B" })
 const mounts = { "/project": new SubVolume(store, "teams/a") }

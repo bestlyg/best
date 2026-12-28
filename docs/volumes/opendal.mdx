@@ -51,7 +51,8 @@ pnpm add best-sandbox opendal@^0.50.0
 <Tab label="Python">
 
 ```python
-from best_sandbox import OpenDALVolume, VirtualFileSystem, VolumeCapabilities
+from best_sandbox import VirtualFileSystem
+from best_vfs import OpenDALVolume, VolumeCapabilities
 
 volume = OpenDALVolume("memory", capabilities=VolumeCapabilities(create=True))
 fs = VirtualFileSystem()
@@ -65,7 +66,8 @@ print(await fs.read_file("/store/answer.txt"))  # 42
 <Tab label="TypeScript">
 
 ```ts
-import { OpenDALVolume, VirtualFileSystem, VolumeCapabilities } from "best-sandbox"
+import { VirtualFileSystem } from "best-sandbox"
+import { OpenDALVolume, VolumeCapabilities } from "best-vfs"
 
 const volume = new OpenDALVolume("memory", {}, {
   capabilities: new VolumeCapabilities({ create: true })
@@ -91,7 +93,7 @@ console.log(await fs.readFile("/store/answer.txt")) // 42
 <Tab label="Python">
 
 ```python
-from best_sandbox import MemoryVolume, VolumeCapabilities
+from best_vfs import MemoryVolume, VolumeCapabilities
 
 async with box.spawn(mounts={"/workspace": MemoryVolume(capabilities=VolumeCapabilities.read_write())}) as first:
     await first.vfs.write_file("/workspace/main.sh", "echo 42")
@@ -110,7 +112,7 @@ async with box.spawn(mounts={"/workspace": MemoryVolume(capabilities=VolumeCapab
 <Tab label="TypeScript">
 
 ```ts
-import { MemoryVolume, VolumeCapabilities } from "best-sandbox"
+import { MemoryVolume, VolumeCapabilities } from "best-vfs"
 
 const first = await box.spawn({
   mounts: { "/workspace": new MemoryVolume({}, { capabilities: VolumeCapabilities.readWrite() }) }
@@ -146,7 +148,7 @@ try {
 <Tab label="Python">
 
 ```python
-from best_sandbox import OpenDALVolume
+from best_vfs import OpenDALVolume
 
 src = OpenDALVolume("s3", {"bucket": bucket, "region": region, "root": prefix})
 async with box.spawn(mounts={"/src": src}) as s:
@@ -161,7 +163,7 @@ async with box.spawn(mounts={"/src": src}) as s:
 <Tab label="TypeScript">
 
 ```ts
-import { OpenDALVolume } from "best-sandbox"
+import { OpenDALVolume } from "best-vfs"
 
 const src = new OpenDALVolume("s3", { bucket, region, root: prefix })
 const s = await box.spawn({ mounts: { "/src": src } })

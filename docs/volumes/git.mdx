@@ -11,7 +11,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 <Tab label="Python">
 
 ```python
-from best_sandbox import GitVolume, SubVolume
+from best_vfs import GitVolume, SubVolume
 
 repo = GitVolume(repository, commit_id)
 mounts = {"/code": SubVolume(repo, "src")}
@@ -22,7 +22,7 @@ mounts = {"/code": SubVolume(repo, "src")}
 <Tab label="TypeScript">
 
 ```ts
-import { GitVolume, SubVolume } from "best-sandbox"
+import { GitVolume, SubVolume } from "best-vfs"
 
 const repo = new GitVolume(repository, commitId)
 const mounts = { "/code": new SubVolume(repo, "src") }
