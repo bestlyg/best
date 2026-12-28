@@ -1344,6 +1344,8 @@ MemoryAgentBench 原生复判沿用原运行的 Python 和依赖目录。复核�
 
 完成的 Hy-Memory 配对可用 `benchmarks/audit_travel_results.py --root "$B" --run-dir "$TRAVEL_RUN"` 离线重建原生提交并核对官方评分。该命令同时核对原生计划的步数、模型收件、辅助模型契约和失效调用的同请求重试。
 
+按组分片的 `dev-pool` 使用 `benchmarks/merge_memoryarena_shards.py --task travel --development-screen`，传入冻结题单、数据、上游目录和各分片的 `--receipt`。合并器复现完整开发题序，核对每份分片的对照指纹及原生 Hy-Memory 收件，再汇总官方 PS、SPS 和 SR。100 位共同有效旅行者的门槛在合并时核验。
+
 ###### 重放 Travel 最后一步
 
 `diagnose_travel_finalization.py` 从已复核的单组开发回执重建末步的原生请求。默认离线核对摘要。指定 `--live-rounds` 后，从相同的冻结历史比较工具选择、是否提供工具和是否明确要求收尾。每个结果独立经过官方行程解析和槽位核对，原生整组回执保持原判。新本地归档的 Hy-Memory 原生记忆返回保存在 `travel-native-logs/external-contexts/`，由已结算回执绑定；旧日志中被截断的场次只标记缺档。

@@ -123,6 +123,19 @@ def audit_external(root, directory):
         marker = usage_record(panel_file.parent, split).with_name(f"probe-{itinerary}")
         if probe != {"group": group, "itinerary": itinerary, "run_sha256": run_sha} or marker.read_text() != run_sha:
             raise ValueError("Travel validation probe does not match the itinerary reservation")
+    if protocol.get("generation_gate") != run["runtime"].get("generation_gate"):
+        raise ValueError("Travel gateway differs from the archived runtime")
+    return {**verify_external_receipt(receipt, doc, cases, upstream, stats=stats), "summary_sha256": summary_sha}
+
+
+def verify_external_receipt(receipt, doc, cases, upstream, *, stats=None):
+    """Independently verify a completed native Hy-Memory receipt after checking its frozen scope."""
+    directory = receipt.parent
+    protocol = doc["protocol"]
+    selected = protocol["groups"]
+    raw_logs = directory / f"{receipt.stem}-native-logs"
+    if Path(protocol["raw_logs"]).resolve() != raw_logs.resolve():
+        raise ValueError("Travel raw logs differ from the receipt directory")
     deliveries = defaultdict(list)
     for row in doc["rows"]:
         deliveries[f"data_{row['case']}_{protocol['model']}_{CANDIDATE}"].append(row["delivery"])
@@ -136,7 +149,6 @@ def audit_external(root, directory):
     worker = protocol["external_memory"]
     if (worker["method"] != HY_MEMORY or worker["model"] != protocol["model"]
             or worker.get("generation_gate") != protocol.get("generation_gate")
-            or protocol.get("generation_gate") != run["runtime"].get("generation_gate")
             or digest(external) != doc["external_memory_receipt"]["sha256"]
             or digest(manifest) != worker["auxiliary_manifest"]
             or worker["auxiliary_manifest"] != protocol["auxiliary_manifest"]):
@@ -173,7 +185,8 @@ def audit_external(root, directory):
             for name in methods
         }
         rows, metrics, valid = merge_travel([doc], cases, selected, work, methods=methods)
-    if rows != doc["rows"] or metrics != doc["official_metrics"] or valid != stats["valid"]:
+    if (rows != doc["rows"] or metrics != doc["official_metrics"] or valid != doc["jointly_valid"]
+            or (stats is not None and valid != stats["valid"])):
         raise ValueError("Official Travel scores differ from the completed receipt")
 
     settings = protocol["generation"]["agent"]
@@ -187,7 +200,7 @@ def audit_external(root, directory):
         if calls != doc["generation_audit"][name]:
             raise ValueError("Travel gateway transcript differs from its receipt or settings")
         generation = audit_agent_generation(calls, settings, protocol["model"])
-        if settings.get("retry_empty_stop") and generation != stats["native_generation"][name]:
+        if stats is not None and settings.get("retry_empty_stop") and generation != stats["native_generation"][name]:
             raise ValueError("Travel generation counts differ from the archived summary")
         if protocol.get("generation_gate") and any(
             not 0 <= call["admission_ms"] <= call["elapsed_ms"] for call in calls
@@ -230,7 +243,7 @@ def audit_external(root, directory):
             gateway[name]["empty_stop_retries"] = generation["empty_stop_retries"]
         if final_response:
             gateway[name]["final_response_steps"] = len(expected_final)
-    return {"receipt_sha256": receipt_sha, "summary_sha256": summary_sha, "groups": selected,
+    return {"receipt_sha256": digest(receipt), "groups": selected,
             "valid": valid, "verified_grades": 2 * valid, "official_metrics": metrics,
             "gateway": gateway, "activities": activities, "agent": settings,
             "auxiliary_roles": {HY_MEMORY: sorted(auxiliary.verified_roles(external_doc["auxiliary"])),

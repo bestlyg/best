@@ -215,6 +215,13 @@ def run_external_arm(upstream, groups, config, native_root, settings, final_step
     return audit, failure, {user: len(m.replies) for user, m in contexts.items()}
 
 
+def require_full_travel_denominator(valid, *, screen, smoke, shard_count):
+    """Require the full denominator after a complete panel, with shards checked by the merger."""
+    if (shard_count == 1 and (screen == "dev-pool" or (not screen and not smoke))
+            and valid < tiers.TIERS["full"]["minimum_valid"]):
+        raise RuntimeError("Fewer than 100 jointly valid travel tasks")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--upstream", type=Path, required=True)
@@ -614,9 +621,7 @@ def main():
     if resumed is not None:
         result["resumed"] = resumed
     save(args.output, result)
-    expanded = args.screen == "dev-pool" or (not args.screen and not args.smoke and args.shard_count == 1)
-    if expanded and valid < tiers.TIERS["full"]["minimum_valid"]:
-        raise RuntimeError("Fewer than 100 jointly valid travel tasks")
+    require_full_travel_denominator(valid, screen=args.screen, smoke=args.smoke, shard_count=args.shard_count)
 
 
 if __name__ == "__main__":

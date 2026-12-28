@@ -14,13 +14,37 @@ from unittest.mock import patch
 
 from memoryarena_backend import MEMORY_CONTEXT_OPEN, MEMORY_QUERY_SEPARATOR
 from official_memoryarena_math import ACTION_CHECKPOINT, UPSTREAM, read_math_attempt, read_paper_result, reasoning_metrics, save
+from product_baseline import fingerprint
 from smoke import digest
 
 
 METHODS = ("long_context", "best-memory-hybrid")
 
 
-def load_shards(paths, selected, key, panel_sha, split, dataset_sha):
+def travel_screen_contract(protocol, expected, draw, travelers):
+    """Verify per-shard control identity and return the common full-screen description."""
+    from hy_memory_travel import METHOD as HY_MEMORY
+
+    screen = protocol["screening"]
+    common = {k: v for k, v in screen.items() if k not in {"control_sha256", "travelers"}}
+    if (common != {**draw, "initial_state": "empty", "sampler_sha256": screen["sampler_sha256"]}
+            or screen["travelers"] != sum(travelers[case] for case in expected)
+            or protocol["external_memory"]["method"] != HY_MEMORY
+            or protocol["evaluation"]["track"] != "development"
+            or not protocol["evaluation"]["config"].get("candidate")):
+        raise ValueError("Travel shard differs from the frozen development screen")
+    # The configured runner derives this identity before changing the track to development.
+    identity = {k: v for k, v in protocol.items()
+                if k not in {"screening", "raw_logs", "engine_sha", "engine_commit", "engine_tree_sha"}}
+    identity["evaluation"] = {**{k: v for k, v in protocol["evaluation"].items() if k != "commit"},
+                              "track": "configured"}
+    local_draw = {k: v for k, v in screen.items() if k != "control_sha256"}
+    if screen["control_sha256"] != fingerprint([HY_MEMORY, identity, local_draw]):
+        raise ValueError("Travel shard control fingerprint differs from the frozen arm")
+    return {**common, "travelers": sum(travelers.values())}
+
+
+def load_shards(paths, selected, key, panel_sha, split, dataset_sha, *, travel_screen=None):
     """只合并各自已完结、同协议、确定性覆盖完整冻结任务组的回执。"""
     fields = {"raw_logs", key, "shard_count", "shard_index"}
     count = len(paths)
@@ -39,6 +63,8 @@ def load_shards(paths, selected, key, panel_sha, split, dataset_sha):
         if list(dict.fromkeys(row["case"] for row in receipt["rows"])) != expected:
             raise ValueError(f"Shard does not cover its assigned groups: {path}")
         common = {name: value for name, value in protocol.items() if name not in fields}
+        if travel_screen is not None:
+            common["screening"] = travel_screen_contract(protocol, expected, *travel_screen)
         if baseline is None:
             baseline = common
         elif common != baseline:
@@ -157,16 +183,26 @@ def merge_math(shards, cases, selected, directory, *, action_audit=None):
     return ordered, metrics, sum(row["sessions"] for row in ordered if row["jointly_valid"])
 
 
-def merge_travel(shards, cases, selected, directory, *, methods=METHODS):
+def merge_travel(shards, cases, selected, directory, *, methods=None):
     """合并完整旅行组的原生提交，核对逐人判分并重新计算官方 PS/SPS/SR。"""
     from env.env_systems.travel_planner_env import data_loader, eval as official_eval
 
+    if methods is None:
+        from hy_memory_travel import METHOD as HY_MEMORY
+        from official_memoryarena_travel import CANDIDATE
+
+        external = shards[0]["protocol"].get("external_memory")
+        if external is not None and external["method"] != HY_MEMORY:
+            raise ValueError("Unexpected external travel method")
+        methods = (HY_MEMORY, CANDIDATE) if external is not None else METHODS
     rows, groups = {}, {}
     submissions = {name: {} for name in methods}
     for shard in shards:
         protocol = shard["protocol"]
         grouped = {case: [] for case in protocol["groups"]}
         for row in shard["rows"]:
+            if set(row["arms"]) != set(methods):
+                raise ValueError("Unexpected travel arms")
             grouped[row["case"]].append(row)
         valid = 0
         for case, group in grouped.items():
@@ -302,11 +338,15 @@ def main():
     parser.add_argument("--panel", required=True, type=Path)
     parser.add_argument("--paper-reserve", type=Path)
     parser.add_argument("--split", choices=("dev", "holdout", "validation", "test"), default="dev")
+    parser.add_argument("--development-screen", action="store_true",
+                        help="Independently verify a complete screened Travel development run")
     parser.add_argument("--receipt", action="append", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
     if args.split in ("validation", "test") and args.task != "travel":
         parser.error("Only the itinerary panel provides these splits")
+    if args.development_screen and (args.task != "travel" or args.split != "dev"):
+        parser.error("A merged development screen requires the Travel development split")
     if args.physics_dataset and args.task != "math":
         parser.error("Physics dataset requires the native formal reasoning runner")
     if args.paper_reserve and (args.task != "math" or args.split != "holdout" or not args.physics_dataset):
@@ -350,7 +390,21 @@ def main():
         if args.split not in panel["questions"]:
             raise ValueError("Split is absent from the frozen native panel")
         selected = panel[args.split]
-        protocol, shards = load_shards(args.receipt, selected, key, digest(args.panel), args.split, digest(args.dataset))
+        travel_screen = None
+        if args.development_screen:
+            from evaluation_tiers import sample
+
+            screen = json.loads(args.receipt[0].read_bytes())["protocol"]["screening"]
+            if screen["tier"] != "dev-pool":
+                raise ValueError("Travel requires the complete frozen development pool")
+            settings = argparse.Namespace(screen="dev-pool", rotation=screen["rotation"])
+            selected = sample(settings, "travel", [
+                (case, "travel", len(cases[case]["questions"]), len(json.dumps(cases[case]["questions"])))
+                for case in selected
+            ])
+            travel_screen = settings.selection, {case: len(cases[case]["questions"]) for case in selected}
+        protocol, shards = load_shards(args.receipt, selected, key, digest(args.panel), args.split, digest(args.dataset),
+                                      travel_screen=travel_screen)
         if protocol.get("physics_dataset") != panel.get("physics_dataset_sha"):
             raise ValueError("Physics dataset differs from the frozen formal reasoning panel")
         if protocol.get("paper_reserve_sha256") != panel.get("paper_reserve_sha256"):
@@ -359,6 +413,15 @@ def main():
         directory = args.output.parent / f"{args.output.stem}-native-logs"
         if args.task == "math" and protocol.get("action_checkpoint_version") == 1:
             options["action_audit"] = {}
+        if travel_screen is not None:
+            from audit_travel_results import verify_external_receipt
+
+            audits = [verify_external_receipt(Path(shard["receipt"]), doc, cases, upstream)
+                      for shard, doc in zip(protocol["shards"], shards, strict=True)]
+            if any(shard["sha256"] != audited["receipt_sha256"]
+                   for shard, audited in zip(protocol["shards"], audits, strict=True)):
+                raise ValueError("A Travel shard changed during independent replay")
+            options["native_shard_audits"] = audits
         rows, metrics, valid = merger(shards, cases, selected, directory, **options)
     save(args.output, {**options, "protocol": {**protocol, "merge_runner_sha": digest(Path(__file__))},
                        "rows": rows, "official_metrics": metrics, "jointly_valid": valid})

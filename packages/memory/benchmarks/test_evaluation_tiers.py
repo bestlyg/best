@@ -2363,6 +2363,56 @@ plugin_id = "term.window"
 
 
 class HyMemoryTravelTests(unittest.TestCase):
+    def test_travel_only_requires_the_full_denominator_for_unsharded_runs(self):
+        from official_memoryarena_travel import require_full_travel_denominator
+
+        require_full_travel_denominator(7, screen="dev-pool", smoke=False, shard_count=20)
+        require_full_travel_denominator(7, screen="quick", smoke=False, shard_count=1)
+        require_full_travel_denominator(100, screen="dev-pool", smoke=False, shard_count=1)
+        with self.assertRaisesRegex(RuntimeError, "Fewer than 100 jointly valid travel tasks"):
+            require_full_travel_denominator(99, screen="dev-pool", smoke=False, shard_count=1)
+
+    def test_travel_shards_replay_the_same_development_draw_with_distinct_controls(self):
+        from types import SimpleNamespace
+
+        from evaluation_tiers import bind
+        from hy_memory_travel import METHOD
+        from merge_memoryarena_shards import UPSTREAM, load_shards
+
+        selected = ["a", "b"]
+        travelers = {"a": 7, "b": 8}
+        draw = {"tier": "dev-pool", "panel": "travel", "rotation": "2026-W52", "method": "stratified",
+                "units": selected, "formal": False}
+        with TemporaryDirectory() as work:
+            root = Path(work)
+            paths = []
+            controls = []
+            for index, case in enumerate(selected):
+                protocol = {"upstream": UPSTREAM, "dataset": "dataset", "panel": "panel", "split": "dev",
+                            "smoke": False, "groups": [case], "shard_count": 2, "shard_index": index,
+                            "raw_logs": str(root / case), "external_memory": {"method": METHOD},
+                            "evaluation": {"track": "configured", "commit": "frozen",
+                                           "config": {"candidate": {"runtime": "ts"}}}}
+                args = SimpleNamespace(screen="dev-pool", split="dev", shared_auxiliary=True,
+                                       reuse_control=None, session_order=False,
+                                       selection={**draw, "travelers": travelers[case]})
+                bind(args, protocol, METHOD)
+                controls.append(protocol["screening"]["control_sha256"])
+                path = root / f"{case}.json"
+                path.write_text(json.dumps({"protocol": protocol, "rows": [{"case": case}],
+                                            "official_metrics": {}, "jointly_valid": travelers[case]}))
+                paths.append(path)
+            self.assertNotEqual(*controls)
+            protocol, shards = load_shards(paths[::-1], selected, "groups", "panel", "dev", "dataset",
+                                           travel_screen=(draw, travelers))
+            self.assertEqual(protocol["screening"]["travelers"], 15)
+            self.assertEqual([d["protocol"]["groups"] for d in shards], [["a"], ["b"]])
+            incorrect = json.loads(paths[1].read_bytes())
+            incorrect["protocol"]["screening"]["control_sha256"] = controls[0]
+            paths[1].write_text(json.dumps(incorrect))
+            with self.assertRaisesRegex(ValueError, "control fingerprint differs"):
+                load_shards(paths, selected, "groups", "panel", "dev", "dataset", travel_screen=(draw, travelers))
+
     def test_external_travel_archive_preserves_full_memory_before_agent_truncates_logs(self):
         from unittest.mock import Mock
         from official_memoryarena_travel import ArchivedExternalTravelMemory
