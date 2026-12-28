@@ -181,10 +181,14 @@ def archived_misses(archive, space, uncovered):
     """定位原版未完整交付的原话，仅使用候选名次与实际记录的选择原因。"""
     if not uncovered:
         return []
+    candidates = archive.get("composition_candidates")
+    if candidates is None:
+        return [{"reference": reference(SourceRef(space, "inline", key, "1")), "candidates": None}
+                for key in sorted(uncovered)]
     scope = asdict(space)
     rows = {key: [] for key in sorted(uncovered)}
     ranks = {}
-    for rank, item in enumerate(archive["composition_candidates"], 1):
+    for rank, item in enumerate(candidates, 1):
         ref = item["ref"]
         key = ref.get("source_id")
         if (key in rows and ref["space"] == scope

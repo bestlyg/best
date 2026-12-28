@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 
-from answer_dialogue_memos import MEMOS_RECALL_INPUT
+from answer_dialogue_memos import MEMOS_RECALL_INPUT, whole_history_slice
 from audit_local_archive import history_db_path, read_only, reopen_evidence
 from best_memory import MemoryRef, SourceRef, SpaceRef, TextSpan
 from best_memory.text import contains_term
@@ -19,7 +19,7 @@ from omni_evidence_diagnostics import marked_longmem_messages
 from paired_round_report import paired
 from product_baseline import fingerprint
 from replay_dialogue_composition import archived_misses, measure
-from replay_omni_contexts import local_dialogue_context
+from replay_omni_contexts import closed_history_rows, local_dialogue_context
 
 
 SCORING_FIELDS = (
@@ -44,7 +44,29 @@ def covered_evidence(directory, saved):
     return items
 
 
-def native_rows(directory, source_digest, protocol):
+def verify_closed_candidate(directory, snapshot_sha, contract, candidate_document):
+    """允许候选归档追加其他历史，待解释的整段历史必须保持一致。"""
+    if candidate_document is None or not snapshot_sha or snapshot_sha != contract["source_sha256"]:
+        raise ValueError("Native scoring does not match the verified development receipt")
+    raw = (directory / "candidate-snapshot.json").read_bytes()
+    if sha256(raw).hexdigest() != snapshot_sha:
+        raise ValueError("Native scoring's candidate snapshot differs from its digest")
+    snapshot = json.loads(raw)
+    protocol = candidate_document["protocol"]
+    if (snapshot["protocol"] != protocol
+            or snapshot.get("candidate_assembly") != candidate_document.get("candidate_assembly")
+            or contract.get("frozen_candidate_protocol_sha256") != fingerprint(protocol)):
+        raise ValueError("Candidate protocol or assembly changed after scoring")
+    offset = contract.get("history_offset")
+    if type(offset) is not int or offset < 0:
+        raise ValueError("Native scoring requires a frozen whole-history selection")
+    units = whole_history_slice(protocol["screening"]["units"], offset, contract["count"])
+    if (fingerprint(units) != contract.get("selected_units_sha256")
+            or closed_history_rows(snapshot, units) != closed_history_rows(candidate_document, units)):
+        raise ValueError("Candidate history changed after scoring")
+
+
+def native_rows(directory, source_digest, protocol, *, candidate_document=None):
     """把已有评分核验绑定到冻结候选版本及实际原生回执。"""
     raw = (directory / "native.json").read_bytes()
     proof = json.loads((directory / "verification.json").read_bytes())
@@ -52,6 +74,7 @@ def native_rows(directory, source_digest, protocol):
     contract = native["protocol"]
     rows = native["rows"]
     source = contract.get("source_sha256")
+    source_matches = source is None or source == source_digest
     frozen = contract.get("frozen_candidate_protocol_sha256")
     digest = sha256(raw).hexdigest()
     if proof.get("stage") == "retrieval":
@@ -62,10 +85,13 @@ def native_rows(directory, source_digest, protocol):
         snapshot = proof["scoring_snapshot"]
         if snapshot["native_sha256"] != digest or snapshot["formal"]:
             raise ValueError("Snapshot does not prove this development scoring receipt")
+        if not source_matches:
+            verify_closed_candidate(directory, proof.get("candidate_snapshot_sha256"), contract, candidate_document)
+            source_matches = True
         proof = dict(snapshot, receipt_sha256=digest)
     if (proof["receipt_sha256"] != digest or proof["attempted"] != len(rows)
             or contract["formal"] or not (source or frozen)
-            or (source is not None and source != source_digest)
+            or not source_matches
             or (frozen is not None and frozen != fingerprint(protocol))
             or any(contract[name] != protocol[name] for name in ("kind", "model", "budget", "limit"))):
         raise ValueError("Native scoring does not match the verified development receipt")
@@ -141,7 +167,10 @@ def run(receipt, dataset, native_directories, *, memos_retrieval=()):
     candidate_rows = {(row["case"], row["index"]): row for row in document["rows"]}
     if len(candidate_rows) != len(document["rows"]) or not candidate_rows.keys() <= allowed:
         raise ValueError("Archived SDK results differ from the frozen development questions")
-    native_receipts = [native_rows(directory, source_digest, protocol) for directory in native_directories]
+    native_receipts = [
+        native_rows(directory, source_digest, protocol, candidate_document=document)
+        for directory in native_directories
+    ]
     comparators = {contract.get("comparator", "memos-oss") for _, _, contract in native_receipts}
     if len(comparators) != 1 or not comparators <= {"memos-oss", "counterparts-conan"}:
         raise ValueError("Expected a single native comparator")

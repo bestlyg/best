@@ -23,6 +23,7 @@ async def audit(args):
     """以一次原子快照核对冻结题序、双方交付和已完成的模型收件。"""
     raw = args.retrieval.read_bytes()
     record = json.loads(raw)
+    candidate_snapshot = args.source_snapshot.read_bytes() if args.source_snapshot else None
     recorded_protocol = record["protocol"]
     checkpoint_bytes = args.native_prefix.read_bytes() if args.native_prefix else None
     checkpoint = json.loads(checkpoint_bytes) if checkpoint_bytes is not None else None
@@ -41,6 +42,8 @@ async def audit(args):
         raise ValueError("Invalid original answer concurrency")
     prepared, histories, protocol, spec, _, host = await frozen_inputs(args)
     protocol["generation_gate_sha256"] = GenerationGate(args.generation_gate).identity
+    if candidate_snapshot is not None and sha256(candidate_snapshot).hexdigest() != protocol["source_sha256"]:
+        raise ValueError("Frozen candidate snapshot changed during review")
     if record["worker"]["environment"]["host"] != host:
         raise ValueError("Candidate and MemOS were not run on the same host")
 
@@ -74,6 +77,8 @@ async def audit(args):
                        for case, n in planned.items()},
         "excluded": excluded,
     }
+    if candidate_snapshot is not None:
+        proof["candidate_snapshot_sha256"] = protocol["source_sha256"]
     if checkpoint is not None:
         if len(rows) != len(prepared):
             raise ValueError("Native scoring requires the complete retrieval snapshot")
@@ -92,6 +97,8 @@ async def audit(args):
         }
     args.output.mkdir(mode=0o700)
     (args.output / "retrieval.json").write_bytes(raw)
+    if candidate_snapshot is not None:
+        (args.output / "candidate-snapshot.json").write_bytes(candidate_snapshot)
     if checkpoint_bytes is not None:
         (args.output / "native.json").write_bytes(checkpoint_bytes)
     write_json(args.output / "verification.json", proof)

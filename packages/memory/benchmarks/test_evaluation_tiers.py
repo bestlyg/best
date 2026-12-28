@@ -2028,6 +2028,12 @@ class NativeDialogueArchiveTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(archived_misses(archive, space, uncovered), [
             {"reference": reference(other), "candidates": [{"input_rank": 3, "decisions": [decision]}]},
         ])
+        self.assertEqual(archived_misses({}, space, uncovered), [
+            {"reference": reference(other), "candidates": None},
+        ])
+        self.assertEqual(archived_misses({"composition_candidates": []}, space, uncovered), [
+            {"reference": reference(other), "candidates": []},
+        ])
 
     async def test_unselected_live_source_cannot_leave_its_ref_in_the_saved_trace(self):
         from dataclasses import replace

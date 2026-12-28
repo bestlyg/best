@@ -104,9 +104,10 @@ def test_prefetched_native_audit_checks_reuse_against_the_scoring_snapshot(tmp_p
     target = tmp_path / "audit"
     args = SimpleNamespace(retrieval=receipt, native_prefix=native, source_snapshot=snapshot,
                            reuse_prefetched_retrieval=True, generation_gate=tmp_path, omni=tmp_path, output=target)
+    snapshot.write_bytes(b"original-candidate-snapshot")
     protocol = {
         "frozen_candidate_protocol_sha256": "current",
-        "source_sha256": "original-candidate-snapshot",
+        "source_sha256": sha256(snapshot.read_bytes()).hexdigest(),
         "expected_endpoint_sha256": "endpoint",
         "concurrency": 3,
         "generation_gate_sha256": "gate",
@@ -146,7 +147,45 @@ def test_prefetched_native_audit_checks_reuse_against_the_scoring_snapshot(tmp_p
     report = asyncio.run(replay.audit(args))
     assert report["scoring_snapshot"]["valid"] == 1
     assert (target / "native.json").read_bytes() == native.read_bytes()
+    assert (target / "candidate-snapshot.json").read_bytes() == snapshot.read_bytes()
+    assert report["candidate_snapshot_sha256"] == protocol["source_sha256"]
 
     args.reuse_prefetched_retrieval = False
     with pytest.raises(ValueError, match="frozen_candidate_protocol_sha256"):
         asyncio.run(replay.audit(args))
+
+
+
+def test_native_attribution_accepts_appended_histories_and_rejects_changed_evidence(tmp_path):
+    from audit_native_evidence import native_rows
+    from product_baseline import fingerprint
+
+    units = [["a", "0"], ["b", "0"], ["a", "1"]]
+    protocol = {"kind": "locomo", "split": "dev", "model": "fixture", "budget": 100, "limit": 3,
+                "native_answer_archive": NATIVE_ANSWER_ARCHIVE, "questions": len(units),
+                "screening": {"all_development_histories": True, "formal": False, "units": units}}
+    rows = [{"case": case, "index": index, "evidence": f"{case}-{index}"} for case, index in units]
+    candidate = {"protocol": protocol, "candidate_assembly": {"runtime": "typescript"}, "rows": rows}
+    initial = {**candidate, "rows": [rows[0], rows[2]]}
+    snapshot = tmp_path / "candidate-snapshot.json"
+    snapshot.write_text(json.dumps(initial))
+    source_sha = sha256(snapshot.read_bytes()).hexdigest()
+    contract = {**protocol, "formal": False, "source_sha256": source_sha,
+                "frozen_candidate_protocol_sha256": fingerprint(protocol),
+                "memos_receipt_sha256": "retrieval", "history_offset": 0, "count": 2,
+                "selected_units_sha256": fingerprint([units[0], units[2]])}
+    native = tmp_path / "native.json"
+    native.write_text(json.dumps({"protocol": contract, "rows": [{"case": "a", "index": "1"}]}))
+    proof = {"stage": "retrieval", "formal": False, "retrieval_sha256": "retrieval",
+             "candidate_snapshot_sha256": source_sha,
+             "scoring_snapshot": {"formal": False, "native_sha256": sha256(native.read_bytes()).hexdigest(),
+                                  "attempted": 1, "valid": 1}}
+    (tmp_path / "verification.json").write_text(json.dumps(proof))
+
+    assert native_rows(tmp_path, "grown-candidate", protocol, candidate_document=candidate)[1]["valid"] == 1
+    modified = {**candidate, "rows": [*rows[:2], {**rows[2], "evidence": "changed"}]}
+    with pytest.raises(ValueError, match="Candidate history changed"):
+        native_rows(tmp_path, "grown-candidate", protocol, candidate_document=modified)
+    snapshot.write_text("{}")
+    with pytest.raises(ValueError, match="snapshot differs from its digest"):
+        native_rows(tmp_path, "grown-candidate", protocol, candidate_document=candidate)
