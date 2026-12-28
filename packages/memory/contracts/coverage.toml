@@ -34,6 +34,7 @@
     "terms.features",
     "bigram.features",
     "before.section",
+    "relevant.section",
     "json.fields",
     "fact.corrections",
     "fact.latest",
@@ -100,7 +101,6 @@
 "plugins/passages.mts" = [
     "transition.overlap",
     "lexical_window.passages",
-    "relevant.section",
     "json.first_line",
     "model.passages",
     "support.passages",

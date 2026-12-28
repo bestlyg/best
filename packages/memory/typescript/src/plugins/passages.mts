@@ -202,11 +202,20 @@ export class LongSourcePassageFilter implements PassageFilter {
   }
 }
 
+function requireSectionHeading(heading: string): void {
+  if (
+    typeof heading !== "string" ||
+    !heading.trim() ||
+    heading.includes(NL) ||
+    heading.includes(CR)
+  ) {
+    throw Error("Expected a nonempty single-line section heading");
+  }
+}
+
 export class BeforeSectionFilter implements PassageFilter {
   constructor(readonly heading: string) {
-    if (!heading.trim() || heading.includes(NL) || heading.includes(CR)) {
-      throw Error("Expected a nonempty single-line section heading");
-    }
+    requireSectionHeading(heading);
   }
 
   async select(
@@ -235,68 +244,91 @@ export class RelevantSectionFilter implements PassageFilter {
     readonly heading: string,
     options: { connectionIds?: readonly string[]; maxSections?: number } = {},
   ) {
+    requireSectionHeading(heading);
     this.maxSections = positive(options.maxSections ?? 1);
-    this.connectionIds = options.connectionIds
-      ? new Set(options.connectionIds)
-      : undefined;
+    const ids = options.connectionIds;
+    if (ids !== undefined) {
+      if (
+        !Array.isArray(ids) ||
+        ids.some((id) => typeof id !== "string" || !id.trim()) ||
+        new Set(ids).size !== ids.length
+      ) {
+        throw Error("Expected distinct source connection IDs");
+      }
+      this.connectionIds = new Set(ids);
+    }
   }
 
   async select(
     query: string,
     passages: ReadonlyMap<string, PassageEntry>,
   ): Promise<ReadonlyMap<string, readonly TextSpan[]> | null> {
-    const qTerms = new Set(terms(query));
-    if (!qTerms.size) return null;
-    const out = new Map<string, readonly TextSpan[]>();
+    const queryTerms = new Set(terms(query));
+    if (!queryTerms.size) return null;
+
+    const sections = new Map<string, { span: TextSpan; hits: Set<string> }[]>();
+    const frequency = new Map<string, number>();
+    const marker = NL + this.heading;
+    let sectionCount = 0;
     for (const [key, { ref, chunks }] of passages) {
       if (
-        !isSource(ref) ||
-        (this.connectionIds && !this.connectionIds.has(ref.connectionId))
+        this.connectionIds &&
+        (!isSource(ref) || !this.connectionIds.has(ref.connectionId))
       ) {
-        out.set(
-          key,
-          chunks.map((c) => ({ startChar: c.startChar, endChar: c.endChar })),
-        );
         continue;
       }
-      if (chunks.length !== 1) continue;
-      const text = chunks[0].text;
-      const starts: number[] = [];
-      let pos = 0;
-      while (pos <= text.length) {
-        const idx =
-          pos === 0 && text.startsWith(this.heading)
-            ? 0
-            : text.indexOf(NL + this.heading, pos);
-        if (idx < 0) break;
-        starts.push(idx === 0 ? 0 : idx + 1);
-        pos = idx + this.heading.length + 1;
-      }
-      if (!starts.length) {
-        out.set(key, [{ startChar: chunks[0].startChar, endChar: chunks[0].endChar }]);
+      const [chunk] = chunks;
+      if (chunks.length !== 1 || chunk.startChar !== 0 || chunk.coversSource === false) {
         continue;
       }
-      const sections = starts.map((s, i) => {
-        const e = i + 1 < starts.length ? starts[i + 1] : text.length;
-        const toks = new Set(terms(text.slice(s, e)));
-        let hit = 0;
-        for (const t of qTerms) if (toks.has(t)) hit++;
-        return {
-          hit,
-          span: {
-            startChar: chunks[0].startChar + s,
-            endChar: chunks[0].startChar + e,
-          },
-        };
-      });
-      const picked = sections
-        .filter((s) => s.hit > 0)
-        .sort((a, b) => b.hit - a.hit)
-        .slice(0, this.maxSections)
-        .map((s) => s.span);
-      if (picked.length) out.set(key, mergeTextSpans(picked));
+
+      const text = chunk.text;
+      const starts = text.startsWith(this.heading) ? [0] : [];
+      for (
+        let match = text.indexOf(marker);
+        match >= 0;
+        match = text.indexOf(marker, match + 1)
+      ) {
+        starts.push(match + 1);
+      }
+      if (starts.length < 2) continue;
+      if (starts[0] > 0 && text.slice(0, starts[0]).trim()) starts.unshift(0);
+
+      sectionCount += starts.length;
+      sections.set(
+        key,
+        starts.map((startChar, index) => {
+          const span = { startChar, endChar: starts[index + 1] ?? text.length };
+          const hits = new Set(terms(text, span).filter((term) => queryTerms.has(term)));
+          for (const term of hits) {
+            frequency.set(term, (frequency.get(term) ?? 0) + 1);
+          }
+          return { span, hits };
+        }),
+      );
     }
-    return out.size ? out : null;
+    if (!frequency.size) return null;
+
+    const weights = new Map(
+      [...frequency].map(([term, count]) => [
+        term,
+        Math.log1p((sectionCount - count + 0.5) / (count + 0.5)),
+      ]),
+    );
+    const selected = allSpansOf(passages);
+    for (const [key, candidates] of sections) {
+      const ranked = candidates
+        .filter(({ hits }) => hits.size)
+        .map(({ span, hits }) => ({
+          span,
+          score: [...hits].sort().reduce((sum, term) => sum + weights.get(term)!, 0),
+        }))
+        .sort((left, right) => right.score - left.score)
+        .slice(0, this.maxSections)
+        .map(({ span }) => span);
+      if (ranked.length) selected.set(key, ranked);
+    }
+    return selected;
   }
 }
 

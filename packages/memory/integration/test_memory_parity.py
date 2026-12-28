@@ -33,6 +33,8 @@ from best_memory.plugins.retrieval.passages import (
     LinkedPassageFilter,
     LongSourcePassageConfig,
     LongSourcePassageFilter,
+    RelevantSectionConfig,
+    RelevantSectionFilter,
     SectionBoundary,
     TermFeatures,
 )
@@ -66,8 +68,26 @@ async def test_cross_language_registry_and_unified_v2_parity():
         f"Paragraph {i}: architecture notes for module-{i} and budget key needle-{i} with additional text."
         for i in range(18)
     )
+    common = "operator rollout region"
+    specific = "Entry [specific]\nBeacon verification completed.\n"
+    section_docs = [
+        {"id": "archive", "connection": "inline", "complete": True,
+         "text": f"Entry [same]\n{common}\n{specific}Entry [other]\n{common}\n"},
+        {"id": "prefix", "connection": "inline", "complete": True,
+         "text": f"Beacon verified in a preceding entry.\nEntry [a]\n{common}\nEntry [b]\n{common}"},
+        {"id": "repeated", "connection": "inline", "complete": True,
+         "text": "".join(f"Entry [{index}]\n{common}\n" for index in range(6))},
+        {"id": "unrelated", "connection": "inline", "complete": True,
+         "text": "Entry [a]\nBackup complete.\nEntry [b]\nImport scheduled."},
+        {"id": "other-connection", "connection": "external", "complete": True,
+         "text": f"Entry [a]\n{common}\n{specific}"},
+        {"id": "limited", "connection": "inline", "complete": False,
+         "text": f"Entry [a]\n{common}\n{specific}"},
+    ]
     payload = {
         "docs": docs,
+        "sectionDocs": section_docs,
+        "sectionQuery": f"{common} Beacon",
         "query": "Aurora launch checklist",
         "floodOrder": flood_order,
         "longText": long_text,
@@ -190,6 +210,26 @@ async def test_cross_language_registry_and_unified_v2_parity():
             "q", {long_ref: (TextChunk(0, len('{"a": 1, "b": 2}'), '{"a": 1, "b": 2}', covers_source=True),)}
         )
         assert "".join('{"a": 1, "b": 2}'[s.start_char : s.end_char] for s in py_json[long_ref]) == ts["jsonText"]
+
+        py_section_inputs = {
+            SourceRef(space, item["connection"], item["id"], "1"):
+                (TextChunk(0, len(item["text"]), item["text"], covers_source=item["complete"]),)
+            for item in section_docs
+        }
+        section_filter = RelevantSectionFilter(RelevantSectionConfig("Entry [", connection_ids=("inline",)))
+        py_sections = await section_filter.select(payload["sectionQuery"], py_section_inputs)
+        py_section_texts = {
+            ref.source_id: [
+                py_section_inputs[ref][0].text[span.start_char:span.end_char] for span in spans
+            ]
+            for ref, spans in py_sections.items()
+        }
+        assert py_section_texts == ts["sectionTexts"]
+        assert py_section_texts["archive"] == [specific]
+        assert py_section_texts["prefix"] == ["Beacon verified in a preceding entry.\n"]
+        assert py_section_texts["repeated"] == [f"Entry [0]\n{common}\n"]
+        for document in section_docs[3:]:
+            assert py_section_texts[document["id"]] == [document["text"]]
 
         # 6. Fact conflict resolution & ActionExampleComposer
         r1 = MemoryRecord(

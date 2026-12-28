@@ -13,6 +13,7 @@ import {
   LexicalRetriever,
   LinkedPassageFilter,
   LongSourcePassageFilter,
+  RelevantSectionFilter,
   MemoryRef,
   RetainedNeighborComposer,
   SQLiteSemanticStore,
@@ -26,6 +27,7 @@ import {
   builtinRegistry,
   createRecallRequest,
   passagesFromEvidence,
+  refKey,
 } from "best-memory";
 
 const input = JSON.parse(readFileSync(0, "utf8"));
@@ -154,6 +156,21 @@ const beforeText = beforeSpans
       .join("")
   : "";
 
+const sectionEntries = new Map(input.sectionDocs.map(({ id, connection, text, complete }) => {
+  const ref = new SourceRef(space, connection, id, "1");
+  return [refKey(ref), {
+    ref,
+    chunks: [{ text, startChar: 0, endChar: text.length, coversSource: complete }],
+  }];
+}));
+const chosenSections = await new RelevantSectionFilter("Entry [", {
+  connectionIds: ["inline"],
+}).select(input.sectionQuery, sectionEntries);
+const sectionTexts = Object.fromEntries([...chosenSections].map(([key, spans]) => {
+  const { ref, chunks: [{ text }] } = sectionEntries.get(key);
+  return [ref.sourceId, spans.map(({ startChar, endChar }) => text.slice(startChar, endChar))];
+}));
+
 const jsonSpans = await new JsonFieldFilter(["a"]).select(
   "q",
   passagesFromEvidence([{ ...longEv, text: '{"a": 1, "b": 2}' }]),
@@ -226,6 +243,7 @@ console.log(
     longHasNeedle,
     features,
     beforeText,
+    sectionTexts,
     jsonText,
     resolvedExplicit,
     resolvedLatest,

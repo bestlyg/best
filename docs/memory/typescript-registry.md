@@ -134,7 +134,7 @@
 | [`recency_order.compose`](./plugins/recency_order-compose) | `composer` | ✓ | ✓ | partial |
 | [`recursive.union`](./plugins/recursive-union) | `merge` | ✓ | ✓ | partial |
 | [`relative.fusion`](./plugins/relative-fusion) | `fusion` | ✓ | ✓ | [`test_memory_retrieval.py`](https://github.com/bestlyg/best/blob/main/packages/memory/integration/test_memory_retrieval.py) |
-| [`relevant.section`](./plugins/relevant-section) | `passage_filter` | ✓ | ✓ | partial |
+| [`relevant.section`](./plugins/relevant-section) | `passage_filter` | ✓ | ✓ | [`test_memory_parity.py`](https://github.com/bestlyg/best/blob/main/packages/memory/integration/test_memory_parity.py) |
 | [`remainder.compose`](./plugins/remainder-compose) | `composer` | ✓ | ✓ | partial |
 | [`representation.compose`](./plugins/representation-compose) | `composer` | ✓ | ✓ | partial |
 | [`request.criteria.review`](./plugins/request-criteria-review) | `reviewer` | ✓ | ✓ | partial |

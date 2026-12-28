@@ -489,6 +489,32 @@ test("hierarchical summaries persist exact dependencies, deduplicate and withdra
   await engine.observe(grant, space, [withdraw(others[1])]);
   assert.equal(await engine.readEvidence(grant, root), undefined);
 });
+test("configured section selection retains original ranges and respects withdrawal", async (t) => {
+  const base = defaultConfig();
+  const app = await assemble({
+    ...base,
+    bindings: [
+      ...base.bindings.map((binding) => binding.name === base.recall ? {
+        ...binding,
+        dependencies: { ...binding.dependencies, passage_filters: ["selected_section"] },
+      } : binding),
+      { name: "selected_section", pluginId: "relevant.section", options: { heading: "Entry [" } },
+    ],
+  });
+  t.after(() => app.close());
+  const prefix = "Entry [old]\n🧭 Previous verification is pending.\n";
+  const selected = "Entry [new]\nThe beacon audit finished.\n";
+  const archive = source("sectioned-archive", prefix + selected);
+  await app.engine.observe(grant, space, [archive]);
+  const [hit] = await app.engine.recall(grant, "beacon audit", 160);
+  assert.equal(hit.text, selected);
+  assert.deepEqual(hit.spans, [{ startChar: prefix.length, endChar: archive.text.length }]);
+  assert.equal((await app.engine.readEvidence(grant, archive.ref)).text, archive.text);
+  assert.deepEqual(await app.engine.recall(grant.narrow([]), "beacon audit", 160), []);
+  await app.engine.observe(grant, space, [withdraw(archive)]);
+  assert.deepEqual(await app.engine.recall(grant, "beacon audit", 160), []);
+});
+
 test("summary frontier keeps ordered lineage, retains a fitting suffix and counts JSON escapes", async (t) => {
   const engine = await open(t);
   const inputs = [source("b", 'a"😀'), source("c", "bb"), source("d", "cc")];
