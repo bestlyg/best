@@ -278,6 +278,21 @@ export PYTHONHASHSEED=0 PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM
 | 新版 TypeScript | 32,000 | 80,617,170 | 35.84 秒 |
 | Python | 32,000 | 80,617,170 | 75.83 秒 |
 
-此轮仅比较预算分配前的章节选材。墙钟含进程启动与序列化，不含构建。线上 `2026-W53` 预先冻结的 20 题使用同一 Qwen 与官方判分，比较显式启用章节选材的 TypeScript 候选与同批原生 BM25，Recall@5 待结算。
+此轮仅比较预算分配前的章节选材。墙钟含进程启动与序列化，不含构建。线上 `2026-W53` 预先冻结的 20 题使用同一 Qwen 与官方判分，比较显式启用章节选材的 TypeScript 候选与同批原生 BM25，原生小样的独立结算见下节。
 
 24 目录为 `ts-redial-section-parity.xxPUAaDx`。离线回执 `verified.json` 的 SHA-256 为 `677b8e7d0f805cf4fea6e236aa7395ca4bfab30f47853b5081e4015f6fc095a1`。原生小样保存在该目录的 `screen/`。
+
+### TypeScript 章节选材原生 20 题结算（2026-12-28）
+
+`72e8612` 的 TypeScript 章节选材在 24 对同一份公开开发历史的冻结 `2026-W53` 题单完成 **20/20** 对。两臂使用同一 Qwen 模型、原生提示及官方 Recall@5。原始题面、待选来源和章节标题参与选材。
+
+| 共同有效 / 计划 | TypeScript 章节选材 | 同批原生 BM25 | 净差 | 逐题胜 / 平 / 负 |
+| ---: | ---: | ---: | ---: | ---: |
+| 20 / 20 | 29.17% | 9.17% | +20.00 个百分点 | 6 / 13 / 1 |
+
+按原始题序、答题请求摘要、候选交付来源和原生评分入口独立验算 **40** 个判分。完整面板汇总器要求覆盖 200 题，先前的小样汇总因此退出。小样独立复核直接使用冻结 `check-20` 序列，保留原始答题回执。公开 200 题参照为 Claude 3.7 Sonnet 的 18.3%。200 题同环境 MemOS OSS 配对已排队，复用同一 `sections.toml` 并等待原生检索收件。[公开参照](sota-reference.md#memoryagentbench)
+
+- 原始 `ts-redial-section-parity.xxPUAaDx/screen/redial.json` SHA-256 为 `9601cfab4d9ee43d9c58afc7bc69f7911f6ead9239d60ef7bee933149c775eba`，配置摘要为 `cf91efb215af3725f24999c7e981413648ed0e5e2c5e78859a6b0bd7b9e786c6`。
+- 独立复核 `ts-redial-section-screen-audit.tsV17VAd/verified.json` SHA-256 为 `2aa61732b9003e911299ae8af418c5dfd4462925a5ef967ef5bfeedf0b0182b7`。原生竞品续跑目录为 `ts-redial-sections-memos-pair.VKt6fR9p`。
+
+复核器新增 `--development-screen` 后，在 24 从同一原始回执再次复算 **40/40** 个官方判分，核对冻结题单、原生 BM25 证据与 TypeScript 的逐题入模请求。逐题结果与之前的独立复核一致。可复用复核回执 `ts-mab-native-screen-cli.qIzWLInS/verified.json` 的 SHA-256 为 `2936e3493e5d669d40139b2fe03a4e58f82e4590b8fd8fce43d70207a182bdcc`。原生 MemOS OSS 的 200 题取证已在 `ts-redial-direct-memos-prefetch.HitV3uFn` 独立启动。

@@ -3139,6 +3139,43 @@ class ConfiguredNativeMergeTests(unittest.TestCase):
         with TemporaryDirectory() as directory:
             asyncio.run(exercise(Path(directory)))
 
+    def test_merge_checks_the_complete_ordered_development_screen(self):
+        from merge_memoryagentbench_shards import merge
+        from omni_dialogue import digest
+
+        units = [["a:0", 0], ["a:0", 1], ["a:0", 2]]
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "redial.json"
+            panel = root / "panel.json"
+            panel.write_text(json.dumps({"panels": {"dev": units}}))
+            screen = {"units": [units[0], units[2]], "formal": False}
+            protocol = {"split": "dev", "smoke": False, "panel_sha": digest(panel),
+                        "screening": screen, "shard_count": 1, "shard_index": 0,
+                        "questions": 2, "assigned_cases": ["a:0"], "arms": ["bm25", "full_context"]}
+            selected = [{"case": case, "index": index} for case, index in screen["units"]]
+            receipt = {"protocol": protocol, "rows": selected}
+
+            path.write_text(json.dumps(receipt))
+            with self.assertRaisesRegex(ValueError, "Incomplete"):
+                merge([path], panel, "dev")
+            actual, rows = merge([path], panel, "dev", development_screen=True)
+            self.assertEqual(rows, selected)
+            self.assertEqual(actual["screening"], screen)
+            self.assertEqual(actual["questions"], 2)
+
+            for selected_units in ([units[2], units[0]], [units[0], units[0]], [units[0], ["b:0", 0]]):
+                screen["units"] = selected_units
+                path.write_text(json.dumps(receipt))
+                with self.assertRaisesRegex(ValueError, "differs from its frozen panel"):
+                    merge([path], panel, "dev", development_screen=True)
+
+            screen["units"] = [units[0], units[2]]
+            receipt["rows"] = selected[:1]
+            path.write_text(json.dumps(receipt))
+            with self.assertRaisesRegex(ValueError, "Incomplete"):
+                merge([path], panel, "dev", development_screen=True)
+
     def test_rejects_different_effective_assemblies_across_shards(self):
         from merge_memoryagentbench_shards import merge
         from omni_dialogue import digest
