@@ -7,6 +7,7 @@ import {
   type Evidence,
   type ReadScope,
   type RecallOptions,
+  type Ref,
   createRecallRequest,
   refKey,
   spaceKey,
@@ -123,6 +124,7 @@ export async function recall(
       attributes: options.attributes,
     });
     const resolvedCache = new Map<string, ReturnType<typeof engine.reader.read> extends Promise<infer U> ? U extends (infer V)[] ? V : never : never>();
+    let activeRefs: readonly Ref[] | undefined;
     let prepared:
       | { evidence: Evidence[]; current: () => boolean; fallback: () => Promise<Evidence[]> }
       | undefined;
@@ -138,7 +140,10 @@ export async function recall(
       [...transient.values()],
       {
         trace: options.trace,
-        activeRefs: options.historical ? undefined : engine.store.candidates(scope, options.allowedRefs),
+        get activeRefs() {
+          if (options.historical) return;
+          return activeRefs ??= engine.store.candidates(scope, options.allowedRefs);
+        },
         readFactPath: options.layers && !options.layers.includes("fact")
           ? undefined
           : async (plan, resolver, signal, fallback) => {
