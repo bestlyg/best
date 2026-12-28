@@ -706,6 +706,8 @@ python3 benchmarks/native_slice_ledger.py --coverage --paired-test --missing-pai
 
 第 **9** 题第二次运行在形成阶段退出，仍为 **0/1** 对共同有效。该次原生 MemOS OSS 单侧 F1 **16.22%**，独立复算回执 `ts-infbench-window09-formation-resume.8b0SSQ0N/question-009/independent-native.json` SHA-256 为 `4a0d226e3cc8dc823034ecc66a59dfa32fe5304bd0e2cd5086bf5455d38e6489`。最新离线复放逐一核验 **19** 次已保存摘要响应，定位下一条尚无响应、长 **32,069** 字符的原摘要请求。复核 `ts-infbench-window09-second-replay.8RZDyeav/verified.json` SHA-256 为 `de0501bbc3506c57751511bf4715b726824b3f2f8d24179ebcfcbb2977e9282a`。从该断点按原冻结协议在 `ts-infbench-window09-verified-continuation.Y2yWY5QG` 启动续跑，保留此前两次尝试。
 
+第 **9** 题续跑完成，形成日志共保存 **46** 份摘要响应。独立复判 **1/1** 对有效，TypeScript 摘要树加原文摘录 F1 **59.73%**，同批原生 MemOS OSS **17.31%**（**+42.42** 个百分点）。双方生成终止原因均为 `stop`，使用原冻结模型、48,000 字符预算和 160 条检索上限。`ts-infbench-window09-verified-continuation.Y2yWY5QG/question-009` 内 `infbench.json` 的 SHA-256 为 `8deb0da1c774ad6dd719a032b5ac6ec06e0ff383022c17875177c3e3b4ec2e70`，`independent-native.json` 为 `932abd230077c05bb6b5ca9c5f036dae336e3f196e8968d146c852f1df4c4f00`。该回执保留两次形成失败的尝试。第 10 题仍等待原生检索。
+
 #### InfBench 首题形成恢复
 
 原冻结首题在 TypeScript `c78836a` 的原生对照中登记为形成失败。用同一分块依赖和保存的 **88** 个摘要请求及响应离线复放，复现了来源顺序校验错误。SDK 读取证据时先提供节点直接引用的来源，再提供父节点派生的来源。摘要合并跨越原始块和已形成摘要节点时，节点内的来源遍历顺序可偏离原始输入顺序。
@@ -740,11 +742,21 @@ python3 benchmarks/native_slice_ledger.py --coverage --paired-test --missing-pai
 
 该分片最终退出，组 70 为 **0/7** 个共同有效配对。Hy-Memory 在已恢复的空响应之后又收到了一次正常工具响应，随后两个同摘要的请求都报 `APITimeoutError`。两次实际等待网关响应均约 **300 秒**，共享准入另耗约 **42** 和 **359 秒**。保留 TypeScript 的原生提交和 Hy-Memory 的失败收件。`ts-travel-group70-transport900.bp1j0oYm` 使用同一 `2d47847` 运行器和 `ecb9f19` 候选冻结，保留空回包补发，双方单次传输时限统一改为 **900 秒**。新分片从相同起始行程重新开始。旧终态证明 `prior-terminal.json` 的 SHA-256 为 `7c4ed9a054f748a7e4045faa3ff360e295618156faa5d297e023b10ee2cfeda5`。
 
+原批次组 **145** 有 **8/8** 位旅行者共同有效，原生 **PS 25.00% 对 0%**、**SPS 92.71% 对 95.83%**、**SR 均为 0%**。双方 **16** 项官方判分和 **39** 次实际网关响应已核验。与组 **137** 按官方方法重算后，合计 **2/20** 组、**16/16** 位旅行者，**PS 18.75% 对 0%**、**SPS 90.10% 对 94.79%**、**SR 均为 0%**。按旅行者为 **3 胜、13 平、0 负**。`ts-travel-shard-merger-verification.KZat3pkB/screened-native-checkpoints/shard-08-42c19bc128d6.json` 的 SHA-256 为 `98c285c0693536132ded030d791b9091dc4b436840495b5b16460916a0e36047`，同目录 `checkpoint-02-1eeb06e50b/verified.json` 为 `0217dd81ec7358a31e3a2341f3d7c141f4521c9c3a88a7450b0c9ad47a41d565`。
+
+组 **70** 的 900 秒补跑与原批次分片 **3、4** 均在候选索引处报向量窗口上限错误。用三份原始 SQLite 和正文归档离线复放，**61,299、45,340、51,396** 字符的原文分别触发 **96、71、81** 个窗口的拒绝。`71c0d5e` 在同一输入下每份均将向量窗口控制在 **64** 个，分别覆盖 **51,200、45,340、51,200** 字符。原文按授权可完整读取，收窄权限后拒绝读取。`ts-travel-bounded-vector-replay.kZeBu526/verified.json` 的 SHA-256 为 `94565cf3682a6075d2331509f997df454cbe0ac88cac4505ed0ab467960b86d1`。
+
+`71c0d5e` 已在 `ts-travel-bounded-vector-full-dev.6a5mEw7u` 启动原冻结 **20** 组的新配对，从首组 **70** 开始。新候选清单绑定修复后的 SDK，实际装配、工厂、VFS、模型和预算通过原清单对照。两臂沿用原提示、工具、外部对照、共享限流、一次空回包补发和 **900** 秒单次传输时限。`plan.json` 的 SHA-256 为 `5dffdf134f5d649b8f8bab235215cb5283e29b7ca40bf721373d75dd9c7f98fd`，`frozen-ts.json` 为 `64b5377a7245506f510cbbdeef0ab9d5860d1d2559b866224f5fa1ebdc6821ec`。修复版的分片独立复判目录为 `ts-travel-bounded-vector-native-audit.bpccEQUl`。
+
 ### MemoryArena Search 共享生成限流
 
 Search 原生入口将 Agent、官方裁判和 TypeScript SDK 的模型调用接入同一个共享限流。参考原队列冻结的公开开发池、`2026-W52` 轮换和 `qwen38-27b@2.0.1` 预设，在保留 `950d17e` SDK、VFS、工厂树的干净运行器 `0dd3f12` 上开始与原生 BM25 配对。计划 **110 组**。首个网关快照有 **11/11** 个请求正常返回，当时的共享上限为 **2** 个在途请求。题单、答题模板、原生裁判与取证预算沿用原计划。
 
 `ts-memoryarena-search-gated-dev.v7vDw12b/generation-gate-verified.json` 的 SHA-256 为 `c04ec228b2ec3b95eb7b02b7476d609e27e90524e970ad25640037ad78798f73`。原队列在发起评分前完成交接。Math 与 Physics 的冻结批次继续等待原有前置进程和新 Search 批次结算，调度目录为 `ts-memoryarena-reasoning-frozen-queue.DM6n1443`。
+
+原批次首组 **371** 的候选临时归档包含一条 **131,065** 字符记录。离线复放用同一旧引擎得到 **205** 个向量窗口并复现上限拒绝。修复 `0e01829` 用 **64** 个窗口覆盖分布在原文中的 **51,200** 字符，原文按权限可完整读取。`ts-search-bounded-vector-replay.pQ84vy7n/verified.json` 的 SHA-256 为 `fc88d48e4b98d1d7f3b4d1669fb92db93b47bea2a3991061397a62bdbd409e86`。
+
+首组原生 BM25 的 **10** 步均已独立复判，单侧 PS **0%**，末题未通过，**0/1** 组共同有效。`ts-search-first-native-bm25-audit.lbWRWBjW/verified.json` 的 SHA-256 为 `8f16c36b833fc22860a0a10aee0c79b52edca276112cb73f266048b7b6e67dd7`。修复版 `0e01829` 在 `ts-search-bounded-vector-full-dev.zjHT2FgQ` 启动整池 **110** 组，沿用相同 `2026-W52` 题序、原生 BM25、原生提示及共享限流。`plan.json` 的 SHA-256 为 `854798358a46ebc11ce695eaec63e1a7409e03774d266a6751fd906dbe7e2f2b`。
 
 ### MemoryArena Math 与 Physics 共享生成限流
 
