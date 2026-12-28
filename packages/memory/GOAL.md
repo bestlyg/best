@@ -53,7 +53,9 @@
 - EventQA 三题原生 MemOS OSS 冒烟已结算。TypeScript `qwen38-27b@2.0.1`（`318cc31`）与原生 MemOS OSS 均为 **2/3**，逐题 **0 胜、3 平、0 负**。三份候选入模正文和双方 **6** 个原生判分均已复核。500 题开发池原生对照已开始取证。[阶段回执](benchmarks/monorepo-migration.md#eventqa-首批原生-memos-配对)
 - Travel 当前 TypeScript `ecb9f19` 的 **20 组**原生 Hy-Memory 对照正在运行。组 137 有 **8/8** 位旅行者共同有效，双方 **16** 项原生判分已复核。TypeScript 对 Hy-Memory 的 **PS 12.50% 对 0%**、**SPS 87.50% 对 93.75%**、**SR 均为 0%**。组 70 的新配对启用了双方可用的同请求补发。独立复核确认 Hy-Memory 在输出上限造成空回包后，经补发恢复到 **10** 个工具调用。组 70 的整组评分仍在运行。[故障回执与分片复核](benchmarks/monorepo-migration.md#typescript-travel-分片恢复与独立复核)
 
-- MemoryArena Search 的 TypeScript `qwen38-27b@2.0.1`（SDK `950d17e`）已进入同环境原生 BM25 的 **110 组**开发池配对。Agent、官方裁判和 SDK 形成请求使用同一个共享限流，当前核验到 **11** 个正常返回的请求，尚无完整组评分。Math 与 Physics 的冻结队列继续等候前置批次。[调度与网关回执](benchmarks/monorepo-migration.md#memoryarena-search-共享生成限流)
+- MemoryArena Search 的 TypeScript `qwen38-27b@2.0.1`（SDK `950d17e`）已进入同环境原生 BM25 的 **110 组**开发池配对。Agent、官方裁判和 SDK 形成请求使用同一个共享限流，当前核验到 **11** 个正常返回的请求，尚无完整组评分。[调度与网关回执](benchmarks/monorepo-migration.md#memoryarena-search-共享生成限流)
+
+- MemoryArena Math 和 Physics 的 TypeScript `qwen38-27b@2.0.1`（SDK `950d17e`）已在共享生成限流下启动原生长上下文配对。冻结开发范围为 Math **20 篇／172 题**、Physics **10 篇／45 题**。两类各有一篇在运行，按整篇保留原生顺序。首轮启动的回执已核对限流身份和候选源码，完整论文评分仍待落盘。[冻结队列交接](benchmarks/monorepo-migration.md#memoryarena-math-与-physics-共享生成限流)
 
 - Shopping 的 TypeScript `950d17e` 20 组冻结批次在原生商品服务连接中断后，候选完整有效组为 **0/20**。组 72 按原冻结配置完成补跑与共同评分，**6/6** 步有效。TypeScript **PS 38.33%**，原生 MAGE **44.44%**（**−6.11** 个百分点，3 胜、1 平、2 负），两侧 **SR 均为 0%**。**12** 项官方奖励已离线复算。其余组继续从已有检查点补跑。[阶段回执](benchmarks/monorepo-migration.md#typescript-shopping-组-72-候选恢复)
 

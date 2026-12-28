@@ -740,6 +740,14 @@ Search 原生入口将 Agent、官方裁判和 TypeScript SDK 的模型调用接
 
 `ts-memoryarena-search-gated-dev.v7vDw12b/generation-gate-verified.json` 的 SHA-256 为 `c04ec228b2ec3b95eb7b02b7476d609e27e90524e970ad25640037ad78798f73`。原队列在发起评分前完成交接。Math 与 Physics 的冻结批次继续等待原有前置进程和新 Search 批次结算，调度目录为 `ts-memoryarena-reasoning-frozen-queue.DM6n1443`。
 
+### MemoryArena Math 与 Physics 共享生成限流
+
+原生推理入口的 `--generation-gate` 为 Agent、推理工具、原生裁判和已配置 SDK 的模型调用使用同一个在途上限。本轮准入最长等待 **900 秒**。裁判环境和记忆 HTTP 客户端的外层时限包含准入等待，模型请求的参数、时限和重试次数沿用原运行配置。准入超时属于运行错误。按论文保留完整历史，回执绑定限流目录身份，原生题序和裁判提示保持冻结。
+
+评估机使用只改动限流和推理入口的 `52b3b4a`，其 TypeScript 记忆引擎、VFS 和评估桥接与原队列 `950d17e` 的 Git 对象一致。开发面板有 Math **20 篇／172 题**、Physics **10 篇／45 题**。新队列 `ts-memoryarena-reasoning-gated-dev.2l5tI3t8` 按每篇论文分片，两类各运行一篇，与原生长上下文配对。旧队列在启动评分前退出，Search 沿原批次运行。首批回执已验证共享限流身份和运行配置，论文配对尚未结算。
+
+独立快照核对 Math 和 Physics 各有 **2** 个请求正常返回，取证时共享上限为 **4**。队列的 `generation-gate-verified.json` SHA-256 为 `25d68ae21d0705567ed2e7903d333cb41cabdea41930c0c59d98c3c141d4122d`，`frozen-panel.json` 为 `5fb6f2fd0bc80ab9c6821bb37b24ad13b6b8f9580bcddfb085852f04d2abb25d`，`handoff.json` 为 `bd89728d27c410e011b5d3d5b5f4f59760267a7a205d205968954270fce915f3`。
+
 ### TypeScript Shopping 组 72 候选恢复
 
 当前冻结 `950d17e` 批次的 **20** 组候选已保存原始回执，完整有效组为 **0/20**。组 72 的候选臂在第三步遇到原生购物环境连接故障，后续三步均没有交互。原生 MAGE 已完整执行该组并核对 **240** 份网关响应。候选臂按原冻结配置独立补跑，保留有效的原生长上下文臂，之后对双方实际成交执行官方共同评分。
