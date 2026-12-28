@@ -696,6 +696,10 @@ python3 benchmarks/native_slice_ledger.py --coverage --paired-test --missing-pai
 
 第 **7–8** 题同批取得 **1/2** 个共同有效配对，独立复算 **3** 个原生分数。第 **8** 题的 TypeScript 摘要树加摘录 **F1 39.44%**，MemOS OSS **0%**，相差 **+39.44** 个百分点。第 **7** 题候选在形成时报错，MemOS OSS 的单侧 F1 为 **14.37%**。回放第 7 题已保存的 **10** 个摘要响应后，下一次摘要输入长 **34,758** 字符，归档中无该次响应。已在独立目录按原协议恢复第 7 题，保留已有的第 8 题有效配对。
 
+第 **7** 题按 `4d08303` 的同一配置补齐形成，摘要树构建共记录 **25** 份摘要响应。恢复配对 F1 为 **19.96% 对 14.97%**（**+4.98** 个百分点）。第 **8** 题两臂与原有效记录逐字段相同，第 **7** 题最初的失败配对仍保存在尝试记录。独立复判覆盖 **2/2** 个共同有效配对、**4** 份原生分数，平均 F1 **29.70% 对 7.49%**（**+22.21** 个百分点，2 胜、0 平、0 负）。第 **9–10** 题沿用同一冻结题单和运行器，队列 `ts-infbench-native-window09-10.qQpMqtV0` 等待原生检索达到该前缀。
+
+恢复目录 `ts-infbench-window07-formation-resume.ixniKIev` 的 `resume-verified.json` SHA-256 为 `a5fe9bf624b3942f4ee8880af5dad0174fdc2b41e89302e82b4dbab0bbd0a1d2`，`independent-native.json` 为 `62d1b4cce735ef2aa04e34abda466c43bd06f737402325516e372f0cf6c756fa`。
+
 `ts-infbench-native-window07-08-fixed.mHY4ZcDe/independent-native.json` SHA-256 为 `b0daaaae5effc2781ab0b364c6d7bf2cf9171b03f53bc7f2ddaa1e8c75d6a3ff`。形成回放 `ts-infbench-formation-diagnosis-window07.SLzZAkL5/verified.json` 为 `a33be540848e5b1e68a77bb168b6bc882bd9e27d4e3a834b582bb93f6a3ab5e4`。恢复目录为 `ts-infbench-window07-formation-resume.ixniKIev`。
 
 #### InfBench 首题形成恢复
