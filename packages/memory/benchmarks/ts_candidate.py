@@ -314,10 +314,11 @@ class TsExecutionMemory:
         engine,
         access: AccessContext,
         messages,
+        feedback=None,
         *,
         task_intent: str | None = None,
-        feedback=None,
         execution_receipts=None,
+        allowed_refs=None,
     ):
         fb = None
         if feedback is not None:
