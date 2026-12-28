@@ -255,6 +255,8 @@ uv run --no-project scripts/eval.py --tier dev-pool --panels longmemeval-s \
   --generation-gate "$GATE" --output "$CANDIDATE_ARCHIVE"
 ```
 
+完整开发题单也可按完整历史并行或分轮前置检索。指定从零开始的 `--history-offset` 和选中历史的准确题数 `--count`，每个分片使用独立 worker、审计文件和输出目录。入口按历史首次出现的顺序选取连续历史，保持原题序并拒绝切开历史。评分沿用相同的偏移和题数，使用该分片的检索回执，并可加 `--require-query-provenance` 核验实际出站查询。候选归档仍按冻结的完整题单验证。
+
 收到候选归档的冻结协议和辅助模型清单后，LongMemEval-S 可用同一个前置检索入口准备竞品。将前面的原生运行命令改为读取本轮的 `longmemeval-s.json`、冻结面板和原始数据，加 `--prefetch-retrieval --count 30` 以及专用 MemOS worker 和审计文件。评估器从原开发池复算完整前缀，即使候选还没有落地第一道题也可启动。候选归档后，使用该检索结果和 `score_committed_dialogue.py` 复核已完整写入的历史。归档、检索和答题使用各自的输出目录，沿用同一共享模型准入。
 
 Persona 原生答题可复核宿主装配交付的持久化派生证据。原话和内置画像继续使用可从冻结历史还原的简明回执。对于经历、场景及其他派生产物，逐题回执标记 `delivery_archive`，离线复核会从本轮 `tasks/` 里的 SQLite 和正文文件读回精确版本、实际区间和原生提示。迁移或复跑核验时一起保留 `paired.json` 与对应的 `tasks/`。服务端仍按来源保留策略处理本次请求专用证据。[实际经历回读与限制诊断](advanced.md#原生-persona-复核持久化语义经历)
