@@ -696,7 +696,9 @@ class TsBestMemoryApp:
                 result = await self._model.complete(str(params["system"]), str(params["prompt"]))
             elif method == "model.complete_json":
                 result = await self._model.complete_json(
-                    str(params["system"]), str(params["prompt"]), dict(params["schema"])
+                    str(params["system"]),
+                    str(params["prompt"]),
+                    schema=dict(params["schema"]),
                 )
             elif method == "model.generate":
                 result = await self._model.generate(str(params["task"]), params["input"])

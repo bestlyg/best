@@ -391,10 +391,34 @@ async function handleInit(params: Record<string, unknown>) {
   }
 
   const desc = activeSession.app.describe();
+  const stripStoragePaths = (
+    pluginId: string,
+    options: Record<string, unknown> | undefined,
+  ): Record<string, unknown> => {
+    if (!options) return {};
+    const out: Record<string, unknown> = { ...options };
+    if (
+      (pluginId === "sqlite.store" ||
+        pluginId === "sqlite.vector" ||
+        pluginId === "local.files") &&
+      typeof out.path === "string" &&
+      storageRoot
+    ) {
+      out.path = out.path.replace(storageRoot, "<storage_root>");
+    }
+    if (
+      pluginId === "local.files" &&
+      typeof out.root === "string" &&
+      storageRoot
+    ) {
+      out.root = out.root.replace(storageRoot, "<storage_root>");
+    }
+    return out;
+  };
   const normalizedBindings = pluginConfig.bindings.map((b) => ({
     name: b.name,
     plugin_id: b.pluginId,
-    options: b.options ?? {},
+    options: stripStoragePaths(b.pluginId, b.options),
     dependencies: b.dependencies ?? {},
   }));
   const settingsHash = sha256Json({
