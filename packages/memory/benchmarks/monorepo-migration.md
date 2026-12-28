@@ -838,6 +838,12 @@ Shopping 评估入口在执行下一臂前和提交整组检查点后确认原�
 
 24 的恢复编排已固定 TypeScript `950d17e` 候选回执，核对两组有效轨迹的文件摘要。**133、60** 两组的 MAGE 预检契约均与原件一致。新队列等待原 MAGE 进程结束后按原顺序重跑两个对照，并将候选快照与新轨迹送入原生评分器和独立复判。补跑 `ts-shopping-mage-failed-controls-recovery.dGoOApnL/plan.json` 的 SHA-256 为 `8b66f2f864d544e155422571780567bfe6889883c4d39e1a42a6487e472b1675`。已有 **2/20** 组的配对成绩继续沿用原回执。
 
+第 **6** 组的 TypeScript 长上下文臂六步完整，记忆候选臂在第六步失去原生商店连接。原生 MAGE 也在此组失去连接，留下两份子任务轨迹、**79** 条生成响应和空成交回执。候选进程已退出，原 MAGE 队列继续处理第 **148** 组。第 6 组的 MAGE 失败日志 `mage-006.log` 的 SHA-256 为 `e60795e3d8514bddc1681207dba48e5673e41056ebc390a7a1a9f93880029acf`。
+
+候选从终止快照 `7fee236f9ef40658ab715b6a7b5e9fdb20297c437a8423020ed6877804d3312e` 继续冻结的 20 组序列，逐臂保留 **9** 份有效轨迹，包括第 6 组的长上下文。启动器额外记录商店进程在清理前的退出状态，便于定位失联。已核对候选协议、原商品资源与共享模型限流，原 MAGE 队列及组 **133、60** 的对照补跑继续按既有调度运行。新候选调度 `ts-shopping-candidate-store-continuation.KwpLqX6W/recovery-plan.json` 的 SHA-256 为 `35d8f2b3b520f4d655af52cfb95ab554d0a7ac91e4585c6f9f67b4cdfd21369c`。
+
+组 **6** 的 MAGE 补跑已用 `300bc01` 通过原契约预检。调度等候该组有效候选轨迹，以及原 MAGE 队列和组 133、60 的补跑释放商品服务资源。配对后沿用共同判分器与独立逐步复算。调度 `ts-shopping-mage-group006-recovery.Xe2RdiGV/intent.json` 的 SHA-256 为 `17a5a95cc71aa55b59c1d07004aa5a0f8d161d76bf2d789fc9911da1ac6acd15`，预检契约与原件的 SHA-256 均为 `f053a6246e553da1c1029f65eae41c7348fb8baeccfca9f97c0924e540763360`。
+
 ### TypeScript ALFWorld 120 局开发池结算（2026-12-28）
 
 在 24 使用提交 `32727c2`、Node v24.11.0 和 `qwen38-27b@2.0.1`，加载 [周期跨轨迹技能归纳配置](../examples/configs/advanced_v2_windowed_skills.toml)。冻结序列为 `dev-pool`、`2026-W52`、`train_valid`，从空状态开始，两臂沿用原生行动提示、任务顺序和环境判分。技能由此前可见的交互轨迹形成。候选设置 SHA-256 为 `f7852569f0c76d267dbfb44462c80bb77d39f4c86feae7d9b0d8279e64ad6e8c`，题序 SHA-256 为 `9dd7471b2b6e62664b46ac30c9cca0c4d3fce7cf231970715b293e3e9703fb2b`。
@@ -1049,6 +1055,8 @@ LongMemEval-S 现可在 120 题候选归档尚未全部完成时，按原冻结�
 
 恢复批次继续复判至 **39/118** 份历史，前 **37** 份原始配对摘要逐条一致，两项候选失败保留。**37** 对共同有效，TypeScript 与同批原生 MemOS OSS 均为 **21/37（56.76%）**，逐题 **3 胜、31 平、3 负**。独立复核 `ts-persona-recovery-contiguous-audit.0dXemAfO/verified.json` 的 SHA-256 为 `4a800d07eaace9bcd59f028f8a194d0ee461c7a9bddebdb4be7144be0014a214`。
 
+恢复批次的独立复判推进至 **43/118** 份历史，前 **39** 份配对回执逐字一致。**41** 对共同有效，TypeScript **25/41（60.98%）**，同批原生 MemOS OSS **24/41（58.54%）**，差 **+2.44** 个百分点（4 胜、34 平、3 负）。新增四对为 1 胜、3 平。独立复核 `ts-persona-recovery-next-prefix.Jphbbs2Q/verified.json` 的 SHA-256 为 `9d1aed5772af420b3b785e7dfd3f238652b38d1938d884b507849161bff0ab58`，同目录 `snapshot.json` 的 SHA-256 为 `ffb24b75eef90208fd88b458a3e668162811283e6a4a1eb5cc9297926517e2a9`。
+
 #### 为已完成的历史提前执行原生配对
 
 LongMemEval-S 的第 **16–25** 题仍使用原冻结题序与同环境原生 MemOS OSS 检索。新调度在第 **16–19** 位用户的完整 TypeScript 历史落盘后，逐题核验 **4/4** 份候选正文和对照出站检索，已开始原生双臂评分。第 **20–22** 位用户另作下一段。第 **23–25** 位用户的原生 MemOS OSS 形成失败仍计入原计划分母。新队列 `ts-longmemeval-ready-slices-16-25.I9KytCAP` 的 `plan.json` SHA-256 为 `2ba5269924f302ed5922efc3612f81a0b5e23f134af4edf480219c216b35d3ce`。
@@ -1091,7 +1099,9 @@ LongMemEval-S 的第 **16–25** 题仍使用原冻结题序与同环境原生 M
 
 同一份归档在 **16** 个可复原的候选原召回上通过离线预检。将授权的整条事实追加到还容得下的原生上下文，正文、顺序和引用均保留原召回。在 **9/16** 道题的剩余预算内追加 **25** 条事实，无新增作答。档案 `ts-persona-non-evicting-fact-delivery-preflight.6zvh8nc6/verified.json` 的 SHA-256 为 `834b8c35a2e12d7a479a8a65bea110816ab9ae9587bdfd569952d5c51485f1f6`。
 
-24 已为只占用剩余预算的事实追加冻结第 **41–60** 位公开开发用户。候选按 `1366e2c` 的实际 `assembleContext` 顺序尝试追加同一授权范围内、原召回未交付的完整事实。两臂原召回证据、正式提示结构、字符和条数上限、网关参数及原生判分一致。调度保留同题原生 MemOS OSS 的已核验归档作参照。第 **41** 位用户已通过原生复判。追加事实改变了入模正文，候选、原召回和同题原生 MemOS OSS 归档均答对。第 **42** 位用户继续等待原归档。计划 `ts-persona-native-spare-budget-facts-cohort.sHqzKRmd/plan.json` 的 SHA-256 为 `0ce1297408839238deb162742b6deed8d70298ada17e6c82de18af82f62cfdbc`，五个固定预算用例已在本地验证。
+24 已为只占用剩余预算的事实追加冻结第 **41–60** 位公开开发用户。候选按 `1366e2c` 的实际 `assembleContext` 顺序尝试追加同一授权范围内、原召回未交付的完整事实。两臂沿用相同的原召回证据、正式提示结构、字符和条数上限、网关参数及原生判分。计划 `ts-persona-native-spare-budget-facts-cohort.sHqzKRmd/plan.json` 的 SHA-256 为 `0ce1297408839238deb162742b6deed8d70298ada17e6c82de18af82f62cfdbc`，五个固定预算用例已在本地验证。
+
+第 **41–43** 位用户已通过原生独立复判，**3/20** 道已复判且三侧均有效。入模正文改变 **3/3** 道，追加事实 **3/3**，同批原召回和同题原生 MemOS OSS 归档各 **2/3**。两项差值均为 **+33.33** 个百分点（1 胜、2 平、0 负），第 **42** 位为唯一独赢。第 **44** 位继续等候原归档。第 42 和 43 位的 `summary.json` SHA-256 分别为 `1ad02c4b7234af58929d1353a1a369e139ace1d124bbbe22d8d835fb3738b8db`、`dc861ad3608819626b9356165371bf5314853e87be6b8632e6c7b9d4b0c32fbc`。
 
 #### LoCoMo 原生竞品取证与评分预检
 
