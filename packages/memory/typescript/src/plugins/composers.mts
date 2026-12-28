@@ -1146,6 +1146,13 @@ export interface RecallPipelineOptions {
   candidateFactor?: number;
 }
 
+/** @internal A complete path read through the current recall scope and evidence policy. */
+export interface PreparedFactPath {
+  evidence: Evidence[];
+  modelEligible: boolean;
+  current(): boolean;
+}
+
 export interface RecallRunSelection {
   trace?: import("../models.mjs").RecallTrace;
   activeRefs?: readonly Ref[];
@@ -1154,8 +1161,9 @@ export interface RecallRunSelection {
     plan: FactPathPlan,
     resolver: FactResolver,
     signal: AbortSignal,
-    fallback: () => Promise<Evidence[]>,
-  ) => Promise<Evidence[] | undefined>;
+  ) => Promise<PreparedFactPath | "ambiguous" | undefined>;
+  /** @internal Rechecks the path at the final recall boundary. */
+  deliverFactPath?: (path: PreparedFactPath, fallback: () => Promise<Evidence[]>) => Evidence[];
 }
 
 export class RecallPipeline {

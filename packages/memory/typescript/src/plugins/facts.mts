@@ -4,6 +4,7 @@ import {
   type Evidence,
   type Expansion,
   type MemoryRecord,
+  type MaybePromise,
   type ReadScope,
   type RecallRequest,
   type Ref,
@@ -36,7 +37,11 @@ import {
 import type { SQLiteSemanticStore } from "../storage.mjs";
 import { resolveFacts, type FactPathPlan } from "../facts.mjs";
 import { containsTerm, terms, uniqueQuoteSpan } from "../text.mjs";
-import { RecallPipeline, type RecallRunSelection } from "./composers.mjs";
+import {
+  RecallPipeline,
+  type PreparedFactPath,
+  type RecallRunSelection,
+} from "./composers.mjs";
 
 export class FactPredicates implements FactPredicateMap {
   readonly #aliases = new Map<string, string>();
@@ -665,24 +670,65 @@ export class IndexedFactPaths implements SpaceProcessor {
   }
 }
 
+/** The host proposes traversal plans. The engine resolves their evidence for the current request. */
+export interface FactPathProposalProvider {
+  propose(request: RecallRequest): MaybePromise<readonly FactPathPlan[]>;
+}
+
 export class RankedFactPathFallback {
   constructor(
-    readonly proposals: unknown,
+    readonly proposals: FactPathProposalProvider,
     readonly scorer: PairScorer,
-    readonly maxPaths = 4,
+    readonly maxProposals = 32,
+    readonly maxScoringChars = 2048,
   ) {
-    positive(maxPaths);
+    positive(maxProposals);
+    positive(maxScoringChars);
   }
 
-  async select(query: string, paths: readonly Evidence[][]): Promise<Evidence[][]> {
-    if (!paths.length) return [];
-    const texts = paths.map((p) => p.map((e) => e.text).join(" -> "));
-    const scores = await this.scorer.score(query, texts);
-    return paths
-      .map((path, i) => ({ path, score: scores[i] ?? 0 }))
-      .sort((a, b) => b.score - a.score)
-      .slice(0, this.maxPaths)
-      .map((x) => x.path);
+  async select(
+    request: RecallRequest,
+    planner: FactQuestionPlanner,
+    read: (plan: FactPathPlan) => Promise<PreparedFactPath | "ambiguous" | undefined>,
+    signal: AbortSignal,
+  ): Promise<PreparedFactPath | undefined> {
+    if (signal.aborted || !request.query.trim() || request.query.length > 2048) return;
+    const offered = await this.proposals.propose(request);
+    const paths = new Map<string, { path: PreparedFactPath; text: string }>();
+    const plans = new Set<string>();
+    for (const plan of offered.slice(0, this.maxProposals)) {
+      if (signal.aborted) return;
+      if (
+        !plan.subject.trim() || !containsTerm(request.query, plan.subject) ||
+        !plan.hops.length || plan.hops.length > Math.min(planner.maxHops, request.limit) ||
+        plan.hops.some(({ predicate }) => !Object.hasOwn(planner.pathPredicates, predicate))
+      ) continue;
+
+      const planKey = JSON.stringify([plan.subject, plan.hops.map(({ predicate, reverse }) => [
+        predicate, reverse === true,
+      ])]);
+      if (plans.has(planKey)) continue;
+      plans.add(planKey);
+      const path = await read(plan);
+      if (!path || path === "ambiguous" || !path.modelEligible) continue;
+      const text = path.evidence.map((item) => item.text).join("\n");
+      if (text.length > this.maxScoringChars) continue;
+      const key = JSON.stringify(path.evidence.map((item) => refKey(item.ref)));
+      paths.set(key, { path, text });
+    }
+
+    const candidates = [...paths.values()].filter(({ path }) => path.current());
+    if (signal.aborted || !candidates.length) return;
+    const scores = await this.scorer.score(request.query, candidates.map(({ text }) => text));
+    if (signal.aborted) return;
+    if (scores.length !== candidates.length) return;
+    let best = 0;
+    for (let i = 0; i < scores.length; i++) {
+      if (!Number.isFinite(scores[i])) return;
+      if (scores[i] > scores[best]) best = i;
+    }
+    const path = candidates[best].path;
+    if (path.current()) return path;
   }
 }
 
@@ -712,7 +758,8 @@ export class FactPathRecall extends RecallPipeline {
   ): Promise<Evidence[]> {
     const fallback = () => this.delegate.run(request, resolveEvidence, transient, selection);
     const read = selection?.readFactPath;
-    if (!read || request.historical || request.sourceQueries.length ||
+    const deliver = selection?.deliverFactPath;
+    if (!read || !deliver || request.historical || request.sourceQueries.length ||
         this.delegate.options.deliveryFilters?.length) return fallback();
 
     const controller = new AbortController();
@@ -727,12 +774,16 @@ export class FactPathRecall extends RecallPipeline {
     });
     try {
       const planned = async () => {
+        const signal = controller.signal;
+        const readPlan = (plan: FactPathPlan) => read(plan, this.reader.resolver, signal);
         const plan = await this.planner.planPath(request.query);
-        if (!plan || controller.signal.aborted || performance.now() >= deadline) return;
-        return read(plan, this.reader.resolver, controller.signal, fallback);
+        if (signal.aborted || performance.now() >= deadline) return;
+        const primary = plan ? await readPlan(plan) : undefined;
+        if (primary === "ambiguous") return;
+        return primary ?? this.pathOptions.fallback?.select(request, this.planner, readPlan, signal);
       };
       const selected = await Promise.race([planned(), elapsed]);
-      if (selected && performance.now() < deadline) return selected;
+      if (selected?.current() && performance.now() < deadline) return deliver(selected, fallback);
     } finally {
       clearTimeout(timeout);
       controller.abort();

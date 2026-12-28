@@ -18,6 +18,7 @@ import {
   FactPathRecall,
   FactQuestionPlanner,
   FactReader,
+  RankedFactPathFallback,
   RecallPipeline,
   LatestEffective,
   resolveContext,
@@ -183,6 +184,76 @@ test("configured recall delivers a complete directed path with current authoriza
   assert.ok(result.every((item) => !item.sources.some(
     (ref) => refKey(ref) === refKey(secondSource.ref),
   )));
+});
+
+test("ranked fact fallback only scores complete authorized paths and rechecks the winner", async (t) => {
+  const query = "Where is the lab assigned to Meridian?";
+  const route = (subject, ...predicates) => ({
+    subject,
+    hops: predicates.map(([predicate, reverse = false]) => ({ predicate, reverse })),
+  });
+  const north = route("Meridian", ["assigned", true], ["district"]);
+  const south = route("Meridian", ["contract", true], ["district"]);
+  const hidden = route("Meridian", ["hidden", true], ["district"]);
+  const irrelevant = route("Aurora", ["assigned", true], ["district"]);
+  let planned = { subject: null, hops: [] };
+  let duringScore;
+  const scoring = [];
+  const fallback = new RankedFactPathFallback(
+    { propose: () => [irrelevant, hidden, north, north, south] },
+    { async score(actualQuery, texts) {
+      assert.equal(actualQuery, query);
+      scoring.push(texts);
+      await duringScore?.();
+      return texts.map((text) => text.endsWith("Harbor") ? 2 : 1);
+    } },
+  );
+  const planner = new FactQuestionPlanner({ async completeJson() { return planned; } }, 1, {
+    assigned: "Lab to team",
+    contract: "Lab to contractor",
+    hidden: "Unlisted lab to team",
+    district: "Lab to district",
+  });
+  const delegate = new RecallPipeline({ retrievers: [{
+    async retrieve() { return [{ ref: note.ref, score: 1, channel: "control" }]; },
+  }] });
+  const engine = await open(t, { recallPipeline: new FactPathRecall(
+    planner, new FactReader(), delegate, { fallback },
+  ) });
+  const quoted = source("north", "The North Lab is in Harbor.");
+  await engine.observe(grant, space, [quoted]);
+  const northLink = fact("rank-north", "North Lab", "assigned", "Meridian");
+  const northDistrict = fact("rank-harbor", "North Lab", "district", "Harbor");
+  northDistrict.record.sources = [quoted.ref];
+  const southLink = fact("rank-south", "South Lab", "contract", "Meridian");
+  const southDistrict = fact("rank-hill", "South Lab", "district", "Hill");
+  const hiddenLink = fact("rank-hidden", "Hidden Lab", "hidden", "Meridian");
+  const hiddenDistrict = fact("rank-hidden-district", "Hidden Lab", "district", "Secret");
+  for (const row of [northLink, northDistrict, southLink, southDistrict, hiddenLink, hiddenDistrict])
+    await engine.publish(grant, row);
+  const allowedRefs = [northLink, northDistrict, southLink, southDistrict].map((row) => row.record.ref);
+  allowedRefs.push(note.ref);
+  const trace = {};
+  const result = await engine.recall(grant, query, 512, { allowedRefs, trace });
+  assert.deepEqual(scoring, [["Meridian\nHarbor", "Meridian\nHill"]]);
+  assert.deepEqual(result.map((item) => refKey(item.ref)), [
+    refKey(northLink.record.ref),
+    refKey(northDistrict.record.ref),
+  ]);
+  assert.deepEqual(trace.channels, { fact_path: 2 });
+
+  planned = south;
+  const primary = await engine.recall(grant, query, 512, { allowedRefs });
+  assert.equal(primary.at(-1).text, "Hill");
+  assert.equal(scoring.length, 1);
+  planned = { subject: null, hops: [] };
+
+  duringScore = () => engine.observe(grant, space, [withdraw(quoted)]);
+  const revoked = {};
+  const after = await engine.recall(grant, query, 512, { allowedRefs, trace: revoked });
+  assert.deepEqual(after.map((item) => refKey(item.ref)), [refKey(note.ref)]);
+  assert.equal(revoked.channels?.fact_path, undefined);
+  assert.equal(scoring.length, 2);
 });
 
 test("path planning timeout returns the delegate result and ignores a late plan", async (t) => {

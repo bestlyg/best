@@ -16,6 +16,7 @@ import {
   unique,
   time,
 } from "./models.mjs";
+import type { PreparedFactPath } from "./plugins/composers.mjs";
 import { compose } from "./text.mjs";
 
 async function live(
@@ -126,7 +127,7 @@ export async function recall(
     const resolvedCache = new Map<string, ReturnType<typeof engine.reader.read> extends Promise<infer U> ? U extends (infer V)[] ? V : never : never>();
     let activeRefs: readonly Ref[] | undefined;
     let prepared:
-      | { evidence: Evidence[]; current: () => boolean; fallback: () => Promise<Evidence[]> }
+      | { path: PreparedFactPath; fallback: () => Promise<Evidence[]> }
       | undefined;
     let delivered = await pipeline.run(
       request,
@@ -146,7 +147,7 @@ export async function recall(
         },
         readFactPath: options.layers && !options.layers.includes("fact")
           ? undefined
-          : async (plan, resolver, signal, fallback) => {
+          : async (plan, resolver, signal) => {
             if (signal.aborted || plan.hops.length > limit) return;
             const sequences = scope.readSpaces.map((space) => engine.store.seq(space));
             const current = () => scope.readSpaces.every(
@@ -164,27 +165,36 @@ export async function recall(
                 limit: pathLimit,
               });
             } catch (error) {
-              if (error instanceof FactPathLimitExceeded) return;
+              if (error instanceof FactPathLimitExceeded) return "ambiguous";
               throw error;
             }
-            if (signal.aborted || !paths.length || paths.length === pathLimit || !current())
-              return;
+            if (signal.aborted || !paths.length || !current()) return;
+            if (paths.length === pathLimit) return "ambiguous";
             const assertions = pathAssertions(paths[0]);
             if (!paths.every((path) => isDeepStrictEqual(pathAssertions(path), assertions)))
-              return;
+              return "ambiguous";
             for (const path of paths) {
               const evidence = path.map((node) => node.evidence);
               const cost = evidence.reduce((total, item, i) => total + request.cost(item, i), 0);
               if (cost <= budget) {
-                prepared = { evidence, current, fallback };
-                return evidence;
+                return {
+                  evidence,
+                  current,
+                  modelEligible: evidence.every((item) =>
+                    !item.requestOnly && engine.sources.allowsModel(item.sources),
+                  ),
+                };
               }
             }
           },
+        deliverFactPath(path, fallback) {
+          prepared = { path, fallback };
+          return path.evidence;
+        },
       },
     );
-    if (prepared?.evidence === delivered) {
-      if (prepared.current()) {
+    if (prepared?.path.evidence === delivered) {
+      if (prepared.path.current()) {
         if (options.trace) options.trace.channels = { fact_path: delivered.length };
         return delivered;
       }

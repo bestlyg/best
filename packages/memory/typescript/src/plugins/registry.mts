@@ -181,6 +181,7 @@ import {
   FactCorrectionCurator,
   FactCorrectionExpander,
   FactPathRecall,
+  type FactPathProposalProvider,
   FactPredicates,
   FactQuestionPlanner,
   FactReader,
@@ -789,9 +790,10 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       },
       (cfg, deps) =>
         new RankedFactPathFallback(
-          deps.proposals,
+          deps.proposals as FactPathProposalProvider,
           deps.scorer as PairScorer,
-          opt<number>(cfg, "max_paths", 4),
+          opt<number>(cfg, "max_proposals", 32),
+          opt<number>(cfg, "max_scoring_chars", 2048),
         ),
     )
     .register(
