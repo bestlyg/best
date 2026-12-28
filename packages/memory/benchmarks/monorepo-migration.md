@@ -688,9 +688,9 @@ python3 benchmarks/native_slice_ledger.py --coverage --paired-test --missing-pai
 
 原冻结首题在 TypeScript `c78836a` 的原生对照中登记为形成失败。用同一分块依赖和保存的 **88** 个摘要请求及响应离线复放，复现了来源顺序校验错误。SDK 读取证据时先提供节点直接引用的来源，再提供父节点派生的来源。摘要合并跨越原始块和已形成摘要节点时，节点内的来源遍历顺序可偏离原始输入顺序。
 
-评估入口现在按原始分块位置恢复每个节点内部的证据来源顺序，再检查所有节点完全覆盖原顺序。缺失、重复和跨节点错序都会使校验失败。按原协议复用同一批 **88** 个响应，无新增模型调用，恢复 **7** 条实际交付证据、**44,525** 字符，按原序覆盖全部 **95** 个分块。首题按原始设置启动补评，计划复核已落盘的原生 MemOS OSS 答题和新生成的候选答题。
+评估入口现在按原始分块位置恢复每个节点内部的证据来源顺序，再检查所有节点完全覆盖原顺序。缺失、重复和跨节点错序都会使校验失败。按原协议复用同一批 **88** 个响应，无新增模型调用，恢复 **7** 条实际交付证据、**44,525** 字符，按原序覆盖全部 **95** 个分块。首题按原始设置完成补评，**1/1** 对有效。TypeScript 摘要树重新作答得 **F1 50.00%**，复用同题原生 MemOS OSS 已落盘回答得 **13.73%**，差 **+36.27** 个百分点。两侧均正常停止。离线独立重建两臂的请求和官方判分。
 
-`ts-infbench-formation-checkpoint-diagnosis.LHAsXbeQ/verified.json` 的 SHA-256 为 `98cc4472a94300c588abe641d93d457e828b87d81930ad148bb71c1fb45a0dc0`，同目录的 `verified-lineage-fix.json` 为 `3af35aabe5081b1d417bc47ae04992a4919158631de9330cc57324ff7578735e`。补评目录为 `ts-infbench-recovered-native-first.KlUJOHCV`。
+`ts-infbench-formation-checkpoint-diagnosis.LHAsXbeQ/verified.json` 的 SHA-256 为 `98cc4472a94300c588abe641d93d457e828b87d81930ad148bb71c1fb45a0dc0`，同目录的 `verified-lineage-fix.json` 为 `3af35aabe5081b1d417bc47ae04992a4919158631de9330cc57324ff7578735e`。补评目录 `ts-infbench-recovered-native-first.KlUJOHCV` 的 `plan.json` SHA-256 为 `0befff12bc7737c54ae2a060db849b77f0b8a04aa26c19e05034e347e51e8b30`，`native.json` 为 `8a0a7eeb536703371f227d2cf06042a3ee3e92d83befafbd521a6280a2f0d27f`，`verified.json` 为 `42a006e3147b2d89098214ac3a276630b702bee181c4130cb66dca389a0e109b`。
 
 ### TypeScript FactCon 32K 单跳开发池结算（2026-12-28）
 
@@ -904,12 +904,12 @@ TypeScript 内置 `qwen38-27b@2.0.1`（`950d17e`）完成冻结的八份公开�
 
 | 原生竞品 | 已评分 / 计划 | 共同有效 | 无效 | TypeScript | 原生竞品 | 差值（百分点） | 胜 / 平 / 负 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| MemOS OSS（项目主对照） | 80 / 152 | 64 | 16 | 56/64（87.50%） | 54/64（84.38%） | +3.13 | 7 / 52 / 5 |
-| Counterparts Conan | 150 / 330 | 145 | 5 | 133/145（91.72%） | 126/145（86.90%） | +4.83 | 12 / 128 / 5 |
+| MemOS OSS（项目主对照） | 95 / 152 | 76 | 19 | 66/76（86.84%） | 63/76（82.89%） | +3.95 | 8 / 63 / 5 |
+| Counterparts Conan | 174 / 330 | 168 | 6 | 151/168（89.88%） | 142/168（84.52%） | +5.36 | 15 / 147 / 6 |
 
-两项分别核对 **143** 和 **295** 份答题收件。按所有已评分题计算，保留无效配对中单侧已知成绩后，候选净差可落在 **0 至 +22.50**、**+2.67 至 +6.67** 个百分点。这个范围覆盖已评分题中未知判分可能造成的变化。评分沿用各自冻结的题序继续执行。
+两项分别核对 **170** 和 **343** 份答题收件。按所有已评分题计算，保留无效配对中单侧已知成绩后，候选净差可落在 **0 至 +23.16**、**+2.87 至 +6.90** 个百分点。这个范围覆盖已评分题中未知判分可能造成的变化。评分沿用各自冻结的题序继续执行。
 
-`ts-locomo-paired-checkpoint.RNS8ClFq` 保存两份原始回执快照及复核脚本。`memos-verified.json` SHA-256 为 `40900d67f09cfaf8800659dadee00e97b5d8b6b45f90848e870741f31244316b`，`counterparts-verified.json` 为 `40df61c40ee9bfdb0cd3912a7c7c2cde8f227539f248d207cf09422edef879bc`。上一轮 **54** 和 **106** 道的快照见 `ts-locomo-counterparts-native-checkpoint.3a9H8loH`。
+`ts-locomo-paired-checkpoint-expanded.Jjvgvnxm` 保存两份原始回执快照及复核脚本。`memos-verified.json` SHA-256 为 `815377aed8b357aa356a3a2e807df4ad9b27258dbba215a196348cb37164b5e8`，`counterparts-verified.json` 为 `f16f1dab399c760cda3ca0d9d7acc7171b73516792908cf1625ce06c054b13a1`。前两轮阶段回执见 `ts-locomo-paired-checkpoint.RNS8ClFq` 和 `ts-locomo-counterparts-native-checkpoint.3a9H8loH`。
 
 #### 按会话组织已选证据
 
