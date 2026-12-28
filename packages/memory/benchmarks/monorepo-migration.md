@@ -644,6 +644,12 @@ python3 benchmarks/native_slice_ledger.py --coverage --paired-test --missing-pai
 - 24 原生回执 `ts-alfworld-120-wskills-v2-32727c2-pvq98Voe/run/alfworld.json` 的 SHA-256 为 `196e8ffda159407dfb1f9b4bf62abd40797eaea8562f0400a740173bd5de89c9`。对照侧核验 92 次形成并入索引、119 局召回与注入，共交付 236 条检索结果。
 - 独立重放在官方环境中核对 120/120 对、240 条行动轨迹，含候选侧 1,388 条工具执行收件，重新汇总得到相同的成绩与胜平负。审计回执 `ts-alfworld-120-independent.7jaYCo8d/verified.json` 的 SHA-256 为 `4dbbd4ba0cb49c41b655057d12964f28784ca7a37377fe97840f9615d851e4bc`。
 
+### TypeScript DBBench 开发前缀独立复核（2026-12-28）
+
+24 上以 `ecb9f19` 的 TypeScript 内置 `qwen38-27b@2.0.1` 运行冻结的 151 题公开开发序列。独立 MySQL 重放已审计先落盘的 **137/137** 个共同有效配对，涵盖 **274** 条轨迹、**1,126** 次动作和 **845** 条执行收件。候选 **106/137（77.37%）**，同批原生 SkillNudge + streamICL **102/137（74.45%）**，差 **+2.92 个百分点**，逐题 **8 胜、125 平、4 负**。全量 151 题继续运行。
+
+回执目录 `ts-dbbench-prefix-audit.8VwGmCQ6`。已复核的 `prefix.json` SHA-256 为 `323457e8e30d0f34b3b5dbe1e56436524027bb907267f61392604af1a01ea6cf`，`independent-prefix.json` 为 `80fb6b7748663cdf5870595a0c203219e68604aee3f12da67ee4dd0a6e08f2a2`。复核器 `0a538ca` 已确认这 137 对轨迹与继续写入后的原回执逐条一致。全量收尾使用同一复核器和前缀回执。
+
 ### TypeScript FactCon 262K 多跳事实路径回放（2026-12-28）
 
 在 24 上以 `26f022c` 启动空的 TypeScript SDK，重新写入同一公开开发历史的 **18,332** 个原始来源版本与 **16,841** 条当前事实。对每条事实核对不可变正文和引用区间，沿用已审计的 100 题路径计划。事实路径读取支持正向和反向关系，同时保留同一空间、访问范围和当前事实的校验。
