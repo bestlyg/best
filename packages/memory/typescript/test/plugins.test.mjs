@@ -271,6 +271,23 @@ test("time guards affect both direct reads and descendants, including exact allo
   );
   assert.equal(await engine.readEvidence(grant, child.record.ref), undefined);
   assert.ok(await engine.readEvidence(grant, note.ref));
+
+  await engine.publish(grant, {
+    expectedVersion: 1,
+    operationId: "withdraw-time-guard",
+    record: {
+      ...guard.record,
+      ref: new MemoryRef(space, "guard", 2),
+      withdrawn: true,
+      content: null,
+      claims: [],
+      sources: [],
+      useRestrictions: [],
+    },
+  });
+  assert.deepEqual(engine.store.restrictionRefs(grant), []);
+  assert.equal((await engine.readEvidence(grant, event.ref)).text, event.text);
+  assert.equal((await engine.readEvidence(grant, child.record.ref)).text, child.record.content);
 });
 test("unreviewable natural restrictions deny both delivery channels", async (t) => {
   const engine = await open(t);
@@ -279,6 +296,41 @@ test("unreviewable natural restrictions deny both delivery channels", async (t) 
   await engine.publish(grant, guard);
   assert.deepEqual(await engine.recall(grant, "Aurora", 512), []);
   assert.equal(await engine.readEvidence(grant, note.ref), undefined);
+});
+test("a restriction revision invalidates an in-flight eligibility decision", async (t) => {
+  const checking = Promise.withResolvers();
+  const decision = Promise.withResolvers();
+  const engine = await open(t, {
+    model: {
+      async completeJson() {
+        checking.resolve();
+        return decision.promise;
+      },
+    },
+  });
+  const guard = fact("guard", "project", "policy", "reviewed");
+  guard.record.useRestrictions = ["only on request"];
+  await engine.publish(grant, guard);
+
+  const pending = engine.readEvidence(grant, note.ref);
+  await checking.promise;
+  try {
+    await engine.publish(grant, {
+      expectedVersion: 1,
+      operationId: "clear-policy",
+      record: {
+        ...guard.record,
+        ref: new MemoryRef(space, "guard", 2),
+        useRestrictions: [],
+      },
+    });
+  } finally {
+    decision.resolve([0]);
+  }
+
+  assert.equal(await pending, undefined);
+  assert.deepEqual(engine.store.restrictionRefs(grant), []);
+  assert.equal((await engine.readEvidence(grant, note.ref)).text, note.text);
 });
 test("hierarchical summaries persist exact dependencies, deduplicate and withdraw transitively", async (t) => {
   const engine = await open(t);

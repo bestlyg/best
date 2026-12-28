@@ -10,9 +10,8 @@ import {
 
 function snapshot(engine: MemoryEngine, scope: ReadScope) {
   const now = Date.now();
-  return [...engine.store.records(scope)].filter(
-    (row) =>
-      row.useRestrictions?.length && engine.reader.lineage(scope, row.ref, now),
+  return [...engine.store.restrictionRecords(scope)].filter(
+    (row) => engine.reader.lineage(scope, row.ref, now),
   );
 }
 /** Verify restrictions against complete bodies before any truncation or prompt injection. */
@@ -22,8 +21,9 @@ export async function eligible(
   query: string,
   items: Evidence[],
 ) {
+  if (!items.length) return items;
   const guards = snapshot(engine, scope);
-  if (!guards.length || !items.length) return items;
+  if (!guards.length) return items;
   const windows = new Map<string, SourceTimeWindow[]>();
   const natural: string[] = [];
   const key = (s: string, connection: string) =>

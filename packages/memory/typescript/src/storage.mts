@@ -125,6 +125,8 @@ export class SQLiteSemanticStore {
    CREATE INDEX IF NOT EXISTS fact_predicate ON versions(
      space, json_extract(data,'$.claims[0].predicate'), object
    ) WHERE withdrawn=0 AND json_extract(data,'$.layer')='fact';
+   CREATE INDEX IF NOT EXISTS restrictions_order ON versions(space,object)
+     WHERE withdrawn=0 AND json_type(data,'$.useRestrictions') IS NOT NULL;
    CREATE TABLE IF NOT EXISTS operations(space TEXT NOT NULL,op TEXT NOT NULL,seq INTEGER NOT NULL,
       fingerprint TEXT NOT NULL,data TEXT NOT NULL,PRIMARY KEY(space,op),UNIQUE(space,seq));
    CREATE TABLE IF NOT EXISTS offsets(space TEXT NOT NULL,consumer TEXT NOT NULL,seq INTEGER NOT NULL,PRIMARY KEY(space,consumer));
@@ -541,12 +543,25 @@ export class SQLiteSemanticStore {
     }
     return out;
   }
-  restrictionRefs(scope: ReadScope): MemoryRef[] {
-    const out: MemoryRef[] = [];
-    for (const row of this.records(scope)) {
-      if (row.useRestrictions?.length) out.push(row.ref);
+  /** @internal Read active restriction records in the same order as other current records. */
+  *restrictionRecords(scope: ReadScope): Generator<MemoryRecord> {
+    const statement = this.#db.prepare(`
+      SELECT v.data FROM versions v INDEXED BY restrictions_order
+      WHERE v.space=? AND v.withdrawn=0 AND json_type(v.data,'$.useRestrictions') IS NOT NULL
+        AND NOT EXISTS (
+          SELECT 1 FROM versions n WHERE n.space=v.space AND n.object=v.object AND n.seq>v.seq
+        )
+      ORDER BY v.object
+    `);
+    for (const space of scope.readSpaces) {
+      for (const record of statement.iterate(spaceKey(space))) {
+        const row = parse<MemoryRecord>(record)!;
+        if (!isSource(row.ref) && row.useRestrictions?.length) yield row;
+      }
     }
-    return out;
+  }
+  restrictionRefs(scope: ReadScope): MemoryRef[] {
+    return Array.from(this.restrictionRecords(scope), (row) => row.ref);
   }
   resolveActive(
     scope: ReadScope,
