@@ -945,6 +945,12 @@ LongMemEval-S 现可在 120 题候选归档尚未全部完成时，按原冻结�
 
 LongMemEval-S 接下来的第 **16–25** 题已按原冻结顺序登记。归档中的这段原生 MemOS OSS 检索共有 **10** 个计划位置，**7** 个保留可核验的出站查询，另 **3** 个保留形成失败。调度进程等待这十份 TypeScript 历史全部落盘，再重建与评分并独立复判。队列为 `ts-longmemeval-verified-history-slice-16-25.RrIH7FY5`。
 
+#### PersonaMem-v2 常驻事实交付回放与原生配对
+
+在 24 为上述 **22** 份真实 TypeScript 历史各复制两份 SQLite 与正文。用 Node v24.11.0、同一官方应用预设及 `assembleContext` 比较记忆层候选 `1366e2c` 和其父提交 `deedbc0`。21 份历史共有 **781** 个事实版本。两版交付的 **578** 条常驻事实，其正文、顺序及来源版本逐项一致。两版各有 **22/22** 份历史通过空授权范围与空引用名单检查。一次回放中的组装 P50 为 **73.24／74.30 毫秒**。复核目录 `ts-persona-fact-delivery-replay.ERnNh78q` 的 `verified.json` SHA-256 为 `b695496660cc08c979c9f238c6a8ee781b0cf376eccd3524ba8d2b9043996b10`。
+
+原生配对按原冻结题单取前 **5** 位开发用户，交替运行原召回与原召回加常驻事实。五题原召回均与归档入模摘要一致。增强臂将实际 `assembleContext` 交付、且原召回未交付的事实放在前面，再在原字符数和条数预算内按原顺序保留召回结果及完整证据组。两臂沿用同一官方模板、Qwen 参数、生成准入和判分器，另保留已复核的同题原生 MemOS OSS 归档参照。五题均产生了不同的入模正文，运行目录为 `ts-persona-native-fact-delivery-ab.QgBwmrpI`，`plan.json` SHA-256 为 `dcf63145b5bc2af355b526ee776994901f435f9368aed16dee81551cd02d2c6a`。
+
 #### LoCoMo 原生竞品取证与评分预检
 
 24 对冻结的 **1,307** 道公开开发题完成对照输入预检。两份完整历史的 **330** 条 Counterparts Conan 检索通过原始会话、写入模型、向量库和实际 Conan 查询摘要校验。既有 MemOS 检索覆盖 **1,307** 道题，缺少出站查询证明。两类对照按各自回执结算。离线预检 `ts-locomo-control-preflight.VNt5eulW/verified.json` SHA-256 为 `e4d53a8ba0976403fc9514600823aafb719be0e8a0dfc4600a0b3c5cbcce620a`。
