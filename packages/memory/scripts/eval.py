@@ -171,6 +171,7 @@ def run_matched_memos(args, key):
     revision = subprocess.check_output(["git", "-C", REPO, "rev-parse", "HEAD"], text=True).strip()
     output = (args.output or root / "receipts" / f"{datetime.now():%Y%m%d-%H%M%S.%f}-memos").expanduser().resolve()
     env = dict(os.environ, BEST_MEMORY_API_KEY=key, MODEL_ENDPOINT=args.base_url, PYTHONDONTWRITEBYTECODE="1",
+               BEST_MEMORY_CANDIDATE_RUNTIME=args.candidate_runtime,
                PYTHONHASHSEED="0", PYTHONPATH=os.pathsep.join([
                    "src", "benchmarks", ".", "../vfs/python/src", str(root / "omni-deps"), str(root / "arena-deps"),
                    str(root / "product-e5-deps"),
