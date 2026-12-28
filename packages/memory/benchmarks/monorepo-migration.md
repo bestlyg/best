@@ -667,6 +667,19 @@ python3 benchmarks/native_slice_ledger.py --coverage --paired-test --missing-pai
 
 原生试验目录为 `ts-infbench-tree-source-excerpts-screen.VvnFzYkr`。离线独立复核见 `ts-infbench-source-excerpts-verified.chrThOVz/verified.json`，原始计划 `plan.json` SHA-256 为 `6d10095c7459adddde0030995427e8e337edbd0130fef2437f05fd18047540f7`，`native.json` 为 `93de64a19517545062f5b6753effd79398d689bc50cef7a399a71e92cd9331c0`。八份开发历史的复测目录为 `ts-infbench-source-excerpts-transfer.Sa4CCLnH`。
 
+#### InfBench 第 5 题原文摘录与原生 MemOS 配对
+
+在 `50f0d98` 上通过正式评估入口选择 `ts-ordered-tree-with-excerpts`。离线核对确认这个入口逐字复现前述四份公开开发历史中的摘录交付。配对按原 100 题冻结开发题序取第 5 题，两臂共享 Qwen、160 条检索上限、48,000 字符交付预算、1,200 token 作答上限和原生裁判。候选用有序摘要及来源原文开头重新构建交付，沿用原生作答提示词。
+
+| 交付 | F1 | 精确率 | 召回率 | 实际入模字符 | 答题终止原因 |
+| --- | ---: | ---: | ---: | ---: | --- |
+| TypeScript 摘要树加原文摘录 | 51.66% | 38.89% | 76.92% | 47,999 | `length` |
+| 原生 MemOS OSS | 18.18% | 11.11% | 50.00% | 47,967 | `stop` |
+
+**1/1** 对共同有效，摘录方案高 **33.48** 个百分点。独立复核重建两臂的实际入模并逐份复算两次原生判分。当前结论限于这道公开开发题与该配置。第 **6–8** 题以同一策略按原冻结题序排队，待对应检索落盘。八份开发历史的摘要树内部复测继续运行。
+
+回执目录 `ts-infbench-native-window05-excerpts.RDOiIqrN` 中 `verified-inputs.json` 的 SHA-256 为 `b2793716f16f1081311752987643a959aa4521c2b001041997e1775996bc576a`，`infbench.json` 为 `bf50f35957492a72c4c56e4b2eb9774f73e1b2cc5f8e56372283772a531b7c7f`，`independent-native.json` 为 `f152f225db552cfb794389ea55a3bc8cd05d8e6325d243ec7a53f1f0b2e54aca`。后续三题队列为 `ts-infbench-native-window06-08-excerpts.l57Iyydp`。
+
 ### TypeScript FactCon 32K 单跳开发池结算（2026-12-28）
 
 在 24 上以提交 `7ef2424` 运行 Node v24.11.0 上的内置 `qwen38-27b@2.0.1`。同批原生 agentmemory 与候选共享辅助模型、生成限流、冻结题单和原生 SubEM 判分。100 道题来自一份公开开发历史。候选设置指纹为 `03f954c199f8375233e930350b2ba508031e01419988216bd447c6d565ba249f`。
