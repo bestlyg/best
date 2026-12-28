@@ -294,3 +294,5 @@ export PYTHONHASHSEED=0 PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM
 
 - 原始 `ts-redial-section-parity.xxPUAaDx/screen/redial.json` SHA-256 为 `9601cfab4d9ee43d9c58afc7bc69f7911f6ead9239d60ef7bee933149c775eba`，配置摘要为 `cf91efb215af3725f24999c7e981413648ed0e5e2c5e78859a6b0bd7b9e786c6`。
 - 独立复核 `ts-redial-section-screen-audit.tsV17VAd/verified.json` SHA-256 为 `2aa61732b9003e911299ae8af418c5dfd4462925a5ef967ef5bfeedf0b0182b7`。原生竞品续跑目录为 `ts-redial-sections-memos-pair.VKt6fR9p`。
+
+复核器新增 `--development-screen` 后，在 24 从同一原始回执再次复算 **40/40** 个官方判分，核对冻结题单、原生 BM25 证据与 TypeScript 的逐题入模请求。逐题结果与之前的独立复核一致。可复用复核回执 `ts-mab-native-screen-cli.qIzWLInS/verified.json` 的 SHA-256 为 `2936e3493e5d669d40139b2fe03a4e58f82e4590b8fd8fce43d70207a182bdcc`。原生 MemOS OSS 的 200 题取证已在 `ts-redial-direct-memos-prefetch.HitV3uFn` 独立启动。

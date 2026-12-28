@@ -36,9 +36,11 @@ from paired_round_report import paired
 from replay_planning import SpanReplay, delivered
 
 
-def merge(paths, panel, split):
-    """只接受完整、互斥且与冻结面板一致的分片。"""
+def merge(paths, panel, split, *, development_screen=False):
+    """只接受完整分片，或显式指定的完整开发筛选。"""
     selected = json.loads(panel.read_text())["panels"][split]
+    if development_screen and (split != "dev" or len(paths) != 1):
+        raise ValueError("A development screen requires one unsharded development receipt")
     varying = {"shard_count", "shard_index", "assigned_cases", "questions", "answer_receipt_sha"}
     count = len(paths)
     baseline, rows, receipts = None, {}, {}
@@ -47,6 +49,14 @@ def merge(paths, panel, split):
         receipt = json.loads(path.read_text())
         protocol = receipt["protocol"]
         index = protocol["shard_index"]
+        if development_screen:
+            screen = protocol.get("screening", {})
+            units = screen.get("units", [])
+            keys = set(map(tuple, units))
+            if (screen.get("formal") is not False or screen.get("evidence_only") or not units
+                    or len(keys) != len(units) or [unit for unit in selected if tuple(unit) in keys] != units):
+                raise ValueError("Development screen differs from its frozen panel")
+            selected = units
         expected = context_shard(selected, count, index)
         expected_ids = set(map(tuple, expected))
         actual = {(row["case"], row["index"]): row for row in receipt["rows"]}
@@ -561,6 +571,8 @@ def main():
     parser.add_argument("--split", choices=("dev", "holdout"), required=True)
     parser.add_argument("--receipt", action="append", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--development-screen", action="store_true",
+                        help="Regrade every question selected by one frozen development screen")
     parser.add_argument("--regrade", nargs=3, type=Path, metavar=("UPSTREAM", "CONFIG", "DATASET"))
     parser.add_argument("--memos-reference", type=Path, help="Original native MemOS retrieval.json used by the pair")
     parser.add_argument("--selection-max-tokens", type=int, help="Expected passage selection output limit")
@@ -571,6 +583,8 @@ def main():
     replay.add_argument("--verify-retrieval", type=Path, metavar="E5_DIR")
     args = parser.parse_args()
     directory = args.verify_planning_inputs or args.verify_retrieval
+    if args.development_screen and not args.regrade:
+        parser.error("A development screen requires official regrading")
     if args.selection_max_tokens is not None and not args.verify_retrieval:
         parser.error("Checking the selection budget requires retrieval replay")
     if args.reference_coverage and (args.split != "dev" or not args.regrade):
@@ -584,7 +598,9 @@ def main():
         inputs.append(args.memos_reference)
     if args.output.resolve() in {path.resolve() for path in inputs}:
         parser.error("Merged output must differ from frozen panel and shard receipts")
-    protocol, rows = merge(args.receipt, args.panel, args.split)
+    protocol, rows = merge(
+        args.receipt, args.panel, args.split, development_screen=args.development_screen,
+    )
     if AGENTMEMORY in protocol["arms"] and (args.reference_coverage or args.verify_planning_inputs):
         parser.error("Native agentmemory supports --regrade and full SDK retrieval replay")
     presence = {name: Counter() for name in protocol["arms"]} if args.reference_coverage else None
@@ -593,8 +609,13 @@ def main():
         if directory:
             audit = SpanReplay(protocol, directory, full=bool(args.verify_retrieval),
                                selection_max_tokens=args.selection_max_tokens)
+        sdk = (protocol.get("evaluation", {}).get("config", {}).get("candidate") or {})
+        local_receipt = (
+            args.receipt[0] if args.development_screen and sdk.get("storage") == "local-per-history-v1" else None
+        )
         protocol["verified_native_grades"] = regrade(
-            protocol, rows, *args.regrade, planning_audit=audit, presence=presence, memos_reference=args.memos_reference
+            protocol, rows, *args.regrade, planning_audit=audit, presence=presence,
+            memos_reference=args.memos_reference, local_receipt=local_receipt,
         )
         if protocol.get("configured_delivery"):
             protocol["verified_configured_reader_inputs"] = sum(
@@ -618,7 +639,10 @@ def main():
         summary["planning"] = compare_plans(protocol, rows)
     atomic_json(args.output, {"protocol": protocol, "rows": rows, "summary": summary})
     print(json.dumps(summary), flush=True)
-    if summary["valid"] < 100:
+    if args.development_screen:
+        if not summary["valid"]:
+            raise RuntimeError("No jointly valid evaluations in the development screen")
+    elif summary["valid"] < 100:
         raise RuntimeError("Fewer than 100 jointly valid evaluations across complete shards")
 
 
