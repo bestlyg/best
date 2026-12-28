@@ -106,6 +106,7 @@ export interface Retriever {
 }
 
 export interface VectorIndex {
+  readonly maxChunksPerRef?: number;
   upsert(ref: Ref, chunks: readonly VectorChunk[]): MaybePromise<void>;
   remove(ref: Ref): MaybePromise<void>;
   search(
