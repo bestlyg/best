@@ -641,6 +641,8 @@ python3 benchmarks/native_slice_ledger.py --coverage --paired-test --missing-pai
 
 同一首份历史的前 **8/100** 对已经评分并通过独立复判，前 **6** 对与上次快照逐条一致。复核按整个 **500** 题题单算双臂先行顺序，保留首份历史的 **100** 题原检索与评分计划，复算已落盘配对的 **16** 份原生判分。**8/8** 对共同有效，TypeScript **7/8（87.50%）**，原生 MemOS OSS **8/8（100%）**，差 **−12.50** 个百分点（0 胜、7 平、1 负）。复判 `ts-eventqa-native-completed-prefix-verified.j8eBIDf0/verified.json` 的 SHA-256 为 `a409956581a588cac253a44f222bc0df24afa1dc77bbde1798ba2021601286d9`。
 
+扩展到首份历史 **12/100** 题后，前 **8** 对原始回执保持逐条相同，全部 **24** 份原生判分已复算。**12/12** 对共同有效，TypeScript **11/12（91.67%）**，原生 MemOS OSS **10/12（83.33%）**，按未舍入分数相差 **+8.33** 个百分点（2 胜、9 平、1 负）。复核 `ts-eventqa-native-completed-prefix-expanded.9ByZm4Xl/verified.json` 的 SHA-256 为 `39251af5d9a2f341abce352005df74e82754441f541a8b86d16d2ee3655708e8`。首份历史其余题及后四份历史继续按原计划执行。
+
 MemoryAgentBench 的 `--completed-prefix` 复判保留原评分窗口并验证整个窗口的冻结检索收件，仅对连续落盘的配对重新计分。24 上还将 InfBench 第 **7–8** 题的两题窗口取第 **7** 题待复判，保留原偏移、原两题窗口、完整 **100** 题题单和原生检索快照。新入口复算双方两项原生判分，与原独立回执一致。复核 `ts-mab-native-completed-prefix-verified.yMpu3X6n/infbench-verified.json` 的 SHA-256 为 `7128b658112788cfca5c1ad46c02496fc5986ce6f436afe5fbf03870c53f8b4f`。
 
 ### InfBench 摘要树归档与原生检索的分块复核（2026-12-28）
@@ -873,6 +875,14 @@ Shopping 评估入口在执行下一臂前和提交整组检查点后确认原�
 24 已挂载全量复判进程 `ts-osbench-full-frozen-audit-watch.PsHXozvV`。进程核对前 62 条轨迹逐条一致，在记录完整 **150** 题后使用同一 AgentRL 环境离线复判。启动核验时原评分进程仍在运行，已落盘 **63/150** 题。
 
 同一冻结前缀继续扩至 **65/150**，前 62 条原始记录逐条一致。离线 Docker 重放 **130** 条轨迹和 **531** 次动作，全部终局与环境评分一致，**4** 条轨迹逐字复现。**65/65** 对共同有效，TypeScript **59/65（90.77%）**，SkillNudge + streamICL **60/65（92.31%）**，差 **−1.54** 个百分点，逐题 **0 胜、64 平、1 负**。复核目录 `ts-osbench-native-prefix-followup.irsZUr4j` 的 `os-snapshot.json` SHA-256 为 `d9e04b156c1881bc08d5e4cd492ae4418f960e4aa8e49f4826073bada9461924`，`verified.json` 为 `c4befd01b5da4fd046c23cb11c2fb7bc4ed2d31e0c94b90f9afdf2e1b4ccaa41`。
+
+#### 周期技能向 OSBench 迁移
+
+24 在与内置预设批次相同的 SDK 提交 `ecb9f19` 上，加载 ALFWorld 开发池 **94/120 对 92/120** 一轮使用的周期技能配置。配置文件和实际装配 settings SHA-256 均与 ALFWorld 批次一致。周期处理器每五条有环境反馈的轨迹归纳技能，候选使用此前可见的轨迹和环境反馈。两臂从空状态执行原 `2026-W53` **150** 道冻结开发题，对照为同期原生 SkillNudge + streamICL。原生提示、环境、共享模型、**48,000** 字符预算和 **160** 条证据上限沿用内置预设批次。
+
+本地通过 **3** 项 TypeScript Bridge 测试和 **1** 项周期技能形成、召回及交付测试。24 在离线预检中核对了全量题序、实际 TypeScript 装配和原生协议。真实运行首份检查点已写出，装配通过同一校验。首个达到 **20** 道已提交题的快照及整批完成后的回执分别进入独立原生重放。
+
+回执目录 `ts-osbench-windowed-skills-transfer.3SVMEZAd` 的 `plan.json` SHA-256 为 `76404397d9e8cb554b86aa0c24c610f6877d0a85730e81cc5b98c4dfc8d7dcba`，`assembly.json` 为 `389a0c66bf85f70b5b6bc72f5313012bdce0ba0f40ee1f7d755c06b2acbfd0da`。SDK 默认成绩继续归属各自批次。
 
 ### TypeScript FactCon 262K 多跳首 20 对原生诊断（2026-12-28）
 
