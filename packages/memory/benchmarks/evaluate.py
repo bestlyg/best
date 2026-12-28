@@ -358,6 +358,8 @@ def execute(panel, args, key, plan):
         cmd.append("--retry-empty-length")
     if args.travel_agent_timeout_seconds is not None:
         cmd.extend(["--agent-timeout-seconds", str(args.travel_agent_timeout_seconds)])
+    if (memory_timeout := getattr(args, "travel_memory_timeout_seconds", None)) is not None:
+        cmd.extend(["--memory-timeout-seconds", str(memory_timeout)])
     if args.travel_final_response_step:
         cmd.append("--final-response-step")
     if getattr(args, "travel_validation_probe", False):
@@ -542,6 +544,7 @@ def execute(panel, args, key, plan):
             retry_empty_length=getattr(args, "travel_retry_empty_length", False),
         )
         if (settings != expected_settings
+                or document["protocol"].get("memory_timeout_seconds") != getattr(args, "travel_memory_timeout_seconds", None)
                 or document["protocol"].get("arm_execution") != ("isolated-processes" if parallel else None)):
             raise ValueError("Travel execution policy differs from the scheduled run")
         if bool(final_response) != args.travel_final_response_step or set(generation) != set(arms):
@@ -706,6 +709,8 @@ def main():
                         help="Retry both Travel arms once after an empty response at the output limit")
     parser.add_argument("--travel-agent-timeout-seconds", type=int,
                         help="Use this per-request timeout for both agents in a shared Travel development pair")
+    parser.add_argument("--travel-memory-timeout-seconds", type=int,
+                        help="Use this per-request native memory HTTP timeout for both Travel development arms")
     parser.add_argument("--travel-final-response-step", action="store_true",
                         help="Travel development only. Reserve the last permitted step for a final response in both arms")
     parser.add_argument("--travel-validation-probe", action="store_true",
@@ -772,6 +777,11 @@ def main():
         or args.tier not in DEVELOPMENT or args.travel_validation_probe
     ):
         parser.error("Travel Agent timeout requires a positive value and a shared-auxiliary development pair")
+    if args.travel_memory_timeout_seconds is not None and (
+        args.travel_memory_timeout_seconds <= 0 or not args.travel_hy_memory_url
+        or args.tier not in DEVELOPMENT or args.travel_validation_probe
+    ):
+        parser.error("Travel memory timeout requires a positive value and a native Hy-Memory development pair")
     if args.travel_final_response_step and (not args.travel_hy_memory_url or not args.generation_gate
                                             or args.tier not in DEVELOPMENT or args.reuse_from or args.fresh_controls):
         parser.error("The Travel final-response ablation requires fresh Hy-Memory and a shared generation gate")

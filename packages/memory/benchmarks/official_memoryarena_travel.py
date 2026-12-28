@@ -66,6 +66,15 @@ class ArchivedExternalTravelMemory:
         return prompt
 
 
+def travel_memory_client(native_factory, memory_system_name, user_id, server_url, timeout):
+    """Pass the explicit deadline to the native client's initial and subsequent requests."""
+    if timeout is None:
+        return native_factory(memory_system_name, user_id, server_url)
+    from memory.client import MemoryClient
+
+    return MemoryClient(user_id=user_id, memory_system_name=memory_system_name, base_url=server_url, timeout=timeout)
+
+
 def complete_group(directory, group, model):
     """只有两臂都产生原生完整人员结果的组才进入正式配对评分。"""
     path = directory / f"generated_plan_{group['id']}.json"
@@ -196,7 +205,8 @@ def run_agent(runner, config, native_root, client, settings, final_step, gate, a
     return audit, None
 
 
-def run_external_arm(upstream, groups, config, native_root, settings, final_step, gate_path, allow_failure):
+def run_external_arm(upstream, groups, config, native_root, settings, final_step, gate_path,
+                     allow_failure, memory_timeout=None):
     """子进程独立启动官方环境，外部记忆服务、共享生成配额与题单由宿主绑定。"""
     sys.path.insert(0, str(upstream))
     import run_travel as runner
@@ -212,7 +222,7 @@ def run_external_arm(upstream, groups, config, native_root, settings, final_step
     def external(memory_system_name, user_id, server_url):
         if memory_system_name != HY_MEMORY:
             raise ValueError("Unexpected external Travel arm")
-        client = original(memory_system_name, user_id, server_url)
+        client = travel_memory_client(original, memory_system_name, user_id, server_url, memory_timeout)
         contexts[user_id] = ArchivedExternalTravelMemory(client, native_root / EXTERNAL_CONTEXTS, user_id)
         return contexts[user_id]
 
@@ -258,6 +268,8 @@ def main():
     parser.add_argument("--retry-empty-length", action="store_true",
                         help="Retry a shared-auxiliary Agent request once when the output limit leaves it empty")
     parser.add_argument("--agent-timeout-seconds", type=int, help="Shared per-request Agent timeout for a development pair")
+    parser.add_argument("--memory-timeout-seconds", type=int,
+                        help="Shared per-request native memory HTTP timeout for a development pair")
     parser.add_argument("--final-response-step", action="store_true")
     parser.add_argument("--arena-background", action="store_true")
     parser.add_argument("--base-url")
@@ -296,6 +308,10 @@ def main():
         args.agent_timeout_seconds <= 0 or not args.shared_auxiliary or not args.screen or args.split != "dev"
     ):
         parser.error("Agent timeout requires a positive value and a shared-auxiliary Travel development run")
+    if args.memory_timeout_seconds is not None and (
+        args.memory_timeout_seconds <= 0 or not args.shared_auxiliary or not args.hy_memory_url or args.split != "dev"
+    ):
+        parser.error("Memory timeout requires a positive value and a native Hy-Memory development pair")
     if args.final_response_step and (
         not args.hy_memory_url or not args.local_archive or (args.split != "dev" and not args.validation_probe)
         or args.reuse_control
@@ -401,6 +417,8 @@ def main():
         }
     if generation_gate:
         protocol["generation_gate"] = generation_gate.identity
+    if args.memory_timeout_seconds is not None:
+        protocol["memory_timeout_seconds"] = args.memory_timeout_seconds
     if args.final_response_step:
         protocol["agent_final_response"] = final_step_contract(protocol["max_steps"])
     if args.hy_memory_url:
@@ -479,7 +497,8 @@ def main():
     def memory_factory(memory_system_name, user_id, server_url):
         if memory_system_name == "long_context":
             return reference(user_id)
-        memory = native_memory_factory(memory_system_name, user_id, server_url)
+        memory = travel_memory_client(native_memory_factory, memory_system_name, user_id, server_url,
+                                      args.memory_timeout_seconds)
         if memory_system_name == HY_MEMORY and args.local_archive:
             memory = ArchivedExternalTravelMemory(memory, external_directory, user_id)
             external_contexts[user_id] = memory
@@ -528,7 +547,7 @@ def main():
                 pool = cleanup.enter_context(ProcessPoolExecutor(1, mp_context=get_context("spawn")))
                 external_job = pool.submit(run_external_arm, upstream, [groups[k] for k in selected],
                                            config, native_root, settings, args.final_response_step,
-                                           args.generation_gate, args.arena_background)
+                                           args.generation_gate, args.arena_background, args.memory_timeout_seconds)
                 continue
             if control and name == "long_context":
                 # 原生循环跳过已有完整组，其余组从起始计划执行。之后统一合并和重评。

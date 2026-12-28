@@ -86,7 +86,7 @@ def repeat_command(args, panels):
     for option in ("reuse_from", "validation_from", "test_from", "persona_ledger", "evidence_plugin",
                    "candidate_preset", "candidate_factory", "candidate_config", "candidate_freeze",
                    "published_control", "published_archive",
-                   "auxiliary_config", "travel_hy_memory_url", "travel_agent_timeout_seconds",
+                   "auxiliary_config", "travel_hy_memory_url", "travel_agent_timeout_seconds", "travel_memory_timeout_seconds",
                    "generation_gate", "alfworld_baseline",
                    "factcon_agentmemory_runtime", "history_jobs", "fast_from", "compare_from",
                    "development_prefix", "dialogue_budget"):
@@ -241,6 +241,8 @@ def panel_plan(panel, cmd, arms, args, *, report_commit=None):
         execution = "独立进程并行" if parallel and "--serial-arms" not in cmd else "串行"
         timeout = opts.get("--agent-timeout-seconds", 60 if dev and "--no-agent-thinking" in cmd else 300)
         lines.append(f"两组执行  {execution} · Agent 单次请求超时 {timeout} 秒")
+        if "--memory-timeout-seconds" in opts:
+            lines.append(f"本机记忆服务  两臂 HTTP 单次请求超时 {opts['--memory-timeout-seconds']} 秒")
         if "--final-response-step" in cmd:
             lines.append("评估范围  Travel 末步专项诊断 · 通用产品成绩另行评估")
     if panel == "persona":

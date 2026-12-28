@@ -2427,6 +2427,28 @@ class MemoryArenaReasoningMergeTests(unittest.TestCase):
 
 
 class HyMemoryTravelTests(unittest.TestCase):
+    def test_travel_memory_deadline_is_set_before_the_native_client_initializes(self):
+        from types import ModuleType
+        from unittest.mock import Mock, patch
+
+        from official_memoryarena_travel import CANDIDATE, HY_MEMORY, travel_memory_client
+
+        module = ModuleType("memory.client")
+        module.MemoryClient = Mock()
+        factory = Mock()
+        endpoint = "http://127.0.0.1:8765"
+        self.assertIs(travel_memory_client(factory, HY_MEMORY, "person", endpoint, None), factory.return_value)
+        factory.assert_called_once_with(HY_MEMORY, "person", endpoint)
+        with patch.dict("sys.modules", {"memory.client": module}):
+            for arm in (HY_MEMORY, CANDIDATE):
+                with self.subTest(arm=arm):
+                    self.assertIs(travel_memory_client(factory, arm, "person", endpoint, 1800),
+                                  module.MemoryClient.return_value)
+                    module.MemoryClient.assert_called_with(
+                        user_id="person", memory_system_name=arm, base_url=endpoint, timeout=1800,
+                    )
+        factory.assert_called_once()
+
     def test_travel_only_requires_the_full_denominator_for_unsharded_runs(self):
         from official_memoryarena_travel import require_full_travel_denominator
 
@@ -4026,9 +4048,11 @@ class EvaluationDisplayTests(unittest.TestCase):
 
         args.travel_validation_probe = False
         args.travel_agent_timeout_seconds = 300
+        args.travel_memory_timeout_seconds = 1800
         args.candidate_freeze = Path("/data/frozen advanced.json")
         command = split(repeat_command(args, ["travel"]))
         self.assertEqual(command[command.index("--travel-agent-timeout-seconds") + 1], "300")
+        self.assertEqual(command[command.index("--travel-memory-timeout-seconds") + 1], "1800")
         self.assertEqual(command[command.index("--candidate-freeze") + 1], str(args.candidate_freeze))
 
     def test_shopping_displays_group_success_and_six_step_progress_separately(self):

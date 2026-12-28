@@ -1346,6 +1346,8 @@ MemoryAgentBench 原生复判沿用原运行的 Python 和依赖目录。复核�
 
 原生 Agent 返回 `length` 且正文和工具调用均为空时，可在共享辅助模型的 Travel 新批次添加 `--travel-retry-empty-length`。两臂均可在同一原生步骤内原样补发一次。评估器按请求摘要校验补发，使用新批次的完整配对回执判分。
 
+原生 Hy-Memory 开发对照可以通过 `--travel-memory-timeout-seconds` 设置两臂本机记忆服务 HTTP 请求的超时，包括初始化、写入与召回。这个时限与 Agent 网关时限分别写入协议。省略该参数时使用原生客户端的 300 秒默认值。
+
 也可以在新目录添加 `--travel-no-agent-thinking` 运行开发消融，并沿用原 `--rotation`。两侧 Agent 同时关闭思考。Qwen 模型、输出上限、工具、记忆形成角色及评分按本轮协议记录。关闭思考的结果单独报告，需要新的两臂完整原生回执。
 
 完成的 Hy-Memory 配对可用 `benchmarks/audit_travel_results.py --root "$B" --run-dir "$TRAVEL_RUN"` 离线重建原生提交并核对官方评分。该命令同时核对原生计划的步数、模型收件、辅助模型契约和失效调用的同请求重试。
