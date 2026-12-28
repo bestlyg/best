@@ -57,11 +57,11 @@
 
 - MemoryArena Math 和 Physics 的 TypeScript `qwen38-27b@2.0.1`（SDK `950d17e`）已在共享生成限流下启动原生长上下文配对。冻结开发范围为 Math **20 篇／172 题**、Physics **10 篇／45 题**。Physics 首篇已独立复判，双方 **3/3**，PS 和 SR 均为 **100%**。该分片覆盖 Physics 的 **1/10** 篇论文，Math 首篇仍在运行。[冻结队列与复判回执](benchmarks/monorepo-migration.md#memoryarena-math-与-physics-共享生成限流)
 
-- Shopping 的 TypeScript `950d17e` 20 组冻结批次在原生商品服务连接中断后，候选完整有效组为 **0/20**。组 72 按原冻结配置完成补跑与共同评分，**6/6** 步有效。TypeScript **PS 38.33%**，原生 MAGE **44.44%**（**−6.11** 个百分点，3 胜、1 平、2 负），两侧 **SR 均为 0%**。**12** 项官方奖励已离线复算。其余组继续从已有检查点补跑。[阶段回执](benchmarks/monorepo-migration.md#typescript-shopping-组-72-候选恢复)
+- Shopping 的 TypeScript `950d17e` 冻结开发批次已独立复核 **2/20** 组，共 **12/12** 步有效。组 72 的原生 PS 为 **38.33% 对 MAGE 44.44%**，组 21 为 **31.67% 对 16.67%**。两组等权 PS 为 **35.00% 对 30.56%**（**+4.44** 个百分点，逐步 6 胜、3 平、3 负），两侧 **SR 均为 0%**。**24** 项官方奖励已离线复算。其余组继续从已有检查点补跑。[阶段回执](benchmarks/monorepo-migration.md#typescript-shopping-组-72-候选恢复)
 
 - OSBench 当前 TypeScript 内置 `qwen38-27b@2.0.1`（`ecb9f19`）与同批原生 SkillNudge + streamICL 的首 **48/150** 题已独立复判。共同有效 **48** 对，TypeScript **45/48（93.75%）**，原生对照 **46/48（95.83%）**，相差 **−2.08** 个百分点（0 胜、47 平、1 负）。完整冻结批次仍在运行。[OSBench 阶段回执](benchmarks/monorepo-migration.md#typescript-osbench-冻结前缀独立复核)
 
-- ALFWorld 的 TypeScript 正文技能排序筛选（`7db73bf`）已完成 **20/20** 对原生重放，候选 **12/20（60.00%）**，同期 SkillNudge + streamICL **14/20（70.00%）**，相差 **−10.00** 个百分点（1 胜、16 平、3 负）。该结果归属本次筛选装配。另有 `32727c2` 的 120 局周期技能装配历史领先回执。[技能排序筛选](benchmarks/monorepo-migration.md#用正文索引给持久化技能排序)
+- ALFWorld 的 TypeScript 正文技能排序筛选（`7db73bf`）已完成 **20/20** 对原生重放，候选 **12/20（60.00%）**，同期 SkillNudge + streamICL **14/20（70.00%）**，相差 **−10.00** 个百分点（1 胜、16 平、3 负）。行动证据修复已回移植到 `fbac37e`，在同一冻结 20 局题序上从空状态启动候选和原生对照。另有 `32727c2` 的 120 局周期技能装配历史领先回执。[技能排序筛选与复跑](benchmarks/monorepo-migration.md#用正文索引给持久化技能排序)
 
 以下完整范围、竞品池覆盖及独立留出要求用于对外宣称榜单最优和跨任务发布验收。项目内判定不需要等待这些步骤。
 

@@ -760,6 +760,10 @@ Physics 首篇论文（分片 **20**）有 **3/3** 个共同有效会话。TypeS
 
 候选补跑目录 `ts-shopping-candidate-group72-recovery.1macVLkQ` 的 `shopping.json` SHA-256 为 `25174edfef07cf0d1fe31d3df0bf8e05d7a82b165194669b60d5761139add3e8`，`paired-official.json` 为 `ad2c4f4e1050063b4989f61e4e74676fb75c6fb60be239782b7634014fe7e3d3`。独立复核 `ts-shopping-group72-offline-replay.xZrBhZZ5/verified.json` 为 `efed1064a53932fa35fa486069c99a8a071e4b9818dab15631c7bb67e9d61e25`。其余候选组由 `ts-shopping-candidate-frozen-resume.KqmcnJXR` 从已有回执继续，在原生 MAGE 各组落盘后按同一评分器逐组复评。
 
+组 **21** 现有 **6/6** 步共同有效。TypeScript 与原生 MAGE 的 **PS 为 31.67% 对 16.67%**，相差 **+15.00** 个百分点（3 胜、2 平、1 负），两侧 **SR 均为 0%**。独立复核校验了 MAGE 的 **233** 条网关响应，并从成交和已保存的属性判断复算 **12** 项原生奖励。前两组的等权 PS 为 **35.00% 对 30.56%**，逐步 **6 胜、3 平、3 负**，覆盖冻结开发池 **2/20** 组。
+
+组 21 的原始评分 `ts-shopping-candidate-frozen-resume.KqmcnJXR/pair-021/paired-official.json` SHA-256 为 `7de6ea660ff51fbf4cc549a84409cd1efa49f974bb756caeeb53b1d428f69eaf`。`ts-shopping-group21-offline-replay.Z9Xo0ZwZ/verified.json` 为 `97fec4bbd2db463e1aedde93930b99ca1fef44040bd8cb10537a19db50ede103`。
+
 Shopping 评估入口在执行下一臂前和提交整组检查点后确认原生商品服务进程仍在运行。服务退出时记录退出状态，结束当前批次并保留已落盘的检查点，补跑时继续沿用已有完整有效臂。
 
 ### TypeScript ALFWorld 120 局开发池结算（2026-12-28）
@@ -912,6 +916,8 @@ Shopping 评估入口在执行下一臂前和提交整组检查点后确认原�
 `ts-alfworld-skill-body-independent.tfIaA70z/alfworld-snapshot.json` 的 SHA-256 为 `ec9e9a6d0a9423199d84bd3ab83340d6ab4ad064db4836afeb2fce82f1a5702b`，同目录 `verified.json` 为 `9510870e62e1b31f4c24600e8608c00e2b606f451bd2bb03ad91b29a8aaa0df8`。实际装配记录的配置摘要为 `7e958a582c753d5d01b51b54c04daa98ffedef8ff47d219fb8141d752cabbfa0`。
 
 TypeScript `f1c3a6f` 修复行动记忆组装的两个证据丢失问题。技能或示例放入预算后才提交对应的来源移除，显式请求证据和关联证据组成员保留。新增两项回归分别复现了被拒绝的技能丢掉已选来源，以及示例替换了关联证据组的成员。修复通过 **53** 项 TypeScript 和 **451** 项 Python／跨语言测试及 **80** 个子测试，记忆与沙盒的 **5** 项集成测试也通过。原生任务收益待新配对验证。
+
+24 上在上一轮 `7db73bf` 的检出只回移植行动证据修复，得到 `fbac37e`。新运行 `ts-alfworld-action-evidence-native.lC2iOaeF` 以同一 `2026-W52` 公开开发顺序从空记忆重新执行 **20** 局，使用原生 SkillNudge + streamICL 同期对照、原候选装配和共享生成限流。相同题序用于检验修复在原生流程中的影响。冻结的 `plan.json` SHA-256 为 `445a86b833a4f4559c91ac741f78b22543e6fb10b4be665f74f034a97d1507f4`。
 
 
 #### 提前核验 LongMemEval-S 的 TypeScript 归档与原生对照
