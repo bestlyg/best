@@ -312,6 +312,8 @@ export interface FactPredicateMap {
 }
 
 export interface FactResolver {
+  /** Selection within each space, subject and predicate is independent of other groups. */
+  readonly selectionScope?: "subject-predicate";
   select(
     rows: readonly MemoryRecord[],
     context?: Record<string, string>,

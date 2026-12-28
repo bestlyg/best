@@ -76,6 +76,12 @@ export class SpeakerSubjects implements FactSubjectResolver {
 }
 
 export class ExplicitCorrections implements FactResolver {
+  get selectionScope(): "subject-predicate" | undefined {
+    return this.select === ExplicitCorrections.prototype.select
+      ? "subject-predicate"
+      : undefined;
+  }
+
   select(
     rows: readonly MemoryRecord[],
     context: Record<string, string> = {},
@@ -85,6 +91,12 @@ export class ExplicitCorrections implements FactResolver {
 }
 
 export class LatestEffective implements FactResolver {
+  get selectionScope(): "subject-predicate" | undefined {
+    return this.select === LatestEffective.prototype.select
+      ? "subject-predicate"
+      : undefined;
+  }
+
   constructor(
     readonly fallbackToRecordedAt = true,
     readonly predicates?: readonly string[],

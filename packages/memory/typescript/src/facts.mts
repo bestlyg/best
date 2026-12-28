@@ -119,15 +119,17 @@ async function readSelectedFacts(
   scope: ReadScope,
   options: FactQuery,
   predicates?: ReadonlySet<string>,
+  selectRows?: (rows: MemoryRecord[]) => MemoryRecord[],
 ): Promise<FactEvidence[]> {
   return engine.request(async () => {
     const { context, resolver, ...readOptions } = options;
-    const rows = [...engine.store.records(scope, "fact")].filter(
+    const candidates = [...engine.store.records(scope, "fact")].filter(
       (r) =>
         (!options.subject || options.subject === r.subject) &&
         (!predicates || predicates.has(r.claims?.[0]?.predicate ?? "")) &&
         (!options.predicate || options.predicate === r.claims?.[0]?.predicate),
     );
+    const rows = selectRows ? selectRows(candidates) : candidates;
     const evidence = await engine.readEvidenceBatch(
       scope,
       rows.map((r) => r.ref),
@@ -160,6 +162,53 @@ export interface FactHop {
 
 export class FactPathLimitExceeded extends RangeError {}
 
+function reachableFactRows(
+  rows: MemoryRecord[],
+  scope: ReadScope,
+  start: string,
+  steps: readonly FactHop[],
+): MemoryRecord[] {
+  // Use metadata only to bound the evidence read. All included versions still pass the normal reader.
+  const located = rows.flatMap((row) => {
+    const claim = row.claims?.[0];
+    if (!claim) return [];
+    const space = spaceKey(row.ref.space);
+    return [
+      {
+        row,
+        claim,
+        space,
+        group: JSON.stringify([space, row.subject, claim.predicate]),
+      },
+    ];
+  });
+  const groups = new Set<string>();
+  let frontier = new Map(
+    scope.readSpaces.map((space) => [spaceKey(space), new Set([start])]),
+  );
+  for (const { predicate, reverse } of steps) {
+    const next = new Map<string, Set<string>>();
+    for (const { row, claim, space, group } of located) {
+      if (claim.predicate !== predicate) continue;
+      const here = reverse ? claim.value : row.subject;
+      if (typeof here !== "string" || !frontier.get(space)?.has(here)) continue;
+      // Reverse lookups must also read conflicting values for the same subject and predicate.
+      groups.add(group);
+      const there = reverse ? row.subject : claim.value;
+      if (typeof there !== "string") continue;
+      let endpoints = next.get(space);
+      if (!endpoints) {
+        endpoints = new Set();
+        next.set(space, endpoints);
+      }
+      endpoints.add(there);
+    }
+    if (!next.size) break;
+    frontier = next;
+  }
+  return located.filter(({ group }) => groups.has(group)).map(({ row }) => row);
+}
+
 /** Traverse authorized facts within one space. The result limit applies to complete paths. */
 export async function factPaths(
   engine: MemoryEngine,
@@ -189,13 +238,18 @@ export async function factPaths(
       edges = new Map();
       indexes.set(kind, edges);
     }
-    return { reverse: step.reverse === true, edges };
+    return { predicate: step.predicate, reverse: step.reverse === true, edges };
   });
+  const selectRows =
+    !options.resolver || options.resolver.selectionScope === "subject-predicate"
+      ? (rows: MemoryRecord[]) => reachableFactRows(rows, scope, start, steps)
+      : undefined;
   for (const fact of await readSelectedFacts(
     engine,
     scope,
     options,
     predicates,
+    selectRows,
   )) {
     for (const [index, endpoint] of [
       [indexes.get(key(fact.claim.predicate, false)), fact.subject],

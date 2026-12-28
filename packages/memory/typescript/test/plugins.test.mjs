@@ -168,6 +168,53 @@ test("latest effective facts preserve tied, undated and multi-valued assertions"
     "observed",
   ]);
 });
+test("reverse fact lookups read conflicting values while retaining unscoped resolver inputs", async (t) => {
+  const engine = await open(t);
+  const previous = fact("previous", "project", "owner", "A");
+  const replacement = fact("replacement", "project", "owner", "B");
+  const unrelated = fact("unrelated", "other project", "owner", "C");
+  previous.record.effectiveFrom = "2025-01-01T00:00:00Z";
+  replacement.record.effectiveFrom = "2025-02-01T00:00:00Z";
+  for (const row of [previous, replacement, unrelated])
+    await engine.publish(grant, row);
+
+  const hop = [{ predicate: "owner", reverse: true }];
+  const latest = new LatestEffective(false, ["owner"]);
+  const scoped = {
+    selectionScope: latest.selectionScope,
+    select(rows, context) {
+      assert.deepEqual(rows.map((row) => row.ref.memoryId).sort(), [
+        "previous",
+        "replacement",
+      ]);
+      return latest.select(rows, context);
+    },
+  };
+  assert.deepEqual(
+    await factPaths(engine, grant, "A", hop, { resolver: scoped }),
+    [],
+  );
+  assert.deepEqual(
+    (await factPaths(engine, grant, "B", hop, { resolver: scoped })).map(
+      ([edge]) => edge.ref.memoryId,
+    ),
+    ["replacement"],
+  );
+  const unscoped = {
+    select(rows) {
+      assert.deepEqual(rows.map((row) => row.ref.memoryId).sort(), [
+        "previous",
+        "replacement",
+        "unrelated",
+      ]);
+      return latest.select(rows);
+    },
+  };
+  assert.deepEqual(
+    await factPaths(engine, grant, "A", hop, { resolver: unscoped }),
+    [],
+  );
+});
 test("time guards affect both direct reads and descendants, including exact allowlists", async (t) => {
   const engine = await open(t);
   const guard = fact("guard", "project", "age", "old");
