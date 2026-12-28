@@ -116,9 +116,6 @@ function createHostModel(): Model {
         schema,
       })) as Json;
     },
-    async generate(task: string, input: Json) {
-      return (await callHost("model.generate", { task, input })) as Json;
-    },
   };
 }
 
@@ -313,17 +310,24 @@ async function handleInit(params: Record<string, unknown>) {
   const scorer = hasScorer ? createHostScorer() : undefined;
 
   if (embedding) {
-    registry.add("host.embedding", "embedding", (x) => x, () => embedding);
+    registry.register(
+      { pluginId: "host.embedding", port: "embedding", validate: (x) => x },
+      () => embedding,
+    );
   }
   if (model) {
-    registry.add("host.model", "model", (x) => x, () => model);
+    registry.register(
+      { pluginId: "host.model", port: "model", validate: (x) => x },
+      () => model,
+    );
   }
   if (scorer) {
-    registry.add("host.scorer", "scorer", (x) => x, () => scorer);
-    registry.add(
-      "host.ranker",
-      "ranker",
-      (x) => x,
+    registry.register(
+      { pluginId: "host.scorer", port: "scorer", validate: (x) => x },
+      () => scorer,
+    );
+    registry.register(
+      { pluginId: "host.ranker", port: "ranker", validate: (x) => x },
       () => new CrossEncoderRanker(scorer, { maxCandidates: 160 }),
     );
   }

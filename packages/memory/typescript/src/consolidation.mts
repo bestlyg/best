@@ -69,18 +69,11 @@ export async function compact(
       const texts = evidence.map((e) => e.text);
       if (texts.reduce((n, s) => n + Array.from(s).length, 0) > max)
         throw new SummaryInputBudgetError("Summary input exceeds budget");
-      const content = model.generate
-        ? await model.generate("summarize", {
-            texts,
-            guidance: config.guidance ?? "",
-            target: config.nodeTargetChars ?? null,
-          })
-        : await callModelComplete(
-            model,
-            `Summarize the following evidence accurately. ${config.guidance ?? ""}`,
-            JSON.stringify({ texts, target: config.nodeTargetChars ?? null }),
-            "summarize",
-          );
+      const content = await callModelComplete(
+        model,
+        `Summarize the following evidence accurately. ${config.guidance ?? ""}`,
+        JSON.stringify({ texts, target: config.nodeTargetChars ?? null }),
+      );
       nonempty(content);
       if (
         config.nodeTargetChars &&

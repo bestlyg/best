@@ -339,7 +339,7 @@ async function dispatch(
     data: b.data,
   };
   if (b.kind === "context") {
-    const profile = b.profile ?? b.view ?? "default";
+    const profile = b.profile ?? "default";
     const desc = app.describe();
     if (!desc.injections.includes(profile)) throw new Failure(404);
     if (b.view && !desc.views.includes(b.view)) throw new Failure(404);

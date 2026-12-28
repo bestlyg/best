@@ -203,22 +203,6 @@ export class OpenAIModel implements Model {
     }
   }
 
-  async generate(task: string, input: Json): Promise<Json> {
-    const system = `You are a BestMemory structured assistant executing task: ${task}. Respond with valid JSON only.`;
-    const prompt = JSON.stringify(input);
-    const [text] = await this.#complete(
-      system,
-      prompt,
-      this.extraBody,
-      this.maxTokens,
-    );
-    try {
-      return JSON.parse(text) as Json;
-    } catch {
-      return text;
-    }
-  }
-
   async #parseJson(
     system: string,
     prompt: string,

@@ -133,8 +133,9 @@ test("hierarchical summaries persist exact dependencies, deduplicate and withdra
   const refs = [note, ...others].map((e) => e.ref);
   let calls = 0;
   const model = {
-    async generate(_, input) {
+    async complete(_, prompt) {
       calls++;
+      const input = JSON.parse(prompt);
       assert.ok(input.texts.length <= 2);
       return input.texts.join(" ");
     },

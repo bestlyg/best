@@ -278,7 +278,7 @@ class BestMemory:
             raise RuntimeError("Configured runtime is closed")
         scoped = access.narrow(access.read_spaces)
         if rules is None:
-            key = profile or view or "default"
+            key = profile or "default"
             if key not in self._injections:
                 raise KeyError(f"Unknown injection rule set: {key}")
             provider = self._injections[key]

@@ -6,8 +6,7 @@ export type PresetId =
   | "default"
   | "recommended"
   | "advanced"
-  | "qwen38-27b"
-  | "unified_v2";
+  | "qwen38-27b";
 export type SpaceMode = "workspace" | "session" | "shared";
 export type ConnectionRole = "model" | "embedding" | "reranker";
 export type StorageMode = "sqlite" | "memory";
@@ -39,9 +38,9 @@ export interface MemoryEngineSettings {
   chunk_overlap?: number;
   formation_enabled?: boolean;
   eager_processors?: string[];
-  unified_v2_passage_filter?: boolean;
-  unified_v2_session_cohesion?: boolean;
-  unified_v2_retained_neighbor_percent?: number;
+  passage_filter?: boolean;
+  session_cohesion?: boolean;
+  retained_neighbor_percent?: number;
   enabled_plugins?: string[];
   disabled_plugins?: string[];
 }
@@ -370,9 +369,9 @@ export const DEFAULT_MEMORY_ENGINE: Required<MemoryEngineSettings> = {
   chunk_overlap: 160,
   formation_enabled: true,
   eager_processors: ["episodes"],
-  unified_v2_passage_filter: true,
-  unified_v2_session_cohesion: true,
-  unified_v2_retained_neighbor_percent: 85,
+  passage_filter: true,
+  session_cohesion: true,
+  retained_neighbor_percent: 85,
   enabled_plugins: [],
   disabled_plugins: [],
 };
@@ -434,27 +433,9 @@ export const PRESET_META: Record<
       chunk_overlap: 160,
       formation_enabled: true,
       eager_processors: ["profile", "episodes"],
-      unified_v2_passage_filter: true,
-      unified_v2_session_cohesion: true,
-      unified_v2_retained_neighbor_percent: 85,
-    },
-  },
-  unified_v2: {
-    title: "统一候选 v2 (Unified v2)",
-    summary:
-      "跨基准统一方案：长文档片段精排 + 来源投影 + 会话聚合 + 相邻轮次补全 + LLM 提炼。",
-    patch: {
-      preset: "unified_v2",
-      budget_chars: 48000,
-      limit: 32,
-      excerpt: true,
-      chunk_size: 800,
-      chunk_overlap: 160,
-      formation_enabled: true,
-      eager_processors: ["profile", "episodes"],
-      unified_v2_passage_filter: true,
-      unified_v2_session_cohesion: true,
-      unified_v2_retained_neighbor_percent: 85,
+      passage_filter: true,
+      session_cohesion: true,
+      retained_neighbor_percent: 85,
     },
   },
 };
@@ -546,11 +527,10 @@ export function validateConfig(cfg: MemoryConfig, scope: string): string[] {
         "recommended",
         "advanced",
         "qwen38-27b",
-        "unified_v2",
       ].includes(m.preset)
     ) {
       errs.push(
-        "preset 必须为 default / recommended / advanced / qwen38-27b / unified_v2",
+        "preset 必须为 default / recommended / advanced / qwen38-27b",
       );
     }
     if (
@@ -584,12 +564,12 @@ export function validateConfig(cfg: MemoryConfig, scope: string): string[] {
       errs.push("chunk_overlap 必须是非负整数且小于 chunk_size");
     }
     if (
-      m.unified_v2_retained_neighbor_percent !== undefined &&
-      (!Number.isSafeInteger(m.unified_v2_retained_neighbor_percent) ||
-        m.unified_v2_retained_neighbor_percent < 0 ||
-        m.unified_v2_retained_neighbor_percent > 100)
+      m.retained_neighbor_percent !== undefined &&
+      (!Number.isSafeInteger(m.retained_neighbor_percent) ||
+        m.retained_neighbor_percent < 0 ||
+        m.retained_neighbor_percent > 100)
     ) {
-      errs.push("unified_v2_retained_neighbor_percent 必须在 0 到 100 之间");
+      errs.push("retained_neighbor_percent 必须在 0 到 100 之间");
     }
     for (const key of ["enabled_plugins", "disabled_plugins"] as const) {
       const list = m[key];

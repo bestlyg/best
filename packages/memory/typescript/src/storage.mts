@@ -680,8 +680,3 @@ export class SQLiteSemanticStore {
     return out;
   }
 }
-export class InMemorySemanticStore extends SQLiteSemanticStore {
-  constructor() {
-    super();
-  }
-}

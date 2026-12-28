@@ -702,7 +702,7 @@ class HTTPServiceTests(unittest.IsolatedAsyncioTestCase):
                 for entry in directory["entries"]:
                     if entry["kind"] == "file":
                         self.assertIn(entry["name"], page)
-                context_request = {"view": "all", "budget": 30}
+                context_request = {"profile": "all", "view": "all", "budget": 30}
                 _, context, _ = await call(address, "/v1/context", context_request, token=token)
                 self.assertEqual(context["items"][0]["text"], "Consult the policy.")
                 code, traced, cache = await call(address, "/v1/context", {

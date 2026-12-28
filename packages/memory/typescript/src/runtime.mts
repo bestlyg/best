@@ -73,21 +73,6 @@ export class PluginRegistry {
     return this;
   }
 
-  add<T>(
-    pluginId: string,
-    port: string,
-    validate: (raw: Record<string, unknown>) => T,
-    factory: Factory<T>,
-    requires?: readonly string[],
-    optional?: readonly string[],
-    many?: readonly string[],
-  ) {
-    return this.register(
-      { pluginId, port, validate, requires, optional, many },
-      factory,
-    );
-  }
-
   plan(bindings: readonly PluginBinding[]) {
     const keys = new Set(bindings.map((b) => b.name));
     if (keys.size !== bindings.length) throw Error("Duplicate plugin binding");
@@ -171,13 +156,7 @@ export class PluginRuntime {
   }
   get<T = unknown>(name: string, port?: string): T {
     const item = this.#instances.get(name);
-    if (
-      !item ||
-      (port &&
-        item.port !== port &&
-        !(port === "store" && item.port === "storage") &&
-        !(port === "storage" && item.port === "store"))
-    )
+    if (!item || (port && item.port !== port))
       throw Error("Missing binding or wrong plugin port: " + name);
     return item.value as T;
   }

@@ -57,40 +57,32 @@ export class FactProcessor implements SpaceProcessor {
   constructor(readonly model: Model) {}
   async process({ event, evidence }: ProcessorContext) {
     if (!isSource(event.ref) || !evidence) return [];
-    const output = this.model.completeJson
-      ? await callModelJson(
-          this.model,
-          'Extract durable, verbatim-supported facts, preferences, decisions, or goals from the message. Return JSON {"facts":[{"subject","predicate","value","quote"}]}. If the message is trivial chatter or a bare question with no durable facts, return {"facts":[]}.',
-          JSON.stringify({ text: evidence.text, speaker: evidence.speaker }),
-          {
-            type: "object",
-            additionalProperties: false,
-            properties: {
-              facts: {
-                type: "array",
-                items: {
-                  type: "object",
-                  additionalProperties: false,
-                  properties: {
-                    subject: { type: "string" },
-                    predicate: { type: "string" },
-                    value: { type: "string" },
-                    quote: { type: "string" },
-                  },
-                  required: ["subject", "predicate", "value", "quote"],
-                },
+    const output = await callModelJson(
+      this.model,
+      'Extract durable, verbatim-supported facts, preferences, decisions, or goals from the message. Return JSON {"facts":[{"subject","predicate","value","quote"}]}. If the message is trivial chatter or a bare question with no durable facts, return {"facts":[]}.',
+      JSON.stringify({ text: evidence.text, speaker: evidence.speaker }),
+      {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          facts: {
+            type: "array",
+            items: {
+              type: "object",
+              additionalProperties: false,
+              properties: {
+                subject: { type: "string" },
+                predicate: { type: "string" },
+                value: { type: "string" },
+                quote: { type: "string" },
               },
+              required: ["subject", "predicate", "value", "quote"],
             },
-            required: ["facts"],
           },
-          "facts",
-        )
-      : this.model.generate
-        ? await this.model.generate("facts", {
-            text: evidence.text,
-            speaker: evidence.speaker,
-          })
-        : [];
+        },
+        required: ["facts"],
+      },
+    );
     const proposals = Array.isArray(output)
       ? output
       : output &&
@@ -111,7 +103,6 @@ export class FactProcessor implements SpaceProcessor {
       nonempty(quote);
       const offset = evidence.text.indexOf(quote);
       if (offset === -1) {
-        if (this.model.completeJson) continue;
         throw Error("Unsupported fact quotation");
       }
       const startChar = Array.from(evidence.text.slice(0, offset)).length;

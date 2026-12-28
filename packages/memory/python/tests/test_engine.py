@@ -2411,16 +2411,16 @@ class EngineTests(unittest.IsolatedAsyncioTestCase):
                                  allowed_refs=frozenset({skill.ref}))
         self.assertFalse(await pinned.references())
         self.assertFalse((await resolve_context(self.engine, self.access, request, (rule,), 100, view=pinned)).items)
-        from best_memory.plugins.injection import resolve_injections
+        from best_memory.plugins.injection import resolve_context
 
         rules = (rule, InjectionRule("live", SourceQuery(self.a, "dynamic")))
-        other = await resolve_injections(self.engine, self.access.narrow([self.b]), request, rules, 100)
+        other = await resolve_context(self.engine, self.access.narrow([self.b]), request, rules, 100)
         self.assertEqual(other.items, ())
         self.assertEqual({m.key for m in other.missing}, {"procedure", "live"})
         scoped = self.access.narrow([self.a])
-        empty = await resolve_injections(self.engine, scoped, request, rules, 100, allowed_refs=frozenset())
+        empty = await resolve_context(self.engine, scoped, request, rules, 100, allowed_refs=frozenset())
         self.assertEqual(empty.items, ())
-        direct = await resolve_injections(self.engine, scoped, request, rules, 100)
+        direct = await resolve_context(self.engine, scoped, request, rules, 100)
         self.assertEqual(direct.items[0].evidence.ref, newer.ref)
         self.assertTrue(direct.items[1].evidence.request_only)
         from best_memory.plugins.retrieval.retrievers import SQLiteFTSRetriever
@@ -2446,7 +2446,7 @@ class EngineTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNotNone(await self.engine.read_evidence(self.access, composed.ref))
 
     async def test_injection_projects_an_exact_source_version_before_budgeting(self):
-        from best_memory.plugins.injection import ContextRequest, InjectionRule, resolve_injections
+        from best_memory.plugins.injection import ContextRequest, InjectionRule, resolve_context
 
         raw = self.source(self.a, "header:订单完成\nother details")
         await self.engine.observe(self.access, self.a, (raw,))
@@ -2454,27 +2454,27 @@ class EngineTests(unittest.IsolatedAsyncioTestCase):
         rule = InjectionRule("receipt", raw.ref, required=True, source_spans=(span,))
         request = ContextRequest("r", "next step")
 
-        context = await resolve_injections(self.engine, self.access, request, (rule,), 4)
+        context = await resolve_context(self.engine, self.access, request, (rule,), 4)
         item, = context.items
         self.assertEqual((item.text, item.evidence.ref, item.evidence.spans), ("订单完成", raw.ref, (span,)))
         self.assertEqual(context.missing, ())
-        context = await resolve_injections(self.engine, self.access, request, (rule,), 4,
+        context = await resolve_context(self.engine, self.access, request, (rule,), 4,
                                            allowed_refs=frozenset())
         self.assertEqual([item.reason for item in context.missing], ["unavailable"])
 
         invalid = replace(rule, source_spans=(TextSpan(7, len(raw.text) + 1),))
-        context = await resolve_injections(self.engine, self.access, request, (invalid,), 100)
+        context = await resolve_context(self.engine, self.access, request, (invalid,), 100)
         self.assertEqual(context.items, ())
         self.assertEqual([item.reason for item in context.missing], ["unavailable"])
 
         newer = replace(raw, ref=replace(raw.ref, source_version="2"), text="header:订单取消\nother details")
         await self.engine.observe(self.access, self.a, (newer,))
-        context = await resolve_injections(self.engine, self.access, request, (rule,), 100)
+        context = await resolve_context(self.engine, self.access, request, (rule,), 100)
         self.assertEqual(context.items, ())
         self.assertEqual([item.reason for item in context.missing], ["unavailable"])
 
     async def test_injection_rechecks_dependencies_before_allocating_budget(self):
-        from best_memory.plugins.injection import ContextRequest, CurrentMemory, InjectionRule, resolve_injections
+        from best_memory.plugins.injection import ContextRequest, CurrentMemory, InjectionRule, resolve_context
 
         source = self.source(self.a, "manual")
         receipts = await self.engine.observe(self.access, self.a, (source,))
@@ -2498,7 +2498,7 @@ class EngineTests(unittest.IsolatedAsyncioTestCase):
                  InjectionRule("last", SourceQuery(self.b, "dynamic")))
         # 两条必需规则在各自回读时可用，但交付前已失效，不能挤占仍然合法的最后一条。
         trace = RecallTrace(timing=True)
-        context = await resolve_injections(self.engine, self.access, ContextRequest("r", "close"),
+        context = await resolve_context(self.engine, self.access, ContextRequest("r", "close"),
                                            rules, len(self.dynamic.text), trace=trace)
         self.assertEqual([item.key for item in context.items], ["last"])
         self.assertEqual([(m.key, m.reason, m.required) for m in context.missing],

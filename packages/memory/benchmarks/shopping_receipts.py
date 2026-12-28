@@ -8,7 +8,7 @@ from time import monotonic
 from types import SimpleNamespace
 
 from best_memory import SourceRef, TextSpan
-from best_memory.plugins.injection import ContextRequest, InjectionRule, Lifetime, resolve_injections
+from best_memory.plugins.injection import ContextRequest, InjectionRule, Lifetime, resolve_context
 from best_memory.text import SPAN_SEPARATOR
 from memoryarena_backend import ArenaMemory, MEMORY_CONTEXT_OPEN, MEMORY_QUERY_SEPARATOR
 
@@ -48,9 +48,9 @@ class ShoppingReceiptMemory(ArenaMemory):
         start = monotonic()
         request = ContextRequest(str(self.ordinal), question, session_id=self.space.space_id)
         if self.product_context is None:
-            resolved = await resolve_injections(self.engine, self.access, request, self.rules, RECEIPT_BUDGET)
+            resolved = await resolve_context(self.engine, self.access, request, self.rules, RECEIPT_BUDGET)
         else:
-            resolved = await self.engine.resolve_injections(self.access, request, self.rules, RECEIPT_BUDGET)
+            resolved = await self.engine.resolve_context(self.access, request, self.rules, RECEIPT_BUDGET)
         # 原生 Agent 用换行分隔回执。保留 Evidence 的版本、区间和留存限制。
         reserved = tuple(replace(item.evidence, text=item.text.replace(SPAN_SEPARATOR, "\n"))
                          for item in resolved.items)

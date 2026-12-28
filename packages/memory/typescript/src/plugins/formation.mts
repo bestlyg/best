@@ -75,7 +75,6 @@ export class ModelReviewer implements SourceReviewer {
         },
         required: ["items"],
       },
-      "model_review",
     );
     const items =
       out && typeof out === "object" && !Array.isArray(out) && Array.isArray(out.items)
@@ -239,7 +238,6 @@ export class EvidenceCurator implements MemoryCurator {
         },
         required: ["title", "content"],
       },
-      "curate_evidence",
     );
     if (!out || typeof out !== "object" || Array.isArray(out)) return [];
     const title = typeof out.title === "string" ? out.title.trim() : "";
@@ -305,7 +303,6 @@ export class SemanticSceneCurator implements MemoryCurator {
         },
         required: ["title", "summary"],
       },
-      "curate_scene",
     );
     if (!out || typeof out !== "object" || Array.isArray(out)) return [];
     const title = typeof out.title === "string" ? out.title.trim() : "";

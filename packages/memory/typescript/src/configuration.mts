@@ -267,7 +267,7 @@ export class BestMemory {
       if (options.rules !== undefined) {
         rules = options.rules;
       } else {
-        const key = options.profile ?? options.view ?? "default";
+        const key = options.profile ?? "default";
         const injections = this.#resolved.config.injections;
         if (!injections || !Object.hasOwn(injections, key)) {
           throw Error("Unknown injection rule set: " + key);

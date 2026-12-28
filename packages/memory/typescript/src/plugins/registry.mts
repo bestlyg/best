@@ -14,7 +14,6 @@ import {
   RelativeScoreFusion,
   type CandidateFusion,
 } from "../fusion.mjs";
-import { EpisodeProcessor, FactProcessor } from "../formation.mjs";
 import { SpaceRef, nonempty } from "../models.mjs";
 import type {
   EmbeddingModel,
@@ -271,22 +270,6 @@ export function registerCorePlugins(registry: PluginRegistry): PluginRegistry {
 
 export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry {
   registerCorePlugins(registry);
-
-  // Legacy TS convenience aliases preserved for backwards compatibility
-  registry
-    .register(
-      { pluginId: "episode.processor", port: "processor", validate: empty },
-      () => new EpisodeProcessor(),
-    )
-    .register(
-      {
-        pluginId: "fact.processor",
-        port: "processor",
-        validate: empty,
-        requires: ["model"],
-      },
-      (_, deps) => new FactProcessor(deps.model as Model),
-    );
 
   // Consolidation & dependency policy
   registry

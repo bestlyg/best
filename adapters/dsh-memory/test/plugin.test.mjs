@@ -11,7 +11,7 @@ import Registry from "@deepseek-ai/dsh-typert-registry";
 import Prompt, { renderContextSections } from "@deepseek-ai/dsh-system-prompt";
 import { MemoryRef, SourceRef } from "best-memory";
 
-test("MemoryHost manages scoped TOML, 0600 secrets, unified_v2 recall, and withdrawal", async (t) => {
+test("MemoryHost manages scoped TOML, 0600 secrets, qwen38-27b recall, and withdrawal", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "best-memory-dsh-test-"));
   const storeDir = join(dir, "store");
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -23,7 +23,7 @@ test("MemoryHost manages scoped TOML, 0600 secrets, unified_v2 recall, and withd
   assert.equal(initial.scope, "global");
   assert.ok(initial.stats.pluginCount >= 159);
   assert.equal(initial.effective.memory.preset, "default");
-  assert.equal(initial.plugins.length, initial.stats.pluginCount - 2);
+  assert.equal(initial.plugins.length, initial.stats.pluginCount);
   assert.ok(initial.plugins.some((p) => p.pluginId === "dreaming.consolidate"));
   assert.equal(initial.pluginGroups.length, 10);
   assert.ok(initial.plugins.some((p) => p.pluginId === "sqlite.fts" && p.enabled));
@@ -38,11 +38,11 @@ test("MemoryHost manages scoped TOML, 0600 secrets, unified_v2 recall, and withd
     "auto_recall = true",
     "",
     "[memory]",
-    'preset = "unified_v2"',
+    'preset = "qwen38-27b"',
     "budget_chars = 12000",
     "limit = 10",
-    "unified_v2_session_cohesion = true",
-    "unified_v2_retained_neighbor_percent = 85",
+    "session_cohesion = true",
+    "retained_neighbor_percent = 85",
   ].join(String.fromCharCode(10));
 
   const preview = await host.request({
@@ -50,7 +50,7 @@ test("MemoryHost manages scoped TOML, 0600 secrets, unified_v2 recall, and withd
     scope: "global",
     text: toml,
   });
-  assert.match(preview, /unified_v2/);
+  assert.match(preview, /qwen38-27b/);
 
   const qwenPreview = await host.request({
     op: "preview",

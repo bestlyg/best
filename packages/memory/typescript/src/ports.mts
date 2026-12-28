@@ -54,8 +54,7 @@ export interface EmbeddingModel {
 }
 
 export interface Model {
-  generate?(task: string, input: Json): Promise<Json>;
-  complete?(system: string, prompt: string): Promise<string>;
+  complete(system: string, prompt: string): Promise<string>;
   completeJson?(
     system: string,
     prompt: string,
@@ -68,17 +67,8 @@ export async function callModelComplete(
   model: Model,
   system: string,
   prompt: string,
-  fallbackTask = "complete",
 ): Promise<string> {
-  if (typeof model.complete === "function") {
-    return model.complete(system, prompt);
-  }
-  if (typeof model.generate === "function") {
-    const out = await model.generate(fallbackTask, { system, prompt });
-    if (typeof out === "string") return out;
-    return JSON.stringify(out);
-  }
-  throw Error("Model implements neither complete nor generate");
+  return model.complete(system, prompt);
 }
 
 export async function callModelJson(
@@ -86,23 +76,12 @@ export async function callModelJson(
   system: string,
   prompt: string,
   schema: Record<string, unknown>,
-  fallbackTask = "json",
-  fallbackInput?: Json,
 ): Promise<Json> {
   if (typeof model.completeJson === "function") {
     return model.completeJson(system, prompt, schema);
   }
-  if (typeof model.generate === "function") {
-    return model.generate(
-      fallbackTask,
-      fallbackInput ?? { system, prompt, schema: schema as Json },
-    );
-  }
-  if (typeof model.complete === "function") {
-    const raw = await model.complete(system, prompt);
-    return JSON.parse(raw) as Json;
-  }
-  throw Error("Model implements neither completeJson nor generate");
+  const raw = await model.complete(system, prompt);
+  return JSON.parse(raw) as Json;
 }
 
 export interface PairScorer {
@@ -115,29 +94,12 @@ export interface Ranker {
     candidates: readonly Evidence[],
     budget?: number,
   ): Promise<readonly (Ref | Evidence)[]>;
-  rankScoped?(
-    access: ReadScope,
-    query: string,
-    candidates: readonly Evidence[],
-    budget: number,
-  ): Promise<readonly Evidence[]>;
 }
 
 export interface Retriever {
   retrieve(
     query: string,
     scope: ReadScope,
-    limit: number,
-    allowedRefs?: readonly Ref[],
-  ): Promise<readonly Candidate[]>;
-  search?(
-    access: ReadScope,
-    query: string,
-    limit: number,
-  ): Promise<readonly Candidate[]>;
-  searchScoped?(
-    access: ReadScope,
-    query: string,
     limit: number,
     allowedRefs?: readonly Ref[],
   ): Promise<readonly Candidate[]>;

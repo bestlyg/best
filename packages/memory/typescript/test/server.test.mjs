@@ -34,7 +34,7 @@ async function setup(t) {
     resolveAccess: async (token) => ({ editor: grant, reader, other })[token],
     summary: {
       model: {
-        async generate() {
+        async complete() {
           return "cached";
         },
       },

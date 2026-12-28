@@ -6,7 +6,7 @@ import {
   type Evidence,
   type SourceRef,
   type SourceQuery,
-  type Position,
+  type TextSpan,
   type Timestamp,
   nonempty,
   positive,
@@ -36,7 +36,7 @@ export interface InjectionRule {
   startsAt?: Timestamp;
   endsAt?: Timestamp;
   onRecallHit?: boolean;
-  sourceSpans?: Position[];
+  sourceSpans?: TextSpan[];
 }
 export interface ContextItem {
   key: string;
@@ -80,7 +80,7 @@ function matches(rule: InjectionRule, req: ContextRequest, now: number) {
     (!rule.endsAt || time(rule.endsAt) > now)
   );
 }
-function project(e: Evidence, spans?: Position[]): Evidence | undefined {
+function project(e: Evidence, spans?: TextSpan[]): Evidence | undefined {
   if (!spans?.length) return e;
   const chars = Array.from(e.text);
   let previous = 0;

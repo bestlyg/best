@@ -289,7 +289,6 @@ export class ModelPlanner implements RecallPlanner {
         properties: { next_query: { type: ["string", "null"] } },
         required: ["next_query"],
       },
-      "plan_recall",
     );
     if (
       out &&
@@ -481,19 +480,6 @@ export class SQLiteFTSRetriever implements Retriever {
     if (!allowedRefs) return hits;
     const allowed = new Set(allowedRefs.map(refKey));
     return hits.filter((h) => allowed.has(refKey(h.ref)));
-  }
-
-  async search(access: ReadScope, query: string, limit: number) {
-    return this.retrieve(query, access, limit);
-  }
-
-  async searchScoped(
-    access: ReadScope,
-    query: string,
-    limit: number,
-    allowedRefs?: readonly Ref[],
-  ) {
-    return this.retrieve(query, access, limit, allowedRefs);
   }
 }
 
@@ -931,7 +917,6 @@ export class ModelQueryRetriever implements Retriever {
         properties: { queries: { type: "array", items: { type: "string" } } },
         required: ["queries"],
       },
-      "expand_query",
     );
     const extra =
       res &&
@@ -1466,7 +1451,6 @@ export class ModelEvidenceRanker implements Ranker {
         properties: { order: { type: "array", items: { type: "integer" } } },
         required: ["order"],
       },
-      "rank_evidence",
     );
     const order =
       out && typeof out === "object" && !Array.isArray(out) && Array.isArray(out.order)
@@ -1502,23 +1486,16 @@ export class ModelEligibilityPolicy implements EligibilityPolicy {
   ): Promise<Evidence[]> {
     const natural = restrictions.filter((r): r is string => typeof r === "string");
     if (!natural.length || !candidates.length) return [...candidates];
-    const out = this.model.generate
-      ? await this.model.generate("eligibility", {
-          query,
-          restrictions: natural,
-          texts: candidates.map((e) => e.text),
-        })
-      : await callModelJson(
-          this.model,
-          "Return JSON array of 0-based integer indices of candidate texts that comply with all restrictions.",
-          JSON.stringify({
-            query,
-            restrictions: natural,
-            texts: candidates.map((e) => e.text),
-          }),
-          { type: "array", items: { type: "integer" } },
-          "eligibility",
-        );
+    const out = await callModelJson(
+      this.model,
+      "Return JSON array of 0-based integer indices of candidate texts that comply with all restrictions.",
+      JSON.stringify({
+        query,
+        restrictions: natural,
+        texts: candidates.map((e) => e.text),
+      }),
+      { type: "array", items: { type: "integer" } },
+    );
     if (!Array.isArray(out)) throw Error("Invalid eligibility decision");
     const keep = new Set<number>();
     for (const idx of out) {

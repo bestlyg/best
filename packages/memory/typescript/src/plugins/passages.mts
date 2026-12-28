@@ -897,7 +897,6 @@ export class ModelPassageFilter implements PassageFilter {
         properties: { ids: { type: "array", items: { type: "integer" } } },
         required: ["ids"],
       },
-      "select_passages",
     );
     if (!out || typeof out !== "object" || Array.isArray(out) || !Array.isArray(out.ids)) {
       return null;

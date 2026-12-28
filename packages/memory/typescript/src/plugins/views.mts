@@ -226,7 +226,6 @@ export class SummaryIndexRenderer {
           description: e.description ?? "",
         })),
       }),
-      "summary_index",
     );
     return summary.trim() ? summary : `# ${path}${NL}`;
   }

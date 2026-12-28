@@ -5,8 +5,7 @@ export class VersionConflict extends Error {}
 export class ProviderUnavailable extends Error {}
 export type Json =
   string | boolean | number | null | Json[] | { [k: string]: Json };
-export type Position = { startChar: number; endChar: number };
-export type TextSpan = Position;
+export type TextSpan = { startChar: number; endChar: number };
 export type Timestamp = string;
 export type MaybePromise<T> = T | Promise<T>;
 export const RECALL_CONTEXT = "recall.context";
@@ -201,7 +200,7 @@ export interface Claim {
 }
 export interface SourceSelector {
   source: SourceRef;
-  locator: Position;
+  locator: TextSpan;
 }
 export interface SourceTimeWindow {
   connectionId: string;
@@ -274,7 +273,7 @@ export interface Evidence {
   score: number;
   sources: SourceRef[];
   layer?: string;
-  spans?: Position[];
+  spans?: TextSpan[];
   requestOnly?: boolean;
   sourceSelectors?: SourceSelector[];
   deliveryGroup?: Ref[];

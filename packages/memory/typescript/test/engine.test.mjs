@@ -368,7 +368,10 @@ test("host preset chain, model quotes, explicit clocks and Unicode excerpts", as
     presets: [{ name: "host", version: "1", extends: "advanced@1.0.0" }],
     preset: "host@1",
     model: {
-      async generate() {
+      async complete() {
+        return "[]";
+      },
+      async completeJson() {
         return [
           {
             subject: "project",

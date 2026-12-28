@@ -11,7 +11,7 @@ from pathlib import Path
 import subprocess
 
 from best_memory import BestMemory, builtin_registry, recommended_config
-from best_memory.plugins.injection import resolve_injections
+from best_memory.plugins.injection import resolve_context
 from best_memory.plugins.retrieval.chunking import MeasuredChunker, MeasuredQueryEmbedding, PassageMeter
 from best_memory.plugins.retrieval.composition import (
     BudgetComposer, CompositionConfig, DensityComposer, ExcerptFallbackComposer, OverflowConfig,
@@ -607,6 +607,6 @@ async def product_memory(embedding, *, session_order=False, overflow=None, pairs
             return await engine.recall(access, query, budget, limit=limit, overhead=overhead, trace=trace)
 
         check()
-        context = partial(resolve_injections, engine) if allow_host_reservation else None
+        context = partial(resolve_context, engine) if allow_host_reservation else None
         yield ProductSession(engine.observe, engine.sync_index, recall, context)
         check()

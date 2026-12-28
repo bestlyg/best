@@ -178,7 +178,6 @@ async function clusterWithModel(
       },
       required: ["topics"],
     },
-    "dreaming_consolidate",
   );
   if (!out || typeof out !== "object" || Array.isArray(out)) return [];
   const rawTopics = (out as Record<string, unknown>).topics;
@@ -251,7 +250,6 @@ async function auditStaleFactsWithModel(
       },
       required: ["demote"],
     },
-    "dreaming_audit_facts",
   );
   if (!out || typeof out !== "object" || Array.isArray(out)) return demote;
   const rows = (out as Record<string, unknown>).demote;

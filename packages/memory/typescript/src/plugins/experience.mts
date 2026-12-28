@@ -206,7 +206,6 @@ export class ActionLessonCurator implements MemoryCurator {
         },
         required: ["title", "lesson"],
       },
-      "action_lesson",
     );
     if (!out || typeof out !== "object" || Array.isArray(out)) return [];
     const title = typeof out.title === "string" ? out.title.trim() : "";
@@ -272,7 +271,6 @@ export class FeedbackLessonProcessor implements SpaceProcessor {
         },
         required: ["title", "lesson"],
       },
-      "feedback_lesson",
     );
     if (!out || typeof out !== "object" || Array.isArray(out)) return [];
     const title = typeof out.title === "string" ? out.title.trim() : "";
@@ -810,7 +808,6 @@ export class WindowedActionSkillProcessor implements SpaceProcessor {
         SKILL_CONSOLIDATION_SYSTEM,
         prompt,
         SKILL_CONSOLIDATION_SCHEMA,
-        "action_skill_window",
       );
       const rawSkills =
         response &&

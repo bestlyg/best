@@ -1,9 +1,9 @@
-import { type Ref, type Position, refKey, positive } from "./models.mjs";
+import { type Ref, type TextSpan, refKey, positive } from "./models.mjs";
 export interface Candidate {
   ref: Ref;
   score: number;
   channel: string;
-  spans?: readonly Position[];
+  spans?: readonly TextSpan[];
 }
 export type Channels = readonly (readonly Candidate[])[];
 export interface CandidateFusion {
@@ -13,12 +13,12 @@ interface Vote {
   ref: Ref;
   score: number;
   best: number;
-  hits: { rank: number; spans: readonly Position[] }[];
+  hits: { rank: number; spans: readonly TextSpan[] }[];
 }
 function selectSpans(v: Vote, merge: boolean) {
   const hits = v.hits.sort((a, b) => a.rank - b.rank);
   if (!merge) return hits[0]?.spans ?? [];
-  const spans = new Map<string, Position>();
+  const spans = new Map<string, TextSpan>();
   for (let i = 0; hits.some((h) => h.spans.length > i); i++) {
     for (const hit of hits) {
       const span = hit.spans[i];

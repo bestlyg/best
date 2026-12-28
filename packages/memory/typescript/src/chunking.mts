@@ -1,7 +1,7 @@
-import { type Evidence, type Position, positive } from "./models.mjs";
+import { type Evidence, type TextSpan, positive } from "./models.mjs";
 import { chunks } from "./text.mjs";
 
-export interface TextChunk extends Position {
+export interface TextChunk extends TextSpan {
   text: string;
   embeddingContext?: string;
 }

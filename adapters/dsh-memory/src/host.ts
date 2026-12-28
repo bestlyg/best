@@ -1507,18 +1507,13 @@ export class MemoryHost {
       embedding &&
       (preset === "recommended" ||
         preset === "advanced" ||
-        preset === "qwen38-27b" ||
-        preset === "unified_v2");
+        preset === "qwen38-27b");
     const useModel =
       model &&
-      (preset === "advanced" ||
-        preset === "qwen38-27b" ||
-        preset === "unified_v2");
+      (preset === "advanced" || preset === "qwen38-27b");
 
     const basePreset: "default" | "recommended" | "advanced" | "qwen38-27b" =
-      preset === "unified_v2"
-        ? "advanced"
-        : preset === "qwen38-27b"
+      preset === "qwen38-27b"
           ? "qwen38-27b"
         : preset === "recommended" && !useEmbedding
           ? "default"
@@ -1593,8 +1588,8 @@ export class MemoryHost {
     const isPluginOn = (id: string, defaultOn: boolean) =>
       disabledPlugins.has(id) ? false : defaultOn || enabledExtras.has(id);
 
-    // Wire qwen38-27b@2.0.1 / Unified v2 or custom plugin toggles into RecallPipeline
-    const isV2 = preset === "unified_v2" || preset === "qwen38-27b";
+    // Wire qwen38-27b@2.0.1 or custom plugin toggles into RecallPipeline
+    const isV2 = preset === "qwen38-27b";
     if (isV2 || enabledExtras.size > 0 || disabledPlugins.size > 0) {
       const store = app.engine.store;
       const retrievers: Retriever[] = [];
@@ -1641,7 +1636,7 @@ export class MemoryHost {
       if (isPluginOn("retained_neighbor.compose", isV2)) {
         composer = new RetainedNeighborComposer(
           store,
-          { retainPercent: eff.memory.unified_v2_retained_neighbor_percent },
+          { retainPercent: eff.memory.retained_neighbor_percent },
           composer,
         );
       }
@@ -1656,7 +1651,7 @@ export class MemoryHost {
       if (
         isPluginOn(
           "session_cohesion.compose",
-          isV2 && eff.memory.unified_v2_session_cohesion,
+          isV2 && eff.memory.session_cohesion,
         )
       ) {
         composer = new SessionCohesionComposer(
@@ -1692,11 +1687,11 @@ export class MemoryHost {
         scorer &&
         isPluginOn(
           "cross_encoder.passages",
-          isV2 && eff.memory.unified_v2_passage_filter,
+          isV2 && eff.memory.passage_filter,
         ) &&
         isPluginOn(
           "long_source.passages",
-          isV2 && eff.memory.unified_v2_passage_filter,
+          isV2 && eff.memory.passage_filter,
         )
       ) {
         const linked = isPluginOn("linked.passages", true)
@@ -2083,7 +2078,6 @@ export class MemoryHost {
       ", and direct users to DSH 左侧栏 → 记忆配置 for memory settings.";
 
     const sections: string[] = [header];
-    const injectedFactIds = new Set<string>();
 
     try {
       const runtime = await this.ensureRuntime(scope, workspaceScope);
@@ -2467,7 +2461,7 @@ export class MemoryHost {
             : advancedConfig({
                 offline: !hasModel && !hasEmbedding && preset === "advanced",
                 hostRanker: hasReranker,
-                executionExamples: preset === "unified_v2" ? 2 : 0,
+                executionExamples: 0,
                 storageRoot,
               });
 
@@ -2489,21 +2483,6 @@ export class MemoryHost {
     if (hasReranker) {
       addBinding("cross_encoder.rank", "ranker");
     }
-    if (preset === "unified_v2") {
-      addBinding("action.example.replace_sources", "example_delivery");
-      if (effective.memory.unified_v2_session_cohesion) {
-        addBinding("session_cohesion.compose", "session_cohesion");
-      }
-      addBinding("session.compose", "ordered_excerpts");
-      addBinding("session.compose", "adjacent_messages");
-      addBinding("retained_neighbor.compose", "retained_neighbors");
-      addBinding("source_projection.compose", "projected_sources");
-      if (effective.memory.unified_v2_passage_filter) {
-        addBinding("long_source.passages", "long_focused_shortlist");
-        addBinding("cross_encoder.passages", "focused_passage_shortlist");
-        addBinding("linked.passages", "ranked_passage_links");
-      }
-    }
 
     const enabledSet = new Set(effective.memory.enabled_plugins ?? []);
     const disabledSet = new Set(effective.memory.disabled_plugins ?? []);
@@ -2519,9 +2498,6 @@ export class MemoryHost {
     const registry = builtinRegistry();
     const items: PluginInventoryItem[] = [];
     for (const [pluginId, spec] of registry.plugins.entries()) {
-      if (pluginId === "episode.processor" || pluginId === "fact.processor") {
-        continue;
-      }
       const meta = PLUGIN_META[pluginId];
       const bindings = presetBindings.get(pluginId) ?? [];
       const inPreset = bindings.length > 0;

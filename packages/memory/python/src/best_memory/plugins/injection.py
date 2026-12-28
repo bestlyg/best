@@ -164,14 +164,6 @@ async def resolve_context(
         return await _compose(engine, access, request, budget, active, visible, allowed_refs, allowed_refs, trace)
 
 
-async def resolve_injections(
-    engine: MemoryEngine, access: ReadScope, request: ContextRequest, rules: Sequence[InjectionRule],
-    budget: int, *, allowed_refs: frozenset[Ref] | None = None, trace: RecallTrace | None = None,
-) -> ResolvedContext:
-    """无目录时按规则点查当前版本，召回触发和实时来源共用请求范围及可选白名单。"""
-    return await resolve_context(engine, access, request, rules, budget, allowed_refs=allowed_refs, trace=trace)
-
-
 async def _compose(
     engine: MemoryEngine, access: ReadScope, request: ContextRequest, budget: int,
     active: Sequence[InjectionRule], visible: dict[CurrentMemory, MemoryRef],

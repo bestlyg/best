@@ -224,7 +224,7 @@ def create_app(memory: BestMemory, *, access_resolver: AccessResolver | None = N
 
     @app.post("/v1/context")
     async def context(body: ContextBody, access: Principal):
-        profile = body.profile or body.view or "default"
+        profile = body.profile or "default"
         if profile not in memory._injections:
             raise HTTPException(404, "Injection profile is unavailable")
         if body.view is not None and body.view not in memory.config.views:

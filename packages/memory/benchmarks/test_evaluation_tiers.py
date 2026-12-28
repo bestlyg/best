@@ -3234,7 +3234,7 @@ class ShoppingReceiptTests(unittest.IsolatedAsyncioTestCase):
         from unittest.mock import AsyncMock, patch
 
         from best_memory import BestMemory
-        from best_memory.plugins.injection import resolve_injections
+        from best_memory.plugins.injection import resolve_context
         from product_baseline import BUDGET, LIMIT, ProductSession
         from shopping_receipts import ShoppingReceiptMemory
 
@@ -3249,7 +3249,7 @@ class ShoppingReceiptTests(unittest.IsolatedAsyncioTestCase):
                     await observe(*args, **kwargs)
                     return await app.engine.observe(*args, **kwargs)
 
-                yield ProductSession(retain, AsyncMock(), recall, partial(resolve_injections, app.engine))
+                yield ProductSession(retain, AsyncMock(), recall, partial(resolve_context, app.engine))
 
         receipt = "  Purchase #1: B123456789 ($11.00)"
         observation = f"Step 1:\nEnv Observation: checkout\n{receipt}\nScore: 1\nDone: "

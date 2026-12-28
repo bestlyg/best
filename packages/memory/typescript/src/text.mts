@@ -1,7 +1,6 @@
 import {
   type Evidence,
   type Json,
-  type Position,
   type RecallOptions,
   type SourceSelector,
   type TextSpan,
@@ -424,7 +423,7 @@ export function mergeTextSpans(spans: readonly TextSpan[]): TextSpan[] {
 
 export function projectSpans(
   item: Evidence,
-  spans: readonly Position[],
+  spans: readonly TextSpan[],
 ): Evidence {
   const merged = mergeTextSpans(spans);
   if (

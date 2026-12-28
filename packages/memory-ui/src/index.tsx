@@ -1208,12 +1208,12 @@ export function MemoryConfigurator({
                 />
               </div>
               <div>
-                <small>相邻轮次保留比例 %（unified_v2）</small>
+                <small>相邻轮次保留比例 %（retained_neighbor）</small>
                 <C.input
                   type="number"
                   value={String(
-                    draft.memory?.unified_v2_retained_neighbor_percent ??
-                      effMem?.unified_v2_retained_neighbor_percent ??
+                    draft.memory?.retained_neighbor_percent ??
+                      effMem?.retained_neighbor_percent ??
                       85,
                   )}
                   onChange={(e: any) => {
@@ -1223,7 +1223,7 @@ export function MemoryConfigurator({
                         ...c,
                         memory: {
                           ...(c.memory ?? {}),
-                          unified_v2_retained_neighbor_percent: Math.trunc(n),
+                          retained_neighbor_percent: Math.trunc(n),
                         },
                       }));
                     }
@@ -1257,10 +1257,10 @@ export function MemoryConfigurator({
                 }
               />
               <C.checkbox
-                label="Unified v2 长文档精排过滤（long_source + cross_encoder）"
+                label="长文档精排过滤（long_source + cross_encoder）"
                 checked={
-                  draft.memory?.unified_v2_passage_filter ??
-                  effMem?.unified_v2_passage_filter ??
+                  draft.memory?.passage_filter ??
+                  effMem?.passage_filter ??
                   true
                 }
                 onChange={(v) =>
@@ -1268,16 +1268,16 @@ export function MemoryConfigurator({
                     ...c,
                     memory: {
                       ...(c.memory ?? {}),
-                      unified_v2_passage_filter: v,
+                      passage_filter: v,
                     },
                   }))
                 }
               />
               <C.checkbox
-                label="Unified v2 会话聚合门控（session_cohesion）"
+                label="会话聚合门控（session_cohesion）"
                 checked={
-                  draft.memory?.unified_v2_session_cohesion ??
-                  effMem?.unified_v2_session_cohesion ??
+                  draft.memory?.session_cohesion ??
+                  effMem?.session_cohesion ??
                   true
                 }
                 onChange={(v) =>
@@ -1285,7 +1285,7 @@ export function MemoryConfigurator({
                     ...c,
                     memory: {
                       ...(c.memory ?? {}),
-                      unified_v2_session_cohesion: v,
+                      session_cohesion: v,
                     },
                   }))
                 }
