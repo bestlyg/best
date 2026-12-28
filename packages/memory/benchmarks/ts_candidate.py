@@ -426,6 +426,10 @@ class TsMemoryEngine:
                 separator_overhead = max(0, second_cost - first_cost)
             except Exception:
                 pass
+        if hasattr(self.recall_strategy, "recall") and callable(self.recall_strategy.recall):
+            await self.recall_strategy.recall(
+                SimpleNamespace(request=SimpleNamespace(query=query))
+            )
         raw = await self._rpc(
             "recall",
             {

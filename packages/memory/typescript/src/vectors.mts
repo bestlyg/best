@@ -184,9 +184,55 @@ export class InMemoryVectorIndex implements VectorIndex {
   }
 }
 
+interface CachedVectorEntry {
+  readonly id: string;
+  readonly chunks: readonly {
+    readonly ref: Ref;
+    readonly startChar: number;
+    readonly endChar: number;
+    readonly vector: Float32Array;
+    readonly norm: number;
+  }[];
+}
+
 export class SQLiteVectorIndex implements VectorIndex {
   readonly #db: DatabaseSync;
   readonly maxChunksPerRef: number;
+  readonly #cache = new Map<string, Map<string, CachedVectorEntry>>();
+
+  #toCached(id: string, parts: readonly VectorChunk[]): CachedVectorEntry {
+    return {
+      id,
+      chunks: parts.map((chunk) => {
+        const vector = Float32Array.from(chunk.vector);
+        let sum = 0;
+        for (let i = 0; i < vector.length; i++) sum += vector[i] * vector[i];
+        return {
+          ref: chunk.ref,
+          startChar: chunk.startChar,
+          endChar: chunk.endChar,
+          vector,
+          norm: Math.sqrt(sum),
+        };
+      }),
+    };
+  }
+
+  #loadSpace(spaceId: string): Map<string, CachedVectorEntry> {
+    let entries = this.#cache.get(spaceId);
+    if (entries) return entries;
+    entries = new Map();
+    const stmt = this.#db.prepare(
+      "SELECT id, data FROM vector_chunks WHERE space=?",
+    );
+    for (const row of stmt.iterate(spaceId)) {
+      const id = String(row.id);
+      const parts = JSON.parse(String(row.data)) as VectorChunk[];
+      entries.set(id, this.#toCached(id, parts));
+    }
+    this.#cache.set(spaceId, entries);
+    return entries;
+  }
 
   constructor(path = ":memory:", maxChunksPerRef = 64) {
     positive(maxChunksPerRef);
@@ -220,15 +266,22 @@ export class SQLiteVectorIndex implements VectorIndex {
     if (chunks.length > this.maxChunksPerRef) {
       throw Error("Vector chunk count exceeds maxChunksPerRef");
     }
+    const sk = spaceKey(ref.space);
+    const id = refKey(ref);
     this.#db
       .prepare("INSERT OR REPLACE INTO vector_chunks VALUES(?,?,?)")
-      .run(spaceKey(ref.space), refKey(ref), JSON.stringify(chunks));
+      .run(sk, id, JSON.stringify(chunks));
+    const cached = this.#cache.get(sk);
+    if (cached) cached.set(id, this.#toCached(id, chunks));
   }
 
   remove(ref: Ref) {
+    const sk = spaceKey(ref.space);
+    const id = refKey(ref);
     this.#db
       .prepare("DELETE FROM vector_chunks WHERE space=? AND id=?")
-      .run(spaceKey(ref.space), refKey(ref));
+      .run(sk, id);
+    this.#cache.get(sk)?.delete(id);
   }
 
   search(
@@ -238,6 +291,11 @@ export class SQLiteVectorIndex implements VectorIndex {
     allowedRefs?: readonly Ref[],
   ): Candidate[] {
     positive(limit);
+    const qVec = Float32Array.from(queryVector);
+    let qSum = 0;
+    for (let i = 0; i < qVec.length; i++) qSum += qVec[i] * qVec[i];
+    const qNorm = Math.sqrt(qSum);
+    if (qNorm === 0) return [];
     const allowed = allowedRefs ? new Set(allowedRefs.map(refKey)) : undefined;
     const best = new Map<
       string,
@@ -247,16 +305,16 @@ export class SQLiteVectorIndex implements VectorIndex {
         spans: { startChar: number; endChar: number }[];
       }
     >();
-    const stmt = this.#db.prepare(
-      "SELECT id, data FROM vector_chunks WHERE space=?",
-    );
     for (const space of scope.readSpaces) {
-      for (const row of stmt.iterate(spaceKey(space))) {
-        const key = String(row.id);
+      const entries = this.#loadSpace(spaceKey(space));
+      for (const [key, entry] of entries) {
         if (allowed && !allowed.has(key)) continue;
-        const parts = JSON.parse(String(row.data)) as VectorChunk[];
-        for (const chunk of parts) {
-          const score = cosine(chunk.vector, queryVector);
+        for (const chunk of entry.chunks) {
+          if (chunk.norm === 0 || chunk.vector.length !== qVec.length) continue;
+          let dot = 0;
+          const vec = chunk.vector;
+          for (let i = 0; i < vec.length; i++) dot += vec[i] * qVec[i];
+          const score = dot / (chunk.norm * qNorm);
           const existing = best.get(key);
           if (score > 0 && (!existing || score > existing.score)) {
             best.set(key, {
@@ -280,6 +338,7 @@ export class SQLiteVectorIndex implements VectorIndex {
   }
 
   close() {
+    this.#cache.clear();
     this.#db.close();
   }
 }

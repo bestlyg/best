@@ -507,13 +507,23 @@ export class LinkedPassageFilter implements PassageFilter {
     ) => {
       const covered = new Map<string, number>();
       const usedOrigins = new Map<number, number>();
-      const remaining = new Set(scores.keys());
+      // Exact branch-and-bound: since discount <= 1 and origin penalty <= 1,
+      // adjustedScore(i) <= rawScore(i). Scanning in descending rawScore order
+      // and stopping once rawScore <= bestScore yields the exact same argmax
+      // in a tiny fraction of the iterations on long 262K+ histories.
+      const ordered = [...scores.entries()].sort(
+        (a, b) => b[1] - a[1] || a[0] - b[0],
+      );
+      const removed = new Set<number>();
       const chosen: number[] = [];
-      while (remaining.size && chosen.length < quota) {
+      while (chosen.length < quota && removed.size < ordered.length) {
         let bestIdx = -1;
         let bestScore = -1;
-        for (const i of remaining) {
-          let score = scores.get(i)!;
+        for (let pos = 0; pos < ordered.length; pos++) {
+          const [i, raw] = ordered[pos];
+          if (removed.has(i)) continue;
+          if (raw <= bestScore) break;
+          let score = raw;
           let denom = 0;
           let disc = 0;
           for (const t of units[i].tokens) {
@@ -533,7 +543,7 @@ export class LinkedPassageFilter implements PassageFilter {
           }
         }
         if (bestIdx < 0) break;
-        remaining.delete(bestIdx);
+        removed.add(bestIdx);
         chosen.push(bestIdx);
         for (const t of units[bestIdx].tokens) {
           covered.set(t, (covered.get(t) ?? 0) + 1);
