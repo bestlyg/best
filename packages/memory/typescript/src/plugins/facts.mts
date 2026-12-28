@@ -85,7 +85,10 @@ export class ExplicitCorrections implements FactResolver {
 }
 
 export class LatestEffective implements FactResolver {
-  constructor(readonly fallbackToRecordedAt = true) {}
+  constructor(
+    readonly fallbackToRecordedAt = true,
+    readonly predicates?: readonly string[],
+  ) {}
 
   select(
     rows: readonly MemoryRecord[],
@@ -93,29 +96,31 @@ export class LatestEffective implements FactResolver {
   ): MemoryRecord[] {
     const resolved = resolveFacts([...rows], context);
     const groups = new Map<string, MemoryRecord[]>();
+    const latest: MemoryRecord[] = [];
     for (const row of resolved) {
       const pred = row.claims?.[0]?.predicate ?? "";
-      const key = JSON.stringify([row.ref.space.tenantId, row.ref.space.spaceId, row.subject, pred]);
+      if (this.predicates && !this.predicates.includes(pred)) {
+        latest.push(row);
+        continue;
+      }
+      const key = JSON.stringify([
+        row.ref.space.tenantId, row.ref.space.spaceId, row.subject, pred,
+        row.claims?.[0]?.qualifiers?.conditions ?? {},
+      ]);
       const list = groups.get(key) ?? [];
       list.push(row);
       groups.set(key, list);
     }
-    const latest: MemoryRecord[] = [];
     for (const group of groups.values()) {
-      group.sort((a, b) => {
-        const ta = a.effectiveFrom
-          ? time(a.effectiveFrom)
-          : this.fallbackToRecordedAt && a.recordedAt
-            ? time(a.recordedAt)
-            : 0;
-        const tb = b.effectiveFrom
-          ? time(b.effectiveFrom)
-          : this.fallbackToRecordedAt && b.recordedAt
-            ? time(b.recordedAt)
-            : 0;
-        return tb - ta;
+      let newest = -Infinity;
+      const times = group.map((row) => {
+        const effective = row.effectiveFrom ?? (this.fallbackToRecordedAt ? row.recordedAt : undefined);
+        if (!effective) return undefined;
+        const at = time(effective);
+        newest = Math.max(newest, at);
+        return at;
       });
-      latest.push(group[0]);
+      latest.push(...group.filter((_, i) => times[i] === undefined || times[i] === newest));
     }
     return latest;
   }

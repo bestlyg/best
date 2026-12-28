@@ -1,4 +1,5 @@
 import type { MemoryEngine } from "./engine.mjs";
+import type { FactResolver } from "./ports.mjs";
 import {
   type MemoryRecord,
   type ReadOptions,
@@ -6,6 +7,7 @@ import {
   type Evidence,
   type Claim,
   MemoryRef,
+  nonempty,
   refKey,
   spaceKey,
   positive,
@@ -16,6 +18,7 @@ export interface FactQuery extends ReadOptions {
   subject?: string;
   predicate?: string;
   context?: Record<string, string>;
+  resolver?: FactResolver;
 }
 export interface FactEvidence {
   ref: MemoryRef;
@@ -108,23 +111,41 @@ export async function readFacts(
   scope: ReadScope,
   options: FactQuery = {},
 ): Promise<FactEvidence[]> {
+  return readSelectedFacts(engine, scope, options);
+}
+
+async function readSelectedFacts(
+  engine: MemoryEngine,
+  scope: ReadScope,
+  options: FactQuery,
+  predicates?: ReadonlySet<string>,
+): Promise<FactEvidence[]> {
   return engine.request(async () => {
+    const { context, resolver, ...readOptions } = options;
     const rows = [...engine.store.records(scope, "fact")].filter(
       (r) =>
         (!options.subject || options.subject === r.subject) &&
+        (!predicates || predicates.has(r.claims?.[0]?.predicate ?? "")) &&
         (!options.predicate || options.predicate === r.claims?.[0]?.predicate),
     );
     const evidence = await engine.readEvidenceBatch(
       scope,
       rows.map((r) => r.ref),
-      options,
+      readOptions,
     );
     const byRef = new Map(evidence.map((e) => [refKey(e.ref), e]));
-    const selected = resolveFacts(
-      rows.filter((row) => byRef.has(refKey(row.ref))),
-      options.context,
-    );
-    return selected.map((row) => ({
+    const visible = rows.filter((row) => byRef.has(refKey(row.ref)));
+    const selected = resolver
+      ? resolver.select(visible, context)
+      : resolveFacts(visible, context);
+    const authorized = new Map(visible.map((row) => [refKey(row.ref), row]));
+    const verified = [
+      ...new Set(selected.map((row) => refKey(row.ref))),
+    ].flatMap((ref) => {
+      const row = authorized.get(ref);
+      return row?.claims?.length ? [row] : [];
+    });
+    return verified.map((row) => ({
       ref: row.ref,
       subject: row.subject,
       claim: row.claims![0],
@@ -132,38 +153,98 @@ export async function readFacts(
     }));
   });
 }
-/** Traverse only verified facts in a single space; each returned path contains its citations. */
+export interface FactHop {
+  predicate: string;
+  reverse?: boolean;
+}
+
+export class FactPathLimitExceeded extends RangeError {}
+
+/** Traverse authorized facts within one space. The result limit applies to complete paths. */
 export async function factPaths(
   engine: MemoryEngine,
   scope: ReadScope,
   start: string,
-  predicates: string[],
-  options: FactQuery & { limit?: number } = {},
-) {
+  hops: readonly (string | FactHop)[],
+  options: FactQuery & { limit?: number; maxVisits?: number } = {},
+): Promise<FactEvidence[][]> {
   const limit = positive(options.limit ?? 40);
-  if (!predicates.length) throw Error("Empty path");
-  const facts = await readFacts(engine, scope, options);
-  let paths: FactEvidence[][] = [[]];
-  for (const predicate of predicates) {
-    const next: FactEvidence[][] = [];
-    for (const path of paths) {
-      const prior = path.at(-1);
-      const subject = prior ? prior.claim.value : start;
-      for (const f of facts) {
-        if (
-          f.subject !== subject ||
-          f.claim.predicate !== predicate ||
-          path.some((node) => refKey(node.ref) === refKey(f.ref))
-        )
-          continue;
-        if (prior && spaceKey(prior.ref.space) !== spaceKey(f.ref.space))
-          continue;
-        next.push([...path, f]);
-        if (next.length >= limit) break;
-      }
-      if (next.length >= limit) break;
+  const maxVisits = positive(options.maxVisits ?? 100_000);
+  nonempty(start);
+  if (!hops.length) throw Error("Empty path");
+  const indexes = new Map<string, Map<string, FactEvidence[]>>();
+  const predicates = new Set<string>();
+  const key = (predicate: string, reverse: boolean) =>
+    JSON.stringify([predicate, reverse]);
+  const steps = hops.map((hop) => {
+    const step =
+      typeof hop === "string" ? { predicate: hop, reverse: false } : hop;
+    nonempty(step.predicate);
+    predicates.add(step.predicate);
+    if (step.reverse !== undefined && typeof step.reverse !== "boolean")
+      throw new TypeError("Invalid fact hop direction");
+    const kind = key(step.predicate, step.reverse === true);
+    let edges = indexes.get(kind);
+    if (!edges) {
+      edges = new Map();
+      indexes.set(kind, edges);
     }
-    paths = next;
+    return { reverse: step.reverse === true, edges };
+  });
+  for (const fact of await readSelectedFacts(
+    engine,
+    scope,
+    options,
+    predicates,
+  )) {
+    for (const [index, endpoint] of [
+      [indexes.get(key(fact.claim.predicate, false)), fact.subject],
+      [indexes.get(key(fact.claim.predicate, true)), fact.claim.value],
+    ] as const) {
+      if (!index || typeof endpoint !== "string") continue;
+      let edges = index.get(endpoint);
+      if (!edges) {
+        edges = [];
+        index.set(endpoint, edges);
+      }
+      edges.push(fact);
+    }
   }
-  return paths;
+
+  const matches: FactEvidence[][] = [];
+  const path: FactEvidence[] = [];
+  const visited = new Set<string>();
+  const pending = [(steps[0].edges.get(start) ?? []).values()];
+  let visits = 0;
+  while (pending.length) {
+    const depth = pending.length - 1;
+    const { value: fact, done } = pending[depth].next();
+    if (done) {
+      pending.pop();
+      const leaving = path.pop();
+      if (leaving) visited.delete(refKey(leaving.ref));
+      continue;
+    }
+    if (++visits > maxVisits)
+      throw new FactPathLimitExceeded("Fact path visit limit exceeded");
+    const ref = refKey(fact.ref);
+    if (
+      visited.has(ref) ||
+      (path.length && spaceKey(path[0].ref.space) !== spaceKey(fact.ref.space))
+    )
+      continue;
+    if (depth === steps.length - 1) {
+      matches.push([...path, fact]);
+      if (matches.length === limit) break;
+      continue;
+    }
+    const endpoint = steps[depth].reverse ? fact.subject : fact.claim.value;
+    if (typeof endpoint !== "string") continue;
+    const next = steps[depth + 1].edges.get(endpoint);
+    if (!next?.length) continue;
+    path.push(fact);
+    visited.add(ref);
+    pending.push(next.values());
+  }
+  return matches;
 }

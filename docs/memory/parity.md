@@ -11,6 +11,7 @@
 | BestVFS | 两端用同一份样本验证条件创建、正文校验、目录索引与撤回后的可见性 | 不同远端卷的条件写入保证、已复制快照的保留策略 |
 | 检索 | BM25、四种融合、四种分块以及 Unified v2 核心链（`long_source` + `cross_encoder` + `linked`、`source_projection`、`session_cohesion`、`retained_neighbor`、`session`、`action.example`）均已通过 `test_memory_parity.py` 跨语言对照 | 真实大模型与重排服务的长会话端到端质量对照 |
 | 形成和更新 | 两端均实现经历、画像、事实提取/更正/有效期消解、语义场景、树形摘要、执行经验与层契约校验（`layerContracts`） | 复杂多轮批量模型提示词的线上质量对照 |
+| 事实路径读取 | Python 的 `FactReader.paths` 与 TypeScript 的 `factPaths` 支持同一空间内的正向和反向关系。TypeScript 可传入事实解析器，并按完整路径数量及访问次数限制遍历 | 自然语言路径规划、整条证据交付及其原生评分分别验证 |
 | 上下文与视图 | 作用域规则、SQL/本地目录提供方、递归合并、Markdown/摘要索引与精确版本过滤 | 自定义目录提供方的高并发性能压测 |
 | 运行时与 DSH 接入 | SQLite、向量库、OpenAI 兼容模型/向量/重排客户端、预设、[共享 TOML](./configuration)、[DSH 侧边配置插件](./dsh) | 长时间后台调度的故障恢复压测 |
 | 服务与评测 | 两端均有原生 HTTP 服务。基础鉴权、观察、精确读取、召回和撤回已对照请求与响应 | 双端线上基准质量评估 |

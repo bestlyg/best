@@ -735,6 +735,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       (cfg) =>
         new LatestEffective(
           opt<boolean>(cfg, "fallback_to_recorded_at", true),
+          opt<string[] | undefined>(cfg, "predicates", undefined),
         ),
     )
     .register(

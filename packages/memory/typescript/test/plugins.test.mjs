@@ -10,6 +10,8 @@ import {
   compactFrontier,
   readFacts,
   factPaths,
+  FactPathLimitExceeded,
+  LatestEffective,
   resolveContext,
   recordActionTrace,
   recordFeedback,
@@ -86,6 +88,85 @@ test("current fact correction, path traversal, scope and time revalidation", asy
   );
   await e.observe(grant, space, [withdraw(note)]);
   assert.deepEqual(await readFacts(e, grant), []);
+});
+test("fact paths preserve reverse hops and search past incomplete branches without crossing spaces", async (t) => {
+  const engine = await open(t);
+  const other = new SpaceRef("t", "other");
+  const both = new AccessContext("t", "reader", [space, other], [space, other]);
+  const outside = {
+    ...note,
+    ref: new SourceRef(other, "inline", "outside", "1"),
+  };
+  await engine.observe(both, other, [outside]);
+  const branch = fact("a-dead-end", "project", "assigned_to", "Ben");
+  const live = fact("b-live", "project", "assigned_to", "Ana");
+  const team = fact("c-team", "Ana", "member_of", "Platform");
+  const unrelated = fact("d-other", "Ben", "member_of", "Operations");
+  unrelated.record.ref = new MemoryRef(other, "d-other", 1);
+  unrelated.record.sources = [outside.ref];
+  for (const record of [branch, live, team, unrelated])
+    await engine.publish(both, record);
+
+  const paths = (result) =>
+    result.map((path) => path.map((edge) => edge.ref.memoryId));
+  assert.deepEqual(
+    paths(
+      await factPaths(engine, both, "project", ["assigned_to", "member_of"], {
+        limit: 1,
+      }),
+    ),
+    [["b-live", "c-team"]],
+  );
+  const reverse = [
+    { predicate: "member_of", reverse: true },
+    { predicate: "assigned_to", reverse: true },
+  ];
+  assert.deepEqual(paths(await factPaths(engine, both, "Platform", reverse)), [
+    ["c-team", "b-live"],
+  ]);
+  assert.deepEqual(await factPaths(engine, both, "Operations", reverse), []);
+  assert.deepEqual(
+    await factPaths(engine, both, "Platform", reverse, {
+      allowedRefs: [team.record.ref],
+    }),
+    [],
+  );
+  await assert.rejects(
+    factPaths(engine, both, "Platform", reverse, { maxVisits: 1 }),
+    FactPathLimitExceeded,
+  );
+  await engine.observe(grant, space, [withdraw(note)]);
+  assert.deepEqual(await factPaths(engine, both, "Platform", reverse), []);
+});
+test("latest effective facts preserve tied, undated and multi-valued assertions", async (t) => {
+  const engine = await open(t);
+  const old = fact("old", "project", "owner", "A");
+  const recent = fact("recent", "project", "owner", "B");
+  const tied = fact("tied", "project", "owner", "C");
+  const unknown = fact("unknown", "project", "owner", "D");
+  const tagA = fact("tag-a", "project", "tag", "internal");
+  const tagB = fact("tag-b", "project", "tag", "observed");
+  old.record.effectiveFrom = tagA.record.effectiveFrom = "2025-01-01T00:00:00Z";
+  recent.record.effectiveFrom =
+    tied.record.effectiveFrom =
+    tagB.record.effectiveFrom =
+      "2025-02-01T00:00:00Z";
+  for (const row of [old, recent, tied, unknown, tagA, tagB])
+    await engine.publish(grant, row);
+  const resolver = new LatestEffective(false, ["owner"]);
+  const owners = await factPaths(engine, grant, "project", ["owner"], {
+    resolver,
+  });
+  assert.deepEqual(owners.map(([edge]) => edge.claim.value).sort(), [
+    "B",
+    "C",
+    "D",
+  ]);
+  const tags = await factPaths(engine, grant, "project", ["tag"], { resolver });
+  assert.deepEqual(tags.map(([edge]) => edge.claim.value).sort(), [
+    "internal",
+    "observed",
+  ]);
 });
 test("time guards affect both direct reads and descendants, including exact allowlists", async (t) => {
   const engine = await open(t);
@@ -356,7 +437,9 @@ test("malformed or untrusted providers cannot widen access or leave a cursor aft
   unavailable = false;
   await e.syncIndex(grant, space);
   const [event] = e.store.changes(space, 0, e.store.seq(space));
-  assert.ok((await e.status(grant, space, event.operationId)).reached("vector"));
+  assert.ok(
+    (await e.status(grant, space, event.operationId)).reached("vector"),
+  );
   const bad = await open(t, {
     reranker: {
       async rank() {
