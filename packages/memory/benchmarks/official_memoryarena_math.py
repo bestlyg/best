@@ -29,6 +29,7 @@ from openai import APIConnectionError, APIStatusError
 from best_memory.plugins.retrieval.passages import BeforeSectionFilter, SectionBoundary
 from benchmark_env import execution_environment
 import configured_candidate as candidate
+from generation_gate import GenerationGate
 from memoryarena_backend import TRAJECTORY_EPOCH, make_app, trajectory_timestamp
 from onnx_embedding import LocalE5
 from smoke import digest
@@ -43,6 +44,7 @@ JUDGE_TIMEOUT = 180
 JUDGE_RETRIES = 1
 # 对同一裁判请求最多尝试两次，给 SDK 的 Retry-After 预留 60 秒。
 ENVIRONMENT_TIMEOUT = 2 * JUDGE_TIMEOUT + 70
+MEMORY_TIMEOUT = 300
 ACTION_CHECKPOINT = "actions.json"
 ADVANCED_CONTROL = "best-memory-advanced"
 SDK_ARM = "best-memory-hybrid"
@@ -457,6 +459,7 @@ def main():
     parser.add_argument("--reasoning-thinking", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--reasoning-max-tokens", type=int, default=32768)
     parser.add_argument("--reasoning-timeout", type=int, default=900)
+    parser.add_argument("--generation-gate", type=Path, help="Initialized shared Qwen generation gate")
     args = parser.parse_args()
     if not (args.memory_profile or args.candidate_preset or args.candidate_config or args.candidate_factory):
         args.candidate_preset = candidate.QWEN_PRESET.name
@@ -474,6 +477,19 @@ def main():
     methods = (control, SDK_ARM)
     if args.paper_reserve and (args.split != "holdout" or not args.physics_dataset or args.smoke):
         parser.error("The sealed paper reserve requires the combined holdout panel")
+    if args.reasoning_max_tokens < 1 or args.reasoning_timeout < 1:
+        parser.error("Reasoning output budget and timeout must be positive")
+    gate = None
+    if args.generation_gate:
+        gate = GenerationGate(args.generation_gate, max_wait_seconds=max(args.reasoning_timeout, JUDGE_TIMEOUT))
+        try:
+            if int((gate.directory / "limit").read_text()) <= 0:
+                raise ValueError("Nonpositive generation limit")
+        except (OSError, ValueError):
+            parser.error("The shared generation gate requires a positive initialized limit")
+    admission_wait = gate.max_wait_seconds if gate else 0
+    environment_timeout = ENVIRONMENT_TIMEOUT + admission_wait
+    memory_timeout = MEMORY_TIMEOUT + admission_wait
     papers, panel = freeze_panel(args.dataset, args.panel, args.seed, physics_dataset=args.physics_dataset)
     if args.paper_reserve:
         panel = sealed_paper_panel(args.paper_reserve, args.panel, panel, papers)
@@ -482,8 +498,6 @@ def main():
         return
     if not all((args.output, args.base_url, args.model, args.embedding_dir)):
         parser.error("Output, model endpoint, model and embedding directory required")
-    if args.reasoning_max_tokens < 1 or args.reasoning_timeout < 1:
-        parser.error("Reasoning output budget and timeout must be positive")
     selected = select_shard(panel, args.split, args.smoke, args.shard_count, args.shard_index)
     if args.smoke and args.physics_dataset:
         selected.append(next(key for key in panel["dev"] if key.startswith("phys:")))
@@ -512,6 +526,8 @@ def main():
     args.output.parent.mkdir(parents=True, exist_ok=True)
     native_root = args.output.resolve().parent / f"{args.output.stem}-native-logs"
     native_root.mkdir(parents=True, exist_ok=True)
+    if gate:
+        gate.metrics = args.output.with_suffix(".generation.jsonl").resolve()
     protocol = {
         "evaluation": (candidate.evaluation(args, selection) if selection else
                        evaluation(args.memory_profile, args.model, args.embedding_dir, args.budget, args.limit,
@@ -525,7 +541,7 @@ def main():
         "provider_runtime": {"tool_selection_thinking": False, "reasoning_thinking": args.reasoning_thinking,
                              "judge_thinking": False, "timeout": 180, "client_retries": 0,
                              "judge_timeout": JUDGE_TIMEOUT, "judge_retries": JUDGE_RETRIES,
-                             "environment_timeout": ENVIRONMENT_TIMEOUT, "environment_post_retries": 0,
+                             "environment_timeout": environment_timeout, "environment_post_retries": 0,
                              "reasoning_max_tokens": args.reasoning_max_tokens,
                              "reasoning_timeout": args.reasoning_timeout},
         "budget": args.budget, "limit": args.limit, "reference_tokens": 120000,
@@ -540,6 +556,9 @@ def main():
             (Path(__file__).resolve().parents[1] / "src/best_memory").rglob("*.py")
         )).encode()).hexdigest(),
     }
+    if gate:
+        protocol["generation_gate"] = gate.identity
+        protocol["provider_runtime"].update(generation_admission_timeout=admission_wait, memory_timeout=memory_timeout)
     if args.physics_dataset:
         protocol["physics_dataset"] = PHYSICS_DATA_SHA
     if args.paper_reserve:
@@ -593,14 +612,14 @@ def main():
         logical_timestamps=True, delivery_filters=delivery_filters,
         configured=(args, selection, key) if selection else None,
         deliveries=trace["deliveries"][SDK_ARM] if trace else None,
-        on_delivery=capture_deliveries if trace else None,
+        on_delivery=capture_deliveries if trace else None, generation_gate=gate,
     )
     if control_args:
         applications[control] = make_app(
             embedding=embedding, budget=args.budget, limit=args.limit, timings=timings,
             token_budget=args.memory_token_budget, logical_timestamps=True, method=control,
             configured=(control_args, candidate.request(control_args), key),
-            deliveries=trace["deliveries"][control], on_delivery=capture_deliveries,
+            deliveries=trace["deliveries"][control], on_delivery=capture_deliveries, generation_gate=gate,
         )
     if trace:
         for name, assembly in trace["assemblies"].items():
@@ -616,11 +635,14 @@ def main():
 
     # 官方实际工具定义只公开 reasoning。拒绝未声明的 coding，避免执行模型生成的 Python。
     with openai.OpenAI(base_url=args.base_url, api_key=key, timeout=180, max_retries=0) as client, \
-         patch.object(openai, "OpenAI", return_value=GatewayChatClient(client, args.model, 8192, False)), \
+         patch.object(openai, "OpenAI", return_value=GatewayChatClient(
+             client, args.model, 8192, False, generation_gate=gate)), \
          patch.object(reasoning_backend, "OpenAI", return_value=GatewayChatClient(
-             client, args.model, args.reasoning_max_tokens, args.reasoning_thinking, args.reasoning_timeout)), \
+             client, args.model, args.reasoning_max_tokens, args.reasoning_thinking, args.reasoning_timeout,
+             generation_gate=gate)), \
          patch.object(judge_backend, "OpenAI", return_value=GatewayChatClient(
-             client.with_options(max_retries=JUDGE_RETRIES), args.model, 4096, False, JUDGE_TIMEOUT)), \
+             client.with_options(max_retries=JUDGE_RETRIES), args.model, 4096, False, JUDGE_TIMEOUT,
+             generation_gate=gate)), \
          patch.object(runner.EnvironmentClient, "step", step), \
          patch.object(runner.MathAgent, "execute_code", return_value="Unknown tool"), \
          serve(env_app) as env_url, \
@@ -631,8 +653,8 @@ def main():
             "agent": {"model_name": args.model, "temperature": 0.0, "max_tokens": 8192,
                       "backend": "openai", "base_url": args.base_url},
             "memory": {"session_wise_memory": True, "judge_result_in_memory": False,
-                       "timeout": 300},
-            "env": {"env_name": "math", "base_url": env_url, "timeout": ENVIRONMENT_TIMEOUT,
+                       "timeout": memory_timeout},
+            "env": {"env_name": "math", "base_url": env_url, "timeout": environment_timeout,
                     "env_config": {"model_name": args.model, "temperature": 1.0,
                                    "max_tokens": 4096, "backend": "openai", "base_url": args.base_url,
                                    "max_steps": 10}},

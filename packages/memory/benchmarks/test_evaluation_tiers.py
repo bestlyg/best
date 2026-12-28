@@ -1185,6 +1185,29 @@ class AdaptiveGenerationTests(unittest.IsolatedAsyncioTestCase):
             await asyncio.wait_for(asyncio.gather(run("new"), oldest), 2)
             self.assertEqual(admitted, ["oldest", "new"])
 
+    async def test_admission_timeout_does_not_consume_or_leak_a_slot(self):
+        from generation_gate import GenerationGate
+
+        with TemporaryDirectory() as directory:
+            shared = GenerationGate(directory)
+            shared.set_limit(1)
+            bounded = GenerationGate(directory, max_wait_seconds=0.02)
+
+            with shared.request():
+                with self.assertRaises(TimeoutError):
+                    with bounded.request():
+                        self.fail("saturated sync gate admitted another request")
+                with self.assertRaises(TimeoutError):
+                    async with bounded.request_async():
+                        self.fail("saturated async gate admitted another request")
+                self.assertFalse(shared.metrics.exists())
+
+            async with bounded.request_async():
+                await asyncio.sleep(0.03)
+            with bounded.request():
+                pass
+            self.assertEqual(len(shared.metrics.read_text().splitlines()), 3)
+
 
 class CandidateFormationRetryTests(unittest.IsolatedAsyncioTestCase):
     def test_shared_auxiliary_counts_require_confirmed_client_delivery(self):

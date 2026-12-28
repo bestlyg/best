@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager, contextmanager
 from fcntl import LOCK_EX, LOCK_NB, flock
 from hashlib import sha256
 import json
+from math import isfinite
 import os
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -15,10 +16,13 @@ from weakref import WeakValueDictionary
 class GenerationGate:
     """按实际在途请求计数。降载阻止新请求，已有请求可以正常完成。"""
 
-    def __init__(self, directory):
+    def __init__(self, directory, *, max_wait_seconds=None):
+        if max_wait_seconds is not None and (not isfinite(max_wait_seconds) or max_wait_seconds <= 0):
+            raise ValueError("Generation admission wait must be positive and finite")
         self.directory = Path(directory).resolve()
         self.identity = sha256(os.fsencode(self.directory)).hexdigest()
         self.metrics = self.directory / "generation.jsonl"
+        self.max_wait_seconds = max_wait_seconds
         self._async_admission: WeakValueDictionary[asyncio.AbstractEventLoop, asyncio.Lock] = WeakValueDictionary()
 
     def set_limit(self, limit, *, expected=None):
@@ -110,8 +114,14 @@ class GenerationGate:
     @contextmanager
     def request(self):
         """等待同步网关请求名额，耗时按获得名额后的实际调用计算。"""
+        deadline = None if self.max_wait_seconds is None else perf_counter() + self.max_wait_seconds
         while (slot := self._try_acquire()) is None:
-            sleep(0.1)
+            remaining = 0.1 if deadline is None else deadline - perf_counter()
+            if remaining <= 0:
+                raise TimeoutError("Shared generation admission timed out")
+            sleep(min(0.1, remaining))
+            if deadline is not None and perf_counter() >= deadline:
+                raise TimeoutError("Shared generation admission timed out")
         with self._measure(slot):
             yield
 
@@ -123,9 +133,10 @@ class GenerationGate:
         if admission is None:
             admission = asyncio.Lock()
             self._async_admission[loop] = admission
-        async with admission:
-            # 仅队首访问共享文件。锁只覆盖准入，已获准的网关调用仍可并发执行。
-            while (slot := self._try_acquire()) is None:
-                await asyncio.sleep(0.1)
+        async with asyncio.timeout(self.max_wait_seconds):
+            async with admission:
+                # 仅队首访问共享文件。锁只覆盖准入，已获准的网关调用仍可并发执行。
+                while (slot := self._try_acquire()) is None:
+                    await asyncio.sleep(0.1)
         with self._measure(slot):
             yield
