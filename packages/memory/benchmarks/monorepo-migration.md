@@ -1061,7 +1061,9 @@ LongMemEval-S 的第 **16–25** 题仍使用原冻结题序与同环境原生 M
 
 原生 MemOS OSS 的三个 `QdrantNotReady` 来自存储探针的 `ReadTimeout`。第 **23** 题写入 **556** 条来源记录，形成后调用 `/benchmark-storage` 超时。第 **24、25** 题在形成前超时，模型调用数均为 **0**。原失败回执 `longmem-native-history-16-25-frozen-EAGJxAq7/pilot/retrieval.json` 的 SHA-256 为 `b31c72c4891ac85e5d7ec4b729791009b25b2b6d9b386c782fabd08ac5f53b13`。
 
-恢复批次 `ts-longmemeval-native-storage-recovery.1rrEbuVa` 仅选原冻结题序第 **23–25** 题，使用独立的 Qdrant **1.15.3** 和 Neo4j **5.26.6**。MemOS OSS **2.0.36**、原生工作进程提交 `cc376fc`、**60 秒** Qdrant 时限、共享生成限流、模型及题单均沿用原轮。已逐项核对原生工作进程契约，并派发原生检索。评分入口 `4756c8a` 在三题候选归档闭合后执行同题双臂作答与离线复判。原队列与前七对的回执照常保留。恢复计划 `plan.json` 的 SHA-256 为 `a2e406a93b4d0af940a39fd7606dbb427bba61971d724fd86fe0ae25a50aef9d`，`worker-contract.json` 的 SHA-256 为 `a0cb7e931102e324ff8ba4142d4ab463eba3cda4544bfb64aff1142d24726085`。
+恢复批次 `ts-longmemeval-native-storage-recovery.1rrEbuVa` 仅选原冻结题序第 **23–25** 题，使用独立的 Qdrant **1.15.3** 和 Neo4j **5.26.6**。MemOS OSS **2.0.36**、原生工作进程提交 `cc376fc`、**60 秒** Qdrant 客户端时限、共享生成限流、模型及题单均沿用原轮。已逐项核对原生工作进程契约，检索入口 `4756c8a` 已进入形成并产生实际模型收件。原队列与前七对的回执照常保留。恢复计划 `plan.json` 的 SHA-256 为 `a2e406a93b4d0af940a39fd7606dbb427bba61971d724fd86fe0ae25a50aef9d`，`worker-contract.json` 的 SHA-256 为 `a0cb7e931102e324ff8ba4142d4ab463eba3cda4544bfb64aff1142d24726085`。
+
+`4756c8a` 的部分归档评分入口仅支持 LoCoMo。LongMemEval-S 补跑的双臂作答与离线复判已交给 `c0c90a5`，该入口已从第 **22** 题的真实部分快照复建候选入模正文。调度 `ts-longmemeval-native-recovery-scoring.bguaXkPQ` 等待第 **23–25** 题的两侧归档闭合，复核原生检索出站查询摘要后再调用模型。评分计划 `plan.json` 的 SHA-256 为 `bb7bf92fcf5d207877793eb9f0abfde87b1b457f14399397b01336bc78b58ce0`。
 
 #### PersonaMem-v2 常驻事实交付回放与原生配对
 
