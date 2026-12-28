@@ -648,6 +648,19 @@ python3 benchmarks/native_slice_ledger.py --coverage --paired-test --missing-pai
 
 `ts-infbench-native-window04.beslRK97/independent-native.json` SHA-256 为 `0a0242a4a17c990aea278ca312f5a659f1b98f9c15f27fce971bef4138d8e731`，同目录 `delivery-diagnostic.json` 为 `feaf488eaacdcaf84d19cad575c877cf5fa086f3d2adb6273576e9887f8631a0`。
 
+#### InfBench 摘要节点的原文摘录消融
+
+在 24 上沿用 `29901d2` 的 TypeScript 摘要树及原有生成、原生答题与判分配置。候选按冻结种子散列，从已归档的公开开发历史里依序取四份有摘要的历史，和上节同环境 MemOS 配对的前四份历史没有重叠。两臂共享同一份已形成的摘要树。摘录臂把交付后剩下的 **48,000** 字符预算均分给交付摘要覆盖的原始分块，依原顺序在相应摘要后附上原文开头，保留证据引用及位置顺序。选材仅使用分块正文、摘要证据链和预算。答题和原生裁判的提示词保持原样。
+
+| 交付 | 共同有效 / 计划 | 平均原生 F1 | 实际入模字符范围 |
+| --- | ---: | ---: | ---: |
+| 摘要树 | 4 / 4 | 7.59% | 28,512–36,252 |
+| 摘要树加原文摘录 | 4 / 4 | 19.13% | 47,952–47,980 |
+
+摘录臂高 **11.54** 个百分点，逐题 **3 胜、1 平、0 负**。共 **8** 个回答到达同一生成上限，仍取得完整官方判分。独立复核按固定摘要响应及官方分块复原 8 份入模请求，并逐份重放原生判分。这个小样回答的是原文摘录相对摘要树的收益。另取散列顺序的后续八份独立开发历史沿用原协议复测，默认交付仍使用摘要树，正式留出保持封存。
+
+原生试验目录为 `ts-infbench-tree-source-excerpts-screen.VvnFzYkr`。离线独立复核见 `ts-infbench-source-excerpts-verified.chrThOVz/verified.json`，原始计划 `plan.json` SHA-256 为 `6d10095c7459adddde0030995427e8e337edbd0130fef2437f05fd18047540f7`，`native.json` 为 `93de64a19517545062f5b6753effd79398d689bc50cef7a399a71e92cd9331c0`。八份开发历史的复测目录为 `ts-infbench-source-excerpts-transfer.Sa4CCLnH`。
+
 ### TypeScript FactCon 32K 单跳开发池结算（2026-12-28）
 
 在 24 上以提交 `7ef2424` 运行 Node v24.11.0 上的内置 `qwen38-27b@2.0.1`。同批原生 agentmemory 与候选共享辅助模型、生成限流、冻结题单和原生 SubEM 判分。100 道题来自一份公开开发历史。候选设置指纹为 `03f954c199f8375233e930350b2ba508031e01419988216bd447c6d565ba249f`。
