@@ -15,7 +15,7 @@ pageClass: api-reference api-detail
 
 类 · `import { VirtualFileSystem } from "best-sandbox"` · [源码](https://github.com/bestlyg/best/blob/main/packages/sandbox/typescript/src/vfs.mts#L89)
 
-**方法索引**　[`constructor`](#virtualfilesystem-constructor) · [`mount`](#virtualfilesystem-mount) · [`unmount`](#virtualfilesystem-unmount) · [`listDir`](#virtualfilesystem-listdir) · [`readRange`](#virtualfilesystem-readrange) · [`stat`](#virtualfilesystem-stat) · [`find`](#virtualfilesystem-find) · [`download`](#virtualfilesystem-download) · [`upload`](#virtualfilesystem-upload) · [`readFile`](#virtualfilesystem-readfile) · [`writeFile`](#virtualfilesystem-writefile) · [`commit`](#virtualfilesystem-commit) · [`mkdir`](#virtualfilesystem-mkdir) · [`remove`](#virtualfilesystem-remove) · [`rename`](#virtualfilesystem-rename) · [`snapshot`](#virtualfilesystem-snapshot) · [`restore`](#virtualfilesystem-restore)
+**方法索引**　[`constructor`](#virtualfilesystem-constructor) · [`mount`](#virtualfilesystem-mount) · [`unmount`](#virtualfilesystem-unmount) · [`iterDir`](#virtualfilesystem-iterdir) · [`listDir`](#virtualfilesystem-listdir) · [`readRange`](#virtualfilesystem-readrange) · [`stat`](#virtualfilesystem-stat) · [`find`](#virtualfilesystem-find) · [`searchCandidates`](#virtualfilesystem-searchcandidates) · [`download`](#virtualfilesystem-download) · [`upload`](#virtualfilesystem-upload) · [`readFile`](#virtualfilesystem-readfile) · [`writeFile`](#virtualfilesystem-writefile) · [`commit`](#virtualfilesystem-commit) · [`mkdir`](#virtualfilesystem-mkdir) · [`remove`](#virtualfilesystem-remove) · [`rename`](#virtualfilesystem-rename) · [`snapshot`](#virtualfilesystem-snapshot) · [`restore`](#virtualfilesystem-restore)
 
 ## `constructor`
 
@@ -39,6 +39,13 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="virtualfilesystem-unmount" data-path="unmount" href="#virtualfilesystem-unmount"><code>unmount()</code></a><br><code class="api-type">void</code><br><small>方法返回</small> | 解除独立文件树的顶层挂载。已创建的会话保留原绑定。 |
 | <a class="api-member" id="virtualfilesystem-unmount-target" data-path="unmount.target" href="#virtualfilesystem-unmount-target"><code>target</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 已挂载的顶层绝对路径。 |
+
+## `iterDir`
+
+| [`VirtualFileSystem`](#virtualfilesystem) · `iterDir` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="virtualfilesystem-iterdir" data-path="iterDir" href="#virtualfilesystem-iterdir"><code>iterDir()</code></a><br><code class="api-type">AsyncIterable&lt;VolumeEntry&gt;</code><br><small>方法返回</small> | 按卷提供的顺序流式枚举目录。挂载变更或会话关闭后停止读取。 |
+| <a class="api-member" id="virtualfilesystem-iterdir-path" data-path="iterDir.path" href="#virtualfilesystem-iterdir-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 含挂载名的逻辑绝对路径，例如 /workspace/report.txt。不能包含空段、点段或反斜线。 |
 
 ## `listDir`
 
@@ -68,12 +75,23 @@ pageClass: api-reference api-detail
 
 | [`VirtualFileSystem`](#virtualfilesystem) · `find` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="virtualfilesystem-find" data-path="find" href="#virtualfilesystem-find"><code>find()</code></a><br><code class="api-type">Promise&lt;string&#91;&#93;&gt;</code><br><small>方法返回</small> | 返回可见候选文件的绝对路径。索引只做预筛选，调用方须复核匹配。 |
+| <a class="api-member" id="virtualfilesystem-find" data-path="find" href="#virtualfilesystem-find"><code>find()</code></a><br><code class="api-type">Promise&lt;string&#91;&#93;&gt;</code><br><small>方法返回</small> | 返回符合 glob 的可见文件路径。内容提示交给卷索引，调用方可再核实正文。 |
 | <a class="api-member" id="virtualfilesystem-find-path" data-path="find.path" href="#virtualfilesystem-find-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 含挂载名的逻辑绝对路径，例如 /workspace/report.txt。不能包含空段、点段或反斜线。 |
 | <a class="api-member" id="virtualfilesystem-find-glob" data-path="find.glob" href="#virtualfilesystem-find-glob"><code>glob</code></a><br><code class="api-type">string</code><br><small>参数 · 可选 · 默认 `"**/*"`</small> | 提供给卷索引的路径模式。 |
 | <a class="api-member" id="virtualfilesystem-find-pattern" data-path="find.pattern" href="#virtualfilesystem-find-pattern"><code>pattern</code></a><br><code class="api-type">string</code><br><small>参数 · 可选</small> | 提供给卷索引的内容模式。 |
 | <a class="api-member" id="virtualfilesystem-find-limit" data-path="find.limit" href="#virtualfilesystem-find-limit"><code>limit</code></a><br><code class="api-type">number</code><br><small>参数 · 可选 · 默认 `4096`</small> | 访问条目上限，默认 4096。 |
 | <a class="api-member" id="virtualfilesystem-find-signal" data-path="find.signal" href="#virtualfilesystem-find-signal"><code>signal</code></a><br><code class="api-type">AbortSignal</code><br><small>参数 · 可选</small> | 中止候选遍历。 |
+
+## `searchCandidates`
+
+| [`VirtualFileSystem`](#virtualfilesystem) · `searchCandidates` | 作用与约束 |
+| --- | --- |
+| <a class="api-member" id="virtualfilesystem-searchcandidates" data-path="searchCandidates" href="#virtualfilesystem-searchcandidates"><code>searchCandidates()</code></a><br><code class="api-type">Promise&lt;string&#91;&#93;&gt;</code><br><small>方法返回</small> | 返回预算内的可见候选。需要最终匹配时使用 find 或自行过滤。 |
+| <a class="api-member" id="virtualfilesystem-searchcandidates-path" data-path="searchCandidates.path" href="#virtualfilesystem-searchcandidates-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 含挂载名的逻辑绝对路径，例如 /workspace/report.txt。不能包含空段、点段或反斜线。 |
+| <a class="api-member" id="virtualfilesystem-searchcandidates-glob" data-path="searchCandidates.glob" href="#virtualfilesystem-searchcandidates-glob"><code>glob</code></a><br><code class="api-type">string</code><br><small>参数 · 可选 · 默认 `"**/*"`</small> | 提供给卷索引的文件名提示。 |
+| <a class="api-member" id="virtualfilesystem-searchcandidates-pattern" data-path="searchCandidates.pattern" href="#virtualfilesystem-searchcandidates-pattern"><code>pattern</code></a><br><code class="api-type">string</code><br><small>参数 · 可选</small> | 提供给卷索引的内容提示。 |
+| <a class="api-member" id="virtualfilesystem-searchcandidates-limit" data-path="searchCandidates.limit" href="#virtualfilesystem-searchcandidates-limit"><code>limit</code></a><br><code class="api-type">number</code><br><small>参数 · 可选 · 默认 `4096`</small> | 访问条目上限，默认 4096。 |
+| <a class="api-member" id="virtualfilesystem-searchcandidates-signal" data-path="searchCandidates.signal" href="#virtualfilesystem-searchcandidates-signal"><code>signal</code></a><br><code class="api-type">AbortSignal</code><br><small>参数 · 可选</small> | 中止候选遍历。 |
 
 ## `download`
 
@@ -170,6 +188,7 @@ export declare class VirtualFileSystem extends BaseFileSystem {
   /** Add a top-level mount to a standalone view. Existing sessions retain their bindings. */
   mount(target: string, source: Volume): void;
   unmount(target: string): void;
+  iterDir(path: string): AsyncIterable<VolumeEntry>;
   listDir(path: string, limit?: number): Promise<VolumeEntry[]>;
   readRange(
     path: string,
@@ -177,8 +196,15 @@ export declare class VirtualFileSystem extends BaseFileSystem {
     length: number,
   ): Promise<Uint8Array<ArrayBuffer>>;
   stat(path: string): Promise<VolumeFileStat>;
-  /** Candidates for host tools which check the final match. */
+  /** Return file paths matching the glob. */
   find(
+    path: string,
+    glob?: string,
+    pattern?: string,
+    limit?: number,
+    signal?: AbortSignal,
+  ): Promise<string[]>;
+  searchCandidates(
     path: string,
     glob?: string,
     pattern?: string,

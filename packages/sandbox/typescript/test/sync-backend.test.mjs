@@ -2,7 +2,7 @@ import { workMounts } from "./mounts.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Sandbox, SyncBackend } from "../dist/index.mjs";
-import { MemoryVolume } from "best-vfs";
+import { MemoryVolume, VolumeCapabilities } from "best-vfs";
 
 test("sync job uses a filtered view and commits explicit changes", async (t) => {
   const backend = new SyncBackend(async (job, signal) => {
@@ -128,4 +128,77 @@ test("sync cancellation reaches the service", { timeout: 3000 }, async (t) => {
   assert(s.cancel("job"));
   await assert.rejects(call);
   await assert.rejects(s.vfs.readFile("/workspace/late"));
+});
+
+test("manual write-back resumes at the first unapplied operation", async (t) => {
+  let fails = true;
+  let runs = 0;
+  const writes = [];
+  class TemporaryFailure extends MemoryVolume {
+    async commit(path, value, options) {
+      if (path === "b" && fails) {
+        fails = false;
+        throw Error("temporarily unavailable");
+      }
+      const version = await super.commit(path, value, options);
+      writes.push(path);
+      return version;
+    }
+  }
+  const volume = new TemporaryFailure({ a: "1", b: "2" }, {
+    capabilities: VolumeCapabilities.readWrite(),
+  });
+  const backend = new SyncBackend(async () => {
+    runs++;
+    return { exitCode: 0, files: { "/work/a": Buffer.from("A"), "/work/b": Buffer.from("B") } };
+  });
+  const box = Sandbox.create({ backend, workspaceCommit: "manual", mounts: { "/work": volume } });
+  t.after(() => box.close());
+  const session = await box.spawn();
+  await session.bash("job");
+  await assert.rejects(session.commit(), /temporarily unavailable/);
+  assert.deepEqual(session.lastSync.pending, ["/work/b"]);
+  await session.commit();
+  assert.equal(session.lastSync.status, "committed");
+  assert.deepEqual(writes, ["a", "b"]);
+  assert.equal(runs, 1);
+});
+
+test("aliased paths conflict before any write-back", async (t) => {
+  const volume = new MemoryVolume({ a: "original" }, {
+    capabilities: VolumeCapabilities.readWrite(),
+  });
+  const backend = new SyncBackend(async () => ({
+    exitCode: 0, files: { "/left/a": Buffer.from("one"), "/right/a": Buffer.from("two") },
+  }));
+  const box = Sandbox.create({ backend, mounts: { "/left": volume, "/right": volume } });
+  t.after(() => box.close());
+  const session = await box.spawn();
+  await assert.rejects(session.bash("job"), /Version conflict/);
+  assert.deepEqual(session.lastSync.conflicts, ["/right/a"]);
+  assert.equal(await session.vfs.readFile("/left/a"), "original");
+});
+
+test("a provider that loses the reply after writing leaves an unknown result", async (t) => {
+  let writes = 0;
+  class MissingReply extends MemoryVolume {
+    async commit(path, value, options) {
+      await super.commit(path, value, options);
+      writes++;
+      throw Error("reply lost");
+    }
+  }
+  const volume = new MissingReply({ a: "before" }, { capabilities: VolumeCapabilities.readWrite() });
+  const backend = new SyncBackend(async () => ({
+    exitCode: 0, files: { "/work/a": Buffer.from("after") },
+  }));
+  const box = Sandbox.create({ backend, workspaceCommit: "manual", mounts: { "/work": volume } });
+  t.after(() => box.close());
+  const session = await box.spawn();
+  await session.bash("job");
+  await assert.rejects(session.commit(), /Commit outcome unknown/);
+  assert.deepEqual(session.lastSync.unknown, ["/work/a"]);
+  await assert.rejects(session.commit(), /Commit outcome unknown/);
+  assert.equal(writes, 1);
+  assert.equal(await session.vfs.readFile("/work/a"), "after");
 });

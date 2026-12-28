@@ -98,6 +98,7 @@ export interface WorkspaceSyncResult {
   readonly deleted: readonly string[];
   readonly pending: readonly string[];
   readonly conflicts: readonly string[];
+  readonly unknown: readonly string[];
   readonly sentBytes: number;
   readonly receivedBytes: number;
 }
@@ -107,6 +108,7 @@ export class StagedFiles {
   private deleted: string[] = [];
   private conflicts: string[] = [];
   private pending = new Map<string, boolean>();
+  private checkpoint = new Map<string, { op: string; version?: string }>();
   report(status: WorkspaceSyncResult["status"]): WorkspaceSyncResult {
     return Object.freeze({
       status,
@@ -115,6 +117,7 @@ export class StagedFiles {
       deleted: Object.freeze([...this.deleted]),
       pending: Object.freeze([...this.pending.keys()]),
       conflicts: Object.freeze([...this.conflicts]),
+      unknown: Object.freeze([...this.checkpoint].flatMap(([path, step]) => step.op === "unknown" ? [path] : [])),
       sentBytes: this.transfer?.sentBytes ?? 0,
       receivedBytes: this.transfer?.receivedBytes ?? 0,
     });
@@ -208,8 +211,9 @@ export class StagedFiles {
       signal,
       this.transfer,
       (path, op) => {
-        if (op === "conflict") this.conflicts.push(path);
-        else if (op === "delete" || op === "rmdir") {
+        if (op === "conflict") {
+          if (!this.conflicts.includes(path)) this.conflicts.push(path);
+        } else if (op === "delete" || op === "rmdir") {
           this.deleted.push(path);
           if (!this.pending.get(path)) this.pending.delete(path);
         } else {
@@ -217,6 +221,7 @@ export class StagedFiles {
           this.pending.delete(path);
         }
       },
+      this.checkpoint,
     );
   }
 }

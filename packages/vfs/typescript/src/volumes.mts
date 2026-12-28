@@ -168,6 +168,8 @@ export abstract class Volume {
   ): Promise<string> {
     throw Error("Write denied");
   }
+  /** Optional atomic compare-and-delete supplied by the provider. */
+  unlinkIfVersion?(path: string, version: string): Promise<void>;
   async unlink(path: string): Promise<void> {
     throw Error("Remove denied");
   }
@@ -313,6 +315,19 @@ export class MemoryVolume extends Volume {
       throw Error("Version conflict");
     dir.set(name, new Uint8Array(content));
     return sha256Digest(content);
+  }
+  override async unlinkIfVersion(path: string, version: string) {
+    if (!this.capabilities.delete) throw Error("Permission denied");
+    const [dir, name] = this.parent(path);
+    const old = dir.get(name);
+    if (
+      !old ||
+      (await sha256Digest(old)) !== version ||
+      this.parent(path)[0] !== dir ||
+      dir.get(name) !== old
+    )
+      throw Error("Version conflict");
+    dir.delete(name);
   }
   override async unlink(path: string) {
     if (!this.capabilities.delete) throw Error("Permission denied");

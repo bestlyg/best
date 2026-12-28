@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from best_vfs._snapshot import INLINE_LIMIT
+from best_vfs.extension import INLINE_LIMIT
 from ._workspace import Transfer, encoded_size
 from .config import ResourceLimits
 from .models import WorkspaceSyncResult
@@ -98,6 +98,7 @@ class StagedFiles:
         self.written = []
         self.deleted = []
         self.pending = {}
+        self.checkpoint = {}
         self.conflicts = []
         self.original = {}
         self.updates = {}
@@ -174,11 +175,13 @@ class StagedFiles:
             tuple(self.conflicts),
             self.transfer.sent_bytes if self.transfer else 0,
             self.transfer.received_bytes if self.transfer else 0,
+            tuple(path for path, step in self.checkpoint.items() if step[0] == "unknown"),
         )
 
     def progress(self, path, operation):
         if operation == "conflict":
-            self.conflicts.append(path)
+            if path not in self.conflicts:
+                self.conflicts.append(path)
         elif operation in ("delete", "rmdir"):
             self.deleted.append(path)
             if not self.pending[path]:
@@ -189,5 +192,5 @@ class StagedFiles:
 
     async def commit(self):
         await self.vfs._publish(
-            self.updates, self.original, self.transfer, self.progress
+            self.updates, self.original, self.transfer, self.progress, self.checkpoint
         )

@@ -91,6 +91,46 @@ async def test_sync_report_manual_conflict():
     await box.close()
 
 
+async def test_manual_commit_can_resume_without_replaying_a_confirmed_write():
+    writes = []
+
+    class Intermittent(vfs.MemoryVolume):
+        fail = True
+
+        async def commit(self, path, content, *, version):
+            if path == "b" and self.fail:
+                self.fail = False
+                raise OSError("temporary write failure")
+            result = await super().commit(path, content, version=version)
+            writes.append(path)
+            return result
+
+    volume = Intermittent(
+        {"a": b"1", "b": b"2"}, capabilities=vfs.VolumeCapabilities.read_write()
+    )
+    calls = []
+
+    async def run(job):
+        calls.append(job)
+        return b.SyncResult(exit_code=0, files={"/work/a": b"A", "/work/b": b"B"})
+
+    box = b.Sandbox.create(
+        backend=b.SyncBackend(run), mounts={"/work": volume}, workspace_commit="manual"
+    )
+    try:
+        async with box.spawn() as session:
+            await session.bash("job")
+            with pytest.raises(OSError, match="temporary write failure"):
+                await session.commit()
+            assert session.last_sync.pending == ("/work/b",)
+            await session.commit()
+            assert session.last_sync.complete
+            assert writes == ["a", "b"]
+            assert len(calls) == 1
+    finally:
+        await box.close()
+
+
 async def test_batch_directory_cache(tmp_path):
     path = tmp_path / "db"
     writer = vfs.DatabaseVolume(path, "n", capabilities=vfs.VolumeCapabilities.read_write())

@@ -255,14 +255,17 @@ export class DatabaseVolume extends StreamVolume {
   override async mkdir(path: string) {
     await this.save(path, null, null, "mkdir");
   }
-  private async remove(path: string, directory: boolean) {
+  private async remove(path: string, directory: boolean, version?: string) {
     await this.run(
-      { op: "remove", path: validateVolumePath(path), directory },
+      { op: "remove", path: validateVolumePath(path), directory, version },
       directory ? "rmdir" : "delete",
     );
   }
   override async unlink(path: string) {
     await this.remove(path, false);
+  }
+  override async unlinkIfVersion(path: string, version: string) {
+    await this.remove(path, false, version);
   }
   override async rmdir(path: string) {
     await this.remove(path, true);

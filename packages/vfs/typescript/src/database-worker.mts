@@ -19,7 +19,7 @@ export type Operation =
       data: Uint8Array | null;
       version: string | null;
     }
-  | { op: "remove"; path: string; directory: boolean }
+  | { op: "remove"; path: string; directory: boolean; version?: string }
   | { op: "rename"; path: string; target: string };
 export type Query = {
   file: string;
@@ -161,7 +161,10 @@ function execute(db: DatabaseSync, ns: string, q: Operation) {
       return token;
     }
     case "remove": {
-      if (info(path).isDir !== q.directory) throw Error("Wrong entry type");
+      const entry = info(path);
+      if (entry.isDir !== q.directory) throw Error("Wrong entry type");
+      if (q.version !== undefined && entry.version !== q.version)
+        throw Error("Version conflict");
       if (
         q.directory &&
         db

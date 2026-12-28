@@ -39,7 +39,7 @@ from .plugins import (
 )
 from .runtimes import RuntimeKind
 from .vfs import VirtualFileSystem, _file, _merge_mounts
-from best_vfs.views import _storage_paths
+from best_vfs.extension import storage_paths as _storage_paths
 from .volumes import DirectoryVolume
 from best_vfs import VOLUME_MAX_BYTES, Volume, VolumeCapabilities, VolumeMounts
 

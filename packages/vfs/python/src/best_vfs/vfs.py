@@ -83,6 +83,7 @@ class VirtualFileSystem:
             raise TypeError("Expected VfsPermissions")
         self._permissions = permissions or VfsPermissions()
         self._volumes = _merge_mounts(mounts)
+        self._mount_revisions = {}
         self._fallback = 8 << 20
 
     def _bindings(self) -> VolumeMounts:
@@ -90,12 +91,31 @@ class VirtualFileSystem:
 
     def mount(self, target: str, source: Volume) -> None:
         _add_mount(self._volumes, target, source)
+        self._mark_mount_changed(target)
 
     def unmount(self, target: str) -> None:
         """Remove the binding. The owner remains responsible for the volume."""
         if target not in self._volumes:
             raise ValueError("Unknown mount")
         del self._volumes[target]
+        self._mark_mount_changed(target)
+
+    def _mark_mount_changed(self, root):
+        if root in self._volumes:
+            self._mount_revisions[root] = object()
+        else:
+            self._mount_revisions.pop(root, None)
+
+    def _pin_mount(self, root):
+        volume, revision = self._volumes.get(root), self._mount_revisions.get(root)
+
+        def guard():
+            if volume is not self._volumes.get(
+                root
+            ) or revision is not self._mount_revisions.get(root):
+                raise RuntimeError("Mount changed during file operation")
+
+        return guard
 
     def _resolve(self, path, op):
         """Check both permissions and provider capabilities before returning a volume-relative path."""
@@ -139,7 +159,10 @@ class VirtualFileSystem:
     async def iterdir(self, path: str):
         """Stream visible children in provider order."""
         if path == "/":
-            for item in await self.listdir(path):
+            roots = await self.listdir(path)
+            pins = [self._pin_mount("/" + item.name) for item in roots]
+            for guard, item in zip(pins, roots, strict=True):
+                guard()
                 yield item
             return
         async for entry in self._entries(path):
@@ -147,6 +170,7 @@ class VirtualFileSystem:
 
     async def _entries(self, path, charge=None, batch=None):
         v, p = self._resolve(path, "listdir")
+        guard = self._pin_mount("/" + _file(path)[0])
         seen = set()
 
         async def supplied():
@@ -162,6 +186,7 @@ class VirtualFileSystem:
         )
         try:
             async for entry in entries:
+                guard()
                 if not isinstance(entry, VolumeEntry) or entry.name in seen:
                     raise ValueError("Invalid directory entry")
                 if charge:
@@ -222,14 +247,21 @@ class VirtualFileSystem:
         limit: int = 4096,
     ) -> list[str]:
         """Match paths relative to the starting directory. Pattern is a provider hint only."""
-        validate_volume_path(glob)
-        if len(glob) > 512:
-            raise ValueError("Glob is too long")
-        files = await self._candidates(path, glob, pattern, limit)
+        files = await self.search_candidates(path, glob, pattern, limit)
         prefix = path.rstrip("/") + "/"
         return sorted(f for f in files if matches(f[len(prefix) :], glob))
 
-    async def _candidates(self, path, glob, pattern, limit):
+    async def search_candidates(
+        self,
+        path: str,
+        glob: str = "**/*",
+        pattern: str | None = None,
+        limit: int = 4096,
+    ) -> list[str]:
+        """Enumerate bounded candidates using the provider's search hints."""
+        validate_volume_path(glob)
+        if len(glob) > 512:
+            raise ValueError("Glob is too long")
         if type(limit) is not int or not 1 <= limit <= 100000:
             raise ValueError("Invalid search limit")
         remaining, budget = limit, 4 << 20
@@ -247,8 +279,14 @@ class VirtualFileSystem:
             if path != "/"
             else ["/" + e.name for e in await self.listdir("/", limit)]
         )
+        guards = {
+            root: self._pin_mount(root)
+            for root in {"/" + _file(path)[0] for path in queue}
+        }
         while queue:
             directory = queue.pop()
+            guard = guards["/" + _file(directory)[0]]
+            guard()
             v, p = self._resolve(directory, "listdir")
             # A composite's children may have independent indexes. The original
             # glob is relative to the search root, not to the child directory.
@@ -258,6 +296,7 @@ class VirtualFileSystem:
             if indexed is not None:
                 try:
                     async for candidate in indexed:
+                        guard()
                         full = directory + "/" + validate_volume_path(candidate)
                         charge(full)
                         if not self._permissions.denies(full):
@@ -290,13 +329,20 @@ class VirtualFileSystem:
         if type(chunk_bytes) is not int or not 1 <= chunk_bytes <= VOLUME_MAX_BYTES:
             raise ValueError("Invalid chunk size")
         v, _ = _reader(*self._resolve(path, "read"))
+        guard = self._pin_mount("/" + _file(path)[0])
         if v.range_mode == "whole":
             data = await self.download(path, max_bytes=self._fallback)
             for offset in range(0, len(data), chunk_bytes):
+                guard()
                 yield data[offset : offset + chunk_bytes]
             return
         offset = 0
-        while data := await self.read_range(path, offset, chunk_bytes):
+        while True:
+            guard()
+            data = await self.read_range(path, offset, chunk_bytes)
+            guard()
+            if not data:
+                return
             yield data
             offset += len(data)
 
@@ -321,6 +367,7 @@ class VirtualFileSystem:
         v = self._volumes.get("/" + parts[0])
         if v is None or self._permissions.denies(path, True):
             raise PermissionError(path)
+        guard = self._pin_mount("/" + parts[0])
         token = None
         if not exclusive and v.capabilities.write:
             try:
@@ -329,6 +376,7 @@ class VirtualFileSystem:
                     raise ValueError("Writable file requires version")
             except FileNotFoundError:
                 pass
+        guard()
         return await self.commit(path, data, version=token)
 
     async def write_file(self, path, text, **kwargs):
@@ -364,11 +412,15 @@ class VirtualFileSystem:
         if root not in self._volumes:
             raise ValueError("Unknown mount")
         v = self._volumes[root]
+        needs_version = v.capabilities.write or v.capabilities.delete
         tree = {}
         versions = {}
         budget = SnapshotBudget()
 
+        guard = self._pin_mount(root)
+
         async def visit(path):
+            guard()
             async for entry in self._entries(path):
                 full = path + "/" + entry.name
                 rel = full[len(root) + 1 :]
@@ -380,16 +432,18 @@ class VirtualFileSystem:
                     limit = budget.allowance(entry.size or 0)
                     version = entry.version
                     if (
-                        v.capabilities.write
+                        needs_version
                         and not version
                         and type(v).stat is not Volume.stat
                     ):
                         info = await v.stat(rel)
                         budget.allowance(info.size or 0)
                         version = info.version
+                    guard()
                     data = await self.download(full, max_bytes=limit)
+                    guard()
                     budget.charge(len(data))
-                    if v.capabilities.write:
+                    if needs_version:
                         versions[rel] = (
                             sha256_digest(data)
                             if not version and type(v).stat is Volume.stat
@@ -398,6 +452,7 @@ class VirtualFileSystem:
                     tree[rel] = base64.b64encode(data).decode()
 
         await visit(root)
+        guard()
         return tree, versions
 
     async def snapshot(self, mount: str) -> bytes:
@@ -412,78 +467,189 @@ class VirtualFileSystem:
                 )
         return buf.getvalue()
 
-    async def _restore_tree(self, changes, original):
-        """Validate the staged diff before writing. Each commit is independent and failures can leave partial changes."""
-        pending = []
+    async def _apply_diff(
+        self,
+        changes,
+        original,
+        *,
+        load=None,
+        progress=None,
+        checkpoint=None,
+        check=None,
+    ):
+        """Apply a validated tree. A caller can retain per-path progress for a manual retry."""
+        checkpoint = {} if checkpoint is None else checkpoint
+        jobs = []
+        targets = {}
+        missing = object()
+
+        def conflict(path):
+            if progress:
+                progress(path, "conflict")
+            raise FileExistsError(f"Version conflict: {path}")
+
+        async def stat(volume, key):
+            try:
+                return await volume.stat(key)
+            except FileNotFoundError:
+                return None
+
         for name, after in changes.items():
             root = "/" + name
+            guard = self._pin_mount(root)
             before, versions = original[name]
-            for rel in sorted(set(before) | set(after)):
-                validate_volume_path(rel)
-                if rel in before and rel in after and before[rel] == after[rel]:
+            for path in sorted(set(before) | set(after)):
+                validate_volume_path(path)
+                prev, now = before.get(path, missing), after.get(path, missing)
+                if prev == now:
                     continue
-                logical = root + "/" + rel
+                logical = root + "/" + path
                 replacing = (
-                    rel in before
-                    and rel in after
-                    and (before[rel] is None or after[rel] is None)
+                    prev is not missing
+                    and now is not missing
+                    and (prev is None or now is None)
                 )
+                remove = "rmdir" if prev is None else "delete"
+                if now is missing:
+                    operation = remove
+                elif now is None:
+                    operation = "mkdir"
+                else:
+                    operation = "create" if prev is missing or replacing else "write"
+                volume, key = self._resolve(logical, operation)
                 if replacing:
-                    remove = "rmdir" if before[rel] is None else "delete"
-                    v, p = self._resolve(root + "/" + rel, remove)
-                    if remove == "delete" and (
-                        not versions.get(rel)
-                        or (await v.stat(p)).version != versions[rel]
+                    self._resolve(logical, remove)
+                bound = targets.setdefault(id(volume), {})
+                for alias, keys in bound.items():
+                    if alias != root and any(
+                        key == other
+                        or key.startswith(other + "/")
+                        or other.startswith(key + "/")
+                        for other in keys
                     ):
-                        raise FileExistsError("Version conflict")
-                    pending.append((remove, v, p, b"", None, logical))
-                op = (
-                    ("rmdir" if before[rel] is None else "delete")
-                    if rel not in after
-                    else (
-                        "mkdir"
-                        if after[rel] is None
-                        else ("write" if rel in before and not replacing else "create")
+                        conflict(logical)
+                bound.setdefault(root, set()).add(key)
+                version = versions.get(path)
+                if replacing:
+                    jobs.append((remove, volume, key, logical, version, None, guard))
+                data = None
+                if operation in ("write", "create"):
+                    data = (
+                        load(logical) if load else base64.b64decode(now, validate=True)
                     )
-                )
-                v, p = self._resolve(root + "/" + rel, op)
-                if op in ("write", "delete") and (
-                    (await v.stat(p)).version != versions.get(rel)
-                    or not versions.get(rel)
-                ):
-                    raise FileExistsError("Version conflict")
-                data = (
-                    base64.b64decode(after[rel], validate=True)
-                    if op in ("write", "create")
-                    else b""
-                )
-                if len(data) > VOLUME_MAX_BYTES:
-                    raise ValueError("File too large")
-                pending.append(
-                    (op, v, p, data, None if replacing else versions.get(rel), logical)
-                )
-        for op, v, p, data, version, logical in sorted(
-            pending,
-            key=lambda t: (
-                {"delete": 0, "rmdir": 1, "mkdir": 2}.get(t[0], 3),
-                len(t[2]) * (-1 if t[0] == "rmdir" else 1),
-            ),
-        ):
-            if op == "mkdir":
-                await v.mkdir(p)
-            elif op == "rmdir":
-                await v.rmdir(p)
-            elif op == "delete":
-                await v.unlink(p)
-            else:
-                await v.commit(p, data, version=version)
+                    if len(data) > VOLUME_MAX_BYTES:
+                        raise ValueError("File too large")
+                jobs.append((operation, volume, key, logical, version, data, guard))
+
+        verified = set()
+        for op, volume, key, logical, version, _, guard in jobs:
+            if check:
+                check()
+            guard()
+            if logical in checkpoint:
+                previous, written = checkpoint[logical]
+                if previous == "unknown":
+                    raise RuntimeError(f"Commit outcome unknown: {logical}")
+                if logical not in verified:
+                    info = await stat(volume, key)
+                    guard()
+                    if previous == "mkdir":
+                        valid = info is not None and info.is_dir
+                    elif previous in ("rmdir", "delete"):
+                        valid = info is None
+                    else:
+                        valid = (
+                            info is not None
+                            and written is not None
+                            and info.version == written
+                        )
+                    if not valid:
+                        conflict(logical)
+                    verified.add(logical)
+                if previous == op or op in ("delete", "rmdir"):
+                    continue
+            if op in ("write", "delete"):
+                info = await stat(volume, key) if version else None
+                if info is None or info.version != version:
+                    conflict(logical)
+                guard()
+
+        def order(job):
+            op, _, key, *_ = job
+            return {"delete": 0, "rmdir": 1, "mkdir": 2}.get(op, 3), len(key) * (
+                -1 if op == "rmdir" else 1
+            )
+
+        for op, volume, key, logical, version, data, guard in sorted(jobs, key=order):
+            if check:
+                check()
+            guard()
+            if logical in checkpoint and (
+                checkpoint[logical][0] == op or op in ("delete", "rmdir")
+            ):
+                continue
+            written = None
+            try:
+                if op == "mkdir":
+                    await volume.mkdir(key)
+                elif op == "rmdir":
+                    await volume.rmdir(key)
+                elif op == "delete":
+                    conditional = getattr(volume, "unlink_if_version", None)
+                    inherited = (
+                        isinstance(volume, MemoryVolume)
+                        and type(volume).unlink is not MemoryVolume.unlink
+                        and type(volume).unlink_if_version
+                        is MemoryVolume.unlink_if_version
+                    )
+                    if conditional and not inherited:
+                        await conditional(key, version)
+                    else:
+                        info = await stat(volume, key)
+                        if info is None or info.version != version:
+                            raise FileExistsError("Version conflict")
+                        guard()
+                        if check:
+                            check()
+                        await volume.unlink(key)
+                else:
+                    written = await volume.commit(
+                        key, data, version=version if op == "write" else None
+                    )
+            except FileExistsError:
+                conflict(logical)
+            except Exception as error:
+                # Retry only when the original state can still be verified.
+                try:
+                    info = await stat(volume, key)
+                    if op in ("write", "delete"):
+                        unchanged = (
+                            info is not None
+                            and version is not None
+                            and info.version == version
+                        )
+                    elif op == "rmdir":
+                        unchanged = info is not None and info.is_dir
+                    else:
+                        unchanged = info is None
+                except Exception:
+                    unchanged = False
+                if not unchanged:
+                    checkpoint[logical] = ("unknown", None)
+                    raise RuntimeError(f"Commit outcome unknown: {logical}") from error
+                raise
+            checkpoint[logical] = (op, written)
+            if progress:
+                progress(logical, op)
 
     async def restore(self, data: bytes, *, mount: str, replace: bool = False) -> None:
         """Restore a validated ZIP to one mount, optionally replacing its visible contents."""
         if self._permissions.denies(mount, True):
             raise PermissionError(mount)
         tree = unpack(data)
+        guard = self._pin_mount(mount)
         previous = await self._snapshot_tree(mount)
+        guard()
         if previous[0] and replace is not True:
             raise FileExistsError("Mount is not empty")
-        await self._restore_tree({mount[1:]: tree}, {mount[1:]: previous})
+        await self._apply_diff({mount[1:]: tree}, {mount[1:]: previous})

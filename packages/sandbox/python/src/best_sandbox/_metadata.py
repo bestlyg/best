@@ -6,7 +6,7 @@ from weakref import WeakValueDictionary
 
 from ._budget import Budget
 from .vfs import VirtualFileSystem
-from best_vfs.views import _reader
+from best_vfs.extension import reader as _reader
 from best_vfs import Volume
 
 

@@ -216,10 +216,13 @@ class DatabaseVolume(_Stream):
     async def mkdir(self, path: str):
         await self._save(path, None, None, "mkdir")
 
-    async def _delete(self, path, directory):
+    async def _delete(self, path, directory, version=None):
         def delete(db):
-            if self._info(db, path).is_dir != directory:
+            info = self._info(db, path)
+            if info.is_dir != directory:
                 raise ValueError("Wrong entry type")
+            if version is not None and info.version != version:
+                raise FileExistsError("Version conflict")
             if (
                 directory
                 and db.execute(
@@ -237,6 +240,9 @@ class DatabaseVolume(_Stream):
 
     async def unlink(self, path: str):
         await self._delete(path, False)
+
+    async def unlink_if_version(self, path: str, version: str):
+        await self._delete(path, False, version)
 
     async def rmdir(self, path: str):
         await self._delete(path, True)

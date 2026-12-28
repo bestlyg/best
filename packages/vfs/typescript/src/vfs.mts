@@ -79,6 +79,7 @@ export class VirtualFileSystem {
   protected fallback = 8 << 20;
   protected readonly permissions: VfsPermissions;
   protected readonly volumes: Record<string, Volume>;
+  private readonly mountRevisions = new Map<string, symbol>();
   constructor(mounts: VolumeMounts = {}, permissions: VfsPolicy = {}) {
     this.permissions = new VfsPermissions(permissions);
     this.volumes = mergeMounts(mounts);
@@ -92,10 +93,28 @@ export class VirtualFileSystem {
   }
   mount(target: string, source: Volume) {
     addMount(this.volumes, target, source);
+    this.markMountChanged(target);
   }
   unmount(target: string) {
     if (!Object.hasOwn(this.volumes, target)) throw Error("Unknown mount");
     delete this.volumes[target];
+    this.markMountChanged(target);
+  }
+  protected markMountChanged(root: string) {
+    if (Object.hasOwn(this.volumes, root))
+      this.mountRevisions.set(root, Symbol());
+    else this.mountRevisions.delete(root);
+  }
+  protected pinMount(root: string) {
+    const volume = this.volumes[root],
+      revision = this.mountRevisions.get(root);
+    return () => {
+      if (
+        volume !== this.volumes[root] ||
+        revision !== this.mountRevisions.get(root)
+      )
+        throw Error("Mount changed during file operation");
+    };
   }
   protected resolve(path: string, op: VolumeCapability): [Volume, string] {
     const [root, rel] = parts(path),
@@ -136,7 +155,12 @@ export class VirtualFileSystem {
   /** Stream visible children in provider order. */
   async *iterDir(path: string): AsyncIterable<VolumeEntry> {
     if (path === "/") {
-      yield* await this.listDir(path);
+      const roots = await this.listDir(path);
+      const pins = roots.map((entry) => this.pinMount("/" + entry.name));
+      for (const [i, entry] of roots.entries()) {
+        pins[i]();
+        yield entry;
+      }
       return;
     }
     yield* this.entries(path);
@@ -147,6 +171,7 @@ export class VirtualFileSystem {
     batch?: readonly VolumeEntry[],
   ): AsyncIterable<VolumeEntry> {
     const [v, p] = this.resolve(path, "listDir");
+    const guard = this.pinMount(parts(path)[0]);
     const seen = new Set<string>();
     const entries =
       batch ??
@@ -154,6 +179,7 @@ export class VirtualFileSystem {
         ? (v as MemoryVolume).children(p)
         : v.iterDir(p));
     for await (const entry of entries) {
+      guard();
       const { name, type, size, version } = entry;
       if (
         typeof name !== "string" ||
@@ -227,21 +253,28 @@ export class VirtualFileSystem {
     limit = 4096,
     signal?: AbortSignal,
   ) {
-    validateVolumePath(glob);
-    if ([...glob].length > 512) throw Error("Glob is too long");
-    const files = await this.candidates(path, glob, pattern, limit, signal);
+    const files = await this.searchCandidates(
+      path,
+      glob,
+      pattern,
+      limit,
+      signal,
+    );
     const start = path === "/" ? 1 : path.length + 1;
     return files
       .filter((f) => matches(f.slice(start), glob))
       .sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)));
   }
-  protected async candidates(
+  /** Enumerate bounded candidates. A provider may use both hints to narrow the search. */
+  async searchCandidates(
     path: string,
-    glob: string,
-    pattern: string | undefined,
-    limit: number,
+    glob = "**/*",
+    pattern?: string,
+    limit = 4096,
     signal?: AbortSignal,
   ) {
+    validateVolumePath(glob);
+    if ([...glob].length > 512) throw Error("Glob is too long");
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100000)
       throw RangeError("Invalid search limit");
     const files: string[] = [];
@@ -256,9 +289,14 @@ export class VirtualFileSystem {
       path === "/"
         ? (await this.listDir("/", limit)).map((e) => "/" + e.name)
         : [path];
+    const guards = new Map(
+      queue.map((path) => [parts(path)[0], this.pinMount(parts(path)[0])]),
+    );
     while (queue.length) {
       signal?.throwIfAborted();
       const dir = queue.pop()!;
+      const guard = guards.get(parts(dir)[0])!;
+      guard();
       const [v, p] = this.resolve(dir, "listDir");
       // Each child may have its own index. Only the search root shares the
       // caller's glob base. A broader hint avoids dropping nested matches.
@@ -270,6 +308,7 @@ export class VirtualFileSystem {
       );
       if (indexed) {
         for await (const candidate of indexed) {
+          guard();
           const full = dir + "/" + validateVolumePath(candidate);
           charge(full);
           if (!this.permissions.denies(full)) files.push(full);
@@ -312,15 +351,20 @@ export class VirtualFileSystem {
     )
       throw RangeError("Invalid chunk size");
     const [v] = reader(...this.resolve(path, "read"));
+    const guard = this.pinMount(parts(path)[0]);
     if (v.rangeMode === "whole") {
       const data = await this.download(path, this.fallback);
-      for (let i = 0; i < data.length; i += chunkBytes)
+      for (let i = 0; i < data.length; i += chunkBytes) {
+        guard();
         yield data.slice(i, i + chunkBytes);
+      }
       return;
     }
     let offset = 0;
     for (;;) {
+      guard();
       const data = await this.readRange(path, offset, chunkBytes);
+      guard();
       if (!data.length) return;
       yield data;
       offset += data.length;
@@ -354,6 +398,7 @@ export class VirtualFileSystem {
       this.permissions.denies(path, true)
     )
       throw Error("Write denied");
+    const guard = this.pinMount(root);
     let version: string | null = null;
     if (v.capabilities.write && !exclusive) {
       try {
@@ -364,6 +409,7 @@ export class VirtualFileSystem {
         if (!(e instanceof VolumeFileNotFoundError)) throw e;
       }
     }
+    guard();
     return this.commit(path, data, { version });
   }
   /** Encode text as UTF-8 and apply the same version checks as a binary upload. */
@@ -403,7 +449,10 @@ export class VirtualFileSystem {
       versions = new Map<string, string | undefined>();
     const v = this.volumes[root];
     if (!v) throw Error("Unknown mount");
+    const needsVersion = v.capabilities.write || v.capabilities.delete;
+    const guard = this.pinMount(root);
     const visit = async (path: string) => {
+      guard();
       for await (const item of this.entries(path)) {
         const full = path + "/" + item.name,
           rel = full.slice(root.length + 1);
@@ -414,18 +463,16 @@ export class VirtualFileSystem {
         } else {
           const limit = budget.allowance(item.size);
           let version = item.version;
-          if (
-            v.capabilities.write &&
-            !version &&
-            v.stat !== Volume.prototype.stat
-          ) {
+          if (needsVersion && !version && v.stat !== Volume.prototype.stat) {
             const info = await v.stat(rel);
             budget.allowance(info.size);
             version = info.version;
           }
+          guard();
           const bytes = await this.download(full, limit);
+          guard();
           budget.charge(bytes.length);
-          if (v.capabilities.write)
+          if (needsVersion)
             versions.set(
               rel,
               !version && v.stat === Volume.prototype.stat
@@ -441,6 +488,7 @@ export class VirtualFileSystem {
       }
     };
     await visit(root);
+    guard();
     return { tree, versions };
   }
   /** Build a ZIP of the visible files under one mount. */
@@ -455,108 +503,215 @@ export class VirtualFileSystem {
       files[data === null ? k + "/" : k] = Buffer.from(data ?? "", "base64");
     return zipSync(files);
   }
-  /** Validate the staged diff before writing. Each commit is independent and failures can leave partial changes. */
-  private async restoreTree(
+  /** Apply a validated file tree. The caller owns the checkpoint for a manual retry. */
+  protected async applyDiff(
     changes: Record<string, FileTree>,
     snapshots: Map<string, Snapshot>,
+    {
+      check = () => {},
+      bytes = (_path: string, value: string) =>
+        Buffer.from(value, "base64") as Uint8Array,
+      progress,
+      checkpoint = new Map<string, { op: string; version?: string }>(),
+    }: {
+      check?: () => void;
+      bytes?: (path: string, value: string) => Uint8Array;
+      progress?: (path: string, op: string) => void;
+      checkpoint?: Map<string, { op: string; version?: string }>;
+    } = {},
   ) {
+    type Op = "delete" | "rmdir" | "mkdir" | "write" | "create";
     const jobs: {
       path: string;
-      op: string;
-      rank: number;
-      action: () => Promise<unknown>;
+      rel: string;
+      op: Op;
+      volume: Volume;
+      version?: string;
+      data?: Uint8Array;
+      guard: () => void;
     }[] = [];
+    const targets = new Map<Volume, Map<string, Set<string>>>();
+    const conflict = (path: string): never => {
+      progress?.(path, "conflict");
+      throw Error("Version conflict: " + path);
+    };
+    const stat = async (volume: Volume, rel: string) => {
+      try {
+        return await volume.stat(rel);
+      } catch (error) {
+        if (
+          !(error instanceof VolumeFileNotFoundError) &&
+          (error as NodeJS.ErrnoException)?.code !== "ENOENT"
+        )
+          throw error;
+      }
+    };
     for (const [name, after] of Object.entries(changes)) {
+      const root = "/" + name;
+      const guard = this.pinMount(root);
       const { tree: before, versions } = snapshots.get(name)!;
-      // Filesystems return entries in different orders. Match Python's stable
-      // per-volume order so the same files commit before a partial failure.
       const paths = new Set([...Object.keys(before), ...Object.keys(after)]);
       for (const rel of [...paths].sort()) {
         validateVolumePath(rel);
-        const prev = before[rel],
-          now = Object.hasOwn(after, rel) ? after[rel] : undefined;
+        const prev = Object.hasOwn(before, rel) ? before[rel] : undefined;
+        const now = Object.hasOwn(after, rel) ? after[rel] : undefined;
         if (prev === now) continue;
-        const path = "/" + name + "/" + rel;
+        const path = root + "/" + rel;
         const replacing =
           prev !== undefined &&
           now !== undefined &&
           (prev === null || now === null);
-        if (replacing) {
-          const [v, p] = this.resolve(
-            "/" + name + "/" + rel,
-            prev === null ? "rmdir" : "delete",
-          );
-          if (
-            prev !== null &&
-            (!versions.get(rel) ||
-              (await v.stat(p)).version !== versions.get(rel))
-          ) {
-            throw Error("Version conflict");
-          }
-          jobs.push(
-            prev === null
-              ? {
-                  path,
-                  op: "rmdir",
-                  rank: -2e8 - p.length,
-                  action: () => v.rmdir(p),
-                }
-              : {
-                  path,
-                  op: "delete",
-                  rank: -3e8 + p.length,
-                  action: () => v.unlink(p),
-                },
-          );
-        }
-        const op =
+        const remove = prev === null ? "rmdir" : "delete";
+        const op: Op =
           now === undefined
-            ? prev === null
-              ? "rmdir"
-              : "delete"
+            ? remove
             : now === null
               ? "mkdir"
               : prev === undefined || replacing
                 ? "create"
                 : "write";
-        const [v, p] = this.resolve("/" + name + "/" + rel, op);
-        const version = replacing ? null : (versions.get(rel) ?? null);
-        if (
-          ["delete", "write"].includes(op) &&
-          (!version || (await v.stat(p)).version !== version)
-        ) {
-          throw Error("Version conflict");
+        const [volume, key] = this.resolve(path, op);
+        if (replacing) this.resolve(path, remove);
+        const bound = targets.get(volume) ?? new Map<string, Set<string>>();
+        for (const [alias, keys] of bound) {
+          if (alias === root) continue;
+          for (const other of keys)
+            if (
+              key === other ||
+              key.startsWith(other + "/") ||
+              other.startsWith(key + "/")
+            )
+              conflict(path);
         }
-        const data = Buffer.from(now ?? "", "base64");
-        if (data.length > VOLUME_MAX_BYTES) throw Error("File exceeds limit");
-        jobs.push({
-          path,
-          op,
-          rank:
-            op === "mkdir"
-              ? -1e8 + p.length
-              : op === "rmdir"
-                ? -2e8 - p.length
-                : op === "delete"
-                  ? -3e8 + p.length
-                  : p.length,
-          action: () => {
-            switch (op) {
-              case "mkdir":
-                return v.mkdir(p);
-              case "rmdir":
-                return v.rmdir(p);
-              case "delete":
-                return v.unlink(p);
-              default:
-                return v.commit(p, data, { version });
-            }
-          },
-        });
+        const keys = bound.get(root) ?? new Set<string>();
+        keys.add(key);
+        bound.set(root, keys);
+        targets.set(volume, bound);
+        const add = (action: Op) => {
+          const data =
+            action === "write" || action === "create"
+              ? bytes(path, now!)
+              : undefined;
+          if (data && data.length > VOLUME_MAX_BYTES)
+            throw Error("File exceeds limit");
+          jobs.push({
+            path,
+            rel: key,
+            volume,
+            op: action,
+            guard,
+            data,
+            version: versions.get(rel),
+          });
+        };
+        if (replacing) add(remove);
+        add(op);
       }
     }
-    for (const job of jobs.sort((a, b) => a.rank - b.rank)) {
-      await job.action();
+
+    const completed = new Set<string>();
+    for (const job of jobs) {
+      check();
+      job.guard();
+      const previous = checkpoint.get(job.path);
+      if (previous) {
+        if (previous.op === "unknown")
+          throw Error("Commit outcome unknown: " + job.path);
+        if (!completed.has(job.path)) {
+          const info = await stat(job.volume, job.rel);
+          job.guard();
+          if (
+            previous.op === "mkdir"
+              ? !info?.isDir
+              : previous.op === "delete" || previous.op === "rmdir"
+                ? info !== undefined
+                : !previous.version || info?.version !== previous.version
+          )
+            conflict(job.path);
+          completed.add(job.path);
+        }
+        if (previous.op === job.op || job.op === "delete" || job.op === "rmdir")
+          continue;
+      }
+      if (job.op === "write" || job.op === "delete") {
+        if (
+          !job.version ||
+          (await stat(job.volume, job.rel))?.version !== job.version
+        )
+          conflict(job.path);
+        job.guard();
+      }
+    }
+
+    const rank: Record<Op, number> = {
+      delete: 0,
+      rmdir: 1,
+      mkdir: 2,
+      write: 3,
+      create: 3,
+    };
+    for (const job of jobs.sort(
+      (a, b) =>
+        rank[a.op] - rank[b.op] ||
+        (a.rel.length - b.rel.length) * (a.op === "rmdir" ? -1 : 1),
+    )) {
+      const { path, op, volume, rel, data, version, guard } = job;
+      check();
+      guard();
+      const previous = checkpoint.get(path);
+      if (previous && (previous.op === op || op === "delete" || op === "rmdir"))
+        continue;
+      let written: string | undefined;
+      try {
+        if (op === "mkdir") await volume.mkdir(rel);
+        else if (op === "rmdir") await volume.rmdir(rel);
+        else if (
+          op === "delete" &&
+          volume.unlinkIfVersion &&
+          (!(volume instanceof MemoryVolume) ||
+            volume.unlink === MemoryVolume.prototype.unlink ||
+            volume.unlinkIfVersion !== MemoryVolume.prototype.unlinkIfVersion)
+        )
+          await volume.unlinkIfVersion(rel, version!);
+        else if (op === "delete") {
+          if ((await stat(volume, rel))?.version !== version)
+            throw Error("Version conflict");
+          guard();
+          check();
+          await volume.unlink(rel);
+        } else
+          written = await volume.commit(rel, data!, {
+            version: op === "write" ? version! : null,
+          });
+      } catch (error) {
+        if (
+          error instanceof Error &&
+          (error.message.startsWith("Version conflict") ||
+            (error as NodeJS.ErrnoException).code === "EEXIST")
+        )
+          conflict(path);
+        // A lost response may follow a successful mutation. Retry only if the
+        // provider still reports the original state.
+        let unchanged = false;
+        try {
+          const info = await stat(volume, rel);
+          unchanged =
+            op === "write" || op === "delete"
+              ? !!version && info?.version === version
+              : op === "rmdir"
+                ? Boolean(info?.isDir)
+                : info === undefined;
+        } catch {
+          /* No reliable baseline from the provider. */
+        }
+        if (!unchanged) {
+          checkpoint.set(path, { op: "unknown" });
+          throw Error("Commit outcome unknown: " + path, { cause: error });
+        }
+        throw error;
+      }
+      checkpoint.set(path, { op, version: written });
+      progress?.(path, op);
     }
   }
 
@@ -567,11 +722,14 @@ export class VirtualFileSystem {
   ) {
     const { mount, replace = false } = options;
     if (this.permissions.denies(mount, true)) throw Error("Permission denied");
+    const guard = this.pinMount(mount);
     const tree = await unpack(data);
+    guard();
     const original = await this.snapshotTree(mount);
+    guard();
     if (Object.keys(original.tree).length && replace !== true)
       throw Error("Mount is not empty");
-    await this.restoreTree(
+    await this.applyDiff(
       { [mount.slice(1)]: tree },
       new Map([[mount.slice(1), original]]),
     );

@@ -294,6 +294,16 @@ class MemoryVolume(Volume):
         parent[name] = bytes(content)
         return sha256_digest(content)
 
+    async def unlink_if_version(self, path, version):
+        """Compare and remove a file in one in-process operation."""
+        if not self.capabilities.delete:
+            raise PermissionError(path)
+        parent, name = self._parent(path)
+        data = parent.get(name)
+        if data is None or sha256_digest(data) != version:
+            raise FileExistsError("Version conflict")
+        del parent[name]
+
     async def unlink(self, path):
         if not self.capabilities.delete:
             raise PermissionError(path)

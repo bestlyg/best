@@ -245,6 +245,7 @@ class WorkspaceSyncResult:
     conflicts: tuple[str, ...] = ()
     sent_bytes: int = 0
     received_bytes: int = 0
+    unknown: tuple[str, ...] = ()
 
     @property
     def complete(self) -> bool:

@@ -107,6 +107,7 @@ export class VirtualFileSystem extends BaseFileSystem {
   override mount(target: string, source: Volume) {
     if (this.guard) throw Error("Session mounts are fixed");
     addMount(this.volumes, target, source);
+    this.markMountChanged(target);
   }
   /** @internal */
   bindings(): VolumeMounts {
@@ -125,7 +126,10 @@ export class VirtualFileSystem extends BaseFileSystem {
   /** @internal */
   detach() {
     // Only remove references from the session's own mount table.
-    for (const path of Object.keys(this.volumes)) delete this.volumes[path];
+    for (const path of Object.keys(this.volumes)) {
+      delete this.volumes[path];
+      this.markMountChanged(path);
+    }
   }
   /** @internal */
   bind(
@@ -156,6 +160,7 @@ export class VirtualFileSystem extends BaseFileSystem {
     this.ensure();
     if (source === null) {
       delete this.volumes[target];
+      this.markMountChanged(target);
       return;
     }
     const table = mergeMounts({ [target]: source });
@@ -163,6 +168,7 @@ export class VirtualFileSystem extends BaseFileSystem {
       throw Error("Expected an authorized read-only resource");
     validate({ ...this.volumes, ...table });
     Object.assign(this.volumes, table);
+    this.markMountChanged(target);
   }
   /** Check both permissions and provider capabilities before returning a volume-relative path. */
   /** @internal */
@@ -182,6 +188,13 @@ export class VirtualFileSystem extends BaseFileSystem {
   ) {
     return super.entries(path, charge, batch);
   }
+  override async *iterDir(path: string): AsyncIterable<VolumeEntry> {
+    this.ensure();
+    for await (const entry of super.iterDir(path)) {
+      this.ensure();
+      yield entry;
+    }
+  }
   @tracked
   override async listDir(path: string, limit = 100000): Promise<VolumeEntry[]> {
     return super.listDir(path, limit);
@@ -199,7 +212,7 @@ export class VirtualFileSystem extends BaseFileSystem {
     }
     return super.stat(path);
   }
-  /** Candidates for host tools which check the final match. */
+  /** Return file paths matching the glob. */
   @tracked
   override async find(
     path: string,
@@ -208,7 +221,17 @@ export class VirtualFileSystem extends BaseFileSystem {
     limit = 4096,
     signal?: AbortSignal,
   ) {
-    return this.candidates(path, glob, pattern, limit, signal);
+    return super.find(path, glob, pattern, limit, signal);
+  }
+  @tracked
+  override async searchCandidates(
+    path: string,
+    glob = "**/*",
+    pattern?: string,
+    limit = 4096,
+    signal?: AbortSignal,
+  ) {
+    return super.searchCandidates(path, glob, pattern, limit, signal);
   }
   @tracked
   override async download(path: string, maxBytes = VOLUME_MAX_BYTES) {
@@ -269,7 +292,10 @@ export class VirtualFileSystem extends BaseFileSystem {
     this.ensure();
     const v = this.volumes[root];
     if (!v) throw Error("Unknown mount");
+    const needsVersion = v.capabilities.write || v.capabilities.delete;
+    const guard = this.pinMount(root);
     const visit = async (path: string) => {
+      guard();
       for await (const item of this.entries(path)) {
         if (transfer && ++transfer.entries > transfer.fileLimit)
           throw Error("Too many files");
@@ -281,23 +307,22 @@ export class VirtualFileSystem extends BaseFileSystem {
           await visit(full);
         } else if (transfer) {
           const { key, version } = await transfer.describe(full.slice(1));
+          guard();
           tree[rel] = key;
-          if (v.capabilities.write) versions.set(rel, version);
+          if (needsVersion) versions.set(rel, version);
         } else {
           const limit = budget.allowance(item.size);
           let version = item.version;
-          if (
-            v.capabilities.write &&
-            !version &&
-            v.stat !== Volume.prototype.stat
-          ) {
+          if (needsVersion && !version && v.stat !== Volume.prototype.stat) {
             const info = await v.stat(rel);
             budget.allowance(info.size);
             version = info.version;
           }
+          guard();
           const bytes = await this.download(full, limit);
+          guard();
           budget.charge(bytes.length);
-          if (v.capabilities.write)
+          if (needsVersion)
             versions.set(
               rel,
               !version && v.stat === Volume.prototype.stat
@@ -313,6 +338,7 @@ export class VirtualFileSystem extends BaseFileSystem {
       }
     };
     if (!this.permissions.denies(root)) await visit(root);
+    guard();
     return { tree, versions };
   }
   /** Build a ZIP of the visible files under one mount. */
@@ -328,111 +354,19 @@ export class VirtualFileSystem extends BaseFileSystem {
     signal: AbortSignal,
     transfer?: Transfer,
     progress?: (path: string, op: string) => void,
+    checkpoint?: Map<string, { op: string; version?: string }>,
   ) {
-    const jobs: {
-      path: string;
-      op: string;
-      rank: number;
-      action: () => Promise<unknown>;
-    }[] = [];
-    for (const [name, after] of Object.entries(changes)) {
-      const { tree: before, versions } = snapshots.get(name)!;
-      // Filesystems return entries in different orders. Match Python's stable
-      // per-volume order so the same files commit before a partial failure.
-      const paths = new Set([...Object.keys(before), ...Object.keys(after)]);
-      for (const rel of [...paths].sort()) {
-        validateVolumePath(rel);
-        const prev = before[rel],
-          now = Object.hasOwn(after, rel) ? after[rel] : undefined;
-        if (prev === now) continue;
-        const path = "/" + name + "/" + rel;
-        const replacing =
-          prev !== undefined &&
-          now !== undefined &&
-          (prev === null || now === null);
-        if (replacing) {
-          const [v, p] = this.resolve(
-            "/" + name + "/" + rel,
-            prev === null ? "rmdir" : "delete",
-          );
-          if (
-            prev !== null &&
-            (!versions.get(rel) ||
-              (await v.stat(p)).version !== versions.get(rel))
-          ) {
-            progress?.(path, "conflict");
-            throw Error("Version conflict");
-          }
-          jobs.push(
-            prev === null
-              ? {
-                  path,
-                  op: "rmdir",
-                  rank: -2e8 - p.length,
-                  action: () => v.rmdir(p),
-                }
-              : {
-                  path,
-                  op: "delete",
-                  rank: -3e8 + p.length,
-                  action: () => v.unlink(p),
-                },
-          );
-        }
-        const op =
-          now === undefined
-            ? prev === null
-              ? "rmdir"
-              : "delete"
-            : now === null
-              ? "mkdir"
-              : prev === undefined || replacing
-                ? "create"
-                : "write";
-        const [v, p] = this.resolve("/" + name + "/" + rel, op);
-        const version = replacing ? null : (versions.get(rel) ?? null);
-        if (
-          ["delete", "write"].includes(op) &&
-          (!version || (await v.stat(p)).version !== version)
-        ) {
-          progress?.(path, "conflict");
-          throw Error("Version conflict");
-        }
-        const data = transfer
-          ? (transfer.received.get(path.slice(1)) ?? Buffer.alloc(0))
-          : Buffer.from(now ?? "", "base64");
-        if (data.length > VOLUME_MAX_BYTES) throw Error("File exceeds limit");
-        jobs.push({
-          path,
-          op,
-          rank:
-            op === "mkdir"
-              ? -1e8 + p.length
-              : op === "rmdir"
-                ? -2e8 - p.length
-                : op === "delete"
-                  ? -3e8 + p.length
-                  : p.length,
-          action: () => {
-            switch (op) {
-              case "mkdir":
-                return v.mkdir(p);
-              case "rmdir":
-                return v.rmdir(p);
-              case "delete":
-                return v.unlink(p);
-              default:
-                return v.commit(p, data, { version });
-            }
-          },
-        });
-      }
-    }
-    for (const job of jobs.sort((a, b) => a.rank - b.rank)) {
-      signal.throwIfAborted();
-      await job.action();
-      progress?.(job.path, job.op);
-    }
+    return this.applyDiff(changes, snapshots, {
+      check: () => {
+        signal.throwIfAborted();
+        this.ensure();
+      },
+      bytes: transfer
+        ? (path) => transfer.received.get(path.slice(1)) ?? Buffer.alloc(0)
+        : undefined,
+      progress,
+      checkpoint,
+    });
   }
 
   /** Restore a validated ZIP to one mount. Existing contents require explicit replacement. */

@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import re
 from collections.abc import Mapping
+from contextlib import aclosing
 from functools import wraps
 from types import MappingProxyType
 
@@ -13,7 +14,15 @@ from best_vfs import (
 )
 from ._staging import InlineBudget
 from .config import SandboxPermissions
-from best_vfs import VOLUME_MAX_BYTES, Volume, VolumeEntry, VolumeFileStat, VolumeMounts, sha256_digest, validate_volume_path
+from best_vfs import (
+    VOLUME_MAX_BYTES,
+    Volume,
+    VolumeEntry,
+    VolumeFileStat,
+    VolumeMounts,
+    sha256_digest,
+    validate_volume_path,
+)
 
 _RESERVED_ROOTS = frozenset(
     [
@@ -110,6 +119,7 @@ class VirtualFileSystem(BaseFileSystem):
         if self._guard:
             raise RuntimeError("Session mounts are fixed")
         _add_mount(self._volumes, target, source)
+        self._mark_mount_changed(target)
 
     def _resource(self, target, source, validate):
         self._ensure()
@@ -122,6 +132,7 @@ class VirtualFileSystem(BaseFileSystem):
                 raise PermissionError("Expected an authorized read-only resource")
             validate({**self._volumes, **table})
             self._volumes.update(table)
+        self._mark_mount_changed(target)
 
     def _bindings(self) -> VolumeMounts:
         self._ensure()
@@ -134,7 +145,9 @@ class VirtualFileSystem(BaseFileSystem):
 
     def _detach(self):
         # Drop session references without modifying the caller's volumes.
-        self._volumes.clear()
+        for path in list(self._volumes):
+            del self._volumes[path]
+            self._mark_mount_changed(path)
 
     def _bind(self, guard, activity):
         for path in self._permissions.deny_read + self._permissions.deny_write:
@@ -147,6 +160,13 @@ class VirtualFileSystem(BaseFileSystem):
     def _resolve(self, path, op):
         self._ensure()
         return super()._resolve(path, op)
+
+    async def iterdir(self, path: str):
+        self._ensure()
+        async with aclosing(super().iterdir(path)) as entries:
+            async for entry in entries:
+                self._ensure()
+                yield entry
 
     @_tracked
     async def listdir(self, path: str, limit: int = 100000) -> list[VolumeEntry]:
@@ -173,7 +193,17 @@ class VirtualFileSystem(BaseFileSystem):
         limit: int = 4096,
     ) -> list[str]:
         """Return candidates for the host search tool, which checks the final match."""
-        return await self._candidates(path, glob, pattern, limit)
+        return await super().find(path, glob, pattern, limit)
+
+    @_tracked
+    async def search_candidates(
+        self,
+        path: str,
+        glob: str = "**/*",
+        pattern: str | None = None,
+        limit: int = 4096,
+    ) -> list[str]:
+        return await super().search_candidates(path, glob, pattern, limit)
 
     @_tracked
     async def download(self, path, *, max_bytes=VOLUME_MAX_BYTES):
@@ -218,11 +248,14 @@ class VirtualFileSystem(BaseFileSystem):
         if root not in self._volumes:
             raise ValueError("Unknown mount")
         v = self._volumes[root]
+        needs_version = v.capabilities.write or v.capabilities.delete
         tree = {}
         versions = {}
         budget = budget or InlineBudget()
+        guard = self._pin_mount(root)
 
         async def visit(path):
+            guard()
             async for entry in self._entries(path):
                 if transfer:
                     transfer.entries += 1
@@ -237,22 +270,25 @@ class VirtualFileSystem(BaseFileSystem):
                     await visit(full)
                 elif transfer:
                     tree[rel], version = await transfer.describe(full[1:])
-                    if v.capabilities.write:
+                    guard()
+                    if needs_version:
                         versions[rel] = version
                 else:
                     limit = budget.allowance(entry.size or 0)
                     version = entry.version
                     if (
-                        v.capabilities.write
+                        needs_version
                         and not version
                         and type(v).stat is not Volume.stat
                     ):
                         info = await v.stat(rel)
                         budget.allowance(info.size or 0)
                         version = info.version
+                    guard()
                     data = await self.download(full, max_bytes=limit)
+                    guard()
                     budget.charge(len(data))
-                    if v.capabilities.write:
+                    if needs_version:
                         versions[rel] = (
                             sha256_digest(data)
                             if not version and type(v).stat is Volume.stat
@@ -262,88 +298,26 @@ class VirtualFileSystem(BaseFileSystem):
 
         if not self._permissions.denies(root):
             await visit(root)
+        guard()
         return tree, versions
 
     @_tracked
     async def snapshot(self, mount: str) -> bytes:
         return await super().snapshot(mount)
 
-    async def _publish(self, changes, original, transfer=None, progress=None):
-        """Validate the staged diff before writing. Each commit is independent and failures can leave partial changes."""
-        pending = []
-        for name, after in changes.items():
-            root = "/" + name
-            before, versions = original[name]
-            for rel in sorted(set(before) | set(after)):
-                validate_volume_path(rel)
-                if rel in before and rel in after and before[rel] == after[rel]:
-                    continue
-                logical = root + "/" + rel
-                replacing = (
-                    rel in before
-                    and rel in after
-                    and (before[rel] is None or after[rel] is None)
-                )
-                if replacing:
-                    remove = "rmdir" if before[rel] is None else "delete"
-                    v, p = self._resolve(root + "/" + rel, remove)
-                    if remove == "delete" and (
-                        not versions.get(rel)
-                        or (await v.stat(p)).version != versions[rel]
-                    ):
-                        if progress:
-                            progress(logical, "conflict")
-                        raise FileExistsError("Version conflict")
-                    pending.append((remove, v, p, b"", None, logical))
-                op = (
-                    ("rmdir" if before[rel] is None else "delete")
-                    if rel not in after
-                    else (
-                        "mkdir"
-                        if after[rel] is None
-                        else ("write" if rel in before and not replacing else "create")
-                    )
-                )
-                v, p = self._resolve(root + "/" + rel, op)
-                if op in ("write", "delete") and (
-                    (await v.stat(p)).version != versions.get(rel)
-                    or not versions.get(rel)
-                ):
-                    if progress:
-                        progress(logical, "conflict")
-                    raise FileExistsError("Version conflict")
-                data = (
-                    (
-                        bytes(transfer.received.get(logical[1:], b""))
-                        if transfer
-                        else base64.b64decode(after[rel], validate=True)
-                    )
-                    if op in ("write", "create")
-                    else b""
-                )
-                self._ensure()
-                if len(data) > VOLUME_MAX_BYTES:
-                    raise ValueError("File too large")
-                pending.append(
-                    (op, v, p, data, None if replacing else versions.get(rel), logical)
-                )
-        for op, v, p, data, version, logical in sorted(
-            pending,
-            key=lambda t: (
-                {"delete": 0, "rmdir": 1, "mkdir": 2}.get(t[0], 3),
-                len(t[2]) * (-1 if t[0] == "rmdir" else 1),
-            ),
-        ):
-            if op == "mkdir":
-                await v.mkdir(p)
-            elif op == "rmdir":
-                await v.rmdir(p)
-            elif op == "delete":
-                await v.unlink(p)
-            else:
-                await v.commit(p, data, version=version)
-            if progress:
-                progress(logical, op)
+    async def _publish(
+        self, changes, original, transfer=None, progress=None, checkpoint=None
+    ):
+        await self._apply_diff(
+            changes,
+            original,
+            load=(lambda path: bytes(transfer.received.get(path[1:], b"")))
+            if transfer
+            else None,
+            progress=progress,
+            checkpoint=checkpoint,
+            check=self._ensure,
+        )
 
     @_tracked
     async def restore(self, data: bytes, *, mount: str, replace: bool = False) -> None:

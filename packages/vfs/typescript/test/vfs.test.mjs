@@ -241,3 +241,26 @@ test("symlink and restore preflight", async (t) => {
   await assert.rejects(fs.writeFile("/b/link", "changed"));
   assert.equal(await readFile(join(dir, "file"), "utf8"), "source");
 });
+
+test("a read stream stops when its mount binding changes", async () => {
+  const volume = new b.MemoryVolume({ a: "abc" });
+  const fs = new b.VirtualFileSystem({ "/work": volume });
+  const stream = fs.iterBytes("/work/a", 1)[Symbol.asyncIterator]();
+  assert.equal(text((await stream.next()).value), "a");
+  fs.mount("/other", new b.MemoryVolume());
+  assert.equal(text((await stream.next()).value), "b");
+  fs.unmount("/work");
+  fs.mount("/work", volume);
+  await assert.rejects(stream.next(), /Mount changed/);
+});
+
+test("ZIP replacement honors an independent delete capability", async () => {
+  const fs = new b.VirtualFileSystem({
+    "/empty": new b.MemoryVolume(),
+    "/work": new b.MemoryVolume({ a: "remove" }, {
+      capabilities: new b.VolumeCapabilities({ delete: true }),
+    }),
+  });
+  await fs.restore(await fs.snapshot("/empty"), { mount: "/work", replace: true });
+  assert.deepEqual(await fs.listDir("/work"), []);
+});

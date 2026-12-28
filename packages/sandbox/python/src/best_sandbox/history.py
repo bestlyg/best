@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 from ._workspace import BLOCK, Transfer
 from best_vfs.archives import _Indexed
-from best_vfs.views import _Index
+from best_vfs.extension import IndexedVolume as _Index
 from best_vfs import VOLUME_MAX_BYTES, Volume, sha256_digest, validate_volume_path
 
 if TYPE_CHECKING:

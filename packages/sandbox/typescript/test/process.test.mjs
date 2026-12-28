@@ -108,7 +108,7 @@ test("nested indexes skip traversal, retain visible paths and share the search b
   const { vfs } = await box.spawn({
     permissions: { denyRead: ["/docs/db/hidden", "/docs/blocked"] },
   });
-  assert.deepEqual((await vfs.find("/docs", "db/*.txt", "abc", 10)).sort(), [
+  assert.deepEqual((await vfs.searchCandidates("/docs", "db/*.txt", "abc", 10)).sort(), [
     "/docs/db/ok.txt",
     "/docs/local/a",
   ]);

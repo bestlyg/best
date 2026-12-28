@@ -108,7 +108,7 @@ async def test_search_routes_nested_indexes_and_scans_only_unindexed_children():
                 deny_read=("/docs/db/hidden", "/docs/blocked")
             )
         ) as s:
-            assert sorted(await s.vfs.find("/docs", "db/*.txt", "abc", 10)) == [
+            assert sorted(await s.vfs.search_candidates("/docs", "db/*.txt", "abc", 10)) == [
                 "/docs/db/ok.txt",
                 "/docs/local/a",
             ]
