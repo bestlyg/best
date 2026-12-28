@@ -685,6 +685,14 @@ python3 benchmarks/native_slice_ledger.py --coverage --paired-test --missing-pai
 - 独立重放核对了 **302** 条行动轨迹、**1,258** 次动作和 **945** 条执行收件。复核器先核对 137 个冻结配对与全量快照逐条一致，再从同一 MySQL 夹具复核剩余 14 对。全量复核没有触发结果行顺序重试。
 - 全量文件 `ts-dbbench-prefix-audit.8VwGmCQ6/full.json` 的 SHA-256 为 `dd7c34934c521a45863a36511f66123e7c426b20e584cc9fad9395876807ed64`，独立复核 `independent-full.json` 为 `cc8bb73ade6332517ed0698b443977f4dbd6b4ff63ccf9e15a4d54142ad8b251`。实际装配摘要为 `03f954c199f8375233e930350b2ba508031e01419988216bd447c6d565ba249f`。
 
+### TypeScript OSBench 冻结前缀独立复核
+
+24 在 `ecb9f19` 上运行 TypeScript 内置 `qwen38-27b@2.0.1`。从 150 道冻结开发题中固定最先落盘的 **21** 道，按同一 `2026-W53` 题序在离线 Docker 环境重放 **42** 条原生轨迹，核对 **180** 次动作及全部官方判分。**21/21** 对共同有效，TypeScript 和同批原生 SkillNudge + streamICL 均为 **20/21（95.24%）**，逐题 **0 胜、21 平、0 负**。
+
+逐字复现 **1/42** 条轨迹。其余 41 条的工具观察正文有变化，工具消息边界、终局状态和环境奖励均与原回执一致。全量 150 题继续运行。
+
+`ts-osbench-native-prefix-audit.y29NMBrv/os-snapshot.json` 的 SHA-256 为 `a325e2014d7d43b6b2cdc7035a9fe203a2dc34f089327834bd5245dec5f3f4d1`，独立复核 `verified.json` 为 `c82c191712037be3d39c5441af78443f10bc345c052e06c5be27c01768b1d11b`。
+
 ### TypeScript FactCon 262K 多跳首 20 对原生诊断（2026-12-28）
 
 24 在 `7ef2424` 的 TypeScript 内置 `qwen38-27b@2.0.1` 运行首批连续落盘的 **20/100** 题，冻结顺序内 **20/20** 对有效。独立复算了 **40** 个官方 SubEM 判分。候选 **0/20**，同批原生 agentmemory **1/20**，差 **−5.00 个百分点**，逐题 **0 胜、19 平、1 负**。完整批次结算见下节。

@@ -50,6 +50,8 @@
 - EventQA 原生 MemOS OSS 冒烟已结算 **2/3** 题，两题均有效。TypeScript `qwen38-27b@2.0.1`（`7e51c63`）与原生 MemOS OSS 均为 **2/2**，逐题 **0 胜、2 平、0 负**。两臂同环境重新作答，四份原生回执均已独立复核。[阶段回执](benchmarks/monorepo-migration.md#eventqa-首批原生-memos-配对)
 - Travel 当前 TypeScript `ecb9f19` 的 **20 组**原生 Hy-Memory 对照仍在运行。组 70 的 Hy-Memory 在同一个 Agent 请求上连续两次返回空响应，该轮没有共同有效配对。原组保留，按同一冻结配置另开了一次补跑。已将 **100 人**的整批门槛移到分片合并时核验，并用 **5 个历史分片、38 位旅行者**的原生回执验证独立复算。[故障回执与分片复核](benchmarks/monorepo-migration.md#typescript-travel-分片恢复与独立复核)
 
+- OSBench 当前 TypeScript 内置 `qwen38-27b@2.0.1`（`ecb9f19`）与同批原生 SkillNudge + streamICL 的首 **21/150** 题均经独立容器复判。共同有效 **21** 对，两侧均为 **20/21**（**95.24%**），逐题 **0 胜、21 平、0 负**。完整冻结批次仍在运行。[OSBench 阶段回执](benchmarks/monorepo-migration.md#typescript-osbench-冻结前缀独立复核)
+
 以下完整范围、竞品池覆盖及独立留出要求用于对外宣称榜单最优和跨任务发布验收。项目内判定不需要等待这些步骤。
 
 每个 Benchmark 的官方子任务和主指标优先以同环境实测最强的可比外部竞品为主对照。事先冻结竞品池、主指标及方向、题单和正式验收范围，按同一批共同有效配对比较。当前主候选使用 `qwen38-27b` 预设，完整组合、前版 Advanced、其他竞品和 Full Context、BM25 等基础基线单列。曾用 Recommended 或其他研究装配的结果保留原标签。公开榜单和发布上下文的同模型重答各自标注口径。竞品池尚未覆盖完整时，单独标明「最强对照待验证」，保留已经核验的项目内结论。
