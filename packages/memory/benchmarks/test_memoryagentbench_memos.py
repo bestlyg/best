@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 import answer_dialogue_memos
 import merge_memoryagentbench_shards
+import memoryagentbench_tree
 import official_memoryagentbench
 import pytest
 from auxiliary_models import AUXILIARY_RETRY_POLICY, DEFAULT_PATH, AuxiliaryModels
@@ -163,6 +164,41 @@ def test_memos_reference_can_be_reused_without_a_worker_only_for_the_frozen_inpu
     with pytest.raises(FileNotFoundError):
         args.memos_reference = tmp_path / "missing.json"
         asyncio.run(prepare_reference(args, protocol, histories, queries))
+
+
+@pytest.mark.parametrize(("sources", "valid"), [((1, 0), True), ((2, 0), False), ((1, 1), False)])
+def test_tree_restores_input_order_with_mixed_direct_and_parent_evidence(monkeypatch, sources, valid):
+    class ArchiveApp:
+        def __init__(self, **kwargs):
+            self.engine = self
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_):
+            pass
+
+        async def observe(self, *_):
+            pass
+
+        async def compact_frontier(self, _access, refs, **kwargs):
+            node = memoryagentbench_tree.MemoryRef(refs[0].space, "summary", 1)
+            return [
+                SimpleNamespace(ref=node, text="summary", sources=[refs[i] for i in sources]),
+                SimpleNamespace(ref=refs[2], text="last", sources=[refs[2]]),
+            ]
+
+    monkeypatch.setattr(memoryagentbench_tree, "TsBestMemoryApp", ArchiveApp)
+    protocol = {"model": "fixture", "arms": [TS_TREE], "limit": 2, "budget": 100}
+    protocol["ordered_tree"] = memoryagentbench_tree.tree_protocol(protocol["model"], protocol["arms"])
+    journal = SimpleNamespace(cursor=0, entries=[])
+    formed = memoryagentbench_tree.build_tree("history", ["first", "second", "last"], protocol, journal, TS_TREE)
+    if valid:
+        _, lineage = asyncio.run(formed)
+        assert lineage == {"summary": ["0", "1"], "source:2": ["2"]}
+    else:
+        with pytest.raises(ValueError, match="no longer covers ordered input"):
+            asyncio.run(formed)
 
 
 def test_source_excerpts_preserve_budget_and_delivered_references():

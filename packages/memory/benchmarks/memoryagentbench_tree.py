@@ -146,12 +146,16 @@ async def build_tree(case, chunks, protocol, journal, profile):
     if (journal.cursor != len(journal.entries) or len(evidence) > limit
             or sum(len(item.text) for item in evidence) > budget):
         raise ValueError("Summary generations or delivery budget differ")
-    if [ref for item in evidence for ref in item.sources] != [source.ref for source in inputs]:
+    original_refs = [source.ref for source in inputs]
+    ordinals = {ref: index for index, ref in enumerate(original_refs)}
+    # The reader lists direct sources before parent sources. Reconstruct the original order within each node.
+    ordered_sources = [sorted(item.sources, key=lambda ref: ordinals.get(ref, -1)) for item in evidence]
+    if [ref for sources in ordered_sources for ref in sources] != original_refs:
         raise ValueError("Summary lineage no longer covers ordered input")
     candidates = [(item.ref.memory_id if isinstance(item.ref, MemoryRef)
                    else f"source:{item.ref.source_id}", item.text) for item in evidence]
-    lineage = {identifier: [source.source_id for source in item.sources]
-               for (identifier, _), item in zip(candidates, evidence, strict=True)}
+    lineage = {identifier: [source.source_id for source in sources]
+               for (identifier, _), sources in zip(candidates, ordered_sources, strict=True)}
     if profile == TS_TREE_EXCERPTS:
         candidates = append_source_excerpts(candidates, lineage, chunks, protocol["budget"])
     return candidates, lineage

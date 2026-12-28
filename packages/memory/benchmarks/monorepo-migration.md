@@ -684,6 +684,14 @@ python3 benchmarks/native_slice_ledger.py --coverage --paired-test --missing-pai
 
 回执目录 `ts-infbench-native-window05-excerpts.RDOiIqrN` 中 `verified-inputs.json` 的 SHA-256 为 `b2793716f16f1081311752987643a959aa4521c2b001041997e1775996bc576a`，`infbench.json` 为 `bf50f35957492a72c4c56e4b2eb9774f73e1b2cc5f8e56372283772a531b7c7f`，`independent-native.json` 为 `f152f225db552cfb794389ea55a3bc8cd05d8e6325d243ec7a53f1f0b2e54aca`。后续三题队列为 `ts-infbench-native-window06-08-excerpts.l57Iyydp`。
 
+#### InfBench 首题形成恢复
+
+原冻结首题在 TypeScript `c78836a` 的原生对照中登记为形成失败。用同一分块依赖和保存的 **88** 个摘要请求及响应离线复放，复现了来源顺序校验错误。SDK 读取证据时先提供节点直接引用的来源，再提供父节点派生的来源。摘要合并跨越原始块和已形成摘要节点时，节点内的来源遍历顺序可偏离原始输入顺序。
+
+评估入口现在按原始分块位置恢复每个节点内部的证据来源顺序，再检查所有节点完全覆盖原顺序。缺失、重复和跨节点错序都会使校验失败。按原协议复用同一批 **88** 个响应，无新增模型调用，恢复 **7** 条实际交付证据、**44,525** 字符，按原序覆盖全部 **95** 个分块。首题按原始设置启动补评，计划复核已落盘的原生 MemOS OSS 答题和新生成的候选答题。
+
+`ts-infbench-formation-checkpoint-diagnosis.LHAsXbeQ/verified.json` 的 SHA-256 为 `98cc4472a94300c588abe641d93d457e828b87d81930ad148bb71c1fb45a0dc0`，同目录的 `verified-lineage-fix.json` 为 `3af35aabe5081b1d417bc47ae04992a4919158631de9330cc57324ff7578735e`。补评目录为 `ts-infbench-recovered-native-first.KlUJOHCV`。
+
 ### TypeScript FactCon 32K 单跳开发池结算（2026-12-28）
 
 在 24 上以提交 `7ef2424` 运行 Node v24.11.0 上的内置 `qwen38-27b@2.0.1`。同批原生 agentmemory 与候选共享辅助模型、生成限流、冻结题单和原生 SubEM 判分。100 道题来自一份公开开发历史。候选设置指纹为 `03f954c199f8375233e930350b2ba508031e01419988216bd447c6d565ba249f`。
@@ -858,6 +866,8 @@ LongMemEval-S 现可在 120 题候选归档尚未全部完成时，按原冻结�
 24 的 118 历史原生 MemOS OSS 配对首次在复核 TypeScript 入模数据时失败。评估器尝试打开 Python 文件名 `memory.sqlite3`，实际语义库是 `memory.node.sqlite3`。整轮尚无已签发共同有效配对。以候选冻结提交 `ecb9f19` 为父提交，在隔离分支的 `d1872c3` 仅更新原生归档读取器。TypeScript SDK、VFS、候选工厂和模型清单保持原冻结版本。
 
 从原失败任务逐条重建 **86** 条证据和 **47,925** 字符的原入模正文，正文摘要 `1ccfbb3b40f43e7c891aede9a50b67b18db413a398bd7727a50ff482096f6937` 与实际作答收件一致。新批次沿用原题序、模型配置、生成准入及 118 历史计划，`batch.plan.json` 逐字一致（SHA-256 `3d40fdab7d3039b267e7f7b2945fb84aae5c928fa5b13fff99b6fe9af925e423`）。恢复批次为 `ts-persona-frozen-ts-archive-recovery.vvFSv20h`，归档复核 `archived-delivery-verified.json` SHA-256 为 `3debd24bc93572d20157c3dccd73cb04bbb52324283c4b935384e1e67814fb6e`。首次运行的部分交付保留供核验，没有复用其判分。
+
+LongMemEval-S 接下来的第 **16–25** 题已按原冻结顺序登记。归档中的这段原生 MemOS OSS 检索共有 **10** 个计划位置，**7** 个保留可核验的出站查询，另 **3** 个保留形成失败。调度进程等待这十份 TypeScript 历史全部落盘，再重建与评分并独立复判。队列为 `ts-longmemeval-verified-history-slice-16-25.RrIH7FY5`。
 
 #### LoCoMo 原生竞品取证与评分预检
 
