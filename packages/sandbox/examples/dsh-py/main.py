@@ -5,7 +5,8 @@ import json
 import sys
 from dataclasses import asdict
 
-from best_sandbox import MemoryVolume, Sandbox, VolumeCapabilities
+from best_sandbox import Sandbox
+from best_vfs import MemoryVolume, VolumeCapabilities
 
 
 async def main():

@@ -3,12 +3,8 @@
 import asyncio
 from importlib.util import find_spec
 
-from best_sandbox import (
-    HttpVolume,
-    LinuxSandboxBackend,
-    MemoryVolume,
-    VirtualFileSystem,
-)
+from best_sandbox import LinuxSandboxBackend, VirtualFileSystem
+from best_vfs import HttpVolume, MemoryVolume
 from best_sandbox.backends import diagnose_backend
 from best_sandbox.testing import check_volume_contract
 

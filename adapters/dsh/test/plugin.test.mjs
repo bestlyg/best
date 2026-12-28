@@ -565,7 +565,7 @@ test("session overrides reset to inherited settings and expire when DSH disposes
 });
 
 test("live usage, volume inventory and effective TOML stay scoped to the original instance", async (t) => {
-  const { MemoryVolume, VolumeCapabilities } = await import("best-sandbox");
+  const { MemoryVolume, VolumeCapabilities } = await import("best-vfs");
   let samples = 0,
     lists = 0;
   class ReportsVolume extends MemoryVolume {
@@ -1687,7 +1687,7 @@ test("attaches sibling bestMemorySandboxMount as read-only /memory without shado
   assert.equal(after.stdout.text.trim(), "index.md");
 
   // Explicit /memory mount takes precedence without conflict
-  const { MemoryVolume } = await import("best-sandbox");
+  const { MemoryVolume } = await import("best-vfs");
   const second = await fixture(t, () => ({
     mounts: () => ({
       "/memory": new MemoryVolume({ "custom.txt": "owner-custom" }),

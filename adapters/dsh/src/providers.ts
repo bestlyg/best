@@ -23,7 +23,7 @@ import type { SandboxExecutionPolicy as Policy } from "@deepseek-ai/dsh-sandbox"
 import { createHash } from "node:crypto";
 import { posix } from "node:path";
 import { logical, serial, SandboxHost, type World } from "./host.js";
-import { VOLUME_MAX_BYTES, VolumeFileNotFoundError } from "best-sandbox";
+import { VOLUME_MAX_BYTES, VolumeFileNotFoundError } from "best-vfs";
 
 function policyMatches(host: SandboxHost, w: World, p?: Policy) {
   if (

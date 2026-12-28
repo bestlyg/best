@@ -1,12 +1,8 @@
 // Only --live allocates a billable Daytona sandbox.
 import { parseArgs } from "node:util";
 import { Daytona } from "@daytona/sdk";
-import {
-  VolumeCapabilities,
-  MemoryVolume,
-  Sandbox,
-  SyncBackend,
-} from "best-sandbox";
+import { Sandbox, SyncBackend } from "best-sandbox";
+import { VolumeCapabilities, MemoryVolume } from "best-vfs";
 
 const code = "cp /assets/orders.csv /workspace/report.csv";
 const {

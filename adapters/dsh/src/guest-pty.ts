@@ -4,7 +4,7 @@ import { access, open, stat } from "node:fs/promises";
 import type { ServerHttp2Stream } from "node:http2";
 import { delimiter, isAbsolute, join, relative, resolve } from "node:path";
 import { createInterface } from "node:readline";
-import { validateVolumePath } from "best-sandbox";
+import { validateVolumePath } from "best-vfs";
 
 const NL = String.fromCharCode(10);
 

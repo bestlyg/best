@@ -5,6 +5,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as b from "../dist/index.mjs";
+import * as vfs from "best-vfs";
 
 test("scratch and system roots are reserved", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "bs-paths-"));
@@ -18,7 +19,7 @@ test("scratch and system roots are reserved", async (t) => {
     await assert.rejects(b.SandboxConfig.fromFile(file));
     assert.throws(() => b.Sandbox.create({ [option]: "/project" }));
   }
-  const volume = new b.MemoryVolume();
+  const volume = new vfs.MemoryVolume();
   for (const path of ["/tmp", "/usr", "/com1", "/dir/sub"])
     assert.throws(() => b.Sandbox.create({ mounts: { [path]: volume } }));
   const box = b.Sandbox.create();
@@ -43,7 +44,7 @@ for (const workspaceMode of ["sync", "incremental"])
     async (t) => {
       const box = b.Sandbox.create({
         workspaceMode,
-        mounts: { "/project": new b.MemoryVolume({ input: "data" }) },
+        mounts: { "/project": new vfs.MemoryVolume({ input: "data" }) },
         backend: b.localBackend({ volumeMode: "sync" }),
       });
       t.after(() => box.close());
@@ -63,9 +64,9 @@ for (const workspaceMode of ["sync", "incremental"])
       assert.equal(check.stdout, "hellodata\n", check.stderr);
       const data = await s.snapshot("/workspace");
       const history = new b.WorkspaceHistory(
-        new b.MemoryVolume(
+        new vfs.MemoryVolume(
           {},
-          { capabilities: b.VolumeCapabilities.readWrite() },
+          { capabilities: vfs.VolumeCapabilities.readWrite() },
         ),
       );
       const version = await history.capture(s, "/workspace");
@@ -91,7 +92,7 @@ test("empty view and explicit workspace", async (t) => {
   assert.equal((await s.bash("printf root", { cwd: "/" })).stdout, "root");
   assert.deepEqual(await s.vfs.listDir("/"), []);
   await assert.rejects(s.snapshot("/workspace"), /Unknown mount/);
-  await s.setResource("/workspace", new b.MemoryVolume({ x: "readonly" }));
+  await s.setResource("/workspace", new vfs.MemoryVolume({ x: "readonly" }));
   assert.equal(await s.vfs.readFile("/workspace/x"), "readonly");
   await assert.rejects(s.vfs.writeFile("/workspace/x", "no"));
   await s.setResource("/workspace", null);
@@ -114,14 +115,14 @@ test("empty view and explicit workspace", async (t) => {
 });
 
 test("incremental mounts share a budget and keep same-name files separate", async (t) => {
-  const options = { capabilities: b.VolumeCapabilities.readWrite() };
+  const options = { capabilities: vfs.VolumeCapabilities.readWrite() };
   const box = b.Sandbox.create({
     backend: b.localBackend({ volumeMode: "sync" }),
     workspaceMode: "incremental",
     mounts: {
-      "/workspace": new b.MemoryVolume({ n: "A" }, options),
-      "/project": new b.MemoryVolume({ n: "B" }, options),
-      "/input": new b.MemoryVolume({ n: "C" }),
+      "/workspace": new vfs.MemoryVolume({ n: "A" }, options),
+      "/project": new vfs.MemoryVolume({ n: "B" }, options),
+      "/input": new vfs.MemoryVolume({ n: "C" }),
     },
   });
   t.after(() => box.close());
@@ -140,11 +141,11 @@ test("incremental mounts share a budget and keep same-name files separate", asyn
   assert.equal(s.lastSync.sentBytes, 0);
   assert.equal(s.lastSync.receivedBytes, 0);
   const data = await s.snapshot("/project");
-  const history = new b.WorkspaceHistory(new b.MemoryVolume({}, options));
+  const history = new b.WorkspaceHistory(new vfs.MemoryVolume({}, options));
   const version = await history.capture(s, "/project");
   await s.close();
   const other = await box.spawn({
-    mounts: { "/copy": new b.MemoryVolume({}, options) },
+    mounts: { "/copy": new vfs.MemoryVolume({}, options) },
   });
   assert.equal(await other.vfs.readFile("/workspace/n"), "left");
   await other.restore(data, { mount: "/copy" });
@@ -156,8 +157,8 @@ test("incremental mounts share a budget and keep same-name files separate", asyn
     workspaceMode: "incremental",
     limits: { workspaceBytes: 3 },
     mounts: {
-      "/a": new b.MemoryVolume({ n: "12" }),
-      "/b": new b.MemoryVolume({ n: "34" }),
+      "/a": new vfs.MemoryVolume({ n: "12" }),
+      "/b": new vfs.MemoryVolume({ n: "34" }),
     },
   });
   t.after(() => limited.close());
@@ -165,14 +166,14 @@ test("incremental mounts share a budget and keep same-name files separate", asyn
 });
 
 test("incremental output limits apply before writing any volume", async (t) => {
-  const options = { capabilities: b.VolumeCapabilities.readWrite() };
+  const options = { capabilities: vfs.VolumeCapabilities.readWrite() };
   const box = b.Sandbox.create({
     backend: b.localBackend({ volumeMode: "sync" }),
     workspaceMode: "incremental",
     limits: { files: 1 },
     mounts: {
-      "/first": new b.MemoryVolume({}, options),
-      "/second": new b.MemoryVolume({}, options),
+      "/first": new vfs.MemoryVolume({}, options),
+      "/second": new vfs.MemoryVolume({}, options),
     },
   });
   t.after(() => box.close());

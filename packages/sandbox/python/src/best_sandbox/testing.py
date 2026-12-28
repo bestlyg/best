@@ -5,7 +5,7 @@ import asyncio
 from .backends import SandboxBackend
 from .core import Sandbox
 from .vfs import VirtualFileSystem
-from .volumes import MemoryVolume, Volume, VolumeCapabilities
+from best_vfs import MemoryVolume, Volume, VolumeCapabilities
 
 
 def _check(ok, message):

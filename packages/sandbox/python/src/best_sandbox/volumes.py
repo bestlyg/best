@@ -6,29 +6,19 @@ from pathlib import Path
 from typing import Literal
 
 from best_vfs import (
-    DirectoryVolume as VfsDirectoryVolume,
-    Volume,
-    VolumeEntry,
-    VolumeFileStat,
-    VolumeCapabilities,
-    VolumeMounts,
-    MemoryVolume,
-    HttpVolume,
-    VOLUME_MAX_BYTES,
-    sha256_digest,
-    validate_volume_path,
+    DirectoryVolume as _VfsDirectoryVolume,
+    VolumeCapabilities as _VolumeCapabilities,
 )
-from best_vfs.volumes import _NoRedirect, _windows_component
 
 
-class DirectoryVolume(VfsDirectoryVolume):
+class DirectoryVolume(_VfsDirectoryVolume):
     """Choose a staged copy or an explicit direct mount for a local directory."""
 
     def __init__(
         self,
         root: str | Path,
         *,
-        capabilities: VolumeCapabilities = VolumeCapabilities(),
+        capabilities: _VolumeCapabilities = _VolumeCapabilities(),
         mode: Literal["sync", "bind"] = "sync",
     ):
         if mode not in ("sync", "bind"):
@@ -39,3 +29,5 @@ class DirectoryVolume(VfsDirectoryVolume):
     @property
     def composable(self):
         return self.mode != "bind"
+
+__all__ = ["DirectoryVolume"]

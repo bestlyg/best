@@ -37,7 +37,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandboxsession-constructor" data-path="constructor" href="#sandboxsession-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./sandboxsession">SandboxSession</a></code><br><small>构造</small> | 会话的底层构造器。应用应使用 Sandbox.spawn 以正确登记和清理会话。 |
 | <a class="api-member" id="sandboxsession-constructor-scope" data-path="constructor.scope" href="#sandboxsession-constructor-scope"><code>scope</code></a><br><code class="api-type"><a href="./sessionscope">SessionScope</a></code><br><small>参数 · 必填</small> | 当前调用的身份、编号、权限和环境。应由 spawn 建立。 |
 | <a class="api-member" id="sandboxsession-constructor-backend" data-path="constructor.backend" href="#sandboxsession-constructor-backend"><code>backend</code></a><br><code class="api-type"><a href="./sandboxbackend">SandboxBackend</a></code><br><small>参数 · 必填</small> | 当前会话委托计算的后端。直接构造时需自行管理它的生命周期。 |
-| <a class="api-member" id="sandboxsession-constructor-mounts" data-path="constructor.mounts" href="#sandboxsession-constructor-mounts"><code>mounts</code></a><br><code class="api-type"><a href="./volumemounts">VolumeMounts</a></code><br><small>参数 · 必填</small> | 合并后的路径到卷的映射，目标必须唯一。 |
+| <a class="api-member" id="sandboxsession-constructor-mounts" data-path="constructor.mounts" href="#sandboxsession-constructor-mounts"><code>mounts</code></a><br><code class="api-type">VolumeMounts</code><br><small>参数 · 必填</small> | 合并后的路径到卷的映射，目标必须唯一。 |
 | <a class="api-member" id="sandboxsession-constructor-handlers" data-path="constructor.handlers" href="#sandboxsession-constructor-handlers"><code>handlers</code></a><br><code class="api-type">Map&lt;string, <a href="./command">Command</a>&gt;</code><br><small>参数 · 必填</small> | 按名称查找命令定义的映射，处理来宾发起的已授权回调。 |
 | <a class="api-member" id="sandboxsession-constructor-services" data-path="constructor.services" href="#sandboxsession-constructor-services"><code>services</code></a><br><code class="api-type">T</code><br><small>参数 · 必填</small> | 合并后的宿主服务，提供给 call 方法。 |
 | <a class="api-member" id="sandboxsession-constructor-emit" data-path="constructor.emit" href="#sandboxsession-constructor-emit"><code>emit</code></a><br><code class="api-type">(event: <a href="./sandboxevent">SandboxEvent</a>) =&gt; void</code><br><small>参数 · 必填</small> | 向持有者报告生命周期事件的回调。 |
@@ -98,7 +98,7 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="sandboxsession-setresource" data-path="setResource" href="#sandboxsession-setresource"><code>setResource()</code></a><br><code class="api-type">Promise&lt;void&gt;</code><br><small>方法返回</small> | 在执行队列中增删或替换本会话的动态只读卷，不能修改固定挂载。 |
 | <a class="api-member" id="sandboxsession-setresource-target" data-path="setResource.target" href="#sandboxsession-setresource-target"><code>target</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 唯一的顶层逻辑路径，例如 /skills。 |
-| <a class="api-member" id="sandboxsession-setresource-source" data-path="setResource.source" href="#sandboxsession-setresource-source"><code>source</code></a><br><code class="api-type"><a href="./volume">Volume</a> &#124; null</code><br><small>参数 · 必填</small> | 由宿主授权的只读卷。传入 None 或 null 撤销已添加的资源。 |
+| <a class="api-member" id="sandboxsession-setresource-source" data-path="setResource.source" href="#sandboxsession-setresource-source"><code>source</code></a><br><code class="api-type">Volume &#124; null</code><br><small>参数 · 必填</small> | 由宿主授权的只读卷。传入 None 或 null 撤销已添加的资源。 |
 
 ## `commit`
 

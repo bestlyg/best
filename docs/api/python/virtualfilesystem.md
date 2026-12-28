@@ -11,7 +11,7 @@ pageClass: api-reference api-detail
 
 <!-- api:VirtualFileSystem -->
 
-类 · `from best_sandbox import VirtualFileSystem` · [源码](https://github.com/bestlyg/best/blob/main/packages/sandbox/python/src/best_sandbox/vfs.py#L93)
+类 · `from best_sandbox import VirtualFileSystem` · [源码](https://github.com/bestlyg/best/blob/main/packages/sandbox/python/src/best_sandbox/vfs.py#L85)
 
 **方法索引**　[`__init__`](#virtualfilesystem-init) · [`mount`](#virtualfilesystem-mount) · [`unmount`](#virtualfilesystem-unmount) · [`listdir`](#virtualfilesystem-listdir) · [`read_range`](#virtualfilesystem-read-range) · [`stat`](#virtualfilesystem-stat) · [`find`](#virtualfilesystem-find) · [`download`](#virtualfilesystem-download) · [`read_file`](#virtualfilesystem-read-file) · [`write_file`](#virtualfilesystem-write-file) · [`commit`](#virtualfilesystem-commit) · [`upload`](#virtualfilesystem-upload) · [`mkdir`](#virtualfilesystem-mkdir) · [`remove`](#virtualfilesystem-remove) · [`rename`](#virtualfilesystem-rename) · [`snapshot`](#virtualfilesystem-snapshot) · [`restore`](#virtualfilesystem-restore)
 
@@ -20,7 +20,7 @@ pageClass: api-reference api-detail
 | [`VirtualFileSystem`](#virtualfilesystem) · `__init__` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="virtualfilesystem-init" data-path="__init__" href="#virtualfilesystem-init"><code>&#95;&#95;init&#95;&#95;()</code></a><br><code class="api-type"><a href="./virtualfilesystem">VirtualFileSystem</a></code><br><small>构造</small> | 创建独立的宿主文件视图。可用 mount 添加卷。快照操作需要指定一个已挂载的卷。 |
-| <a class="api-member" id="virtualfilesystem-init-mounts" data-path="__init__.mounts" href="#virtualfilesystem-init-mounts"><code>mounts</code></a><br><code class="api-type"><a href="./volumemounts">VolumeMounts</a> &#124; None</code><br><small>参数 · 可选 · 默认 `None`</small> | 从逻辑顶层路径到卷实例的映射。目标路径必须唯一，默认没有额外挂载。 |
+| <a class="api-member" id="virtualfilesystem-init-mounts" data-path="__init__.mounts" href="#virtualfilesystem-init-mounts"><code>mounts</code></a><br><code class="api-type">VolumeMounts &#124; None</code><br><small>参数 · 可选 · 默认 `None`</small> | 从逻辑顶层路径到卷实例的映射。目标路径必须唯一，默认没有额外挂载。 |
 | <a class="api-member" id="virtualfilesystem-init-permissions" data-path="__init__.permissions" href="#virtualfilesystem-init-permissions"><code>permissions</code></a><br><code class="api-type"><a href="./sandboxpermissions">SandboxPermissions</a> &#124; None</code><br><small>参数 · 仅限关键字 · 可选 · 默认 `None`</small> | 路径限制，传入会话时只合并文件拒绝规则。网络由沙箱策略控制。 |
 
 ## `mount`
@@ -29,7 +29,7 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="virtualfilesystem-mount" data-path="mount" href="#virtualfilesystem-mount"><code>mount()</code></a><br><code class="api-type">None</code><br><small>方法返回</small> | 添加顶层挂载。系统路径和 /tmp 不可挂载。与现有路径重名时失败，会话内的视图不可再添加挂载。 |
 | <a class="api-member" id="virtualfilesystem-mount-target" data-path="mount.target" href="#virtualfilesystem-mount-target"><code>target</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 单层逻辑绝对路径，例如 /input。 |
-| <a class="api-member" id="virtualfilesystem-mount-source" data-path="mount.source" href="#virtualfilesystem-mount-source"><code>source</code></a><br><code class="api-type"><a href="./volume">Volume</a></code><br><small>参数 · 必填</small> | 应用授权的卷对象。多个视图可引用同一对象。 |
+| <a class="api-member" id="virtualfilesystem-mount-source" data-path="mount.source" href="#virtualfilesystem-mount-source"><code>source</code></a><br><code class="api-type">Volume</code><br><small>参数 · 必填</small> | 应用授权的卷对象。多个视图可引用同一对象。 |
 
 ## `unmount`
 
@@ -42,7 +42,7 @@ pageClass: api-reference api-detail
 
 | [`VirtualFileSystem`](#virtualfilesystem) · `listdir` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="virtualfilesystem-listdir" data-path="listdir" href="#virtualfilesystem-listdir"><code>listdir()</code></a><br><code class="api-type">list&#91;<a href="./volumeentry">VolumeEntry</a>&#93;</code><br><small>async · 方法返回</small> | 列举可见的直接子项，返回名称、类型和可用的元数据。拒绝读取的路径不会列出。 |
+| <a class="api-member" id="virtualfilesystem-listdir" data-path="listdir" href="#virtualfilesystem-listdir"><code>listdir()</code></a><br><code class="api-type">list&#91;VolumeEntry&#93;</code><br><small>async · 方法返回</small> | 列举可见的直接子项，返回名称、类型和可用的元数据。拒绝读取的路径不会列出。 |
 | <a class="api-member" id="virtualfilesystem-listdir-path" data-path="listdir.path" href="#virtualfilesystem-listdir-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 逻辑目录路径。传 / 列出顶层挂载，传 /workspace 列出工作区内容。 |
 | <a class="api-member" id="virtualfilesystem-listdir-limit" data-path="listdir.limit" href="#virtualfilesystem-listdir-limit"><code>limit</code></a><br><code class="api-type">int</code><br><small>参数 · 可选 · 默认 `100000`</small> | 遍历条目硬上限。超限时报错，不返回截断列表。 |
 
@@ -59,7 +59,7 @@ pageClass: api-reference api-detail
 
 | [`VirtualFileSystem`](#virtualfilesystem) · `stat` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="virtualfilesystem-stat" data-path="stat" href="#virtualfilesystem-stat"><code>stat()</code></a><br><code class="api-type"><a href="./volumefilestat">VolumeFileStat</a></code><br><small>async · 方法返回</small> | 读取授权路径的元数据。优先使用卷提供的 stat，缺失字段保持未知。 |
+| <a class="api-member" id="virtualfilesystem-stat" data-path="stat" href="#virtualfilesystem-stat"><code>stat()</code></a><br><code class="api-type">VolumeFileStat</code><br><small>async · 方法返回</small> | 读取授权路径的元数据。优先使用卷提供的 stat，缺失字段保持未知。 |
 | <a class="api-member" id="virtualfilesystem-stat-path" data-path="stat.path" href="#virtualfilesystem-stat-path"><code>path</code></a><br><code class="api-type">str</code><br><small>参数 · 必填</small> | 含挂载名的逻辑绝对路径，例如 /workspace/report.txt。不能包含空段、点段或反斜线。 |
 
 ## `find`

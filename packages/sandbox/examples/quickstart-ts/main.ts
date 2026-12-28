@@ -1,11 +1,6 @@
 import { z } from "zod";
-import {
-  VolumeCapabilities,
-  Sandbox,
-  Command,
-  MemoryVolume,
-  localBackend,
-} from "best-sandbox";
+import { Sandbox, Command, localBackend } from "best-sandbox";
+import { VolumeCapabilities, MemoryVolume } from "best-vfs";
 const box = Sandbox.create({
   backend: localBackend({ volumeMode: "sync" }),
   mounts: { "/input": new MemoryVolume({ "numbers.txt": "2\n3\n5\n" }) },

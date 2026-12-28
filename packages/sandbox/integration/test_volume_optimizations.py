@@ -9,7 +9,8 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
-from best_sandbox import HttpVolume, OpenDALVolume, VirtualFileSystem
+from best_sandbox import VirtualFileSystem
+from best_vfs import HttpVolume, OpenDALVolume
 from best_sandbox._budget import Budget
 from best_sandbox._metadata import DirectoryCache
 
@@ -171,8 +172,8 @@ async def test_http_pool(server, lang):
             await volume.aclose()
     else:
         node(
-            """
-            import {HttpVolume} from 'best-sandbox';
+                """
+                import {HttpVolume} from 'best-vfs';
             import assert from 'node:assert/strict';
             const volume=new HttpVolume(JSON.parse(process.argv[1]));
             for(let i=0;i<32;i++)assert.equal((await volume.stat('item'+i)).size,11)

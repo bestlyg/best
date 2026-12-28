@@ -6,12 +6,8 @@ import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import {
-  Sandbox,
-  SandboxConfig,
-  SandboxBackend,
-  MemoryVolume,
-} from "best-sandbox";
+import { Sandbox, SandboxConfig, SandboxBackend } from "best-sandbox";
+import { MemoryVolume } from "best-vfs";
 
 async function until(predicate) {
   const deadline = performance.now() + 5000;

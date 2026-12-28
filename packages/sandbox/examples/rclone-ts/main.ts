@@ -1,11 +1,7 @@
 import { realpathSync } from "node:fs";
 import { parseArgs } from "node:util";
-import {
-  DirectoryVolume,
-  OpenDALVolume,
-  VirtualFileSystem,
-  VolumeCapabilities,
-} from "best-sandbox";
+import { DirectoryVolume, VirtualFileSystem } from "best-sandbox";
+import { OpenDALVolume, VolumeCapabilities } from "best-vfs";
 
 function required(name: string) {
   const value = process.env[name];

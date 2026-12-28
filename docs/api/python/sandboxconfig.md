@@ -13,7 +13,7 @@ pageClass: api-reference api-detail
 
 <!-- api:SandboxConfig -->
 
-类 · `from best_sandbox import SandboxConfig` · [源码](https://github.com/bestlyg/best/blob/main/packages/sandbox/python/src/best_sandbox/config.py#L210)
+类 · `from best_sandbox import SandboxConfig` · [源码](https://github.com/bestlyg/best/blob/main/packages/sandbox/python/src/best_sandbox/config.py#L211)
 
 **方法索引**　[`__init__`](#sandboxconfig-init) · [`from_files`](#sandboxconfig-from-files) · [`from_file`](#sandboxconfig-from-file) · [`permissions`](#sandboxconfig-permissions) · [`create`](#sandboxconfig-create)
 
@@ -77,7 +77,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="sandboxconfig-create-kwargs" data-path="create.&#42;&#42;kwargs" href="#sandboxconfig-create-kwargs"><code>&#42;&#42;kwargs</code></a><br><code class="api-type">Any</code><br><small>透传 · 调用约定</small> | 转发其他宿主配置，包括 identity、runtimes、mounts、commands、services 和 plugins。 |
 | <a class="api-member" id="sandboxconfig-create-identity" data-path="create.identity" href="#sandboxconfig-create-identity"><code>identity</code></a><br><code class="api-type"><a href="./sandboxidentity">SandboxIdentity</a> &#124; str &#124; None</code><br><small>参数 · 关键字 · 可选 · 默认 `None` · 转交 [`create`](./sandbox#sandbox-create)</small> | 宿主指定的隔离键或身份对象。省略时创建随机身份，版本默认为 1。 |
 | <a class="api-member" id="sandboxconfig-create-runtimes" data-path="create.runtimes" href="#sandboxconfig-create-runtimes"><code>runtimes</code></a><br><code class="api-type">Sequence&#91;<a href="./runtimekind">RuntimeKind</a>&#93;</code><br><small>参数 · 关键字 · 可选 · 默认 `配置中的 runtimes` · 转交 [`create`](./sandbox#sandbox-create)</small> | 显式传入时替换配置的入口列表。配置也未指定时，默认启用 bash 和 python。 |
-| <a class="api-member" id="sandboxconfig-create-mounts" data-path="create.mounts" href="#sandboxconfig-create-mounts"><code>mounts</code></a><br><code class="api-type"><a href="./volumemounts">VolumeMounts</a> &#124; None</code><br><small>参数 · 关键字 · 可选 · 默认 `None` · 转交 [`create`](./sandbox#sandbox-create)</small> | 从逻辑顶层路径到卷实例的映射。目标路径必须唯一，默认没有额外挂载。 |
+| <a class="api-member" id="sandboxconfig-create-mounts" data-path="create.mounts" href="#sandboxconfig-create-mounts"><code>mounts</code></a><br><code class="api-type">VolumeMounts &#124; None</code><br><small>参数 · 关键字 · 可选 · 默认 `None` · 转交 [`create`](./sandbox#sandbox-create)</small> | 从逻辑顶层路径到卷实例的映射。目标路径必须唯一，默认没有额外挂载。 |
 | <a class="api-member" id="sandboxconfig-create-vfs" data-path="create.vfs" href="#sandboxconfig-create-vfs"><code>vfs</code></a><br><code class="api-type"><a href="./virtualfilesystem">VirtualFileSystem</a> &#124; None</code><br><small>参数 · 关键字 · 可选 · 默认 `None` · 转交 [`create`](./sandbox#sandbox-create)</small> | 复制宿主虚拟文件系统的挂载表和路径限制，卷对象继续共享。 |
 | <a class="api-member" id="sandboxconfig-create-plugins" data-path="create.plugins" href="#sandboxconfig-create-plugins"><code>plugins</code></a><br><code class="api-type">Sequence&#91;<a href="./sandboxplugin">SandboxPlugin</a>&#93;</code><br><small>参数 · 关键字 · 可选 · 默认 `()` · 转交 [`create`](./sandbox#sandbox-create)</small> | 按声明顺序接收所有会话的事件，默认空。每个插件先调用通用钩子，再调用相应的专用钩子。 |
 | <a class="api-member" id="sandboxconfig-create-limits" data-path="create.limits" href="#sandboxconfig-create-limits"><code>limits</code></a><br><code class="api-type"><a href="./resourcelimits">ResourceLimits</a> &#124; None</code><br><small>参数 · 关键字 · 可选 · 默认 `None` · 转交 [`create`](./sandbox#sandbox-create)</small> | 宿主指定的资源上限，调用参数只能收紧。 |

@@ -7,15 +7,8 @@ from contextlib import AsyncExitStack
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from best_sandbox import (
-    DirectoryVolume,
-    DockerSandboxBackend,
-    MemoryVolume,
-    Sandbox,
-    SandboxSession,
-    VolumeCapabilities,
-    local_backend,
-)
+from best_sandbox import DirectoryVolume, DockerSandboxBackend, Sandbox, SandboxSession, local_backend
+from best_vfs import MemoryVolume, VolumeCapabilities
 from freehand.runtime.agent import Agent
 
 

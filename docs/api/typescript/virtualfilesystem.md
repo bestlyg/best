@@ -22,7 +22,7 @@ pageClass: api-reference api-detail
 | [`VirtualFileSystem`](#virtualfilesystem) · `constructor` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="virtualfilesystem-constructor" data-path="constructor" href="#virtualfilesystem-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./virtualfilesystem">VirtualFileSystem</a></code><br><small>构造</small> | 创建独立的宿主文件视图。可用 mount 添加卷。快照操作需要指定一个已挂载的卷。 |
-| <a class="api-member" id="virtualfilesystem-constructor-mounts" data-path="constructor.mounts" href="#virtualfilesystem-constructor-mounts"><code>mounts</code></a><br><code class="api-type"><a href="./volumemounts">VolumeMounts</a></code><br><small>参数 · 可选 · 默认 `{}`</small> | 从逻辑顶层路径到卷实例的映射。目标路径必须唯一，默认没有额外挂载。 |
+| <a class="api-member" id="virtualfilesystem-constructor-mounts" data-path="constructor.mounts" href="#virtualfilesystem-constructor-mounts"><code>mounts</code></a><br><code class="api-type">VolumeMounts</code><br><small>参数 · 可选 · 默认 `{}`</small> | 从逻辑顶层路径到卷实例的映射。目标路径必须唯一，默认没有额外挂载。 |
 | <a class="api-member" id="virtualfilesystem-constructor-permissions" data-path="constructor.permissions" href="#virtualfilesystem-constructor-permissions"><code>permissions</code></a><br><code class="api-type">Pick&lt;<a href="./sandboxpolicy">SandboxPolicy</a>, "denyRead" &#124; "denyWrite"&gt;</code><br><small>参数 · 可选 · 默认 `{}`</small> | 路径限制，传入会话时只合并文件拒绝规则。网络由沙箱策略控制。 |
 
 ## `mount`
@@ -31,7 +31,7 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="virtualfilesystem-mount" data-path="mount" href="#virtualfilesystem-mount"><code>mount()</code></a><br><code class="api-type">void</code><br><small>方法返回</small> | 添加顶层挂载。系统路径和 /tmp 不可挂载。与现有路径重名时失败，会话内的视图不可再添加挂载。 |
 | <a class="api-member" id="virtualfilesystem-mount-target" data-path="mount.target" href="#virtualfilesystem-mount-target"><code>target</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 单层逻辑绝对路径，例如 /input。 |
-| <a class="api-member" id="virtualfilesystem-mount-source" data-path="mount.source" href="#virtualfilesystem-mount-source"><code>source</code></a><br><code class="api-type"><a href="./volume">Volume</a></code><br><small>参数 · 必填</small> | 应用授权的卷对象。多个视图可引用同一对象。 |
+| <a class="api-member" id="virtualfilesystem-mount-source" data-path="mount.source" href="#virtualfilesystem-mount-source"><code>source</code></a><br><code class="api-type">Volume</code><br><small>参数 · 必填</small> | 应用授权的卷对象。多个视图可引用同一对象。 |
 
 ## `unmount`
 
@@ -44,7 +44,7 @@ pageClass: api-reference api-detail
 
 | [`VirtualFileSystem`](#virtualfilesystem) · `listDir` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="virtualfilesystem-listdir" data-path="listDir" href="#virtualfilesystem-listdir"><code>listDir()</code></a><br><code class="api-type">Promise&lt;<a href="./volumeentry">VolumeEntry</a>&#91;&#93;&gt;</code><br><small>方法返回</small> | 列举可见的直接子项，返回名称、类型和可用的元数据。拒绝读取的路径不会列出。 |
+| <a class="api-member" id="virtualfilesystem-listdir" data-path="listDir" href="#virtualfilesystem-listdir"><code>listDir()</code></a><br><code class="api-type">Promise&lt;VolumeEntry&#91;&#93;&gt;</code><br><small>方法返回</small> | 列举可见的直接子项，返回名称、类型和可用的元数据。拒绝读取的路径不会列出。 |
 | <a class="api-member" id="virtualfilesystem-listdir-path" data-path="listDir.path" href="#virtualfilesystem-listdir-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 逻辑目录路径。传 / 列出顶层挂载，传 /workspace 列出工作区内容。 |
 | <a class="api-member" id="virtualfilesystem-listdir-limit" data-path="listDir.limit" href="#virtualfilesystem-listdir-limit"><code>limit</code></a><br><code class="api-type">number</code><br><small>参数 · 可选 · 默认 `100000`</small> | 遍历条目硬上限。超限时报错，不返回截断列表。 |
 
@@ -61,7 +61,7 @@ pageClass: api-reference api-detail
 
 | [`VirtualFileSystem`](#virtualfilesystem) · `stat` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="virtualfilesystem-stat" data-path="stat" href="#virtualfilesystem-stat"><code>stat()</code></a><br><code class="api-type">Promise&lt;<a href="./volumefilestat">VolumeFileStat</a>&gt;</code><br><small>方法返回</small> | 读取授权路径的元数据。优先使用卷提供的 stat，缺失字段保持未知。 |
+| <a class="api-member" id="virtualfilesystem-stat" data-path="stat" href="#virtualfilesystem-stat"><code>stat()</code></a><br><code class="api-type">Promise&lt;VolumeFileStat&gt;</code><br><small>方法返回</small> | 读取授权路径的元数据。优先使用卷提供的 stat，缺失字段保持未知。 |
 | <a class="api-member" id="virtualfilesystem-stat-path" data-path="stat.path" href="#virtualfilesystem-stat-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 含挂载名的逻辑绝对路径，例如 /workspace/report.txt。不能包含空段、点段或反斜线。 |
 
 ## `find`
@@ -116,7 +116,7 @@ pageClass: api-reference api-detail
 | <a class="api-member" id="virtualfilesystem-commit" data-path="commit" href="#virtualfilesystem-commit"><code>commit()</code></a><br><code class="api-type">Promise&lt;string&gt;</code><br><small>方法返回</small> | 提交手动模式下待处理的暂存卷差异。版本冲突时拒绝覆盖。 |
 | <a class="api-member" id="virtualfilesystem-commit-path" data-path="commit.path" href="#virtualfilesystem-commit-path"><code>path</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 含挂载名的逻辑绝对路径，例如 /workspace/report.txt。不能包含空段、点段或反斜线。 |
 | <a class="api-member" id="virtualfilesystem-commit-data" data-path="commit.data" href="#virtualfilesystem-commit-data"><code>data</code></a><br><code class="api-type">Uint8Array</code><br><small>参数 · 必填</small> | 写入的完整二进制内容。 |
-| <a class="api-member" id="virtualfilesystem-commit-options" data-path="commit.options" href="#virtualfilesystem-commit-options"><code>options</code></a><br><code class="api-type"><a href="./volumecommitoptions">VolumeCommitOptions</a></code><br><small>参数 · 必填</small> | 预期版本。新建文件使用空版本。 |
+| <a class="api-member" id="virtualfilesystem-commit-options" data-path="commit.options" href="#virtualfilesystem-commit-options"><code>options</code></a><br><code class="api-type">VolumeCommitOptions</code><br><small>参数 · 必填</small> | 预期版本。新建文件使用空版本。 |
 
 ## `mkdir`
 

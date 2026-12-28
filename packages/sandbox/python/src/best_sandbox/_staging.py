@@ -8,7 +8,7 @@ from best_vfs._snapshot import INLINE_LIMIT
 from ._workspace import Transfer, encoded_size
 from .config import ResourceLimits
 from .models import WorkspaceSyncResult
-from .volumes import VOLUME_MAX_BYTES, validate_volume_path
+from best_vfs import VOLUME_MAX_BYTES, validate_volume_path
 
 
 class InlineBudget:

@@ -9,7 +9,7 @@ import { tmpdir, hostname } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { Sandbox } from "e2b";
-import { MemoryVolume, VolumeCapabilities } from "best-sandbox";
+import { MemoryVolume, VolumeCapabilities } from "best-vfs";
 import {
   decode,
   serialize,

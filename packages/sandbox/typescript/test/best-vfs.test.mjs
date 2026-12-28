@@ -4,8 +4,8 @@ import * as sandbox from "best-sandbox";
 import * as vfs from "best-vfs";
 
 test("BestVFS mounts preserve permissions and ownership across sessions", async () => {
-  assert.equal(sandbox.Volume, vfs.Volume);
-  assert.equal(sandbox.MemoryVolume, vfs.MemoryVolume);
+  assert.equal("Volume" in sandbox, false);
+  assert.equal("MemoryVolume" in sandbox, false);
   const source = new vfs.MemoryVolume({ public: "ok", secret: "hidden" });
   const fs = new vfs.VirtualFileSystem(
     {

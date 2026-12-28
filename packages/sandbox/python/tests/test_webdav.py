@@ -11,6 +11,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import best_sandbox as b
+import best_vfs as vfs
 import pytest
 from pydantic import BaseModel, RootModel
 from volume_fixtures import work_mounts
@@ -78,7 +79,7 @@ async def test_http_read_on_demand_and_staged_writes(monkeypatch):
     box = b.Sandbox.create(
         backend=b.ProjFSBackend() if windows else b.MacOSSandboxBackend(),
         mounts={
-            "/assets": b.HttpVolume(
+            "/assets": vfs.HttpVolume(
                 {
                     "nested/a & 字.txt": url + "/a",
                     "nested/ignored": url + "/b",
@@ -86,7 +87,7 @@ async def test_http_read_on_demand_and_staged_writes(monkeypatch):
                 },
                 headers={"Authorization": "Bearer demo"},
             ),
-            "/output": b.MemoryVolume(capabilities=b.VolumeCapabilities.read_write()),
+            "/output": vfs.MemoryVolume(capabilities=vfs.VolumeCapabilities.read_write()),
         },
         permissions=b.SandboxPermissions(deny_read=("/assets/nested/private",)),
     )
@@ -137,7 +138,7 @@ async def test_mount_cookie_and_cleanup_after_cancel():
         return Text("")
 
     box = b.Sandbox.create(
-        mounts={"/assets": b.MemoryVolume({"a": "42"})},
+        mounts={"/assets": vfs.MemoryVolume({"a": "42"})},
         commands=[b.Command("mounted", input=Mounted, output=Text, handler=mounted)],
     )
     try:
@@ -201,11 +202,11 @@ async def test_composed_webdav_only_generates_requested_file():
         calls.append(key)
         return key
 
-    gen = b.GeneratedVolume(
+    gen = vfs.GeneratedVolume(
         {"foo": lambda: generate("foo"), "bar": lambda: generate("bar")}
     )
-    selected = b.ManifestVolume({"a": (gen, "foo"), "b": (gen, "bar")})
-    box = b.Sandbox.create(mounts={"/input": b.CompositeVolume({"nested": selected})})
+    selected = vfs.ManifestVolume({"a": (gen, "foo"), "b": (gen, "bar")})
+    box = b.Sandbox.create(mounts={"/input": vfs.CompositeVolume({"nested": selected})})
     try:
         async with box.spawn() as session:
             result = await session.bash("cat input/nested/a")

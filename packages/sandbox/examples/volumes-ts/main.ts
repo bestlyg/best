@@ -1,13 +1,5 @@
-import {
-  CompositeVolume,
-  GeneratedVolume,
-  ManifestVolume,
-  MemoryVolume,
-  OverlayVolume,
-  Sandbox,
-  SubVolume,
-  localBackend,
-} from "best-sandbox";
+import { Sandbox, localBackend } from "best-sandbox";
+import { CompositeVolume, GeneratedVolume, ManifestVolume, MemoryVolume, OverlayVolume, SubVolume } from "best-vfs";
 
 const source = new MemoryVolume({ "approved/amount": "21", private: "hidden" });
 const base = new CompositeVolume({

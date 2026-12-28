@@ -4,7 +4,8 @@ import os
 from pathlib import Path
 
 import pytest
-from best_sandbox import Command, MemoryVolume, Sandbox, SandboxConfig, logger_plugin
+from best_sandbox import Command, Sandbox, SandboxConfig, logger_plugin
+from best_vfs import MemoryVolume
 from best_sandbox._environment import guest_env
 from pydantic import BaseModel, RootModel
 

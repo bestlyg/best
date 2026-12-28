@@ -1,5 +1,5 @@
 import test from "node:test";
-import { MemoryVolume, VolumeCapabilities } from "best-sandbox";
+import { MemoryVolume, VolumeCapabilities } from "best-vfs";
 import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile, readFile, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";

@@ -9,7 +9,6 @@ import stat
 import tempfile
 import urllib.error
 import urllib.parse
-import urllib.request
 from abc import ABC, abstractmethod
 from bisect import bisect_left
 from collections.abc import AsyncIterator, Mapping
@@ -534,11 +533,6 @@ class DirectoryVolume(Volume):
         a, b = self._path(source), self._path(target)
         await asyncio.to_thread(os.link, a, b)
         await asyncio.to_thread(a.unlink)
-
-
-class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *args):
-        return None
 
 
 class _Connections:

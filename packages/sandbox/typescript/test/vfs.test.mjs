@@ -2,20 +2,8 @@ import { workMounts } from "./mounts.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { zipSync } from "fflate";
-import {
-  Sandbox,
-  OpenDALVolume,
-  VolumeFileNotFoundError,
-  localBackend,
-  MemoryVolume,
-  VirtualFileSystem,
-  VolumeCapabilities,
-  VOLUME_MAX_BYTES,
-  validateVolumePath,
-  sha256Digest,
-  createSandboxId,
-  validateSandboxId,
-} from "best-sandbox";
+import { Sandbox, localBackend, VirtualFileSystem, createSandboxId, validateSandboxId } from "best-sandbox";
+import { OpenDALVolume, VolumeFileNotFoundError, MemoryVolume, VolumeCapabilities, VOLUME_MAX_BYTES, validateVolumePath, sha256Digest } from "best-vfs";
 
 test("volume paths, content versions and sandbox identifiers", async () => {
   const id = createSandboxId();

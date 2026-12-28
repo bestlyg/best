@@ -4,10 +4,9 @@ import assert from "node:assert/strict";
 import {
   Sandbox,
   SandboxBackend,
-  MemoryVolume,
-  VolumeCapabilities,
   SyncBackend,
 } from "../dist/index.mjs";
+import { MemoryVolume, VolumeCapabilities } from "best-vfs";
 import cases from "../../contracts/backend-replies.json" with { type: "json" };
 
 async function setup(t, reply, options = {}) {

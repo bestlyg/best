@@ -2,7 +2,8 @@
 
 import asyncio
 
-from best_sandbox import MemoryVolume, Sandbox, VolumeCapabilities
+from best_sandbox import Sandbox
+from best_vfs import MemoryVolume, VolumeCapabilities
 from langchain.agents import create_agent
 from langchain.agents.middleware import AgentMiddleware
 from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel

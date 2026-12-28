@@ -12,7 +12,8 @@ import {
   BaseChatModel,
   type BindToolsInput,
 } from "@langchain/core/language_models/chat_models";
-import { MemoryVolume, VolumeCapabilities, Sandbox } from "best-sandbox";
+import { Sandbox } from "best-sandbox";
+import { MemoryVolume, VolumeCapabilities } from "best-vfs";
 
 const prompt = "Preserve this instruction";
 const schema = z.strictObject({ command: z.string().min(1) });

@@ -1,14 +1,6 @@
 import type { ClientHttp2Stream } from "node:http2";
-import {
-  VirtualFileSystem,
-  Volume,
-  VolumeCapabilities,
-  VolumeFileNotFoundError,
-  VOLUME_MAX_BYTES,
-  type VolumeReadOptions,
-  type VolumeEntry,
-  type VolumeCommitOptions,
-} from "best-sandbox";
+import { VirtualFileSystem } from "best-sandbox";
+import { Volume, VolumeCapabilities, VolumeFileNotFoundError, VOLUME_MAX_BYTES, type VolumeReadOptions, type VolumeEntry, type VolumeCommitOptions } from "best-vfs";
 import type { World } from "./host.js";
 import type { ShellExecSpec } from "@deepseek-ai/dsh-shell";
 

@@ -1,5 +1,4 @@
 from . import backends, config, core, runtimes, volumes
-from best_vfs.archives import ArchiveVolume, GitVolume
 from .backends import (
     AgentEnvBackend,
     BackendExecution,
@@ -26,12 +25,9 @@ from .core import (
     SandboxSession,
     SessionScope,
 )
-from best_vfs.database import DatabaseVolume
-from best_vfs.fsspec import FsspecVolume
 from .history import WorkspaceHistory
 from .manager import InstanceManager, ManagedBackend
 from .models import WorkspaceSyncResult
-from best_vfs.opendal import OpenDALVolume
 from .plugins import (
     ExecutionEndEvent,
     ExecutionResources,
@@ -52,54 +48,27 @@ from .sandbox_manager import SandboxManager
 from .session import SandboxProcess
 from .sync import SyncBackend, SyncRequest, SyncResult
 from .vfs import VirtualFileSystem
-from best_vfs.views import (
-    CompositeVolume,
-    GeneratedVolume,
-    ManifestVolume,
-    OverlayVolume,
-    SubVolume,
-)
-from .volumes import (
-    DirectoryVolume,
-    HttpVolume,
-    MemoryVolume,
-    Volume,
-    VolumeCapabilities,
-    VolumeEntry,
-    VolumeFileStat,
-    VolumeMounts,
-)
+from .volumes import DirectoryVolume
 
 __all__ = [
     "AgentEnvBackend",
-    "ArchiveVolume",
     "BackendExecution",
     "Command",
     "CommandResult",
-    "CompositeVolume",
     "CubeSandboxBackend",
-    "DatabaseVolume",
     "DirectoryVolume",
     "DockerSandboxBackend",
     "E2BSandboxBackend",
     "ExecutionEndEvent",
     "ExecutionResources",
     "ExecutionStartEvent",
-    "FsspecVolume",
-    "GeneratedVolume",
-    "GitVolume",
-    "HttpVolume",
     "InstanceManager",
     "InstanceOpenEvent",
     "InstancePoolEvent",
     "LinuxSandboxBackend",
     "MacOSSandboxBackend",
     "ManagedBackend",
-    "ManifestVolume",
-    "MemoryVolume",
     "MicroVMBackend",
-    "OpenDALVolume",
-    "OverlayVolume",
     "ProjFSBackend",
     "ResourceLimits",
     "RuntimeExecutor",
@@ -120,16 +89,10 @@ __all__ = [
     "SessionInvalidatedEvent",
     "SessionOpenEvent",
     "SessionScope",
-    "SubVolume",
     "SyncBackend",
     "SyncRequest",
     "SyncResult",
     "VirtualFileSystem",
-    "Volume",
-    "VolumeCapabilities",
-    "VolumeEntry",
-    "VolumeFileStat",
-    "VolumeMounts",
     "WSLBackend",
     "WinFspBackend",
     "WorkspaceHistory",

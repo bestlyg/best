@@ -3,14 +3,15 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { setTimeout as delay } from "node:timers/promises";
 import * as b from "../dist/index.mjs";
+import * as vfs from "best-vfs";
 import { Budget } from "../dist/budget.mjs";
 import { DirectoryCache } from "../dist/metadata.mjs";
 import { StagedFiles } from "../dist/staging.mjs";
 
 test("rename has exactly one winner and cannot leave a copy", async () => {
-  const v = new b.MemoryVolume(
+  const v = new vfs.MemoryVolume(
     { a: "ok" },
-    { capabilities: b.VolumeCapabilities.readWrite() },
+    { capabilities: vfs.VolumeCapabilities.readWrite() },
   );
   const fs = new b.VirtualFileSystem({ "/data": v });
   const r = await Promise.allSettled(
@@ -22,7 +23,7 @@ test("rename has exactly one winner and cannot leave a copy", async () => {
 test("slow page keeps cursor and bounds parallelism", async () => {
   let active = 0,
     peak = 0;
-  class Slow extends b.Volume {
+  class Slow extends vfs.Volume {
     async listDir() {
       return Array.from({ length: 5 }, (_, i) => ({
         name: String(i),
@@ -61,7 +62,7 @@ test("slow page keeps cursor and bounds parallelism", async () => {
 });
 test("aggregate sync input checked before read", async () => {
   let reads = 0;
-  class Count extends b.MemoryVolume {
+  class Count extends vfs.MemoryVolume {
     async read(...args) {
       reads++;
       return super.read(...args);
@@ -96,7 +97,7 @@ for (const head of [true, false])
     });
     await new Promise((resolve) => origin.listen(0, "127.0.0.1", resolve));
     t.after(() => origin.close());
-    const vol = new b.HttpVolume({
+    const vol = new vfs.HttpVolume({
       x: "http://127.0.0.1:" + origin.address().port + "/x",
     });
     for (let i = 0; i < 2; i++)

@@ -5,6 +5,7 @@ import os
 import sys
 
 import best_sandbox as b
+import best_vfs as vfs
 import pytest
 from pydantic import BaseModel, RootModel
 from volume_fixtures import work_mounts
@@ -39,7 +40,7 @@ async def exercise_linux(backend, private_path, socket_path, net_inode):
         async with box.spawn(
             mounts={
                 **work_mounts(),
-                "/skills": b.MemoryVolume({"data": "fixture", "check.py": PROBE}),
+                "/skills": vfs.MemoryVolume({"data": "fixture", "check.py": PROBE}),
             }
         ) as session:
             r = await session.run_file(

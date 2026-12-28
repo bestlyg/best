@@ -3,6 +3,7 @@ import zipfile
 from types import SimpleNamespace
 
 import best_sandbox as b
+import best_vfs as vfs
 import fsspec
 import pytest
 from opentelemetry import metrics, trace
@@ -19,7 +20,7 @@ async def test_archive_checks_only_opened_content():
     with zipfile.ZipFile(raw, "w") as z:
         z.writestr("good", b"hello")
         z.writestr("bad", b"damaged")
-    vol = b.ArchiveVolume(raw.getvalue().replace(b"damaged", b"changed"))
+    vol = vfs.ArchiveVolume(raw.getvalue().replace(b"damaged", b"changed"))
     assert (await vol.stat("bad")).size == 7
     assert await vol.read_range("good", 1, 2) == b"el"
     with pytest.raises(zipfile.BadZipFile):
@@ -32,9 +33,9 @@ async def test_fsspec_prefix_ranges_and_failures(monkeypatch):
     fs.pipe("/data/report", b"12345")
     fs.pipe("/data/empty", b"")
     fs.pipe("/private", b"hidden")
-    volume = b.FsspecVolume(fs, "/data/")
-    vfs = b.VirtualFileSystem({"/assets": volume})
-    assert [x.name for x in await vfs.listdir("/assets")] == ["empty", "report"]
+    volume = vfs.FsspecVolume(fs, "/data/")
+    sfs = b.VirtualFileSystem({"/assets": volume})
+    assert [x.name for x in await sfs.listdir("/assets")] == ["empty", "report"]
     assert await volume.read_range("report", 2, 2) == b"34"
     assert await volume.read("empty") == b""
     with pytest.raises(ValueError):
@@ -42,12 +43,12 @@ async def test_fsspec_prefix_ranges_and_failures(monkeypatch):
     with pytest.raises(ValueError):
         await volume.read("../private")
     with pytest.raises(PermissionError):
-        await vfs.write_file("/assets/other", "x")
+        await sfs.write_file("/assets/other", "x")
     with pytest.raises(ValueError):
-        b.FsspecVolume(fsspec.filesystem("file"), "/data")
+        vfs.FsspecVolume(fsspec.filesystem("file"), "/data")
     for root in ("/", "", "../assets", "s3://bucket"):
         with pytest.raises(ValueError):
-            b.FsspecVolume(fs, root)
+            vfs.FsspecVolume(fs, root)
     monkeypatch.setattr(fs, "cat_file", lambda *a, **k: b"too much")
     with pytest.raises(ValueError, match="length"):
         await volume.read_range("report", 1, 1)

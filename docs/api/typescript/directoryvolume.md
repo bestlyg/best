@@ -26,7 +26,7 @@ pageClass: api-reference api-detail
 | --- | --- |
 | <a class="api-member" id="directoryvolume-constructor" data-path="constructor" href="#directoryvolume-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./directoryvolume">DirectoryVolume</a></code><br><small>构造</small> | 将一个宿主目录映射成卷。默认只读。 |
 | <a class="api-member" id="directoryvolume-constructor-root" data-path="constructor.root" href="#directoryvolume-constructor-root"><code>root</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 已存在的私有宿主目录。不能使用文件系统根目录，卷内路径不能经过符号链接。 |
-| <a class="api-member" id="directoryvolume-constructor-opts" data-path="constructor.opts" href="#directoryvolume-constructor-opts"><code>opts</code></a><br><code class="api-type"><a href="./volumeoptions">VolumeOptions</a> &amp; { mode?: "sync" &#124; "bind"; }</code><br><small>参数 · 可选 · 默认 `{}`</small> | capabilities 默认只读，mode 默认 sync。本地 Linux 和 Docker 可显式选择 bind。 |
+| <a class="api-member" id="directoryvolume-constructor-opts" data-path="constructor.opts" href="#directoryvolume-constructor-opts"><code>opts</code></a><br><code class="api-type">VolumeOptions &amp; { mode?: "sync" &#124; "bind"; }</code><br><small>参数 · 可选 · 默认 `{}`</small> | capabilities 默认只读，mode 默认 sync。本地 Linux 和 Docker 可显式选择 bind。 |
 | <a class="api-member" id="directoryvolume-constructor-opts-mode" data-path="constructor.opts.mode" href="#directoryvolume-constructor-opts-mode"><code>opts.<wbr>mode</code></a><br><code class="api-type">"sync" &#124; "bind"</code><br><small>字段 · 可选</small> | sync 为默认值。bind 直接挂载整个目录，写入立即改变源文件，不能逐文件过滤。 |
 
 ## 定义与源码注释

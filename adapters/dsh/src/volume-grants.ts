@@ -23,12 +23,8 @@ import {
   type Request,
 } from "@best-sandbox/ui/model";
 
-import {
-  DatabaseVolume,
-  DirectoryVolume,
-  VolumeCapabilities,
-  type Volume,
-} from "best-sandbox";
+import { DirectoryVolume } from "best-sandbox";
+import { DatabaseVolume, VolumeCapabilities, type Volume } from "best-vfs";
 import {
   parseDefinition,
   instantiate,

@@ -7,6 +7,7 @@ import zipfile
 from pathlib import Path
 
 import best_sandbox as b
+import best_vfs as vfs
 import pytest
 from pydantic import BaseModel, RootModel
 from volume_fixtures import work_mounts
@@ -113,7 +114,7 @@ async def test_contract():
 
 
 async def test_persistence_requires_remounting_the_directory(tmp_path):
-    volume = b.DirectoryVolume(tmp_path, capabilities=b.VolumeCapabilities.read_write())
+    volume = b.DirectoryVolume(tmp_path, capabilities=vfs.VolumeCapabilities.read_write())
     box = b.Sandbox.create(services={"sum": lambda scope, args: sum(args)})
     async with (
         box.spawn("c", mounts={"/workspace": volume}) as a,
@@ -218,7 +219,7 @@ async def test_native():
 async def test_native_permissions_and_conflict(tmp_path):
     secret = tmp_path / "private"
     secret.write_text("private data")
-    mem = b.MemoryVolume({"test": "v1"}, capabilities=b.VolumeCapabilities(write=True))
+    mem = vfs.MemoryVolume({"test": "v1"}, capabilities=vfs.VolumeCapabilities(write=True))
 
     async def replace(scope, request):
         await mem.commit("test", b"v2", version=(await mem.stat("test")).version)
@@ -254,7 +255,7 @@ async def test_optional(mode):
     async with b.Sandbox.create(
         backend=backend,
         mounts={
-            "/source": b.MemoryVolume(
+            "/source": vfs.MemoryVolume(
                 {"file": "123", "read.sh": 'cat "$SOURCE" > workspace/x'}
             )
         },

@@ -45,7 +45,7 @@ function addMount(
   table[target] = source;
 }
 
-export function mergeMounts(...layers: (VolumeMounts | undefined)[]) {
+function mergeMounts(...layers: (VolumeMounts | undefined)[]) {
   const table: Record<string, Volume> = Object.create(null);
   for (const layer of layers) {
     if (layer === undefined) continue;

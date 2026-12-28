@@ -5,6 +5,7 @@ import { createServer } from "node:http";
 import { once } from "node:events";
 import { fileURLToPath } from "node:url";
 import * as b from "best-sandbox";
+import * as vfs from "best-vfs";
 
 test("macOS defaults to WebDAV and other backends reject it", async () => {
   const config = await b.SandboxConfig.fromFile(
@@ -53,11 +54,11 @@ test(
           ? new b.ProjFSBackend()
           : new b.MacOSSandboxBackend(),
       mounts: {
-        "/assets": new b.HttpVolume(
+        "/assets": new vfs.HttpVolume(
           { "a & 字.txt": url + "/a", unused: url + "/unused" },
           { headers: { Authorization: "Bearer demo" } },
         ),
-        "/scripts": new b.MemoryVolume({
+        "/scripts": new vfs.MemoryVolume({
           "run.mts": `
 import {readFileSync,readdirSync,statSync,writeFileSync} from "node:fs";
 if(statSync("assets/unused").size!==2) throw Error("stat failed");
@@ -95,10 +96,10 @@ test(
   async () => {
     const box = b.Sandbox.create({
       mounts: {
-        "/input": new b.MemoryVolume({ empty: "", "nested/file": "42" }),
-        "/output": new b.MemoryVolume(
+        "/input": new vfs.MemoryVolume({ empty: "", "nested/file": "42" }),
+        "/output": new vfs.MemoryVolume(
           {},
-          { capabilities: b.VolumeCapabilities.readWrite() },
+          { capabilities: vfs.VolumeCapabilities.readWrite() },
         ),
       },
     });
@@ -131,13 +132,13 @@ test(
       calls.push(key);
       return key;
     };
-    const gen = new b.GeneratedVolume({
+    const gen = new vfs.GeneratedVolume({
       foo: () => generate("foo"),
       bar: () => generate("bar"),
     });
-    const selected = new b.ManifestVolume({ a: [gen, "foo"], b: [gen, "bar"] });
+    const selected = new vfs.ManifestVolume({ a: [gen, "foo"], b: [gen, "bar"] });
     const box = b.Sandbox.create({
-      mounts: { "/input": new b.CompositeVolume({ nested: selected }) },
+      mounts: { "/input": new vfs.CompositeVolume({ nested: selected }) },
     });
     const session = await box.spawn();
     t.after(async () => {

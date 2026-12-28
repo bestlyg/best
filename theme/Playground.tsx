@@ -33,7 +33,8 @@ export default function Playground() {
   const example =
     lang === "Python"
       ? `import asyncio
-from best_sandbox import MemoryVolume, Sandbox, SandboxPermissions, VolumeCapabilities
+from best_sandbox import Sandbox, SandboxPermissions
+from best_vfs import MemoryVolume, VolumeCapabilities
 
 async def main():
     p = SandboxPermissions(deny_write=${locked ? '("/workspace",)' : "()"})
@@ -47,7 +48,8 @@ print(sum(int(row['count']) for row in rows))
         print(r.stdout, r.stderr)
 
 asyncio.run(main())`
-      : `import { MemoryVolume, Sandbox, VolumeCapabilities } from "best-sandbox"
+      : `import { Sandbox } from "best-sandbox"
+import { MemoryVolume, VolumeCapabilities } from "best-vfs"
 const s = await Sandbox.create().spawn({
   mounts: { "/workspace": new MemoryVolume({}, { capabilities: VolumeCapabilities.readWrite() }) },
   permissions: { denyWrite: ${locked ? '["/workspace"]' : "[]"} }

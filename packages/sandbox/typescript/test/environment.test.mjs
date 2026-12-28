@@ -6,13 +6,8 @@ import { readFile, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-  Command,
-  MemoryVolume,
-  Sandbox,
-  SandboxConfig,
-  loggerPlugin,
-} from "best-sandbox";
+import { Command, Sandbox, SandboxConfig, loggerPlugin } from "best-sandbox";
+import { MemoryVolume } from "best-vfs";
 
 const contracts = fileURLToPath(new URL("../../contracts/", import.meta.url));
 test("guest programs, commands and services see the right environment layer", async (t) => {

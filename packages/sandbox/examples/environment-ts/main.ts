@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { Command, MemoryVolume, Sandbox, localBackend } from "best-sandbox";
+import { Command, Sandbox, localBackend } from "best-sandbox";
+import { MemoryVolume } from "best-vfs";
 
 const source = new MemoryVolume({
   "numbers.txt": "20 22",

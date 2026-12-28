@@ -4,6 +4,7 @@ import stat
 import zipfile
 
 import best_sandbox as b
+import best_vfs as vfs
 import pytest
 from volume_fixtures import work_mounts
 
@@ -11,19 +12,15 @@ pytestmark = pytest.mark.asyncio
 
 
 async def test_volume_paths_and_content_versions():
-    from best_sandbox.volumes import (
-        VOLUME_MAX_BYTES,
-        sha256_digest,
-        validate_volume_path,
-    )
+    from best_vfs import VOLUME_MAX_BYTES, sha256_digest, validate_volume_path
 
     path = validate_volume_path("docs/a.txt")
     with pytest.raises(ValueError):
         validate_volume_path("../a.txt")
     assert VOLUME_MAX_BYTES == 64 * 1024 * 1024
-    volume = b.MemoryVolume({path: "abc"})
+    volume = vfs.MemoryVolume({path: "abc"})
     data = await volume.read(path, max_bytes=VOLUME_MAX_BYTES)
-    assert await volume.stat(path) == b.VolumeFileStat(
+    assert await volume.stat(path) == vfs.VolumeFileStat(
         size=3, version=sha256_digest(data)
     )
     assert (
@@ -36,17 +33,17 @@ async def test_standalone_and_session_views():
     fs = b.VirtualFileSystem(
         permissions=b.SandboxPermissions(deny_read=("/src/secret.py",))
     )
-    volume = b.MemoryVolume({"main.py": "print(1)", "secret.py": "private"})
+    volume = vfs.MemoryVolume({"main.py": "print(1)", "secret.py": "private"})
     fs.mount("/src", volume)
-    assert await fs.listdir("/src") == [b.VolumeEntry("main.py", "file", 8)]
+    assert await fs.listdir("/src") == [vfs.VolumeEntry("main.py", "file", 8)]
     with pytest.raises(ValueError):
         fs.mount("/src", volume)
     box = b.Sandbox.create(vfs=fs, backend=b.local_backend(volume_mode="sync"))
     fs.mount("/late", volume)
     async with box.spawn(mounts=work_mounts()) as s:
         assert await s.vfs.listdir("/") == [
-            b.VolumeEntry("src", "directory"),
-            b.VolumeEntry("workspace", "directory"),
+            vfs.VolumeEntry("src", "directory"),
+            vfs.VolumeEntry("workspace", "directory"),
         ]
         with pytest.raises(RuntimeError):
             s.vfs.mount("/extra", volume)
@@ -75,7 +72,7 @@ async def test_run_file_project_and_persistence(tmp_path):
     fs = b.VirtualFileSystem()
     fs.mount(
         "/workspace",
-        b.DirectoryVolume(tmp_path, capabilities=b.VolumeCapabilities.read_write()),
+        b.DirectoryVolume(tmp_path, capabilities=vfs.VolumeCapabilities.read_write()),
     )
     await fs.mkdir("/workspace/sub")
     await fs.write_file("/workspace/sub/helper.py", "number = 42")
@@ -119,9 +116,9 @@ async def test_snapshot_restore_limits_and_queue():
             await s.restore(snap, mount="/workspace")
         await s.restore(snap, mount="/workspace", replace=True)
         assert await s.vfs.listdir("/workspace") == [
-            b.VolumeEntry("empty", "directory"),
-            b.VolumeEntry("log", "file", 6),
-            b.VolumeEntry("文件", "file", 2),
+            vfs.VolumeEntry("empty", "directory"),
+            vfs.VolumeEntry("log", "file", 6),
+            vfs.VolumeEntry("文件", "file", 2),
         ]
     async with box.spawn(mounts=work_mounts()) as s:
         await s.restore(snap, mount="/workspace")
@@ -155,14 +152,14 @@ async def test_bad_snapshot_does_not_modify_workspace():
 
 
 async def test_opendal_conditionally_create_and_read():
-    volume = b.OpenDALVolume(
-        "memory", capabilities=b.VolumeCapabilities(create=True, mkdir=True)
+    volume = vfs.OpenDALVolume(
+        "memory", capabilities=vfs.VolumeCapabilities(create=True, mkdir=True)
     )
     fs = b.VirtualFileSystem({"/store": volume})
     await fs.mkdir("/store/src")
     await fs.write_file("/store/src/run.py", "print(42)")
-    assert await fs.listdir("/store") == [b.VolumeEntry("src", "directory")]
-    assert await fs.listdir("/store/src") == [b.VolumeEntry("run.py", "file", 9)]
+    assert await fs.listdir("/store") == [vfs.VolumeEntry("src", "directory")]
+    assert await fs.listdir("/store/src") == [vfs.VolumeEntry("run.py", "file", 9)]
     assert await volume.read_range("src/run.py", 6, 15) == b"42)"
     assert await volume.read_range("src/run.py", 30, 3) == b""
     with pytest.raises(ValueError, match="limit"):
@@ -172,7 +169,7 @@ async def test_opendal_conditionally_create_and_read():
     with pytest.raises(FileNotFoundError):
         await fs.read_file("/store/missing")
     with pytest.raises(ValueError, match="Unsupported"):
-        b.OpenDALVolume("memory", capabilities=b.VolumeCapabilities(write=True))
+        vfs.OpenDALVolume("memory", capabilities=vfs.VolumeCapabilities(write=True))
     box = b.Sandbox.create(vfs=fs, backend=b.local_backend(volume_mode="sync"))
     async with box.spawn() as s:
         assert (await s.run_file("/store/src/run.py")).stdout == "42\n"
@@ -182,12 +179,12 @@ async def test_opendal_conditionally_create_and_read():
 async def test_mount_mappings_are_copied_and_layers_never_shadow():
     from types import MappingProxyType
 
-    shared = b.MemoryVolume({"rate": "6"})
+    shared = vfs.MemoryVolume({"rate": "6"})
     mounts = {"/catalog": shared}
-    readonly: b.VolumeMounts = MappingProxyType(mounts)
+    readonly: vfs.VolumeMounts = MappingProxyType(mounts)
     fs = b.VirtualFileSystem(readonly)
     box = b.Sandbox.create(mounts=mounts)
-    mounts["/catalog"] = b.MemoryVolume({"rate": "99"})
+    mounts["/catalog"] = vfs.MemoryVolume({"rate": "99"})
     assert await fs.read_file("/catalog/rate") == "6"
     with pytest.raises(TypeError):
         box.mounts["/catalog"] = shared
@@ -197,9 +194,9 @@ async def test_mount_mappings_are_copied_and_layers_never_shadow():
         with pytest.raises(ValueError, match="Duplicate"):
             async with box.spawn(**kwargs):
                 pytest.fail("expected mount collision")
-    workspace = b.MemoryVolume(capabilities=b.VolumeCapabilities.read_write())
+    workspace = vfs.MemoryVolume(capabilities=vfs.VolumeCapabilities.read_write())
     extra = {"/workspace": workspace}
-    order = b.VirtualFileSystem({"/order": b.MemoryVolume({"count": "7"})})
+    order = b.VirtualFileSystem({"/order": vfs.MemoryVolume({"count": "7"})})
     async with box.spawn(vfs=order, mounts=extra) as s:
         extra.clear()
         assert s.inspect()["mounts"] == ["/catalog", "/order", "/workspace"]
@@ -210,7 +207,7 @@ async def test_mount_mappings_are_copied_and_layers_never_shadow():
         assert s.instance_id is None
     async with box.spawn() as next_session:
         assert await next_session.vfs.listdir("/") == [
-            b.VolumeEntry("catalog", "directory"),
+            vfs.VolumeEntry("catalog", "directory"),
         ]
         assert "/workspace" not in next_session.mounts
     await box.close()
@@ -218,7 +215,7 @@ async def test_mount_mappings_are_copied_and_layers_never_shadow():
 
 async def test_mount_validation_is_shared_by_all_entry_points():
     box = b.Sandbox.create()
-    src = b.MemoryVolume()
+    src = vfs.MemoryVolume()
     for bad in (
         [],
         [("/input", src)],

@@ -7,12 +7,8 @@ import Tools, {
   defineTool,
   type ToolExecutionToken,
 } from "@deepseek-ai/dsh-tools";
-import {
-  MemoryVolume,
-  VolumeCapabilities,
-  Sandbox,
-  type RuntimeExecutor,
-} from "best-sandbox";
+import { Sandbox, type RuntimeExecutor } from "best-sandbox";
+import { MemoryVolume, VolumeCapabilities } from "best-vfs";
 
 // The application defines bash once. Only its execution dependency changes.
 const execution = new AsyncLocalStorage<RuntimeExecutor>();

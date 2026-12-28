@@ -1,14 +1,8 @@
 // Run in a fresh project containing only the packed SDK.
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import {
-  ArchiveVolume,
-  LinuxSandboxBackend,
-  MemoryVolume,
-  SandboxConfig,
-  VirtualFileSystem,
-  VolumeCapabilities,
-} from "best-sandbox";
+import { LinuxSandboxBackend, SandboxConfig, VirtualFileSystem } from "best-sandbox";
+import { ArchiveVolume, MemoryVolume, VolumeCapabilities } from "best-vfs";
 
 import { diagnoseBackend } from "best-sandbox/backend";
 import { checkVolumeContract } from "best-sandbox/testing";

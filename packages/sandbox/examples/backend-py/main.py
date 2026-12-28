@@ -5,14 +5,8 @@ from pathlib import Path
 from shutil import copyfile
 from tempfile import TemporaryDirectory
 
-from best_sandbox import (
-    BackendExecution,
-    MemoryVolume,
-    Sandbox,
-    SandboxBackend,
-    SessionScope,
-    VolumeCapabilities,
-)
+from best_sandbox import BackendExecution, Sandbox, SandboxBackend, SessionScope
+from best_vfs import MemoryVolume, VolumeCapabilities
 from best_sandbox.backends import collect_files, stage_files
 
 COPY = "cp workspace/input.txt workspace/report.txt"

@@ -1,15 +1,8 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
-import {
-  Sandbox,
-  WorkspaceHistory,
-  DirectoryVolume,
-  VolumeCapabilities,
-  type SandboxSession,
-  type ResourceLimits,
-  type Volume,
-} from "best-sandbox";
+import { Sandbox, WorkspaceHistory, DirectoryVolume, type SandboxSession, type ResourceLimits } from "best-sandbox";
+import { VolumeCapabilities, type Volume } from "best-vfs";
 
 type Point = { version: string; time: number; turn?: string };
 export class Journal {

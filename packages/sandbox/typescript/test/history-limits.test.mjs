@@ -2,10 +2,11 @@ import { workMounts } from "./mounts.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as b from "../dist/index.mjs";
+import * as vfs from "best-vfs";
 test("history deduplicates blocks, compares versions and restores a file", async (t) => {
-  const store = new b.MemoryVolume(
+  const store = new vfs.MemoryVolume(
       {},
-      { capabilities: b.VolumeCapabilities.readWrite() },
+      { capabilities: vfs.VolumeCapabilities.readWrite() },
     ),
     history = new b.WorkspaceHistory(store),
     box = b.Sandbox.create(),
@@ -79,9 +80,9 @@ test("configured resource ceilings cannot be raised by scripts", async (t) => {
 });
 
 test("history ranges check only the requested blocks", async (t) => {
-  const store = new b.MemoryVolume(
+  const store = new vfs.MemoryVolume(
     {},
-    { capabilities: b.VolumeCapabilities.readWrite() },
+    { capabilities: vfs.VolumeCapabilities.readWrite() },
   );
   const history = new b.WorkspaceHistory(store);
   const box = b.Sandbox.create(),
@@ -95,11 +96,11 @@ test("history ranges check only the requested blocks", async (t) => {
     Buffer.concat([Buffer.alloc(1 << 20, 97), Buffer.from("last")]),
   );
   const view = await history.open(await history.capture(s, "/workspace"));
-  await store.unlink(await b.sha256Digest(Buffer.from("last")));
+  await store.unlink(await vfs.sha256Digest(Buffer.from("last")));
   assert.equal(Buffer.from(await view.readRange("x", 0, 2)).toString(), "aa");
   await assert.rejects(
     view.readRange("x", 1 << 20, 1),
-    b.VolumeFileNotFoundError,
+    vfs.VolumeFileNotFoundError,
   );
-  await assert.rejects(view.read("x"), b.VolumeFileNotFoundError);
+  await assert.rejects(view.read("x"), vfs.VolumeFileNotFoundError);
 });

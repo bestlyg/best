@@ -632,14 +632,7 @@ function install(ctx: Context, options: HostOptions) {
     { global: true },
   );
 }
-import {
-  Volume,
-  VolumeCapabilities,
-  VolumeFileNotFoundError,
-  type VolumeEntry,
-  type VolumeMounts,
-  type VolumeReadOptions,
-} from "best-sandbox";
+import { Volume, VolumeCapabilities, VolumeFileNotFoundError, type VolumeEntry, type VolumeMounts, type VolumeReadOptions } from "best-vfs";
 
 type MemoryMountHandle = {
   listDir(path: string): Promise<{ name: string; type: "directory" | "file" }[]>;

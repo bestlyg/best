@@ -17,7 +17,7 @@ pageClass: api-reference api-detail
 
 | [`ExecutionResources`](#executionresources) · 成员与类型 | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="executionresources-mounts" data-path="mounts" href="#executionresources-mounts"><code>mounts</code></a><br><code class="api-type"><a href="./volumemounts">VolumeMounts</a></code><br><small>字段 · 可选</small> | 仅本次调用可见的只读挂载。与已有挂载冲突时拒绝执行。 |
+| <a class="api-member" id="executionresources-mounts" data-path="mounts" href="#executionresources-mounts"><code>mounts</code></a><br><code class="api-type">VolumeMounts</code><br><small>字段 · 可选</small> | 仅本次调用可见的只读挂载。与已有挂载冲突时拒绝执行。 |
 | <a class="api-member" id="executionresources-env" data-path="env" href="#executionresources-env"><code>env</code></a><br><code class="api-type">Readonly&lt;Record&lt;string, string&gt;&gt;</code><br><small>字段 · 可选</small> | 仅本次调用及其命令可见的变量。按插件顺序合并，后者优先。 |
 | <a class="api-member" id="executionresources-commands" data-path="commands" href="#executionresources-commands"><code>commands</code></a><br><code class="api-type">readonly <a href="./command">Command</a>&#91;&#93;</code><br><small>字段 · 可选</small> | 仅本次调用有效的命令，名称不得重复。 |
 

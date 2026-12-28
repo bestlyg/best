@@ -13,7 +13,8 @@
   },
   "dependencies": {
     "best-sandbox": "workspace:*",
-    "opendal": "^0.50.0"
+    "opendal": "^0.50.0",
+    "best-vfs": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.19.0",

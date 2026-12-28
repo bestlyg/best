@@ -1,13 +1,8 @@
 import assert from "node:assert/strict";
 import { tool } from "@langchain/core/tools";
 import { z } from "zod";
-import {
-  MemoryVolume,
-  VolumeCapabilities,
-  Sandbox,
-  SandboxManager,
-  type RuntimeExecutor,
-} from "best-sandbox";
+import { Sandbox, SandboxManager, type RuntimeExecutor } from "best-sandbox";
+import { MemoryVolume, VolumeCapabilities } from "best-vfs";
 
 function bashTool(execute: RuntimeExecutor) {
   return tool(

@@ -3,6 +3,7 @@ import sys
 from pathlib import Path
 
 import best_sandbox as b
+import best_vfs as vfs
 import pytest
 from volume_fixtures import work_mounts
 
@@ -18,7 +19,7 @@ async def test_scratch_and_system_roots_are_reserved(tmp_path):
         with pytest.raises(TypeError):
             b.Sandbox.create(**{key: "/project"})
 
-    volume = b.MemoryVolume()
+    volume = vfs.MemoryVolume()
     for path in ("/tmp", "/usr", "/com1", "/dir/sub"):
         with pytest.raises(ValueError):
             b.Sandbox.create(mounts={path: volume})
@@ -49,11 +50,11 @@ async def test_scratch_and_system_roots_are_reserved(tmp_path):
 async def test_workspace_transfer_and_private_tmp(mode):
     box = b.Sandbox.create(
         workspace_mode=mode,
-        mounts={"/project": b.MemoryVolume({"input": "data"})},
+        mounts={"/project": vfs.MemoryVolume({"input": "data"})},
         backend=b.local_backend(volume_mode="sync"),
     )
     history = b.WorkspaceHistory(
-        b.MemoryVolume(capabilities=b.VolumeCapabilities.read_write())
+        vfs.MemoryVolume(capabilities=vfs.VolumeCapabilities.read_write())
     )
     try:
         async with box.spawn(mounts=work_mounts()) as s:
@@ -123,7 +124,7 @@ async def test_empty_view_and_explicit_workspace(tmp_path):
         assert (await s.bash("printf root", cwd="/")).stdout == "root"
         with pytest.raises(ValueError, match="Unknown mount"):
             await s.snapshot("/workspace")
-        await s.set_resource("/workspace", b.MemoryVolume({"x": "readonly"}))
+        await s.set_resource("/workspace", vfs.MemoryVolume({"x": "readonly"}))
         assert await s.vfs.read_file("/workspace/x") == "readonly"
         with pytest.raises(PermissionError):
             await s.vfs.write_file("/workspace/x", "no")
@@ -142,14 +143,14 @@ async def test_empty_view_and_explicit_workspace(tmp_path):
 
 
 async def test_incremental_mounts_share_budget_but_keep_paths_separate():
-    rw = b.VolumeCapabilities.read_write()
+    rw = vfs.VolumeCapabilities.read_write()
     box = b.Sandbox.create(
         backend=b.local_backend(volume_mode="sync"),
         workspace_mode="incremental",
         mounts={
-            "/workspace": b.MemoryVolume({"n": "A"}, capabilities=rw),
-            "/project": b.MemoryVolume({"n": "B"}, capabilities=rw),
-            "/input": b.MemoryVolume({"n": "C"}),
+            "/workspace": vfs.MemoryVolume({"n": "A"}, capabilities=rw),
+            "/project": vfs.MemoryVolume({"n": "B"}, capabilities=rw),
+            "/input": vfs.MemoryVolume({"n": "C"}),
         },
     )
     try:
@@ -164,9 +165,9 @@ async def test_incremental_mounts_share_budget_but_keep_paths_separate():
             ).stdout == "leftrightC"
             assert s.last_sync.sent_bytes == s.last_sync.received_bytes == 0
             data = await s.snapshot("/project")
-            history = b.WorkspaceHistory(b.MemoryVolume(capabilities=rw))
+            history = b.WorkspaceHistory(vfs.MemoryVolume(capabilities=rw))
             version = await history.capture(s, "/project")
-        async with box.spawn(mounts={"/copy": b.MemoryVolume(capabilities=rw)}) as s:
+        async with box.spawn(mounts={"/copy": vfs.MemoryVolume(capabilities=rw)}) as s:
             assert await s.vfs.read_file("/workspace/n") == "left"
             await s.restore(data, mount="/copy")
             assert await s.vfs.read_file("/copy/n") == "right"
@@ -178,7 +179,7 @@ async def test_incremental_mounts_share_budget_but_keep_paths_separate():
         backend=b.local_backend(volume_mode="sync"),
         workspace_mode="incremental",
         limits=b.ResourceLimits(workspace_bytes=3),
-        mounts={"/a": b.MemoryVolume({"n": "12"}), "/b": b.MemoryVolume({"n": "34"})},
+        mounts={"/a": vfs.MemoryVolume({"n": "12"}), "/b": vfs.MemoryVolume({"n": "34"})},
     )
     async with box.spawn() as s:
         with pytest.raises(ValueError, match="limit"):
@@ -187,14 +188,14 @@ async def test_incremental_mounts_share_budget_but_keep_paths_separate():
 
 
 async def test_incremental_file_limit_applies_before_any_volume_is_written():
-    rw = b.VolumeCapabilities.read_write()
+    rw = vfs.VolumeCapabilities.read_write()
     box = b.Sandbox.create(
         backend=b.local_backend(volume_mode="sync"),
         workspace_mode="incremental",
         limits=b.ResourceLimits(files=1),
         mounts={
-            "/first": b.MemoryVolume(capabilities=rw),
-            "/second": b.MemoryVolume(capabilities=rw),
+            "/first": vfs.MemoryVolume(capabilities=rw),
+            "/second": vfs.MemoryVolume(capabilities=rw),
         },
     )
     try:

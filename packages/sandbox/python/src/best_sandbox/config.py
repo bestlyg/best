@@ -9,7 +9,8 @@ from types import MappingProxyType
 from ._environment import guest_env
 from ._limit_values import _MAX_LIMITS
 from .runtimes import _runtime_names
-from .volumes import DirectoryVolume, VolumeCapabilities, validate_volume_path
+from .volumes import DirectoryVolume
+from best_vfs import VolumeCapabilities, validate_volume_path
 
 
 def _environment(*layers: Mapping[str, str] | None) -> Mapping[str, str]:

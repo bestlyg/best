@@ -1,13 +1,8 @@
 import assert from "node:assert/strict";
 import { Agent, type AgentTool } from "@earendil-works/pi-agent-core";
 import { obj, str } from "@earendil-works/pi-schema";
-import {
-  MemoryVolume,
-  VolumeCapabilities,
-  Sandbox,
-  type RuntimeExecutor,
-  type SandboxResult,
-} from "best-sandbox";
+import { Sandbox, type RuntimeExecutor, type SandboxResult } from "best-sandbox";
+import { MemoryVolume, VolumeCapabilities } from "best-vfs";
 
 const parameters = obj({ command: str({ minLength: 1 }) });
 function bashTool(

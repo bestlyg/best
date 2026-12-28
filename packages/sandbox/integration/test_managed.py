@@ -6,6 +6,7 @@ import tempfile
 from pathlib import Path
 
 import best_sandbox as b
+import best_vfs as vfs
 import pytest
 
 
@@ -22,8 +23,8 @@ async def test_managed_node_with_python_lease():
         try:
             async with box.spawn(
                 mounts={
-                    "/workspace": b.MemoryVolume(
-                        capabilities=b.VolumeCapabilities.read_write()
+                    "/workspace": vfs.MemoryVolume(
+                        capabilities=vfs.VolumeCapabilities.read_write()
                     )
                 },
                 defer_compute=False,
@@ -35,7 +36,8 @@ async def test_managed_node_with_python_lease():
                     r"""
                 import assert from "node:assert/strict"
                 import {z} from "zod"
-                import {ManagedBackend, Sandbox, Command, MemoryVolume, VolumeCapabilities} from "best-sandbox"
+                import {ManagedBackend, Sandbox, Command} from "best-sandbox"
+                import {MemoryVolume, VolumeCapabilities} from "best-vfs"
                 const backend=new ManagedBackend(process.argv[1],"sync");
                 const events=[];
                 const box=Sandbox.create({backend,identity:"shared",workspaceMode:"incremental",

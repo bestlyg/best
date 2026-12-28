@@ -3,6 +3,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import best_sandbox as b
+import best_vfs as vfs
 import pytest
 from best_sandbox._budget import Budget, VolumeLimitError
 from volume_fixtures import work_mounts
@@ -46,7 +47,7 @@ async def test_http_ranges_coalesce_validate_and_pin():
     with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
-            volume = b.HttpVolume(
+            volume = vfs.HttpVolume(
                 {
                     p: f"http://127.0.0.1:{server.server_port}/{p}"
                     for p in ("a", "invalid", "changed", "whole", "z/nested", "z0")
@@ -67,7 +68,7 @@ async def test_http_ranges_coalesce_validate_and_pin():
                 "z",
                 "z0",
             ]
-            assert (await volume.listdir("z")) == [b.VolumeEntry("nested", "file")]
+            assert (await volume.listdir("z")) == [vfs.VolumeEntry("nested", "file")]
             budget = Budget(
                 b.ResourceLimits(
                     io_chunk_bytes=1024, execution_cache_bytes=1800, cache_ttl_ms=10000
@@ -95,20 +96,20 @@ async def test_http_ranges_coalesce_validate_and_pin():
 
 
 async def test_update_resource_after_script():
-    box = b.Sandbox.create(mounts={"/fixed": b.MemoryVolume()})
+    box = b.Sandbox.create(mounts={"/fixed": vfs.MemoryVolume()})
     async with box.spawn(mounts=work_mounts()) as s:
         for path in ["/fixed", "/workspace", "/tmp", "/x/y"]:
             with pytest.raises(ValueError):
-                await s.set_resource(path, b.MemoryVolume())
+                await s.set_resource(path, vfs.MemoryVolume())
         with pytest.raises(PermissionError):
             await s.set_resource(
                 "/skills",
-                b.MemoryVolume(capabilities=b.VolumeCapabilities.read_write()),
+                vfs.MemoryVolume(capabilities=vfs.VolumeCapabilities.read_write()),
             )
-        await s.set_resource("/skills", b.MemoryVolume({"x": "old"}))
+        await s.set_resource("/skills", vfs.MemoryVolume({"x": "old"}))
         a = asyncio.create_task(s.bash("cat skills/x"))
         await asyncio.sleep(0.05)
-        await s.set_resource("/skills", b.MemoryVolume({"x": "new"}))
+        await s.set_resource("/skills", vfs.MemoryVolume({"x": "new"}))
         assert (await a).stdout == "old"
         assert (await s.bash("cat skills/x")).stdout == "new"
         await s.set_resource("/skills", None)
@@ -146,7 +147,7 @@ async def test_revoked_http_range_cannot_be_served_from_cache():
     with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
-            volume = b.HttpVolume(
+            volume = vfs.HttpVolume(
                 {"item": f"http://127.0.0.1:{server.server_port}/item"}
             )
             assert await volume.read_range("item", 0, 4) == b"data"

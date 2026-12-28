@@ -7,6 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import best_sandbox as b
+import best_vfs as vfs
 import pytest
 from pydantic import BaseModel, RootModel
 from volume_fixtures import work_mounts
@@ -186,10 +187,10 @@ async def test_windows_transport_and_live_callback(monkeypatch, tmp_path, name):
         )
     )
     backend.name = "renamed"
-    mounts = {"/input": b.MemoryVolume({"file": "-42-", "secret": "hidden"})}
+    mounts = {"/input": vfs.MemoryVolume({"file": "-42-", "secret": "hidden"})}
     if name == "projfs":
-        mounts["/output"] = b.MemoryVolume(
-            {"x": "x"}, capabilities=b.VolumeCapabilities.read_write()
+        mounts["/output"] = vfs.MemoryVolume(
+            {"x": "x"}, capabilities=vfs.VolumeCapabilities.read_write()
         )
     box = b.Sandbox.create(
         backend=backend,
@@ -221,8 +222,8 @@ async def test_real_windows(name, tmp_path):
     box = b.SandboxConfig.from_file(ROOT / "contracts" / f"{name}.toml").create(
         runtimes=["bash", "python", "js"],
         mounts={
-            "/input": b.MemoryVolume({"x": "42"}),
-            "/output": b.MemoryVolume(capabilities=b.VolumeCapabilities.read_write()),
+            "/input": vfs.MemoryVolume({"x": "42"}),
+            "/output": vfs.MemoryVolume(capabilities=vfs.VolumeCapabilities.read_write()),
         },
         commands=[
             b.Command("demo", input=NoArgs, output=Text, handler=lambda *_: Text("42"))
@@ -284,11 +285,11 @@ async def test_real_windows(name, tmp_path):
 
 @pytest.mark.asyncio
 async def test_windows_volume_names():
-    from best_sandbox.volumes import _windows_component
+    from best_vfs.volumes import _windows_component
 
     for name in ("a:stream", "d:", "LPT1.txt", "NUL", "con .txt", "x ", "x."):
         with pytest.raises(PermissionError):
             _windows_component(name)
-    v = b.MemoryVolume({"one/two/three": "ok"})
-    assert await v.listdir("one") == [b.VolumeEntry("two", "directory")]
-    assert await v.listdir("one/two") == [b.VolumeEntry("three", "file", 2)]
+    v = vfs.MemoryVolume({"one/two/three": "ok"})
+    assert await v.listdir("one") == [vfs.VolumeEntry("two", "directory")]
+    assert await v.listdir("one/two") == [vfs.VolumeEntry("three", "file", 2)]

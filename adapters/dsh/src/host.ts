@@ -31,17 +31,8 @@ import {
   sep,
   posix,
 } from "node:path";
-import {
-  SandboxConfig,
-  MemoryVolume,
-  VolumeCapabilities,
-  type Sandbox,
-  type SandboxPlugin,
-  type SessionInvalidatedEvent,
-  type SandboxSession,
-  type VolumeMounts,
-  type Volume,
-} from "best-sandbox";
+import { SandboxConfig, type Sandbox, type SandboxPlugin, type SessionInvalidatedEvent, type SandboxSession } from "best-sandbox";
+import { MemoryVolume, VolumeCapabilities, type VolumeMounts, type Volume } from "best-vfs";
 import { diagnoseBackend } from "best-sandbox/backend";
 import {
   checked,

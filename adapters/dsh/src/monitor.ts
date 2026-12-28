@@ -1,12 +1,5 @@
-import {
-  DirectoryVolume,
-  MemoryVolume,
-  VolumeCapabilities,
-  type VolumeMounts,
-  type VolumeCommitOptions,
-  type SandboxSession,
-  type Sandbox,
-} from "best-sandbox";
+import { DirectoryVolume, type SandboxSession, type Sandbox } from "best-sandbox";
+import { MemoryVolume, VolumeCapabilities, type VolumeMounts, type VolumeCommitOptions } from "best-vfs";
 import {
   fields,
   sourceTitle,

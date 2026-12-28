@@ -14,10 +14,11 @@ import {
   stat,
 } from "node:fs/promises";
 import * as b from "../dist/index.mjs";
+import * as vfs from "best-vfs";
 
 const image = "python:3.12-slim";
 const docker = !!process.env.BEST_TEST_DOCKER;
-const rw = { mode: "bind", capabilities: b.VolumeCapabilities.readWrite() };
+const rw = { mode: "bind", capabilities: vfs.VolumeCapabilities.readWrite() };
 async function root(t) {
   const dir = await mkdtemp(join(homedir(), "bs-bind-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
@@ -46,7 +47,7 @@ writable = true`,
   const box = await c.create();
   assert.equal(box.backend.lifecycle, "session");
   await assert.rejects(
-    c.create({ mounts: { "/project": new b.MemoryVolume() } }),
+    c.create({ mounts: { "/project": new vfs.MemoryVolume() } }),
     /Duplicate/,
   );
   await assert.rejects(b.SandboxConfig.fromFiles([config, layer]), /mounts/);
@@ -63,11 +64,11 @@ writable = true`,
     /Overlapping/,
   );
   for (const nested of [
-    new b.CompositeVolume({
-      nested: new b.ManifestVolume({ x: [new b.DirectoryVolume(dir), "a"] }),
+    new vfs.CompositeVolume({
+      nested: new vfs.ManifestVolume({ x: [new b.DirectoryVolume(dir), "a"] }),
     }),
-    new b.DatabaseVolume(join(dir, "data.db"), "test"),
-    new b.GitVolume(dir, "a".repeat(40)),
+    new vfs.DatabaseVolume(join(dir, "data.db"), "test"),
+    new vfs.GitVolume(dir, "a".repeat(40)),
   ])
     await assert.rejects(
       box.spawn({ mounts: { "/alias": nested } }),
@@ -109,7 +110,7 @@ writable = true`,
   }
   const partial = new b.DirectoryVolume(dir, {
     mode: "bind",
-    capabilities: new b.VolumeCapabilities({ create: true }),
+    capabilities: new vfs.VolumeCapabilities({ create: true }),
   });
   await assert.rejects(
     b.Sandbox.create({
@@ -138,7 +139,7 @@ test("a rejected dynamic mount keeps the previous view", async (t) => {
     const box = b.Sandbox.create({ backend, ...options });
     t.after(() => box.close());
     await using s = await box.spawn();
-    await s.setResource("/data", new b.MemoryVolume({ x: "old" }));
+    await s.setResource("/data", new vfs.MemoryVolume({ x: "old" }));
     await assert.rejects(
       s.setResource("/data", new b.DirectoryVolume(dir, { mode: "bind" })),
       reason,

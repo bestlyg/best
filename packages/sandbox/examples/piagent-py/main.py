@@ -3,7 +3,8 @@
 import asyncio
 from dataclasses import asdict
 
-from best_sandbox import MemoryVolume, RuntimeExecutor, Sandbox, VolumeCapabilities
+from best_sandbox import RuntimeExecutor, Sandbox
+from best_vfs import MemoryVolume, VolumeCapabilities
 from pi_agent_core import (
     Agent,
     AgentTool,

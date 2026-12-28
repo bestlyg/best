@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import * as b from "best-sandbox";
+import * as vfs from "best-vfs";
 const fixture = (name) =>
   fileURLToPath(new URL("../../contracts/" + name, import.meta.url));
 
@@ -16,7 +17,7 @@ test("Node ESM shares staged files, command callbacks and call environment", asy
     else process.env.HOST_ONLY_MARKER = previous;
   });
   const config = await b.SandboxConfig.fromFile(fixture("javascript.toml"));
-  const source = new b.MemoryVolume({
+  const source = new vfs.MemoryVolume({
     "report.mjs": await readFile(fixture("report.mjs")),
   });
   const box = await config.create({

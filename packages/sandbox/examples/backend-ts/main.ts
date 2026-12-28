@@ -2,16 +2,8 @@
 import { copyFile, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import {
-  MemoryVolume,
-  VolumeCapabilities,
-  BackendExecution,
-  Sandbox,
-  SandboxBackend,
-  type BackendDispatch,
-  type BackendFrame,
-  type SessionScope,
-} from "best-sandbox";
+import { BackendExecution, Sandbox, SandboxBackend, type BackendDispatch, type BackendFrame, type SessionScope } from "best-sandbox";
+import { MemoryVolume, VolumeCapabilities } from "best-vfs";
 import { collectFiles, stageFiles } from "best-sandbox/backend";
 
 const copy = "cp workspace/input.txt workspace/report.txt";

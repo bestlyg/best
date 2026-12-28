@@ -1,9 +1,5 @@
-import {
-  VolumeCapabilities,
-  MemoryVolume,
-  Sandbox,
-  SyncBackend,
-} from "best-sandbox";
+import { Sandbox, SyncBackend } from "best-sandbox";
+import { VolumeCapabilities, MemoryVolume } from "best-vfs";
 
 const backend = new SyncBackend(async (job, signal) => {
   // A fixed test double for an isolated job service. Never eval arbitrary input here.

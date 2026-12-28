@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import best_sandbox as b
+import best_vfs as vfs
 import pytest
 from volume_fixtures import work_mounts
 
@@ -44,7 +45,7 @@ async def test_policy_defaults_and_configuration(tmp_path):
 async def test_sweep_respects_busy_sessions_and_refreshes_on_completion():
     gate = asyncio.Event()
 
-    class SlowVolume(b.MemoryVolume):
+    class SlowVolume(vfs.MemoryVolume):
         async def read(self, *args, **kwargs):
             await gate.wait()
             return await super().read(*args, **kwargs)
@@ -121,7 +122,7 @@ async def test_cascading_shutdown_preserves_external_volume_and_frees_private_vi
 
     backend = b.SandboxBackend.create(name="custom", open=factory)
     backend.close = AsyncMock(side_effect=lambda: trace.append("backend"))
-    vol = b.MemoryVolume({"n": "saved"}, capabilities=b.VolumeCapabilities.read_write())
+    vol = vfs.MemoryVolume({"n": "saved"}, capabilities=vfs.VolumeCapabilities.read_write())
     box = b.Sandbox.create(backend=backend)
     async with (
         box.spawn(

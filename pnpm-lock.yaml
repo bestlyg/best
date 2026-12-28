@@ -259,6 +259,9 @@ importers:
       best-sandbox:
         specifier: workspace:*
         version: link:../../packages/sandbox/typescript
+      best-vfs:
+        specifier: workspace:*
+        version: link:../../packages/vfs/typescript
       e2b:
         specifier: 2.67.1
         version: 2.67.1
@@ -453,6 +456,9 @@ importers:
       best-sandbox:
         specifier: workspace:*
         version: link:../../typescript
+      best-vfs:
+        specifier: workspace:*
+        version: link:../../../vfs/typescript
     devDependencies:
       '@types/node':
         specifier: ^22.19.0
@@ -466,6 +472,9 @@ importers:
       best-sandbox:
         specifier: workspace:*
         version: link:../../typescript
+      best-vfs:
+        specifier: workspace:*
+        version: link:../../../vfs/typescript
     devDependencies:
       '@types/node':
         specifier: ^22.19.0
@@ -482,6 +491,9 @@ importers:
       best-sandbox:
         specifier: workspace:*
         version: link:../../typescript
+      best-vfs:
+        specifier: workspace:*
+        version: link:../../../vfs/typescript
     devDependencies:
       '@types/node':
         specifier: ^22.19.0
@@ -523,6 +535,9 @@ importers:
       best-sandbox:
         specifier: workspace:*
         version: link:../../typescript
+      best-vfs:
+        specifier: workspace:*
+        version: link:../../../vfs/typescript
     devDependencies:
       '@types/node':
         specifier: ^22.19.0
@@ -536,6 +551,9 @@ importers:
       best-sandbox:
         specifier: workspace:*
         version: link:../../typescript
+      best-vfs:
+        specifier: workspace:*
+        version: link:../../../vfs/typescript
       zod:
         specifier: ^4.0.0
         version: 4.6.7
@@ -552,6 +570,9 @@ importers:
       best-sandbox:
         specifier: workspace:*
         version: link:../../typescript
+      best-vfs:
+        specifier: workspace:*
+        version: link:../../../vfs/typescript
     devDependencies:
       '@types/node':
         specifier: ^22.19.0
@@ -568,6 +589,9 @@ importers:
       best-sandbox:
         specifier: workspace:*
         version: link:../../typescript
+      best-vfs:
+        specifier: workspace:*
+        version: link:../../../vfs/typescript
       langchain:
         specifier: ^1.6.11
         version: 1.6.11(@langchain/core@1.5.4(@opentelemetry/api@1.10.0)(@opentelemetry/exporter-trace-otlp-proto@0.302.0(@opentelemetry/api@1.10.0))(openai@7.59.0(@aws-sdk/credential-provider-node@3.972.82)(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1)(undici@8.14.1)(ws@8.23.2)(zod@4.6.7))(ws@8.23.2))(@opentelemetry/api@1.10.0)(@opentelemetry/exporter-trace-otlp-proto@0.302.0(@opentelemetry/api@1.10.0))(openai@7.59.0(@aws-sdk/credential-provider-node@3.972.82)(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1)(undici@8.14.1)(ws@8.23.2)(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(ws@8.23.2)
@@ -590,6 +614,9 @@ importers:
       best-sandbox:
         specifier: workspace:*
         version: link:../../typescript
+      best-vfs:
+        specifier: workspace:*
+        version: link:../../../vfs/typescript
       langchain:
         specifier: ^1.6.11
         version: 1.6.11(@langchain/core@1.5.4(@opentelemetry/api@1.10.0)(@opentelemetry/exporter-trace-otlp-proto@0.302.0(@opentelemetry/api@1.10.0))(openai@7.59.0(@aws-sdk/credential-provider-node@3.972.82)(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1)(undici@8.14.1)(ws@8.23.2)(zod@4.6.7))(ws@8.23.2))(@opentelemetry/api@1.10.0)(@opentelemetry/exporter-trace-otlp-proto@0.302.0(@opentelemetry/api@1.10.0))(openai@7.59.0(@aws-sdk/credential-provider-node@3.972.82)(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1)(undici@8.14.1)(ws@8.23.2)(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(ws@8.23.2)
@@ -615,6 +642,9 @@ importers:
       best-sandbox:
         specifier: workspace:*
         version: link:../../typescript
+      best-vfs:
+        specifier: workspace:*
+        version: link:../../../vfs/typescript
     devDependencies:
       '@types/node':
         specifier: ^22.19.0
@@ -628,6 +658,9 @@ importers:
       best-sandbox:
         specifier: workspace:*
         version: link:../../typescript
+      best-vfs:
+        specifier: workspace:*
+        version: link:../../../vfs/typescript
     devDependencies:
       '@types/node':
         specifier: ^22.19.0
@@ -641,6 +674,9 @@ importers:
       best-sandbox:
         specifier: workspace:*
         version: link:../../typescript
+      best-vfs:
+        specifier: workspace:*
+        version: link:../../../vfs/typescript
       e2b:
         specifier: 2.67.1
         version: 2.67.1
@@ -663,6 +699,9 @@ importers:
       best-sandbox:
         specifier: workspace:*
         version: link:../../typescript
+      best-vfs:
+        specifier: workspace:*
+        version: link:../../../vfs/typescript
       zod:
         specifier: ^4.0.0
         version: 4.6.7
@@ -679,6 +718,9 @@ importers:
       best-sandbox:
         specifier: workspace:*
         version: link:../../typescript
+      best-vfs:
+        specifier: workspace:*
+        version: link:../../../vfs/typescript
       opendal:
         specifier: ^0.50.0
         version: 0.50.0
@@ -727,6 +769,9 @@ importers:
       best-sandbox:
         specifier: workspace:*
         version: link:../../typescript
+      best-vfs:
+        specifier: workspace:*
+        version: link:../../../vfs/typescript
     devDependencies:
       '@types/node':
         specifier: ^22.19.0

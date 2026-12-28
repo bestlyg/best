@@ -5,6 +5,7 @@ import subprocess
 from pathlib import Path
 
 import best_sandbox as b
+import best_vfs as vfs
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
@@ -47,8 +48,8 @@ async def test_generated_operations(ops, seed):
     ):
         fs = b.VirtualFileSystem(
             {
-                "/data": b.MemoryVolume(capabilities=b.VolumeCapabilities.read_write()),
-                "/locked": b.MemoryVolume({"file": "safe"}),
+                "/data": vfs.MemoryVolume(capabilities=vfs.VolumeCapabilities.read_write()),
+                "/locked": vfs.MemoryVolume({"file": "safe"}),
             }
         )
         files, log = {}, []

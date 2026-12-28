@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import * as b from "../dist/index.mjs";
+import * as vfs from "best-vfs";
 import { Budget, VolumeLimitError } from "../dist/budget.mjs";
 import { DirectoryCache } from "../dist/metadata.mjs";
 
@@ -111,7 +112,7 @@ test("LRU, expiry, pinned versions and shared size and request admission", async
 });
 test("authorized pages, no file reads, versions stay on host and scans reset", async () => {
   let scans = 0;
-  class Catalog extends b.Volume {
+  class Catalog extends vfs.Volume {
     async *iterDir() {
       scans++;
       yield { name: "secret", type: "file", size: 17 };
@@ -152,7 +153,7 @@ test("authorized pages, no file reads, versions stay on host and scans reset", a
       assert.deepEqual(await call("stat", "/assets/0"), { size: 0 });
       await assert.rejects(
         call("stat", "/assets/secret"),
-        b.VolumeFileNotFoundError,
+        vfs.VolumeFileNotFoundError,
       );
     },
     { permissions: new b.SandboxPermissions({ denyRead: ["/assets/secret"] }) },
@@ -161,9 +162,9 @@ test("authorized pages, no file reads, versions stay on host and scans reset", a
   assert.equal(scans, 2);
 });
 test("alias mutations invalidate authorized directory snapshots", async () => {
-  const volume = new b.MemoryVolume(
+  const volume = new vfs.MemoryVolume(
     { x: "a" },
-    { capabilities: b.VolumeCapabilities.readWrite() },
+    { capabilities: vfs.VolumeCapabilities.readWrite() },
   );
   const fs = new b.VirtualFileSystem({ "/a": volume, "/b": volume });
   const budget = new Budget({}),
@@ -181,7 +182,7 @@ test("alias mutations invalidate authorized directory snapshots", async () => {
   }
 });
 test("a guest cannot mask a failed resource limit", async () => {
-  class Slow extends b.Volume {
+  class Slow extends vfs.Volume {
     async listDir() {
       return [
         { name: "x", type: "file", size: 4 },
@@ -214,7 +215,7 @@ test("a guest cannot mask a failed resource limit", async () => {
 test("three sessions reading two mounts share the in-flight cap", async () => {
   let active = 0,
     peak = 0;
-  class Large extends b.Volume {
+  class Large extends vfs.Volume {
     async listDir() {
       return [{ name: "x", type: "file", size: 2 ** 35 }];
     }
@@ -272,7 +273,7 @@ test(
     );
     const box = b.Sandbox.create({
       backend: b.localBackend({ volumeMode: "fuse" }),
-      mounts: { "/assets": new b.MemoryVolume({ ...files, blob }) },
+      mounts: { "/assets": new vfs.MemoryVolume({ ...files, blob }) },
       limits: {
         directoryPageEntries: 64,
         ioChunkBytes: 65536,
@@ -313,7 +314,7 @@ test(
   async (t) => {
     const box = b.Sandbox.create({
       backend: b.localBackend({ volumeMode: "fuse" }),
-      mounts: { "/assets": new b.MemoryVolume({ x: "z".repeat(65537) }) },
+      mounts: { "/assets": new vfs.MemoryVolume({ x: "z".repeat(65537) }) },
       limits: { ioChunkBytes: 65536, ioInflightBytes: 4096 },
     });
     t.after(() => box.close());
@@ -326,7 +327,7 @@ test(
 
 test("unknown size is enriched once without reading contents", async () => {
   let stats = 0;
-  class Catalog extends b.Volume {
+  class Catalog extends vfs.Volume {
     async listDir() {
       return [{ name: "x", type: "file" }];
     }
@@ -352,7 +353,7 @@ test("unknown size is enriched once without reading contents", async () => {
 });
 
 test("first page, rewind and nested whole-file fallback", async () => {
-  class Counter extends b.Volume {
+  class Counter extends vfs.Volume {
     calls = 0;
     async listDir() {
       assert.fail("must stream");
@@ -369,8 +370,8 @@ test("first page, rewind and nested whole-file fallback", async () => {
     }
   }
   const source = new Counter();
-  const mount = new b.CompositeVolume({
-    docs: new b.SubVolume(source, "root"),
+  const mount = new vfs.CompositeVolume({
+    docs: new vfs.SubVolume(source, "root"),
   });
   await execute(
     live(
@@ -399,7 +400,7 @@ test("first page, rewind and nested whole-file fallback", async () => {
 });
 
 test("concurrent details and next page reuse the cursor", async () => {
-  class Slow extends b.Volume {
+  class Slow extends vfs.Volume {
     async *iterDir() {
       for (let i = 0; i < 8; i++) {
         await delay(1);
@@ -440,7 +441,7 @@ test("concurrent details and next page reuse the cursor", async () => {
 });
 
 test("volumes choose staging independently of the mount name", async () => {
-  class Staged extends b.Volume {
+  class Staged extends vfs.Volume {
     get syncOnly() {
       return true;
     }
@@ -451,7 +452,7 @@ test("volumes choose staging independently of the mount name", async () => {
       throw Error("No data");
     }
   }
-  class LiveMemory extends b.MemoryVolume {
+  class LiveMemory extends vfs.MemoryVolume {
     get syncOnly() {
       return false;
     }
@@ -461,7 +462,7 @@ test("volumes choose staging independently of the mount name", async () => {
       {
         "/workspace": new LiveMemory(
           {},
-          { capabilities: b.VolumeCapabilities.readWrite() },
+          { capabilities: vfs.VolumeCapabilities.readWrite() },
         ),
         "/reports": new Staged(),
       },

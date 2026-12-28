@@ -3,6 +3,7 @@ import base64
 import os
 
 import best_sandbox as b
+import best_vfs as vfs
 import pytest
 from best_sandbox._budget import Budget, VolumeLimitError
 from best_sandbox._metadata import DirectoryCache
@@ -113,7 +114,7 @@ async def test_lru_ttl_pins_and_concurrent_reservations():
 
 
 async def test_authorized_pages_stat_and_no_cross_session_reuse():
-    class Catalog(b.Volume):
+    class Catalog(vfs.Volume):
         scans = 0
 
         async def listdir(self, path):
@@ -121,10 +122,10 @@ async def test_authorized_pages_stat_and_no_cross_session_reuse():
 
         async def iterdir(self, path):
             self.scans += 1
-            yield b.VolumeEntry("secret", "file", 17)
-            yield b.VolumeEntry("sub", "directory")
+            yield vfs.VolumeEntry("secret", "file", 17)
+            yield vfs.VolumeEntry("sub", "directory")
             for i in range(2048):
-                yield b.VolumeEntry(str(i), "file", i, "host-only")
+                yield vfs.VolumeEntry(str(i), "file", i, "host-only")
 
         async def read(self, path, *, max_bytes):
             raise AssertionError("unexpected content read")
@@ -164,7 +165,7 @@ async def test_authorized_pages_stat_and_no_cross_session_reuse():
 
 
 async def test_mutation_and_alias_invalidation():
-    vol = b.MemoryVolume({"x": "a"}, capabilities=b.VolumeCapabilities.read_write())
+    vol = vfs.MemoryVolume({"x": "a"}, capabilities=vfs.VolumeCapabilities.read_write())
     budget = Budget(b.ResourceLimits())
     fs = b.VirtualFileSystem()
     fs.mount("/a", vol)
@@ -194,9 +195,9 @@ async def test_mutation_and_alias_invalidation():
     ],
 )
 async def test_limits_latched_even_if_guest_ignores_error(limits, message):
-    class Slow(b.Volume):
+    class Slow(vfs.Volume):
         async def listdir(self, path):
-            return [b.VolumeEntry("x", "file", 4), b.VolumeEntry("y", "directory")]
+            return [vfs.VolumeEntry("x", "file", 4), vfs.VolumeEntry("y", "directory")]
 
         async def read(self, path, *, max_bytes):
             raise AssertionError("known oversize must fail before reading")
@@ -213,11 +214,11 @@ async def test_limits_latched_even_if_guest_ignores_error(limits, message):
 
 
 async def test_multi_session_multi_mount_chunk_admission():
-    class Large(b.Volume):
+    class Large(vfs.Volume):
         busy = peak = 0
 
         async def listdir(self, path):
-            return [b.VolumeEntry("x", "file", 1 << 35)]
+            return [vfs.VolumeEntry("x", "file", 1 << 35)]
 
         async def read(self, path, *, max_bytes):
             raise AssertionError("no whole file")
@@ -262,7 +263,7 @@ async def test_multi_session_multi_mount_chunk_admission():
 
 @pytest.mark.skipif(not os.getenv("BEST_TEST_FUSE"), reason="requires live FUSE")
 async def test_real_glob_and_find():
-    class Catalog(b.MemoryVolume):
+    class Catalog(vfs.MemoryVolume):
         scans = 0
 
         async def listdir(self, path):
@@ -303,7 +304,7 @@ async def test_real_glob_and_find():
 async def test_live_read_respects_smaller_inflight_budget():
     box = b.Sandbox.create(
         backend=b.local_backend(volume_mode="fuse"),
-        mounts={"/assets": b.MemoryVolume({"x": "z" * 65537})},
+        mounts={"/assets": vfs.MemoryVolume({"x": "z" * 65537})},
         limits=b.ResourceLimits(io_chunk_bytes=65536, io_inflight_bytes=4096),
     )
     try:
@@ -320,7 +321,7 @@ async def test_large_directory_and_file_across_kernel_buffers():
 
     blob = bytes(range(256)) * 40960
     files = {f"a{i:05}.txt": "ok" for i in range(4096)}
-    vol = b.MemoryVolume(files | {"blob": blob})
+    vol = vfs.MemoryVolume(files | {"blob": blob})
     box = b.Sandbox.create(
         backend=b.local_backend(volume_mode="fuse"),
         mounts={"/assets": vol},
@@ -353,15 +354,15 @@ with open("assets/blob", "rb") as f:
 
 
 async def test_unknown_size_enrichment_does_not_read_contents():
-    class Catalog(b.Volume):
+    class Catalog(vfs.Volume):
         stats = 0
 
         async def listdir(self, path):
-            return [b.VolumeEntry("x", "file")]
+            return [vfs.VolumeEntry("x", "file")]
 
         async def stat(self, path):
             self.stats += 1
-            return b.VolumeFileStat(size=0, version="private")
+            return vfs.VolumeFileStat(size=0, version="private")
 
         async def read(self, path, *, max_bytes):
             raise AssertionError("unexpected download")
@@ -381,7 +382,7 @@ async def test_unknown_size_enrichment_does_not_read_contents():
 
 
 async def test_first_page_rewind_and_nested_fallback():
-    class Counter(b.Volume):
+    class Counter(vfs.Volume):
         calls = 0
 
         async def listdir(self, path):
@@ -390,14 +391,14 @@ async def test_first_page_rewind_and_nested_fallback():
         async def iterdir(self, path):
             for i in range(10000):
                 self.calls += 1
-                yield b.VolumeEntry(str(i), "file", 4)
+                yield vfs.VolumeEntry(str(i), "file", 4)
 
         async def read(self, path, *, max_bytes):
             assert max_bytes == 4
             return b"data"
 
     source = Counter()
-    mount = b.CompositeVolume({"docs": b.SubVolume(source, "root")})
+    mount = vfs.CompositeVolume({"docs": vfs.SubVolume(source, "root")})
 
     async def check(cfg, call):
         path = "/assets/docs"
@@ -423,11 +424,11 @@ async def test_first_page_rewind_and_nested_fallback():
 
 
 async def test_concurrent_details_and_next_page_reuse_cursor():
-    class Slow(b.Volume):
+    class Slow(vfs.Volume):
         async def iterdir(self, path):
             for i in range(8):
                 await asyncio.sleep(0)
-                yield b.VolumeEntry(str(i), "file")
+                yield vfs.VolumeEntry(str(i), "file")
 
         async def listdir(self, path):
             raise AssertionError("unexpected eager list")
@@ -437,7 +438,7 @@ async def test_concurrent_details_and_next_page_reuse_cursor():
 
         async def stat(self, path):
             await asyncio.sleep(0)
-            return b.VolumeFileStat(size=0)
+            return vfs.VolumeFileStat(size=0)
 
     budget = Budget(b.ResourceLimits(directory_page_entries=4))
     fs = b.VirtualFileSystem()
@@ -459,7 +460,7 @@ async def test_concurrent_details_and_next_page_reuse_cursor():
 
 
 async def test_mount_transport_follows_volume_contract_independent_of_name():
-    class Staged(b.Volume):
+    class Staged(vfs.Volume):
         sync_only = True
 
         async def listdir(self, path):
@@ -468,7 +469,7 @@ async def test_mount_transport_follows_volume_contract_independent_of_name():
         async def read(self, path, *, max_bytes):
             raise FileNotFoundError(path)
 
-    class LiveMemory(b.MemoryVolume):
+    class LiveMemory(vfs.MemoryVolume):
         sync_only = False
 
     async def check(cfg, call):
@@ -476,7 +477,7 @@ async def test_mount_transport_follows_volume_contract_independent_of_name():
         assert cfg["mounts"]["reports"]["mode"] == "sync"
 
     mounts = {
-        "/workspace": LiveMemory(capabilities=b.VolumeCapabilities.read_write()),
+        "/workspace": LiveMemory(capabilities=vfs.VolumeCapabilities.read_write()),
         "/reports": Staged(),
     }
     await execute(live(mounts, {}, check))

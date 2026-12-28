@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "best-sandbox": "workspace:*"
+    "best-sandbox": "workspace:*",
+    "best-vfs": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.19.0",

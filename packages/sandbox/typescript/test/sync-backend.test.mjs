@@ -1,7 +1,8 @@
 import { workMounts } from "./mounts.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Sandbox, SyncBackend, MemoryVolume } from "../dist/index.mjs";
+import { Sandbox, SyncBackend } from "../dist/index.mjs";
+import { MemoryVolume } from "best-vfs";
 
 test("sync job uses a filtered view and commits explicit changes", async (t) => {
   const backend = new SyncBackend(async (job, signal) => {

@@ -373,7 +373,7 @@ try {
     "pnpm add best-sandbox",
     "from best_sandbox import",
     'from "best-sandbox"',
-    'import type { VolumeCapability, VolumeOptions } from "best-sandbox"',
+    'import type { VolumeCapability, VolumeOptions } from "best-vfs"',
     "await box.close()",
     "quote --quantity 2",
   ]) {
@@ -1636,7 +1636,7 @@ try {
         .waitFor();
       assert.equal(await firstMatch.textContent(), "SandboxSession." + method);
       if (language === "typescript") {
-        for (const name of ["VolumeOptions", "VolumeCapability"]) {
+        for (const name of ["SandboxOptions", "SandboxPolicy"]) {
           await lookup.fill(name);
           await page
             .locator(`.api-lookup .results a[href$="/${name.toLowerCase()}"]`)

@@ -1,10 +1,6 @@
 import { z } from "zod";
-import {
-  VolumeCapabilities,
-  Command,
-  SandboxConfig,
-  MemoryVolume,
-} from "best-sandbox";
+import { Command, SandboxConfig } from "best-sandbox";
+import { VolumeCapabilities, MemoryVolume } from "best-vfs";
 import { diagnoseBackend } from "best-sandbox/backend";
 import assert from "node:assert/strict";
 import { parseArgs } from "node:util";

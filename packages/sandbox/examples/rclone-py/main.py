@@ -5,12 +5,8 @@ import asyncio
 import os
 from pathlib import Path
 
-from best_sandbox import (
-    DirectoryVolume,
-    OpenDALVolume,
-    VirtualFileSystem,
-    VolumeCapabilities,
-)
+from best_sandbox import DirectoryVolume, VirtualFileSystem
+from best_vfs import OpenDALVolume, VolumeCapabilities
 
 
 async def main():

@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 
 import best_sandbox as b
+import best_vfs as vfs
 import pytest
 from volume_fixtures import work_mounts
 
@@ -19,7 +20,7 @@ def create(reply, **options):
 
     return b.Sandbox.create(
         backend=b.SandboxBackend.create(name="test", run=run),
-        mounts={"/input": b.MemoryVolume()},
+        mounts={"/input": vfs.MemoryVolume()},
         **options,
     )
 
@@ -73,7 +74,7 @@ async def test_manual_commit_owns_result():
 async def test_sync_input_budget_stops_before_read():
     reads = []
 
-    class Count(b.MemoryVolume):
+    class Count(vfs.MemoryVolume):
         async def read(self, path, *, max_bytes):
             reads.append(max_bytes)
             return await super().read(path, max_bytes=max_bytes)
@@ -137,9 +138,9 @@ async def test_sync_overflow_never_publishes_and_delta_has_a_separate_budget():
 async def test_sync_reads_unknown_size_once_and_resets_budget_per_call():
     reads = []
 
-    class Count(b.MemoryVolume):
+    class Count(vfs.MemoryVolume):
         async def listdir(self, path):
-            return [b.VolumeEntry("x", "file")]
+            return [vfs.VolumeEntry("x", "file")]
 
         async def read(self, path, *, max_bytes):
             reads.append(max_bytes)
@@ -152,7 +153,7 @@ async def test_sync_reads_unknown_size_once_and_resets_budget_per_call():
         backend=b.SyncBackend(execute),
         limits=b.ResourceLimits(workspace_bytes=5, file_bytes=4),
         mounts={
-            root: Count({"x": "12"}, capabilities=b.VolumeCapabilities.read_write())
+            root: Count({"x": "12"}, capabilities=vfs.VolumeCapabilities.read_write())
             for root in ("/a", "/b")
         },
     )

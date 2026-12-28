@@ -1,6 +1,7 @@
 import asyncio
 
 import best_sandbox as b
+import best_vfs as vfs
 import pytest
 from volume_fixtures import work_mounts
 
@@ -28,7 +29,7 @@ async def test_sync_file_entry_permissions_and_manual_delta(monkeypatch):
 
     box = b.Sandbox.create(
         backend=b.SyncBackend(execute),
-        mounts={"/input": b.MemoryVolume({"main.sh": "example", "secret": "x"})},
+        mounts={"/input": vfs.MemoryVolume({"main.sh": "example", "secret": "x"})},
         permissions=b.SandboxPermissions(deny_read=("/input/secret",)),
         workspace_commit="manual",
         env={"LABEL": "old"},
@@ -67,7 +68,7 @@ async def test_rejected_updates_never_publish():
 
     box = b.Sandbox.create(
         backend=b.SyncBackend(execute),
-        mounts={"/input": b.MemoryVolume()},
+        mounts={"/input": vfs.MemoryVolume()},
         permissions=b.SandboxPermissions(deny_write=("/workspace/no",)),
     )
     try:
@@ -104,8 +105,8 @@ async def test_sync_refuses_unsupported_features_and_excess_data():
         box = b.Sandbox.create(
             backend=backend,
             mounts={
-                "/a": b.MemoryVolume({"x": "aa"}),
-                "/b": b.MemoryVolume({"y": "bb"}),
+                "/a": vfs.MemoryVolume({"x": "aa"}),
+                "/b": vfs.MemoryVolume({"y": "bb"}),
             },
             **options,
         )

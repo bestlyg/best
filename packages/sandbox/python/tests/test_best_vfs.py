@@ -7,8 +7,8 @@ import best_vfs as vfs
 
 @pytest.mark.asyncio
 async def test_best_vfs_mounts_keep_permissions_and_ownership():
-    assert sandbox.Volume is vfs.Volume
-    assert sandbox.MemoryVolume is vfs.MemoryVolume
+    assert not hasattr(sandbox, "Volume")
+    assert not hasattr(sandbox, "MemoryVolume")
     source = vfs.MemoryVolume({"public": "ok", "secret": "hidden"})
     joined = vfs.UnionVolume({"base": source})
     output = vfs.MemoryVolume(capabilities=vfs.VolumeCapabilities.read_write())

@@ -5,7 +5,8 @@ import asyncio
 import json
 from pathlib import Path
 
-from best_sandbox import Command, MemoryVolume, SandboxConfig, VolumeCapabilities
+from best_sandbox import Command, SandboxConfig
+from best_vfs import MemoryVolume, VolumeCapabilities
 from best_sandbox.backends import backend_from_config, diagnose_backend
 from pydantic import BaseModel, RootModel
 

@@ -1,43 +1,7 @@
 import { z } from "zod";
 import { Command } from "best-sandbox";
-import {
-  Sandbox,
-  MemoryVolume,
-  VirtualFileSystem,
-  MacOSSandboxBackend,
-  LinuxSandboxBackend,
-  localBackend,
-  WinFspBackend,
-  ProjFSBackend,
-  WSLBackend,
-  VolumeCapabilities,
-  type VolumeCapability,
-  type VolumeOptions,
-  type VolumeReadOptions,
-  type VolumeCommitOptions,
-  type VolumeFileStat,
-  type VolumeMounts,
-  type SandboxPolicy,
-  type SandboxLifecycle,
-  type SandboxServices,
-  type SandboxSpawnOptions,
-  type LocalBackendOptions,
-  type CloudBackendOptions,
-  BackendExecution,
-  SandboxBackend,
-  type BackendFrame,
-  type BackendReply,
-  type BackendFileTree,
-  type BackendDispatch,
-  type SessionScope,
-  type RuntimeKind,
-  type RuntimeExecutor,
-  type SandboxResult,
-  type SandboxEvent,
-  type SandboxPlugin,
-  type ExecutionEndEvent,
-  loggerPlugin,
-} from "best-sandbox";
+import { Sandbox, VirtualFileSystem, MacOSSandboxBackend, LinuxSandboxBackend, localBackend, WinFspBackend, ProjFSBackend, WSLBackend, type SandboxPolicy, type SandboxLifecycle, type SandboxServices, type SandboxSpawnOptions, type LocalBackendOptions, type CloudBackendOptions, BackendExecution, SandboxBackend, type BackendFrame, type BackendReply, type BackendFileTree, type BackendDispatch, type SessionScope, type RuntimeKind, type RuntimeExecutor, type SandboxResult, type SandboxEvent, type SandboxPlugin, type ExecutionEndEvent, loggerPlugin } from "best-sandbox";
+import { MemoryVolume, VolumeCapabilities, type VolumeCapability, type VolumeOptions, type VolumeReadOptions, type VolumeCommitOptions, type VolumeFileStat, type VolumeMounts } from "best-vfs";
 // @ts-expect-error The abstract base cannot be instantiated.
 new SandboxBackend();
 // @ts-expect-error Execution handles must provide run.

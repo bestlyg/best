@@ -3,6 +3,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 
 import best_sandbox as b
+import best_vfs as vfs
 import pytest
 from best_sandbox._budget import Budget
 from best_sandbox._metadata import DirectoryCache
@@ -12,7 +13,7 @@ pytestmark = pytest.mark.asyncio
 
 
 async def test_rename_has_one_winner():
-    volume = b.MemoryVolume({"a": "ok"}, capabilities=b.VolumeCapabilities.read_write())
+    volume = vfs.MemoryVolume({"a": "ok"}, capabilities=vfs.VolumeCapabilities.read_write())
     fs = b.VirtualFileSystem({"/data": volume})
     results = await asyncio.gather(
         *(fs.rename("/data/a", "/data/" + n) for n in ("b", "c")),
@@ -23,18 +24,18 @@ async def test_rename_has_one_winner():
 
 
 async def test_slow_page_keeps_cursor_and_bounds_parallelism():
-    class Slow(b.Volume):
+    class Slow(vfs.Volume):
         active = peak = 0
 
         async def listdir(self, path):
-            return [b.VolumeEntry(str(i), "file") for i in range(5)]
+            return [vfs.VolumeEntry(str(i), "file") for i in range(5)]
 
         async def stat(self, path):
             self.active += 1
             self.peak = max(self.active, self.peak)
             await asyncio.sleep(0.045)
             self.active -= 1
-            return b.VolumeFileStat(size=int(path))
+            return vfs.VolumeFileStat(size=int(path))
 
         async def read(self, *args, **kwargs):
             pytest.fail("unexpected read")
@@ -55,7 +56,7 @@ async def test_slow_page_keeps_cursor_and_bounds_parallelism():
 
 
 async def test_sync_input_checked_before_read():
-    class Count(b.MemoryVolume):
+    class Count(vfs.MemoryVolume):
         reads = 0
 
         async def read(self, *args, **kwargs):
@@ -93,7 +94,7 @@ async def test_http_fallback_once_per_call(head):
     with ThreadingHTTPServer(("127.0.0.1", 0), Server) as origin:
         thread = Thread(target=origin.serve_forever, args=(0.01,), daemon=True)
         thread.start()
-        vol = b.HttpVolume({"x": f"http://127.0.0.1:{origin.server_port}/x"})
+        vol = vfs.HttpVolume({"x": f"http://127.0.0.1:{origin.server_port}/x"})
         try:
             for _ in range(2):
                 assert await vol.read_range("x", 111, 550000) == body[111:550111]

@@ -26,25 +26,8 @@ export {
 export { SyncBackend, type SyncRequest, type SyncResult } from "./sync.mjs";
 export { ManagedBackend } from "./managed.mjs";
 export * from "./directory.mjs";
-export {
-  Volume,
-  VolumeCapabilities,
-  VolumeFileNotFoundError,
-  MemoryVolume,
-  VOLUME_MAX_BYTES,
-  sha256Digest,
-  validateVolumePath,
-  type VolumeReadOptions,
-  type VolumeCommitOptions,
-  type VolumeFileStat,
-  type VolumeEntry,
-  type VolumeCapability,
-  type VolumeMounts,
-  type VolumeOptions,
-} from "best-vfs";
 export * from "./config.mjs";
 export { VirtualFileSystem } from "./vfs.mjs";
-export { OpenDALVolume } from "best-vfs";
 export {
   type SandboxPlugin,
   type SandboxEvent,
@@ -58,15 +41,5 @@ export {
   type ExecutionEndEvent,
   loggerPlugin,
 } from "./plugins.mjs";
-export {
-  ManifestVolume,
-  SubVolume,
-  CompositeVolume,
-  GeneratedVolume,
-  OverlayVolume,
-} from "best-vfs";
-export { ArchiveVolume, GitVolume } from "best-vfs";
-export { DatabaseVolume } from "best-vfs";
-export { HttpVolume } from "best-vfs";
 export { openTelemetryPlugin } from "./telemetry.mjs";
 export { SandboxManager } from "./sandbox-manager.mjs";

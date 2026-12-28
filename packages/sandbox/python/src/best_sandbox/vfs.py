@@ -13,15 +13,7 @@ from best_vfs import (
 )
 from ._staging import InlineBudget
 from .config import SandboxPermissions
-from .volumes import (
-    VOLUME_MAX_BYTES,
-    Volume,
-    VolumeEntry,
-    VolumeFileStat,
-    VolumeMounts,
-    sha256_digest,
-    validate_volume_path,
-)
+from best_vfs import VOLUME_MAX_BYTES, Volume, VolumeEntry, VolumeFileStat, VolumeMounts, sha256_digest, validate_volume_path
 
 _RESERVED_ROOTS = frozenset(
     [

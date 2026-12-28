@@ -95,12 +95,13 @@ function contracts(entries, py) {
         executions: "dict[str, str]",
       });
   } else {
-    fields(
-      "VolumeFileNotFoundError",
-      "",
-      { name: str, message: str, "stack?": str, "cause?": "unknown" },
-      "属性",
-    );
+    if (entries.VolumeFileNotFoundError)
+      fields(
+        "VolumeFileNotFoundError",
+        "",
+        { name: str, message: str, "stack?": str, "cause?": "unknown" },
+        "属性",
+      );
     entries.BackendFrame.members.entry.condition = "按文件执行时必填";
     fields("BackendDispatch", "frame.", {
       op: '"command" | "commandChunk" | "volume" | "workspace" | "phase"',

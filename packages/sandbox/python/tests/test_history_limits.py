@@ -1,6 +1,7 @@
 import sys
 
 import best_sandbox as b
+import best_vfs as vfs
 import pytest
 from volume_fixtures import work_mounts
 
@@ -8,7 +9,7 @@ pytestmark = pytest.mark.asyncio
 
 
 async def test_history_reuses_blocks_and_restores_one_file():
-    store = b.MemoryVolume(capabilities=b.VolumeCapabilities.read_write())
+    store = vfs.MemoryVolume(capabilities=vfs.VolumeCapabilities.read_write())
     history = b.WorkspaceHistory(store)
     box = b.Sandbox.create()
     async with box.spawn(mounts=work_mounts()) as s:
@@ -138,14 +139,14 @@ async def test_cancel_reaps_background_descendants():
 
 
 async def test_history_range_checks_only_requested_blocks():
-    store = b.MemoryVolume(capabilities=b.VolumeCapabilities.read_write())
+    store = vfs.MemoryVolume(capabilities=vfs.VolumeCapabilities.read_write())
     history = b.WorkspaceHistory(store)
     box = b.Sandbox.create()
     try:
         async with box.spawn(mounts=work_mounts()) as s:
             await s.vfs.upload("/workspace/x", b"a" * (1 << 20) + b"last")
             view = await history.open(await history.capture(s, "/workspace"))
-            await store.unlink(b.volumes.sha256_digest(b"last"))
+            await store.unlink(vfs.sha256_digest(b"last"))
             assert await view.read_range("x", 0, 2) == b"aa"
             with pytest.raises(FileNotFoundError):
                 await view.read_range("x", 1 << 20, 1)

@@ -1,13 +1,7 @@
 import asyncio
 
-from best_sandbox import (
-    MemoryVolume,
-    Sandbox,
-    SyncBackend,
-    SyncRequest,
-    SyncResult,
-    VolumeCapabilities,
-)
+from best_sandbox import Sandbox, SyncBackend, SyncRequest, SyncResult
+from best_vfs import MemoryVolume, VolumeCapabilities
 
 
 async def execute(job: SyncRequest) -> SyncResult:

@@ -1,12 +1,7 @@
 import asyncio
 
-from best_sandbox import (
-    Command,
-    MemoryVolume,
-    Sandbox,
-    VolumeCapabilities,
-    local_backend,
-)
+from best_sandbox import Command, Sandbox, local_backend
+from best_vfs import MemoryVolume, VolumeCapabilities
 from pydantic import BaseModel, RootModel
 
 Text = RootModel[str]

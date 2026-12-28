@@ -20,7 +20,7 @@ pageClass: api-reference api-detail
 | [`WorkspaceHistory`](#workspacehistory) · `constructor` | 作用与约束 |
 | --- | --- |
 | <a class="api-member" id="workspacehistory-constructor" data-path="constructor" href="#workspacehistory-constructor"><code>constructor()</code></a><br><code class="api-type"><a href="./workspacehistory">WorkspaceHistory</a></code><br><small>构造</small> | 创建内容寻址的工作区快照存储。 |
-| <a class="api-member" id="workspacehistory-constructor-store" data-path="constructor.store" href="#workspacehistory-constructor-store"><code>store</code></a><br><code class="api-type"><a href="./volume">Volume</a></code><br><small>参数 · 必填</small> | 独立的宿主存储卷，读取时要求可读，保存时还要求允许创建对象。请按授权范围隔离。 |
+| <a class="api-member" id="workspacehistory-constructor-store" data-path="constructor.store" href="#workspacehistory-constructor-store"><code>store</code></a><br><code class="api-type">Volume</code><br><small>参数 · 必填</small> | 独立的宿主存储卷，读取时要求可读，保存时还要求允许创建对象。请按授权范围隔离。 |
 
 ## `capture`
 
@@ -34,7 +34,7 @@ pageClass: api-reference api-detail
 
 | [`WorkspaceHistory`](#workspacehistory) · `open` | 作用与约束 |
 | --- | --- |
-| <a class="api-member" id="workspacehistory-open" data-path="open" href="#workspacehistory-open"><code>open()</code></a><br><code class="api-type">Promise&lt;<a href="./volume">Volume</a>&gt;</code><br><small>方法返回</small> | 验证版本清单，返回只读文件卷。读取时只加载涉及的内容块，当前工作区保持原样。 |
+| <a class="api-member" id="workspacehistory-open" data-path="open" href="#workspacehistory-open"><code>open()</code></a><br><code class="api-type">Promise&lt;Volume&gt;</code><br><small>方法返回</small> | 验证版本清单，返回只读文件卷。读取时只加载涉及的内容块，当前工作区保持原样。 |
 | <a class="api-member" id="workspacehistory-open-version" data-path="open.version" href="#workspacehistory-open-version"><code>version</code></a><br><code class="api-type">string</code><br><small>参数 · 必填</small> | 由 capture 返回的完整清单摘要。 |
 
 ## `diff`

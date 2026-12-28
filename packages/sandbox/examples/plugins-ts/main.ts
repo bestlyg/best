@@ -1,10 +1,6 @@
 import assert from "node:assert/strict";
-import {
-  Sandbox,
-  MemoryVolume,
-  loggerPlugin,
-  type SandboxPlugin,
-} from "best-sandbox";
+import { Sandbox, loggerPlugin, type SandboxPlugin } from "best-sandbox";
+import { MemoryVolume } from "best-vfs";
 
 const lines: string[] = [];
 const counts = new Map<string, number>();

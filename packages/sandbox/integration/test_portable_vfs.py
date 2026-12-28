@@ -7,6 +7,7 @@ from pathlib import Path
 from threading import Thread
 
 import best_sandbox as b
+import best_vfs as vfs
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,7 +29,7 @@ async def test_cross_language_snapshot_roundtrip():
     box = b.Sandbox.create()
     async with box.spawn(
         mounts={
-            "/workspace": b.MemoryVolume(capabilities=b.VolumeCapabilities.read_write())
+            "/workspace": vfs.MemoryVolume(capabilities=vfs.VolumeCapabilities.read_write())
         }
     ) as first:
         await first.vfs.mkdir("/workspace/src")
@@ -42,7 +43,8 @@ async def test_cross_language_snapshot_roundtrip():
     saved = node(
         """
         import { readFileSync } from 'node:fs';
-        import { Sandbox, MemoryVolume, VolumeCapabilities } from 'best-sandbox';
+        import { Sandbox } from 'best-sandbox';
+        import { MemoryVolume, VolumeCapabilities } from 'best-vfs';
         const box = Sandbox.create();
         const s = await box.spawn({mounts:{"/workspace": new MemoryVolume({}, {capabilities:VolumeCapabilities.readWrite()})}});
         try {
@@ -56,7 +58,7 @@ async def test_cross_language_snapshot_roundtrip():
     )
     async with box.spawn(
         mounts={
-            "/workspace": b.MemoryVolume(capabilities=b.VolumeCapabilities.read_write())
+            "/workspace": vfs.MemoryVolume(capabilities=vfs.VolumeCapabilities.read_write())
         }
     ) as last:
         await last.restore(saved, mount="/workspace")
@@ -117,10 +119,10 @@ async def test_opendal_conditional_s3_writes():
                 "secret_access_key": "fake",
                 "endpoint": f"http://127.0.0.1:{server.server_port}",
             }
-            volume = b.OpenDALVolume(
+            volume = vfs.OpenDALVolume(
                 "s3",
                 options,
-                capabilities=b.VolumeCapabilities(create=True, write=True),
+                capabilities=vfs.VolumeCapabilities(create=True, write=True),
             )
             version = await volume.commit("main.py", b"one", version=None)
             assert (
@@ -131,7 +133,7 @@ async def test_opendal_conditional_s3_writes():
             node(
                 """
                 import {readFileSync} from "node:fs";
-                import {OpenDALVolume, VolumeCapabilities} from "best-sandbox";
+                import {OpenDALVolume, VolumeCapabilities} from "best-vfs";
                 import assert from "node:assert/strict";
                 const volume=new OpenDALVolume("s3",JSON.parse(readFileSync(0,"utf8")),{
                    capabilities:new VolumeCapabilities({create:true,write:true})});
@@ -158,12 +160,12 @@ async def test_opendal_conditional_s3_writes():
 
 
 async def test_cross_language_incremental_history(tmp_path):
-    store = b.DirectoryVolume(tmp_path, capabilities=b.VolumeCapabilities.read_write())
+    store = b.DirectoryVolume(tmp_path, capabilities=vfs.VolumeCapabilities.read_write())
     history = b.WorkspaceHistory(store)
     box = b.Sandbox.create()
     async with box.spawn(
         mounts={
-            "/workspace": b.MemoryVolume(capabilities=b.VolumeCapabilities.read_write())
+            "/workspace": vfs.MemoryVolume(capabilities=vfs.VolumeCapabilities.read_write())
         }
     ) as s:
         await s.vfs.upload("/workspace/中文", bytes(2 << 20))
@@ -171,7 +173,8 @@ async def test_cross_language_incremental_history(tmp_path):
         child = node(
             """
             import { readFileSync } from "node:fs";
-            import { Sandbox, MemoryVolume, WorkspaceHistory, DirectoryVolume, VolumeCapabilities } from "best-sandbox";
+            import { Sandbox, WorkspaceHistory, DirectoryVolume } from "best-sandbox";
+            import { MemoryVolume, VolumeCapabilities } from "best-vfs";
             const [root, version] = JSON.parse(readFileSync(0, "utf8"));
             const h = new WorkspaceHistory(new DirectoryVolume(root, {capabilities: VolumeCapabilities.readWrite()}));
             const b = Sandbox.create(), s = await b.spawn({mounts:{"/workspace": new MemoryVolume({}, {capabilities:VolumeCapabilities.readWrite()})}});
@@ -191,15 +194,15 @@ async def test_cross_language_incremental_history(tmp_path):
 
 async def test_sqlite_file_versions_cross_language(tmp_path):
     path = tmp_path / "shared.sqlite"
-    vol = b.DatabaseVolume(
-        path, "shared", capabilities=b.VolumeCapabilities.read_write()
+    vol = vfs.DatabaseVolume(
+        path, "shared", capabilities=vfs.VolumeCapabilities.read_write()
     )
     await vol.mkdir("文档")
     version = await vol.commit("文档/report", b"python", version=None)
     result = node(
         """
         import {readFileSync} from "node:fs";
-        import {DatabaseVolume,VolumeCapabilities} from "best-sandbox";
+        import {DatabaseVolume,VolumeCapabilities} from "best-vfs";
         import assert from "node:assert/strict";
         const [path,token]=JSON.parse(readFileSync(0,"utf8"));
         const db=new DatabaseVolume(path,"shared",{capabilities:VolumeCapabilities.readWrite()});
@@ -241,7 +244,7 @@ async def test_two_level_sqlite_listing_transactions(tmp_path):
             ),
         )
     for options, expected in [({}, 1), ({"directory_prefetch_entries": 1}, 101)]:
-        volume = b.DatabaseVolume(path, "n")
+        volume = vfs.DatabaseVolume(path, "n")
         volume._run = AsyncMock(wraps=volume._run)
         budget = Budget(b.ResourceLimits(**options))
         try:
@@ -259,7 +262,8 @@ async def test_two_level_sqlite_listing_transactions(tmp_path):
         """
         import {readFileSync} from "node:fs";
         import assert from "node:assert/strict";
-        import {DatabaseVolume, VirtualFileSystem} from "best-sandbox";
+        import {VirtualFileSystem} from "best-sandbox";
+        import {DatabaseVolume} from "best-vfs";
         import {Budget} from "./typescript/dist/budget.mjs";
         import {DirectoryCache} from "./typescript/dist/metadata.mjs";
         const path=readFileSync(0,"utf8");

@@ -4,14 +4,8 @@ import argparse
 import asyncio
 import os
 
-from best_sandbox import (
-    MemoryVolume,
-    Sandbox,
-    SyncBackend,
-    SyncRequest,
-    SyncResult,
-    VolumeCapabilities,
-)
+from best_sandbox import Sandbox, SyncBackend, SyncRequest, SyncResult
+from best_vfs import MemoryVolume, VolumeCapabilities
 from daytona import AsyncDaytona, DaytonaConfig
 
 CODE = "cp /assets/orders.csv /workspace/report.csv"

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as b from "../dist/index.mjs";
+import * as vfs from "best-vfs";
 import {
   readFile,
   mkdtemp,
@@ -141,7 +142,7 @@ test("TOML inheritance and administrator caps", async () => {
 test("directory ownership, version conflicts and snapshots", async (t) => {
   const dir = await temp(t);
   const vol = new b.DirectoryVolume(dir, {
-    capabilities: b.VolumeCapabilities.readWrite(),
+    capabilities: vfs.VolumeCapabilities.readWrite(),
   });
   const box = b.Sandbox.create({ services: { add: (_, n) => n + 1 } });
   const opts = { mounts: { "/workspace": vol } };
@@ -247,9 +248,9 @@ test("native workspace, commands, cancellation and denied host files", async (t)
   assert.equal((await s.bash("echo after")).stdout, "after\n");
 });
 test("conditional write conflict and unsupported operations", async (t) => {
-  const mem = new b.MemoryVolume(
+  const mem = new vfs.MemoryVolume(
     { test: "v1" },
-    { capabilities: new b.VolumeCapabilities({ write: true }) },
+    { capabilities: new vfs.VolumeCapabilities({ write: true }) },
   );
   const cmd = new b.Command("change_version", {
     input: z.strictObject({}),
@@ -292,7 +293,7 @@ for (const mode of ["docker", "fuse"])
       const s = await b.Sandbox.create({
         backend,
         mounts: {
-          "/source": new b.MemoryVolume({
+          "/source": new vfs.MemoryVolume({
             file: "123",
             "read.sh": 'cat "$SOURCE" > workspace/x',
           }),

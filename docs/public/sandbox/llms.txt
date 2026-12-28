@@ -40,7 +40,8 @@
 
 ```python
 import asyncio
-from best_sandbox import MemoryVolume, Sandbox, local_backend
+from best_sandbox import Sandbox, local_backend
+from best_vfs import MemoryVolume
 
 async def main():
     box = Sandbox.create(
@@ -66,7 +67,8 @@ asyncio.run(main())
 保存为 hello.mts，运行 pnpm exec node hello.mts。预期输出 42。
 
 ```ts
-import { MemoryVolume, Sandbox, localBackend } from "best-sandbox"
+import { Sandbox, localBackend } from "best-sandbox"
+import { MemoryVolume } from "best-vfs"
 
 const box = Sandbox.create({
   backend: localBackend({ volumeMode: "sync" }),
@@ -240,3 +242,8 @@ try {
 - [独立示例](https://github.com/bestlyg/best/tree/main/packages/sandbox/examples)
 
 维护 SDK 源码时，请从当前检出版本的 AGENTS.md 开始。在线开发规范 https://bestlyg.github.io/best/development
+from best_sandbox import Sandbox, local_backend
+from best_vfs import MemoryVolume
+import { Sandbox, localBackend } from "best-sandbox"
+import { MemoryVolume } from "best-vfs"
+- 两个 SDK 都用 VolumeMounts 表示挂载映射，用 VolumeFileStat 表示文件元数据（均从 `best_vfs` / `"best-vfs"` 导入）。TypeScript 可用 import type { VolumeCapability, VolumeOptions } from "best-vfs" 导入单项操作名和卷构造选项。VolumeCapabilities 是运行时类，使用普通导入。

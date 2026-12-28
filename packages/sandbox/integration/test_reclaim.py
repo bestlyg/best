@@ -14,7 +14,8 @@ def test_reclaim_after_host_exit_without_closing(tmp_path):
     env = dict(os.environ, TMPDIR=str(tmp_path))
     code = """
 import os, asyncio, sys
-from best_sandbox import Sandbox, local_backend, MemoryVolume, VolumeCapabilities
+from best_sandbox import Sandbox, local_backend
+from best_vfs import MemoryVolume, VolumeCapabilities
 
 async def main():
     box = Sandbox.create(

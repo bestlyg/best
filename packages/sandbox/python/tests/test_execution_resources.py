@@ -2,6 +2,7 @@ import asyncio
 from unittest.mock import AsyncMock
 
 import best_sandbox as b
+import best_vfs as vfs
 import pytest
 from best_sandbox._budget import Budget
 from best_sandbox._metadata import DirectoryCache
@@ -27,15 +28,15 @@ async def test_ephemeral_resources_and_revocation():
             raise PermissionError("revoked")
         if scope.env.get("CASE") == "grant":
             return b.ExecutionResources(
-                mounts={"/input": b.MemoryVolume({"run.sh": 'printf "$TAG"; probe'})},
+                mounts={"/input": vfs.MemoryVolume({"run.sh": 'printf "$TAG"; probe'})},
                 env={"TAG": "ready"},
                 commands=[command],
             )
         if scope.env.get("CASE") == "bad":
             return b.ExecutionResources(
                 mounts={
-                    "/input": b.MemoryVolume(
-                        capabilities=b.VolumeCapabilities.read_write()
+                    "/input": vfs.MemoryVolume(
+                        capabilities=vfs.VolumeCapabilities.read_write()
                     )
                 }
             )
@@ -92,10 +93,10 @@ async def test_sync_report_manual_conflict():
 
 async def test_batch_directory_cache(tmp_path):
     path = tmp_path / "db"
-    writer = b.DatabaseVolume(path, "n", capabilities=b.VolumeCapabilities.read_write())
+    writer = vfs.DatabaseVolume(path, "n", capabilities=vfs.VolumeCapabilities.read_write())
     await writer.mkdir("a")
     await writer.commit("a/ok", b"x", version=None)
-    db = b.DatabaseVolume(path, "n")
+    db = vfs.DatabaseVolume(path, "n")
     assert await db.list_tree("", 1, 65536) is None
     assert await db.list_tree("", 100, 32) is None
     db.list_tree = AsyncMock(wraps=db.list_tree)
@@ -190,13 +191,13 @@ async def test_cloud_retire_existing_and_retry():
 
 
 async def test_sync_report_partial_write_and_automatic_skip():
-    class Partial(b.MemoryVolume):
+    class Partial(vfs.MemoryVolume):
         async def commit(self, path, data, *, version):
             if path == "b":
                 raise OSError("quota")
             return await super().commit(path, data, version=version)
 
-    volume = Partial(capabilities=b.VolumeCapabilities.read_write())
+    volume = Partial(capabilities=vfs.VolumeCapabilities.read_write())
     box = b.Sandbox.create()
     async with box.spawn(mounts={"/workspace": volume}) as s:
         with pytest.raises(OSError, match="quota"):

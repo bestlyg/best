@@ -7,6 +7,7 @@ import tempfile
 from pathlib import Path
 
 import best_sandbox as b
+import best_vfs as vfs
 import pytest
 from pydantic import BaseModel, RootModel
 
@@ -111,8 +112,8 @@ async def exercise_relay(backend):
         a = await stack.enter_async_context(
             box.spawn(
                 mounts={
-                    "/workspace": b.MemoryVolume(
-                        capabilities=b.VolumeCapabilities.read_write()
+                    "/workspace": vfs.MemoryVolume(
+                        capabilities=vfs.VolumeCapabilities.read_write()
                     )
                 },
                 defer_compute=False,
@@ -121,8 +122,8 @@ async def exercise_relay(backend):
         c = await stack.enter_async_context(
             box.spawn(
                 mounts={
-                    "/workspace": b.MemoryVolume(
-                        capabilities=b.VolumeCapabilities.read_write()
+                    "/workspace": vfs.MemoryVolume(
+                        capabilities=vfs.VolumeCapabilities.read_write()
                     )
                 },
                 defer_compute=False,

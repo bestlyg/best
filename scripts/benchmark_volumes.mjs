@@ -1,4 +1,5 @@
-import { VirtualFileSystem, Volume } from "best-sandbox";
+import { VirtualFileSystem } from "best-sandbox";
+import { Volume } from "best-vfs";
 import { Budget } from "../packages/sandbox/typescript/dist/budget.mjs";
 import { DirectoryCache } from "../packages/sandbox/typescript/dist/metadata.mjs";
 

@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import * as b from "best-sandbox";
+import * as vfs from "best-vfs";
 import { ExecutionPipe } from "best-sandbox/backend";
 
 const config = (name) =>
@@ -165,7 +166,7 @@ test(
     process.env.SystemRoot = root;
     const box = b.Sandbox.create({
       backend: new b.WSLBackend({ distribution: "My Distro" }),
-      mounts: { "/input": new b.MemoryVolume({ file: "-42-" }) },
+      mounts: { "/input": new vfs.MemoryVolume({ file: "-42-" }) },
       commands: [
         new b.Command("demo", {
           input: z.strictObject({ value: z.number().int() }),
@@ -190,7 +191,7 @@ test(
 test("ProjFS projects only authorized read-only volumes and shares whole-file downloads", async () => {
   const backend = new b.ProjFSBackend();
   let reads = 0;
-  class Input extends b.MemoryVolume {
+  class Input extends vfs.MemoryVolume {
     async read(path, opts) {
       reads++;
       return super.read(path, opts);
@@ -225,9 +226,9 @@ test("ProjFS projects only authorized read-only volumes and shares whole-file do
     backend,
     mounts: {
       "/assets": new Input({ data: "4242", secret: "hidden" }),
-      "/output": new b.MemoryVolume(
+      "/output": new vfs.MemoryVolume(
         { x: "x" },
-        { capabilities: b.VolumeCapabilities.readWrite() },
+        { capabilities: vfs.VolumeCapabilities.readWrite() },
       ),
     },
     permissions: new b.SandboxPermissions({ denyRead: ["/assets/secret"] }),
@@ -254,10 +255,10 @@ for (const name of ["winfsp", "wsl", "projfs"]) {
         await config(name)
       ).create({
         mounts: {
-          "/input": new b.MemoryVolume({ x: "42" }),
-          "/output": new b.MemoryVolume(
+          "/input": new vfs.MemoryVolume({ x: "42" }),
+          "/output": new vfs.MemoryVolume(
             {},
-            { capabilities: b.VolumeCapabilities.readWrite() },
+            { capabilities: vfs.VolumeCapabilities.readWrite() },
           ),
         },
       });

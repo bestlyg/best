@@ -1,4 +1,5 @@
-import { MemoryVolume, VolumeCapabilities, Sandbox } from "best-sandbox";
+import { Sandbox } from "best-sandbox";
+import { MemoryVolume, VolumeCapabilities } from "best-vfs";
 
 const box = Sandbox.create({
   runtimes: ["bash", "python", "js"],

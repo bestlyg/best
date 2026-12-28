@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import * as b from "../dist/index.mjs";
+import * as vfs from "best-vfs";
 import { Budget } from "../dist/budget.mjs";
 test("coalesced range requests check file size and ETag", async (t) => {
   const requests = [],
@@ -30,7 +31,7 @@ test("coalesced range requests check file size and ETag", async (t) => {
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   t.after(() => server.close());
   const base = "http://127.0.0.1:" + server.address().port;
-  const volume = new b.HttpVolume({
+  const volume = new vfs.HttpVolume({
     a: base + "/a",
     invalid: base + "/invalid",
     whole: base + "/whole",
@@ -77,26 +78,26 @@ test("coalesced range requests check file size and ETag", async (t) => {
     await assert.rejects(volume.readRange(name, 0, 1));
 });
 test("dynamic resources are read-only, serialized and revocable", async (t) => {
-  const box = b.Sandbox.create({ mounts: { "/fixed": new b.MemoryVolume() } }),
+  const box = b.Sandbox.create({ mounts: { "/fixed": new vfs.MemoryVolume() } }),
     s = await box.spawn({ mounts: workMounts() });
   t.after(async () => {
     await s.close();
     await box.close();
   });
   for (const path of ["/fixed", "/workspace", "/tmp", "/x/y"])
-    await assert.rejects(s.setResource(path, new b.MemoryVolume()));
+    await assert.rejects(s.setResource(path, new vfs.MemoryVolume()));
   await assert.rejects(
     s.setResource(
       "/skills",
-      new b.MemoryVolume(
+      new vfs.MemoryVolume(
         {},
-        { capabilities: b.VolumeCapabilities.readWrite() },
+        { capabilities: vfs.VolumeCapabilities.readWrite() },
       ),
     ),
   );
-  await s.setResource("/skills", new b.MemoryVolume({ x: "old" }));
+  await s.setResource("/skills", new vfs.MemoryVolume({ x: "old" }));
   const first = s.bash("cat skills/x");
-  await s.setResource("/skills", new b.MemoryVolume({ x: "new" }));
+  await s.setResource("/skills", new vfs.MemoryVolume({ x: "new" }));
   assert.equal((await first).stdout, "old");
   assert.equal((await s.bash("cat skills/x")).stdout, "new");
   await s.setResource("/skills", null);

@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 
 import best_sandbox as b
+import best_vfs as vfs
 import pytest
 from best_sandbox._budget import Budget
 from best_sandbox._metadata import DirectoryCache
@@ -14,11 +15,11 @@ cases = json.loads((Path(__file__).parents[2] / "contracts/bridge.json").read_te
 
 async def test_contracts():
     await check_volume_contract(
-        b.MemoryVolume(cases["input"], capabilities=b.VolumeCapabilities.read_write()),
+        vfs.MemoryVolume(cases["input"], capabilities=vfs.VolumeCapabilities.read_write()),
         writable=True,
     )
     with pytest.raises(AssertionError):
-        await check_volume_contract(b.MemoryVolume({"wrong": "sample"}))
+        await check_volume_contract(vfs.MemoryVolume({"wrong": "sample"}))
 
     async def execute(job):
         failed = "exit 7" in job.code
@@ -31,12 +32,12 @@ async def test_contracts():
 
 
 async def test_execution_reader_batch_and_permissions():
-    class Source(b.Volume):
+    class Source(vfs.Volume):
         calls = views = 0
 
         async def listdir(self, path):
             return [
-                b.VolumeEntry(name, "file")
+                vfs.VolumeEntry(name, "file")
                 for name in sorted(cases["visible"] + [cases["hidden"]])
             ]
 
@@ -74,7 +75,7 @@ async def test_shared_backend_does_not_bypass_response_limits():
     backend = b.SandboxBackend.create(
         name="third-party", run=lambda *_: None, shared_sync_input=True
     )
-    fs = b.VirtualFileSystem({"/src": b.MemoryVolume(cases["input"])})
+    fs = b.VirtualFileSystem({"/src": vfs.MemoryVolume(cases["input"])})
     stage = StagedFiles(
         fs,
         b.ResourceLimits(workspace_bytes=cases["syncBytes"]),

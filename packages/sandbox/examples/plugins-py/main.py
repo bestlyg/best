@@ -6,14 +6,8 @@ import json
 import logging
 from collections import Counter
 
-from best_sandbox import (
-    ExecutionEndEvent,
-    ExecutionResources,
-    MemoryVolume,
-    Sandbox,
-    SandboxPlugin,
-    logger_plugin,
-)
+from best_sandbox import ExecutionEndEvent, ExecutionResources, Sandbox, SandboxPlugin, logger_plugin
+from best_vfs import MemoryVolume
 
 
 async def main():

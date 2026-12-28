@@ -1,4 +1,4 @@
-from best_sandbox import MemoryVolume, VolumeCapabilities
+from best_vfs import MemoryVolume, VolumeCapabilities
 
 
 def work_mounts():

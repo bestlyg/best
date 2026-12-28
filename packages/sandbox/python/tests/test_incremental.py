@@ -1,6 +1,7 @@
 import asyncio
 
 import best_sandbox as b
+import best_vfs as vfs
 import pytest
 from volume_fixtures import work_mounts
 
@@ -38,9 +39,9 @@ async def test_incremental_blocks_and_replacement():
         )
         assert result.exit_code == 0 and counts[-1] == (0, 6)
         assert await s.vfs.listdir("/workspace") == [
-            b.VolumeEntry("empty", "file", 0),
-            b.VolumeEntry("log", "directory"),
-            b.VolumeEntry("two", "file", 24 * m),
+            vfs.VolumeEntry("empty", "file", 0),
+            vfs.VolumeEntry("log", "directory"),
+            vfs.VolumeEntry("two", "file", 24 * m),
         ]
         await s.bash(
             'cd "${BEST_SANDBOX_ROOT%/}/workspace"; rm -r log; echo hello > log'

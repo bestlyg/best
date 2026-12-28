@@ -1,4 +1,4 @@
-import { MemoryVolume, VolumeCapabilities } from "../dist/index.mjs";
+import { MemoryVolume, VolumeCapabilities } from "best-vfs";
 
 export function workMounts() {
   return {

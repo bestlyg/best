@@ -2,6 +2,7 @@ import { workMounts } from "./mounts.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as b from "../dist/index.mjs";
+import * as bvfs from "best-vfs";
 test(
   "process binary roundtrip, EOF and commit in one execution",
   { skip: process.platform === "win32", timeout: 20000 },
@@ -25,7 +26,7 @@ test(
   },
 );
 test("indexed candidates are relative, permission checked and bounded", async (t) => {
-  class Index extends b.MemoryVolume {
+  class Index extends bvfs.MemoryVolume {
     async *searchCandidates() {
       yield "ok";
       yield "hidden";
@@ -54,7 +55,7 @@ test("directory reads a slice beyond the whole-file fallback budget", async (t) 
   const dir = await mkdtemp(join(tmpdir(), "best-range-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   await writeFile(join(dir, "file"), "abcdefgh");
-  class Whole extends b.MemoryVolume {
+  class Whole extends bvfs.MemoryVolume {
     async read(path, opts) {
       assert.equal(opts.maxBytes, 3);
       return super.read(path, opts);
@@ -79,7 +80,7 @@ test("directory reads a slice beyond the whole-file fallback budget", async (t) 
 test("nested indexes skip traversal, retain visible paths and share the search budget", async (t) => {
   const calls = [],
     closed = [];
-  class Index extends b.MemoryVolume {
+  class Index extends bvfs.MemoryVolume {
     async *searchCandidates(path, glob, pattern, limit) {
       calls.push([path, glob, pattern, limit]);
       try {
@@ -97,9 +98,9 @@ test("nested indexes skip traversal, retain visible paths and share the search b
     "tenant/ok.txt": "abc",
     "tenant/hidden": "secret",
   });
-  const tree = new b.CompositeVolume({
-    db: new b.SubVolume(indexed, "tenant"),
-    local: new b.MemoryVolume({ a: "text" }),
+  const tree = new bvfs.CompositeVolume({
+    db: new bvfs.SubVolume(indexed, "tenant"),
+    local: new bvfs.MemoryVolume({ a: "text" }),
     blocked: indexed,
   });
   const box = b.Sandbox.create({ mounts: { "/docs": tree } });

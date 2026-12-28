@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { z } from "zod";
 import * as b from "best-sandbox";
+import * as vfs from "best-vfs";
 import { Budget } from "../dist/budget.mjs";
 import { DirectoryCache } from "../dist/metadata.mjs";
 
@@ -25,7 +26,7 @@ test("per-execution inputs, commands and revocation", async (t) => {
           if (env.CASE === "grant")
             return {
               mounts: {
-                "/input": new b.MemoryVolume({
+                "/input": new vfs.MemoryVolume({
                   "run.sh": 'printf "$TAG"; probe',
                 }),
               },
@@ -35,9 +36,9 @@ test("per-execution inputs, commands and revocation", async (t) => {
           if (env.CASE === "bad")
             return {
               mounts: {
-                "/input": new b.MemoryVolume(
+                "/input": new vfs.MemoryVolume(
                   {},
-                  { capabilities: b.VolumeCapabilities.readWrite() },
+                  { capabilities: vfs.VolumeCapabilities.readWrite() },
                 ),
               },
             };
@@ -92,12 +93,12 @@ test("two-level listing reuses metadata and honors restricted descendants", asyn
   const dir = await mkdtemp(join(tmpdir(), "bs-tree-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const path = join(dir, "db");
-  const writer = new b.DatabaseVolume(path, "n", {
-    capabilities: b.VolumeCapabilities.readWrite(),
+  const writer = new vfs.DatabaseVolume(path, "n", {
+    capabilities: vfs.VolumeCapabilities.readWrite(),
   });
   await writer.mkdir("a");
   await writer.commit("a/ok", Buffer.from("x"), { version: null });
-  const db = new b.DatabaseVolume(path, "n");
+  const db = new vfs.DatabaseVolume(path, "n");
   assert.equal(await db.listTree("", 1, 65536), undefined);
   assert.equal(await db.listTree("", 100, 32), undefined);
   let calls = 0;
@@ -204,7 +205,7 @@ test("only claim known idle leases, quarantine failures and retry delete", async
 });
 
 test("partial write and automatic skip are observable", async (t) => {
-  class Partial extends b.MemoryVolume {
+  class Partial extends vfs.MemoryVolume {
     async commit(path, data, options) {
       if (path === "b") throw Error("quota");
       return super.commit(path, data, options);
@@ -212,7 +213,7 @@ test("partial write and automatic skip are observable", async (t) => {
   }
   const volume = new Partial(
     {},
-    { capabilities: b.VolumeCapabilities.readWrite() },
+    { capabilities: vfs.VolumeCapabilities.readWrite() },
   );
   const box = b.Sandbox.create();
   t.after(() => box.close());

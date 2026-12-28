@@ -39,9 +39,7 @@ from .runtimes import RuntimeKind, _runtime_names
 from .session import SandboxSession, _check_cleanup
 from best_vfs import VirtualFileSystem
 from .vfs import _merge_mounts
-from .volumes import (
-    VolumeMounts,
-)
+from best_vfs import VolumeMounts
 
 if TYPE_CHECKING:
     from .backends import SandboxBackend

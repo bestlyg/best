@@ -5,12 +5,13 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import best_sandbox as b
+import best_vfs as vfs
 import pytest
 from volume_fixtures import work_mounts
 
 IMAGE = "python:3.12-slim"
 docker = pytest.mark.skipif(not os.getenv("BEST_TEST_DOCKER"), reason="needs Docker")
-write = b.VolumeCapabilities.read_write()
+write = vfs.VolumeCapabilities.read_write()
 
 
 def test_bind_config(tmp_path):
@@ -33,7 +34,7 @@ writable = true
     assert box.mounts["/project"].mode == "bind"
     assert box.mounts["/project"].capabilities == write
     with pytest.raises(ValueError, match="Duplicate"):
-        c.create(mounts={"/project": b.MemoryVolume()})
+        c.create(mounts={"/project": vfs.MemoryVolume()})
     base = tmp_path / "base.toml"
     base.write_text('[sandbox.backend]\ntype="local"')
     with pytest.raises(PermissionError, match="mounts"):
@@ -83,24 +84,24 @@ async def test_bind_rejects_filtered_or_forwarded_views(tmp_path):
         (
             {},
             {
-                "/other": b.CompositeVolume(
+                "/other": vfs.CompositeVolume(
                     {
-                        "nested": b.ManifestVolume(
+                        "nested": vfs.ManifestVolume(
                             {"x": (b.DirectoryVolume(tmp_path), "a")}
                         )
                     }
                 )
             },
         ),
-        ({}, {"/other": b.DatabaseVolume(tmp_path / "data.db", "test")}),
-        ({}, {"/other": b.GitVolume(tmp_path, "a" * 40)}),
+        ({}, {"/other": vfs.DatabaseVolume(tmp_path / "data.db", "test")}),
+        ({}, {"/other": vfs.GitVolume(tmp_path, "a" * 40)}),
         (
             {},
             {
                 "/partial": b.DirectoryVolume(
-                    tmp_path, mode="bind", capabilities=b.VolumeCapabilities(write=True)
+                    tmp_path, mode="bind", capabilities=vfs.VolumeCapabilities(write=True)
                 ),
-                "/project": b.MemoryVolume(),
+                "/project": vfs.MemoryVolume(),
             },
         ),
     ]:
@@ -128,7 +129,7 @@ async def test_dynamic_mount_validation_preserves_previous_view(tmp_path):
     ]:
         box = b.Sandbox.create(backend=backend, **options)
         async with box.spawn() as s:
-            await s.set_resource("/data", b.MemoryVolume({"x": "old"}))
+            await s.set_resource("/data", vfs.MemoryVolume({"x": "old"}))
             with pytest.raises((PermissionError, ValueError), match=reason):
                 await s.set_resource("/data", b.DirectoryVolume(tmp_path, mode="bind"))
             assert await s.vfs.read_file("/data/x") == "old"

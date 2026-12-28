@@ -1,7 +1,8 @@
 import { files as liveFiles } from "./live-view.js";
 import { serial, type SandboxHost } from "./host.js";
 import type { Request } from "@best-sandbox/ui/model";
-import { MemoryVolume, Sandbox, validateVolumePath } from "best-sandbox";
+import { Sandbox } from "best-sandbox";
+import { MemoryVolume, validateVolumePath } from "best-vfs";
 import { createHash } from "node:crypto";
 const chunk = 128 * 1024;
 const BACKSLASH = String.fromCharCode(92);

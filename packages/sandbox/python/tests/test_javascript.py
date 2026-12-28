@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 import best_sandbox as b
+import best_vfs as vfs
 import pytest
 from best_sandbox.backends import _WORKER
 from pydantic import BaseModel, RootModel
@@ -25,7 +26,7 @@ pytestmark = pytest.mark.asyncio
 async def test_js_module_and_cross_language_files(monkeypatch):
     monkeypatch.setenv("HOST_ONLY_MARKER", "private")
     config = b.SandboxConfig.from_file(HERE / "javascript.toml")
-    source = b.MemoryVolume({"report.mjs": (HERE / "report.mjs").read_text()})
+    source = vfs.MemoryVolume({"report.mjs": (HERE / "report.mjs").read_text()})
     box = config.create(
         mounts={"/input": source},
         commands=[

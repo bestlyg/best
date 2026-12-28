@@ -9,13 +9,8 @@ import {
 import { Duplex } from "node:stream";
 import { fileURLToPath } from "node:url";
 
-import {
-  DirectoryVolume,
-  VolumeCapabilities,
-  VolumeFileNotFoundError,
-  VOLUME_MAX_BYTES,
-  validateVolumePath,
-} from "best-sandbox";
+import { DirectoryVolume } from "best-sandbox";
+import { VolumeCapabilities, VolumeFileNotFoundError, VOLUME_MAX_BYTES, validateVolumePath } from "best-vfs";
 import { join } from "node:path";
 import { lstat } from "node:fs/promises";
 import {

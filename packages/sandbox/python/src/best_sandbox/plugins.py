@@ -10,7 +10,7 @@ from dataclasses import dataclass, field, fields
 from typing import Literal, TypeAlias
 
 from .models import Command, SessionScope
-from .volumes import VolumeMounts
+from best_vfs import VolumeMounts
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

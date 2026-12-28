@@ -2,6 +2,7 @@ import asyncio
 import sys
 
 import best_sandbox as b
+import best_vfs as vfs
 import pytest
 from volume_fixtures import work_mounts
 
@@ -32,7 +33,7 @@ async def test_interactive_binary_channel():
 
 
 async def test_search_hints_budget_and_permissions():
-    class Index(b.MemoryVolume):
+    class Index(vfs.MemoryVolume):
         async def search_candidates(self, *args):
             yield "ok"
             yield "hidden"
@@ -56,7 +57,7 @@ async def test_search_hints_budget_and_permissions():
 async def test_range_native_and_fallback_budget(tmp_path):
     (tmp_path / "file").write_bytes(b"abcdefgh")
 
-    class Whole(b.MemoryVolume):
+    class Whole(vfs.MemoryVolume):
         async def read(self, path, *, max_bytes):
             assert max_bytes == 3
             return await super().read(path, max_bytes=max_bytes)
@@ -80,7 +81,7 @@ async def test_range_native_and_fallback_budget(tmp_path):
 async def test_search_routes_nested_indexes_and_scans_only_unindexed_children():
     calls, closed = [], []
 
-    class Index(b.MemoryVolume):
+    class Index(vfs.MemoryVolume):
         async def search_candidates(self, path, glob, pattern, limit):
             calls.append((path, glob, pattern, limit))
             try:
@@ -93,10 +94,10 @@ async def test_search_routes_nested_indexes_and_scans_only_unindexed_children():
             raise AssertionError("indexed subtree must not be scanned")
 
     indexed = Index({"tenant/ok.txt": b"abc", "tenant/hidden": b"secret"})
-    tree = b.CompositeVolume(
+    tree = vfs.CompositeVolume(
         {
-            "db": b.SubVolume(indexed, "tenant"),
-            "local": b.MemoryVolume({"a": b"text"}),
+            "db": vfs.SubVolume(indexed, "tenant"),
+            "local": vfs.MemoryVolume({"a": b"text"}),
             "blocked": indexed,
         }
     )

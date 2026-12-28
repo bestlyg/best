@@ -6,8 +6,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { zipSync } from "fflate";
 import * as b from "../dist/index.mjs";
+import * as vfs from "best-vfs";
 
-const rw = { capabilities: b.VolumeCapabilities.readWrite() };
+const rw = { capabilities: vfs.VolumeCapabilities.readWrite() };
 const text = async (p) => Buffer.from(await p).toString();
 async function temp(t) {
   const dir = await mkdtemp(join(tmpdir(), "bs-views-"));
@@ -17,8 +18,8 @@ async function temp(t) {
 test("a read-only projection reveals only named files and generates once", async (t) => {
   const dir = await temp(t);
   let calls = 0;
-  const raw = new b.MemoryVolume({ "reports/a/file": "ok", private: "no" }, rw);
-  const gen = new b.GeneratedVolume(
+  const raw = new vfs.MemoryVolume({ "reports/a/file": "ok", private: "no" }, rw);
+  const gen = new vfs.GeneratedVolume(
     {
       result: async () => {
         calls++;
@@ -28,9 +29,9 @@ test("a read-only projection reveals only named files and generates once", async
     },
     6,
   );
-  const mount = new b.CompositeVolume({
-    scope: new b.SubVolume(raw, "reports"),
-    selected: new b.ManifestVolume({ "report/today": [gen, "result"] }),
+  const mount = new vfs.CompositeVolume({
+    scope: new vfs.SubVolume(raw, "reports"),
+    selected: new vfs.ManifestVolume({ "report/today": [gen, "result"] }),
   });
   const fs = new b.VirtualFileSystem();
   fs.mount("/assets", mount);
@@ -53,34 +54,34 @@ test("a read-only projection reveals only named files and generates once", async
   await assert.rejects(gen.read("result", { maxBytes: 2 }));
   await assert.rejects(
     mount.read("selected/result"),
-    b.VolumeFileNotFoundError,
+    vfs.VolumeFileNotFoundError,
   );
   await assert.rejects(fs.writeFile("/assets/scope/a/file", "no"));
   await assert.rejects(mount.read("scope/../private"));
   assert.throws(
     () =>
-      new b.SubVolume(new b.DirectoryVolume(dir, { mode: "bind" }), "reports"),
+      new vfs.SubVolume(new b.DirectoryVolume(dir, { mode: "bind" }), "reports"),
   );
   assert.throws(
     () =>
-      new b.ManifestVolume({
+      new vfs.ManifestVolume({
         p: [
-          new b.MemoryVolume(
+          new vfs.MemoryVolume(
             {},
-            { capabilities: new b.VolumeCapabilities({ read: false }) },
+            { capabilities: new vfs.VolumeCapabilities({ read: false }) },
           ),
           "x",
         ],
       }),
   );
   assert.throws(
-    () => new b.GeneratedVolume({ "a/b/c": () => 1, "a/b": () => 2 }),
+    () => new vfs.GeneratedVolume({ "a/b/c": () => 1, "a/b": () => 2 }),
   );
-  assert.throws(() => new b.CompositeVolume({ "a/b": raw }));
+  assert.throws(() => new vfs.CompositeVolume({ "a/b": raw }));
 });
 test("overlay isolates edits, deletion and concurrent revisions", async () => {
-  const base = new b.MemoryVolume({ "d/f": "lower", "d/untouched": "ok" });
-  const vol = new b.OverlayVolume(base, 405);
+  const base = new vfs.MemoryVolume({ "d/f": "lower", "d/untouched": "ok" });
+  const vol = new vfs.OverlayVolume(base, 405);
   const { version } = await vol.stat("d/f");
   const results = await Promise.allSettled(
     [0, 1].map(() => vol.commit("d/f", Buffer.from("new"), { version })),
@@ -103,7 +104,7 @@ test("overlay isolates edits, deletion and concurrent revisions", async () => {
 });
 test("read-only ZIP and Git commit", async (t) => {
   const archive = (path) =>
-    new b.ArchiveVolume(
+    new vfs.ArchiveVolume(
       zipSync({ [path]: Buffer.from("123"), "empty/": new Uint8Array() }),
     );
   const vol = archive("a/b/c");
@@ -132,19 +133,19 @@ test("read-only ZIP and Git commit", async (t) => {
   );
   const id = git("rev-parse", "HEAD");
   await writeFile(join(dir, "a"), "dirty");
-  const repo = new b.GitVolume(dir, id);
+  const repo = new vfs.GitVolume(dir, id);
   assert.equal(await text(repo.read("a")), "frozen");
   await assert.rejects(repo.read("a", { maxBytes: 2 }));
-  assert.throws(() => new b.GitVolume(dir, "HEAD"));
+  assert.throws(() => new vfs.GitVolume(dir, "HEAD"));
 });
 test("SQLite separates namespaces, verifies writes and detects changes between pages", async (t) => {
   const path = join(await temp(t), "files.db");
-  const db = new b.DatabaseVolume(path, "one", rw),
-    other = new b.DatabaseVolume(path, "two", rw);
+  const db = new vfs.DatabaseVolume(path, "one", rw),
+    other = new vfs.DatabaseVolume(path, "two", rw);
   const create = { version: null };
   await db.mkdir("logs");
   const token = await db.commit("logs/a", Buffer.from("abcdef"), create);
-  const r = new b.DatabaseVolume(path, "one");
+  const r = new vfs.DatabaseVolume(path, "one");
   assert.equal(await text(r.readRange("logs/a", 1, 3)), "bcd");
   assert.equal((await r.stat("logs/a")).version, token);
   await assert.rejects(r.unlink("logs/a"));
@@ -178,7 +179,7 @@ test("ZIP listing does not inflate unrelated files, partial reads check full CRC
     ),
   );
   bytes[bytes.indexOf("damaged") + 6] ^= 1;
-  const vol = new b.ArchiveVolume(bytes);
+  const vol = new vfs.ArchiveVolume(bytes);
   assert.equal((await vol.stat("bad")).size, 7);
   assert.equal(await text(vol.readRange("good", 1, 2)), "el");
   await assert.rejects(vol.readRange("bad", 0, 1));
@@ -188,13 +189,13 @@ test("SQLite lock waits leave the event loop and a second database available", a
   const { DatabaseSync } = await import("node:sqlite");
   const path = await temp(t);
   const a = join(path, "a.sqlite"),
-    db = new b.DatabaseVolume(a, "a", rw);
+    db = new vfs.DatabaseVolume(a, "a", rw);
   await db.mkdir("first");
   const lock = new DatabaseSync(a);
   lock.exec("BEGIN IMMEDIATE");
   try {
     const pending = db.mkdir("second");
-    const independent = new b.DatabaseVolume(join(path, "b.sqlite"), "b", rw);
+    const independent = new vfs.DatabaseVolume(join(path, "b.sqlite"), "b", rw);
     await Promise.all([
       pending,
       (async () => {
@@ -214,8 +215,8 @@ test("SQLite lock waits leave the event loop and a second database available", a
 
 test("the SQLite queue is shared across namespaces and recovers after saturation", async (t) => {
   const file = join(await temp(t), "queue.sqlite");
-  const first = new b.DatabaseVolume(file, "first", rw);
-  const second = new b.DatabaseVolume(file, "second", rw);
+  const first = new vfs.DatabaseVolume(file, "first", rw);
+  const second = new vfs.DatabaseVolume(file, "second", rw);
   await first.mkdir("data");
   const pending = Array.from({ length: 257 }, () => first.stat("data"));
   await assert.rejects(second.mkdir("overflow"), /queue limit/);

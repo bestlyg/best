@@ -113,7 +113,8 @@
     "@best-sandbox/ui": "workspace:*",
     "opendal": "^0.50.0",
     "zod": "^4.0.0",
-    "e2b": "2.67.1"
+    "e2b": "2.67.1",
+    "best-vfs": "workspace:*"
   },
   "publishConfig": {
     "access": "public"

@@ -2,12 +2,8 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import assert from "node:assert/strict";
 import Ajv2020 from "ajv/dist/2020.js";
-import {
-  MemoryVolume,
-  VirtualFileSystem,
-  VolumeCapabilities,
-  VolumeFileNotFoundError,
-} from "best-sandbox";
+import { VirtualFileSystem } from "best-sandbox";
+import { MemoryVolume, VolumeCapabilities, VolumeFileNotFoundError } from "best-vfs";
 
 const input = JSON.parse(readFileSync(0, "utf8"));
 if (input.schemas) {

@@ -6,15 +6,19 @@ import json
 import re
 from typing import TYPE_CHECKING
 from urllib.parse import urlencode, urlsplit
-from urllib.request import Request, build_opener
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from ._limit_values import _DEFAULT_LIMITS
-from .volumes import _NoRedirect
 
 if TYPE_CHECKING:
     from .core import SessionScope
 
 from ._transport import BackendExecution, SandboxBackend, _reply, _wire, prepare_guest
+
+
+class _NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
 
 
 async def _destroy(delete):

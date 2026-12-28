@@ -8,11 +8,12 @@ import time
 from pathlib import Path
 
 import best_sandbox as b
+import best_vfs as vfs
 from best_sandbox._budget import Budget
 from best_sandbox._metadata import DirectoryCache
 
 
-class Source(b.Volume):
+class Source(vfs.Volume):
     def __init__(self, folders):
         self.folders = folders
         self.lists = 0
@@ -21,10 +22,10 @@ class Source(b.Volume):
         self.lists += 1
         if not path:
             for i in range(self.folders):
-                yield b.VolumeEntry(f"d{i:03}", "directory")
+                yield vfs.VolumeEntry(f"d{i:03}", "directory")
         else:
             for i in range(1000):
-                yield b.VolumeEntry(f"f{i:04}", "file", 42)
+                yield vfs.VolumeEntry(f"f{i:04}", "file", 42)
 
     async def listdir(self, path):
         raise AssertionError("Unexpected materialization")

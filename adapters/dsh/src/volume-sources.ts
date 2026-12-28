@@ -1,23 +1,8 @@
 import { basename, dirname, isAbsolute } from "node:path";
 import { constants, open } from "node:fs/promises";
 import { z } from "zod";
-import {
-  ArchiveVolume,
-  CompositeVolume,
-  DatabaseVolume,
-  DirectoryVolume,
-  GeneratedVolume,
-  GitVolume,
-  HttpVolume,
-  ManifestVolume,
-  MemoryVolume,
-  OpenDALVolume,
-  OverlayVolume,
-  SubVolume,
-  VolumeCapabilities,
-  validateVolumePath,
-  type Volume,
-} from "best-sandbox";
+import { DirectoryVolume } from "best-sandbox";
+import { ArchiveVolume, CompositeVolume, DatabaseVolume, GeneratedVolume, GitVolume, HttpVolume, ManifestVolume, MemoryVolume, OpenDALVolume, OverlayVolume, SubVolume, VolumeCapabilities, validateVolumePath, type Volume } from "best-vfs";
 import { volumeNameIssue, volumeTypes } from "@best-sandbox/ui/model";
 
 const text = z.string().min(1);

@@ -4,10 +4,11 @@ import subprocess
 import zipfile
 
 import best_sandbox as b
+import best_vfs as vfs
 import pytest
 
 pytestmark = pytest.mark.asyncio
-RW = b.VolumeCapabilities.read_write()
+RW = vfs.VolumeCapabilities.read_write()
 
 
 async def test_scoped_tree_and_lazy_generation(tmp_path):
@@ -19,14 +20,14 @@ async def test_scoped_tree_and_lazy_generation(tmp_path):
         await asyncio.sleep(0)
         return "报告"
 
-    raw = b.MemoryVolume({"reports/a/file": "ok", "private": "no"}, capabilities=RW)
-    generated = b.GeneratedVolume(
+    raw = vfs.MemoryVolume({"reports/a/file": "ok", "private": "no"}, capabilities=RW)
+    generated = vfs.GeneratedVolume(
         {"result": generate, "large": lambda: b"x"}, max_bytes=6
     )
-    mount = b.CompositeVolume(
+    mount = vfs.CompositeVolume(
         {
-            "scope": b.SubVolume(raw, "reports"),
-            "selected": b.ManifestVolume({"report/today": (generated, "result")}),
+            "scope": vfs.SubVolume(raw, "reports"),
+            "selected": vfs.ManifestVolume({"report/today": (generated, "result")}),
         }
     )
     fs = b.VirtualFileSystem()
@@ -54,20 +55,20 @@ async def test_scoped_tree_and_lazy_generation(tmp_path):
     with pytest.raises(ValueError):
         await mount.read("scope/../private")
     with pytest.raises(ValueError):
-        b.SubVolume(b.DirectoryVolume(tmp_path, mode="bind"), "reports")
+        vfs.SubVolume(b.DirectoryVolume(tmp_path, mode="bind"), "reports")
     with pytest.raises(PermissionError):
-        b.ManifestVolume(
-            {"p": (b.MemoryVolume(capabilities=b.VolumeCapabilities(read=False)), "x")}
+        vfs.ManifestVolume(
+            {"p": (vfs.MemoryVolume(capabilities=vfs.VolumeCapabilities(read=False)), "x")}
         )
     with pytest.raises(ValueError):
-        b.GeneratedVolume({"a/b/c": generate, "a/b": generate})
+        vfs.GeneratedVolume({"a/b/c": generate, "a/b": generate})
     with pytest.raises(ValueError):
-        b.CompositeVolume({"a/b": raw})
+        vfs.CompositeVolume({"a/b": raw})
 
 
 async def test_overlay_is_private_and_compare_and_swap():
-    base = b.MemoryVolume({"d/f": "lower", "d/untouched": "ok"})
-    vol = b.OverlayVolume(base, max_bytes=405)
+    base = vfs.MemoryVolume({"d/f": "lower", "d/untouched": "ok"})
+    vol = vfs.OverlayVolume(base, max_bytes=405)
     original = (await vol.stat("d/f")).version
     updates = await asyncio.gather(
         *(vol.commit("d/f", b"new", version=original) for _ in range(2)),
@@ -95,7 +96,7 @@ async def test_readonly_zip_and_git(tmp_path):
         with zipfile.ZipFile(stream, "w") as z:
             z.writestr(path, "123")
             z.writestr("empty/", "")
-        return b.ArchiveVolume(stream.getvalue())
+        return vfs.ArchiveVolume(stream.getvalue())
 
     vol = archive("a/b/c")
     assert await vol.read_range("a/b/c", 1, 3) == b"23"
@@ -128,21 +129,21 @@ async def test_readonly_zip_and_git(tmp_path):
     )
     commit_id = git("rev-parse", "HEAD")
     (tmp_path / "a").write_text("dirty")
-    repo = b.GitVolume(tmp_path, commit_id)
+    repo = vfs.GitVolume(tmp_path, commit_id)
     assert await repo.read("a") == b"frozen"
     with pytest.raises(ValueError):
         await repo.read("a", max_bytes=2)
     with pytest.raises(ValueError):
-        b.GitVolume(tmp_path, "HEAD")
+        vfs.GitVolume(tmp_path, "HEAD")
 
 
 async def test_sqlite_versions_namespace_and_page(tmp_path):
     path = tmp_path / "files.db"
-    db = b.DatabaseVolume(path, "one", capabilities=RW)
-    other = b.DatabaseVolume(path, "two", capabilities=RW)
+    db = vfs.DatabaseVolume(path, "one", capabilities=RW)
+    other = vfs.DatabaseVolume(path, "two", capabilities=RW)
     await db.mkdir("logs")
     token = await db.commit("logs/a", b"abcdef", version=None)
-    readonly = b.DatabaseVolume(path, "one")
+    readonly = vfs.DatabaseVolume(path, "one")
     assert await readonly.read_range("logs/a", 1, 3) == b"bcd"
     assert (await readonly.stat("logs/a")).version == token
     with pytest.raises(PermissionError):
