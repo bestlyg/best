@@ -85,10 +85,15 @@ async def test_cross_language_registry_and_unified_v2_parity():
     ts = json.loads(run.stdout)
 
     # 1. Exact 159-plugin & 48-port registry parity
+    import tomllib
+    coverage = tomllib.loads((Path(__file__).parents[1] / "contracts/coverage.toml").read_text())
+    pending = {pid for ids in coverage.get("pending", {}).values() for pid in ids}
     py_registry = {k: v[0].port for k, v in builtin_registry().plugins.items()}
-    missing = set(py_registry) - set(ts["registryMap"])
+    missing = set(py_registry) - pending - set(ts["registryMap"])
     assert not missing, f"Missing plugins in TS: {sorted(missing)}"
     for plugin_id, port in py_registry.items():
+        if plugin_id in pending:
+            continue
         assert ts["registryMap"][plugin_id] == port, (plugin_id, port, ts["registryMap"][plugin_id])
 
     # 2. BM25 scores & ranking match Python

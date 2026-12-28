@@ -10,6 +10,8 @@ PLUGIN_TITLES: dict[str, str] = {
     "action.lesson": "行动轨迹经验提炼器",
     "action.observations.expand": "工具观察交错扩展器",
     "action.observed_lesson.processor": "观察轨迹经验处理器",
+    "action.skill_window.processor": "周期窗口技能归纳处理器",
+    "action.skills.active": "有效技能层检索器",
     "action.trace": "工具行动轨迹记录器",
     "evidence.feedback": "证据使用反馈记录器",
     "feedback.lesson.processor": "应用反馈经验处理器",
