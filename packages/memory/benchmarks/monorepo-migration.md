@@ -951,6 +951,8 @@ LongMemEval-S 接下来的第 **16–25** 题已按原冻结顺序登记。归�
 
 原生配对按原冻结题单取前 **5** 位开发用户，交替运行原召回与原召回加常驻事实。五题原召回均与归档入模摘要一致。增强臂将实际 `assembleContext` 交付、且原召回未交付的事实放在前面，再在原字符数和条数预算内按原顺序保留召回结果及完整证据组。两臂沿用同一官方模板、Qwen 参数、生成准入和判分器，另保留已复核的同题原生 MemOS OSS 归档参照。五题均产生了不同的入模正文，运行目录为 `ts-persona-native-fact-delivery-ab.QgBwmrpI`，`plan.json` SHA-256 为 `dcf63145b5bc2af355b526ee776994901f435f9368aed16dee81551cd02d2c6a`。
 
+独立进程复核 **5/5** 个共同有效配对和两臂全部 **10** 个新判分。原召回、加入常驻事实、同题原生 MemOS OSS 归档均为 **3/5（60.00%）**，三者逐题同分。该目录 `summary.json` SHA-256 为 `bd9057ea224d6cd73bfd1c3db7818d5d1c02387c62155cdd3b231aa658e97cef`，`verified.json` 为 `10980f4bac4bd5bfaf95d226a409e660a3a5601c71e6c36fd2913e39bb54315b`。第 **6–20** 位用户沿原冻结顺序扩测同一策略，其中 14 份已有可重建的候选交付，1 份保留原形成失败。扩测目录 `ts-persona-native-fact-delivery-ab-expansion.exwWOO9W` 的 `plan.json` SHA-256 为 `5792a552bc6ddfe66ead1c5898a18a7a2a7f4f4586c22e209a72c007fc57cc35`。
+
 #### LoCoMo 原生竞品取证与评分预检
 
 24 对冻结的 **1,307** 道公开开发题完成对照输入预检。两份完整历史的 **330** 条 Counterparts Conan 检索通过原始会话、写入模型、向量库和实际 Conan 查询摘要校验。既有 MemOS 检索覆盖 **1,307** 道题，缺少出站查询证明。两类对照按各自回执结算。离线预检 `ts-locomo-control-preflight.VNt5eulW/verified.json` SHA-256 为 `e4d53a8ba0976403fc9514600823aafb719be0e8a0dfc4600a0b3c5cbcce620a`。
