@@ -84,14 +84,19 @@ def native_store(upstream, worker, assets, work, module, limit_goals):
                     sleep(0.2)
             else:
                 raise RuntimeError(f"Official WebShop did not start. See {work / 'webshop.log'}")
-            yield address
+            def require_running():
+                if (exit_code := process.poll()) is not None:
+                    raise RuntimeError(f"Official WebShop exited with status {exit_code}. See {work / 'webshop.log'}")
+
+            yield address, require_running
         finally:
-            process.terminate()
-            try:
-                process.wait(timeout=15)
-            except subprocess.TimeoutExpired:
-                process.kill()
-                process.wait()
+            if process.poll() is None:
+                process.terminate()
+                try:
+                    process.wait(timeout=15)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait()
 
 
 def evaluate_arm(runner, memory, args, task_file, directory, scorer, catalog, judge, seed, *, batch_episode=False):
@@ -403,7 +408,7 @@ def main():
                        lambda asin: catalog.name_by_asin.get(asin.upper()) if asin else None),
           asyncio.Runner() as runtime, ExitStack() as cleanup,
           native_store(upstream, worker, assets, work, native.upstream_launch_module,
-                       native.upstream_limit_goals) as store_url,
+                       native.upstream_limit_goals) as (store_url, require_store),
           serve(env_app) as env_url):
         native.env_server_url, native.upstream_env_server_base = env_url, store_url
         if args.shared_auxiliary:
@@ -422,6 +427,7 @@ def main():
             host = (args, selection, memory_gateway or model_client)
 
         def run_arm(item_id, task_file, arm, attempt, seed):
+            require_store()
             if generation_gate:
                 roles = {"agent": gateway.audit, "judge": judge_gateway.audit, "memory": memory_gateway.audit}
                 offsets = {role: len(rows) for role, rows in roles.items()}
@@ -474,6 +480,7 @@ def main():
             if index == len(rows):
                 rows.append({"id": item["id"], "family": item["family"], "arms": {}})
             evaluate_group(rows[index], task_file, work, run_arm, checkpoint, arms)
+            require_store()
             if selection:
                 print(index + 1, "/", len(selected), item["id"], receipt["summary"], flush=True)
             else:

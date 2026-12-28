@@ -3271,6 +3271,25 @@ class ConfiguredNativeMergeTests(unittest.TestCase):
 
 
 class ShoppingReceiptTests(unittest.IsolatedAsyncioTestCase):
+    def test_native_store_detects_worker_exit_after_readiness(self):
+        from io import BytesIO
+        from unittest.mock import Mock, patch
+
+        from official_memoryarena_shopping import native_store
+
+        process = Mock()
+        process.poll.side_effect = [None, None, -9, -9]
+        with TemporaryDirectory() as work, \
+                patch("official_memoryarena_shopping.subprocess.Popen", return_value=process), \
+                patch("official_memoryarena_shopping.urlopen", return_value=BytesIO(b'"ok"')):
+            root = Path(work)
+            with native_store(root, root / "python", root, root, "fixture.store", 1) as (url, require_running):
+                self.assertTrue(url.startswith("http://127.0.0.1:"))
+                require_running()
+                with self.assertRaisesRegex(RuntimeError, "Official WebShop exited with status -9"):
+                    require_running()
+        process.terminate.assert_not_called()
+
     def test_mage_gateway_audit_requires_native_call_count_and_response_model(self):
         from audit_mage_webshop import audit_gateway
         from product_baseline import fingerprint
