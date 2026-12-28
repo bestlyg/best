@@ -267,3 +267,17 @@ export PYTHONHASHSEED=0 PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM
 | `recommendation-cache-replay-MGeX2NWo/native-grade.json` | `691641501890c83ef4eb150463f734c561c236b06578145bb68b1d28eabb0` |
 | `recommendation-cache-replay-MGeX2NWo/verify.log` | `cadbf748c0b826dca3163aac8b415ddc441d6208337165781864fac8a81e4018` |
 | `redial-public-independent-replay-OxLPpUsV/replay.py` | `7e501b34ab9a8fa6e4a08838d99c43c1414023a26145279f5b242605658fe75f` |
+
+### TypeScript 章节选材回放（2026-12-28）
+
+24 使用原冻结开发池的 200 道题、按原生 BM25 排序的每题前 160 个来源，以及同一个原文行前缀。回放只向选材器提供原始查询和候选正文。新版 TypeScript `72e8612` 在 **200/200** 题逐来源交付与 Python 相同的原文片段，旧版 `4756c8a` 对应 **0/200** 题逐来源一致。
+
+| 章节选材器 | 覆盖的来源候选 | 交付正文字符合计 | 回放墙钟 |
+| --- | ---: | ---: | ---: |
+| 旧版 TypeScript | 32,000 | 84,467,722 | 19.12 秒 |
+| 新版 TypeScript | 32,000 | 80,617,170 | 35.84 秒 |
+| Python | 32,000 | 80,617,170 | 75.83 秒 |
+
+此轮仅比较预算分配前的章节选材。墙钟含进程启动与序列化，不含构建。线上 `2026-W53` 预先冻结的 20 题使用同一 Qwen 与官方判分，比较显式启用章节选材的 TypeScript 候选与同批原生 BM25，Recall@5 待结算。
+
+24 目录为 `ts-redial-section-parity.xxPUAaDx`。离线回执 `verified.json` 的 SHA-256 为 `677b8e7d0f805cf4fea6e236aa7395ca4bfab30f47853b5081e4015f6fc095a1`。原生小样保存在该目录的 `screen/`。
