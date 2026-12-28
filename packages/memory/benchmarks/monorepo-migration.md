@@ -635,6 +635,19 @@ python3 benchmarks/native_slice_ledger.py --coverage --paired-test --missing-pai
 
 `ts-infbench-native-tree-archive-validated.As7oU5OJ/original-verified.json` SHA-256 为 `e17917ccc365e5541edd3c318d9e7fe16abb8bf72441fac0af89e41a56c3945c`。同目录的 `archived-chunks.json` 为 `0182f105059f97db0d7b38a9ee9c235e964263e1a7a61e5c383e8cd9dcaa7959`，`native-chunks.json` 为 `6fa75059ff66f51c159528c740f618f1f91c044ba7c24cb3f5ec4b44657a72d6`。
 
+#### InfBench 第 4 题原生配对
+
+24 按原 100 题冻结开发题序单独提交第 4 题。TypeScript 摘要树与原生 MemOS OSS 共享 Qwen、160 条检索上限、48,000 字符预算、原生答题模板和判分。该题 **1/1** 对有效，两份原生判分均独立复算。首批 3 题仍在评分。
+
+| 交付 | F1 | 精确率 | 召回率 | 实际入模字符 | 答题终止原因 |
+| --- | ---: | ---: | ---: | ---: | --- |
+| TypeScript 摘要树 | 4.32% | 2.33% | 30.30% | 30,932 | `length` |
+| 原生 MemOS OSS | 14.74% | 8.33% | 63.64% | 47,990 | `stop` |
+
+摘要树相差 **−10.42** 个百分点。离线用已记录的 11 次摘要响应复原了实际入模，证据链覆盖全部 **23** 个原始分块，其中 **1** 块直接以原文交付。依次尝试将每个摘要节点完整替换为对应原文，所有替换都超出剩余预算。复核未发出额外模型请求。
+
+`ts-infbench-native-window04.beslRK97/independent-native.json` SHA-256 为 `0a0242a4a17c990aea278ca312f5a659f1b98f9c15f27fce971bef4138d8e731`，同目录 `delivery-diagnostic.json` 为 `feaf488eaacdcaf84d19cad575c877cf5fa086f3d2adb6273576e9887f8631a0`。
+
 ### TypeScript FactCon 32K 单跳开发池结算（2026-12-28）
 
 在 24 上以提交 `7ef2424` 运行 Node v24.11.0 上的内置 `qwen38-27b@2.0.1`。同批原生 agentmemory 与候选共享辅助模型、生成限流、冻结题单和原生 SubEM 判分。100 道题来自一份公开开发历史。候选设置指纹为 `03f954c199f8375233e930350b2ba508031e01419988216bd447c6d565ba249f`。

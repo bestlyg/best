@@ -46,7 +46,7 @@
 **项目内达标规则**　每个 Benchmark 按子任务和原生主指标单独判定。当前配置在 24 同环境的冻结题单上严格超过指定原生竞品，即记为该配置的「本轮 SOTA（项目口径）」。用共同有效样本和未舍入分数，平局不达标。无需额外的领先幅度、显著性或样本量门槛。记下配置版本、对照、有效分母和差值，禁止将历史胜出结论移给不同配置。单项领先只归属该项。基础线、公开上下文重答和专项干预单列。主对照清单随 [评估代码](benchmarks/project_sota.py) 冻结。
 
 - LoCoMo 的 TypeScript `qwen38-27b@2.0.1`（`950d17e`）在 24 同批原生对照的已评分部分领先。MemOS OSS 主对照已评分 **54/152** 对，共同有效 **43** 对，**36/43 对 34/43**（**+4.65** 个百分点，6 胜、33 平、4 负）。Counterparts Conan 已评分 **106/330** 对，共同有效 **102** 对，**92/102 对 87/102**（**+4.90** 个百分点，9 胜、89 平、4 负）。两个冻结批次仍在评分。[独立复核与回执](benchmarks/monorepo-migration.md#复核进行中的两项原生评分)
-- InfBench 的原生 MemOS OSS 检索已有 **4/100** 题落盘。24 用冻结的 `--limit 160` 离线复核这四份检索的出站查询、共享模型与存储收件。TypeScript 摘要树与 MemOS OSS 的首批 3 题继续评分，第 4 题按相同题单和答题协议独立派发。第 4 题的预检 `ts-infbench-native-window04.beslRK97/verified-inputs.json` SHA-256 为 `80d10e6605bdb689a1664a606881e717682c9b68e377f088744aecbb1b8abc91`。两个全量配对继续等待检索。[阶段配对入口](benchmarks/README.md#单独采集-memoryagentbench-的原生-memos-对照)
+- InfBench 的原生 MemOS OSS 检索已有 **4/100** 题落盘。第 4 题在同环境独立配对并复判，TypeScript 摘要树 **F1 4.32%**，原生 MemOS OSS **14.74%**，相差 **−10.42** 个百分点（**0 胜、0 平、1 负**）。首批 3 题仍在评分，两项全量配对继续等待检索。[原生配对与入模复核](benchmarks/monorepo-migration.md#infbench-第-4-题原生配对)
 - EventQA 原生 MemOS OSS 冒烟已结算 **2/3** 题，两题均有效。TypeScript `qwen38-27b@2.0.1`（`7e51c63`）与原生 MemOS OSS 均为 **2/2**，逐题 **0 胜、2 平、0 负**。两臂同环境重新作答，四份原生回执均已独立复核。[阶段回执](benchmarks/monorepo-migration.md#eventqa-首批原生-memos-配对)
 - Travel 当前 TypeScript `ecb9f19` 的 **20 组**原生 Hy-Memory 对照仍在运行。组 70 的 Hy-Memory 在同一个 Agent 请求上连续两次返回空响应，该轮没有共同有效配对。原组保留，按同一冻结配置另开了一次补跑。已将 **100 人**的整批门槛移到分片合并时核验，并用 **5 个历史分片、38 位旅行者**的原生回执验证独立复算。[故障回执与分片复核](benchmarks/monorepo-migration.md#typescript-travel-分片恢复与独立复核)
 
