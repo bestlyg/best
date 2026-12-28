@@ -997,6 +997,8 @@ LongMemEval-S 现可在 120 题候选归档尚未全部完成时，按原冻结�
 
 扩展复核覆盖原恢复批次连续签发的 **31/118** 份历史，前 **22** 份回执逐字一致。**29** 对共同有效，TypeScript 与同批原生 MemOS OSS 均为 **15/29（51.72%）**，逐题 **2 胜、25 平、2 负**。第 **20** 位用户的候选形成报 `RuntimeError`，第 **23** 位用户的候选作答报 `EmptyLengthLimitError`。两份继续计入计划分母。扩展审计 `ts-persona-recovery-prefix-audit-extended.SSgaYe8H/verified.json` 的 SHA-256 为 `d9d5f71aa17f0680bfa87d343c7862d35c15e09cfc8d2459e335d6ecb3a95417`，后续历史按原计划评分。
 
+同一恢复批次继续复核 **33/118** 份已签发历史，前 **31** 份原始配对逐字一致，原先的两个失败仍计入计划分母。**31** 对共同有效，TypeScript **17/31（54.84%）**，同批原生 MemOS OSS **16/31（51.61%）**，差 **+3.23** 个百分点（3 胜、26 平、2 负）。相同冻结批次继续运行。独立复核 `ts-persona-recovery-contiguous-audit.3NJoBzan/verified.json` 的 SHA-256 为 `3f7276df13eb6107e801977adb4dd1f608ca013ded4570d10892f708ca631f66`。
+
 #### 为已完成的历史提前执行原生配对
 
 LongMemEval-S 的第 **16–25** 题仍使用原冻结题序与同环境原生 MemOS OSS 检索。新调度在第 **16–19** 位用户的完整 TypeScript 历史落盘后，逐题核验 **4/4** 份候选正文和对照出站检索，已开始原生双臂评分。第 **20–22** 位用户另作下一段。第 **23–25** 位用户的原生 MemOS OSS 形成失败仍计入原计划分母。新队列 `ts-longmemeval-ready-slices-16-25.I9KytCAP` 的 `plan.json` SHA-256 为 `2ba5269924f302ed5922efc3612f81a0b5e23f134af4edf480219c216b35d3ce`。
