@@ -830,6 +830,10 @@ Shopping 评估入口在执行下一臂前和提交整组检查点后确认原�
 
 续跑批次的候选进程在组 **133** 后因商品服务拒绝连接而退出。另起目录 `ts-shopping-candidate-store-recovered.NXn05tkz`，以该进程的终止回执继续相同冻结题单。恢复前逐项核对原调度协议及组 **72、21** 的有效臂。原生 MAGE 沿其既有队列执行。新商品服务已启动，只有确认再次失联时才从最近检查点重启，每次新增有效整组前最多重启一次。恢复计划 `recovery-plan.json` 的 SHA-256 为 `bb1847fae758bd8db166522a3020fb464c370a6555161f23ed2d95f6ce206552`。
 
+原生 MAGE 的组 **133** 在第 **5** 个子任务访问商店时连接被拒绝。组 **60** 的监听地址在写出冻结运行契约约 **97.4** 秒后落盘，原启动器在 **90** 秒的就绪等待窗口附近报失败，尚未调用模型。启动器 `300bc01` 将商店就绪等待延长到 **180** 秒，单独记录就绪耗时、回收前的进程状态和最终退出码。原生提示、动作上限、网关参数、商品资产和判分入口沿用冻结版本。
+
+24 的恢复编排已固定 TypeScript `950d17e` 候选回执，核对两组有效轨迹的文件摘要。**133、60** 两组的 MAGE 预检契约均与原件一致。新队列等待原 MAGE 进程结束后按原顺序重跑两个对照，并将候选快照与新轨迹送入原生评分器和独立复判。补跑 `ts-shopping-mage-failed-controls-recovery.dGoOApnL/plan.json` 的 SHA-256 为 `8b66f2f864d544e155422571780567bfe6889883c4d39e1a42a6487e472b1675`。已有 **2/20** 组的配对成绩继续沿用原回执。
+
 ### TypeScript ALFWorld 120 局开发池结算（2026-12-28）
 
 在 24 使用提交 `32727c2`、Node v24.11.0 和 `qwen38-27b@2.0.1`，加载 [周期跨轨迹技能归纳配置](../examples/configs/advanced_v2_windowed_skills.toml)。冻结序列为 `dev-pool`、`2026-W52`、`train_valid`，从空状态开始，两臂沿用原生行动提示、任务顺序和环境判分。技能由此前可见的交互轨迹形成。候选设置 SHA-256 为 `f7852569f0c76d267dbfb44462c80bb77d39f4c86feae7d9b0d8279e64ad6e8c`，题序 SHA-256 为 `9dd7471b2b6e62664b46ac30c9cca0c4d3fce7cf231970715b293e3e9703fb2b`。
@@ -1165,6 +1169,8 @@ MemOS OSS 复核 `ts-locomo-memos-second-history-audit.pQla5K7f/memos-verified.j
 第二份 MemOS OSS 历史 `conv-43` 复判至 **19/178** 题，前 **12** 对原始回执保持逐字相同，双方 **38** 份实际作答收件均已核验。**19/19** 对共同有效，TypeScript **18/19（94.74%）**，同批原生 MemOS OSS **16/19（84.21%）**，差 **+10.53** 个百分点（3 胜、15 平、1 负）。复核 `ts-locomo-memos-second-history-expanded.W3uFIMpT/memos-verified.json` 的 SHA-256 为 `99d42532004b82980c6ec7826e2dea6551efbbb25a9e61dbab739321844363fb`。
 
 同一份 `conv-43` 历史继续复判至 **24/178** 题，前 **19** 对原始回执保持逐条一致，核验 **47** 份原生作答收件。**23** 对共同有效，TypeScript **22/23（95.65%）**，同批原生 MemOS OSS **18/23（78.26%）**，相差 **+17.39** 个百分点（5 胜、17 平、1 负）。另 1 题因 MemOS OSS 作答到达长度上限且未返回答案而无效。复核 `ts-locomo-memos-second-history-expanded.vcMn9eCV/memos-verified.json` 的 SHA-256 为 `3067c7a9bd266fd2736ce75eaac9fdabf7159ebac1e95fb2b5e72aa25bc1e0df`。
+
+第二份 MemOS OSS 历史 `conv-43` 已复判 **32/178** 题，前 **24** 对原始回执逐条一致，累计核验 **62** 份原生作答收件。**30** 对共同有效，TypeScript **28/30（93.33%）**，同批原生 MemOS OSS **24/30（80.00%）**，差 **+13.33** 个百分点（6 胜、22 平、2 负）。另 2 对因原生 MemOS OSS 达到作答上限且未返回答案而无效。独立复核 `ts-locomo-memos-second-history-expanded.mjErPT4U/memos-verified.json` 的 SHA-256 为 `5d0e8f29aa02be2a09427dc3280764e486856bc1bcbafdcd8d10471a96126b48`。
 
 Counterparts Conan 同批配对复判至 **269/330** 题，前 **258** 对原始回执逐条一致，累计核验 **531** 份原生作答收件。**260** 对共同有效，**9** 对无效。TypeScript **226/260（86.92%）**，同批原生 Counterparts Conan **216/260（83.08%）**，按未舍入分数相差 **+3.85** 个百分点（21 胜、228 平、11 负）。复核 `ts-locomo-conan-contiguous-audit.4YwuI3a1/counterparts-verified.json` 的 SHA-256 为 `2612b0f60a0d5380ce4a55a3e88a93cf74fda64a710904573b775bb7623cc31a`。
 
