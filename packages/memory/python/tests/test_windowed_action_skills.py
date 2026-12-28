@@ -277,6 +277,42 @@ class WindowedActionSkillsTests(unittest.IsolatedAsyncioTestCase):
             after_src_chars = sum(len(item.text) for item in after if isinstance(item.ref, SourceRef))
             self.assertLessEqual(after_src_chars, 180)
 
+    async def test_qwen38_27b_2_0_1_preset_matches_advanced_unified_v2_toml_and_strict_contracts(self) -> None:
+        from dataclasses import asdict
+        from pathlib import Path
+        import tomllib
+        from best_memory import advanced_config
+        from best_memory.config import merge_engine_config
+        from best_memory.plugins.retrieval.ranking import CrossEncoderRanker
+
+        scorer = FakeScorer()
+        reranker = CrossEncoderRanker(scorer, max_candidates=160)
+        toml_path = Path(__file__).resolve().parents[2] / "examples/advanced_unified_v2.toml"
+        base = advanced_config(host_ranker=True, execution_examples=3)
+        merged = merge_engine_config(asdict(base), tomllib.loads(toml_path.read_text(encoding="utf-8")))
+
+        async with BestMemory(
+            preset="qwen38-27b@2.0.1",
+            embedding=FakeEmbedding(),
+            model=FakeConsolidationModel([]),
+            reranker=reranker,
+            environ={},
+            strict_layer_contracts=True,
+        ) as app_preset, BestMemory(
+            config=merged,
+            embedding=FakeEmbedding(),
+            model=FakeConsolidationModel([]),
+            reranker=reranker,
+            scorer=scorer,
+            environ={},
+            strict_layer_contracts=True,
+        ) as app_toml:
+            self.assertTrue(app_preset.layer_contracts().ok)
+            self.assertEqual(app_preset.config.processors, app_toml.config.processors)
+            b_preset = {b.name: (b.plugin_id, b.options, b.dependencies) for b in app_preset.config.bindings}
+            b_toml = {b.name: (b.plugin_id, b.options, b.dependencies) for b in app_toml.config.bindings}
+            self.assertEqual(b_preset, b_toml)
+
 
 if __name__ == "__main__":
     unittest.main()
