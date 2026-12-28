@@ -124,31 +124,35 @@ class ResolvedContext:
 
 
 async def resolve_context(
-    view: MemoryView, request: ContextRequest, budget: int, *, trace: RecallTrace | None = None,
+    engine: MemoryEngine,
+    access: ReadScope,
+    request: ContextRequest,
+    rules: Sequence[InjectionRule],
+    budget: int,
+    *,
+    view: MemoryView | None = None,
+    allowed_refs: frozenset[Ref] | None = None,
+    trace: RecallTrace | None = None,
 ) -> ResolvedContext:
-    """按视图选择规则，在读取时校验证据；逐规则完整分配正文字符预算。"""
-    now = utcnow()
-    active = [rule for rule in view.rules if rule.matches(request, now)]
-    # 动态连接不需要目录挂载，但必须遵守打开视图时传入的版本限制。
-    with trace.measure("context.targets") if trace is not None else nullcontext():
-        refs = await view.references(view.search_path, query=request.query) if any(
-            isinstance(rule.target, CurrentMemory) for rule in active
-        ) else frozenset()
-        visible = {CurrentMemory(ref.space, ref.memory_id): ref for ref in refs if isinstance(ref, MemoryRef)}
-    with trace.measure("context.compose") if trace is not None else nullcontext():
-        return await _compose(view.engine, view.access, request, budget, active, visible, refs, view.allowed_refs, trace,
-                              strategy=view.recall_strategy(view.search_path))
-
-
-async def resolve_injections(
-    engine: MemoryEngine, access: ReadScope, request: ContextRequest, rules: Sequence[InjectionRule],
-    budget: int, *, allowed_refs: frozenset[Ref] | None = None, trace: RecallTrace | None = None,
-) -> ResolvedContext:
-    """无目录时按规则点查当前版本，召回触发和实时来源共用请求范围及可选白名单。"""
+    """按独立注入规则解析一次请求的上下文，可选用 MemoryView 进一步限定可见范围。"""
     now = utcnow()
     active = [rule for rule in rules if rule.matches(request, now)]
-    visible: dict[CurrentMemory, MemoryRef] = {}
+    if view is not None:
+        with trace.measure("context.targets") if trace is not None else nullcontext():
+            refs = await view.references(view.search_path, query=request.query) if any(
+                isinstance(rule.target, CurrentMemory) for rule in active
+            ) else frozenset()
+            visible = {CurrentMemory(ref.space, ref.memory_id): ref for ref in refs if isinstance(ref, MemoryRef)}
+        effective_allowed = view.allowed_refs if allowed_refs is None else (
+            allowed_refs if view.allowed_refs is None else view.allowed_refs & allowed_refs
+        )
+        with trace.measure("context.compose") if trace is not None else nullcontext():
+            return await _compose(
+                view.engine, view.access, request, budget, active, visible, refs, effective_allowed, trace,
+                strategy=view.recall_strategy(view.search_path),
+            )
     with trace.measure("context.targets") if trace is not None else nullcontext():
+        visible: dict[CurrentMemory, MemoryRef] = {}
         targets = {r.target for r in active if isinstance(r.target, CurrentMemory)}
         for target in targets:
             if target.space not in access.read_spaces or allowed_refs == frozenset():
@@ -158,6 +162,14 @@ async def resolve_injections(
                 visible[target] = ref
     with trace.measure("context.compose") if trace is not None else nullcontext():
         return await _compose(engine, access, request, budget, active, visible, allowed_refs, allowed_refs, trace)
+
+
+async def resolve_injections(
+    engine: MemoryEngine, access: ReadScope, request: ContextRequest, rules: Sequence[InjectionRule],
+    budget: int, *, allowed_refs: frozenset[Ref] | None = None, trace: RecallTrace | None = None,
+) -> ResolvedContext:
+    """无目录时按规则点查当前版本，召回触发和实时来源共用请求范围及可选白名单。"""
+    return await resolve_context(engine, access, request, rules, budget, allowed_refs=allowed_refs, trace=trace)
 
 
 async def _compose(

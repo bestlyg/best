@@ -127,9 +127,9 @@ guest —
 
 ## 上下文注入与规则优先级 {#context}
 
-视图同时支持通过 `ViewPlan.rules`（`InjectionRule`）调用 `view.resolve_context` / `view.resolveContext` 组装每轮必选上下文（含 `PERSISTENT < SESSION < REQUEST` 覆盖、`required` 硬预算门控与 `on_recall_hit` 触发）。完整的五层 Push/Pull 分层模型、双语言示例与 DSH 实装请见独立专题页 **[注入与拉取分层](./injection)**。
+`ViewPlan` 与 `MemoryView` 专注于 **Pull 侧的只读目录投影与检索**；Push 侧的上下文规则注入（`InjectionRule`、`BestMemory.resolve_context` / `resolveContext` 与 TS `assembleContext`）已与 `ViewPlan` 彻底解耦，无需构造虚拟目录即可独立使用（如需限定在某个目录视图内，可通过可选参数 `view` 组合）。完整的五层 Push/Pull 模型与双语言示例请见 **[注入与拉取分层](./injection)**。
 
 ## 安全边界
 
-- `Mount.tasks`、`rules` 都不授予读写权限；通过视图观察写入必须显式配置 `write_space` 与对应写授权，且传精确版本白名单时不开放写目标。
+- `Mount.tasks` 不授予读写权限；通过视图观察写入必须显式配置 `write_space` 与对应写授权，且传精确版本白名单时不开放写目标。
 - 挂载到文件系统供 Agent 或脚本使用时，请看 [BestVFS 正文卷与只读视图](./vfs) 和 [接入 BestSandbox](./sandbox)。

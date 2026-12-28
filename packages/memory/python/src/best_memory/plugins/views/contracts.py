@@ -8,7 +8,6 @@ from dataclasses import dataclass
 
 from ...models import ReadScope, Ref, SpaceRef
 from ...ports import RecallStrategy
-from ..injection import InjectionRule
 
 
 def _path(value: str) -> str:
@@ -86,7 +85,6 @@ class ViewPlan:
     """描述一次请求的虚拟挂载集合，最终可见目录受读取权限约束。"""
 
     mounts: tuple[Mount, ...]
-    rules: tuple[InjectionRule, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

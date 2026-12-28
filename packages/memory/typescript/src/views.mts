@@ -1,9 +1,4 @@
 import {
-  resolveContext,
-  type InjectionRule,
-  type ContextRequest,
-} from "./injection.mjs";
-import {
   DEFAULT_DELIVERY_POLICY,
   readableMemoryFileName,
   resolveEffectiveDelivery,
@@ -40,7 +35,6 @@ export interface Mount {
 }
 export interface ViewPlan {
   mounts: readonly Mount[];
-  rules?: readonly InjectionRule[];
 }
 export type ViewStrategy = (
   request: unknown,
@@ -66,7 +60,6 @@ const join = (parent: string, child: string) =>
   parent === "/" ? "/" + child : parent + "/" + child;
 
 export class MemoryView {
-  readonly #rules: readonly InjectionRule[];
   readonly #mounts: Mount[];
   readonly #allowed?: readonly Ref[];
   readonly #access: ReadScope;
@@ -88,7 +81,6 @@ export class MemoryView {
     } = {},
   ) {
     this.#engine = engine;
-    this.#rules = structuredClone(plan.rules ?? []);
     this.#access = access;
     this.#allowed = structuredClone(options.allowedRefs);
     this.#deliveryPolicy = options.deliveryPolicy ?? DEFAULT_DELIVERY_POLICY;
@@ -307,18 +299,6 @@ export class MemoryView {
     return this.#engine.visibleRefs(this.#access, unique(refs), {
       allowedRefs: this.#allowed,
     });
-  }
-  async resolveContext(request: ContextRequest, budget: number) {
-    const visible = await this.references(this.#taskPath);
-    return resolveContext(
-      this.#engine,
-      this.#access,
-      request,
-      this.#rules,
-      budget,
-      this.#allowed,
-      visible,
-    );
   }
   async search(
     query: string,

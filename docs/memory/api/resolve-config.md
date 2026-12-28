@@ -8,7 +8,7 @@ title: resolve_config · BestMemory API
 
 解析在线装配供部署预检，实际依赖由运行时登记。
 
-**函数** · 分组：**入口与装配配置** · Python：`from best_memory import resolve_config` · TypeScript：`import { resolveConfig } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/config/loader.py#L310) · [返回 API 总览](../api)
+**函数** · 分组：**入口与装配配置** · Python：`from best_memory import resolve_config` · TypeScript：`import { resolveConfig } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/config/loader.py#L336) · [返回 API 总览](../api)
 
 ## 函数签名
 

@@ -16,8 +16,10 @@ const views = {
         writeSpace: space,
       },
     ],
-    rules: [{ key: "project", target: "aurora" }],
   },
+};
+const injections = {
+  notes: [{ key: "project", target: "aurora" }],
 };
 const item = {
   source_id: "x",
@@ -26,7 +28,7 @@ const item = {
   speaker: "user",
 };
 async function setup(t) {
-  const app = await new BestMemory({ formation: true, views }).start();
+  const app = await new BestMemory({ formation: true, views, injections }).start();
   const server = createMemoryServer(app, {
     maxBodyBytes: 2048,
     resolveAccess: async (token) => ({ editor: grant, reader, other })[token],
@@ -153,7 +155,7 @@ test("HTTP views retain authorization when combined with context, summaries and 
     ).evidence.map((e) => e.ref),
     [episode.ref],
   );
-  const context = await call("/v1/context", { view: "notes", budget: 10 });
+  const context = await call("/v1/context", { profile: "notes", budget: 10 });
   assert.equal(context.items[0].text, "aurora");
   const summary = await call("/v1/summaries/compact", {
     ordered_refs: [source.ref],

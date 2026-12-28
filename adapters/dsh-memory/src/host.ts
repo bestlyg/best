@@ -121,7 +121,7 @@ export interface MemoryHostOptions {
   directory?: string;
   ownerKey?: string;
   allowConnectionManagement?: boolean;
-  /** Optional deterministic SDK InjectionRules evaluated via MemoryView.resolveContext(). */
+  /** Optional deterministic SDK InjectionRules evaluated via assembleContext(). */
   injectionRules?: readonly InjectionRule[];
   /** Max ms to wait for an in-flight per-turn auto-recall during system-prompt/assemble (default 1500). */
   autoRecallAwaitMs?: number;

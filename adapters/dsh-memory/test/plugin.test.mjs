@@ -23,7 +23,7 @@ test("MemoryHost manages scoped TOML, 0600 secrets, unified_v2 recall, and withd
   assert.equal(initial.scope, "global");
   assert.ok(initial.stats.pluginCount >= 159);
   assert.equal(initial.effective.memory.preset, "default");
-  assert.equal(initial.plugins.length, 160);
+  assert.equal(initial.plugins.length, initial.stats.pluginCount - 2);
   assert.ok(initial.plugins.some((p) => p.pluginId === "dreaming.consolidate"));
   assert.equal(initial.pluginGroups.length, 10);
   assert.ok(initial.plugins.some((p) => p.pluginId === "sqlite.fts" && p.enabled));

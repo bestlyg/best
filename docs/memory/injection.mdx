@@ -20,7 +20,7 @@ BestMemory 通过 **Push（主动注入上下文）与 Pull（文件系统 / 工
 [3. 按轮动态召回]  Per-turn Push：按本轮问题混合检索 (≤ 8 条 / 单条裁剪 ≤ 900 字 / 交付前复核撤回)
         │  ← 过滤已常驻项，防止长历史挤爆窗口
         ▼
-[4. 常驻规则与事实] Always-on Push：活跃 L2 fact + 宿主 InjectionRule (MemoryView.resolveContext)
+[4. 常驻规则与事实] Always-on Push：活跃 L2 fact + 宿主 InjectionRule (assembleContext / BestMemory.resolveContext)
         │  ← 统一受字符预算与 required 硬门控约束
         ▼
 [5. 规则作用域覆盖] 同 key 粒度优先级：PERSISTENT(长期) < SESSION(会话) < REQUEST(单次请求)
@@ -31,7 +31,7 @@ BestMemory 通过 **Push（主动注入上下文）与 Pull（文件系统 / 工
 | **1. 宿主真实存储** | 仅宿主管理界面（如 DSH「真实存储浏览器」） | 全空间 × 全版本，无上下文预算限制 | SQLite `versions` 全部行（含旧版/已撤回）、`claims`、证据链、`bodies/*.md` | 严禁直接挂载给 AI，避免泄露未授权空间或已撤回数据 |
 | **2. 授权记忆全集（Pull）** | `/memory` VFS 挂载 + `memory_recall` / `memory_facts` 工具 | 当前授权空间全部有效最新版，**0 常驻 token** | 大量历史 `episode`、完整原始消息 `/sources`、长篇 `knowledge` 文档、批量检索分析 | 体量大、并非每轮都需要；交给 AI 按需 `ls` / `grep` / `read` 或工具深挖 |
 | **3. 按轮动态召回（Per-turn Push）** | 每轮收到用户消息后触发，组装前有界等待 | 受字符预算与条数上限约束（如 DSH 默认 ≤ 6000 字、≤ 8 条、单条 ≤ 900 字） | 与本轮提问语义/词面相关的 `episode`、`source`、`skill` / `caution` | 解决「当前问题恰好涉及历史上下文」，同时单条裁剪防长回复淹没关键信息 |
-| **4. 常驻规则与事实（Always-on Push）** | `MemoryView.resolveContext()` 每轮必检注入 | 严格控小预算（如 DSH 上限 `min(2400, 35% × budget)`、≤ 24 条 `fact`） | 活跃 L2 `fact`（用户偏好、红线、长期目标）与宿主声明的 `InjectionRule` | 体量极小、跨轮高频生效，用户发简短指令时通常不会复述关键词 |
+| **4. 常驻规则与事实（Always-on Push）** | `assembleContext()` / `BestMemory.resolveContext()` 每轮必检注入 | 严格控小预算（如 DSH 上限 `min(2400, 35% × budget)`、单条自动门控 ≤ 240 字） | 活跃 L2 `fact`（用户偏好、红线、长期目标）与宿主声明的 `InjectionRule` | 体量极小、跨轮高频生效，用户发简短指令时通常不会复述关键词 |
 | **5. 规则作用域细分层** | 同 `key` 按生命周期精确覆写 | `PERSISTENT` < `SESSION` < `REQUEST` | 默认规范（如按月汇总）被当前会话（按周）或本次请求（按日）精准覆盖 | 避免多条冲突规则同时塞给模型造成指令打架 |
 
 ## 如何判断一条信息该放哪一层？ {#decision}
@@ -43,7 +43,7 @@ BestMemory 通过 **Push（主动注入上下文）与 Pull（文件系统 / 工
 
 ## SDK 原生能力：`InjectionRule` 与 `resolveContext` {#sdk-rules}
 
-Python 与 TypeScript 两端 SDK 均完整实现了 `InjectionRule` 和 `resolve_context` / `resolveContext`（实现见 [injection.py](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/plugins/injection.py) 与 [injection.mts](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/injection.mts)）。
+Python 与 TypeScript 两端 SDK 均已将 `InjectionRule` 彻底独立于 `ViewPlan` / `MemoryView`（`ViewPlan` 只负责 Pull 侧只读目录挂载，`InjectionRule` 归口到 `BestMemory(..., injections=...)` 与 `resolve_context` / `resolveContext` / `assembleContext`，实现见 [injection.py](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/plugins/injection.py)、[injection.mts](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/injection.mts) 与 [delivery.mts](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/delivery.mts)）。如需把注入范围限定到某个目录视图，通过可选参数 `view` 组合即可，无需再构造虚拟目录。
 
 ### 核心语义
 
@@ -61,20 +61,18 @@ Python 与 TypeScript 两端 SDK 均完整实现了 `InjectionRule` 和 `resolve
 
 ```python
 from best_memory.plugins.injection import ContextRequest, CurrentMemory, InjectionRule, Lifetime
-from best_memory.plugins.views.contracts import DirectoryRef, Mount, ViewPlan
 
-plan = ViewPlan(
-    mounts=(Mount("/memory", (DirectoryRef("sql-memory", space),)),),
-    rules=(
-        InjectionRule(key="report.period", target="默认按自然月汇总。", lifetime=Lifetime.PERSISTENT, required=True),
-        InjectionRule(key="report.period", target="本次会话改按自然周汇总。", lifetime=Lifetime.SESSION, owner="sess-1", required=True),
-        InjectionRule(key="user.pref", target=CurrentMemory(space, fact_id), lifetime=Lifetime.PERSISTENT),
-    ),
+rules = (
+    InjectionRule(key="report.period", target="默认按自然月汇总。", lifetime=Lifetime.PERSISTENT, required=True),
+    InjectionRule(key="report.period", target="本次会话改按自然周汇总。", lifetime=Lifetime.SESSION, owner="sess-1", required=True),
+    InjectionRule(key="user.pref", target=CurrentMemory(space, fact_id), lifetime=Lifetime.PERSISTENT),
 )
-# view.resolve_context 会自动让 SESSION 覆盖 PERSISTENT，并校验 CurrentMemory 是否仍有效未撤回
-resolved = await view.resolve_context(
+# 无需构造 ViewPlan；直接通过 app.resolve_context 解析（可选传 view="..." 限定目录范围）
+resolved = await app.resolve_context(
+    access,
     ContextRequest(request_id="req-1", query="生成周报", session_id="sess-1"),
     budget=2000,
+    rules=rules,
 )
 ```
 
@@ -82,7 +80,7 @@ resolved = await view.resolve_context(
 <Tab label="TypeScript">
 
 ```ts
-import { MemoryView, type InjectionRule } from "best-memory";
+import { assembleContext, type InjectionRule } from "best-memory";
 
 const rules: InjectionRule[] = [
   { key: "report.period", target: "默认按自然月汇总。", lifetime: "persistent", required: true },
@@ -90,14 +88,22 @@ const rules: InjectionRule[] = [
   { key: "user.pref", target: { space, memoryId: factId }, lifetime: "persistent" },
 ];
 
-const view = new MemoryView(app.engine, access, {
-  mounts: [{ path: "/memory", sources: [{ space, providerId: "sql-memory" }] }],
-  rules,
-});
-const resolved = await view.resolveContext(
+// 方式 1：只解析宿主规则（不依赖任何 ViewPlan）
+const resolved = await app.resolveContext(
+  access,
   { requestId: "req-1", query: "生成周报", sessionId: "sess-1" },
   2000,
+  { rules },
 );
+
+// 方式 2：完整四段式上下文编排（常驻事实 + 宿主规则 + index_only 目录 + 按轮召回 + Pull 盘点）
+const ctx = await assembleContext({
+  engine: app.engine,
+  scope: access,
+  request: { requestId: "req-1", query: "生成周报", sessionId: "sess-1" },
+  hostRules: rules,
+  runRecall: true,
+});
 ```
 
 </Tab>

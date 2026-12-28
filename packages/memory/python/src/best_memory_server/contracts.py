@@ -206,9 +206,10 @@ class ViewObserve(ViewSelection, ObservationBatch):
 
 
 class ContextBody(ViewSelection):
-    """按宿主选定的视图规则组装一次请求的上下文。"""
+    """按宿主独立的注入规则集组装一次请求的上下文，可选绑定视图限定范围。"""
 
-    view: Identifier
+    profile: Identifier | None = None
+    view: Identifier | None = None
     budget: Annotated[StrictInt, Field(ge=0)]
     include_trace: StrictBool = False
 

@@ -61,6 +61,7 @@ class BestMemory:
         presets: Sequence[Preset] = (),
         plugins: Sequence[Callable[[PluginRegistry], None]] = (),
         views: Mapping[str, ViewStrategy | ViewService] | None = None,
+        injections: Mapping[str, Sequence[InjectionRule] | Callable] | None = None,
         embedding: EmbeddingModel | None = None,
         model: Model | None = None,
         reranker: Ranker | None = None,
@@ -132,6 +133,7 @@ class BestMemory:
             Path(storage_root).mkdir(parents=True, exist_ok=True, mode=0o700)
         self.authorize = authorize
         self.events = events
+        self._injections = dict(injections or {})
         self.external_layers = tuple(external_layers)
         self.strict_layer_contracts = strict_layer_contracts
         self._layer_contracts: LayerContractReport | None = None
@@ -257,15 +259,39 @@ class BestMemory:
         return await service.open(self.engine, access, request, allowed_refs=allowed_refs)
 
     async def resolve_context(
-        self, name: str, access: ReadScope, request: ContextRequest, budget: int,
-        *, allowed_refs: frozenset[Ref] | None = None, trace: RecallTrace | None = None,
+        self,
+        access: ReadScope,
+        request: ContextRequest,
+        budget: int,
+        *,
+        rules: Sequence[InjectionRule] | None = None,
+        profile: str | None = None,
+        view: str | None = None,
+        allowed_refs: frozenset[Ref] | None = None,
+        trace: RecallTrace | None = None,
     ) -> ResolvedContext:
-        """每次通过宿主策略重建视图，再解析本次调用的注入规则。"""
+        """按独立注入规则（或具名规则集）解析上下文，可选叠加具名视图做目录范围限制。"""
+        import inspect
         from ..plugins.injection import resolve_context
 
-        with trace.measure("context.view") if trace is not None else nullcontext():
-            view = await self.open_view(name, access, request, allowed_refs=allowed_refs)
-        return await resolve_context(view, request, budget, trace=trace)
+        if self.engine is None:
+            raise RuntimeError("Configured runtime is closed")
+        scoped = access.narrow(access.read_spaces)
+        if rules is None:
+            key = profile or view or "default"
+            if key not in self._injections:
+                raise KeyError(f"Unknown injection rule set: {key}")
+            provider = self._injections[key]
+            resolved = provider(request, scoped) if callable(provider) else provider
+            rules = await resolved if inspect.isawaitable(resolved) else resolved
+        opened_view = None
+        if view is not None:
+            with trace.measure("context.view") if trace is not None else nullcontext():
+                opened_view = await self.open_view(view, scoped, request, allowed_refs=allowed_refs)
+        return await resolve_context(
+            self.engine, scoped, request, rules, budget,
+            view=opened_view, allowed_refs=allowed_refs, trace=trace,
+        )
 
 
 def assemble(

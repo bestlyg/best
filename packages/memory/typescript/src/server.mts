@@ -322,14 +322,13 @@ async function dispatch(
               ...z
                 .strictObject({
                   ...request,
-                  view: id,
+                  profile: id.optional(),
+                  view: id.optional(),
                   budget: count,
                   include_trace: z.boolean().default(false),
                 })
                 .parse(input),
             };
-  const name = b.kind === "context" ? b.view : match![1];
-  if (!app.describe().views.includes(name)) throw new Failure(404);
   const { scope, allowedRefs } = narrow(access, b);
   const req = {
     requestId: b.request_id ?? randomUUID(),
@@ -339,6 +338,30 @@ async function dispatch(
     attributes: b.attributes ?? undefined,
     data: b.data,
   };
+  if (b.kind === "context") {
+    const profile = b.profile ?? b.view ?? "default";
+    const desc = app.describe();
+    if (!desc.injections.includes(profile)) throw new Failure(404);
+    if (b.view && !desc.views.includes(b.view)) throw new Failure(404);
+    const start = performance.now();
+    const result = await app.resolveContext(scope, req, b.budget, {
+      profile,
+      view: b.view,
+      allowedRefs,
+    });
+    return {
+      items: result.items.map((i) => ({
+        ...i,
+        evidence: i.evidence ? evidence(i.evidence) : null,
+      })),
+      missing: result.missing,
+      ...(b.include_trace
+        ? { timings_ms: { resolve: performance.now() - start } }
+        : {}),
+    };
+  }
+  const name = match![1];
+  if (!app.describe().views.includes(name)) throw new Failure(404);
   if (b.kind === "observe") {
     if (
       !(access instanceof AccessContext) ||
@@ -353,20 +376,6 @@ async function dispatch(
     };
   }
   const view = await app.openView(name, scope, req, { allowedRefs });
-  if (b.kind === "context") {
-    const start = performance.now();
-    const result = await view.resolveContext(req, b.budget);
-    return {
-      items: result.items.map((i) => ({
-        ...i,
-        evidence: i.evidence ? evidence(i.evidence) : null,
-      })),
-      missing: result.missing,
-      ...(b.include_trace
-        ? { timings_ms: { resolve: performance.now() - start } }
-        : {}),
-    };
-  }
   if (b.kind === "search")
     return {
       evidence: (

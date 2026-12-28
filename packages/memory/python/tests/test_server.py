@@ -617,7 +617,6 @@ class HTTPServiceTests(unittest.IsolatedAsyncioTestCase):
         plan = ViewPlan(
             (Mount("/notes", tuple(DirectoryRef("sql-memory", SpaceRef("a", key), "episode") for key in read),
                    tasks=("lookup",), write_space=SpaceRef("a", "inbox")),),
-            (InjectionRule("guide", "Consult the policy."),),
         )
         registry.add("host.strategy", "view_strategy", EmptyConfig, lambda _: StaticViewStrategy(plan))
         config = {
@@ -638,7 +637,11 @@ class HTTPServiceTests(unittest.IsolatedAsyncioTestCase):
             },
             "access": "auth", "views": {"all": "view"}, "processors": ["review"],
         }
-        runtime = BestMemory(config, registry, environ={})
+        runtime = BestMemory(
+            config, registry,
+            injections={"all": (InjectionRule("guide", "Consult the policy."),)},
+            environ={},
+        )
         with patch.dict(os.environ, {"BEST_MEMORY_TEST_VIEW": token}):
             async with loopback(create_app(runtime)) as address:
                 targets = []

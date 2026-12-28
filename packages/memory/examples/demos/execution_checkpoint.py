@@ -8,8 +8,6 @@ from best_memory import (
     BestMemory, ReadScope, ReadStatus, Source, SourceQuery, SourceReadResult, SourceRef, SpaceRef, builtin_registry,
 )
 from best_memory.plugins.injection import ContextRequest, InjectionRule, Lifetime
-from best_memory.plugins.views.contracts import ViewPlan
-from best_memory.plugins.views.planning import ViewStrategy
 from best_memory.ports import QueryableSourceProvider
 from best_memory.runtime import EmptyConfig
 
@@ -73,43 +71,38 @@ class ConfirmedRuns(QueryableSourceProvider):
         return results
 
 
-class ExecutionContext(ViewStrategy):
-    """只接收运行标识，正文由具备服务端权限的提供方补齐。"""
+def execution_rules(space: SpaceRef):
+    """只接收运行标识，返回独立注入规则，正文由具备服务端权限的提供方补齐。"""
 
-    def __init__(self, space: SpaceRef):
-        self.space = space
-
-    async def resolve(self, request: ContextRequest, access: ReadScope) -> ViewPlan:
+    async def resolve(request: ContextRequest, access: ReadScope):
         fields = request.data
-        if self.space not in access.read_spaces or not isinstance(fields, dict):
-            return ViewPlan(())
+        if space not in access.read_spaces or not isinstance(fields, dict):
+            return ()
         try:
             position = RunPosition(**fields)
         except (TypeError, ValueError):
-            return ViewPlan(())
-        query = SourceQuery(self.space, "execution-state", {"run_id": position.run_id, "step": position.step})
+            return ()
+        query = SourceQuery(space, "execution-state", {"run_id": position.run_id, "step": position.step})
         rule = InjectionRule("execution-checkpoint", query, Lifetime.REQUEST, owner=request.request_id, required=True)
-        return ViewPlan((), (rule,))
+        return (rule,)
+
+    return resolve
 
 
 def execution_memory(space: SpaceRef, runs: dict[tuple[SpaceRef, str, str], Checkpoint]) -> BestMemory:
     """装配同一个 SDK 或 HTTP 实例，留存交由动态连接策略。"""
     registry = builtin_registry()
     registry.add("host.confirmed-runs", "source", EmptyConfig, lambda _: ConfirmedRuns(runs))
-    registry.add("host.execution-context", "view", EmptyConfig, lambda _: ExecutionContext(space))
     return BestMemory({
         "bindings": {
             "runs": {"plugin_id": "host.confirmed-runs"},
-            "policy": {"plugin_id": "host.execution-context"},
-            "execution": {"plugin_id": "view.service", "dependencies": {"strategy": "policy", "providers": []}},
         },
         "providers": ["source", "runs"],
         "connections": {"execution-state": {"provider_id": "confirmed-runs", "policy": {
             "persist_reference": False, "persist_content": False, "index_content": False,
             "persist_derivations": False, "recheck_access_on_use": True,
         }}},
-        "views": {"execution": "execution"},
-    }, registry, environ={})
+    }, registry, injections={"execution": execution_rules(space)}, environ={})
 
 
 async def main():
@@ -119,15 +112,15 @@ async def main():
     runs = {key: Checkpoint(1, ("核对导出的币种列",), "已找到本月账单。")}
     async with execution_memory(space, runs) as memory:
         first = ContextRequest("first", "继续导出", data={"run_id": key[2], "step": 1})
-        result = await memory.resolve_context("execution", access, first, 640)
+        result = await memory.resolve_context(access, first, 640, profile="execution")
         item, = result.items
         assert item.evidence.request_only and item.evidence.ref.source_id != key[2]
         print(item.text)
         runs[key] = Checkpoint(2, ("提交人工复核",), "已核对币种列。")
-        previous = await memory.resolve_context("execution", access, first, 640)
+        previous = await memory.resolve_context(access, first, 640, profile="execution")
         assert not previous.items and previous.missing[0].required
         next_request = ContextRequest("second", first.query, data={"run_id": key[2], "step": 2})
-        updated = await memory.resolve_context("execution", access, next_request, 640)
+        updated = await memory.resolve_context(access, next_request, 640, profile="execution")
         print(updated.items[0].text)
         assert not await memory.engine.store.candidates(access)
 

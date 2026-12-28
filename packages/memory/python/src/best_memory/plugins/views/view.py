@@ -37,7 +37,6 @@ class MemoryView:
             ref for ref in allowed_refs if ref.space in access.read_spaces
         )
         spaces = access.read_spaces if self.allowed_refs is None else {ref.space for ref in self.allowed_refs}
-        self.rules = plan.rules
         self.search_path, self._routes = directory_routes(plan, task)
         self._write_spaces = (access.write_spaces & access.read_spaces
                               if allowed_refs is None and isinstance(access, AccessContext) else frozenset())

@@ -2388,23 +2388,29 @@ class EngineTests(unittest.IsolatedAsyncioTestCase):
         directory = SQLDirectoryProvider(self.store)
         target = CurrentMemory(self.a, "close")
         rule = InjectionRule("procedure", target, required=True)
-        plan = ViewPlan((Mount("/", (DirectoryRef(directory.provider_id, self.a, "skill"),)),), (rule,))
+        plan = ViewPlan((Mount("/", (DirectoryRef(directory.provider_id, self.a, "skill"),)),))
         view = await open_view(self.engine, self.access, None, StaticViewStrategy(plan), (directory,))
         request = ContextRequest("r", "close")
-        first = await resolve_context(view, request, 100)
+        first = await resolve_context(self.engine, self.access, request, (rule,), 100, view=view)
         self.assertEqual([item.text for item in first.items], ["step one"])
         self.assertEqual(set(first.items[0].evidence.sources), {manual.ref, incident.ref})
         await self.engine.observe(self.access, self.a, (self.source(self.a, "v2", "2", id="manual"),),
                                   wait_for=WaitFor.ACCEPTED)
-        self.assertEqual((await resolve_context(view, request, 100)).missing[0].reason, "unavailable")
+        self.assertEqual(
+            (await resolve_context(self.engine, self.access, request, (rule,), 100, view=view)).missing[0].reason,
+            "unavailable",
+        )
         newer = replace(skill, ref=replace(skill.ref, version=2), sources=(replace(manual.ref, source_version="2"),),
                         parents=(), content="step two")
         await self.engine.publish(self.access, Revision(newer, 1, "skill-v2"))
-        self.assertEqual((await resolve_context(view, request, 100)).items[0].evidence.ref, newer.ref)
+        self.assertEqual(
+            (await resolve_context(self.engine, self.access, request, (rule,), 100, view=view)).items[0].evidence.ref,
+            newer.ref,
+        )
         pinned = await open_view(self.engine, self.access, None, StaticViewStrategy(plan), (directory,),
                                  allowed_refs=frozenset({skill.ref}))
         self.assertFalse(await pinned.references())
-        self.assertFalse((await resolve_context(pinned, request, 100)).items)
+        self.assertFalse((await resolve_context(self.engine, self.access, request, (rule,), 100, view=pinned)).items)
         from best_memory.plugins.injection import resolve_injections
 
         rules = (rule, InjectionRule("live", SourceQuery(self.a, "dynamic")))
@@ -2420,11 +2426,15 @@ class EngineTests(unittest.IsolatedAsyncioTestCase):
         from best_memory.plugins.retrieval.retrievers import SQLiteFTSRetriever
 
         self.engine.recall_strategy.retrievers = (SQLiteFTSRetriever(self.store),)
-        gated = replace(plan, rules=(replace(rule, on_recall_hit=True),))
-        gated_view = await open_view(self.engine, self.access, None, StaticViewStrategy(gated), (directory,))
-        self.assertEqual((await resolve_context(gated_view, ContextRequest("r", "step"), 100)).items[0].text,
-                         "step two")
-        self.assertEqual((await resolve_context(gated_view, ContextRequest("r", "unrelated"), 100)).items, ())
+        gated_rules = (replace(rule, on_recall_hit=True),)
+        self.assertEqual(
+            (await resolve_context(self.engine, self.access, ContextRequest("r", "step"), gated_rules, 100, view=view)).items[0].text,
+            "step two",
+        )
+        self.assertEqual(
+            (await resolve_context(self.engine, self.access, ContextRequest("r", "unrelated"), gated_rules, 100, view=view)).items,
+            (),
+        )
         from best_memory.plugins.dependencies import TypePolicy
 
         composed = replace(newer, ref=MemoryRef(self.a, "combined", 1), parents=(newer.ref,))
@@ -2505,43 +2515,38 @@ class EngineTests(unittest.IsolatedAsyncioTestCase):
                  InjectionRule("unit", "session", Lifetime.SESSION, "s", task="report", required=True),
                  InjectionRule("unit", "once", Lifetime.REQUEST, "r", required=True),
                  InjectionRule("expired", "unused", ends_at=utcnow()))
-        view = await open_view(self.engine, self.access, None, StaticViewStrategy(ViewPlan((), rules)), ())
         for req, expected in ((ContextRequest("r", "", "s", "report"), "once"),
                               (ContextRequest("next", "", "s", "report"), "session"),
                               (ContextRequest("next", "", "s", "chat"), "base"),
                               (ContextRequest("next", "", "other", "report"), "base")):
-            result = await resolve_context(view, req, len(expected))
+            result = await resolve_context(self.engine, self.access, req, rules, len(expected))
             self.assertEqual([item.text for item in result.items], [expected])
             self.assertEqual([(m.key, m.reason) for m in result.missing], [("intro", "budget")])
-        missing = await resolve_context(view, ContextRequest("r", ""), 0)
+        missing = await resolve_context(self.engine, self.access, ContextRequest("r", ""), rules, 0)
         self.assertTrue(next(m for m in missing.missing if m.key == "unit").required)
-        duplicate = ViewPlan((), (InjectionRule("x", "a"), InjectionRule("x", "b")))
-        conflict = await open_view(self.engine, self.access, None, StaticViewStrategy(duplicate), ())
+        duplicate = (InjectionRule("x", "a"), InjectionRule("x", "b"))
         with self.assertRaises(ValueError):
-            await resolve_context(conflict, ContextRequest("r", ""), 100)
+            await resolve_context(self.engine, self.access, ContextRequest("r", ""), duplicate, 100)
 
     async def test_dynamic_rule_queries_only_its_source_and_never_caches_results(self):
         from best_memory.plugins.injection import ContextRequest, InjectionRule, resolve_context
 
         await self.engine.observe(self.access, self.a, (self.source(self.a, "report"),))
         rule = InjectionRule("live", SourceQuery(self.a, "dynamic"), required=True)
-        view = await open_view(self.engine, self.access, None, StaticViewStrategy(ViewPlan((), (rule,))), ())
         request = ContextRequest("r", "report")
         from unittest.mock import patch
 
         with patch.object(self.dynamic, "search", side_effect=AssertionError("Unexpected live query")):
-            empty = await open_view(self.engine, self.access, None, StaticViewStrategy(ViewPlan((), (rule,))), (),
-                                    allowed_refs=frozenset())
-            blocked = await resolve_context(empty, request, 50)
+            blocked = await resolve_context(self.engine, self.access, request, (rule,), 50, allowed_refs=frozenset())
             self.assertFalse(blocked.items)
             self.assertTrue(blocked.missing[0].required)
         for text in ("one", "two"):
             self.dynamic.text = text
-            context = await resolve_context(view, request, 50)
+            context = await resolve_context(self.engine, self.access, request, (rule,), 50)
             self.assertEqual([item.text for item in context.items], [text])
             self.assertTrue(context.items[0].evidence.request_only)
         self.dynamic.allowed = False
-        unavailable = await resolve_context(view, request, 50)
+        unavailable = await resolve_context(self.engine, self.access, request, (rule,), 50)
         self.assertEqual(unavailable.items, ())
         self.assertTrue(unavailable.missing[0].required)
 

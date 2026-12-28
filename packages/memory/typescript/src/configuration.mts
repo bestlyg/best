@@ -30,6 +30,15 @@ export interface BestMemoryOptions extends EngineConfig {
   schedules?: ProcessingSchedule[];
   authorize?: Authorize;
   views?: Record<string, ViewPlan | ViewStrategy>;
+  /** Optional named or default context injection rule providers (decoupled from VFS ViewPlan). */
+  injections?: Record<
+    string,
+    | readonly InjectionRule[]
+    | ((
+        request: ContextRequest,
+        scope: ReadScope,
+      ) => readonly InjectionRule[] | Promise<readonly InjectionRule[]>)
+  >;
   onScheduleError?: (error: unknown) => void;
 }
 function resolve(options: BestMemoryOptions) {
@@ -184,6 +193,7 @@ export class BestMemory {
       processors: Object.keys(config.processors ?? {}),
       scheduledProcessors: config.schedules?.map((s) => s.processor) ?? [],
       views: Object.keys(config.views ?? {}),
+      injections: Object.keys(config.injections ?? {}),
     };
   }
   async start() {
@@ -240,6 +250,55 @@ export class BestMemory {
       });
     });
   }
+  async resolveContext(
+    access: ReadScope,
+    request: ContextRequest,
+    budget: number,
+    options: {
+      rules?: readonly InjectionRule[];
+      profile?: string;
+      view?: string;
+      allowedRefs?: readonly Ref[];
+    } = {},
+  ) {
+    return this.engine.request(async () => {
+      const scoped = access.narrow(access.readSpaces);
+      let rules: readonly InjectionRule[];
+      if (options.rules !== undefined) {
+        rules = options.rules;
+      } else {
+        const key = options.profile ?? options.view ?? "default";
+        const injections = this.#resolved.config.injections;
+        if (!injections || !Object.hasOwn(injections, key)) {
+          throw Error("Unknown injection rule set: " + key);
+        }
+        const provider = injections[key];
+        rules =
+          typeof provider === "function"
+            ? await provider(request, scoped)
+            : provider;
+      }
+      let visible: readonly Ref[] | undefined;
+      if (options.view) {
+        const view = await this.openView(
+          options.view,
+          scoped,
+          { ...request },
+          { allowedRefs: options.allowedRefs },
+        );
+        visible = await view.references("/");
+      }
+      return resolveContext(
+        this.engine,
+        scoped,
+        request,
+        rules,
+        budget,
+        options.allowedRefs,
+        visible,
+      );
+    });
+  }
   async close() {
     this.#stopped = true;
     this.#timers.forEach(clearInterval);
@@ -250,3 +309,8 @@ export class BestMemory {
     await this.close();
   }
 }
+import {
+  resolveContext,
+  type ContextRequest,
+  type InjectionRule,
+} from "./injection.mjs";
