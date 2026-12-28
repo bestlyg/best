@@ -9,7 +9,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from answer_dialogue_memos import MEMOS_RECALL_INPUT
-from audit_local_archive import read_only, reopen_evidence
+from audit_local_archive import history_db_path, read_only, reopen_evidence
 from best_memory import MemoryRef, SourceRef, SpaceRef, TextSpan
 from best_memory.text import contains_term
 from configured_candidate import CONFIGURED
@@ -31,7 +31,7 @@ SCORING_FIELDS = (
 def covered_evidence(directory, saved):
     """以实际正文重建直接证据及其确切来源。"""
     items = []
-    with closing(read_only(directory / "memory.sqlite3")) as db:
+    with closing(read_only(history_db_path(directory))) as db:
         for item in saved["evidence"]:
             stored = reopen_evidence(db, directory, item)
             fields = dict(stored.ref)

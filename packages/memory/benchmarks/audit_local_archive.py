@@ -28,9 +28,10 @@ def read_only(path):
 def history_db_path(directory):
     """优先读取 TS 引擎的 memory.node.sqlite3，兼容历史 Python 的 memory.sqlite3。"""
     ts_db = directory / "memory.node.sqlite3"
-    if ts_db.is_file():
-        return ts_db
-    return directory / "memory.sqlite3"
+    selected = ts_db if ts_db.is_file() or ts_db.is_symlink() else directory / "memory.sqlite3"
+    if selected.is_symlink():
+        raise ValueError("Unexpected database symlink in the evaluation archive")
+    return selected
 
 
 def _has_table(db, name):
@@ -40,13 +41,13 @@ def _has_table(db, name):
 
 
 def _reopen_ts_versions(db, directory, ref):
-    space = json.dumps([ref["space"]["tenant_id"], ref["space"]["space_id"]], separators=(",", ":"))
+    space = json.dumps([ref["space"]["tenant_id"], ref["space"]["space_id"]], ensure_ascii=False, separators=(",", ":"))
     if "source_id" in ref:
-        obj = json.dumps(["source", ref["connection_id"], ref["source_id"]], separators=(",", ":"))
-        vid = json.dumps([space, obj, ref["source_version"]], separators=(",", ":"))
+        obj = json.dumps(["source", ref["connection_id"], ref["source_id"]], ensure_ascii=False, separators=(",", ":"))
+        vid = json.dumps([space, obj, ref["source_version"]], ensure_ascii=False, separators=(",", ":"))
     else:
-        obj = json.dumps(["memory", ref["memory_id"]], separators=(",", ":"))
-        vid = json.dumps([space, obj, ref["version"]], separators=(",", ":"))
+        obj = json.dumps(["memory", ref["memory_id"]], ensure_ascii=False, separators=(",", ":"))
+        vid = json.dumps([space, obj, ref["version"]], ensure_ascii=False, separators=(",", ":"))
     row = db.execute(
         "SELECT data FROM versions WHERE space=? AND object=? AND id=? AND withdrawn=0",
         (space, obj, vid),
@@ -66,7 +67,8 @@ def _reopen_ts_versions(db, directory, ref):
         file_key = payload.get("fileKey")
         digest = payload.get("contentHash")
         if file_key:
-            if file_key != f"{digest}.md" or not digest or len(digest) != 64:
+            if (not isinstance(digest, str) or len(digest) != 64
+                    or any(ch not in "0123456789abcdef" for ch in digest) or file_key != f"{digest}.md"):
                 raise ValueError("Invalid body name")
             path = directory / "bodies" / file_key
             if path.is_symlink():
@@ -79,8 +81,9 @@ def _reopen_ts_versions(db, directory, ref):
         speaker = payload.get("speaker") or ""
         at = payload.get("occurredAt")
         ordinal = None
-        valid_from = payload.get("validFrom")
-        valid_until = payload.get("validUntil")
+        start, end = payload.get("effectiveFrom"), payload.get("effectiveUntil")
+        valid_from = datetime.fromisoformat(start).isoformat() if start else None
+        valid_until = datetime.fromisoformat(end).isoformat() if end else None
     if content is None:
         raise ValueError("A delivered version lacks retained content")
     return SimpleNamespace(
@@ -174,7 +177,7 @@ def archived_omni_question(receipt, case, index):
     root = receipt.resolve().parent
     directory = root / "tasks" / receipt.stem / ("history-" + fingerprint(case)[:20])
     question = directory / "questions" / (fingerprint(index)[:20] + ".json")
-    database = directory / "memory.sqlite3"
+    database = history_db_path(directory)
     if any(path.resolve() != path for path in (directory, question, database)):
         raise ValueError("Unexpected symlink in the dialogue archive")
     return directory, json.loads(question.read_bytes())
@@ -184,7 +187,7 @@ def archived_omni_delivery(directory, evidence, case, budget):
     """只打开同一历史的精确证据版本，并重新执行原生渲染。"""
     scope = {"tenant_id": "evaluation", "space_id": case}
     verify_delivery_groups(evidence)
-    with closing(read_only(directory / "memory.sqlite3")) as db:
+    with closing(read_only(history_db_path(directory))) as db:
         delivered = []
         for item in evidence:
             if item["ref"]["space"] != scope or any(origin["space"] != scope for origin in item["sources"]):

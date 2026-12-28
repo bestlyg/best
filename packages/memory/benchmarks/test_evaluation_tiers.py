@@ -2177,6 +2177,64 @@ plugin_id = "term.window"
         self.assertEqual(filtered["coverage"]["baseline"]["messages"]["missing"], 2)
         self.assertEqual(filtered["options"][CONFIGURED_COMPOSER]["composition_filters"], ["windows"])
 
+    def test_reopens_typescript_omni_archive_with_unicode_and_effective_dates(self):
+        from hashlib import sha256
+        import sqlite3
+
+        from audit_local_archive import archived_omni_delivery, archived_omni_question
+        from audit_native_evidence import covered_evidence
+        from product_baseline import fingerprint
+
+        case = "入库记录"
+        scope = {"tenant_id": "evaluation", "space_id": case}
+        source = {"space": scope, "connection_id": "inline", "source_id": "原话", "source_version": "1"}
+        memory = {"space": scope, "memory_id": "当前记录", "version": 1}
+        body = "The original shipment arrived."
+        digest = sha256(body.encode()).hexdigest()
+        with TemporaryDirectory() as temporary:
+            receipt = Path(temporary) / "longmemeval-s.json"
+            history = receipt.parent / "tasks" / receipt.stem / f"history-{fingerprint(case)[:20]}"
+            (history / "questions").mkdir(parents=True)
+            (history / "bodies").mkdir()
+            (history / "bodies" / f"{digest}.md").write_text(body, encoding="utf-8")
+
+            def key(value):
+                return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+
+            space_key = key(["evaluation", case])
+            rows = [
+                (["source", "inline", source["source_id"]], "1",
+                 {"text": body, "speaker": "user", "occurredAt": "2024-05-14T00:00:00Z"}),
+                (["memory", memory["memory_id"]], 1,
+                 {"fileKey": f"{digest}.md", "contentHash": digest,
+                  "effectiveFrom": "2024-05-13T00:00:00.000Z", "speaker": "user"}),
+            ]
+            database = history / "memory.node.sqlite3"
+            with sqlite3.connect(database) as db:
+                db.execute("CREATE TABLE versions(space, object, id, data, withdrawn)")
+                for obj, version, content in rows:
+                    db.execute("INSERT INTO versions VALUES (?, ?, ?, ?, 0)",
+                               (space_key, key(obj), key([space_key, key(obj), version]), json.dumps(content)))
+            packet = {"evidence": [
+                {"ref": source, "sources": [source], "spans": []},
+                {"ref": memory, "sources": [source], "spans": [],
+                 "valid_from": "2024-05-13T00:00:00+00:00", "valid_until": None},
+            ]}
+            question = history / "questions" / f"{fingerprint('0')[:20]}.json"
+            question.write_text(json.dumps(packet))
+            self.assertEqual(archived_omni_question(receipt, case, "0"), (history.resolve(), packet))
+            context, refs = archived_omni_delivery(history, packet["evidence"], case, 1000)
+            self.assertIn(body, context)
+            self.assertEqual(list(refs), [fingerprint(["SourceRef", source]), fingerprint(["MemoryRef", memory])])
+            self.assertEqual([row.text for row in covered_evidence(history, packet)], [body, body])
+            packet["evidence"][1]["valid_from"] = "2024-05-14T00:00:00+00:00"
+            with self.assertRaisesRegex(ValueError, "validity differs"):
+                archived_omni_delivery(history, packet["evidence"], case, 1000)
+            packet["evidence"][1]["valid_from"] = "2024-05-13T00:00:00+00:00"
+            (history / "bodies" / f"{digest}.md").write_text("Changed body")
+            with self.assertRaisesRegex(ValueError, "Body digest mismatch"):
+                archived_omni_delivery(history, packet["evidence"], case, 1000)
+
     async def test_rebuilds_derived_evidence_from_storage_and_rejects_a_modified_body(self):
         from datetime import UTC, datetime
         from hashlib import sha256
