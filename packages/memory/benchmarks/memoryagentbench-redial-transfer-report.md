@@ -296,3 +296,16 @@ export PYTHONHASHSEED=0 PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM
 - 独立复核 `ts-redial-section-screen-audit.tsV17VAd/verified.json` SHA-256 为 `2aa61732b9003e911299ae8af418c5dfd4462925a5ef967ef5bfeedf0b0182b7`。原生竞品续跑目录为 `ts-redial-sections-memos-pair.VKt6fR9p`。
 
 复核器新增 `--development-screen` 后，在 24 从同一原始回执再次复算 **40/40** 个官方判分，核对冻结题单、原生 BM25 证据与 TypeScript 的逐题入模请求。逐题结果与之前的独立复核一致。可复用复核回执 `ts-mab-native-screen-cli.qIzWLInS/verified.json` 的 SHA-256 为 `2936e3493e5d669d40139b2fe03a4e58f82e4590b8fd8fce43d70207a182bdcc`。原生 MemOS OSS 的 200 题取证已在 `ts-redial-direct-memos-prefetch.HitV3uFn` 独立启动。
+
+### TypeScript 默认装配的 200 题复判与章节选材扩测
+
+24 上以 TypeScript `qwen38-27b@2.0.1`（`ecb9f19`）完成 `2026-W52` 的 **200** 题公开开发池。**200/200** 对共同有效，覆盖一份完整归档历史。每题原生 Recall 用未舍入分数求均值。
+
+| 方法 | Recall@1 | Recall@5 | Recall@10 | 入模证据字符中位数 |
+| --- | ---: | ---: | ---: | ---: |
+| TypeScript 内置装配 | 4.42% | 13.17% | 21.33% | 811.5 |
+| 同批原生 BM25 | 3.50% | 15.83% | 23.17% | 46,859 |
+
+Recall@5 相差 **−2.67** 个百分点（**12 胜、169 平、19 负**）。首次离线审核使用了 Omni 环境的 NLTK 3.10.4，在依赖版本检查阶段退出。切回原生入口使用的 `venv` 和冻结的 NLTK 3.9.1、editdistance 0.8.1 后，按原题序复算双方 **400** 项原生评分并核验 **200** 份候选入模归档。原始回执 SHA-256 为 `d455d9b13ad509cf30ace7d2083303a61b2119ea84106e631857b35a729a1fa2`，独立复核 `ts-redial-frozen-native-full-audit.rYKPLhle/verified.json` 为 `825b5e7b902a8ca6d3c1763c4b80862e8261beb670ca204ec775c06b309b6317`。
+
+章节选材候选沿用 20 题筛选使用的 `72e8612` 及 `sections.toml`，在与上述内置装配相同的 **200** 题全量序列上重新与原生 BM25 配对。全量实验使用 **48,000** 字符和 **160** 条交付的原预算。此前 20 题筛选的条数上限为 **10**。新批次沿用原生提示、同一模型、共享辅助模型、共享生成限流及 **300** token 答题上限。本地 **17** 项 TypeScript 插件测试通过，24 已确认全量题单并启动两臂。运行计划 `ts-redial-full-sections-native-bm25.OLue93ge/plan.json` 的 SHA-256 为 `a8ec6c915c99bffd7e836d25a53a29bb17cd4cdd9d408ae6c0414284b892b11f`。原生 MemOS OSS 取证及章节选材的同批配对继续沿既有队列执行。

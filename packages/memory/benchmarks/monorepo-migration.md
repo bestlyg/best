@@ -1015,6 +1015,8 @@ LongMemEval-S 现可在 120 题候选归档尚未全部完成时，按原冻结�
 
 同一恢复批次继续复核 **33/118** 份已签发历史，前 **31** 份原始配对逐字一致，原先的两个失败仍计入计划分母。**31** 对共同有效，TypeScript **17/31（54.84%）**，同批原生 MemOS OSS **16/31（51.61%）**，差 **+3.23** 个百分点（3 胜、26 平、2 负）。相同冻结批次继续运行。独立复核 `ts-persona-recovery-contiguous-audit.3NJoBzan/verified.json` 的 SHA-256 为 `3f7276df13eb6107e801977adb4dd1f608ca013ded4570d10892f708ca631f66`。
 
+恢复批次继续复核至 **35/118** 份已签发历史，前 **33** 份原始配对逐字一致。新增两对双方均答对。**33** 对共同有效，TypeScript **19/33（57.58%）**，同批原生 MemOS OSS **18/33（54.55%）**，差 **+3.03** 个百分点（3 胜、28 平、2 负）。独立复核 `ts-persona-recovery-contiguous-audit.C22bVI97/verified.json` 的 SHA-256 为 `b678358d2d4abca588bcd1d3646679cff7eb4803bbecd49cc63ec93b56c42198`。
+
 #### 为已完成的历史提前执行原生配对
 
 LongMemEval-S 的第 **16–25** 题仍使用原冻结题序与同环境原生 MemOS OSS 检索。新调度在第 **16–19** 位用户的完整 TypeScript 历史落盘后，逐题核验 **4/4** 份候选正文和对照出站检索，已开始原生双臂评分。第 **20–22** 位用户另作下一段。第 **23–25** 位用户的原生 MemOS OSS 形成失败仍计入原计划分母。新队列 `ts-longmemeval-ready-slices-16-25.I9KytCAP` 的 `plan.json` SHA-256 为 `2ba5269924f302ed5922efc3612f81a0b5e23f134af4edf480219c216b35d3ce`。
@@ -1129,6 +1131,8 @@ TypeScript 内置 `qwen38-27b@2.0.1`（`950d17e`）完成冻结的八份公开�
 | Counterparts Conan | 258 / 330 | 249 | 9 | 216/249（86.75%） | 206/249（82.73%） | +4.02 | 21 / 217 / 11 |
 
 MemOS OSS 复核 `ts-locomo-memos-second-history-audit.pQla5K7f/memos-verified.json` 的 SHA-256 为 `d768375457f071ca181db158c0800eca9d9170e033fd30c83e39cc576495f8f9`。Counterparts Conan 复核 `ts-locomo-conan-contiguous-audit.gDsm2mH7/counterparts-verified.json` 为 `34ca4444c286f1010537d37716b611c7caf101e165c2a3da0aa0bcf29c081891`。
+
+第二份 MemOS OSS 历史 `conv-43` 复判至 **19/178** 题，前 **12** 对原始回执保持逐字相同，双方 **38** 份实际作答收件均已核验。**19/19** 对共同有效，TypeScript **18/19（94.74%）**，同批原生 MemOS OSS **16/19（84.21%）**，差 **+10.53** 个百分点（3 胜、15 平、1 负）。复核 `ts-locomo-memos-second-history-expanded.W3uFIMpT/memos-verified.json` 的 SHA-256 为 `99d42532004b82980c6ec7826e2dea6551efbbb25a9e61dbab739321844363fb`。
 
 #### 按会话组织已选证据
 
