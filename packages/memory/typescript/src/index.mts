@@ -27,3 +27,5 @@ export * from "./plugins/composers.mjs";
 export * from "./plugins/formation.mjs";
 export * from "./plugins/facts.mjs";
 export * from "./plugins/experience.mjs";
+export * from "./delivery.mjs";
+export * from "./dreaming.mjs";

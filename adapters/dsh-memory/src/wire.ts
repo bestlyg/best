@@ -45,6 +45,8 @@ const VALID_OPS = new Set<string>([
   "run_processor",
   "list_memories",
   "withdraw_memory",
+  "set_delivery_mode",
+  "run_dreaming",
   "release",
   "view/list",
   "view/read",

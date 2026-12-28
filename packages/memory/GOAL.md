@@ -1050,3 +1050,4 @@
 - LoCoMo 的 86 道独负中有 62 道漏掉标注原话，相关会话均已出现。LongMemEval-S 覆盖优先版有 10/16 道独负已交付全部标注原话。`bfcf0bd` 支持从持久化版本复算派生证据与实际原生答题上下文，14 已在真实 LongMemEval-S 请求核验。`a4d1d60` 的联合重排在 LoCoMo 三题把标注原话覆盖从 2/4 提至 4/4，答对均为 3/3，在线召回 P50 从 242 毫秒升至 5,593 毫秒。继续验证更有区分度的开发样本及减少在线计算的方式。
 
 恢复任务时核对用户最新指令、当前提交和真实回执。目标、优先级、关键决策或验收变化时更新本文件。实验明细见 [Advanced 评估](benchmarks/advanced.md)、[原生协议与配对](benchmarks/omni-protocol.md)、[最强可比参照](benchmarks/sota-reference.md)及[飞书进度](https://mk70znjkuv.feishu.cn/docx/ADylda8qUorAAGx1BCCc807anlh)。
+- **已落地架构升级（2026-12-28，同步告知 `session-d129cfb0`）**：TS 引擎已完成「记忆分层（数据面）与注入投递（控制面）」彻底解耦（[storage.mts](typescript/src/storage.mts) `delivery_states` 表、[delivery.mts](typescript/src/delivery.mts) `assembleContext` + 三级裁决、[views.mts](typescript/src/views.mts) 可读 slug 文件名与 `hidden` 层过滤、[dreaming.mts](typescript/src/dreaming.mts) `dreaming.consolidate` 离线整理插件）。后续 TS 端研发新增层或投递策略时须遵循该数据面/控制面分离契约，不将可变投递状态写入 `MemoryRecord.claims`。

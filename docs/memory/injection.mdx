@@ -108,10 +108,12 @@ const resolved = await view.resolveContext(
 `@best-memory/dsh` 通过监听 DSH 的异步 `system-prompt/assemble` waterfall（[index.ts](https://github.com/bestlyg/best/blob/main/adapters/dsh-memory/src/index.ts) 与 [host.ts](https://github.com/bestlyg/best/blob/main/adapters/dsh-memory/src/host.ts)）把整条注入链完整接通，每次向模型发起请求前按以下顺序组装 `best-memory:context`（禁用模板插值 `interpolate: false`）：
 
 1. **有界等待本轮自动召回**：收到 `user/message` 后发起 `refreshAutoRecall`，在 `system-prompt/assemble` 阶段有界等待（默认最多 `1500ms`，响应中止信号），确保**每轮第 1 步**即可拿到最新召回，不再延迟到下一步。
-2. **常驻活跃 `fact` + 宿主 `InjectionRule`**：调用 `readFacts()` 取出当前授权空间的活跃结构化事实（最多 24 条），转为 `persistent` 级规则，与宿主传入的 `options.injectionRules` 一起交由 `MemoryView.resolveContext()` 统一校验权限、撤回与预算，输出 `Active verified facts & preferences` 与 `Injected memory rules`。
-3. **1 行 Pull 盘点索引**：输出 `Authorized memory inventory`（统计经 `visibleRefs()` 复核后的 `episode` / `fact` / `knowledge` / `skill` / `sources` 数量），提示 AI 需要更多背景时主动读 `/memory` 或调 `memory_recall`。
-4. **去重、裁剪并复核撤回后的按轮召回**：对缓存的本轮召回候选重新做 `visibleRefs()` 实时复核（确保刚撤回的来源立即消失）、过滤掉已常驻注入的 `fact`、单条裁剪至 ≤ 900 字并附截断提示，输出 `Recalled BestMemory evidence for the latest turn`。
+2. **统一交由 SDK `assembleContext()` 编排（[delivery.mts](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/delivery.mts)）**：
+   - **数据面与控制面分离**：`MemoryRecord` 保持不可变版本链，投递档位（`always_on` / `index_only` / `per_turn` / `pull_only` / `hidden`）独立存储在 SQLite `delivery_states` 表中，修改档位不污染版本、不触发向量重索引。
+   - **三级裁决优先级**：**人工 / 宿主覆写（`authority="manual"`，`request > session > persistent`） > Dreaming 自动标记（`authority="auto"`，绝不覆盖人工锁） > 层默认策略表（`DEFAULT_DELIVERY_POLICY`）**，并附带单条长度护栏（非人工 `always_on` 超过 `240` 字自动降级）。
+   - **四段式输出**：依次渲染 `Active verified facts & preferences`（常驻全文）、`Injected memory rules`（宿主规则）、`Knowledge index`（`index_only` 专题目录，直指可读路径 `/memory/<layer>/<slug>-<8hex>.md`）、`Authorized memory inventory`（排除 `hidden` 层后的活跃盘点）与 `Recalled BestMemory evidence`（复核撤回、排除 `hidden`/`pull_only`/已常驻项并单条裁剪 ≤ 900 字）。
+3. **离线整理回路（`dreaming.consolidate`）**：支持在 **「记忆配置 → 记忆浏览器」** 中点击 **「立即离线整理（Dreaming）」**（或作为 `SpaceProcessor` 接入），数据面将零散 `episode` 聚合为带精确 `parents`/`sources` 证据链的 `knowledge` 专题页，控制面自动将专题页标为 `index_only`、将已吸收碎片或过期目标降为 `pull_only`（绝不覆盖人工置顶）。
 
-在 DSH 左侧栏 **「记忆配置 → 记忆浏览器 → AI 上下文预览」** 或右侧栏 **「记忆视图 → AI 上下文」** 中，可以逐字核对这四个区块的实际渲染结果。
+在 DSH 左侧栏 **「记忆配置 → 记忆浏览器」** 中，可以逐条切换任意记忆的投递档位（或恢复自动）、手动触发 Dreaming 离线整理，并在 **AI 上下文预览** 中逐字核对渲染结果。
 
 继续阅读：[核心概念总览](./overview) · [只读文件视图层](./views) · [记忆语义分层（L0–L3）](./layers) · [接入 DeepSeek Harness](./dsh)。

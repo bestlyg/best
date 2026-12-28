@@ -142,6 +142,9 @@ export interface RecallEvidenceItem {
   text: string;
   occurredAt?: string | null;
   version: string | number;
+  deliveryMode?: "always_on" | "index_only" | "per_turn" | "pull_only" | "hidden";
+  deliverySource?: "manual" | "auto" | "layer_default";
+  deliveryReason?: string;
 }
 
 export interface PluginInventoryItem {
@@ -326,6 +329,8 @@ export interface MemoryRequest {
     | "run_processor"
     | "list_memories"
     | "withdraw_memory"
+    | "set_delivery_mode"
+    | "run_dreaming"
     | "release"
     | "view/list"
     | "view/read"

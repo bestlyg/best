@@ -23,7 +23,8 @@ test("MemoryHost manages scoped TOML, 0600 secrets, unified_v2 recall, and withd
   assert.equal(initial.scope, "global");
   assert.ok(initial.stats.pluginCount >= 159);
   assert.equal(initial.effective.memory.preset, "default");
-  assert.equal(initial.plugins.length, 159);
+  assert.equal(initial.plugins.length, 160);
+  assert.ok(initial.plugins.some((p) => p.pluginId === "dreaming.consolidate"));
   assert.equal(initial.pluginGroups.length, 10);
   assert.ok(initial.plugins.some((p) => p.pluginId === "sqlite.fts" && p.enabled));
   assert.ok(initial.plugins.some((p) => p.pluginId === "session_cohesion.compose" && !p.enabled));
@@ -760,4 +761,88 @@ test("system-prompt/assemble resolves always-on facts, SDK InjectionRules, inven
   );
   assert.ok(memCtx2);
   assert.doesNotMatch(memCtx2.text, /推送用--no-verify/);
+});
+
+test("DSH host supports set_delivery_mode manual override and run_dreaming consolidation", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "best-memory-dsh-dreaming-"));
+  const storeDir = join(dir, "store");
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+
+  const host = new MemoryHost({ directory: dir });
+  t.after(() => host.close());
+
+  const init = await host.request({ op: "snapshot", scope: "global" });
+  await host.request({
+    op: "save",
+    scope: "global",
+    revision: init.revision,
+    text: [
+      "[host.memory]",
+      "enabled = true",
+      `storage_root = ${JSON.stringify(storeDir)}`,
+    ].join(String.fromCharCode(10)),
+  });
+
+  // Seed 4 related episodes via manual observe
+  for (let i = 1; i <= 4; i++) {
+    await host.request({
+      op: "observe_manual",
+      scope: "global",
+      payload: JSON.stringify({
+        speaker: "user",
+        text: `Sandbox deployment workflow note ${i}: sandbox deployment uses pnpm pack:dsh.`,
+      }),
+    });
+  }
+
+  // Run Dreaming consolidation -> creates knowledge topic (index_only) and demotes absorbed episodes (pull_only)
+  const report = await host.request({ op: "run_dreaming", scope: "global" });
+  assert.equal(report.topicsCreated, 1);
+  assert.equal(report.promotedToIndex, 1);
+  assert.ok(report.episodesAbsorbed >= 3);
+
+  const listed = await host.request({ op: "list_memories", scope: "global" });
+  const knowledgeItem = listed.items.find((i) => i.layer === "knowledge");
+  assert.ok(knowledgeItem, "expected dreaming-generated knowledge topic");
+  assert.equal(knowledgeItem.deliveryMode, "index_only");
+  assert.equal(knowledgeItem.deliverySource, "auto");
+
+  // AI context preview includes Knowledge index section pointing to readable /memory/knowledge/<slug>-<hash>.md
+  const preview1 = await host.request({
+    op: "ai/preview",
+    scope: "global",
+    payload: JSON.stringify({}),
+  });
+  assert.match(preview1.systemPromptText, /Knowledge index/);
+  assert.match(preview1.systemPromptText, new RegExp("/memory/knowledge/Topic-", "i"));
+
+  // Owner manually overrides knowledge topic to always_on -> moves into Active section and resists re-dreaming
+  await host.request({
+    op: "set_delivery_mode",
+    scope: "global",
+    payload: JSON.stringify({
+      kind: "memory",
+      id: knowledgeItem.id,
+      mode: "always_on",
+    }),
+  });
+  const listedAfter = await host.request({ op: "list_memories", scope: "global" });
+  const pinned = listedAfter.items.find((i) => i.id === knowledgeItem.id);
+  assert.equal(pinned.deliveryMode, "always_on");
+  assert.equal(pinned.deliverySource, "manual");
+
+  // Clearing manual override restores auto index_only
+  await host.request({
+    op: "set_delivery_mode",
+    scope: "global",
+    payload: JSON.stringify({
+      kind: "memory",
+      id: knowledgeItem.id,
+      clearManual: true,
+    }),
+  });
+  const listedRestored = await host.request({ op: "list_memories", scope: "global" });
+  const restored = listedRestored.items.find((i) => i.id === knowledgeItem.id);
+  assert.equal(restored.deliveryMode, "index_only");
+  assert.equal(restored.deliverySource, "auto");
 });

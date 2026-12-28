@@ -51,14 +51,22 @@ import {
   VectorRetriever,
   VerbatimCoverageComposer,
   advancedConfig,
+  assembleContext,
   builtinRegistry,
+  clearDeliveryMode,
   createOpenAIClient,
   defaultConfig,
+  DEFAULT_DELIVERY_POLICY,
   isSource,
+  mergeDeliveryPolicy,
   qwen38Config,
   readFacts,
   recommendedConfig,
+  resolveEffectiveDelivery,
+  runDreamingConsolidation,
+  setDeliveryMode,
   spaceKey,
+  type DeliveryMode,
   type EmbeddingModel,
   type Evidence,
   type EvidenceComposer,
@@ -2086,166 +2094,86 @@ export class MemoryHost {
       const access = this.accessFor(space);
       const cachedTurn = sid ? this.#sessionTurnCache.get(sid) : undefined;
       const activeQuery = params.query ?? cachedTurn?.query ?? "";
-
-      // 1. Always-on verified facts & host InjectionRules via SDK MemoryView.resolveContext()
-      const factLookup = new Map<
-        string,
-        { subject: string; predicate: string; value: unknown; memoryId: string }
-      >();
-      const rules: InjectionRule[] = [...(this.options.injectionRules ?? [])];
-      if (eff.host.memory.auto_recall) {
-        const facts = await readFacts(runtime.app.engine, access);
-        for (const f of facts.slice(0, 24)) {
-          const key = `fact:${f.ref.memoryId}`;
-          if (rules.some((r) => r.key === key)) continue;
-          factLookup.set(key, {
-            subject: f.subject,
-            predicate: f.claim.predicate,
-            value: f.claim.value,
-            memoryId: f.ref.memoryId,
-          });
-          rules.push({
-            key,
-            target: { space: f.ref.space, memoryId: f.ref.memoryId },
-            lifetime: "persistent",
-            required: false,
-          });
-        }
-      }
-
-      if (rules.length) {
-        const view = new MemoryView(runtime.app.engine, access, {
-          mounts: [
-            {
-              path: "/memory",
-              sources: [{ space, providerId: "sql-memory" }],
-            },
-          ],
-          rules,
-        });
-        const injectionBudget = Math.max(
-          512,
-          Math.min(2400, Math.floor(eff.memory.budget_chars * 0.35)),
-        );
-        const resolved = await view.resolveContext(
-          {
-            requestId: `dsh-ctx-${Date.now()}-${randomBytes(3).toString("hex")}`,
-            query: activeQuery,
-            sessionId: sid,
-          },
-          injectionBudget,
-        );
-        const factLines: string[] = [];
-        const ruleLines: string[] = [];
-        for (const item of resolved.items) {
-          const meta = factLookup.get(item.key);
-          if (meta) {
-            injectedFactIds.add(meta.memoryId);
-            const renderedVal =
-              typeof meta.value === "string"
-                ? meta.value
-                : JSON.stringify(meta.value);
-            factLines.push(
-              `- [${meta.subject} · ${meta.predicate}] ${renderedVal}`,
-            );
-          } else {
-            ruleLines.push(`- [${item.key}] ${item.text}`);
-          }
-        }
-        if (factLines.length) {
-          sections.push(
-            `Active verified facts & preferences (${factLines.length}):${String.fromCharCode(10)}` +
-              factLines.join(String.fromCharCode(10)),
-          );
-        }
-        if (ruleLines.length) {
-          sections.push(
-            `Injected memory rules (${ruleLines.length}):${String.fromCharCode(10)}` +
-              ruleLines.join(String.fromCharCode(10)),
-          );
-        }
-      }
-
-      // 2. Lightweight pull-inventory summary for /memory & memory_recall
-      const candidates = runtime.app.engine.store.candidates(access);
-      const sourceCount = candidates.filter(isSource).length;
-      const memRecords = [...runtime.app.engine.store.records(access)];
-      const visibleMemRefs = memRecords.length
-        ? await runtime.app.engine.visibleRefs(
-            access,
-            memRecords.map((r) => r.ref),
-          )
-        : [];
-      const visibleMemKeys = new Set(
-        visibleMemRefs.map((r) =>
-          isSource(r)
-            ? `${r.connectionId}:${r.sourceId}:${r.sourceVersion}`
-            : `${r.memoryId}:${r.version}`,
-        ),
-      );
-      const activeMemRecords = memRecords.filter((r) =>
-        visibleMemKeys.has(`${r.ref.memoryId}:${r.ref.version}`),
-      );
-      if (sourceCount > 0 || activeMemRecords.length > 0) {
-        const counts: Record<string, number> = {
-          episode: 0,
-          fact: 0,
-          knowledge: 0,
-          skill: 0,
-        };
-        for (const r of activeMemRecords) {
-          counts[r.layer] = (counts[r.layer] ?? 0) + 1;
-        }
-        const parts = Object.entries(counts)
-          .filter(([, n]) => n > 0)
-          .map(([k, n]) => `${k}: ${n}`);
-        if (sourceCount > 0) parts.push(`sources: ${sourceCount}`);
-        if (parts.length) {
-          sections.push(
-            `Authorized memory inventory (pull on demand via ${
-              eff.host.memory.mount_in_sandbox ? "/memory or " : ""
-            }memory_recall): ${parts.join(", ")}.`,
-          );
-        }
-      }
-
-      // 3. Per-turn dynamic auto-recall: re-verify cached refs before delivery so withdrawals take effect immediately
       const rawHits =
         params.recalledHitsOverride !== undefined
           ? params.recalledHitsOverride ?? []
           : sid && eff.host.memory.auto_recall
             ? this.#sessionTurnCache.get(sid)?.hits ?? []
             : [];
-      let verifiedHits = rawHits;
-      if (rawHits.length) {
-        const validRefs = await runtime.app.engine.visibleRefs(
-          access,
-          rawHits.map((h) => h.ref),
-        );
-        const validKeys = new Set(
-          validRefs.map((r) =>
-            isSource(r)
-              ? `s:${r.connectionId}:${r.sourceId}:${r.sourceVersion}`
-              : `m:${r.memoryId}:${r.version}`,
+      const policy = mergeDeliveryPolicy({
+        budgets: {
+          alwaysOnMaxChars: Math.max(
+            512,
+            Math.min(2400, Math.floor(eff.memory.budget_chars * 0.35)),
           ),
-        );
-        verifiedHits = rawHits.filter((h) =>
-          validKeys.has(
-            isSource(h.ref)
-              ? `s:${h.ref.connectionId}:${h.ref.sourceId}:${h.ref.sourceVersion}`
-              : `m:${h.ref.memoryId}:${h.ref.version}`,
-          ),
+          perTurnMaxChars: Math.min(eff.memory.budget_chars, 6000),
+          perTurnMaxItems: Math.min(eff.memory.limit, 8),
+        },
+      });
+      const assembled = await assembleContext({
+        engine: runtime.app.engine,
+        scope: access,
+        request: {
+          requestId: `dsh-ctx-${Date.now()}-${randomBytes(3).toString("hex")}`,
+          query: activeQuery,
+          sessionId: sid,
+        },
+        policy,
+        hostRules: this.options.injectionRules ?? [],
+        precomputedRecall: eff.host.memory.auto_recall ? rawHits : [],
+        mountPrefix: "/memory",
+        readableFileNames: true,
+      });
+      const nl = String.fromCharCode(10);
+      const factLines = assembled.alwaysOn
+        .filter((i) => i.source !== "host_rule")
+        .map((i) => `- ${i.text}`);
+      const ruleLines = assembled.alwaysOn
+        .filter((i) => i.source === "host_rule")
+        .map((i) => `- [${i.key}] ${i.text}`);
+      if (factLines.length) {
+        sections.push(
+          `Active verified facts & preferences (${factLines.length}):${nl}` +
+            factLines.join(nl),
         );
       }
-      const recalledText = this.#formatRecalledHits(
-        verifiedHits,
-        injectedFactIds,
-      );
-      if (recalledText) {
+      if (ruleLines.length) {
         sections.push(
-          "Recalled BestMemory evidence for the latest turn:" +
-            String.fromCharCode(10) +
-            recalledText,
+          `Injected memory rules (${ruleLines.length}):${nl}` +
+            ruleLines.join(nl),
+        );
+      }
+      if (assembled.indexEntries.length) {
+        sections.push(
+          `Knowledge index (pull full page via /memory):${nl}` +
+            assembled.indexEntries
+              .map((e) => `- [${e.title}](${e.viewPath}) — ${e.summary}`)
+              .join(nl),
+        );
+      }
+      const invParts = Object.entries(assembled.inventory)
+        .filter(([, n]) => n > 0)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([k, n]) => `${k}: ${n}`);
+      if (assembled.sourceCount > 0) {
+        invParts.push(`sources: ${assembled.sourceCount}`);
+      }
+      if (invParts.length) {
+        sections.push(
+          `Authorized memory inventory (pull on demand via ${
+            eff.host.memory.mount_in_sandbox ? "/memory or " : ""
+          }memory_recall): ${invParts.join(", ")}.`,
+        );
+      }
+      if (assembled.perTurn.length) {
+        const lines = assembled.perTurn.map((h, i) => {
+          const suffix = h.truncated
+            ? "… [truncated; use memory_recall or /memory for full text]"
+            : "";
+          return `${i + 1}. [${h.layer}] (${h.speaker}${h.occurredAt ? " · " + h.occurredAt : ""}) ${h.text}${suffix}`;
+        });
+        sections.push(
+          `Recalled BestMemory evidence for the latest turn:${nl}${lines.join(nl)}`,
         );
       }
     } catch (err) {
@@ -3051,12 +2979,30 @@ export class MemoryHost {
       const space = this.spaceFor(scope);
       const access = this.accessFor(space);
       const refs = runtime.app.engine.store.candidates(access).slice(-50).reverse();
+      const statesByTarget = new Map<
+        string,
+        ReturnType<typeof runtime.app.engine.store.listDeliveryStates>
+      >();
+      for (const st of runtime.app.engine.store.listDeliveryStates(access)) {
+        const k = `${st.targetKind}|${st.targetId}`;
+        const list = statesByTarget.get(k) ?? [];
+        list.push(st);
+        statesByTarget.set(k, list);
+      }
+      const sid = scope.startsWith("session:") ? scope.slice(8) : undefined;
       const items: RecallEvidenceItem[] = [];
       for (const ref of refs) {
         const row = runtime.app.engine.store.get(ref);
         if (!row || row.withdrawn) continue;
         if (isSource(ref)) {
           const src = row as Source;
+          const delivery = resolveEffectiveDelivery({
+            targetKind: "source",
+            textLength: (src.text ?? "").length,
+            states: statesByTarget.get(`source|${ref.sourceId}`) ?? [],
+            policy: DEFAULT_DELIVERY_POLICY,
+            sessionId: sid,
+          });
           items.push({
             id: ref.sourceId,
             kind: "source",
@@ -3068,10 +3014,22 @@ export class MemoryHost {
             text: src.text ?? "",
             occurredAt: src.occurredAt,
             version: ref.sourceVersion,
+            deliveryMode: delivery.mode,
+            deliverySource: delivery.source,
+            deliveryReason: delivery.reason,
           });
         } else {
           const rec = row as MemoryRecord;
           const ev = await runtime.app.engine.readEvidence(access, ref);
+          const bodyText = ev?.text ?? rec.content ?? "";
+          const delivery = resolveEffectiveDelivery({
+            targetKind: "memory",
+            layer: rec.layer,
+            textLength: bodyText.length,
+            states: statesByTarget.get(`memory|${ref.memoryId}`) ?? [],
+            policy: DEFAULT_DELIVERY_POLICY,
+            sessionId: sid,
+          });
           items.push({
             id: ref.memoryId,
             kind: "memory",
@@ -3080,13 +3038,72 @@ export class MemoryHost {
             speaker: rec.speaker,
             subject: rec.subject,
             score: 1,
-            text: ev?.text ?? rec.content ?? "",
+            text: bodyText,
             occurredAt: rec.occurredAt,
             version: ref.version,
+            deliveryMode: delivery.mode,
+            deliverySource: delivery.source,
+            deliveryReason: delivery.reason,
           });
         }
       }
       return { items };
+    }
+
+    if (req.op === "set_delivery_mode") {
+      const { kind, id, mode, clearManual, reason } = JSON.parse(
+        req.payload ?? "{}",
+      ) as {
+        kind: "memory" | "source";
+        id: string;
+        mode?: DeliveryMode;
+        clearManual?: boolean;
+        reason?: string;
+      };
+      if (!id || !["memory", "source"].includes(kind)) {
+        throw Error("需要指定有效的记忆类型与 ID");
+      }
+      const runtime = await this.ensureRuntime(scope);
+      const space = this.spaceFor(scope);
+      const access = this.accessFor(space);
+      if (clearManual) {
+        clearDeliveryMode(runtime.app.engine, access, {
+          space,
+          targetKind: kind,
+          targetId: id,
+          authority: "manual",
+        });
+      } else {
+        if (!mode) throw Error("缺少投递档位 mode");
+        setDeliveryMode(runtime.app.engine, access, {
+          space,
+          targetKind: kind,
+          targetId: id,
+          mode,
+          authority: "manual",
+          lifetime: "persistent",
+          reason: reason ?? "owner manual override via DSH UI",
+        });
+      }
+      this.#assembledContextCache.clear();
+      return { ok: true };
+    }
+
+    if (req.op === "run_dreaming") {
+      const runtime = await this.ensureRuntime(scope);
+      const space = this.spaceFor(scope);
+      const access = this.accessFor(space);
+      const report = await runDreamingConsolidation(
+        runtime.app.engine,
+        access,
+        space,
+        {
+          model: runtime.app.engine.config.model,
+          policy: DEFAULT_DELIVERY_POLICY,
+        },
+      );
+      this.#assembledContextCache.clear();
+      return report;
     }
 
     if (req.op === "withdraw_memory") {

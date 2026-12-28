@@ -42,6 +42,55 @@ export interface VectorChunk {
   startChar: number;
   endChar: number;
 }
+export type DeliveryMode =
+  | "always_on"
+  | "index_only"
+  | "per_turn"
+  | "pull_only"
+  | "hidden";
+export type DeliveryAuthority = "manual" | "auto";
+export type DeliveryLifetime = "persistent" | "session" | "request";
+export interface DeliveryStateRecord {
+  space: SpaceRef;
+  targetKind: "memory" | "source";
+  targetId: string;
+  lifetime: DeliveryLifetime;
+  owner: string;
+  authority: DeliveryAuthority;
+  mode: DeliveryMode;
+  priority: number;
+  summary?: string;
+  reason?: string;
+  updatedAt: string;
+}
+export interface DeliveryStateInput {
+  space: SpaceRef;
+  targetKind: "memory" | "source";
+  targetId: string;
+  mode: DeliveryMode;
+  authority?: DeliveryAuthority;
+  lifetime?: DeliveryLifetime;
+  owner?: string;
+  priority?: number;
+  summary?: string;
+  reason?: string;
+}
+const VALID_DELIVERY_MODES = new Set<DeliveryMode>([
+  "always_on",
+  "index_only",
+  "per_turn",
+  "pull_only",
+  "hidden",
+]);
+const VALID_DELIVERY_AUTHORITIES = new Set<DeliveryAuthority>([
+  "manual",
+  "auto",
+]);
+const VALID_DELIVERY_LIFETIMES = new Set<DeliveryLifetime>([
+  "persistent",
+  "session",
+  "request",
+]);
 function fingerprint({ row, expected }: PreparedWrite) {
   const { recordedAt, ...body } = row;
   const data = JSON.stringify(
@@ -76,6 +125,21 @@ export class SQLiteSemanticStore {
    CREATE TABLE IF NOT EXISTS offsets(space TEXT NOT NULL,consumer TEXT NOT NULL,seq INTEGER NOT NULL,PRIMARY KEY(space,consumer));
    CREATE TABLE IF NOT EXISTS vectors(space TEXT NOT NULL,id TEXT NOT NULL,data TEXT NOT NULL,PRIMARY KEY(space,id));
    CREATE VIRTUAL TABLE IF NOT EXISTS lexical USING fts5(space UNINDEXED,id UNINDEXED,body);
+   CREATE TABLE IF NOT EXISTS delivery_states(
+     space TEXT NOT NULL,
+     target_kind TEXT NOT NULL,
+     target_id TEXT NOT NULL,
+     lifetime TEXT NOT NULL,
+     owner TEXT NOT NULL,
+     authority TEXT NOT NULL,
+     mode TEXT NOT NULL,
+     priority INTEGER NOT NULL DEFAULT 0,
+     summary TEXT,
+     reason TEXT,
+     updated_at TEXT NOT NULL,
+     PRIMARY KEY(space, target_kind, target_id, lifetime, owner, authority)
+   );
+   CREATE INDEX IF NOT EXISTS delivery_space_idx ON delivery_states(space, target_kind, target_id);
   `);
   }
   close() {
@@ -492,6 +556,128 @@ export class SQLiteSemanticStore {
       .sort((a, b) => a.score - b.score)
       .slice(0, limit)
       .map((r) => ({ ref: r.ref, score: -r.score, channel: "lexical" }));
+  }
+  setDeliveryState(input: DeliveryStateInput): DeliveryStateRecord {
+    nonempty(input.targetId);
+    const lifetime: DeliveryLifetime = input.lifetime ?? "persistent";
+    const authority: DeliveryAuthority = input.authority ?? "manual";
+    const owner = lifetime === "persistent" ? "" : (input.owner ?? "");
+    if (!VALID_DELIVERY_MODES.has(input.mode))
+      throw Error("Invalid delivery mode: " + input.mode);
+    if (!VALID_DELIVERY_AUTHORITIES.has(authority))
+      throw Error("Invalid delivery authority: " + authority);
+    if (!VALID_DELIVERY_LIFETIMES.has(lifetime))
+      throw Error("Invalid delivery lifetime: " + lifetime);
+    if (lifetime !== "persistent" && !owner)
+      throw Error("Session or request delivery state requires an owner");
+    const priority = Number.isFinite(input.priority)
+      ? Math.trunc(input.priority!)
+      : 0;
+    const updatedAt = new Date().toISOString();
+    this.#db
+      .prepare(
+        `INSERT OR REPLACE INTO delivery_states
+        (space, target_kind, target_id, lifetime, owner, authority, mode, priority, summary, reason, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        spaceKey(input.space),
+        input.targetKind,
+        input.targetId,
+        lifetime,
+        owner,
+        authority,
+        input.mode,
+        priority,
+        input.summary ?? null,
+        input.reason ?? null,
+        updatedAt,
+      );
+    return {
+      space: input.space,
+      targetKind: input.targetKind,
+      targetId: input.targetId,
+      lifetime,
+      owner,
+      authority,
+      mode: input.mode,
+      priority,
+      ...(input.summary ? { summary: input.summary } : {}),
+      ...(input.reason ? { reason: input.reason } : {}),
+      updatedAt,
+    };
+  }
+  clearDeliveryState(filter: {
+    space: SpaceRef;
+    targetKind: "memory" | "source";
+    targetId: string;
+    authority?: DeliveryAuthority;
+    lifetime?: DeliveryLifetime;
+    owner?: string;
+  }): number {
+    nonempty(filter.targetId);
+    const clauses = ["space=?", "target_kind=?", "target_id=?"];
+    const params: (string | number)[] = [
+      spaceKey(filter.space),
+      filter.targetKind,
+      filter.targetId,
+    ];
+    if (filter.authority) {
+      clauses.push("authority=?");
+      params.push(filter.authority);
+    }
+    if (filter.lifetime) {
+      clauses.push("lifetime=?");
+      params.push(filter.lifetime);
+    }
+    if (filter.owner !== undefined) {
+      clauses.push("owner=?");
+      params.push(filter.owner);
+    }
+    const res = this.#db
+      .prepare(`DELETE FROM delivery_states WHERE ${clauses.join(" AND ")}`)
+      .run(...params);
+    return Number(res.changes ?? 0);
+  }
+  listDeliveryStates(
+    scope: ReadScope,
+    filter: {
+      targetKind?: "memory" | "source";
+      targetId?: string;
+      authority?: DeliveryAuthority;
+    } = {},
+  ): DeliveryStateRecord[] {
+    const out: DeliveryStateRecord[] = [];
+    const clauses = ["space=?"];
+    if (filter.targetKind) clauses.push("target_kind=?");
+    if (filter.targetId) clauses.push("target_id=?");
+    if (filter.authority) clauses.push("authority=?");
+    const stmt = this.#db.prepare(
+      `SELECT space, target_kind, target_id, lifetime, owner, authority, mode, priority, summary, reason, updated_at
+       FROM delivery_states WHERE ${clauses.join(" AND ")}`,
+    );
+    for (const s of scope.readSpaces) {
+      const params: string[] = [spaceKey(s)];
+      if (filter.targetKind) params.push(filter.targetKind);
+      if (filter.targetId) params.push(filter.targetId);
+      if (filter.authority) params.push(filter.authority);
+      for (const r of stmt.all(...params)) {
+        out.push({
+          space: s,
+          targetKind: String(r.target_kind) as "memory" | "source",
+          targetId: String(r.target_id),
+          lifetime: String(r.lifetime) as DeliveryLifetime,
+          owner: String(r.owner),
+          authority: String(r.authority) as DeliveryAuthority,
+          mode: String(r.mode) as DeliveryMode,
+          priority: Number(r.priority ?? 0),
+          ...(r.summary != null ? { summary: String(r.summary) } : {}),
+          ...(r.reason != null ? { reason: String(r.reason) } : {}),
+          updatedAt: String(r.updated_at),
+        });
+      }
+    }
+    return out;
   }
 }
 export class InMemorySemanticStore extends SQLiteSemanticStore {

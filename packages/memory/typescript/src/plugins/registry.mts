@@ -2157,7 +2157,33 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
         requires: ["recall"],
       },
       (_, deps) => new IndexProcessor(deps.recall as RecallPipeline),
+    )
+    .register(
+      {
+        pluginId: "dreaming.consolidate",
+        port: "processor",
+        validate: (raw) => raw,
+        optional: ["model"],
+      },
+      (cfg, deps) =>
+        new DreamingProcessor({
+          model: deps.model as Model | undefined,
+          minEpisodesPerTopic: opt<number>(
+            cfg,
+            "minEpisodesPerTopic",
+            "min_episodes_per_topic",
+            3,
+          ),
+          maxTopics: opt<number>(cfg, "maxTopics", "max_topics", 6),
+          maxEpisodesPerRun: opt<number>(
+            cfg,
+            "maxEpisodesPerRun",
+            "max_episodes_per_run",
+            60,
+          ),
+        }),
     );
 
   return registry;
 }
+import { DreamingProcessor } from "../dreaming.mjs";

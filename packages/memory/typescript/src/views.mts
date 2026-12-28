@@ -3,6 +3,12 @@ import {
   type InjectionRule,
   type ContextRequest,
 } from "./injection.mjs";
+import {
+  DEFAULT_DELIVERY_POLICY,
+  readableMemoryFileName,
+  resolveEffectiveDelivery,
+  type DeliveryPolicy,
+} from "./delivery.mjs";
 import { createHash } from "node:crypto";
 import { VolumeFileNotFoundError, validateVolumePath } from "best-vfs";
 import type { MemoryEngine } from "./engine.mjs";
@@ -66,16 +72,28 @@ export class MemoryView {
   readonly #access: ReadScope;
   readonly #engine: MemoryEngine;
   readonly #taskPath: string;
+  readonly #deliveryPolicy: DeliveryPolicy;
+  readonly #includeHidden: boolean;
+  readonly #readableFileNames: boolean;
   constructor(
     engine: MemoryEngine,
     access: ReadScope,
     plan: ViewPlan,
-    options: { task?: string; allowedRefs?: readonly Ref[] } = {},
+    options: {
+      task?: string;
+      allowedRefs?: readonly Ref[];
+      deliveryPolicy?: DeliveryPolicy;
+      includeHidden?: boolean;
+      readableFileNames?: boolean;
+    } = {},
   ) {
     this.#engine = engine;
     this.#rules = structuredClone(plan.rules ?? []);
     this.#access = access;
     this.#allowed = structuredClone(options.allowedRefs);
+    this.#deliveryPolicy = options.deliveryPolicy ?? DEFAULT_DELIVERY_POLICY;
+    this.#includeHidden = options.includeHidden ?? false;
+    this.#readableFileNames = options.readableFileNames ?? true;
     this.#mounts = structuredClone(plan.mounts)
       .map((m) => {
         pathOf(m.path);
@@ -106,7 +124,35 @@ export class MemoryView {
   #headers(path: string) {
     pathOf(path);
     const files = new Map<string, MemoryRecord>(),
-      dirs = new Set<string>();
+      dirs = new Set<string>(),
+      layerCandidates = new Map<string, MemoryRecord[]>();
+    const statesById = new Map<
+      string,
+      ReturnType<MemoryEngine["store"]["listDeliveryStates"]>
+    >();
+    if (!this.#includeHidden) {
+      for (const st of this.#engine.store.listDeliveryStates(this.#access, {
+        targetKind: "memory",
+      })) {
+        const k = `${spaceKey(st.space)}|${st.targetId}`;
+        const list = statesById.get(k) ?? [];
+        list.push(st);
+        statesById.set(k, list);
+      }
+    }
+    const isHidden = (row: MemoryRecord): boolean => {
+      if (this.#includeHidden) return false;
+      const states =
+        statesById.get(`${spaceKey(row.ref.space)}|${row.ref.memoryId}`) ?? [];
+      return (
+        resolveEffectiveDelivery({
+          targetKind: "memory",
+          layer: row.layer,
+          states,
+          policy: this.#deliveryPolicy,
+        }).mode === "hidden"
+      );
+    };
     let exists = path === "/";
     for (const m of this.#mounts) {
       if (m.path !== path && nested(m.path, path)) {
@@ -129,13 +175,16 @@ export class MemoryView {
         );
         if (!layer) {
           for (const row of rows)
-            if (this.#access.permits(row.ref, this.#allowed))
-              dirs.add(row.layer);
+            if (this.#access.permits(row.ref, this.#allowed) && !isHidden(row)) {
+              const bucket = layerCandidates.get(row.layer) ?? [];
+              bucket.push(row);
+              layerCandidates.set(row.layer, bucket);
+            }
           exists = true;
         } else {
           if (!child) exists = true;
           for (const row of rows)
-            if (this.#access.permits(row.ref, this.#allowed)) {
+            if (this.#access.permits(row.ref, this.#allowed) && !isHidden(row)) {
               files.set(refKey(row.ref), row);
               exists = true;
             }
@@ -143,11 +192,28 @@ export class MemoryView {
       }
     }
     if (!exists) throw new VolumeFileNotFoundError("View directory not found");
-    return { files, dirs };
+    return { files, dirs, layerCandidates };
   }
   async list(path = "/"): Promise<ViewEntry[]> {
     return this.#engine.request(async () => {
-      const { files, dirs } = this.#headers(path);
+      const { files, dirs, layerCandidates } = this.#headers(path);
+      if (layerCandidates.size) {
+        const probeRefs = [...layerCandidates.values()].flatMap((list) =>
+          list.map((r) => r.ref),
+        );
+        const visible = new Set(
+          (
+            await this.#engine.visibleRefs(this.#access, probeRefs, {
+              allowedRefs: this.#allowed,
+            })
+          ).map(refKey),
+        );
+        for (const [layerName, list] of layerCandidates) {
+          if (list.some((r) => visible.has(refKey(r.ref)))) {
+            dirs.add(layerName);
+          }
+        }
+      }
       const list: ViewEntry[] = [...dirs]
         .sort()
         .map((name) => ({ name, type: "directory" }));
@@ -159,7 +225,9 @@ export class MemoryView {
       const names = new Map<string, MemoryRecord[]>();
       for (const ref of rows) {
         const row = files.get(refKey(ref))!,
-          name = digest(row.ref.memoryId).slice(0, 16);
+          name = this.#readableFileNames
+            ? readableMemoryFileName(row.title, row.ref.memoryId).slice(0, -3)
+            : digest(row.ref.memoryId).slice(0, 16);
         const group = names.get(name) ?? [];
         group.push(row);
         names.set(name, group);

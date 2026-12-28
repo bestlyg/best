@@ -1118,6 +1118,13 @@ export const PLUGIN_META: Readonly<Record<string, PluginMetaEntry>> = {
     "description": "将具备同一会话、稳定序号的相邻来源组成版本化经历，保留精确出处。",
     "tier": "插件策略层"
   },
+  "dreaming.consolidate": {
+    "title": "离线整理与投递演化（Dreaming）",
+    "group": "经历与形成",
+    "portName": "处理器",
+    "description": "将零散经历聚合为带证据链的 knowledge 专题页，并在控制面自动升降级投递档位（不覆盖人工覆写）。",
+    "tier": "插件策略层"
+  },
   "windowed.scorer": {
     "title": "长文滑窗峰值评分器",
     "group": "融合与排序",

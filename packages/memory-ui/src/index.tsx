@@ -692,6 +692,65 @@ export function MemoryConfigurator({
     }
   };
 
+  const handleSetDeliveryMode = async (
+    item: RecallEvidenceItem,
+    mode: string,
+  ) => {
+    setBusy(true);
+    setError("");
+    try {
+      const clearManual = mode === "__auto__";
+      await host({
+        op: "set_delivery_mode",
+        scope: viewScope,
+        payload: JSON.stringify({
+          kind: item.kind,
+          id: item.id,
+          mode: clearManual ? undefined : mode,
+          clearManual,
+        }),
+      });
+      setMessage(
+        clearManual
+          ? `已恢复 ${item.id} 为自动/默认投递策略。`
+          : `已将 ${item.id} 投递档位设为 ${mode}（人工覆写，不被自动整理改写）。`,
+      );
+      await handleListMemories();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "设置投递档位失败");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRunDreaming = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const res = await host({ op: "run_dreaming", scope: viewScope });
+      const parts = [
+        res?.topicsCreated ? `新建专题 ${res.topicsCreated} 篇` : "",
+        res?.topicsUpdated ? `更新专题 ${res.topicsUpdated} 篇` : "",
+        res?.episodesAbsorbed ? `吸收碎片 ${res.episodesAbsorbed} 条` : "",
+        res?.demotedToPull ? `自动降级 ${res.demotedToPull} 条` : "",
+        res?.skippedManualOverrides
+          ? `保留人工置顶 ${res.skippedManualOverrides} 条`
+          : "",
+      ].filter(Boolean);
+      setMessage(
+        parts.length
+          ? `离线整理（Dreaming）完成：${parts.join(" · ")}。`
+          : `离线整理（Dreaming）完成：${(res?.notes ?? ["当前无需变更"]).join("；")}`,
+      );
+      await handleListMemories();
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "离线整理失败");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleDownloadToml = () => {
     const blob = new Blob([tomlText], {
       type: "application/toml;charset=utf-8",
@@ -2117,6 +2176,12 @@ export function MemoryConfigurator({
                   >
                     列举当前空间记忆
                   </C.action>
+                  <C.action
+                    disabled={busy}
+                    onClick={() => void handleRunDreaming()}
+                  >
+                    立即离线整理（Dreaming）
+                  </C.action>
                 </div>
                 {memoryList.length ? (
                   <div style={{ marginTop: 14, display: "grid", gap: 8 }}>
@@ -2129,13 +2194,53 @@ export function MemoryConfigurator({
                           <strong>
                             [{item.layer}] {item.id} (v{String(item.version)})
                           </strong>
-                          <C.action
-                            disabled={busy}
-                            onClick={() => void handleWithdraw(item)}
-                          >
-                            撤回
-                          </C.action>
+                          <div className="bs-actions">
+                            <C.choice
+                              label="投递"
+                              value={item.deliveryMode ?? "per_turn"}
+                              choices={[
+                                "always_on",
+                                "index_only",
+                                "per_turn",
+                                "pull_only",
+                                "hidden",
+                                ...(item.deliverySource === "manual"
+                                  ? ["__auto__"]
+                                  : []),
+                              ]}
+                              names={{
+                                always_on: "常驻全文 (always_on)",
+                                index_only: "常驻目录 (index_only)",
+                                per_turn: "按轮召回 (per_turn)",
+                                pull_only: "仅按需查 (pull_only)",
+                                hidden: "隐藏原料 (hidden)",
+                                __auto__: "恢复自动/默认",
+                              }}
+                              change={(v: string) =>
+                                void handleSetDeliveryMode(item, v)
+                              }
+                            />
+                            <C.action
+                              disabled={busy}
+                              onClick={() => void handleWithdraw(item)}
+                            >
+                              撤回
+                            </C.action>
+                          </div>
                         </div>
+                        {item.deliveryMode ? (
+                          <small style={{ display: "block", marginTop: 4 }}>
+                            当前投递：{item.deliveryMode} · 来源：
+                            {item.deliverySource === "manual"
+                              ? "人工覆写"
+                              : item.deliverySource === "auto"
+                                ? "Dreaming 自动"
+                                : "层默认"}
+                            {item.deliveryReason
+                              ? `（${item.deliveryReason}）`
+                              : ""}
+                          </small>
+                        ) : null}
                         <p style={{ marginTop: 4 }}>{item.text}</p>
                       </div>
                     ))}
