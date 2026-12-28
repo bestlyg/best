@@ -263,6 +263,13 @@ export async function assemble(
       "recall",
       options.recallPipeline,
     );
+    const pipelineDeps = recallPipeline?.options;
+    const resolvedEmbedding =
+      select<EmbeddingModel>(config.embedding, "embedding", options.embedding) ??
+      pipelineDeps?.embedding;
+    const resolvedVectors =
+      select<VectorIndex>(config.vectors, "vectors", options.vectors) ??
+      pipelineDeps?.vectors;
     const app = new BestMemory({
       ...options,
       processors,
@@ -273,18 +280,15 @@ export async function assemble(
       ),
       files: select<MemoryFileStore>(config.files, "files", options.files),
       model: select<Model>(config.model, "model", options.model),
-      embedding: select<EmbeddingModel>(
-        config.embedding,
-        "embedding",
-        options.embedding,
-      ),
+      embedding: resolvedEmbedding,
       reranker: select<Ranker>(config.ranker, "ranker", options.reranker),
       composer: select<EvidenceComposer>(
         config.composer,
         "composer",
         options.composer,
       ),
-      vectors: select<VectorIndex>(config.vectors, "vectors", options.vectors),
+      vectors: resolvedVectors,
+      chunker: options.chunker ?? pipelineDeps?.chunker,
       dependencyPolicy: select<DependencyPolicy>(
         config.dependencyPolicy,
         "dependency_policy",

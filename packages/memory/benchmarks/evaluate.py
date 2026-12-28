@@ -345,7 +345,7 @@ def execute(panel, args, key, plan):
     if args.candidate_selection:
         if panel in (*INTERACTIVE, "travel", "search", "shopping"):
             cmd[cmd.index("--memory-profile") + 1] = candidate.CONFIGURED
-        for name in ("candidate_preset", "candidate_factory", "candidate_config"):
+        for name in ("candidate_preset", "candidate_factory", "candidate_config", "candidate_runtime"):
             if getattr(args, name) is not None:
                 cmd.extend(["--" + name.replace("_", "-"), str(getattr(args, name))])
     if args.travel_hy_memory_url:

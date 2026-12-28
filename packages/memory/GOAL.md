@@ -1,6 +1,13 @@
 # BestMemory 持续研发目标
 
-在 `bestlyg/best` 的 `packages/memory`（`main` 分支）上持续开发、验证和交付通用可插拔记忆，SOTA 研发只使用 Python。用同一套官方 `BestMemory(preset="qwen38-27b", ...)` 配置，争取在 PersonaMem-v2、AgentMemoryBench、MemoryAgentBench、LoCoMo、LongMemEval-S、MemoryArena 和后续纳入的基准达到或超越可比 SOTA。支持 Python SDK 和独立 HTTP 服务。允许破坏性改动，延迟与成本照实记录。
+在 `bestlyg/best` 的 `packages/memory`（`main` 分支）上持续开发、验证和交付通用可插拔记忆。**自 2026-12-28 起，SOTA 研发与基准评估主体正式全面切换为 TypeScript 引擎（`packages/memory/typescript/`，Node 24 + `node:sqlite`）**；Python 仅作为外部基准评测壳、官方判分器与历史对照基线。用同一套官方 `qwen38-27b` 预设（TS 运行时），争取在 PersonaMem-v2、AgentMemoryBench、MemoryAgentBench、LoCoMo、LongMemEval-S、MemoryArena 和后续纳入的基准达到或超越可比 SOTA。允许直接破坏性改动（breaking change），延迟与成本照实记录。
+
+## 2026-12-28 主线切换指令（重要：所有自动研发会话立即生效）
+
+- **切换目标**：从本日起，停止在 Python 引擎上继续做新算法迭代，`session-d129cfb0-cde6-4c77-b9c7-2312316ab84c` 及后续所有 SOTA 研发/评测轮次**一律改为研发与测试 TypeScript 版本（`packages/memory/typescript/`）**。
+- **运行方式**：统一评估入口 `packages/memory/scripts/eval.py` 已默认 `--candidate-runtime ts`（也可通过环境变量 `BEST_MEMORY_CANDIDATE_RUNTIME=ts` 或直接给原生 runner 传 `--candidate-runtime ts`），通过 `benchmarks/ts_candidate.py` ↔ `typescript/src/eval-bridge.mts`（NDJSON stdio 桥接）在 Node 24 上驱动真实 TS 引擎，同时复用全部 Python 基准评测器、官方判分器、宿主模型/Embedding/Reranker 与原生强竞品。
+- **24 服务器环境**：`liyigang@192.168.110.24` 已安装用户态 Node 24（`$HOME/best-memory-eval/node/bin/node`，v24.11.0，支持 `node:sqlite` + FTS5）与 TS 编译运行依赖（`$HOME/best-memory-eval/ts-env`，`typescript@5.9.3`、`smol-toml@1.4.2`、`zod@4.0.0`）。`ts_candidate.py` 会在远端 checkout 自动增量编译 `packages/vfs/typescript` 与 `packages/memory/typescript` 并启动 TS 引擎。
+- **优先事项**：优先用 TS 引擎复现并打穿 `qwen38-27b@2.0.1` 在各基准上的真实表现，把 `contracts/coverage.toml` 中的 `[partial]` / `[pending]`（如周期跨轨迹技能归纳、窗口排序、离线/在线去噪）直接在 TS 引擎上落地并验收；历史 Python 回执保留 `engine_runtime` 原身份用于对照，新 TS 回执显式记录 `engine_runtime: "typescript"` 与 `node_version`。
 
 ## 仓库与评估迁移
 

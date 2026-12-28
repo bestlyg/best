@@ -20,6 +20,7 @@ from openai import APIConnectionError, APIStatusError
 
 from best_memory import QWEN_PRESET, BestMemory, builtin_registry, resolve_config
 from best_memory.openai_model import OpenAIModel
+from best_memory.ports import PairScorer
 from best_memory.runtime import EmptyConfig
 from generation_transport import FORMATION_MAX_TOKENS, MODEL_ATTEMPTS, retryable_generation
 from product_baseline import E5PassageMeter, fingerprint
@@ -46,6 +47,12 @@ def arguments(parser):
     mode.add_argument("--candidate-preset", choices=(QWEN_PRESET.name, QWEN_PRESET.key, "recommended", "advanced"))
     mode.add_argument("--candidate-factory", help="Trusted Python factory as module:function")
     parser.add_argument("--candidate-config", type=Path, help="SDK TOML on the evaluation host")
+    parser.add_argument(
+        "--candidate-runtime",
+        choices=("ts", "python"),
+        default=os.environ.get("BEST_MEMORY_CANDIDATE_RUNTIME"),
+        help="Candidate SDK runtime: ts (TypeScript/Node 24) or python",
+    )
     parser.add_argument("--local-archive", action="store_true", help=SUPPRESS)
 
 
@@ -98,6 +105,9 @@ def request(args):
         selection.update(preset=QWEN_PRESET.name, preset_version=QWEN_PRESET.version)
     if local:
         selection["storage"] = "local-per-history-v1"
+    runtime = getattr(args, "candidate_runtime", None) or os.environ.get("BEST_MEMORY_CANDIDATE_RUNTIME")
+    if runtime == "ts":
+        selection["runtime"] = "ts"
     return selection
 
 
@@ -113,7 +123,7 @@ def evaluation(args, selection, *, embedding_sha256=None):
     shared_advanced = selection["factory"] == SHARED_ADVANCED_FACTORY
     if selection["preset"] == QWEN_PRESET.name and args.model != QWEN_PRESET.target_model:
         raise ValueError("The benchmark model differs from the Qwen preset target")
-    if selection["preset"] and (selection["preset"] != "recommended" or selection.get("storage")):
+    if selection.get("runtime") != "ts" and selection["preset"] and (selection["preset"] != "recommended" or selection.get("storage")):
         storage = Path(".") if selection.get("storage") else None
         sdk = asdict(resolve_config(preset=selection["preset"], host_ranker=shared_advanced,
                                     host_scorer=shared_advanced, storage_root=storage, environ={}))
@@ -121,10 +131,10 @@ def evaluation(args, selection, *, embedding_sha256=None):
         if selection.get("storage"):
             config["sdk"] = json.loads(json.dumps(sdk))
     root = Path(__file__).resolve().parents[1]
-    if shared_advanced:
+    if shared_advanced and selection.get("runtime") != "ts":
         config["factory_sha256"] = digest(root / "examples/evaluation_candidate.py")
     git = ["git", "-C", str(root)]
-    if subprocess.check_output([*git, "status", "--porcelain", "--", "src", "benchmarks", "examples"]):
+    if subprocess.check_output([*git, "status", "--porcelain", "--", "src", "typescript/src", "benchmarks", "examples"]):
         raise ValueError("Configured evaluation requires a clean SDK and runner checkout")
     contract = {"track": CONFIGURED, "schema": 2, "config": config, "config_sha256": fingerprint(config),
                 "commit": subprocess.check_output([*git, "rev-parse", "HEAD"], text=True).strip()}
@@ -147,8 +157,9 @@ def assembly_stats(document):
     config = contract["config"]
     selection = config["candidate"]
     assembly = document.get("candidate_assembly") or document["protocol"]["candidate_assembly"]
+    is_ts = selection.get("runtime") == "ts" or assembly.get("engine_runtime") == "typescript"
     preset_matches = True
-    if (selection["preset"] == "advanced" or (selection["preset"] and selection.get("storage"))
+    if not is_ts and (selection["preset"] == "advanced" or (selection["preset"] and selection.get("storage"))
             or "preset_sdk_sha256" in config):
         preset_matches = (assembly["eager_processors"] == ["profile"] if contract["schema"] == 1
                           else config["preset_sdk_sha256"] == assembly["settings_sha256"])
@@ -157,7 +168,7 @@ def assembly_stats(document):
                           and assembly.get("preset") == selection["preset"]
                           and assembly.get("preset_version") == selection["preset_version"]
                           and config["model"] == QWEN_PRESET.target_model)
-    if (bool(assembly["factory_sha256"]) != bool(selection["factory"])
+    if ((not is_ts and bool(assembly["factory_sha256"]) != bool(selection["factory"]))
             or ("factory_sha256" in config and config["factory_sha256"] != assembly["factory_sha256"])
             or not preset_matches
             or any(type(row[key]) is not int or row[key] < 0
@@ -238,6 +249,26 @@ async def open_candidate(args, selection, embedding, client=None, *, model=None,
         embedding.passage_cache = getattr(args, "passage_cache", None)
     if model is None:
         model = MeasuredModel(client, args.model, structured_timeout=getattr(args, "structured_timeout", None))
+    if selection.get("runtime") == "ts":
+        from ts_candidate import TsBestMemoryApp
+
+        if lifecycle is not None:
+            raise ValueError("TypeScript runtime bridge does not support custom Python HTTP lifecycle wrappers")
+        packages_root = Path(__file__).resolve().parents[2]
+        ts_preset = selection["preset"] or QWEN_PRESET.name
+        shared_ranker = selection["factory"] == SHARED_ADVANCED_FACTORY or isinstance(embedding, PairScorer)
+        app = TsBestMemoryApp(
+            packages_root=packages_root,
+            preset=ts_preset,
+            embedding=embedding,
+            model=model,
+            host_ranker=shared_ranker,
+            storage_root=storage_root,
+            config_file=args.candidate_config,
+        )
+        async with app:
+            yield app, model, app.assembly
+        return
     factory_source = None
     if selection["factory"]:
         module, symbol = selection["factory"].split(":")

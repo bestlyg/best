@@ -1,0 +1,205 @@
+"""End-to-end tests for the Python -> TypeScript (Node 24) BestMemory evaluation bridge."""
+
+from __future__ import annotations
+
+from argparse import Namespace
+from datetime import UTC, datetime
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+MEMORY_ROOT = Path(__file__).resolve().parents[1]
+if str(MEMORY_ROOT / "benchmarks") not in sys.path:
+    sys.path.insert(0, str(MEMORY_ROOT / "benchmarks"))
+
+import configured_candidate as candidate
+from best_memory import AccessContext, MemoryRef, Source, SourceRef, SpaceRef, WaitFor
+from best_memory.plugins.experience.feedback import ExecutionFeedback
+from best_memory.ports import EmbeddingModel, PairScorer
+from ts_candidate import TsBestMemoryApp
+
+
+class _FakeEmbeddingAndScorer(EmbeddingModel, PairScorer):
+    def __init__(self) -> None:
+        self.embed_calls = 0
+        self.score_calls = 0
+
+    async def embed(self, texts):
+        self.embed_calls += 1
+        out = []
+        for text in texts:
+            t = text.lower()
+            out.append([
+                1.0 if "aurora" in t else 0.1,
+                1.0 if "release" in t else 0.1,
+                1.0 if "alfworld" in t else 0.1,
+                0.5,
+            ])
+        return out
+
+    async def score(self, query, texts):
+        self.score_calls += 1
+        q_tokens = set(query.lower().split())
+        scores = []
+        for text in texts:
+            overlap = len(q_tokens & set(text.lower().split()))
+            scores.append(min(1.0, 0.2 + 0.3 * overlap))
+        return scores
+
+
+class _FakeModel:
+    def __init__(self) -> None:
+        self.calls = 0
+
+    async def complete(self, system: str, prompt: str) -> str:
+        self.calls += 1
+        return "ok"
+
+    async def complete_json(self, system: str, prompt: str, schema: dict) -> dict:
+        self.calls += 1
+        return {
+            "facts": [
+                {
+                    "predicate": "preference",
+                    "value": "uses pnpm run test:memory before release",
+                    "quote": "release uses pnpm run test:memory",
+                }
+            ]
+        }
+
+    async def generate(self, task: str, input_data):
+        self.calls += 1
+        return {"ok": True}
+
+
+class TsCandidateBridgeTests(unittest.IsolatedAsyncioTestCase):
+    async def test_ts_bridge_observe_recall_storage_and_execution(self) -> None:
+        packages_root = MEMORY_ROOT.parent
+        embedding = _FakeEmbeddingAndScorer()
+        model = _FakeModel()
+        with tempfile.TemporaryDirectory(prefix="ts-bridge-test-") as tmp:
+            storage_root = Path(tmp) / "store"
+            app = TsBestMemoryApp(
+                packages_root=packages_root,
+                preset="qwen38-27b",
+                embedding=embedding,
+                model=model,
+                host_ranker=True,
+                storage_root=storage_root,
+            )
+            async with app:
+                self.assertEqual(app.assembly["engine_runtime"], "typescript")
+                self.assertEqual(app.assembly["preset"], "qwen38-27b")
+                self.assertEqual(app.assembly["preset_version"], "2.0.1")
+                self.assertIn("execution_memory", app.runtime.ports)
+
+                space = SpaceRef("eval", "ts-smoke")
+                access = AccessContext("eval", "user", frozenset({space}), frozenset({space}))
+                now = datetime(2026, 12, 28, 3, 0, tzinfo=UTC)
+                sources = [
+                    Source(
+                        ref=SourceRef(space, "inline", "turn-1", "1"),
+                        locator={"session": "s1", "ordinal": 0},
+                        speaker="user",
+                        occurred_at=now,
+                        text="Project aurora release uses pnpm run test:memory for verification.",
+                    ),
+                    Source(
+                        ref=SourceRef(space, "inline", "turn-2", "1"),
+                        locator={"session": "s1", "ordinal": 1},
+                        speaker="assistant",
+                        occurred_at=now,
+                        text="Understood, project aurora release gate runs pnpm run test:memory.",
+                    ),
+                ]
+                receipts = await app.engine.observe(access, space, sources, wait_for=WaitFor.INDEXED)
+                self.assertGreaterEqual(len(receipts), 2)
+                self.assertTrue(any(isinstance(r.ref, MemoryRef) for r in receipts))
+                self.assertGreater(model.calls, 0)
+                self.assertGreater(embedding.embed_calls, 0)
+
+                hits = await app.engine.recall(
+                    access,
+                    "What does project aurora release use?",
+                    budget=8000,
+                    limit=10,
+                )
+                self.assertTrue(hits)
+                self.assertTrue(any("aurora" in h.text.lower() for h in hits))
+                self.assertGreater(embedding.score_calls, 0)
+
+                # Store proxy & execution completion work across the bridge (real tool trajectory format)
+                candidates = await app.engine.store.candidates(access)
+                self.assertGreaterEqual(len(candidates), 2)
+                traj_sources = [
+                    Source(
+                        ref=SourceRef(space, "inline", "act-1", "1"),
+                        locator={"session": "s2", "ordinal": 0},
+                        speaker="user",
+                        occurred_at=now,
+                        text='{"role":"user","content":"Verify aurora release"}',
+                    ),
+                    Source(
+                        ref=SourceRef(space, "inline", "act-2", "1"),
+                        locator={"session": "s2", "ordinal": 1},
+                        speaker="assistant",
+                        occurred_at=now,
+                        text='{"role":"assistant","tool_calls":[{"id":"c1","function":{"name":"run","arguments":"pnpm test"}}]}',
+                    ),
+                    Source(
+                        ref=SourceRef(space, "inline", "act-3", "1"),
+                        locator={"session": "s2", "ordinal": 2},
+                        speaker="tool",
+                        occurred_at=now,
+                        text='{"role":"tool","tool_call_id":"c1","content":"all tests passed"}',
+                    ),
+                    Source(
+                        ref=SourceRef(space, "inline", "act-4", "1"),
+                        locator={"session": "s2", "ordinal": 3},
+                        speaker="system",
+                        occurred_at=now,
+                        text="Task succeeded",
+                    ),
+                ]
+                await app.engine.observe(access, space, traj_sources, wait_for=WaitFor.ACCEPTED)
+                exec_mem = app.runtime.unique("execution_memory")
+                trace_receipt = await exec_mem.complete(
+                    app.engine,
+                    access,
+                    [traj_sources[0].ref, traj_sources[1].ref, traj_sources[2].ref],
+                    task_intent="Verify aurora release",
+                    feedback=ExecutionFeedback(
+                        execution_id="exec-1",
+                        succeeded=True,
+                        observations=(traj_sources[3].ref,),
+                    ),
+                )
+                self.assertIsNotNone(trace_receipt)
+
+            self.assertTrue((storage_root / "memory.node.sqlite3").is_file())
+            self.assertTrue((storage_root / "vectors.node.sqlite3").is_file())
+
+    async def test_open_candidate_routes_to_ts_runtime(self) -> None:
+        embedding = _FakeEmbeddingAndScorer()
+        model = _FakeModel()
+        args = Namespace(
+            candidate_preset="qwen38-27b",
+            candidate_factory=None,
+            candidate_config=None,
+            candidate_runtime="ts",
+            local_archive=False,
+            model="qwen38_27b_junlian_tp4",
+            budget=8000,
+            limit=12,
+        )
+        selection = candidate.request(args)
+        self.assertEqual(selection["runtime"], "ts")
+        async with candidate.open_candidate(args, selection, embedding, model=model) as (app, _, assembly):
+            self.assertEqual(assembly["engine_runtime"], "typescript")
+            self.assertEqual(assembly["preset"], "qwen38-27b")
+            self.assertEqual(assembly["preset_version"], "2.0.1")
+
+
+if __name__ == "__main__":
+    unittest.main()

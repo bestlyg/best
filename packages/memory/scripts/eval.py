@@ -400,6 +400,12 @@ def main():
     candidate.add_argument("--candidate-preset", help="主候选默认 qwen38-27b，可指定名称@版本")
     candidate.add_argument("--candidate-factory", help="宿主 Python 工厂，格式 module:function")
     parser.add_argument("--candidate-config", type=Path, help="已提交仓库内的 SDK TOML，或运行主机绝对路径")
+    parser.add_argument(
+        "--candidate-runtime",
+        choices=("ts", "python"),
+        default=os.environ.get("BEST_MEMORY_CANDIDATE_RUNTIME", "ts"),
+        help="被测记忆引擎运行时，默认 ts（TypeScript / Node 24），可显式指定 python 复现历史基线",
+    )
     parser.add_argument("--candidate-freeze", type=Path, help="运行主机已核验的统一 Advanced 装配清单")
     parser.add_argument("--candidate-http", action="store_true", help="以真实 HTTP 运行自定义 Omni 对话候选")
     parser.add_argument("--base-url", default=os.getenv("MODEL_ENDPOINT"))
@@ -524,6 +530,8 @@ def main():
         native += ["--candidate-preset", args.candidate_preset]
     if args.candidate_factory:
         native += ["--candidate-factory", args.candidate_factory]
+    if args.candidate_runtime:
+        native += ["--candidate-runtime", args.candidate_runtime]
     revision = subprocess.check_output(["git", "-C", REPO, "rev-parse", "HEAD"], text=True).strip()
     if args.candidate_config:
         try:
