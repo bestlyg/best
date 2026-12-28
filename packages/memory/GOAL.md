@@ -47,6 +47,7 @@
 
 - LoCoMo 的 TypeScript `qwen38-27b@2.0.1`（`950d17e`）在 24 同批原生对照的已评分部分领先。MemOS OSS 主对照已评分 **54/152** 对，共同有效 **43** 对，**36/43 对 34/43**（**+4.65** 个百分点，6 胜、33 平、4 负）。Counterparts Conan 已评分 **106/330** 对，共同有效 **102** 对，**92/102 对 87/102**（**+4.90** 个百分点，9 胜、89 平、4 负）。两个冻结批次仍在评分。[独立复核与回执](benchmarks/monorepo-migration.md#复核进行中的两项原生评分)
 - InfBench 的原生 MemOS OSS 检索暂有 **3/100** 题落盘。24 用冻结的 `--limit 160` 离线复核，3 条检索的出站查询、共享模型与存储收件均满足配对条件。TypeScript 摘要树与 MemOS OSS 的原生答题已启动，两个全量配对继续等待检索。候选和竞品评分待结算。检索快照 `ts-infbench-memos-verified-prefix.bnRA3zBA/retrieval.json` SHA-256 为 `2314059aaf7997050a83ec2a1e163d15aa2b936ae54a3ff5719080c31d867177`。[阶段配对入口](benchmarks/README.md#单独采集-memoryagentbench-的原生-memos-对照)
+- EventQA 原生 MemOS OSS 冒烟已结算 **2/3** 题，两题均有效。TypeScript `qwen38-27b@2.0.1`（`7e51c63`）与原生 MemOS OSS 均为 **2/2**，逐题 **0 胜、2 平、0 负**。两臂同环境重新作答，四份原生回执均已独立复核。[阶段回执](benchmarks/monorepo-migration.md#eventqa-首批原生-memos-配对)
 
 以下完整范围、竞品池覆盖及独立留出要求用于对外宣称榜单最优和跨任务发布验收。项目内判定不需要等待这些步骤。
 

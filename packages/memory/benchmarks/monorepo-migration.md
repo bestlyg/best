@@ -619,6 +619,22 @@ python3 benchmarks/native_slice_ledger.py --coverage --paired-test --missing-pai
 - 在线召回 P50 / P95 / P99 为 3,349.37 / 4,564.58 / 5,413.01 ms。独立复判覆盖两臂 1,000/1,000 项。
 - 原生回执 `candidate/eventqa-full.json` SHA-256 为 `664d68e99a71d32523f83b1db1c4038ec009d460498b1e98d19b506685f8a1ca`，独立复判 `candidate/independent-native.json` 为 `54c061dee01aab5ad760cfd42bcc78cd6530bfef1947b8ec732bc952dd26296d`。
 
+#### EventQA 首批原生 MemOS 配对
+
+24 从原来冻结的三题 `l2-3` 冒烟中固定最先落盘的两条原生 MemOS OSS 检索。两题来自不同公开开发历史。候选使用上述 TypeScript `qwen38-27b@2.0.1`（`7e51c63`）已归档的入模正文，从 SQLite 版本重新读取全部已交付证据，逐字核对原文和官方请求。MemOS OSS 保留真实出站查询、存储及共享辅助收件。两臂重新在同一 Qwen 网关用原生作答模板、40 token 上限及 SubEM 评分。
+
+**2/2** 对共同有效，两臂均为 **2/2**，逐题 **0 胜、2 平、0 负**。独立复核复算全部 **4** 份原生答题与判分。原冒烟第三题仍在取证，500 题与原生 MemOS OSS 的对照待结算。
+
+回执目录 `ts-eventqa-native-memos-archive-prefix.WyoXBPsT`。检索快照 `retrieval.json` SHA-256 为 `e3ca1580e773f4ad0375c892f9340d65996415408fe43db03c3ae71fab4f7fef`，原生回执 `native.json` 为 `576a7af8abf2864f81873f7a4f3b6bf885479982df0bd01d734f73105bded553`，独立复核 `verified.json` 为 `592cd4fcc38df64ecf38823346fd66c507e3cbb980eb3244cb399f8b9a73b5e8`。
+
+### InfBench 摘要树归档与原生检索的分块复核（2026-12-28）
+
+24 用 TypeScript `29901d2` 的原始依赖复算了与本轮 MemOS OSS 前缀重合的三份公开开发历史，六份历史原生判分均一致。该树归档对应检索上限 **10** 条、裁判输出上限 **4,096** token。本轮同环境 MemOS 配对冻结上限为 **160** 条和 **8,192** token。
+
+使用同一套官方分块代码、相同数据和 tokenizer 资源，分别用两批各自的依赖重建三份历史。归档环境 `nltk 3.10.4` 的分块内容与本轮 MemOS 取证在 **2/3** 份历史上不同，三个历史的分块条数仍分别为 **95、22、58**。本轮取证环境 `nltk 3.9.1` 重建的 **3/3** 份历史 SHA-256 与实际写入收件相同。本轮继续使用单独形成的摘要树进行原生评分。
+
+`ts-infbench-native-tree-archive-validated.As7oU5OJ/original-verified.json` SHA-256 为 `e17917ccc365e5541edd3c318d9e7fe16abb8bf72441fac0af89e41a56c3945c`。同目录的 `archived-chunks.json` 为 `0182f105059f97db0d7b38a9ee9c235e964263e1a7a61e5c383e8cd9dcaa7959`，`native-chunks.json` 为 `6fa75059ff66f51c159528c740f618f1f91c044ba7c24cb3f5ec4b44657a72d6`。
+
 ### TypeScript FactCon 32K 单跳开发池结算（2026-12-28）
 
 在 24 上以提交 `7ef2424` 运行 Node v24.11.0 上的内置 `qwen38-27b@2.0.1`。同批原生 agentmemory 与候选共享辅助模型、生成限流、冻结题单和原生 SubEM 判分。100 道题来自一份公开开发历史。候选设置指纹为 `03f954c199f8375233e930350b2ba508031e01419988216bd447c6d565ba249f`。
