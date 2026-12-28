@@ -407,6 +407,8 @@ uv run --no-project scripts/eval.py --remote liyigang@192.168.110.24 \
 
 全量取证仍在进行时，可先将原子写入的 `retrieval.json` 复制到独立目录，再在原 `dev-pool` 配对命令中传入 `--memos-reference <快照> --memos-reference-prefix N`。运行器按完整题单计算两臂答题顺序，只评分最先落盘的 N 题。阶段回执保留完整计划、前缀长度与快照摘要。离线复核使用 `--development-screen` 和同一快照。要评估完整面板时使用完整检索收件和新的输出路径。
 
+前 K 题已派发给其他批次时，追加 `--memos-reference-offset K`，在新的输出目录仅评分第 K+1 到第 N 题。原生检索回执仍须覆盖完整的 N 题前缀，离线复核会核对完整题序、该区间和每题原两臂的先行顺序。
+
 直接运行原生入口产生的单份 MemoryAgentBench 开发筛选回执，可以用 `merge_memoryagentbench_shards.py --development-screen --regrade …` 独立复核。该入口核对冻结抽样、确切题序和全部已选题，按原始判分计算共同有效分母。启用了逐题归档时，同时核对候选的实际入模请求。完整面板的分片汇总沿用原有门槛。
 
 对同一份原生 MemOS 回执也可用 `--candidate ts-ordered-tree` 做树形摘要配对。省去配置候选的 `--candidate-factory`、`--candidate-preset`、`--local-archive` 和 `--record-candidate-delivery`，其余冻结题单、共享模型和预算参数保持一致。候选只读取原始文档块形成有序摘要，MemOS 继续使用原生检索。两臂沿用官方答题与判分，独立复核可从原文和摘要生成收件重建候选的入模正文。这一结果按 TypeScript 树摘要研究配置记录。

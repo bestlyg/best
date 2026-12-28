@@ -35,7 +35,7 @@ from benchmark_env import execution_environment
 from product_baseline import EVIDENCE_PROFILES, PAIRED_EVIDENCE, PRODUCT, evaluation, fingerprint, selection_digest
 from passage_choices import choice_record, replay_passage_choice
 from benchmark_order import ARM_ORDER, candidate_first_questions, hash_key
-from memoryagentbench_memos import prepare_reference, reference_inputs
+from memoryagentbench_memos import checkpoint_slice, prepare_reference, reference_inputs
 from memoryagentbench_summary import JUDGE_RUNTIME, SUMMARY_METRIC, SummaryJudge
 from memoryagentbench_tree import TREE_PROFILES, TS_TREE, SummaryJournal, build_tree, tree_protocol
 from omni_dialogue import (
@@ -825,6 +825,8 @@ def main():
     parser.add_argument("--memos-reference", type=Path, help="Previously collected native MemOS retrieval.json")
     parser.add_argument("--memos-reference-prefix", type=int, metavar="QUESTIONS",
                         help="Score the first QUESTIONS from an immutable MemOS retrieval checkpoint")
+    parser.add_argument("--memos-reference-offset", type=int, default=0, metavar="QUESTIONS",
+                        help="Skip this many already dispatched questions within the frozen MemOS prefix")
     parser.add_argument("--agentmemory-url", help="Loopback endpoint of the native agentmemory reference")
     parser.add_argument("--agentmemory-runtime", type=Path, help="Sanitized runtime manifest for the reference service")
     parser.add_argument("--agentmemory-control", type=Path, help="Verified full development receipt for native agentmemory")
@@ -861,9 +863,9 @@ def main():
     shared_native = args.factcon_agentmemory_runtime is not None
     native_memos = args.baseline == MEMOS
     native_tree = native_memos and args.candidate == TS_TREE
-    if args.memos_reference_prefix is not None and (
+    if (args.memos_reference_prefix is not None or args.memos_reference_offset) and (
         not native_memos or not args.memos_reference or args.screen != "dev-pool" or args.smoke or args.freeze_only
-        or args.memos_reference_prefix < 1
+        or args.memos_reference_prefix is None or not 0 <= args.memos_reference_offset < args.memos_reference_prefix
     ):
         parser.error("A MemOS reference prefix requires a frozen development pool and a positive checkpoint length")
     if native_memos:
@@ -1098,6 +1100,7 @@ def main():
     candidate_first = candidate_first_questions(selected if args.screen else panel["panels"][args.split], args.seed)
     memos = None
     if native_memos:
+        window = checkpoint_slice(args.memos_reference_prefix, args.memos_reference_offset, len(selected))
         histories, queries = reference_inputs(cases, selected, config, official)
         memos = asyncio.run(prepare_reference(args, protocol, histories, queries))
         if args.memos_prefetch_only:
@@ -1105,8 +1108,7 @@ def main():
             print(json.dumps({"kind": "native-memos-retrieval", "planned": len(queries), "ready": len(ready),
                               "excluded": len(rejected), **protocol["memos"]}), flush=True)
             return
-        if args.memos_reference_prefix is not None:
-            selected = selected[:args.memos_reference_prefix]
+        selected = selected[window]
     asyncio.run(run(args, config, cases, selected, protocol, official, candidate_first, memos=memos))
     if shared_native or (args.shared_auxiliary and (args.save_snapshots or args.compare_from)):
         from merge_memoryagentbench_shards import regrade

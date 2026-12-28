@@ -44,7 +44,14 @@ def reference_inputs(cases, selected, config, official):
     return histories, {tuple(key): queries[tuple(key)] for key in selected}
 
 
-def read_reference(path, contract, histories, queries, spec, *, expected_sha=None, prefix=None):
+def checkpoint_slice(prefix, offset, available):
+    if (type(offset) is not int or offset < 0 or (prefix is None and offset)
+            or (prefix is not None and (type(prefix) is not int or not offset < prefix <= available))):
+        raise ValueError("Native MemOS receipt does not cover the frozen question prefix")
+    return slice(offset, prefix)
+
+
+def read_reference(path, contract, histories, queries, spec, *, expected_sha=None, prefix=None, offset=0):
     from answer_dialogue_memos import MEMOS_RECALL_INPUT, comparison_plan
 
     raw = path.read_bytes()
@@ -62,20 +69,20 @@ def read_reference(path, contract, histories, queries, spec, *, expected_sha=Non
         if saved_contract.keys() - contract.keys():
             differences.append("unexpected fields")
         raise ValueError(f"MemOS history or model contract changed ({', '.join(differences)})")
+    window = checkpoint_slice(prefix, offset, len(record["rows"]))
     if prefix is not None:
         planned = list(queries)
         published = [(row["case"], row["index"]) for row in record["rows"]]
-        if (type(prefix) is not int or not 0 < prefix <= len(published)
-                or published != planned[:len(published)]):
+        if published != planned[:len(published)]:
             raise ValueError("Native MemOS receipt does not cover the frozen question prefix")
         # The worker can publish one new history before answering its first query.
         written = set(record["histories"])
         if not {case for case, _ in published} <= written <= {case for case, _ in planned[:len(published) + 1]}:
             raise ValueError("Native MemOS published histories differ from the frozen prefix")
-        queries = {key: queries[key] for key in planned[:prefix]}
+        queries = {key: queries[key] for key in planned[window]}
         histories = {case: histories[case] for case in dict.fromkeys(case for case, _ in queries)}
         record["histories"] = {case: record["histories"][case] for case in histories}
-        record["rows"] = record["rows"][:prefix]
+        record["rows"] = record["rows"][window]
     plan, excluded = comparison_plan(record, contract, queries, histories, spec)
     if not record["worker"].get("environment", {}).get("host"):
         raise ValueError("The native MemOS worker did not record its host")
@@ -103,12 +110,15 @@ async def prepare_reference(args, protocol, histories, queries):
         await retrieve(Namespace(output=destination, worker=args.memos_worker, worker_audit=args.memos_worker_audit),
                        histories, queries, contract)
     prefix = getattr(args, "memos_reference_prefix", None)
-    ready, rejected, sha, host = read_reference(path, contract, histories, queries, spec, prefix=prefix)
+    offset = getattr(args, "memos_reference_offset", 0)
+    ready, rejected, sha, host = read_reference(path, contract, histories, queries, spec, prefix=prefix, offset=offset)
     matched = host == protocol["execution_environment"]["host"]
     if not matched or not ready:
         raise ValueError("Native MemOS requires eligible retrievals on the same evaluation host")
     protocol["memos"] = {"adapter": REFERENCE_VERSION, "retrieval_sha256": sha, "host": host,
-                         "queries": fingerprint([list(key) for key in list(queries)[:prefix]])}
+                         "queries": fingerprint([list(key) for key in list(queries)[offset:prefix]])}
     if prefix is not None:
         protocol["memos"]["prefix_questions"] = prefix
+    if offset:
+        protocol["memos"]["prefix_offset"] = offset
     return ready, rejected

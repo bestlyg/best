@@ -20,7 +20,7 @@ from best_memory.text import SPAN_SEPARATOR
 from benchmark_order import check_arm_order
 from configured_candidate import CONFIGURED, assembly_stats
 from local_evaluation import read_archived_question
-from memoryagentbench_memos import read_reference, reference_inputs, reference_protocol
+from memoryagentbench_memos import checkpoint_slice, read_reference, reference_inputs, reference_protocol
 from memoryagentbench_summary import SUMMARY_METRIC, SavedSummaryJudge
 from memoryagentbench_tree import TREE_PROFILES, SummaryJournal, build_tree
 from official_memoryagentbench import (
@@ -50,7 +50,8 @@ def merge(paths, panel, split, *, development_screen=False):
         receipt = json.loads(path.read_text())
         protocol = receipt["protocol"]
         index = protocol["shard_index"]
-        prefix = protocol.get("memos", {}).get("prefix_questions")
+        memos = protocol.get("memos", {})
+        prefix, offset = memos.get("prefix_questions"), memos.get("prefix_offset", 0)
         if development_screen:
             screen = protocol.get("screening", {})
             units = screen.get("units", [])
@@ -60,11 +61,11 @@ def merge(paths, panel, split, *, development_screen=False):
                 raise ValueError("Development screen differs from its frozen panel")
             selected = units
             scored_units = units
+        window = checkpoint_slice(prefix, offset, len(selected))
         if prefix is not None:
-            if (not development_screen or MEMOS not in protocol["arms"] or screen.get("tier") != "dev-pool"
-                    or type(prefix) is not int or not 0 < prefix <= len(selected)):
+            if not development_screen or MEMOS not in protocol["arms"] or screen.get("tier") != "dev-pool":
                 raise ValueError("Native MemOS checkpoints require explicit development regrading")
-            scored_units = selected[:prefix]
+            scored_units = selected[window]
         expected = context_shard(selected, count, index)
         expected_ids = set(map(tuple, expected if prefix is None else scored_units))
         actual = {(row["case"], row["index"]): row for row in receipt["rows"]}
@@ -324,25 +325,26 @@ def regrade(protocol, rows, upstream, config_path, dataset, *, planning_audit=No
         pairs = [(row["case"], row["index"]) for row in rows]
         present = set(pairs)
         metadata = protocol["memos"]
-        prefix = metadata.get("prefix_questions")
+        prefix, offset = metadata.get("prefix_questions"), metadata.get("prefix_offset", 0)
         screening = protocol.get("screening", {})
         units = screening.get("units", pairs)
+        window = checkpoint_slice(prefix, offset, len(units))
         if prefix is None:
             selection = [key for key in units if tuple(key) in present]
         else:
-            if (screening.get("tier") != "dev-pool" or type(prefix) is not int or not 0 < prefix <= len(units)
-                    or protocol["questions"] != len(units) or len(pairs) != prefix
-                    or present != set(map(tuple, units[:prefix]))):
+            subset = units[window]
+            if (screening.get("tier") != "dev-pool" or protocol["questions"] != len(units)
+                    or len(pairs) != len(subset) or present != set(map(tuple, subset))):
                 raise ValueError("Native scores do not cover the frozen MemOS checkpoint")
             check_arm_order(protocol["arm_order"], rows, units, protocol["arm_order_seed"], protocol["arms"])
             selection = units
         histories, queries = reference_inputs(cases, selection, config, official)
         path = memos_reference or (local_receipt.with_suffix(".memos") / "retrieval.json" if local_receipt else None)
-        if path is None or metadata["queries"] != fingerprint([list(key) for key in list(queries)[:prefix]]):
+        if path is None or metadata["queries"] != fingerprint([list(key) for key in list(queries)[window]]):
             raise ValueError("Native MemOS replay requires the original retrieval receipt and query order")
         memos_ready, memos_rejected, _, host = read_reference(
             path, reference_protocol(protocol), histories, queries, AuxiliaryModels.load(DEFAULT_PATH),
-            expected_sha=metadata["retrieval_sha256"], prefix=prefix,
+            expected_sha=metadata["retrieval_sha256"], prefix=prefix, offset=offset,
         )
         if host != metadata["host"] or host != protocol["execution_environment"]["host"]:
             raise ValueError("Native MemOS worker host differs from the frozen evaluation")
