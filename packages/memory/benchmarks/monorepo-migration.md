@@ -867,10 +867,12 @@ TypeScript 内置 `qwen38-27b@2.0.1`（`950d17e`）完成冻结的八份公开�
 
 | 原生竞品 | 已评分 / 计划 | 共同有效 | 无效 | TypeScript | 原生竞品 | 差值（百分点） | 胜 / 平 / 负 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| MemOS OSS（项目主对照） | 54 / 152 | 43 | 11 | 36/43（83.72%） | 34/43（79.07%） | +4.65 | 6 / 33 / 4 |
-| Counterparts Conan | 106 / 330 | 102 | 4 | 92/102（90.20%） | 87/102（85.29%） | +4.90 | 9 / 89 / 4 |
+| MemOS OSS（项目主对照） | 80 / 152 | 64 | 16 | 56/64（87.50%） | 54/64（84.38%） | +3.13 | 7 / 52 / 5 |
+| Counterparts Conan | 150 / 330 | 145 | 5 | 133/145（91.72%） | 126/145（86.90%） | +4.83 | 12 / 128 / 5 |
 
-两项分别核对 **95** 和 **208** 份答题收件。`ts-locomo-counterparts-native-checkpoint.3a9H8loH` 保存两份原始回执快照及复核脚本。`memos-verified.json` SHA-256 为 `fee172b55dc5fa75b03aa754540a3217a721ef4cec3c249e44024447dbfc9a2b`，`counterparts-verified.json` SHA-256 为 `38a723a2ae92a8d08859d22337403faa319eae260a480d52b6460462688384df`。评分沿用各自冻结的题序继续执行。
+两项分别核对 **143** 和 **295** 份答题收件。按所有已评分题计算，保留无效配对中单侧已知成绩后，候选净差可落在 **0 至 +22.50**、**+2.67 至 +6.67** 个百分点。这个范围覆盖已评分题中未知判分可能造成的变化。评分沿用各自冻结的题序继续执行。
+
+`ts-locomo-paired-checkpoint.RNS8ClFq` 保存两份原始回执快照及复核脚本。`memos-verified.json` SHA-256 为 `40900d67f09cfaf8800659dadee00e97b5d8b6b45f90848e870741f31244316b`，`counterparts-verified.json` 为 `40df61c40ee9bfdb0cd3912a7c7c2cde8f227539f248d207cf09422edef879bc`。上一轮 **54** 和 **106** 道的快照见 `ts-locomo-counterparts-native-checkpoint.3a9H8loH`。
 
 ## 下一步
 
