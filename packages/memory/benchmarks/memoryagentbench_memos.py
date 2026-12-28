@@ -56,6 +56,12 @@ def read_reference(path, contract, histories, queries, spec, *, expected_sha=Non
         raise ValueError("Native MemOS requires actual outgoing query receipts")
     if record["worker"].get("storage_audit") != STORAGE_AUDIT:
         raise ValueError("Native MemOS requires Qdrant storage receipts")
+    saved_contract = record["protocol"]
+    if saved_contract != contract:
+        differences = [key for key in sorted(contract) if key not in saved_contract or saved_contract[key] != contract[key]]
+        if saved_contract.keys() - contract.keys():
+            differences.append("unexpected fields")
+        raise ValueError(f"MemOS history or model contract changed ({', '.join(differences)})")
     if prefix is not None:
         planned = list(queries)
         published = [(row["case"], row["index"]) for row in record["rows"]]

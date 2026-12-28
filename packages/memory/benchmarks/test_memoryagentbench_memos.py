@@ -38,7 +38,7 @@ def test_native_memos_receives_only_original_passages_and_raw_queries(monkeypatc
 def test_native_memos_reference_requires_outgoing_query_proof_and_unchanged_receipt(tmp_path, monkeypatch):
     path = tmp_path / "retrieval.json"
     row = {"case": "a", "index": 0, "context": "memory"}
-    receipt = {"worker": {"environment": {"host": "T440-24"}}, "rows": [row]}
+    receipt = {"protocol": {}, "worker": {"environment": {"host": "T440-24"}}, "rows": [row]}
     path.write_text(json.dumps(receipt))
     with pytest.raises(ValueError, match="outgoing query"):
         read_reference(path, {}, {}, {}, None)
@@ -114,7 +114,7 @@ def test_memos_reference_can_be_reused_without_a_worker_only_for_the_frozen_inpu
 
     with pytest.raises(ValueError, match="original question"):
         asyncio.run(prepare_reference(args, protocol, histories, {("case", 0): ((None, "changed"), "")}))
-    with pytest.raises(ValueError, match="history or model contract changed"):
+    with pytest.raises(ValueError, match=r"history or model contract changed \(limit\)"):
         asyncio.run(prepare_reference(args, {**protocol, "limit": 8}, histories, queries))
     with pytest.raises(ValueError, match="same evaluation host"):
         asyncio.run(prepare_reference(
