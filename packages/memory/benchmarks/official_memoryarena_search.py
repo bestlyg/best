@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-from contextlib import ExitStack, contextmanager, redirect_stdout
+from contextlib import ExitStack, contextmanager, redirect_stdout, nullcontext
 import getpass
 from hashlib import sha256
 from importlib.metadata import version
@@ -32,6 +32,8 @@ from unittest.mock import patch
 
 from best_memory.plugins.retrieval.spans import CoverageSpanSelector
 from benchmark_env import execution_environment
+from generation_gate import GenerationGate
+from generation_transport import Gateway as MemoryGateway
 from onnx_embedding import LocalE5
 from local_evaluation import write_json
 from browsecomp_search_index import BrowseCompSearchIndex, SHARD_PATHS, digest
@@ -154,9 +156,10 @@ def bound_agent_context(messages, tools, tokenizer):
 class Gateway:
     """转接网关的 Chat Completions，保持原生工具和裁判消息。"""
 
-    def __init__(self, client, tokenizer):
+    def __init__(self, client, tokenizer, generation_gate=None):
         self.client = client
         self.tokenizer = tokenizer
+        self.generation_gate = generation_gate
         self.judge_outputs = []
         self.agent_inputs = []
         self.last_rejection = None
@@ -168,9 +171,10 @@ class Gateway:
         from openai import APIStatusError
 
         try:
-            return self.client.chat.completions.create(
-                **request, extra_body={"chat_template_kwargs": {"enable_thinking": False}},
-            )
+            with (self.generation_gate.request() if self.generation_gate else nullcontext()):
+                return self.client.chat.completions.create(
+                    **request, extra_body={"chat_template_kwargs": {"enable_thinking": False}},
+                )
         except APIStatusError as error:
             payload = error.body.get("error", error.body) if isinstance(error.body, dict) else {}
             reason = payload.get("message") if isinstance(payload, dict) else payload
@@ -521,6 +525,9 @@ def run(args, selected, protocol):
         save(args.output, receipt)
 
     key = os.environ.get("BEST_MEMORY_API_KEY") or getpass.getpass("Model API key: ")
+    gate = GenerationGate(args.generation_gate) if args.generation_gate else None
+    if gate:
+        gate.metrics = args.output.with_suffix(".generation.jsonl")
     with (asyncio.Runner() as runtime,
           OpenAI(base_url=args.base_url, api_key=key, timeout=180, max_retries=MODEL_RETRIES) as client,
           ExitStack() as cleanup):
@@ -528,8 +535,8 @@ def run(args, selected, protocol):
         if selection:
             model_client = AsyncOpenAI(base_url=args.base_url, api_key=key, timeout=180, max_retries=0)
             cleanup.callback(lambda: runtime.run(model_client.close()))
-            host = args, selection, model_client
-        gateway = Gateway(client, tokenizer)
+            host = args, selection, MemoryGateway(model_client, args.model, gate) if gate else model_client
+        gateway = Gateway(client, tokenizer, gate)
         handler = agent.SearchToolHandler(SearchToolIndex(runtime, index, base), k=10, include_get_document=False)
         handler.snippet_max_tokens, handler.tokenizer = 512, tokenizer
         for group in selected:
@@ -547,6 +554,8 @@ def run(args, selected, protocol):
             def run_arm(name):
                 nonlocal assembly
                 gateway.last_rejection = None
+                if host and gate:
+                    host[2].audit.clear()
                 root = native_root / case / name
                 root.mkdir(parents=True, exist_ok=True)
                 attempt = Path(mkdtemp(prefix="run-", dir=root))
@@ -626,6 +635,7 @@ def main():
         parser.add_argument(f"--{name}", required=True, type=Path)
     parser.add_argument("--base-url", required=True)
     parser.add_argument("--model", required=True)
+    parser.add_argument("--generation-gate", type=Path, help="Use the shared model request limit")
     parser.add_argument("--baseline", choices=BASELINES, default=ARMS[0])
     parser.add_argument("--memory-profile", choices=(*MEMORY_PROFILES, configured.CONFIGURED), default=MEMORY_PROFILES[0])
     parser.add_argument("--split", default="dev", choices=("dev", "holdout"))
@@ -659,6 +669,8 @@ def main():
         parser.error("Positive memory budgets and a development-only smoke are required")
     args.upstream = args.upstream.resolve()
     args.panels = args.panels.resolve()
+    if args.generation_gate and not (args.generation_gate / "limit").is_file():
+        parser.error("Progressive Search requires an initialized generation gate")
     if subprocess.check_output(["git", "-C", str(args.upstream), "rev-parse", "HEAD"], text=True).strip() != UPSTREAM:
         raise ValueError("Unexpected official MemoryArena commit")
     if subprocess.check_output(["git", "-C", str(args.upstream), "diff", "HEAD", "--name-only"], text=True).strip():
@@ -694,6 +706,8 @@ def main():
         "model_retries": MODEL_RETRIES, "query_char_limit": QUERY_CHAR_LIMIT,
         "agent_input_budget": AGENT_INPUT_BUDGET, "omitted_tool_result": OMITTED_TOOL_RESULT,
     }
+    if args.generation_gate:
+        protocol["generation_gate"] = GenerationGate(args.generation_gate).identity
     if args.evidence_plugin:
         # 两侧从同一份产品契约独立派生。只允许登记过的单因素窗口对照。
         contract = development(protocol["evaluation"], session_order=False, evidence_plugin=args.compare_from)

@@ -774,7 +774,7 @@ def main():
     ):
         parser.error("Travel validation probe requires a fresh quick closing-step pair and archived SDK factory")
     if args.generation_gate and (not args.panels
-                                 or set(args.panels) - {*DIALOGUE, *MAB, *INTERACTIVE, "travel", "shopping"}
+                                 or set(args.panels) - {*DIALOGUE, *MAB, *INTERACTIVE, "travel", "shopping", "search"}
                                  or (set(args.panels) & {*INTERACTIVE, "travel", "shopping"}
                                      and not args.auxiliary_config)
                                  or args.evidence_only or not (args.generation_gate / "limit").is_file()):

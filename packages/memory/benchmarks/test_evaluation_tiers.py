@@ -4874,6 +4874,37 @@ class EvaluationTierTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     verify_scope(doc, "search", ["--panels", root])
 
+    def test_search_model_calls_hold_shared_admission(self):
+        from contextlib import contextmanager
+        from types import SimpleNamespace
+
+        from official_memoryarena_search import Gateway
+
+        calls = []
+        response = object()
+
+        @contextmanager
+        def admit():
+            calls.append("acquired")
+            try:
+                yield
+            finally:
+                calls.append("released")
+
+        def request(**kwargs):
+            self.assertEqual(calls[-1], "acquired")
+            calls.append(kwargs)
+            return response
+
+        client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=request)))
+        gate = SimpleNamespace(request=admit)
+        gateway = Gateway(client, None, gate)
+        sent = {"model": "fixture", "messages": [{"role": "user", "content": "query"}], "max_tokens": 100}
+        for stage in ("agent", "judge"):
+            self.assertIs(gateway.complete(stage, **sent), response)
+        expected = dict(sent, extra_body={"chat_template_kwargs": {"enable_thinking": False}})
+        self.assertEqual(calls, ["acquired", expected, "released"] * 2)
+
     def test_search_uses_last_text_even_when_the_last_call_is_a_tool(self):
         from official_memoryarena_search import native_search_answer
 
