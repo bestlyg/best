@@ -228,6 +228,55 @@ class WindowedActionSkillsTests(unittest.IsolatedAsyncioTestCase):
         ) as app:
             self.assertTrue(app.layer_contracts().ok)
 
+    async def test_skill_gated_background_budget_orders_skills_examples_and_trims_only_when_skills_present(self) -> None:
+        model = FakeConsolidationModel([
+            {
+                "skills": [
+                    {
+                        "title": "Prioritize reliable locations",
+                        "content": "Check directly visible surfaces before scanning enclosed containers.",
+                        "evidence_traces": [1, 2, 3],
+                    }
+                ]
+            }
+        ])
+        cfg = _make_config(window_size=3, max_skills=2)
+        cfg["bindings"]["example_delivery"]["options"]["max_background_chars_with_skills"] = 180
+        space = SpaceRef("t", "s")
+        access = AccessContext("t", "u", (space,), (space,))
+        async with BestMemory(
+            config=cfg, model=model, embedding=FakeEmbedding(), strict_layer_contracts=True
+        ) as app:
+            # Record two successful episodes + extra background sources so trailing sources remain after 2 examples.
+            await _record_episode(app, access, space, 1, True)
+            await _record_episode(app, access, space, 2, True)
+            extra = [
+                Source(
+                    SourceRef(space, "inline", f"bg-{i}", "1"),
+                    {"session": f"bg-{i}", "ordinal": 0},
+                    "user",
+                    None,
+                    f"Complete task number 1 background note {i}: " + ("detailed context " * 12),
+                )
+                for i in range(3)
+            ]
+            await app.engine.observe(access, space, extra, wait_for=WaitFor.ACCEPTED)
+            before = await app.engine.recall(access, "Complete task number 1", budget=8000, limit=20)
+            before_src_chars = sum(len(item.text) for item in before if isinstance(item.ref, SourceRef))
+            self.assertGreater(before_src_chars, 180)
+
+            # After episode 3: skill consolidated -> skills first, examples second, trailing sources <= 180 chars.
+            await _record_episode(app, access, space, 3, False)
+            after = await app.engine.recall(access, "Complete task number 1", budget=8000, limit=20)
+            layers = [item.layer for item in after]
+            self.assertEqual(layers[0], Layer.SKILL)
+            self.assertIn("example", layers)
+            self.assertLess(layers.index(Layer.SKILL), layers.index("example"))
+            if "source" in layers:
+                self.assertLess(layers.index("example"), layers.index("source"))
+            after_src_chars = sum(len(item.text) for item in after if isinstance(item.ref, SourceRef))
+            self.assertLessEqual(after_src_chars, 180)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -16,6 +16,7 @@ class ActionExampleCompositionConfig:
     max_examples: int = 1
     max_background_chars: int | None = None
     max_skills: int = 0
+    max_background_chars_with_skills: int | None = None
 
     def __post_init__(self) -> None:
         if type(self.max_examples) is not int or self.max_examples < 1:
@@ -26,6 +27,11 @@ class ActionExampleCompositionConfig:
             raise ValueError("Background source character budget must be a nonnegative integer")
         if type(self.max_skills) is not int or self.max_skills < 0:
             raise ValueError("Action skill limit must be a nonnegative integer")
+        if self.max_background_chars_with_skills is not None and (
+            type(self.max_background_chars_with_skills) is not int
+            or self.max_background_chars_with_skills < 0
+        ):
+            raise ValueError("Skill-gated background source character budget must be a nonnegative integer")
 
 
 class ActionExampleComposer(EvidenceComposer):
@@ -39,23 +45,27 @@ class ActionExampleComposer(EvidenceComposer):
         max_examples: int = 1,
         max_background_chars: int | None = None,
         max_skills: int = 0,
+        max_background_chars_with_skills: int | None = None,
     ) -> None:
         config = ActionExampleCompositionConfig(
             max_examples=max_examples,
             max_background_chars=max_background_chars,
             max_skills=max_skills,
+            max_background_chars_with_skills=max_background_chars_with_skills,
         )
         self.delegate = delegate
         self.replace_sources = replace_sources
         self.max_examples = config.max_examples
         self.max_background_chars = config.max_background_chars
         self.max_skills = config.max_skills
+        self.max_background_chars_with_skills = config.max_background_chars_with_skills
 
     async def compose(self, request: RecallRequest, ranked: Sequence[Evidence]) -> tuple[Evidence, ...]:
         selected = tuple(await self.delegate.compose(request, ranked))
         current = list(selected)
         observe = request.composition
         attempt = None
+        delivered_skills = sum(1 for item in current if item.layer == "skill")
         if self.max_skills > 0:
             skill_candidates = [
                 item for item in ranked
@@ -84,6 +94,7 @@ class ActionExampleComposer(EvidenceComposer):
                 if pinned:
                     current = [*pinned, *rest]
                     selected = tuple(current)
+                    delivered_skills = sum(1 for item in current if item.layer == "skill")
         delivered_examples = sum(1 for item in selected if item.layer == "example")
         if delivered_examples >= self.max_examples:
             return selected
@@ -148,7 +159,23 @@ class ActionExampleComposer(EvidenceComposer):
             spent = cost
             delivered_examples += 1
             delivered_refs.add(example.ref)
-        if delivered_examples > 0 and self.max_background_chars is not None:
+        if delivered_skills > 0 and delivered_examples > 0:
+            # 通用技能与成功示例均已命中时，将示例紧随技能前置，避免被尾部原始日志稀释。
+            skills_head = [item for item in current if item.layer == "skill"]
+            examples_head = [item for item in current if item.layer == "example"]
+            others_tail = [item for item in current if item.layer not in ("skill", "example")]
+            current = [*skills_head, *examples_head, *others_tail]
+        bg_limit: int | None = None
+        if delivered_examples > 0:
+            if delivered_skills > 0 and self.max_background_chars_with_skills is not None:
+                bg_limit = self.max_background_chars_with_skills
+            if self.max_background_chars is not None:
+                bg_limit = (
+                    self.max_background_chars
+                    if bg_limit is None
+                    else min(bg_limit, self.max_background_chars)
+                )
+        if bg_limit is not None:
             kept: list[Evidence] = []
             background_chars = 0
             for index, item in enumerate(current):
@@ -156,13 +183,13 @@ class ActionExampleComposer(EvidenceComposer):
                     kept.append(item)
                     continue
                 size = len(item.text)
-                if background_chars + size <= self.max_background_chars:
+                if background_chars + size <= bg_limit:
                     kept.append(item)
                     background_chars += size
                 elif observe is not None:
                     observe(CompositionDecision(
                         index + 1, item.layer, 1, "example_background_budget",
-                        max(0, self.max_background_chars - background_chars), size,
+                        max(0, bg_limit - background_chars), size,
                         attempt=attempt,
                     ), item.ref)
             current = kept

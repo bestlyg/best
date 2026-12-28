@@ -35,6 +35,7 @@ def register_experience(registry):
                      delegate, replace_sources=True, max_examples=cfg.max_examples,
                      max_background_chars=cfg.max_background_chars,
                      max_skills=cfg.max_skills,
+                     max_background_chars_with_skills=cfg.max_background_chars_with_skills,
                  ), ("delegate",))
     registry.add("action.example.replace_trace", "composer", EmptyConfig,
                  lambda cfg, delegate, store: ActionExampleTraceComposer(delegate, store), ("delegate", "store"))
@@ -43,6 +44,7 @@ def register_experience(registry):
                      delegate, replace_sources=False, max_examples=cfg.max_examples,
                      max_background_chars=cfg.max_background_chars,
                      max_skills=cfg.max_skills,
+                     max_background_chars_with_skills=cfg.max_background_chars_with_skills,
                  ), ("delegate",))
     registry.add("action.observations.expand", "expander", ActionObservationExpansionConfig,
                  ActionObservationExpander, ("store",))
