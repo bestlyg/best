@@ -24,7 +24,7 @@ from local_evaluation import write_json
 from omni_dialogue import cases, digest, load_omni
 from omni_persona_matched_memos import GATEWAY_AUDIT, audit_tail, verified_gateway_calls
 from product_baseline import MODEL, fingerprint
-from project_sota import shared_environment, verdict
+from project_sota import MEMOS, shared_environment, verdict
 from product_compare import MemOSMemory
 from qdrant_readiness import STORAGE_AUDIT, record_storage, storage_verified
 from replay_omni_contexts import replay_rows, verified_candidate_dialogue_context, verify_shared_models
@@ -32,7 +32,6 @@ from screen_sampling_audit import verify_dialogue_draw
 from speed_policy import SpeedPolicy
 
 
-MEMOS = "memos-oss"
 MEMOS_RECALL_INPUT = "product-search-query-utf8-sha256-v1"
 
 

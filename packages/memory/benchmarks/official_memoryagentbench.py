@@ -35,6 +35,7 @@ from benchmark_env import execution_environment
 from product_baseline import EVIDENCE_PROFILES, PAIRED_EVIDENCE, PRODUCT, evaluation, fingerprint, selection_digest
 from passage_choices import choice_record, replay_passage_choice
 from benchmark_order import ARM_ORDER, candidate_first_questions, hash_key
+from memoryagentbench_memos import prepare_reference, reference_inputs
 from memoryagentbench_summary import JUDGE_RUNTIME, SUMMARY_METRIC, SummaryJudge
 from memoryagentbench_tree import TREE_PROFILES, TS_TREE, SummaryJournal, build_tree, tree_protocol
 from omni_dialogue import (
@@ -48,6 +49,7 @@ from omni_dialogue import (
     FixedClient, atomic_json, dialogue_digest, digest, evidence_ranges, profile_memory, session_delivery_digest,
 )
 from onnx_embedding import LocalBgeReranker, LocalE5
+from project_sota import MEMOS
 
 
 UPSTREAM_REVISION = "538026089d1a8a8eff05121d0db89b388f360eba"
@@ -337,7 +339,7 @@ class PlanningModel(OpenAIModel):
         return reply
 
 
-async def run(args, config, cases, selected, protocol, official, candidate_first):
+async def run(args, config, cases, selected, protocol, official, candidate_first, memos=None):
     import numpy as np
     from openai import AsyncOpenAI
     from rank_bm25 import BM25Okapi
@@ -628,6 +630,20 @@ async def run(args, config, cases, selected, protocol, official, candidate_first
                                     texts = await asyncio.to_thread(agentmemory.query, raw_query, args.limit)
                                 candidates = list(enumerate(texts))
                                 recall_ms = (perf_counter() - start) * 1000
+                            elif arm == MEMOS:
+                                ready, rejected = memos
+                                key = (case, index)
+                                if key in rejected:
+                                    reason = rejected[key]
+                                    row["arms"][arm] = {
+                                        "error": reason, "error_stage": "formation" if reason.startswith("formation:") else "recall",
+                                        "answer_calls": 0, "judge_calls": 0,
+                                    }
+                                    continue
+                                native_memos = ready[key]
+                                text = native_memos["context"]
+                                candidates = [(0, text)] if text else []
+                                recall_ms = native_memos["recall_ms"]
                             elif arm in TREE_PROFILES:
                                 stage = "formation"
                                 if arm not in tree_results:
@@ -702,6 +718,9 @@ async def run(args, config, cases, selected, protocol, official, candidate_first
                                 result["native_formation"] = agentmemory_formation
                                 if native_service:
                                     result["native_recall_embedding_receipt"] = native_recall_exchange
+                            elif arm == MEMOS:
+                                result["native_memos_query_sha256"] = native_memos["recall_query_sha256"]
+                                result["native_memos_context_sha256"] = native_memos["context_sha256"]
                             elif arm in TREE_PROFILES:
                                 if refs != list(lineage):
                                     raise ValueError("Rendered context omitted tree nodes")
@@ -798,7 +817,9 @@ def main():
     parser.add_argument("--official-full", action="store_true")
     parser.add_argument("--limit", type=int, default=10)
     parser.add_argument("--budget", type=int, default=48000)
-    parser.add_argument("--baseline", choices=("bm25", AGENTMEMORY, *MEMORY_PROFILES), default="bm25")
+    parser.add_argument("--baseline", choices=("bm25", AGENTMEMORY, MEMOS, *MEMORY_PROFILES), default="bm25")
+    parser.add_argument("--memos-worker", help="Dedicated loopback MemOS Product API")
+    parser.add_argument("--memos-worker-audit", type=Path, help="Generation audit emitted by the native MemOS worker")
     parser.add_argument("--agentmemory-url", help="Loopback endpoint of the native agentmemory reference")
     parser.add_argument("--agentmemory-runtime", type=Path, help="Sanitized runtime manifest for the reference service")
     parser.add_argument("--agentmemory-control", type=Path, help="Verified full development receipt for native agentmemory")
@@ -833,9 +854,18 @@ def main():
     args = parser.parse_args()
     selection = configured.request(args)
     shared_native = args.factcon_agentmemory_runtime is not None
+    native_memos = args.baseline == MEMOS
+    if native_memos:
+        if (not selection or selection["runtime"] != "ts" or not args.official_full or args.split != "dev"
+                or args.shard_count != 1 or not args.shared_auxiliary or not args.generation_gate
+                or not (args.memos_worker and args.memos_worker_audit)
+                or args.fast_from or args.compare_from or args.save_snapshots or args.reuse_control):
+            parser.error("MemOS requires a frozen TS development panel and a dedicated native worker with shared models")
+    elif args.memos_worker or args.memos_worker_audit:
+        parser.error("MemOS worker options require --baseline memos-oss")
     if args.shared_auxiliary and (not selection or not args.local_archive or args.passage_cache or args.evidence_only
                                   or not (args.embedding_dir and args.screen)
-                                  or args.baseline != (AGENTMEMORY if shared_native else "bm25")):
+                                  or args.baseline not in ((AGENTMEMORY,) if shared_native else ("bm25", MEMOS))):
         parser.error("Shared auxiliary requires a persistent online candidate paired with the configured control")
     if shared_native and (not args.shared_auxiliary or args.agentmemory_url or args.agentmemory_runtime
                           or args.agentmemory_control or args.reuse_control):
@@ -902,7 +932,7 @@ def main():
         if args.baseline == args.candidate:
             parser.error("Choose distinct recall profiles")
         arms = [args.baseline, args.candidate]
-        profiles = {name: name for name in arms if name not in ("bm25", AGENTMEMORY)}
+        profiles = {name: name for name in arms if name not in ("bm25", AGENTMEMORY, MEMOS)}
     profile_names = set(profiles.values())
     passage_selection = selection_protocol(profile_names, args.model, max_tokens=args.selection_max_tokens)
     config, cases = load_inputs(args.upstream, args.config, args.dataset)
@@ -1042,7 +1072,11 @@ def main():
         protocol["screening"]["evidence_only"] = True
         protocol["arms"] = [PRODUCT]
     candidate_first = candidate_first_questions(selected if args.screen else panel["panels"][args.split], args.seed)
-    asyncio.run(run(args, config, cases, selected, protocol, official, candidate_first))
+    memos = None
+    if native_memos:
+        histories, queries = reference_inputs(cases, selected, config, official)
+        memos = asyncio.run(prepare_reference(args, protocol, histories, queries))
+    asyncio.run(run(args, config, cases, selected, protocol, official, candidate_first, memos=memos))
     if shared_native or (args.shared_auxiliary and (args.save_snapshots or args.compare_from)):
         from merge_memoryagentbench_shards import regrade
 

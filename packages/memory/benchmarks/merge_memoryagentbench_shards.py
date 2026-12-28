@@ -20,6 +20,7 @@ from best_memory.text import SPAN_SEPARATOR
 from benchmark_order import check_arm_order
 from configured_candidate import CONFIGURED, assembly_stats
 from local_evaluation import read_archived_question
+from memoryagentbench_memos import read_reference, reference_inputs, reference_protocol
 from memoryagentbench_summary import SUMMARY_METRIC, SavedSummaryJudge
 from memoryagentbench_tree import TREE_PROFILES, SummaryJournal, build_tree
 from official_memoryagentbench import (
@@ -30,6 +31,7 @@ from official_memoryagentbench import (
 )
 from omni_dialogue import atomic_json, dialogue_digest, digest
 from product_baseline import fingerprint
+from project_sota import MEMOS
 from paired_round_report import paired
 from replay_planning import SpanReplay, delivered
 
@@ -281,7 +283,8 @@ def reuse_recommendation_matches(score):
     return replay
 
 
-def regrade(protocol, rows, upstream, config_path, dataset, *, planning_audit=None, presence=None, local_receipt=None):
+def regrade(protocol, rows, upstream, config_path, dataset, *, planning_audit=None, presence=None, local_receipt=None,
+            memos_reference=None):
     """按历史加载官方问题和评分器，核对所有有判分的原始回答，不再次请求模型。"""
     metric = protocol["primary_metric"]
     capture = protocol.get("configured_delivery")
@@ -293,9 +296,27 @@ def regrade(protocol, rows, upstream, config_path, dataset, *, planning_audit=No
     archived_presence = presence is not None and local_receipt is not None and CONFIGURED in protocol["arms"]
     if presence is not None and (protocol["split"] != "dev" or metric != "substring_exact_match"
                                  or protocol.get("evidence_ranges") != "source-chars-v1"
+                                 or MEMOS in protocol["arms"]
                                  or (not archived_presence and {CONFIGURED, AGENTMEMORY}.intersection(protocol["arms"]))):
         raise ValueError("Reference diagnostics require development substring scoring and replayable delivery")
     config, cases, official = verified_inputs(protocol, upstream, config_path, dataset)
+    if MEMOS in protocol["arms"]:
+        from auxiliary_models import AuxiliaryModels, DEFAULT_PATH
+
+        pairs = [(row["case"], row["index"]) for row in rows]
+        present = set(pairs)
+        selection = [key for key in protocol.get("screening", {}).get("units", pairs) if tuple(key) in present]
+        histories, queries = reference_inputs(cases, selection, config, official)
+        metadata = protocol["memos"]
+        path = memos_reference or (local_receipt.with_suffix(".memos") / "retrieval.json" if local_receipt else None)
+        if path is None or metadata["queries"] != fingerprint([list(key) for key in queries]):
+            raise ValueError("Native MemOS replay requires the original retrieval receipt and query order")
+        memos_ready, memos_rejected, _, host = read_reference(
+            path, reference_protocol(protocol), histories, queries, AuxiliaryModels.load(DEFAULT_PATH),
+            expected_sha=metadata["retrieval_sha256"],
+        )
+        if host != metadata["host"] or host != protocol["execution_environment"]["host"]:
+            raise ValueError("Native MemOS worker host differs from the frozen evaluation")
     module, normalize, format_chat, score, get_template, _ = official
     if metric == RECOMMENDATION_METRIC:
         score = reuse_recommendation_matches(score)
@@ -336,6 +357,12 @@ def regrade(protocol, rows, upstream, config_path, dataset, *, planning_audit=No
                     key in arm for key in ("answer", "answer_exchange", "finish_reason")
                 ):
                     raise ValueError("Unexpected answer before successful generation")
+                if name == MEMOS:
+                    key = (case, row["index"])
+                    if key in memos_rejected and arm.get("error") != memos_rejected[key]:
+                        raise ValueError("Native MemOS exclusion differs from the retrieval receipt")
+                    if key in memos_ready and not delivered(arm):
+                        raise ValueError("Missing delivered native MemOS retrieval")
                 if not delivered(arm):
                     continue
                 if name == CONFIGURED and protocol.get("sdk_recall_input"):
@@ -366,6 +393,15 @@ def regrade(protocol, rows, upstream, config_path, dataset, *, planning_audit=No
                         raise ValueError("Replayed native agentmemory evidence differs from receipt")
                     if collect_delivery:
                         delivery[row["index"], name] = [texts[int(ref)] for ref in refs]
+                elif name == MEMOS:
+                    native = memos_ready[case, row["index"]]
+                    text = native["context"]
+                    context, refs = render_context([(0, text)] if text else [], protocol["budget"])
+                    if (refs != arm["evidence"] or len(context) != arm["context_chars"]
+                            or hashlib.sha256(context.encode()).hexdigest() != arm["context_sha256"]
+                            or native["recall_query_sha256"] != arm["native_memos_query_sha256"]
+                            or native["context_sha256"] != arm["native_memos_context_sha256"]):
+                        raise ValueError("Replayed native MemOS retrieval differs from model input")
                 elif name in TREE_PROFILES:
                     journal = SummaryJournal(protocol, case, summary_requests, saved=arm["summary_generations"])
                     candidates, lineage = asyncio.run(build_tree(case, chunks, protocol, journal, name))
@@ -526,6 +562,7 @@ def main():
     parser.add_argument("--receipt", action="append", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--regrade", nargs=3, type=Path, metavar=("UPSTREAM", "CONFIG", "DATASET"))
+    parser.add_argument("--memos-reference", type=Path, help="Original native MemOS retrieval.json used by the pair")
     parser.add_argument("--selection-max-tokens", type=int, help="Expected passage selection output limit")
     parser.add_argument("--reference-coverage", action="store_true",
                         help="Aggregate reference substring presence on regraded development pairs only")
@@ -540,7 +577,11 @@ def main():
         parser.error("Reference coverage requires --split dev and --regrade")
     if directory and not args.regrade:
         parser.error("Retrieval and planning verification require --regrade")
+    if args.memos_reference and not args.regrade:
+        parser.error("A native MemOS reference requires --regrade")
     inputs = [args.panel, *args.receipt, *(args.regrade or [])]
+    if args.memos_reference:
+        inputs.append(args.memos_reference)
     if args.output.resolve() in {path.resolve() for path in inputs}:
         parser.error("Merged output must differ from frozen panel and shard receipts")
     protocol, rows = merge(args.receipt, args.panel, args.split)
@@ -553,7 +594,7 @@ def main():
             audit = SpanReplay(protocol, directory, full=bool(args.verify_retrieval),
                                selection_max_tokens=args.selection_max_tokens)
         protocol["verified_native_grades"] = regrade(
-            protocol, rows, *args.regrade, planning_audit=audit, presence=presence
+            protocol, rows, *args.regrade, planning_audit=audit, presence=presence, memos_reference=args.memos_reference
         )
         if protocol.get("configured_delivery"):
             protocol["verified_configured_reader_inputs"] = sum(

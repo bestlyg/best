@@ -1,17 +1,18 @@
 """只判定当前配置在冻结同题主对照下的项目成绩，不修改原生评分或公开榜单资格。"""
 
-from hashlib import sha256
 import json
+from hashlib import sha256
 from math import isfinite
 
-from auxiliary_models import AuxiliaryModels, DEFAULT_PATH
+from auxiliary_models import DEFAULT_PATH, AuxiliaryModels
 from product_baseline import MODEL
 
+MEMOS = "memos-oss"
 
 # 运行前随评估代码冻结。补充基线、单组件消融和发布方上下文不能自动取代主对照。
 PRIMARY_CONTROLS = {
-    "persona": "memos-oss",
-    "locomo": "memos-oss",
+    "persona": MEMOS,
+    "locomo": MEMOS,
     "alfworld": "skill_nudge_stream_icl",
     "db": "skill_nudge_stream_icl",
     "os": "skill_nudge_stream_icl",
