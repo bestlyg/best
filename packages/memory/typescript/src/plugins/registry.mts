@@ -1794,6 +1794,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
           deps.delegate as EvidenceComposer,
           {
             groupAdjacent: opt<boolean>(cfg, "group_adjacent", false),
+            groupBySession: opt<boolean>(cfg, "group_by_session", false),
             orderByTime: opt<boolean>(cfg, "order_by_time", false),
             projectedSourcesOnly: opt<boolean>(
               cfg,

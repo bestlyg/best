@@ -365,7 +365,7 @@ export class SourceProjectionComposer implements EvidenceComposer {
 function sessionOrderRefs(
   refs: readonly Ref[],
   locators: ReadonlyMap<string, Record<string, unknown>>,
-  options: { groupAdjacent?: boolean; movable?: ReadonlySet<string> } = {},
+  options: { groupAdjacent?: boolean; groupBySession?: boolean; movable?: ReadonlySet<string> } = {},
 ): { ordered: Ref[]; positions: Map<string, { sessionKey: string; ordinal: number }> } {
   const out = [...refs];
   const positions = new Map<string, { sessionKey: string; ordinal: number }>();
@@ -397,14 +397,14 @@ function sessionOrderRefs(
     const group = options.movable
       ? rawGroup.filter((g) => options.movable!.has(refKey(refs[g.index])))
       : rawGroup;
-    if (options.groupAdjacent) {
+    if (options.groupAdjacent || options.groupBySession) {
       const sorted = [...group].sort((a, b) => a.ordinal - b.ordinal);
       let runStart = 0;
       while (runStart < sorted.length) {
         let runEnd = runStart + 1;
         while (
           runEnd < sorted.length &&
-          sorted[runEnd].ordinal === sorted[runEnd - 1].ordinal + 1
+          (options.groupBySession || sorted[runEnd].ordinal === sorted[runEnd - 1].ordinal + 1)
         ) {
           runEnd++;
         }
@@ -445,10 +445,17 @@ export class SessionComposer implements EvidenceComposer {
     readonly delegate: EvidenceComposer,
     readonly options: {
       groupAdjacent?: boolean;
+      groupBySession?: boolean;
       orderByTime?: boolean;
       projectedSourcesOnly?: boolean;
     } = {},
   ) {
+    if (
+      options.groupBySession &&
+      (options.groupAdjacent || options.orderByTime || options.projectedSourcesOnly)
+    ) {
+      throw Error("Session grouping requires a single delivery order");
+    }
     if (options.groupAdjacent && options.orderByTime) {
       throw Error("Choose contiguous session grouping or chronological ordering");
     }
@@ -467,14 +474,15 @@ export class SessionComposer implements EvidenceComposer {
     if (selected.length < 2) return selected;
     const byKey = new Map(selected.map((item) => [refKey(item.ref), item]));
     const refs = selected.map((item) => item.ref);
-    const movable = this.options.projectedSourcesOnly
+    const { groupAdjacent, groupBySession, projectedSourcesOnly } = this.options;
+    const movable = projectedSourcesOnly || groupBySession
       ? new Set(
           selected
             .filter(
               (item) =>
                 !item.deliveryGroup?.length &&
                 isSource(item.ref) &&
-                Boolean(item.spans?.length),
+                (!projectedSourcesOnly || Boolean(item.spans?.length)),
             )
             .map((item) => refKey(item.ref)),
         )
@@ -486,7 +494,8 @@ export class SessionComposer implements EvidenceComposer {
       refs.filter(isSource),
     );
     let { ordered: nextRefs } = sessionOrderRefs(refs, locators, {
-      groupAdjacent: this.options.groupAdjacent,
+      groupAdjacent,
+      groupBySession,
       movable,
     });
     if (this.options.orderByTime) {

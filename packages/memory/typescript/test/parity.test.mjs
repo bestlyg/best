@@ -51,6 +51,7 @@ import {
   createRecallRequest,
   defaultConfig,
   passagesFromEvidence,
+  refKey,
   recommendedConfig,
   validateLayerContracts,
 } from "best-memory";
@@ -179,6 +180,35 @@ test("BM25 LexicalRetriever and VectorIndex + RecallPipeline work end-to-end", a
   );
   assert.ok(delivered.length >= 1);
   assert.equal(delivered[0].ref.sourceId, "s2");
+});
+
+test("session grouping moves selected original sources without splitting delivery groups", async () => {
+  const space = new SpaceRef("t", "session-reordering");
+  const access = new AccessContext("t", "reader", [space], [space]);
+  const source = (id) => new SourceRef(space, "inline", id, "1");
+  const refs = [source("late"), source("other"), source("linked-a"), source("linked-b"), source("early")];
+  const locators = refs.map((ref, index) => ({
+    session: ["one", "two", "one", "one", "one"][index],
+    ordinal: [7, 1, 4, 5, 2][index],
+  }));
+  const store = {
+    sourceLocators(_access, asked) {
+      assert.deepEqual(asked, refs);
+      return new Map(asked.map((ref, index) => [refKey(ref), locators[index]]));
+    },
+  };
+  const evidence = refs.map((ref, i) => ({
+    ref, text: ref.sourceId,
+    ...((i === 2 || i === 3) ? { deliveryGroup: refs.slice(2, 4) } : {}),
+  }));
+  const identity = { compose: (_request, ranked) => [...ranked] };
+  const composer = new SessionComposer(store, identity, { groupBySession: true });
+  const req = { access, budget: 100, cost: (item) => item.text.length };
+  const grouped = await composer.compose(req, evidence);
+  assert.deepEqual(grouped, [evidence[4], evidence[0], evidence[1], evidence[2], evidence[3]]);
+  const locationCost = { ...req, budget: 30, cost: (item, i) => item.text.length + (i === 0 && item.text === "early" ? 25 : 0) };
+  assert.deepEqual(await composer.compose(locationCost, evidence), evidence);
+  assert.throws(() => new SessionComposer(store, identity, { groupBySession: true, orderByTime: true }), /single delivery order/);
 });
 
 test("unified v2 passage filters and composers (long_source, cross_encoder, linked, source_projection, session_cohesion, retained_neighbor, session)", async (t) => {
