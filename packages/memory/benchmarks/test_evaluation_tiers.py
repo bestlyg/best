@@ -3849,46 +3849,55 @@ class EvaluationDisplayTests(unittest.TestCase):
 
     """展示层不能泄露鉴权数据，也不能把复用的历史耗时算进本轮。"""
 
-    def test_travel_retries_empty_stop_without_advancing_the_native_agent(self):
+    def test_travel_retries_empty_response_without_advancing_the_native_agent(self):
         import sys
         from types import ModuleType, SimpleNamespace
         from unittest.mock import Mock, patch
 
         from official_memoryarena_travel import agent_generation_settings, audit_agent_generation, run_agent
 
-        def completion(body):
+        def completion(body, reason="stop"):
             return SimpleNamespace(model="qwen", choices=[SimpleNamespace(
-                finish_reason="stop", message=SimpleNamespace(content=body, tool_calls=[]),
+                finish_reason=reason, message=SimpleNamespace(content=body, tool_calls=[]),
             )])
 
         clients = ModuleType("env.env_systems.travel_planner_env.clients")
         clients.openai_client = SimpleNamespace(OpenAI=None)
         request = {"model": "qwen", "temperature": 0, "messages": [{"role": "user", "content": "Plan a trip."}]}
-        settings = agent_generation_settings(thinking=False, development=True)
         with TemporaryDirectory() as work, patch.dict(sys.modules, {clients.__name__: clients}), \
                 patch("official_memoryarena_math.sleep"):
-            for name in ("best-memory-hybrid", "hy-memory"):
-                with self.subTest(name=name):
-                    returned = completion("Itinerary")
-                    create = Mock(side_effect=[completion(""), returned])
-                    client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+            for reason in ("stop", "length"):
+                enabled = reason == "length"
+                settings = agent_generation_settings(thinking=False, development=True, retry_empty_length=enabled)
+                expected = {"requests": 2, "verified": 1, "empty_stop_retries": int(not enabled)}
+                if enabled:
+                    expected["empty_length_retries"] = 1
+                for name in ("best-memory-hybrid", "hy-memory"):
+                    with self.subTest(name=name, finish_reason=reason):
+                        returned = completion("Itinerary")
+                        create = Mock(side_effect=[completion("", reason), returned])
+                        client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
 
-                    def official_step():
-                        result = clients.openai_client.OpenAI().chat.completions.create(**request)
-                        self.assertIs(result, returned)
+                        def official_step():
+                            result = clients.openai_client.OpenAI().chat.completions.create(**request)
+                            self.assertIs(result, returned)
 
-                    runner = SimpleNamespace(main=Mock(side_effect=official_step))
-                    config = {"memory": {"memory_system_name": name}, "agent": {"model_name": "qwen"}}
-                    calls, error = run_agent(runner, config, Path(work), client, settings, False, None, False)
-                    runner.main.assert_called_once_with()
-                    self.assertIsNone(error)
-                    self.assertEqual(create.call_count, 2)
-                    self.assertEqual(*create.call_args_list)
-                    self.assertEqual(audit_agent_generation(calls, settings, "qwen"),
-                                     {"requests": 2, "verified": 1, "empty_stop_retries": 1})
-                    calls[1]["request_sha256"] = "0" * 64
-                    with self.assertRaisesRegex(ValueError, "Unverified retry of an empty Travel response"):
-                        audit_agent_generation(calls, settings, "qwen")
+                        runner = SimpleNamespace(main=Mock(side_effect=official_step))
+                        config = {"memory": {"memory_system_name": name}, "agent": {"model_name": "qwen"}}
+                        calls, error = run_agent(runner, config, Path(work), client, settings, False, None, False)
+                        runner.main.assert_called_once_with()
+                        self.assertIsNone(error)
+                        self.assertEqual(create.call_count, 2)
+                        self.assertEqual(*create.call_args_list)
+                        self.assertEqual(audit_agent_generation(calls, settings, "qwen"),
+                                         expected)
+                        if reason == "length":
+                            unconfigured = agent_generation_settings(thinking=False, development=True)
+                            with self.assertRaisesRegex(ValueError, "Unverified retry of an empty Travel response"):
+                                audit_agent_generation(calls, unconfigured, "qwen")
+                        calls[1]["request_sha256"] = "0" * 64
+                        with self.assertRaisesRegex(ValueError, "Unverified retry of an empty Travel response"):
+                            audit_agent_generation(calls, settings, "qwen")
 
     def test_repeat_travel_command_preserves_the_frozen_generation_options(self):
         from shlex import split
@@ -3897,11 +3906,12 @@ class EvaluationDisplayTests(unittest.TestCase):
 
         gate = Path("/data/shared gate")
         args = Namespace(tier="quick", rotation="frozen", jobs=1, root=Path("/data/assets"), generation_gate=gate,
-                         travel_no_agent_thinking=True, travel_validation_probe=True,
+                         travel_no_agent_thinking=True, travel_validation_probe=True, travel_retry_empty_length=True,
                          travel_hy_memory_url="http://127.0.0.1:18953")
         command = split(repeat_command(args, ["travel"]))
         self.assertEqual(command[command.index("--generation-gate") + 1], str(gate))
         self.assertIn("--travel-no-agent-thinking", command)
+        self.assertIn("--travel-retry-empty-length", command)
         self.assertIn("--travel-validation-probe", command)
         self.assertEqual(command[command.index("--travel-hy-memory-url") + 1], args.travel_hy_memory_url)
 

@@ -78,6 +78,7 @@ def repeat_command(args, panels):
     for flag in ("evidence_only", "fresh_controls", "no_passage_cache", "reuse_candidate_passages",
                  "pair_events", "session_order", "candidate_http", "shopping_compare_receipts",
                  "shopping_batch_episode_memory", "travel_no_agent_thinking", "arena_background",
+                 "travel_retry_empty_length",
                  "travel_final_response_step", "travel_validation_probe", "travel_serial_arms", "save_snapshots",
                  "archive_for_native_answers", "all_development_histories"):
         if getattr(args, flag, False):

@@ -30,7 +30,8 @@ from hy_memory_travel import METHOD as HY_MEMORY, worker_url
 from local_evaluation import history_directory, write_json
 from memoryarena_backend import make_app
 from official_memoryarena_math import (
-    EMPTY_STOP_RESPONSE, GatewayChatClient, UPSTREAM, native_long_context_client, select_shard, serve, save,
+    EMPTY_LENGTH_RESPONSE, EMPTY_STOP_RESPONSE, GatewayChatClient, UPSTREAM, native_long_context_client,
+    select_shard, serve, save,
 )
 from onnx_embedding import LocalE5
 from smoke import digest
@@ -123,36 +124,47 @@ def resume_groups(previous, protocol, data, cases, destination, deliveries):
     return {"receipt_sha256": sha256(raw).hexdigest(), "candidate_plans": restored}
 
 
-def agent_generation_settings(*, thinking, development, timeout=None):
+def agent_generation_settings(*, thinking, development, timeout=None, retry_empty_length=False):
     """以相同设置驱动并复核两条原生 Agent 路径。"""
-    return {"temperature": 0, "top_p": 1, "thinking": thinking, "max_tokens": 32768,
-            "timeout_seconds": (60 if development and not thinking else 300) if timeout is None else timeout,
-            "retry_empty_stop": True}
+    settings = {"temperature": 0, "top_p": 1, "thinking": thinking, "max_tokens": 32768,
+                "timeout_seconds": (60 if development and not thinking else 300) if timeout is None else timeout,
+                "retry_empty_stop": True}
+    if retry_empty_length:
+        settings["retry_empty_length"] = True
+    return settings
 
 
 def audit_agent_generation(calls, settings, model):
     """复核输出为空后的同请求补发，并把作答收件与失败尝试分开计数。"""
-    request = {key: value for key, value in settings.items() if key != "retry_empty_stop"}
-    empty_stop_retries = 0
+    retry_modes = {
+        EMPTY_STOP_RESPONSE: ("stop", "retry_empty_stop", "empty_stop_retries"),
+        EMPTY_LENGTH_RESPONSE: ("length", "retry_empty_length", "empty_length_retries"),
+    }
+    request = {key: value for key, value in settings.items() if key not in ("retry_empty_stop", "retry_empty_length")}
+    retries = {"empty_stop_retries": 0}
+    if settings.get("retry_empty_length"):
+        retries["empty_length_retries"] = 0
     for index, call in enumerate(calls):
         if (call["model"] != model or any(call[key] != val for key, val in request.items())
                 or not re.fullmatch(r"[0-9a-f]{64}", call["request_sha256"])):
             raise ValueError("Travel generation differs from the frozen client contract")
-        if call.get("error") != EMPTY_STOP_RESPONSE:
+        mode = retry_modes.get(call.get("error"))
+        if mode is None:
             continue
+        finish_reason, flag, counter = mode
         recovered = calls[index + 1] if index + 1 < len(calls) else {}
-        if (settings.get("retry_empty_stop") is not True or call["verified_response"]
+        if (settings.get(flag) is not True or call["verified_response"]
                 or call["attempt"] != 1 or call.get("final_response")
                 or (call["response_model"], call["finish_reason"], call["visible_chars"], call["tool_calls"])
-                != (model, "stop", 0, 0)
+                != (model, finish_reason, 0, 0)
                 or recovered.get("attempt") != 2 or recovered.get("request_sha256") != call["request_sha256"]
                 or recovered.get("response_model") != model or recovered.get("verified_response") is not True
                 or not (recovered["visible_chars"] or recovered["tool_calls"])):
             raise ValueError("Unverified retry of an empty Travel response")
-        empty_stop_retries += 1
+        retries[counter] += 1
     return {"requests": len(calls), "verified": sum(
         call["verified_response"] and call.get("response_model") == model for call in calls
-    ), "empty_stop_retries": empty_stop_retries}
+    ), **retries}
 
 
 def run_agent(runner, config, native_root, client, settings, final_step, gate, allow_failure):
@@ -171,7 +183,8 @@ def run_agent(runner, config, native_root, client, settings, final_step, gate, a
             gateway = factory(client, config["agent"]["model_name"], settings["max_tokens"], settings["thinking"],
                               timeout=settings["timeout_seconds"], audit=audit,
                               receipt=native_root / f"{name}-gateway.jsonl", generation_gate=gate,
-                              retry_empty_stop=settings["retry_empty_stop"], **options)
+                              retry_empty_stop=settings["retry_empty_stop"],
+                              retry_empty_length=settings.get("retry_empty_length", False), **options)
             trial.enter_context(patch.object(openai_client, "OpenAI", return_value=gateway))
         try:
             runner.main()
@@ -242,6 +255,8 @@ def main():
     parser.add_argument("--hy-memory-url", type=worker_url)
     parser.add_argument("--serial-arms", action="store_true")
     parser.add_argument("--no-agent-thinking", action="store_true")
+    parser.add_argument("--retry-empty-length", action="store_true",
+                        help="Retry a shared-auxiliary Agent request once when the output limit leaves it empty")
     parser.add_argument("--agent-timeout-seconds", type=int, help="Shared per-request Agent timeout for a development pair")
     parser.add_argument("--final-response-step", action="store_true")
     parser.add_argument("--arena-background", action="store_true")
@@ -266,6 +281,8 @@ def main():
         parser.error("Travel validation probe requires one fresh archived configured pair on the reserved split")
     if args.hy_memory_url and (not args.shared_auxiliary or args.freeze_only or not args.screen):
         parser.error("Hy-Memory pairing requires a fresh local worker and shared auxiliary models")
+    if args.retry_empty_length and not args.shared_auxiliary:
+        parser.error("Retrying empty length responses requires the shared Travel gateway")
     if args.shared_auxiliary and not selection:
         parser.error("Shared auxiliary models require a configured MemoryArena candidate")
     if args.generation_gate and (not args.shared_auxiliary or not (args.generation_gate / "limit").is_file()):
@@ -378,6 +395,7 @@ def main():
         protocol["generation"] = {
             "agent": agent_generation_settings(
                 thinking=not args.no_agent_thinking, development=args.split == "dev", timeout=args.agent_timeout_seconds,
+                retry_empty_length=args.retry_empty_length,
             ),
             "judge": "deterministic",
         }

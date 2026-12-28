@@ -354,6 +354,8 @@ def execute(panel, args, key, plan):
         cmd.append("--serial-arms")
     if args.travel_no_agent_thinking:
         cmd.append("--no-agent-thinking")
+    if getattr(args, "travel_retry_empty_length", False):
+        cmd.append("--retry-empty-length")
     if args.travel_agent_timeout_seconds is not None:
         cmd.extend(["--agent-timeout-seconds", str(args.travel_agent_timeout_seconds)])
     if args.travel_final_response_step:
@@ -537,6 +539,7 @@ def execute(panel, args, key, plan):
                         and args.local_archive and not args.travel_serial_arms)
         expected_settings = agent_generation_settings(
             thinking=thinking, development=development_run, timeout=args.travel_agent_timeout_seconds,
+            retry_empty_length=getattr(args, "travel_retry_empty_length", False),
         )
         if (settings != expected_settings
                 or document["protocol"].get("arm_execution") != ("isolated-processes" if parallel else None)):
@@ -699,6 +702,8 @@ def main():
     parser.add_argument("--travel-serial-arms", action="store_true", help="Disable isolated parallel Travel arms")
     parser.add_argument("--travel-no-agent-thinking", action="store_true",
                         help="Run both shared-auxiliary Travel development agents without thinking")
+    parser.add_argument("--travel-retry-empty-length", action="store_true",
+                        help="Retry both Travel arms once after an empty response at the output limit")
     parser.add_argument("--travel-agent-timeout-seconds", type=int,
                         help="Use this per-request timeout for both agents in a shared Travel development pair")
     parser.add_argument("--travel-final-response-step", action="store_true",
@@ -760,6 +765,8 @@ def main():
         parser.error("Background processing requires a fresh archived Travel development candidate factory")
     if args.travel_no_agent_thinking and (args.panels != ["travel"] or not args.auxiliary_config):
         parser.error("The Travel thinking ablation requires the Travel panel and shared auxiliary configuration")
+    if args.travel_retry_empty_length and (args.panels != ["travel"] or not args.auxiliary_config):
+        parser.error("Retrying empty length responses requires the Travel panel and shared auxiliary configuration")
     if args.travel_agent_timeout_seconds is not None and (
         args.travel_agent_timeout_seconds <= 0 or args.panels != ["travel"] or not args.auxiliary_config
         or args.tier not in DEVELOPMENT or args.travel_validation_probe
