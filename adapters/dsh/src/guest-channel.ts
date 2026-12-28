@@ -77,9 +77,9 @@ export async function openGuest(w: World, options: HostOptions): Promise<Guest> 
 
 async function createGuest(w: World, options: HostOptions): Promise<Guest> {
   if (w.guest) return w.guest;
-  if (w.busy && !w.failed && !w.terminal && !w.stop) await w.queue;
+  if (w.busy && !w.failed && !w.stop) await w.queue;
   if (w.guest) return w.guest;
-  if (w.failed || w.terminal || w.stop || w.busy)
+  if (w.failed || w.stop || w.busy)
     throw Error("沙盒执行环境不可用");
   const mac = w.box.backend.name === "macos";
   const node =
@@ -91,7 +91,7 @@ async function createGuest(w: World, options: HostOptions): Promise<Guest> {
         : "/run/best/node");
   const rg = options.ripgrep ?? (mac ? await resolveRgPath() : "/usr/bin/rg");
   if (w.guest) return w.guest;
-  if (w.failed || w.terminal || w.stop || w.busy)
+  if (w.failed || w.stop || w.busy)
     throw Error("沙盒执行环境已被占用");
   const p = w.session.startProcess(
     [

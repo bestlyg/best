@@ -189,7 +189,6 @@ test("deployment grants stay pinned and private volume catalogs follow ownerKey"
   for (const options of [
     { base },
     { allowVolumeManagement: false },
-    { mode: "provider" },
     { ownerKey: "other" },
     { base, allowVolumeManagement: true },
   ]) {

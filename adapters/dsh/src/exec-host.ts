@@ -17,18 +17,9 @@ export type Session = {
   readEvents?: (from: number, to: number) => Promise<readonly unknown[]>;
 };
 export type Agent = { session: Session };
-type Selection = { kind: "exec-host"; id: string; cwd: string };
 export type NativeServices = {
   execHosts: ExecHostRegistry;
-  execHostPolicy?: {
-    setAllowedHosts(session: Session, hosts: Selection[]): void;
-    setCurrentHost(
-      agent: Agent,
-      target: Selection,
-      signal?: AbortSignal,
-    ): Promise<void>;
-  };
-  toolExecHosts?: {
+  toolExecHosts: {
     allowHostSwitch: boolean;
     selectionOf(session: Session): { host: string; cwd: string } | undefined;
     set(
@@ -96,7 +87,6 @@ export async function saveTurn(
       )
   )
     return;
-  if ((await host.live(session.id))?.terminal) return;
   const version = await host.checkpoint(session.id, String(session.seq ?? 0));
   if (version && session.readEvents) {
     const preset = host.selected(session.id);
@@ -144,17 +134,9 @@ export class NativeHosts {
     private services: NativeServices,
     private host: SandboxHost,
   ) {
-    if (
-      !services.execHosts ||
-      (!services.execHostPolicy && !services.toolExecHosts)
-    )
+    if (!services.execHosts || !services.toolExecHosts)
       throw Error("需要 DSH ExecHost 和主机选择服务");
-    if (
-      host.localAllowed() &&
-      (services.execHostPolicy || !services.toolExecHosts)
-    )
-      throw Error("本机切换需要 DSH 的 tool-exec-host 选择服务");
-    if (services.toolExecHosts?.allowHostSwitch)
+    if (services.toolExecHosts.allowHostSwitch)
       throw Error("请关闭 allowHostSwitch，避免模型绕过会话环境");
   }
   async place(agent: Agent, signal?: AbortSignal) {
@@ -162,7 +144,7 @@ export class NativeHosts {
       id = session.id;
     if (this.host.local(id)) {
       const svc = this.services.toolExecHosts;
-      if (!svc || this.services.execHostPolicy || !this.host.localAllowed())
+      if (!this.host.localAllowed())
         throw Error("不能切换该执行主机");
       if (svc.selectionOf(session)) await svc.set(session, undefined);
       if (svc.selectionOf(session)) throw Error("DSH 未能切回本机");
@@ -184,27 +166,17 @@ export class NativeHosts {
       this.registrations.set(key, item);
     }
     item.members.add(id);
-    const target: Selection = {
-      kind: "exec-host",
-      id: item.handle,
-      cwd: await this.host.configuredCwd(id),
-    };
-    if (this.services.execHostPolicy) {
-      this.services.execHostPolicy.setAllowedHosts(session, [target]);
-      await this.services.execHostPolicy.setCurrentHost(agent, target, signal);
-    } else {
-      const cap = await this.services.execHosts.capabilities(
-        this.services.execHosts.handle(item.handle),
-        { signal: signal ?? new AbortController().signal },
-      );
-      // Re-announcing an unchanged selection resets DSH's retained PTC state.
-      const current = this.services.toolExecHosts!.selectionOf(session);
-      if (current?.host === item.handle && current.cwd === cap.cwd) return;
-      await this.services.toolExecHosts!.set(session, {
-        host: item.handle,
-        cwd: cap.cwd,
-      });
-    }
+    const cap = await this.services.execHosts.capabilities(
+      this.services.execHosts.handle(item.handle),
+      { signal: signal ?? new AbortController().signal },
+    );
+    // Re-announcing an unchanged selection resets DSH's retained PTC state.
+    const current = this.services.toolExecHosts.selectionOf(session);
+    if (current?.host === item.handle && current.cwd === cap.cwd) return;
+    await this.services.toolExecHosts.set(session, {
+      host: item.handle,
+      cwd: cap.cwd,
+    });
   }
   check(id: string, target?: string) {
     if (this.host.local(id)) {

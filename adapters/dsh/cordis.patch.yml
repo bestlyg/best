@@ -13,5 +13,4 @@
     - id: best-sandbox
       name: '@best-sandbox/dsh'
       config:
-        mode: native
         allowLocalHost: true

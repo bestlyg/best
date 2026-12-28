@@ -41,10 +41,7 @@ function checkKey(key: unknown): asserts key is string {
 // type, never by handing the host an executable or a credential file path.
 export class Connections {
   readonly file: string;
-  constructor(
-    private directory: string,
-    private native: boolean,
-  ) {
+  constructor(private directory: string) {
     this.directory = resolve(directory);
     this.file = join(this.directory, "connections.toml");
   }
@@ -59,7 +56,7 @@ export class Connections {
     const view: BackendConnections = { revision, entries: {} };
     const approved: Config = {};
     for (const [kind, names] of Object.entries(connectionFields)) {
-      if (Object.hasOwn(fixed, kind) || (this.native && kind === "agentenv"))
+      if (Object.hasOwn(fixed, kind) || kind === "agentenv")
         continue;
       const settings = saved[kind];
       view.entries[kind] = null;

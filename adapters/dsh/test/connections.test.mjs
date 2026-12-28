@@ -231,14 +231,7 @@ test("owner settings cannot override administrator connections, custom commands 
     "save-backend",
     save(view, "e2b", { template: "demo" }, "test-only"),
   );
-  const provider = open({
-    mode: "provider",
-    allowBackendManagement: true,
-  }).call;
-  assert.equal(
-    (await provider()).management.connections.entries.agentenv,
-    null,
-  );
+  assert.equal(view.management.connections.entries.agentenv, undefined);
 });
 
 test("changing a saved connection needs released instances and keeps other sessions local", async (t) => {

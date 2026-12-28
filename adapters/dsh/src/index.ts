@@ -5,7 +5,6 @@ import type { Context } from "@deepseek-ai/cordis";
 import type { SandboxExecutionPolicy } from "@deepseek-ai/dsh-sandbox";
 import { TypertRemoteService, Remote } from "@deepseek-ai/dsh-typert-protocol";
 import { SandboxHost, type HostOptions } from "./host.js";
-import { SandboxFiles, SandboxShell } from "./providers.js";
 import {
   NativeHosts,
   hasTurns,
@@ -16,13 +15,10 @@ import {
   type NativeServices,
 } from "./exec-host.js";
 import { workspaceAction } from "./artifacts.js";
-import { terminalBackend } from "./terminal.js";
 import { attachSidebarTerminals } from "./sidebar-terminal.js";
-import type { TerminalSessionService } from "@deepseek-ai/dsh-terminal";
-import { search } from "./search.js";
 import { remote, payload } from "./wire.js";
 export { CubeAdmin } from "./cube.js";
-export { SandboxHost, SandboxFiles, SandboxShell, type HostOptions };
+export { SandboxHost, type HostOptions };
 export const inject = ["typert", "sandboxPolicy"];
 
 class ConsoleService extends TypertRemoteService {
@@ -114,26 +110,16 @@ type Events = {
   };
 };
 export function apply(ctx: Context, options: HostOptions = {}) {
-  if (options.mode === "native" && !ctx.get("execHostPolicy" as never)) {
-    ctx.inject(["execHosts", "toolExecHosts"] as never, (scope: Context) =>
-      install(scope, options),
-    );
-    return;
-  }
-  install(ctx, options);
+  ctx.inject(["execHosts", "toolExecHosts"] as never, (scope: Context) =>
+    install(scope, options),
+  );
 }
 function install(ctx: Context, options: HostOptions) {
   const hooks = ctx as Context & Events;
-  const native = options.mode === "native";
-  if (!native && (ctx.get("shell") || ctx.get("fs")))
-    throw Error("请先从 DSH 组合中移除原 shell 和 fs 提供方");
   const service = (name: string) => ctx.get(name as never);
   const services = {
     get execHosts() {
       return service("execHosts");
-    },
-    get execHostPolicy() {
-      return service("execHostPolicy");
     },
     get toolExecHosts() {
       return service("toolExecHosts");
@@ -212,7 +198,7 @@ function install(ctx: Context, options: HostOptions) {
   const attaching = new Map<string, Promise<void>>();
   function refreshTools(agent: Agent & { ctx?: Context }) {
     const tools = agent.ctx?.get("tools");
-    if (!native || !tools?.restrict) return;
+    if (!tools?.restrict) return;
     const id = agent.session.id;
     const local = host.local(id);
     const previous = masks.get(id);
@@ -229,9 +215,8 @@ function install(ctx: Context, options: HostOptions) {
       dispose: deny.length ? tools.restrict({ deny }) : () => {},
     });
   }
-  if (native) {
-    ctx.on(
-      "tools/post-execute",
+  ctx.on(
+    "tools/post-execute",
       async (exec, result, next) => {
         const decision = await next();
         const owner = exec.agent?.session.id;
@@ -271,44 +256,43 @@ function install(ctx: Context, options: HostOptions) {
       },
       { global: true, prepend: true },
     );
-    ctx.inject(["systemPrompt"] as never, (scope: Context) => {
-      const prompts = scope.get("systemPrompt" as never) as unknown as {
-        section(input: {
-          name: string;
-          order: number;
-          text(input: { session?: Session }): string;
-        }): void;
-      };
-      prompts.section({
-        name: "best-sandbox:execution",
-        order: 130,
-        text: ({ session }) => {
-          if (!session) return "";
-          if (host.local(session.id))
-            return "This session uses the local DSH host. Use DSH's current working directory and approval rules. Files from the isolated workspace are not automatically available.";
-          return [
-            "DSH tools target a BestSandbox guest. Use the current guest working directory and relative paths. Host project files and installed CLIs are not automatically available.",
-            "For sandbox setup, first explain DSH 侧栏 → 沙盒配置. Choose 配置范围 (全局默认 / workspace / session) then 基础配置 → 运行环境, 文件挂载 → 新建数据卷 → 数据卷类型, 权限策略 or 资源限制. Use 宿主管理 for diagnostics and 运行实例 to save and release idle instances. Saved settings apply to new instances. New sources and connections require owner authorization and may be disabled by the operator. Check owner_can_add_sources and owner_can_add_connections before suggesting creation. The composer permission and execution host are separate controls. Never recommend blanket full access.",
-            options.allowAgentManagement === false
-              ? ""
-              : "Use sandbox_manager inspect for effective backend, mounts, permission and limits. Only delegated limits can be updated. Do not probe the host with shell or plugin discovery to answer setup questions.",
-            "For workspace-write use ordinary bash first. The adapter can run it in the current confined macOS or Docker guest when DSH has no nested runner. A missing nested runner does not imply missing outer confinement.",
-            "validate_dsh_ui is local-only. Use plain Markdown here, without requesting genui or a host switch. Use only read and grep for /dsh-runtime/spill/ handles in the current guest.",
-            "plugin_manager requires the local DSH host. The owner can manage plugins from the Plugins page." +
-              (host.showSwitcher() && host.localAllowed()
-                ? " To use that tool the owner can select DSH 本机 in the environment menu."
-                : ""),
-            "If the guest reports that no sandbox runner is available, explain why the command was refused. Do not rerun it on the host or change the session permission mode. For a trusted command use DSH's per-command approval only with the user's agreement.",
-          ]
-            .filter(Boolean)
-            .join(" ");
-        },
-      });
+  ctx.inject(["systemPrompt"] as never, (scope: Context) => {
+    const prompts = scope.get("systemPrompt" as never) as unknown as {
+      section(input: {
+        name: string;
+        order: number;
+        text(input: { session?: Session }): string;
+      }): void;
+    };
+    prompts.section({
+      name: "best-sandbox:execution",
+      order: 130,
+      text: ({ session }) => {
+        if (!session) return "";
+        if (host.local(session.id))
+          return "This session uses the local DSH host. Use DSH's current working directory and approval rules. Files from the isolated workspace are not automatically available.";
+        return [
+          "DSH tools target a BestSandbox guest. Use the current guest working directory and relative paths. Host project files and installed CLIs are not automatically available.",
+          "For sandbox setup, first explain DSH 侧栏 → 沙盒配置. Choose 配置范围 (全局默认 / workspace / session) then 基础配置 → 运行环境, 文件挂载 → 新建数据卷 → 数据卷类型, 权限策略 or 资源限制. Use 宿主管理 for diagnostics and 运行实例 to save and release idle instances. Saved settings apply to new instances. New sources and connections require owner authorization and may be disabled by the operator. Check owner_can_add_sources and owner_can_add_connections before suggesting creation. The composer permission and execution host are separate controls. Never recommend blanket full access.",
+          options.allowAgentManagement === false
+            ? ""
+            : "Use sandbox_manager inspect for effective backend, mounts, permission and limits. Only delegated limits can be updated. Do not probe the host with shell or plugin discovery to answer setup questions.",
+          "For workspace-write use ordinary bash first. The adapter can run it in the current confined macOS or Docker guest when DSH has no nested runner. A missing nested runner does not imply missing outer confinement.",
+          "validate_dsh_ui is local-only. Use plain Markdown here, without requesting genui or a host switch. Use only read and grep for /dsh-runtime/spill/ handles in the current guest.",
+          "plugin_manager requires the local DSH host. The owner can manage plugins from the Plugins page." +
+            (host.showSwitcher() && host.localAllowed()
+              ? " To use that tool the owner can select DSH 本机 in the environment menu."
+              : ""),
+          "If the guest reports that no sandbox runner is available, explain why the command was refused. Do not rerun it on the host or change the session permission mode. For a trusted command use DSH's per-command approval only with the user's agreement.",
+        ]
+          .filter(Boolean)
+          .join(" ");
+      },
     });
-  }
+  });
   if (options.allowAgentManagement !== false)
     ctx.inject(["tools"], (scope: Context) => registerManager(scope, host));
-  const routing = native ? new NativeHosts(services, host) : undefined;
+  const routing = new NativeHosts(services, host);
   ctx.effect(
     () => async () => {
       closed = true;
@@ -317,26 +301,14 @@ function install(ctx: Context, options: HostOptions) {
       } finally {
         for (const mask of masks.values()) mask.dispose();
         masks.clear();
-        routing?.close();
+        routing.close();
       }
     },
     "best-sandbox: close",
   );
-  if (options.terminal)
-    ctx.inject(["terminals"] as never, (sub: Context) => {
-      const registry = sub.get(
-        "terminals" as never,
-      ) as unknown as TerminalSessionService;
-      sub.effect(() => registry.registerBackend(terminalBackend(host)));
-    });
-  if (native || options.ptc === true)
-    attachSidebarTerminals(ctx, host, (session) =>
-      hooks.sandboxPolicy.resolve({ session }),
-    );
-  if (!native) {
-    new SandboxShell(ctx, host, hooks.sandboxPolicy.defaultMode);
-    new SandboxFiles(ctx, host, hooks.sandboxPolicy.defaultMode);
-  }
+  attachSidebarTerminals(ctx, host, (session) =>
+    hooks.sandboxPolicy.resolve({ session }),
+  );
   async function attachAgent(
     agent: LiveAgent,
     adopted = false,
@@ -544,7 +516,7 @@ function install(ctx: Context, options: HostOptions) {
         if (!runtime?.bestSandboxPtc)
           throw Error("沙盒会话需要启用 @best-sandbox/dsh/ptc");
       }
-      if (routing && exec.agent) {
+      if (exec.agent) {
         if (
           exec.definition?.host === "bound" ||
           exec.host ||
@@ -597,22 +569,7 @@ function install(ctx: Context, options: HostOptions) {
           return next();
         });
       }
-      if (!exec.agent || exec.host !== undefined)
-        return host.withoutPolicy(next);
-      return host.run(
-        hooks.sandboxPolicy.resolve({ session: exec.agent.session }),
-        exec.name === "grep" || exec.name === "glob"
-          ? async () => ({
-              isError: false,
-              value: await search(
-                await host.world(),
-                exec.name!,
-                exec.arguments,
-                exec.signal,
-              ),
-            })
-          : next,
-      );
+      return next();
     },
     { global: true },
   );

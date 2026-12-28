@@ -121,7 +121,6 @@ export async function nativeBash(
       host.local(id) ||
       (await host.live(id)) !== w ||
       w.guest !== guest ||
-      w.terminal ||
       w.failed ||
       !workspaceShell(w)
     )

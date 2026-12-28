@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Context } from "@deepseek-ai/cordis";
 import Workflow from "@deepseek-ai/dsh-workflow-ptc";
-import { SandboxHost, SandboxShell, SandboxFiles } from "../dist/index.js";
+import { SandboxHost } from "../dist/index.js";
 import { workspaceAction } from "../dist/artifacts.js";
 import Ptc from "../dist/ptc.js";
 const native =
@@ -22,7 +22,7 @@ const cases = [
   ["script", { executionMode: "vm-script", scriptPersistence: false }, false],
   ["script", { executionMode: "vm-script", scriptPersistence: true }, true],
 ];
-async function setup(t, config = {}, mode = "native", docker = false, mounts) {
+async function setup(t, config = {}, docker = false, mounts) {
   const directory = await realpath(await mkdtemp(join(tmpdir(), "bs-ptc-")));
   const ctx = new Context();
   const policy = {
@@ -32,9 +32,7 @@ async function setup(t, config = {}, mode = "native", docker = false, mounts) {
   };
   const host = new SandboxHost({
     directory,
-    mode,
     mounts,
-    ptc: true,
     allowBackendManagement: true,
     allowLocalHost: false,
   });
@@ -54,10 +52,6 @@ async function setup(t, config = {}, mode = "native", docker = false, mounts) {
   });
   ctx.provide("subagents", { getProvider: () => ({}) });
   ctx.provide("workingDirectory", { ensure: async () => directory });
-  if (mode === "provider") {
-    new SandboxShell(ctx, host, policy.mode);
-    new SandboxFiles(ctx, host, policy.mode);
-  }
   host.attach(policy);
   if (docker) {
     const load = await host.request({ scope: "global", op: "load" });
@@ -110,7 +104,6 @@ for (const docker of [false, true])
         const { host, ctx, ptc, policy, ok, owner, directory } = await setup(
           t,
           config,
-          "native",
           docker,
         );
         assert.equal(ptc.programFormat, format);
@@ -167,45 +160,6 @@ for (const docker of [false, true])
     );
   }
 
-test(
-  "PTC Provider callbacks see direct changes in either direction, nested Bash does not block",
-  { skip: !native, timeout: 15000 },
-  async (t) => {
-    const { host, ctx, ok, policy } = await setup(t, {}, "provider");
-    const output = await ok(
-      `const fs=await import("node:fs");fs.writeFileSync("workspace/from-ptc","ONE");inspect(await tools.exchange({}));inspect(fs.readFileSync("workspace/from-shell","utf8"))`,
-      {
-        bindings: [
-          {
-            global: "tools",
-            functions: {
-              exchange: async () =>
-                host.run(policy, async () => {
-                  const content = await ctx.fs.readText(
-                    await ctx.fs.resolve("workspace/from-ptc"),
-                  );
-                  await ctx.fs.writeText(
-                    await ctx.fs.resolve("workspace/from-host"),
-                    "TWO",
-                  );
-                  const command = await ctx.shell.execute(
-                    ctx.shell.resolve({
-                      command:
-                        "cat workspace/from-host > workspace/from-shell && cat workspace/from-ptc",
-                    }),
-                  );
-                  const r = await command.result();
-                  return [content, r.stdout.text];
-                }),
-            },
-          },
-        ],
-      },
-    );
-    assert.match(output, /ONE/);
-    assert.match(output, /TWO/);
-  },
-);
 test(
   "PTC respects owner isolation, configured API restrictions, termination and missing policy",
   { skip: !native, timeout: 18000 },
@@ -308,15 +262,6 @@ test(
   },
 );
 
-test("Provider cannot launch PTC without opting into a guest runtime", async () => {
-  const host = new SandboxHost({ mode: "provider" });
-  try {
-    assert.throws(() => host.guest({}), /显式启用 ptc/);
-  } finally {
-    await host.close();
-  }
-});
-
 for (const cwd of ["/code", "/"])
   test(
     "PTC uses the selected guest directory " + cwd,
@@ -329,7 +274,6 @@ for (const cwd of ["/code", "/"])
       const { host, ok, owner, ptc } = await setup(
         t,
         {},
-        "provider",
         false,
         () => ({ "/code": code }),
       );

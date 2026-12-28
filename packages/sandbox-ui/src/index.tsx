@@ -103,7 +103,6 @@ const connectionHelp: Record<string, string> = {
   e2b: "填写 E2B 模板名称或 ID。模板需要 Node、Bash 和 Bubblewrap。启动实例可能产生费用。",
   microvm:
     "连接已有 Linux 主机。填写 user@host 或 SSH 别名，密钥使用宿主 SSH 配置。请预先登记主机密钥，端口留空时沿用 SSH 配置。",
-  agentenv: "使用已登录的宿主 aenv 命令，仅支持 Provider 和同步文件传输。",
 };
 const hints: Record<string, string> = {
   sync: "同步副本",

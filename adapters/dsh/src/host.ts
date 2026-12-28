@@ -9,7 +9,7 @@ import { Pool } from "./pool.js";
 import { setTimeout as delay } from "node:timers/promises";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import {
   access as fsAccess,
   constants,
@@ -81,7 +81,6 @@ type HostSession = {
 };
 export type HostOptions = {
   directory?: string;
-  mode?: "provider" | "native";
   presets?: Record<string, string>;
   /** Approved alternatives for the endpoint and credentials pinned in base. */
   templates?: Partial<Record<"cube" | "e2b", readonly string[]>>;
@@ -96,9 +95,6 @@ export type HostOptions = {
   idleSeconds?: number;
   ripgrep?: string;
   node?: string;
-  terminal?: boolean;
-  /** Include the Node PTC runtime in a manual Provider deployment. */
-  ptc?: boolean;
   /** Allow the owner to use DSH's original host for private native sessions. */
   allowLocalHost?: boolean;
   /** Disable the session-scoped sandbox_manager tool when set to false. */
@@ -148,7 +144,6 @@ export type World = {
   guest?: Guest;
   opening?: Promise<Guest>;
   refreshLimits?: boolean;
-  terminal?: boolean;
   failed?: boolean;
 };
 export function logical(w: World, path: string, cwd?: string) {
@@ -234,12 +229,6 @@ export class SandboxHost {
     )
       throw Error("allowAgentManagement 必须是布尔值");
     if (
-      opts.mode !== undefined &&
-      opts.mode !== "provider" &&
-      opts.mode !== "native"
-    )
-      throw Error("未知接入模式");
-    if (
       opts.forkPolicy !== undefined &&
       !["copy", "share"].includes(opts.forkPolicy)
     )
@@ -277,12 +266,12 @@ export class SandboxHost {
           }
         : undefined,
     };
-    const personal = opts.mode === "native" && !opts.base && !opts.requirements;
+    const personal = !opts.base && !opts.requirements;
     if (
       opts.allowBackendManagement === true ||
       (personal && opts.allowBackendManagement === undefined)
     )
-      this.connections = new Connections(this.directory, this.needsNode);
+      this.connections = new Connections(this.directory);
     if (
       opts.allowVolumeManagement === true ||
       (personal && opts.allowVolumeManagement === undefined)
@@ -292,13 +281,6 @@ export class SandboxHost {
         stateRoot,
         [opts.base, opts.requirements].filter((s): s is string => !!s),
       );
-    // A profile with an earlier explicit routing choice must never silently
-    // fall back to local execution. Only global.toml supplies settings.
-    if (
-      this.controls.routing &&
-      existsSync(join(this.directory, "routing.json"))
-    )
-      this.controls.routing.defaultHost = "sandbox";
     try {
       const text = readFileSync(this.file("global"), "utf8");
       const parsed = dshDraft(text, this.controls);
@@ -421,7 +403,7 @@ export class SandboxHost {
     this.turns.delete(id);
   }
   localAllowed() {
-    return this.opts.mode === "native" && this.opts.allowLocalHost === true;
+    return this.opts.allowLocalHost === true;
   }
   local(id: string) {
     return this.localSessions.has("session:" + id);
@@ -438,7 +420,6 @@ export class SandboxHost {
     return (
       !w.busy &&
       !w.bound &&
-      !w.terminal &&
       !w.guest?.terminals.size &&
       ((!w.stop && !w.stats.running) || !!w.guest) &&
       !this.occupied(w.scope.slice(8)) &&
@@ -563,21 +544,20 @@ export class SandboxHost {
     const busy = () =>
       w.busy ||
       w.bound ||
-      (!w.guest && !w.terminal && w.stats.running) ||
+      (!w.guest && w.stats.running) ||
       this.members(w.scope.slice(8)).some((id) => this.hasJob(id, true));
     // Never wait for the Agent turn. A revocation interrupts an upgrade
     // waiting for an existing tool or background shell.
     while (!revoke.aborted && busy())
       await delay(50, undefined, { signal: revoke }).catch(() => {});
     if (
-      w.terminal ||
       w.failed ||
       busy() ||
       (revoke.aborted && w.guest?.terminals.size)
     ) {
       // An aborted guest's launch snapshot can predate a retained PTC
       // checkpoint. Never save that stale copy on top of the checkpoint.
-      const staged = !!w.guest || w.terminal || w.failed;
+      const staged = !!w.guest || w.failed;
       await w.session.invalidate("permission_revoked");
       if (!staged) await w.journal?.backupWorkspace();
       return;
@@ -646,11 +626,7 @@ export class SandboxHost {
     this.ephemeral.set(key, this.opts.presets![name]);
     this.selections.set(key, name);
   }
-  private get needsNode() {
-    return this.opts.mode === "native" || this.opts.ptc === true;
-  }
   guest(w: World) {
-    if (!this.needsNode) throw Error("Provider 模式需要显式启用 ptc");
     return openGuest(w, this.opts);
   }
   async checkpoint(id: string, turn?: string) {
@@ -658,7 +634,6 @@ export class SandboxHost {
     const w = await this.active.get(this.root(id));
     if (!w) return;
     const journal = w.journal;
-    if (w.terminal) throw Error("请先关闭终端");
     if (w.guest?.workers.size || w.guest?.terminals.size) {
       const volume = w.guest.view.privateVolume;
       if (!journal || !volume || !w.privateMount) return;
@@ -685,7 +660,6 @@ export class SandboxHost {
       w.busy ||
       w.bound ||
       w.failed ||
-      w.terminal ||
       this.occupied(id) ||
       this.draining.has(w.scope)
     )
@@ -768,9 +742,6 @@ export class SandboxHost {
     if (this.sessions.get(session)?.policy.mode !== policy.mode)
       return Promise.reject(new Error("DSH 权限已变化"));
     return this.context.run({ policy }, next);
-  }
-  withoutPolicy<T>(next: () => Promise<T>) {
-    return this.context.exit(next);
   }
   policy() {
     const p = this.context.getStore()?.policy;
@@ -910,7 +881,6 @@ export class SandboxHost {
       this.retired.has(scope) ||
       this.local(id) ||
       pending !== this.active.get(scope) ||
-      world?.terminal ||
       world?.failed ||
       session.transitionError ||
       this.draining.has(scope)
@@ -1060,10 +1030,7 @@ export class SandboxHost {
                 this.localAllowed() && this.showSwitcher(),
               owner_can_add_sources: !!this.volumes,
               owner_can_add_connections: !!this.connections,
-              local_only_tools:
-                this.opts.mode === "native"
-                  ? ["plugin_manager", "validate_dsh_ui"]
-                  : [],
+              local_only_tools: ["plugin_manager", "validate_dsh_ui"],
               owner_controls: {
                 execution: this.canConfigureRouting()
                   ? "沙盒配置 → 全局默认 → 基础配置 → 会话执行环境"
@@ -1152,10 +1119,8 @@ export class SandboxHost {
         : process.platform === "win32"
           ? "wsl"
           : "linux";
-    if (this.needsNode && kind === "agentenv")
-      throw Error(
-        "AgentENV 不支持 DSH 交互进程，请使用未启用 PTC 的 Provider 模式",
-      );
+    if (kind === "agentenv")
+      throw Error("AgentENV 不支持 DSH 原生交互进程");
     if (
       ![
         "local",
@@ -1224,7 +1189,7 @@ export class SandboxHost {
     const backend: Config = { type: kind };
     const key = kind === "local" ? local : kind;
     backend[key] = { ...approved[key], ...raw.backend?.[key] };
-    if (key === "macos" && this.needsNode) {
+    if (key === "macos") {
       const paths = new Set<string>(backend[key].runtime_paths ?? []);
       if (!this.opts.node) paths.add(process.execPath);
       if (!this.opts.ripgrep) paths.add(await resolveRgPath());
@@ -1323,7 +1288,6 @@ export class SandboxHost {
     const w = await live;
     if (this.draining.has(scope) || this.active.get(scope) !== live)
       throw Error("实例正在释放");
-    if (w.terminal) throw Error("请先关闭独占终端");
     check();
     if (w.policy.mode !== policy.mode) throw Error("DSH 权限已变化");
     return w;
@@ -1468,26 +1432,17 @@ export class SandboxHost {
       ...injected,
       ...pluginAdded,
       ...attached,
-      ...(this.needsNode
-        ? {
-            "/dsh-runtime": new MemoryVolume({
-              "guest.mjs": await readFile(
-                new URL("./guest.mjs", import.meta.url),
-              ),
-              "ptc.mjs": await readFile(
-                new URL(
-                  import.meta
-                    .resolve("@deepseek-ai/dsh-ptc-runtime-node/process"),
-                ),
-              ),
-              "daemon.mjs": await readFile(
-                new URL(
-                  import.meta.resolve("@deepseek-ai/dsh-exec-host/daemon.js"),
-                ),
-              ),
-            }),
-          }
-        : {}),
+      "/dsh-runtime": new MemoryVolume({
+        "guest.mjs": await readFile(new URL("./guest.mjs", import.meta.url)),
+        "ptc.mjs": await readFile(
+          new URL(
+            import.meta.resolve("@deepseek-ai/dsh-ptc-runtime-node/process"),
+          ),
+        ),
+        "daemon.mjs": await readFile(
+          new URL(import.meta.resolve("@deepseek-ai/dsh-exec-host/daemon.js")),
+        ),
+      }),
     };
     const { cwd, privateMount, memory, bindings } = this.sessionMounts(
       raw,
@@ -1796,31 +1751,20 @@ export class SandboxHost {
         throw Error("无法初始化临时沙盒，请检查后端配置");
       });
       const opts = { timeout: 15, maxOutputBytes: 512 };
-      if (this.needsNode) {
-        const proc = s.startProcess(
-          [
-            this.opts.node ?? (id === "docker" ? "node" : "/run/best/node"),
-            "--version",
-          ],
-          opts,
-        );
-        proc.stdin.end();
-        const r = await proc.result.catch(() => {
-          throw Error(
-            "无法连接后端，请检查服务地址、认证、镜像或模板和来宾依赖",
-          );
-        });
-        if (r.exitCode !== 0 || r.timedOut || r.outputLimited)
-          throw Error("未能运行来宾 Node，请检查镜像或模板");
-      } else {
-        const r = await s.bash("true", opts);
-        if (r.exitCode !== 0 || r.timedOut) throw Error("来宾 Bash 测试失败");
-      }
-      return (
-        "连接测试通过 · " +
-        box.backend.name +
-        (this.needsNode ? " · Node 交互进程" : " · Bash")
+      const proc = s.startProcess(
+        [
+          this.opts.node ?? (id === "docker" ? "node" : "/run/best/node"),
+          "--version",
+        ],
+        opts,
       );
+      proc.stdin.end();
+      const r = await proc.result.catch(() => {
+        throw Error("无法连接后端，请检查服务地址、认证、镜像或模板和来宾依赖");
+      });
+      if (r.exitCode !== 0 || r.timedOut || r.outputLimited)
+        throw Error("未能运行来宾 Node，请检查镜像或模板");
+      return "连接测试通过 · " + box.backend.name + " · Node 交互进程";
     } finally {
       await box.close();
     }
@@ -2216,8 +2160,7 @@ export class SandboxHost {
       management.backends.push(...Object.keys(approved));
       management.cube ||= !!approved.cube;
     }
-    if (this.needsNode)
-      management.backends = management.backends.filter((k) => k !== "agentenv");
+    management.backends = management.backends.filter((k) => k !== "agentenv");
     if (this.volumes) {
       const { grants, revision } = await this.volumes.read();
       const fixed = new Set(management.mounts.map((g) => g.name));

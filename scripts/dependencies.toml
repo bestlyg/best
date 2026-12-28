@@ -41,10 +41,9 @@ console = [
   "npm:@deepseek-ai/dsh-tools", "npm:@deepseek-ai/dsh-tool-exec-host",
   "npm:@deepseek-ai/dsh-tool-fs-search", "npm:@deepseek-ai/dsh-util-ripgrep",
   "npm:@deepseek-ai/dsh-session-store",
-  "npm:@deepseek-ai/dsh-terminal",
   "npm:@deepseek-ai/dsh-exec-host",
   "npm:ajv", "npm:smol-toml", "npm:react", "npm:@deepseek-ai/cordis",
-  "npm:@deepseek-ai/dsh-shell", "npm:@deepseek-ai/dsh-fs", "npm:@deepseek-ai/dsh-fs-patch",
+  "npm:@deepseek-ai/dsh-shell", "npm:best-vfs",
   "npm:@deepseek-ai/dsh-sandbox", "npm:@deepseek-ai/dsh-typert-protocol",
   "npm:@deepseek-ai/dsh-subprocess", "npm:@deepseek-ai/dsh-error",
 ]

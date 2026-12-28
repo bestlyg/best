@@ -4,7 +4,7 @@ import { open, realpath } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { z } from "zod";
 import type { World } from "./host.js";
-import { search } from "./search.js";
+import { grepSpill } from "./search.js";
 
 const prefix = "/dsh-runtime/spill/";
 const location = " Full formatted result stored at: ";
@@ -122,7 +122,7 @@ export class GuestSpills {
     });
     signal?.throwIfAborted();
     if (this.entries.get(path) !== receipt || w.failed) throw invalid();
-    if (tool === "grep") return search(w, tool, input, signal, { path, data });
+    if (tool === "grep") return grepSpill(w, input, { path, data }, signal);
     const { offset, limit } = readArgs.parse(input);
     const lines = [];
     let totalLines = 0,

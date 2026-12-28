@@ -63,7 +63,6 @@ export const connectionFields: Record<string, string[]> = {
     "failure_retention_seconds",
   ],
   microvm: ["host", "port", "volume_mode"],
-  agentenv: ["template"],
 };
 export type BackendConnections = {
   revision: string;
