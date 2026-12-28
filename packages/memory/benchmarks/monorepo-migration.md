@@ -734,6 +734,8 @@ python3 benchmarks/native_slice_ledger.py --coverage --paired-test --missing-pai
 
 新分片的网关前缀经 `audit_agent_generation` 独立复核。Hy-Memory 的一次 `length` 响应无正文且无工具调用。补发请求摘要相同，响应返回 **10** 个工具调用和 **215** 字符正文。TypeScript 臂有一次既有 `stop` 空回包补发，恢复后返回 **2,051** 字符正文。两侧分别核验了 **15** 和 **16** 条网关记录。此时组 70 暂无完整配对行。复核回执 `ts-travel-empty-length-gateway-audit.K8l6Yva4/verified.json` 的 SHA-256 为 `10b9d7deb3c2ce8b27a6425630557adfd4a91ad8cc6c4c78af620c99d499342e`。
 
+该分片最终退出，组 70 为 **0/7** 个共同有效配对。Hy-Memory 在已恢复的空响应之后又收到了一次正常工具响应，随后两个同摘要的请求都报 `APITimeoutError`。两次实际等待网关响应均约 **300 秒**，共享准入另耗约 **42** 和 **359 秒**。保留 TypeScript 的原生提交和 Hy-Memory 的失败收件。`ts-travel-group70-transport900.bp1j0oYm` 使用同一 `2d47847` 运行器和 `ecb9f19` 候选冻结，保留空回包补发，双方单次传输时限统一改为 **900 秒**。新分片从相同起始行程重新开始。旧终态证明 `prior-terminal.json` 的 SHA-256 为 `7c4ed9a054f748a7e4045faa3ff360e295618156faa5d297e023b10ee2cfeda5`。
+
 ### MemoryArena Search 共享生成限流
 
 Search 原生入口将 Agent、官方裁判和 TypeScript SDK 的模型调用接入同一个共享限流。参考原队列冻结的公开开发池、`2026-W52` 轮换和 `qwen38-27b@2.0.1` 预设，在保留 `950d17e` SDK、VFS、工厂树的干净运行器 `0dd3f12` 上开始与原生 BM25 配对。计划 **110 组**。首个网关快照有 **11/11** 个请求正常返回，当时的共享上限为 **2** 个在途请求。题单、答题模板、原生裁判与取证预算沿用原计划。
@@ -747,6 +749,8 @@ Search 原生入口将 Agent、官方裁判和 TypeScript SDK 的模型调用接
 评估机使用只改动限流和推理入口的 `52b3b4a`，其 TypeScript 记忆引擎、VFS 和评估桥接与原队列 `950d17e` 的 Git 对象一致。开发面板有 Math **20 篇／172 题**、Physics **10 篇／45 题**。新队列 `ts-memoryarena-reasoning-gated-dev.2l5tI3t8` 按每篇论文分片，两类各运行一篇，与原生长上下文配对。旧队列在启动评分前退出，Search 沿原批次运行。首批回执已验证共享限流身份和运行配置，论文配对尚未结算。
 
 独立快照核对 Math 和 Physics 各有 **2** 个请求正常返回，取证时共享上限为 **4**。队列的 `generation-gate-verified.json` SHA-256 为 `25d68ae21d0705567ed2e7903d333cb41cabdea41930c0c59d98c3c141d4122d`，`frozen-panel.json` 为 `5fb6f2fd0bc80ab9c6821bb37b24ad13b6b8f9580bcddfb085852f04d2abb25d`，`handoff.json` 为 `bd89728d27c410e011b5d3d5b5f4f59760267a7a205d205968954270fce915f3`。
+
+Physics 首篇论文（分片 **20**）有 **3/3** 个共同有效会话。TypeScript 与原生长上下文均答对 **3/3**，原生 **PS、SR 均为 100%**。沿用冻结题序核对 **6** 条原生动作、实际入模指纹和评分，然后从原始日志独立复算两项指标。复核目录 `ts-memoryarena-physics-first-paper-audit.H07uiFNy` 的 `reasoning-snapshot.json` SHA-256 为 `4238d0f678390f8c1f03f80d9cbed1eee839eeef77e12037901c856bca9439e2`，`verified.json` 为 `13e658a23fbd083078c66484d459f1e2f3a1070b6d22034acccc7b51c6806908`。
 
 ### TypeScript Shopping 组 72 候选恢复
 
@@ -907,6 +911,8 @@ Shopping 评估入口在执行下一臂前和提交整组检查点后确认原�
 
 `ts-alfworld-skill-body-independent.tfIaA70z/alfworld-snapshot.json` 的 SHA-256 为 `ec9e9a6d0a9423199d84bd3ab83340d6ab4ad064db4836afeb2fce82f1a5702b`，同目录 `verified.json` 为 `9510870e62e1b31f4c24600e8608c00e2b606f451bd2bb03ad91b29a8aaa0df8`。实际装配记录的配置摘要为 `7e958a582c753d5d01b51b54c04daa98ffedef8ff47d219fb8141d752cabbfa0`。
 
+TypeScript `f1c3a6f` 修复行动记忆组装的两个证据丢失问题。技能或示例放入预算后才提交对应的来源移除，显式请求证据和关联证据组成员保留。新增两项回归分别复现了被拒绝的技能丢掉已选来源，以及示例替换了关联证据组的成员。修复通过 **53** 项 TypeScript 和 **451** 项 Python／跨语言测试及 **80** 个子测试，记忆与沙盒的 **5** 项集成测试也通过。原生任务收益待新配对验证。
+
 
 #### 提前核验 LongMemEval-S 的 TypeScript 归档与原生对照
 
@@ -981,6 +987,15 @@ TypeScript 内置 `qwen38-27b@2.0.1`（`950d17e`）完成冻结的八份公开�
 按已评分题保留单侧已知成绩后，候选净差的可能范围分别为 **+1.63 至 +21.95**、**+2.83 至 +6.60** 个百分点。MemOS OSS 的八段原生检索共 **1,307/1,307** 条已落盘，八个检索文件的摘要与 `ts-locomo-sharded-memos.dIhDbbbv/queue-status.json` 一致。表中的 MemOS OSS 评分来自首段历史 `conv-26`，两项评分继续沿冻结题序运行。
 
 复核目录为 `ts-locomo-paired-checkpoint-next.eT5FAko5`。`memos-verified.json` SHA-256 为 `e4a1c9ade2ea13344ddd161e1782cdd49e7fc17fd872f5f00bb2d6fd7fbfa6b6`，`counterparts-verified.json` 为 `0e5ea70a53575989bcf511279fde402242b2d1f79ae2f63e1ff0d2aa2357065c`。
+
+扩展前缀复核确认，前次 **123** 和 **212** 对原始数据逐题保留。本次按同一题序扩展到 **132** 和 **220** 对，分别核对 **240** 和 **434** 份实际答题收件。
+
+| 原生竞品 | 已评分 / 计划 | 共同有效 | 无效 | TypeScript | 原生竞品 | 差值（百分点） | 胜 / 平 / 负 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| MemOS OSS（项目主对照） | 132 / 152 | 108 | 24 | 96/108（88.89%） | 89/108（82.41%） | +6.48 | 13 / 89 / 6 |
+| Counterparts Conan | 220 / 330 | 213 | 7 | 190/213（89.20%） | 180/213（84.51%） | +4.69 | 19 / 185 / 9 |
+
+保留已评分题中的单侧已知成绩，候选净差的可能范围分别为 **+1.52 至 +21.97**、**+2.73 至 +6.36** 个百分点。两项仍在评分。`ts-locomo-paired-checkpoint-extended.qfyEaNIh/memos-verified.json` 的 SHA-256 为 `af3889e7e94304f9523787d7ed04fe06e68531805fe71ab0753edf9155c2f39b`，同目录 `counterparts-verified.json` 为 `a546361344ec7d12a4522ded437b535026e317359c87a2406062465b714aa686`。
 
 #### 按会话组织已选证据
 
