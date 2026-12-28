@@ -13,7 +13,10 @@ from ts_candidate import TsBestMemoryApp
 
 DETAIL_TREE = "expanded-tree"
 TS_TREE = "ts-ordered-tree"
-TREE_PROFILES = {"ordered-tree": None, "balanced-tree": "balanced.groups", DETAIL_TREE: None, TS_TREE: None}
+TS_TREE_EXCERPTS = "ts-ordered-tree-with-excerpts"
+TS_TREE_PROFILES = (TS_TREE, TS_TREE_EXCERPTS)
+TREE_PROFILES = {"ordered-tree": None, "balanced-tree": "balanced.groups", DETAIL_TREE: None,
+                 **dict.fromkeys(TS_TREE_PROFILES)}
 MEMORY_ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -23,7 +26,7 @@ def tree_protocol(model, arms):
             "expand_to_budget": {arm: arm == DETAIL_TREE for arm in arms if arm in TREE_PROFILES},
             "reuse": "case-request-sha256-v1", "generation": f"{model}:ordered-v1", "fanout": 12, "max_input_chars": 180000,
             "max_tokens": 1024, "adapter_sha": digest(Path(__file__))}
-    if TS_TREE in arms:
+    if set(arms).intersection(TS_TREE_PROFILES):
         protocol["typescript"] = {
             "preset": "default",
             "text_retry_max_tokens": 2048,
@@ -31,7 +34,9 @@ def tree_protocol(model, arms):
             "consolidator_sha": digest(MEMORY_ROOT / "typescript/src/consolidation.mts"),
             "proxy_sha": digest(MEMORY_ROOT / "benchmarks/ts_candidate.py"),
         }
-    if set(arms) & (TREE_PROFILES.keys() - {TS_TREE}):
+    if TS_TREE_EXCERPTS in arms:
+        protocol["source_excerpts"] = "summary-lineage-equal-prefix-v1"
+    if set(arms) & (TREE_PROFILES.keys() - set(TS_TREE_PROFILES)):
         source = MEMORY_ROOT / "python/src/best_memory/plugins/consolidation.py"
         protocol["consolidator_sha"] = digest(source if source.is_file() else
                                               MEMORY_ROOT / "src/best_memory/plugins/consolidation.py")
@@ -79,6 +84,31 @@ class SummaryJournal(Model):
         return text
 
 
+def append_source_excerpts(candidates, lineage, chunks, budget):
+    """在摘要覆盖的原文之间均分预算，维持交付引用和原始顺序。"""
+    remaining = budget - sum(len(f"Memory {i}:\n{text}\n") + 1 for i, (_, text) in enumerate(candidates, 1))
+    covered = sum(len(lineage[ref]) for ref, _ in candidates if not ref.startswith("source:"))
+    if not covered:
+        return candidates
+    share = (remaining + 1) // covered - 2
+    if share <= 0:
+        return candidates
+
+    expanded = []
+    for ref, text in candidates:
+        if not ref.startswith("source:"):
+            for source in lineage[ref]:
+                length = min(share, remaining - 2)
+                if length <= 0:
+                    break
+                excerpt = chunks[int(source)][:length]
+                if excerpt and excerpt not in text:
+                    text += "\n\n" + excerpt
+                    remaining -= len(excerpt) + 2
+        expanded.append((ref, text))
+    return expanded
+
+
 async def build_tree(case, chunks, protocol, journal, profile):
     """只读官方原文，不接收问题、标准答案、关键点或判分。"""
     cfg = protocol["ordered_tree"]
@@ -92,7 +122,7 @@ async def build_tree(case, chunks, protocol, journal, profile):
     limit = min(len(inputs), protocol["limit"])
     headers = sum(len(f"Memory {i + 1}:\n\n") + 1 for i in range(limit))
     budget = protocol["budget"] - headers
-    if profile == TS_TREE:
+    if profile in TS_TREE_PROFILES:
         async with TsBestMemoryApp(packages_root=MEMORY_ROOT.parent, preset=cfg["typescript"]["preset"],
                                    model=journal) as app:
             await app.engine.observe(access, space, inputs)
@@ -122,4 +152,6 @@ async def build_tree(case, chunks, protocol, journal, profile):
                    else f"source:{item.ref.source_id}", item.text) for item in evidence]
     lineage = {identifier: [source.source_id for source in item.sources]
                for (identifier, _), item in zip(candidates, evidence, strict=True)}
+    if profile == TS_TREE_EXCERPTS:
+        candidates = append_source_excerpts(candidates, lineage, chunks, protocol["budget"])
     return candidates, lineage

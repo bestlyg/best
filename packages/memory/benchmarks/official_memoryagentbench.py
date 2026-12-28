@@ -37,7 +37,7 @@ from passage_choices import choice_record, replay_passage_choice
 from benchmark_order import ARM_ORDER, candidate_first_questions, hash_key
 from memoryagentbench_memos import checkpoint_slice, prepare_reference, reference_inputs
 from memoryagentbench_summary import JUDGE_RUNTIME, SUMMARY_METRIC, SummaryJudge
-from memoryagentbench_tree import TREE_PROFILES, TS_TREE, SummaryJournal, build_tree, tree_protocol
+from memoryagentbench_tree import TREE_PROFILES, TS_TREE_PROFILES, SummaryJournal, build_tree, tree_protocol
 from omni_dialogue import (
     EXPANDED_COMPOSE, FEEDBACK_COMPOSE, MODEL_PASSAGE_OPTIONS, SUPPORT_REVIEW,
     SESSION_COMPOSE, SESSION_COMPOSERS, SUPPORT_COMPOSE,
@@ -651,7 +651,7 @@ async def run(args, config, cases, selected, protocol, official, candidate_first
                                     generator = OpenAIModel(client, args.model,
                                         max_tokens=tree_settings["max_tokens"],
                                         text_retry_max_tokens=(tree_settings["typescript"]["text_retry_max_tokens"]
-                                                               if arm == TS_TREE else None),
+                                                               if arm in TS_TREE_PROFILES else None),
                                         extra_body={"chat_template_kwargs": {"enable_thinking": False}})
                                     directory = args.output.with_suffix(".trees")
                                     directory.mkdir(exist_ok=True)
@@ -862,7 +862,7 @@ def main():
     selection = configured.request(args)
     shared_native = args.factcon_agentmemory_runtime is not None
     native_memos = args.baseline == MEMOS
-    native_tree = native_memos and args.candidate == TS_TREE
+    native_tree = native_memos and args.candidate in TS_TREE_PROFILES
     if (args.memos_reference_prefix is not None or args.memos_reference_offset) and (
         not native_memos or not args.memos_reference or args.screen != "dev-pool" or args.smoke or args.freeze_only
         or args.memos_reference_prefix is None or not 0 <= args.memos_reference_offset < args.memos_reference_prefix

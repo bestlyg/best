@@ -14,6 +14,7 @@ from auxiliary_models import AUXILIARY_RETRY_POLICY, DEFAULT_PATH, AuxiliaryMode
 from benchmark_order import ARM_ORDER, candidate_first_questions
 from generation_transport import GENERATION_TRANSPORT
 from memoryagentbench_memos import prepare_reference, read_reference, reference_inputs, reference_protocol
+from memoryagentbench_tree import TS_TREE, TS_TREE_EXCERPTS, append_source_excerpts
 from product_baseline import fingerprint
 from qdrant_readiness import STORAGE_AUDIT
 
@@ -164,8 +165,24 @@ def test_memos_reference_can_be_reused_without_a_worker_only_for_the_frozen_inpu
         asyncio.run(prepare_reference(args, protocol, histories, queries))
 
 
+def test_source_excerpts_preserve_budget_and_delivered_references():
+    chunks = ["甲话正文", "乙话正文", "原文已保留"]
+    candidates = [("summary", "摘要"), ("source:2", chunks[2])]
+    lineage = {"summary": ["0", "1"], "source:2": ["2"]}
+    compact, refs = official_memoryagentbench.render_context(candidates, 100)
+
+    budget = len(compact) + 8
+    expanded = append_source_excerpts(candidates, lineage, chunks, budget)
+    context, expanded_refs = official_memoryagentbench.render_context(expanded, budget)
+    assert expanded_refs == refs
+    assert expanded == [("summary", "摘要\n\n甲话\n\n乙"), candidates[1]]
+    assert len(context) == budget - 1
+    assert append_source_excerpts(candidates, lineage, chunks, len(compact) + 1) == candidates
+
+
+@pytest.mark.parametrize("candidate", [TS_TREE, TS_TREE_EXCERPTS])
 @pytest.mark.parametrize(("prefix", "offset"), [(None, 0), (2, 0), (2, 1)])
-def test_native_tree_pairs_on_the_frozen_development_draw(tmp_path, monkeypatch, prefix, offset):
+def test_native_tree_pairs_on_the_frozen_development_draw(tmp_path, monkeypatch, prefix, offset, candidate):
     runner = official_memoryagentbench
     cases = {f"document-{i}": {"context": "visible history", "questions": ["original request"]}
              for i in range(100)}
@@ -187,7 +204,7 @@ def test_native_tree_pairs_on_the_frozen_development_draw(tmp_path, monkeypatch,
         "--dataset", str(dataset), "--panels", str(panel), "--output", str(output), "--official-full",
         "--screen", "dev-pool" if prefix else "l2-3", "--screen-panel", "infbench", "--rotation", "2026-W53",
         "--baseline", "memos-oss",
-        "--candidate", "ts-ordered-tree", "--generation-gate", str(gate.directory), "--shared-auxiliary",
+        "--candidate", candidate, "--generation-gate", str(gate.directory), "--shared-auxiliary",
         "--embedding-dir", str(tmp_path), "--model", "fixture", "--base-url", "http://localhost:9999/v1",
     ]
     monkeypatch.delenv("BEST_MEMORY_EVAL_CANDIDATE_FREEZE", raising=False)
@@ -214,7 +231,8 @@ def test_native_tree_pairs_on_the_frozen_development_draw(tmp_path, monkeypatch,
         assert first == runner.candidate_first_questions(full, protocol["arm_order_seed"])
         assert list(memos[0]) == [tuple(key) for key in selected]
         assert protocol["screening"]["formal"] is False
-        assert protocol["arms"] == ["memos-oss", "ts-ordered-tree"]
+        assert protocol["arms"] == ["memos-oss", candidate]
+        assert ("source_excerpts" in protocol["ordered_tree"]) == (candidate == TS_TREE_EXCERPTS)
         assert protocol["evaluation"] == {"track": "research"}
         assert protocol["ordered_tree"]["typescript"]["preset"] == "default"
         assert protocol["embedding_manifest"] is None
