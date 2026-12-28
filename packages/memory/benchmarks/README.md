@@ -219,6 +219,8 @@ PYTHONPATH="$FROZEN_SDK/src:$FROZEN_SDK/benchmarks:$B/omni-deps" \
 
 输出保存读取时的原始字节、SHA-256、每份历史的计划数、已检索数、可配对上下文数及排除原因。检索全部完成后，可在同一命令加 `--native-prefix "$PAIR_DIR/native.json"`，为当前已落盘的题核对原始请求、网关实际收件和官方判分。支持并行导致的非连续题序，重复题、未核验上下文和其他检索批次的回执会被拒绝。运行无需凭据。部分答题结果标为在途开发数据，SOTA 评定使用结算后的正式范围。
 
+两阶段运行使用原评分入口的 `--history-offset`、`--count` 和 `--source-snapshot`。如果评分时复用了另一冻结候选的原生检索，再传 `--reuse-prefetched-retrieval`。复核从答题回执读取实际并发，校验原生检索的出站查询、存储收件、阶段契约与评分所用的候选快照。
+
 有原生答题证明的在途快照可直接用 `benchmarks/audit_native_evidence.py --receipt "$ADVANCED_RUN/locomo.json" --dataset "$DATASET" --native "$SNAPSHOT_DIR" --memos-retrieval "$SNAPSHOT_DIR/retrieval.json"` 核对实际入模。它检查检索和评分回执的绑定，只报告原生判分已复核的共同有效题，不需要网关凭据。[来源归因与条数消融](sota-reference.md#从在途快照核对原话和条数上限)
 
 同一候选归档、同一原生竞品的无重叠历史分片，可以重复传入 `--native` 与对应的 `--memos-retrieval`。合并时检查作答与裁判的思考设置和输出上限、模型入口、辅助模型配置、数据和候选装配，并拒绝重复问题。输出的 `paired` 统计共同有效分母、双方正确数和逐题胜负。分片的作答并行数和历史偏移可不同，合并结果仍属于原公开开发面板。

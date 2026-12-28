@@ -92,3 +92,61 @@ def test_candidate_snapshot_scores_the_same_complete_history_after_archive_growt
     source.write_text(json.dumps({"protocol": protocol, "rows": rows}))
     with pytest.raises(ValueError, match="snapshot differs"):
         asyncio.run(memos.frozen_inputs(args))
+
+
+def test_prefetched_native_audit_checks_reuse_against_the_scoring_snapshot(tmp_path, monkeypatch):
+    import audit_dialogue_retrieval as replay
+
+    key = ("a", "0")
+    receipt = tmp_path / "retrieval.json"
+    native = tmp_path / "native.json"
+    snapshot = tmp_path / "candidate-snapshot.json"
+    target = tmp_path / "audit"
+    args = SimpleNamespace(retrieval=receipt, native_prefix=native, source_snapshot=snapshot,
+                           reuse_prefetched_retrieval=True, generation_gate=tmp_path, omni=tmp_path, output=target)
+    protocol = {
+        "frozen_candidate_protocol_sha256": "current",
+        "source_sha256": "original-candidate-snapshot",
+        "expected_endpoint_sha256": "endpoint",
+        "concurrency": 3,
+        "generation_gate_sha256": "gate",
+    }
+    original = {**memos.prefetch_protocol(protocol), "frozen_candidate_protocol_sha256": "earlier"}
+    worker = {"environment": {"host": "fixture"}, "storage_audit": memos.STORAGE_AUDIT}
+    row = {"case": key[0], "index": key[1]}
+    saved = {"protocol": original, "worker": worker, "memos_recall_input": memos.MEMOS_RECALL_INPUT,
+             "rows": [row], "histories": {key[0]: {}}}
+    receipt.write_text(json.dumps(saved))
+    scored = {**protocol, "memos_prefetch_reused": True,
+              "memos_receipt_sha256": sha256(receipt.read_bytes()).hexdigest()}
+    native.write_text(json.dumps({"protocol": {**scored, "endpoint_sha256": "endpoint"}, "rows": [row]}))
+
+    async def frozen(actual):
+        assert actual.source_snapshot == snapshot
+        assert actual.prefetched_retrieval == receipt
+        assert actual.answer_jobs == 3
+        base = {k: v for k, v in protocol.items() if k != "generation_gate_sha256"}
+        return {key: "question"}, {"a": "history"}, base, None, {}, "fixture"
+
+    def compare(record, contract, prefix, histories, spec):
+        assert record["protocol"] == contract == original
+        assert prefix == {key: "question"} and histories == {"a": "history"}
+        return [(key, "question")], []
+
+    async def regrade(checkpoint, plan, contract, official, **kwargs):
+        assert checkpoint["rows"] == [row] and plan == [(key, "question")]
+        assert contract == scored and kwargs["verify_gateway"]
+        return {"valid": 1}
+
+    monkeypatch.setattr(replay, "frozen_inputs", frozen)
+    monkeypatch.setattr(replay, "comparison_plan", compare)
+    monkeypatch.setattr(replay, "GenerationGate", lambda _: SimpleNamespace(identity="gate"))
+    monkeypatch.setattr(replay, "load_omni", lambda _: None)
+    monkeypatch.setattr(replay, "audit_record", regrade)
+    report = asyncio.run(replay.audit(args))
+    assert report["scoring_snapshot"]["valid"] == 1
+    assert (target / "native.json").read_bytes() == native.read_bytes()
+
+    args.reuse_prefetched_retrieval = False
+    with pytest.raises(ValueError, match="frozen_candidate_protocol_sha256"):
+        asyncio.run(replay.audit(args))
