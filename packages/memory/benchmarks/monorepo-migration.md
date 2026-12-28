@@ -623,9 +623,15 @@ python3 benchmarks/native_slice_ledger.py --coverage --paired-test --missing-pai
 
 24 从原来冻结的三题 `l2-3` 冒烟中固定最先落盘的两条原生 MemOS OSS 检索。两题来自不同公开开发历史。候选使用上述 TypeScript `qwen38-27b@2.0.1`（`7e51c63`）已归档的入模正文，从 SQLite 版本重新读取全部已交付证据，逐字核对原文和官方请求。MemOS OSS 保留真实出站查询、存储及共享辅助收件。两臂重新在同一 Qwen 网关用原生作答模板、40 token 上限及 SubEM 评分。
 
-**2/2** 对共同有效，两臂均为 **2/2**，逐题 **0 胜、2 平、0 负**。独立复核复算全部 **4** 份原生答题与判分。原冒烟第三题仍在取证，500 题与原生 MemOS OSS 的对照待结算。
+**2/2** 对共同有效，两臂均为 **2/2**，逐题 **0 胜、2 平、0 负**。独立复核复算全部 **4** 份原生答题与判分。原冒烟后来完成全部三题，见下文。
 
 回执目录 `ts-eventqa-native-memos-archive-prefix.WyoXBPsT`。检索快照 `retrieval.json` SHA-256 为 `e3ca1580e773f4ad0375c892f9340d65996415408fe43db03c3ae71fab4f7fef`，原生回执 `native.json` 为 `576a7af8abf2864f81873f7a4f3b6bf885479982df0bd01d734f73105bded553`，独立复核 `verified.json` 为 `592cd4fcc38df64ecf38823346fd66c507e3cbb980eb3244cb399f8b9a73b5e8`。
+
+原冻结 `l2-3` 冒烟已在三份公开开发历史上完成。TypeScript `qwen38-27b@2.0.1`（`318cc31`）与同批原生 MemOS OSS 均为 **2/3**，逐题同分。两侧共用 **160** 条检索上限、**48,000** 字符预算及 **40** token 作答上限。独立进程从原生检索回执和候选交付正文重建请求，核对 **3** 份候选入模正文和双方 **6** 个原生 SubEM 判分。这三题与前一阶段的两题来自同一冻结冒烟题单。500 题开发池正在进行原生取证。
+
+事后按官方规范化规则检查字面覆盖，三题的参考字面均在原生题面中出现，在原始分块和双方的实际交付中均无字面命中。候选入模 **10,571–13,901** 字符，MemOS OSS 入模 **47,937–47,991** 字符。这个小样中的字面命中无法评价检索，保留原生判分。诊断 `ts-eventqa-native-smoke-audit.FTbAUl3s/literal-diagnosis.json` SHA-256 为 `50c71505f3413dfed7039c77b13ced906872cb7acd30b4ef2f09bd720226ee1d`。
+
+`ts-mab-native-memos-318cc31-qf0r5XZs/eventqa-full-smoke.json` 的 SHA-256 为 `17132c4425dd4bd3cdcfe92eac00f08de963c3ea404afd884baa337d783773fc`，同目录下 `eventqa-full-smoke.memos/retrieval.json` 为 `5460d8e24602e439400325f5ff7d6bf40951f00b79715c2308e292c6819b74e8`。独立复判 `ts-eventqa-native-smoke-audit.FTbAUl3s/verified.json` 为 `1f532242c60d164cacaf9410235627998d61e9e31bf8613268306227ffbcde63`。
 
 ### InfBench 摘要树归档与原生检索的分块复核（2026-12-28）
 
@@ -718,6 +724,10 @@ python3 benchmarks/native_slice_ledger.py --coverage --paired-test --missing-pai
 逐字复现 **1/42** 条轨迹。其余 41 条的工具观察正文有变化，工具消息边界、终局状态和环境奖励均与原回执一致。全量 150 题继续运行。
 
 `ts-osbench-native-prefix-audit.y29NMBrv/os-snapshot.json` 的 SHA-256 为 `a325e2014d7d43b6b2cdc7035a9fe203a2dc34f089327834bd5245dec5f3f4d1`，独立复核 `verified.json` 为 `c82c191712037be3d39c5441af78443f10bc345c052e06c5be27c01768b1d11b`。
+
+将原冻结前缀扩至 **26/150** 题，使用同一复核器在离线 Docker 环境重放 **52** 条轨迹与 **219** 次动作。**26/26** 题均共同有效，TypeScript 与 SkillNudge + streamICL 均为 **25/26（96.15%）**，逐题同分。**1/52** 条轨迹逐字复现，其余轨迹的工具观察正文有变化，工具消息边界、终局状态和环境奖励复算一致。
+
+`ts-osbench-native-prefix-expanded.vzunGTDx/os-snapshot.json` SHA-256 为 `a721a1a99b906405a3aab868ce470675d24875b70513d706992daa633fd05d80`，同目录的 `verified.json` 为 `65b22205eb130fc0bdc69cc565277765fef8a1bd8d0962f1b3e7f32a6b641225`。
 
 ### TypeScript FactCon 262K 多跳首 20 对原生诊断（2026-12-28）
 

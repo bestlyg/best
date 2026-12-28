@@ -49,10 +49,10 @@
 - LoCoMo 在两份公开开发历史上完成会话成组消融。原序与成组均为 **19/20**，逐题同分。在三侧共同有效的 **15** 题上，两种交付均为 **14/15**，原生 MemOS OSS 为 **10/15**。[交付与原生配对](benchmarks/monorepo-migration.md#按会话组织已选证据)
 - InfBench 的原生 MemOS OSS 检索已有 **4/100** 题落盘。第 4 题在同环境独立配对并复判，TypeScript 摘要树 **F1 4.32%**，原生 MemOS OSS **14.74%**，相差 **−10.42** 个百分点（**0 胜、0 平、1 负**）。首批 3 题仍在评分，两项全量配对继续等待检索。[原生配对与入模复核](benchmarks/monorepo-migration.md#infbench-第-4-题原生配对)
 - InfBench 摘要树的原文摘录在另一组 **4** 份公开开发历史上经原生答题与判分复核，平均 F1 从 **7.59%** 升至 **19.13%**（**+11.54** 个百分点，3 胜、1 平、0 负）。这轮对照是原摘要树，另 **8** 份历史正在复测。摘录方案已在独立分支通过原生配对预检，正在与冻结题单第 **5** 题的 MemOS OSS 检索配对。[选材规则与复核回执](benchmarks/monorepo-migration.md#infbench-摘要节点的原文摘录消融)
-- EventQA 原生 MemOS OSS 冒烟已结算 **2/3** 题，两题均有效。TypeScript `qwen38-27b@2.0.1`（`7e51c63`）与原生 MemOS OSS 均为 **2/2**，逐题 **0 胜、2 平、0 负**。两臂同环境重新作答，四份原生回执均已独立复核。[阶段回执](benchmarks/monorepo-migration.md#eventqa-首批原生-memos-配对)
+- EventQA 三题原生 MemOS OSS 冒烟已结算。TypeScript `qwen38-27b@2.0.1`（`318cc31`）与原生 MemOS OSS 均为 **2/3**，逐题 **0 胜、3 平、0 负**。三份候选入模正文和双方 **6** 个原生判分均已复核。500 题开发池原生对照已开始取证。[阶段回执](benchmarks/monorepo-migration.md#eventqa-首批原生-memos-配对)
 - Travel 当前 TypeScript `ecb9f19` 的 **20 组**原生 Hy-Memory 对照仍在运行。组 70 的 Hy-Memory 在同一个 Agent 请求上连续两次返回空响应，该轮没有共同有效配对。原组保留，按同一冻结配置另开了一次补跑。已将 **100 人**的整批门槛移到分片合并时核验，并用 **5 个历史分片、38 位旅行者**的原生回执验证独立复算。[故障回执与分片复核](benchmarks/monorepo-migration.md#typescript-travel-分片恢复与独立复核)
 
-- OSBench 当前 TypeScript 内置 `qwen38-27b@2.0.1`（`ecb9f19`）与同批原生 SkillNudge + streamICL 的首 **21/150** 题均经独立容器复判。共同有效 **21** 对，两侧均为 **20/21**（**95.24%**），逐题 **0 胜、21 平、0 负**。完整冻结批次仍在运行。[OSBench 阶段回执](benchmarks/monorepo-migration.md#typescript-osbench-冻结前缀独立复核)
+- OSBench 当前 TypeScript 内置 `qwen38-27b@2.0.1`（`ecb9f19`）与同批原生 SkillNudge + streamICL 的首 **26/150** 题均经独立容器复判。共同有效 **26** 对，两侧均为 **25/26**（**96.15%**），逐题 **0 胜、26 平、0 负**。完整冻结批次仍在运行。[OSBench 阶段回执](benchmarks/monorepo-migration.md#typescript-osbench-冻结前缀独立复核)
 
 以下完整范围、竞品池覆盖及独立留出要求用于对外宣称榜单最优和跨任务发布验收。项目内判定不需要等待这些步骤。
 
