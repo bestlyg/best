@@ -693,10 +693,26 @@ python3 benchmarks/native_slice_ledger.py --coverage --paired-test --missing-pai
 | 同题 TypeScript 内置预设 | 20 / 20 | 0/20 | 7 / 13 / 0 |
 | 同题原生 agentmemory | 20 / 20 | 0/20 | 7 / 13 / 0 |
 
-逐题独立重建请求与证据，复核 **80** 个判分及 **18** 份不同的新增作答收件。筛选保留为选配，同一配置已用全部 100 道冻结题复跑，完整链覆盖 **32/100 → 93/100**。全量原生答题正在核验，跨历史效果待独立验证。
+逐题独立重建请求与证据，复核 **80** 个判分及 **18** 份不同的新增作答收件。筛选保留为选配，同一配置已用全部 100 道冻结题复跑，完整链覆盖 **32/100 → 93/100**。
 
 - 筛选收件 `ts-fact-ranked-path-screen.gxPoLuMi/verified-native.json` SHA-256 为 `e37bd74f51d62f6d731ceb0418d4730bace0dff7daca59b42009c97ee0ebd8b3`，独立复核 `ts-fact-ranked-path-native-audit.BuoYf8q5/verified.json` 为 `672224e399726e4094308879ecba40b252e4594a5a6ceed7516b8b237d91b697`。
 - 全量检索 `ts-fact-ranked-path-full.vIXv4krd/verified-recall.json` SHA-256 为 `76d74181270a6a9e8720cf08c396692367e31dff5c8a208ea974250c7cb7b0ff`，含 61 次评分请求，其中 15 次复用完全相同的冻结请求。
+
+#### FactCon 262K 多跳全量原生配对
+
+24 上的 TypeScript `eb831f9` 在同一份公开开发历史的 **100/100** 道冻结题上完成原生 SubEM 配对。使用原生作答模板、原 Qwen 网关及 10 token 输出上限。两条基线沿用同题、同协议的归档收件。独立复核重建了 **100** 道候选题的交付，校验 **93** 份不同的路径上下文作答，复判了内置预设和原生 agentmemory 的 **200** 个基线判分。共同有效 **100/100** 对。
+
+| 同题配置 | 原生 SubEM | 重排相对该侧差值（百分点） | 重排相对该侧胜 / 平 / 负 |
+| --- | ---: | ---: | ---: |
+| 首选路径加整链重排 | 30/100 | | |
+| 首选路径 | 12/100 | +18.00 | 19 / 80 / 1 |
+| TypeScript 内置 `qwen38-27b@2.0.1`（`7ef2424`） | 3/100 | +27.00 | 30 / 67 / 3 |
+| 原生 agentmemory | 2/100 | +28.00 | 30 / 68 / 2 |
+
+最初 20 道筛选题之外的 **80/80** 对也有效。整链重排 **23/80**、首选路径 **10/80**、内置预设 **3/80**、原生 agentmemory **2/80**。相对原生 agentmemory 为 **+26.25** 个百分点，逐题 **23 胜、55 平、2 负**。整链重排配置在本轮达到项目口径的 SOTA。80 题仍来自同一公开开发历史，跨历史验证尚未结算。
+
+- 全量原生评分 `ts-fact-ranked-path-full.vIXv4krd/verified-native.json` SHA-256 为 `e9f99f6d49b0a31ae38fc9911b5edbf64e39a058fa32c5373d1dc05f1aad43af`。
+- 独立复核 `ts-fact-ranked-path-full-audit.1ZN9u5Zc/verified.json` SHA-256 为 `7a7929e97a621a41c3fbefe51fa3e02955327e2b890ca54bc67add6c365d415b`，同目录 `outside-initial-screen.json` SHA-256 为 `f4a6bdf5f224390e91f9b6fa8af7f3f4c80a1cc60908b3336a741a447e8a0df3`。
 
 ### TypeScript FactCon 262K 多跳事实路径回放（2026-12-28）
 
