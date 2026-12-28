@@ -301,15 +301,16 @@ def test_checkpoint_regrade_requires_the_original_full_draw_and_arm_order(tmp_pa
     seed = "0"
     first = candidate_first_questions(units, seed)
     assert ("a", 0) in first and ("a", 0) not in candidate_first_questions(units[:2], seed)
+    prefix = offset + 2
     protocol = {"primary_metric": "substring_exact_match", "arms": arms, "questions": len(units),
                 "arm_order": ARM_ORDER, "arm_order_seed": seed,
                 "screening": {"tier": "dev-pool", "formal": False, "units": units},
-                "memos": {"prefix_questions": 2, "queries": fingerprint(units[offset:2]),
+                "memos": {"prefix_questions": prefix, "queries": fingerprint(units[offset:prefix]),
                           "retrieval_sha256": "frozen"}}
     if offset:
         protocol["memos"]["prefix_offset"] = offset
     rows = [{"case": case, "index": index, "arms": dict.fromkeys(arms),
-             "arm_order": arms[::-1] if (case, index) in first else arms} for case, index in units[offset:2]]
+             "arm_order": arms[::-1] if (case, index) in first else arms} for case, index in units[offset:prefix]]
     panel = tmp_path / "panel.json"
     panel.write_text(json.dumps({"panels": {"dev": units}}))
     protocol.update(split="dev", smoke=False, panel_sha=sha256(panel.read_bytes()).hexdigest(),
@@ -337,9 +338,25 @@ def test_checkpoint_regrade_requires_the_original_full_draw_and_arm_order(tmp_pa
     reference = tmp_path / "checkpoint.json"
     with pytest.raises(CheckedReference):
         merger.regrade(protocol, rows, None, None, None, memos_reference=reference)
-    assert trace == [(list(map(tuple, units)), "frozen", 2, offset)]
+    assert trace == [(list(map(tuple, units)), "frozen", prefix, offset)]
     with pytest.raises(ValueError, match="frozen MemOS checkpoint"):
         merger.regrade(protocol, rows[:-1], None, None, None, memos_reference=reference)
     with pytest.raises(ValueError, match="frozen arm order"):
         wrong_order = [dict(rows[0], arm_order=rows[0]["arm_order"][::-1]), *rows[1:]]
         merger.regrade(protocol, wrong_order, None, None, None, memos_reference=reference)
+
+    receipt.write_text(json.dumps({"protocol": protocol, "rows": rows[:1]}))
+    with pytest.raises(ValueError, match="Incomplete or incompatible"):
+        merger.merge([receipt], panel, "dev", development_screen=True)
+    merged, selected = merger.merge([receipt], panel, "dev", development_screen=True, completed_prefix=True)
+    assert selected == rows[:1]
+    assert merged["questions"] == len(units) and merged["memos"] == protocol["memos"]
+    assert merged["completed_prefix"] is True
+    with pytest.raises(CheckedReference):
+        merger.regrade(merged, selected, None, None, None, memos_reference=reference, completed_prefix=True)
+    assert trace[-1] == (list(map(tuple, units)), "frozen", prefix, offset)
+    with pytest.raises(ValueError, match="completed prefix of the frozen"):
+        merger.regrade(merged, rows[1:], None, None, None, memos_reference=reference, completed_prefix=True)
+    with pytest.raises(ValueError, match="original retrieval receipt and query order"):
+        altered = dict(merged, memos=dict(merged["memos"], queries=fingerprint(units[offset:offset + 1])))
+        merger.regrade(altered, selected, None, None, None, memos_reference=reference, completed_prefix=True)
