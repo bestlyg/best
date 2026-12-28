@@ -358,8 +358,10 @@ export class SQLiteSemanticStore {
     const filter = predicates
       ? "AND json_extract(v.data,'$.claims[0].predicate') IN (SELECT value FROM json_each(?))"
       : "";
+    // Filtering by predicate is cheaper than scanning every object in display order.
+    const index = predicates ? "INDEXED BY fact_predicate" : "";
     const statement = this.#db.prepare(`
-      SELECT v.data FROM versions v
+      SELECT v.data FROM versions v ${index}
       WHERE v.space=? AND v.withdrawn=0 AND json_extract(v.data,'$.layer')='fact'
         ${filter}
         AND NOT EXISTS (
