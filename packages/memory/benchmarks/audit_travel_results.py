@@ -241,6 +241,8 @@ def verify_external_receipt(receipt, doc, cases, upstream, *, stats=None):
                          "finish_reasons": dict(reasons), "without_finish_reason": len(calls) - sum(reasons.values())}
         if settings.get("retry_empty_stop"):
             gateway[name]["empty_stop_retries"] = generation["empty_stop_retries"]
+        if settings.get("retry_empty_length"):
+            gateway[name]["empty_length_retries"] = generation["empty_length_retries"]
         if final_response:
             gateway[name]["final_response_steps"] = len(expected_final)
     return {"receipt_sha256": digest(receipt), "groups": selected,
