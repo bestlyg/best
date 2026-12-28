@@ -96,8 +96,8 @@
 | `FactCorrectionCurator` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/facts.mts#L453) |
 | `FactCorrectionExpander` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/facts.mts#L426) |
 | `FactEvidence` | `type` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/facts.mts#L23) |
-| `FactHop` | `type` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/facts.mts#L158) |
-| `FactPathLimitExceeded` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/facts.mts#L163) |
+| `FactHop` | `type` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/facts.mts#L162) |
+| `FactPathLimitExceeded` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/facts.mts#L167) |
 | `FactPathRecall` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/facts.mts#L621) |
 | `FactPredicateMap` | `type` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/ports.mts#L309) |
 | `FactPredicates` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/facts.mts#L41) |
@@ -316,7 +316,7 @@
 | `createOpenAIClient` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/openai.mts#L301) |
 | `createRecallRequest` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/models.mts#L328) |
 | `embeddingText` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/chunking.mts#L11) |
-| `factPaths` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/facts.mts#L213) |
+| `factPaths` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/facts.mts#L217) |
 | `identity` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/models.mts#L37) |
 | `isSource` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/models.mts#L80) |
 | `mergeDeliveryPolicy` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/delivery.mts#L124) |

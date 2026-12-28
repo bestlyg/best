@@ -215,6 +215,36 @@ test("reverse fact lookups read conflicting values while retaining unscoped reso
     [],
   );
 });
+test("predicate lookup checks the latest head even when its relation changes", async (t) => {
+  const engine = await open(t);
+  const original = fact("item", "project", "owner", "A");
+  await engine.publish(grant, original);
+  const newer = fact("second-write", "project", "contact", "B");
+  newer.record.ref = new MemoryRef(space, "item", 2);
+  newer.expectedVersion = 1;
+  await engine.publish(grant, newer);
+  assert.deepEqual(await factPaths(engine, grant, "project", ["owner"]), []);
+  assert.deepEqual(await readFacts(engine, grant, { predicate: "owner" }), []);
+  const contacts = await factPaths(engine, grant, "project", ["contact"]);
+  assert.deepEqual(
+    contacts.map(([item]) => item.claim.value),
+    ["B"],
+  );
+  const removed = {
+    operationId: "third-write",
+    expectedVersion: 2,
+    record: {
+      ...newer.record,
+      ref: new MemoryRef(space, "item", 3),
+      withdrawn: true,
+      content: null,
+      claims: [],
+      sources: [],
+    },
+  };
+  await engine.publish(grant, removed);
+  assert.deepEqual(await factPaths(engine, grant, "project", ["contact"]), []);
+});
 test("time guards affect both direct reads and descendants, including exact allowlists", async (t) => {
   const engine = await open(t);
   const guard = fact("guard", "project", "age", "old");

@@ -123,11 +123,15 @@ async function readSelectedFacts(
 ): Promise<FactEvidence[]> {
   return engine.request(async () => {
     const { context, resolver, ...readOptions } = options;
-    const candidates = [...engine.store.records(scope, "fact")].filter(
-      (r) =>
-        (!options.subject || options.subject === r.subject) &&
-        (!predicates || predicates.has(r.claims?.[0]?.predicate ?? "")) &&
-        (!options.predicate || options.predicate === r.claims?.[0]?.predicate),
+    const filter = options.predicate
+      ? new Set(
+          predicates && !predicates.has(options.predicate)
+            ? []
+            : [options.predicate],
+        )
+      : predicates;
+    const candidates = [...engine.store.factRecords(scope, filter)].filter(
+      (r) => !options.subject || options.subject === r.subject,
     );
     const rows = selectRows ? selectRows(candidates) : candidates;
     const evidence = await engine.readEvidenceBatch(

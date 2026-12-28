@@ -122,6 +122,9 @@ export class SQLiteSemanticStore {
      UNIQUE(space,seq)
    );
    CREATE INDEX IF NOT EXISTS head_order ON versions(space,object,seq DESC);
+   CREATE INDEX IF NOT EXISTS fact_predicate ON versions(
+     space, json_extract(data,'$.claims[0].predicate'), object
+   ) WHERE withdrawn=0 AND json_extract(data,'$.layer')='fact';
    CREATE TABLE IF NOT EXISTS operations(space TEXT NOT NULL,op TEXT NOT NULL,seq INTEGER NOT NULL,
       fingerprint TEXT NOT NULL,data TEXT NOT NULL,PRIMARY KEY(space,op),UNIQUE(space,seq));
    CREATE TABLE IF NOT EXISTS offsets(space TEXT NOT NULL,consumer TEXT NOT NULL,seq INTEGER NOT NULL,PRIMARY KEY(space,consumer));
@@ -345,6 +348,32 @@ export class SQLiteSemanticStore {
         const row = parse<MemoryRecord>(r)!;
         if (!isSource(row.ref) && (!layer || layer === row.layer)) yield row;
       }
+  }
+  /** @internal Select fact heads without decoding unrelated source bodies. */
+  *factRecords(
+    scope: ReadScope,
+    predicates?: ReadonlySet<string>,
+  ): Generator<MemoryRecord> {
+    if (predicates?.size === 0) return;
+    const filter = predicates
+      ? "AND json_extract(v.data,'$.claims[0].predicate') IN (SELECT value FROM json_each(?))"
+      : "";
+    const statement = this.#db.prepare(`
+      SELECT v.data FROM versions v
+      WHERE v.space=? AND v.withdrawn=0 AND json_extract(v.data,'$.layer')='fact'
+        ${filter}
+        AND NOT EXISTS (
+          SELECT 1 FROM versions n WHERE n.space=v.space AND n.object=v.object AND n.seq>v.seq
+        )
+      ORDER BY v.object
+    `);
+    const filterArgs = predicates ? [JSON.stringify([...predicates])] : [];
+    for (const space of scope.readSpaces) {
+      for (const record of statement.iterate(spaceKey(space), ...filterArgs)) {
+        const row = parse<MemoryRecord>(record)!;
+        if (!isSource(row.ref)) yield row;
+      }
+    }
   }
   candidates(scope: ReadScope, allowedRefs?: readonly Ref[]): Ref[] {
     const allowed = allowedRefs ? new Set(allowedRefs.map(refKey)) : undefined;
