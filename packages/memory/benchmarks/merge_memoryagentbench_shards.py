@@ -315,15 +315,26 @@ def regrade(protocol, rows, upstream, config_path, dataset, *, planning_audit=No
 
         pairs = [(row["case"], row["index"]) for row in rows]
         present = set(pairs)
-        selection = [key for key in protocol.get("screening", {}).get("units", pairs) if tuple(key) in present]
-        histories, queries = reference_inputs(cases, selection, config, official)
         metadata = protocol["memos"]
+        prefix = metadata.get("prefix_questions")
+        screening = protocol.get("screening", {})
+        units = screening.get("units", pairs)
+        if prefix is None:
+            selection = [key for key in units if tuple(key) in present]
+        else:
+            if (screening.get("tier") != "dev-pool" or type(prefix) is not int or not 0 < prefix <= len(units)
+                    or protocol["questions"] != len(units) or len(pairs) != prefix
+                    or present != set(map(tuple, units[:prefix]))):
+                raise ValueError("Native scores do not cover the frozen MemOS checkpoint")
+            check_arm_order(protocol["arm_order"], rows, units, protocol["arm_order_seed"], protocol["arms"])
+            selection = units
+        histories, queries = reference_inputs(cases, selection, config, official)
         path = memos_reference or (local_receipt.with_suffix(".memos") / "retrieval.json" if local_receipt else None)
-        if path is None or metadata["queries"] != fingerprint([list(key) for key in queries]):
+        if path is None or metadata["queries"] != fingerprint([list(key) for key in list(queries)[:prefix]]):
             raise ValueError("Native MemOS replay requires the original retrieval receipt and query order")
         memos_ready, memos_rejected, _, host = read_reference(
             path, reference_protocol(protocol), histories, queries, AuxiliaryModels.load(DEFAULT_PATH),
-            expected_sha=metadata["retrieval_sha256"],
+            expected_sha=metadata["retrieval_sha256"], prefix=prefix,
         )
         if host != metadata["host"] or host != protocol["execution_environment"]["host"]:
             raise ValueError("Native MemOS worker host differs from the frozen evaluation")

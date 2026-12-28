@@ -7,9 +7,11 @@ import sys
 from types import SimpleNamespace
 
 import answer_dialogue_memos
+import merge_memoryagentbench_shards
 import official_memoryagentbench
 import pytest
 from auxiliary_models import AUXILIARY_RETRY_POLICY, DEFAULT_PATH, AuxiliaryModels
+from benchmark_order import ARM_ORDER, candidate_first_questions
 from generation_transport import GENERATION_TRANSPORT
 from memoryagentbench_memos import prepare_reference, read_reference, reference_inputs, reference_protocol
 from product_baseline import fingerprint
@@ -118,12 +120,35 @@ def test_memos_reference_can_be_reused_without_a_worker_only_for_the_frozen_inpu
         asyncio.run(prepare_reference(
             args, {**protocol, "execution_environment": {"host": "other"}}, histories, queries,
         ))
+
+    # A published history can be present before its first retrieval has finished.
+    checkpoint = json.loads(raw)
+    checkpoint["histories"]["next"] = {"cube": "next-cube"}
+    receipt.write_text(json.dumps(checkpoint))
+    larger_histories = {**histories, "next": [("session", "0", at, "user", "next source")]}
+    larger_queries = {**queries, ("next", 0): ((None, "next question"), "")}
+    args.memos_reference_prefix = 1
+    ready, rejected = asyncio.run(prepare_reference(args, protocol, larger_histories, larger_queries))
+    assert ready == {("case", 0): row} and not rejected
+    assert protocol["memos"]["prefix_questions"] == 1
+    assert protocol["memos"]["queries"] == fingerprint([["case", 0]])
+    assert protocol["memos"]["retrieval_sha256"] == sha256(receipt.read_bytes()).hexdigest()
+    with pytest.raises(ValueError, match="frozen question prefix"):
+        read_reference(receipt, contract, larger_histories, larger_queries, spec, prefix=2)
+    with pytest.raises(ValueError, match="frozen question prefix"):
+        read_reference(receipt, contract, larger_histories, dict(reversed(list(larger_queries.items()))), spec, prefix=1)
+    checkpoint["histories"]["unassigned"] = {"cube": "unassigned-cube"}
+    receipt.write_text(json.dumps(checkpoint))
+    with pytest.raises(ValueError, match="published histories"):
+        read_reference(receipt, contract, larger_histories, larger_queries, spec, prefix=1)
+
     with pytest.raises(FileNotFoundError):
         args.memos_reference = tmp_path / "missing.json"
         asyncio.run(prepare_reference(args, protocol, histories, queries))
 
 
-def test_native_tree_pairs_on_the_frozen_development_draw(tmp_path, monkeypatch):
+@pytest.mark.parametrize("prefix", [None, 2])
+def test_native_tree_pairs_on_the_frozen_development_draw(tmp_path, monkeypatch, prefix):
     runner = official_memoryagentbench
     cases = {f"document-{i}": {"context": "visible history", "questions": ["original request"]}
              for i in range(100)}
@@ -143,7 +168,8 @@ def test_native_tree_pairs_on_the_frozen_development_draw(tmp_path, monkeypatch)
     arguments = [
         "official_memoryagentbench.py", "--upstream", str(tmp_path), "--config", str(local_config),
         "--dataset", str(dataset), "--panels", str(panel), "--output", str(output), "--official-full",
-        "--screen", "l2-3", "--screen-panel", "infbench", "--rotation", "2026-W53", "--baseline", "memos-oss",
+        "--screen", "dev-pool" if prefix else "l2-3", "--screen-panel", "infbench", "--rotation", "2026-W53",
+        "--baseline", "memos-oss",
         "--candidate", "ts-ordered-tree", "--generation-gate", str(gate.directory), "--shared-auxiliary",
         "--embedding-dir", str(tmp_path), "--model", "fixture", "--base-url", "http://localhost:9999/v1",
     ]
@@ -160,10 +186,14 @@ def test_native_tree_pairs_on_the_frozen_development_draw(tmp_path, monkeypatch)
         assert args.memos_reference == reference
         assert not args.memos_worker and not args.memos_worker_audit
         assert list(queries) == [tuple(key) for key in protocol["screening"]["units"]]
-        assert len(queries) == len(histories) == 3
-        return queries, {}
+        assert len(queries) == len(histories) == (100 if prefix else 3)
+        assert args.memos_reference_prefix == prefix
+        return dict(list(queries.items())[:prefix]), {}
 
-    async def score(args, _config, _cases, selected, protocol, _official, _first, *, memos):
+    async def score(args, _config, _cases, selected, protocol, _official, first, *, memos):
+        full = protocol["screening"]["units"]
+        assert selected == full[:prefix]
+        assert first == runner.candidate_first_questions(full, protocol["arm_order_seed"])
         assert list(memos[0]) == [tuple(key) for key in selected]
         assert protocol["screening"]["formal"] is False
         assert protocol["arms"] == ["memos-oss", "ts-ordered-tree"]
@@ -183,6 +213,45 @@ def test_native_tree_pairs_on_the_frozen_development_draw(tmp_path, monkeypatch)
     assert error.value.code == 2
     assert not calls
 
-    monkeypatch.setattr(sys, "argv", [*arguments, "--memos-reference", str(reference)])
+    prefix_args = ["--memos-reference-prefix", str(prefix)] if prefix else []
+    monkeypatch.setattr(sys, "argv", [*arguments, "--memos-reference", str(reference), *prefix_args])
     runner.main()
     assert len(calls) == 1
+
+
+def test_checkpoint_regrade_requires_the_original_full_draw_and_arm_order(tmp_path, monkeypatch):
+    merger = merge_memoryagentbench_shards
+    units = [["a", 0], ["b", 0], ["c", 0]]
+    arms = ["memos-oss", "configured"]
+    seed = "0"
+    first = candidate_first_questions(units, seed)
+    assert ("a", 0) in first and ("a", 0) not in candidate_first_questions(units[:2], seed)
+    protocol = {"primary_metric": "substring_exact_match", "arms": arms, "questions": len(units),
+                "arm_order": ARM_ORDER, "arm_order_seed": seed,
+                "screening": {"tier": "dev-pool", "units": units},
+                "memos": {"prefix_questions": 2, "queries": fingerprint(units[:2]), "retrieval_sha256": "frozen"}}
+    rows = [{"case": case, "index": index, "arms": dict.fromkeys(arms),
+             "arm_order": arms[::-1] if (case, index) in first else arms} for case, index in units[:2]]
+    trace = []
+    monkeypatch.setattr(merger, "verified_inputs", lambda *_: ({}, {}, ()))
+    monkeypatch.setattr(merger, "reference_inputs",
+                        lambda _, selection, *__: ({}, dict.fromkeys(map(tuple, selection))))
+    monkeypatch.setattr(merger, "reference_protocol", lambda _: {})
+
+    class CheckedReference(Exception):
+        pass
+
+    def read_reference(_, _contract, _histories, queries, _spec, *, expected_sha, prefix):
+        trace.append((list(queries), expected_sha, prefix))
+        raise CheckedReference
+
+    monkeypatch.setattr(merger, "read_reference", read_reference)
+    reference = tmp_path / "checkpoint.json"
+    with pytest.raises(CheckedReference):
+        merger.regrade(protocol, rows, None, None, None, memos_reference=reference)
+    assert trace == [(list(map(tuple, units)), "frozen", 2)]
+    with pytest.raises(ValueError, match="frozen MemOS checkpoint"):
+        merger.regrade(protocol, rows[:1], None, None, None, memos_reference=reference)
+    with pytest.raises(ValueError, match="frozen arm order"):
+        wrong_order = [dict(rows[0], arm_order=rows[0]["arm_order"][::-1]), rows[1]]
+        merger.regrade(protocol, wrong_order, None, None, None, memos_reference=reference)

@@ -823,6 +823,8 @@ def main():
     parser.add_argument("--memos-prefetch-only", action="store_true",
                         help="Collect and verify native MemOS retrieval without generating answers")
     parser.add_argument("--memos-reference", type=Path, help="Previously collected native MemOS retrieval.json")
+    parser.add_argument("--memos-reference-prefix", type=int, metavar="QUESTIONS",
+                        help="Score the first QUESTIONS from an immutable MemOS retrieval checkpoint")
     parser.add_argument("--agentmemory-url", help="Loopback endpoint of the native agentmemory reference")
     parser.add_argument("--agentmemory-runtime", type=Path, help="Sanitized runtime manifest for the reference service")
     parser.add_argument("--agentmemory-control", type=Path, help="Verified full development receipt for native agentmemory")
@@ -859,6 +861,11 @@ def main():
     shared_native = args.factcon_agentmemory_runtime is not None
     native_memos = args.baseline == MEMOS
     native_tree = native_memos and args.candidate == TS_TREE
+    if args.memos_reference_prefix is not None and (
+        not native_memos or not args.memos_reference or args.screen != "dev-pool" or args.smoke or args.freeze_only
+        or args.memos_reference_prefix < 1
+    ):
+        parser.error("A MemOS reference prefix requires a frozen development pool and a positive checkpoint length")
     if native_memos:
         typescript_candidate = (native_tree and args.candidate_runtime != "python") or (
             selection and selection["runtime"] == "ts"
@@ -1098,6 +1105,8 @@ def main():
             print(json.dumps({"kind": "native-memos-retrieval", "planned": len(queries), "ready": len(ready),
                               "excluded": len(rejected), **protocol["memos"]}), flush=True)
             return
+        if args.memos_reference_prefix is not None:
+            selected = selected[:args.memos_reference_prefix]
     asyncio.run(run(args, config, cases, selected, protocol, official, candidate_first, memos=memos))
     if shared_native or (args.shared_auxiliary and (args.save_snapshots or args.compare_from)):
         from merge_memoryagentbench_shards import regrade
