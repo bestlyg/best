@@ -3,6 +3,7 @@ from dataclasses import asdict
 from datetime import UTC, datetime
 from hashlib import sha256
 import json
+import sys
 from types import SimpleNamespace
 
 import answer_dialogue_memos
@@ -120,3 +121,68 @@ def test_memos_reference_can_be_reused_without_a_worker_only_for_the_frozen_inpu
     with pytest.raises(FileNotFoundError):
         args.memos_reference = tmp_path / "missing.json"
         asyncio.run(prepare_reference(args, protocol, histories, queries))
+
+
+def test_native_tree_pairs_on_the_frozen_development_draw(tmp_path, monkeypatch):
+    runner = official_memoryagentbench
+    cases = {f"document-{i}": {"context": "visible history", "questions": ["original request"]}
+             for i in range(100)}
+    config = {"sub_dataset": "infbench_sum_eng_shots2", "generation_max_length": 1024, "chunk_size": 512}
+    local_config, dataset, panel, manifest, reference, output = (
+        tmp_path / name for name in ("config.yaml", "dataset.parquet", "panel.json", "manifest.json",
+                                      "retrieval.json", "result.json")
+    )
+    for path in (local_config, dataset, manifest, reference):
+        path.write_text(path.name)
+    for name in (*runner.OFFICIAL_FILES, "llm_based_eval/summarization_evaluate.py"):
+        path = tmp_path / name
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(name)
+    gate = runner.GenerationGate(tmp_path / "gate")
+    gate.set_limit(1)
+    arguments = [
+        "official_memoryagentbench.py", "--upstream", str(tmp_path), "--config", str(local_config),
+        "--dataset", str(dataset), "--panels", str(panel), "--output", str(output), "--official-full",
+        "--screen", "l2-3", "--screen-panel", "infbench", "--rotation", "2026-W53", "--baseline", "memos-oss",
+        "--candidate", "ts-ordered-tree", "--generation-gate", str(gate.directory), "--shared-auxiliary",
+        "--embedding-dir", str(tmp_path), "--model", "fixture", "--base-url", "http://localhost:9999/v1",
+    ]
+    monkeypatch.delenv("BEST_MEMORY_EVAL_CANDIDATE_FREEZE", raising=False)
+    monkeypatch.delenv("BEST_MEMORY_CANDIDATE_RUNTIME", raising=False)
+    monkeypatch.setattr(runner, "load_inputs", lambda *_: (config, cases))
+    monkeypatch.setattr(runner, "load_official", lambda _: (None, None, "tokenizer-hash"))
+    monkeypatch.setattr(runner, "version", lambda _: "fixture")
+    monkeypatch.setattr(runner, "official_conversation",
+                        lambda *_: (["visible history"], [("formatted", "judge only", "id")], ["original request"]))
+    calls = []
+
+    async def prepare(args, protocol, histories, queries):
+        assert args.memos_reference == reference
+        assert not args.memos_worker and not args.memos_worker_audit
+        assert list(queries) == [tuple(key) for key in protocol["screening"]["units"]]
+        assert len(queries) == len(histories) == 3
+        return queries, {}
+
+    async def score(args, _config, _cases, selected, protocol, _official, _first, *, memos):
+        assert list(memos[0]) == [tuple(key) for key in selected]
+        assert protocol["screening"]["formal"] is False
+        assert protocol["arms"] == ["memos-oss", "ts-ordered-tree"]
+        assert protocol["evaluation"] == {"track": "research"}
+        assert protocol["ordered_tree"]["typescript"]["preset"] == "default"
+        assert protocol["embedding_manifest"] is None
+        assert protocol["auxiliary_manifest"] == sha256(manifest.read_bytes()).hexdigest()
+        assert args.control == {}
+        calls.append(protocol)
+
+    monkeypatch.setattr(runner, "prepare_reference", prepare)
+    monkeypatch.setattr(runner, "run", score)
+
+    monkeypatch.setattr(sys, "argv", arguments)
+    with pytest.raises(SystemExit) as error:
+        runner.main()
+    assert error.value.code == 2
+    assert not calls
+
+    monkeypatch.setattr(sys, "argv", [*arguments, "--memos-reference", str(reference)])
+    runner.main()
+    assert len(calls) == 1

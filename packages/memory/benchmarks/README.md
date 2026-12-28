@@ -401,6 +401,8 @@ uv run --no-project scripts/eval.py --remote liyigang@192.168.110.24 \
 
 启动配对时去掉 `--memos-prefetch-only` 和两个 worker 参数，传入 `--memos-reference <retrieval.json>`，使用新的 `--output`。运行器核对官方数据、题序、限额、环境与模型，记录原件 SHA-256。两臂在本轮重新作答和评分。离线复核由 `merge_memoryagentbench_shards.py --memos-reference <retrieval.json>` 读取同一原件。完整检索需覆盖冻结题单，已报告的无效题保留在计划分母内。
 
+对同一份原生 MemOS 回执也可用 `--candidate ts-ordered-tree` 做树形摘要配对。省去配置候选的 `--candidate-factory`、`--candidate-preset`、`--local-archive` 和 `--record-candidate-delivery`，其余冻结题单、共享模型和预算参数保持一致。候选只读取原始文档块形成有序摘要，MemOS 继续使用原生检索。两臂沿用官方答题与判分，独立复核可从原文和摘要生成收件重建候选的入模正文。这一结果按 TypeScript 树摘要研究配置记录。
+
 ## 分析向量耗时与重排深度
 
 启用计时的回执会在 `recall_timing_ms` 中分别记录 `vector.probe`、`vector.embedding`、`vector.search` 和 `ranking`。中文报告按请求汇总各阶段的 P50、P95 和 P99。向量通道总耗时已包含前三项，各通道可能并行，不能把所有列相加。没有计时的旧回执无法反推这些耗时。

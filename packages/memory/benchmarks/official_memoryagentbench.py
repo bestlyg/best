@@ -385,7 +385,7 @@ async def run(args, config, cases, selected, protocol, official, candidate_first
             if not comparing and not shared_control:
                 native_service = native_stack.enter_context(start_native(*native_args))
         auxiliary = None
-        if args.shared_auxiliary:
+        if args.shared_auxiliary and protocol["embedding_manifest"]:
             auxiliary = embedding = await stack.enter_async_context(open_shared_auxiliary(
                 args.embedding_dir / "manifest.json", retry_transport=True,
             ))
@@ -858,11 +858,17 @@ def main():
     selection = configured.request(args)
     shared_native = args.factcon_agentmemory_runtime is not None
     native_memos = args.baseline == MEMOS
+    native_tree = native_memos and args.candidate == TS_TREE
     if native_memos:
-        if (not selection or selection["runtime"] != "ts" or not args.official_full or args.split != "dev"
+        typescript_candidate = (native_tree and args.candidate_runtime != "python") or (
+            selection and selection["runtime"] == "ts"
+        )
+        if (not typescript_candidate or not args.official_full or args.split != "dev"
                 or args.shard_count != 1 or not args.shared_auxiliary or not args.generation_gate
                 or args.fast_from or args.compare_from or args.save_snapshots or args.reuse_control):
             parser.error("MemOS requires a frozen TS development panel with shared models")
+        if native_tree and not args.memos_reference:
+            parser.error("TypeScript summary trees require a verified native MemOS reference")
         if args.memos_reference:
             if args.memos_worker or args.memos_worker_audit or args.memos_prefetch_only:
                 parser.error("Choose either an existing MemOS reference or a dedicated native worker")
@@ -872,10 +878,12 @@ def main():
             parser.error("MemOS prefetch requires a runnable evaluation")
     elif args.memos_worker or args.memos_worker_audit or args.memos_reference or args.memos_prefetch_only:
         parser.error("MemOS worker and reference options require --baseline memos-oss")
-    if args.shared_auxiliary and (not selection or not args.local_archive or args.passage_cache or args.evidence_only
-                                  or not (args.embedding_dir and args.screen)
-                                  or args.baseline not in ((AGENTMEMORY,) if shared_native else ("bm25", MEMOS))):
-        parser.error("Shared auxiliary requires a persistent online candidate paired with the configured control")
+    if args.shared_auxiliary and (
+        not (native_tree or (selection and args.local_archive)) or args.passage_cache or args.evidence_only
+        or not (args.embedding_dir and args.screen)
+        or args.baseline not in ((AGENTMEMORY,) if shared_native else ("bm25", MEMOS))
+    ):
+        parser.error("Shared auxiliary requires an eligible online candidate and a compatible control")
     if shared_native and (not args.shared_auxiliary or args.agentmemory_url or args.agentmemory_runtime
                           or args.agentmemory_control or args.reuse_control):
         parser.error("Shared native agentmemory requires an isolated runtime and fresh shared auxiliary evaluation")
@@ -1039,7 +1047,7 @@ def main():
         args.structured_timeout = configured.STRUCTURED_TIMEOUT
         protocol["structured_timeout_seconds"] = args.structured_timeout
     if args.shared_auxiliary:
-        protocol["auxiliary_manifest"] = protocol["embedding_manifest"]
+        protocol["auxiliary_manifest"] = protocol["embedding_manifest"] or digest(args.embedding_dir / "manifest.json")
     if args.generation_gate:
         protocol["generation_gate"] = GenerationGate(args.generation_gate).identity
     if args.answer_jobs > 1:
@@ -1071,7 +1079,7 @@ def main():
         protocol["summary_adapter_sha"] = digest(Path(__file__).with_name("memoryagentbench_summary.py"))
     args.control = (load_native_control(args.agentmemory_control, protocol, selected,
                                         args.upstream, args.config, args.dataset)
-                    if args.agentmemory_control else tiers.bind(args, protocol, args.baseline))
+                    if args.agentmemory_control else tiers.bind(args, protocol, args.baseline, allow_research=native_tree))
     if args.shared_agentmemory_control:
         args.control = load_shared_native_control(args.shared_agentmemory_control.resolve(), args.output, protocol, selected,
                                                   args.upstream, args.config, args.dataset)

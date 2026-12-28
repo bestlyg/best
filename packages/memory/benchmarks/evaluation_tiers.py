@@ -209,7 +209,7 @@ def reuse_fixed(directory, protocol, baseline):
     return keep
 
 
-def bind(args, protocol, baseline):
+def bind(args, protocol, baseline, *, allow_research=False):
     """只复用完全匹配的对照。候选实现可以变化，模型、配置、输入状态及计分协议不能漂移。"""
     fast = getattr(args, "fast_from", None)
     compare = getattr(args, "compare_from", None)
@@ -234,6 +234,10 @@ def bind(args, protocol, baseline):
         if experiment or args.reuse_control:
             raise ValueError("Configured candidates require isolated development runs")
         candidate = dict(contract, track="development")
+    elif allow_research and contract["track"] == "research":
+        if experiment or args.reuse_control or getattr(args, "passage_cache", None):
+            raise ValueError("Research candidates require fresh development answers")
+        candidate = contract
     else:
         candidate = development(contract, session_order=args.session_order, pairs=pairs,
                                 evidence_plugin=evidence_plugin)
