@@ -6,6 +6,7 @@ from dataclasses import dataclass, replace
 
 from best_memory import (
     AccessContext,
+    BestMemory,
     ReadScope,
     ReadStatus,
     Source,
@@ -16,7 +17,6 @@ from best_memory import (
     SourceRef,
     SpaceRef,
     WaitFor,
-    assemble,
     builtin_registry,
     default_config,
 )
@@ -117,7 +117,7 @@ async def main():
         ),
     )
 
-    async with assemble(config, registry) as runtime:
+    async with BestMemory(config, registry) as runtime:
         memory = runtime.engine
         assert memory is not None
         ref = SourceRef(space, "workspace-message", "msg-1", "1")

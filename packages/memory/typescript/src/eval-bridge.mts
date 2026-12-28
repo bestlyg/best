@@ -6,6 +6,7 @@
 import { createInterface } from "node:readline";
 import { mkdirSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
+import { isAbsolute, relative, sep } from "node:path";
 import {
   AccessContext,
   MemoryRef,
@@ -363,27 +364,23 @@ async function handleInit(params: Record<string, unknown>) {
   }
 
   const desc = activeSession.app.describe();
-  const stripStoragePaths = (
-    pluginId: string,
-    options: Record<string, unknown> | undefined,
-  ): Record<string, unknown> => {
-    if (!options) return {};
-    const out: Record<string, unknown> = { ...options };
-    if (
-      (pluginId === "sqlite.store" ||
-        pluginId === "sqlite.vector" ||
-        pluginId === "local.files") &&
-      typeof out.path === "string" &&
-      storageRoot
-    ) {
-      out.path = out.path.replace(storageRoot, "<storage_root>");
-    }
-    return out;
+  const stripStoragePaths = (pluginId: string, options: unknown): unknown => {
+    const value = options ?? {};
+    if (!storageRoot || !["sqlite.store", "sqlite.vector", "local.files"].includes(pluginId)) return value;
+    const normalizePath = (path: string) => {
+      const child = relative(storageRoot, path);
+      if (isAbsolute(child) || child === ".." || child.startsWith(".." + sep)) return path;
+      return child ? "<storage_root>/" + child.split(sep).join("/") : "<storage_root>";
+    };
+    if (typeof value === "string") return normalizePath(value);
+    if (typeof value === "object" && "path" in value && typeof value.path === "string")
+      return { ...value, path: normalizePath(value.path) };
+    return value;
   };
   const normalizedBindings = desc.bindings.map((b) => ({
     name: b.name,
     plugin_id: b.pluginId,
-    options: stripStoragePaths(b.pluginId, b.options as Record<string, unknown> | undefined),
+    options: stripStoragePaths(b.pluginId, b.options),
     dependencies: b.dependencies ?? {},
   }));
   const settingsHash = sha256Json({
