@@ -792,6 +792,10 @@ Shopping 评估入口在执行下一臂前和提交整组检查点后确认原�
 
 `ts-osbench-native-prefix-42.QEjeFhYk/os-snapshot.json` 的 SHA-256 为 `57e781ee0b739100c53af807c3181b1744d9f7e7fce5a0bb5eafb20521c67e5b`，同目录的 `verified.json` 为 `0289e3803f805d4524df59d44edd84ecb38cbb0dae6f58e4b53abf2d06324821`。
 
+同一冻结前缀扩大到 **48/150** 题，前 42 对原始记录逐条一致。离线 Docker 重放了 **96** 条轨迹和 **394** 次动作，两侧终局与原生环境评分均一致。**48/48** 对共同有效，TypeScript **45/48（93.75%）**，SkillNudge + streamICL **46/48（95.83%）**，相差 **−2.08** 个百分点，逐题 **0 胜、47 平、1 负**。**2/96** 条轨迹逐字复现。
+
+`ts-osbench-native-prefix-next.0yBYxkzh/os-snapshot.json` 的 SHA-256 为 `001fcec94eaa27acaac58baa6319f112ae3d7af923fa9e544c64f9fc95dff614`，同目录的 `verified.json` 为 `0076b7db1e63050d374551ed132e54df708943938beb1bc416f48ca4ec45cdb6`。
+
 ### TypeScript FactCon 262K 多跳首 20 对原生诊断（2026-12-28）
 
 24 在 `7ef2424` 的 TypeScript 内置 `qwen38-27b@2.0.1` 运行首批连续落盘的 **20/100** 题，冻结顺序内 **20/20** 对有效。独立复算了 **40** 个官方 SubEM 判分。候选 **0/20**，同批原生 agentmemory **1/20**，差 **−5.00 个百分点**，逐题 **0 胜、19 平、1 负**。完整批次结算见下节。
@@ -948,6 +952,17 @@ TypeScript 内置 `qwen38-27b@2.0.1`（`950d17e`）完成冻结的八份公开�
 两项分别核对 **184** 和 **389** 份答题收件。按所有已评分题计算，保留无效配对中单侧已知成绩后，候选净差可落在 **0 至 +23.30**、**+2.03 至 +5.58** 个百分点。这个范围覆盖已评分题中未知判分可能造成的变化。评分沿用各自冻结的题序继续执行。
 
 `ts-locomo-paired-checkpoint-late.3Ujezdkj` 保存两份原始回执快照及复核脚本。`memos-verified.json` SHA-256 为 `e5aed6f171d83ea8d8d9297c78eb8fe94f62159014faccf0a47b7fa6cd4a47bc`，`counterparts-verified.json` 为 `e1c8ab9683990d0a187dc03ec1ce691067faf78229beb69873123953e6cd6859`。上一轮阶段回执见 `ts-locomo-paired-checkpoint-expanded.Jjvgvnxm`。
+
+下一次离线复核确认上表的 **103** 和 **197** 条原始记录逐条保留，分别扩到 **123** 和 **212** 对。两项分别核对 **224** 和 **418** 份答题收件。
+
+| 原生竞品 | 已评分 / 计划 | 共同有效 | 无效 | TypeScript | 原生竞品 | 差值（百分点） | 胜 / 平 / 负 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| MemOS OSS（项目主对照） | 123 / 152 | 101 | 22 | 89/101（88.12%） | 83/101（82.18%） | +5.94 | 12 / 83 / 6 |
+| Counterparts Conan | 212 / 330 | 205 | 7 | 183/205（89.27%） | 173/205（84.39%） | +4.88 | 19 / 177 / 9 |
+
+按已评分题保留单侧已知成绩后，候选净差的可能范围分别为 **+1.63 至 +21.95**、**+2.83 至 +6.60** 个百分点。MemOS OSS 的八段原生检索共 **1,307/1,307** 条已落盘，八个检索文件的摘要与 `ts-locomo-sharded-memos.dIhDbbbv/queue-status.json` 一致。表中的 MemOS OSS 评分来自首段历史 `conv-26`，两项评分继续沿冻结题序运行。
+
+复核目录为 `ts-locomo-paired-checkpoint-next.eT5FAko5`。`memos-verified.json` SHA-256 为 `e4a1c9ade2ea13344ddd161e1782cdd49e7fc17fd872f5f00bb2d6fd7fbfa6b6`，`counterparts-verified.json` 为 `0e5ea70a53575989bcf511279fde402242b2d1f79ae2f63e1ff0d2aa2357065c`。
 
 #### 按会话组织已选证据
 
