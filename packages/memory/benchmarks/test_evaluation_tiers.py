@@ -3094,7 +3094,7 @@ class ConfiguredNativeMergeTests(unittest.TestCase):
                 protocol = dict(primary_metric="exact_match", arms=["bm25", "configured"],
                                 memory_profiles={"configured": "configured"}, model="fixture", thinking=False,
                                 generation_max_length=10, planning=None, passage_selection=None, shared_passage_prefix=0,
-                                auxiliary_manifest=manifest, assigned_cases=list(histories),
+                                auxiliary_manifest=manifest, embedding_manifest=manifest, assigned_cases=list(histories),
                                 evaluation={"track": "configured", "commit": "fixture"},
                                 sdk_recall_input=runner.SDK_RECALL_INPUT,
                                 temperature=0, budget=1000, arm_order=ARM_ORDER, arm_order_seed="fixed")
