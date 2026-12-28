@@ -139,7 +139,10 @@ def setup(args, run):
     if config.get("candidate"):
         selection = config["candidate"]
         if selection.get("preset_version"):
-            lines.append(f"记忆预设  {selection['preset']}@{selection['preset_version']} · SDK {config['preset_sdk_sha256']}")
+            runtime_label = "TypeScript (Node 24)" if selection.get("runtime") == "ts" else "Python"
+            sdk_sha = config.get("preset_sdk_sha256")
+            suffix = f" · SDK {sdk_sha}" if sdk_sha else ""
+            lines.append(f"记忆预设  {selection['preset']}@{selection['preset_version']} · {runtime_label}{suffix}")
             lines.append("辅助模型  共享向量和重排，以实际收件为准" if selection["factory"] else
                          "辅助模型  本地 E5 向量 · budget.rank · 本地验证")
         if selection.get("storage"):
