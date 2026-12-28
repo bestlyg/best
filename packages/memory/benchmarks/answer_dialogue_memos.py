@@ -79,9 +79,10 @@ async def frozen_inputs(args, *, reuse=False, prefetch=False):
     check_arm_order(protocol["arm_order"], document["rows"], units, protocol["seed"], names)
     history_offset = getattr(args, "history_offset", None)
     if history_offset is not None:
-        if (type(history_offset) is not int or history_offset < 0
-                or prefetch or len(document["rows"]) != len(units)):
-            raise ValueError("A history offset requires a completed development receipt")
+        if type(history_offset) is not int or history_offset < 0:
+            raise ValueError("Expected a nonnegative history offset")
+        if not prefetch and len(document["rows"]) != len(units):
+            raise ValueError("Scoring a history slice requires a completed development receipt")
         selected_units = whole_history_slice(units, history_offset, args.count)
     else:
         selected_units = units[:args.count]
@@ -662,7 +663,7 @@ if __name__ == "__main__":
     parser.add_argument("--published-archive", type=Path)
     parser.add_argument("--count", type=int, required=True)
     parser.add_argument("--history-offset", type=int,
-                        help="Select whole development histories starting at this offset (including explicit 0)")
+                        help="Prefetch or score whole development histories starting at this offset (including explicit 0)")
     parser.add_argument("--worker")
     parser.add_argument("--worker-audit", type=Path)
     parser.add_argument("--audit-only", action="store_true")

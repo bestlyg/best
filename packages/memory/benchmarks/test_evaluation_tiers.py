@@ -1540,6 +1540,64 @@ class ArenaBackgroundTests(unittest.IsolatedAsyncioTestCase):
 
 
 class NativeDialogueArchiveTests(unittest.IsolatedAsyncioTestCase):
+    async def test_locomo_prefetch_selects_whole_histories_before_candidate_completion(self):
+        from dataclasses import asdict
+        from unittest.mock import patch
+
+        from answer_dialogue_memos import frozen_inputs
+        from auxiliary_models import AuxiliaryModels, DEFAULT_PATH
+        from benchmark_order import ARM_ORDER, hash_key
+        from configured_candidate import CONFIGURED
+        from omni_dialogue import all_development_dialogues, digest
+        from product_baseline import MODEL, fingerprint
+
+        seed = "best-memory-omni-v1"
+        cases = sorted((f"history-{i}" for i in range(5)), key=lambda case: hash_key(seed, case))
+        # The reserved history would fail ingestion if it were ever selected.
+        public = [{"sample_id": cases[0]}]
+        public.extend({"sample_id": case, "conversation": {}, "qa": [
+            {"question": "Where?", "answer": "West", "category": 1},
+            {"question": "When?", "answer": "Later", "category": 2},
+        ]} for case in cases[1:])
+        data, units, isolation = all_development_dialogues(public, seed)
+        features = {(case, index): (category, 0, len(question)) for case, _, questions in data
+                    for index, question, _, category, _ in questions}
+        screen = Namespace(screen="dev-pool", rotation="locomo-prefetch", all_development_histories=True)
+        tiers.sample(screen, "locomo", [(unit, *features[unit]) for unit in units])
+        expected_case = list(dict.fromkeys(case for case, _ in units))[1]
+        expected = [unit for unit in units if unit[0] == expected_case]
+
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            args = Namespace(source=root / "source.json", dataset=root / "dataset.json", panels=root / "panel.json",
+                             auxiliary_config=DEFAULT_PATH, count=len(expected), answer_jobs=1, history_offset=1)
+            args.dataset.write_text(json.dumps(public))
+            args.panels.write_text(json.dumps({
+                "kind": "locomo", "seed": seed, "dataset_sha256": digest(args.dataset),
+                "panels": {"dev": units}, "evidence_isolation": isolation,
+            }))
+            manifest = root / "auxiliary" / "manifest.json"
+            manifest.parent.mkdir()
+            manifest.write_text(json.dumps({"configuration": asdict(AuxiliaryModels.load(DEFAULT_PATH))}))
+            protocol = dict(kind="locomo", split="dev", model=MODEL, profiles=[CONFIGURED], arm_order=ARM_ORDER,
+                            questions=len(units), native_answer_archive="frozen", screening=screen.selection,
+                            evidence_isolation=isolation, panel=digest(args.panels), dataset=digest(args.dataset),
+                            seed=seed, budget=1000, limit=10, answer_thinking=False, judge_thinking=False,
+                            answer_max_tokens=512, judge_max_tokens=512, omni_commit="fixture",
+                            base_url="https://example.invalid", evaluation={"config_sha256": "sdk"},
+                            environment={"host": "fixture"})
+            args.source.write_text(json.dumps({"protocol": protocol, "rows": []}))
+            with patch("answer_dialogue_memos.verify_shared_models"):
+                prepared, histories, scoring, *_ = await frozen_inputs(args, prefetch=True)
+                self.assertEqual(list(prepared), expected)
+                self.assertEqual(list(histories), [expected_case])
+                self.assertEqual(scoring["history_offset"], 1)
+                self.assertEqual(scoring["selected_units_sha256"], fingerprint(expected))
+                self.assertEqual(scoring["frozen_candidate_protocol_sha256"], fingerprint(protocol))
+                args.count = 1
+                with self.assertRaisesRegex(ValueError, "split a frozen history"):
+                    await frozen_inputs(args, prefetch=True)
+
     async def test_longmem_prefetch_replays_the_public_draw_before_a_candidate_has_rows(self):
         from dataclasses import asdict
         from unittest.mock import patch
