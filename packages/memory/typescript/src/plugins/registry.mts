@@ -763,6 +763,8 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
         new FactQuestionPlanner(
           deps.model as Model,
           opt<number>(cfg, "max_plans", 3),
+          opt<Record<string, string>>(cfg, "predicates", {}),
+          opt<number>(cfg, "max_hops", 4),
         ),
     )
     .register(
@@ -800,7 +802,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
         requires: ["planner", "reader", "delegate"],
         optional: ["anchors", "continuation", "fallback"],
       },
-      (_, deps) =>
+      (cfg, deps) =>
         new FactPathRecall(
           deps.planner as FactQuestionPlanner,
           deps.reader as FactReader,
@@ -809,6 +811,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
             anchors: deps.anchors,
             continuation: deps.continuation,
             fallback: deps.fallback as RankedFactPathFallback | undefined,
+            timeoutSeconds: opt<number>(cfg, "timeout_seconds", 2),
           },
         ),
     )

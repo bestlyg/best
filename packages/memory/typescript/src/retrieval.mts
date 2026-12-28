@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from "node:util";
+import { factPaths, FactPathLimitExceeded, type FactEvidence } from "./facts.mjs";
 import { type Candidate, ReciprocalRankFusion } from "./fusion.mjs";
 import { eligible as checkEligibility } from "./eligibility.mjs";
 import type { MemoryEngine } from "./engine.mjs";
@@ -7,6 +9,7 @@ import {
   type RecallOptions,
   createRecallRequest,
   refKey,
+  spaceKey,
   positive,
   PermissionDenied,
   unique,
@@ -80,6 +83,18 @@ async function dense(
     .slice(0, limit)
     .map((h) => ({ ref: h.ref, score: h.score, channel: "vector" }));
 }
+function pathAssertions(path: readonly FactEvidence[]) {
+  return path.map(({ ref, subject, claim, evidence }) => [
+    spaceKey(ref.space),
+    subject,
+    claim.predicate,
+    claim.value,
+    claim.qualifiers?.conditions ?? {},
+    evidence.validFrom,
+    evidence.validUntil,
+  ]);
+}
+
 export async function recall(
   engine: MemoryEngine,
   scope: ReadScope,
@@ -93,7 +108,8 @@ export async function recall(
   if (options.at) time(options.at);
   if (!scope.readSpaces.length || options.allowedRefs?.length === 0) return [];
   const transient = await live(engine, scope, options);
-  if (engine.config.recallPipeline) {
+  const pipeline = engine.config.recallPipeline;
+  if (pipeline) {
     const request = createRecallRequest({
       access: scope,
       query,
@@ -107,7 +123,10 @@ export async function recall(
       attributes: options.attributes,
     });
     const resolvedCache = new Map<string, ReturnType<typeof engine.reader.read> extends Promise<infer U> ? U extends (infer V)[] ? V : never : never>();
-    const delivered = await engine.config.recallPipeline.run(
+    let prepared:
+      | { evidence: Evidence[]; current: () => boolean; fallback: () => Promise<Evidence[]> }
+      | undefined;
+    let delivered = await pipeline.run(
       request,
       async (refs) => {
         const rows = await engine.reader.read(scope, refs, options);
@@ -120,8 +139,52 @@ export async function recall(
       {
         trace: options.trace,
         activeRefs: options.historical ? undefined : engine.store.candidates(scope, options.allowedRefs),
+        readFactPath: options.layers && !options.layers.includes("fact")
+          ? undefined
+          : async (plan, resolver, signal, fallback) => {
+            if (signal.aborted || plan.hops.length > limit) return;
+            const sequences = scope.readSpaces.map((space) => engine.store.seq(space));
+            const current = () => scope.readSpaces.every(
+              (space, index) => sequences[index] === engine.store.seq(space),
+            );
+            const pathLimit = 41;
+            let paths;
+            try {
+              paths = await factPaths(engine, scope, plan.subject, plan.hops, {
+                at: request.at,
+                allowedRefs: request.allowedRefs,
+                query: request.query,
+                context: request.attributes,
+                resolver,
+                limit: pathLimit,
+              });
+            } catch (error) {
+              if (error instanceof FactPathLimitExceeded) return;
+              throw error;
+            }
+            if (signal.aborted || !paths.length || paths.length === pathLimit || !current())
+              return;
+            const assertions = pathAssertions(paths[0]);
+            if (!paths.every((path) => isDeepStrictEqual(pathAssertions(path), assertions)))
+              return;
+            for (const path of paths) {
+              const evidence = path.map((node) => node.evidence);
+              const cost = evidence.reduce((total, item, i) => total + request.cost(item, i), 0);
+              if (cost <= budget) {
+                prepared = { evidence, current, fallback };
+                return evidence;
+              }
+            }
+          },
       },
     );
+    if (prepared?.evidence === delivered) {
+      if (prepared.current()) {
+        if (options.trace) options.trace.channels = { fact_path: delivered.length };
+        return delivered;
+      }
+      delivered = await prepared.fallback();
+    }
     const filtered = await checkEligibility(engine, scope, query, delivered);
     return filtered.filter((e) => {
       const resolved = resolvedCache.get(refKey(e.ref));

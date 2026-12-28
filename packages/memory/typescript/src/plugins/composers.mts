@@ -1,3 +1,5 @@
+import type { FactPathPlan } from "../facts.mjs";
+import type { FactResolver } from "../ports.mjs";
 import type { CandidateFusion } from "../fusion.mjs";
 import { ReciprocalRankFusion } from "../fusion.mjs";
 import type { Chunker } from "../chunking.mjs";
@@ -1144,6 +1146,18 @@ export interface RecallPipelineOptions {
   candidateFactor?: number;
 }
 
+export interface RecallRunSelection {
+  trace?: import("../models.mjs").RecallTrace;
+  activeRefs?: readonly Ref[];
+  /** @internal Reads a complete path using the current recall scope and evidence policy. */
+  readFactPath?: (
+    plan: FactPathPlan,
+    resolver: FactResolver,
+    signal: AbortSignal,
+    fallback: () => Promise<Evidence[]>,
+  ) => Promise<Evidence[] | undefined>;
+}
+
 export class RecallPipeline {
   readonly fusion: CandidateFusion;
   readonly ranker: Ranker;
@@ -1163,7 +1177,7 @@ export class RecallPipeline {
     request: RecallRequest,
     resolveEvidence: (refs: readonly Ref[]) => Promise<Evidence[]>,
     transient: readonly Evidence[] = [],
-    selection?: { trace?: import("../models.mjs").RecallTrace; activeRefs?: readonly Ref[] },
+    selection?: RecallRunSelection,
   ): Promise<Evidence[]> {
     const cap = Math.max(100, request.limit * this.candidateFactor);
     const history: string[] = [request.query];

@@ -2,6 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   BestMemory,
+  assemble,
+  defaultConfig,
+  presetRegistry,
+  refKey,
   AccessContext,
   MemoryRef,
   SourceRef,
@@ -11,6 +15,10 @@ import {
   readFacts,
   factPaths,
   FactPathLimitExceeded,
+  FactPathRecall,
+  FactQuestionPlanner,
+  FactReader,
+  RecallPipeline,
   LatestEffective,
   resolveContext,
   recordActionTrace,
@@ -89,6 +97,120 @@ test("current fact correction, path traversal, scope and time revalidation", asy
   await e.observe(grant, space, [withdraw(note)]);
   assert.deepEqual(await readFacts(e, grant), []);
 });
+test("configured recall delivers a complete directed path with current authorization", async (t) => {
+  const query = "Which district contains the lab assigned to Meridian?";
+  const plan = {
+    subject: "Meridian",
+    hops: [
+      { predicate: "assigned_to", reverse: true },
+      { predicate: "district", reverse: false },
+    ],
+  };
+  let planned = 0;
+  const model = {
+    async completeJson(_instructions, payload) {
+      planned++;
+      assert.deepEqual(JSON.parse(payload), {
+        question: query,
+        predicates: { assigned_to: "Lab to team", district: "Lab to district" },
+      });
+      return plan;
+    },
+  };
+  const base = defaultConfig();
+  const app = await assemble({
+    ...base,
+    recall: "path",
+    bindings: [
+      ...base.bindings,
+      { name: "test_model", pluginId: "host.model" },
+      { name: "path_resolver", pluginId: "fact.corrections" },
+      { name: "path_reader", pluginId: "fact.reader", dependencies: { resolver: "path_resolver" } },
+      {
+        name: "path_planner",
+        pluginId: "fact.question",
+        options: { predicates: { assigned_to: "Lab to team", district: "Lab to district" } },
+        dependencies: { model: "test_model" },
+      },
+      {
+        name: "path",
+        pluginId: "fact.path.recall",
+        dependencies: { planner: "path_planner", reader: "path_reader", delegate: base.recall },
+      },
+    ],
+  }, {}, presetRegistry({ model }));
+  t.after(() => app.close());
+  const firstSource = source("assignment", "North Lab is assigned to Meridian.");
+  const secondSource = source("district", "North Lab is in Harbor.");
+  await app.engine.observe(grant, space, [firstSource, secondSource]);
+  const first = fact("assignment", "North Lab", "assigned_to", "Meridian");
+  const second = fact("district", "North Lab", "district", "Harbor");
+  first.record.sources = [firstSource.ref];
+  second.record.sources = [secondSource.ref];
+  await app.engine.publish(grant, first);
+  await app.engine.publish(grant, second);
+  const output = [first.record.ref, second.record.ref].map(refKey);
+  const evidence = await app.engine.recall(grant, query, 512);
+  assert.deepEqual(evidence.map((item) => refKey(item.ref)), output);
+  assert.deepEqual(evidence.flatMap((item) => item.sources.map(refKey)), [
+    refKey(firstSource.ref),
+    refKey(secondSource.ref),
+  ]);
+
+  for (const options of [
+    { allowedRefs: [first.record.ref] },
+    { limit: 1 },
+    { overhead: () => 500 },
+  ]) {
+    const trace = {};
+    await app.engine.recall(grant, query, 512, { ...options, trace });
+    assert.equal(trace.channels?.fact_path, undefined);
+  }
+  const beforeNarrowing = planned;
+  assert.deepEqual(await app.engine.recall(grant.narrow([]), query, 512), []);
+  assert.equal(planned, beforeNarrowing);
+  const ambiguity = fact("second-district", "North Lab", "district", "Hill");
+  ambiguity.record.sources = [secondSource.ref];
+  await app.engine.publish(grant, ambiguity);
+  const ambiguous = {};
+  await app.engine.recall(grant, query, 512, { trace: ambiguous });
+  assert.equal(ambiguous.channels?.fact_path, undefined);
+
+  await app.engine.observe(grant, space, [withdraw(secondSource)]);
+  const revoked = {};
+  const result = await app.engine.recall(grant, query, 512, { trace: revoked });
+  assert.equal(revoked.channels?.fact_path, undefined);
+  assert.ok(result.every((item) => !item.sources.some(
+    (ref) => refKey(ref) === refKey(secondSource.ref),
+  )));
+});
+
+test("path planning timeout returns the delegate result and ignores a late plan", async (t) => {
+  const pending = Promise.withResolvers();
+  const planner = new FactQuestionPlanner({
+    async completeJson() { return pending.promise; },
+  }, 1, { district: "Lab to district" });
+  const delegate = new RecallPipeline({
+    retrievers: [{
+      async retrieve() {
+        return [{ ref: note.ref, score: 1, channel: "control" }];
+      },
+    }],
+  });
+  const strategy = new FactPathRecall(
+    planner, new FactReader(), delegate, { timeoutSeconds: 0.02 },
+  );
+  const engine = await open(t, { recallPipeline: strategy });
+  const trace = {};
+  const result = await engine.recall(grant, "Where is the lab?", 128, { trace });
+  pending.resolve({
+    subject: "lab",
+    hops: [{ predicate: "district", reverse: false }],
+  });
+  assert.equal(result[0].text, note.text);
+  assert.deepEqual(trace.channels, { control: 1 });
+});
+
 test("fact paths preserve reverse hops and search past incomplete branches without crossing spaces", async (t) => {
   const engine = await open(t);
   const other = new SpaceRef("t", "other");
@@ -134,6 +256,10 @@ test("fact paths preserve reverse hops and search past incomplete branches witho
   await assert.rejects(
     factPaths(engine, both, "Platform", reverse, { maxVisits: 1 }),
     FactPathLimitExceeded,
+  FactPathRecall,
+  FactQuestionPlanner,
+  FactReader,
+  RecallPipeline,
   );
   await engine.observe(grant, space, [withdraw(note)]);
   assert.deepEqual(await factPaths(engine, both, "Platform", reverse), []);

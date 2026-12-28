@@ -164,6 +164,11 @@ export interface FactHop {
   reverse?: boolean;
 }
 
+export interface FactPathPlan {
+  subject: string;
+  hops: readonly FactHop[];
+}
+
 export class FactPathLimitExceeded extends RangeError {}
 
 function reachableFactRows(

@@ -58,6 +58,12 @@ print(",".join(config.eager_processors))
 
 > TypeScript 通过 `EngineConfig` 直接注入实现对象（如 `reranker`、`processors`、`fusion`），不共享 Python 插件 ID；详见[双语言自定义插件教程](./extensions)。
 
+### 在 TypeScript 中按完整事实路径召回
+
+已有结构化事实时，宿主可将 `fact.path.recall` 设为召回入口，将常规管线接到 `delegate`，同时绑定 `fact.reader` 和 `fact.question`。在 `fact.question` 里配置 `predicates`，键名对应已入库的谓词，值描述关系及其正常方向。规划阶段使用本次查询与这份词表。未配置词表时沿用常规召回。
+
+事实分支默认最多规划四跳，在线等待上限为两秒，可分别通过 `max_hops` 和 `timeout_seconds` 调整。SDK 只交付能在同一授权空间内走通、结论一致且完整放入预算的路径。遇到不同结论、超时、版本变化、显式历史或实时来源查询时，由原管线处理。带自定义交付过滤器的管线也继续负责最终交付。此路径适用于已形成事实的应用，默认预设仍按其原配置运行。
+
 ## 装配校验与资源释放
 
 - `PluginRegistry.prepare` 在实例化前校验插件契约版本、配置模型字段、必选/可选/集合依赖以及循环依赖，避免运行到一半才报错。
