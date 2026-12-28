@@ -389,8 +389,20 @@ export class ActionExampleComposer implements EvidenceComposer {
     request: RecallRequest,
     ranked: readonly Evidence[],
   ): Promise<Evidence[]> {
-    const selected = [...(await this.delegate.compose(request, ranked))];
-    let current = [...selected];
+    let current = [...(await this.delegate.compose(request, ranked))];
+    const groupRefs = new Set(current.flatMap((item) => (item.deliveryGroup ?? []).map(refKey)));
+    const protectedItem = (item: Evidence) => Boolean(item.deliveryGroup?.length) || groupRefs.has(refKey(item.ref));
+    const replaceableSource = (item: Evidence) => isSource(item.ref) && !item.requestOnly && !protectedItem(item);
+    const cost = (items: readonly Evidence[]) => items.reduce((sum, item, index) => sum + request.cost(item, index), 0);
+    const fits = (items: readonly Evidence[]) => items.length <= request.limit && cost(items) <= request.budget;
+    const fitByDroppingSources = (trial: Evidence[]) => {
+      while (!fits(trial)) {
+        const index = trial.findLastIndex(replaceableSource);
+        if (index < 0) return null;
+        trial.splice(index, 1);
+      }
+      return trial;
+    };
     let deliveredSkills = current.filter((item) => item.layer === "skill").length;
     if (this.maxSkills > 0) {
       const skillCandidates = ranked
@@ -399,35 +411,19 @@ export class ActionExampleComposer implements EvidenceComposer {
             item.layer === "skill" &&
             !isSource(item.ref) &&
             !item.spans?.length &&
-            !item.deliveryGroup?.length &&
+            !protectedItem(item) &&
             !item.requestOnly,
         )
         .slice(0, this.maxSkills);
       if (skillCandidates.length) {
         const skillKeys = new Set(skillCandidates.map((item) => refKey(item.ref)));
-        const rest = current.filter((item) => !skillKeys.has(refKey(item.ref)));
+        let rest = current.filter((item) => !skillKeys.has(refKey(item.ref)));
         const pinned: Evidence[] = [];
         for (const skill of skillCandidates) {
-          let trial = [...pinned, skill, ...rest];
-          while (
-            trial.length > request.limit ||
-            trial.reduce((sum, x, i) => sum + request.cost(x, i), 0) > request.budget
-          ) {
-            let dropIdx = -1;
-            for (let idx = rest.length - 1; idx >= 0; idx--) {
-              if (isSource(rest[idx].ref)) {
-                dropIdx = idx;
-                break;
-              }
-            }
-            if (dropIdx < 0) {
-              trial = [];
-              break;
-            }
-            rest.splice(dropIdx, 1);
-            trial = [...pinned, skill, ...rest];
-          }
-          if (trial.length) pinned.push(skill);
+          const trial = fitByDroppingSources([...pinned, skill, ...rest]);
+          if (!trial) continue;
+          pinned.push(skill);
+          rest = trial.slice(pinned.length);
         }
         if (pinned.length) {
           current = [...pinned, ...rest];
@@ -440,8 +436,7 @@ export class ActionExampleComposer implements EvidenceComposer {
     if (!ranked.some((item) => item.layer === "example" && !isSource(item.ref))) {
       return current;
     }
-    const budget = request.budget;
-    let spent = current.reduce((sum, item, i) => sum + request.cost(item, i), 0);
+    let spent = cost(current);
     const deliveredRefs = new Set(current.map((item) => refKey(item.ref)));
     const indexed = ranked.map((item, idx) => ({ item, idx }));
     const orderedExamples = this.rankByScore
@@ -453,7 +448,7 @@ export class ActionExampleComposer implements EvidenceComposer {
         example.layer !== "example" ||
         isSource(example.ref) ||
         example.spans?.length ||
-        example.deliveryGroup?.length ||
+        protectedItem(example) ||
         example.requestOnly ||
         deliveredRefs.has(refKey(example.ref))
       ) {
@@ -461,12 +456,7 @@ export class ActionExampleComposer implements EvidenceComposer {
       }
       const originals = new Map<string, number>();
       current.forEach((item, index) => {
-        if (
-          isSource(item.ref) &&
-          !item.spans?.length &&
-          !item.deliveryGroup?.length &&
-          !item.requestOnly
-        ) {
+        if (replaceableSource(item) && !item.spans?.length) {
           originals.set(refKey(item.ref), index);
         }
       });
@@ -501,54 +491,34 @@ export class ActionExampleComposer implements EvidenceComposer {
           ...current.slice(insertAt),
         ];
       }
-      if (this.allowDirectInsert) {
-        while (
-          composedList.length > request.limit ||
-          composedList.reduce((sum, item, i) => sum + request.cost(item, i), 0) > budget
-        ) {
-          let dropIdx = -1;
-          for (let idx = composedList.length - 1; idx >= 0; idx--) {
-            if (isSource(composedList[idx].ref)) {
-              dropIdx = idx;
-              break;
-            }
-          }
-          if (dropIdx < 0) break;
-          composedList.splice(dropIdx, 1);
-        }
-      }
-      const cost = composedList.reduce((sum, item, i) => sum + request.cost(item, i), 0);
+      const trial = this.allowDirectInsert ? fitByDroppingSources(composedList) : composedList;
+      if (!trial) continue;
+      const trialCost = cost(trial);
       const cap =
         this.replaceSources && !this.allowDirectInsert
-          ? Math.min(budget, spent)
-          : budget;
-      if (cost > cap || composedList.length > request.limit) continue;
-      current = composedList;
-      spent = cost;
+          ? Math.min(request.budget, spent)
+          : request.budget;
+      if (trialCost > cap || trial.length > request.limit) continue;
+      current = trial;
+      spent = trialCost;
       deliveredExamples++;
       deliveredRefs.add(refKey(example.ref));
     }
     if (deliveredSkills > 0 && deliveredExamples > 0) {
-      const skills = current.filter((item) => item.layer === "skill");
-      const examples = current.filter((item) => item.layer === "example");
-      const others = current.filter(
-        (item) => item.layer !== "skill" && item.layer !== "example",
-      );
-      if (this.maxBackgroundCharsWithSkills !== null && others.length) {
-        const keptOthers: Evidence[] = [];
-        let bgChars = 0;
-        for (const item of others) {
-          if (isSource(item.ref)) {
-            const itemLen = item.text.length;
-            if (bgChars + itemLen > this.maxBackgroundCharsWithSkills) continue;
-            bgChars += itemLen;
-          }
-          keptOthers.push(item);
-        }
-        current = [...skills, ...examples, ...keptOthers];
-      } else {
-        current = [...skills, ...examples, ...others];
-      }
+      const groups = ["skill", "example"];
+      const other = (item: Evidence) => !groups.includes(item.layer ?? "");
+      const backgroundLimit = this.maxBackgroundCharsWithSkills;
+      let backgroundChars = 0;
+      const trimmed = current.filter((item) => {
+        if (backgroundLimit === null || !other(item) || !replaceableSource(item)) return true;
+        if (backgroundChars + item.text.length > backgroundLimit) return false;
+        backgroundChars += item.text.length;
+        return true;
+      });
+      const ordered = trimmed.some((item) => !other(item) && protectedItem(item))
+        ? trimmed
+        : [...groups.flatMap((layer) => trimmed.filter((item) => item.layer === layer)), ...trimmed.filter(other)];
+      if (fits(ordered)) current = ordered;
     }
     return current;
   }
