@@ -1055,6 +1055,8 @@ LongMemEval-S 的第 **16–25** 题仍使用原冻结题序与同环境原生 M
 
 第 **20–21** 题的 **4** 份原生作答已独立复判，**2/2** 对共同有效，TypeScript 与同批原生 MemOS OSS 各 **2/2**，逐题持平。该轮 `ts-longmemeval-ready-20-21-first.ud7Zv9z1/wave-020-021/independent-native.json` 的 SHA-256 为 `671890a905f37422ea90f00d470beaf3f87cf01fd835cf4798499180859e968e`。调度已进入第 **22** 题，继续等待完整的候选归档。
 
+第 **22** 题的完整 TypeScript 归档已落盘，双方 **2** 份原生作答通过独立复判，**1/1** 对有效且两侧均答对。按原冻结题序，第 **16–22** 题合计 **7/7** 对共同有效，双方各 **7/7**（0 胜、7 平、0 负）。第 **23–25** 题的原生 MemOS OSS 形成失败 `QdrantNotReady` 保留在本段计划中。复核 `ts-longmemeval-ready-20-21-first.ud7Zv9z1/wave-022-022/independent-native.json` 的 SHA-256 为 `4fb7f8038aa26833bc04d4c6b1e8e1bb072eaad850e6d6c13cd321c10aec6770`。
+
 #### PersonaMem-v2 常驻事实交付回放与原生配对
 
 在 24 为上述 **22** 份真实 TypeScript 历史各复制两份 SQLite 与正文。用 Node v24.11.0、同一官方应用预设及 `assembleContext` 比较记忆层候选 `1366e2c` 和其父提交 `deedbc0`。21 份历史共有 **781** 个事实版本。两版交付的 **578** 条常驻事实，其正文、顺序及来源版本逐项一致。两版各有 **22/22** 份历史通过空授权范围与空引用名单检查。一次回放中的组装 P50 为 **73.24／74.30 毫秒**。复核目录 `ts-persona-fact-delivery-replay.ERnNh78q` 的 `verified.json` SHA-256 为 `b695496660cc08c979c9f238c6a8ee781b0cf376eccd3524ba8d2b9043996b10`。
