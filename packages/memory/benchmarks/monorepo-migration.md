@@ -770,6 +770,12 @@ MemoryAgentBench 的 `--completed-prefix` 复判保留原评分窗口并验证�
 
 独立审计已从候选原生轨迹重建 **7** 位旅行者的交付及官方提交，核验 **16** 步原生交互和 **17** 份网关收件。中断时未签发候选侧辅助模型审计，原组继续计为 **0/7** 对有效。24 已以同一 `71c0d5e` 检出、原分片和冻结清单从空状态补跑双方，并挂接原生复判器。原轨迹独立复核 `ts-travel-group70-candidate-verification.VeyT40Pj/verified.json` 的 SHA-256 为 `a610606704e7e12a3de4e9f1ef1189c4fb16b8595e41ea00adc20bd9f304787f`，补跑 `ts-travel-group70-71c0d5e-frozen-retry.GesflSLc/plan.json` 为 `3ad43060a54dab2fa5c8d9b734cf229eb7aa63c73097821dd55c939e6dbed15b`。
 
+组 **70** 的补跑已终止，仍为 **0/7** 位旅行者共同有效。Hy-Memory 先从一次空回包补发恢复，随后另一个相同摘要的请求及其补发均返回无正文、无工具调用的 `length`。补跑 `shard-00/travel.json` 的 SHA-256 为 `2c625ba9ca92099a44f6ca963a3d338304a06cc38e1c1ed0d8c71b8371031ab4`。
+
+修复队列的组 **137** 原轮在 Hy-Memory 本机 `/memory/add` 等待 **300 秒**后以 `ReadTimeout` 退出，**0/8** 位旅行者共同有效。该轮双方 Agent 网关时限已为 **900 秒**。冻结的 20 组队列继续执行后续分片。原故障日志 `ts-travel-bounded-vector-full-dev.6a5mEw7u/shard-01/travel.log` 的 SHA-256 为 `5c1990c3c70e7f96991ea0dc59a387b45f6b18b19c1733cf7df6ab9a21268cd1`。
+
+评估入口现可单独设置两臂本机记忆 HTTP 时限。24 的 **165** 项评估契约通过。使用上游原生客户端的无模型回放确认，双方的初始化、写入及召回均按预期使用默认 **300 秒**或配置的 **1,800 秒**。组 **137** 由 `8f8416f` 开始独立补跑，使用原 `71c0d5e` 的 TypeScript SDK、VFS、工厂与冻结装配。两臂本机记忆时限为 **1,800 秒**，Agent 仍为 **900 秒**。已重算新控制指纹，题单、原生提示、模型、网关参数、共享限流及评分协议与原轮一致。补跑 `ts-travel-memory-transport.PQkEywY6/plan.json` 的 SHA-256 为 `8aa41b6f63babe5e9b3156890710b91e07b9ae0d6daa8115fccc4517be5d96a1`，`launch-verified.json` 为 `44d9b36c392f90dfeb6b87d5228e552c2eb5c2d02e01bc5ef5c07a10ab80b5f8`。
+
 ### MemoryArena Search 共享生成限流
 
 Search 原生入口将 Agent、官方裁判和 TypeScript SDK 的模型调用接入同一个共享限流。参考原队列冻结的公开开发池、`2026-W52` 轮换和 `qwen38-27b@2.0.1` 预设，在保留 `950d17e` SDK、VFS、工厂树的干净运行器 `0dd3f12` 上开始与原生 BM25 配对。计划 **110 组**。首个网关快照有 **11/11** 个请求正常返回，当时的共享上限为 **2** 个在途请求。题单、答题模板、原生裁判与取证预算沿用原计划。
@@ -1057,6 +1063,8 @@ LongMemEval-S 现可在 120 题候选归档尚未全部完成时，按原冻结�
 
 恢复批次的独立复判推进至 **43/118** 份历史，前 **39** 份配对回执逐字一致。**41** 对共同有效，TypeScript **25/41（60.98%）**，同批原生 MemOS OSS **24/41（58.54%）**，差 **+2.44** 个百分点（4 胜、34 平、3 负）。新增四对为 1 胜、3 平。独立复核 `ts-persona-recovery-next-prefix.Jphbbs2Q/verified.json` 的 SHA-256 为 `9d1aed5772af420b3b785e7dfd3f238652b38d1938d884b507849161bff0ab58`，同目录 `snapshot.json` 的 SHA-256 为 `ffb24b75eef90208fd88b458a3e668162811283e6a4a1eb5cc9297926517e2a9`。
 
+第 **44** 位用户在两臂均答对，前 **43** 份配对回执逐字一致。累计独立复判 **44/118** 位用户，**42** 对共同有效，TypeScript **26/42（61.90%）**，同批原生 MemOS OSS **25/42（59.52%）**，差 **+2.38** 个百分点（4 胜、35 平、3 负）。独立复核 `ts-persona-recovery-next-prefix.eJiFXbFK/verified.json` 的 SHA-256 为 `83db2f3a6f2e4af075fbe882d292b0b315490f3cb35d37281533d1f72f0ddde3`。
+
 #### 为已完成的历史提前执行原生配对
 
 LongMemEval-S 的第 **16–25** 题仍使用原冻结题序与同环境原生 MemOS OSS 检索。新调度在第 **16–19** 位用户的完整 TypeScript 历史落盘后，逐题核验 **4/4** 份候选正文和对照出站检索，已开始原生双臂评分。第 **20–22** 位用户另作下一段。第 **23–25** 位用户的原生 MemOS OSS 形成失败仍计入原计划分母。新队列 `ts-longmemeval-ready-slices-16-25.I9KytCAP` 的 `plan.json` SHA-256 为 `2ba5269924f302ed5922efc3612f81a0b5e23f134af4edf480219c216b35d3ce`。
@@ -1102,6 +1110,8 @@ LongMemEval-S 的第 **16–25** 题仍使用原冻结题序与同环境原生 M
 24 已为只占用剩余预算的事实追加冻结第 **41–60** 位公开开发用户。候选按 `1366e2c` 的实际 `assembleContext` 顺序尝试追加同一授权范围内、原召回未交付的完整事实。两臂沿用相同的原召回证据、正式提示结构、字符和条数上限、网关参数及原生判分。计划 `ts-persona-native-spare-budget-facts-cohort.sHqzKRmd/plan.json` 的 SHA-256 为 `0ce1297408839238deb162742b6deed8d70298ada17e6c82de18af82f62cfdbc`，五个固定预算用例已在本地验证。
 
 第 **41–43** 位用户已通过原生独立复判，**3/20** 道已复判且三侧均有效。入模正文改变 **3/3** 道，追加事实 **3/3**，同批原召回和同题原生 MemOS OSS 归档各 **2/3**。两项差值均为 **+33.33** 个百分点（1 胜、2 平、0 负），第 **42** 位为唯一独赢。第 **44** 位继续等候原归档。第 42 和 43 位的 `summary.json` SHA-256 分别为 `1ad02c4b7234af58929d1353a1a369e139ace1d124bbbe22d8d835fb3738b8db`、`dc861ad3608819626b9356165371bf5314853e87be6b8632e6c7b9d4b0c32fbc`。
+
+第 **44** 位用户的原生复判完成。该题追加策略复用同一入模正文，三侧均答对。累计 **4/20** 道已复判，**4/4** 对三侧有效，入模正文改变 **3/4** 道。追加事实 **4/4**，同批原召回和原生 MemOS OSS 归档各 **3/4**，相差 **+25.00** 个百分点（1 胜、3 平、0 负）。第 **45** 位继续等候原归档。第 44 位的 `summary.json` SHA-256 为 `b357803830ed548bb02899de77957ff6e605f81757f5188019c5cdcfcf41b07f`。
 
 #### LoCoMo 原生竞品取证与评分预检
 
