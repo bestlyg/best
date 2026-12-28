@@ -42,7 +42,7 @@ def completed_checkpoint_end(units, rows, window):
     end = start + len(rows)
     keys = [(row["case"], row["index"]) for row in rows]
     if not start < end <= stop or keys != list(map(tuple, units[start:end])):
-        raise ValueError("Scored rows differ from the completed prefix of the frozen MemOS checkpoint")
+        raise ValueError("Scored rows differ from the completed prefix of the frozen evaluation window")
     return end
 
 
@@ -52,7 +52,7 @@ def merge(paths, panel, split, *, development_screen=False, completed_prefix=Fal
     if development_screen and (split != "dev" or len(paths) != 1):
         raise ValueError("A development screen requires one unsharded development receipt")
     if completed_prefix and not development_screen:
-        raise ValueError("A completed prefix requires a native MemOS development checkpoint")
+        raise ValueError("A completed prefix requires a frozen development screen")
     varying = {"shard_count", "shard_index", "assigned_cases", "questions", "answer_receipt_sha"}
     count = len(paths)
     baseline, rows, receipts = None, {}, {}
@@ -74,17 +74,17 @@ def merge(paths, panel, split, *, development_screen=False, completed_prefix=Fal
             selected = units
             scored_units = units
         window = checkpoint_slice(prefix, offset, len(selected))
-        if completed_prefix and prefix is None:
+        if completed_prefix and MEMOS in protocol["arms"] and prefix is None:
             raise ValueError("A completed prefix requires a native MemOS development checkpoint")
         if prefix is not None:
             if not development_screen or MEMOS not in protocol["arms"] or screen.get("tier") != "dev-pool":
                 raise ValueError("Native MemOS checkpoints require explicit development regrading")
             scored_units = selected[window]
-            if completed_prefix:
-                end = completed_checkpoint_end(selected, receipt["rows"], window)
-                scored_units = selected[offset:end]
+        if completed_prefix:
+            end = completed_checkpoint_end(selected, receipt["rows"], window)
+            scored_units = selected[offset:end]
         expected = context_shard(selected, count, index)
-        expected_ids = set(map(tuple, expected if prefix is None else scored_units))
+        expected_ids = set(map(tuple, scored_units if completed_prefix or prefix is not None else expected))
         actual = {(row["case"], row["index"]): row for row in receipt["rows"]}
         if (protocol["split"] != split or protocol["smoke"] or protocol["panel_sha"] != digest(panel)
                 or protocol["shard_count"] != count or index in receipts
@@ -338,9 +338,16 @@ def regrade(protocol, rows, upstream, config_path, dataset, *, planning_audit=No
                                  or (not archived_presence and {CONFIGURED, AGENTMEMORY}.intersection(protocol["arms"]))):
         raise ValueError("Reference diagnostics require development substring scoring and replayable delivery")
     config, cases, official = verified_inputs(protocol, upstream, config_path, dataset)
-    if completed_prefix and (protocol.get("split") != "dev" or MEMOS not in protocol["arms"]
-                             or protocol.get("memos", {}).get("prefix_questions") is None):
-        raise ValueError("A completed prefix requires a native MemOS development checkpoint")
+    if completed_prefix:
+        screen = protocol.get("screening", {})
+        if protocol.get("split") != "dev" or screen.get("formal") is not False or screen.get("evidence_only"):
+            raise ValueError("A completed prefix requires a frozen development screen")
+        if MEMOS in protocol["arms"]:
+            if protocol.get("memos", {}).get("prefix_questions") is None:
+                raise ValueError("A completed prefix requires a native MemOS development checkpoint")
+        else:
+            units = screen["units"]
+            completed_checkpoint_end(units, rows, slice(len(units)))
     if MEMOS in protocol["arms"]:
         from auxiliary_models import AuxiliaryModels, DEFAULT_PATH
 
@@ -620,7 +627,7 @@ def main():
     parser.add_argument("--development-screen", action="store_true",
                         help="Regrade every question selected by one frozen development screen")
     parser.add_argument("--completed-prefix", action="store_true",
-                        help="Regrade only the contiguous scores already committed within a native MemOS window")
+                        help="Regrade only the contiguous scores already committed within the frozen scoring window")
     parser.add_argument("--regrade", nargs=3, type=Path, metavar=("UPSTREAM", "CONFIG", "DATASET"))
     parser.add_argument("--memos-reference", type=Path, help="Original native MemOS retrieval.json used by the pair")
     parser.add_argument("--selection-max-tokens", type=int, help="Expected passage selection output limit")
@@ -633,8 +640,8 @@ def main():
     directory = args.verify_planning_inputs or args.verify_retrieval
     if args.development_screen and not args.regrade:
         parser.error("A development screen requires official regrading")
-    if args.completed_prefix and not (args.development_screen and args.memos_reference):
-        parser.error("A completed prefix requires --development-screen and --memos-reference")
+    if args.completed_prefix and not args.development_screen:
+        parser.error("A completed prefix requires --development-screen")
     if args.selection_max_tokens is not None and not args.verify_retrieval:
         parser.error("Checking the selection budget requires retrieval replay")
     if args.reference_coverage and (args.split != "dev" or not args.regrade):
@@ -652,6 +659,8 @@ def main():
         args.receipt, args.panel, args.split, development_screen=args.development_screen,
         completed_prefix=args.completed_prefix,
     )
+    if args.completed_prefix and MEMOS in protocol["arms"] and not args.memos_reference:
+        parser.error("A native MemOS completed prefix requires --memos-reference")
     if AGENTMEMORY in protocol["arms"] and (args.reference_coverage or args.verify_planning_inputs):
         parser.error("Native agentmemory supports --regrade and full SDK retrieval replay")
     presence = {name: Counter() for name in protocol["arms"]} if args.reference_coverage else None

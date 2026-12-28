@@ -766,6 +766,8 @@ MemoryAgentBench 的 `--completed-prefix` 复判保留原评分窗口并验证�
 
 修复批次首组 **70** 未形成有效配对（**0/7** 位旅行者）。候选原生行程文件已落盘，原生 Hy-Memory 最后一个请求及同摘要的补发均以 `stop` 结束，正文和工具调用均为空。保留该组的原始终态，队列继续按原顺序运行组 **137**。目录 `ts-travel-bounded-vector-full-dev.6a5mEw7u/shard-00` 的 `travel.json` SHA-256 为 `d543ba999cb66d899441a0ed582f868911a982c867b8ff2d315ac98e0e9e7410`，`travel-native-logs/hy-memory-gateway.jsonl` 为 `a04e59d097d92ec5290c7616e2d4c6521d284e4d5957ce87de84a6326200e259`。
 
+独立审计已从候选原生轨迹重建 **7** 位旅行者的交付及官方提交，核验 **16** 步原生交互和 **17** 份网关收件。中断时未签发候选侧辅助模型审计，原组继续计为 **0/7** 对有效。24 已以同一 `71c0d5e` 检出、原分片和冻结清单从空状态补跑双方，并挂接原生复判器。原轨迹独立复核 `ts-travel-group70-candidate-verification.VeyT40Pj/verified.json` 的 SHA-256 为 `a610606704e7e12a3de4e9f1ef1189c4fb16b8595e41ea00adc20bd9f304787f`，补跑 `ts-travel-group70-71c0d5e-frozen-retry.GesflSLc/plan.json` 为 `3ad43060a54dab2fa5c8d9b734cf229eb7aa63c73097821dd55c939e6dbed15b`。
+
 ### MemoryArena Search 共享生成限流
 
 Search 原生入口将 Agent、官方裁判和 TypeScript SDK 的模型调用接入同一个共享限流。参考原队列冻结的公开开发池、`2026-W52` 轮换和 `qwen38-27b@2.0.1` 预设，在保留 `950d17e` SDK、VFS、工厂树的干净运行器 `0dd3f12` 上开始与原生 BM25 配对。计划 **110 组**。首个网关快照有 **11/11** 个请求正常返回，当时的共享上限为 **2** 个在途请求。题单、答题模板、原生裁判与取证预算沿用原计划。

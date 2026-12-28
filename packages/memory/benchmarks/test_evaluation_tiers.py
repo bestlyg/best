@@ -3296,6 +3296,32 @@ class ConfiguredNativeMergeTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Incomplete"):
                 merge([path], panel, "dev", development_screen=True)
 
+    def test_development_prefix_preserves_the_native_plan_and_rejects_gaps(self):
+        from merge_memoryagentbench_shards import merge
+        from omni_dialogue import digest
+
+        units = [["a:0", 0], ["a:0", 2], ["b:0", 1]]
+        with TemporaryDirectory() as directory:
+            panel = Path(directory) / "panel.json"
+            panel.write_text(json.dumps({"panels": {"dev": units}}))
+            path = panel.with_name("redial.json")
+            protocol = {"split": "dev", "smoke": False, "panel_sha": digest(panel),
+                        "screening": {"units": units, "formal": False}, "shard_count": 1, "shard_index": 0,
+                        "questions": 3, "assigned_cases": ["a:0", "b:0"], "arms": ["bm25", "full_context"]}
+            expected = [{"case": case, "index": index} for case, index in units]
+            path.write_text(json.dumps({"protocol": protocol, "rows": expected[:2]}))
+            actual, rows = merge([path], panel, "dev", development_screen=True, completed_prefix=True)
+            self.assertEqual(rows, expected[:2])
+            self.assertEqual(actual["questions"], 3)
+            self.assertEqual(actual["screening"]["units"], units)
+            self.assertTrue(actual["completed_prefix"])
+            with self.assertRaisesRegex(ValueError, "Incomplete"):
+                merge([path], panel, "dev", development_screen=True)
+            for rows in ([], expected[1:], [expected[0], expected[2]], [expected[0]] * 2):
+                path.write_text(json.dumps({"protocol": protocol, "rows": rows}))
+                with self.assertRaisesRegex(ValueError, "frozen evaluation window"):
+                    merge([path], panel, "dev", development_screen=True, completed_prefix=True)
+
     def test_rejects_different_effective_assemblies_across_shards(self):
         from merge_memoryagentbench_shards import merge
         from omni_dialogue import digest
