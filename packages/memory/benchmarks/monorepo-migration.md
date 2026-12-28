@@ -641,9 +641,15 @@ python3 benchmarks/native_slice_ledger.py --coverage --paired-test --missing-pai
 
 `ts-infbench-native-tree-archive-validated.As7oU5OJ/original-verified.json` SHA-256 为 `e17917ccc365e5541edd3c318d9e7fe16abb8bf72441fac0af89e41a56c3945c`。同目录的 `archived-chunks.json` 为 `0182f105059f97db0d7b38a9ee9c235e964263e1a7a61e5c383e8cd9dcaa7959`，`native-chunks.json` 为 `6fa75059ff66f51c159528c740f618f1f91c044ba7c24cb3f5ec4b44657a72d6`。
 
+#### InfBench 前三题原生配对
+
+原冻结题单的前三题用 `c78836a` 的 TypeScript 摘要树与同环境原生 MemOS OSS 完成配对。**2/3** 对共同有效，摘要树平均 F1 为 **5.48%**，MemOS OSS 为 **9.56%**（**−4.08** 个百分点，0 胜、0 平、2 负）。首题的原摘要树在形成时失败，保留为无效。独立进程离线复判全部 **5** 个原生分数。首题形成修复后另行补评。
+
+`ts-infbench-memos-verified-prefix.bnRA3zBA/infbench.json` 的 SHA-256 为 `831ee649eaf1f351772f5f92347f90eac6844bdefa3e7e31db7bae092b87e3d7`，同目录 `graded.json` 为 `6f2dfc152f3f5955b7ef995166077335b5bc7f404bec66f0b2fcb262c4e10bd7`。
+
 #### InfBench 第 4 题原生配对
 
-24 按原 100 题冻结开发题序单独提交第 4 题。TypeScript 摘要树与原生 MemOS OSS 共享 Qwen、160 条检索上限、48,000 字符预算、原生答题模板和判分。该题 **1/1** 对有效，两份原生判分均独立复算。首批 3 题仍在评分。
+24 按原 100 题冻结开发题序单独提交第 4 题。TypeScript 摘要树与原生 MemOS OSS 共享 Qwen、160 条检索上限、48,000 字符预算、原生答题模板和判分。该题 **1/1** 对有效，两份原生判分均独立复算。
 
 | 交付 | F1 | 精确率 | 召回率 | 实际入模字符 | 答题终止原因 |
 | --- | ---: | ---: | ---: | ---: | --- |
@@ -722,7 +728,11 @@ python3 benchmarks/native_slice_ledger.py --coverage --paired-test --missing-pai
 
 当前冻结 `950d17e` 批次的 **20** 组候选已保存原始回执，完整有效组为 **0/20**。组 72 的候选臂在第三步遇到原生购物环境连接故障，后续三步均没有交互。原生 MAGE 已完整执行该组并核对 **240** 份网关响应。候选臂按原冻结配置独立补跑，保留有效的原生长上下文臂，之后对双方实际成交执行官方共同评分。
 
-`ts-shopping-mage-qwen201-950d17e-guc_9y2j/shopping.json` 的 SHA-256 为 `fbc45d3868b16ec24c7a1ac67fd87ed2f1133e086dc9599069bc44aaddf1acdb`，同目录的 `mage-072/native-audit.json` 为 `dd3c8b90917284ecacb1025835afb678f50d79fb8d23806dead0f13aa0370dc9`。候选补跑目录为 `ts-shopping-candidate-group72-recovery.1macVLkQ`。
+`ts-shopping-mage-qwen201-950d17e-guc_9y2j/shopping.json` 的 SHA-256 为 `fbc45d3868b16ec24c7a1ac67fd87ed2f1133e086dc9599069bc44aaddf1acdb`，同目录的 `mage-072/native-audit.json` 为 `dd3c8b90917284ecacb1025835afb678f50d79fb8d23806dead0f13aa0370dc9`。候选补跑已完成并保留原来有效的长上下文臂。共用原生评分器对 TypeScript 与 MAGE 分别记录的成交结果评分，**6/6** 步共同有效。TypeScript **PS 38.33%**，MAGE **44.44%**，相差 **−6.11** 个百分点，逐步 **3 胜、1 平、2 负**。两侧 **SR 均为 0%**。独立进程使用原始成交与已记录的属性判断复算 **12** 项官方奖励，无新增模型调用。
+
+候选补跑目录 `ts-shopping-candidate-group72-recovery.1macVLkQ` 的 `shopping.json` SHA-256 为 `25174edfef07cf0d1fe31d3df0bf8e05d7a82b165194669b60d5761139add3e8`，`paired-official.json` 为 `ad2c4f4e1050063b4989f61e4e74676fb75c6fb60be239782b7634014fe7e3d3`。独立复核 `ts-shopping-group72-offline-replay.xZrBhZZ5/verified.json` 为 `efed1064a53932fa35fa486069c99a8a071e4b9818dab15631c7bb67e9d61e25`。其余候选组由 `ts-shopping-candidate-frozen-resume.KqmcnJXR` 从已有回执继续，在原生 MAGE 各组落盘后按同一评分器逐组复评。
+
+Shopping 评估入口在执行下一臂前和提交整组检查点后确认原生商品服务进程仍在运行。服务退出时记录退出状态，结束当前批次并保留已落盘的检查点，补跑时继续沿用已有完整有效臂。
 
 ### TypeScript ALFWorld 120 局开发池结算（2026-12-28）
 
@@ -767,6 +777,10 @@ python3 benchmarks/native_slice_ledger.py --coverage --paired-test --missing-pai
 将原冻结前缀扩至 **26/150** 题，使用同一复核器在离线 Docker 环境重放 **52** 条轨迹与 **219** 次动作。**26/26** 题均共同有效，TypeScript 与 SkillNudge + streamICL 均为 **25/26（96.15%）**，逐题同分。**1/52** 条轨迹逐字复现，其余轨迹的工具观察正文有变化，工具消息边界、终局状态和环境奖励复算一致。
 
 `ts-osbench-native-prefix-expanded.vzunGTDx/os-snapshot.json` SHA-256 为 `a721a1a99b906405a3aab868ce470675d24875b70513d706992daa633fd05d80`，同目录的 `verified.json` 为 `65b22205eb130fc0bdc69cc565277765fef8a1bd8d0962f1b3e7f32a6b641225`。
+
+扩大到 **42/150** 题后，离线 Docker 重放覆盖 **84** 条轨迹、**342** 次动作，**42/42** 对共同有效。TypeScript **40/42（95.24%）**，SkillNudge + streamICL **41/42（97.62%）**，相差 **−2.38** 个百分点，逐题 **0 胜、41 平、1 负**。**2/84** 条轨迹逐字复现，两侧所有任务的终局与环境分数均和原回执一致。唯一差异出现在第 35 题，起始记忆分别为 **42,557** 和 **9,410** 字符。
+
+`ts-osbench-native-prefix-42.QEjeFhYk/os-snapshot.json` 的 SHA-256 为 `57e781ee0b739100c53af807c3181b1744d9f7e7fce5a0bb5eafb20521c67e5b`，同目录的 `verified.json` 为 `0289e3803f805d4524df59d44edd84ecb38cbb0dae6f58e4b53abf2d06324821`。
 
 ### TypeScript FactCon 262K 多跳首 20 对原生诊断（2026-12-28）
 
@@ -918,12 +932,12 @@ TypeScript 内置 `qwen38-27b@2.0.1`（`950d17e`）完成冻结的八份公开�
 
 | 原生竞品 | 已评分 / 计划 | 共同有效 | 无效 | TypeScript | 原生竞品 | 差值（百分点） | 胜 / 平 / 负 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| MemOS OSS（项目主对照） | 95 / 152 | 76 | 19 | 66/76（86.84%） | 63/76（82.89%） | +3.95 | 8 / 63 / 5 |
-| Counterparts Conan | 174 / 330 | 168 | 6 | 151/168（89.88%） | 142/168（84.52%） | +5.36 | 15 / 147 / 6 |
+| MemOS OSS（项目主对照） | 103 / 152 | 82 | 21 | 72/82（87.80%） | 68/82（82.93%） | +4.88 | 9 / 68 / 5 |
+| Counterparts Conan | 197 / 330 | 191 | 6 | 171/191（89.53%） | 163/191（85.34%） | +4.19 | 16 / 167 / 8 |
 
-两项分别核对 **170** 和 **343** 份答题收件。按所有已评分题计算，保留无效配对中单侧已知成绩后，候选净差可落在 **0 至 +23.16**、**+2.87 至 +6.90** 个百分点。这个范围覆盖已评分题中未知判分可能造成的变化。评分沿用各自冻结的题序继续执行。
+两项分别核对 **184** 和 **389** 份答题收件。按所有已评分题计算，保留无效配对中单侧已知成绩后，候选净差可落在 **0 至 +23.30**、**+2.03 至 +5.58** 个百分点。这个范围覆盖已评分题中未知判分可能造成的变化。评分沿用各自冻结的题序继续执行。
 
-`ts-locomo-paired-checkpoint-expanded.Jjvgvnxm` 保存两份原始回执快照及复核脚本。`memos-verified.json` SHA-256 为 `815377aed8b357aa356a3a2e807df4ad9b27258dbba215a196348cb37164b5e8`，`counterparts-verified.json` 为 `f16f1dab399c760cda3ca0d9d7acc7171b73516792908cf1625ce06c054b13a1`。前两轮阶段回执见 `ts-locomo-paired-checkpoint.RNS8ClFq` 和 `ts-locomo-counterparts-native-checkpoint.3a9H8loH`。
+`ts-locomo-paired-checkpoint-late.3Ujezdkj` 保存两份原始回执快照及复核脚本。`memos-verified.json` SHA-256 为 `e5aed6f171d83ea8d8d9297c78eb8fe94f62159014faccf0a47b7fa6cd4a47bc`，`counterparts-verified.json` 为 `e1c8ab9683990d0a187dc03ec1ce691067faf78229beb69873123953e6cd6859`。上一轮阶段回执见 `ts-locomo-paired-checkpoint-expanded.Jjvgvnxm`。
 
 #### 按会话组织已选证据
 
