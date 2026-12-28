@@ -627,11 +627,15 @@ python3 benchmarks/native_slice_ledger.py --coverage --paired-test --missing-pai
 
 回执目录 `ts-eventqa-native-memos-archive-prefix.WyoXBPsT`。检索快照 `retrieval.json` SHA-256 为 `e3ca1580e773f4ad0375c892f9340d65996415408fe43db03c3ae71fab4f7fef`，原生回执 `native.json` 为 `576a7af8abf2864f81873f7a4f3b6bf885479982df0bd01d734f73105bded553`，独立复核 `verified.json` 为 `592cd4fcc38df64ecf38823346fd66c507e3cbb980eb3244cb399f8b9a73b5e8`。
 
-原冻结 `l2-3` 冒烟已在三份公开开发历史上完成。TypeScript `qwen38-27b@2.0.1`（`318cc31`）与同批原生 MemOS OSS 均为 **2/3**，逐题同分。两侧共用 **160** 条检索上限、**48,000** 字符预算及 **40** token 作答上限。独立进程从原生检索回执和候选交付正文重建请求，核对 **3** 份候选入模正文和双方 **6** 个原生 SubEM 判分。这三题与前一阶段的两题来自同一冻结冒烟题单。500 题开发池正在进行原生取证。
+原冻结 `l2-3` 冒烟已在三份公开开发历史上完成。TypeScript `qwen38-27b@2.0.1`（`318cc31`）与同批原生 MemOS OSS 均为 **2/3**，逐题同分。两侧共用 **160** 条检索上限、**48,000** 字符预算及 **40** token 作答上限。独立进程从原生检索回执和候选交付正文重建请求，核对 **3** 份候选入模正文和双方 **6** 个原生 SubEM 判分。这三题与前一阶段的两题来自同一冻结冒烟题单。
 
 事后按官方规范化规则检查字面覆盖，三题的参考字面均在原生题面中出现，在原始分块和双方的实际交付中均无字面命中。候选入模 **10,571–13,901** 字符，MemOS OSS 入模 **47,937–47,991** 字符。这个小样中的字面命中无法评价检索，保留原生判分。诊断 `ts-eventqa-native-smoke-audit.FTbAUl3s/literal-diagnosis.json` SHA-256 为 `50c71505f3413dfed7039c77b13ced906872cb7acd30b4ef2f09bd720226ee1d`。
 
 `ts-mab-native-memos-318cc31-qf0r5XZs/eventqa-full-smoke.json` 的 SHA-256 为 `17132c4425dd4bd3cdcfe92eac00f08de963c3ea404afd884baa337d783773fc`，同目录下 `eventqa-full-smoke.memos/retrieval.json` 为 `5460d8e24602e439400325f5ff7d6bf40951f00b79715c2308e292c6819b74e8`。独立复判 `ts-eventqa-native-smoke-audit.FTbAUl3s/verified.json` 为 `1f532242c60d164cacaf9410235627998d61e9e31bf8613268306227ffbcde63`。
+
+500 题开发池的原生 MemOS OSS 取证已完成首份完整历史的 **100** 条检索。配对使用 TypeScript `7e51c63` 的 500 题开发池候选归档和评估器 `4d08303`。预检逐字核对首份历史的 **100/100** 份入模正文及原生请求，沿用 W53 冻结题序、原生模板、**40** token 上限和 SubEM。首份历史进入原生双臂作答，另四份继续按原计划取证。
+
+回执目录 `ts-eventqa-native-memos-archive-dev-prefix-fixed.zcan3NBB` 的 `plan.json` SHA-256 为 `3fe408b9d1e0d7cc3a23bfb6581a67405dea9cdd3b212808343c0149468235be`，检索快照 `retrieval.json` 为 `c98dfca2ab86cc85dbdecd6bea790832a31d511e83c5518169c186ad030965c6`。
 
 ### InfBench 摘要树归档与原生检索的分块复核（2026-12-28）
 
@@ -983,13 +987,15 @@ LongMemEval-S 现可在 120 题候选归档尚未全部完成时，按原冻结�
 
 从恢复批次固定 **22/118** 份已签发历史，在独立进程中按原题单复核实际入模、双方收件和官方判分。共同有效 **21** 对，TypeScript 与原生 MemOS OSS 均为 **11/21（52.38%）**，候选 **1 胜、19 平、1 负**。另 1 对在候选形成阶段失败。候选与竞品的答题前形成 P50 为 **626.46／237.76 秒**，在线召回 P50/P95/P99 分别为 **2.09／2.58／3.06 秒**与 **2.37／3.24／4.45 秒**。
 
-独立复核目录 `ts-persona-recovery-prefix-audit.v4aew9ra` 中，`paired.json` 的 SHA-256 为 `6fc6691c7f781054c3c87d21e92ac3c129cd7fccf431789aea5c1ea6393a68c9`，`snapshot.json` 为 `866d2d7da37bd1f66b13f750b1deb0f6de8f746ce21fcd73ea79edc4f862ef15`，`verified.json` 为 `6ae5ddbb941d86fa4f619db708c2dcd231285f26f208e4a5e40ae1d747addd8b`。后续历史按原计划评分。
+独立复核目录 `ts-persona-recovery-prefix-audit.v4aew9ra` 中，`paired.json` 的 SHA-256 为 `6fc6691c7f781054c3c87d21e92ac3c129cd7fccf431789aea5c1ea6393a68c9`，`snapshot.json` 为 `866d2d7da37bd1f66b13f750b1deb0f6de8f746ce21fcd73ea79edc4f862ef15`，`verified.json` 为 `6ae5ddbb941d86fa4f619db708c2dcd231285f26f208e4a5e40ae1d747addd8b`。
+
+扩展复核覆盖原恢复批次连续签发的 **31/118** 份历史，前 **22** 份回执逐字一致。**29** 对共同有效，TypeScript 与同批原生 MemOS OSS 均为 **15/29（51.72%）**，逐题 **2 胜、25 平、2 负**。第 **20** 位用户的候选形成报 `RuntimeError`，第 **23** 位用户的候选作答报 `EmptyLengthLimitError`。两份继续计入计划分母。扩展审计 `ts-persona-recovery-prefix-audit-extended.SSgaYe8H/verified.json` 的 SHA-256 为 `d9d5f71aa17f0680bfa87d343c7862d35c15e09cfc8d2459e335d6ecb3a95417`，后续历史按原计划评分。
 
 #### 为已完成的历史提前执行原生配对
 
 LongMemEval-S 的第 **16–25** 题仍使用原冻结题序与同环境原生 MemOS OSS 检索。新调度在第 **16–19** 位用户的完整 TypeScript 历史落盘后，逐题核验 **4/4** 份候选正文和对照出站检索，已开始原生双臂评分。第 **20–22** 位用户另作下一段。第 **23–25** 位用户的原生 MemOS OSS 形成失败仍计入原计划分母。新队列 `ts-longmemeval-ready-slices-16-25.I9KytCAP` 的 `plan.json` SHA-256 为 `2ba5269924f302ed5922efc3612f81a0b5e23f134af4edf480219c216b35d3ce`。
 
-第 **16–19** 题的汇总在原生作答全部落盘后因重复的 `formal` 字段退出。离线恢复汇总后，第二个进程按原评估器与题单复判已保存的 **8** 份作答，两臂均为 **4/4**（0 胜、4 平、0 负），无新增模型调用。`ts-longmemeval-ready-slices-resume.W2AjDpfn/wave-016-019-independent-native.json` SHA-256 为 `b7cc89da5c50c71f1e2723c7bcaf89fafaf99bbf8279191a8e7077bbf8c0e193`。原冻结分片第 **20–22** 题已备齐 **2/3** 份候选历史，恢复后的调度继续等待第三份。
+第 **16–19** 题的汇总在原生作答全部落盘后因重复的 `formal` 字段退出。离线恢复汇总后，第二个进程按原评估器与题单复判已保存的 **8** 份作答，两臂均为 **4/4**（0 胜、4 平、0 负），无新增模型调用。`ts-longmemeval-ready-slices-resume.W2AjDpfn/wave-016-019-independent-native.json` SHA-256 为 `b7cc89da5c50c71f1e2723c7bcaf89fafaf99bbf8279191a8e7077bbf8c0e193`。原冻结分片第 **20、21** 题已备齐候选历史并通过 **2/2** 预检。新调度接管后开始原生双臂作答，第 **22** 题继续等待候选归档，第 **23–25** 题保留原对照形成失败。接管回执 `ts-longmemeval-ready-20-21-first.ud7Zv9z1/handoff.json` 的 SHA-256 为 `99f9feec85daf5d2f806280893f474654499a169d0041c4e5c49e7b4881c0b35`。
 
 #### PersonaMem-v2 常驻事实交付回放与原生配对
 
