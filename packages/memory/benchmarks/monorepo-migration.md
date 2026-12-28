@@ -647,6 +647,8 @@ python3 benchmarks/native_slice_ledger.py --coverage --paired-test --missing-pai
 
 同一首份历史已复判 **24/100** 题，前 **17** 对原始回执保持逐条一致。双方 **48** 份原生 SubEM 判分全部复算。**24/24** 对共同有效，TypeScript **22/24（91.67%）**，同批原生 MemOS OSS **19/24（79.17%）**，相差 **+12.50** 个百分点（5 胜、17 平、2 负）。复核 `ts-eventqa-native-completed-prefix-expanded.XB8AdsEN/verified.json` 的 SHA-256 为 `0ef0ce23f7e0412d743d26c295f4e3a57c86e9c2228adc5c7d62e30120511f48`。
 
+首份历史继续复判至 **40/100** 题，前 **24** 对原始记录逐条一致。双方 **80** 份原生 SubEM 判分已复算。**40/40** 对共同有效，TypeScript **35/40（87.50%）**，同批原生 MemOS OSS **32/40（80.00%）**，相差 **+7.50** 个百分点（7 胜、29 平、4 负）。独立复核 `ts-eventqa-native-completed-prefix-expanded.g4VKGUiK/verified.json` 的 SHA-256 为 `f24969ebb27515ec16e5ea78c3ea9a8fdc72abeb2f8671913c3165f619b67efe`。
+
 MemoryAgentBench 的 `--completed-prefix` 复判保留原评分窗口并验证整个窗口的冻结检索收件，仅对连续落盘的配对重新计分。24 上还将 InfBench 第 **7–8** 题的两题窗口取第 **7** 题待复判，保留原偏移、原两题窗口、完整 **100** 题题单和原生检索快照。新入口复算双方两项原生判分，与原独立回执一致。复核 `ts-mab-native-completed-prefix-verified.yMpu3X6n/infbench-verified.json` 的 SHA-256 为 `7128b658112788cfca5c1ad46c02496fc5986ce6f436afe5fbf03870c53f8b4f`。
 
 ### InfBench 摘要树归档与原生检索的分块复核（2026-12-28）
@@ -1002,6 +1004,8 @@ TypeScript `f1c3a6f` 修复行动记忆组装的两个证据丢失问题。技�
 
 修复候选 `fbac37e` 的前 **4/20** 局已独立重放 **8** 条原生轨迹，候选的 **68** 次工具执行均通过收件核验。**4/4** 对共同有效，候选 **2/4（50.00%）**、同期 SkillNudge + streamICL **3/4（75.00%）**，相差 **−25.00** 个百分点（0 胜、3 平、1 负）。该分数对应修复批次的已完成前缀。回执目录 `ts-alfworld-action-evidence-prefix-audit.pW5Ft6nC` 的 `alfworld-snapshot.json` SHA-256 为 `2c82d972237425988bff6245e4d0704b06735c84def38d05516653803a45e877`，`verified.json` 为 `14ee34f43952b3845666259cd13d43bcd515c7726fb0453ed4511e0b567c9051`。
 
+同一修复批次复核至 **5/20** 局。原先 **4** 局逐条验证后复用，第 **5** 局两侧原生轨迹重新执行，累计核验候选 **88** 次工具收件。**5/5** 对有效，TypeScript **2/5（40.00%）**，同批原生 SkillNudge + streamICL **3/5（60.00%）**，差 **−20.00** 个百分点（0 胜、4 平、1 负）。验证覆盖已提交配对，当前未完成局单独留在原队列。独立复核 `ts-alfworld-action-evidence-prefix-audit.FcO4fvsU/verified.json` 的 SHA-256 为 `eae270120e5c85901a276a194d782567bb8c154788f6c40ec3115e71c206df1e`。
+
 #### 提前核验 LongMemEval-S 的 TypeScript 归档与原生对照
 
 同环境独立判分开始前，先在冻结的 120 道公开开发题上核对已归档的 23 个原生 MemOS OSS 检索分片。其中 **107/120** 个对照通过现有收件校验，**10** 个历史收件缺少出站查询证明，另 **3** 个形成时 Qdrant 未就绪。随后从当前已有的 **4/4** 个 TypeScript 逐题归档重建入模正文并按摘要核对。预检未进行新模型调用，107 是对照侧可用数，最终共同有效分母由完整配对确定。
@@ -1033,6 +1037,8 @@ LongMemEval-S 现可在 120 题候选归档尚未全部完成时，按原冻结�
 
 恢复批次继续复核至 **37/118** 份已签发历史，前 **35** 份原始配对摘要逐条一致，原先两项候选失败保留。**35** 对共同有效，TypeScript 与同批原生 MemOS OSS 均为 **20/35（57.14%）**，逐题 **3 胜、29 平、3 负**。独立复核 `ts-persona-recovery-contiguous-audit.IHCr2uK5/verified.json` 的 SHA-256 为 `7c20550fb91674c5f076e09c01fb09f1d601e38caea7a47d5fbd5d7676bf4cdb`。
 
+恢复批次继续复判至 **39/118** 份历史，前 **37** 份原始配对摘要逐条一致，两项候选失败保留。**37** 对共同有效，TypeScript 与同批原生 MemOS OSS 均为 **21/37（56.76%）**，逐题 **3 胜、31 平、3 负**。独立复核 `ts-persona-recovery-contiguous-audit.0dXemAfO/verified.json` 的 SHA-256 为 `4a800d07eaace9bcd59f028f8a194d0ee461c7a9bddebdb4be7144be0014a214`。
+
 #### 为已完成的历史提前执行原生配对
 
 LongMemEval-S 的第 **16–25** 题仍使用原冻结题序与同环境原生 MemOS OSS 检索。新调度在第 **16–19** 位用户的完整 TypeScript 历史落盘后，逐题核验 **4/4** 份候选正文和对照出站检索，已开始原生双臂评分。第 **20–22** 位用户另作下一段。第 **23–25** 位用户的原生 MemOS OSS 形成失败仍计入原计划分母。新队列 `ts-longmemeval-ready-slices-16-25.I9KytCAP` 的 `plan.json` SHA-256 为 `2ba5269924f302ed5922efc3612f81a0b5e23f134af4edf480219c216b35d3ce`。
@@ -1060,6 +1066,12 @@ LongMemEval-S 的第 **16–25** 题仍使用原冻结题序与同环境原生 M
 扩展复核 `ts-persona-fact-delivery-cohort-progress-audit.vXs0VXaT/verified.json` 的 SHA-256 为 `1a7010d6a30e6fc9f04fca9540b40a7cb68e7355eeb9ea950e654cba1dac36a8`。
 
 续审覆盖第 **21–37** 位用户，前 **12** 份配对摘要和判分与上一轮一致，新增 **5** 份通过独立原生复判。三侧共同有效 **15/17** 对，常驻事实改变其中 **15** 题的入模正文。常驻事实 **8/15（53.33%）**，同批原召回 **11/15（73.33%）**，同题原生 MemOS OSS 归档 **9/15（60.00%）**。分别相差 **−20.00** 和 **−6.67** 个百分点，逐题 **0 胜、12 平、3 负** 和 **1 胜、12 平、2 负**。此次运行绑定 `1366e2c`，它与层注册原提交 `8b17958` 的 Git 稳定补丁 ID 相同。第 **38–40** 位用户继续按冻结序列运行。复核 `ts-persona-fact-delivery-cohort-progress-audit.J3VIdiB6/verified-arm-order.json` 的 SHA-256 为 `540f5986fbcb8dfdab83e6c53028edf936fbe3228f85544939f5ba901c3af3c4`。
+
+在第 **21–37** 位用户已经复判的 **15** 个三侧有效配对中，原先的事实优先交付加入 **336** 条事实并挤掉 **88** 条原召回，**15/15** 题均丢失至少一条原召回。原入模正文的剩余字符中位数为 **49**。此复核将交付截断与作答结果分别核对。回执 `ts-persona-fact-delivery-budget-audit.N1AXByYY/verified.json` 的 SHA-256 为 `ff9bbc31b1f0ad8eb82c1ad3f52a1f42d2303d8f435b2d52dd3c23f240016602`。
+
+同一份归档在 **16** 个可复原的候选原召回上通过离线预检。将授权的整条事实追加到还容得下的原生上下文，正文、顺序和引用均保留原召回。在 **9/16** 道题的剩余预算内追加 **25** 条事实，无新增作答。档案 `ts-persona-non-evicting-fact-delivery-preflight.6zvh8nc6/verified.json` 的 SHA-256 为 `834b8c35a2e12d7a479a8a65bea110816ab9ae9587bdfd569952d5c51485f1f6`。
+
+24 已为只占用剩余预算的事实追加冻结第 **41–60** 位公开开发用户。候选按 `1366e2c` 的实际 `assembleContext` 顺序尝试追加同一授权范围内、原召回未交付的完整事实。两臂原召回证据、正式提示结构、字符和条数上限、网关参数及原生判分一致。调度保留同题原生 MemOS OSS 的已核验归档作参照。第 **41** 位用户等待主批次归档。计划 `ts-persona-native-spare-budget-facts-cohort.sHqzKRmd/plan.json` 的 SHA-256 为 `0ce1297408839238deb162742b6deed8d70298ada17e6c82de18af82f62cfdbc`，五个固定预算用例已在本地验证。
 
 #### LoCoMo 原生竞品取证与评分预检
 
