@@ -8,4 +8,4 @@ TypeScript 公开导出。
 import { resolvePreset } from "best-memory"
 ```
 
-[源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/configuration.mts#L47)
+[源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/configuration.mts#L49)

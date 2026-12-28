@@ -8,4 +8,4 @@ TypeScript 公开导出。
 import { DEFAULT_DELIVERY_POLICY } from "best-memory"
 ```
 
-[源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/delivery.mts#L58)
+[源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/delivery-policy.mts#L20)

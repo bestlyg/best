@@ -651,7 +651,8 @@ test("system-prompt/assemble resolves always-on facts, SDK InjectionRules, inven
   t.after(() => rmSync(dir, { recursive: true, force: true }));
 
   // Seed a workspace with a verified fact and a source using MemoryHost directly
-  const seedHost = new MemoryHost({ directory: dir });
+  const layers = [{ id: "project_note", render: (_record, ev) => "Project: " + ev.text }];
+  const seedHost = new MemoryHost({ directory: dir, layers });
   const init = await seedHost.request({ op: "snapshot", scope: "global" });
   await seedHost.request({
     op: "save",
@@ -693,6 +694,14 @@ test("system-prompt/assemble resolves always-on facts, SDK InjectionRules, inven
       claims: [{ predicate: "preference", value: "推送用--no-verify" }],
     },
   });
+  await runtime.app.engine.publish(access, {
+    expectedVersion: 0, operationId: "seed-note",
+    record: {
+      ref: new MemoryRef(space, "ticket", 1), layer: "project_note",
+      title: "Release", subject: "project", speaker: "user",
+      content: "Friday release", sources: [srcRef],
+    },
+  });
   await seedHost.close();
 
   // Mount full Cordis plugin with persistent + session-override InjectionRules
@@ -704,7 +713,7 @@ test("system-prompt/assemble resolves always-on facts, SDK InjectionRules, inven
   await ctx.plugin(Registry);
   await ctx.plugin(Prompt);
   await ctx.plugin(plugin, {
-    directory: dir,
+    directory: dir, layers, deliveryPolicy: { layerDefaults: { project_note: "always_on" } },
     injectionRules: [
       {
         key: "repo.policy",
@@ -737,7 +746,8 @@ test("system-prompt/assemble resolves always-on facts, SDK InjectionRules, inven
   const rendered = renderContextSections(assembly);
   const memCtx = rendered.find((c) => c.name === "best-memory:context");
   assert.ok(memCtx, "expected rendered best-memory:context");
-  assert.match(memCtx.text, /Active verified facts & preferences/);
+  assert.match(memCtx.text, /Always-on memory/);
+  assert.match(memCtx.text, /Project: Friday release/);
   assert.match(memCtx.text, /\[user · preference\] 推送用--no-verify/);
   assert.match(memCtx.text, /Injected memory rules/);
   assert.match(memCtx.text, /Session-level override rule/);
@@ -760,6 +770,7 @@ test("system-prompt/assemble resolves always-on facts, SDK InjectionRules, inven
     (c) => c.name === "best-memory:context",
   );
   assert.ok(memCtx2);
+  assert.doesNotMatch(memCtx2.text, /Project: Friday release/);
   assert.doesNotMatch(memCtx2.text, /推送用--no-verify/);
 });
 
@@ -807,13 +818,13 @@ test("DSH host supports set_delivery_mode manual override and run_dreaming conso
   assert.equal(knowledgeItem.deliveryMode, "index_only");
   assert.equal(knowledgeItem.deliverySource, "auto");
 
-  // AI context preview includes Knowledge index section pointing to readable /memory/knowledge/<slug>-<hash>.md
+  // AI context preview includes Memory index section pointing to readable /memory/knowledge/<slug>-<hash>.md
   const preview1 = await host.request({
     op: "ai/preview",
     scope: "global",
     payload: JSON.stringify({}),
   });
-  assert.match(preview1.systemPromptText, /Knowledge index/);
+  assert.match(preview1.systemPromptText, /Memory index/);
   assert.match(preview1.systemPromptText, new RegExp("/memory/knowledge/Topic-", "i"));
 
   // Owner manually overrides knowledge topic to always_on -> moves into Active section and resists re-dreaming

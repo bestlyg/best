@@ -120,7 +120,7 @@ await ctx.plugin(createClient(primitives));
 
 `@best-memory/dsh` 通过 DSH 异步 `system-prompt/assemble` waterfall 渲染 `best-memory:context`（禁用模板插值 `interpolate: false`），并按「**常驻核心规则 → 按需拉取索引 → 按轮动态召回**」三段注入给模型（原理详见 [注入与拉取分层](./injection)）：
 
-1. **`Active verified facts & preferences`、`Injected memory rules` 与 `Knowledge index`（常驻 Push）**：统一交由 SDK `assembleContext()` 按「人工覆写 > Dreaming 自动 > 层默认」三级裁决，经权限、撤回与预算核验后注入常驻事实/规则与 `index_only` 专题目录（彻底解耦于 `ViewPlan`）。
+1. **`Always-on memory`、`Injected memory rules` 与 `Memory index`（常驻 Push）**：统一交由 SDK `assembleContext()` 按「人工覆写 > Dreaming 自动 > 层默认」三级裁决，经权限、撤回与预算核验后注入常驻事实/规则与 `index_only` 专题目录（彻底解耦于 `ViewPlan`）。
 2. **`Authorized memory inventory`（1 行 Pull 索引）**：实时统计经 `visibleRefs()` 复核后的 `episode` / `fact` / `knowledge` / `skill` / `sources` 条数，引导 AI 需要完整原文或历史档案时按需读取沙盒 `/memory` 挂载或调用 `memory_recall`。
 3. **`Recalled BestMemory evidence for the latest turn`（按轮 Push）**：在 `system-prompt/assemble` 阶段有界等待（默认 `≤ 1500ms`）本轮 `refreshAutoRecall` 完成，避免首步漏召回；交付前再次经过 `visibleRefs()` 实时复核撤回状态，自动剔除已常驻注入的 `fact`，并将单条文本裁剪至 `≤ 900` 字符防长回复挤爆窗口。
 

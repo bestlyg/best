@@ -1,6 +1,6 @@
 {
   "package": "BestMemory",
-  "count": 60,
+  "count": 70,
   "groups": [
     {
       "title": "入口与装配配置",
@@ -424,10 +424,38 @@
           "summary": "TypeScript 公开导出"
         },
         {
+          "name": "DeliveryOverrides",
+          "slug": "deliveryoverrides",
+          "kind": "TypeScript",
+          "ts": "DeliveryOverrides",
+          "summary": "TypeScript 公开导出"
+        },
+        {
           "name": "DeliveryPolicy",
           "slug": "deliverypolicy",
           "kind": "TypeScript",
           "ts": "DeliveryPolicy",
+          "summary": "TypeScript 公开导出"
+        },
+        {
+          "name": "LayerDefinition",
+          "slug": "layerdefinition",
+          "kind": "TypeScript",
+          "ts": "LayerDefinition",
+          "summary": "TypeScript 公开导出"
+        },
+        {
+          "name": "LayerRegistry",
+          "slug": "layerregistry",
+          "kind": "TypeScript",
+          "ts": "LayerRegistry",
+          "summary": "TypeScript 公开导出"
+        },
+        {
+          "name": "actionTraceLayer",
+          "slug": "actiontracelayer",
+          "kind": "TypeScript",
+          "ts": "actionTraceLayer",
           "summary": "TypeScript 公开导出"
         },
         {
@@ -438,10 +466,52 @@
           "summary": "TypeScript 公开导出"
         },
         {
+          "name": "builtinLayers",
+          "slug": "builtinlayers",
+          "kind": "TypeScript",
+          "ts": "builtinLayers",
+          "summary": "TypeScript 公开导出"
+        },
+        {
+          "name": "defineDataLayer",
+          "slug": "definedatalayer",
+          "kind": "TypeScript",
+          "ts": "defineDataLayer",
+          "summary": "TypeScript 公开导出"
+        },
+        {
+          "name": "factLayer",
+          "slug": "factlayer",
+          "kind": "TypeScript",
+          "ts": "factLayer",
+          "summary": "TypeScript 公开导出"
+        },
+        {
+          "name": "feedbackLayer",
+          "slug": "feedbacklayer",
+          "kind": "TypeScript",
+          "ts": "feedbackLayer",
+          "summary": "TypeScript 公开导出"
+        },
+        {
+          "name": "isJson",
+          "slug": "isjson",
+          "kind": "TypeScript",
+          "ts": "isJson",
+          "summary": "TypeScript 公开导出"
+        },
+        {
           "name": "planBuiltinPreset",
           "slug": "planbuiltinpreset",
           "kind": "TypeScript",
           "ts": "planBuiltinPreset",
+          "summary": "TypeScript 公开导出"
+        },
+        {
+          "name": "presetDeliveryDefaults",
+          "slug": "presetdeliverydefaults",
+          "kind": "TypeScript",
+          "ts": "presetDeliveryDefaults",
           "summary": "TypeScript 公开导出"
         },
         {

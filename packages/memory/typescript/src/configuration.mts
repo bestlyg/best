@@ -1,3 +1,5 @@
+import { mergeDeliveryPolicy } from "./delivery-policy.mjs";
+import { presetDeliveryDefaults } from "./presets.mjs";
 import type { PluginRuntime } from "./runtime.mjs";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -89,6 +91,10 @@ function resolve(options: BestMemoryOptions, assembled = false) {
     ...Object.assign({}, ...chain.map((p) => p.overrides)),
     ...options,
   };
+  let policy = mergeDeliveryPolicy(presetDeliveryDefaults);
+  for (const preset of chain) policy = mergeDeliveryPolicy(preset.overrides?.deliveryPolicy, policy);
+  config.deliveryPolicy = mergeDeliveryPolicy(options.deliveryPolicy, policy);
+  config.layers = [...chain.flatMap(p => p.overrides?.layers ?? []), ...(options.layers ?? [])];
   if (root === "recommended" && !config.embedding)
     throw Error("Recommended requires an embedding model");
   if (root === "recommended" || root === "advanced") {

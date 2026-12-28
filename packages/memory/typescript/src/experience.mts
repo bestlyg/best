@@ -1,3 +1,4 @@
+import { actionTraceLayer, feedbackLayer } from "./plugins/layers.mjs";
 import {
   type AccessContext,
   type SourceRef,
@@ -68,7 +69,7 @@ export async function recordFeedback(
     expectedVersion: 0,
     record: {
       ref: new MemoryRef(ref.space, key, 1),
-      layer: "feedback",
+      layer: feedbackLayer.id,
       title: evidence.title,
       subject: evidence.subject,
       speaker: access.principalId,
@@ -178,7 +179,7 @@ export async function recordActionTrace(
       ref: new MemoryRef(space, key, 1),
       sources,
       claims,
-      layer: "action_trace",
+      layer: actionTraceLayer.id,
       subject: access.principalId,
       speaker: access.principalId,
       title: options.taskIntent ?? request,

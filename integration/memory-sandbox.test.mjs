@@ -110,6 +110,7 @@ test("prompt links, mounted files and scoped facts use the same references", asy
         operationId: id, expectedVersion: 0, record: {
           ref: new MemoryRef(space, id, 1), layer, title: "Handbook",
           subject: "team", speaker: "user", content: "Source " + i, sources: [source],
+          ...(layer === "fact" && { claims: [{ predicate: "handbook", value: "Source " + i }] }),
         },
       });
     }
@@ -152,7 +153,7 @@ test("preparing a memory mount reads each immutable body a bounded number of tim
       }
     }
     const files = new CountedStore(new MemoryVolume({}, { capabilities: VolumeCapabilities.readWrite() }));
-    await using app = await new BestMemory({ files }).start();
+    await using app = await new BestMemory({ files, layers: [{ id: "notes" }] }).start();
     const space = new SpaceRef("demo", "test");
     const access = new AccessContext("demo", "reader", [space], [space]);
     const source = new SourceRef(space, "inline", "source", "1");

@@ -1,3 +1,4 @@
+import { actionTraceLayer, feedbackLayer } from "./layers.mjs";
 import {
   type AccessContext,
   type ChangeEvent,
@@ -42,7 +43,7 @@ import {
 } from "../experience.mjs";
 
 export const EXECUTION_OUTCOME = "execution.succeeded";
-export const FEEDBACK_LAYER = "feedback";
+export const FEEDBACK_LAYER = feedbackLayer.id;
 export const SKILL_SLOT_CLAIM = "action.skill.slot";
 const ACTION_SOURCES_CLAIM = "execution.action_sources";
 const ACTION_RECEIPTS_CLAIM = "execution.action_receipts";
@@ -140,6 +141,8 @@ function formatObservedAction(item: unknown): string {
 }
 
 export class ActionTraceRecorder {
+  readonly consumesLayers = ["source"] as const;
+  readonly producesLayers = [actionTraceLayer.id] as const;
   async record(
     engine: MemoryEngine,
     access: AccessContext,
@@ -176,6 +179,7 @@ export class ActionCompletion {
 }
 
 export class EvidenceFeedback {
+  readonly producesLayers = [feedbackLayer.id] as const;
   async record(
     engine: MemoryEngine,
     access: AccessContext,
@@ -187,6 +191,8 @@ export class EvidenceFeedback {
 }
 
 export class ActionLessonCurator implements MemoryCurator {
+  readonly consumesLayers = ["action_trace"] as const;
+  readonly producesLayers = ["lesson"] as const;
   constructor(readonly model: Model) {}
 
   async curate(context: ProcessorContext): Promise<Revision[]> {
@@ -235,6 +241,8 @@ export class ActionLessonCurator implements MemoryCurator {
 }
 
 export class ObservedActionLessonProcessor implements SpaceProcessor {
+  readonly consumesLayers = ["action_trace"] as const;
+  readonly producesLayers = ["lesson"] as const;
   readonly #curator: ActionLessonCurator;
   constructor(
     readonly model: Model,
@@ -249,6 +257,8 @@ export class ObservedActionLessonProcessor implements SpaceProcessor {
 }
 
 export class FeedbackLessonProcessor implements SpaceProcessor {
+  readonly consumesLayers = ["feedback"] as const;
+  readonly producesLayers = ["lesson"] as const;
   constructor(
     readonly model: Model,
     readonly options: { minFailures?: number } = {},
@@ -300,6 +310,8 @@ export class FeedbackLessonProcessor implements SpaceProcessor {
 }
 
 export class ActionExampleCurator implements MemoryCurator {
+  readonly consumesLayers = ["action_trace"] as const;
+  readonly producesLayers = ["example"] as const;
   readonly outcomeClaim: string;
   readonly fromTrace: boolean;
   readonly compactRequest: boolean;
@@ -534,6 +546,8 @@ export interface WindowedActionSkillOptions {
 }
 
 export class WindowedActionSkillProcessor implements SpaceProcessor {
+  readonly consumesLayers = ["action_trace"] as const;
+  readonly producesLayers = ["skill"] as const;
   readonly windowSize: number;
   readonly maxSkills: number;
   readonly maxTraceChars: number;

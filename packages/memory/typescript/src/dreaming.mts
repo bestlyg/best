@@ -9,7 +9,6 @@
  */
 import type { MemoryEngine } from "./engine.mjs";
 import {
-  DEFAULT_DELIVERY_POLICY,
   resolveEffectiveDelivery,
   type DeliveryPolicy,
 } from "./delivery.mjs";
@@ -274,7 +273,7 @@ export async function runDreamingConsolidation(
   options: DreamingOptions = {},
 ): Promise<DreamingReport> {
   access.requireWrite(space);
-  const policy = options.policy ?? DEFAULT_DELIVERY_POLICY;
+  const policy = options.policy ?? engine.deliveryPolicy;
   const minEpisodesPerTopic = options.minEpisodesPerTopic ?? 3;
   const maxTopics = options.maxTopics ?? 6;
   const maxEpisodesPerRun = options.maxEpisodesPerRun ?? 60;
@@ -484,7 +483,7 @@ export async function runDreamingConsolidation(
     const currentDelivery = resolveEffectiveDelivery({
       targetKind: "memory",
       layer: item.record.layer,
-      textLength: Array.from(item.evidence.text).length,
+      textLength: Array.from(engine.layers.render(item.record, item.evidence)).length,
       states: statesById.get(id) ?? [],
       policy,
     });

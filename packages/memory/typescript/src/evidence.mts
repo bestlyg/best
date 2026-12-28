@@ -1,3 +1,4 @@
+import type { LayerRegistry } from "./layers.mjs";
 import {
   type Evidence,
   type MemoryRecord,
@@ -29,6 +30,7 @@ export class EvidenceReader {
     readonly store: SQLiteSemanticStore,
     readonly sources: Sources,
     readonly files?: MemoryFileStore,
+    readonly layers?: LayerRegistry,
   ) {}
   lineage(
     scope: ReadScope,
@@ -123,12 +125,15 @@ export class EvidenceReader {
             ? await this.files.read(r.fileKey, r.contentHash)
             : undefined);
         if (text === undefined) throw Error("Missing memory body");
+        const layerStatus = this.layers?.status({ ...r, content: text });
         evidence = {
           ...base,
+          ...(layerStatus && { layerStatus }),
           text,
           title: r.title,
           subject: r.subject,
           layer: r.layer,
+          ...(r.data && { data: r.data }),
           sourceSelectors: r.sourceSelectors,
           validFrom: r.effectiveFrom,
           validUntil: r.effectiveUntil,

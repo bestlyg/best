@@ -5,6 +5,20 @@ export class VersionConflict extends Error {}
 export class ProviderUnavailable extends Error {}
 export type Json =
   string | boolean | number | null | Json[] | { [k: string]: Json };
+/** JSON without lossy coercion (undefined, non-finite numbers, cycles or exotic objects). */
+export function isJson(value: unknown, parents = new Set<object>()): value is Json {
+  if (value === null || typeof value === "string" || typeof value === "boolean") return true;
+  if (typeof value === "number") return Number.isFinite(value);
+  if (typeof value !== "object" || parents.has(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  if (!Array.isArray(value) && proto !== Object.prototype && proto !== null) return false;
+  parents.add(value);
+  const ok = Array.isArray(value)
+    ? Array.from(value).every(v => isJson(v, parents))
+    : Object.values(value).every(v => isJson(v, parents));
+  parents.delete(value);
+  return ok;
+}
 export type TextSpan = { startChar: number; endChar: number };
 export type Timestamp = string;
 export type MaybePromise<T> = T | Promise<T>;
@@ -238,6 +252,7 @@ export interface MemoryRecord {
   sources?: SourceRef[];
   parents?: MemoryRef[];
   claims?: Claim[];
+  data?: Record<string, Json>;
   effectiveFrom?: Timestamp;
   effectiveUntil?: Timestamp;
   recordedAt?: Timestamp;
@@ -264,6 +279,8 @@ export interface ChangeEvent extends CommitReceipt {
   occurredAt: Timestamp;
 }
 export interface Evidence {
+  layerStatus?: "invalid" | "unregistered";
+  data?: Record<string, Json>;
   ref: Ref;
   text: string;
   title: string;
@@ -399,12 +416,15 @@ export function validateRecord(row: MemoryRecord) {
       sources.length ||
       parents.length ||
       row.claims?.length ||
+      row.data !== undefined ||
       row.useRestrictions?.length ||
       row.sourceSelectors?.length
     )
       throw Error("Withdrawal cannot retain content");
     return;
   }
+  if (row.data !== undefined && (!row.data || typeof row.data !== "object" || Array.isArray(row.data) || !isJson(row.data)))
+    throw Error("Invalid layer data");
   nonempty(row.title);
   nonempty(row.content);
   if (!sources.length && !parents.length)

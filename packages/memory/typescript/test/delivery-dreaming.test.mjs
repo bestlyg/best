@@ -48,6 +48,7 @@ test("delivery control plane resolves manual > auto > layer_default without muta
 
   // 1. Default for layer="fact" is always_on
   const def = resolveEffectiveDelivery({
+    policy: app.engine.deliveryPolicy,
     targetKind: "memory",
     layer: "fact",
     textLength: 24,
@@ -67,6 +68,7 @@ test("delivery control plane resolves manual > auto > layer_default without muta
   });
   assert.equal(app.engine.store.seq(space), seqBefore, "delivery_states must not touch version seq");
   const autoResolved = resolveEffectiveDelivery({
+    policy: app.engine.deliveryPolicy,
     targetKind: "memory",
     layer: "fact",
     textLength: 24,
@@ -95,6 +97,7 @@ test("delivery control plane resolves manual > auto > layer_default without muta
   });
 
   const persistManual = resolveEffectiveDelivery({
+    policy: app.engine.deliveryPolicy,
     targetKind: "memory",
     layer: "fact",
     textLength: 24,
@@ -105,6 +108,7 @@ test("delivery control plane resolves manual > auto > layer_default without muta
   assert.equal(persistManual.source, "manual");
 
   const sessManual = resolveEffectiveDelivery({
+    policy: app.engine.deliveryPolicy,
     targetKind: "memory",
     layer: "fact",
     textLength: 24,
@@ -122,6 +126,7 @@ test("delivery control plane resolves manual > auto > layer_default without muta
     authority: "manual",
   });
   const afterClear = resolveEffectiveDelivery({
+    policy: app.engine.deliveryPolicy,
     targetKind: "memory",
     layer: "fact",
     textLength: 24,
@@ -132,6 +137,7 @@ test("delivery control plane resolves manual > auto > layer_default without muta
 
   // 5. Length guardrail downgrades oversized non-manual always_on records
   const oversized = resolveEffectiveDelivery({
+    policy: app.engine.deliveryPolicy,
     targetKind: "memory",
     layer: "fact",
     textLength: DEFAULT_DELIVERY_POLICY.budgets.alwaysOnItemMaxChars + 50,
@@ -185,7 +191,8 @@ test("ContextAssembler, MemoryView readable names, hidden filtering, Dreaming co
       subject: "owner",
       speaker: "owner",
       content: '{"raw":"trace"}',
-      sources: [srcRefs[0]],
+      claims: [{ predicate: "execution.action_sources", value: [[0, 1]] }],
+      sources: srcRefs.slice(0, 2),
     },
   });
 

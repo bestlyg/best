@@ -8,4 +8,4 @@ TypeScript 公开导出。
 import { assembleContext } from "best-memory"
 ```
 
-[源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/delivery.mts#L327)
+[源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/delivery.mts#L256)

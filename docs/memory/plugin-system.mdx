@@ -73,6 +73,8 @@ print(",".join(config.eager_processors))
 
 ## 声明式记忆层数据契约（不硬绑定具体插件） {#layer-contracts}
 
+TypeScript 扩展分两步。宿主先注册[可执行层定义](./layers#definitions)，再装配生产和消费它的插件。宿主手动发布与处理器输出都经过同一写入校验；替换提取器时可以沿用层定义与历史记录。
+
 经历、知识、画像与技能等形成插件之间**不硬绑定具体插件名**，而是通过声明**消费的记忆层（`consumes_layers`）**与**产出的记忆层（`produces_layers`）**松耦合衔接：
 
 - 例如 `evidence.curate`（默认 `episode → knowledge → skill`）只要求当前配置中存在任意产出 `episode` 的生产者——上游可以自由替换为 `episode.review`、`window.processor`、`semantic.window.processor` 或由宿主直接 `publish`。

@@ -129,6 +129,8 @@ guest —
 
 `ViewPlan` 与 `MemoryView` 专注于 **Pull 侧的只读目录投影与检索**；Push 侧的上下文规则注入（`InjectionRule`、`BestMemory.resolve_context` / `resolveContext` 与 TS `assembleContext`）已与 `ViewPlan` 彻底解耦，无需构造虚拟目录即可独立使用（如需限定在某个目录视图内，可通过可选参数 `view` 组合）。完整的五层 Push/Pull 模型与双语言示例请见 **[注入与拉取分层](./injection)**。
 
+TypeScript 的 `MemoryView` 默认读取 `engine.deliveryPolicy`，结合该条记录的人工和自动档位过滤可见目录；写入层的校验与授权范围分别在发布和证据回读时执行。[投递策略与覆盖](./injection#policy)
+
 ## 安全边界
 
 - `Mount.tasks` 不授予读写权限；通过视图观察写入必须显式配置 `write_space` 与对应写授权，且传精确版本白名单时不开放写目标。

@@ -140,6 +140,8 @@ export function evidence(e: Evidence) {
     occurred_at: e.occurredAt ?? null,
     score: e.score,
     layer: e.layer ?? null,
+    ...(e.data && { data: e.data }),
+    ...(e.layerStatus && { layer_status: e.layerStatus }),
     valid_from: e.validFrom ?? null,
     valid_until: e.validUntil ?? null,
     spans: e.spans?.map(pos) ?? [],

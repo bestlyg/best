@@ -1,5 +1,4 @@
 import {
-  DEFAULT_DELIVERY_POLICY,
   readableMemoryFileName,
   resolveEffectiveDelivery,
   type DeliveryPolicy,
@@ -94,7 +93,7 @@ export class MemoryView {
     this.#requestId = options.requestId;
     this.#access = access;
     this.#allowed = structuredClone(options.allowedRefs);
-    this.#deliveryPolicy = options.deliveryPolicy ?? DEFAULT_DELIVERY_POLICY;
+    this.#deliveryPolicy = options.deliveryPolicy ?? engine.deliveryPolicy;
     this.#includeHidden = options.includeHidden ?? false;
     this.#readableFileNames = options.readableFileNames ?? true;
     this.#mounts = structuredClone(plan.mounts)

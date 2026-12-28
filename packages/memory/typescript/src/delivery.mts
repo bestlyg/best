@@ -39,45 +39,8 @@ import type {
 
 export type { DeliveryAuthority, DeliveryLifetime, DeliveryMode, DeliveryStateRecord };
 
-export interface DeliveryBudgets {
-  alwaysOnMaxChars: number;
-  alwaysOnItemMaxChars: number;
-  indexMaxChars: number;
-  perTurnMaxChars: number;
-  perTurnMaxItems: number;
-  perTurnItemMaxChars: number;
-}
-
-export interface DeliveryPolicy {
-  layerDefaults: Readonly<Record<string, DeliveryMode>>;
-  sourceDefault: DeliveryMode;
-  fallbackMode: DeliveryMode;
-  budgets: DeliveryBudgets;
-}
-
-export const DEFAULT_DELIVERY_POLICY: DeliveryPolicy = {
-  layerDefaults: {
-    fact: "always_on",
-    knowledge: "index_only",
-    episode: "per_turn",
-    skill: "per_turn",
-    caution: "per_turn",
-    example: "per_turn",
-    action_trace: "hidden",
-    feedback: "hidden",
-    profile_evolution: "pull_only",
-  },
-  sourceDefault: "pull_only",
-  fallbackMode: "per_turn",
-  budgets: {
-    alwaysOnMaxChars: 2400,
-    alwaysOnItemMaxChars: 240,
-    indexMaxChars: 1400,
-    perTurnMaxChars: 6000,
-    perTurnMaxItems: 8,
-    perTurnItemMaxChars: 900,
-  },
-};
+export * from "./delivery-policy.mjs";
+import { DEFAULT_DELIVERY_POLICY, type DeliveryPolicy } from "./delivery-policy.mjs";
 
 export interface EffectiveDelivery {
   mode: DeliveryMode;
@@ -119,26 +82,6 @@ export function readableMemoryFileName(
   const chars = Array.from(cleaned).slice(0, 42).join("").replace(/-+$/g, "");
   const stem = chars && chars.toLowerCase() !== "index" ? `${chars}-${hash8}` : shortHash(memoryId, 16);
   return `${stem}${spaceTag ? "@" + spaceTag : ""}.md`;
-}
-
-export function mergeDeliveryPolicy(
-  override?: Partial<Omit<DeliveryPolicy, "budgets">> & {
-    budgets?: Partial<DeliveryBudgets>;
-  },
-): DeliveryPolicy {
-  if (!override) return DEFAULT_DELIVERY_POLICY;
-  return {
-    layerDefaults: {
-      ...DEFAULT_DELIVERY_POLICY.layerDefaults,
-      ...(override.layerDefaults ?? {}),
-    },
-    sourceDefault: override.sourceDefault ?? DEFAULT_DELIVERY_POLICY.sourceDefault,
-    fallbackMode: override.fallbackMode ?? DEFAULT_DELIVERY_POLICY.fallbackMode,
-    budgets: {
-      ...DEFAULT_DELIVERY_POLICY.budgets,
-      ...(override.budgets ?? {}),
-    },
-  };
 }
 
 function pickBestState(
@@ -237,7 +180,8 @@ export function resolveEffectiveDelivery(params: {
   ) {
     return {
       ...resolved,
-      mode: params.layer === "knowledge" ? "index_only" : "per_turn",
+      mode: params.layer && policy.oversizedAlwaysOn && Object.hasOwn(policy.oversizedAlwaysOn, params.layer)
+        ? policy.oversizedAlwaysOn[params.layer] : "per_turn",
       downgradedFrom: "always_on",
       reason: `${resolved.reason}; downgraded (length ${params.textLength} > ${policy.budgets.alwaysOnItemMaxChars})`,
     };
@@ -305,21 +249,6 @@ function indexKey(space: SpaceRef, kind: "memory" | "source", id: string) {
   return `${spaceKey(space)}|${kind}|${id}`;
 }
 
-function formatFactLine(rec: MemoryRecord, ev: Evidence): string {
-  const claim = rec.claims?.[0];
-  if (rec.layer === "fact" && claim) {
-    const val =
-      typeof claim.value === "string" ? claim.value : JSON.stringify(claim.value);
-    return `[${rec.subject || ev.speaker} · ${claim.predicate}] ${val}`;
-  }
-  const title = (ev.title || rec.title || "").trim();
-  const body = ev.text.trim();
-  if (title && body && !body.startsWith(title)) {
-    return `${title}: ${body}`;
-  }
-  return body || title;
-}
-
 /**
  * First-class SDK ContextAssembler: unifies always-on push, index-only topic links,
  * per-turn recall push, and pull inventory under a single ReadScope + revocation boundary.
@@ -338,7 +267,7 @@ export async function assembleContext(
     readableFileNames = true,
     allowedRefs,
   } = params;
-  const policy = params.policy ?? DEFAULT_DELIVERY_POLICY;
+  const policy = params.policy ?? engine.deliveryPolicy;
   const normalizedMount = mountPrefix?.replace(/[/]+$/, "");
   const view = params.view ?? new MemoryView(engine, scope, {
     mounts: [{ path: "/", sources: scope.readSpaces.map((space) => ({ space })) }],
@@ -429,7 +358,7 @@ export async function assembleContext(
   for (const { record } of classified) {
     const ev = pushEvidenceMap.get(refKey(record.ref));
     if (!ev) continue;
-    const rendered = formatFactLine(record, ev);
+    const rendered = engine.layers.render(record, ev);
     const states =
       statesByTarget.get(indexKey(record.ref.space, "memory", record.ref.memoryId)) ?? [];
     const finalDelivery = resolveEffectiveDelivery({

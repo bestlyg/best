@@ -39,4 +39,4 @@ export type DeliveryMode =
 
 - `hidden` · `"hidden"`
 
-[源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/storage.mts#L45)
+[源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/storage.mts#L46)

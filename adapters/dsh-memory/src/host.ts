@@ -34,9 +34,10 @@ import {
   builtinRegistry,
   clearDeliveryMode,
   createOpenAIClient,
-  DEFAULT_DELIVERY_POLICY,
   isSource,
   mergeDeliveryPolicy,
+  type DeliveryOverrides,
+  type LayerDefinition,
   readFacts,
   resolveEffectiveDelivery,
   runDreamingConsolidation,
@@ -89,6 +90,8 @@ import {
 import { PLUGIN_GROUPS, PLUGIN_META } from "./plugin-meta.js";
 
 export interface MemoryHostOptions {
+  layers?: readonly LayerDefinition[];
+  deliveryPolicy?: DeliveryOverrides;
   directory?: string;
   ownerKey?: string;
   allowConnectionManagement?: boolean;
@@ -1619,6 +1622,7 @@ export class MemoryHost {
       const session = await assemble({
           ...plan.config, bindings: [...bindings.values()], processors,
         }, {
+          layers: this.options.layers, deliveryPolicy: this.options.deliveryPolicy,
           preset, vectorRevision, eagerProcessors: asyncProcessors.length ? [] : eager,
           formation: false, chunkSize: eff.memory.chunk_size, overlap: eff.memory.chunk_overlap,
           excerpt: eff.memory.excerpt,
@@ -1975,7 +1979,7 @@ export class MemoryHost {
           perTurnMaxChars: Math.min(eff.memory.budget_chars, 6000),
           perTurnMaxItems: Math.min(eff.memory.limit, 8),
         },
-      });
+      }, runtime.app.engine.deliveryPolicy);
       const assembled = await assembleContext({
         engine: runtime.app.engine,
         scope: access,
@@ -1991,16 +1995,16 @@ export class MemoryHost {
         readableFileNames: true,
       });
       const nl = String.fromCharCode(10);
-      const factLines = assembled.alwaysOn
+      const memoryLines = assembled.alwaysOn
         .filter((i) => i.source !== "host_rule")
         .map((i) => `- ${i.text}`);
       const ruleLines = assembled.alwaysOn
         .filter((i) => i.source === "host_rule")
         .map((i) => `- [${i.key}] ${i.text}`);
-      if (factLines.length) {
+      if (memoryLines.length) {
         sections.push(
-          `Active verified facts & preferences (${factLines.length}):${nl}` +
-            factLines.join(nl),
+          `Always-on memory (${memoryLines.length}):${nl}` +
+            memoryLines.join(nl),
         );
       }
       if (ruleLines.length) {
@@ -2011,7 +2015,7 @@ export class MemoryHost {
       }
       if (assembled.indexEntries.length) {
         sections.push(
-          `Knowledge index (pull full page via /memory):${nl}` +
+          `Memory index (pull full page via /memory):${nl}` +
             assembled.indexEntries
               .map((e) => `- [${e.title}](${e.viewPath}) — ${e.summary}`)
               .join(nl),
@@ -2120,7 +2124,7 @@ export class MemoryHost {
     const refs = store.candidates(access)
       .filter(isSource)
       .filter((ref) => resolveEffectiveDelivery({
-        targetKind: "source", sessionId, policy: DEFAULT_DELIVERY_POLICY,
+        targetKind: "source", sessionId, policy: runtime.app.engine.deliveryPolicy,
         states: delivery.get(JSON.stringify([spaceKey(ref.space), ref.sourceId])) ?? [],
       }).mode !== "hidden")
       .slice(-200)
@@ -2787,7 +2791,7 @@ export class MemoryHost {
             targetKind: "source",
             textLength: (src.text ?? "").length,
             states: statesByTarget.get(`source|${ref.sourceId}`) ?? [],
-            policy: DEFAULT_DELIVERY_POLICY,
+            policy: runtime.app.engine.deliveryPolicy,
             sessionId: sid,
           });
           items.push({
@@ -2808,13 +2812,14 @@ export class MemoryHost {
         } else {
           const rec = row as MemoryRecord;
           const ev = await runtime.app.engine.readEvidence(access, ref);
-          const bodyText = ev?.text ?? rec.content ?? "";
+          if (!ev) continue;
+          const bodyText = ev.text;
           const delivery = resolveEffectiveDelivery({
             targetKind: "memory",
             layer: rec.layer,
-            textLength: bodyText.length,
+            textLength: Array.from(runtime.app.engine.layers.render(rec, ev)).length,
             states: statesByTarget.get(`memory|${ref.memoryId}`) ?? [],
-            policy: DEFAULT_DELIVERY_POLICY,
+            policy: runtime.app.engine.deliveryPolicy,
             sessionId: sid,
           });
           items.push({
@@ -2885,7 +2890,7 @@ export class MemoryHost {
         space,
         {
           model: runtime.app.engine.config.model,
-          policy: DEFAULT_DELIVERY_POLICY,
+          policy: runtime.app.engine.deliveryPolicy,
         },
       );
       return report;

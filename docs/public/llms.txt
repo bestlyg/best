@@ -23,6 +23,7 @@
 
 管理按空间授权的来源和派生记忆。当前开发版使用本地工作区。
 
+- TypeScript 派生层通过 `BestMemory({ layers })` 注册，预设与宿主通过 `deliveryPolicy` 指定投递。https://bestlyg.github.io/best/memory/layers#definitions
 - AI 指南 https://bestlyg.github.io/best/memory/llms.txt
 - 本地示例 https://bestlyg.github.io/best/memory/guide.md
 - DeepSeek Harness 插件与侧边配置 https://bestlyg.github.io/best/memory/dsh.md

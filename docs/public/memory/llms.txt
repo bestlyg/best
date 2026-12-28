@@ -1,5 +1,7 @@
 # BestMemory
 
+TypeScript 的自定义记忆层在 `BestMemory({ layers })` 中注册。内置和宿主层共用写入校验、索引与授权回读。投递由 `deliveryPolicy` 配置。详见 [层定义](https://bestlyg.github.io/best/memory/layers#definitions) 与 [投递策略](https://bestlyg.github.io/best/memory/injection#policy)。
+
 源码开发版。请使用 https://github.com/bestlyg/best 的 main 分支。Python 和 Node 原生执行，独立使用 BestVFS，无需 BestSandbox。不要从公共注册表安装同名包来验证当前实现。根目录用 uv sync --locked 和 pnpm install --frozen-lockfile --ignore-scripts 安装，pnpm run build:memory 构建，pnpm run test:memory 验证。
 
 ## Python

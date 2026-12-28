@@ -34,6 +34,7 @@ const ref = new MemoryRef(space, c.memoryId, 1);
 const record = {
   ref,
   layer: "fact",
+  claims: [{ predicate: c.title, value: c.content }],
   title: c.title,
   subject: "project",
   speaker: "user",

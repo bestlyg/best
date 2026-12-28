@@ -653,7 +653,9 @@ def generate_package(
     # classes, so give those a source index and document entry points individually.
     standalone = remaining if pkg_label == "BestVFS" else remaining & {
         "planBuiltinPreset", "presetRegistry", "resolvePreset", "assembleContext",
-        "DEFAULT_DELIVERY_POLICY", "DeliveryPolicy", "DeliveryMode",
+        "DEFAULT_DELIVERY_POLICY", "DeliveryPolicy", "DeliveryMode", "DeliveryOverrides",
+        "LayerRegistry", "LayerDefinition", "defineDataLayer", "builtinLayers", "presetDeliveryDefaults",
+        "factLayer", "actionTraceLayer", "feedbackLayer", "isJson",
     }
     for name in sorted(standalone):
         row = ts_rows[name]

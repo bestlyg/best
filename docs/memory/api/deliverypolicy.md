@@ -11,6 +11,7 @@ import { type DeliveryPolicy } from "best-memory"
 ```ts
 export interface DeliveryPolicy {
   layerDefaults: Readonly<Record<string, DeliveryMode>>;
+  oversizedAlwaysOn?: Readonly<Record<string, "per_turn" | "index_only">>;
   sourceDefault: DeliveryMode;
   fallbackMode: DeliveryMode;
   budgets: DeliveryBudgets;
@@ -22,6 +23,10 @@ export interface DeliveryPolicy {
 <a id="deliverypolicy-layerdefaults"></a>
 
 - `layerDefaults` · `Readonly<Record<string, DeliveryMode>>`
+
+<a id="deliverypolicy-oversizedalwayson"></a>
+
+- `oversizedAlwaysOn` · `Readonly<Record<string, "index_only" \| "per_turn">>`
 
 <a id="deliverypolicy-sourcedefault"></a>
 
@@ -35,4 +40,4 @@ export interface DeliveryPolicy {
 
 - `budgets` · `DeliveryBudgets`
 
-[源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/delivery.mts#L51)
+[源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/delivery-policy.mts#L12)

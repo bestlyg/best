@@ -12,7 +12,7 @@ import MemoryLayers from "../../theme/MemoryLayers"
 
 ## 核心语义层与适用边界 {#core}
 
-`MemoryRecord.layer` 是开放字符串（须匹配 `[a-z][a-z0-9_-]*`），核心引擎不对具体层名做硬编码限制，各层由插件通过 `consumes_layers` / `produces_layers` 自主声明。原始 `Source` 单独存储，不是派生层；`Evidence` 是本次读取返回值，也不是持久层。
+`MemoryRecord.layer` 保存稳定的层 ID，例如 `episode`。TypeScript 在装配时注册每种派生层的 `LayerDefinition`，写入时执行它的数据校验。多个生产插件可以引用同一个定义。L1–L3 描述用途；原始来源单独使用 `Source`，授权回读返回 `Evidence`。Python 的层名仍采用开放字符串。
 
 | 语义层 | 回答的问题 | 典型依据 | 常见入口 |
 | --- | --- | --- | --- |
@@ -22,6 +22,48 @@ import MemoryLayers from "../../theme/MemoryLayers"
 | `L3` 技能 / 警示（`skill` / `caution`） | 满足什么条件时可复用哪套步骤或避什么坑？ | 支持该步骤的知识或真实行动轨迹 | [批量联合记忆整理器](./plugins/batch-model-curate)、[行动轨迹经验提炼器](./plugins/action-lesson) |
 
 `episode → knowledge → skill` 是 [evidence.curate](./plugins/evidence-curate) 的默认转换规则，**不是所有预设都会走完的三级流水线**。自动整理必须有终止层，循环转换会被拒绝。
+
+## TypeScript 层定义与写入 {#definitions}
+
+普通文本层只需提供 ID，如 `{ id: "project_note" }`。引擎统一要求有效的版本、标题、正文、来源或父记录，并校验空间和证据。宿主通过 `new BestMemory({ layers })` 装配扩展层；处理器的 `consumesLayers` 和 `producesLayers` 引用这些 ID。名称须匹配 `[a-z][a-z0-9_-]*`，`source` 保留给原始来源。重复定义、未注册的声明或未注册的新写入会报错。
+
+| 层 | 写入条件 | 读取行为 |
+| --- | --- | --- |
+| `episode` | 公共文本与证据契约 | 默认渲染标题和正文 |
+| `fact` | 非空主体，恰好一条具有非空谓词和 JSON 值的断言，可附 `qualifiers` | `readFacts` 按谓词取候选，再复核授权、条件和更正。常驻渲染使用主体、谓词和值 |
+| `action_trace` | 一条 `execution.action_sources` 给出每步调用及返回在 `sources` 中的位置；可附有效回执位置和布尔型执行结果 | 轨迹插件沿这些位置读取对应步骤 |
+| `feedback` | 一个精确父版本，一条带执行 ID、使用阶段与布尔结果的执行反馈 | 消费者可区分召回、注入、实际采用三个阶段 |
+
+项目采用结构化工单笔记时，可按下面的方式注册。两个生产者可以用同一个 `projectNote.id` 提交 `data: { ticket: "OPS-42" }`。写入、索引和投递均使用已装配的定义或策略。
+
+```ts
+import { BestMemory, defineDataLayer } from "best-memory"
+
+const projectNote = defineDataLayer({
+  id: "project_note",
+  acceptsData(data): data is { ticket: string } {
+    return typeof data === "object" && data !== null && "ticket" in data &&
+      typeof data.ticket === "string" && data.ticket.length > 0
+  },
+  indexes: { ticket: "data.ticket" },
+  render: (data, evidence) => `${data.ticket} · ${evidence.text}`,
+})
+
+await using app = await new BestMemory({
+  layers: [projectNote],
+  deliveryPolicy: { layerDefaults: { project_note: "index_only" } },
+}).start()
+
+// access 由宿主按当前调用者授权。结果只包含可读的当前版本。
+const lookup = (access: import("best-memory").ReadScope) =>
+  app.engine.readLayer(access, projectNote.id, {
+    field: "ticket", values: new Set(["OPS-42"]),
+  })
+```
+
+`acceptsData` 是纯类型守卫，接收未知输入，对缺字段或旧格式返回 `false`。渲染器的参数类型由该守卫推导。也可以直接实现 `LayerDefinition.accepts(record)`，校验跨字段约束。索引声明支持 `subject`、`speaker`、`title` 以及 `data`、`claims` 下的字段或固定数组下标。按字段查询接受一组字符串。SQLite 打开时为已注册定义创建表达式索引，并随版本提交同步更新；禁止内容索引的记录不进入字段索引。返回结果前，引擎按调用者范围和证据链回读。
+
+**已有数据库。** 注册层或升级校验不会重写历史。按引用调用 `readEvidence`，满足授权条件的旧记录仍可读。缺少定义会返回 `layerStatus: "unregistered"`，不符合现定义会返回 `"invalid"`。`readLayer` 跳过这两类记录；查询未注册的层名会报错。可以重新装配原定义，或根据可验证的证据发布新版本。撤回只需公共撤回记录，支持已卸载的层。旧记录若由宿主或既有预设投递，渲染使用授权读取到的普通正文。
 
 ## 为什么不是“继续压缩”：L1 / L2 / L3 的本质差异 {#why-split}
 

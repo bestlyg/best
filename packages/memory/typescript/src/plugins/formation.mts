@@ -191,6 +191,12 @@ export interface EvidenceCuratorOptions {
 }
 
 export class EvidenceCurator implements MemoryCurator {
+  get consumesLayers() { return Object.keys(this.transitions); }
+  get producesLayers() {
+    const layers = Object.values(this.transitions);
+    if (this.options.failureLayer) layers.push(this.options.failureLayer);
+    return [...new Set(layers)];
+  }
   readonly transitions: Readonly<Record<string, string>>;
 
   constructor(
@@ -372,6 +378,8 @@ export class ReviewProcessor implements SpaceProcessor {
 }
 
 export class CurateProcessor implements SpaceProcessor {
+  get consumesLayers() { return this.curator.consumesLayers; }
+  get producesLayers() { return this.curator.producesLayers; }
   constructor(
     readonly curator: MemoryCurator,
     readonly revisionSelector?: RevisionSelector,
@@ -385,6 +393,8 @@ export class CurateProcessor implements SpaceProcessor {
 }
 
 export class WindowProcessor implements SpaceProcessor {
+  get consumesLayers() { return this.reviewer.consumesLayers ?? ["source"]; }
+  get producesLayers() { return this.reviewer.producesLayers; }
   readonly sourceOnly = true;
   readonly size: number;
 

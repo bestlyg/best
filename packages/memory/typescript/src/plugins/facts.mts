@@ -1,3 +1,4 @@
+import { factLayer } from "./layers.mjs";
 import {
   type Claim,
   type ClaimQuery,
@@ -145,7 +146,7 @@ export class LatestEffective implements FactResolver {
 
 export class ModelFactReviewer implements SourceReviewer {
   readonly consumesLayers = ["source"] as const;
-  readonly producesLayers = ["fact"] as const;
+  readonly producesLayers = [factLayer.id] as const;
   constructor(
     readonly model: Model,
     readonly options: {
@@ -226,7 +227,7 @@ export class ModelFactReviewer implements SourceReviewer {
         expectedVersion: 0,
         record: {
           ref: new MemoryRef(event.ref.space, key, 1),
-          layer: "fact",
+          layer: factLayer.id,
           subject,
           speaker: evidence.speaker,
           title: predicate,
@@ -248,6 +249,8 @@ export class ModelFactReviewer implements SourceReviewer {
 }
 
 export class RowFactReviewer implements SourceReviewer {
+  readonly consumesLayers = ["source"] as const;
+  readonly producesLayers = [factLayer.id] as const;
   constructor(
     readonly store: SQLiteSemanticStore,
     readonly options: {
@@ -282,7 +285,7 @@ export class RowFactReviewer implements SourceReviewer {
         expectedVersion: 0,
         record: {
           ref: new MemoryRef(event.ref.space, key, 1),
-          layer: "fact",
+          layer: factLayer.id,
           subject,
           speaker: evidence.speaker,
           title: predicate,
@@ -306,7 +309,7 @@ export interface ProfileOptions {
 
 export class ProfileReviewer implements SourceReviewer {
   readonly consumesLayers = ["source"] as const;
-  readonly producesLayers = ["fact"] as const;
+  readonly producesLayers = [factLayer.id] as const;
   readonly predicates: readonly string[];
   constructor(
     readonly model: Model,

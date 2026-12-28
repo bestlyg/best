@@ -1,5 +1,7 @@
 # BestMemory
 
+TypeScript 的自定义记忆层在 `BestMemory({ layers })` 中注册。内置和宿主层共用写入校验、索引与授权回读。投递由 `deliveryPolicy` 配置。详见 [层定义](https://bestlyg.github.io/best/memory/layers#definitions) 与 [投递策略](https://bestlyg.github.io/best/memory/injection#policy)。
+
 BestMemory 将宿主授权的来源整理为可追溯、可撤回的记忆。Python 与 TypeScript 各自运行，依赖 BestVFS。应用可选用 BestSandbox 消费只读视图。
 
 - Python 入口在 `packages/memory/python/src/best_memory`，TypeScript 入口在 `packages/memory/typescript/src`。服务适配和核心 SDK 独立导入。

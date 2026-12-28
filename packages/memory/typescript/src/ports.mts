@@ -259,6 +259,8 @@ export interface ProcessorContext {
 }
 
 export interface SpaceProcessor {
+  readonly consumesLayers?: readonly string[];
+  readonly producesLayers?: readonly string[];
   readonly sourceOnly?: boolean;
   process(context: ProcessorContext): MaybePromise<readonly Revision[]>;
   run?(
@@ -270,6 +272,8 @@ export interface SpaceProcessor {
 }
 
 export interface SourceReviewer {
+  readonly consumesLayers?: readonly string[];
+  readonly producesLayers?: readonly string[];
   review(context: ProcessorContext): MaybePromise<readonly Revision[]>;
   reviewBatch?(
     contexts: readonly ProcessorContext[],
@@ -277,6 +281,8 @@ export interface SourceReviewer {
 }
 
 export interface MemoryCurator {
+  readonly consumesLayers?: readonly string[];
+  readonly producesLayers?: readonly string[];
   curate(context: ProcessorContext): MaybePromise<readonly Revision[]>;
   curateBatch?(
     contexts: readonly ProcessorContext[],

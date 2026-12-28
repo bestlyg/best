@@ -1,3 +1,4 @@
+import type { LayerDefinition } from "./layers.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { createHash, randomUUID } from "node:crypto";
 import {
@@ -107,6 +108,17 @@ function fingerprint({ row, expected }: PreparedWrite) {
 const parse = <T,>(row?: { [key: string]: unknown }): T | undefined =>
   row ? JSON.parse(String(row.data)) : undefined;
 
+/** Identifiers and JSON selectors are interpolated only after validating the entire grammar. */
+function layerIndex(definition: LayerDefinition, field: string) {
+  const fields = definition.indexes ?? {};
+  const selector = Object.hasOwn(fields, field) ? fields[field] : undefined;
+  if (!/^[a-z][a-z0-9_-]*$/.test(definition.id) ||
+      typeof selector !== "string" || !/^(?:subject|speaker|title|(?:data|claims)(?:\.[A-Za-z_]\w*|\[\d+\])+)$/.test(selector))
+    throw Error("Invalid or unknown layer index: " + field);
+  const digest = createHash("sha256").update(JSON.stringify([definition.id, field, selector])).digest("hex");
+  return { name: "layer_" + digest, path: "$." + selector };
+}
+
 // No await is allowed between a head check, a version insert and a consumer checkpoint.
 export class SQLiteSemanticStore {
   readonly identity: string;
@@ -122,9 +134,6 @@ export class SQLiteSemanticStore {
      UNIQUE(space,seq)
    );
    CREATE INDEX IF NOT EXISTS head_order ON versions(space,object,seq DESC);
-   CREATE INDEX IF NOT EXISTS fact_predicate ON versions(
-     space, json_extract(data,'$.claims[0].predicate'), object
-   ) WHERE withdrawn=0 AND json_extract(data,'$.layer')='fact';
    CREATE INDEX IF NOT EXISTS restrictions_order ON versions(space,object)
      WHERE withdrawn=0 AND json_type(data,'$.useRestrictions') IS NOT NULL;
    CREATE TABLE IF NOT EXISTS operations(space TEXT NOT NULL,op TEXT NOT NULL,seq INTEGER NOT NULL,
@@ -351,29 +360,51 @@ export class SQLiteSemanticStore {
         if (!isSource(row.ref) && (!layer || layer === row.layer)) yield row;
       }
   }
-  /** @internal Select fact heads without decoding unrelated source bodies. */
-  *factRecords(
+  /** SQLite maintains each expression index in the version-write transaction, including on reopen. */
+  installLayerIndexes(definitions: Iterable<LayerDefinition>) {
+    const statements: string[] = [];
+    for (const definition of definitions) {
+      for (const field of Object.keys(definition.indexes ?? {})) {
+        const index = layerIndex(definition, field);
+        statements.push(`CREATE INDEX IF NOT EXISTS ${index.name} ON versions(
+          space, json_extract(data,'${index.path}'), object
+        ) WHERE withdrawn=0 AND indexed=1 AND json_extract(data,'$.layer')='${definition.id}'`);
+      }
+    }
+    if (!statements.length) return;
+    this.#db.exec("BEGIN IMMEDIATE");
+    try {
+      for (const statement of statements) this.#db.exec(statement);
+      this.#db.exec("COMMIT");
+    } catch (error) {
+      this.#db.exec("ROLLBACK");
+      throw error;
+    }
+  }
+
+  /** @internal Candidate metadata. Public consumers must re-read authorized evidence. */
+  *layerRecords(
     scope: ReadScope,
-    predicates?: ReadonlySet<string>,
+    definition: LayerDefinition,
+    filter?: { field: string; values: ReadonlySet<string> },
   ): Generator<MemoryRecord> {
-    if (predicates?.size === 0) return;
-    const filter = predicates
-      ? "AND json_extract(v.data,'$.claims[0].predicate') IN (SELECT value FROM json_each(?))"
-      : "";
-    // Filtering by predicate is cheaper than scanning every object in display order.
-    const index = predicates ? "INDEXED BY fact_predicate" : "";
+    const index = filter && layerIndex(definition, filter.field);
+    if (filter?.values.size === 0) return;
+    const where = index
+      ? `v.indexed=1 AND json_extract(v.data,'$.layer')='${definition.id}' AND
+        json_extract(v.data,'${index.path}') IN (SELECT value FROM json_each(?))`
+      : "json_extract(v.data,'$.layer')=?";
+    const argument = filter ? JSON.stringify([...filter.values]) : definition.id;
     const statement = this.#db.prepare(`
-      SELECT v.data FROM versions v ${index}
-      WHERE v.space=? AND v.withdrawn=0 AND json_extract(v.data,'$.layer')='fact'
-        ${filter}
+      SELECT v.data FROM versions v ${index ? "INDEXED BY " + index.name : ""}
+      WHERE v.space=? AND v.withdrawn=0 AND ${where}
         AND NOT EXISTS (
           SELECT 1 FROM versions n WHERE n.space=v.space AND n.object=v.object AND n.seq>v.seq
         )
       ORDER BY v.object
     `);
-    const filterArgs = predicates ? [JSON.stringify([...predicates])] : [];
     for (const space of scope.readSpaces) {
-      for (const record of statement.iterate(spaceKey(space), ...filterArgs)) {
+      for (const record of statement.iterate(spaceKey(space), argument)) {
         const row = parse<MemoryRecord>(record)!;
         if (!isSource(row.ref)) yield row;
       }

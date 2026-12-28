@@ -1,6 +1,23 @@
+import type { DeliveryOverrides } from "./delivery-policy.mjs";
 import { join } from "node:path";
 import type { PluginBinding, PluginConfig } from "./runtime.mjs";
 import type { Preset } from "./configuration.mjs";
+
+/** Initial delivery settings for the shipped application presets. */
+export const presetDeliveryDefaults: DeliveryOverrides = {
+  layerDefaults: {
+    fact: "always_on",
+    knowledge: "index_only",
+    episode: "per_turn",
+    skill: "per_turn",
+    caution: "per_turn",
+    example: "per_turn",
+    action_trace: "hidden",
+    feedback: "hidden",
+    profile_evolution: "pull_only",
+  },
+  oversizedAlwaysOn: { knowledge: "index_only" },
+};
 
 export const PROFILE_PREDICATES = [
   "preference",

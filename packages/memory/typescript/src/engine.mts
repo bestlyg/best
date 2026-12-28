@@ -1,3 +1,6 @@
+import { LayerRegistry, type LayerDefinition } from "./layers.mjs";
+import { builtinLayers } from "./plugins/layers.mjs";
+import { mergeDeliveryPolicy, type DeliveryPolicy, type DeliveryOverrides } from "./delivery-policy.mjs";
 import { createHash } from "node:crypto";
 import type { CandidateFusion } from "./fusion.mjs";
 import { type Chunker, embeddingText } from "./chunking.mjs";
@@ -57,6 +60,8 @@ import { InMemoryVectorIndex } from "./vectors.mjs";
 import { chunks, cosine } from "./text.mjs";
 import { recall } from "./retrieval.mjs";
 export interface EngineConfig {
+  layers?: readonly LayerDefinition[];
+  deliveryPolicy?: DeliveryOverrides;
   files?: MemoryFileStore;
   store?: SQLiteSemanticStore;
   path?: string;
@@ -82,6 +87,8 @@ export interface EngineConfig {
   onObserverError?: (error: unknown) => void;
 }
 export class MemoryEngine {
+  readonly layers: LayerRegistry;
+  readonly deliveryPolicy: DeliveryPolicy;
   readonly store: SQLiteSemanticStore;
   readonly reader: EvidenceReader;
   readonly config: EngineConfig;
@@ -99,6 +106,14 @@ export class MemoryEngine {
     return this.#state;
   }
   constructor(options: EngineConfig = {}) {
+    this.layers = new LayerRegistry([...builtinLayers, ...(options.layers ?? [])]);
+    this.deliveryPolicy = mergeDeliveryPolicy(options.deliveryPolicy);
+    for (const proc of Object.values(options.processors ?? {})) {
+      for (const id of proc.consumesLayers ?? []) {
+        if (id !== "source") this.layers.require(id);
+      }
+      for (const id of proc.producesLayers ?? []) this.layers.require(id);
+    }
     this.config = {
       ...options,
       vectors:
@@ -111,7 +126,13 @@ export class MemoryEngine {
     this.sources = new Sources(options.connections, options.providers);
     chunks("", options.chunkSize, options.overlap);
     this.store = options.store ?? new SQLiteSemanticStore(options.path);
-    this.reader = new EvidenceReader(this.store, this.sources, options.files);
+    try {
+      this.store.installLayerIndexes(this.layers.definitions());
+    } catch (error) {
+      if (!options.store) this.store.close();
+      throw error;
+    }
+    this.reader = new EvidenceReader(this.store, this.sources, options.files, this.layers);
     if (options.vectorRevision && options.vectors?.resumeKey && options.vectors.indexOffset && options.vectors.advanceIndex) {
       const metadata = JSON.stringify([
         options.vectors.resumeKey,
@@ -277,10 +298,23 @@ export class MemoryEngine {
   async #prepare(
     access: AccessContext,
     input: Revision,
+    producesLayers?: readonly string[],
   ): Promise<PreparedWrite> {
     const { record, expectedVersion, operationId } = structuredClone(input);
     access.requireWrite(record.ref.space);
     validateRecord(record);
+    if (!record.withdrawn) {
+      if (producesLayers?.length && !producesLayers.includes(record.layer))
+        throw Error("Undeclared processor output layer: " + record.layer);
+      const definition = this.layers.get(record.layer);
+      if (!definition || (definition.accepts && !definition.accepts(record))) {
+        // A retry of a pre-contract operation still goes through the store's exact fingerprint check.
+        if (!this.store.receipt(record.ref.space, operationId)) {
+          if (!definition) throw Error("Unknown memory layer: " + record.layer);
+          throw Error("Record violates layer contract: " + record.layer);
+        }
+      }
+    }
     for (const rule of record.useRestrictions ?? []) {
       if (typeof rule === "string") {
         nonempty(rule);
@@ -319,6 +353,19 @@ export class MemoryEngine {
     }
     return { row, operationId, expected: expectedVersion, indexText };
   }
+  /** Exact indexed lookup followed by the normal authorization and lineage checks. */
+  async readLayer(
+    scope: ReadScope, layer: string, filter?: { field: string; values: ReadonlySet<string> },
+    options: ReadOptions = {},
+  ): Promise<Evidence[]> {
+    return this.request(async () => {
+      const definition = this.layers.require(layer);
+      const rows = [...this.store.layerRecords(scope, definition, filter)];
+      const evidence = await this.readEvidenceBatch(scope, rows.map(row => row.ref), options);
+      return evidence.filter(ev => !ev.layerStatus);
+    });
+  }
+
   async publish(access: AccessContext, revision: Revision) {
     return this.request(async () => {
       const write = await this.#prepare(access, revision);
@@ -516,7 +563,7 @@ export class MemoryEngine {
           for (const revision of revisions) {
             if (spaceKey(revision.record.ref.space) !== spaceKey(space))
               throw new PermissionDenied("Processor expanded scope");
-            writes.push(await this.#prepare(access, revision));
+            writes.push(await this.#prepare(access, revision, processor.producesLayers));
           }
           return { writes };
         },
@@ -531,11 +578,13 @@ export class MemoryEngine {
     next: number,
     revisions: readonly Revision[],
   ): Promise<CommitReceipt[]> {
+    const processor = consumer.startsWith("processor:")
+      ? this.config.processors?.[consumer.slice("processor:".length)] : undefined;
     const writes: PreparedWrite[] = [];
     for (const revision of revisions) {
       if (spaceKey(revision.record.ref.space) !== spaceKey(space))
         throw new PermissionDenied("Processor expanded scope");
-      writes.push(await this.#prepare(access, revision));
+      writes.push(await this.#prepare(access, revision, processor?.producesLayers));
     }
     const receipts = this.store.commit(writes, {
       space,

@@ -1,3 +1,4 @@
+import { factLayer } from "./plugins/layers.mjs";
 import {
   type Revision,
   type Claim,
@@ -53,7 +54,7 @@ export class EpisodeProcessor implements SpaceProcessor {
 export class FactProcessor implements SpaceProcessor {
   readonly sourceOnly = true;
   readonly consumesLayers = ["source"] as const;
-  readonly producesLayers = ["fact"] as const;
+  readonly producesLayers = [factLayer.id] as const;
   constructor(readonly model: Model) {}
   async process({ event, evidence }: ProcessorContext) {
     if (!isSource(event.ref) || !evidence) return [];
@@ -120,7 +121,7 @@ export class FactProcessor implements SpaceProcessor {
         expectedVersion: 0,
         record: {
           ref: new MemoryRef(event.ref.space, key, 1),
-          layer: "fact",
+          layer: factLayer.id,
           subject,
           speaker: evidence.speaker,
           title: predicate,

@@ -1,3 +1,4 @@
+import { factLayer } from "./plugins/layers.mjs";
 import type { MemoryEngine } from "./engine.mjs";
 import type { FactResolver } from "./ports.mjs";
 import {
@@ -130,8 +131,9 @@ async function readSelectedFacts(
             : [options.predicate],
         )
       : predicates;
-    const candidates = [...engine.store.factRecords(scope, filter)].filter(
-      (r) => !options.subject || options.subject === r.subject,
+    const fieldFilter = filter && { field: "predicate", values: filter };
+    const candidates = [...engine.store.layerRecords(scope, factLayer, fieldFilter)].filter(
+      (r) => factLayer.accepts(r) && (!options.subject || options.subject === r.subject),
     );
     const rows = selectRows ? selectRows(candidates) : candidates;
     const evidence = await engine.readEvidenceBatch(
