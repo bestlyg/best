@@ -222,16 +222,26 @@ def test_native_tree_pairs_on_the_frozen_development_draw(tmp_path, monkeypatch,
 def test_checkpoint_regrade_requires_the_original_full_draw_and_arm_order(tmp_path, monkeypatch):
     merger = merge_memoryagentbench_shards
     units = [["a", 0], ["b", 0], ["c", 0]]
-    arms = ["memos-oss", "configured"]
+    arms = ["memos-oss", "ts-ordered-tree"]
     seed = "0"
     first = candidate_first_questions(units, seed)
     assert ("a", 0) in first and ("a", 0) not in candidate_first_questions(units[:2], seed)
     protocol = {"primary_metric": "substring_exact_match", "arms": arms, "questions": len(units),
                 "arm_order": ARM_ORDER, "arm_order_seed": seed,
-                "screening": {"tier": "dev-pool", "units": units},
+                "screening": {"tier": "dev-pool", "formal": False, "units": units},
                 "memos": {"prefix_questions": 2, "queries": fingerprint(units[:2]), "retrieval_sha256": "frozen"}}
     rows = [{"case": case, "index": index, "arms": dict.fromkeys(arms),
              "arm_order": arms[::-1] if (case, index) in first else arms} for case, index in units[:2]]
+    panel = tmp_path / "panel.json"
+    panel.write_text(json.dumps({"panels": {"dev": units}}))
+    protocol.update(split="dev", smoke=False, panel_sha=sha256(panel.read_bytes()).hexdigest(),
+                    assigned_cases=["a", "b", "c"], shard_index=0, shard_count=1)
+    receipt = tmp_path / "receipt.json"
+    receipt.write_text(json.dumps({"protocol": protocol, "rows": rows}))
+    with pytest.raises(ValueError, match="explicit development"):
+        merger.merge([receipt], panel, "dev")
+    merged, selected = merger.merge([receipt], panel, "dev", development_screen=True)
+    assert selected == rows and merged["questions"] == 3
     trace = []
     monkeypatch.setattr(merger, "verified_inputs", lambda *_: ({}, {}, ()))
     monkeypatch.setattr(merger, "reference_inputs",
