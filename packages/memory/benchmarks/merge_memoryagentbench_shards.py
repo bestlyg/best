@@ -37,7 +37,7 @@ from replay_planning import SpanReplay, delivered
 
 
 def merge(paths, panel, split, *, development_screen=False):
-    """只接受完整分片，或显式指定的完整开发筛选。"""
+    """只接受完整分片，或显式指定的开发筛选及其原生检索前缀。"""
     selected = json.loads(panel.read_text())["panels"][split]
     if development_screen and (split != "dev" or len(paths) != 1):
         raise ValueError("A development screen requires one unsharded development receipt")
@@ -45,10 +45,12 @@ def merge(paths, panel, split, *, development_screen=False):
     count = len(paths)
     baseline, rows, receipts = None, {}, {}
     candidate = None
+    scored_units = selected
     for path in paths:
         receipt = json.loads(path.read_text())
         protocol = receipt["protocol"]
         index = protocol["shard_index"]
+        prefix = protocol.get("memos", {}).get("prefix_questions")
         if development_screen:
             screen = protocol.get("screening", {})
             units = screen.get("units", [])
@@ -57,8 +59,14 @@ def merge(paths, panel, split, *, development_screen=False):
                     or len(keys) != len(units) or [unit for unit in selected if tuple(unit) in keys] != units):
                 raise ValueError("Development screen differs from its frozen panel")
             selected = units
+            scored_units = units
+        if prefix is not None:
+            if (not development_screen or MEMOS not in protocol["arms"] or screen.get("tier") != "dev-pool"
+                    or type(prefix) is not int or not 0 < prefix <= len(selected)):
+                raise ValueError("Native MemOS checkpoints require explicit development regrading")
+            scored_units = selected[:prefix]
         expected = context_shard(selected, count, index)
-        expected_ids = set(map(tuple, expected))
+        expected_ids = set(map(tuple, expected if prefix is None else scored_units))
         actual = {(row["case"], row["index"]): row for row in receipt["rows"]}
         if (protocol["split"] != split or protocol["smoke"] or protocol["panel_sha"] != digest(panel)
                 or protocol["shard_count"] != count or index in receipts
@@ -89,13 +97,13 @@ def merge(paths, panel, split, *, development_screen=False):
         receipts[index] = {"index": index, "receipt": str(path), "sha256": digest(path)}
         if "answer_receipt_sha" in protocol:
             receipts[index]["answer_receipt_sha"] = protocol["answer_receipt_sha"]
-    if set(receipts) != set(range(count)) or set(rows) != set(map(tuple, selected)):
+    if set(receipts) != set(range(count)) or set(rows) != set(map(tuple, scored_units)):
         raise ValueError("Missing evaluation shard identities")
     protocol = {**baseline, "questions": len(selected), "shards": [receipts[i] for i in range(count)],
                 "merge_runner_sha": digest(Path(__file__))}
     if candidate is not None:
         protocol.update(candidate)
-    return protocol, [rows[tuple(key)] for key in selected]
+    return protocol, [rows[tuple(key)] for key in scored_units]
 
 
 def continuous_summary(rows, baseline, candidate, metric):
@@ -315,15 +323,26 @@ def regrade(protocol, rows, upstream, config_path, dataset, *, planning_audit=No
 
         pairs = [(row["case"], row["index"]) for row in rows]
         present = set(pairs)
-        selection = [key for key in protocol.get("screening", {}).get("units", pairs) if tuple(key) in present]
-        histories, queries = reference_inputs(cases, selection, config, official)
         metadata = protocol["memos"]
+        prefix = metadata.get("prefix_questions")
+        screening = protocol.get("screening", {})
+        units = screening.get("units", pairs)
+        if prefix is None:
+            selection = [key for key in units if tuple(key) in present]
+        else:
+            if (screening.get("tier") != "dev-pool" or type(prefix) is not int or not 0 < prefix <= len(units)
+                    or protocol["questions"] != len(units) or len(pairs) != prefix
+                    or present != set(map(tuple, units[:prefix]))):
+                raise ValueError("Native scores do not cover the frozen MemOS checkpoint")
+            check_arm_order(protocol["arm_order"], rows, units, protocol["arm_order_seed"], protocol["arms"])
+            selection = units
+        histories, queries = reference_inputs(cases, selection, config, official)
         path = memos_reference or (local_receipt.with_suffix(".memos") / "retrieval.json" if local_receipt else None)
-        if path is None or metadata["queries"] != fingerprint([list(key) for key in queries]):
+        if path is None or metadata["queries"] != fingerprint([list(key) for key in list(queries)[:prefix]]):
             raise ValueError("Native MemOS replay requires the original retrieval receipt and query order")
         memos_ready, memos_rejected, _, host = read_reference(
             path, reference_protocol(protocol), histories, queries, AuxiliaryModels.load(DEFAULT_PATH),
-            expected_sha=metadata["retrieval_sha256"],
+            expected_sha=metadata["retrieval_sha256"], prefix=prefix,
         )
         if host != metadata["host"] or host != protocol["execution_environment"]["host"]:
             raise ValueError("Native MemOS worker host differs from the frozen evaluation")
