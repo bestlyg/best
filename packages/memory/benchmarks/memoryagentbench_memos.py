@@ -8,6 +8,7 @@ from hashlib import sha256
 from auxiliary_models import DEFAULT_PATH, AuxiliaryModels
 from omni_dialogue import digest
 from product_baseline import fingerprint
+from qdrant_readiness import STORAGE_AUDIT
 
 READER_OVERHEAD = len("Memory 1:\n\n") + 1
 REFERENCE_VERSION = "official-chunks-native-memos-v1"
@@ -53,6 +54,8 @@ def read_reference(path, contract, histories, queries, spec, *, expected_sha=Non
     record = json.loads(raw)
     if record.get("memos_recall_input") != MEMOS_RECALL_INPUT:
         raise ValueError("Native MemOS requires actual outgoing query receipts")
+    if record["worker"].get("storage_audit") != STORAGE_AUDIT:
+        raise ValueError("Native MemOS requires Qdrant storage receipts")
     plan, excluded = comparison_plan(record, contract, queries, histories, spec)
     if not record["worker"].get("environment", {}).get("host"):
         raise ValueError("The native MemOS worker did not record its host")
@@ -68,13 +71,14 @@ async def prepare_reference(args, protocol, histories, queries):
     from answer_dialogue_memos import retrieve
 
     destination = args.output.with_suffix(".memos")
-    path = destination / "retrieval.json"
+    existing_reference = args.memos_reference
+    path = existing_reference if existing_reference is not None else destination / "retrieval.json"
     contract = reference_protocol(protocol)
     spec = AuxiliaryModels.load(DEFAULT_PATH)
     manifest = json.loads((args.embedding_dir / "manifest.json").read_bytes())
     if spec != AuxiliaryModels(**manifest["configuration"]):
         raise ValueError("Native MemOS and the candidate must share the frozen auxiliary model configuration")
-    if not path.exists():
+    if existing_reference is None and not path.exists():
         destination.mkdir(mode=0o700, parents=True, exist_ok=True)
         await retrieve(Namespace(output=destination, worker=args.memos_worker, worker_audit=args.memos_worker_audit),
                        histories, queries, contract)

@@ -395,6 +395,12 @@ uv run --no-project scripts/eval.py --remote liyigang@192.168.110.24 \
 
 24 的 **5/5** 个真实 FactCon 32K 开发配对，串行与 4 路的 **10/10** 个官方入模、模型答案、双臂顺序和判分一致，复算 **20** 个原生判分。墙钟 **28.28→198.81 秒**。4 路第 5 题单臂经历一次约 180 秒的传输超时，成功重发后该臂总等待 **181.50 秒**，其余 4 道题已独立写入。此样本确认并发和长尾隔离，整轮速度未改善。**145** 项评估契约通过。24 原件 `$HOME/best-memory-eval/receipts/factcon-answer-concurrency-4JbZJCj8/`，`verification.json` SHA-256 为 `4b4af654183f34ac39101afd67e613f4adc6d05258438a0ca568e156e1d4d8cf`。
 
+#### 单独采集 MemoryAgentBench 的原生 MemOS 对照
+
+在 `benchmarks/official_memoryagentbench.py` 的同一冻结开发配对命令上添加 `--memos-prefetch-only`，保留 `--baseline memos-oss`、专用 worker、生成准入、共享模型和题单参数。运行器写入 `<output 去掉扩展名>.memos/retrieval.json`，核验原始历史、实际出站查询、模型与存储收件，输出计划、可用和排除题数。此步骤只形成与检索。
+
+启动配对时去掉 `--memos-prefetch-only` 和两个 worker 参数，传入 `--memos-reference <retrieval.json>`，使用新的 `--output`。运行器核对官方数据、题序、限额、环境与模型，记录原件 SHA-256。两臂在本轮重新作答和评分。离线复核由 `merge_memoryagentbench_shards.py --memos-reference <retrieval.json>` 读取同一原件。完整检索需覆盖冻结题单，已报告的无效题保留在计划分母内。
+
 ## 分析向量耗时与重排深度
 
 启用计时的回执会在 `recall_timing_ms` 中分别记录 `vector.probe`、`vector.embedding`、`vector.search` 和 `ranking`。中文报告按请求汇总各阶段的 P50、P95 和 P99。向量通道总耗时已包含前三项，各通道可能并行，不能把所有列相加。没有计时的旧回执无法反推这些耗时。

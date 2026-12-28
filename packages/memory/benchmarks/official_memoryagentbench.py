@@ -820,6 +820,9 @@ def main():
     parser.add_argument("--baseline", choices=("bm25", AGENTMEMORY, MEMOS, *MEMORY_PROFILES), default="bm25")
     parser.add_argument("--memos-worker", help="Dedicated loopback MemOS Product API")
     parser.add_argument("--memos-worker-audit", type=Path, help="Generation audit emitted by the native MemOS worker")
+    parser.add_argument("--memos-prefetch-only", action="store_true",
+                        help="Collect and verify native MemOS retrieval without generating answers")
+    parser.add_argument("--memos-reference", type=Path, help="Previously collected native MemOS retrieval.json")
     parser.add_argument("--agentmemory-url", help="Loopback endpoint of the native agentmemory reference")
     parser.add_argument("--agentmemory-runtime", type=Path, help="Sanitized runtime manifest for the reference service")
     parser.add_argument("--agentmemory-control", type=Path, help="Verified full development receipt for native agentmemory")
@@ -858,11 +861,17 @@ def main():
     if native_memos:
         if (not selection or selection["runtime"] != "ts" or not args.official_full or args.split != "dev"
                 or args.shard_count != 1 or not args.shared_auxiliary or not args.generation_gate
-                or not (args.memos_worker and args.memos_worker_audit)
                 or args.fast_from or args.compare_from or args.save_snapshots or args.reuse_control):
-            parser.error("MemOS requires a frozen TS development panel and a dedicated native worker with shared models")
-    elif args.memos_worker or args.memos_worker_audit:
-        parser.error("MemOS worker options require --baseline memos-oss")
+            parser.error("MemOS requires a frozen TS development panel with shared models")
+        if args.memos_reference:
+            if args.memos_worker or args.memos_worker_audit or args.memos_prefetch_only:
+                parser.error("Choose either an existing MemOS reference or a dedicated native worker")
+        elif not (args.memos_worker and args.memos_worker_audit):
+            parser.error("MemOS collection requires a dedicated native worker and its audit path")
+        if args.memos_prefetch_only and args.freeze_only:
+            parser.error("MemOS prefetch requires a runnable evaluation")
+    elif args.memos_worker or args.memos_worker_audit or args.memos_reference or args.memos_prefetch_only:
+        parser.error("MemOS worker and reference options require --baseline memos-oss")
     if args.shared_auxiliary and (not selection or not args.local_archive or args.passage_cache or args.evidence_only
                                   or not (args.embedding_dir and args.screen)
                                   or args.baseline not in ((AGENTMEMORY,) if shared_native else ("bm25", MEMOS))):
@@ -1076,6 +1085,11 @@ def main():
     if native_memos:
         histories, queries = reference_inputs(cases, selected, config, official)
         memos = asyncio.run(prepare_reference(args, protocol, histories, queries))
+        if args.memos_prefetch_only:
+            ready, rejected = memos
+            print(json.dumps({"kind": "native-memos-retrieval", "planned": len(queries), "ready": len(ready),
+                              "excluded": len(rejected), **protocol["memos"]}), flush=True)
+            return
     asyncio.run(run(args, config, cases, selected, protocol, official, candidate_first, memos=memos))
     if shared_native or (args.shared_auxiliary and (args.save_snapshots or args.compare_from)):
         from merge_memoryagentbench_shards import regrade
