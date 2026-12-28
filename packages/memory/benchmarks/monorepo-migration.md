@@ -752,6 +752,14 @@ LongMemEval-S 现可在 120 题候选归档尚未全部完成时，按原冻结�
 
 `ts-longmemeval-verified-history-slice.2St70LPc/candidate-snapshot.json` SHA-256 为 `ce56a67ddb445342f25449689c068b6beac073819572f3e8276b7d5945a58a5f`，`pair-plan.json` 为 `e7a9f9de135e8e42fe4f88cc9cbbf990f5b9858544de6f73eea827c61bb147ab`。4 对同环境原生作答已启动，独立判分复核按原快照排队。
 
+首个 LongMemEval-S 分片的原生答题已经收件，独立复核 **8 个**答题交换。五份冻结历史中 **4** 对共同有效，TypeScript 候选 **4/4**，同批原生 MemOS OSS **3/4**，差 **+25.00 个百分点**，逐题 **1 胜、3 平、0 负**。另 1 份在作答前因缺少已核验的候选入模正文排除。这是一份早期分片，原 120 题开发池继续运行。评分完成后的汇总曾因重复的 `formal` 字段退出。离线复核直接读取原生答题回执生成报告，未重复作答。`ts-longmemeval-verified-history-slice.2St70LPc/independent-native.json` SHA-256 为 `fc61be1017bff3353e110620b681cf4fdd9d9b5d4a9523521d10e724a9fb0742`。
+
+#### PersonaMem-v2 冻结 TypeScript 候选的归档读取恢复
+
+24 的 118 历史原生 MemOS OSS 配对首次在复核 TypeScript 入模数据时失败。评估器尝试打开 Python 文件名 `memory.sqlite3`，实际语义库是 `memory.node.sqlite3`。整轮尚无已签发共同有效配对。以候选冻结提交 `ecb9f19` 为父提交，在隔离分支的 `d1872c3` 仅更新原生归档读取器。TypeScript SDK、VFS、候选工厂和模型清单保持原冻结版本。
+
+从原失败任务逐条重建 **86** 条证据和 **47,925** 字符的原入模正文，正文摘要 `1ccfbb3b40f43e7c891aede9a50b67b18db413a398bd7727a50ff482096f6937` 与实际作答收件一致。新批次沿用原题序、模型配置、生成准入及 118 历史计划，`batch.plan.json` 逐字一致（SHA-256 `3d40fdab7d3039b267e7f7b2945fb84aae5c928fa5b13fff99b6fe9af925e423`）。恢复批次为 `ts-persona-frozen-ts-archive-recovery.vvFSv20h`，归档复核 `archived-delivery-verified.json` SHA-256 为 `3debd24bc93572d20157c3dccd73cb04bbb52324283c4b935384e1e67814fb6e`。首次运行的部分交付保留供核验，没有复用其判分。
+
 #### LoCoMo 原生竞品取证与评分预检
 
 24 对冻结的 **1,307** 道公开开发题完成对照输入预检。两份完整历史的 **330** 条 Counterparts Conan 检索通过原始会话、写入模型、向量库和实际 Conan 查询摘要校验。既有 MemOS 检索覆盖 **1,307** 道题，缺少出站查询证明。两类对照按各自回执结算。离线预检 `ts-locomo-control-preflight.VNt5eulW/verified.json` SHA-256 为 `e4d53a8ba0976403fc9514600823aafb719be0e8a0dfc4600a0b3c5cbcce620a`。
