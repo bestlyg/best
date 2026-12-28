@@ -5,9 +5,53 @@ from tempfile import TemporaryDirectory
 from hashlib import sha256
 import json
 import unittest
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 from audit_mage_webshop import checkout_log, checkout_prices
-from run_mage_webshop import frozen_bundle
+from run_mage_webshop import STORE_START_TIMEOUT, frozen_bundle, run_store
+
+
+class NativeStoreTests(unittest.TestCase):
+    def test_store_can_publish_address_after_ninety_seconds(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            args = SimpleNamespace(worker_python=root / "python", assets=root,
+                                   human_attributes=root, dataset=root)
+            process = Mock()
+            process.poll.side_effect = [None, None, -9]
+            process.wait.return_value = -9
+
+            def publish_address(_):
+                (root / "store-address.json").write_text('{"port": 8123}')
+
+            with (patch("run_mage_webshop.subprocess.Popen", return_value=process),
+                  patch("run_mage_webshop.monotonic", side_effect=[0, 97, 98]),
+                  patch("run_mage_webshop.sleep", side_effect=publish_address)):
+                with run_store(args, root, root) as address:
+                    self.assertEqual(address, "http://127.0.0.1:8123")
+            process.terminate.assert_not_called()
+            receipt = json.loads((root / "store-process.json").read_bytes())
+            self.assertEqual(receipt, {"startup_timeout_seconds": STORE_START_TIMEOUT, "ready_seconds": 98,
+                                       "exit_before_cleanup": -9, "process_exit": -9})
+
+    def test_startup_deadline_records_intentional_cleanup(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            args = SimpleNamespace(worker_python=root / "python", assets=root,
+                                   human_attributes=root, dataset=root)
+            process = Mock()
+            process.poll.return_value = None
+            process.wait.return_value = -15
+            with (patch("run_mage_webshop.subprocess.Popen", return_value=process),
+                  patch("run_mage_webshop.monotonic", side_effect=[0, STORE_START_TIMEOUT])):
+                with self.assertRaisesRegex(TimeoutError, "store did not bind"):
+                    with run_store(args, root, root):
+                        self.fail("Store unexpectedly reached evaluation")
+            process.terminate.assert_called_once()
+            receipt = json.loads((root / "store-process.json").read_bytes())
+            self.assertEqual(receipt, {"startup_timeout_seconds": STORE_START_TIMEOUT, "ready_seconds": None,
+                                       "exit_before_cleanup": None, "process_exit": -15})
 
 
 class CheckoutAuditTests(unittest.TestCase):

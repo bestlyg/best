@@ -26,6 +26,7 @@ MAGE_ARCHIVE_SHA = "d21ef83465f5aa4690b09210bb77bcd3302f9f25ce30e8c779e5d4c8d5d1
 MAGE_ATTRIBUTES_SHA = "cf78667548a71786e1d9049c24b802e48e1084ad4bb021cae56ce1f6d96954a3"
 TURN_LIMIT = 20
 TIMEOUT = 180
+STORE_START_TIMEOUT = 180
 
 
 class ShoppingGateway(GatewayChatClient):
@@ -68,21 +69,34 @@ def run_store(args, mage, native):
              str(args.human_attributes), str(args.dataset), str(address_file)],
             cwd=native, env=env, stdout=log, stderr=log,
         )
+        started = monotonic()
+        ready_seconds = None
         try:
-            deadline = monotonic() + 90
-            while not address_file.is_file():
-                if process.poll() is not None or monotonic() >= deadline:
-                    raise RuntimeError("Native MAGE store failed to bind")
+            deadline = started + STORE_START_TIMEOUT
+            while True:
+                if (exit_code := process.poll()) is not None:
+                    raise RuntimeError(f"Native MAGE store exited with status {exit_code} before evaluation")
+                if address_file.is_file():
+                    break
+                if monotonic() >= deadline:
+                    raise TimeoutError(f"Native MAGE store did not bind within {STORE_START_TIMEOUT} seconds")
                 sleep(0.2)
             port = json.loads(address_file.read_bytes())["port"]
+            ready_seconds = round(monotonic() - started, 3)
             yield f"http://127.0.0.1:{port}"
         finally:
-            process.terminate()
+            exit_before_cleanup = process.poll()
+            if exit_before_cleanup is None:
+                process.terminate()
             try:
-                process.wait(timeout=10)
+                exit_code = process.wait(timeout=10)
             except subprocess.TimeoutExpired:
                 process.kill()
-                process.wait()
+                exit_code = process.wait()
+            write_json(native / "store-process.json", {
+                "startup_timeout_seconds": STORE_START_TIMEOUT, "ready_seconds": ready_seconds,
+                "exit_before_cleanup": exit_before_cleanup, "process_exit": exit_code,
+            })
 
 
 def run(args):
