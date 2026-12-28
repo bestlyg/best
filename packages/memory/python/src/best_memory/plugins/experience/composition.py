@@ -17,6 +17,8 @@ class ActionExampleCompositionConfig:
     max_background_chars: int | None = None
     max_skills: int = 0
     max_background_chars_with_skills: int | None = None
+    rank_by_score: bool = False
+    allow_direct_insert: bool = False
 
     def __post_init__(self) -> None:
         if type(self.max_examples) is not int or self.max_examples < 1:
@@ -32,6 +34,10 @@ class ActionExampleCompositionConfig:
             or self.max_background_chars_with_skills < 0
         ):
             raise ValueError("Skill-gated background source character budget must be a nonnegative integer")
+        if type(self.rank_by_score) is not bool:
+            raise ValueError("Expected boolean rank_by_score")
+        if type(self.allow_direct_insert) is not bool:
+            raise ValueError("Expected boolean allow_direct_insert")
 
 
 class ActionExampleComposer(EvidenceComposer):
@@ -46,12 +52,16 @@ class ActionExampleComposer(EvidenceComposer):
         max_background_chars: int | None = None,
         max_skills: int = 0,
         max_background_chars_with_skills: int | None = None,
+        rank_by_score: bool = False,
+        allow_direct_insert: bool = False,
     ) -> None:
         config = ActionExampleCompositionConfig(
             max_examples=max_examples,
             max_background_chars=max_background_chars,
             max_skills=max_skills,
             max_background_chars_with_skills=max_background_chars_with_skills,
+            rank_by_score=rank_by_score,
+            allow_direct_insert=allow_direct_insert,
         )
         self.delegate = delegate
         self.replace_sources = replace_sources
@@ -59,6 +69,8 @@ class ActionExampleComposer(EvidenceComposer):
         self.max_background_chars = config.max_background_chars
         self.max_skills = config.max_skills
         self.max_background_chars_with_skills = config.max_background_chars_with_skills
+        self.rank_by_score = config.rank_by_score
+        self.allow_direct_insert = config.allow_direct_insert
 
     async def compose(self, request: RecallRequest, ranked: Sequence[Evidence]) -> tuple[Evidence, ...]:
         selected = tuple(await self.delegate.compose(request, ranked))
@@ -105,43 +117,78 @@ class ActionExampleComposer(EvidenceComposer):
             for item in current
         )
         full = not self.replace_sources and len(current) >= request.limit
-        if observe is None and (not has_originals or full):
+        if observe is None and not self.allow_direct_insert and (not has_originals or full):
             return selected
         budget = request.budget
         spent = (sum(request.cost(item, i) for i, item in enumerate(current))
-                 if self.replace_sources or observe is not None else 0)
-        if self.replace_sources:
+                 if self.replace_sources or self.allow_direct_insert or observe is not None else 0)
+        if self.replace_sources and not self.allow_direct_insert:
             budget = min(budget, spent)
         attempt = (request.next_composition_attempt()
                    if observe is not None and request.next_composition_attempt else None)
         delivered_refs = {item.ref for item in current}
-        for rank, example in enumerate(ranked, 1):
+        example_entries = [
+            (rank, item)
+            for rank, item in enumerate(ranked, 1)
+            if item.layer == "example" and isinstance(item.ref, MemoryRef)
+            and not (item.spans or item.delivery_group or item.request_only)
+        ]
+        if self.rank_by_score:
+            # 对长结构化执行样例优先使用全上下文多通道融合分，避免短窗重排截断正文。
+            example_entries.sort(key=lambda pair: (-pair[1].score, pair[0]))
+        for rank, example in example_entries:
             if delivered_examples >= self.max_examples:
                 break
-            if (example.layer != "example" or not isinstance(example.ref, MemoryRef)
-                    or example.spans or example.delivery_group or example.request_only
-                    or example.ref in delivered_refs):
+            if example.ref in delivered_refs:
                 continue
             originals = {item.ref: index for index, item in enumerate(current)
                          if isinstance(item.ref, SourceRef)
                          and not (item.spans or item.delivery_group or item.request_only)}
             full = not self.replace_sources and len(current) >= request.limit
             positions = {originals[source] for source in example.sources if source in originals}
-            if not positions or full:
+            if (not positions and not self.allow_direct_insert) or (full and not self.allow_direct_insert):
                 if observe is not None:
                     observe(CompositionDecision(rank, example.layer, 1,
                                                 "example_source_unavailable" if not positions else "item_limit",
                                                 max(0, budget - spent),
                                                 attempt=attempt), example.ref)
                 continue
-            first = min(positions)
-            removed = positions if self.replace_sources else set()
-            composed = (*current[:first], example,
-                        *(item for i, item in enumerate(current[first:], first) if i not in removed))
+            if positions:
+                first = min(positions)
+                removed = positions if self.replace_sources else set()
+                composed_list = [
+                    *current[:first],
+                    example,
+                    *(item for i, item in enumerate(current[first:], first) if i not in removed),
+                ]
+            else:
+                # 直接插入到已选技能与样例之后，并在需要时从尾部裁剪原始来源以严格守住预算与条数上限。
+                insert_at = 0
+                while insert_at < len(current) and current[insert_at].layer in ("skill", "example"):
+                    insert_at += 1
+                first = insert_at
+                removed = set()
+                composed_list = [*current[:insert_at], example, *current[insert_at:]]
+            if self.allow_direct_insert:
+                while (
+                    len(composed_list) > request.limit
+                    or sum(request.cost(item, i) for i, item in enumerate(composed_list)) > budget
+                ):
+                    drop_idx = next(
+                        (
+                            idx for idx in range(len(composed_list) - 1, -1, -1)
+                            if isinstance(composed_list[idx].ref, SourceRef)
+                        ),
+                        None,
+                    )
+                    if drop_idx is None:
+                        break
+                    composed_list.pop(drop_idx)
+            composed = tuple(composed_list)
             costs = [request.cost(item, i) for i, item in enumerate(composed)]
             cost = sum(costs)
-            example_cost = costs[first]
-            if cost > budget:
+            example_cost = costs[first] if first < len(costs) else 0
+            if cost > budget or len(composed) > request.limit:
                 if observe is not None:
                     observe(CompositionDecision(rank, example.layer, 1, "character_budget",
                                                 max(0, budget - cost + example_cost), example_cost,

@@ -313,6 +313,53 @@ class WindowedActionSkillsTests(unittest.IsolatedAsyncioTestCase):
             b_toml = {b.name: (b.plugin_id, b.options, b.dependencies) for b in app_toml.config.bindings}
             self.assertEqual(b_preset, b_toml)
 
+    async def test_rank_by_score_and_allow_direct_insert_selects_highest_fused_example(self) -> None:
+        from best_memory import Evidence, MemoryRef
+        from best_memory.plugins.experience.composition import ActionExampleComposer
+        from best_memory.plugins.retrieval.composition import BudgetComposer
+        from best_memory.recall_session import RecallRequest
+
+        space = SpaceRef("t", "s")
+        access = AccessContext("t", "u", (space,), (space,))
+        s1 = SourceRef(space, "inline", "s1", "1")
+        s2 = SourceRef(space, "inline", "s2", "1")
+        e_low = Evidence(
+            ref=MemoryRef(space, "ex-low", 1), layer="example", title="ex-low",
+            text="low-score-example-first-in-rerank",
+            subject="u", speaker="u", occurred_at=None, score=0.02, sources=(s1,),
+        )
+        e_high = Evidence(
+            ref=MemoryRef(space, "ex-high", 1), layer="example", title="ex-high",
+            text="high-score-example-not-in-selected-sources",
+            subject="u", speaker="u", occurred_at=None, score=0.05, sources=(s2,),
+        )
+        src1 = Evidence(
+            ref=s1, layer="source", title="src1", text="source-1-body",
+            subject="u", speaker="u", occurred_at=None, score=0.03, sources=(s1,),
+        )
+
+        composer = ActionExampleComposer(
+            BudgetComposer(),
+            replace_sources=True,
+            max_examples=1,
+            rank_by_score=True,
+            allow_direct_insert=True,
+        )
+        # Delegate only selects src1 (via layer_limits or budget), ranked puts e_low before e_high.
+        from best_memory.plugins.retrieval.composition import CompositionConfig
+        composer_inner = ActionExampleComposer(
+            BudgetComposer(CompositionConfig(layer_limits={"example": 0})),
+            replace_sources=True,
+            max_examples=1,
+            rank_by_score=True,
+            allow_direct_insert=True,
+        )
+        from datetime import UTC, datetime
+        req = RecallRequest(access, "query", 4000, 5, None, datetime.now(UTC), False, ())
+        out = await composer_inner.compose(req, [src1, e_low, e_high])
+        examples = [item for item in out if item.layer == "example"]
+        self.assertEqual([item.ref for item in examples], [e_high.ref])
+
 
 if __name__ == "__main__":
     unittest.main()

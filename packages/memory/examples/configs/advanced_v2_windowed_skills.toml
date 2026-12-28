@@ -12,7 +12,7 @@ dependencies = { store = "store" }
 
 [bindings.windowed_skills]
 plugin_id = "action.skill_window.processor"
-options = { window_size = 5, max_skills = 3, max_trace_chars = 2400, max_observation_chars = 160, max_skill_chars = 900 }
+options = { window_size = 5, max_skills = 3, max_trace_chars = 2400, max_observation_chars = 160, max_skill_chars = 1500 }
 dependencies = { model = "model" }
 
 [bindings.execution]
@@ -28,7 +28,7 @@ layer_limits = { example = 0, action_trace = 0 }
 
 [bindings.example_delivery]
 plugin_id = "action.example.replace_sources"
-options = { max_examples = 2, max_skills = 3 }
+options = { max_examples = 2, max_skills = 3, rank_by_score = true, allow_direct_insert = true }
 dependencies = { delegate = "session_cohesion" }
 
 [bindings.session_cohesion]
