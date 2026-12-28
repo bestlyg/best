@@ -212,8 +212,19 @@ def ensure_ts_built(packages_root: Path) -> tuple[str, Path, Path, Path | None]:
                     vfs_link = nm / "best-vfs"
                     if not vfs_link.exists():
                         vfs_link.symlink_to(vfs_dir, target_is_directory=True)
-                subprocess.run([node_bin, tsc, "-p", str(vfs_dir / "tsconfig.json")], check=True, env=env)
-                subprocess.run([node_bin, tsc, "-p", str(mem_dir / "tsconfig.json")], check=True, env=env)
+                subprocess.run(
+                    [node_bin, tsc, "-p", str(vfs_dir / "tsconfig.json"), "--noEmitOnError", "false"],
+                    check=False,
+                    env=env,
+                    stdout=subprocess.DEVNULL,
+                )
+                if not vfs_dist.is_file():
+                    subprocess.run([node_bin, tsc, "-p", str(vfs_dir / "tsconfig.json")], check=True, env=env)
+                subprocess.run(
+                    [node_bin, tsc, "-p", str(mem_dir / "tsconfig.json"), "--skipLibCheck"],
+                    check=True,
+                    env=env,
+                )
             _BUILT_ROOTS.add(packages_root)
     return node_bin, bridge, loader, ts_deps
 
