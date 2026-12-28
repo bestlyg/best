@@ -637,6 +637,8 @@ python3 benchmarks/native_slice_ledger.py --coverage --paired-test --missing-pai
 
 回执目录 `ts-eventqa-native-memos-archive-dev-prefix-fixed.zcan3NBB` 的 `plan.json` SHA-256 为 `3fe408b9d1e0d7cc3a23bfb6581a67405dea9cdd3b212808343c0149468235be`，检索快照 `retrieval.json` 为 `c98dfca2ab86cc85dbdecd6bea790832a31d511e83c5518169c186ad030965c6`。
 
+24 已启动后续四份历史的顺序队列。队列沿用原候选归档和原生检索 worker，在首份历史完成复判后，对后续每份历史的 **100** 条检索固定快照，验证原题序和入模正文后作答、复判。队列的离线预检逐字复现首份历史的原始 `plan.json`。队列 `ts-eventqa-native-memos-frozen-history-queue.jW0uSMoM/plan.json` 的 SHA-256 为 `1c50707f4b139dd5b65cf7aa147e7a7cd43ade3a5035dfbfc6a01eb1b103924f`。
+
 ### InfBench 摘要树归档与原生检索的分块复核（2026-12-28）
 
 24 用 TypeScript `29901d2` 的原始依赖复算了与本轮 MemOS OSS 前缀重合的三份公开开发历史，六份历史原生判分均一致。该树归档对应检索上限 **10** 条、裁判输出上限 **4,096** token。本轮同环境 MemOS 配对冻结上限为 **160** 条和 **8,192** token。
@@ -782,13 +784,15 @@ Math 分片 **0** 的两次候选尝试均因 `Vector chunk count exceeds maxChu
 
 `5d3268a` 已在 `ts-memoryarena-math-shard00-bounded-vector.YYFaKjDQ` 重跑 Math 首篇 **10** 个会话。TypeScript `qwen38-27b@2.0.1` 与原生长上下文沿用原开发题序、配置、答题提示、原生裁判及共享生成限流。`launch.json` 的 SHA-256 为 `dde5b8bf4a13f333feee64aaabf12e59510a00d56770166d267f9ff991ffd709`。评分待复判，最终留出继续封存。
 
-Physics 第三篇（分片 **22**）的原批次也两次触及同一向量容量，**0/1** 个共同有效会话。原队列进入第四篇后，以相同隔离修复版和冻结原生协议重跑第三篇的 **1** 个会话。目录 `ts-memoryarena-physics-shard22-bounded-vector.42IVURsp` 的 `launch.json` SHA-256 为 `b8a9381d9a0212a478b29b158c5ad5e9d0dc6782aa31107f6d3e1cc3c73f5297`。原先两篇的得分仍归属 `52b3b4a`。
+Physics 第三篇（分片 **22**）的原批次也两次触及同一向量容量，该篇 **0/4** 个会话共同有效。原队列推进后，以相同隔离修复版和冻结原生协议重跑该篇的 **4** 个会话。目录 `ts-memoryarena-physics-shard22-bounded-vector.42IVURsp` 的 `launch.json` SHA-256 为 `b8a9381d9a0212a478b29b158c5ad5e9d0dc6782aa31107f6d3e1cc3c73f5297`。原先两篇的得分仍归属 `52b3b4a`。
 
 #### 修复版接管 Math 与 Physics 开发题单
 
 Math 第二篇（分片 **1**）的原批次两次被同一向量容量错误终止，**0/7** 个共同有效会话。经核对，这个故障已出现在 Math 分片 **0、1** 和 Physics 分片 **22**。24 对 `5d3268a` 完成原题单摘要、模型、共享限流和两份在跑修复版收件的预检后，停止原调度器的新派发。交接时已启动的分片 **2** 和 **24** 仍以 `52b3b4a` 继续运行，进程身份已核验。
 
 新队列 `ts-memoryarena-bounded-vector-full-dev.OWjf1ogX` 覆盖原 Math **20 篇／172** 个会话和 Physics **10 篇／45** 个会话。先继续观察同提交的分片 **0、22**，再按各自冻结题序派发其余论文。每篇沿用原生长上下文对照、原答题提示、原生裁判和共享生成限流。整池复判只接收 `5d3268a` 的回执，旧版得分沿原身份保留。该目录 `plan.json` SHA-256 为 `9aff78983115c25f83d4f9cde965c3b103b9311d9fc7e5ced3844fef0a06f669`，`handoff.json` 为 `d3a8fad9d03b936f9b8d095c7afcaf9746f62dab7206d003d1308a29945ee459`。最终留出保持封存。
+
+修复版首份结算为 Physics 第三篇（分片 **22**）。**4/4** 个会话共同有效，TypeScript `5d3268a` 和同批原生长上下文各 **1/4**，逐题 **0 胜、4 平、0 负**，原生 **PS 均为 25%**、**SR 均为 0%**。独立进程核对双方 **8** 条原生动作、实际输入摘要及判分，再用官方聚合器复算。复核快照 `ts-memoryarena-bounded-vector-retry-audit.MYuNqLBc/shard-22/reasoning-snapshot.json` 的 SHA-256 为 `d34f8266773274c41b33361b8dfc5601f4747ad9891671b8e15081d52e0c9a92`，与原生回执逐字一致。
 
 ### TypeScript Shopping 组 72 候选恢复
 
@@ -863,6 +867,8 @@ Shopping 评估入口在执行下一臂前和提交整组检查点后确认原�
 冻结前缀扩大到 **62/150** 题，前 48 条原始记录逐条一致。沿用评估原件绑定的 AgentRL Docker 运行时及依赖版本，离线重放 **124** 条轨迹和 **508** 次动作，**4** 条轨迹的工具观察逐字一致，所有终局状态和原生环境奖励一致。**62/62** 对共同有效，TypeScript **58/62（93.55%）**，SkillNudge + streamICL **59/62（95.16%）**，相差 **−1.61** 个百分点（0 胜、61 平、1 负）。`ts-osbench-native-audit-frozen-env.WNPEFYmi/os-snapshot.json` 的 SHA-256 为 `2f5106506918db1a97e5497aa63855eb92308cb9de97a8fcdcbd011b4501288f`，同目录 `verified.json` 为 `667039588c94a1476307469c1e54aeda1960e1a9904baec918b169ce1921be47`。
 
 24 已挂载全量复判进程 `ts-osbench-full-frozen-audit-watch.PsHXozvV`。进程核对前 62 条轨迹逐条一致，在记录完整 **150** 题后使用同一 AgentRL 环境离线复判。启动核验时原评分进程仍在运行，已落盘 **63/150** 题。
+
+同一冻结前缀继续扩至 **65/150**，前 62 条原始记录逐条一致。离线 Docker 重放 **130** 条轨迹和 **531** 次动作，全部终局与环境评分一致，**4** 条轨迹逐字复现。**65/65** 对共同有效，TypeScript **59/65（90.77%）**，SkillNudge + streamICL **60/65（92.31%）**，差 **−1.54** 个百分点，逐题 **0 胜、64 平、1 负**。复核目录 `ts-osbench-native-prefix-followup.irsZUr4j` 的 `os-snapshot.json` SHA-256 为 `d9e04b156c1881bc08d5e4cd492ae4418f960e4aa8e49f4826073bada9461924`，`verified.json` 为 `c4befd01b5da4fd046c23cb11c2fb7bc4ed2d31e0c94b90f9afdf2e1b4ccaa41`。
 
 ### TypeScript FactCon 262K 多跳首 20 对原生诊断（2026-12-28）
 
@@ -1090,6 +1096,15 @@ TypeScript 内置 `qwen38-27b@2.0.1`（`950d17e`）完成冻结的八份公开�
 | Counterparts Conan | 242 / 330 | 234 | 8 | 205/234（87.61%） | 195/234（83.33%） | +4.27 | 20 / 204 / 10 |
 
 复核目录 `ts-locomo-paired-first-history-complete.KQKAU8J8` 中，`memos-verified.json` SHA-256 为 `566b9e976ce35c5e1238b4b9ba5e5c33ceb1dc6c32ec1c2666ebd27a63ceadf0`，`counterparts-verified.json` 为 `d6f47d327f0e918900baa9ee95215e438f71702f7cae0999916c83bfc61f07b0`。MemOS OSS 评分已推进至第二段，Counterparts Conan 沿原题序继续评分。
+
+第二份 MemOS OSS 历史 `conv-43` 独立复判了首 **12/178** 题。Counterparts Conan 扩至 **258/330** 题，前 **242** 条原始记录逐条一致。分别核对 **24** 和 **509** 份实际答题收件。
+
+| 原生竞品 | 已评分 / 计划 | 共同有效 | 无效 | TypeScript | 原生竞品 | 差值（百分点） | 胜 / 平 / 负 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| MemOS OSS（第二份历史） | 12 / 178 | 12 | 0 | 12/12（100.00%） | 10/12（83.33%） | +16.67 | 2 / 10 / 0 |
+| Counterparts Conan | 258 / 330 | 249 | 9 | 216/249（86.75%） | 206/249（82.73%） | +4.02 | 21 / 217 / 11 |
+
+MemOS OSS 复核 `ts-locomo-memos-second-history-audit.pQla5K7f/memos-verified.json` 的 SHA-256 为 `d768375457f071ca181db158c0800eca9d9170e033fd30c83e39cc576495f8f9`。Counterparts Conan 复核 `ts-locomo-conan-contiguous-audit.gDsm2mH7/counterparts-verified.json` 为 `34ca4444c286f1010537d37716b611c7caf101e165c2a3da0aa0bcf29c081891`。
 
 #### 按会话组织已选证据
 
