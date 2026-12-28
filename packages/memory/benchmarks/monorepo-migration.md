@@ -816,6 +816,8 @@ Math 第二篇（分片 **1**）的原批次两次被同一向量容量错误终
 
 自动复判已覆盖修复版分片 **0、20、21、22**，先前的 **20、22** 两份快照逐字一致。Math 首篇 **10/10** 个会话有效，TypeScript 与同批原生长上下文均为 **0/10**，等篇 **PS 和 SR 均为 0%**。Physics 前三篇 **12/12** 个会话有效，两臂均为 **9/12**，逐题持平，等篇 **PS 均为 75.00%**、**SR 均为 66.67%**。独立复核覆盖双方 **44** 条原生动作。Math 首篇的候选与长上下文分别在 **9/10** 和 **10/10** 个会话调用原生 reasoning 工具，共 **19** 和 **18** 次。四篇复核 `ts-reasoning-completed-papers-verified.oc2AoGNH/scored-04-4fe7eadb7ac2/verified.json` 的 SHA-256 为 `b6c5cb3beacd44b992eee936db6393d3fc6b1527976f93abcbb98ac896360d66`。
 
+新增 Physics 第四个完整分片 **23**。旧分片 **0、20、21、22** 的快照逐字一致，原有会话判分也一致。新增两个会话两臂均为 **1/2**（第一题通过、第二题失败），该篇 **PS 50.00%**、**SR 0.00%**。累计 **5/30** 篇和 **24** 个有效配对。Math 仍为 **0/10**，等篇 **PS、SR 均为 0%**。Physics 四篇两臂均为 **10/14**，等篇 **PS 68.75%**、**SR 50.00%**。双方 **48** 条原生动作已复核。`ts-reasoning-completed-papers-verified.oc2AoGNH/scored-05-92c8a97e830b/verified.json` 的 SHA-256 为 `ce623f136081515fcd0c529cf6258ff3f1db07000548f070b3289e1046d362e7`，其中 `shard-23.json` 的 SHA-256 为 `4d951145736254148d9b53fba812b09fa2ed7abfed55df4b19bcbbb5b2dd8aec`。
+
 ### TypeScript Shopping 组 72 候选恢复
 
 当前冻结 `950d17e` 批次的 **20** 组候选已保存原始回执，完整有效组为 **0/20**。组 72 的候选臂在第三步遇到原生购物环境连接故障，后续三步均没有交互。原生 MAGE 已完整执行该组并核对 **240** 份网关响应。候选臂按原冻结配置独立补跑，保留有效的原生长上下文臂，之后对双方实际成交执行官方共同评分。
@@ -1056,6 +1058,10 @@ LongMemEval-S 的第 **16–25** 题仍使用原冻结题序与同环境原生 M
 第 **20–21** 题的 **4** 份原生作答已独立复判，**2/2** 对共同有效，TypeScript 与同批原生 MemOS OSS 各 **2/2**，逐题持平。该轮 `ts-longmemeval-ready-20-21-first.ud7Zv9z1/wave-020-021/independent-native.json` 的 SHA-256 为 `671890a905f37422ea90f00d470beaf3f87cf01fd835cf4798499180859e968e`。调度已进入第 **22** 题，继续等待完整的候选归档。
 
 第 **22** 题的完整 TypeScript 归档已落盘，双方 **2** 份原生作答通过独立复判，**1/1** 对有效且两侧均答对。按原冻结题序，第 **16–22** 题合计 **7/7** 对共同有效，双方各 **7/7**（0 胜、7 平、0 负）。第 **23–25** 题的原生 MemOS OSS 形成失败 `QdrantNotReady` 保留在本段计划中。复核 `ts-longmemeval-ready-20-21-first.ud7Zv9z1/wave-022-022/independent-native.json` 的 SHA-256 为 `4fb7f8038aa26833bc04d4c6b1e8e1bb072eaad850e6d6c13cd321c10aec6770`。
+
+原生 MemOS OSS 的三个 `QdrantNotReady` 来自存储探针的 `ReadTimeout`。第 **23** 题写入 **556** 条来源记录，形成后调用 `/benchmark-storage` 超时。第 **24、25** 题在形成前超时，模型调用数均为 **0**。原失败回执 `longmem-native-history-16-25-frozen-EAGJxAq7/pilot/retrieval.json` 的 SHA-256 为 `b31c72c4891ac85e5d7ec4b729791009b25b2b6d9b386c782fabd08ac5f53b13`。
+
+恢复批次 `ts-longmemeval-native-storage-recovery.1rrEbuVa` 仅选原冻结题序第 **23–25** 题，使用独立的 Qdrant **1.15.3** 和 Neo4j **5.26.6**。MemOS OSS **2.0.36**、原生工作进程提交 `cc376fc`、**60 秒** Qdrant 时限、共享生成限流、模型及题单均沿用原轮。已逐项核对原生工作进程契约，并派发原生检索。评分入口 `4756c8a` 在三题候选归档闭合后执行同题双臂作答与离线复判。原队列与前七对的回执照常保留。恢复计划 `plan.json` 的 SHA-256 为 `a2e406a93b4d0af940a39fd7606dbb427bba61971d724fd86fe0ae25a50aef9d`，`worker-contract.json` 的 SHA-256 为 `a0cb7e931102e324ff8ba4142d4ab463eba3cda4544bfb64aff1142d24726085`。
 
 #### PersonaMem-v2 常驻事实交付回放与原生配对
 
