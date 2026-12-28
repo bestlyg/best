@@ -99,6 +99,25 @@ def test_persona_memos_preserves_explicit_candidate_runtime(monkeypatch, tmp_pat
     assert received[-1][1]["env"]["BEST_MEMORY_CANDIDATE_RUNTIME"] == runtime
 
 
+def test_lexical_control_binds_committed_python_and_runner_trees():
+    import evaluation_tiers
+
+    package = Path(evaluation_tiers.__file__).resolve().parents[1]
+    revision, sdk, order, assembly = subprocess.check_output(
+        ["git", "-C", str(package), "rev-parse", "HEAD", "HEAD:./python/src/best_memory",
+         "HEAD:./benchmarks/benchmark_order.py", "HEAD:./benchmarks/product_baseline.py"],
+        text=True,
+    ).splitlines()
+    args = SimpleNamespace(
+        screen="dev-pool", split="dev", reuse_control=None, session_order=False,
+        selection={"method": "stratified"}, shared_auxiliary=True,
+    )
+    protocol = {"kind": "longmemeval-s", "engine_commit": revision,
+                "evaluation": {"track": "configured", "commit": revision}}
+    assert evaluation_tiers.bind(args, protocol, "lexical") == {}
+    assert protocol["screening"]["control_sources"] == {"sdk": sdk, "arm_order": order, "assembly": assembly}
+
+
 def test_dbbench_recorded_database_resolves_fixture_and_user():
     import sys
 

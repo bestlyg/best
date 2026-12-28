@@ -264,9 +264,10 @@ def bind(args, protocol, baseline):
     # 全文对照也通过 SDK 构造。保留整轮提交用于追溯，复用只绑定共享实现和实际评测依赖。
     if baseline == "lexical":
         root = Path(__file__).resolve().parents[1]
+        lexical_sdk = "./python/src/best_memory" if (root / "python/src").is_dir() else "./src/best_memory"
         head, sdk, order, assembly = subprocess.check_output(
-            ["git", "-C", str(root), "rev-parse", "HEAD", "HEAD:src/best_memory",
-             "HEAD:benchmarks/benchmark_order.py", "HEAD:benchmarks/product_baseline.py"], text=True,
+            ["git", "-C", str(root), "rev-parse", "HEAD", f"HEAD:{lexical_sdk}",
+             "HEAD:./benchmarks/benchmark_order.py", "HEAD:./benchmarks/product_baseline.py"], text=True,
         ).splitlines()
         if head != protocol["engine_commit"] or head != protocol["evaluation"]["commit"]:
             raise ValueError("Lexical control requires the running SDK checkout")
