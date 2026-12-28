@@ -25,6 +25,7 @@ import {
   nonempty,
   refKey,
   isSource,
+  positive,
   spaceKey,
   time,
   validateRecord,
@@ -110,6 +111,8 @@ export class MemoryEngine {
     for (const name of options.eagerProcessors ?? []) this.#processor(name);
     this.sources = new Sources(options.connections, options.providers);
     chunks("", options.chunkSize, options.overlap);
+    const chunkLimit = this.config.vectors?.maxChunksPerRef;
+    if (chunkLimit !== undefined) positive(chunkLimit);
     this.store = options.store ?? new SQLiteSemanticStore(options.path);
     this.reader = new EvidenceReader(this.store, this.sources, options.files);
     if (options.vectorRevision && options.vectors?.resumeKey && options.vectors.indexOffset && options.vectors.advanceIndex) {
@@ -119,6 +122,7 @@ export class MemoryEngine {
         options.vectorRevision,
         options.chunkSize,
         options.overlap,
+        ...(chunkLimit === undefined ? [] : [chunkLimit]),
       ]);
       this.#vectorConsumer =
         "vector:" + createHash("sha256").update(metadata).digest("hex");
@@ -583,7 +587,7 @@ export class MemoryEngine {
     access: AccessContext,
     ref: Ref,
   ): Promise<VectorChunk[] | undefined> {
-    const { embedding, chunkSize, overlap, chunker } = this.config;
+    const { embedding, chunkSize, overlap, chunker, vectors: index } = this.config;
     if (!embedding) return;
     const [item] = await this.reader.read(
       access,
@@ -592,9 +596,14 @@ export class MemoryEngine {
       true,
     );
     if (!item || !this.sources.allowsModel(item.evidence.sources)) return;
-    const pieces =
-      chunker?.chunks(structuredClone(item.evidence)) ??
-      chunks(item.evidence.text, chunkSize, overlap);
+    const limit = index?.maxChunksPerRef;
+    const chunksForRef =
+      chunker?.chunks(structuredClone(item.evidence), limit) ??
+      chunks(item.evidence.text, chunkSize, overlap, limit);
+    const pieces = limit === undefined || chunksForRef.length <= limit
+      ? chunksForRef
+      : Array.from({ length: limit }, (_, i) =>
+          chunksForRef[limit === 1 ? 0 : Math.floor(i * (chunksForRef.length - 1) / (limit - 1))]);
     const embeddings = await embedding.embed(pieces.map(embeddingText));
     if (embeddings.length !== pieces.length)
       throw Error("Embedding count mismatch");

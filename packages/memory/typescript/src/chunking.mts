@@ -6,7 +6,7 @@ export interface TextChunk extends TextSpan {
   embeddingContext?: string;
 }
 export interface Chunker {
-  chunks(evidence: Evidence): readonly TextChunk[];
+  chunks(evidence: Evidence, limit?: number): readonly TextChunk[];
 }
 export function embeddingText(part: TextChunk) {
   return part.embeddingContext
@@ -33,13 +33,13 @@ export class SlidingTextChunker implements Chunker {
   ) {
     chunks("", maxChars, overlap);
   }
-  chunks(evidence: Evidence) {
-    return chunks(evidence.text, this.maxChars, this.overlap);
+  chunks(evidence: Evidence, limit?: number) {
+    return chunks(evidence.text, this.maxChars, this.overlap, limit);
   }
 }
 export class ContextualChunker implements Chunker {
   constructor(readonly delegate: Chunker) {}
-  chunks(e: Evidence) {
+  chunks(e: Evidence, limit?: number) {
     const prefix = [
       e.layer ? "Title: " + e.title : "",
       "Speaker: " + e.speaker,
@@ -47,7 +47,7 @@ export class ContextualChunker implements Chunker {
       e.occurredAt ? "Time: " + e.occurredAt : "",
     ];
     return this.delegate
-      .chunks(e)
+      .chunks(e, limit)
       .map((p) => ({
         ...p,
         embeddingContext: [...prefix, p.embeddingContext]

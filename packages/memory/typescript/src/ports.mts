@@ -106,6 +106,7 @@ export interface Retriever {
 }
 
 export interface VectorIndex {
+  readonly maxChunksPerRef?: number;
   readonly resumeKey?: string;
   indexOffset?(space: SpaceRef, generation: string): number;
   advanceIndex?(space: SpaceRef, generation: string, seq: number): void;

@@ -6,7 +6,9 @@ import { join } from "node:path";
 import { MemoryVolume, VirtualFileSystem, VolumeCapabilities } from "best-vfs";
 import {
   BestMemory,
+  ContextualChunker,
   MemoryEngine,
+  SlidingTextChunker,
   SQLiteVectorIndex,
   AccessContext,
   SourceRef,
@@ -516,4 +518,48 @@ test("SQLite vector progress follows the actual index, and a failed rebuild leav
     assert.equal(replacement.count(), 1);
     assert.ok((await engine.status(grant, space, operationId)).reached("vector"));
   } finally { replacement.close(); }
+});
+
+test("long evidence reduces overlap within the vector limit and reindexes when the limit changes", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "best-vector-long-evidence-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const batches = [];
+  const text = "a🚦cdefghijklmn";
+  const indexPath = join(dir, "vectors.sqlite");
+  const options = {
+    path: join(dir, "memory.sqlite"),
+    vectorRevision: "test-embedding-v1",
+    chunker: new ContextualChunker(new SlidingTextChunker(5, 2)),
+    embedding: {
+      async embed(values) {
+        batches.push(values.map((value) => value.split("\n").at(-1)));
+        return values.map(() => [1, 0]);
+      },
+    },
+  };
+  let operationId;
+  const index = new SQLiteVectorIndex(indexPath, 3);
+  try {
+    await using engine = await new MemoryEngine({ ...options, vectors: index }).start();
+    const [receipt] = await engine.observe(grant, space, [{ ...event, text }], { waitFor: "indexed" });
+    operationId = receipt.operationId;
+    assert.deepEqual(batches, [["a🚦cde", "efghi", "jklmn"]]);
+    assert.equal((await engine.readEvidence(grant, event.ref)).text, text);
+    assert.ok((await engine.status(grant, space, operationId)).reached("vector"));
+    await engine.rebuildIndex(grant, space);
+    assert.deepEqual(batches.at(-1), ["a🚦cde", "efghi", "jklmn"]);
+  } finally {
+    index.close();
+  }
+  batches.length = 0;
+  const expanded = new SQLiteVectorIndex(indexPath, 4);
+  try {
+    await using engine = await new MemoryEngine({ ...options, vectors: expanded }).start();
+    assert.equal((await engine.status(grant, space, operationId)).reached("vector"), false);
+    await engine.syncIndex(grant, space);
+    assert.deepEqual(batches, [["a🚦cde", "defgh", "ghijk", "jklmn"]]);
+    assert.ok((await engine.status(grant, space, operationId)).reached("vector"));
+  } finally {
+    expanded.close();
+  }
 });
