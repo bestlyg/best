@@ -44,15 +44,22 @@ def travel_screen_contract(protocol, expected, draw, travelers):
     return {**common, "travelers": sum(travelers.values())}
 
 
-def load_shards(paths, selected, key, panel_sha, split, dataset_sha, *, travel_screen=None):
-    """只合并各自已完结、同协议、确定性覆盖完整冻结任务组的回执。"""
+def load_shards(paths, selected, key, panel_sha, split, dataset_sha, *, travel_screen=None, completed_papers=False):
+    """核对已完结分片的原始编号、协议和冻结任务组。"""
+    if completed_papers and (key != "papers" or split != "dev"):
+        raise ValueError("Completed papers require the formal reasoning development panel")
     fields = {"raw_logs", key, "shard_count", "shard_index"}
-    count = len(paths)
+    count = None if completed_papers else len(paths)
     shards, baseline = {}, None
     for path in paths:
-        receipt = json.loads(path.read_text())
+        raw = path.read_bytes()
+        receipt = json.loads(raw)
         protocol = receipt["protocol"]
         index = protocol["shard_index"]
+        if count is None:
+            count = protocol["shard_count"]
+            if type(count) is not int or not 1 <= count <= len(selected):
+                raise ValueError("Invalid formal reasoning shard count")
         expected = selected[index::count]
         if (protocol["upstream"] != UPSTREAM or protocol["dataset"] != dataset_sha
                 or protocol["panel"] != panel_sha or protocol["split"] != split
@@ -69,15 +76,18 @@ def load_shards(paths, selected, key, panel_sha, split, dataset_sha, *, travel_s
             baseline = common
         elif common != baseline:
             raise ValueError(f"Different execution protocol: {path}")
-        shards[index] = (path, receipt)
-    if set(shards) != set(range(count)):
+        shards[index] = (path, receipt, sha256(raw).hexdigest())
+    if not shards or (not completed_papers and set(shards) != set(range(count))):
         raise ValueError("Missing shard indices")
     protocol = {**baseline, key: selected, "shards": [
-        {"index": index, "receipt": str(path), "sha256": digest(path),
+        {"index": index, "receipt": str(path), "sha256": receipt_sha,
          "raw_logs": receipt["protocol"]["raw_logs"]}
-        for index, (path, receipt) in sorted(shards.items())
+        for index, (path, receipt, receipt_sha) in sorted(shards.items())
     ]}
-    return protocol, [receipt for _, receipt in sorted(shards.values(), key=lambda item: item[1]["protocol"]["shard_index"])]
+    if completed_papers:
+        protocol["planned_shards"] = count
+        protocol["completed_papers"] = [case for position, case in enumerate(selected) if position % count in shards]
+    return protocol, [receipt for _, (_, receipt, _) in sorted(shards.items())]
 
 
 def verify_math_actions(agent, paper, native, attempt, tokenizer, *, inspect_step=None):
@@ -340,6 +350,8 @@ def main():
     parser.add_argument("--split", choices=("dev", "holdout", "validation", "test"), default="dev")
     parser.add_argument("--development-screen", action="store_true",
                         help="Independently verify a complete screened Travel development run")
+    parser.add_argument("--completed-papers", action="store_true",
+                        help="Regrade available complete formal reasoning development shards")
     parser.add_argument("--receipt", action="append", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
@@ -347,12 +359,18 @@ def main():
         parser.error("Only the itinerary panel provides these splits")
     if args.development_screen and (args.task != "travel" or args.split != "dev"):
         parser.error("A merged development screen requires the Travel development split")
+    if args.completed_papers and (args.task != "math" or args.split != "dev"):
+        parser.error("Completed papers require the formal reasoning development split")
     if args.physics_dataset and args.task != "math":
         parser.error("Physics dataset requires the native formal reasoning runner")
     if args.paper_reserve and (args.task != "math" or args.split != "holdout" or not args.physics_dataset):
         parser.error("The sealed paper reserve requires the combined holdout panel")
     if (args.task == "search") != bool(args.tokenizer):
         parser.error("Supply --tokenizer only and always for progressive search")
+    inputs = [args.panel, args.dataset, *args.receipt,
+              *(path for path in (args.physics_dataset, args.paper_reserve, args.tokenizer) if path is not None)]
+    if args.output.resolve() in {path.resolve() for path in inputs}:
+        parser.error("Merged output must differ from the frozen inputs")
     upstream = args.upstream.resolve()
     if subprocess.check_output(["git", "-C", str(upstream), "rev-parse", "HEAD"], text=True).strip() != UPSTREAM:
         raise ValueError("Unexpected official MemoryArena source")
@@ -404,7 +422,7 @@ def main():
             ])
             travel_screen = settings.selection, {case: len(cases[case]["questions"]) for case in selected}
         protocol, shards = load_shards(args.receipt, selected, key, digest(args.panel), args.split, digest(args.dataset),
-                                      travel_screen=travel_screen)
+                                      travel_screen=travel_screen, completed_papers=args.completed_papers)
         if protocol.get("physics_dataset") != panel.get("physics_dataset_sha"):
             raise ValueError("Physics dataset differs from the frozen formal reasoning panel")
         if protocol.get("paper_reserve_sha256") != panel.get("paper_reserve_sha256"):
@@ -413,6 +431,8 @@ def main():
         directory = args.output.parent / f"{args.output.stem}-native-logs"
         if args.task == "math" and protocol.get("action_checkpoint_version") == 1:
             options["action_audit"] = {}
+        if args.completed_papers:
+            selected = protocol["completed_papers"]
         if travel_screen is not None:
             from audit_travel_results import verify_external_receipt
 
@@ -425,7 +445,12 @@ def main():
         rows, metrics, valid = merger(shards, cases, selected, directory, **options)
     save(args.output, {**options, "protocol": {**protocol, "merge_runner_sha": digest(Path(__file__))},
                        "rows": rows, "official_metrics": metrics, "jointly_valid": valid})
-    print(json.dumps({"groups": len(selected), "jointly_valid": valid, "official_metrics": metrics}), flush=True)
+    summary = {"groups": len(selected), "jointly_valid": valid, "official_metrics": metrics}
+    if args.completed_papers:
+        summary.update(planned_papers=len(protocol["papers"]), planned_shards=protocol["planned_shards"])
+    print(json.dumps(summary), flush=True)
+    if args.completed_papers:
+        return
     if valid < 100:
         raise RuntimeError("Fewer than 100 jointly valid sessions across complete shards")
     if args.physics_dataset and any(not item["jointly_valid"] for item in metrics["by_task"].values()):

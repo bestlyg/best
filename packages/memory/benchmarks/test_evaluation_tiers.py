@@ -2385,6 +2385,47 @@ plugin_id = "term.window"
                 verified_candidate_dialogue_context(receipt, row, spec, 200)
 
 
+class MemoryArenaReasoningMergeTests(unittest.TestCase):
+    def test_completed_reasoning_papers_preserve_full_panel_and_original_shards(self):
+        from merge_memoryarena_shards import UPSTREAM, load_shards
+
+        selected = ["math-a", "phys:b", "math-c", "phys:d", "phys:e"]
+        with TemporaryDirectory() as work:
+            root = Path(work)
+            paths = []
+            for index in (2, 0):
+                papers = selected[index::3]
+                protocol = {
+                    "upstream": UPSTREAM, "dataset": "dataset", "panel": "panel", "split": "dev",
+                    "smoke": False, "papers": papers, "shard_count": 3, "shard_index": index,
+                    "raw_logs": str(root / f"shard-{index}"),
+                }
+                path = root / f"{index}.json"
+                path.write_text(json.dumps({"protocol": protocol, "rows": [{"case": key} for key in papers],
+                                            "official_metrics": {}, "jointly_valid": 0}))
+                paths.append(path)
+
+            def load(inputs, split="dev"):
+                return load_shards(inputs, selected, "papers", "panel", split, "dataset", completed_papers=True)
+
+            with self.assertRaisesRegex(ValueError, "Invalid, duplicate or incomplete shard"):
+                load_shards(paths, selected, "papers", "panel", "dev", "dataset")
+            protocol, shards = load(paths)
+            self.assertEqual(protocol["papers"], selected)
+            self.assertEqual(protocol["completed_papers"], ["math-a", "math-c", "phys:d"])
+            self.assertEqual(protocol["planned_shards"], 3)
+            self.assertEqual([shard["protocol"]["shard_index"] for shard in shards], [0, 2])
+            with self.assertRaisesRegex(ValueError, "formal reasoning development panel"):
+                load(paths, split="holdout")
+            with self.assertRaisesRegex(ValueError, "duplicate or incomplete shard"):
+                load([paths[0], paths[0]])
+            truncated = json.loads(paths[1].read_text())
+            truncated["rows"].pop()
+            paths[1].write_text(json.dumps(truncated))
+            with self.assertRaisesRegex(ValueError, "does not cover its assigned groups"):
+                load(paths)
+
+
 class HyMemoryTravelTests(unittest.TestCase):
     def test_travel_only_requires_the_full_denominator_for_unsharded_runs(self):
         from official_memoryarena_travel import require_full_travel_denominator

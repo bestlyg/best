@@ -643,6 +643,8 @@ python3 benchmarks/native_slice_ledger.py --coverage --paired-test --missing-pai
 
 扩展到首份历史 **12/100** 题后，前 **8** 对原始回执保持逐条相同，全部 **24** 份原生判分已复算。**12/12** 对共同有效，TypeScript **11/12（91.67%）**，原生 MemOS OSS **10/12（83.33%）**，按未舍入分数相差 **+8.33** 个百分点（2 胜、9 平、1 负）。复核 `ts-eventqa-native-completed-prefix-expanded.9ByZm4Xl/verified.json` 的 SHA-256 为 `39251af5d9a2f341abce352005df74e82754441f541a8b86d16d2ee3655708e8`。首份历史其余题及后四份历史继续按原计划执行。
 
+首份历史继续复判至 **17/100** 题，前 **12** 对回执逐条相同，复算双方 **34** 份原生判分。**17/17** 对共同有效，TypeScript **16/17（94.12%）**，原生 MemOS OSS **13/17（76.47%）**，差 **+17.65** 个百分点（4 胜、12 平、1 负）。回执 `ts-eventqa-native-completed-prefix-expanded.YOP0Ln8V/verified.json` 的 SHA-256 为 `082e08fedec61027e029daec73cf929ba471c28b1ea0002e0c713ed0342df6b3`。
+
 MemoryAgentBench 的 `--completed-prefix` 复判保留原评分窗口并验证整个窗口的冻结检索收件，仅对连续落盘的配对重新计分。24 上还将 InfBench 第 **7–8** 题的两题窗口取第 **7** 题待复判，保留原偏移、原两题窗口、完整 **100** 题题单和原生检索快照。新入口复算双方两项原生判分，与原独立回执一致。复核 `ts-mab-native-completed-prefix-verified.yMpu3X6n/infbench-verified.json` 的 SHA-256 为 `7128b658112788cfca5c1ad46c02496fc5986ce6f436afe5fbf03870c53f8b4f`。
 
 ### InfBench 摘要树归档与原生检索的分块复核（2026-12-28）
@@ -799,6 +801,10 @@ Math 第二篇（分片 **1**）的原批次两次被同一向量容量错误终
 新队列 `ts-memoryarena-bounded-vector-full-dev.OWjf1ogX` 覆盖原 Math **20 篇／172** 个会话和 Physics **10 篇／45** 个会话。先继续观察同提交的分片 **0、22**，再按各自冻结题序派发其余论文。每篇沿用原生长上下文对照、原答题提示、原生裁判和共享生成限流。整池复判只接收 `5d3268a` 的回执，旧版得分沿原身份保留。该目录 `plan.json` SHA-256 为 `9aff78983115c25f83d4f9cde965c3b103b9311d9fc7e5ced3844fef0a06f669`，`handoff.json` 为 `d3a8fad9d03b936f9b8d095c7afcaf9746f62dab7206d003d1308a29945ee459`。最终留出保持封存。
 
 修复版首份结算为 Physics 第三篇（分片 **22**）。**4/4** 个会话共同有效，TypeScript `5d3268a` 和同批原生长上下文各 **1/4**，逐题 **0 胜、4 平、0 负**，原生 **PS 均为 25%**、**SR 均为 0%**。独立进程核对双方 **8** 条原生动作、实际输入摘要及判分，再用官方聚合器复算。复核快照 `ts-memoryarena-bounded-vector-retry-audit.MYuNqLBc/shard-22/reasoning-snapshot.json` 的 SHA-256 为 `d34f8266773274c41b33361b8dfc5601f4747ad9891671b8e15081d52e0c9a92`，与原生回执逐字一致。
+
+修复版 Physics 第一篇（分片 **20**）完成 **3/3** 个共同有效会话，双方各通过 **3/3**，官方 PS 与 SR 均为 **100%**。同一修复版的分片 **20、22** 合并已独立复判 **2/10** 篇，**7/7** 个会话共同有效，双方各通过 **4/7**，逐题持平。等篇 **PS 62.50%**、**SR 50.00%**，两侧一致。复核双方 **14** 条原生动作及输入摘要。该轮绑定 `5d3268a`，早期 `52b3b4a` 批次成绩仍单列。复核 `ts-physics-repaired-two-paper-audit.4uY7I2y3/verified.json` SHA-256 为 `65ae4f977faf523fb37348671cac331c0b46ffe8d935b83e4c1b260a36a91674`。
+
+新合并模式 `--completed-papers` 从原冻结的 **30** 个分片独立复现两篇论文的原生判分和指标，保留分片 **20、22** 的原始编号。合并产物 `ts-reasoning-completed-papers-verified.oc2AoGNH/verified.json` SHA-256 为 `69226054a1f45e7f08fc69e864b3c1a85a90e2b6641bf10d54fcf77e61fa99e3`。同一目录的离线复判进程随现有调度读取新增完整分片，原有选择、答题、判分及全量验收继续按冻结协议运行。
 
 ### TypeScript Shopping 组 72 候选恢复
 

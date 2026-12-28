@@ -1352,6 +1352,8 @@ MemoryAgentBench 原生复判沿用原运行的 Python 和依赖目录。复核�
 
 按组分片的配置候选与原生 Hy-Memory `dev-pool` 配对使用 `benchmarks/merge_memoryarena_shards.py --task travel --development-screen`，传入冻结题单、数据、上游目录和各分片的 `--receipt`。合并器复现完整开发题序，核对每份分片的对照指纹及原生 Hy-Memory 收件，再汇总官方 PS、SPS 和 SR。100 位共同有效旅行者的门槛在合并时核验。
 
+Math 或 Physics 开发池还在运行时，可用同一合并器的 `--task math --split dev --completed-papers` 复判已经完整落盘的原生论文分片。传入原冻结题单、数据、上游目录和已完结分片的 `--receipt`。输出保留完整论文清单与计划分片数，并记录参与复判的论文及回执摘要。完整批次结算继续使用默认模式。
+
 ###### 重放 Travel 最后一步
 
 `diagnose_travel_finalization.py` 从已复核的单组开发回执重建末步的原生请求。默认离线核对摘要。指定 `--live-rounds` 后，从相同的冻结历史比较工具选择、是否提供工具和是否明确要求收尾。每个结果独立经过官方行程解析和槽位核对，原生整组回执保持原判。新本地归档的 Hy-Memory 原生记忆返回保存在 `travel-native-logs/external-contexts/`，由已结算回执绑定；旧日志中被截断的场次只标记缺档。
