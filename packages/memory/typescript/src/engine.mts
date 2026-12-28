@@ -529,9 +529,14 @@ export class MemoryEngine {
           return { writes: [] };
         const [item] = await this.reader.read(access, [ref], {}, true);
         if (!item) return { writes: [] };
-        const pieces =
-          this.config.chunker?.chunks(structuredClone(item.evidence)) ??
-          chunks(item.evidence.text, chunkSize, overlap);
+        const limit = this.config.vectors?.maxChunksPerRef;
+        const chunksForRef =
+          this.config.chunker?.chunks(structuredClone(item.evidence), limit) ??
+          chunks(item.evidence.text, chunkSize, overlap, limit);
+        const pieces = limit === undefined || chunksForRef.length <= limit
+          ? chunksForRef
+          : Array.from({ length: limit }, (_, i) =>
+              chunksForRef[limit === 1 ? 0 : Math.floor(i * (chunksForRef.length - 1) / (limit - 1))]);
         const embeddings = await embedding.embed(pieces.map(embeddingText));
         if (embeddings.length !== pieces.length)
           throw Error("Embedding count mismatch");
