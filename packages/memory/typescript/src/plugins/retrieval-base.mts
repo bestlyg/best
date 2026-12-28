@@ -1380,9 +1380,10 @@ export class CrossEncoderRanker implements Ranker {
         if (a.hasScore !== b.hasScore) return a.hasScore ? -1 : 1;
         return b.score - a.score || a.idx - b.idx;
       })
-      .map(({ item, score, hasScore }) =>
-        hasScore ? { ...item, score } : item,
-      );
+      // Preserve pre-rerank fused item.score on Evidence objects (matching Python CrossEncoderRanker)
+      // so downstream composers like ActionExampleComposer(rankByScore=true) can still read the
+      // full-context fused score without being distorted by 512-token cross-encoder truncation.
+      .map(({ item }) => item);
     return [...scoredHead, ...tail];
   }
 }
