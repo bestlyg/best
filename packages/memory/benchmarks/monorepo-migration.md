@@ -702,6 +702,8 @@ python3 benchmarks/native_slice_ledger.py --coverage --paired-test --missing-pai
 
 `ts-infbench-native-window07-08-fixed.mHY4ZcDe/independent-native.json` SHA-256 为 `b0daaaae5effc2781ab0b364c6d7bf2cf9171b03f53bc7f2ddaa1e8c75d6a3ff`。形成回放 `ts-infbench-formation-diagnosis-window07.SLzZAkL5/verified.json` 为 `a33be540848e5b1e68a77bb168b6bc882bd9e27d4e3a834b582bb93f6a3ab5e4`。恢复目录为 `ts-infbench-window07-formation-resume.ixniKIev`。
 
+第 **9** 题首次运行在候选形成阶段终止，**0/1** 对共同有效。原生 MemOS OSS 的单侧 F1 **15.46%** 已独立复判。用同一依赖从 **62** 个原始分块离线复放，核验了已保存的 **1** 次摘要响应。后续首个未保存响应的摘要请求长 **31,451** 字符。恢复在新目录 `ts-infbench-window09-formation-resume.8b0SSQ0N` 按原协议复用已有响应并继续评估。该目录 `verified.json` SHA-256 为 `b0a0946fea02bb0803334b4e85422f7f568c77c2ef6bb4d12c9b0d295e05339b`，`recovery-plan.json` 为 `67e393be0df6e75d942287cc2903eba9b697ddade4f76a25f1075b2f05d492fe`。第 10 题继续等待原生检索。
+
 #### InfBench 首题形成恢复
 
 原冻结首题在 TypeScript `c78836a` 的原生对照中登记为形成失败。用同一分块依赖和保存的 **88** 个摘要请求及响应离线复放，复现了来源顺序校验错误。SDK 读取证据时先提供节点直接引用的来源，再提供父节点派生的来源。摘要合并跨越原始块和已形成摘要节点时，节点内的来源遍历顺序可偏离原始输入顺序。
@@ -765,6 +767,8 @@ Physics 首篇论文（分片 **20**）有 **3/3** 个共同有效会话。TypeS
 组 21 的原始评分 `ts-shopping-candidate-frozen-resume.KqmcnJXR/pair-021/paired-official.json` SHA-256 为 `7de6ea660ff51fbf4cc549a84409cd1efa49f974bb756caeeb53b1d428f69eaf`。`ts-shopping-group21-offline-replay.Z9Xo0ZwZ/verified.json` 为 `97fec4bbd2db463e1aedde93930b99ca1fef44040bd8cb10537a19db50ede103`。
 
 Shopping 评估入口在执行下一臂前和提交整组检查点后确认原生商品服务进程仍在运行。服务退出时记录退出状态，结束当前批次并保留已落盘的检查点，补跑时继续沿用已有完整有效臂。
+
+续跑批次的候选进程在组 **133** 后因商品服务拒绝连接而退出。另起目录 `ts-shopping-candidate-store-recovered.NXn05tkz`，以该进程的终止回执继续相同冻结题单。恢复前逐项核对原调度协议及组 **72、21** 的有效臂。原生 MAGE 沿其既有队列执行。新商品服务已启动，只有确认再次失联时才从最近检查点重启，每次新增有效整组前最多重启一次。恢复计划 `recovery-plan.json` 的 SHA-256 为 `bb1847fae758bd8db166522a3020fb464c370a6555161f23ed2d95f6ce206552`。
 
 ### TypeScript ALFWorld 120 局开发池结算（2026-12-28）
 
@@ -943,7 +947,7 @@ LongMemEval-S 现可在 120 题候选归档尚未全部完成时，按原冻结�
 
 独立复核目录 `ts-persona-recovery-prefix-audit.v4aew9ra` 中，`paired.json` 的 SHA-256 为 `6fc6691c7f781054c3c87d21e92ac3c129cd7fccf431789aea5c1ea6393a68c9`，`snapshot.json` 为 `866d2d7da37bd1f66b13f750b1deb0f6de8f746ce21fcd73ea79edc4f862ef15`，`verified.json` 为 `6ae5ddbb941d86fa4f619db708c2dcd231285f26f208e4a5e40ae1d747addd8b`。后续历史按原计划评分。
 
-LongMemEval-S 接下来的第 **16–25** 题已按原冻结顺序登记。归档中的这段原生 MemOS OSS 检索共有 **10** 个计划位置，**7** 个保留可核验的出站查询，另 **3** 个保留形成失败。调度进程等待这十份 TypeScript 历史全部落盘，再重建与评分并独立复判。队列为 `ts-longmemeval-verified-history-slice-16-25.RrIH7FY5`。
+LongMemEval-S 的第 **16–25** 题仍使用原冻结题序与同环境原生 MemOS OSS 检索。新调度在第 **16–19** 位用户的完整 TypeScript 历史落盘后，逐题核验 **4/4** 份候选正文和对照出站检索，已开始原生双臂评分。第 **20–22** 位用户另作下一段。第 **23–25** 位用户的原生 MemOS OSS 形成失败仍计入原计划分母。新队列 `ts-longmemeval-ready-slices-16-25.I9KytCAP` 的 `plan.json` SHA-256 为 `2ba5269924f302ed5922efc3612f81a0b5e23f134af4edf480219c216b35d3ce`。
 
 #### PersonaMem-v2 常驻事实交付回放与原生配对
 
