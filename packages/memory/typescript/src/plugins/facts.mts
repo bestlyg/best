@@ -729,14 +729,7 @@ export class FactPathRecall extends RecallPipeline {
       const planned = async () => {
         const plan = await this.planner.planPath(request.query);
         if (!plan || controller.signal.aborted || performance.now() >= deadline) return;
-        const route = {
-          subject: plan.subject,
-          hops: plan.hops.map((hop) => ({
-            ...hop,
-            predicate: this.reader.predicates.normalize(hop.predicate),
-          })),
-        };
-        return read(route, this.reader.resolver, controller.signal, fallback);
+        return read(plan, this.reader.resolver, controller.signal, fallback);
       };
       const selected = await Promise.race([planned(), elapsed]);
       if (selected && performance.now() < deadline) return selected;

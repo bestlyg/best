@@ -102,7 +102,7 @@ test("configured recall delivers a complete directed path with current authoriza
   const plan = {
     subject: "Meridian",
     hops: [
-      { predicate: "assigned_to", reverse: true },
+      { predicate: "AssignedTo", reverse: true },
       { predicate: "district", reverse: false },
     ],
   };
@@ -112,7 +112,7 @@ test("configured recall delivers a complete directed path with current authoriza
       planned++;
       assert.deepEqual(JSON.parse(payload), {
         question: query,
-        predicates: { assigned_to: "Lab to team", district: "Lab to district" },
+        predicates: { AssignedTo: "Lab to team", district: "Lab to district" },
       });
       return plan;
     },
@@ -129,7 +129,7 @@ test("configured recall delivers a complete directed path with current authoriza
       {
         name: "path_planner",
         pluginId: "fact.question",
-        options: { predicates: { assigned_to: "Lab to team", district: "Lab to district" } },
+        options: { predicates: { AssignedTo: "Lab to team", district: "Lab to district" } },
         dependencies: { model: "test_model" },
       },
       {
@@ -143,7 +143,7 @@ test("configured recall delivers a complete directed path with current authoriza
   const firstSource = source("assignment", "North Lab is assigned to Meridian.");
   const secondSource = source("district", "North Lab is in Harbor.");
   await app.engine.observe(grant, space, [firstSource, secondSource]);
-  const first = fact("assignment", "North Lab", "assigned_to", "Meridian");
+  const first = fact("assignment", "North Lab", "AssignedTo", "Meridian");
   const second = fact("district", "North Lab", "district", "Harbor");
   first.record.sources = [firstSource.ref];
   second.record.sources = [secondSource.ref];
