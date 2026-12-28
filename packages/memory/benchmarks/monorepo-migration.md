@@ -647,6 +647,12 @@ python3 benchmarks/native_slice_ledger.py --coverage --paired-test --missing-pai
 - 参考字面在候选实际入模中可见 99/100。在线召回 P50 / P95 / P99 为 528.42 / 764.93 / 861.71 ms。独立复判覆盖双方 200/200 项。
 - 回执目录 `ts-factcon-32k-mh262k-qwen201-7ef2424-w7nfyjc0/factcon-sh32k`。原生回执 `factcon-sh32k.json` SHA-256 为 `1c17f38f79f3ed048d59529a456882c2bbbe736f4413a1e7016b71b97e0c0538`，独立复判 `independent-native.json` 为 `401712a22f52efe8ea6049f4438540c098c145ea7238188cab64ff0f7082d3bd`。
 
+### TypeScript Travel 分片恢复与独立复核
+
+24 上的 `ecb9f19` 已启动针对原生 Hy-Memory 的 **20 组**公开开发配对。首组 `70` 的 Hy-Memory 在一次 Agent 请求和原样补发中均返回无正文、无工具调用的 `stop`。TypeScript 侧有完整原生行程，原组共同有效人数为 **0/7**。原始失败记录保留在 `ts-travel-hymemory-qwen201-ecb9f19-oebj0q1z/shard-00`。一次补跑启动时遗漏候选冻结指纹，在产生配对行之前终止。当前补跑 `ts-travel-native-frozen-retry-shard00.3r61aaio` 与原组逐字段核对，唯一区别为原生日志目录。两臂继续使用原先冻结的模型、题序、原生模板和工具。
+
+单组分片完成后直接退出，整批聚合继续要求 **100 位共同有效旅行者**。合并前按冻结题序独立复算每个已完成分片的原生计划、双方网关收件、外部记忆和官方 PS、SPS、SR。24 已用新核验器复算既有 **5 个历史分片、38 位旅客、76 个判分**。同一核验还对比了当前两份原始分片和一份新补跑的冻结协议。`ts-travel-shard-merger-verification.KZat3pkB/verified.json` SHA-256 为 `5d6cf6f75a000432762502c63ae51b95505213262af8a5d41d052e996aaf718c`。当前批次继续运行，独立复核器接收相同协议的完整回执。
+
 ### TypeScript ALFWorld 120 局开发池结算（2026-12-28）
 
 在 24 使用提交 `32727c2`、Node v24.11.0 和 `qwen38-27b@2.0.1`，加载 [周期跨轨迹技能归纳配置](../examples/configs/advanced_v2_windowed_skills.toml)。冻结序列为 `dev-pool`、`2026-W52`、`train_valid`，从空状态开始，两臂沿用原生行动提示、任务顺序和环境判分。技能由此前可见的交互轨迹形成。候选设置 SHA-256 为 `f7852569f0c76d267dbfb44462c80bb77d39f4c86feae7d9b0d8279e64ad6e8c`，题序 SHA-256 为 `9dd7471b2b6e62664b46ac30c9cca0c4d3fce7cf231970715b293e3e9703fb2b`。
