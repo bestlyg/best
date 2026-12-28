@@ -939,6 +939,10 @@ LongMemEval-S 现可在 120 题候选归档尚未全部完成时，按原冻结�
 
 从原失败任务逐条重建 **86** 条证据和 **47,925** 字符的原入模正文，正文摘要 `1ccfbb3b40f43e7c891aede9a50b67b18db413a398bd7727a50ff482096f6937` 与实际作答收件一致。新批次沿用原题序、模型配置、生成准入及 118 历史计划，`batch.plan.json` 逐字一致（SHA-256 `3d40fdab7d3039b267e7f7b2945fb84aae5c928fa5b13fff99b6fe9af925e423`）。恢复批次为 `ts-persona-frozen-ts-archive-recovery.vvFSv20h`，归档复核 `archived-delivery-verified.json` SHA-256 为 `3debd24bc93572d20157c3dccd73cb04bbb52324283c4b935384e1e67814fb6e`。首次运行的部分交付保留供核验，没有复用其判分。
 
+从恢复批次固定 **22/118** 份已签发历史，在独立进程中按原题单复核实际入模、双方收件和官方判分。共同有效 **21** 对，TypeScript 与原生 MemOS OSS 均为 **11/21（52.38%）**，候选 **1 胜、19 平、1 负**。另 1 对在候选形成阶段失败。候选与竞品的答题前形成 P50 为 **626.46／237.76 秒**，在线召回 P50/P95/P99 分别为 **2.09／2.58／3.06 秒**与 **2.37／3.24／4.45 秒**。
+
+独立复核目录 `ts-persona-recovery-prefix-audit.v4aew9ra` 中，`paired.json` 的 SHA-256 为 `6fc6691c7f781054c3c87d21e92ac3c129cd7fccf431789aea5c1ea6393a68c9`，`snapshot.json` 为 `866d2d7da37bd1f66b13f750b1deb0f6de8f746ce21fcd73ea79edc4f862ef15`，`verified.json` 为 `6ae5ddbb941d86fa4f619db708c2dcd231285f26f208e4a5e40ae1d747addd8b`。后续历史按原计划评分。
+
 LongMemEval-S 接下来的第 **16–25** 题已按原冻结顺序登记。归档中的这段原生 MemOS OSS 检索共有 **10** 个计划位置，**7** 个保留可核验的出站查询，另 **3** 个保留形成失败。调度进程等待这十份 TypeScript 历史全部落盘，再重建与评分并独立复判。队列为 `ts-longmemeval-verified-history-slice-16-25.RrIH7FY5`。
 
 #### LoCoMo 原生竞品取证与评分预检
@@ -1002,6 +1006,15 @@ TypeScript 内置 `qwen38-27b@2.0.1`（`950d17e`）完成冻结的八份公开�
 | Counterparts Conan | 220 / 330 | 213 | 7 | 190/213（89.20%） | 180/213（84.51%） | +4.69 | 19 / 185 / 9 |
 
 保留已评分题中的单侧已知成绩，候选净差的可能范围分别为 **+1.52 至 +21.97**、**+2.73 至 +6.36** 个百分点。两项仍在评分。`ts-locomo-paired-checkpoint-extended.qfyEaNIh/memos-verified.json` 的 SHA-256 为 `af3889e7e94304f9523787d7ed04fe06e68531805fe71ab0753edf9155c2f39b`，同目录 `counterparts-verified.json` 为 `a546361344ec7d12a4522ded437b535026e317359c87a2406062465b714aa686`。
+
+下一次独立复核保留此前 **132** 和 **220** 条原始记录，并分别核对扩展后 **244** 和 **442** 份实际答题收件。两项沿各自冻结题序继续评分。
+
+| 原生竞品 | 已评分 / 计划 | 共同有效 | 无效 | TypeScript | 原生竞品 | 差值（百分点） | 胜 / 平 / 负 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| MemOS OSS（项目主对照） | 134 / 152 | 110 | 24 | 98/110（89.09%） | 91/110（82.73%） | +6.36 | 13 / 91 / 6 |
+| Counterparts Conan | 224 / 330 | 217 | 7 | 194/217（89.40%） | 184/217（84.79%） | +4.61 | 19 / 189 / 9 |
+
+复核目录 `ts-locomo-paired-checkpoint-expanded-late.cHQUYmTz` 中，`memos-verified.json` 的 SHA-256 为 `dd16283d0fb7f40ecafed6f55be42b5d4f4175c2863ba1a5071ba0d631240c08`，`counterparts-verified.json` 为 `5babe24625181953de8f6bcc521c1a9e3ae4c98f6e28b683e89142fa08c147db`。
 
 #### 按会话组织已选证据
 
