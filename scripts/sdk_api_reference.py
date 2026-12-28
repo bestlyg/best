@@ -75,8 +75,6 @@ MEMORY_GROUPS: list[tuple[str, list[str]]] = [
             "BestMemory",
             "EngineConfig",
             "create_memory",
-            "assemble",
-            "load_config",
             "resolve_config",
             "config_from_mapping",
             "RuntimeState",
@@ -185,9 +183,7 @@ SYMBOL_NOTES: dict[str, str] = {
     "sha256_digest": "计算字节串的小写十六进制 SHA-256 摘要。",
     "VOLUME_MAX_BYTES": "单次文件传输默认上限常量（64 MiB）。",
     # BestMemory fallbacks
-    "assemble": "按 `EngineConfig`、配置映射或默认设置实例化完整的插件装配与 `MemoryEngine`。",
     "default_config": "返回默认离线预设配置（仅启用原文索引与全文检索，无外部模型依赖）。",
-    "load_config": "从 TOML 或 JSON 文件读取并解析 `EngineConfig`。",
     "QWEN_PRESET": "面向 `qwen38-27b` 的官方主评估预设实例，继承在线 `advanced` 并配置共享重排器与统一评估边界。",
 }
 

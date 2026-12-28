@@ -38,4 +38,4 @@ asyncio.run(main())
 2. `ls(detail=True)` 应返回完整前缀下的直接子项，`info` 应提供可靠的文件大小。缺少大小、越界的名称和响应长度异常都会失败。底层驱动的目录缓存、连接池和预读内存由应用单独限制。
 3. 文件在查询大小和读取之间可能被替换。需要稳定输入时，绑定不可变路径或在上游固定版本。对同一客户端的并发访问也要遵守驱动约定。
 
-详见 [FsspecVolume API](../api/python/fsspecvolume) 和[实时卷预算](./budgets)。
+详见 [FsspecVolume API](../vfs/api/fsspecvolume) 和[实时卷预算](./budgets)。

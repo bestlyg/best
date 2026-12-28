@@ -294,12 +294,6 @@ class BestMemory:
         )
 
 
-def assemble(
-    config: EngineConfig | Mapping | None = None, registry: PluginRegistry | None = None, **options
-):
-    return BestMemory(config, registry, **options)
-
-
 def config_from_mapping(raw: Mapping) -> EngineConfig:
     """只解析通用配置，插件专属参数由其注册模型校验。"""
     values = dict(raw)
@@ -327,10 +321,6 @@ def config_from_mapping(raw: Mapping) -> EngineConfig:
     ):
         raise ValueError("Views must map names to service bindings")
     return EngineConfig(**values)
-
-
-def load_config(path) -> EngineConfig:
-    return resolve_config(config_file=path, environ={})
 
 
 def resolve_config(

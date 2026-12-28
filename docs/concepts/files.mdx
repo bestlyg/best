@@ -36,7 +36,7 @@ console.log(new TextDecoder().decode(bytes), await s.vfs.listDir("/workspace/out
 
 </Tabs>
 
-目录中只剩 `b.txt`。`listdir` / `listDir` 返回直接子项数组。每个条目的 `name` 是不带斜线的名称，`type` 为 `file` 或 `directory`。文件的 `size` 按字节计，未知时留空。`version` 为可选版本标识。字段见 [Python VolumeEntry](../api/python/volumeentry) 和 [TypeScript VolumeEntry](../api/typescript/volumeentry)。
+目录中只剩 `b.txt`。`listdir` / `listDir` 返回直接子项数组。每个条目的 `name` 是不带斜线的名称，`type` 为 `file` 或 `directory`。文件的 `size` 按字节计，未知时留空。`version` 为可选版本标识。字段见 [Python VolumeEntry](../vfs/api/volumeentry) 和 [TypeScript VolumeEntry](../vfs/api/volumeentry)。
 
 ## 选择文本或字节接口
 

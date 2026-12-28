@@ -126,22 +126,6 @@ function resolve(options: BestMemoryOptions) {
   }
   return { config, chain };
 }
-export function createMemory(
-  options: EngineConfig & { formation?: boolean } = {},
-) {
-  return new MemoryEngine(
-    options.formation
-      ? {
-          ...options,
-          processors: {
-            episode: new EpisodeProcessor(),
-            ...options.processors,
-          },
-          eagerProcessors: options.eagerProcessors ?? ["episode"],
-        }
-      : options,
-  );
-}
 export class BestMemory {
   readonly engine: MemoryEngine;
   readonly #resolved: ReturnType<typeof resolve>;

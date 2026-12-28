@@ -6,7 +6,7 @@ import { Tabs, Tab } from "@rspress/core/theme"
 
 ## 一次取两层目录 {#batch}
 
-只读实时卷可以实现 [list_tree](../api/python/volume#volume-list-tree) / [listTree](../api/typescript/volume#volume-listtree)。例如根目录有 `reports` 和 `images`，一次查询返回以空字符串、`reports`、`images` 为键的三份完整目录列表。Python 返回字典，TypeScript 返回 Map。空目录用空列表表示。SDK 校验名称、类型、重名和父子关系后，在这次执行的元数据缓存中复用结果。只需要查大小时不用下载文件。
+只读实时卷可以实现 [list_tree](../vfs/api/volume) / [listTree](../vfs/api/volume)。例如根目录有 `reports` 和 `images`，一次查询返回以空字符串、`reports`、`images` 为键的三份完整目录列表。Python 返回字典，TypeScript 返回 Map。空目录用空列表表示。SDK 校验名称、类型、重名和父子关系后，在这次执行的元数据缓存中复用结果。只需要查大小时不用下载文件。
 
 该优化适合具有批量目录接口的数据源。SDK 默认每批最多预取 16384 项，独立于每次回调返回的页长。实际请求量还会根据剩余遍历额度、缓存和在途字节收紧上限。提供方在查询时就要限制结果数和内存。无法完整返回时用 `None` / `undefined` 拒绝本批查询，SDK 再按普通分页列举。不要把截断结果当成完整列表。目录下有禁止读取的路径、卷可写或只允许列举时，SDK 直接使用普通分页。
 

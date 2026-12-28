@@ -127,4 +127,4 @@ title: BestMemory · BestMemory API
 
 ## 同组其他符号（入口与装配配置）
 
-[`EngineConfig`](./engineconfig) · [`create_memory`](./create-memory) · [`assemble`](./assemble) · [`load_config`](./load-config) · [`resolve_config`](./resolve-config) · [`config_from_mapping`](./config-from-mapping) · [`RuntimeState`](./runtimestate)
+[`EngineConfig`](./engineconfig) · [`create_memory`](./create-memory) · [`resolve_config`](./resolve-config) · [`config_from_mapping`](./config-from-mapping) · [`RuntimeState`](./runtimestate)

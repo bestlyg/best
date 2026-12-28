@@ -123,7 +123,6 @@ export class SQLiteSemanticStore {
    CREATE TABLE IF NOT EXISTS operations(space TEXT NOT NULL,op TEXT NOT NULL,seq INTEGER NOT NULL,
       fingerprint TEXT NOT NULL,data TEXT NOT NULL,PRIMARY KEY(space,op),UNIQUE(space,seq));
    CREATE TABLE IF NOT EXISTS offsets(space TEXT NOT NULL,consumer TEXT NOT NULL,seq INTEGER NOT NULL,PRIMARY KEY(space,consumer));
-   CREATE TABLE IF NOT EXISTS vectors(space TEXT NOT NULL,id TEXT NOT NULL,data TEXT NOT NULL,PRIMARY KEY(space,id));
    CREATE VIRTUAL TABLE IF NOT EXISTS lexical USING fts5(space UNINDEXED,id UNINDEXED,body);
    CREATE TABLE IF NOT EXISTS delivery_states(
      space TEXT NOT NULL,
@@ -303,7 +302,7 @@ export class SQLiteSemanticStore {
         .run(space, key, terms(indexText).join(" "));
     return { operationId: op, seq, ref };
   }
-  commit(writes: PreparedWrite[], offset?: Offset, chunks?: VectorChunk[]) {
+  commit(writes: PreparedWrite[], offset?: Offset) {
     this.#db.exec("BEGIN IMMEDIATE");
     try {
       if (offset) {
@@ -320,12 +319,6 @@ export class SQLiteSemanticStore {
           .run(spaceKey(space), consumer, next);
       }
       const receipts = writes.map((w) => this.#insert(w, offset));
-      if (chunks?.length) {
-        const { ref } = chunks[0];
-        this.#db
-          .prepare("INSERT OR REPLACE INTO vectors VALUES(?,?,?)")
-          .run(spaceKey(ref.space), refKey(ref), JSON.stringify(chunks));
-      }
       this.#db.exec("COMMIT");
       return receipts;
     } catch (e) {
@@ -342,12 +335,6 @@ export class SQLiteSemanticStore {
         const row = parse<MemoryRecord>(r)!;
         if (!isSource(row.ref) && (!layer || layer === row.layer)) yield row;
       }
-  }
-  *vectors(scope: ReadScope): Generator<VectorChunk> {
-    const stmt = this.#db.prepare("SELECT data FROM vectors WHERE space=?");
-    for (const space of scope.readSpaces)
-      for (const r of stmt.iterate(spaceKey(space)))
-        yield* parse<VectorChunk[]>(r)!;
   }
   candidates(scope: ReadScope, allowedRefs?: readonly Ref[]): Ref[] {
     const allowed = allowedRefs ? new Set(allowedRefs.map(refKey)) : undefined;

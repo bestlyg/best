@@ -240,9 +240,7 @@ async function applyTomlOverlay(
       const nextPluginId =
         typeof patch.plugin_id === "string"
           ? patch.plugin_id
-          : typeof patch.pluginId === "string"
-            ? patch.pluginId
-            : prior?.pluginId;
+          : prior?.pluginId;
       if (!nextPluginId) {
         throw new Error(`Missing plugin_id for TOML binding ${name}`);
       }
@@ -409,13 +407,6 @@ async function handleInit(params: Record<string, unknown>) {
       storageRoot
     ) {
       out.path = out.path.replace(storageRoot, "<storage_root>");
-    }
-    if (
-      pluginId === "local.files" &&
-      typeof out.root === "string" &&
-      storageRoot
-    ) {
-      out.root = out.root.replace(storageRoot, "<storage_root>");
     }
     return out;
   };

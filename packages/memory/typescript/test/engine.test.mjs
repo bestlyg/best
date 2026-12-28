@@ -14,7 +14,6 @@ import {
   VolumeMemoryFileStore,
   VersionConflict,
   PermissionDenied,
-  createMemory,
   identity,
   refKey,
   EpisodeProcessor,
@@ -354,8 +353,9 @@ test("processors advance atomically and a failed batch can be retried", async (t
   );
 });
 test("native episodes advance on edit and withdrawal", async (t) => {
-  const engine = await createMemory({ formation: true }).start();
-  t.after(() => engine.close());
+  const app = await new BestMemory({ formation: true }).start();
+  t.after(() => app.close());
+  const engine = app.engine;
   const [, episode] = await engine.observe(grant, space, [event]);
   assert.equal(episode.ref.memoryId, identity("episode", "inline", c.sourceId));
   assert.equal((await engine.readEvidence(grant, episode.ref)).text, c.text);

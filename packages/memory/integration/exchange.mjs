@@ -5,7 +5,7 @@ import {
   SourceRef,
   SpaceRef,
   VolumeMemoryFileStore,
-  createMemory,
+  BestMemory,
 } from "best-memory";
 
 const [root, key, digest, input] = process.argv.slice(2);
@@ -20,7 +20,8 @@ const nodeBody = await files.putImmutable("Node → Python\n" + pyBody);
 const c = JSON.parse(input);
 const space = new SpaceRef(c.tenant, c.space);
 const grant = new AccessContext(c.tenant, c.principal, [space], [space]);
-const engine = await createMemory({ formation: true }).start();
+const app = await new BestMemory({ formation: true }).start();
+const engine = app.engine;
 try {
   const [receipt, episode] = await engine.observe(grant, space, [
     {
@@ -42,5 +43,5 @@ try {
     }),
   );
 } finally {
-  await engine.close();
+  await app.close();
 }

@@ -19,7 +19,6 @@ from best_memory import (
     SourceRef,
     SpaceRef,
     WaitFor,
-    assemble,
     builtin_registry,
     core_registry,
     default_config,
@@ -2077,7 +2076,7 @@ class ConfigurationTests(unittest.IsolatedAsyncioTestCase):
                 "recall": {"dependencies": {"retrievers": ["expanded"]}},
             },
         }
-        async with assemble(config, registry, environ={}) as runtime:
+        async with BestMemory(config, registry, environ={}) as runtime:
             self.assertEqual(runtime.engine.recall_strategy.retrievers[0].max_queries, 2)
             self.assertEqual(runtime.engine.recall_strategy.retrievers[0].expansion_timeout_seconds, 1.5)
             self.assertEqual(runtime.engine.recall_strategy.ranker.max_candidates, 10)
@@ -2239,7 +2238,7 @@ class ConfigurationTests(unittest.IsolatedAsyncioTestCase):
                 async with BestMemory() as runtime:
                     self.assertTrue((root / "env.db").is_file())
                     self.assertFalse(runtime.config.connections[0].policy.index_content)
-                async with assemble(
+                async with BestMemory(
                     {"bindings": {"store": {"options": {"path": str(root / "code.db")}}}}
                 ) as runtime:
                     self.assertTrue((root / "code.db").is_file())
@@ -2331,7 +2330,7 @@ class ConfigurationTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn(space, access.write_spaces)
             return access
 
-        async with assemble(config, registry, authorize=authorize) as runtime:
+        async with BestMemory(config, registry, authorize=authorize) as runtime:
             engine = runtime.engine
             for i, space in enumerate(spaces[:3]):
                 source = Source(

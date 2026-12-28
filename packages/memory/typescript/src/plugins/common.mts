@@ -22,14 +22,11 @@ import { type AccessContext, type Ref } from "../models.mjs";
 
 export function opt<T>(
   raw: Record<string, unknown>,
-  camel: string,
-  snake: string,
+  key: string,
   fallback: T,
 ): T {
-  if (Object.hasOwn(raw, camel) && raw[camel] !== undefined)
-    return raw[camel] as T;
-  if (Object.hasOwn(raw, snake) && raw[snake] !== undefined)
-    return raw[snake] as T;
+  if (Object.hasOwn(raw, key) && raw[key] !== undefined)
+    return raw[key] as T;
   return fallback;
 }
 

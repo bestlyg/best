@@ -263,7 +263,7 @@ export function registerCorePlugins(registry: PluginRegistry): PluginRegistry {
       { pluginId: "interval.scheduler", port: "scheduler", validate: passthrough },
       (cfg) =>
         new IntervalSchedulerFactory(
-          opt<number>(cfg, "intervalSeconds", "interval_seconds", 30),
+          opt<number>(cfg, "interval_seconds", 30),
         ),
     );
 }
@@ -288,14 +288,13 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       (cfg, deps) =>
         new TreeConsolidator(
           {
-            generation: opt<string>(cfg, "generation", "generation", "v1"),
-            fanout: opt<number>(cfg, "fanout", "fanout", 4),
-            maxInputChars: opt<number>(cfg, "maxInputChars", "max_input_chars", 16000),
-            subject: opt<string | undefined>(cfg, "subject", "subject", undefined),
-            guidance: opt<string | undefined>(cfg, "guidance", "guidance", undefined),
+            generation: opt<string>(cfg, "generation", "v1"),
+            fanout: opt<number>(cfg, "fanout", 4),
+            maxInputChars: opt<number>(cfg, "max_input_chars", 16000),
+            subject: opt<string | undefined>(cfg, "subject", undefined),
+            guidance: opt<string | undefined>(cfg, "guidance", undefined),
             nodeTargetChars: opt<number | undefined>(
               cfg,
-              "nodeTargetChars",
               "node_target_chars",
               undefined,
             ),
@@ -308,7 +307,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       { pluginId: "types.policy", port: "dependency_policy", validate: passthrough },
       (cfg) =>
         new TypePolicy(
-          opt<Record<string, string[]>>(cfg, "allowedParents", "allowed_parents", {}),
+          opt<Record<string, string[]>>(cfg, "allowed_parents", {}),
         ),
     );
 
@@ -324,7 +323,6 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
         const roots = opt<{ tenant_id: string; space_id: string; path: string }[]>(
           cfg,
           "roots",
-          "roots",
           [],
         ).map((r) => ({
           space: new SpaceRef(r.tenant_id, r.space_id),
@@ -332,7 +330,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
         }));
         return new LocalDirectoryProvider(
           roots,
-          opt<number>(cfg, "maxBytes", "max_bytes", 1024 * 1024),
+          opt<number>(cfg, "max_bytes", 1024 * 1024),
         );
       },
     )
@@ -354,7 +352,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       (cfg, deps) =>
         new SummaryIndexRenderer(
           deps.model as Model,
-          opt<number>(cfg, "maxEntries", "max_entries", 50),
+          opt<number>(cfg, "max_entries", 50),
         ),
     )
     .register(
@@ -395,7 +393,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       },
       (cfg, deps) =>
         new ObservedActionLessonProcessor(deps.model as Model, {
-          requireReceipts: opt<boolean>(cfg, "requireReceipts", "require_receipts", false),
+          requireReceipts: opt<boolean>(cfg, "require_receipts", false),
         }),
     )
     .register(
@@ -412,7 +410,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       (cfg, deps) =>
         new ActionCompletion(
           deps.recorder as ActionTraceRecorder,
-          opt<string[]>(cfg, "processors", "processors", []),
+          opt<string[]>(cfg, "processors", []),
         ),
     )
     .register(
@@ -424,9 +422,9 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       },
       (cfg, deps) =>
         new ActionExampleCurator(deps.store as SQLiteSemanticStore, {
-          outcomeClaim: opt<string>(cfg, "outcomeClaim", "outcome_claim", "execution.succeeded"),
-          fromTrace: opt<boolean>(cfg, "fromTrace", "from_trace", true),
-          compactRequest: opt<boolean>(cfg, "compactRequest", "compact_request", false),
+          outcomeClaim: opt<string>(cfg, "outcome_claim", "execution.succeeded"),
+          fromTrace: opt<boolean>(cfg, "from_trace", true),
+          compactRequest: opt<boolean>(cfg, "compact_request", false),
         }),
     )
     .register(
@@ -439,18 +437,16 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       (cfg, deps) =>
         new ActionExampleComposer(deps.delegate as EvidenceComposer, {
           replaceSources: true,
-          maxExamples: opt<number>(cfg, "maxExamples", "max_examples", 2),
-          maxSkills: opt<number>(cfg, "maxSkills", "max_skills", 0),
+          maxExamples: opt<number>(cfg, "max_examples", 2),
+          maxSkills: opt<number>(cfg, "max_skills", 0),
           maxBackgroundCharsWithSkills: opt<number | null>(
             cfg,
-            "maxBackgroundCharsWithSkills",
             "max_background_chars_with_skills",
             null,
           ),
-          rankByScore: opt<boolean>(cfg, "rankByScore", "rank_by_score", false),
+          rankByScore: opt<boolean>(cfg, "rank_by_score", false),
           allowDirectInsert: opt<boolean>(
             cfg,
-            "allowDirectInsert",
             "allow_direct_insert",
             false,
           ),
@@ -479,18 +475,16 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       (cfg, deps) =>
         new ActionExampleComposer(deps.delegate as EvidenceComposer, {
           replaceSources: false,
-          maxExamples: opt<number>(cfg, "maxExamples", "max_examples", 2),
-          maxSkills: opt<number>(cfg, "maxSkills", "max_skills", 0),
+          maxExamples: opt<number>(cfg, "max_examples", 2),
+          maxSkills: opt<number>(cfg, "max_skills", 0),
           maxBackgroundCharsWithSkills: opt<number | null>(
             cfg,
-            "maxBackgroundCharsWithSkills",
             "max_background_chars_with_skills",
             null,
           ),
-          rankByScore: opt<boolean>(cfg, "rankByScore", "rank_by_score", false),
+          rankByScore: opt<boolean>(cfg, "rank_by_score", false),
           allowDirectInsert: opt<boolean>(
             cfg,
-            "allowDirectInsert",
             "allow_direct_insert",
             false,
           ),
@@ -505,17 +499,16 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       },
       (cfg, deps) =>
         new WindowedActionSkillProcessor(deps.model as Model, {
-          windowSize: opt<number>(cfg, "windowSize", "window_size", 5),
-          maxSkills: opt<number>(cfg, "maxSkills", "max_skills", 3),
-          maxTraceChars: opt<number>(cfg, "maxTraceChars", "max_trace_chars", 1600),
+          windowSize: opt<number>(cfg, "window_size", 5),
+          maxSkills: opt<number>(cfg, "max_skills", 3),
+          maxTraceChars: opt<number>(cfg, "max_trace_chars", 1600),
           maxObservationChars: opt<number>(
             cfg,
-            "maxObservationChars",
             "max_observation_chars",
             140,
           ),
-          maxSkillChars: opt<number>(cfg, "maxSkillChars", "max_skill_chars", 900),
-          requireOutcome: opt<boolean>(cfg, "requireOutcome", "require_outcome", true),
+          maxSkillChars: opt<number>(cfg, "max_skill_chars", 900),
+          requireOutcome: opt<boolean>(cfg, "require_outcome", true),
         }),
     )
     .register(
@@ -527,8 +520,8 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       },
       (cfg, deps) =>
         new ActiveSkillRetriever(deps.store as SQLiteSemanticStore, {
-          maxSkills: opt<number>(cfg, "maxSkills", "max_skills", 3),
-          baseScore: opt<number>(cfg, "baseScore", "base_score", 0.65),
+          maxSkills: opt<number>(cfg, "max_skills", 3),
+          baseScore: opt<number>(cfg, "base_score", 0.65),
         }),
     )
     .register(
@@ -541,7 +534,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       (cfg, deps) =>
         new ActionObservationExpander(
           deps.store as SQLiteSemanticStore,
-          opt<number>(cfg, "maxObservations", "max_observations", 8),
+          opt<number>(cfg, "max_observations", 8),
         ),
     )
     .register(
@@ -557,7 +550,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       },
       (cfg, deps) =>
         new FeedbackLessonProcessor(deps.model as Model, {
-          minFailures: opt<number>(cfg, "minFailures", "min_failures", 1),
+          minFailures: opt<number>(cfg, "min_failures", 1),
         }),
     );
 
@@ -567,7 +560,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       { pluginId: "fact.speaker.subject", port: "fact_subject", validate: passthrough },
       (cfg) =>
         new SpeakerSubjects(
-          opt<Record<string, string>>(cfg, "mapping", "mapping", {}),
+          opt<Record<string, string>>(cfg, "mapping", {}),
         ),
     )
     .register(
@@ -580,7 +573,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       },
       (cfg, deps) =>
         new ModelFactReviewer(deps.model as Model, {
-          predicates: opt<string[] | undefined>(cfg, "predicates", "predicates", undefined),
+          predicates: opt<string[] | undefined>(cfg, "predicates", undefined),
           subjects: deps.subjects as FactSubjectResolver | undefined,
         }),
     )
@@ -593,7 +586,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       },
       (cfg, deps) =>
         new ProfileEvolutionCurator(deps.model as Model, {
-          indexParentLinks: opt<boolean>(cfg, "indexParentLinks", "index_parent_links", false),
+          indexParentLinks: opt<boolean>(cfg, "index_parent_links", false),
         }),
     )
     .register(
@@ -618,7 +611,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       },
       (cfg, deps) =>
         new ProfileUpdateExpander(deps.store as SQLiteSemanticStore, {
-          sourceAnchors: opt<number>(cfg, "sourceAnchors", "source_anchors", 0),
+          sourceAnchors: opt<number>(cfg, "source_anchors", 0),
         }),
     )
     .register(
@@ -639,10 +632,10 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       },
       (cfg, deps) =>
         new ProfileReviewer(deps.model as Model, {
-          connectionId: opt<string | undefined>(cfg, "connectionId", "connection_id", undefined),
-          speaker: opt<string | undefined>(cfg, "speaker", "speaker", undefined),
-          predicates: opt<string[] | undefined>(cfg, "predicates", "predicates", undefined),
-          conditionKeys: opt<string[] | undefined>(cfg, "conditionKeys", "condition_keys", undefined),
+          connectionId: opt<string | undefined>(cfg, "connection_id", undefined),
+          speaker: opt<string | undefined>(cfg, "speaker", undefined),
+          predicates: opt<string[] | undefined>(cfg, "predicates", undefined),
+          conditionKeys: opt<string[] | undefined>(cfg, "condition_keys", undefined),
         }),
     )
     .register(
@@ -654,10 +647,10 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       },
       (cfg, deps) =>
         new ProfileReviewer(deps.model as Model, {
-          connectionId: opt<string | undefined>(cfg, "connectionId", "connection_id", undefined),
-          speaker: opt<string | undefined>(cfg, "speaker", "speaker", undefined),
-          predicates: opt<string[] | undefined>(cfg, "predicates", "predicates", undefined),
-          conditionKeys: opt<string[] | undefined>(cfg, "conditionKeys", "condition_keys", undefined),
+          connectionId: opt<string | undefined>(cfg, "connection_id", undefined),
+          speaker: opt<string | undefined>(cfg, "speaker", undefined),
+          predicates: opt<string[] | undefined>(cfg, "predicates", undefined),
+          conditionKeys: opt<string[] | undefined>(cfg, "condition_keys", undefined),
           extractSpans: true,
         }),
     )
@@ -670,9 +663,9 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       },
       (cfg, deps) =>
         new RowFactReviewer(deps.store as SQLiteSemanticStore, {
-          subjectField: opt<string>(cfg, "subjectField", "subject_field", "subject"),
-          predicateField: opt<string>(cfg, "predicateField", "predicate_field", "predicate"),
-          valueField: opt<string>(cfg, "valueField", "value_field", "value"),
+          subjectField: opt<string>(cfg, "subject_field", "subject"),
+          predicateField: opt<string>(cfg, "predicate_field", "predicate"),
+          valueField: opt<string>(cfg, "value_field", "value"),
         }),
     )
     .register(
@@ -685,14 +678,14 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       (cfg, deps) =>
         new EvidenceChainReader(
           deps.model as Model,
-          opt<number>(cfg, "maxHops", "max_hops", 3),
+          opt<number>(cfg, "max_hops", 3),
         ),
     )
     .register(
       { pluginId: "fact.predicates", port: "fact_predicates", validate: passthrough },
       (cfg) =>
         new FactPredicates(
-          opt<Record<string, string[]>>(cfg, "aliases", "aliases", {}),
+          opt<Record<string, string[]>>(cfg, "aliases", {}),
         ),
     )
     .register(
@@ -730,7 +723,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       { pluginId: "fact.latest", port: "resolver", validate: passthrough },
       (cfg) =>
         new LatestEffective(
-          opt<boolean>(cfg, "fallbackToRecordedAt", "fallback_to_recorded_at", true),
+          opt<boolean>(cfg, "fallback_to_recorded_at", true),
         ),
     )
     .register(
@@ -757,7 +750,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       (cfg, deps) =>
         new FactQuestionPlanner(
           deps.model as Model,
-          opt<number>(cfg, "maxPlans", "max_plans", 3),
+          opt<number>(cfg, "max_plans", 3),
         ),
     )
     .register(
@@ -770,7 +763,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       (cfg, deps) =>
         new IndexedFactPaths(
           deps.store as SQLiteSemanticStore,
-          opt<number>(cfg, "maxHops", "max_hops", 2),
+          opt<number>(cfg, "max_hops", 2),
         ),
     )
     .register(
@@ -784,7 +777,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
         new RankedFactPathFallback(
           deps.proposals,
           deps.scorer as PairScorer,
-          opt<number>(cfg, "maxPaths", "max_paths", 4),
+          opt<number>(cfg, "max_paths", 4),
         ),
     )
     .register(
@@ -838,10 +831,10 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
           deps.store as SQLiteSemanticStore,
           deps.model as Model,
           {
-            batchChars: opt<number>(cfg, "batchChars", "batch_chars", 16000),
-            preserveSourceSpans: opt<boolean>(cfg, "preserveSourceSpans", "preserve_source_spans", false),
-            citationMode: opt<"quote" | "segment">(cfg, "citationMode", "citation_mode", "quote"),
-            truncationSplitDepth: opt<number>(cfg, "truncationSplitDepth", "truncation_split_depth", 0),
+            batchChars: opt<number>(cfg, "batch_chars", 16000),
+            preserveSourceSpans: opt<boolean>(cfg, "preserve_source_spans", false),
+            citationMode: opt<"quote" | "segment">(cfg, "citation_mode", "quote"),
+            truncationSplitDepth: opt<number>(cfg, "truncation_split_depth", 0),
           },
         ),
     )
@@ -865,7 +858,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
         new SemanticEpisodeReviewer(
           deps.store as SQLiteSemanticStore,
           deps.model as Model,
-          { batchChars: opt<number>(cfg, "batchChars", "batch_chars", 16000) },
+          { batchChars: opt<number>(cfg, "batch_chars", 16000) },
         ),
     )
     .register(
@@ -880,9 +873,9 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
           deps.store as SQLiteSemanticStore,
           deps.model as Model,
           {
-            speakers: opt<string[]>(cfg, "speakers", "speakers", ["user"]),
-            batchChars: opt<number>(cfg, "batchChars", "batch_chars", 16000),
-            truncationSplitDepth: opt<number>(cfg, "truncationSplitDepth", "truncation_split_depth", 0),
+            speakers: opt<string[]>(cfg, "speakers", ["user"]),
+            batchChars: opt<number>(cfg, "batch_chars", 16000),
+            truncationSplitDepth: opt<number>(cfg, "truncation_split_depth", 0),
           },
         ),
     )
@@ -895,7 +888,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       },
       (cfg, deps) =>
         new SemanticSceneCurator(deps.model as Model, {
-          maxEventsPerScene: opt<number>(cfg, "maxEventsPerScene", "max_events_per_scene", 12),
+          maxEventsPerScene: opt<number>(cfg, "max_events_per_scene", 12),
         }),
     )
     .register(
@@ -916,8 +909,8 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       { pluginId: "support.budget", port: "support_selector", validate: passthrough },
       (cfg) =>
         new BudgetedSupportSelector(
-          opt<number>(cfg, "maxChars", "max_chars", 4000),
-          opt<number>(cfg, "maxItems", "max_items", 12),
+          opt<number>(cfg, "max_chars", 4000),
+          opt<number>(cfg, "max_items", 12),
         ),
     )
     .register(
@@ -936,21 +929,18 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
             transitions: opt<Record<string, string> | undefined>(
               cfg,
               "transitions",
-              "transitions",
               undefined,
             ),
-            outcomeClaim: opt<string | undefined>(cfg, "outcomeClaim", "outcome_claim", undefined),
-            failureLayer: opt<string | undefined>(cfg, "failureLayer", "failure_layer", undefined),
-            allowRevisions: opt<boolean>(cfg, "allowRevisions", "allow_revisions", true),
+            outcomeClaim: opt<string | undefined>(cfg, "outcome_claim", undefined),
+            failureLayer: opt<string | undefined>(cfg, "failure_layer", undefined),
+            allowRevisions: opt<boolean>(cfg, "allow_revisions", true),
             includeRelatedSupport: opt<boolean>(
               cfg,
-              "includeRelatedSupport",
               "include_related_support",
               true,
             ),
             maxRevisionTargetChars: opt<number | undefined>(
               cfg,
-              "maxRevisionTargetChars",
               "max_revision_target_chars",
               undefined,
             ),
@@ -969,7 +959,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
         new BatchModelCurator(
           deps.store as SQLiteSemanticStore,
           deps.model as Model,
-          { batchChars: opt<number>(cfg, "batchChars", "batch_chars", 16000) },
+          { batchChars: opt<number>(cfg, "batch_chars", 16000) },
         ),
     )
     .register(
@@ -984,7 +974,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
           (deps.reviewer as SourceReviewer | undefined) ?? {
             review: () => [],
           },
-          opt<number>(cfg, "size", "size", 4),
+          opt<number>(cfg, "size", 4),
         ),
     )
     .register(
@@ -996,8 +986,8 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       },
       (cfg, deps) =>
         new SemanticEpisodeWindowProcessor(deps.reviewer as SourceReviewer, {
-          size: opt<number>(cfg, "size", "size", 4),
-          boundaryDecisions: opt<boolean>(cfg, "boundaryDecisions", "boundary_decisions", false),
+          size: opt<number>(cfg, "size", 4),
+          boundaryDecisions: opt<boolean>(cfg, "boundary_decisions", false),
         }),
     )
     .register(
@@ -1010,10 +1000,9 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       },
       (cfg, deps) =>
         new ReviewProcessor(deps.reviewer as SourceReviewer, {
-          maxParallelGroups: opt<number>(cfg, "maxParallelGroups", "max_parallel_groups", 1),
+          maxParallelGroups: opt<number>(cfg, "max_parallel_groups", 1),
           maxEventsPerCommit: opt<number | undefined>(
             cfg,
-            "maxEventsPerCommit",
             "max_events_per_commit",
             undefined,
           ),
@@ -1048,7 +1037,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
         new OrderedEvidenceRecall(
           deps.provider as Retriever,
           deps.delegate as RecallPipeline,
-          opt<number>(cfg, "maxItems", "max_items", 40),
+          opt<number>(cfg, "max_items", 40),
         ),
     )
     .register(
@@ -1061,7 +1050,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       (cfg, deps) =>
         new OverviewRetriever(
           deps.store as SQLiteSemanticStore,
-          opt<number>(cfg, "maxItems", "max_items", 40),
+          opt<number>(cfg, "max_items", 40),
         ),
     )
     .register(
@@ -1086,14 +1075,14 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       },
       (cfg, deps) =>
         new LexicalRetriever(deps.store as SQLiteSemanticStore, {
-          layers: opt<string[] | undefined>(cfg, "layers", "layers", undefined),
-          includeSources: opt<boolean>(cfg, "includeSources", "include_sources", true),
-          spanChars: opt<number | undefined>(cfg, "spanChars", "span_chars", undefined),
-          spanOverlap: opt<number>(cfg, "spanOverlap", "span_overlap", 0),
-          maxSpansPerRef: opt<number>(cfg, "maxSpansPerRef", "max_spans_per_ref", 1),
-          scoringUnit: opt<"document" | "passage">(cfg, "scoringUnit", "scoring_unit", "document"),
-          memoryTitleOnly: opt<boolean>(cfg, "memoryTitleOnly", "memory_title_only", false),
-          includeSpeaker: opt<boolean>(cfg, "includeSpeaker", "include_speaker", false),
+          layers: opt<string[] | undefined>(cfg, "layers", undefined),
+          includeSources: opt<boolean>(cfg, "include_sources", true),
+          spanChars: opt<number | undefined>(cfg, "span_chars", undefined),
+          spanOverlap: opt<number>(cfg, "span_overlap", 0),
+          maxSpansPerRef: opt<number>(cfg, "max_spans_per_ref", 1),
+          scoringUnit: opt<"document" | "passage">(cfg, "scoring_unit", "document"),
+          memoryTitleOnly: opt<boolean>(cfg, "memory_title_only", false),
+          includeSpeaker: opt<boolean>(cfg, "include_speaker", false),
           files: deps.files as MemoryFileStore | undefined,
           locator: deps.locator as LexicalLocator | undefined,
           features: deps.features as PassageFeatures | undefined,
@@ -1109,8 +1098,8 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       },
       (cfg, deps) =>
         new LexicalRetriever(deps.store as SQLiteSemanticStore, {
-          layers: opt<string[] | undefined>(cfg, "layers", "layers", undefined),
-          includeSources: opt<boolean>(cfg, "includeSources", "include_sources", true),
+          layers: opt<string[] | undefined>(cfg, "layers", undefined),
+          includeSources: opt<boolean>(cfg, "include_sources", true),
           includeSpeaker: true,
           files: deps.files as MemoryFileStore | undefined,
           locator: deps.locator as LexicalLocator | undefined,
@@ -1128,15 +1117,15 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       { pluginId: "memory.vector", port: "vectors", validate: passthrough },
       (cfg) =>
         new InMemoryVectorIndex(
-          opt<number>(cfg, "maxChunksPerRef", "max_chunks_per_ref", 64),
+          opt<number>(cfg, "max_chunks_per_ref", 64),
         ),
     )
     .register(
       { pluginId: "sqlite.vector", port: "vectors", validate: passthrough },
       (cfg) =>
         new SQLiteVectorIndex(
-          opt<string>(cfg, "path", "path", ":memory:"),
-          opt<number>(cfg, "maxChunksPerRef", "max_chunks_per_ref", 64),
+          opt<string>(cfg, "path", ":memory:"),
+          opt<number>(cfg, "max_chunks_per_ref", 64),
         ),
     )
     .register(
@@ -1151,10 +1140,9 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
           deps.index as VectorIndex,
           deps.embedding as EmbeddingModel,
           {
-            projectMatches: opt<boolean>(cfg, "projectMatches", "project_matches", true),
+            projectMatches: opt<boolean>(cfg, "project_matches", true),
             queryTimeoutSeconds: opt<number | undefined>(
               cfg,
-              "queryTimeoutSeconds",
               "query_timeout_seconds",
               undefined,
             ),
@@ -1165,8 +1153,8 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       { pluginId: "rrf.fusion", port: "fusion", validate: passthrough },
       (cfg) =>
         new ReciprocalRankFusion(
-          opt<number>(cfg, "k", "k", 60),
-          opt<boolean>(cfg, "mergeChannelSpans", "merge_channel_spans", false),
+          opt<number>(cfg, "k", 60),
+          opt<boolean>(cfg, "merge_channel_spans", false),
         ),
     )
     .register(
@@ -1177,16 +1165,16 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       { pluginId: "best_rank.fusion", port: "fusion", validate: passthrough },
       (cfg) =>
         new BestRankFusion(
-          opt<number>(cfg, "k", "k", 60),
-          opt<boolean>(cfg, "mergeChannelSpans", "merge_channel_spans", false),
+          opt<number>(cfg, "k", 60),
+          opt<boolean>(cfg, "merge_channel_spans", false),
         ),
     )
     .register(
       { pluginId: "interleave.fusion", port: "fusion", validate: passthrough },
       (cfg) =>
         new InterleavedRankFusion(
-          opt<number>(cfg, "k", "k", 60),
-          opt<boolean>(cfg, "mergeChannelSpans", "merge_channel_spans", false),
+          opt<number>(cfg, "k", 60),
+          opt<boolean>(cfg, "merge_channel_spans", false),
         ),
     )
     .register(
@@ -1219,7 +1207,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
         new MeasuredQueryEmbedding(
           deps.embedding as EmbeddingModel,
           deps.meter as PassageMeter,
-          opt<number>(cfg, "maxParts", "max_parts", 8),
+          opt<number>(cfg, "max_parts", 8),
         ),
     )
     .register(
@@ -1235,15 +1223,15 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
           deps.retriever as Retriever,
           deps.meter as PassageMeter,
           deps.fusion as CandidateFusion | undefined,
-          opt<number>(cfg, "maxParts", "max_parts", 8),
+          opt<number>(cfg, "max_parts", 8),
         ),
     )
     .register(
       { pluginId: "sliding_text.chunk", port: "chunker", validate: passthrough },
       (cfg) =>
         new SlidingTextChunker(
-          opt<number>(cfg, "maxChars", "max_chars", 1000),
-          opt<number>(cfg, "overlap", "overlap", 200),
+          opt<number>(cfg, "max_chars", 1000),
+          opt<number>(cfg, "overlap", 200),
         ),
     )
     .register(
@@ -1265,12 +1253,12 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       (cfg, deps) =>
         new TransitionOverlapFilter(
           deps.store as SQLiteSemanticStore,
-          opt<string>(cfg, "field", "field", "state"),
+          opt<string>(cfg, "field", "state"),
         ),
     )
     .register(
       { pluginId: "before.section", port: "passage_filter", validate: passthrough },
-      (cfg) => new BeforeSectionFilter(opt<string>(cfg, "heading", "heading", "##")),
+      (cfg) => new BeforeSectionFilter(opt<string>(cfg, "heading", "##")),
     )
     .register(
       {
@@ -1281,32 +1269,32 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       },
       (cfg, deps) =>
         new LexicalWindowFilter(deps.locator as LexicalLocator, {
-          maxChars: opt<number>(cfg, "maxChars", "max_chars", 800),
-          maxWindows: opt<number>(cfg, "maxWindows", "max_windows", 1),
-          connectionIds: opt<string[] | undefined>(cfg, "connectionIds", "connection_ids", undefined),
+          maxChars: opt<number>(cfg, "max_chars", 800),
+          maxWindows: opt<number>(cfg, "max_windows", 1),
+          connectionIds: opt<string[] | undefined>(cfg, "connection_ids", undefined),
         }),
     )
     .register(
       { pluginId: "relevant.section", port: "passage_filter", validate: passthrough },
       (cfg) =>
-        new RelevantSectionFilter(opt<string>(cfg, "heading", "heading", "##"), {
-          connectionIds: opt<string[] | undefined>(cfg, "connectionIds", "connection_ids", undefined),
-          maxSections: opt<number>(cfg, "maxSections", "max_sections", 1),
+        new RelevantSectionFilter(opt<string>(cfg, "heading", "##"), {
+          connectionIds: opt<string[] | undefined>(cfg, "connection_ids", undefined),
+          maxSections: opt<number>(cfg, "max_sections", 1),
         }),
     )
     .register(
       { pluginId: "json.fields", port: "passage_filter", validate: passthrough },
       (cfg) =>
-        new JsonFieldFilter(opt<string[]>(cfg, "fields", "fields", []), {
-          connectionIds: opt<string[] | undefined>(cfg, "connectionIds", "connection_ids", undefined),
+        new JsonFieldFilter(opt<string[]>(cfg, "fields", []), {
+          connectionIds: opt<string[] | undefined>(cfg, "connection_ids", undefined),
         }),
     )
     .register(
       { pluginId: "json.first_line", port: "passage_filter", validate: passthrough },
       (cfg) =>
-        new JsonFirstLineFilter(opt<string>(cfg, "field", "field", "content"), {
-          includeFields: opt<string[] | undefined>(cfg, "includeFields", "include_fields", undefined),
-          connectionIds: opt<string[] | undefined>(cfg, "connectionIds", "connection_ids", undefined),
+        new JsonFirstLineFilter(opt<string>(cfg, "field", "content"), {
+          includeFields: opt<string[] | undefined>(cfg, "include_fields", undefined),
+          connectionIds: opt<string[] | undefined>(cfg, "connection_ids", undefined),
         }),
     )
     .register(
@@ -1324,16 +1312,16 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       (cfg, deps) =>
         new CrossEncoderPassageFilter(
           {
-            maxPairs: opt<number>(cfg, "maxPairs", "max_pairs", 64),
-            maxPassages: opt<number>(cfg, "maxPassages", "max_passages", 12),
-            overflowPrefilter: opt<boolean>(cfg, "overflowPrefilter", "overflow_prefilter", true),
-            timeoutSeconds: opt<number | undefined>(cfg, "timeoutSeconds", "timeout_seconds", undefined),
-            minTopScore: opt<number | undefined>(cfg, "minTopScore", "min_top_score", undefined),
-            minScoreMargin: opt<number | undefined>(cfg, "minScoreMargin", "min_score_margin", undefined),
-            maxCutoffScore: opt<number | undefined>(cfg, "maxCutoffScore", "max_cutoff_score", undefined),
-            expandBeforeChars: opt<number>(cfg, "expandBeforeChars", "expand_before_chars", 0),
-            expandAfterChars: opt<number>(cfg, "expandAfterChars", "expand_after_chars", 0),
-            expandMinUnitChars: opt<number>(cfg, "expandMinUnitChars", "expand_min_unit_chars", 0),
+            maxPairs: opt<number>(cfg, "max_pairs", 64),
+            maxPassages: opt<number>(cfg, "max_passages", 12),
+            overflowPrefilter: opt<boolean>(cfg, "overflow_prefilter", true),
+            timeoutSeconds: opt<number | undefined>(cfg, "timeout_seconds", undefined),
+            minTopScore: opt<number | undefined>(cfg, "min_top_score", undefined),
+            minScoreMargin: opt<number | undefined>(cfg, "min_score_margin", undefined),
+            maxCutoffScore: opt<number | undefined>(cfg, "max_cutoff_score", undefined),
+            expandBeforeChars: opt<number>(cfg, "expand_before_chars", 0),
+            expandAfterChars: opt<number>(cfg, "expand_after_chars", 0),
+            expandMinUnitChars: opt<number>(cfg, "expand_min_unit_chars", 0),
           },
           deps.scorer as PairScorer,
           deps.candidate_filter as PassageFilter | undefined,
@@ -1348,8 +1336,8 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       },
       (cfg, deps) =>
         new ModelPassageFilter(deps.model as Model, {
-          maxChars: opt<number>(cfg, "maxChars", "max_chars", 16000),
-          maxBatches: opt<number>(cfg, "maxBatches", "max_batches", 1),
+          maxChars: opt<number>(cfg, "max_chars", 16000),
+          maxBatches: opt<number>(cfg, "max_batches", 1),
         }),
     )
     .register(
@@ -1370,12 +1358,12 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       (cfg, deps) =>
         new LongSourcePassageFilter(
           {
-            minChars: opt<number>(cfg, "minChars", "min_chars", 4096),
-            lengthBasis: opt<"available" | "source">(cfg, "lengthBasis", "length_basis", "available"),
-            sourceSpeakers: opt<string[] | undefined>(cfg, "sourceSpeakers", "source_speakers", undefined),
-            preserveLeading: opt<number>(cfg, "preserveLeading", "preserve_leading", 0),
-            maxSources: opt<number | undefined>(cfg, "maxSources", "max_sources", undefined),
-            minSources: opt<number>(cfg, "minSources", "min_sources", 1),
+            minChars: opt<number>(cfg, "min_chars", 4096),
+            lengthBasis: opt<"available" | "source">(cfg, "length_basis", "available"),
+            sourceSpeakers: opt<string[] | undefined>(cfg, "source_speakers", undefined),
+            preserveLeading: opt<number>(cfg, "preserve_leading", 0),
+            maxSources: opt<number | undefined>(cfg, "max_sources", undefined),
+            minSources: opt<number>(cfg, "min_sources", 1),
           },
           deps.delegate as PassageFilter,
         ),
@@ -1390,13 +1378,13 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       (cfg, deps) =>
         new LinkedPassageFilter(
           {
-            anchors: opt<number>(cfg, "anchors", "anchors", 8),
-            links: opt<number>(cfg, "links", "links", 16),
-            hops: opt<number>(cfg, "hops", "hops", 1),
-            diversifyLinks: opt<boolean>(cfg, "diversifyLinks", "diversify_links", false),
-            rrfK: opt<number>(cfg, "rrfK", "rrf_k", 60),
-            diversifyAnchors: opt<boolean>(cfg, "diversifyAnchors", "diversify_anchors", false),
-            diversifyLinkOrigins: opt<boolean>(cfg, "diversifyLinkOrigins", "diversify_link_origins", false),
+            anchors: opt<number>(cfg, "anchors", 8),
+            links: opt<number>(cfg, "links", 16),
+            hops: opt<number>(cfg, "hops", 1),
+            diversifyLinks: opt<boolean>(cfg, "diversify_links", false),
+            rrfK: opt<number>(cfg, "rrf_k", 60),
+            diversifyAnchors: opt<boolean>(cfg, "diversify_anchors", false),
+            diversifyLinkOrigins: opt<boolean>(cfg, "diversify_link_origins", false),
           },
           {
             anchorFilter: deps.anchor_filter as PassageFilter | undefined,
@@ -1417,7 +1405,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       },
       (cfg, deps) =>
         new SupportingPassageFilter(deps.anchor_filter as PassageFilter, {
-          extraPerAnchor: opt<number>(cfg, "extraPerAnchor", "extra_per_anchor", 1),
+          extraPerAnchor: opt<number>(cfg, "extra_per_anchor", 1),
           features: deps.features as PassageFeatures | undefined,
           reviewFilter: deps.review_filter as PassageFilter | undefined,
         }),
@@ -1433,16 +1421,16 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
         new SessionOrderedFilter(
           deps.store as SQLiteSemanticStore,
           deps.delegate as PassageFilter,
-          opt<"none" | "neighbors" | "session">(cfg, "context", "context", "none"),
+          opt<"none" | "neighbors" | "session">(cfg, "context", "none"),
         ),
     )
     .register(
       { pluginId: "coverage.spans", port: "span_selector", validate: passthrough },
-      (cfg) => new CoverageSpanSelector(opt<number>(cfg, "maxSpans", "max_spans", 6)),
+      (cfg) => new CoverageSpanSelector(opt<number>(cfg, "max_spans", 6)),
     )
     .register(
       { pluginId: "whole_first.spans", port: "span_selector", validate: passthrough },
-      (cfg) => new WholeFirstSpanSelector(opt<number>(cfg, "maxSpans", "max_spans", 6)),
+      (cfg) => new WholeFirstSpanSelector(opt<number>(cfg, "max_spans", 6)),
     )
     .register(
       { pluginId: "compact.spans", port: "span_selector", validate: empty },
@@ -1462,12 +1450,12 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       (cfg, deps) =>
         new CrossEncoderSpanSelector(
           deps.scorer as PairScorer,
-          opt<number>(cfg, "maxPairs", "max_pairs", 32),
+          opt<number>(cfg, "max_pairs", 32),
         ),
     )
     .register(
       { pluginId: "proximity.planner", port: "planner", validate: passthrough },
-      (cfg) => new ProximityPlanner(opt<number>(cfg, "maxRounds", "max_rounds", 2)),
+      (cfg) => new ProximityPlanner(opt<number>(cfg, "max_rounds", 2)),
     )
     .register(
       {
@@ -1502,8 +1490,8 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       (cfg, deps) =>
         new ModelPlanner(
           deps.model as Model,
-          opt<number>(cfg, "maxRounds", "max_rounds", 2),
-          opt<number>(cfg, "maxEvidenceChars", "max_evidence_chars", 4000),
+          opt<number>(cfg, "max_rounds", 2),
+          opt<number>(cfg, "max_evidence_chars", 4000),
           deps.excerpt as ExcerptLocator | undefined,
         ),
     )
@@ -1517,33 +1505,30 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       (cfg, deps) =>
         new BudgetComposer(
           {
-            coverage: opt<boolean>(cfg, "coverage", "coverage", false),
-            timeline: opt<boolean>(cfg, "timeline", "timeline", false),
-            layerLimits: opt<Record<string, number>>(cfg, "layerLimits", "layer_limits", {}),
-            balanceLayers: opt<boolean>(cfg, "balanceLayers", "balance_layers", false),
-            coverageByInterval: opt<boolean>(cfg, "coverageByInterval", "coverage_by_interval", false),
+            coverage: opt<boolean>(cfg, "coverage", false),
+            timeline: opt<boolean>(cfg, "timeline", false),
+            layerLimits: opt<Record<string, number>>(cfg, "layer_limits", {}),
+            balanceLayers: opt<boolean>(cfg, "balance_layers", false),
+            coverageByInterval: opt<boolean>(cfg, "coverage_by_interval", false),
             countDerivedAsOriginalCoverage: opt<boolean>(
               cfg,
-              "countDerivedAsOriginalCoverage",
               "count_derived_as_original_coverage",
               true,
             ),
-            fitMinChars: opt<number>(cfg, "fitMinChars", "fit_min_chars", 0),
+            fitMinChars: opt<number>(cfg, "fit_min_chars", 0),
             coverageExemptLayers: opt<string[]>(
               cfg,
-              "coverageExemptLayers",
               "coverage_exempt_layers",
               [],
             ),
-            sourceLimit: opt<number | undefined>(cfg, "sourceLimit", "source_limit", undefined),
+            sourceLimit: opt<number | undefined>(cfg, "source_limit", undefined),
             sourceSpeakerBudgetPercent: opt<Record<string, number>>(
               cfg,
-              "sourceSpeakerBudgetPercent",
               "source_speaker_budget_percent",
               {},
             ),
-            remainderWindowChars: opt<number>(cfg, "remainderWindowChars", "remainder_window_chars", 0),
-            remainderLimit: opt<number>(cfg, "remainderLimit", "remainder_limit", 2),
+            remainderWindowChars: opt<number>(cfg, "remainder_window_chars", 0),
+            remainderLimit: opt<number>(cfg, "remainder_limit", 2),
           },
           deps.locator as LexicalLocator | undefined,
         ),
@@ -1559,7 +1544,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
     )
     .register(
       { pluginId: "json.records.compose", port: "composer", validate: passthrough },
-      (cfg) => new JsonRecordComposer(opt<string[]>(cfg, "fields", "fields", [])),
+      (cfg) => new JsonRecordComposer(opt<string[]>(cfg, "fields", [])),
     )
     .register(
       {
@@ -1570,11 +1555,11 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       },
       (cfg, deps) =>
         new SourceProjectionComposer(
-          new SourceProjectionRanker(opt<number>(cfg, "k", "k", 60)),
+          new SourceProjectionRanker(opt<number>(cfg, "k", 60)),
           deps.delegate as EvidenceComposer,
           {
-            retainDerived: opt<boolean>(cfg, "retainDerived", "retain_derived", false),
-            restoreSourceRank: opt<boolean>(cfg, "restoreSourceRank", "restore_source_rank", false),
+            retainDerived: opt<boolean>(cfg, "retain_derived", false),
+            restoreSourceRank: opt<boolean>(cfg, "restore_source_rank", false),
           },
         ),
     )
@@ -1582,8 +1567,8 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       { pluginId: "evidence_utility.compose", port: "composer", validate: passthrough },
       (cfg) =>
         new EvidenceUtilityComposer({
-          coverage: opt<boolean>(cfg, "coverage", "coverage", false),
-          layerLimits: opt<Record<string, number>>(cfg, "layerLimits", "layer_limits", {}),
+          coverage: opt<boolean>(cfg, "coverage", false),
+          layerLimits: opt<Record<string, number>>(cfg, "layer_limits", {}),
         }),
     )
     .register(
@@ -1597,7 +1582,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
         new PairedUtilityComposer(
           deps.baseline as EvidenceComposer,
           deps.alternative as EvidenceComposer,
-          opt<number>(cfg, "minGain", "min_gain", 0),
+          opt<number>(cfg, "min_gain", 0),
         ),
     )
     .register(
@@ -1611,7 +1596,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       (cfg, deps) =>
         new QueryOverlapComposer(
           deps.delegate as EvidenceComposer,
-          opt<number>(cfg, "minOverlap", "min_overlap", 1),
+          opt<number>(cfg, "min_overlap", 1),
         ),
     )
     .register(
@@ -1629,11 +1614,10 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
           {
             applicabilityKey: opt<string | undefined>(
               cfg,
-              "applicabilityKey",
               "applicability_key",
               undefined,
             ),
-            protectPrefix: opt<number>(cfg, "protectPrefix", "protect_prefix", 0),
+            protectPrefix: opt<number>(cfg, "protect_prefix", 0),
             applicability: deps.applicability as ObservationApplicability | undefined,
           },
         ),
@@ -1657,7 +1641,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       (cfg, deps) =>
         new RecencyOrderComposer(
           deps.delegate as EvidenceComposer,
-          opt<boolean>(cfg, "descending", "descending", true),
+          opt<boolean>(cfg, "descending", true),
         ),
     )
     .register(
@@ -1670,7 +1654,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       (cfg, deps) =>
         new OmitLayersComposer(
           deps.delegate as EvidenceComposer,
-          opt<string[]>(cfg, "layers", "layers", []),
+          opt<string[]>(cfg, "layers", []),
         ),
     )
     .register(
@@ -1683,7 +1667,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       (cfg, deps) =>
         new PreferredRepresentationComposer(
           deps.delegate as EvidenceComposer,
-          opt<string>(cfg, "preferredLayer", "preferred_layer", "episode"),
+          opt<string>(cfg, "preferred_layer", "episode"),
         ),
     )
     .register(
@@ -1696,8 +1680,8 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       (cfg, deps) =>
         new RemainderComposer(
           deps.locator as LexicalLocator,
-          opt<number>(cfg, "windowChars", "window_chars", 512),
-          opt<number>(cfg, "maxWindows", "max_windows", 2),
+          opt<number>(cfg, "window_chars", 512),
+          opt<number>(cfg, "max_windows", 2),
         ),
     )
     .register(
@@ -1735,8 +1719,8 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       },
       (cfg, deps) =>
         new OverflowExcerpt(deps.excerpt as ExcerptLocator, {
-          maxChars: opt<number>(cfg, "maxChars", "max_chars", 2048),
-          headerChars: opt<number>(cfg, "headerChars", "header_chars", 0),
+          maxChars: opt<number>(cfg, "max_chars", 2048),
+          headerChars: opt<number>(cfg, "header_chars", 0),
         }),
     )
     .register(
@@ -1763,7 +1747,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
         new RebalanceComposer(
           deps.delegate as EvidenceComposer,
           deps.excerpt as ExcerptLocator,
-          opt<number>(cfg, "maxPerItemChars", "max_per_item_chars", 2048),
+          opt<number>(cfg, "max_per_item_chars", 2048),
         ),
     )
     .register(
@@ -1791,11 +1775,10 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
           deps.store as SQLiteSemanticStore,
           deps.delegate as EvidenceComposer,
           {
-            groupAdjacent: opt<boolean>(cfg, "groupAdjacent", "group_adjacent", false),
-            orderByTime: opt<boolean>(cfg, "orderByTime", "order_by_time", false),
+            groupAdjacent: opt<boolean>(cfg, "group_adjacent", false),
+            orderByTime: opt<boolean>(cfg, "order_by_time", false),
             projectedSourcesOnly: opt<boolean>(
               cfg,
-              "projectedSourcesOnly",
               "projected_sources_only",
               false,
             ),
@@ -1815,11 +1798,11 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
           deps.store as SQLiteSemanticStore,
           deps.delegate as EvidenceComposer,
           {
-            maxSessions: opt<number>(cfg, "maxSessions", "max_sessions", 8),
-            maxFollowups: opt<number>(cfg, "maxFollowups", "max_followups", 6),
-            maxSessionChars: opt<number>(cfg, "maxSessionChars", "max_session_chars", 4096),
-            minOpeningRatio: opt<number>(cfg, "minOpeningRatio", "min_opening_ratio", 0),
-            openingProbeLimit: opt<number>(cfg, "openingProbeLimit", "opening_probe_limit", 30),
+            maxSessions: opt<number>(cfg, "max_sessions", 8),
+            maxFollowups: opt<number>(cfg, "max_followups", 6),
+            maxSessionChars: opt<number>(cfg, "max_session_chars", 4096),
+            minOpeningRatio: opt<number>(cfg, "min_opening_ratio", 0),
+            openingProbeLimit: opt<number>(cfg, "opening_probe_limit", 30),
           },
           deps.passthrough as EvidenceComposer | undefined,
         ),
@@ -1909,7 +1892,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       (cfg, deps) =>
         new RetainedNeighborComposer(
           deps.store as SQLiteSemanticStore,
-          { retainPercent: opt<number>(cfg, "retainPercent", "retain_percent", 85) },
+          { retainPercent: opt<number>(cfg, "retain_percent", 85) },
           deps.delegate as EvidenceComposer | undefined,
         ),
     )
@@ -1933,7 +1916,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
     )
     .register(
       { pluginId: "source.projection", port: "ranker", validate: passthrough },
-      (cfg) => new SourceProjectionRanker(opt<number>(cfg, "k", "k", 60)),
+      (cfg) => new SourceProjectionRanker(opt<number>(cfg, "k", 60)),
     )
     .register(
       {
@@ -1945,7 +1928,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       (cfg, deps) =>
         new NeighborhoodRanker(
           deps.store as SQLiteSemanticStore,
-          opt<number>(cfg, "radius", "radius", 2),
+          opt<number>(cfg, "radius", 2),
         ),
     )
     .register(
@@ -1957,9 +1940,9 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       },
       (cfg, deps) =>
         new CrossEncoderRanker(deps.scorer as PairScorer, {
-          maxCandidates: opt<number | undefined>(cfg, "maxCandidates", "max_candidates", undefined),
-          batchSize: opt<number | undefined>(cfg, "batchSize", "batch_size", undefined),
-          timeoutSeconds: opt<number | undefined>(cfg, "timeoutSeconds", "timeout_seconds", undefined),
+          maxCandidates: opt<number | undefined>(cfg, "max_candidates", undefined),
+          batchSize: opt<number | undefined>(cfg, "batch_size", undefined),
+          timeoutSeconds: opt<number | undefined>(cfg, "timeout_seconds", undefined),
         }),
     )
     .register(
@@ -1980,10 +1963,10 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       },
       (cfg, deps) =>
         new WindowedPairScorer(deps.scorer as PairScorer, {
-          maxChars: opt<number>(cfg, "maxChars", "max_chars", 800),
-          overlap: opt<number>(cfg, "overlap", "overlap", 160),
-          maxWindowsPerText: opt<number>(cfg, "maxWindowsPerText", "max_windows_per_text", 32),
-          focusQuery: opt<boolean>(cfg, "focusQuery", "focus_query", false),
+          maxChars: opt<number>(cfg, "max_chars", 800),
+          overlap: opt<number>(cfg, "overlap", 160),
+          maxWindowsPerText: opt<number>(cfg, "max_windows_per_text", 32),
+          focusQuery: opt<boolean>(cfg, "focus_query", false),
         }),
     )
     .register(
@@ -1995,9 +1978,9 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       },
       (cfg, deps) =>
         new CrossEncoderRanker(deps.scorer as PairScorer, {
-          maxCandidates: opt<number | undefined>(cfg, "maxCandidates", "max_candidates", undefined),
+          maxCandidates: opt<number | undefined>(cfg, "max_candidates", undefined),
           contextStore: deps.store as SQLiteSemanticStore,
-          contextRadius: opt<number>(cfg, "contextRadius", "context_radius", 1),
+          contextRadius: opt<number>(cfg, "context_radius", 1),
         }),
     )
     .register(
@@ -2012,10 +1995,9 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
           deps.scorer as PairScorer,
           deps.store as SQLiteSemanticStore,
           {
-            maxSessions: opt<number | undefined>(cfg, "maxSessions", "max_sessions", undefined),
+            maxSessions: opt<number | undefined>(cfg, "max_sessions", undefined),
             maxCharsPerSession: opt<number>(
               cfg,
-              "maxCharsPerSession",
               "max_chars_per_session",
               4000,
             ),
@@ -2033,7 +2015,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
         new ModelQueryRetriever(
           deps.retriever as Retriever,
           deps.model as Model,
-          opt<number>(cfg, "maxQueries", "max_queries", 3),
+          opt<number>(cfg, "max_queries", 3),
         ),
     )
     .register(
@@ -2046,7 +2028,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       (cfg, deps) =>
         new ModelEvidenceRanker(
           deps.model as Model,
-          opt<number>(cfg, "maxCandidates", "max_candidates", 24),
+          opt<number>(cfg, "max_candidates", 24),
         ),
     )
     .register(
@@ -2071,7 +2053,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       },
       (cfg, deps) =>
         new SourceLineageExpander({
-          maxRefs: opt<number | undefined>(cfg, "maxRefs", "max_refs", undefined),
+          maxRefs: opt<number | undefined>(cfg, "max_refs", undefined),
           retriever: deps.retriever as Retriever | undefined,
         }),
     )
@@ -2088,9 +2070,9 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       },
       (cfg, deps) =>
         new AdjacentSourceExpander(deps.store as SQLiteSemanticStore, {
-          before: opt<number>(cfg, "before", "before", 1),
-          after: opt<number>(cfg, "after", "after", 1),
-          maxAnchors: opt<number>(cfg, "maxAnchors", "max_anchors", 8),
+          before: opt<number>(cfg, "before", 1),
+          after: opt<number>(cfg, "after", 1),
+          maxAnchors: opt<number>(cfg, "max_anchors", 8),
         }),
     )
     .register(
@@ -2102,7 +2084,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       },
       (cfg, deps) =>
         new SemanticSceneExpander(deps.store as SQLiteSemanticStore, {
-          maxScenes: opt<number>(cfg, "maxScenes", "max_scenes", 4),
+          maxScenes: opt<number>(cfg, "max_scenes", 4),
         }),
     )
     .register(
@@ -2132,7 +2114,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
           filters: deps.filters as PassageFilter[] | undefined,
           broadComposer: deps.broad_composer as EvidenceComposer | undefined,
           broadFilters: deps.broad_filters as PassageFilter[] | undefined,
-          minCoverage: opt<number>(cfg, "minCoverage", "min_coverage", 0.3),
+          minCoverage: opt<number>(cfg, "min_coverage", 0.3),
         }),
     )
     .register(
@@ -2193,8 +2175,8 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
           deliveryExpander: deps.delivery_expander as EvidenceExpander | undefined,
           supplementFilters: deps.supplement_filters as PassageFilter[] | undefined,
           supplementRanker: deps.supplement_ranker as Ranker | undefined,
-          maxRounds: opt<number>(cfg, "maxRounds", "max_rounds", 1),
-          candidateFactor: opt<number>(cfg, "candidateFactor", "candidate_factor", 4),
+          maxRounds: opt<number>(cfg, "max_rounds", 1),
+          candidateFactor: opt<number>(cfg, "candidate_factor", 4),
         }),
     )
     .register(
@@ -2218,14 +2200,12 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
           model: deps.model as Model | undefined,
           minEpisodesPerTopic: opt<number>(
             cfg,
-            "minEpisodesPerTopic",
             "min_episodes_per_topic",
             3,
           ),
-          maxTopics: opt<number>(cfg, "maxTopics", "max_topics", 6),
+          maxTopics: opt<number>(cfg, "max_topics", 6),
           maxEpisodesPerRun: opt<number>(
             cfg,
-            "maxEpisodesPerRun",
             "max_episodes_per_run",
             60,
           ),

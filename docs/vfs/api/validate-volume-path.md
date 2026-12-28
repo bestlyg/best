@@ -10,7 +10,7 @@ title: validate_volume_path · BestVFS API
 
 > 源码说明：Validate a nonempty, relative POSIX path within a volume.
 
-**函数** · 分组：**工具函数与常量** · Python：`from best_vfs import validate_volume_path` · TypeScript：`import { validateVolumePath } from "best-vfs"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L29) · [返回 API 总览](../api)
+**函数** · 分组：**工具函数与常量** · Python：`from best_vfs import validate_volume_path` · TypeScript：`import { validateVolumePath } from "best-vfs"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L28) · [返回 API 总览](../api)
 
 ## 函数签名
 

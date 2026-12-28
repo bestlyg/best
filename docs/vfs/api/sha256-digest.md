@@ -10,7 +10,7 @@ title: sha256_digest · BestVFS API
 
 > 源码说明：Return a lowercase SHA-256 hex digest of the supplied bytes.
 
-**函数** · 分组：**工具函数与常量** · Python：`from best_vfs import sha256_digest` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L40) · [返回 API 总览](../api)
+**函数** · 分组：**工具函数与常量** · Python：`from best_vfs import sha256_digest` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L39) · [返回 API 总览](../api)
 
 ## 函数签名
 

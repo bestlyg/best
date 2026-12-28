@@ -10,7 +10,7 @@ title: VolumeCapabilities · BestVFS API
 
 > 源码说明：Operations the volume permits before path restrictions. The default permits only reading and listing.
 
-**数据类** · 分组：**卷契约与元数据** · Python：`from best_vfs import VolumeCapabilities` · TypeScript：`import { VolumeCapabilities } from "best-vfs"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L45) · [返回 API 总览](../api)
+**数据类** · 分组：**卷契约与元数据** · Python：`from best_vfs import VolumeCapabilities` · TypeScript：`import { VolumeCapabilities } from "best-vfs"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L44) · [返回 API 总览](../api)
 
 ## 字段定义
 
@@ -29,15 +29,15 @@ title: VolumeCapabilities · BestVFS API
 
 ### `read_write()`
 
-类方法 · 返回：`Any` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L62)
+类方法 · 返回：`Any` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L61)
 
 ### `read_only()`
 
-类方法 · 返回：`Any` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L66)
+类方法 · 返回：`Any` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L65)
 
 ### `writable`
 
-只读属性 · 类型：`Any` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L70)
+只读属性 · 类型：`Any` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L69)
 
 ## 同组其他符号（卷契约与元数据）
 

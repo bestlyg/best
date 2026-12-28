@@ -10,7 +10,7 @@ title: VolumeFileStat · BestVFS API
 
 > 源码说明：Optional byte size and version token used for range reads and conditional updates.
 
-**数据类** · 分组：**卷契约与元数据** · Python：`from best_vfs import VolumeFileStat` · TypeScript：`import { VolumeFileStat } from "best-vfs"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L77) · [返回 API 总览](../api)
+**数据类** · 分组：**卷契约与元数据** · Python：`from best_vfs import VolumeFileStat` · TypeScript：`import { VolumeFileStat } from "best-vfs"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L76) · [返回 API 总览](../api)
 
 ## 字段定义
 

@@ -201,9 +201,6 @@ export function resolveConfig({
   };
   return { options, plugins };
 }
-export function loadConfig(configFile: string) {
-  return resolveConfig({ configFile, environ: {} });
-}
 export function openMemory(
   sources: ConfigSources,
   hosts: BestMemoryOptions = {},

@@ -193,4 +193,4 @@ try {
 
 [Sync](./sync) 会遍历授权前缀，适合小型项目。大目录只读少量文件时可使用 [FUSE](./fuse)，适配器会查询大小并按范围读取。不要依赖对象存储的空目录语义，卷内文件名也应避免首尾空白。宿主本地目录建议使用会检查符号链接的 [DirectoryVolume](./directory)。
 
-完整参数见 [Python API](../api/python/opendalvolume) 和 [TypeScript API](../api/typescript/opendalvolume)。
+完整参数见 [Python API](../vfs/api/opendalvolume) 和 [TypeScript API](../vfs/api/opendalvolume)。

@@ -49,8 +49,8 @@ import { EvidenceReader } from "./evidence.mjs";
 import {
   SQLiteSemanticStore,
   type PreparedWrite,
-  type VectorChunk,
 } from "./storage.mjs";
+import { InMemoryVectorIndex } from "./vectors.mjs";
 import { chunks, cosine } from "./text.mjs";
 import { recall } from "./retrieval.mjs";
 export interface EngineConfig {
@@ -61,7 +61,6 @@ export interface EngineConfig {
   providers?: SourceProvider[];
   processors?: Record<string, SpaceProcessor>;
   eagerProcessors?: string[];
-  dependencies?: Record<string, string[]>;
   embedding?: EmbeddingModel;
   model?: Model;
   chunker?: Chunker;
@@ -92,7 +91,12 @@ export class MemoryEngine {
     return this.#state;
   }
   constructor(options: EngineConfig = {}) {
-    this.config = { ...options };
+    this.config = {
+      ...options,
+      vectors:
+        options.vectors ??
+        (options.embedding ? new InMemoryVectorIndex() : undefined),
+    };
     if (options.store && options.path)
       throw Error("Choose a single semantic store");
     for (const name of options.eagerProcessors ?? []) this.#processor(name);
@@ -268,16 +272,6 @@ export class MemoryEngine {
     let indexText;
     if (!row.withdrawn) {
       const indexable = await this.reader.forDerivation(access, row);
-      if (this.config.dependencies) {
-        const layers = this.config.dependencies[row.layer];
-        if (
-          !Array.isArray(layers) ||
-          row.parents?.some(
-            (p) => !layers.includes((this.store.get(p) as MemoryRecord).layer),
-          )
-        )
-          throw Error("Forbidden dependency");
-      }
       if (this.config.dependencyPolicy) {
         const parentRows = (row.parents ?? []).map(
           (p) => this.store.get(p) as MemoryRecord,
@@ -377,7 +371,7 @@ export class MemoryEngine {
     consumer: string,
     fn: (
       event: ChangeEvent,
-    ) => Promise<{ writes: PreparedWrite[]; vectors?: VectorChunk[] }>,
+    ) => Promise<{ writes: PreparedWrite[] }>,
   ) {
     access.requireWrite(space);
     if (!access.canRead(space))
@@ -403,7 +397,7 @@ export class MemoryEngine {
     consumer: string,
     fn: (
       event: ChangeEvent,
-    ) => Promise<{ writes: PreparedWrite[]; vectors?: VectorChunk[] }>,
+    ) => Promise<{ writes: PreparedWrite[] }>,
   ) {
     let through = this.store.seq(space);
     const results: CommitReceipt[] = [];
@@ -416,7 +410,6 @@ export class MemoryEngine {
         const receipts = this.store.commit(
           batch.writes,
           { space, consumer, expected: cursor, next: event.seq },
-          batch.vectors,
         );
         results.push(...receipts);
         cursor = event.seq;
@@ -544,7 +537,7 @@ export class MemoryEngine {
         if (this.config.vectors) {
           await this.config.vectors.upsert(ref, vectors);
         }
-        return { writes: [], vectors };
+        return { writes: [] };
       });
     });
   }

@@ -5,7 +5,6 @@ import {
   type Evidence,
   type ReadScope,
   type RecallOptions,
-  type Ref,
   createRecallRequest,
   refKey,
   positive,
@@ -13,7 +12,7 @@ import {
   unique,
   time,
 } from "./models.mjs";
-import { compose, cosine } from "./text.mjs";
+import { compose } from "./text.mjs";
 
 async function live(
   engine: MemoryEngine,
@@ -63,22 +62,23 @@ async function dense(
   const embedding = engine.config.embedding!;
   const vectors = await embedding.embed([query]);
   if (vectors.length !== 1) throw Error("Embedding count mismatch");
-  const best = new Map<string, { score: number; ref: Ref }>();
-  for (const part of engine.store.vectors(scope)) {
-    if (
-      !scope.permits(part.ref, options.allowedRefs) ||
-      !engine.store.active(part.ref, options.historical)
+  const index = engine.config.vectors;
+  if (!index) return [];
+  const hits = await index.search(
+    scope,
+    vectors[0],
+    Math.max(limit * 4, 64),
+    options.allowedRefs,
+  );
+  return hits
+    .filter(
+      (h) =>
+        h.score > 0 &&
+        scope.permits(h.ref, options.allowedRefs) &&
+        engine.store.active(h.ref, options.historical),
     )
-      continue;
-    const score = cosine(part.vector, vectors[0]);
-    const key = refKey(part.ref);
-    if (score > 0 && score > (best.get(key)?.score ?? 0))
-      best.set(key, { ref: part.ref, score });
-  }
-  return [...best.values()]
-    .sort((a, b) => b.score - a.score)
     .slice(0, limit)
-    .map((v) => ({ ...v, channel: "vector" }));
+    .map((h) => ({ ref: h.ref, score: h.score, channel: "vector" }));
 }
 export async function recall(
   engine: MemoryEngine,

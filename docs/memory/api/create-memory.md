@@ -8,7 +8,7 @@ title: create_memory · BestMemory API
 
 默认只使用进程内存；formation 显式启用官方经历及可选模型整理。
 
-**函数** · 分组：**入口与装配配置** · Python：`from best_memory import create_memory` · TypeScript：`import { createMemory } from "best-memory"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/config/factory.py#L10) · [返回 API 总览](../api)
+**函数** · 分组：**入口与装配配置** · Python：`from best_memory import create_memory` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/memory/python/src/best_memory/config/factory.py#L10) · [返回 API 总览](../api)
 
 ## 函数签名
 
@@ -30,4 +30,4 @@ def create_memory(*, model: best_memory.ports.Model | None = None, embedding: be
 
 ## 同组其他符号（入口与装配配置）
 
-[`BestMemory`](./bestmemory) · [`EngineConfig`](./engineconfig) · [`assemble`](./assemble) · [`load_config`](./load-config) · [`resolve_config`](./resolve-config) · [`config_from_mapping`](./config-from-mapping) · [`RuntimeState`](./runtimestate)
+[`BestMemory`](./bestmemory) · [`EngineConfig`](./engineconfig) · [`resolve_config`](./resolve-config) · [`config_from_mapping`](./config-from-mapping) · [`RuntimeState`](./runtimestate)

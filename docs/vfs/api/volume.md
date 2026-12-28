@@ -10,31 +10,31 @@ title: Volume · BestVFS API
 
 > 源码说明：Host-side file provider. Paths are relative. List the root with an empty string.
 
-**抽象基类** · 分组：**卷契约与元数据** · Python：`from best_vfs import Volume` · TypeScript：`import { Volume } from "best-vfs"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L112) · [返回 API 总览](../api)
+**抽象基类** · 分组：**卷契约与元数据** · Python：`from best_vfs import Volume` · TypeScript：`import { Volume } from "best-vfs"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L111) · [返回 API 总览](../api)
 
 ## 公开方法与属性
 
 ### `sync_only`
 
-只读属性 · 类型：`bool` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L118)
+只读属性 · 类型：`bool` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L117)
 
 True if a consumer must stage this volume for execution.
 
 ### `range_mode`
 
-只读属性 · 类型：`Literal['whole', 'range', 'adaptive']` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L123)
+只读属性 · 类型：`Literal['whole', 'range', 'adaptive']` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L122)
 
 Use bounded fallback, native ranges, or ranges with possible full responses.
 
 ### `execution_view()`
 
-方法 · 返回：`Volume` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L128)
+方法 · 返回：`Volume` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L127)
 
 Return the read provider shared by this source's live callbacks in one execution.
 
 ### `list_tree(path, max_entries, max_bytes)`
 
-异步方法 · 返回：`Mapping[str, list[VolumeEntry]] \| None` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L132)
+异步方法 · 返回：`Mapping[str, list[VolumeEntry]] \| None` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L131)
 
 Return complete listings for the requested directory ('') and optional immediate subdirectories. Decline oversized batches with None.
 
@@ -46,7 +46,7 @@ Return complete listings for the requested directory ('') and optional immediate
 
 ### `metadata_sizes(paths)`
 
-异步方法 · 返回：`list[int \| None] \| None` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L138)
+异步方法 · 返回：`list[int \| None] \| None` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L137)
 
 Return aligned byte sizes for authorized relative files, or None for individual lookup.
 
@@ -56,7 +56,7 @@ Return aligned byte sizes for authorized relative files, or None for individual 
 
 ### `listdir(path)`
 
-异步方法 · 返回：`list[VolumeEntry]` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L147)
+异步方法 · 返回：`list[VolumeEntry]` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L146)
 
 | 参数 | 类型 | 传递方式 | 默认值 |
 | --- | --- | --- | --- |
@@ -64,7 +64,7 @@ Return aligned byte sizes for authorized relative files, or None for individual 
 
 ### `iterdir(path)`
 
-异步生成器方法 · 返回：`AsyncIterator[VolumeEntry]` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L150)
+异步生成器方法 · 返回：`AsyncIterator[VolumeEntry]` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L149)
 
 Stream children to the VFS. Paged providers can override this method.
 
@@ -74,7 +74,7 @@ Stream children to the VFS. Paged providers can override this method.
 
 ### `read(path, max_bytes)`
 
-异步方法 · 返回：`bytes` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L155)
+异步方法 · 返回：`bytes` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L154)
 
 | 参数 | 类型 | 传递方式 | 默认值 |
 | --- | --- | --- | --- |
@@ -83,7 +83,7 @@ Stream children to the VFS. Paged providers can override this method.
 
 ### `search_candidates(path, glob, pattern, limit)`
 
-方法 · 返回：`Any` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L158)
+方法 · 返回：`Any` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L157)
 
 Optionally return an async iterable of paths relative to the search directory.
 
@@ -96,7 +96,7 @@ Optionally return an async iterable of paths relative to the search directory.
 
 ### `stat(path)`
 
-异步方法 · 返回：`VolumeFileStat` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L168)
+异步方法 · 返回：`VolumeFileStat` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L167)
 
 | 参数 | 类型 | 传递方式 | 默认值 |
 | --- | --- | --- | --- |
@@ -104,7 +104,7 @@ Optionally return an async iterable of paths relative to the search directory.
 
 ### `read_range(path, offset, length)`
 
-异步方法 · 返回：`bytes` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L172)
+异步方法 · 返回：`bytes` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L171)
 
 | 参数 | 类型 | 传递方式 | 默认值 |
 | --- | --- | --- | --- |
@@ -114,7 +114,7 @@ Optionally return an async iterable of paths relative to the search directory.
 
 ### `commit(path, content, version)`
 
-异步方法 · 返回：`str` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L177)
+异步方法 · 返回：`str` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L176)
 
 Compare the supplied version before replacing data. A missing version requests creation only.
 
@@ -126,7 +126,7 @@ Compare the supplied version before replacing data. A missing version requests c
 
 ### `unlink(path)`
 
-异步方法 · 返回：`Any` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L181)
+异步方法 · 返回：`Any` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L180)
 
 | 参数 | 类型 | 传递方式 | 默认值 |
 | --- | --- | --- | --- |
@@ -134,7 +134,7 @@ Compare the supplied version before replacing data. A missing version requests c
 
 ### `rename(source, target)`
 
-异步方法 · 返回：`Any` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L184)
+异步方法 · 返回：`Any` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L183)
 
 | 参数 | 类型 | 传递方式 | 默认值 |
 | --- | --- | --- | --- |
@@ -143,7 +143,7 @@ Compare the supplied version before replacing data. A missing version requests c
 
 ### `mkdir(path)`
 
-异步方法 · 返回：`Any` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L187)
+异步方法 · 返回：`Any` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L186)
 
 | 参数 | 类型 | 传递方式 | 默认值 |
 | --- | --- | --- | --- |
@@ -151,7 +151,7 @@ Compare the supplied version before replacing data. A missing version requests c
 
 ### `rmdir(path)`
 
-异步方法 · 返回：`Any` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L190)
+异步方法 · 返回：`Any` · [源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L189)
 
 | 参数 | 类型 | 传递方式 | 默认值 |
 | --- | --- | --- | --- |

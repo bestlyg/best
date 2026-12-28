@@ -11,9 +11,7 @@ from .layer_graph import (
 )
 from .loader import (
     BestMemory,
-    assemble,
     config_from_mapping,
-    load_config,
     resolve_config,
 )
 from .schema import EngineConfig
@@ -27,11 +25,9 @@ __all__ = [
     "LayerNode",
     "MissingUpstream",
     "SOURCE_LAYER",
-    "assemble",
     "config_from_mapping",
     "create_memory",
     "environment_config",
-    "load_config",
     "merge_config",
     "merge_engine_config",
     "resolve_config",

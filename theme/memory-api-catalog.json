@@ -1,6 +1,6 @@
 {
   "package": "BestMemory",
-  "count": 54,
+  "count": 52,
   "groups": [
     {
       "title": "入口与装配配置",
@@ -23,22 +23,8 @@
           "name": "create_memory",
           "slug": "create-memory",
           "kind": "函数",
-          "ts": "createMemory",
-          "summary": "默认只使用进程内存；formation 显式启用官方经历及可选模型整理。"
-        },
-        {
-          "name": "assemble",
-          "slug": "assemble",
-          "kind": "函数",
           "ts": null,
-          "summary": "按 `EngineConfig`、配置映射或默认设置实例化完整的插件装配与 `MemoryEngine`。"
-        },
-        {
-          "name": "load_config",
-          "slug": "load-config",
-          "kind": "函数",
-          "ts": "loadConfig",
-          "summary": "从 TOML 或 JSON 文件读取并解析 `EngineConfig`。"
+          "summary": "默认只使用进程内存；formation 显式启用官方经历及可选模型整理。"
         },
         {
           "name": "resolve_config",

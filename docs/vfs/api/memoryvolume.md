@@ -10,9 +10,9 @@ title: MemoryVolume · BestVFS API
 
 > 源码说明：An in-memory file tree with content-based versions. Share an instance only within one trust domain.
 
-**类** · 分组：**存储与数据源卷** · Python：`from best_vfs import MemoryVolume` · TypeScript：`import { MemoryVolume } from "best-vfs"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L194) · [返回 API 总览](../api)
+**类** · 分组：**存储与数据源卷** · Python：`from best_vfs import MemoryVolume` · TypeScript：`import { MemoryVolume } from "best-vfs"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L193) · [返回 API 总览](../api)
 
-## 构造参数（[源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L202)）
+## 构造参数（[源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/volumes.py#L201)）
 
 | 参数 | 类型 | 传递方式 | 默认值 |
 | --- | --- | --- | --- |

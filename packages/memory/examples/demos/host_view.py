@@ -11,9 +11,9 @@ from best_memory import (
     Source,
     SourceRef,
     SpaceRef,
-    assemble,
     builtin_registry,
-    load_config,
+    BestMemory,
+    resolve_config,
 )
 from best_memory.ports import AccessResolver
 from best_memory.runtime import EmptyConfig
@@ -68,7 +68,7 @@ async def main():
         PluginSpec("host.workspace", 1, "view", EmptyConfig), lambda cfg: WorkspaceStrategy()
     )
     registry.add("host.access", "access", EmptyConfig, lambda cfg: WorkspaceAccess())
-    config = load_config(Path(__file__).resolve().parents[1] / "configs/default.toml")
+    config = resolve_config(config_file=Path(__file__).resolve().parents[1] / "configs/default.toml", environ={})
     config = replace(
         config,
         bindings=config.bindings
@@ -89,7 +89,7 @@ async def main():
     spaces = frozenset({personal, a.private, a.shared, b.private, b.shared})
     writer = AccessContext("tenant", "principal", spaces, spaces)
     grants = ReadScope("tenant", "principal", spaces)
-    async with assemble(config, registry) as runtime:
+    async with BestMemory(config, registry) as runtime:
         episodes = set()
         for space in spaces:
             source = Source(SourceRef(space, "inline", "one", "1"), {}, "principal", None, f"report {space.space_id}")
