@@ -111,6 +111,26 @@ def request(args):
     return selection
 
 
+def frozen_source_trees(root, selection):
+    """Bind the freeze to files from the SDK actually running the candidate."""
+    git = ["git", "-C", str(root)]
+    if selection.get("runtime") == "ts":
+        paths = {"sdk_tree": "./typescript", "vfs_tree": "../vfs/typescript"}
+    else:
+        source = "./python/src" if (root / "python/src").is_dir() else "./src"
+        paths = {"sdk_tree": source}
+    paths["factory_tree"] = "./examples"
+    return {name: subprocess.check_output([*git, "rev-parse", f"HEAD:{path}"], text=True).strip()
+            for name, path in paths.items()}
+
+
+def verify_frozen_assembly(assembly):
+    if guard := active_freeze():
+        _, frozen = guard
+        if fingerprint(assembly) != frozen["assembly_sha256"]:
+            raise ValueError("Runtime plugin assembly differs from the frozen Advanced manifest")
+
+
 def evaluation(args, selection, *, embedding_sha256=None):
     """记录候选归属和原生预算，独立于历史推荐版的冻结装配。"""
     config = {
@@ -134,16 +154,18 @@ def evaluation(args, selection, *, embedding_sha256=None):
     if shared_advanced and selection.get("runtime") != "ts":
         config["factory_sha256"] = digest(root / "examples/evaluation_candidate.py")
     git = ["git", "-C", str(root)]
-    if subprocess.check_output([*git, "status", "--porcelain", "--", "src", "typescript/src", "benchmarks", "examples"]):
+    clean_paths = ["src", "python/src", "typescript", "benchmarks", "examples"]
+    if selection.get("runtime") == "ts":
+        clean_paths.append("../vfs/typescript")
+    if subprocess.check_output([*git, "status", "--porcelain", "--", *clean_paths]):
         raise ValueError("Configured evaluation requires a clean SDK and runner checkout")
     contract = {"track": CONFIGURED, "schema": 2, "config": config, "config_sha256": fingerprint(config),
                 "commit": subprocess.check_output([*git, "rev-parse", "HEAD"], text=True).strip()}
     if guard := active_freeze():
         freeze_sha, frozen = guard
-        trees = {name: subprocess.check_output([*git, "rev-parse", f"HEAD:{tree}"], text=True).strip()
-                 for name, tree in (("sdk_tree", "src"), ("factory_tree", "examples"))}
+        trees = frozen_source_trees(root, selection)
         endpoint = getattr(args, "base_url", None) or os.environ.get("MODEL_ENDPOINT", "")
-        if (any(frozen[name] != revision for name, revision in trees.items())
+        if (any(frozen.get(name) != revision for name, revision in trees.items())
                 or frozen["endpoint_sha256"] != sha256(endpoint.encode()).hexdigest()
                 or frozen["evaluation"]["config_sha256"] != contract["config_sha256"]):
             raise ValueError("Candidate SDK, factory, shared models or budget differ from the frozen Advanced manifest")
@@ -267,6 +289,7 @@ async def open_candidate(args, selection, embedding, client=None, *, model=None,
             config_file=args.candidate_config,
         )
         async with app:
+            verify_frozen_assembly(app.assembly)
             yield app, model, app.assembly
         return
     factory_source = None
@@ -340,8 +363,5 @@ async def open_candidate(args, selection, embedding, client=None, *, model=None,
         }
         if selection["preset"] == QWEN_PRESET.name:
             assembly.update(preset=info["preset"], preset_version=info["version"])
-        if guard := active_freeze():
-            _, frozen = guard
-            if fingerprint(assembly) != frozen["assembly_sha256"]:
-                raise ValueError("Runtime plugin assembly differs from the frozen Advanced manifest")
+        verify_frozen_assembly(assembly)
         yield app, model, assembly

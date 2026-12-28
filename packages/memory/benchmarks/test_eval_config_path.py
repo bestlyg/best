@@ -3,6 +3,7 @@
 import runpy
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -81,6 +82,21 @@ def test_arena_command_includes_vfs_source_on_pythonpath(tmp_path, panel):
     assert str(tmp_path / "arena-deps") in entries
     if panel == "search":
         assert str(tmp_path / "memoryagentbench-deps") in entries
+
+
+@pytest.mark.parametrize("runtime", ["ts", "python"])
+def test_persona_memos_preserves_explicit_candidate_runtime(monkeypatch, tmp_path, runtime):
+    launch = runpy.run_path(str(Path(__file__).resolve().parents[1] / "scripts" / "eval.py"))["run_matched_memos"]
+    received = []
+    monkeypatch.setenv("BEST_MEMORY_CANDIDATE_RUNTIME", "python" if runtime == "ts" else "ts")
+    monkeypatch.setitem(launch.__globals__, "run", lambda *args, **kwargs: received.append((args, kwargs)))
+    launch(SimpleNamespace(root=tmp_path, output=tmp_path / "out", base_url="https://example.invalid/v1",
+                           candidate_runtime=runtime, candidate_freeze=None, auxiliary_config=None,
+                           memos_worker_pool=None, memos_audit_file=tmp_path / "memos.json",
+                           memos_worker_url=None, memos_resume=False, memos_count=1, memos_skip=0,
+                           memos_answer_no_thinking=False, memos_resume_evaluator_update=False), "test-key")
+    assert received[-1][0][1] == "benchmarks/omni_persona_matched_memos.py"
+    assert received[-1][1]["env"]["BEST_MEMORY_CANDIDATE_RUNTIME"] == runtime
 
 
 def test_dbbench_recorded_database_resolves_fixture_and_user():

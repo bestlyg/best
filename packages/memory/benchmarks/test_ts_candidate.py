@@ -8,6 +8,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 MEMORY_ROOT = Path(__file__).resolve().parents[1]
 if str(MEMORY_ROOT / "benchmarks") not in sys.path:
@@ -199,6 +200,32 @@ class TsCandidateBridgeTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(assembly["engine_runtime"], "typescript")
             self.assertEqual(assembly["preset"], "qwen38-27b")
             self.assertEqual(assembly["preset_version"], "2.0.1")
+
+
+    async def test_frozen_candidate_requires_the_realized_typescript_assembly(self) -> None:
+        from product_baseline import fingerprint
+
+        args = Namespace(candidate_runtime="ts", candidate_preset=None, candidate_config=None,
+                         candidate_factory=candidate.SHARED_ADVANCED_FACTORY, local_archive=True)
+        embedding, model = _FakeEmbeddingAndScorer(), _FakeModel()
+        with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second:
+            selection = candidate.request(args)
+            async with candidate.open_candidate(
+                args, selection, embedding, model=model, storage_root=Path(first),
+            ) as (_, _, measured):
+                self.assertEqual(measured["engine_runtime"], "typescript")
+            frozen = {"assembly_sha256": fingerprint(measured)}
+            with patch.object(candidate, "active_freeze", return_value=("freeze", frozen)):
+                async with candidate.open_candidate(
+                    args, selection, embedding, model=model, storage_root=Path(second),
+                ) as (_, _, current):
+                    self.assertEqual(current, measured)
+                frozen["assembly_sha256"] = fingerprint({**measured, "node_version": "different"})
+                with self.assertRaisesRegex(ValueError, "differs from the frozen"):
+                    async with candidate.open_candidate(
+                        args, selection, embedding, model=model, storage_root=Path(second),
+                    ):
+                        self.fail("The mismatched assembly reached the evaluator")
 
 
 if __name__ == "__main__":
