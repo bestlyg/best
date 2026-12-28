@@ -4,6 +4,7 @@ import type {
   AccessContext,
   ChangeEvent,
   ClaimQuery,
+  CommitReceipt,
   Evidence,
   Expansion,
   Json,
@@ -294,6 +295,12 @@ export interface ProcessorContext {
 export interface SpaceProcessor {
   readonly sourceOnly?: boolean;
   process(context: ProcessorContext): MaybePromise<readonly Revision[]>;
+  run?(
+    engine: unknown,
+    access: AccessContext,
+    space: SpaceRef,
+    name: string,
+  ): Promise<CommitReceipt[]>;
 }
 
 export interface SourceReviewer {

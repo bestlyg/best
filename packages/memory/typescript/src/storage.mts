@@ -310,7 +310,7 @@ export class SQLiteSemanticStore {
         const { space, consumer, expected, next } = offset;
         if (
           this.offset(space, consumer) !== expected ||
-          next !== expected + 1 ||
+          next <= expected ||
           next > this.seq(space) ||
           writes.some((w) => spaceKey(w.row.ref.space) !== spaceKey(space))
         )

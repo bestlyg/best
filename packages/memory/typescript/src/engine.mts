@@ -436,6 +436,26 @@ export class MemoryEngine {
   async runProcessor(access: AccessContext, space: SpaceRef, name: string) {
     return this.request(async () => {
       const processor = this.#processor(name);
+      if (typeof processor.run === "function") {
+        access.requireWrite(space);
+        if (!access.canRead(space))
+          throw new PermissionDenied("Processor requires readable source scope");
+        const consumer = "processor:" + name;
+        const key = JSON.stringify([spaceKey(space), consumer]);
+        const previous = this.#consumers.get(key);
+        let release!: () => void;
+        const pending = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        this.#consumers.set(key, pending);
+        try {
+          if (previous) await previous;
+          return await processor.run(this, access, space, name);
+        } finally {
+          if (this.#consumers.get(key) === pending) this.#consumers.delete(key);
+          release();
+        }
+      }
       return this.#consume(
         access,
         space,
@@ -471,6 +491,29 @@ export class MemoryEngine {
         },
       );
     });
+  }
+  async commitProcessorBatch(
+    access: AccessContext,
+    space: SpaceRef,
+    consumer: string,
+    expected: number,
+    next: number,
+    revisions: readonly Revision[],
+  ): Promise<CommitReceipt[]> {
+    const writes: PreparedWrite[] = [];
+    for (const revision of revisions) {
+      if (spaceKey(revision.record.ref.space) !== spaceKey(space))
+        throw new PermissionDenied("Processor expanded scope");
+      writes.push(await this.#prepare(access, revision));
+    }
+    const receipts = this.store.commit(writes, {
+      space,
+      consumer,
+      expected,
+      next,
+    });
+    for (const receipt of receipts) this.#notify(receipt);
+    return receipts;
   }
   async syncIndex(access: AccessContext, space: SpaceRef) {
     return this.request(async () => {

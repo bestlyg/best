@@ -206,9 +206,11 @@ import {
   ActionLessonCurator,
   ActionObservationExpander,
   ActionTraceRecorder,
+  ActiveSkillRetriever,
   EvidenceFeedback,
   FeedbackLessonProcessor,
   ObservedActionLessonProcessor,
+  WindowedActionSkillProcessor,
 } from "./experience.mjs";
 
 const passthrough = (raw: Record<string, unknown>) => raw;
@@ -455,6 +457,20 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
         new ActionExampleComposer(deps.delegate as EvidenceComposer, {
           replaceSources: true,
           maxExamples: opt<number>(cfg, "maxExamples", "max_examples", 2),
+          maxSkills: opt<number>(cfg, "maxSkills", "max_skills", 0),
+          maxBackgroundCharsWithSkills: opt<number | null>(
+            cfg,
+            "maxBackgroundCharsWithSkills",
+            "max_background_chars_with_skills",
+            null,
+          ),
+          rankByScore: opt<boolean>(cfg, "rankByScore", "rank_by_score", false),
+          allowDirectInsert: opt<boolean>(
+            cfg,
+            "allowDirectInsert",
+            "allow_direct_insert",
+            false,
+          ),
         }),
     )
     .register(
@@ -481,6 +497,55 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
         new ActionExampleComposer(deps.delegate as EvidenceComposer, {
           replaceSources: false,
           maxExamples: opt<number>(cfg, "maxExamples", "max_examples", 2),
+          maxSkills: opt<number>(cfg, "maxSkills", "max_skills", 0),
+          maxBackgroundCharsWithSkills: opt<number | null>(
+            cfg,
+            "maxBackgroundCharsWithSkills",
+            "max_background_chars_with_skills",
+            null,
+          ),
+          rankByScore: opt<boolean>(cfg, "rankByScore", "rank_by_score", false),
+          allowDirectInsert: opt<boolean>(
+            cfg,
+            "allowDirectInsert",
+            "allow_direct_insert",
+            false,
+          ),
+        }),
+    )
+    .register(
+      {
+        pluginId: "action.skill_window.processor",
+        port: "processor",
+        validate: passthrough,
+        requires: ["model"],
+      },
+      (cfg, deps) =>
+        new WindowedActionSkillProcessor(deps.model as Model, {
+          windowSize: opt<number>(cfg, "windowSize", "window_size", 5),
+          maxSkills: opt<number>(cfg, "maxSkills", "max_skills", 3),
+          maxTraceChars: opt<number>(cfg, "maxTraceChars", "max_trace_chars", 1600),
+          maxObservationChars: opt<number>(
+            cfg,
+            "maxObservationChars",
+            "max_observation_chars",
+            140,
+          ),
+          maxSkillChars: opt<number>(cfg, "maxSkillChars", "max_skill_chars", 900),
+          requireOutcome: opt<boolean>(cfg, "requireOutcome", "require_outcome", true),
+        }),
+    )
+    .register(
+      {
+        pluginId: "action.skills.active",
+        port: "retriever",
+        validate: passthrough,
+        requires: ["store"],
+      },
+      (cfg, deps) =>
+        new ActiveSkillRetriever(deps.store as SQLiteSemanticStore, {
+          maxSkills: opt<number>(cfg, "maxSkills", "max_skills", 3),
+          baseScore: opt<number>(cfg, "baseScore", "base_score", 0.65),
         }),
     )
     .register(

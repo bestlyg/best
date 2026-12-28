@@ -54,6 +54,8 @@
     "action.example.keep_sources",
     "action.observations.expand",
     "feedback.lesson.processor",
+    "action.skill_window.processor",
+    "action.skills.active",
 ]
 "retrieval.mts" = [
     "recall.pipeline",
@@ -196,7 +198,3 @@
 "text.mts" = [
     "overflow.excerpt",
 ]
-
-[pending]
-processor = ["action.skill_window.processor"]
-retriever = ["action.skills.active"]
