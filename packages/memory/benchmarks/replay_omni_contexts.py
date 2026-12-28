@@ -276,15 +276,25 @@ def verified_candidate_dialogue_context(receipt, row, spec, budget):
     return context
 
 
-def closed_history_rows(document, units):
-    """只读取原冻结 LoCoMo 开发题单中已完整落盘的历史。"""
-    protocol = document["protocol"]
+def supports_closed_history_replay(protocol):
+    """冻结的开发归档可在其他历史尚未完成时独立复核整份历史。"""
     screen = protocol.get("screening", {})
-    if (protocol["kind"] != "locomo" or protocol["split"] != "dev"
-            or protocol.get("native_answer_archive") != runner.NATIVE_ANSWER_ARCHIVE
-            or not screen.get("all_development_histories") or screen.get("formal") is not False):
-        raise ValueError("History replay requires a frozen LoCoMo development archive")
-    planned = list(map(tuple, screen["units"]))
+    if (protocol["split"] != "dev" or screen.get("formal") is not False
+            or protocol.get("native_answer_archive") != runner.NATIVE_ANSWER_ARCHIVE):
+        return False
+    if protocol["kind"] == "locomo":
+        return screen.get("all_development_histories") is True
+    return protocol["kind"] == "longmemeval-s" and screen.get("tier") == "dev-pool"
+
+
+def closed_history_rows(document, units):
+    """只读取冻结开发题单中已经完整落盘的历史。"""
+    protocol = document["protocol"]
+    if not supports_closed_history_replay(protocol):
+        raise ValueError("History replay requires a frozen dialogue development archive")
+    planned = list(map(tuple, protocol["screening"]["units"]))
+    if protocol["kind"] == "longmemeval-s" and len({case for case, _ in planned}) != len(planned):
+        raise ValueError("LongMemEval-S requires one question per frozen history")
     units = list(map(tuple, units))
     cases = {case for case, _ in units}
     if (not units or len(set(planned)) != len(planned) or len(planned) != protocol["questions"]
@@ -342,6 +352,9 @@ async def replay_rows(doc, panels, dataset, omni, archive, selection_max_tokens=
                 or protocol["evidence_isolation"] != isolation or panel.get("evidence_isolation") != isolation
                 or list(map(tuple, panel["panels"]["dev"])) != units):
             raise ValueError("Complete dialogue development histories differ from the original split")
+    elif closed_units is not None and protocol["kind"] == "longmemeval-s":
+        dev_cases = {case for case, _ in json.loads(panels.read_bytes())["panels"]["dev"]}
+        data = list(runner.cases(protocol["kind"], [row for row in raw if row["question_id"] in dev_cases]))
     else:
         data = list(runner.cases(protocol["kind"], raw))
     if "screening" in protocol:

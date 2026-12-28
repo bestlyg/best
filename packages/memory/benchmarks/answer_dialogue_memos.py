@@ -21,13 +21,16 @@ from configured_candidate import CONFIGURED, assembly_stats
 from generation_gate import GenerationGate
 from generation_transport import GENERATION_TRANSPORT
 from local_evaluation import write_json
-from omni_dialogue import NATIVE_ANSWER_ARCHIVE, cases, digest, load_omni
+from omni_dialogue import cases, digest, load_omni
 from omni_persona_matched_memos import GATEWAY_AUDIT, audit_tail, verified_gateway_calls
 from product_baseline import MODEL, fingerprint
 from project_sota import MEMOS, shared_environment, verdict
 from product_compare import MemOSMemory
 from qdrant_readiness import STORAGE_AUDIT, record_storage, storage_verified
-from replay_omni_contexts import closed_history_rows, replay_rows, verified_candidate_dialogue_context, verify_shared_models
+from replay_omni_contexts import (
+    closed_history_rows, replay_rows, supports_closed_history_replay, verified_candidate_dialogue_context,
+    verify_shared_models,
+)
 from screen_sampling_audit import verify_dialogue_draw
 from speed_policy import SpeedPolicy
 
@@ -84,8 +87,7 @@ async def frozen_inputs(args, *, reuse=False, prefetch=False):
         if type(history_offset) is not int or history_offset < 0:
             raise ValueError("Expected a nonnegative history offset")
         selected_units = whole_history_slice(units, history_offset, args.count)
-        if (protocol["kind"] == "locomo" and protocol.get("native_answer_archive") == NATIVE_ANSWER_ARCHIVE
-                and screen.get("all_development_histories")):
+        if supports_closed_history_replay(protocol):
             closed_units = selected_units
         elif not prefetch and len(document["rows"]) != len(units):
             raise ValueError("Scoring a history slice requires a completed development receipt")
@@ -93,7 +95,7 @@ async def frozen_inputs(args, *, reuse=False, prefetch=False):
         selected_units = units[:args.count]
     if snapshot is not None:
         if prefetch or reuse or closed_units is None:
-            raise ValueError("Candidate snapshots require fresh scoring of complete LoCoMo development histories")
+            raise ValueError("Candidate snapshots require fresh scoring of complete development histories")
         current = json.loads(args.source.read_bytes())
         if (current["protocol"] != protocol or current.get("candidate_assembly") != document.get("candidate_assembly")
                 or closed_history_rows(current, closed_units) != closed_history_rows(document, closed_units)):
@@ -112,14 +114,15 @@ async def frozen_inputs(args, *, reuse=False, prefetch=False):
     rows = {(r["case"], r["index"]): r for r in document["rows"]}
     histories, questions = {}, {}
     raw = json.loads(args.dataset.read_bytes())
-    if prefetch:
+    longmem_development = protocol["kind"] == "longmemeval-s" and (prefetch or closed_units is not None)
+    if prefetch or longmem_development:
         panel = json.loads(args.panels.read_bytes())
         full_units = list(map(tuple, panel["panels"]["dev"]))
     if screen.get("all_development_histories"):
         from omni_dialogue import all_development_dialogues
 
         data, _, isolation = all_development_dialogues(raw, protocol["seed"])
-    elif prefetch and protocol["kind"] == "longmemeval-s":
+    elif longmem_development:
         development_cases = {case for case, _ in full_units}
         # 抽样复核和竞品准备都会读取历史。只保留冻结开发池，避免触及留出历史。
         data = list(cases(protocol["kind"], [row for row in raw if row["question_id"] in development_cases]))

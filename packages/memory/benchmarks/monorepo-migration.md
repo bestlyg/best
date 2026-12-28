@@ -748,6 +748,10 @@ python3 benchmarks/native_slice_ledger.py --coverage --paired-test --missing-pai
 只读核验器统一按归档实际 SQLite 文件选读，TypeScript 保留原生 Unicode 引用键、业务有效区间与文件正文摘要校验。24 上的待评分入口先加载冻结的 Omni 依赖，使用 Hugging Face Hub 0.36.0，复用正在生成的候选归档。候选、题单、取证预算和原生判分入口均沿用冻结版本。预检回执 `ts-longmemeval-memos-control-preflight.GprtJKA1/verified.json` SHA-256 为 `240101f879d112df26894a86e396af95880fef0566759a8b56db8737ed570e7b`。
 
 
+LongMemEval-S 现可在 120 题候选归档尚未全部完成时，按原冻结顺序独立复核已经完整落盘的历史。24 取第一份带原生出站查询证明且候选全部落盘的分片，即零基偏移 10 起的五份公开开发历史。两轮预检均得到 **4/5** 个可配对上下文。另 1 份缺少通过核验的 TypeScript 入模正文，保留在计划分母。范围只随历史归档与原生检索可用性决定，评分继续使用同一模型和原生协议。
+
+`ts-longmemeval-verified-history-slice.2St70LPc/candidate-snapshot.json` SHA-256 为 `ce56a67ddb445342f25449689c068b6beac073819572f3e8276b7d5945a58a5f`，`pair-plan.json` 为 `e7a9f9de135e8e42fe4f88cc9cbbf990f5b9858544de6f73eea827c61bb147ab`。4 对同环境原生作答已启动，独立判分复核按原快照排队。
+
 #### LoCoMo 原生竞品取证与评分预检
 
 24 对冻结的 **1,307** 道公开开发题完成对照输入预检。两份完整历史的 **330** 条 Counterparts Conan 检索通过原始会话、写入模型、向量库和实际 Conan 查询摘要校验。既有 MemOS 检索覆盖 **1,307** 道题，缺少出站查询证明。两类对照按各自回执结算。离线预检 `ts-locomo-control-preflight.VNt5eulW/verified.json` SHA-256 为 `e4d53a8ba0976403fc9514600823aafb719be0e8a0dfc4600a0b3c5cbcce620a`。

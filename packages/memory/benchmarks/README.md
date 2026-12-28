@@ -204,7 +204,7 @@ PYTHONPATH="src:benchmarks:$B/omni-deps" "$B/omni-venv/bin/python" -P benchmarks
 
 新采集的 `retrieval.json` 通过 `memos_recall_input` 声明查询收件协议。评估器从实际发给 `/product/search` 的 HTTP 请求读取查询，以 UTF-8 的 SHA-256 和该历史的 cube 核对冻结题单，保存逐题 `recall_query_sha256`。离线复核和前置检索复用会用官方问题重算并检查该摘要。历史归档继续按其原有历史、题序及收件证明复核，缺少该标记的批次未采集实际 HTTP 查询摘要。
 
-已有完整开发归档时，可用 `--history-offset` 将不同历史分配给各自的原生 worker。在 LongMemEval-S 中每份历史一道题，`--history-offset 5 --count 5` 运行第 6 至第 10 份。多题历史需要让 `--count` 覆盖完整选中的历史，入口会拒绝截断历史的范围。各组使用同一归档、同一共享模型准入目录和独立输出，保留历史偏移与题序摘要。离线复核需传相同偏移和题数。此参数用于已经完成的开发归档，不适用于提前检索。
+已有完整开发归档时，可用 `--history-offset` 将不同历史分配给各自的原生 worker。在 LongMemEval-S 中每份历史一道题，`--history-offset 5 --count 5` 运行第 6 至第 10 份。多题历史需要让 `--count` 覆盖完整选中的历史，入口会拒绝截断历史的范围。各组使用同一归档、同一共享模型准入目录和独立输出，保留历史偏移与题序摘要。离线复核需传相同偏移和题数。评分可对已经完整落盘的冻结历史单独启动，其他历史可以继续归档。使用 `--source-snapshot` 固定候选历史，并用 `--require-query-provenance` 校验原生检索。
 
 对已经归档候选、仍在运行原生 MemOS 检索的批次，可用 `audit_dialogue_retrieval.py` 复核已落盘前缀。`FROZEN_SDK` 指向原运行的检出，脚本可以取自较新检出。沿用上面的冻结输入，将 `--count` 设为原计划数，`--retrieval` 指向运行中的 `retrieval.json`，`--output` 指向新的目录。
 

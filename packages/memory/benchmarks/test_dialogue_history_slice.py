@@ -7,7 +7,8 @@ from types import SimpleNamespace
 import pytest
 
 import answer_dialogue_memos as memos
-from answer_dialogue_memos import NATIVE_ANSWER_ARCHIVE, whole_history_slice
+from answer_dialogue_memos import whole_history_slice
+from omni_dialogue import NATIVE_ANSWER_ARCHIVE
 from replay_omni_contexts import closed_history_rows
 
 
@@ -43,7 +44,7 @@ def test_closed_history_replay_keeps_the_frozen_draw_and_requires_every_selected
         closed_history_rows(partial, [units[2], units[0]])
     with pytest.raises(ValueError, match="completely archived"):
         closed_history_rows({**partial, "rows": [first, first, third]}, requested_a)
-    with pytest.raises(ValueError, match="frozen LoCoMo development archive"):
+    with pytest.raises(ValueError, match="frozen dialogue development archive"):
         closed_history_rows({**partial, "protocol": {**protocol, "split": "holdout"}}, requested_a)
 
 
@@ -189,3 +190,18 @@ def test_native_attribution_accepts_appended_histories_and_rejects_changed_evide
     snapshot.write_text("{}")
     with pytest.raises(ValueError, match="snapshot differs from its digest"):
         native_rows(tmp_path, "grown-candidate", protocol, candidate_document=candidate)
+
+
+
+def test_longmemeval_history_slice_can_skip_a_history_still_being_archived():
+    units = [("a", "0"), ("b", "0"), ("c", "0"), ("d", "0")]
+    protocol = {"kind": "longmemeval-s", "split": "dev", "native_answer_archive": NATIVE_ANSWER_ARCHIVE,
+                "questions": len(units), "screening": {"formal": False, "tier": "dev-pool", "units": units}}
+    rows = [{"case": case, "index": index} for case, index in units]
+    archive = {"protocol": protocol, "rows": [rows[0], rows[2], rows[3]]}
+    assert closed_history_rows(archive, whole_history_slice(units, 2, 2)) == rows[2:]
+    with pytest.raises(ValueError, match="completely archived"):
+        closed_history_rows(archive, whole_history_slice(units, 1, 2))
+    protocol["screening"]["units"] = [*units[:3], ("c", "1")]
+    with pytest.raises(ValueError, match="one question per frozen history"):
+        closed_history_rows(archive, units[2:])
