@@ -667,6 +667,10 @@ python3 benchmarks/native_slice_ledger.py --coverage --paired-test --missing-pai
 
 原生试验目录为 `ts-infbench-tree-source-excerpts-screen.VvnFzYkr`。离线独立复核见 `ts-infbench-source-excerpts-verified.chrThOVz/verified.json`，原始计划 `plan.json` SHA-256 为 `6d10095c7459adddde0030995427e8e337edbd0130fef2437f05fd18047540f7`，`native.json` 为 `93de64a19517545062f5b6753effd79398d689bc50cef7a399a71e92cd9331c0`。八份开发历史的复测目录为 `ts-infbench-source-excerpts-transfer.Sa4CCLnH`。
 
+按同一冻结散列顺序取后续八份历史，用同一摘录规则和原生评估协议重答。**8/8** 对共同有效，离线复核重新构建 **16** 份入模请求并逐份复算原生判分。平均 F1 **44.06%→45.59%**，增加 **1.53** 个百分点，逐题 **4 胜、0 平、4 负**。入模字符范围分别为 **28,105–45,145** 和 **47,869–47,997**。摘要树的 **7/8** 个回答和摘录方案的 **8/8** 个回答到达同一生成上限。八份历史的平均收益低于首轮四份历史。
+
+`ts-infbench-source-excerpts-transfer.Sa4CCLnH/verified.json` 的 SHA-256 为 `c2bb5049d75e94da462be858b8f6b73362f78acbd778e5bf87063f983e17abd0`，同目录的 `plan.json` 为 `43beab78ce41cd33f751dc4bd2db1cc6ffedc81f7451c635640c228738e8a307`，`native.json` 为 `273ef53c37f5dd8a24780c5d39cfde060b4bddf80a8aec3cf5cc8a061f3a95a9`。
+
 #### InfBench 第 5 题原文摘录与原生 MemOS 配对
 
 在 `50f0d98` 上通过正式评估入口选择 `ts-ordered-tree-with-excerpts`。离线核对确认这个入口逐字复现前述四份公开开发历史中的摘录交付。配对按原 100 题冻结开发题序取第 5 题，两臂共享 Qwen、160 条检索上限、48,000 字符交付预算、1,200 token 作答上限和原生裁判。候选用有序摘要及来源原文开头重新构建交付，沿用原生作答提示词。
@@ -676,7 +680,7 @@ python3 benchmarks/native_slice_ledger.py --coverage --paired-test --missing-pai
 | TypeScript 摘要树加原文摘录 | 51.66% | 38.89% | 76.92% | 47,999 | `length` |
 | 原生 MemOS OSS | 18.18% | 11.11% | 50.00% | 47,967 | `stop` |
 
-**1/1** 对共同有效，摘录方案高 **33.48** 个百分点。独立复核重建两臂的实际入模并逐份复算两次原生判分。当前结论限于这道公开开发题与该配置。第 **6–8** 题以同一策略按原冻结题序排队，待对应检索落盘。八份开发历史的摘要树内部复测继续运行。
+**1/1** 对共同有效，摘录方案高 **33.48** 个百分点。独立复核重建两臂的实际入模并逐份复算两次原生判分。当前结论限于这道公开开发题与该配置。第 **6–8** 题以同一策略按原冻结题序排队，待对应检索落盘。八份开发历史的摘要树内部复测已完成。
 
 回执目录 `ts-infbench-native-window05-excerpts.RDOiIqrN` 中 `verified-inputs.json` 的 SHA-256 为 `b2793716f16f1081311752987643a959aa4521c2b001041997e1775996bc576a`，`infbench.json` 为 `bf50f35957492a72c4c56e4b2eb9774f73e1b2cc5f8e56372283772a531b7c7f`，`independent-native.json` 为 `f152f225db552cfb794389ea55a3bc8cd05d8e6325d243ec7a53f1f0b2e54aca`。后续三题队列为 `ts-infbench-native-window06-08-excerpts.l57Iyydp`。
 
