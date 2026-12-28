@@ -694,6 +694,10 @@ python3 benchmarks/native_slice_ledger.py --coverage --paired-test --missing-pai
 
 `ts-infbench-native-window06-fixed.3dY1BjOa/independent-native.json` SHA-256 为 `80d3a901aaad47cbc4c659d8a375f30d7676354c0d3e115a47593022aa1c583d`，同目录 `infbench.json` 为 `e791fe111f6dc3885f8b46d0856cc57621c9615254be763238b4e6789178f25b`。第 7–8 题队列为 `ts-infbench-native-window07-08-fixed.mHY4ZcDe`。
 
+第 **7–8** 题同批取得 **1/2** 个共同有效配对，独立复算 **3** 个原生分数。第 **8** 题的 TypeScript 摘要树加摘录 **F1 39.44%**，MemOS OSS **0%**，相差 **+39.44** 个百分点。第 **7** 题候选在形成时报错，MemOS OSS 的单侧 F1 为 **14.37%**。回放第 7 题已保存的 **10** 个摘要响应后，下一次摘要输入长 **34,758** 字符，归档中无该次响应。已在独立目录按原协议恢复第 7 题，保留已有的第 8 题有效配对。
+
+`ts-infbench-native-window07-08-fixed.mHY4ZcDe/independent-native.json` SHA-256 为 `b0daaaae5effc2781ab0b364c6d7bf2cf9171b03f53bc7f2ddaa1e8c75d6a3ff`。形成回放 `ts-infbench-formation-diagnosis-window07.SLzZAkL5/verified.json` 为 `a33be540848e5b1e68a77bb168b6bc882bd9e27d4e3a834b582bb93f6a3ab5e4`。恢复目录为 `ts-infbench-window07-formation-resume.ixniKIev`。
+
 #### InfBench 首题形成恢复
 
 原冻结首题在 TypeScript `c78836a` 的原生对照中登记为形成失败。用同一分块依赖和保存的 **88** 个摘要请求及响应离线复放，复现了来源顺序校验错误。SDK 读取证据时先提供节点直接引用的来源，再提供父节点派生的来源。摘要合并跨越原始块和已形成摘要节点时，节点内的来源遍历顺序可偏离原始输入顺序。
@@ -723,6 +727,12 @@ python3 benchmarks/native_slice_ledger.py --coverage --paired-test --missing-pai
 当前批次组 **137** 的 **8/8** 位旅行者已通过独立复判。TypeScript 对 Hy-Memory 的原生 **PS 为 12.50% 对 0%**，**SPS 为 87.50% 对 93.75%**，**SR 均为 0%**。复核双方 **16** 项官方判分及 **51** 次实际网关响应。`ts-travel-shard-merger-verification.KZat3pkB/screened-native-checkpoints/shard-01-50fcb74b90f0.json` 的 SHA-256 为 `1eeb06e50baf25b46887649091691da269ce99448f13e5beaf0d5358950699da`。
 
 组 70 的同设置补跑已结束，**0/7** 位旅行者共同有效。Hy-Memory 的最后一个请求用完 **32,768** token 上限，回执记录的终止原因为 `length`，正文及工具调用均为空。该次结果 `ts-travel-native-frozen-retry-shard00.3r61aaio/shard-00/travel.json` 的 SHA-256 为 `6a283018ef8dc18c4b66a8e201085944e2e8adee6f14886457542d5479e1fe33`。实验分支 `7b2b339` 为两臂提供可选的一次同请求补发，保持原始模板、生成参数与工具。新分片使用原冻结 TypeScript SDK、VFS 和工厂树，在干净的适配器提交 `2d47847` 上运行。队列为 `ts-travel-empty-length-retry-clean-group70.mQ1CbHcA`。
+
+### MemoryArena Search 共享生成限流
+
+Search 原生入口将 Agent、官方裁判和 TypeScript SDK 的模型调用接入同一个共享限流。参考原队列冻结的公开开发池、`2026-W52` 轮换和 `qwen38-27b@2.0.1` 预设，在保留 `950d17e` SDK、VFS、工厂树的干净运行器 `0dd3f12` 上开始与原生 BM25 配对。计划 **110 组**。首个网关快照有 **11/11** 个请求正常返回，当时的共享上限为 **2** 个在途请求。题单、答题模板、原生裁判与取证预算沿用原计划。
+
+`ts-memoryarena-search-gated-dev.v7vDw12b/generation-gate-verified.json` 的 SHA-256 为 `c04ec228b2ec3b95eb7b02b7476d609e27e90524e970ad25640037ad78798f73`。原队列在发起评分前完成交接。Math 与 Physics 的冻结批次继续等待原有前置进程和新 Search 批次结算，调度目录为 `ts-memoryarena-reasoning-frozen-queue.DM6n1443`。
 
 ### TypeScript Shopping 组 72 候选恢复
 
