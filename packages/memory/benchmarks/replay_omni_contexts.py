@@ -276,7 +276,29 @@ def verified_candidate_dialogue_context(receipt, row, spec, budget):
     return context
 
 
-async def replay_rows(doc, panels, dataset, omni, archive, selection_max_tokens=None, *, local_receipt=None):
+def closed_history_rows(document, units):
+    """只读取原冻结 LoCoMo 开发题单中已完整落盘的历史。"""
+    protocol = document["protocol"]
+    screen = protocol.get("screening", {})
+    if (protocol["kind"] != "locomo" or protocol["split"] != "dev"
+            or protocol.get("native_answer_archive") != runner.NATIVE_ANSWER_ARCHIVE
+            or not screen.get("all_development_histories") or screen.get("formal") is not False):
+        raise ValueError("History replay requires a frozen LoCoMo development archive")
+    planned = list(map(tuple, screen["units"]))
+    units = list(map(tuple, units))
+    cases = {case for case, _ in units}
+    if (not units or len(set(planned)) != len(planned) or len(planned) != protocol["questions"]
+            or units != [key for key in planned if key[0] in cases]):
+        raise ValueError("History replay requires entire histories in the frozen question order")
+    recorded = {(row["case"], row["index"]): row for row in document["rows"]}
+    if (len(recorded) != len(document["rows"]) or not recorded.keys() <= set(planned)
+            or not set(units) <= recorded.keys()):
+        raise ValueError("Selected history has not been completely archived")
+    return [recorded[key] for key in units]
+
+
+async def replay_rows(doc, panels, dataset, omni, archive, selection_max_tokens=None, *, local_receipt=None,
+                      closed_units=None):
     """在各自入口完成面板核对后，共用原文重建、官方请求指纹和判分重放。"""
     protocol = doc["protocol"]
     names = protocol["profiles"]
@@ -307,8 +329,9 @@ async def replay_rows(doc, panels, dataset, omni, archive, selection_max_tokens=
             )
             or protocol["omni_commit"] != runner.OMNI_REVISION or protocol["everos"]
             or protocol["dataset"] != runner.digest(dataset)
-            or len(doc["rows"]) != protocol["questions"]):
+            or (closed_units is None and len(doc["rows"]) != protocol["questions"])):
         raise ValueError("Expected a complete panel and matching frozen dialogue runner and dataset")
+    rows = doc["rows"] if closed_units is None else closed_history_rows(doc, closed_units)
     raw = json.loads(dataset.read_bytes())
     case_order = None
     if protocol.get("screening", {}).get("all_development_histories"):
@@ -348,7 +371,7 @@ async def replay_rows(doc, panels, dataset, omni, archive, selection_max_tokens=
     valid = contexts_checked = grades = judge_failures = selections = calls = digest_only = 0
     archive_contexts = 0
     local_storage = protocol.get("evaluation", {}).get("config", {}).get("candidate", {}).get("storage")
-    for row in doc["rows"]:
+    for row in rows:
         question = questions[row["case"], row["index"]]
         if mode and any(
             key in row["arms"][CONFIGURED]

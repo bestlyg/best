@@ -21,13 +21,13 @@ from configured_candidate import CONFIGURED, assembly_stats
 from generation_gate import GenerationGate
 from generation_transport import GENERATION_TRANSPORT
 from local_evaluation import write_json
-from omni_dialogue import cases, digest, load_omni
+from omni_dialogue import NATIVE_ANSWER_ARCHIVE, cases, digest, load_omni
 from omni_persona_matched_memos import GATEWAY_AUDIT, audit_tail, verified_gateway_calls
 from product_baseline import MODEL, fingerprint
 from project_sota import MEMOS, shared_environment, verdict
 from product_compare import MemOSMemory
 from qdrant_readiness import STORAGE_AUDIT, record_storage, storage_verified
-from replay_omni_contexts import replay_rows, verified_candidate_dialogue_context, verify_shared_models
+from replay_omni_contexts import closed_history_rows, replay_rows, verified_candidate_dialogue_context, verify_shared_models
 from screen_sampling_audit import verify_dialogue_draw
 from speed_policy import SpeedPolicy
 
@@ -64,7 +64,8 @@ def add_answer_jobs(parser):
 
 async def frozen_inputs(args, *, reuse=False, prefetch=False):
     """从完整原生回执冻结开发题前缀，验证 SDK 实际交付和共享模型调用。"""
-    source = args.source.read_bytes()
+    snapshot = getattr(args, "source_snapshot", None)
+    source = (snapshot or args.source).read_bytes()
     document = json.loads(source)
     protocol = document["protocol"]
     screen = protocol.get("screening", {})
@@ -78,17 +79,28 @@ async def frozen_inputs(args, *, reuse=False, prefetch=False):
     units = [tuple(unit) for unit in screen["units"]]
     check_arm_order(protocol["arm_order"], document["rows"], units, protocol["seed"], names)
     history_offset = getattr(args, "history_offset", None)
+    closed_units = None
     if history_offset is not None:
         if type(history_offset) is not int or history_offset < 0:
             raise ValueError("Expected a nonnegative history offset")
-        if not prefetch and len(document["rows"]) != len(units):
-            raise ValueError("Scoring a history slice requires a completed development receipt")
         selected_units = whole_history_slice(units, history_offset, args.count)
+        if (protocol["kind"] == "locomo" and protocol.get("native_answer_archive") == NATIVE_ANSWER_ARCHIVE
+                and screen.get("all_development_histories")):
+            closed_units = selected_units
+        elif not prefetch and len(document["rows"]) != len(units):
+            raise ValueError("Scoring a history slice requires a completed development receipt")
     else:
         selected_units = units[:args.count]
+    if snapshot is not None:
+        if prefetch or reuse or closed_units is None:
+            raise ValueError("Candidate snapshots require fresh scoring of complete LoCoMo development histories")
+        current = json.loads(args.source.read_bytes())
+        if (current["protocol"] != protocol or current.get("candidate_assembly") != document.get("candidate_assembly")
+                or closed_history_rows(current, closed_units) != closed_history_rows(document, closed_units)):
+            raise ValueError("Candidate snapshot differs from the live history archive")
     if not prefetch:
         await replay_rows(document, args.panels, args.dataset, args.omni, args.published_archive,
-                          local_receipt=args.source)
+                          local_receipt=args.source, closed_units=closed_units)
         if protocol.get("native_answer_archive"):
             assembly_stats(document)
     manifest = args.source.parent / "auxiliary/manifest.json"
@@ -661,6 +673,7 @@ if __name__ == "__main__":
     for name in ("source", "panels", "dataset", "omni", "output", "auxiliary-config", "generation-gate"):
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--published-archive", type=Path)
+    parser.add_argument("--source-snapshot", type=Path, help="Frozen candidate receipt bytes for a complete history slice")
     parser.add_argument("--count", type=int, required=True)
     parser.add_argument("--history-offset", type=int,
                         help="Prefetch or score whole development histories starting at this offset (including explicit 0)")
@@ -684,6 +697,8 @@ if __name__ == "__main__":
     sources.add_argument("--reanswer-incomplete-from", type=Path, help="Reanswer both arms on missing original pairs with verified contexts")
     add_answer_jobs(parser)
     args = parser.parse_args()
+    if args.source_snapshot and (args.history_offset is None or not args.require_query_provenance):
+        parser.error("Candidate snapshots require a complete history slice and verified native retrieval")
     if args.require_query_provenance and not args.prefetched_retrieval:
         parser.error("--require-query-provenance requires --prefetched-retrieval")
     archived_source = args.reuse_memos_from or args.prefetched_retrieval or args.reanswer_incomplete_from

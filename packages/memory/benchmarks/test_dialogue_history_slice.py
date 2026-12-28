@@ -1,6 +1,14 @@
+import asyncio
+from dataclasses import asdict
+from hashlib import sha256
+import json
+from types import SimpleNamespace
+
 import pytest
 
-from answer_dialogue_memos import whole_history_slice
+import answer_dialogue_memos as memos
+from answer_dialogue_memos import NATIVE_ANSWER_ARCHIVE, whole_history_slice
+from replay_omni_contexts import closed_history_rows
 
 
 def test_whole_history_slice_preserves_interleaved_frozen_order():
@@ -12,3 +20,75 @@ def test_whole_history_slice_preserves_interleaved_frozen_order():
         whole_history_slice(units, 0, 3)
     with pytest.raises(ValueError, match='slice exceeds'):
         whole_history_slice(units, 3, 1)
+
+
+
+def test_closed_history_replay_keeps_the_frozen_draw_and_requires_every_selected_question():
+    units = [("a", "0"), ("b", "0"), ("a", "1"), ("b", "1")]
+    protocol = {"kind": "locomo", "split": "dev", "native_answer_archive": NATIVE_ANSWER_ARCHIVE, "questions": 4,
+                "screening": {"all_development_histories": True, "formal": False, "units": units}}
+    first, second, third, fourth = [{"case": case, "index": index} for case, index in units]
+    partial = {"protocol": protocol, "rows": [first, third, second]}
+    requested_a = whole_history_slice(units, 0, 2)
+    requested_b = whole_history_slice(units, 1, 2)
+
+    assert closed_history_rows(partial, requested_a) == [first, third]
+    complete = {**partial, "rows": [first, third, second, fourth]}
+    assert closed_history_rows(complete, requested_a) == [first, third]
+    with pytest.raises(ValueError, match="completely archived"):
+        closed_history_rows(partial, requested_b)
+    with pytest.raises(ValueError, match="frozen question order"):
+        closed_history_rows(partial, [units[0]])
+    with pytest.raises(ValueError, match="frozen question order"):
+        closed_history_rows(partial, [units[2], units[0]])
+    with pytest.raises(ValueError, match="completely archived"):
+        closed_history_rows({**partial, "rows": [first, first, third]}, requested_a)
+    with pytest.raises(ValueError, match="frozen LoCoMo development archive"):
+        closed_history_rows({**partial, "protocol": {**protocol, "split": "holdout"}}, requested_a)
+
+
+def test_candidate_snapshot_scores_the_same_complete_history_after_archive_growth(tmp_path, monkeypatch):
+    units = [("a", "0"), ("b", "0"), ("a", "1"), ("b", "1")]
+    source = tmp_path / "locomo.json"
+    snapshot = tmp_path / "candidate-snapshot.json"
+    dataset = tmp_path / "data.json"
+    dataset.write_text("[]")
+    manifest = tmp_path / "auxiliary" / "manifest.json"
+    manifest.parent.mkdir()
+    spec = memos.AuxiliaryModels.load(memos.DEFAULT_PATH)
+    manifest.write_text(json.dumps({"configuration": asdict(spec)}))
+    protocol = dict.fromkeys(("answer_thinking", "judge_thinking", "answer_max_tokens", "judge_max_tokens",
+                              "omni_commit", "seed"), "fixture")
+    protocol.update(
+        kind="locomo", model=memos.MODEL, split="dev", profiles=[memos.CONFIGURED], arm_order="fixture",
+        native_answer_archive=NATIVE_ANSWER_ARCHIVE, questions=len(units), budget=100, limit=3,
+        screening={"all_development_histories": True, "formal": False, "units": units},
+        dataset=memos.digest(dataset), evaluation={"config_sha256": "fixture"},
+        environment={"host": "T440-24"}, base_url="http://localhost:9999/v1",
+    )
+    rows = [{"case": case, "index": index, "arms": {memos.CONFIGURED: {}}} for case, index in units]
+    snapshot.write_text(json.dumps({"protocol": protocol, "rows": [rows[0], rows[2]]}))
+    source.write_text(json.dumps({"protocol": protocol, "rows": rows}))
+    args = SimpleNamespace(source=source, source_snapshot=snapshot, history_offset=0, count=2, panels=None,
+                           dataset=dataset, omni=None, published_archive=None, auxiliary_config=memos.DEFAULT_PATH,
+                           answer_jobs=1, prefetched_retrieval=tmp_path / "retrieval.json")
+    monkeypatch.setattr(memos, "check_arm_order", lambda *_: None)
+    monkeypatch.setattr(memos, "verify_shared_models", lambda *_: None)
+    monkeypatch.setattr(memos, "assembly_stats", lambda *_: None)
+    monkeypatch.setattr("omni_dialogue.all_development_dialogues",
+                        lambda *_: ([("a", [], [("0", "first"), ("1", "second")]), ("b", [], [])], units, None))
+
+    async def replay(document, *_, local_receipt, closed_units):
+        assert local_receipt == source
+        assert [row["index"] for row in closed_history_rows(document, closed_units)] == ["0", "1"]
+
+    monkeypatch.setattr(memos, "replay_rows", replay)
+    monkeypatch.setattr(memos, "verified_candidate_dialogue_context", lambda *_: "verified")
+    prepared, _, contract, *_ = asyncio.run(memos.frozen_inputs(args))
+    assert list(prepared) == [units[0], units[2]]
+    assert contract["source_sha256"] == sha256(snapshot.read_bytes()).hexdigest()
+
+    rows[2]["arms"][memos.CONFIGURED]["context_sha256"] = "different"
+    source.write_text(json.dumps({"protocol": protocol, "rows": rows}))
+    with pytest.raises(ValueError, match="snapshot differs"):
+        asyncio.run(memos.frozen_inputs(args))
