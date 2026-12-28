@@ -631,6 +631,19 @@ python3 benchmarks/native_slice_ledger.py --coverage --paired-test --missing-pai
 - 参考字面在候选实际入模中可见 99/100。在线召回 P50 / P95 / P99 为 528.42 / 764.93 / 861.71 ms。独立复判覆盖双方 200/200 项。
 - 回执目录 `ts-factcon-32k-mh262k-qwen201-7ef2424-w7nfyjc0/factcon-sh32k`。原生回执 `factcon-sh32k.json` SHA-256 为 `1c17f38f79f3ed048d59529a456882c2bbbe736f4413a1e7016b71b97e0c0538`，独立复判 `independent-native.json` 为 `401712a22f52efe8ea6049f4438540c098c145ea7238188cab64ff0f7082d3bd`。
 
+### TypeScript ALFWorld 120 局开发池结算（2026-12-28）
+
+在 24 使用提交 `32727c2`、Node v24.11.0 和 `qwen38-27b@2.0.1`，加载 [周期跨轨迹技能归纳配置](../examples/configs/advanced_v2_windowed_skills.toml)。冻结序列为 `dev-pool`、`2026-W52`、`train_valid`，从空状态开始，两臂沿用原生行动提示、任务顺序和环境判分。技能由此前可见的交互轨迹形成。候选设置 SHA-256 为 `f7852569f0c76d267dbfb44462c80bb77d39f4c86feae7d9b0d8279e64ad6e8c`，题序 SHA-256 为 `9dd7471b2b6e62664b46ac30c9cca0c4d3fce7cf231970715b293e3e9703fb2b`。
+
+| 指标 | 共同有效 / 计划 | BestMemory TS | 同批原生 SkillNudge + streamICL | 差值 | 逐局胜 / 平 / 负 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 原生成功率 | 120 / 120 | 94/120（78.33%） | 92/120（76.67%） | +1.67 个百分点 | 9 / 104 / 7 |
+
+本轮装配达到项目内 SOTA。Python 周期技能候选曾在另一批得到 96/120，同批对照为 103/120。本次成绩归属上述 TypeScript 研究配置，正式留出与内置预设的原生配对另行结算。
+
+- 24 原生回执 `ts-alfworld-120-wskills-v2-32727c2-pvq98Voe/run/alfworld.json` 的 SHA-256 为 `196e8ffda159407dfb1f9b4bf62abd40797eaea8562f0400a740173bd5de89c9`。对照侧核验 92 次形成并入索引、119 局召回与注入，共交付 236 条检索结果。
+- 独立重放在官方环境中核对 120/120 对、240 条行动轨迹，含候选侧 1,388 条工具执行收件，重新汇总得到相同的成绩与胜平负。审计回执 `ts-alfworld-120-independent.7jaYCo8d/verified.json` 的 SHA-256 为 `4dbbd4ba0cb49c41b655057d12964f28784ca7a37377fe97840f9615d851e4bc`。
+
 ### TypeScript FactCon 262K 多跳事实路径回放（2026-12-28）
 
 在 24 上以 `26f022c` 启动空的 TypeScript SDK，重新写入同一公开开发历史的 **18,332** 个原始来源版本与 **16,841** 条当前事实。对每条事实核对不可变正文和引用区间，沿用已审计的 100 题路径计划。事实路径读取支持正向和反向关系，同时保留同一空间、访问范围和当前事实的校验。
