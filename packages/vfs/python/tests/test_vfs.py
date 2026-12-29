@@ -242,3 +242,26 @@ async def test_reject_symlinks_and_denied_restore(tmp_path):
     with pytest.raises(PermissionError):
         await target.write_file("/b/link", "changed")
     assert (tmp_path / "file").read_text() == "source"
+
+
+async def test_failed_write_and_failed_verification_stop_retries():
+    class UncertainVolume(b.MemoryVolume):
+        attempts = 0
+
+        async def commit(self, path, content, *, version):
+            self.attempts += 1
+            raise TimeoutError("lost response")
+
+        async def stat(self, path):
+            raise ConnectionError("cannot verify")
+
+    volume = UncertainVolume(capabilities=RW)
+    fs = b.VirtualFileSystem({"/work": volume})
+    checkpoint = {}
+    for _ in range(2):
+        with pytest.raises(RuntimeError, match="Commit outcome unknown: /work/a"):
+            await fs._apply_diff(
+                {"work": {"a": "eA=="}}, {"work": ({}, {})}, checkpoint=checkpoint
+            )
+    assert volume.attempts == 1
+    assert checkpoint["/work/a"] == ("unknown", None)

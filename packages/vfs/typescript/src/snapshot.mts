@@ -18,6 +18,7 @@ type ZipModule = {
   ): Promise<Reader>;
 };
 
+/** @internal Keep the optional ZIP reader out of the public declaration graph. */
 export async function zipIndex(data: Uint8Array) {
   if (data.byteLength > 2 * INLINE_LIMIT) throw Error("Archive exceeds limit");
   // Load the optional CommonJS reader on demand. Node 22 can expose an
@@ -86,6 +87,7 @@ export async function zipIndex(data: Uint8Array) {
   }
 }
 
+/** @internal */
 export async function readEntry(
   zip: Reader,
   entry: Entry,

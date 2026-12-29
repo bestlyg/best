@@ -257,10 +257,43 @@ test("a read stream stops when its mount binding changes", async () => {
 test("ZIP replacement honors an independent delete capability", async () => {
   const fs = new b.VirtualFileSystem({
     "/empty": new b.MemoryVolume(),
-    "/work": new b.MemoryVolume({ a: "remove" }, {
-      capabilities: new b.VolumeCapabilities({ delete: true }),
-    }),
+    "/work": new b.MemoryVolume(
+      { a: "remove" },
+      {
+        capabilities: new b.VolumeCapabilities({ delete: true }),
+      },
+    ),
   });
-  await fs.restore(await fs.snapshot("/empty"), { mount: "/work", replace: true });
+  await fs.restore(await fs.snapshot("/empty"), {
+    mount: "/work",
+    replace: true,
+  });
   assert.deepEqual(await fs.listDir("/work"), []);
+});
+
+test("failed write and failed verification stop retries", async () => {
+  class UncertainVolume extends b.MemoryVolume {
+    attempts = 0;
+    async commit() {
+      this.attempts++;
+      throw Error("lost response");
+    }
+    async stat() {
+      throw Error("cannot verify");
+    }
+  }
+  const volume = new UncertainVolume(
+    {},
+    { capabilities: b.VolumeCapabilities.readWrite() },
+  );
+  const fs = new b.VirtualFileSystem({ "/work": volume });
+  const checkpoint = new Map(),
+    original = new Map([["work", { tree: {}, versions: new Map() }]]);
+  for (let i = 0; i < 2; i++)
+    await assert.rejects(
+      fs.applyDiff({ work: { a: "eA==" } }, original, { checkpoint }),
+      /Commit outcome unknown: \/work\/a/,
+    );
+  assert.equal(volume.attempts, 1);
+  assert.deepEqual(checkpoint.get("/work/a"), { op: "unknown" });
 });

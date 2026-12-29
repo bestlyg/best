@@ -4,6 +4,7 @@ import base64
 import io
 import zipfile
 from collections.abc import Mapping
+from contextlib import suppress
 
 from ._glob import matches
 from ._snapshot import INLINE_LIMIT, unpack
@@ -619,8 +620,10 @@ class VirtualFileSystem:
             except FileExistsError:
                 conflict(logical)
             except Exception as error:
-                # Retry only when the original state can still be verified.
-                try:
+                # A provider may also fail during verification. Preserve the write error
+                # and block retries unless we can prove the original state is intact.
+                unchanged = False
+                with suppress(Exception):
                     info = await stat(volume, key)
                     if op in ("write", "delete"):
                         unchanged = (
@@ -632,8 +635,6 @@ class VirtualFileSystem:
                         unchanged = info is not None and info.is_dir
                     else:
                         unchanged = info is None
-                except Exception:
-                    unchanged = False
                 if not unchanged:
                     checkpoint[logical] = ("unknown", None)
                     raise RuntimeError(f"Commit outcome unknown: {logical}") from error
