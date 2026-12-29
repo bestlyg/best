@@ -268,8 +268,14 @@ test("active skill ordering uses indexed body terms with inline and file-backed 
   }
 });
 
-test("windowed skills can retain the terminal observation within the trace budget", async () => {
-  for (const retainTraceTail of [false, true]) {
+test("windowed skills can retain terminal steps and multiline observations within budget", async () => {
+  const variants = [
+    { retainTraceTail: false, useObservationPrefix: false },
+    { retainTraceTail: true, useObservationPrefix: false },
+    { retainTraceTail: true, useObservationPrefix: true },
+  ];
+  for (const variant of variants) {
+    const { retainTraceTail, useObservationPrefix } = variant;
     const store = new SQLiteSemanticStore(":memory:");
     let prompt;
     const model = {
@@ -282,7 +288,8 @@ test("windowed skills can retain the terminal observation within the trace budge
     const processor = new WindowedActionSkillProcessor(model, {
       windowSize: 2,
       maxTraceChars,
-      retainTraceTail,
+      maxObservationChars: 40,
+      ...variant,
     });
     const engine = new MemoryEngine({ store, processors: { skills: processor } });
     await engine.start();
@@ -306,7 +313,9 @@ test("windowed skills can retain the terminal observation within the trace budge
           });
           observations.push(add("tool", {
             tool_call_id: id,
-            content: step === steps ? `Terminal observation ${trace}` : `Intermediate result ${step}`,
+            content: step === steps
+              ? `Terminal observation ${trace}\nResult: ready${trace === 1 ? " and status checked" : ""}`
+              : `Intermediate result ${step}`,
           }));
         }
         await engine.observe(access, space, messages);
@@ -318,6 +327,12 @@ test("windowed skills can retain the terminal observation within the trace budge
 
       await engine.runProcessor(access, space, "skills");
       assert.match(prompt, /  1\. inspect\({"step":1}\) -> Terminal observation 1/);
+      if (useObservationPrefix) {
+        assert.match(prompt, /Terminal observation 1 Result: ready an…/);
+        assert.doesNotMatch(prompt, /status checked/);
+      } else {
+        assert.doesNotMatch(prompt, /Result: ready/);
+      }
       const longTrace = prompt.match(/outcome=failed \| steps=12[^\n]*\n(?:  [^\n]*\n?)*/)?.[0].trimEnd();
       assert.ok(longTrace);
       assert.ok(longTrace.length <= maxTraceChars);
@@ -326,7 +341,8 @@ test("windowed skills can retain the terminal observation within the trace budge
         const numbers = Array.from(longTrace.matchAll(/^  (\d+)\./gm), (match) => Number(match[1]));
         assert.deepEqual(numbers, [...new Set(numbers)].sort((a, b) => a - b));
         assert.ok(longTrace.includes(`(${12 - numbers.length} steps omitted)`));
-        assert.match(longTrace, /  12\. inspect\({"step":12}\) -> Terminal observation 2$/);
+        const terminal = "  12. inspect({\"step\":12}) -> Terminal observation 2";
+        assert.ok(longTrace.endsWith(useObservationPrefix ? `${terminal} Result: ready` : terminal));
       } else {
         assert.doesNotMatch(longTrace, /Terminal observation 2/);
         assert.match(longTrace, /more steps/);

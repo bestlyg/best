@@ -1028,6 +1028,12 @@ Shopping 评估入口在执行下一臂前和提交整组检查点后确认原�
 
 把这项选配回移植到已复判的 `fbac37e` 得到 `6a53dcf`。24 上的 `ts-alfworld-skill-trace-ends.FrqoAzWo` 已进入原生执行，使用同一 **20** 局公开开发题序、从空记忆开始、原生 SkillNudge + streamICL、原提示和共享生成限流。此次仅重排历史技能形成阶段提交给模型的实际工具证据，在线成功率待独立重放。冻结计划 SHA-256 为 `dc640f46d9415b3c468c45ed602cfb40c6e54aea1a9b64e37beaf295b047bfe8`。
 
+#### 周期技能形成读取工具输出前缀
+
+OSBench 已复判的 **55** 条轨迹对应 **148** 条实际工具观察。技能形成原来只看每条观察的首个非空行，这 **148** 行逐字一致。TypeScript 增加可选 `use_observation_prefix`，在原观察字符上限内读入实际工具输出的连续前缀。技能形成指令和原生作答提示沿用原配置。24 用相同归档、每条观察 **160** 字符和每条轨迹 **2400** 字符离线复放，**148/148** 条观察均读入更多正文，仍交付 **148** 步和 **55** 条末步观察。ALFWorld 的同预算对照覆盖 **120** 条轨迹，较长的观察使交付步骤 **1133→909**、末步观察 **76→45**。该选项默认关闭。SDK 回归通过 **66** 项 TypeScript、**451** 项 Python／跨语言测试及 **80** 个子测试。
+
+首行核对 `ts-action-skill-observation-envelope.frqvMfFR/result.jsonl` SHA-256 为 `5c88869ee0a0c5edfdbbe239a85e8fd83ec56ee1f4bad49b493b6efa4d750312`。双任务复放 `ts-action-skill-observation-prefix-replay.8EwEZE2v/result.jsonl` SHA-256 为 `ef3e790d9c3923afbacbb47cebac4566fb86d410ddb3a30be268196f2cebdff3`。24 按原生检查档 `2027-W05/check-20` 从空状态重跑冻结 OSBench 开发序列的前 **20** 题，这 **20** 题均在上述离线归档里。回移植 `12e02ae` 的装配仅改变周期技能处理器选项，同批对照为原生 SkillNudge + streamICL，沿用共享生成限流。在线作答已启动，官方成绩待独立重放。计划 `ts-osbench-observation-prefix-W05.V9wLh3zE/plan.json` SHA-256 为 `6b6113983397a4a25e4baf9e56ef978ff6443496c765e5c91c7370babe75d692`，`assembly.json` 为 `3e3b5ab30c01654616c18ac156acc98d75a1f2b61e31db85f86f755c424922f8`。
+
 ### TypeScript DBBench 开发前缀独立复核（2026-12-28）
 
 24 上以 `ecb9f19` 的 TypeScript 内置 `qwen38-27b@2.0.1` 运行冻结的 151 题公开开发序列。独立 MySQL 重放已审计先落盘的 **137/137** 个共同有效配对，涵盖 **274** 条轨迹、**1,126** 次动作和 **845** 条执行收件。候选 **106/137（77.37%）**，同批原生 SkillNudge + streamICL **102/137（74.45%）**，差 **+2.92 个百分点**，逐题 **8 胜、125 平、4 负**。下节记录同一序列的全量结算。
@@ -1392,6 +1398,8 @@ TypeScript `0bddfe7` 修复模型生成事实和事件时写入原文引用的�
 
 独立复判至 **88/118** 位用户。前 **87** 份原任务摘要逐条一致，第 **88** 题两侧均答对。原批次 **83/88** 对有效，候选 **51/83**、原生 MemOS OSS **46/83**。计入已核验的第 **68、79** 题补跑后，**85/88** 对有效，双方 **52/85 对 46/85**（**+7.06** 个百分点，12 胜、67 平、6 负）。原批次 `ts-persona-verified-prefix-088._jw1nyeb/verified.json` SHA-256 为 `cfb82da17a12a887b0af4f036c6dc2d3065c10fecf979862e82a7e71fe1da7c4`，合并复算 `ts-persona-prefix088-recovered-068-079.3mp9yt_v/verified.json` 为 `8f2c6b01d5af3c8569dc9450dac4cdb6f193b08f963874db82f54940605825ce`。
 
+独立复判至 **89/118** 位用户。前 **88** 份原任务摘要逐条一致，第 **89** 题两侧均答错。原批次 **84/89** 对有效，候选 **51/84**、原生 MemOS OSS **46/84**。计入已核验的第 **68、79** 题补跑后，**86/89** 对有效，双方 **52/86 对 46/86**（**+6.98** 个百分点，12 胜、68 平、6 负）。原批次 `ts-persona-verified-prefix-089.69f_00ld/verified.json` SHA-256 为 `a8ee9df963e7b4974c9c09e2bda8df66ce3b423066d729ee8df2459129996160`，合并复算 `ts-persona-prefix089-recovered-068-079.z6zwt4oo/verified.json` 为 `86b7cd87bae3c909f3b17e748daa33899468ed94c99493eb59f8d73bf028d2d2`。
+
 第 **20** 题已完成修复版 `54882ea` 的首个原生配对。候选完成 **117** 次形成模型调用，模型收件及同一历史下两侧原生判分均通过复核。**1/1** 对有效，两臂均答错，复用的原生 MemOS OSS 对照新增模型调用数为零。回执 `ts-persona-unicode-citation-backport.refwWJ5Y/020/verified.json` 的 SHA-256 为 `42c201403da0c07ef2c8ec8133b44d8fe5ac0bfaddb445bd43040b88bc807c83`。
 
 第 **83** 题在原冻结引擎的 **11** 次形成调用均有验证结果，随后复现与第 **20** 题摘要完全一致的 `Selector outside source`。复核 `ts-persona-candidate-formation-prefix083.9kRCBGfB/083/verified.json` 的 SHA-256 为 `8ab14b9b19d629cdf1b9aa0c3cb9d7e0e02357caa75122ef6bf8a73089b26495`。该题按形成错误选入补验，使用与第 **20** 题完全相同的候选冻结清单、共享限流和辅助模型，在原公开开发历史进行形成和作答。原生 MemOS OSS 复用原已核验配对臂。新进程已通过预检并进入候选形成。计划 `ts-persona-unicode-citation-backport-083.B98lTLMJ/plan.json` 为 `ed183b6851fe48279ba0f052853fd9990a7117d991c29337822d349d44987277`。
@@ -1604,6 +1612,8 @@ MemOS OSS 第二份历史独立复判至 **156/178** 题，前 **153** 对原始
 第二份历史复判至 **167/178** 题，前 **166** 份原始记录一致，新增一题候选答对且原生 MemOS OSS 答错。**151** 对有效，TypeScript **129/151**、原生 MemOS OSS **118/151**，差 **+7.28** 个百分点（20 胜、122 平、9 负）。两份历史联合复算 **319/330** 题，**276** 对有效，双方 **239/276 对 222/276**（**+6.16** 个百分点，33 胜、227 平、16 负）。保留已知单侧判分后，已尝试题净差界限为 **+1.57 至 +16.61** 个百分点，计入剩余 **11** 题为 **−1.82 至 +19.39** 个百分点。第二份复核 `ts-locomo-memos-second-history-after166.w1p1xw9n/memos-verified.json` 的 SHA-256 为 `ec6b927b0ac633df234e4fce3aa64673d18594cd2d7a01ecbb320490c6be43fa`，联合复核 `ts-locomo-memos-two-history-joint-bounds.rx6wrp0g/verified.json` 为 `b46378ec33268276e602522a5c3ef15e9200ad05c5b0f4a6eb15952b7765f71a`。
 
 第二份历史复判至 **168/178**，前 **167** 份记录一致，第 **168** 题候选答错、原生 MemOS OSS 答对。**152** 对有效，双方 **129/152 对 119/152**（**+6.58** 个百分点，20 胜、122 平、10 负）。两份历史联合复算 **320/330**，**277** 对有效，双方 **239/277 对 223/277**（**+5.78** 个百分点，33 胜、227 平、17 负）。保留已知单侧判分，已尝试题净差范围 **+1.25 至 +16.25** 个百分点，计入剩余 **10** 题为 **−1.82 至 +18.79** 个百分点。第二份复核 `ts-locomo-memos-second-history-after167.n6ws15p4/memos-verified.json` SHA-256 为 `bead63c30418852a7deb003a2a7958a5c7b8b59249f59944c6ab2144e3886a8d`，联合复核 `ts-locomo-memos-two-history-joint-bounds.76_ycibm/verified.json` 为 `8e7a68822b8abe8136125d97929026a1854ab8b31e4d19a9793d433588c98de2`。
+
+第二份历史复判至 **173/178** 题，前 **168** 份记录逐条一致。新增五题有四对共同有效，第二份历史双方 **132/156 对 121/156**（**+7.05** 个百分点，21 胜、125 平、10 负）。两份历史合计 **325/330** 题，**281** 对有效，双方 **242/281 对 225/281**（**+6.05** 个百分点，34 胜、230 平、17 负）。保留单侧判分，已尝试题净差范围 **+1.54 至 +16.62** 个百分点，计入尚未评分的 **5** 题为 **0 至 +17.88** 个百分点。第二份复核 `ts-locomo-memos-second-history-after168.vacifdau/memos-verified.json` SHA-256 为 `fe921a484d9366989efd2b630ec898ee4bd9e4cef7ab4515137bd937b1634026`，联合复核 `ts-locomo-memos-two-history-joint-bounds.fxtwc1l9/verified.json` 为 `77b79a0b70b7dbd525c75dcfe2b23748135c3f1c098c0f5dc135d13c3147269e`。
 
 Counterparts Conan 同批配对复判至 **269/330** 题，前 **258** 对原始回执逐条一致，累计核验 **531** 份原生作答收件。**260** 对共同有效，**9** 对无效。TypeScript **226/260（86.92%）**，同批原生 Counterparts Conan **216/260（83.08%）**，按未舍入分数相差 **+3.85** 个百分点（21 胜、228 平、11 负）。复核 `ts-locomo-conan-contiguous-audit.4YwuI3a1/counterparts-verified.json` 的 SHA-256 为 `2612b0f60a0d5380ce4a55a3e88a93cf74fda64a710904573b775bb7623cc31a`。
 
