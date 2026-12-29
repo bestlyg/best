@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from argparse import Namespace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -75,6 +76,36 @@ class _FakeModel:
 
 
 class TsCandidateBridgeTests(unittest.IsolatedAsyncioTestCase):
+    async def test_malformed_bridge_output_fails_pending_request_while_child_is_alive(self) -> None:
+        spawn = asyncio.create_subprocess_exec
+        script = (
+            "import sys\n"
+            "sys.stdin.readline()\n"
+            "sys.stderr.write('diagnostic on stderr\\n')\n"
+            "sys.stderr.flush()\n"
+            "print(sys.argv[1], flush=True)\n"
+            "sys.stdin.read()\n"
+        )
+
+        for output, error_type in (
+            ("{malformed", "JSONDecodeError"),
+            ("[]", "ValueError"),
+            ('{"id": 1, "error": "malformed"}', "AttributeError"),
+        ):
+            async def spawn_fixture(*_command, **options):
+                return await spawn(sys.executable, "-u", "-c", script, output, **options)
+
+            app = TsBestMemoryApp(packages_root=MEMORY_ROOT.parent)
+            with (
+                self.subTest(output=output),
+                patch("ts_candidate.ensure_ts_built", return_value=("node", "bridge", "loader", None)),
+                patch("ts_candidate.asyncio.create_subprocess_exec", new=spawn_fixture),
+                self.assertRaisesRegex(RuntimeError, f"TS BestMemory bridge reader failed.*{error_type}"),
+            ):
+                await asyncio.wait_for(app.__aenter__(), timeout=2)
+            self.assertIsNone(app._proc)
+            self.assertFalse(app._pending)
+
     async def test_ts_bridge_observe_recall_storage_and_execution(self) -> None:
         packages_root = MEMORY_ROOT.parent
         embedding = _FakeEmbeddingAndScorer()

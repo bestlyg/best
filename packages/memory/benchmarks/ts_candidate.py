@@ -569,6 +569,9 @@ class TsBestMemoryApp:
 
         self._proc: asyncio.subprocess.Process | None = None
         self._reader_task: asyncio.Task | None = None
+        self._stderr_task: asyncio.Task | None = None
+        self._stderr_tail = b""
+        self._reader_error: str | None = None
         self._write_lock = asyncio.Lock()
         self._next_id = 1
         self._pending: dict[int, asyncio.Future] = {}
@@ -596,6 +599,10 @@ class TsBestMemoryApp:
             limit=64 * 1024 * 1024,
             env=env,
         )
+        self._reader_error = None
+        self._stderr_tail = b""
+        assert self._proc.stderr is not None
+        self._stderr_task = asyncio.create_task(self._drain_stderr(self._proc.stderr))
         self._reader_task = asyncio.create_task(self._read_loop())
         try:
             meta = await self._rpc(
@@ -658,7 +665,7 @@ class TsBestMemoryApp:
             return
         self._proc = None
         try:
-            if proc.returncode is None:
+            if proc.returncode is None and self._reader_error is None:
                 await asyncio.wait_for(self._rpc("close", {}, proc=proc), timeout=5.0)
         except Exception:
             pass
@@ -672,13 +679,21 @@ class TsBestMemoryApp:
         except Exception:
             proc.kill()
             await proc.wait()
-        if self._reader_task is not None:
-            self._reader_task.cancel()
-            try:
-                await self._reader_task
-            except BaseException:
-                pass
-            self._reader_task = None
+        for task in (self._reader_task, self._stderr_task):
+            if task is not None:
+                task.cancel()
+                try:
+                    await task
+                except asyncio.CancelledError:
+                    pass
+        self._reader_task = self._stderr_task = None
+
+    async def _drain_stderr(self, stream: asyncio.StreamReader) -> None:
+        try:
+            while chunk := await stream.read(8192):
+                self._stderr_tail = (self._stderr_tail + chunk)[-400:]
+        except OSError:
+            pass
 
     async def _send(self, payload: dict[str, object], *, proc=None) -> None:
         proc = proc or self._proc
@@ -690,13 +705,18 @@ class TsBestMemoryApp:
             await proc.stdin.drain()
 
     async def _rpc(self, method: str, params: dict[str, object], *, proc=None):
+        if self._reader_error is not None:
+            raise RuntimeError(self._reader_error)
         req_id = self._next_id
         self._next_id += 1
         loop = asyncio.get_running_loop()
         fut: asyncio.Future = loop.create_future()
         self._pending[req_id] = fut
-        await self._send({"id": req_id, "method": method, "params": params}, proc=proc)
-        return await fut
+        try:
+            await self._send({"id": req_id, "method": method, "params": params}, proc=proc)
+            return await fut
+        finally:
+            self._pending.pop(req_id, None)
 
     async def _handle_host_call(self, call_id: int, method: str, params: dict[str, object]) -> None:
         try:
@@ -733,6 +753,7 @@ class TsBestMemoryApp:
     async def _read_loop(self) -> None:
         proc = self._proc
         assert proc is not None and proc.stdout is not None
+        message = "TS BestMemory bridge exited unexpectedly"
         try:
             while True:
                 raw_line = await proc.stdout.readline()
@@ -742,6 +763,8 @@ class TsBestMemoryApp:
                 if not text:
                     continue
                 msg = json.loads(text)
+                if not isinstance(msg, dict):
+                    raise ValueError("expected a bridge message object")
                 if "host_call" in msg:
                     asyncio.create_task(
                         self._handle_host_call(
@@ -751,7 +774,7 @@ class TsBestMemoryApp:
                 elif "event" in msg:
                     asyncio.create_task(self._events.emit(dict(msg["event"])))
                 elif "id" in msg:
-                    fut = self._pending.pop(int(msg["id"]), None)
+                    fut = self._pending.get(int(msg["id"]))
                     if fut is not None and not fut.done():
                         if "error" in msg and msg["error"]:
                             e = msg["error"]
@@ -760,15 +783,15 @@ class TsBestMemoryApp:
                             )
                         else:
                             fut.set_result(msg.get("result"))
+        except Exception as error:
+            message = f"TS BestMemory bridge reader failed ({type(error).__name__})"
         finally:
-            stderr_text = ""
-            if proc.stderr is not None:
-                try:
-                    stderr_text = (await proc.stderr.read()).decode("utf-8", errors="replace").strip()
-                except Exception:
-                    pass
-            err = RuntimeError(f"TS BestMemory bridge exited unexpectedly: {stderr_text[-400:]}")
+            # Fail callers before waiting for subprocess shutdown or stderr EOF.
+            stderr_text = self._stderr_tail.decode("utf-8", errors="replace").strip()
+            if stderr_text:
+                message += f": {stderr_text}"
+            self._reader_error = message
             for fut in self._pending.values():
                 if not fut.done():
-                    fut.set_exception(err)
+                    fut.set_exception(RuntimeError(message))
             self._pending.clear()
