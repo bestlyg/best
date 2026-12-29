@@ -706,15 +706,23 @@ EventQA 的原生检索停在已验证的 **200/500** 条，第三份历史未�
 
 目录 `ts-eventqa-fourth-native-prefix50.JyKvoeNy` 的 `verified.json` SHA-256 为 `dc4c5c242cc3cb39169590199d3069c68c942272253f56db24a7872ca6a6c331`，`native.json` 为 `afc2a4659cb598463d90cec7a74146d22f3a298cecc9d8856fa4acf7df296caf`，`summary.json` 为 `f2e5d56f346309eda6f6fd81128e5b3c9b36a9bfc940e029f7261d57d72e7a31`。
 
+第四份历史独立复判至 **75/100** 题，原 **50** 题逐项一致，新增 **25/25** 对共同有效。该段 TypeScript **62/75（82.67%）**，同批原生 MemOS OSS **65/75（86.67%）**（**−4.00** 个百分点，6 胜、60 平、9 负）。累计 **375/500** 对共同有效，TypeScript **310/375（82.67%）**，同批原生 MemOS OSS **309/375（82.40%）**（**+0.27** 个百分点，37 胜、302 平、36 负）。第四份历史前缀的 **150** 项原始判分均已复算，新增模型调用 **0**。
+
+`ts-eventqa-fourth-native-prefix75.1Z14H1fj/verified.json` 的 SHA-256 为 `48e11082139862e2c1765cdcebbf2704cd49a483e4084bcf76d8a389f0d9ae0e`，`native.json` 为 `c4e9200a79b2ae5c3f0f6ab538d004374238e87a6151e129511fbe7d81545fa1`，`summary.json` 为 `6d81637a03d15a9e1379530a10a3da4ec22fee9f77fc2aba22147b194a18d1d2`。
+
 #### EventQA 第三、四份历史的字面覆盖与作答诊断
 
 按官方归一化规则复查第三份历史与第四份前缀的 **150** 道已复判开发题，逐字重建两臂的交付正文并复算 **300** 项原生判分。两段中 **150/150** 道题面包含至少一项参考字面，历史独有的参考字面计数为 **0/150**。有两道题的历史及候选交付也包含该字面，原生 MemOS OSS 的这两份交付未命中该字面。两臂共 **300/300** 份作答以 `stop` 结束。第三段的候选与原生 MemOS OSS 的入模字符数中位数分别为 **13,365.5** 和 **47,966**，第四段分别为 **12,570** 和 **47,962.5**。字面只用于作答后的归档诊断，新增模型调用 **0** 次。
 
 `ts-eventqa-third-fourth-reference-diagnostic.a70mSjxM/verified.json` 的 SHA-256 为 `36cfdd7bfcd37352a5629115206448ce1cbabe79edf99c225f07cf4b17d8c410`，两段独立复算的 `diagnostic.json` 分别为 `642ce5bf228003dd0f8995b54eedfa2f07d474a5741dfd744e1bfd0b60486686` 与 `aab0e6c9ebaca7a293e031fe245de10caa3d7c91e4581c346f3ee28ec81b18f5`。
 
-对第三、四份历史分别按冻结题序取首 **10** 道开发题开展必要性诊断，比较冻结 TypeScript 候选的实际入模正文与空记忆。两臂使用逐字相同的原生系统提示和问题，沿用原模型、采样、关闭思考、**40** token 作答上限、共享限流及官方判分。两臂各有 **10** 题先作答。预检已重建 **40** 份请求并保存指纹，新增模型调用为 **0**，原生配对已启动。该诊断以两臂本次作答单独报告，MemOS OSS 保留同题归档参照。
+对第三、四份历史分别按冻结题序取首 **10** 道开发题开展必要性诊断，比较冻结 TypeScript 候选的实际入模正文与空记忆。两臂使用逐字相同的原生系统提示和问题，沿用原模型、采样、关闭思考、**40** token 作答上限、共享限流及官方判分。两臂各有 **10** 题先作答。预检重建 **40** 份请求并保存指纹，预检模型调用为 **0**。原生配对完成 **20/20** 题，独立复算 **40** 项判分，**40/40** 份作答均以 `stop` 结束。
 
 `ts-eventqa-native-empty-memory.LCJ2Gwqq/plan.json` 的 SHA-256 为 `243093a2edd7a08f3ed256241597dbc08d7d5f3964e31509de61923dbe1a8383`，同目录 `run.py` 为 `4daad4b4c31af859d795f232dc7c585d75511961d95c9942c9d6951a236e54c5`。
+
+配置记忆 SubEM **17/20（85.00%）**，本次空记忆 **15/20（75.00%）**，差 **+10.00** 个百分点（5 胜、12 平、3 负）。第三份历史 **10/10 对 6/10**（4 胜、6 平、0 负），第四份历史 **7/10 对 9/10**（1 胜、6 平、3 负）。归档 MemOS OSS 在同题上合计 **17/20**（两段分别 **9/10** 与 **8/10**）。本次消融沿用既有交付策略。
+
+`ts-eventqa-native-empty-memory.LCJ2Gwqq/native.json` 的 SHA-256 为 `2e59c166b544a7d25b6fca44efe1a0832efb6b05ca7d556c34951c305b8b5e34`，独立核验 `verified.json` 为 `ab24876c5cd4e2ace2d61b7c88e5fd57ad5fe5b0ef252ab20203929d5d2b553c`。
 
 ### InfBench 摘要树归档与原生检索的分块复核（2026-12-28）
 
@@ -1160,6 +1168,12 @@ Physics 半预算试验沿用原计划的分片 **20**、**3** 个会话及相�
 在完整 TypeScript SDK 上，用相同 SQLite 归档、原始问题及逐次可见来源允许列表复现这两篇论文的 **15/15** 份原入模正文。保持 **48,000** 字符总预算，仅在召回组装前为过长原文选一处最多 **24,000** 字符的词法窗口，随后重新执行正常组装。Math 的 **10/12** 份正文改变，原 **32** 条来源引用均保留，并新交付 **10** 条来源，正文字符中位数 **43,086→47,320**。Physics 的 **3/3** 份正文逐字一致。逐段验证原文区间、权限收窄和预算。整个回放零生成调用，`ts-reasoning-native-source-window-replay.3m0d8g9q/verified.json` 的 SHA-256 为 `b35f8d9718711be9b188c387d6b9379025600ab7ae95c32704edf40570df1d74`，选配文本摘要为 `20951528a7db39bb091713d9b06cf93e4dc8ab2ae0b5de4b11bf47c31e90efc9`。
 
 在相同两篇论文本次原生对照中保留 **48,000** 字符总预算及同一原生提示、工具、评分器和共享限流，候选启用上述长来源窗口。隔离工作树的实际运行提交为 `75a659f`，由冻结 `5d3268a` 回移植已验证的词法窗口优化。两篇已通过题单预检。原半预算批次退出后，控制器已开始 Math 分片 **08** 的原生评分。计划 `ts-reasoning-native-source-window-W07.rr69nkmq/plan.json` SHA-256 为 `a580381e6d6c941d6d944efabae090b600140be780adde06be02b8fd03e75120`，`preflight.json` 为 `63d1eb7e5508981320f7f38c8f525463bcf523935fb93997edb62beaa7f44643`。
+
+来源窗口试验的 Math 分片 **08** 完成 **12** 个会话的两臂作答。原控制器调用的旧合并器因无法识别 `--completed-papers` 退出，Physics 尚未开始评分。后续用核验器 `5e047426…` 离线复判，确认原始作答、题单和窗口版 SDK 装配，零新增模型调用。**12/12** 个会话共同有效，来源窗口候选 **1/12**，同批原生长上下文 **3/12**，PS **8.33% 对 25.00%**（**−16.67** 个百分点），SR 均为 **0%**。同一论文原 **48,000** 字符批次为 **4/12 对 3/12**。跨批次看，原生长上下文逐会话判定一致，候选 **1** 个会话改善、**4** 个退步。该结果覆盖一篇公开开发论文，默认设置沿用原配置。
+
+原始作答 `ts-reasoning-native-source-window-W07.rr69nkmq/paper-08/reasoning.json` 的 SHA-256 为 `f2eda0523db63be9b27425414468e1f5b3574129f6386d8775b2af0dc2b5a879`，原审计失败日志 `audit.log` 为 `039ad013022148b312649c031475cdf4c77e520c0370509a77426ebb83acab2c`。独立复判 `ts-reasoning-source-window-math-regrade.EwXovZZC/verified.json` 为 `86971b2ef42ad8df8cc08364f4480fc26bddefecda72f868b90c347e35cc15ac`，同目录 `summary.json` 为 `99a8791b0cfef8637f218169ddc425d51abeb93f1f5d5ecebb7953ff4d5bf9b9`。
+
+Physics 分片 **20** 的来源窗口接续已通过零模型调用预检，沿用原计划的 **3** 个会话、运行提交、配置和共享限流，待同篇半预算试验退出后启动。接续计划 `ts-reasoning-source-window-physics-continuation.x8YCK758/plan.json` 的 SHA-256 为 `2d4c559a76cadd73218adafc4689d77e088d15769d262352f917c3e0a24860fb`。
 
 ### TypeScript Shopping 组 72 候选恢复
 
