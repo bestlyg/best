@@ -353,6 +353,14 @@ Recall@5 相差 **−2.67** 个百分点（**12 胜、169 平、19 负**）。�
 
 复核目录 `ts-redial-native-audit-after147.moqwtS3V/bm25` 中，`verified.json` SHA-256 为 `25085112fe70b75badad7332c8c103a1b019245c2ea5a375bc86557c8648573b`，`snapshot.json` 为 `80314093d1c27c6d48f567d188c7effb6100ab6c2aa10a1c4277d778ffccb0ff`，`redial.json` 为 `dd42bdc3d430eee66db2535cbe4374752fcc31aefd5f1f220121fe276309afe6`。
 
+### TypeScript 章节选材前 173 题复核与双端核对
+
+同一冻结公开开发历史扩至 **173/200** 题，前 **160** 条原始记录逐条一致。两臂 **346** 项原生判分均已独立复算，**173/173** 对共同有效。TypeScript 章节版的 Recall@5 为 **14.84%**，同批原生 BM25 为 **15.80%**，差 **−0.96** 个百分点（**13 胜、143 平、17 负**）。
+
+按每题固定官方原查询和两臂实际交付的来源并集，从原始分块重建 **3,909** 个查询与来源组合。在 24 比较 TypeScript 和 Python 的章节过滤器。两端每题的查询词集合一致，选出的原文章节逐字一致。复放只执行章节过滤端口，无模型调用。本次结论覆盖同一来源集合下的章节选择，实际召回和预算分配各自仍按原评估协议执行。
+
+复核目录 `ts-redial-native-audit-after160.kbgziHyN/bm25` 中，`verified.json` SHA-256 为 `049bd2e76c33803dc057256e8cd73c104d3844acf745c8d3b9f38774b8e743af`，`snapshot.json` 为 `e585b86c9d08a2b62e7c0216e20e06feb3457fa918b9d935b449d9d509310af1`，`redial.json` 为 `74e6b35eda1e22200a4ed550b43285c7c95191561fd6c6fcc494a9e0e6525f8a`。双端复放 `ts-redial-section-parity.JRTfwsOy/verified.json` 的 SHA-256 为 `d6ec21798d8d4e5dea34fdf0e4fdbac66910096f1a2d7a457242c7d6852b927b`。
+
 ### TypeScript 查询窗口重排开发试验
 
 24 用 TypeScript `4716239` 和 [查询窗口实验配置](../examples/configs/advanced_v2_query_window_rerank.toml) 装配同一个 `qwen38-27b@2.0.1`。只替换主重排节点，沿用共享 alime 和最多 160 份候选。每份长正文用原查询词定位最多 800 字符的连续原文，短正文仍按原格式评分。组装继续读取原始证据。回归检查了长文后段命中、无命中时的开头窗口、短文、评分次数和原始证据保留，24 的 Node 24.11.0 通过该回归。
