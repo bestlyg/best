@@ -883,6 +883,8 @@ Search 原生入口将 Agent、官方裁判和 TypeScript SDK 的模型调用接
 
 独立复核 `ts-search-bounded-vector-first-pair-audit.bk7DS9bg/verified.json` 的 SHA-256 为 `18bf100eccd034964aec1c6458921d95ad0e9f44d36d8017f53f894386d7f62b`，同目录的原始快照 `raw-snapshot.json` 为 `d04d5f5f510acaf57dae79d6a68c79377c3961522e5089cb0aa839dcf1f05c35`。
 
+首组归档的离线诊断核对了 **20** 条原生步骤日志和有效裁判结果。候选与 BM25 分别发起 **170／147** 次 Agent 请求、**260／238** 次搜索，两臂各有 **22** 次请求因输入预算省略早先工具观察。候选 **9/10** 步交付了记忆正文。两臂各 **7/10** 步的末次模型响应标为 `stop`，候选另 **3** 步、BM25 另 **2** 步用完 **35** 轮且仍停在工具调用，BM25 剩余 **1** 步末次响应为 `length`。两臂各 **10** 步均从最后一段文本提交裁判。结论限于这一个公开开发组，沿用原生提示及迭代上限。取证未发起模型调用，传输与结束状态复核分别为 `ts-search-group371-transport-diagnostic.3gmolz9v/verified.json`（`dc2c8410cb8401c613f8176899c406c2844cd06b3923f071d95b3a71d3ed766b`）与 `ts-search-group371-completion-diagnostic.9t6suq4h/verified.json`（`a3f9e3a75eaf3661ae006c9bacfd391a19a1c1ba5daa1ff80141e1cc67beb31f`）。
+
 ### MemoryArena Math 与 Physics 共享生成限流
 
 原生推理入口的 `--generation-gate` 为 Agent、推理工具、原生裁判和已配置 SDK 的模型调用使用同一个在途上限。本轮准入最长等待 **900 秒**。裁判环境和记忆 HTTP 客户端的外层时限包含准入等待，模型请求的参数、时限和重试次数沿用原运行配置。准入超时属于运行错误。按论文保留完整历史，回执绑定限流目录身份，原生题序和裁判提示保持冻结。
