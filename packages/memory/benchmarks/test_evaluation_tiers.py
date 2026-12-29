@@ -862,6 +862,7 @@ class AdaptiveGenerationTests(unittest.IsolatedAsyncioTestCase):
 
         from benchmark_order import ARM_ORDER
         from best_memory.ports import EmbeddingModel
+        from generation_transport import Gateway
         import omni_dialogue as dialogue
         from product_baseline import fingerprint
         from replay_omni_contexts import local_dialogue_context
@@ -903,6 +904,7 @@ class AdaptiveGenerationTests(unittest.IsolatedAsyncioTestCase):
                 patch.object(dialogue, "load_omni", return_value=(answer, grade, None, None)),
                 patch.object(dialogue, "open_shared_auxiliary", return_value=nullcontext(Encoder())),
                 patch.object(dialogue, "AsyncOpenAI", return_value=nullcontext()),
+                patch("generation_transport.Gateway", wraps=Gateway) as gateways,
                 patch.object(dialogue.getpass, "getpass", return_value=""),
             ):
                 await dialogue.run(args, data, units, bind())
@@ -920,6 +922,8 @@ class AdaptiveGenerationTests(unittest.IsolatedAsyncioTestCase):
                 with self.assertRaisesRegex(ValueError, "fully verified native"):
                     bind()
 
+            self.assertEqual(gateways.call_count, 2)
+            self.assertTrue(all(call.kwargs["measure"] for call in gateways.call_args_list))
             delivered = []
             for archive in (output, args.output):
                 row, = json.loads(archive.read_bytes())["rows"]

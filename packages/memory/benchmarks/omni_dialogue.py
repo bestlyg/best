@@ -660,7 +660,9 @@ async def run(args, data, selected, protocol):
             from generation_gate import GenerationGate
             from generation_transport import Gateway
 
-            gateway = Gateway(client, args.model, GenerationGate(gate_path) if gate_path is not None else None)
+            # 归档入口也记录准入等待和 HTTP 耗时，便于定位后台形成的重试。
+            gateway = Gateway(client, args.model, GenerationGate(gate_path) if gate_path is not None else None,
+                              measure=native_archive)
             client = gateway
         retrieval_settings = protocol["passage_selection"] or protocol["planning"] or protocol["query_expansion"]
         retrieval_model = None
