@@ -751,6 +751,10 @@ MemoryAgentBench 的 `--completed-prefix` 复判保留原评分窗口并验证�
 
 摘要树评估入口复用配置候选的共享生成重试。连接错误和 HTTP **502／503／504** 允许原请求最多以 **3** 次传输尝试完成，沿用每次请求的共享生成准入。模型、摘要请求、初次 **1,024** token 和 TypeScript 文本截断后 **2,048** token 的原上限均沿用。失败请求不写入摘要检查点。新协议记录重试设置，旧批次仍按原检出复判。
 
+原第 **10** 题延续批次复判 **0/1** 对有效，TypeScript 形成返回 `RuntimeError`，摘要检查点仍有原来的 **119** 份响应。独立复核 `ts-infbench-window10-verified-after119.eqq2SCLr/question-010/independent-native.json` 的 SHA-256 为 `67c495a12d87297cee4e8663a4c733fd92d0d8091e587ceb1db2607462d1129b`。在传输重试回移植 `2128ddf` 上用原 **131** 个输入分块复跑全部 **119** 份已保存响应，首个待生成请求的指纹及 **11,517** 字符长度仍与原离线回放一致。回放的模型调用数为零。完成核验后，在新目录绑定摘要检查点，沿用原生检索、提示、题序和共享限流开始配对。首次预检因旧版与新版使用的运行器摘要字段未登记而退出，没有模型调用。第二次按两个实际运行器文件摘要完成核验。
+
+回执 `ts-infbench-window10-summary-transport.B7Rnovae/plan.json` 的 SHA-256 为 `ae044ab1949bb5a511d43143489cc3647cd7c736411159f2554c8a9f2da15dc6`，同目录 `verified-inputs.json` 为 `f9b442c2d19740b0301d488bbad4f8b5cb897da015552d8027a4c34451c29f2e`。
+
 主线候选 `598f253` 及基于原 InfBench 评估提交 `4d08303` 的回移植 `2128ddf` 在 24 的 Node **24.11.0** 验证。**14** 条合成原始来源的同一形成请求在注入一次连接失败后由 **2→3** 次传输尝试完成，仍只保存 **2** 份响应。正常与故障恢复后的正文、来源链、请求参数均一致，离线重放结果一致。项目相关测试 **19** 项通过。扩展本地回归比基线增加 **3** 项通过，双方有相同的 **17** 项失败。远端复核回执分别为 `ts-infbench-summary-transport-verify.MZ9Mt8K5/verified.json`（SHA-256 `c8bc290fb7135d9ba688835836322765556a7737e62946a5cf318b2bd754801e`）和 `ts-infbench-summary-transport-verify.FjSvH4MV/verified.json`（`4168405472cdcf061f59ea06d009fe22ed95fec6ce1c3375130fa14d95b43ef0`）。
 
 原生取证主队列已落盘原冻结题序的前 **12** 条检索回执，原先 **10** 条和对应历史逐字段一致。第 **11** 条通过原生出站查询摘要、完整历史和存储核验，`2128ddf` 按原题序、同批原生 MemOS OSS、原生提示及共享限流开始配对。复核目录 `ts-infbench-window11-summary-transport.LfqnhUW8` 中，`plan.json` SHA-256 为 `23026d1bc84f0d57b280b58a64231de9fb13d547de1feeeca290784fa7cd5a49`，`verified-inputs.json` 为 `8f0e158e0e62d7258cf1c37e60a3d096f8b2670e4955c6cdaf3b8c6114faa805`。当前独立预检覆盖原 **100** 题冻结题单中的第 **11** 题。
@@ -1362,6 +1366,12 @@ Counterparts Conan 的两段冻结公开开发历史现已完成 **330/330** 题
 原序与成组 **20/20** 对有效，均为 **19/20**，逐题 **0 胜、20 平、0 负**。与原生 MemOS OSS 的三侧共同有效题为 **15/20**。两种 TypeScript 交付均为 **14/15**，MemOS OSS 为 **10/15**，每种 TypeScript 交付对 MemOS OSS 均为 **5 胜、9 平、1 负**。MemOS OSS 有五次生成到达上限且正文为空。另起进程离线重建全部入模顺序与 **55** 份答题收件，独立复算官方判分并核对保存的网关响应。成组策略作为实验保留。
 
 回执目录为 `ts-locomo-session-block-pair.ggFeny20`。原始 `plan.json` SHA-256 为 `26f6eee0bae9307a8e950ccd0f12715d2415ab21d9862db173fe8efda28a6889`，`native.json` 为 `a24f3d997fd9212304f41d428e7ed341faaf7b804dcd913e59ad78160c1b5ebd`，`verified-native.json` 为 `dcdb33bf8f77563ed76d4b989e923a8de929652f6f0a1f385c44f4f86b425dc6`。 独立复核 `ts-locomo-session-block-audit.bUWbMxcN/verified.json` 为 `bbc2ca83fa0bac34025a71a20521f2fe7a6834b8b42bc68634c1241ac05c0053`。
+
+### TypeScript 多阶段段落筛选的原文坐标
+
+`bc47217` 修复原文已经摘录后再次按原文坐标切取摘录字符串的问题。后续段落筛选从已保留的正文读取候选，保持原文坐标，并把句子扩展限定在当前可见区间内。`passagesFromEvidence` 可接收按引用键保存的原文长度，用于长来源判断。
+
+24 在 Node **24.11.0** 通过 **58** 项 TypeScript 测试。从公开开发题单固定 ReDial **1** 份历史与 EventQA **5** 份历史，每份按原顺序取前三条达到长度要求的原文。**18/18** 条来源通过候选筛选和交付筛选，最终原文片段与区间逐条一致。模型调用数为零。回放 `ts-projected-passage-verification.4CMblUWn/verified.json` 的 SHA-256 为 `b6b5d9c43a401ad043e63d60f45480c3be5d73dd38276fc30a45aec0fc85b961`，同目录 `regression.log` 为 `7d2d5a1dcf16a1415d07cc452bc81f5a23ada7d84ba1654616617a0bbddaeb83`。
 
 ## 下一步
 
