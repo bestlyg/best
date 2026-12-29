@@ -500,3 +500,7 @@ TypeScript `recall.pipeline` 提供 `prefer_whole_source_matches`。只有同一
 EventQA 全文命中优先臂已独立复判 **20/20** 对，SubEM **17/20**，原生 BM25 **18/20**（1 胜、17 平、2 负）。与同题向量摘录 **15/20** 相比增加 **10.00** 个百分点（4 胜、14 平、2 负），相对全文交付 **18/20** 少 **5.00** 个百分点（0 胜、19 平、1 负）。三个批次的题序已对齐，BM25 入模摘要、作答、原生请求交换和逐题判分全部一致。ReDial 继续使用先前冻结的同批题序和原生 BM25。
 
 `ts-whole-source-match-check20-retry.IvZnbq8d/eventqa-full/verified.json` SHA-256 为 `c2c75f28dd458763f335b76eb60a38e02ab589656b69d0d65892ddd6b1acf518`，同目录 `eventqa-full.json` 为 `39e9c3d97cbd8d4a81765e17fb5d25772b0bb32be109f2c7167560c48af32c32`。
+
+ReDial 全文命中优先臂已独立复判 **20/20** 对。Recall@5 **29.17%**，复用的原生 BM25 **33.33%**，相差 **−4.17** 个百分点（1 胜、17 平、2 负）。同题向量摘录和原全文交付各 **24.17%**，与全文命中优先的逐题差异均为 1 胜、19 平、0 负。复核 `ts-whole-source-match-check20-retry.IvZnbq8d/redial/verified.json` 的 SHA-256 为 `465d3a165d3d5a1f39af61e6cdc9c2865889d561c5b31bb5ac9392783e28c0ee`。
+
+三臂联合核对确认每项复用的 **20** 道原生 BM25 对照逐题一致。EventQA 和 ReDial 中，全文命中优先与原全文交付各 **20/20** 份入模正文逐字一致，正文字符中位数分别为 **12,678.5** 和 **757**。两项相对原全文交付各有 **1** 题在相同正文下重答变分。相对向量摘录，两项均有 **20/20** 份入模变化。联合复核零新增模型调用，`ts-whole-source-match-verified-comparison._1kf5fiq/verified.json` 的 SHA-256 为 `820afb6ab1c8ff50eab897f418c953cff5337d4bbc888da080683f3fcabcd622`。

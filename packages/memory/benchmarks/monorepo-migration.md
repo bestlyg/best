@@ -1590,6 +1590,8 @@ TypeScript `0bddfe7` 修复模型生成事实和事件时写入原文引用的�
 
 第 **2** 题已完成原生双臂作答。离线复判核验了 **2** 份原生作答交换、两臂各 **2** 份模型响应及官方判分。**1/1** 对共同有效，TypeScript **1/1**，原生 MemOS OSS **0/1**。同目录 `scoring/native.json` 的 SHA-256 为 `c4ee9eafb9a82704acf63ae1f70f45c27fa365b4e80de23d6904a15879578ce4`，`scoring/verification.json` 为 `e0031e380b0544dce915b04e61f2ee3b81e24c746175285aa9f23bb65d1c0e41`。
 
+已使用补齐的前 **10** 份候选归档启动第 **3–10** 题的原生配对控制器。第 **1、2** 题沿用独立复判原件。控制器按原题序截取同批已完成的原生 MemOS OSS 检索，各题在原生出站查询和候选入模正文预检通过后，沿用原生提示、辅助模型和共享生成限流评分。第 **3** 题预检为 **1/1** 对就绪，并已进入双臂作答。`ts-longmemeval-first-ten-ready-pairs.q0rq5d78/plan.json` 的 SHA-256 为 `c59a31f33e09b8dbebe5c28e84c8b4f0fe5b505bb97f1d85fe9712f04d504f2a`，同目录 `position-03/preflight.log` 为 `e4d5d1782f720c6585b4c2e8130e1e4c03350f096851f5264441ebc7f2a56742`。
+
 按同一 TypeScript 候选 `950d17e` 的冻结题序，第 **26–31** 题已完成候选归档。将之前的两份原生 MemOS OSS 检索原件按完整历史截取，本轮核对历史摘要、出站查询、原生存储和辅助模型收件、共享限流及候选入模。**6/6** 对通过预检，已开始原生作答。后续离线复判沿用源协议及原生判分。计划 `ts-longmemeval-26-31-ready.rY3r0qsH/plan.json` SHA-256 为 `0421ace884976fc89baf7d8db01e263d2bec79648a05475c8baca55aa02b23e2`。
 
 第 **26–31** 题的原生配对已全部独立复判。核验双方 **12** 份作答交换和各 **12** 份模型响应，**6/6** 对共同有效。TypeScript **5/6**、同批原生 MemOS OSS **4/6**，差 **+16.67** 个百分点（1 胜、5 平、0 负）。第 **28** 题只有 TypeScript 通过，第 **30** 题两臂均未通过。`ts-longmemeval-26-31-ready.rY3r0qsH/wave-026-031/independent-native.json` 的 SHA-256 为 `f52f257046d94da6dab089e100aca4b4c61768b3a78c05f354e9f3921fcb4e23`，同目录 `native.json` 为 `06308b19dbf82e2596bd33786a460ec37571f0b081fd969ae7b0d1867c699761`。
