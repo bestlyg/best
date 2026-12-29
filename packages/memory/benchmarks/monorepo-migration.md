@@ -1807,6 +1807,10 @@ MemOS OSS 第二份历史独立复判至 **156/178** 题，前 **153** 对原始
 
 第三份历史复判至 **39/123** 题，前 **34** 份原始回执逐条一致，新 **5** 对均有效。该历史累计 **32** 对有效，TypeScript **26/32**，同批原生 MemOS OSS **23/32**（5 胜、25 平、2 负）。回执 `ts-locomo-memos-third-history-after34.ukP4ktc9/memos-verified.json` SHA-256 为 `86d38b6a92d8bf2cbb5d7b45e38764284ecb8a0cb56a1c72a291243e380beb02`，原始快照为 `7e3954641085277cd6bf48ab375e120bc6b9b42244d377656f3c6883bbaf39e5`。前三份历史合计 **369/453** 题复判、**318** 对有效，**271/318 对 251/318**（**+6.29** 个百分点，39 胜、260 平、19 负）。按已尝试题的单侧已知成绩界定，差值为 **+1.90 至 +17.07** 个百分点。联合复核 `ts-locomo-memos-three-history-joint-bounds.x6yhgv6g/verified.json` SHA-256 为 `6ce5d3fd4274098d89e491130574cfba87b9125358a538bf2c5c3f671ef129bf`。
 
+第三份历史已独立复判 **46/123** 题，前 **39** 份原始回执逐条一致，新增 **7** 对均有效。该历史累计 **39** 对有效，TypeScript **32/39**、同批原生 MemOS OSS **30/39**（5 胜、31 平、3 负）。前三份历史合计复判 **376/453** 题，**325** 对共同有效，**277/325（85.23%）对 258/325（79.38%）**，差 **+5.85** 个百分点（39 胜、266 平、20 负）。计入已尝试题的单侧已知成绩，净差界限为 **+1.60 至 +16.49** 个百分点。第三份历史复判和合并均零新增模型调用。
+
+第三份历史 `ts-locomo-memos-third-history-after39.Dg4b1ISz/memos-verified.json` 的 SHA-256 为 `6494cf57730f4c2ef9b154f1645c6352566fd95978fdc23498b0407a22b01f62`，同目录 `memos-native.json` 为 `183dcb2b0d115f736cd144e0e643db15a2daab55fcdac0522ee295f2db99ccd7`。联合复核 `ts-locomo-memos-three-history-joint-bounds.c95bzdta/verified.json` 的 SHA-256 为 `f91c820162fed2d236c7e3d4a7c1cd843de8723494b5e71009c8278ebd5d3369`。
+
 Counterparts Conan 同批配对复判至 **269/330** 题，前 **258** 对原始回执逐条一致，累计核验 **531** 份原生作答收件。**260** 对共同有效，**9** 对无效。TypeScript **226/260（86.92%）**，同批原生 Counterparts Conan **216/260（83.08%）**，按未舍入分数相差 **+3.85** 个百分点（21 胜、228 平、11 负）。复核 `ts-locomo-conan-contiguous-audit.4YwuI3a1/counterparts-verified.json` 的 SHA-256 为 `2612b0f60a0d5380ce4a55a3e88a93cf74fda64a710904573b775bb7623cc31a`。
 
 Counterparts Conan 的两段冻结公开开发历史现已完成 **330/330** 题。前 **269** 条原始记录和评估协议与前次存档一致。离线审计核验 **653** 份作答收件。**318** 对共同有效，**12** 对无效。TypeScript `950d17e` **274/318（86.16%）**，同批原生 Counterparts Conan **262/318（82.39%）**，相差 **+3.77** 个百分点（27 胜、276 平、15 负）。McNemar 精确检验 `p=0.0884`，按历史重抽的探索性 95% 区间为 **0.00 至 +8.22** 个百分点。项目主对照 MemOS OSS 仍按原题序结算，独立留出继续封存。
