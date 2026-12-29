@@ -1015,6 +1015,12 @@ EventQA 的原生检索停在已验证的 **200/500** 条，第三份历史未�
 
 独立核对 `ts-travel-85-96-frozen-failure-audit.ZN6hPVAc/verified.json` 的 SHA-256 为 `9910bc2dadd43cccd6a1ddb8f7a03b19584ccb622b46ca82d20b8e57bba3d9d7`，绑定首两组的原始回执、各臂最后两次生成收件及第 **96** 组的候选检查点，新增模型调用为 **0**。
 
+#### Travel 两臂关闭 Agent 思考的完整开发试验
+
+关闭思考的对照试验已在隔离目录完成预检，覆盖公开开发题单 `2026-W52` 的全部 **20** 组、**145** 位旅行者，以原生 Hy-Memory 配对。候选沿用冻结装配及引擎，执行器沿用已核验的候选检查点修复版本。两臂从空状态运行，使用原生提示、同一工具和共享限流，Agent 输出上限 **32,768** token、Agent 时限 **900** 秒、记忆时限 **1,800** 秒。协议逐组核对题单、模型、环境、原生对照和原评分器。此试验单独结算，原思考开启批次保留自己的有效分母。
+
+预检及排队均未产生模型调用。运行 `ts-travel-thinking-disabled-dev.oZhGbp1N/plan.json` 的 SHA-256 为 `169ac2d4f2aeb42caec0a90cb4768d0f6cfa03b30ea6787bbc8339876a5b5bbd`，`expected-protocols.json` 为 `f86eeb4a3219c7e17c8b2e831e4d213d2388e9a76a5065f18dfc363f010e9403`，`run-frozen-travel.py` 为 `f523378ea18df421d620b306bea1a84aea689b617216c94a133f625e8b122a6a`。控制器等待 `ts-travel-unattempted-frozen-recovery-v2.k1HN11bq` 结算。
+
 组 **85** 的首轮原生补跑退出码为 **1**，**0/1** 组共同有效。原生 Hy-Memory 的 **7** 份网关收件有 **4** 份验证通过，另两次为空 `length`、一次为空 `stop`。最后同一出站请求的两次尝试分别为空 `length` 和空 `stop`，本组未产生可配对原生轨迹。隔离队列已接续组 **96**。`ts-travel-unattempted-frozen-recovery-v2.k1HN11bq/group-85/first/shard-04/travel.json` SHA-256 为 `b49fc9589c2bf0ab508121408193240e6082f0679be3c498a3738f749331f1dc`，同分片 `travel-native-logs/hy-memory-gateway.jsonl` 为 `5355b053b8d58f7b6a4ae2810e68e548e433366484bcd8d3e615e399c20d9447`。
 
 ### MemoryArena Search 共享生成限流
@@ -2246,6 +2252,10 @@ MemOS OSS 第二份历史独立复判至 **156/178** 题，前 **153** 对原始
 前三份历史 **453/453** 题均已复判，**384** 对有效、**69** 对无效。TypeScript **331/384（86.20%）**，同批原生 MemOS OSS **305/384（79.43%）**（**+6.77** 个百分点，47 胜、316 平、21 负）。计入无效对的已知单侧判分后，完整 **453** 题的净差在 **+1.77 至 +18.76** 个百分点。复判和合并均为零新增模型调用。原评分队列已推进至第四份冻结历史。
 
 第三份历史目录 `ts-locomo-third-native-milestone123.lkagtj1j` 的 `memos-verified.json` SHA-256 为 `48446cf0e11d0d045b5cd7e98899b90e9719869dfff5d6e0dd1639ad695999d5`，同目录的 `memos-native.json` 为 `e06f02b35567a48b6d2665893e8dd17b149409f8db90344f9002b24b2d79fe29`。前三段合并复算 `ts-locomo-memos-three-history-joint-bounds.7p1u4ppa/verified.json` 为 `676b3cfa36c8529f12bc68cd5d2ea76be8e55965abb6f9737933e9355c2b9296`，终态控制器 `ts-locomo-third-native-standard-watch.k3hQhSd2/verified.json` 为 `20055dc88e7008a56233f8bdb62251761fb8a56f3f5343281b1bd96da4631903`。
+
+LoCoMo 第四份公开开发历史 `conv-48` 的首 **20/191** 题已独立复判，**18** 对共同有效。TypeScript **14/18（77.78%）**，同批原生 MemOS OSS **13/18（72.22%）**（**+5.56** 个百分点，4 胜、11 平、3 负）。两道无效题的原生 MemOS OSS 作答触及输出上限，正文为空。前四份历史累计复判 **473/644** 题，共同有效 **402** 对，TypeScript **345/402（85.82%）**，原生 MemOS OSS **318/402（79.10%）**（**+6.72** 个百分点，51 胜、327 平、24 负）。将已尝试题的已知单侧判分纳入后，净差界限为 **+1.69 至 +18.39** 个百分点。
+
+复判核对第 **4** 份历史的 **191** 条原生检索证据、候选快照、实际请求与共享限流，新增模型调用为 **0**。`ts-locomo-fourth-native-prefix20-v2.bL8V1zJy/memos-verified.json` 的 SHA-256 为 `57dd18b057f5bdd3a26ee6d7ea7fe0ad1ce060b7f97c0c40d8c6d3e75dc6201b`，原生前缀 `memos-native.json` 为 `161bcf8096213e7e916bd9215071b8bb14faa993883a4c8a313c8a2df10070f3`，四段结算 `aggregate.json` 为 `639ddfe1d020d44024979e7f974bde6b6b4fb4317ad94d5209d0be82342b44fa`。
 
 LoCoMo 其余五份冻结历史 `conv-48`、`conv-42`、`conv-47`、`conv-50`、`conv-49` 的 **854/854** 对通过原评分入口 `4756c8a` 的严格预检，检索排除 **0** 对。预检逐段核对冻结候选归档、同环境原生 MemOS OSS 实际出站查询、存储和模型收件及交付正文摘要。每段就绪题数依次为 **191、199、150、158、156**。原在线队列继续按冻结顺序运行，预检零新增模型调用。回执 `ts-locomo-native-tail-preflight.PQl7b1XP/verified.json` 的 SHA-256 为 `82558bbb73f36318ecc524fa18e2fe26a51cb7ca82eed2154c2bd2b5f5a76eb2`，同目录 `preflight.py` 为 `39548617ff0daa04ecb32a05af64d1198c0b9d229142749a565c23fc63c721f2`。
 
