@@ -62,6 +62,8 @@ print(",".join(config.eager_processors))
 
 在 `recall.pipeline` 的绑定选项中设置 `prefer_whole_source_matches = true`。同一来源版本同时有全文命中和片段命中时，若全文及首条渲染开销能放入请求预算，排序阶段使用全文。仅有片段命中或全文超出请求预算时，仍使用命中区间。后续过滤和组装继续核对来源范围、实际位置费用与总预算。该选项默认关闭。
 
+在 `recall.pipeline` 中设置 `match_span_context_chars` 可为命中区间补入相邻原文。参数指定区间两侧各扩展的 UTF-16 字符位置数，重叠区间会合并，边界保留完整 Unicode 字符。扩展后若无法连同首条渲染开销放入预算，则使用原始命中区间。扩展只在召回管线已读取完整授权来源时应用，最终交付仍由原过滤器、重排和组装器决定。默认值为 `0`。
+
 ### 在 TypeScript 中按完整事实路径召回
 
 已有结构化事实时，宿主可将 `fact.path.recall` 设为召回入口，将常规管线接到 `delegate`，同时绑定 `fact.reader` 和 `fact.question`。在 `fact.question` 里配置 `predicates`，键名对应已入库的谓词，值描述关系及其正常方向。规划阶段使用本次查询与这份词表。未配置词表时沿用常规召回。

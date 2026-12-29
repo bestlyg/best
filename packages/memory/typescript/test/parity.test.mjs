@@ -379,6 +379,48 @@ test("recall can keep an affordable whole-source match alongside oversized and p
   }
 });
 
+test("recall can include adjacent Unicode text around authorized source matches within budget", async () => {
+  const space = new SpaceRef("tenant", "match-context");
+  const access = new AccessContext("tenant", "user", [space], [space]);
+  const ref = new SourceRef(space, "inline", "1", "1");
+  const text = "P😀qREVIEW😀tailZ";
+  const match = { startChar: 4, endChar: 10 };
+  const registry = builtinRegistry();
+  registry.register({ pluginId: "test.padded_match", port: "retriever", validate: (options) => options }, () => ({
+    async retrieve() {
+      return [{ ref, score: 1, channel: "vector", spans: [match] }];
+    },
+  }));
+  const runtime = await new PluginRuntime(registry, [
+    { name: "matches", pluginId: "test.padded_match" },
+    {
+      name: "recall", pluginId: "recall.pipeline", options: { match_span_context_chars: 2 },
+      dependencies: { retrievers: ["matches"] },
+    },
+  ]).start();
+  try {
+    const recallPipeline = runtime.get("recall", "recall");
+    await using engine = await new MemoryEngine({ recallPipeline }).start();
+    await engine.observe(access, space, [{ ref, text, speaker: "user" }], { waitFor: "indexed" });
+    const recall = (budget, allowedRefs) => engine.recall(access, "review", budget, {
+      limit: 1, overhead: () => 4, allowedRefs,
+    });
+    const [expanded] = await recall(13, [ref]);
+    assert.equal(expanded.text, "😀qREVIEW😀");
+    assert.deepEqual(expanded.spans, [{ startChar: 1, endChar: 12 }]);
+    const [original] = await recall(12, [ref]);
+    assert.equal(original.text, "REVIEW");
+    assert.deepEqual(original.spans, [match]);
+    assert.deepEqual(await recall(13, []), []);
+    const baseline = new RecallPipeline({ ...recallPipeline.options, matchSpanContextChars: 0 });
+    const request = createRecallRequest({ access, query: "review", budget: 13, limit: 1 });
+    const [unexpanded] = await baseline.run(request, async () => [{ ...expanded, text, spans: undefined }]);
+    assert.equal(unexpanded.text, "REVIEW");
+  } finally {
+    await runtime.close();
+  }
+});
+
 test("budget composition fits a ranked window inside an already projected source", async () => {
   const space = new SpaceRef("tenant", "fit-budget");
   const access = new AccessContext("tenant", "user", [space], [space]);

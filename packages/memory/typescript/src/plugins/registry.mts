@@ -2203,6 +2203,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
           maxRounds: opt<number>(cfg, "max_rounds", 1),
           candidateFactor: opt<number>(cfg, "candidate_factor", 4),
           preferWholeSourceMatches: opt<boolean>(cfg, "prefer_whole_source_matches", false),
+          matchSpanContextChars: opt<number>(cfg, "match_span_context_chars", 0),
         }),
     )
     .register(

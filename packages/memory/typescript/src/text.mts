@@ -450,6 +450,23 @@ export function mergeTextSpans(spans: readonly TextSpan[]): TextSpan[] {
   return merged;
 }
 
+/** @internal Extend a UTF-16 source range without splitting adjacent Unicode characters. */
+export function padTextSpan(text: string, span: TextSpan, padding: number): TextSpan {
+  if (!Number.isSafeInteger(span.startChar) || !Number.isSafeInteger(span.endChar) ||
+      span.startChar < 0 || span.endChar > text.length || span.startChar >= span.endChar) {
+    throw new RangeError("Invalid source match range");
+  }
+  const start = Math.max(0, span.startChar - padding);
+  const end = Math.min(text.length, span.endChar + padding);
+  const splitsCharacter = (offset: number) =>
+    /^[\uD800-\uDBFF]$/u.test(text.charAt(offset - 1)) &&
+    /^[\uDC00-\uDFFF]$/u.test(text.charAt(offset));
+  return {
+    startChar: start - Number(splitsCharacter(start)),
+    endChar: end + Number(splitsCharacter(end)),
+  };
+}
+
 export function projectSpans(
   item: Evidence,
   spans: readonly TextSpan[],

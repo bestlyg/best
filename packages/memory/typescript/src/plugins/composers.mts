@@ -42,6 +42,7 @@ import {
   codePointBoundaries,
   jsonObjectFields,
   mergeTextSpans,
+  padTextSpan,
   projectSpans,
   terms,
   uniqueQuoteSpan,
@@ -1250,6 +1251,7 @@ export interface RecallPipelineOptions {
   maxRounds?: number;
   candidateFactor?: number;
   preferWholeSourceMatches?: boolean;
+  matchSpanContextChars?: number;
 }
 
 /** @internal A complete path read through the current recall scope and evidence policy. */
@@ -1332,6 +1334,9 @@ export class RecallPipeline {
     this.composer = options.composer ?? new BudgetComposer();
     this.maxRounds = positive(options.maxRounds ?? 1);
     this.candidateFactor = positive(options.candidateFactor ?? 4);
+    const padding = options.matchSpanContextChars ?? 0;
+    if (!Number.isSafeInteger(padding) || padding < 0)
+      throw new RangeError("Source match context must be a nonnegative integer");
   }
 
   async run(
@@ -1398,6 +1403,7 @@ export class RecallPipeline {
     }
 
     let items: Evidence[] = [];
+    const padding = this.options.matchSpanContextChars ?? 0;
     for (const c of fused) {
       const key = refKey(c.ref);
       const base = resolvedMap.get(key) ?? transientMap.get(key);
@@ -1412,7 +1418,13 @@ export class RecallPipeline {
             ? utf16Span(span, boundaries ??= codePointBoundaries(base.text))
             : span;
         });
-        item = projectSpans(item, spans);
+        const match = projectSpans(item, spans);
+        if (padding && !base.spans?.length && match.spans?.length) {
+          const expanded = projectSpans(item, spans.map((span) => padTextSpan(base.text, span, padding)));
+          item = request.cost(expanded, 0) <= request.budget ? expanded : match;
+        } else {
+          item = match;
+        }
       }
       items.push(item);
     }
