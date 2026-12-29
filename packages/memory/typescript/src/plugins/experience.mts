@@ -416,11 +416,12 @@ export class ActionExampleComposer implements EvidenceComposer {
         )
         .slice(0, this.maxSkills);
       if (skillCandidates.length) {
-        const skillKeys = new Set(skillCandidates.map((item) => refKey(item.ref)));
-        let rest = current.filter((item) => !skillKeys.has(refKey(item.ref)));
+        let rest = current;
         const pinned: Evidence[] = [];
         for (const skill of skillCandidates) {
-          const trial = fitByDroppingSources([...pinned, skill, ...rest]);
+          const key = refKey(skill.ref);
+          const unpinned = rest.filter((item) => refKey(item.ref) !== key);
+          const trial = fitByDroppingSources([...pinned, skill, ...unpinned]);
           if (!trial) continue;
           pinned.push(skill);
           rest = trial.slice(pinned.length);

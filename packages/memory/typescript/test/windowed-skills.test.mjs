@@ -171,6 +171,28 @@ test("action delivery keeps sources when a later skill cannot fit", async () => 
   assert.deepEqual(await composer.compose(request, [source, first, oversized]), [first, source]);
 });
 
+test("a rejected skill reorder keeps the previously selected skill", async () => {
+  const space = new SpaceRef("tenant", "maintenance");
+  const sourceRef = new SourceRef(space, "inline", "log", "1");
+  const base = { subject: "equipment", speaker: "operator", score: 1, sources: [sourceRef] };
+  const source = { ...base, ref: sourceRef, title: "Log", text: "log", requestOnly: true };
+  const notesRef = new SourceRef(space, "inline", "notes", "1");
+  const notes = { ...base, ref: notesRef, title: "Notes", text: "oil", sources: [notesRef] };
+  const previous = {
+    ...base, ref: new MemoryRef(space, "previous", 1), layer: "skill", title: "Previous", text: "inspection",
+  };
+  const next = {
+    ...base, ref: new MemoryRef(space, "next", 1), layer: "skill", title: "Next", text: "sensor",
+  };
+  const composer = new ActionExampleComposer({ compose: () => [source, notes, previous] }, { maxSkills: 2 });
+  const request = {
+    budget: 23,
+    limit: 4,
+    cost: (item, index) => item.text.length + (item === previous && index === 1 ? 10 : 0),
+  };
+  assert.deepEqual(await composer.compose(request, [next, previous, source, notes]), [next, source, notes, previous]);
+});
+
 test("direct action insertion cannot replace grouped or request-only evidence", async () => {
   const space = new SpaceRef("tenant", "maintenance");
   const source = (id, text) => {
