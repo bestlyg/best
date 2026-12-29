@@ -1085,6 +1085,16 @@ TypeScript `d40481a` 使 `budget.compose` 的 `fit_min_chars`、`remainder_windo
 
 六条溢出轨迹每条有 **18–57** 次完全重复的工具请求，重复工具输出占序列化字节的 **22.5%–83.3%**。同组同一步有原生 BM25 文本回执的两组分别为 **599** 第 **2** 步和 **1185** 第 **5** 步。两份对照也分别有 **56** 和 **50** 次重复工具请求，仍产生了 **35** 和 **25** 个文本块。观察到的失败发生在答案提取回退到整份结果时，原生计分沿用各批次结果。诊断 `ts-search-frozen-oversize-tool-diagnostic-v2.xsyjI3FZ/diagnostic.json` SHA-256 为 `fcca14e4ac94269e3d253f16750fef2aa45c4e162059d2e4cab6809d5b987ae7`，同目录 `diagnose.py` 为 `a04df82690c72689cf9162360f87748562738a260d46fac8e37998f30fdf2f6f`。
 
+#### 输入超限时优先省略重复工具返回
+
+Search 评估器提供 `--duplicate-first-tool-omission`。触及既定输入预算时，先省略有较新完全相同正文和工具名称的旧返回，再按原先从旧到新的顺序省略。最近一轮工具调用和完整返回优先保留。选项仅用于使用共享生成限流的原生开发配对，两臂共用。默认保持原顺序。原生提示、工具、取最后文本的答案提取及裁判协议沿用原版。
+
+24 使用原 Qwen 分词器重放此前独立复判的 **7** 组公开开发题的已存轨迹，两臂合计 **960** 份 Agent 请求。这些轨迹来自完整侧和有留存的超长失败步骤。上游用文本序列化工具调用对象，复放从同一轨迹的前序原始响应恢复对象，并与存档表示核对。原有预算记录与原策略回放完全一致。**175** 次触及上限的请求全部保留更多不同工具正文。按请求计数，候选端 **89** 次，从 **553** 增至 **1,426**，原生 BM25 **86** 次，从 **377** 增至 **1,066**，合计 **930→2,492**。各请求中原策略保留的正文都仍可见，最新工具轮逐条一致。新增模型调用为 **0**。
+
+复放目录 `ts-search-duplicate-tool-transport-replay-v2.ThdhYKlN` 的 `verified.json` SHA-256 为 `ca4ac9244caa2d9ce446d8a90e4bd7f833ae8b9349e056b400b4284d4098828a`，同目录 `replay.py` 为 `904fa653ecf5f178bfc22797e65b52d57d6ca25c039f50e5ac2623cd2521958b`。首次复放 `ts-search-duplicate-tool-transport-replay.LpS68j3U` 因存档工具对象的文本序列化与运行时表示不同而中止，原失败日志已保留。新回执记录裁剪策略，完整侧和原生答案过长的步骤均可独立重建省略位置和输入计数。离线评估回归通过 **172** 项测试及 **27** 个子测试。
+
+原生开发对照采用已登记抽样器的 `2027-W07/quick`，冻结完整开发组 **487**。回移植 `fd7cfa4` 在原 `0e01829` 提交上只修改 Search 评估器和回归用例。先用原省略顺序，再用重复优先顺序，每轮从空状态运行相同的 TypeScript SDK 与原生 BM25。使用相同题序、原生提示、模型、裁判、索引和共享生成限流。预检已核对题单、分词器、候选配置和实际 SDK 版本，控制器等待前序 `W06` 结束。计划 `ts-search-duplicate-tool-W07.8kJDRTyf/plan.json` 的 SHA-256 为 `c7c9b59bb1158a1c78b3503ece993e7266a4fa8a323b3016b39d9a8971f32c6e`。原生作答与分数待核验。
+
 #### 从已摘录来源补入连续原文
 
 TypeScript 的 `budget.compose` 新增 `remainder_include_projected`，默认关闭。启用后，因总字符预算落选的已摘录来源可参加余量补窗。窗口只在已选片段内部取连续区间，原文坐标、来源配额、条数和实际渲染费用沿用原组装入口。保留已交付证据的顺序。SDK 用例验证跨过原文间隔的摘录、带补充平面字符的来源、引用白名单和撤回。
@@ -1905,6 +1915,10 @@ TypeScript `0bddfe7` 修复模型生成事实和事件时写入原文引用的�
 第 **6** 题已独立复判，**1/1** 对共同有效，仅 TypeScript 答对。前 **6** 题共 **6/6** 对有效，TypeScript **5/6**、原生 MemOS OSS **3/6**（2 胜、4 平、0 负）。前 **5** 题原生回执摘要一致。第 **6** 题目录 `ts-longmemeval-first-ten-ready-pairs.q0rq5d78/position-06/scoring` 下 `verification.json` SHA-256 为 `56249ef30ae606eeaf412324c65c32c210c978689beb5407b9d4c821bec89fde`，`native.json` 为 `e67f0e6268267d67d1404fb8b864af1630088876e498a0a4674fcf84a44ef6e3`，`retrieval.json` 为 `aac380fa4927b5acbadcf16ca16bbb54ed8c80b7b791215a92a2b6632669bffe`。
 
 原冻结候选的总账核对前次的 **16** 份配对回执与逐题结果一致。纳入第 **6** 题后，**17** 份回执覆盖第 **1–6、11–24、26–36** 题，共 **31/120** 个位置、**30** 对有效，核验 **60** 份作答交换。候选 **28/30（93.33%）**，同批原生 MemOS OSS **23/30（76.67%）**（**+16.67** 个百分点，5 胜、25 平、0 负）。零模型调用复核 `ts-longmemeval-frozen-coverage-after06.MGoShhh9/verified.json` SHA-256 为 `bbbf510f139430f60abf0203d211d7d5f6b617a4738e6455fe66ea035bf5ce29`，同目录 `aggregate.py` 为 `43a00ec7183c6c9cfe9498e624ac900e80e11b0a8871911a94349c56aa77926c`。
+
+第 **7** 题已独立复判，**1/1** 对有效且两臂均答对。前 **7** 题 **7/7** 对有效，TypeScript **6/7**、原生 MemOS OSS **4/7**（2 胜、5 平、0 负）。`ts-longmemeval-first-ten-ready-pairs.q0rq5d78/position-07/scoring` 的 `verification.json` SHA-256 为 `f2cdeec8a07cdf99e290f96b9e0d865cd536d0f8d85c46d1327429fb668dd235`，`native.json` 为 `c602f1b54cb723d7927af51021d592d12852ea89101f32cb548e2615497c4d8e`，`retrieval.json` 为 `cbde319ecdeabc313d50a4cfd118e9876a734217b58598da7b0293e8962bb812`。
+
+总账核对前次 **17** 份回执与逐题结果一致。现有 **18** 份回执覆盖第 **1–7、11–24、26–36** 题，共 **32/120** 个位置、**31** 对有效，复核 **62** 份作答交换。TypeScript **29/31（93.55%）**、同批原生 MemOS OSS **24/31（77.42%）**（**+16.13** 个百分点，5 胜、26 平、0 负）。另 **88** 个位置尚未计入。汇总新增模型调用为 **0**，`ts-longmemeval-frozen-coverage-after07.uQEnrulx/verified.json` SHA-256 为 `8373422c76766aaf9916ab5b86ab075755105811d4a6f19e1a6c1369bee389d9`，同目录 `aggregate.py` 为 `8cbfb2378f011adf4b4c962ca5e5e035fcd04d4c06a02950340216208d2e88a5`。
 
 #### LongMemEval-S 后续原生配对调度
 
