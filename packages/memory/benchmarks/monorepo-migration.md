@@ -1013,6 +1013,10 @@ OSBench 复判器现支持从同一冻结协议继承已经复核的连续前缀
 
 独立复判 `ts-osbench-incremental-after099-035.gRP4pqyK/plan.json` 的 SHA-256 为 `6707ba5179e8182b80b89514f8f5664d7fb627dc8a73e7fb364cfc6d8a44def2`，`default/verified.json` 为 `a34658a3f77b0652c46faaa5fee84c6494841cbc76e88c9b29268d217982db0e`，`windowed-skills/verified.json` 为 `662c159db36735df7aa20085b5f49053b2e42e4a6be06053645eb644197913b7`。
 
+周期技能批次独立复判至 **42/150** 题，前 **37** 题的原生轨迹和判分逐条一致。新增 **5** 对均共同有效且两臂都成功。在原 Docker 环境重放新增 **10** 条轨迹和 **41** 次动作。累计 **42/42** 对有效，TypeScript **39/42（92.86%）**，原生 SkillNudge + streamICL **40/42（95.24%）**，差 **−2.38** 个百分点（0 胜、41 平、1 负）。
+
+复核目录 `ts-osbench-skills-audit-after037.egxBHDDt` 中，`plan.json` 的 SHA-256 为 `ef8604933dc489beb5510079968bc5612df379edb7f42d110b8aa2428c9155f4`，`windowed-skills/verified.json` 为 `efeb4dd19dd9387424c1737ae6594dc11294a5b49d65b905b73dbbf666f670b3`，原始快照 `windowed-skills/os-snapshot.json` 为 `fefcffa08baf856c32b8d704e271840fd1a16474339e73c785da6e4e86f7d540`。
+
 #### OSBench 已复判负题的工具观察与最终选择
 
 从默认装配前 **94** 题的独立复判快照核对两道竞品独胜题。第 **35** 题的双方工具输出均包含文件字节数与实际磁盘占用。TypeScript 提交按字节换算的大小，原生对照提交磁盘占用并通过官方判分。第 **71** 题的双方均获得区分大小写和忽略大小写的日志计数。TypeScript 提交前者，原生对照提交后者并通过官方判分。两道题都能在候选最近的可见工具输出中找到判分接受的值。
