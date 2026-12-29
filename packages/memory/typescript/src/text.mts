@@ -433,6 +433,32 @@ export function projectSpans(
   ) {
     return item;
   }
+  if (item.spans?.length) {
+    // The selection is local to the rendered excerpt. Separators have no source range.
+    const parts: { text: string; span: TextSpan }[] = [];
+    let textStart = 0;
+    for (const original of item.spans) {
+      const textEnd = textStart + original.endChar - original.startChar;
+      for (const selection of merged) {
+        const start = Math.max(textStart, selection.startChar);
+        const end = Math.min(textEnd, selection.endChar);
+        if (start >= end) continue;
+        parts.push({
+          text: item.text.slice(start, end),
+          span: {
+            startChar: original.startChar + start - textStart,
+            endChar: original.startChar + end - textStart,
+          },
+        });
+      }
+      textStart = textEnd + SPAN_SEPARATOR.length;
+    }
+    return {
+      ...item,
+      text: parts.map((part) => part.text).join(SPAN_SEPARATOR),
+      spans: parts.map((part) => part.span),
+    };
+  }
   return {
     ...item,
     text: merged
