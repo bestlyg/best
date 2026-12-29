@@ -845,6 +845,10 @@ Search 原生入口将 Agent、官方裁判和 TypeScript SDK 的模型调用接
 
 首组原生 BM25 的 **10** 步均已独立复判，单侧 PS **0%**，末题未通过，**0/1** 组共同有效。`ts-search-first-native-bm25-audit.lbWRWBjW/verified.json` 的 SHA-256 为 `8f16c36b833fc22860a0a10aee0c79b52edca276112cb73f266048b7b6e67dd7`。修复版 `0e01829` 在 `ts-search-bounded-vector-full-dev.zjHT2FgQ` 启动整池 **110** 组，沿用相同 `2026-W52` 题序、原生 BM25、原生提示及共享限流。`plan.json` 的 SHA-256 为 `854798358a46ebc11ce695eaec63e1a7409e03774d266a6751fd906dbe7e2f2b`。
 
+修复版首组 **371** 已完成候选与同批原生 BM25 的配对。按冻结题单、原生日志及裁判回执离线复核了双方各 **10** 步，**1/1** 组共同有效，双方各 **0/10** 步正确，官方 **PS、SR 均为 0%**。复核绑定原候选提交、题单、共享生成限流、原生答案提取规则和 tokenizer。其余组继续按同一计划评分。
+
+独立复核 `ts-search-bounded-vector-first-pair-audit.bk7DS9bg/verified.json` 的 SHA-256 为 `18bf100eccd034964aec1c6458921d95ad0e9f44d36d8017f53f894386d7f62b`，同目录的原始快照 `raw-snapshot.json` 为 `d04d5f5f510acaf57dae79d6a68c79377c3961522e5089cb0aa839dcf1f05c35`。
+
 ### MemoryArena Math 与 Physics 共享生成限流
 
 原生推理入口的 `--generation-gate` 为 Agent、推理工具、原生裁判和已配置 SDK 的模型调用使用同一个在途上限。本轮准入最长等待 **900 秒**。裁判环境和记忆 HTTP 客户端的外层时限包含准入等待，模型请求的参数、时限和重试次数沿用原运行配置。准入超时属于运行错误。按论文保留完整历史，回执绑定限流目录身份，原生题序和裁判提示保持冻结。
