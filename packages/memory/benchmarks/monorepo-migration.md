@@ -959,6 +959,10 @@ EventQA 的原生检索停在已验证的 **200/500** 条，第三份历史未�
 
 覆盖复核 `ts-travel-frozen-development-coverage.ZGyBOmDI/verified.json` 的 SHA-256 为 `7f8d7525c4217ee310f8d1a433cb4043ae389c6600998a65d7a7f87219c94ae0`。续跑 `ts-travel-unattempted-frozen-recovery.B4oWiA1B/plan.json` 为 `36bd1a9909bf61a0af89b98523cc75059ac6af560a05836ec48848df2cfc8594`，`expected-protocols.json` 为 `02d7b3750ced295bbd2a7f829ae2f1bb4d86f0d447c36e00f8a1225af5e0a118`。
 
+组 **204** 退出后，五组补跑的首个控制器在写入组 **85** 的阶段状态时触发 `TypeError`。状态函数的位置参数和关键字参数都绑定到 `phase`，异常发生在创建原生日志和启动评分子进程之前。核验了退出码、调用栈和空的首轮目录，首个控制器发出的模型请求为 **0**。原控制器 `ts-travel-unattempted-frozen-recovery.B4oWiA1B/status.json` SHA-256 为 `7cb918b429c2800a1fd9f1215bf41b199d91fb636f0a7fff24d622144bb0c2c8`，`run.log` 为 `77e2c9f2b3bf6ecc6e21f49f4ba0d9f83ed3a70790251352735f31d5dff51e83`。
+
+修正状态参数后，在新的隔离目录逐项核对五组冻结题单、候选装配、原生提示、工具、模型、限流及双方超时设置。新旧协议在归一化各自的日志目录后逐字段一致。组 **85** 的冻结原生驱动已开始运行。续跑目录 `ts-travel-unattempted-frozen-recovery-v2.k1HN11bq` 中，`plan.json` SHA-256 为 `47de86f94d058e559a77bfe4a301a9d1bc45a6206ebbb427605b35ea9bc78384`，`launch-recovery.json` 为 `09a7725d1f6e2af53edf4ff6d9a4403930487795d8dc5b017c5edfe536770197`，`run.py` 为 `fbc1071cff2d04e76265606d059faa458705481977320e7b2b83ae8c9481fe63`。
+
 ### MemoryArena Search 共享生成限流
 
 Search 原生入口将 Agent、官方裁判和 TypeScript SDK 的模型调用接入同一个共享限流。参考原队列冻结的公开开发池、`2026-W52` 轮换和 `qwen38-27b@2.0.1` 预设，在保留 `950d17e` SDK、VFS、工厂树的干净运行器 `0dd3f12` 上开始与原生 BM25 配对。计划 **110 组**。首个网关快照有 **11/11** 个请求正常返回，当时的共享上限为 **2** 个在途请求。题单、答题模板、原生裁判与取证预算沿用原计划。
