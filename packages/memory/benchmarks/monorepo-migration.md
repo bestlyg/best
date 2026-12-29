@@ -1616,6 +1616,10 @@ TypeScript `0bddfe7` 修复模型生成事实和事件时写入原文引用的�
 
 原批次 `ts-persona-verified-prefix-112.odgyn2yh/verified.json` 的 SHA-256 为 `f6e067cf2b2e19d7b195cb157947954ea31e1ec89fa8b0fa4317af2b19094aa1`，`snapshot.json` 为 `80f780af6c16858eb96da6d3b14ad8d6f179036e2e24323ef078df16aee0e012`。合并复核 `ts-persona-prefix112-recovered-068-079.1z9tx935/verified.json` 为 `4bda566be40c658eecb8f22397d4804db8f74cc0c5c46b49f90edd4d8b54cc0a`。
 
+完整开发批 **118/118** 位用户已独立复判，前 **112** 份原任务快照逐条一致。原批次 **113/118** 对有效，TypeScript **72/113**、同批原生 MemOS OSS **64/113**（**+7.08** 个百分点，15 胜、91 平、7 负）。计入同一冻结协议下第 **68、79** 题的两次已核验补跑后，**115/118** 对有效，TypeScript **73/115（63.48%）**、原生 MemOS OSS **64/115（55.65%）**（**+7.83** 个百分点，16 胜、92 平、7 负）。该配置达到项目内领先和 100 对门槛。两份复判均无新增模型调用，正式留出继续封存。
+
+`ts-persona-verified-prefix-118.rh21_znr/verified.json` 的 SHA-256 为 `edeff4d6af0cfe9fad67819174d97a12d7356cb462734cdb7bee11ff315987aa`，同目录 `snapshot.json` 为 `4d602cdc99cbfc576200a119287004742afb29bdb4490bcf9da14a4ac327c7f1`。合并复核 `ts-persona-prefix118-recovered-068-079.sfnrvotj/verified.json` 为 `65b53eb37d8c6a340aa46ef5b97adde1cf6b0a1c5b4f8d103b9955af31b9393f`。
+
 第 **20** 题已完成修复版 `54882ea` 的首个原生配对。候选完成 **117** 次形成模型调用，模型收件及同一历史下两侧原生判分均通过复核。**1/1** 对有效，两臂均答错，复用的原生 MemOS OSS 对照新增模型调用数为零。回执 `ts-persona-unicode-citation-backport.refwWJ5Y/020/verified.json` 的 SHA-256 为 `42c201403da0c07ef2c8ec8133b44d8fe5ac0bfaddb445bd43040b88bc807c83`。
 
 第 **83** 题在原冻结引擎的 **11** 次形成调用均有验证结果，随后复现与第 **20** 题摘要完全一致的 `Selector outside source`。复核 `ts-persona-candidate-formation-prefix083.9kRCBGfB/083/verified.json` 的 SHA-256 为 `8ab14b9b19d629cdf1b9aa0c3cb9d7e0e02357caa75122ef6bf8a73089b26495`。该题按形成错误选入补验，使用与第 **20** 题完全相同的候选冻结清单、共享限流和辅助模型，在原公开开发历史进行形成和作答。原生 MemOS OSS 复用原已核验配对臂。新进程已通过预检并进入候选形成。计划 `ts-persona-unicode-citation-backport-083.B98lTLMJ/plan.json` 为 `ed183b6851fe48279ba0f052853fd9990a7117d991c29337822d349d44987277`。
@@ -1643,6 +1647,8 @@ TypeScript `0bddfe7` 修复模型生成事实和事件时写入原文引用的�
 第 **33–35** 题复用原冻结顺序和已核验的 MemOS OSS 原生检索，逐题等待候选归档闭合。首次调度的预检因嵌套运行目录推导错误，未找到冻结数据集，模型调用数为 **0**。失败预检收件 SHA-256 为 `97a11dfc075d242e8d47b215c62aa21c1c735d5fe9766c5097759e7f5fe333df`。校正资产寻址后，第 **33** 题的候选与原生检索已通过预检并开始双臂作答。`ts-longmemeval-33-35-ready-v2.0pr4q9zy/plan.json` 的 SHA-256 为 `427267cd6167d6869f4cbf4cab3ebaba678087b9084a11a946f49d3c423aba7f`。
 
 第 **33** 题已独立复判，**1/1** 对共同有效，两臂均答对。核验 **2** 份作答交换及逐臂 **2** 份模型响应。冻结题序第 **26–33** 题合计 **8/8** 对有效，TypeScript **7/8**、同期原生 MemOS OSS **5/8**（**+25.00** 个百分点，2 胜、6 平、0 负）。`ts-longmemeval-33-35-ready-v2.0pr4q9zy/position-33/wave-033-033/independent-native.json` 的 SHA-256 为 `f4fead322209995fae2a96230c9251a8f80988df35a70d1ba4efbd6540f31296`，同目录 `native.json` 为 `029059cdd4ba76bc5387e4e81ea935c310e4495044e3a0f1a9a2eb60dcb5b1c6`。
+
+第 **36–45** 题的两批原生 MemOS OSS 检索共 **10/10** 条已核对冻结题序、实际出站查询摘要和共享生成限流。按原顺序逐题等待候选归档，并沿用原生双臂作答和离线复判。控制器已进入第 **36** 题候选归档等待，`ts-longmemeval-36-45-ready.f7XQc81l/plan.json` SHA-256 为 `34565f220c86f30174887b5d8fef700b062a7f9027db56730607c850801ca125`。
 
 LongMemEval-S 的第 **16–25** 题仍使用原冻结题序与同环境原生 MemOS OSS 检索。新调度在第 **16–19** 位用户的完整 TypeScript 历史落盘后，逐题核验 **4/4** 份候选正文和对照出站检索，已开始原生双臂评分。第 **20–22** 位用户另作下一段。第 **23–25** 位用户的原生 MemOS OSS 形成失败仍计入原计划分母。新队列 `ts-longmemeval-ready-slices-16-25.I9KytCAP` 的 `plan.json` SHA-256 为 `2ba5269924f302ed5922efc3612f81a0b5e23f134af4edf480219c216b35d3ce`。
 
@@ -1719,6 +1725,8 @@ LoCoMo 和 LongMemEval-S 的原生开发上下文归档已接通 `--candidate-js
 `snapshot_dialogue_retrieval.py` 在 24 从第 **1** 题的原始前置检索文件重新切出整份历史，派生检索与已评分快照的解析内容逐项一致，原始检索文件按字节保留。冻结候选与实际出站查询通过原生严格预检，计划 **1**、待评分 **1**、排除 **0**。预检复用历史原件，模型调用数为零。回执 `ts-longmemeval-prefetch-slice-check.VQEXXiHF/pairing-preflight.log` SHA-256 为 `7f7fe1e8949ea7d7881a1219ef0ac87d9269fedffcc31de2291fc947abfea7e5`，`snapshot/provenance.json` 为 `03dd2500565e48790449e6895a13720d7eddc461e3e56356ae6a793701c42d9b`。
 
 第 **1–10** 题的两份历史原生检索均有原始历史摘要和形成收件，实际出站查询摘要缺失。当前 TypeScript 原生主对照按协议排除这 **10** 题的旧检索。补跑沿用相同冻结公开开发题序、同一 MemOS 工作进程契约及共享生成闸门，用隔离的本地向量库和图数据库重新形成并检索。控制器 `ts-longmemeval-native-first-ten-query-recovery-v2.Z7lvtEKp` 已进入原生检索，开始写入辅助模型收件。`plan.json` SHA-256 为 `11267b442fa1ce1e0309d1f4e0bb25b65bd5a84554bd10ee41a5527576730c53`，`worker-contract.json` 为 `a0cb7e931102e324ff8ba4142d4ab463eba3cda4544bfb64aff1142d24726085`。第一次调度在校验既有回执的抄录摘要时退出，退出前未启动存储或调用模型。第 **11–15** 题的早期分片包含 **4** 对独立复判，第 **13** 题因当时缺少候选归档排除。
+
+第 **13** 题的冻结候选原回执记录形成阶段 `RuntimeError`，候选未执行召回。检查点保留 **500** 条来源与 **148** 条派生版本，画像消费已到 **648**，向量消费停在 **163**。用实际 TypeScript 引擎和隔离检查点复放，序号 **164** 的 **41,855** 字符来源产生 **66** 块，复现 `Vector chunk count exceeds maxChunksPerRef`。从原冻结引擎回移植现有分块上限修复得到 `a095b2e`。同一输入写入 **64** 块，向量消费推进到 **164**。来源和派生版本及操作记录逐条一致，装配相同，合成向量仅用于这一离线复放，模型调用为 **0**。回执 `ts-longmemeval-position13-vector-replay.HFUvxwIK/verified.json` 的 SHA-256 为 `385d49a0df57e3e8432f0c6d2eb570a1c968de4f7e7129b18f423fe4911167a2`。
 
 #### PersonaMem-v2 常驻事实交付回放与原生配对
 
