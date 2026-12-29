@@ -723,18 +723,29 @@ export class WindowedActionSkillProcessor implements SpaceProcessor {
     let remaining = this.maxTraceChars - summary.length;
     if (!expansions?.size || remaining <= 0) return summary;
     const lines = summary.split(NL);
-    let eligible = lines.filter((line) => expansions.has(line)).length;
-    return lines.map((line) => {
+    const observations = lines.flatMap((line, index) => {
       const observation = expansions.get(line);
-      if (!observation) return line;
-      // Divide the spare characters among the remaining observations in trace order.
-      const share = Math.floor(remaining / eligible--);
-      const extended = clipText(observation.prefix, observation.text.length + share);
-      const suffix = extended.slice(observation.text.length);
-      if (!suffix.startsWith(" ") || suffix === " …") return line;
-      remaining -= suffix.length;
-      return line + suffix;
-    }).join(NL);
+      return observation ? [{ index, ...observation, suffix: "" }] : [];
+    });
+    const extend = (observation: (typeof observations)[number], additional: number) => {
+      const used = observation.suffix.length;
+      if (additional === 0 || observation.text.length + used === observation.prefix.length) return;
+      const limit = observation.text.length + used + additional;
+      const suffix = clipText(observation.prefix, limit).slice(observation.text.length);
+      if (!suffix.startsWith(" ") || suffix === " …" || suffix.length <= used) return;
+      remaining -= suffix.length - used;
+      observation.suffix = suffix;
+    };
+    for (const [index, observation] of observations.entries()) {
+      extend(observation, Math.floor(remaining / (observations.length - index)));
+    }
+    // A shorter observation may leave capacity that earlier observations can use.
+    for (const observation of observations) {
+      if (remaining === 0) break;
+      extend(observation, remaining);
+    }
+    for (const { index, suffix } of observations) lines[index] += suffix;
+    return lines.join(NL);
   }
 
   private summarizeTraceEnds(

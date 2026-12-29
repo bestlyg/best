@@ -365,3 +365,55 @@ test("windowed skills can retain terminal steps and multiline observations withi
     }
   }
 });
+
+test("windowed skills reuse short observations' spare capacity for earlier tool output", async () => {
+  const store = new SQLiteSemanticStore(":memory:");
+  const maxTraceChars = 200;
+  let prompt;
+  const processor = new WindowedActionSkillProcessor({
+    async completeJson(_instructions, input) {
+      prompt = input;
+      return { failure_audit: "", skills: [] };
+    },
+  }, { windowSize: 2, maxTraceChars, maxObservationChars: 160, useSpareObservationBudget: true });
+  const engine = new MemoryEngine({ store, processors: { skills: processor } });
+  await engine.start();
+  try {
+    const space = new SpaceRef("t", "s");
+    const access = new AccessContext("t", "u", [space], [space]);
+    const details = "a".repeat(140);
+    for (let trace = 1; trace <= 2; trace++) {
+      const messages = [];
+      const add = (role, fields) => {
+        const ref = new SourceRef(space, "inline", `trace-${trace}-${messages.length}`, "1");
+        messages.push({ ref, speaker: role, text: JSON.stringify({ role, ...fields }) });
+        return ref;
+      };
+      add("user", { content: `Inspect devices ${trace}` });
+      const receipts = [`Details\n${details}`, "Status\nok"].map((content, index) => {
+        const id = `inspect-${index}`;
+        add("assistant", {
+          tool_calls: [{ id, function: { name: "inspect", arguments: JSON.stringify({ device: index }) } }],
+        });
+        return add("tool", { tool_call_id: id, content });
+      });
+      await engine.observe(access, space, messages);
+      await recordActionTrace(engine, access, messages.map(({ ref }) => ref), {
+        feedback: { executionId: `inspection-${trace}`, succeeded: true, observations: [] },
+        executionReceipts: receipts,
+      });
+    }
+    await engine.runProcessor(access, space, "skills");
+
+    const summaries = [...prompt.matchAll(/outcome=succeeded \| steps=2 \| task=Inspect devices \d\n  1\. [^\n]*\n  2\. [^\n]*/g)];
+    assert.equal(summaries.length, 2);
+    for (const [summary] of summaries) {
+      assert.equal(summary.length, maxTraceChars);
+      assert.match(summary, / -> Details a+…\n  2\./);
+      assert.match(summary, / -> Status ok$/);
+    }
+  } finally {
+    await engine.close();
+    store.close();
+  }
+});
