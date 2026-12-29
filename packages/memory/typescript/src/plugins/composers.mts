@@ -131,6 +131,7 @@ export interface CompositionOptions {
   sourceSpeakerBudgetPercent?: Readonly<Record<string, number>>;
   remainderWindowChars?: number;
   remainderLimit?: number;
+  remainderIncludeProjected?: boolean;
 }
 
 function locateBudgetWindow(
@@ -309,7 +310,8 @@ export class BudgetComposer implements EvidenceComposer {
         }
       }
       if (cost > remaining) {
-        if (pass < 3 && remainderWidth && isSource(item.ref) && !item.spans?.length &&
+        if (pass < 3 && remainderWidth && isSource(item.ref) &&
+            (!item.spans?.length || this.options.remainderIncludeProjected) &&
             !item.deliveryGroup?.length && item.text.length > remainderWidth) {
           rejected.push({ item, rank });
         }
@@ -393,8 +395,14 @@ export class BudgetComposer implements EvidenceComposer {
       let slots = this.options.remainderLimit ?? 2;
       for (const { item, rank } of rejected) {
         if (!slots || remaining < remainderWidth || selected.length >= request.limit) break;
-        const span = locateBudgetWindow(locator, item.text, weights, remainderWidth);
-        if (span && tryTake(projectSpans(item, [span]), rank, 3)) slots--;
+        let window: Evidence | undefined;
+        if (item.spans?.length) {
+          window = fitSourceWindow(locator, item, weights, remainderWidth, 1);
+        } else {
+          const span = locateBudgetWindow(locator, item.text, weights, remainderWidth);
+          if (span) window = projectSpans(item, [span]);
+        }
+        if (window && tryTake(window, rank, 3)) slots--;
       }
     }
 

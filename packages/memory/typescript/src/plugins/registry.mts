@@ -1551,6 +1551,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
             ),
             remainderWindowChars: opt<number>(cfg, "remainder_window_chars", 0),
             remainderLimit: opt<number>(cfg, "remainder_limit", 2),
+            remainderIncludeProjected: opt<boolean>(cfg, "remainder_include_projected", false),
           },
           deps.locator as LexicalLocator | undefined,
         ),

@@ -407,6 +407,81 @@ test("remainder composition appends budget-rejected sources under the original q
   }).compose(request, ranked), baseline);
 });
 
+test("remainder budgeting can retain a continuous window from a rejected projection", async () => {
+  const space = new SpaceRef("tenant", "projected-remainder");
+  const access = new AccessContext("tenant", "user", [space], [space]);
+  const first = "opening note";
+  const relevant = "documented quartz result with an exact timestamp";
+  const original = `📄 ${first} omitted middle ${relevant} omitted suffix`;
+  const sources = ["metadata", original, "end"].map((text, index) => {
+    const ref = new SourceRef(space, "inline", String(index), "1");
+    return { ref, text, title: "", subject: "", speaker: "user", score: 0, sources: [ref] };
+  });
+  const { ref } = sources[1];
+  const start = (phrase) => original.indexOf(phrase);
+  const spans = [first, relevant].map((phrase) => ({
+    startChar: start(phrase), endChar: start(phrase) + phrase.length,
+  }));
+  const retrievers = [{
+    async retrieve() {
+      return sources.map((item, index) => ({
+        ref: item.ref, score: 3 - index, channel: "test",
+        ...(index === 1 ? { spans } : {}),
+      }));
+    },
+  }];
+  const options = { remainder_window_chars: 18, remainder_limit: 1, source_limit: 3 };
+  const runtime = await new PluginRuntime(builtinRegistry(), [
+    { name: "default", pluginId: "budget.compose", options },
+    {
+      name: "projected", pluginId: "budget.compose",
+      options: { ...options, remainder_include_projected: true },
+    },
+  ]).start();
+  try {
+    const request = createRecallRequest({
+      access, query: "quartz timestamp", budget: 36, limit: 3, overhead: (_, index) => index,
+    });
+    const assemble = (composer) => new RecallPipeline({ retrievers, composer }).run(request, async () => sources);
+    const baseline = await assemble(runtime.get("default", "composer"));
+    assert.deepEqual(baseline.map((item) => item.ref), [sources[0].ref, sources[2].ref]);
+    const selected = await assemble(runtime.get("projected", "composer"));
+    assert.deepEqual(selected.slice(0, 2), baseline);
+
+    const window = selected[2];
+    assert.equal(window.ref, ref);
+    assert.equal(window.spans.length, 1);
+    assert.match(window.text, /quartz|timestamp/);
+    const [{ startChar, endChar }] = window.spans;
+    assert.ok(startChar >= spans[1].startChar && endChar <= spans[1].endChar);
+    assert.equal(window.text, original.slice(startChar, endChar));
+    assert.ok(selected.reduce((sum, item, index) => sum + request.cost(item, index), 0) <= request.budget);
+
+    const capped = new BudgetComposer({
+      remainderWindowChars: 18, remainderIncludeProjected: true, sourceLimit: 2,
+    });
+    assert.deepEqual(await assemble(capped), baseline);
+
+    const recallPipeline = new RecallPipeline({ retrievers, composer: runtime.get("projected", "composer") });
+    await using engine = await new MemoryEngine({ recallPipeline }).start();
+    await engine.observe(access, space, sources, { waitFor: "indexed" });
+    const recall = (allowedRefs) => engine.recall(access, request.query, request.budget, {
+      limit: request.limit, overhead: request.overhead, allowedRefs,
+    });
+    assert.deepEqual((await recall()).map((item) => item.ref), [sources[0].ref, sources[2].ref, ref]);
+    const visible = [sources[0].ref, sources[2].ref];
+    assert.deepEqual((await recall(visible)).map((item) => item.ref), visible);
+    await engine.observe(access, space, [{
+      ref: new SourceRef(space, ref.connectionId, ref.sourceId, "2"),
+      speaker: "user",
+      withdrawn: true,
+    }], { waitFor: "indexed" });
+    assert.deepEqual((await recall()).map((item) => item.ref), visible);
+  } finally {
+    await runtime.close();
+  }
+});
+
 test("overflow excerpts preserve original source coordinates across projected passages", async () => {
   const space = new SpaceRef("tenant", "overflow-projection");
   const access = new AccessContext("tenant", "user", [space], [space]);
