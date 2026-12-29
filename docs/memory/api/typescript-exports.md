@@ -311,8 +311,8 @@
 | `callModelJson` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/ports.mts#L74) |
 | `chunks` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/text.mts#L445) |
 | `clearDeliveryMode` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/delivery.mts#L687) |
-| `compact` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/consolidation.mts#L32) |
-| `compactFrontier` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/consolidation.mts#L45) |
+| `compact` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/consolidation.mts#L34) |
+| `compactFrontier` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/consolidation.mts#L47) |
 | `completionContent` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/openai.mts#L48) |
 | `cosine` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/text.mts#L463) |
 | `createOpenAIClient` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/openai.mts#L301) |

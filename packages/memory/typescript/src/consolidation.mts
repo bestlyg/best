@@ -26,6 +26,8 @@ export class SummaryInputBudgetError extends RangeError {}
 export interface SummaryDeliveryBudget {
   limit: number;
   maxChars: number;
+  /** Also consider the remaining text length when selecting each pass's group size. */
+  groupByCharacterBudget?: boolean;
 }
 
 /** Persist a summary tree. Every node depends on the precise versions consumed by its model call. */
@@ -53,6 +55,7 @@ export async function compactFrontier(
   return compactTree(engine, access, refs, model, config, {
     limit: positive(budget.limit),
     maxChars: positive(budget.maxChars),
+    groupByCharacterBudget: budget.groupByCharacterBudget,
   });
 }
 
@@ -166,7 +169,13 @@ async function compactTree(
         }
         const width = Math.min(
           fanout,
-          Math.max(2, Math.ceil(level.length / budget.limit)),
+          Math.max(
+            2,
+            Math.ceil(level.length / budget.limit),
+            budget.groupByCharacterBudget
+              ? Math.ceil(remainingChars / budget.maxChars)
+              : 1,
+          ),
         );
         const encoded = evidence.map((item) =>
           charCount(JSON.stringify(item.text)),

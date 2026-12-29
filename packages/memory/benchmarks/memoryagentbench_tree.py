@@ -21,7 +21,7 @@ TREE_PROFILES = {"ordered-tree": None, "balanced-tree": "balanced.groups", DETAI
 MEMORY_ROOT = Path(__file__).resolve().parents[1]
 
 
-def tree_protocol(model, arms):
+def tree_protocol(model, arms, *, group_by_character_budget=False):
     """冻结聚合算法、模型和输入输出上限。"""
     protocol = {"grouping": {arm: TREE_PROFILES[arm] for arm in arms if arm in TREE_PROFILES},
             "expand_to_budget": {arm: arm == DETAIL_TREE for arm in arms if arm in TREE_PROFILES},
@@ -36,6 +36,8 @@ def tree_protocol(model, arms):
             "consolidator_sha": digest(MEMORY_ROOT / "typescript/src/consolidation.mts"),
             "proxy_sha": digest(MEMORY_ROOT / "benchmarks/ts_candidate.py"),
         }
+        if group_by_character_budget:
+            protocol["typescript"]["group_by_character_budget"] = True
     if TS_TREE_EXCERPTS in arms:
         protocol["source_excerpts"] = "summary-lineage-equal-prefix-v1"
     if set(arms) & (TREE_PROFILES.keys() - set(TS_TREE_PROFILES)):
@@ -114,7 +116,8 @@ def append_source_excerpts(candidates, lineage, chunks, budget):
 async def build_tree(case, chunks, protocol, journal, profile):
     """只读官方原文，不接收问题、标准答案、关键点或判分。"""
     cfg = protocol["ordered_tree"]
-    if cfg != tree_protocol(protocol["model"], protocol["arms"]):
+    group_by_character_budget = cfg.get("typescript", {}).get("group_by_character_budget") is True
+    if cfg != tree_protocol(protocol["model"], protocol["arms"], group_by_character_budget=group_by_character_budget):
         raise ValueError("Unexpected tree protocol")
     space = SpaceRef("evaluation", case)
     spaces = frozenset({space})
@@ -131,6 +134,7 @@ async def build_tree(case, chunks, protocol, journal, profile):
             evidence = await app.engine.compact_frontier(
                 access, [source.ref for source in inputs], generation=cfg["generation"], fanout=cfg["fanout"],
                 max_input_chars=cfg["max_input_chars"], limit=limit, max_chars=budget,
+                group_by_character_budget=group_by_character_budget,
             )
     else:
         tree = TreeConsolidator(

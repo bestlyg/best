@@ -729,6 +729,8 @@ flowchart TD
 
 `compact` 至少需要一个版本。能直接放下时返回原引用，无需调用模型。每形成一个节点，就检查它和未处理后缀能否一起交付。数量与长度都达标时保留其余完整节点，避免整层重复压缩。若条数已达标而文字仍过长，继续按相邻项合并。每层批量回读，每次生成前再核对该组全部版本和正文。若证据失效，或任一直接或间接来源不允许模型使用，外发前抛出 `PermissionError`。已经发出的请求无法撤回，发布时仍会复核依赖。只需要根节点时调用 `consolidate`，等同于在相同主体下调用 `compact(limit=1)` 后取出唯一版本。第三方继承 Consolidator 时需实现 `compact(self, engine, access, refs, *, limit, budget=None, subject=None)`，按原顺序返回版本元组。保留来源链只能证明可追溯性，交付事实仍需回读原文核对。
 
+TypeScript 的 `compactFrontier` 可设置 `SummaryDeliveryBudget.groupByCharacterBudget`。启用后，每轮同时按条数和待交付字符量确定相邻分组的宽度，上限仍由 `fanout` 和 `maxInputChars` 约束。默认按条数确定分组宽度。
+
 如果单个输入或最终剩下的单个摘要仍超出正文预算，插件在其完整正文能放入 `max_input_chars` 时尝试一次定长摘要。例如 `compact(engine, access, (long_episode,), limit=1, budget=2048)`。短摘要引用该精确父版本，使用相同 `generation`、父版本和目标字符数时可以复用。模型输入越界或生成正文超过目标时抛出 `ValueError`，超长输出不发布。宿主可将超过模型输入上限的原文拆为多个可追溯的版本再提交。
 
 当单条已留存的原始文档超过模型输入预算时，可配置 `SummaryConfig("document-v2", segment_target_chars=1200)`。插件按实际序列化长度和原文边界切分该版本，每段分别生成摘要并保存原文字符区间，再与其他输入按原序合并。每段正文最多 1,200 字符，较小的交付预算或节点上限优先。启用此选项的连接须允许持久保存原文及派生内容，并支持标准字符区间定位。失败后可用同一配置和版本重试，已提交区间可复用。来源撤回后，区间摘要及其所有上层摘要同步失去可读性。

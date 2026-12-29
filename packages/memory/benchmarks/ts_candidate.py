@@ -474,7 +474,10 @@ class TsMemoryEngine:
         )
         return tuple(_deserialize_receipt(r) for r in raw)
 
-    async def compact_frontier(self, access: AccessContext, refs, *, generation, fanout, max_input_chars, limit, max_chars):
+    async def compact_frontier(
+        self, access: AccessContext, refs, *, generation, fanout, max_input_chars, limit, max_chars,
+        group_by_character_budget=False,
+    ):
         raw = await self._rpc(
             "compact_frontier",
             {
@@ -485,6 +488,7 @@ class TsMemoryEngine:
                 "max_input_chars": max_input_chars,
                 "limit": limit,
                 "max_chars": max_chars,
+                "group_by_character_budget": group_by_character_budget,
             },
         )
         return tuple(_deserialize_evidence(item) for item in raw)
