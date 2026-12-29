@@ -945,6 +945,8 @@ TypeScript `d40481a` 使 `budget.compose` 的 `fit_min_chars`、`remainder_windo
 
 该组两臂完成 **7** 步，独立复判 **1/1** 组有效。TypeScript **PS 0%、SR 0%**，同批原生 BM25 **PS 14.29%、SR 100%**。原控制器比较内存中的元组与已序列化 JSON 数组时提前退出。核对序列化后的题单、原生协议和实际向量配置后，直接使用留存原件离线复判，新增模型调用数为零。原生配对 SHA-256 为 `9ac5cd2633dc8721bedc9f9b72d3c246fa57c8173d70bcacf8fe915ad04fdfc3`，独立复判 `ts-search-vector-projection-W03-audit.sfRpXzaH/verified.json` 为 `e9f07125c7d34e16cf31a4d5de2735b64af87636b023e50dc6865cb17c2ee471`。
 
+同一组的逐步收件显示，候选第 2 至第 7 步都有历史交付，分别包含 **801、1,602、2,403、3,204、4,005、4,806** 字符。候选请求共 **85** 次，原生 BM25 共 **55** 次。候选第 4 步在 **35** 次调用中有 **11** 次因输入预算省略工具结果，累计省略 **135** 次，其他步骤未触发省略；原生 BM25 全组未触发。最终一步两臂各调用 **8** 次且均未触发省略，只有原生 BM25 答对。该回执保留步骤、预算和判分，模型调用数为零。离线诊断 `ts-search-vector-projection-W03-transport-audit.vUx9ywy0/diagnostics.json` SHA-256 为 `426be8bfbb1bbf84c747e5bc4b8b2565c6aa5c1619e7afc992e2459161ed21fa`。
+
 ### MemoryArena Math 与 Physics 共享生成限流
 
 原生推理入口的 `--generation-gate` 为 Agent、推理工具、原生裁判和已配置 SDK 的模型调用使用同一个在途上限。本轮准入最长等待 **900 秒**。裁判环境和记忆 HTTP 客户端的外层时限包含准入等待，模型请求的参数、时限和重试次数沿用原运行配置。准入超时属于运行错误。按论文保留完整历史，回执绑定限流目录身份，原生题序和裁判提示保持冻结。
