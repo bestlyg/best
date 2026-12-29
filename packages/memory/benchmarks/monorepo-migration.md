@@ -651,6 +651,10 @@ python3 benchmarks/native_slice_ledger.py --coverage --paired-test --missing-pai
 
 MemoryAgentBench 的 `--completed-prefix` 复判保留原评分窗口并验证整个窗口的冻结检索收件，仅对连续落盘的配对重新计分。24 上还将 InfBench 第 **7–8** 题的两题窗口取第 **7** 题待复判，保留原偏移、原两题窗口、完整 **100** 题题单和原生检索快照。新入口复算双方两项原生判分，与原独立回执一致。复核 `ts-mab-native-completed-prefix-verified.yMpu3X6n/infbench-verified.json` 的 SHA-256 为 `7128b658112788cfca5c1ad46c02496fc5986ce6f436afe5fbf03870c53f8b4f`。
 
+首份完整历史现已结算 **100/100** 题，占 500 题开发池的五分之一。前 **40** 对原始回执逐字一致，复算两臂全部 **200** 个原生判分。TypeScript `7e51c63` **80/100**，同批原生 MemOS OSS **82/100**，相差 **−2.00** 个百分点（11 胜、76 平、13 负）。原生配对回执 `ts-eventqa-native-memos-archive-dev-prefix-fixed.zcan3NBB/verified.json` 的 SHA-256 为 `b6661f88b2badf68c57da5fc652dc01d881f108fc7e962f6308ff71d24567c3c`。
+
+在该完整配对上离线核验原候选装配与 **100** 个冻结请求。相同 TypeScript 入模请求的两轮作答 **99/100** 逐字一致，有一题由对变错，SubEM **81/100→80/100**。TypeScript 与 MemOS 的入模正文中位数分别为 **12,798** 和 **47,950** 字符。按原生规范化核对，参考字面 **100/100** 已出现在题面，**2/100** 也在原始历史分块出现。两侧实际交付命中参考字面为 **1/100 对 0/100**。这份历史没有可用于判断检索覆盖的历史独有参考字面。离线诊断 `ts-eventqa-native-reference-coverage.w2RQh5OO/diagnostic.json` 的 SHA-256 为 `ffcfd42cdb3cdf67d71e4a08abb06344d09835da45678cd27cd378e447d389b8`。
+
 ### InfBench 摘要树归档与原生检索的分块复核（2026-12-28）
 
 24 用 TypeScript `29901d2` 的原始依赖复算了与本轮 MemOS OSS 前缀重合的三份公开开发历史，六份历史原生判分均一致。该树归档对应检索上限 **10** 条、裁判输出上限 **4,096** token。本轮同环境 MemOS 配对冻结上限为 **160** 条和 **8,192** token。

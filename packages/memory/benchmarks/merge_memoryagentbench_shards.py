@@ -681,10 +681,6 @@ def main():
         local_receipt = (
             args.receipt[0] if args.development_screen and sdk.get("storage") == "local-per-history-v1" else None
         )
-        if (local_receipt is not None and args.reference_coverage and args.memos_reference
-                and protocol.get("configured_delivery") == PUBLIC_CANDIDATE_DELIVERY
-                and not (local_receipt.parent / "tasks" / local_receipt.stem).is_dir()):
-            local_receipt = None
         protocol["verified_native_grades"] = regrade(
             protocol, rows, *args.regrade, planning_audit=audit, presence=presence,
             memos_reference=args.memos_reference, local_receipt=local_receipt, completed_prefix=args.completed_prefix,
