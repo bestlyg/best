@@ -1160,6 +1160,10 @@ LongMemEval-S 的第 **16–25** 题仍使用原冻结题序与同环境原生 M
 
 `4756c8a` 的部分归档评分入口仅支持 LoCoMo。LongMemEval-S 补跑的双臂作答与离线复判已交给 `c0c90a5`，该入口已从第 **22** 题的真实部分快照复建候选入模正文。调度 `ts-longmemeval-native-recovery-scoring.bguaXkPQ` 等待第 **23–25** 题的两侧归档闭合，复核原生检索出站查询摘要后再调用模型。评分计划 `plan.json` 的 SHA-256 为 `bb7bf92fcf5d207877793eb9f0abfde87b1b457f14399397b01336bc78b58ce0`。
 
+恢复批次的冻结检索回执已核对三题身份、历史摘要、来源条数、工作进程契约和共享生成准入。第 **23、24** 题已取得原生检索及存储回执。第 **25** 题的 **477** 条来源通过形成前存储探针，写入期间取得 **29** 份生成和 **85** 份辅助模型回执，随后在写入请求中收到 `ReadTimeout`，形成后探针尚未执行。原生恢复快照 `ts-longmemeval-native-recovery-scoring.bguaXkPQ/retrieval-snapshot.json` 的 SHA-256 为 `c833ed00dc62c09396f6a5ced722dac567405fe9b977b1fd926151b6bf1f7994`。第 **23、24** 题仍等待候选归档，尚无新增配对分数。
+
+新批次 `ts-longmemeval-native-position25-retry.eTT6yMtH` 只补跑第 **25** 题。使用新的隔离存储，沿用原生工作进程契约、模型、题单、客户端时限和共享生成准入。原生检索由 `4756c8a` 采集，完整候选历史齐备后由 `c0c90a5` 核对并判分。控制器已核对工作进程契约并进入原生形成。该批 `plan.json` SHA-256 为 `cc1a5ad2066e6b8ceee9d75f53297c9cf6e8fdf1132053dc3efe4637758ea6a0`，`worker-contract.json` 为 `a0cb7e931102e324ff8ba4142d4ab463eba3cda4544bfb64aff1142d24726085`。
+
 #### PersonaMem-v2 常驻事实交付回放与原生配对
 
 在 24 为上述 **22** 份真实 TypeScript 历史各复制两份 SQLite 与正文。用 Node v24.11.0、同一官方应用预设及 `assembleContext` 比较记忆层候选 `1366e2c` 和其父提交 `deedbc0`。21 份历史共有 **781** 个事实版本。两版交付的 **578** 条常驻事实，其正文、顺序及来源版本逐项一致。两版各有 **22/22** 份历史通过空授权范围与空引用名单检查。一次回放中的组装 P50 为 **73.24／74.30 毫秒**。复核目录 `ts-persona-fact-delivery-replay.ERnNh78q` 的 `verified.json` SHA-256 为 `b695496660cc08c979c9f238c6a8ee781b0cf376eccd3524ba8d2b9043996b10`。
