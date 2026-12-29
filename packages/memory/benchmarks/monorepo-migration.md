@@ -862,6 +862,10 @@ Shopping 评估入口在执行下一臂前和提交整组检查点后确认原�
 
 组 **6** 的 MAGE 补跑已用 `300bc01` 通过原契约预检。调度等候该组有效候选轨迹，以及原 MAGE 队列和组 133、60 的补跑释放商品服务资源。配对后沿用共同判分器与独立逐步复算。调度 `ts-shopping-mage-group006-recovery.Xe2RdiGV/intent.json` 的 SHA-256 为 `17a5a95cc71aa55b59c1d07004aa5a0f8d161d76bf2d789fc9911da1ac6acd15`，预检契约与原件的 SHA-256 均为 `f053a6246e553da1c1029f65eae41c7348fb8baeccfca9f97c0924e540763360`。
 
+近期三次候选续跑都在原生商品服务先于候选退出后中止。回收前实测退出状态依次为 `-9`、`143`、`143`。退出原因未确认。最后一次检查点现有 **7/20** 个完整候选组和 **15** 份有效臂，其中组 **17** 已保留有效的记忆候选臂。新调度在 24 启动，等待原 MAGE 队列和既有两条补跑队列释放商品服务后，从同一检查点继续。冻结题序、候选协议、原生提示、共享限流和有效臂逐项绑定。两组已独立复判的原生 MAGE 配对成绩保持可查。
+
+新调度 `ts-shopping-candidate-after-mage.nDL7W0LD/plan.json` 的 SHA-256 为 `b5118ac4f864688462e4c23d6554981cbbc2d054782614a2068ef35e04e62142`，起始候选检查点为 `cab197db5062b4d544c79ed5afe1e9e20cdcb405883dcf39a0cccd15983717ef`。调度已完成校验，进入等待 MAGE 商品服务回收的阶段。
+
 ### TypeScript ALFWorld 120 局开发池结算（2026-12-28）
 
 在 24 使用提交 `32727c2`、Node v24.11.0 和 `qwen38-27b@2.0.1`，加载 [周期跨轨迹技能归纳配置](../examples/configs/advanced_v2_windowed_skills.toml)。冻结序列为 `dev-pool`、`2026-W52`、`train_valid`，从空状态开始，两臂沿用原生行动提示、任务顺序和环境判分。技能由此前可见的交互轨迹形成。候选设置 SHA-256 为 `f7852569f0c76d267dbfb44462c80bb77d39f4c86feae7d9b0d8279e64ad6e8c`，题序 SHA-256 为 `9dd7471b2b6e62664b46ac30c9cca0c4d3fce7cf231970715b293e3e9703fb2b`。
