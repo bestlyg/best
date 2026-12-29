@@ -853,6 +853,10 @@ MemoryAgentBench 的 `--completed-prefix` 复判保留原评分窗口并验证�
 
 试跑 `ts-travel-244-checkpoint-pilot.VFaroYsf/plan.json` 的 SHA-256 为 `24ea3082a9cf2a759897fa95ae6f675602c12c21edc396689f6719de9662a093`。本轮预检确认原始分片已退出、错误类型与两次网关收件一致，补跑计划尚无新增判分。
 
+向量窗口修复队列前 **10/20** 个分片均已终止且各有 **0** 个共同有效配对。新增三组 **40、145、155** 的回执均显示原生 Hy-Memory 在本机 HTTP **300 秒**处超时。组 **40、155** 中断于初始历史写入，组 **145** 中断于交互后写入，三个分片的退出码均为 `1`。同批候选臂留存 **13、17、17** 份网关收件。原故障日志 `ts-travel-bounded-vector-full-dev.6a5mEw7u/shard-07/travel.log`、`shard-08/travel.log`、`shard-09/travel.log` 的 SHA-256 分别为 `2a54f2f596955cdc4ae70ae8c5b8eb14c0c60e64759ed5f8bc11935d142c44a1`、`fceb3b2fabca29dd6187caae2df154352875e9d04117e54792f1d006aadb1ab9`、`9fea584a9f19107228f24e2af46673ae189004dc524aed514c6053189aaf0c71`。
+
+使用已验证的 `8f8416f` 评估入口和原 `71c0d5e` TypeScript 装配，在独立存储中按 **40、145、155** 顺序补跑。两臂本机记忆 HTTP 时限为 **1,800 秒**，Agent 为 **900 秒**，沿用原题单、原生提示、工具、共享生成限流及 Hy-Memory 对照。三个分片已按原始终态、运行器和冻结装配回执完成预检，首组已启动。补跑目录 `ts-travel-native-write-timeouts-40-145-155.DZglTQrH` 的 `plan.json` SHA-256 为 `44f403c44754ec2088f49357984d7a44ed22193bb5445bab21bbfd8b08ddf290`，`expected-protocols.json` 为 `eaca97a27c878ff292088f35512e1e93879f6b15fe72d37b0b27c07c1f949071`。
+
 ### MemoryArena Search 共享生成限流
 
 Search 原生入口将 Agent、官方裁判和 TypeScript SDK 的模型调用接入同一个共享限流。参考原队列冻结的公开开发池、`2026-W52` 轮换和 `qwen38-27b@2.0.1` 预设，在保留 `950d17e` SDK、VFS、工厂树的干净运行器 `0dd3f12` 上开始与原生 BM25 配对。计划 **110 组**。首个网关快照有 **11/11** 个请求正常返回，当时的共享上限为 **2** 个在途请求。题单、答题模板、原生裁判与取证预算沿用原计划。
