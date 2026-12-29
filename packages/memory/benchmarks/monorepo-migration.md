@@ -1549,6 +1549,10 @@ TypeScript 的 `action.example.replace_sources` 增加 `max_background_sources`�
 
 OSBench 离线复核 `ts-osbench-final-source-cap-replay37.Bhsja2jy/verified.json` 的 SHA-256 为 `c41cecf7e5dc594be04373bbd594f5c986be9f465a32e35f9c840f9dc27afb99`，ALFWorld `ts-alfworld-final-source-cap-replay120-v3.ja8uotw7/verified.json` 为 `81cd0fe7cc68829fb18be0ef6f9bc6bfdbf32d8a358311d0aa0e5fb0f57ff76f`。本地 TypeScript **72** 项、Python／跨语言 **451** 项及 **80** 个子测试通过。
 
+24 用 `a7de2f3` 的实际 TypeScript SDK 预检相同公开顺序的 OSBench **20** 题，强对照为原生 SkillNudge + streamICL。两个配置仅在 `example_delivery.max_background_sources` 不同，合成输入用实际召回入口验证原文数 **24→12**。预检使用原生题单、原提示、原预算、原共享限流，在线模型调用为 **0**。原生评分在原文上限和工具观察前缀的全量运行终态核对后启动。
+
+首次预检按旧桥接字段顺序计算选项摘要，在模型调用前退出。按当前桥接排序规则复核通过。隔离计划 `ts-osbench-final-source-cap-native-v2.pZeP2L3o/plan.json` 的 SHA-256 为 `c35751986898644e571ab750daee0b34276c6e50140714aea49c9c7880acb8a5`，`assembly.json` 为 `1dfccdb1da5b579a70726df1eba667a8a6aa36da5979d007041dcb37714b72e5`，`final-source-limit.toml` 为 `fc5d4a74080b027d59c70024239d55937d21bb139dc86067a492df3cd9b26ed7`。首次日志 `ts-osbench-final-source-cap-native.gFi36GhU/supervisor.log` 为 `4cb74afac607ed3cae7d9b04a7ad0548269a092a0a856b00289e636d50a59c4e`。
+
 ### TypeScript FactCon 262K 多跳首 20 对原生诊断（2026-12-28）
 
 24 在 `7ef2424` 的 TypeScript 内置 `qwen38-27b@2.0.1` 运行首批连续落盘的 **20/100** 题，冻结顺序内 **20/20** 对有效。独立复算了 **40** 个官方 SubEM 判分。候选 **0/20**，同批原生 agentmemory **1/20**，差 **−5.00 个百分点**，逐题 **0 胜、19 平、1 负**。完整批次结算见下节。
@@ -1711,6 +1715,8 @@ LongMemEval-S 现可在 120 题候选归档尚未全部完成时，按原冻结�
 回执 `ts-memory-bridge-callback-cleanup.pdT3AHVV/original.log` SHA-256 为 `5d7678298b3b404343968e6698c169852d500cc27763285d3baf7c73f8eb1dc8`，`fixed.log` 为 `ced9dcc1f8a214e8521b1d0e67ed064276c4b69dbebe1e54448f26e3f3422156`，`frozen-tests.log` 为 `d4c874479a07e6b81dc4a075904e7b891201fdda03d50292951db7689ed8ce96`。
 
 近期只读复查冻结原队列已归档 **34/120** 份历史。四条桥接进程分别绑定第 **9、25、37、38** 题的 SQLite。第 **9、25** 题仍为零版本，距最近库写入约 **36.5、23.2** 小时；第 **37、38** 题分别有 **580、491** 条版本，处理器进度序号 **263、78**，最近写入在核验前 **32、4** 秒。复查包括 WAL 文件，新增模型调用为 **0**。`ts-longmemeval-live-archive-lanes.oLsL8HTa/verified.json` 的 SHA-256 为 `65d1d8307e75c9e34e1605ce91048e4165cc555c04d520e91c53ed940e000255`。
+
+同一原始队列再次只读核验证明第 **37、38** 题的已落盘版本升至 **615、560** 条，处理器进度序号升至 **420、222**。四个桥接进程身份一致，第 **9、25** 题原库仍为零版本。已发布归档仍为 **34/120**，各题是否可计入配对以最终逐题归档和原生复判为准。回执 `ts-longmemeval-live-archive-lanes.XcizGktV/verified.json` 的 SHA-256 为 `4bc5fed579ebfa6111adeb6488aab34af918e48d69bb68a1776c2ce8af14f403`。
 
 #### 对话档案形成请求的传输复核
 
