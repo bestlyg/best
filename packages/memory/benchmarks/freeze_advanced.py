@@ -9,7 +9,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from auxiliary_models import open_shared_auxiliary
-from configured_candidate import FREEZE_PATH, SHARED_ADVANCED_FACTORY, evaluation, frozen_source_trees, open_candidate, request
+from configured_candidate import (
+    FREEZE_PATH, SHARED_ADVANCED_FACTORY, add_json_retry_argument, evaluation, frozen_source_trees, open_candidate, request,
+)
 from product_baseline import MODEL, fingerprint
 from smoke import digest
 
@@ -62,6 +64,7 @@ if __name__ == "__main__":
                         default=os.environ.get("BEST_MEMORY_CANDIDATE_RUNTIME", "ts"))
     parser.add_argument("--budget", type=int, default=48000)
     parser.add_argument("--limit", type=int, default=160)
+    add_json_retry_argument(parser)
     options = parser.parse_args()
     if os.environ.get(FREEZE_PATH):
         parser.error("Create the manifest before selecting a candidate freeze")

@@ -1387,6 +1387,34 @@ class CandidateFormationRetryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(model.calls, 3)
         backoff.assert_awaited_once_with(1)
 
+    async def test_configured_ts_host_retries_truncated_json_with_the_frozen_limit(self):
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock, patch
+
+        import configured_candidate as candidate
+
+        def completion(content, reason):
+            return SimpleNamespace(model="model", choices=[
+                SimpleNamespace(message=SimpleNamespace(content=content), finish_reason=reason),
+            ])
+
+        create = AsyncMock(side_effect=[completion('{"items":', "length"), completion('{"items":[]}', "stop")])
+        client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+        args = Namespace(candidate_preset="advanced", candidate_factory=None, candidate_config=None,
+                         candidate_runtime="ts", local_archive=True, model="model", candidate_json_retry_max_tokens=4096)
+        with (TemporaryDirectory() as directory, patch("ts_candidate.TsBestMemoryApp") as adapter,
+              patch.object(candidate, "active_freeze", return_value=None)):
+            async with candidate.open_candidate(args, candidate.request(args), None, client,
+                                                storage_root=Path(directory)) as (_, model, _):
+                self.assertIs(model, adapter.call_args.kwargs["model"])
+                self.assertEqual(await model.complete_json("system", "source", schema={"type": "object"}),
+                                 {"items": []})
+                self.assertEqual(model.calls, 2)
+
+        first, second = (dict(call.kwargs) for call in create.await_args_list)
+        self.assertEqual((first.pop("max_tokens"), second.pop("max_tokens")), (candidate.FORMATION_MAX_TOKENS, 4096))
+        self.assertEqual(first, second)
+
 
 class CompleteAdvancedTests(unittest.IsolatedAsyncioTestCase):
     async def test_counterparts_retains_unverified_recall_in_the_planned_denominator(self):
@@ -2783,7 +2811,8 @@ class ConfiguredNativeMergeTests(unittest.TestCase):
                                   side_effect=[b"", "new runner revision\n", "sdk\n", "factory\n"]):
                     frozen = candidate.evaluation(args, candidate.request(args), embedding_sha256="shared")
                 self.assertEqual(frozen["candidate_freeze_sha256"], sha256(path.read_bytes()).hexdigest())
-                for change in ({"budget": 50000}, {"base_url": "https://other.invalid/v1"}):
+                for change in ({"budget": 50000}, {"base_url": "https://other.invalid/v1"},
+                               {"candidate_json_retry_max_tokens": 4096}):
                     changed = Namespace(**{**vars(args), **change})
                     with (
                         patch.object(candidate.subprocess, "check_output",
@@ -2791,6 +2820,20 @@ class ConfiguredNativeMergeTests(unittest.TestCase):
                         self.assertRaisesRegex(ValueError, "differ from the frozen Advanced"),
                     ):
                         candidate.evaluation(changed, candidate.request(changed), embedding_sha256="shared")
+
+            retry = Namespace(**vars(args), candidate_json_retry_max_tokens=4096)
+            with patch.object(candidate.subprocess, "check_output", side_effect=[b"", "revision\n"]):
+                changed = candidate.evaluation(retry, candidate.request(retry), embedding_sha256="shared")
+            self.assertNotEqual(changed["config_sha256"], baseline["config_sha256"])
+            self.assertEqual(changed["config"]["host_model"],
+                             {**baseline["config"]["host_model"], "json_retry_max_tokens": 4096})
+            path = path.with_name("retry-manifest.json")
+            path.write_text(json.dumps({**manifest, "evaluation": changed}))
+            with (patch.dict(os.environ, {candidate.FREEZE_PATH: str(path)}),
+                  patch.object(candidate.subprocess, "check_output",
+                               side_effect=[b"", "new runner revision\n", "sdk\n", "factory\n"])):
+                frozen = candidate.evaluation(retry, candidate.request(retry), embedding_sha256="shared")
+            self.assertEqual(frozen["candidate_freeze_sha256"], sha256(path.read_bytes()).hexdigest())
 
     def test_local_archive_configuration_matches_its_serialized_native_receipt(self):
         from unittest.mock import patch

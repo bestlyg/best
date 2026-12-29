@@ -376,6 +376,8 @@ def execute(panel, args, key, plan):
         cmd.extend(["--generation-gate", str(args.generation_gate)])
     if args.archive_for_native_answers:
         cmd.append("--archive-for-native-answers")
+    if (retry := getattr(args, "candidate_json_retry_max_tokens", None)) is not None:
+        cmd.extend(["--candidate-json-retry-max-tokens", str(retry)])
     if getattr(args, "development_prefix", None) is not None:
         cmd.extend(["--development-prefix", str(args.development_prefix)])
     if panel in DIALOGUE and args.history_jobs > 1:
@@ -690,6 +692,7 @@ def main():
     parser.add_argument("--candidate-http", action="store_true", help="Use real loopback HTTP on configured Omni screens")
     parser.add_argument("--archive-for-native-answers", action="store_true",
                         help="Archive SDK dialogue contexts for a separate native comparison")
+    candidate.add_json_retry_argument(parser)
     parser.add_argument("--auxiliary-config", type=Path, help="Shared remote embedding and reranker for supported development screens")
     parser.add_argument("--factcon-agentmemory-runtime", type=Path, help="Pair FactCon with isolated native agentmemory")
     parser.add_argument("--generation-gate", type=Path, help="Share host generation admission across supported native panels")
@@ -821,6 +824,10 @@ def main():
         or args.published_control or args.published_archive or args.fast_from
     ):
         parser.error("Native context archives require persistent shared-model development dialogue panels")
+    if args.candidate_json_retry_max_tokens is not None and (
+        not args.archive_for_native_answers or args.compare_from
+    ):
+        parser.error("Candidate JSON retries require live development dialogue context archiving")
     if args.development_prefix is not None and (
         not args.archive_for_native_answers or args.tier != "dev-pool" or len(args.panels or ()) != 1
         or args.all_development_histories
@@ -937,7 +944,8 @@ def main():
     budget = args.dialogue_budget or (60000 if args.published_control == "maasv-public" else BUDGET)
     if args.candidate_selection:
         contract = candidate.evaluation(
-            SimpleNamespace(model=MODEL, budget=budget, limit=LIMIT, embedding_dir=embedding_dir, base_url=args.base_url),
+            SimpleNamespace(model=MODEL, budget=budget, limit=LIMIT, embedding_dir=embedding_dir, base_url=args.base_url,
+                            candidate_json_retry_max_tokens=args.candidate_json_retry_max_tokens),
             args.candidate_selection,
             embedding_sha256=sha256(shared_manifest).hexdigest() if shared_manifest is not None else None,
         )

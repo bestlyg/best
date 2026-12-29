@@ -42,6 +42,8 @@ PYTHONPATH=src:benchmarks "$B/venv/bin/python" -B benchmarks/preset_coverage.py 
 
 FactCon 共享向量链路两侧采用相同的传输规则。连接断开、超时等传输异常仅原样重发一次，记录首次错误、请求摘要和尝试次数。错误状态码、模型不符和维度不符直接失败。重试不增加样本量。更换评估代码后单独冻结批次，保留旧失败回执。
 
+LoCoMo 与 LongMemEval-S 的开发上下文归档可用 `--candidate-json-retry-max-tokens 4096`。候选宿主仍以 2,048 token 首发，结构化响应触及上限且返回空正文或不完整 JSON 时，用原请求模板提高一次输出上限。`freeze_advanced.py` 与在线运行使用同一参数，配置摘要随重试上限变化。原生对照的作答和判分沿用各自的原始设置。
+
 ## 评估协议测试
 
 评估协议和展示层的回归在 `benchmarks/` 内，前缀同上：`uv run --no-project python -m pytest benchmarks`。`benchmarks/conftest.py` 把同目录、`packages/memory`、`packages/memory/python/src` 和 BestVFS 源码加入 `sys.path`，因此在主仓任意工作目录都能解析 `examples.evaluation_candidate` 与同目录模块。缺第三方依赖时用 `uv run --with requests --with pyyaml --with tiktoken --with rank_bm25 --with 'httpx[socks]' --with onnxruntime` 追加，不改锁文件。

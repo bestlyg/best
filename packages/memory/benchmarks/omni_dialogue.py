@@ -1016,6 +1016,7 @@ def main():
     parser.add_argument("--evidence-plugin", choices=EVIDENCE_PROFILES)
     tiers.arguments(parser, passages=True)
     configured.arguments(parser)
+    configured.add_json_retry_argument(parser)
     tiers.development_modes(parser)
     args = parser.parse_args()
     selection = configured.request(args)
@@ -1031,6 +1032,10 @@ def main():
         or args.reuse_control or args.fast_from
     ):
         parser.error("Native answer preparation requires a persistent shared-model development candidate")
+    if args.candidate_json_retry_max_tokens is not None and (
+        not args.archive_for_native_answers or args.compare_from
+    ):
+        parser.error("Candidate JSON retries require live development dialogue context archiving")
     if args.development_prefix is not None and (
         not args.archive_for_native_answers or args.screen != "dev-pool" or args.all_development_histories
         or not 1 <= args.development_prefix <= tiers.TIERS["dev-pool"][args.kind]

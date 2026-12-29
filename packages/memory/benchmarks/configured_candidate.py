@@ -56,6 +56,11 @@ def arguments(parser):
     parser.add_argument("--local-archive", action="store_true", help=SUPPRESS)
 
 
+def add_json_retry_argument(parser):
+    parser.add_argument("--candidate-json-retry-max-tokens", type=int,
+                        help="Retry truncated candidate JSON once with this output token limit")
+
+
 @lru_cache(maxsize=4)
 def load_freeze(path, expected):
     """每个进程固定一份清单；派生进程沿用启动方已经核对的字节摘要。"""
@@ -140,6 +145,11 @@ def evaluation(args, selection, *, embedding_sha256=None):
         "host_model": {"model": args.model, "max_tokens": FORMATION_MAX_TOKENS, "thinking": False,
                        "connection_attempts": MODEL_ATTEMPTS},
     }
+    retry = getattr(args, "candidate_json_retry_max_tokens", None)
+    if retry is not None:
+        if type(retry) is not int or retry <= FORMATION_MAX_TOKENS:
+            raise ValueError(f"Candidate JSON retry limit must exceed {FORMATION_MAX_TOKENS} tokens")
+        config["host_model"]["json_retry_max_tokens"] = retry
     shared_advanced = selection["factory"] == SHARED_ADVANCED_FACTORY
     if selection["preset"] == QWEN_PRESET.name and args.model != QWEN_PRESET.target_model:
         raise ValueError("The benchmark model differs from the Qwen preset target")
@@ -234,9 +244,9 @@ class MeasuredModel(OpenAIModel):
     """统计宿主模型的实际请求，包括模型适配器内部重新发起的请求。"""
 
     def __init__(self, client, model, *, structured_timeout=None, max_tokens=FORMATION_MAX_TOKENS,
-                 text_retry_max_tokens=None):
+                 text_retry_max_tokens=None, json_retry_max_tokens=None):
         super().__init__(client, model, max_tokens=max_tokens, structured_timeout=structured_timeout,
-                         text_retry_max_tokens=text_retry_max_tokens,
+                         text_retry_max_tokens=text_retry_max_tokens, json_retry_max_tokens=json_retry_max_tokens,
                          extra_body={"chat_template_kwargs": {"enable_thinking": False}})
         self.calls = 0
         self.background_calls = 0
@@ -272,7 +282,8 @@ async def open_candidate(args, selection, embedding, client=None, *, model=None,
         embedding.cache = {}
         embedding.passage_cache = getattr(args, "passage_cache", None)
     if model is None:
-        model = MeasuredModel(client, args.model, structured_timeout=getattr(args, "structured_timeout", None))
+        model = MeasuredModel(client, args.model, structured_timeout=getattr(args, "structured_timeout", None),
+                              json_retry_max_tokens=getattr(args, "candidate_json_retry_max_tokens", None))
     if selection.get("runtime") == "ts":
         from ts_candidate import TsBestMemoryApp
 

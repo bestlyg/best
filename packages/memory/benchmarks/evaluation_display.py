@@ -89,7 +89,7 @@ def repeat_command(args, panels):
                    "auxiliary_config", "travel_hy_memory_url", "travel_agent_timeout_seconds", "travel_memory_timeout_seconds",
                    "generation_gate", "alfworld_baseline",
                    "factcon_agentmemory_runtime", "history_jobs", "fast_from", "compare_from",
-                   "development_prefix", "dialogue_budget"):
+                   "development_prefix", "dialogue_budget", "candidate_json_retry_max_tokens"):
         value = getattr(args, option, None)
         if value is not None:
             cmd += ["--" + option.replace("_", "-"), str(value)]
