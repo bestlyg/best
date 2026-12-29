@@ -376,6 +376,17 @@ python3 benchmarks/native_slice_ledger.py --coverage --paired-test --missing-pai
 - **跨基准机制归因**：对比 LongMemEval-S 120（+6.67 pp，8 胜 0 负）与 PersonaMem-v2 102（−4.90 pp，1 胜 6 负）发现：`SourceProjectionRanker.project_ordered()` 对派生记录使用「派生子序列内部名次 `1..N`」计算 `1/(k+rank)` 投影加分，而非其在重排总序中的全局名次。在 PersonaMem-v2 负题中（如用户 542、120 最高派生全局名次仅为第 33、36 名），背景派生项仍拿到 `+1/61` 满分加权，将入模前 10 位中 **5–10 条**高相关直接原话顶换到长提示中段（尽管基线前 15 条原话本已全部装得下）。下一步将测试以「重排总名次」替代派生局部名次（通用排序约束），以同时保留 LongMemEval-S 的缺失原话补齐并消除 PersonaMem-v2 的前排顶换退化。
 - **`restore_source_rank=true` 复验（提交 `c648e70`，回执 `persona-103-proj-restore-c648e70-22zoRmYf`）**：复用同一份 103 位独立用户已核验基线答案，启用 `SourceProjectionComposer` 内置 `restore_source_rank=true`（先由投影把缺失原话拉入 48K 预算，再恢复入选原话的原始重排顺序，使前 37–90 条原话前缀与基线逐条一致）。全部 **103/103** 跑完（共同有效 **102/103**，1 题候选截断无效，回执 `run/answers.json` SHA-256 为 `1ba11b72c4a6337919e234070c98ddb14d03bded1733950323b64adc89701b04`）：`proj_restore` 取得 **57/102（55.88%）**，相对逐字节同输入的原始归档基线 **58/102（56.86%）** 呈统计持平（**4 胜、93 平、5 负**，`p=1.000`），相对复跑基线 **61/102（59.80%）** 为 **4 胜、90 平、8 负**（`p=0.3877`；复跑基线相对原归档基线存在 +3 题运行间采样波动）。
 
+### TypeScript 来源投影全局名次离线消融
+
+在 24 以 TypeScript 提交 `d4af16b` 比较 `source_projection.compose` 的两种来源加分顺序。两臂均用 `k=60` 和 `retain_derived=true`，仅切换 `global_lineage_rank`。完整复用先前公开开发面板的重排输入、已授权正文、引文覆盖关系及字符预算，冻结历史 Python 评测壳负责回读、预算和逐条渲染。TypeScript 的默认排序逐条复现历史 Python 投影顺序，两套面板每题的默认交付摘要均匹配此前投影回执。
+
+| 冻结开发面板 | 有效复放 | 入模正文变化 | 证据集合变化 | 完整标注原话 |
+| --- | ---: | ---: | ---: | --- |
+| LongMemEval-S | 120/120 | 120 | 120 | **214/218 → 210/218**，原话齐全 **114/118 → 113/118** |
+| PersonaMem-v2 | 103/103 | 103 | 49 | 本轮未测 |
+
+LongMemEval-S 逐历史完整原话计数为 **1 升、117 平、2 降**。该组装消融的作答与裁判调用均为 **0**，默认预设继续使用原排序。回执目录 `ts-projection-global-rank-replay.LEuxeLCg`。两份回执 `longmemeval-s.json` 和 `personamem-v2.json` 的 SHA-256 分别为 `2484f54122431e4ed3bcb6fc36f2271c7bba829707758ac996da16374ebb188d` 和 `9ef43c67ff526acf7df2403142a97aef11744c44e6bb767c8ca3712ee72dea45`。
+
 ### ALFWorld 20 局统一行动候选同提交原生对照（2026-12-24，20/20 独立重放核验）
 
 在 24 上基于主仓提交 `8532980`（`ActionExampleComposer(max_examples=2)` + [advanced_unified_action_candidate.toml](../examples/advanced_unified_action_candidate.toml)）以隔离资产根 `alfworld-24-streamicl-Tpw90cqf/root` 运行 `check-20` 同题序两轮配对（回执目录 `alfworld-unified-action-20-8532980-3PbNZW6O`），两轮均经 `replay_alfworld.py` 独立环境重放核验 **20/20** 有效：
