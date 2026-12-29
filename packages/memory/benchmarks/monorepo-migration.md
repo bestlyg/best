@@ -684,6 +684,8 @@ EventQA 的原生检索停在已验证的 **200/500** 条，第三份历史未�
 
 该评分控制器在离线检索预检中退出。评分脚本按结果目录的父级定位生成闸门。增加隔离层后，算出的路径指纹与原生检索回执不符。重新从评估机的回执根目录定位原共享闸门，核对闸门指纹、候选归档、前 **200** 条检索及两份原评分回执后，`ts-eventqa-native-add-score-gate.LkRF532m` 通过离线预检。旧第三份历史依然是 **0/100** 条可用检索，控制器等候隔离取证完成。失败发生在评分开始前。修复后计划 `plan.json` SHA-256 为 `28dc9b9ae320f4a44b6f9a8918bfbde848edefebe8d07cffe02f24c10830cf5d`，第三份历史的离线预检回执 `check-02-a31b10da574e/reference-check.json` 为 `3a327e1721a07cf3e6fd33934f1e7603388a092bbe382a2b17f3a799cf3e5bc0`。
 
+原生 EventQA 检索原队列已归档 **400** 行。前两份历史各有 **100/100** 条非空检索。第三、四份历史各有 **100** 条实际出站查询摘要，每条只有一次辅助收件，全部返回空检索正文。原生检索和复判分母按已核验历史结算。隔离恢复计划已覆盖偏移 **200、300、400**，沿用原题序。离线回执 `ts-eventqa-original-native-prefix-400.ryy6q6ht/verified.json` SHA-256 为 `16e52d619198dd694bf398d623f3a9eabb4f51e5d8511371dbfa9256575a4c36`，原始快照为 `3f354a7e8a0dcd2028f8c80200c47f5da452a82344d4637e12ce537e463b81de`。
+
 ### InfBench 摘要树归档与原生检索的分块复核（2026-12-28）
 
 24 用 TypeScript `29901d2` 的原始依赖复算了与本轮 MemOS OSS 前缀重合的三份公开开发历史，六份历史原生判分均一致。该树归档对应检索上限 **10** 条、裁判输出上限 **4,096** token。本轮同环境 MemOS 配对冻结上限为 **160** 条和 **8,192** token。
@@ -908,6 +910,8 @@ EventQA 的原生检索停在已验证的 **200/500** 条，第三份历史未�
 原队列第 **11** 个分片为组 **217**，已以退出码 `1` 结束，**0** 个共同有效配对。故障出现在原生 Hy-Memory 写入初始历史时，本机请求达到 **300 秒**时限。原日志 `ts-travel-bounded-vector-full-dev.6a5mEw7u/shard-10/travel.log` 的 SHA-256 为 `6145e87095b3c501e0748ef2de3aaf65b6bc40220e683024b7f5f92779b28289`。单组回执已绑定原冻结 SDK、双方 **1,800 秒**本机时限、**900 秒** Agent 时限和前置三组补跑，队列等待其释放评估环境。隔离补跑 `ts-travel-native-write-timeout-217.90MrckFA/plan.json` 的 SHA-256 为 `965622261c706f035a68df39e2af1c1069adea7c1052812c01d08bae275b8450`，预期协议 `expected-protocols.json` 为 `247a1aa70f48829d9874983afc014597994d44c6462a044dbc2150e49140686c`。
 
 组 **155** 的隔离补跑已独立复判 **8/8** 位旅行者，双方 **16** 项原生判分经核验。TypeScript **SPS 89.29%** 对原生 Hy-Memory **0%**，**PS、SR 均为 0%**。回执 `ts-travel-native-write-timeouts-40-145-155.DZglTQrH/shard-09/independent-native.json` SHA-256 为 `547330728de3ff8ba6a9e80b7695dfdb17c1546441d609b93bfaa44c25afdf25`。组 **217** 的隔离补跑进入双臂作答，候选与对照各有一次请求和同载荷补发收到空 `stop`，当轮 **0** 对有效。补跑原件 `ts-travel-native-write-timeout-217.90MrckFA/shard-10/travel.json` SHA-256 为 `9a653ac0fcdbbf22d611df2a604f1b67f62eb48603ead1781d55c5c1424e45e0`，两臂网关收件分别为 `cd2c8eb7520b297eb867bbe0d3e7d5f426805ddacc9ebeec52d85132568fab98`、`c1ca3152ffe78e70dda9b9568b4d8efdc6aa71bdf57c6b483a66f8449ef57955`。
+
+原向量窗口修复队列第 **16** 个分片为组 **176**，退出码为 `1`，**0** 对共同有效。候选同一请求两次收到空 `length`，原生 Hy-Memory 的请求与补发分别收到空 `stop` 和空 `length`。未发布完整原生配对。原回执 `ts-travel-bounded-vector-full-dev.6a5mEw7u/shard-15/travel.json` SHA-256 为 `9af4e35771687424d29510bd4409d2c728156c599a6629e5042deccdb17e3c72`，候选与对照网关收件分别为 `5b31473e1d04a2d57202205f7e303c392413cec4efed2d8ad58df5f242756aaf`、`9d6206a49a09306aaf1c2f556baa28ab466eb965df2326d9deb8cab12f09ccb3`。
 
 ### MemoryArena Search 共享生成限流
 
