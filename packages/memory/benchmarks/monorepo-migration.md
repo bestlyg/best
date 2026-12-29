@@ -1600,7 +1600,9 @@ LongMemEval-S 第 **25** 题已在相同原生 MemOS OSS 工作进程契约下�
 
 同一候选已从核验后的检查点继续形成。隔离进程保留原冻结开发历史、共享生成限流、原生提示及已核验的 MemOS OSS 对照检索。完整候选交付通过核对后才进入双臂评分。`ts-longmemeval-position25-checkpoint.9fcfz8UD/plan.json` SHA-256 为 `2d630fdafe3725b33d96d90d08e19e0a45cf04a682c0a265733237299660a304`，`checkpoint.json` 为 `443c05f6b8721e71d3c15120e5af85955cb92328a50f50508271ac340fbd1a23`，`preflight.json` 为 `229c7831824d5786cd04b14dc6f87f566395e7ccd5495da82635a7c69938aa56`。
 
-全 **120** 份冻结公开开发历史的离线检查只在第 **9、25、58** 题找到该分隔符。第 **58** 题有 **495** 条来源，扫描时尚无候选归档。检查依据原历史字符，模型调用数为 **0**。回执 `ts-longmemeval-development-unicode-audit.f3l530st/verified.json` SHA-256 为 `ec6336cac993b818d0c33326e5a36826e3fa57b6c3c49108418bc6986ae1f4df`。第 **25** 题修复后在线候选库已写入 **477** 条版本。候选正在形成，配对评分等待归档完成。
+检查点续跑完成 **1** 次形成请求后再次以 `RuntimeError` 结束。该请求通过网关响应核验，请求摘要与原失败前最后一条请求相同，均为 `15a9ecbc13a98a7cbed4195d6df6d6d09669b56748a7a40460bba146381a05b7`。续跑后仍有 **614** 条版本，召回调用为 **0**。`ts-longmemeval-position25-checkpoint.9fcfz8UD/archive/longmemeval-s.json` SHA-256 为 `515b61e3fe26675924a0d2d38ffa4b135a3877cae3d7f0f3e0ffb8494fbd6af2`。后续隔离诊断在宿主结构化响应入口记录异常类型、结束原因和输出字符数。
+
+全 **120** 份冻结公开开发历史的离线检查只在第 **9、25、58** 题找到该分隔符。第 **58** 题有 **495** 条来源，扫描时尚无候选归档。检查依据原历史字符，模型调用数为 **0**。回执 `ts-longmemeval-development-unicode-audit.f3l530st/verified.json` SHA-256 为 `ec6336cac993b818d0c33326e5a36826e3fa57b6c3c49108418bc6986ae1f4df`。第 **25** 题的候选库已写入 **477** 条原始来源。配对评分等待完整候选归档。
 
 第 **58** 题随后在 24 用同一 Node 运行时及原冻结装配进行前后对照。旧编码器复现请求帧拒绝。修复版完整写入 **495/495** 条真实来源，含分隔符的原文可逐字读回，模型调用数为 **0**。复核 `ts-longmemeval-position58-wire-preflight.RkZh3T4y/verified.json` SHA-256 为 `11057c842b7c92bf7bb36af1184b7ca7f4cefc6a820b5a4a7d87476270d30637`。
 
