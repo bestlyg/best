@@ -670,6 +670,8 @@ MemoryAgentBench 的 `--completed-prefix` 复判保留原评分窗口并验证�
 
 第二份历史独立复判扩展至 **98/100** 题。冻结全窗计划、候选调用归档与原生检索已复核，前 **92** 对原始记录逐条一致。已复算双方 **196** 项原生判分，**98/98** 对共同有效。TypeScript SubEM 为 **82/98（83.67%）**，同批原生 MemOS OSS 为 **80/98（81.63%）**，相差 **+2.04** 个百分点（8 胜、84 平、6 负）。两份历史已复判部分合计双方各 **162/198**。回执 `ts-eventqa-second-history-extended-audit.2n9uysxi/verified.json` 的 SHA-256 为 `dd29f2bd52557ec77e56b3073caf74895bf916b74436cd5d80d2d5d5e2ff51f7`，对应 `prefix-check.json` 为 `d5cd2e769dbf459e7f128173793ce644922f500037827d47acfa0fbf8fd4070f`。
 
+第二份历史的 **100/100** 题已全量结算并独立复判。前 **98** 对原始记录逐条一致，双方 **200** 项原生判分全部重算。TypeScript `7e51c63` **83/100**，同批原生 MemOS OSS **82/100**，差 **+1.00** 个百分点（8 胜、85 平、7 负）。与首份历史合计 **163/200 对 164/200**（**−0.50** 个百分点）。第三份历史等待同一原生工作进程完成冻结检索。原批次 `ts-eventqa-native-memos-frozen-history-queue.jW0uSMoM.history-01/verified.json` 的 SHA-256 为 `c2c04d3fa640e564674beeed9255b6d39d97a2433e233bd1039f8b445693fca6`。独立回执 `ts-eventqa-second-history-complete-audit.e_nltw_d/verified.json` 为 `eb6e7c67ba8ff32d10f357250c7a3f9b9b30266a92f4f31e4bfebd7ea14ad2c5`，原始快照逐字一致，判分汇总逐字段一致。
+
 ### InfBench 摘要树归档与原生检索的分块复核（2026-12-28）
 
 24 用 TypeScript `29901d2` 的原始依赖复算了与本轮 MemOS OSS 前缀重合的三份公开开发历史，六份历史原生判分均一致。该树归档对应检索上限 **10** 条、裁判输出上限 **4,096** token。本轮同环境 MemOS 配对冻结上限为 **160** 条和 **8,192** token。
