@@ -1662,7 +1662,7 @@ TypeScript `0bddfe7` 修复模型生成事实和事件时写入原文引用的�
 
 第 **36–45** 题的两批原生 MemOS OSS 检索共 **10/10** 条已核对冻结题序、实际出站查询摘要和共享生成限流。按原顺序逐题等待候选归档，并沿用原生双臂作答和离线复判。控制器已进入第 **36** 题候选归档等待，`ts-longmemeval-36-45-ready.f7XQc81l/plan.json` SHA-256 为 `34565f220c86f30174887b5d8fef700b062a7f9027db56730607c850801ca125`。
 
-标准对话评分入口新增显式历史检索复用模式。它按候选的冻结开发题序核对原始父分片和连续子区间，用已有校验器逐题核对实际出站查询、历史、存储与模型收件，并将父分片原始字节绑定到评分回执。使用与候选归档匹配的冻结读取器，`50091ca` 在 24 对第 **13、33** 题分别通过 **1/1** 对离线预检，保留原始分片摘要，未创建评分目录或调用模型。`ts-longmemeval-legacy-slice-frozen-reader.1JLAgzTo/position-13.json` 的 SHA-256 为 `d05ecf6d82cf12fa18df1e19687fa6cc1d8dd2a2721d3be1b2d766ff5cc464aa`，`position-33.json` 为 `428ae1af5d43c225d822e4d60b0e25a9e7a5ef855bc440683540c5f8b48f79d5`。
+标准对话评分入口新增显式历史检索复用模式。它按候选的冻结开发题序核对原始父分片和连续子区间，用已有校验器逐题核对实际出站查询、历史、存储与模型收件，并将父分片原始字节绑定到评分回执。使用与候选归档匹配的冻结读取器，`50091ca` 在 24 对第 **13、33** 题分别通过 **1/1** 对离线预检，保留原始分片摘要，未创建评分目录或调用模型。`ts-longmemeval-legacy-slice-frozen-reader.1JLAgzTo/position-13.json` 的 SHA-256 为 `d05ecf6d82cf12fa18df1e19687fa6cc1d8dd2a2721d3be1b2d766ff5cc464aa`，`position-33.json` 为 `428ae1af5d43c225d822e4d60b0e25a9e7a5ef855bc440683540c5f8b48f79d5`。 按仓库说明补齐评估依赖并构建 TypeScript 后，在 `46f91ed` 的隔离工作树运行完整离线评估协议测试，**290** 项测试及 **32** 项子测试全部通过。
 
 第 **46–55** 题的两份原生检索均已核对冻结顺序、共享限流和 **10/10** 条出站查询摘要。标准入口的逐题控制器正等待第 **46** 题候选归档闭合。计划 `ts-longmemeval-46-55-standard.nd2sPbWC/plan.json` 的 SHA-256 为 `e002094ee946f17a5b4a93d4918aabf8fab29539bd3720758d2ce523faaa083e`。
 
@@ -1747,6 +1747,8 @@ LoCoMo 和 LongMemEval-S 的原生开发上下文归档已接通 `--candidate-js
 第 **13** 题的首个在线恢复启动器误用了第 **58** 题的来源计数断言，在离线预检退出。失败收件 SHA-256 为 `4605c062cca6932971f96308a72957155ae7d04883572ac9e4f4dfa812eba2d7`。校正后以未经合成向量写入的原检查点启动，逐字核对 **500** 条来源、**648** 条既有版本与消费进度，确认候选装配一致。真实向量服务已接管后续索引，沿用原生提示和共享限流。隔离运行 `ts-longmemeval-position13-vector-resume-v2.igSkXO3H/plan.json` 的 SHA-256 为 `8a094a6930edee6d2a45a73a5ef26f30653ee9464425bef0d895f7fbf84736c6`，`preflight.json` 为 `bf8f2df7987e38a2eb559b04bb0f54c8536034fed6d5b7f57601e3c6639a06a3`。原生复判调度 `ts-longmemeval-position13-vector-pair.MnXf4tZT` 等待候选归档关闭。
 
 第 **13** 题的隔离候选已用真实向量服务完成索引并落盘，归档 SHA-256 为 `589b354e58bc113a53e88ccafa803411acd27aa7304d19703b8d37e1a001d209`。通用前置检索入口在预检中拒绝历史格式，对照尚未调用模型。它先发现历史回执含候选快照和并发参数，随后确认该格式缺少新版冻结协议摘要。两次失败预检 SHA-256 分别为 `1fe0544e2de2508757d6c393b771b551e899be87957f93cf012d4d1aededa22f` 和 `a6352547bd4a3ef14f5e48639b46601213b02562e953d52707662f0248b3348f`。改用已验证的历史分片读入器，直接绑定原始检索字节并复验候选入模、实际出站查询、原生存储与模型收件。计划 `ts-longmemeval-position13-legacy-native-pair.GiXohPjD/plan.json` 的 SHA-256 为 `f59e81f98c982100f229a012bf73fd91d859f96fc76f3d43f4abf474093522a9`。 **1/1** 对通过预检，原生双臂已开始作答。预检收件 SHA-256 为 `67cd0357848f1b9d749539c2bc70af8e999493a4a097af4f0906a503a533d360`。
+
+第 **13** 题的隔离回移植版 `a095b2e` 完成在线索引。与原检查点逐条交集实测 **648/648** 条版本一致，画像和向量消费进度均为 **648**。原生双臂作答已独立复判，**1/1** 对有效，TypeScript 与同批原生 MemOS OSS 各 **1/1**。核验双方 **2** 份作答交换与逐臂 **2** 份模型响应。配对归属回移植修复版，原候选失败回执保留。收件 `ts-longmemeval-position13-legacy-native-pair.GiXohPjD/position-13/wave-013-013/independent-native.json` SHA-256 为 `11907f8bd3b65978606d9a75ee8ec82768cd12477000c909fa951091222ec4f1`，同目录 `native.json` 为 `62f36c6eae717ae203b38c3a4f033facead6e31fb0c7fcdc8f12b1dfa0242031`。
 
 对同一冻结公开开发池的 **120** 份历史、**59,084** 条原始来源做向量容量普查。仅第 **13** 题的一条来源超过冻结滑窗配置的 **64** 块上限。用原版和回移植版实际 TypeScript 分块器逐区间验证，原版为 **66** 块，修复版为 **64** 块，首尾区间及每段原文均核对一致。普查只使用公开开发来源，模型调用为 **0**。`ts-longmemeval-development-vector-scan.ItAiX0wZ/verified.json` 的 SHA-256 为 `5107c5d28d76a39a49c97e1f5beba83aefa5e979eb485146c05cb70a1e4ebe2b`。
 
