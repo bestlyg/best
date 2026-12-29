@@ -811,6 +811,8 @@ EventQA 的原生检索停在已验证的 **200/500** 条，第三份历史未�
 
 默认分组离线复放了 **56** 次逐请求核验的摘要，在第 **57** 次请求定位到 **11,385** 字符的原输入。按冻结模型和相同请求摘要隔离复验，**1,024** 和 **2,048** token 两档都以 `length` 结束。用回移植 `274ff2e` 启用条件式 **4,096** token 重试，保留原分组、提示、原生检索、限流及判分。该补跑经远端模拟回归和 **56** 次零模型重建通过预检，已进入原生配对。离线复放 `ts-infbench-window13-default-formation-replay.cxavy649/verified.json` SHA-256 为 `8035b09f0d4f99af89df429d858a7924a3b7dc66e412d710ad87699f10104f19`。边界复验 `ts-infbench-window13-default-summary-boundary.Q63dQw2X/verified.json` 为 `1aa6ffc7f7f4400079f4518fee6858146006321b72041722f781f0e25f6bde14`，补跑 `ts-infbench-window13-default-length-recovery.Dz9o6uqq/plan.json` 为 `76e3db14525ebeab20075272ed1c37938b4efb8241b92dc76a432b3a620d3ebd`。
 
+默认分组隔离补跑已独立复判，形成共提交 **58** 个成功摘要请求，重用了先前逐条核验的 **56** 份摘要。完成 **1/1** 对有效配对，TypeScript F1 **47.83%**，同次原生 MemOS OSS **5.42%**，差 **+42.40** 个百分点。补跑沿用原生检索归档并重新生成双臂答案；原生对照与先前字符预算组分别报告。候选作答以 `length` 结束，其归档文本通过原生判分复算。补跑 `ts-infbench-window13-default-length-recovery.Dz9o6uqq/independent-native.json` 的 SHA-256 为 `8749dfee284d5f7385f2d18b8c2b3fa64d80a1bb7526479f84d073bd41c128ac`，输入核验 `verified-inputs.json` 为 `1fa28249f6899190932327a48ec452f98564e699516df882124b5ab42b9a501c`。
+
 评估入口 `9a7796c` 在写入原生成失败回执时附带失败摘要的请求指纹、输入字符数、已完成摘要数、回调异常类型和可用的 HTTP 状态码，供后续运行重建中断位置。 24 的模拟故障验证第 **2** 次请求失败时，第 **1** 份成功摘要可逐字复用，既有检查点摘要一致。验证 `ts-summary-failure-provenance-test.hesLVIlO/verified.json` 的 SHA-256 为 `8f3adaa54affd225326a02a21e60bd4f5bfc20cef1de131094724ae2456c9e1c`。本地 **25** 项 MemoryAgentBench 原生收件测试通过。
 
 #### InfBench 首题形成恢复
