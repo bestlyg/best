@@ -1,10 +1,14 @@
 # BestStore
 
-用 Python 和 TypeScript 为文件树创建分支，按内容复用数据，审阅变更后原子发布。两个 SDK 共享 SQLite、PostgreSQL 与块格式。核心仅使用标准库。接入 BestVFS 时从 `best_store.vfs` 或 `best-store/vfs` 导入 `VersionedVolume`。请使用本仓库中包含 StreamVolume 扩展的配套 BestVFS。
+用 Python 和 TypeScript 为文件树创建分支，按内容复用数据，审阅变更后原子发布。两个 SDK 共享 SQLite、PostgreSQL 与块格式。核心仅使用标准库。接入 BestVFS 时从 `best_store.vfs` 或 `best-store/vfs` 导入 `VersionedVolume`。BestStore 0.1.1 的卷适配器需要 BestVFS 0.1.2 或更高的 0.1.x 版本。
+
+## 安装
+
+Python 3.11 及以上用 `uv add best-store`，使用卷适配器时用 `uv add 'best-store[vfs]'`。Node.js 24 及以上用 `pnpm add best-store`，使用卷适配器时同时安装 `best-vfs@^0.1.2`。
 
 ## 在仓库中运行
 
-当前为源码开发版。使用 Python 3.12、Node.js 24、uv 和根目录指定的 pnpm。
+使用 Python 3.12、Node.js 24、uv 和根目录指定的 pnpm。
 
 ```sh
 git clone https://github.com/bestlyg/best.git

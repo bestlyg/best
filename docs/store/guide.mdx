@@ -7,9 +7,13 @@ import AiGuide from "../../theme/AiGuide"
 
 <AiGuide product="store" />
 
+## 安装
+
+Python 3.11 及以上可用 `uv add best-store`，Node.js 24 及以上可用 `pnpm add best-store`。接入[版本卷](./integration)时，BestStore 0.1.1 需要 BestVFS 0.1.2 或更高的 0.1.x 版本。Python 使用 `uv add 'best-store[vfs]'`，Node.js 使用 `pnpm add best-store best-vfs@^0.1.2`。
+
 ## 准备工作区
 
-当前为源码开发版。以下命令在新目录中准备两个 SDK。环境使用 Python 3.12、Node.js 24、uv 和仓库规定版本的 pnpm。已有工作区可直接运行最后两条示例命令。
+以下命令在新目录中准备两个 SDK。环境使用 Python 3.12、Node.js 24、uv 和仓库规定版本的 pnpm。已有工作区可直接运行最后两条示例命令。
 
 ```sh
 git clone https://github.com/bestlyg/best.git

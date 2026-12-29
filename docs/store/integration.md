@@ -1,6 +1,6 @@
 # 接入 VFS、Sandbox 和 Memory
 
-宿主可以直接用 BestStore 保存历史。需要路径权限和文件操作时，再从 `best_store.vfs` 或 `best-store/vfs` 导入 [VersionedVolume](./api/versionedvolume)。请使用本仓库配套的 BestVFS，适配器依赖其扩展入口的 StreamVolume。文件视图和授权仍由 BestVFS 与宿主管理，执行环境由 BestSandbox 选择。
+宿主可以直接用 BestStore 保存历史。需要路径权限和文件操作时，再从 `best_store.vfs` 或 `best-store/vfs` 导入 [VersionedVolume](./api/versionedvolume)。BestStore 0.1.1 的适配器使用 BestVFS 0.1.2 新增的 `StreamVolume` 扩展入口。使用较早的 BestVFS 时，请先按[安装指南](./guide#安装)升级。文件视图和授权仍由 BestVFS 与宿主管理，执行环境由 BestSandbox 选择。
 
 | 目标 | Python 参数 | TypeScript 参数 | 语义 |
 | --- | --- | --- | --- |

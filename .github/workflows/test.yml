@@ -19,8 +19,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Keep Apple Silicon available on demand without blocking tags on ARM capacity.
-        os: [ubuntu-latest, "${{ github.event_name == 'workflow_dispatch' && 'macos-latest' || 'macos-15-intel' }}"]
+        # Use Apple Silicon for main release checks and manual tests. Branch and tag CI retain Intel coverage.
+        os: [ubuntu-latest, "${{ (github.event_name == 'workflow_dispatch' || (github.ref == 'refs/heads/main' && inputs.scope != '')) && 'macos-latest' || 'macos-15-intel' }}"]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -96,8 +96,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Keep Apple Silicon available on demand without blocking tags on ARM capacity.
-        os: [ubuntu-latest, "${{ github.event_name == 'workflow_dispatch' && 'macos-latest' || 'macos-15-intel' }}"]
+        # Use Apple Silicon for main release checks and manual tests. Branch and tag CI retain Intel coverage.
+        os: [ubuntu-latest, "${{ (github.event_name == 'workflow_dispatch' || (github.ref == 'refs/heads/main' && inputs.scope != '')) && 'macos-latest' || 'macos-15-intel' }}"]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -162,8 +162,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Keep Apple Silicon available on demand without blocking tags on ARM capacity.
-        os: [ubuntu-latest, "${{ github.event_name == 'workflow_dispatch' && 'macos-latest' || 'macos-15-intel' }}"]
+        # Use Apple Silicon for main release checks and manual tests. Branch and tag CI retain Intel coverage.
+        os: [ubuntu-latest, "${{ (github.event_name == 'workflow_dispatch' || (github.ref == 'refs/heads/main' && inputs.scope != '')) && 'macos-latest' || 'macos-15-intel' }}"]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4

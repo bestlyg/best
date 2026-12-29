@@ -156,7 +156,7 @@ requires-dist = [{ name = "best-memory", editable = "packages/memory/python" }]
 
 [[package]]
 name = "best-sandbox"
-version = "0.11.4"
+version = "0.12.0"
 source = { editable = "packages/sandbox/python" }
 dependencies = [
     { name = "best-vfs" },
@@ -429,7 +429,7 @@ requires-dist = [{ name = "best-sandbox", editable = "packages/sandbox/python" }
 
 [[package]]
 name = "best-store"
-version = "0.1.0"
+version = "0.1.1"
 source = { editable = "packages/store/python" }
 
 [package.optional-dependencies]
@@ -443,7 +443,7 @@ provides-extras = ["vfs"]
 
 [[package]]
 name = "best-vfs"
-version = "0.1.1"
+version = "0.1.2"
 source = { editable = "packages/vfs/python" }
 
 [package.optional-dependencies]

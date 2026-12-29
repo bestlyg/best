@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "best-store"
-version = "0.1.0"
+version = "0.1.1"
 description = "Versioned content-addressed trees for agent workspaces"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -12,7 +12,7 @@ license = "MIT"
 license-files = ["LICENSE"]
 
 [project.optional-dependencies]
-vfs = ["best-vfs>=0.1.1,<0.2.0"]
+vfs = ["best-vfs>=0.1.2,<0.2.0"]
 
 [tool.uv.sources]
 best-vfs = { workspace = true }
