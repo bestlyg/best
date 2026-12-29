@@ -24,6 +24,7 @@ import type {
   ObservationApplicability,
   OverflowStrategy,
   PairScorer,
+  PassageChunk,
   PassageFilter,
   PassageMeter,
   Ranker,
@@ -1168,6 +1169,53 @@ export interface RecallRunSelection {
   deliverFactPath?: (path: PreparedFactPath, fallback: () => Promise<Evidence[]>) => Evidence[];
 }
 
+function narrowPassages(
+  item: Evidence,
+  chunks: readonly PassageChunk[],
+  selected: readonly TextSpan[],
+  context?: SpanContext,
+): Evidence {
+  const byChunk = new Map<PassageChunk, TextSpan[]>();
+  for (const span of selected) {
+    const chunk = chunks.find((part) =>
+      span.startChar >= part.startChar && span.endChar <= part.endChar);
+    if (!chunk || !Number.isSafeInteger(span.startChar) ||
+        !Number.isSafeInteger(span.endChar) || span.startChar > span.endChar) {
+      throw Error("Passage filter selected an unavailable source range");
+    }
+    const local = {
+      startChar: span.startChar - chunk.startChar,
+      endChar: span.endChar - chunk.startChar,
+    };
+    const bounds = { startChar: 0, endChar: chunk.text.length };
+    const expanded = context?.expand(chunk.text, local, bounds) ?? local;
+    if (!Number.isSafeInteger(expanded.startChar) || !Number.isSafeInteger(expanded.endChar) ||
+        expanded.startChar < 0 || expanded.endChar > bounds.endChar ||
+        expanded.startChar > local.startChar || expanded.endChar < local.endChar) {
+      throw Error("Passage context expanded outside the available text");
+    }
+    const previous = byChunk.get(chunk) ?? [];
+    previous.push(expanded);
+    byChunk.set(chunk, previous);
+  }
+  const parts = chunks.flatMap((chunk) =>
+    mergeTextSpans(byChunk.get(chunk) ?? []).map((span) => ({
+      startChar: chunk.startChar + span.startChar,
+      endChar: chunk.startChar + span.endChar,
+      text: chunk.text.slice(span.startChar, span.endChar),
+    })),
+  );
+  if (!item.spans?.length && parts.length === 1 &&
+      parts[0].startChar === 0 && parts[0].endChar === item.text.length) {
+    return item;
+  }
+  return {
+    ...item,
+    text: parts.map((part) => part.text).join(SPAN_SEPARATOR),
+    spans: parts.map(({ startChar, endChar }) => ({ startChar, endChar })),
+  };
+}
+
 export class RecallPipeline {
   readonly fusion: CandidateFusion;
   readonly ranker: Ranker;
@@ -1235,6 +1283,8 @@ export class RecallPipeline {
     const transientMap = new Map(transient.map((e) => [refKey(e.ref), e]));
     const resolved = await resolveEvidence(fused.map((c) => c.ref));
     const resolvedMap = new Map(resolved.map((e) => [refKey(e.ref), e]));
+    const sourceLengths = new Map([...transient, ...resolved].map((item) =>
+      [refKey(item.ref), item.text.length] as const));
 
     let items: Evidence[] = [];
     for (const c of fused) {
@@ -1261,7 +1311,9 @@ export class RecallPipeline {
       if (extraRefs.length) {
         const extra = await resolveEvidence(extraRefs);
         for (const item of extra) {
-          const score = scoreByKey.get(refKey(item.ref))?.score ?? 0;
+          const key = refKey(item.ref);
+          const score = scoreByKey.get(key)?.score ?? 0;
+          sourceLengths.set(key, item.text.length);
           items.push({ ...item, score });
         }
       }
@@ -1276,19 +1328,15 @@ export class RecallPipeline {
       if (!filters?.length || !sourceItems.length) return sourceItems;
       let current = sourceItems;
       for (const filter of filters) {
-        const passages = passagesFromEvidence(current);
+        const passages = passagesFromEvidence(current, sourceLengths);
         const selected = await filter.select(request.query, passages);
         if (!selected) continue;
         const next: Evidence[] = [];
         for (const item of current) {
-          const spans = selected.get(refKey(item.ref));
+          const key = refKey(item.ref);
+          const spans = selected.get(key);
           if (!spans || !spans.length) continue;
-          const expanded = this.options.spanContext
-            ? mergeTextSpans(
-                spans.map((s) => this.options.spanContext!.expand(item.text, s)),
-              )
-            : spans;
-          next.push(projectSpans(item, expanded));
+          next.push(narrowPassages(item, passages.get(key)!.chunks, spans, this.options.spanContext));
         }
         if (next.length) current = next;
       }

@@ -33,6 +33,7 @@ import {
   QdrantVectorIndex,
   RecallPipeline,
   RetainedNeighborComposer,
+  SentenceSpanContext,
   SQLiteSemanticStore,
   SQLiteVectorIndex,
   SessionCohesionComposer,
@@ -267,6 +268,59 @@ test("BM25 LexicalRetriever and VectorIndex + RecallPipeline work end-to-end", a
   );
   assert.ok(delivered.length >= 1);
   assert.equal(delivered[0].ref.sourceId, "s2");
+});
+
+test("recall filters keep projected passages in original source coordinates", async () => {
+  const space = new SpaceRef("tenant", "space");
+  const access = new AccessContext("tenant", "user", [space], [space]);
+  const ref = new SourceRef(space, "inline", "evidence", "1");
+  const key = refKey(ref);
+  const prefix = "Unselected 🧾 introduction. ";
+  const first = "Renewal starts in April.";
+  const middle = " Omitted material. ";
+  const second = "Notify the assigned reviewer.";
+  const text = prefix + first + middle + second + " An unrelated ending.";
+  const firstSpan = { startChar: prefix.length, endChar: prefix.length + first.length };
+  const secondSpan = {
+    startChar: firstSpan.endChar + middle.length,
+    endChar: firstSpan.endChar + middle.length + second.length,
+  };
+  const source = { ref, text, title: "", subject: "", speaker: "", score: 0, sources: [] };
+  const choose = (startChar, endChar) => new Map([[key, [{ startChar, endChar }]]]);
+  const pipeline = new RecallPipeline({
+    retrievers: [{
+      async retrieve() {
+        return [{ ref, score: 1, channel: "test", spans: [firstSpan, secondSpan] }];
+      },
+    }],
+    passageFilters: [{
+      async select(_query, entries) {
+        assert.deepEqual(entries.get(key).chunks.map((chunk) => chunk.text), [first, second]);
+        assert.deepEqual(entries.get(key).chunks.map((chunk) => chunk.sourceChars), [text.length, text.length]);
+        return choose(secondSpan.startChar + 11, secondSpan.startChar + 19);
+      },
+    }],
+    deliveryFilters: [{
+      async select(_query, entries) {
+        assert.deepEqual(entries.get(key).chunks.map((chunk) => chunk.text), [second]);
+        return choose(secondSpan.startChar, secondSpan.endChar);
+      },
+    }],
+    spanContext: new SentenceSpanContext(),
+  });
+  const request = createRecallRequest({ access, query: "assigned reviewer", budget: 100, limit: 2 });
+  const delivered = await pipeline.run(request, async () => [source]);
+  assert.equal(delivered[0].text, second);
+  assert.deepEqual(delivered[0].spans, [secondSpan]);
+  const crossesGap = new RecallPipeline({
+    ...pipeline.options,
+    passageFilters: [{
+      async select() {
+        return choose(firstSpan.endChar - 2, secondSpan.startChar + 2);
+      },
+    }],
+  });
+  await assert.rejects(crossesGap.run(request, async () => [source]), /unavailable source range/);
 });
 
 test("unified v2 passage filters and composers (long_source, cross_encoder, linked, source_projection, session_cohesion, retained_neighbor, session)", async (t) => {

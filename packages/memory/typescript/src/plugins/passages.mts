@@ -18,6 +18,7 @@ import {
 } from "../ports.mjs";
 import type { SQLiteSemanticStore } from "../storage.mjs";
 import {
+  SPAN_SEPARATOR,
   inverseFrequencyQueryScores,
   jsonObjectFields,
   mergeTextSpans,
@@ -1116,36 +1117,21 @@ export class TransitionOverlapFilter implements PassageFilter {
 
 export function passagesFromEvidence(
   items: readonly { ref: Ref; text: string; speaker: string; spans?: readonly TextSpan[] }[],
+  sourceLengths?: ReadonlyMap<string, number>,
 ): Map<string, PassageEntry> {
   const out = new Map<string, PassageEntry>();
   for (const item of items) {
     const key = refKey(item.ref);
-    const spans = item.spans?.length
-      ? item.spans
-      : [{ startChar: 0, endChar: item.text.length }];
-    const chunks: PassageChunk[] =
-      item.spans?.length
-        ? spans.map((s) => ({
-            startChar: s.startChar,
-            endChar: s.endChar,
-            text: item.text.slice(
-              Math.max(0, s.startChar),
-              Math.min(item.text.length, s.endChar),
-            ),
-            coversSource: false,
-            sourceChars: item.text.length,
-            speaker: item.speaker,
-          }))
-        : [
-            {
-              startChar: 0,
-              endChar: item.text.length,
-              text: item.text,
-              coversSource: true,
-              sourceChars: item.text.length,
-              speaker: item.speaker,
-            },
-          ];
+    const projected = item.spans?.length ? item.spans : undefined;
+    const spans = projected ?? [{ startChar: 0, endChar: item.text.length }];
+    const sourceChars = sourceLengths?.get(key) ?? (projected ? undefined : item.text.length);
+    let textStart = 0;
+    const chunks = spans.map((span) => {
+      const textEnd = textStart + span.endChar - span.startChar;
+      const text = item.text.slice(textStart, textEnd);
+      textStart = textEnd + SPAN_SEPARATOR.length;
+      return { ...span, text, coversSource: !projected, sourceChars, speaker: item.speaker };
+    });
     out.set(key, { ref: item.ref, chunks });
   }
   return out;
