@@ -99,4 +99,4 @@ console.log(await fs.find("/project", "**/*.md"));
 - [安全边界](https://github.com/bestlyg/best/blob/main/packages/vfs/SECURITY.md)说明路径授权和可信输入的条件。
 - [开发与验证](https://github.com/bestlyg/best/blob/main/packages/vfs/AGENTS.md)列出测试、构建和打包命令。
 
-本项目使用 MIT 许可证，部分实现和测试提取自 [BestSandbox](https://github.com/bestlyg/best-sandbox/tree/485a720)。两个 SDK 都不依赖沙箱服务。
+本项目使用 MIT 许可证，部分实现和测试提取自 [BestSandbox](https://github.com/bestlyg/best/tree/485a720)。两个 SDK 都不依赖沙箱服务。
