@@ -102,7 +102,7 @@ def native(panel, root, *, configured=False, published_control=None, published_a
         opts += ["--agentbench", up / "AgentMemoryBench", "--worker-python", worker / "venv/bin/python",
                  "--worker-root", worker / "worker",
                  "--assets-manifest", assets / "alfworld-build-native-v2/assets-manifest.json",
-                 "--split", "train_valid", "--count", TIERS["dev-pool"][panel], "--seed", "alfworld-online-v1",
+                 "--split", "train_valid", "--count", TIERS["dev-pool"][panel], "--seed", "uniform-48k-alfworld-reflection-development-v1:62",
                  "--memory-profile", "recommended", "--baseline", arms[0]]
     elif panel == "db":
         runner, venv = "official_dbbench", "dbbench-venv"

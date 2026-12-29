@@ -532,6 +532,7 @@ export interface WindowedActionSkillOptions {
   maxSkillChars?: number;
   requireOutcome?: boolean;
   retainTraceTail?: boolean;
+  useSpareObservationBudget?: boolean;
 }
 
 export class WindowedActionSkillProcessor implements SpaceProcessor {
@@ -542,6 +543,7 @@ export class WindowedActionSkillProcessor implements SpaceProcessor {
   readonly maxSkillChars: number;
   readonly requireOutcome: boolean;
   readonly retainTraceTail: boolean;
+  readonly useSpareObservationBudget: boolean;
 
   constructor(
     readonly model: Model,
@@ -554,6 +556,7 @@ export class WindowedActionSkillProcessor implements SpaceProcessor {
     this.maxSkillChars = Math.max(100, Math.trunc(options.maxSkillChars ?? 900));
     this.requireOutcome = options.requireOutcome ?? true;
     this.retainTraceTail = options.retainTraceTail ?? false;
+    this.useSpareObservationBudget = options.useSpareObservationBudget ?? false;
   }
 
   process(): Revision[] {
@@ -629,11 +632,11 @@ export class WindowedActionSkillProcessor implements SpaceProcessor {
         }
       });
     }
-    const obsTexts = new Map<number, string>();
+    const obsTexts = new Map<number, { text: string; prefix?: string }>();
     if (stepObsRefs.size) {
       const uniqueRefs = unique([...stepObsRefs.values()]);
       const hits = await engine.readEvidenceBatch(scope, uniqueRefs);
-      const byRef = new Map<string, string>();
+      const byRef = new Map<string, { text: string; prefix?: string }>();
       for (const hit of hits) {
         if (!isSource(hit.ref)) continue;
         let obsContent = hit.text;
@@ -646,7 +649,11 @@ export class WindowedActionSkillProcessor implements SpaceProcessor {
           obsContent = hit.text;
         }
         if (obsContent.trim()) {
-          byRef.set(refKey(hit.ref), summarizeObservation(obsContent, this.maxObservationChars));
+          const prefix = this.useSpareObservationBudget
+            ? clipText(obsContent, this.maxObservationChars)
+            : undefined;
+          const text = summarizeObservation(obsContent, this.maxObservationChars);
+          byRef.set(refKey(hit.ref), { text, prefix });
         }
       }
       for (const [stepIdx, ref] of stepObsRefs) {
@@ -656,9 +663,18 @@ export class WindowedActionSkillProcessor implements SpaceProcessor {
     }
 
     const header = `outcome=${outcome} | steps=${actions.length} | task=${request}`;
+    const expansions = this.useSpareObservationBudget
+      ? new Map<string, { text: string; prefix: string }>()
+      : undefined;
     const stepLine = (index: number, action: string) => {
       const observation = obsTexts.get(index);
-      return `  ${index + 1}. ${action}${observation ? ` -> ${observation}` : ""}`;
+      const text = observation?.text;
+      const prefix = observation?.prefix;
+      const line = `  ${index + 1}. ${action}${text ? ` -> ${text}` : ""}`;
+      if (expansions && text && prefix?.startsWith(text + " ")) {
+        expansions.set(line, { text, prefix });
+      }
+      return line;
     };
     const lines = [header];
     let repeatCount = 0;
@@ -672,11 +688,12 @@ export class WindowedActionSkillProcessor implements SpaceProcessor {
       const currentLen = lines.reduce((sum, x) => sum + x.length + 1, 0);
       if (currentLen + step.length + 40 > this.maxTraceChars) {
         if (this.retainTraceTail) {
-          return this.summarizeTraceEnds(
+          const summary = this.summarizeTraceEnds(
             header,
             actions.length,
             (index) => stepLine(index, formatObservedAction(actions[index])),
           );
+          return this.extendTraceObservations(summary, expansions);
         }
         lines.push(
           `  ... (${actions.length - idx} more steps; consecutive_repeats=${repeatCount})`,
@@ -689,7 +706,29 @@ export class WindowedActionSkillProcessor implements SpaceProcessor {
     if (!truncated && repeatCount > 0) {
       lines.push(`  [consecutive_repeated_actions=${repeatCount}]`);
     }
-    return lines.join(NL).slice(0, this.maxTraceChars);
+    const summary = lines.join(NL).slice(0, this.maxTraceChars);
+    return this.extendTraceObservations(summary, expansions);
+  }
+
+  private extendTraceObservations(
+    summary: string,
+    expansions: ReadonlyMap<string, { text: string; prefix: string }> | undefined,
+  ): string {
+    let remaining = this.maxTraceChars - summary.length;
+    if (!expansions?.size || remaining <= 0) return summary;
+    const lines = summary.split(NL);
+    let eligible = lines.filter((line) => expansions.has(line)).length;
+    return lines.map((line) => {
+      const observation = expansions.get(line);
+      if (!observation) return line;
+      // Divide the spare characters among the remaining observations in trace order.
+      const share = Math.floor(remaining / eligible--);
+      const extended = clipText(observation.prefix, observation.text.length + share);
+      const suffix = extended.slice(observation.text.length);
+      if (!suffix.startsWith(" ") || suffix === " …") return line;
+      remaining -= suffix.length;
+      return line + suffix;
+    }).join(NL);
   }
 
   private summarizeTraceEnds(

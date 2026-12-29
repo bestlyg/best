@@ -520,6 +520,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
           ),
           maxSkillChars: opt<number>(cfg, "max_skill_chars", 900),
           retainTraceTail: opt<boolean>(cfg, "retain_trace_tail", false),
+          useSpareObservationBudget: opt<boolean>(cfg, "use_spare_observation_budget", false),
           requireOutcome: opt<boolean>(cfg, "require_outcome", true),
         }),
     )
