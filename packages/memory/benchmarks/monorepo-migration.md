@@ -915,6 +915,14 @@ EventQA 的原生检索停在已验证的 **200/500** 条，第三份历史未�
 
 原向量窗口修复队列第 **16** 个分片为组 **176**，退出码为 `1`，**0** 对共同有效。候选同一请求两次收到空 `length`，原生 Hy-Memory 的请求与补发分别收到空 `stop` 和空 `length`。未发布完整原生配对。原回执 `ts-travel-bounded-vector-full-dev.6a5mEw7u/shard-15/travel.json` SHA-256 为 `9af4e35771687424d29510bd4409d2c728156c599a6629e5042deccdb17e3c72`，候选与对照网关收件分别为 `5b31473e1d04a2d57202205f7e303c392413cec4efed2d8ad58df5f242756aaf`、`9d6206a49a09306aaf1c2f556baa28ab466eb965df2326d9deb8cab12f09ccb3`。
 
+向量窗口修复队列已有 **18/20** 个分片退出。第 **17** 个分片（组 **108**）已写出完整原生评分，旧入口随后对单组分片执行整批 **100** 位共同有效旅行者的检查，以退出码 `1` 结束。主线入口已经只在未分片的正式运行结束时执行该检查，分片合并继续要求整批达到该分母。
+
+以 `55285ed` 的独立核验器在 24 上根据原冻结开发题序、原生轨迹及网关和辅助收件重新计算 **16** 项官方判分。本次复判使用原始收件，模型新增调用为 **0**。组 **108** 有 **8/8** 位旅行者共同有效，TypeScript 对同批原生 Hy-Memory 的 **PS 为 12.50% 对 0.00%**（+12.50 个百分点）、**SPS 为 83.33% 对 71.88%**（+11.46 个百分点），**SR 均为 0.00%**。这组分数来自原队列的冻结设置，既有隔离补跑仍按各自设置记录。
+
+原队列 `ts-travel-bounded-vector-full-dev.6a5mEw7u` 的 `shard-16/travel.json` SHA-256 为 `6129a0425eb7416fbc8eba1f06ef45c2821421efe2150642dee787302a1518d7`，`shard-16/travel.log` 为 `b774e834a40416a77e50db137ada9fb90a65e28b97784532e39e1e28c5ed30a8`，`plan.json` 为 `5dffdf134f5d649b8f8bab235215cb5283e29b7ca40bf721373d75dd9c7f98fd`。独立复判 `ts-travel-108-frozen-audit.ulQy6u7M/verified.json` 的 SHA-256 为 `3e8b1588cae3c3da98a36a2d903e04cd18b05613a40ce187827191c26864641f`。
+
+第 **18** 个分片（组 **228**）在原生 Hy-Memory Agent 作答时退出。同一请求及补发均以 `stop` 结束，正文和工具调用均为空。候选留下原生行程，`shard-17/travel.json` 的配对评分行数为 **0**。该原生回执的 SHA-256 为 `a05790a6664fdba146fab41615aff656e6a76f44698dc34c0ca6ced0eb6645d7`，`shard-17/travel-native-logs/hy-memory-gateway.jsonl` 为 `8b5b39799293ed29a5cf1c2c1bf795ee0a21f27cb40df551ffca188697b707bd`。
+
 ### MemoryArena Search 共享生成限流
 
 Search 原生入口将 Agent、官方裁判和 TypeScript SDK 的模型调用接入同一个共享限流。参考原队列冻结的公开开发池、`2026-W52` 轮换和 `qwen38-27b@2.0.1` 预设，在保留 `950d17e` SDK、VFS、工厂树的干净运行器 `0dd3f12` 上开始与原生 BM25 配对。计划 **110 组**。首个网关快照有 **11/11** 个请求正常返回，当时的共享上限为 **2** 个在途请求。题单、答题模板、原生裁判与取证预算沿用原计划。
