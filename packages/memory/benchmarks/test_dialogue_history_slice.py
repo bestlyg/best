@@ -9,7 +9,9 @@ import pytest
 import answer_dialogue_memos as memos
 from answer_dialogue_memos import whole_history_slice
 from omni_dialogue import NATIVE_ANSWER_ARCHIVE
+from product_baseline import fingerprint
 from replay_omni_contexts import closed_history_rows
+from snapshot_dialogue_candidates import snapshot_candidates
 
 
 def test_whole_history_slice_preserves_interleaved_frozen_order():
@@ -46,6 +48,60 @@ def test_closed_history_replay_keeps_the_frozen_draw_and_requires_every_selected
         closed_history_rows({**partial, "rows": [first, first, third]}, requested_a)
     with pytest.raises(ValueError, match="frozen dialogue development archive"):
         closed_history_rows({**partial, "protocol": {**protocol, "split": "holdout"}}, requested_a)
+
+
+def test_candidate_snapshot_combines_disjoint_closed_histories(tmp_path):
+    units = [["first", "0"], ["second", "0"]]
+    manifest = b"{}"
+    protocol = {"kind": "longmemeval-s", "split": "dev", "profiles": [memos.CONFIGURED], "questions": 2,
+                "native_answer_archive": NATIVE_ANSWER_ARCHIVE, "budget": 100,
+                "auxiliary_manifest": sha256(manifest).hexdigest(),
+                "screening": {"formal": False, "tier": "dev-pool", "units": units}}
+    assembly = {"engine_runtime": "typescript"}
+    inputs, rows = [], []
+    for case, index in units:
+        root = tmp_path / case
+        directory = root / "tasks" / "longmemeval-s" / ("history-" + fingerprint(case)[:20])
+        questions = directory / "questions"
+        questions.mkdir(parents=True)
+        (root / "auxiliary").mkdir()
+        (root / "auxiliary/manifest.json").write_bytes(manifest)
+        row = {"case": case, "index": index, "arms": {memos.CONFIGURED: {"error_stage": "recall"}}}
+        (questions / (fingerprint(index)[:20] + ".json")).write_text(json.dumps({"results": row}))
+        receipt = root / "longmemeval-s.json"
+        receipt.write_text(json.dumps({"protocol": protocol, "candidate_assembly": assembly, "rows": [row]}))
+        inputs.append(receipt)
+        rows.append(row)
+
+    output = tmp_path / "snapshot"
+    snapshot = snapshot_candidates(inputs[::-1], output, history_offset=0, count=2)
+    raw_proof = (output / "provenance.json").read_bytes()
+    proof = json.loads(raw_proof)
+    assert json.loads(snapshot.read_bytes()) == {
+        "protocol": protocol, "candidate_assembly": assembly, "rows": rows,
+        "provenance_sha256": sha256(raw_proof).hexdigest(),
+    }
+    assert [item["case"] for item in proof["histories"]] == ["first", "second"]
+    assert [item["input"] for item in proof["histories"]] == [2, 1]
+    assert [(output / item["snapshot"]).read_bytes() for item in proof["inputs"]] == [
+        receipt.read_bytes() for receipt in inputs[::-1]
+    ]
+    with pytest.raises(FileExistsError):
+        snapshot_candidates(inputs, output, history_offset=0, count=2)
+    with pytest.raises(ValueError, match="history is missing"):
+        snapshot_candidates(inputs[:1], tmp_path / "incomplete", history_offset=0, count=2)
+    assert not (tmp_path / "incomplete").exists()
+
+    other = json.loads(inputs[1].read_bytes())
+    other["rows"].append(rows[0])
+    inputs[1].write_text(json.dumps(other))
+    with pytest.raises(ValueError, match="history occurs in more than one"):
+        snapshot_candidates(inputs, tmp_path / "duplicate", history_offset=0, count=2)
+
+    other["protocol"]["budget"] += 1
+    inputs[1].write_text(json.dumps(other))
+    with pytest.raises(ValueError, match="protocol or assembly differs"):
+        snapshot_candidates(inputs, tmp_path / "changed", history_offset=0, count=2)
 
 
 def test_candidate_snapshot_scores_the_same_complete_history_after_archive_growth(tmp_path, monkeypatch):
