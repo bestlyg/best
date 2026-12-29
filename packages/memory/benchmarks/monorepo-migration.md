@@ -755,6 +755,8 @@ MemoryAgentBench 的 `--completed-prefix` 复判保留原评分窗口并验证�
 
 原生取证主队列已落盘原冻结题序的前 **12** 条检索回执，原先 **10** 条和对应历史逐字段一致。第 **11** 条通过原生出站查询摘要、完整历史和存储核验，`2128ddf` 按原题序、同批原生 MemOS OSS、原生提示及共享限流开始配对。复核目录 `ts-infbench-window11-summary-transport.LfqnhUW8` 中，`plan.json` SHA-256 为 `23026d1bc84f0d57b280b58a64231de9fb13d547de1feeeca290784fa7cd5a49`，`verified-inputs.json` 为 `8f0e158e0e62d7258cf1c37e60a3d096f8b2670e4955c6cdaf3b8c6114faa805`。当前独立预检覆盖原 **100** 题冻结题单中的第 **11** 题。
 
+第 **12** 题的原生 MemOS OSS 通过形成前存储探针，写入 **22** 条原文期间保存 **46** 份生成和 **185** 份辅助模型收件，随后遇到 `ReadTimeout`。单题原生取证已在 `ts-infbench-window12-native-timeout.w2ZrZNMd` 启动，沿用实际取证提交 `8a599b1`、MemOS OSS 2.0.36、原镜像和共享生成限流，核对原工作进程契约后进入形成。前两次预检因队列声明提交、基础检出与实际取证提交不同而退出，退出时均未发起模型请求。新计划分别绑定三者和实际入口源码。补跑 `plan.json` 的 SHA-256 为 `17232d030e01f2ca1cb7c7afa540a134100e4416bb4beb3f22ec61c25186f746`，`worker-contract.json` 为 `43b4b3a326b77763ca4425a9dfc67f68d82d8af0100127b7a516016475ec9a7b`。
+
 #### InfBench 首题形成恢复
 
 原冻结首题在 TypeScript `c78836a` 的原生对照中登记为形成失败。用同一分块依赖和保存的 **88** 个摘要请求及响应离线复放，复现了来源顺序校验错误。SDK 读取证据时先提供节点直接引用的来源，再提供父节点派生的来源。摘要合并跨越原始块和已形成摘要节点时，节点内的来源遍历顺序可偏离原始输入顺序。
