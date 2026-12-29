@@ -131,8 +131,13 @@ def publish(registry, plan, directory=Path("dist"), check_only=False):
 
     for key, name, version, archive in pending:
         if key in ("sdk", "sandbox"):
-            for source in TARGETS:
-                required = plan["vfs"][source]
+            required_versions = plan["vfs"]
+            if (
+                registry not in required_versions
+                or not required_versions.keys() <= TARGETS.keys()
+            ):
+                raise ValueError("Invalid BestVFS dependency registries")
+            for source, required in required_versions.items():
                 version_key(required)
                 wait_for(source, "best-vfs", required)
         if key == "dsh":

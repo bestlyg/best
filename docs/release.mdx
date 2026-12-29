@@ -117,7 +117,7 @@ pnpm add /path/to/best/dist/best-vfs-0.1.1.tgz /path/to/best/dist/best-sandbox-0
 
 1. 在功能分支修改要发布的包，使用递增的稳定版本 `X.Y.Z`，同步锁文件和文档。运行 `pnpm run deps:check` 和 `uv run --locked pytest -q integration/test_release.py`。
 2. 推送到 `main` 后，在两个工作流的摘要查看包名和版本。版本倒退、非正式版本、改名、改为私有包或无法确认推送基线时，对应工作流停止。
-3. 工作流在本次提交上运行相关测试、检查归档并试跑，成功后才申请上传权限。BestVFS 先发，BestSandbox SDK 等待两个注册表中各自的 BestVFS 版本可见。无需创建标签。
+3. 工作流在本次提交上运行相关测试、检查归档并试跑，成功后才申请上传权限。BestSandbox SDK 等待对应注册表中的 BestVFS 版本可见。如果本次推送同时升级了两端的 BestVFS，SDK 会等待这两个版本都可见。无需创建标签。
 
 ### 用标签创建 GitHub Release
 
@@ -139,11 +139,13 @@ pnpm add /path/to/best/dist/best-vfs-0.1.1.tgz /path/to/best/dist/best-sandbox-0
 | [PyPI](https://docs.pypi.org/trusted-publishers/adding-a-publisher/) | `best-vfs`、`best-store`、`best-sandbox` 逐包配置 | `publish-pypi.yml` | `pypi` |
 | [npm](https://docs.npmjs.com/trusted-publishers/) | `best-sandbox`、`@best-sandbox/ui`、`@best-sandbox/dsh`、`best-vfs`、`best-store` 逐包配置 | `publish-npm.yml` | `npm` |
 
-首次发布 `best-store` 等新项目时，PyPI 可先配置[待启用的发布者](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/)。这一步不会预留包名。
+首次发布 `best-store` 等新项目时，在 [PyPI 账号的 Publishing 页面](https://pypi.org/manage/account/publishing/)添加[待启用的发布者](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/)。这一步不会预留包名。已有项目使用项目设置中的 Publishing 页面。两种方式都要填入所有者 `bestlyg`、仓库 `best`、工作流 `publish-pypi.yml` 和环境 `pypi`。
 
-先确认拥有 `@best-sandbox` 作用域的发布权限。全新 npm 包若还没有设置页，可由维护者按 [npm 首次暂存说明](https://docs.npmjs.com/staged-publishing/) 建立包名，再配置 Trusted Publisher。暂存新包会产生公开的占位版本。使用自动发布时应允许直接发布，仅允许暂存的权限不足以完成此流程。
+先确认拥有 `@best-sandbox` 作用域的发布权限。全新 npm 包若还没有设置页，可由维护者按 [npm 首次暂存说明](https://docs.npmjs.com/staged-publishing/) 建立包名，再配置 Trusted Publisher。暂存新包会产生公开的 `0.0.0-stage` 占位版本。使用自动发布时应允许直接发布，仅允许暂存的权限不足以完成此流程。
 
 如果已有 GitHub 环境限制，请核对 `main` 分支、`vfs-v*.*.*` 和 `sandbox-v*.*.*` 标签是否允许发布。上传任务只使用本次检查通过的归档。无需在仓库保存长期注册表密钥。
+
+**首次启用前核对依赖。** 自动发布只处理本次版本升级。若某个注册表缺少当前的 BestVFS，先核对版本对应的提交，在原发布记录中恢复发布，或者发布一个新的 BestVFS 版本。单独升级 BestSandbox 不会自动补发旧依赖。
 
 ### 单独验证发布授权 {#verify-oidc}
 

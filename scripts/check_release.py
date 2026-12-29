@@ -148,7 +148,13 @@ def release_plan(registry, event, ref, sha, *, before="", target="", release_sha
     check_dependencies(registry, selected, current["vfs"])
     plan = {"packages": selected, "versions": current}
     if "sdk" in selected or "sandbox" in selected:
-        plan["vfs"] = {r: manifest(r, "vfs")["version"] for r in TARGETS}
+        # A single-registry release must not depend on an unrelated publisher.
+        plan["vfs"] = {registry: current["vfs"]}
+        if release_sha or (event == "push" and "vfs" in selected):
+            other = "pypi" if registry == "npm" else "npm"
+            version = manifest(other, "vfs")["version"]
+            if release_sha or version != manifest(other, "vfs", before)["version"]:
+                plan["vfs"][other] = version
     return plan
 
 
