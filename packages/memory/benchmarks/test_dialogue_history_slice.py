@@ -1,17 +1,17 @@
 import asyncio
+import json
 from dataclasses import asdict
 from hashlib import sha256
-import json
 from types import SimpleNamespace
 
-import pytest
-
 import answer_dialogue_memos as memos
+import pytest
 from answer_dialogue_memos import whole_history_slice
 from omni_dialogue import NATIVE_ANSWER_ARCHIVE
 from product_baseline import fingerprint
 from replay_omni_contexts import closed_history_rows
 from snapshot_dialogue_candidates import snapshot_candidates
+from snapshot_dialogue_retrieval import snapshot_retrieval
 
 
 def test_whole_history_slice_preserves_interleaved_frozen_order():
@@ -48,6 +48,62 @@ def test_closed_history_replay_keeps_the_frozen_draw_and_requires_every_selected
         closed_history_rows({**partial, "rows": [first, first, third]}, requested_a)
     with pytest.raises(ValueError, match="frozen dialogue development archive"):
         closed_history_rows({**partial, "protocol": {**protocol, "split": "holdout"}}, requested_a)
+
+
+def test_retrieval_snapshot_keeps_only_complete_histories_with_frozen_provenance(tmp_path):
+    units = [("a", "0"), ("b", "0"), ("a", "1"), ("b", "1"), ("c", "0")]
+    frozen = {
+        "kind": "locomo", "split": "dev", "profiles": [memos.CONFIGURED], "questions": len(units),
+        "native_answer_archive": NATIVE_ANSWER_ARCHIVE, "dataset": "dataset", "generation_gate": "gate",
+        "screening": {"all_development_histories": True, "formal": False, "units": units},
+    }
+    rows = [{"case": case, "index": index, "recall_query_sha256": fingerprint(index)} for case, index in units]
+    rows[2] = {"case": "a", "index": "1", "error": "recall:ReadTimeout"}
+    candidate = tmp_path / "candidate.json"
+    candidate.write_text(json.dumps({"protocol": frozen, "rows": rows}))
+    native = {
+        "kind": "locomo", "formal": False, "model": "fixture", "worker_endpoint_sha256": "endpoint",
+        "auxiliary_config_sha256": "auxiliary", "dataset_sha256": "dataset", "generation_gate_sha256": "gate",
+        "history_offset": 0, "count": len(units), "selected_units_sha256": fingerprint(units),
+        "frozen_candidate_protocol_sha256": fingerprint(frozen),
+    }
+    worker = {
+        "model": "fixture", "endpoint_sha256": "endpoint", "auxiliary_config_sha256": "auxiliary",
+        "generation_gate": "gate", "generation_transport": memos.GENERATION_TRANSPORT,
+        "auxiliary_transport": memos.AUXILIARY_RETRY_POLICY, "max_tokens": 2048, "temperature": 0,
+        "top_p": 1, "thinking": False, "timeout_seconds": 180, "memos_runtime": "fixture",
+        "storage_audit": memos.STORAGE_AUDIT,
+    }
+    histories = {case: {"cube": case} for case in ("a", "b")}
+    record = {"protocol": native, "worker": worker, "memos_recall_input": memos.MEMOS_RECALL_INPUT,
+              "rows": rows[:3], "histories": histories}
+    retrieval = tmp_path / "live.json"
+    raw = json.dumps(record).encode()
+    retrieval.write_bytes(raw)
+
+    output = tmp_path / "snapshot"
+    derived = snapshot_retrieval(candidate, retrieval, output, history_offset=0, count=2)
+    saved = json.loads(derived.read_bytes())
+    assert saved == {**record, "rows": [rows[0], rows[2]], "histories": {"a": histories["a"]},
+                     "protocol": {**native, "count": 2, "selected_units_sha256": fingerprint([units[0], units[2]])}}
+    assert (output / "retrieval-original.json").read_bytes() == raw
+    provenance = json.loads((output / "provenance.json").read_bytes())
+    assert provenance["original_retrieval_sha256"] == sha256(raw).hexdigest()
+    assert provenance["retrieval_sha256"] == sha256(derived.read_bytes()).hexdigest()
+    assert provenance["candidate_sha256"] == sha256(candidate.read_bytes()).hexdigest()
+
+    rejected = tmp_path / "rejected"
+    with pytest.raises(ValueError, match="have not completed MemOS retrieval"):
+        snapshot_retrieval(candidate, retrieval, rejected, history_offset=1, count=2)
+    retrieval.write_text(json.dumps({**record, "rows": [rows[0], rows[2], rows[1]]}))
+    with pytest.raises(ValueError, match="ordered prefix"):
+        snapshot_retrieval(candidate, retrieval, rejected, history_offset=0, count=2)
+    for key, message in (("selected_units_sha256", "whole-history window"),
+                         ("frozen_candidate_protocol_sha256", "frozen candidate protocol")):
+        retrieval.write_text(json.dumps({**record, "protocol": {**native, key: "wrong"}}))
+        with pytest.raises(ValueError, match=message):
+            snapshot_retrieval(candidate, retrieval, rejected, history_offset=0, count=2)
+    assert not rejected.exists()
 
 
 def test_candidate_snapshot_combines_disjoint_closed_histories(tmp_path):
