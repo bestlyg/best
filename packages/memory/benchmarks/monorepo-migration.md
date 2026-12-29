@@ -2139,6 +2139,12 @@ MemOS OSS 第二份历史独立复判至 **156/178** 题，前 **153** 对原始
 
 目录 `ts-locomo-third-native-milestone102.k0g0mynt` 的 `memos-verified.json` SHA-256 为 `2ff12f617687d5324c709b21d4e6de52871f7e877203c4594d7292c514b13e76`，同目录的 `memos-native.json` 为 `b92e8258cf7681962e317168a5ac17cf1ac1c33aca091f1b3836beb46ec356a5`。三段合并复算 `ts-locomo-memos-three-history-joint-bounds.n1kynxl6/verified.json` 为 `e8c6b85bea87e458315c57ba32ac54ec13f83efda1baa9914e62929d97e51ba4`。两份复核均为零新增模型调用。
 
+第三份历史 **123/123** 题已独立复判，前 **102** 条原始回执与前缀快照逐条一致。新增 **21** 题中 **18** 对共同有效，整段 **98** 对有效、**25** 对无效。TypeScript **86/98（87.76%）**，同批原生 MemOS OSS **77/98（78.57%）**，按未舍入分数相差 **+9.18** 个百分点（13 胜、81 平、4 负）。
+
+前三份历史 **453/453** 题均已复判，**384** 对有效、**69** 对无效。TypeScript **331/384（86.20%）**，同批原生 MemOS OSS **305/384（79.43%）**（**+6.77** 个百分点，47 胜、316 平、21 负）。计入无效对的已知单侧判分后，完整 **453** 题的净差在 **+1.77 至 +18.76** 个百分点。复判和合并均为零新增模型调用。原评分队列已推进至第四份冻结历史。
+
+第三份历史目录 `ts-locomo-third-native-milestone123.lkagtj1j` 的 `memos-verified.json` SHA-256 为 `48446cf0e11d0d045b5cd7e98899b90e9719869dfff5d6e0dd1639ad695999d5`，同目录的 `memos-native.json` 为 `e06f02b35567a48b6d2665893e8dd17b149409f8db90344f9002b24b2d79fe29`。前三段合并复算 `ts-locomo-memos-three-history-joint-bounds.7p1u4ppa/verified.json` 为 `676b3cfa36c8529f12bc68cd5d2ea76be8e55965abb6f9737933e9355c2b9296`，终态控制器 `ts-locomo-third-native-standard-watch.k3hQhSd2/verified.json` 为 `20055dc88e7008a56233f8bdb62251761fb8a56f3f5343281b1bd96da4631903`。
+
 LoCoMo 其余五份冻结历史 `conv-48`、`conv-42`、`conv-47`、`conv-50`、`conv-49` 的 **854/854** 对通过原评分入口 `4756c8a` 的严格预检，检索排除 **0** 对。预检逐段核对冻结候选归档、同环境原生 MemOS OSS 实际出站查询、存储和模型收件及交付正文摘要。每段就绪题数依次为 **191、199、150、158、156**。原在线队列继续按冻结顺序运行，预检零新增模型调用。回执 `ts-locomo-native-tail-preflight.PQl7b1XP/verified.json` 的 SHA-256 为 `82558bbb73f36318ecc524fa18e2fe26a51cb7ca82eed2154c2bd2b5f5a76eb2`，同目录 `preflight.py` 为 `39548617ff0daa04ecb32a05af64d1198c0b9d229142749a565c23fc63c721f2`。
 
 Counterparts Conan 同批配对复判至 **269/330** 题，前 **258** 对原始回执逐条一致，累计核验 **531** 份原生作答收件。**260** 对共同有效，**9** 对无效。TypeScript **226/260（86.92%）**，同批原生 Counterparts Conan **216/260（83.08%）**，按未舍入分数相差 **+3.85** 个百分点（21 胜、228 平、11 负）。复核 `ts-locomo-conan-contiguous-audit.4YwuI3a1/counterparts-verified.json` 的 SHA-256 为 `2612b0f60a0d5380ce4a55a3e88a93cf74fda64a710904573b775bb7623cc31a`。
