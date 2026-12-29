@@ -1,0 +1,3 @@
+# Keep the ranked evidence available for budgeted composition.
+[bindings.recall.dependencies]
+composition_filters = []

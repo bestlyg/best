@@ -324,3 +324,11 @@ Recall@5 相差 **−2.67** 个百分点（**12 胜、169 平、19 负**）。�
 同一章节配置的另一批作答使用了完整 **200** 题的原生 MemOS 检索，现已复判该批的前 **10/200** 题。**10/10** 对共同有效，章节选材和同批原生 MemOS OSS 的 Recall@5 均为 **10.00%**（0 胜、10 平、0 负）。复判用 `f359627` 校验原始全量检索与查询顺序，核对冻结题序和双臂答题顺序，再复算已提交的 **20** 项原生判分。单独启动的 16 题 MemOS OSS 前缀试验有自己的独立回执。两个全量批次继续评分。
 
 离线复核目录 `ts-redial-expanded-native-audit.jlP7lNo1` 中，`bm25/verified.json` 的 SHA-256 为 `fdb7911a9524a2936e6d2a9056e03baee424baa26a1f014379b740994c43006a`，`memos/verified.json` 为 `d8af2ac86796e622575057e60f41934a970812a0d4cd5de2be4f8f2fc615eb80`。
+
+### 同题跨批次对照与长文短名单消融
+
+对齐上述章节选材的 **135** 题与已复判的 TypeScript 默认装配。两个批次的原生 BM25 正文、证据顺序及逐题得分在 **135/135** 题上相同，题单、答题先行顺序和预算也一致。默认装配的 Recall@5 为 **9.75%**，章节选材为 **11.98%**，差 **+2.22** 个百分点（9 胜、120 平、6 负）。对照 BM25 为 **15.80%**。默认装配、章节选材与 BM25 的实际入模字符中位数分别为 **806、47,810、46,851**，证据条数中位数为 **12、19、3**。这是同题跨批次比较，两个候选的检索装配也不同。复核 `ts-redial-matched-context-diagnostic.hyria1lh/verified.json` SHA-256 为 `6c662167b078bd1ec825cbd41d9a01c2ccda7f815e4f10e7ba4a576879c5157a`。
+
+下一轮使用同一 Qwen TypeScript 预设和 `72e8612`，通过 [实验覆盖配置](../examples/configs/advanced_v2_without_passage_shortlist.toml) 仅移除预算分配前的长文短名单。24 的 Node 24.11.0 实际装配已核对，只改变 `recall.dependencies.composition_filters`。在 ReDial 和 EventQA 公共开发池使用 `2027-W01`、`check-20` 各冻结 **20** 题，顺次与各自同批原生 BM25 配对，沿用官方提示、作答和判分，统一使用 **48,000** 字符、**160** 条上限及既有共享生成限流。两项预检均通过，ReDial 已开始评分，EventQA 排在其后。
+
+目录 `ts-wide-recall-check20.8CUrsB3N` 的 `assembly-verified.json` SHA-256 为 `a88e006101bdd0e2a9af38e6e517cf6e4aa8afa5be5e3411f3bc59625298b465`，`plan.json` 为 `151dc9224151e79b63f541f93082fc0a2f3f13f50758821d08877accd1b260c7`。
