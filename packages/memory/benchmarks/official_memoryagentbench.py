@@ -37,7 +37,7 @@ from passage_choices import choice_record, replay_passage_choice
 from benchmark_order import ARM_ORDER, candidate_first_questions, hash_key
 from memoryagentbench_memos import checkpoint_slice, prepare_reference, reference_inputs
 from memoryagentbench_summary import JUDGE_RUNTIME, SUMMARY_METRIC, SummaryJudge
-from memoryagentbench_tree import TREE_PROFILES, TS_TREE_PROFILES, SummaryJournal, build_tree, tree_protocol
+from memoryagentbench_tree import TREE_PROFILES, TS_TREE_PROFILES, SummaryJournal, SummaryModel, build_tree, tree_protocol
 from omni_dialogue import (
     EXPANDED_COMPOSE, FEEDBACK_COMPOSE, MODEL_PASSAGE_OPTIONS, SUPPORT_REVIEW,
     SESSION_COMPOSE, SESSION_COMPOSERS, SUPPORT_COMPOSE,
@@ -647,12 +647,7 @@ async def run(args, config, cases, selected, protocol, official, candidate_first
                             elif arm in TREE_PROFILES:
                                 stage = "formation"
                                 if arm not in tree_results:
-                                    tree_settings = protocol["ordered_tree"]
-                                    generator = configured.MeasuredModel(
-                                        client, args.model, max_tokens=tree_settings["max_tokens"],
-                                        text_retry_max_tokens=(tree_settings["typescript"]["text_retry_max_tokens"]
-                                                               if arm in TS_TREE_PROFILES else None),
-                                    )
+                                    generator = SummaryModel(client, args.model, protocol["ordered_tree"], arm)
                                     directory = args.output.with_suffix(".trees")
                                     directory.mkdir(exist_ok=True)
                                     checkpoint = directory / (hashlib.sha256(case.encode()).hexdigest() + ".json")
@@ -855,6 +850,8 @@ def main():
     parser.add_argument("--record-candidate-delivery", action="store_true",
                         help="Retain delivered text for public native development panels")
     parser.add_argument("--evidence-plugin", choices=EVIDENCE_PROFILES)
+    parser.add_argument("--summary-retry-truncated-text", action="store_true",
+                        help="Retry the same TypeScript summary once more after both standard text limits truncate")
     tiers.arguments(parser, passages=True)
     configured.arguments(parser)
     tiers.development_modes(parser)
@@ -960,6 +957,8 @@ def main():
         arms = [args.baseline, args.candidate]
         profiles = {name: name for name in arms if name not in ("bm25", AGENTMEMORY, MEMOS)}
     profile_names = set(profiles.values())
+    if args.summary_retry_truncated_text and not set(TS_TREE_PROFILES).intersection(profile_names):
+        parser.error("Truncated text recovery requires a TypeScript summary tree")
     passage_selection = selection_protocol(profile_names, args.model, max_tokens=args.selection_max_tokens)
     config, cases = load_inputs(args.upstream, args.config, args.dataset)
     if native_reference and not config["sub_dataset"].startswith("factconsolidation_"):
@@ -1078,7 +1077,9 @@ def main():
             protocol["agentmemory"].update(runtime=agentmemory_runtime,
                                            runtime_manifest_sha256=digest(args.agentmemory_runtime))
     if TREE_PROFILES.keys() & profile_names:
-        protocol["ordered_tree"] = tree_protocol(args.model, arms)
+        protocol["ordered_tree"] = tree_protocol(
+            args.model, arms, retry_truncated_text=args.summary_retry_truncated_text,
+        )
     if metric == SUMMARY_METRIC:
         protocol["judge_runtime"] = dict(JUDGE_RUNTIME, model=args.model, base_url=args.base_url,
                                          max_tokens=args.judge_max_tokens)
