@@ -515,6 +515,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
             140,
           ),
           maxSkillChars: opt<number>(cfg, "maxSkillChars", "max_skill_chars", 900),
+          useObservationPrefix: opt<boolean>(cfg, "useObservationPrefix", "use_observation_prefix", false),
           requireOutcome: opt<boolean>(cfg, "requireOutcome", "require_outcome", true),
         }),
     )
