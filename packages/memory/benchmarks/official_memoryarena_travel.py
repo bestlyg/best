@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import argparse
 from concurrent.futures import ProcessPoolExecutor
-from contextlib import ExitStack
+from contextlib import ExitStack, nullcontext
 from multiprocessing import get_context
 from hashlib import sha256
 import getpass
@@ -45,6 +45,7 @@ FLIGHTS_SHA = "8dafdb0e3f8b79ce599a1e612a772865295bc226b46e5fb278368f7255b11cee"
 CANDIDATE = "best-memory-hybrid"
 DELIVERY_CHECKPOINT = "development-deliveries.json"
 EXTERNAL_CONTEXTS = "external-contexts"
+CANDIDATE_CHECKPOINT = "candidate-arm.json"
 
 
 class ArchivedExternalTravelMemory:
@@ -125,12 +126,67 @@ def resume_groups(previous, protocol, data, cases, destination, deliveries):
         user_id = f"data_{key}_{protocol['model']}_{CANDIDATE}"
         requests = checkpoint["deliveries"][user_id]
         rows = [dict(index=index, delivery=record) for index, record in zip(order, requests, strict=True)]
+        if protocol.get("evaluation", {}).get("config", {}).get("candidate"):
+            for row in rows:
+                row.update({name: row["delivery"][name] for name in ("formation_calls", "recall_calls")})
         verify_delivery(protocol, key, cases[key], rounds, rows)
         destination.mkdir(parents=True, exist_ok=True)
         (destination / origin.name).write_bytes(original)
         deliveries[user_id] = requests
         restored[key] = sha256(original).hexdigest()
     return {"receipt_sha256": sha256(raw).hexdigest(), "candidate_plans": restored}
+
+
+def candidate_checkpoint_files(root, group):
+    return {
+        "plan": root / CANDIDATE / f"generated_plan_{group}.json",
+        "delivery": root / DELIVERY_CHECKPOINT,
+        "gateway": root / f"{CANDIDATE}-gateway.jsonl",
+    }
+
+
+def preserve_candidate_arm(root, protocol, group, state, calls, timings):
+    """Bind a completed candidate arm before waiting for the separate control."""
+    files = candidate_checkpoint_files(root, group["id"])
+    if (not calls or not state.candidate_assembly or not all(path.is_file() for path in files.values())
+            or not complete_group(root / CANDIDATE, group, protocol["model"])):
+        return
+    write_json(root / CANDIDATE_CHECKPOINT, {
+        "protocol_sha256": fingerprint(protocol), "group": str(group["id"]),
+        "files": {name: digest(path) for name, path in files.items()},
+        "candidate_assembly": state.candidate_assembly, "auxiliary_audit": state.auxiliary_audit,
+        "generation_audit": calls, "recall_ms": timings,
+    })
+
+
+def restore_candidate_arm(previous, protocol, group, cases, root, deliveries):
+    """Restore one frozen candidate group and its original receipts, then rerun the control."""
+    old_root = previous.parent / f"{previous.stem}-native-logs"
+    checkpoint = old_root / CANDIDATE_CHECKPOINT
+    saved = json.loads(checkpoint.read_bytes())
+    original = json.loads(previous.read_bytes())
+    prior = original["protocol"]
+    files = candidate_checkpoint_files(old_root, group["id"])
+    if (original["rows"] or saved["protocol_sha256"] != fingerprint(prior)
+            or saved["group"] != str(group["id"]) or not all(path.is_file() for path in files.values())
+            or saved["files"] != {name: digest(path) for name, path in files.items()}):
+        raise ValueError("Travel candidate arm checkpoint differs from the interrupted run")
+    calls = [json.loads(line) for line in files["gateway"].read_bytes().splitlines()]
+    if calls != saved["generation_audit"] or not calls or not saved["candidate_assembly"]:
+        raise ValueError("Travel candidate gateway receipts or assembly differ from the checkpoint")
+    generation = audit_agent_generation(calls, protocol["generation"]["agent"], protocol["model"])
+    plan = json.loads(files["plan"].read_bytes())
+    if generation["verified"] != sum(round_["total_steps"] for round_ in plan["scratchpads"]):
+        raise ValueError("Travel candidate gateway responses do not cover the restored trajectory")
+    candidate.verify_frozen_assembly(saved["candidate_assembly"])
+    restored = resume_groups(previous, protocol, [group], cases, root / CANDIDATE, deliveries)
+    if restored["candidate_plans"] != {str(group["id"]): saved["files"]["plan"]}:
+        raise ValueError("Travel candidate checkpoint does not contain a complete group")
+    gateway = root / files["gateway"].name
+    gateway.write_bytes(files["gateway"].read_bytes())
+    restored["candidate_arm_checkpoint_sha256"] = digest(checkpoint)
+    restored["candidate_arm_source"] = str(previous.resolve())
+    return saved, restored
 
 
 def agent_generation_settings(*, thinking, development, timeout=None, retry_empty_length=False):
@@ -322,15 +378,19 @@ def main():
         parser.error("Background processing requires an archived candidate and a fresh run")
     if bool(selection) != (args.memory_profile == candidate.CONFIGURED):
         parser.error("Configured Travel profile requires a candidate assembly")
+    configured_checkpoint = bool(selection and args.hy_memory_url and args.local_archive and args.generation_gate
+                                 and args.screen == "dev-pool" and args.split == "dev"
+                                 and not args.arena_background and not args.final_response_step
+                                 and not args.smoke and not args.freeze_only and not args.reuse_control)
     if selection and (not args.screen or (args.split != "dev" and not args.validation_probe)
-                      or args.resume_travel_from
+                      or (args.resume_travel_from and not configured_checkpoint)
                       or (args.shard_count != 1 and args.screen != "dev-pool")):
-        parser.error("Configured Travel candidates require a fresh single development screen")
+        parser.error("Configured Travel candidates require a development screen with a compatible checkpoint")
     if (args.session_order or args.evidence_plugin) and (
             not args.screen or args.split != "dev" or args.memory_profile != PRODUCT
             or args.smoke or args.shard_count != 1 or args.freeze_only or (args.session_order and args.evidence_plugin)):
         parser.error("Travel SDK experiments require a single unsharded development screen")
-    if args.resume_travel_from and (
+    if args.resume_travel_from and not configured_checkpoint and (
         not args.screen or args.split != "dev" or args.memory_profile != PRODUCT or args.shard_count != 1
         or args.smoke or args.freeze_only
     ):
@@ -469,9 +529,16 @@ def main():
         control = reuse_groups(args.reuse_control, protocol, groups)
     deliveries = {} if args.screen else None
     checkpoint_path = native_root / DELIVERY_CHECKPOINT
-    resumed = None
+    resumed = candidate_arm = None
     if args.resume_travel_from:
-        resumed = resume_groups(args.resume_travel_from, protocol, data, groups, native_root / CANDIDATE, deliveries)
+        if configured_checkpoint:
+            if len(data) != 1:
+                raise ValueError("Configured Travel checkpoint reuse requires one complete group per shard")
+            candidate_arm, resumed = restore_candidate_arm(
+                args.resume_travel_from, protocol, data[0], groups, native_root, deliveries,
+            )
+        else:
+            resumed = resume_groups(args.resume_travel_from, protocol, data, groups, native_root / CANDIDATE, deliveries)
 
     def capture_delivery():
         save(checkpoint_path, {"protocol_sha256": fingerprint(protocol), "deliveries": deliveries})
@@ -520,12 +587,18 @@ def main():
                           configured=(args, selection, key) if selection else None, auxiliary_manifest=auxiliary_manifest,
                           auxiliary_retry_transport=args.shared_auxiliary, generation_gate=generation_gate,
                           background=args.arena_background)
+    if candidate_arm is not None:
+        generation_audit[CANDIDATE] = candidate_arm["generation_audit"]
+        memory_app.state.candidate_assembly = candidate_arm["candidate_assembly"]
+        memory_app.state.auxiliary_audit = candidate_arm["auxiliary_audit"]
+        timings.extend(candidate_arm["recall_ms"])
+    memory_service = serve(memory_app) if candidate_arm is None else nullcontext(None)
     with patch.object(runner, "load_travel_data", return_value=data), \
          patch.object(travel_env, "load_travel_data", return_value=data), \
          patch.object(official_eval, "load_travel_data", return_value=data), \
          patch.object(runner, "get_memory_system", side_effect=memory_factory), \
          serve(env_app) as env_url, \
-         serve(memory_app) as memory_url, ExitStack() as cleanup:
+         memory_service as memory_url, ExitStack() as cleanup:
         client = None
         if args.shared_auxiliary:
             from openai import OpenAI
@@ -554,6 +627,9 @@ def main():
                 directories[name].mkdir(parents=True, exist_ok=True)
                 for filename, data_bytes in control.items():
                     (directories[name] / filename).write_bytes(data_bytes)
+            if name == CANDIDATE and candidate_arm is not None:
+                preserve_candidate_arm(native_root, protocol, data[0], memory_app.state, generation_audit[name], timings)
+                continue
             if name != "long_context" or len(control) < len(selected):
                 generation_audit[name], error = run_agent(
                     runner, config, native_root, client, settings, args.final_response_step,
@@ -561,6 +637,8 @@ def main():
                 )
                 if error:
                     failures[name] = error
+                elif name == CANDIDATE and configured_checkpoint and len(data) == 1:
+                    preserve_candidate_arm(native_root, protocol, data[0], memory_app.state, generation_audit[name], timings)
         if parallel:
             generation_audit[HY_MEMORY], error, external_counts = external_job.result()
             if error:

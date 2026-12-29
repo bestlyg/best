@@ -1350,6 +1350,8 @@ MemoryAgentBench 原生复判沿用原运行的 Python 和依赖目录。复核�
 
 原生 Hy-Memory 开发对照可以通过 `--travel-memory-timeout-seconds` 设置两臂本机记忆服务 HTTP 请求的超时，包括初始化、写入与召回。这个时限与 Agent 网关时限分别写入协议。省略该参数时使用原生客户端的 300 秒默认值。
 
+对于启用本地归档和共享生成限流的 TypeScript 配置候选，公开开发分片中只有一个完整行程组时，候选臂完成后会保存 `travel-native-logs/candidate-arm.json`。该回执绑定原生行程、记忆交付、网关记录及候选装配。若同批 Hy-Memory 后续失败，可以在新目录以同一冻结协议和新启动的原生 Hy-Memory 实例重跑，向 `official_memoryarena_travel.py` 传入 `--resume-travel-from <中断的 travel.json>`。恢复核对旧候选的原生轨迹、摘要与网关记录，继续执行原生对照，最终仍用官方入口复算双方判分。原候选存储留在恢复来源目录，可通过结果中的 `resumed.candidate_arm_source` 找到。
+
 也可以在新目录添加 `--travel-no-agent-thinking` 运行开发消融，并沿用原 `--rotation`。两侧 Agent 同时关闭思考。Qwen 模型、输出上限、工具、记忆形成角色及评分按本轮协议记录。关闭思考的结果单独报告，需要新的两臂完整原生回执。
 
 完成的 Hy-Memory 配对可用 `benchmarks/audit_travel_results.py --root "$B" --run-dir "$TRAVEL_RUN"` 离线重建原生提交并核对官方评分。该命令同时核对原生计划的步数、模型收件、辅助模型契约和失效调用的同请求重试。

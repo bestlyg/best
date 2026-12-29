@@ -5365,6 +5365,59 @@ class EvaluationTierTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "same protocol"):
                 resume_groups(receipt, dict(current, model="other"), groups, cases, target, {})
 
+    def test_travel_reuses_the_frozen_configured_candidate_arm_only(self):
+        from unittest.mock import patch
+
+        from official_memoryarena_travel import (CANDIDATE, CANDIDATE_CHECKPOINT, candidate_checkpoint_files,
+                                                  preserve_candidate_arm, restore_candidate_arm)
+        from product_baseline import fingerprint
+
+        with TemporaryDirectory() as directory:
+            previous = Path(directory) / "travel.json"
+            old_root = previous.with_name("travel-native-logs")
+            destination = previous.parent / "retry-native-logs"
+            destination.mkdir()
+            group = {"id": 1, "questions": ["first"]}
+            protocol = {"raw_logs": str(old_root), "model": "model", "max_steps": 30, "judgement_mode": "none",
+                        "evaluation": {"config": {"candidate": {"runtime": "ts"}}}, "generation": {"agent": {}}}
+            previous.write_text(json.dumps({"protocol": protocol, "rows": []}))
+            paths = candidate_checkpoint_files(old_root, 1)
+            paths["plan"].parent.mkdir(parents=True)
+            paths["plan"].write_text(json.dumps({
+                "metadata": {"model_name": "model", "memory_system": CANDIDATE,
+                             "max_steps": 30, "judgement_mode": "none"},
+                "model_sole-planning_results": [{"person_idx": 1}],
+                "scratchpads": [{"round": 1, "total_steps": 2}],
+            }))
+            delivery = {"formation_calls": 1, "recall_calls": 2}
+            calls = [{"attempt": 1}, {"attempt": 1}]
+            user = f"data_1_model_{CANDIDATE}"
+            paths["delivery"].write_text(json.dumps({"protocol_sha256": fingerprint(protocol),
+                                                      "deliveries": {user: [delivery]}}))
+            paths["gateway"].write_text("".join(json.dumps(call) + "\n" for call in calls))
+            state = Namespace(candidate_assembly={"settings_sha256": "settings"}, auxiliary_audit=[{"role": "embedding"}])
+            preserve_candidate_arm(old_root, protocol, group, state, calls, [30.0])
+            self.assertTrue((old_root / CANDIDATE_CHECKPOINT).is_file())
+
+            current = {**protocol, "raw_logs": str(destination)}
+            deliveries = {}
+            with (patch("replay_travel_screen.verify_delivery") as verify,
+                  patch("official_memoryarena_travel.audit_agent_generation", return_value={"verified": 2})):
+                saved, restored = restore_candidate_arm(previous, current, group, {"1": group}, destination, deliveries)
+                verify.assert_called_once_with(current, "1", group, [{"round": 1, "total_steps": 2}],
+                                               [{"index": 1, "delivery": delivery, **delivery}])
+            self.assertEqual(deliveries, {user: [delivery]})
+            self.assertEqual(saved["candidate_assembly"], state.candidate_assembly)
+            self.assertEqual(saved["auxiliary_audit"], state.auxiliary_audit)
+            self.assertEqual(saved["recall_ms"], [30.0])
+            self.assertIn("candidate_arm_checkpoint_sha256", restored)
+            for name in ("gateway", "plan"):
+                self.assertEqual(candidate_checkpoint_files(destination, 1)[name].read_bytes(),
+                                 paths[name].read_bytes())
+            paths["gateway"].write_text("")
+            with self.assertRaisesRegex(ValueError, "checkpoint differs"):
+                restore_candidate_arm(previous, current, group, {"1": group}, destination, {})
+
     def test_travel_keeps_variants_of_seen_itineraries_out_of_both_reserved_splits(self):
         from travel_panels import plan_split
 
