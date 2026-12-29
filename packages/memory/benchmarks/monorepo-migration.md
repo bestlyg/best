@@ -1069,6 +1069,12 @@ Math 第二篇（分片 **1**）的原批次两次被同一向量容量错误终
 
 Math 原生评分已启动。启动后核验发现原计划只在顶层比较中登记预算，实际评估清单也记录预算和相应的配置摘要。接续控制器已按实际序列化规则核对这两个字段，等待 Math 原进程退出后复判其原始回执，再启动 Physics。接续计划 `ts-reasoning-half-budget-W07-finish.r1cm588n/plan.json` SHA-256 为 `af2c1bd765a812e42acc574604b34cc1ac1469ff36d96f811e2b5165779eab74`，`preflight.json` 为 `09d83965f85dacfadab8654c50ae200de77b2bb84811550a5db06269f50d85bd`。
 
+Math 分片 **08** 的两臂作答已全部落盘。原控制器退出于预算清单核对，接续控制器随后确认原始协议，并因旧版合并器无法识别 `--completed-papers` 退出。使用开发题单核验器 `5e047426…` 离线复判原始记录，复核原题、提示和 SDK 装配，**12/12** 个会话共同有效，零新增模型调用。候选 **4/12**，同批原生长上下文 **6/12**（0 胜、10 平、2 负），等篇 PS **33.33% 对 50.00%**（**−16.67** 个百分点），SR 均为 **0%**。同一论文原 **48,000** 字符批次为 **4/12 对 3/12**。跨批比较中，候选有 **2** 个会话判定变化，原生对照有 **3** 个会话变化。这一篇的结果不足以支持降低默认预算。
+
+原始作答 `ts-reasoning-half-budget-W07.okels4ol/paper-08/reasoning.json` 的 SHA-256 为 `bf41bd6c3fb76f2b790f40b3de29db99f21a307317ffc55d43c590da79dc0dbf`。独立复判 `ts-reasoning-half-budget-math-regrade.WLwKBYaj/verified.json` 为 `4cff32bc50ec8e13f5bd7b48ac0a0b8cddd273906ee53750ad1bcf59a80ece85`，同目录 `summary.json` 为 `db435e0e244163a07cb03455ca6b0505d1fa8af3e01500001d2ad5e4141b85b1`。
+
+Physics 半预算试验沿用原计划的分片 **20**、**3** 个会话及相同限流，已完成零模型调用的预检。接续控制器等待当前 **48,000** 字符来源窗口试验退出后开始评分，采用与 Math 离线复判相同的开发题单核验器。接续计划 `ts-reasoning-half-budget-physics-continuation.O5dLrOFD/plan.json` 的 SHA-256 为 `c9658ede81c8f3994cda3e3fe2e628c218e14ec472ecd75d1deb91563ba684d6`。
+
 逐字重建了这 **133** 份已复判的候选入模正文，并逐条核验来源版本在各会话当时已经写入。**363/363** 条已交付证据为完整原文。Math 的 **78** 道后续题有 **47** 道交付了单条超过 **24,000** 字符的来源，最大单条的入模字符占比中位数为 **83.26%**；Physics 分别为 **4/35** 与 **68.85%**。预算消融选中的 Math 分片 **08** 有 **9/12** 个会话交付过单条超过新预算的来源，Physics 分片 **20** 的原 **3** 份正文都可放入新预算。重建回执 `ts-reasoning-delivery-rebuilt-20.th2oh2vy/verified.json` 的 SHA-256 为 `edc1085ec10df9aed1f75f254d1c8f39b900e5995ddeceac0dbbd70ccadfd3bf`。
 
 用冻结版 TypeScript 词法窗口复放这 **133** 份已交付来源。对每条超过 **24,000** 字符的全文保留一个查询相关的连续原文窗口。Math **47/47** 条与 Physics **4/4** 条长来源均有窗口，**363** 个已交付来源引用全部保留。正文改变的会话中，入模字符中位数从 **45,280** 降至 **30,603**（Math），从 **42,847** 降至 **24,024**（Physics）。这是对实际已交付来源做的过滤回放，未重新召回、组装或评分。复核 `ts-reasoning-source-window-replay-20.sdne7hp8/verified.json` 为 `6b5fc295d16fc894b6ac1cfe066dbb9bbbba84833fbd7a9f6bda22e91d89dc72`，模型调用数为 **0**。
@@ -1077,7 +1083,7 @@ Math 原生评分已启动。启动后核验发现原计划只在顶层比较中
 
 在完整 TypeScript SDK 上，用相同 SQLite 归档、原始问题及逐次可见来源允许列表复现这两篇论文的 **15/15** 份原入模正文。保持 **48,000** 字符总预算，仅在召回组装前为过长原文选一处最多 **24,000** 字符的词法窗口，随后重新执行正常组装。Math 的 **10/12** 份正文改变，原 **32** 条来源引用均保留，并新交付 **10** 条来源，正文字符中位数 **43,086→47,320**。Physics 的 **3/3** 份正文逐字一致。逐段验证原文区间、权限收窄和预算。整个回放零生成调用，`ts-reasoning-native-source-window-replay.3m0d8g9q/verified.json` 的 SHA-256 为 `b35f8d9718711be9b188c387d6b9379025600ab7ae95c32704edf40570df1d74`，选配文本摘要为 `20951528a7db39bb091713d9b06cf93e4dc8ab2ae0b5de4b11bf47c31e90efc9`。
 
-在相同两篇论文本次原生对照中保留 **48,000** 字符总预算及同一原生提示、工具、评分器和共享限流，候选启用上述长来源窗口。隔离工作树的实际运行提交为 `75a659f`，由冻结 `5d3268a` 回移植已验证的词法窗口优化。两篇已通过题单预检，控制器等待半预算批次退出。计划 `ts-reasoning-native-source-window-W07.rr69nkmq/plan.json` SHA-256 为 `a580381e6d6c941d6d944efabae090b600140be780adde06be02b8fd03e75120`，`preflight.json` 为 `63d1eb7e5508981320f7f38c8f525463bcf523935fb93997edb62beaa7f44643`。
+在相同两篇论文本次原生对照中保留 **48,000** 字符总预算及同一原生提示、工具、评分器和共享限流，候选启用上述长来源窗口。隔离工作树的实际运行提交为 `75a659f`，由冻结 `5d3268a` 回移植已验证的词法窗口优化。两篇已通过题单预检。原半预算批次退出后，控制器已开始 Math 分片 **08** 的原生评分。计划 `ts-reasoning-native-source-window-W07.rr69nkmq/plan.json` SHA-256 为 `a580381e6d6c941d6d944efabae090b600140be780adde06be02b8fd03e75120`，`preflight.json` 为 `63d1eb7e5508981320f7f38c8f525463bcf523935fb93997edb62beaa7f44643`。
 
 ### TypeScript Shopping 组 72 候选恢复
 
@@ -1689,6 +1695,16 @@ TypeScript `0bddfe7` 修复模型生成事实和事件时写入原文引用的�
 第 **33** 题已独立复判，**1/1** 对共同有效，两臂均答对。核验 **2** 份作答交换及逐臂 **2** 份模型响应。冻结题序第 **26–33** 题合计 **8/8** 对有效，TypeScript **7/8**、同期原生 MemOS OSS **5/8**（**+25.00** 个百分点，2 胜、6 平、0 负）。`ts-longmemeval-33-35-ready-v2.0pr4q9zy/position-33/wave-033-033/independent-native.json` 的 SHA-256 为 `f4fead322209995fae2a96230c9251a8f80988df35a70d1ba4efbd6540f31296`，同目录 `native.json` 为 `029059cdd4ba76bc5387e4e81ea935c310e4495044e3a0f1a9a2eb60dcb5b1c6`。
 
 第 **34** 题已独立复判，**1/1** 对共同有效，两臂均答对。核验 **2** 份作答交换和逐臂 **2** 份模型响应。第 **26–34** 题的四份回执已按原题序合并核对，**9/9** 对有效，TypeScript **8/9**、同批原生 MemOS OSS **6/9**（**+22.22** 个百分点，2 胜、7 平、0 负）。合并核对共享模型、预算、原生评分器和生成限流摘要，保留各次驱动及分片身份。第 **34** 题的 `ts-longmemeval-33-35-ready-v2.0pr4q9zy/position-34/wave-034-034/independent-native.json` SHA-256 为 `b6f6ae998627e909afa96aeeaa9f941047fe9b15b15fd7b4db0c6cf5c433a919`，同目录 `native.json` 为 `c26cc7a59da6d9dec4be9a56f4bc7b4fa37da128ed6952b371613835d07769d3`。合并复算 `ts-longmemeval-native-26-34-joint.LehhLw95/verified.json` 为 `b2c553140aab9638635ecfb0a2b61afad2f2646b3b82eb571d7bac08910a96ec`，零新增模型调用。控制器继续等待第 **35** 题。
+
+#### LongMemEval-S 冻结候选覆盖复核
+
+对同一 `950d17e` TypeScript 候选已归档的配对做逐题对账。**13** 份原生配对回执覆盖冻结公开开发题单的第 **1–4、11–24、26–34** 题，共 **27/120** 个位置。复核锁定逐臂配置、候选归档内的实际入模正文、原生 MemOS OSS 的实际出站查询和入模正文，并核验 **52** 份已归档作答交换。**26** 题完成并共同有效。候选 **24/26（92.31%）**，原生 MemOS OSS **20/26（76.92%）**，按未舍入分数计算为 **+15.38** 个百分点（4 胜、22 平、0 负）。这是当前已复判覆盖的开发成绩。
+
+原批第 **13** 题因缺少通过核验的候选上下文未进入配对，第 **13** 题向量修复版和第 **25** 题形成重试版的评分各自保留。原冻结批次已有 **32/120** 份闭合候选历史，题单中其余 **93** 个位置尚未进入本次原生配对汇总。复核零新增模型调用，留出题单继续封存。
+
+`ts-longmemeval-frozen-coverage.77WrVM3R/verified.json` 的 SHA-256 为 `5594ebef032baa619eb9adeb5d94018c0dc977f177983b8fc7e63d40ab7092d9`，候选归档快照为 `ba3c1464d84d4e827d435db72de34d826a5f3a0ba48405514354baeaa259a8ee`，同目录复算脚本 `aggregate.py` 为 `416e43e597d882342ed868506a1718f4ce9cf1c688f6d10ccfc7a2650f437388`。
+
+#### LongMemEval-S 后续原生配对调度
 
 第 **36–45** 题的两批原生 MemOS OSS 检索共 **10/10** 条已核对冻结题序、实际出站查询摘要和共享生成限流。按原顺序逐题等待候选归档，并沿用原生双臂作答和离线复判。控制器已进入第 **36** 题候选归档等待，`ts-longmemeval-36-45-ready.f7XQc81l/plan.json` SHA-256 为 `34565f220c86f30174887b5d8fef700b062a7f9027db56730607c850801ca125`。
 
