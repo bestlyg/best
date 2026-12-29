@@ -1531,6 +1531,10 @@ OSBench 复判器现支持从同一冻结协议继承已经复核的连续前缀
 
 目录 `ts-osbench-source-limit-full-prefix30.ImuxxbKM` 的 `verified.json` SHA-256 为 `4f442a2e017c7eff96b26d69be9cd4f3207bd42b99dff68a2697190a56ff04ac`，`os-snapshot.json` 为 `b0f263f39868c4d94f90bf64e08a2588a897bb0041a676266d3255ec6c07940d`，同题复算 `paired-comparison-recovered.json` 为 `5843e7eca62c0444d1b7b38731e68b56bf7a736ee395c5f7150c40853c195b8c`。
 
+原文上限 **12** 继续独立复判至 **37/150** 题，前 **30** 份原始回执逐条一致。新增 **7/7** 对有效，隔离重放 **14** 条原生轨迹及 **53** 次动作，新增模型调用 **0**。总计 **37/37** 对有效，TypeScript **35/37（94.59%）**，同批原生 SkillNudge + streamICL **36/37（97.30%）**（**−2.70** 个百分点，0 胜、36 平、1 负）。与默认装配相同的 **37** 道题上，两批候选逐题同分，两批原生对照也逐题同分。
+
+目录 `ts-osbench-source-limit-full-prefix37.5ShmqKL9` 的 `verified.json` SHA-256 为 `b5bbec4a33ffca8fced32b6ffe9763e09264c1c31117faeb8484f97330965939`，冻结快照 `os-snapshot.json` 为 `9a38293988b70021f808b12eba62f564381c8abe17722f797e97e82609b1a070`，同题复算 `paired-comparison.json` 为 `6971cc99fab2a2d9a00d3b7941d413cc1a96b7fccf2a2943ddeb696c0c0d3c0d`。
+
 ### TypeScript FactCon 262K 多跳首 20 对原生诊断（2026-12-28）
 
 24 在 `7ef2424` 的 TypeScript 内置 `qwen38-27b@2.0.1` 运行首批连续落盘的 **20/100** 题，冻结顺序内 **20/20** 对有效。独立复算了 **40** 个官方 SubEM 判分。候选 **0/20**，同批原生 agentmemory **1/20**，差 **−5.00 个百分点**，逐题 **0 胜、19 平、1 负**。完整批次结算见下节。
