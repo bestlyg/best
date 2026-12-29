@@ -1304,6 +1304,10 @@ LongMemEval-S 的第 **16–25** 题仍使用原冻结题序与同环境原生 M
 
 同一装配进一步在原冻结公开开发题序的第 **61–80** 位复验。调度仅改变用户序号，复用完整原召回、同题原生 MemOS OSS 归档、实际事实交付校验、官方提示及判分。队列 `ts-persona-spare-budget-facts-61-80.4bupBn8T` 已启动，等待第 **61** 位的原召回回执。该目录 `plan.json` SHA-256 为 `378d62a585ee92824eee9eadf5eae432e1c628a413ca4006bb73dc0d16ab9409`，调度脚本差异核对 `continuation-verified.json` 为 `7601ae5fd851759bb566348754063e22f7f696e4e94f5501243e9fb16d948820`。
 
+第 **61–74** 位用户的 **14** 份配对已逐份核验原归档摘要、评分回执和独立复判日志。**13/14** 组三侧共同有效，剩余预算追加事实 **5/13**，同批原召回和同题原生 MemOS OSS 归档各 **7/13**。相对原召回为 **1 胜、9 平、3 负**，相对同题原生归档为 **0 胜、11 平、2 负**。汇总 `ts-persona-facts-prefix-074.g3s_c0ck/verified.json` 的 SHA-256 为 `2dca28aa26d5fd8e9c5f2f12b8030c8b61d5618db60cf0b2dcfbc8b7c815db0e`。
+
+进一步核对双方网关请求摘要、模型参数及所有重试收件。实际请求改变的 **4** 对中，追加事实 **1/4**，原召回 **2/4**（0 胜、3 平、1 负）。请求摘要相同的 **9** 对为 **4/9 对 5/9**（1 胜、6 平、2 负）。三道相同请求的结果翻转记录为重答波动。离线分层回执同目录 `request-strata.json` 的 SHA-256 为 `a7edcbf2e1598b6c465ffbc48b6edd8540cae13c0c727f389ec1caaadf47a99b`。
+
 #### LoCoMo 原生竞品取证与评分预检
 
 24 对冻结的 **1,307** 道公开开发题完成对照输入预检。两份完整历史的 **330** 条 Counterparts Conan 检索通过原始会话、写入模型、向量库和实际 Conan 查询摘要校验。既有 MemOS 检索覆盖 **1,307** 道题，缺少出站查询证明。两类对照按各自回执结算。离线预检 `ts-locomo-control-preflight.VNt5eulW/verified.json` SHA-256 为 `e4d53a8ba0976403fc9514600823aafb719be0e8a0dfc4600a0b3c5cbcce620a`。
