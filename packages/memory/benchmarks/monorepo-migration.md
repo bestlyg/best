@@ -905,6 +905,8 @@ Math 第二篇（分片 **1**）的原批次两次被同一向量容量错误终
 
 修复版已独立复判 **13/30** 篇和 **73** 个有效会话，共核对两侧 **146** 条原生动作。前 **10** 份分片快照逐字一致，旧逐篇判分也一致。新增完整论文包括 Math **1** 篇和 Physics **2** 篇。Math 共 **4** 篇，TypeScript **4/37** 对同批原生长上下文 **2/37**（3 胜、33 平、1 负），等篇 **PS 12.64% 对 5.49%**，**SR 均为 0%**。Physics 共 **9** 篇，TypeScript **16/36** 对 **14/36**（3 胜、32 平、1 负），等篇 **PS 46.76% 对 40.28%**，**SR 33.33% 对 22.22%**。复核 `ts-reasoning-completed-papers-verified.oc2AoGNH/scored-13-7a4041601aa7/verified.json` 的 SHA-256 为 `8cb3c069a66f8038fedee2f193b85f2c87579ab12abf2aea52cc98c48b162e07`。
 
+修复版独立复判扩展至 **14/30** 篇和 **80** 个共同有效会话。前 **13** 份分片快照逐字一致，逐篇判分及原生动作核验一致。新增 Math 分片 **04** 的 **7** 个会话均有效，双方各 **0/7**。Math 五篇合计 **4/44 对 2/44**（3 胜、40 平、1 负），等篇 **PS 10.11% 对 4.40%**，**SR 均为 0%**。Physics 九篇维持 **16/36 对 14/36**，等篇 **PS 46.76% 对 40.28%**、**SR 33.33% 对 22.22%**。独立回执 `ts-reasoning-completed-papers-verified.oc2AoGNH/scored-14-8b95c27f3efb/verified.json` 的 SHA-256 为 `78f41f4ccf203efa1b60079432329a7e3b4c7621e432624b9f04b6036884bc71`，新增 `shard-04.json` 为 `5cf9661d47d784dde8a789c96b98328802886ff4089fefef283a4aa7bd50f7b3`。
+
 ### TypeScript Shopping 组 72 候选恢复
 
 当前冻结 `950d17e` 批次的 **20** 组候选已保存原始回执，完整有效组为 **0/20**。组 72 的候选臂在第三步遇到原生购物环境连接故障，后续三步均没有交互。原生 MAGE 已完整执行该组并核对 **240** 份网关响应。候选臂按原冻结配置独立补跑，保留有效的原生长上下文臂，之后对双方实际成交执行官方共同评分。
@@ -1034,6 +1036,8 @@ OSBench 复判器现支持从同一冻结协议继承已经复核的连续前缀
 默认装配已独立复判 **106/150** 题。原 **102** 题回执逐条一致，新增 **4/4** 对共同有效且两臂均通过。原 Docker 环境重放新增 **8** 条轨迹和 **34** 次动作。累计 **105** 对共同有效，TypeScript **96/105（91.43%）**，同批原生 SkillNudge + streamICL **98/105（93.33%）**，差 **−1.90** 个百分点（**0 胜、103 平、2 负**）。另 **1** 对无效。
 
 复核目录 `ts-osbench-default-audit-after102.T6L802vj` 中，`plan.json` 的 SHA-256 为 `161fb8e3027ea1109a8ca956d99fce41b2e2dbedcb228896b707a36e0b8d16d0`，`default/verified.json` 为 `a3f3d05aa2e85d4e8de2528cadb083445af0bfc44532474e76f85f4d820def31`，`default/os-snapshot.json` 为 `dca6c638d7caa0cee6eb0d9b3a8180cd3a84c64f4dbfba299f0296d8863e1484`。
+
+默认装配随后独立复判至 **107/150** 题，前 **106** 题原始轨迹逐条一致。新增一对均通过，重放了两条原生轨迹的 **8** 次动作。累计 **106** 对共同有效，TypeScript **97/106（91.51%）**，同批原生 SkillNudge + streamICL **99/106（93.40%）**，差 **−1.89** 个百分点（0 胜、104 平、2 负）。复核 `ts-osbench-default-audit-after106.0EEMF7Hp/default/verified.json` 的 SHA-256 为 `536504ff3d60737ee343a528ddc9b452d8f6efd8718046d68114cee0fa5f4672`。
 
 #### OSBench 已复判负题的工具观察与最终选择
 
@@ -1213,6 +1217,8 @@ PersonaMem-v2 按同一冻结题序扩至 **65/118** 位用户，前 **62** 份�
 第 **68** 题补跑已完成，原生判分、存储与共享模型核验均通过。新 MemOS OSS 形成有 **52** 份生成收件，原候选装配、正文、回答及模型收件逐项一致。此题 **1/1** 对有效，双方同为 **0/1**。独立复核 `ts-persona-position068-native-timeout.LLq48kAF/verified.json` 的 SHA-256 为 `2f616c9f44098e886e7484ce3da47caa9aa0fd3799dbf7f19a8dab7afe09c433`，`paired.json` 为 `8d71de17e8ac97dcdaf493516256ed1947634c39895ac7945072fc690e36b40a`。
 
 从原 **70** 份快照逐份核对任务摘要，按原评分规则复算，并用已复判的补跑回执计入第 **68** 题。修复后前缀 **68/70** 对有效，TypeScript **42/68（61.76%）**，MemOS OSS **39/68（57.35%）**，差 **+4.41** 个百分点（**7 胜、57 平、4 负**）。原快照保持独立。合并复核 `ts-persona-prefix070-recovered-068.as6c6f2s/verified.json` 的 SHA-256 为 `9b1c56317a8b965a8e3ec475ec76bdaab36f41a236f8326e77b188ab7eeb4627`。
+
+原批次已独立复判前 **73/118** 位用户。前 **70** 份原始任务摘要一致，原批次 **70** 对共同有效，TypeScript **43/70**，同批原生 MemOS OSS **42/70**。在同一冻结前缀计入已复判的第 **68** 题补跑后，**71/73** 对有效，双方为 **43/71（60.56%）对 42/71（59.15%）**，相差 **+1.41** 个百分点（7 胜、58 平、6 负）。原始复核 `ts-persona-verified-prefix-073._hilzfzi/verified.json` 的 SHA-256 为 `fc3cc9e3b6f5ac65d8d97b785710ac312d616b94681a39fb4509cd63709692fb`。合并复核 `ts-persona-prefix073-recovered-068.87vpjt6g/verified.json` 为 `15393ae27adb00ddb659bfef82858f8824cb8387057e46a64e8d372a46424261`。
 
 #### 为已完成的历史提前执行原生配对
 
