@@ -1184,6 +1184,10 @@ PersonaMem-v2 按同一冻结题序扩至 **65/118** 位用户，前 **62** 份�
 
 第 **68** 题的存储和两侧辅助服务核验通过。原生 MemOS OSS 在形成阶段有一项生成操作三次请求均为 `APITimeoutError`，没有同请求、同操作的成功回执，原生判分保留在归档中。该题收件 `tasks/068/paired.json` 的 SHA-256 为 `b7cc015b6eec10e818f002adf4d37be059bb4077359f2feb6b40780c1674e769`。复核目录 `ts-persona-verified-prefix-070.ebera2c_` 中，`verified.json` 为 `85b53a3a210eafe49fd560dc3cb1dd4f329e39a877059537390240324b79410d`，`snapshot.json` 为 `778396876222bf0eebd309cdc04f5a3b9fdb9ebe3d7168c567c4a17d06bd86c7`，`paired.json` 为 `8584a65cc86a361a285d4277ed89671f8eb3efdacd79c8e1c98f80f716918f14`。
 
+第 **68** 题的独立补跑已进入 MemOS OSS 形成。沿用同一公开开发历史、模型、原生提示、共享生成限流和原镜像，使用新的本机存储实例。补跑工作进程契约与原收件逐字段一致，首个快照已记录 **2** 项生成和 **6** 项辅助调用。原生入口通过 `--reuse-advanced-from` 固定原候选交付、作答及模型收件。补跑单独保存，已核验的 **70** 份回执继续作为原批次证据。
+
+调度目录 `ts-persona-position068-native-timeout.LLq48kAF` 中，`plan.json` 的 SHA-256 为 `024767ebd3d99c74662c4996defd0873e52ce062a9cee0f68247078c07797183`，`worker-contract.json` 为 `3f7f4271a3fba496ff4dc2be3f35a755a63939762f2a697bbd0d1367dbd9e78e`，原生配对预检 `paired.plan.json` 为 `0bf652c6ee5e22a14a66d449fd08b82807f250c57b2d1ee3b63b571c54c33f2a`。
+
 #### 为已完成的历史提前执行原生配对
 
 LongMemEval-S 的第 **16–25** 题仍使用原冻结题序与同环境原生 MemOS OSS 检索。新调度在第 **16–19** 位用户的完整 TypeScript 历史落盘后，逐题核验 **4/4** 份候选正文和对照出站检索，已开始原生双臂评分。第 **20–22** 位用户另作下一段。第 **23–25** 位用户的原生 MemOS OSS 形成失败仍计入原计划分母。新队列 `ts-longmemeval-ready-slices-16-25.I9KytCAP` 的 `plan.json` SHA-256 为 `2ba5269924f302ed5922efc3612f81a0b5e23f134af4edf480219c216b35d3ce`。
