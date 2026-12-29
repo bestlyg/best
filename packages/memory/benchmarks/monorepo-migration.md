@@ -743,6 +743,8 @@ MemoryAgentBench 的 `--completed-prefix` 复判保留原评分窗口并验证�
 
 第 **10** 题完成原生检索后的首轮配对，在候选生成答案前因形成阶段 `RuntimeError` 中止。**0/1** 对共同有效，同批原生 MemOS OSS 单侧 F1 **5.97%**，生成终止原因是 `length`。以原分块依赖和冻结协议离线回放 **131** 个原始分块，核验了现有 **107** 份摘要响应。下一条摘要请求的输入为 **4,467** 字符，记录中缺失响应。按同一评估协议、原生提示、模型、48,000 字符预算和 160 条检索上限，已从该断点在 `ts-infbench-window10-verified-continuation.5JL2DW4a` 启动续跑。
 
+本次续跑保留原 **107** 份摘要响应并新增 **12** 份，随后再次在形成阶段收到 `RuntimeError`，共同有效仍为 **0/1**。同批原生 MemOS OSS 正常结束，独立复判单侧 F1 **12.24%**。离线按原分块和请求顺序重建 **119** 份已保存交换，下一条未完成的摘要请求输入为 **11,517** 字符。独立判分 `ts-infbench-window10-verified-continuation.5JL2DW4a/question-010/independent-native.json` 的 SHA-256 为 `9774965ba544a045db7987f54cc89765ef9af0f1df7d1a01dc1018b2707adbb4`。断点复判 `ts-infbench-window10-formation-replay-after119.ZrLfAmEq/verified.json` 为 `c59351c4e18130c2ac41bd361814417d8620f11345b92221ca700bb8c155449e`。续跑目录为 `ts-infbench-window10-verified-after119.eqq2SCLr`。
+
 首次作答回执 `ts-infbench-ready-native-window09-10.HJbXODbt/question-010/infbench.json` 的 SHA-256 为 `53dc2a9164b8ad5a1ac301cdf22d09b8fb6efe7b3f6ff13698c583f674e59ad3`。离线回放 `ts-infbench-window10-formation-replay.QvaBY4xD/verified.json` 的 SHA-256 为 `d8e334f09f8fd1eb0c3c22b8b2748cc119d798add961eaa07f74524aa5b30260`。
 
 #### InfBench 首题形成恢复
@@ -1163,6 +1165,8 @@ LongMemEval-S 的第 **16–25** 题仍使用原冻结题序与同环境原生 M
 恢复批次的冻结检索回执已核对三题身份、历史摘要、来源条数、工作进程契约和共享生成准入。第 **23、24** 题已取得原生检索及存储回执。第 **25** 题的 **477** 条来源通过形成前存储探针，写入期间取得 **29** 份生成和 **85** 份辅助模型回执，随后在写入请求中收到 `ReadTimeout`，形成后探针尚未执行。原生恢复快照 `ts-longmemeval-native-recovery-scoring.bguaXkPQ/retrieval-snapshot.json` 的 SHA-256 为 `c833ed00dc62c09396f6a5ced722dac567405fe9b977b1fd926151b6bf1f7994`。第 **23、24** 题仍等待候选归档，尚无新增配对分数。
 
 新批次 `ts-longmemeval-native-position25-retry.eTT6yMtH` 只补跑第 **25** 题。使用新的隔离存储，沿用原生工作进程契约、模型、题单、客户端时限和共享生成准入。原生检索由 `4756c8a` 采集，完整候选历史齐备后由 `c0c90a5` 核对并判分。控制器已核对工作进程契约并进入原生形成。该批 `plan.json` SHA-256 为 `cc1a5ad2066e6b8ceee9d75f53297c9cf6e8fdf1132053dc3efe4637758ea6a0`，`worker-contract.json` 为 `a0cb7e931102e324ff8ba4142d4ab463eba3cda4544bfb64aff1142d24726085`。
+
+归档中已确认第 **23、24** 题完整落盘，第 **25** 题尚未落盘。新批次 `ts-longmemeval-positions23-24-ready.LaBrJNPS` 只派生前两题的连续切片，原生检索正文、调用收件和工作进程契约逐项保留。使用 `c0c90a5` 重建候选入模正文并核对原题的出站查询摘要，**2/2** 对通过预检。新的双臂作答开始前，旧三题评分等待器已在尚无作答进程和评分文件时完成交接。原取证回执及第 **25** 题补跑仍按各自批次留存。新批 `plan.json` 的 SHA-256 为 `17c109cd3d2bced52f7340d6c2ee68d6bc1eb710307aed4217898e208d3229e4`，`pairing-preflight.log` 为 `b38be92a025fb4e0b9d5cb353db95ca04f4c0de8ca05fc6247ca4fe014ea9c2d`，原评分等待器的 `handoff.json` 为 `77fac7c23ddd0ad39c0e0449254a19d8a65b0bebd962e110fbfd6eac523831f1`。
 
 #### PersonaMem-v2 常驻事实交付回放与原生配对
 
