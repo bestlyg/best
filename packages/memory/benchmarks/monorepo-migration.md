@@ -981,6 +981,14 @@ TypeScript 的 `budget.compose` 新增 `remainder_include_projected`，默认关
 
 24 用真实 TypeScript 组装器回放 Search 组 **865** 已归档的 **6** 份非空入模，固定原候选顺序、原问题和 **21** 条实际摘录，补窗上限固定为 **384** 字符。容量分别为 **512、1,024、2,048、48,000** 字符时，两臂交付条数为 **0→6、6→6、11→15、21→21**。每条新补窗均从原始来源版本和范围逐字重建，实际渲染未超空间，已交付前缀逐条一致。回放模型调用数为零，原生任务胜率尚待实际配对。回执 `ts-search-projected-remainder-replay.8d5hvlE8/result.json` SHA-256 为 `d3d1f43ac175d2e27d4e5d77e57aaccb5f7913de4837c0af3c76aee48eaf5dc5`。回归通过 **67** 项 TypeScript、**451** 项 Python／跨语言测试及 **80** 个子测试。
 
+#### 按命中区间补入相邻原文
+
+TypeScript `2cc72e4` 为 `recall.pipeline` 加入 `match_span_context_chars`。管线已读取完整授权原文时，先扩展召回命中区间，再走原过滤器、重排与组装。合并重叠区间并保留完整 Unicode 字符。如果扩展后连同渲染开销无法放入预算，沿用原命中区间。默认值为 `0`。本地 **70** 项 TypeScript、**451** 项 Python／跨语言测试及 **80** 个子测试通过。
+
+评估机沿用已归档的 Search 公开开发组 **865、1176** 的末题查询、候选库及本地 E5。使用实际 TypeScript 召回入口逐字复现已有向量摘录，再只启用区间两侧各 **1,600** 个 UTF-16 字符位置的扩展。实际入模分别从 **4,806、3,204** 字符增至 **17,606、14,404**，全部 **10** 个原命中区间仍在同一来源版本中，扩展后的交付可按所记原文区间逐字重建。两次回放均在原 **48,000** 字符预算内，无新增作答或判分调用。`ts-search-match-context-replay.CmSdBU5t/verified.json` 的 SHA-256 为 `e249c51ead29c57a753b4d4ae4b07ae10c280d95f1fd0b302ad94cc7d36bff62`。
+
+冻结开发轮次 `2027-W06/quick` 按原抽样器选到完整组 **520**。TypeScript `2cc72e4` 已与原生 BM25 开始配对，使用原生任务顺序、提示、模型、裁判及共享生成限流。计划 `ts-search-match-context-W06.JUs6qgFB/plan.json` 的 SHA-256 为 `1c5db2a9098fde1652199e6b8509288af41176c5faba0a674d522e8019bc12ae`。
+
 ### MemoryArena Math 与 Physics 共享生成限流
 
 原生推理入口的 `--generation-gate` 为 Agent、推理工具、原生裁判和已配置 SDK 的模型调用使用同一个在途上限。本轮准入最长等待 **900 秒**。裁判环境和记忆 HTTP 客户端的外层时限包含准入等待，模型请求的参数、时限和重试次数沿用原运行配置。准入超时属于运行错误。按论文保留完整历史，回执绑定限流目录身份，原生题序和裁判提示保持冻结。
