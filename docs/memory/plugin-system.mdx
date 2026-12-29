@@ -64,6 +64,10 @@ print(",".join(config.eager_processors))
 
 在 `recall.pipeline` 中设置 `match_span_context_chars` 可为命中区间补入相邻原文。参数指定区间两侧各扩展的 UTF-16 字符位置数，重叠区间会合并，边界保留完整 Unicode 字符。扩展后若无法连同首条渲染开销放入预算，则使用原始命中区间。扩展只在召回管线已读取完整授权来源时应用，最终交付仍由原过滤器、重排和组装器决定。默认值为 `0`。
 
+### 在 TypeScript 中限制样例替换后的背景原文
+
+在 `action.example.replace_sources` 绑定的选项中设置 `max_background_sources`。组装器先照常替换样例，再按现有顺序保留指定数量的普通原文。派生记忆、原子交付组和仅本次请求可用的证据继续保留。组装器按实际渲染位置重新核对预算，位置变化使结果超预算时沿用原交付。设为 `0` 可移除普通背景原文，省略参数则沿用原行为。
+
 ### 在 TypeScript 中按完整事实路径召回
 
 已有结构化事实时，宿主可将 `fact.path.recall` 设为召回入口，将常规管线接到 `delegate`，同时绑定 `fact.reader` 和 `fact.question`。在 `fact.question` 里配置 `predicates`，键名对应已入库的谓词，值描述关系及其正常方向。规划阶段使用本次查询与这份词表。未配置词表时沿用常规召回。

@@ -8,11 +8,11 @@
 | `ActionCompletion` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/experience.mts#L153) |
 | `ActionExampleComposer` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/experience.mts#L357) |
 | `ActionExampleCurator` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/experience.mts#L302) |
-| `ActionExampleTraceComposer` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/experience.mts#L984) |
+| `ActionExampleTraceComposer` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/experience.mts#L1080) |
 | `ActionLessonCurator` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/experience.mts#L189) |
-| `ActionObservationExpander` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/experience.mts#L1006) |
+| `ActionObservationExpander` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/experience.mts#L1102) |
 | `ActionTraceRecorder` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/experience.mts#L142) |
-| `ActiveSkillRetriever` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/experience.mts#L936) |
+| `ActiveSkillRetriever` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/experience.mts#L1032) |
 | `AdaptiveRouting` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/common.mts#L137) |
 | `AdjacentSourceExpander` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/retrieval-base.mts#L1580) |
 | `AdjacentSwapComposer` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/composers.mts#L1037) |
@@ -302,8 +302,8 @@
 | `WholeFirstSpanSelector` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/retrieval-base.mts#L384) |
 | `WholeTextChunker` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/chunking.mts#L16) |
 | `WindowProcessor` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/formation.mts#L387) |
-| `WindowedActionSkillOptions` | `type` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/experience.mts#L557) |
-| `WindowedActionSkillProcessor` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/experience.mts#L566) |
+| `WindowedActionSkillOptions` | `type` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/experience.mts#L546) |
+| `WindowedActionSkillProcessor` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/experience.mts#L558) |
 | `WindowedPairScorer` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/retrieval-base.mts#L1046) |
 | `WordWindowLocator` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/retrieval-base.mts#L101) |
 | `assemble` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/runtime.mts#L332) |

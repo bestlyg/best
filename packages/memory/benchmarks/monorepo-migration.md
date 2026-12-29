@@ -1539,6 +1539,16 @@ OSBench 复判器现支持从同一冻结协议继承已经复核的连续前缀
 
 复算目录 `ts-osbench-source-cap-delivery37.YS7BX1uK` 的 `verified.json` SHA-256 为 `29dad0b9cc130754158dc64e933152443e17580b017d3168330f799aed73aa72`，逐题数值 `measurements.json` 为 `6645ad50e51d3795d1b1499f26dcea583e585244f514500df54ec8ba849c4148`，新增模型调用为 **0**。
 
+#### 在样例替换后限制背景原文
+
+TypeScript 的 `action.example.replace_sources` 增加 `max_background_sources`，在完成样例替换后按原顺序限制普通原文，保留派生记忆、原子交付组与仅本次请求可用的证据。用实际位置重新核对渲染预算。新选项需显式启用。
+
+在 OSBench 公开开发前缀对默认候选和原文上限候选共 **74** 份请求，核对首轮请求摘要、证据版本和顺序，逐字重建原始入模正文。以相同 **12** 条上限在原候选最终交付后保留普通原文，**33/37** 份正文改变，普通原文条数中位数为 **12**。入模记忆正文字符数中位数为默认 **41,330**、原先组装时限制 **1,918**、样例替换后限制 **6,826**。这些正文字符数在计算时去除了宿主追加的标题和外层分隔符。
+
+对 ALFWorld 一整段 **120** 局公开开发序列重复同样的逐字重建与扣减，**118/120** 份正文改变。原配置与最后限制的普通原文条数中位数为 **46** 和 **12**，入模记忆正文字符中位数为 **44,500.5** 和 **14,463**。两项回放的新增模型调用为 **0**。
+
+OSBench 离线复核 `ts-osbench-final-source-cap-replay37.Bhsja2jy/verified.json` 的 SHA-256 为 `c41cecf7e5dc594be04373bbd594f5c986be9f465a32e35f9c840f9dc27afb99`，ALFWorld `ts-alfworld-final-source-cap-replay120-v3.ja8uotw7/verified.json` 为 `81cd0fe7cc68829fb18be0ef6f9bc6bfdbf32d8a358311d0aa0e5fb0f57ff76f`。本地 TypeScript **72** 项、Python／跨语言 **451** 项及 **80** 个子测试通过。
+
 ### TypeScript FactCon 262K 多跳首 20 对原生诊断（2026-12-28）
 
 24 在 `7ef2424` 的 TypeScript 内置 `qwen38-27b@2.0.1` 运行首批连续落盘的 **20/100** 题，冻结顺序内 **20/20** 对有效。独立复算了 **40** 个官方 SubEM 判分。候选 **0/20**，同批原生 agentmemory **1/20**，差 **−5.00 个百分点**，逐题 **0 胜、19 平、1 负**。完整批次结算见下节。

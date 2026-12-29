@@ -12,6 +12,7 @@ import {
   BudgetComposer,
   MemoryEngine,
   MemoryRef,
+  PluginRuntime,
   SQLiteSemanticStore,
   SourceRef,
   SpaceRef,
@@ -210,6 +211,61 @@ test("direct action insertion cannot replace grouped or request-only evidence", 
   const composer = new ActionExampleComposer({ compose: () => selected }, { allowDirectInsert: true });
   const request = { budget: 12, limit: 5, cost: (item) => item.text.length };
   assert.deepEqual(await composer.compose(request, [...selected, example]), selected);
+});
+
+test("final background source cap runs after example replacement and preserves protected evidence", async () => {
+  const space = new SpaceRef("tenant", "maintenance");
+  const source = (id, text = id) => {
+    const ref = new SourceRef(space, "inline", id, "1");
+    return { ref, title: id, text, subject: "equipment", speaker: "operator", score: 1, sources: [ref] };
+  };
+  const replaced = source("replaced");
+  const retained = source("retained");
+  const excess = source("excess");
+  const groupFirst = source("group-first");
+  const groupLast = source("group-last");
+  groupFirst.deliveryGroup = [groupFirst.ref, groupLast.ref];
+  const requested = { ...source("request-only"), requestOnly: true };
+  const example = {
+    ...replaced,
+    ref: new MemoryRef(space, "example", 1),
+    layer: "example",
+    title: "Example",
+    text: "fix",
+  };
+  const ranked = [replaced, retained, excess, groupFirst, groupLast, requested, example];
+  const delegate = { compose: () => ranked.slice(0, -1) };
+  const request = { budget: 100, limit: 8, cost: (item) => item.text.length };
+  const registry = builtinRegistry();
+  registry.register({ pluginId: "test.selected", port: "composer", validate: () => ({}) }, () => delegate);
+  const runtime = await new PluginRuntime(registry, [
+    { name: "delegate", pluginId: "test.selected" },
+    {
+      name: "delivery",
+      pluginId: "action.example.replace_sources",
+      dependencies: { delegate: "delegate" },
+      options: { max_background_sources: 1 },
+    },
+  ]).start();
+  try {
+    const enabled = runtime.get("delivery", "composer");
+    const disabled = new ActionExampleComposer(delegate);
+    assert.deepEqual(await enabled.compose(request, ranked), [example, retained, groupFirst, groupLast, requested]);
+    assert.deepEqual(await disabled.compose(request, ranked),
+      [example, retained, excess, groupFirst, groupLast, requested]);
+    assert.deepEqual(await enabled.compose(request, ranked.slice(0, -1)),
+      [replaced, groupFirst, groupLast, requested]);
+    const positionCost = {
+      ...request,
+      budget: 70,
+      cost: (item, index) => item.text.length + (item === groupFirst && index < 3 ? 70 : 0),
+    };
+    assert.deepEqual(await enabled.compose(positionCost, ranked),
+      [example, retained, excess, groupFirst, groupLast, requested]);
+  } finally {
+    await runtime.close();
+  }
+  assert.throws(() => new ActionExampleComposer(delegate, { maxBackgroundSources: -1 }), RangeError);
 });
 
 test("active skill ordering uses indexed body terms with inline and file-backed storage", async () => {

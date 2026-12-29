@@ -456,6 +456,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
             "max_background_chars_with_skills",
             null,
           ),
+          maxBackgroundSources: opt<number | null>(cfg, "max_background_sources", null),
           rankByScore: opt<boolean>(cfg, "rank_by_score", false),
           allowDirectInsert: opt<boolean>(
             cfg,

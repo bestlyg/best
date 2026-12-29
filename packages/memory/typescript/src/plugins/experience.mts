@@ -359,6 +359,7 @@ export class ActionExampleComposer implements EvidenceComposer {
   readonly maxExamples: number;
   readonly maxSkills: number;
   readonly maxBackgroundCharsWithSkills: number | null;
+  readonly maxBackgroundSources: number | null;
   readonly rankByScore: boolean;
   readonly allowDirectInsert: boolean;
 
@@ -369,6 +370,7 @@ export class ActionExampleComposer implements EvidenceComposer {
       maxExamples?: number;
       maxSkills?: number;
       maxBackgroundCharsWithSkills?: number | null;
+      maxBackgroundSources?: number | null;
       rankByScore?: boolean;
       allowDirectInsert?: boolean;
     } = {},
@@ -381,6 +383,11 @@ export class ActionExampleComposer implements EvidenceComposer {
       options.maxBackgroundCharsWithSkills !== null
         ? positive(options.maxBackgroundCharsWithSkills)
         : null;
+    this.maxBackgroundSources = options.maxBackgroundSources ?? null;
+    if (this.maxBackgroundSources !== null &&
+        (!Number.isSafeInteger(this.maxBackgroundSources) || this.maxBackgroundSources < 0)) {
+      throw new RangeError("maxBackgroundSources must be a nonnegative integer");
+    }
     this.rankByScore = Boolean(options.rankByScore ?? false);
     this.allowDirectInsert = Boolean(options.allowDirectInsert ?? false);
   }
@@ -395,6 +402,17 @@ export class ActionExampleComposer implements EvidenceComposer {
     const replaceableSource = (item: Evidence) => isSource(item.ref) && !item.requestOnly && !protectedItem(item);
     const cost = (items: readonly Evidence[]) => items.reduce((sum, item, index) => sum + request.cost(item, index), 0);
     const fits = (items: readonly Evidence[]) => items.length <= request.limit && cost(items) <= request.budget;
+    const limitBackgroundSources = (items: Evidence[]) => {
+      if (this.maxBackgroundSources === null) return items;
+      let slots = this.maxBackgroundSources;
+      const limited = items.filter((item) => {
+        if (!replaceableSource(item)) return true;
+        if (slots === 0) return false;
+        slots--;
+        return true;
+      });
+      return fits(limited) ? limited : items;
+    };
     const fitByDroppingSources = (trial: Evidence[]) => {
       while (!fits(trial)) {
         const index = trial.findLastIndex(replaceableSource);
@@ -433,9 +451,9 @@ export class ActionExampleComposer implements EvidenceComposer {
       }
     }
     let deliveredExamples = current.filter((item) => item.layer === "example").length;
-    if (deliveredExamples >= this.maxExamples) return current;
+    if (deliveredExamples >= this.maxExamples) return limitBackgroundSources(current);
     if (!ranked.some((item) => item.layer === "example" && !isSource(item.ref))) {
-      return current;
+      return limitBackgroundSources(current);
     }
     let spent = cost(current);
     const deliveredRefs = new Set(current.map((item) => refKey(item.ref)));
@@ -521,7 +539,7 @@ export class ActionExampleComposer implements EvidenceComposer {
         : [...groups.flatMap((layer) => trimmed.filter((item) => item.layer === layer)), ...trimmed.filter(other)];
       if (fits(ordered)) current = ordered;
     }
-    return current;
+    return limitBackgroundSources(current);
   }
 }
 
