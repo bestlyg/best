@@ -923,6 +923,8 @@ EventQA 的原生检索停在已验证的 **200/500** 条，第三份历史未�
 
 第 **18** 个分片（组 **228**）在原生 Hy-Memory Agent 作答时退出。同一请求及补发均以 `stop` 结束，正文和工具调用均为空。候选留下原生行程，`shard-17/travel.json` 的配对评分行数为 **0**。该原生回执的 SHA-256 为 `a05790a6664fdba146fab41615aff656e6a76f44698dc34c0ca6ced0eb6645d7`，`shard-17/travel-native-logs/hy-memory-gateway.jsonl` 为 `8b5b39799293ed29a5cf1c2c1bf795ee0a21f27cb40df551ffca188697b707bd`。
 
+组 **228** 的原分片未生成候选臂恢复检查点。隔离队列将从原起始状态评估两臂，再按完整候选检查点决定是否补跑一次对照。沿用 `71c0d5e` 的冻结装配、原题序、原生提示、工具和共享限流，双方使用 **1,800 秒**本机记忆时限和 **900 秒** Agent 时限。控制器已通过预检并等待组 **1** 的隔离运行结束。`ts-travel-228-checkpoint-recovery.9QdVm3Ll/plan.json` SHA-256 为 `3eda273d178c501a6b6e01e84b2c51afa2f52b68480c65db657ee1cced898e82`，`expected-protocols.json` 为 `7c1963b26b80650fe434e506d8244c837f9a5c3be8b707f4ed6ed2cb3a80dcd6`。
+
 ### MemoryArena Search 共享生成限流
 
 Search 原生入口将 Agent、官方裁判和 TypeScript SDK 的模型调用接入同一个共享限流。参考原队列冻结的公开开发池、`2026-W52` 轮换和 `qwen38-27b@2.0.1` 预设，在保留 `950d17e` SDK、VFS、工厂树的干净运行器 `0dd3f12` 上开始与原生 BM25 配对。计划 **110 组**。首个网关快照有 **11/11** 个请求正常返回，当时的共享上限为 **2** 个在途请求。题单、答题模板、原生裁判与取证预算沿用原计划。
