@@ -59,6 +59,47 @@ const NL = String.fromCharCode(10);
 /*                                 Locators                                   */
 /* -------------------------------------------------------------------------- */
 
+function rollingTermScore(
+  text: string,
+  weights: ReadonlyMap<string, number>,
+  hits: readonly [string, number, number][],
+): ((start: number, end: number) => number) | undefined {
+  let totalWeight = 0;
+  for (const weight of weights.values()) {
+    if (!Number.isSafeInteger(weight) || weight < 0) return undefined;
+    totalWeight += weight;
+    if (!Number.isSafeInteger(totalWeight)) return undefined;
+  }
+  // Word boundaries agree with the whole-source token scan when case folding
+  // only changes ASCII letters. Keep slice-based matching for other folds.
+  if (text.replace(/[A-Z]/g, (letter) => letter.toLowerCase()) !== text.toLowerCase())
+    return undefined;
+
+  let first = 0;
+  let next = 0;
+  let score = 0;
+  const counts = new Map<string, number>();
+  return (start, end) => {
+    while (next < hits.length && hits[next][2] <= end) {
+      const [term] = hits[next++];
+      const count = counts.get(term) ?? 0;
+      if (count === 0) score += weights.get(term)!;
+      counts.set(term, count + 1);
+    }
+    while (first < next && hits[first][1] < start) {
+      const [term] = hits[first++];
+      const count = counts.get(term)! - 1;
+      if (count === 0) {
+        counts.delete(term);
+        score -= weights.get(term)!;
+      } else {
+        counts.set(term, count);
+      }
+    }
+    return score;
+  };
+}
+
 export class TermWindowLocator implements LexicalLocator {
   locate(
     text: string,
@@ -71,15 +112,25 @@ export class TermWindowLocator implements LexicalLocator {
     if (!hits.length) return [];
     const candidates: { score: number; span: TextSpan }[] = [];
     const step = Math.max(1, width - Math.min(overlap, width - 1));
+    const scoreWindow = Number.isSafeInteger(width) ? rollingTermScore(text, weights, hits) : undefined;
+    let previousStart = -1;
     for (const [, start] of hits) {
       const winStart = Math.max(
         0,
         Math.min(text.length - width, start - Math.floor(width / 3)),
       );
+      if (winStart === previousStart && step >= 1) continue;
+      previousStart = winStart;
       const winEnd = Math.min(text.length, winStart + width);
-      const present = new Set(terms(text, { startChar: winStart, endChar: winEnd }));
-      let score = 0;
-      for (const tok of present) score += weights.get(tok) ?? 0;
+      let score: number;
+      if (scoreWindow) {
+        score = scoreWindow(winStart, winEnd);
+      } else {
+        score = 0;
+        for (const term of new Set(terms(text, { startChar: winStart, endChar: winEnd }))) {
+          score += weights.get(term) ?? 0;
+        }
+      }
       if (score > 0) {
         candidates.push({ score, span: { startChar: winStart, endChar: winEnd } });
       }

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { termPositions, terms } from "../dist/text.mjs";
 import {
   AccessContext,
   ActionExampleComposer,
@@ -46,6 +47,7 @@ import {
   SpaceRef,
   SlidingTextChunker,
   TermFeatures,
+  TermWindowLocator,
   TypePolicy,
   VectorRetriever,
   advancedConfig,
@@ -60,6 +62,49 @@ import {
   recommendedConfig,
   validateLayerContracts,
 } from "best-memory";
+
+test("term windows preserve slice scoring and tie order across overlapping windows", () => {
+  function sliceWindows(text, weights, { width, overlap, limit }) {
+    const candidates = [];
+    for (const [, start] of termPositions(text, new Set(weights.keys()))) {
+      const startChar = Math.max(0, Math.min(text.length - width, start - Math.floor(width / 3)));
+      const endChar = Math.min(text.length, startChar + width);
+      const span = { startChar, endChar };
+      const score = [...new Set(terms(text, span))].reduce((total, term) => total + (weights.get(term) ?? 0), 0);
+      if (score > 0) candidates.push({ score, span });
+    }
+    candidates.sort((a, b) => b.score - a.score || a.span.startChar - b.span.startChar);
+    const chosen = [];
+    const separation = Math.max(1, (width - Math.min(overlap, width - 1)) / 2);
+    for (const { span } of candidates) {
+      if (chosen.length >= limit) break;
+      if (chosen.every((item) => Math.abs(item.startChar - span.startChar) >= separation)) chosen.push(span);
+    }
+    return chosen;
+  }
+
+  const locator = new TermWindowLocator();
+  const texts = [
+    "alpha ALPHABET, alpha beta betamax beta alpha alpha gamma beta",
+    "甲乙A甲 alpha甲𠮷乙 alpha·beta・乙 gamma 甲 ALPHA",
+    "İ alpha K K İ beta 甲 beta ALPHA ΣΣ alpha",
+    "甲 alphabet alpha beta𠮷alpha gamma.beta ".repeat(24),
+  ];
+  const weightSets = [
+    new Map([["alpha", 1], ["beta", 3], ["甲", 2], ["乙", 0], ["k", 1]]),
+    new Map([["alpha", 0.3], ["beta", -0.2], ["甲", 0.1], ["i", 0.5]]),
+  ];
+  for (const text of texts) {
+    for (const weights of weightSets) {
+      for (const width of [1, 2, 5, 8, 17, 30, 128]) {
+        for (const overlap of [0, 3, width]) {
+          const options = { width, overlap, limit: 5 };
+          assert.deepEqual(locator.locate(text, weights, options), sliceWindows(text, weights, options));
+        }
+      }
+    }
+  }
+});
 
 test("builtinRegistry and coreRegistry expose full plugin catalog and presets", async (t) => {
   const core = coreRegistry();
