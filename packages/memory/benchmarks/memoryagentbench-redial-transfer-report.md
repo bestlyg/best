@@ -401,7 +401,13 @@ TypeScript `1ab117a` 为 `relevant.section` 增加可显式启用的 `scoring = 
 
 原生评分继续按相同冻结题序运行。调度 `ts-redial-bm25-standard-milestones.0ptp3pLw` 等待前缀达到 **125** 题及完整 **200** 题收齐，依次离线复判。复判核验旧前缀的原始行、已有评分和原生入模摘要，保留原生 MemOS OSS 同批对照与旧章节候选的同题比较。计划 `plan.json` SHA-256 为 `05c44a9b326bcd19b6e7343e1293b3b21be443dea33ab328fabdd755f97817fb`。
 
-在以上 **115** 对原生复判中，章节选材的 **7** 道胜题与 **12** 道负题两臂均以 `stop` 结束。负题候选和原生对照的入模字符数中位数分别为 **47,658.5** 和 **47,936.5**。按逐题对比，原生对照在其中 **10/12** 题交付了更多正文。上下文长度与得分的关系仅限观察。分层回执 `ts-redial-memos-context-score-diagnostic-115.tbxvpuls/verified.json` SHA-256 为 `33ac17e601afbb9e417eb298d213353ccba78697de4ce8179e798807fc224d64`。
+达到 **125** 题复判门槛时，已落盘 **127/200** 题。前 **114** 条原始评分行及独立作答归档逐条一致。**127/127** 对共同有效，离线复算两臂 **254** 项原生判分。TypeScript `bff48fc` BM25 章节评分候选的 Recall@5 为 **15.09%**，同批原生 MemOS OSS 为 **14.57%**（**+0.52** 个百分点，11 胜、104 平、12 负）。同题旧章节候选 `72e8612` 为 **11.94%**（新候选 **+3.15** 个百分点，11 胜、110 平、6 负）。两批 MemOS OSS 的入模正文摘要 **127/127** 道一致，成绩 **126/127** 道一致。冻结题序第 **115** 道两次均以 `stop` 结束，当前批次为 **0**，旧批次为 **0.5**。同批比较使用本次实际原生判分。
+
+回执目录 `ts-redial-bm25-standard-milestones.0ptp3pLw/milestone-125` 的 `verified.json` SHA-256 为 `5fda2cd65a8191a1e2d96f4d6f9d4a7e18fe170e0c4e323cbc2bb72fe5ee04f1`，`matched.json` 为 `9fafd63dcd0bf0d08826b432d4c2b58256f1d54771922d2436b3a598fdfd0bbc`，`redial.json` 为 `9dc46d75da5eda73c04f5fa918c5bb603f5b638af143631d5e2df69014f06106`。复判零新增模型调用，完整 **200** 题继续评分。
+
+另将这 **127** 道题与 [原生 BM25 的全量归档](#typescript-章节选材-200-题原生-bm25-结算) 对齐。开发轮换标签不同，完整题单摘要、逐题执行顺序、原生评分器、模型、预算及共享限流均一致。原生 BM25 在相同 **127** 道题的 Recall@5 为 **16.80%**，新候选相差 **−1.71** 个百分点（7 胜、108 平、12 负）。这是跨批次基础线，直接配对继续以同批 MemOS OSS 为准。零模型调用核对 `ts-redial-archived-bm25-milestone.ndrlajuF/verified.json` 的 SHA-256 为 `62fcbe1232bcbefa11f411f0fc195661c0f2e1df50a1952cdba5b41b0e2f53c3`，同目录 `compare-v2.py` 为 `fdd33f720a3913200f0248bc67ccf3948be7436460de0de0f95154c81d1ab384`。
+
+在此前 **115** 对原生复判中，章节选材的 **7** 道胜题与 **12** 道负题两臂均以 `stop` 结束。负题候选和原生对照的入模字符数中位数分别为 **47,658.5** 和 **47,936.5**。按逐题对比，原生对照在其中 **10/12** 题交付了更多正文。上下文长度与得分的关系仅限观察。分层回执 `ts-redial-memos-context-score-diagnostic-115.tbxvpuls/verified.json` SHA-256 为 `33ac17e601afbb9e417eb298d213353ccba78697de4ce8179e798807fc224d64`。
 
 另对这 **115** 道 ReDial 题和第二份 EventQA 历史的 **100** 道题逐字重建候选实际入模，从较早的证据条目开始统计后续条目内的精确重复。使用 **16** 个空白分隔词且至少 **128** 原文字符的连续匹配窗口，两份开发记录均未出现符合条件的跨条目重复。整条正文精确重复仅在 EventQA 的一题出现，共 **34** 字符。该零模型调用检查未见长片段重复占用预算，未将事后判分用于检测。复核 `ts-memory-delivery-duplicate-coverage.w7gyc4ze/verified.json` SHA-256 为 `42012e0a563f2fbe1de2dc3490a979f7a09250784b487c6393ec1d9798924f78`。
 
