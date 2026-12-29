@@ -935,6 +935,10 @@ EventQA 的原生检索停在已验证的 **200/500** 条，第三份历史未�
 
 组 **13** 的隔离控制器已核验原候选装配、原题序、原生提示、工具和共享生成限流。两臂沿用 **1,800 秒**本机记忆时限和 **900 秒** Agent 时限，从原起始状态执行，当前等待组 **228** 退出。回执 `ts-travel-13-checkpoint-recovery.a0JtEVgY/plan.json` 的 SHA-256 为 `f1b6733d5edeeddc0dd34764ddcfd9c4d44c53cad11e05efabd269b8bb74168e`，`expected-protocols.json` 为 `fdeb523d7f04e32fb9c9927d2335cbb8d54399c4cfa3a6d916ca25b6058eeb43`。
 
+向量窗口修复 `71c0d5e` 的原始 **20/20** 个分片均已退出。仅第 **17** 个分片（组 **108**）留下已独立复判的 **8** 对。末组 **204** 的 Hy-Memory Agent 先后对同一请求返回两次空 `length`，**0/8** 对有配对评分，未生成候选恢复检查点。原队列的 `progress.json` SHA-256 为 `0e421033314a9d4fcc382ca14e239087d3bea1e6a4a534767cf6717d34095272`，`shard-19/travel.json` 为 `f7c5d11b345c030d7b2f1ba3201e02094d5d317c761b6d71550e7c672561b155`，同分片 Hy-Memory 网关收件为 `fe34911ee94065cce5968af906d4048c26bdb1351ae8a409cdb0f18ca8c27ca2`。
+
+组 **204** 的隔离补跑保留原候选装配、原题序、原生提示、工具和共享生成限流。两臂从空状态开始，沿用其他隔离补跑的 **1,800 秒**本机记忆时限与 **900 秒** Agent 时限。控制器已通过预检，等待组 **13** 退出。运行 `ts-travel-204-checkpoint-recovery.dbDKutx4/plan.json` 的 SHA-256 为 `a0041dc6a0f622d98224360cb41910a3a67a4a5e24e55c95dfe30400cc54cdca`，`expected-protocols.json` 为 `bcc7b9c7a66a9a0cd586928ae8e032003ab32c97c2b385d2f1018730317ab607`。
+
 ### MemoryArena Search 共享生成限流
 
 Search 原生入口将 Agent、官方裁判和 TypeScript SDK 的模型调用接入同一个共享限流。参考原队列冻结的公开开发池、`2026-W52` 轮换和 `qwen38-27b@2.0.1` 预设，在保留 `950d17e` SDK、VFS、工厂树的干净运行器 `0dd3f12` 上开始与原生 BM25 配对。计划 **110 组**。首个网关快照有 **11/11** 个请求正常返回，当时的共享上限为 **2** 个在途请求。题单、答题模板、原生裁判与取证预算沿用原计划。
@@ -1109,6 +1113,8 @@ Shopping 评估入口在执行下一臂前和提交整组检查点后确认原�
 
 - 24 原生回执 `ts-alfworld-120-wskills-v2-32727c2-pvq98Voe/run/alfworld.json` 的 SHA-256 为 `196e8ffda159407dfb1f9b4bf62abd40797eaea8562f0400a740173bd5de89c9`。对照侧核验 92 次形成并入索引、119 局召回与注入，共交付 236 条检索结果。
 - 独立重放在官方环境中核对 120/120 对、240 条行动轨迹，含候选侧 1,388 条工具执行收件，重新汇总得到相同的成绩与胜平负。审计回执 `ts-alfworld-120-independent.7jaYCo8d/verified.json` 的 SHA-256 为 `4dbbd4ba0cb49c41b655057d12964f28784ca7a37377fe97840f9615d851e4bc`。
+
+TypeScript `8e34ce2` 复用 `32727c2` 的周期技能 TOML 原件、原生任务和共享生成限流。在官方任务进程中离线逐序核对 **120** 个公开开发任务，题序摘要仍为 `9dd7471b2b6e62664b46ac30c9cca0c4d3fce7cf231970715b293e3e9703fb2b`，模型调用为 **0**。新调度在三条在途 ALFWorld 筛选队列退出后，从空记忆启动候选与原生 SkillNudge + streamICL，并以官方环境独立复判。`ts-alfworld-120-periodic-current.MKWt293N/preflight.json` 的 SHA-256 为 `5b22e5c851d88d0764c27ff0e17474afca75682979bb07fd4b856015a6a5800b`。
 
 #### 周期技能形成中的历史轨迹末步观察
 
