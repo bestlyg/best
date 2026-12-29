@@ -246,6 +246,10 @@ const box = Sandbox.create({
 
 See the [plugin guide](https://bestlyg.github.io/best/plugins/plugin) and [optional RxPY and RxJS examples](https://bestlyg.github.io/best/plugins/reactive). Neither SDK depends on a reactive library.
 
+## Pi Coding Agent
+
+The [local Pi extension](https://bestlyg.github.io/best/agents/pi) connects file tools and Bash to a versioned private workspace. From the Best checkout, run `pnpm run build:pi` and `pnpm run pi` with Node.js 24. Verify `/best-workspace status` before using tools. The host project is not automatically mounted.
+
 ## DeepSeek Harness Web
 
 The [DSH plugin](https://bestlyg.github.io/best/agents/dsh-native) supports DSH 0.3.0-alpha.1 and 0.3.0-rc.1 through 0.3.0-rc.4 with Node.js `^24.22.3 || >=26.13.1`. With DSH installed, run `pnpm run pack:dsh` and `pnpm run install:dsh` from this checkout after installing workspace dependencies. Start the new Web profile with `dsh --profile best-sandbox`. Manage plugins in the DSH sidebar. The agent's `plugin_manager` requires the local DSH host and DSH permissions.

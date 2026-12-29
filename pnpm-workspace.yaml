@@ -4,6 +4,8 @@ packages:
   - packages/memory-ui
   - adapters/dsh
   - adapters/dsh-memory
+  - adapters/pi
+  - adapters/pi-memory
   - 'packages/*/examples/*-ts'
 # Use prebuilt dependencies consistently, including pnpm's automatic pre-run checks.
 allowBuilds:

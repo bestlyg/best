@@ -228,6 +228,7 @@ jobs:
       # Keep the active test visible on slower hosts and report stalls.
       - run: uv run --locked pytest -v -o faulthandler_timeout=90 packages/sandbox/python/tests
       - run: uv run --locked pytest -q --ignore=integration/test_memory_sandbox.py integration packages/sandbox/integration
+      - run: pnpm run test:pi
       - run: pnpm run test:sandbox
       - name: Measure directory traversal
         if: runner.os == 'Linux'

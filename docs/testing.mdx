@@ -383,6 +383,10 @@ HTTP 统计来自合成文件和本机测试源站，复测时应记录实际请
 
 执行 `uv run --locked pytest -q packages/sandbox/python/tests/test_linux_isolation.py packages/sandbox/python/tests/test_incremental.py`，验证强制隔离和增量传输的独立时限。在非特权 Linux 宿主及由 root 启动执行模块的临时 Cube 实例上，验证脚本身份、只读资源、私有临时目录、资源配额、命令回调和通信限制。将脚本时限设为 1 秒并传输 64 MiB 新增文件，即使传输超过 1 秒，统计文件大小的脚本仍应获得完整的执行时限。
 
+## Pi Coding Agent 扩展验收 {#pi}
+
+在 Node.js 24 和有本机隔离能力的环境运行 `pnpm run test:pi`。用临时配置启动 Pi 1.12.0 CLI 和 SDK，验证[文件与 Bash](./agents/pi)双向读写、非零退出、会话派生、恢复和分支隔离，以及[记忆](./memory/pi)的注入、撤回和授权收窄。用例不调用在线模型。
+
 ## DSH 会话和交互进程
 
 - 在仓库根执行 `pnpm run test:console`。原生测试在 macOS 自动运行，在已安装 Bubblewrap 和 Node 的 Linux 测试环境可用 `BEST_TEST_NATIVE=1 pnpm run test:console`。真实 DSH ExecHost、文件工具和 Jobs 通过测试用会话驱动，不需要模型账号。后台 Bash 测试只对专用测试会话显式放开内层策略，外层隔离保持启用。

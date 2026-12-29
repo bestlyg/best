@@ -21,7 +21,9 @@ BestSandbox 把应用授权的文件视图交给不同的执行后端。先看[�
 
 ## 按抽象选择实现 {#implementations}
 
-先找要解决的问题。各页列出可选实现或策略的优势、限制和适用场景。框架接入与响应式订阅由应用实现，示例保留原有工具接口。
+先找要解决的问题。各页列出可选实现或策略的优势、限制和适用场景。应用可以自行绑定工具，也可以加载已有的宿主扩展。
+
+- **使用 Agent 宿主**　[Pi Coding Agent](./agents/pi) 提供文件、执行和分支管理，按需加入[会话记忆](./memory/pi)。[DSH](./agents/dsh-native) 可接入原生执行环境、侧边配置和[记忆调试](./memory/dsh)。
 
 - **保留文件历史**　用 [BestStore](./store/architecture) 给工作区创建分支。通过 [VersionedVolume](./store/integration) 挂载后，宿主可以审阅变更并决定何时合并。
 - **接入计算平台**　对接文件上传和结果下载 API 用 [SyncBackend](./backend/sync)，需要按会话分配实例或处理双向回调时[继承后端或包装工厂](./backend/custom)。

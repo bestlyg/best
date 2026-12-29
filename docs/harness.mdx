@@ -89,7 +89,8 @@ async function bash({ command }: { command: string }) {
 | [DSH 进程内](./agents/dsh#typescript-进程内执行) | TypeScript 的 `execute` 可直接传入调用 ID 和中止信号，适合逐次取消 | 需能替换原工具的执行依赖，并在并发请求之间隔离会话 |
 | [DSH 跨进程](./agents/dsh#私有-python-进程) | TypeScript 工具能复用私有 Python 进程中的 SDK 和业务处理逻辑 | 额外维护进程和逐行 JSON 协议。示例一次处理一个请求，取消会终止整个子进程 |
 | [FreeHand](./agents/freehand) | Python 子类保留现有 `bash` 调用、审批和取消，把命令交给会话 | 需适配 FreeHand 的同步接口。示例使用独立工作区，不支持常驻后台进程 |
-| [Pi Agent](./agents/piagent) | `AgentTool.execute` 可分别返回模型可读的文本和应用需要的 `details` | 需显式映射调用 ID、取消信号和错误状态。两端示例的错误返回方式不同 |
+| [Pi Coding Agent](./agents/pi) | 原生扩展让文件工具和 Bash 共享同一版本分支，可独立启用[记忆扩展](./memory/pi) | 依赖 Node.js 24 和 Pi 1.12.0，默认工作区为空 |
+| [Pi Agent Core](./agents/piagent) | `AgentTool.execute` 可分别返回模型可读的文本和应用需要的 `details` | 需显式映射调用 ID、取消信号和错误状态。两端示例的错误返回方式不同 |
 
 </div>
 

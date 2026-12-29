@@ -15,6 +15,7 @@
 用已有工具在本机、容器或远端执行脚本，管理执行后端、会话、资源和文件写回。SDK 自动依赖同语言的 BestVFS。
 
 - AI 指南 https://bestlyg.github.io/best/sandbox/llms.txt
+- Pi Coding Agent 沙盒扩展 https://bestlyg.github.io/best/agents/pi.md
 - 安装与示例 https://bestlyg.github.io/best/guide.md
 - Python API https://bestlyg.github.io/best/api/python.md
 - TypeScript API https://bestlyg.github.io/best/api/typescript.md
@@ -24,6 +25,7 @@
 管理按空间授权的来源和派生记忆。当前开发版使用本地工作区。
 
 - AI 指南 https://bestlyg.github.io/best/memory/llms.txt
+- Pi Coding Agent 记忆扩展 https://bestlyg.github.io/best/memory/pi.md
 - 本地示例 https://bestlyg.github.io/best/memory/guide.md
 - DeepSeek Harness 插件与侧边配置 https://bestlyg.github.io/best/memory/dsh.md
 - 双端范围 https://bestlyg.github.io/best/memory/parity.md

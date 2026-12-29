@@ -98,6 +98,8 @@ def declared(root):
         ),
         (root / "packages/sandbox-ui", "console"),
         (root / "adapters/dsh", "console"),
+        (root / "adapters/pi", "console"),
+        (root / "adapters/pi-memory", "console"),
         *((p, "example") for p in root.glob("packages/*/examples/*") if p.is_dir()),
     ]:
         py = path / "pyproject.toml"

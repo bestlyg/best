@@ -9,6 +9,8 @@
 | 工作区 | `writable=True` | `{writable: true}` | 条件写入、删除、目录操作和重命名 |
 | 正文或检查点 | `create_only=True` | `{createOnly: true}` | 只读、列目录和新建文件，禁止覆盖和删除 |
 
+[Pi Coding Agent 扩展](../agents/pi#checkpoints)内置了按会话分支、保存和恢复的操作。DSH 宿主可通过 `SandboxHost` 的 `mounts` 注入可写版本卷，并在 `[sandbox]` 设置 `cwd = "/workspace"` 指向该卷。`pluginMounts` 只接收只读卷。外部挂载的历史由宿主维护，参见 [DSH 私有工作区](../agents/dsh-native#history)。
+
 ## 给每个任务独立分支
 
 下例在已打开的 `store` 上运行。生产中请为每个任务分配唯一分支名，检查返回结果和允许发布的路径。示例只用会话文件 API，不启动计算实例。

@@ -37,6 +37,7 @@ reviewed = 2026-12-18
 [tools]
 build = ["py:hatchling"]
 console = [
+  "npm:@earendil-works/pi-coding-agent", "npm:typebox", "npm:best-store", "npm:best-memory",
   "npm:@deepseek-ai/dsh-ptc-runtime-node", "npm:@deepseek-ai/dsh-ptc-runtime",
   "npm:@deepseek-ai/dsh-client-ui-primitives",
   "npm:@deepseek-ai/dsh-tools", "npm:@deepseek-ai/dsh-tool-exec-host",
@@ -49,6 +50,7 @@ console = [
   "npm:@deepseek-ai/dsh-subprocess", "npm:@deepseek-ai/dsh-error",
 ]
 dev = [
+  "npm:@earendil-works/pi-coding-agent", "npm:typebox",
   "npm:@deepseek-ai/dsh-workflow-ptc",
   "npm:@deepseek-ai/dsh-ptc-runtime-node", "npm:@deepseek-ai/dsh-ptc-runtime",
   "npm:@deepseek-ai/dsh-client-ui-primitives",

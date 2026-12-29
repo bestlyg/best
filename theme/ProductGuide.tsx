@@ -89,7 +89,9 @@ export const sandboxSections: GuideSection[] = [
       ["让 Agent 调节沙盒参数", "/agents/sandbox-manager"],
       ["DeepSeek Harness（DSH）", "/agents/dsh"],
       ["LangChain 接入", "/agents/langchain"],
-      ["FreeHand / Pi Agent", "/agents/freehand"],
+      ["FreeHand", "/agents/freehand"],
+      ["Pi Coding Agent 沙盒扩展", "/agents/pi"],
+      ["Pi Agent Core 工具", "/agents/piagent"],
     ],
   },
   {

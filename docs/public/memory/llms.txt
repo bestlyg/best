@@ -2,6 +2,8 @@
 
 源码开发版。请使用 https://github.com/bestlyg/best 的 main 分支。Python 和 Node 原生执行，独立使用 BestVFS，无需 BestSandbox。不要从公共注册表安装同名包来验证当前实现。根目录用 uv sync --locked 和 pnpm install --frozen-lockfile --ignore-scripts 安装，pnpm run build:memory 构建，pnpm run test:memory 验证。
 
+Pi Coding Agent 1.12.0 原生记忆扩展见 https://bestlyg.github.io/best/memory/pi.md 。在仓库运行 pnpm run build:pi 后加载 adapters/pi-memory。默认手动记录，按会话隔离。memory_search 只读，模型请求可以包含命中的引用。用 /best-memory forget ID 撤回。
+
 ## Python
 
 ```python

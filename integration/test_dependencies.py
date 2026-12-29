@@ -53,6 +53,8 @@ def test_reject_scope_changes_and_new_examples(tmp_path):
         "packages/*/typescript/package.json",
         "packages/sandbox-ui/package.json",
         "adapters/dsh/package.json",
+        "adapters/pi/package.json",
+        "adapters/pi-memory/package.json",
         "packages/*/examples/*/package.json",
         "packages/*/examples/*/pyproject.toml",
     ]:

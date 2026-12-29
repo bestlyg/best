@@ -41,7 +41,10 @@
     "examples:memory": "uv run --locked python packages/memory/examples/quickstart-py/main.py && pnpm --filter best-memory-quickstart-ts run start",
     "test:memory:integration": "pnpm run build && node --test integration/memory-sandbox.test.mjs && uv run --locked pytest -q integration/test_memory_sandbox.py",
     "test:store": "pnpm run build && pnpm --filter best-store run test && uv run --locked pytest -q packages/store",
-    "examples:store": "pnpm run build && uv run --locked python packages/store/examples/quickstart.py && node packages/store/examples/quickstart.mjs"
+    "examples:store": "pnpm run build && uv run --locked python packages/store/examples/quickstart.py && node packages/store/examples/quickstart.mjs",
+    "build:pi": "pnpm run build && pnpm --filter @best-sandbox/pi --filter @best-memory/pi run build",
+    "test:pi": "pnpm run build:pi && node --test adapters/pi/test/*.test.mjs adapters/pi-memory/test/*.test.mjs",
+    "pi": "adapters/pi/node_modules/.bin/pi -e ./adapters/pi -e ./adapters/pi-memory"
   },
   "devDependencies": {
     "@rspress/core": "2.2.0",

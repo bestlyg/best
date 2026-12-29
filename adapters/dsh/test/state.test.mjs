@@ -1098,3 +1098,30 @@ test("the private checkpoint follows ownership, never the mount name", async (t)
   );
   await assert.rejects(call("swap", "download", "/workspace/new"));
 });
+
+test("a host-injected BestStore workspace survives release without a private journal", async (t) => {
+  const { BestStore } = await import("best-store");
+  const { VersionedVolume } = await import("best-store/vfs");
+  const store = await BestStore.open();
+  const base = await store.head();
+  await store.fork("dsh", base);
+  const { host, attach, call } = await setup(
+    t,
+    {
+      mounts: () => ({
+        "/workspace": new VersionedVolume(store, { branch: "dsh", writable: true }),
+      }),
+    },
+    serialize({ ...dshInitial, cwd: "/workspace" }),
+  );
+  t.after(() => store.close());
+  attach("versioned");
+  await call("versioned", "upload", "sample", btoa("21"));
+  await host.release("session:versioned");
+  const restored = await call("versioned", "download", "/workspace/sample");
+  assert.equal(atob(restored.data), "21");
+  assert.deepEqual((await call("versioned", "list")).points, []);
+  assert.equal(await store.head(), base);
+  const diff = await store.diff(base, await store.head("dsh"));
+  assert.deepEqual(diff.added, ["sample"]);
+});

@@ -1,5 +1,7 @@
 # BestMemory
 
+[Pi Coding Agent 记忆扩展](https://bestlyg.github.io/best/memory/pi)支持会话内检索和按来源撤回。仓库根目录使用 Node.js 24 运行 `pnpm run build:pi` 和 `pnpm run pi`。
+
 BestMemory 将宿主授权的来源整理为可追溯、可撤回的记忆。Python 与 TypeScript 各自运行，依赖 BestVFS。应用可选用 BestSandbox 消费只读视图。
 
 - Python 入口在 `packages/memory/python/src/best_memory`，TypeScript 入口在 `packages/memory/typescript/src`。服务适配和核心 SDK 独立导入。
