@@ -107,9 +107,10 @@ export class OverflowExcerpt implements OverflowStrategy {
     const width = Math.min(this.maxChars, available);
     if (width <= 0) return undefined;
     const start = this.locator.start(item.text, query, width);
-    return projectSpans(item, [
+    const excerpt = projectSpans(item, [
       { startChar: start, endChar: Math.min(item.text.length, start + width) },
     ]);
+    return excerpt.text ? excerpt : undefined;
   }
 }
 

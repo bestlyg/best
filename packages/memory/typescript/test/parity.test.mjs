@@ -29,6 +29,7 @@ import {
   MilvusVectorIndex,
   OpenAIEmbeddingModel,
   OpenAIModel,
+  OverflowExcerpt,
   PluginRuntime,
   QWEN_PRESET,
   QdrantVectorIndex,
@@ -323,6 +324,43 @@ test("recall filters keep projected passages in original source coordinates", as
     }],
   });
   await assert.rejects(crossesGap.run(request, async () => [source]), /unavailable source range/);
+});
+
+test("overflow excerpts preserve original source coordinates across projected passages", async () => {
+  const space = new SpaceRef("tenant", "overflow-projection");
+  const access = new AccessContext("tenant", "user", [space], [space]);
+  const ref = new SourceRef(space, "inline", "receipt", "1");
+  const source = {
+    ref, text: "🧾prefix alpha diagnostic hidden beta complete tail",
+    title: "", subject: "", speaker: "", score: 0, sources: [ref],
+  };
+  const sourceSpan = (text) => {
+    const startChar = source.text.indexOf(text);
+    return { startChar, endChar: startChar + text.length };
+  };
+  const recallPipeline = new RecallPipeline({
+    retrievers: [{
+      async retrieve() {
+        return [{
+          ref, score: 1, channel: "test",
+          spans: [sourceSpan("alpha diagnostic"), sourceSpan("beta complete")],
+        }];
+      },
+    }],
+    overflow: new OverflowExcerpt({ start: () => "alpha ".length }),
+  });
+  await using engine = await new MemoryEngine({ recallPipeline }).start();
+  await engine.observe(access, space, [source], { waitFor: "indexed" });
+
+  const [item] = await engine.recall(access, "diagnostic beta", 17);
+  assert.equal(item.text, "diagnostic\n…\nbeta");
+  assert.deepEqual(item.spans, [sourceSpan("diagnostic"), sourceSpan("beta")]);
+  assert.equal(item.spans.map(({ startChar, endChar }) =>
+    source.text.slice(startChar, endChar)).join("\n…\n"), item.text);
+
+  const [portable] = await engine.recall(access, "diagnostic beta", 17, { spanOffsets: "codePoint" });
+  assert.deepEqual(portable.spans, item.spans.map(({ startChar, endChar }) =>
+    ({ startChar: startChar - 1, endChar: endChar - 1 })));
 });
 
 test("vector recall projects real chunk offsets after supplementary Unicode characters", async () => {
