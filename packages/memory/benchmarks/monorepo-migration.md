@@ -1162,6 +1162,10 @@ TypeScript `8e34ce2` 复用 `32727c2` 的周期技能 TOML 原件、原生任务
 
 复核目录 `ts-alfworld-trace-tail-audit-19.m5hyedkB/trace-tail` 的 `verified.json` SHA-256 为 `2a39def0691536bc8033f1fbdf2726249e22f06f96e0de35670499228002c09d`，原始快照 `alfworld-snapshot.json` 为 `8421786e67232850b82acf50d4fbe70a047cf6d347ae6e90202d79484f339d42`，同题比较 `summary.json` 为 `3680ecc7b2345843165340254013d1bd2e922813c0f258e616d3a6197e8a7852`。
 
+末步保留试验已完成 **20/20** 局独立复判，前 **19** 局原始回执逐条一致，最后一局只有原生对照通过。**20/20** 对共同有效，TypeScript `6a53dcf` **13/20（65.00%）**，同批原生 SkillNudge + streamICL **14/20（70.00%）**（**−5.00** 个百分点，1 胜、17 平、2 负）。旧装配在同题序的独立批次中为候选 **12/20**、同批原生 **15/20**。官方环境复核共验算 **268** 条候选工具执行收件。
+
+原生目录 `ts-alfworld-skill-trace-ends.FrqoAzWo` 中，`independent-native.json` SHA-256 为 `b6bacb1ab5cdfcd707eb6c5611e0171c825a4d9a909b1536de8f39849a481a10`，原始 `run/alfworld.json` 为 `641ef3c5aeb758002a3ea6d0e0e4c86d91e156cdb25fd304c5df88a2c55435dd`，冻结题序和协议核对 `pair-identity.json` 为 `9a1be32c8a92f8855b98f5fab3c543662eb5127d75ac721aa91e16b3663d62ab`。
+
 #### 周期技能形成读取工具输出前缀
 
 OSBench 已复判的 **55** 条轨迹对应 **148** 条实际工具观察。技能形成原来只看每条观察的首个非空行，这 **148** 行逐字一致。TypeScript 增加可选 `use_observation_prefix`，在原观察字符上限内读入实际工具输出的连续前缀。技能形成指令和原生作答提示沿用原配置。24 用相同归档、每条观察 **160** 字符和每条轨迹 **2400** 字符离线复放，**148/148** 条观察均读入更多正文，仍交付 **148** 步和 **55** 条末步观察。ALFWorld 的同预算对照覆盖 **120** 条轨迹，较长的观察使交付步骤 **1133→909**、末步观察 **76→45**。该选项默认关闭。SDK 回归通过 **66** 项 TypeScript、**451** 项 Python／跨语言测试及 **80** 个子测试。
