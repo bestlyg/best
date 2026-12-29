@@ -706,6 +706,16 @@ EventQA 的原生检索停在已验证的 **200/500** 条，第三份历史未�
 
 目录 `ts-eventqa-fourth-native-prefix50.JyKvoeNy` 的 `verified.json` SHA-256 为 `dc4c5c242cc3cb39169590199d3069c68c942272253f56db24a7872ca6a6c331`，`native.json` 为 `afc2a4659cb598463d90cec7a74146d22f3a298cecc9d8856fa4acf7df296caf`，`summary.json` 为 `f2e5d56f346309eda6f6fd81128e5b3c9b36a9bfc940e029f7261d57d72e7a31`。
 
+#### EventQA 第三、四份历史的字面覆盖与作答诊断
+
+按官方归一化规则复查第三份历史与第四份前缀的 **150** 道已复判开发题，逐字重建两臂的交付正文并复算 **300** 项原生判分。两段中 **150/150** 道题面包含至少一项参考字面，历史独有的参考字面计数为 **0/150**。有两道题的历史及候选交付也包含该字面，原生 MemOS OSS 的这两份交付未命中该字面。两臂共 **300/300** 份作答以 `stop` 结束。第三段的候选与原生 MemOS OSS 的入模字符数中位数分别为 **13,365.5** 和 **47,966**，第四段分别为 **12,570** 和 **47,962.5**。字面只用于作答后的归档诊断，新增模型调用 **0** 次。
+
+`ts-eventqa-third-fourth-reference-diagnostic.a70mSjxM/verified.json` 的 SHA-256 为 `36cfdd7bfcd37352a5629115206448ce1cbabe79edf99c225f07cf4b17d8c410`，两段独立复算的 `diagnostic.json` 分别为 `642ce5bf228003dd0f8995b54eedfa2f07d474a5741dfd744e1bfd0b60486686` 与 `aab0e6c9ebaca7a293e031fe245de10caa3d7c91e4581c346f3ee28ec81b18f5`。
+
+对第三、四份历史分别按冻结题序取首 **10** 道开发题开展必要性诊断，比较冻结 TypeScript 候选的实际入模正文与空记忆。两臂使用逐字相同的原生系统提示和问题，沿用原模型、采样、关闭思考、**40** token 作答上限、共享限流及官方判分。两臂各有 **10** 题先作答。预检已重建 **40** 份请求并保存指纹，新增模型调用为 **0**，原生配对已启动。该诊断以两臂本次作答单独报告，MemOS OSS 保留同题归档参照。
+
+`ts-eventqa-native-empty-memory.LCJ2Gwqq/plan.json` 的 SHA-256 为 `243093a2edd7a08f3ed256241597dbc08d7d5f3964e31509de61923dbe1a8383`，同目录 `run.py` 为 `4daad4b4c31af859d795f232dc7c585d75511961d95c9942c9d6951a236e54c5`。
+
 ### InfBench 摘要树归档与原生检索的分块复核（2026-12-28）
 
 24 用 TypeScript `29901d2` 的原始依赖复算了与本轮 MemOS OSS 前缀重合的三份公开开发历史，六份历史原生判分均一致。该树归档对应检索上限 **10** 条、裁判输出上限 **4,096** token。本轮同环境 MemOS 配对冻结上限为 **160** 条和 **8,192** token。
@@ -1944,7 +1954,7 @@ LoCoMo 和 LongMemEval-S 的原生开发上下文归档已接通 `--candidate-js
 
 原始候选队列仍在处理更早位置。按冻结题序取后半段首个待配对位置 **61**，以同一 TypeScript `950d17e` 和原宿主桥接启动单题隔离归档。离线预检逐项核对原运行协议、原候选装配及 **542** 条来源的历史摘要；在真实 SDK 上接收全部来源并逐字读回首、中、尾三条，新增模型调用为 **0**。确认原候选队列尚未开始该题后，隔离归档使用同一共享生成限流进入形成。
 
-同题原生检索沿用已经验证的 **61–65** 分片，SHA-256 为 `c1b859c5cf83d647128e698d9df794486bb51639355df908753579f6edcaecc9`。独立评分进程 `ts-longmemeval-position61-native-pair.Dl6uYaC6` 等待隔离候选原生入模归档通过复验，再执行双臂作答和独立复判。若原队列先形成可用归档，则由原接续评分进程处理该题。
+同题原生检索沿用已经验证的 **61–65** 分片，SHA-256 为 `c1b859c5cf83d647128e698d9df794486bb51639355df908753579f6edcaecc9`。独立评分进程 `ts-longmemeval-position61-native-pair.Dl6uYaC6` 等待隔离候选原生入模归档通过复验，再执行双臂作答和独立复判。隔离数据库首次进度核验已写入 **550** 个版本，仍在形成。若原队列先形成可用归档，则由原接续评分进程处理该题。
 
 `ts-longmemeval-position61-candidate-archive.CBG7X0N8/plan.json` SHA-256 为 `8738ab41c67b316bd4b5bd76bc607e6045ea43d43048350581136e4c75db08a5`，同目录 `preflight.json` 为 `9ec0458b814858bfc83ed0588bc0ef2535af734830861b7b3a4dbb7b979f869e`。
 
