@@ -273,9 +273,11 @@ test("windowed skills can retain terminal steps and multiline observations withi
     { retainTraceTail: false, useObservationPrefix: false },
     { retainTraceTail: true, useObservationPrefix: false },
     { retainTraceTail: true, useObservationPrefix: true },
+    { retainTraceTail: true, useObservationPrefix: true, useSpareObservationBudget: true },
   ];
+  let compactTail;
   for (const variant of variants) {
-    const { retainTraceTail, useObservationPrefix } = variant;
+    const { retainTraceTail, useObservationPrefix, useSpareObservationBudget } = variant;
     const store = new SQLiteSemanticStore(":memory:");
     let prompt;
     const model = {
@@ -342,7 +344,17 @@ test("windowed skills can retain terminal steps and multiline observations withi
         assert.deepEqual(numbers, [...new Set(numbers)].sort((a, b) => a - b));
         assert.ok(longTrace.includes(`(${12 - numbers.length} steps omitted)`));
         const terminal = "  12. inspect({\"step\":12}) -> Terminal observation 2";
-        assert.ok(longTrace.endsWith(useObservationPrefix ? `${terminal} Result: ready` : terminal));
+        if (useSpareObservationBudget) {
+          const compact = compactTail.split("\n");
+          const actual = longTrace.split("\n");
+          assert.equal(actual.length, compact.length);
+          for (const [index, line] of compact.entries()) {
+            assert.ok(actual[index] === line || actual[index].startsWith(line + " "));
+          }
+        } else {
+          if (!useObservationPrefix) compactTail = longTrace;
+          assert.ok(longTrace.endsWith(useObservationPrefix ? `${terminal} Result: ready` : terminal));
+        }
       } else {
         assert.doesNotMatch(longTrace, /Terminal observation 2/);
         assert.match(longTrace, /more steps/);
