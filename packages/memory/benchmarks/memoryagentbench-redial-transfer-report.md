@@ -342,3 +342,11 @@ Recall@5 相差 **−2.67** 个百分点（**12 胜、169 平、19 负**）。�
 回执目录 `ts-redial-native-audit-after135.Vy5GHP38`。其中 `bm25/redial.json` SHA-256 为 `ea195b79def254f7c4d5f9df297d1640261ee36b38dbd31798c91adf3f11840b`，`bm25/verified.json` 为 `2ab95a95c196edbe2c738e2644bcaf5cf3d9da5801103d45525d6df303269bb4`，离线 `delivery-diagnostic.json` 为 `4c4d8e179afc2387da26eea51adc24aa6d2785608103a1eb82af685d22365f8e`。
 
 同一归档上测试保留首条来源完整原文，其余已交付章节按原序填入 48,000 字符预算。替换规则只依据交付顺序和原文长度。**147/147** 份正文发生变化，字面覆盖 **87→85** 次（新增 **8** 次、丢失 **10** 次）。其中 BM25 已交付的片名补回 **5** 次、另丢失 **4** 次，交付条数中位数 **19→14**。这个固定交付集合上的离线试验未重新检索或作答，保留当前章节选材作为运行配置。回执 `retain-first-whole-pilot.json` SHA-256 为 `36f3ee04d9f3acc6c8905bf52743384a15400ff06fd44e0349248da2d65cbfa8`。
+
+### TypeScript 查询窗口重排开发试验
+
+24 用 TypeScript `4716239` 和 [查询窗口实验配置](../examples/configs/advanced_v2_query_window_rerank.toml) 装配同一个 `qwen38-27b@2.0.1`。只替换主重排节点，沿用共享 alime 和最多 160 份候选。每份长正文用原查询词定位最多 800 字符的连续原文，短正文仍按原格式评分。组装继续读取原始证据。回归检查了长文后段命中、无命中时的开头窗口、短文、评分次数和原始证据保留，24 的 Node 24.11.0 通过该回归。
+
+ReDial 与 EventQA 各冻结 `2027-W02/check-20` 的 **20** 道公开开发题，保持原生提示、Qwen 模型、各自原生 BM25 对照、48,000 字符／160 条预算和共享生成限流。控制器已核对实际装配与两套题单，等待既有长文短名单消融批次结算。该阶段暂无原生配对得分。
+
+回执目录 `ts-query-window-check20.NOrGPEMU`。其中 `plan.json` SHA-256 为 `5835d5effe42e30edbb52ee00698cbfda33aa2980df2664be40acafbb8710a89`，`assembly-verified.json` 为 `24b658090a1698d5ff043b770e3d85294511ddb0e8d7590377fca905be42b54d`，远端回归 `remote-regression.log` 为 `105dca15d9fafc05174fac922b730945a977d60ef112c6b1a05d3ab9ab8827bf`。

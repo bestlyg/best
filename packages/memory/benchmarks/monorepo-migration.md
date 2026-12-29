@@ -1124,6 +1124,8 @@ LongMemEval-S 现可在 120 题候选归档尚未全部完成时，按原冻结�
 
 主批次复判到 **60/118** 位用户，前 **56** 份配对回执逐条一致。**58** 对共同有效，TypeScript **39/58（67.24%）**，同批原生 MemOS OSS **35/58（60.34%）**，差 **+6.90** 个百分点（7 胜、48 平、3 负）。原先两份候选失败仍留在计划分母。独立复判 `ts-persona-verified-prefix-060.s59fly2v/verified.json` SHA-256 为 `6883ff4bdbd14e6f7ef587e7bdcecbff2274254dec22878b54509e1fca11d41a`，同目录输入快照 `snapshot.json` 为 `0ef63071086ae974bcae898fda38f098bae28f1b432d3ad8ad82bd632253a13b`。
 
+在相同冻结题序上独立复判至 **62/118** 位用户，并逐条核对前 **60** 份配对回执。**60** 对共同有效，TypeScript **39/60（65.00%）**，同批原生 MemOS OSS **35/60（58.33%）**，差 **+6.67** 个百分点（7 胜、50 平、3 负）。新增两题双方均答错，原先两份候选失败继续计入计划分母。回执 `ts-persona-verified-prefix-062.3hocfw3q/verified.json` SHA-256 为 `3154261f3ebf77cfb7de5d5e4980830e50c27e8223e57f0bc260f10e5a02241f`，`snapshot.json` 为 `43799688975936d0504224dcfcf5f8da9446e72415cfd79cd734c79eca727b52`。
+
 #### 为已完成的历史提前执行原生配对
 
 LongMemEval-S 的第 **16–25** 题仍使用原冻结题序与同环境原生 MemOS OSS 检索。新调度在第 **16–19** 位用户的完整 TypeScript 历史落盘后，逐题核验 **4/4** 份候选正文和对照出站检索，已开始原生双臂评分。第 **20–22** 位用户另作下一段。第 **23–25** 位用户的原生 MemOS OSS 形成失败仍计入原计划分母。新队列 `ts-longmemeval-ready-slices-16-25.I9KytCAP` 的 `plan.json` SHA-256 为 `2ba5269924f302ed5922efc3612f81a0b5e23f134af4edf480219c216b35d3ce`。
