@@ -931,6 +931,8 @@ EventQA 的原生检索停在已验证的 **200/500** 条，第三份历史未�
 
 组 **228** 的原分片未生成候选臂恢复检查点。隔离队列将从原起始状态评估两臂，再按完整候选检查点决定是否补跑一次对照。沿用 `71c0d5e` 的冻结装配、原题序、原生提示、工具和共享限流，双方使用 **1,800 秒**本机记忆时限和 **900 秒** Agent 时限。控制器通过预检后等待组 **1** 收件，组 **1** 结算后已启动第 **228** 组的首轮。`ts-travel-228-checkpoint-recovery.9QdVm3Ll/plan.json` SHA-256 为 `3eda273d178c501a6b6e01e84b2c51afa2f52b68480c65db657ee1cced898e82`，`expected-protocols.json` 为 `7c1963b26b80650fe434e506d8244c837f9a5c3be8b707f4ed6ed2cb3a80dcd6`。
 
+组 **228** 的隔离补跑已结束。候选在同一请求及补发中均返回空 `stop`，Hy-Memory 在同一请求及补发中均返回空 `length`。**0/7** 对有效，未形成可供续跑的完整候选检查点。隔离终止状态 `ts-travel-228-checkpoint-recovery.9QdVm3Ll/status.json` 的 SHA-256 为 `8531906b722b1dbd53a9fed3a2d08de15efb76e1c0cad3127d7b1cef322e3582`，原生回执为 `3fb604a5a9b3f51917f56f02722b32189bf00ce24332c630fe564ab0b89be491`。
+
 第 **19** 个分片（组 **13**）在原生 Hy-Memory 本机记忆写入等待 **300 秒**后以 `ReadTimeout` 退出，**0/6** 位旅行者有配对评分，未产生候选检查点。原队列 `shard-18/travel.json` SHA-256 为 `efe9077dc1d871015fe0bf9402a3ebc7da1b6a1bb0fe0595a63068b4446e9c5a`，`shard-18/travel.log` 为 `46776a6ce7e9009c042ed4569a09cfdd2fd1553c7c7b5dc5dfe3f9df02135102`。
 
 组 **13** 的隔离控制器已核验原候选装配、原题序、原生提示、工具和共享生成限流。两臂沿用 **1,800 秒**本机记忆时限和 **900 秒** Agent 时限，从原起始状态执行，当前等待组 **228** 退出。回执 `ts-travel-13-checkpoint-recovery.a0JtEVgY/plan.json` 的 SHA-256 为 `f1b6733d5edeeddc0dd34764ddcfd9c4d44c53cad11e05efabd269b8bb74168e`，`expected-protocols.json` 为 `fdeb523d7f04e32fb9c9927d2335cbb8d54399c4cfa3a6d916ca25b6058eeb43`。
@@ -1056,6 +1058,8 @@ Math 第二篇（分片 **1**）的原批次两次被同一向量容量错误终
 新增 Math 分片 **08** 的 **12/12** 个共同有效会话，TypeScript **4/12**、同批原生长上下文 **3/12**。前 **18** 篇的原始快照及逐篇判分均保持一致。累计独立复判 **19/30** 篇、**126** 个有效配对。Math **9/20** 篇，**19/81 对 17/81**（7 胜、69 平、5 负），官方等篇 PS **25.99% 对 22.81%**，按未舍入分数领先 **3.17** 个百分点，SR 均为 **22.22%**。Physics 的 **10** 篇已完成回执沿用。复核 `ts-reasoning-completed-papers-verified.oc2AoGNH/scored-19-016a1fe6079d/verified.json` SHA-256 为 `524c4ba7be5d2f302e610c82a760d14c6e1cf10153b2b69088b32ab5afc4d26e`，新增 `shard-08.json` 为 `14b27d2fc2ba42d0829720024b068454dca80f5110998a3861e697b5fe6803e1`。
 
 新增 Math 分片 **09** 的 **7/7** 个共同有效会话，双方均为 **0/7**。核验前 **19** 篇的原始快照和逐篇判分均逐字一致。累计独立复判 **20/30** 篇、**133** 个有效配对。Math 已覆盖 **10/20** 篇，TypeScript **19/88**、原生长上下文 **17/88**（7 胜、76 平、5 负）。等篇 **PS 23.39% 对 20.53%**，领先 **2.86** 个百分点，**SR 均为 20.00%**。Physics 的 **10** 篇已完成回执沿用。`ts-reasoning-completed-papers-verified.oc2AoGNH/scored-20-5cf47c828764/verified.json` 的 SHA-256 为 `8f8481695bcb6168c22cfca78e65f7ebec9f64d1fe6fab994f305aa29958485d`，新增 `shard-09.json` 为 `453fa242f511d7dd6f38790ec12d4d7fb8e1b3fa03858a4a183bca7d62e2a5c4`。
+
+新增 Math 分片 **10** 的 **8/8** 个共同有效会话，双方各通过 **1/8**，逐会话同分。前 **20** 份分片快照与逐篇评分逐条一致。累计独立复判 **21/30** 篇、**141** 个有效配对。Math **11/20** 篇，TypeScript **20/96**、同批原生长上下文 **18/96**（7 胜、84 平、5 负）。等篇 **PS 22.40% 对 19.80%**，领先 **2.60** 个百分点，**SR 均为 18.18%**。Physics 的 **10** 篇结果保持一致。回执 `ts-reasoning-completed-papers-verified.oc2AoGNH/scored-21-fcef0f576555/verified.json` 的 SHA-256 为 `fb8c9f510168a24774426d792ccf9366a8524371f990bb1a56e53697426aded1`，新增 `shard-10.json` 为 `55ef5c8ab9777911f2a665f0444b090b20eaccdafe934f2fdbeb5fadc3af6168`。
 
 按这 **20** 个冻结分片的原始回执与 SDK 交付摘要，复核 **133** 份候选入模交付记录。各篇首次会话正文中位数为 **23** 字符。Math 后续会话正文中位数 **43,233.5** 字符，**39/78** 达到 **48,000** 字符预算的九成；该组两臂各 **7/39**，其余后续会话 TypeScript **9/39** 对原生长上下文 **7/39**。Physics 后续会话正文中位数 **27,171** 字符，**8/35** 达到九成；该组两臂各 **0/8**，其余后续会话 **10/27 对 9/27**。这是按实际交付量分组观察，样本题的原生难度和历史长度均可能不同。离线复核无新增模型调用，`ts-reasoning-delivery-diagnostic-20.audoyti3/verified.json` SHA-256 为 `6875ff2c55ce8b71f03c5726dc5d0162c9555c4cfd38daf0b72d08e8ce77856b`。
 
@@ -1642,6 +1646,8 @@ TypeScript `0bddfe7` 修复模型生成事实和事件时写入原文引用的�
 
 第 **3** 题已独立复判，**1/1** 对有效，TypeScript 与同批原生 MemOS OSS 均为 **0/1**。核验双方 **2** 份作答交换与各臂 **2** 份模型响应。第 **1–3** 题合计 **3/3** 对有效，**2/3 对 1/3**（1 胜、2 平、0 负）。控制器已等待第 **4** 题原生检索。复核 `ts-longmemeval-first-ten-ready-pairs.q0rq5d78/position-03/scoring/verification.json` SHA-256 为 `cd354ae27c6c588aa7d916c7d938595fb70718efd69135a98ddb38ea62e1e3bd`，同目录 `native.json` 为 `581595c96afc5e5e6de168e44aa54866881ae5cb9a05f6fe6e70bc0b901bc0db`。
 
+第 **4** 题已独立复判，**1/1** 对有效，两臂均答对。核验 **2** 份作答交换及逐臂 **2** 份模型响应。前 **4** 题累计 **4/4** 对有效，TypeScript **3/4**、原生 MemOS OSS **2/4**（1 胜、3 平、0 负）。`ts-longmemeval-first-ten-ready-pairs.q0rq5d78/position-04/scoring/verification.json` 的 SHA-256 为 `8b5e43d9d2e87e78bd8b729579a8cb8b0568211a55d91ac0c5831ba397f2770a`，同目录 `native.json` 为 `7be95d4186077abcb0882c361e4610c6384f5127b8d6864b550ca5a1a1cd7278`。
+
 按同一 TypeScript 候选 `950d17e` 的冻结题序，第 **26–31** 题已完成候选归档。将之前的两份原生 MemOS OSS 检索原件按完整历史截取，本轮核对历史摘要、出站查询、原生存储和辅助模型收件、共享限流及候选入模。**6/6** 对通过预检，已开始原生作答。后续离线复判沿用源协议及原生判分。计划 `ts-longmemeval-26-31-ready.rY3r0qsH/plan.json` SHA-256 为 `0421ace884976fc89baf7d8db01e263d2bec79648a05475c8baca55aa02b23e2`。
 
 第 **26–31** 题的原生配对已全部独立复判。核验双方 **12** 份作答交换和各 **12** 份模型响应，**6/6** 对共同有效。TypeScript **5/6**、同批原生 MemOS OSS **4/6**，差 **+16.67** 个百分点（1 胜、5 平、0 负）。第 **28** 题只有 TypeScript 通过，第 **30** 题两臂均未通过。`ts-longmemeval-26-31-ready.rY3r0qsH/wave-026-031/independent-native.json` 的 SHA-256 为 `f52f257046d94da6dab089e100aca4b4c61768b3a78c05f354e9f3921fcb4e23`，同目录 `native.json` 为 `06308b19dbf82e2596bd33786a460ec37571f0b081fd969ae7b0d1867c699761`。
@@ -1655,6 +1661,10 @@ TypeScript `0bddfe7` 修复模型生成事实和事件时写入原文引用的�
 第 **33** 题已独立复判，**1/1** 对共同有效，两臂均答对。核验 **2** 份作答交换及逐臂 **2** 份模型响应。冻结题序第 **26–33** 题合计 **8/8** 对有效，TypeScript **7/8**、同期原生 MemOS OSS **5/8**（**+25.00** 个百分点，2 胜、6 平、0 负）。`ts-longmemeval-33-35-ready-v2.0pr4q9zy/position-33/wave-033-033/independent-native.json` 的 SHA-256 为 `f4fead322209995fae2a96230c9251a8f80988df35a70d1ba4efbd6540f31296`，同目录 `native.json` 为 `029059cdd4ba76bc5387e4e81ea935c310e4495044e3a0f1a9a2eb60dcb5b1c6`。
 
 第 **36–45** 题的两批原生 MemOS OSS 检索共 **10/10** 条已核对冻结题序、实际出站查询摘要和共享生成限流。按原顺序逐题等待候选归档，并沿用原生双臂作答和离线复判。控制器已进入第 **36** 题候选归档等待，`ts-longmemeval-36-45-ready.f7XQc81l/plan.json` SHA-256 为 `34565f220c86f30174887b5d8fef700b062a7f9027db56730607c850801ca125`。
+
+标准对话评分入口新增显式历史检索复用模式。它按候选的冻结开发题序核对原始父分片和连续子区间，用已有校验器逐题核对实际出站查询、历史、存储与模型收件，并将父分片原始字节绑定到评分回执。使用与候选归档匹配的冻结读取器，`50091ca` 在 24 对第 **13、33** 题分别通过 **1/1** 对离线预检，保留原始分片摘要，未创建评分目录或调用模型。`ts-longmemeval-legacy-slice-frozen-reader.1JLAgzTo/position-13.json` 的 SHA-256 为 `d05ecf6d82cf12fa18df1e19687fa6cc1d8dd2a2721d3be1b2d766ff5cc464aa`，`position-33.json` 为 `428ae1af5d43c225d822e4d60b0e25a9e7a5ef855bc440683540c5f8b48f79d5`。
+
+第 **46–55** 题的两份原生检索均已核对冻结顺序、共享限流和 **10/10** 条出站查询摘要。标准入口的逐题控制器正等待第 **46** 题候选归档闭合。计划 `ts-longmemeval-46-55-standard.nd2sPbWC/plan.json` 的 SHA-256 为 `e002094ee946f17a5b4a93d4918aabf8fab29539bd3720758d2ce523faaa083e`。
 
 LongMemEval-S 的第 **16–25** 题仍使用原冻结题序与同环境原生 MemOS OSS 检索。新调度在第 **16–19** 位用户的完整 TypeScript 历史落盘后，逐题核验 **4/4** 份候选正文和对照出站检索，已开始原生双臂评分。第 **20–22** 位用户另作下一段。第 **23–25** 位用户的原生 MemOS OSS 形成失败仍计入原计划分母。新队列 `ts-longmemeval-ready-slices-16-25.I9KytCAP` 的 `plan.json` SHA-256 为 `2ba5269924f302ed5922efc3612f81a0b5e23f134af4edf480219c216b35d3ce`。
 
