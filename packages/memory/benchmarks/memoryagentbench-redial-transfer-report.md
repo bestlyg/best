@@ -385,6 +385,8 @@ TypeScript `1ab117a` 为 `relevant.section` 增加可显式启用的 `scoring = 
 
 扩测已独立复判 **43/200** 题，前 **24** 题原始回执和归档收件逐条一致。**43/43** 对有效，双方 **86** 项原生判分通过。BM25 章节评分候选与同批原生 MemOS OSS Recall@5 均为 **6.98%**（1 胜、41 平、1 负）。同题旧候选也为 **6.98%**，共享原生对照的入模摘要与判分逐题一致。回执 `ts-redial-bm25-section-full-after24.uKibvsK5/verified.json` SHA-256 为 `3ce7b129e8ca2697fbb4e641688690ec866be5d8945fe62908bd9cf5ce8a11a1`，同题复核 `matched.json` 为 `065015e2ba39d12868dc14f392a7e23e22e5f50e89f3c3fc605ba777d5a39f55`。
 
+扩测复判至 **47/200** 题，前 **43** 题原始回执及独立作答归档逐条一致。**47/47** 对有效，双方 **94** 项原生判分通过。BM25 章节评分候选和原生 MemOS OSS 的 Recall@5 均为 **8.51%**（1 胜、45 平、1 负）。旧章节候选在同一 **47** 题为 **6.38%**，新候选领先 **2.13** 个百分点（2 胜、44 平、1 负）。两批原生 MemOS OSS 的入模摘要与判分逐题一致。回执 `ts-redial-bm25-section-full-after43.GTqYRXON/verified.json` SHA-256 为 `226ff229f4c3dcd97b933a48eb3c6dc30f56b7ac101942396a5ae3cf8936cb6a`，同题复核 `matched.json` 为 `148a1caf775cf0e7b7c20342f393e39ee0ae260df4d737dbd3fc4c4b2fadd2d9`。
+
 在以上 **115** 对原生复判中，章节选材的 **7** 道胜题与 **12** 道负题两臂均以 `stop` 结束。负题候选和原生对照的入模字符数中位数分别为 **47,658.5** 和 **47,936.5**。按逐题对比，原生对照在其中 **10/12** 题交付了更多正文。上下文长度与得分的关系仅限观察。分层回执 `ts-redial-memos-context-score-diagnostic-115.tbxvpuls/verified.json` SHA-256 为 `33ac17e601afbb9e417eb298d213353ccba78697de4ce8179e798807fc224d64`。
 
 另对这 **115** 道 ReDial 题和第二份 EventQA 历史的 **100** 道题逐字重建候选实际入模，从较早的证据条目开始统计后续条目内的精确重复。使用 **16** 个空白分隔词且至少 **128** 原文字符的连续匹配窗口，两份开发记录均未出现符合条件的跨条目重复。整条正文精确重复仅在 EventQA 的一题出现，共 **34** 字符。该零模型调用检查未见长片段重复占用预算，未将事后判分用于检测。复核 `ts-memory-delivery-duplicate-coverage.w7gyc4ze/verified.json` SHA-256 为 `42012e0a563f2fbe1de2dc3490a979f7a09250784b487c6393ec1d9798924f78`。

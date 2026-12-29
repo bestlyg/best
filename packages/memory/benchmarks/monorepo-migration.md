@@ -1237,6 +1237,8 @@ OSBench 复判器现支持从同一冻结协议继承已经复核的连续前缀
 
 默认装配复判至 **138/150** 题，前 **134** 份记录保持一致，新增重放 **8** 条轨迹与 **34** 次动作。共同有效 **137** 对，TypeScript **121/137** 对原生 SkillNudge + streamICL **122/137**。周期技能装配复判至 **77/150**，前 **73** 份记录保持一致，新增重放 **8** 条轨迹与 **35** 次动作。**77/77** 对有效，**69/77 对 70/77**。复核目录 `ts-osbench-audit-after134-073.QGB8m01f` 的 `default/verified.json` SHA-256 为 `eac672fb8422fb68999c5c784946de59563281be200f4e4a5b62418254585b0b`，`windowed-skills/verified.json` 为 `17c06706ae6a8fc0d99b02c80145fb3022c88e3e989257a79944a63d0d0a0ba9`。
 
+默认装配复判至 **140/150** 题，前 **138** 份记录保持一致，新重放 **4** 条轨迹和 **16** 次动作。**139** 对共同有效，TypeScript 与原生 SkillNudge + streamICL 各 **123/139**（3 胜、133 平、3 负）。周期技能装配复判至 **78/150**，前 **77** 份记录保持一致，新重放 **2** 条轨迹与 **7** 次动作。**78/78** 对有效，**70/78 对 71/78**（1 胜、75 平、2 负）。复核目录 `ts-osbench-audit-after138-077.cagQXzhN` 的 `default/verified.json` SHA-256 为 `eebaa904f31c430073d60151271c033b7517217ade54ad609b422847a2c87d15`，`windowed-skills/verified.json` 为 `4fc8b36d0f61ff4c3bbbca0b7abeebf91c010835c4347640ce6fb5fe56f081e2`。
+
 周期技能批次前 **45/150** 题已复判。前 **44** 条轨迹逐条一致，新增 **1** 对两臂均通过，重放了 **2** 条轨迹和 **9** 次动作。**45/45** 对共同有效，TypeScript **42/45（93.33%）**，原生对照 **43/45（95.56%）**，按未舍入分数相差 **−2.22** 个百分点（0 胜、44 平、1 负）。复核 `ts-osbench-skills-audit-after044.lnHvnDQw/windowed-skills/verified.json` SHA-256 为 `a4c85e6a9ce66e46bb326593f351b8203f0a875d0038b6b09f0398b76ccd4c66`。
 
 周期技能批次独立复判至 **46/150** 题，前 **45** 题的冻结前缀回执逐条一致。新增一对两臂均未通过，重放 **2** 条轨迹和 **12** 次动作。**46/46** 对共同有效，TypeScript **42/46（91.30%）**，原生对照 **43/46（93.48%）**，差 **−2.17** 个百分点（0 胜、45 平、1 负）。复核 `ts-osbench-skills-audit-after045.Y1JI60o6/windowed-skills/verified.json` SHA-256 为 `7b51f0f8b23c895a7073031871bcad1ed130bbfcedd0d7f588d46ab028f1b75b`。
@@ -1396,6 +1398,8 @@ TypeScript `c6a8fca` 在移动单条技能前按新位置试算预算，只在�
 隔离回移植 `d37f81f` 已复判 **6/20** 局，前 **4** 局原始记录逐条一致。第五局两臂均失败，第六局两臂均通过。**6/6** 对共同有效，TypeScript **3/6**、同期原生 SkillNudge + streamICL **4/6**，差 **−16.67** 个百分点（0 胜、5 平、1 负）。候选 **95** 条工具执行收件通过核验。复核 `ts-alfworld-skill-admission-audit-06.1ldhzbf1/verified.json` SHA-256 为 `f4eba317b94deddc126ff88edd4daf68ea2554acd87417f7fb378bc352059c38`，原始快照为 `39f04e4a169c3b576d22060a717c4c8a6cc5a4eb428643e2a46579b20b1e53b7`。
 
 隔离回移植 `d37f81f` 已复判 **8/20** 局，前 **6** 局原始记录逐条一致，新增两局两臂均通过。**8/8** 对共同有效，TypeScript **5/8**、同批原生 SkillNudge + streamICL **6/8**，差 **−12.50** 个百分点（0 胜、7 平、1 负）。候选 **116** 条工具执行收件通过核验。复核 `ts-alfworld-skill-admission-audit-08.1bdiysuc/verified.json` SHA-256 为 `7884d8549af50256176bb266578d74630a42d436eae6bbdafb52446db9b2ede8`，原始快照为 `68df9ab3bec836a70a1568119ea4f01e97536111c2b3fae1c6b1d7000dde6f76`。
+
+隔离回移植 `d37f81f` 已复判 **11/20** 局，前 **8** 局的原始记录逐条一致。**11/11** 对共同有效，TypeScript **6/11**，同批原生 SkillNudge + streamICL **7/11**（**−9.09** 个百分点，0 胜、10 平、1 负）。累计核验 **172** 条候选工具执行收件。回执 `ts-alfworld-skill-admission-audit-11.qbuy7xhr/verified.json` SHA-256 为 `ca31e951754012b7dac92e863c6f5f37aff029484d09cfd1adc5395225fc1f89`，原始快照为 `b1ad49a9f55b70a4a48d8b6d6ec7ca3f256c053dab72238b704d0d321b5e16b2`。
 
 #### 提前核验 LongMemEval-S 的 TypeScript 归档与原生对照
 
