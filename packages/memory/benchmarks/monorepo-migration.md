@@ -1369,6 +1369,10 @@ OSBench 复判器现支持从同一冻结协议继承已经复核的连续前缀
 
 复核目录 `ts-osbench-windowed-skills-milestone101.FFNcnVSg` 的 `verified.json` SHA-256 为 `0f4b8c5ab4c88e5a177b24b06603426a5670ce23e95f96cdf592f3285e663f9d`，冻结快照 `os-snapshot.json` 为 `9c40c5b97c2f6d5f1fe94c905b674aae5db9d3628ae0abfdc1cde6c70167cef0`，同题比较 `paired-comparison.json` 为 `ad6f3582d7c7eebe797800b85c0b2df7672f87da69fab5ffb26b3ee0fd355411`。复判与同题对齐均无新增模型调用。
 
+周期技能装配独立复判至 **104/150** 题，前 **101** 题原始回执逐条一致，新增重放 **6** 条原生轨迹与 **24** 次动作。**104/104** 对有效，TypeScript 与同批原生 SkillNudge + streamICL 各 **94/104（90.38%）**（2 胜、100 平、2 负）。相同前缀中，默认装配与其同期原生对照有 **103** 对有效，分别为 **94/103** 与 **96/103**。在两个批次共同有效的 **103** 道同题上，周期技能候选 **93/103**，比默认候选少一题（1 胜、100 平、2 负），两个批次的原生对照为 **93/103** 与 **96/103**。
+
+复核 `ts-osbench-windowed-skills-milestone104.DjByj5Nl/verified.json` 的 SHA-256 为 `7c3596c47af6d97969f1dd89f8133f58c9d374d23e9558caa2102182b4d87d9e`，冻结快照 `os-snapshot.json` 为 `1bec185c62c445656acaf3a667b14fa37a564fb19dc7cda37c00c800a367d45c`，同题比较 `paired-comparison.json` 为 `fcad7514815560e5716891917593ca7f60ec22fd7e9e053de321a714dcdc0842`。两项核验均无新增模型调用。
+
 #### OSBench 已复判负题的工具观察与最终选择
 
 从默认装配前 **94** 题的独立复判快照核对两道竞品独胜题。第 **35** 题的双方工具输出均包含文件字节数与实际磁盘占用。TypeScript 提交按字节换算的大小，原生对照提交磁盘占用并通过官方判分。第 **71** 题的双方均获得区分大小写和忽略大小写的日志计数。TypeScript 提交前者，原生对照提交后者并通过官方判分。两道题都能在候选最近的可见工具输出中找到判分接受的值。

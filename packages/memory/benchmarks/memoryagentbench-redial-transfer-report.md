@@ -407,6 +407,12 @@ TypeScript `1ab117a` 为 `relevant.section` 增加可显式启用的 `scoring = 
 
 另将这 **127** 道题与 [原生 BM25 的全量归档](#typescript-章节选材-200-题原生-bm25-结算) 对齐。开发轮换标签不同，完整题单摘要、逐题执行顺序、原生评分器、模型、预算及共享限流均一致。原生 BM25 在相同 **127** 道题的 Recall@5 为 **16.80%**，新候选相差 **−1.71** 个百分点（7 胜、108 平、12 负）。这是跨批次基础线，直接配对继续以同批 MemOS OSS 为准。零模型调用核对 `ts-redial-archived-bm25-milestone.ndrlajuF/verified.json` 的 SHA-256 为 `62fcbe1232bcbefa11f411f0fc195661c0f2e1df50a1952cdba5b41b0e2f53c3`，同目录 `compare-v2.py` 为 `fdd33f720a3913200f0248bc67ccf3948be7436460de0de0f95154c81d1ab384`。
 
+冻结前缀已独立复判至 **150/200** 题。前 **127** 道原始评分行和逐题作答归档保持一致，共复算 **300** 项原生判分，**150/150** 对有效。BM25 章节评分候选 `bff48fc` 的 Recall@5 为 **16.11%**，同期原生 MemOS OSS **14.67%**（**+1.44** 个百分点，14 胜、123 平、13 负）。同题旧章节候选 `72e8612` 在其 MemOS OSS 批次为 **13.78%**（新候选 **+2.33** 个百分点，12 胜、130 平、8 负）。
+
+同题归档原生 BM25 的 Recall@5 为 **15.22%**，新候选领先 **+0.89** 个百分点（12 胜、126 平、12 负）。三个批次的题序、模型、预算、原生判分和限流核验一致。旧章节候选在 MemOS OSS 和 BM25 两批的正文、选材摘要及交付证据 **150/150** 道相同，第 **128** 题分数分别为 **0** 和 **1**。两次作答均以 `stop` 结束。跨批次比较各自使用实际判分，同批对照仍为原生 MemOS OSS。
+
+回执目录 `ts-redial-bm25-section-milestone150.vMkn5Vlx` 的 `verified.json` SHA-256 为 `babfc82f03aea36e478cb72455b5130e17d661da0607446c8d948360eaa70896`，`matched.json` 为 `adce3084403e3d5740aa0e5d442b4bfa27f3433900b8c807f72422f0047ea142`，三批同题核对 `cross-run-comparison.json` 为 `aa4e10ad12dadb631d02e1035aaaff729ef25357d45fb2ac85aefeacfa49ed03`，复算脚本 `compare-v4.py` 为 `d2d58beac98b93ac047af93c9a1196eb294dabe0ddda34693b97edbd1280c6ef`。两项核验均无新增模型调用，完整 **200** 题继续评分。
+
 在此前 **115** 对原生复判中，章节选材的 **7** 道胜题与 **12** 道负题两臂均以 `stop` 结束。负题候选和原生对照的入模字符数中位数分别为 **47,658.5** 和 **47,936.5**。按逐题对比，原生对照在其中 **10/12** 题交付了更多正文。上下文长度与得分的关系仅限观察。分层回执 `ts-redial-memos-context-score-diagnostic-115.tbxvpuls/verified.json` SHA-256 为 `33ac17e601afbb9e417eb298d213353ccba78697de4ce8179e798807fc224d64`。
 
 另对这 **115** 道 ReDial 题和第二份 EventQA 历史的 **100** 道题逐字重建候选实际入模，从较早的证据条目开始统计后续条目内的精确重复。使用 **16** 个空白分隔词且至少 **128** 原文字符的连续匹配窗口，两份开发记录均未出现符合条件的跨条目重复。整条正文精确重复仅在 EventQA 的一题出现，共 **34** 字符。该零模型调用检查未见长片段重复占用预算，未将事后判分用于检测。复核 `ts-memory-delivery-duplicate-coverage.w7gyc4ze/verified.json` SHA-256 为 `42012e0a563f2fbe1de2dc3490a979f7a09250784b487c6393ec1d9798924f78`。
