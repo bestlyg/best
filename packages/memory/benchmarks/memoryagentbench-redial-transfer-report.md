@@ -389,9 +389,13 @@ EventQA 随原批次启动的复判器也因不支持 `--development-screen` 退
 
 24 用 TypeScript `4716239` 和 [查询窗口实验配置](../examples/configs/advanced_v2_query_window_rerank.toml) 装配同一个 `qwen38-27b@2.0.1`。只替换主重排节点，沿用共享 alime 和最多 160 份候选。每份长正文用原查询词定位最多 800 字符的连续原文，短正文仍按原格式评分。组装继续读取原始证据。回归检查了长文后段命中、无命中时的开头窗口、短文、评分次数和原始证据保留，24 的 Node 24.11.0 通过该回归。
 
-ReDial 与 EventQA 各冻结 `2027-W02/check-20` 的 **20** 道公开开发题，保持原生提示、Qwen 模型、各自原生 BM25 对照、48,000 字符／160 条预算和共享生成限流。控制器已核对实际装配与两套题单，等待既有长文短名单消融批次结算。该阶段暂无原生配对得分。
+ReDial 与 EventQA 各冻结 `2027-W02/check-20` 的 **20** 道公开开发题，保持原生提示、Qwen 模型、各自原生 BM25 对照、48,000 字符／160 条预算和共享生成限流。控制器已核对实际装配与两套题单，接续既有长文短名单消融批次执行。
 
 回执目录 `ts-query-window-check20.NOrGPEMU`。其中 `plan.json` SHA-256 为 `5835d5effe42e30edbb52ee00698cbfda33aa2980df2664be40acafbb8710a89`，`assembly-verified.json` 为 `24b658090a1698d5ff043b770e3d85294511ddb0e8d7590377fca905be42b54d`，远端回归 `remote-regression.log` 为 `105dca15d9fafc05174fac922b730945a977d60ef112c6b1a05d3ab9ab8827bf`。
+
+ReDial 已在 `2027-W02/check-20` 结算 **20/20** 对，两个臂的 **40** 项原生判分均已复算。查询窗口重排 Recall@5 **24.17%**，同批原生 BM25 **22.50%**（**+1.67** 个百分点，2 胜、15 平、3 负）。同题默认 TypeScript 装配为 **24.17%**，两轮得分逐题相同。BM25 交付、证据顺序及判分在两轮都逐题一致。查询窗口改变了 **5** 题的候选实际交付，候选正文中位数由 **819** 变为 **820** 字符。EventQA 的同一重排配置继续评分。
+
+原生 ReDial 回执 `ts-query-window-check20.NOrGPEMU/redial/redial.json` 的 SHA-256 为 `23303ea81e68c8f6e111ec60b23dd1bc54d35fc50e7b4d3758c334dbd50fe438`，同目录 `verified.json` 为 `51822ac34ad5f2c0b01c72651560447eb0ba4992c8233207b1e3ff745095eda2`。同题比较 `ts-query-window-redial-matched-dev.qm07qk76/verified.json` 为 `c40a1d37e3f1a6e6b150835f3f80a041c36325b83cfab053fb36cb2017462945`，无新增模型调用。
 
 ### TypeScript 向量摘录开发试验
 
