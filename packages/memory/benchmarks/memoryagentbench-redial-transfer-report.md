@@ -482,3 +482,10 @@ ReDial 的两个候选各完成 **20/20** 对独立复判。全文交付与向�
 同一冻结试验的 EventQA 全文交付臂已复判 **20/20** 对，候选和原生 BM25 各 **18/20**（1 胜、18 平、1 负）。复判 `ts-vector-projection-check20.do9RK270/eventqa-full/whole-source/verified.json` SHA-256 为 `e83922bd53862ffb7e94d8f218479b29d5882e36cfbacb2c5dc003a255d111d3`。
 
 EventQA 的向量摘录臂也已独立复判 **20/20** 对，原生 SubEM **15/20**，同批原生 BM25 **18/20**（1 胜、15 平、4 负，**−15.00** 个百分点）。与全文候选同题比较也是 **1 胜、15 平、4 负**。两种候选的 **20/20** 份入模正文均不同，字符中位数 **12,678.5→47,947.5**，证据条数中位数 **10.5→59**。20 份复用的原生 BM25 入模、答案和判分逐题一致，两种交付各复算 **40** 项原生判分。向量摘录复判 `ts-vector-projection-check20.do9RK270/eventqa-full/vector-ranges/verified.json` 的 SHA-256 为 `741901df3039916419226099c9d725d6b1804846ce06e969183c1280fea3806d`，联合核对 `ts-vector-projection-eventqa-joint-audit.jmsbv99e/verified.json` 为 `df54ed64611acdcfc8be1d04f40260300bd43ebb44bbd5a3671790d3c83179eb`，无新增模型调用。
+
+
+### 全文与片段共同命中时的交付试验
+
+TypeScript `recall.pipeline` 提供 `prefer_whole_source_matches`。只有同一来源版本有明确全文命中、且全文含首条渲染开销放得进请求预算时，才在片段投影前保留全文参加排序。仅有片段命中时沿用原区间。后续过滤、组装、来源撤回和允许列表仍走正常入口。回归覆盖全文、超预算片段、只有片段的来源和权限收窄。TypeScript **69** 项、Python／跨语言 **451** 项及 **80** 个子测试通过。
+
+在 `02f94dd` 的原向量摘录对照上回移植到 `b16b108`，24 比对实际装配，唯一配置变更为召回绑定的全文命中优先选项。EventQA、ReDial 分别沿用 `2027-W03/check-20` 的原 **20** 道开发题，以及已复判的原生 BM25 请求与判分。原生提示、模型、48,000 字符、160 条上限和共享限流沿用原试验。预检曾因复用臂多出的对照摘要字段退出，调整后仍逐题校验固定题序、对照原件摘要和其余冻结字段。重试 `ts-whole-source-match-check20-retry.IvZnbq8d/plan.json` 的 SHA-256 为 `6f8db5b10d591a98e33d752112b3b9c9d2af132c0cd8f102f38593dfff4d40f7`，装配 `assembly.json` 为 `3688a8bb72e109bf939008a5ca169740b6d14364bbeb93fd1822629f7a6f53f3`。EventQA 已开始评分，ReDial 按计划随后运行。

@@ -1,6 +1,6 @@
 import type { FactPathPlan } from "../facts.mjs";
 import type { FactResolver } from "../ports.mjs";
-import type { CandidateFusion } from "../fusion.mjs";
+import type { Candidate, CandidateFusion } from "../fusion.mjs";
 import { ReciprocalRankFusion } from "../fusion.mjs";
 import type { Chunker } from "../chunking.mjs";
 import {
@@ -1249,6 +1249,7 @@ export interface RecallPipelineOptions {
   supplementRanker?: Ranker;
   maxRounds?: number;
   candidateFactor?: number;
+  preferWholeSourceMatches?: boolean;
 }
 
 /** @internal A complete path read through the current recall scope and evidence policy. */
@@ -1341,7 +1342,7 @@ export class RecallPipeline {
   ): Promise<Evidence[]> {
     const cap = Math.max(100, request.limit * this.candidateFactor);
     const history: string[] = [request.query];
-    const allChannels: (readonly { ref: Ref; score: number; channel: string; spans?: readonly TextSpan[] }[])[] = [];
+    const allChannels: (readonly Candidate[])[] = [];
 
     if (transient.length) {
       allChannels.push(
@@ -1387,6 +1388,14 @@ export class RecallPipeline {
     const resolvedMap = new Map(resolved.map((e) => [refKey(e.ref), e]));
     const sourceLengths = new Map([...transient, ...resolved].map((item) =>
       [refKey(item.ref), item.text.length] as const));
+    const wholeMatches = new Set<string>();
+    if (this.options.preferWholeSourceMatches) {
+      for (const channel of allChannels) {
+        for (const hit of channel) {
+          if (!hit.spans?.length && isSource(hit.ref)) wholeMatches.add(refKey(hit.ref));
+        }
+      }
+    }
 
     let items: Evidence[] = [];
     for (const c of fused) {
@@ -1394,7 +1403,8 @@ export class RecallPipeline {
       const base = resolvedMap.get(key) ?? transientMap.get(key);
       if (!base) continue;
       let item: Evidence = { ...base, score: c.score };
-      if (c.spans?.length && isSource(item.ref)) {
+      if (c.spans?.length && isSource(item.ref) &&
+          !(wholeMatches.has(key) && request.cost(item, 0) <= request.budget)) {
         let boundaries: number[] | undefined;
         const spans = c.spans.map(({ startChar, endChar, offsetUnit }) => {
           const span = { startChar, endChar };

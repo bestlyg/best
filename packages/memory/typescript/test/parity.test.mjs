@@ -326,6 +326,59 @@ test("recall filters keep projected passages in original source coordinates", as
   await assert.rejects(crossesGap.run(request, async () => [source]), /unavailable source range/);
 });
 
+test("recall can keep an affordable whole-source match alongside oversized and passage-only matches", async () => {
+  const space = new SpaceRef("tenant", "whole-match");
+  const access = new AccessContext("tenant", "user", [space], [space]);
+  const text = ["Header. quartz note. End.", `${"x".repeat(44)}quartz entry`, "Prefix. quartz route"];
+  const sources = text.map((body, index) => ({
+    ref: new SourceRef(space, "inline", String(index), "1"), text: body, speaker: "user",
+  }));
+  const matchedText = ["quartz note", "quartz entry", "quartz route"];
+  const spans = text.map((body, index) => {
+    const from = body.indexOf(matchedText[index]);
+    return { startChar: from, endChar: from + matchedText[index].length };
+  });
+  const registry = builtinRegistry();
+  registry.register({ pluginId: "test.whole", port: "retriever", validate: (options) => options }, () => ({
+    async retrieve() {
+      return sources.slice(0, 2).map(({ ref }) => ({ ref, score: 1, channel: "lexical" }));
+    },
+  }));
+  registry.register({ pluginId: "test.passages", port: "retriever", validate: (options) => options }, () => ({
+    async retrieve() {
+      return sources.map(({ ref }, index) => ({ ref, score: 1, channel: "vector", spans: [spans[index]] }));
+    },
+  }));
+  const runtime = await new PluginRuntime(registry, [
+    { name: "whole", pluginId: "test.whole" },
+    { name: "passages", pluginId: "test.passages" },
+    {
+      name: "recall", pluginId: "recall.pipeline", options: { prefer_whole_source_matches: true },
+      dependencies: { retrievers: ["whole", "passages"] },
+    },
+  ]).start();
+  try {
+    const recallPipeline = runtime.get("recall", "recall");
+    await using engine = await new MemoryEngine({ recallPipeline }).start();
+    await engine.observe(access, space, sources, { waitFor: "indexed" });
+    const recall = (allowedRefs) => engine.recall(access, "quartz", 66, {
+      limit: 3, overhead: (item) => item.text === text[1] ? 11 : 1, allowedRefs,
+    });
+    const delivered = await recall();
+    assert.deepEqual(delivered.map((item) => item.text), [text[0], matchedText[1], matchedText[2]]);
+    assert.equal(delivered[0].spans, undefined);
+    assert.deepEqual(delivered[1].spans, [spans[1]]);
+    assert.deepEqual(delivered[2].spans, [spans[2]]);
+    assert.deepEqual((await recall([sources[2].ref])).map((item) => item.text), [matchedText[2]]);
+    await engine.observe(access, space, [{
+      ref: new SourceRef(space, "inline", "0", "2"), speaker: "user", withdrawn: true,
+    }], { waitFor: "indexed" });
+    assert.deepEqual((await recall()).map((item) => item.text), matchedText.slice(1));
+  } finally {
+    await runtime.close();
+  }
+});
+
 test("budget composition fits a ranked window inside an already projected source", async () => {
   const space = new SpaceRef("tenant", "fit-budget");
   const access = new AccessContext("tenant", "user", [space], [space]);

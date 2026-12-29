@@ -164,6 +164,8 @@ FactCon 262K 多跳的 TypeScript 事实路径离线复核在 24 完成。固定
 
 - TypeScript `02f94dd` 修复 Unicode 码点与 JavaScript 字符串下标混用造成的向量摘录错位。24 已核验只切换 `vector.options.project_matches` 并冻结 ReDial、EventQA 各 **20** 道公开开发题。全文与向量摘录沿用原生提示、模型、预算及共享限流，同一面板复用复判通过的原生 BM25 对照。ReDial 两种候选均已完成 **20/20** 对独立复判，Recall@5 均为 **24.17%**，低于该批复用的原生 BM25 **33.33%**。EventQA 两种交付均已复判 **20/20** 对。全文 **18/20**、向量摘录 **15/20**、复用的同批原生 BM25 **18/20**。摘录相对全文 **1 胜、15 平、4 负**，入模字符中位数由 **12,678.5** 增至 **47,947.5**。[配置与题单回执](benchmarks/memoryagentbench-redial-transfer-report.md#typescript-向量摘录开发试验)
 
+- TypeScript 召回新增全文命中优先选配。同一可见来源版本同时有全文和片段命中时，若全文含渲染开销可放入整次召回预算，就以全文参加排序。仅有片段命中或全文超过请求预算时仍保留片段。EventQA 与 ReDial 原冻结各 **20** 题的原生对照已通过装配预检，沿用同批 BM25 回执、题序、预算、提示和共享限流。EventQA 已开始评分。[装配与对照回执](benchmarks/memoryagentbench-redial-transfer-report.md#全文与片段共同命中时的交付试验)
+
 - TypeScript `bc47217` 修复多次段落筛选时的摘录坐标。后续筛选读取当前保留的原文区间，交付继续记录来源坐标。24 用 ReDial 和 EventQA 六份冻结公开开发历史的 **18** 条来源验证候选筛选、交付筛选和最终引用，全部通过。该回放只核对正文与坐标，模型调用数为零。[段落复放回执](benchmarks/monorepo-migration.md#typescript-多阶段段落筛选的原文坐标)
 
 - TypeScript 查询窗口重排选配（`4716239`）在 24 核对了实际装配。选配只改变主重排节点，评分使用每份长候选覆盖原查询词的最多 800 字符连续原文，组装使用原始证据。ReDial 和 EventQA 各冻结 **20** 道公开开发题，沿用同一原生提示、Qwen、共享限流和各自同批原生 BM25。ReDial **20/20** 对共同有效，Recall@5 **24.17% 对同批原生 BM25 22.50%**。同题默认装配也为 **24.17%**，逐题同分。EventQA **20/20** 对有效，SubEM **18/20 对同批原生 BM25 16/20**。同题默认装配也是 **18/20**，逐题同分。两项试验作为开发消融记录。[装配和题单回执](benchmarks/memoryagentbench-redial-transfer-report.md#typescript-查询窗口重排开发试验)

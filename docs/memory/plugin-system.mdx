@@ -58,6 +58,10 @@ print(",".join(config.eager_processors))
 
 > TypeScript 通过 `EngineConfig` 直接注入实现对象（如 `reranker`、`processors`、`fusion`），不共享 Python 插件 ID；详见[双语言自定义插件教程](./extensions)。
 
+### 在 TypeScript 中优先保留可容纳的全文
+
+在 `recall.pipeline` 的绑定选项中设置 `prefer_whole_source_matches = true`。同一来源版本同时有全文命中和片段命中时，若全文及首条渲染开销能放入请求预算，排序阶段使用全文。仅有片段命中或全文超出请求预算时，仍使用命中区间。后续过滤和组装继续核对来源范围、实际位置费用与总预算。该选项默认关闭。
+
 ### 在 TypeScript 中按完整事实路径召回
 
 已有结构化事实时，宿主可将 `fact.path.recall` 设为召回入口，将常规管线接到 `delegate`，同时绑定 `fact.reader` 和 `fact.question`。在 `fact.question` 里配置 `predicates`，键名对应已入库的谓词，值描述关系及其正常方向。规划阶段使用本次查询与这份词表。未配置词表时沿用常规召回。

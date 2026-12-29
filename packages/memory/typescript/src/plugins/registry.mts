@@ -2202,6 +2202,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
           supplementRanker: deps.supplement_ranker as Ranker | undefined,
           maxRounds: opt<number>(cfg, "max_rounds", 1),
           candidateFactor: opt<number>(cfg, "candidate_factor", 4),
+          preferWholeSourceMatches: opt<boolean>(cfg, "prefer_whole_source_matches", false),
         }),
     )
     .register(
