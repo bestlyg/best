@@ -20,6 +20,10 @@ from prepare_agentbench_os_panel import freeze_panel
 from smoke import digest
 
 
+# The preceding standalone replayer checked the same native transitions and rewards.
+ORIGINAL_REPLAY_SHA = "8d0773a667d7a38d1ea95c8a581e33f6ae29a648a563fcb7e807cde226edb880"
+
+
 class ReplayShellSession(ShellToolSession):
     """只重放本轮保存的助手动作，用户、工具结果和判分由环境重新给出。"""
 
@@ -69,6 +73,51 @@ def verify_sequence(selected, rows, *, completed_prefix):
         raise ValueError("Shell receipt differs from its frozen development sequence")
 
 
+def load_verified_prefix(receipt_path, audit_path, receipt):
+    """Reuse an unchanged prefix with a matching independent replay receipt."""
+    raw_prefix = receipt_path.read_bytes()
+    prefix = json.loads(raw_prefix)
+    audit = json.loads(audit_path.read_bytes())
+    protocol = receipt["protocol"]
+    prior_rows = prefix["rows"]
+    attempted = len(prior_rows)
+    if (prefix["protocol"] != protocol or not 0 < attempted < len(receipt["rows"])
+            or prior_rows != receipt["rows"][:attempted]):
+        raise ValueError("Prior OS receipt is not a prefix of the same frozen run")
+    verify_sequence(protocol["panel"], prior_rows, completed_prefix=True)
+    if (audit.get("receipt_sha256") != sha256(raw_prefix).hexdigest()
+            or audit.get("replay_sha256") not in (ORIGINAL_REPLAY_SHA, digest(Path(__file__)))
+            or audit.get("completed_prefix") is not True or audit.get("attempted") != attempted
+            or audit.get("planned") != len(protocol["panel"])):
+        raise ValueError("Prior OS audit does not verify the supplied prefix")
+
+    counts = Counter(verified_arms=0, exact_trace_arms=0, actions=0, ungraded=0, valid=0)
+    graded = set()
+    for row in prior_rows:
+        for name, arm in row["arms"].items():
+            if type(arm["correct"]) is bool:
+                graded.add((row["index"], name))
+                counts["verified_arms"] += 1
+                counts["actions"] += sum(message["role"] == "assistant" for message in row["traces"][name])
+            else:
+                counts["ungraded"] += 1
+        if all(type(arm["correct"]) is bool for arm in row["arms"].values()):
+            counts["valid"] += 1
+            counts.update({name: int(arm["correct"]) for name, arm in row["arms"].items()})
+    changed = audit["changed_arms"]
+    changed_keys = {(arm["index"], arm["arm"]) for arm in changed}
+    if len(changed_keys) != len(changed) or not changed_keys <= graded:
+        raise ValueError("Prior OS audit has unexpected changed observations")
+    counts["exact_trace_arms"] = counts["verified_arms"] - len(changed)
+    if any(audit.get(key) != value for key, value in counts.items()):
+        raise ValueError("Prior OS audit totals differ from the recorded prefix")
+    provenance = {
+        "attempted": attempted, "receipt_sha256": audit["receipt_sha256"],
+        "audit_sha256": digest(audit_path), "verified_arms": counts["verified_arms"], "actions": counts["actions"],
+    }
+    return counts, changed, provenance
+
+
 def verify(args, receipt):
     """复核固定开发题序和当前实际加载的原生环境。"""
     p = receipt["protocol"]
@@ -84,6 +133,12 @@ def verify(args, receipt):
         raise ValueError("Shell receipt differs from its frozen development sequence")
     completed_prefix = getattr(args, "completed_prefix", False)
     verify_sequence(p["panel"], rows, completed_prefix=completed_prefix)
+    counts = Counter(verified_arms=0, exact_trace_arms=0, actions=0, ungraded=0, valid=0)
+    changed_arms = []
+    prior = None
+    if prefix := getattr(args, "reuse_prefix", None):
+        counts, changed_arms, prior = load_verified_prefix(*prefix, receipt)
+    start = prior["attempted"] if prior else 0
     runner = Path(sys.modules["official_os_interaction"].__file__)
     if (digest(runner) != p["harness_sha"]
             or any(digest(runner.with_name(name)) != expected for name, expected in p["adapters"].items())):
@@ -116,11 +171,9 @@ def verify(args, receipt):
     from agentrl.worker.typings import SampleStatus
 
     logging.disable(logging.CRITICAL)
-    counts = Counter(verified_arms=0, exact_trace_arms=0, actions=0, ungraded=0, valid=0)
-    changed_arms = []
     with asyncio.Runner() as runtime:
         try:
-            for row in rows:
+            for row in rows[start:]:
                 graded = True
                 for name, arm in row["arms"].items():
                     if type(arm["correct"]) is not bool:
@@ -150,6 +203,9 @@ def verify(args, receipt):
         finally:
             runtime.run(close_controller(controller))
     report = {**counts, "attempted": len(rows), "auxiliary_receipts": calls, "changed_arms": changed_arms}
+    if prior:
+        report.update(reused_prefix=prior, replayed_arms=counts["verified_arms"] - prior["verified_arms"],
+                      replayed_actions=counts["actions"] - prior["actions"])
     if completed_prefix:
         pairs = [(row["arms"]["best_memory"]["correct"], row["arms"][baseline]["correct"]) for row in rows]
         valid = [(candidate, control) for candidate, control in pairs if type(candidate) is type(control) is bool]
@@ -166,6 +222,8 @@ def main():
         parser.add_argument(f"--{name}", required=True, type=Path)
     parser.add_argument("--completed-prefix", action="store_true",
                         help="Replay the nonempty recorded prefix of the frozen development panel")
+    parser.add_argument("--reuse-prefix", type=Path, nargs=2, metavar=("RECEIPT", "AUDIT"),
+                        help="Reuse a previously audited unchanged prefix of the same development run")
     args = parser.parse_args()
     if args.output.exists():
         parser.error("Expected a new report path")

@@ -4339,6 +4339,37 @@ class EvaluationTierTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "frozen development sequence"):
             verify_sequence(panel, prefix, completed_prefix=False)
 
+    def test_os_native_replay_reuses_only_an_unchanged_verified_prefix(self):
+        from hashlib import sha256
+        from replay_os_interaction import ORIGINAL_REPLAY_SHA, load_verified_prefix
+
+        protocol = {"panel": [7, 8], "split": "dev", "baseline": "skill_nudge_stream_icl"}
+        row = {"index": 7, "arms": {"best_memory": {"correct": True}, "skill_nudge_stream_icl": {"correct": False}},
+               "traces": {"best_memory": [{"role": "assistant"}],
+                          "skill_nudge_stream_icl": [{"role": "assistant"}, {"role": "assistant"}]}}
+        current = {"protocol": protocol, "rows": [row, {"index": 8}]}
+        with TemporaryDirectory() as directory:
+            prefix = Path(directory) / "snapshot.json"
+            audit = Path(directory) / "verified.json"
+            prefix.write_text(json.dumps({"protocol": protocol, "rows": [row]}))
+            previous = {"receipt_sha256": sha256(prefix.read_bytes()).hexdigest(), "replay_sha256": ORIGINAL_REPLAY_SHA,
+                        "completed_prefix": True, "attempted": 1, "planned": 2, "verified_arms": 2,
+                        "exact_trace_arms": 1, "actions": 3, "ungraded": 0, "valid": 1, "best_memory": 1,
+                        "skill_nudge_stream_icl": 0, "changed_arms": [{"index": 7, "arm": "best_memory"}]}
+            audit.write_text(json.dumps(previous))
+            counts, changed, reuse = load_verified_prefix(prefix, audit, current)
+            self.assertEqual(counts["actions"], 3)
+            self.assertEqual(changed, previous["changed_arms"])
+            self.assertEqual(reuse["attempted"], 1)
+            changed_row = {**row, "traces": {**row["traces"], "best_memory": []}}
+            with self.assertRaisesRegex(ValueError, "same frozen run"):
+                load_verified_prefix(prefix, audit, {**current, "rows": [changed_row, {"index": 8}]})
+            for change in ({"actions": 4}, {"replay_sha256": "wrong"}, {"receipt_sha256": "wrong"},
+                           {"changed_arms": [{"index": 8, "arm": "best_memory"}]}):
+                audit.write_text(json.dumps({**previous, **change}))
+                with self.subTest(change=change), self.assertRaisesRegex(ValueError, "Prior OS audit"):
+                    load_verified_prefix(prefix, audit, current)
+
     """抽样、缓存和正式验收必须彼此隔离。"""
 
     def test_release_stage_keeps_full_development_scope_and_requires_frozen_controls(self):
