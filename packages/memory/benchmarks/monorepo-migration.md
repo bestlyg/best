@@ -757,6 +757,16 @@ MemoryAgentBench 的 `--completed-prefix` 复判保留原评分窗口并验证�
 
 第 **12** 题的原生 MemOS OSS 通过形成前存储探针，写入 **22** 条原文期间保存 **46** 份生成和 **185** 份辅助模型收件，随后遇到 `ReadTimeout`。单题原生取证已在 `ts-infbench-window12-native-timeout.w2ZrZNMd` 启动，沿用实际取证提交 `8a599b1`、MemOS OSS 2.0.36、原镜像和共享生成限流，核对原工作进程契约后进入形成。前两次预检因队列声明提交、基础检出与实际取证提交不同而退出，退出时均未发起模型请求。新计划分别绑定三者和实际入口源码。补跑 `plan.json` 的 SHA-256 为 `17232d030e01f2ca1cb7c7afa540a134100e4416bb4beb3f22ec61c25186f746`，`worker-contract.json` 为 `43b4b3a326b77763ca4425a9dfc67f68d82d8af0100127b7a516016475ec9a7b`。
 
+#### InfBench 按字符预算组织摘要分组
+
+当来源条数已达标而正文仍过长时，按条数分组会频繁合并两个相邻节点。TypeScript 选配 `groupByCharacterBudget` 用交付字符量与字符上限共同确定每轮分组宽度，同时继续核对相邻顺序、访问范围、每次生成前的精确来源和最大输入。评估入口通过 `--summary-group-by-character-budget` 记录装配，摘要请求模板及预算沿用原协议。
+
+24 在第 **9–11** 题的三份冻结公开开发历史上，使用固定合成摘要比较默认分组和字符预算分组。每份历史的完整来源依次为 **62、131、89** 个原始分块。摘要请求数分别 **30→6、65→13、83→9**，合计 **178→28**。最大单次输入由 **66,357** 增至 **179,583** 字符，在既有 **180,000** 字符容量内。两种分组均通过完整来源链和交付预算核验，复放无模型调用。真实作答质量及端到端时延继续用原生配对衡量。
+
+主线试验提交 `4f88e46` 和基于 InfBench 冻结引擎的回移植 `50915e4` 得到一致回放结果。24 的原件 `ts-infbench-summary-character-replay.gB7KGs6v/verified.json` SHA-256 为 `8ffda8770b90c33798a70c3d40261f9a0f821d659ddc64deb3bbc75861c394b2`，回移植复核 `ts-infbench-frozen-character-candidate.XzgvfHpZ/verified.json` 为 `0ff5ba32912e6f8f65ec4634e66efd1d5c988114cf7717c326defbdc78347552`。本地 TypeScript **57** 项测试、Python SDK 和跨端集成 **451** 项测试（含 **80** 项子测试）及 MemoryAgentBench **21** 项评估测试通过。
+
+原生配对队列 `ts-infbench-native-character-13-15.VdMLequv` 固定原 `2026-W53/dev-pool` 的第 **13–15** 题。默认分组和字符预算分组均使用同一冻结 TypeScript 检出，按相同题序分别和原生 MemOS OSS 配对。原生检索收件、提示、模型、官方判分、交付预算和共享生成限流沿用原协议。两种分组的运行先后按题序交替。控制器已确认启动，等待第 **13** 题原生检索。其 `plan.json` SHA-256 为 `b300fb7abda86215b4fb08f9cad89b260195c27469279ed2a3eef73d0c4ab2bb`。
+
 #### InfBench 首题形成恢复
 
 原冻结首题在 TypeScript `c78836a` 的原生对照中登记为形成失败。用同一分块依赖和保存的 **88** 个摘要请求及响应离线复放，复现了来源顺序校验错误。SDK 读取证据时先提供节点直接引用的来源，再提供父节点派生的来源。摘要合并跨越原始块和已形成摘要节点时，节点内的来源遍历顺序可偏离原始输入顺序。
