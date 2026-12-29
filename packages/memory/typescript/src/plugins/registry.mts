@@ -1962,6 +1962,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
           maxCandidates: opt<number | undefined>(cfg, "max_candidates", undefined),
           batchSize: opt<number | undefined>(cfg, "batch_size", undefined),
           timeoutSeconds: opt<number | undefined>(cfg, "timeout_seconds", undefined),
+          queryWindowChars: opt<number | undefined>(cfg, "query_window_chars", undefined),
         }),
     )
     .register(

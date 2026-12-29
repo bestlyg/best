@@ -1,0 +1,9 @@
+[bindings.ranker]
+plugin_id = "cross_encoder.rank"
+
+[bindings.ranker.options]
+max_candidates = 160
+query_window_chars = 800
+
+[bindings.ranker.dependencies]
+scorer = "passage_scorer"

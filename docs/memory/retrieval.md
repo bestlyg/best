@@ -60,6 +60,8 @@ TypeScript 向量后端可通过 `maxChunksPerRef` 声明单版本的分块上�
 
 TypeScript 的 [`source_projection.compose`](./plugins/source_projection-compose) 可配置 `global_lineage_rank = true`。启用后，派生证据使用去重后总序中的名次计算来源加分。默认使用派生证据内部的名次。原话的直接相关性仍按原话内部的名次计入，来源加分要求派生引文被当前可交付区间覆盖。
 
+TypeScript 的 [`cross_encoder.rank`](./plugins/cross_encoder-rank) 可通过 `query_window_chars` 限定重排器看到的每份候选正文长度。长正文优先使用覆盖查询词的连续原文窗口。没有查询词命中时使用开头。每份候选提交一次评分，后续组装仍使用原始证据及引用。省略该项时，重排器接收完整的候选正文。
+
 ## 排查退化顺序
 
 固定题单、版本、授权、模型与预算，每次只换一个环节，依次检查：① 正确依据是否进入候选 → ② 选片与组装是否裁掉关键否定词或时间 → ③ 同正文下模型作答是否稳定。

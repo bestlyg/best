@@ -1316,15 +1316,25 @@ export interface CrossEncoderRankOptions {
   batchSize?: number;
   batchMaxChars?: number;
   timeoutSeconds?: number;
+  queryWindowChars?: number;
   contextStore?: SQLiteSemanticStore;
   contextRadius?: number;
 }
 
 export class CrossEncoderRanker implements Ranker {
+  private readonly queryWindow?: { width: number; locator: TermWindowLocator };
+
   constructor(
     readonly scorer: PairScorer,
     readonly options: CrossEncoderRankOptions = {},
-  ) {}
+  ) {
+    if (options.queryWindowChars !== undefined) {
+      this.queryWindow = {
+        width: positive(options.queryWindowChars),
+        locator: new TermWindowLocator(),
+      };
+    }
+  }
 
   async rank(
     query: string,
@@ -1338,7 +1348,22 @@ export class CrossEncoderRanker implements Ranker {
     const tail = ordered.slice(maxCandidates);
     if (!head.length) return [];
 
-    const texts = head.map((item) => scoringText(item));
+    const queryWindow = this.queryWindow;
+    let texts: string[];
+    if (queryWindow) {
+      const { width, locator } = queryWindow;
+      const weights = new Map(terms(query).map((term) => [term, 1]));
+      texts = head.map((item) => {
+        if (item.text.length <= width) return scoringText(item);
+        const [span] = locator.locate(item.text, weights, { width, overlap: 0, limit: 1 });
+        const window = item.text
+          .slice(span?.startChar ?? 0, span?.endChar ?? width)
+          .replace(/^[\uDC00-\uDFFF]|[\uD800-\uDBFF]$/gu, "");
+        return scoringText({ ...item, text: window });
+      });
+    } else {
+      texts = head.map(scoringText);
+    }
     const batchSize = this.options.batchSize ?? texts.length;
     const deadline = this.options.timeoutSeconds
       ? Date.now() + this.options.timeoutSeconds * 1000

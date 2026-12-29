@@ -154,6 +154,49 @@ test("source projection can discount late lineage using its global rank", async 
   assert.equal(selected[1], derived);
 });
 
+test("query-window cross-encoder scores late matches and returns the original evidence", async (t) => {
+  const space = new SpaceRef("tenant", "archive");
+  const texts = [
+    "background ".repeat(14) + "start",
+    "history ".repeat(14) + "rare cedar leaf is growing near the bridge.",
+    "brief entry",
+  ];
+  const sources = texts.map((text, i) => {
+    const ref = new SourceRef(space, "inline", String(i), "1");
+    return { ref, text, title: "", subject: "user", speaker: "user", score: 3 - i, sources: [ref] };
+  });
+  const calls = [];
+  const registry = builtinRegistry().register(
+    { pluginId: "recorded.scorer", port: "scorer", validate: (raw) => raw },
+    () => ({
+      async score(query, documents) {
+        calls.push({ query, documents });
+        return documents.map((doc) => doc.includes("rare cedar") ? 1 : 0);
+      },
+    }),
+  );
+  const runtime = await new PluginRuntime(registry, [
+    { name: "scorer", pluginId: "recorded.scorer" },
+    {
+      name: "ranker", pluginId: "cross_encoder.rank",
+      options: { max_candidates: 3, query_window_chars: 32 },
+      dependencies: { scorer: "scorer" },
+    },
+  ]).start();
+  t.after(() => runtime.close());
+  const picked = await runtime.get("ranker", "ranker").rank("rare cedar", sources);
+  const metadata = "user\nuser\n\n";
+  assert.equal(calls[0].query, "rare cedar");
+  assert.equal(calls[0].documents.length, sources.length);
+  assert.equal(calls[0].documents[0], metadata + texts[0].slice(0, 32));
+  assert.ok(calls[0].documents[1].startsWith(metadata));
+  assert.ok(calls[0].documents[1].includes("rare cedar"));
+  assert.ok(calls[0].documents[1].length <= metadata.length + 32);
+  assert.equal(calls[0].documents[2], metadata + texts[2]);
+  assert.deepEqual(picked, [sources[1], sources[0], sources[2]]);
+  assert.equal(picked[0], sources[1]);
+});
+
 test("BM25 LexicalRetriever and VectorIndex + RecallPipeline work end-to-end", async (t) => {
   const store = new SQLiteSemanticStore();
   t.after(() => store.close());
