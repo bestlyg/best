@@ -1064,6 +1064,8 @@ OSBench 已复判的 **55** 条轨迹对应 **148** 条实际工具观察。技�
 
 实际 SDK 回执 `ts-action-trace-spare-observation-sdk.loaaUrLH/result.jsonl` SHA-256 为 `36c2b9af19156dc92472189980f9cf7a578b1f03ad52648178445749b9d884bd`。SDK 回归 **66** 项 TypeScript、**451** 项 Python／跨语言测试和 **80** 个子测试通过。
 
+冻结回移植 `bf0ff2d` 在 24 启动 **20** 局原生配对。采用既有 `uniform-48k-reflection-public-v1` 连续开发题序，与用于离线回放的 **120** 局无场景交集，两臂从空状态开始，沿用原生 SkillNudge + streamICL、原生提示与共享生成限流。该候选搭配末步保留启用剩余预算选项。运行计划 `ts-alfworld-spare-observation.ejAblnZc/plan.json` SHA-256 为 `18a142043fec0c78c69842534c55fe5b09a5be75d71e0d0a1da0363bfe64d0a6`，题序 SHA-256 为 `b54f0620dff56ae47ee4ecb67d2787a65b4db99f901f0fca4f31d5d555d585c0`。成绩待原生配对与独立复判。
+
 ### TypeScript DBBench 开发前缀独立复核（2026-12-28）
 
 24 上以 `ecb9f19` 的 TypeScript 内置 `qwen38-27b@2.0.1` 运行冻结的 151 题公开开发序列。独立 MySQL 重放已审计先落盘的 **137/137** 个共同有效配对，涵盖 **274** 条轨迹、**1,126** 次动作和 **845** 条执行收件。候选 **106/137（77.37%）**，同批原生 SkillNudge + streamICL **102/137（74.45%）**，差 **+2.92 个百分点**，逐题 **8 胜、125 平、4 负**。下节记录同一序列的全量结算。
