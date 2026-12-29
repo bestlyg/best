@@ -7,6 +7,7 @@ from best_memory import AccessContext, MemoryRef, Source, SourceRef, SpaceRef, c
 from best_memory.models import identity
 from best_memory.plugins.consolidation import BalancedGrouping, SummaryConfig, TreeConsolidator
 from best_memory.ports import Model
+from generation_transport import GENERATION_TRANSPORT
 from omni_dialogue import atomic_json, digest
 from ts_candidate import TsBestMemoryApp
 
@@ -25,7 +26,8 @@ def tree_protocol(model, arms):
     protocol = {"grouping": {arm: TREE_PROFILES[arm] for arm in arms if arm in TREE_PROFILES},
             "expand_to_budget": {arm: arm == DETAIL_TREE for arm in arms if arm in TREE_PROFILES},
             "reuse": "case-request-sha256-v1", "generation": f"{model}:ordered-v1", "fanout": 12, "max_input_chars": 180000,
-            "max_tokens": 1024, "adapter_sha": digest(Path(__file__))}
+            "max_tokens": 1024, "generation_transport": GENERATION_TRANSPORT,
+            "adapter_sha": digest(Path(__file__))}
     if set(arms).intersection(TS_TREE_PROFILES):
         protocol["typescript"] = {
             "preset": "default",
