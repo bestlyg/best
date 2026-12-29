@@ -1224,6 +1224,10 @@ OSBench 已复判的 **55** 条轨迹对应 **148** 条实际工具观察。技�
 
 剩余观察预算试验复判至 **17/20** 局，前 **16** 局原始记录逐条一致，第 **17** 局两臂均通过。**17/17** 对有效，TypeScript **14/17（82.35%）**，同批原生 SkillNudge + streamICL **16/17（94.12%）**，相差 **−11.76** 个百分点（0 胜、15 平、2 负）。累计复核 **198** 条候选工具执行收件，零新增模型调用。回执 `ts-alfworld-spare-observation-audit-after16.B5AAg7o9/spare-observation/verified.json` 的 SHA-256 为 `f4857a02efd9482783bf2fc8b970f33fe825ef10e21fc12d6ba11a18cc9d6f78`，原始快照为 `c5be3932c28e22b46856356e321ad6ad61fb384ee370ee0143bff97f2bf45031`。
 
+剩余观察预算试验已完成 **20/20** 局独立复判，全部共同有效。前 **17** 局的原始记录和复判行逐条一致，新增两局两臂均通过，最后一局仅 TypeScript 通过。TypeScript `bf0ff2d` **17/20（85.00%）**，同批原生 SkillNudge + streamICL **18/20（90.00%）**（**−5.00** 个百分点，1 胜、17 平、2 负）。原生环境复核 **226** 条候选工具执行收件。
+
+原生目录 `ts-alfworld-spare-observation.ejAblnZc` 中，`independent-native.json` SHA-256 为 `85dfd6372a5e1a3da3319a4f4a0ed8d8da5d0ab5a3cb2e188fb02e02eb1e73ab`，原始 `run/alfworld.json` 为 `30ee52e67041256de3f41d0aaac2e6fad810d7d1acd42674b2bce808d37ea88f`。
+
 短观察留下的字符现在会继续补给之前截短的观察，仍按原轨迹顺序交付相同工具输出的正文前缀。正常技能形成入口的回归用例在原实现只交付 **166/200** 字符，修复后交付 **200/200** 字符。TypeScript **68** 项、Python／跨语言 **451** 项和 **80** 个子测试通过。
 
 24 用同一 TypeScript 回放入口复用上一轮已核验的 **120** 条 ALFWorld 和 **55** 条 OSBench 开发轨迹，原配置仍为每条轨迹 **2400** 字符、每条观察 **160** 字符。ALFWorld 在默认动作选择下补齐 **20** 条轨迹中 **30** 条观察的 **155** 个原文字符。搭配末步保留时，**20** 条轨迹中 **31** 条观察多交付 **160** 个原文字符，仍交付 **1133** 步和 **120/120** 条末步观察。OSBench 两种动作选择均逐轨迹一致。回执 `ts-action-trace-unused-spare-replay.c4ZbfNpC/result.jsonl` 的 SHA-256 为 `3cce33622cfbc1aa5d486a79ac80df8c83bc136e14a06fdf6423ce4994164353`。
