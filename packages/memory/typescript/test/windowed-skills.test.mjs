@@ -267,3 +267,73 @@ test("active skill ordering uses indexed body terms with inline and file-backed 
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("windowed skills can retain the terminal observation within the trace budget", async () => {
+  for (const retainTraceTail of [false, true]) {
+    const store = new SQLiteSemanticStore(":memory:");
+    let prompt;
+    const model = {
+      async completeJson(_instructions, input) {
+        prompt = input;
+        return { failure_audit: "", skills: [] };
+      },
+    };
+    const maxTraceChars = 300;
+    const processor = new WindowedActionSkillProcessor(model, {
+      windowSize: 2,
+      maxTraceChars,
+      retainTraceTail,
+    });
+    const engine = new MemoryEngine({ store, processors: { skills: processor } });
+    await engine.start();
+    try {
+      const space = new SpaceRef("t", "s");
+      const access = new AccessContext("t", "u", [space], [space]);
+      for (let trace = 1; trace <= 2; trace++) {
+        const messages = [];
+        const add = (speaker, message) => {
+          const ref = new SourceRef(space, "inline", `trace-${trace}-${messages.length}`, "1");
+          messages.push({ ref, speaker, text: JSON.stringify({ role: speaker, ...message }) });
+          return ref;
+        };
+        add("user", { content: `Check station ${trace}` });
+        const observations = [];
+        const steps = trace === 1 ? 1 : 12;
+        for (let step = 1; step <= steps; step++) {
+          const id = `call-${step}`;
+          add("assistant", {
+            tool_calls: [{ id, function: { name: "inspect", arguments: JSON.stringify({ step }) } }],
+          });
+          observations.push(add("tool", {
+            tool_call_id: id,
+            content: step === steps ? `Terminal observation ${trace}` : `Intermediate result ${step}`,
+          }));
+        }
+        await engine.observe(access, space, messages);
+        await recordActionTrace(engine, access, messages.map(({ ref }) => ref), {
+          feedback: { executionId: `execution-${trace}`, succeeded: trace === 1, observations: [] },
+          executionReceipts: observations,
+        });
+      }
+
+      await engine.runProcessor(access, space, "skills");
+      assert.match(prompt, /  1\. inspect\({"step":1}\) -> Terminal observation 1/);
+      const longTrace = prompt.match(/outcome=failed \| steps=12[^\n]*\n(?:  [^\n]*\n?)*/)?.[0].trimEnd();
+      assert.ok(longTrace);
+      assert.ok(longTrace.length <= maxTraceChars);
+      assert.match(longTrace, /  1\. inspect/);
+      if (retainTraceTail) {
+        const numbers = Array.from(longTrace.matchAll(/^  (\d+)\./gm), (match) => Number(match[1]));
+        assert.deepEqual(numbers, [...new Set(numbers)].sort((a, b) => a - b));
+        assert.ok(longTrace.includes(`(${12 - numbers.length} steps omitted)`));
+        assert.match(longTrace, /  12\. inspect\({"step":12}\) -> Terminal observation 2$/);
+      } else {
+        assert.doesNotMatch(longTrace, /Terminal observation 2/);
+        assert.match(longTrace, /more steps/);
+      }
+    } finally {
+      await engine.close();
+      store.close();
+    }
+  }
+});

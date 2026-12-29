@@ -532,6 +532,7 @@ export interface WindowedActionSkillOptions {
   maxObservationChars?: number;
   maxSkillChars?: number;
   requireOutcome?: boolean;
+  retainTraceTail?: boolean;
 }
 
 export class WindowedActionSkillProcessor implements SpaceProcessor {
@@ -541,6 +542,7 @@ export class WindowedActionSkillProcessor implements SpaceProcessor {
   readonly maxObservationChars: number;
   readonly maxSkillChars: number;
   readonly requireOutcome: boolean;
+  readonly retainTraceTail: boolean;
 
   constructor(
     readonly model: Model,
@@ -552,6 +554,7 @@ export class WindowedActionSkillProcessor implements SpaceProcessor {
     this.maxObservationChars = Math.max(20, Math.trunc(options.maxObservationChars ?? 140));
     this.maxSkillChars = Math.max(100, Math.trunc(options.maxSkillChars ?? 900));
     this.requireOutcome = options.requireOutcome ?? true;
+    this.retainTraceTail = options.retainTraceTail ?? false;
   }
 
   process(): Revision[] {
@@ -653,7 +656,12 @@ export class WindowedActionSkillProcessor implements SpaceProcessor {
       }
     }
 
-    const lines = [`outcome=${outcome} | steps=${actions.length} | task=${request}`];
+    const header = `outcome=${outcome} | steps=${actions.length} | task=${request}`;
+    const stepLine = (index: number, action: string) => {
+      const observation = obsTexts.get(index);
+      return `  ${index + 1}. ${action}${observation ? ` -> ${observation}` : ""}`;
+    };
+    const lines = [header];
     let repeatCount = 0;
     let prevAct: string | null = null;
     let truncated = false;
@@ -661,22 +669,66 @@ export class WindowedActionSkillProcessor implements SpaceProcessor {
       const actStr = formatObservedAction(actions[idx]);
       if (actStr === prevAct) repeatCount++;
       prevAct = actStr;
-      const obs = obsTexts.get(idx) ?? "";
-      const stepLine = `  ${idx + 1}. ${actStr}${obs ? ` -> ${obs}` : ""}`;
+      const step = stepLine(idx, actStr);
       const currentLen = lines.reduce((sum, x) => sum + x.length + 1, 0);
-      if (currentLen + stepLine.length + 40 > this.maxTraceChars) {
+      if (currentLen + step.length + 40 > this.maxTraceChars) {
+        if (this.retainTraceTail) {
+          return this.summarizeTraceEnds(
+            header,
+            actions.length,
+            (index) => stepLine(index, formatObservedAction(actions[index])),
+          );
+        }
         lines.push(
           `  ... (${actions.length - idx} more steps; consecutive_repeats=${repeatCount})`,
         );
         truncated = true;
         break;
       }
-      lines.push(stepLine);
+      lines.push(step);
     }
     if (!truncated && repeatCount > 0) {
       lines.push(`  [consecutive_repeated_actions=${repeatCount}]`);
     }
     return lines.join(NL).slice(0, this.maxTraceChars);
+  }
+
+  private summarizeTraceEnds(
+    header: string,
+    steps: number,
+    renderStep: (index: number) => string,
+  ): string {
+    const heading = clipText(header, Math.floor(this.maxTraceChars / 2));
+    const omitted = (count: number) => `  ... (${count} steps omitted)`;
+    let remaining = this.maxTraceChars - heading.length - omitted(steps).length - 2;
+    const last = renderStep(steps - 1);
+    const finalStep = last.length <= remaining
+      ? last
+      : `${last.slice(0, remaining - 1).trimEnd()}…`;
+    const tail = [finalStep];
+    remaining -= finalStep.length;
+
+    const head = [];
+    let headBudget = Math.floor((remaining + finalStep.length) / 2);
+    while (head.length + tail.length < steps) {
+      const first = renderStep(head.length);
+      const cost = first.length + 1;
+      if (cost > headBudget || cost > remaining) break;
+      head.push(first);
+      remaining -= cost;
+      headBudget -= cost;
+    }
+
+    while (head.length + tail.length < steps) {
+      const previous = renderStep(steps - tail.length - 1);
+      const cost = previous.length + 1;
+      if (cost > remaining) break;
+      tail.push(previous);
+      remaining -= cost;
+    }
+
+    const skipped = steps - head.length - tail.length;
+    return [heading, ...head, ...(skipped ? [omitted(skipped)] : []), ...tail.reverse()].join(NL);
   }
 
   private async buildPrompt(
