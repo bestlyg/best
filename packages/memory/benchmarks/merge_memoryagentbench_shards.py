@@ -332,10 +332,14 @@ def regrade(protocol, rows, upstream, config_path, dataset, *, planning_audit=No
     ):
         raise ValueError("Unexpected configured delivery capture protocol")
     archived_presence = presence is not None and local_receipt is not None and CONFIGURED in protocol["arms"]
+    captured_memos_presence = (presence is not None and MEMOS in protocol["arms"]
+                               and set(protocol["arms"]) == {MEMOS, CONFIGURED}
+                               and capture == PUBLIC_CANDIDATE_DELIVERY)
+    replayed_presence = archived_presence or captured_memos_presence
     if presence is not None and (protocol["split"] != "dev" or metric != "substring_exact_match"
                                  or protocol.get("evidence_ranges") != "source-chars-v1"
-                                 or MEMOS in protocol["arms"]
-                                 or (not archived_presence and {CONFIGURED, AGENTMEMORY}.intersection(protocol["arms"]))):
+                                 or (MEMOS in protocol["arms"] and not captured_memos_presence)
+                                 or (not replayed_presence and {CONFIGURED, AGENTMEMORY}.intersection(protocol["arms"]))):
         raise ValueError("Reference diagnostics require development substring scoring and replayable delivery")
     config, cases, official = verified_inputs(protocol, upstream, config_path, dataset)
     if completed_prefix:
@@ -398,7 +402,7 @@ def regrade(protocol, rows, upstream, config_path, dataset, *, planning_audit=No
             native_facts = len(parse_fact_lines("".join(chunks)))
         summary_requests = {}
         passage_inputs = {} if presence is not None and planning_audit and planning_audit.full else None
-        delivery = {} if archived_presence else None
+        delivery = {} if replayed_presence else None
         if planning_audit is not None:
             asyncio.run(planning_audit.verify(case, chunks, queries, group, passage_inputs=passage_inputs))
         if "bm25" in protocol["arms"]:
@@ -407,7 +411,7 @@ def regrade(protocol, rows, upstream, config_path, dataset, *, planning_audit=No
             baseline = BM25Okapi([text.split() for text in chunks])
         for row in group:
             query, gold, qa_id = questions[row["index"]]
-            collect_delivery = archived_presence and jointly_valid(row, protocol["arms"], metric)
+            collect_delivery = replayed_presence and jointly_valid(row, protocol["arms"], metric)
             saved = None
             if local_receipt is not None:
                 history, _, saved = read_archived_question(local_receipt.resolve(), case, row["index"], row)
@@ -465,6 +469,8 @@ def regrade(protocol, rows, upstream, config_path, dataset, *, planning_audit=No
                             or native["recall_query_sha256"] != arm["native_memos_query_sha256"]
                             or native["context_sha256"] != arm["native_memos_context_sha256"]):
                         raise ValueError("Replayed native MemOS retrieval differs from model input")
+                    if collect_delivery:
+                        delivery[row["index"], name] = [text] if refs else []
                 elif name in TREE_PROFILES:
                     journal = SummaryJournal(protocol, case, summary_requests, saved=arm["summary_generations"])
                     candidates, lineage = asyncio.run(build_tree(case, chunks, protocol, journal, name))
@@ -495,7 +501,7 @@ def regrade(protocol, rows, upstream, config_path, dataset, *, planning_audit=No
                     if context is not None and (len(context) != arm["context_chars"]
                                                 or hashlib.sha256(context.encode()).hexdigest() != arm["context_sha256"]):
                         raise ValueError("Captured candidate context differs from receipt")
-                    if collect_delivery:
+                    if collect_delivery and saved is not None:
                         from audit_local_archive import history_db_path, read_only, reopen_evidence, verify_delivery_groups
 
                         verify_delivery_groups(saved["evidence"])
@@ -510,8 +516,10 @@ def regrade(protocol, rows, upstream, config_path, dataset, *, planning_audit=No
                         rebuilt, rendered = render_context(candidates, protocol["budget"])
                         if rebuilt != context or rendered != arm["evidence"] or len(rendered) != len(candidates):
                             raise ValueError("Reopened candidate evidence differs from model input")
+                        texts = [text for _, text in candidates]
+                    if collect_delivery:
                         delivery[row["index"], name] = [
-                            part for _, text in candidates for part in text.split(SPAN_SEPARATOR)
+                            part for text in texts for part in text.split(SPAN_SEPARATOR)
                         ]
                 else:
                     context = verify_context(arm, chunks, protocol["budget"], protocol["limit"])
@@ -673,6 +681,10 @@ def main():
         local_receipt = (
             args.receipt[0] if args.development_screen and sdk.get("storage") == "local-per-history-v1" else None
         )
+        if (local_receipt is not None and args.reference_coverage and args.memos_reference
+                and protocol.get("configured_delivery") == PUBLIC_CANDIDATE_DELIVERY
+                and not (local_receipt.parent / "tasks" / local_receipt.stem).is_dir()):
+            local_receipt = None
         protocol["verified_native_grades"] = regrade(
             protocol, rows, *args.regrade, planning_audit=audit, presence=presence,
             memos_reference=args.memos_reference, local_receipt=local_receipt, completed_prefix=args.completed_prefix,

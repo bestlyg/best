@@ -415,6 +415,8 @@ uv run --no-project scripts/eval.py --remote liyigang@192.168.110.24 \
 
 对同一份原生 MemOS 回执也可用 `--candidate ts-ordered-tree` 做树形摘要配对。省去配置候选的 `--candidate-factory`、`--candidate-preset`、`--local-archive` 和 `--record-candidate-delivery`，其余冻结题单、共享模型和预算参数保持一致。候选只读取原始文档块形成有序摘要，MemOS 继续使用原生检索。两臂沿用官方答题与判分，独立复核可从原文和摘要生成收件重建候选的入模正文。这一结果按 TypeScript 树摘要研究配置记录。
 
+对采用 SubEM 的原生 MemOS 配对，使用 `merge_memoryagentbench_shards.py --development-screen --regrade … --memos-reference … --reference-coverage` 可在离线复判时统计参考字面覆盖。入口要求候选有已记录的公开开发证据交付，并从原生检索回执核验 MemOS 的入模片段。只有出现在历史且题面未提供的字面用于分析检索覆盖，原生判分沿用原口径。
+
 ## 分析向量耗时与重排深度
 
 启用计时的回执会在 `recall_timing_ms` 中分别记录 `vector.probe`、`vector.embedding`、`vector.search` 和 `ranking`。中文报告按请求汇总各阶段的 P50、P95 和 P99。向量通道总耗时已包含前三项，各通道可能并行，不能把所有列相加。没有计时的旧回执无法反推这些耗时。
