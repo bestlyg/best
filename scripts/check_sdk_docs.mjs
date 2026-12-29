@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { publicExports } from "./sdk_typescript_exports.mjs";
 
-const ts = publicExports(["sandbox", "vfs", "memory"]);
+const ts = publicExports(["sandbox", "vfs", "memory", "store", "store/vfs", "vfs/extension"]);
 const py = JSON.parse(
   execFileSync(
     "uv",
@@ -13,9 +13,9 @@ const py = JSON.parse(
       "-c",
       [
         "import sys,json",
-        "sys.path[:0]=['packages/'+pkg+'/python/src' for pkg in ['sandbox','vfs','memory']]",
-        "import best_vfs, best_sandbox, best_memory",
-        "print(json.dumps({'vfs':best_vfs.__all__, 'sandbox':best_sandbox.__all__, 'memory':best_memory.__all__}))",
+        "sys.path[:0]=['packages/'+pkg+'/python/src' for pkg in ['sandbox','vfs','memory','store']]",
+        "import best_vfs.extension, best_sandbox, best_memory, best_store.vfs",
+        "print(json.dumps({'store':best_store.__all__, 'store.vfs':best_store.vfs.__all__, 'vfs':best_vfs.__all__, 'vfs.extension':best_vfs.extension.__all__, 'sandbox':best_sandbox.__all__, 'memory':best_memory.__all__}))",
       ].join("; "),
     ],
     { encoding: "utf8" },
@@ -29,7 +29,7 @@ for (const file of readdirSync("docs", { recursive: true })) {
     const line = source.slice(0, block.index).split("\n").length;
     const code = block[1];
     for (const [, pkg, imports] of code.matchAll(
-      /^\s*from best_(vfs|sandbox|memory) import\s+(\([^)]*\)|[^\n]+)/gm,
+      /^\s*from best_(vfs(?:\.extension)?|sandbox|memory|store(?:\.vfs)?) import\s+(\([^)]*\)|[^\n]+)/gm,
     )) {
       const names = imports
         .replace(/[()]/g, "")
@@ -42,7 +42,7 @@ for (const file of readdirSync("docs", { recursive: true })) {
           );
     }
     for (const [, imports, pkg] of code.matchAll(
-      /^\s*import\s+(?:type\s+)?\{([^}]+)\}\s+from\s+["']best-(vfs|sandbox|memory)["']/gm,
+      /^\s*import\s+(?:type\s+)?\{([^}]+)\}\s+from\s+["']best-(vfs(?:\/extension)?|sandbox|memory|store(?:\/vfs)?)["']/gm,
     )) {
       const names = imports.split(",").map(
         (part) =>

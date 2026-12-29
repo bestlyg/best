@@ -76,6 +76,7 @@ export class FileIndex {
     for (const entry of dir.values()) yield { ...entry };
   }
 }
+/** Adapter base. Override iterDir or listDir and declare storagePaths and sources. */
 export abstract class StreamVolume extends Volume {
   storagePaths: string[] = [];
   sources: Volume[] = [];

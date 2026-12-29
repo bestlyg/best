@@ -42,6 +42,7 @@ members = [
     "best-sandbox-example-reactive",
     "best-sandbox-example-typed-command",
     "best-sandbox-example-volumes",
+    "best-store",
     "best-vfs",
     "best-vfs-quickstart",
     "best-workspace",
@@ -427,6 +428,20 @@ dependencies = [
 requires-dist = [{ name = "best-sandbox", editable = "packages/sandbox/python" }]
 
 [[package]]
+name = "best-store"
+version = "0.1.0"
+source = { editable = "packages/store/python" }
+
+[package.optional-dependencies]
+vfs = [
+    { name = "best-vfs" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "best-vfs", marker = "extra == 'vfs'", editable = "packages/vfs/python" }]
+provides-extras = ["vfs"]
+
+[[package]]
 name = "best-vfs"
 version = "0.1.1"
 source = { editable = "packages/vfs/python" }
@@ -470,6 +485,7 @@ source = { virtual = "." }
 dev = [
     { name = "best-memory", extra = ["evaluation", "server"] },
     { name = "best-sandbox", extra = ["cloud", "fsspec", "http", "opendal", "telemetry"] },
+    { name = "best-store", extra = ["vfs"] },
     { name = "best-vfs", extra = ["fsspec", "http", "opendal"] },
     { name = "httpx" },
     { name = "hypothesis" },
@@ -488,6 +504,7 @@ dev = [
 dev = [
     { name = "best-memory", extras = ["server", "evaluation"], editable = "packages/memory/python" },
     { name = "best-sandbox", extras = ["cloud", "http", "opendal", "fsspec", "telemetry"], editable = "packages/sandbox/python" },
+    { name = "best-store", extras = ["vfs"], editable = "packages/store/python" },
     { name = "best-vfs", extras = ["http", "opendal", "fsspec"], editable = "packages/vfs/python" },
     { name = "httpx", specifier = ">=0.27" },
     { name = "hypothesis", specifier = ">=6.100" },

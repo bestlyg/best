@@ -6,8 +6,8 @@
   "scripts": {
     "bench:volumes": "pnpm run build && uv run --locked python scripts/benchmark_volumes.py",
     "deps:check": "uv run --no-project python scripts/check_dependencies.py",
-    "build": "pnpm run build:sandbox && pnpm --filter best-memory run build",
-    "test": "pnpm run test:sandbox && pnpm --filter best-vfs run test && pnpm --filter best-memory run test && node --test integration/memory-sandbox.test.mjs",
+    "build": "pnpm run build:sandbox && pnpm --filter best-memory run build && pnpm --filter best-store run build",
+    "test": "pnpm run test:sandbox && pnpm --filter best-vfs run test && pnpm --filter best-memory run test && node --test integration/memory-sandbox.test.mjs && pnpm --filter best-store run test",
     "docs:memory": "pnpm run build:memory && uv run --no-project python scripts/memory_reference.py && uv run --no-project python scripts/sdk_api_reference.py",
     "docs:check": "node scripts/check_sdk_docs.mjs",
     "docs:dev": "pnpm run docs:memory && pnpm run build:console && rspress dev",
@@ -16,8 +16,9 @@
     "docs:build": "pnpm run docs:memory && uv run --no-project python scripts/toml_reference.py --check && pnpm run build:console && uv run --no-project node scripts/api_reference.mjs --check && rspress build && uv run --no-project python scripts/pack_docs.py",
     "docs:test": "uv run --no-project node docs/test-site.mjs --offline",
     "docs:preview": "rspress preview",
-    "examples": "pnpm run build:console && pnpm run examples:sandbox && pnpm run examples:vfs && pnpm run examples:memory",
+    "examples": "pnpm run build:console && pnpm run examples:sandbox && pnpm run examples:vfs && pnpm run examples:memory && pnpm run examples:store",
     "pack:ts": "pnpm run pack:vfs && pnpm --dir packages/sandbox/typescript pack --pack-destination ../../../dist",
+    "pack:store": "pnpm run build:vfs && uv build --package best-store --out-dir dist/store && pnpm --dir packages/store/typescript pack --pack-destination ../../../dist/store",
     "build:console": "pnpm run build && pnpm --filter @best-sandbox/ui run build && pnpm --filter @best-sandbox/dsh run build",
     "test:console": "pnpm run build:console && node --test adapters/dsh/test/*.test.mjs",
     "pack:dsh": "pnpm run build:console && pnpm --dir packages/vfs/typescript pack --pack-destination ../../../dist/console-packs && pnpm --dir packages/sandbox/typescript pack --pack-destination ../../../dist/console-packs && pnpm --dir packages/sandbox-ui pack --pack-destination ../../dist/console-packs && pnpm --dir adapters/dsh pack --pack-destination ../../dist/console-packs",
@@ -38,7 +39,9 @@
     "install:dsh-memory": "node scripts/dsh_memory_install.mjs",
     "test:memory": "pnpm run build:memory && pnpm --filter best-memory run test && uv run --locked pytest -q packages/memory/python/tests packages/memory/integration",
     "examples:memory": "uv run --locked python packages/memory/examples/quickstart-py/main.py && pnpm --filter best-memory-quickstart-ts run start",
-    "test:memory:integration": "pnpm run build && node --test integration/memory-sandbox.test.mjs && uv run --locked pytest -q integration/test_memory_sandbox.py"
+    "test:memory:integration": "pnpm run build && node --test integration/memory-sandbox.test.mjs && uv run --locked pytest -q integration/test_memory_sandbox.py",
+    "test:store": "pnpm run build && pnpm --filter best-store run test && uv run --locked pytest -q packages/store",
+    "examples:store": "pnpm run build && uv run --locked python packages/store/examples/quickstart.py && node packages/store/examples/quickstart.mjs"
   },
   "devDependencies": {
     "@rspress/core": "2.2.0",
@@ -54,6 +57,7 @@
     "ajv": "^8.17.1",
     "@best-sandbox/ui": "workspace:*",
     "best-vfs": "workspace:*",
-    "best-memory": "workspace:*"
+    "best-memory": "workspace:*",
+    "best-store": "workspace:*"
   }
 }

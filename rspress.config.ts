@@ -270,6 +270,20 @@ const memoryApiCatalog = JSON.parse(readFileSync("theme/memory-api-catalog.json"
   groups: { title: string; items: { name: string; slug: string }[] }[];
 };
 
+const storeCatalog = JSON.parse(readFileSync("theme/store-api-catalog.json", "utf8")) as typeof vfsApiCatalog;
+const storeGuides: [string, string][] = [
+  ["快速开始", "/store/guide"],
+  ["分支、合并与回收", "/store/architecture"],
+  ["接入 VFS、Sandbox 和 Memory", "/store/integration"],
+  ["存储后端与增量复制", "/store/backends"],
+];
+const storeApiSidebar: SidebarGroup[] = [
+  chapter("API 总览", [["双语言 API", "/store/api"]], false),
+  ...storeCatalog.groups.map(({ title, items }) =>
+    chapter(title, items.map((item) => [item.name, "/store/api/" + item.slug]), false),
+  ),
+];
+
 const vfsApiSidebar: SidebarGroup[] = [
   chapter("API 总览", [["Python 与 TypeScript API", "/vfs/api"]], false),
   ...vfsApiCatalog.groups.map(({ title, items }, index) =>
@@ -423,7 +437,7 @@ export default defineConfig({
   logoText: "Best",
   icon: "/mark.svg",
   description:
-    "Best 开发工具集。用 BestVFS 组织文件，用 BestSandbox 接入执行环境，用 BestMemory 管理记忆。",
+    "Best 开发工具集。用 BestVFS 组织文件，用 BestSandbox 接入执行环境，用 BestMemory 管理记忆，用 BestStore 保存文件版本。",
   route: { exclude: ["**/test-site.mjs"] },
   markdown: {
     link: {
@@ -436,6 +450,7 @@ export default defineConfig({
           "/memory-dsh-global.toml",
           "/memory-dsh-settings.schema.json",
           "/llms.txt",
+          "/store/llms.txt",
           "/vfs/llms.txt",
           "/memory/llms.txt",
           "/sandbox/llms.txt",
@@ -479,6 +494,7 @@ export default defineConfig({
       { text: "BestVFS", link: "/vfs", activeMatch: "^/vfs(?:/|$)" },
       { text: "BestSandbox", link: "/sandbox", activeMatch: "^/sandbox(?:/|$)" },
       { text: "BestMemory", link: "/memory", activeMatch: "^/memory(?:/|$)" },
+      { text: "BestStore", link: "/store", activeMatch: "^/store(?:/|$)" },
       { text: "博客", link: "/blog", activeMatch: "^/blog" },
       { text: "AI 纯文本", link: "/llms.txt" },
     ],
@@ -494,6 +510,9 @@ export default defineConfig({
       "/playground": [],
       "/configurator": [],
       "/sandbox": [],
+      "/store": [],
+      ...bindSidebar(storeGuides.map(([, path]) => path), [chapter("使用 BestStore", storeGuides, false)]),
+      ...bindSidebar(["/store/api"], storeApiSidebar),
       "/vfs": [],
       ...bindSidebar(["/vfs/philosophy"], vfsPhilosophySidebar),
       ...bindSidebar(

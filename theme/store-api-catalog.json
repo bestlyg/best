@@ -1,0 +1,63 @@
+{
+  "package": "BestStore",
+  "count": 6,
+  "groups": [
+    {
+      "title": "版本与合并",
+      "items": [
+        {
+          "name": "BestStore",
+          "slug": "beststore",
+          "kind": "类",
+          "ts": "BestStore",
+          "summary": "一个目录历史库。写入时必须提供观察到的分支版本。"
+        },
+        {
+          "name": "StoreConflict",
+          "slug": "storeconflict",
+          "kind": "类",
+          "ts": "StoreConflict",
+          "summary": "引用已移动或合并存在冲突。paths 列出冲突路径，引用冲突时为空。"
+        }
+      ]
+    },
+    {
+      "title": "对象与接入",
+      "items": [
+        {
+          "name": "DiskBlobs",
+          "slug": "diskblobs",
+          "kind": "类",
+          "ts": "DiskBlobs",
+          "summary": "本机独占目录中的不可变块。目录由宿主控制，每个数据库使用单独前缀。"
+        },
+        {
+          "name": "S3Blobs",
+          "slug": "s3blobs",
+          "kind": "类",
+          "ts": "S3Blobs",
+          "summary": "通过宿主传入的 boto3 S3 客户端保存不可变块，bucket 需要读写、列举和删除权限。"
+        },
+        {
+          "name": "VersionedVolume",
+          "slug": "versionedvolume",
+          "kind": "类",
+          "ts": "VersionedVolume",
+          "summary": "只读分支、固定版本、可写工作区或只允许创建文件的专用卷。"
+        }
+      ]
+    },
+    {
+      "title": "TypeScript 独有导出",
+      "items": [
+        {
+          "name": "StoreOptions",
+          "slug": "storeoptions",
+          "kind": "TypeScript",
+          "ts": "StoreOptions",
+          "summary": "TypeScript 公开导出"
+        }
+      ]
+    }
+  ]
+}

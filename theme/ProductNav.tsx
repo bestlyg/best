@@ -21,7 +21,7 @@ import { createPortal } from "react-dom";
 import { products } from "./products";
 import "./product-nav.css";
 
-export type ProductKey = "root" | "vfs" | "sandbox" | "memory" | "blog";
+export type ProductKey = "root" | "vfs" | "sandbox" | "memory" | "store" | "blog";
 
 type NavEntry =
   | { text: string; link: string; activeMatch?: string }
@@ -99,6 +99,14 @@ export const PRODUCT_NAV: Record<ProductKey, NavEntry[]> = {
     { text: "博客", link: "/blog", activeMatch: "^/blog" },
     { text: "AI 纯文本", link: "/sandbox/llms.txt" },
   ],
+  store: [
+    { text: "快速开始", link: "/store/guide", activeMatch: "^/store/guide" },
+    { text: "版本与合并", link: "/store/architecture", activeMatch: "^/store/architecture" },
+    { text: "产品接入", link: "/store/integration", activeMatch: "^/store/integration" },
+    { text: "存储与复制", link: "/store/backends", activeMatch: "^/store/backends" },
+    { text: "API 手册", link: "/store/api", activeMatch: "^/store/api" },
+    { text: "AI 纯文本", link: "/store/llms.txt" },
+  ],
   memory: [
     {
       text: "设计理念",
@@ -145,6 +153,7 @@ export function detectProduct(rawPathname: string): ProductKey {
   if (path === "/") return "root";
   if (path === "/blog" || path.startsWith("/blog/")) return "blog";
   if (path === "/vfs" || path.startsWith("/vfs/")) return "vfs";
+  if (path === "/store" || path.startsWith("/store/")) return "store";
   if (path === "/memory" || path.startsWith("/memory/")) return "memory";
   return "sandbox";
 }

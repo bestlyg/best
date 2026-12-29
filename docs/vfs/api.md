@@ -2,7 +2,9 @@
 
 [快速开始](./guide)使用独立包。Python 从 `best_vfs` 导入，TypeScript 从 `best-vfs` 导入。这里列出文件 SDK 的入口、类型、方法和返回值。会话、执行后端和脚本接口见 [BestSandbox](../sandbox)。
 
-> 左侧导航已按功能分组拆出全部 **26 个公开符号的独立 API 详页**（构造参数、字段类型、方法签名与源码定位），可从 [`VirtualFileSystem`](./api/virtualfilesystem)、[`Volume`](./api/volume)、[`VolumeCapabilities`](./api/volumecapabilities) 或左侧目录直接进入。
+> 左侧导航已按功能分组拆出各公开符号的独立 API 详页（构造参数、字段类型、方法签名与源码定位），可从 [`VirtualFileSystem`](./api/virtualfilesystem)、[`Volume`](./api/volume)、[`VolumeCapabilities`](./api/volumecapabilities) 或左侧目录直接进入。
+
+开发自定义卷时，扩展入口 `best_vfs.extension` 和 `best-vfs/extension` 中的 [StreamVolume](./api/streamvolume) 允许适配器声明存储位置。Python 用 `_storage_paths`（绝对 Path 序列）与 `_sources`，TypeScript 用 `storagePaths`（绝对路径数组）与 `sources`。实现目录枚举或列目录，并实现读取。上层据此检查底层数据和直挂目录的重叠。实际用法见 [版本卷](../store/integration)。
 
 ## 创建文件树
 

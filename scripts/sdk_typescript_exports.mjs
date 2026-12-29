@@ -9,7 +9,7 @@ const ts = createRequire(resolve("packages/sandbox/typescript/package.json"))(
 
 export function publicExports(packages) {
   const entries = packages.map((pkg) =>
-    resolve("packages", pkg, "typescript/src/index.mts"),
+    resolve("packages", pkg.split("/")[0], "typescript/src", (pkg.split("/")[1] ?? "index") + ".mts"),
   );
   const program = ts.createProgram(entries, {
     target: ts.ScriptTarget.ES2023,

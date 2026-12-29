@@ -1,0 +1,54 @@
+{
+  "name": "best-store",
+  "version": "0.1.0",
+  "description": "Versioned content-addressed trees for agent workspaces",
+  "license": "MIT",
+  "type": "module",
+  "homepage": "https://bestlyg.github.io/best/store",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bestlyg/best.git",
+    "directory": "packages/store/typescript"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.mts",
+      "import": "./dist/index.mjs"
+    },
+    "./vfs": {
+      "types": "./dist/vfs.d.mts",
+      "import": "./dist/vfs.mjs"
+    }
+  },
+  "types": "./dist/index.d.mts",
+  "files": [
+    "dist/*.mjs",
+    "dist/*.d.mts",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prepack": "pnpm run build",
+    "test": "node --test test/*.test.mjs"
+  },
+  "peerDependencies": {
+    "best-vfs": "^0.1.1"
+  },
+  "peerDependenciesMeta": {
+    "best-vfs": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.0",
+    "typescript": "^5.9.3",
+    "best-vfs": "workspace:^"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

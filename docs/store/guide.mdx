@@ -1,0 +1,94 @@
+import { Tabs, Tab } from "@rspress/core/theme"
+import AiGuide from "../../theme/AiGuide"
+
+# 快速开始
+
+用一个内存库模拟两个人改同一份报告。第一次合并会返回冲突路径，第二次选择草稿，最后读到 `v2`。程序结束后不会留下数据库文件。
+
+<AiGuide product="store" />
+
+## 准备工作区
+
+当前为源码开发版。以下命令在新目录中准备两个 SDK。环境使用 Python 3.12、Node.js 24、uv 和仓库规定版本的 pnpm。已有工作区可直接运行最后两条示例命令。
+
+```sh
+git clone https://github.com/bestlyg/best.git
+cd best
+uv sync --locked
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm run build
+```
+
+```sh
+uv run --locked python packages/store/examples/quickstart.py
+node packages/store/examples/quickstart.mjs
+```
+
+## 合并两个版本
+
+<Tabs>
+<Tab label="Python">
+
+```python
+import asyncio
+
+from best_store import BestStore, StoreConflict
+
+
+async def main():
+    store = await BestStore.open()
+    try:
+        base = await store.commit("main", await store.head(), {"report.md": "v1"})
+        await store.fork("draft", base)
+        draft = await store.commit("draft", base, {"report.md": "v2"})
+        current = await store.commit("main", base, {"report.md": "review"})
+        try:
+            await store.merge("main", current, draft)
+        except StoreConflict as error:
+            print(error.paths)
+        merged = await store.merge("main", current, draft, {"report.md": "theirs"})
+        print((await store.read(merged, "report.md")).decode())
+    finally:
+        await store.close()
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
+```
+
+</Tab>
+<Tab label="TypeScript">
+
+```ts
+import { BestStore, StoreConflict } from "best-store";
+const store = await BestStore.open();
+try {
+  const base = await store.commit("main", await store.head(), {
+    "report.md": "v1",
+  });
+  await store.fork("draft", base);
+  const draft = await store.commit("draft", base, { "report.md": "v2" });
+  const current = await store.commit("main", base, { "report.md": "review" });
+  try {
+    await store.merge("main", current, draft);
+  } catch (error) {
+    if (!(error instanceof StoreConflict)) throw error;
+    console.log(error.paths);
+  }
+  const merged = await store.merge("main", current, draft, {
+    "report.md": "theirs",
+  });
+  console.log((await store.read(merged, "report.md")).toString());
+} finally {
+  await store.close();
+}
+```
+
+</Tab>
+</Tabs>
+
+## 看懂结果
+
+`base`、`draft`、`current` 都是不可变提交。第一次合并失败后，主分支仍然指向 `current`。传入 `theirs` 后，主分支指向包含两个父版本的新提交，仍然可以通过 `read(base, "report.md")` 读到初稿。
+
+继续了解 [分支和回收](./architecture)、[接入沙箱](./integration) 或 [持久化与复制](./backends)。

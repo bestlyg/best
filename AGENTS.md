@@ -9,6 +9,10 @@
 2. 先读[一次执行的流程](docs/architecture.mdx)，再按下表找源码和对应测试。[开发规范](docs/development.mdx)用传输时限演示一次跨语言修改。了解 SDK 用法可看 [README](README.md) 或 [llms.txt](docs/public/llms.txt)。
 3. 涉及脚本、凭据、文件访问或实例复用时，先读[安全边界](SECURITY.md)。判断当前行为以所在分支的源码和测试为准，线上文档可能来自另一提交。
 
+## 版本化存储
+
+[BestStore](packages/store/README.md) 独立保存内容对象、目录历史、分支和保留点。核心只用标准库。可选适配器 `best_store.vfs` 与 `best-store/vfs` 实现 BestVFS 的 Volume 契约。Sandbox 和 Memory 可使用专用卷，不直接依赖 BestStore。修改对象或引用时同步双端、[共享样本](packages/store/contracts/v1.json)与跨语言往返测试，运行 `pnpm run test:store` 和 `pnpm run examples:store`。远端驱动测试见产品 README。API 由 `scripts/sdk_api_reference.py` 同步生成。
+
 ## 记忆引擎
 
 先核对[迁移验收](packages/memory/MIGRATION.md)、[持续目标](packages/memory/GOAL.md)与[逐项清单](packages/memory/contracts/coverage.toml)。**自 2026-12-28 起，SOTA 研发与在线评测主体已全面切换为 TypeScript 引擎（[packages/memory/typescript/src/](packages/memory/typescript/src/)，Node 24 + `node:sqlite`）**；Python 仅保留外部基准评测壳、官方判分器与历史对照（`packages/memory/scripts/eval.py` 默认 `--candidate-runtime ts`，经 `benchmarks/ts_candidate.py` → `typescript/src/eval-bridge.mts` 驱动真实 TS 引擎，24 评估机已预装 `~/best-memory-eval/node` Node 24 与 `~/best-memory-eval/ts-env`），资产与回执留在评估主机。允许直接 breaking change，不背历史遗留包袱。从 [Memory 快速开始](docs/memory/guide.mdx) 和 [双端验证范围](docs/memory/parity.md) 进入。Python 与 TypeScript 分别在 [Python](packages/memory/python/src/best_memory/) 和 [TypeScript](packages/memory/typescript/src/) 内原生实现。跨语言验证只在测试进程间交换用例或不可变正文。宿主决定身份与空间，禁止把存储卷当作授权视图。共享用例放在 [contracts](packages/memory/contracts/)，执行 `pnpm run test:memory`、`pnpm run test:memory:integration` 和 `pnpm run examples:memory`。新增策略时验证撤回与权限收窄；新增形成或记录插件（`SpaceProcessor` / `Reviewer` / `Curator` / 宿主记录器）须声明 `consumes_layers` 与 `produces_layers`，并验证层契约与拓扑校验。公开分发范围见 [Memory README](packages/memory/README.md)。

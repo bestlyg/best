@@ -33,6 +33,12 @@
       );
   }
 }
+.best-nav[data-product="store"] {
+  --best-accent: #ae4411;
+}
+.rp-dark .best-nav[data-product="store"] {
+  --best-accent: #ffb583;
+}
 .best-nav[data-product="vfs"] {
   --best-accent: #007b69;
 }
@@ -177,6 +183,12 @@
     var(--item-accent, var(--rp-c-brand)) 40%,
     var(--rp-c-bg)
   );
+}
+.best-switcher__item[data-tone="store"] {
+  --item-accent: #ae4411;
+}
+.rp-dark .best-switcher__item[data-tone="store"] {
+  --item-accent: #ffb583;
 }
 .best-switcher__item[data-tone="vfs"] {
   --item-accent: #007b69;

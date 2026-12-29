@@ -69,6 +69,7 @@ def node_dependencies(data, scope):
         for name, version in data.get(key, {}).items():
             internal = name in {
                 "best-memory",
+                "best-store",
                 "best-sandbox",
                 "best-vfs",
                 "@best-sandbox/ui",
@@ -92,7 +93,7 @@ def declared(root):
         (root, "dev"),
         *(
             (root / "packages" / pkg / sdk, "core")
-            for pkg in ["vfs", "sandbox", "memory"]
+            for pkg in ["vfs", "sandbox", "memory", "store"]
             for sdk in ["python", "typescript"]
         ),
         (root / "packages/sandbox-ui", "console"),
@@ -115,8 +116,8 @@ def check(root=ROOT):
         for name, scope in declared(root)
         if not (
             name in {"py:best-vfs", "npm:best-vfs"}
-            and scope in {"core", "example", "dev"}
-            or name in {"py:best-memory", "npm:best-memory"}
+            and scope in {"core", "example", "dev", "extra:vfs", "peer"}
+            or name in {"py:best-memory", "npm:best-memory", "py:best-store", "npm:best-store"}
             and scope in {"dev", "example"}
             or name in {"py:best-sandbox", "npm:best-sandbox", "npm:@best-sandbox/ui"}
             and scope in {"dev", "example", "console"}

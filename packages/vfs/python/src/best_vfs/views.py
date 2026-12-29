@@ -75,6 +75,8 @@ class _Index:
 
 
 class _Stream(Volume):
+    """供适配器继承的卷基类。实现 iterdir 或 listdir，并用 _storage_paths 声明专用存储路径，_sources 声明底层卷。"""
+
     _storage_paths = ()
     _sources: tuple[Volume, ...] = ()
 

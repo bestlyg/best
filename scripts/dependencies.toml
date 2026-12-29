@@ -1,6 +1,7 @@
 # Reviewed direct dependencies. Counts are a dated snapshot, not live CI inputs.
 reviewed = 2026-12-18
 
+# Internal BestStore loads BestVFS only through extra:vfs / the optional Node peer.
 # Runtime scopes are core, peer (opt-in on Node) and extra:<name> (Python).
 # dev includes the workspace, tests and example toolchains. example is application code only.
 [review]

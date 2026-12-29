@@ -1,6 +1,6 @@
 # Best
 
-> Python 和 TypeScript 开发工具集。按需选择文件、执行和记忆能力。读取任务对应的纯文本指南可以获取安装命令、导入、完整示例和权限说明。
+> Python 和 TypeScript 开发工具集。按需选择文件、执行、记忆和版本存储能力。读取任务对应的纯文本指南可以获取安装命令、导入、完整示例和权限说明。
 
 ## BestVFS
 
@@ -27,6 +27,15 @@
 - 本地示例 https://bestlyg.github.io/best/memory/guide.md
 - DeepSeek Harness 插件与侧边配置 https://bestlyg.github.io/best/memory/dsh.md
 - 双端范围 https://bestlyg.github.io/best/memory/parity.md
+
+## BestStore
+
+按内容保存目录历史，支持分支、三方合并与增量复制。源码开发版可单独使用。
+
+- AI 指南 https://bestlyg.github.io/best/store/llms.txt
+- 本地示例 https://bestlyg.github.io/best/store/guide.md
+- 版本卷接入 https://bestlyg.github.io/best/store/integration.md
+- 双语言 API https://bestlyg.github.io/best/store/api.md
 
 ## 组合与开发
 

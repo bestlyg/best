@@ -1,15 +1,16 @@
 # Best
 
-BestVFS 把不同来源的文件放在同一棵目录树中。BestSandbox 把这棵树交给指定的执行后端，负责会话、权限、挂载和写回。BestMemory 管理可验证的来源和派生记忆。三个项目都提供 Python 与 TypeScript 实现，只需要文件操作时可以单独使用 BestVFS。
+BestVFS 把不同来源的文件放在同一棵目录树中。BestSandbox 把这棵树交给指定的执行后端，负责会话、权限、挂载和写回。BestMemory 管理可验证的来源和派生记忆。BestStore 保存不可变的文件与目录版本，负责分支、合并、回收和增量复制。四个项目都提供 Python 与 TypeScript 实现，只需要文件操作时可以单独使用 BestVFS。
 
 | 模块 | 从这里开始 | 源码 |
 | --- | --- | --- |
 | BestVFS | [概念与卷选型](packages/vfs/README.md) · [双 SDK API](docs/vfs/api.md) | [Python](packages/vfs/python) · [TypeScript](packages/vfs/typescript) |
 | BestSandbox | [执行后端与示例](packages/sandbox/README.md) · [架构](docs/architecture.mdx) | [Python](packages/sandbox/python) · [TypeScript](packages/sandbox/typescript) |
 | BestMemory（源码开发版） | [示例](docs/memory/guide.mdx) · [源码地图](docs/memory/code.mdx) · [扩展开发](docs/memory/extensions.mdx) · [双端验证范围](docs/memory/parity.md) | [Python](packages/memory/python) · [TypeScript](packages/memory/typescript) |
+| BestStore（源码开发版） | [快速开始](packages/store/README.md) · [分支与合并](docs/store/architecture.md) · [卷接入](docs/store/integration.md) | [Python](packages/store/python) · [TypeScript](packages/store/typescript) |
 | 沙盒配置与 DSH | [接入指南](docs/agents/dsh-native.mdx) | [UI](packages/sandbox-ui) · [DSH](adapters/dsh) |
 
-[Rspress 文档站](https://bestlyg.github.io/best/) · [BestVFS 文档](https://bestlyg.github.io/best/vfs) · [BestSandbox 文档](https://bestlyg.github.io/best/sandbox) · [AI 纯文本](https://bestlyg.github.io/best/llms.txt)
+[Rspress 文档站](https://bestlyg.github.io/best/) · [BestVFS 文档](https://bestlyg.github.io/best/vfs) · [BestSandbox 文档](https://bestlyg.github.io/best/sandbox) · [BestStore 文档](https://bestlyg.github.io/best/store) · [AI 纯文本](https://bestlyg.github.io/best/llms.txt)
 
 ## 开发
 

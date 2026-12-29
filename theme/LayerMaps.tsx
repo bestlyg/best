@@ -35,8 +35,13 @@ export function ProductMap() {
         <Layer blocks={[
           { label: "BestVFS", detail: "统一文件路径、卷与读写权限，可单独使用", href: "/vfs/architecture", tone: "files" },
         ]} />
+        <div className="map-options">
+          <Layer blocks={[
+            { label: "BestStore", detail: "可选版本卷 · 分支、合并与增量复制", href: "/store/architecture", tone: "files" },
+          ]} />
+        </div>
       </div>
-      <div className="map-note">箭头表示调用或依赖。BestMemory 和 BestSandbox 可以分别使用。需要脚本读取记忆时，由宿主把授权后的只读视图挂到沙箱。</div>
+      <div className="map-note">虚线下方的 BestStore 可单独使用，也能通过 VersionedVolume 接入文件树。箭头表示调用或依赖。BestMemory 和 BestSandbox 可以分别使用。需要脚本读取记忆时，由宿主把授权后的只读视图挂到沙箱。</div>
     </figure>
   );
 }

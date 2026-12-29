@@ -10,6 +10,7 @@
 | --- | --- |
 | `MemoryVolume` | 相对文件名到字符串或二进制的映射，自动建立父目录 |
 | `DirectoryVolume` | 传入已存在的非根目录，权限选项同 MemoryVolume |
+| [VersionedVolume](../store/integration) | 通过 BestStore 可选适配器挂载分支或固定版本。默认只读，显式开启写入后按文件提交 |
 | `DatabaseVolume` | 依次传入绝对 SQLite 文件路径、非空命名空间和权限选项 |
 | `HttpVolume` | 相对文件名到完整 URL 的映射，可选 headers。用完后 Python 调 `await volume.aclose()`，Node 调 `volume.close()` |
 | `OpenDALVolume` | 传入 scheme、字符串配置和权限选项。S3 使用 `s3`，新增和更新需要服务支持条件写。不支持删除、重命名和删除目录 |
