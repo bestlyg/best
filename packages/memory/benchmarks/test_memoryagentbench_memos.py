@@ -268,8 +268,12 @@ def test_source_excerpts_preserve_budget_and_delivered_references():
 
 
 @pytest.mark.parametrize("candidate", [TS_TREE, TS_TREE_EXCERPTS])
-@pytest.mark.parametrize(("prefix", "offset"), [(None, 0), (2, 0), (2, 1)])
-def test_native_tree_pairs_on_the_frozen_development_draw(tmp_path, monkeypatch, prefix, offset, candidate):
+@pytest.mark.parametrize(("prefix", "offset", "group_by_budget"), [
+    (None, 0, False), (2, 0, False), (2, 1, False), (2, 1, True),
+])
+def test_native_tree_pairs_on_the_frozen_development_draw(
+    tmp_path, monkeypatch, prefix, offset, candidate, group_by_budget,
+):
     runner = official_memoryagentbench
     cases = {f"document-{i}": {"context": "visible history", "questions": ["original request"]}
              for i in range(100)}
@@ -294,6 +298,8 @@ def test_native_tree_pairs_on_the_frozen_development_draw(tmp_path, monkeypatch,
         "--candidate", candidate, "--generation-gate", str(gate.directory), "--shared-auxiliary",
         "--embedding-dir", str(tmp_path), "--model", "fixture", "--base-url", "http://localhost:9999/v1",
     ]
+    if group_by_budget:
+        arguments.append("--summary-group-by-character-budget")
     monkeypatch.delenv("BEST_MEMORY_EVAL_CANDIDATE_FREEZE", raising=False)
     monkeypatch.delenv("BEST_MEMORY_CANDIDATE_RUNTIME", raising=False)
     monkeypatch.setattr(runner, "load_inputs", lambda *_: (config, cases))
@@ -322,6 +328,7 @@ def test_native_tree_pairs_on_the_frozen_development_draw(tmp_path, monkeypatch,
         assert ("source_excerpts" in protocol["ordered_tree"]) == (candidate == TS_TREE_EXCERPTS)
         assert protocol["evaluation"] == {"track": "research"}
         assert protocol["ordered_tree"]["typescript"]["preset"] == "default"
+        assert protocol["ordered_tree"]["typescript"].get("group_by_character_budget", False) is group_by_budget
         assert protocol["embedding_manifest"] is None
         assert protocol["auxiliary_manifest"] == sha256(manifest.read_bytes()).hexdigest()
         assert args.control == {}

@@ -895,6 +895,8 @@ def main():
     parser.add_argument("--record-candidate-delivery", action="store_true",
                         help="Retain delivered text for public native development panels")
     parser.add_argument("--evidence-plugin", choices=EVIDENCE_PROFILES)
+    parser.add_argument("--summary-group-by-character-budget", action="store_true",
+                        help="Use the character budget when grouping TypeScript summary inputs")
     tiers.arguments(parser, passages=True)
     configured.arguments(parser)
     tiers.development_modes(parser)
@@ -1006,6 +1008,8 @@ def main():
         arms = [args.baseline, args.candidate]
         profiles = {name: name for name in arms if name not in ("bm25", AGENTMEMORY, MEMOS)}
     profile_names = set(profiles.values())
+    if args.summary_group_by_character_budget and not set(TS_TREE_PROFILES).intersection(profile_names):
+        parser.error("Character budget grouping requires a TypeScript summary tree")
     passage_selection = selection_protocol(profile_names, args.model, max_tokens=args.selection_max_tokens)
     config, cases = load_inputs(args.upstream, args.config, args.dataset)
     if native_reference and not config["sub_dataset"].startswith("factconsolidation_"):
@@ -1124,7 +1128,9 @@ def main():
             protocol["agentmemory"].update(runtime=agentmemory_runtime,
                                            runtime_manifest_sha256=digest(args.agentmemory_runtime))
     if TREE_PROFILES.keys() & profile_names:
-        protocol["ordered_tree"] = tree_protocol(args.model, arms)
+        protocol["ordered_tree"] = tree_protocol(
+            args.model, arms, group_by_character_budget=args.summary_group_by_character_budget,
+        )
     if metric == SUMMARY_METRIC:
         protocol["judge_runtime"] = dict(JUDGE_RUNTIME, model=args.model, base_url=args.base_url,
                                          max_tokens=args.judge_max_tokens)

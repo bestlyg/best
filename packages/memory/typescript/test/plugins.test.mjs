@@ -646,6 +646,37 @@ test("summary frontier keeps ordered lineage, retains a fitting suffix and count
   assert.equal(await engine.readEvidence(grant, frontier[0]), undefined);
   assert.equal((await engine.readEvidence(grant, frontier[1])).text, "cc");
 });
+test("summary frontier can group by character budget while preserving ordered sources", async (t) => {
+  const engine = await open(t);
+  const inputs = Array.from({ length: 12 }, (_, index) =>
+    source(`long-source-${index}`, String(index).padStart(2, "0") + "a".repeat(298)),
+  );
+  await engine.observe(grant, space, inputs);
+  const refs = inputs.map((item) => item.ref);
+  const requestWidths = [];
+  const model = {
+    async complete(_, prompt) {
+      requestWidths.push(JSON.parse(prompt).texts.length);
+      return "summary";
+    },
+  };
+  for (const groupByCharacterBudget of [false, true]) {
+    requestWidths.length = 0;
+    const frontier = await compactFrontier(
+      engine,
+      grant,
+      refs,
+      model,
+      { generation: `summary-grouping-${groupByCharacterBudget}`, fanout: 12, maxInputChars: 1700 },
+      { limit: refs.length, maxChars: 800, groupByCharacterBudget },
+    );
+    const evidence = await engine.readEvidenceBatch(grant, frontier);
+    assert.deepEqual(evidence.flatMap((item) => item.sources), structuredClone(refs));
+    assert.ok(evidence.reduce((chars, item) => chars + item.text.length, 0) <= 800);
+    assert.deepEqual(requestWidths, groupByCharacterBudget ? [5, 5] : [2, 2, 2, 2, 2]);
+  }
+});
+
 test("context lifetime, precedence, UTF-8 spans, whole-item budgets and ambiguity", async (t) => {
   const engine = await open(t);
   const req = { requestId: "r", sessionId: "s", query: "Aurora" };

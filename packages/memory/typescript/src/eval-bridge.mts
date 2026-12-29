@@ -449,7 +449,11 @@ async function handleRequest(req: RpcRequest): Promise<unknown> {
         fanout: Number(params.fanout),
         maxInputChars: Number(params.max_input_chars),
       },
-      { limit: Number(params.limit), maxChars: Number(params.max_chars) },
+      {
+        limit: Number(params.limit),
+        maxChars: Number(params.max_chars),
+        groupByCharacterBudget: params.group_by_character_budget === true,
+      },
     );
     return (await engine.readEvidenceBatch(access, frontier)).map(fromEvidence);
   }
