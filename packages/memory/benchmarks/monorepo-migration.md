@@ -901,6 +901,8 @@ EventQA 的原生检索停在已验证的 **200/500** 条，第三份历史未�
 
 组 **1** 的原分片退出码为 **1**。Hy-Memory 在交互后的原生 `add(memory_entry)` 调用达到本机 HTTP **300 秒**时限，**0/8** 位旅行者共同有效。原 `shard-12/travel.log` SHA-256 为 `9d3a2e1aa599bd0ebab7ad35bfb74cf24abfa3f63ebe38db19a5be4a3f6a19eb`，原分片收件 `travel.json` 为 `0911b25790b801778a1401ad46e21b5684fc836450fbddb4168b6d0d468577e1`。同一冻结 SDK、原生提示、原题序和共享限流已通过隔离补跑预检，沿用双臂本机记忆 **1,800 秒**及 Agent **900 秒**时限。组 **129** 结束后，组 **1** 的首轮隔离运行已启动。控制器 `ts-travel-1-checkpoint-recovery.NM4UD289/plan.json` SHA-256 为 `4d2c9113ac4ad6ad3ed8142a3a97ca53a016678dee848c9af98b2f88c1c05e1c`。
 
+组 **1** 的隔离补跑按预期协议结算，首轮即有 **8/8** 位旅行者共同有效，双方 **16** 项原生判分已独立复算。TypeScript 对同批原生 Hy-Memory 的 **PS 为 100.00% 对 0.00%**、**SPS 为 100.00% 对 66.67%**、**SR 为 100.00% 对 0.00%**。成绩归属该冻结装配、对称时限和单组公开开发题单。`ts-travel-1-checkpoint-recovery.NM4UD289/first/shard-12/verified.json` SHA-256 为 `2dfc93ccc3ebcb5895ee3cd29b473d019930c87882a7cb9c3aa6bfe1b3cf5df5`，同目录的 `travel.json` 为 `0c7f819b3d4a127c987a95b9739a56853081f5ff212cc93a848ef6fb32740f0a`。
+
 向量窗口修复队列前 **10/20** 个分片均已终止且各有 **0** 个共同有效配对。新增三组 **40、145、155** 的回执均显示原生 Hy-Memory 在本机 HTTP **300 秒**处超时。组 **40、155** 中断于初始历史写入，组 **145** 中断于交互后写入，三个分片的退出码均为 `1`。同批候选臂留存 **13、17、17** 份网关收件。原故障日志 `ts-travel-bounded-vector-full-dev.6a5mEw7u/shard-07/travel.log`、`shard-08/travel.log`、`shard-09/travel.log` 的 SHA-256 分别为 `2a54f2f596955cdc4ae70ae8c5b8eb14c0c60e64759ed5f8bc11935d142c44a1`、`fceb3b2fabca29dd6187caae2df154352875e9d04117e54792f1d006aadb1ab9`、`9fea584a9f19107228f24e2af46673ae189004dc524aed514c6053189aaf0c71`。
 
 使用已验证的 `8f8416f` 评估入口和原 `71c0d5e` TypeScript 装配，在独立存储中按 **40、145、155** 顺序补跑。两臂本机记忆 HTTP 时限为 **1,800 秒**，Agent 为 **900 秒**，沿用原题单、原生提示、工具、共享生成限流及 Hy-Memory 对照。三个分片已按原始终态、运行器和冻结装配回执完成预检，首组已启动。补跑目录 `ts-travel-native-write-timeouts-40-145-155.DZglTQrH` 的 `plan.json` SHA-256 为 `44f403c44754ec2088f49357984d7a44ed22193bb5445bab21bbfd8b08ddf290`，`expected-protocols.json` 为 `eaca97a27c878ff292088f35512e1e93879f6b15fe72d37b0b27c07c1f949071`。
@@ -923,7 +925,7 @@ EventQA 的原生检索停在已验证的 **200/500** 条，第三份历史未�
 
 第 **18** 个分片（组 **228**）在原生 Hy-Memory Agent 作答时退出。同一请求及补发均以 `stop` 结束，正文和工具调用均为空。候选留下原生行程，`shard-17/travel.json` 的配对评分行数为 **0**。该原生回执的 SHA-256 为 `a05790a6664fdba146fab41615aff656e6a76f44698dc34c0ca6ced0eb6645d7`，`shard-17/travel-native-logs/hy-memory-gateway.jsonl` 为 `8b5b39799293ed29a5cf1c2c1bf795ee0a21f27cb40df551ffca188697b707bd`。
 
-组 **228** 的原分片未生成候选臂恢复检查点。隔离队列将从原起始状态评估两臂，再按完整候选检查点决定是否补跑一次对照。沿用 `71c0d5e` 的冻结装配、原题序、原生提示、工具和共享限流，双方使用 **1,800 秒**本机记忆时限和 **900 秒** Agent 时限。控制器已通过预检并等待组 **1** 的隔离运行结束。`ts-travel-228-checkpoint-recovery.9QdVm3Ll/plan.json` SHA-256 为 `3eda273d178c501a6b6e01e84b2c51afa2f52b68480c65db657ee1cced898e82`，`expected-protocols.json` 为 `7c1963b26b80650fe434e506d8244c837f9a5c3be8b707f4ed6ed2cb3a80dcd6`。
+组 **228** 的原分片未生成候选臂恢复检查点。隔离队列将从原起始状态评估两臂，再按完整候选检查点决定是否补跑一次对照。沿用 `71c0d5e` 的冻结装配、原题序、原生提示、工具和共享限流，双方使用 **1,800 秒**本机记忆时限和 **900 秒** Agent 时限。控制器通过预检后等待组 **1** 收件，组 **1** 结算后已启动第 **228** 组的首轮。`ts-travel-228-checkpoint-recovery.9QdVm3Ll/plan.json` SHA-256 为 `3eda273d178c501a6b6e01e84b2c51afa2f52b68480c65db657ee1cced898e82`，`expected-protocols.json` 为 `7c1963b26b80650fe434e506d8244c837f9a5c3be8b707f4ed6ed2cb3a80dcd6`。
 
 ### MemoryArena Search 共享生成限流
 
