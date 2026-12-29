@@ -1560,6 +1560,8 @@ TypeScript `0bddfe7` 修复模型生成事实和事件时写入原文引用的�
 
 按同一 TypeScript 候选 `950d17e` 的冻结题序，第 **26–31** 题已完成候选归档。将之前的两份原生 MemOS OSS 检索原件按完整历史截取，本轮核对历史摘要、出站查询、原生存储和辅助模型收件、共享限流及候选入模。**6/6** 对通过预检，已开始原生作答。后续离线复判沿用源协议及原生判分。计划 `ts-longmemeval-26-31-ready.rY3r0qsH/plan.json` SHA-256 为 `0421ace884976fc89baf7d8db01e263d2bec79648a05475c8baca55aa02b23e2`。
 
+第 **26–31** 题的原生配对已全部独立复判。核验双方 **12** 份作答交换和各 **12** 份模型响应，**6/6** 对共同有效。TypeScript **5/6**、同批原生 MemOS OSS **4/6**，差 **+16.67** 个百分点（1 胜、5 平、0 负）。第 **28** 题只有 TypeScript 通过，第 **30** 题两臂均未通过。`ts-longmemeval-26-31-ready.rY3r0qsH/wave-026-031/independent-native.json` 的 SHA-256 为 `f52f257046d94da6dab089e100aca4b4c61768b3a78c05f354e9f3921fcb4e23`，同目录 `native.json` 为 `06308b19dbf82e2596bd33786a460ec37571f0b081fd969ae7b0d1867c699761`。
+
 LongMemEval-S 的第 **16–25** 题仍使用原冻结题序与同环境原生 MemOS OSS 检索。新调度在第 **16–19** 位用户的完整 TypeScript 历史落盘后，逐题核验 **4/4** 份候选正文和对照出站检索，已开始原生双臂评分。第 **20–22** 位用户另作下一段。第 **23–25** 位用户的原生 MemOS OSS 形成失败仍计入原计划分母。新队列 `ts-longmemeval-ready-slices-16-25.I9KytCAP` 的 `plan.json` SHA-256 为 `2ba5269924f302ed5922efc3612f81a0b5e23f134af4edf480219c216b35d3ce`。
 
 第 **16–19** 题的汇总在原生作答全部落盘后因重复的 `formal` 字段退出。离线恢复汇总后，第二个进程按原评估器与题单复判已保存的 **8** 份作答，两臂均为 **4/4**（0 胜、4 平、0 负），无新增模型调用。`ts-longmemeval-ready-slices-resume.W2AjDpfn/wave-016-019-independent-native.json` SHA-256 为 `b7cc89da5c50c71f1e2723c7bcaf89fafaf99bbf8279191a8e7077bbf8c0e193`。原冻结分片第 **20、21** 题已备齐候选历史并通过 **2/2** 预检。新调度接管后开始原生双臂作答，第 **22** 题继续等待候选归档，第 **23–25** 题保留原对照形成失败。接管回执 `ts-longmemeval-ready-20-21-first.ud7Zv9z1/handoff.json` 的 SHA-256 为 `99f9feec85daf5d2f806280893f474654499a169d0041c4e5c49e7b4881c0b35`。
@@ -1604,7 +1606,7 @@ LongMemEval-S 第 **25** 题已在相同原生 MemOS OSS 工作进程契约下�
 
 结构化响应诊断再次发出同一请求。模型在 **2,048** token 上限处返回 `length`，其 **7,096** 字符正文无法解析为完整 JSON，宿主抛出 `TruncatedJSONError`。诊断回执 `ts-longmemeval-position25-checkpoint-diagnostic.Q0InrIva/structured-errors.jsonl` SHA-256 为 `fdd697d89f3ad83e0423e85fab8561e8d7759b840688447fd2f62400305f9b2d`，原生候选归档 `archive/longmemeval-s.json` 为 `4aa937d23501bfc8897c1dc07d34cce4f1f981efc01809e864e5a814364540a0`。
 
-`ts-longmemeval-position25-checkpoint-retry.GAROxoLx` 从同一已核验检查点启动隔离诊断。首发仍使用同一结构化提示和 **2,048** token，模型输出因触及上限而截断时，使用适配器已有的 **4,096** token 选配重试一次。输出回执显式记录诊断策略，冻结原生评分队列继续以原配置运行。
+`ts-longmemeval-position25-checkpoint-retry.GAROxoLx` 从同一已核验检查点启动隔离诊断。首发仍使用同一结构化提示和 **2,048** token，模型输出因触及上限而截断时，使用适配器已有的 **4,096** token 选配重试一次。输出回执显式记录诊断策略，冻结原生评分队列继续以原配置运行。 诊断 `plan.json` SHA-256 为 `b2fc82cecca088e921e0a8015a0730f02786c644be20f2376c105d7bf45952e1`。
 
 全 **120** 份冻结公开开发历史的离线检查只在第 **9、25、58** 题找到该分隔符。第 **58** 题有 **495** 条来源，扫描时尚无候选归档。检查依据原历史字符，模型调用数为 **0**。回执 `ts-longmemeval-development-unicode-audit.f3l530st/verified.json` SHA-256 为 `ec6336cac993b818d0c33326e5a36826e3fa57b6c3c49108418bc6986ae1f4df`。第 **25** 题的候选库已写入 **477** 条原始来源。配对评分等待完整候选归档。
 
