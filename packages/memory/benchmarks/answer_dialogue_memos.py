@@ -7,6 +7,7 @@ from hashlib import sha256
 import json
 import os
 import platform
+import re
 import sys
 from pathlib import Path
 from time import perf_counter
@@ -283,7 +284,7 @@ async def retrieve(args, histories, prepared, protocol):
         return record
 
 
-def comparison_plan(record, protocol, prepared, histories, spec):
+def comparison_plan(record, protocol, prepared, histories, spec, *, arm_order_units=None):
     """从 worker 回执重建可比题；形成或召回失败保留在计划分母。"""
     if record["protocol"] != protocol or set(record["histories"]) != set(histories):
         raise ValueError("MemOS history or model contract changed")
@@ -299,7 +300,7 @@ def comparison_plan(record, protocol, prepared, histories, spec):
                 [[session, ref, at.isoformat(), speaker, text] for session, ref, at, speaker, text in history])
                 or formation["source_rows"] != sum(bool(item[4]) for item in history)):
             raise ValueError("MemOS write input differs from the original history")
-    first = candidate_first_questions(list(prepared), protocol["seed"])
+    first = candidate_first_questions(list(prepared) if arm_order_units is None else arm_order_units, protocol["seed"])
     plan, excluded = [], []
     for (key, (question, advanced)), row in zip(prepared.items(), record["rows"], strict=True):
         if key != (row["case"], row["index"]):
@@ -393,21 +394,67 @@ def verify_prefetch_protocol(original, expected, *, reuse=False):
         raise ValueError(f"MemOS prefetch contract changed: {', '.join(changed) or 'missing frozen protocol digest'}")
 
 
-def read_prefetch(path, protocol, prepared, histories, spec, *, reuse=False, require_query_provenance=False):
+def legacy_prefetch_slice(record, expected, planned, prepared):
+    """Bind a complete legacy LongMemEval shard to a contiguous frozen development slice."""
+    native = record["protocol"]
+    offset, count = native.get("history_offset"), native.get("count")
+    source = native.get("source_sha256")
+    if (native.get("kind") != "longmemeval-s" or expected.get("kind") != "longmemeval-s"
+            or native.get("formal") is not False or expected.get("formal") is not False
+            or "frozen_candidate_protocol_sha256" in native
+            or not isinstance(source, str) or not re.fullmatch(r"[0-9a-f]{64}", source)
+            or type(native.get("concurrency")) is not int or native["concurrency"] < 1
+            or type(offset) is not int or offset < 0 or type(count) is not int or count < 1):
+        raise ValueError("Expected a complete legacy LongMemEval development retrieval shard")
+    if record.get("memos_recall_input") != MEMOS_RECALL_INPUT:
+        raise ValueError("Legacy retrieval lacks verified outgoing query provenance")
+
+    parent_units = whole_history_slice(planned, offset, count)
+    selected_units = whole_history_slice(planned, expected["history_offset"], expected["count"])
+    if ([(row["case"], row["index"]) for row in record["rows"]] != parent_units
+            or set(record["histories"]) != {case for case, _ in parent_units}
+            or native.get("selected_units_sha256") != fingerprint(parent_units)):
+        raise ValueError("Legacy retrieval differs from its declared frozen shard")
+    if (not set(selected_units) <= set(parent_units) or selected_units != list(prepared)
+            or expected["selected_units_sha256"] != fingerprint(selected_units)):
+        raise ValueError("Requested histories do not match a slice of the legacy retrieval")
+
+    scope = {"history_offset", "count", "selected_units_sha256"}
+    candidate = {"advanced_configuration", "advanced_archive_mode", "driver_sha256",
+                 "frozen_candidate_protocol_sha256"}
+    shared_omissions = candidate | scope
+    legacy_omissions = shared_omissions | {"source_sha256", "concurrency"}
+    native_contract = {key: value for key, value in native.items() if key not in legacy_omissions}
+    expected_contract = {key: value for key, value in expected.items() if key not in shared_omissions}
+    if native_contract != expected_contract or not expected.get("frozen_candidate_protocol_sha256"):
+        raise ValueError("Legacy MemOS retrieval differs from the frozen scoring contract")
+
+    by_unit = dict(zip(parent_units, record["rows"], strict=True))
+    return {**record, "protocol": {**native, **{key: expected[key] for key in scope}},
+            "rows": [by_unit[key] for key in selected_units],
+            "histories": {case: record["histories"][case] for case, _ in selected_units}}
+
+
+def read_prefetch(path, protocol, prepared, histories, spec, *, reuse=False, require_query_provenance=False,
+                  legacy_units=None):
     """重验前置检索，并把确切的原始字节绑定到本轮评分。"""
     raw = path.read_bytes()
     record = json.loads(raw)
     if require_query_provenance and record.get("memos_recall_input") != MEMOS_RECALL_INPUT:
         raise ValueError("Prefetched retrieval lacks verified outgoing query provenance")
-    original = record["protocol"]
-    verify_prefetch_protocol(original, prefetch_protocol(protocol), reuse=reuse)
+    if legacy_units is None:
+        verify_prefetch_protocol(record["protocol"], prefetch_protocol(protocol), reuse=reuse)
+    else:
+        if not reuse:
+            raise ValueError("Legacy retrieval requires explicit prefetch reuse")
+        record = legacy_prefetch_slice(record, prefetch_protocol(protocol), legacy_units, prepared)
     if record["worker"].get("storage_audit") != STORAGE_AUDIT:
         raise ValueError("Prefetched MemOS retrieval requires Qdrant storage receipts")
-    plan, excluded = comparison_plan(record, original, prepared, histories, spec)
+    plan, excluded = comparison_plan(record, record["protocol"], prepared, histories, spec, arm_order_units=legacy_units)
     return raw, plan, excluded, record["worker"].get("environment", {}).get("host")
 
 
-async def missing_answer_plan(root, protocol, prepared, histories, spec, official):
+async def missing_answer_plan(root, protocol, prepared, histories, spec, official, *, legacy_units=None):
     """复核原生原件，只选择原配对缺少判分且两侧原文可复建的全部题。"""
     paths = [root / name for name in ("native.json", "verification.json", "retrieval.json")]
     answer_path, proof_path, recall_path = paths
@@ -424,15 +471,22 @@ async def missing_answer_plan(root, protocol, prepared, histories, spec, officia
             or "memos_reuse" in source or "advanced_answer_reuse" in source):
         raise ValueError("Incomplete-answer rerun requires verified original retrieval and fresh native answers")
     execution = {"driver_sha256", "generation_gate_sha256", "concurrency"}
-    if (set(source) - {"memos_receipt_sha256", "memos_prefetch_reused"} != set(protocol)
+    archive_fields = {"memos_receipt_sha256", "memos_prefetch_reused", "memos_legacy_prefetch_reused"}
+    if (set(source) - archive_fields != set(protocol)
             or any(source[key] != protocol[key] for key in protocol.keys() - execution)):
         raise ValueError("Original native answers differ from the frozen candidate, questions or model contract")
-    if "frozen_candidate_protocol_sha256" in source:
+    if source.get("memos_legacy_prefetch_reused") is True:
+        if legacy_units is None or source.get("memos_prefetch_reused") is not True:
+            raise ValueError("Legacy comparison requires the original frozen development order")
+        expected = prefetch_protocol({key: source[key] for key in protocol})
+        recall = legacy_prefetch_slice(recall, expected, legacy_units, prepared)
+        original = recall["protocol"]
+    elif "frozen_candidate_protocol_sha256" in source:
         verify_prefetch_protocol(original, prefetch_protocol({key: source[key] for key in protocol}),
                                  reuse=source.get("memos_prefetch_reused") is True)
     elif any(source.get(key) != value for key, value in original.items()):
         raise ValueError("Original native recall differs from the scoring contract")
-    original_plan, excluded = comparison_plan(recall, original, prepared, histories, spec)
+    original_plan, excluded = comparison_plan(recall, original, prepared, histories, spec, arm_order_units=legacy_units)
     verified = await audit(answer_path, original_plan, source, official, profiles=(MEMOS, CONFIGURED),
                            endpoint_sha256=protocol["expected_endpoint_sha256"])
     if proof != {"formal": False, "planned": protocol["count"], "retrieval_excluded": excluded, **verified}:
@@ -451,7 +505,11 @@ async def reanswer_incomplete(args, prepared, histories, protocol, spec, gate, e
     prior = json.loads((root / "native.json").read_bytes())["protocol"]
     if "frozen_candidate_protocol_sha256" in prior:
         protocol["frozen_candidate_protocol_sha256"] = fingerprint(json.loads(args.source.read_bytes())["protocol"])
-    subset, source, signature = await missing_answer_plan(root, protocol, prepared, histories, spec, official)
+    legacy = {}
+    if prior.get("memos_legacy_prefetch_reused") is True:
+        original = json.loads(args.source.read_bytes())["protocol"]
+        legacy["legacy_units"] = list(map(tuple, original["screening"]["units"]))
+    subset, source, signature = await missing_answer_plan(root, protocol, prepared, histories, spec, official, **legacy)
     scoring = dict(source, formal=False, answer_generation_gate_sha256=gate.identity,
                    mode="frozen-invalid-both-arms-reanswer", count=len(subset),
                    original_answer_receipt_sha256=signature["native.json"])
@@ -522,6 +580,11 @@ async def main(args):
     gate = GenerationGate(args.generation_gate)
     protocol["generation_gate_sha256"] = gate.identity
     provenance = {"require_query_provenance": True} if getattr(args, "require_query_provenance", False) else {}
+    legacy_prefetch = getattr(args, "reuse_legacy_prefetched_retrieval", False)
+    if legacy_prefetch:
+        source = getattr(args, "source_snapshot", None) or args.source
+        frozen_order = json.loads(source.read_bytes())["protocol"]["screening"]["units"]
+        provenance["legacy_units"] = list(map(tuple, frozen_order))
     if checking:
         gate_limit = verify_generation_gate(gate)
         raw, plan, excluded, worker_host = read_prefetch(
@@ -587,6 +650,8 @@ async def main(args):
     scoring = dict(protocol, memos_receipt_sha256=digest(args.output / "retrieval.json"))
     if args.reuse_prefetched_retrieval:
         scoring["memos_prefetch_reused"] = True
+    if legacy_prefetch:
+        scoring["memos_legacy_prefetch_reused"] = True
     reusable = {key: archived[key] for key, *_ in plan if key in archived}
     if args.reuse_memos_from:
         scoring["memos_reuse"] = {"source_sha256": source, "reused_questions": len(cached)}
@@ -692,6 +757,8 @@ if __name__ == "__main__":
     parser.add_argument("--reuse-advanced-answer", action="store_true")
     parser.add_argument("--reuse-prefetched-retrieval", action="store_true",
                         help="Use the exact MemOS retrieval workload from an earlier candidate and rerun both answers")
+    parser.add_argument("--reuse-legacy-prefetched-retrieval", action="store_true",
+                        help="Score a closed slice of a legacy LongMemEval retrieval shard with query provenance")
     sources = parser.add_mutually_exclusive_group()
     sources.add_argument("--reuse-memos-from", type=Path, help="Verified native MemOS run directory")
     sources.add_argument("--prefetch-retrieval", action="store_true",
@@ -710,6 +777,10 @@ if __name__ == "__main__":
         parser.error("Offline prefetch checks require --prefetched-retrieval and no scoring or audit mode")
     if args.reuse_prefetched_retrieval and (not args.prefetched_retrieval or args.reuse_advanced_answer):
         parser.error("Prefetch reuse requires --prefetched-retrieval and fresh answers from both arms")
+    if args.reuse_legacy_prefetched_retrieval and (
+        not args.reuse_prefetched_retrieval or not args.require_query_provenance or args.history_offset is None
+    ):
+        parser.error("Legacy retrieval reuse requires prefetch reuse, query provenance and a history offset")
     if args.resume_native_from and (not args.prefetched_retrieval or args.audit_only):
         parser.error("Continuing native scoring requires --prefetched-retrieval and a new output directory")
     if archived_source and (args.worker or args.worker_audit):

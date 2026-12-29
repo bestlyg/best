@@ -15,6 +15,79 @@ def test_strict_prefetch_rejects_legacy_query_provenance(tmp_path):
         runner.read_prefetch(receipt, {}, {}, {}, None, require_query_provenance=True)
 
 
+def legacy_prefetch_fixture():
+    planned = [(f"history-{i}", 0) for i in range(4)]
+    parent = planned[1:]
+    selected = planned[2:3]
+    shared = {"kind": "longmemeval-s", "formal": False, "model": "qwen",
+              "generation_gate_sha256": "original-gate"}
+    native = dict(shared, history_offset=1, count=3, selected_units_sha256=runner.fingerprint(parent),
+                  source_sha256="a" * 64, concurrency=4)
+    record = {
+        "protocol": native, "memos_recall_input": runner.MEMOS_RECALL_INPUT,
+        "worker": {"storage_audit": runner.STORAGE_AUDIT, "environment": {"host": "T440-24"}},
+        "rows": [{"case": case, "index": index} for case, index in parent],
+        "histories": {case: {"history_sha256": case} for case, _ in parent},
+    }
+    expected = dict(shared, history_offset=2, count=1, selected_units_sha256=runner.fingerprint(selected),
+                    frozen_candidate_protocol_sha256="b" * 64)
+    return record, expected, planned, dict.fromkeys(selected)
+
+
+def test_legacy_prefetch_scores_only_verified_slice_and_keeps_parent_bytes(tmp_path):
+    record, protocol, planned, prepared = legacy_prefetch_fixture()
+    receipt = tmp_path / "retrieval.json"
+    receipt.write_text(json.dumps(record))
+    with (patch.object(runner, "comparison_plan", return_value=(["pair"], [])) as compare,
+          pytest.raises(ValueError, match="contract changed")):
+        runner.read_prefetch(receipt, protocol, prepared, {}, None, reuse=True, require_query_provenance=True)
+    compare.assert_not_called()
+
+    case, index = next(iter(prepared))
+    histories = {case: [("session", "message")]}
+    with patch.object(runner, "comparison_plan", return_value=(["pair"], [])) as compare:
+        raw, plan, excluded, host = runner.read_prefetch(
+            receipt, protocol, prepared, histories, None, reuse=True, legacy_units=planned,
+        )
+    assert (raw, plan, excluded, host) == (receipt.read_bytes(), ["pair"], [], "T440-24")
+    scoped, native_protocol, prepared_arg, histories_arg, _ = compare.call_args.args
+    assert scoped["rows"] == [{"case": case, "index": index}]
+    assert scoped["histories"] == {case: record["histories"][case]}
+    assert native_protocol["history_offset"] == 2 and native_protocol["count"] == 1
+    assert native_protocol["selected_units_sha256"] == protocol["selected_units_sha256"]
+    assert "frozen_candidate_protocol_sha256" not in native_protocol
+    assert prepared_arg == prepared and histories_arg == histories
+    assert compare.call_args.kwargs["arm_order_units"] == planned
+    assert json.loads(raw) == record
+
+
+@pytest.mark.parametrize(("change", "expected_error"), [
+    ("parent_digest", "declared frozen shard"),
+    ("missing_history", "declared frozen shard"),
+    ("wrong_order", "declared frozen shard"),
+    ("noncontained", "do not match a slice"),
+    ("query_contract", "lacks verified outgoing query provenance"),
+    ("generation_gate", "differs from the frozen scoring contract"),
+])
+def test_legacy_prefetch_rejects_incompatible_parent(change, expected_error):
+    record, expected, planned, prepared = legacy_prefetch_fixture()
+    if change == "parent_digest":
+        record["protocol"]["selected_units_sha256"] = "wrong"
+    elif change == "missing_history":
+        record["histories"].pop("history-2")
+    elif change == "wrong_order":
+        record["rows"].reverse()
+    elif change == "noncontained":
+        expected.update(history_offset=0, selected_units_sha256=runner.fingerprint(planned[:1]))
+        prepared = dict.fromkeys(planned[:1])
+    elif change == "query_contract":
+        del record["memos_recall_input"]
+    else:
+        expected["generation_gate_sha256"] = "other-gate"
+    with pytest.raises(ValueError, match=expected_error):
+        runner.legacy_prefetch_slice(record, expected, planned, prepared)
+
+
 @pytest.mark.parametrize('ready', [True, False])
 @pytest.mark.parametrize('strict', [True, False])
 def test_prefetch_check_does_not_create_scoring_output(tmp_path, monkeypatch, capsys, ready, strict):

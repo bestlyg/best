@@ -384,6 +384,8 @@ PYTHONPATH="python/src:../vfs/python/src:benchmarks:$B/omni-deps" \
 
 偏移从 0 起按历史计数，题数须覆盖所选完整历史。快照保留原始检索文件和逐题回执，包括失败，并记录来源摘要。使用相同的 `--history-offset` 和 `--count` 将派生的 `retrieval.json` 交给原生预检，开启 `--require-query-provenance` 核对实际出站查询。通过预检后才能启动配对评分。
 
+早期 LongMemEval-S 分片若保留原始候选回执摘要、实际出站查询、原生存储与模型收件，可以把完整的检索分片原件交给评分入口。使用 `--prefetched-retrieval`、`--reuse-prefetched-retrieval`、`--reuse-legacy-prefetched-retrieval` 和 `--require-query-provenance`，再以 `--history-offset` 和 `--count` 指定该分片内已闭合的连续历史。入口按冻结开发题序核验父分片，核对数据、模型、预算、共享准入和实际检索，将原始文件字节与评分回执绑定。先加 `--check-prefetched-retrieval` 做离线预检。在线配对与离线复判沿用相同参数，双方重新作答及判分。
+
 
 要复用形成结果，可在上述归档命令追加 `--save-snapshots`。首次召回前封存 SQLite、正文和向量库。快照完成且每题通过归档核验后，用同一命令、同一题单和配置追加 `--compare-from "$CANDIDATE_ARCHIVE"`，将 `--output` 改为新的目录，并省去 `--save-snapshots`。两轮在同一评估机运行，使用同一候选配置、辅助模型、准入目录和预算。复跑从副本进行真实召回，沿用原形成记录的摘要。本轮形成调用数为零，原生核验会检查。答题和判分仍由后续原生配对入口负责。若需要改变形成策略，应先用新配置重新生成快照。
 
