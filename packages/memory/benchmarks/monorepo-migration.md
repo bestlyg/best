@@ -668,6 +668,8 @@ MemoryAgentBench 的 `--completed-prefix` 复判保留原评分窗口并验证�
 
 第二份历史按原 **500** 题顺序复判前 **92/100** 题（原题单第 **101–192** 题）。从 TypeScript `7e51c63` 冻结归档复原全窗 **100** 份候选请求，核对原生检索、题序和计划，复算已落盘的 **184** 项原生判分。**92/92** 对有效，原生 SubEM 为 **77/92（83.70%）**，同批原生 MemOS OSS 为 **74/92（80.43%）**，按未舍入分数相差 **+3.26** 个百分点（8 胜、79 平、5 负）。与首份历史已复判题合计为 **157/192 对 156/192**。独立复核 `ts-eventqa-second-history-prefix-audit.kzLnthTa/verified.json` 的 SHA-256 为 `c62bf54cdc779785775ec1ae5a900ed251137933d88f23df7685116975a6a830`，同目录 `snapshot.json` 为 `1cd1c13d1104b46c20a58d672b3b8931aede34310426662f4aa2a5fe9832c44e`。
 
+第二份历史独立复判扩展至 **98/100** 题。冻结全窗计划、候选调用归档与原生检索已复核，前 **92** 对原始记录逐条一致。已复算双方 **196** 项原生判分，**98/98** 对共同有效。TypeScript SubEM 为 **82/98（83.67%）**，同批原生 MemOS OSS 为 **80/98（81.63%）**，相差 **+2.04** 个百分点（8 胜、84 平、6 负）。两份历史已复判部分合计双方各 **162/198**。回执 `ts-eventqa-second-history-extended-audit.2n9uysxi/verified.json` 的 SHA-256 为 `dd29f2bd52557ec77e56b3073caf74895bf916b74436cd5d80d2d5d5e2ff51f7`，对应 `prefix-check.json` 为 `d5cd2e769dbf459e7f128173793ce644922f500037827d47acfa0fbf8fd4070f`。
+
 ### InfBench 摘要树归档与原生检索的分块复核（2026-12-28）
 
 24 用 TypeScript `29901d2` 的原始依赖复算了与本轮 MemOS OSS 前缀重合的三份公开开发历史，六份历史原生判分均一致。该树归档对应检索上限 **10** 条、裁判输出上限 **4,096** token。本轮同环境 MemOS 配对冻结上限为 **160** 条和 **8,192** token。
@@ -1041,6 +1043,8 @@ OSBench 复判器现支持从同一冻结协议继承已经复核的连续前缀
 
 周期技能批次已复判 **43/150** 题，前 **42** 题的原始快照和判分沿用已核验版本。新增一对两臂均通过，原 Docker 环境重放 **2** 条轨迹和 **9** 次动作。累计 **43/43** 对共同有效，TypeScript **40/43（93.02%）**，同批原生 SkillNudge + streamICL **41/43（95.35%）**，差 **−2.33** 个百分点（0 胜、42 平、1 负）。复核 `ts-osbench-skills-audit-after042.vvwHWQ9R/windowed-skills/verified.json` 的 SHA-256 为 `9287e73d5cca3691d7b015c65016c7a48762a6e150d247f6c3256f722155f724`，对应分片快照为 `e121f65c3f2d355786b627cf9c9072d28e04739e86d0b968af45ff5f91b30750`。
 
+周期技能再复判一对，前 **43** 题的原生轨迹逐条一致。第 **44** 对两臂均通过，重放 **2** 条轨迹及 **9** 次动作。累计 **44/44** 对共同有效，双方为 **41/44（93.18%）对 42/44（95.45%）**，差 **−2.27** 个百分点（0 胜、43 平、1 负）。复核 `ts-osbench-skills-audit-after043.uRwiZBjL/windowed-skills/verified.json` 的 SHA-256 为 `bd356253789f821225efd21beda058371f5df502bfdec63a9e509839e48f7c4e`，对应快照为 `58e12c3d417efccfca02cb9a1e2ed069bd23c6239fa35f531841ae023d60481c`。
+
 #### OSBench 已复判负题的工具观察与最终选择
 
 从默认装配前 **94** 题的独立复判快照核对两道竞品独胜题。第 **35** 题的双方工具输出均包含文件字节数与实际磁盘占用。TypeScript 提交按字节换算的大小，原生对照提交磁盘占用并通过官方判分。第 **71** 题的双方均获得区分大小写和忽略大小写的日志计数。TypeScript 提交前者，原生对照提交后者并通过官方判分。两道题都能在候选最近的可见工具输出中找到判分接受的值。
@@ -1380,6 +1384,8 @@ MemOS OSS 复核 `ts-locomo-memos-second-history-audit.pQla5K7f/memos-verified.j
 第二份 MemOS OSS 历史 `conv-43` 已复判 **32/178** 题，前 **24** 对原始回执逐条一致，累计核验 **62** 份原生作答收件。**30** 对共同有效，TypeScript **28/30（93.33%）**，同批原生 MemOS OSS **24/30（80.00%）**，差 **+13.33** 个百分点（6 胜、22 平、2 负）。另 2 对因原生 MemOS OSS 达到作答上限且未返回答案而无效。独立复核 `ts-locomo-memos-second-history-expanded.mjErPT4U/memos-verified.json` 的 SHA-256 为 `5d0e8f29aa02be2a09427dc3280764e486856bc1bcbafdcd8d10471a96126b48`。
 
 同一份 MemOS OSS 历史 `conv-43` 已复判 **126/178** 题，前 **32** 对原始回执逐条一致，累计核验 **236** 份原生作答收件。**112** 对共同有效，TypeScript `950d17e` **97/112（86.61%）**，同批原生 MemOS OSS **86/112（76.79%）**，相差 **+9.82** 个百分点（16 胜、91 平、5 负）。**14** 对因长度达上限且作答为空而无效，其中有 **2** 对的两臂都为空。复核 `ts-locomo-memos-second-history-next.LhI1YUrg/memos-verified.json` 的 SHA-256 为 `ed06b55599742047eabf72a0544993fbc9c72a16e9efc912a2ea926adac901bb`，同目录 `prefix-check.json` 为 `ce1ab825f57e8d2a48e7f811824fb3c863a18297465bef54fc6994004f35dca5`。
+
+MemOS OSS 第二份历史 `conv-43` 独立复判扩展至 **129/178**，前 **126** 对原始记录逐条一致，累计核验 **242** 份作答收件。**115** 对共同有效，TypeScript **99/115（86.09%）**，原生 MemOS OSS **89/115（77.39%）**，差 **+8.70** 个百分点（16 胜、93 平、6 负）。另 **14** 对因达到作答上限且为空而无效。回执 `ts-locomo-memos-second-history-extended-audit.ttd7848g/memos-verified.json` 的 SHA-256 为 `9782f44898ca30a80d9c6baa1044f8d29e85318a8c0d25ee1b302d1d0ab816ac`，对应 `prefix-check.json` 为 `32cb4c6422a43854e1654869a487b99e4e2c3f68de599cadac165d60a316753d`。
 
 Counterparts Conan 同批配对复判至 **269/330** 题，前 **258** 对原始回执逐条一致，累计核验 **531** 份原生作答收件。**260** 对共同有效，**9** 对无效。TypeScript **226/260（86.92%）**，同批原生 Counterparts Conan **216/260（83.08%）**，按未舍入分数相差 **+3.85** 个百分点（21 胜、228 平、11 负）。复核 `ts-locomo-conan-contiguous-audit.4YwuI3a1/counterparts-verified.json` 的 SHA-256 为 `2612b0f60a0d5380ce4a55a3e88a93cf74fda64a710904573b775bb7623cc31a`。
 
