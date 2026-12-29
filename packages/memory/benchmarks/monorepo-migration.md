@@ -702,6 +702,10 @@ EventQA 的原生检索停在已验证的 **200/500** 条，第三份历史未�
 
 目录 `ts-eventqa-fourth-native-prefix25.e2bgHuKo` 的 `verified.json` SHA-256 为 `cc77d45acc301ddf5a03066845867f4eea5508cbb4ecd2353e28f9a6a2e9dc10`，`native.json` 为 `56274bce986f877829b23388c8dae2e3fce29b0a42493f21ff716fb53496b139`，复核 `summary.json` 为 `b07d0c3f7a62e0a2091ab108cce4d6bfb86206c26f93fe011e2393da6bd26f33`。
 
+第四份历史继续独立复判至 **50/100** 题，前 **25** 份原始回执逐项一致，新增 **25/25** 对共同有效。该段 **50/50** 对有效，TypeScript **41/50（82.00%）**，同批原生 MemOS OSS **45/50（90.00%）**（**−8.00** 个百分点，2 胜、42 平、6 负）。前三段及本段前缀累计 **350/500** 题共同有效，两侧均为 **289/350（82.57%）**（33 胜、284 平、33 负）。第四份历史的 **100** 项原生判分均已复算，新增模型调用为 **0**。
+
+目录 `ts-eventqa-fourth-native-prefix50.JyKvoeNy` 的 `verified.json` SHA-256 为 `dc4c5c242cc3cb39169590199d3069c68c942272253f56db24a7872ca6a6c331`，`native.json` 为 `afc2a4659cb598463d90cec7a74146d22f3a298cecc9d8856fa4acf7df296caf`，`summary.json` 为 `f2e5d56f346309eda6f6fd81128e5b3c9b36a9bfc940e029f7261d57d72e7a31`。
+
 ### InfBench 摘要树归档与原生检索的分块复核（2026-12-28）
 
 24 用 TypeScript `29901d2` 的原始依赖复算了与本轮 MemOS OSS 前缀重合的三份公开开发历史，六份历史原生判分均一致。该树归档对应检索上限 **10** 条、裁判输出上限 **4,096** token。本轮同环境 MemOS 配对冻结上限为 **160** 条和 **8,192** token。
