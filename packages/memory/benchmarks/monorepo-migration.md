@@ -1594,6 +1594,10 @@ LongMemEval-S 第 **25** 题已在相同原生 MemOS OSS 工作进程契约下�
 
 第 **25** 题的隔离候选写入原始来源后，在 **176** 次形成调用后以 `RuntimeError` 落盘。原始行中的 `formation_error` 记录了故障，`recall_calls` 为 **0**。成形异常原文未留存在归档中。该题仍为 **0/1** 对共同有效，候选归档未进入配对。`ts-longmemeval-position25-candidate-recovery.mxZ03roA/archive/longmemeval-s.json` 的 SHA-256 为 `13dbb94e6c8105dc989cd6ffcab63b9428754ede6a5ae0fb79662ce44a9e0ae8`，同目录上一级的 `run.log` 为 `4560506a9b0f9d6c493cabfc8e7f9f39d1f7a7fa3f87b6d00e27222926682bfc`。
 
+第 **25** 题的形成回执记录 **176** 次出站请求，其中 **171** 份响应通过核验。5 次 `APITimeoutError` 后均有请求摘要相同的成功补发。原候选库存有 **477** 条原始来源、**137** 条派生版本以及 **343** 的画像消费进度。24 按文件摘要把 SQLite 和正文复制到隔离目录，使用原冻结 TypeScript `950d17e` 装配逐字读回全部 **477** 条来源，再通过正常 `observe` 入口重放写入。离线预检模型调用数为 **0**，**614** 条历史版本、**614** 条写入操作及消费进度保持一致。
+
+同一候选已从核验后的检查点继续形成。隔离进程保留原冻结开发历史、共享生成限流、原生提示及已核验的 MemOS OSS 对照检索。完整候选交付通过核对后才进入双臂评分。`ts-longmemeval-position25-checkpoint.9fcfz8UD/plan.json` SHA-256 为 `2d630fdafe3725b33d96d90d08e19e0a45cf04a682c0a265733237299660a304`，`checkpoint.json` 为 `443c05f6b8721e71d3c15120e5af85955cb92328a50f50508271ac340fbd1a23`，`preflight.json` 为 `229c7831824d5786cd04b14dc6f87f566395e7ccd5495da82635a7c69938aa56`。
+
 全 **120** 份冻结公开开发历史的离线检查只在第 **9、25、58** 题找到该分隔符。第 **58** 题有 **495** 条来源，扫描时尚无候选归档。检查依据原历史字符，模型调用数为 **0**。回执 `ts-longmemeval-development-unicode-audit.f3l530st/verified.json` SHA-256 为 `ec6336cac993b818d0c33326e5a36826e3fa57b6c3c49108418bc6986ae1f4df`。第 **25** 题修复后在线候选库已写入 **477** 条版本。候选正在形成，配对评分等待归档完成。
 
 第 **58** 题随后在 24 用同一 Node 运行时及原冻结装配进行前后对照。旧编码器复现请求帧拒绝。修复版完整写入 **495/495** 条真实来源，含分隔符的原文可逐字读回，模型调用数为 **0**。复核 `ts-longmemeval-position58-wire-preflight.RkZh3T4y/verified.json` SHA-256 为 `11057c842b7c92bf7bb36af1184b7ca7f4cefc6a820b5a4a7d87476270d30637`。
