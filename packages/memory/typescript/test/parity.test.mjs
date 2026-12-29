@@ -326,6 +326,87 @@ test("recall filters keep projected passages in original source coordinates", as
   await assert.rejects(crossesGap.run(request, async () => [source]), /unavailable source range/);
 });
 
+test("budget composition fits a ranked window inside an already projected source", async () => {
+  const space = new SpaceRef("tenant", "fit-budget");
+  const access = new AccessContext("tenant", "user", [space], [space]);
+  const paragraph = "words before atlas confirmation after";
+  const texts = ["atlas", `noise hidden background ${paragraph} omitted`, "short"];
+  const sources = texts.map((text, index) => {
+    const ref = new SourceRef(space, "inline", String(index), "1");
+    return { ref, text, title: "", subject: "", speaker: "user", score: 0, sources: [ref] };
+  });
+  const paragraphStart = texts[1].indexOf(paragraph);
+  const retrievers = [{
+    async retrieve() {
+      return sources.map(({ ref }, index) => ({
+        ref, score: 3 - index, channel: "test",
+        ...(index === 1 ? { spans: [
+          { startChar: 0, endChar: 5 },
+          { startChar: paragraphStart, endChar: paragraphStart + paragraph.length },
+        ] } : {}),
+      }));
+    },
+  }];
+  const runtime = await new PluginRuntime(builtinRegistry(), [{
+    name: "budget", pluginId: "budget.compose", options: { fit_min_chars: 12 },
+  }]).start();
+  try {
+    const withBudget = new RecallPipeline({ retrievers, composer: runtime.get("budget", "composer") });
+    const request = createRecallRequest({
+      access, query: "atlas", budget: 34, limit: 3, overhead: () => 1,
+    });
+    const baseline = await new RecallPipeline({ retrievers }).run(request, async () => sources);
+    assert.deepEqual(baseline.map((item) => item.ref), [sources[0].ref, sources[2].ref]);
+
+    const [first, window, ...rest] = await withBudget.run(request, async () => sources);
+    assert.deepEqual(rest, []);
+    assert.equal(first.text, texts[0]);
+    assert.deepEqual(window.ref, sources[1].ref);
+    assert.match(window.text, /atlas/);
+    const [span] = window.spans;
+    assert.ok(span.startChar >= paragraphStart && span.endChar <= paragraphStart + paragraph.length);
+    assert.equal(window.text, texts[1].slice(span.startChar, span.endChar));
+    assert.equal(request.cost(first, 0) + request.cost(window, 1), 34);
+
+    const costly = createRecallRequest({ ...request, overhead: (item) => item.spans?.length === 1 ? 2 : 1 });
+    assert.deepEqual((await withBudget.run(costly, async () => sources)).map((item) => item.ref),
+      baseline.map((item) => item.ref));
+  } finally {
+    await runtime.close();
+  }
+});
+
+test("remainder composition appends budget-rejected sources under the original quotas", async () => {
+  const space = new SpaceRef("tenant", "remainder-budget");
+  const access = new AccessContext("tenant", "user", [space], [space]);
+  const texts = [
+    "Atlas ".repeat(3),
+    "historical detail ".repeat(6) + "Atlas verified.",
+    "Atlas",
+    "other background ".repeat(6) + "Atlas caveat.",
+  ];
+  const ranked = texts.map((text, index) => {
+    const ref = new SourceRef(space, "inline", String(index), "1");
+    return { ref, text, title: "", subject: "", speaker: "user", score: 4 - index, sources: [ref] };
+  });
+  const request = createRecallRequest({ access, query: "Atlas", budget: 55, limit: 4, overhead: (_, index) => index });
+  const baseline = await new BudgetComposer().compose(request, ranked);
+  const options = { remainderWindowChars: 12, remainderLimit: 1, sourceLimit: 3 };
+  const selected = await new BudgetComposer(options).compose(request, ranked);
+  assert.deepEqual(selected.slice(0, 2), baseline);
+  assert.equal(selected.length, 3);
+  const last = selected[2];
+  assert.equal(last.ref, ranked[1].ref);
+  assert.match(last.text, /Atlas/);
+  const [span] = last.spans;
+  assert.equal(last.text, ranked[1].text.slice(span.startChar, span.endChar));
+  assert.ok(selected.reduce((sum, item, index) => sum + request.cost(item, index), 0) <= 55);
+  assert.deepEqual(await new BudgetComposer({ ...options, sourceLimit: 2 }).compose(request, ranked), baseline);
+  assert.deepEqual(await new BudgetComposer({
+    ...options, sourceSpeakerBudgetPercent: { user: 45 },
+  }).compose(request, ranked), baseline);
+});
+
 test("overflow excerpts preserve original source coordinates across projected passages", async () => {
   const space = new SpaceRef("tenant", "overflow-projection");
   const access = new AccessContext("tenant", "user", [space], [space]);

@@ -133,6 +133,63 @@ export interface CompositionOptions {
   remainderLimit?: number;
 }
 
+function locateBudgetWindow(
+  locator: LexicalLocator,
+  text: string,
+  weights: ReadonlyMap<string, number>,
+  width: number,
+): TextSpan | undefined {
+  const spans = locator.locate(text, weights, { width, overlap: 0, limit: 1 });
+  const [span] = spans;
+  if (!span) return;
+  if (spans.length !== 1 || !Number.isSafeInteger(span.startChar) ||
+      !Number.isSafeInteger(span.endChar) || span.startChar < 0 ||
+      span.endChar > text.length || span.endChar <= span.startChar ||
+      span.endChar - span.startChar > width) {
+    throw new RangeError("Invalid budget excerpt window");
+  }
+  const splitsCharacter = (offset: number) =>
+    /^[\uD800-\uDBFF]$/u.test(text.charAt(offset - 1)) &&
+    /^[\uDC00-\uDFFF]$/u.test(text.charAt(offset));
+  const startChar = span.startChar + Number(splitsCharacter(span.startChar));
+  const endChar = span.endChar - Number(splitsCharacter(span.endChar));
+  return startChar < endChar ? { startChar, endChar } : undefined;
+}
+
+function fitSourceWindow(
+  locator: LexicalLocator,
+  item: Evidence,
+  weights: ReadonlyMap<string, number>,
+  width: number,
+  minimum: number,
+): Evidence | undefined {
+  if (!isSource(item.ref) || item.deliveryGroup?.length || width < minimum) return;
+  const chunks = passagesFromEvidence([item]).get(refKey(item.ref))!.chunks;
+  let offset = 0;
+  let best: TextSpan | undefined;
+  let bestScore = 0;
+  let bestLength = 0;
+  for (const chunk of chunks) {
+    const size = chunk.text.length;
+    const windowWidth = Math.min(width, size);
+    const window = windowWidth >= minimum
+      ? locateBudgetWindow(locator, chunk.text, weights, windowWidth)
+      : undefined;
+    if (window && window.endChar - window.startChar >= minimum) {
+      let score = 0;
+      for (const term of new Set(terms(chunk.text, window))) score += weights.get(term) ?? 0;
+      const length = window.endChar - window.startChar;
+      if (score > 0 && (score > bestScore || (score === bestScore && length > bestLength))) {
+        best = { startChar: offset + window.startChar, endChar: offset + window.endChar };
+        bestScore = score;
+        bestLength = length;
+      }
+    }
+    offset += size + SPAN_SEPARATOR.length;
+  }
+  return best ? projectSpans(item, [best]) : undefined;
+}
+
 export class BudgetComposer implements EvidenceComposer {
   readonly locator?: LexicalLocator;
   readonly exemptLayers: ReadonlySet<string>;
@@ -142,7 +199,13 @@ export class BudgetComposer implements EvidenceComposer {
     locator?: LexicalLocator,
   ) {
     this.exemptLayers = new Set(options.coverageExemptLayers ?? []);
+    if (![options.fitMinChars ?? 0, options.remainderWindowChars ?? 0]
+      .every((width) => Number.isSafeInteger(width) && width >= 0)) {
+      throw new RangeError("Budget excerpt lengths must be nonnegative integers");
+    }
+    positive(options.remainderLimit ?? 2);
     if (options.fitMinChars || options.remainderWindowChars) {
+      if (options.timeline) throw new RangeError("Budget excerpts require incremental budgeting");
       this.locator = locator ?? new TermWindowLocator();
     }
   }
@@ -161,6 +224,11 @@ export class BudgetComposer implements EvidenceComposer {
 
     const layerLimits = this.options.layerLimits ?? {};
     const speakerCaps = this.options.sourceSpeakerBudgetPercent ?? {};
+    const locator = this.locator;
+    const weights = new Map((locator ? terms(request.query) : []).map((term) => [term, 1]));
+    const fit = this.options.fitMinChars ?? 0;
+    const remainderWidth = this.options.remainderWindowChars ?? 0;
+    const rejected: { item: Evidence; rank: number }[] = [];
 
     const tryTake = (item: Evidence, rank: number, pass: number): boolean => {
       if (selected.length >= request.limit) {
@@ -210,13 +278,11 @@ export class BudgetComposer implements EvidenceComposer {
         );
         return false;
       }
-      const cost = request.cost(item, selected.length);
-      if (
-        isSource(item.ref) &&
-        Object.hasOwn(speakerCaps, item.speaker) &&
-        (speakerSpent.get(item.speaker) ?? 0) + cost >
-          Math.floor((request.budget * speakerCaps[item.speaker]) / 100)
-      ) {
+      let cost = request.cost(item, selected.length);
+      const speakerRemaining = isSource(item.ref) && Object.hasOwn(speakerCaps, item.speaker)
+        ? Math.floor((request.budget * speakerCaps[item.speaker]) / 100) - (speakerSpent.get(item.speaker) ?? 0)
+        : Infinity;
+      if (cost > speakerRemaining) {
         request.composition?.(
           {
             rank,
@@ -230,7 +296,23 @@ export class BudgetComposer implements EvidenceComposer {
         );
         return false;
       }
+      if (cost > remaining && pass < 3 && locator && fit && weights.size) {
+        const width = remaining - (cost - item.text.length);
+        const minimum = Math.max(fit, Math.ceil(item.text.length / 2));
+        const window = fitSourceWindow(locator, item, weights, width, minimum);
+        if (window) {
+          const actual = request.cost(window, selected.length);
+          if (actual <= remaining && actual <= speakerRemaining) {
+            item = window;
+            cost = actual;
+          }
+        }
+      }
       if (cost > remaining) {
+        if (pass < 3 && remainderWidth && isSource(item.ref) && !item.spans?.length &&
+            !item.deliveryGroup?.length && item.text.length > remainderWidth) {
+          rejected.push({ item, rank });
+        }
         request.composition?.(
           {
             rank,
@@ -304,6 +386,15 @@ export class BudgetComposer implements EvidenceComposer {
       for (const [i, item] of deferred.entries()) {
         if (selected.length >= request.limit || remaining <= 0) break;
         tryTake(item, i, 2);
+      }
+    }
+
+    if (locator && remainderWidth && weights.size) {
+      let slots = this.options.remainderLimit ?? 2;
+      for (const { item, rank } of rejected) {
+        if (!slots || remaining < remainderWidth || selected.length >= request.limit) break;
+        const span = locateBudgetWindow(locator, item.text, weights, remainderWidth);
+        if (span && tryTake(projectSpans(item, [span]), rank, 3)) slots--;
       }
     }
 
@@ -1355,8 +1446,10 @@ export class RecallPipeline {
 
     items = await applyFilters(this.options.passageFilters, items);
 
-    // Rank
-    const rankedOut = await this.ranker.rank(request.query, items, request.budget);
+    // A ranked excerpt must compete in the original order before whole items are packed.
+    const fitInRankOrder = this.ranker instanceof BudgetRanker &&
+      this.composer instanceof BudgetComposer && Boolean(this.composer.options.fitMinChars);
+    const rankedOut = await this.ranker.rank(request.query, items, fitInRankOrder ? undefined : request.budget);
     const byKey = new Map(items.map((e) => [refKey(e.ref), e]));
     const ranked: Evidence[] = [];
     const seenRank = new Set<string>();
