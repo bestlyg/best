@@ -1612,7 +1612,7 @@ LongMemEval-S 第 **25** 题已在相同原生 MemOS OSS 工作进程契约下�
 
 首次隔离重试按 **2,048** token 首发，响应以 `length` 结束。按 **4,096** token 复发后，响应以 `stop` 结束并成功解析。24 从只读 SQLite 快照复核原 **614** 条版本记录及全部 **477** 条来源，确认画像消费进度从 **343** 推进到 **361**，候选累计 **659** 条版本。`ts-longmemeval-position25-retry-advance-audit.zjk8dx_t/verified.json` SHA-256 为 `9eb19e13e40350429bb68cb76a6fc3d6f1a9b1db5c003074a23d85a6c68ddac1`，首条重试回执摘要为 `e830f1e5f3882e378d8c2d667e01603aa2abeefa6149a906f819b543556b14f1`。该历史的隔离形成继续运行。
 
-LoCoMo 和 LongMemEval-S 的原生开发上下文归档已接通 `--candidate-json-retry-max-tokens`，由已有结构化适配器处理。冻结清单、原生运行和评估重跑同样携带该选项，带选配的宿主配置产生独立摘要。本地评估及模型适配器回归 **290** 项与 **38** 个子测试通过，含真实 TypeScript 桥接。
+LoCoMo 和 LongMemEval-S 的原生开发上下文归档已接通 `--candidate-json-retry-max-tokens`，由已有结构化适配器处理。冻结清单、原生运行和评估重跑同样携带该选项，带选配的宿主配置产生独立摘要。本地评估及模型适配器回归 **290** 项与 **38** 个子测试通过，含真实 TypeScript 桥接。 24 用 `b70b6f1` 和 Node **24.11.0** 生成默认与重试两份清单，实际引擎装配一致。匹配的新清单通过校验，使用旧清单启用重试与使用重试清单省略选项均被拒绝。预检模型调用数为 **0**。`ts-dialogue-json-retry-freeze.BDHzIEhH/verified.json` SHA-256 为 `7345bc5ad68255b39a88e0bbafec175b6500f20ce403da70eab63360d8953a55`。
 
 全 **120** 份冻结公开开发历史的离线检查只在第 **9、25、58** 题找到该分隔符。第 **58** 题有 **495** 条来源，扫描时尚无候选归档。检查依据原历史字符，模型调用数为 **0**。回执 `ts-longmemeval-development-unicode-audit.f3l530st/verified.json` SHA-256 为 `ec6336cac993b818d0c33326e5a36826e3fa57b6c3c49108418bc6986ae1f4df`。第 **25** 题的候选库已写入 **477** 条原始来源。配对评分等待完整候选归档。
 
