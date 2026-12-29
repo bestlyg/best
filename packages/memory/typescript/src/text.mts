@@ -442,13 +442,24 @@ export function projectSpans(
   };
 }
 
-export function chunks(text: string, maxChars = 512, overlap = 64) {
+/** Spread bounded windows over the source, reducing overlap before leaving any gaps. */
+export function chunks(text: string, maxChars = 512, overlap = 64, limit?: number) {
   positive(maxChars);
   if (!Number.isSafeInteger(overlap) || overlap < 0 || overlap >= maxChars)
     throw Error("Invalid overlap");
+  if (limit !== undefined) positive(limit);
   const chars = Array.from(text),
-    result = [];
-  for (let i = 0; i < chars.length; i += maxChars - overlap) {
+    result = [],
+    stride = maxChars - overlap;
+  const lastStart = Math.max(0, chars.length - maxChars);
+  if (limit !== undefined && lastStart > (limit - 1) * stride) {
+    return Array.from({ length: limit }, (_, index) => {
+      const startChar = limit === 1 ? 0 : Math.floor(index * lastStart / (limit - 1));
+      const endChar = startChar + maxChars;
+      return { startChar, endChar, text: chars.slice(startChar, endChar).join("") };
+    });
+  }
+  for (let i = 0; i < chars.length; i += stride) {
     const endChar = Math.min(i + maxChars, chars.length);
     result.push({
       text: chars.slice(i, endChar).join(""),
