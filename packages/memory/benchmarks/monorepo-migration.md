@@ -803,6 +803,10 @@ MemoryAgentBench 的 `--completed-prefix` 复判保留原评分窗口并验证�
 
 组 **237、35** 已在单独队列按原冻结顺序启动补跑。复用组 **137** 成功采用的 `8f8416f` 运行器，双臂本机记忆 HTTP 时限 **1,800 秒**，Agent 时限 **900 秒**，保持原 TypeScript SDK、原生 Hy-Memory、题单、提示、工具及共享生成限流。补跑计划 `ts-travel-timeout-recovery-237-035.P91rOzaM/plan.json` 的 SHA-256 为 `47947dad062027ff1d4ffa6ddc635f1884a019fe7818f3f49c5475aaee7b745f`。评分回执待 `55285ed` 独立复算。原队列继续运行。
 
+该补跑队列已结束，双方分片均与各自冻结协议一致。组 **35** 独立复算 **6/6** 个有效配对，TypeScript 对原生 Hy-Memory 的官方 **PS 为 16.67% 对 0%**，**SPS 为 72.22% 对 88.89%**，**SR 均为 0%**。组 **237** 的 Hy-Memory 在一条相同摘要的请求和补发中均返回无正文、无工具调用的 `length`，**0/8** 对共同有效。候选留下 **8** 轮原生行程和 **20** 份网关记录。当前没有该组两臂配对成绩。
+
+同一补跑目录下，`status.json` SHA-256 为 `f0c26250245e983f20bb43e9987e0e95d5e655443955a218c29b5398035534b1`，组 **35** 的 `shard-05/independent-native.json` 为 `2a9c116d641226249c2b8c46ccd8bc19fcb9af7a56d1cb3c9a02ab7ad1f5852e`，组 **237** 的 `shard-03/travel-native-logs/hy-memory-gateway.jsonl` 为 `819a976ed95264415828fdb7e358f4f7ca865af562ca6015adca7837ee863a56`。
+
 配置候选的单组公开开发分片现可保存完整候选臂检查点。回执在等待 Hy-Memory 前绑定候选原生行程、交付日志、网关收件、辅助模型收件和实际装配。收件齐全且与原冻结协议一致时，续跑复制已完成候选臂的原生提交，重跑 Hy-Memory，并由原生评分器结算两臂。历史失败分片缺少这一检查点，继续按各自冻结队列运行。
 
 24 用组 **137** 已复核的原件构造中断场景，离线还原了 **8** 份记忆交付、**16** 条网关记录、**28** 条辅助模型收件，并核对恢复后的原生行程摘要。修改网关文件后恢复按预期拒绝。该演练不调用模型，未新增评分。复核 `ts-travel-candidate-arm-restore-rehearsal.O5M1U4n0/verified.json` SHA-256 为 `221098bfe4bed5abf1b5f669c2952f6e306594054a186cb1d23f8ecd5d0505bc`。本地 **167** 项评估契约与 **27** 项子测试通过。
@@ -1149,6 +1153,8 @@ LongMemEval-S 现可在 120 题候选归档尚未全部完成时，按原冻结�
 主批次复判到 **60/118** 位用户，前 **56** 份配对回执逐条一致。**58** 对共同有效，TypeScript **39/58（67.24%）**，同批原生 MemOS OSS **35/58（60.34%）**，差 **+6.90** 个百分点（7 胜、48 平、3 负）。原先两份候选失败仍留在计划分母。独立复判 `ts-persona-verified-prefix-060.s59fly2v/verified.json` SHA-256 为 `6883ff4bdbd14e6f7ef587e7bdcecbff2274254dec22878b54509e1fca11d41a`，同目录输入快照 `snapshot.json` 为 `0ef63071086ae974bcae898fda38f098bae28f1b432d3ad8ad82bd632253a13b`。
 
 在相同冻结题序上独立复判至 **62/118** 位用户，并逐条核对前 **60** 份配对回执。**60** 对共同有效，TypeScript **39/60（65.00%）**，同批原生 MemOS OSS **35/60（58.33%）**，差 **+6.67** 个百分点（7 胜、50 平、3 负）。新增两题双方均答错，原先两份候选失败继续计入计划分母。回执 `ts-persona-verified-prefix-062.3hocfw3q/verified.json` SHA-256 为 `3154261f3ebf77cfb7de5d5e4980830e50c27e8223e57f0bc260f10e5a02241f`，`snapshot.json` 为 `43799688975936d0504224dcfcf5f8da9446e72415cfd79cd734c79eca727b52`。
+
+PersonaMem-v2 按同一冻结题序扩至 **65/118** 位用户，前 **62** 份配对回执逐条一致，**63** 对共同有效。TypeScript **41/63（65.08%）**，同批原生 MemOS OSS **37/63（58.73%）**，差 **+6.35** 个百分点（7 胜、53 平、3 负）。新增三题均为平局，其中两题双方答对。复核 `ts-persona-verified-prefix-065.utki9vqq/verified.json` 的 SHA-256 为 `989fbe9cf972cb147ab130313b72ba27174c92975d8bf16915511a8f087df45f`，`snapshot.json` 为 `baa4429cccea45268b7ad410ce956d36f7382a7707940aa8bc94cf61b0961781`。
 
 #### 为已完成的历史提前执行原生配对
 
