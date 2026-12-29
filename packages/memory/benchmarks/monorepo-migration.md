@@ -1942,6 +1942,12 @@ LoCoMo 和 LongMemEval-S 的原生开发上下文归档已接通 `--candidate-js
 
 计划 `ts-longmemeval-61-120-standard.p1GmP26o/plan.json` 的 SHA-256 为 `c25f31fd7d018bc83c987abb97cef4082c7695e88c2b0639f5d1337d34d2cb5e`，绑定全部 **12** 份原始检索和预检回执。控制器 `run.py` 为 `98bf17224d76ab6222972740ad970c3087e944df3a85faec96dbdb17a9d62657`，预检器 `preflight.py` 为 `cb2553dee9b398e68bfd87dc39f85764f35b882dee86b437e6e373828aae9fec`。
 
+原始候选队列仍在处理更早位置。按冻结题序取后半段首个待配对位置 **61**，以同一 TypeScript `950d17e` 和原宿主桥接启动单题隔离归档。离线预检逐项核对原运行协议、原候选装配及 **542** 条来源的历史摘要；在真实 SDK 上接收全部来源并逐字读回首、中、尾三条，新增模型调用为 **0**。确认原候选队列尚未开始该题后，隔离归档使用同一共享生成限流进入形成。
+
+同题原生检索沿用已经验证的 **61–65** 分片，SHA-256 为 `c1b859c5cf83d647128e698d9df794486bb51639355df908753579f6edcaecc9`。独立评分进程 `ts-longmemeval-position61-native-pair.Dl6uYaC6` 等待隔离候选原生入模归档通过复验，再执行双臂作答和独立复判。若原队列先形成可用归档，则由原接续评分进程处理该题。
+
+`ts-longmemeval-position61-candidate-archive.CBG7X0N8/plan.json` SHA-256 为 `8738ab41c67b316bd4b5bd76bc607e6045ea43d43048350581136e4c75db08a5`，同目录 `preflight.json` 为 `9ec0458b814858bfc83ed0588bc0ef2535af734830861b7b3a4dbb7b979f869e`。
+
 #### PersonaMem-v2 常驻事实交付回放与原生配对
 
 在 24 为上述 **22** 份真实 TypeScript 历史各复制两份 SQLite 与正文。用 Node v24.11.0、同一官方应用预设及 `assembleContext` 比较记忆层候选 `1366e2c` 和其父提交 `deedbc0`。21 份历史共有 **781** 个事实版本。两版交付的 **578** 条常驻事实，其正文、顺序及来源版本逐项一致。两版各有 **22/22** 份历史通过空授权范围与空引用名单检查。一次回放中的组装 P50 为 **73.24／74.30 毫秒**。复核目录 `ts-persona-fact-delivery-replay.ERnNh78q` 的 `verified.json` SHA-256 为 `b695496660cc08c979c9f238c6a8ee781b0cf376eccd3524ba8d2b9043996b10`。
