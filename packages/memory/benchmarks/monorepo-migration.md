@@ -1692,6 +1692,10 @@ TypeScript `0bddfe7` 修复模型生成事实和事件时写入原文引用的�
 
 第 **46–55** 题的两份原生检索均已核对冻结顺序、共享限流和 **10/10** 条出站查询摘要。标准入口的逐题控制器正等待第 **46** 题候选归档闭合。计划 `ts-longmemeval-46-55-standard.nd2sPbWC/plan.json` 的 SHA-256 为 `e002094ee946f17a5b4a93d4918aabf8fab29539bd3720758d2ce523faaa083e`。
 
+第 **56–60** 题的原生 MemOS OSS 检索已用标准分片入口核对原公开开发题序。**5/5** 份历史、出站查询、Qdrant 存储、共享模型收件及实际交付摘要全部通过，预检模型调用为 **0**。接续控制器已在 24 等待候选逐题归档，准备就绪后使用相同模型、预算、原生提示、共享限流及裁判。第 **58** 题接入同装配的隔离归档，先核对恢复回执和实际入模摘要；其他位置使用原候选归档。两臂原生作答后依次独立复判。当前候选侧有效配对为 **0/5**。
+
+调度目录 `ts-longmemeval-56-60-standard.7wq0uUEZ` 的 `plan.json` SHA-256 为 `9167517880cd84533140efbb3d4f755af5eeacda840cd2c08738e8267048368f`，`control-preflight.json` 为 `f4c0aed96a992c5dbc493b6b33a1238cf1dc28f66582ff89b3a6f84e02ee7dea`，冻结原生检索 `native-control-56-60.json` 为 `92d6d87f908f51b1d6d4226460a611e50f9d44c32c37bd19d47630d285fe0a5c`。
+
 LongMemEval-S 的第 **16–25** 题仍使用原冻结题序与同环境原生 MemOS OSS 检索。新调度在第 **16–19** 位用户的完整 TypeScript 历史落盘后，逐题核验 **4/4** 份候选正文和对照出站检索，已开始原生双臂评分。第 **20–22** 位用户另作下一段。第 **23–25** 位用户的原生 MemOS OSS 形成失败仍计入原计划分母。新队列 `ts-longmemeval-ready-slices-16-25.I9KytCAP` 的 `plan.json` SHA-256 为 `2ba5269924f302ed5922efc3612f81a0b5e23f134af4edf480219c216b35d3ce`。
 
 第 **16–19** 题的汇总在原生作答全部落盘后因重复的 `formal` 字段退出。离线恢复汇总后，第二个进程按原评估器与题单复判已保存的 **8** 份作答，两臂均为 **4/4**（0 胜、4 平、0 负），无新增模型调用。`ts-longmemeval-ready-slices-resume.W2AjDpfn/wave-016-019-independent-native.json` SHA-256 为 `b7cc89da5c50c71f1e2723c7bcaf89fafaf99bbf8279191a8e7077bbf8c0e193`。原冻结分片第 **20、21** 题已备齐候选历史并通过 **2/2** 预检。新调度接管后开始原生双臂作答，第 **22** 题继续等待候选归档，第 **23–25** 题保留原对照形成失败。接管回执 `ts-longmemeval-ready-20-21-first.ud7Zv9z1/handoff.json` 的 SHA-256 为 `99f9feec85daf5d2f806280893f474654499a169d0041c4e5c49e7b4881c0b35`。
