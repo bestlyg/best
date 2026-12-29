@@ -34,7 +34,7 @@ from best_memory.openai_model import OpenAIModel
 from benchmark_env import execution_environment
 from product_baseline import EVIDENCE_PROFILES, PAIRED_EVIDENCE, PRODUCT, evaluation, fingerprint, selection_digest
 from passage_choices import choice_record, replay_passage_choice
-from benchmark_order import ARM_ORDER, candidate_first_questions, hash_key
+from benchmark_order import ARM_ORDER, candidate_first_questions, check_arm_order, hash_key
 from memoryagentbench_memos import checkpoint_slice, prepare_reference, reference_inputs
 from memoryagentbench_summary import JUDGE_RUNTIME, SUMMARY_METRIC, SummaryJudge
 from memoryagentbench_tree import TREE_PROFILES, TS_TREE_PROFILES, SummaryJournal, build_tree, tree_protocol
@@ -312,6 +312,44 @@ def load_shared_native_control(source, output, protocol, selected, upstream, con
     return dict(zip(units, rows, strict=True))
 
 
+def load_shared_bm25_control(source, output, protocol, selected, upstream, config, dataset):
+    """重建已归档的原生 BM25 作答输入及判分，再复用完整开发批次的对照臂。"""
+    from merge_memoryagentbench_shards import regrade
+
+    raw = source.read_bytes()
+    doc = json.loads(raw)
+    prior, rows = doc["protocol"], doc["rows"]
+    before, current = prior["screening"], protocol["screening"]
+    fixed_fields = (
+        *NATIVE_CONTROL_FIELDS, "answer_jobs", "auxiliary_manifest", "generation_gate", "omni_adapter_sha",
+        "recommendation", "judge_runtime", "judge_exchanges", "summary_adapter_sha",
+    )
+    differences = [key for key in fixed_fields if fingerprint(prior.get(key)) != fingerprint(protocol.get(key))]
+    differences.extend(f"screening.{key}" for key in sorted(before.keys() | current.keys())
+                       if key != "control_sha256" and fingerprint(before.get(key)) != fingerprint(current.get(key)))
+    if differences:
+        raise ValueError(f"Shared native BM25 control protocol differs: {', '.join(differences)}")
+    units = list(map(tuple, selected))
+    arms = ["bm25", configured.CONFIGURED]
+    if (source.parent.resolve() == output.parent.resolve() or prior["arms"] != arms or protocol["arms"] != arms
+            or prior["split"] != "dev" or prior["smoke"] or prior["shard_count"] != 1
+            or before["formal"] is not False or before.get("initial_state") != "empty"
+            or before.get("evidence_only") or before.get("reused") or prior.get("bm25_control")
+            or not units or len(set(units)) != len(units) or not len(units) == prior["questions"] == protocol["questions"]
+            or units != list(map(tuple, current["units"]))
+            or [(row["case"], row["index"]) for row in rows] != units
+            or any(set(row["arms"]) != set(arms) or "error" in row["arms"]["bm25"]
+                   or not jointly_valid({"arms": {"bm25": row["arms"]["bm25"]}}, ["bm25"], protocol["primary_metric"])
+                   for row in rows)):
+        raise ValueError("Expected a complete cold native BM25 control in a separate development run")
+    check_arm_order(prior["arm_order"], rows, units, prior["arm_order_seed"], arms)
+    verified = regrade(prior, rows, upstream, config, dataset, local_receipt=source, verify_bm25_request=True)
+    if verified != sum("error" not in arm for row in rows for arm in row["arms"].values()):
+        raise ValueError("Shared native BM25 control has incomplete archived grades")
+    protocol["bm25_control"] = {"receipt_sha256": hashlib.sha256(raw).hexdigest(), "reused_questions": len(rows)}
+    return dict(zip(units, rows, strict=True))
+
+
 def shared_passage_prefix(profiles):
     """同一初筛的对照只共享首批选择，反馈后的候选池需要重新调用模型。"""
     return int(profiles in (
@@ -354,7 +392,7 @@ async def run(args, config, cases, selected, protocol, official, candidate_first
     snapshots = {}
     comparing = getattr(args, "compare_from", None)
     exporting = getattr(args, "save_snapshots", False)
-    shared_control = getattr(args, "shared_agentmemory_control", None)
+    shared_control = getattr(args, "shared_agentmemory_control", None) or getattr(args, "shared_bm25_control", None)
     assembly = None
     if args.output.exists():
         receipt = json.loads(args.output.read_text())
@@ -846,6 +884,8 @@ def main():
     parser.add_argument("--answer-jobs", type=int, choices=range(1, 33), default=1,
                         help="Concurrent questions after recall on binary development panels")
     parser.add_argument("--shared-agentmemory-control", type=Path, help="Use a verified shared native FactCon receipt")
+    parser.add_argument("--shared-bm25-control", type=Path,
+                        help="Reverify and reuse BM25 answers from the same complete native development panel")
     parser.add_argument("--reranker-dir", type=Path)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--base-url")
@@ -900,6 +940,12 @@ def main():
         not shared_native or args.fast_from or args.compare_from or args.save_snapshots
     ):
         parser.error("Shared native control requires a fresh candidate without snapshots")
+    if args.shared_bm25_control and (
+        args.baseline != "bm25" or not selection or not args.shared_auxiliary or not args.screen
+        or not args.local_archive or args.split != "dev" or args.smoke or not args.generation_gate
+        or args.freeze_only or args.reuse_control or args.fast_from or args.compare_from or args.save_snapshots
+    ):
+        parser.error("Shared native BM25 requires an archived configured development run and the shared gate")
     if args.generation_gate and (args.evidence_only or not (args.generation_gate / "limit").is_file()):
         parser.error("Generation admission requires online evaluation and an initialized gate")
     if bool(selection) != (args.candidate == configured.CONFIGURED):
@@ -1092,6 +1138,9 @@ def main():
     if args.shared_agentmemory_control:
         args.control = load_shared_native_control(args.shared_agentmemory_control.resolve(), args.output, protocol, selected,
                                                   args.upstream, args.config, args.dataset)
+    if args.shared_bm25_control:
+        args.control = load_shared_bm25_control(args.shared_bm25_control.resolve(), args.output, protocol, selected,
+                                               args.upstream, args.config, args.dataset)
     if native_reference and not args.screen and selection is None:
         protocol["evaluation"]["track"] = "research"
     if args.evidence_only:
@@ -1110,7 +1159,7 @@ def main():
             return
         selected = selected[window]
     asyncio.run(run(args, config, cases, selected, protocol, official, candidate_first, memos=memos))
-    if shared_native or (args.shared_auxiliary and (args.save_snapshots or args.compare_from)):
+    if shared_native or args.shared_bm25_control or (args.shared_auxiliary and (args.save_snapshots or args.compare_from)):
         from merge_memoryagentbench_shards import regrade
 
         saved = json.loads(args.output.read_bytes())

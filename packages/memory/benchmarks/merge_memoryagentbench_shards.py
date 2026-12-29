@@ -320,11 +320,14 @@ def reuse_recommendation_matches(score):
 
 
 def regrade(protocol, rows, upstream, config_path, dataset, *, planning_audit=None, presence=None, local_receipt=None,
-            memos_reference=None, completed_prefix=False):
+            memos_reference=None, completed_prefix=False, verify_bm25_request=False):
     """按历史加载官方问题和评分器，核对所有有判分的原始回答，不再次请求模型。"""
     metric = protocol["primary_metric"]
     capture = protocol.get("configured_delivery")
     shared_native = bool(protocol.get("agentmemory", {}).get("shared_runtime"))
+    verify_bm25_request = verify_bm25_request or "bm25_control" in protocol
+    if verify_bm25_request and (local_receipt is None or "bm25" not in protocol["arms"]):
+        raise ValueError("Shared BM25 regrading requires the original request archive")
     if "configured_delivery" in protocol and (
         capture != PUBLIC_CANDIDATE_DELIVERY or CONFIGURED not in protocol["arms"] or protocol["split"] != "dev"
     ):
@@ -527,13 +530,14 @@ def regrade(protocol, rows, upstream, config_path, dataset, *, planning_audit=No
                 if "error" in arm and arm["error_stage"] == "answer":
                     continue
                 response_model = arm.get("answer_response_model")
-                if (shared_native or "answer_response_model" in arm) and response_model != protocol["model"]:
+                verify_native_request = shared_native or (name == "bm25" and verify_bm25_request)
+                if (verify_native_request or "answer_response_model" in arm) and response_model != protocol["model"]:
                     raise ValueError("MemoryAgentBench answer returned a different model identity")
                 # 判分失败也有有效答题记录，仍须核对原始问题、实际证据和回答的对应关系。
                 if context is not None:
                     request = dict(model=protocol["model"], temperature=0,
                                    messages=format_chat(message=context + "\n" + query, system_message=system))
-                    if saved is not None and (name == CONFIGURED or shared_native):
+                    if saved is not None and (name == CONFIGURED or verify_native_request):
                         archived = {key: value for key, value in saved["requests"][name].items() if key != "usage"}
                         if (saved["context"][name] != context or archived != {
                             **request, "thinking": protocol["thinking"], "max_tokens": protocol["generation_max_length"],

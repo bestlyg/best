@@ -3027,6 +3027,48 @@ class ConfiguredNativeMergeTests(unittest.TestCase):
                                                       units, root, root, root)
                 import_receipts.assert_not_called()
 
+    def test_shared_bm25_control_reverifies_the_complete_frozen_draw(self):
+        from unittest.mock import patch
+
+        import merge_memoryagentbench_shards
+        import official_memoryagentbench as runner
+        from benchmark_order import ARM_ORDER, candidate_first_questions
+
+        units = [("history", 0), ("history", 1)]
+        arms = ["bm25", "configured"]
+        before = {
+            "arms": arms, "arm_order": ARM_ORDER, "arm_order_seed": "frozen", "model": "shared",
+            "questions": 2, "primary_metric": "substring_exact_match", "split": "dev", "smoke": False,
+            "shard_count": 1, "screening": {"units": units, "formal": False, "initial_state": "empty",
+                                           "rotation": "2027-W01", "control_sha256": "source"},
+        }
+        candidate_first = candidate_first_questions(units, before["arm_order_seed"])
+        rows = [{"case": case, "index": index,
+                 "arm_order": arms[::-1] if (case, index) in candidate_first else arms,
+                 "arms": {"bm25": {"correct": True}, "configured": {"correct": False}}}
+                for case, index in units]
+        current = {**before, "screening": {**before["screening"], "control_sha256": "current"}}
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "origin.json"
+            target = root / "current" / "result.json"
+            source.write_text(json.dumps({"protocol": before, "rows": rows}))
+            with patch.object(merge_memoryagentbench_shards, "regrade", return_value=4) as regrade:
+                result = runner.load_shared_bm25_control(source, target, current, units, root, root, root)
+                self.assertEqual(result, dict(zip(units, rows, strict=True)))
+                self.assertEqual(current["bm25_control"]["reused_questions"], 2)
+                self.assertEqual(regrade.call_args.kwargs, {"local_receipt": source, "verify_bm25_request": True})
+                regrade.reset_mock()
+                with self.assertRaisesRegex(ValueError, "model"):
+                    runner.load_shared_bm25_control(source, target, {**current, "model": "different"},
+                                                   units, root, root, root)
+                with self.assertRaisesRegex(ValueError, "separate development run"):
+                    runner.load_shared_bm25_control(source, root / "result.json", current, units, root, root, root)
+                source.write_text(json.dumps({"protocol": before, "rows": rows[::-1]}))
+                with self.assertRaisesRegex(ValueError, "complete cold native BM25"):
+                    runner.load_shared_bm25_control(source, target, current, units, root, root, root)
+                regrade.assert_not_called()
+
     def test_native_reference_coverage_counts_contiguous_delivered_text_and_output_exhaustion(self):
         from collections import Counter
 

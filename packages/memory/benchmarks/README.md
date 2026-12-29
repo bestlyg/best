@@ -399,6 +399,12 @@ uv run --no-project scripts/eval.py --remote liyigang@192.168.110.24 \
 
 24 的 **5/5** 个真实 FactCon 32K 开发配对，串行与 4 路的 **10/10** 个官方入模、模型答案、双臂顺序和判分一致，复算 **20** 个原生判分。墙钟 **28.28→198.81 秒**。4 路第 5 题单臂经历一次约 180 秒的传输超时，成功重发后该臂总等待 **181.50 秒**，其余 4 道题已独立写入。此样本确认并发和长尾隔离，整轮速度未改善。**145** 项评估契约通过。24 原件 `$HOME/best-memory-eval/receipts/factcon-answer-concurrency-4JbZJCj8/`，`verification.json` SHA-256 为 `4b4af654183f34ac39101afd67e613f4adc6d05258438a0ca568e156e1d4d8cf`。
 
+#### 在同一开发题单复用原生 BM25 作答
+
+内置 TypeScript 候选在同一完整开发题单上做消融时，可在配对命令加入 `--shared-bm25-control <原始配对回执.json>` 并指定新的 `--output` 路径。原始运行须保留 `--local-archive` 的逐题文件。新运行沿用原题单及顺序、原生提示、模型与网关、运行环境、上下文预算和共享生成限流。
+
+运行器从上游语料重做 BM25 排名，从逐题归档核对实际入模请求，并独立复算原生判分。验证后仅候选臂重新生成。结果记录对照原件摘要、复用数量和本批真实请求数。将此结果标为同题归档对照。使用 `merge_memoryagentbench_shards.py --development-screen --regrade` 复核时，逐题归档需与新回执一起保留。
+
 #### 单独采集 MemoryAgentBench 的原生 MemOS 对照
 
 在 `benchmarks/official_memoryagentbench.py` 的同一冻结开发配对命令上添加 `--memos-prefetch-only`，保留 `--baseline memos-oss`、专用 worker、生成准入、共享模型和题单参数。运行器写入 `<output 去掉扩展名>.memos/retrieval.json`，核验原始历史、实际出站查询、模型与存储收件，输出计划、可用和排除题数。此步骤只形成与检索。
