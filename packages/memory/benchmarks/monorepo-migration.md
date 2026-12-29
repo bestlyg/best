@@ -1145,6 +1145,8 @@ OSBench 复判器现支持从同一冻结协议继承已经复核的连续前缀
 
 周期技能装配复判至 **56/150** 题。前 **55** 题原始回执一致，新增重放 **2** 条执行轨迹和 **6** 次动作，两臂均答对。**56/56** 对共同有效，TypeScript **52/56（92.86%）**，同批原生 SkillNudge + streamICL **53/56（94.64%）**，差 **−1.79** 个百分点（0 胜、55 平、1 负）。复核 `ts-osbench-skills-audit-after055.IL6sxT67/windowed-skills/verified.json` 的 SHA-256 为 `f999681517a1d2bc156446dddf6d22f065c9a05c29203449e3bf0a0d6312f7f4`。
 
+周期技能装配复判至 **58/150** 题。前 **56** 题原始回执一致，新增两对双方通过，重放 **4** 条轨迹和 **17** 次动作。**58/58** 对共同有效，TypeScript **54/58（93.10%）**，同批原生 SkillNudge + streamICL **55/58（94.83%）**，按未舍入分数差 **−1.72** 个百分点（0 胜、57 平、1 负）。复核 `ts-osbench-skills-audit-after056.zXHACkNc/windowed-skills/verified.json` 的 SHA-256 为 `db3eac5c0a414ed4ae5452e89047f78840463e041478ada208136ff56f1c6912`。
+
 周期技能批次前 **45/150** 题已复判。前 **44** 条轨迹逐条一致，新增 **1** 对两臂均通过，重放了 **2** 条轨迹和 **9** 次动作。**45/45** 对共同有效，TypeScript **42/45（93.33%）**，原生对照 **43/45（95.56%）**，按未舍入分数相差 **−2.22** 个百分点（0 胜、44 平、1 负）。复核 `ts-osbench-skills-audit-after044.lnHvnDQw/windowed-skills/verified.json` SHA-256 为 `a4c85e6a9ce66e46bb326593f351b8203f0a875d0038b6b09f0398b76ccd4c66`。
 
 周期技能批次独立复判至 **46/150** 题，前 **45** 题的冻结前缀回执逐条一致。新增一对两臂均未通过，重放 **2** 条轨迹和 **12** 次动作。**46/46** 对共同有效，TypeScript **42/46（91.30%）**，原生对照 **43/46（93.48%）**，差 **−2.17** 个百分点（0 胜、45 平、1 负）。复核 `ts-osbench-skills-audit-after045.Y1JI60o6/windowed-skills/verified.json` SHA-256 为 `7b51f0f8b23c895a7073031871bcad1ed130bbfcedd0d7f588d46ab028f1b75b`。

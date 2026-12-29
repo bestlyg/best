@@ -353,6 +353,8 @@ Recall@5 相差 **−2.67** 个百分点（**12 胜、169 平、19 负**）。�
 
 原生配对复判推进至 **137/200** 题。前 **134** 对原始记录和收件逐题一致，全部 **274** 项原生判分复算通过。**137/137** 对有效，章节选材 Recall@5 **11.80%**、同批原生 MemOS OSS **14.96%**，差 **−3.16** 个百分点（9 胜、113 平、15 负）。复核 `ts-redial-memos-native-audit-after134.0UitIzXk/memos/verified.json` SHA-256 为 `a0402575efcf1a6cdc752bf438d6ad1986c30f2038553acb7fced895dc2a06e4`。
 
+原生配对复判推进至 **145/200** 题。前 **137** 对原始记录和收件逐题一致，全部 **290** 项原生判分复算通过。**145/145** 对有效，章节选材 Recall@5 **12.18%**、同批原生 MemOS OSS **14.14%**，按未舍入分数差 **−1.95** 个百分点（11 胜、119 平、15 负）。复核 `ts-redial-memos-native-audit-after137.NzABbZbO/memos/verified.json` SHA-256 为 `41417f87a7ad938cd30c6330c730cc776c86af17c6fde580fed34ad0c9a5adb7`。
+
 随后用章节版已复判的 **200** 份交付固定来源集合、顺序和 **48,000** 字符预算，分别以同一批可选章节重算查询词存在分和 BM25 分。两种离线重算均只读原查询和可见章节，保留原来选中非章节证据。BM25 固定 `k1=1.5`、`b=0.75`。按题统计的字面参考片名覆盖，归档交付 **116** 次、重算存在分 **109** 次、BM25 **122** 次。相对于归档交付，前 **133** 题为 **77→81**，后 **67** 题为 **39→41**。BM25 入模字符中位数 **47,809→38,877.5**，证据条数中位数均为 **20**。该研究使用同一份已接触公开历史，未增加作答或裁判调用。复核 `ts-redial-section-bm25-fixed-sources.zWkmgHsz/verified.json` SHA-256 为 `15592da3ed5b42b7917707c94c089442953f9404950b3670bd10fa2d8466a2e1`。
 
 TypeScript `1ab117a` 为 `relevant.section` 增加可显式启用的 `scoring = "bm25"`。评分仅依赖可见章节的查询词频率、章节长度和候选章节内的文档频率。默认按查询词是否出现计分，保留同分次序。回归覆盖默认行为和选配的原文区间，**65** 项 TypeScript、**451** 项 Python／跨语言测试及 **80** 个子测试通过。
@@ -433,9 +435,13 @@ ReDial 与 EventQA 各冻结 `2027-W02/check-20` 的 **20** 道公开开发题�
 
 回执目录 `ts-query-window-check20.NOrGPEMU`。其中 `plan.json` SHA-256 为 `5835d5effe42e30edbb52ee00698cbfda33aa2980df2664be40acafbb8710a89`，`assembly-verified.json` 为 `24b658090a1698d5ff043b770e3d85294511ddb0e8d7590377fca905be42b54d`，远端回归 `remote-regression.log` 为 `105dca15d9fafc05174fac922b730945a977d60ef112c6b1a05d3ab9ab8827bf`。
 
-ReDial 已在 `2027-W02/check-20` 结算 **20/20** 对，两个臂的 **40** 项原生判分均已复算。查询窗口重排 Recall@5 **24.17%**，同批原生 BM25 **22.50%**（**+1.67** 个百分点，2 胜、15 平、3 负）。同题默认 TypeScript 装配为 **24.17%**，两轮得分逐题相同。BM25 交付、证据顺序及判分在两轮都逐题一致。查询窗口改变了 **5** 题的候选实际交付，候选正文中位数由 **819** 变为 **820** 字符。EventQA 的同一重排配置继续评分。
+ReDial 已在 `2027-W02/check-20` 结算 **20/20** 对，两个臂的 **40** 项原生判分均已复算。查询窗口重排 Recall@5 **24.17%**，同批原生 BM25 **22.50%**（**+1.67** 个百分点，2 胜、15 平、3 负）。同题默认 TypeScript 装配为 **24.17%**，两轮得分逐题相同。BM25 交付、证据顺序及判分在两轮都逐题一致。查询窗口改变了 **5** 题的候选实际交付，候选正文中位数由 **819** 变为 **820** 字符。
 
 原生 ReDial 回执 `ts-query-window-check20.NOrGPEMU/redial/redial.json` 的 SHA-256 为 `23303ea81e68c8f6e111ec60b23dd1bc54d35fc50e7b4d3758c334dbd50fe438`，同目录 `verified.json` 为 `51822ac34ad5f2c0b01c72651560447eb0ba4992c8233207b1e3ff745095eda2`。同题比较 `ts-query-window-redial-matched-dev.qm07qk76/verified.json` 为 `c40a1d37e3f1a6e6b150835f3f80a041c36325b83cfab053fb36cb2017462945`，无新增模型调用。
+
+EventQA 同样完成 **20/20** 对，复算双臂 **40** 项官方判分、**20** 份候选实际入模和 **20** 份原生 BM25 检索。查询窗口重排 SubEM **18/20（90%）**，同批原生 BM25 **16/20（80%）**（3 胜、16 平、1 负）。对齐原 500 题开发归档的同题默认装配，候选也是 **18/20**，二者逐题同分。重排改变了 **8/20** 份候选交付，跨批 BM25 的 **20** 份入模、证据顺序和判分一致，双臂执行先后有 **8/20** 题一致。两种配置仍各归于原开发批次。
+
+EventQA 原始收件 `ts-query-window-check20.NOrGPEMU/eventqa-full/eventqa-full.json` 的 SHA-256 为 `6ab6052299df42e21b24777476c615c98c5cdb0a2d673dd0fd29a6f84d26a3e5`，同目录 `verified.json` 为 `3e6a083e6a02c74d3e0ff70cf809e046e1f60c272d5701f39ae68a5a66a27770`。同题比较 `ts-query-window-eventqa-matched-dev.3NG2DaFE/verified.json` 为 `188777490cf2d5160635c6dfa3b1ac1f3cc214ea371d57ea788df0d171585f8c`，无新增模型调用。
 
 ### TypeScript 向量摘录开发试验
 
