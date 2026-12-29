@@ -296,6 +296,8 @@ def test_single_manifest_bump(checkout, tmp_path, path, old, new, registry, key)
     result = plan_for(tmp_path, registry, before, sha)
     assert result["packages"] == [key]
     assert result["versions"][key] == new
+    if key in ("sdk", "sandbox"):
+        assert result["vfs"] == {registry: "0.1.2"}
     other = "npm" if registry == "pypi" else "pypi"
     assert plan_for(tmp_path, other, before, sha)["packages"] == []
 
@@ -509,6 +511,7 @@ def test_tag_dispatch_selection(checkout, tmp_path):
             release_sha=sha,
         )
         assert plan["packages"] == selected
+        assert plan["vfs"] == {"npm": "0.1.2", "pypi": "0.1.2"}
         with pytest.raises(SystemExit):
             plan_for(
                 tmp_path,
@@ -520,3 +523,19 @@ def test_tag_dispatch_selection(checkout, tmp_path):
                 ref="refs/tags/sandbox-v1.2.3",
                 release_sha="0" * 40,
             )
+
+
+def test_vfs_coordination_only_for_dual_release(checkout, tmp_path):
+    _, before = checkout
+    replace(tmp_path, "packages/vfs/typescript/package.json", "0.1.2", "0.1.3")
+    replace(tmp_path, "packages/sandbox/typescript/package.json", "1.2.3", "1.3.0")
+    sha = commit(tmp_path)
+    assert plan_for(tmp_path, "npm", before, sha)["vfs"] == {"npm": "0.1.3"}
+    replace(tmp_path, "packages/vfs/python/pyproject.toml", "0.1.2", "0.1.4")
+    replace(tmp_path, "packages/sandbox/python/pyproject.toml", "1.2.3", "1.3.1")
+    sha = commit(tmp_path)
+    for registry in ["npm", "pypi"]:
+        assert plan_for(tmp_path, registry, before, sha)["vfs"] == {
+            "npm": "0.1.3",
+            "pypi": "0.1.4",
+        }
