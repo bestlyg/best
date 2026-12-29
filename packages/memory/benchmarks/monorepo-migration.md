@@ -933,6 +933,8 @@ Search 原生入口将 Agent、官方裁判和 TypeScript SDK 的模型调用接
 
 第三组 **1176** 两臂均完成 **5** 步，各有 **3/5** 步正确，TypeScript 在第三步胜出，原生 BM25 在末题胜出。累计 **3/110** 组已复判，其中 **2** 组共同有效。两臂等组 **PS 均为 30.00%**，TypeScript **SR 0%**、同批原生 BM25 **50.00%**（末题 0 胜、1 平、1 负）。前两组原始记录逐条一致。复核 `ts-search-bounded-vector-after-two-pairs.AawqZJwG/verified.json` SHA-256 为 `4a550e013a0c5f9b1b1d9f9009f1216203bac81baf94ea94ae2c4a24777cdca7`，同目录 `raw-snapshot.json` 为 `b5453859310d0558ad2524dee596726e1387fb5ca2a19a88c784d5b97d843cbf`。
 
+原配置的第 **4** 个开发组 **50** 已独立复判，前 **3** 组原始回执逐条一致。候选第 **4** 步和原生 BM25 第 **1** 步遇到无作答文本，原生回退分别为 **4,967,295** 和 **8,890,042** token，超过裁判上下文。累计 **4/110** 组复判、**2/4** 组共同有效，已有效组的分数保持一致。回执 `ts-search-bounded-vector-after-three-groups.CCnpbTNW/verified.json` SHA-256 为 `90490177cd10df0a2f45abe7713936d6bfe1fe01e2e0a0ac3954c7491682142c`，原始快照为 `288158559a528581ed40e1b1057ba6e1dfbdf3e0dbf14158c089106a85267b1c`。
+
 组 **1176** 的末题原生轨迹中，TypeScript 发起 **30** 次 Agent 请求和 **60** 次搜索，**14** 次请求省略了较早的工具观察。原生 BM25 对应 **7** 次请求、**11** 次搜索和 **0** 次省略。候选末次响应仍请求调用工具，官方裁判使用此前的最后文本块。候选这一组的 **5** 步记忆交付均为空，末题前已有 **4** 条公开历史。传输复核 `ts-search-native-prefix-transport-audit.0qtkoj3e/verified.json` SHA-256 为 `56f204900875b3882046693660cf3b7686a49c5c8b8fa0bf8f192245db77b8b4`。
 
 组 **1176** 的四条原文长 **79,243–219,665** 字符，均超过 **48,000** 字符的原预算。沿用原末题查询、SQLite、向量索引、E5 及已冻结的两个选配，以回移植 `cf29ff9` 离线复现基线空交付。向量摘录取得 **4** 条、共 **3,204** 字符，余量补窗取得 **3** 条、共 **2,307** 字符，均含分隔符开销。每条摘录都能按来源区间逐字复建。生成和裁判调用数均为 **0**，两种选配的原生答题实验仍在运行。复核 `ts-search-group1176-frozen-replay.3n45jYci/verified.json` 的 SHA-256 为 `53ed16f0438eb3c847ff0f066025805ab47e4d11cf959f4f7a5e9592e91f64fd`。
@@ -946,6 +948,8 @@ TypeScript `d40481a` 使 `budget.compose` 的 `fit_min_chars`、`remainder_windo
 余量补窗的原生配对按预定的 `2027-W04/quick` 抽取完整公开开发组 **50**。第一次预检使用的 Python 路径缺少 `rank-bm25` 包元数据，作答前退出。补齐上一批使用的依赖目录，核对 `rank-bm25 0.2.2` 与 `tiktoken 0.12.0` 和原生对照一致后复用同一冻结抽样、候选、配置、原生提示及共享限流。新进程已进入评分，计划 `ts-search-remainder-quick-W04-retry.RIVShGE6/plan.json` 的 SHA-256 为 `1eaa3bbf76580573e79cbcb9f287ba6282dc1f4cb7d690f6d2fa4aa450977f39`，首份预检计划为 `181feed7c0ef49b55c23d1bec188d2b23f9dd631f5d22d8a03e5167bc0a74c5c`。
 
 第 **50** 组的原生回执已离线复判。原控制器比较题单的元组与 JSON 数组时退出，独立入口用同一规范化题序重放并核对原装配仅改变预算组装选项。候选第 **6** 步和原生 BM25 第 **1** 步均只有工具调用，官方原生回退结果分别为 **2,559,032** 和 **9,037,027** token，超过裁判上下文，**0/1** 组共同有效。原回执 SHA-256 为 `a9123bfe71981b2cd7379b9cb8f16027f4c1e2accebdf7da302d08c9171b48c3`，独立复判 `ts-search-remainder-W04-audit.Zp7s4zhH/verified.json` 为 `57657efbdd2b7c4918c7b1d3bcd5375e3e97e2bf30524196fccb231cc02514d2`，新增模型调用数为零。
+
+将两次组 **50** 的原生协议与已实现装配对齐，唯一变更为预算组装选项，前 **4** 个候选查询摘要逐一一致。原候选前四步的交付均为空，余量补窗在第 **2–4** 步分别交付 **769、1,538、2,307** 字符，随后继续至第 **6** 步。两轮均因同类原生回退过长而无有效配对。联合复核 `ts-search-50-matched-failures.z3658g_c/verified.json` SHA-256 为 `c41e6349dbfcaeadc4ea3432581fe150aab1c79e996701687c2092c55037f87d`。
 
 现有向量摘录配置已在 `02f94dd` 上走原生 `2027-W03/quick`，按已登记抽样器固定公开开发组 **865**，与同批原生 BM25 配对。沿用原生提示、判分、模型、预算和共享生成限流。控制器 `ts-search-vector-projection-quick-W03.Ox55onUE` 已启动评分，`plan.json` SHA-256 为 `4c05587523222b047ff7191c4d4bd3d559ae81f4f2f768412a24c7a035593494`。原 **110** 组开发批次继续执行。
 
