@@ -15,6 +15,7 @@ import official_memoryagentbench
 import pytest
 from auxiliary_models import AUXILIARY_RETRY_POLICY, DEFAULT_PATH, AuxiliaryModels
 from benchmark_order import ARM_ORDER, candidate_first_questions
+from best_memory.models import identity
 from best_memory.openai_model import TruncatedTextError
 from generation_transport import GENERATION_TRANSPORT
 from memoryagentbench_memos import prepare_reference, read_reference, reference_inputs, reference_protocol
@@ -210,6 +211,13 @@ def test_tree_summary_retries_only_transient_transport(tmp_path, monkeypatch, st
             asyncio.run(journal.complete("summary system", "public source"))
         assert not checkpoint.exists()
         assert journal.entries == []
+        assert journal.failure == {
+            "request_sha256": identity("summary system", "public source"),
+            "input_chars": len("summary system") + len("public source"),
+            "completed_summary_requests": 0,
+            "error_type": "APIStatusError",
+            "http_status": statuses[-1],
+        }
     assert model.calls == len(calls) == len(statuses)
     assert backoff == expected_backoff
     assert all(call == calls[0] for call in calls)

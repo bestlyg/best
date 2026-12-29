@@ -653,6 +653,7 @@ async def run(args, config, cases, selected, protocol, official, candidate_first
                             auxiliary_start = len(auxiliary.audit)
                         stage = "recall"
                         trace = RecallTrace()
+                        journal = None
                         try:
                             start = perf_counter()
                             if arm == "bm25":
@@ -800,8 +801,10 @@ async def run(args, config, cases, selected, protocol, official, candidate_first
                             else:
                                 await answer(*call)
                         except Exception as error:
-                            # 只保留失败阶段、异常类型和已完成的证据，避免记录异常中的请求正文。
+                            # 摘要回调中的失败信息须在 SDK 包装异常前获取，避免记录请求正文。
                             result.update(error=type(error).__name__, error_stage=stage)
+                            if stage == "formation" and journal is not None and journal.failure is not None:
+                                result["summary_failure"] = journal.failure
                         if arm != "bm25":
                             result["recall_stages"] = trace.stages
                         if trace.timings_ms:

@@ -79,6 +79,7 @@ class SummaryJournal(Model):
         self.binding = identity(case, json.dumps(protocol, sort_keys=True))
         self.entries = [] if saved is None else saved
         self.shared = shared
+        self.failure: dict[str, str | int] | None = None
         if checkpoint is not None and not shared and checkpoint.exists():
             data = json.loads(checkpoint.read_bytes())
             if data["binding"] != self.binding:
@@ -87,6 +88,7 @@ class SummaryJournal(Model):
 
     async def complete(self, system, prompt):
         request = identity(system, prompt)
+        self.failure = None
         if self.delegate is None:
             # 回放必须消费每臂自己的完整轨迹，不能用另一臂的响应补齐缺失记录。
             if self.cursor >= len(self.entries):
@@ -96,9 +98,21 @@ class SummaryJournal(Model):
                 raise ValueError("Shared summary responses differ")
         else:
             if request not in self.shared:
-                text = await self.delegate.complete(system, prompt)
-                if not isinstance(text, str) or not text.strip():
-                    raise ValueError("Empty summary generation")
+                try:
+                    text = await self.delegate.complete(system, prompt)
+                    if not isinstance(text, str) or not text.strip():
+                        raise ValueError("Empty summary generation")
+                except Exception as error:
+                    self.failure = {
+                        "request_sha256": request,
+                        "input_chars": len(system) + len(prompt),
+                        "completed_summary_requests": self.cursor,
+                        "error_type": type(error).__name__,
+                    }
+                    status = getattr(error, "status_code", None)
+                    if type(status) is int:
+                        self.failure["http_status"] = status
+                    raise
                 self.shared[request] = {"exchange": identity(request, text), "text": text}
                 atomic_json(self.checkpoint, {"binding": self.binding, "requests": self.shared})
             entry = self.shared[request]
