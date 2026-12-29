@@ -1456,6 +1456,8 @@ LongMemEval-S 第 **25** 题已在相同原生 MemOS OSS 工作进程契约下�
 
 评估桥接单独复现了一个可能造成无期限等待的故障。Node 子进程输出畸形响应且继续运行时，Python 读取器等到标准错误流结束才通知待处理请求。修复后，标准错误持续排空并只保留末尾诊断，读取失败即时通知待处理请求。已通过本地 **4** 项桥接测试及 24 上的隔离回归，覆盖无效 JSON、非对象响应和畸形错误响应。隔离回执 `ts-bridge-reader-regression.gNfQgKpR/verification.log` 的 SHA-256 为 `0a6629b2cba570ccf278f70e99295dc9af3293a03b19a9669e830b7e93587fb9`。第 **9、25** 题的停滞原因仍待确认。原运行继续使用冻结版本。
 
+24 上的独立 Node 进程也验证了反向的请求帧故障。Node 在无法解析 Python 请求时返回保留的响应编号 `0`。原 Python 评估桥接在测试时限内一直等待，修复版收到该响应即报错并清理子进程。该回归使用实际运行版本的 Node 桥接构建，模型调用数为 **0**。回执 `ts-bridge-real-frame-regression.MXacw79e/verification.log` SHA-256 为 `4d578347927bd4b5146121e0bba5cf6359efd67e5971b2a48276b8334e3e6a01`。
+
 第 **1–10** 题的两份历史原生检索均有原始历史摘要和形成收件，实际出站查询摘要缺失。当前 TypeScript 原生主对照按协议排除这 **10** 题的旧检索。补跑沿用相同冻结公开开发题序、同一 MemOS 工作进程契约及共享生成闸门，用隔离的本地向量库和图数据库重新形成并检索。控制器 `ts-longmemeval-native-first-ten-query-recovery-v2.Z7lvtEKp` 已进入原生检索，开始写入辅助模型收件。`plan.json` SHA-256 为 `11267b442fa1ce1e0309d1f4e0bb25b65bd5a84554bd10ee41a5527576730c53`，`worker-contract.json` 为 `a0cb7e931102e324ff8ba4142d4ab463eba3cda4544bfb64aff1142d24726085`。第一次调度在校验既有回执的抄录摘要时退出，退出前未启动存储或调用模型。第 **11–15** 题的早期分片包含 **4** 对独立复判，第 **13** 题因当时缺少候选归档排除。
 
 #### PersonaMem-v2 常驻事实交付回放与原生配对

@@ -774,7 +774,11 @@ class TsBestMemoryApp:
                 elif "event" in msg:
                     asyncio.create_task(self._events.emit(dict(msg["event"])))
                 elif "id" in msg:
-                    fut = self._pending.get(int(msg["id"]))
+                    request_id = int(msg["id"])
+                    if request_id == 0:
+                        message = "TS BestMemory bridge rejected a request frame"
+                        break
+                    fut = self._pending.get(request_id)
                     if fut is not None and not fut.done():
                         if "error" in msg and msg["error"]:
                             e = msg["error"]
@@ -783,6 +787,8 @@ class TsBestMemoryApp:
                             )
                         else:
                             fut.set_result(msg.get("result"))
+                else:
+                    raise ValueError("unrecognized bridge message")
         except Exception as error:
             message = f"TS BestMemory bridge reader failed ({type(error).__name__})"
         finally:

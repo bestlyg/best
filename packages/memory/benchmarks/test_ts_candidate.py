@@ -87,10 +87,12 @@ class TsCandidateBridgeTests(unittest.IsolatedAsyncioTestCase):
             "sys.stdin.read()\n"
         )
 
-        for output, error_type in (
-            ("{malformed", "JSONDecodeError"),
-            ("[]", "ValueError"),
-            ('{"id": 1, "error": "malformed"}', "AttributeError"),
+        for output, failure in (
+            ("{malformed", "reader failed.*JSONDecodeError"),
+            ("[]", "reader failed.*ValueError"),
+            ("{}", "reader failed.*ValueError"),
+            ('{"id": 1, "error": "malformed"}', "reader failed.*AttributeError"),
+            ('{"id": 0, "error": {"type": "SyntaxError"}}', "rejected a request frame"),
         ):
             async def spawn_fixture(*_command, **options):
                 return await spawn(sys.executable, "-u", "-c", script, output, **options)
@@ -100,7 +102,7 @@ class TsCandidateBridgeTests(unittest.IsolatedAsyncioTestCase):
                 self.subTest(output=output),
                 patch("ts_candidate.ensure_ts_built", return_value=("node", "bridge", "loader", None)),
                 patch("ts_candidate.asyncio.create_subprocess_exec", new=spawn_fixture),
-                self.assertRaisesRegex(RuntimeError, f"TS BestMemory bridge reader failed.*{error_type}"),
+                self.assertRaisesRegex(RuntimeError, f"TS BestMemory bridge {failure}"),
             ):
                 await asyncio.wait_for(app.__aenter__(), timeout=2)
             self.assertIsNone(app._proc)
