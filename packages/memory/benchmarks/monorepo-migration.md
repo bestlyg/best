@@ -1786,6 +1786,10 @@ TypeScript `0bddfe7` 修复模型生成事实和事件时写入原文引用的�
 
 纳入第 **5** 题后再次逐题对账。前次的 **13** 份原生回执及其逐题结果一致。现有 **14** 份回执覆盖第 **1–5、11–24、26–34** 题，共 **28/120** 个位置。**27** 对共同有效，核验 **54** 份原生作答交换。TypeScript **25/27（92.59%）**、同批原生 MemOS OSS **21/27（77.78%）**（**+14.81** 个百分点，4 胜、23 平、0 负）。候选归档快照摘要一致，**92** 个位置尚未纳入，复算零新增模型调用。新增覆盖回执 `ts-longmemeval-frozen-coverage-after05.OlRJCxOz/verified.json` SHA-256 为 `33941d630a307e77363355397495422714729207f7e73809d8c56948627052e7`，同目录 `aggregate.py` 为 `418a2045823bc33c7cd537b69e80968b60c790472d9920a0e60450aca4a907fb`。
 
+第 **35、36** 题均已独立复判，**2/2** 对共同有效且两臂均答对。第 **35** 题回执 `ts-longmemeval-33-35-ready-v2.0pr4q9zy/position-35/wave-035-035/independent-native.json` SHA-256 为 `26a68888fd1dfcfa369351a553fd5046fa5b08293e05e4cfd95d1c75d04d3a44`，同目录原始 `native.json` 为 `a9dd393639ca7552b1eeedd96a4a779d3dc8a646a5963c3535e07955a9a70a46`。第 **36** 题回执 `ts-longmemeval-36-45-ready.f7XQc81l/position-36/wave-036-036/independent-native.json` 为 `01eb15689e3a871bb42e61bc76cbac78e15a602f916577be71a147daeffb1cc1`，同目录原始 `native.json` 为 `2a9e36b3558cece8fdb4d488c6e72e5d7a551f459d4128190a3f13255992cc75`。
+
+合并复算核对前次 **14** 份回执和逐题结果均保持一致。现有 **16** 份回执覆盖第 **1–5、11–24、26–36** 题，共 **30/120** 个位置、**29** 个有效配对。核验 **58** 份作答交换，TypeScript **27/29（93.10%）**、原生 MemOS OSS **23/29（79.31%）**（**+13.79** 个百分点，4 胜、25 平、0 负）。汇总零新增模型调用，回执 `ts-longmemeval-frozen-coverage-after36.XFTr8db8/verified.json` SHA-256 为 `2c6cfdb859478555696a5202dc08b354a057bfae96d98f067844d04c01a3a906`，同目录 `aggregate.py` 为 `84b2b984cdba831396406b04a80bc9500785c2259ac03aa8b8a39e9852e75fec`。
+
 #### LongMemEval-S 后续原生配对调度
 
 第 **36–45** 题的两批原生 MemOS OSS 检索共 **10/10** 条已核对冻结题序、实际出站查询摘要和共享生成限流。按原顺序逐题等待候选归档，并沿用原生双臂作答和离线复判。控制器已进入第 **36** 题候选归档等待，`ts-longmemeval-36-45-ready.f7XQc81l/plan.json` SHA-256 为 `34565f220c86f30174887b5d8fef700b062a7f9027db56730607c850801ca125`。
