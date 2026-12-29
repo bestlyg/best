@@ -1654,6 +1654,10 @@ LoCoMo 和 LongMemEval-S 的原生开发上下文归档已接通 `--candidate-js
 
 第 **1–10** 题已封存并独立复建第 **1–8、10** 题的 **9/10** 份候选入模正文。九条逐题记录与原冻结归档一致，辅助模型收件通过核验，本次准备的模型调用数为 **0**。第 **9** 题仍在独立形成，前十题的同批原生 MemOS OSS 出站查询回执正在重新采集。候选准备回执 `ts-longmemeval-first-ten-candidate-prepared.0vbOQZXr/verified.json` 的 SHA-256 为 `ae3817081bd6d1228bc8575f96f7d4939db86c50d0fc0ca914f0cd07d0f22cad`。
 
+第 **9** 题的隔离在线形成和召回已完成，候选库落盘 **711** 条版本。第 **9** 题出具可复建入模正文的候选回执，`ts-longmemeval-position09-candidate-recovery.lh4VEr4m/archive-verification.json` 的 SHA-256 为 `8231b7f4e609932589d44c915c8720f917fc7ca19efc7ad397483b2644d1495b`，`archive/longmemeval-s.json` 为 `379dd7c579b0f1cd44b87e98a6ebb457274fc42554b01c357d0c2e9023d82d0d`。
+
+将第 **9** 题加入已复核的九份候选回执后，已按原冻结题序和同一装配复建前 **10/10** 题的候选入模正文，原九份逐题记录保持一致，补齐归档与复建均未触发额外模型调用。补齐复核 `ts-longmemeval-first-ten-complete-candidate.f9l3e_3w/verified.json` 的 SHA-256 为 `d94319f3774bdbb1d9e6634d7c20838b3c070627bb9fada7649c2e79b2c31a1d`，`first-ten/longmemeval-s.json` 为 `fd5bd20c0653c3be92c6e0b4534717ccfb701e4dceaf3a650fd1b16ad45feeea`，`first-ten/provenance.json` 为 `786abaca9a881874c9777d7d890916459fb796e40c6c52bfa0be354fd70b4e1c`。配对按同批原生 MemOS OSS 检索的可用进度结算。
+
 第 **1** 题的原生 MemOS OSS 已取得完整检索及实际出站查询回执。按原题序将其从在途的前十题检索归档切出，保留原生 worker 契约及检索正文，复用已经核验的候选归档。**1/1** 对通过原生预检，已有独立进程按原冻结的作答与评分流程运行。前十题的原生取证进程继续运行。配对 `ts-longmemeval-first-ten-score-01.Mfu1JAMd` 的 `plan.json` SHA-256 为 `79488a751f69e6c265828f927a53147bb54b7c44cfdc1140f60fd6fe82746003`，`pairing-preflight.log` 为 `3458688c9a86644177cd01947d537b83645ee1614d7ab798fa96ff8dd85cb2fd`，`retrieval-snapshot.json` 为 `58bfbbc481c21026767869a125cf9aadaf82a521e8347b4ba1dc5eed99148fc9`。
 
 第 **1** 题已完成隔离双臂原生评分及独立复判。**1/1** 对共同有效，TypeScript `950d17e` 和同批原生 MemOS OSS 各 **1/1**（0 胜、1 平、0 负）。核验双方 **2** 份作答交换及 **4** 份模型响应，后续原生检索沿已冻结的前十题题序继续。复核 `ts-longmemeval-first-ten-score-01.Mfu1JAMd/scoring/verification.json` SHA-256 为 `91e0defb4bb5cec55094c5f102dd199d6ba97f5827d84b9e7d28ed48d38b1575`，同目录 `native.json` 为 `acbb885a3faddaf9df3b2ce17fd5ab1879d2b17469a02ee6c48c6246984c71eb`。
