@@ -1296,6 +1296,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
         new RelevantSectionFilter(opt<string>(cfg, "heading", "##"), {
           connectionIds: opt<string[] | undefined>(cfg, "connection_ids", undefined),
           maxSections: opt<number>(cfg, "max_sections", 1),
+          scoring: opt<"presence" | "bm25">(cfg, "scoring", "presence"),
         }),
     )
     .register(

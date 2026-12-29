@@ -239,13 +239,22 @@ export class BeforeSectionFilter implements PassageFilter {
 export class RelevantSectionFilter implements PassageFilter {
   readonly connectionIds?: ReadonlySet<string>;
   readonly maxSections: number;
+  readonly scoring: "presence" | "bm25";
 
   constructor(
     readonly heading: string,
-    options: { connectionIds?: readonly string[]; maxSections?: number } = {},
+    options: {
+      connectionIds?: readonly string[];
+      maxSections?: number;
+      scoring?: "presence" | "bm25";
+    } = {},
   ) {
     requireSectionHeading(heading);
     this.maxSections = positive(options.maxSections ?? 1);
+    this.scoring = options.scoring ?? "presence";
+    if (this.scoring !== "presence" && this.scoring !== "bm25") {
+      throw new RangeError("Unknown section scoring");
+    }
     const ids = options.connectionIds;
     if (ids !== undefined) {
       if (
@@ -266,10 +275,11 @@ export class RelevantSectionFilter implements PassageFilter {
     const queryTerms = new Set(terms(query));
     if (!queryTerms.size) return null;
 
-    const sections = new Map<string, { span: TextSpan; hits: Set<string> }[]>();
+    const sections = new Map<string, { span: TextSpan; counts: Map<string, number>; length: number }[]>();
     const frequency = new Map<string, number>();
     const marker = NL + this.heading;
     let sectionCount = 0;
+    let sectionTerms = 0;
     for (const [key, { ref, chunks }] of passages) {
       if (
         this.connectionIds &&
@@ -299,11 +309,16 @@ export class RelevantSectionFilter implements PassageFilter {
         key,
         starts.map((startChar, index) => {
           const span = { startChar, endChar: starts[index + 1] ?? text.length };
-          const hits = new Set(terms(text, span).filter((term) => queryTerms.has(term)));
-          for (const term of hits) {
+          const words = terms(text, span);
+          sectionTerms += words.length;
+          const counts = new Map<string, number>();
+          for (const term of words) {
+            if (queryTerms.has(term)) counts.set(term, (counts.get(term) ?? 0) + 1);
+          }
+          for (const term of counts.keys()) {
             frequency.set(term, (frequency.get(term) ?? 0) + 1);
           }
-          return { span, hits };
+          return { span, counts, length: words.length };
         }),
       );
     }
@@ -315,14 +330,24 @@ export class RelevantSectionFilter implements PassageFilter {
         Math.log1p((sectionCount - count + 0.5) / (count + 0.5)),
       ]),
     );
+    const averageLength = sectionTerms / sectionCount;
+    const k1 = 1.5;
+    const b = 0.75;
     const selected = allSpansOf(passages);
     for (const [key, candidates] of sections) {
       const ranked = candidates
-        .filter(({ hits }) => hits.size)
-        .map(({ span, hits }) => ({
-          span,
-          score: [...hits].sort().reduce((sum, term) => sum + weights.get(term)!, 0),
-        }))
+        .filter(({ counts }) => counts.size)
+        .map(({ span, counts, length }) => {
+          const normalization = k1 * (1 - b + b * length / averageLength);
+          const score = [...counts.keys()].sort().reduce((sum, term) => {
+            const count = counts.get(term)!;
+            const weight = weights.get(term)!;
+            return sum + (this.scoring === "bm25"
+              ? weight * count * (k1 + 1) / (count + normalization)
+              : weight);
+          }, 0);
+          return { span, score };
+        })
         .sort((left, right) => right.score - left.score)
         .slice(0, this.maxSections)
         .map(({ span }) => span);
