@@ -1429,6 +1429,8 @@ TypeScript `c6a8fca` 在移动单条技能前按新位置试算预算，只在�
 
 隔离回移植 `d37f81f` 已复判 **11/20** 局，前 **8** 局的原始记录逐条一致。**11/11** 对共同有效，TypeScript **6/11**，同批原生 SkillNudge + streamICL **7/11**（**−9.09** 个百分点，0 胜、10 平、1 负）。累计核验 **172** 条候选工具执行收件。回执 `ts-alfworld-skill-admission-audit-11.qbuy7xhr/verified.json` SHA-256 为 `ca31e951754012b7dac92e863c6f5f37aff029484d09cfd1adc5395225fc1f89`，原始快照为 `b1ad49a9f55b70a4a48d8b6d6ec7ca3f256c053dab72238b704d0d321b5e16b2`。
 
+隔离回移植 `d37f81f` 已复判 **13/20** 局。前 **11** 局原始回执保持一致，新增两局由双方共同完成。**13/13** 对有效，TypeScript **8/13**，同批原生 SkillNudge + streamICL **9/13**（**−7.69** 个百分点，0 胜、12 平、1 负）。累计核验 **191** 条候选工具执行收件。复核 `ts-alfworld-skill-admission-audit-13.wr29c2no/verified.json` SHA-256 为 `5a1c3eb9d3c22e42f50c7b0cba02e361f28fdd2c48e0c73b3b22c125ffca0091`，原始快照为 `a960fc1989eedfe7b1f0fdb025286085e393d301a1347012bde4b2cbeffe7859`。
+
 #### 提前核验 LongMemEval-S 的 TypeScript 归档与原生对照
 
 同环境独立判分开始前，先在冻结的 120 道公开开发题上核对已归档的 23 个原生 MemOS OSS 检索分片。其中 **107/120** 个对照通过现有收件校验，**10** 个历史收件缺少出站查询证明，另 **3** 个形成时 Qdrant 未就绪。随后从当前已有的 **4/4** 个 TypeScript 逐题归档重建入模正文并按摘要核对。预检未进行新模型调用，107 是对照侧可用数，最终共同有效分母由完整配对确定。
