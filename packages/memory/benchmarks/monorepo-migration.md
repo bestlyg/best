@@ -1474,6 +1474,8 @@ LongMemEval-S 第 **25** 题已在相同原生 MemOS OSS 工作进程契约下�
 
 归档拼接入口 [snapshot_dialogue_candidates.py](snapshot_dialogue_candidates.py) 按原冻结题序从一致协议、装配及辅助模型下的候选归档选择完整历史。派生目录保留输入回执字节、每份历史的归属和内容摘要，并从复制后的候选版本重建入模正文。24 用第 **23、24** 题各自的真实候选快照测试拼接，再运行现有原生评分预检。**2/2** 对候选正文摘要与原回执一致，MemOS OSS 的实际出站查询、检索版本及有效分母均一致，模型调用为 **0**。新旧预检时的共享限流容量分别为 **2** 和 **8**。派生验证 `ts-longmemeval-derived-archive-preflight.n8N4EHln/verified.json` 的 SHA-256 为 `9378546a451cc51433154f341539fdf68b18eef294d7c0c5bcd578586f3d89cf`，同目录 `combined/provenance.json` 为 `4ae1339cafff5bf4c9e263c7d73b8b889b6bee1049dd029924143f1de4e5c8d0`。
 
+第 **1–10** 题已封存并独立复建第 **1–8、10** 题的 **9/10** 份候选入模正文。九条逐题记录与原冻结归档一致，辅助模型收件通过核验，本次准备的模型调用数为 **0**。第 **9** 题仍在独立形成，前十题的同批原生 MemOS OSS 出站查询回执正在重新采集。候选准备回执 `ts-longmemeval-first-ten-candidate-prepared.0vbOQZXr/verified.json` 的 SHA-256 为 `ae3817081bd6d1228bc8575f96f7d4939db86c50d0fc0ca914f0cd07d0f22cad`。
+
 第 **1–10** 题的两份历史原生检索均有原始历史摘要和形成收件，实际出站查询摘要缺失。当前 TypeScript 原生主对照按协议排除这 **10** 题的旧检索。补跑沿用相同冻结公开开发题序、同一 MemOS 工作进程契约及共享生成闸门，用隔离的本地向量库和图数据库重新形成并检索。控制器 `ts-longmemeval-native-first-ten-query-recovery-v2.Z7lvtEKp` 已进入原生检索，开始写入辅助模型收件。`plan.json` SHA-256 为 `11267b442fa1ce1e0309d1f4e0bb25b65bd5a84554bd10ee41a5527576730c53`，`worker-contract.json` 为 `a0cb7e931102e324ff8ba4142d4ab463eba3cda4544bfb64aff1142d24726085`。第一次调度在校验既有回执的抄录摘要时退出，退出前未启动存储或调用模型。第 **11–15** 题的早期分片包含 **4** 对独立复判，第 **13** 题因当时缺少候选归档排除。
 
 #### PersonaMem-v2 常驻事实交付回放与原生配对
