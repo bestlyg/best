@@ -885,6 +885,8 @@ EventQA 的原生检索停在已验证的 **200/500** 条，第三份历史未�
 
 使用已验证的 `8f8416f` 评估入口和原 `71c0d5e` TypeScript 装配，在独立存储中按 **40、145、155** 顺序补跑。两臂本机记忆 HTTP 时限为 **1,800 秒**，Agent 为 **900 秒**，沿用原题单、原生提示、工具、共享生成限流及 Hy-Memory 对照。三个分片已按原始终态、运行器和冻结装配回执完成预检，首组已启动。补跑目录 `ts-travel-native-write-timeouts-40-145-155.DZglTQrH` 的 `plan.json` SHA-256 为 `44f403c44754ec2088f49357984d7a44ed22193bb5445bab21bbfd8b08ddf290`，`expected-protocols.json` 为 `eaca97a27c878ff292088f35512e1e93879f6b15fe72d37b0b27c07c1f949071`。
 
+组 **40** 的隔离补跑已从初始写入推进到原生 Hy-Memory Agent 作答，随后同一请求及补发均在 **900 秒**的网关时限处以 `APITimeoutError` 结束。该组以退出码 **1** 收件，**0** 对共同有效，队列继续执行组 **145**。补跑 `shard-07/travel.log` SHA-256 为 `b0575aa50fee8466167dadf989f4dd4348d29de8660fe3ffd6a370f0ecd3e549`，`shard-07/travel-native-logs/hy-memory-gateway.jsonl` 为 `74aea7f15dfd39dab780a2e3d246bc212cd1da187464d9ac474502a2162d1137`。
+
 原队列第 **11** 个分片为组 **217**，已以退出码 `1` 结束，**0** 个共同有效配对。故障出现在原生 Hy-Memory 写入初始历史时，本机请求达到 **300 秒**时限。原日志 `ts-travel-bounded-vector-full-dev.6a5mEw7u/shard-10/travel.log` 的 SHA-256 为 `6145e87095b3c501e0748ef2de3aaf65b6bc40220e683024b7f5f92779b28289`。单组回执已绑定原冻结 SDK、双方 **1,800 秒**本机时限、**900 秒** Agent 时限和前置三组补跑，队列等待其释放评估环境。隔离补跑 `ts-travel-native-write-timeout-217.90MrckFA/plan.json` 的 SHA-256 为 `965622261c706f035a68df39e2af1c1069adea7c1052812c01d08bae275b8450`，预期协议 `expected-protocols.json` 为 `247a1aa70f48829d9874983afc014597994d44c6462a044dbc2150e49140686c`。
 
 ### MemoryArena Search 共享生成限流
@@ -1025,6 +1027,8 @@ Shopping 评估入口在执行下一臂前和提交整组检查点后确认原�
 
 原故障 `ts-shopping-mage-qwen201-950d17e-guc_9y2j/mage-085.log` 的 SHA-256 为 `a0bc835cff6694a5224ed04b3696011d796f1fb782235a422c9c845bafe3dcef`。补跑 `ts-shopping-mage-group085-recovery.tap1sjj8/intent.json` 为 `843cd2f28f70297c59a8ce29f0dd30923abbd681ea6c003df1a47253ba1161b3`，同目录 `preflight-085/contract.json` 为 `181beac862dc784dbb9e9c4a22841ec26c6a3a3f556716a8529fd02c31eb64bc`。
 
+原生 MAGE 的组 **148、64、17、134、29** 在本机商店交互中均以 `Connection refused` 退出，五组原始原生收件均无完整可计分配对。隔离控制器按原开发题序核对每组终态日志及契约摘要，五组预检契约与原件逐项一致。调度等待现有商店任务和候选恢复收尾，随后对具有有效冻结候选归档的组重新运行原生 MAGE。使用带商店进程退出记录的原生入口。调度 `ts-shopping-mage-store-failures-recovery.BwmlTl1I/intent.json` 的 SHA-256 为 `0a7762d9cd1cd96b435026f11d8f5a18c23d4baec94372e37077ba44467ab288`。
+
 ### TypeScript OSBench 冻结前缀独立复核
 
 24 在 `ecb9f19` 上运行 TypeScript 内置 `qwen38-27b@2.0.1`。从 150 道冻结开发题中固定最先落盘的 **21** 道，按同一 `2026-W53` 题序在离线 Docker 环境重放 **42** 条原生轨迹，核对 **180** 次动作及全部官方判分。**21/21** 对共同有效，TypeScript 和同批原生 SkillNudge + streamICL 均为 **20/21（95.24%）**，逐题 **0 胜、21 平、0 负**。
@@ -1108,6 +1112,8 @@ OSBench 复判器现支持从同一冻结协议继承已经复核的连续前缀
 默认装配前 **115/150** 题已独立复判，前 **112** 题的冻结前缀回执逐条一致。新增三对两臂均通过，重放 **6** 条轨迹和 **25** 次动作。**114** 对共同有效，TypeScript **105/114（92.11%）**，原生 SkillNudge + streamICL **107/114（93.86%）**，差 **−1.75** 个百分点（0 胜、112 平、2 负）。复核 `ts-osbench-default-audit-after112.r25zq3u3/default/verified.json` 的 SHA-256 为 `defe79b399f4051ccc25d231941bae94ce5d60e661569c84efe41f6c9b6c1d06`。
 
 默认装配已独立复判 **117/150** 题，前 **115** 题原始回执逐条一致，新增重放 **4** 条轨迹和 **16** 次动作。**116** 对共同有效，TypeScript **106/116（91.38%）**，原生 SkillNudge + streamICL **108/116（93.10%）**，差 **−1.72** 个百分点（0 胜、114 平、2 负）。周期技能装配复判至 **54/150** 题，前 **53** 题一致，新增重放 **2** 条轨迹和 **9** 次动作。**54/54** 对共同有效，双方 **50/54 对 51/54**，差 **−1.85** 个百分点（0 胜、53 平、1 负）。默认复核 `ts-osbench-default-audit-after115.wjWs5HaP/default/verified.json` SHA-256 为 `4188c349096187e99f7ffc6cc615c2cb9125cb1dfb495bbab4d7be2612298344`，周期技能复核 `ts-osbench-skills-audit-after053.bomJ6ERv/windowed-skills/verified.json` 为 `59eadef68443549e01dd4f1bc420ba1f2fca154a084d74cb6de75abdd46a17b1`。
+
+默认装配复判至 **118/150** 题，前 **117** 题原始回执逐条一致。**117** 对共同有效，TypeScript **107/117（91.45%）**，原生 SkillNudge + streamICL **109/117（93.16%）**，差 **−1.71** 个百分点（0 胜、115 平、2 负）。周期技能装配复判至 **55/150** 题，前 **54** 题一致，**55/55** 对有效，双方 **51/55 对 52/55**，差 **−1.82** 个百分点（0 胜、54 平、1 负）。两批各新增重放 **2** 条轨迹和 **8** 次动作。默认复核 `ts-osbench-default-audit-after117.qYmolMwz/default/verified.json` 的 SHA-256 为 `1e13e4981da87daa36da7c22d936f577ed0ce8d9f45272e62cca39dfbaa80d88`，周期技能复核 `ts-osbench-skills-audit-after054.js1lVURL/windowed-skills/verified.json` 为 `f28a05bfa3efb8e77e5c2b20a0d54226d3439c4fad663c2ece3db3c6d2116f9f`。
 
 周期技能批次前 **45/150** 题已复判。前 **44** 条轨迹逐条一致，新增 **1** 对两臂均通过，重放了 **2** 条轨迹和 **9** 次动作。**45/45** 对共同有效，TypeScript **42/45（93.33%）**，原生对照 **43/45（95.56%）**，按未舍入分数相差 **−2.22** 个百分点（0 胜、44 平、1 负）。复核 `ts-osbench-skills-audit-after044.lnHvnDQw/windowed-skills/verified.json` SHA-256 为 `a4c85e6a9ce66e46bb326593f351b8203f0a875d0038b6b09f0398b76ccd4c66`。
 
@@ -1331,6 +1337,8 @@ PersonaMem-v2 按同一冻结题序扩至 **65/118** 位用户，前 **62** 份�
 独立复判至 **80/118** 位用户，前 **78** 份原始任务摘要逐条一致。第 **79** 题候选形成失败，第 **80** 题两臂均答对。计入第 **68** 题已复判补跑后，**77/80** 对共同有效，TypeScript **48/77（62.34%）**，同批原生 MemOS OSS **43/77（55.84%）**，差 **+6.49** 个百分点（11 胜、60 平、6 负）。原批次复核 `ts-persona-verified-prefix-080.kq6kxzpx/verified.json` SHA-256 为 `a501fb3a3c277eedc03a4b943b00b264fae8629891bffcf6886d09a4fd7418e1`，合并复核 `ts-persona-prefix080-recovered-068.16fcr9b3/verified.json` 为 `2f8b79ec980922804491313670e33cefa1f885fb67cf67549832a9ca2bc97e2b`。
 
 独立复判至 **81/118** 位用户，前 **80** 份原始任务摘要逐条一致，第 **81** 题两臂均答错。计入第 **68** 题补跑后，**78/81** 对共同有效，TypeScript **48/78（61.54%）**，同批原生 MemOS OSS **43/78（55.13%）**，差 **+6.41** 个百分点（11 胜、61 平、6 负）。原批次复核 `ts-persona-verified-prefix-081.3_kgbved/verified.json` SHA-256 为 `629bede631ed61e89c143049bddbe68c9ce683f96ffadca0e9fb026a3c111c47`，合并复核 `ts-persona-prefix081-recovered-068.7bepz7fl/verified.json` 为 `6b027082be8a5889d9e60aba620287f41c88c6b9ca5fe7d3c6c0847338667fd2`。
+
+独立复判至 **82/118** 位用户，前 **81** 份原始任务摘要逐条一致，第 **82** 题两臂均答错。计入第 **68** 题补跑后，**79/82** 对共同有效，TypeScript **48/79（60.76%）**，同批原生 MemOS OSS **43/79（54.43%）**，差 **+6.33** 个百分点（11 胜、62 平、6 负）。原批次复核 `ts-persona-verified-prefix-082.lax7f1fm/verified.json` SHA-256 为 `992651d369f5b403aa5b25030ab97f33915f903be464d6e81bde8f36f0ff365f`，合并复核 `ts-persona-prefix082-recovered-068.hpsw2uw1/verified.json` 为 `955889b317b5289b43843004e26f202001fbc5bde07e0a7c025df84640d77b68`。
 
 #### 为已完成的历史提前执行原生配对
 
