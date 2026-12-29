@@ -747,6 +747,14 @@ MemoryAgentBench 的 `--completed-prefix` 复判保留原评分窗口并验证�
 
 首次作答回执 `ts-infbench-ready-native-window09-10.HJbXODbt/question-010/infbench.json` 的 SHA-256 为 `53dc2a9164b8ad5a1ac301cdf22d09b8fb6efe7b3f6ff13698c583f674e59ad3`。离线回放 `ts-infbench-window10-formation-replay.QvaBY4xD/verified.json` 的 SHA-256 为 `d8e334f09f8fd1eb0c3c22b8b2748cc119d798add961eaa07f74524aa5b30260`。
 
+#### InfBench 摘要传输重试与第 11 题原生配对
+
+摘要树评估入口复用配置候选的共享生成重试。连接错误和 HTTP **502／503／504** 允许原请求最多以 **3** 次传输尝试完成，沿用每次请求的共享生成准入。模型、摘要请求、初次 **1,024** token 和 TypeScript 文本截断后 **2,048** token 的原上限均沿用。失败请求不写入摘要检查点。新协议记录重试设置，旧批次仍按原检出复判。
+
+主线候选 `598f253` 及基于原 InfBench 评估提交 `4d08303` 的回移植 `2128ddf` 在 24 的 Node **24.11.0** 验证。**14** 条合成原始来源的同一形成请求在注入一次连接失败后由 **2→3** 次传输尝试完成，仍只保存 **2** 份响应。正常与故障恢复后的正文、来源链、请求参数均一致，离线重放结果一致。项目相关测试 **19** 项通过。扩展本地回归比基线增加 **3** 项通过，双方有相同的 **17** 项失败。远端复核回执分别为 `ts-infbench-summary-transport-verify.MZ9Mt8K5/verified.json`（SHA-256 `c8bc290fb7135d9ba688835836322765556a7737e62946a5cf318b2bd754801e`）和 `ts-infbench-summary-transport-verify.FjSvH4MV/verified.json`（`4168405472cdcf061f59ea06d009fe22ed95fec6ce1c3375130fa14d95b43ef0`）。
+
+原生取证主队列已落盘原冻结题序的前 **12** 条检索回执，原先 **10** 条和对应历史逐字段一致。第 **11** 条通过原生出站查询摘要、完整历史和存储核验，`2128ddf` 按原题序、同批原生 MemOS OSS、原生提示及共享限流开始配对。复核目录 `ts-infbench-window11-summary-transport.LfqnhUW8` 中，`plan.json` SHA-256 为 `23026d1bc84f0d57b280b58a64231de9fb13d547de1feeeca290784fa7cd5a49`，`verified-inputs.json` 为 `8f0e158e0e62d7258cf1c37e60a3d096f8b2670e4955c6cdaf3b8c6114faa805`。当前独立预检覆盖原 **100** 题冻结题单中的第 **11** 题。
+
 #### InfBench 首题形成恢复
 
 原冻结首题在 TypeScript `c78836a` 的原生对照中登记为形成失败。用同一分块依赖和保存的 **88** 个摘要请求及响应离线复放，复现了来源顺序校验错误。SDK 读取证据时先提供节点直接引用的来源，再提供父节点派生的来源。摘要合并跨越原始块和已形成摘要节点时，节点内的来源遍历顺序可偏离原始输入顺序。
