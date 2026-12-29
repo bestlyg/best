@@ -378,3 +378,11 @@ EventQA 随原批次启动的复判器也因不支持 `--development-screen` 退
 ReDial 与 EventQA 各冻结 `2027-W02/check-20` 的 **20** 道公开开发题，保持原生提示、Qwen 模型、各自原生 BM25 对照、48,000 字符／160 条预算和共享生成限流。控制器已核对实际装配与两套题单，等待既有长文短名单消融批次结算。该阶段暂无原生配对得分。
 
 回执目录 `ts-query-window-check20.NOrGPEMU`。其中 `plan.json` SHA-256 为 `5835d5effe42e30edbb52ee00698cbfda33aa2980df2664be40acafbb8710a89`，`assembly-verified.json` 为 `24b658090a1698d5ff043b770e3d85294511ddb0e8d7590377fca905be42b54d`，远端回归 `remote-regression.log` 为 `105dca15d9fafc05174fac922b730945a977d60ef112c6b1a05d3ab9ab8827bf`。
+
+### TypeScript 向量摘录开发试验
+
+向量分块与词法段落分块都按 Unicode 码点记位置。TypeScript `02f94dd` 在读取原文时换算为 JavaScript 字符串下标，评估桥接给 Python 复判器返回码点坐标。包含补充平面字符的回归验证了实际向量索引、词法段落、召回正文和原文坐标。24 的 Node **24.11.0** 通过该文件的 **11** 项测试。本地 Memory 回归 **59** 项 TypeScript、**451** 项 Python 与 **80** 项子测试通过。
+
+ReDial 和 EventQA 各冻结 `2027-W03/check-20` 的 **20** 道公开开发题。同一 TypeScript 预设的全文臂与 [向量摘录臂](../examples/configs/advanced_v2_vector_projection.toml) 只改变 `vector.options.project_matches`，保持 **4** 秒向量查询时限、原生提示、共享模型、**48,000** 字符、**160** 条证据上限及共享生成限流。全文臂先取得原生 BM25 回执，确认同题作答请求与判分后供摘录臂复用。ReDial 与 `W01`、`W02` 各重合 **2** 题，EventQA 与这两批各重合 **0** 题。试验等待查询窗口重排批次结束。
+
+执行目录 `ts-vector-projection-check20.do9RK270` 的 `plan.json` SHA-256 为 `616874e43e37492c9e9d4bc2f4d911b48241a0268452016585b8c9a9b03cae25`，`assembly-verified.json` 为 `31eab443df5b66cce62e102c1e57cf7ad28e994008930d6cbae638efd4e6fb91`，`remote-regression.log` 为 `000c24c5a50c315b3e0675d75187eb1369e2c7def598494c6825b017f2d80513`。第一份预检只登记了向量投影开关，未计入同一插件已有的查询时限，因此在装配比对阶段退出。第二份在开始评分前交接给最终控制器，以按原生入口的语义复核复用臂的调用计数。交接 `handoff.json` SHA-256 为 `9e47db28ff1c13bce31b3797fe2751bb7e9ac744690e85be08a810468a345bcf`。

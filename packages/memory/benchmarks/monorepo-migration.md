@@ -761,6 +761,10 @@ MemoryAgentBench 的 `--completed-prefix` 复判保留原评分窗口并验证�
 
 第 **12** 题的原生 MemOS OSS 通过形成前存储探针，写入 **22** 条原文期间保存 **46** 份生成和 **185** 份辅助模型收件，随后遇到 `ReadTimeout`。单题原生取证已在 `ts-infbench-window12-native-timeout.w2ZrZNMd` 启动，沿用实际取证提交 `8a599b1`、MemOS OSS 2.0.36、原镜像和共享生成限流，核对原工作进程契约后进入形成。前两次预检因队列声明提交、基础检出与实际取证提交不同而退出，退出时均未发起模型请求。新计划分别绑定三者和实际入口源码。补跑 `plan.json` 的 SHA-256 为 `17232d030e01f2ca1cb7c7afa540a134100e4416bb4beb3f22ec61c25186f746`，`worker-contract.json` 为 `43b4b3a326b77763ca4425a9dfc67f68d82d8af0100127b7a516016475ec9a7b`。
 
+第 **10** 题的 `2128ddf` 补跑已结算 **0/1** 对有效。预检重放原 **119** 份摘要响应，首个待生成请求与先前一致。实际配对的候选仍在该处返回形成 `RuntimeError`，摘要检查点停在 **119** 份，候选作答和判分调用均为 **0**。原生 MemOS OSS 单臂 F1 为 **12.24%**。配对复判 `ts-infbench-window10-summary-transport.B7Rnovae/independent-native.json` SHA-256 为 `78ba1376aea2384c50975f0b45fde4c606d2e305b471bc8e01e4f0755aa018c9`。隔离诊断 `ts-infbench-window10-generation-probe.RsanBR7w` 已按同一请求与共享限流进入生成，记录响应状态和原生异常类别。
+
+第 **12** 题的 MemOS OSS 检索补跑已核验通过。新检索保留原题和历史，派生检索回执中前 **11** 题与原快照逐条一致。独立取证 `ts-infbench-window12-native-timeout.w2ZrZNMd/verified.json` SHA-256 为 `a9243c1381d2a73d91a0f70c0d69aa88f2afc566ada82da551c6e73ee2eef7c6`，派生 `derived-reference.json` 为 `268aafda96da006303efd84a4c97782fe1306b6fe0b45d7abe92770a3b2aacae`。TypeScript `2128ddf` 和同题原生 MemOS OSS 已进入配对。配对目录 `ts-infbench-window12-summary-transport.uR2ZRipV` 的 `plan.json` 为 `289098e30094b18baed9099ef01cbd6f3bdb847dc99a3def3e1ddc3c9a8df46a`，`verified-inputs.json` 为 `18c08cbbd44327ccb9d609e94e998f837a48e2c46d5727ca0f925ef812c5893d`。
+
 #### InfBench 按字符预算组织摘要分组
 
 当来源条数已达标而正文仍过长时，按条数分组会频繁合并两个相邻节点。TypeScript 选配 `groupByCharacterBudget` 用交付字符量与字符上限共同确定每轮分组宽度，同时继续核对相邻顺序、访问范围、每次生成前的精确来源和最大输入。评估入口通过 `--summary-group-by-character-budget` 记录装配，摘要请求模板及预算沿用原协议。
