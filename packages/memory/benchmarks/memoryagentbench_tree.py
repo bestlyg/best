@@ -5,8 +5,10 @@ from pathlib import Path
 
 from best_memory import AccessContext, MemoryRef, Source, SourceRef, SpaceRef, create_memory
 from best_memory.models import identity
+from best_memory.openai_model import EmptyLengthLimitError, TruncatedTextError
 from best_memory.plugins.consolidation import BalancedGrouping, SummaryConfig, TreeConsolidator
 from best_memory.ports import Model
+from configured_candidate import MeasuredModel
 from generation_transport import GENERATION_TRANSPORT
 from omni_dialogue import atomic_json, digest
 from ts_candidate import TsBestMemoryApp
@@ -21,7 +23,7 @@ TREE_PROFILES = {"ordered-tree": None, "balanced-tree": "balanced.groups", DETAI
 MEMORY_ROOT = Path(__file__).resolve().parents[1]
 
 
-def tree_protocol(model, arms, *, group_by_character_budget=False):
+def tree_protocol(model, arms, *, group_by_character_budget=False, retry_truncated_text=False):
     """冻结聚合算法、模型和输入输出上限。"""
     protocol = {"grouping": {arm: TREE_PROFILES[arm] for arm in arms if arm in TREE_PROFILES},
             "expand_to_budget": {arm: arm == DETAIL_TREE for arm in arms if arm in TREE_PROFILES},
@@ -38,6 +40,8 @@ def tree_protocol(model, arms, *, group_by_character_budget=False):
         }
         if group_by_character_budget:
             protocol["typescript"]["group_by_character_budget"] = True
+        if retry_truncated_text:
+            protocol["typescript"]["truncated_text_retry_max_tokens"] = 2 * protocol["typescript"]["text_retry_max_tokens"]
     if TS_TREE_EXCERPTS in arms:
         protocol["source_excerpts"] = "summary-lineage-equal-prefix-v1"
     if set(arms) & (TREE_PROFILES.keys() - set(TS_TREE_PROFILES)):
@@ -45,6 +49,24 @@ def tree_protocol(model, arms, *, group_by_character_budget=False):
         protocol["consolidator_sha"] = digest(source if source.is_file() else
                                               MEMORY_ROOT / "src/best_memory/plugins/consolidation.py")
     return protocol
+
+
+class SummaryModel(MeasuredModel):
+    """只在两档常规摘要输出均因长度截断时，按原请求再生成一次。"""
+
+    def __init__(self, client, model, settings, profile):
+        typescript = settings["typescript"] if profile in TS_TREE_PROFILES else {}
+        super().__init__(client, model, max_tokens=settings["max_tokens"],
+                         text_retry_max_tokens=typescript.get("text_retry_max_tokens"))
+        self.truncated_text_retry_max_tokens = typescript.get("truncated_text_retry_max_tokens")
+
+    async def complete(self, system, prompt):
+        try:
+            return await super().complete(system, prompt)
+        except (TruncatedTextError, EmptyLengthLimitError):
+            if self.truncated_text_retry_max_tokens is None:
+                raise
+        return await self._complete_text(system, prompt, self.truncated_text_retry_max_tokens)
 
 
 class SummaryJournal(Model):
@@ -117,7 +139,9 @@ async def build_tree(case, chunks, protocol, journal, profile):
     """只读官方原文，不接收问题、标准答案、关键点或判分。"""
     cfg = protocol["ordered_tree"]
     group_by_character_budget = cfg.get("typescript", {}).get("group_by_character_budget") is True
-    if cfg != tree_protocol(protocol["model"], protocol["arms"], group_by_character_budget=group_by_character_budget):
+    retry_truncated_text = "truncated_text_retry_max_tokens" in cfg.get("typescript", {})
+    if cfg != tree_protocol(protocol["model"], protocol["arms"], group_by_character_budget=group_by_character_budget,
+                            retry_truncated_text=retry_truncated_text):
         raise ValueError("Unexpected tree protocol")
     space = SpaceRef("evaluation", case)
     spaces = frozenset({space})

@@ -15,9 +15,10 @@ import official_memoryagentbench
 import pytest
 from auxiliary_models import AUXILIARY_RETRY_POLICY, DEFAULT_PATH, AuxiliaryModels
 from benchmark_order import ARM_ORDER, candidate_first_questions
+from best_memory.openai_model import TruncatedTextError
 from generation_transport import GENERATION_TRANSPORT
 from memoryagentbench_memos import prepare_reference, read_reference, reference_inputs, reference_protocol
-from memoryagentbench_tree import TS_TREE, TS_TREE_EXCERPTS, SummaryJournal, append_source_excerpts
+from memoryagentbench_tree import TS_TREE, TS_TREE_EXCERPTS, SummaryJournal, SummaryModel, append_source_excerpts
 from openai import APIConnectionError, APIStatusError
 from product_baseline import fingerprint
 from qdrant_readiness import STORAGE_AUDIT
@@ -196,8 +197,7 @@ def test_tree_summary_retries_only_transient_transport(tmp_path, monkeypatch, st
     client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
     tree = memoryagentbench_tree.tree_protocol("fixture", [TS_TREE])
     assert tree["generation_transport"] == GENERATION_TRANSPORT
-    model = configured.MeasuredModel(client, "fixture", max_tokens=tree["max_tokens"],
-                                    text_retry_max_tokens=tree["typescript"]["text_retry_max_tokens"])
+    model = SummaryModel(client, "fixture", tree, TS_TREE)
     checkpoint = tmp_path / "summary.json"
     journal = SummaryJournal({"ordered_tree": tree}, "history", {}, delegate=model, checkpoint=checkpoint)
     if success:
@@ -215,6 +215,44 @@ def test_tree_summary_retries_only_transient_transport(tmp_path, monkeypatch, st
     assert all(call == calls[0] for call in calls)
     assert calls[0]["max_tokens"] == 1024
     assert calls[0]["extra_body"] == {"chat_template_kwargs": {"enable_thinking": False}}
+
+
+@pytest.mark.parametrize(("enabled", "reasons", "limits"), [
+    (False, ["length", "length"], [1024, 2048]),
+    (True, ["stop"], [1024]),
+    (True, ["length", "length", "stop"], [1024, 2048, 4096]),
+    (True, ["length", "length", "length"], [1024, 2048, 4096]),
+])
+def test_tree_summary_retries_unchanged_text_after_both_limits_truncate(tmp_path, enabled, reasons, limits):
+    calls = []
+
+    async def create(**kwargs):
+        reason = reasons[len(calls)]
+        calls.append(kwargs)
+        content = "complete source summary" if reason == "stop" else "unfinished source summary"
+        return SimpleNamespace(model="fixture", choices=[
+            SimpleNamespace(message=SimpleNamespace(content=content), finish_reason=reason),
+        ])
+
+    client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+    settings = memoryagentbench_tree.tree_protocol("fixture", [TS_TREE_EXCERPTS], retry_truncated_text=enabled)
+    assert settings["typescript"].get("truncated_text_retry_max_tokens") == (4096 if enabled else None)
+    model = SummaryModel(client, "fixture", settings, TS_TREE_EXCERPTS)
+    checkpoint = tmp_path / "summary.json"
+    journal = SummaryJournal({"ordered_tree": settings}, "history", {}, delegate=model, checkpoint=checkpoint)
+    if reasons[-1] == "stop":
+        assert asyncio.run(journal.complete("summary system", "public source")) == "complete source summary"
+        replay = SummaryJournal({"ordered_tree": settings}, "history", {}, delegate=model, checkpoint=checkpoint)
+        assert asyncio.run(replay.complete("summary system", "public source")) == "complete source summary"
+        assert len(json.loads(checkpoint.read_bytes())["requests"]) == 1
+    else:
+        with pytest.raises(TruncatedTextError):
+            asyncio.run(journal.complete("summary system", "public source"))
+        assert not checkpoint.exists()
+        assert journal.entries == []
+    assert model.calls == len(calls)
+    assert [call["max_tokens"] for call in calls] == limits
+    assert all({**call, "max_tokens": limits[0]} == calls[0] for call in calls)
 
 
 @pytest.mark.parametrize(("sources", "valid"), [((1, 0), True), ((2, 0), False), ((1, 1), False)])
@@ -300,6 +338,9 @@ def test_native_tree_pairs_on_the_frozen_development_draw(
     ]
     if group_by_budget:
         arguments.append("--summary-group-by-character-budget")
+    retry_truncated_text = candidate == TS_TREE_EXCERPTS and offset == 1
+    if retry_truncated_text:
+        arguments.append("--summary-retry-truncated-text")
     monkeypatch.delenv("BEST_MEMORY_EVAL_CANDIDATE_FREEZE", raising=False)
     monkeypatch.delenv("BEST_MEMORY_CANDIDATE_RUNTIME", raising=False)
     monkeypatch.setattr(runner, "load_inputs", lambda *_: (config, cases))
@@ -329,6 +370,8 @@ def test_native_tree_pairs_on_the_frozen_development_draw(
         assert protocol["evaluation"] == {"track": "research"}
         assert protocol["ordered_tree"]["typescript"]["preset"] == "default"
         assert protocol["ordered_tree"]["typescript"].get("group_by_character_budget", False) is group_by_budget
+        assert protocol["ordered_tree"]["typescript"].get("truncated_text_retry_max_tokens") == (
+            4096 if retry_truncated_text else None)
         assert protocol["embedding_manifest"] is None
         assert protocol["auxiliary_manifest"] == sha256(manifest.read_bytes()).hexdigest()
         assert args.control == {}
