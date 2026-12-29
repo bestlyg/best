@@ -961,6 +961,8 @@ TypeScript `d40481a` 使 `budget.compose` 的 `fit_min_chars`、`remainder_windo
 
 同一组的逐步收件显示，候选第 2 至第 7 步都有历史交付，分别包含 **801、1,602、2,403、3,204、4,005、4,806** 字符。候选请求共 **85** 次，原生 BM25 共 **55** 次。候选第 4 步在 **35** 次调用中有 **11** 次因输入预算省略工具结果，累计省略 **135** 次，其他步骤未触发省略；原生 BM25 全组未触发。最终一步两臂各调用 **8** 次且均未触发省略，只有原生 BM25 答对。该回执保留步骤、预算和判分，模型调用数为零。离线诊断 `ts-search-vector-projection-W03-transport-audit.vUx9ywy0/diagnostics.json` SHA-256 为 `426be8bfbb1bbf84c747e5bc4b8b2565c6aa5c1619e7afc992e2459161ed21fa`。
 
+全文命中优先的同一冻结回移植 `b16b108` 已转到 Search。既有抽样器在 `2027-W05/quick` 固定完整公开开发组 **1185**。沿用原生 BM25、同一搜索索引、原生提示和判分、共享模型与生成限流。两臂已开始配对。计划 `ts-search-whole-source-match-W05.OU5ER9Tz/plan.json` SHA-256 为 `3c758322e13358f08780eeed968429a27e9cc19cd2a8049eb18981fdf41bb817`，题序摘要为 `c75802f902c335f2f5f145d579bff4f4e3667a9d5384a9fe05e2976d6e879d88`。
+
 #### 从已摘录来源补入连续原文
 
 TypeScript 的 `budget.compose` 新增 `remainder_include_projected`，默认关闭。启用后，因总字符预算落选的已摘录来源可参加余量补窗。窗口只在已选片段内部取连续区间，原文坐标、来源配额、条数和实际渲染费用沿用原组装入口。保留已交付证据的顺序。SDK 用例验证跨过原文间隔的摘录、带补充平面字符的来源、引用白名单和撤回。
@@ -1092,6 +1094,8 @@ OSBench 已复判的 **55** 条轨迹对应 **148** 条实际工具观察。技�
 
 观察前缀试验独立复判至 **17/20** 题，前 **15** 题逐条一致，新增两题两侧均通过。**17/17** 对有效，TypeScript **16/17**、同批原生 SkillNudge + streamICL **15/17**（1 胜、16 平、0 负）。累计核验 **34** 条原生轨迹和 **138** 次动作。复核 `ts-osbench-observation-prefix-W05-audit-after15.MxIuAYSN/verified.json` SHA-256 为 `ac1224ffb22233a9741f3d4bc957d3816ee889d08d8878fe9fc22139b4e9d89c`，原始快照为 `3cd42752d7b89d2087d168909894857a9a4b6f14d9e1df686c51a59f94985126`。
 
+观察前缀试验已复判 **19/20** 题，前 **17** 题逐条一致，新增两题均为两侧通过。**19/19** 对有效，TypeScript **18/19**、原生 SkillNudge + streamICL **17/19**（1 胜、18 平、0 负）。累计核验 **38** 条原生轨迹和 **153** 次动作。复核 `ts-osbench-observation-prefix-W05-audit-after17.6xflpOTt/verified.json` SHA-256 为 `d88d047a75292fe4a95af9b0defa36723e05d8ac58a1886adf978a63a86cd0a6`，原始快照为 `a7fb95b996bdba3b257211a2cadf57d17ba16bc68d3c3c5c9ea025bc47321eca`。
+
 同一 `12e02ae` 装配的 **150** 题完整开发配对已通过 24 上的预检。完整题序的前 **20** 题与短试验一致，从空记忆按顺序执行。沿用同批原生 SkillNudge + streamICL、原生提示和判分、共享模型与限流。调度进程仍在运行，依次等待短试验和原文条数上限的全量批终止。计划 `ts-osbench-observation-prefix-full.QxSBxq8r/plan.json` SHA-256 为 `f36099de74b3e859d60a39fc55fc7074e5f1e75eb21c765e639a9005bda3c58e`，题序摘要为 `5109e0becb4edfbc7c0dc27ac2e5b7e5102386d38f3facf5f1397a56455c29c3`。
 
 #### 在剩余轨迹预算内扩展工具观察
@@ -1107,6 +1111,8 @@ OSBench 已复判的 **55** 条轨迹对应 **148** 条实际工具观察。技�
 该序列首 **3/20** 局已独立复判，**3/3** 对有效，TypeScript 和同批原生 SkillNudge + streamICL 各 **2/3**，逐局持平。复判核对实际题序、辅助模型和对照协议，并验证 **38** 条候选工具执行收件。实际周期技能处理器的选项 SHA-256 为 `dd7e7e93cbf8e3bf3903611acc3cab09b10a9106365393fb308359a2d06e75c3`，与启用剩余预算选项的冻结 TOML 一致。回执 `ts-alfworld-spare-observation-prefix-audit.p0gWRzD9/verified.json` SHA-256 为 `fe3533eba3e171e690bbdb29137129e37624b1c39ba768caa7913de6aedba8d2`，原始快照为 `2f2f200ad98e047702a4da8a1daeebd45a7d254b68d992a4cefb04b34fe6e65b`。
 
 该序列复判至 **5/20** 局，前三局的原始记录逐条一致，新增两局两臂均通过。**5/5** 对有效，TypeScript 和原生 SkillNudge + streamICL 各 **4/5**，逐局持平。候选累计 **67** 条工具执行收件通过核验。回执 `ts-alfworld-spare-observation-after03.IpdIa5IP/verified.json` SHA-256 为 `69d7a1c5ecc67deec60364698960f2a55899fd8587fa273842c2e15bfef9d777`，原始快照为 `6c5527d117658dba16059b0e0efe6c43f0e8a739bc830811d3a6bc5e14659a35`。
+
+剩余观察预算试验复判至 **6/20** 局，前 **5** 局的原始回执逐条一致。第六局两臂通过，累计 **6/6** 对有效，TypeScript 与原生 SkillNudge + streamICL 各 **5/6**，逐局持平。核验候选 **77** 条工具执行收件。复判 `ts-alfworld-spare-observation-after05.1rn0AKCv/verified.json` SHA-256 为 `6272dfc25cef82922227496fa96b1799df8e041078bebaafab3337e528beb42e`，原始快照为 `b78b4260fce3ba32aa6aca6b8c0ca590e815de2d8036886924592bb9d85b92f0`。
 
 短观察留下的字符现在会继续补给之前截短的观察，仍按原轨迹顺序交付相同工具输出的正文前缀。正常技能形成入口的回归用例在原实现只交付 **166/200** 字符，修复后交付 **200/200** 字符。TypeScript **68** 项、Python／跨语言 **451** 项和 **80** 个子测试通过。
 
@@ -1531,6 +1537,10 @@ TypeScript `0bddfe7` 修复模型生成事实和事件时写入原文引用的�
 第 **83** 题候选形成补验正常完成并通过配对复核。候选 **128** 次形成调用通过核验，原生对照复用归档。该题 **1/1** 对共同有效，两臂均答对。修复版累计独立验证第 **20、83** 两题，两臂各 **1/2**。回执 `ts-persona-unicode-citation-backport-083.B98lTLMJ/083/verified.json` 的 SHA-256 为 `cf8983218b82c6c1171a7e6857519df580b277c737c8ba0fd11cf81ad9dc8e85`。
 
 #### 为已完成的历史提前执行原生配对
+
+前十题的第 **2** 题已按相同原生工作进程契约和冻结题序取得 MemOS OSS 检索。原生出站查询、候选入模正文和完整历史均通过预检，已开始双臂作答。计划 `ts-longmemeval-first-ten-score-02.YCxtZ00O/plan.json` SHA-256 为 `0db71f96200218d76dd1ea1db2f3f4a234040dac04790b96aedff9490a0506d4`。
+
+按同一 TypeScript 候选 `950d17e` 的冻结题序，第 **26–31** 题已完成候选归档。将之前的两份原生 MemOS OSS 检索原件按完整历史截取，本轮核对历史摘要、出站查询、原生存储和辅助模型收件、共享限流及候选入模。**6/6** 对通过预检，已开始原生作答。后续离线复判沿用源协议及原生判分。计划 `ts-longmemeval-26-31-ready.rY3r0qsH/plan.json` SHA-256 为 `0421ace884976fc89baf7d8db01e263d2bec79648a05475c8baca55aa02b23e2`。
 
 LongMemEval-S 的第 **16–25** 题仍使用原冻结题序与同环境原生 MemOS OSS 检索。新调度在第 **16–19** 位用户的完整 TypeScript 历史落盘后，逐题核验 **4/4** 份候选正文和对照出站检索，已开始原生双臂评分。第 **20–22** 位用户另作下一段。第 **23–25** 位用户的原生 MemOS OSS 形成失败仍计入原计划分母。新队列 `ts-longmemeval-ready-slices-16-25.I9KytCAP` 的 `plan.json` SHA-256 为 `2ba5269924f302ed5922efc3612f81a0b5e23f134af4edf480219c216b35d3ce`。
 
