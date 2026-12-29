@@ -369,6 +369,8 @@ Recall@5 相差 **−2.67** 个百分点（**12 胜、169 平、19 负**）。�
 
 原生配对复判推进至 **189/200** 题。前 **184** 对原始记录和收件逐题一致，两侧 **378** 项原生判分独立复算。新增 **5** 对均有效，TypeScript **1 胜、4 平**。累计 **189/189** 对有效，TypeScript 章节选材 Recall@5 **15.17%**，同批原生 MemOS OSS **15.26%**，差 **−0.09** 个百分点（16 胜、155 平、18 负）。复核目录 `ts-redial-memos-native-audit-after184.tJw17dqW/memos` 中，`verified.json` SHA-256 为 `af5ab5721f9dc8e338d98f8470e99d87fba14aa0ee13109d8e92278c1fec9176`，`snapshot.json` 为 `9fa70ee665f66b878de7dccd900154db8d7e516a874876accebfcf6512c7551e`。
 
+该冻结开发题单 **200/200** 题已全部独立复判，前 **189** 对原始记录和收件逐题一致，双方 **400** 项原生判分复算通过。**200/200** 对有效，TypeScript 章节选材 `72e8612` 的 Recall@5 为 **16.00%**，同批原生 MemOS OSS 为 **15.50%**，差 **+0.50** 个百分点（18 胜、163 平、19 负）。原生提示、原题序、同一生成网关和完整取证归档均由独立复判核对。回执 `ts-redial-memos-native-full-audit.HnS8TYMl/memos/verified.json` SHA-256 为 `a6958bfd9bfa681b706e2b542e6e49167dbdba9f202126406fdac5a2b453fa97`，`snapshot.json` 为 `5d59c8196845324529e406aef4f999cb7b44e0d095414b03c8ba5f73638a57d5`。
+
 随后用章节版已复判的 **200** 份交付固定来源集合、顺序和 **48,000** 字符预算，分别以同一批可选章节重算查询词存在分和 BM25 分。两种离线重算均只读原查询和可见章节，保留原来选中非章节证据。BM25 固定 `k1=1.5`、`b=0.75`。按题统计的字面参考片名覆盖，归档交付 **116** 次、重算存在分 **109** 次、BM25 **122** 次。相对于归档交付，前 **133** 题为 **77→81**，后 **67** 题为 **39→41**。BM25 入模字符中位数 **47,809→38,877.5**，证据条数中位数均为 **20**。该研究使用同一份已接触公开历史，未增加作答或裁判调用。复核 `ts-redial-section-bm25-fixed-sources.zWkmgHsz/verified.json` SHA-256 为 `15592da3ed5b42b7917707c94c089442953f9404950b3670bd10fa2d8466a2e1`。
 
 TypeScript `1ab117a` 为 `relevant.section` 增加可显式启用的 `scoring = "bm25"`。评分仅依赖可见章节的查询词频率、章节长度和候选章节内的文档频率。默认按查询词是否出现计分，保留同分次序。回归覆盖默认行为和选配的原文区间，**65** 项 TypeScript、**451** 项 Python／跨语言测试及 **80** 个子测试通过。
@@ -378,6 +380,8 @@ TypeScript `1ab117a` 为 `relevant.section` 增加可显式启用的 `scoring = 
 这组 **20/20** 道已完成独立复判，双方 **40** 项原生判分和候选 **20** 份实际入模均经核对。BM25 章节评分候选 Recall@5 **17.50%**，同批原生 MemOS OSS **9.17%**，差 **+8.33** 个百分点（2 胜、17 平、1 负）。与已复判的旧候选 **153** 题重合 **10** 道。重合题的新候选 **10.00%**，旧候选 **0%**（1 胜、9 平、0 负），两批原生 MemOS OSS 的入模、证据次序和得分均逐题一致，均为 **10.00%**。两批双臂执行先后有 **4/10** 题一致，候选入模正文 **10/10** 道变化。试验原件 `ts-redial-bm25-sections-W04.baXBbvvl/redial.json` SHA-256 为 `bd05c40d50be15a5ce213edd815f14241e8baadb3931295459c856e239773343`，独立复核 `verified.json` 为 `02551c66e79beb298541b1866a6b58f9ab0570c24cc18236af79681064271458`，同题比较 `ts-redial-bm25-sections-W04-matched.idtgAX5S/verified.json` 为 `8e1e8242187ba96f3a9295b675996b1ea50c60d0b6a7341bdb535f918e3b15b9`。
 
 同一回移植已冻结 `2026-W53/dev-pool` 的完整 **200** 题，按旧批次原题序执行，预检通过全部 **200** 条原生 MemOS OSS 检索。两臂继续使用同一原生提示、预算、判分和共享限流。原章节候选的全量对照仍在生成，扩测控制器先等待该队列终态。首次预检缺少启动进程的 NLTK 资源设置，作答前退出。复跑沿用 W04 的资源目录，冻结计划 `ts-redial-bm25-sections-full-retry.UgzMpOHt/plan.json` SHA-256 为 `bdf1c9a3bbd559be2c4358842fb34c1295eec7da1646d17ace56d9977b7e3eff`。
+
+扩测已独立复判 **24/200** 题，**24/24** 对有效，双方 **48** 项原生判分通过。BM25 章节评分候选 `bff48fc` 与同批原生 MemOS OSS 的 Recall@5 均为 **10.42%**（1 胜、22 平、1 负）。与全量复判旧候选逐题对齐，其同题 Recall@5 为 **6.25%**（新候选 1 胜、23 平、0 负），两批原生 MemOS OSS 的入模摘要和判分 **24/24** 道一致。回执 `ts-redial-bm25-section-full-prefix-audit.AiNMRu8j/verified.json` SHA-256 为 `03bddc1a2505ea1ad4fed532c0947f73dcb5c450785afab28d27ebc10c3062d7`，`matched.json` 为 `be0d6a8fd952bad476f702d4aecb772c50e2abff4cd317f20d5525bfa56123eb`。
 
 在以上 **115** 对原生复判中，章节选材的 **7** 道胜题与 **12** 道负题两臂均以 `stop` 结束。负题候选和原生对照的入模字符数中位数分别为 **47,658.5** 和 **47,936.5**。按逐题对比，原生对照在其中 **10/12** 题交付了更多正文。上下文长度与得分的关系仅限观察。分层回执 `ts-redial-memos-context-score-diagnostic-115.tbxvpuls/verified.json` SHA-256 为 `33ac17e601afbb9e417eb298d213353ccba78697de4ce8179e798807fc224d64`。
 
