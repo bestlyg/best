@@ -1728,6 +1728,8 @@ LoCoMo 和 LongMemEval-S 的原生开发上下文归档已接通 `--candidate-js
 
 第 **13** 题的冻结候选原回执记录形成阶段 `RuntimeError`，候选未执行召回。检查点保留 **500** 条来源与 **148** 条派生版本，画像消费已到 **648**，向量消费停在 **163**。用实际 TypeScript 引擎和隔离检查点复放，序号 **164** 的 **41,855** 字符来源产生 **66** 块，复现 `Vector chunk count exceeds maxChunksPerRef`。从原冻结引擎回移植现有分块上限修复得到 `a095b2e`。同一输入写入 **64** 块，向量消费推进到 **164**。来源和派生版本及操作记录逐条一致，装配相同，合成向量仅用于这一离线复放，模型调用为 **0**。回执 `ts-longmemeval-position13-vector-replay.HFUvxwIK/verified.json` 的 SHA-256 为 `385d49a0df57e3e8432f0c6d2eb570a1c968de4f7e7129b18f423fe4911167a2`。
 
+第 **13** 题的首个在线恢复启动器误用了第 **58** 题的来源计数断言，在离线预检退出。失败收件 SHA-256 为 `4605c062cca6932971f96308a72957155ae7d04883572ac9e4f4dfa812eba2d7`。校正后以未经合成向量写入的原检查点启动，逐字核对 **500** 条来源、**648** 条既有版本与消费进度，确认候选装配一致。真实向量服务已接管后续索引，沿用原生提示和共享限流。隔离运行 `ts-longmemeval-position13-vector-resume-v2.igSkXO3H/plan.json` 的 SHA-256 为 `8a094a6930edee6d2a45a73a5ef26f30653ee9464425bef0d895f7fbf84736c6`，`preflight.json` 为 `bf8f2df7987e38a2eb559b04bb0f54c8536034fed6d5b7f57601e3c6639a06a3`。原生复判调度 `ts-longmemeval-position13-vector-pair.MnXf4tZT` 等待候选归档关闭。
+
 #### PersonaMem-v2 常驻事实交付回放与原生配对
 
 在 24 为上述 **22** 份真实 TypeScript 历史各复制两份 SQLite 与正文。用 Node v24.11.0、同一官方应用预设及 `assembleContext` 比较记忆层候选 `1366e2c` 和其父提交 `deedbc0`。21 份历史共有 **781** 个事实版本。两版交付的 **578** 条常驻事实，其正文、顺序及来源版本逐项一致。两版各有 **22/22** 份历史通过空授权范围与空引用名单检查。一次回放中的组装 P50 为 **73.24／74.30 毫秒**。复核目录 `ts-persona-fact-delivery-replay.ERnNh78q` 的 `verified.json` SHA-256 为 `b695496660cc08c979c9f238c6a8ee781b0cf376eccd3524ba8d2b9043996b10`。
