@@ -780,6 +780,8 @@ MemoryAgentBench 的 `--completed-prefix` 复判保留原评分窗口并验证�
 
 评估入口现可单独设置两臂本机记忆 HTTP 时限。24 的 **165** 项评估契约通过。使用上游原生客户端的无模型回放确认，双方的初始化、写入及召回均按预期使用默认 **300 秒**或配置的 **1,800 秒**。组 **137** 由 `8f8416f` 开始独立补跑，使用原 `71c0d5e` 的 TypeScript SDK、VFS、工厂与冻结装配。两臂本机记忆时限为 **1,800 秒**，Agent 仍为 **900 秒**。已重算新控制指纹，题单、原生提示、模型、网关参数、共享限流及评分协议与原轮一致。补跑 `ts-travel-memory-transport.PQkEywY6/plan.json` 的 SHA-256 为 `8aa41b6f63babe5e9b3156890710b91e07b9ae0d6daa8115fccc4517be5d96a1`，`launch-verified.json` 为 `44d9b36c392f90dfeb6b87d5228e552c2eb5c2d02e01bc5ef5c07a10ab80b5f8`。
 
+组 **137** 的补跑已独立复判 **8/8** 对，复算双方 **16** 项原生判分。TypeScript 对同批原生 Hy-Memory 的 **PS 为 25.00% 对 0%**（+25.00 个百分点），**SPS 为 85.00% 对 87.50%**（−2.50 个百分点），**SR 均为 0%**。原补跑评分已正常结束，离线脚本在重算控制指纹和加载核验函数时先后退出。后续审计在冻结检出中重算协议，再用主线 `55285ed` 核验原生轨迹与判分。原始 `shard-01/travel.json` 的 SHA-256 为 `de234fc97f25686a856fc2643ee6c455b2a399fef34cb474b49a6aaf460f535f`，独立复判 `ts-travel-memory-transport-final-audit.tVcSoVzn/verified.json` 为 `4c9ff7b8e824944e52f6dfabcaaf92d422e9be34217da7a0727659a480102a5b`。
+
 ### MemoryArena Search 共享生成限流
 
 Search 原生入口将 Agent、官方裁判和 TypeScript SDK 的模型调用接入同一个共享限流。参考原队列冻结的公开开发池、`2026-W52` 轮换和 `qwen38-27b@2.0.1` 预设，在保留 `950d17e` SDK、VFS、工厂树的干净运行器 `0dd3f12` 上开始与原生 BM25 配对。计划 **110 组**。首个网关快照有 **11/11** 个请求正常返回，当时的共享上限为 **2** 个在途请求。题单、答题模板、原生裁判与取证预算沿用原计划。
@@ -827,6 +829,8 @@ Math 第二篇（分片 **1**）的原批次两次被同一向量容量错误终
 自动复判已覆盖修复版分片 **0、20、21、22**，先前的 **20、22** 两份快照逐字一致。Math 首篇 **10/10** 个会话有效，TypeScript 与同批原生长上下文均为 **0/10**，等篇 **PS 和 SR 均为 0%**。Physics 前三篇 **12/12** 个会话有效，两臂均为 **9/12**，逐题持平，等篇 **PS 均为 75.00%**、**SR 均为 66.67%**。独立复核覆盖双方 **44** 条原生动作。Math 首篇的候选与长上下文分别在 **9/10** 和 **10/10** 个会话调用原生 reasoning 工具，共 **19** 和 **18** 次。四篇复核 `ts-reasoning-completed-papers-verified.oc2AoGNH/scored-04-4fe7eadb7ac2/verified.json` 的 SHA-256 为 `b6c5cb3beacd44b992eee936db6393d3fc6b1527976f93abcbb98ac896360d66`。
 
 新增 Physics 第四个完整分片 **23**。旧分片 **0、20、21、22** 的快照逐字一致，原有会话判分也一致。新增两个会话两臂均为 **1/2**（第一题通过、第二题失败），该篇 **PS 50.00%**、**SR 0.00%**。累计 **5/30** 篇和 **24** 个有效配对。Math 仍为 **0/10**，等篇 **PS、SR 均为 0%**。Physics 四篇两臂均为 **10/14**，等篇 **PS 68.75%**、**SR 50.00%**。双方 **48** 条原生动作已复核。`ts-reasoning-completed-papers-verified.oc2AoGNH/scored-05-92c8a97e830b/verified.json` 的 SHA-256 为 `ce623f136081515fcd0c529cf6258ff3f1db07000548f070b3289e1046d362e7`，其中 `shard-23.json` 的 SHA-256 为 `4d951145736254148d9b53fba812b09fa2ed7abfed55df4b19bcbbb5b2dd8aec`。
+
+修复版累计独立复判 **10/30** 篇和 **53** 个有效会话，两侧共 **106** 条原生动作。前五份分片摘要及逐篇结果一致。Math 的三篇中，TypeScript **3/24** 对同批原生长上下文 **1/24**（3 胜、20 平、1 负），等篇 **PS 14.29% 对 4.76%**，**SR 均为 0%**。Physics 的七篇中，双方 **13/29 对 14/29**（0 胜、28 平、1 负），等篇 **PS 44.64% 对 48.21%**，**SR 均为 28.57%**。原生回执 `ts-reasoning-completed-papers-verified.oc2AoGNH/scored-10-46c641b92f5e/verified.json` 的 SHA-256 为 `4e67896c2ffd69ed7e9ab26270c65b0a94e99fe439dfb32aef8c4d49ca5838b2`。
 
 ### TypeScript Shopping 组 72 候选恢复
 

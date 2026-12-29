@@ -315,3 +315,5 @@ Recall@5 相差 **−2.67** 个百分点（**12 胜、169 平、19 负**）。�
 同一全量实验独立复判至 **20/200** 题，前 **14** 对原始记录逐条一致。全部 **40** 份原生判分复算通过。**20/20** 对共同有效，TypeScript 章节选材与同批原生 BM25 的 **Recall@5 均为 7.50%**，逐题 **0 胜、20 平、0 负**。这一段沿用全量实验的 **160** 条上限和完整开发题序。复核 `ts-redial-section-selection-completed-prefix.I20xaxjB/verified.json` 的 SHA-256 为 `f9ca54910a421c6596b6fb16dba08cc161709a03ed75744e45fcd6d5459db580`。
 
 24 已从同一冻结 200 题题序固定前 **16** 题的原生 MemOS OSS 检索。逐题核对实际出站查询，按原候选 SQLite 版本重建章节选材的 **16** 份入模正文。两臂已开始同题原生作答，使用 **48,000** 字符、**160** 条、**300** token 上限、同一共享生成限流和 Recall@5 判分。完整 200 题原生对照取证继续。阶段运行 `ts-redial-sections-native-memos-prefix16.DVh2YuNi/plan.json` 的 SHA-256 为 `04e24e3f9733c3b6dabf892e114500233412efbe4e070ca8721e08776b3cf3e7`，`retrieval.json` 为 `e2042024cc75af4bf792254620d6128adcf5dc2521ae8f8d26159ee49ae25553`。
+
+前 **16/200** 题已完成，**16/16** 对共同有效。TypeScript 章节选材与同批原生 MemOS OSS 的 Recall@5 均为 **9.38%**，逐题 **0 胜、16 平、0 负**。同题归档原生 BM25 也为 **9.38%**。离线复算了双方 **32** 项原生判分。独立复核 `ts-redial-sections-native-memos-prefix16.DVh2YuNi/verified.json` 的 SHA-256 为 `3ea590d97c96870aba731ca2055b6fe895e2d020a678838b5a3d0f765e552d91`。
