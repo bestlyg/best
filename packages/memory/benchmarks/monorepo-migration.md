@@ -1021,6 +1021,10 @@ TypeScript `d40481a` 使 `budget.compose` 的 `fit_min_chars`、`remainder_windo
 
 复核 `ts-search-whole-source-match-W05.OU5ER9Tz/verified.json` SHA-256 为 `e51f7dbec109b85d7d59e723adc75b5cb0eea300518a1d0e7e72adbc8072960e`，同目录 `native/search.json` 为 `a2a1e049efd772584edff895ec72cf3409599bfc2b5c124a24f8f947b0237466`，第 **5** 步原始轨迹为 `ebeda57d02c5dbcd9c2c526c7f9da127a6ca3464e636f915ede555e44433c0be`。
 
+对三轮已复判的 Search 归档做了零模型调用的溢出复核。原配置的第 **599、50** 组、余量补窗的第 **50** 组、全文命中优先的第 **1185** 组共出现 **6** 个溢出侧。每侧均用完 **35** 轮，最后一轮仍是工具调用，原生轨迹始终没有文本输出。网关报告的实际输入峰值为 **99,208–208,513** token。原生工具轨迹的参数字段为空，复核用网关原始响应中参数的规范化摘要统计重复请求，并逐条与原生工具名称和顺序核对。
+
+六条溢出轨迹每条有 **18–57** 次完全重复的工具请求，重复工具输出占序列化字节的 **22.5%–83.3%**。同组同一步有原生 BM25 文本回执的两组分别为 **599** 第 **2** 步和 **1185** 第 **5** 步。两份对照也分别有 **56** 和 **50** 次重复工具请求，仍产生了 **35** 和 **25** 个文本块。观察到的失败发生在答案提取回退到整份结果时，原生计分沿用各批次结果。诊断 `ts-search-frozen-oversize-tool-diagnostic-v2.xsyjI3FZ/diagnostic.json` SHA-256 为 `fcca14e4ac94269e3d253f16750fef2aa45c4e162059d2e4cab6809d5b987ae7`，同目录 `diagnose.py` 为 `a04df82690c72689cf9162360f87748562738a260d46fac8e37998f30fdf2f6f`。
+
 #### 从已摘录来源补入连续原文
 
 TypeScript 的 `budget.compose` 新增 `remainder_include_projected`，默认关闭。启用后，因总字符预算落选的已摘录来源可参加余量补窗。窗口只在已选片段内部取连续区间，原文坐标、来源配额、条数和实际渲染费用沿用原组装入口。保留已交付证据的顺序。SDK 用例验证跨过原文间隔的摘录、带补充平面字符的来源、引用白名单和撤回。
