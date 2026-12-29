@@ -329,6 +329,8 @@ Recall@5 相差 **−2.67** 个百分点（**12 胜、169 平、19 负**）。�
 
 独立复判推进至 **96/200** 题，前 **95** 对原始回执与复判行逐条一致，新增一对双方得分均为零。**96/96** 对共同有效，复算 **192** 个原生判分。章节选材 Recall@5 为 **12.85%**，原生 MemOS OSS 为 **13.19%**，按未舍入分数相差 **−0.35** 个百分点（6 胜、82 平、8 负）。复核 `ts-redial-memos-native-audit-after95.g2hgy9ZC/memos/verified.json` SHA-256 为 `2972fa69bc1aa9074b6f459b97d3bf43c76e3ba4a3ffff2ca4c4469f2aecf4cc`，同目录 `snapshot.json` 为 `1be9822d1be80fd0f512d0dae8860a52e9acaa8416d0ab06317c37d3cd4cf321`。
 
+独立复判覆盖 **100/200** 题。前 **96** 对逐项回执和复判行一致，新增四题为 **2 平、2 负**。**100/100** 对共同有效，复算 **200** 个原生判分。章节选材 Recall@5 为 **12.33%**，原生 MemOS OSS 为 **14.67%**，按未舍入分数相差 **−2.33** 个百分点（6 胜、84 平、10 负）。独立复核 `ts-redial-memos-native-audit-after96.F97XGNuT/memos/verified.json` SHA-256 为 `080aa22cbd97bf78a1c8890598f20e5f5df41a039ebc7e432e5f29b7e2e0264f`，同目录 `snapshot.json` 为 `70f152129cf38ea491654bbbaa94d272f6f706b1b2fc106817e308e4ad2a2be9`。
+
 对齐同配置的 **200** 题 BM25 配对中的相同前 **95** 题，两轮候选的入模正文、交付证据和逐题分数均一致，**44/95** 份回答文本逐字一致。同题归档 BM25 的 Recall@5 为 **15.79%**。这项跨批次核对未重新作答，保持原生 MemOS OSS 同批比较为主结论。离线回执同目录 `candidate-repetition.json` 的 SHA-256 为 `24852e34885c716a90a528c7f026ebf5a5664e0184526130be04b25917d88e36`。
 
 ### 同题跨批次对照与长文短名单消融
