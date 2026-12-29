@@ -10,9 +10,9 @@ title: CompositeVolume · BestVFS API
 
 > 源码说明：Present multiple sources as disjoint read-only child directories.
 
-**类** · 分组：**合并、缓存与视图卷** · Python：`from best_vfs import CompositeVolume` · TypeScript：`import { CompositeVolume } from "best-vfs"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/views.py#L188) · [返回 API 总览](../api)
+**类** · 分组：**合并、缓存与视图卷** · Python：`from best_vfs import CompositeVolume` · TypeScript：`import { CompositeVolume } from "best-vfs"` · [源码定义](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/views.py#L190) · [返回 API 总览](../api)
 
-## 构造参数（[源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/views.py#L191)）
+## 构造参数（[源码](https://github.com/bestlyg/best/blob/main/packages/vfs/python/src/best_vfs/views.py#L193)）
 
 | 参数 | 类型 | 传递方式 | 默认值 |
 | --- | --- | --- | --- |

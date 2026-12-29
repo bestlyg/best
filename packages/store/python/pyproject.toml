@@ -1,0 +1,31 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "best-store"
+version = "0.1.0"
+description = "Versioned content-addressed trees for agent workspaces"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+
+[project.optional-dependencies]
+vfs = ["best-vfs>=0.1.1,<0.2.0"]
+
+[tool.uv.sources]
+best-vfs = { workspace = true }
+
+[project.urls]
+Documentation = "https://bestlyg.github.io/best/store"
+Repository = "https://github.com/bestlyg/best"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/best_store"]
+
+[tool.pytest.ini_options]
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "README.md", "LICENSE", "pyproject.toml"]

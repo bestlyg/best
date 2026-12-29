@@ -1,6 +1,6 @@
 {
   "package": "BestVFS",
-  "count": 34,
+  "count": 35,
   "groups": [
     {
       "title": "文件系统与权限",
@@ -211,6 +211,18 @@
           "kind": "常量",
           "ts": "VOLUME_MAX_BYTES",
           "summary": "单次文件传输默认上限常量（64 MiB）。"
+        }
+      ]
+    },
+    {
+      "title": "适配器扩展入口",
+      "items": [
+        {
+          "name": "StreamVolume",
+          "slug": "streamvolume",
+          "kind": "抽象基类",
+          "ts": "StreamVolume",
+          "summary": "供适配器继承的卷基类。实现 iterdir 或 listdir，并用 _storage_paths 声明专用存储路径，_sources 声明底层卷。"
         }
       ]
     },

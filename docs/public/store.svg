@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 208" fill="none">
+  <defs>
+    <linearGradient id="face" x2=".85" y2="1"><stop stop-color="#ffecb9"/><stop offset=".7" stop-color="#ffad51"/><stop offset="1" stop-color="#ff8531"/></linearGradient>
+    <linearGradient id="side"><stop stop-color="#ff9f4a"/><stop offset="1" stop-color="#de5320"/></linearGradient>
+    <filter id="blur" x="-45%" y="-100%" width="190%" height="300%"><feGaussianBlur stdDeviation="7"/></filter>
+    <g id="tile">
+      <path d="M-46 0v12q0 4 6 7L-5 34q5 2 10 0l35-15q6-3 6-7V0" fill="url(#side)"/>
+      <path d="M-42-5-5-21q5-2 10 0L42-5Q51 0 42 5L5 21q-5 2-10 0L-42 5Q-51 0-42-5Z" fill="url(#face)" stroke="#fff2ca" stroke-width="1.5"/>
+      <path d="M-35 11l8 3" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+    </g>
+    <g id="stack">
+      <ellipse cy="52" rx="49" ry="11" fill="#ac461e" opacity=".22" filter="url(#blur)"/>
+      <use href="#tile" y="14"/><use href="#tile" y="-4"/><use href="#tile" y="-22"/>
+      <path d="m-14-22 14-6 14 6-14 6z" fill="#fff8e5" stroke="#ec6a29"/>
+    </g>
+  </defs>
+  <g stroke="#c95d22" stroke-width="3">
+    <path d="M110 110H390" stroke-dasharray="4 5"/>
+    <path d="M110 110C180 110 170 50 241 50H259C330 50 320 110 390 110"/>
+  </g>
+  <use href="#stack" x="110" y="106"/>
+  <use href="#stack" x="390" y="106"/>
+  <use href="#stack" x="250" y="49"/>
+  <use href="#stack" x="250" y="141"/>
+  <g fill="#fff" stroke="#db6425" stroke-width="3"><circle cx="176" cy="110" r="6"/><circle cx="324" cy="110" r="6"/></g>
+</svg>

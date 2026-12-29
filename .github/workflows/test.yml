@@ -6,7 +6,7 @@ on:
   workflow_call:
     inputs:
       scope:
-        description: 'Product test scope: all, vfs, sandbox, or memory'
+        description: 'Product test scope: all, vfs, sandbox, memory, or store'
         required: false
         type: string
         default: 'all'
@@ -64,6 +64,33 @@ jobs:
       - run: node "$STAGE/main.ts"
       - run: node --test packages/vfs/typescript/test/*.test.mjs
       - run: uv run --locked --python 3.11 --isolated pytest -q packages/vfs/python/tests packages/vfs/integration
+  store:
+    if: ${{ inputs.scope == '' || inputs.scope == 'all' || inputs.scope == 'store' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: '0.13.15'
+          python-version: '3.12'
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: uv sync --locked
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm run test:store
+      - run: pnpm run examples:store
+      - run: pnpm run pack:store
+      - name: Run both archives outside the workspace
+        run: |
+          uv run --no-project --isolated --python 3.11 --with "$PWD"/dist/store/*.whl python packages/store/examples/quickstart.py
+          stage=$(mktemp -d)
+          npm install --prefix "$stage" --ignore-scripts --no-audit --no-fund "$PWD"/dist/store/*.tgz
+          cp packages/store/examples/quickstart.mjs "$stage/"
+          node "$stage/quickstart.mjs"
   memory:
     if: ${{ inputs.scope == '' || inputs.scope == 'all' || inputs.scope == 'memory' || inputs.scope == 'sandbox' }}
     strategy:

@@ -1,0 +1,29 @@
+---
+pageType: custom
+title: BestStore
+description: 用 Python 或 TypeScript 保存目录版本，为并行任务创建分支，比较修改并合并结果。
+---
+
+import { withBase } from "@rspress/core/runtime"
+import StorePreview, { StoreGuides } from "../theme/StorePreview"
+import { Arrow } from "../theme/ProductDirectory"
+
+<main className="product-home store-home">
+<section className="product-hero">
+<div className="product-copy">
+
+# BestStore
+
+## 每个任务都有自己的文件分支
+
+两个 Agent 可以从同一份报告出发，分别修改，再由宿主决定合并哪些结果。旧版本仍可读取，相同的文件块只存一份。
+
+<div className="product-links">
+<a href={withBase("/store/guide")}>快速开始 <Arrow /></a>
+<a href={withBase("/store/api")}>API 手册 <Arrow /></a>
+</div>
+</div>
+<StorePreview />
+</section>
+<StoreGuides />
+</main>

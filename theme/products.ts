@@ -28,4 +28,13 @@ export const products = [
       "让 Agent 跨会话找回有依据的记忆。追溯原始消息，处理更正与撤回，按权限交付结果。",
     activeMatch: "^/memory(?:/|$)",
   },
+  {
+    name: "BestStore",
+    path: "/store",
+    guide: "/store/guide",
+    type: "版本化存储",
+    description:
+      "给每个任务独立的文件分支。比较修改、处理冲突，把选中的结果合回主分支。",
+    activeMatch: "^/store(?:/|$)",
+  },
 ];

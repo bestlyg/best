@@ -23,6 +23,11 @@ for (const path of [
   );
 }
 
+for (const sdk of ["python","typescript"]) {
+  assert.equal(await readFile("packages/store/"+sdk+"/README.md","utf8"),
+    await readFile("packages/store/README.md","utf8"),"Stale BestStore README");
+}
+
 const sources = (await readdir("docs", { recursive: true }))
   .map((file) => file.replaceAll("\\", "/"))
   .filter(
@@ -45,6 +50,10 @@ assert.deepEqual(pages.filter(p => p.startsWith("vfs/api/")), vfsApiPaths);
 const memoryApiCatalog = JSON.parse(await readFile("theme/memory-api-catalog.json", "utf8"));
 const memoryApiPaths = memoryApiCatalog.groups.flatMap(g => g.items.map(i => "memory/api/" + i.slug)).sort();
 assert.deepEqual(pages.filter(p => p.startsWith("memory/api/")), memoryApiPaths);
+const storeApiCatalog = JSON.parse(await readFile("theme/store-api-catalog.json", "utf8"));
+const storeApiPaths = storeApiCatalog.groups.flatMap(g => g.items.map(i => "store/api/" + i.slug)).sort();
+assert.deepEqual(pages.filter(p => p.startsWith("store/api/")), storeApiPaths);
+const isStore = (path) => path === "store" || path.startsWith("store/");
 const isVfs = (path) => path === "vfs" || path.startsWith("vfs/");
 const isMemory = (path) => path === "memory" || path.startsWith("memory/");
 const isBlog = (path) => path === "blog" || path.startsWith("blog/");
@@ -286,6 +295,11 @@ try {
           "Stale Memory example " + src,
         );
       }
+      const storeGuide = await (await client.get("store/guide.md")).text();
+      for (const suffix of [".py", ".mjs"]) {
+        const file = "packages/store/examples/quickstart" + suffix;
+        assert.ok(storeGuide.includes((await readFile(file, "utf8")).trim()), "Stale store quickstart " + file);
+      }
       const vfsGuide = await (await client.get("vfs/guide.md")).text();
       assert.doesNotMatch(vfsGuide, /best[-_]sandbox/);
       for (const suffix of ["-py/main.py", "-ts/main.ts"]) {
@@ -341,7 +355,7 @@ try {
   // AI tools should be able to fetch this resource without executing the site.
   const plain = await browser.newPage();
   const guides = {};
-  for (const product of ["", "vfs/", "sandbox/", "memory/"]) {
+  for (const product of ["", "vfs/", "sandbox/", "memory/", "store/"]) {
     const guide = await plain.goto(base + product + "llms.txt");
     assert.equal(guide.status(), 200);
     assert.match(guide.headers()["content-type"], /^text\/plain\b/);
@@ -358,7 +372,7 @@ try {
       assert.ok(pages.includes(path), "Missing AI guide target " + path);
     }
   }
-  for (const product of ["vfs/", "sandbox/", "memory/"]) {
+  for (const product of ["vfs/", "sandbox/", "memory/", "store/"]) {
     assert.ok(guides[""].includes("/best/" + product + "llms.txt"));
   }
   assert.match(guides["vfs/"], /^# BestVFS/);
@@ -515,6 +529,16 @@ try {
         await form.locator(".bs-ok").waitFor();
         await click("基础配置");
         assert.equal(await form.getByLabel("运行环境").inputValue(), "docker");
+      } else if (path === "store") {
+        const demo = page.locator("main.store-home .store-demo");
+        const result = demo.locator("output");
+        assert.match(await result.innerText(), /双方修改/);
+        await demo.getByRole("button", {name: /采用草稿/}).click();
+        assert.match(await result.innerText(), /v2/);
+        await demo.getByRole("button", {name: /保留主分支/}).click();
+        assert.match(await result.innerText(), /review/);
+        await demo.getByRole("button", {name: /重置演示/}).click();
+        assert.match(await result.innerText(), /双方修改/);
       } else if (path === "memory") {
         const home = page.locator("main.memory-home");
         assert.equal(await page.locator(".rp-doc-layout__sidebar").count(), 0);
@@ -799,7 +823,7 @@ try {
       }
       if (path === "") {
         const map = page.locator("main figure.layer-map");
-        const targets = ["memory/architecture#layers", "architecture#layers", "vfs/architecture"];
+        const targets = ["memory/architecture#layers", "architecture#layers", "vfs/architecture", "store/architecture"];
         assert.deepEqual(
           await map.locator("a.node").evaluateAll((nodes) =>
             nodes.map((a) => a.pathname + a.hash),
@@ -850,7 +874,7 @@ try {
       if (!path) {
         assert.deepEqual(
           await page.locator(".best-products h2 a").allTextContents(),
-          ["BestVFS", "BestSandbox", "BestMemory"],
+          ["BestVFS", "BestSandbox", "BestMemory", "BestStore"],
         );
         assert.deepEqual(
           await page
@@ -863,6 +887,8 @@ try {
             "guide",
             "memory",
             "memory/guide",
+            "store",
+            "store/guide",
           ].map((p) => prefix + p),
         );
         const switcher = page.locator(".best-switcher");
@@ -871,7 +897,7 @@ try {
           await switcher
             .locator(".best-switcher__item strong")
             .allTextContents(),
-          ["BestVFS", "BestSandbox", "BestMemory"],
+          ["BestVFS", "BestSandbox", "BestMemory", "BestStore"],
         );
         await page.keyboard.press("Escape");
         assert.ok(
@@ -885,7 +911,7 @@ try {
             ),
         );
       } else if (!isBlog(path)) {
-        const expectedProduct = isMemory(path)
+        const expectedProduct = isStore(path) ? "BestStore" : isMemory(path)
           ? "BestMemory"
           : isVfs(path)
             ? "BestVFS"
@@ -899,7 +925,9 @@ try {
           const navTexts = await page
             .locator(".best-nav .rp-nav-menu > li")
             .allTextContents();
-          if (isMemory(path)) {
+          if (isStore(path)) {
+            assert.ok(navTexts.includes("版本与合并") && navTexts.includes("API 手册"), path + " store nav");
+          } else if (isMemory(path)) {
             assert.ok(navTexts[0] === "设计理念" && navTexts.includes("预设方案") && navTexts.includes("基准成绩"), path + " memory nav");
           } else if (isVfs(path)) {
             assert.ok(navTexts[0] === "设计理念" && navTexts.includes("卷与权限") && navTexts.includes("API 手册"), path + " vfs nav");
@@ -998,8 +1026,8 @@ try {
         );
         assert.ok(bounds.every(Boolean), "Bridge selector must fit " + width);
       }
-      if (path === "guide" || path === "vfs/guide" || path === "memory/guide") {
-        const product = isMemory(path)
+      if (path === "guide" || path === "store/guide" || path === "vfs/guide" || path === "memory/guide") {
+        const product = isStore(path) ? "store/" : isMemory(path)
           ? "memory/"
           : isVfs(path)
             ? "vfs/"
@@ -1008,7 +1036,7 @@ try {
         for (const [language, needle] of [
           [
             "TypeScript",
-            isMemory(path)
+            isStore(path) ? 'from "best-store"' : isMemory(path)
               ? 'from "best-memory"'
               : isVfs(path)
                 ? 'from "best-vfs"'
@@ -1016,7 +1044,7 @@ try {
           ],
           [
             "Python",
-            isMemory(path)
+            isStore(path) ? "from best_store import" : isMemory(path)
               ? "from best_memory import"
               : isVfs(path)
                 ? "from best_vfs import"
@@ -1280,6 +1308,8 @@ try {
         if (href.startsWith(base)) links.push({ path, href });
       }
       const sectionSidebars = {
+        "store/guide": ["store/architecture", "store/backends", "store/guide", "store/integration"],
+        "store/api": ["store/api", ...storeApiPaths].sort(),
         // BestVFS: 4 independent top-nav sections (including the shared and TypeScript API pages)
         "vfs/philosophy": ["vfs/philosophy"],
         "vfs/guide": ["vfs/architecture", "vfs/guide", "vfs/sandbox"],
@@ -1469,6 +1499,7 @@ try {
           "sandbox/llms.txt",
           "vfs/llms.txt",
           "memory/llms.txt",
+          "store/llms.txt",
         ].includes(routeName(pathname)) ||
         pathname === prefix + "dsh-global.toml" ||
         pathname === prefix + "memory-dsh-global.toml"

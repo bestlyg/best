@@ -187,6 +187,9 @@ importers:
       best-sandbox:
         specifier: workspace:*
         version: link:packages/sandbox/typescript
+      best-store:
+        specifier: workspace:*
+        version: link:packages/store/typescript
       best-vfs:
         specifier: workspace:*
         version: link:packages/vfs/typescript
@@ -813,6 +816,18 @@ importers:
       yauzl:
         specifier: ^3.4.0
         version: 3.4.0
+
+  packages/store/typescript:
+    devDependencies:
+      '@types/node':
+        specifier: ^22.19.0
+        version: 22.20.8
+      best-vfs:
+        specifier: workspace:^
+        version: link:../../vfs/typescript
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
 
   packages/vfs/examples/quickstart-ts:
     dependencies:

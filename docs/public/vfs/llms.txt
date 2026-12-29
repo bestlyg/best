@@ -12,6 +12,8 @@ API https://bestlyg.github.io/best/vfs/api.md
 - Node 22.19 或更高版本。在已有项目运行 pnpm add best-vfs，使用 ESM，从 best-vfs 导入。
 - 普通方法通常需要 await，流式读取使用异步迭代。
 
+- 源码开发版在 best_vfs.extension 和 best-vfs/extension 提供 StreamVolume，供自定义卷声明底层路径和来源卷。版本卷示例见 https://bestlyg.github.io/best/store/integration.md
+
 ## Python 最小程序
 
 保存为 main.py，执行 uv run python main.py。输出 ready。
