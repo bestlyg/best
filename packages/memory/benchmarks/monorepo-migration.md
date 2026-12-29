@@ -710,6 +710,10 @@ EventQA 的原生检索停在已验证的 **200/500** 条，第三份历史未�
 
 `ts-eventqa-fourth-native-prefix75.1Z14H1fj/verified.json` 的 SHA-256 为 `48e11082139862e2c1765cdcebbf2704cd49a483e4084bcf76d8a389f0d9ae0e`，`native.json` 为 `c4e9200a79b2ae5c3f0f6ab538d004374238e87a6151e129511fbe7d81545fa1`，`summary.json` 为 `6d81637a03d15a9e1379530a10a3da4ec22fee9f77fc2aba22147b194a18d1d2`。
 
+第四份历史独立复判完成 **100/100** 题，前 **75** 题原始回执逐项一致，新增 **25/25** 对共同有效。该段 TypeScript **86/100（86.00%）**，同批原生 MemOS OSS **88/100（88.00%）**（**−2.00** 个百分点，8 胜、82 平、10 负）。四份历史累计 **400/500** 题共同有效，TypeScript **334/400（83.50%）**、同批原生 MemOS OSS **332/400（83.00%）**（**+0.50** 个百分点，39 胜、324 平、37 负）。第四份历史全部 **200** 项原生判分均已复算，轨迹与原评分队列一致，新增模型调用为 **0**。第五份历史等待隔离取证。
+
+`ts-eventqa-fourth-native-prefix100.34BOtfp8` 的 `verified.json` SHA-256 为 `a64aed03cedac3cd6418cb155fc8745cdffa0e1f178cce8e10b0a2f692ae55e7`，`native.json` 为 `62f1676d54ec71089a0290d7d781b54a153752697411a36266f955ba4700846a`，`summary.json` 为 `e7dc787628e3a7ea92ffd0831e547f88f414b27f31fe676e2bdba9ab38fb2639`。原控制器 `ts-eventqa-native-add-score-gate.LkRF532m/history-03/verified.json` 为 `bd5e73593ec540134c8057a07ca67914be2b69c96e82a952ac64b2349be2e1f3`。
+
 #### EventQA 第三、四份历史的字面覆盖与作答诊断
 
 按官方归一化规则复查第三份历史与第四份前缀的 **150** 道已复判开发题，逐字重建两臂的交付正文并复算 **300** 项原生判分。两段中 **150/150** 道题面包含至少一项参考字面，历史独有的参考字面计数为 **0/150**。有两道题的历史及候选交付也包含该字面，原生 MemOS OSS 的这两份交付未命中该字面。两臂共 **300/300** 份作答以 `stop` 结束。第三段的候选与原生 MemOS OSS 的入模字符数中位数分别为 **13,365.5** 和 **47,966**，第四段分别为 **12,570** 和 **47,962.5**。字面只用于作答后的归档诊断，新增模型调用 **0** 次。
@@ -1006,6 +1010,10 @@ EventQA 的原生检索停在已验证的 **200/500** 条，第三份历史未�
 组 **204** 退出后，五组补跑的首个控制器在写入组 **85** 的阶段状态时触发 `TypeError`。状态函数的位置参数和关键字参数都绑定到 `phase`，异常发生在创建原生日志和启动评分子进程之前。核验了退出码、调用栈和空的首轮目录，首个控制器发出的模型请求为 **0**。原控制器 `ts-travel-unattempted-frozen-recovery.B4oWiA1B/status.json` SHA-256 为 `7cb918b429c2800a1fd9f1215bf41b199d91fb636f0a7fff24d622144bb0c2c8`，`run.log` 为 `77e2c9f2b3bf6ecc6e21f49f4ba0d9f83ed3a70790251352735f31d5dff51e83`。
 
 修正状态参数后，在新的隔离目录逐项核对五组冻结题单、候选装配、原生提示、工具、模型、限流及双方超时设置。新旧协议在归一化各自的日志目录后逐字段一致。组 **85** 的冻结原生驱动已开始运行。续跑目录 `ts-travel-unattempted-frozen-recovery-v2.k1HN11bq` 中，`plan.json` SHA-256 为 `47de86f94d058e559a77bfe4a301a9d1bc45a6206ebbb427605b35ea9bc78384`，`launch-recovery.json` 为 `09a7725d1f6e2af53edf4ff6d9a4403930487795d8dc5b017c5edfe536770197`，`run.py` 为 `fbc1071cff2d04e76265606d059faa458705481977320e7b2b83ae8c9481fe63`。
+
+组 **85** 与 **96** 的首轮及接续回执已独立核对，两个组各 **0/7** 对共同有效。组 **85** 的 TypeScript 在同一请求上两次返回空 `length`，Hy-Memory 先后返回空 `length` 和空 `stop`，候选检查点未生成。组 **96** 两次运行的候选生成收件逐字一致，原生 Hy-Memory 在每次运行各有一份请求两次返回空 `length`。两组的原生 Agent 输出上限均为 **32,768** token，开启思考，传输时限为 **900** 秒。第 **222** 组按原顺序继续评分。
+
+独立核对 `ts-travel-85-96-frozen-failure-audit.ZN6hPVAc/verified.json` 的 SHA-256 为 `9910bc2dadd43cccd6a1ddb8f7a03b19584ccb622b46ca82d20b8e57bba3d9d7`，绑定首两组的原始回执、各臂最后两次生成收件及第 **96** 组的候选检查点，新增模型调用为 **0**。
 
 组 **85** 的首轮原生补跑退出码为 **1**，**0/1** 组共同有效。原生 Hy-Memory 的 **7** 份网关收件有 **4** 份验证通过，另两次为空 `length`、一次为空 `stop`。最后同一出站请求的两次尝试分别为空 `length` 和空 `stop`，本组未产生可配对原生轨迹。隔离队列已接续组 **96**。`ts-travel-unattempted-frozen-recovery-v2.k1HN11bq/group-85/first/shard-04/travel.json` SHA-256 为 `b49fc9589c2bf0ab508121408193240e6082f0679be3c498a3738f749331f1dc`，同分片 `travel-native-logs/hy-memory-gateway.jsonl` 为 `5355b053b8d58f7b6a4ae2810e68e548e433366484bcd8d3e615e399c20d9447`。
 
@@ -1552,6 +1560,8 @@ OSBench 离线复核 `ts-osbench-final-source-cap-replay37.Bhsja2jy/verified.jso
 24 用 `a7de2f3` 的实际 TypeScript SDK 预检相同公开顺序的 OSBench **20** 题，强对照为原生 SkillNudge + streamICL。两个配置仅在 `example_delivery.max_background_sources` 不同，合成输入用实际召回入口验证原文数 **24→12**。预检使用原生题单、原提示、原预算、原共享限流，在线模型调用为 **0**。原生评分在原文上限和工具观察前缀的全量运行终态核对后启动。
 
 首次预检按旧桥接字段顺序计算选项摘要，在模型调用前退出。按当前桥接排序规则复核通过。隔离计划 `ts-osbench-final-source-cap-native-v2.pZeP2L3o/plan.json` 的 SHA-256 为 `c35751986898644e571ab750daee0b34276c6e50140714aea49c9c7880acb8a5`，`assembly.json` 为 `1dfccdb1da5b579a70726df1eba667a8a6aa36da5979d007041dcb37714b72e5`，`final-source-limit.toml` 为 `fc5d4a74080b027d59c70024239d55937d21bb139dc86067a492df3cd9b26ed7`。首次日志 `ts-osbench-final-source-cap-native.gFi36GhU/supervisor.log` 为 `4cb74afac607ed3cae7d9b04a7ad0548269a092a0a856b00289e636d50a59c4e`。
+
+原网关凭据来源进程已退出，待运行的控制器改用同主机、同模型、同端点和同共享限流的活动评估进程所使用的网关授权。接续目录 `ts-osbench-final-source-cap-native-v3.ppQn22ID` 的计划、实际装配及 TOML 与上一目录逐字一致。上一控制器在预检通过、尚未发送模型请求时退出。交接 `ts-osbench-final-source-cap-native-v2.pZeP2L3o/handoff.json` 的 SHA-256 为 `92fe80bb264405da084b021c9bb36109336a85a1e6d6e2bd18d948f7ab23ad92`。
 
 ### TypeScript FactCon 262K 多跳首 20 对原生诊断（2026-12-28）
 
