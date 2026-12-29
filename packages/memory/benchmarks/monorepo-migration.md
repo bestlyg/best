@@ -1180,6 +1180,10 @@ LongMemEval-S 现可在 120 题候选归档尚未全部完成时，按原冻结�
 
 PersonaMem-v2 按同一冻结题序扩至 **65/118** 位用户，前 **62** 份配对回执逐条一致，**63** 对共同有效。TypeScript **41/63（65.08%）**，同批原生 MemOS OSS **37/63（58.73%）**，差 **+6.35** 个百分点（7 胜、53 平、3 负）。新增三题均为平局，其中两题双方答对。复核 `ts-persona-verified-prefix-065.utki9vqq/verified.json` 的 SHA-256 为 `989fbe9cf972cb147ab130313b72ba27174c92975d8bf16915511a8f087df45f`，`snapshot.json` 为 `baa4429cccea45268b7ad410ce956d36f7382a7707940aa8bc94cf61b0961781`。
 
+冻结题序已独立复判 **70/118** 位用户，先前 **65** 份任务回执的 SHA-256 逐份一致。**67** 对共同有效，TypeScript **42/67（62.69%）**，同批原生 MemOS OSS **39/67（58.21%）**，差 **+4.48** 个百分点（**7 胜、56 平、4 负**）。新增五题中 **3** 平、**1** 负、**1** 对因共享模型协议无效。
+
+第 **68** 题的存储和两侧辅助服务核验通过。原生 MemOS OSS 在形成阶段有一项生成操作三次请求均为 `APITimeoutError`，没有同请求、同操作的成功回执，原生判分保留在归档中。该题收件 `tasks/068/paired.json` 的 SHA-256 为 `b7cc015b6eec10e818f002adf4d37be059bb4077359f2feb6b40780c1674e769`。复核目录 `ts-persona-verified-prefix-070.ebera2c_` 中，`verified.json` 为 `85b53a3a210eafe49fd560dc3cb1dd4f329e39a877059537390240324b79410d`，`snapshot.json` 为 `778396876222bf0eebd309cdc04f5a3b9fdb9ebe3d7168c567c4a17d06bd86c7`，`paired.json` 为 `8584a65cc86a361a285d4277ed89671f8eb3efdacd79c8e1c98f80f716918f14`。
+
 #### 为已完成的历史提前执行原生配对
 
 LongMemEval-S 的第 **16–25** 题仍使用原冻结题序与同环境原生 MemOS OSS 检索。新调度在第 **16–19** 位用户的完整 TypeScript 历史落盘后，逐题核验 **4/4** 份候选正文和对照出站检索，已开始原生双臂评分。第 **20–22** 位用户另作下一段。第 **23–25** 位用户的原生 MemOS OSS 形成失败仍计入原计划分母。新队列 `ts-longmemeval-ready-slices-16-25.I9KytCAP` 的 `plan.json` SHA-256 为 `2ba5269924f302ed5922efc3612f81a0b5e23f134af4edf480219c216b35d3ce`。
