@@ -911,6 +911,12 @@ Search 原生入口将 Agent、官方裁判和 TypeScript SDK 的模型调用接
 
 从组 **599** 的逐步归档验证了第二步原查询、已写入历史和空交付摘要。同一版本和本地 E5 的离线复放中，原候选在 **48,000** 字符预算选择零条，放宽到 **69,713** 字符时交付该 **68,713** 字符原文。仅启用现有 `vector.options.project_matches` 后，在原 **48,000** 字符预算交付一条具有原文区间的摘录，含分隔符 **801** 字符。复放有零生成或裁判调用。复核 `ts-search-archived-source-budget.KCZ8y23n/verified.json` SHA-256 为 `0f9811335a05545d6467a8a58717299f82901ce0347b65dcab64b614a06bab70`。
 
+TypeScript `d40481a` 使 `budget.compose` 的 `fit_min_chars`、`remainder_window_chars` 和 `remainder_limit` 参与实际组装。回归一开始复现两个已注册选项均不生效，修复后验证排名截窗、已有原文投影、渲染开销、来源配额及发言者配额。**64** 项 TypeScript、**451** 项 Python／跨语言测试及 **80** 个子测试通过。
+
+在原 Search 候选 `0e01829` 上仅回移植截窗坐标和预算功能（`cf29ff9`），完成同一份冻结公开历史的离线比较。组 **599** 第 **2** 步仍用原来的查询、文档版本、本地 E5、**48,000** 字符预算和原候选上下文摘要。基线两档预算复放与原回执一致。仅开启余量窗口（**768** 字符，至多 **2** 条），从之前未交付的 **68,713** 字符来源取得一条 **768** 字符摘录，含开销共 **769** 字符。区间可逐字重建原文，新增作答和裁判调用均为零。复核 `ts-search-frozen-remainder-window.md1POQX3/verified.json` SHA-256 为 `ce2d38f023629e4507f71bdaef40c954cbdc2ea597f10709a09e9d1352c1fea0`。
+
+余量补窗的原生配对按预定的 `2027-W04/quick` 抽取完整公开开发组 **50**。第一次预检使用的 Python 路径缺少 `rank-bm25` 包元数据，作答前退出。补齐上一批使用的依赖目录，核对 `rank-bm25 0.2.2` 与 `tiktoken 0.12.0` 和原生对照一致后复用同一冻结抽样、候选、配置、原生提示及共享限流。新进程已进入评分，计划 `ts-search-remainder-quick-W04-retry.RIVShGE6/plan.json` 的 SHA-256 为 `1eaa3bbf76580573e79cbcb9f287ba6282dc1f4cb7d690f6d2fa4aa450977f39`，首份预检计划为 `181feed7c0ef49b55c23d1bec188d2b23f9dd631f5d22d8a03e5167bc0a74c5c`。
+
 现有向量摘录配置已在 `02f94dd` 上走原生 `2027-W03/quick`，按已登记抽样器固定公开开发组 **865**，与同批原生 BM25 配对。沿用原生提示、判分、模型、预算和共享生成限流。控制器 `ts-search-vector-projection-quick-W03.Ox55onUE` 已启动评分，`plan.json` SHA-256 为 `4c05587523222b047ff7191c4d4bd3d559ae81f4f2f768412a24c7a035593494`。原 **110** 组开发批次继续执行。
 
 ### MemoryArena Math 与 Physics 共享生成限流
@@ -1355,6 +1361,8 @@ TypeScript `0bddfe7` 修复模型生成事实和事件时写入原文引用的�
 第 **20** 题的原生形成中间快照核对两侧 **234/234** 条相同来源。旧版在首个引用校验处退出，提交 **0** 条事实。修复版已提交 **3** 条事实，**3/3** 条引用按 Unicode 码点重建后与持久化正文逐字相同，其中 **1** 条按旧坐标超出原文上限。该回执覆盖形成阶段，原生作答与判分仍在队列中。独立复核 `ts-persona-unicode-live-citation-proof.rlyljfuz/verified.json` 的 SHA-256 为 `9a13b2979bede0f61627df43fc75538208868b93f9f7e570f836791d17bb2cf8`。
 
 第 **79** 题以原冻结引擎重新形成。形成记录包含 **118** 次模型调用和 **3** 次未验证的网关超时记录，配对通过原生判分、模型角色核验和原归档对照验证。候选答对，原生 MemOS OSS 答错，对照新增模型调用数为零。复核 `ts-persona-candidate-formation-prefix083.9kRCBGfB/079/verified.json` 的 SHA-256 为 `a539adc2a04e26cd87dc5633e0e6530ca785abcffd42c6db54233f9cdb8fda1d`。前 **83** 位用户计入第 **68、79** 题的已验证补跑后，**80/83** 对共同有效，TypeScript **49/80（61.25%）**、原生 MemOS OSS **43/80（53.75%）**，差 **+7.50** 个百分点（12 胜、62 平、6 负）。合并复核 `ts-persona-prefix083-recovered-068-079.2f36_kry/verified.json` 为 `82026196e2ba72d26f36116d678ff76603022fb473c6149803e1774fc2236f3e`。
+
+独立复判至 **84/118** 位用户。前 **83** 份原任务摘要逐条一致，新增双方均答对。原批次 **79/84** 对有效，候选 **49/79**、原生 MemOS OSS **44/79**。计入已核验的第 **68、79** 题补跑后，**81/84** 对有效，双方 **50/81 对 44/81**（**+7.41** 个百分点，12 胜、63 平、6 负）。原批次 `ts-persona-verified-prefix-084.zhebtw_a/verified.json` 的 SHA-256 为 `2a31e28bf54b52aee07e96a3d73c4a191021bc1e391007f33fcb75882211b70b`，合并复算 `ts-persona-prefix084-recovered-068-079.t87g03_v/verified.json` 为 `5b4087914a73b123e6112f218b95bc1c6d6fb124bde58a7bbef3a4d19848f5c4`。
 
 第 **20** 题已完成修复版 `54882ea` 的首个原生配对。候选完成 **117** 次形成模型调用，模型收件及同一历史下两侧原生判分均通过复核。**1/1** 对有效，两臂均答错，复用的原生 MemOS OSS 对照新增模型调用数为零。回执 `ts-persona-unicode-citation-backport.refwWJ5Y/020/verified.json` 的 SHA-256 为 `42c201403da0c07ef2c8ec8133b44d8fe5ac0bfaddb445bd43040b88bc807c83`。
 
