@@ -361,6 +361,12 @@ Recall@5 相差 **−2.67** 个百分点（**12 胜、169 平、19 负**）。�
 
 复核目录 `ts-redial-native-audit-after160.kbgziHyN/bm25` 中，`verified.json` SHA-256 为 `049bd2e76c33803dc057256e8cd73c104d3844acf745c8d3b9f38774b8e743af`，`snapshot.json` 为 `e585b86c9d08a2b62e7c0216e20e06feb3457fa918b9d935b449d9d509310af1`，`redial.json` 为 `74e6b35eda1e22200a4ed550b43285c7c95191561fd6c6fcc494a9e0e6525f8a`。双端复放 `ts-redial-section-parity.JRTfwsOy/verified.json` 的 SHA-256 为 `d6ec21798d8d4e5dea34fdf0e4fdbac66910096f1a2d7a457242c7d6852b927b`。
 
+### TypeScript 章节选材前 178 题复核
+
+24 从同一冻结开发历史独立复算前 **178/200** 题的 **356** 项原生判分，前 **173** 对原始记录逐条一致。**178/178** 对共同有效，新增五对逐题同分。TypeScript 章节版 `72e8612` 的 Recall@5 为 **14.42%**，同批原生 BM25 为 **15.36%**，差 **−0.94** 个百分点（**13 胜、148 平、17 负**）。本次仅复算已有判分，模型调用数为零。
+
+复核目录 `ts-redial-native-audit-after173.dhb0cMqT/bm25` 中，`verified.json` 的 SHA-256 为 `83e35c0d03c3fd320deb696afb2ca93e82b3a61850b31fd76f916f64b125a320`，`snapshot.json` 为 `f5387e212a38ffb8335f279fb03529d5fdd2f3e25d83bf1fe06c72ef06f2d092`，`redial.json` 为 `976251d1528e3848c0b14b7007cc48c9a0cd4d1a5968f96f787604f34d9b2fe2`。
+
 ### TypeScript 查询窗口重排开发试验
 
 24 用 TypeScript `4716239` 和 [查询窗口实验配置](../examples/configs/advanced_v2_query_window_rerank.toml) 装配同一个 `qwen38-27b@2.0.1`。只替换主重排节点，沿用共享 alime 和最多 160 份候选。每份长正文用原查询词定位最多 800 字符的连续原文，短正文仍按原格式评分。组装继续读取原始证据。回归检查了长文后段命中、无命中时的开头窗口、短文、评分次数和原始证据保留，24 的 Node 24.11.0 通过该回归。
