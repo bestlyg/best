@@ -1196,6 +1196,10 @@ PersonaMem-v2 按同一冻结题序扩至 **65/118** 位用户，前 **62** 份�
 
 调度目录 `ts-persona-position068-native-timeout.LLq48kAF` 中，`plan.json` 的 SHA-256 为 `024767ebd3d99c74662c4996defd0873e52ce062a9cee0f68247078c07797183`，`worker-contract.json` 为 `3f7f4271a3fba496ff4dc2be3f35a755a63939762f2a697bbd0d1367dbd9e78e`，原生配对预检 `paired.plan.json` 为 `0bf652c6ee5e22a14a66d449fd08b82807f250c57b2d1ee3b63b571c54c33f2a`。
 
+第 **68** 题补跑已完成，原生判分、存储与共享模型核验均通过。新 MemOS OSS 形成有 **52** 份生成收件，原候选装配、正文、回答及模型收件逐项一致。此题 **1/1** 对有效，双方同为 **0/1**。独立复核 `ts-persona-position068-native-timeout.LLq48kAF/verified.json` 的 SHA-256 为 `2f616c9f44098e886e7484ce3da47caa9aa0fd3799dbf7f19a8dab7afe09c433`，`paired.json` 为 `8d71de17e8ac97dcdaf493516256ed1947634c39895ac7945072fc690e36b40a`。
+
+从原 **70** 份快照逐份核对任务摘要，按原评分规则复算，并用已复判的补跑回执计入第 **68** 题。修复后前缀 **68/70** 对有效，TypeScript **42/68（61.76%）**，MemOS OSS **39/68（57.35%）**，差 **+4.41** 个百分点（**7 胜、57 平、4 负**）。原快照保持独立。合并复核 `ts-persona-prefix070-recovered-068.as6c6f2s/verified.json` 的 SHA-256 为 `9b1c56317a8b965a8e3ec475ec76bdaab36f41a236f8326e77b188ab7eeb4627`。
+
 #### 为已完成的历史提前执行原生配对
 
 LongMemEval-S 的第 **16–25** 题仍使用原冻结题序与同环境原生 MemOS OSS 检索。新调度在第 **16–19** 位用户的完整 TypeScript 历史落盘后，逐题核验 **4/4** 份候选正文和对照出站检索，已开始原生双臂评分。第 **20–22** 位用户另作下一段。第 **23–25** 位用户的原生 MemOS OSS 形成失败仍计入原计划分母。新队列 `ts-longmemeval-ready-slices-16-25.I9KytCAP` 的 `plan.json` SHA-256 为 `2ba5269924f302ed5922efc3612f81a0b5e23f134af4edf480219c216b35d3ce`。
