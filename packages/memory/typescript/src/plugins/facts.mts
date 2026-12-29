@@ -36,7 +36,7 @@ import {
 } from "../ports.mjs";
 import type { SQLiteSemanticStore } from "../storage.mjs";
 import { resolveFacts, type FactPathPlan } from "../facts.mjs";
-import { containsTerm, terms, uniqueQuoteSpan } from "../text.mjs";
+import { containsTerm, sourceQuoteSpan, terms, uniqueQuoteSpan } from "../text.mjs";
 import {
   RecallPipeline,
   type PreparedFactPath,
@@ -210,8 +210,9 @@ export class ModelFactReviewer implements SourceReviewer {
       const quote = typeof proposal.quote === "string" ? proposal.quote : "";
       if (!predicate || !quote) continue;
       const span = uniqueQuoteSpan(evidence.text, quote);
-      const offset = span ? span.startChar : evidence.text.indexOf(quote);
-      if (offset < 0) continue;
+      const offset = span?.startChar ?? evidence.text.indexOf(quote);
+      const locator = sourceQuoteSpan(evidence.text, quote, offset);
+      if (!locator) continue;
       const key = identity(
         "fact",
         event.operationId,
@@ -237,7 +238,7 @@ export class ModelFactReviewer implements SourceReviewer {
           sourceSelectors: [
             {
               source: event.ref,
-              locator: { startChar: offset, endChar: offset + quote.length },
+              locator,
             },
           ],
         },

@@ -56,6 +56,15 @@ export function sliceCodePoints(
   return Array.from(text).slice(startChar, endChar).join("");
 }
 
+/** @internal Convert a matched quotation to a locator in source code points. */
+export function sourceQuoteSpan(text: string, quote: string, offset: number): TextSpan | undefined {
+  if (!quote || offset < 0) return undefined;
+  const startChar = codePointLength(text.slice(0, offset));
+  const endChar = startChar + codePointLength(quote);
+  if (sliceCodePoints(text, startChar, endChar) !== quote) return undefined;
+  return { startChar, endChar };
+}
+
 export function terms(text: string, span?: TextSpan): string[] {
   if (!span) {
     return text.toLowerCase().match(TERM_RE) ?? [];

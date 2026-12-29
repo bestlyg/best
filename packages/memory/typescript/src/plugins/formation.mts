@@ -21,6 +21,7 @@ import {
 } from "../ports.mjs";
 import type { SQLiteSemanticStore } from "../storage.mjs";
 import { EpisodeProcessor } from "../formation.mjs";
+import { sourceQuoteSpan } from "../text.mjs";
 import { BudgetedSupportSelector } from "./common.mjs";
 
 export class EpisodeReviewer implements SourceReviewer {
@@ -87,11 +88,11 @@ export class ModelReviewer implements SourceReviewer {
       const content = typeof raw.content === "string" ? raw.content.trim() : "";
       if (!content) continue;
       const quote = typeof raw.quote === "string" ? raw.quote : "";
-      if (quote && !evidence.text.includes(quote)) continue;
+      const locator = sourceQuoteSpan(evidence.text, quote, evidence.text.indexOf(quote));
+      if (quote && !locator) continue;
       const id = identity("model-episode", event.ref.connectionId, event.ref.sourceId, String(idx));
       const prev = current(id);
       const expectedVersion = prev?.ref.version ?? 0;
-      const start = quote ? evidence.text.indexOf(quote) : -1;
       revisions.push({
         operationId: identity("model-review", event.operationId, id),
         expectedVersion,
@@ -107,16 +108,7 @@ export class ModelReviewer implements SourceReviewer {
           occurredAt: evidence.occurredAt,
           content,
           sources: [event.ref],
-          ...(start >= 0
-            ? {
-                sourceSelectors: [
-                  {
-                    source: event.ref,
-                    locator: { startChar: start, endChar: start + quote.length },
-                  },
-                ],
-              }
-            : {}),
+          ...(locator ? { sourceSelectors: [{ source: event.ref, locator }] } : {}),
         },
       });
     }

@@ -98,6 +98,66 @@ test("current fact correction, path traversal, scope and time revalidation", asy
   await e.observe(grant, space, [withdraw(note)]);
   assert.deepEqual(await readFacts(e, grant), []);
 });
+test("profile and episode reviewers publish verbatim citations in Unicode code points", async (t) => {
+  const prefix = "🚀 Roster. ";
+  const quote = "I use 🛠 tools.";
+  const input = { ...source("unicode-review", prefix + quote), speaker: "user" };
+  const model = {
+    async completeJson(_system, _prompt, schema) {
+      return schema.properties.facts
+        ? { facts: [{ subject: "user", predicate: "preference", value: "tools", quote }] }
+        : { items: [{ title: "Equipment", subject: "user", content: "Uses tools", quote }] };
+    },
+  };
+  const base = defaultConfig();
+  const processors = [
+    { name: "profile", reviewer: "profile_reviewer", pluginId: "profile.review", layer: "fact" },
+    { name: "episode", reviewer: "episode_reviewer", pluginId: "model.review", layer: "episode" },
+  ];
+  const app = await assemble({
+    ...base,
+    processors: processors.map(({ name }) => name),
+    bindings: [
+      ...base.bindings,
+      { name: "test_model", pluginId: "host.model" },
+      ...processors.flatMap(({ name, reviewer, pluginId }) => [{
+        name: reviewer,
+        pluginId,
+        dependencies: pluginId === "model.review"
+          ? { model: "test_model", store: base.storage }
+          : { model: "test_model" },
+      }, {
+        name,
+        pluginId: "review.processor",
+        dependencies: { reviewer },
+      }]),
+    ],
+  }, {}, presetRegistry({ model }));
+  t.after(() => app.close());
+  const { engine } = app;
+  await engine.observe(grant, space, [input], { processors: processors.map(({ name }) => name) });
+
+  const startChar = Array.from(prefix).length;
+  const endChar = startChar + Array.from(quote).length;
+  const citations = [];
+  for (const { layer } of processors) {
+    const [record] = engine.store.records(grant, layer);
+    const evidence = await engine.readEvidence(grant, record.ref);
+    assert.equal(evidence.sourceSelectors.length, 1);
+    const [citation] = evidence.sourceSelectors;
+    assert.equal(refKey(citation.source), refKey(input.ref));
+    const { locator } = citation;
+    assert.deepEqual(locator, { startChar, endChar });
+    assert.equal(Array.from(input.text).slice(locator.startChar, locator.endChar).join(""), quote);
+    assert.equal(await engine.readEvidence(grant.narrow([]), record.ref), undefined);
+    citations.push(record.ref);
+  }
+  await engine.observe(grant, space, [withdraw(input)], { waitFor: "accepted" });
+  for (const ref of citations) {
+    assert.equal(await engine.readEvidence(grant, ref), undefined);
+  }
+});
+
 test("configured recall delivers a complete directed path with current authorization", async (t) => {
   const query = "Which district contains the lab assigned to Meridian?";
   const plan = {

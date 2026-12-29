@@ -14,6 +14,7 @@ import {
   type SpaceProcessor,
   callModelJson,
 } from "./ports.mjs";
+import { sourceQuoteSpan } from "./text.mjs";
 
 /** Always use a stable logical ID across source edits and withdrawals. */
 export class EpisodeProcessor implements SpaceProcessor {
@@ -101,11 +102,8 @@ export class FactProcessor implements SpaceProcessor {
       nonempty(subject);
       nonempty(predicate);
       nonempty(quote);
-      const offset = evidence.text.indexOf(quote);
-      if (offset === -1) {
-        throw Error("Unsupported fact quotation");
-      }
-      const startChar = Array.from(evidence.text.slice(0, offset)).length;
+      const locator = sourceQuoteSpan(evidence.text, quote, evidence.text.indexOf(quote));
+      if (!locator) throw Error("Unsupported fact quotation");
       const key = identity(
         "fact",
         event.operationId,
@@ -131,10 +129,7 @@ export class FactProcessor implements SpaceProcessor {
           sourceSelectors: [
             {
               source: event.ref,
-              locator: {
-                startChar,
-                endChar: startChar + Array.from(quote).length,
-              },
+              locator,
             },
           ],
         },
