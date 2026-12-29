@@ -9,15 +9,13 @@ from email.parser import BytesParser
 from pathlib import Path
 
 import check_dependencies
+from check_release import DSH_DEPENDENCIES, TARGETS, manifest
 
 ROOT = Path(__file__).resolve().parents[1]
-VFS = ROOT / "packages/vfs"
-VFS_VERSION = json.loads((VFS / "typescript/package.json").read_text())["version"]
+NPM = {key: manifest("npm", key)["version"] for key in TARGETS["npm"]}
+PYPI = {key: manifest("pypi", key)["version"] for key in TARGETS["pypi"]}
 PYTHON = ROOT / "packages/sandbox/python/src/best_sandbox"
 NODE = ROOT / "packages/sandbox/typescript"
-VERSION = tomllib.loads((ROOT / "packages/sandbox/python/pyproject.toml").read_text())[
-    "project"
-]["version"]
 
 
 def files(path):
@@ -74,14 +72,14 @@ def check_python_requirements(content, base):
 
 def check_node(content):
     manifest = json.loads(content["package/package.json"])
-    if manifest["name"] != "best-sandbox" or manifest["version"] != VERSION:
+    if manifest["name"] != "best-sandbox" or manifest["version"] != NPM["sdk"]:
         raise ValueError("Unexpected Node package name or version")
     if manifest["type"] != "module" or any(
         entry.endswith((".js", ".cjs", ".cts", ".d.ts")) for entry in content
     ):
         raise ValueError("Expected an ESM-only Node package")
     source = json.loads((NODE / "package.json").read_text())
-    source["dependencies"]["best-vfs"] = "^" + VFS_VERSION
+    source["dependencies"]["best-vfs"] = "^" + NPM["vfs"]
     for field in (
         "exports",
         "dependencies",
@@ -118,14 +116,18 @@ def check_console(data, package):
     root = ROOT / ("packages/sandbox-ui" if package == "ui" else "adapters/dsh")
     manifest = json.loads(data["package/package.json"])
     expected = json.loads((root / "package.json").read_text())
-    if manifest["name"] != f"@best-sandbox/{package}" or manifest["version"] != VERSION:
+    if (
+        manifest["name"] != f"@best-sandbox/{package}"
+        or manifest["version"] != NPM[package]
+    ):
         raise ValueError("Unexpected console package or version")
     if package == "dsh":
         # pnpm replaces workspace:* when packing, preserving registry dependencies.
-        for name in ("best-sandbox", "@best-sandbox/ui"):
+        for key in DSH_DEPENDENCIES:
+            name = TARGETS["npm"][key][0]
             if expected["dependencies"].get(name) != "workspace:*":
                 raise ValueError(f"Expected workspace dependency {name} in DSH")
-            expected["dependencies"][name] = VERSION
+            expected["dependencies"][name] = NPM[key]
         versions = expected["engines"]["dsh"]
         for name, spec in manifest["peerDependencies"].items():
             if name.startswith("@deepseek-ai/dsh-") and spec != versions:
@@ -159,7 +161,14 @@ def main():
     check_dependencies.check()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archives", type=Path, nargs="+")
-    base = f"best_sandbox-{VERSION}"
+    base = f"best_sandbox-{PYPI['sandbox']}"
+    sdks = ("vfs", "store")
+    node_packages = {f"best-{key}-{NPM[key]}.tgz": key for key in sdks}
+    python_packages = {
+        f"best_{key}-{PYPI[key]}{suffix}": key
+        for key in sdks
+        for suffix in ("-py3-none-any.whl", ".tar.gz")
+    }
     for path in parser.parse_args().archives:
         data = files(path)
         if any(
@@ -169,27 +178,36 @@ def main():
             for key in data
         ):
             raise ValueError("Unexpected platform-specific artifact")
-        vfs_base = f"best_vfs-{VFS_VERSION}"
-        if path.name == f"best-vfs-{VFS_VERSION}.tgz":
-            manifest = json.loads(data["package/package.json"])
-            if manifest["name"] != "best-vfs" or manifest["version"] != VFS_VERSION:
-                raise ValueError("Unexpected BestVFS package")
-            for src in (VFS / "typescript/src").glob("*.mts"):
+        if path.name in node_packages:
+            key = node_packages[path.name]
+            root = ROOT / "packages" / key / "typescript"
+            packed = json.loads(data["package/package.json"])
+            source = manifest("npm", key)
+            for field in (
+                "name",
+                "version",
+                "exports",
+                "peerDependencies",
+                "peerDependenciesMeta",
+            ):
+                if packed.get(field) != source.get(field):
+                    raise ValueError(f"Unexpected {key} {field}")
+            for src in (root / "src").glob("*.mts"):
                 for ext in [".mjs", ".d.mts"]:
                     target = "dist/" + src.stem + ext
-                    if (
-                        data.get("package/" + target)
-                        != (VFS / "typescript" / target).read_bytes()
-                    ):
-                        raise ValueError(f"Stale BestVFS {target}")
-        elif path.name in {vfs_base + "-py3-none-any.whl", vfs_base + ".tar.gz"}:
-            prefix = "" if path.suffix == ".whl" else vfs_base + "/src/"
-            for src in (VFS / "python/src/best_vfs").glob("*"):
+                    if data.get("package/" + target) != (root / target).read_bytes():
+                        raise ValueError(f"Stale {key} {target}")
+        elif path.name in python_packages:
+            key = python_packages[path.name]
+            root = ROOT / "packages" / key / "python"
+            name = f"best_{key}"
+            prefix = "" if path.suffix == ".whl" else f"{name}-{PYPI[key]}/src/"
+            for src in (root / "src" / name).glob("*"):
                 if (
                     src.is_file()
-                    and data.get(prefix + "best_vfs/" + src.name) != src.read_bytes()
+                    and data.get(prefix + name + "/" + src.name) != src.read_bytes()
                 ):
-                    raise ValueError(f"Stale BestVFS {src.name}")
+                    raise ValueError(f"Stale {key} {src.name}")
         elif path.name == base + "-py3-none-any.whl":
             check_python_requirements(data, base)
             check_python(data, "best_sandbox/")
@@ -201,11 +219,11 @@ def main():
                 raise ValueError("Stale sdist pyproject.toml")
             check_python(data, base + "/src/best_sandbox/")
         elif path.name in (
-            f"best-sandbox-ui-{VERSION}.tgz",
-            f"best-sandbox-dsh-{VERSION}.tgz",
+            f"best-sandbox-ui-{NPM['ui']}.tgz",
+            f"best-sandbox-dsh-{NPM['dsh']}.tgz",
         ):
             check_console(data, path.name.split("-")[2])
-        elif path.name == f"best-sandbox-{VERSION}.tgz":
+        elif path.name == f"best-sandbox-{NPM['sdk']}.tgz":
             check_node(data)
             for path_in_package, body in data.items():
                 if (

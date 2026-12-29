@@ -1,5 +1,7 @@
 name: Publish to npm
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       release_sha:
@@ -16,9 +18,9 @@ on:
         type: boolean
         default: false
       package:
-        description: Select vfs or BestSandbox packages. For verify_oidc, all checks every package.
+        description: Select vfs, store or BestSandbox packages. For verify_oidc, all checks every package.
         type: choice
-        options: [all, sdk, ui, dsh, vfs]
+        options: [all, sdk, ui, dsh, vfs, store]
         default: all
         required: true
 permissions: {}
@@ -41,6 +43,7 @@ jobs:
             ui: '@best-sandbox/ui',
             dsh: '@best-sandbox/dsh',
             vfs: 'best-vfs',
+            store: 'best-store',
           }
           const choice = process.env.PACKAGE
           if (choice !== 'all' && !Object.hasOwn(packages, choice)) throw Error('Invalid package')
@@ -72,53 +75,62 @@ jobs:
             }
           }
           JS
-  build:
+  plan:
     if: >-
-      inputs.verify_oidc == false &&
-      ((github.ref == 'refs/heads/main' && !inputs.release_sha) ||
-       (github.ref_type == 'tag' && inputs.release_sha == github.sha))
+      (github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+       !github.event.created && !github.event.deleted && !github.event.forced) ||
+      (github.event_name == 'workflow_dispatch' && !inputs.verify_oidc &&
+       ((github.ref == 'refs/heads/main' && !inputs.release_sha) ||
+        (github.ref_type == 'tag' && inputs.release_sha == github.sha)))
+    permissions:
+      contents: read
+    uses: ./.github/workflows/plan-release.yml
+    with:
+      registry: npm
+      target: ${{ inputs.package || '' }}
+      release_sha: ${{ inputs.release_sha || '' }}
+  build:
+    needs: plan
+    if: needs.plan.outputs.scope != ''
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    outputs:
-      product: ${{ steps.release.outputs.product }}
-      version: ${{ steps.release.outputs.version }}
-      vfs_version: ${{ steps.release.outputs.vfs_version }}
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
           persist-credentials: false
       - uses: astral-sh/setup-uv@v7
         with:
           version: '0.13.15'
           python-version: '3.12'
-      - id: release
-        run: uv run --no-project python scripts/check_release.py
-        env:
-          PRODUCT: ${{ inputs.package == 'vfs' && 'vfs' || 'sandbox' }}
-          RELEASE_SHA: ${{ inputs.release_sha }}
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile --ignore-scripts
-      - name: Build BestVFS
-        if: steps.release.outputs.product == 'vfs'
+      - name: Test and pack only selected npm packages
+        env:
+          PLAN: ${{ needs.plan.outputs.plan }}
         run: |
-          pnpm run test:vfs
-          pnpm run pack:vfs
           mkdir shipping
-          cp dist/best-vfs-*.tgz shipping/
-      - name: Build BestSandbox SDK, UI and adapter
-        if: steps.release.outputs.product == 'sandbox'
-        run: |
-          sudo apt-get update -qq && sudo apt-get install -y bubblewrap fuse3
-          pnpm run test:console
-          pnpm run pack:dsh
-          mkdir shipping
-          cp dist/console-packs/best-sandbox-*.tgz shipping/
+          if jq -e '.packages | any(. == "sdk" or . == "ui" or . == "dsh")' <<< "$PLAN" >/dev/null; then
+            sudo apt-get update -qq && sudo apt-get install -y bubblewrap fuse3
+            pnpm run test:console
+          elif jq -e '.packages | index("store")' <<< "$PLAN" >/dev/null; then
+            pnpm run build:vfs
+          fi
+          for key in $(jq -r '.packages[]' <<< "$PLAN"); do
+            case "$key" in
+              vfs) pnpm run test:vfs; dir=packages/vfs/typescript ;;
+              store) dir=packages/store/typescript ;;
+              sdk) dir=packages/sandbox/typescript ;;
+              ui) dir=packages/sandbox-ui ;;
+              dsh) dir=adapters/dsh ;;
+              *) exit 1 ;;
+            esac
+            pnpm --dir "$dir" pack --pack-destination "$PWD/shipping"
+          done
       - name: Check distributions
         run: |
           uv run --no-project python scripts/check_packages.py shipping/*.tgz
@@ -131,11 +143,16 @@ jobs:
           path: shipping/*.tgz
           if-no-files-found: error
   publish:
-    needs: build
-    if: inputs.verify_oidc == false && inputs.dry_run == false
+    needs: [plan, build]
+    if: >-
+      needs.plan.result == 'success' && needs.build.result == 'success' &&
+      (github.event_name == 'push' ||
+       (github.event_name == 'workflow_dispatch' && !inputs.verify_oidc && !inputs.dry_run))
     runs-on: ubuntu-latest
     timeout-minutes: 50
-    concurrency: publish-npm
+    concurrency:
+      group: publish-npm
+      queue: max
     environment: npm
     permissions:
       contents: read
@@ -159,9 +176,6 @@ jobs:
           path: dist
       - name: Verify existing files and publish missing distributions
         env:
-          PRODUCT: ${{ needs.build.outputs.product }}
-          VERSION: ${{ needs.build.outputs.version }}
-          VFS_VERSION: ${{ needs.build.outputs.vfs_version }}
-          PACKAGE: ${{ inputs.package }}
+          PLAN: ${{ needs.plan.outputs.plan }}
           npm_config_fetch_retries: 0
-        run: python3 scripts/publish_packages.py npm "$PRODUCT" "$VERSION" "$VFS_VERSION" --package "$PACKAGE"
+        run: python3 scripts/publish_packages.py npm "$PLAN"

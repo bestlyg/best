@@ -1,11 +1,13 @@
 name: Publish to PyPI
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       product:
         description: Python distribution to build or publish
         type: choice
-        options: [sandbox, vfs]
+        options: [sandbox, vfs, store]
         default: sandbox
         required: true
       release_sha:
@@ -64,36 +66,41 @@ jobs:
             process.exitCode = 1
           }
           JS
-  build:
+  plan:
     if: >-
-      !inputs.verify_oidc &&
-      ((github.ref == 'refs/heads/main' && !inputs.release_sha) ||
-      (github.ref_type == 'tag' && inputs.release_sha == github.sha))
+      (github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+       !github.event.created && !github.event.deleted && !github.event.forced) ||
+      (github.event_name == 'workflow_dispatch' && !inputs.verify_oidc &&
+       ((github.ref == 'refs/heads/main' && !inputs.release_sha) ||
+        (github.ref_type == 'tag' && inputs.release_sha == github.sha)))
+    permissions:
+      contents: read
+    uses: ./.github/workflows/plan-release.yml
+    with:
+      registry: pypi
+      target: ${{ inputs.product || '' }}
+      release_sha: ${{ inputs.release_sha || '' }}
+  build:
+    needs: plan
+    if: needs.plan.outputs.scope != ''
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    outputs:
-      product: ${{ steps.release.outputs.product }}
-      version: ${{ steps.release.outputs.version }}
-      vfs_version: ${{ steps.release.outputs.vfs_version }}
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
           persist-credentials: false
       - uses: astral-sh/setup-uv@v7
         with:
           version: '0.13.15'
           python-version: '3.12'
-      - id: release
-        run: uv run --no-project python scripts/check_release.py
+      - name: Build and check selected Python distributions
         env:
-          PRODUCT: ${{ inputs.product }}
-          RELEASE_SHA: ${{ inputs.release_sha }}
-      - env:
-          PRODUCT: ${{ steps.release.outputs.product }}
+          PLAN: ${{ needs.plan.outputs.plan }}
         run: |
-          uv build --package "best-$PRODUCT" --out-dir dist
+          for product in $(jq -r '.packages[]' <<< "$PLAN"); do
+            uv build --package "best-$product" --out-dir dist
+          done
           uv run --no-project python scripts/check_packages.py dist/*.whl dist/*.tar.gz
           uv publish --dry-run --trusted-publishing never dist/*.whl dist/*.tar.gz
       - uses: actions/upload-artifact@v4
@@ -104,11 +111,16 @@ jobs:
             dist/*.tar.gz
           if-no-files-found: error
   publish:
-    needs: build
-    if: inputs.verify_oidc == false && inputs.dry_run == false
+    needs: [plan, build]
+    if: >-
+      needs.plan.result == 'success' && needs.build.result == 'success' &&
+      (github.event_name == 'push' ||
+       (github.event_name == 'workflow_dispatch' && !inputs.verify_oidc && !inputs.dry_run))
     runs-on: ubuntu-latest
     timeout-minutes: 50
-    concurrency: publish-pypi
+    concurrency:
+      group: publish-pypi
+      queue: max
     environment: pypi
     permissions:
       contents: read
@@ -132,7 +144,5 @@ jobs:
           path: dist
       - name: Verify existing files and publish missing distributions
         env:
-          PRODUCT: ${{ needs.build.outputs.product }}
-          VERSION: ${{ needs.build.outputs.version }}
-          VFS_VERSION: ${{ needs.build.outputs.vfs_version }}
-        run: python3 scripts/publish_packages.py pypi "$PRODUCT" "$VERSION" "$VFS_VERSION"
+          PLAN: ${{ needs.plan.outputs.plan }}
+        run: python3 scripts/publish_packages.py pypi "$PLAN"

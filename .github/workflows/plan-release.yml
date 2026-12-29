@@ -1,0 +1,50 @@
+name: Check registry release
+on:
+  workflow_call:
+    inputs:
+      registry:
+        required: true
+        type: string
+      target:
+        type: string
+      release_sha:
+        type: string
+    outputs:
+      plan:
+        value: ${{ jobs.detect.outputs.plan }}
+      scope:
+        value: ${{ jobs.detect.outputs.scope }}
+permissions:
+  contents: read
+jobs:
+  detect:
+    runs-on: ubuntu-latest
+    outputs:
+      plan: ${{ steps.release.outputs.plan }}
+      scope: ${{ steps.release.outputs.scope }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: release
+        env:
+          RELEASE_REGISTRY: ${{ inputs.registry }}
+          TARGET: ${{ inputs.target }}
+          RELEASE_SHA: ${{ inputs.release_sha }}
+          BEFORE: ${{ github.event.before }}
+        run: python3 scripts/check_release.py
+      - uses: astral-sh/setup-uv@v7
+        if: steps.release.outputs.scope != '' && github.event_name == 'push'
+        with:
+          version: '0.13.15'
+          python-version: '3.12'
+      - if: steps.release.outputs.scope != '' && github.event_name == 'push'
+        run: uv run --locked pytest -q integration/test_release.py
+  # Tag dispatches have already passed these tests in release.yml.
+  tests:
+    needs: detect
+    if: github.event_name == 'push' && needs.detect.outputs.scope != ''
+    uses: ./.github/workflows/test.yml
+    with:
+      scope: ${{ needs.detect.outputs.scope }}

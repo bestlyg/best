@@ -10,14 +10,7 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import urlopen
 
-from check_release import version_key
-
-NPM = {
-    "vfs": "best-vfs",
-    "sdk": "best-sandbox",
-    "ui": "@best-sandbox/ui",
-    "dsh": "@best-sandbox/dsh",
-}
+from check_release import DSH_DEPENDENCIES, TARGETS, version_key
 
 
 def metadata(registry, name, version):
@@ -39,7 +32,11 @@ def metadata(registry, name, version):
                 raise
         else:
             info = data if registry == "npm" else data["info"]
-            if info["name"] != name or info["version"] != version or info.get("yanked"):
+            if (
+                info["name"] != name
+                or (version != "latest" and info["version"] != version)
+                or info.get("yanked")
+            ):
                 raise ValueError(f"Unexpected or withdrawn {name}@{version}")
             return data
         time.sleep(3 * (attempt + 1))
@@ -84,58 +81,63 @@ def wait_for(registry, name, version, archive=None, timeout=1200):
         time.sleep(20)
 
 
-def publish(
-    registry,
-    product,
-    version,
-    vfs_version,
-    package="all",
-    directory=Path("dist"),
-    check_only=False,
-):
-    version_key(version)
-    version_key(vfs_version)
-    if product == "sandbox" and not visible(registry, "best-vfs", vfs_version):
-        raise ValueError(f"Publish best-vfs@{vfs_version} to {registry} first")
-    if registry == "pypi":
-        name = "best-" + product
-        prefix = name.replace("-", "_") + "-" + version
-        archives = [
-            (name, directory / (prefix + suffix))
-            for suffix in ["-py3-none-any.whl", ".tar.gz"]
-        ]
-    else:
-        selected = ["sdk", "ui", "dsh"] if package == "all" else [package]
-        if (product == "vfs") != (package == "vfs"):
-            raise ValueError("Unexpected npm release target")
-        archives = [
-            (
-                NPM[key],
-                directory
-                / (
-                    NPM[key].replace("@", "").replace("/", "-") + "-" + version + ".tgz"
-                ),
-            )
-            for key in selected
-        ]
+def archives(registry, plan, directory):
+    versions = plan["versions"]
+    selected = plan["packages"]
+    targets = TARGETS[registry]
+    if not selected or selected != [key for key in targets if key in selected]:
+        raise ValueError("Unexpected release selection or dependency order")
+    for version in versions.values():
+        version_key(version)
+    for key in selected:
+        name = targets[key][0]
+        version = versions[key]
+        if registry == "npm":
+            prefix = name.replace("@", "").replace("/", "-")
+            yield key, name, version, directory / f"{prefix}-{version}.tgz"
+        else:
+            prefix = name.replace("-", "_")
+            for suffix in ["-py3-none-any.whl", ".tar.gz"]:
+                yield key, name, version, directory / f"{prefix}-{version}{suffix}"
+
+
+def publish(registry, plan, directory=Path("dist"), check_only=False):
+    files = list(archives(registry, plan, directory))
     # Check every selected file before sending any of them.
-    for _, archive in archives:
+    for _, _, _, archive in files:
         if not archive.is_file():
             raise FileNotFoundError(archive)
     pending = []
-    for name, archive in archives:
+    for item in files:
+        _, name, version, archive = item
         if visible(registry, name, version, archive):
             print("Already verified", archive.name, flush=True)
         else:
-            pending.append((name, archive))
+            pending.append(item)
     if check_only:
         if pending:
             raise ValueError(f"Missing published archives: {pending}")
         return
-    for name, archive in pending:
-        if name == NPM["dsh"]:
-            for dep in ["sdk", "ui"]:
-                wait_for("npm", NPM[dep], version)
+
+    # An older workflow may finish its tests after a newer release.
+    if registry == "npm":
+        for _, name, version, _ in pending:
+            latest = metadata(registry, name, "latest")
+            # npm may create this placeholder before a package's first release.
+            if latest and latest["version"] == "0.0.0-stage":
+                continue
+            if latest and version_key(latest["version"]) > version_key(version):
+                raise ValueError(f"Refusing to move {name} latest back to {version}")
+
+    for key, name, version, archive in pending:
+        if key in ("sdk", "sandbox"):
+            for source in TARGETS:
+                required = plan["vfs"][source]
+                version_key(required)
+                wait_for(source, "best-vfs", required)
+        if key == "dsh":
+            for dep in DSH_DEPENDENCIES:
+                wait_for("npm", TARGETS["npm"][dep][0], plan["versions"][dep])
         print("Publishing", archive.name, flush=True)
         if registry == "npm":
             command = [
@@ -158,17 +160,14 @@ def publish(
                 str(archive),
             ]
         subprocess.run(command, check=True)
-    for name, archive in pending:
+    for _, name, version, archive in pending:
         wait_for(registry, name, version, archive)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("registry", choices=["npm", "pypi"])
-    parser.add_argument("product", choices=["sandbox", "vfs"])
-    parser.add_argument("version")
-    parser.add_argument("vfs_version")
-    parser.add_argument("--package", choices=["all", *NPM], default="all")
+    parser.add_argument("registry", choices=TARGETS)
+    parser.add_argument("plan", type=json.loads)
     parser.add_argument("--directory", type=Path, default=Path("dist"))
     parser.add_argument("--check-only", action="store_true")
     publish(**vars(parser.parse_args()))
