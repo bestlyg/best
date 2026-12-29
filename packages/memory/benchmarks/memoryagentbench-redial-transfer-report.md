@@ -371,6 +371,12 @@ EventQA 随原批次启动的复判器也因不支持 `--development-screen` 退
 
 复核目录 `ts-redial-native-audit-after173.dhb0cMqT/bm25` 中，`verified.json` 的 SHA-256 为 `83e35c0d03c3fd320deb696afb2ca93e82b3a61850b31fd76f916f64b125a320`，`snapshot.json` 为 `f5387e212a38ffb8335f279fb03529d5fdd2f3e25d83bf1fe06c72ef06f2d092`，`redial.json` 为 `976251d1528e3848c0b14b7007cc48c9a0cd4d1a5968f96f787604f34d9b2fe2`。
 
+### TypeScript 章节选材 200 题原生 BM25 结算
+
+同一份冻结公开开发历史已完成 **200/200** 对。24 独立复算两臂 **400** 项原生判分，前 **178** 对的原始回执与复判结果逐条一致。**200/200** 对共同有效。TypeScript 章节选材 `72e8612` 的 Recall@5 为 **16.00%**，同批原生 BM25 为 **15.83%**，按未舍入分数相差 **+0.17** 个百分点（**15 胜、168 平、17 负**）。最后 **22** 题的结果为 **2 胜、20 平**。同题原生 MemOS OSS 主对照仍在独立运行。
+
+原批次的在线作答全部落盘，随后其冻结复判器因不支持 `--development-screen` 退出。独立复判使用经过核验的复判器，逐份重建 **200** 道固定题的入模证据与判分，新增模型调用数为零。复核 `ts-redial-native-audit-complete.Q4ECcSqK/bm25/verified.json` 的 SHA-256 为 `42dbcca4d59459ff1284f69f112b69a75ae7bb32da45c1eeff51ba9ffe75c373`，同目录 `snapshot.json` 为 `5a08b9f95402d0b8899c83e0132cc8a4dcf8e54d2aaf196962da0637a61d58d2`，冻结作答 `redial.json` 为 `7aa423b7df7d0513e99f44be15cc519ac4aea44c52d4b2a724894a655ed15e26`。原批次的 `audit.log` 为 `273f933cf15d891c2c88a43af43d74be16d1f18e02e68974a341250ebfa4c4d7`。
+
 ### TypeScript 查询窗口重排开发试验
 
 24 用 TypeScript `4716239` 和 [查询窗口实验配置](../examples/configs/advanced_v2_query_window_rerank.toml) 装配同一个 `qwen38-27b@2.0.1`。只替换主重排节点，沿用共享 alime 和最多 160 份候选。每份长正文用原查询词定位最多 800 字符的连续原文，短正文仍按原格式评分。组装继续读取原始证据。回归检查了长文后段命中、无命中时的开头窗口、短文、评分次数和原始证据保留，24 的 Node 24.11.0 通过该回归。
