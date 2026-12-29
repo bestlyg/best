@@ -973,6 +973,16 @@ OSBench 复判器现支持从同一冻结协议继承已经复核的连续前缀
 
 本轮独立复判目录为 `ts-osbench-incremental-after092-029.xlutlpqh`。`plan.json` SHA-256 为 `79738009be4ddeea1f596910ec3426bee4404bdad76ba509f71b977dbe9d6f22`，`default/verified.json` 为 `b3b9c167747e6d6a953687c6f2341c4cdcec3595c4d1822647095ac6cab7808d`，`windowed-skills/verified.json` 为 `491a58bba38770b85634a7c5babfab944817ccc8db5e10694cb8729d49e1a3eb`。
 
+#### OSBench 已复判负题的工具观察与最终选择
+
+从默认装配前 **94** 题的独立复判快照核对两道竞品独胜题。第 **35** 题的双方工具输出均包含文件字节数与实际磁盘占用。TypeScript 提交按字节换算的大小，原生对照提交磁盘占用并通过官方判分。第 **71** 题的双方均获得区分大小写和忽略大小写的日志计数。TypeScript 提交前者，原生对照提交后者并通过官方判分。两道题都能在候选最近的可见工具输出中找到判分接受的值。
+
+候选两题首轮注入 **42,557／41,429** 字符，分别含 **103／95** 条原文和两条示例。原生对照注入 **9,410／13,664** 字符。在已复判前缀上，候选和对照的首轮注入字符中位数为 **41,930／9,691**。该观察用于定位最终动作分歧，尚未测量缩减记忆对官方成功率的影响。使用的默认装配原始快照 `default/os-snapshot.json` SHA-256 为 `b0c05b58ee0effc16f59bdd832e58658f34b655d7724c6c608464efca7101939`。
+
+在 24 将 [ALFWorld 开发轮已使用的原文条数上限](action-formation.md#按原文条数消融组装) 转移至 OSBench，使用 [独立实验配置](../examples/configs/advanced_v2_action_source_limit.toml)。冻结 SDK 仍为 `ecb9f19`。装配只增加 `composer.options.source_limit = 12`。同一 TypeScript 引擎的合成全链路验证中，原文交付 **24→12** 条。实验固定原 `2026-W53` 公开开发题序的前 **20** 题，从空状态运行，沿用原生提示、模型、SkillNudge + streamICL 对照、共享生成限流、**48,000** 字符预算与 **160** 条总上限。试验已经进入原生评分，当前尚无配对分数。
+
+回执目录为 `ts-osbench-original-source-cap.1Bev00UO`。`plan.json` SHA-256 为 `43a48d8623ec8ea2ec6569b0db868a00371abe88d0ebba978ed732cacbfd554b`，`assembly.json` 为 `aa834ceabaec638ed4682f489936cc6369ce2b64817220ea2024ab5ca35798fb`。前两次预检在旧版桥接元数据与配置摘要核验处退出，均未调用原生生成。最终启动按冻结桥接的字段和序列化顺序完成核验。
+
 ### TypeScript FactCon 262K 多跳首 20 对原生诊断（2026-12-28）
 
 24 在 `7ef2424` 的 TypeScript 内置 `qwen38-27b@2.0.1` 运行首批连续落盘的 **20/100** 题，冻结顺序内 **20/20** 对有效。独立复算了 **40** 个官方 SubEM 判分。候选 **0/20**，同批原生 agentmemory **1/20**，差 **−5.00 个百分点**，逐题 **0 胜、19 平、1 负**。完整批次结算见下节。
@@ -1082,6 +1092,8 @@ TypeScript `f1c3a6f` 修复行动记忆组装的两个证据丢失问题。技�
 修复批次 `fbac37e` 已复判前 **17/20** 局。前 **5** 对逐条核对后复用，重放新增 **12** 局的两臂原生轨迹，累计核验候选 **238** 次工具执行收件。**17/17** 对共同有效，候选 **10/17（58.82%）**，同批原生 SkillNudge + streamICL **12/17（70.59%）**，差 **−11.76** 个百分点（0 胜、15 平、2 负）。候选在 **12/17** 局交付过技能，共 **24** 条。同一题序的修复前批次候选也是 **10/17**，逐局相同，原生对照在该批为 **11/17**。三局仍待原队列结算。独立复判 `ts-alfworld-action-evidence-replay-17.fenukqj1/verified.json` SHA-256 为 `d7b1133ccec46b7760760c4a495be2f32fb9d123a3b8130b81879e3832eccb9b`。
 
 同一修复批次 `fbac37e` 已独立复判 **19/20** 局，**19/19** 对有效。TypeScript **12/19（63.16%）**，同批原生 SkillNudge + streamICL **14/19（73.68%）**，相差 **−10.53** 个百分点（0 胜、17 平、2 负）。逐条核对已复判的 **17** 局，并重放新增 **2** 局的双臂原生轨迹，两侧均成功。累计核验候选 **254** 次工具执行收件。候选在 **14/19** 局交付过技能，共 **28** 条。回执目录 `ts-alfworld-action-evidence-replay-19.sn11yk1a`，`alfworld-snapshot.json` SHA-256 为 `3a225d9f44dbf7042f67babae53c16d224e9ede7dd41c1d6fde27b3284fd75af`，`verified.json` 为 `2976ad12ae542f0a283eac60914e85471b2c6db339d74c11561191853d84c7c1`。
+
+修复批次 `fbac37e` 全部 **20/20** 局已独立复判，**20/20** 对共同有效。TypeScript **12/20（60.00%）**，同批原生 SkillNudge + streamICL **15/20（75.00%）**，差 **−15.00** 个百分点（0 胜、17 平、3 负）。原先 **19** 条配对回执逐条一致。最后一局原生对照通过，候选未通过，双臂轨迹在原环境复现判分。累计核验候选 **274** 次工具执行收件，**15/20** 局交付技能，共 **30** 条。末轮回执 `ts-alfworld-action-evidence-replay-20.y3bbd9tp/verified.json` SHA-256 为 `7bae35a6d121701a5974ad74a7380d3a872b7f44fd50c596d50b575bac247e4c`，同目录 `alfworld-snapshot.json` 为 `9b9c9f703337cd56d47d1ccda9bc167360a1c222f41ecd3465ab207a34834531`。
 
 #### 提前核验 LongMemEval-S 的 TypeScript 归档与原生对照
 
