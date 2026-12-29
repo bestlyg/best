@@ -11,6 +11,18 @@ import Registry from "@deepseek-ai/dsh-typert-registry";
 import Prompt, { renderContextSections } from "@deepseek-ai/dsh-system-prompt";
 import { MemoryRef, SourceRef } from "best-memory";
 
+// MemoryHost.directory scopes configuration. The default SQLite store is
+// resolved separately from the user's home, including before the first save.
+const homeVariable = process.platform === "win32" ? "USERPROFILE" : "HOME";
+const originalHome = process.env[homeVariable];
+const testHome = mkdtempSync(join(tmpdir(), "best-memory-dsh-home-"));
+process.env[homeVariable] = testHome;
+test.after(() => {
+  if (originalHome === undefined) delete process.env[homeVariable];
+  else process.env[homeVariable] = originalHome;
+  rmSync(testHome, { recursive: true, force: true });
+});
+
 test("MemoryHost manages scoped TOML, 0600 secrets, qwen38-27b recall, and withdrawal", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "best-memory-dsh-test-"));
   const storeDir = join(dir, "store");
@@ -377,7 +389,7 @@ test("plugin provides bestMemorySandboxMount for /memory with live withdrawal an
   });
   await ctx.plugin(Registry);
   await ctx.plugin(plugin, { directory: dir });
-  await new Promise((r) => setTimeout(r, 40));
+  await t.waitFor(() => assert.ok(ctx.get("bestMemorySandboxMount")));
 
   const provider = ctx.get("bestMemorySandboxMount");
   assert.ok(provider, "expected Cordis service bestMemorySandboxMount");
@@ -392,7 +404,6 @@ test("plugin provides bestMemorySandboxMount for /memory with live withdrawal an
       content: [{ type: "text", text: "Always run pnpm test before release." }],
     },
   });
-  await new Promise((r) => setTimeout(r, 120));
 
   const handle = await provider.openMount({
     session: "s-mount",
@@ -400,9 +411,13 @@ test("plugin provides bestMemorySandboxMount for /memory with live withdrawal an
   });
   assert.ok(handle, "expected mount handle when mount_in_sandbox defaults to true");
 
-  const rootEntries = await handle.listDir("");
-  const names = rootEntries.map((e) => e.name);
-  assert.ok(names.includes("episode"));
+  // session/event schedules observation without awaiting it. Wait for the
+  // generated episode to be visible through the actual live mount.
+  await t.waitFor(async () => {
+    const entries = await handle.listDir("");
+    assert.ok(entries.some((e) => e.name === "episode"));
+  }, { timeout: 5000 });
+  const names = (await handle.listDir("")).map((e) => e.name);
   assert.ok(names.includes("sources"));
   assert.ok(names.includes("index.md"));
 
