@@ -1157,7 +1157,7 @@ Math 分片 **08** 的两臂作答已全部落盘。原控制器退出于预算�
 
 原始作答 `ts-reasoning-half-budget-W07.okels4ol/paper-08/reasoning.json` 的 SHA-256 为 `bf41bd6c3fb76f2b790f40b3de29db99f21a307317ffc55d43c590da79dc0dbf`。独立复判 `ts-reasoning-half-budget-math-regrade.WLwKBYaj/verified.json` 为 `4cff32bc50ec8e13f5bd7b48ac0a0b8cddd273906ee53750ad1bcf59a80ece85`，同目录 `summary.json` 为 `db435e0e244163a07cb03455ca6b0505d1fa8af3e01500001d2ad5e4141b85b1`。
 
-Physics 半预算试验沿用原计划的分片 **20**、**3** 个会话及相同限流，已完成零模型调用的预检。接续控制器等待当前 **48,000** 字符来源窗口试验退出后开始评分，采用与 Math 离线复判相同的开发题单核验器。接续计划 `ts-reasoning-half-budget-physics-continuation.O5dLrOFD/plan.json` 的 SHA-256 为 `c9658ede81c8f3994cda3e3fe2e628c218e14ec472ecd75d1deb91563ba684d6`。
+Physics 半预算试验沿用原计划的分片 **20**、**3** 个会话及相同限流。来源窗口原控制器退出后启动评分，经相同的开发题单核验器独立复判，**3/3** 个会话共同有效。候选与同批原生长上下文均为 **3/3**，PS、SR 均为 **100%**（0 胜、3 平、0 负）。同篇原 **48,000** 字符批次两臂各 **3/3**。接续计划 `ts-reasoning-half-budget-physics-continuation.O5dLrOFD/plan.json` 的 SHA-256 为 `c9658ede81c8f3994cda3e3fe2e628c218e14ec472ecd75d1deb91563ba684d6`，原始作答 `paper-20/reasoning.json` 为 `bd7a8b6dee394db523db12cf1586206307faa2f6cfde628fa152d338933ced25`，复判 `paper-20/verified.json` 为 `e5f0a23acb3b158b6b39df3e2cc58b237f2136cedfb087f1e9e8fe89a29229aa`，总核验 `verified.json` 为 `732c6ad534458654e13fbf859be818cb1740e8af3d5bfd116f1a5bb52703e91d`。
 
 逐字重建了这 **133** 份已复判的候选入模正文，并逐条核验来源版本在各会话当时已经写入。**363/363** 条已交付证据为完整原文。Math 的 **78** 道后续题有 **47** 道交付了单条超过 **24,000** 字符的来源，最大单条的入模字符占比中位数为 **83.26%**；Physics 分别为 **4/35** 与 **68.85%**。预算消融选中的 Math 分片 **08** 有 **9/12** 个会话交付过单条超过新预算的来源，Physics 分片 **20** 的原 **3** 份正文都可放入新预算。重建回执 `ts-reasoning-delivery-rebuilt-20.th2oh2vy/verified.json` 的 SHA-256 为 `edc1085ec10df9aed1f75f254d1c8f39b900e5995ddeceac0dbbd70ccadfd3bf`。
 
@@ -1496,6 +1496,12 @@ OSBench 复判器现支持从同一冻结协议继承已经复核的连续前缀
 与默认装配对齐的 **118** 个四臂有效同题上，周期技能候选 **107/118**、默认候选 **108/118**（**−0.85** 个百分点，1 胜、115 平、2 负），两批的原生对照分别为 **107/118** 和 **110/118**。隔离复判新增 **20** 条原生轨迹、**84** 次动作，无新增模型调用。
 
 目录 `ts-osbench-windowed-skills-interim119.HvuTQPvr` 的 `verified.json` SHA-256 为 `52b1d128df3df9ff9b96be5ff564f48a5be7b399ef09191c2b24d4f70ebdad30`，冻结快照 `os-snapshot.json` 为 `214bcf464c2726743fb441b9851e9ce4b5ac0363f547153810ee42c6d3c8dace`，同题比较 `paired-comparison.json` 为 `eab5cd0f8100d28df3cf63844dc86e230673c1344542748a7ec8d93761f09634`。
+
+周期技能配置独立复判至 **125/150** 题，前 **119** 份原始回执逐条一致，新增六题均有效。总计 **125/125** 对有效，TypeScript **112/125（89.60%）**，同批原生 SkillNudge + streamICL **113/125（90.40%）**（**−0.80** 个百分点，2 胜、120 平、3 负）。
+
+与默认装配对齐的 **124** 个四臂有效同题上，周期技能候选 **111/124**，默认候选 **112/124**（**−0.81** 个百分点，1 胜、121 平、2 负），两批的原生对照分别为 **112/124** 和 **115/124**。隔离复判新增 **12** 条原生轨迹与 **46** 次动作，模型调用 **0** 次。
+
+目录 `ts-osbench-windowed-skills-interim125.O4xXyCSW` 的 `verified.json` SHA-256 为 `0d5004731ac2c4d777ba497c9b1a3f8a7eb1ef67418948d4270a3cd09ff236da`，冻结快照 `os-snapshot.json` 为 `4dfe78977ffe169f256f21ff10f8038cd51380639af3189e10cc207357b5d47a`，同题比较 `paired-comparison.json` 为 `7a2476bef95ccdbed206fd6099384825ba84f408e0a7e994f50d1543ac7548aa`。
 
 #### OSBench 已复判负题的工具观察与最终选择
 
