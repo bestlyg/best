@@ -2067,6 +2067,10 @@ MemOS OSS 第二份历史独立复判至 **156/178** 题，前 **153** 对原始
 
 复判目录 `ts-locomo-third-native-interim94.4ukrh8bc` 的 `memos-verified.json` SHA-256 为 `d1a5036bb03c64b55ffc28f63c9c541040da5accbfdc1036ec56b0589527de97`，原始快照 `memos-native.json` 为 `dedd999dbd758b628064b4bc1d9e1fac714b6cd0c04cbe719798e1561cceff81`。合并复算 `ts-locomo-memos-three-history-joint-bounds.iuj9zllb/verified.json` 为 `84a3ff6c70c9969f41530177c94e9be46c452b93a0606aef89a88587a39cd1c8`。复判与合并无新增模型调用。
 
+第三份历史在 **100** 题复判门槛触发时已收齐 **102/123** 题。前 **94** 份原始回执逐条一致，新增 **8/8** 对有效且双方均答对。累计 **80** 对有效，TypeScript **70/80（87.50%）**、同批原生 MemOS OSS **62/80（77.50%）**（**+10.00** 个百分点，11 胜、66 平、3 负）。前三份冻结历史累计复判 **432/453** 题，**366** 对有效，TypeScript **315/366（86.07%）**、同批原生 MemOS OSS **290/366（79.23%）**。按未舍入分数差 **+6.83** 个百分点（45 胜、301 平、20 负）。
+
+目录 `ts-locomo-third-native-milestone102.k0g0mynt` 的 `memos-verified.json` SHA-256 为 `2ff12f617687d5324c709b21d4e6de52871f7e877203c4594d7292c514b13e76`，同目录的 `memos-native.json` 为 `b92e8258cf7681962e317168a5ac17cf1ac1c33aca091f1b3836beb46ec356a5`。三段合并复算 `ts-locomo-memos-three-history-joint-bounds.n1kynxl6/verified.json` 为 `e8c6b85bea87e458315c57ba32ac54ec13f83efda1baa9914e62929d97e51ba4`。两份复核均为零新增模型调用。
+
 LoCoMo 其余五份冻结历史 `conv-48`、`conv-42`、`conv-47`、`conv-50`、`conv-49` 的 **854/854** 对通过原评分入口 `4756c8a` 的严格预检，检索排除 **0** 对。预检逐段核对冻结候选归档、同环境原生 MemOS OSS 实际出站查询、存储和模型收件及交付正文摘要。每段就绪题数依次为 **191、199、150、158、156**。原在线队列继续按冻结顺序运行，预检零新增模型调用。回执 `ts-locomo-native-tail-preflight.PQl7b1XP/verified.json` 的 SHA-256 为 `82558bbb73f36318ecc524fa18e2fe26a51cb7ca82eed2154c2bd2b5f5a76eb2`，同目录 `preflight.py` 为 `39548617ff0daa04ecb32a05af64d1198c0b9d229142749a565c23fc63c721f2`。
 
 Counterparts Conan 同批配对复判至 **269/330** 题，前 **258** 对原始回执逐条一致，累计核验 **531** 份原生作答收件。**260** 对共同有效，**9** 对无效。TypeScript **226/260（86.92%）**，同批原生 Counterparts Conan **216/260（83.08%）**，按未舍入分数相差 **+3.85** 个百分点（21 胜、228 平、11 负）。复核 `ts-locomo-conan-contiguous-audit.4YwuI3a1/counterparts-verified.json` 的 SHA-256 为 `2612b0f60a0d5380ce4a55a3e88a93cf74fda64a710904573b775bb7623cc31a`。
