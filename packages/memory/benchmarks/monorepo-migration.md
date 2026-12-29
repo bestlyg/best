@@ -1017,6 +1017,10 @@ TypeScript `d40481a` 使 `budget.compose` 的 `fit_min_chars`、`remainder_windo
 
 全文命中优先的同一冻结回移植 `b16b108` 已转到 Search。既有抽样器在 `2027-W05/quick` 固定完整公开开发组 **1185**。沿用原生 BM25、同一搜索索引、原生提示和判分、共享模型与生成限流。两臂已开始配对。计划 `ts-search-whole-source-match-W05.OU5ER9Tz/plan.json` SHA-256 为 `3c758322e13358f08780eeed968429a27e9cc19cd2a8049eb18981fdf41bb817`，题序摘要为 `c75802f902c335f2f5f145d579bff4f4e3667a9d5384a9fe05e2976d6e879d88`。
 
+组 **1185** 的全文命中优先试验已独立复判。原生 BM25 完成 **11** 步，候选在第 **5** 步的 **35** 次模型调用中产生 **69** 个工具调用块和 **0** 个输出文本块。按原生答案提取回退到整份结果，共 **8,071,291** token，超过原裁判 **262,144** token 上下文，记录 `SearchAnswerTooLong`。**0/1** 组共同有效。
+
+复核 `ts-search-whole-source-match-W05.OU5ER9Tz/verified.json` SHA-256 为 `e51f7dbec109b85d7d59e723adc75b5cb0eea300518a1d0e7e72adbc8072960e`，同目录 `native/search.json` 为 `a2a1e049efd772584edff895ec72cf3409599bfc2b5c124a24f8f947b0237466`，第 **5** 步原始轨迹为 `ebeda57d02c5dbcd9c2c526c7f9da127a6ca3464e636f915ede555e44433c0be`。
+
 #### 从已摘录来源补入连续原文
 
 TypeScript 的 `budget.compose` 新增 `remainder_include_projected`，默认关闭。启用后，因总字符预算落选的已摘录来源可参加余量补窗。窗口只在已选片段内部取连续区间，原文坐标、来源配额、条数和实际渲染费用沿用原组装入口。保留已交付证据的顺序。SDK 用例验证跨过原文间隔的摘录、带补充平面字符的来源、引用白名单和撤回。
