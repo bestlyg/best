@@ -1496,6 +1496,8 @@ LongMemEval-S 第 **25** 题已在相同原生 MemOS OSS 工作进程契约下�
 
 第 **1** 题的原生 MemOS OSS 已取得完整检索及实际出站查询回执。按原题序将其从在途的前十题检索归档切出，保留原生 worker 契约及检索正文，复用已经核验的候选归档。**1/1** 对通过原生预检，已有独立进程按原冻结的作答与评分流程运行。前十题的原生取证进程继续运行。配对 `ts-longmemeval-first-ten-score-01.Mfu1JAMd` 的 `plan.json` SHA-256 为 `79488a751f69e6c265828f927a53147bb54b7c44cfdc1140f60fd6fe82746003`，`pairing-preflight.log` 为 `3458688c9a86644177cd01947d537b83645ee1614d7ab798fa96ff8dd85cb2fd`，`retrieval-snapshot.json` 为 `58bfbbc481c21026767869a125cf9aadaf82a521e8347b4ba1dc5eed99148fc9`。
 
+第 **1** 题已完成隔离双臂原生评分及独立复判。**1/1** 对共同有效，TypeScript `950d17e` 和同批原生 MemOS OSS 各 **1/1**（0 胜、1 平、0 负）。核验双方 **2** 份作答交换及 **4** 份模型响应，后续原生检索沿已冻结的前十题题序继续。复核 `ts-longmemeval-first-ten-score-01.Mfu1JAMd/scoring/verification.json` SHA-256 为 `91e0defb4bb5cec55094c5f102dd199d6ba97f5827d84b9e7d28ed48d38b1575`，同目录 `native.json` 为 `acbb885a3faddaf9df3b2ce17fd5ab1879d2b17469a02ee6c48c6246984c71eb`。
+
 第 **1–10** 题的两份历史原生检索均有原始历史摘要和形成收件，实际出站查询摘要缺失。当前 TypeScript 原生主对照按协议排除这 **10** 题的旧检索。补跑沿用相同冻结公开开发题序、同一 MemOS 工作进程契约及共享生成闸门，用隔离的本地向量库和图数据库重新形成并检索。控制器 `ts-longmemeval-native-first-ten-query-recovery-v2.Z7lvtEKp` 已进入原生检索，开始写入辅助模型收件。`plan.json` SHA-256 为 `11267b442fa1ce1e0309d1f4e0bb25b65bd5a84554bd10ee41a5527576730c53`，`worker-contract.json` 为 `a0cb7e931102e324ff8ba4142d4ab463eba3cda4544bfb64aff1142d24726085`。第一次调度在校验既有回执的抄录摘要时退出，退出前未启动存储或调用模型。第 **11–15** 题的早期分片包含 **4** 对独立复判，第 **13** 题因当时缺少候选归档排除。
 
 #### PersonaMem-v2 常驻事实交付回放与原生配对
