@@ -694,6 +694,10 @@ EventQA 的原生检索停在已验证的 **200/500** 条，第三份历史未�
 
 第三份历史在 `ts-eventqa-native-add-score-gate.LkRF532m/history-02` 的 `verified.json` SHA-256 为 `c1d7a44c435d760185227e94350a21badfc10b31a84dc4784ec6a4c11da031ed`，同目录 `native.json` 为 `c28a446aeb9097c2191511f784ce6405ff579ee62ec319cc5bf6af7c15da58f6`，原生检索 `retrieval.json` 为 `1cf1632fb030deb9f3dac4ff3769ce7f51d026d111cca93ada873c06b98af4cf`。前三份历史重新汇总新增模型调用为 **0**。
 
+隔离恢复的第四份历史已补齐 **100/100** 条原生 MemOS OSS 检索，累计可用 **400/500** 条。前 **300** 行检索逐条一致，第三、四份历史使用相同的原生工作进程契约。独立评分预检在完整 **400** 行快照上确认第四份历史 **100/100** 条就绪、排除 **0** 条，新增模型调用 **0** 次。既有控制器已开始第四份历史的双臂作答，隔离取证已进入第五份历史。
+
+第四份历史恢复回执 `ts-eventqa-native-add-read-recovery.2Nx75T7g/history-03/verified.json` SHA-256 为 `94ea71e2a1501a261ada5ccfd480516a56fd45bdabbe1708a1407986a83ae9f8`，同目录 `candidate-derived-reference.json` 为 `0707bd39233ed0ee809b5c634f17ab266466e0c897289f972ed003f6501adb0a`。独立预检 `ts-eventqa-fourth-recovered-pair-preflight.QBaXpeX6/reference-check.json` 为 `e52f9df84f6e01b507adc92d45d5937e314a706eae18b244ac6b092c753a2afe`。
+
 ### InfBench 摘要树归档与原生检索的分块复核（2026-12-28）
 
 24 用 TypeScript `29901d2` 的原始依赖复算了与本轮 MemOS OSS 前缀重合的三份公开开发历史，六份历史原生判分均一致。该树归档对应检索上限 **10** 条、裁判输出上限 **4,096** token。本轮同环境 MemOS 配对冻结上限为 **160** 条和 **8,192** token。
