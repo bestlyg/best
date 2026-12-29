@@ -1178,6 +1178,8 @@ LongMemEval-S 的第 **16–25** 题仍使用原冻结题序与同环境原生 M
 
 归档中已确认第 **23、24** 题完整落盘，第 **25** 题尚未落盘。新批次 `ts-longmemeval-positions23-24-ready.LaBrJNPS` 只派生前两题的连续切片，原生检索正文、调用收件和工作进程契约逐项保留。使用 `c0c90a5` 重建候选入模正文并核对原题的出站查询摘要，**2/2** 对通过预检。新的双臂作答开始前，旧三题评分等待器已在尚无作答进程和评分文件时完成交接。原取证回执及第 **25** 题补跑仍按各自批次留存。新批 `plan.json` 的 SHA-256 为 `17c109cd3d2bced52f7340d6c2ee68d6bc1eb710307aed4217898e208d3229e4`，`pairing-preflight.log` 为 `b38be92a025fb4e0b9d5cb353db95ca04f4c0de8ca05fc6247ca4fe014ea9c2d`，原评分等待器的 `handoff.json` 为 `77fac7c23ddd0ad39c0e0449254a19d8a65b0bebd962e110fbfd6eac523831f1`。
 
+第 **23、24** 题已完成两臂原生作答，独立复算 **4** 份判分。**2/2** 对共同有效，TypeScript 与原生 MemOS OSS 各 **2/2**，逐题持平。与原先已复核的 **7** 对合计，第 **16–24** 题 **9/9** 对共同有效，两臂各 **9/9**（0 胜、9 平、0 负）。原生评分目录 `ts-longmemeval-positions23-24-ready.LaBrJNPS/scoring` 中，`verification.json` SHA-256 为 `5f4bcf9c7f7afc913de4c6c28c6e2f8f3ab81dd206119999de71034ae8db4603`，`native.json` 为 `3e03fe4b929309cfa16cdad49dfc34132c9c1ee328eed094702c896e3141014b`。
+
 #### PersonaMem-v2 常驻事实交付回放与原生配对
 
 在 24 为上述 **22** 份真实 TypeScript 历史各复制两份 SQLite 与正文。用 Node v24.11.0、同一官方应用预设及 `assembleContext` 比较记忆层候选 `1366e2c` 和其父提交 `deedbc0`。21 份历史共有 **781** 个事实版本。两版交付的 **578** 条常驻事实，其正文、顺序及来源版本逐项一致。两版各有 **22/22** 份历史通过空授权范围与空引用名单检查。一次回放中的组装 P50 为 **73.24／74.30 毫秒**。复核目录 `ts-persona-fact-delivery-replay.ERnNh78q` 的 `verified.json` SHA-256 为 `b695496660cc08c979c9f238c6a8ee781b0cf376eccd3524ba8d2b9043996b10`。
