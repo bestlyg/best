@@ -74,9 +74,7 @@ def merge(paths, panel, split, *, development_screen=False, completed_prefix=Fal
             selected = units
             scored_units = units
         window = checkpoint_slice(prefix, offset, len(selected))
-        if completed_prefix and MEMOS in protocol["arms"] and prefix is None:
-            raise ValueError("A completed prefix requires a native MemOS development checkpoint")
-        if prefix is not None:
+        if prefix is not None or (completed_prefix and MEMOS in protocol["arms"]):
             if not development_screen or MEMOS not in protocol["arms"] or screen.get("tier") != "dev-pool":
                 raise ValueError("Native MemOS checkpoints require explicit development regrading")
             scored_units = selected[window]
@@ -346,10 +344,7 @@ def regrade(protocol, rows, upstream, config_path, dataset, *, planning_audit=No
         screen = protocol.get("screening", {})
         if protocol.get("split") != "dev" or screen.get("formal") is not False or screen.get("evidence_only"):
             raise ValueError("A completed prefix requires a frozen development screen")
-        if MEMOS in protocol["arms"]:
-            if protocol.get("memos", {}).get("prefix_questions") is None:
-                raise ValueError("A completed prefix requires a native MemOS development checkpoint")
-        else:
+        if MEMOS not in protocol["arms"]:
             units = screen["units"]
             completed_checkpoint_end(units, rows, slice(len(units)))
     if MEMOS in protocol["arms"]:
@@ -362,9 +357,7 @@ def regrade(protocol, rows, upstream, config_path, dataset, *, planning_audit=No
         screening = protocol.get("screening", {})
         units = screening.get("units", pairs)
         window = checkpoint_slice(prefix, offset, len(units))
-        if prefix is None:
-            selection = [key for key in units if tuple(key) in present]
-        else:
+        if prefix is not None or completed_prefix:
             subset = units[window]
             if screening.get("tier") != "dev-pool" or protocol["questions"] != len(units):
                 raise ValueError("Native scores do not cover the frozen MemOS checkpoint")
@@ -374,6 +367,8 @@ def regrade(protocol, rows, upstream, config_path, dataset, *, planning_audit=No
                 raise ValueError("Native scores do not cover the frozen MemOS checkpoint")
             check_arm_order(protocol["arm_order"], rows, units, protocol["arm_order_seed"], protocol["arms"])
             selection = units
+        else:
+            selection = [key for key in units if tuple(key) in present]
         histories, queries = reference_inputs(cases, selection, config, official)
         path = memos_reference or (local_receipt.with_suffix(".memos") / "retrieval.json" if local_receipt else None)
         if path is None or metadata["queries"] != fingerprint([list(key) for key in list(queries)[window]]):

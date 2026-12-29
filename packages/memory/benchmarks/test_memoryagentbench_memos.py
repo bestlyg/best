@@ -293,20 +293,20 @@ def test_native_tree_pairs_on_the_frozen_development_draw(tmp_path, monkeypatch,
     assert len(calls) == 1
 
 
-@pytest.mark.parametrize("offset", [0, 1])
-def test_checkpoint_regrade_requires_the_original_full_draw_and_arm_order(tmp_path, monkeypatch, offset):
+@pytest.mark.parametrize(("offset", "prefix"), [(0, 2), (1, 3), (0, None)])
+def test_checkpoint_regrade_requires_the_original_full_draw_and_arm_order(tmp_path, monkeypatch, offset, prefix):
     merger = merge_memoryagentbench_shards
     units = [["a", 0], ["b", 0], ["c", 0]]
     arms = ["memos-oss", "ts-ordered-tree"]
     seed = "0"
     first = candidate_first_questions(units, seed)
     assert ("a", 0) in first and ("a", 0) not in candidate_first_questions(units[:2], seed)
-    prefix = offset + 2
     protocol = {"primary_metric": "substring_exact_match", "arms": arms, "questions": len(units),
                 "arm_order": ARM_ORDER, "arm_order_seed": seed,
                 "screening": {"tier": "dev-pool", "formal": False, "units": units},
-                "memos": {"prefix_questions": prefix, "queries": fingerprint(units[offset:prefix]),
-                          "retrieval_sha256": "frozen"}}
+                "memos": {"queries": fingerprint(units[offset:prefix]), "retrieval_sha256": "frozen"}}
+    if prefix is not None:
+        protocol["memos"]["prefix_questions"] = prefix
     if offset:
         protocol["memos"]["prefix_offset"] = offset
     rows = [{"case": case, "index": index, "arms": dict.fromkeys(arms),
@@ -317,8 +317,9 @@ def test_checkpoint_regrade_requires_the_original_full_draw_and_arm_order(tmp_pa
                     assigned_cases=["a", "b", "c"], shard_index=0, shard_count=1)
     receipt = tmp_path / "receipt.json"
     receipt.write_text(json.dumps({"protocol": protocol, "rows": rows}))
-    with pytest.raises(ValueError, match="explicit development"):
-        merger.merge([receipt], panel, "dev")
+    if prefix is not None:
+        with pytest.raises(ValueError, match="explicit development"):
+            merger.merge([receipt], panel, "dev")
     merged, selected = merger.merge([receipt], panel, "dev", development_screen=True)
     assert selected == rows and merged["questions"] == 3
     trace = []
@@ -339,11 +340,12 @@ def test_checkpoint_regrade_requires_the_original_full_draw_and_arm_order(tmp_pa
     with pytest.raises(CheckedReference):
         merger.regrade(protocol, rows, None, None, None, memos_reference=reference)
     assert trace == [(list(map(tuple, units)), "frozen", prefix, offset)]
-    with pytest.raises(ValueError, match="frozen MemOS checkpoint"):
-        merger.regrade(protocol, rows[:-1], None, None, None, memos_reference=reference)
+    if prefix is not None:
+        with pytest.raises(ValueError, match="frozen MemOS checkpoint"):
+            merger.regrade(protocol, rows[:-1], None, None, None, memos_reference=reference)
     with pytest.raises(ValueError, match="frozen arm order"):
         wrong_order = [dict(rows[0], arm_order=rows[0]["arm_order"][::-1]), *rows[1:]]
-        merger.regrade(protocol, wrong_order, None, None, None, memos_reference=reference)
+        merger.regrade(protocol, wrong_order, None, None, None, memos_reference=reference, completed_prefix=True)
 
     receipt.write_text(json.dumps({"protocol": protocol, "rows": rows[:1]}))
     with pytest.raises(ValueError, match="Incomplete or incompatible"):
