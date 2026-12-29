@@ -721,7 +721,9 @@ class TsBestMemoryApp:
         finally:
             self._pending.pop(req_id, None)
 
-    async def _handle_host_call(self, call_id: int, method: str, params: dict[str, object]) -> None:
+    async def _handle_host_call(
+        self, call_id: int, method: str, params: dict[str, object], *, proc: asyncio.subprocess.Process,
+    ) -> None:
         try:
             if method == "embedding.embed":
                 vectors = await self._embedding.embed(list(params["texts"]))
@@ -747,15 +749,31 @@ class TsBestMemoryApp:
                 result = await self._model.generate(str(params["task"]), params["input"])
             else:
                 raise ValueError(f"Unsupported host callback: {method}")
-            await self._send({"host_result": call_id, "result": result})
+            await self._send({"host_result": call_id, "result": result}, proc=proc)
         except Exception as err:
             await self._send(
-                {"host_result": call_id, "error": {"type": type(err).__name__, "message": str(err)}}
+                {"host_result": call_id, "error": {"type": type(err).__name__, "message": str(err)}},
+                proc=proc,
             )
+
+    def _fail_pending(self, message: str) -> None:
+        if self._reader_error is None:
+            self._reader_error = message
+        for future in self._pending.values():
+            if not future.done():
+                future.set_exception(RuntimeError(self._reader_error))
+        self._pending.clear()
 
     async def _read_loop(self) -> None:
         proc = self._proc
         assert proc is not None and proc.stdout is not None
+        callbacks: set[asyncio.Task[None]] = set()
+
+        def callback_finished(task: asyncio.Task[None]) -> None:
+            callbacks.discard(task)
+            if not task.cancelled() and (error := task.exception()) is not None:
+                self._fail_pending(f"TS BestMemory bridge host callback reply failed ({type(error).__name__})")
+
         message = "TS BestMemory bridge exited unexpectedly"
         try:
             while True:
@@ -769,11 +787,13 @@ class TsBestMemoryApp:
                 if not isinstance(msg, dict):
                     raise ValueError("expected a bridge message object")
                 if "host_call" in msg:
-                    asyncio.create_task(
+                    callback = asyncio.create_task(
                         self._handle_host_call(
-                            int(msg["host_call"]), str(msg["method"]), dict(msg.get("params") or {})
+                            int(msg["host_call"]), str(msg["method"]), dict(msg.get("params") or {}), proc=proc,
                         )
                     )
+                    callbacks.add(callback)
+                    callback.add_done_callback(callback_finished)
                 elif "event" in msg:
                     asyncio.create_task(self._events.emit(dict(msg["event"])))
                 elif "id" in msg:
@@ -799,8 +819,9 @@ class TsBestMemoryApp:
             stderr_text = self._stderr_tail.decode("utf-8", errors="replace").strip()
             if stderr_text:
                 message += f": {stderr_text}"
-            self._reader_error = message
-            for fut in self._pending.values():
-                if not fut.done():
-                    fut.set_exception(RuntimeError(message))
-            self._pending.clear()
+            self._fail_pending(message)
+            # Release host model and embedding work owned by this bridge.
+            for callback in callbacks:
+                callback.cancel()
+            if callbacks:
+                await asyncio.gather(*callbacks, return_exceptions=True)

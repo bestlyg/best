@@ -19,6 +19,7 @@ import configured_candidate as candidate
 from best_memory import AccessContext, MemoryRef, Source, SourceRef, SpaceRef, WaitFor
 from best_memory.plugins.experience.feedback import ExecutionFeedback
 from best_memory.ports import EmbeddingModel, PairScorer
+from generation_gate import GenerationGate
 from ts_candidate import TsBestMemoryApp
 
 
@@ -120,6 +121,61 @@ class TsCandidateBridgeTests(unittest.IsolatedAsyncioTestCase):
                 await asyncio.wait_for(app.__aenter__(), timeout=2)
             self.assertIsNone(app._proc)
             self.assertFalse(app._pending)
+
+    async def test_bridge_failure_releases_an_active_host_callback_slot(self) -> None:
+        spawn = asyncio.create_subprocess_exec
+        script = (
+            "import json, sys\n"
+            "sys.stdin.readline()\n"
+            "print(json.dumps({'host_call': 1, 'method': 'model.complete', "
+            "'params': {'system': '', 'prompt': ''}}), flush=True)\n"
+            "sys.stdin.readline()\n"
+            "print('[]', flush=True)\n"
+            "sys.stdin.read()\n"
+        )
+
+        async def spawn_fixture(*_command, **options):
+            return await spawn(sys.executable, "-u", "-c", script, **options)
+
+        started = asyncio.Event()
+        released = asyncio.Event()
+        callback = None
+        with tempfile.TemporaryDirectory(prefix="ts-bridge-host-gate-") as temporary:
+            gate = GenerationGate(Path(temporary), max_wait_seconds=0.5)
+            gate.set_limit(1)
+
+            class WaitingModel:
+                async def complete(self, system, prompt):
+                    nonlocal callback
+                    callback = asyncio.current_task()
+                    async with gate.request_async():
+                        started.set()
+                        try:
+                            await asyncio.Future()
+                        finally:
+                            released.set()
+
+            app = TsBestMemoryApp(packages_root=MEMORY_ROOT.parent, model=WaitingModel())
+            with (
+                patch("ts_candidate.ensure_ts_built", return_value=("node", "bridge", "loader", None)),
+                patch("ts_candidate.asyncio.create_subprocess_exec", new=spawn_fixture),
+            ):
+                opening = asyncio.create_task(app.__aenter__())
+                try:
+                    await asyncio.wait_for(started.wait(), timeout=2)
+                    await app._send({"fixture": "close bridge"})
+                    with self.assertRaisesRegex(RuntimeError, "TS BestMemory bridge reader failed"):
+                        await asyncio.wait_for(opening, timeout=2)
+                    self.assertTrue(released.is_set())
+                    async with gate.request_async():
+                        pass
+                finally:
+                    if not opening.done():
+                        opening.cancel()
+                        await asyncio.gather(opening, return_exceptions=True)
+                    if callback is not None and not callback.done():
+                        callback.cancel()
+                        await asyncio.gather(callback, return_exceptions=True)
 
     async def test_ts_bridge_observe_recall_storage_and_execution(self) -> None:
         packages_root = MEMORY_ROOT.parent
