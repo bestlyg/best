@@ -7,6 +7,8 @@ import sys
 from types import SimpleNamespace
 
 import answer_dialogue_memos
+import configured_candidate as configured
+import httpx
 import merge_memoryagentbench_shards
 import memoryagentbench_tree
 import official_memoryagentbench
@@ -15,7 +17,8 @@ from auxiliary_models import AUXILIARY_RETRY_POLICY, DEFAULT_PATH, AuxiliaryMode
 from benchmark_order import ARM_ORDER, candidate_first_questions
 from generation_transport import GENERATION_TRANSPORT
 from memoryagentbench_memos import prepare_reference, read_reference, reference_inputs, reference_protocol
-from memoryagentbench_tree import TS_TREE, TS_TREE_EXCERPTS, append_source_excerpts
+from memoryagentbench_tree import TS_TREE, TS_TREE_EXCERPTS, SummaryJournal, append_source_excerpts
+from openai import APIConnectionError, APIStatusError
 from product_baseline import fingerprint
 from qdrant_readiness import STORAGE_AUDIT
 
@@ -164,6 +167,54 @@ def test_memos_reference_can_be_reused_without_a_worker_only_for_the_frozen_inpu
     with pytest.raises(FileNotFoundError):
         args.memos_reference = tmp_path / "missing.json"
         asyncio.run(prepare_reference(args, protocol, histories, queries))
+
+
+@pytest.mark.parametrize(("statuses", "expected_backoff", "success"), [
+    ([None, 503, 200], [1, 2], True),
+    ([400], [], False),
+    ([502, 503, 504], [1, 2], False),
+])
+def test_tree_summary_retries_only_transient_transport(tmp_path, monkeypatch, statuses, expected_backoff, success):
+    calls, backoff = [], []
+    request = httpx.Request("POST", "https://example.invalid")
+
+    async def create(**kwargs):
+        status = statuses[len(calls)]
+        calls.append(kwargs)
+        if status is None:
+            raise APIConnectionError(request=request)
+        if status != 200:
+            raise APIStatusError("fixture", response=httpx.Response(status, request=request), body=None)
+        return SimpleNamespace(model="fixture", choices=[
+            SimpleNamespace(message=SimpleNamespace(content="complete summary"), finish_reason="stop"),
+        ])
+
+    async def sleep(seconds):
+        backoff.append(seconds)
+
+    monkeypatch.setattr(configured.asyncio, "sleep", sleep)
+    client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+    tree = memoryagentbench_tree.tree_protocol("fixture", [TS_TREE])
+    assert tree["generation_transport"] == GENERATION_TRANSPORT
+    model = configured.MeasuredModel(client, "fixture", max_tokens=tree["max_tokens"],
+                                    text_retry_max_tokens=tree["typescript"]["text_retry_max_tokens"])
+    checkpoint = tmp_path / "summary.json"
+    journal = SummaryJournal({"ordered_tree": tree}, "history", {}, delegate=model, checkpoint=checkpoint)
+    if success:
+        assert asyncio.run(journal.complete("summary system", "public source")) == "complete summary"
+        assert len(json.loads(checkpoint.read_bytes())["requests"]) == 1
+        resumed = SummaryJournal({"ordered_tree": tree}, "history", {}, delegate=model, checkpoint=checkpoint)
+        assert asyncio.run(resumed.complete("summary system", "public source")) == "complete summary"
+    else:
+        with pytest.raises(APIStatusError):
+            asyncio.run(journal.complete("summary system", "public source"))
+        assert not checkpoint.exists()
+        assert journal.entries == []
+    assert model.calls == len(calls) == len(statuses)
+    assert backoff == expected_backoff
+    assert all(call == calls[0] for call in calls)
+    assert calls[0]["max_tokens"] == 1024
+    assert calls[0]["extra_body"] == {"chat_template_kwargs": {"enable_thinking": False}}
 
 
 @pytest.mark.parametrize(("sources", "valid"), [((1, 0), True), ((2, 0), False), ((1, 1), False)])

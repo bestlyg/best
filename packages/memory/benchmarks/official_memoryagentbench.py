@@ -648,11 +648,11 @@ async def run(args, config, cases, selected, protocol, official, candidate_first
                                 stage = "formation"
                                 if arm not in tree_results:
                                     tree_settings = protocol["ordered_tree"]
-                                    generator = OpenAIModel(client, args.model,
-                                        max_tokens=tree_settings["max_tokens"],
+                                    generator = configured.MeasuredModel(
+                                        client, args.model, max_tokens=tree_settings["max_tokens"],
                                         text_retry_max_tokens=(tree_settings["typescript"]["text_retry_max_tokens"]
                                                                if arm in TS_TREE_PROFILES else None),
-                                        extra_body={"chat_template_kwargs": {"enable_thinking": False}})
+                                    )
                                     directory = args.output.with_suffix(".trees")
                                     directory.mkdir(exist_ok=True)
                                     checkpoint = directory / (hashlib.sha256(case.encode()).hexdigest() + ".json")

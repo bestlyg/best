@@ -233,8 +233,10 @@ def reference(ref):
 class MeasuredModel(OpenAIModel):
     """统计宿主模型的实际请求，包括模型适配器内部重新发起的请求。"""
 
-    def __init__(self, client, model, *, structured_timeout=None):
-        super().__init__(client, model, max_tokens=FORMATION_MAX_TOKENS, structured_timeout=structured_timeout,
+    def __init__(self, client, model, *, structured_timeout=None, max_tokens=FORMATION_MAX_TOKENS,
+                 text_retry_max_tokens=None):
+        super().__init__(client, model, max_tokens=max_tokens, structured_timeout=structured_timeout,
+                         text_retry_max_tokens=text_retry_max_tokens,
                          extra_body={"chat_template_kwargs": {"enable_thinking": False}})
         self.calls = 0
         self.background_calls = 0
