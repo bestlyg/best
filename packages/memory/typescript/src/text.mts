@@ -28,6 +28,26 @@ export function codePointLength(text: string): number {
   return Array.from(text).length;
 }
 
+/** @internal Look up UTF-16 offsets for a source indexed in Unicode code points. */
+export function codePointBoundaries(text: string): number[] {
+  const offsets = [0];
+  let offset = 0;
+  for (const character of text) {
+    offset += character.length;
+    offsets.push(offset);
+  }
+  return offsets;
+}
+
+/** @internal Convert a chunk's source coordinates to the native JavaScript string range. */
+export function utf16Span(span: TextSpan, boundaries: readonly number[]): TextSpan {
+  const startChar = boundaries[span.startChar];
+  const endChar = boundaries[span.endChar];
+  if (startChar === undefined || endChar === undefined || startChar >= endChar)
+    throw new RangeError("Invalid source range in Unicode code points");
+  return { startChar, endChar };
+}
+
 export function sliceCodePoints(
   text: string,
   startChar: number,

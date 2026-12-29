@@ -25,6 +25,8 @@ import SequenceDiagram from "../../theme/SequenceDiagram"
 
 ## 写入与召回调用链 {#call-paths}
 
+TypeScript 的向量分块按 Unicode 码点保存起止位置。召回时从有权读取的原文换算为 JavaScript 字符串索引，再切取证据。应用可在 `RecallOptions` 中设置 `spanOffsets: "codePoint"`，使返回的证据区间使用 Unicode 码点坐标。TypeScript 评估桥接用同一选项向 Python 复判器交付原文区间。
+
 <SequenceDiagram
   title="写入等待发布：提交来源 → 消费变更 → 追加派生回执"
   actors={["应用", "引擎与处理器", "语义存储"]}

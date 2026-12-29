@@ -24,6 +24,7 @@ import {
   LinkedPassageFilter,
   LocalDirectoryProvider,
   LongSourcePassageFilter,
+  MemoryEngine,
   MemoryRef,
   MilvusVectorIndex,
   OpenAIEmbeddingModel,
@@ -42,6 +43,7 @@ import {
   SourceProjectionRanker,
   SourceRef,
   SpaceRef,
+  SlidingTextChunker,
   TermFeatures,
   TypePolicy,
   VectorRetriever,
@@ -321,6 +323,39 @@ test("recall filters keep projected passages in original source coordinates", as
     }],
   });
   await assert.rejects(crossesGap.run(request, async () => [source]), /unavailable source range/);
+});
+
+test("vector recall projects real chunk offsets after supplementary Unicode characters", async () => {
+  const space = new SpaceRef("tenant", "unicode");
+  const access = new AccessContext("tenant", "user", [space], [space]);
+  const ref = new SourceRef(space, "inline", "receipt", "1");
+  const source = {
+    ref, text: "🧾旧计划：停用。🚀新任务：归档。结束。", title: "", subject: "", speaker: "", score: 0, sources: [],
+  };
+  const chunker = new SlidingTextChunker(8, 0);
+  const parts = chunker.chunks(source);
+  const wanted = parts[1];
+  const index = new InMemoryVectorIndex();
+  const embedding = {
+    async embed(values) {
+      return values.map((value) => value === wanted.text ? [1, 0] : [0, 1]);
+    },
+    async embedQuery() { return [1, 0]; },
+  };
+  const retriever = new VectorRetriever(index, embedding);
+  const recallPipeline = new RecallPipeline({ retrievers: [retriever] });
+  await using engine = await new MemoryEngine({ embedding, chunker, recallPipeline, vectors: index }).start();
+  await engine.observe(access, space, [source], { waitFor: "indexed" });
+  const [item] = await engine.recall(access, "新任务", 100);
+  const startChar = source.text.indexOf(wanted.text);
+  assert.equal(item.text, wanted.text);
+  assert.deepEqual(item.spans, [{ startChar, endChar: startChar + wanted.text.length }]);
+  const [portable] = await engine.recall(access, "新任务", 100, { spanOffsets: "codePoint" });
+  assert.equal(portable.text, wanted.text);
+  assert.deepEqual(portable.spans, [{ startChar: wanted.startChar, endChar: wanted.endChar }]);
+  const lexical = new LexicalRetriever(engine.store, { scoringUnit: "passage", spanChars: 8 });
+  const [hit] = await lexical.retrieve("新任务", access, 2);
+  assert.deepEqual(hit.spans, item.spans);
 });
 
 test("unified v2 passage filters and composers (long_source, cross_encoder, linked, source_projection, session_cohesion, retained_neighbor, session)", async (t) => {

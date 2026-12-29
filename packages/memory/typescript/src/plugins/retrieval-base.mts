@@ -40,6 +40,7 @@ import {
 } from "../ports.mjs";
 import type { SQLiteSemanticStore } from "../storage.mjs";
 import {
+  codePointBoundaries,
   cosine,
   inverseFrequencyQueryScores,
   mergeTextSpans,
@@ -48,6 +49,7 @@ import {
   termPositions,
   terms,
   uncoveredTextCitations,
+  utf16Span,
 } from "../text.mjs";
 import { sessionLocator, sourcePosition } from "./common.mjs";
 
@@ -657,8 +659,9 @@ export class LexicalRetriever implements Retriever {
             score: 0,
             sources: [ref],
           };
+          const boundaries = codePointBoundaries(text);
           for (const part of this.spanChunker.chunks(dummy)) {
-            const span = { startChar: part.startChar, endChar: part.endChar };
+            const span = utf16Span(part, boundaries);
             const words = terms(text, span);
             docs.push({
               ref,
@@ -753,10 +756,11 @@ export class LexicalRetriever implements Retriever {
         score: 0,
         sources: isSource(candidate.ref) ? [candidate.ref] : [],
       };
+      const boundaries = codePointBoundaries(text);
       const matches = this.spanChunker!
         .chunks(dummy)
         .map((part) => {
-          const span = { startChar: part.startChar, endChar: part.endChar };
+          const span = utf16Span(part, boundaries);
           const present = new Set(terms(text, span));
           let weight = 0;
           for (const tok of tokens) {
@@ -824,7 +828,10 @@ export class VectorRetriever implements Retriever {
     if (this.options.projectMatches === false) {
       return hits.map((h) => ({ ...h, spans: [] }));
     }
-    return [...hits];
+    return hits.map((hit) => ({
+      ...hit,
+      spans: hit.spans?.map((span) => ({ ...span, offsetUnit: span.offsetUnit ?? "codePoint" })),
+    }));
   }
 }
 

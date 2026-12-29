@@ -510,6 +510,7 @@ async function handleRequest(req: RpcRequest): Promise<unknown> {
       at,
       historical,
       attributes,
+      spanOffsets: "codePoint",
       ...(overheadBytes > 0 || separatorOverhead > 0
         ? {
             overhead: (_item: Evidence, index: number) =>

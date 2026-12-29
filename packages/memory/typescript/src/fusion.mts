@@ -1,9 +1,12 @@
 import { type Ref, type TextSpan, refKey, positive } from "./models.mjs";
+export interface CandidateSpan extends TextSpan {
+  offsetUnit?: "codePoint" | "utf16";
+}
 export interface Candidate {
   ref: Ref;
   score: number;
   channel: string;
-  spans?: readonly TextSpan[];
+  spans?: readonly CandidateSpan[];
 }
 export type Channels = readonly (readonly Candidate[])[];
 export interface CandidateFusion {
@@ -13,16 +16,16 @@ interface Vote {
   ref: Ref;
   score: number;
   best: number;
-  hits: { rank: number; spans: readonly TextSpan[] }[];
+  hits: { rank: number; spans: readonly CandidateSpan[] }[];
 }
 function selectSpans(v: Vote, merge: boolean) {
   const hits = v.hits.sort((a, b) => a.rank - b.rank);
   if (!merge) return hits[0]?.spans ?? [];
-  const spans = new Map<string, TextSpan>();
+  const spans = new Map<string, CandidateSpan>();
   for (let i = 0; hits.some((h) => h.spans.length > i); i++) {
     for (const hit of hits) {
       const span = hit.spans[i];
-      if (span) spans.set(span.startChar + ":" + span.endChar, span);
+      if (span) spans.set(`${span.offsetUnit ?? "utf16"}:${span.startChar}:${span.endChar}`, span);
     }
   }
   return [...spans.values()];

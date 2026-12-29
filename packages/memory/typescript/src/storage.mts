@@ -35,6 +35,7 @@ export interface Offset {
   expected: number;
   next: number;
 }
+/** Chunk positions count Unicode code points in the original evidence. */
 export interface VectorChunk {
   ref: Ref;
   text: string;

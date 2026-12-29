@@ -17,7 +17,7 @@ import {
   time,
 } from "./models.mjs";
 import type { PreparedFactPath } from "./plugins/composers.mjs";
-import { compose } from "./text.mjs";
+import { codePointBoundaries, compose } from "./text.mjs";
 
 async function live(
   engine: MemoryEngine,
@@ -201,11 +201,27 @@ export async function recall(
       delivered = await prepared.fallback();
     }
     const filtered = await checkEligibility(engine, scope, query, delivered);
-    return filtered.filter((e) => {
+    const visible = filtered.filter((e) => {
       const resolved = resolvedCache.get(refKey(e.ref));
       return resolved
         ? engine.reader.valid(resolved, options.historical)
         : !engine.store.current(e.ref);
+    });
+    if (options.spanOffsets !== "codePoint") return visible;
+    return visible.map((item) => {
+      if (!item.spans?.length) return item;
+      const key = refKey(item.ref);
+      const original = resolvedCache.get(key)?.evidence ?? transient.get(key);
+      if (!original) throw Error("Cannot locate source text for recalled spans");
+      const boundaries = codePointBoundaries(original.text);
+      const spans = item.spans.map((span) => {
+        const startChar = boundaries.indexOf(span.startChar);
+        const endChar = boundaries.indexOf(span.endChar);
+        if (startChar < 0 || endChar <= startChar)
+          throw new RangeError("Recall span does not align with Unicode source boundaries");
+        return { startChar, endChar };
+      });
+      return { ...item, spans };
     });
   }
   const channels: Record<string, readonly Candidate[]> = {

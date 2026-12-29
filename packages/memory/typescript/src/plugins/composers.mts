@@ -39,11 +39,13 @@ import type {
 import type { SQLiteSemanticStore } from "../storage.mjs";
 import {
   SPAN_SEPARATOR,
+  codePointBoundaries,
   jsonObjectFields,
   mergeTextSpans,
   projectSpans,
   terms,
   uniqueQuoteSpan,
+  utf16Span,
 } from "../text.mjs";
 import { sessionLocator } from "./common.mjs";
 import { passagesFromEvidence } from "./passages.mjs";
@@ -1293,7 +1295,14 @@ export class RecallPipeline {
       if (!base) continue;
       let item: Evidence = { ...base, score: c.score };
       if (c.spans?.length && isSource(item.ref)) {
-        item = projectSpans(item, c.spans);
+        let boundaries: number[] | undefined;
+        const spans = c.spans.map(({ startChar, endChar, offsetUnit }) => {
+          const span = { startChar, endChar };
+          return offsetUnit === "codePoint"
+            ? utf16Span(span, boundaries ??= codePointBoundaries(base.text))
+            : span;
+        });
+        item = projectSpans(item, spans);
       }
       items.push(item);
     }

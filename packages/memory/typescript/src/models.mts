@@ -349,6 +349,8 @@ export interface RecallOptions extends ReadOptions {
   sourceQueries?: SourceQuery[];
   overhead?: (e: Evidence, index: number) => number;
   trace?: RecallTrace;
+  /** Use Unicode code point offsets in the returned source spans. */
+  spanOffsets?: "codePoint";
   attributes?: Record<string, string>;
   layers?: readonly string[];
   expand?: boolean;
