@@ -561,6 +561,7 @@ export interface WindowedActionSkillOptions {
   maxObservationChars?: number;
   maxSkillChars?: number;
   requireOutcome?: boolean;
+  useObservationPrefix?: boolean;
 }
 
 export class WindowedActionSkillProcessor implements SpaceProcessor {
@@ -570,6 +571,7 @@ export class WindowedActionSkillProcessor implements SpaceProcessor {
   readonly maxObservationChars: number;
   readonly maxSkillChars: number;
   readonly requireOutcome: boolean;
+  readonly useObservationPrefix: boolean;
 
   constructor(
     readonly model: Model,
@@ -581,6 +583,7 @@ export class WindowedActionSkillProcessor implements SpaceProcessor {
     this.maxObservationChars = Math.max(20, Math.trunc(options.maxObservationChars ?? 140));
     this.maxSkillChars = Math.max(100, Math.trunc(options.maxSkillChars ?? 900));
     this.requireOutcome = options.requireOutcome ?? true;
+    this.useObservationPrefix = options.useObservationPrefix ?? false;
   }
 
   process(): Revision[] {
@@ -673,7 +676,10 @@ export class WindowedActionSkillProcessor implements SpaceProcessor {
           obsContent = hit.text;
         }
         if (obsContent.trim()) {
-          byRef.set(refKey(hit.ref), summarizeObservation(obsContent, this.maxObservationChars));
+          const observation = this.useObservationPrefix
+            ? clipText(obsContent, this.maxObservationChars)
+            : summarizeObservation(obsContent, this.maxObservationChars);
+          byRef.set(refKey(hit.ref), observation);
         }
       }
       for (const [stepIdx, ref] of stepObsRefs) {
