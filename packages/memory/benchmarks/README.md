@@ -409,7 +409,7 @@ uv run --no-project scripts/eval.py --remote liyigang@192.168.110.24 \
 
 前 K 题已派发给其他批次时，追加 `--memos-reference-offset K`，在新的输出目录仅评分第 K+1 到第 N 题。原生检索回执仍须覆盖完整的 N 题前缀，离线复核会核对完整题序、该区间和每题原两臂的先行顺序。
 
-开发评分尚未结束时，可用 `merge_memoryagentbench_shards.py --development-screen --completed-prefix --regrade <上游目录> <配置> <数据集>` 复判原评分窗口开头连续落盘的配对。使用原生 MemOS 对照时加 `--memos-reference <原检索快照>`，复核完整检索窗口。若采用本地归档，复制已落盘回执和对应的逐题文件到同一目录结构。输出保留完整冻结题单与回执摘要，汇总按实际共同有效题计分，并在协议中标记 `completed_prefix`。完整评分窗口可按默认方式复判。
+开发评分尚未结束时，可用 `merge_memoryagentbench_shards.py --development-screen --completed-prefix --regrade <上游目录> <配置> <数据集>` 复判原评分窗口开头连续落盘的配对。使用原生 MemOS 对照时加 `--memos-reference <原检索快照>`。若评分使用全量原生检索，复判仍校验原始全量检索及查询顺序，只复算已提交前缀中的判分。若评分使用检索分片，复判校验该分片原有的检索窗口。若采用本地归档，复制已落盘回执和对应的逐题文件到同一目录结构。输出保留完整冻结题单与回执摘要，汇总按实际共同有效题计分，并在协议中标记 `completed_prefix`。完整评分窗口可按默认方式复判。
 
 直接运行原生入口产生的单份 MemoryAgentBench 开发筛选回执，可以用 `merge_memoryagentbench_shards.py --development-screen --regrade …` 独立复核。该入口核对冻结抽样、确切题序和全部已选题，按原始判分计算共同有效分母。启用了逐题归档时，同时核对候选的实际入模请求。完整面板的分片汇总沿用原有门槛。
 
